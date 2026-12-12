@@ -34,6 +34,7 @@ func run() -> void:
 	_ground()
 	_nature()
 	await _in_view()
+	await _cable_ride()
 	_same_seed()
 	_old_save()
 	make_biome(Biomes.MEADOW, _seed0)
@@ -131,6 +132,25 @@ func _layout(home: int, meadow_houses: int) -> void:
 		if pad.x >= l.x - 1 and pad.x <= l.y:
 			in_lot = true
 	ok("%s: площадка котолёта — на площади лагеря" % tag, pad.x >= 0 and absi(pad.x - bx) <= World.CITY_SQUARE and not in_lot, str(pad))
+	_tower(tag)
+	_cable_plan(tag)
+
+
+## Башня ратуши — выше любого дома города вместе с его трубой: в каждом мире, а не в одном.
+func _tower(tag: String) -> void:
+	var hall: VillageHouse = World.town_hall
+	if hall == null:
+		return
+	var tower_top: float = 0.0
+	for p in hall.parts:
+		if bool(p.get("tower", false)):
+			tower_top = float(p["r1"]) + float(p["rise"]) / VillageHouse.C
+	var others_top: float = 0.0
+	for h in _town():
+		if h != hall:
+			others_top = maxf(others_top, _house_top(h))
+	ok("%s: башня ратуши выше всех домов города" % tag, tower_top > others_top,
+			"башня %.1f клеток, дома до %.1f" % [tower_top, others_top])
 
 
 # ------------------------------------------------------------------ ДОМА
@@ -373,6 +393,144 @@ func _same_seed() -> void:
 	ok("двух одинаковых домов почти нет", looks.size() >= _town().size() - 2, "%d разных из %d" % [looks.size(), _town().size()])
 
 
+# ------------------------------------------------------------------ КАНАТКА
+
+## Линия канатки стоит по плану: опоры, один канат через все, гондола.
+func _cable_stands() -> bool:
+	var plan: Dictionary = World.city_cable
+	if plan.is_empty():
+		return false
+	var cw: Cableway = World.cableway
+	var pyl: Array = plan["pylons"]
+	for c in pyl:
+		if not cw.is_pylon(c):
+			return false
+	var line: Array = cw.line_of(pyl[0])
+	var back: Array = pyl.duplicate()
+	back.reverse()
+	return (line == pyl or line == back) and not cw.cabin_on_line(pyl[0]).is_empty()
+
+
+## Убрать канатку из словаря сохранения: опоры, рычаг, огонёк, канаты и гондолу.
+func _drop_cable(d: Dictionary) -> void:
+	var plan: Dictionary = World.city_cable
+	var cells: Array = (plan["pylons"] as Array) + [plan["lever"], plan["ember"]]
+	var kept: Array = []
+	for rec in d["machines"]:
+		if not (rec is Dictionary and cells.has(rec.get("cell", Vector2i(-1, -1)))):
+			kept.append(rec)
+	d["machines"] = kept
+	(d["world"] as Dictionary)["cable"] = {}
+
+
+## Верх дома над улицей, клеток: стены, крыша, труба, а у ратуши — ещё и флажок.
+func _house_top(h: VillageHouse) -> float:
+	var top: float = 0.0
+	for p in h.parts:
+		top = maxf(top, float(p["r1"]) + float(p["rise"]) / VillageHouse.C)
+	if not h.chimney.is_empty():
+		top = maxf(top, -float(h.chimney["top"]) / VillageHouse.C + 0.5)
+	if bool(h.deco.get("flag", false)):
+		top += 1.5
+	return top
+
+
+func _cable_plan(tag: String) -> void:
+	var bx: int = World.W / 2
+	var cw: Cableway = World.cableway
+	var plan: Dictionary = World.city_cable
+	ok("%s: над городом натянута канатка — опоры, один канат и гондола" % tag, _cable_stands(), str(plan.get("pylons", [])))
+	if plan.is_empty():
+		return
+	var pyl: Array = plan["pylons"]
+	var first: Vector2i = pyl[0]
+	var last: Vector2i = pyl[pyl.size() - 1]
+	var row: int = (pyl[1] as Vector2i).y
+	var blocked: Array = []
+	var far: Array = []
+	for k in pyl.size() - 1:
+		var why: String = cw.path_blocked(pyl[k], pyl[k + 1])
+		if why != "":
+			blocked.append([k, why])
+		if Cableway.station(pyl[k]).distance_to(Cableway.station(pyl[k + 1])) > Balance.CABLE_RANGE * float(World.TILE):
+			far.append(k)
+	ok("%s: под канатом гондоле свободно, пролёты не длиннее каната" % tag, blocked.is_empty() and far.is_empty(),
+			"заперто %s, далеко %s" % [blocked, far])
+	var to_village: bool = String(plan["to"]) == "village"
+	var end_gap: int = absi(last.x - World.village_cell.x) - World.VILLAGE_HALF if to_village \
+			else mini(absi(last.x - World.city_span.x), absi(last.x - World.city_span.y))
+	ok("%s: линия идёт от площади — до Мурграда или до края города, не короче 50 клеток" % tag,
+			absi(first.x - bx) <= World.CITY_SQUARE and end_gap <= 24 and absi(last.x - first.x) >= 50,
+			"от %d до %d (%s), до конца %d" % [first.x, last.x, plan["to"], end_gap])
+	var stops_midway: Array = []
+	for m in plan["masts"]:
+		if Cableway.halt_ok(m):
+			stops_midway.append(m)
+	ok("%s: на концах гондола стоит у мостовой, над переулками — проезжает" % tag, Cableway.halt_ok(first)
+			and Cableway.halt_ok(last) and not Cableway.halt_ok(pyl[1]) and stops_midway.is_empty(), str(stops_midway))
+	# Кабинка идёт выше всех домов под линией: её пол — на ряд ниже клетки опоры.
+	var low: Array = []
+	for h in World.village_houses:
+		var house: VillageHouse = h
+		var l: Vector2i = _lot(house)
+		if l.y < mini(first.x, last.x) or l.x > maxi(first.x, last.x) or String(house.s()["arch"]) == "burrow":
+			continue
+		if _floor_row(house) < World.surface[clampi(l.x, 0, World.W - 1)] - 3:
+			continue   # обсерватория звездочёта — на островке, в стороне от спуска гондолы
+		var roof_row: float = float(_floor_row(house)) - _house_top(house)
+		if roof_row < float(row + 1) + 0.5:
+			low.append("%s: крыша в ряду %.1f, пол кабинки %d" % [l, roof_row, row + 1])
+	ok("%s: канат выше всех крыш на пути — и башни ратуши с флажком" % tag, low.is_empty(), str(low))
+	var lv = World.machines.get(plan["lever"])
+	var em = World.machines.get(plan["ember"])
+	ok("%s: у площади рычаг включён, огонёк с углём светит в опору" % tag, lv is Lever and (lv as Lever).on and em is Ember
+			and int(em.dir) == int(plan["ember_dir"]) and absi((plan["lever"] as Vector2i).x - bx) <= World.CITY_SQUARE)
+	var sky: Dictionary = World.sky_plan()
+	ok("%s: небесный тайник висит в стороне от канатки" % tag, sky.is_empty()
+			or int(sky["x1"]) + 8 < mini(first.x, last.x) or int(sky["x0"]) - 2 > maxi(first.x, last.x), str(sky.get("x0", -1)))
+	# Дома города — рисунки: обломок из стали над участком оказался бы у кого-то в мансарде.
+	var wreck_cells: Array = []
+	for c in World.sky_cells:
+		if c.x >= World.city_span.x and c.x <= World.city_span.y:
+			wreck_cells.append(c)
+	ok("%s: небесный тайник есть и висит за городом, а не над его крышами" % tag,
+			not World.sky_cache.is_empty() and wreck_cells.is_empty(), "%s в городе %s" % [wreck_cells.slice(0, 4), World.city_span])
+
+
+func _cable_ride() -> void:
+	var cw: Cableway = World.cableway
+	var pyl: Array = World.city_cable["pylons"]
+	var first: Vector2i = pyl[0]
+	var last: Vector2i = pyl[pyl.size() - 1]
+	var row: int = (pyl[1] as Vector2i).y
+	Game.time_of_day = 0.3
+	World.beams.mark_dirty()
+	var lit: bool = await wait_until(func() -> bool: return (World.machines.get(first) as Pylon).lit, 3.0)
+	ok("луч огонька через рычаг — в опору у площади", lit)
+	var cab: Dictionary = cw.cabin_on_line(first)
+	var at_start: bool = await wait_until(func() -> bool:
+		return cw.cabin_stop(cab) == first and int(cab["st"]) == Cableway.ST_STOP, 90.0)
+	player.global_position = Cableway.station(first) + Vector2(0.0, -12.0)
+	player._ride_board(cab)
+	ok("гондола ждёт у площади, котик садится", at_start and player.riding == int(cab["id"]))
+	var d0: int = cw.departures
+	var went: bool = await wait_until(func() -> bool: return cw.departures > d0, 8.0)
+	ok("автоматика: гондола поехала сама", went)
+	var up: bool = await wait_until(func() -> bool: return player.global_position.y < float((row + 2) * World.TILE), 12.0)
+	var over: bool = await wait_until(func() -> bool: return absf(player.global_position.x - Cableway.station(first).x) > 160.0, 12.0)
+	ok("гондола поднимает над крышами и везёт вдоль улицы", up and over and player.global_position.y < float((row + 2) * World.TILE),
+			str(World.world_to_cell(player.global_position)))
+	var arrived: bool = await wait_until(func() -> bool:
+		return cw.cabin_stop(cab) == last and int(cab["st"]) == Cableway.ST_STOP, 60.0)
+	ok("гондола привезла на другой конец линии", arrived, str(cab))
+	player._ride_exit(false)
+	await wait(0.2)
+	ok("котик вышел на мостовую у конца линии", player.riding < 0
+			and absf(player.global_position.x - Cableway.station(last).x) < 24.0
+			and World.is_solid_cell(World.world_to_cell(player.global_position + Vector2(0.0, 14.0))),
+			str(World.world_to_cell(player.global_position)))
+
+
 # ------------------------------------------------------------------ СТАРОЕ СОХРАНЕНИЕ
 
 func _old_save() -> void:
@@ -402,9 +560,25 @@ func _old_save() -> void:
 	wd["tiles"] = tiles
 	var chest_cell: Vector2i = Vector2i(mine.x + 3, mine_row - 1)
 	(old["machines"] as Array).append({"kind": "Chest", "cell": chest_cell})
+	# Канатки в том мире тоже не было: ни опор, ни канатов.
+	_drop_cable(old)
+	# И небесный тайник висел в другом месте: его сундук в файле — не там, где обломок теперь.
+	var sky_cell: Vector2i = World.sky_cache.get("cell", Vector2i(-1, -1))
+	var sky_was: Vector2i = Vector2i(20, 8)
+	for rec in old["machines"]:
+		if rec is Dictionary and rec.get("cell", Vector2i(-1, -1)) == sky_cell:
+			rec["cell"] = sky_was
 	UI.hud.notes.clear()
 	var done: bool = Save.apply(old)
 	ok("старый файл города грузится", done, Save.last_error)
+	var ghosts: int = 0
+	var host: Node = World.get_tree().current_scene if World.get_tree().current_scene != null else World
+	for n in host.get_children():
+		# Обломок (World.SkyWreck): силуэт с самописцем.
+		if "recorder" in n and "haze" in n and not n.is_queued_for_deletion():
+			ghosts += 1
+	ok("обломок в старом файле висел в другом месте: сундук остался там, силуэта над пустым местом нет",
+			World.machines.get(sky_was) is Chest and World.sky_cache.is_empty() and ghosts == 0, "силуэтов %d" % ghosts)
 	var bad: Array = []
 	for l in World.city_lots:
 		for x in range(l.x, l.y):
@@ -421,10 +595,31 @@ func _old_save() -> void:
 	ok("постройки игрока остались: доски и сундук на месте", World.get_tile(mine.x + 1, mine_row - 1) == IDs.T.PLANKS
 			and World.get_tile(mine.x + 1, mine_row - 2) == IDs.T.PLANKS and World.machines.get(chest_cell) is Chest)
 	ok("игроку сказано, что город вырос", note_has("Город котиков вырос"))
+	ok("канатка встала и в старом мире: опоры, канат и гондола — и об этом сказано", _cable_stands()
+			and note_has("построили канатку"))
 	# Следующее сохранение раскладку помнит — второй раз город не перестраивается.
 	var next: Dictionary = Save.gather()
 	UI.hud.notes.clear()
 	var tiles1: PackedByteArray = World.tiles.duplicate()
 	ok("после загрузки файл пишется с раскладкой, вторая загрузка мир не трогает",
 			int((next["world"] as Dictionary).get("city", 0)) == World.CITY_LAYOUT and Save.apply(next)
-			and World.tiles == tiles1 and not note_has("Город котиков вырос"))
+			and World.tiles == tiles1 and not note_has("Город котиков вырос") and _cable_stands()
+			and not note_has("построили канатку"))
+	# Мир с кварталами, но записанный до канатки: улицы не трогаем (игрок мог копать), линия встаёт.
+	var mid: Dictionary = Save.gather()
+	(mid["world"] as Dictionary)["city"] = World.CITY_STREETS
+	_drop_cable(mid)
+	var dug: Vector2i = Vector2i(World.city_cable["pylons"][0].x + 1, World.surface[World.city_cable["pylons"][0].x + 1])
+	var mid_tiles: PackedByteArray = (mid["world"] as Dictionary)["tiles"]
+	mid_tiles[dug.y * World.W + dug.x] = IDs.T.AIR
+	(mid["world"] as Dictionary)["tiles"] = mid_tiles
+	UI.hud.notes.clear()
+	ok("мир с кварталами без канатки: линия встаёт, выкопанная игроком клетка улицы остаётся выкопанной",
+			Save.apply(mid) and _cable_stands() and note_has("построили канатку")
+			and World.get_tile_v(dug) == IDs.T.AIR and not note_has("Город котиков вырос"))
+	# Игрок разобрал канатку в нынешнем мире — после загрузки она не возвращается.
+	var gone: Dictionary = Save.gather()
+	_drop_cable(gone)
+	UI.hud.notes.clear()
+	ok("разобранная игроком канатка после загрузки не возвращается", Save.apply(gone) and not _cable_stands()
+			and not note_has("построили канатку"))

@@ -666,7 +666,9 @@ func generate(p_seed: int, budget: int) -> void:
 const TOWN_COLS: Vector2i = Vector2i(5, 8)
 const HALL_COLS: int = 9
 const HALL_TOWER_COLS: int = 3
-const HALL_TOWER_ROWS: int = 6
+## Башня ратуши выше любого дома города: четыре этажа под двускатной крышей — до 16,4 клетки,
+## три под крутой — до 15,2; башня со шпилем — 17,5.
+const HALL_TOWER_ROWS: int = 8
 ## Навесы лавок: цвет полос (вторая полоса кремовая).
 const AWNINGS: Array = [Color("#4A8EC8"), Color("#3E9E6A"), Color("#E0A030"), Color("#9A6AC8")]
 
@@ -679,6 +681,9 @@ func _generate_town(r: RandomNumberGenerator, budget: int) -> void:
 	main_c1 = cols
 	var levels: int = 2 if hall else int([2, 2, 3, 3, 3, 4][r.randi_range(0, 5)])
 	var top_roof: String = "flat" if hall else String(["flat", "flat", "gable", "gable", "steep", "shed_l", "shed_r"][r.randi_range(0, 6)])
+	# Четыре этажа — без крутой крыши: выше башни ратуши дома не растут.
+	if levels >= 4 and top_roof == "steep":
+		top_roof = "gable"
 	# Мансарда: верхний этаж у́же корпуса, под крутой крышей.
 	var attic: bool = not hall and levels >= 3 and cols >= 6 and top_roof in ["gable", "steep"] and r.randf() < 0.4
 	var top: Dictionary = {}
