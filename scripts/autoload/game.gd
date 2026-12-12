@@ -148,6 +148,7 @@ func reset_run() -> void:
 	world_schemes = []
 	world_cards = []
 	Chronicle.reset()               # хроника — у каждого мира своя (страница «Мир» журнала)
+	NetLapse.reset()                # сроки хозяев и ничьи фермы — тоже (ADR-018, этап С2)
 	core_arcs = 0
 	core_cell = Vector2i(-1, -1)
 	core_cells = []

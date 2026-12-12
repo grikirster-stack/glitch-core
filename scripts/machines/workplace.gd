@@ -792,6 +792,16 @@ func _on_destroyed() -> void:
 	super()
 
 
+## Хозяин не вернулся в срок (NetLapse, ADR-018, этап С2): место станет ничьим. Ноша остаётся
+## у места, а работник уходит ждать хозяина — вернётся и поставит новое место, котик придёт.
+func lapse() -> void:
+	if worker <= 0:
+		return
+	_finish_trip()
+	Workers.push_waiting(owner_uid, worker - 1, paid_day)
+	_release()
+
+
 ## Место снимают (хост): его работник идёт на свободное место хозяина; нет такого — ждёт новое.
 func rehome_worker() -> void:
 	if worker > 0 and Net.is_authority() and owner_uid >= 0:

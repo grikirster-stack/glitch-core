@@ -518,13 +518,36 @@ static func ask(keeper: Dictionary, seq: int, built: Array, error: String = "", 
 			players += 1
 	var out: Dictionary = {"v": VERSION, "seq": seq, "t": int(Time.get_unix_time_from_system()), "kind": "build",
 			"world": {"id": world_id(), "title": WorldPack.title(), "biome": World.biome, "day": Game.day_number,
-					"players": players},
+					"players": players, "free": free_farms()},
 			"keeper": {"name": String(keeper.get("name", "")), "prompt": String(keeper.get("prompt", ""))},
 			"site": {"w": size.x, "h": size.y}, "palette": blocks, "examples": examples(keeper),
 			"built": built.slice(maxi(0, built.size() - BUILT_MAX))}
 	if error != "":
 		out["error"] = error
 	return out
+
+
+## Ничьи фермы мира — что осталось от хозяев, которых не было дольше срока (NetLapse, ADR-018,
+## этап С2): [{"what": «сундук ×3, копилка», "where": «40 клеток вправо, 6 вверх от поста»,
+## "n": построек}], ближние к посту первыми. Ников в списке нет. Пусто — таких ферм нет.
+static func free_farms() -> Array:
+	var out: Array = []
+	if World.keeper_cell.x < 0:
+		return out
+	for spot in NetLapse.spots(World.keeper_cell):
+		out.append({"what": String(spot["what"]), "where": where_text(int(spot["dx"]), int(spot["dy"])), "n": int(spot["n"])})
+	return out
+
+
+## «40 клеток вправо, 6 вверх от поста» — где это от поста соседа.
+static func where_text(dx: int, dy: int) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	# Строки — голове (модели), не игроку: не переводятся.
+	if dx != 0:
+		parts.append("%d кл. %s" % [absi(dx), "вправо" if dx > 0 else "влево"])   # i18n: нет
+	if dy != 0:
+		parts.append("%d кл. %s" % [absi(dy), "вниз" if dy > 0 else "вверх"])   # i18n: нет
+	return ", ".join(parts) + " от поста" if not parts.is_empty() else "у самого поста"   # i18n: нет
 
 
 ## Примеры для головы: постройки файла мира, которые он держит, — те, что нарисованы одними

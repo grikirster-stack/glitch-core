@@ -107,6 +107,7 @@ func _after_left() -> void:
 
 
 func _process(delta: float) -> void:
+	NetLapse.beat()   # отметка «сервер жив»: простой хозяевам в срок не идёт (и на паузе тоже)
 	if _stage != Stage.RUN:
 		_stop_tick(delta)
 		return
@@ -152,6 +153,7 @@ func _stop_tick(delta: float) -> void:
 		if _stop_left > 0.0:
 			return
 		_save("остановка")
+		NetLapse.beat(true)
 		if Universe.active():
 			Universe.forget(World.biome)
 		if Links.active():

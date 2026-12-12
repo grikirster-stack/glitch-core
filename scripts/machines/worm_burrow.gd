@@ -164,6 +164,13 @@ func move_in(from: WormBurrow) -> void:
 	_pet_t = 1.6
 
 
+## Хозяин не вернулся в срок (NetLapse, ADR-018, этап С2): нора станет ничьей, а червь
+## возвращается к диким — место в мире под ручных червей не вечное (Balance.PET_WORLD_MAX).
+func lapse() -> void:
+	if has_worm:
+		clear()
+
+
 ## Нора опустела: червь переехал.
 func clear() -> void:
 	has_worm = false

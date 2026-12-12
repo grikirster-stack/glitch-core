@@ -870,6 +870,8 @@ func _become_server() -> void:
 			Game.rentals_max, Game.rent_minutes])
 	# Хроника мира — ещё и файлом рядом с сохранением: строка на смену, в которую что-то было.
 	Chronicle.file_path = "user://chronicle_%s.txt" % Save.net_auto_slot(String(Net.session.get("session_name", "")))
+	# Отметка «сервер жив» — тоже рядом: простой сервера хозяевам в срок не идёт (NetLapse, этап С2).
+	NetLapse.alive_file = NetLapse.alive_path(Save.net_auto_slot(String(Net.session.get("session_name", ""))))
 	print("СЕРВЕР: хроника мира — %s (docs/server.md)" % ProjectSettings.globalize_path(Chronicle.file_path))
 
 
@@ -987,21 +989,26 @@ func _net_coop_died() -> bool:
 ## Мир сетевой игры поднят из файла и отдохнул (Away.welcome). Выделенный сервер записывает
 ## его сразу: время отдыха считается от записи файла — без новой записи следующий перезапуск
 ## пустого сервера (обновление) отсчитал бы тот же отдых заново, и хозяйства отработали бы его
-## дважды. Хозяину своей игры — карточка.
-func _keep_rest(slot: String) -> void:
-	if Away.rested <= 0.0:
+## дважды. Хозяину своей игры — карточка. lapse_changed — при загрузке сдвинулись сроки хозяев
+## (сервер стоял) или чьё-то хозяйство стало общим (NetLapse): серверу и это надо записать сразу —
+## отметка «сервер жив» уже свежая, и после падения до первого рассвета простой бы не зачёлся.
+func _keep_rest(slot: String, lapse_changed: bool = false) -> void:
+	if Away.rested <= 0.0 and not (lapse_changed and Net.dedicated):
 		return
 	if not Net.dedicated:
 		# Своя игра по сети, поднятая из сохранения: хозяину — та же карточка «С возвращением!»,
 		# что в одиночной игре (мир в сети под ней не встаёт).
 		_away_card.call_deferred()
 		return
-	NetAway.note_woke(Away.got)   # что выросло — первому вошедшему (NetAway.rows)
-	if Save.save_game(slot):
+	if Away.rested > 0.0:
+		NetAway.note_woke(Away.got)   # что выросло — первому вошедшему (NetAway.rows)
+	if not Save.save_game(slot):
+		push_warning("СЕРВЕР: мир после загрузки не записан: %s" % Save.last_error)
+	elif Away.rested > 0.0:
 		print("СЕРВЕР: мир отдохнул %d мин, пока сервер стоял, — записан (запас отдыха до входа игрока: %d мин)" % [
 				int(Away.rested / 60.0), int(Away.rest_left() / 60.0)])
 	else:
-		push_warning("СЕРВЕР: мир после отдыха не записан: %s" % Save.last_error)
+		print("СЕРВЕР: сроки хозяев после загрузки изменились — мир записан")
 
 
 func _net_load_save() -> void:
@@ -1020,11 +1027,19 @@ func _net_load_save() -> void:
 	if slot == "":
 		return
 	var saved_at: int = Away.stamp_of(Save.path_for(slot))
+	# Когда сервер был жив в последний раз: по своей отметке, а нет её — по записи файла мира.
+	var alive_at: int = maxi(NetLapse.alive_stamp(NetLapse.alive_file), saved_at)
 	if Save.load_net(slot):
 		print("СЕТЬ: загружено сохранение «%s» (%.1f мс), игроков ждёт %d" % [slot,
 				Save.last_load_ms, Net.parked.size()])
 		Away.welcome(saved_at)   # мир отдыхал, пока его никто не держал (docs/come-back.md)
-		_keep_rest(slot)
+		# Сроки хозяев (NetLapse, ADR-018, этап С2). Сервер стоял — войти было нельзя, и это время
+		# в срок не идёт; чей срок всё же вышел — хозяйство общее.
+		var down: int = NetLapse.skip_downtime(alive_at)
+		if down > 0:
+			print("СЕРВЕР: сервер стоял %s — это время в срок хозяев не идёт" % NetAway.span_text(float(down)))
+		var freed: int = NetLapse.sweep()
+		_keep_rest(slot, down > 0 or freed > 0)
 		if Save.last_idle_dropped > 0:
 			# Проверки после обновлений, заходы на минуту и «сервер» прошлых запусков.
 			print("СЕТЬ: героев без дел из сохранения не взято: %d" % Save.last_idle_dropped)

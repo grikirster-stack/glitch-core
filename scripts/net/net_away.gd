@@ -139,12 +139,18 @@ static func rows(hero, was: Dictionary) -> Array:
 	var world: Dictionary = woke if absi(Away.now() - woke_at) <= WOKE_KEEP else {}
 	woke = {}
 	was = clean(was)
-	if was.is_empty() or hero == null or not is_instance_valid(hero):
+	if hero == null or not is_instance_valid(hero):
+		return []
+	var uid: int = WormPets.uid_of(hero)
+	# Его не было дольше срока — хозяйство стало общим (NetLapse, этап С2): карточка об этом.
+	var gone: Dictionary = NetLapse.take_note(uid)
+	if not gone.is_empty():
+		return lapse_rows(uid, gone, int(was.get("at", 0)))
+	if was.is_empty():
 		return []
 	var away: float = float(Away.now() - int(was["at"]))
 	if away < Balance.AWAY_MIN:
 		return []
-	var uid: int = WormPets.uid_of(hero)
 	var have: Dictionary = holdings(uid)
 	var out: Array = [[Tr.s("С возвращением! Тебя не было %s.") % span_text(away), IDs.I.NONE]]
 	# Что прибавилось в его сундуках и ящиках.
@@ -185,6 +191,22 @@ static func rows(hero, was: Dictionary) -> Array:
 	if out.size() == 1:
 		return []
 	return out.slice(0, Away.ROWS_MAX + 1)
+
+
+## Карточка хозяину uid, чьё хозяйство стало общим, пока его не было (gone — запись
+## NetLapse.freed, left — когда он ушёл по отметке ухода; 0 — отметки нет). Что прибавилось в
+## сундуках, тут не считаем: сундуки уже не его.
+static func lapse_rows(uid: int, gone: Dictionary, left: int = 0) -> Array:
+	var since: int = left if left > 0 else int(gone.get("seen", 0))
+	var out: Array = [[Tr.s("С возвращением! Тебя не было %s.") % span_text(float(Away.now() - since)), IDs.I.NONE]
+			if since > 0 else [Tr.s("С возвращением!"), IDs.I.NONE]]
+	out.append([Tr.s("Тебя не было больше %d дней — твоё хозяйство стало общим: его могли разобрать другие котики.")
+			% Balance.FARM_LAPSE_DAYS, IDs.I.CHEST])
+	out.append([Tr.s("Герой и рюкзак — на месте. Построишь новое — оно снова будет твоим."), IDs.I.NONE])
+	var cats: int = Workers.waiting_of(uid).size()
+	if cats > 0:
+		out.append([Tr.s("Котики-работники тебя ждут: поставь рабочее место — придут. Их: %d.") % cats, IDs.I.WORK_BASKET])
+	return out
 
 
 ## Имя червя из норы по ключу "x,y" ("" — норы уже нет).

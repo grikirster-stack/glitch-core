@@ -68,6 +68,8 @@ NOTE_MAX = 120
 PALETTE_MAX = 12
 BUILT_MAX = 16
 PROMPT_MAX = 600
+# Ничьих ферм в просьбе мира (хозяин не приходил дольше срока, ADR-018, этап С2).
+FREE_MAX = 4
 
 THINK_RE = re.compile(r"<think>.*?</think>", flags=re.DOTALL)
 NAME_BAD_RE = re.compile(r"[^А-Яа-яЁё0-9 \-]")
@@ -220,13 +222,20 @@ def normalise_ask(raw) -> dict | None:
     except (TypeError, ValueError):
         players, day = 0, 0
     built = [clean_line(name, 40) for name in (raw.get("built") or []) if isinstance(name, str)]
+    # Ничьи фермы: что стоит и где от поста. Мир ников не шлёт; строки всё равно чистим.
+    free = []
+    for entry in world.get("free") or []:
+        if isinstance(entry, dict) and len(free) < FREE_MAX:
+            what = clean_line(entry.get("what", ""), 80)
+            if what:
+                free.append({"what": what, "where": clean_line(entry.get("where", ""), 60)})
     return {
         "seq": seq,
         "site": {"w": width, "h": height},
         "palette": palette,
         "examples": examples[:2],
         "built": [name for name in built if name][-BUILT_MAX:],
-        "world": {"title": clean_line(world.get("title", ""), 80), "players": players, "day": day},
+        "world": {"title": clean_line(world.get("title", ""), 80), "players": players, "day": day, "free": free},
         "keeper": {
             "name": clean_line(keeper.get("name", ""), 24) or "Котик",
             "prompt": clean_line(keeper.get("prompt", ""), PROMPT_MAX),
@@ -378,6 +387,15 @@ def build_messages(ask: dict, hints: list[str], error: str | None = None) -> lis
     ]
     if ask["built"]:
         lines.append(f"Уже построено: {', '.join(ask['built'])}.")
+    free = ask["world"].get("free") or []
+    if free:
+        spots = "; ".join(
+            f"{entry['what']} ({entry['where']})" if entry["where"] else entry["what"] for entry in free
+        )
+        lines.append(
+            f"В мире осталось ничьё хозяйство — его хозяин очень давно не приходил: {spots}. "
+            "Оно теперь общее. Можешь придумать постройку, которая даст этому месту новую жизнь."
+        )
     if hints:
         lines.append(f"Жребий подсказывает: {', '.join(hints)}. Можно взять одну из идей или свою.")
     lines.append(f"Пример формата: {json.dumps(example, ensure_ascii=False)}")
