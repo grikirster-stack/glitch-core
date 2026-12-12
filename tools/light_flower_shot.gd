@@ -6,12 +6,15 @@ extends SceneTree
 ##   godot --path . --audio-driver Dummy --disable-vsync --fixed-fps 60 --windowed \
 ##     --position -10000,-10000 --resolution 1280x720 --script res://tools/light_flower_shot.gd \
 ##     -- --seed=31337 [--night] [--out=res://…png]
+## --lamps — вместо грядки ряд из семи фонариков-цветков с лепестками семи цветов
+## (docs/img/shots/flower_lamp.png снят с --lamps --night).
 
 const HARD_LIMIT: float = 25.0
 
 var _elapsed: float = 0.0
 var _out: String = "res://docs/img/shots/light_flower.png"
 var _night: bool = false
+var _lamps: bool = false
 
 
 func _initialize() -> void:
@@ -20,6 +23,8 @@ func _initialize() -> void:
 			_out = a.substr(6)
 		elif a == "--night":
 			_night = true
+		elif a == "--lamps":
+			_lamps = true
 	if DisplayServer.get_name() == "headless":
 		print("light_flower_shot: headless не рендерит — нужен прогон с окном за экраном")
 		quit(1)
@@ -79,6 +84,18 @@ func _run() -> void:
 	# Класс Beams здесь не называем: в режиме --script он тянет за собой автозагрузки.
 	var beds: Array = [[IDs.I.COAL, 1, 0.18], [IDs.I.COPPER_ORE, 2, 0.78], [IDs.I.CRYSTAL, 4, 1.0]]
 	var buds: Array = []
+	if _lamps:
+		# Семь фонариков-цветков в ряд, по порядку гербария: красный, зелёный, синий, жёлтый,
+		# голубой, пурпурный, белый.
+		beds = []
+		var order: Array = [1, 2, 4, 3, 6, 5, 7]
+		for k in order.size():
+			var lamp_cell: Vector2i = origin + Vector2i(1 + k * 2, 0)
+			if not mb.place_machine("FlowerLamp", lamp_cell):
+				push_error("light_flower_shot: фонарик не встал")
+				quit(1)
+				return
+			world.machines[lamp_cell].put(int(order[k]))
 	for k in beds.size():
 		var burner_cell: Vector2i = origin + Vector2i(k * 6, 0)
 		var bud_cell: Vector2i = burner_cell + Vector2i(3, 0)
@@ -108,7 +125,7 @@ func _run() -> void:
 	if player != null:
 		player.set("look", Profile.DEFAULT_LOOK)
 		# Герой — посреди грядки: всё, что дальше его взгляда, игра рисует притемнённым.
-		player.global_position = world.cell_to_world(origin + Vector2i(10, 0)) + Vector2(8.0, -3.0)
+		player.global_position = world.cell_to_world(origin + Vector2i(-2 if _lamps else 10, 0)) + Vector2(8.0, -3.0)
 		player.set("facing", 1)
 		var inv = player.get("inv")
 		if inv != null:
@@ -121,6 +138,8 @@ func _run() -> void:
 			cam.position_smoothing_enabled = false
 			cam.zoom = Vector2(4.0, 4.0)
 			cam.global_position = world.cell_to_world(mid) + Vector2(8.0, -24.0)
+			if _lamps:
+				cam.global_position = world.cell_to_world(origin + Vector2i(7, 0)) + Vector2(8.0, -24.0)
 			cam.reset_smoothing()
 	var ui: Node = root.get_node_or_null("UI")
 	var hud: Node = ui.get("hud") if ui != null else null
@@ -137,7 +156,7 @@ func _run() -> void:
 		stages.append(int(b.stage()))
 		lit.append(int(b.lit))
 	print("light_flower_shot: %s (%d) %dx%d, стадии %s, лучи %s" % [path, err, img.get_width(), img.get_height(), stages, lit])
-	quit(0 if err == OK and stages == [0, 1, 2] and lit == [1, 2, 4] else 1)
+	quit(0 if err == OK and (_lamps or (stages == [0, 1, 2] and lit == [1, 2, 4])) else 1)
 
 
 func _frames(n: int) -> void:

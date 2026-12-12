@@ -215,6 +215,8 @@ static func create(p_kind: String) -> MachineBase:
 		# --- Цветок света (ADR-018 § 4, docs/light-flower.md) ---
 		"LightBud":
 			m = LightBud.new()
+		"FlowerLamp":
+			m = FlowerLamp.new()
 	if m != null:
 		m.kind = p_kind
 		# Сдвиг рисунка (посадка, дрожь) ставится до _draw наследника: сигнал draw приходит

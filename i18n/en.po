@@ -65,6 +65,10 @@ msgid "Синий лепесток"
 msgstr "Blue petal"
 
 #: scripts/autoload/db.gd
+msgid "Фонарик-цветок"
+msgstr "Flower lamp"
+
+#: scripts/autoload/db.gd
 msgid "Черепица"
 msgstr "Roof Tiles"
 
@@ -904,8 +908,16 @@ msgid "красный и синий лучи в смеситель"
 msgstr "red and blue beams into a mixer"
 
 #: scripts/core/item_notes.gd
+msgid "Возьми в лапу лепесток цветка света и нажми E у фонарика: засветит цветом лепестка"
+msgstr "Hold a light flower petal and press E at the lamp: it will glow the color of the petal"
+
+#: scripts/core/item_notes.gd
 msgid "Доски: пол, стены и мостки домика. Из одной доски — четыре дощатые стенки"
 msgstr "Planks for the floor, walls and decks of a house. One plank makes four plank walls"
+
+#: scripts/core/item_notes.gd
+msgid "Другой лепесток — другой цвет, прежний вернётся в рюкзак. Топлива фонарик не просит"
+msgstr "Another petal — another color, and the old one returns to your backpack. The lamp needs no fuel"
 
 #: scripts/core/item_notes.gd
 msgid "Задняя стенка домика из досок. Ходить и ставить вещи не мешает — просто уютно"
@@ -960,6 +972,10 @@ msgid "Посади на траву или землю. Росток растёт
 msgstr "Plant it on grass or dirt. The sprout grows only under a beam: without light it waits and never wilts"
 
 #: scripts/core/item_notes.gd
+msgid "Поставь фонарик дома или во дворе. Пустой он не светит"
+msgstr "Place the lamp at home or in the yard. An empty one does not glow"
+
+#: scripts/core/item_notes.gd
 msgid "Раскрылся — светит сам. E — сорвать лепестки: снова бутон. Цветов семь — собери все"
 msgstr "Once in bloom, it glows by itself. E — pick the petals: it is a bud again. Seven colors — collect them all"
 
@@ -970,6 +986,10 @@ msgstr "Planted on grass or dirt. It grows only under a beam and takes its color
 #: scripts/core/item_notes.gd
 msgid "Тёмная кора изнутри — стенка для дупла и арки. Ходить и ставить вещи не мешает"
 msgstr "Dark bark from the inside — a back wall for a hollow or an arch. It doesn't get in the way of walking or placing things"
+
+#: scripts/core/item_notes.gd
+msgid "Фонарик для лепестка: вложи лепесток цветка света — засветит его цветом"
+msgstr "A lamp for a petal: put a light flower petal inside — it glows that color"
 
 #: scripts/core/item_notes.gd
 msgid "Фонарик на ниточке: светит, как фонарь, а пройти не мешает. В ряд — гирлянда"
@@ -1086,6 +1106,38 @@ msgid "смену"
 msgid_plural "смен"
 msgstr[0] "day"
 msgstr[1] "days"
+
+#: scripts/machines/flower_lamp.gd
+msgid "Прежний лепесток — снова в рюкзаке."
+msgstr "The old petal is back in your backpack."
+
+#: scripts/machines/flower_lamp.gd
+msgid "Светит: %s. [E] с лепестком — сменить"
+msgstr "Glows: %s. [E] with a petal — change it"
+
+#: scripts/machines/flower_lamp.gd
+msgid "Такой лепесток в фонарике уже есть: он и светит этим цветом."
+msgstr "The lamp already has this petal: it glows this very color."
+
+#: scripts/machines/flower_lamp.gd
+msgid "Фонарик помят после налёта. Почини камнем или хламом."
+msgstr "The lamp got dented in the raid. Fix it with stone or scrap."
+
+#: scripts/machines/flower_lamp.gd
+msgid "Фонарик пуст: [E] с лепестком — засветится"
+msgstr "Lamp is empty: [E] with a petal — it will glow"
+
+#: scripts/machines/flower_lamp.gd
+msgid "Фонарик-цветок пуст. Возьми в лапу лепесток цветка света и нажми E — засветится его цветом."
+msgstr "The flower lamp is empty. Hold a light flower petal and press E — it will glow that color."
+
+#: scripts/machines/flower_lamp.gd
+msgid "Фонарик-цветок светит: %s."
+msgstr "The flower lamp glows: %s."
+
+#: scripts/machines/flower_lamp.gd
+msgid "Фонарик-цветок светит: %s. Возьми в лапу другой лепесток и нажми E — сменишь цвет."
+msgstr "The flower lamp glows: %s. Hold another petal and press E to change the color."
 
 #: scripts/machines/light_bud.gd
 msgid "[E] — сорвать лепестки: %s"
