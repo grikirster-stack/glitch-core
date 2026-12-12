@@ -348,14 +348,21 @@ func _codec() -> bool:
 	ok("STATE пустой", NetCodec.decode_state(NetCodec.encode_state(1, [], [], [])).get("tick") == 1)
 
 	# Свой герой
-	var own: Dictionary = {"hp": 0.0, "flags": NetCodec.OF_STUN | NetCodec.OF_SLEEP,
+	# Подарки рассвета (Perks): два подарка из семи и «подарок ждёт» — в байте, где раньше
+	# шёл таймер укрытия в вентиляции (#705).
+	var gifts: int = Perks.pack((1 << Perks.index_of(Perks.SPRING)) | (1 << Perks.index_of(Perks.LIVES)), true)
+	var own: Dictionary = {"hp": 0.0, "flags": NetCodec.OF_STUN | NetCodec.OF_SLEEP, "spare": gifts,
 			"emp_cd": 8.0, "seq_ack": 65535, "fatigue": 87.0, "bed": true}
 	var ob: PackedByteArray = NetCodec.encode_own(own)
 	ok("OWN без поправки — 7 Б (с усталостью и сном), туда-обратно", ob.size() == 7 and NetCodec.decode_own(ob) == own,
 			str(NetCodec.decode_own(ob)))
-	# Укрытие в вентиляции снято (#705): его бит флагов и байт таймера остались запасом.
-	ok("OWN: запас на месте таймера укрытия — ноль, бит укрытия не стоит", ob[2] == 0 and (ob[1] & 1) == 0,
+	ok("OWN: подарки рассвета — в байте 2 (маска и «ждёт»), бит укрытия не стоит",
+			ob[2] == gifts and Perks.pending_of(ob[2]) and Perks.count(Perks.mask_of(ob[2])) == 2 and (ob[1] & 1) == 0,
 			"байт %d, флаги %d" % [ob[2], ob[1]])
+	var plain: Dictionary = own.duplicate()
+	plain.erase("spare")
+	ok("OWN хоста прежней версии: байт подарков — ноль, подарков нет",
+			NetCodec.encode_own(plain)[2] == 0 and int(NetCodec.decode_own(NetCodec.encode_own(plain))["spare"]) == 0)
 	var own2: Dictionary = own.duplicate()
 	own2["correction"] = Vector2(10240, 2880)
 	var ob2: PackedByteArray = NetCodec.encode_own(own2)

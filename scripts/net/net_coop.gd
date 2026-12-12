@@ -172,6 +172,9 @@ static func untouched(e: Dictionary) -> bool:
 		return false
 	if ((st as Dictionary)["pos"] as Vector2).distance_to(World.spawn_point) > IDLE_DIST:
 		return false
+	# Взял подарок рассвета (Perks) — уже играл: такого героя помним.
+	if int((st as Dictionary).get("perks", 0)) != 0:
+		return false
 	var left: Dictionary = StarterKit.counts()
 	for s in (st as Dictionary).get("inv", []):
 		if not (s is Array) or (s as Array).size() < 2 or int(s[1]) <= 0:

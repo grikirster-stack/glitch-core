@@ -404,6 +404,74 @@ var _dawn_saved_day: int = -1
 
 func _ready_dawn_save() -> void:
 	Game.day_started.connect(_on_dawn_save)
+	Game.day_started.connect(_on_dawn_gift)
+
+
+# ------------------------------------------------------------- ПОДАРОК РАССВЕТА (Perks, ADR-021)
+## Подарок своего героя ждёт выбора — говорим строкой: на рассвете, когда он пришёл, после
+## загрузки и входа в сеть, и снова на каждом рассвете, пока он не взят. В одиночной игре, где
+## мир под окном стоит, окно выбора на рассвете открывается само — в спокойную минуту:
+## котик на земле и не в воде, других окон нет. В сети мир идёт дальше — там окно открывает
+## игрок: клавишей P или из паузы.
+
+## Сколько секунд спокойной минуты ждём, прежде чем открыть окно: строки рассвета успевают
+## показаться, а камера — вернуться с показа новой цели.
+const GIFT_POPUP_DELAY: float = 2.5
+## Сценарии и автотест окно сами не открывают (под ним герой стоит), пока сценарий не разрешит.
+var gift_popup_in_tests: bool = false
+## Подарок ждал в прошлом кадре: по нему ловим миг, когда он пришёл.
+var _gift_seen: bool = false
+var _gift_calm: float = 0.0
+
+
+func _process(delta: float) -> void:
+	_tick_gift(delta)
+
+
+## Строка о подарке, который ждёт: компьютеру — клавиша, телефону — дорога через меню.
+func gift_line() -> String:
+	if touch_on:
+		return Tr.s("Подарок рассвета ждёт! Кнопка «меню», потом «Подарок рассвета».")
+	return Tr.s("Подарок рассвета ждёт! Нажми [P] и выбери одно из трёх.")
+
+
+## Можно ли сейчас открыть окно подарка само: игра идёт, окон нет, котик стоит в безопасности.
+func gift_calm() -> bool:
+	var p: Player = player
+	if p == null or not is_instance_valid(p) or p.dead or p.editing or blocking():
+		return false
+	if Game.state != Game.State.PLAYING or not pause.can_pause():
+		return false
+	return (p.on_ground or p.indoors()) and not p.in_water()
+
+
+func _tick_gift(delta: float) -> void:
+	var p: Player = player
+	if p == null or not is_instance_valid(p):
+		_gift_seen = false
+		return
+	var pending: bool = p.gift_pending
+	if pending and not _gift_seen:
+		Game.notify(gift_line(), Player.GIFT_COLOR)
+	_gift_seen = pending
+	if not pending or not p.gift_fresh:
+		_gift_calm = 0.0
+		return
+	if Net.is_online() or (TestEnv.active() and not gift_popup_in_tests):
+		p.gift_fresh = false   # окно откроет игрок
+		return
+	_gift_calm = _gift_calm + delta if gift_calm() else 0.0
+	if _gift_calm < GIFT_POPUP_DELAY:
+		return
+	_gift_calm = 0.0
+	p.gift_fresh = false
+	pause.show_gift(true, true)
+
+
+## Рассвет, а вчерашний подарок так и ждёт: напомнить.
+func _on_dawn_gift(_day: int) -> void:
+	if _gift_seen and player != null and is_instance_valid(player) and player.gift_pending:
+		Game.notify(gift_line(), Player.GIFT_COLOR)
 
 
 func _on_dawn_save(day: int) -> void:
@@ -496,6 +564,9 @@ func _input(event: InputEvent) -> void:
 		elif k.keycode == KEY_K and pause.can_pause():   # навыки котика (Skills)
 			pause.show_skills(true)
 			get_viewport().set_input_as_handled()
+		elif k.keycode == KEY_P and pause.can_pause():   # подарок рассвета (Perks)
+			if pause.show_gift(true):
+				get_viewport().set_input_as_handled()
 		elif k.keycode == KEY_Q and panel.visible:
 			# Q в открытом рюкзаке — бросить вещь, как в Minecraft (в игре Q — импульс).
 			panel.drop_key()
@@ -531,7 +602,6 @@ func _input(event: InputEvent) -> void:
 		elif k.keycode == KEY_ESCAPE and pause.can_pause():   # окон нет — пауза (#119)
 			pause.open()
 			get_viewport().set_input_as_handled()
-		# P больше не показывает радиус питания (#170).
 		elif k.keycode == KEY_F5:
 			quick_save()
 			get_viewport().set_input_as_handled()

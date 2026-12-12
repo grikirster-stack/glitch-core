@@ -604,11 +604,13 @@ static func _get_item(b: PackedByteArray, o: int) -> Dictionary:
 
 
 # ------------------------------------------------------------------ СВОЙ ГЕРОЙ (OWN)
-## hp u8 (доля) · флаги u8 (OF_*) · запас u8 · emp_cd u8 (×20) · seq_ack u16 ·
+## hp u8 (доля) · флаги u8 (OF_*) · подарки u8 · emp_cd u8 (×20) · seq_ack u16 ·
 ## отдых u8 (усталость 0..100 в 7 битах, REST_BED — на лежанке)
 ## [+ поправка позиции 2×u16, если OF_CORRECTION]. 7 или 11 Б.
-## Запас — бывший таймер укрытия в вентиляции (#705): хост пишет 0, клиент байт не
-## читает. Место осталось, чтобы раскладка PROTO 78 не менялась.
+## Подарки (поле spare) — подарки рассвета героя (Perks.pack: семь бит маски и старший —
+## «подарок ждёт выбора»). Раньше в этом байте шёл таймер укрытия в вентиляции (#705), потом
+## он пустовал: хост прежней версии пишет 0 — подарков нет, клиент прежней версии байт не
+## читает. Раскладка PROTO 78 не менялась.
 
 static func encode_own(d: Dictionary) -> PackedByteArray:
 	var flags: int = int(d.get("flags", 0)) & 0xFF & ~OF_CORRECTION
@@ -643,6 +645,7 @@ static func decode_own(b: PackedByteArray) -> Dictionary:
 	var d: Dictionary = {
 		"hp": u8_frac(b.decode_u8(0)),
 		"flags": flags & ~OF_CORRECTION,
+		"spare": b.decode_u8(2),
 		"emp_cd": b.decode_u8(3) / 20.0,
 		"seq_ack": b.decode_u16(4),
 		"fatigue": float(b.decode_u8(6) & 0x7F),
@@ -1586,7 +1589,8 @@ static func _mark_cell(x: int, y: int) -> Vector2i:
 ##   TAKE_ALL, PUT_ALL, CLOSE, MARK — клетка сундука u32 (cell);
 ##   CRAFT — рецепт u16 (recipe, индекс DB.recipes) · раз u8 (times);
 ##   DROP — откуда u8 · слот u8 · id u8 · n u16 · клетка u32;
-##   SELECT — слот u8 (slot); UNLOCK — узел u8 (node, индекс Tech.ORDER);
+##   SELECT — слот u8 (slot); UNLOCK — подарок рассвета u8 (node, номер в Perks.LIST;
+##       раньше — узел дерева чертежей, #169);
 ##   TALK, NAP — житель u8 (npc, номер в Village.NPCS; у NAP — хозяин домика, 0xFF — дом героя);
 ##   NEURON — клетка u32 (cell) · команда u8 (act, Neuron.ACT_*) · аргумент u8 (arg).
 static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:

@@ -191,6 +191,14 @@ msgid "тихо"
 msgstr "quiet"
 
 #: scripts/autoload/ui.gd
+msgid "Подарок рассвета ждёт! Кнопка «меню», потом «Подарок рассвета»."
+msgstr "A dawn gift is waiting! Tap “menu”, then “Dawn gift!”."
+
+#: scripts/autoload/ui.gd
+msgid "Подарок рассвета ждёт! Нажми [P] и выбери одно из трёх."
+msgstr "A dawn gift is waiting! Press [P] and pick one of three."
+
+#: scripts/autoload/ui.gd
 msgid "Хардкор: сохранений нет."
 msgstr "Hardcore: no saves."
 
@@ -1257,6 +1265,62 @@ msgstr "blue"
 msgid "синюю"
 msgstr "blue"
 
+#: scripts/core/perks.gd
+msgid "Девять жизней"
+msgstr "Nine lives"
+
+#: scripts/core/perks.gd
+msgid "Магнитный хвост"
+msgstr "Magnet tail"
+
+#: scripts/core/perks.gd
+msgid "Мягкие подушечки"
+msgstr "Soft paw pads"
+
+#: scripts/core/perks.gd
+msgid "Ночные глаза"
+msgstr "Night eyes"
+
+#: scripts/core/perks.gd
+msgid "Пружинные лапки"
+msgstr "Springy paws"
+
+#: scripts/core/perks.gd
+msgid "Рыбий хвост"
+msgstr "Fish tail"
+
+#: scripts/core/perks.gd
+msgid "Сытый животик"
+msgstr "Full tummy"
+
+#: scripts/core/perks.gd
+msgid "в пещере видит дальше"
+msgstr "sees farther in caves"
+
+#: scripts/core/perks.gd
+msgid "вещи летят в лапы издалека"
+msgstr "things fly to your paws from far away"
+
+#: scripts/core/perks.gd
+msgid "еда лечит в полтора раза сильнее"
+msgstr "food heals one and a half times more"
+
+#: scripts/core/perks.gd
+msgid "падает с 10 клеток и не ушибается"
+msgstr "falls 10 blocks and does not get hurt"
+
+#: scripts/core/perks.gd
+msgid "под водой дышит вдвое дольше и плывёт быстрее"
+msgstr "holds its breath twice as long and swims faster"
+
+#: scripts/core/perks.gd
+msgid "прыгает на клетку выше"
+msgstr "jumps one block higher"
+
+#: scripts/core/perks.gd
+msgid "раз в смену встаёт на лапы после удара, который свалил бы"
+msgstr "once a day, lands on its paws after a hit that would knock it out"
+
 #: scripts/core/profile.gd
 msgid "Голова котика"
 msgstr "Kitty's head"
@@ -1532,6 +1596,10 @@ msgid "Тень рассеяна! Хорошая работа."
 msgstr "The shadow is gone! Good job."
 
 #: scripts/entities/player.gd
+msgid "Девять жизней! Котик устоял. До рассвета подарок отдыхает."
+msgstr "Nine lives! Your kitty stayed on its paws. The gift rests until dawn."
+
+#: scripts/entities/player.gd
 msgid "Куплено: {what} за {price}"
 msgstr "Bought: {what} for {price}"
 
@@ -1544,12 +1612,24 @@ msgid "Лавка не выдала покупку — рыбки вернули
 msgstr "The shop did not hand it over — your fish are back"
 
 #: scripts/entities/player.gd
+msgid "Мягкие подушечки: упал с %d клеток и не ушибся!"
+msgstr "Soft paw pads: fell %d blocks and did not get hurt!"
+
+#: scripts/entities/player.gd
 msgid "Не хватает рыбок: нужно {need}, а у тебя {have}. Рыбки дают котики за задания, рыбалка и рассветы"
 msgstr "Not enough fish: you need {need}, you have {have}. Fish come from kitty tasks, fishing and sunrises"
 
 #: scripts/entities/player.gd
 msgid "Под Большим деревом мягко: листва — упал и не ушибся!"
 msgstr "It is soft under the Big Tree: fallen leaves — you fell and did not get hurt!"
+
+#: scripts/entities/player.gd
+msgid "Подарка пока нет: он приходит на рассвете."
+msgstr "No gift yet: it comes at dawn."
+
+#: scripts/entities/player.gd
+msgid "Подарок рассвета: «{name}» — {line}."
+msgstr "Dawn gift: “{name}” — {line}."
 
 #: scripts/entities/player.gd
 msgid "Посажено! Вышей нашивку в ателье (главное меню) — деревья будут расти по твоей ДНК."
@@ -1566,6 +1646,10 @@ msgstr "Planted! The sprout took your DNA — {colors}: it will grow by your pat
 #: scripts/entities/player.gd
 msgid "Посажено! Росток вырастет в дерево."
 msgstr "Planted! The sprout will grow into a tree."
+
+#: scripts/entities/player.gd
+msgid "Такой карточки в этом подарке нет."
+msgstr "That card is not in this gift."
 
 #: scripts/machines/ember.gd
 msgid "Топка огонька полна."
@@ -2531,6 +2615,7 @@ msgid "Нажмите «Готов», когда будете готовы"
 msgstr "Tap “Ready” when you are ready"
 
 #: scripts/ui/main_menu.gd
+#: scripts/ui/pause_menu.gd
 msgid "Назад"
 msgstr "Back"
 
@@ -3083,6 +3168,10 @@ msgid "Вернуться в редактор карты: мастерская �
 msgstr "Back to the map editor: the workshop is as it was before “Play”"
 
 #: scripts/ui/pause_menu.gd
+msgid "Все подарки этого мира собраны: {have} из {all}."
+msgstr "All gifts of this world are collected: {have} of {all}."
+
+#: scripts/ui/pause_menu.gd
 msgid "Выйти из главы? Потом она начнётся сначала."
 msgstr "Leave the chapter? Next time it will start from the beginning."
 
@@ -3097,6 +3186,10 @@ msgstr "Game saved."
 #: scripts/ui/pause_menu.gd
 msgid "Играть"
 msgstr "Play"
+
+#: scripts/ui/pause_menu.gd
+msgid "Котик пережил ночь! Выбери одно из трёх."
+msgstr "Kitty made it through the night! Pick one of three."
 
 #: scripts/ui/pause_menu.gd
 msgid "Котик сам запрыгивает на ступеньку в одну клетку — или только по кнопке «прыжок»"
@@ -3119,6 +3212,42 @@ msgid "Назови мир — например, «Мой замок»."
 msgstr "Name the world — for example, “My castle”."
 
 #: scripts/ui/pause_menu.gd
+msgid "ПОДАРКИ РАССВЕТА"
+msgstr "DAWN GIFTS"
+
+#: scripts/ui/pause_menu.gd
+msgid "ПОДАРОК РАССВЕТА"
+msgstr "DAWN GIFT"
+
+#: scripts/ui/pause_menu.gd
+msgid "Пережил ночь — на рассвете три карточки, взять можно одну."
+msgstr "Make it through the night — at dawn you get three cards and keep one."
+
+#: scripts/ui/pause_menu.gd
+msgid "Подарки"
+msgstr "Gifts"
+
+#: scripts/ui/pause_menu.gd
+msgid "Подарки рассвета"
+msgstr "Dawn gifts"
+
+#: scripts/ui/pause_menu.gd
+msgid "Подарок останется с котиком в этом мире."
+msgstr "The gift stays with your kitty in this world."
+
+#: scripts/ui/pause_menu.gd
+msgid "Подарок рассвета!"
+msgstr "Dawn gift!"
+
+#: scripts/ui/pause_menu.gd
+msgid "Подарок!"
+msgstr "Gift!"
+
+#: scripts/ui/pause_menu.gd
+msgid "Потом"
+msgstr "Later"
+
+#: scripts/ui/pause_menu.gd
 msgid "Пробу карты не записывали — её не осталось."
 msgstr "The map test was not saved — nothing is left of it."
 
@@ -3129,6 +3258,14 @@ msgstr "WELCOME BACK!"
 #: scripts/ui/pause_menu.gd
 msgid "СОХРАНИТЬ КАК"
 msgstr "SAVE AS"
+
+#: scripts/ui/pause_menu.gd
+msgid "Следующий подарок — на ближайшем рассвете."
+msgstr "Next gift — at the next dawn."
+
+#: scripts/ui/pause_menu.gd
+msgid "Следующий подарок — через {n} {nights}."
+msgstr "Next gift — in {n} {nights}."
 
 #: scripts/ui/pause_menu.gd
 msgid "Снова редактор: мастерская как была перед «Играть»."
@@ -3143,8 +3280,18 @@ msgid "УПРАВЛЕНИЕ"
 msgstr "CONTROLS"
 
 #: scripts/ui/pause_menu.gd
+msgid "Уже с котиком: %s."
+msgstr "Your kitty already has: %s."
+
+#: scripts/ui/pause_menu.gd
 msgid "Что делает колесо мыши: листает вещи внизу экрана или приближает и отдаляет"
 msgstr "What the mouse wheel does: scrolls through the items at the bottom of the screen, or zooms in and out"
+
+#: scripts/ui/pause_menu.gd
+msgid "ночь"
+msgid_plural "ночей"
+msgstr[0] "night"
+msgstr[1] "nights"
 
 #: scripts/ui/server_browser.gd
 msgid "%s — %s    игроков %d/%d    %d мс    %s"

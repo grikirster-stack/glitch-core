@@ -119,6 +119,22 @@ var control_rows: Array = []
 var away_box: VBoxContainer
 var away_rows: VBoxContainer
 var away_button: Button
+## Подарок рассвета (Perks, ADR-021): кнопка в пунктах и своя страница — три карточки на
+## выбор, пока подарок ждёт, а потом список взятых подарков.
+var gift_button: Button
+var gift_box: VBoxContainer
+var gift_cards_box: VBoxContainer
+## Карточки: {button: Button, icon: TextureRect, name: Label, line: Label}.
+var gift_cards: Array = []
+var gift_list: VBoxContainer
+var gift_note: Label
+var gift_back: Button
+## Номера подарков (Perks.LIST) на карточках, которые сейчас показаны.
+var _gift_offer: PackedInt32Array = PackedInt32Array()
+## Страницу открыли клавишей P или она открылась сама (не из паузы): «Назад» закрывает паузу.
+var _gift_direct: bool = false
+## Кадр физики, когда страница открылась сама, на рассвете (−1 — открыл игрок).
+var _gift_opened: int = -1
 var confirm_box: VBoxContainer
 var confirm_label: Label
 var confirm_exit_button: Button
@@ -259,6 +275,7 @@ func refresh() -> void:
 		if Creative.is_trial():
 			lines.append("Проба карты: игра ещё не записана. В редакторе она не останется — нужна, так сохрани.")
 			hint_label.text = "\n".join(lines)
+	_refresh_gift_button()
 
 
 ## «Играть на этой карте»: мастерская остаётся в своём слоте, а игра продолжается в её
@@ -354,6 +371,7 @@ func show_save_as() -> void:
 	_items.visible = false
 	confirm_box.visible = false
 	skills_box.visible = false
+	gift_box.visible = false
 	hint_label.visible = false
 	name_box.visible = true
 	status_label.text = ""
@@ -435,6 +453,8 @@ func back() -> void:
 		_show_items()
 	elif skills_box.visible and not _skills_direct:
 		_show_items()
+	elif gift_box.visible and not _gift_direct:
+		_show_items()
 	else:
 		close()
 
@@ -444,6 +464,11 @@ func _process(_delta: float) -> void:
 	# решает новая сцена.
 	if visible and not can_pause():
 		close(false)
+	# Страница подарка открылась сама: пауза от случайного нажатия вышла — карточки оживают.
+	if visible and gift_box.visible and _gift_opened >= 0 and not gift_guarded():
+		_gift_opened = -1
+		for card in gift_cards:
+			(card["button"] as Button).disabled = false
 
 
 # ------------------------------------------------------------------ ВЁРСТКА
@@ -508,7 +533,12 @@ func _build() -> void:
 	editor_button.pressed.connect(func() -> void: back_to_editor())
 	editor_button.visible = false
 	top_row.add_child(editor_button)
-	for b in [continue_button, editor_button]:
+	# Подарок рассвета (Perks) — тут же: кнопка есть, только пока подарок ждёт или уже взят.
+	gift_button = _button(GIFT_BUTTON)
+	gift_button.pressed.connect(func() -> void: show_gift(false))
+	gift_button.visible = false
+	top_row.add_child(gift_button)
+	for b in [continue_button, editor_button, gift_button]:
 		(b as Button).custom_minimum_size = Vector2(0, BUTTON_H)
 		(b as Button).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# «Сохранить» и «Сохранить как…» — одной строкой: колонка паузы не растёт.
@@ -575,6 +605,7 @@ func _build() -> void:
 	_build_skills(page)
 	_build_controls(page)
 	_build_away(page)
+	_build_gift(page)
 
 	# Страница «Сохранить как»: название, подсказка, «Сохранить» и «Назад».
 	name_box = VBoxContainer.new()
@@ -610,6 +641,7 @@ func _build() -> void:
 func _show_items() -> void:
 	_items.visible = true
 	away_box.visible = false
+	gift_box.visible = false
 	confirm_box.visible = false
 	skills_box.visible = false
 	controls_box.visible = false
@@ -774,6 +806,7 @@ func show_controls() -> void:
 	confirm_box.visible = false
 	name_box.visible = false
 	skills_box.visible = false
+	gift_box.visible = false
 	hint_label.visible = false
 	status_label.visible = false
 	title_label.text = "УПРАВЛЕНИЕ"
@@ -862,6 +895,7 @@ func show_skills(direct: bool = false) -> void:
 	confirm_box.visible = false
 	name_box.visible = false
 	controls_box.visible = false
+	gift_box.visible = false
 	hint_label.visible = false
 	_fit_skills()
 	skills_box.visible = true
@@ -966,6 +1000,7 @@ func _skill_done(id: String) -> int:
 func _show_confirm() -> void:
 	skills_box.visible = false
 	name_box.visible = false
+	gift_box.visible = false
 	status_label.visible = true
 	var why: String = save_blocked()
 	if in_chapter():
@@ -1045,6 +1080,240 @@ func show_away(rows: Array) -> bool:
 	skills_box.visible = false
 	controls_box.visible = false
 	name_box.visible = false
+	gift_box.visible = false
 	away_box.visible = true
 	away_button.grab_focus()
+	return true
+
+# ------------------------------------------------------------------ ПОДАРОК РАССВЕТА
+## Пережил ночь — на рассвете три карточки, взять можно одну (Perks, ADR-021). Пока подарок
+## ждёт, страница показывает карточки; иначе — что уже с котиком и когда следующий подарок.
+## В одиночной игре мир под страницей стоит, как на паузе: выбирать можно спокойно.
+
+const GIFT_ICON: float = 40.0
+const GIFT_ROW_ICON: float = 28.0
+## Высота карточки, px: название и две строки пояснения с воздухом сверху и снизу. Три
+## карточки, строка «уже с котиком» в две строчки и «Потом» вместе — не выше DESIGN_H: на
+## телефоне лёжа под страницу есть 473 px (сценарий dawn_gift меряет это на пяти экранах и двух
+## языках). Поэтому строка под заголовком — в одну строчку.
+const GIFT_CARD_H: float = 76.0
+const GIFT_BUTTON: String = "Подарки рассвета"   # i18n: таблица
+const GIFT_BUTTON_NEW: String = "Подарок рассвета!"   # i18n: таблица
+## Рядом с «В редактор» трём кнопкам в ряду тесно — подписи короче.
+const GIFT_BUTTON_SHORT: String = "Подарки"   # i18n: таблица
+const GIFT_BUTTON_NEW_SHORT: String = "Подарок!"   # i18n: таблица
+## Сколько кадров физики (0,75 с) после того, как страница открылась сама, карточки не
+## слушают нажатий: палец или клавиша, занятые игрой, не должны выбрать подарок за игрока.
+const GIFT_GUARD_FRAMES: int = 45
+
+
+func _build_gift(page: VBoxContainer) -> void:
+	gift_box = VBoxContainer.new()
+	gift_box.add_theme_constant_override("separation", 6)
+	gift_box.visible = false
+	page.add_child(gift_box)
+	gift_cards_box = VBoxContainer.new()
+	gift_cards_box.add_theme_constant_override("separation", 6)
+	gift_box.add_child(gift_cards_box)
+	gift_cards.clear()
+	for k in Perks.CARDS:
+		var card: Button = Button.new()
+		card.custom_minimum_size = Vector2(COL_W, GIFT_CARD_H)
+		card.focus_mode = Control.FOCUS_ALL
+		card.pressed.connect(choose_gift.bind(k))
+		gift_cards_box.add_child(card)
+		var line: HBoxContainer = HBoxContainer.new()
+		line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		line.offset_left = 12.0
+		line.offset_right = -12.0
+		line.add_theme_constant_override("separation", 10)
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(line)
+		var icon: TextureRect = _gift_icon(GIFT_ICON)
+		line.add_child(icon)
+		var text: VBoxContainer = VBoxContainer.new()
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		text.add_theme_constant_override("separation", 0)
+		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_child(text)
+		var name_l: Label = MainMenu.make_label("", UI.FONT["body"], ACCENT)
+		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		text.add_child(name_l)
+		var line_l: Label = MainMenu.make_label("", UI.FONT["small"], Color(0.92, 0.96, 1.0))
+		line_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line_l.custom_minimum_size = Vector2(COL_W - GIFT_ICON - 34.0, 0)
+		line_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		text.add_child(line_l)
+		gift_cards.append({"button": card, "icon": icon, "name": name_l, "line": line_l})
+	gift_list = VBoxContainer.new()
+	gift_list.add_theme_constant_override("separation", 6)
+	gift_box.add_child(gift_list)
+	gift_note = MainMenu.make_label("", UI.FONT["small"], DIM)
+	gift_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gift_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	gift_note.custom_minimum_size = Vector2(COL_W, 0)
+	gift_box.add_child(gift_note)
+	gift_back = _button(tr("Назад"))
+	gift_back.pressed.connect(back)
+	gift_box.add_child(gift_back)
+
+
+func _gift_icon(side: float) -> TextureRect:
+	var icon: TextureRect = TextureRect.new()
+	icon.custom_minimum_size = Vector2(side, side)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return icon
+
+
+## Герой, чьи подарки показывает страница: свой. null — подарков в этой игре нет (мастерская,
+## глава кампании) или героя ещё нет.
+func gift_hero() -> Player:
+	var p: Player = UI.player
+	if p == null or not is_instance_valid(p) or Game.creative or Game.in_mission():
+		return null
+	return p
+
+
+## Кнопка в пунктах паузы: есть, пока подарок ждёт или хотя бы один уже взят.
+func _refresh_gift_button() -> void:
+	if gift_button == null:
+		return
+	var p: Player = gift_hero()
+	var pending: bool = p != null and p.gift_pending
+	gift_button.visible = p != null and (pending or p.perks != 0)
+	var short: bool = editor_button != null and editor_button.visible
+	if pending:
+		gift_button.text = tr(GIFT_BUTTON_NEW_SHORT if short else GIFT_BUTTON_NEW)
+		gift_button.add_theme_color_override("font_color", Player.GIFT_COLOR)
+	else:
+		gift_button.text = tr(GIFT_BUTTON_SHORT if short else GIFT_BUTTON)
+		gift_button.remove_theme_color_override("font_color")
+
+
+## Открыть страницу подарка. direct — клавишей P из игры или сама (пауза открывается под
+## неё, «Назад» возвращает в игру); auto — открылась сама на рассвете: карточки первые
+## GIFT_GUARD_FRAMES кадров нажатий не слушают. false — показать негде или нечего.
+func show_gift(direct: bool = false, auto: bool = false) -> bool:
+	if gift_hero() == null:
+		return false
+	if not visible:
+		open()
+		if not visible:
+			return false
+	_gift_direct = direct
+	_gift_opened = Engine.get_physics_frames() if auto else -1
+	# Страницу игрок увидел: сама она больше не откроется, даже если он нажмёт «Потом».
+	gift_hero().gift_fresh = false
+	_items.visible = false
+	confirm_box.visible = false
+	name_box.visible = false
+	skills_box.visible = false
+	controls_box.visible = false
+	away_box.visible = false
+	status_label.visible = false
+	hint_label.visible = true
+	gift_box.visible = true
+	refresh_gift()
+	# Первой в фокусе — «Потом»: пробел, которым игрок только что прыгал, подарок не выберет.
+	gift_back.grab_focus()
+	return true
+
+
+## Карточки ещё не слушают нажатий: страница только что открылась сама.
+func gift_guarded() -> bool:
+	return _gift_opened >= 0 and Engine.get_physics_frames() - _gift_opened < GIFT_GUARD_FRAMES
+
+
+## Заполнить страницу по герою: карточки подарка, который ждёт, или список взятых.
+func refresh_gift() -> void:
+	var p: Player = gift_hero()
+	if p == null:
+		return
+	var pending: bool = p.gift_pending
+	var have: PackedInt32Array = Perks.taken(p.perks)
+	_gift_offer = p.gift_offer() if pending else PackedInt32Array()
+	gift_cards_box.visible = pending
+	gift_list.visible = not pending
+	for k in gift_cards.size():
+		var card: Dictionary = gift_cards[k]
+		var shown: bool = k < _gift_offer.size()
+		(card["button"] as Button).visible = shown
+		(card["button"] as Button).disabled = gift_guarded()
+		if not shown:
+			continue
+		var i: int = _gift_offer[k]
+		(card["icon"] as TextureRect).texture = DB.item_texture(Perks.icon_of(i))
+		(card["name"] as Label).text = Perks.name_of(i)
+		(card["line"] as Label).text = Perks.line_of(i)
+	for c in gift_list.get_children():
+		gift_list.remove_child(c)
+		c.queue_free()
+	gift_note.remove_theme_color_override("font_color")
+	if pending:
+		title_label.text = tr("ПОДАРОК РАССВЕТА")
+		hint_label.text = tr("Котик пережил ночь! Выбери одно из трёх.")
+		var names: PackedStringArray = PackedStringArray()
+		for i in have:
+			names.append(Perks.name_of(i))
+		# Первый подарок — сказать, что он насовсем; дальше — что уже собрано.
+		gift_note.text = tr("Уже с котиком: %s.") % ", ".join(names) if not names.is_empty() \
+				else tr("Подарок останется с котиком в этом мире.")
+		gift_back.text = tr("Потом")
+	else:
+		title_label.text = tr("ПОДАРКИ РАССВЕТА")
+		hint_label.text = tr("Пережил ночь — на рассвете три карточки, взять можно одну.")
+		for i in have:
+			gift_list.add_child(_gift_row(i))
+		gift_note.text = gift_next_text(p.perks, Game.day_number - 1)
+		gift_back.text = tr("Играть") if _gift_direct else tr("Назад")
+	gift_note.visible = gift_note.text != ""
+
+
+## Строка взятого подарка: картинка, название и что он даёт.
+func _gift_row(i: int) -> HBoxContainer:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var icon: TextureRect = _gift_icon(GIFT_ROW_ICON)
+	icon.texture = DB.item_texture(Perks.icon_of(i))
+	row.add_child(icon)
+	var text: Label = MainMenu.make_label("%s — %s" % [Perks.name_of(i), Perks.line_of(i)], UI.FONT["small"],
+			Color(0.92, 0.96, 1.0))
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.custom_minimum_size = Vector2(COL_W - GIFT_ROW_ICON - 10.0, 0)
+	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(text)
+	return row
+
+
+## Когда следующий подарок: по взятым подаркам и числу ночей, что мир уже пережил.
+static func gift_next_text(mask: int, nights: int) -> String:
+	var left: int = Perks.nights_left(mask, nights)
+	if left < 0:
+		return Tr.f("Все подарки этого мира собраны: {have} из {all}.", {"have": Perks.MAX, "all": Perks.LIST.size()})
+	if left == 0:
+		return Tr.s("Следующий подарок — на ближайшем рассвете.")
+	return Tr.f("Следующий подарок — через {n} {nights}.", {"n": left, "nights": Tr.n(left, ["ночь", "ночи", "ночей"])})
+
+
+## Нажата карточка k: взять этот подарок. У клиента просьба уходит хосту — подарок придёт
+## с его ответом; страница в обоих случаях закрывается, о подарке скажет строка в игре.
+func choose_gift(k: int) -> bool:
+	var p: Player = gift_hero()
+	if p == null or k < 0 or k >= _gift_offer.size() or gift_guarded():
+		return false
+	var why: String = p.gift_choose(_gift_offer[k])
+	if why != "":
+		gift_note.text = why
+		gift_note.visible = true
+		gift_note.add_theme_color_override("font_color", WARN)
+		return false
+	if _gift_direct:
+		close()
+	else:
+		_show_items()
 	return true

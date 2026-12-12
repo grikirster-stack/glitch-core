@@ -93,7 +93,7 @@ func _help() -> void:
 		desk += "%s | %s\n" % [String(row[0]), String(row[1])]
 	var missing: Array = []
 	for key in ["A", "D", "Пробел", "W", "Shift", "S", "Левая кнопка мыши", "Правая кнопка мыши", "E", "X", "1",
-			"колесо", "Tab", "I", "J", "N", "K", "Q", "F", "Ctrl", "T", "Enter", "G", "F5", "F9", "Esc"]:
+			"колесо", "Tab", "I", "J", "N", "K", "P", "Q", "F", "Ctrl", "T", "Enter", "G", "F5", "F9", "Esc"]:
 		if not desk.contains(String(key)):
 			missing.append(key)
 	ok("справка «Управление» называет каждую клавишу, которую слушает игра", missing.is_empty(), str(missing))

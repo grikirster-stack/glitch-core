@@ -298,11 +298,13 @@ func advance_clock(dt: float) -> void:
 	# Мир восстанавливается: руда в тумане и деревья на лугах (хост; в сценариях — по флагу).
 	if Net.is_authority() and (not scenario_mode or regrow_in_scenario):
 		World.start_dawn_regrow(day_number)
-	# Пережил ночь — рыбки каждому живому герою.
+	# Пережил ночь — рыбки каждому живому герою и, когда подошёл срок, подарок рассвета.
 	if Net.is_authority():
 		for h in (players if not players.is_empty() else [local_player]):
 			if h != null and is_instance_valid(h) and not bool(h.get("dead")):
 				give_fish(h, FISH_DAWN)
+				if gifts_on():
+					h.call("gift_dawn", day_number - 1)
 		_farm_records()
 	# Хроника мира закрывает прошлую смену раньше всех: автосохранение рассвета пишет её уже
 	# закрытой.
@@ -1927,8 +1929,18 @@ func fish_local(n: int) -> void:
 
 ## Сценарии кошелёк не трогают, пока сценарий сам не разрешит.
 var fish_in_scenario: bool = false
+## Подарок рассвета (Perks, ADR-021) в сценариях молчит, пока сценарий сам не разрешит:
+## герой с лишним прыжком или обзором сбил бы чужие замеры.
+var gifts_in_scenario: bool = false
+
+
 ## Смена, в которую уже подсказали «хватает на навык».
 var _skill_hint_day: int = -1
+
+
+## Дарит ли этот мир подарки рассвета: в мастерской всё есть и так, у главы свои правила.
+func gifts_on() -> bool:
+	return not creative and not in_mission() and (not scenario_mode or gifts_in_scenario)
 
 
 ## Клиент: состояние деревни с хоста.
