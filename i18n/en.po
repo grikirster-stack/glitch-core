@@ -52,6 +52,10 @@ msgid "Листва"
 msgstr "Leaves"
 
 #: scripts/autoload/db.gd
+msgid "Мячик"
+msgstr "Ball"
+
+#: scripts/autoload/db.gd
 msgid "Пурпурный лепесток"
 msgstr "Purple petal"
 
@@ -978,6 +982,14 @@ msgid "три разных луча по очереди, каждый — не �
 msgstr "three different beams in turn, each for at least a quarter of the growth"
 
 #: scripts/core/item_notes.gd
+msgid "Брось и пинай: набеги, подпрыгни под него или махни лапой. E рядом — забрать"
+msgstr "Throw it and kick it: run into it, jump under it or swing your paw. Press E nearby to pick it up"
+
+#: scripts/core/item_notes.gd
+msgid "В воде мячик плавает. E рядом с ним — забрать в рюкзак"
+msgstr "The ball floats in water. Press E nearby to put it in your backpack"
+
+#: scripts/core/item_notes.gd
 msgid "Вложи в фонарик-цветок: E у фонарика с лепестком в лапе — засветит его цветом"
 msgstr "Put it in a flower lamp: press E at the lamp while holding a petal — it glows that color"
 
@@ -988,6 +1000,10 @@ msgstr "Hold it and place it on grass or dirt (a palm — on sand): the sprout n
 #: scripts/core/item_notes.gd
 msgid "Возьми в лапу лепесток цветка света и нажми E у фонарика: засветит цветом лепестка"
 msgstr "Hold a light flower petal and press E at the lamp: it will glow the color of the petal"
+
+#: scripts/core/item_notes.gd
+msgid "Возьми мячик в лапу и брось: летит по дуге, скачет от земли и стен, потом катится"
+msgstr "Hold the ball and throw it: it flies in an arc, bounces off the ground and walls, then rolls"
 
 #: scripts/core/item_notes.gd
 msgid "Второй и третий цвет нашивки — цветки в кроне; больше вышито — пышнее крона"
@@ -1046,12 +1062,20 @@ msgid "Листва для кроны и живой изгороди: стави
 msgstr "Leaves for a treetop or a hedge: it is a block, but you can walk through it"
 
 #: scripts/core/item_notes.gd
+msgid "Набеги на него — пнёшь. Подпрыгни под него — отобьёшь головой. Взмах лапой бьёт сильнее"
+msgstr "Run into it to kick it. Jump under it to head it. A paw swing hits harder"
+
+#: scripts/core/item_notes.gd
 msgid "Направь на него луч горелки или коллектора. Какого цвета луч — такого будет цветок"
 msgstr "Point a burner or collector beam at it. The flower will be the color of the beam"
 
 #: scripts/core/item_notes.gd
 msgid "Нашивки нет — дерево вырастет обычным. Ателье — в главном меню"
 msgstr "No patch — the tree grows plain. The Sewing Room is in the main menu"
+
+#: scripts/core/item_notes.gd
+msgid "Не давай упасть: котику скажут, сколько раз подряд он набил. Вдвоём — пасуйте друг другу"
+msgstr "Keep it in the air: your kitty hears how many times in a row. With a friend — pass it to each other"
 
 #: scripts/core/item_notes.gd
 msgid "Нитка света: возьми {thread_petals} лепестков цвета в лапу и поставь, как блок. Спросит — повтори"
@@ -1100,6 +1124,10 @@ msgstr "A little lantern on a string: shines like a lantern, and you can walk th
 #: scripts/core/item_notes.gd
 msgid "Черепица для крыши домика: крепкий блок, по нему можно ходить"
 msgstr "Tiles for the roof of a house: a strong block you can walk on"
+
+#: scripts/core/item_notes.gd
+msgid "купи в лавке игрушек Города котиков"
+msgstr "buy it at the toy shop in Cat City"
 
 #: scripts/core/item_notes.gd
 msgid "сними блок с кроны Большого дерева над лагерем"
@@ -1651,6 +1679,16 @@ msgstr "Planted! The sprout will grow into a tree."
 msgid "Такой карточки в этом подарке нет."
 msgstr "That card is not in this gift."
 
+#: scripts/entities/toy_ball.gd
+msgid "Набил мячик {n} {times} подряд!"
+msgstr "Kept the ball up {n} {times} in a row!"
+
+#: scripts/entities/toy_ball.gd
+msgid "раз"
+msgid_plural "раз"
+msgstr[0] "time"
+msgstr[1] "times"
+
 #: scripts/machines/chest.gd
 msgid "Заперт, {soon} · [E] — открыть"
 msgstr "Locked, {soon} · [E] — open"
@@ -2167,6 +2205,10 @@ msgstr "[E] — into the town hall: the hall, the office and the tower clock"
 #: scripts/ui/hud.gd
 msgid "[E] — в рыбную лавку"
 msgstr "[E] — into the fish shop"
+
+#: scripts/ui/hud.gd
+msgid "[E] — забрать мячик"
+msgstr "[E] — pick up the ball"
 
 #: scripts/ui/hud.gd
 msgid "Вернуться в редактор карты [C]"

@@ -156,6 +156,20 @@ static func _items_state() -> Array:
 		if e.dropped_by != 0:   # выброшена и ждёт, пока бросивший отойдёт (#948)
 			rec["dropped"] = true
 		out.append(rec)
+	# Мячик (ToyBall, ADR-022) в файле — предмет, который лежит там же и ждёт без срока:
+	# загрузил мир — подобрал и бросил снова.
+	for ball in _ball_nodes():
+		out.append({"id": IDs.I.BALL, "count": 1, "pos": (ball as Node2D).global_position, "vel": Vector2.ZERO,
+				"grounded": false, "age": 0.0, "despawn": false, "pickup_delay": 0.0, "bag": []})
+	return out
+
+
+## Мячики мира, которых считает этот процесс (не марионетки сети).
+static func _ball_nodes() -> Array:
+	var out: Array = []
+	for n in World.get_tree().get_nodes_in_group(ToyBall.GROUP):
+		if is_instance_valid(n) and not n.is_queued_for_deletion() and not bool(n.get("net_puppet")):
+			out.append(n)
 	return out
 
 
@@ -387,6 +401,9 @@ static func _clear_world_nodes() -> void:
 	for e in _item_nodes():
 		e.get_parent().remove_child(e)
 		e.queue_free()
+	for ball in _ball_nodes():
+		ball.get_parent().remove_child(ball)
+		ball.queue_free()
 
 
 ## Поставить постройки из файла. Неизвестный тип пропускается (файл новее игры).

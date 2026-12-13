@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 103
-const SCHEMA_HASH: String = "c3fd38860127dc4c00791c8f33f85848"
+const SCHEMA_PROTO: int = 104
+const SCHEMA_HASH: String = "16ab0ba5ea562b43627b292dc6cb47f9"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -315,10 +315,15 @@ func _codec() -> bool:
 	# Котики-мобы и звёздочки (Msg.MOBS).
 	var mobs: Array = [{"kind": 0, "id": 65535, "pos": Vector2(10239.75, 0.25), "flags": 255},
 			{"kind": 1, "id": 2, "pos": Vector2(800.5, 700.0), "flags": 8}]
-	var stars: Array = [{"id": 7, "pos": Vector2(812.25, 690.0), "vel": Vector2(-188.0, 12.0), "reflected": true, "stuck": false},
-			{"id": 8, "pos": Vector2(0.0, 2879.75), "vel": Vector2(508.0, -508.0), "reflected": false, "stuck": true}]
+	# Третья строка — мячик (ToyBall, ADR-022): та же строка звёздочки с флагом «мячик», лежит.
+	var stars: Array = [{"id": 7, "pos": Vector2(812.25, 690.0), "vel": Vector2(-188.0, 12.0), "reflected": true, "stuck": false,
+			"ball": false},
+			{"id": 8, "pos": Vector2(0.0, 2879.75), "vel": Vector2(508.0, -508.0), "reflected": false, "stuck": true,
+			"ball": false},
+			{"id": 1, "pos": Vector2(640.5, 512.0), "vel": Vector2(-248.0, -300.0), "reflected": false, "stuck": true,
+			"ball": true}]
 	var mb: PackedByteArray = NetCodec.encode_mobs(mobs, stars)
-	ok("MOBS: 2 + 8·n + 9·m", mb.size() == 2 + 2 * NetCodec.MOB_BYTES + 2 * NetCodec.STAR_BYTES, "%d Б" % mb.size())
+	ok("MOBS: 2 + 8·n + 9·m", mb.size() == 2 + 2 * NetCodec.MOB_BYTES + 3 * NetCodec.STAR_BYTES, "%d Б" % mb.size())
 	ok("мобы и звёздочки туда-обратно", NetCodec.decode_mobs(mb) == {"mobs": mobs, "stars": stars},
 			str(NetCodec.decode_mobs(mb)))
 	ok("пустой кадр мобов — 2 Б", NetCodec.encode_mobs([], []).size() == 2
