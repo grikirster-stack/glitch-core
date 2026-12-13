@@ -8,6 +8,8 @@ extends SceneTree
 ## --update=1.2.3 — будто вышла такая версия: кнопка обновления видна; --touch — телефон.
 ## --atelier=маска — экран ателье с вышитым сердечком и нитками света по маске (Atelier.light_bit):
 ## 0 — ниток нет, 65 — красная и белая. Профиль у прогона свой (TestEnv), профиль игрока цел.
+## --date=ГГГГ-ММ-ДД — какой сегодня день (кнопка «Мир дня» экрана free, docs/adr/0023-daily-world.md);
+## --daily=N — мир этого дня уже начат и дошёл до смены N: кнопка его продолжает.
 
 var _out: String = "res://.work/menu.png"
 var _hero: bool = false
@@ -16,6 +18,7 @@ var _try: int = -1
 var _screen: String = ""
 var _update: String = ""
 var _atelier: int = -1
+var _daily: int = 0
 var _frames: int = 0
 var _menu: Node = null
 
@@ -36,10 +39,30 @@ func _initialize() -> void:
 			_update = a.substr(9)
 		elif a.begins_with("--atelier="):
 			_atelier = int(a.substr(10))
+		elif a.begins_with("--date="):
+			var parts: PackedStringArray = a.substr(7).split("-")
+			if parts.size() == 3:
+				DailyWorld.fake_today = {"year": int(parts[0]), "month": int(parts[1]), "day": int(parts[2])}
+		elif a.begins_with("--daily="):
+			_daily = int(a.substr(8))
 	root.set_flag(Window.FLAG_NO_FOCUS, true)
 	root.position = Vector2i(-10000, -10000)
+	if _daily > 0:
+		_start_daily(_daily)
 	_menu = load("res://scenes/menu.tscn").instantiate()
 	root.add_child(_menu)
+
+
+## Мир сегодняшнего дня будто уже начат: в его слоте — сохранение со сменой day. Файл — свой
+## у прогона (TestEnv), сохранения игрока целы.
+func _start_daily(day: int) -> void:
+	var save_s: GDScript = load("res://scripts/core/save.gd")
+	var date: Dictionary = DailyWorld.today()
+	var title: String = DailyWorld.title(date)
+	var file: FileAccess = FileAccess.open(save_s.path_for(save_s.title_slot(title)), FileAccess.WRITE)
+	file.store_buffer(save_s.encode({"version": save_s.VERSION, "seed": DailyWorld.number(date), "title": title,
+			"game": {"day_number": day}, "world": {}, "player": {}}))
+	file.close()
 
 
 func _process(_delta: float) -> bool:

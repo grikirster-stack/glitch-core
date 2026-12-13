@@ -70,6 +70,9 @@ var objective_stage: int = 0
 ## как player: цикл autoload → class_name. Цель главы заменяет четыре этапа релея:
 ## update_objective молчит, трекер HUD показывает задачи главы.
 var mission = null
+## Мир этой игры нарисован в мастерской («Играть на этой карте», Creative.play_map): по номеру
+## мира такой же не открыть, и журнал номер не называет (ADR-023). Флаг живёт в сохранении.
+var handmade: bool = false
 ## Мастерская — режим «креатив» (docs/adr/0011-workshop.md): всё есть и ничего не грозит.
 ## Флаг живёт в сохранении; правила мира без опасностей — WorldPack.peaceful. Только одиночная
 ## игра: в сети флаг не поднимается. Слоты, каталог вещей и слова — Creative.
@@ -132,6 +135,7 @@ func _ready() -> void:
 func reset_run() -> void:
 	state = State.PLAYING
 	creative = false                # мастерскую включает main.gd (меню) или файл сохранения
+	handmade = false
 	editing = false
 	editor_state = {}
 	time_of_day = Balance.START_TIME
@@ -2636,6 +2640,7 @@ const SAVE_FIELDS: Array[String] = [
 	"guide_latch", "raid_note", "guide_fiber", "guide_lit",
 	"lock_quest",                        # задание Звездочёта: кодовый замок (docs/logic.md)
 	"light_blooms",                      # цветок света: сколько раскрылось (docs/light-flower.md)
+	"handmade",                          # мир нарисован в мастерской (ADR-023): номер его не повторит
 ]
 
 
@@ -2678,6 +2683,7 @@ func load_state(d: Dictionary) -> void:
 			set(f, d[f])
 	# Файл до цветка света: в том мире ещё ни один не раскрылся.
 	light_blooms = maxi(0, int(d.get("light_blooms", 0)))
+	handmade = bool(d.get("handmade", false))   # файл до флага — обычный мир
 	rest_used = maxf(0.0, float(d.get("rest_used", 0.0)))
 	# Мастерская: только одиночная игра. Файл мастерской, поднятый сервером, — обычная игра.
 	creative = bool(d.get("creative", false)) and not Net.is_online()

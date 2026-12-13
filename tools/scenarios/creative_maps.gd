@@ -167,6 +167,11 @@ func _play_map() -> void:
 			and not bool(game.get("creative", true)) and int(game.get("day", 0)) == 1
 			and MainMenu.save_row_text(game).begins_with("«%s»" % title) and not MainMenu.save_row_text(game).contains("мастерская"),
 			MainMenu.save_row_text(game).replace("\n", " | "))
+	# Карта нарисована руками: по номеру мира такой же не открыть (ADR-023).
+	var game_file: Dictionary = Save.decode(FileAccess.get_file_as_bytes(Save.path_for(Save.title_slot(title))))
+	ok("игра на карте помечена «нарисована руками»: журнал номер мира не называет, пометка лежит в файле",
+			Game.handmade and UI.journal.world_number() < 0 and bool((game_file.get("game", {}) as Dictionary).get("handmade", false))
+			and not bool((Save.decode(FileAccess.get_file_as_bytes(Save.path_for(Creative.slot(WORKSHOP)))).get("game", {}) as Dictionary).get("handmade", true)))
 	# Из обычной игры кнопка ничего не делает.
 	var again: String = Creative.play_map(player, get_tree().current_scene)
 	ok("из обычной игры «Играть на этой карте» ничего не делает", again == "" and Save.title == title
