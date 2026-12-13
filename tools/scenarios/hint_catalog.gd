@@ -105,6 +105,7 @@ static func hints(kind: String, m: MachineBase, hero_uid: int) -> Array:
 							out.append(Ember.hint_for(int(c), coal, sun, paw))
 		"Dispenser":
 			out.append(Dispenser.hint_for(true, false, IDs.I.NONE))
+			out.append(Dispenser.hint_for(true, false, IDs.I.NONE, true))
 			out.append(Dispenser.hint_for(false, true, IDs.I.NONE))
 			for id in DB.item_defs.keys():
 				out.append(Dispenser.hint_for(false, true, int(id)))

@@ -100,6 +100,10 @@ func _plan() -> Dictionary:
 	var from: Chest = source()
 	if from == null:
 		return {"why": Why.NO_SOURCE}
+	# Сундук ушедшего хозяина чужой тележке не отдаёт (NetLapse.locked_for): иначе замок
+	# обходился бы тележкой у запертого сундука.
+	if not from.gives_to(self):
+		return {"why": Why.LOCKED}
 	# Первая постройка впереди, которая что-то из сундука примет.
 	var any: bool = false
 	var full: bool = false
@@ -112,6 +116,10 @@ func _plan() -> Dictionary:
 	for k in range(1, Balance.CART_REACH + 1):
 		var m = World.machines.get(cell + _ahead() * k)
 		if m == null or not is_instance_valid(m) or m.is_queued_for_deletion() or m is Workplace or m is FishPail:
+			continue
+		# Из сундука ушедшего хозяина его тележка возит только в его же постройки: чужой сундук
+		# или горелку, поставленные у неё на пути, она проезжает.
+		if NetLapse.locked_for(from, m):
 			continue
 		any = true
 		var id: int = pick(from, m, only)
@@ -271,6 +279,9 @@ func status_line() -> String:
 			else " Чтобы возила одно — возьми такую вещь из сундука за ней и нажми E."
 	if worker > 0 and state == St.IDLE and (why == Why.NO_TARGET or why == Why.NO_SOURCE):
 		return super() + " Тележку можно повернуть: стрелка на столбике — куда везти." + tail
+	# Сундук за спиной заперт (NetLapse): поворот и образец не помогут — нужен свой сундук.
+	if worker > 0 and state == St.IDLE and why == Why.LOCKED:
+		return super() + tr(" Хозяина сундука за тележкой нет в мире: взять из него нельзя. Поставь за ней свой сундук.")
 	return super() + tail
 
 

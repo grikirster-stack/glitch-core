@@ -59,7 +59,12 @@ func setup_problem() -> String:
 
 ## Откуда мастер берёт припасы: сундуки рядом и ящики запроса (в них — груз червя).
 func stores() -> Array:
-	return chests_near(cell, true)
+	var out: Array = []
+	for m in chests_near(cell, true):
+		# Сундук ушедшего хозяина чужому верстаку припасы не отдаёт (Chest.gives_to).
+		if (m as Chest).gives_to(self):
+			out.append(m)
+	return out
 
 
 ## Сколько предмета id во всех хранилищах рядом.

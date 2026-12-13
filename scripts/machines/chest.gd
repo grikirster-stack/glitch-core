@@ -16,6 +16,19 @@ var owner_uid: int = -1
 const FILL_EMPTY: int = 1
 const FILL_SOME: int = 2
 var net_fill: int = 0
+## Клиент: слово хоста о замке (NetLapse, ADR-018 § 3.5) — в том же байте, старшие биты.
+## NF_AWAY — хозяина нет в мире выделенного сервера: сундук заперт для всех, кто сейчас в нём
+## (хозяин бы открыл). Следом четыре бита — через сколько дней сундук станет общим, когда
+## осталось меньше NetLapse.SOON_DAYS (0 — не скоро или срока нет). Раньше клиент узнавал о
+## замке только из отказа хоста: ячейки и кнопка «Забрать» выглядели как обычно.
+## Сборка без этих битов читала байт числом 0…2: запертый пустой сундук она видит непустым —
+## забрать его всё равно нельзя.
+const FILL_MASK: int = 3
+const NF_AWAY: int = 4
+const NF_DAYS_SHIFT: int = 3
+const NF_DAYS_MASK: int = 15
+var net_locked: bool = false
+var net_days: int = 0
 
 
 func _init() -> void:
@@ -71,6 +84,10 @@ func is_empty() -> bool:
 	return true
 
 
+## Цвет замка на сундуке, запертом для того, кто смотрит: холодная сталь вместо жёлтого.
+const C_LOCKED: Color = Color("#8FA6C4")
+
+
 func _draw() -> void:
 	# Кремовый ящик-контейнер: крышка отделена рамой, жёлтый замок по центру,
 	# рёбра жёсткости по бокам.
@@ -78,16 +95,82 @@ func _draw() -> void:
 	draw_rect(Rect2(-7.0, -3.0, 14.0, 2.0), C_FRAME)
 	draw_rect(Rect2(-5.0, 0.0, 1.0, 6.0), C_METAL_D)
 	draw_rect(Rect2(4.0, 0.0, 1.0, 6.0), C_METAL_D)
+	if locked_to(Game.player):
+		# Хозяина нет в мире: замок стальной и с дужкой — издали видно, что взять нельзя.
+		_draw_padlock(Vector2(0.0, -2.0))
+		return
 	draw_rect(Rect2(-2.0, -3.0, 4.0, 4.0), C_HAZARD)
 	draw_rect(Rect2(-1.0, -2.0, 2.0, 1.0), C_FRAME)
 
 
+## Стальной замок с дужкой — знак «хозяина нет в мире: взять нельзя» на сундуке и на ящиках
+## запроса и заказа (у них свой рисунок). at — середина замка.
+func _draw_padlock(at: Vector2) -> void:
+	draw_rect(Rect2(at.x - 2.0, at.y - 4.0, 4.0, 1.0), C_LOCKED)
+	draw_rect(Rect2(at.x - 2.0, at.y - 3.0, 1.0, 2.0), C_LOCKED)
+	draw_rect(Rect2(at.x + 1.0, at.y - 3.0, 1.0, 2.0), C_LOCKED)
+	draw_rect(Rect2(at.x - 3.0, at.y - 1.0, 6.0, 5.0), C_LOCKED)
+	draw_rect(Rect2(at.x - 1.0, at.y + 1.0, 2.0, 2.0), C_FRAME)
+
+
+## Заперт ли сундук для героя hero (NetLapse: хозяина нет в мире выделенного сервера): положить
+## можно, взять и забрать сам сундук — нет. У хоста — по правилу, у клиента — по слову хоста:
+## хозяина нет, значит, заперт для всех, кто сейчас в мире.
+func locked_to(hero) -> bool:
+	if Net.is_client():
+		return net_locked
+	return NetLapse.locked(self, hero)
+
+
+## Через сколько дней запертый сундук станет общим, когда осталось меньше NetLapse.SOON_DAYS
+## (0 — не скоро, срока нет или сундук не заперт). У клиента — по слову хоста.
+func days_to_free() -> int:
+	return net_days if Net.is_client() else NetLapse.days_left(self)
+
+
+## Что сказать о запертом сундуке: чей он, что с ним можно (pickup — хотели забрать его самого)
+## и — когда срок близко — через сколько дней он станет общим. Ник хозяина знает только хост.
+func locked_line(pickup: bool = false) -> String:
+	var line: String = NetLapse.locked_text(0 if Net.is_client() else owner_uid, pickup)
+	var soon: String = NetLapse.soon_text(days_to_free())
+	return line if soon == "" else line + " " + soon
+
+
+## Подсказка у запертого сундука (плашка над хотбаром): взять нельзя, открыть и положить —
+## можно; срок близко — через сколько дней он станет общим. Состояние — первым: на телефоне от
+## плашки остаётся кусок до « · ».
+func locked_hint() -> String:
+	var soon: String = NetLapse.soon_short(days_to_free())
+	if soon != "":
+		return Tr.f("Заперт, {soon} · [E] — открыть", {"soon": soon})
+	return Tr.s("Заперт: хозяина нет в мире · [E] — открыть")
+
+
+## Отдаёт ли сундук вещи постройке taker (раздатчик, горелка, огонёк, пресс, тележка, верстак,
+## прилавок, почтовая площадка, кормушка, заводной котик). Нет — когда хозяина сундука нет в
+## мире выделенного сервера, а постройка чужая (NetLapse.locked_for): замок закрывает сундук и
+## от машин. Тому, кто поставил постройку, об отказе говорится один раз. Класть в такой сундук
+## можно всем.
+func gives_to(taker) -> bool:
+	if not NetLapse.locked_for(self, taker):
+		return true
+	NetLapse.tell_refused(self, taker)
+	return false
+
+
 ## Сундук хозяина, которого сейчас нет в мире выделенного сервера, чужому не забрать: в него
-## можно только положить (NetLapse). Спрашивает хост — про героя, который снимает.
+## можно только положить (NetLapse). Хост спрашивает про героя, который снимает; клиент знает
+## о замке из записи сети — плашка «Забрать» у такого сундука молчит.
 func pickup_denied_for(hero) -> String:
-	if NetLapse.locked(self, hero):
-		return NetLapse.locked_text(owner_uid, true)
+	if locked_to(hero):
+		return locked_line(true)
 	return super(hero)
+
+
+## То же для героя этого экрана: по этому вопросу подсказка и окно сундука решают, показывать ли
+## кнопку «Забрать».
+func pickup_denied() -> String:
+	return locked_line(true) if locked_to(Game.player) else super()
 
 
 ## Сундук сняли или снесли — содержимое на землю, ничего не пропадает: высыпанное ждёт
@@ -134,7 +217,7 @@ func load_state(d: Dictionary) -> void:
 # ------------------------------------------------------------- СЕТЬ (PROTO 24, #315)
 ## Хвост после базы: метка владельца u16 (owner_tag). 0xFFFF — ничей (-1). Длина базы
 ## не меняется. В резервном байте базы (№ 2, раньше всегда 0) — пуст ли сундук
-## (FILL_EMPTY / FILL_SOME): длина записи та же, прежняя сборка байт не читает.
+## (FILL_EMPTY / FILL_SOME) и замок (NF_AWAY, дни до общего хозяйства): длина записи та же.
 
 
 ## Метка владельца для клиентов: 0…0xFFFE из uid. Сам uid клиентам не ходит — он ключ к
@@ -156,6 +239,8 @@ func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	var u: int = 0xFFFF if owner_uid < 0 else owner_tag(owner_uid)
 	b[2] = FILL_EMPTY if is_empty() else FILL_SOME
+	if NetLapse.away(self):
+		b[2] |= NF_AWAY | ((NetLapse.days_left(self) & NF_DAYS_MASK) << NF_DAYS_SHIFT)
 	b.resize(b.size() + 2)
 	b.encode_u16(MachineBase.NET_BASE_BYTES, u)
 	return b
@@ -165,7 +250,13 @@ func apply_net_state(b: PackedByteArray) -> int:
 	var n: int = super(b)
 	if n < 0 or b.size() < n + 2:
 		return n
-	net_fill = clampi(int(b[2]), 0, FILL_SOME)
+	net_fill = clampi(int(b[2]) & FILL_MASK, 0, FILL_SOME)
+	var locked: bool = (int(b[2]) & NF_AWAY) != 0
+	var days: int = (int(b[2]) >> NF_DAYS_SHIFT) & NF_DAYS_MASK if locked else 0
+	if locked != net_locked or days != net_days:
+		net_locked = locked
+		net_days = days
+		queue_redraw()   # замок на сундуке — другого цвета
 	var u: int = b.decode_u16(n)
 	owner_uid = -1 if u == 0xFFFF else u
 	return n + 2

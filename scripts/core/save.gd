@@ -886,9 +886,10 @@ static func gather_join() -> Dictionary:
 	# uid игроков — ключи к их героям на сервере: в снимок входа они не идут. Сундук
 	# несёт метку владельца (Chest.owner_tag), мешок погибшего — без хозяина: кто его
 	# поднимет, всё равно решает хост.
+	# И «кто поставил постройку» (MachineBase.placed_by) — тоже uid: из записи уходит.
 	for rec in d["machines"]:
-		if rec is Dictionary and int(rec.get("owner_uid", -1)) >= 0:
-			rec["owner_uid"] = Chest.owner_tag(int(rec["owner_uid"]))
+		if rec is Dictionary:
+			MachineBase.for_client(rec)
 	for rec in d["items"]:
 		if rec is Dictionary:
 			rec.erase("bag_owner")

@@ -1567,6 +1567,18 @@ msgstr "Planted! The sprout took your DNA — {colors}: it will grow by your pat
 msgid "Посажено! Росток вырастет в дерево."
 msgstr "Planted! The sprout will grow into a tree."
 
+#: scripts/machines/chest.gd
+msgid "Заперт, {soon} · [E] — открыть"
+msgstr "Locked, {soon} · [E] — open"
+
+#: scripts/machines/chest.gd
+msgid "Заперт: хозяина нет в мире · [E] — открыть"
+msgstr "Locked: the owner is away · [E] — open"
+
+#: scripts/machines/dispenser.gd
+msgid "Сундук рядом заперт: хозяина нет в мире"
+msgstr "The chest nearby is locked: its owner is away"
+
 #: scripts/machines/ember.gd
 msgid "Топка огонька полна."
 msgstr "The ember's firebox is full."
@@ -1729,6 +1741,10 @@ msgstr "The lens is set into the lighthouse."
 msgid "Сирене нужен луч."
 msgstr "The siren needs a beam."
 
+#: scripts/machines/work_cart.gd
+msgid " Хозяина сундука за тележкой нет в мире: взять из него нельзя. Поставь за ней свой сундук."
+msgstr " The owner of the chest behind the cart is not in the world: nothing can be taken from it. Put your own chest behind the cart."
+
 #: scripts/machines/workplace.gd
 msgid "берёт рыбку за смену"
 msgstr "taking a fish for the shift"
@@ -1736,6 +1752,14 @@ msgstr "taking a fish for the shift"
 #: scripts/machines/workplace.gd
 msgid "ждёт рыбку: %s"
 msgstr "waiting for a fish: %s"
+
+#: scripts/machines/workplace.gd
+msgid "ждёт: сундук заперт"
+msgstr "waiting: the chest is locked"
+
+#: scripts/machines/workplace.gd
+msgid "сундук заперт"
+msgstr "chest is locked"
 
 #: scripts/machines/worm_burrow.gd
 msgid "рейс"
@@ -1853,8 +1877,20 @@ msgid ": положить можно, взять — нет."
 msgstr ": you can put things in, but not take them out."
 
 #: scripts/net/net_lapse.gd
+msgid "{what}: сундук котика {who} заперт, пока его нет в мире, — из него не берёт."
+msgstr "{what}: {who}'s chest is locked while they are not in the world — it takes nothing from it."
+
+#: scripts/net/net_lapse.gd
+msgid "{what}: сундук рядом заперт, пока его хозяина нет в мире, — из него не берёт."
+msgstr "{what}: the chest nearby is locked while its owner is not in the world — it takes nothing from it."
+
+#: scripts/net/net_lapse.gd
 msgid "Давно оставленное хозяйство стало общим: его можно разобрать и построить своё."
 msgstr "A long-abandoned farm became shared: you can take it apart and build your own."
+
+#: scripts/net/net_lapse.gd
+msgid "Постройка"
+msgstr "Building"
 
 #: scripts/net/net_lapse.gd
 msgid "Хозяина этого сундука сейчас нет в мире"
@@ -1865,8 +1901,22 @@ msgid "Хозяйство котика %s стало общим: его можн
 msgstr "%s's farm became shared: you can take it apart and build your own."
 
 #: scripts/net/net_lapse.gd
+msgid "Через {n} {days} он станет общим."
+msgstr "In {n} {days} it becomes shared."
+
+#: scripts/net/net_lapse.gd
 msgid "Это сундук котика %s, а его сейчас нет в мире"
 msgstr "This chest belongs to %s, who is not in the world right now"
+
+#: scripts/net/net_lapse.gd
+msgid "день"
+msgid_plural "дней"
+msgstr[0] "day"
+msgstr[1] "days"
+
+#: scripts/net/net_lapse.gd
+msgid "через {n} {days} станет общим"
+msgstr "shared in {n} {days}"
 
 #: scripts/net/net_players.gd
 msgid "Связь с хостом прерывается…"
@@ -2057,6 +2107,18 @@ msgstr "Hide tips"
 #: scripts/ui/hud.gd
 msgid "Хозяйство зовёт: %d. Клик или [J] — журнал, страница «Хозяйство»"
 msgstr "The farm is calling: %d. Click or [J] — journal, “Farm” page"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · заперт"
+msgstr " · locked"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · заперт: хозяина нет в мире"
+msgstr " · locked: the owner is away"
+
+#: scripts/ui/inventory_panel.gd
+msgid "сундук заперт: положить можно, взять — нет"
+msgstr "chest is locked: you can put things in, but not take them out"
 
 #: scripts/ui/journal_panel.gd
 msgid "Все восемь цветков выросли у тебя: гербарий собран!"

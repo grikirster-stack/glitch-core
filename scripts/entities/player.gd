@@ -6087,7 +6087,8 @@ func _refuse_foreign_chest(c: Chest) -> void:
 	var uid: int = int(net_uid) if get("net_uid") != null else 0
 	if NetLapse.locked(c, self):
 		# Хозяина нет в мире выделенного сервера: сундук открывается, но взять из него нельзя.
-		_notify(NetLapse.locked_text(owner), Color(1.0, 0.75, 0.55), IDs.I.CHEST)
+		# Срок близко — строка говорит, через сколько дней сундук станет общим.
+		_notify(c.locked_line(), Color(1.0, 0.75, 0.55), IDs.I.CHEST)
 	elif owner >= 0 and owner != uid:
 		_notify("Чужой сундук. Метку базы ставит только хозяин.", Color(1.0, 0.55, 0.4))
 
@@ -6116,6 +6117,10 @@ const NOTE_GONDOLA_CARGO: String = "Гондола на канате! Она в�
 ## Ящик запроса и ящик заказа — те же сундуки; нора помнит хозяина, его ник и окрас (бантик червя).
 func _stamp_placed(kind: String, cell: Vector2i) -> void:
 	var m = World.machines.get(cell)
+	# Кто поставил — у любой постройки: по этой отметке запертый сундук ушедшего хозяина отличает
+	# его раздатчик и горелку от чужих (NetLapse.locked_for).
+	if m is MachineBase:
+		(m as MachineBase).placed_by = WormPets.uid_of(self)
 	if m is WormBurrow or m is Workplace or m is FishPail or m is SkiRental or m is Stall or m is MailPad \
 			or m is LightBud:
 		m.stamp(self)

@@ -55,6 +55,22 @@ var turn_free: bool = false
 ## Машина постройки, которую держит сосед по миру (хранитель, KeeperPost): забрать её нельзя,
 ## а крутить и настраивать можно — он вернёт, как было. Ставит World.pack_machine_put.
 var kept: bool = false
+## Кто поставил постройку: uid героя (Player._stamp_placed). 0 — неизвестно: её поставил мир,
+## глава или сборка старше этой отметки. У построек без хозяина (раздатчик, горелка, огонёк,
+## пресс, пульт заводного котика, кормушка) по ней NetLapse решает, чьи они: запертый сундук
+## ушедшего хозяина отдаёт вещи только его собственным постройкам (NetLapse.locked_for).
+## Живёт в сохранении; клиентам не идёт.
+var placed_by: int = 0
+
+
+## Запись постройки для клиента (снимок входа, новая постройка): uid игроков — ключи к их
+## героям на сервере, клиентам они не идут. Хозяин — меткой (Chest.owner_tag), а «кто поставил»
+## убран: чья постройка у запертого сундука, решает хост. Меняет и возвращает тот же словарь.
+static func for_client(state: Dictionary) -> Dictionary:
+	if int(state.get("owner_uid", -1)) >= 0:
+		state["owner_uid"] = Chest.owner_tag(int(state["owner_uid"]))
+	state.erase("by")
+	return state
 
 
 static func place_machine(p_kind: String, c: Vector2i) -> bool:
@@ -549,6 +565,8 @@ func save_state() -> Dictionary:
 		d["turn_free"] = true
 	if kept:
 		d["kept"] = true
+	if placed_by > 0:
+		d["by"] = placed_by
 	return d
 
 
@@ -566,6 +584,7 @@ func load_state(d: Dictionary) -> void:
 	permanent = bool(d.get("permanent", permanent))
 	turn_free = bool(d.get("turn_free", turn_free))
 	kept = bool(d.get("kept", kept))
+	placed_by = int(d.get("by", placed_by))
 	raid_stopped = bool(d.get("raid_stopped", false))
 	_output = load_counts(d.get("output", {}))
 	_last_progress = -1.0

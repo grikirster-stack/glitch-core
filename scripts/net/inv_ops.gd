@@ -495,7 +495,7 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 				res["chest"] = _chest_at(int(a["cell"]))
 				return res
 			if op == Op.TAKE_ALL and NetLapse.locked(ch, p):
-				return {"ok": false, "text": NetLapse.locked_text(ch.owner_uid), "chest": ch}
+				return {"ok": false, "text": ch.locked_line(), "chest": ch}
 			var r: Dictionary = take_all(p.inv, ch) if op == Op.TAKE_ALL else put_all(p.inv, ch)
 			return {"ok": int(r["n"]) > 0, "text": String(r["text"]), "chest": ch}
 		Op.MARK:
@@ -524,7 +524,7 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 					res["text"] = "Сундук далеко."
 					return res
 				if NetLapse.locked(chd, p):
-					return {"ok": false, "text": NetLapse.locked_text(chd.owner_uid), "chest": chd}
+					return {"ok": false, "text": chd.locked_line(), "chest": chd}
 			var arr = _arr(p, chd, int(a["from"]))
 			if arr == null or not _expect(arr, int(a["fslot"]), int(a["id"]), int(a["n"])):
 				res["text"] = "Опоздали: в ячейке уже другое."
@@ -625,7 +625,7 @@ func _exec_move(p: Player, op: int, a: Dictionary) -> Dictionary:
 			return res
 	res["chest"] = ch
 	if ch != null and _takes_from_locked(p, ch, from, to, tslot, a):
-		res["text"] = NetLapse.locked_text(ch.owner_uid)
+		res["text"] = ch.locked_line()
 		return res
 	var src = _arr(p, ch, from)
 	if src == null:
