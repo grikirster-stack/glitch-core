@@ -15,6 +15,10 @@ const SIZE: Vector2 = Vector2(12.0, 22.0)
 const SWARM_SIZE: Vector2 = Vector2(8.0, 8.0)	## Тело роя: мелкое и летучее.
 const MAX_HP: float = 100.0			## hp эха; у остальных типов — из Balance.PHANTOMS.
 const KINDS: Array[String] = ["echo", "swarm", "shade", "burrower", "doppel"]
+## Что говорят, когда тень рассеяна: герою, а по сети — всей команде. Вторая строка — тень
+## задела звёздочка ниндзя (ADR-024): хвалить героя не за что.
+const DISPELLED: String = "Тень рассеяна! Хорошая работа."   # i18n: таблица
+const DISPELLED_BY_STAR: String = "Звёздочка ниндзя рассеяла тень!"   # i18n: таблица
 
 # --- Лимиты и тайминги ------------------------------------------------------
 const MAX_PHANTOMS: int = Balance.MAX_PHANTOMS	## Больше стольких копий в сцене не держим.
@@ -1475,6 +1479,23 @@ func approach(t: float, at: Vector2) -> void:
 		repath = 0.0
 
 
+## Тени и ниндзя не дружат (ADR-024): тень, которую задела звёздочка ниндзя, t секунд идёт
+## к бросившему (точка at), а не к герою. Курс директора к герою (seek_los) на этом кончается:
+## дальше тень охотится сама. Налёт на базу, осада главы и оглушённая тень идут своим чередом.
+## true — тень отвлеклась.
+func grudge(t: float, at: Vector2) -> bool:
+	if net_puppet or not alive or t <= 0.0 or raid or _on_siege() or stun > 0.0:
+		return false
+	seek_los = false
+	approach_t = t
+	approach_at = at
+	if state != St.FLEE:
+		state = St.CHASE
+		target_machine = null
+		repath = 0.0
+	return true
+
+
 ## Сирена (#172): FLEE на t секунд от точки from, независимо от light_flee.
 ## Рой и тень света не боятся — от сирены бегут так же. Пока таймер > 0,
 ## _decide состояние не меняет. Стан и смерть — исключения (их проверяет _tick).
@@ -1836,7 +1857,9 @@ func wave_hold(t: float, from: Vector2 = Vector2.ZERO, hold: bool = true) -> voi
 		seek_los = false
 
 
-func take_damage(amount: float, from: Vector2) -> void:
+## Удар по тени из точки from. foe_star — её задела звёздочка ниндзя (тени и ниндзя не
+## дружат, ADR-024): рассеется — это не заслуга героя, ни счёта, ни рыбок за неё нет.
+func take_damage(amount: float, from: Vector2, foe_star: bool = false) -> void:
 	if not alive or net_puppet:   # СЕТЬ: урон марионетке считает хост
 		return
 	hp -= amount
@@ -1860,12 +1883,14 @@ func take_damage(amount: float, from: Vector2) -> void:
 		alive = false
 		if raid:
 			Threat.raid_repelled()
-		Game.stats_kills += 1
-		Game.notify("Тень рассеяна! Хорошая работа.", Color(0.5, 0.9, 1.0))
-		Game.give_fish(_killer_near(from), int(Balance.PHANTOM_FISH.get(kind, 0)))
+		var said: String = DISPELLED_BY_STAR if foe_star else DISPELLED
+		if not foe_star:
+			Game.stats_kills += 1
+			Game.give_fish(_killer_near(from), int(Balance.PHANTOM_FISH.get(kind, 0)))
+		Game.notify(said, Color(0.5, 0.9, 1.0))
 		Sfx.play("craft", -6.0, 0.8)
 		if Net.is_host():   # СЕТЬ: «рассеян» — всей команде
-			_net_killed()
+			_net_killed(said)
 		drop_fish()
 		_drop_loot()
 		_drop_black_box()
@@ -2065,9 +2090,8 @@ func _net_dig_fx(cell: Vector2i, t: int) -> void:
 
 
 ## Хост: фантом рассеян — уведомление и звук всей команде (канал 0).
-func _net_killed() -> void:
-	Net.send(NetCodec.Msg.EVENT, NetCodec.encode_notify(global_position, "Тень рассеяна! Хорошая работа.",
-			Color(0.5, 0.9, 1.0)))
+func _net_killed(said: String = DISPELLED) -> void:
+	Net.send(NetCodec.Msg.EVENT, NetCodec.encode_notify(global_position, said, Color(0.5, 0.9, 1.0)))
 	NetPlayers.send_sound(global_position, "craft", -6.0, 0.8)
 
 

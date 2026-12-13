@@ -15,6 +15,10 @@ extends CatMob
 ## постройки — разобранными. Домики Мурграда, терминалы и коренную породу не трогает.
 ## Гуляющий спокойный Мур чужие стены не ломает — разворачивается; ломает, только если
 ## его заперли с обеих сторон.
+##
+## Теней Мур не любит (ADR-024): тень ближе GIANT_SCARE_R — «ШШШ!», и она бежит от него, как
+## от сирены. Спящий для этого просыпается. Рядом с ним ночью спокойно от теней — но не от
+## ниндзя. Тени налёта на базу идут своим курсом: Мур отгоняет тени от себя, а не сторожит.
 
 enum St { WANDER, NAP, ANGRY, HOME }
 
@@ -22,6 +26,15 @@ enum St { WANDER, NAP, ANGRY, HOME }
 const LOOK_PARTS: Array = [4, 4, 0, 3]
 const SCALE: float = 2.0
 const NAME: String = "Большой Мур"
+## Флаг строки сети «шипит»: обиделся или отгоняет тени. У ниндзя этот бит — «расколдован», у
+## червя — «уходит в землю»; Мур ни тем, ни другим не бывает. Пока бит стоит, взмах и тап в
+## Мура не целятся (Player, TouchControls) — тень рядом с ним бьют, не обижая его.
+const F_HISS: int = CatMob.F_FREED
+## Как часто Мур оглядывается на тени, с.
+const SCARE_LOOK: float = 0.3
+## Герою ближе этого говорят, что Мур отгоняет тени, px; одному герою — не чаще, с (смена).
+const SCARE_TELL_DIST: float = 240.0
+const SCARE_TELL_GAP: float = 240.0
 ## Чем можно угостить.
 const FOODS: Array = [IDs.I.CHERRY, IDs.I.APPLE, IDs.I.COCONUT, IDs.I.MUSHROOM]
 
@@ -50,6 +63,14 @@ var _blocked_r: float = -1.0e9
 ## Кого когда гладили (id героя → Game.game_time).
 var _pet_at: Dictionary = {}
 var show_name: bool = false
+## Тени (ADR-024): до следующего взгляда на них, до следующего «ШШШ!»; сколько раз отогнал.
+var _scare_t: float = 0.0
+var _scare_cd: float = 0.0
+var shades_scared: int = 0
+## Когда герою (по id узла) последний раз сказали, что Мур отгоняет тени, Game.game_time.
+static var _scare_told: Dictionary = {}
+## Марионетка: стоял ли флаг «шипит» в прошлом кадре — «ШШШ!» показываем один раз на шипение.
+var _hiss_seen: bool = false
 
 
 static func create(at: Vector2, seed: int) -> GiantCat:
@@ -93,6 +114,11 @@ func _physics_process(delta: float) -> void:
 	_hiss_t = maxf(0.0, _hiss_t - delta)
 	_paw_cd = maxf(0.0, _paw_cd - delta)
 	_bam_t = maxf(0.0, _bam_t - delta)
+	_scare_cd = maxf(0.0, _scare_cd - delta)
+	_scare_t -= delta
+	if _scare_t <= 0.0:
+		_scare_t = SCARE_LOOK
+		_scare_shades()
 	if _smash_t > 0.0:
 		# Замах по стене: стоит, лапа поднята; на исходе — удар.
 		_smash_t -= delta
@@ -292,6 +318,50 @@ func _chase(delta: float) -> float:
 	return signf(to.x) * Balance.GIANT_CHASE_SPEED
 
 
+# ------------------------------------------------------------------ ТЕНИ (ADR-024)
+
+## Тени ближе GIANT_SCARE_R бегут от Мура GIANT_SCARE_TIME секунд (Phantom.force_flee, как от
+## сирены) — и столько же после того, как отбежали. «ШШШ!» — не чаще раза в GIANT_SCARE_CD.
+## Спящий Мур просыпается и стоит, пока не уснёт снова. Героя это не касается: Мур шипит на
+## тень, а не обижается. Тени налёта и осады идут своим курсом.
+func _scare_shades() -> void:
+	var scared: int = 0
+	for p in get_tree().get_nodes_in_group("phantom"):
+		if not bool(p.get("alive")) or bool(p.get("net_puppet")) or bool(p.get("raid")) or p._on_siege():
+			continue
+		if (p as Node2D).global_position.distance_to(global_position) > Balance.GIANT_SCARE_R:
+			continue
+		p.force_flee(Balance.GIANT_SCARE_TIME, global_position)
+		scared += 1
+	if scared == 0 or _scare_cd > 0.0:
+		return
+	_scare_cd = Balance.GIANT_SCARE_CD
+	shades_scared += scared
+	_hiss_t = 1.6
+	if state == St.NAP:
+		state = St.WANDER
+		_idle_t = 3.0
+		_target_x = global_position.x
+	_sound("cat_meow", -2.0, 0.5)
+	_tell_scare()
+
+
+## Герою рядом — одна строка, что случилось: раз в смену, не на каждое «ШШШ!».
+func _tell_scare() -> void:
+	var hero: Node2D = CatMob.nearest_hero(global_position, SCARE_TELL_DIST)
+	if hero == null or not hero.has_method("tell"):
+		return
+	var key: int = hero.get_instance_id()
+	# Отметка из будущего — часы забега начались заново (новый мир): она не в счёт.
+	var since: float = Game.game_time - float(_scare_told.get(key, -1.0e9))
+	if since >= 0.0 and since < SCARE_TELL_GAP:
+		return
+	if _scare_told.size() > 64:
+		_scare_told.clear()
+	_scare_told[key] = Game.game_time
+	hero.tell(Tr.s("Большой Мур шипит на тени: рядом с ним они не подойдут."), Color(0.75, 1.0, 0.85))
+
+
 func _calm(fed: bool) -> void:
 	state = St.HOME
 	anger = 0.0
@@ -367,14 +437,18 @@ func _update_flags() -> void:
 		flags |= F_HURT
 	if _hearts_t > 0.6:
 		flags |= F_HEARTS
+	if _hiss_t > 0.0:
+		flags |= F_HISS
 
 
 func _puppet_tick(delta: float) -> void:
 	super._puppet_tick(delta)
 	var was_angry: bool = state == St.ANGRY
 	state = St.ANGRY if (flags & F_ANGRY) != 0 else (St.NAP if (flags & F_SLEEP) != 0 else St.WANDER)
-	if state == St.ANGRY and not was_angry:
+	var hiss_now: bool = (flags & F_HISS) != 0
+	if (state == St.ANGRY and not was_angry) or (hiss_now and not _hiss_seen):
 		_hiss_t = 1.6
+	_hiss_seen = hiss_now
 	_hiss_t = maxf(0.0, _hiss_t - delta)
 	_paw_t = 0.3 if (flags & F_WINDUP) != 0 else 0.0
 

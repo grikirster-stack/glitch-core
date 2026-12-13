@@ -657,6 +657,19 @@ const STAR_THROW_SPEED: float = 300.0
 const STAR_THROW_LIFE: float = 1.6
 const STAR_THROW_DMG: float = 30.0
 const STAR_THROW_CD: float = 0.45
+## Тени и ниндзя не дружат (ADR-024, docs/cats.md). Звёздочка ниндзя, встретив тень на пути,
+## ранит её на SHURIKEN_SHADE_DMG — как звёздочка героя (рой рассыпается), — и тень
+## SHADE_GRUDGE секунд идёт к ниндзя, а не к герою. Тень ближе NINJA_SHADE_SHY px — ниндзя
+## уходит от неё дымовым шагом.
+const SHURIKEN_SHADE_DMG: float = 30.0
+const SHADE_GRUDGE: float = 4.0
+const NINJA_SHADE_SHY: float = 44.0
+## Большой Мур отгоняет теней от себя: тень ближе GIANT_SCARE_R px (шесть клеток) бежит от
+## него GIANT_SCARE_TIME секунд, как от сирены (у той радиус десять клеток и десять секунд).
+## «ШШШ!» — не чаще раза в GIANT_SCARE_CD секунд.
+const GIANT_SCARE_R: float = 96.0
+const GIANT_SCARE_TIME: float = 6.0
+const GIANT_SCARE_CD: float = 3.0
 ## Мячик (ADR-022, docs/rubber.md): резиновый, с ним играют. Бросок — BALL_THROW px/с в сторону
 ## курсора и чуть вверх (BALL_THROW_UP): по ровному улетает клеток на пятнадцать вместе с
 ## отскоками. От пола отскакивает с долей скорости BALL_BOUNCE (от резины —

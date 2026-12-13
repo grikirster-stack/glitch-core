@@ -3,6 +3,8 @@ extends Node2D
 ## Звёздочка котика-ниндзя. Летит прямо (Balance.SHURIKEN_SPEED), бьёт первого героя
 ## на пути (SHURIKEN_DMG, отбрасывает). Взмах героя рядом со звёздочкой отражает её
 ## обратно — летит в бросившего и расколдовывает его сразу.
+## Тени и ниндзя не дружат (ADR-024): тень на пути звёздочки ниндзя получает
+## SHURIKEN_SHADE_DMG и идёт разбираться с бросившим (_hit_shade).
 ## Воткнулась в стену или в землю — остаётся там предметом (ItemEntity.pin): её можно
 ## забрать и бросить самому (хотелка детей: «звёздочку, которую выкинул ниндзя, можно
 ## поднять и потом использовать»). Звёздочка героя (thrown_by) — золотая: героев не ранит,
@@ -114,6 +116,9 @@ func _physics_process(delta: float) -> void:
 				queue_free()
 				return
 	else:
+		if _hit_shade():
+			queue_free()
+			return
 		var heroes: Array = Game.players if not Game.players.is_empty() else [Game.local_player]
 		for h in heroes:
 			if h == null or not is_instance_valid(h) or bool(h.get("dead")):
@@ -142,6 +147,8 @@ func _stick(np: Vector2) -> void:
 static var _pick_told: Dictionary = {}
 ## Героя ближе этого к воткнувшейся звёздочке зовём её забрать, px.
 const PICK_TELL_DIST: float = 160.0
+## Звёздочка ниндзя задевает тень ближе этого, px (звёздочка героя — 14: он целится сам).
+const SHADE_HIT: float = 12.0
 
 
 ## Звёздочка воткнулась рядом с героем, у которого их ещё не было: одна строка, что её
@@ -185,6 +192,26 @@ func _hit_foe() -> bool:
 		if bool(w.get("alive")) and w.hit_test(global_position, 12.0):
 			w.take_damage(Balance.STAR_THROW_DMG, from, hitter)
 			return true
+	return false
+
+
+## Тени и ниндзя не дружат (ADR-024): звёздочка ниндзя встретила тень на пути. Тень ранена
+## (рой рассыпается) и SHADE_GRUDGE секунд идёт к бросившему, а не к герою. Рассеялась —
+## это не заслуга героя: ни счёта, ни рыбок. true — попала (звёздочка потрачена).
+func _hit_shade() -> bool:
+	for p in get_tree().get_nodes_in_group("phantom"):
+		if not bool(p.get("alive")) or (p as Node2D).global_position.distance_to(global_position) >= SHADE_HIT:
+			continue
+		var from: Vector2 = global_position - vel.normalized() * 40.0
+		if thrower != null and is_instance_valid(thrower):
+			from = thrower.global_position
+		p.take_damage(Balance.SHURIKEN_SHADE_DMG, from, true)
+		if bool(p.get("alive")):
+			p.grudge(Balance.SHADE_GRUDGE, from)
+		Sfx.play_at("hit", global_position, -12.0, 1.8)
+		if Net.is_host():
+			NetPlayers.send_sound(global_position, "hit", -12.0, 1.8)
+		return true
 	return false
 
 
