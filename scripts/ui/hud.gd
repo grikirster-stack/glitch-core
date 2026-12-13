@@ -5314,8 +5314,9 @@ func _draw() -> void:
 					Color(C_BIO, 0.55))
 			_text_outlined(font, emp_rect.position + Vector2(6, 13), "ИМПУЛЬС [Q]" if not UI.touch_on else "ИМПУЛЬС", fs, Color(C_LINE, 0.95))
 			# Воздух под водой: ряд пузырьков (есть — светлые, кончились — пустые кружки).
-			if player.air < Player.MAX_AIR - 0.01:
-				var bub: int = int(ceil(player.air))
+			# Пузырьков всегда десять: с подарком «Рыбий хвост» каждый — на вдвое больше воздуха.
+			if player.air < player.max_air() - 0.01:
+				var bub: int = int(ceil(player.air * Player.MAX_AIR / player.max_air()))
 				for k in int(Player.MAX_AIR):
 					var bc: Vector2 = emp_rect.position + Vector2(8.0 + float(k) * 14.0, emp_rect.size.y + 10.0)
 					draw_circle(bc, 5.0, Color(C_PLATE, 0.85))

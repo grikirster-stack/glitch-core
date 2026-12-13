@@ -4826,6 +4826,16 @@ func explore_radius_at(c: Vector2i) -> int:
 	return Balance.FOG_RADIUS
 
 
+## Радиус обзора героя p в клетке c: с подарком «Ночные глаза» (Perks) под землёй он шире.
+## На поверхности и так видно далеко — там подарок ничего не добавляет.
+func explore_radius_of(p, c: Vector2i) -> int:
+	var r: int = explore_radius_at(c)
+	if r != Balance.FOG_RADIUS or p == null or not is_instance_valid(p):
+		return r
+	var mask = p.get("perks")
+	return r + Perks.sight(int(mask) if mask != null else 0)
+
+
 func is_explored(c: Vector2i) -> bool:
 	if c.x < 0 or c.y < 0 or c.x >= W or c.y >= H or explored.is_empty():
 		return false
@@ -4977,7 +4987,7 @@ func _explore_tick() -> void:
 	if c == _explore_cell:
 		return
 	_explore_cell = c
-	reveal_around(c, explore_radius_at(c))
+	reveal_around(c, explore_radius_of(p, c))
 	# Макушка Большого дерева (ADR-012): с неё видно далеко.
 	if yard_view(c):
 		Game.notify("С макушки видно далеко — карта открылась!", Color(0.75, 1.0, 0.7))

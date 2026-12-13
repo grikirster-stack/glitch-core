@@ -360,7 +360,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 	var target_speed: float = (SPRINT_SPEED if sprint else SPEED) * fatigue_work_k() * Skills.run_k(skills)
 	var swimming: bool = in_water()
 	if swimming:
-		target_speed *= SWIM_SPEED_K
+		target_speed *= minf(1.0, SWIM_SPEED_K * Perks.swim_k(perks))
 	# Лава вязкая: в ней еле идёшь и медленно тонешь (и она жжётся — выбирайся прыжком).
 	var in_lava: bool = World.get_tile_v(World.world_to_cell(global_position)) == IDs.T.LAVA
 	if in_lava:
@@ -407,7 +407,9 @@ func _integrate(dt: float, sprint: bool) -> void:
 		crouch = CROUCH_TIME
 		# С прыгучей шляпки гриба и с резины прыжок выше.
 		var spring: float = _jump_boost()
-		vel.y = JUMP_VELOCITY * WorldPack.jump() * spring
+		# «Пружинные лапки» (Perks) добавляют прыжку с земли. С резины и шляпки гриба он и так
+		# выше: умножь его ещё — и посадка рядом с батутом стала бы ушибом.
+		vel.y = JUMP_VELOCITY * WorldPack.jump() * spring * (Perks.jump_k(perks) if spring <= 1.0 else 1.0)
 		if hop > 0.0:
 			vel.y = -hop
 			auto_steps += 1
@@ -581,7 +583,7 @@ func _edit_tick() -> void:
 	vel = Vector2.ZERO
 	hp = max_hp()
 	fatigue = 0.0
-	air = MAX_AIR
+	air = max_air()
 	noise = 0.0
 	mining_progress = 0.0
 	task_progress = 0.0
@@ -741,6 +743,11 @@ const DROWN_DMG: float = 6.0
 var air: float = MAX_AIR
 var _drown_t: float = 0.0
 var _air_warned: bool = false
+
+
+## Сколько воздуха у котика под водой, с: MAX_AIR, с подарком «Рыбий хвост» (Perks) — больше.
+func max_air() -> float:
+	return MAX_AIR * Perks.air_k(perks)
 
 
 ## Тело в воде (середина тела в клетке воды).
@@ -1183,9 +1190,9 @@ func _swim(dt: float, up_held: bool, jump_fresh: bool) -> void:
 	if not head_in_water() and not down:
 		target = 0.0   # голова над водой — держимся на плаву (выпрыгнуть — прыжком)
 	elif up_held:
-		target = -SWIM_UP
+		target = -SWIM_UP * Perks.swim_k(perks)
 	elif down:
-		target = SWIM_DOWN
+		target = SWIM_DOWN * Perks.swim_k(perks)
 	vel.y = move_toward(vel.y, target, 520.0 * dt)
 
 
@@ -1205,9 +1212,10 @@ func _tick_air(dt: float) -> void:
 				_drown_t = 0.0
 				damage(DROWN_DMG, Vector2.ZERO, "drown")
 	else:
-		air = minf(MAX_AIR, air + AIR_REFILL * dt)
+		# «Рыбий хвост»: воздуха больше — и набирается он за те же секунды.
+		air = minf(max_air(), air + AIR_REFILL * Perks.air_k(perks) * dt)
 		_drown_t = 0.0
-		if air >= MAX_AIR:
+		if air >= max_air():
 			_air_warned = false
 
 
@@ -1270,13 +1278,19 @@ func _land(fall_px: float, reach: float = 2.0) -> void:
 	last_fall_damage = 0.0
 	# Целые клетки — как видит игрок: «12 клеток: −36» сходится в уме.
 	var whole: int = roundi(tiles)
-	if float(whole) <= Balance.FALL_SAFE_TILES or invuln > 0.0:
+	# «Мягкие подушечки» (Perks): не ушибает падение с высоты побольше.
+	var safe: float = Perks.fall_safe(perks, Balance.FALL_SAFE_TILES)
+	if float(whole) <= safe or invuln > 0.0:
+		# Подарок сработал: без него с такой высоты котик ушибся бы.
+		if float(whole) > Balance.FALL_SAFE_TILES and invuln <= 0.0:
+			_notify(tr("Мягкие подушечки: упал с %d клеток и не ушибся!") % whole, GIFT_COLOR,
+					Perks.icon_of(Perks.index_of(Perks.PADS)))
 		return
 	# Резина смягчает: безопасная высота больше, урон за клетку меньше — по толщине слоя.
 	var layers: int = rubber_under(reach)
 	if layers > 0:
-		var soft: float = float(Balance.RUBBER_SAFE_TILES[layers - 1])
-		var hard_dmg: float = (float(whole) - Balance.FALL_SAFE_TILES) * Balance.FALL_DMG_PER_TILE * WorldPack.fall_damage()
+		var soft: float = maxf(float(Balance.RUBBER_SAFE_TILES[layers - 1]), safe)
+		var hard_dmg: float = (float(whole) - safe) * Balance.FALL_DMG_PER_TILE * WorldPack.fall_damage()
 		var soft_dmg: float = (float(whole) - soft) * Balance.FALL_DMG_PER_TILE * Balance.RUBBER_FALL_K * WorldPack.fall_damage()
 		if soft_dmg <= 0.0:
 			if not _bounce_air and hard_dmg > 0.0:
@@ -1305,7 +1319,7 @@ func _land(fall_px: float, reach: float = 2.0) -> void:
 		ski_soft_landings += 1
 		_notify("Мягко сел на склон с %d клеток — как настоящий прыгун!" % whole, Color(0.75, 0.95, 1.0))
 		return
-	var dmg: float = (float(whole) - Balance.FALL_SAFE_TILES) * Balance.FALL_DMG_PER_TILE * WorldPack.fall_damage()
+	var dmg: float = (float(whole) - safe) * Balance.FALL_DMG_PER_TILE * WorldPack.fall_damage()
 	if dmg <= 0.0:
 		return
 	last_fall_damage = dmg
@@ -1998,6 +2012,113 @@ func apply_skills(d: Dictionary) -> void:
 ## Здоровье полное: 100 и «Крепкий котик» сверху.
 func max_hp() -> float:
 	return MAX_HP + Skills.hp_bonus(skills)
+
+
+# ------------------------------------------------- ПОДАРОК РАССВЕТА (Perks, ADR-021)
+## Пережил ночь — на рассвете три карточки, взять можно одну; подарок остаётся с котиком в
+## этом мире. Решает тот, кто считает героя (одиночная игра, хост): владельцу у клиента маска
+## и «подарок ждёт» приходят байтом пакета OWN, выбор он шлёт командой InvOp.UNLOCK.
+
+const GIFT_COLOR: Color = Color(1.0, 0.86, 0.5)
+## Подарки этого мира: биты по порядку Perks.LIST.
+var perks: int = 0
+## Подарок ждёт выбора: три карточки — gift_offer().
+var gift_pending: bool = false
+## Подарок пришёл на этом рассвете, а окно выбора ещё не открывалось: UI откроет его сам в
+## спокойную минуту. В сохранение не идёт — после загрузки подарок просто ждёт.
+var gift_fresh: bool = false
+## Смена, в которую «Девять жизней» уже выручили котика (−1 — ещё ни разу).
+var life_day: int = -1
+## Владелец у клиента: первый пакет OWN уже пришёл (до него подарки героя неизвестны, и о
+## взятых раньше как о новых не говорим).
+var _gift_synced: bool = false
+
+
+func has_perk(id: String) -> bool:
+	return Perks.has(perks, id)
+
+
+## Три карточки подарка — номера в Perks.LIST. У хоста и у клиента одни и те же.
+func gift_offer() -> PackedInt32Array:
+	return Perks.offer(World.world_seed, WormPets.uid_of(self), perks)
+
+
+## Рассвет у того, кто считает мир: позади nights ночей — пора ли герою новый подарок.
+## Тот, кто рассвет не встретил (выбился из сил), подарка не получает.
+func gift_dawn(nights: int) -> bool:
+	if server_ghost or dead or gift_pending or not Perks.due(perks, nights):
+		return false
+	gift_pending = true
+	gift_fresh = true
+	return true
+
+
+## Взять подарок номер i (одиночная игра, хост). "" — взят, иначе почему нет.
+func gift_take(i: int) -> String:
+	if not gift_pending:
+		return tr("Подарка пока нет: он приходит на рассвете.")
+	if not gift_offer().has(i):
+		return tr("Такой карточки в этом подарке нет.")
+	_set_perks(perks | (1 << i))
+	gift_pending = false
+	gift_fresh = false
+	if _net_view():
+		_gift_say(i)
+	return ""
+
+
+## Сменить маску подарков. Воздух был полон — полон и остаётся: с «Рыбьим хвостом» его больше.
+func _set_perks(mask: int) -> void:
+	var full: bool = air >= max_air() - 0.01
+	perks = mask & Perks.MASK
+	air = max_air() if full else minf(air, max_air())
+
+
+## Выбор игрока со страницы подарка: свой герой берёт сам, клиент просит хоста. Итог клиенту
+## придёт пакетом OWN: в маске появится новый бит.
+func gift_choose(i: int) -> String:
+	if net_role == NetRole.OWNER:
+		if not gift_pending or not gift_offer().has(i):
+			return tr("Такой карточки в этом подарке нет.")
+		InvOps.send(NetCodec.InvOp.UNLOCK, {"node": i}, func(ok: bool, why: String) -> void:
+			if not ok and why != "":
+				_notify(why, Color(1.0, 0.75, 0.55)))
+		return ""
+	return gift_take(i)
+
+
+## Сказать хозяину героя, что подарок номер i теперь с ним (зовут у того, чей это герой).
+func _gift_say(i: int) -> void:
+	_notify(Tr.f("Подарок рассвета: «{name}» — {line}.", {"name": Perks.name_of(i), "line": Perks.line_of(i)}),
+			GIFT_COLOR, Perks.icon_of(i))
+	_sfx_self("craft", -6.0, 1.25)
+
+
+## Владелец у клиента: подарки своего героя с хоста (байт пакета OWN). Новый бит — подарок
+## взят: говорим о нём. Первый пакет после входа только заполняет маску.
+func _net_apply_gift(byte: int) -> void:
+	var mask: int = Perks.mask_of(byte)
+	var gained: int = mask & ~perks
+	if mask != perks:
+		_set_perks(mask)
+	gift_pending = Perks.pending_of(byte)
+	if _gift_synced and gained != 0:
+		for i in Perks.taken(gained):
+			_gift_say(i)
+	_gift_synced = true
+
+
+## «Девять жизней» (Perks): раз в смену удар, который свалил бы котика, оставляет его на лапах.
+func _spare_life() -> bool:
+	if (perks & Perks.B_LIVES) == 0 or life_day == Game.day_number:
+		return false
+	life_day = Game.day_number
+	hp = minf(max_hp(), Perks.LIFE_HP)
+	invuln = Perks.LIFE_INVULN
+	_notify(tr("Девять жизней! Котик устоял. До рассвета подарок отдыхает."), GIFT_COLOR,
+			Perks.icon_of(Perks.index_of(Perks.LIVES)))
+	_sfx_here("pickup", -4.0, 0.7)
+	return true
 
 
 ## Ячеек рюкзака всего; открыто — bag_open (Skills «Большой рюкзак»).
@@ -3505,7 +3626,8 @@ func _eat(id: int, food: float) -> void:
 	if hp >= max_hp() and perk < 1.0:
 		_notify("Котик сыт — здоровье полное", Color(0.9, 0.9, 0.8))
 		return
-	var heal: float = minf(max_hp(), hp + food) - hp
+	# «Сытый животик» (Perks): еда лечит сильнее.
+	var heal: float = minf(max_hp(), hp + food * Perks.food_k(perks)) - hp
 	hp += heal
 	fatigue -= perk
 	inv.remove_at(inv.selected, 1)
@@ -5162,7 +5284,7 @@ func damage(amount: float, knock: Vector2, cause: String = "") -> void:
 	_hit_flash = HIT_FLASH
 	_shake = HIT_SHAKE
 	_feedback_hit(knock, stun)
-	if hp <= 0.0:
+	if hp <= 0.0 and not _spare_life():
 		_die()
 
 
@@ -5711,6 +5833,8 @@ func save_state() -> Dictionary:
 		"regen": _regen, "fatigue": fatigue,
 		"fountain_drink": fountain_drink_day, "fountain_wish": fountain_wish_day,
 		"rent": _rent_saved(),
+		# Подарки рассвета (Perks): маска, ждёт ли подарок выбора, смена «Девяти жизней».
+		"perks": perks, "gift": gift_pending, "life_day": life_day,
 	}
 
 
@@ -5767,6 +5891,11 @@ func load_state(d: Dictionary) -> void:
 			rent_left[int(e[0])] = float(e[1])
 	_rent_warned = {}
 	_rent_over = {}
+	_set_perks(int(d.get("perks", 0)))
+	gift_pending = bool(d.get("gift", false))
+	gift_fresh = false
+	_gift_synced = false   # владелец у клиента: герой другой (соседний мир) — маска придёт заново
+	life_day = int(d.get("life_day", -1))
 	sleeping = false   # загрузка — котик проснулся
 	sleep_bed = false
 	sleep_anim = 0.0
@@ -6215,7 +6344,7 @@ func net_own(seq_ack: int, epoch: int, correction: bool) -> Dictionary:
 	if sleeping:
 		flags |= NetCodec.OF_SLEEP
 	var d: Dictionary = {"hp": hp / max_hp(), "flags": flags, "emp_cd": emp_cd, "seq_ack": seq_ack,
-		"fatigue": fatigue, "bed": sleep_bed}
+		"fatigue": fatigue, "bed": sleep_bed, "spare": Perks.pack(perks, gift_pending)}
 	if correction:
 		d["correction"] = global_position
 	return d
@@ -6235,6 +6364,7 @@ func net_apply_own(d: Dictionary) -> void:
 	if (flags & NetCodec.OF_INVULN) != 0:
 		invuln = maxf(invuln, 1.0 / float(Net.TICK_HZ))
 	_net_apply_rest(d, (flags & NetCodec.OF_SLEEP) != 0)
+	_net_apply_gift(int(d.get("spare", 0)))
 	if d.has("correction") and epoch != net_epoch:
 		net_epoch = epoch
 		global_position = d["correction"]
