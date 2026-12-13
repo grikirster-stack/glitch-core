@@ -163,6 +163,17 @@ func _process(delta: float) -> void:
 		_refresh()
 
 
+## Сундуки, из которых ракета берёт заказанное: все рядом, ближние первыми; ящики запроса —
+## тоже: груз червя уходит почтой сам. Сундук ушедшего хозяина чужой площадке не отдаёт
+## (Chest.gives_to): иначе его товар улетал бы с чужой ракетой.
+func stores() -> Array:
+	var out: Array = []
+	for m in Workplace.chests_near(cell, true):
+		if (m as Chest).gives_to(self):
+			out.append(m)
+	return out
+
+
 ## Раз в полсекунды: рассвет (возврат, старт, новые заказы), рыбки — в копилку, зеркало.
 func _refresh() -> void:
 	var was: Array = [why, away, till, orders.hash()]
@@ -170,8 +181,7 @@ func _refresh() -> void:
 		why = Why.NOBODY
 		return
 	var st: Dictionary = Mail.state(owner_uid)
-	# Все сундуки рядом, ближние первыми; ящики запроса — тоже: груз червя уходит почтой сам.
-	var chests: Array = Workplace.chests_near(cell, true)
+	var chests: Array = stores()
 	if not _is_primary(st):
 		why = Why.SPARE
 	else:

@@ -24,6 +24,9 @@ const WAIT_CHECK: float = 0.5
 ## сундук пуст, ждёт. Длина пакета та же.
 const NF_EMPTY: int = 1
 const NF_WAIT: int = 2
+## Сундук рядом заперт: его хозяина нет в мире выделенного сервера, а раздатчик поставил другой
+## игрок (Chest.gives_to). Прежняя сборка бит не читает: для неё такой сундук «пуст».
+const NF_LOCKED: int = 4
 ## Метка на выброшенном предмете: клетка сундука, из которого он взят. По ней кормушка червя
 ## узнаёт, что её кормит раздатчик, и откуда (WormFeeder.fed_from).
 const FROM_CHEST: StringName = &"from_chest"
@@ -34,6 +37,8 @@ var _was_lit: bool = false
 var _cd: float = 0.0
 var _flash: float = 0.0
 var _empty: bool = false
+## Выдать нечего, потому что сундук рядом заперт для этого раздатчика (подсказка говорит об этом).
+var _locked: bool = false
 ## Сколько выдано, сколько раз сундук был пуст и сколько раз ждал, пока заберут (проверки).
 var given: int = 0
 var misses: int = 0
@@ -98,11 +103,17 @@ func dispense() -> int:
 			held[0] = id
 			return false
 		return true
+	var refused: bool = false
 	for d in NEIGHBORS:
 		if d == front:
 			continue
 		var n = World.machines.get(cell + d)
 		if not (n is Chest):
+			continue
+		# Сундук ушедшего хозяина чужому раздатчику не отдаёт: иначе замок обходился бы тем,
+		# что к запертому сундуку ставят раздатчик (NetLapse.locked_for).
+		if not (n as Chest).gives_to(self):
+			refused = true
 			continue
 		var id: int = n.take_any(IDs.I.NONE, taken)
 		if id == IDs.I.NONE:
@@ -110,6 +121,7 @@ func dispense() -> int:
 		_pop(id, (n as Chest).cell)
 		given += 1
 		_empty = false
+		_locked = false
 		_wait_id = IDs.I.NONE
 		_sound("craft", -8.0, 1.3)
 		queue_redraw()
@@ -120,10 +132,12 @@ func dispense() -> int:
 		_wait_id = int(held[0])
 		_wait_t = WAIT_CHECK
 		_empty = false
+		_locked = false
 		_sound("power", -18.0, 0.9)
 	else:
 		misses += 1
 		_empty = true
+		_locked = refused
 		_wait_id = IDs.I.NONE
 		_sound("power", -14.0, 0.6)
 	queue_redraw()
@@ -183,13 +197,15 @@ func waiting() -> bool:
 
 
 func logic_hint() -> String:
-	return hint_for(_empty, waiting(), _wait_id)
+	return hint_for(_empty, waiting(), _wait_id, _locked)
 
 
 ## Подсказка раздатчика по его состоянию. Плашка ПК вмещает около 45 знаков вместе с
 ## « · [X] — забрать»: прежняя строка (88 знаков) обрывалась на «летит вп…», и ни «повернуть»,
 ## ни «сундук пуст», ни «ждёт» до игрока не доходили. Состояние — первым.
-static func hint_for(empty: bool, waits: bool, wait_id: int) -> String:
+static func hint_for(empty: bool, waits: bool, wait_id: int, locked: bool = false) -> String:
+	if locked:
+		return Tr.s("Сундук рядом заперт: хозяина нет в мире")
 	if empty:
 		return "Сундук рядом пуст · [E] — повернуть носик"
 	if waits:
@@ -200,7 +216,7 @@ static func hint_for(empty: bool, waits: bool, wait_id: int) -> String:
 
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
-	b[2] = (NF_EMPTY if _empty else 0) | (NF_WAIT if _wait_id != IDs.I.NONE else 0)
+	b[2] = (NF_EMPTY if _empty else 0) | (NF_WAIT if _wait_id != IDs.I.NONE else 0) | (NF_LOCKED if _locked else 0)
 	return b
 
 
@@ -210,6 +226,7 @@ func apply_net_state(b: PackedByteArray) -> int:
 		return -1
 	var empty: bool = (int(b[2]) & NF_EMPTY) != 0
 	var wait: bool = (int(b[2]) & NF_WAIT) != 0
+	_locked = (int(b[2]) & NF_LOCKED) != 0
 	if empty != _empty or wait != _net_wait:
 		_empty = empty
 		_net_wait = wait

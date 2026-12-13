@@ -24,7 +24,9 @@ enum St { EMPTY, IDLE, WORK, REST, SLEEP, COME }
 ## Почему работник стоит (для подсказки и значка «?»).
 ## DONE — заказ выполнен: вещь, которую тут делают или носят, заказана в ящике заказа рядом,
 ## и её там уже столько, сколько просили (OrderBox). Делать ничего не надо.
-enum Why { NONE, NO_PAY, NO_CHEST, CHEST_FULL, NO_TARGET, NO_SOURCE, NOTHING, DONE }
+## LOCKED — сундук, из которого место берёт, заперт для него: хозяина сундука нет в мире
+## выделенного сервера, а место — другого игрока (NetLapse.locked_for).
+enum Why { NONE, NO_PAY, NO_CHEST, CHEST_FULL, NO_TARGET, NO_SOURCE, NOTHING, DONE, LOCKED }
 
 const NET_TAIL: int = 7
 const C_OUT: Color = Color("#2A1E24")
@@ -728,6 +730,8 @@ func _why_text() -> String:
 			return "ждёт: пока нечего нести"
 		Why.DONE:
 			return "ждёт: заказ выполнен"
+		Why.LOCKED:
+			return tr("ждёт: сундук заперт")
 	return "работает"
 
 
@@ -771,6 +775,8 @@ func why_short() -> String:
 			return "нечего нести"
 		Why.DONE:
 			return "заказ выполнен"
+		Why.LOCKED:
+			return tr("сундук заперт")
 	return ""
 
 
@@ -1101,14 +1107,15 @@ func load_state(d: Dictionary) -> void:
 	queue_redraw()
 
 
-## Хвост после базы (NET_TAIL): состояние u8 (биты 0–2 — St, включая COME; 3–5 — Why, 7 — сердечко) ·
+## Хвост после базы (NET_TAIL): состояние u8 (биты 0–2 — St, включая COME; 3–6 — Why, 7 — сердечко) ·
 ## работник u8 (0 — свободно) · метка хозяина u16 (0xFFFF — ничьё) · цель ходки dx, dy i8 ·
-## перенесено за смену u8 (не больше 255). Доля ходки — в progress базы.
+## перенесено за смену u8 (не больше 255). Доля ходки — в progress базы. Бит 6 раньше был
+## свободен: сборка, которая читает Why тремя битами, причину LOCKED видит как «работает».
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	var o: int = b.size()
 	b.resize(o + NET_TAIL)
-	b[o] = (state & 7) | ((why & 7) << 3) | (0x80 if _pet_t > 0.4 else 0)
+	b[o] = (state & 7) | ((why & 15) << 3) | (0x80 if _pet_t > 0.4 else 0)
 	b[o + 1] = worker & 0xFF
 	b.encode_u16(o + 2, 0xFFFF if owner_uid < 0 else Chest.owner_tag(owner_uid))
 	b.encode_s8(o + 4, clampi(trip_cells.x, -127, 127))
@@ -1125,7 +1132,7 @@ func apply_net_state(b: PackedByteArray) -> int:
 	if st != state:
 		_path_for = Vector2i(9999, 9999)   # новая ходка — дорога считается заново
 	state = st
-	why = clampi((b[o] >> 3) & 7, Why.NONE, Why.DONE)
+	why = clampi((b[o] >> 3) & 15, Why.NONE, Why.LOCKED)
 	worker = clampi(int(b[o + 1]), 0, Workers.NAMES.size())
 	var u: int = b.decode_u16(o + 2)
 	owner_uid = -1 if u == 0xFFFF else u

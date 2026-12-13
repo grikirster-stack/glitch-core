@@ -106,6 +106,9 @@ func _pull() -> void:
 		_accept()
 		return
 	if n is Chest:
+		# Сундук ушедшего хозяина чужому прессу волокно не отдаёт (Chest.gives_to).
+		if not (n as Chest).gives_to(self):
+			return
 		if _chest_count(n, IDs.I.SPORE_FIBER) < Balance.PRESS_FIBER_IN:
 			if _chest_has_other(n, IDs.I.SPORE_FIBER):
 				_reject(ST_SIDE)

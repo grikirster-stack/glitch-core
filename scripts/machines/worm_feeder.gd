@@ -63,7 +63,10 @@ func supply_chest() -> Chest:
 	if supplied_day < 0 or supplied_day < Game.day_number - 1:
 		return null
 	var m = World.machines.get(supplier)
-	return m as Chest if m is Chest and is_instance_valid(m) and not m.is_queued_for_deletion() else null
+	if not (m is Chest) or not is_instance_valid(m) or m.is_queued_for_deletion():
+		return null
+	# Сундук ушедшего хозяина чужую кормушку не кормит (Chest.gives_to).
+	return m as Chest if (m as Chest).gives_to(self) else null
 
 
 ## Сколько лакомств в запасе: в кормушке и в сундуке поставщика. На столько рейсов червю

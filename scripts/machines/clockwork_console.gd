@@ -934,6 +934,10 @@ func _take() -> int:
 	var box: Chest = _near(func(m) -> bool: return m is Chest) as Chest
 	if box == null:
 		return Why.NO_BOX
+	# Сундук ушедшего хозяина чужому котику не отдаёт (Chest.gives_to): для него он пуст —
+	# котик ждёт груза, а тому, кто поставил пульт, об этом сказано словами.
+	if not box.gives_to(self):
+		return Why.EMPTY
 	# Первая вещь сундука: её берут без образца; по ней же видно, пуст ли сундук.
 	var first: int = IDs.I.NONE
 	for s in box.slots:
@@ -965,6 +969,10 @@ func _put() -> int:
 		return Why.BARE
 	var m: MachineBase = _near(func(x) -> bool: return WorkCart.takes_cargo(x))
 	if m == null:
+		return Why.NOWHERE
+	# Груз из сундука ушедшего хозяина его котик кладёт только в его же постройки: чужой
+	# сундук, подставленный на пути, груза не получит (NetLapse.locked_for).
+	if NetLapse.locked_for(World.machines.get(hold_from), m):
 		return Why.NOWHERE
 	var left: int = hold_n
 	if m is Chest:
