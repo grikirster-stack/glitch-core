@@ -327,6 +327,10 @@ func _host_one(name: String) -> void:
 	children.clear()
 	# Выделенный сервер (--server): хост — без своего героя.
 	Net.dedicated = bool(reg.get("dedicated", false))
+	# Настоящий сервер без окна клетки мира не рисует (World.blind). Сценарии выделенного сервера
+	# играют так же: копают, строят и грузят мир без слоя тайлов. Старт службы настоящим
+	# процессом — tools/server_boot_smoke.py.
+	World.blind = Net.dedicated
 	# Режим чата игры (docs/chat.md): как у игры, которую никто не настраивал, — только
 	# фразы; сценарий чата просит свой ("chat" в реестре).
 	Net.chat_mode = int(reg.get("chat", ChatRules.Mode.PHRASES))
@@ -336,6 +340,7 @@ func _host_one(name: String) -> void:
 	Net.local_profile["chest"] = String(reg.get("chest", ""))
 	if not _open_server(name):
 		Net.dedicated = false
+		World.blind = false
 		ok("сервер поднят на %s" % LOOPBACK, false, Net.last_error)
 		return
 	var host_hero: Player = scene.get("player") as Player
@@ -380,6 +385,7 @@ func _host_one(name: String) -> void:
 		host_hero.invuln = 0.0
 		host_hero.global_position = World.spawn_point
 	Net.dedicated = false
+	World.blind = false   # следующий сценарий строит мир заново — слой тайлов заполнится
 	_sc.queue_free()
 	_sc = null
 	await wait(0.2)
