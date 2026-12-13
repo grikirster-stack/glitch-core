@@ -326,6 +326,39 @@ static func lob(dx: float, up: float) -> Vector2:
 	return Vector2(dx * g / (2.0 * maxf(up, 1.0)), -up)
 
 
+## Сколько px по ровному полу прокатится мячик, пущенный со скоростью vx вбок и up вверх: полёт,
+## отскоки (каждый — с долей BALL_BOUNCE высоты и BALL_FLOOR_KEEP хода) и качение до остановки.
+## Расчёт, а не прогон физики: по нему жители отдают пас так, чтобы мячик лёг у соседа.
+static func flat_reach(vx: float, up: float) -> float:
+	var g: float = GRAVITY * WorldPack.gravity()
+	var v: float = absf(vx)
+	var u: float = maxf(up, 1.0)
+	var d: float = 0.0
+	for _k in 16:
+		d += v * 2.0 * u / g
+		if u * Balance.BALL_BOUNCE < Balance.BALL_REST:
+			break
+		u *= Balance.BALL_BOUNCE
+		v *= Balance.BALL_FLOOR_KEEP
+	return d + v * v / (2.0 * Balance.BALL_ROLL)
+
+
+## Скорость удара, после которого мячик остановится в dx px по ровному полу: вверх — up, вбок —
+## подбором (flat_reach растёт вместе со скоростью). Дальше, чем долетает мячик на предельной
+## скорости, не бьёт.
+static func lob_to_rest(dx: float, up: float) -> Vector2:
+	var want: float = absf(dx)
+	var low: float = 0.0
+	var high: float = Balance.BALL_MAX_SPEED
+	for _k in 24:
+		var mid: float = (low + high) * 0.5
+		if flat_reach(mid, up) < want:
+			low = mid
+		else:
+			high = mid
+	return Vector2(signf(dx) * (low + high) * 0.5, -up)
+
+
 ## Лежит на полу и почти не катится, не в воде: таким его замечают Большой Мур и жители.
 ## У марионетки клиента — то же самое по строке хоста.
 func resting() -> bool:

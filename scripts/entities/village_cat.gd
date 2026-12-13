@@ -52,8 +52,9 @@ static func create(i: int, at: Vector2) -> VillageCat:
 	c._rng.seed = 7919 * (i + 1)
 	c.breath = float(i) * 1.7
 	# Ступни — на 11 px ниже середины тела: at стоит на полу своей клетки.
+	# Улица жителя тянется до середины пути к соседу (BallChaser, § 10).
 	c.chaser.setup(at.x, at.x - Balance.NPC_BALL_ZONE, at.x + Balance.NPC_BALL_ZONE, at.x - WANDER, at.x + WANDER,
-			at.y + 11.0, &"village_cat")
+			at.y + 11.0, &"village_cat", true)
 	return c
 
 

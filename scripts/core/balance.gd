@@ -740,6 +740,13 @@ const GIANT_BELLY: float = 0.25
 ## сверху: жители у каждого игрока свои, а мячик один — к удару житель стоит у мячика у
 ## всех. Удар — навесом к герою (NPC_BALL_UP px/с вверх, полторы клетки). После пинка житель
 ## NPC_BALL_REST секунд на мячик не смотрит.
+## Жители пасуют и друг другу (§ 10): герой дальше NPC_BALL_PASS от мячика, но ближе
+## NPC_BALL_WATCH (мячик у него на экране) — пас соседу, чьё место не дальше NPC_BALL_MATE px.
+## Улица жителя Мурграда тянется до середины пути к соседу, но не дальше NPC_BALL_FAR px от
+## места: мячик между двумя жителями ничьим не остаётся.
+const NPC_BALL_WATCH: float = 400.0
+const NPC_BALL_MATE: float = 320.0
+const NPC_BALL_FAR: float = 160.0
 const NPC_BALL_ZONE: float = 56.0
 const NPC_BALL_RUN: float = 64.0
 const NPC_BALL_SPRINT: float = 130.0
