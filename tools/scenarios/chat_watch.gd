@@ -22,7 +22,9 @@ extends ScenarioBase
 
 const WORLD: String = "poljana"
 const UID_ANYA: int = 7391822045117
-const UID_BORIS: int = 5512
+## Длинный, как у Ани: короткий uid (был 5512) сам собой встречался в цифрах времени записи
+## ("t": 1797155129) — и проверки «uid в файле нет» падали в зависимости от секунды прогона (#998).
+const UID_BORIS: int = 4406178835512
 
 var _dir: String = ""
 var _keep_dir: String = ""

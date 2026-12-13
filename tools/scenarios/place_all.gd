@@ -76,6 +76,8 @@ const E_KIND: Dictionary = {
 	"Oven": "logic",
 	# Ящик заказа — сундук с числами: E открывает, снимает только [X].
 	"OrderBox": "chest",
+	# Ворота для мячика: E — обнулить счёт; держать E — разобрать.
+	"Goal": "logic",
 }
 
 var _down: Dictionary = {}

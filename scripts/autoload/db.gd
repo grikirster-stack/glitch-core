@@ -658,6 +658,8 @@ func _build_item_defs() -> void:
 	# Мячик (ADR-022, docs/rubber.md): резиновый. Место "throw:" — ПКМ бросает его в сторону
 	# курсора, как звёздочку; дальше он скачет сам (ToyBall), а пинают его все, кто рядом.
 	_add_item_def(IDs.I.BALL, "Мячик", Color("#F25C54"), "ball", 10, "throw:ball")   # i18n: таблица
+	# Ворота (ADR-022, этап 2): постройка в три клетки высотой; мячик влетел спереди — гол.
+	_add_item_def(IDs.I.GOAL, "Ворота", Color("#F2F6FB"), "goal", 10, "machine:Goal")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -896,6 +898,9 @@ func _build_recipes() -> void:
 	# Мячик (ADR-022): слепить из резинового блока лапками. Строка появляется, когда в рюкзаке
 	# побывала резина. В конец списка: номера прежних рецептов не съезжают.
 	_recipe(IDs.I.BALL, 1, {IDs.I.RUBBER: 1}, "hand", 0.0, "", "seen")
+	# Ворота (ADR-022, этап 2): рама из досок и резиновый блок на сетку. Строка появляется,
+	# когда в рюкзаке побывали и доски, и резина. В конец списка — как мячик.
+	_recipe(IDs.I.GOAL, 1, {IDs.I.PLANKS: 3, IDs.I.RUBBER: 1}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
 	# панели, буры, ленты, шлюз и блоки больше не крафтятся. Id остаются.
 
@@ -4147,6 +4152,22 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 					_px(img, x, y, bc)
 			for p in [Vector2i(5, 4), Vector2i(4, 5), Vector2i(5, 5)]:
 				_px(img, p.x, p.y, Color.WHITE)
+		"goal":
+			# Ворота сбоку: белая стойка и перекладина, за ними сетка клеточкой до земли.
+			var net: Color = Color("#9FB4C8")
+			for y in range(3, 15):
+				for x in range(3, 12):
+					# Сетка уходит назад наискосок: чем ниже, тем дальше от стойки.
+					if x < 11 - (y - 3) * 2 / 3:
+						continue
+					if (x + y) % 3 == 0 or y == 14:
+						_px(img, x, y, net)
+			for y in range(2, 15):
+				_px(img, 12, y, c)
+				_px(img, 13, y, c.darkened(0.2))
+			for x in range(4, 14):
+				_px(img, x, 2, c)
+				_px(img, x, 3, c.darkened(0.2))
 		"wheat":
 			# Колосок: зёрна ёлочкой на золотом стебле, наверху — усики.
 			var stem: Color = Color("#A9A04A")

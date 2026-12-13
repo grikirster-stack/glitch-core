@@ -1087,7 +1087,8 @@ func show_away(rows: Array) -> bool:
 
 # ------------------------------------------------------------------ ПОДАРОК РАССВЕТА
 ## Пережил ночь — на рассвете три карточки, взять можно одну (Perks, ADR-021). Пока подарок
-## ждёт, страница показывает карточки; иначе — что уже с котиком и когда следующий подарок.
+## ждёт, страница показывает карточки; иначе — что уже с котиком, на сколько рассветов и когда
+## следующий подарок. Подарок приходит на время, и с котиком их не больше трёх (§ 8).
 ## В одиночной игре мир под страницей стоит, как на паузе: выбирать можно спокойно.
 
 const GIFT_ICON: float = 40.0
@@ -1257,31 +1258,50 @@ func refresh_gift() -> void:
 	if pending:
 		title_label.text = tr("ПОДАРОК РАССВЕТА")
 		hint_label.text = tr("Котик пережил ночь! Выбери одно из трёх.")
-		var names: PackedStringArray = PackedStringArray()
-		for i in have:
-			names.append(Perks.name_of(i))
-		# Первый подарок — сказать, что он насовсем; дальше — что уже собрано.
-		gift_note.text = tr("Уже с котиком: %s.") % ", ".join(names) if not names.is_empty() \
-				else tr("Подарок останется с котиком в этом мире.")
+		gift_note.text = gift_hold_text(have, p.gift_leaving())
 		gift_back.text = tr("Потом")
 	else:
 		title_label.text = tr("ПОДАРКИ РАССВЕТА")
 		hint_label.text = tr("Пережил ночь — на рассвете три карточки, взять можно одну.")
 		for i in have:
-			gift_list.add_child(_gift_row(i))
-		gift_note.text = gift_next_text(p.perks, Game.day_number - 1)
+			gift_list.add_child(_gift_row(i, p.gift_left(i)))
+		var day_len: float = Game.DAY_LENGTH * WorldPack.day_length()
+		gift_note.text = gift_next_text(p.gift_wait(), fposmod(Balance.NIGHT_END - Game.time_of_day, 1.0) * day_len, day_len)
 		gift_back.text = tr("Играть") if _gift_direct else tr("Назад")
 	gift_note.visible = gift_note.text != ""
 
 
-## Строка взятого подарка: картинка, название и что он даёт.
-func _gift_row(i: int) -> HBoxContainer:
+## Строка под карточками: что уже с котиком и что будет с новым подарком. have — номера
+## подарков котика, leaving — какой из них уступит место новому (−1 — места хватает).
+static func gift_hold_text(have: PackedInt32Array, leaving: int) -> String:
+	var term: String = Tr.f("Подарок приходит на {n} рассветов.", {"n": Perks.LIFE})
+	if have.is_empty():
+		return term
+	if leaving >= 0:
+		return Tr.f("С котиком не больше трёх подарков: новый заменит «{name}».", {"name": Perks.name_of(leaving)})
+	var names: PackedStringArray = PackedStringArray()
+	for i in have:
+		names.append(Perks.name_of(i))
+	return Tr.f("Уже с котиком: {names}.", {"names": ", ".join(names)}) + " " + term
+
+
+## Строка подарка котика: название, что даёт и сколько рассветов он ещё пробудет (left; −1 —
+## срок неизвестен: о нём молчим).
+static func gift_row_text(i: int, left: int) -> String:
+	var text: String = "%s — %s" % [Perks.name_of(i), Perks.line_of(i)]
+	if left < 0:
+		return text
+	return text + " · " + Tr.f("ещё {n} {dawns}", {"n": left, "dawns": Tr.n(left, ["рассвет", "рассвета", "рассветов"])})
+
+
+## Строка взятого подарка: картинка, название, что он даёт и сколько ему осталось.
+func _gift_row(i: int, left: int = -1) -> HBoxContainer:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	var icon: TextureRect = _gift_icon(GIFT_ROW_ICON)
 	icon.texture = DB.item_texture(Perks.icon_of(i))
 	row.add_child(icon)
-	var text: Label = MainMenu.make_label("%s — %s" % [Perks.name_of(i), Perks.line_of(i)], UI.FONT["small"],
+	var text: Label = MainMenu.make_label(gift_row_text(i, left), UI.FONT["small"],
 			Color(0.92, 0.96, 1.0))
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.custom_minimum_size = Vector2(COL_W - GIFT_ROW_ICON - 10.0, 0)
@@ -1290,14 +1310,13 @@ func _gift_row(i: int) -> HBoxContainer:
 	return row
 
 
-## Когда следующий подарок: по взятым подаркам и числу ночей, что мир уже пережил.
-static func gift_next_text(mask: int, nights: int) -> String:
-	var left: int = Perks.nights_left(mask, nights)
-	if left < 0:
-		return Tr.f("Все подарки этого мира собраны: {have} из {all}.", {"have": Perks.MAX, "all": Perks.LIST.size()})
-	if left == 0:
+## Когда следующий подарок: wait — сколько секунд игры героя ещё ждать (пауза между
+## подарками, Perks.GAP), to_dawn — секунд до ближайшего рассвета, day — секунд в сутках.
+static func gift_next_text(wait: float, to_dawn: float, day: float) -> String:
+	var k: int = Perks.dawns_until(wait, to_dawn, day)
+	if k <= 1:
 		return Tr.s("Следующий подарок — на ближайшем рассвете.")
-	return Tr.f("Следующий подарок — через {n} {nights}.", {"n": left, "nights": Tr.n(left, ["ночь", "ночи", "ночей"])})
+	return Tr.f("Следующий подарок — через {n} {nights}.", {"n": k, "nights": Tr.n(k, ["ночь", "ночи", "ночей"])})
 
 
 ## Нажата карточка k: взять этот подарок. У клиента просьба уходит хосту — подарок придёт

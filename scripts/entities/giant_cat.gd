@@ -16,6 +16,11 @@ extends CatMob
 ## Гуляющий спокойный Мур чужие стены не ломает — разворачивается; ломает, только если
 ## его заперли с обеих сторон.
 ##
+## С мячиком Мур играет (ADR-022, § 9): спокойный, видит мячик рядом — подходит и с замахом
+## отбивает его лапой навесом к герою: выходит игра в пас. От пуза Мура мячик отскакивает и
+## падает у лап (ToyBall). За мячиком он от дома не уходит, спящий и сердитый не играет, без
+## героя рядом — тоже; наигрался — отдыхает. Наград за это нет.
+##
 ## Теней Мур не любит (ADR-024): тень ближе GIANT_SCARE_R — «ШШШ!», и она бежит от него, как
 ## от сирены. Спящий для этого просыпается. Рядом с ним ночью спокойно от теней — но не от
 ## ниндзя. Тени налёта на базу идут своим курсом: Мур отгоняет тени от себя, а не сторожит.
@@ -35,6 +40,11 @@ const SCARE_LOOK: float = 0.3
 ## Герою ближе этого говорят, что Мур отгоняет тени, px; одному герою — не чаще, с (смена).
 const SCARE_TELL_DIST: float = 240.0
 const SCARE_TELL_GAP: float = 240.0
+## Как часто Мур оглядывается на мячики, с; идёт к мячику дольше этого и не дошёл — бросает.
+const BALL_LOOK: float = 0.2
+const BALL_WALK_MAX: float = 6.0
+## Герою говорят, что Мур играет с ним, не чаще, с (смена).
+const BALL_TELL_GAP: float = 240.0
 ## Чем можно угостить.
 const FOODS: Array = [IDs.I.CHERRY, IDs.I.APPLE, IDs.I.COCONUT, IDs.I.MUSHROOM]
 
@@ -71,6 +81,22 @@ var shades_scared: int = 0
 static var _scare_told: Dictionary = {}
 ## Марионетка: стоял ли флаг «шипит» в прошлом кадре — «ШШШ!» показываем один раз на шипение.
 var _hiss_seen: bool = false
+## Мячик (ADR-022, § 9): с каким играет, куда к нему идти, замах, пауза после удара, сколько
+## ещё на мячики не смотрит (наигрался, упёрся), сколько идёт к мячику.
+var _ball: ToyBall = null
+var _ball_want: float = 0.0
+var _ball_look_t: float = 0.0
+var _ball_walk_t: float = 0.0
+var _bat_t: float = 0.0
+var _bat_cd: float = 0.0
+var _ball_rest: float = 0.0
+## Удары серии (не реже раза в GIANT_BALL_RALLY с) и когда бил в прошлый раз, Game.game_time.
+var _bat_run: int = 0
+var _bat_last: float = -1.0e9
+## Сколько раз Мур отбил мячик (сценарии).
+var bats: int = 0
+## Когда герою (по id узла) последний раз сказали, что Мур с ним играет, Game.game_time.
+static var _ball_told: Dictionary = {}
 
 
 static func create(at: Vector2, seed: int) -> GiantCat:
@@ -115,6 +141,12 @@ func _physics_process(delta: float) -> void:
 	_paw_cd = maxf(0.0, _paw_cd - delta)
 	_bam_t = maxf(0.0, _bam_t - delta)
 	_scare_cd = maxf(0.0, _scare_cd - delta)
+	_bat_cd = maxf(0.0, _bat_cd - delta)
+	_ball_rest = maxf(0.0, _ball_rest - delta)
+	if state != St.WANDER:
+		# Спит, сердится, идёт домой — не до мячика: замах, если был, брошен.
+		_bat_t = 0.0
+		_ball = null
 	_scare_t -= delta
 	if _scare_t <= 0.0:
 		_scare_t = SCARE_LOOK
@@ -131,7 +163,7 @@ func _physics_process(delta: float) -> void:
 	var want: float = 0.0
 	match state:
 		St.WANDER:
-			want = _wander(delta)
+			want = _ball_want if _ball_tick(delta) else _wander(delta)
 			if Game.is_night() and rng.randf() < delta * 0.2:
 				state = St.NAP
 		St.NAP:
@@ -169,6 +201,10 @@ func _check_blocked(delta: float, want: float) -> void:
 		return
 	_block_t = 0.0
 	if state == St.WANDER:
+		if _ball != null:
+			# Шёл к мячику и упёрся в стену: забывает о нём — лбом в стену не стоит.
+			_ball = null
+			_ball_rest = maxf(_ball_rest, Balance.GIANT_BALL_GIVE_UP)
 		var now: float = Game.game_time
 		if want < 0.0:
 			_blocked_l = now
@@ -362,6 +398,141 @@ func _tell_scare() -> void:
 	hero.tell(Tr.s("Большой Мур шипит на тени: рядом с ним они не подойдут."), Color(0.75, 1.0, 0.85))
 
 
+# ------------------------------------------------------------------ МЯЧИК (ADR-022, § 9)
+
+## Спокойный Мур и мячик: идёт к нему и отбивает лапой. true — занят мячиком (куда идти —
+## _ball_want), false — гуляет как обычно.
+func _ball_tick(delta: float) -> bool:
+	if _bat_t > 0.0:
+		# Замах: стоит, лапа поднята; на исходе — удар.
+		_bat_t -= delta
+		if _bat_t <= 0.0:
+			_bat()
+		_ball_want = 0.0
+		return true
+	_ball_look_t -= delta
+	if _ball_look_t <= 0.0:
+		_ball_look_t = BALL_LOOK
+		var seen: ToyBall = _find_ball()
+		if seen != _ball:
+			_ball_walk_t = 0.0
+		_ball = seen
+	if _ball == null or not is_instance_valid(_ball) or _ball.is_queued_for_deletion() or not _ball_ok(_ball):
+		_ball = null
+		return false
+	var to: Vector2 = _ball.global_position - global_position
+	if absf(to.x) > 2.0:
+		facing = 1 if to.x > 0.0 else -1
+	_ball_want = 0.0
+	if _in_paw(to, 0.0):
+		_ball_walk_t = 0.0
+		if _bat_cd <= 0.0:
+			_bat_t = Balance.GIANT_BALL_WINDUP
+	elif absf(to.x) > Balance.GIANT_PAW_REACH * 0.5:
+		_ball_want = signf(to.x) * Balance.GIANT_BALL_SPEED
+		_ball_walk_t += delta
+		if _ball_walk_t > BALL_WALK_MAX:
+			# Идёт, а дойти не может (яма, уступ): бросает.
+			_ball = null
+			_ball_walk_t = 0.0
+			_ball_rest = maxf(_ball_rest, Balance.GIANT_BALL_GIVE_UP)
+			return false
+	return true
+
+
+## Ближайший мячик, с которым Мур станет играть, или null. Наигрался или играть не с кем
+## (героя рядом нет) — null.
+func _find_ball() -> ToyBall:
+	if _ball_rest > 0.0 or ToyBall.live <= 0:
+		return null
+	var best: ToyBall = null
+	var best_d: float = INF
+	for n in get_tree().get_nodes_in_group(ToyBall.GROUP):
+		var b: ToyBall = n as ToyBall
+		if b == null or b.net_puppet or b.is_queued_for_deletion() or not _ball_ok(b):
+			continue
+		var d: float = b.global_position.distance_to(global_position)
+		if d < best_d:
+			best_d = d
+			best = b
+	if best == null or best.playmate(global_position, Balance.GIANT_BALL_PASS) == null:
+		return null
+	return best
+
+
+## Годится ли мячик Муру: на виду, не дальше прогулки от дома, не в воде и не в постройке
+## (нажимная плитка, ворота). Лежащий — только на его полу: на уступ над головой и в яму Мур
+## за ним не полезет. Летящий — любой: Мур провожает его взглядом и ждёт, где упадёт.
+func _ball_ok(b: ToyBall) -> bool:
+	var to: Vector2 = b.global_position - global_position
+	if to.length() > Balance.GIANT_BALL_SEE:
+		return false
+	if absf(b.global_position.x - home.x) > Balance.GIANT_WANDER + Balance.GIANT_PAW_REACH:
+		return false
+	if b.afloat or b.in_scheme():
+		return false
+	return not b.resting() or _paw_height(to.y)
+
+
+## По росту ли мячик: от «чуть выше головы» до пола под лапами.
+func _paw_height(dy: float) -> bool:
+	return dy > -size.y * 0.5 - 14.0 and dy < size.y * 0.5 + 4.0
+
+
+## Достаёт ли лапа до мячика (to — от Мура до мячика), с запасом slack px.
+func _in_paw(to: Vector2, slack: float) -> bool:
+	return absf(to.x) <= Balance.GIANT_PAW_REACH + slack and _paw_height(to.y)
+
+
+## Удар лапой: мячик летит навесом к ближайшему герою. За время замаха мячик укатился или
+## его забрали — промах.
+func _bat() -> void:
+	_bat_cd = Balance.GIANT_BALL_GAP
+	var b: ToyBall = _ball
+	if b == null or not is_instance_valid(b) or b.is_queued_for_deletion() or b.in_scheme():
+		return
+	if not _in_paw(b.global_position - global_position, 10.0):
+		return
+	var hero: Node2D = b.playmate(global_position, Balance.GIANT_BALL_PASS)
+	if hero == null:
+		return
+	var dx: float = hero.global_position.x - b.global_position.x
+	if absf(dx) < 24.0:
+		dx = float(facing) * 48.0   # герой вплотную: отбивает перед собой
+	facing = 1 if dx > 0.0 else -1
+	var v: Vector2 = ToyBall.lob(dx, Balance.GIANT_BALL_UP)
+	v.x = signf(dx) * clampf(absf(v.x), 80.0, 330.0)
+	b.bat(self, v)
+	bats += 1
+	_sound("hit", -6.0, 0.6)
+	var now: float = Game.game_time
+	_bat_run = _bat_run + 1 if now - _bat_last <= Balance.GIANT_BALL_RALLY and now >= _bat_last else 1
+	_bat_last = now
+	if _bat_run % Balance.GIANT_BALL_HAPPY == 0:
+		_hearts_t = 1.2
+		_sound("cat_meow", -8.0, 0.6)
+	if _bat_run >= Balance.GIANT_BALL_TIRED:
+		# Наигрался: какое-то время на мячик не смотрит.
+		_bat_run = 0
+		_ball = null
+		_ball_rest = Balance.GIANT_BALL_REST
+	_tell_ball(hero)
+
+
+## Герою, которому Мур отдал пас, — одна строка, что это игра: раз в смену, не на каждый удар.
+func _tell_ball(hero: Node2D) -> void:
+	if hero == null or not hero.has_method("tell"):
+		return
+	var key: int = hero.get_instance_id()
+	var since: float = Game.game_time - float(_ball_told.get(key, -1.0e9))
+	if since >= 0.0 and since < BALL_TELL_GAP:
+		return
+	if _ball_told.size() > 64:
+		_ball_told.clear()
+	_ball_told[key] = Game.game_time
+	hero.tell(Tr.s("Большой Мур отбил мячик лапой: он играет с тобой в пас!"), Color(1.0, 0.86, 0.5))
+
+
 func _calm(fed: bool) -> void:
 	state = St.HOME
 	anger = 0.0
@@ -412,6 +583,7 @@ func pet(by: Node2D) -> String:
 		return "%s сердится! Угости его: возьми в руку вишню, яблоко или кокос и нажми E." % NAME
 	_hearts_t = 1.2
 	_sound("cat_meow", -8.0, 0.6)
+	DailyTask.note("mur")   # задание дня «найди Большого Мура и погладь его» (ADR-023, § 7)
 	var key: int = by.get_instance_id()
 	var last: float = float(_pet_at.get(key, -1.0e9))
 	if Game.game_time - last < Balance.GIANT_PET_CD:
@@ -431,7 +603,7 @@ func _update_flags() -> void:
 		flags |= F_ANGRY
 	if state == St.NAP:
 		flags |= F_SLEEP
-	if _paw_t > 0.0 or _smash_t > 0.0:
+	if _paw_t > 0.0 or _smash_t > 0.0 or _bat_t > 0.0:
 		flags |= F_WINDUP
 	if hurt_t > 0.0:
 		flags |= F_HURT
@@ -466,7 +638,7 @@ func _draw() -> void:
 	if net_puppet:
 		move = 0.0 if state == St.NAP else 0.5
 	var lay: Dictionary = Avatar.layout(look, facing, walk_anim, breath * (0.4 if state == St.NAP else 1.0),
-			move, false, _paw_t > 0.0 or _smash_t > 0.0)
+			move, false, _paw_t > 0.0 or _smash_t > 0.0 or _bat_t > 0.0)
 	var st: Dictionary = {"breath": breath, "outfit": BiomeStyle.outfit(World.biome)}   # и Мур в ушанке
 	if hurt_t > 0.0:
 		st["flash"] = 1.0

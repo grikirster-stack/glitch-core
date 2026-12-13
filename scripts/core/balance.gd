@@ -657,6 +657,17 @@ const STAR_THROW_SPEED: float = 300.0
 const STAR_THROW_LIFE: float = 1.6
 const STAR_THROW_DMG: float = 30.0
 const STAR_THROW_CD: float = 0.45
+## Ворота (ADR-022, этап 2). Мячик влетел в ворота спереди — гол. Он лежит в сетке GOAL_HOLD
+## секунд, потом ворота выкатывают его на поле: GOAL_RETURN px/с вперёд и GOAL_RETURN_UP вверх
+## — клетки на четыре, чтобы его снова можно было разыграть. «ГОЛ!» висит над воротами
+## GOAL_FLASH секунд; героям ближе GOAL_TELL px (сорок клеток) говорят, кто забил. Счёт — до
+## GOAL_MAX: двух цифр над воротами хватает на любой матч.
+const GOAL_HOLD: float = 1.2
+const GOAL_RETURN: float = 130.0
+const GOAL_RETURN_UP: float = 170.0
+const GOAL_FLASH: float = 1.8
+const GOAL_TELL: float = 640.0
+const GOAL_MAX: int = 99
 ## Тени и ниндзя не дружат (ADR-024, docs/cats.md). Звёздочка ниндзя, встретив тень на пути,
 ## ранит её на SHURIKEN_SHADE_DMG — как звёздочка героя (рой рассыпается), — и тень
 ## SHADE_GRUDGE секунд идёт к ниндзя, а не к герою. Тень ближе NINJA_SHADE_SHY px — ниндзя
@@ -699,6 +710,51 @@ const BALL_PICK: float = 30.0
 const BALL_JUGGLE_SAY: int = 3
 ## Мячиков в мире не больше: самый давний превращается в предмет на земле.
 const BALL_MAX: int = 6
+## Мячик и соседи (ADR-022, § 9). Большой Мур: спокойный, видит мячик ближе GIANT_BALL_SEE px
+## (семь клеток) — идёт к нему GIANT_BALL_SPEED px/с, но не дальше своей прогулки от дома
+## (GIANT_WANDER): увести его мячиком нельзя. Мячик у лап (GIANT_PAW_REACH) — замах
+## GIANT_BALL_WINDUP секунд и удар навесом (GIANT_BALL_UP px/с вверх — на три клетки) к герою,
+## который ближе GIANT_BALL_PASS px (двадцать клеток: он на экране); нет героя — Мур не играет.
+## Между ударами — GIANT_BALL_GAP секунд. Каждый GIANT_BALL_HAPPY-й удар серии — сердечки;
+## серия — удары не реже, чем раз в GIANT_BALL_RALLY секунд. После GIANT_BALL_TIRED ударов
+## серии Мур GIANT_BALL_REST секунд на мячик не смотрит: наигрался. Упёрся в стену по пути к
+## мячику — забывает о нём на GIANT_BALL_GIVE_UP секунд. От пуза Мура мячик отскакивает с долей
+## скорости GIANT_BELLY — и падает у лап.
+const GIANT_BALL_SEE: float = 112.0
+const GIANT_BALL_SPEED: float = 40.0
+const GIANT_BALL_WINDUP: float = 0.3
+const GIANT_BALL_GAP: float = 1.0
+const GIANT_BALL_UP: float = 300.0
+const GIANT_BALL_PASS: float = 320.0
+const GIANT_BALL_HAPPY: int = 3
+const GIANT_BALL_RALLY: float = 8.0
+const GIANT_BALL_TIRED: int = 12
+const GIANT_BALL_REST: float = 20.0
+const GIANT_BALL_GIVE_UP: float = 6.0
+const GIANT_BELLY: float = 0.25
+## Жители Мурграда и горожане (BallChaser): мячик лёг на улице жителя — не дальше
+## NPC_BALL_ZONE px от его места (у горожанина улица — весь его квартал), — а герой ближе
+## NPC_BALL_PASS px от мячика: житель бежит к мячику NPC_BALL_RUN px/с; издалека — быстрее,
+## чтобы добежать за NPC_BALL_RUN_TIME секунд, но не быстрее NPC_BALL_SPRINT (герой бегает
+## 168). Пинает, когда добежал бы с дальнего края своей прогулки, и ещё NPC_BALL_WAIT секунд
+## сверху: жители у каждого игрока свои, а мячик один — к удару житель стоит у мячика у
+## всех. Удар — навесом к герою (NPC_BALL_UP px/с вверх, полторы клетки). После пинка житель
+## NPC_BALL_REST секунд на мячик не смотрит.
+## Жители пасуют и друг другу (§ 10): герой дальше NPC_BALL_PASS от мячика, но ближе
+## NPC_BALL_WATCH (мячик у него на экране) — пас соседу, чьё место не дальше NPC_BALL_MATE px.
+## Улица жителя Мурграда тянется до середины пути к соседу, но не дальше NPC_BALL_FAR px от
+## места: мячик между двумя жителями ничьим не остаётся.
+const NPC_BALL_WATCH: float = 400.0
+const NPC_BALL_MATE: float = 320.0
+const NPC_BALL_FAR: float = 160.0
+const NPC_BALL_ZONE: float = 56.0
+const NPC_BALL_RUN: float = 64.0
+const NPC_BALL_SPRINT: float = 130.0
+const NPC_BALL_RUN_TIME: float = 2.4
+const NPC_BALL_WAIT: float = 0.5
+const NPC_BALL_UP: float = 210.0
+const NPC_BALL_PASS: float = 200.0
+const NPC_BALL_REST: float = 2.5
 ## Вещь, брошенная из рюкзака (InvOps.drop, docs/kids-controls.md): летит вперёд от героя
 ## примерно на шесть с половиной клеток — дальше радиуса притяжения (ItemEntity.MAGNET_DIST,
 ## 70 px), иначе она тут же вернулась бы в лапы. DROP_PICKUP_DELAY секунд её не подбирает

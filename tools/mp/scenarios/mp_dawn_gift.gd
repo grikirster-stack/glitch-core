@@ -11,10 +11,12 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##    героя на хосте и приходит клиенту; у хоста — свой подарок, чужой выбор его не трогает;
 ##  * карточку, которой в подарке нет, хост не выдаёт;
 ##  * подарок действует по обе стороны: вещь летит к герою клиента издалека (подбор считает
-##    хост), а прыгает клиент выше сам — и хост его не одёргивает.
+##    хост), а прыгает клиент выше сам — и хост его не одёргивает;
+##  * правила срока (ADR-021, § 8) держит хост: подарок взят только что — следующий рассвет
+##    нового не приносит; срок подарка вышел — он уходит, клиент видит это по маске и ему сказано.
 
 const WAIT: float = 8.0
-const BARS: Array[String] = ["placed", "ctrl", "dawn", "took", "cheat0", "cheat", "granted", "jumped", "done"]
+const BARS: Array[String] = ["placed", "ctrl", "dawn", "took", "cheat0", "cheat", "granted", "jumped", "gone", "done"]
 ## Вещь лежит дальше обычного притяжения, но ближе, чем тянет «Магнитный хвост».
 const FAR: float = ItemEntity.MAGNET_DIST + 30.0
 
@@ -86,6 +88,11 @@ func run_host() -> void:
 	ok("хост: выбор клиента подарок хоста не трогает — его подарок всё ждёт", player.gift_pending and player.perks == 0)
 	var mine: int = player.gift_offer()[0]
 	ok("хост: свой подарок берёт сам", player.gift_take(mine) == "" and player.perks == 1 << mine and p0.perks == 1 << int(took))
+	# Не чаще раза в десять минут: подарки взяты только что — следующий рассвет нового не приносит.
+	_dawn_now()
+	ok("хост: подарки взяты только что — на следующем рассвете нового нет ни у кого", not player.gift_pending
+			and not p0.gift_pending and p0.gift_wait() > Perks.GAP - 120.0 and p0.gift_left(int(took)) == Perks.LIFE - 1,
+			"ждать ещё %.0f с, подарку осталось %d" % [p0.gift_wait(), p0.gift_left(int(took))])
 
 	# --- 3. Карточку не из подарка хост не выдаёт.
 	p0.gift_pending = true
@@ -105,6 +112,15 @@ func run_host() -> void:
 	await barrier("jumped", -1, 40.0)
 	ok("хост: высокий прыжок героя клиента принят — ни одной поправки позиции",
 			int(np()._st[p0.peer_id]["corr_n"]) == corr0, "поправок %d" % (int(np()._st[p0.peer_id]["corr_n"]) - corr0))
+	# --- 5. Срок вышел: «Пружинные лапки» героя клиента уходят на рассвете.
+	var spring_i: int = Perks.index_of(Perks.SPRING)
+	p0.perk_until[spring_i] = p0.gift_dawns + 1
+	_dawn_now()
+	# Подарок, который клиент выбрал сам, мог оказаться теми же «Пружинными лапками»: тогда ушёл он.
+	ok("хост: срок подарка героя клиента вышел — на рассвете подарок ушёл, остальные с ним", (p0.perks & _bit(Perks.SPRING)) == 0
+			and (p0.perks & _bit(Perks.MAGNET)) != 0 and (int(took) == spring_i or (p0.perks & (1 << int(took))) != 0),
+			"маска %d, выбран был %d" % [p0.perks, int(took)])
+	await barrier("gone", -1, 40.0)
 	await barrier("done")
 	if is_instance_valid(e):
 		e.queue_free()
@@ -186,7 +202,20 @@ func run_client(i: int) -> void:
 	ok("c%d: «Пружинные лапки» — прыжок выше на клетку, и хост не вернул героя назад" % i,
 			spring - plain > float(World.TILE) * 0.9 and player.net_epoch == epoch0,
 			"%.1f против %.1f px" % [spring, plain])
+	# Сроки клиент считает сам: по его счёту «Магнитному хвосту» осталось два рассвета — после
+	# рассвета у хоста останется один, и клиент скажет себе об этом сам.
+	var magnet_i: int = Perks.index_of(Perks.MAGNET)
+	player.perk_until[magnet_i] = player.gift_dawns + 2
+	UI.hud.clear_notes()
 	await barrier("jumped", -1, 40.0)
+	# --- 5. Срок подарка вышел у хоста: клиент видит это по маске, и ему сказано.
+	ok("c%d: срок «Пружинных лапок» вышел — подарок ушёл, клиенту сказано" % i, await wait_until(func() -> bool:
+		return (player.perks & _bit(Perks.SPRING)) == 0 and note_has("Подарок «%s» ушёл с рассветом" % Perks.name_of(Perks.index_of(Perks.SPRING))), WAIT)
+			and (player.perks & _bit(Perks.MAGNET)) != 0, "маска %d" % player.perks)
+	ok("c%d: подарку остался один рассвет — клиент сказал себе об этом сам" % i, await wait_until(func() -> bool:
+		return note_has("Подарок «%s» с котиком до следующего рассвета." % Perks.name_of(magnet_i)), WAIT)
+			and player.gift_left(magnet_i) == 1, "осталось %d | %s" % [player.gift_left(magnet_i), _notes()])
+	await barrier("gone", -1, 40.0)
 	await barrier("done")
 	finish()
 
@@ -213,3 +242,10 @@ func _jump_height() -> float:
 	clear_input()
 	await wait_until(func() -> bool: return player.on_ground, 3.0)
 	return y0 - top
+
+
+func _notes() -> String:
+	var out: PackedStringArray = PackedStringArray()
+	for n in UI.hud.notes:
+		out.append(String(n.get("text", "")))
+	return " | ".join(out)

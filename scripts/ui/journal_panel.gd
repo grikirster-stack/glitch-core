@@ -1090,6 +1090,10 @@ func world_card() -> Array:
 	var number: int = world_number()
 	if number >= 0:
 		out.append([tr("Номер мира: %d. Назови его другу — у него будет такой же мир.") % number, "dim"])
+	# Мир дня: его задание и сколько сделано (ADR-023, § 7).
+	var daily: String = DailyTask.line()
+	if daily != "":
+		out.append([daily, "ok" if DailyTask.done() else "gold"])
 	var keeper: Dictionary = WorldPack.keeper()
 	var post: KeeperPost = World.keeper_post() if not keeper.is_empty() else null
 	if post != null and not is_instance_valid(post):
