@@ -434,10 +434,10 @@ func _placeables() -> Array:
 		# Шейпер не ставится — он лепит снег (место "shape:", проверяет ski_slope); гондола
 		# вешается на канат у опоры ("gondola:", проверяет cableway); ведро черпает и льёт
 		# воду ("bucket:", проверяет pond); звёздочку ниндзя бросают ("throw:", проверяет
-		# ninja_star).
+		# ninja_star); пером ночной птицы взмахивают ("wave:", проверяет bird_feather).
 		var pl: String = DB.item_place(id)
 		if pl != "" and not pl.begins_with("shape:") and not pl.begins_with("gondola:") and not pl.begins_with("bucket:") \
-				and not pl.begins_with("throw:"):
+				and not pl.begins_with("throw:") and not pl.begins_with("wave:"):
 			out.append(id)
 	out.sort()
 	return out

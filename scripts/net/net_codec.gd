@@ -104,10 +104,11 @@ const KEY_BITS_HI_FROM: int = 16
 ## его на улице, как раньше), старый хост его не читает: PROTO не растёт.
 const BIT_INSIDE: int = 31
 
-## Флаги игрока в STATE. Бит 2 (значение 4) свободен: раньше — «в укрытии» (#705);
-## хост его не ставит, клиент не читает.
+## Флаги игрока в STATE. Бит 2 (значение 4) — герой птичка: взмахнул пером ночной птицы
+## (ADR-025, PROTO 106); раньше бит значил «в укрытии» (#705) и пустовал.
 const PF_FACING_LEFT: int = 1
 const PF_ON_GROUND: int = 2
+const PF_BIRD: int = 4
 const PF_DEAD: int = 8
 const PF_SPRINT: int = 16
 const PF_STUN: int = 32
@@ -128,7 +129,9 @@ const PF2_INSIDE: int = 128
 const PF2_PICK_SHIFT: int = 5
 const PF2_PICK_MASK: int = 96
 
-## Флаги OWN. Бит 0 (значение 1) свободен: раньше — «в укрытии» (#705).
+## Флаги OWN. Бит 0 (значение 1) — «ты птичка» (ADR-025, PROTO 106): владелец летит, пока
+## хост его держит; раньше бит значил «в укрытии» (#705) и пустовал.
+const OF_BIRD: int = 1
 const OF_DEAD: int = 2
 const OF_STUN: int = 4
 const OF_INVULN: int = 8
@@ -1175,6 +1178,7 @@ static func schema_sample() -> PackedByteArray:
 	out.append_array(var_to_bytes([PF2_GLIDE, PF2_ELYTRA, IF_GLIDE]))   # элитры
 	out.append_array(var_to_bytes([KEY_BITS_HI, KEY_BITS_HI_FROM, PF2_BOOST]))   # фейерверки
 	out.append_array(var_to_bytes([OF_SLEEP, REST_BED, PF2_SLEEP, PF2_TIRED, OWN_BYTES]))   # усталость и сон
+	out.append_array(var_to_bytes([PF_BIRD, OF_BIRD]))   # перо ночной птицы: герой птичка (ADR-025)
 	out.append_array(var_to_bytes([PF2_PICK_SHIFT, PF2_PICK_MASK]))   # кирка-коготь
 	out.append_array(encode_birds([{"id": 3, "pos": Vector2(2048.5, 600.25), "facing_left": true,
 			"swoop": true, "hurt": false}]))   # ночные птицы

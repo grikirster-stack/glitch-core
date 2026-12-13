@@ -4,7 +4,9 @@ extends Node2D
 ## на ночь в Game._tick_birds), кружит над поверхностью у ближайшего героя и время
 ## от времени ныряет к нему — тут её и сбивают взмахом (ЛКМ / тап). Не фантом:
 ## не бьёт, турели, сирена и кот её не трогают, в счёт ночи не идёт. Со сбитой
-## птицы падают элитры (Balance.BIRD_DROP_ELYTRA). На рассвете стая улетает вверх.
+## птицы падает перо (Balance.BIRD_FEATHERS; взмахнул им — и сам двадцать секунд
+## птичка, ADR-025), а иногда и элитры (Balance.BIRD_DROP_ELYTRA). На рассвете стая
+## улетает вверх.
 ##
 ## Хост считает ИИ на своём ГСЧ птицы: общий randf() не трогаем, иначе сдвинулись
 ## бы фантомы и балансные сценарии. Клиент рисует марионетку по строкам Msg.BIRDS.
@@ -23,6 +25,12 @@ const HURT_TIME: float = 0.25
 ## Сколько физических кадров хост помнит путь птицы: взмах героя клиента целится в
 ## марионетку, а она отстаёт от хостовой птицы на пинг и сглаживание (до ~0,4 с).
 const TRAIL_N: int = 24
+## Сбил птицу — упало перо: как им взмахнуть — словами устройства того, кто сбил.
+const FEATHER_DROP: String = "С птицы упало перо! Возьми его в лапу и взмахни правой кнопкой мыши — полетишь."   # i18n: таблица
+const FEATHER_DROP_TOUCH: String = "С птицы упало перо! Возьми его в лапу и тапни в режиме «строить» — полетишь."   # i18n: таблица
+## Второе и следующие перья: как взмахнуть, герой уже слышал (Player.feather_told).
+const FEATHER_DROP_SHORT: String = "С птицы упало перо!"   # i18n: таблица
+const ELYTRA_DROP: String = "С птицы упали элитры!"   # i18n: таблица
 
 enum St { CIRCLE, SWOOP, CLIMB, FLEE, LEAVE }
 
@@ -260,7 +268,7 @@ func hit_test(p: Vector2, r: float, lagged: bool = false) -> bool:
 	return false
 
 
-## Удар героя. Сбитая птица падает с шансом элитр (свой ГСЧ птицы).
+## Удар героя. Со сбитой птицы падает перо, а с шансом — ещё и элитры (свой ГСЧ птицы).
 func take_damage(amount: float, from: Vector2) -> void:
 	if not alive or net_puppet:
 		return
@@ -274,13 +282,26 @@ func take_damage(amount: float, from: Vector2) -> void:
 	Sfx.play_at("hit", global_position, -4.0, 1.7)
 	var hero: Node2D = _nearest_hero_node(from)
 	Game.give_fish(hero, Game.FISH_BIRD)
+	var player: Player = hero as Player
+	var said: String = FEATHER_DROP_SHORT
+	if player != null and not player.feather_told:
+		said = FEATHER_DROP_TOUCH if player.uses_touch() else FEATHER_DROP
 	if rng.randf() < Balance.BIRD_DROP_ELYTRA:
 		ItemEntity.drop(IDs.I.ELYTRA, 1, global_position)
-		# Тому, кто сбил: у героя клиента тост приходит ему, а не хосту.
+		said = ELYTRA_DROP
+	# Перо — с каждой птицы (ADR-025): сбивать её есть зачем и тому, у кого элитры уже есть.
+	if Balance.BIRD_FEATHERS > 0:
+		ItemEntity.drop(IDs.I.FEATHER, Balance.BIRD_FEATHERS, global_position)
+		if player != null and said != ELYTRA_DROP:
+			player.feather_told = true
+	elif said != ELYTRA_DROP:
+		said = ""
+	# Тому, кто сбил: у героя клиента тост приходит ему, а не хосту.
+	if said != "":
 		if hero != null and is_instance_valid(hero) and hero.has_method("tell"):
-			hero.tell("С птицы упали элитры!", Color(0.85, 0.78, 1.0))
+			hero.tell(tr(said), Color(0.85, 0.78, 1.0))
 		else:
-			Game.notify("С птицы упали элитры!", Color(0.85, 0.78, 1.0))
+			Game.notify(tr(said), Color(0.85, 0.78, 1.0))
 	queue_free()
 
 
@@ -338,16 +359,24 @@ func _draw() -> void:
 	_paint(self)
 
 
-## Птица лицом вправо: тельце 6×3, крылья — «галочка», машут вверх-вниз.
 func _paint(c: CanvasItem) -> void:
-	var flip: float = -1.0 if facing < 0 else 1.0
-	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2(flip, 1.0))
-	var body0: Color = look.get("body", BODY)
-	var edge: Color = look.get("edge", EDGE)
-	var tip: Color = look.get("tip", WING_TIP)
-	var body: Color = Color(1.0, 0.55, 0.55) if hurt_t > 0.0 else body0
-	var w: float = roundf(sin(flap) * 4.0)
-	if state == St.SWOOP:
+	paint(c, look, flap, facing, hurt_t > 0.0, state == St.SWOOP)
+
+
+## Птица лицом вправо: тельце 6×3, крылья — «галочка», машут вверх-вниз. style — цвета
+## и приметы птицы края (BiomeStyle.BIRDS); swoop — крылья прижаты, нырок. zoom и at —
+## для героя-птички (перо ночной птицы, ADR-025): она вдвое крупнее и рисуется чуть выше
+## середины котика. Пиксели остаются пикселями: zoom — целое число.
+static func paint(c: CanvasItem, style: Dictionary, wing: float, dir: int, hurt: bool, swoop: bool,
+		zoom: float = 1.0, at: Vector2 = Vector2.ZERO) -> void:
+	var flip: float = -1.0 if dir < 0 else 1.0
+	c.draw_set_transform(at, 0.0, Vector2(flip * zoom, zoom))
+	var body0: Color = style.get("body", BODY)
+	var edge: Color = style.get("edge", EDGE)
+	var tip: Color = style.get("tip", WING_TIP)
+	var body: Color = Color(1.0, 0.55, 0.55) if hurt else body0
+	var w: float = roundf(sin(wing) * 4.0)
+	if swoop:
 		w = 3.0   # крылья прижаты — нырок
 	var tip_l: Vector2 = Vector2(-7.0, -1.0 - w)
 	var tip_r: Vector2 = Vector2(5.0, -1.0 - w)
@@ -360,12 +389,12 @@ func _paint(c: CanvasItem) -> void:
 	c.draw_rect(Rect2(-3.0, -1.0, 7.0, 3.0).grow(1.0), edge)
 	c.draw_rect(Rect2(-3.0, -1.0, 7.0, 3.0), body)
 	c.draw_rect(Rect2(4.0, -1.0, 2.0, 2.0), body)
-	c.draw_rect(Rect2(5.0, -1.0, 1.0, 1.0), look.get("eye", EYE))
-	c.draw_rect(Rect2(6.0, 0.0, 1.0, 1.0), look.get("beak", Color(1.0, 0.7, 0.3)))
-	if look.get("tufts", false):   # сова: ушки-пёрышки
+	c.draw_rect(Rect2(5.0, -1.0, 1.0, 1.0), style.get("eye", EYE))
+	c.draw_rect(Rect2(6.0, 0.0, 1.0, 1.0), style.get("beak", Color(1.0, 0.7, 0.3)))
+	if style.get("tufts", false):   # сова: ушки-пёрышки
 		c.draw_rect(Rect2(4.0, -3.0, 1.0, 2.0), edge)
 		c.draw_rect(Rect2(3.0, -2.0, 1.0, 1.0), body)
-	if look.get("horns", false):   # огнептица: хохолок-пламя
+	if style.get("horns", false):   # огнептица: хохолок-пламя
 		c.draw_rect(Rect2(4.0, -3.0, 1.0, 2.0), tip)
 		c.draw_rect(Rect2(3.0, -4.0, 1.0, 2.0), body)
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

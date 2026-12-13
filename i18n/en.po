@@ -60,6 +60,10 @@ msgid "Мячик"
 msgstr "Ball"
 
 #: scripts/autoload/db.gd
+msgid "Перо ночной птицы"
+msgstr "Night bird feather"
+
+#: scripts/autoload/db.gd
 msgid "Пурпурный лепесток"
 msgstr "Purple petal"
 
@@ -87,6 +91,10 @@ msgstr "Roof Tiles"
 #: scripts/autoload/game.gd
 msgid "За смену: %s."
 msgstr "This shift: %s."
+
+#: scripts/autoload/game.gd
+msgid "Прилетели ночные птицы. Сбей одну — упадёт перо, а то и элитры!"
+msgstr "Night birds are here. Knock one down — it drops a feather, maybe even elytra!"
 
 #: scripts/autoload/game.gd
 msgid "Прошлый — +%d."
@@ -1082,6 +1090,10 @@ msgid "Вложи в фонарик-цветок: E у фонарика с ле�
 msgstr "Put it in a flower lamp: press E at the lamp while holding a petal — it glows that color"
 
 #: scripts/core/item_notes.gd
+msgid "Возьми в лапу и взмахни: полетишь птичкой, пока перо светится"
+msgstr "Hold it and wave it: you fly as a bird while the feather glows"
+
+#: scripts/core/item_notes.gd
 msgid "Возьми в лапу и поставь на траву или землю (пальму — на песок): над ростком нужно место"
 msgstr "Hold it and place it on grass or dirt (a palm — on sand): the sprout needs room above"
 
@@ -1092,6 +1104,10 @@ msgstr "Hold a light flower petal and press E at the lamp: it will glow the colo
 #: scripts/core/item_notes.gd
 msgid "Возьми мячик в лапу и брось: летит по дуге, скачет от земли и стен, потом катится"
 msgstr "Hold the ball and throw it: it flies in an arc, bounces off the ground and walls, then rolls"
+
+#: scripts/core/item_notes.gd
+msgid "Возьми перо в лапу и взмахни им: на {feather_s} секунд котик станет птицей этого края"
+msgstr "Hold the feather and wave it: for {feather_s} seconds your kitty turns into a bird of this land"
 
 #: scripts/core/item_notes.gd
 msgid "Второй и третий цвет нашивки — цветки в кроне; больше вышито — пышнее крона"
@@ -1182,6 +1198,14 @@ msgid "Нитка — насовсем: её цвета на нашивке св
 msgstr "A thread is forever: its colors on your patch glow in the dark. The rainbow one takes {thread_rainbow} petals"
 
 #: scripts/core/item_notes.gd
+msgid "Ночные птицы прилетают не каждую ночь. Сбей птицу лапой или звёздочкой — упадёт перо"
+msgstr "Night birds do not come every night. Knock one down with a paw or a ninja star — it drops a feather"
+
+#: scripts/core/item_notes.gd
+msgid "Перо гаснет — птичка мигает. Погасло в воздухе — пёрышко опустит котика мягко"
+msgstr "The feather fades — the bird flickers. If it goes out in the air, it sets your kitty down gently"
+
+#: scripts/core/item_notes.gd
 msgid "Поверни ворота открытой стороной к полю — как любую постройку. Двое ворот ставь напротив"
 msgstr "Turn the goal so its open side faces the field — like any building. Put two goals facing each other"
 
@@ -1196,6 +1220,10 @@ msgstr "Put the goal on the ground: it needs its cell and two empty cells above.
 #: scripts/core/item_notes.gd
 msgid "Поставь фонарик дома или во дворе. Пустой он не светит"
 msgstr "Place the lamp at home or in the yard. An empty one does not glow"
+
+#: scripts/core/item_notes.gd
+msgid "Птичка летает куда хочет, но лапы у неё — крылья: ни копать, ни строить, ни открывать"
+msgstr "The bird flies anywhere, but its paws are wings: no digging, no building, no opening"
 
 #: scripts/core/item_notes.gd
 msgid "Раскрылся — E: лепестки, и снова бутон. Три разных луча по очереди — выйдет радужный"
@@ -1232,6 +1260,10 @@ msgstr "Tiles for the roof of a house: a strong block you can walk on"
 #: scripts/core/item_notes.gd
 msgid "купи в лавке игрушек Города котиков"
 msgstr "buy it at the toy shop in Cat City"
+
+#: scripts/core/item_notes.gd
+msgid "сбей ночную птицу: с каждой падает перо"
+msgstr "knock down a night bird: each one drops a feather"
 
 #: scripts/core/item_notes.gd
 msgid "сними блок с кроны Большого дерева над лагерем"
@@ -1496,6 +1528,18 @@ msgstr "Pass!"
 #: scripts/entities/bird.gd
 msgid "С птицы упали элитры!"
 msgstr "Elytra fell off the bird!"
+
+#: scripts/entities/bird.gd
+msgid "С птицы упало перо!"
+msgstr "A feather fell off the bird!"
+
+#: scripts/entities/bird.gd
+msgid "С птицы упало перо! Возьми его в лапу и взмахни правой кнопкой мыши — полетишь."
+msgstr "A feather fell off the bird! Hold it and right click to wave it — you will fly."
+
+#: scripts/entities/bird.gd
+msgid "С птицы упало перо! Возьми его в лапу и тапни в режиме «строить» — полетишь."
+msgstr "A feather fell off the bird! Hold it and tap in “Build” mode — you will fly."
 
 #: scripts/entities/city_cat.gd
 msgid "Видел часы на ратуше? Идут как надо!"
@@ -1784,6 +1828,14 @@ msgid "Не хватает рыбок: нужно {need}, а у тебя {have}.
 msgstr "Not enough fish: you need {need}, you have {have}. Fish come from kitty tasks, fishing and sunrises"
 
 #: scripts/entities/player.gd
+msgid "Перо погасло — ты снова котик."
+msgstr "The feather went out — you are a kitty again."
+
+#: scripts/entities/player.gd
+msgid "Перо погасло — ты снова котик. Пёрышко опустит мягко."
+msgstr "The feather went out — you are a kitty again. It will set you down gently."
+
+#: scripts/entities/player.gd
 msgid "Под Большим деревом мягко: листва — упал и не ушибся!"
 msgstr "It is soft under the Big Tree: fallen leaves — you fell and did not get hurt!"
 
@@ -1826,6 +1878,14 @@ msgstr "Planted! The sprout will grow into a tree."
 #: scripts/entities/player.gd
 msgid "Такой карточки в этом подарке нет."
 msgstr "That card is not in this gift."
+
+#: scripts/entities/player.gd
+msgid "Ты птичка! Лети джойстиком, пока перо светится."
+msgstr "You are a bird! Fly with the joystick while the feather glows."
+
+#: scripts/entities/player.gd
+msgid "Ты птичка! Лети, пока перо светится: W, A, S, D."
+msgstr "You are a bird! Fly while the feather glows: W, A, S, D."
 
 #: scripts/entities/toy_ball.gd
 msgid "Набил мячик {n} {times} подряд!"
@@ -2427,12 +2487,24 @@ msgid "Зовёт: %s"
 msgstr "Calling: %s"
 
 #: scripts/ui/hud.gd
+msgid "ПКМ — взмахнуть пером: полетишь птичкой"
+msgstr "Right click — wave the feather: you fly as a bird"
+
+#: scripts/ui/hud.gd
 msgid "Подсказки по строительству мастерской"
 msgstr "Tips for building in the workshop"
 
 #: scripts/ui/hud.gd
 msgid "Скрыть подсказки"
 msgstr "Hide tips"
+
+#: scripts/ui/hud.gd
+msgid "Тапни — взмахнуть пером: полетишь птичкой"
+msgstr "Tap — wave the feather: you fly as a bird"
+
+#: scripts/ui/hud.gd
+msgid "Ты птичка — лети! Ещё %d с"
+msgstr "You are a bird — fly! %d s left"
 
 #: scripts/ui/hud.gd
 msgid "Хозяйство зовёт: %d. Клик или [J] — журнал, страница «Хозяйство»"
@@ -3684,6 +3756,10 @@ msgstr "lobby"
 #: scripts/ui/server_browser.gd
 msgid "смена %d"
 msgstr "day %d"
+
+#: scripts/ui/touch_controls.gd
+msgid "лететь"
+msgstr "fly"
 
 #: scripts/world/chronicle.gd
 msgid "Давно оставленное хозяйство стало общим — построек: %d"

@@ -228,6 +228,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if net_role == NetRole.PUPPET:   # СЕТЬ (ADR-002): марионетку двигает NetPlayers
 		_net_indoor_view()
+		_bird_tick(delta)
 		_net_puppet_tick(delta)
 		_tick_firework_trail(delta)
 		_tick_sleep_anim(delta)
@@ -239,6 +240,7 @@ func _physics_process(delta: float) -> void:
 	if net_role == NetRole.PROXY:
 		_net_indoor_view()
 	_gift_tick(dt)   # подарок рассвета: часы игры героя — пауза между подарками (ADR-021, § 8)
+	_bird_tick(dt)   # перо ночной птицы: сколько герой ещё птичка (ADR-025)
 	invuln = maxf(0.0, invuln - dt)
 	slash_cd = maxf(0.0, slash_cd - dt)
 	emp_cd = maxf(0.0, emp_cd - dt)
@@ -264,7 +266,7 @@ func _physics_process(delta: float) -> void:
 	var sprint: bool = _key(KEY_SHIFT) and fatigue < Balance.FATIGUE_EXHAUSTED
 	if net_role != NetRole.PROXY:   # СЕТЬ (ADR-002): прокси не интегрирует — позиция из сети
 		_clamp_in_house()
-		if flying and (sleeping or house != null or riding >= 0 or not Game.creative):
+		if flying and not is_bird() and (sleeping or house != null or riding >= 0 or not Game.creative):
 			set_flying(false)   # лёг спать, вошёл в домик, сел в гондолу — полёт кончился
 		if sleeping:
 			_integrate_sleep(dt)
@@ -468,6 +470,9 @@ func _integrate(dt: float, sprint: bool) -> void:
 		# Гравитация (правило мира сервера: низкая — прыжки выше, падение плавнее).
 		var g: float = WorldPack.gravity()
 		vel.y = minf(vel.y + GRAVITY * g * dt, MAX_FALL * sqrt(g))
+		# Перо погасло в воздухе (ADR-025): котик опускается на пёрышке и не ушибается.
+		if feather_fall:
+			vel.y = minf(vel.y, Balance.FEATHER_FALL)
 
 	# Присоски: в воздухе, к стене, прыжок зажат — лезем вверх, не медленнее CLIMB_SPEED.
 	var was_climbing: bool = climbing
@@ -535,6 +540,143 @@ var flying: bool = false
 var _fly_tap: float = 0.0
 var _fly_told: bool = false
 
+# --- Перо ночной птицы (docs/adr/0025-bird-feather.md).
+## Взмахнул пером — на Balance.FEATHER_TIME секунд герой птичка: летает свободно, как в
+## мастерской, только медленнее, а лапами ничего не делает — не копает, не строит, не дерётся,
+## двери и сундуки не открывает. Урон идёт как котику. bird_t — сколько секунд осталось,
+## 0 — котик. Срок считает тот, кто считает героя: одиночная игра и хост (своего героя и
+## прокси). Владельцу и марионеткам хост шлёт только «птичка или нет» (NetCodec.OF_BIRD и
+## PF_BIRD), остаток они ведут сами: по нему рисунок мигает перед концом.
+var bird_t: float = 0.0
+## Перо погасло в воздухе: котик опускается на пёрышке (Balance.FEATHER_FALL), пока не сядет.
+var feather_fall: bool = false
+## Сколько раз герой становился птичкой (сценарии).
+var bird_turns: int = 0
+## «Птичка или нет» из прошлого пакета сети (владелец, марионетка): ловим смену.
+var _net_bird: bool = false
+## Герою уже сказали, как взмахнуть пером (Bird.take_damage): дальше — коротко.
+var feather_told: bool = false
+const FEATHER_COLOR: Color = Color(0.72, 0.95, 0.95)
+## Как лететь — словами того устройства, за которым сидит игрок (uses_touch): строку
+## собирает тот, кто считает героя, а читает её владелец.
+const FEATHER_GO: String = "Ты птичка! Лети, пока перо светится: W, A, S, D."   # i18n: таблица
+const FEATHER_GO_TOUCH: String = "Ты птичка! Лети джойстиком, пока перо светится."   # i18n: таблица
+const FEATHER_OVER: String = "Перо погасло — ты снова котик."   # i18n: таблица
+const FEATHER_OVER_AIR: String = "Перо погасло — ты снова котик. Пёрышко опустит мягко."   # i18n: таблица
+
+
+func is_bird() -> bool:
+	return bird_t > 0.0
+
+
+## В лапе перо (место предмета "wave:"): правая кнопка взмахивает им, куда бы ни смотрел курсор.
+func waves_in_hand() -> bool:
+	var st: ItemStack = inv.selected_stack()
+	return not st.is_empty() and DB.item_place(st.id).begins_with("wave:")
+
+
+## Взмах пером из лапы: перо потрачено, герой — птичка. Зовёт тот, кто считает героя.
+func _wave_feather() -> void:
+	if is_bird() or dead or editing:
+		return
+	_spend_hand()
+	bird_begin()
+	_sfx_here("pickup", -6.0, 1.9)
+	_notify(tr(FEATHER_GO_TOUCH if uses_touch() else FEATHER_GO), FEATHER_COLOR, IDs.I.FEATHER)
+
+
+## Стать птичкой на seconds секунд: крылья, лыжи и лиана отпущены, герой висит в воздухе.
+func bird_begin(seconds: float = Balance.FEATHER_TIME) -> void:
+	if seconds <= 0.0:
+		return
+	if not is_bird():
+		bird_turns += 1
+	bird_t = seconds
+	feather_fall = false
+	if gliding:
+		_close_wings()
+	flying = true
+	climbing = false
+	skiing = false
+	_ski_air = false
+	_liana_hold = false
+	_fall_from = INF
+	vel.y = minf(vel.y, 0.0)   # падал — завис, как при взлёте в мастерской
+	queue_redraw()
+
+
+## Снова котик. В воздухе — опускается на пёрышке и не ушибается. said — сказать об этом
+## герою: говорит тот, кто считает срок.
+func bird_end(said: bool = false) -> void:
+	if not is_bird():
+		return
+	bird_t = 0.0
+	flying = false
+	_fall_from = INF
+	# У самой земли птичка просто садится; выше — котик опускается на пёрышке.
+	feather_fall = not dead and not on_ground and not _ground_under()
+	if said and not dead:
+		_sfx_here("place", -12.0, 0.8)
+		_notify(tr(FEATHER_OVER_AIR if feather_fall else FEATHER_OVER), FEATHER_COLOR, IDs.I.FEATHER)
+	queue_redraw()
+
+
+## Под лапами земля — не дальше px пикселей (птичка висит и «на земле» не числится).
+func _ground_under(px: float = 3.0) -> bool:
+	return World.rect_solid_hero(Rect2(global_position - SIZE * 0.5 + Vector2(0.0, px), SIZE))
+
+
+## Кадр пера. Срок ведёт тот, кто считает героя; владелец и марионетка только убавляют
+## остаток для рисунка — конец им придёт флагом из сети (_net_apply_bird).
+func _bird_tick(dt: float) -> void:
+	if feather_fall and (on_ground or dead or gliding or climbing or _liana_hold or sleeping \
+			or riding >= 0 or net_ride or house != null or in_water()):
+		feather_fall = false
+	if not is_bird():
+		return
+	if net_role == NetRole.OWNER or net_role == NetRole.PUPPET:
+		bird_t = maxf(0.05, bird_t - dt)
+		return
+	bird_t -= dt
+	# Уснул, погиб, сел в гондолу, вошёл в дом — птичка кончилась раньше срока.
+	if bird_t <= 0.0 or dead or sleeping or riding >= 0 or net_ride or house != null or net_inside:
+		bird_t = maxf(bird_t, 0.01)
+		bird_end(true)
+
+
+## Владелец и марионетка: «птичка или нет» из пакета хоста. Сверяем не только со словом
+## прошлого пакета, но и с тем, что есть: герой, загруженный птичкой, которого хост птичкой
+## не считает, иначе остался бы ею навсегда.
+func _net_apply_bird(on: bool) -> void:
+	if on == _net_bird and on == is_bird():
+		return
+	_net_bird = on
+	if on and not is_bird():
+		bird_begin()
+	elif not on and is_bird():
+		bird_end()
+
+
+## Рисунок мигает между птичкой и котиком: последние Balance.FEATHER_WARN секунд.
+func bird_blinks() -> bool:
+	return is_bird() and bird_t <= Balance.FEATHER_WARN and fmod(bird_t, 0.3) < 0.15
+
+
+## Птица этого края (BiomeStyle.BIRDS) в окрасе героя и с кошачьими ушками: себя узнаёт и
+## хозяин, и товарищи по сети. У огнептицы ушек нет — у неё хохолок-пламя.
+func bird_look() -> Dictionary:
+	var style: Dictionary = BiomeStyle.bird(World.biome).duplicate()
+	if Avatar.is_cat(look):
+		style["body"] = Avatar.cat_coat(look)["base"]
+	if not bool(style.get("horns", false)):
+		style["tufts"] = true
+	# Перья светятся: ночью птичка не темнеет вместе с миром — как настоящие ночные птицы.
+	var amb: Color = SkyBackdrop.ambient(Game.daylight())
+	for key in ["body", "tip", "eye", "beak"]:
+		if style.has(key):
+			style[key] = Atelier.unlit(style[key], amb)
+	return style
+
 # --- Редактор карты (docs/adr/0011-workshop.md, этап М5).
 ## В редакторе котика на карте нет: он невидим, не падает, клавиш и мыши не слышит и висит
 ## над миром (GHOST_Y) — как «сервер» выделенного сервера. Мир его не замечает: плитка не
@@ -551,6 +693,7 @@ func set_editing(on: bool, at: Vector2 = Vector2.INF) -> void:
 	if on == editing:
 		return
 	if on:
+		bird_end()
 		set_flying(false)
 		if gliding:
 			_close_wings()
@@ -660,6 +803,9 @@ func edit_use(cell: Vector2i) -> bool:
 
 ## Ввод полёта: ловит двойное нажатие. true — этот кадр герой летит.
 func _fly_input(dt: float, space_fresh: bool) -> bool:
+	if is_bird():   # перо ночной птицы (ADR-025): летит, пока оно не погаснет
+		flying = true
+		return true
 	if not Game.creative:
 		if flying:
 			set_flying(false)
@@ -676,6 +822,8 @@ func _fly_input(dt: float, space_fresh: bool) -> bool:
 
 ## Взлететь или сложить лапки. Полёт — только в мастерской.
 func set_flying(on: bool) -> void:
+	if is_bird():
+		return   # птичку не уронить и не поднять: её полёт ведёт перо (bird_begin, bird_end)
 	on = on and Game.creative
 	if on == flying:
 		return
@@ -706,8 +854,12 @@ func _fly(dt: float, move_dir: float, sprint: bool) -> void:
 	if _stun > 0.0:
 		dir = Vector2.ZERO
 	var speed: float = Balance.FLY_SPEED * (Balance.FLY_FAST_K if sprint else 1.0)
+	var accel: float = Balance.FLY_ACCEL
+	if is_bird():   # птичка: своя скорость, бег не ускоряет, слегка заносит (ADR-025)
+		speed = Balance.FEATHER_SPEED
+		accel = Balance.FEATHER_ACCEL
 	# По диагонали не быстрее, чем прямо.
-	vel = vel.move_toward(dir.limit_length(1.0) * speed, Balance.FLY_ACCEL * dt)
+	vel = vel.move_toward(dir.limit_length(1.0) * speed, accel * dt)
 	if absf(move_dir) > 0.01:
 		facing = 1 if move_dir > 0.0 else -1
 	var res: Dictionary = World.move_hero(global_position, vel * dt, SIZE, false)
@@ -723,8 +875,8 @@ func _fly(dt: float, move_dir: float, sprint: bool) -> void:
 	in_hole = false
 	_coyote = 0.0
 	_jump_buffer = 0.0
-	# Сел на землю, держа «вниз», — дальше пешком.
-	if landed and down:
+	# Сел на землю, держа «вниз», — дальше пешком. Птичка над землёй висит: она не ходит.
+	if landed and down and not is_bird():
 		on_ground = true
 		set_flying(false)
 
@@ -2386,6 +2538,22 @@ func _handle_input(dt: float) -> void:
 		if inv.hotbar_size > 9 and _key(KEY_0):
 			inv.selected = 9
 
+	# Птичка (перо ночной птицы, ADR-025) только летает: лапы — крылья. Ни двери, ни E, ни
+	# копки, ни стройки, ни удара, ни импульса, ни фейерверка — пока перо не погаснет.
+	if is_bird():
+		_drop_world_aim()
+		# Правая кнопка зажата с самого взмаха: когда перо погаснет, это не новое нажатие —
+		# второе перо само не взмахнёт и блок не встанет.
+		if _mouse_raw(MOUSE_BUTTON_RIGHT):
+			_place_cd = 0.16
+		task_progress = 0.0
+		_e_took = false
+		_e_used = false
+		_dismantle_t = 0.0
+		_e_prev = _key(KEY_E)
+		_x_prev = _key(KEY_X)
+		return
+
 	# Домики Мурграда — вид своего героя: войти и выйти решает сам игрок, хосту
 	# знать не нужно (он не ограничивает чужого героя стенами комнаты).
 	_e_took = false
@@ -2522,7 +2690,14 @@ func _pointer_actions(dt: float, mouse: Vector2, cell: Vector2i, grab: Vector2i,
 	# ПКМ ставит, если дотягиваемся. Далеко — одно нажатие говорит «Далеко», но не крутит машину.
 	var rmb: bool = _mouse_down(MOUSE_BUTTON_RIGHT)
 	_throw_cd = maxf(0.0, _throw_cd - dt)
-	if rmb and throws_in_hand():
+	if rmb and waves_in_hand():
+		# Перо ночной птицы в лапе: ПКМ взмахивает им — где бы ни был курсор. Одно нажатие —
+		# один взмах: удержание второе перо не тратит.
+		var first_wave: bool = _place_cd == 0.0
+		_place_cd = 0.16
+		if first_wave:
+			_wave_feather()
+	elif rmb and throws_in_hand():
 		# Звёздочка ниндзя в лапе: ПКМ бросает её в сторону курсора — на любое расстояние.
 		# Нажатие занято броском до отпускания: удержание очередью не бросает.
 		var first_throw: bool = _place_cd == 0.0
@@ -3437,6 +3612,11 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 	if place.begins_with("bucket:"):
 		if fresh:
 			_use_bucket(cell, stack.id)
+		return
+	# Перо ночной птицы (ADR-025): взмах, клетка ни при чём (обычно его ловит _pointer_actions).
+	if place.begins_with("wave:"):
+		if fresh:
+			_wave_feather()
 		return
 	# Удержание ПКМ ставит блоки рядом (рисовать стену удобно), а машину — только
 	# новым нажатием: курсор съезжал на соседнюю клетку, и вставала вторая машина
@@ -5496,6 +5676,7 @@ func _die() -> void:
 	hp = 0.0
 	dead = true
 	gliding = false
+	bird_end()   # птичкой не погибают: перо гаснет вместе с героем (ADR-025)
 	sleeping = false
 	sleep_bed = false
 	vel = Vector2.ZERO
@@ -5603,6 +5784,11 @@ func _draw() -> void:
 	# (у прокси хоста и марионеток кадр не перерисовывался — котик «стоял» 15 с, съёмка курорта).
 	if dead:
 		return
+	# Птичка (перо ночной птицы, ADR-025): вместо котика — птица этого края в его окрасе.
+	# Последние секунды рисунок мигает — кадр птичка, кадр котик: видно, что перо гаснет.
+	if is_bird() and not bird_blinks():
+		_draw_bird()
+		return
 	# Рисунок героя — шов Avatar (ADR-002 § 4.6): тот же для превью меню,
 	# товарищей по сети и двойника. Фигура уже отзеркалена по facing (body_layout).
 	# Сон: котик лежит на боку — тот же рисунок, повёрнутый на четверть оборота
@@ -5638,6 +5824,8 @@ func _draw() -> void:
 		_draw_ski_gear(ride, slope_angle() - ride_lean(ride), ride == IDs.I.SKIS and tricking())
 	if lie > 0.0 or tired():
 		_draw_sleepy_eyes(lay, lie > 0.5)
+	if feather_fall:
+		_draw_feather_hold()
 	if shifted:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if lie > 0.0:
@@ -5659,6 +5847,41 @@ func _draw() -> void:
 	# Индикатор копки живёт в мировых координатах (луч смотрит на клетку
 	# сам) — его не зеркалим. Луч — из перчатки.
 	_draw_mining_fx((lay["glove"] as Rect2).get_center())
+
+
+## Птичка вдвое крупнее ночной птицы — ростом с котика; тень лежит на земле под ней.
+const BIRD_ZOOM: float = 2.0
+
+
+func _draw_bird() -> void:
+	GroundShadow.draw(self, foot_point(), false, shadow_width(0.0))
+	# Взмахи — по часам процесса: у марионетки и у своего героя крылья машут одинаково.
+	var wing: float = float(Time.get_ticks_msec()) * 0.012
+	var hover: float = roundf(sin(wing * 0.5) * 1.5)
+	Bird.paint(self, bird_look(), wing, facing, _hit_flash > 0.0, false, BIRD_ZOOM, Vector2(0.0, -2.0 + hover))
+
+
+## Перо погасло в воздухе: котик держит над головой пёрышко и опускается на нём. Рисунок
+## котика выше его коробки (ушки): пёрышко — над ушками, очином к макушке.
+const FEATHER_ROWS: Array = [0.0, 1.0, 2.0, 2.0, 2.0, 1.0, 1.0, 0.0]
+
+
+func _draw_feather_hold() -> void:
+	var sway: float = roundf(sin(_breath * 3.0))
+	var base: Vector2 = Vector2(float(facing) * 2.0 + sway, -SIZE.y * 0.5 - 12.0)
+	var edge: Color = Color(0.20, 0.16, 0.30)
+	var vane: Color = Color(0.86, 0.84, 0.96)
+	# Очин: короткая чёрточка от макушки к перу.
+	draw_rect(Rect2(base.x - 1.0, base.y, 3.0, 4.0), edge)
+	draw_rect(Rect2(base.x, base.y, 1.0, 3.0), vane)
+	for pass_i in 2:
+		for i in FEATHER_ROWS.size():
+			var p: Vector2 = base + Vector2(float(facing) * float(i), -float(i))
+			var half: float = float(FEATHER_ROWS[i])
+			if pass_i == 0:
+				draw_rect(Rect2(p.x - half - 1.0, p.y - 1.0, half * 2.0 + 3.0, 3.0), edge)
+			else:
+				draw_rect(Rect2(p.x - half, p.y, half * 2.0 + 1.0, 1.0), FEATHER_COLOR if i >= 5 else vane)
 
 
 ## Глазки: спит — закрыты (шерсть и тёмная чёрточка), устал — веки опущены наполовину.
@@ -6038,6 +6261,8 @@ func save_state() -> Dictionary:
 		# подарков, рассветы и часы игры героя, отметка прошлого подарка (ADR-021, § 8).
 		"perks": perks, "gift": gift_pending, "life_day": life_day,
 		"perk_until": Array(perk_until), "gift_dawns": gift_dawns, "gift_clock": gift_clock, "gift_at": gift_at,
+		# Перо ночной птицы (ADR-025): сколько секунд герой ещё птичка и опускается ли на пёрышке.
+		"bird": bird_t, "feather_fall": feather_fall,
 	}
 
 
@@ -6110,6 +6335,14 @@ func load_state(d: Dictionary) -> void:
 	gift_clock = maxf(0.0, float(d.get("gift_clock", 0.0)))
 	gift_at = float(d.get("gift_at", -Perks.GAP))
 	_gift_day = -1
+	# Перо ночной птицы (ADR-025): записался птичкой — птичкой и загрузился, с тем же остатком;
+	# опускался на пёрышке — опускается дальше. Иначе загрузка в небе стала бы падением.
+	if is_bird():
+		bird_t = 0.0
+		flying = false
+	feather_fall = bool(d.get("feather_fall", false))
+	bird_begin(clampf(float(d.get("bird", 0.0)), 0.0, Balance.FEATHER_TIME))
+	feather_fall = feather_fall and not is_bird()
 	sleeping = false   # загрузка — котик проснулся
 	sleep_bed = false
 	sleep_anim = 0.0
@@ -6524,6 +6757,8 @@ func net_state_row(slot: int) -> Dictionary:
 		flags |= NetCodec.PF_HIT
 	if rollcall_t > 0.0:
 		flags |= NetCodec.PF_ROLLCALL
+	if is_bird():
+		flags |= NetCodec.PF_BIRD
 	var mc: int = NetCodec.NO_CELL
 	if mining_cell.x >= 0 and mining_progress > 0.0:
 		mc = mining_cell.y * NetCodec.WORLD_W_CELLS + mining_cell.x
@@ -6557,6 +6792,8 @@ func net_own(seq_ack: int, epoch: int, correction: bool) -> Dictionary:
 		flags |= NetCodec.OF_INVULN
 	if sleeping:
 		flags |= NetCodec.OF_SLEEP
+	if is_bird():
+		flags |= NetCodec.OF_BIRD
 	var d: Dictionary = {"hp": hp / max_hp(), "flags": flags, "emp_cd": emp_cd, "seq_ack": seq_ack,
 		"fatigue": fatigue, "bed": sleep_bed, "spare": Perks.pack(perks, gift_pending)}
 	if correction:
@@ -6579,6 +6816,7 @@ func net_apply_own(d: Dictionary) -> void:
 		invuln = maxf(invuln, 1.0 / float(Net.TICK_HZ))
 	_net_apply_rest(d, (flags & NetCodec.OF_SLEEP) != 0)
 	_net_apply_gift(int(d.get("spare", 0)))
+	_net_apply_bird((flags & NetCodec.OF_BIRD) != 0)
 	if d.has("correction") and epoch != net_epoch:
 		net_epoch = epoch
 		global_position = d["correction"]
@@ -6639,6 +6877,7 @@ func net_apply_puppet(pos: Vector2, v: Vector2, row: Dictionary) -> void:
 	if (flags & NetCodec.PF_HIT) != 0 and _hit_flash <= 0.0:
 		_hit_flash = HIT_FLASH
 	rollcall_t = 1.0 if (flags & NetCodec.PF_ROLLCALL) != 0 else 0.0
+	_net_apply_bird((flags & NetCodec.PF_BIRD) != 0)
 	hp = float(row["hp"]) * max_hp()
 	net_held = int(row["held"])
 	var flags2: int = int(row.get("flags2", 0))
