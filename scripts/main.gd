@@ -305,6 +305,7 @@ func _intro_notify() -> void:
 	var daily: int = DailyWorld.new_in(Net.session)
 	if daily > 0:
 		Game.notify(DailyWorld.greeting(daily), Color(1.0, 0.9, 0.55))
+		DailyTask.announce()   # и какое у этого дня задание (§ 7)
 	Game.notify("Мурра, планета котиков. Ядро глючит — по ночам из трещин лезут тени.", Color(0.8, 0.9, 1.0))
 	Game.notify("Котолёт возит котиков в другие миры. Груз для него собирают в сундуках у доски склада.",
 			Color(0.5, 0.95, 0.8))
@@ -1167,6 +1168,7 @@ func _menu_load() -> void:
 			Game.notify("Мастерская загружена: всё есть и ничего не грозит.", Color(0.75, 1.0, 0.85))
 		else:
 			Game.notify("Забег загружен: смена %d." % Game.day_number, Color(0.6, 1.0, 0.75))
+			DailyTask.announce()   # мир дня: напомнить задание и сколько сделано (ADR-023, § 7)
 		# Пока игрока не было, мир рос (Away): что выросло — карточкой «С возвращением!». F9 сюда
 		# не идёт: там игрок никуда не уходил.
 		if not Away.welcome(saved_at).is_empty():

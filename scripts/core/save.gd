@@ -1096,7 +1096,9 @@ static func slots() -> PackedStringArray:
 
 
 ## Что в слоте: {slot, time (unix, изменён), ok, error, seed, home_seed, day, net, name, title,
-## nicks, players, creative}. Файл читается целиком (распаковка); ok = false — не наш или битый.
+## nicks, players, creative, daily_key, daily_done}. Файл читается целиком (распаковка); ok =
+## false — не наш или битый. daily_key и daily_done — задание дня этого мира и выполнено ли оно
+## (ADR-023, § 7); у файла до заданий — "" и false.
 ## seed — сид мира, который лежит в файле; home_seed — номер мира, с которого игра началась:
 ## они расходятся, когда игру записали в другом краю (котолёт). Игроку показывают home_seed:
 ## это тот номер, по которому мир открывается заново. creative — сохранение мастерской
@@ -1105,7 +1107,7 @@ static func slot_info(s: String) -> Dictionary:
 	var path: String = path_for(s)
 	var info: Dictionary = {"slot": s, "time": FileAccess.get_modified_time(path), "ok": false,
 			"error": "", "seed": 0, "home_seed": 0, "day": 1, "net": false, "name": "", "title": "",
-			"nicks": PackedStringArray(), "players": 1, "creative": false}
+			"nicks": PackedStringArray(), "players": 1, "creative": false, "daily_key": "", "daily_done": false}
 	info["title"] = slot_title(s)   # пока файл не назвал себя сам (мир, отложенный новой игрой)
 	var err0: String = last_error   # список не портит причину последней операции F5/F9
 	last_error = "сохранения нет"
@@ -1127,6 +1129,8 @@ static func slot_info(s: String) -> Dictionary:
 	var g = d.get("game", {})
 	info["day"] = int(g.get("day_number", 1)) if g is Dictionary else 1
 	info["creative"] = bool(g.get("creative", false)) if g is Dictionary else false   # мастерская (ADR-011)
+	info["daily_key"] = String(g.get("daily_key", "")) if g is Dictionary else ""
+	info["daily_done"] = bool(g.get("daily_done", false)) if g is Dictionary else false
 	var pl = d.get("players")
 	if pl is Dictionary and not (pl as Dictionary).is_empty():
 		info["net"] = true

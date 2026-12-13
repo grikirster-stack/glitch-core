@@ -1105,6 +1105,8 @@ func _build_free_screen() -> void:
 	daily_button.pressed.connect(start_daily)
 	page.add_child(daily_button)
 	daily_note = _dim_note(page, "")
+	daily_task_note = _dim_note(page, "")   # задание дня и итог вчерашнего мира (ADR-023, § 7)
+	daily_task_note.add_theme_color_override("font_color", DAILY_COLOR.darkened(0.12))   # цветом кнопки: это о ней
 	load_button = _button("Загрузить")   # #132: экран «load» со списком сохранений
 	load_button.pressed.connect(show_load.bind(LOAD_SINGLE))
 	workshop_button = _button("Мастерская")   # ADR-011: режим «креатив» в своих слотах
@@ -1128,6 +1130,8 @@ const DAILY_COLOR: Color = Color(1.0, 0.84, 0.45)
 
 var daily_button: Button
 var daily_note: Label
+## Вторая строка под кнопкой: задание дня и чем кончился вчерашний мир дня.
+var daily_task_note: Label
 
 
 ## Кнопка мира дня — «солнечная»: её видно среди серых, а главной остаётся «Новый мир».
@@ -1148,6 +1152,7 @@ func refresh_daily() -> void:
 	var info: Dictionary = daily_info(date)
 	daily_button.text = daily_button_text(date, info, hard)
 	daily_note.text = daily_note_text(date, info, hard)
+	daily_task_note.text = daily_task_text(date, info, daily_info(DailyWorld.day_before(date)), hard)
 
 
 ## Что лежит в слоте мира дня date: Save.slot_info или {} — мир ещё не начат. Файл не
@@ -1180,6 +1185,29 @@ static func daily_note_text(date: Dictionary, info: Dictionary, hardcore: bool) 
 				{"n": DailyWorld.number(date)})
 	return Tr.f("Сегодняшний мир уже начат — продолжишь со смены {day}. Завтра будет другой, а этот останется в «Загрузить».",
 			{"day": int(info.get("day", 1))})
+
+
+## Строка о задании дня (ADR-023, § 7): какое оно сегодня — или что оно уже выполнено — и чем
+## кончился вчерашний мир дня (yesterday — Save.slot_info его слота или {}: вчера не играли).
+## О вчерашнем говорим только хорошее: до какой смены дошёл и что задание выполнено; не
+## выполнил — про задание молчим (ADR-016: за отсутствие и неудачу не корим).
+static func daily_task_text(date: Dictionary, info: Dictionary, yesterday: Dictionary, hardcore: bool) -> String:
+	var task: Dictionary = DailyWorld.task_of(DailyWorld.number(date))
+	var started: bool = not info.is_empty() and not hardcore
+	if started:
+		# Начатый мир помнит своё задание сам: список заданий мог с тех пор вырасти.
+		var kept: Dictionary = DailyWorld.task_by_key(String(info.get("daily_key", "")))
+		if not kept.is_empty():
+			task = kept
+	var out: String = Tr.f("Задание дня выполнено: {task}.", {"task": DailyWorld.task_text(task)}) \
+			if started and bool(info.get("daily_done", false)) \
+			else Tr.f("Задание дня: {task}.", {"task": DailyWorld.task_text(task)})
+	if yesterday.is_empty():
+		return out
+	var day: int = int(yesterday.get("day", 1))
+	if bool(yesterday.get("daily_done", false)):
+		return out + " " + Tr.f("Вчера ты дошёл до смены {day} и выполнил задание.", {"day": day})
+	return out + " " + Tr.f("Вчера ты дошёл до смены {day}.", {"day": day})
 
 
 ## Сессия мира дня date для main.gd (формат Net.session): начатый мир (info — Save.slot_info

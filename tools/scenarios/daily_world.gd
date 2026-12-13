@@ -14,7 +14,9 @@ extends ScenarioBase
 ##  * имя не годится — кнопка серая; в форме «Создать игру» кнопка «Мир дня» кладёт номер в сид;
 ##  * настоящий путь: из игры — в главное меню, «Свободная игра» → «Мир дня»: мир построен по
 ##    номеру дня, игра пишется в слот мира дня; «Сохранить и выйти в меню» — на главном экране
-##    «Продолжить «Мир дня …»», а кнопка «Мир дня» возвращает в тот же мир с той же сменой.
+##    «Продолжить «Мир дня …»», а кнопка «Мир дня» возвращает в тот же мир с той же сменой;
+##    у мира дня есть задание дня (§ 7; правила — сценарий daily_task): оно названо в начале
+##    мира, выполненное — отмечено в меню и после загрузки.
 ##
 ## Сцена игры сменяется четыре раза: раннер переезжает через меню (ScenarioRunner.carry_over),
 ## новая сцена принимает его (main.gd → adopt). Пока дерево на паузе, ждём кадрами.
@@ -412,7 +414,18 @@ func _through_menu(slot: String) -> void:
 	ok("игра пишется в слот мира дня; первая строка — про мир дня", Save.slot == slot and Save.title == DailyWorld.title(TODAY)
 			and note_has("Мир дня 13 декабря. У всех котиков сегодня такой же!"), "слот %s | %s" % [Save.slot, _notes()])
 	ok("пока не сохранились, файла мира дня нет, и основной слот пуст", not Save.exists(slot) and not Save.exists(Save.DEFAULT_SLOT))
-	# --- Поиграли: смена и метка в рюкзаке. «Сохранить и выйти в меню».
+	# Задание дня (§ 7): у 13 декабря — Большой Мур; в мире, где ему негде жить, — ночь.
+	var task_key: String = String(DailyTask.task().get("key", ""))
+	var task_line: String = DailyTask.line()
+	ok("у мира дня есть задание дня — оно названо сразу за приветствием", DailyTask.number() == 20261213
+			and task_key == ("mur" if Game.giant_home().is_finite() else "night") and task_line.begins_with("Задание дня: ")
+			and note_has(task_line), "%s | %s" % [task_line, _notes()])
+	# --- Поиграли: смена, метка в рюкзаке и выполненное задание. «Сохранить и выйти в меню».
+	if task_key == "night":
+		Game.nights_survived = 1
+		DailyTask.check()
+	else:
+		DailyTask.note(task_key)
 	Game.day_number = DAY
 	player.inv.add(MARK_ID, MARK_N)
 	var marks: int = player.inv.count_of(MARK_ID)
@@ -434,6 +447,8 @@ func _through_menu(slot: String) -> void:
 	menu.free_button.pressed.emit()
 	ok("кнопка «Мир дня» называет смену этого мира", menu.daily_button.text == "Мир дня · 13 декабря · смена %d" % DAY,
 			menu.daily_button.text)
+	ok("под кнопкой — что задание дня выполнено", menu.daily_task_note.text.begins_with("Задание дня выполнено: "),
+			menu.daily_task_note.text)
 	# --- «Мир дня» ещё раз: тот же мир.
 	menu_id = menu.get_instance_id()
 	menu.daily_button.pressed.emit()
@@ -450,6 +465,8 @@ func _through_menu(slot: String) -> void:
 			and player.inv.count_of(MARK_ID) == marks and Save.slot == slot and Save.title == DailyWorld.title(TODAY),
 			"смена %d, метка %d из %d, слот %s" % [Game.day_number, player.inv.count_of(MARK_ID), marks, Save.slot])
 	ok("про мир дня второй раз не говорят: это загрузка", not note_has("У всех котиков сегодня") and note_has("Забег загружен"), _notes())
+	ok("задание дня осталось выполненным, и при загрузке об этом сказано", Game.daily_done and Game.daily_key == task_key
+			and note_has("Задание дня выполнено: "), _notes())
 
 
 ## Ждать сцену, для которой cond истинно (кадрами: дерево может стоять). null — не дождались.

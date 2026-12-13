@@ -1412,6 +1412,8 @@ func _keep_global() -> Dictionary:
 		"stats_kills": Game.stats_kills, "stats_deaths": Game.stats_deaths,
 		"game_time": Game.game_time, "ninjas_freed": Game.ninjas_freed,
 		"guide_latch": Game.guide_latch, "help_hidden": Game.help_hidden,
+		# Задание дня (ADR-023, § 7) — у всей игры одно, а не у края: летит с героями.
+		"daily_key": Game.daily_key, "daily_have": Game.daily_have, "daily_done": Game.daily_done,
 		"tech": Tech.save_state(),
 		"biome": biome, "visited": visited.duplicate(), "home_seed": home_seed, "flights": flights,
 		"intro_done": intro_done,
@@ -1435,6 +1437,9 @@ func _restore_global(k: Dictionary) -> void:
 	Game.ninjas_freed = int(k["ninjas_freed"])
 	Game.guide_latch = int(k["guide_latch"])
 	Game.help_hidden = bool(k["help_hidden"])
+	Game.daily_key = String(k.get("daily_key", ""))
+	Game.daily_have = int(k.get("daily_have", 0))
+	Game.daily_done = bool(k.get("daily_done", false))
 	Tech.load_state(k["tech"])
 	Game._apply_blueprint_flag()
 	biome = String(k["biome"])
