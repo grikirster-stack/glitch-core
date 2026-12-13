@@ -60,7 +60,7 @@ func setup_problem() -> String:
 ## Откуда мастер берёт припасы: сундуки рядом и ящики запроса (в них — груз червя).
 func stores() -> Array:
 	var out: Array = []
-	for m in chests_near(cell, true):
+	for m in chests(true):
 		# Сундук ушедшего хозяина чужому верстаку припасы не отдаёт (Chest.gives_to).
 		if (m as Chest).gives_to(self):
 			out.append(m)
@@ -262,7 +262,7 @@ func _finish_trip() -> void:
 	_unpromise()
 	var left: int = stow_near(_make_id, _making)
 	if left > 0:
-		ItemEntity.drop(_make_id, left, global_position + Vector2(0.0, -6.0))
+		put_out(_make_id, left, global_position + Vector2(0.0, -6.0))
 	_count(_making)
 	_making = 0
 	_taken = {}
@@ -273,7 +273,7 @@ func _on_destroyed() -> void:
 	_unpromise()
 	if Net.is_authority() and _making > 0:
 		for k in _taken.keys():
-			ItemEntity.drop(int(k), int(_taken[k]), global_position + Vector2(0.0, -6.0))
+			put_out(int(k), int(_taken[k]), global_position + Vector2(0.0, -6.0))
 	_making = 0
 	_taken = {}
 	super()
@@ -459,7 +459,7 @@ func return_taken() -> void:
 		return
 	for k in _taken.keys():
 		var left: int = int(_taken[k])
-		for m in chests_near(cell):
+		for m in chests():
 			if left <= 0:
 				break
 			var was: int = left
@@ -467,7 +467,7 @@ func return_taken() -> void:
 			if left != was:
 				InvOps.chest_changed(m)
 		if left > 0:
-			ItemEntity.drop(int(k), left, global_position + Vector2(0.0, -6.0))
+			put_out(int(k), left, global_position + Vector2(0.0, -6.0))
 	_taken = {}
 
 

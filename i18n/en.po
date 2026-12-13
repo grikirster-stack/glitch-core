@@ -1999,6 +1999,14 @@ msgid ": положить можно, взять — нет."
 msgstr ": you can put things in, but not take them out."
 
 #: scripts/net/net_lapse.gd
+msgid "{what} котика {who} работает только с его постройками, пока его нет в мире. Твоя постройка рядом ({where}) не в счёт."
+msgstr "{who}'s {what} works only with their own buildings while they are not in the world. Your building nearby ({where}) does not count."
+
+#: scripts/net/net_lapse.gd
+msgid "{what} работает только с постройками своего хозяина, пока его нет в мире. Твоя постройка рядом ({where}) не в счёт."
+msgstr "{what} works only with its owner's buildings while the owner is not in the world. Your building nearby ({where}) does not count."
+
+#: scripts/net/net_lapse.gd
 msgid "{what}: сундук котика {who} заперт, пока его нет в мире, — из него не берёт."
 msgstr "{what}: {who}'s chest is locked while they are not in the world — it takes nothing from it."
 
@@ -2019,6 +2027,10 @@ msgid "Хозяина этого сундука сейчас нет в мире"
 msgstr "The owner of this chest is not in the world right now"
 
 #: scripts/net/net_lapse.gd
+msgid "Хозяина этого ящика сейчас нет в мире: настройки менять нельзя."
+msgstr "The owner of this box is not in the world right now: its settings cannot be changed."
+
+#: scripts/net/net_lapse.gd
 msgid "Хозяйство котика %s стало общим: его можно разобрать и построить своё."
 msgstr "%s's farm became shared: you can take it apart and build your own."
 
@@ -2027,14 +2039,30 @@ msgid "Через {n} {days} он станет общим."
 msgstr "In {n} {days} it becomes shared."
 
 #: scripts/net/net_lapse.gd
+msgid "Эта вещь ждёт хозяина: взять её может только он."
+msgstr "This item is waiting for its owner: only they can take it."
+
+#: scripts/net/net_lapse.gd
+msgid "Эта вещь — из хозяйства котика %s: она ждёт его, взять её может только он."
+msgstr "This item is from %s's farm: it is waiting for them, and only they can take it."
+
+#: scripts/net/net_lapse.gd
 msgid "Это сундук котика %s, а его сейчас нет в мире"
 msgstr "This chest belongs to %s, who is not in the world right now"
+
+#: scripts/net/net_lapse.gd
+msgid "Это ящик котика %s, а его сейчас нет в мире: настройки менять нельзя."
+msgstr "This box belongs to %s, who is not in the world right now: its settings cannot be changed."
 
 #: scripts/net/net_lapse.gd
 msgid "день"
 msgid_plural "дней"
 msgstr[0] "day"
 msgstr[1] "days"
+
+#: scripts/net/net_lapse.gd
+msgid "постройка"
+msgstr "building"
 
 #: scripts/net/net_lapse.gd
 msgid "через {n} {days} станет общим"
@@ -2241,6 +2269,10 @@ msgstr " · locked"
 #: scripts/ui/inventory_panel.gd
 msgid " · заперт: хозяина нет в мире"
 msgstr " · locked: the owner is away"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Заказы хозяина: менять нельзя"
+msgstr "The owner's orders: cannot be changed"
 
 #: scripts/ui/inventory_panel.gd
 msgid "сундук заперт: положить можно, взять — нет"

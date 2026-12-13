@@ -148,7 +148,7 @@ func _finish_trip() -> void:
 		return
 	var left: int = stow_near(_carry_id, _carry_n)
 	if left > 0:
-		ItemEntity.drop(_carry_id, left, global_position + Vector2(0.0, -6.0))
+		put_out(_carry_id, left, global_position + Vector2(0.0, -6.0))
 	_count(_carry_n)
 	_carry_n = 0
 

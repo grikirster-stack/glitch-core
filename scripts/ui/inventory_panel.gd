@@ -1183,10 +1183,13 @@ const C_ASK_OFF: Color = Color(0.08, 0.09, 0.12, 0.92)
 func _draw_asks(origin: Vector2) -> void:
 	_tag = "chest"
 	var box: RequestBox = chest
+	# Ящик хозяина, которого нет в мире: что он выбрал — видно, поменять нельзя. Ряд притушен,
+	# кнопки числа выключены.
+	var shut: bool = _chest_locked()
 	_text(origin + Vector2(_chest_x(), _asks_y() - 6.0), ASKS_CAPTION % box.keep_text(), maxf(300.0, _chest_w()),
 			UI.FONT["small"], C_CHEST)
-	_button(_num_rect(0), "−", box.keep > 0)
-	_button(_num_rect(1), "+", box.keep < RequestBox.KEEP_STEPS[RequestBox.KEEP_STEPS.size() - 1])
+	_button(_num_rect(0), "−", box.keep > 0 and not shut)
+	_button(_num_rect(1), "+", box.keep < RequestBox.KEEP_STEPS[RequestBox.KEEP_STEPS.size() - 1] and not shut)
 	for k in WormPets.CARGO.size():
 		var r: Rect2 = _ask_rect(k)
 		var on: bool = box.asked(k)
@@ -1195,6 +1198,8 @@ func _draw_asks(origin: Vector2) -> void:
 		_icon(int(WormPets.CARGO[k][0]), r.grow(-4.0), Color(1, 1, 1, 0.35) if locked else Color(1, 1, 1, 1.0 if on else 0.8))
 		if locked:
 			_draw_lock(r)
+		elif shut:
+			draw_rect(r.grow(-1.0), Color(0.03, 0.04, 0.07, 0.42))
 		draw_rect(r, C_CHEST if on else Color(1, 1, 1, 0.16), false, 2.0 if on else 1.0)
 		if on:
 			# Галочка в правом нижнем углу.
@@ -1217,6 +1222,8 @@ func _draw_orders(origin: Vector2) -> void:
 	_tag = "chest"
 	var box: OrderBox = chest
 	_text(origin + Vector2(_chest_x(), _asks_y() - 6.0), ORDERS_CAPTION, maxf(300.0, _chest_w()), UI.FONT["small"], C_CHEST)
+	# Ящик хозяина, которого нет в мире: заказы видно, поменять нельзя — ряд притушен.
+	var shut: bool = _chest_locked()
 	var sel: int = clampi(_order_sel, 0, OrderBox.ROWS - 1)
 	for k in OrderBox.ROWS:
 		var r: Rect2 = _order_rect(k)
@@ -1236,7 +1243,10 @@ func _draw_orders(origin: Vector2) -> void:
 			draw_rect(Rect2(c + Vector2(-4, -1), Vector2(8, 2)), Color(1, 1, 1, 0.28))
 			draw_rect(Rect2(c + Vector2(-1, -4), Vector2(2, 8)), Color(1, 1, 1, 0.28))
 		var picked: bool = k == sel and on
-		draw_rect(r, C_CHEST if picked else Color(1, 1, 1, 0.45 if r.has_point(mouse_pos) else 0.16), false, 2.0 if picked else 1.0)
+		draw_rect(r, C_CHEST if picked else Color(1, 1, 1, 0.45 if r.has_point(mouse_pos) and not shut else 0.16), false,
+				2.0 if picked else 1.0)
+		if shut:
+			draw_rect(r.grow(-1.0), Color(0.03, 0.04, 0.07, 0.42))
 	var info: Rect2 = _order_info_rect()
 	var sel_id: int = box.want_id[sel]
 	if sel_id != IDs.I.NONE:
@@ -1247,11 +1257,13 @@ func _draw_orders(origin: Vector2) -> void:
 				info.size.x, UI.FONT["small"], C_OK if lying >= box.want_n[sel] else C_DIM, HORIZONTAL_ALIGNMENT_LEFT, info)
 	else:
 		var y: float = floorf(info.size.y * 0.5) - 3.0
-		for line in _wrap("Положи в ячейку вещь из рюкзака", info.size.x, UI.FONT["small"], 2):
+		# Запертый ящик: образец положить нельзя — и подсказка про это молчит.
+		for line in _wrap(tr("Заказы хозяина: менять нельзя") if shut else "Положи в ячейку вещь из рюкзака", info.size.x,
+				UI.FONT["small"], 2):
 			_text(info.position + Vector2(0.0, y), line, info.size.x, UI.FONT["small"], C_DIM, HORIZONTAL_ALIGNMENT_LEFT, info)
 			y += 15.0
-	_button(_num_rect(0), "−", sel_id != IDs.I.NONE)
-	_button(_num_rect(1), "+", sel_id != IDs.I.NONE and box.want_n[sel] < OrderBox.MAX_COUNT)
+	_button(_num_rect(0), "−", sel_id != IDs.I.NONE and not shut)
+	_button(_num_rect(1), "+", sel_id != IDs.I.NONE and box.want_n[sel] < OrderBox.MAX_COUNT and not shut)
 
 
 ## Запертая ячейка («Большой рюкзак»): тёмная, с замочком. Что там лежит (старое
@@ -1296,6 +1308,17 @@ func _locked_line() -> String:
 ## Отказ взять из запертого сундука: строка обратной связи, команда хосту не уходит.
 func _refuse_locked() -> void:
 	_feedback(_locked_line(), C_WARN, {}, false)
+
+
+## Настройки открытого ящика (что носить червю, сколько держать, заказы) менять нельзя: ящик
+## заперт — хозяина нет в мире (Chest.settings_denied). Ряд нарисован выключенным; нажали —
+## окно говорит почему, команда хосту не уходит. true — отказано.
+func _refuse_settings() -> bool:
+	if not _chest_locked():
+		return false
+	Sfx.play("power", -14.0, 0.7)
+	_feedback((chest as Chest).settings_denied(player), C_WARN, {}, false)
+	return true
 
 
 func _button(r: Rect2, label: String, enabled: bool) -> void:
@@ -2395,7 +2418,7 @@ func mark_base() -> bool:
 ## Ряд «что носить»: выбрать или снять вид груза k. Хост меняет сам, клиент шлёт команду
 ## (InvOp.NEURON, как у копилки). Что вышло — строкой обратной связи окна.
 func pick_ask(k: int) -> void:
-	if not _asks_on():
+	if not _asks_on() or _refuse_settings():
 		return
 	var box: RequestBox = chest
 	if Net.is_client():
@@ -2435,7 +2458,7 @@ func _row_send(act: int, arg: int, fine: String) -> void:
 ## Ряд «что держать»: тап по ячейке k. С вещью в лапе — она образец заказа этой ячейки (вещь
 ## остаётся в лапе); с пустой лапой — ячейка выбрана: её число меняют «−» и «+».
 func pick_order(k: int) -> void:
-	if not _orders_on() or k < 0 or k >= OrderBox.ROWS:
+	if not _orders_on() or k < 0 or k >= OrderBox.ROWS or _refuse_settings():
 		return
 	var box: OrderBox = chest
 	if held.is_empty():
@@ -2461,6 +2484,8 @@ func pick_order(k: int) -> void:
 ## Кнопки «−» и «+» у ряда: у ящика заказа — число выбранной ячейки, у ящика запроса —
 ## сколько держать каждого груза.
 func step_num(up: bool) -> void:
+	if _row_on() and _refuse_settings():
+		return
 	if _orders_on():
 		var box: OrderBox = chest
 		var sel: int = clampi(_order_sel, 0, OrderBox.ROWS - 1)

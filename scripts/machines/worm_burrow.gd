@@ -352,7 +352,7 @@ func _put(id: int, n: int) -> void:
 	if box != null:
 		left = box.put(id, n)
 	if left > 0:
-		ItemEntity.drop(id, left, global_position + Vector2(0.0, -6.0))
+		put_out(id, left, global_position + Vector2(0.0, -6.0))
 
 
 ## Ближайшая кормушка не дальше PET_LINK_CELLS клеток.
@@ -389,6 +389,12 @@ func _find_linked(feeder: bool) -> MachineBase:
 			if m == null or not is_instance_valid(m) or m.is_queued_for_deletion():
 				continue
 			if (feeder and not (m is WormFeeder)) or (not feeder and not (m is RequestBox)):
+				continue
+			# Пока хозяина червя нет в мире, червь носит в его ящик и ест из его кормушки: чужие,
+			# поставленные ближе, нора пропускает — иначе груз шёл бы гостю, а пустая чужая
+			# кормушка укладывала червя спать до возвращения хозяина (NetLapse.stranger_to).
+			if NetLapse.stranger_to(self, m):
+				NetLapse.tell_skipped(self, m)
 				continue
 			var d: int = dx * dx + dy * dy
 			if d < best_d:

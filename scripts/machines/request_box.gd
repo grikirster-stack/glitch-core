@@ -183,7 +183,12 @@ func step_keep(up: bool) -> String:
 
 ## Команда окна от героя клиента (InvOps, как у копилки): выбрать или снять вид груза,
 ## больше или меньше держать.
-func net_cmd(_p, act: int, arg: int) -> String:
+func net_cmd(p, act: int, arg: int) -> String:
+	# Ящик хозяина, которого нет в мире, заперт: что носить червю и сколько держать, гость не
+	# меняет — иначе хозяин вернулся бы к двум неделям песка вместо угля (settings_denied).
+	var denied: String = settings_denied(p)
+	if denied != "":
+		return denied
 	if act == ACT_KEEP:
 		return step_keep(arg != 0)
 	return toggle_ask(arg) if act == ACT_ASK else ""

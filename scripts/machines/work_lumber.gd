@@ -161,7 +161,7 @@ func _unload() -> void:
 	for row in _carry:
 		var left: int = stow_near(int(row[0]), int(row[1]))
 		if left > 0:
-			ItemEntity.drop(int(row[0]), left, global_position + Vector2(0.0, -6.0))
+			put_out(int(row[0]), left, global_position + Vector2(0.0, -6.0))
 	_carry = []
 	_count(logs)
 
@@ -176,7 +176,7 @@ func _go(s: int, w: int) -> void:
 func _on_destroyed() -> void:
 	if Net.is_authority():
 		for row in _carry:
-			ItemEntity.drop(int(row[0]), int(row[1]), global_position + Vector2(0.0, -6.0))
+			put_out(int(row[0]), int(row[1]), global_position + Vector2(0.0, -6.0))
 	_carry = []
 	super()
 

@@ -84,6 +84,18 @@ static var _pins: Array = []
 var dropped_by: int = 0
 const DROPPED_ANY: int = -1
 
+## Вещь ждёт хозяина (ADR-018, § 3.5, #969): uid игрока, чья постройка положила её на землю,
+## пока его не было в мире выделенного сервера, — раздатчик бросил лакомство к кормушке, груз
+## тележки не влез обратно в сундук, добыча работника не влезла (NetLapse.hold). Такую вещь
+## берёт только хозяин и его кормушка: чужому она в лапы не идёт и по сроку уборки не
+## рассыпается — пока не выйдет срок, после которого его хозяйство становится общим
+## (NetLapse.keeps). И когда хозяин вернулся — тоже: иначе гость ждал бы у вещи, пока хозяин
+## войдёт в мир. 0 — вещь ничья. Клиентам uid не идёт: им — слово хоста (net_kept).
+var kept_for: int = 0
+## Клиент: хост сказал, что эта вещь ждёт другого игрока и в лапы не пойдёт (NIF_KEPT). Самому
+## хозяину вещи хост этого не говорит: у него она летит в лапы, как любая.
+var net_kept: bool = false
+
 ## Тело предмета для столкновений с миром, px.
 const BODY: Vector2 = Vector2(10.0, 10.0)
 ## Сколько раз предмет отскочил от резины (сценарии).
@@ -132,6 +144,61 @@ func keep() -> void:
 	add_to_group(KEEP_GROUP)
 	if is_inside_tree():
 		_keep_limit()
+
+
+## Вещь ждёт хозяина uid (kept_for): срок уборки с неё снят, берёт её только он.
+func wait_for(uid: int) -> void:
+	if uid <= 0 or uid == kept_for:
+		return
+	_set_kept(uid)
+	keep()
+
+
+## Сменить хозяина вещи (0 — ничья). Лежащая кучка переезжает в свой ряд реестра — и может
+## влиться в такую же кучку этого ряда.
+func _set_kept(uid: int) -> void:
+	var lay: bool = _registered or (grounded and not magnet and not pinned)
+	_unregister()
+	kept_for = uid
+	if lay and is_inside_tree() and not is_queued_for_deletion():
+		_land()
+	queue_redraw()
+
+
+## Ждёт ли вещь хозяина — другим она в лапы не идёт (хост и одиночная).
+func kept() -> bool:
+	return kept_for != 0 and NetLapse.keeps(kept_for)
+
+
+## Чужая ли это вещь герою h: она ждёт другого игрока — h её не возьмёт.
+func kept_from(h) -> bool:
+	return kept_for != 0 and WormPets.uid_of(h) != kept_for and NetLapse.keeps(kept_for)
+
+
+## Рисовать ли на вещи замочек у этого экрана: она ждёт другого игрока. У клиента — по слову
+## хоста, у хоста и в одиночной — про героя этого компьютера.
+func kept_here() -> bool:
+	if not Net.is_authority():
+		return net_kept
+	return kept_for != 0 and kept_from(Game.player)
+
+
+## Отдаёт ли вещь себя постройке taker (кормушка червя): та, что ждёт хозяина, — только его
+## постройкам и тем, о которых неизвестно, чьи они (как запертый сундук, NetLapse.locked_for).
+func gives_to(taker) -> bool:
+	if not kept():
+		return true
+	var keeper: int = NetLapse.keeper_of(taker)
+	return keeper <= 0 or keeper == kept_for
+
+
+## Хозяйство хозяина uid стало общим (NetLapse.release): его вещи на земле больше никого не ждут.
+static func release_owner(uid: int) -> void:
+	if uid <= 0:
+		return
+	for e in Save._item_nodes():
+		if e.kept_for == uid:
+			e._set_kept(0)
 
 
 ## Ждущих кучек стало больше KEEP_MAX — самая старая снова смертна: обычный срок с начала
@@ -333,12 +400,17 @@ func _physics_process(delta: float) -> void:
 	# (#949): он на карте домика, а раньше добыча с улицы летела к нему сквозь крышу.
 	# И тот, кто эту вещь выбросил, пока не отошёл от неё (#948).
 	var alive: bool = not bool(player.get("dead")) and not _indoors(player) and not held_from(player)
-	if magnet and not alive:
-		magnet = false
-		grounded = false
 	var d: float = global_position.distance_to(player.global_position)
 	# Воткнувшаяся звёздочка издалека не летит в лапы: к ней подходят.
 	var reach: float = Balance.STAR_PICK_DIST if pinned else magnet_dist(player)
+	# Вещь, что ждёт хозяина (kept_for, #969), в лапы идёт только ему.
+	if kept_for != 0 and alive and kept_from(player):
+		alive = false
+		if d < reach:
+			NetLapse.tell_waiting(player, kept_for)   # подошёл — а вещь лежит: сказать почему, один раз
+	if magnet and not alive:
+		magnet = false
+		grounded = false
 	if d < reach and pickup_delay <= 0.0 and not magnet and alive:
 		magnet = true
 		_magnet_t = 0.0
@@ -446,23 +518,49 @@ func _fall(delta: float) -> bool:
 	return true
 
 
+## Ключ лежащей кучки в реестре: клетка и вид предмета. Кучки, что ждут хозяина (kept_for), —
+## в своём ряду ключей: с ничьими они не сливаются (иначе вещь хозяина стала бы ничьей, стоило
+## бросить рядом такую же, — или своя кучка гостя заперлась бы от него) и из реестра их не
+## выталкивают. Раздатчик и кормушка смотрят оба ряда (lying).
+const KEPT_KEY: int = 1 << 16
+static func ground_key(c: Vector2i, id: int, waits: bool) -> Vector3i:
+	return Vector3i(c.x, c.y, id + (KEPT_KEY if waits else 0))
+
+
+## Кучки предмета id, что лежат в клетке c: ничья и та, что ждёт хозяина (если есть).
+static func lying(c: Vector2i, id: int) -> Array:
+	var out: Array = []
+	for waits in [false, true]:
+		var e = _ground.get(ground_key(c, id, waits))
+		if e != null and is_instance_valid(e) and not e.is_queued_for_deletion():
+			out.append(e)
+	return out
+
+
 ## Приземлились: влиться в такой же предмет рядом или занять свою клетку.
 func _land() -> void:
 	if not bag.is_empty():
 		return
 	var c: Vector2i = World.world_to_cell(global_position)
+	var waits: bool = kept_for != 0
 	for dy in range(-MERGE_CELLS, MERGE_CELLS + 1):
 		for dx in range(-MERGE_CELLS, MERGE_CELLS + 1):
-			var k: Vector3i = Vector3i(c.x + dx, c.y + dy, item_id)
+			var k: Vector3i = ground_key(Vector2i(c.x + dx, c.y + dy), item_id, waits)
 			var other = _ground.get(k)
 			if other == null or other == self:
 				continue
 			if not is_instance_valid(other) or other.is_queued_for_deletion():
 				_ground.erase(k)
 				continue
+			if other.kept_for != kept_for:
+				continue   # кучка ждёт другого хозяина: у каждой свой
 			other.absorb(self)
 			return
-	_ground_key = Vector3i(c.x, c.y, item_id)
+	var key: Vector3i = ground_key(c, item_id, waits)
+	var held = _ground.get(key)
+	if held != null and held != self and is_instance_valid(held) and not held.is_queued_for_deletion():
+		return   # в клетке уже лежит кучка другого хозяина: эта лежит рядом без записи в реестре
+	_ground_key = key
 	_ground[_ground_key] = self
 	_registered = true
 
@@ -518,6 +616,18 @@ func _draw() -> void:
 		draw_rect(Rect2(-7.0, -9.0, 14.0, 8.0), Color(0, 0, 0, 0.45))
 		draw_string(ThemeDB.fallback_font, Vector2(-7.0, -2.5), str(count),
 				HORIZONTAL_ALIGNMENT_CENTER, 14.0, 7, Color(1, 1, 1, 0.95))
+	if kept_here():
+		_draw_padlock(Vector2(4.0, 3.0))
+
+
+## Стальной замочек в углу вещи: она ждёт хозяина — другому игроку в лапы не идёт. Тот же знак,
+## что на запертом сундуке (Chest._draw_padlock), только меньше. at — середина замка.
+func _draw_padlock(at: Vector2) -> void:
+	draw_rect(Rect2(at.x - 3.0, at.y - 4.0, 6.0, 8.0), Color(0.05, 0.06, 0.09, 0.8))
+	draw_rect(Rect2(at.x - 1.0, at.y - 3.0, 2.0, 1.0), Chest.C_LOCKED)
+	draw_rect(Rect2(at.x - 2.0, at.y - 2.0, 1.0, 2.0), Chest.C_LOCKED)
+	draw_rect(Rect2(at.x + 1.0, at.y - 2.0, 1.0, 2.0), Chest.C_LOCKED)
+	draw_rect(Rect2(at.x - 2.0, at.y, 4.0, 3.0), Chest.C_LOCKED)
 
 
 ## Мешок: тёмный куль с завязкой и иконкой первого предмета.
@@ -550,6 +660,10 @@ const NIF_PINNED: int = 8
 ## Выброшена и ждёт, пока бросивший отойдёт (dropped_by): кто именно бросил, клиент не знает —
 ## такую вещь он «на глаз» ни к кому не притягивает, ждёт слова хоста (PROTO 102).
 const NIF_HELD: int = 16
+## Ждёт другого игрока (kept_for): клиент такую вещь ни к кому не притягивает и рисует на ней
+## замочек. Чья она, клиент не знает; хозяину вещи запись идёт без этого бита (net_record(true)).
+## Бит был свободен: длина записи та же.
+const NIF_KEPT: int = 32
 
 ## Номер предмета в сессии (хост выдаёт 1..65535; 0 — не разослан / не от хоста).
 var net_id: int = 0
@@ -558,7 +672,9 @@ static var _net_heroes: Array = []
 static var _net_heroes_frame: int = -1
 
 
-func net_record() -> PackedByteArray:
+## Запись предмета для клиента. mine — клиент и есть хозяин вещи, что ждёт хозяина: ему она
+## обычная, без замка.
+func net_record(mine: bool = false) -> PackedByteArray:
 	var b: PackedByteArray = PackedByteArray()
 	b.resize(NET_RECORD_BYTES)
 	b[0] = item_id & 0xFF
@@ -568,7 +684,8 @@ func net_record() -> PackedByteArray:
 	b.encode_s16(7, clampi(roundi(vel.x), -32768, 32767))
 	b.encode_s16(9, clampi(roundi(vel.y), -32768, 32767))
 	b[11] = (NIF_GROUNDED if grounded else 0) | (NIF_DESPAWN if despawn else 0) \
-			| (NIF_MAGNET if magnet else 0) | (NIF_PINNED if pinned else 0) | (NIF_HELD if dropped_by != 0 else 0)
+			| (NIF_MAGNET if magnet else 0) | (NIF_PINNED if pinned else 0) | (NIF_HELD if dropped_by != 0 else 0) \
+			| (NIF_KEPT if not mine and kept() else 0)
 	b.encode_u16(12, clampi(roundi(age * 10.0), 0, 0xFFFF))
 	b[14] = clampi(roundi(pickup_delay * 100.0), 0, 255)
 	return b
@@ -586,6 +703,7 @@ func net_apply(b: PackedByteArray, p_bag: Array) -> bool:
 	despawn = (b[11] & NIF_DESPAWN) != 0
 	pinned = (b[11] & NIF_PINNED) != 0
 	dropped_by = DROPPED_ANY if (b[11] & NIF_HELD) != 0 else 0
+	net_kept = (b[11] & NIF_KEPT) != 0
 	magnet = false
 	age = b.decode_u16(12) / 10.0
 	pickup_delay = b[14] / 100.0
@@ -609,7 +727,8 @@ func _net_puppet(delta: float) -> void:
 	# мешок не притягиваем «на глаз», ждём ответа хоста (DESPAWN).
 	var reach: float = Balance.STAR_PICK_DIST if pinned else magnet_dist(hero)
 	# Выброшенную вещь тоже не тянем: ближайший герой — скорее всего тот, кто её бросил.
-	if not magnet and d < reach and pickup_delay <= 0.0 and bag.is_empty() and dropped_by == 0:
+	# И ту, что ждёт другого игрока: хост её этому герою не отдаст.
+	if not magnet and d < reach and pickup_delay <= 0.0 and bag.is_empty() and dropped_by == 0 and not net_kept:
 		magnet = true
 		_magnet_t = 0.0
 	if magnet:
@@ -653,6 +772,10 @@ func _net_nearest_hero() -> Node2D:
 func _nearest_hero() -> Node2D:
 	var best: Node2D = null
 	var best_d: float = INF
+	# Вещь ждёт хозяина (kept_for): ближайший, кому она в лапы не пойдёт. Нужен, когда хозяина
+	# рядом нет: вещь всё равно падает и лежит, а подошедшему говорит, почему её не взять.
+	var other: Node2D = null
+	var other_d: float = INF
 	for h in Game.players:
 		if not is_instance_valid(h) or not h.is_inside_tree() or bool(h.get("dead")):
 			continue
@@ -664,10 +787,15 @@ func _nearest_hero() -> Node2D:
 		if not net_may_take(h) or held_from(h):   # MP-I (#94): мешок — сначала владельцу
 			continue
 		var d: float = global_position.distance_squared_to(h.global_position)
+		if kept_for != 0 and kept_from(h):
+			if d < other_d:
+				other_d = d
+				other = h
+			continue
 		if d < best_d:
 			best_d = d
 			best = h
-	return best
+	return best if best != null else other
 
 
 # ------------------------------------------------- СЕТЬ (ADR-002 § 4.7, MP-I #94)

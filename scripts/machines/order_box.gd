@@ -248,6 +248,11 @@ func step(row: int, up: bool) -> String:
 
 ## Команда окна от героя клиента (InvOps, как у ящика запроса): образец или число.
 func net_cmd(p, act: int, arg: int) -> String:
+	# Ящик хозяина, которого нет в мире, заперт: заказы в нём гость не меняет — иначе работники
+	# и тележка хозяина встали бы или делали не то (Chest.settings_denied).
+	var denied: String = settings_denied(p)
+	if denied != "":
+		return denied
 	if act >= ACT_PICK and act < ACT_PICK + ROWS:
 		var src = slots if (arg & ARG_FROM_BOX) != 0 else (p.inv.slots if p != null and p.get("inv") != null else null)
 		var i: int = arg & (ARG_FROM_BOX - 1)
