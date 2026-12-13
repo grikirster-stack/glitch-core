@@ -2094,13 +2094,23 @@ func _gift_expire() -> void:
 			legacy += 1
 		elif gift_dawns >= perk_until[i]:
 			gone |= 1 << i
-	if gone == 0:
-		return
-	_set_perks(perks & ~gone)
-	for i in Perks.taken(gone):
-		perk_until[i] = 0
-		if _net_view():
-			_gift_gone_say(i, false)
+	if gone != 0:
+		_set_perks(perks & ~gone)
+		for i in Perks.taken(gone):
+			perk_until[i] = 0
+			if _net_view():
+				_gift_gone_say(i, false)
+	if _net_view():
+		_gift_last_say()
+
+
+## За рассвет до ухода подарка — строка хозяину героя: потеря не должна быть внезапной.
+## Зовут на рассвете у того, чей это герой (у клиента — по его собственному счёту рассветов).
+func _gift_last_say() -> void:
+	for i in Perks.taken(perks):
+		if gift_left(i) == 1 and perk_until[i] - gift_dawns == 1:
+			_notify(Tr.f("Подарок «{name}» с котиком до следующего рассвета.", {"name": Perks.name_of(i)}),
+					Color(0.8, 0.86, 0.95), Perks.icon_of(i))
 
 
 ## Сколько рассветов подарок номер i ещё пробудет с котиком (−1 — срок неизвестен или подарка нет).
@@ -2129,6 +2139,7 @@ func _gift_tick(dt: float) -> void:
 	# Смена выросла ровно на одну — это рассвет; скачок (вход в игру, загрузка) — не в счёт.
 	if _gift_day >= 0 and Game.day_number == _gift_day + 1:
 		gift_dawns += 1
+		_gift_last_say()   # сроки клиент считает сам — и о последнем рассвете подарка говорит себе сам
 	_gift_day = Game.day_number
 
 

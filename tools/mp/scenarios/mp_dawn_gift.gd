@@ -202,11 +202,19 @@ func run_client(i: int) -> void:
 	ok("c%d: «Пружинные лапки» — прыжок выше на клетку, и хост не вернул героя назад" % i,
 			spring - plain > float(World.TILE) * 0.9 and player.net_epoch == epoch0,
 			"%.1f против %.1f px" % [spring, plain])
+	# Сроки клиент считает сам: по его счёту «Магнитному хвосту» осталось два рассвета — после
+	# рассвета у хоста останется один, и клиент скажет себе об этом сам.
+	var magnet_i: int = Perks.index_of(Perks.MAGNET)
+	player.perk_until[magnet_i] = player.gift_dawns + 2
+	UI.hud.clear_notes()
 	await barrier("jumped", -1, 40.0)
 	# --- 5. Срок подарка вышел у хоста: клиент видит это по маске, и ему сказано.
 	ok("c%d: срок «Пружинных лапок» вышел — подарок ушёл, клиенту сказано" % i, await wait_until(func() -> bool:
 		return (player.perks & _bit(Perks.SPRING)) == 0 and note_has("Подарок «%s» ушёл с рассветом" % Perks.name_of(Perks.index_of(Perks.SPRING))), WAIT)
 			and (player.perks & _bit(Perks.MAGNET)) != 0, "маска %d" % player.perks)
+	ok("c%d: подарку остался один рассвет — клиент сказал себе об этом сам" % i, await wait_until(func() -> bool:
+		return note_has("Подарок «%s» с котиком до следующего рассвета." % Perks.name_of(magnet_i)), WAIT)
+			and player.gift_left(magnet_i) == 1, "осталось %d | %s" % [player.gift_left(magnet_i), _notes()])
 	await barrier("gone", -1, 40.0)
 	await barrier("done")
 	finish()
@@ -234,3 +242,10 @@ func _jump_height() -> float:
 	clear_input()
 	await wait_until(func() -> bool: return player.on_ground, 3.0)
 	return y0 - top
+
+
+func _notes() -> String:
+	var out: PackedStringArray = PackedStringArray()
+	for n in UI.hud.notes:
+		out.append(String(n.get("text", "")))
+	return " | ".join(out)
