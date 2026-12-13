@@ -9,7 +9,9 @@ extends ScenarioBase
 ##  * повернули — ворота открыты в другую сторону, гол считается оттуда;
 ##  * подсказка называет счёт, E обнуляет его;
 ##  * счёт переживает сохранение; запись сети несёт счёт и номер гола — клиент празднует,
-##    когда номер сменился, а не когда вошёл в мир.
+##    когда номер сменился, а не когда вошёл в мир;
+##  * ворота и схемы: луч гаснет в сетке, а пока висит «ГОЛ!» — идёт сквозь ворота: счётчик за
+##    ними считает голы; нажимная плитка нажата, пока на ней лежит мячик.
 ## Зал вырезан в камне под землёй: ни рельефа, ни деревьев.
 
 const HALL_W: int = 40
@@ -45,6 +47,8 @@ func run() -> void:
 		await _reset(goal)
 		await _saved(goal)
 		_net()
+		await _schemes()
+		await _plate()
 	_cleanup()
 	player.nick = _nick0
 	player.invuln = 0.0
@@ -68,7 +72,7 @@ func _cleanup() -> void:
 	for b in get_tree().get_nodes_in_group(ToyBall.GROUP):
 		b.queue_free()
 	for c in World.machines.keys():
-		if World.machines[c] is ToyGoal:
+		if c.x >= _x0 and c.x < _x0 + HALL_W and c.y <= _floor and c.y >= _floor - HALL_H:
 			remove_machine(c)
 	for id in [IDs.I.GOAL, IDs.I.BALL, IDs.I.PLANKS, IDs.I.RUBBER]:
 		while player.inv.count_of(id) > 0:
@@ -248,6 +252,74 @@ func _net() -> void:
 	client.apply_net_state(host.net_state())
 	ok("номер гола сменился — у клиента «ГОЛ!» и новый счёт", client.score == 8 and client._flash > 0.0)
 	client.free()
+
+
+# ------------------------------------------------------------------ ВОРОТА И СХЕМЫ
+
+## Огонёк светит в ворота, за воротами — счётчик: луч идёт сквозь ворота, только пока над ними
+## висит «ГОЛ!».
+func _schemes() -> void:
+	_clear_balls()
+	remove_machine(_goal_cell())
+	var c: Vector2i = Vector2i(_x0 + 30, _floor - 1)
+	var ember: Ember = put_machine("Ember", c - Vector2i(3, 0), 0) as Ember
+	var goal: ToyGoal = put_machine("Goal", c, 0) as ToyGoal
+	var counter: BeamCounter = put_machine("Counter", c + Vector2i(3, 0), 0) as BeamCounter
+	if ember == null or goal == null or counter == null:
+		ok("огонёк, ворота и счётчик встали в ряд", false)
+		return
+	ember.add_coal(4)
+	await _settle()
+	await _settle()
+	ok("гола нет — луч огонька гаснет в сетке, счётчик молчит", World.beams.color_at(c - Vector2i(1, 0)) != 0
+			and World.beams.color_at(c + Vector2i(1, 0)) == 0 and counter.value == 0 and not goal.pulsing(),
+			"до ворот %d, за воротами %d" % [World.beams.color_at(c - Vector2i(1, 0)), World.beams.color_at(c + Vector2i(1, 0))])
+	_ball(goal, 70.0, Vector2(-220.0, 0.0))
+	var scored: bool = await wait_until(func() -> bool: return goal.score == 1, 3.0)
+	var lit: bool = await wait_until(func() -> bool: return World.beams.color_at(c + Vector2i(1, 0)) != 0, 1.0)
+	ok("гол — пока висит «ГОЛ!», луч идёт сквозь ворота", scored and lit and goal.pulsing(),
+			"за воротами %d" % World.beams.color_at(c + Vector2i(1, 0)))
+	ok("счётчик за воротами считает гол", await wait_until(func() -> bool: return counter.value == 1, 2.0), "на счётчике %d" % counter.value)
+	var dark: bool = await wait_until(func() -> bool:
+		return not goal.pulsing() and World.beams.color_at(c + Vector2i(1, 0)) == 0, Balance.GOAL_FLASH + 2.0)
+	ok("«ГОЛ!» погас — луч снова гаснет в сетке, на счётчике по-прежнему один", dark and counter.value == 1,
+			"за воротами %d, на счётчике %d" % [World.beams.color_at(c + Vector2i(1, 0)), counter.value])
+	_clear_balls()
+	_ball(goal, 70.0, Vector2(-220.0, 0.0))
+	ok("второй гол — на счётчике два, как и над воротами", await wait_until(func() -> bool:
+		return goal.score == 2 and counter.value == 2, 4.0), "ворота %d, счётчик %d" % [goal.score, counter.value])
+	await wait(Balance.GOAL_FLASH + 0.4)
+	_clear_balls()
+	for dx in [-3, 0, 3]:
+		remove_machine(c + Vector2i(dx, 0))
+	await _settle()
+
+
+## Нажимная плитка нажата, пока на ней лежит мячик.
+func _plate() -> void:
+	_clear_balls()
+	var c: Vector2i = Vector2i(_x0 + 30, _floor - 1)
+	var plate: PressurePlate = put_machine("Plate", c, 0) as PressurePlate
+	if plate == null:
+		ok("плитка встала", false)
+		return
+	await wait(0.4)
+	ok("пустая плитка не нажата", not plate.on)
+	var at: Vector2 = Vector2(World.cell_to_world(c).x, float(_floor * World.TILE) - ToyBall.RADIUS - 0.5)
+	var ball: ToyBall = ToyBall.create(at, Vector2.ZERO)
+	World.add_world_node(ball)
+	ball.global_position = at
+	ok("мячик лежит на плитке — она нажата", await wait_until(func() -> bool: return plate.on, 1.5))
+	await wait(1.0)
+	ok("и остаётся нажатой, пока он лежит: уснувший мячик тоже давит", plate.on and ball.grounded)
+	ball.queue_free()
+	ok("мячик убрали — плитка отпущена", await wait_until(func() -> bool: return not plate.on, 1.5))
+	remove_machine(c)
+
+
+func _settle() -> void:
+	World.beams.mark_dirty()
+	await wait(0.12)
 
 
 func _carve_box(x0: int, x1: int, y0: int, y1: int) -> void:

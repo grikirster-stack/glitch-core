@@ -7,8 +7,12 @@ extends MachineBase
 ## Мячик лежит в сетке Balance.GOAL_HOLD секунд, потом ворота выкатывают его на поле.
 ## E — обнулить счёт этих ворот.
 ##
+## Ворота и схемы (ADR-022, § 8): пока над воротами висит «ГОЛ!», луч проходит сквозь них, в
+## остальное время гаснет в сетке. Огонёк → ворота → счётчик, лампа или салютница — табло и
+## салют по голу.
+##
 ## Считает хост (и одиночная игра). Клиенту идут счёт и номер последнего гола: сменился
-## номер — у клиента «ГОЛ!», салют и звук.
+## номер — у клиента «ГОЛ!», салют и звук, и луч сквозь ворота у него идёт столько же.
 
 ## Сколько клеток ворота занимают в высоту (вместе со своей).
 const TALL: int = 3
@@ -42,6 +46,21 @@ func _init() -> void:
 	z_index = 3
 	can_turn = true
 	turn_steps = 2
+	beam_passer = true
+	beam_logic = true
+
+
+## Луч сквозь ворота идёт, пока над ними висит «ГОЛ!» (импульс гола), иначе гаснет в сетке.
+func beam_pass(in_dir: int, color: int) -> Array:
+	var c: int = color & 7
+	if _flash <= 0.0 or c == 0:
+		return []
+	return [[in_dir & 7, c]]
+
+
+## Идёт ли сейчас импульс гола: луч сквозь ворота проходит.
+func pulsing() -> bool:
+	return _flash > 0.0
 
 
 ## Есть ли место: клетка и две над ней — воздух без построек.
@@ -146,6 +165,8 @@ func _hold(ball: ToyBall, id: int, zone: Rect2, delta: float) -> void:
 ## номер гола в записи хоста сменился.
 func _celebrate() -> void:
 	_flash = Balance.GOAL_FLASH
+	if World.beams != null:
+		World.beams.mark_dirty()   # импульс гола: луч пошёл сквозь ворота
 	var top: Vector2 = global_position + Vector2(0.0, -float((TALL + 3) * World.TILE))
 	if UI.fireworks != null and is_instance_valid(UI.fireworks):
 		UI.fireworks.burst(top, goal_seq)
@@ -173,6 +194,8 @@ func _process(delta: float) -> void:
 	if _flash > 0.0:
 		_flash = maxf(0.0, _flash - delta)
 		queue_redraw()
+		if _flash <= 0.0 and World.beams != null:
+			World.beams.mark_dirty()   # импульс кончился: луч снова гаснет в сетке
 
 
 ## E: обнулить счёт этих ворот (у прокси E считает хост).
@@ -192,6 +215,7 @@ func logic_hint() -> String:
 
 
 func _on_turned() -> void:
+	super()
 	# Повернули — мячики в сетке отпускаем: створ теперь с другой стороны.
 	_held.clear()
 	_last_at.clear()
