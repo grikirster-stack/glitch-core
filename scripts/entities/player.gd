@@ -3351,6 +3351,10 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			if fresh:
 				_notify("Тут тесно: нужна клетка и пустое место над ней", Color(1.0, 0.6, 0.5))
 			return
+		if kind == "Goal" and not ToyGoal.room_ok(cell):
+			if fresh:
+				_notify(tr("Воротам нужно место: клетка и ещё две над ней — пустые"), Color(1.0, 0.6, 0.5))
+			return
 		if kind == "SkiRental" and SkiRental.limit_denial() != "":
 			if fresh:
 				_notify(SkiRental.limit_denial(), Color(1.0, 0.6, 0.5), IDs.I.SKI_RENTAL)
