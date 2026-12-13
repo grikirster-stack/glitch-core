@@ -6,8 +6,9 @@ extends Node
 ## поднимает Мурград на порту 24642 (Net.GAME_PORT). Остальные биомы — свои процессы на
 ## соседних портах (port_of: шаг PORT_STEP — Снег 24652, Грибной 24662…), каждый со своим
 ## миром и сохранением. Процесс биома поднимается сам, когда туда летит котолёт, и
-## засыпает (сохраняется и выходит), если в нём SLEEP_AFTER секунд никого нет. Мурград —
-## дом вселенной — не засыпает.
+## засыпает (сохраняется и выходит), если в нём SLEEP_AFTER секунд никого нет (а пока никто
+## не вошёл — не раньше ARRIVAL_WAIT: его подняли ради того, кто в пути). Мурград — дом
+## вселенной — не засыпает.
 ##
 ## Перелёт для игрока: на борту котолёта (на сервере улетают только те, кто сел) сервер
 ## пишет его героя (рюкзак, здоровье, вид — Save.hero_entry) в общую папку вселенной
@@ -29,6 +30,11 @@ const HEARTBEAT: float = 3.0
 const ALIVE_STALE: float = 12.0
 ## Без игроков столько секунд — процесс биома сохраняется и выходит (не дом).
 const SLEEP_AFTER: float = 900.0
+## Процесс биома поднимают ради того, кто уже в пути: пока сюда никто не вошёл, он не засыпает
+## раньше этого срока, каким бы коротким ни был срок сна (--universe-sleep=). Клиент пробует
+## войти двадцать раз, попытка — до шести с половиной секунд (Voyage.HOP_TRIES): уснёт биом
+## раньше — и герой останется в его файле мира, а игрок окажется в меню.
+const ARRIVAL_WAIT: float = 150.0
 const INTAKE_EVERY: float = 1.0
 ## Флаги сервера, которые дом передаёт процессам биомов как есть (docs/server.md).
 const FORWARD_FLAGS: PackedStringArray = ["--server-stats", "--server-awake", "--chat", "--rentals", "--rent-time",
@@ -48,6 +54,8 @@ static var bind_ip: String = "*"
 var _beat_t: float = 0.0
 var _intake_t: float = 0.0
 var _empty_t: float = 0.0
+## С запуска процесса сюда уже кто-то входил (до первого гостя сон ждёт ARRIVAL_WAIT).
+var _seen_any: bool = false
 
 
 func _init() -> void:
@@ -292,10 +300,17 @@ func _process(delta: float) -> void:
 	var players: int = Net.peers.size() - 1
 	if players > 0 or World.biome == Biomes.MEADOW:
 		_empty_t = 0.0
+		_seen_any = _seen_any or players > 0
 	else:
 		_empty_t += delta
-		if _empty_t >= sleep_after:
+		if _empty_t >= sleep_limit(sleep_after, _seen_any):
 			_sleep()
+
+
+## Через сколько секунд без игроков процесс биома засыпает: срок сна, а пока сюда никто не
+## входил — не меньше ARRIVAL_WAIT.
+static func sleep_limit(after: float, seen_any: bool) -> float:
+	return after if seen_any else maxf(after, ARRIVAL_WAIT)
 
 
 ## Герои, прилетевшие сюда: в парковку (NetCoop вернёт по uid) — у дверцы котолёта.

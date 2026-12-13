@@ -283,6 +283,10 @@ func _universe_rules(v: Voyage) -> void:
 			and flown.get("away") == {"at": 5} and not Universe.stub({}, Biomes.SNOW).has("away"), str(flown))
 	ok("вселенная: дом поднимает хозяин сервера — процесс биома его не будит",
 			Universe.ensure_running(Biomes.MEADOW, 31337, "Игра") == -1 and Universe.spawned.is_empty())
+	ok("вселенная: биом, который подняли ради летящего, не засыпает, пока тот не вошёл; после гостя — по сроку сна",
+			Universe.sleep_limit(5.0, false) == Universe.ARRIVAL_WAIT and Universe.sleep_limit(5.0, true) == 5.0
+			and Universe.sleep_limit(Universe.SLEEP_AFTER, false) == Universe.SLEEP_AFTER
+			and Universe.ARRIVAL_WAIT >= float(Voyage.HOP_TRIES) * 6.5)
 	Universe.wipe()
 	Universe.uname = name_was
 	# Экран полёта в пути к серверу биома: мир у клиента ещё прежний (Мурград), а летит он уже туда.

@@ -20,9 +20,10 @@ const MARK: int = IDs.I.LAMP
 ## Что вошедший напрямую «подобрал» в доме, пока ждал отправки следом.
 const FOUND: int = IDs.I.CLAY
 const SLOT: String = "mp_test_universe"
-## Процесс «Снега» без игроков засыпает через столько секунд. Короче нельзя: он считает их с
-## запуска, а клиент первого рейса подключается не сразу (попытка раз в две секунды).
-const SLEEP_SEC: float = 20.0
+## Процесс «Снега» без игроков засыпает через столько секунд — меньше флаг --universe-sleep=
+## не берёт. Пока в «Снег» никто не вошёл, он ждёт дольше (Universe.ARRIVAL_WAIT): клиент,
+## ради которого его подняли, подключается не сразу.
+const SLEEP_SEC: float = 5.0
 ## Вход клиента: процесс игры на занятой машине поднимается до сорока секунд.
 const JOIN_WAIT: float = 100.0
 ## Путь клиента до сервера «Снега»: тот в эту минуту только поднимается. Клиент пробует войти
@@ -212,8 +213,9 @@ func run_host() -> void:
 			and String(kept.get("flown", "")) == Biomes.SNOW, "%d: %s" % [Net.parked.size(), str(kept.keys())])
 	ok("клиент закончил в «Снеге»", await wait_until(func() -> bool: return _last_done(0), HOP_WAIT + 30.0))
 
+	# «Снег» без гостя уснёт сам через SLEEP_SEC; ждать незачем — гасим его сразу.
 	var woke: int = int(Universe.spawned.get(Biomes.SNOW, -1))
-	if woke > 0:
+	if woke > 0 and OS.is_process_running(woke):
 		OS.kill(woke)
 		await wait_until(func() -> bool: return not OS.is_process_running(woke), 5.0)
 	for e in Save._item_nodes():
