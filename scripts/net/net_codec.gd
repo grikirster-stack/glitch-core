@@ -1411,7 +1411,9 @@ static func decode_birds(b: PackedByteArray):
 ## (CatMob) и летящие звёздочки (Shuriken). Новых клиент заводит марионетками,
 ## пропавших снимает. Кадр: u8 n · n × 8 Б (вид u8 · id u16 · x,y u16 · флаги u8
 ## CatMob.F_*) · u8 m · m × 9 Б (id u16 · x,y u16 · vx,vy i8 по 4 px/с · флаги u8:
-## 1 — отражена, 2 — воткнулась). Пустой кадр (0, 0) — никого нет.
+## 1 — отражена, 2 — воткнулась, 4 — это мячик). Пустой кадр (0, 0) — никого нет.
+## Мячик (ToyBall, ADR-022) идёт той же строкой, что звёздочка: у него «отражена» значит
+## «плавает», «воткнулась» — «лежит». Номера мячиков и звёздочек — каждые свои.
 
 const MOB_BYTES: int = 8
 const STAR_BYTES: int = 9
@@ -1446,12 +1448,13 @@ static func encode_mobs(mobs: Array, stars: Array) -> PackedByteArray:
 		out.encode_u16(o2 + 4, pos_u16(sp.y))
 		out.encode_s8(o2 + 6, clampi(int(round(sv.x / 4.0)), -127, 127))
 		out.encode_s8(o2 + 7, clampi(int(round(sv.y / 4.0)), -127, 127))
-		var f: int = (1 if bool(s.get("reflected", false)) else 0) | (2 if bool(s.get("stuck", false)) else 0)
+		var f: int = (1 if bool(s.get("reflected", false)) else 0) | (2 if bool(s.get("stuck", false)) else 0) \
+				| (4 if bool(s.get("ball", false)) else 0)
 		out.encode_u8(o2 + 8, f)
 	return out
 
 
-## {mobs: [{kind, id, pos, flags}], stars: [{id, pos, vel, reflected, stuck}]} или null у битого.
+## {mobs: [{kind, id, pos, flags}], stars: [{id, pos, vel, reflected, stuck, ball}]} или null у битого.
 static func decode_mobs(b: PackedByteArray):
 	if b.size() < 2:
 		return null
@@ -1475,7 +1478,7 @@ static func decode_mobs(b: PackedByteArray):
 		stars.append({"id": b.decode_u16(o2),
 				"pos": Vector2(u16_pos(b.decode_u16(o2 + 2)), u16_pos(b.decode_u16(o2 + 4))),
 				"vel": Vector2(float(b.decode_s8(o2 + 6)) * 4.0, float(b.decode_s8(o2 + 7)) * 4.0),
-				"reflected": (f & 1) != 0, "stuck": (f & 2) != 0})
+				"reflected": (f & 1) != 0, "stuck": (f & 2) != 0, "ball": (f & 4) != 0})
 	return {"mobs": mobs, "stars": stars}
 
 
