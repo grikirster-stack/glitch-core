@@ -10,8 +10,13 @@ extends RefCounted
 ## не раньше, чем житель добежал бы с любого места своей прогулки: к удару он стоит у мячика
 ## у всех. Клиент показывает взмах, когда мячик улетел из-под лап.
 ##
+## Герой отошёл, но мячик у него на экране, — жители пасуют друг другу (§ 10): пас соседу, чьё
+## место ближе, с таким расчётом, чтобы мячик остановился у него. Подошёл герой — пас ему.
+## Улица жителя Мурграда тянется до середины пути к соседу: мячик между двумя жителями ничьим
+## не остаётся.
+##
 ## Мячик в постройке (нажимная плитка, ворота) жители не трогают; через стену и яму за ним не
-## бегут; без героя рядом не играют. Наград за игру нет.
+## бегут; без зрителя не играют. Наград за игру нет.
 
 enum St { IDLE, RUN, READY, SWING }
 
@@ -43,6 +48,10 @@ var walk_lo: float = 0.0
 var walk_hi: float = 0.0
 var feet: float = 0.0
 var group: StringName = &""
+## Улица растёт до середины пути к соседу (жители Мурграда). У горожанина улица — его квартал.
+var shared: bool = false
+## Для скольких жителей группы улица уже посчитана (−1 — ещё нет).
+var _zone_for: int = -1
 var _look_t: float = 0.0
 var _lain: float = 0.0
 var _swing_t: float = 0.0
@@ -53,8 +62,10 @@ var _calls: int = 0
 
 
 ## Житель с местом at_post гуляет от w_lo до w_hi, мячики подбирает от z_lo до z_hi (px мира),
-## ступни на y = feet_y; спорит за мячик с жителями группы cats.
-func setup(at_post: float, z_lo: float, z_hi: float, w_lo: float, w_hi: float, feet_y: float, cats: StringName) -> void:
+## ступни на y = feet_y; спорит за мячик с жителями группы cats. share — его улица тянется до
+## середины пути к соседу (z_lo и z_hi тогда — улица жителя без соседей).
+func setup(at_post: float, z_lo: float, z_hi: float, w_lo: float, w_hi: float, feet_y: float, cats: StringName,
+		share: bool = false) -> void:
 	post = at_post
 	zone_lo = minf(z_lo, z_hi)
 	zone_hi = maxf(z_lo, z_hi)
@@ -62,6 +73,8 @@ func setup(at_post: float, z_lo: float, z_hi: float, w_lo: float, w_hi: float, f
 	walk_hi = maxf(w_lo, w_hi)
 	feet = feet_y
 	group = cats
+	shared = share
+	_zone_for = -1
 
 
 ## Идёт взмах лапой (поза для рисунка).
@@ -101,7 +114,7 @@ func tick(cat: Node2D, delta: float) -> bool:
 			return false
 		state = St.RUN
 		_lain = 0.0
-		_stand_x = _stand_point(ball)
+		_stand_x = _stand_point(ball, cat)
 		_speed = run_speed(absf(_stand_x - cat.position.x))
 	if ball == null or not is_instance_valid(ball) or ball.is_queued_for_deletion():
 		drop()   # мячик забрали
@@ -115,7 +128,7 @@ func tick(cat: Node2D, delta: float) -> bool:
 		return false
 	if _look_t <= 0.0:
 		_look_t = LOOK
-		if not _wanted(ball) or not _mine(ball, cat):
+		if not _wanted(ball, cat) or not _mine(ball, cat):
 			drop()
 			return false
 	_lain += delta
@@ -155,25 +168,89 @@ func _find(cat: Node2D) -> ToyBall:
 		var b: ToyBall = n as ToyBall
 		if b == null or b.is_queued_for_deletion() or not b.resting():
 			continue
-		if _wanted(b) and _mine(b, cat):
+		if _wanted(b, cat) and _mine(b, cat):
 			return b
 	return null
 
 
-## Мячик лежит на улице жителя, на его полу, не в постройке, дорога к нему свободна, и рядом
-## есть герой, которому отдать пас.
-func _wanted(b: ToyBall) -> bool:
-	if not _covers(b) or b.in_scheme():
+## Мячик лежит на улице жителя, на его полу, не в постройке, дорога к нему свободна, и есть
+## кому отдать пас: герою рядом или соседу, пока герой смотрит.
+func _wanted(b: ToyBall, cat: Node2D) -> bool:
+	if not _covers(b, cat.get_tree()) or b.in_scheme():
 		return false
-	if b.playmate(b.global_position, Balance.NPC_BALL_PASS) == null:
+	if _target(b, cat).is_empty():
 		return false
 	return _path_clear(b.global_position.x)
 
 
 ## Мячик на улице жителя и на его полу.
-func _covers(b: ToyBall) -> bool:
+func _covers(b: ToyBall, tree: SceneTree) -> bool:
+	_refresh_zone(tree)
 	var at: Vector2 = b.global_position
 	return at.x >= zone_lo and at.x <= zone_hi and absf(at.y + ToyBall.RADIUS - feet) <= FLOOR_SLOP
+
+
+## Улица жителя Мурграда: до середины пути к соседу слева и справа (на том же полу), но не
+## дальше NPC_BALL_FAR от места; с той стороны, где соседа нет, — NPC_BALL_ZONE. Места жителей
+## не меняются: считаем заново, только когда жителей в группе стало больше или меньше.
+func _refresh_zone(tree: SceneTree) -> void:
+	if not shared:
+		return
+	var cats: Array = tree.get_nodes_in_group(group)
+	if cats.size() == _zone_for:
+		return
+	_zone_for = cats.size()
+	var left: float = INF
+	var right: float = INF
+	for n in cats:
+		var other: BallChaser = n.get("chaser") as BallChaser
+		if other == null or other == self or absf(other.feet - feet) > FLOOR_SLOP:
+			continue
+		var gap: float = other.post - post
+		if gap < 0.0:
+			left = minf(left, -gap)
+		elif gap > 0.0:
+			right = minf(right, gap)
+	zone_lo = post - (minf(left * 0.5, Balance.NPC_BALL_FAR) if is_finite(left) else Balance.NPC_BALL_ZONE)
+	zone_hi = post + (minf(right * 0.5, Balance.NPC_BALL_FAR) if is_finite(right) else Balance.NPC_BALL_ZONE)
+
+
+## Куда полетит мячик: {"x": куда, "hero": герою ли}; {} — отдавать некому. Герой ближе
+## NPC_BALL_PASS — пас ему (стоит над мячиком — в сторону своего места). Герой дальше, но мячик
+## у него на экране (NPC_BALL_WATCH), — пас соседу.
+func _target(b: ToyBall, cat: Node2D) -> Dictionary:
+	var at: Vector2 = b.global_position
+	var hero: Node2D = b.playmate(at, Balance.NPC_BALL_PASS)
+	if hero != null:
+		var hx: float = hero.global_position.x
+		if absf(hx - at.x) > 20.0:
+			return {"x": hx, "hero": true}
+		return {"x": at.x + (64.0 if post >= at.x else -64.0), "hero": true}
+	if b.playmate(at, Balance.NPC_BALL_WATCH) == null:
+		return {}
+	var mate: BallChaser = _mate(b, cat)
+	if mate == null:
+		return {}
+	return {"x": mate.post, "hero": false}
+
+
+## Сосед, которому отдать пас: житель той же группы на том же полу, чьё место ближе всех к
+## мячику (но не дальше NPC_BALL_MATE) и до которого пол ровный. null — некому.
+func _mate(b: ToyBall, cat: Node2D) -> BallChaser:
+	var x: float = b.global_position.x
+	var best: BallChaser = null
+	var best_d: float = Balance.NPC_BALL_MATE
+	for n in cat.get_tree().get_nodes_in_group(group):
+		if n == cat:
+			continue
+		var other: BallChaser = n.get("chaser") as BallChaser
+		if other == null or absf(other.feet - feet) > FLOOR_SLOP:
+			continue
+		var d: float = absf(other.post - x)
+		if d < best_d and d > STAND_OFF * 2.0 and _span_clear(x, other.post):
+			best_d = d
+			best = other
+	return best
 
 
 ## Этот житель — ближний к мячику из тех, чья улица его накрыла (при равенстве — первый в
@@ -186,7 +263,7 @@ func _mine(b: ToyBall, cat: Node2D) -> bool:
 			before_me = false
 			continue
 		var other: BallChaser = n.get("chaser") as BallChaser
-		if other == null or not other._covers(b):
+		if other == null or not other._covers(b, cat.get_tree()):
 			continue
 		var theirs: float = absf(other.post - b.global_position.x)
 		if theirs < mine or (before_me and is_equal_approx(theirs, mine)):
@@ -197,10 +274,15 @@ func _mine(b: ToyBall, cat: Node2D) -> bool:
 ## Дорога ровная от любого места прогулки жителя до мячика: под ногами пол, на пути нет стены.
 ## Жители ходят без физики — через яму и сквозь стену за мячиком не бегут.
 func _path_clear(x: float) -> bool:
+	return _span_clear(minf(walk_lo, x), maxf(walk_hi, x))
+
+
+## От x0 до x1 пол жителя ровный: под ногами твёрдо, на высоте тела пусто.
+func _span_clear(x0: float, x1: float) -> bool:
 	var tile: float = float(World.TILE)
 	var row: int = int(round(feet / tile))   # ряд пола: ступни стоят на его верхней кромке
-	var from_c: int = int(floor(minf(walk_lo, x) / tile))
-	var to_c: int = int(floor(maxf(walk_hi, x) / tile))
+	var from_c: int = int(floor(minf(x0, x1) / tile))
+	var to_c: int = int(floor(maxf(x0, x1) / tile))
 	for cx in range(from_c, to_c + 1):
 		if not World.in_bounds(cx, row) or not World.is_solid_cell(Vector2i(cx, row)):
 			return false
@@ -209,32 +291,31 @@ func _path_clear(x: float) -> bool:
 	return true
 
 
-## Где встать: за мячиком, с той стороны, откуда бить к герою.
-func _stand_point(b: ToyBall) -> float:
-	return b.global_position.x - _aim(b) * STAND_OFF
+## Где встать: за мячиком, с той стороны, откуда бить туда, куда он полетит.
+func _stand_point(b: ToyBall, cat: Node2D) -> float:
+	var at: float = b.global_position.x
+	var to: Dictionary = _target(b, cat)
+	var dir: float = (1.0 if post >= at else -1.0) if to.is_empty() else signf(float(to["x"]) - at)
+	return at - dir * STAND_OFF
 
 
-## В какую сторону полетит мячик: к герою; герой стоит над мячиком — к месту жителя.
-func _aim(b: ToyBall) -> float:
-	var at: Vector2 = b.global_position
-	var hero: Node2D = b.playmate(at, Balance.NPC_BALL_PASS)
-	if hero != null and absf(hero.global_position.x - at.x) > 20.0:
-		return signf(hero.global_position.x - at.x)
-	return 1.0 if post >= at.x else -1.0
-
-
-## Удар: навесом к герою (считает тот, кто считает мир).
+## Удар (считает тот, кто считает мир). Герою — навесом, чтобы мячик прилетел к нему; соседу —
+## так, чтобы мячик после отскоков остановился у его места. Отдавать стало некому — отбой.
 func _kick(cat: Node2D) -> void:
-	var at: Vector2 = ball.global_position
-	var hero: Node2D = ball.playmate(at, Balance.NPC_BALL_PASS)
-	var dir: float = _aim(ball)
-	var dist: float = 64.0
-	if hero != null and absf(hero.global_position.x - at.x) > 20.0:
-		dist = absf(hero.global_position.x - at.x)
-	var v: Vector2 = ToyBall.lob(dir * dist, Balance.NPC_BALL_UP)
-	v.x = dir * clampf(absf(v.x), 70.0, 240.0)
+	var to: Dictionary = _target(ball, cat)
+	if to.is_empty():
+		drop()
+		return
+	var dx: float = float(to["x"]) - ball.global_position.x
+	var dir: float = 1.0 if dx >= 0.0 else -1.0
+	var v: Vector2
+	if bool(to["hero"]):
+		v = ToyBall.lob(dx, Balance.NPC_BALL_UP)
+		v.x = dir * clampf(absf(v.x), 70.0, 240.0)
+	else:
+		v = ToyBall.lob_to_rest(dx, Balance.NPC_BALL_UP)
 	ball.bat(cat, v)
-	_swing(cat, dir, hero != null)
+	_swing(cat, dir, bool(to["hero"]))
 
 
 ## Взмах лапой: поза на SWING_TIME секунд; пас герою — иногда со словом.

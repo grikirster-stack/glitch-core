@@ -11,6 +11,9 @@ extends ScenarioBase
 ##  * житель Мурграда: мячик лёг на его улице — подбегает, встаёт у мячика и отдаёт пас герою;
 ##    мячик забрали — возвращается без взмаха; из двух жителей бежит ближний; мячик на плитке,
 ##    за стеной и без героя рядом жители не трогают;
+##  * жители пасуют друг другу (§ 10): герой смотрит издалека — пас соседу, мячик останавливается
+##    у его места, сосед отвечает; герой подошёл — пас ему; зрителя нет — мячик лежит; улицы
+##    соседей сходятся посередине; расчёт «где остановится мячик» сходится с физикой;
 ##  * горожанин делает то же на своей улице, а ночью он дома; издалека бежит быстрее, но
 ##    героя не обгоняет;
 ##  * наград за игру нет.
@@ -60,6 +63,7 @@ func run() -> void:
 	await _villager(a)
 	var b: VillageCat = _cat(1, CAT_B)
 	await _villager_rules(a, b)
+	await _cats_pass(a, b)
 	a.queue_free()
 	b.queue_free()
 	await _citizen()
@@ -503,6 +507,79 @@ func _villager_rules(a: VillageCat, b: VillageCat) -> void:
 	await wait(2.6)
 	ok("без героя рядом жители мячик не трогают", a.chaser.kicks == ka and b.chaser.kicks == kb and not a.chaser.busy()
 			and not b.chaser.busy())
+	_clear_balls()
+	await wait(0.2)
+
+
+# ------------------------------------------------------------------ ЖИТЕЛИ ПАСУЮТ ДРУГ ДРУГУ
+
+func _cats_pass(a: VillageCat, b: VillageCat) -> void:
+	# Расчёт «где остановится мячик» против настоящей физики: удар на двенадцать клеток.
+	_stand_hero(CAT_A - 500.0)
+	var want: float = 192.0
+	var v0: Vector2 = ToyBall.lob_to_rest(want, Balance.NPC_BALL_UP)
+	var probe: ToyBall = _ball(300.0)
+	await wait(0.3)
+	probe.bat(null, v0)
+	await wait(0.5)
+	var stopped: bool = await wait_until(func() -> bool: return probe.resting(), 8.0)
+	var rolled: float = probe.global_position.x - _wx(300.0)
+	ok("пас соседу считается заранее: мячик останавливается там, куда метили, — с точностью до полутора клеток", stopped
+			and absf(rolled - want) < 24.0 and absf(ToyBall.flat_reach(v0.x, Balance.NPC_BALL_UP) - want) < 1.0
+			and ToyBall.lob_to_rest(-want, Balance.NPC_BALL_UP).x < 0.0, "метили на %.0f px, вышло %.0f" % [want, rolled])
+	_clear_balls()
+	await wait(0.2)
+	# Улицы соседей сходятся посередине: ничьей земли между ними нет.
+	a.chaser._refresh_zone(get_tree())
+	b.chaser._refresh_zone(get_tree())
+	var mid: float = _wx((CAT_A + CAT_B) * 0.5)
+	ok("улицы двух соседей сходятся посередине, а с краёв — как у жителя без соседей", is_equal_approx(a.chaser.zone_hi, mid)
+			and is_equal_approx(b.chaser.zone_lo, mid) and is_equal_approx(a.chaser.zone_lo, _wx(CAT_A) - Balance.NPC_BALL_ZONE)
+			and is_equal_approx(b.chaser.zone_hi, _wx(CAT_B) + Balance.NPC_BALL_ZONE),
+			"первый %.0f…%.0f, второй %.0f…%.0f" % [a.chaser.zone_lo, a.chaser.zone_hi, b.chaser.zone_lo, b.chaser.zone_hi])
+	# Герой смотрит издалека: мячик у него на экране, но пас ему не отдать — жители пасуют друг другу.
+	_stand_hero(CAT_A - 280.0)
+	a.chaser._rest_t = 0.0
+	b.chaser._rest_t = 0.0
+	a.say_t = 0.0
+	b.say_t = 0.0
+	var kb: int = b.chaser.kicks
+	var ball: ToyBall = _ball(CAT_A + 10.0)
+	var seen: Dictionary = {}
+	var kicked: bool = await _await_kick(a.chaser, a, ball, seen, 6.0)
+	var v: Vector2 = seen["vel"]
+	ok("герой смотрит издалека — житель отдаёт пас соседу, без слов", kicked and v.x > 40.0 and a.say_t <= 0.0
+			and b.chaser.kicks == kb, "%s" % str(v))
+	var at_mate: bool = await wait_until(func() -> bool:
+		return is_instance_valid(ball) and ball.resting() and absf(ball.global_position.x - _wx(CAT_B)) < 28.0, 6.0)
+	ok("мячик останавливается у места соседа", at_mate, "мячик в %.0f px от его места" % (ball.global_position.x - _wx(CAT_B)))
+	var back: bool = await _await_kick(b.chaser, b, ball, seen, 6.0)
+	v = seen["vel"]
+	var home: bool = await wait_until(func() -> bool:
+		return is_instance_valid(ball) and ball.resting() and absf(ball.global_position.x - _wx(CAT_A)) < 28.0, 6.0)
+	ok("сосед отвечает: мячик летит обратно и останавливается у первого жителя", back and v.x < -40.0 and home,
+			"%s, мячик в %.0f px от места первого" % [str(v), ball.global_position.x - _wx(CAT_A)])
+	# Герой подошёл: следующий пас — ему.
+	_stand_hero(CAT_A + 150.0)
+	a.chaser._rest_t = 0.0
+	kicked = await _await_kick(a.chaser, a, ball, seen, 6.0)
+	v = seen["vel"]
+	var reached: bool = await wait_until(func() -> bool:
+		return is_instance_valid(ball) and ball.global_position.x > player.global_position.x - 30.0, 3.0)
+	ok("герой подошёл — пас ему, а не соседу", kicked and v.x > 50.0 and reached,
+			"%s, мячик %.0f, герой %.0f" % [str(v), ball.global_position.x, player.global_position.x])
+	_clear_balls()
+	await wait(0.2)
+	# Зрителя нет: мячик у жителей не на экране героя — лежит.
+	_stand_hero(CAT_A - Balance.NPC_BALL_WATCH - 60.0)
+	a.chaser._rest_t = 0.0
+	b.chaser._rest_t = 0.0
+	var ka: int = a.chaser.kicks
+	kb = b.chaser.kicks
+	_ball(CAT_A + 10.0)
+	await wait(3.0)
+	ok("зрителя нет — жители друг другу не пасуют: мячик лежит", a.chaser.kicks == ka and b.chaser.kicks == kb
+			and not a.chaser.busy() and not b.chaser.busy())
 	_clear_balls()
 	await wait(0.2)
 
