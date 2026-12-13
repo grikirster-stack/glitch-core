@@ -243,6 +243,7 @@ static func create(p_style: int, at_floor_left: Vector2) -> VillageHouse:
 func place(at_floor_left: Vector2) -> void:
 	floor_left = at_floor_left
 	position = at_floor_left
+	_ledges_stale = true
 
 
 func _ready() -> void:
@@ -487,6 +488,7 @@ func generate(p_seed: int, budget: int) -> void:
 	windows.clear()
 	flower_boxes.clear()
 	_tex_out = null
+	_ledges_stale = true
 	chimney = {}
 	garden = {}
 	deco = {}
@@ -1094,6 +1096,56 @@ func look_line() -> String:
 			(deco.get("shutters", []) as Array).size(), ",".join(names)]
 
 
+# ------------------------------------------------------------------ УСТУПЫ (ADR-026)
+## Уступы городского дома, на которых стоит котик (World.move_hero): подоконники витрин
+## первого этажа, навесы лавок, карнизы между этажами, край крыши и балкончики. Каждый —
+## Vector3(y, x0, x1) в мировых px: y — верх уступа, x0…x1 — его длина. У домика Мурграда,
+## сруба и пекарни уступов нет. Считаются один раз: дом переставили или собрали заново —
+## заново и они (_ledges_stale).
+var _ledges: Array = []
+var _ledges_stale: bool = true
+## Карниз и край крыши: верх на столько px выше линии этажа — по верхней кромке нарисованного
+## карниза. У плоской крыши плита нарисована выше, но уступ тот же: иначе с карниза под ней
+## было бы не допрыгнуть (этаж — 48 px, прыжок котика — чуть больше 51).
+const LEDGE_RISE: float = 3.0
+
+
+func ledges() -> Array:
+	if not _ledges_stale:
+		return _ledges
+	_ledges_stale = false
+	_ledges = []
+	if not townhouse():
+		return _ledges
+	var local: Array = []
+	for p in parts:
+		var rc: Rect2 = _rect(p)
+		var lo: float = float(p.get("ledge", 2.0))
+		local.append(Vector3(rc.position.y - LEDGE_RISE, rc.position.x - lo, rc.end.x + lo))
+	var first_floor: float = -float(FLOOR1_ROWS) * C
+	for w in windows:
+		var at: Vector2 = w[0]
+		if String(w[1]) != "sq" or at.y <= first_floor:
+			continue
+		var sz: float = float(w[2])
+		# Подоконник — нижняя кромка рамы витрины; навес лавки — его тёмная верхняя кромка.
+		local.append(Vector3(at.y + sz + 2.0, at.x - 2.0, at.x + sz + 2.0))
+		if deco.has("shop"):
+			local.append(Vector3(at.y - 8.0, at.x - 4.0, at.x + sz + 4.0))
+	for b in deco.get("balconies", []):
+		var br: Rect2 = b
+		local.append(Vector3(br.end.y - 3.0, br.position.x, br.end.x))
+	for l in local:
+		var v: Vector3 = l
+		_ledges.append(Vector3(v.x + floor_left.y, v.y + floor_left.x, v.z + floor_left.x))
+	return _ledges
+
+
+## Мировые x левого и правого края дома вместе с выносом карнизов: дальше уступов нет.
+func ledge_span() -> Vector2:
+	return Vector2(floor_left.x - 8.0, floor_left.x + wall_w() + 8.0)
+
+
 # ------------------------------------------------------------------ ГЕОМЕТРИЯ
 
 ## Прямоугольник блока в px.
@@ -1257,6 +1309,9 @@ func _draw_outside(st: Dictionary) -> void:
 			_arch_window(w[0], float(w[2]))
 		else:
 			_window(w[0], float(w[2]))
+			# Подоконник витрины городского дома: на нём стоит котик (ledges, ADR-026).
+			if townhouse() and (w[0] as Vector2).y > -float(FLOOR1_ROWS) * C:
+				_sill(w[0], float(w[2]))
 			# Навес над витриной первого этажа: у пекарни красный, у лавок города — свой.
 			if (bool(deco.get("pie", false)) or deco.has("shop")) and (w[0] as Vector2).y > -float(FLOOR1_ROWS) * C:
 				_awning(w[0], float(w[2]), deco.get("shop", AWNING_RED))
@@ -1723,6 +1778,13 @@ func _window(at: Vector2, s: float) -> void:
 	cv.draw_rect(Rect2(at.x, at.y + s * 0.5 - 1.0, s, 2.0), FRAME)
 	if Village.biome == "snow":
 		_frost(r)
+
+
+## Подоконник под витриной: светлая доска на ширину рамы и тень под ней. Верх доски —
+## уступ, на котором стоит котик (ledges).
+func _sill(at: Vector2, s: float) -> void:
+	cv.draw_rect(Rect2(at.x - 3.0, at.y + s + 2.0, s + 6.0, 2.0), FRAME.lightened(0.35))
+	cv.draw_rect(Rect2(at.x - 3.0, at.y + s + 4.0, s + 6.0, 1.0), FRAME.darkened(0.25))
 
 
 func _round_window(c: Vector2, r: float) -> void:

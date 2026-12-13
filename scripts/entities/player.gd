@@ -350,6 +350,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 
 	# Мастерская (ADR-011, этап М2): прыжок дважды подряд — полёт, ещё дважды — упасть.
 	if _fly_input(dt, space_fresh):
+		on_ledge = false
 		_fly(dt, move_dir, sprint)
 		return
 
@@ -357,6 +358,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 		if space_fresh or not _can_glide():
 			_close_wings()
 		else:
+			on_ledge = false
 			_glide(dt, move_dir)
 			return
 
@@ -433,6 +435,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 	if jump_fresh and not jumped and not on_ground and _coyote <= 0.0 and not climbing \
 			and not World.liana_at(global_position) and _can_glide() and has_elytra():
 		_open_wings()
+		on_ledge = false
 		_glide(dt, move_dir)
 		return
 
@@ -484,7 +487,21 @@ func _integrate(dt: float, sprint: bool) -> void:
 	if climbing and not was_climbing:
 		_sfx_self("step", -16.0, 1.35)
 
-	var res: Dictionary = World.move_hero(global_position, vel * dt, SIZE, on_ground and not jumped)
+	# Уступы домов Города (ADR-026). «Вниз» на уступе — спрыгнуть на уровень ниже. «Вверх» в
+	# воздухе — встать на любой уступ, через который падаешь; без «вверх» ловят только уступы
+	# не выше места, откуда герой прыгнул или сошёл: прыжок под витриной на подоконник не сажает.
+	var down_held: bool = _key(KEY_S) or _key(KEY_DOWN)
+	var down_fresh: bool = down_held and not _down_prev
+	_down_prev = down_held
+	_ledge_drop_t = maxf(0.0, _ledge_drop_t - dt)
+	if on_ledge and on_ground and down_fresh and not jumped and _stun <= 0.0:
+		_ledge_drop_t = LEDGE_DROP_TIME
+		_ledge_drop_y = global_position.y + SIZE.y * 0.5 + 1.0
+		on_ground = false
+		ledge_drops += 1
+	var ledge_from: float = -INF if (_key(KEY_W) or _key(KEY_UP)) and _stun <= 0.0 else _ledge_from
+	var ledge_skip: float = _ledge_drop_y if _ledge_drop_t > 0.0 else -INF
+	var res: Dictionary = World.move_hero(global_position, vel * dt, SIZE, on_ground and not jumped, ledge_from, ledge_skip)
 	global_position = res["position"]
 	var impact: float = vel.y
 	if res["hit_y"]:
@@ -524,9 +541,59 @@ func _integrate(dt: float, sprint: bool) -> void:
 	# Койот-тайм: пока стоим на земле — окно живёт, слетели — гаснет.
 	if on_ground:
 		_coyote = COYOTE_TIME
+		_ledge_from = global_position.y + SIZE.y * 0.5   # отсюда герой прыгнет или сойдёт
 	else:
 		_coyote = maxf(0.0, _coyote - dt)
+	var was_ledge: bool = on_ledge
+	on_ledge = on_ground and bool(res.get("ledge", false))
+	if on_ledge and not was_ledge:
+		_ledge_landed()
 	in_hole = on_ground and _wall_height(-1) >= 3 and _wall_height(1) >= 3
+
+
+# --- Уступы домов Города (docs/adr/0026-city-ledges.md).
+## Герой стоит на уступе дома — подоконнике, навесе, карнизе, балкончике или крае крыши
+## (World.ledge_between), а не на клетке мира. Знает об этом только тот, кто двигает героя:
+## свой герой у себя. Хосту и товарищам хватает его «на земле».
+var on_ledge: bool = false
+## Высота ступней там, где герой последний раз стоял: уступы не выше ловят его сами, те, что
+## выше, — только пока он держит «вверх». −INF — «с неба» (перо погасло, крылья сложены,
+## загрузка): ловит любой.
+var _ledge_from: float = -INF
+## Спрыгивает с уступа: ещё столько секунд уступ на высоте _ledge_drop_y и выше его не ловит.
+var _ledge_drop_t: float = 0.0
+var _ledge_drop_y: float = -INF
+var _down_prev: bool = false
+## Сколько раз герой встал на уступ и сколько раз спрыгнул с него клавишей (сценарии).
+var ledge_lands: int = 0
+var ledge_drops: int = 0
+## Герою уже сказали, как лазить по уступам.
+var _ledge_told: bool = false
+const LEDGE_DROP_TIME: float = 0.25
+const LEDGE_NOTE: String = "Котик на уступе! Выше — держи W. Ниже — S."   # i18n: таблица
+const LEDGE_NOTE_TOUCH: String = "Котик на уступе! Выше — джойстик вверх. Ниже — джойстик вниз."   # i18n: таблица
+
+
+## Встал на уступ: первый раз в игре — как лезть выше и как спуститься.
+func _ledge_landed() -> void:
+	ledge_lands += 1
+	if _ledge_told or not _net_view():
+		return
+	_ledge_told = true
+	_notify(tr(LEDGE_NOTE_TOUCH if uses_touch() else LEDGE_NOTE), Color(0.85, 0.92, 1.0))
+
+
+## Над героем, не выше прыжка, есть уступ, на который можно запрыгнуть: по этому подсказка
+## зовёт наверх. Только когда герой стоит.
+func under_ledge() -> bool:
+	if not on_ground:
+		return false
+	var feet: float = global_position.y + SIZE.y * 0.5
+	return World.ledge_above(feet, global_position.x - SIZE.x * 0.5, global_position.x + SIZE.x * 0.5, LEDGE_REACH)
+
+
+## На сколько px вверх котик допрыгивает до уступа: чуть меньше высоты прыжка (51,7 px).
+const LEDGE_REACH: float = 50.0
 
 
 # --- Полёт мастерской (docs/adr/0011-workshop.md, этап М2).
@@ -613,6 +680,7 @@ func bird_end(said: bool = false) -> void:
 	bird_t = 0.0
 	flying = false
 	_fall_from = INF
+	_ledge_from = -INF   # с неба: котика поймает любой уступ под ним (ADR-026)
 	# У самой земли птичка просто садится; выше — котик опускается на пёрышке.
 	feather_fall = not dead and not on_ground and not _ground_under()
 	if said and not dead:
@@ -829,6 +897,7 @@ func set_flying(on: bool) -> void:
 		return
 	flying = on
 	_fall_from = INF
+	_ledge_from = -INF
 	if on:
 		if gliding:
 			_close_wings()
@@ -1816,6 +1885,7 @@ func _close_wings() -> void:
 	if not gliding:
 		return
 	gliding = false
+	_ledge_from = -INF   # сложил крылья над крышей — встанет на неё (ADR-026)
 	_stalled = false
 	boost_t = 0.0
 	_sfx_self("place", -16.0, 0.7)
@@ -2123,7 +2193,8 @@ func _integrate_sleep(dt: float) -> void:
 		vel = Vector2.ZERO
 		return
 	vel.y = minf(vel.y + GRAVITY * WorldPack.gravity() * dt, MAX_FALL)
-	var res: Dictionary = World.move_hero(global_position, vel * dt, SIZE, on_ground)
+	# Уснул на карнизе — на нём и лежит: спящего ловит любой уступ (ADR-026).
+	var res: Dictionary = World.move_hero(global_position, vel * dt, SIZE, on_ground, -INF)
 	global_position = res["position"]
 	if res["hit_y"]:
 		if vel.y > 0.0:
@@ -6277,6 +6348,7 @@ func _rent_saved() -> Array:
 
 func load_state(d: Dictionary) -> void:
 	global_position = d.get("pos", global_position)
+	_ledge_from = -INF   # записался на карнизе — на нём и стоит (ADR-026)
 	if editing:   # загрузка в редакторе карты: это место котика, сам он остаётся над миром
 		_edit_home = global_position
 		global_position = Vector2(global_position.x, GHOST_Y)
