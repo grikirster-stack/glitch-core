@@ -1792,6 +1792,10 @@ msgid "Подарка пока нет: он приходит на рассвет
 msgstr "No gift yet: it comes at dawn."
 
 #: scripts/entities/player.gd
+msgid "Подарок «{name}» с котиком до следующего рассвета."
+msgstr "The “{name}” gift stays with the kitty until the next dawn."
+
+#: scripts/entities/player.gd
 msgid "Подарок «{name}» уступил место новому: с котиком их не больше трёх."
 msgstr "The “{name}” gift made room for the new one: a kitty carries no more than three."
 
