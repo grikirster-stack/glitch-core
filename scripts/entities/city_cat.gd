@@ -6,6 +6,8 @@ extends Node2D
 ##
 ## Только картинка: заданий не даёт, в сохранение и в сеть не идёт — у каждого игрока свои
 ## прохожие, расставленные по сиду мира одинаково.
+##
+## Мячик на его улице (ADR-022, § 9) — горожанин подбегает и пинает его к герою: BallChaser.
 
 const WALK_SPEED: float = 22.0
 ## Ближе — горожанин смотрит на героя; ещё ближе — здоровается.
@@ -39,6 +41,9 @@ var say_t: float = 0.0
 var walk_from: float = 0.0
 var walk_to: float = 0.0
 
+## Игра с мячиком (ADR-022, § 9): подбежать к мячику на своей улице и отдать пас герою.
+var chaser: BallChaser = BallChaser.new()
+
 var _target_x: float = 0.0
 var _idle_t: float = 0.0
 var _hello_rest: float = 0.0
@@ -58,6 +63,10 @@ static func create(i: int, seed: int, from: float, to: float, feet: float) -> Ci
 	c.facing = 1 if c._rng.randf() < 0.5 else -1
 	c.breath = float(i) * 1.3
 	c._idle_t = c._rng.randf_range(0.0, 3.0)
+	# Его место — середина улицы; мячик — его дело на всей улице. feet — середина тела, ступни
+	# на 11 px ниже.
+	c.chaser.setup((c.walk_from + c.walk_to) * 0.5, c.walk_from, c.walk_to, c.walk_from, c.walk_to,
+			feet + 11.0, &"city_cat")
 	return c
 
 
@@ -72,6 +81,14 @@ func _process(delta: float) -> void:
 	if visible != out:
 		visible = out
 	if not out:
+		chaser.drop()
+		return
+	# Мячик на его улице — бежит к нему, даже когда свой герой далеко: пинок считает хост, а у
+	# мячика может стоять герой клиента.
+	if chaser.tick(self, delta):
+		breath += delta
+		say_t = maxf(0.0, say_t - delta)
+		queue_redraw()
 		return
 	var hero = UI.player
 	var hp: Vector2 = hero.global_position if hero != null and is_instance_valid(hero) else Vector2.INF
@@ -118,9 +135,15 @@ func say(text: String) -> void:
 
 
 func _draw() -> void:
+	# Взмах по мячику: лапа вперёд и подскок на два пикселя.
+	var swing: bool = chaser.swinging()
 	var lay: Dictionary = Avatar.layout(look, facing, walk_anim, breath, 1.0 if walk_anim > 0.0 else 0.0,
-			false, false)
+			false, swing)
+	if swing:
+		draw_set_transform(Vector2(0.0, -2.0))
 	Avatar.draw(self, lay, look, {"breath": breath, "outfit": BiomeStyle.outfit(World.biome)})
+	if swing:
+		draw_set_transform(Vector2.ZERO)
 	if say_t > 0.0:
 		SpeechBubble.draw(self, _say_lines, -28.0, clampf(say_t / SpeechBubble.FADE, 0.0, 1.0),
 				(SAY_TIME - say_t) / SpeechBubble.GROW)

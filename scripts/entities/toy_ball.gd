@@ -14,6 +14,10 @@ extends Node2D
 ## Мячик — не предмет на земле: сам в лапы не летит, иначе его было бы не пнуть. В сохранение
 ## он идёт предметом, который лежит там же (Save._items_state): загрузил мир — подобрал.
 ##
+## С мячиком играют и соседи (ADR-022, § 9): Большой Мур отбивает его лапой (bat), от пуза
+## Мура мячик отскакивает; жители Мурграда и горожане подбегают к лежащему мячику и пинают
+## (BallChaser). Мячик в постройке — на нажимной плитке, в воротах — они не трогают.
+##
 ## Считает тот, кто считает мир (одиночная игра, хост): физику, касания и счёт. Клиент видит
 ## марионетку по строкам Msg.MOBS — строка звёздочки с флагом «мячик».
 
@@ -26,6 +30,11 @@ const BUOYANCY: float = 1500.0
 const WATER_DRAG: float = 3.2
 ## Лежит и не шевелится дольше этого — засыпает: кадр физики ему больше не нужен.
 const SLEEP_AFTER: float = 1.0
+## Медленнее этого на полу — «лежит»: таким его замечают Большой Мур и жители, px/с.
+const REST_SPEED: float = 14.0
+## После удара чужой лапой (bat) мячик столько секунд не замечает ударившего: пас Мура,
+## отбитый «через себя», пролетает сквозь него, а не отскакивает от пуза.
+const BAT_CD: float = 0.6
 const C_RED: Color = Color("#F25C54")
 const C_BLUE: Color = Color("#3D7BE0")
 const C_WHITE: Color = Color("#FFF6E8")
@@ -33,6 +42,9 @@ const C_OUT: Color = Color("#2A1E24")
 
 ## Номера мячиков для сети.
 static var _next_id: int = 1
+## Сколько мячиков сейчас в мире (и марионеток тоже): нет ни одного — жителям и Муру незачем
+## оглядываться.
+static var live: int = 0
 
 var vel: Vector2 = Vector2.ZERO
 ## Лежит или катится по полу (не в воздухе).
@@ -45,6 +57,8 @@ var last_toucher: Node2D = null
 ## Лучший счёт набивания этого мячика и сколько всего было касаний (сценарии).
 var best_juggle: int = 0
 var touches: int = 0
+## Сколько раз мячик отскочил от пуза Большого Мура (сценарии).
+var bellies: int = 0
 var net_puppet: bool = false
 var net_id: int = 0
 var _spin: float = 0.0
@@ -94,6 +108,14 @@ static func near(tree: SceneTree, pos: Vector2, reach: float) -> ToyBall:
 			best_d = d
 			best = b
 	return best
+
+
+func _enter_tree() -> void:
+	live += 1
+
+
+func _exit_tree() -> void:
+	live = maxi(0, live - 1)
 
 
 func _ready() -> void:
@@ -159,6 +181,7 @@ func _physics_process(delta: float) -> void:
 		vel.x = move_toward(vel.x, 0.0, Balance.BALL_ROLL * delta)
 	_spin += vel.x * delta / RADIUS
 	_touch_heroes()
+	_touch_giants()
 	_still = _still + delta if grounded and vel.length() < 2.0 else 0.0
 	queue_redraw()
 
@@ -182,6 +205,11 @@ func _floor(fell: float) -> void:
 
 ## Мячик коснулся пола: набивание кончилось — счёт называют тому, кто коснулся последним.
 func _landed() -> void:
+	_end_juggle()
+
+
+## Серия набивания кончилась (пол или чужая лапа): счёт — тому, кто коснулся последним.
+func _end_juggle() -> void:
 	var n: int = juggles
 	juggles = 0
 	if n < Balance.BALL_JUGGLE_SAY or last_toucher == null or not is_instance_valid(last_toucher):
@@ -212,6 +240,19 @@ func _heroes() -> Array:
 			continue
 		out.append(h)
 	return out
+
+
+## Ближайший к точке at герой, с которым играют (живой, на улице), ближе limit px, или null:
+## кому Большой Мур и жители отдают пас.
+func playmate(at: Vector2, limit: float) -> Node2D:
+	var best: Node2D = null
+	var best_d: float = limit
+	for h in _heroes():
+		var d: float = (h as Node2D).global_position.distance_to(at)
+		if d < best_d:
+			best_d = d
+			best = h
+	return best
 
 
 ## Котик задел мячик телом: пинок на ходу, удар головой или «наступил».
@@ -261,6 +302,60 @@ func kick(by: Node2D, dir: Vector2) -> void:
 	vel = d * Balance.BALL_KICK + Vector2(0.0, -110.0)
 	_touched(by, airborne)
 	_sound("hit", -9.0, 1.5)
+
+
+## Лапа не героя — Большой Мур, житель (ADR-022, § 9): мячик летит со скоростью v. Серия
+## набивания героя на этом кончается (счёт ему называют сразу): чужое касание в неё не идёт.
+func bat(by: Node2D, v: Vector2) -> void:
+	if net_puppet:
+		return
+	_end_juggle()
+	vel = v.limit_length(Balance.BALL_MAX_SPEED)
+	touches += 1
+	last_toucher = by
+	if by != null and is_instance_valid(by):
+		_cd[by.get_instance_id()] = BAT_CD
+	_wake()
+	_sound("hit", -10.0, 1.3)
+
+
+## Скорость навеса: мячик, пущенный вверх со скоростью up, упадёт на ту же высоту в dx px по
+## горизонтали. Тяжесть — как у мячика в этом мире.
+static func lob(dx: float, up: float) -> Vector2:
+	var g: float = GRAVITY * WorldPack.gravity()
+	return Vector2(dx * g / (2.0 * maxf(up, 1.0)), -up)
+
+
+## Лежит на полу и почти не катится, не в воде: таким его замечают Большой Мур и жители.
+## У марионетки клиента — то же самое по строке хоста.
+func resting() -> bool:
+	return grounded and not afloat and vel.length() < REST_SPEED
+
+
+## Мячик лежит в постройке — на нажимной плитке, в воротах: его положили в схему или забили,
+## и чужие лапы его оттуда не выбивают.
+func in_scheme() -> bool:
+	return World.machines.has(World.world_to_cell(global_position))
+
+
+## Большой Мур — мягкая стенка: мячик, который в него летит, отскакивает от пуза с долей
+## скорости GIANT_BELLY и падает у лап — оттуда Мур его отобьёт. Лежащий и катящийся прочь
+## мячик он не толкает.
+func _touch_giants() -> void:
+	for g in get_tree().get_nodes_in_group("giant_cat"):
+		var cat: CatMob = g as CatMob
+		if cat == null or _cd.has(cat.get_instance_id()):
+			continue
+		var rel: Vector2 = global_position - cat.global_position
+		if absf(rel.x) > cat.size.x * 0.5 + RADIUS - 1.0 or absf(rel.y) > cat.size.y * 0.5 + RADIUS - 1.0:
+			continue
+		var side: float = signf(rel.x) if absf(rel.x) > 0.5 else -signf(vel.x)
+		if vel.x * side >= -30.0:
+			continue
+		vel.x = side * maxf(absf(vel.x) * Balance.GIANT_BELLY, 30.0)
+		_cd[cat.get_instance_id()] = 0.35
+		bellies += 1
+		_sound("step", -12.0, 1.1)
 
 
 ## Ворота выкатывают мячик на поле (ToyGoal): скорость v, мячик просыпается. Касанием героя
