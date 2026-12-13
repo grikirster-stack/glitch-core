@@ -7,7 +7,8 @@ extends ScenarioBase
 ##    без слов мыши («ПКМ — повернуть» на телефоне нет);
 ##  * экран лёжа (16:9 и 20:9): нарисовано «Забрать · хвост» — имя постройки видно и так;
 ##  * экран стоя и узкая щель: «Забрать: Имя», в совсем узкой — «Забрать»; «…» нет нигде;
-##  * плашка остаётся кнопкой: тап по ней забирает постройку;
+##  * плашка остаётся кнопкой: тап по ней забирает постройку — и тогда, когда прицел героя
+##    (место прошлого касания) остался на пустой клетке рядом;
 ##  * занятая делом постройка (покупатель у прилавка) и чужая — подсказка, а не кнопка.
 
 ## Постройки, у которых плашка телефона — кнопка «Забрать» с хвостом (Player: копилка, рабочее
@@ -265,6 +266,28 @@ func _button_and_busy() -> void:
 	var taken: bool = await wait_until(func() -> bool:
 		return not World.machines.has(_cell) and player.inv.count_of(IDs.I.FISH_PAIL) == 1, 1.5)
 	ok("тап по плашке с хвостом забирает постройку", taken, "в рюкзаке %d" % player.inv.count_of(IDs.I.FISH_PAIL))
+	_empty_paws()
+	tc.build_mode = false
+	# Прошлый тап пальца был по пустой клетке в двух шагах от героя (копал рядом): прицел героя
+	# остался на ней. Плашка всё равно говорит о копилке — и тап по ней забирает копилку, а не
+	# уходит в пустую клетку. Раньше так и уходил: плашка — кнопка, а тап молчит (#972, #926).
+	_put("Pail")
+	_stand_near(_cell)
+	var bare: Vector2i = _cell + Vector2i(-3, 0)
+	player.test_input = {"mouse": World.cell_to_world(bare)}
+	await wait(0.45)
+	plate = hud.layout_screen_rect("hint")
+	ok("прицел героя — на пустой клетке рядом, а плашка всё равно кнопка «Забрать» копилки", player.building_cell == bare
+			and not World.machines.has(bare) and World.cell_to_world(bare).distance_to(player.global_position) <= Player.REACH
+			and bool(hud._lay.get("hint_pick", false)) and hud.pickup_plate_at(plate.get_center())
+			and tc._plate_cell(player) == _cell, "прицел %s, тап заберёт %s" % [str(player.building_cell), str(tc._plate_cell(player))])
+	await _tap(6, plate.get_center())
+	await get_tree().physics_frame
+	var past_bare: bool = await wait_until(func() -> bool:
+		return not World.machines.has(_cell) and player.inv.count_of(IDs.I.FISH_PAIL) == 1, 1.5)
+	ok("тап по плашке забирает копилку, а не пустую клетку под прицелом", past_bare,
+			"в рюкзаке %d" % player.inv.count_of(IDs.I.FISH_PAIL))
+	player.test_input = {}
 	_empty_paws()
 	tc.build_mode = false
 	# Строка плашки — два миллиметра под пальцем: тап в зазор над ней — тоже кнопка, а выше — нет.

@@ -1346,9 +1346,7 @@ func _pickup_from_plate() -> void:
 	var p: Player = _player()
 	if p == null or p.dead:
 		return
-	var cell: Vector2i = p.building_cell
-	if cell.x < 0 or not _in_reach(p.global_position, cell):
-		cell = _nearest_pickup(p)
+	var cell: Vector2i = _plate_cell(p)
 	if cell.x < 0:
 		return
 	# Клиент сети машину сам не снимает (снос — событие хоста): раньше тап по плашке
@@ -1359,6 +1357,22 @@ func _pickup_from_plate() -> void:
 		_x_notes = UI.hud.notes.size() if UI.hud != null else 0
 		return
 	p._try_pickup(cell)
+
+
+## Клетка постройки, которую забирает тап по плашке «Забрать», — та же, о которой плашка
+## говорит (HUD._hint_for): постройка под прицелом, иначе та, у которой сработает E героя,
+## иначе ближайшая. Прицел годится, только если в его клетке стоит постройка: у телефона
+## «прицел» — место последнего касания, и после тапа по пустой клетке рядом с героем (копал
+## рядом) забор уходил в неё — плашка называла постройку, а тап по ней молчал (#972, #926).
+func _plate_cell(p: Player) -> Vector2i:
+	var cell: Vector2i = p.building_cell
+	if cell.x >= 0 and World.machines.has(cell) and _in_reach(p.global_position, cell):
+		return cell
+	var target: Dictionary = p.interact_target()
+	var at = target.get("cell")
+	if target.get("node") is MachineBase and at is Vector2i and World.machines.has(at) and _in_reach(p.global_position, at):
+		return at
+	return _nearest_pickup(p)
 
 
 ## Ближайшая своя машина в радиусе, если курсор смотрит мимо клетки.
