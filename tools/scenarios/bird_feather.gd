@@ -10,7 +10,10 @@ extends ScenarioBase
 ##  * урон идёт как котику;
 ##  * последние секунды рисунок мигает; перо погасло в воздухе — котик опускается на пёрышке
 ##    и не ушибается, а без пера с той же высоты ушибся бы;
-##  * сохранение: записался птичкой — птичкой и загрузился; опускался на пёрышке — опускается.
+##  * сохранение: записался птичкой — птичкой и загрузился; опускался на пёрышке — опускается;
+##  * птичий альбом (BirdAlbum): первая птица края — строка со счётом и флажок в профиле, та же
+##    второй раз — без строки, шестая — альбом собран; в мастерской альбом не пополняется;
+##    карточка пера в журнале показывает полоску птиц и где водятся те, кого ещё нет.
 ## Зал вырезан в камне под землёй: ни рельефа, ни деревьев.
 
 const HALL_W: int = 40
@@ -38,6 +41,7 @@ func run() -> void:
 	await _hurt()
 	await _fade()
 	await _saved()
+	await _album()
 	_take_all()
 	clear_input()
 	finish()
@@ -304,6 +308,86 @@ func _saved() -> void:
 	await wait_until(func() -> bool: return player.on_ground, 12.0)
 	await wait(0.2)
 	ok("и сел не ушибшись", is_equal_approx(player.hp, Player.MAX_HP) and not player.feather_fall, "здоровье %.1f" % player.hp)
+
+
+# ------------------------------------------------------------------ ПТИЧИЙ АЛЬБОМ
+
+func _album() -> void:
+	var lands: Array = BirdAlbum.lands()
+	var same: bool = lands == Array(Biomes.ORDER)
+	for b in lands:
+		if String(BirdAlbum.NAMES[b]) != String(BiomeStyle.bird(String(b))["kind"]) or not BirdAlbum.WHERE.has(b):
+			same = false
+	ok("в альбоме — по птице на край котолёта, имена те же, что у птиц краёв", same and lands.size() == 6, str(lands))
+	# Профиль у прогона свой; что записали шаги выше — стираем.
+	_clear_album()
+	ok("альбом пуст", BirdAlbum.count() == 0 and not BirdAlbum.full() and BirdAlbum.title() == "ПТИЧИЙ АЛЬБОМ: 0 ИЗ 6"
+			and BirdAlbum.missing().size() == 6, BirdAlbum.title())
+	var biome0: String = World.biome
+	await _stand(6)
+	# В мастерской альбом не пополняется: профиль она не трогает.
+	Game.creative = true
+	player.bird_begin()
+	await wait(0.1)
+	player.bird_end()
+	Game.creative = false
+	ok("в мастерской птичка в альбом не идёт", BirdAlbum.count() == 0 and not Profile.read_flag(BirdAlbum.SECTION, biome0))
+	UI.hud.clear_notes()
+	player.bird_begin()
+	await wait(0.2)
+	ok("первая птица — строка со счётом и флажок в профиле", BirdAlbum.has(biome0) and BirdAlbum.count() == 1
+			and Profile.read_flag(BirdAlbum.SECTION, biome0)
+			and note_has("В птичьем альбоме новая птичка: %s. Собрано 1 из 6." % BirdAlbum.bird_name(biome0)), _notes())
+	player.bird_end()
+	UI.hud.clear_notes()
+	player.bird_begin()
+	await wait(0.2)
+	player.bird_end()
+	ok("та же птица второй раз — без строки", BirdAlbum.count() == 1 and not note_has("В птичьем альбоме"), _notes())
+	# Карточка пера: полоска и где водятся те, кого ещё нет.
+	player.inv.add(IDs.I.FEATHER, 1)
+	var journal: JournalPanel = UI.journal
+	var lines: Array = journal.bird_album_lines(IDs.I.FEATHER)
+	var texts: PackedStringArray = PackedStringArray()
+	for line in lines:
+		texts.append(String(line[0]))
+	ok("карточка пера: счёт, полоска птиц и пять строк «где водятся»", lines.size() == 3 + 5
+			and String(lines[0][0]) == "ПТИЧИЙ АЛЬБОМ: 1 ИЗ 6" and String(lines[1][3]) == JournalPanel.ROW_BIRDS
+			and texts.has("снежная сова — в Снегу") and texts.has("огнептица — в Адском краю")
+			and not texts.has(String(BirdAlbum.WHERE[biome0])), " | ".join(texts))
+	ok("у других вещей альбома в карточке нет", journal.bird_album_lines(IDs.I.STONE).is_empty())
+	# Остальные края: в каждом — своя птица. Мир не меняем — альбом смотрит на край мира.
+	var looks: Dictionary = {}
+	for b in lands:
+		World.biome = String(b)
+		UI.hud.clear_notes()
+		player.bird_begin()
+		await wait(0.1)
+		looks[String(b)] = [player.bird_look().get("tip"), bool(player.bird_look().get("horns", false))]
+		player.bird_end()
+	World.biome = biome0
+	ok("в каждом краю котик — другая птица: кончики крыльев своего цвета, у огнептицы хохолок",
+			looks["snow"][0] != looks["meadow"][0] and looks["hell"][0] != looks["city"][0] and bool(looks["hell"][1])
+			and not bool(looks["snow"][1]))
+	ok("шестая птица — альбом собран, герою сказано", BirdAlbum.full() and BirdAlbum.count() == 6
+			and note_has("Птичий альбом собран") and BirdAlbum.missing().is_empty(), _notes())
+	lines = journal.bird_album_lines(IDs.I.FEATHER)
+	ok("карточка полного альбома: «6 из 6» и строка о том, что он собран", lines.size() == 3
+			and String(lines[0][0]) == "ПТИЧИЙ АЛЬБОМ: 6 ИЗ 6" and String(lines[2][0]).contains("Все шесть птиц"))
+	# Альбом — в профиле: забыли прочитанное — прочитали снова.
+	BirdAlbum.forget()
+	ok("альбом читается из профиля заново", BirdAlbum.count() == 6)
+	_clear_album()
+
+
+## Стереть альбом в профиле этого прогона.
+func _clear_album() -> void:
+	var cfg: ConfigFile = ConfigFile.new()
+	var path: String = Profile.default_path()
+	if Profile.fetch(cfg, path) == OK and cfg.has_section(BirdAlbum.SECTION):
+		cfg.erase_section(BirdAlbum.SECTION)
+		Profile.store(cfg, path)
+	BirdAlbum.forget()
 
 
 # ------------------------------------------------------------------ ПОМОЩНИКИ

@@ -688,6 +688,7 @@ func bird_begin(seconds: float = Balance.FEATHER_TIME) -> void:
 		return
 	if not is_bird():
 		bird_turns += 1
+		_album_note()
 	bird_t = seconds
 	feather_fall = false
 	if gliding:
@@ -700,6 +701,23 @@ func bird_begin(seconds: float = Balance.FEATHER_TIME) -> void:
 	_fall_from = INF
 	vel.y = minf(vel.y, 0.0)   # падал — завис, как при взлёте в мастерской
 	queue_redraw()
+
+
+const ALBUM_FULL: String = "Птичий альбом собран: ты летал птицей каждого края Мурры! Салют!"   # i18n: таблица
+
+
+## Птичий альбом (BirdAlbum): свой герой впервые стал птицей этого края — строка со счётом,
+## шестая птица — салют. Альбом — в профиле игрока; мастерская профиль не трогает.
+func _album_note() -> void:
+	if not _net_view() or Game.creative:
+		return
+	var news: String = BirdAlbum.note(World.biome)
+	if news == "":
+		return
+	_notify(news, FEATHER_COLOR, IDs.I.FEATHER)
+	if BirdAlbum.full():
+		_notify(tr(ALBUM_FULL), GIFT_COLOR, IDs.I.FEATHER)
+		_fx(NetCodec.Fx.FIREWORK, global_position + Vector2(0.0, -SIZE.y), randi() & 0xFF)
 
 
 ## Снова котик. В воздухе — опускается на пёрышке и не ушибается. said — сказать об этом
