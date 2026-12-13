@@ -2082,16 +2082,16 @@ func gift_choose(i: int) -> String:
 			return tr("Такой карточки в этом подарке нет.")
 		InvOps.send(NetCodec.InvOp.UNLOCK, {"node": i}, func(ok: bool, why: String) -> void:
 			if not ok and why != "":
-				Game.notify(why, Color(1.0, 0.75, 0.55)))
+				_notify(why, Color(1.0, 0.75, 0.55)))
 		return ""
 	return gift_take(i)
 
 
-## Сказать хозяину героя, что подарок номер i теперь с ним.
+## Сказать хозяину героя, что подарок номер i теперь с ним (зовут у того, чей это герой).
 func _gift_say(i: int) -> void:
-	Game.notify(Tr.f("Подарок рассвета: «{name}» — {line}.", {"name": Perks.name_of(i), "line": Perks.line_of(i)}),
+	_notify(Tr.f("Подарок рассвета: «{name}» — {line}.", {"name": Perks.name_of(i), "line": Perks.line_of(i)}),
 			GIFT_COLOR, Perks.icon_of(i))
-	Sfx.play("craft", -6.0, 1.25)
+	_sfx_self("craft", -6.0, 1.25)
 
 
 ## Владелец у клиента: подарки своего героя с хоста (байт пакета OWN). Новый бит — подарок
