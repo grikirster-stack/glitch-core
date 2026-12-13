@@ -52,6 +52,8 @@ var _birds_sent: bool = false
 ## Котики-мобы (ниндзя, Большой Мур) и звёздочки: хост шлёт Msg.MOBS тем же тактом.
 var mob_puppets: Dictionary = {}
 var star_puppets: Dictionary = {}
+## Мячики (ToyBall, ADR-022): идут строками звёздочек с флагом «мячик», номера у них свои.
+var ball_puppets: Dictionary = {}
 var _mobs_sent: bool = false
 
 
@@ -159,6 +161,10 @@ func _host_mobs() -> void:
 		var s: Shuriken = n as Shuriken
 		if s != null and not s.net_puppet and s.is_inside_tree() and not s.is_queued_for_deletion():
 			stars.append(s.net_row())
+	for n in get_tree().get_nodes_in_group(ToyBall.GROUP):
+		var ball: ToyBall = n as ToyBall
+		if ball != null and not ball.net_puppet and ball.is_inside_tree() and not ball.is_queued_for_deletion():
+			stars.append(ball.net_row())
 	if mobs.is_empty() and stars.is_empty() and not _mobs_sent:
 		return
 	_mobs_sent = not (mobs.is_empty() and stars.is_empty())
@@ -460,8 +466,19 @@ func on_mobs(d: Dictionary) -> void:
 			gone.queue_free()
 		mob_puppets.erase(id)
 	var seen_s: Dictionary = {}
+	var seen_b: Dictionary = {}
 	for r in d["stars"]:
 		var sid: int = int(r["id"])
+		if bool(r.get("ball", false)):
+			seen_b[sid] = true
+			var ball: ToyBall = ball_puppets[sid] if is_instance_valid(ball_puppets.get(sid)) else null
+			if ball == null:
+				ball = ToyBall.puppet(r["pos"], sid)
+				host.add_child(ball)
+				ball.global_position = r["pos"]
+				ball_puppets[sid] = ball
+			ball.net_apply(r)
+			continue
 		seen_s[sid] = true
 		var s: Shuriken = star_puppets[sid] if is_instance_valid(star_puppets.get(sid)) else null
 		if s == null:
@@ -478,6 +495,12 @@ func on_mobs(d: Dictionary) -> void:
 		if is_instance_valid(star_puppets[sid]):
 			(star_puppets[sid] as Node).queue_free()
 		star_puppets.erase(sid)
+	for bid in ball_puppets.keys():
+		if seen_b.has(bid):
+			continue
+		if is_instance_valid(ball_puppets[bid]):
+			(ball_puppets[bid] as Node).queue_free()
+		ball_puppets.erase(bid)
 
 
 func _free_mobs() -> void:
@@ -489,6 +512,10 @@ func _free_mobs() -> void:
 		if is_instance_valid(star_puppets[id]):
 			(star_puppets[id] as Node).queue_free()
 	star_puppets.clear()
+	for id in ball_puppets.keys():
+		if is_instance_valid(ball_puppets[id]):
+			(ball_puppets[id] as Node).queue_free()
+	ball_puppets.clear()
 
 
 func _free_birds() -> void:

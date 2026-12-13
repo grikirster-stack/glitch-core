@@ -2413,7 +2413,10 @@ func _pointer_actions(dt: float, mouse: Vector2, cell: Vector2i, grab: Vector2i,
 		var first_throw: bool = _place_cd == 0.0
 		_place_cd = 0.16
 		if first_throw:
-			_throw_star(mouse)
+			if DB.item_place(inv.selected_stack().id) == "throw:ball":
+				_throw_ball(mouse)
+			else:
+				_throw_star(mouse)
 	elif rmb:
 		var fresh: bool = _place_cd == 0.0   # первый кадр нажатия: поворот — только по нему
 		_place_cd -= dt
@@ -2978,7 +2981,14 @@ func _slash_at(mouse: Vector2) -> bool:
 			if foe != null:
 				break
 	if foe == null:
-		return false
+		# Врагов под курсором нет, а мячик есть (ADR-022): взмах бьёт по нему. Нажатие
+		# занято им до отпускания — клетку за мячиком оно не копает.
+		var ball: ToyBall = _ball_aimed(mouse)
+		if ball == null:
+			return false
+		if slash_cd <= 0.0:
+			_kick_ball(ball, mouse)
+		return true
 	# Цель выбрана — нажатие принадлежит удару до отпускания, даже на кулдауне.
 	if slash_cd > 0.0:
 		return true
@@ -3619,6 +3629,51 @@ func _throw_star(mouse: Vector2) -> void:
 	_sfx_here("hit", -10.0, 2.6)
 
 
+# --- Мячик (ToyBall, ADR-022): бросить, ударить лапой, забрать -------------------------
+## Сколько мячиков бросил и сколько раз ударил по мячику лапой этот герой (сценарии).
+var balls_thrown: int = 0
+var balls_kicked: int = 0
+
+
+## Бросить мячик из лапы в сторону точки mouse: дальше он скачет сам (ToyBall.thrown_by).
+func _throw_ball(mouse: Vector2) -> void:
+	if _throw_cd > 0.0:
+		return
+	var hand: Vector2 = global_position + Vector2(0.0, -6.0)
+	var dir: Vector2 = mouse - hand
+	if not mouse.is_finite() or dir.length() < 2.0:
+		dir = Vector2(float(facing), 0.0)
+	_throw_cd = Balance.STAR_THROW_CD
+	inv.remove_at(inv.selected, 1)
+	var ball: ToyBall = ToyBall.thrown_by(self, hand, dir)
+	World.add_world_node(ball)
+	ball.global_position = hand
+	balls_thrown += 1
+	_sfx_here("place", -10.0, 1.6)
+
+
+## Мячик, по которому придётся взмах: под курсором и не дальше лапы. Герою клиента — с
+## запасом на пинг: курсор стоит там, где мячик был долю секунды назад.
+func _ball_aimed(mouse: Vector2) -> ToyBall:
+	var aim: float = Balance.BALL_KICK_AIM * (1.6 if net_role == NetRole.PROXY else 1.0)
+	var ball: ToyBall = ToyBall.near(get_tree(), mouse, aim)
+	if ball == null or ball.global_position.distance_to(global_position) > REACH:
+		return null
+	return ball
+
+
+## Взмах лапой по мячику: летит от котика в сторону курсора.
+func _kick_ball(ball: ToyBall, mouse: Vector2) -> void:
+	slash_cd = 0.3
+	balls_kicked += 1
+	var dir: Vector2 = mouse - global_position
+	# Курсор на самом котике — бьём туда, куда он смотрит.
+	if dir.length() < 6.0:
+		dir = Vector2(float(facing), -0.3)
+	ball.kick(self, dir)
+	_make_slash_fx(ball.global_position)
+
+
 ## Съесть плод из руки: здоровье вверх (не выше полного).
 func _eat(id: int, food: float) -> void:
 	# Плоды чуть-чуть бодрят (Balance.FATIGUE_FOOD): уставший котик ест и с полным здоровьем.
@@ -3702,6 +3757,7 @@ const ET_RENTAL: String = "rental"              ## прокат курорта: 
 const ET_NEURON: String = "neuron"              ## нейрон: E — окно весов и уроков (решает свой герой)
 const ET_CONSOLE: String = "console"            ## пульт заводного котика: E — окно ленты (решает свой герой)
 const ET_PAIL: String = "pail"                  ## копилка: E — положить рыбки (платит свой герой)
+const ET_BALL: String = "ball"                  ## мячик: E — забрать в рюкзак (ADR-022)
 const ET_WORKPLACE: String = "workplace"        ## корзина, тележка: E — погладить работника, узнать, чем занят
 const ET_STALL: String = "stall"                ## прилавок: E — отдать покупателю товар из рюкзака, узнать прогноз
 const ET_WORM: String = "worm"                  ## дикий червь рядом, лакомство в лапе: E — угостить (docs/worms.md)
@@ -3794,6 +3850,11 @@ func interact_target() -> Dictionary:
 	# Дела у построек и дверей нет — тогда Мур: погладить, а сердитого — услышать, чем угостить.
 	if not giant.is_empty():
 		return giant
+	# Мячик рядом — забрать (ADR-022). Раньше дерева: мячик у дерева лежит не случайно.
+	var ball: ToyBall = ToyBall.near(get_tree(), pos, Balance.BALL_PICK)
+	if ball != null:
+		return {"kind": ET_BALL, "cell": World.world_to_cell(ball.global_position), "node": ball,
+				"pos": ball.global_position}
 	# Яблоня, сакура, цветочный куст — потрясти или сорвать. После машин и дверей:
 	# сирена или горелка рядом с деревом важнее (дерево растёт где попало).
 	var pl = World.plant_near(pos, Plant.REACH)
@@ -4895,6 +4956,16 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 				var fed: String = wm.feed(self)
 				if fed != "":
 					_notify(fed, Color(1.0, 0.85, 0.9), IDs.I.WORM_BURROW)
+			_e_used = true
+			return
+		ET_BALL:
+			# Забирает тот, кто считает мячик (хост, одиночная): у клиента он марионетка.
+			var ball = tg.get("node")
+			if fresh and ball != null and is_instance_valid(ball) and not bool(ball.get("net_puppet")):
+				if ball.take(self):
+					_sfx_here("pickup", -8.0, 1.3)
+				else:
+					_bag_full_note()
 			_e_used = true
 			return
 		ET_PLANT:

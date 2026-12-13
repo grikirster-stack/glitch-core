@@ -655,6 +655,9 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.FLOWER_LAMP, "Фонарик-цветок", Color("#FFE14D"), "flower_lamp", 20, "machine:FlowerLamp")   # i18n: таблица
 	# Радужный лепесток: с цветка, что вырос под тремя разными лучами (LightBud.RAINBOW).
 	_add_item_def(IDs.I.PETAL_RAINBOW, "Радужный лепесток", Color("#FFE9A8"), "petal_rainbow", 99, "")   # i18n: таблица
+	# Мячик (ADR-022, docs/rubber.md): резиновый. Место "throw:" — ПКМ бросает его в сторону
+	# курсора, как звёздочку; дальше он скачет сам (ToyBall), а пинают его все, кто рядом.
+	_add_item_def(IDs.I.BALL, "Мячик", Color("#F25C54"), "ball", 10, "throw:ball")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -890,6 +893,9 @@ func _build_recipes() -> void:
 	# Фонарик-цветок: фонарь и стекло. Строка появляется, когда в лапах побывал лепесток
 	# цветка света: без лепестка фонарик не светит.
 	_recipe(IDs.I.FLOWER_LAMP, 1, {IDs.I.LAMP: 1, IDs.I.GLASS: 1}, "hand", 0.0, "", "petal")
+	# Мячик (ADR-022): слепить из резинового блока лапками. Строка появляется, когда в рюкзаке
+	# побывала резина. В конец списка: номера прежних рецептов не съезжают.
+	_recipe(IDs.I.BALL, 1, {IDs.I.RUBBER: 1}, "hand", 0.0, "", "seen")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
 	# панели, буры, ленты, шлюз и блоки больше не крафтятся. Id остаются.
 
@@ -4123,6 +4129,24 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 					_px(img, x, y, sc)
 			for p in [Vector2i(7, 7), Vector2i(8, 7), Vector2i(7, 8), Vector2i(8, 8)]:
 				_px(img, p.x, p.y, Color("#4A5260"))
+		"ball":
+			# Мячик: красный с белой полосой и синим боком, блик слева сверху.
+			for y in range(TILE_SIZE):
+				for x in range(TILE_SIZE):
+					var bx: float = float(x) - 7.5
+					var by: float = float(y) - 7.5
+					if bx * bx + by * by > 36.0:
+						continue
+					var bc: Color = c
+					if absf(bx - by) < 1.6:
+						bc = Color("#FFF6E8")
+					elif bx - by > 0.0:
+						bc = Color("#3D7BE0")
+					if bx + by > 5.0:
+						bc = bc.darkened(0.25)
+					_px(img, x, y, bc)
+			for p in [Vector2i(5, 4), Vector2i(4, 5), Vector2i(5, 5)]:
+				_px(img, p.x, p.y, Color.WHITE)
 		"wheat":
 			# Колосок: зёрна ёлочкой на золотом стебле, наверху — усики.
 			var stem: Color = Color("#A9A04A")

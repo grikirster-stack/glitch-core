@@ -657,6 +657,35 @@ const STAR_THROW_SPEED: float = 300.0
 const STAR_THROW_LIFE: float = 1.6
 const STAR_THROW_DMG: float = 30.0
 const STAR_THROW_CD: float = 0.45
+## Мячик (ADR-022, docs/rubber.md): резиновый, с ним играют. Бросок — BALL_THROW px/с в сторону
+## курсора и чуть вверх (BALL_THROW_UP): по ровному улетает клеток на пятнадцать вместе с
+## отскоками. От пола отскакивает с долей скорости BALL_BOUNCE (от резины —
+## BALL_BOUNCE_RUBBER) и теряет часть хода (остаётся BALL_FLOOR_KEEP), от стен — BALL_WALL;
+## медленнее BALL_REST px/с уже не скачет, а катится и останавливается (BALL_ROLL px/с²).
+const BALL_THROW: float = 240.0
+const BALL_THROW_UP: float = 70.0
+const BALL_BOUNCE: float = 0.68
+const BALL_BOUNCE_RUBBER: float = 0.92
+const BALL_FLOOR_KEEP: float = 0.82
+const BALL_WALL: float = 0.7
+const BALL_REST: float = 60.0
+const BALL_ROLL: float = 230.0
+const BALL_MAX_SPEED: float = 500.0
+## Пинок на ходу: мячик берёт скорость котика с прибавкой BALL_DRIBBLE и подлетает. Удар
+## головой — BALL_HEADER px/с вверх. Взмах лапой — BALL_KICK px/с туда, куда смотрит прицел.
+## После касания тот же котик не трогает мячик BALL_TOUCH_CD секунд: иначе мячик лип бы к нему.
+const BALL_DRIBBLE: float = 1.25
+const BALL_HEADER: float = 255.0
+const BALL_KICK: float = 430.0
+const BALL_TOUCH_CD: float = 0.22
+## Взмах достаёт мячик, который ближе стольких px к курсору, а забрать его (E) можно ближе
+## BALL_PICK px.
+const BALL_KICK_AIM: float = 20.0
+const BALL_PICK: float = 30.0
+## «Набил N раз»: счёт называют с такого числа касаний в воздухе подряд.
+const BALL_JUGGLE_SAY: int = 3
+## Мячиков в мире не больше: самый давний превращается в предмет на земле.
+const BALL_MAX: int = 6
 ## Вещь, брошенная из рюкзака (InvOps.drop, docs/kids-controls.md): летит вперёд от героя
 ## примерно на шесть с половиной клеток — дальше радиуса притяжения (ItemEntity.MAGNET_DIST,
 ## 70 px), иначе она тут же вернулась бы в лапы. DROP_PICKUP_DELAY секунд её не подбирает

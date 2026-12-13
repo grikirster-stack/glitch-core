@@ -1,0 +1,354 @@
+class_name ToyBall
+extends Node2D
+## Мячик (docs/adr/0022-toy-ball.md, docs/rubber.md): резиновый, прыгучий — первая вещь в
+## игре, с которой просто играют.
+##
+##   * бросить — правой кнопкой мыши с мячиком в лапе (Player._throw_ball): летит по дуге,
+##     скачет от земли, стен и потолка, катится и останавливается;
+##   * пнуть — набежать на него; удар головой — подпрыгнуть под мячик; наступил сверху —
+##     мячик выскальзывает вбок; взмах лапой (kick) бьёт сильнее и туда, куда смотрит прицел;
+##   * набивать — касаться мячика, пока он в воздухе: упал — котику говорят счёт;
+##   * в воде и лаве мячик плавает; от резины скачет почти без потерь;
+##   * забрать — E рядом (take).
+##
+## Мячик — не предмет на земле: сам в лапы не летит, иначе его было бы не пнуть. В сохранение
+## он идёт предметом, который лежит там же (Save._items_state): загрузил мир — подобрал.
+##
+## Считает тот, кто считает мир (одиночная игра, хост): физику, касания и счёт. Клиент видит
+## марионетку по строкам Msg.MOBS — строка звёздочки с флагом «мячик».
+
+const GROUP: StringName = &"toy_ball"
+const RADIUS: float = 5.0
+const SIZE: Vector2 = Vector2(RADIUS * 2.0, RADIUS * 2.0)
+const GRAVITY: float = 900.0
+## В воде: выталкивает вверх и вязко тормозит.
+const BUOYANCY: float = 1500.0
+const WATER_DRAG: float = 3.2
+## Лежит и не шевелится дольше этого — засыпает: кадр физики ему больше не нужен.
+const SLEEP_AFTER: float = 1.0
+const C_RED: Color = Color("#F25C54")
+const C_BLUE: Color = Color("#3D7BE0")
+const C_WHITE: Color = Color("#FFF6E8")
+const C_OUT: Color = Color("#2A1E24")
+
+## Номера мячиков для сети.
+static var _next_id: int = 1
+
+var vel: Vector2 = Vector2.ZERO
+## Лежит или катится по полу (не в воздухе).
+var grounded: bool = false
+## Плавает: середина в воде или лаве.
+var afloat: bool = false
+## Сколько раз подряд мячика коснулись в воздухе (набивание) и кто коснулся последним.
+var juggles: int = 0
+var last_toucher: Node2D = null
+## Лучший счёт набивания этого мячика и сколько всего было касаний (сценарии).
+var best_juggle: int = 0
+var touches: int = 0
+var net_puppet: bool = false
+var net_id: int = 0
+var _spin: float = 0.0
+var _still: float = 0.0
+## Герой (id узла) → сколько секунд он ещё не трогает мячик.
+var _cd: Dictionary = {}
+
+
+## Мячик в точке at со скоростью v. В мир его ставит вызывающий (World.add_world_node).
+static func create(at: Vector2, v: Vector2) -> ToyBall:
+	var b: ToyBall = ToyBall.new()
+	b.position = at
+	b.vel = v
+	b.net_id = _next_id
+	_next_id = _next_id % 0xFFFF + 1
+	return b
+
+
+## Мячик из лап героя hero: из точки at в сторону dir. Бросивший первые мгновения его не
+## задевает — мячик успевает отлететь.
+static func thrown_by(hero: Node2D, at: Vector2, dir: Vector2) -> ToyBall:
+	var b: ToyBall = create(at, dir.normalized() * Balance.BALL_THROW + Vector2(0.0, -Balance.BALL_THROW_UP))
+	if hero != null and is_instance_valid(hero):
+		b._cd[hero.get_instance_id()] = 0.3
+	return b
+
+
+## Марионетка клиента: мячик номер id, которого считает хост.
+static func puppet(at: Vector2, id: int) -> ToyBall:
+	var b: ToyBall = ToyBall.new()
+	b.position = at
+	b.net_puppet = true
+	b.net_id = id
+	return b
+
+
+## Мячик, до которого от точки pos ближе reach px (ближайший), или null.
+static func near(tree: SceneTree, pos: Vector2, reach: float) -> ToyBall:
+	var best: ToyBall = null
+	var best_d: float = reach
+	for n in tree.get_nodes_in_group(GROUP):
+		var b: ToyBall = n as ToyBall
+		if b == null or b.is_queued_for_deletion():
+			continue
+		var d: float = b.global_position.distance_to(pos)
+		if d < best_d:
+			best_d = d
+			best = b
+	return best
+
+
+func _ready() -> void:
+	add_to_group(GROUP)
+	z_index = 6
+	if not net_puppet:
+		_keep_limit()
+
+
+## Мячиков стало больше Balance.BALL_MAX — самый давний ложится предметом: подберут, как
+## любую вещь. Считает тот, кто считает мир.
+func _keep_limit() -> void:
+	var live: Array = []
+	for n in get_tree().get_nodes_in_group(GROUP):
+		var b: ToyBall = n as ToyBall
+		if b != null and b != self and not b.net_puppet and not b.is_queued_for_deletion():
+			live.append(b)
+	while live.size() >= Balance.BALL_MAX:
+		(live.pop_front() as ToyBall).to_item()
+
+
+func _physics_process(delta: float) -> void:
+	if net_puppet:
+		_puppet_tick(delta)
+		return
+	for key in _cd.keys():
+		_cd[key] = float(_cd[key]) - delta
+		if float(_cd[key]) <= 0.0:
+			_cd.erase(key)
+	# Лежит и никто не рядом — спит: будит касание героя (проверка дешёвая, раз в кадр).
+	if _still >= SLEEP_AFTER:
+		_touch_heroes()
+		if _still >= SLEEP_AFTER:
+			if not _has_floor():
+				_wake()   # клетку под мячиком выкопали — падает
+			return
+	var here: int = World.get_tile_v(World.world_to_cell(global_position))
+	afloat = here == IDs.T.WATER or here == IDs.T.LAVA
+	if afloat:
+		vel.y += (GRAVITY - BUOYANCY) * delta
+		vel -= vel * minf(1.0, WATER_DRAG * delta)
+	else:
+		vel.y = minf(vel.y + GRAVITY * WorldPack.gravity() * delta, Balance.BALL_MAX_SPEED)
+	vel = vel.limit_length(Balance.BALL_MAX_SPEED)
+	var fell: float = vel.y
+	var res: Dictionary = World.move_body(global_position, vel * delta, SIZE)
+	global_position = res["position"]
+	if bool(res["hit_y"]):
+		if fell > 0.0:
+			_floor(fell)
+		else:
+			vel.y = -vel.y * Balance.BALL_WALL
+			_thud(absf(fell))
+	elif absf(vel.y) > 1.0:
+		grounded = false
+	if bool(res["hit_x"]):
+		var side: int = 1 if vel.x > 0.0 else -1
+		var bounce: float = Balance.BALL_BOUNCE_RUBBER if World.rubber_touch(global_position, SIZE, Vector2i(side, 0)) \
+				else Balance.BALL_WALL
+		_thud(absf(vel.x))
+		vel.x = -vel.x * bounce
+	if grounded:
+		vel.x = move_toward(vel.x, 0.0, Balance.BALL_ROLL * delta)
+	_spin += vel.x * delta / RADIUS
+	_touch_heroes()
+	_still = _still + delta if grounded and vel.length() < 2.0 else 0.0
+	queue_redraw()
+
+
+## Пол под мячиком: скорость падения fell px/с. Быстро — отскок, медленно — лёг и катится.
+func _floor(fell: float) -> void:
+	var bounce: float = Balance.BALL_BOUNCE_RUBBER if World.rubber_touch(global_position, SIZE, Vector2i(0, 1)) \
+			else Balance.BALL_BOUNCE
+	if fell * bounce < Balance.BALL_REST:
+		vel.y = 0.0
+		if not grounded:
+			_landed()
+		grounded = true
+		return
+	vel.y = -fell * bounce
+	vel.x *= Balance.BALL_FLOOR_KEEP
+	grounded = false
+	_thud(fell)
+	_landed()
+
+
+## Мячик коснулся пола: набивание кончилось — счёт называют тому, кто коснулся последним.
+func _landed() -> void:
+	var n: int = juggles
+	juggles = 0
+	if n < Balance.BALL_JUGGLE_SAY or last_toucher == null or not is_instance_valid(last_toucher):
+		return
+	if last_toucher.has_method("tell"):
+		last_toucher.tell(Tr.f("Набил мячик {n} {times} подряд!", {"n": n, "times": Tr.n(n, ["раз", "раза", "раз"])}),
+				Color(1.0, 0.86, 0.5))
+
+
+## Под мячиком есть на чём лежать.
+func _has_floor() -> bool:
+	return World.rect_solid(Rect2(global_position - SIZE * 0.5 + Vector2(0.0, 2.0), SIZE))
+
+
+func _wake() -> void:
+	_still = 0.0
+	grounded = false
+
+
+## Герои, чьих касаний мячик слушается: живые, на улице, не «сервер» и не в редакторе.
+func _heroes() -> Array:
+	var out: Array = []
+	for h in (Game.players if not Game.players.is_empty() else [Game.local_player]):
+		if h == null or not is_instance_valid(h) or bool(h.get("dead")) or bool(h.get("server_ghost")) \
+				or bool(h.get("editing")):
+			continue
+		if h.has_method("indoors") and h.indoors():
+			continue
+		out.append(h)
+	return out
+
+
+## Котик задел мячик телом: пинок на ходу, удар головой или «наступил».
+func _touch_heroes() -> void:
+	for h in _heroes():
+		var hero: Node2D = h
+		if _cd.has(hero.get_instance_id()):
+			continue
+		var box: Rect2 = Rect2(hero.global_position - Player.SIZE * 0.5, Player.SIZE).grow(RADIUS - 1.0)
+		if box.has_point(global_position):
+			_bump(hero)
+
+
+func _bump(hero: Node2D) -> void:
+	var hv: Vector2 = hero.get("vel")
+	var rel: Vector2 = global_position - hero.global_position
+	var side: float = signf(rel.x) if absf(rel.x) > 0.5 else float(int(hero.get("facing")))
+	var half: float = Player.SIZE.y * 0.5
+	var airborne: bool = not grounded and not afloat
+	if rel.y < -half + 4.0 and hv.y < 60.0:
+		# Мячик над головой: удар головой — вверх, и немного туда, куда идёт котик.
+		vel.y = -maxf(Balance.BALL_HEADER, Balance.BALL_HEADER - hv.y * 0.5)
+		vel.x = hv.x * 0.7 + side * 25.0
+	elif rel.y > half - 4.0 and hv.y > 40.0:
+		# Наступил сверху: мячик выскальзывает вбок.
+		vel.x = side * 170.0 + hv.x * 0.5
+		vel.y = -90.0
+	elif absf(hv.x) < 20.0:
+		# Котик стоит: мячик отскакивает от него, как от стенки, только мягче.
+		if absf(vel.x) < 30.0 and absf(vel.y) < 30.0:
+			return   # оба стоят — нечего считать касанием
+		vel.x = side * maxf(absf(vel.x) * 0.5, 40.0)
+	else:
+		# Набежал: мячик берёт скорость котика с прибавкой и подлетает.
+		vel.x = hv.x * Balance.BALL_DRIBBLE + signf(hv.x) * 35.0
+		vel.y = minf(vel.y, -(95.0 + absf(hv.x) * 0.35))
+	_touched(hero, airborne)
+	_sound("step", -9.0, 1.7)
+
+
+## Взмах лапой героя by: мячик летит в сторону dir (Player._kick_ball).
+func kick(by: Node2D, dir: Vector2) -> void:
+	if net_puppet:
+		return
+	var airborne: bool = not grounded and not afloat
+	var d: Vector2 = dir.normalized() if dir.length() > 0.01 else Vector2(float(int(by.get("facing"))), 0.0)
+	vel = d * Balance.BALL_KICK + Vector2(0.0, -110.0)
+	_touched(by, airborne)
+	_sound("hit", -9.0, 1.5)
+
+
+func _touched(hero: Node2D, airborne: bool) -> void:
+	_cd[hero.get_instance_id()] = Balance.BALL_TOUCH_CD
+	touches += 1
+	last_toucher = hero
+	if airborne:
+		juggles += 1
+		best_juggle = maxi(best_juggle, juggles)
+	_wake()
+
+
+## Забрать мячик в рюкзак героя hero (E рядом). false — рюкзак полон: мячик остаётся.
+func take(hero: Node) -> bool:
+	if net_puppet or is_queued_for_deletion() or hero == null:
+		return false
+	var inv: Inventory = hero.get("inv")
+	if inv == null or inv.add(IDs.I.BALL, 1) > 0:
+		return false
+	queue_free()
+	return true
+
+
+## Мячик становится предметом на земле (лишний мячик мира).
+func to_item() -> void:
+	if net_puppet or is_queued_for_deletion():
+		return
+	var e: ItemEntity = ItemEntity.drop(IDs.I.BALL, 1, global_position)
+	e.vel = Vector2.ZERO
+	queue_free()
+
+
+## Стук о пол или стену: чем быстрее, тем громче; совсем тихий удар молчит.
+func _thud(speed: float) -> void:
+	if speed < 90.0:
+		return
+	_sound("boing", lerpf(-22.0, -10.0, clampf(speed / 400.0, 0.0, 1.0)), 1.9)
+
+
+func _sound(id: String, volume: float, pitch: float) -> void:
+	Sfx.play_at(id, global_position, volume, pitch)
+	if Net.is_host():
+		NetPlayers.send_sound(global_position, id, volume, pitch)
+
+
+# ------------------------------------------------------------------ СЕТЬ
+
+## Строка Msg.MOBS: мячик идёт строкой звёздочки с флагом «мячик»; «воткнулась» у него значит
+## «лежит» — марионетке тогда не нужна тяжесть.
+func net_row() -> Dictionary:
+	return {"id": net_id, "pos": global_position, "vel": vel, "reflected": afloat, "stuck": grounded and vel.length() < 2.0,
+			"ball": true}
+
+
+func net_apply(row: Dictionary) -> void:
+	var to: Vector2 = row["pos"]
+	global_position = to if global_position.distance_to(to) > 48.0 else global_position.lerp(to, 0.6)
+	vel = row["vel"]
+	afloat = bool(row.get("reflected", false))
+	grounded = bool(row.get("stuck", false))
+	queue_redraw()
+
+
+## Марионетка между строками сети летит сама: тяжесть — как у хоста, столкновений нет
+## (следующая строка поправит).
+func _puppet_tick(delta: float) -> void:
+	if grounded or afloat:
+		return
+	vel.y = minf(vel.y + GRAVITY * WorldPack.gravity() * delta, Balance.BALL_MAX_SPEED)
+	global_position += vel * delta
+	_spin += vel.x * delta / RADIUS
+	queue_redraw()
+
+
+# ------------------------------------------------------------------ РИСУНОК
+
+## Мячик 10 × 10: красный, с белой полосой и синим боком; полоса крутится, когда он катится.
+func _draw() -> void:
+	draw_circle(Vector2.ZERO, RADIUS + 1.0, C_OUT)
+	draw_circle(Vector2.ZERO, RADIUS, C_RED)
+	var a: float = _spin
+	var across: Vector2 = Vector2(cos(a), sin(a))
+	var along: Vector2 = Vector2(-across.y, across.x)
+	# Синий бок — половина круга по одну сторону от полосы.
+	var arc: PackedVector2Array = PackedVector2Array()
+	for k in 9:
+		var t: float = a - PI * 0.5 + PI * float(k) / 8.0
+		arc.append(Vector2(cos(t), sin(t)) * RADIUS)
+	draw_colored_polygon(arc, C_BLUE)
+	draw_line(along * -RADIUS, along * RADIUS, C_WHITE, 2.0)
+	draw_rect(Rect2(-3.0, -4.0, 2.0, 2.0), Color(1.0, 1.0, 1.0, 0.85))

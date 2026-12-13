@@ -29,8 +29,9 @@ const GOODS: Dictionary = {
 	"crates": [[IDs.I.WHEAT, 3, 2]],
 	# Рыбная лавка: всё для рыбалки.
 	"counter_fish": [[IDs.I.WORK_ROD, 1, 4], [IDs.I.BUCKET, 1, 4], [IDs.I.RAIN_BARREL, 1, 6]],
-	# Лавка игрушек.
-	"counter_toys": [[IDs.I.FIREWORK, 2, 2], [IDs.I.PIANO, 1, 4], [IDs.I.GARLAND, 1, 4], [IDs.I.MUSH_CAP, 2, 2]],
+	# Лавка игрушек. Мячик (ADR-022) — тот самый, что лежит на её прилавке.
+	"counter_toys": [[IDs.I.FIREWORK, 2, 2], [IDs.I.PIANO, 1, 4], [IDs.I.GARLAND, 1, 4], [IDs.I.MUSH_CAP, 2, 2],
+			[IDs.I.BALL, 1, 3]],
 	# Пекарня: пирог дороже, чем испечь самому, и больше чем вдвое дороже, чем дают за него
 	# покупатели у прилавка игрока (до двух рыбок с полной серией).
 	"counter_pie": [[IDs.I.PIE, 1, 5]],
