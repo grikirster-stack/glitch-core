@@ -2969,11 +2969,15 @@ func _slash_at(mouse: Vector2) -> bool:
 	if foe == null:
 		# С лакомством в лапе червя не бьют — его угощают (E): промах мышью не отнимет сердечко.
 		var treat: bool = WormPets.is_bait(inv.selected_stack().id)
+		# Мячик у лап спокойного Мура (ADR-022, § 9): взмах бьёт по мячику, а не обижает Мура.
+		var ball_first: bool = _ball_aimed(mouse) != null
 		for group in ["ninja", "worm", "giant_cat"]:
 			if treat and group == "worm":
 				continue
 			for m in get_tree().get_nodes_in_group(group):
 				if bool(m.get("net_puppet")) and (int(m.get("flags")) & CatMob.F_FREED) != 0:
+					continue
+				if ball_first and group == "giant_cat" and (int(m.get("flags")) & CatMob.F_ANGRY) == 0:
 					continue
 				if m.hit_test(mouse, 16.0, net_role == NetRole.PROXY):
 					foe = m

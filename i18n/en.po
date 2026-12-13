@@ -1449,6 +1449,22 @@ msgstr "A cable car has been built in the city: the gondola runs above the rooft
 msgid "Город котиков вырос: кварталы стоят у самой площадки котолёта, а на ратуше идут часы."
 msgstr "Cat City has grown: its blocks now stand right by the catcopter pad, and the town hall clock is ticking."
 
+#: scripts/entities/ball_chaser.gd
+msgid "Давай ещё!"
+msgstr "One more!"
+
+#: scripts/entities/ball_chaser.gd
+msgid "Держи мячик!"
+msgstr "Here comes the ball!"
+
+#: scripts/entities/ball_chaser.gd
+msgid "Лови!"
+msgstr "Catch!"
+
+#: scripts/entities/ball_chaser.gd
+msgid "Пас!"
+msgstr "Pass!"
+
 #: scripts/entities/bird.gd
 msgid "С птицы упали элитры!"
 msgstr "Elytra fell off the bird!"
@@ -1484,6 +1500,10 @@ msgstr "Mind the cobbles — they are slippery after rain."
 #: scripts/entities/city_cat.gd
 msgid "Привет! Загляни в Мурград, это старый город."
 msgstr "Hi! Drop by Murgrad, it is the old town."
+
+#: scripts/entities/giant_cat.gd
+msgid "Большой Мур отбил мячик лапой: он играет с тобой в пас!"
+msgstr "Big Mur batted the ball with his paw: he is playing catch with you!"
 
 #: scripts/entities/giant_cat.gd
 msgid "Большой Мур шипит на тени: рядом с ним они не подойдут."
@@ -1950,6 +1970,10 @@ msgstr "The lens is set into the lighthouse."
 #: scripts/machines/siren.gd
 msgid "Сирене нужен луч."
 msgstr "The siren needs a beam."
+
+#: scripts/machines/toy_goal.gd
+msgid "Большой Мур"
+msgstr "Big Mur"
 
 #: scripts/machines/toy_goal.gd
 msgid "Ворота · забито {n} · [E] — обнулить счёт"

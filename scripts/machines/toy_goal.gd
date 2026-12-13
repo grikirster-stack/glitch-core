@@ -178,7 +178,10 @@ func _celebrate() -> void:
 func _tell_goal(by: Node2D) -> void:
 	var who: String = ""
 	if by != null and is_instance_valid(by):
-		who = String(by.get("nick")) if by.get("nick") != null else ""
+		if by is GiantCat:
+			who = Tr.s("Большой Мур")   # отбил мячик лапой — и в ворота (ADR-022, § 9)
+		else:
+			who = String(by.get("nick")) if by.get("nick") != null else ""
 	var line: String = Tr.f("Гол! Забил {who}. В этих воротах уже {n}.", {"who": who, "n": score}) if who != "" \
 			else Tr.f("Гол! В этих воротах уже {n}.", {"n": score})
 	var heroes: Array = Game.players if not Game.players.is_empty() else [Game.local_player]

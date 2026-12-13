@@ -5,6 +5,8 @@ extends Node2D
 ## головой — имя и метка задания («!» есть задание, «?» хватит, чтобы сдать,
 ## «…» часть принесена). Разговор — E у жителя (Player, цель ET_CAT): реплика
 ## висит облачком над головой. Задания и их состояние — Village и Game.village.
+##
+## Мячик на его улице (ADR-022, § 9) — житель подбегает и пинает его к герою: BallChaser.
 
 ## Насколько далеко житель отходит от своего места, px.
 const WANDER: float = 22.0
@@ -30,6 +32,8 @@ var marker: String = ""
 var near: bool = false
 var show_name: bool = false
 var _at_home_inside: bool = false
+## Игра с мячиком (ADR-022, § 9): подбежать к мячику у своего места и отдать пас герою.
+var chaser: BallChaser = BallChaser.new()
 
 var _target_x: float = 0.0
 var _idle_t: float = 0.0
@@ -47,6 +51,9 @@ static func create(i: int, at: Vector2) -> VillageCat:
 	c._target_x = at.x
 	c._rng.seed = 7919 * (i + 1)
 	c.breath = float(i) * 1.7
+	# Ступни — на 11 px ниже середины тела: at стоит на полу своей клетки.
+	c.chaser.setup(at.x, at.x - Balance.NPC_BALL_ZONE, at.x + Balance.NPC_BALL_ZONE, at.x - WANDER, at.x + WANDER,
+			at.y + 11.0, &"village_cat")
 	return c
 
 
@@ -74,7 +81,11 @@ func _process(delta: float) -> void:
 		_target_x = home.x
 	near = hp.is_finite() and hp.distance_to(global_position) < NOTICE
 	show_name = near and hp.distance_to(global_position) < NAME_DIST and _nearest_to(hp)
-	if near or _at_home_inside:
+	if _at_home_inside:
+		chaser.drop()
+	if not _at_home_inside and chaser.tick(self, delta):
+		pass   # бежит к мячику или бьёт по нему: на героя не оглядывается
+	elif near or _at_home_inside:
 		# Герой рядом — стоим и смотрим на него.
 		facing = 1 if hp.x >= global_position.x else -1
 		walk_anim = 0.0
@@ -123,9 +134,15 @@ func say(text: String) -> void:
 
 
 func _draw() -> void:
+	# Взмах по мячику: лапа вперёд и подскок на два пикселя.
+	var swing: bool = chaser.swinging()
 	var lay: Dictionary = Avatar.layout(look, facing, walk_anim, breath, 1.0 if walk_anim > 0.0 else 0.0,
-			false, false)
+			false, swing)
+	if swing:
+		draw_set_transform(Vector2(0.0, -2.0))
 	Avatar.draw(self, lay, look, {"breath": breath, "outfit": BiomeStyle.outfit(World.biome)})
+	if swing:
+		draw_set_transform(Vector2.ZERO)
 	var font: Font = ThemeDB.fallback_font
 	var top: float = -26.0
 	if show_name:
