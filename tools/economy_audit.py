@@ -297,7 +297,11 @@ def main():
     w(f"| котик-ниндзя | {m['ninja']['hp']:.0f} | {math.ceil(m['ninja']['hp'] / sw)} | {m['ninja']['dmg']:.0f} | {math.ceil(100 / m['ninja']['dmg'])} | {m['ninja']['fish']} рыбки |")
     wp = m["worm"]["hp"] * (1.0 + m["worm"].get("party", 0.0))   # вдвоём крепче (WORM_PARTY_HP)
     w(f"| Большой червь (вдвоём — {wp:.0f}, {math.ceil(wp / sw)} ударов) | {m['worm']['hp']:.0f} | {math.ceil(m['worm']['hp'] / sw)} | {m['worm']['dmg']:.0f} | {math.ceil(100 / m['worm']['dmg'])} | {m['worm']['fish']} рыбки |")
-    w(f"| ночная птица | {m['bird']['hp']:.0f} | {math.ceil(m['bird']['hp'] / sw)} | — | — | {m['bird']['fish']} рыбки, элитры {m['bird']['elytra'] * 100:.0f}% |")
+    # Перо ночной птицы (ADR-025): с каждой сбитой птицы; взмахнул — летаешь птичкой.
+    feather = ""
+    if m["bird"].get("feathers", 0):
+        feather = f"перо ({m['bird']['feather_s']:.0f} с полёта птичкой), "
+    w(f"| ночная птица | {m['bird']['hp']:.0f} | {math.ceil(m['bird']['hp'] / sw)} | — | — | {m['bird']['fish']} рыбки, {feather}элитры {m['bird']['elytra'] * 100:.0f}% |")
     w(f"| Большой Мур (обиженный) | — | — | {m['giant']['dmg']:.0f} | {math.ceil(100 / m['giant']['dmg'])} | погладить: +{m['giant']['heal']:.0f} здоровья |")
     w("")
     # --- 6. Лишнее

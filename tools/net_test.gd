@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 105
-const SCHEMA_HASH: String = "c75ef55db1545bc48a1fec43b6864d48"
+const SCHEMA_PROTO: int = 106
+const SCHEMA_HASH: String = "591ad8816e303f2a168eadedf1b58056"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -298,7 +298,8 @@ func _codec() -> bool:
 
 	# Состояние 20 Гц
 	var pl: Dictionary = {"slot": 3, "pos": Vector2(10239.75, 0.25), "vel": Vector2(248, -520),
-			"flags": NetCodec.PF_FACING_LEFT | NetCodec.PF_DEAD | NetCodec.PF_ROLLCALL, "hp": 1.0, "mine_cell": 115199,
+			"flags": NetCodec.PF_FACING_LEFT | NetCodec.PF_DEAD | NetCodec.PF_ROLLCALL | NetCodec.PF_BIRD, "hp": 1.0,
+			"mine_cell": 115199,
 			"mine": 0.0, "held": 255, "anim": 1.0, "noise": 255.0,
 			"flags2": NetCodec.PF2_GLIDE | NetCodec.PF2_ELYTRA | (3 << NetCodec.PF2_PICK_SHIFT)}   # кристальная кирка-коготь
 	var ph: Dictionary = {"id": 65535, "pos": Vector2(0.0, 2880.0), "vel": Vector2(-2048.0, 2032.0),
@@ -373,6 +374,17 @@ func _codec() -> bool:
 	plain.erase("spare")
 	ok("OWN хоста прежней версии: байт подарков — ноль, подарков нет",
 			NetCodec.encode_own(plain)[2] == 0 and int(NetCodec.decode_own(NetCodec.encode_own(plain))["spare"]) == 0)
+	# Перо ночной птицы (ADR-025): «птичка» — бит 0 флагов OWN и бит 2 флагов игрока в STATE.
+	var bird_own: Dictionary = own.duplicate()
+	bird_own["flags"] = int(own["flags"]) | NetCodec.OF_BIRD
+	var other_own: int = NetCodec.OF_DEAD | NetCodec.OF_STUN | NetCodec.OF_INVULN | NetCodec.OF_CORRECTION \
+			| NetCodec.OF_SLEEP | (3 << NetCodec.OF_EPOCH_SHIFT)
+	ok("OWN: «ты птичка» — бит 0 флагов, туда-обратно, остальные флаги не задевает",
+			NetCodec.decode_own(NetCodec.encode_own(bird_own)) == bird_own and (NetCodec.OF_BIRD & other_own) == 0)
+	var other_state: int = NetCodec.PF_FACING_LEFT | NetCodec.PF_ON_GROUND | NetCodec.PF_DEAD | NetCodec.PF_SPRINT \
+			| NetCodec.PF_STUN | NetCodec.PF_HIT | NetCodec.PF_ROLLCALL
+	ok("STATE: «птичка» — свободный бит флагов игрока, с остальными не пересекается",
+			NetCodec.PF_BIRD < 256 and (NetCodec.PF_BIRD & other_state) == 0 and (NetCodec.PF_BIRD | other_state) == 255)
 	var own2: Dictionary = own.duplicate()
 	own2["correction"] = Vector2(10240, 2880)
 	var ob2: PackedByteArray = NetCodec.encode_own(own2)

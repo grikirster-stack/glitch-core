@@ -135,6 +135,11 @@ const TOUCH_NINJA: String = "Тап, когда летит звёздочка"
 ## Звёздочка ниндзя в лапе (подобрал ту, что воткнулась): её бросают сами.
 const HINT_THROW: String = "ПКМ — бросить звёздочку: в ниндзя, тень или птицу"
 const TOUCH_THROW: String = "Тапни в сторону врага — бросить звёздочку"
+## Перо ночной птицы в лапе (ADR-025): взмах — и герой птичка. Клетка под курсором ни при чём.
+const HINT_FEATHER: String = "ПКМ — взмахнуть пером: полетишь птичкой"   # i18n: таблица
+const TOUCH_FEATHER: String = "Тапни — взмахнуть пером: полетишь птичкой"   # i18n: таблица
+## Герой — птичка: сколько секунд ещё лететь. Одна строка и клавиатуре, и телефону.
+const HINT_BIRD: String = "Ты птичка — лети! Ещё %d с"   # i18n: таблица
 ## Ближе этого котик-ниндзя «рядом», px: чуть дальше, чем он держится от героя.
 const NINJA_HINT_REACH: float = 260.0
 ## Плашка «Забрать» на телефоне — кнопка: место под значок слева от подписи, px.
@@ -1024,6 +1029,9 @@ func _hint_for(_pos: Vector2) -> String:
 	_liana_key = _liana_key_rect()
 	if player.sleeping:
 		return ""   # спит: посередине экрана своя надпись (_draw_sleep_overlay)
+	# Птичка (перо ночной птицы, ADR-025): E, двери и вещи молчат — плашка считает секунды.
+	if player.is_bird():
+		return tr(HINT_BIRD) % ceili(player.bird_t)
 	# В гостях — своя карта домика: дверь, вещи, лесенка, хозяин.
 	if player.house != null and is_instance_valid(player.house) and player.house.interior != null:
 		var ih: String = player.house.interior.hint_at(player.global_position)
@@ -1395,6 +1403,9 @@ func _place_hint() -> String:
 	# Звёздочка ниндзя в лапе: бросают в сторону курсора, досягаемость ни при чём.
 	if not st.is_empty() and DB.item_place(st.id).begins_with("throw:"):
 		return HINT_THROW
+	# Перо ночной птицы в лапе: взмахивают где угодно.
+	if not st.is_empty() and DB.item_place(st.id).begins_with("wave:"):
+		return tr(TOUCH_FEATHER) if UI.touch_on else tr(HINT_FEATHER)
 	# Горнолыжный курорт (docs/ski.md): санки, лыжи, доска в руке; шейпер — по снегу.
 	if not st.is_empty() and st.id == IDs.I.CABLE:
 		return HINT_CABLE

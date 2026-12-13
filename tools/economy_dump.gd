@@ -100,7 +100,8 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 		"giant": {"dmg": Balance.GIANT_PAW_DMG, "gap": Balance.GIANT_PAW_GAP, "heal": Balance.GIANT_PET_HEAL},
 		"worm": {"hp": Balance.WORM_HP, "party": Balance.WORM_PARTY_HP, "dmg": Balance.WORM_BITE, "gap": Balance.WORM_BITE_GAP, "fish": Balance.WORM_FISH,
 				"depth": Balance.WORM_DEPTH},
-		"bird": {"hp": Balance.BIRD_HP, "elytra": Balance.BIRD_DROP_ELYTRA, "night_chance": Balance.BIRD_NIGHT_CHANCE, "fish": Game.FISH_BIRD},
+		"bird": {"hp": Balance.BIRD_HP, "elytra": Balance.BIRD_DROP_ELYTRA, "night_chance": Balance.BIRD_NIGHT_CHANCE, "fish": Game.FISH_BIRD,
+				"feathers": Balance.BIRD_FEATHERS, "feather_s": Balance.FEATHER_TIME},   # перо ночной птицы (ADR-025)
 		"hero": {"hp": 100.0, "swing": 38.0, "fall_safe": Balance.FALL_SAFE_TILES, "fall_per_tile": Balance.FALL_DMG_PER_TILE},
 		"drops": {"shade_coal": Balance.SHADE_DROP_COAL, "swarm_copper": Balance.SWARM_DROP_COPPER,
 				"burrower_iron": Balance.BURROWER_DROP_IRON}}

@@ -2053,7 +2053,7 @@ func spawn_bird_flock(seed: int = -1) -> Array:
 		World.add_world_node(b)
 		b.global_position = pos
 		out.append(b)
-	notify("Прилетели ночные птицы. Сбей одну — вдруг выпадут элитры!", Color(0.85, 0.78, 1.0))
+	notify(tr("Прилетели ночные птицы. Сбей одну — упадёт перо, а то и элитры!"), Color(0.85, 0.78, 1.0))
 	return out
 
 

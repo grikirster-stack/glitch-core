@@ -660,6 +660,9 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.BALL, "Мячик", Color("#F25C54"), "ball", 10, "throw:ball")   # i18n: таблица
 	# Ворота (ADR-022, этап 2): постройка в три клетки высотой; мячик влетел спереди — гол.
 	_add_item_def(IDs.I.GOAL, "Ворота", Color("#F2F6FB"), "goal", 10, "machine:Goal")   # i18n: таблица
+	# Перо ночной птицы (ADR-025): падает со сбитой птицы. Место "wave:" — ПКМ взмахивает им
+	# где угодно, клетка ни при чём: герой на двадцать секунд становится птицей этого края.
+	_add_item_def(IDs.I.FEATHER, "Перо ночной птицы", Color(0.86, 0.84, 0.96), "feather", 30, "wave:bird")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -4204,6 +4207,34 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			_px(img, 10, 3, c.darkened(0.2))
 			for p in [Vector2i(7, 8), Vector2i(8, 8), Vector2i(7, 9), Vector2i(8, 10), Vector2i(7, 11)]:
 				_px(img, p.x, p.y, Color("#E8C24A"))
+		"feather":
+			# Перо ночной птицы: стержень наискось от очина слева внизу к кончику справа
+			# вверху, опахало шире к середине; кончик светится, как кончики крыльев птицы.
+			var quill: Vector2 = Vector2(2.5, 13.5)
+			var axis: Vector2 = Vector2(13.0, 2.5) - quill
+			var along: Vector2 = axis.normalized()
+			for y in range(TILE_SIZE):
+				for x in range(TILE_SIZE):
+					var rel: Vector2 = Vector2(float(x) + 0.5, float(y) + 0.5) - quill
+					var t: float = rel.dot(along) / axis.length()
+					if t < 0.0 or t > 1.0:
+						continue
+					var side: float = rel.cross(along)
+					# Очин голый: первая пятая — только стержень.
+					var vane: float = 0.0 if t < 0.2 else 3.4 * sin(clampf((t - 0.2) / 0.8, 0.0, 1.0) * PI * 0.82 + 0.25)
+					if absf(side) > maxf(vane, 0.6):
+						continue
+					var fc: Color = c
+					if absf(side) <= 0.6:
+						fc = Color.WHITE if t >= 0.2 else c.darkened(0.25)
+					elif t > 0.7:
+						fc = Color(0.55, 0.95, 0.92)
+					elif side > 0.0:
+						fc = c.darkened(0.16)
+					# Зазубрины опахала: через равные промежутки бородки расходятся.
+					if absf(side) > 1.4 and int(t * 12.0) % 4 == 3:
+						fc = fc.darkened(0.3)
+					_px(img, x, y, fc)
 		"egg":
 			# Яйцо пыхтунов: кремовое, острым концом вверх, в коричневую крапинку.
 			for y in range(3, 14):
