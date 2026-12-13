@@ -17,6 +17,9 @@ extends Node
 ## статистика) ждёт по uid в Net.parked; тот же uid вернулся — получает своё. Новый uid —
 ## стартовый набор один раз (решение #99): у вернувшегося набор, выданный NetPlayers при
 ## входе, затирается его инвентарём. Отключение не наказывается: хотбар не падает.
+## Вселенная (Universe, #779): герой один на все биомы. Улетевшего мир не паркует — о нём
+## остаётся запись без рюкзака (_park_flown), а вошедшего напрямую, пока его герой в другом
+## биоме, хост отправляет следом (_transit) и героя ему здесь не даёт.
 ##
 ## Сохранение (D13, § 4.9): только хост, автосохранение на каждом рассвете в слот
 ## Save.net_auto_slot(имя игры); формат и загрузка — scripts/core/save.gd.
@@ -46,6 +49,13 @@ var _away_due: Dictionary = {}
 ## Столько секунд после входа хост ждёт с карточкой; столько клиент пробует её показать.
 const AWAY_DELAY: float = 1.5
 const AWAY_SHOW_SEC: float = 12.0
+## Хост вселенной: кого и через сколько секунд отправить в биом, где живёт его герой ({герой:
+## [секунд, биом]}; Universe.elsewhere, #779). Не сразу: мир вошедшего ещё собирается. И
+## повторяем, пока клиент не ушёл: первый кадр мог прийти раньше, чем он был готов его принять
+## (клиент, который уже в пути, повтор не слушает — Voyage._on_travel).
+var _transit: Dictionary = {}
+const TRANSIT_DELAY: float = 0.6
+const TRANSIT_AGAIN: float = 1.5
 
 var _active: bool = false
 var _a_prev: bool = false
@@ -111,6 +121,17 @@ func _on_joined(p) -> void:
 	# хозяйство уже общее, — потом отметка «его видели».
 	if NetLapse.active() and not bool(p.server_ghost):
 		NetLapse.sweep_before(p.net_uid)
+	# Вселенная (#779): герой этого игрока живёт в другом биоме, а вошёл игрок сюда напрямую.
+	# Своего героя этот мир ему не даёт — ни рюкзака из прежней записи, ни стартового набора —
+	# и отправляет клиента следом (_transit_send). Запись о нём в парковке остаётся как была.
+	var far: String = Universe.elsewhere(p.net_uid)
+	if far != "":
+		for i in p.inv.slots.size():
+			p.inv.slots[i] = ItemStack.new()
+		p.inv.changed.emit()
+		_transit[p] = [TRANSIT_DELAY, far]
+		print("ВСЕЛЕННАЯ: «%s» входит напрямую, а герой живёт в биоме «%s» — отправляю следом" % [p.nick, Biomes.name_of(far)])
+		return
 	if Net.parked.has(p.net_uid):
 		var entry: Dictionary = Net.parked[p.net_uid]
 		restore_hero(p, entry)
@@ -130,6 +151,8 @@ func _on_left(p) -> void:
 		return
 	due.erase(p)
 	_away_due.erase(p)
+	var guest: bool = _transit.has(p)   # вошёл напрямую и ждал отправки следом (#779)
+	_transit.erase(p)
 	if p.net_uid != 0:
 		if NetLapse.active() and not bool(p.server_ghost):
 			NetLapse.touch(p.net_uid)   # срок хозяина идёт с этой минуты (этап С2)
@@ -137,7 +160,12 @@ func _on_left(p) -> void:
 		# Вышел, сидя в кабине котолёта (или улетел рейсом в соседний мир): место героя — у дверцы.
 		if Game.voyage != null:
 			Game.voyage.park_at_door(p, entry)
-		if untouched(entry):
+		var far: String = Universe.elsewhere(p.net_uid)
+		if far != "":
+			if guest:
+				_spill_guest(p)
+			_park_flown(p, entry, far)
+		elif untouched(entry):
 			# Зашёл и вышел, ничего не сделав: хранить нечего — вернётся таким же новичком.
 			print("СЕТЬ: %s вышел, ничего не сделав, — героя не храним" % p.nick)
 		else:
@@ -148,6 +176,49 @@ func _on_left(p) -> void:
 			Net.parked[p.net_uid] = entry
 	if watching == p:
 		watching = null
+
+
+## Вселенная (#779): герой p улетел в биом far — или игрок зашёл сюда напрямую, пока его герой
+## там. Копию рюкзака мир не хранит: в парковке остаётся запись без вещей и места
+## (Universe.stub) с отметкой ухода — по ней вернувшемуся скажут, что наработало его здешнее
+## хозяйство. У зашедшего напрямую запись уже есть: обновляем только «где он».
+func _park_flown(p: Player, entry: Dictionary, far: String) -> void:
+	var prev = Net.parked.get(p.net_uid)
+	if prev is Dictionary and (prev as Dictionary).has("flown"):
+		(prev as Dictionary)["flown"] = far
+		return
+	var mark: Dictionary = NetAway.mark(p.net_uid)
+	if not mark.is_empty():
+		entry["away"] = mark
+	Net.parked[p.net_uid] = Universe.stub(entry, far)
+	print("ВСЕЛЕННАЯ: герой «%s» улетел в «%s» — рюкзак с ним, здесь остаётся запись без вещей" % [p.nick, Biomes.name_of(far)])
+
+
+## Вошедший напрямую что-то подобрал, пока ждал отправки следом: рюкзака у него в этом мире
+## нет — подобранное остаётся здесь, на земле, где он стоял.
+func _spill_guest(p: Player) -> void:
+	var held: Array = [p.inv.hand]
+	held.append_array(p.inv.slots)
+	for s in held:
+		if s != null and not (s as ItemStack).is_empty():
+			ItemEntity.drop((s as ItemStack).id, (s as ItemStack).count, p.global_position)
+
+
+## Хост вселенной: отправить следом тех, кто вошёл напрямую, пока их герой в другом биоме.
+func _transit_send(delta: float) -> void:
+	if _transit.is_empty():
+		return
+	for p in _transit.keys():
+		if not is_instance_valid(p) or not Net.peers.has(int(p.peer_id)):
+			_transit.erase(p)
+			continue
+		var rec: Array = _transit[p]
+		rec[0] = float(rec[0]) - delta
+		if float(rec[0]) > 0.0:
+			continue
+		rec[0] = TRANSIT_AGAIN
+		if Game.voyage != null:
+			Game.voyage.send_after(p, String(rec[1]))
 
 
 ## Дальше этого от места появления герой уже «ходил», px (две клетки).
@@ -286,6 +357,7 @@ func _process(delta: float) -> void:
 	_away_show(delta)
 	if Net.is_host():
 		_away_tell(delta)
+		_transit_send(delta)
 	if not Net.is_host() or Game.state != Game.State.PLAYING:
 		return
 	if wipe_left >= 0.0:

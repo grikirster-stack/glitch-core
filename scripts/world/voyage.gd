@@ -164,7 +164,9 @@ var _link_arrived: bool = false
 var _arrive: Dictionary = {}
 ## Клиент: про «рюкзак тут свой» уже сказано (один раз за запуск игры).
 var _bag_note_said: bool = false
-## Клиент: перелёт во вселенной — переподключение к серверу биома {ip, port, tries, t}.
+## Клиент: перелёт во вселенной — переподключение к серверу биома {ip, port, tries, t, to,
+## after}: to — биом, куда летим (экран полёта называет его, пока мир ещё прежний); after —
+## не рейс, а дорога следом за героем, который живёт в том биоме.
 var _hop: Dictionary = {}
 ## Хост: кто улетел рейсом в другой процесс (вселенная, созвездие) — пир → [где была дверца,
 ## когда улетел (мс)]. Его герой этого мира паркуется у дверцы (park_at_door); запись живёт
@@ -1097,13 +1099,23 @@ func sees_flight() -> bool:
 
 ## Строка экрана полёта (FlightFx): куда летим, а на посадке — что садимся.
 func flight_line(t: float) -> String:
+	# Вселенная: клиент в пути к серверу биома. Мир у него ещё прежний, а летит он уже туда.
+	var dest: String = String(_hop.get("to", ""))
+	# Не рейс, а дорога следом за героем (#779): игрок вошёл в мир напрямую, а его котик живёт в
+	# другом биоме. Строка одна на весь путь — она и объясняет, почему вместо мира звёзды.
+	if Biomes.is_known(dest) and bool(_hop.get("after", false)):
+		return Tr.s("Твой котик в мире «%s» — летим к нему…") % Biomes.name_of(dest)
 	if _await_snapshot and t >= FLIGHT_TIME:
 		return "Садимся…"
 	if planet_locked():
 		return "Облетаем «%s»…" % Biomes.name_of(biome) if t < SWAP_AT else "Возвращаемся домой…"
 	if _link_title != "":
 		return "Летим в мир «%s»…" % _link_title
-	return "Летим в «%s»…" % Biomes.name_of(biome if t >= SWAP_AT else target_biome())
+	# Рейс: в пути к серверу биома называем его — раньше экран эти секунды называл биом отлёта
+	# (мир клиента меняется позже, уже на том сервере).
+	if not Biomes.is_known(dest):
+		dest = biome if t >= SWAP_AT else target_biome()
+	return "Летим в «%s»…" % Biomes.name_of(dest)
 
 
 ## Клиент прилетел в соседний мир созвездия: что это за мир. У своего мира сервера — первая
@@ -1673,6 +1685,8 @@ func _hop_aboard(to: String) -> void:
 			_door_riders[id] = [rocket.door_pos() + Vector2(0.0, 4.0), Time.get_ticks_msec()]
 		if int(p.net_uid) != 0:
 			Universe.write_hero(int(p.net_uid), Save.hero_entry(p), to)
+			# Герой теперь живёт там: этот мир его копию не хранит (NetCoop._on_left, #779).
+			Universe.set_place(int(p.net_uid), to)
 		Net.send(NetCodec.Msg.TRAVEL, NetCodec.encode_travel(sd, to, Universe.port_of(to)), id)
 		n += 1
 	print("ВСЕЛЕННАЯ: котолёт унёс %d в «%s» (порт %d)" % [n, Biomes.name_of(to), Universe.port_of(to)])
@@ -1682,6 +1696,18 @@ func _hop_aboard(to: String) -> void:
 	fuel = 0.0
 	fueling = false
 	_sync_rocket_node()
+
+
+## Сервер вселенной: герой игрока p живёт в биоме to, а вошёл игрок сюда напрямую («Найти
+## игру», «По IP»). Отправить клиента следом — тем же кадром TRAVEL с портом, что и рейс.
+## Процесс биома спит — будим его (дом вселенной не спит: его поднимает хозяин сервера).
+## Кадр можно слать повторно: клиент, который уже в пути, его не слушает (_on_travel).
+func send_after(p, to: String) -> void:
+	if p == null or not is_instance_valid(p) or to == "" or int(p.peer_id) <= 1:
+		return
+	Universe.ensure_running(to, home_seed, String(Net.session.get("session_name", "")))
+	Net.send(NetCodec.Msg.TRAVEL, NetCodec.encode_travel(Biomes.world_seed(home_seed, to), to, Universe.port_of(to),
+			[], "", true), int(p.peer_id))
 
 
 ## Сервер биома: прилетели первые — котолёт садится у лагеря (бак пуст, трюм пуст).
@@ -1793,11 +1819,16 @@ func _start_link_hop(d: Dictionary) -> void:
 	print("КОТОЛЁТ (клиент): рейс в мир «%s», адресов %d" % [_link_title, list.size()])
 
 
-## Клиент: переподключиться к серверу биома на том же адресе.
-func _start_hop(port: int) -> void:
-	_hop = {"ip": String(Net.session.get("host_ip", "127.0.0.1")), "port": port, "tries": 0, "t": 0.6}
+## Клиент: переподключиться к серверу биома to на том же адресе. after — это не рейс: сервер
+## отправляет следом за героем, который живёт в том биоме (#779).
+func _start_hop(port: int, to: String = "", after: bool = false) -> void:
+	_hop = {"ip": String(Net.session.get("host_ip", "127.0.0.1")), "port": port, "tries": 0, "t": 0.6, "to": to,
+			"after": after}
 	_begin_hop()
-	print("КОТОЛЁТ (клиент): перелёт на порт %d" % port)
+	if after:
+		print("КОТОЛЁТ (клиент): следом за героем — на порт %d" % port)
+	else:
+		print("КОТОЛЁТ (клиент): перелёт на порт %d" % port)
 
 
 func _begin_hop() -> void:
@@ -2062,7 +2093,9 @@ func _on_travel(sender: int, payload: PackedByteArray) -> void:
 		_start_link_hop(d)   # созвездие: мир соседней службы, адреса — в кадре
 		return
 	if int(d.get("port", 0)) > 0:
-		_start_hop(int(d["port"]))
+		# Уже в пути — кадр повторный: вошедшему напрямую сервер шлёт его, пока тот не ушёл (#779).
+		if _hop.is_empty():
+			_start_hop(int(d["port"]), String(d["biome"]), bool(d.get("after", false)))
 		return
 	var to: String = String(d["biome"])
 	var sd: int = int(d["seed"])

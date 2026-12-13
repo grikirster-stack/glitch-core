@@ -3817,6 +3817,10 @@ msgstr "Your backpack here is separate: each world has its own items. Your fish,
 msgid "Соседний мир не ответил — котолёт вернулся."
 msgstr "The neighboring world did not answer — the catcopter came back."
 
+#: scripts/world/voyage.gd
+msgid "Твой котик в мире «%s» — летим к нему…"
+msgstr "Your kitty is in the world “%s” — flying there…"
+
 #: scripts/world/workers.gd
 msgid "работник"
 msgid_plural "работников"
