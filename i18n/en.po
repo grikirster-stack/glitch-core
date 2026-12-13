@@ -949,8 +949,16 @@ msgid "апреля"
 msgstr "April"
 
 #: scripts/core/daily_world.gd
+msgid "выполни задание жителя Мурграда"
+msgstr "complete a task for a Murgrad villager"
+
+#: scripts/core/daily_world.gd
 msgid "декабря"
 msgstr "December"
+
+#: scripts/core/daily_world.gd
+msgid "добудь десять кусков руды"
+msgstr "mine ten pieces of ore"
 
 #: scripts/core/daily_world.gd
 msgid "июля"
@@ -969,6 +977,10 @@ msgid "мая"
 msgstr "May"
 
 #: scripts/core/daily_world.gd
+msgid "найди Большого Мура и погладь его"
+msgstr "find Big Mur and pet him"
+
+#: scripts/core/daily_world.gd
 msgid "ноября"
 msgstr "November"
 
@@ -977,8 +989,24 @@ msgid "октября"
 msgstr "October"
 
 #: scripts/core/daily_world.gd
+msgid "переживи ночь"
+msgstr "survive a night"
+
+#: scripts/core/daily_world.gd
+msgid "посади три семечка"
+msgstr "plant three seeds"
+
+#: scripts/core/daily_world.gd
+msgid "рассей пять теней"
+msgstr "dispel five shadows"
+
+#: scripts/core/daily_world.gd
 msgid "сентября"
 msgstr "September"
+
+#: scripts/core/daily_world.gd
+msgid "спустись на пятьдесят клеток под землю"
+msgstr "go fifty blocks underground"
 
 #: scripts/core/daily_world.gd
 msgid "февраля"
@@ -2599,6 +2627,14 @@ msgid "Вход в игру, смена %d · %s"
 msgstr "Entering the game, day %d · %s"
 
 #: scripts/ui/main_menu.gd
+msgid "Вчера ты дошёл до смены {day} и выполнил задание."
+msgstr "Yesterday you reached day {day} and completed the task."
+
+#: scripts/ui/main_menu.gd
+msgid "Вчера ты дошёл до смены {day}."
+msgstr "Yesterday you reached day {day}."
+
+#: scripts/ui/main_menu.gd
 msgid "Выбери мир. «Спит» — сервер выключен или обновляется: загляни через пять минут."
 msgstr "Pick a world. “Asleep” means the server is off or updating: check back in five minutes."
 
@@ -2693,6 +2729,16 @@ msgstr "Load"
 #: scripts/ui/main_menu.gd
 msgid "Загрузить сохранение"
 msgstr "Load a save"
+
+#: scripts/ui/main_menu.gd
+#: scripts/world/daily_task.gd
+msgid "Задание дня выполнено: {task}."
+msgstr "Daily task done: {task}."
+
+#: scripts/ui/main_menu.gd
+#: scripts/world/daily_task.gd
+msgid "Задание дня: {task}."
+msgstr "Daily task: {task}."
 
 #: scripts/ui/main_menu.gd
 msgid "Закрыть игру"
@@ -3642,6 +3688,14 @@ msgid "рыбку"
 msgid_plural "рыбок"
 msgstr[0] "fish"
 msgstr[1] "fish"
+
+#: scripts/world/daily_task.gd
+msgid "{task} — {have} из {need}"
+msgstr "{task} — {have} of {need}"
+
+#: scripts/world/daily_task.gd
+msgid "Задание дня выполнено: {task}! Расскажи друзьям — у них сегодня такой же мир."
+msgstr "Daily task done: {task}! Tell your friends — they have the same world today."
 
 #: scripts/world/farm_board.gd
 msgid " — берёт из сундука"

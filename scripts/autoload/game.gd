@@ -59,6 +59,11 @@ var nights_survived: int = 0
 var stats_crafted: int = 0
 var stats_kills: int = 0
 var stats_deaths: int = 0              ## Смертей за забег (респаун — #29).
+## Задание дня (ADR-023, § 7; считает DailyTask): какое задание досталось этому миру, сколько
+## сделано по заданиям-событиям (и на какую глубину спускался герой) и выполнено ли оно.
+var daily_key: String = ""
+var daily_have: int = 0
+var daily_done: bool = false
 ## Сценарии сами создают фантомов: директор угрозы (Threat, #27) при этом
 ## флаге волны не ведёт. Ставит main.gd.
 var scenario_mode: bool = false
@@ -197,6 +202,9 @@ func reset_run() -> void:
 	stats_crafted = 0
 	stats_kills = 0
 	stats_deaths = 0
+	daily_key = ""
+	daily_have = 0
+	daily_done = false
 	shift_reset()
 	# scenario_mode НЕ сбрасывается: это режим запуска (--scenario), а не забега.
 	# Раннер сценариев зовёт reset_run() перед каждым сценарием — флаг должен
@@ -268,6 +276,7 @@ func _process(delta: float) -> void:
 		_waters_t = 0.0
 		Farm.publish()
 	World.tick_dawn_regrow()
+	DailyTask.tick(delta)   # задание дня (ADR-023, § 7): сверить счёт раз в секунду
 	# Пока игрока не было, руда отрастала (Away): очередь отработала — говорим, сколько.
 	var rested: Dictionary = World.take_rest_regrow()
 	if not rested.is_empty():
@@ -1296,6 +1305,7 @@ func village_talk(p, i: int) -> String:
 	var res: Dictionary = Village.talk(village, i, p.inv)
 	var r: Array = res["reward"]
 	if not r.is_empty():
+		DailyTask.note("quest")   # задание дня «выполни задание жителя» (ADR-023, § 7)
 		var left: int = p.inv.add(int(r[0]), int(r[1]))
 		if left > 0:
 			ItemEntity.drop(int(r[0]), left, p.global_position)
@@ -1840,6 +1850,7 @@ func plant_seed(p, seed_id: int, cell: Vector2i) -> String:
 		return ""
 	var dna: int = int(p.get("dna")) if p != null and is_instance_valid(p) and p.get("dna") != null else 0
 	World.add_planted(kind, cell.x, cell.y + 1, game_time, dna)
+	DailyTask.note("seeds")   # задание дня «посади три семечка» (ADR-023, § 7)
 	_flora_added()
 	_flora_dirty = true
 	_flora_send_t = 0.0
@@ -2641,6 +2652,7 @@ const SAVE_FIELDS: Array[String] = [
 	"lock_quest",                        # задание Звездочёта: кодовый замок (docs/logic.md)
 	"light_blooms",                      # цветок света: сколько раскрылось (docs/light-flower.md)
 	"handmade",                          # мир нарисован в мастерской (ADR-023): номер его не повторит
+	"daily_key", "daily_have", "daily_done",   # задание дня (ADR-023, § 7)
 ]
 
 
@@ -2684,6 +2696,10 @@ func load_state(d: Dictionary) -> void:
 	# Файл до цветка света: в том мире ещё ни один не раскрылся.
 	light_blooms = maxi(0, int(d.get("light_blooms", 0)))
 	handmade = bool(d.get("handmade", false))   # файл до флага — обычный мир
+	# Файл до задания дня: задание этого мира ещё не начато.
+	daily_key = String(d.get("daily_key", ""))
+	daily_have = maxi(0, int(d.get("daily_have", 0)))
+	daily_done = bool(d.get("daily_done", false))
 	rest_used = maxf(0.0, float(d.get("rest_used", 0.0)))
 	# Мастерская: только одиночная игра. Файл мастерской, поднятый сервером, — обычная игра.
 	creative = bool(d.get("creative", false)) and not Net.is_online()

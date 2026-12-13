@@ -9,6 +9,10 @@ extends RefCounted
 ##   * Мир дня пишется в свой названный слот («Мир дня 13.12.2026») и основной мир не затирает.
 ##     Вернулся в тот же день — продолжаешь; на другой день вчерашний мир лежит в «Загрузить».
 ##
+##   * У мира каждого дня — задание дня (§ 7): одна цель из короткого списка, одна на всех.
+##     Список идёт по кругу, поэтому назавтра задание всегда другое. Засчитывает его
+##     DailyTask; наград за него нет.
+##
 ## Это не событие «успей до конца дня» (ADR-016, § 3): серий, наград за вход и отсчёта нет,
 ## а мир любого прошедшего дня открывается по его номеру.
 ##
@@ -26,6 +30,22 @@ const MONTH_DAYS: Array = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 ## четырёх цифр года мира дня не бывает.
 const YEAR_MIN: int = 2000
 const YEAR_MAX: int = 9999
+
+## Задания дня (ADR-023, § 7): key — что считать (DailyTask), need — сколько, text — цель
+## словами, как она встаёт после «Задание дня: ». Порядок — круг по дням: 13 декабря 2026
+## года — последнее в списке, 14-го — первое. Любая правка списка сдвигает задания будущих
+## дней; начатый мир своё задание помнит сам (Game.daily_key). Меняя, сверь сценарий
+## daily_task.
+# i18n: таблица
+const TASKS: Array = [
+	{"key": "night", "need": 1, "text": "переживи ночь"},
+	{"key": "ore", "need": 10, "text": "добудь десять кусков руды"},
+	{"key": "quest", "need": 1, "text": "выполни задание жителя Мурграда"},
+	{"key": "seeds", "need": 3, "text": "посади три семечка"},
+	{"key": "shades", "need": 5, "text": "рассей пять теней"},
+	{"key": "deep", "need": 50, "text": "спустись на пятьдесят клеток под землю"},
+	{"key": "mur", "need": 1, "text": "найди Большого Мура и погладь его"},
+]
 
 ## «Сегодня» для сценариев и кадров: {year, month, day}. Пусто — часы устройства.
 static var fake_today: Dictionary = {}
@@ -60,6 +80,50 @@ static func date_of(n: int) -> Dictionary:
 static func month_days(year: int, month: int) -> int:
 	var leap: bool = (year % 4 == 0 and year % 100 != 0) or year % 400 == 0
 	return 29 if month == 2 and leap else int(MONTH_DAYS[month - 1])
+
+
+## Вчерашний день для даты date.
+static func day_before(date: Dictionary) -> Dictionary:
+	var year: int = int(date["year"])
+	var month: int = int(date["month"])
+	var day: int = int(date["day"]) - 1
+	if day < 1:
+		month -= 1
+		if month < 1:
+			month = 12
+			year -= 1
+		day = month_days(year, month)
+	return {"year": year, "month": month, "day": day}
+
+
+## Номер дня по порядку (юлианский день): у соседних дат он отличается на единицу — по нему
+## задания дня идут по кругу и через конец месяца, и через Новый год.
+static func day_index(date: Dictionary) -> int:
+	var a: int = (14 - int(date["month"])) / 12
+	var y: int = int(date["year"]) + 4800 - a
+	var m: int = int(date["month"]) + 12 * a - 3
+	return int(date["day"]) + (153 * m + 2) / 5 + 365 * y + y / 4 - y / 100 + y / 400 - 32045
+
+
+## Задание мира дня с номером n: {key, need, text} или {} — номер не дата.
+static func task_of(n: int) -> Dictionary:
+	var date: Dictionary = date_of(n)
+	if date.is_empty():
+		return {}
+	return TASKS[posmod(day_index(date), TASKS.size())]
+
+
+## Задание по ключу или {} — такого нет (файл из будущей версии).
+static func task_by_key(key: String) -> Dictionary:
+	for t in TASKS:
+		if String(t["key"]) == key:
+			return t
+	return {}
+
+
+## Цель задания словами на языке игрока — как она встаёт после «Задание дня: ».
+static func task_text(task: Dictionary) -> String:
+	return Tr.s(String(task.get("text", "")))
 
 
 ## Дата словами на языке игрока: «13 декабря», по-английски — «13 December».

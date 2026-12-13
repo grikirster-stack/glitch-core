@@ -583,6 +583,7 @@ func pet(by: Node2D) -> String:
 		return "%s сердится! Угости его: возьми в руку вишню, яблоко или кокос и нажми E." % NAME
 	_hearts_t = 1.2
 	_sound("cat_meow", -8.0, 0.6)
+	DailyTask.note("mur")   # задание дня «найди Большого Мура и погладь его» (ADR-023, § 7)
 	var key: int = by.get_instance_id()
 	var last: float = float(_pet_at.get(key, -1.0e9))
 	if Game.game_time - last < Balance.GIANT_PET_CD:
