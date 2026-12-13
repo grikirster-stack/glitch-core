@@ -338,7 +338,7 @@ func _physics_process(delta: float) -> void:
 		grounded = false
 	var d: float = global_position.distance_to(player.global_position)
 	# Воткнувшаяся звёздочка издалека не летит в лапы: к ней подходят.
-	var reach: float = Balance.STAR_PICK_DIST if pinned else MAGNET_DIST
+	var reach: float = Balance.STAR_PICK_DIST if pinned else magnet_dist(player)
 	if d < reach and pickup_delay <= 0.0 and not magnet and alive:
 		magnet = true
 		_magnet_t = 0.0
@@ -394,6 +394,16 @@ func _collect_bag(player: Node2D) -> void:
 	grounded = false
 	vel = Vector2.ZERO
 	pickup_delay = FULL_RETRY
+
+
+## С какого расстояния вещь летит в лапы герою h, px. С подарком «Магнитный хвост» (Perks) —
+## дальше, но ближе, чем надо отойти от выброшенной вещи (Balance.DROP_LEAVE_CELLS): выбросил,
+## отошёл — она осталась лежать.
+static func magnet_dist(h) -> float:
+	var hero: Player = h as Player
+	if hero == null or hero.perks == 0:
+		return MAGNET_DIST   # так у всех, кроме героя с подарком: расчёт идёт у каждой вещи каждый кадр
+	return MAGNET_DIST * Perks.magnet_k(hero.perks)
 
 
 ## Шаг притяжения за кадр, px: скорость растёт от MAGNET_SPEED_FROM к MAGNET_SPEED_TO;
@@ -597,7 +607,7 @@ func _net_puppet(delta: float) -> void:
 	var d: float = global_position.distance_to(hero.global_position) if hero != null else INF
 	# Мешок погибшего (MP-I, #94) поднимает только владелец, а владельца клиент не знает:
 	# мешок не притягиваем «на глаз», ждём ответа хоста (DESPAWN).
-	var reach: float = Balance.STAR_PICK_DIST if pinned else MAGNET_DIST
+	var reach: float = Balance.STAR_PICK_DIST if pinned else magnet_dist(hero)
 	# Выброшенную вещь тоже не тянем: ближайший герой — скорее всего тот, кто её бросил.
 	if not magnet and d < reach and pickup_delay <= 0.0 and bag.is_empty() and dropped_by == 0:
 		magnet = true

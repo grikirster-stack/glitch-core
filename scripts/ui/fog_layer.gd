@@ -236,7 +236,7 @@ func _process(delta: float) -> void:
 		if hp != _hero:
 			_hero = hp
 			_mat.set_shader_parameter("hero", hp)
-			_target = float(World.explore_radius_at(World.world_to_cell(hp)) * World.TILE)
+			_target = float(World.explore_radius_of(p, World.world_to_cell(hp)) * World.TILE)
 		if _radius != _target:
 			if _radius < 0.0 or absf(_radius - _target) < 0.5:
 				_radius = _target

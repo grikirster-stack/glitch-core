@@ -277,7 +277,7 @@ func _explore_others() -> void:
 		if _hero_cells.get(k, Vector2i(-9999, -9999)) == c:
 			continue
 		_hero_cells[k] = c
-		World.reveal_around(c, World.explore_radius_at(c))
+		World.reveal_around(c, World.explore_radius_of(p, c))
 		World.yard_view(c)   # товарищ на макушке Большого дерева: карта открывается всем
 
 
