@@ -1884,6 +1884,10 @@ msgid "Посажено! Росток вырастет в дерево."
 msgstr "Planted! The sprout will grow into a tree."
 
 #: scripts/entities/player.gd
+msgid "Секретик! На башне ратуши спрятаны рыбки: +2"
+msgstr "A secret! Fish are hidden on the town hall tower: +2"
+
+#: scripts/entities/player.gd
 msgid "Такой карточки в этом подарке нет."
 msgstr "That card is not in this gift."
 

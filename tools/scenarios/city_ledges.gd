@@ -10,7 +10,9 @@ extends ScenarioBase
 ##  * сошёл с края — уступ ниже ловит сам, и соседний дом тоже;
 ##  * перо ночной птицы погасло над крышей — котик опускается на неё, а не на улицу;
 ##  * уснул на карнизе — на нём и лежит; записался на карнизе — на нём и загрузился;
-##  * мячик уступов не замечает.
+##  * мячик уступов не замечает;
+##  * на карнизе башни ратуши блестит секретик: с крыши до него не допрыгнуть, перо погасло
+##    над башней — котик на карнизе, +2 рыбки раз на мир, блеск гаснет.
 
 const HOMES: Array = [31337, 4242, 12345]
 
@@ -40,6 +42,7 @@ func run() -> void:
 		await _feather(house)
 		await _sleep_and_save(house)
 		await _ball(house)
+		await _spire()
 	clear_input()
 	make_biome(Biomes.MEADOW, _seed0)
 	await wait(0.2)
@@ -301,6 +304,47 @@ func _ball(house: VillageHouse) -> void:
 	ok("мячик уступов не замечает: упал на улицу", ball.global_position.y > home.floor_left.y - 16.0,
 			"мячик %.1f, улица %.1f" % [ball.global_position.y, home.floor_left.y])
 	ball.queue_free()
+
+
+# ------------------------------------------------------------------ СЕКРЕТИК НА БАШНЕ
+
+func _spire() -> void:
+	var hall: VillageHouse = World.town_hall
+	var top: Vector3 = hall.tower_ledge() if hall != null else Vector3(INF, 0.0, 0.0)
+	var roof: float = INF
+	if hall != null:
+		var levels: Array = _levels(hall)
+		roof = float(levels[levels.size() - 1])
+	ok("у ратуши есть карниз башни, и на нём блестит секретик", hall != null and top.x < INF and hall.spire_shines()
+			and hall.ledges().has(top))
+	ok("с крыши ратуши до карниза башни не допрыгнуть: выше прыжка с подтягиванием",
+			roof - top.x > Player.LEDGE_REACH + World.LEDGE_MANTLE + 16.0, "%.0f px" % (roof - top.x))
+	if hall == null or top.x == INF:
+		return
+	Game.fish_in_scenario = true
+	var fish0: int = Profile.read_fish()
+	var mid: float = (top.y + top.z) * 0.5
+	UI.hud.clear_notes()
+	clear_input()
+	player.bird_begin()
+	player.global_position = Vector2(mid, top.x - 70.0)
+	player.vel = Vector2.ZERO
+	await wait(0.2)
+	player.bird_t = 0.05
+	await wait_until(func() -> bool: return not player.is_bird(), 1.0)
+	var landed: bool = await wait_until(func() -> bool: return player.on_ground, 6.0)
+	await wait(0.2)
+	ok("перо погасло над башней — котик на её карнизе", landed and player.on_ledge and absf(_feet() - top.x) < 0.5,
+			"ступни %.1f, карниз %.1f" % [_feet(), top.x])
+	ok("секретик башни: +2 рыбки, строка герою, блеск погас", Profile.read_fish() == fish0 + Player.SPIRE_FISH
+			and note_has("Секретик! На башне ратуши") and Profile.read_flag("secrets", VillageHouse.spire_key())
+			and not hall.spire_shines(), "%d → %d | %s" % [fish0, Profile.read_fish(), _notes()])
+	# Подпрыгнул и встал снова — второй раз рыбок нет.
+	UI.hud.clear_notes()
+	await _hop_up()
+	ok("второй раз на том же карнизе — ничего", player.on_ledge and absf(_feet() - top.x) < 0.5
+			and Profile.read_fish() == fish0 + Player.SPIRE_FISH and not note_has("Секретик"), _notes())
+	Game.fish_in_scenario = false
 
 
 # ------------------------------------------------------------------ ПОМОЩНИКИ

@@ -574,13 +574,43 @@ const LEDGE_NOTE: String = "Котик на уступе! Выше — держ�
 const LEDGE_NOTE_TOUCH: String = "Котик на уступе! Выше — джойстик вверх. Ниже — джойстик вниз."   # i18n: таблица
 
 
-## Встал на уступ: первый раз в игре — как лезть выше и как спуститься.
+## Встал на уступ: первый раз в игре — как лезть выше и как спуститься. На карнизе башни
+## ратуши — ещё и секретик.
 func _ledge_landed() -> void:
 	ledge_lands += 1
-	if _ledge_told or not _net_view():
+	if not _net_view():
+		return
+	_spire_secret()
+	if _ledge_told:
 		return
 	_ledge_told = true
 	_notify(tr(LEDGE_NOTE_TOUCH if uses_touch() else LEDGE_NOTE), Color(0.85, 0.92, 1.0))
+
+
+const SPIRE_FISH: int = 2
+const SPIRE_NOTE: String = "Секретик! На башне ратуши спрятаны рыбки: +2"   # i18n: таблица
+
+
+## Секретик на карнизе башни ратуши (ADR-026): туда не допрыгнуть — только прилететь пером
+## ночной птицы или на элитрах. Раз на мир, флажок в профиле — как у секретиков в домах.
+func _spire_secret() -> void:
+	var hall: VillageHouse = World.town_hall
+	if hall == null or not is_instance_valid(hall):
+		return
+	var top: Vector3 = hall.tower_ledge()
+	var feet: float = global_position.y + SIZE.y * 0.5
+	if top.x == INF or absf(feet - top.x) > 1.0 or global_position.x < top.y - SIZE.x or global_position.x > top.z + SIZE.x:
+		return
+	if Game.creative:
+		return   # мастерская профиль не трогает: секретик дождётся обычной игры
+	var key: String = VillageHouse.spire_key()
+	if Profile.read_flag("secrets", key):
+		return
+	Profile.write_flag("secrets", key)
+	hall.spire_found()
+	Game.fish_local(SPIRE_FISH)
+	_sfx_self("pickup", -6.0, 1.6)
+	_notify(tr(SPIRE_NOTE), Color(1.0, 0.9, 0.55))
 
 
 ## Над героем, не выше прыжка, есть уступ, на который можно запрыгнуть: по этому подсказка
