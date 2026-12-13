@@ -1792,6 +1792,14 @@ msgid "Подарка пока нет: он приходит на рассвет
 msgstr "No gift yet: it comes at dawn."
 
 #: scripts/entities/player.gd
+msgid "Подарок «{name}» уступил место новому: с котиком их не больше трёх."
+msgstr "The “{name}” gift made room for the new one: a kitty carries no more than three."
+
+#: scripts/entities/player.gd
+msgid "Подарок «{name}» ушёл с рассветом: его срок вышел."
+msgstr "The “{name}” gift left at dawn: its time is up."
+
+#: scripts/entities/player.gd
 msgid "Подарок рассвета: «{name}» — {line}."
 msgstr "Dawn gift: “{name}” — {line}."
 
@@ -3510,10 +3518,6 @@ msgid "Вернуться в редактор карты: мастерская �
 msgstr "Back to the map editor: the workshop is as it was before “Play”"
 
 #: scripts/ui/pause_menu.gd
-msgid "Все подарки этого мира собраны: {have} из {all}."
-msgstr "All gifts of this world are collected: {have} of {all}."
-
-#: scripts/ui/pause_menu.gd
 msgid "Выйти из главы? Потом она начнётся сначала."
 msgstr "Leave the chapter? Next time it will start from the beginning."
 
@@ -3574,8 +3578,8 @@ msgid "Подарки рассвета"
 msgstr "Dawn gifts"
 
 #: scripts/ui/pause_menu.gd
-msgid "Подарок останется с котиком в этом мире."
-msgstr "The gift stays with your kitty in this world."
+msgid "Подарок приходит на {n} рассветов."
+msgstr "A gift stays for {n} dawns."
 
 #: scripts/ui/pause_menu.gd
 msgid "Подарок рассвета!"
@@ -3596,6 +3600,10 @@ msgstr "The map test was not saved — nothing is left of it."
 #: scripts/ui/pause_menu.gd
 msgid "С ВОЗВРАЩЕНИЕМ!"
 msgstr "WELCOME BACK!"
+
+#: scripts/ui/pause_menu.gd
+msgid "С котиком не больше трёх подарков: новый заменит «{name}»."
+msgstr "A kitty carries no more than three gifts: the new one will replace “{name}”."
 
 #: scripts/ui/pause_menu.gd
 msgid "СОХРАНИТЬ КАК"
@@ -3622,18 +3630,28 @@ msgid "УПРАВЛЕНИЕ"
 msgstr "CONTROLS"
 
 #: scripts/ui/pause_menu.gd
-msgid "Уже с котиком: %s."
-msgstr "Your kitty already has: %s."
+msgid "Уже с котиком: {names}."
+msgstr "Already with the kitty: {names}."
 
 #: scripts/ui/pause_menu.gd
 msgid "Что делает колесо мыши: листает вещи внизу экрана или приближает и отдаляет"
 msgstr "What the mouse wheel does: scrolls through the items at the bottom of the screen, or zooms in and out"
 
 #: scripts/ui/pause_menu.gd
+msgid "ещё {n} {dawns}"
+msgstr "{n} more {dawns}"
+
+#: scripts/ui/pause_menu.gd
 msgid "ночь"
 msgid_plural "ночей"
 msgstr[0] "night"
 msgstr[1] "nights"
+
+#: scripts/ui/pause_menu.gd
+msgid "рассвет"
+msgid_plural "рассветов"
+msgstr[0] "dawn"
+msgstr[1] "dawns"
 
 #: scripts/ui/server_browser.gd
 msgid "%s — %s    игроков %d/%d    %d мс    %s"

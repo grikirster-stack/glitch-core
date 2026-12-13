@@ -238,6 +238,7 @@ func _physics_process(delta: float) -> void:
 	var dt: float = delta
 	if net_role == NetRole.PROXY:
 		_net_indoor_view()
+	_gift_tick(dt)   # подарок рассвета: часы игры героя — пауза между подарками (ADR-021, § 8)
 	invuln = maxf(0.0, invuln - dt)
 	slash_cd = maxf(0.0, slash_cd - dt)
 	emp_cd = maxf(0.0, emp_cd - dt)
@@ -2015,9 +2016,12 @@ func max_hp() -> float:
 
 
 # ------------------------------------------------- ПОДАРОК РАССВЕТА (Perks, ADR-021)
-## Пережил ночь — на рассвете три карточки, взять можно одну; подарок остаётся с котиком в
-## этом мире. Решает тот, кто считает героя (одиночная игра, хост): владельцу у клиента маска
-## и «подарок ждёт» приходят байтом пакета OWN, выбор он шлёт командой InvOp.UNLOCK.
+## Пережил ночь — на рассвете три карточки, взять можно одну. Подарок приходит на Perks.LIFE
+## рассветов; с котиком их не больше Perks.HOLD — новый встаёт на место самого давнего; между
+## подарками не меньше Perks.GAP секунд игры героя (§ 8). Решает тот, кто считает героя
+## (одиночная игра, хост): владельцу у клиента маска и «подарок ждёт» приходят байтом пакета
+## OWN, выбор он шлёт командой InvOp.UNLOCK. Сроков хост клиенту не шлёт: владелец считает их
+## сам с того мига, как подарок появился в маске.
 
 const GIFT_COLOR: Color = Color(1.0, 0.86, 0.5)
 ## Подарки этого мира: биты по порядку Perks.LIST.
@@ -2027,6 +2031,18 @@ var gift_pending: bool = false
 ## Подарок пришёл на этом рассвете, а окно выбора ещё не открывалось: UI откроет его сам в
 ## спокойную минуту. В сохранение не идёт — после загрузки подарок просто ждёт.
 var gift_fresh: bool = false
+## Сроки подарков: рассвет героя (gift_dawns), на котором подарок уйдёт, — по номерам
+## Perks.LIST; 0 — подарка нет или срок неизвестен (владелец у клиента после входа в игру).
+var perk_until: PackedInt32Array = _no_terms()
+## Сколько рассветов герой встретил на лапах в этом мире: по ним идут сроки подарков. Пока
+## героя нет в игре, они не идут — подарок не тает.
+var gift_dawns: int = 0
+## Секунд игры героя в этом мире и отметка на этих часах, когда взят прошлый подарок. До
+## первого подарка пауза считается выдержанной: он приходит на первом же рассвете.
+var gift_clock: float = 0.0
+var gift_at: float = -Perks.GAP
+## Владелец у клиента: смена, которую он видел последней, — рассветы он считает сам.
+var _gift_day: int = -1
 ## Смена, в которую «Девять жизней» уже выручили котика (−1 — ещё ни разу).
 var life_day: int = -1
 ## Владелец у клиента: первый пакет OWN уже пришёл (до него подарки героя неизвестны, и о
@@ -2043,26 +2059,99 @@ func gift_offer() -> PackedInt32Array:
 	return Perks.offer(World.world_seed, WormPets.uid_of(self), perks)
 
 
-## Рассвет у того, кто считает мир: позади nights ночей — пора ли герою новый подарок.
-## Тот, кто рассвет не встретил (выбился из сил), подарка не получает.
+static func _no_terms() -> PackedInt32Array:
+	var out: PackedInt32Array = PackedInt32Array()
+	out.resize(Perks.LIST.size())
+	return out
+
+
+## Рассвет у того, кто считает мир: позади nights ночей. Герой встретил его на лапах — подарки,
+## чей срок вышел, уходят; и, если с прошлого подарка прошло не меньше Perks.GAP секунд его
+## игры, приходит новый. Тот, кто рассвет не встретил (выбился из сил), подарка не получает —
+## и его подарки на этом рассвете не тают.
 func gift_dawn(nights: int) -> bool:
-	if server_ghost or dead or gift_pending or not Perks.due(perks, nights):
+	if server_ghost or dead:
+		return false
+	gift_dawns += 1
+	_gift_expire()
+	if gift_pending or not Perks.due(nights, gift_clock - gift_at):
 		return false
 	gift_pending = true
 	gift_fresh = true
 	return true
 
 
-## Взять подарок номер i (одиночная игра, хост). "" — взят, иначе почему нет.
+## Подарки, чей срок вышел к этому рассвету, уходят. Срок неизвестен (мир до сроков) — подарок
+## получает его сейчас: давние уходят первыми, по одному, а не все разом.
+func _gift_expire() -> void:
+	var gone: int = 0
+	var legacy: int = 0
+	for i in Perks.LIST.size():
+		if (perks & (1 << i)) == 0:
+			continue
+		if perk_until[i] <= 0:
+			perk_until[i] = gift_dawns + maxi(2, Perks.LIFE - 2 * legacy)
+			legacy += 1
+		elif gift_dawns >= perk_until[i]:
+			gone |= 1 << i
+	if gone == 0:
+		return
+	_set_perks(perks & ~gone)
+	for i in Perks.taken(gone):
+		perk_until[i] = 0
+		if _net_view():
+			_gift_gone_say(i, false)
+
+
+## Сколько рассветов подарок номер i ещё пробудет с котиком (−1 — срок неизвестен или подарка нет).
+func gift_left(i: int) -> int:
+	if not Perks.valid(i) or (perks & (1 << i)) == 0 or perk_until[i] <= 0:
+		return -1
+	return maxi(1, perk_until[i] - gift_dawns)
+
+
+## Какой подарок уйдёт, если взять новый: самый давний (−1 — места хватает).
+func gift_leaving() -> int:
+	return Perks.leaving(perks, perk_until)
+
+
+## Сколько секунд игры героя ещё ждать, прежде чем рассвет принесёт новый подарок.
+func gift_wait() -> float:
+	return Perks.wait_left(gift_clock - gift_at)
+
+
+## Часы игры героя в этом мире: по ним держится пауза между подарками. Владелец у клиента
+## считает и свои рассветы: сроков подарков хост ему не шлёт.
+func _gift_tick(dt: float) -> void:
+	gift_clock += dt
+	if net_role != NetRole.OWNER or _gift_day == Game.day_number:
+		return
+	# Смена выросла ровно на одну — это рассвет; скачок (вход в игру, загрузка) — не в счёт.
+	if _gift_day >= 0 and Game.day_number == _gift_day + 1:
+		gift_dawns += 1
+	_gift_day = Game.day_number
+
+
+## Взять подарок номер i (одиночная игра, хост). "" — взят, иначе почему нет. Подарков уже
+## Perks.HOLD — самый давний уступает место новому.
 func gift_take(i: int) -> String:
 	if not gift_pending:
 		return tr("Подарка пока нет: он приходит на рассвете.")
 	if not gift_offer().has(i):
 		return tr("Такой карточки в этом подарке нет.")
-	_set_perks(perks | (1 << i))
+	var mask: int = perks
+	var out_i: int = gift_leaving()
+	if out_i >= 0:
+		mask &= ~(1 << out_i)
+		perk_until[out_i] = 0
+	_set_perks(mask | (1 << i))
+	perk_until[i] = gift_dawns + Perks.LIFE
 	gift_pending = false
 	gift_fresh = false
+	gift_at = gift_clock   # следующий — не раньше чем через Perks.GAP секунд игры
 	if _net_view():
+		if out_i >= 0:
+			_gift_gone_say(out_i, true)
 		_gift_say(i)
 	return ""
 
@@ -2094,16 +2183,31 @@ func _gift_say(i: int) -> void:
 	_sfx_self("craft", -6.0, 1.25)
 
 
+## Сказать хозяину героя, что подарок номер i ушёл: срок вышел — или он уступил место новому.
+func _gift_gone_say(i: int, replaced: bool) -> void:
+	var text: String = Tr.f("Подарок «{name}» уступил место новому: с котиком их не больше трёх.", {"name": Perks.name_of(i)}) \
+			if replaced else Tr.f("Подарок «{name}» ушёл с рассветом: его срок вышел.", {"name": Perks.name_of(i)})
+	_notify(text, Color(0.8, 0.86, 0.95), Perks.icon_of(i))
+
+
 ## Владелец у клиента: подарки своего героя с хоста (байт пакета OWN). Новый бит — подарок
 ## взят: говорим о нём. Первый пакет после входа только заполняет маску.
 func _net_apply_gift(byte: int) -> void:
 	var mask: int = Perks.mask_of(byte)
 	var gained: int = mask & ~perks
+	var lost: int = perks & ~mask
 	if mask != perks:
 		_set_perks(mask)
 	gift_pending = Perks.pending_of(byte)
+	for i in Perks.taken(lost):
+		perk_until[i] = 0
+		if _gift_synced:
+			_gift_gone_say(i, gained != 0)   # ушёл вместе с приходом нового — значит, уступил ему место
 	if _gift_synced and gained != 0:
+		# Сроки и паузу хост не шлёт: владелец считает их сам с этого мига.
+		gift_at = gift_clock
 		for i in Perks.taken(gained):
+			perk_until[i] = gift_dawns + Perks.LIFE
 			_gift_say(i)
 	_gift_synced = true
 
@@ -5919,8 +6023,10 @@ func save_state() -> Dictionary:
 		"regen": _regen, "fatigue": fatigue,
 		"fountain_drink": fountain_drink_day, "fountain_wish": fountain_wish_day,
 		"rent": _rent_saved(),
-		# Подарки рассвета (Perks): маска, ждёт ли подарок выбора, смена «Девяти жизней».
+		# Подарки рассвета (Perks): маска, ждёт ли подарок выбора, смена «Девяти жизней»; сроки
+		# подарков, рассветы и часы игры героя, отметка прошлого подарка (ADR-021, § 8).
 		"perks": perks, "gift": gift_pending, "life_day": life_day,
+		"perk_until": Array(perk_until), "gift_dawns": gift_dawns, "gift_clock": gift_clock, "gift_at": gift_at,
 	}
 
 
@@ -5982,6 +6088,17 @@ func load_state(d: Dictionary) -> void:
 	gift_fresh = false
 	_gift_synced = false   # владелец у клиента: герой другой (соседний мир) — маска придёт заново
 	life_day = int(d.get("life_day", -1))
+	# Файл до сроков подарков: срок старым подаркам назначит первый же рассвет (_gift_expire),
+	# а пауза между подарками считается выдержанной.
+	perk_until = _no_terms()
+	var terms = d.get("perk_until", [])
+	if terms is Array:
+		for k in mini((terms as Array).size(), perk_until.size()):
+			perk_until[k] = maxi(0, int(terms[k])) if (perks & (1 << k)) != 0 else 0
+	gift_dawns = maxi(0, int(d.get("gift_dawns", 0)))
+	gift_clock = maxf(0.0, float(d.get("gift_clock", 0.0)))
+	gift_at = float(d.get("gift_at", -Perks.GAP))
+	_gift_day = -1
 	sleeping = false   # загрузка — котик проснулся
 	sleep_bed = false
 	sleep_anim = 0.0

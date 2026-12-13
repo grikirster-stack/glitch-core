@@ -6,8 +6,9 @@ extends SceneTree
 ##     --windowed --position -10000,-10000 --resolution 1280x720 \
 ##     --script res://tools/gift_shot.gd -- --seed=4242
 ## Ключи: --out=путь — куда записать; --perks=N — подарки, что уже с котиком (маска по порядку
-## Perks.LIST); --list — подарок не ждёт: страница со списком взятых и строкой «когда
-## следующий» (docs/img/shots/dawn_gift_list.png); --day=N — какая идёт смена.
+## Perks.LIST; взяты через три рассвета один после другого — сроки у них разные); --list —
+## подарок не ждёт: страница со списком взятых, сроками и строкой «когда следующий»
+## (docs/img/shots/dawn_gift_list.png); --day=N — какая идёт смена.
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
 
@@ -77,6 +78,15 @@ func _run() -> void:
 		if aim != null:
 			aim.visible = false
 	player.call("_set_perks", mask)
+	# Сроки (ADR-021, § 8): подарки взяты через три рассвета один после другого, последний —
+	# только что: давнему осталось меньше всех.
+	var terms: PackedInt32Array = player.get("perk_until")
+	var held: PackedInt32Array = Perks.taken(mask)
+	var dawns: int = int(player.get("gift_dawns"))
+	for k in held.size():
+		terms[held[k]] = dawns + maxi(1, Perks.LIFE - 3 * (held.size() - 1 - k))
+	player.set("perk_until", terms)
+	player.set("gift_at", float(player.get("gift_clock")))
 	player.set("gift_pending", not list)
 	await _frames(4)
 	var shown: bool = bool(ui.get("pause").call("show_gift", true))
