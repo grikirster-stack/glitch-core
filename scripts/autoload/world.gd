@@ -6986,6 +6986,68 @@ func _place_plants() -> void:
 	for kind in PIE_PLANTS:
 		if own_kinds.is_empty() or own_kinds.has(String(kind)):
 			_place_pie_plants(String(kind), taken)
+	# Досадить деревья до нижней границы (#925) — самыми последними: номера всех прежних
+	# растений остаются теми же. В свой мир сервера с собственным списком растений не идут.
+	if Biomes.native_trees(biome) and own_kinds.is_empty():
+		_fill_trees(taken)
+
+
+## Сколько сакур, яблонь и пальм в мире самое меньшее. Обычно их 21–30, но на части сидов рельеф
+## оставляет мало ровной травы — выходило 16–18 (#925): меньше плодов, брёвен и лакомств для
+## червя. С «Миром дня» (ADR-023) такой мир в неудачный день достаётся сразу всем. В краю, где
+## деревьев меньше по замыслу (город) или так велел свой мир сервера, граница ниже во столько же.
+const TREES_MIN: int = 22
+const TREE_FILL_SALT: int = 0x54524D4E   # «TRMN»
+
+
+## Деревья мира, что дают плоды и брёвна: сакуры, яблони и пальмы (растущие).
+func fruit_trees() -> int:
+	var n: int = 0
+	for p in plants:
+		if is_instance_valid(p) and (p as Plant).alive and String((p as Plant).kind) in ["sakura", "apple", "palm"]:
+			n += 1
+	return n
+
+
+## Досадить сакуры и яблони, если деревьев вышло меньше TREES_MIN: на ровной траве, по тем же
+## правилам места, что у каучуковых деревьев (_wild_tree_spot). Сажает то, чего меньше. Свой ГСЧ:
+## остальной мир на том же сиде не сдвигается. Деревья помечены late — в мире из сохранения
+## старше этой правки они встают, только если их место не застроено (apply_plant_specs).
+## Ровной травы может не хватить и так (горы, море на полмира) — тогда деревьев меньше границы.
+func _fill_trees(taken: Array[int]) -> void:
+	var k: float = minf(1.0, float(WorldPack.gen("trees", float(Biomes.gen(biome, "trees", 1.0))))) \
+			* minf(1.0, WorldPack.plant_density())
+	var want: int = int(round(float(TREES_MIN) * maxf(0.0, k)))
+	var kinds: Dictionary = {"sakura": 0, "apple": 0}
+	for p in plants:
+		if is_instance_valid(p) and kinds.has(String((p as Plant).kind)):
+			kinds[String((p as Plant).kind)] = int(kinds[String((p as Plant).kind)]) + 1
+	var n: int = fruit_trees()
+	if n >= want:
+		return
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = int(world_seed) ^ TREE_FILL_SALT
+	# Столбцы мира в случайном порядке — и по всем, а не наугад: в тесном мире годных мест
+	# единицы, и случайные пробы их не находили. Сначала с обычным зазором между растениями;
+	# не хватило — с зазором, с каким деревья отрастают на лугах сами (TREE_MIN_GAP).
+	var columns: Array = range(6, W - 6)
+	for i in range(columns.size() - 1, 0, -1):
+		var j: int = r.randi_range(0, i)
+		var swap: int = columns[i]
+		columns[i] = columns[j]
+		columns[j] = swap
+	for gap in [PLANT_GAP, TREE_MIN_GAP]:
+		for x in columns:
+			if n >= want:
+				return
+			if not _wild_tree_spot(int(x), taken, int(gap)):
+				continue
+			var kind: String = "apple" if int(kinds["apple"]) <= int(kinds["sakura"]) else "sakura"
+			var tree: Plant = _add_plant(kind, int(x), surface[int(x)])
+			tree.late = true
+			kinds[kind] = int(kinds[kind]) + 1
+			taken.append(int(x))
+			n += 1
 
 
 ## Колоски и гнёзда пыхтунов на лугах мира: сколько их (count), соль своего ГСЧ (остальной
@@ -7189,7 +7251,7 @@ func _place_rubber_trees(taken: Array[int]) -> void:
 			break
 		for attempt in 80:
 			var x: int = W / 2 + side * r.randi_range(RUBBER_NEAR.x, RUBBER_NEAR.y)
-			if _rubber_spot(x, taken):
+			if _wild_tree_spot(x, taken):
 				_add_plant("rubber", x, surface[x])
 				taken.append(x)
 				n += 1
@@ -7198,14 +7260,16 @@ func _place_rubber_trees(taken: Array[int]) -> void:
 	while n < RUBBER_TREES and tries < 400:
 		tries += 1
 		var x2: int = r.randi_range(6, W - 7)
-		if _rubber_spot(x2, taken):
+		if _wild_tree_spot(x2, taken):
 			_add_plant("rubber", x2, surface[x2])
 			taken.append(x2)
 			n += 1
 
 
-## Годится ли столбец x под дикое каучуковое дерево.
-func _rubber_spot(x: int, taken: Array[int]) -> bool:
+## Годится ли столбец x под дикое дерево (каучуковое и досаженное до нижней границы): ровная
+## трава не у лагеря, не в Мурграде и не на мостовой, не теснее gap столбцов к другим
+## растениям, над землёй есть место стволу.
+func _wild_tree_spot(x: int, taken: Array[int], gap: int = PLANT_GAP) -> bool:
 	if x < 6 or x > W - 7 or absi(x - W / 2) <= 26 or is_paved(x):
 		return false
 	if village_cell.x >= 0 and absi(x - village_cell.x) <= VILLAGE_HALF + 4:
@@ -7214,7 +7278,7 @@ func _rubber_spot(x: int, taken: Array[int]) -> bool:
 	if get_tile(x, ground) != IDs.T.GRASS or ground > SEA_LEVEL:
 		return false
 	for t in taken:
-		if absi(t - x) < PLANT_GAP:
+		if absi(t - x) < gap:
 			return false
 	for c in range(x - 2, x + 3):
 		if absi(surface[c] - ground) > 1 or get_tile(c, surface[c] - 1) != IDs.T.AIR:
@@ -7789,11 +7853,11 @@ func apply_plant_specs(specs: Array) -> void:
 	# колоски и гнёзда пыхтунов (Plant.LATE_KINDS): им хватает двух свободных клеток.
 	for i in plants.size():
 		var q = plants[i]
-		if taken.has(i) or not is_instance_valid(q) or not Plant.LATE_KINDS.has((q as Plant).kind) \
-				or (q as Plant).born >= 0.0:
+		if taken.has(i) or not is_instance_valid(q) or (q as Plant).born >= 0.0 \
+				or not (Plant.LATE_KINDS.has((q as Plant).kind) or (q as Plant).late):
 			continue
 		var at: Vector2i = world_to_cell((q as Plant).global_position)
-		var room: bool = _plant_room(at) if (q as Plant).kind == "rubber" else _small_plant_room(at)
+		var room: bool = _plant_room(at) if (q as Plant).kind == "rubber" or (q as Plant).late else _small_plant_room(at)
 		if not room:
 			(q as Plant).alive = false
 

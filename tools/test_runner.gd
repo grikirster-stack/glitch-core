@@ -165,11 +165,10 @@ func _check_floating_trees() -> void:
 	var st: Dictionary = _tree_stats()
 	_ok("свечников из тайлов нет — только новые деревья", int(st["trees"]) == 0,
 			"стволов-тайлов %d" % int(st["trees"]))
-	var grown: int = 0
-	for p in World.plants:
-		if is_instance_valid(p) and p.alive and String(p.kind) in ["sakura", "apple", "palm"]:
-			grown += 1
-	_ok("деревьев в мире достаточно", grown >= 20, "сакур, яблонь и пальм %d" % grown)
+	# Нижнюю границу держит сам генератор (World._fill_trees, #925): на сидах, где ровной травы
+	# мало, он досаживает сакуры и яблони. Подробно и на бедных сидах — сценарий trees_min.
+	var grown: int = World.fruit_trees()
+	_ok("деревьев в мире достаточно", grown >= World.TREES_MIN, "сакур, яблонь и пальм %d из %d" % [grown, World.TREES_MIN])
 
 
 ## Статистика по деревьям: сколько деревьев, какая минимальная высота ствола
