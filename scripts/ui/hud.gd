@@ -1179,6 +1179,10 @@ func _hint_for(_pos: Vector2) -> String:
 			return step + HINT_PICKUP_TAIL if _can_show_pickup(tg["node"]) else step
 		return bh
 	if kind == player.ET_CHEST:
+		# Сундук хозяина, которого нет в мире (NetLapse): открыть и положить можно, взять и
+		# забрать сам сундук — нет. Игрок узнаёт об этом до того, как откроет сундук.
+		if tg["node"] is Chest and (tg["node"] as Chest).locked_to(player):
+			return (tg["node"] as Chest).locked_hint()
 		# Ящик запроса — сундук с образцом: говорит, что носит червь и как это сменить.
 		# Телефон: пустой ящик забирает плашка, открывает кнопка [E] — как у сундука.
 		if tg["node"].has_method("chest_hint"):

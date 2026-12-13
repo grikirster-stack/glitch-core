@@ -1097,6 +1097,13 @@ const CHEST_TAILS: PackedStringArray = [" · пустой можно забра�
 ## Заголовок над сеткой сундука. Своему сундуку и ящику запроса (не тайнику руины, не
 ## сундуку лагеря и не чужому) — с хвостом про забор, если хвост влезает в строку.
 func _chest_caption() -> String:
+	if _chest_locked():
+		if _font == null:
+			_font = ThemeDB.fallback_font
+		for tail in [tr(" · заперт: хозяина нет в мире"), tr(" · заперт")]:
+			if _w(_chest_title + String(tail), UI.FONT["small"]) <= maxf(300.0, _chest_w()):
+				return _chest_title + String(tail)
+		return _chest_title
 	if chest == null or not (chest is Chest) or bool(chest.permanent) or _mark_camp() or _mark_foreign() \
 			or String((chest as Chest).pickup_denied()) != "":
 		return _chest_title
@@ -1131,8 +1138,14 @@ func _draw_chest(origin: Vector2) -> void:
 		return
 	_text(origin + Vector2(_chest_x(), _chest_grid_y() - 8.0), _chest_caption(), maxf(300.0, _chest_w()),
 			UI.FONT["small"], C_CHEST)
+	var locked: bool = _chest_locked()
 	for i in Chest.CAP:
-		_draw_slot(_chest_slot_rect(i), _shown(chest.slots, NetCodec.Box.CHEST, i), false)
+		var shown: ItemStack = _shown(chest.slots, NetCodec.Box.CHEST, i)
+		_draw_slot(_chest_slot_rect(i), shown, false)
+		# Запертый сундук (хозяина нет в мире): вещи видно, но взять нельзя — на них замочек.
+		# Пустые ячейки без него: положить можно.
+		if locked and not shown.is_empty():
+			_draw_cell_lock(_chest_slot_rect(i))
 	var has_chest: bool = false
 	for s in chest.slots:
 		if not s.is_empty():
@@ -1144,7 +1157,7 @@ func _draw_chest(origin: Vector2) -> void:
 			has_pack = true
 			break
 	var short: bool = _lay != Lay.DESK
-	_button(_take_all_rect(), "Забрать" if short else "Забрать всё", has_chest)
+	_button(_take_all_rect(), "Забрать" if short else "Забрать всё", has_chest and not locked)
 	_button(_put_all_rect(), "Сложить" if short else "Сложить всё", has_pack)
 	if _mark_rect().has_area():
 		_button(_mark_rect(), _mark_label(), _mark_enabled())
@@ -1252,6 +1265,37 @@ func _draw_lock(r: Rect2) -> void:
 	draw_rect(Rect2(c + Vector2(6, 1), Vector2(1, 3)), lock)
 	draw_rect(Rect2(c + Vector2(0, 4), Vector2(8, 5)), lock)
 	draw_rect(Rect2(c + Vector2(3, 6), Vector2(2, 2)), Color(0.08, 0.08, 0.1))
+
+
+## Замочек на ячейке запертого сундука: вещь видна, но притушена, в углу — стальной замок.
+func _draw_cell_lock(r: Rect2) -> void:
+	draw_rect(r.grow(-1.0), Color(0.03, 0.04, 0.07, 0.42))
+	var c: Vector2 = (r.position + Vector2(3, 3)).round()
+	var steel: Color = Chest.C_LOCKED
+	draw_rect(Rect2(c + Vector2(-1, -1), Vector2(10, 11)), Color(0.05, 0.06, 0.09, 0.85))
+	draw_rect(Rect2(c + Vector2(2, 0), Vector2(4, 1)), steel)
+	draw_rect(Rect2(c + Vector2(1, 1), Vector2(1, 3)), steel)
+	draw_rect(Rect2(c + Vector2(6, 1), Vector2(1, 3)), steel)
+	draw_rect(Rect2(c + Vector2(0, 4), Vector2(8, 5)), steel)
+	draw_rect(Rect2(c + Vector2(3, 6), Vector2(2, 2)), Color(0.08, 0.08, 0.1))
+
+
+## Открытый сундук заперт для этого игрока: его хозяина нет в мире выделенного сервера (NetLapse,
+## ADR-018 § 3.5). Положить можно, взять — нет. Клиент знает это из записи сети сундука — окно
+## говорит о замке сразу, а не отказом хоста после нажатия.
+func _chest_locked() -> bool:
+	return chest != null and chest is Chest and (chest as Chest).locked_to(player)
+
+
+## Что окно говорит о запертом сундуке одной строкой: чей он и что с ним можно; срок близко —
+## через сколько дней он станет общим.
+func _locked_line() -> String:
+	return (chest as Chest).locked_line() if _chest_locked() else ""
+
+
+## Отказ взять из запертого сундука: строка обратной связи, команда хосту не уходит.
+func _refuse_locked() -> void:
+	_feedback(_locked_line(), C_WARN, {}, false)
 
 
 func _button(r: Rect2, label: String, enabled: bool) -> void:
@@ -1530,6 +1574,9 @@ func _draw_bottom(origin: Vector2) -> void:
 		parts = ["ЛКМ — взять/положить", "ПКМ — половина"]
 		parts.append("Shift+ЛКМ — переложить в сундук/инвентарь" if chest else "Shift+ЛКМ — хотбар/рюкзак")
 		parts.append_array(["E / Esc — закрыть", "наведи — подсказка"])
+	if _chest_locked() and held.is_empty():
+		var soon: String = NetLapse.soon_short((chest as Chest).days_to_free())
+		parts.push_front(tr("сундук заперт: положить можно, взять — нет") + ("" if soon == "" else "  ·  " + soon))
 	# Части по важности: что не влезает целиком — пропускаем, не обрезаем.
 	var line: String = ""
 	for p in parts:
@@ -1723,7 +1770,10 @@ func _tooltip_for(t: Dictionary) -> Array:
 				return out
 			out.append(_line("%s ×%d" % [DB.item_name(s.id), s.count], C_TEXT, s.id))
 			out.append_array(_about_lines(s.id))
-			if UI.touch_on:
+			if from_chest and _chest_locked():
+				# Запертый сундук: «как взять» не говорим — взять нельзя; говорим почему.
+				out.append(_line(_locked_line(), C_WARN))
+			elif UI.touch_on:
 				# На телефоне нет ни Shift, ни кнопок мыши: раньше осмотр показывал их и там.
 				out.append(_line("Без «осмотра»: тап — взять в лапу, тап по другой ячейке — положить", C_DIM))
 			else:
@@ -1744,7 +1794,10 @@ func _tooltip_for(t: Dictionary) -> Array:
 		"num":
 			out = _num_tooltip(int(t["i"]) == 1)
 		"take_all":
-			out.append(_line("Переложить всё из сундука в инвентарь (что влезет).", C_TEXT))
+			if _chest_locked():
+				out.append(_line(_locked_line(), C_WARN))
+			else:
+				out.append(_line("Переложить всё из сундука в инвентарь (что влезет).", C_TEXT))
 		"put_all":
 			out.append(_line("Переложить весь рюкзак в сундук. Хотбар (верхний ряд) остаётся при тебе.", C_TEXT))
 		"move":
@@ -2290,6 +2343,9 @@ func _consume_latch(right: bool) -> bool:
 func quick_move_chest(index: int) -> int:
 	if chest == null:
 		return 0
+	if _chest_locked():
+		_refuse_locked()
+		return 0
 	if Net.is_client():   # СЕТЬ (ADR-002): команду выполняет хост
 		return _net_quick(NetCodec.Box.CHEST, index)
 	var r: Dictionary = InvOps.quick_from_chest(player.inv, chest, index)
@@ -2310,6 +2366,9 @@ func quick_move_inv(index: int) -> int:
 ## «Забрать всё»: всё из сундука — в инвентарь, что влезет. Возвращает число предметов.
 func take_all() -> int:
 	if chest == null:
+		return 0
+	if _chest_locked():
+		_refuse_locked()
 		return 0
 	if Net.is_client():   # СЕТЬ (ADR-002): команду выполняет хост
 		InvOps.send(NetCodec.InvOp.TAKE_ALL, {"cell": InvOps.cell_of(chest)}, _on_net_op.bind(-12.0))
@@ -2470,6 +2529,9 @@ func drop_slot(kind: String, index: int, n: int = 1) -> int:
 	var s: ItemStack = arr[index]
 	if s.is_empty():
 		return 0
+	if kind == "chest" and _chest_locked():
+		_refuse_locked()
+		return 0
 	var k: int = mini(n, s.count)
 	if Net.is_client():   # СЕТЬ (ADR-002): бросает хост
 		InvOps.send(NetCodec.InvOp.DROP, {"from": box, "fslot": index, "id": s.id, "n": k,
@@ -2556,6 +2618,15 @@ func _click_chest(index: int, right: bool) -> void:
 	if not held.is_empty() and Balance.rented(held.id):
 		_feedback(InvOps.RENT_STAYS, C_WARN, {}, false)
 		return
+	# Запертый сундук: положить в пустую ячейку или к такой же стопке можно; взять и обменять
+	# стопку на лежащую — нет (как решит и хост: InvOps._takes_from_locked).
+	if _chest_locked():
+		var there: ItemStack = chest.slots[index]
+		if held.is_empty() and there.is_empty():
+			return
+		if held.is_empty() or (not there.is_empty() and there.id != held.id):
+			_refuse_locked()
+			return
 	if Net.is_client():   # СЕТЬ (ADR-002): рука — окно, перекладывает хост
 		_net_click(NetCodec.Box.CHEST, index, right)
 		return

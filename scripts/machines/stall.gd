@@ -427,7 +427,7 @@ func _arrive(id: int, n: int, price: int) -> Dictionary:
 ## просит то, что в лавке есть (Farm.make_plan).
 func stock() -> Dictionary:
 	var out: Dictionary = {}
-	for m in Workplace.chests_near(cell):
+	for m in _stores():
 		for s in (m as Chest).slots:
 			if not s.is_empty():
 				out[int(s.id)] = int(out.get(int(s.id), 0)) + int(s.count)
@@ -437,10 +437,20 @@ func stock() -> Dictionary:
 ## Сундук рядом (не дальше WORK_CHEST_CELLS клеток, ближний первым), где товара id хватает
 ## на покупку. null — такого нет. Раньше прилавок смотрел только в один ближайший сундук.
 func _chest_with(id: int, n: int) -> Chest:
-	for m in Workplace.chests_near(cell):
+	for m in _stores():
 		if chest_count(m, id) >= n:
 			return m
 	return null
+
+
+## Сундуки рядом, из которых прилавок берёт товар, ближние первыми. Сундук ушедшего хозяина
+## чужому прилавку товар не отдаёт (Chest.gives_to): иначе его вещи продавал бы сосед.
+func _stores() -> Array:
+	var out: Array = []
+	for m in Workplace.chests_near(cell):
+		if (m as Chest).gives_to(self):
+			out.append(m)
+	return out
 
 
 func _in_queue(who: int) -> bool:

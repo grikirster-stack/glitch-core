@@ -114,7 +114,8 @@ func _pull_from_chests() -> void:
 		return
 	for d in NEIGHBORS:
 		var n = World.machines.get(cell + d)
-		if not (n is Chest):
+		# Сундук ушедшего хозяина чужому огоньку угля не даёт (Chest.gives_to).
+		if not (n is Chest) or not (n as Chest).gives_to(self):
 			continue
 		var id: int = n.take_any(IDs.I.NONE, input_accepts)
 		if id != IDs.I.NONE:

@@ -9,6 +9,11 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##  * сто первый день от первого ухода (пятьдесят первый от второго): сундук Ани заперт для
 ##    Бориса — взять, забрать всё и унести пустой сундук нельзя, положить можно; у открытого
 ##    сундука и у отказа — слова хозяина игры;
+##  * о замке клиент знает заранее, из записи сети сундука: плашка говорит о нём до открытия,
+##    кнопки «Забрать» нет, окно отказывает сразу — команда хосту не уходит;
+##  * раздатчик, который Борис сам ставит к запертому сундуку, ничего из него не выдаёт: сервер
+##    помнит, кто поставил постройку; Борис видит причину в подсказке раздатчика и в ленте;
+##  * сто сорок девятый день: до общего хозяйства день — плашка, окно и отказ называют срок;
 ##  * сто пятьдесят первый день: срок вышел — сундуки и копилка ничьи. В файле мира — когда кого
 ##    видели и чьё хозяйство стало общим; в снимке входа этого нет. Борис берёт уголь, уносит
 ##    сундук и копилку; у него на экране постройки ничьи, в хронике мира — запись;
@@ -111,9 +116,13 @@ func run_host() -> void:
 	pail.stamp(p0)
 	pail.put(6)
 	p0.inv.add(IDs.I.GLASS, 3)
+	# Борису — раздатчик: он поставит его над сундуком Ани, когда тот будет заперт.
+	var disp_c: Vector2i = full_c + Vector2i(0, -1)
+	World.set_tile(disp_c.x, disp_c.y, IDs.T.AIR)
+	p1.inv.add(IDs.I.DISPENSER, 1)
 	ok("Аня у своего хозяйства, Борис — между её сундуками", await teleport_proxy(p0, World.cell_to_world(at))
 			and await teleport_proxy(p1, World.cell_to_world(at + Vector2i(3, 0))))
-	share_put("plan", {"full": full_c, "empty": empty_c, "pail": pail_c})
+	share_put("plan", {"full": full_c, "empty": empty_c, "pail": pail_c, "disp": disp_c})
 	await barrier("built")
 
 	# --- Хозяйка в мире: её сундук открыт, как раньше.
@@ -140,11 +149,25 @@ func run_host() -> void:
 	ok("хост: 101-й день (51-й от её последнего входа) — срок не вышел", NetLapse.sweep() == 0 and full.owner_uid == uid
 			and empty.owner_uid == uid and pail.owner_uid == uid)
 	await barrier("d101", 1)
+	# Борис поставил раздатчик над запертым сундуком: импульс — и ничего.
+	await barrier("disp", 1, 120.0)
+	var disp: Dispenser = World.machines.get(disp_c) as Dispenser
+	ok("хост: раздатчик Бориса стоит у сундука Ани, и сервер помнит, кто его поставил", disp != null
+			and disp.placed_by == client_uid(1) and NetLapse.locked_for(full, disp),
+			"поставил %d" % (disp.placed_by if disp != null else -1))
+	var given: int = disp.dispense() if disp != null else -1
+	ok("хост: из запертого сундука раздатчик Бориса ничего не выдал", given == IDs.I.NONE and _coal(full) == 5
+			and disp != null and disp._locked, "выдал %d, угля %d" % [given, _coal(full)])
+	await barrier("disp_done", 1)
 	await barrier("d101_done", 1, 60.0)
 	ok("хост: из запертого сундука ничего не ушло, а положенное Борисом легло", _coal(full) == 5 and World.machines.get(empty_c) == empty
 			and World.machines.get(pail_c) == pail, "угля в сундуке %d" % _coal(full))
 	Away.now_override = T0 + 149 * DAY
-	ok("хост: 149-й день — у Ани прошло 99, всё её", NetLapse.sweep() == 0 and full.owner_uid == uid)
+	ok("хост: 149-й день — у Ани прошло 99, всё её; до общего хозяйства день", NetLapse.sweep() == 0 and full.owner_uid == uid
+			and NetLapse.days_left(full) == 1, "осталось дней %d" % NetLapse.days_left(full))
+	await barrier("d149", 1)
+	await barrier("d149_done", 1, 60.0)
+	ok("хост: и за день до срока из сундука ничего не ушло", _coal(full) == 5, "угля %d" % _coal(full))
 
 	# --- Сто пятьдесят первый: срок вышел.
 	Away.now_override = T0 + 151 * DAY
@@ -158,7 +181,16 @@ func run_host() -> void:
 	ok("хост: в файле мира — когда кого видели и чьё хозяйство стало общим", saved
 			and int((lapse.get("seen", {}) as Dictionary).get(uid, 0)) == T0 + 50 * DAY and int(note.get("n", 0)) == 3
 			and (lapse.get("cells", PackedInt32Array()) as PackedInt32Array).size() == 3, str(lapse))
-	ok("хост: в снимок входа сроки не идут — там uid игроков", not Save.gather_join().has("lapse"))
+	var join: Dictionary = Save.gather_join()
+	var marks: Array = [0, 0]
+	for rec in file.get("machines", []):
+		if rec is Dictionary and int(rec.get("by", 0)) == client_uid(1):
+			marks[0] += 1
+	for rec in join.get("machines", []):
+		if rec is Dictionary and rec.has("by"):
+			marks[1] += 1
+	ok("хост: в снимок входа сроки не идут — там uid игроков", not join.has("lapse"))
+	ok("хост: кто поставил раздатчик — в файле мира есть, в снимке входа нет", int(marks[0]) == 1 and int(marks[1]) == 0, str(marks))
 	Save.remove(SLOT)
 	await barrier("d151", 1)
 	await barrier("d151_done", 1, 60.0)
@@ -208,6 +240,18 @@ func run_client(i: int) -> void:
 
 	# --- Сто первый день: Ани нет — её сундук заперт.
 	await barrier("d101", -1, 200.0)
+	# О замке клиент знает из записи сети сундука — раньше, чем тронул его.
+	var empty: Chest = World.machines.get(empty_c) as Chest
+	ok("c1: запись сети сундуков Ани говорит о замке; срок не близко", await wait_until(func() -> bool:
+		return full.net_locked and empty != null and empty.net_locked, WAIT) and full.locked_to(player) and full.net_days == 0,
+			"заперт %s, дней %d" % [full.net_locked, full.net_days])
+	aim(full.global_position)
+	await wait(0.4)
+	ok("c1: плашка у запертого сундука говорит о замке до того, как его открыли",
+			String(UI.hud.hint_text) == "Заперт: хозяина нет в мире · [E] — открыть", "«%s»" % UI.hud.hint_text)
+	ok("c1: кнопки «Забрать» у запертого пустого сундука нет", empty != null and not UI.hud._can_show_pickup(empty)
+			and empty.pickup_denied() == "Хозяина этого сундука сейчас нет в мире: забрать его нельзя.",
+			empty.pickup_denied() if empty != null else "")
 	var take: Array = await _move(full, NetCodec.Box.CHEST, 0, NetCodec.Box.INV, S2, 1)
 	ok("c1: Ани нет в мире — взять из её сундука нельзя, отказ называет хозяйку", not bool(take[0])
 			and String(take[1]) == "Это сундук котика Аня, а его сейчас нет в мире: положить можно, взять — нет.", String(take[1]))
@@ -230,9 +274,48 @@ func run_client(i: int) -> void:
 	clear_input()
 	ok("c1: сундук открывается, строка говорит: положить можно, взять — нет", opened and await wait_until(func() -> bool:
 		return notes_with("положить можно, взять — нет") >= 1, WAIT), str(notes.slice(-3)))
+	# Окно знает о замке само: отказ — сразу, команда хосту не уходит.
+	var local_all: int = UI.panel.take_all()
+	var said_all: String = UI.panel.last_feedback
+	UI.panel._click_chest(0, false)
+	ok("c1: окно запертого сундука — заголовок с замком; «Забрать всё» и «взять в лапу» отказывают сразу, без хоста",
+			UI.panel._chest_locked() and UI.panel._chest_caption().contains("заперт") and local_all == 0
+			and said_all == "Хозяина этого сундука сейчас нет в мире: положить можно, взять — нет."
+			and UI.panel.held.is_empty() and InvOps.pending_count() == 0,
+			"«%s» | «%s», ждёт ответа %d" % [UI.panel._chest_caption(), said_all, InvOps.pending_count()])
 	UI.panel.close()
 	await wait(0.3)
+	# Раздатчик к запертому сундуку: Борис ставит его сам — сервер помнит, чей он.
+	var disp_c: Vector2i = plan["disp"]
+	ok("c1: раздатчик пришёл в рюкзак", await wait_until(func() -> bool:
+		return player.inv.count_of(IDs.I.DISPENSER) >= 1, WAIT))
+	ok("c1: Борис поставил раздатчик над сундуком Ани", await _place(IDs.I.DISPENSER, disp_c),
+			str(World.machines.get(disp_c)))
+	await barrier("disp", -1, 60.0)
+	await barrier("disp_done", -1, 60.0)
+	aim(World.cell_to_world(disp_c))
+	await wait(0.4)
+	ok("c1: раздатчик говорит, почему молчит, — подсказкой", await wait_until(func() -> bool:
+		return String(UI.hud.hint_text).begins_with("Сундук рядом заперт: хозяина нет в мире"), WAIT), "«%s»" % UI.hud.hint_text)
+	ok("c1: и строкой в ленте — тому, кто его поставил", await wait_until(func() -> bool:
+		return notes_with("Раздатчик: сундук котика Аня заперт, пока его нет в мире, — из него не берёт.") >= 1, WAIT),
+			str(notes.slice(-3)))
 	await barrier("d101_done")
+
+	# --- Сто сорок девятый день: до общего хозяйства день — сундук говорит об этом.
+	await barrier("d149", -1, 200.0)
+	ok("c1: срок пришёл в записи сети сундука", await wait_until(func() -> bool: return full.net_days == 1, WAIT)
+			and full.net_locked, "дней %d" % full.net_days)
+	aim(full.global_position)
+	await wait(0.4)
+	ok("c1: плашка и окно называют срок", String(UI.hud.hint_text) == "Заперт, через 1 день станет общим · [E] — открыть"
+			and full.locked_line() == "Хозяина этого сундука сейчас нет в мире: положить можно, взять — нет. Через 1 день он станет общим.",
+			"«%s» | «%s»" % [UI.hud.hint_text, full.locked_line()])
+	var late: Array = await _move(full, NetCodec.Box.CHEST, 0, NetCodec.Box.INV, S2, 1)
+	ok("c1: отказ хоста — с ником хозяйки и сроком", not bool(late[0]) and String(late[1])
+			== "Это сундук котика Аня, а его сейчас нет в мире: положить можно, взять — нет. Через 1 день он станет общим.",
+			String(late[1]))
+	await barrier("d149_done")
 
 	# --- Сто пятьдесят первый: хозяйство общее.
 	await barrier("d151", -1, 200.0)
@@ -311,6 +394,28 @@ func _send(op: int, args: Dictionary) -> Array:
 func _move(ch: Chest, from: int, fslot: int, to: int, tslot: int, n: int) -> Array:
 	return await _send(NetCodec.InvOp.MOVE, {"from": from, "fslot": fslot, "to": to, "tslot": tslot, "id": IDs.I.COAL,
 			"n": n, "flags": 0, "cell": InvOps.cell_of(ch)})
+
+
+## Поставить предмет item из хотбара в клетку c: выбрать, навести, ПКМ. true — постройка встала.
+func _place(item: int, c: Vector2i) -> bool:
+	var slot: int = -1
+	for k in player.inv.hotbar_size:
+		if player.inv.slots[k].id == item and not player.inv.slots[k].is_empty():
+			slot = k
+			break
+	if slot < 0:
+		return false
+	player.inv.selected = slot
+	await wait(0.3)
+	aim(World.cell_to_world(c))
+	await wait(0.2)
+	press_mouse(MOUSE_BUTTON_RIGHT)
+	var placed: bool = await wait_until(func() -> bool:
+		var m = World.machines.get(c)
+		return m != null and is_instance_valid(m), WAIT)
+	release_mouse(MOUSE_BUTTON_RIGHT)
+	await wait(0.2)
+	return placed
 
 
 ## [X] по постройке в точке at.

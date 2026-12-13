@@ -304,6 +304,9 @@ func _draw() -> void:
 		draw_rect(Rect2(3.0, 3.0, 5.0, 5.0), C_WOOD_D)
 		draw_rect(Rect2(4.0, 5.0, 3.0, 1.0), C_LABEL)
 		draw_rect(Rect2(5.0, 4.0, 1.0, 3.0), C_LABEL)
+	if locked_to(Game.player):
+		# Хозяина нет в мире выделенного сервера: взять из ящика нельзя — замок в углу.
+		_draw_padlock(Vector2(-5.0, -3.0))
 
 
 func save_state() -> Dictionary:
