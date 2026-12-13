@@ -159,6 +159,9 @@ static func create(p_kind: String) -> MachineBase:
 			m = Scoreboard.new()
 		"SkiRental":
 			m = SkiRental.new()
+		# --- Ворота для мячика (docs/adr/0022-toy-ball.md, этап 2) ---
+		"Goal":
+			m = ToyGoal.new()
 		# --- Логика, пакет 2: входы и выходы (docs/logic.md) ---
 		"Plate":
 			m = PressurePlate.new()

@@ -263,6 +263,15 @@ func kick(by: Node2D, dir: Vector2) -> void:
 	_sound("hit", -9.0, 1.5)
 
 
+## Ворота выкатывают мячик на поле (ToyGoal): скорость v, мячик просыпается. Касанием героя
+## это не считается — счёт набивания не растёт.
+func kick_out(v: Vector2) -> void:
+	if net_puppet:
+		return
+	vel = v
+	_wake()
+
+
 func _touched(hero: Node2D, airborne: bool) -> void:
 	_cd[hero.get_instance_id()] = Balance.BALL_TOUCH_CD
 	touches += 1

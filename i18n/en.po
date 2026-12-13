@@ -12,6 +12,10 @@ msgid "Белый лепесток"
 msgstr "White petal"
 
 #: scripts/autoload/db.gd
+msgid "Ворота"
+msgstr "Goal"
+
+#: scripts/autoload/db.gd
 msgid "Гирлянда"
 msgstr "String Light"
 
@@ -1058,6 +1062,10 @@ msgid "Возьми мячик в лапу и брось: летит по дуг
 msgstr "Hold the ball and throw it: it flies in an arc, bounces off the ground and walls, then rolls"
 
 #: scripts/core/item_notes.gd
+msgid "Ворота сами выкатят мячик обратно. E у ворот — обнулить счёт. Двое ворот — уже матч"
+msgstr "The goal rolls the ball back out by itself. E at the goal resets the score. Two goals make a match"
+
+#: scripts/core/item_notes.gd
 msgid "Второй и третий цвет нашивки — цветки в кроне; больше вышито — пышнее крона"
 msgstr "The second and third patch colors are blossoms in the crown; the more you stitched, the fuller the crown"
 
@@ -1098,6 +1106,10 @@ msgid "Другой лепесток — другой цвет, прежний �
 msgstr "Another petal — another color, and the old one returns to your backpack. The lamp needs no fuel"
 
 #: scripts/core/item_notes.gd
+msgid "Забей в них мячик — «ГОЛ!» и салют. Над воротами счёт; двое ворот — уже футбол"
+msgstr "Kick the ball in — “GOAL!” and fireworks. The score is above the goal; two goals make a match"
+
+#: scripts/core/item_notes.gd
 msgid "Задняя стенка домика из досок. Ходить и ставить вещи не мешает — просто уютно"
 msgstr "A back wall made of planks. You can walk and put things in front of it — it is just cozy"
 
@@ -1112,6 +1124,10 @@ msgstr "A strong trunk block: the treehouse rests on blocks like this. Place it 
 #: scripts/core/item_notes.gd
 msgid "Листва для кроны и живой изгороди: ставится блоком, а пройти сквозь неё можно"
 msgstr "Leaves for a treetop or a hedge: it is a block, but you can walk through it"
+
+#: scripts/core/item_notes.gd
+msgid "Мячик влетел спереди — гол: счёт над воротами растёт. Сзади и сверху сетка не пускает"
+msgstr "The ball flies in from the front — goal: the score above goes up. The net blocks it from behind and above"
 
 #: scripts/core/item_notes.gd
 msgid "Набеги на него — пнёшь. Подпрыгни под него — отобьёшь головой. Взмах лапой бьёт сильнее"
@@ -1138,8 +1154,16 @@ msgid "Нитка — насовсем: её цвета на нашивке св
 msgstr "A thread is forever: its colors on your patch glow in the dark. The rainbow one takes {thread_rainbow} petals"
 
 #: scripts/core/item_notes.gd
+msgid "Поверни ворота открытой стороной к полю — как любую постройку. Двое ворот ставь напротив"
+msgstr "Turn the goal so its open side faces the field — like any building. Put two goals facing each other"
+
+#: scripts/core/item_notes.gd
 msgid "Посади на траву или землю. Росток растёт только под лучом: без света ждёт и не вянет"
 msgstr "Plant it on grass or dirt. The sprout grows only under a beam: without light it waits and never wilts"
+
+#: scripts/core/item_notes.gd
+msgid "Поставь ворота на землю: им нужна клетка и две пустые над ней. Открыты в одну сторону"
+msgstr "Put the goal on the ground: it needs its cell and two empty cells above. It is open on one side"
 
 #: scripts/core/item_notes.gd
 msgid "Поставь фонарик дома или во дворе. Пустой он не светит"
@@ -1684,6 +1708,10 @@ msgid "Тень рассеяна! Хорошая работа."
 msgstr "The shadow is gone! Good job."
 
 #: scripts/entities/player.gd
+msgid "Воротам нужно место: клетка и ещё две над ней — пустые"
+msgstr "The goal needs room: its cell and two empty cells above"
+
+#: scripts/entities/player.gd
 msgid "Девять жизней! Котик устоял. До рассвета подарок отдыхает."
 msgstr "Nine lives! Your kitty stayed on its paws. The gift rests until dawn."
 
@@ -1922,6 +1950,30 @@ msgstr "The lens is set into the lighthouse."
 #: scripts/machines/siren.gd
 msgid "Сирене нужен луч."
 msgstr "The siren needs a beam."
+
+#: scripts/machines/toy_goal.gd
+msgid "Ворота · забито {n} · [E] — обнулить счёт"
+msgstr "Goal · scored {n} · [E] — reset the score"
+
+#: scripts/machines/toy_goal.gd
+msgid "ГОЛ!"
+msgstr "GOAL!"
+
+#: scripts/machines/toy_goal.gd
+msgid "Гол! В этих воротах уже {n}."
+msgstr "Goal! That makes {n} in this goal."
+
+#: scripts/machines/toy_goal.gd
+msgid "Гол! Забил {who}. В этих воротах уже {n}."
+msgstr "Goal! {who} scored. That makes {n} in this goal."
+
+#: scripts/machines/toy_goal.gd
+msgid "Счёт этих ворот и так ноль. Забей в них мячик!"
+msgstr "This goal's score is already zero. Kick the ball in!"
+
+#: scripts/machines/toy_goal.gd
+msgid "Счёт этих ворот обнулён."
+msgstr "This goal's score is reset."
 
 #: scripts/machines/work_cart.gd
 msgid " Хозяина сундука за тележкой нет в мире: взять из него нельзя. Поставь за ней свой сундук."

@@ -657,6 +657,17 @@ const STAR_THROW_SPEED: float = 300.0
 const STAR_THROW_LIFE: float = 1.6
 const STAR_THROW_DMG: float = 30.0
 const STAR_THROW_CD: float = 0.45
+## Ворота (ADR-022, этап 2). Мячик влетел в ворота спереди — гол. Он лежит в сетке GOAL_HOLD
+## секунд, потом ворота выкатывают его на поле: GOAL_RETURN px/с вперёд и GOAL_RETURN_UP вверх
+## — клетки на четыре, чтобы его снова можно было разыграть. «ГОЛ!» висит над воротами
+## GOAL_FLASH секунд; героям ближе GOAL_TELL px (сорок клеток) говорят, кто забил. Счёт — до
+## GOAL_MAX: двух цифр над воротами хватает на любой матч.
+const GOAL_HOLD: float = 1.2
+const GOAL_RETURN: float = 130.0
+const GOAL_RETURN_UP: float = 170.0
+const GOAL_FLASH: float = 1.8
+const GOAL_TELL: float = 640.0
+const GOAL_MAX: int = 99
 ## Тени и ниндзя не дружат (ADR-024, docs/cats.md). Звёздочка ниндзя, встретив тень на пути,
 ## ранит её на SHURIKEN_SHADE_DMG — как звёздочка героя (рой рассыпается), — и тень
 ## SHADE_GRUDGE секунд идёт к ниндзя, а не к герою. Тень ближе NINJA_SHADE_SHY px — ниндзя
