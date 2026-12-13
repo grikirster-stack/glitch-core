@@ -1038,6 +1038,10 @@ msgid "три разных луча по очереди, каждый — не �
 msgstr "three different beams in turn, each for at least a quarter of the growth"
 
 #: scripts/core/item_notes.gd
+msgid "E у ворот — обнулить счёт. Пока висит «ГОЛ!», сквозь ворота идёт луч: подключи счётчик"
+msgstr "E at the goal resets the score. While “GOAL!” is shown, a beam passes through the goal: connect a counter"
+
+#: scripts/core/item_notes.gd
 msgid "Брось и пинай: набеги, подпрыгни под него или махни лапой. E рядом — забрать"
 msgstr "Throw it and kick it: run into it, jump under it or swing your paw. Press E nearby to pick it up"
 
@@ -1060,10 +1064,6 @@ msgstr "Hold a light flower petal and press E at the lamp: it will glow the colo
 #: scripts/core/item_notes.gd
 msgid "Возьми мячик в лапу и брось: летит по дуге, скачет от земли и стен, потом катится"
 msgstr "Hold the ball and throw it: it flies in an arc, bounces off the ground and walls, then rolls"
-
-#: scripts/core/item_notes.gd
-msgid "Ворота сами выкатят мячик обратно. E у ворот — обнулить счёт. Двое ворот — уже матч"
-msgstr "The goal rolls the ball back out by itself. E at the goal resets the score. Two goals make a match"
 
 #: scripts/core/item_notes.gd
 msgid "Второй и третий цвет нашивки — цветки в кроне; больше вышито — пышнее крона"
@@ -1126,8 +1126,8 @@ msgid "Листва для кроны и живой изгороди: стави
 msgstr "Leaves for a treetop or a hedge: it is a block, but you can walk through it"
 
 #: scripts/core/item_notes.gd
-msgid "Мячик влетел спереди — гол: счёт над воротами растёт. Сзади и сверху сетка не пускает"
-msgstr "The ball flies in from the front — goal: the score above goes up. The net blocks it from behind and above"
+msgid "Мячик влетел спереди — гол: счёт растёт, ворота сами выкатят мячик обратно на поле"
+msgstr "The ball flies in from the front — goal: the score goes up, and the goal rolls the ball back onto the field"
 
 #: scripts/core/item_notes.gd
 msgid "Набеги на него — пнёшь. Подпрыгни под него — отобьёшь головой. Взмах лапой бьёт сильнее"

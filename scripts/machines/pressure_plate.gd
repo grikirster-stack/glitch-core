@@ -1,8 +1,9 @@
 class_name PressurePlate
 extends Lever
 ## Нажимная плитка (docs/logic.md, пакет 2): луч проходит сквозь неё, пока на плитке
-## стоит котик, житель, враг или заводной котик (docs/clockwork.md, этап 4). Автодверь
-## «подошёл — открылось», ловушка, звонок.
+## стоит котик, житель, враг или заводной котик (docs/clockwork.md, этап 4) — или лежит
+## мячик (docs/adr/0022-toy-ball.md, § 8). Автодверь «подошёл — открылось», ловушка, звонок,
+## «закати мячик — откроется».
 ## Кто стоит — считает хост (раз в PLATE_CHECK с); клиент видит «нажата» битом net_state.
 
 const PLATE_CHECK: float = 0.1
@@ -26,14 +27,14 @@ func _process(delta: float) -> void:
 	set_on(pressed_now())
 
 
-## Кто-то в клетке плитки: герой (живой), житель Мурграда, враг или заводной котик.
+## Кто-то в клетке плитки: герой (живой), житель Мурграда, враг, заводной котик или мячик.
 func pressed_now() -> bool:
 	var r: Rect2 = Rect2(World.cell_to_world(cell) - Vector2(8.0, 8.0), Vector2(16.0, 16.0))
 	for p in Game.players:
 		if is_instance_valid(p) and not p.dead and not bool(p.get("server_ghost")):
 			if Rect2(p.global_position - Player.SIZE * 0.5, Player.SIZE).intersects(r.grow(-2.0)):
 				return true
-	for g in ["village_cat", "phantom", "cat_mob"]:
+	for g in ["village_cat", "phantom", "cat_mob", ToyBall.GROUP]:
 		for n in get_tree().get_nodes_in_group(g):
 			if n is Node2D and r.grow(4.0).has_point((n as Node2D).global_position):
 				return true
