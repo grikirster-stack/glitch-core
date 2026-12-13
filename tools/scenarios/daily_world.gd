@@ -335,7 +335,7 @@ func _foreign() -> void:
 			int(away.get("day", 0)) == 6 and int(away.get("home_seed", 0)) == 20261214 and int(away.get("seed", 0)) == 987654
 			and _menu.daily_button.text == "Мир дня · 14 декабря · смена 6" and String(back.get("load", "")) == slot
 			and int(back.get("seed", 0)) == 987654, "%s | %s" % [_menu.daily_button.text, str(back)])
-	ok("в «Загрузить» у него номер мира, а не сид края", MainMenu.save_row_text(away).contains("сид 20261214 · смена 6"),
+	ok("в «Загрузить» у него номер мира, а не сид края", MainMenu.save_row_text(away).contains("мир № 20261214 · смена 6"),
 			MainMenu.save_row_text(away).replace("\n", " | "))
 
 
@@ -349,10 +349,17 @@ func _nick_and_host() -> void:
 	_menu._on_nick_changed("Аня")
 	ok("имя не годится — «Мир дня» серая, как «Новый мир»; имя поправили — снова нажимается", grey
 			and not _menu.daily_button.disabled)
+	# Одно слово на всех экранах (#985): число мира в форме хоста зовётся так же, как в
+	# «Свободной игре», — «Номер мира»; слова «сид» игрок не видит.
+	var label: Label = _menu.host_seed_edit.get_parent().get_parent().get_child(0) as Label
+	ok("в форме «Создать игру» поле зовётся «Номер мира», подсказка в нём — как в «Свободной игре»", label != null
+			and label.text == "Номер мира" and _menu.host_seed_edit.placeholder_text == _menu.seed_edit.placeholder_text
+			and not _menu.host_seed_edit.placeholder_text.contains("сид"), "%s | %s" % [label.text if label != null else "?",
+			_menu.host_seed_edit.placeholder_text])
 	_menu.host_seed_edit.text = ""
 	_menu.host_daily_button.pressed.emit()
 	var form: Dictionary = MainMenu.host_form("Мурград Аня", _menu.host_seed_edit.text, 2, "")
-	ok("«Создать игру»: кнопка «Мир дня» кладёт номер сегодняшнего мира в поле сида", _menu.host_seed_edit.text == "20261214"
+	ok("«Создать игру»: кнопка «Мир дня» кладёт номер сегодняшнего мира в поле «Номер мира»", _menu.host_seed_edit.text == "20261214"
 			and bool(form["ok"]) and int(form["seed"]) == 20261214
 			and _menu.host_daily_button.get_parent() == _menu.host_seed_edit.get_parent(), str(form))
 
