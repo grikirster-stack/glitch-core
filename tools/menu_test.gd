@@ -1290,11 +1290,11 @@ class Runner extends Node:
 		var t_single: String = menu.save_buttons[by_slot.get(SAVE_SLOTS[0], 0)].text
 		var t_net: String = menu.save_buttons[by_slot.get(SAVE_SLOTS[1], 0)].text
 		var b_bad: Button = menu.save_buttons[by_slot.get(SAVE_SLOTS[2], 0)]
-		_ok("строка одиночного: дата, сид, смена, игроки", t_single.begins_with("Одиночная · ")
-				and t_single.contains("сид 4242 · смена 3 · игрок 1") and t_single.contains("\n"),
+		_ok("строка одиночного: дата, номер мира, смена, игроки — слова «сид» игрок не видит", t_single.begins_with("Одиночная · ")
+				and t_single.contains("мир № 4242 · смена 3 · игрок 1") and t_single.contains("\n") and not t_single.contains("сид"),
 				t_single.replace("\n", " | "))
-		_ok("строка сетевого: имя игры, сид, смена, ники", t_net.begins_with("Сетевая «Экспедиция Аня» · ")
-				and t_net.contains("сид 777 · смена 5 · игроков 2: Аня, Борис"), t_net.replace("\n", " | "))
+		_ok("строка сетевого: имя игры, номер мира, смена, ники", t_net.begins_with("Сетевая «Экспедиция Аня» · ")
+				and t_net.contains("мир № 777 · смена 5 · игроков 2: Аня, Борис"), t_net.replace("\n", " | "))
 		_ok("битый файл — тусклая строка с причиной, загрузить её нельзя", b_bad.text.contains("не читается")
 				and not menu.row_loadable(by_slot.get(SAVE_SLOTS[2], 0))
 				and b_bad.get_theme_color("font_color") == mm.DIM_ROW_COLOR, b_bad.text.replace("\n", " | "))
@@ -2585,8 +2585,8 @@ func _tap_load_button() -> void:
 ## Экран «load» свёрстан: строка сохранения и тап по ней.
 func _tap_load_row() -> void:
 	var row: String = _menu.save_buttons[0].text if not _menu.save_buttons.is_empty() else ""
-	_ok("тап «Загрузить» — список, строка сохранения: сид 4242, смена 3", _menu.current_screen == "load"
-			and _menu.saves.size() == 1 and row.contains("сид 4242 · смена 3"), row.replace("\n", " | "))
+	_ok("тап «Загрузить» — список, строка сохранения: мир № 4242, смена 3", _menu.current_screen == "load"
+			and _menu.saves.size() == 1 and row.contains("мир № 4242 · смена 3"), row.replace("\n", " | "))
 	_tap(_menu.save_buttons[0])
 	_ok("тап по строке — выбрана", _menu.selected_save == 0 and _menu.save_buttons[0].button_pressed)
 
@@ -2640,7 +2640,7 @@ func _tap_host(step: int) -> void:
 		14:
 			_tap(_menu.save_buttons[0])
 			_tap(_menu.load_go_button)
-			_ok("тап «Выбрать» — форма: сид 4242 из файла, поле закрыто", _menu.current_screen == "host"
+			_ok("тап «Выбрать» — форма: номер мира 4242 из файла, поле закрыто", _menu.current_screen == "host"
 					and _menu.host_load_slot == "1" and _menu.host_seed_edit.text == "4242"
 					and not _menu.host_seed_edit.editable)
 		15:

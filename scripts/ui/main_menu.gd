@@ -2005,7 +2005,7 @@ func _build_host_screen() -> void:
 	host_name_edit = _edit("Мурград <ник>")
 	host_name_edit.max_length = NAME_MAX + 8
 	_field_row(page, "Имя игры", host_name_edit)
-	host_seed_edit = _edit("сид: случайный")
+	host_seed_edit = _edit("пусто — случайный мир")   # те же слова, что на экране «Свободная игра»
 	# Мир дня (ADR-023): номер сегодняшнего мира — в поле одним нажатием.
 	host_daily_button = _button("Мир дня")
 	host_daily_button.tooltip_text = "Сегодня у всех котиков один и тот же мир: его номер — дата"
@@ -2015,7 +2015,7 @@ func _build_host_screen() -> void:
 	host_seed_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	seed_row.add_child(host_seed_edit)
 	seed_row.add_child(host_daily_button)
-	_field_row(page, "Сид", seed_row)
+	_field_row(page, "Номер мира", seed_row)
 	var slots_row: HBoxContainer = HBoxContainer.new()
 	slots_row.add_theme_constant_override("separation", 10)
 	var group: ButtonGroup = ButtonGroup.new()
@@ -3238,7 +3238,8 @@ static func load_session(info: Dictionary) -> Dictionary:
 	return {"mode": "single", "seed": int(info["seed"]), "hardcore": false, "load": String(info["slot"])}
 
 
-## Строка списка: название или тип и дата; сид, смена, игроки (битый файл — причина).
+## Строка списка: название или тип и дата; номер мира, смена, игроки (битый файл — причина).
+## Игроку число зовётся «номер мира» на всех экранах; «сид» — слово кода и журналов.
 ## Запись истории мира (SaveHistory.list) — своя строка, copy_row_text.
 static func save_row_text(info: Dictionary) -> String:
 	if bool(info.get("copy", false)):
@@ -3258,7 +3259,7 @@ static func save_row_text(info: Dictionary) -> String:
 		var nicks: PackedStringArray = info.get("nicks", PackedStringArray())
 		who = Tr.s("игроков %d: %s") % [int(info["players"]), ", ".join(nicks)]
 	# Номер мира — тот, с которого игра началась (в другом краю у файла свой сид края).
-	return Tr.s("%s\nсид %d · смена %d · %s") % [head, int(info.get("home_seed", info["seed"])), int(info["day"]), who]
+	return Tr.s("%s\nмир № %d · смена %d · %s") % [head, int(info.get("home_seed", info["seed"])), int(info["day"]), who]
 
 
 ## Строка записи истории: что это за запись, какой смены и когда записана; ниже — зачем она.

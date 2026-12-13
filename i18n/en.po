@@ -2365,18 +2365,18 @@ msgstr ""
 #: scripts/ui/main_menu.gd
 msgid ""
 "%s\n"
-"не читается: %s"
+"мир № %d · смена %d · %s"
 msgstr ""
 "%s\n"
-"can't be read: %s"
+"world #%d · day %d · %s"
 
 #: scripts/ui/main_menu.gd
 msgid ""
 "%s\n"
-"сид %d · смена %d · %s"
+"не читается: %s"
 msgstr ""
 "%s\n"
-"seed %d · day %d · %s"
+"can't be read: %s"
 
 #: scripts/ui/main_menu.gd
 msgid "%s удалится насовсем вместе с автосохранениями. Нажми ещё раз."
@@ -3080,10 +3080,6 @@ msgid "Сеть: "
 msgstr "Network: "
 
 #: scripts/ui/main_menu.gd
-msgid "Сид"
-msgstr "Seed"
-
-#: scripts/ui/main_menu.gd
 msgid "Сколько прокатов курорта можно поставить в своей игре. Прокат один — кто первый занял, тому и рыбки. На сервере решает сервер."
 msgstr "How many resort rental stands can be placed in your own game. A stand has one owner — whoever takes it first gets the fish. On a server, the server decides."
 
@@ -3326,10 +3322,6 @@ msgstr "the port is a number from 1 to 65535"
 #: scripts/ui/main_menu.gd
 msgid "пусто — случайный мир"
 msgstr "empty — a random world"
-
-#: scripts/ui/main_menu.gd
-msgid "сид: случайный"
-msgstr "seed: random"
 
 #: scripts/ui/main_menu.gd
 msgid "скрыты"
