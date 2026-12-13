@@ -116,6 +116,9 @@ const CARD_NOTE_GAP: float = 4.0
 const HERB_ICON: float = 32.0
 const HERB_GAP: float = 6.0
 const ROW_HERBARIUM: String = "herbarium"
+## Птичий альбом (BirdAlbum) в карточке пера ночной птицы: полоска из шести птиц — в клетках
+## того же размера, что у гербария.
+const ROW_BIRDS: String = "birds"
 
 ## Какая страница открыта. Журнал помнит её до конца игры.
 var page: String = PAGE_DIARY
@@ -1306,6 +1309,7 @@ func find_lines(id: int) -> Array:
 		out.append(["НУЖЕН ДЛЯ", C_HEAD, true])
 		out.append([uses.substr(0, 1).to_upper() + uses.substr(1), Color(0.8, 0.84, 0.9), false])
 	out.append_array(herbarium_lines(id))
+	out.append_array(bird_album_lines(id))
 	return out
 
 
@@ -1329,6 +1333,61 @@ func herbarium_lines(id: int) -> Array:
 	for e in Herbarium.missing(inv):
 		out.append([String(e[1]), LightBud.tone_of(int(e[0])).lerp(Color(0.8, 0.84, 0.9), 0.35), false])
 	return out
+
+
+## Птичий альбом в карточке пера ночной птицы (BirdAlbum, ADR-025 § 9): заголовок со счётом,
+## полоска из шести птиц — в кого котик уже превращался — и кого ещё нет: в каком краю эта
+## птица летает. Пусто — это не перо или герой его ещё не находил.
+func bird_album_lines(id: int) -> Array:
+	var out: Array = []
+	if id != IDs.I.FEATHER or not find_seen(id):
+		return out
+	out.append([BirdAlbum.title(), C_HEAD, true])
+	out.append(["", Color.WHITE, false, ROW_BIRDS])
+	if BirdAlbum.full():
+		out.append([Tr.s("Все шесть птиц в альбоме: ты летал в каждом краю Мурры!"), C_GOLD, false])
+		return out
+	out.append([Tr.s("Ещё не летал — и где эти птицы водятся:"), Color(0.8, 0.84, 0.9), false])
+	for e in BirdAlbum.missing():
+		out.append([String(e[1]), Color(0.8, 0.84, 0.9), false])
+	return out
+
+
+## Сторона клетки в полоске альбома при ширине карточки w: как у гербария — 32 px, а в узкой
+## карточке, куда шесть таких не встают, — 16 px (птица в ней обычного размера).
+func bird_album_icon(w: float) -> float:
+	var big: float = float(BirdAlbum.lands().size()) * (HERB_ICON + HERB_GAP) - HERB_GAP
+	return HERB_ICON if w >= big else HERB_ICON * 0.5
+
+
+## Клетка птицы номер k в полоске альбома, что начинается в точке at, при ширине карточки w.
+func bird_album_cell(at: Vector2, k: int, w: float) -> Rect2:
+	var side: float = bird_album_icon(w)
+	return Rect2(at + Vector2(float(k) * (side + HERB_GAP), 0.0), Vector2(side, side))
+
+
+## Ширина полоски альбома в карточке шириной w.
+func bird_album_width(w: float) -> float:
+	return float(BirdAlbum.lands().size()) * (bird_album_icon(w) + HERB_GAP) - HERB_GAP
+
+
+## Полоска альбома: птицы, в которых котик превращался, — в своих цветах, остальные — тёмным
+## силуэтом. Птица рисуется тем же рисунком, что летает в мире (Bird.paint), вдвое крупнее.
+func _draw_bird_album(at: Vector2, w: float) -> void:
+	var lands: Array = BirdAlbum.lands()
+	var zoom: float = 2.0 if bird_album_icon(w) >= HERB_ICON else 1.0
+	for k in lands.size():
+		var biome: String = String(lands[k])
+		var got: bool = BirdAlbum.has(biome)
+		var r: Rect2 = bird_album_cell(at, k, w)
+		var style: Dictionary = BiomeStyle.bird(biome)
+		draw_rect(r, Color(0.13, 0.14, 0.12, 0.95) if got else Color(0.09, 0.09, 0.1, 0.95))
+		draw_rect(r, Color(style.get("tip", Color.WHITE), 0.9) if got else Color(0.75, 0.68, 0.45, 0.18), false, 1.0)
+		if not got:
+			var dark: Color = Color(0.0, 0.0, 0.0, 0.55)
+			style = {"body": dark, "edge": dark, "tip": dark, "eye": dark, "beak": dark,
+					"tufts": style.get("tufts", false), "horns": style.get("horns", false)}
+		Bird.paint(self, style, 0.6, 1, false, false, zoom, r.get_center() + Vector2(0.0, 1.5 * zoom))
 
 
 ## Сторона значка в полоске гербария при ширине карточки w: 16 px × 2, а в узкой карточке,
@@ -1423,6 +1482,8 @@ func _draw_finds(font: Font) -> void:
 	for row in card["rows"]:
 		if String(row.get("kind", "")) == ROW_HERBARIUM:
 			_draw_herbarium(Vector2(c.position.x, float(row["y"]) - lh + 5.0), c.size.x)
+		elif String(row.get("kind", "")) == ROW_BIRDS:
+			_draw_bird_album(Vector2(c.position.x, float(row["y"]) - lh + 5.0), c.size.x)
 		elif bool(row["head"]):
 			draw_string(font, Vector2(c.position.x, float(row["y"])), String(row["text"]), HORIZONTAL_ALIGNMENT_LEFT,
 					c.size.x, UI.FONT["small"], row["color"])
@@ -1461,7 +1522,7 @@ func find_card(id: int) -> Dictionary:
 		var head: bool = bool(lines[i][2])
 		var n: int = 1
 		var kind: String = String(lines[i][3]) if (lines[i] as Array).size() > 3 else ""
-		if kind == ROW_HERBARIUM:
+		if kind == ROW_HERBARIUM or kind == ROW_BIRDS:
 			# Полоска гербария: высота значка с полями — целым числом строк.
 			n = maxi(1, int(ceil((HERB_ICON + 8.0) / lh)))
 		elif not head:

@@ -884,6 +884,62 @@ msgstr "fruit will ripen"
 msgid "черви сходят в рейсы (лакомств: %d)"
 msgstr "the worms will go on trips (treats: %d)"
 
+#: scripts/core/bird_album.gd
+msgid "В птичьем альбоме новая птичка: {name}. Собрано {n} из {all}."
+msgstr "A new bird in the bird album: {name}. Collected: {n} of {all}."
+
+#: scripts/core/bird_album.gd
+msgid "ПТИЧИЙ АЛЬБОМ: %d ИЗ %d"
+msgstr "BIRD ALBUM: %d OF %d"
+
+#: scripts/core/bird_album.gd
+msgid "голубь"
+msgstr "pigeon"
+
+#: scripts/core/bird_album.gd
+msgid "голубь — в Городе котиков"
+msgstr "pigeon — in Cat City"
+
+#: scripts/core/bird_album.gd
+msgid "горный орёл"
+msgstr "mountain eagle"
+
+#: scripts/core/bird_album.gd
+msgid "горный орёл — в Горах"
+msgstr "mountain eagle — in the Mountains"
+
+#: scripts/core/bird_album.gd
+msgid "грибной мотылёк"
+msgstr "mushroom moth"
+
+#: scripts/core/bird_album.gd
+msgid "грибной мотылёк — в Грибном лесу"
+msgstr "mushroom moth — in the Mushroom forest"
+
+#: scripts/core/bird_album.gd
+msgid "ночная птица"
+msgstr "night bird"
+
+#: scripts/core/bird_album.gd
+msgid "ночная птица — на лугах Мурграда"
+msgstr "night bird — in the meadows of Murgrad"
+
+#: scripts/core/bird_album.gd
+msgid "огнептица"
+msgstr "firebird"
+
+#: scripts/core/bird_album.gd
+msgid "огнептица — в Адском краю"
+msgstr "firebird — in Lava Land"
+
+#: scripts/core/bird_album.gd
+msgid "снежная сова"
+msgstr "snow owl"
+
+#: scripts/core/bird_album.gd
+msgid "снежная сова — в Снегу"
+msgstr "snow owl — in Snow"
+
 #: scripts/core/chat_rules.gd
 msgid "Выспрашивает про меня"
 msgstr "Asks things about me"
@@ -1884,6 +1940,10 @@ msgid "Посажено! Росток вырастет в дерево."
 msgstr "Planted! The sprout will grow into a tree."
 
 #: scripts/entities/player.gd
+msgid "Птичий альбом собран: ты летал птицей каждого края Мурры! Салют!"
+msgstr "Bird album complete: you flew as the bird of every land of Murra! Fireworks!"
+
+#: scripts/entities/player.gd
 msgid "Секретик! На башне ратуши спрятаны рыбки: +2"
 msgstr "A secret! Fish are hidden on the town hall tower: +2"
 
@@ -2559,8 +2619,16 @@ msgid "Все восемь цветков выросли у тебя: герба
 msgstr "You grew all eight flowers: the herbarium is complete!"
 
 #: scripts/ui/journal_panel.gd
+msgid "Все шесть птиц в альбоме: ты летал в каждом краю Мурры!"
+msgstr "All six birds are in the album: you flew in every land of Murra!"
+
+#: scripts/ui/journal_panel.gd
 msgid "Ещё не выросли — и каким лучом их вырастить:"
 msgstr "Not grown yet — and which beam grows them:"
+
+#: scripts/ui/journal_panel.gd
+msgid "Ещё не летал — и где эти птицы водятся:"
+msgstr "Not flown yet — and where these birds live:"
 
 #: scripts/ui/journal_panel.gd
 msgid "Номер мира: %d. Назови его другу — у него будет такой же мир."
