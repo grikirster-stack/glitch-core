@@ -1710,14 +1710,18 @@ static func decode_rocket(b: PackedByteArray) -> Dictionary:
 
 
 ## port > 0 — вселенная на своём сервере: переподключиться к этому порту того же адреса.
+## after — это не рейс: герой игрока живёт в том биоме, а вошёл игрок сюда напрямую, и сервер
+## отправляет его следом (#779). Ключ необязательный: клиент без него летит как в рейсе.
 ## hosts — созвездие миров (Links): рейс в соседний мир, его внешние адреса «узел:порт» и
 ## название world; клиент пробует адреса по порядку (Links.order_addrs), мир и биом берёт из
 ## приветствия того сервера.
 static func encode_travel(world_seed: int, biome: String, port: int = 0, hosts: Array = [],
-		world: String = "") -> PackedByteArray:
+		world: String = "", after: bool = false) -> PackedByteArray:
 	var d: Dictionary = {"seed": world_seed, "biome": biome}
 	if port > 0:
 		d["port"] = port
+	if after:
+		d["after"] = true
 	if world != "":
 		d["world"] = world.left(TRAVEL_WORLD_MAX)
 		var list: Array = []
@@ -1743,6 +1747,8 @@ static func decode_travel(b: PackedByteArray) -> Dictionary:
 	if typeof(v) != TYPE_DICTIONARY or typeof(v.get("seed")) != TYPE_INT or typeof(v.get("biome")) != TYPE_STRING:
 		return {}
 	if v.has("port") and typeof(v["port"]) != TYPE_INT:
+		return {}
+	if v.has("after") and typeof(v["after"]) != TYPE_BOOL:
 		return {}
 	if v.has("world") or v.has("hosts"):
 		if typeof(v.get("world")) != TYPE_STRING or typeof(v.get("hosts")) != TYPE_ARRAY:

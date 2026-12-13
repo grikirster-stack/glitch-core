@@ -16,6 +16,10 @@ extends Node
 ## (Voyage), а сервер биома забирает героя из папки в Net.parked — NetCoop вернёт его
 ## при входе по uid, у дверцы котолёта.
 ##
+## Герой во вселенной один: где он сейчас, говорит отметка heroes/<uid>.at (place_of). Мир, из
+## которого он улетел, хранит о нём запись без рюкзака (stub), а того, кто вошёл в такой мир
+## напрямую, сразу отправляет туда, где герой (NetCoop._on_joined, Voyage.send_after).
+##
 ## Общие для вселенной: открытые маршруты routes.txt (в открытый биом рейс — за четверть
 ## груза) и «живые» процессы alive_<биом>.txt (метка времени раз в HEARTBEAT с).
 
@@ -108,7 +112,15 @@ static func _unbeat(b: String) -> void:
 
 ## Поднять процесс биома b, если он спит. Итог — pid (−1 — уже живой или не вышло).
 static func ensure_running(b: String, home_seed: int, session_name: String) -> int:
-	if is_alive(b):
+	# Дом вселенной поднимает хозяин сервера — со своим именем игры, миром и правилами. Процесс
+	# биома их не знает: поднятый им «дом» взял бы другое имя, а с ним и другой файл мира.
+	if b == Biomes.MEADOW or is_alive(b):
+		return -1
+	# Процесс, поднятый отсюда, ещё грузится: его метка «жив» могла устареть (ALIVE_STALE), а
+	# второй такой же сел бы на занятый порт. Просят его дважды, когда вошедшему напрямую
+	# повторяют кадр перелёта (NetCoop._transit_send) или следом летит второй котолёт.
+	var was: int = int(spawned.get(b, -1))
+	if was > 0 and OS.is_process_running(was):
 		return -1
 	var args: PackedStringArray = PackedStringArray()
 	# Из редактора и голого движка — путь к проекту; собранная игра знает его сама.
@@ -156,6 +168,57 @@ static func write_hero(uid: int, entry: Dictionary, dest: String) -> void:
 		return
 	f.store_buffer(var_to_bytes({"dest": dest, "entry": entry, "t": Time.get_unix_time_from_system()}))
 	f.close()
+
+
+## Где сейчас герой uid: биом, куда его унёс последний рейс ("" — он никуда не летал и живёт
+## там, где вошёл). Отметку heroes/<uid>.at пишет процесс, отправивший героя (set_place), а
+## читают все: мир, из которого герой улетел, его копию не хранит и вошедшего напрямую
+## отправляет следом (#779).
+static func place_of(uid: int) -> String:
+	if uid == 0:
+		return ""
+	var path: String = dir() + "heroes/%d.at" % uid
+	if not FileAccess.file_exists(path):
+		return ""
+	var b: String = FileAccess.get_file_as_string(path).strip_edges()
+	return b if Biomes.is_known(b) else ""
+
+
+static func set_place(uid: int, b: String) -> void:
+	if uid == 0:
+		return
+	_ensure_dir()
+	var f: FileAccess = FileAccess.open(dir() + "heroes/%d.at" % uid, FileAccess.WRITE)
+	if f != null:
+		f.store_string(b)
+		f.close()
+
+
+## Биом, в котором сейчас живёт герой uid, если это не мир этого процесса ("" — герой здесь
+## или вселенной нет). Отметки нет (папку вселенной чистили) — по записи в парковке: мир помнит,
+## куда герой улетел (stub).
+static func elsewhere(uid: int) -> String:
+	if not active() or uid == 0:
+		return ""
+	var at: String = place_of(uid)
+	if at == "":
+		var e = Net.parked.get(uid)
+		if e is Dictionary:
+			at = String((e as Dictionary).get("flown", ""))
+	return at if at != "" and at != World.biome and Biomes.is_known(at) else ""
+
+
+## Что остаётся в мире от героя, улетевшего в биом dest: ник, вид, счёт и отметка ухода — по
+## ней вернувшемуся скажут, что наработало его здешнее хозяйство. Рюкзака и места в записи нет:
+## герой один на всю вселенную, и живёт он там, куда улетел. Раньше мир хранил его копию — вошёл
+## в дом напрямую и получил второй рюкзак (#779).
+static func stub(entry: Dictionary, dest: String) -> Dictionary:
+	var out: Dictionary = {"nick": String(entry.get("nick", "")), "look": int(entry.get("look", 0)),
+			"stats": (entry.get("stats", {}) as Dictionary).duplicate(true) if entry.get("stats") is Dictionary else {},
+			"dead": false, "flown": dest}
+	if entry.get("away") is Dictionary:
+		out["away"] = (entry["away"] as Dictionary).duplicate(true)
+	return out
 
 
 ## Забрать героев, летящих в биом b: [{uid, entry}]; файлы стираются.

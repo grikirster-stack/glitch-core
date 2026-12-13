@@ -140,6 +140,10 @@ func _codec() -> bool:
 			hop == {"seed": 31337, "biome": "snow"} and int(uni.get("port", 0)) == 24652 and not uni.has("hosts")
 			and link.get("hosts") == hosts and String(link.get("world", "")) == "Космосклон" and int(link.get("port", 0)) == 24652,
 			"%d Б" % link_b.size())
+	# Вошёл напрямую, а герой живёт в другом биоме (#779): тот же кадр с пометкой «следом за героем».
+	var after: Dictionary = NetCodec.decode_travel(NetCodec.encode_travel(7, "snow", 24652, [], "", true))
+	ok("TRAVEL «следом за героем»: порт и пометка; у рейса пометки нет", int(after.get("port", 0)) == 24652
+			and after.get("after") == true and not after.has("hosts") and not uni.has("after"), str(after))
 	ok("TRAVEL: адресов и букв не больше предела — лишнее не шлём", (NetCodec.decode_travel(NetCodec.encode_travel(0, "snow", 1,
 			["a:1", "b:2", "c:3", "d:4", "e:5", "x".repeat(200) + ":6"], "М".repeat(90))).get("hosts", []) as Array).size() == NetCodec.TRAVEL_HOSTS_MAX
 			and String(NetCodec.decode_travel(NetCodec.encode_travel(0, "snow", 1, [], "М".repeat(90))).get("world", "")).length() == NetCodec.TRAVEL_WORLD_MAX)
@@ -149,6 +153,7 @@ func _codec() -> bool:
 		var_to_bytes({"seed": 0, "biome": "snow", "world": 5, "hosts": []}),
 		var_to_bytes({"seed": 0, "biome": "snow", "hosts": ["a:1"]}),
 		var_to_bytes({"seed": 0, "biome": "snow", "port": "24652"}),
+		var_to_bytes({"seed": 0, "biome": "snow", "port": 24652, "after": 1}),
 		var_to_bytes({"seed": "0", "biome": "snow"}),
 		var_to_bytes({"seed": 0, "biome": "snow", "world": "М", "hosts": ["a:1", "b:2", "c:3", "d:4", "e:5"]}),
 		var_to_bytes({"seed": 0, "biome": "x".repeat(2000)}),

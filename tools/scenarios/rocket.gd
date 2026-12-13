@@ -209,6 +209,7 @@ func run() -> void:
 	var board = World.machines.get(spot)
 	ok("доска склада там же, где оставили", board is StorageBoard)
 	ok("рюкзак всё тот же", player.inv.count_of(IDs.I.LAMP) == marker)
+	_universe_rules(v)
 	_done()
 
 
@@ -256,6 +257,46 @@ func _fuel_and_fort(v: Voyage) -> void:
 		for n in get_tree().get_nodes_in_group(g):
 			n.queue_free()
 	Game.time_of_day = 0.3
+
+
+## Вселенная на своём сервере (этап 4): герой во вселенной один (#779). Здесь — правила без
+## сети; как они работают между процессами — в сетевом сценарии mp_universe.
+func _universe_rules(v: Voyage) -> void:
+	var name_was: String = Universe.uname
+	Universe.uname = "rocketscn%d" % OS.get_process_id()
+	Universe.wipe()
+	var unknown: bool = Universe.place_of(77) == ""
+	Universe.set_place(77, Biomes.SNOW)
+	Universe.set_place(78, "nowhere")
+	Universe.set_place(0, Biomes.SNOW)
+	ok("вселенная: где герой — отметка в общей папке; чужой биом и нулевой ключ — «не знаем»", unknown
+			and Universe.place_of(77) == Biomes.SNOW and Universe.place_of(78) == "" and Universe.place_of(0) == "",
+			Universe.place_of(77))
+	ok("вселенная: вне сервера вселенной героя никуда не отправляют", not Universe.active() and Universe.elsewhere(77) == "")
+	Universe.set_place(77, Biomes.MEADOW)
+	ok("вселенная: герой вернулся — отметка переписана", Universe.place_of(77) == Biomes.MEADOW)
+	var flown: Dictionary = Universe.stub({"nick": "Аня", "look": 5, "state": {"inv": [[1, 2]], "pos": Vector2.ONE},
+			"stats": {"deaths": 2}, "dead": true, "away": {"at": 5}}, Biomes.SNOW)
+	ok("вселенная: об улетевшем остаётся запись без рюкзака и места — ник, вид, счёт, отметка ухода и куда улетел",
+			not flown.has("state") and String(flown.get("flown", "")) == Biomes.SNOW and String(flown.get("nick", "")) == "Аня"
+			and int(flown.get("look", 0)) == 5 and flown.get("stats") == {"deaths": 2} and flown.get("dead") == false
+			and flown.get("away") == {"at": 5} and not Universe.stub({}, Biomes.SNOW).has("away"), str(flown))
+	ok("вселенная: дом поднимает хозяин сервера — процесс биома его не будит",
+			Universe.ensure_running(Biomes.MEADOW, 31337, "Игра") == -1 and Universe.spawned.is_empty())
+	Universe.wipe()
+	Universe.uname = name_was
+	# Экран полёта в пути к серверу биома: мир у клиента ещё прежний (Мурград), а летит он уже туда.
+	var hop_was: Dictionary = v._hop
+	v._hop = {"to": Biomes.SNOW, "after": false}
+	ok("рейс во вселенной: в пути экран полёта называет биом назначения, а не мир отлёта",
+			v.flight_line(Voyage.SWAP_AT) == "Летим в «Снег»…", v.flight_line(Voyage.SWAP_AT))
+	v._hop = {"to": Biomes.SNOW, "after": true}
+	var why: String = "Твой котик в мире «Снег» — летим к нему…"
+	ok("вошёл в мир напрямую, а герой живёт в другом биоме: экран полёта весь путь говорит, куда и почему летим",
+			v.flight_line(Voyage.SWAP_AT) == why and v.flight_line(Voyage.FLIGHT_TIME + 30.0) == why, v.flight_line(Voyage.SWAP_AT))
+	v._hop = hop_was
+	ok("обычный полёт: строка прежняя", v.flight_line(0.5) == "Летим в «%s»…" % Biomes.name_of(v.target_biome()),
+			v.flight_line(0.5))
 
 
 func _done() -> void:
