@@ -13,6 +13,11 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##    кнопки «Забрать» нет, окно отказывает сразу — команда хосту не уходит;
 ##  * раздатчик, который Борис сам ставит к запертому сундуку, ничего из него не выдаёт: сервер
 ##    помнит, кто поставил постройку; Борис видит причину в подсказке раздатчика и в ленте;
+##  * вещь, что ждёт хозяйку, берёт только она, даже когда гость стоит ближе: ей запись
+##    предмета идёт без замка, гостю — с замком (#969);
+##  * хозяйство ушедшей работает на неё: её раздатчик бросает уголь из её сундука — он лежит
+##    рядом с Борисом и ждёт Аню: в лапы не идёт, запись предмета несёт замок, в ленте —
+##    почему; что носить червю в её ящик запроса, Борис не меняет — отказ хоста с её ником;
 ##  * сто сорок девятый день: до общего хозяйства день — плашка, окно и отказ называют срок;
 ##  * сто пятьдесят первый день: срок вышел — сундуки и копилка ничьи. В файле мира — когда кого
 ##    видели и чьё хозяйство стало общим; в снимке входа этого нет. Борис берёт уголь, уносит
@@ -71,6 +76,20 @@ static func _chronicle_has(part: String) -> bool:
 	return false
 
 
+## Клиент: предмет id на земле, о котором хост сказал «ждёт другого игрока» (null — такого нет).
+func _waiting_item(id: int) -> ItemEntity:
+	var e: ItemEntity = _net_item(id)
+	return e if e != null and e.net_kept else null
+
+
+## Клиент: предмет id от хоста (null — такого нет).
+func _net_item(id: int) -> ItemEntity:
+	for e in get_tree().get_nodes_in_group(ItemEntity.NET_GROUP):
+		if is_instance_valid(e) and not e.is_queued_for_deletion() and e.net_id != 0 and e.item_id == id:
+			return e
+	return null
+
+
 static func _coal(ch: Chest) -> int:
 	var n: int = 0
 	for s in ch.slots:
@@ -125,6 +144,19 @@ func run_host() -> void:
 	share_put("plan", {"full": full_c, "empty": empty_c, "pail": pail_c, "disp": disp_c})
 	await barrier("built")
 
+	# --- Вещь, что ждёт хозяйку (#969): лежит ближе к Борису, а берёт её только Аня. Ей самой
+	# запись предмета идёт без замка, Борису — с замком.
+	var gift: ItemEntity = ItemEntity.drop(IDs.I.WORM_SCALE, 2, World.cell_to_world(full_c))
+	gift.vel = Vector2.ZERO
+	gift.wait_for(uid)
+	gift.pickup_delay = 600.0   # пока клиенты смотрят на неё, никто её не берёт
+	ok("хост: вещь ждёт Аню — Борису она чужая, Ане своя", gift.kept() and gift.kept_from(p1) and not gift.kept_from(p0))
+	await barrier("kept")
+	gift.pickup_delay = 0.0
+	ok("хост: вещь лежала ближе к Борису, а досталась Ане", await wait_until(func() -> bool:
+		return p0.inv.count_of(IDs.I.WORM_SCALE) == 2, WAIT) and p1.inv.count_of(IDs.I.WORM_SCALE) == 0,
+			"у Ани %d, у Бориса %d" % [p0.inv.count_of(IDs.I.WORM_SCALE), p1.inv.count_of(IDs.I.WORM_SCALE)])
+
 	# --- Хозяйка в мире: её сундук открыт, как раньше.
 	await barrier("open_take")
 	ok("хост: Аня в мире — Борис взял уголь из её сундука", _coal(full) == 4 and p1.inv.count_of(IDs.I.COAL) >= 1,
@@ -159,6 +191,42 @@ func run_host() -> void:
 	ok("хост: из запертого сундука раздатчик Бориса ничего не выдал", given == IDs.I.NONE and _coal(full) == 5
 			and disp != null and disp._locked, "выдал %d, угля %d" % [given, _coal(full)])
 	await barrier("disp_done", 1)
+
+	# --- Хозяйство ушедшей работает на неё (#969). Её раздатчик (справа от сундука, носиком
+	# вправо — туда, где стоит Борис) бросает уголь из её сундука: вещь ждёт Аню. И ящик запроса
+	# над площадкой: что носить червю, гость не меняет.
+	var own_c: Vector2i = full_c + Vector2i(1, 0)
+	var box_c: Vector2i = at + Vector2i(0, -2)
+	World.set_tile(box_c.x, box_c.y, IDs.T.AIR)
+	MachineBase.place_machine("Dispenser", own_c)
+	MachineBase.place_machine("RequestBox", box_c)
+	var own: Dispenser = World.machines.get(own_c) as Dispenser
+	var box: RequestBox = World.machines.get(box_c) as RequestBox
+	if own == null or box == null:
+		ok("раздатчик и ящик запроса Ани поставлены", false)
+		finish()
+		return
+	own.placed_by = uid
+	box.owner_uid = uid
+	var coal1: int = p1.inv.count_of(IDs.I.COAL)
+	var thrown: int = own.dispense()
+	var lying: ItemEntity = own._last
+	ok("хост: раздатчик Ани бросил уголь из её сундука и без неё — вещь ждёт Аню", thrown == IDs.I.COAL and lying != null
+			and lying.kept_for == uid and lying.kept() and lying.kept_from(p1) and not lying.despawn, "выдал %d" % thrown)
+	share_put("own", {"box": box_c})
+	await barrier("own", 1)
+	await barrier("own_done", 1, 60.0)
+	ok("хост: Борис стоял рядом — уголь лежит, в лапы ему не ушёл", is_instance_valid(lying) and not lying.is_queued_for_deletion()
+			and lying.grounded and p1.inv.count_of(IDs.I.COAL) == coal1
+			and lying.global_position.distance_to(p1.global_position) < ItemEntity.MAGNET_DIST,
+			"угля у Бориса %d → %d" % [coal1, p1.inv.count_of(IDs.I.COAL)])
+	ok("хост: ящик запроса Ани носит то же, что она выбрала", box.asks == 1 and box.keep == 0, "носит %d" % box.asks)
+	# Убрать за собой: дальше сценарий считает уголь в сундуке.
+	if is_instance_valid(lying):
+		lying.queue_free()
+	full.receive_item(IDs.I.COAL, 1)
+	own.dismantle()
+	box.dismantle()
 	await barrier("d101_done", 1, 60.0)
 	ok("хост: из запертого сундука ничего не ушло, а положенное Борисом легло", _coal(full) == 5 and World.machines.get(empty_c) == empty
 			and World.machines.get(pail_c) == pail, "угля в сундуке %d" % _coal(full))
@@ -230,6 +298,11 @@ func run_client(i: int) -> void:
 	var full: Chest = World.machines.get(full_c) as Chest
 	player.invuln = 1.0e9
 
+	# --- Вещь, что ждёт Аню: у Бориса на экране она с замком и в лапы не идёт.
+	ok("c1: вещь, что ждёт Аню, у Бориса с замком", await wait_until(func() -> bool:
+		return _waiting_item(IDs.I.WORM_SCALE) != null, WAIT) and _waiting_item(IDs.I.WORM_SCALE).kept_here())
+	await barrier("kept")
+
 	# --- Хозяйка в мире: взять можно.
 	var coal0: int = player.inv.count_of(IDs.I.COAL)   # уголь есть и в стартовом наборе
 	var first: Array = await _move(full, NetCodec.Box.CHEST, 0, NetCodec.Box.INV, S1, 1)
@@ -300,6 +373,35 @@ func run_client(i: int) -> void:
 	ok("c1: и строкой в ленте — тому, кто его поставил", await wait_until(func() -> bool:
 		return notes_with("Раздатчик: сундук котика Аня заперт, пока его нет в мире, — из него не берёт.") >= 1, WAIT),
 			str(notes.slice(-3)))
+
+	# --- Хозяйство Ани работает на неё: её раздатчик бросил уголь — он лежит рядом и ждёт Аню.
+	await barrier("own", -1, 60.0)
+	var coal2: int = player.inv.count_of(IDs.I.COAL)
+	ok("c1: уголь из раздатчика Ани лежит рядом; запись предмета говорит: ждёт хозяина", await wait_until(func() -> bool:
+		return _waiting_item(IDs.I.COAL) != null and _waiting_item(IDs.I.COAL).grounded, WAIT))
+	await wait(1.5)
+	var lying: ItemEntity = _waiting_item(IDs.I.COAL)
+	ok("c1: в лапы он не идёт — лежит, виден, угля в рюкзаке столько же", lying != null and lying.visible and not lying.magnet
+			and lying.kept_here() and player.inv.count_of(IDs.I.COAL) == coal2
+			and lying.global_position.distance_to(player.global_position) < ItemEntity.MAGNET_DIST,
+			"угля %d → %d" % [coal2, player.inv.count_of(IDs.I.COAL)])
+	ok("c1: в ленте — почему", await wait_until(func() -> bool:
+		return notes_with("Эта вещь — из хозяйства котика Аня: она ждёт его, взять её может только он.") >= 1, WAIT),
+			str(notes.slice(-3)))
+	# Ящик запроса Ани: что носить червю, гость не меняет.
+	var own = share_get("own")
+	var box_c: Vector2i = own["box"] if own is Dictionary else Vector2i(-1, -1)
+	ok("c1: ящик запроса Ани заперт — клиент знает это из записи сети", await wait_until(func() -> bool:
+		var b = World.machines.get(box_c)
+		return b is RequestBox and (b as RequestBox).net_locked, WAIT))
+	var box: RequestBox = World.machines.get(box_c) as RequestBox
+	ok("c1: окно ящика откажет само: настройки менять нельзя", box != null
+			and box.settings_denied(player) == "Хозяина этого ящика сейчас нет в мире: настройки менять нельзя.",
+			box.settings_denied(player) if box != null else "")
+	var ask: Array = await _send(NetCodec.InvOp.NEURON, {"cell": NetCodec.cell_idx(box_c), "act": RequestBox.ACT_ASK, "arg": 2})
+	ok("c1: команда «что носить» от гостя — отказ хоста, с ником хозяйки",
+			String(ask[1]) == "Это ящик котика Аня, а его сейчас нет в мире: настройки менять нельзя.", String(ask[1]))
+	await barrier("own_done")
 	await barrier("d101_done")
 
 	# --- Сто сорок девятый день: до общего хозяйства день — сундук говорит об этом.
@@ -350,6 +452,11 @@ func _anna() -> void:
 		0:
 			await barrier("in")
 			await barrier("built")
+			# Вещь, что ждёт её саму: у неё на экране — без замка.
+			ok("c0: вещь, что ждёт саму Аню, у неё на экране без замка", await wait_until(func() -> bool:
+				return _net_item(IDs.I.WORM_SCALE) != null, WAIT) and not _net_item(IDs.I.WORM_SCALE).net_kept
+					and not _net_item(IDs.I.WORM_SCALE).kept_here())
+			await barrier("kept")
 			await barrier("open_take")
 			finish()
 		1:

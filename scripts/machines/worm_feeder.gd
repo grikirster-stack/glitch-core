@@ -127,20 +127,24 @@ func _pick_ground() -> void:
 		return
 	for dx in [0, -1, 1]:
 		for id in WormPets.TREATS + [IDs.I.PIE]:
-			var e = ItemEntity._ground.get(Vector3i(cell.x + dx, cell.y, int(id)))
-			if e == null or not is_instance_valid(e) or e.is_queued_for_deletion() or bool(e.magnet):
-				continue
-			var left: int = receive_item(int(id), int(e.count))
-			if left == int(e.count):
-				return
-			# Лакомство бросил раздатчик: он помечает, из какого сундука взял (Dispenser._pop).
-			if e.has_meta(Dispenser.FROM_CHEST):
-				fed_from(e.get_meta(Dispenser.FROM_CHEST))
-			_sound("pickup", -12.0, 1.3)
-			if left <= 0:
-				e.queue_free()
-			else:
-				e._set_count(left)
+			for e in ItemEntity.lying(Vector2i(cell.x + dx, cell.y), int(id)):
+				if bool(e.magnet):
+					continue
+				# Лакомство ждёт хозяина — его берёт только его кормушка: чужая, поставленная под
+				# раздатчик ушедшего, остаётся пустой (ItemEntity.gives_to).
+				if not (e as ItemEntity).gives_to(self):
+					continue
+				var left: int = receive_item(int(id), int(e.count))
+				if left == int(e.count):
+					return
+				# Лакомство бросил раздатчик: он помечает, из какого сундука взял (Dispenser._pop).
+				if e.has_meta(Dispenser.FROM_CHEST):
+					fed_from(e.get_meta(Dispenser.FROM_CHEST))
+				_sound("pickup", -12.0, 1.3)
+				if left <= 0:
+					e.queue_free()
+				else:
+					e._set_count(left)
 
 
 func _sound(id: String, db: float, pitch: float) -> void:

@@ -440,9 +440,29 @@ func linked_pail() -> FishPail:
 	return FishPail.zone_of(cell, owner_uid)
 
 
-## Ближайший сундук не дальше WORK_CHEST_CELLS клеток (не ящик запроса: он — червю).
+## Ближайший сундук не дальше WORK_CHEST_CELLS клеток (не ящик запроса: он — червю), с
+## которым место работает (chests).
 func linked_chest() -> Chest:
-	return chest_near(cell)
+	var all: Array = chests()
+	return all[0] if not all.is_empty() else null
+
+
+## Сундуки, с которыми работает это место: все не дальше WORK_CHEST_CELLS клеток, ближние
+## первыми, — а пока хозяина места нет в мире выделенного сервера, только его собственные и
+## ничьи (NetLapse.stranger_to). Иначе гость ставил бы свой сундук ближе хозяйского — и добыча
+## ушедшего шла ему; свой ящик заказа — и мастер делал бы ему вещи из припасов хозяина (#969).
+## Тому, чей сундук пропущен, об этом говорится один раз. boxes — и ящики запроса.
+func chests(boxes: bool = false) -> Array:
+	var all: Array = chests_near(cell, boxes)
+	if not NetLapse.gone(owner_uid):
+		return all   # одиночная, своя игра по сети, хозяин в мире: как было
+	var out: Array = []
+	for m in all:
+		if NetLapse.stranger_to(self, m):
+			NetLapse.tell_skipped(self, m)
+		else:
+			out.append(m)
+	return out
 
 
 ## Ближайший к клетке c сундук не дальше WORK_CHEST_CELLS клеток (и для прилавка).
@@ -515,7 +535,7 @@ static func _chests_near(c: Vector2i, boxes: bool) -> Array:
 func _stow_order() -> Array:
 	var boxes: Array = []
 	var plain: Array = []
-	for m in chests_near(cell):
+	for m in chests():
 		if m is OrderBox:
 			boxes.append(m)
 		else:
@@ -550,7 +570,7 @@ func stow_near(id: int, n: int) -> int:
 ## Из хранилищ рядом — одни ящики заказа: то, что в них не заказано, положить некуда. Мастер и
 ## сборщик тогда говорят не «сундук полон», а «ящик это не берёт».
 func only_order_boxes() -> bool:
-	var near: Array = chests_near(cell)
+	var near: Array = chests()
 	for m in near:
 		if not (m is OrderBox):
 			return false
@@ -560,7 +580,7 @@ func only_order_boxes() -> bool:
 ## Ящики заказа рядом (не дальше WORK_CHEST_CELLS клеток), где заказана вещь id, ближние первыми.
 func order_boxes(id: int) -> Array:
 	var out: Array = []
-	for m in chests_near(cell):
+	for m in chests():
 		if m is OrderBox and (m as OrderBox).ordered(id):
 			out.append(m)
 	return out

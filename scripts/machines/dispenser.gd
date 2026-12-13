@@ -155,9 +155,9 @@ func lies_ahead(id: int) -> bool:
 	for k in range(-1, WAIT_AHEAD + 1):
 		for s in range(-WAIT_SIDE, WAIT_SIDE + 1):
 			var c: Vector2i = cell + dv * k + side * s
-			var e = ItemEntity._ground.get(Vector3i(c.x, c.y, id))
-			if e != null and is_instance_valid(e) and not e.is_queued_for_deletion() and not bool(e.magnet):
-				return true
+			for e in ItemEntity.lying(c, id):
+				if not bool(e.magnet):
+					return true
 	return false
 
 
@@ -167,6 +167,9 @@ func _pop(id: int, from: Vector2i) -> void:
 	var at: Vector2 = World.cell_to_world(c) if not World.is_solid_cell(c) else global_position + Vector2(0.0, -6.0)
 	var e: ItemEntity = ItemEntity.drop(id, 1, at)
 	e.set_meta(FROM_CHEST, from)
+	# Из сундука хозяина, которого нет в мире: вещь ждёт его — кормушка хозяина её возьмёт, а
+	# гостю, что встал рядом, она в лапы не пойдёт (раньше лакомства для червя собирал любой).
+	NetLapse.hold(e, self, World.machines.get(from))
 	# Бросок носиком вперёд — после _ready предмета: тот ставит случайный подброс.
 	e.vel = dv * Balance.DISPENSER_TOSS + Vector2(0.0, -60.0)
 	e.pickup_delay = 0.3

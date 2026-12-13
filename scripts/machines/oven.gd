@@ -263,12 +263,17 @@ func _finish() -> void:
 	made += 1
 	var left: int = 1
 	for m in Workplace.chests_near(cell):
+		# Пока того, кто поставил печку, нет в мире, пирог идёт в его сундуки и в ничьи: чужой
+		# сундук, подставленный ближе, печка пропускает (NetLapse.stranger_to).
+		if NetLapse.stranger_to(self, m):
+			NetLapse.tell_skipped(self, m)
+			continue
 		left = Workplace.stow(m, IDs.I.PIE, left)
 		if left <= 0:
 			InvOps.chest_changed(m)
 			break
 	if left > 0:
-		ItemEntity.drop(IDs.I.PIE, left, global_position + Vector2(0.0, -6.0))
+		put_out(IDs.I.PIE, left, global_position + Vector2(0.0, -6.0))
 	anim = 1.0
 	_sound("gondola_bell", -10.0, 1.3)
 	queue_redraw()

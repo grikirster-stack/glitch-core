@@ -440,6 +440,14 @@ func _spill() -> void:
 	ItemEntity.keep_drops -= 1
 
 
+## Положить на землю у постройки то, что она не смогла убрать в сундук: добычу, груз, остаток.
+## Пока хозяина постройки нет в мире выделенного сервера, такая вещь ждёт его и никому в лапы не
+## идёт (NetLapse.hold): хозяйство ушедшего работает на него. from — сундук, из которого вещь
+## взята (она его хозяина). В одиночной и в своей игре по сети — обычный ItemEntity.drop.
+func put_out(id: int, n: int, at: Vector2, from = null) -> ItemEntity:
+	return NetLapse.hold(ItemEntity.drop(id, n, at), self, from)
+
+
 ## Высыпать на землю готовое, которое ещё не отдали.
 func _drop_output() -> void:
 	for id in _output.keys():

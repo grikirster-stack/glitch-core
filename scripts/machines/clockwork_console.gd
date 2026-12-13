@@ -1000,8 +1000,9 @@ func _unload() -> void:
 		left = Workplace.stow(box as Chest, hold_id, left, true)
 		InvOps.chest_changed(box as Chest)
 	if left > 0 and is_inside_tree():
-		# Груз ждёт хозяина у пульта и не рассыпается по сроку уборки.
-		ItemEntity.drop(hold_id, left, global_position + Vector2(0.0, -6.0)).keep()
+		# Груз ждёт хозяина у пульта и не рассыпается по сроку уборки. Хозяина нет в мире — и в
+		# лапы гостю не идёт: ленту «на место» у полного сундука может поставить любой.
+		put_out(hold_id, left, global_position + Vector2(0.0, -6.0), box).keep()
 	hold_id = IDs.I.NONE
 	hold_n = 0
 	queue_redraw()

@@ -3259,6 +3259,13 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			if fresh:
 				_notify("Это часть базы — её не поворачивают.", Color(1.0, 0.8, 0.5))
 			return
+		# Ящик запроса хозяина, которого нет в мире: поворот меняет образец груза — это настройка
+		# чужого хозяйства (Chest.settings_denied). Клиент знает о замке из записи сети сундука.
+		var turn_denied: String = (turnable as Chest).settings_denied(self) if turnable is Chest else ""
+		if turn_denied != "":
+			if fresh:
+				_notify(turn_denied, NetLapse.NOTE_COLOR)
+			return
 		if fresh:
 			turnable.turn()
 			# Поворот, у которого есть смысл словами (ящик запроса: что теперь носит червь —

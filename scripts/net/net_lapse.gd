@@ -120,9 +120,10 @@ static func hero_of(uid: int) -> Node:
 	return null
 
 
-## В мире ли сейчас хозяин uid.
+## В мире ли сейчас хозяин uid. Счёт на бумаге (AwayFarm) идёт за время, когда мир спал без
+## игроков: в нём не было никого — и того, кто своим входом этот мир разбудил.
 static func online(uid: int) -> bool:
-	return hero_of(uid) != null
+	return not Game.on_paper and hero_of(uid) != null
 
 
 ## Сколько полных дней хозяина uid нет в мире (0 — он тут или о нём ничего не известно).
@@ -185,6 +186,58 @@ static func away(m) -> bool:
 	return owner > 0 and not online(owner)
 
 
+## Нет ли в мире хозяина uid: его хозяйство работает на него (stranger_to, hold).
+static func gone(uid: int) -> bool:
+	return uid > 0 and active() and not online(uid)
+
+
+## Бережёт ли мир вещи хозяина uid, что лежат на земле (ItemEntity.kept_for): считает выделенный
+## сервер, и срок, после которого его хозяйство становится общим, не вышел. Вышел — вещь берёт
+## любой, даже если у хозяина не осталось построек, по которым срок проверяет sweep. Хозяин в
+## мире — бережёт тоже: вещь берёт только он, иначе гость дождался бы у неё его входа.
+static func keeps(uid: int) -> bool:
+	if uid <= 0 or not active():
+		return false
+	return not (lapses() and seen.has(uid) and Away.now() - int(seen[uid]) > term() and not online(uid))
+
+
+## Чужая ли постройка other для хозяйства ушедшего: хозяина постройки mine нет в мире выделенного
+## сервера, а other — другого игрока. Пока хозяина нет, его хозяйство работает на него: работники
+## и печка не кладут добычу в чужой сундук, мастер не смотрит на чужой ящик заказа, червь не носит
+## в чужой ящик запроса и не ест из чужой кормушки. Иначе гость ставил свой сундук ближе
+## хозяйского — и всё, что наработано без хозяина, шло ему (#969). Ничьи постройки (мира, соседа,
+## общие) и те, о которых неизвестно, чьи они, — не чужие. Хозяин в мире — как раньше:
+## договариваются в чате.
+static func stranger_to(mine, other) -> bool:
+	if not active():
+		return false
+	var owner: int = keeper_of(mine)
+	if owner <= 0 or online(owner):
+		return false
+	# У сундука, ящика и рабочего места спрашиваем хозяина: стало общим — уже не чужое, хотя
+	# отметка «кто поставил» на нём осталась. У постройки без хозяина (кормушка) — кто поставил.
+	var keeper: int = owner_of(other) if other != null and is_instance_valid(other) and other.get("owner_uid") != null \
+			else keeper_of(other)
+	return keeper > 0 and keeper != owner
+
+
+## Вещь e положила на землю постройка m: раздатчик бросил, груз не влез обратно в сундук, добыча
+## работника не влезла. Если хозяина в это время нет в мире, вещь ждёт его (ItemEntity.wait_for):
+## берёт её только он, по сроку уборки она не рассыпается. При хозяине — вещь обычная: что
+## делает его хозяйство, он видит сам. from — сундук, из которого вещь взята: она его хозяина
+## (постройка, о которой неизвестно, чья она, берёт из запертого сундука — и вещь всё равно
+## хозяйская). Возвращает ту же вещь.
+static func hold(e, m, from = null):
+	if e == null or not active():
+		return e
+	var uid: int = owner_of(from) if from is Chest and away(from) else keeper_of(m)
+	if gone(uid):
+		if not seen.has(uid):
+			seen[uid] = Away.now()   # о хозяине мир ничего не знал: срок вещи — с этой минуты
+		e.wait_for(uid)
+	return e
+
+
 ## Через сколько дней запертый сундук m станет общим, если до этого меньше SOON_DAYS (иначе 0:
 ## не скоро, срока нет или сундук не заперт). Последний неполный день — «через день».
 const SOON_DAYS: int = 10
@@ -229,15 +282,67 @@ static func tell_refused(chest, taker) -> void:
 	if chest == null or taker == null or not is_instance_valid(chest) or not is_instance_valid(taker):
 		return
 	var key: String = "%d:%d" % [taker.get_instance_id(), chest.get_instance_id()]   # i18n: нет — ключ памяти
-	if _told.has(key):
+	if not _tell_once(key, hero_of(keeper_of(taker))):
 		return
-	var hero: Node = hero_of(keeper_of(taker))
-	if hero == null or not hero.has_method("tell"):
-		return
+	hero_of(keeper_of(taker)).tell(refused_text(owner_of(chest), String(taker.get("kind"))), NOTE_COLOR)
+
+
+## Сказать герою hero строку под ключом key можно — и это отмечено: второй раз под тем же
+## ключом нельзя. Героя нет в мире, или идёт счёт на бумаге (говорить некому), — нельзя, и
+## ключ свободен: скажем, когда вернётся.
+static func _tell_once(key: String, hero) -> bool:
+	if Game.on_paper or _told.has(key) or hero == null or not is_instance_valid(hero) or not hero.has_method("tell"):
+		return false
 	if _told.size() >= TOLD_MAX:
 		_told.clear()
 	_told[key] = true
-	hero.tell(refused_text(owner_of(chest), String(taker.get("kind"))), NOTE_COLOR)
+	return true
+
+
+## Хозяйство ушедшего (постройка mine) пропустило чужую постройку other — сундук, ящик или
+## кормушку, что стоит рядом (stranger_to). Сказать об этом тому, чья она, — один раз на пару:
+## иначе он поставил сундук к чужой корзине и не понимает, почему котик в него не кладёт.
+static func tell_skipped(mine, other) -> void:
+	if mine == null or other == null or not is_instance_valid(mine) or not is_instance_valid(other):
+		return
+	var key: String = "s%d:%d" % [mine.get_instance_id(), other.get_instance_id()]   # i18n: нет — ключ памяти
+	var hero: Node = hero_of(keeper_of(other))
+	if _tell_once(key, hero):
+		hero.tell(skipped_text(keeper_of(mine), String(mine.get("kind")), String(other.get("kind"))), NOTE_COLOR)
+
+
+## Что сказать хозяину постройки вида other о хозяйстве ушедшего uid (его постройка — вида kind),
+## которое её пропускает.
+static func skipped_text(uid: int, kind: String, other: String) -> String:
+	var item: int = MachineBase.machine_item_id(kind)
+	var what: String = DB.item_name(item) if item != IDs.I.NONE else Tr.s("Постройка")
+	var into: int = MachineBase.machine_item_id(other)
+	var where: String = DB.item_name(into).to_lower() if into != IDs.I.NONE else Tr.s("постройка")
+	var who: String = nick_of(uid)
+	if who != "":
+		return Tr.f("{what} котика {who} работает только с его постройками, пока его нет в мире. Твоя постройка рядом ({where}) не в счёт.",
+				{"what": what, "who": who, "where": where})
+	return Tr.f("{what} работает только с постройками своего хозяина, пока его нет в мире. Твоя постройка рядом ({where}) не в счёт.",
+			{"what": what, "where": where})
+
+
+## Герой hero подошёл к вещи, что ждёт хозяина uid (ItemEntity.kept_for): в лапы она ему не
+## идёт. Сказать почему — один раз на хозяина: у его кормушки раздатчик бросает лакомства одно
+## за другим.
+static func tell_waiting(hero, uid: int) -> void:
+	if hero == null or not is_instance_valid(hero):
+		return
+	var key: String = "w%d:%d" % [hero.get_instance_id(), uid]   # i18n: нет — ключ памяти
+	if _tell_once(key, hero):
+		hero.tell(waiting_text(uid), NOTE_COLOR)
+
+
+## Что сказать о вещи, что ждёт хозяина uid.
+static func waiting_text(uid: int) -> String:
+	var who: String = nick_of(uid)
+	if who != "":
+		return Tr.s("Эта вещь — из хозяйства котика %s: она ждёт его, взять её может только он.") % who
+	return Tr.s("Эта вещь ждёт хозяина: взять её может только он.")
 
 
 ## Что сказать хозяину постройки вида kind о запертом сундуке хозяина uid, из которого она не берёт.
@@ -250,10 +355,15 @@ static func refused_text(uid: int, kind: String) -> String:
 	return Tr.f("{what}: сундук рядом заперт, пока его хозяина нет в мире, — из него не берёт.", {"what": what})
 
 
-## Ник хозяина uid: из записи его героя ("" — записи нет).
+## Ник хозяина uid: из записи его героя, а если он сейчас в мире — с самого героя ("" — не знаем).
 static func nick_of(uid: int) -> String:
 	var e = Net.parked.get(uid)
-	return Chronicle.clean_text(String((e as Dictionary).get("nick", "")), Chronicle.NICK_MAX) if e is Dictionary else ""
+	if e is Dictionary:
+		return Chronicle.clean_text(String((e as Dictionary).get("nick", "")), Chronicle.NICK_MAX)
+	var hero: Node = hero_of(uid)
+	if hero != null and hero.get("nick") != null:
+		return Chronicle.clean_text(String(hero.get("nick")), Chronicle.NICK_MAX)
+	return ""
 
 
 ## Что сказать герою о запертом сундуке хозяина uid: pickup — он хотел забрать сам сундук,
@@ -263,6 +373,15 @@ static func locked_text(uid: int, pickup: bool = false) -> String:
 	var whose: String = Tr.s("Это сундук котика %s, а его сейчас нет в мире") % who if who != "" \
 			else Tr.s("Хозяина этого сундука сейчас нет в мире")
 	return whose + (Tr.s(": забрать его нельзя.") if pickup else Tr.s(": положить можно, взять — нет."))
+
+
+## Что сказать герою, который хотел поменять настройки запертого ящика хозяина uid (что носить
+## червю, заказы, образец поворотом).
+static func settings_text(uid: int) -> String:
+	var who: String = nick_of(uid)
+	if who != "":
+		return Tr.s("Это ящик котика %s, а его сейчас нет в мире: настройки менять нельзя.") % who
+	return Tr.s("Хозяина этого ящика сейчас нет в мире: настройки менять нельзя.")
 
 
 # ------------------------------------------------------------------ СЕРВЕР СТОЯЛ
@@ -380,6 +499,7 @@ static func release(uid: int, own: Array = []) -> int:
 		n += 1
 	if n == 0:
 		return 0
+	ItemEntity.release_owner(uid)   # и вещи, что ждали его на земле, больше никого не ждут
 	freed[uid] = {"at": Away.now(), "seen": int(seen.get(uid, 0)), "n": n}
 	Chronicle.note("free", who, "", n)
 	# Тем, кто сейчас в мире, — строка в ленту: ферму можно разобрать. Остальные прочтут в хронике.

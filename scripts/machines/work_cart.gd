@@ -207,13 +207,15 @@ func _finish_trip() -> void:
 		left = stow(src, _carry_id, _carry_n, true)
 		InvOps.chest_changed(src)
 	if left > 0:
-		ItemEntity.drop(_carry_id, left, global_position + Vector2(0.0, -6.0))
+		# Сундук набили доверху, пока тележка ездила (класть в запертый сундук можно всем): груз
+		# хозяина, которого нет в мире, ждёт его на земле — гостю в лапы не идёт.
+		put_out(_carry_id, left, global_position + Vector2(0.0, -6.0), src)
 	_carry_n = 0
 
 
 func _on_destroyed() -> void:
 	if _carry_n > 0 and Net.is_authority():
-		ItemEntity.drop(_carry_id, _carry_n, global_position + Vector2(0.0, -6.0))
+		put_out(_carry_id, _carry_n, global_position + Vector2(0.0, -6.0), source())
 		_carry_n = 0
 	super()
 

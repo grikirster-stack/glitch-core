@@ -155,6 +155,8 @@ static func _items_state() -> Array:
 			rec["bag_owner"] = e.bag_owner
 		if e.dropped_by != 0:   # выброшена и ждёт, пока бросивший отойдёт (#948)
 			rec["dropped"] = true
+		if e.kept_for != 0:   # ждёт хозяина, которого нет в мире сервера (#969)
+			rec["kept_for"] = e.kept_for
 		out.append(rec)
 	# Мячик (ToyBall, ADR-022) в файле — предмет, который лежит там же и ждёт без срока:
 	# загрузил мир — подобрал и бросил снова.
@@ -492,6 +494,7 @@ static func _place_items(list: Array) -> void:
 		# Иначе после загрузки всё выброшенное у ног летело обратно в рюкзак.
 		if bool(it.get("dropped", false)):
 			e.dropped_by = ItemEntity.DROPPED_ANY
+		e.kept_for = maxi(0, int(it.get("kept_for", 0)))
 		e.global_position = it.get("pos", Vector2.ZERO)
 		World.add_world_node(e)
 		# _ready() даёт случайный подброс — ставим сохранённое после него.
@@ -929,6 +932,7 @@ static func gather_join() -> Dictionary:
 	for rec in d["items"]:
 		if rec is Dictionary:
 			rec.erase("bag_owner")
+			rec.erase("kept_for")   # чья вещь — тоже uid; о замке клиенту скажет запись предмета
 	# Груз гондолы помнит uid хозяина заказа: клиенту — метка, как у сундука.
 	if World.cableway != null and d.get("world") is Dictionary:
 		(d["world"] as Dictionary)["cable"] = World.cableway.state_dict(true, true)

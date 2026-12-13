@@ -315,9 +315,14 @@ func _scan_items(full: bool) -> void:
 					continue
 			elif not _in_aoi(pid, e.global_position):
 				continue
+			known[id] = true
+			# Вещь, что ждёт хозяина (kept_for): ему самому — запись без замка, у него она летит
+			# в лапы, как любая. Остальным — общая запись.
+			if e.kept_for != 0 and _peer_uid(pid) == e.kept_for:
+				Net.send(NetCodec.Msg.SPAWN, _item_payload(e, true), pid)
+				continue
 			if payload.is_empty():
 				payload = _item_payload(e)
-			known[id] = true
 			Net.send(NetCodec.Msg.SPAWN, payload, pid)
 	for id in _items.keys():
 		var e = _items[id]
@@ -339,15 +344,28 @@ const SIG_KEEP: int = 1 << 30
 ## Выброшенная вещь ждёт, пока бросивший отойдёт (ItemEntity.dropped_by): клиент такую «на
 ## глаз» не притягивает — и должен узнать, когда ждать она перестала.
 const SIG_HELD: int = 1 << 31
+## Вещь ждёт хозяина (ItemEntity.kept_for): чужой клиент её не притягивает и рисует замочек — и
+## должен узнать, когда ждать она перестала (срок вышел, хозяйство стало общим).
+const SIG_KEPT: int = 1 << 32
 
 
 func _sig(e) -> int:
 	return (e.count & 0xFFFFF) | (SIG_GROUNDED if e.grounded else 0) | (SIG_MAGNET if e.magnet else 0) \
-			| (e.bag.size() << 22) | (0 if e.despawn else SIG_KEEP) | (SIG_HELD if e.dropped_by != 0 else 0)
+			| (e.bag.size() << 22) | (0 if e.despawn else SIG_KEEP) | (SIG_HELD if e.dropped_by != 0 else 0) \
+			| (SIG_KEPT if e.kept_for != 0 and e.kept() else 0)
 
 
-func _item_payload(e) -> PackedByteArray:
-	var data: Dictionary = {"r": e.net_record()}
+## uid игрока клиента peer (0 — его героя в мире нет).
+func _peer_uid(peer: int) -> int:
+	for p in Game.players:
+		if is_instance_valid(p) and int(p.get("peer_id")) == peer:
+			return WormPets.uid_of(p)
+	return 0
+
+
+## Запись предмета для рассылки. mine — клиенту-хозяину вещи, что ждёт хозяина: без замка.
+func _item_payload(e, mine: bool = false) -> PackedByteArray:
+	var data: Dictionary = {"r": e.net_record(mine)}
 	if not e.bag.is_empty():
 		data["b"] = e.bag.duplicate(true)
 	return NetCodec.encode_spawn(ENT_ITEM, e.net_id, data)
