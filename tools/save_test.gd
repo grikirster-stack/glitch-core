@@ -159,6 +159,15 @@ class Runner extends Node:
 		_sizes.append(save_s.last_size)
 		_raw_sizes.append(save_s.last_raw_size)
 		var file_bytes: PackedByteArray = FileAccess.get_file_as_bytes(save_s.path_for(SLOT))
+		# Что за мир в слоте — не загружая его: хост, который поднимет мир из сохранения, строит
+		# сразу мир этого сида и не строит его второй раз (main._boot_save_world, #960).
+		var seen: Dictionary = save_s.peek_world(SLOT)
+		save_s.last_error = "прежняя ошибка"
+		var none: Dictionary = save_s.peek_world("no_such_slot_" + SLOT)
+		_ok("слот говорит свой сид и место деревни без загрузки; слота нет — пусто, причина ошибки не тронута",
+				int(seen.get("seed", -1)) == _seed and int(seen.get("village_mode", -2)) == int(world.village_mode)
+				and none.is_empty() and String(save_s.last_error) == "прежняя ошибка", str(seen))
+		save_s.last_error = ""
 
 		_mutate()
 		var mutated: Dictionary = save_s.gather()

@@ -107,6 +107,13 @@ jobs:
         timeout-minutes: 6
         run: python3 -B tools/data_move_smoke.py
 
+      # Старт выделенного сервера из сохранения (scripts/main.gd, #960): мир строится один
+      # раз, сразу по сиду сохранения, и без слоя тайлов — рисовать его без окна некому.
+      # От этого зависит, успеет ли служба подтвердить загрузку, пока её ждёт автообновление.
+      - name: Старт выделенного сервера (настоящие процессы)
+        timeout-minutes: 6
+        run: python3 -B tools/server_boot_smoke.py
+
       - name: Автотесты (сид 31337)
         timeout-minutes: 5
         run: godot --headless --path . -- --test --seed=31337
