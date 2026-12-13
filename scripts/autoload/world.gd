@@ -127,6 +127,7 @@ var fluid_scan_tick_max: int = 0  # больше всего клеток ска�
 
 
 func _ready() -> void:
+	blind = DisplayServer.get_name() == "headless" and DataMove.dedicated_server(OS.get_cmdline_user_args())
 	_build_tileset()
 	_build_tile_light_table()
 	_build_atlas_cache()
@@ -170,14 +171,24 @@ func _build_atlas_cache() -> void:
 		_open_tbl[id] = 0 if DB.tile_solid(id) else 1
 
 
+## Выделенный сервер без окна (--server под --headless): клетки мира рисовать некому. Тайлы
+## атласа не заводим и слои тайлов не заполняем — мир живёт в массиве tiles, слой его только
+## показывает. Тайлов в атласе тысячи, а движок заводит их по одному и на каждый заново
+## сортирует весь список (TileSetAtlasSource.create_tile): на старте службы это больше секунды
+## из двадцати, которые даёт ей автообновление (tools/server/autoupdate.py, #960). Сервер с
+## окном и игра рисуют, как рисовали.
+var blind: bool = false
+
+
 func _build_tileset() -> void:
 	var ts: TileSet = TileSet.new()
 	ts.tile_size = Vector2i(TILE, TILE)
 	var src: TileSetAtlasSource = TileSetAtlasSource.new()
 	src.texture = DB.atlas_texture
 	src.texture_region_size = Vector2i(TILE, TILE)
-	for ac in DB.atlas_cells:
-		src.create_tile(ac)
+	if not blind:
+		for ac in DB.atlas_cells:
+			src.create_tile(ac)
 	ts.add_source(src, 0)
 	tilemap = TileMapLayer.new()
 	tilemap.name = "Tiles"
@@ -3862,7 +3873,7 @@ func _build_sheath_layer(ts: TileSet) -> void:
 	var back_src: TileSetAtlasSource = TileSetAtlasSource.new()
 	back_src.texture = DB.back_texture()
 	back_src.texture_region_size = Vector2i(TILE, TILE)
-	for k in DB.BACK_CODES.size():
+	for k in (0 if blind else DB.BACK_CODES.size()):
 		back_src.create_tile(Vector2i(k, 0))
 	ts.add_source(back_src, BACK_SOURCE)
 	backmap = TileMapLayer.new()
@@ -3896,7 +3907,7 @@ func set_sheath(c: Vector2i, code: int) -> bool:
 
 
 func _paint_sheath_cell(c: Vector2i, code: int) -> void:
-	if sheathmap == null:
+	if sheathmap == null or blind:
 		return
 	if code == SHEATH_BACK:
 		sheathmap.set_cell(c, 0, _sheath_atlas)
@@ -4593,16 +4604,17 @@ func get_lights_near(rect: Rect2) -> Array:
 ## old — что стояло в клетке до правки (-1 — неизвестно): соседей, чья маска
 ## от правки не меняется (вода сменила воздух у стены), не перерисовываем.
 func _set_cell_visual(x: int, y: int, id: int, old: int = -1) -> void:
-	## Воздух не рисуем вовсе — пустая клетка дешевле прозрачного тайла.
-	if id == IDs.T.AIR:
-		tilemap.set_cell(Vector2i(x, y), 0, Vector2i(-1, -1))
-	else:
-		tilemap.set_cell(Vector2i(x, y), 0, _atlas_var[id * DB.VARIANTS + _cell_variant(x, y, id)])
-	# ADR-003 V1: у четырёх соседей могла смениться маска открытых сторон.
-	_refresh_cell(x, y - 1, old, id)
-	_refresh_cell(x + 1, y, old, id)
-	_refresh_cell(x, y + 1, old, id)
-	_refresh_cell(x - 1, y, old, id)
+	if not blind:   # выделенный сервер без окна клетки не рисует: некому смотреть
+		## Воздух не рисуем вовсе — пустая клетка дешевле прозрачного тайла.
+		if id == IDs.T.AIR:
+			tilemap.set_cell(Vector2i(x, y), 0, Vector2i(-1, -1))
+		else:
+			tilemap.set_cell(Vector2i(x, y), 0, _atlas_var[id * DB.VARIANTS + _cell_variant(x, y, id)])
+		# ADR-003 V1: у четырёх соседей могла смениться маска открытых сторон.
+		_refresh_cell(x, y - 1, old, id)
+		_refresh_cell(x + 1, y, old, id)
+		_refresh_cell(x, y + 1, old, id)
+		_refresh_cell(x - 1, y, old, id)
 	if decor:
 		decor.on_cell(x, y)   # ADR-003 V2: декор столбца зависит от этой клетки
 
@@ -4612,6 +4624,11 @@ func _sync_all() -> void:
 		return
 	if _bio_mid.size() != W:
 		_build_biome_rows()
+	if blind:
+		# Выделенный сервер без окна клетки не рисует; декор сбрасываем, как всегда.
+		if decor:
+			decor.reset()
+		return
 	# Пустые клетки пропускаем: тайлмап после очистки и так пуст.
 	# Вариант клетки (ADR-003 V1) считается здесь же, без вызовов на клетку:
 	# маска открытых сторон, биом по глубине колонки, фактура по хэшу.
@@ -4756,7 +4773,7 @@ func cell_atlas(x: int, y: int) -> Vector2i:
 ## was/now — тайл правленой клетки до и после: если сторона к ней у соседа как была
 ## открыта (или закрыта), так и осталась, перерисовывать нечего.
 func _refresh_cell(x: int, y: int, was: int = -1, now: int = -1) -> void:
-	if not in_bounds(x, y):
+	if blind or not in_bounds(x, y):
 		return
 	var id: int = tiles[y * W + x]
 	if id == IDs.T.AIR:

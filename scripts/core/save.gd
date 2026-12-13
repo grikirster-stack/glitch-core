@@ -753,6 +753,23 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 	return v
 
 
+## Какой мир лежит в слоте s — не загружая его: {"seed": сид, "village_mode": где деревня
+## (World.V_*; −1 — файл старше записи о ней)}. {} — слота нет или файл не читается. Хост,
+## который сразу поднимет мир из этого слота, строит мир этого сида — и apply() не строит его
+## второй раз (main._boot_save_world). Причину последней ошибки не трогает.
+static func peek_world(s: String) -> Dictionary:
+	var path: String = path_for(s)
+	if not FileAccess.file_exists(path):
+		return {}
+	var err0: String = last_error
+	var d: Dictionary = decode(FileAccess.get_file_as_bytes(path))
+	last_error = err0
+	if d.is_empty() or not d.has("seed"):
+		return {}
+	var wd = d.get("world", {})
+	return {"seed": int(d["seed"]), "village_mode": int((wd as Dictionary).get("village_mode", -1)) if wd is Dictionary else -1}
+
+
 ## Сохранить забег в слот. Пишем во временный файл и подменяем: оборванная
 ## запись не портит прежнее сохранение.
 static func save_game(s: String = slot) -> bool:

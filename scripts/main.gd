@@ -99,7 +99,18 @@ func _start() -> void:
 	if mission_id == "post_snow" and not Net.is_client():
 		World.biome = Biomes.SNOW
 		seed_value = Biomes.world_seed(Campaign.SEED, Biomes.SNOW)
+	# Хост, который сразу поднимет мир из сохранения (_net_load_save), строит мир его сида и с
+	# деревней там, где она стояла в файле: Save.apply тогда не строит мир второй раз. У
+	# выделенного сервера это секунда старта из двадцати, которые даёт службе автообновление
+	# (tools/server/autoupdate.py, #960). Файл не читается — мир строится, как раньше.
+	var saved: Dictionary = _boot_save_world() if mission_id == "" else {}
+	var village_force: int = World.village_force
+	if not saved.is_empty():
+		seed_value = int(saved["seed"])
+		if int(saved["village_mode"]) >= 0:
+			World.village_force = int(saved["village_mode"])
 	World.generate(seed_value)
+	World.village_force = village_force
 	Game.tasks_total = World.terminals.size()
 	Game.voyage.reset()   # сид дома и биом — от только что построенного мира
 	# Проверка файла мира (для автора и ЛЛМ): сводка, предупреждения, картинка — и выход.
@@ -668,9 +679,7 @@ func _net_start() -> void:
 	if _net.has("host_port") and not Net.is_host():
 		var port: int = int(_net["host_port"])
 		var bind: String = String(_net.get("bind", "*"))
-		var title: String = String(_net.get("name", "Мурград " + String(Net.local_profile.get("nick", Net.DEFAULT_NICK))))
-		if WorldPack.active() and not _net.has("name"):
-			title = WorldPack.title()   # свой мир сервера: имя в списке серверов
+		var title: String = _host_title()
 		Net.dedicated = bool(_net.get("dedicated", false))
 		Net.upnp_wanted = Net.dedicated and not _net.has("no_upnp")
 	# Чат: флаг --chat=, иначе выделенному серверу — фразы и свой текст с фильтром (docs/chat.md).
@@ -1017,19 +1026,50 @@ func _keep_rest(slot: String, lapse_changed: bool = false) -> void:
 		print("СЕРВЕР: сроки хозяев после загрузки изменились — мир записан")
 
 
-func _net_load_save() -> void:
+## Имя игры, под которым поднимется хост по флагам (--mp-host, --server): --name=, название
+## своего мира сервера или «Мурград <ник>». По нему же зовётся автосохранение выделенного сервера.
+func _host_title() -> String:
+	if WorldPack.active() and not _net.has("name"):
+		return WorldPack.title()   # свой мир сервера: имя в списке серверов
+	return String(_net.get("name", "Мурград " + String(Net.local_profile.get("nick", Net.DEFAULT_NICK))))
+
+
+## Сохранение, которое хост поднимает сразу после старта: слот из лобби или --mp-load=, а у
+## выделенного сервера с именем игры title — автосохранение его мира. "" — никакого: мир новый
+## (в том числе с --new-world: прежнее сохранение откладывает _net_load_save).
+func _boot_save_slot(dedicated: bool, title: String) -> String:
 	var slot: String = String(Net.session.get("load", ""))
 	for a in _args:
 		if a.begins_with("--mp-load="):
 			slot = a.substr(10).strip_edges()
-	if slot == "" and Net.dedicated and Universe.uname == "":
-		var auto: String = Save.net_auto_slot(String(Net.session.get("session_name", "")))
-		if _args.has("--new-world"):
-			var kept: String = Save.set_aside(auto)
-			if kept != "":
-				print("СЕРВЕР: новый мир (--new-world), прежнее сохранение отложено: %s" % kept)
-		elif Save.exists(auto):
+	if slot == "" and dedicated and Universe.uname == "" and not _args.has("--new-world"):
+		var auto: String = Save.net_auto_slot(title)
+		if Save.exists(auto):
 			slot = auto
+	return slot
+
+
+## Мир сохранения, которое этот процесс поднимет хостом сразу после старта: {"seed",
+## "village_mode"} — или {}: он не хост, сохранения нет или файл не читается. Хост из лобби
+## уже поднят (сессия), хост по флагам — ещё нет (флаги).
+func _boot_save_world() -> Dictionary:
+	if Net.is_client():
+		return {}
+	var slot: String = ""
+	if Net.is_host():
+		slot = _boot_save_slot(Net.dedicated, String(Net.session.get("session_name", "")))
+	elif _net.has("host_port"):
+		slot = _boot_save_slot(bool(_net.get("dedicated", false)), _host_title())
+	return Save.peek_world(slot) if slot != "" else {}
+
+
+func _net_load_save() -> void:
+	var title: String = String(Net.session.get("session_name", ""))
+	var slot: String = _boot_save_slot(Net.dedicated, title)
+	if slot == "" and Net.dedicated and Universe.uname == "" and _args.has("--new-world"):
+		var kept: String = Save.set_aside(Save.net_auto_slot(title))
+		if kept != "":
+			print("СЕРВЕР: новый мир (--new-world), прежнее сохранение отложено: %s" % kept)
 	if slot == "":
 		return
 	var saved_at: int = Away.stamp_of(Save.path_for(slot))
