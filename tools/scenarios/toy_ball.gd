@@ -75,15 +75,18 @@ func _throw() -> void:
 	aim(hand + Vector2(120.0, -60.0))
 	await wait(0.1)
 	press_mouse(MOUSE_BUTTON_RIGHT)
-	await wait(0.1)
+	# Скорость снимаем сразу, как мячик появился: через десяток кадров тяжесть уже тянет его
+	# вниз, а сколько кадров уйдёт на ожидание, зависит от места сценария в цепочке.
+	await wait_until(func() -> bool: return _ball() != null, 1.0)
+	var ball: ToyBall = _ball()
+	var vel0: Vector2 = ball.vel if ball != null else Vector2.ZERO
 	release_mouse(MOUSE_BUTTON_RIGHT)
 	await wait(0.05)
-	var ball: ToyBall = _ball()
 	ok("правая кнопка мыши с мячиком в лапе — бросок: мячик в мире, в рюкзаке его нет", ball != null
 			and player.inv.count_of(IDs.I.BALL) == 0 and player.balls_thrown == 1)
 	if ball == null:
 		return
-	ok("летит туда, куда показал курсор: вправо и вверх", ball.vel.x > 150.0 and ball.vel.y < 0.0, str(ball.vel))
+	ok("летит туда, куда показал курсор: вправо и вверх", vel0.x > 150.0 and vel0.y < 0.0, str(vel0))
 	# Высота отскоков: каждая ниже прошлой; потом мячик катится и останавливается.
 	var peaks: Array = []
 	var top: float = ball.global_position.y
@@ -152,7 +155,9 @@ func _header() -> void:
 	await _stand(12)
 	var ball: ToyBall = _put_ball(player.global_position + Vector2(0.0, -40.0))
 	var up: bool = await wait_until(func() -> bool: return ball.touches >= 1, 2.0)
-	ok("мячик упал котику на голову — удар головой: летит вверх", up and ball.vel.y <= -Balance.BALL_HEADER + 20.0
+	# Касание замечаем не в тот же кадр (wait_until смотрит раз в 0,05 с): за это время тяжесть
+	# уже съела часть удара. Мячик, который просто упал бы на пол, отскочил бы куда слабее.
+	ok("мячик упал котику на голову — удар головой: летит вверх", up and ball.vel.y <= -Balance.BALL_HEADER * 0.7
 			and ball.juggles == 1, "%s, касаний в воздухе %d" % [str(ball.vel), ball.juggles])
 
 
