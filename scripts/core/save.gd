@@ -803,7 +803,9 @@ static func _claim(s: String) -> void:
 	_unclaimed = ""
 	var kept: String = keep_previous(mine)
 	if kept != "":
-		kept_title = slot_title(kept)
+		# Игроку называют мир так, как он подписан в «Загрузить». У мира, который звался сам
+		# (мир дня прошлого захода, enter_named), название лежит в файле и переехало с ним.
+		kept_title = String(slot_info(kept)["title"])
 
 
 ## Байты — в файл слота: через временный файл и переименование.
@@ -1089,13 +1091,16 @@ static func slots() -> PackedStringArray:
 	return out
 
 
-## Что в слоте: {slot, time (unix, изменён), ok, error, seed, day, net, name, title, nicks,
-## players, creative}. Файл читается целиком (распаковка); ok = false — не наш или битый.
-## creative — сохранение мастерской (ADR-011): хост с него не поднять.
+## Что в слоте: {slot, time (unix, изменён), ok, error, seed, home_seed, day, net, name, title,
+## nicks, players, creative}. Файл читается целиком (распаковка); ok = false — не наш или битый.
+## seed — сид мира, который лежит в файле; home_seed — номер мира, с которого игра началась:
+## они расходятся, когда игру записали в другом краю (котолёт). Игроку показывают home_seed:
+## это тот номер, по которому мир открывается заново. creative — сохранение мастерской
+## (ADR-011): хост с него не поднять.
 static func slot_info(s: String) -> Dictionary:
 	var path: String = path_for(s)
 	var info: Dictionary = {"slot": s, "time": FileAccess.get_modified_time(path), "ok": false,
-			"error": "", "seed": 0, "day": 1, "net": false, "name": "", "title": "",
+			"error": "", "seed": 0, "home_seed": 0, "day": 1, "net": false, "name": "", "title": "",
 			"nicks": PackedStringArray(), "players": 1, "creative": false}
 	info["title"] = slot_title(s)   # пока файл не назвал себя сам (мир, отложенный новой игрой)
 	var err0: String = last_error   # список не портит причину последней операции F5/F9
@@ -1113,6 +1118,8 @@ static func slot_info(s: String) -> Dictionary:
 	if named != "":
 		info["title"] = named
 	info["seed"] = int(d.get("seed", 0))
+	var voy = d.get("voyage", {})
+	info["home_seed"] = int(voy.get("home_seed", info["seed"])) if voy is Dictionary else int(info["seed"])
 	var g = d.get("game", {})
 	info["day"] = int(g.get("day_number", 1)) if g is Dictionary else 1
 	info["creative"] = bool(g.get("creative", false)) if g is Dictionary else false   # мастерская (ADR-011)
@@ -1224,6 +1231,15 @@ static func enter_slot(s: String = "") -> void:
 	# Игра пришла не из своего слота (новая; сетевое сохранение, открытое в одиночной): в
 	# слоте может лежать другая игра — первая запись её не сотрёт (_claim).
 	_unclaimed = "" if s == slot else slot
+
+
+## Новая игра со своим названным слотом (мир дня, ADR-023): пишется в слот s под названием t
+## с первого сохранения, основной слот не трогает. Лежит в слоте s другая игра — первая запись
+## уведёт её в «Прежний мир», а не сотрёт (_claim).
+static func enter_named(s: String, t: String) -> void:
+	slot = s
+	title = t
+	_unclaimed = s
 
 
 ## «Сохранить как…»: текущая игра — в слот названия вместе с мирами биомов и историей

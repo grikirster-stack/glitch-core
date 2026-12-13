@@ -154,6 +154,7 @@ static func play_map(p: Player, scene: Node) -> String:
 		p.inv.slots[i] = ItemStack.new()
 	p.inv.selected = 0
 	Game.creative = false   # часы пошли, опасности вернулись, рюкзак — по навыкам
+	Game.handmade = true    # карта нарисована руками: номер мира её не повторит (ADR-023)
 	Game.day_number = 1
 	Game.nights_survived = 0
 	Game.wave = 0
