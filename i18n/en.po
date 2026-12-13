@@ -932,6 +932,58 @@ msgstr "regular world"
 msgid "ровная площадка"
 msgstr "flat ground"
 
+#: scripts/core/daily_world.gd
+msgid "Мир дня {date}. У всех котиков сегодня такой же!"
+msgstr "Daily world, {date}. Every kitty has the same one today!"
+
+#: scripts/core/daily_world.gd
+msgid "августа"
+msgstr "August"
+
+#: scripts/core/daily_world.gd
+msgid "апреля"
+msgstr "April"
+
+#: scripts/core/daily_world.gd
+msgid "декабря"
+msgstr "December"
+
+#: scripts/core/daily_world.gd
+msgid "июля"
+msgstr "July"
+
+#: scripts/core/daily_world.gd
+msgid "июня"
+msgstr "June"
+
+#: scripts/core/daily_world.gd
+msgid "марта"
+msgstr "March"
+
+#: scripts/core/daily_world.gd
+msgid "мая"
+msgstr "May"
+
+#: scripts/core/daily_world.gd
+msgid "ноября"
+msgstr "November"
+
+#: scripts/core/daily_world.gd
+msgid "октября"
+msgstr "October"
+
+#: scripts/core/daily_world.gd
+msgid "сентября"
+msgstr "September"
+
+#: scripts/core/daily_world.gd
+msgid "февраля"
+msgstr "February"
+
+#: scripts/core/daily_world.gd
+msgid "января"
+msgstr "January"
+
 #: scripts/core/dna.gd
 msgid "{a}, {b} и {c}"
 msgstr "{a}, {b} and {c}"
@@ -2254,6 +2306,10 @@ msgstr "You grew all eight flowers: the herbarium is complete!"
 msgid "Ещё не выросли — и каким лучом их вырастить:"
 msgstr "Not grown yet — and which beam grows them:"
 
+#: scripts/ui/journal_panel.gd
+msgid "Номер мира: %d. Назови его другу — у него будет такой же мир."
+msgstr "World number: %d. Tell it to a friend — they will get the same world."
+
 #: scripts/ui/main_menu.gd
 msgid ""
 "\n"
@@ -2687,6 +2743,18 @@ msgid "Мир в избранном: он первый в списке."
 msgstr "The world is a favorite: it comes first in the list."
 
 #: scripts/ui/main_menu.gd
+msgid "Мир дня"
+msgstr "Daily world"
+
+#: scripts/ui/main_menu.gd
+msgid "Мир дня · {date}"
+msgstr "Daily world · {date}"
+
+#: scripts/ui/main_menu.gd
+msgid "Мир дня · {date} · смена {day}"
+msgstr "Daily world · {date} · day {day}"
+
+#: scripts/ui/main_menu.gd
 msgid "Мир от %s"
 msgstr "The world from %s"
 
@@ -2810,6 +2878,10 @@ msgstr "Single-player"
 #: scripts/ui/main_menu.gd
 msgid "Одна жизнь: да"
 msgstr "One life: yes"
+
+#: scripts/ui/main_menu.gd
+msgid "Одна жизнь: мир дня начнётся с начала и не сохранится."
+msgstr "One life: the daily world starts from the beginning and is not saved."
 
 #: scripts/ui/main_menu.gd
 msgid "Одна жизнь: нет"
@@ -2974,6 +3046,18 @@ msgstr "Free Play"
 #: scripts/ui/main_menu.gd
 msgid "Свой рисунок"
 msgstr "My design"
+
+#: scripts/ui/main_menu.gd
+msgid "Сегодня у всех котиков один и тот же мир — номер {n}. Завтра будет другой, а этот останется в «Загрузить»."
+msgstr "Today every kitty has the same world — number {n}. Tomorrow there will be a new one, and this one stays in “Load”."
+
+#: scripts/ui/main_menu.gd
+msgid "Сегодня у всех котиков один и тот же мир: его номер — дата"
+msgstr "Today every kitty has the same world: its number is the date"
+
+#: scripts/ui/main_menu.gd
+msgid "Сегодняшний мир уже начат — продолжишь со смены {day}. Завтра будет другой, а этот останется в «Загрузить»."
+msgstr "Today's world is already started — you'll continue from day {day}. Tomorrow there will be a new one, and this one stays in “Load”."
 
 #: scripts/ui/main_menu.gd
 msgid "Сетевая"

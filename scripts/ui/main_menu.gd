@@ -278,6 +278,8 @@ func _on_nick_changed(text: String) -> void:
 		else:
 			refresh_play()
 	single_button.disabled = err != ""
+	if daily_button != null:
+		daily_button.disabled = err != ""   # ADR-023
 	campaign_button.disabled = err != ""   # ADR-004
 	play_button.disabled = err != ""
 	free_button.disabled = err != ""
@@ -1093,9 +1095,16 @@ func _build_free_screen() -> void:
 	hardcore_box = _button("Одна жизнь: нет")
 	hardcore_box.toggle_mode = true
 	hardcore_box.toggled.connect(func(on: bool) -> void:
-			hardcore_box.text = tr("Одна жизнь: да") if on else tr("Одна жизнь: нет"))
+			hardcore_box.text = tr("Одна жизнь: да") if on else tr("Одна жизнь: нет")
+			refresh_daily())
 	hardcore_box.tooltip_text = "Хардкор: одна жизнь, без сохранений"
 	page.add_child(hardcore_box)
+	# Мир дня (ADR-023): сегодня у всех котиков один и тот же мир — одной кнопкой.
+	daily_button = _button("")
+	_style_daily(daily_button)
+	daily_button.pressed.connect(start_daily)
+	page.add_child(daily_button)
+	daily_note = _dim_note(page, "")
 	load_button = _button("Загрузить")   # #132: экран «load» со списком сохранений
 	load_button.pressed.connect(show_load.bind(LOAD_SINGLE))
 	workshop_button = _button("Мастерская")   # ADR-011: режим «креатив» в своих слотах
@@ -1105,6 +1114,98 @@ func _build_free_screen() -> void:
 	_style_primary(single_button)
 	single_button.pressed.connect(start_single)
 	_buttons_row(page, [_back_button(), workshop_button, load_button, single_button])
+	refresh_daily()
+
+
+# ------------------------------------------------------------------ «МИР ДНЯ» (ADR-023)
+## Кнопка на экране «Свободная игра»: сегодня у всех котиков один и тот же мир, его номер —
+## дата (DailyWorld). Мир дня пишется в свой названный слот: вернулся в тот же день — кнопка
+## продолжает его и показывает смену; на другой день она открывает новый мир, а вчерашний
+## лежит в «Загрузить». С «Одной жизнью» мир дня каждый раз новый и не сохраняется.
+
+## Рамка и подпись «солнечной» кнопки мира дня.
+const DAILY_COLOR: Color = Color(1.0, 0.84, 0.45)
+
+var daily_button: Button
+var daily_note: Label
+
+
+## Кнопка мира дня — «солнечная»: её видно среди серых, а главной остаётся «Новый мир».
+func _style_daily(b: Button) -> void:
+	b.add_theme_stylebox_override("normal", _box(Color(0.20, 0.16, 0.07, 0.95), DAILY_COLOR.darkened(0.3)))
+	b.add_theme_stylebox_override("hover", _box(Color(0.28, 0.22, 0.09, 0.97), DAILY_COLOR))
+	b.add_theme_stylebox_override("pressed", _box(Color(0.15, 0.12, 0.05, 1.0), DAILY_COLOR))
+	b.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72))
+	b.add_theme_color_override("font_hover_color", Color(1.0, 0.97, 0.85))
+
+
+## Подписи кнопки и строки под ней — по сегодняшней дате, слоту мира дня и «Одной жизни».
+func refresh_daily() -> void:
+	if daily_button == null:
+		return
+	var date: Dictionary = DailyWorld.today()
+	var hard: bool = hardcore_box != null and hardcore_box.button_pressed
+	var info: Dictionary = daily_info(date)
+	daily_button.text = daily_button_text(date, info, hard)
+	daily_note.text = daily_note_text(date, info, hard)
+
+
+## Что лежит в слоте мира дня date: Save.slot_info или {} — мир ещё не начат. Файл не
+## читается, это мастерская, сетевая игра или игра, начатая в мире с другим номером, — тоже
+## {}: новая запись такой файл не сотрёт, а уведёт в «Прежний мир» (Save.enter_named).
+static func daily_info(date: Dictionary) -> Dictionary:
+	var s: String = Save.title_slot(DailyWorld.title(date))
+	if not Save.exists(s):
+		return {}
+	var info: Dictionary = Save.slot_info(s)
+	if not bool(info.get("ok", false)) or bool(info.get("net", false)) or bool(info.get("creative", false)):
+		return {}
+	# Номер — тот, с которого игра началась: мир дня могли записать и в другом краю (котолёт).
+	return info if int(info.get("home_seed", -1)) == DailyWorld.number(date) else {}
+
+
+## Подпись кнопки: дата словами; мир уже начат — ещё и смена, с которой он продолжится.
+static func daily_button_text(date: Dictionary, info: Dictionary, hardcore: bool) -> String:
+	if info.is_empty() or hardcore:
+		return Tr.f("Мир дня · {date}", {"date": DailyWorld.label(date)})
+	return Tr.f("Мир дня · {date} · смена {day}", {"date": DailyWorld.label(date), "day": int(info.get("day", 1))})
+
+
+## Строка под кнопкой: что такое мир дня и что будет по нажатию.
+static func daily_note_text(date: Dictionary, info: Dictionary, hardcore: bool) -> String:
+	if hardcore:
+		return Tr.s("Одна жизнь: мир дня начнётся с начала и не сохранится.")
+	if info.is_empty():
+		return Tr.f("Сегодня у всех котиков один и тот же мир — номер {n}. Завтра будет другой, а этот останется в «Загрузить».",
+				{"n": DailyWorld.number(date)})
+	return Tr.f("Сегодняшний мир уже начат — продолжишь со смены {day}. Завтра будет другой, а этот останется в «Загрузить».",
+			{"day": int(info.get("day", 1))})
+
+
+## Сессия мира дня date для main.gd (формат Net.session): начатый мир (info — Save.slot_info
+## его слота) продолжается из файла, иначе — новый мир с номером дня и пометкой daily. С одной
+## жизнью мир дня всегда новый: сохранений у неё нет.
+static func daily_session(date: Dictionary, info: Dictionary, hardcore: bool) -> Dictionary:
+	if not info.is_empty() and not hardcore:
+		return load_session(info)
+	var n: int = DailyWorld.number(date)
+	return {"mode": "single", "seed": n, "hardcore": hardcore, "daily": n}
+
+
+## «Мир дня»: день берём в миг нажатия — меню могло простоять открытым через полночь.
+func start_daily() -> void:
+	if Net.nick_error(nick_edit.text) != "":
+		return
+	var date: Dictionary = DailyWorld.today()
+	var hard: bool = hardcore_box.button_pressed
+	var info: Dictionary = daily_info(date)
+	if not info.is_empty() and not hard:   # каким мир был при входе — запись его истории (#749)
+		SaveHistory.keep_entry(String(info["slot"]), int(info.get("day", 0)))
+	profile.save_to(profile_path)
+	_publish_profile()
+	Net.session = daily_session(date, info, hard)
+	_leave()
+	get_tree().change_scene_to_file(GAME_SCENE)
 
 
 # ------------------------------------------------------------------ «МАСТЕРСКАЯ» (ADR-011)
@@ -1754,6 +1855,7 @@ var lobby: NetLobby = null
 # --- «Создать игру»
 var host_name_edit: LineEdit
 var host_seed_edit: LineEdit
+var host_daily_button: Button
 var host_port_edit: LineEdit
 var slot_buttons: Array[Button] = []
 var host_slots: int = 4
@@ -1842,6 +1944,8 @@ func show_screen(screen: String) -> void:
 	if current_screen == "worlds" and screen != "worlds":
 		_stop_world_probes()
 	current_screen = screen
+	if screen == "free":
+		refresh_daily()   # ADR-023: день мог смениться, мир дня — появиться или уйти из слота
 	for k in screens:
 		(screens[k] as Control).visible = k == screen
 	if screen != "main":
@@ -1902,7 +2006,16 @@ func _build_host_screen() -> void:
 	host_name_edit.max_length = NAME_MAX + 8
 	_field_row(page, "Имя игры", host_name_edit)
 	host_seed_edit = _edit("сид: случайный")
-	_field_row(page, "Сид", host_seed_edit)
+	# Мир дня (ADR-023): номер сегодняшнего мира — в поле одним нажатием.
+	host_daily_button = _button("Мир дня")
+	host_daily_button.tooltip_text = "Сегодня у всех котиков один и тот же мир: его номер — дата"
+	host_daily_button.pressed.connect(fill_host_daily)
+	var seed_row: HBoxContainer = HBoxContainer.new()
+	seed_row.add_theme_constant_override("separation", 12)
+	host_seed_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	seed_row.add_child(host_seed_edit)
+	seed_row.add_child(host_daily_button)
+	_field_row(page, "Сид", seed_row)
 	var slots_row: HBoxContainer = HBoxContainer.new()
 	slots_row.add_theme_constant_override("separation", 10)
 	var group: ButtonGroup = ButtonGroup.new()
@@ -1949,6 +2062,19 @@ func show_host_form() -> void:
 	host_ips_label.text = (tr("Ваши адреса в локальной сети: ") + ", ".join(ips)) if not ips.is_empty() \
 			else tr("Адресов в локальной сети не видно — подключиться смогут только с этого компьютера")
 	show_screen("host")
+
+
+## «Мир дня» в форме «Создать игру»: номер сегодняшнего мира — в поле сида. Сетевая игра на
+## нём — тот же мир, что у всех сегодня в одиночной. Сид закрыт (игра из сохранения, глава
+## кампании) — кнопка серая: мир там уже выбран.
+func fill_host_daily() -> void:
+	if host_seed_edit.editable:
+		host_seed_edit.text = str(DailyWorld.number(DailyWorld.today()))
+
+
+func _refresh_host_daily() -> void:
+	if host_daily_button != null and host_seed_edit != null:
+		host_daily_button.disabled = not host_seed_edit.editable
 
 
 func set_slots(n: int) -> void:
@@ -3091,6 +3217,7 @@ func pick_host_load(info: Dictionary) -> void:
 	host_load_label.tooltip_text = save_row_text(info)
 	host_load_button.text = "Новый мир"
 	host_load_button.disabled = false
+	_refresh_host_daily()
 
 
 func clear_host_load() -> void:
@@ -3102,6 +3229,7 @@ func clear_host_load() -> void:
 		host_load_label.text = "новый"
 		host_load_label.tooltip_text = ""
 		host_load_button.text = "Из сохранения…"
+	_refresh_host_daily()
 	_refresh_load_buttons()
 
 
@@ -3129,7 +3257,8 @@ static func save_row_text(info: Dictionary) -> String:
 	if bool(info.get("net", false)):
 		var nicks: PackedStringArray = info.get("nicks", PackedStringArray())
 		who = Tr.s("игроков %d: %s") % [int(info["players"]), ", ".join(nicks)]
-	return Tr.s("%s\nсид %d · смена %d · %s") % [head, int(info["seed"]), int(info["day"]), who]
+	# Номер мира — тот, с которого игра началась (в другом краю у файла свой сид края).
+	return Tr.s("%s\nсид %d · смена %d · %s") % [head, int(info.get("home_seed", info["seed"])), int(info["day"]), who]
 
 
 ## Строка записи истории: что это за запись, какой смены и когда записана; ниже — зачем она.
@@ -3443,3 +3572,4 @@ func set_host_mission(id: String) -> void:
 	elif not host_seed_edit.editable and host_load_slot == "":
 		host_seed_edit.text = ""
 		host_seed_edit.editable = true
+	_refresh_host_daily()

@@ -79,6 +79,8 @@ func _start() -> void:
 			var canvas_err: String = WorldPack.apply_text(Creative.canvas_text(canvas))
 			if canvas_err != "":
 				print("МАСТЕРСКАЯ: холст «%s» не применился: %s" % [canvas, canvas_err])
+	if workshop <= 0 and mission_id == "":
+		_enter_daily()   # МИР ДНЯ (ADR-023): новый мир дня — в свой названный слот
 	# Биом (котолёт): новая игра — Мурград; клиент — мир хоста (биом из приветствия).
 	World.biome = String(Net.session.get("biome", Biomes.MEADOW)) if Net.is_client() else Biomes.MEADOW
 	if WorldPack.active() and not Net.is_client():
@@ -262,6 +264,17 @@ func _yard_intro() -> void:
 	player.view_zoom.intro(look - player.global_position)
 
 
+## Мир дня (ADR-023): сессия меню начинает новый мир дня — он пишется в свой названный слот
+## («Мир дня 13.12.2026»), основной мир цел. Итог — номер мира дня, 0 — это не он. Мир дня,
+## который продолжают, — обычное названное сохранение: слот и название придут из файла.
+func _enter_daily() -> int:
+	var daily: int = DailyWorld.new_in(Net.session)
+	if daily > 0:
+		var daily_title: String = DailyWorld.title(DailyWorld.date_of(daily))
+		Save.enter_named(Save.title_slot(daily_title), daily_title)
+	return daily
+
+
 func _intro_notify() -> void:
 	if Game.creative:
 		# Мастерская открывается редактором карты — он скажет о себе сам (MapEditor._enter).
@@ -277,6 +290,10 @@ func _intro_notify() -> void:
 		for line in WorldPack.intro():
 			Game.notify(String(line), Color(0.8, 0.9, 1.0))
 		return
+	# Мир дня (ADR-023): первой строкой — что это за мир и что он сегодня такой у всех.
+	var daily: int = DailyWorld.new_in(Net.session)
+	if daily > 0:
+		Game.notify(DailyWorld.greeting(daily), Color(1.0, 0.9, 0.55))
 	Game.notify("Мурра, планета котиков. Ядро глючит — по ночам из трещин лезут тени.", Color(0.8, 0.9, 1.0))
 	Game.notify("Котолёт возит котиков в другие миры. Груз для него собирают в сундуках у доски склада.",
 			Color(0.5, 0.95, 0.8))

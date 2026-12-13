@@ -1071,11 +1071,25 @@ func world_title() -> String:
 	return Save.title if Save.title != "" else Biomes.name_of(World.biome)
 
 
-## Карточка мира: строки [текст, тон] — название, смена, сосед и чем он занят, кто сейчас в
-## мире, чего соседу не хватает (или как ему помочь) и что такое хроника. Тон — как у итога
-## хозяйства (_tone).
+## Номер мира, по которому он открывается заново в «Свободной игре» (ADR-023), или −1 — такого
+## номера нет: своему миру сервера нужен ещё файл мира, в сети друг уже здесь, у главы мир
+## свой, а мастерская и игра на её карте (Game.handmade) нарисованы руками. Номер — тот, с
+## которого игра началась: в другом краю (котолёт) у мира свой сид, а новая игра всегда
+## начинается дома.
+func world_number() -> int:
+	if WorldPack.active() or Net.is_online() or Game.in_mission() or Game.creative or Game.handmade:
+		return -1
+	return Game.voyage.home_seed if Game.voyage != null else World.world_seed
+
+
+## Карточка мира: строки [текст, тон] — название, смена, номер мира, сосед и чем он занят, кто
+## сейчас в мире, чего соседу не хватает (или как ему помочь) и что такое хроника. Тон — как у
+## итога хозяйства (_tone).
 func world_card() -> Array:
 	var out: Array = [["МИР «%s»" % world_title().to_upper(), "gold"], ["Смена %d" % Game.day_number, "dim"]]
+	var number: int = world_number()
+	if number >= 0:
+		out.append([tr("Номер мира: %d. Назови его другу — у него будет такой же мир.") % number, "dim"])
 	var keeper: Dictionary = WorldPack.keeper()
 	var post: KeeperPost = World.keeper_post() if not keeper.is_empty() else null
 	if post != null and not is_instance_valid(post):
