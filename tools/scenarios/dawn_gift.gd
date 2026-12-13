@@ -1,9 +1,12 @@
 extends ScenarioBase
 ## Подарок рассвета (Perks, docs/adr/0021-dawn-gift.md): пережил ночь — выбери одно из трёх.
-##  * правила: семь подарков, в мире собирают четыре — после 1-й, 3-й, 6-й и 10-й ночи; три
-##    карточки разные, из не взятых, у того же героя в том же мире — те же;
+##  * правила (ADR-021, § 8): семь подарков, носит котик не больше трёх; подарок приходит не
+##    чаще раза в десять минут игры героя и на девять рассветов; три карточки разные, из тех,
+##    что не с котиком, у того же героя в том же мире — те же;
 ##  * рассвет: подарок ждёт, строка зовёт; не взял — второй не копится; кто рассвет не
 ##    встретил, остаётся без подарка; в мастерской подарков нет;
+##  * срок и замена: девять рассветов на лапах — и подарок уходит; четвёртый подарок встаёт
+##    на место самого давнего; старое сохранение получает сроки на первом рассвете;
 ##  * страница: клавиша P и кнопка паузы, три карточки, «Потом»; на рассвете страница
 ##    открывается сама и первые мгновения нажатий не слушает;
 ##  * каждый подарок делает то, что обещает: прыжок, падение, подбор вещей, вода, еда,
@@ -29,6 +32,7 @@ func run() -> void:
 	await _dawn()
 	await _page()
 	await _popup()
+	await _terms()
 	await _fits()
 	await _jump()
 	await _fall()
@@ -53,16 +57,31 @@ func run() -> void:
 # ------------------------------------------------------------------ ПРАВИЛА
 
 func _rules() -> void:
-	ok("подарков семь, в одном мире собирают четыре: после 1-й, 3-й, 6-й и 10-й ночи",
-			Perks.LIST.size() == 7 and Perks.MAX == 4 and Perks.NIGHTS == [1, 3, 6, 10], str(Perks.NIGHTS))
+	ok("подарков семь, носит котик не больше трёх; подарок — на девять рассветов, между подарками — десять минут игры",
+			Perks.LIST.size() == 7 and Perks.HOLD == 3 and Perks.LIFE == 9 and is_equal_approx(Perks.GAP, 600.0),
+			"носит %d, срок %d, пауза %.0f с" % [Perks.HOLD, Perks.LIFE, Perks.GAP])
+	# Новый мир, сутки — четыре минуты, подарок берут сразу: на каких рассветах он приходит и
+	# сколько подарков с котиком одновременно.
 	var came: Array = []
-	var mask: int = 0
-	for night in range(1, 30):
-		if Perks.due(mask, night):
-			came.append(night)
-			mask |= 1 << Perks.count(mask)
-	ok("по рассветам: подарок приходит после ночей 1, 3, 6 и 10 — и больше не приходит",
-			came == [1, 3, 6, 10] and Perks.nights_left(mask, 29) == -1, str(came))
+	var taken_at: float = -Perks.GAP
+	var terms: Array = []
+	var most: int = 0
+	for dawn in range(1, 31):
+		var clock: float = float(dawn) * Balance.DAY_LENGTH
+		terms = terms.filter(func(until: int) -> bool: return until > dawn)
+		if Perks.due(dawn, clock - taken_at):
+			came.append(dawn)
+			taken_at = clock
+			terms.append(dawn + Perks.LIFE)
+		most = maxi(most, terms.size())
+	ok("по рассветам: первый подарок — на первом же, дальше раз в три рассвета (двенадцать минут), и они не кончаются; с котиком при этом не больше трёх",
+			came.slice(0, 5) == [1, 4, 7, 10, 13] and came.size() == 10 and most == Perks.HOLD, "%s, сразу не больше %d" % [str(came), most])
+	ok("ночь не пережита или десяти минут не прошло — подарка нет", not Perks.due(0, 5000.0) and not Perks.due(5, Perks.GAP - 1.0)
+			and Perks.due(1, Perks.GAP) and is_equal_approx(Perks.wait_left(100.0), 500.0) and Perks.wait_left(9999.0) == 0.0)
+	var until: PackedInt32Array = PackedInt32Array([12, 0, 9, 0, 15, 0, 0])
+	ok("три подарка с котиком — новому уступит место самый давний; места хватает — никто",
+			Perks.leaving(0b0010101, until) == 2 and Perks.leaving(0b0000101, until) == -1 and Perks.leaving(0b0010111, until) == 1,
+			"%d, %d, %d" % [Perks.leaving(0b0010101, until), Perks.leaving(0b0000101, until), Perks.leaving(0b0010111, until)])
 	var bits: Dictionary = {Perks.SPRING: Perks.B_SPRING, Perks.PADS: Perks.B_PADS, Perks.MAGNET: Perks.B_MAGNET,
 			Perks.FISHTAIL: Perks.B_FISHTAIL, Perks.BELLY: Perks.B_BELLY, Perks.EYES: Perks.B_EYES, Perks.LIVES: Perks.B_LIVES}
 	var bits_ok: bool = bits.size() == Perks.LIST.size()
@@ -101,11 +120,17 @@ func _rules() -> void:
 	ok("«Магнитный хвост» тянет ближе, чем надо отойти от выброшенной вещи",
 			ItemEntity.MAGNET_DIST * Perks.MAGNET_K < float(Balance.DROP_LEAVE_CELLS * World.TILE),
 			"%.0f px против %d px" % [ItemEntity.MAGNET_DIST * Perks.MAGNET_K, Balance.DROP_LEAVE_CELLS * World.TILE])
-	ok("строка «когда следующий»: через две ночи, на ближайшем рассвете, собраны все",
-			PauseMenu.gift_next_text(1, 1) == "Следующий подарок — через 2 ночи."
-			and PauseMenu.gift_next_text(1, 3) == "Следующий подарок — на ближайшем рассвете."
-			and PauseMenu.gift_next_text(0b1111, 50) == "Все подарки этого мира собраны: 4 из 7.",
-			PauseMenu.gift_next_text(1, 1))
+	ok("строка «когда следующий»: пауза выдержана или кончится до рассвета — на ближайшем; иначе — через сколько ночей",
+			PauseMenu.gift_next_text(0.0, 100.0, 240.0) == "Следующий подарок — на ближайшем рассвете."
+			and PauseMenu.gift_next_text(90.0, 100.0, 240.0) == "Следующий подарок — на ближайшем рассвете."
+			and PauseMenu.gift_next_text(250.0, 240.0, 240.0) == "Следующий подарок — через 2 ночи."
+			and PauseMenu.gift_next_text(600.0, 240.0, 240.0) == "Следующий подарок — через 3 ночи."
+			and PauseMenu.gift_next_text(600.0, 100.0, 240.0) == "Следующий подарок — через 4 ночи.",
+			PauseMenu.gift_next_text(600.0, 240.0, 240.0))
+	ok("строка подарка называет, сколько рассветов он ещё пробудет; срок неизвестен — молчит",
+			PauseMenu.gift_row_text(0, 9).ends_with(" · ещё 9 рассветов") and PauseMenu.gift_row_text(0, 1).ends_with(" · ещё 1 рассвет")
+			and PauseMenu.gift_row_text(0, 3).ends_with(" · ещё 3 рассвета") and not PauseMenu.gift_row_text(0, -1).contains("ещё"),
+			PauseMenu.gift_row_text(0, 9))
 
 
 # ------------------------------------------------------------------ РАССВЕТ
@@ -170,8 +195,8 @@ func _page() -> void:
 			"%s" % (_pm.gift_cards[0]["name"] as Label).text)
 	ok("заголовок и строка: выбери одно из трёх", _pm.title_label.text == "ПОДАРОК РАССВЕТА"
 			and _pm.hint_label.text.contains("одно из трёх") and _pm.gift_back.text == "Потом", _pm.hint_label.text)
-	ok("первый подарок: под карточками сказано, что он останется с котиком в этом мире",
-			_pm.gift_note.visible and _pm.gift_note.text == "Подарок останется с котиком в этом мире.", _pm.gift_note.text)
+	ok("первый подарок: под карточками сказано, на сколько он приходит",
+			_pm.gift_note.visible and _pm.gift_note.text == "Подарок приходит на 9 рассветов.", _pm.gift_note.text)
 	ok("в одиночной игре мир под страницей стоит", get_tree().paused)
 	_pm.back()
 	ok("«Потом»: страница закрыта, подарок ждёт дальше", not _pm.visible and player.gift_pending and not get_tree().paused)
@@ -190,9 +215,12 @@ func _page() -> void:
 	ok("в паузе теперь «Подарки рассвета»", _pm.gift_button.visible and _pm.gift_button.text == "Подарки рассвета",
 			_pm.gift_button.text)
 	_pm.show_gift(false)
-	ok("страница без подарка: что уже с котиком и когда следующий", _pm.gift_list.visible and not _pm.gift_cards_box.visible
-			and _pm.gift_list.get_child_count() == 1 and _pm.title_label.text == "ПОДАРКИ РАССВЕТА"
-			and _pm.gift_note.text == PauseMenu.gift_next_text(player.perks, Game.day_number - 1), _pm.gift_note.text)
+	var row_label: Label = _pm.gift_list.get_child(0).get_child(1) as Label if _pm.gift_list.get_child_count() == 1 else null
+	ok("страница без подарка: что уже с котиком, на сколько рассветов и когда следующий — не раньше чем через десять минут",
+			_pm.gift_list.visible and not _pm.gift_cards_box.visible and row_label != null
+			and row_label.text.ends_with(" · ещё 9 рассветов") and _pm.title_label.text == "ПОДАРКИ РАССВЕТА"
+			and _pm.gift_note.text == "Следующий подарок — через 3 ночи.",
+			"%s | %s" % [row_label.text if row_label != null else "", _pm.gift_note.text])
 	_pm.back()
 	ok("«Назад» со страницы, открытой из паузы, — к пунктам паузы", _pm.visible and not _pm.gift_box.visible)
 	_pm.close()
@@ -216,15 +244,20 @@ func _shown_cards() -> int:
 
 func _popup() -> void:
 	_perks(1)
+	player.gift_at = player.gift_clock   # подарок взят только что
 	stand_in_corridor(4)
 	await wait(0.4)
 	Game.day_number = 2
 	_dawn_now()
-	ok("подарок есть, прошло две ночи — на рассвете нового нет (следующий после третьей)",
+	ok("подарок взят только что — на следующем рассвете нового нет: не чаще раза в десять минут",
 			not player.gift_pending and Game.day_number == 3)
-	UI.gift_popup_in_tests = true
+	player.gift_at = player.gift_clock - Perks.GAP + 30.0
 	_dawn_now()
-	ok("после третьей ночи — второй подарок", player.gift_pending and player.gift_fresh)
+	ok("до десяти минут игры не хватает полминуты — ещё нет", not player.gift_pending)
+	UI.gift_popup_in_tests = true
+	player.gift_at = player.gift_clock - Perks.GAP
+	_dawn_now()
+	ok("десять минут игры прошло — на рассвете второй подарок", player.gift_pending and player.gift_fresh)
 	# Игрок успел открыть страницу сам и отложил выбор: сама она уже не откроется.
 	_pm.show_gift(true)
 	_pm.back()
@@ -256,15 +289,86 @@ func _popup() -> void:
 	await _frames(2)
 	var cards: PackedInt32Array = player.gift_offer()
 	ok("потом карточки оживают", not _pm.gift_guarded() and not (_pm.gift_cards[0]["button"] as Button).disabled)
-	ok("строка под карточками помнит взятое", _pm.gift_note.text == "Уже с котиком: %s." % Perks.name_of(0), _pm.gift_note.text)
+	ok("строка под карточками помнит взятое и называет срок нового",
+			_pm.gift_note.text == "Уже с котиком: %s. Подарок приходит на 9 рассветов." % Perks.name_of(0), _pm.gift_note.text)
 	ok("и подарок берётся", _pm.choose_gift(0) and Perks.count(player.perks) == 2 and (player.perks & (1 << cards[0])) != 0
 			and not _pm.visible and not get_tree().paused, "маска %d" % player.perks)
 	UI.gift_popup_in_tests = false
-	_perks(0b1111)
-	Game.day_number = 40
-	_dawn_now()
-	ok("четыре подарка собраны — пятого не будет", not player.gift_pending)
 	_perks(0)
+	await _frames(2)
+
+
+# ------------------------------------------------------------------ СРОК И ЗАМЕНА
+
+func _terms() -> void:
+	# Срок: девять рассветов, которые котик встретил на лапах.
+	_perks(0)
+	player.gift_dawns = 20
+	player.gift_pending = true
+	var cards: PackedInt32Array = player.gift_offer()
+	var took: String = player.gift_take(cards[0])
+	ok("взятый подарок — на девять рассветов", took == "" and player.gift_left(cards[0]) == Perks.LIFE
+			and player.perk_until[cards[0]] == 20 + Perks.LIFE and is_equal_approx(player.gift_wait(), Perks.GAP),
+			"осталось %d, пауза %.0f с" % [player.gift_left(cards[0]), player.gift_wait()])
+	for k in Perks.LIFE - 1:
+		_dawn_now()
+	var before: bool = (player.perks & (1 << cards[0])) != 0 and player.gift_left(cards[0]) == 1
+	player.dead = true
+	_dawn_now()
+	player.dead = false
+	var kept: bool = (player.perks & (1 << cards[0])) != 0 and player.gift_left(cards[0]) == 1
+	UI.hud.clear_notes()
+	_dawn_now()
+	await _frames(2)
+	ok("восемь рассветов подарок с котиком; рассвет, который котик не встретил, срок не трогает; на девятом подарок уходит, и котику сказано",
+			before and kept and player.perks == 0 and player.gift_left(cards[0]) == -1
+			and note_has("Подарок «%s» ушёл с рассветом" % Perks.name_of(cards[0])), "маска %d | %s" % [player.perks, _notes()])
+	# Три подарка с котиком: четвёртый встаёт на место самого давнего.
+	_perks(0)
+	player.gift_pending = false
+	player.gift_dawns = 40
+	var order: Array = []
+	for n in Perks.HOLD:
+		player.gift_pending = true
+		var offer: PackedInt32Array = player.gift_offer()
+		player.gift_take(offer[0])
+		order.append(offer[0])
+		player.gift_dawns += 3
+	var full: bool = Perks.count(player.perks) == Perks.HOLD and player.gift_leaving() == int(order[0])
+	player.gift_pending = true
+	var fourth: PackedInt32Array = player.gift_offer()
+	_pm.show_gift(true)
+	await _frames(2)
+	var warned: String = _pm.gift_note.text
+	_pm.close()
+	await _frames(2)
+	UI.hud.clear_notes()
+	var swapped: String = player.gift_take(fourth[0])
+	await _frames(2)
+	ok("три подарка с котиком — страница говорит, какой уступит место новому", full and not fourth.has(int(order[0]))
+			and warned == "С котиком не больше трёх подарков: новый заменит «%s»." % Perks.name_of(int(order[0])), warned)
+	ok("четвёртый подарок: самый давний уступил ему место, с котиком по-прежнему три — и об этом сказано", swapped == ""
+			and Perks.count(player.perks) == Perks.HOLD and (player.perks & (1 << int(order[0]))) == 0
+			and (player.perks & (1 << fourth[0])) != 0 and note_has("Подарок «%s» уступил место новому" % Perks.name_of(int(order[0])))
+			and note_has("Подарок рассвета: «%s»" % Perks.name_of(fourth[0])), "маска %d | %s" % [player.perks, _notes()])
+	ok("ушедший подарок снова может выпасть: карточки — из тех, что сейчас не с котиком", not player.gift_pending
+			and Perks.offer(World.world_seed, 7, player.perks).size() == Perks.CARDS)
+	# Сохранение до сроков: четыре старых подарка получают сроки на первом рассвете.
+	_perks(0b1111)
+	for i in Perks.LIST.size():
+		player.perk_until[i] = 0
+	player.gift_dawns = 0
+	player.gift_pending = true   # новый пока ждёт выбора: смотрим только на сроки
+	_dawn_now()
+	var lefts: Array = []
+	for i in 4:
+		lefts.append(player.gift_left(i))
+	ok("мир до сроков: старые подарки получают сроки на первом же рассвете и уходят по одному, а не разом",
+			player.perks == 0b1111 and lefts == [9, 7, 5, 3], str(lefts))
+	_perks(0)
+	player.gift_pending = false
+	player.gift_fresh = false
+	player.gift_dawns = 0
 	await _frames(2)
 
 
@@ -589,24 +693,41 @@ func _saved() -> void:
 	_perks(mask)
 	player.gift_pending = true
 	player.life_day = 7
+	player.gift_dawns = 12
+	player.perk_until[Perks.index_of(Perks.SPRING)] = 15
+	player.perk_until[Perks.index_of(Perks.LIVES)] = 21
+	player.gift_clock = 3000.0
+	player.gift_at = 2900.0
 	var data: Dictionary = Save.decode(Save.encode(Save.gather()))
 	_perks(0)
 	player.gift_pending = false
 	player.life_day = -1
+	player.gift_dawns = 0
+	player.gift_clock = 0.0
 	Save.apply(data)
 	await wait(0.3)
 	ok("подарки переживают сохранение и загрузку: маска, «ждёт» и смена «Девяти жизней»",
 			player.perks == mask and player.gift_pending and player.life_day == 7 and not player.gift_fresh,
 			"маска %d, ждёт %s, смена %d" % [player.perks, str(player.gift_pending), player.life_day])
+	ok("и сроки с паузой: сколько рассветов осталось каждому подарку и сколько ждать следующего",
+			player.gift_dawns == 12 and player.gift_left(Perks.index_of(Perks.SPRING)) == 3
+			and player.gift_left(Perks.index_of(Perks.LIVES)) == 9 and player.gift_clock >= 3000.0 and player.gift_clock < 3010.0
+			and is_equal_approx(player.gift_at, 2900.0) and player.gift_wait() > 480.0 and player.gift_wait() <= 500.0,
+			"рассветов %d, осталось %d и %d, ждать %.0f с" % [player.gift_dawns, player.gift_left(Perks.index_of(Perks.SPRING)),
+			player.gift_left(Perks.index_of(Perks.LIVES)), player.gift_wait()])
 	player.load_state({"pos": player.global_position})
-	ok("сохранение прежней версии — без подарков: герой как был до них", player.perks == 0 and not player.gift_pending)
+	ok("сохранение прежней версии — без подарков: герой как был до них; первый подарок ему придёт на ближайшем рассвете",
+			player.perks == 0 and not player.gift_pending and player.gift_wait() == 0.0 and player.gift_dawns == 0)
 
 
 # ------------------------------------------------------------------ ПОМОЩНИКИ
 
-## Подарки героя — ровно эти (маска).
+## Подарки героя — ровно эти (маска): срок у каждого полный, пауза между подарками выдержана.
 func _perks(mask: int) -> void:
 	player.call("_set_perks", mask)
+	for i in Perks.LIST.size():
+		player.perk_until[i] = player.gift_dawns + Perks.LIFE if (mask & (1 << i)) != 0 else 0
+	player.gift_at = player.gift_clock - Perks.GAP
 
 
 func _only(id: String) -> void:
