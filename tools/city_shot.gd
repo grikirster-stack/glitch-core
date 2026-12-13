@@ -1,7 +1,7 @@
 extends SceneTree
 ## Кадры Города котиков (docs/city.md). Headless не рисует — окно за экраном:
 ##   godot --path . --audio-driver Dummy --windowed --position -10000,-10000 --resolution 1280x720 \
-##     --script res://tools/city_shot.gd -- --seed=31337 [--view=square|street|night|land|cable|inside|shop] \
+##     --script res://tools/city_shot.gd -- --seed=31337 [--view=square|street|night|land|cable|inside|shop|roofs] \
 ##     [--trade=bank|fish|green|toys|hall|bakery|home] [--at=вещь] [--out=res://…png]
 ##
 ## --seed — сид стартового мира: сид города считается от него, как при перелёте котолётом.
@@ -12,7 +12,9 @@ extends SceneTree
 ##   cable  — герой едет в гондоле городской канатки над крышами (первый пролёт от площади);
 ##   inside — герой внутри дома с делом --trade (ближний к площади): вся карта дома в кадре,
 ##            герой стоит у вещи --at (без неё — у первой вещи первого этажа);
-##   shop   — фасад дома с делом --trade: вывеска над дверью и навес.
+##   shop   — фасад дома с делом --trade: вывеска над дверью и навес;
+##   roofs  — котик на краю крыши лавки в три этажа: под ним карнизы, навес и подоконник,
+##            по которым он туда залез (уступы домов, docs/adr/0026-city-ledges.md).
 
 const HARD_LIMIT: float = 40.0
 
@@ -165,6 +167,25 @@ func _run() -> void:
 			await _frames(30)
 			# В кадре — только дом: значки клавиш и рамки поверх мира (слои интерфейса) прячем.
 			_hide_layers(root)
+	if _view == "roofs":
+		var climb = _climbable(world)
+		if climb == null:
+			push_error("city_shot: в городе нет лавки в три этажа")
+			quit(1)
+			return
+		var base: Vector2 = climb.get("floor_left")
+		var wide: float = float(climb.call("wall_w"))
+		var top: float = INF
+		for l in climb.call("ledges"):
+			top = minf(top, (l as Vector3).x)
+		zoom = 2.5
+		# Герой встаёт на край крыши сам: уступ ловит того, кто пришёл «с неба».
+		player.global_position = Vector2(base.x + wide * 0.62, top - 12.0)
+		player.set("vel", Vector2.ZERO)
+		player.set("_ledge_from", -INF)
+		player.set("facing", 1)
+		cam_px = Vector2(base.x + wide * 0.5, base.y - 96.0)
+		center = world.world_to_cell(cam_px)
 	if _view == "cable":
 		# Гондола ждёт у площади: герой садится, и она уже над крышами — в первом пролёте.
 		var plan: Dictionary = world.get("city_cable")
@@ -216,6 +237,21 @@ func _house_of(world: Node, trade: String):
 	var mid: float = float(int(world.get("W")) / 2 * 16)
 	for h in world.get("village_houses"):
 		if String(h.call("trade")) != trade:
+			continue
+		var d: float = absf((h.get("floor_left") as Vector2).x + float(h.call("wall_w")) * 0.5 - mid)
+		if d < best_d:
+			best_d = d
+			best = h
+	return best
+
+
+## Ближняя к площади лавка в три этажа (не ратуша): по её навесу и карнизам лезут на крышу.
+func _climbable(world: Node):
+	var best = null
+	var best_d: float = INF
+	var mid: float = float(int(world.get("W")) / 2 * 16)
+	for h in world.get("village_houses"):
+		if String(h.get("landmark")) != "" or not (h.get("deco") as Dictionary).has("shop") or int(h.call("floors")) != 3:
 			continue
 		var d: float = absf((h.get("floor_left") as Vector2).x + float(h.call("wall_w")) * 0.5 - mid)
 		if d < best_d:

@@ -1808,6 +1808,14 @@ msgid "Девять жизней! Котик устоял. До рассвета
 msgstr "Nine lives! Your kitty stayed on its paws. The gift rests until dawn."
 
 #: scripts/entities/player.gd
+msgid "Котик на уступе! Выше — держи W. Ниже — S."
+msgstr "Your kitty is on a ledge! Up — hold W. Down — S."
+
+#: scripts/entities/player.gd
+msgid "Котик на уступе! Выше — джойстик вверх. Ниже — джойстик вниз."
+msgstr "Your kitty is on a ledge! Up — joystick up. Down — joystick down."
+
+#: scripts/entities/player.gd
 msgid "Куплено: {what} за {price}"
 msgstr "Bought: {what} for {price}"
 
@@ -2451,6 +2459,10 @@ msgid "нет"
 msgstr "no"
 
 #: scripts/ui/hud.gd
+msgid "S — спрыгнуть ниже · держи W — выше"
+msgstr "S — hop down · hold W — climb higher"
+
+#: scripts/ui/hud.gd
 msgid "[E] — в банк: кассир пересчитает твои рыбки"
 msgstr "[E] — into the bank: the teller will count your fish"
 
@@ -2481,6 +2493,18 @@ msgstr "Back to the map editor [C]"
 #: scripts/ui/hud.gd
 msgid "Время суток [T]: идёт само → утро → день → ночь"
 msgstr "Time of day [T]: runs by itself → morning → day → night"
+
+#: scripts/ui/hud.gd
+msgid "Держи W — запрыгнуть на уступ"
+msgstr "Hold W — hop onto the ledge"
+
+#: scripts/ui/hud.gd
+msgid "Джойстик вверх — запрыгнуть на уступ"
+msgstr "Joystick up — hop onto the ledge"
+
+#: scripts/ui/hud.gd
+msgid "Джойстик вниз — спрыгнуть ниже"
+msgstr "Joystick down — hop down"
 
 #: scripts/ui/hud.gd
 msgid "Зовёт: %s"

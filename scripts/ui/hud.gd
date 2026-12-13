@@ -138,6 +138,13 @@ const TOUCH_THROW: String = "Тапни в сторону врага — бро�
 ## Перо ночной птицы в лапе (ADR-025): взмах — и герой птичка. Клетка под курсором ни при чём.
 const HINT_FEATHER: String = "ПКМ — взмахнуть пером: полетишь птичкой"   # i18n: таблица
 const TOUCH_FEATHER: String = "Тапни — взмахнуть пером: полетишь птичкой"   # i18n: таблица
+## Уступы домов Города (ADR-026): подоконник или карниз над головой — как запрыгнуть; котик
+## на уступе — как спуститься. Строки гаснут, когда игрок это уже делал (HINT_LEDGE_TIMES).
+const HINT_LEDGE_UP: String = "Держи W — запрыгнуть на уступ"   # i18n: таблица
+const TOUCH_LEDGE_UP: String = "Джойстик вверх — запрыгнуть на уступ"   # i18n: таблица
+const HINT_LEDGE: String = "S — спрыгнуть ниже · держи W — выше"   # i18n: таблица
+const TOUCH_LEDGE: String = "Джойстик вниз — спрыгнуть ниже"   # i18n: таблица
+const HINT_LEDGE_TIMES: int = 3
 ## Герой — птичка: сколько секунд ещё лететь. Одна строка и клавиатуре, и телефону.
 const HINT_BIRD: String = "Ты птичка — лети! Ещё %d с"   # i18n: таблица
 ## Ближе этого котик-ниндзя «рядом», px: чуть дальше, чем он держится от героя.
@@ -1120,6 +1127,11 @@ func _hint_for(_pos: Vector2) -> String:
 		# тогда, когда плашку занял терминал рядом.
 		if player.under_liana():
 			return HINT_LIANA
+		# Уступы домов Города: пока игрок не освоился — как запрыгнуть и как спуститься.
+		if place == "" and player.on_ledge and player.ledge_drops < HINT_LEDGE_TIMES:
+			return tr(TOUCH_LEDGE) if UI.touch_on else tr(HINT_LEDGE)
+		if place == "" and not player.on_ledge and player.ledge_lands < HINT_LEDGE_TIMES and player.under_ledge():
+			return tr(TOUCH_LEDGE_UP) if UI.touch_on else tr(HINT_LEDGE_UP)
 		if place == "" and player.tired():
 			return HINT_TIRED
 		return place
