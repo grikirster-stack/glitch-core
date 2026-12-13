@@ -1141,6 +1141,47 @@ func ledges() -> Array:
 	return _ledges
 
 
+## Карниз башни ратуши в мировых px — Vector3(y, x0, x1); у дома без башни y = INF. С крыши
+## до него не допрыгнуть: туда прилетают пером ночной птицы или на элитрах, и там лежит
+## секретик (spire_key, Player._spire_secret).
+func tower_ledge() -> Vector3:
+	for p in parts:
+		if not bool(p.get("tower", false)):
+			continue
+		var rc: Rect2 = _rect(p)
+		var lo: float = float(p.get("ledge", 2.0))
+		return Vector3(rc.position.y - LEDGE_RISE + floor_left.y, rc.position.x - lo + floor_left.x,
+				rc.end.x + lo + floor_left.x)
+	return Vector3(INF, 0.0, 0.0)
+
+
+## Ключ секретика башни в профиле: раз на мир, как секретики в домах (HouseInterior.secret_key).
+static func spire_key() -> String:
+	return "%d_spire" % int(World.world_seed)
+
+
+## Секретик башни ещё не найден — на её карнизе блестит. Профиль читаем раз в полминуты:
+## флажок лежит в файле, а спрашивает его рисунок каждый кадр.
+const SPIRE_RECHECK: float = 30.0
+var _spire_left: bool = false
+var _spire_checked: float = -SPIRE_RECHECK
+
+
+func spire_shines() -> bool:
+	if landmark != "hall":
+		return false
+	if _t - _spire_checked >= SPIRE_RECHECK:
+		_spire_checked = _t
+		_spire_left = not Profile.read_flag("secrets", spire_key())
+	return _spire_left
+
+
+## Секретик башни найден: блеск гаснет сразу, не дожидаясь следующей сверки с профилем.
+func spire_found() -> void:
+	_spire_left = false
+	_spire_checked = _t
+
+
 ## Мировые x левого и правого края дома вместе с выносом карнизов: дальше уступов нет.
 func ledge_span() -> Vector2:
 	return Vector2(floor_left.x - 8.0, floor_left.x + wall_w() + 8.0)
@@ -1261,6 +1302,16 @@ func _draw_live(st: Dictionary) -> void:
 					Color(1.0, 0.82, 0.55, glow) if hot else Color(1.0, 1.0, 0.86, glow))
 	if deco.has("clock"):
 		_clock_hands(deco["clock"])
+	# Секретик на карнизе башни ратуши: блестит, пока не найден (ADR-026).
+	if spire_shines():
+		var top: Vector3 = tower_ledge()
+		var spark: Vector2 = Vector2((top.y + top.z) * 0.5 - floor_left.x + 14.0, top.x - floor_left.y - 5.0)
+		var beat: float = 0.5 + 0.5 * sin(_t * 4.0)
+		var arm: float = 1.0 + roundf(beat * 2.0)
+		var gold: Color = Color(1.0, 0.92, 0.55, 0.55 + 0.45 * beat)
+		cv.draw_rect(Rect2(spark.x - arm, spark.y, arm * 2.0 + 1.0, 1.0), gold)
+		cv.draw_rect(Rect2(spark.x, spark.y - arm, 1.0, arm * 2.0 + 1.0), gold)
+		cv.draw_rect(Rect2(spark.x, spark.y, 1.0, 1.0), Color.WHITE)
 	if bool(deco.get("lights", false)):
 		var blink: bool = fmod(_t, 1.2) < 0.6
 		var n: int = int(wall_w() / 20.0)
