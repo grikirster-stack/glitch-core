@@ -11,6 +11,8 @@ extends CatMob
 ##   * подошёл вплотную — «дымовой шаг»: пуф, и ниндзя уже в стороне;
 ##   * два взмаха или одна отражённая звёздочка — и котик расколдован: маска падает,
 ##     «Мяу, спасибо!», убегает в дымке. Тому, кто расколдовал, — рыбки.
+## Тени и ниндзя не дружат (ADR-024): звёздочка ниндзя ранит тень на пути (Shuriken), а
+## если тень подошла вплотную, ниндзя уходит от неё дымовым шагом.
 ## Чары видно: над головой заколдованного — две искорки глюка. Первый удар гасит одну
 ## («Чары треснули!»), второй — расколдовывает. У героя есть свободная корзина или
 ## тележка — котик не убегает, а белеет, надевает фартук и идёт к ней работать
@@ -39,6 +41,8 @@ const SPELL: Color = Color("#B48CFF")
 const SPELL_HI: Color = Color("#F0E6FF")
 ## «Чары треснули» одному герою — не чаще, с: отряд из пяти не засыпает строками.
 const CRACK_TELL_GAP: float = 20.0
+## Как часто ниндзя оглядывается на тени, с.
+const SHADE_LOOK: float = 0.25
 
 var state: int = St.RUN
 var alive: bool = true
@@ -56,6 +60,9 @@ var _t: float = 0.0
 var _throw_t: float = 1.5
 var _smoke_cd: float = 1.0
 var _freed_t: float = 0.0
+var _shade_t: float = 0.0
+## Сколько раз ниндзя ушёл дымовым шагом от тени (сценарии).
+var shade_steps: int = 0
 ## Когда герою (по id узла) последний раз сказали «Чары треснули», Game.game_time.
 static var _crack_told: Dictionary = {}
 
@@ -104,6 +111,17 @@ func _physics_process(delta: float) -> void:
 		CatMob.puff(global_position)
 		queue_free()
 		return
+	# Тени и ниндзя не дружат (ADR-024): тень подошла вплотную — дымовой шаг от неё.
+	_shade_t -= delta
+	if _shade_t <= 0.0:
+		_shade_t = SHADE_LOOK
+		if _smoke_cd <= 0.0 and state == St.RUN:
+			var shade: Node2D = _shade_near()
+			if shade != null:
+				var was_at: Vector2 = global_position
+				_smoke_step(shade)
+				if global_position != was_at:
+					shade_steps += 1
 	var hero: Node2D = CatMob.nearest_hero(global_position, 1100.0)
 	var want: float = 0.0
 	if hero != null:
@@ -160,6 +178,14 @@ func cracked() -> bool:
 	return hp < Balance.NINJA_HP
 
 
+## Живая тень ближе Balance.NINJA_SHADE_SHY, или null.
+func _shade_near() -> Node2D:
+	for p in get_tree().get_nodes_in_group("phantom"):
+		if bool(p.get("alive")) and (p as Node2D).global_position.distance_to(global_position) < Balance.NINJA_SHADE_SHY:
+			return p
+	return null
+
+
 ## Видно ли героя по прямой (нет твёрдых клеток каждые 8 px).
 static func _clear_line(a: Vector2, b: Vector2) -> bool:
 	var n: int = int(a.distance_to(b) / 8.0)
@@ -183,7 +209,8 @@ func _throw(hero: Node2D) -> void:
 	_sound("hit", -10.0, 2.6)
 
 
-## «Дымовой шаг»: пуф — и ниндзя в стороне от героя, на земле.
+## «Дымовой шаг»: пуф — и ниндзя в стороне от героя (или от тени, что подошла вплотную), на
+## земле.
 func _smoke_step(hero: Node2D) -> void:
 	_smoke_cd = Balance.NINJA_SMOKE_CD
 	var side: float = -signf(hero.global_position.x - global_position.x)
