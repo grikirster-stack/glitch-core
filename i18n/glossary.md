@@ -49,6 +49,7 @@
 | ратуша, пекарня, лавка | town hall, bakery, shop | дома Города котиков: «рыбная лавка» — «fish shop» |
 | уступ, крыша, труба, купол | ledge, roof, chimney, dome | на что котик залезает у домов: «Котик на уступе!» — «Your kitty is on a ledge!»; жители зовут котика с крыши «dearie», «little climber» |
 | котёнок, малыш | kitten | малыш жителя, что залез на крышу: «Котят спасено: 3» — «Kittens rescued: 3». Малыши: Пушок — Fluffy, Гвоздик — Rivet, Лютик — Buttercup; их хозяева в строках о них: Бабушка Мурлыка — Granny Purr, Рыжик — Ginger, Мятка — Minty. О малыше — «he» |
+| поручение города, стол с печатью, печать ратуши | city errand, the desk with the seal, the town hall seal | доска ратуши: «Поручение города выполнено» — «City errand done»; мастера — the lamplighter, the baker, the gardener, the clockmaker, the carpenter, the glazier, the pastry chef, the mason; звания — a guest of the City, a friend of the City, an honorary citizen; салют — fireworks |
 | смена | day | счёт дней мира: «смена 4» — «day 4» |
 | забег | game | одна игра в мире: «Забег сохранён» — «Game saved» |
 | номер мира | world number | число, по которому строится мир; в строке списка — «мир № 4242» — «world #4242». Слова «сид» игрок не видит: оно осталось в коде и журналах |

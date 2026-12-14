@@ -2305,7 +2305,8 @@ func _tick_city_salute(delta: float) -> void:
 			_salute_left -= 1
 			_salute_shot(CityBoard.SALUTE_SHOTS - 1 - _salute_left)
 		return
-	if city_board_key == "" or city_salute_key == city_board_key or time_of_day < Balance.NIGHT_START:
+	# Вечер — это ночь той же смены: и после заката, и под утро, пока не рассвело.
+	if city_board_key == "" or city_salute_key == city_board_key or not is_night():
 		return
 	if city_board_key != CityBoard.key() or CityBoard.hall() == null:
 		return

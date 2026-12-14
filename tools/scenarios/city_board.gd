@@ -11,6 +11,7 @@ extends ScenarioBase
 ##  * принёс — вещи ушли, награда в рюкзаке, печать, звание «гость города», счёт в журнале;
 ##  * второй раз за смену стол ничего не берёт, доска и дверь говорят, что поручение выполнено;
 ##  * вечером той же смены над ратушей салют — один раз; без выполненного поручения его нет;
+##    сдал ночью — салют сразу;
 ##  * новая смена — новое поручение; рюкзак полон — награда лежит за дверью ратуши;
 ##  * счёт и «сегодня выполнено» переживают сохранение; в файле до поручений — нули;
 ##  * сдают только в ратуше: на улице стол «далеко», герою клиента хост засчитывает по месту;
@@ -345,6 +346,15 @@ func _full_bag(hall: VillageHouse) -> void:
 		player.inv.slots[i].id = IDs.I.NONE
 		player.inv.slots[i].count = 0
 	player.inv.changed.emit()
+	# Под утро — ночь той же смены ещё идёт: салют не ждёт следующего вечера.
+	var day: int = Game.day_number
+	var shots0: int = UI.fireworks.stat_launches
+	Game.time_of_day = Balance.NIGHT_END * 0.1
+	var fired: bool = await wait_until(func() -> bool:
+		return UI.fireworks.stat_launches - shots0 >= CityBoard.SALUTE_SHOTS, 5.0)
+	Game.time_of_day = 0.3
+	ok("поручение выполнено, а на дворе ночь той же смены — салют сразу", fired and Game.day_number == day
+			and Game.city_salute_key == Game.city_board_key, "ракет %d" % (UI.fireworks.stat_launches - shots0))
 	await _leave(it)
 
 
