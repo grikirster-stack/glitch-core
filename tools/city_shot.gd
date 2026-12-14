@@ -1,7 +1,7 @@
 extends SceneTree
 ## Кадры Города котиков (docs/city.md). Headless не рисует — окно за экраном:
 ##   godot --path . --audio-driver Dummy --windowed --position -10000,-10000 --resolution 1280x720 \
-##     --script res://tools/city_shot.gd -- --seed=31337 [--view=square|street|night|land|cable|inside|shop|roofs] \
+##     --script res://tools/city_shot.gd -- --seed=31337 [--view=square|street|night|land|cable|inside|shop|roofs|ninjas] \
 ##     [--trade=bank|fish|green|toys|hall|bakery|home] [--at=вещь] [--out=res://…png]
 ##
 ## --seed — сид стартового мира: сид города считается от него, как при перелёте котолётом.
@@ -14,7 +14,8 @@ extends SceneTree
 ##            герой стоит у вещи --at (без неё — у первой вещи первого этажа);
 ##   shop   — фасад дома с делом --trade: вывеска над дверью и навес;
 ##   roofs  — котик на крыше лавки в три этажа: под ним карнизы, навес и подоконник,
-##            по которым он туда залез (уступы домов, docs/adr/0026-city-ledges.md).
+##            по которым он туда залез (уступы домов, docs/adr/0026-city-ledges.md);
+##   ninjas — та же крыша после заката: ниндзя клана Крыш лезут за котиком по карнизам (§ 9).
 
 const HARD_LIMIT: float = 40.0
 
@@ -25,6 +26,8 @@ var _trade: String = "bank"
 var _at: String = ""
 ## Какую часть окна сохранить (пусто — всё окно).
 var _crop: Rect2i = Rect2i()
+## Сколько кадров дать сцене перед снимком.
+var _wait_frames: int = 40
 
 
 func _initialize() -> void:
@@ -71,7 +74,8 @@ func _run() -> void:
 		world.get("tilemap").clear()
 	world.call("generate", int(biomes.world_seed(int(world.get("world_seed")), "city")))
 	game.call("reset_run")
-	game.set("time_of_day", 0.80 if _view == "night" else 0.30)
+	# Ниндзя приходят ночью: сразу после заката, пока город ещё видно.
+	game.set("time_of_day", 0.80 if _view == "night" else (0.68 if _view == "ninjas" else 0.30))
 	game.set("game_time", 30.0)
 	await _frames(6)
 	var hall = world.get("town_hall")
@@ -167,7 +171,7 @@ func _run() -> void:
 			await _frames(30)
 			# В кадре — только дом: значки клавиш и рамки поверх мира (слои интерфейса) прячем.
 			_hide_layers(root)
-	if _view == "roofs":
+	if _view == "roofs" or _view == "ninjas":
 		var climb = _climbable(world)
 		if climb == null:
 			push_error("city_shot: в городе нет лавки в три этажа")
@@ -185,6 +189,19 @@ func _run() -> void:
 		player.set("facing", 1)
 		cam_px = Vector2(base.x + wide * 0.5, base.y - 96.0)
 		center = world.world_to_cell(cam_px)
+		if _view == "ninjas":
+			# Отряд клана Крыш: один ниндзя уже на карнизе этого дома, второй лезет с улицы.
+			zoom = 2.2
+			player.set("invuln", 1.0e9)
+			var ninja_script: GDScript = load("res://scripts/entities/ninja_cat.gd")
+			var spots: Array = [Vector2(base.x + wide * 0.2, top + 48.0 - 11.1), Vector2(base.x + wide + 40.0, base.y - 11.5),
+					Vector2(base.x - 60.0, base.y - 11.5)]
+			for k in spots.size():
+				var ninja = ninja_script.call("create", spots[k], 21 + k)
+				world.call("add_world_node", ninja)
+				ninja.global_position = spots[k]
+				ninja.set("_ledge_from", -INF)
+			_wait_frames = 150
 	if _view == "cable":
 		# Гондола ждёт у площади: герой садится, и она уже над крышами — в первом пролёте.
 		var plan: Dictionary = world.get("city_cable")
@@ -217,7 +234,7 @@ func _run() -> void:
 	cam.zoom = Vector2(zoom, zoom)
 	cam.global_position = cam_px if cam_px.is_finite() else world.cell_to_world(center)
 	cam.reset_smoothing()
-	await _frames(40)
+	await _frames(_wait_frames)
 	var img: Image = root.get_texture().get_image()
 	if _crop.has_area():
 		img = img.get_region(_crop)

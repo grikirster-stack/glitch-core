@@ -3652,7 +3652,16 @@ func _slopes_near(pos: Vector2, motion: Vector2, size: Vector2) -> bool:
 ## (самая высокая точка уступа).
 func move_hero(pos: Vector2, motion: Vector2, size: Vector2, grounded: bool = false,
 		ledge_from: float = INF, ledge_skip: Vector2 = LEDGE_NO_SKIP, ledge_follow: bool = false) -> Dictionary:
-	var res: Dictionary = _move_hero_tiles(pos, motion, size, grounded)
+	return ledge_land(pos, motion, size, _move_hero_tiles(pos, motion, size, grounded), grounded, ledge_from, ledge_skip,
+			ledge_follow)
+
+
+## Уступы домов после хода по клеткам мира: тело шло из pos на motion, клетки ответили res
+## (move_body или ход героя). Прошло ступнями через уступ или идёт по скату — встаёт на него.
+## Так ходит герой (move_hero) и котики, которые знают уступы, — ниндзя клана Крыш (CatMob).
+## Что значат ledge_from, ledge_skip и ledge_follow и что добавляется в ответ — у move_hero.
+func ledge_land(pos: Vector2, motion: Vector2, size: Vector2, res: Dictionary, grounded: bool = false,
+		ledge_from: float = INF, ledge_skip: Vector2 = LEDGE_NO_SKIP, ledge_follow: bool = false) -> Dictionary:
 	if ledge_from == INF or motion.y < 0.0 or village_houses.is_empty():
 		return res
 	var half: Vector2 = size * 0.5
@@ -3823,6 +3832,20 @@ func ledge_above(feet: float, x0: float, x1: float, reach: float) -> bool:
 			if y < feet - 1.0 and y >= feet - reach:
 				return true
 	return false
+
+
+## Ближайший по высоте уступ под телом в точке x (полуширина half): не дальше reach px от
+## ступней feet вверх или вниз. INF — такого нет. Сюда встаёт ниндзя дымовым шагом.
+func ledge_near(feet: float, x: float, half: float, reach: float) -> float:
+	var best: float = INF
+	for h in village_houses:
+		if not is_instance_valid(h):
+			continue
+		for l in (h as VillageHouse).ledges():
+			var y: float = ledge_y(l, x, half)
+			if y != INF and absf(y - feet) <= reach and (best == INF or absf(y - feet) < absf(best - feet)):
+				best = y
+	return best
 
 
 ## Верхний уступ под точкой x (тело полуширины half) не выше ступней feet — куда герой

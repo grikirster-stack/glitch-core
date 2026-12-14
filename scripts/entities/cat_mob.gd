@@ -53,11 +53,47 @@ func _init_id() -> void:
 	_next_id = _next_id % 0xFFFF + 1
 
 
+# --- Уступы домов (docs/adr/0026-city-ledges.md, § 9): ниндзя клана Крыш стоит на них,
+# как герой.
+## Котик знает уступы домов — подоконники, карнизы, скаты, трубы: упал на уступ — встал.
+var ledge_walker: bool = false
+## Стоит на уступе, а не на клетке мира; уступ наклонный — идёт по нему, не отрываясь.
+var on_ledge: bool = false
+var on_slope: bool = false
+## Куда котику надо: 1 — выше (падая, цепляется за любой уступ и подтягивается), 0 — на
+## своей высоте (ловят только уступы не выше места, откуда он пришёл), −1 — ниже.
+var ledge_want: int = 0
+## Высота, с которой котик пришёл: где он последний раз стоял, а на скате — его конёк.
+var _ledge_from: float = -INF
+## Спрыгивает с уступа: ещё столько секунд уступ, что был под лапами в точке _ledge_drop_at,
+## его не ловит.
+var _ledge_drop_t: float = 0.0
+var _ledge_drop_at: Vector2 = World.LEDGE_NO_SKIP
+const LEDGE_DROP_TIME: float = 0.25
+## Сколько раз котик встал на уступ и сколько раз спрыгнул с него сам (сценарии).
+var ledge_lands: int = 0
+var ledge_drops: int = 0
+
+
+## Спрыгнуть с уступа на то, что ниже: сквозь него, как герой клавишей «вниз».
+func _ledge_drop() -> void:
+	if not on_ledge or not on_ground:
+		return
+	_ledge_drop_t = LEDGE_DROP_TIME
+	_ledge_drop_at = global_position + Vector2(0.0, size.y * 0.5 + 1.0)
+	on_ground = false
+	on_ledge = false
+	on_slope = false
+	ledge_drops += 1
+
+
 ## Ходьба: скорость к want_vx, гравитация, ступенька — прыжком jump_v.
 func _walk(delta: float, want_vx: float, jump_v: float) -> void:
 	vel.x = move_toward(vel.x, want_vx, ACCEL * delta)
 	vel.y = minf(vel.y + GRAVITY * delta, MAX_FALL)
 	var res: Dictionary = World.move_body(global_position, vel * delta, size)
+	if ledge_walker:
+		res = _ledge_walk(res, delta)
 	global_position = res["position"]
 	if res["hit_y"]:
 		if vel.y >= Balance.RUBBER_THING_MIN and World.rubber_touch(global_position, size, Vector2i(0, 1)):
@@ -83,6 +119,24 @@ func _walk(delta: float, want_vx: float, jump_v: float) -> void:
 	_trail.append(global_position)
 	if _trail.size() > 24:
 		_trail.remove_at(0)
+
+
+## Ход по уступам после хода по клеткам (res — ответ World.move_body): как у героя —
+## World.ledge_land. Заодно помнит, стоит ли котик на уступе и с какой высоты он пришёл.
+func _ledge_walk(res: Dictionary, delta: float) -> Dictionary:
+	_ledge_drop_t = maxf(0.0, _ledge_drop_t - delta)
+	var was_ledge: bool = on_ledge
+	var from: float = -INF if ledge_want > 0 else _ledge_from
+	var skip: Vector2 = _ledge_drop_at if _ledge_drop_t > 0.0 else World.LEDGE_NO_SKIP
+	res = World.ledge_land(global_position, vel * delta, size, res, on_ground, from, skip, on_slope and on_ground)
+	on_ledge = bool(res.get("ledge", false))
+	on_slope = on_ledge and bool(res.get("slope", false))
+	if bool(res["hit_y"]) and vel.y >= 0.0:
+		var feet: float = (res["position"] as Vector2).y + size.y * 0.5
+		_ledge_from = minf(feet, float(res.get("ledge_top", INF)))
+	if on_ledge and not was_ledge:
+		ledge_lands += 1
+	return res
 
 
 ## Попал ли взмах в точку p (lagged — взмах героя клиента: и по пути за ~0,4 с).
@@ -123,12 +177,37 @@ func _sound(id: String, v: float = 0.0, p: float = 1.0) -> void:
 		NetPlayers.send_sound(global_position, id, v, p)
 
 
-## Первая твёрдая клетка под точкой (с воздухом над ней) в столбце x возле y0:
-## куда встать (центр тела), Vector2.INF — некуда.
+## Сколько клеток вниз от героя ищем землю, чтобы встать: герой на крыше дома в четыре
+## этажа или на столбе из своих блоков — котик встаёт под ним, на улице.
+const STAND_DOWN: int = 24
+## Котик, который знает уступы, встаёт на уступ не дальше стольких px по высоте от героя;
+## земля не дальше стольких px от ступней героя — «герой стоит на земле».
+const STAND_LEDGE: float = 56.0
+
+
+## Куда встать в столбце x возле высоты y0 (середина тела героя): центр тела или
+## Vector2.INF — некуда. Обычно — на землю. Котик, который знает уступы, встаёт на уступ,
+## когда герой высоко над землёй: на ближний к нему по высоте.
 func _stand_at(x: float, y0: float) -> Vector2:
+	var ground: Vector2 = _ground_at(x, y0)
+	if not ledge_walker:
+		return ground
+	var feet: float = y0 + size.y * 0.5
+	if ground.is_finite() and absf(ground.y + size.y * 0.5 - feet) <= STAND_LEDGE:
+		return ground
+	var ledge: float = World.ledge_near(feet, x, size.x * 0.5, STAND_LEDGE)
+	var on_it: Vector2 = Vector2(x, ledge - size.y * 0.5 - 0.01)
+	if ledge != INF and not World.rect_solid(Rect2(on_it - size * 0.5, size)):
+		return on_it
+	return ground
+
+
+## Первая твёрдая клетка (с воздухом над ней) в столбце x: от пяти клеток выше y0 до
+## STAND_DOWN ниже. Центр тела на ней или Vector2.INF — земли нет.
+func _ground_at(x: float, y0: float) -> Vector2:
 	var cx: int = clampi(int(floor(x / float(World.TILE))), 1, World.W - 2)
 	var cy0: int = int(floor(y0 / float(World.TILE)))
-	for dy in range(-5, 9):
+	for dy in range(-5, STAND_DOWN + 1):
 		var cy: int = cy0 + dy
 		if cy < 2 or cy >= World.H - 1:
 			continue
