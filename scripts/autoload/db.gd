@@ -663,6 +663,11 @@ func _build_item_defs() -> void:
 	# Перо ночной птицы (ADR-025): падает со сбитой птицы. Место "wave:" — ПКМ взмахивает им
 	# где угодно, клетка ни при чём: герой на двадцать секунд становится птицей этого края.
 	_add_item_def(IDs.I.FEATHER, "Перо ночной птицы", Color(0.86, 0.84, 0.96), "feather", 30, "wave:bird")   # i18n: таблица
+	# Котёл и секретный рецепт мира (ADR-029): в котёл кладут три разных дара края, и он варит.
+	# Какие три дают «Мышиное зелье» — у каждого мира своё (Brew). Зелье — как перо: место
+	# "wave:", ПКМ где угодно — выпить; герой на полминуты мышка.
+	_add_item_def(IDs.I.CAULDRON, "Котёл", Color("#C8743A"), "cauldron", 5, "machine:Cauldron")   # i18n: таблица
+	_add_item_def(IDs.I.MOUSE_POTION, "Мышиное зелье", Color("#B985F2"), "potion", 10, "wave:mouse")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -904,6 +909,10 @@ func _build_recipes() -> void:
 	# Ворота (ADR-022, этап 2): рама из досок и резиновый блок на сетку. Строка появляется,
 	# когда в рюкзаке побывали и доски, и резина. В конец списка — как мячик.
 	_recipe(IDs.I.GOAL, 1, {IDs.I.PLANKS: 3, IDs.I.RUBBER: 1}, "hand", 0.0, "", "seen")
+	# Котёл (ADR-029): медный, на каменных ножках. Строка появляется с первым медным слитком.
+	# Зелье — не рецепт рюкзака: его варит котёл по секретному рецепту мира (Brew). В конец
+	# списка: номера прежних рецептов не съезжают.
+	_recipe(IDs.I.CAULDRON, 1, {IDs.I.COPPER_INGOT: 3, IDs.I.STONE: 2}, "hand", 0.0, "", "copper")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
 	# панели, буры, ленты, шлюз и блоки больше не крафтятся. Id остаются.
 
@@ -4305,6 +4314,54 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 					elif off < -thick * 0.5 + 0.9 and thick > 2.0:
 						hc = c.darkened(0.3)
 					_px(img, x, y, hc)
+		"cauldron":
+			# Котёл: пузатый медный, с ободком и ручками, на трёх ножках; внутри зелёное варево,
+			# над ним пузыри.
+			var brew: Color = Color("#7ACB3A")
+			for p in [Vector2i(5, 2), Vector2i(9, 1), Vector2i(11, 3)]:
+				_px(img, p.x, p.y, brew.lightened(0.35))
+			for x in range(4, 12):
+				_px(img, x, 4, brew.lightened(0.3) if x < 7 else brew)
+			for x in range(2, 14):
+				_px(img, x, 5, c.lightened(0.3) if x < 11 else c)
+			for y in range(6, 12):
+				var half: int = [5, 6, 6, 6, 5, 4][y - 6]
+				for x in range(8 - half, 8 + half):
+					var pc: Color = c
+					if x <= 8 - half + 1:
+						pc = c.lightened(0.25)
+					elif x >= 8 + half - 2 or y == 11:
+						pc = c.darkened(0.28)
+					_px(img, x, y, pc)
+			for p in [Vector2i(1, 7), Vector2i(14, 7), Vector2i(4, 12), Vector2i(5, 12), Vector2i(10, 12),
+					Vector2i(11, 12), Vector2i(4, 13), Vector2i(11, 13)]:
+				_px(img, p.x, p.y, Color("#6A6E78"))
+		"potion":
+			# Зелье: круглая склянка с пробкой; стекло сверху пустое, ниже — цветное зелье с
+			# пузырьками.
+			var glass: Color = Color("#CFE4F2")
+			for y in range(1, 3):
+				for x in range(7, 9):
+					_px(img, x, y, Color("#B08A5A") if x == 7 else Color("#8A6840"))
+			for y in range(3, 6):
+				for x in range(7, 9):
+					_px(img, x, y, glass if x == 7 else glass.darkened(0.15))
+			for y in range(5, 15):
+				for x in range(2, 14):
+					var dx: float = float(x) - 7.5
+					var dy: float = float(y) - 10.0
+					if dx * dx + dy * dy > 4.7 * 4.7:
+						continue
+					var fc: Color = glass if y < 8 else c
+					if dx < -2.4:
+						fc = fc.lightened(0.3)
+					elif dx > 2.4 or y >= 14:
+						fc = fc.darkened(0.2)
+					_px(img, x, y, fc)
+			for x in range(4, 12):
+				_px(img, x, 8, c.lightened(0.35))
+			for p in [Vector2i(6, 10), Vector2i(9, 12)]:
+				_px(img, p.x, p.y, Color.WHITE)
 
 
 func _px(img: Image, x: int, y: int, c: Color) -> void:

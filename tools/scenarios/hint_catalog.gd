@@ -10,7 +10,7 @@ const KINDS: Array = ["Chest", "Burner", "Pharos", "Mirror", "Mixer", "Prism", "
 		"Pylon", "Scoreboard", "SkiRental", "Plate", "Sensor", "SignalLamp", "Piano", "Launcher", "Latch", "Delay",
 		"Blinker", "Dispenser", "Neuron", "WormBurrow", "WormFeeder", "RequestBox", "Basket", "Cart", "Pail", "Stall",
 		"Rod", "Barrel", "Mail", "Bench", "Guard", "Oven", "OrderBox", "Counter", "Lumber", "Clockwork", "LightBud",
-		"FlowerLamp"]
+		"FlowerLamp", "Cauldron"]
 
 
 ## Все строки, что постройка вида kind говорит в плашке: обычное состояние и настройки.
@@ -196,4 +196,20 @@ static func hints(kind: String, m: MachineBase, hero_uid: int) -> Array:
 			out.append(oven.logic_hint())
 			oven.raid_stopped = true
 			out.append(oven.logic_hint())
+		"Cauldron":
+			# Помят налётом, варит — и в каждом краю с самыми длинными именами его даров: два дара
+			# в котле, рецепт края, прошлая варка с каждым счётом. Свой мир сервера, где кладовая
+			# добрана тем, что в земле, — тоже.
+			out.append(Cauldron.hint_for(true, false, 0, [], [], [], -1))
+			out.append(Cauldron.hint_for(false, true, 100, [], [], [], -1))
+			var pools: Array = [Brew.larder("meadow", ["palm"])]
+			for b in Biomes.ORDER:
+				pools.append(Brew.larder(String(b)))
+			for pool in pools:
+				var long: Array = (pool as Array).duplicate()
+				long.sort_custom(func(a, b) -> bool: return DB.item_name(int(a)).length() > DB.item_name(int(b)).length())
+				out.append(Cauldron.hint_for(false, false, 0, long.slice(0, 2), [], [], -1))
+				out.append(Cauldron.hint_for(false, false, 0, [], long.slice(0, 3), [], -1))
+				for hits in Brew.PARTS:
+					out.append(Cauldron.hint_for(false, false, 0, [], [], long.slice(0, 3), hits))
 	return out
