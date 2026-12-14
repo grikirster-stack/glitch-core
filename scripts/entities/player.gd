@@ -4494,6 +4494,14 @@ var house: Node2D = null
 ## СЕТЬ: чужой герой в домике или в каюте котолёта. У прокси хоста — бит BIT_INSIDE пакета
 ## ввода, у марионетки клиента — PF2_INSIDE строки состояния; у своего героя — house.
 var net_inside: bool = false
+## СЕТЬ: дом (или котолёт), в который вошёл чужой герой (#1037). Запоминается в миг, когда
+## пришло «в гостях» (net_set_inside), и держится, пока герой там: карты соседних домов Города
+## котиков накрывают друг друга на две-шесть клеток, и по месту дом не угадать.
+var net_house: Node2D = null
+## Вошедший стоит у двери своего дома не дальше этого, px: у двери на улице (DOOR_REACH) или
+## на пороге внутри. Двери соседних домов — не ближе четырёх клеток (64 px): ближе половины
+## этого расстояния дверь одна.
+const NET_ENTER_REACH: float = 30.0
 ## Чужого героя в гостях не рисуем: он на карте домика, а не на улице (_net_indoor_view).
 var _indoor_hidden: bool = false
 var _local_e_prev: bool = false
@@ -4523,18 +4531,69 @@ func street_pos() -> Vector2:
 
 
 ## Домик или котолёт, в котором герой в гостях (null — он на улице). У своего героя — house;
-## у прокси хоста — по месту: карта домика и каюты лежит у двери (HouseInterior.may_cover).
+## у чужого (прокси хоста, марионетка клиента) — дом, в который он вошёл (net_house); вход не
+## застали — по месту: карта домика и каюты лежит у двери (HouseInterior.may_cover).
 func guest_house() -> Node2D:
 	if house != null and is_instance_valid(house):
 		return house
 	if not net_inside:
 		return null
-	var h: Node2D = World.house_around(global_position)
+	if is_instance_valid(net_house):
+		return net_house
+	return _house_by_place(global_position)
+
+
+## Дом, чья карта может накрывать точку at, — из подходящих тот, чья дверь ближе; нет такого —
+## котолёт, если накрывает его каюта. Угадывание по месту: годится, пока рядом один дом.
+func _house_by_place(at: Vector2) -> Node2D:
+	var h: Node2D = World.house_around(at)
 	if h == null and Game.voyage != null:
 		var r = Game.voyage.rocket
-		if r != null and is_instance_valid(r) and HouseInterior.may_cover(r.door_pos(), global_position):
+		if r != null and is_instance_valid(r) and HouseInterior.may_cover(r.door_pos(), at):
 			h = r
 	return h
+
+
+## СЕТЬ: чужой герой в гостях (inside) или на улице — по пакету, в котором он стоял в точке at.
+## Только что вошедший стоит у двери своего дома: этот дом запоминаем (net_house) и держим,
+## пока герой в гостях и карта этого дома может его накрывать. Вход не застали (герой далеко
+## от любой двери) или герой оказался вне карты запомненного дома — дом по месту.
+func net_set_inside(inside: bool, at: Vector2) -> void:
+	# Дом мог пропасть вместе с миром (перелёт в другой край, новый мир): узел удалён, а
+	# ссылка осталась. Удалённый узел нельзя даже передать в функцию с типом — сначала сверка.
+	if not is_instance_valid(net_house):
+		net_house = null
+	if not inside:
+		net_house = null
+	elif not net_inside or net_house == null or not _house_covers(net_house, at):
+		net_house = _house_entered(at)
+	net_inside = inside
+
+
+## Карта дома или каюты h (целого узла) может накрывать точку at.
+func _house_covers(h: Node2D, at: Vector2) -> bool:
+	if h is VillageHouse:
+		return HouseInterior.may_cover((h as VillageHouse).door_pos(), at, HouseInterior.reach_up(h))
+	return HouseInterior.may_cover(h.door_pos(), at)
+
+
+## Дом или котолёт, у двери которого стоит точка at (не дальше NET_ENTER_REACH); у двери никого —
+## по месту (_house_by_place).
+func _house_entered(at: Vector2) -> Node2D:
+	var best: Node2D = null
+	var best_d: float = NET_ENTER_REACH
+	for h in World.village_houses:
+		if not is_instance_valid(h):
+			continue
+		var d: float = (h as VillageHouse).door_pos().distance_to(at)
+		if d <= best_d:
+			best_d = d
+			best = h
+	if Game.voyage != null:
+		var r = Game.voyage.rocket
+		if r != null and is_instance_valid(r) and r.door_pos().distance_to(at) <= best_d:
+			best = r
+	return best if best != null else _house_by_place(at)
 
 
 ## Одно нажатие E у своего героя. Снаружи сначала сюжетная станция, затем дверь
@@ -7161,7 +7220,7 @@ func net_apply_puppet(pos: Vector2, v: Vector2, row: Dictionary) -> void:
 	net_boost = (flags2 & NetCodec.PF2_BOOST) != 0
 	sleeping = (flags2 & NetCodec.PF2_SLEEP) != 0
 	net_tired = (flags2 & NetCodec.PF2_TIRED) != 0
-	net_inside = (flags2 & NetCodec.PF2_INSIDE) != 0
+	net_set_inside((flags2 & NetCodec.PF2_INSIDE) != 0, pos)
 	net_pick = (flags2 & NetCodec.PF2_PICK_MASK) >> NetCodec.PF2_PICK_SHIFT
 	if gliding:
 		glide_pitch = atan2(v.y, maxf(absf(v.x), 1.0))
@@ -7192,8 +7251,9 @@ func _net_indoor_view() -> void:
 		z_index = z
 
 
-## Свой герой этого экрана стоит в том же домике, что и этот чужой: его карта открыта, и
-## чужой герой — в её пределах.
+## Свой герой этого экрана стоит в том же домике, что и этот чужой: его карта открыта, а
+## чужой герой вошёл в этот же дом (guest_house). По месту судить нельзя: карта соседнего дома
+## Города лежит тут же, и сосед был виден сквозь стену (#1037).
 func _shares_room() -> bool:
 	var me = Game.player
 	if me == null or not is_instance_valid(me) or me == self:
@@ -7201,7 +7261,7 @@ func _shares_room() -> bool:
 	var h = me.get("house")
 	if h == null or not is_instance_valid(h) or h.interior == null or not is_instance_valid(h.interior):
 		return false
-	return (h.interior as HouseInterior).covers(global_position)
+	return guest_house() == h
 
 
 ## Кадр марионетки: позицию ставит NetPlayers; здесь анимация, шаги, вспышка.

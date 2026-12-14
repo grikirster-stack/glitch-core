@@ -333,19 +333,22 @@ func _host_side() -> void:
 			and not bool(at_home["ok"]) and not bool(wrong_shop["ok"]) and bool(in_shop["ok"])
 			and player.inv.count_of(pie) == have0 + 1 and String(street["text"]) != "",
 			"улица %s, дом %s, удочка %s, пирог %s" % [street, at_home, wrong_shop, in_shop])
-	# Герой клиента у хоста: дом он не «открывал» — хост узнаёт лавку по месту героя.
+	# Герой клиента у хоста: дом он не «открывал» — хост запоминает лавку, когда герой в неё
+	# вошёл (Player.net_set_inside, #1037); в небе над городом дома нет.
 	var spot: Vector2 = player.global_position
 	if it != null:
 		await _leave(it)
 	player.global_position = spot
-	player.net_inside = true
+	player.net_set_inside(true, spot)
 	var proxy: Dictionary = CityShop.hand_out(player, pie)
+	player.net_set_inside(false, spot)
 	player.global_position = spot + Vector2(0.0, -900.0)
+	player.net_set_inside(true, player.global_position)
 	var far: Dictionary = CityShop.hand_out(player, pie)
-	player.net_inside = false
+	player.net_set_inside(false, player.global_position)
 	player.global_position = bakery.door_pos() + Vector2(0.0, 5.0)
 	player.vel = Vector2.ZERO
-	ok("герою клиента хост выдаёт по месту: в пекарне — да, в небе над городом — нет", bool(proxy["ok"]) and not bool(far["ok"])
+	ok("герою клиента хост выдаёт по дому, в который тот вошёл: в пекарне — да, в небе над городом — нет", bool(proxy["ok"]) and not bool(far["ok"])
 			and player.inv.count_of(pie) == have0 + 2, "в пекарне %s, в небе %s" % [proxy, far])
 	player.inv.remove_id(pie, player.inv.count_of(pie) - have0)
 	await wait(0.2)

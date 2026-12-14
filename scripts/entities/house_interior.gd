@@ -233,7 +233,7 @@ func build(h: VillageHouse) -> void:
 	house = h
 	_rng.seed = h.signature().hash()
 	floors = HouseInterior.storeys_of(h)
-	cols = clampi(h.body_cols + 4, TRADE_MIN_COLS if h.trade() != "" else 10, 15)
+	cols = HouseInterior.cols_of(h)
 	rows = 1 + floors * STOREY
 	grid.resize(cols * rows)
 	grid.fill(Cell.AIR)
@@ -251,8 +251,7 @@ func build(h: VillageHouse) -> void:
 		spans.append(Vector2i(1, cols - 1))
 	# Дверь — там же, где снаружи (по доле ширины дома); карта стоит дверью к двери.
 	var dcx: float = h.door_x() + VillageHouse.DOOR_W * 0.5
-	var frac: float = clampf(dcx / maxf(h.wall_w(), 1.0), 0.0, 1.0)
-	door_c = clampi(int(round(frac * float(cols - 3))) + 1, 1, cols - 2)
+	door_c = HouseInterior.door_col(h, cols)
 	position = Vector2(dcx - (float(door_c) + 0.5) * C, 0.0)
 	ladder_c = -1
 	if floors > 1:
@@ -570,6 +569,27 @@ func in_hatch_top(gpos: Vector2, size: Vector2) -> bool:
 ## Середина лесенки по x (глобально) — на ней герой выравнивается.
 func ladder_x() -> float:
 	return global_position.x + (float(ladder_c) + 0.5) * C
+
+
+## Ширина карты дома h, клеток со стенами.
+static func cols_of(h: VillageHouse) -> int:
+	return clampi(h.body_cols + 4, TRADE_MIN_COLS if h.trade() != "" else 10, 15)
+
+
+## Колонка двери на карте шириной cols: там же, где снаружи, — по доле ширины дома.
+static func door_col(h: VillageHouse, cols: int) -> int:
+	var dcx: float = h.door_x() + VillageHouse.DOOR_W * 0.5
+	var frac: float = clampf(dcx / maxf(h.wall_w(), 1.0), 0.0, 1.0)
+	return clampi(int(round(frac * float(cols - 3))) + 1, 1, cols - 2)
+
+
+## Края карты дома h по x в мире — (левый, правый) — без самой карты: она стоит дверью к двери.
+## Карта шире дома, поэтому у домов Города котиков, что стоят стена к стене, карты накрывают
+## друг друга на две-шесть клеток: по месту героя его дом не угадать (#1037, Player.net_house).
+static func span_x(h: VillageHouse) -> Vector2:
+	var n: int = cols_of(h)
+	var x0: float = h.door_pos().x - (float(door_col(h, n)) + 0.5) * C
+	return Vector2(x0, x0 + float(n) * C)
 
 
 ## Точка лежит на этой карте (вместе со стенами), глобально.

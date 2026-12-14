@@ -134,19 +134,14 @@ static func card_rows() -> Array:
 	return out
 
 
-## Ратуша, в зале которой стоит герой p (null — он не в ратуше). Свой герой — по дому, в
-## который вошёл; герой клиента у хоста — по месту: карта дома лежит у двери (как CityShop).
+## Ратуша, в зале которой стоит герой p (null — он не в ратуше). И свой герой, и герой
+## клиента у хоста — по дому, в который вошёл (Player.guest_house, как CityShop; #1037).
 static func hall_of(p) -> VillageHouse:
-	if p == null or not is_instance_valid(p):
+	if p == null or not is_instance_valid(p) or not p.has_method("guest_house"):
 		return null
-	var own = p.get("house")
-	if own is VillageHouse:
-		return own if (own as VillageHouse).trade() == "hall" else null
-	if not bool(p.get("net_inside")):
-		return null
-	var h: VillageHouse = hall()
-	if h != null and HouseInterior.may_cover(h.door_pos(), p.global_position, HouseInterior.reach_up(h)):
-		return h
+	var at = p.guest_house()
+	if at is VillageHouse and (at as VillageHouse).trade() == "hall":
+		return at
 	return null
 
 
