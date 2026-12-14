@@ -1172,6 +1172,10 @@ msgid "В воде мячик плавает. E рядом с ним — заб�
 msgstr "The ball floats in water. Press E nearby to put it in your backpack"
 
 #: scripts/core/item_notes.gd
+msgid "В лапах у удочки: пойманная рыбка попадёт в ведро — выпусти её в свой пруд"
+msgstr "Hold it at a fishing rod: the fish you catch lands in the bucket — free it in your pond"
+
+#: scripts/core/item_notes.gd
 msgid "Вложи в фонарик-цветок: E у фонарика с лепестком в лапе — засветит его цветом"
 msgstr "Put it in a flower lamp: press E at the lamp while holding a petal — it glows that color"
 
@@ -1198,6 +1202,14 @@ msgstr "Hold the feather and wave it: for {feather_s} seconds your kitty turns i
 #: scripts/core/item_notes.gd
 msgid "Второй и третий цвет нашивки — цветки в кроне; больше вышито — пышнее крона"
 msgstr "The second and third patch colors are blossoms in the crown; the more you stitched, the fuller the crown"
+
+#: scripts/core/item_notes.gd
+msgid "Вылей в яму — будет пруд: {pond_cells} клеток воды хватит, чтобы в нём жила рыба"
+msgstr "Pour it into a pit to make a pond: {pond_cells} blocks of water are enough for fish"
+
+#: scripts/core/item_notes.gd
+msgid "Вылей на лаву — «пш-ш»: лава застынет камнем, а вода уйдёт паром"
+msgstr "Pour it on lava — “hiss”: the lava turns to stone and the water goes up as steam"
 
 #: scripts/core/item_notes.gd
 msgid "Вырос под белым лучом: коллектор днём или три цвета. Для фонарика и нитки света"
@@ -1242,6 +1254,10 @@ msgstr "Kick the ball in — “GOAL!” and fireworks. The score is above the g
 #: scripts/core/item_notes.gd
 msgid "Задняя стенка домика из досок. Ходить и ставить вещи не мешает — просто уютно"
 msgstr "A back wall made of planks. You can walk and put things in front of it — it is just cozy"
+
+#: scripts/core/item_notes.gd
+msgid "Клеток камня с одного ведра: {quench_cells}. В Адском краю воды нет — неси её с собой"
+msgstr "Stone blocks from one bucket: {quench_cells}. Lava Land has no water — bring it with you"
 
 #: scripts/core/item_notes.gd
 msgid "Красный, зелёный, синий — {bud_1} минут света. Смесь двух цветов — {bud_2}, белый — {bud_3}"
@@ -1943,6 +1959,10 @@ msgid "Лавка не выдала покупку — рыбки вернули
 msgstr "The shop did not hand it over — your fish are back"
 
 #: scripts/entities/player.gd
+msgid "Лаву ведром не зачерпнуть: горячо! Её остужает вода — вылей на лаву полное ведро."
+msgstr "You can't scoop lava with a bucket: too hot! Water cools it — pour a full bucket on the lava."
+
+#: scripts/entities/player.gd
 msgid "Мягкие подушечки: упал с %d клеток и не ушибся!"
 msgstr "Soft paw pads: fell %d blocks and did not get hurt!"
 
@@ -2003,6 +2023,10 @@ msgid "Птичий альбом собран: ты летал птицей ка
 msgstr "Bird album complete: you flew as the bird of every land of Murra! Fireworks!"
 
 #: scripts/entities/player.gd
+msgid "Пш-ш! Вода остужает лаву в камень и уходит паром: ведра хватает на {n} {cells}."
+msgstr "Hiss! Water cools lava into stone and goes up as steam: one bucket is enough for {n} {cells}."
+
+#: scripts/entities/player.gd
 msgid "Секретик! На башне ратуши спрятаны рыбки: +2"
 msgstr "A secret! Fish are hidden on the town hall tower: +2"
 
@@ -2017,6 +2041,12 @@ msgstr "You are a bird! Fly with the joystick while the feather glows."
 #: scripts/entities/player.gd
 msgid "Ты птичка! Лети, пока перо светится: W, A, S, D."
 msgstr "You are a bird! Fly while the feather glows: W, A, S, D."
+
+#: scripts/entities/player.gd
+msgid "клетку"
+msgid_plural "клеток"
+msgstr[0] "block"
+msgstr[1] "blocks"
 
 #: scripts/entities/toy_ball.gd
 msgid "Набил мячик {n} {times} подряд!"
