@@ -113,6 +113,8 @@ var peak_steams: int = 0
 ## Сколько раз пришёл vent_warning и сколько дуг выпущено — для сценариев.
 var stat_vent_warnings: int = 0
 var stat_arcs: int = 0
+## Сколько раз над остывшей лавой поднялся пар (сценарии).
+var stat_lava_steams: int = 0
 ## Мкс последнего кадра, в котором перерисовывались лучи (#164). Для замера.
 var beam_draw_us: int = 0
 var _beam_rev: int = -1
@@ -429,6 +431,19 @@ func spawn_vent_steam(cell: Vector2i) -> void:
 	if steam_vents.size() >= MAX_STEAM_VENTS:
 		steam_vents.remove_at(0)
 	steam_vents.append({"pos": World.cell_to_world(cell), "t": Balance.VENT_TELEGRAPH, "acc": STEAM_STEP})
+
+
+## Пар над клеткой, где лава только что стала твёрдой: остыла от воды или в неё поставили
+## блок (World.lava_hiss). Столько клубов поднимается над верхней гранью клетки.
+const LAVA_STEAM_PUFFS: int = 5
+
+
+func spawn_lava_steam(cell: Vector2i) -> void:
+	stat_lava_steams += 1
+	var top: Vector2 = World.cell_to_world(cell) + Vector2(0.0, -float(World.TILE) * 0.5)
+	for i in LAVA_STEAM_PUFFS:
+		_puff(top + Vector2(randf_range(-5.0, 5.0), 0.0), 1.0)
+	_dirty = true
 
 
 ## Один клуб пара; strength 1 — выдох телеграфа, меньше — сумеречная дымка.

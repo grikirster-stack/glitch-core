@@ -2,7 +2,7 @@ extends SceneTree
 class_name SfxTest
 ## Автотест процедурного звука (ADR-001, PR-M; issue #36).
 ##
-## Проверяет звуки vent_hum, turret_zap, swarm, doppel_whisper.
+## Проверяет звуки vent_hum, turret_zap, swarm, doppel_whisper, siren и lava_hiss.
 ## brownout остаётся в NetCodec.SOUNDS (append-only), синтеза больше нет (#170).
 ## есть в Sfx.sounds, длина > 0, в сигнале нет NaN/INF, пик в [-1, 1] и звук не
 ## тишина, синтез детерминирован (дважды — побайтно одно и то же), петля гула
@@ -19,8 +19,8 @@ class_name SfxTest
 ## недоступно — узел берём через get_node(), типы не указываем.
 
 # --------------------------------------------------------------- КОНСТАНТЫ
-## Новые звуки зоны PR-M.
-const NEW_SOUNDS: Array = ["vent_hum", "turret_zap", "swarm", "doppel_whisper", "siren"]
+## Новые звуки зоны PR-M и «пш-ш» остывшей лавы (#1031).
+const NEW_SOUNDS: Array = ["vent_hum", "turret_zap", "swarm", "doppel_whisper", "siren", "lava_hiss"]
 ## Звуки, которые были до PR-M, — не должны пропасть.
 const OLD_SOUNDS: Array = ["mine", "break", "place", "pickup", "craft", "place_machine",
 		"hit", "alarm", "power", "step"]
@@ -123,7 +123,7 @@ class Runner extends Node:
 				and hum.loop_end == h.size(), "loop_end %d" % (hum.loop_end if hum != null else -1))
 		_ok("vent_hum: стык петли без щелчка", seam <= max_step,
 				"стык %.4f, наибольший шаг %.4f" % [seam, max_step])
-		_ok("разовые звуки не зациклены", _no_loop(["turret_zap", "swarm", "doppel_whisper"]))
+		_ok("разовые звуки не зациклены", _no_loop(["turret_zap", "swarm", "doppel_whisper", "lava_hiss"]))
 
 
 	func _no_loop(ids: Array) -> bool:
@@ -252,8 +252,8 @@ class Runner extends Node:
 		var parts: PackedStringArray = PackedStringArray()
 		for id in NEW_SOUNDS:
 			parts.append("%s %.2f" % [id, _median(per[id])])
-		print("  ЗАМЕР  Sfx._ready(): медиана %.2f мс; прогрев 5 новых звуков: %.2f мс (%s); всего %.2f мс"
-				% [_median(ready_ms), _median(warm_ms), ", ".join(parts), _median(ready_ms) + _median(warm_ms)])
+		print("  ЗАМЕР  Sfx._ready(): медиана %.2f мс; прогрев новых звуков (%d): %.2f мс (%s); всего %.2f мс"
+				% [_median(ready_ms), NEW_SOUNDS.size(), _median(warm_ms), ", ".join(parts), _median(ready_ms) + _median(warm_ms)])
 
 
 	func _median(a: Array) -> float:

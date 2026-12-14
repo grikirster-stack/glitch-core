@@ -917,6 +917,12 @@ func spawn_chip(cell: Vector2i, color: Color) -> void:
 		world_fx.spawn_chip(cell, color)
 
 
+## Пар над клеткой, где остыла лава (World.lava_hiss).
+func spawn_lava_steam(cell: Vector2i) -> void:
+	if world_fx:
+		world_fx.spawn_lava_steam(cell)
+
+
 ## Брызги в точке мира в сторону push (отскок от резины).
 func spawn_burst(world_pos: Vector2, color: Color, push: Vector2) -> void:
 	if world_fx:

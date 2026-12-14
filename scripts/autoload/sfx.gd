@@ -37,6 +37,7 @@ const GAP_MS: Dictionary = {
 	"ski_swish": 110,
 	"gondola_bell": 400,
 	"boing": 70,
+	"lava_hiss": 90,
 }
 ## Новые звуки: имя → частота дискретизации. Синтез отложенный (см. выше).
 const LAZY: Dictionary = {
@@ -58,6 +59,8 @@ const LAZY: Dictionary = {
 	"fanfare": RATE,
 	# Резина (docs/rubber.md): отскок от батута, стены и потолка.
 	"boing": RATE,
+	# Лава остыла (docs/adr/0001-core-loop.md, § 4.11): пар шипит.
+	"lava_hiss": RATE,
 }
 ## Зацикленные звуки (петля по всей длине буфера).
 const LOOPED: Dictionary = {"vent_hum": true}
@@ -161,7 +164,7 @@ func play(name: String, volume_db: float = 0.0, pitch: float = 1.0) -> bool:
 func play_at(id: String, pos: Vector2, volume_db: float = 0.0, pitch: float = 1.0) -> bool:
 	if not enabled or _pos_pool.is_empty() or not ensure(id):
 		return false
-	if _listener_pos().distance_to(pos) > HEAR_DIST or not _gap_ok(id):
+	if not in_earshot(pos) or not _gap_ok(id):
 		return false
 	var p: AudioStreamPlayer2D = _pos_pool[_pos_next]
 	_pos_next = (_pos_next + 1) % _pos_pool.size()
@@ -171,6 +174,12 @@ func play_at(id: String, pos: Vector2, volume_db: float = 0.0, pitch: float = 1.
 	p.global_position = pos
 	p.play()
 	return true
+
+
+## Слышна ли точка мира: не дальше HEAR_DIST от центра экрана. От настройки «Звук» не
+## зависит — по этому же кругу решают, рисовать ли эффект, у которого есть звук.
+func in_earshot(pos: Vector2) -> bool:
+	return _listener_pos().distance_to(pos) <= HEAR_DIST
 
 
 ## Заводит зацикленный эмиттер в точке мира. Возвращает ручку (> 0) для
@@ -281,6 +290,8 @@ func synth(id: String) -> PackedFloat32Array:
 			return _syn_fanfare()
 		"boing":
 			return _syn_boing()
+		"lava_hiss":
+			return _syn_lava_hiss()
 	return PackedFloat32Array()
 
 
@@ -602,6 +613,28 @@ func _syn_boing() -> PackedFloat32Array:
 		phase += TAU * f / float(RATE)
 		var env: float = minf(1.0, t * 40.0) * exp(-t * 4.2)
 		data[i] = (sin(phase) * 0.55 + sin(phase * 2.0) * 0.16) * env
+	return data
+
+
+## Лава остыла: «пш-ш-ш» — хлопок пара и шипение, которое глохнет и темнеет (World.lava_hiss).
+func _syn_lava_hiss() -> PackedFloat32Array:
+	var n: int = int(0.6 * RATE)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 5150
+	var data: PackedFloat32Array = PackedFloat32Array()
+	data.resize(n)
+	var lp: float = 0.0
+	var prev: float = 0.0
+	for i in n:
+		var t: float = float(i) / float(n)
+		# Шипение темнеет: фильтр сначала открыт, к концу пропускает меньше верха.
+		lp += (rng.randf_range(-1.0, 1.0) - lp) * lerpf(0.5, 0.2, t)
+		var hi: float = lp - prev * 0.6   # низ срезан: пар шипит, а не гудит
+		prev = lp
+		# «П» — короткий хлопок в самом начале; дальше хвост шипения с дрожью пузырьков.
+		var pop: float = exp(-t * 60.0) * 0.5
+		var tail: float = minf(1.0, t * 40.0) * pow(1.0 - t, 2.2) * (0.85 + 0.15 * sin(t * 95.0))
+		data[i] = hi * (pop + tail) * 0.8
 	return data
 
 
