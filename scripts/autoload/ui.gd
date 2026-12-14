@@ -979,6 +979,12 @@ func net_event(_sender: int, payload: PackedByteArray) -> void:
 				player.thread_granted(int(e["thread"]))
 			else:
 				Atelier.grant_light(int(e["thread"]))   # героя на сцене нет, а лепестки уже списаны: нитку не теряем
+		NetCodec.Ev.TASKS:
+			# Задачки заводного котика (ClockworkTasks): пуск считал хост, а решённое — в своём
+			# профиле. Строки о задачках говорит это устройство: на своём языке и со своим счётом.
+			rec["tasks"] = int(e["tasks"])
+			for line in ClockworkTasks.note_keys(ClockworkTasks.keys_of(int(e["tasks"]))):
+				Game.notify(String(line), ClockworkTasks.COLOR, IDs.I.CLOCKWORK)
 	net_events.append(rec)
 	if net_events.size() > NET_EVENT_LOG:
 		net_events.pop_front()

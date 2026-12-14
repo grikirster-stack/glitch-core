@@ -12,8 +12,9 @@ extends RefCounted
 ## альбом и свои перфокарты. Страница — в журнале, в карточке пульта на «Находках»
 ## (JournalPanel.clockwork_task_lines). Наград, кроме отметки, нет.
 ##
-## В сетевом мире программу считает хозяин мира: его задачки решают его пуски, а пуск гостя
-## пока не засчитывается никому (клиент счёта пуска не знает).
+## В сетевом мире программу считает хозяин мира. Его пуски (и пуски лучом) решают его задачки;
+## пуск гостя решает задачки гостя: хозяин шлёт ему маску решённых (NetCodec.Ev.TASKS, mask_of),
+## а в свой профиль гость пишет сам (note_keys).
 ##
 ## Профиль — файл: читаем его один раз на путь профиля и дальше держим в памяти.
 
@@ -26,6 +27,8 @@ const COLOR: Color = Color(1.0, 0.91, 0.63)
 const NEED: Dictionary = {"first": 3, "there_back": 4, "stairs": 2, "repeat": 3, "while": 3, "paint": 5, "fence": 3,
 		"tunnel": 3}
 ## Задачки по порядку страницы: ключ, название и что попробовать ({n} — число из NEED).
+## Порядок — ещё и номера битов маски, которую хозяин мира шлёт гостю (mask_of): задачки только
+## дописывать в конец, иначе — поднять Net.PROTO.
 # i18n: таблица
 const TASKS: Array = [
 	["first", "Первая программа", "Собери ленту из {n} команд — и пусть котик пройдёт её до конца."],
@@ -167,15 +170,42 @@ static func note(key: String) -> Array:
 	return lines
 
 
-## Лента пройдена до конца со счётом пуска stats: записать решённые задачки. Ответ — строки
-## герою (пусто — нового нет).
-static func note_run(stats: Dictionary) -> Array:
+## Записать решёнными задачки solved (ключи). Ответ — строки герою (пусто — нового нет или
+## счёт выключен).
+static func note_keys(solved: Array) -> Array:
 	var lines: Array = []
 	if not live():
 		return lines
-	for key in solved_by(stats):
+	for key in solved:
 		lines.append_array(note(String(key)))
 	return lines
+
+
+## Лента пройдена до конца со счётом пуска stats: записать решённые задачки. Ответ — строки
+## герою (пусто — нового нет).
+static func note_run(stats: Dictionary) -> Array:
+	return note_keys(solved_by(stats))
+
+
+## Задачки solved (ключи) одной маской — для сети: бит i — задачка i по порядку TASKS.
+static func mask_of(solved: Array) -> int:
+	var mask: int = 0
+	var all: Array = keys()
+	for key in solved:
+		var i: int = all.find(String(key))
+		if i >= 0:
+			mask |= 1 << i
+	return mask
+
+
+## Ключи задачек из маски, по порядку страницы. Биты за последней задачкой — не задачки.
+static func keys_of(mask: int) -> Array:
+	var out: Array = []
+	var all: Array = keys()
+	for i in all.size():
+		if mask & (1 << i) != 0:
+			out.append(all[i])
+	return out
 
 
 ## Заголовок страницы: «ЗАДАЧКИ КОТИКА: 3 ИЗ 12».

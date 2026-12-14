@@ -11,7 +11,9 @@ extends ScenarioBase
 ##  * решил — котик говорит об этом строкой; первой задачке — ещё и где лежат остальные,
 ##    последней — что решены все; решённая второй раз молчит;
 ##  * решённое лежит в профиле и читается из него заново;
-##  * журнал: в карточке пульта — счёт, решённые одной строкой, у нерешённых — что попробовать.
+##  * журнал: в карточке пульта — счёт, решённые одной строкой, у нерешённых — что попробовать;
+##  * маска задачек, которой хозяин сетевого мира говорит гостю, что решил его пуск;
+##  * в мастерской задачки решаются тоже.
 
 const STEP: int = ClockworkConsole.Cmd.STEP
 const TURN: int = ClockworkConsole.Cmd.TURN
@@ -51,6 +53,7 @@ func run() -> void:
 	await _blocks()
 	await _deeds()
 	_profile_and_journal()
+	await _workshop()
 	_clear_tasks()
 	ClockworkTasks.in_scenario = false
 	clear_input()
@@ -118,6 +121,13 @@ func _table() -> void:
 		if got != c[1]:
 			bad.append("%s → %s, ждали %s" % [str(c[0]), str(got), str(c[1])])
 	ok("таблица из %d случаев: какие задачки решает счёт пуска — и чего для задачки мало" % cases.size(), bad.is_empty(), str(bad))
+	# Гостю сетевого мира решённое едет маской: бит — номер задачки на странице.
+	var mask: int = ClockworkTasks.mask_of(["first", "paint", "tunnel", "fly"])
+	ok("маска задачек для сети: бит — номер задачки; туда и обратно; чужой ключ и биты за двенадцатой задачкой — мимо",
+			mask == 0x0A01 and ClockworkTasks.keys_of(mask) == ["first", "paint", "tunnel"]
+			and ClockworkTasks.keys_of(0xF000).is_empty() and ClockworkTasks.keys_of(0xFFFF) == ClockworkTasks.keys()
+			and ClockworkTasks.mask_of([]) == 0 and ClockworkTasks.mask_of(ClockworkTasks.keys()) == 0x0FFF,
+			"0x%04X → %s" % [mask, str(ClockworkTasks.keys_of(mask))])
 
 
 # ------------------------------------------------------------------ КТО РЕШАЕТ
@@ -365,6 +375,25 @@ func _profile_and_journal() -> void:
 			and String(lines[2][0]) == "Туда и обратно. 4 шага за один пуск — и котик снова там, где стоял. Поможет «кругом»."
 			and String(lines[10][0]) == "Маляр — решена" and String(lines[12][0]) == "Тоннель. Выкопай 3 блока за один пуск.",
 			"строк %d, самая широкая %.0f px" % [lines.size(), widest])
+
+
+# ------------------------------------------------------------------ МАСТЕРСКАЯ
+
+## Мастерская рыбок, навыков и альбомов не трогает, а задачки в ней решаются: задачка — про
+## программу, а не про добытые блоки (ADR-008, § 3.9).
+func _workshop() -> void:
+	_clear_tasks()
+	var m: ClockworkConsole = _track(0, 0, 8)   # первая дорожка: пульт на ней ставится заново
+	m.set_tape([STEP, TURN, STEP])
+	Game.creative = true
+	UI.hud.notes.clear()
+	m.command(player, ClockworkConsole.ACT_RUN, 0)
+	await _until_stops(m, 4.0)
+	Game.creative = false
+	ok("в мастерской задачки решаются тоже: три команды пройдены — «Первая программа»", m.state == DONE
+			and ClockworkTasks.has("first") and ClockworkTasks.count() == 1
+			and note_has("Задачка котика решена: «Первая программа». Решено 1 из 12."), "решено %d | %s" % [ClockworkTasks.count(), _notes()])
+	m.go_home()
 
 
 # ------------------------------------------------------------------ ПОМОЩНИКИ

@@ -33,6 +33,12 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## краску под котиком (она едет в хвосте net_state) и блок, вставший перед ним. Второй пуск —
 ## отказ «клетка занята»; лента «копай» возвращает блок в сундук у пульта; «на место» стирает
 ## краску у обоих.
+##
+## Этап 5, задачки: счёт включён у обоих. Задачку решает тот, кто нажал «пуск»: первая лента
+## клиента решает его «Первую программу» — маска едет ему личным событием (Ev.TASKS), строку
+## говорит его устройство; у хоста счёт не меняется. Отказ у стены ничего не решает. Пуск лучом —
+## задачка хозяина мира. «Три круга» клиент решает лентой «повтори 3», «Перфокарту» — записью
+## карты у себя, без хоста.
 
 const STEP: int = ClockworkConsole.Cmd.STEP
 const REPEAT: int = ClockworkConsole.Cmd.REPEAT
@@ -60,6 +66,8 @@ func run_host() -> void:
 		finish()
 		return
 	Game.time_of_day = 0.3
+	_clear_tasks()
+	ClockworkTasks.in_scenario = true
 	_o = Vector2i(clampi(World.world_to_cell(World.spawn_point).x + 40, 30, World.W - 40), 8)
 	for y in range(_o.y - 4, _o.y + 3):
 		for x in range(_o.x - 2, _o.x + 16):
@@ -80,6 +88,8 @@ func run_host() -> void:
 	ok("хост: «пуск» клиента — лента выполнена: котик в двух клетках от пульта, смотрит влево", await wait_until(func() -> bool:
 		return m != null and m.state == ClockworkConsole.St.DONE and m.where() == Vector2i(2, 0) and m.facing() == -1, 8.0),
 			"состояние %d, котик %s" % [m.state if m != null else -1, m.where() if m != null else Vector2i.ZERO])
+	ok("хост: пускал клиент — задачка его: хозяину мира «Первая программа» не засчитана", ClockworkTasks.count() == 0
+			and not note_has("Задачка котика"), "решено %d" % ClockworkTasks.count())
 	await barrier("ran")
 	ok("хост: вторая лента клиента — котик упёрся в стену на третьем шаге", await wait_until(func() -> bool:
 		return (m != null and m.state == ClockworkConsole.St.FAIL and m.why == ClockworkConsole.Why.WALL and m.cur == 2
@@ -111,6 +121,9 @@ func run_host() -> void:
 				and pl != null and pl.on), 6.0),
 			"состояние %d, котик %s, плитка %s" % [m.state if m != null else -1,
 			m.where() if m != null else Vector2i.ZERO, pl != null and pl.on])
+	ok("хост: пуск лучом — задачка хозяина мира: «По сигналу» решена у хоста, котик говорит об этом ему",
+			ClockworkTasks.has("beam") and ClockworkTasks.count() == 1
+			and note_has("Задачка котика решена: «По сигналу». Решено 1 из 12."), "решено %d" % ClockworkTasks.count())
 	await barrier("beamed")
 	# Этап 3а: второй пульт, перед котиком сундук с яблоками, за сундуком — ступенька.
 	var hc: Vector2i = cc + Vector2i(7, 0)
@@ -246,11 +259,15 @@ func run_host() -> void:
 	await barrier("wiped")
 	await barrier("done")
 	share_clear(["clockwork", "clockwork_beam", "clockwork_hands", "clockwork_sample", "clockwork_loops", "clockwork_deeds"])
+	_clear_tasks()
+	ClockworkTasks.in_scenario = false
 	finish()
 
 
 func run_client(_i: int) -> void:
 	await barrier("in")
+	_clear_tasks()
+	ClockworkTasks.in_scenario = true
 	await barrier("built")
 	var s = share_get("clockwork")
 	if not (s is Array) or (s as Array).size() < 2:
@@ -285,6 +302,12 @@ func run_client(_i: int) -> void:
 	ok("c0: котик дошёл и у клиента: в двух клетках от пульта, смотрит влево, «готово»", await wait_until(func() -> bool:
 		return m.state == ClockworkConsole.St.DONE and m.where() == Vector2i(2, 0) and m.facing() == -1, 8.0),
 			"состояние %d, котик %s" % [m.state, m.where()])
+	ok("c0: пускал клиент — задачка его: хост прислал маску (Ev.TASKS), «Первая программа» записана в профиль клиента",
+			await wait_until(func() -> bool: return ClockworkTasks.has("first"), 5.0) and ClockworkTasks.count() == 1
+			and _task_events() == [ClockworkTasks.mask_of(["first"])], "решено %d, события %s" % [ClockworkTasks.count(), str(_task_events())])
+	ok("c0: о задачке клиенту говорит его устройство: строка со своим счётом и где лежат остальные",
+			note_has("Задачка котика решена: «Первая программа». Решено 1 из 12.")
+			and note_has("Остальные задачки — в журнале: «Находки», карточка пульта."))
 	await barrier("ran")
 	m.command(player, ClockworkConsole.ACT_HOME, 0)
 	m.command(player, ClockworkConsole.ACT_CLEAR, 0)
@@ -297,6 +320,9 @@ func run_client(_i: int) -> void:
 			"состояние %d, причина %d, клетка ленты %d, котик %s" % [m.state, m.why, m.cur, m.where()])
 	ok("c0: облачко и плашка говорят «не могу: стена»", m.refusal_text() == "Не могу: стена"
 			and m.logic_hint().contains("не могу — стена"), m.logic_hint())
+	# Журнал событий клиента — последние 64: старое событие могло из него уйти, новое — нет.
+	ok("c0: отказ у стены задачек не решает: событий о задачках больше не приходило", ClockworkTasks.count() == 1
+			and _task_events().size() <= 1, "решено %d, события %s" % [ClockworkTasks.count(), str(_task_events())])
 	await barrier("refused")
 	m.command(player, ClockworkConsole.ACT_HOME, 0)
 	ok("c0: «на место» — котик у пульта и у клиента", await wait_until(func() -> bool:
@@ -323,6 +349,9 @@ func run_client(_i: int) -> void:
 			return pl != null and pl.on, 4.0))
 	else:
 		ok("c0: хост передал клетки рычага и плитки", false, str(wired))
+	ok("c0: пуск лучом — задачка хозяина мира: клиенту о ней ничего не пришло", ClockworkTasks.count() == 1
+			and not ClockworkTasks.has("beam") and _task_events().size() <= 1,
+			"решено %d, события %s" % [ClockworkTasks.count(), str(_task_events())])
 	await barrier("beamed")
 	await barrier("hands")
 	var hs = share_get("clockwork_hands")
@@ -418,6 +447,11 @@ func run_client(_i: int) -> void:
 	ok("c0: три шага и «готово» — и у клиента; на клетке снова число блока", await wait_until(func() -> bool:
 		return lm.state == ClockworkConsole.St.DONE and lm.where() == Vector2i(4, 0), 8.0) and lm.reps_shown(0) == 3,
 			"состояние %d, котик %s, кругов %d" % [lm.state, lm.where(), lm.reps_shown(0)])
+	ok("c0: «повтори 3, шаг» — «Три круга» клиента: в маске хоста и решённая раньше «Первая программа», о ней котик молчит",
+			await wait_until(func() -> bool: return ClockworkTasks.has("repeat"), 5.0) and ClockworkTasks.count() == 2
+			and not _task_events().is_empty() and int(_task_events().back()) == ClockworkTasks.mask_of(["first", "repeat"])
+			and note_has("Задачка котика решена: «Три круга». Решено 2 из 12."),
+			"решено %d, события %s" % [ClockworkTasks.count(), str(_task_events())])
 	await barrier("repeated")
 	UI.open_clockwork(lm)
 	w3.press("clear")
@@ -443,6 +477,9 @@ func run_client(_i: int) -> void:
 		return Game.world_cards.size() >= 1 and String(Game.world_cards[0]["by"]) == String(player.nick), 8.0)
 			and ClockworkCards.mine().size() == 1 and ClockworkCards.text(Game.world_cards[0]) == "пока, шаг, конец",
 			"%s | своих %d" % [str(Game.world_cards), ClockworkCards.mine().size()])
+	ok("c0: «Перфокарту» клиент решает сам: карту он записывает у себя, хост тут ни при чём", ClockworkTasks.has("card")
+			and ClockworkTasks.count() == 3 and note_has("Задачка котика решена: «Перфокарта». Решено 3 из 12."),
+			"решено %d" % ClockworkTasks.count())
 	await barrier("carded")
 	ok("c0: карта хоста доехала до клиента; название от игрока к другим не идёт", await wait_until(func() -> bool:
 		return Game.world_cards.size() == 2, 8.0) and String(Game.world_cards[1]["name"]) == ""
@@ -509,7 +546,28 @@ func run_client(_i: int) -> void:
 		return dm.at_home and dm.paint.is_empty(), 6.0), str(dm.paint))
 	await barrier("wiped")
 	await barrier("done")
+	_clear_tasks()
+	ClockworkTasks.in_scenario = false
 	finish()
+
+
+## Маски задачек из личных событий хоста (Ev.TASKS), по порядку прихода.
+func _task_events() -> Array:
+	var out: Array = []
+	for e in UI.net_events:
+		if int(e["type"]) == NetCodec.Ev.TASKS:
+			out.append(int(e.get("tasks", 0)))
+	return out
+
+
+## Стереть решённые задачки из профиля проверок (у хоста и у клиента он свой).
+func _clear_tasks() -> void:
+	var cfg: ConfigFile = ConfigFile.new()
+	var path: String = Profile.default_path()
+	if Profile.fetch(cfg, path) == OK and cfg.has_section(ClockworkTasks.SECTION):
+		cfg.erase_section(ClockworkTasks.SECTION)
+		Profile.store(cfg, path)
+	ClockworkTasks.forget()
 
 
 func _press_e(c: Vector2i) -> void:
