@@ -626,6 +626,18 @@ func _neighbors() -> void:
 		player.net_set_inside(true, far.door_pos() + Vector2(0.0, 5.0))
 		player.global_position = far.door_pos() + Vector2(0.0, 5.0)
 		jumped = player.guest_house() == far
+	# Мир перестроен (перелёт в другой край): запомненный дом удалён, а герой всё ещё «в гостях».
+	# Удалённый узел — не повод для ошибки: дом берётся заново.
+	player.net_set_inside(false, door_b)
+	player.net_set_inside(true, door_b)
+	player.global_position = door_b
+	var gone_house: Node2D = Node2D.new()
+	player.net_house = gone_house
+	gone_house.free()
+	var by_place: bool = player.guest_house() == World.house_around(door_b)   # удалённый дом не возвращается
+	player.net_set_inside(true, door_b)
+	var rebuilt: bool = by_place and player.net_house == b and player.guest_house() == b
+	player.net_set_inside(false, door_b)
 	# В небе над городом карты домов нет: «в гостях» там — без дома.
 	var sky: Vector2 = door_b + Vector2(0.0, -900.0)
 	player.net_set_inside(true, sky)
@@ -636,3 +648,4 @@ func _neighbors() -> void:
 	player.vel = Vector2.ZERO
 	ok("вход не застали — дом по месту; оказался вне карты запомненного дома — дом заново; в небе дома нет",
 			guessed and jumped and nowhere, "по месту %s, другой дом %s, небо %s" % [str(guessed), str(jumped), str(nowhere)])
+	ok("запомненный дом удалён вместе с миром — без ошибки, дом берётся заново", rebuilt)

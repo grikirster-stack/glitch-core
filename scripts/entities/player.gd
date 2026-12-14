@@ -4538,7 +4538,7 @@ func guest_house() -> Node2D:
 		return house
 	if not net_inside:
 		return null
-	if net_house != null and is_instance_valid(net_house):
+	if is_instance_valid(net_house):
 		return net_house
 	return _house_by_place(global_position)
 
@@ -4559,17 +4559,19 @@ func _house_by_place(at: Vector2) -> Node2D:
 ## пока герой в гостях и карта этого дома может его накрывать. Вход не застали (герой далеко
 ## от любой двери) или герой оказался вне карты запомненного дома — дом по месту.
 func net_set_inside(inside: bool, at: Vector2) -> void:
+	# Дом мог пропасть вместе с миром (перелёт в другой край, новый мир): узел удалён, а
+	# ссылка осталась. Удалённый узел нельзя даже передать в функцию с типом — сначала сверка.
+	if not is_instance_valid(net_house):
+		net_house = null
 	if not inside:
 		net_house = null
-	elif not net_inside or not _house_covers(net_house, at):
+	elif not net_inside or net_house == null or not _house_covers(net_house, at):
 		net_house = _house_entered(at)
 	net_inside = inside
 
 
-## Карта дома или каюты h может накрывать точку at (h цел).
+## Карта дома или каюты h (целого узла) может накрывать точку at.
 func _house_covers(h: Node2D, at: Vector2) -> bool:
-	if h == null or not is_instance_valid(h):
-		return false
 	if h is VillageHouse:
 		return HouseInterior.may_cover((h as VillageHouse).door_pos(), at, HouseInterior.reach_up(h))
 	return HouseInterior.may_cover(h.door_pos(), at)
