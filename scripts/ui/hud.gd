@@ -138,6 +138,9 @@ const TOUCH_THROW: String = "Тапни в сторону врага — бро�
 ## Перо ночной птицы в лапе (ADR-025): взмах — и герой птичка. Клетка под курсором ни при чём.
 const HINT_FEATHER: String = "ПКМ — взмахнуть пером: полетишь птичкой"   # i18n: таблица
 const TOUCH_FEATHER: String = "Тапни — взмахнуть пером: полетишь птичкой"   # i18n: таблица
+## Мышиное зелье в лапе (ADR-029): выпил — и герой мышка. Клетка под курсором ни при чём.
+const HINT_POTION: String = "ПКМ — выпить зелье: побегаешь мышкой"   # i18n: таблица
+const TOUCH_POTION: String = "Тапни — выпить зелье: побегаешь мышкой"   # i18n: таблица
 ## Уступы домов Города (ADR-026): подоконник или карниз над головой — как запрыгнуть; котик
 ## на уступе — как спуститься. Строки гаснут, когда игрок это уже делал (HINT_LEDGE_TIMES).
 const HINT_LEDGE_UP: String = "Держи W — запрыгнуть на уступ"   # i18n: таблица
@@ -147,6 +150,8 @@ const TOUCH_LEDGE: String = "Джойстик вниз — спрыгнуть н
 const HINT_LEDGE_TIMES: int = 3
 ## Герой — птичка: сколько секунд ещё лететь. Одна строка и клавиатуре, и телефону.
 const HINT_BIRD: String = "Ты птичка — лети! Ещё %d с"   # i18n: таблица
+## Герой — мышка: сколько секунд ещё бегать. Одна строка и клавиатуре, и телефону.
+const HINT_MOUSE: String = "Ты мышка — беги! Ещё %d с"   # i18n: таблица
 ## Ближе этого котик-ниндзя «рядом», px: чуть дальше, чем он держится от героя.
 const NINJA_HINT_REACH: float = 260.0
 ## Плашка «Забрать» на телефоне — кнопка: место под значок слева от подписи, px.
@@ -1042,6 +1047,9 @@ func _hint_for(_pos: Vector2) -> String:
 	# Птичка (перо ночной птицы, ADR-025): E, двери и вещи молчат — плашка считает секунды.
 	if player.is_bird():
 		return tr(HINT_BIRD) % ceili(player.bird_t)
+	# Мышка (мышиное зелье, ADR-029): то же — лапки малы, плашка считает секунды.
+	if player.is_mouse():
+		return tr(HINT_MOUSE) % ceili(player.mouse_t)
 	# В гостях — своя карта домика: дверь, вещи, лесенка, хозяин.
 	if player.house != null and is_instance_valid(player.house) and player.house.interior != null:
 		var ih: String = player.house.interior.hint_at(player.global_position)
@@ -1419,6 +1427,9 @@ func _place_hint() -> String:
 	if not st.is_empty() and DB.item_place(st.id).begins_with("throw:"):
 		return HINT_THROW
 	# Перо ночной птицы в лапе: взмахивают где угодно.
+	# Мышиное зелье в лапе: пьют где угодно.
+	if not st.is_empty() and DB.item_place(st.id) == "wave:mouse":
+		return tr(TOUCH_POTION) if UI.touch_on else tr(HINT_POTION)
 	if not st.is_empty() and DB.item_place(st.id).begins_with("wave:"):
 		return tr(TOUCH_FEATHER) if UI.touch_on else tr(HINT_FEATHER)
 	# Горнолыжный курорт (docs/ski.md): санки, лыжи, доска в руке; шейпер — по снегу.

@@ -72,11 +72,11 @@ const NO_CELL: int = 0xFFFFFF
 ## Ширина мира в клетках: индекс клетки = y · WORLD_W_CELLS + x.
 const WORLD_W_CELLS: int = 640
 
-const PLAYER_BYTES: int = 19
+const PLAYER_BYTES: int = 20
 const PHANTOM_BYTES: int = 12
 const ITEM_BYTES: int = 8
 const INPUT_BYTES: int = 26
-const OWN_BYTES: int = 8        ## без поправки позиции; с поправкой — 12
+const OWN_BYTES: int = 9        ## без поправки позиции; с поправкой — 13
 const HELLO_MAX: int = 512      ## рукопожатие длиннее — мусор
 ## Приветствие хоста несёт файл своего мира (gzip+base64) — до 64 КБ.
 const WELCOME_MAX: int = 65536
@@ -128,6 +128,11 @@ const PF2_INSIDE: int = 128
 ## 0 — кирки нет. Марионетка рисует кирку в лапе, пока герой копает (PROTO 78).
 const PF2_PICK_SHIFT: int = 5
 const PF2_PICK_MASK: int = 96
+## Байт формы героя — последний в строке игрока STATE и в пакете OWN (PROTO 111): во что
+## котик превращён зельем. 0 — котик, 1 — мышка (мышиное зелье, ADR-029; числа — у Player:
+## FORM_MOUSE). Птичка идёт своими битами (PF_BIRD, OF_BIRD): во флагах свободных битов
+## не осталось ни в STATE, ни в OWN, а новым превращениям теперь есть куда встать.
+const FORM_MASK: int = 7
 
 ## Флаги OWN. Бит 0 (значение 1) — «ты птичка» (ADR-025, PROTO 106): владелец летит, пока
 ## хост его держит; раньше бит значил «в укрытии» (#705) и пустовал.
@@ -434,11 +439,11 @@ static func decode_despawn(b: PackedByteArray) -> Dictionary:
 
 
 # ------------------------------------------------------------------ СОСТОЯНИЕ 20 Гц
-## u16 tick, u8 nP + nP × 19, u8 nF + nF × 12, u8 nI + nI × 8.
+## u16 tick, u8 nP + nP × 20, u8 nF + nF × 12, u8 nI + nI × 8.
 ##
-## Игрок (19 Б): slot u8 · x,y u16 · vx,vy s16 (px/с) · флаги u8 (PF_*) · hp u8 (доля) ·
+## Игрок (20 Б): slot u8 · x,y u16 · vx,vy s16 (px/с) · флаги u8 (PF_*) · hp u8 (доля) ·
 ##   клетка копки u24 (NO_CELL — нет) · прогресс копки u8 · предмет в руке u8 ·
-##   фаза шага u8 · шум u8 · флаги-2 u8 (PF2_*: элитры).
+##   фаза шага u8 · шум u8 · флаги-2 u8 (PF2_*: элитры) · форма u8 (FORM_MASK: мышка).
 ## Фантом (12 Б): id u16 · x,y u16 · vx,vy s8 (/16) · вид(3)|состояние(2)<<3|
 ##   facing_left<<5|frozen<<6|stunned<<7 · hp u8 (доля) · оглушение u8 (×20) · флаги u8.
 ## Предмет в полёте (8 Б): id u16 · x,y u16 · vx,vy s8 (/16).
@@ -532,6 +537,7 @@ static func _put_player(out: PackedByteArray, o: int, p: Dictionary) -> void:
 	out.encode_u8(o + 16, frac_u8(float(p.get("anim", 0.0))))
 	out.encode_u8(o + 17, clampi(roundi(float(p.get("noise", 0.0))), 0, 255))
 	out.encode_u8(o + 18, int(p.get("flags2", 0)) & 0xFF)
+	out.encode_u8(o + 19, int(p.get("form", 0)) & FORM_MASK)
 
 
 static func _get_player(b: PackedByteArray, o: int) -> Dictionary:
@@ -547,6 +553,7 @@ static func _get_player(b: PackedByteArray, o: int) -> Dictionary:
 		"anim": u8_frac(b.decode_u8(o + 16)),
 		"noise": float(b.decode_u8(o + 17)),
 		"flags2": b.decode_u8(o + 18),
+		"form": b.decode_u8(o + 19) & FORM_MASK,
 	}
 
 
@@ -608,8 +615,8 @@ static func _get_item(b: PackedByteArray, o: int) -> Dictionary:
 
 # ------------------------------------------------------------------ СВОЙ ГЕРОЙ (OWN)
 ## hp u8 (доля) · флаги u8 (OF_*) · подарки u16 · emp_cd u8 (×20) · seq_ack u16 ·
-## отдых u8 (усталость 0..100 в 7 битах, REST_BED — на лежанке)
-## [+ поправка позиции 2×u16, если OF_CORRECTION]. 8 или 12 Б.
+## отдых u8 (усталость 0..100 в 7 битах, REST_BED — на лежанке) · форма u8 (FORM_MASK: мышка)
+## [+ поправка позиции 2×u16, если OF_CORRECTION]. 9 или 13 Б.
 ## Подарки (поле gifts) — подарки рассвета героя (Perks.pack: пятнадцать бит маски и старший —
 ## «подарок ждёт выбора»). До PROTO 110 это был один байт — семь подарков и «ждёт» (в нём же
 ## когда-то шёл таймер укрытия в вентиляции, #705): восьмому подарку, «Огнеупорным усам»
@@ -631,10 +638,11 @@ static func encode_own(d: Dictionary) -> PackedByteArray:
 	if bool(d.get("bed", false)):
 		rest |= REST_BED
 	out.encode_u8(7, rest)
+	out.encode_u8(8, int(d.get("form", 0)) & FORM_MASK)
 	if has_corr:
 		var c: Vector2 = d["correction"]
-		out.encode_u16(8, pos_u16(c.x))
-		out.encode_u16(10, pos_u16(c.y))
+		out.encode_u16(9, pos_u16(c.x))
+		out.encode_u16(11, pos_u16(c.y))
 	return out
 
 
@@ -653,9 +661,10 @@ static func decode_own(b: PackedByteArray) -> Dictionary:
 		"seq_ack": b.decode_u16(5),
 		"fatigue": float(b.decode_u8(7) & 0x7F),
 		"bed": (b.decode_u8(7) & REST_BED) != 0,
+		"form": b.decode_u8(8) & FORM_MASK,
 	}
 	if has_corr:
-		d["correction"] = Vector2(u16_pos(b.decode_u16(8)), u16_pos(b.decode_u16(10)))
+		d["correction"] = Vector2(u16_pos(b.decode_u16(9)), u16_pos(b.decode_u16(11)))
 	return d
 
 
@@ -1139,13 +1148,14 @@ static func schema_sample() -> PackedByteArray:
 		encode_despawn(2, 513),
 		encode_state(258, [{"slot": 1, "pos": Vector2(5000.25, 1400.5), "vel": Vector2(168, -305),
 				"flags": PF_ON_GROUND | PF_SPRINT, "hp": 0.5, "mine_cell": 70000, "mine": 0.25,
-				"held": 9, "anim": 0.75, "noise": 40.0}],
+				"held": 9, "anim": 0.75, "noise": 40.0, "form": 1}],
 				[{"id": 17, "pos": Vector2(5123.5, 1402.25), "vel": Vector2(-64, 32), "kind": 3,
 				"state": 2, "facing_left": true, "frozen": true, "stunned": false, "hp": 0.76,
 				"stun": 1.5, "flags": 5}],
 				[{"id": 300, "pos": Vector2(10.0, 20.0), "vel": Vector2(48, -96)}]),
 		# Подарки героя — два байта (PROTO 110): в образце восьмой подарок и «подарок ждёт».
-		encode_own({"hp": 0.9, "flags": 1, "gifts": 0x8085, "emp_cd": 4.0, "seq_ack": 999,
+		# Форма героя — байт в конце OWN и строки игрока (PROTO 111): в образце мышка.
+		encode_own({"hp": 0.9, "flags": 1, "gifts": 0x8085, "emp_cd": 4.0, "seq_ack": 999, "form": 1,
 				"correction": Vector2(100.0, 200.0)}),
 		encode_input({"seq": 65535, "keys": 0x5005, "mouse": Vector2(321.0, 654.0), "slot": 3,
 				"presses": 0x4321, "pos": Vector2(5000.5, 1400.25), "vel": Vector2(-248, 520), "flags": 3}),
@@ -1179,6 +1189,7 @@ static func schema_sample() -> PackedByteArray:
 	out.append_array(var_to_bytes([KEY_BITS_HI, KEY_BITS_HI_FROM, PF2_BOOST]))   # фейерверки
 	out.append_array(var_to_bytes([OF_SLEEP, REST_BED, PF2_SLEEP, PF2_TIRED, OWN_BYTES]))   # усталость и сон
 	out.append_array(var_to_bytes([PF_BIRD, OF_BIRD]))   # перо ночной птицы: герой птичка (ADR-025)
+	out.append_array(var_to_bytes([FORM_MASK, PLAYER_BYTES]))   # мышиное зелье: байт формы (ADR-029)
 	out.append_array(var_to_bytes([PF2_PICK_SHIFT, PF2_PICK_MASK]))   # кирка-коготь
 	out.append_array(encode_birds([{"id": 3, "pos": Vector2(2048.5, 600.25), "facing_left": true,
 			"swoop": true, "hurt": false}]))   # ночные птицы

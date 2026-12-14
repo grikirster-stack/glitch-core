@@ -123,7 +123,7 @@ func _physics_process(delta: float) -> void:
 				_smoke_step(shade)
 				if global_position != was_at:
 					shade_steps += 1
-	var hero: Node2D = CatMob.nearest_hero(global_position, 1100.0)
+	var hero: Node2D = CatMob.nearest_hero(global_position, 1100.0, true)   # мышку ниндзя не замечает
 	var want: float = 0.0
 	if hero != null:
 		var to: Vector2 = hero.global_position - global_position

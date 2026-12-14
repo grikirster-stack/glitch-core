@@ -53,6 +53,7 @@
 | поручение города, стол с печатью, печать ратуши | city errand, the desk with the seal, the town hall seal | доска ратуши: «Поручение города выполнено» — «City errand done»; мастера — the lamplighter, the baker, the gardener, the clockmaker, the carpenter, the glazier, the pastry chef, the mason; звания — a guest of the City, a friend of the City, an honorary citizen; салют — fireworks |
 | ведро воды и лава, пар | a bucket of water and lava, steam | вода остужает лаву в камень и уходит паром: «Пш-ш!» — «Hiss!»; клетки мира — blocks: «ведра хватает на 4 клетки» — «one bucket is enough for 4 blocks» |
 | Огнеупорные усы | Fireproof whiskers | подарок рассвета: «лава жжёт вдвое слабее» — «lava burns half as much» |
+| котёл, дар края, мышиное зелье, мышка | cauldron, gift of the land, Mouse potion, mouse | котёл варит зелье из трёх даров края: «Дары этого края» — «Gifts of this land»; в плашке котёл коротко — «the pot»; «искорка» — «spark»; «бурда» — «slop»; садовница — «the gardener»; «Ты мышка!» — «You are a mouse!» |
 | смена | day | счёт дней мира: «смена 4» — «day 4» |
 | забег | game | одна игра в мире: «Забег сохранён» — «Game saved» |
 | номер мира | world number | число, по которому строится мир; в строке списка — «мир № 4242» — «world #4242». Слова «сид» игрок не видит: оно осталось в коде и журналах |

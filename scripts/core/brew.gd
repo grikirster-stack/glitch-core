@@ -1,0 +1,95 @@
+class_name Brew
+extends RefCounted
+## Секретный рецепт мира (ADR-029): что варит котёл (Cauldron).
+##
+## У каждого мира свой рецепт «Мышиного зелья» — три разных дара края из его кладовой. Кладовая
+## (larder) — то, что в этом краю растёт и лежит в земле: цветок, колосок, яйцо пыхтунов, уголь
+## и плоды местных деревьев. Рецепт задают сид мира и край: у хоста и у клиента он один и тот
+## же без пересылки, а у друга в его мире — свой («а у меня в мире…»).
+##
+## Котёл судит варку счётом: сколько из положенных даров входят в рецепт (hits). Все три —
+## рецепт найден. Порядок не важен; один и тот же дар дважды в котёл не кладут.
+##
+## От автозагрузок класс не зависит: сид, край и свои растения мира сервера передаёт тот, кто
+## зовёт.
+
+const SALT: int = 0x42524557   # «BREW»
+## Даров в рецепте — и в котле.
+const PARTS: int = 3
+## Меньше даров в кладовой не бывает: иначе рецепт угадывался бы с первой-второй варки.
+const LARDER_MIN: int = 5
+## Что растёт в каждом краю (генератор сажает кусты, колоски и гнёзда везде): растение → дар.
+const COMMON: Array = [["bush", IDs.I.FLOWER], ["wheat", IDs.I.WHEAT], ["nest", IDs.I.EGG]]
+## Плоды деревьев: в кладовую идут те, что растут в этом краю.
+const FRUITS: Array = [["apple", IDs.I.APPLE], ["sakura", IDs.I.CHERRY], ["spruce", IDs.I.SEED_SPRUCE],
+		["mushroom", IDs.I.MUSHROOM], ["palm", IDs.I.COCONUT]]
+## Что лежит в земле любого края. Уголь — в кладовой всегда; остальным она добирается до
+## LARDER_MIN в своём мире сервера, где растений мало.
+const SPARE: Array = [IDs.I.COAL, IDs.I.CLAY, IDs.I.SAND, IDs.I.STONE]
+
+
+## Кладовая края по растениям, которые сажает его генератор (kinds). own — список растений
+## своего мира сервера: там кусты, колоски и гнёзда растут, только если названы.
+static func larder_of(kinds: Array, own: bool = false) -> Array:
+	var out: Array = []
+	for row in COMMON:
+		if not own or kinds.has(String(row[0])):
+			out.append(int(row[1]))
+	out.append(int(SPARE[0]))
+	for row in FRUITS:
+		if kinds.has(String(row[0])) and not out.has(int(row[1])):
+			out.append(int(row[1]))
+	for id in SPARE:
+		if out.size() >= LARDER_MIN:
+			break
+		if not out.has(int(id)):
+			out.append(int(id))
+	return out
+
+
+## Кладовая края biome. own_kinds — растения своего мира сервера (WorldPack.plant_kinds()),
+## пусто — обычный мир.
+static func larder(biome: String, own_kinds: Array = []) -> Array:
+	if own_kinds.is_empty():
+		return larder_of(Biomes.plant_kinds(biome))
+	return larder_of(own_kinds, true)
+
+
+## Рецепт мира: PARTS разных даров из кладовой края. Первый — тот, что называет садовница.
+static func recipe(world_seed: int, biome: String, own_kinds: Array = []) -> Array:
+	var pool: Array = larder(biome, own_kinds)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = _mix(world_seed, biome)
+	for i in range(pool.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var kept: int = pool[i]
+		pool[i] = pool[j]
+		pool[j] = kept
+	return pool.slice(0, PARTS)
+
+
+## Сколько даров из котла pot входят в рецепт (каждый дар считается один раз).
+static func hits(recipe_ids: Array, pot: Array) -> int:
+	var seen: Array = []
+	for id in pot:
+		if recipe_ids.has(int(id)) and not seen.has(int(id)):
+			seen.append(int(id))
+	return seen.size()
+
+
+## Рецепт ли это: в котле ровно те дары, что в рецепте.
+static func is_recipe(recipe_ids: Array, pot: Array) -> bool:
+	return pot.size() == recipe_ids.size() and hits(recipe_ids, pot) == recipe_ids.size()
+
+
+## Сколько разных варок возможно в краю с кладовой из n даров: сочетания из n по PARTS.
+static func combos(n: int) -> int:
+	var out: int = 1
+	for i in PARTS:
+		out = out * (n - i) / (i + 1)
+	return maxi(out, 0)
+
+
+static func _mix(world_seed: int, biome: String) -> int:
+	var h: int = (world_seed * 73856093) ^ (int(biome.hash()) * 19349663) ^ SALT
+	return h & 0x7FFFFFFFFFFFFFFF

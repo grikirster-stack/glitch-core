@@ -151,8 +151,9 @@ func hit_test(p: Vector2, r: float, lagged: bool = false) -> bool:
 	return false
 
 
-## Ближайший живой герой, которого можно задеть (на связи), ближе limit.
-static func nearest_hero(at: Vector2, limit: float = INF) -> Node2D:
+## Ближайший живой герой, которого можно задеть (на связи), ближе limit. seen_only — только
+## те, кого видно: героя-мышку (мышиное зелье, ADR-029) охотник не замечает.
+static func nearest_hero(at: Vector2, limit: float = INF, seen_only: bool = false) -> Node2D:
 	var best: Node2D = null
 	var best_d: float = limit
 	var heroes: Array = Game.players
@@ -162,6 +163,8 @@ static func nearest_hero(at: Vector2, limit: float = INF) -> Node2D:
 		if h == null or not is_instance_valid(h) or bool(h.get("dead")):
 			continue
 		if h.has_method("net_targetable") and not h.net_targetable():
+			continue
+		if seen_only and h.has_method("unseen") and h.unseen():
 			continue
 		var d: float = (h as Node2D).global_position.distance_to(at)
 		if d < best_d:
