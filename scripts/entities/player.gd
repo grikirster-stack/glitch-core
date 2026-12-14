@@ -4741,6 +4741,26 @@ func shop_buy(kind: String) -> void:
 	_shop_bought(said, String(res["text"]), id)
 
 
+## Поручение города (CityBoard, ADR-028): сдать у стола с печатью в ратуше. Рюкзак героя — у
+## того, кто его считает: свой — сразу, герою клиента — хост по InvOp.ERRAND.
+func city_errand() -> void:
+	var seen: int = CityBoard.today()
+	if net_role == NetRole.OWNER:
+		InvOps.send(NetCodec.InvOp.ERRAND, {"n": seen}, func(ok: bool, text: String) -> void:
+			_errand_said(ok, text))
+		return
+	var res: Dictionary = CityBoard.hand_in(self, seen)
+	_errand_said(bool(res["ok"]), String(res["text"]))
+
+
+## Что сказал стол с печатью: принято — фанфары и значок награды.
+func _errand_said(ok: bool, text: String) -> void:
+	if ok:
+		_sfx_self("fanfare", -8.0)
+	if text != "":
+		_notify(text, CityBoard.COLOR, int(CityBoard.order()["give"][0]) if ok else 0)
+
+
 ## Покупка выдана: монетка — тому, кто платит, строка о покупке и, если рюкзак был полон, —
 ## где она лежит.
 func _shop_bought(said: String, note: String, id: int) -> void:

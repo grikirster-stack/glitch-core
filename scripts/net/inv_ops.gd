@@ -605,6 +605,11 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 			# берёт рыбу из озера у героя и шлёт рыбку в его кошелёк.
 			var caught: Dictionary = Fishery.catch_by_hand(p)
 			return {"ok": bool(caught["ok"]), "text": String(caught["text"]), "chest": null}
+		Op.ERRAND:
+			# Поручение города (CityBoard, ADR-028): герой клиента у стола с печатью в ратуше —
+			# хост забирает из его рюкзака, что просили, и кладёт награду.
+			var errand: Dictionary = CityBoard.hand_in(p, int(a["n"]))
+			return {"ok": bool(errand["ok"]), "text": String(errand["text"]), "chest": null}
 		Op.VOYAGE:
 			# Котолёт (docs/rocket.md): сесть/выйти, кнопка, построить, куда летим.
 			var vs: String = Game.voyage.net_cmd(p, int(a["act"]), int(a["arg"])) if Game.voyage != null else ""

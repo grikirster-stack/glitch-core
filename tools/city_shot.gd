@@ -1,8 +1,8 @@
 extends SceneTree
 ## Кадры Города котиков (docs/city.md). Headless не рисует — окно за экраном:
 ##   godot --path . --audio-driver Dummy --windowed --position -10000,-10000 --resolution 1280x720 \
-##     --script res://tools/city_shot.gd -- --seed=31337 [--view=square|street|night|land|cable|inside|shop|roofs|ninjas] \
-##     [--trade=bank|fish|green|toys|hall|bakery|home] [--at=вещь] [--out=res://…png]
+##     --script res://tools/city_shot.gd -- --seed=31337 [--view=square|street|night|land|cable|inside|shop|roofs|ninjas|salute] \
+##     [--trade=bank|fish|green|toys|hall|bakery|home] [--at=вещь] [--errand=done] [--out=res://…png]
 ##
 ## --seed — сид стартового мира: сид города считается от него, как при перелёте котолётом.
 ##   square — площадь: ратуша с часами, площадка лагеря и пекарня (масштаб — чтобы влезли обе);
@@ -11,11 +11,14 @@ extends SceneTree
 ##   land   — первый кадр после посадки: общий план, которым город встречает (туман как в игре);
 ##   cable  — герой едет в гондоле городской канатки над крышами (первый пролёт от площади);
 ##   inside — герой внутри дома с делом --trade (ближний к площади): вся карта дома в кадре,
-##            герой стоит у вещи --at (без неё — у первой вещи первого этажа);
+##            герой стоит у вещи --at (без неё — у первой вещи первого этажа); в ратуше
+##            --errand=done — поручение города этой смены уже выполнено: на листке печать;
 ##   shop   — фасад дома с делом --trade: вывеска над дверью и навес;
 ##   roofs  — котик на крыше лавки в три этажа: под ним карнизы, навес и подоконник,
 ##            по которым он туда залез (уступы домов, docs/adr/0026-city-ledges.md);
-##   ninjas — та же крыша после заката: ниндзя клана Крыш лезут за котиком по карнизам (§ 9).
+##   ninjas — та же крыша после заката: ниндзя клана Крыш лезут за котиком по карнизам (§ 9);
+##   salute — вечер смены, в которую выполнено поручение города: салют над ратушей
+##            (docs/adr/0028-city-board.md).
 
 const HARD_LIMIT: float = 40.0
 
@@ -24,6 +27,8 @@ var _out: String = "res://docs/img/shots/city_square.png"
 var _view: String = "square"
 var _trade: String = "bank"
 var _at: String = ""
+## Поручение города этой смены уже выполнено (кадр зала ратуши с печатью на листке).
+var _errand_done: bool = false
 ## Какую часть окна сохранить (пусто — всё окно).
 var _crop: Rect2i = Rect2i()
 ## Сколько кадров дать сцене перед снимком.
@@ -40,6 +45,8 @@ func _initialize() -> void:
 			_trade = a.substr(8)
 		elif a.begins_with("--at="):
 			_at = a.substr(5)
+		elif a == "--errand=done":
+			_errand_done = true
 	if DisplayServer.get_name() == "headless":
 		print("city_shot: headless не рендерит — нужен прогон с окном за экраном")
 		quit(1)
@@ -75,8 +82,12 @@ func _run() -> void:
 	world.call("generate", int(biomes.world_seed(int(world.get("world_seed")), "city")))
 	game.call("reset_run")
 	# Ниндзя приходят ночью: сразу после заката, пока город ещё видно.
-	game.set("time_of_day", 0.80 if _view == "night" else (0.68 if _view == "ninjas" else 0.30))
+	game.set("time_of_day", 0.80 if _view == "night" else (0.68 if _view == "ninjas" or _view == "salute" else 0.30))
 	game.set("game_time", 30.0)
+	if _errand_done:
+		game.set("city_board_key", "%d:%d" % [int(world.get("world_seed")), int(game.get("day_number"))])
+		game.set("city_board_done", 1)
+		game.set("city_salute_key", String(game.get("city_board_key")))   # салют в кадр зала не нужен
 	await _frames(6)
 	var hall = world.get("town_hall")
 	var bakery = world.get("bakery")
@@ -113,6 +124,14 @@ func _run() -> void:
 			zoom = clampf(view_w / (float(x1 - x0) * 16.0), 1.0, 2.0)
 			center = Vector2i((x0 + x1) / 2, int(surface[bx]) - int(round(9.0 / zoom * 1.4)))
 			hero_x = bx + (5 if bakery_x > bx else -5)
+		"salute":
+			# Площадь издалека: над ратушей — небо для ракет. Поручение этой смены «выполнено» —
+			# салют начинается сам, как только стемнело (Game._tick_city_salute).
+			zoom = 1.3
+			center = Vector2i((x0 + x1) / 2, int(surface[bx]) - 11)
+			hero_x = bx + (5 if bakery_x > bx else -5)
+			game.set("city_board_key", "%d:%d" % [int(world.get("world_seed")), int(game.get("day_number"))])
+			_wait_frames = 142
 		"street":
 			# Середина самого длинного ряда домов по одну сторону лагеря.
 			var lots: Array = world.get("city_lots")
