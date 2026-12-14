@@ -1426,6 +1426,7 @@ func _keep_global() -> Dictionary:
 		"guide_latch": Game.guide_latch, "help_hidden": Game.help_hidden,
 		# Задание дня (ADR-023, § 7) — у всей игры одно, а не у края: летит с героями.
 		"daily_key": Game.daily_key, "daily_have": Game.daily_have, "daily_done": Game.daily_done,
+		"kittens_saved": Game.kittens_saved,   # спасённые котята (ADR-027) — счёт всей игры
 		"tech": Tech.save_state(),
 		"biome": biome, "visited": visited.duplicate(), "home_seed": home_seed, "flights": flights,
 		"intro_done": intro_done,
@@ -1452,6 +1453,7 @@ func _restore_global(k: Dictionary) -> void:
 	Game.daily_key = String(k.get("daily_key", ""))
 	Game.daily_have = int(k.get("daily_have", 0))
 	Game.daily_done = bool(k.get("daily_done", false))
+	Game.kittens_saved = int(k.get("kittens_saved", 0))
 	Tech.load_state(k["tech"])
 	Game._apply_blueprint_flag()
 	biome = String(k["biome"])

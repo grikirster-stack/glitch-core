@@ -1097,6 +1097,13 @@ func world_card() -> Array:
 	var daily: String = DailyTask.line()
 	if daily != "":
 		out.append([daily, "ok" if DailyTask.done() else "gold"])
+	# Котёнок на крыше (ADR-027): пока малыш ждёт помощи — строка о нём, у каждого игрока.
+	var kitten: Kitten = Kitten.waiting()
+	if kitten != null:
+		out.append([kitten.card_line(), "gold"])
+	# Сколько котят снято с крыш: счёт ведёт тот, кто считает мир.
+	if Game.kittens_saved > 0 and Net.is_authority():
+		out.append([Tr.f("Котят спасено: {n}", {"n": Game.kittens_saved}), "ok"])
 	var keeper: Dictionary = WorldPack.keeper()
 	var post: KeeperPost = World.keeper_post() if not keeper.is_empty() else null
 	if post != null and not is_instance_valid(post):

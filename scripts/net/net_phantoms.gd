@@ -448,6 +448,8 @@ func on_mobs(d: Dictionary) -> void:
 				m = GiantCat.create(r["pos"], id)
 			elif int(r["kind"]) == CatMob.Kind.WORM:
 				m = GiantWorm.create(r["pos"], id)
+			elif int(r["kind"]) == CatMob.Kind.KITTEN:
+				m = Kitten.create(r["pos"], 0)   # чей он и что делает — в флагах строки (net_apply)
 			else:
 				m = NinjaCat.create(r["pos"], id)
 			m.net_puppet = true
@@ -462,7 +464,9 @@ func on_mobs(d: Dictionary) -> void:
 			continue
 		if is_instance_valid(mob_puppets[id]):
 			var gone: Node2D = mob_puppets[id]
-			CatMob.puff(gone.global_position)
+			# Спасённый котёнок убежал в дом: дымка, как у ниндзя, ему не нужна.
+			if not (gone is Kitten and (gone as Kitten).state == Kitten.St.HOME):
+				CatMob.puff(gone.global_position)
 			gone.queue_free()
 		mob_puppets.erase(id)
 	var seen_s: Dictionary = {}

@@ -8,6 +8,9 @@ extends SceneTree
 ## Ключи: --who=N — на чей дом залез котик (номер жителя, −1 — дом героя); --at — где он
 ## стоит: slope — на скате у конька, chimney — на трубе, wall — на верху стены под крышей,
 ## sill — на подоконнике; --biome=snow — другой край.
+## --kitten=sit — котёнок на крыше (docs/adr/0027-roof-kitten.md): малыш хозяина --who сидит
+## наверху и зовёт, котик стоит внизу у хозяина; --kitten=ride — котик на крыше, малыш уже у
+## него на спине.
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
 
@@ -50,12 +53,15 @@ func _run() -> void:
 	var who: int = 0
 	var at: String = "slope"
 	var biome: String = ""
+	var kitten_mode: String = ""
 	var out: String = OUT
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--who="):
 			who = int(a.substr(6))
 		elif a.begins_with("--at="):
 			at = a.substr(5)
+		elif a.begins_with("--kitten="):
+			kitten_mode = a.substr(9)
 		elif a.begins_with("--biome="):
 			biome = a.substr(8)
 		elif a.begins_with("--out="):
@@ -107,6 +113,21 @@ func _run() -> void:
 					top = sill[0].y
 					x = (sill[0].x + sill[1].x) * 0.5
 	player.global_position = Vector2(x, top - 11.1)
+	var kitten: Node2D = null
+	if kitten_mode != "":
+		kitten = game.call("spawn_kitten", who)
+		var owners: Array = world.get("village_npcs")
+		if kitten == null or who < 0 or who >= owners.size():
+			push_error("roof_shot: малыша у жителя %d нет — или на его дом с земли не залезть" % who)
+			quit(1)
+			return
+		if kitten_mode == "ride":
+			# Рядом с малышом на его скате: он сам прыгнет на спину.
+			var near_x: float = kitten.global_position.x + 7.0
+			var near_y: float = float(world.call("ledge_near", kitten.global_position.y + 4.5, near_x, 6.0, 24.0))
+			player.global_position = Vector2(near_x, near_y - 11.1)
+		else:
+			player.global_position = (owners[who] as Node2D).get("home") + Vector2(-34.0, 0.0)
 	player.set("vel", Vector2.ZERO)
 	player.set("on_ground", true)
 	player.set("on_slope", false)
@@ -130,6 +151,9 @@ func _run() -> void:
 	await _frames(30)
 	hud.call("clear_notes")   # лента закрыла бы облачко хозяйки
 	await _frames(20)
+	if kitten != null and is_instance_valid(kitten):
+		kitten.set("breath", 0.4)   # в кадре малыш мяукает: рот открыт, «мяу!» над головой
+		await _frames(2)
 	var img: Image = root.get_texture().get_image()
 	var path: String = ProjectSettings.globalize_path(out)
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())

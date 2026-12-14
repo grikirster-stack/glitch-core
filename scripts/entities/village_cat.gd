@@ -97,7 +97,37 @@ func _process(delta: float) -> void:
 		_marker_t = 0.25
 		var inv: Inventory = hero.inv if hero != null and is_instance_valid(hero) else null
 		marker = Village.marker(Game.village, index, inv)
+		_kitten_talk()
 	queue_redraw()
+
+
+## Малыш этого жителя сидит на крыше (Kitten, ADR-027) — хозяин просит героя помочь, когда
+## тот рядом; малыша принесли — благодарит. Слова — у каждого игрока свои: житель смотрит на
+## котёнка в своём мире, а не ждёт строки по сети.
+var _kitten_state: int = -1
+var _kitten_ask_t: float = -1.0e9
+## Просит помочь не чаще раза в столько секунд.
+const KITTEN_ASK_GAP: float = 25.0
+
+
+func _kitten_talk() -> void:
+	var k: Kitten = Kitten.of_owner(index)
+	if k == null:
+		_kitten_state = -1
+		return
+	var was: int = _kitten_state
+	_kitten_state = k.state
+	if k.state == Kitten.St.HOME:
+		if was != Kitten.St.HOME:
+			say(Tr.s(String(Village.KITTEN_THANKS.get(index, ""))))
+		return
+	# Просит, пока малыш сидит на крыше: с чужой спины и с дороги домой его снимать не надо.
+	if k.state != Kitten.St.STUCK or not near or _at_home_inside or say_t > 0.0:
+		return
+	if breath - _kitten_ask_t < KITTEN_ASK_GAP:
+		return
+	_kitten_ask_t = breath
+	say(Tr.s(String(Village.KITTEN_HELP.get(index, ""))))
 
 
 ## Этот житель ближе всех к точке p.

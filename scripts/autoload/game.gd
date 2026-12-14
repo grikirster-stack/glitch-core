@@ -168,6 +168,9 @@ func reset_run() -> void:
 	# Котики-мобы и червь — у каждого забега свои (новая игра не наследует обиды и отдых).
 	_ninja_night = -1
 	ninjas_freed = 0
+	kittens_saved = 0
+	kitten_key = ""
+	_kitten = null
 	workers_waiting = {}
 	farm = {}
 	farm_led = Farm.led_fresh()
@@ -265,6 +268,7 @@ func _process(delta: float) -> void:
 	_tick_cat(delta)
 	_tick_birds()
 	_tick_mobs()
+	_tick_kitten()
 	_tick_village_hint()
 	_tick_flora(delta)
 	# Хроника мира: кто пробыл в мире полминуты — гость этой смены.
@@ -2155,6 +2159,124 @@ func spawn_ninja_squad(seed: int = -1) -> Array:
 	return out
 
 
+# ------------------------------------------------- КОТЁНОК НА КРЫШЕ (ADR-027)
+## Сколько котят спасено в этой игре (летит с героями между краями) и какое событие уже
+## разыграно — «номер мира:смена»: малыш спасён или слез сам. В ту же смену он на крышу
+## второй раз не лезет.
+var kittens_saved: int = 0
+var kitten_key: String = ""
+## Сценарии: котята сидят дома, пока сценарий сам не разрешит.
+var kittens_in_scenario: bool = false
+var _kitten: Kitten = null
+const KITTEN_SALT: int = 0x4B495454   # «KITT»
+const KITTEN_COLOR: Color = Color(1.0, 0.86, 0.7)
+## Малыш сидит не ниже стольких px над землёй: подоконник — ещё не крыша.
+const KITTEN_ROOF: float = 40.0
+## На самом гребне крыши — флюгер: малыш сидит рядом, в стольких px от гребня по скату.
+const KITTEN_ASIDE: float = 9.0
+
+
+## Событие дня в Мурграде (ADR-027): днём, не каждую смену, малыш одного из жителей сидит на
+## крыше своего дома и боится слезть. Считает хост; в главе, в мастерской и в своём мире
+## сервера котят нет.
+func _tick_kitten() -> void:
+	if not Net.is_authority() or mission != null or creative or WorldPack.active():
+		return
+	if scenario_mode and not kittens_in_scenario:
+		return
+	if is_night() or day_number < Balance.KITTEN_FROM_DAY:
+		return
+	if _kitten != null and is_instance_valid(_kitten):
+		return
+	var key: String = kitten_event_key()
+	if kitten_key == key:
+		return
+	for owner in kitten_order(World.world_seed, day_number):
+		if spawn_kitten(int(owner)) != null:
+			return
+	kitten_key = key   # сегодня котята дома — или лезть им некуда
+
+
+## Чьи малыши в смену day мира seed могут оказаться на крыше — по порядку, кого пробовать
+## первым. Пусто — день без котят (шанс события — Balance.KITTEN_CHANCE).
+static func kitten_order(seed: int, day: int) -> Array:
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = (seed ^ KITTEN_SALT) + day * 6151
+	if r.randf() >= Balance.KITTEN_CHANCE:
+		return []
+	var owners: Array = Village.KITTENS.keys()
+	owners.sort()
+	var start: int = r.randi_range(0, owners.size() - 1)
+	var out: Array = []
+	for k in owners.size():
+		out.append(owners[(start + k) % owners.size()])
+	return out
+
+
+## Ключ события этой смены этого мира.
+func kitten_event_key() -> String:
+	return "%d:%d" % [int(World.world_seed), day_number]
+
+
+## Посадить малыша жителя owner на крышу его дома — туда, куда герой залезает с земли. null —
+## жителя или дома в этом мире нет либо на крышу с земли не залезть.
+func spawn_kitten(owner: int) -> Kitten:
+	if not Net.is_authority() or not Village.KITTENS.has(owner):
+		return null
+	var house: VillageHouse = World.house_of(owner)
+	if house == null or owner >= World.village_npcs.size() or World.village_npcs[owner] == null:
+		return null
+	var spot: Vector2 = house.climb_spot()
+	if not spot.is_finite() or spot.y > house.floor_left.y - KITTEN_ROOF:
+		return null
+	if _kitten != null and is_instance_valid(_kitten):
+		_kitten.queue_free()
+	var at: Vector2 = kitten_seat(spot) + Vector2(0.0, -Kitten.BODY.y * 0.5 - 0.01)
+	_kitten = Kitten.create(at, owner)
+	World.add_world_node(_kitten)
+	_kitten.global_position = at
+	return _kitten
+
+
+## Где малыш садится у места spot (самая высокая точка, куда залезает герой): на скате рядом
+## с гребнем — на гребне стоит флюгер. Уступ ровный или рядом сесть негде — на самом месте.
+func kitten_seat(spot: Vector2) -> Vector2:
+	for dx in [KITTEN_ASIDE, -KITTEN_ASIDE]:
+		var x: float = spot.x + float(dx)
+		var y: float = World.ledge_near(spot.y, x, Kitten.BODY.x * 0.5, KITTEN_ASIDE * 1.5)
+		if y != INF and y > spot.y + 0.5 and VillageHouse.hop_clear(x, y, y):
+			return Vector2(x, y)
+	return spot
+
+
+## Герой подошёл к Мурграду и слышит малыша: говорим, кто зовёт на помощь.
+func kitten_heard(k: Kitten, hero: Node2D) -> void:
+	if hero != null and is_instance_valid(hero) and hero.has_method("tell"):
+		hero.tell(Tr.f("Мяу-мяу! {kitten} залез на крышу и боится слезть. {owner} зовёт на помощь!",
+				{"kitten": k.pet_name(), "owner": k.owner_name()}), KITTEN_COLOR)
+
+
+## Малыш прыгнул герою на спину: говорим, куда его нести.
+func kitten_picked(k: Kitten, hero: Node2D) -> void:
+	if hero != null and is_instance_valid(hero) and hero.has_method("tell"):
+		hero.tell(Tr.f("{kitten} прыгнул к тебе на спину! Отнеси его домой: {owner} ждёт внизу.",
+				{"kitten": k.pet_name(), "owner": k.owner_name()}), KITTEN_COLOR)
+
+
+## Малыша донесли до хозяина: счёт и слово герою. Наград нет — ни рыбок, ни вещей. «Спасибо»
+## хозяин говорит сам (VillageCat), у каждого игрока — свой.
+func kitten_saved(k: Kitten, hero: Node2D) -> void:
+	kittens_saved += 1
+	kitten_key = kitten_event_key()
+	if hero != null and is_instance_valid(hero) and hero.has_method("tell"):
+		hero.tell(Tr.f("{kitten} дома! Котят спасено: {n}.", {"kitten": k.pet_name(), "n": kittens_saved}), KITTEN_COLOR)
+
+
+## Малыш слез сам (пришла ночь): событие этой смены разыграно. Упрёков нет.
+func kitten_gone(_k: Kitten) -> void:
+	kitten_key = kitten_event_key()
+
+
 ## Большой Мур: один на мир, живёт на лугу у Мурграда. Пропал (новый мир, сценарий
 ## пересобрал сцену) — появляется снова у дома.
 func _tick_giant() -> void:
@@ -2653,6 +2775,7 @@ const SAVE_FIELDS: Array[String] = [
 	"light_blooms",                      # цветок света: сколько раскрылось (docs/light-flower.md)
 	"handmade",                          # мир нарисован в мастерской (ADR-023): номер его не повторит
 	"daily_key", "daily_have", "daily_done",   # задание дня (ADR-023, § 7)
+	"kittens_saved", "kitten_key",       # котёнок на крыше (ADR-027)
 ]
 
 
@@ -2700,6 +2823,9 @@ func load_state(d: Dictionary) -> void:
 	daily_key = String(d.get("daily_key", ""))
 	daily_have = maxi(0, int(d.get("daily_have", 0)))
 	daily_done = bool(d.get("daily_done", false))
+	# Файл до котят на крышах: никого ещё не спасали, событие этой смены не разыграно.
+	kittens_saved = maxi(0, int(d.get("kittens_saved", 0)))
+	kitten_key = String(d.get("kitten_key", ""))
 	rest_used = maxf(0.0, float(d.get("rest_used", 0.0)))
 	# Мастерская: только одиночная игра. Файл мастерской, поднятый сервером, — обычная игра.
 	creative = bool(d.get("creative", false)) and not Net.is_online()
