@@ -20,7 +20,7 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 109
+const SCHEMA_PROTO: int = 110
 const SCHEMA_HASH: String = "01cea633eca3ada9fcb305413f32c9a6"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
@@ -360,7 +360,7 @@ func _codec() -> bool:
 
 	# Свой герой
 	# Подарки рассвета (Perks): три подарка из восьми и «подарок ждёт» — в двух байтах (PROTO
-	# 109: восьмому подарку, «Огнеупорным усам», в прежнем одном байте не хватило места).
+	# 110: восьмому подарку, «Огнеупорным усам», в прежнем одном байте не хватило места).
 	var gifts: int = Perks.pack((1 << Perks.index_of(Perks.SPRING)) | (1 << Perks.index_of(Perks.LIVES))
 			| (1 << Perks.index_of(Perks.FIREPROOF)), true)
 	var own: Dictionary = {"hp": 0.0, "flags": NetCodec.OF_STUN | NetCodec.OF_SLEEP, "gifts": gifts,

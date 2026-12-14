@@ -16,6 +16,18 @@ const AWAY_MAX_DAYS: int = 12
 ## стольких настоящих дней — его хозяйство становится общим (NetLapse). Сто дней — дольше
 ## летних каникул: уехавший на лето находит всё на месте.
 const FARM_LAPSE_DAYS: int = 100
+## Зов закрытой игры (CallPlan; ADR-018, § 2.2). Тихие часы зашиты в игру: в будни зовём только
+## с CALL_WEEKDAY_FROM, в выходные — с CALL_WEEKEND_FROM, и всегда не позже CALL_UNTIL (минуты
+## от полуночи по часам телефона): школа и вечер — не наше время. Не раньше чем через
+## CALL_GAP_HOURS после выхода: звать сразу — значит дёргать. За один уход — не больше
+## CALL_ROW_MAX уведомлений: три без входа в игру — и тишина, пока игрок не зайдёт сам.
+## CALL_TOLD_MAX — о скольких делах игра помнит «уже звали».
+const CALL_WEEKDAY_FROM: int = 15 * 60
+const CALL_WEEKEND_FROM: int = 10 * 60
+const CALL_UNTIL: int = 19 * 60 + 30
+const CALL_GAP_HOURS: int = 8
+const CALL_ROW_MAX: int = 3
+const CALL_TOLD_MAX: int = 64
 const NIGHT_START: float = 0.66        ## доля цикла, с которой начинается ночь
 const NIGHT_END: float = 0.04          ## доля цикла, на которой ночь кончается (рассвет)
 const DUSK_START: float = 0.60         ## сумерки: телеграф ночи, вентиляции «гудят»
@@ -88,6 +100,9 @@ const CLOCKWORK_LEASH: int = 12
 ## «Вниз»: с уступа котик спрыгивает не глубже стольких клеток; «вверх» — на ступеньку в один блок.
 const CLOCKWORK_CARRY: int = 4
 const CLOCKWORK_DROP: int = 3
+## «Покрась»: столько покрашенных клеток помнит один пульт; красит дальше — стирается самая
+## старая. Коридор во весь поводок — 25 клеток, запас — на второй этаж и узор.
+const CLOCKWORK_PAINT: int = 64
 ## Раздатчик: не чаще раза в столько с; предмет вылетает вперёд с такой скоростью, px/с.
 const DISPENSER_COOLDOWN: float = 0.3
 const DISPENSER_TOSS: float = 90.0

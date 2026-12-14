@@ -13,8 +13,9 @@ const STEP: int = ClockworkConsole.Cmd.STEP
 const TURN: int = ClockworkConsole.Cmd.TURN
 const END: int = ClockworkConsole.Cmd.END
 const NONE: int = ClockworkConsole.Why.NONE
-## Команда, которой у котика нет.
-const ALIEN: int = 15
+## Клетка без команды: младшие четыре бита — ноль. Чужих номеров команд после этапа 3 нет:
+## заняты все пятнадцать.
+const ALIEN: int = 16
 ## Ленты для проверки сборки: подряд, блоки, блок в блоке, «если — иначе», полная лента.
 const TAPES: Array = ["шаг шаг кругом", "повтори 3 шаг конец", "повтори 9 повтори 2 шаг конец кругом конец",
 		"если кругом иначе шаг конец", "пока шаг конец кругом пока шаг конец кругом",
@@ -59,7 +60,7 @@ func _data() -> void:
 			{"by": "Кира"}, "шаг", {"tape": [STEP, "шаг"]}, {"tape": _many(STEP, Balance.CLOCKWORK_TAPE + 1)}]:
 		if not ClockworkCards.clean(v).is_empty():
 			bad.append(str(v).substr(0, 40))
-	ok("не карта: пустая лента, чужая команда, блок без «конец», лишний «конец», длиннее %d клеток, мусор" % Balance.CLOCKWORK_TAPE,
+	ok("не карта: пустая лента, чужое слово, клетка без команды, блок без «конец», лишний «конец», длиннее %d клеток, мусор" % Balance.CLOCKWORK_TAPE,
 			bad.is_empty(), "; ".join(bad))
 	var full: Dictionary = ClockworkCards.clean({"tape": _many(STEP, Balance.CLOCKWORK_TAPE)})
 	ok("полная лента — карта; длинные автор и название обрезаны", (full.get("tape", []) as Array).size() == Balance.CLOCKWORK_TAPE
@@ -94,11 +95,11 @@ func _code() -> void:
 			"самый длинный код — %d знаков" % worst)
 	var said: Array = []
 	for pair in [["привет", "это не код карты"], [ClockworkCards.PREFIX, "код оборван"], [ClockworkCards.PREFIX + "A", "код оборван"],
-			[ClockworkCards.PREFIX + "Dw8P", "котик не поймёт"], [ClockworkCards.PREFIX + "CAE", "котик не поймёт"]]:
+			[ClockworkCards.PREFIX + "EBAQ", "котик не поймёт"], [ClockworkCards.PREFIX + "CAE", "котик не поймёт"]]:
 		var got: Dictionary = ClockworkCards.decode(String(pair[0]))
 		if not got.is_empty() or not ClockworkCards.last_error.contains(String(pair[1])):
 			said.append("«%s» → %s, «%s»" % [pair[0], str(got), ClockworkCards.last_error])
-	ok("не код: чужой текст, обрывок, лента с чужой командой и с блоком без «конец» — словами почему", said.is_empty(),
+	ok("не код: чужой текст, обрывок, лента с клеткой без команды и с блоком без «конец» — словами почему", said.is_empty(),
 			"; ".join(said))
 	ok("негодная карта кода не даёт", ClockworkCards.encode({"tape": [ALIEN]}) == "" and ClockworkCards.encode({}) == "")
 	ok("число в байте клетки держится только у «повтори»: у остальных команд оно срезается",

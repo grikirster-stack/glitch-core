@@ -27,14 +27,26 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##
 ## Этап 5, перфокарты: клиент записывает ленту на карту и отправляет её «в мир» — у хоста она с
 ## ником клиента; карта хоста доезжает до клиента, он ставит её в пульт кнопкой «на ленту».
+##
+## Этап 3, дела: пятый пульт — на нижнем этаже правее, вплотную к нему сундук с камнем. Клиент
+## набирает в окне «покрась, поставь» и жмёт «пуск»: красит и ставит котик у хоста, клиент видит
+## краску под котиком (она едет в хвосте net_state) и блок, вставший перед ним. Второй пуск —
+## отказ «клетка занята»; лента «копай» возвращает блок в сундук у пульта; «на место» стирает
+## краску у обоих.
 
 const STEP: int = ClockworkConsole.Cmd.STEP
 const REPEAT: int = ClockworkConsole.Cmd.REPEAT
 const WHILE: int = ClockworkConsole.Cmd.WHILE
 const ELSE: int = ClockworkConsole.Cmd.ELSE
+const PAINT: int = ClockworkConsole.Cmd.PAINT
+const PLACE: int = ClockworkConsole.Cmd.PLACE
+const DIG: int = ClockworkConsole.Cmd.DIG
 ## Барьеры клиента после «built» — по порядку: клиент без пульта проходит их все.
 const STAGES: Array = ["taped", "ran", "refused", "homed", "wired", "beamed", "hands", "carried", "sample", "wanted",
-		"sampled", "loops", "looped", "repeated", "whiled", "cards", "carded", "loaded", "done"]
+		"sampled", "loops", "looped", "repeated", "whiled", "cards", "carded", "loaded", "deeds", "placed", "busy", "dug",
+		"wiped", "done"]
+## Барьеры этапа «дела» и конец: их проходит клиент, до которого не доехал пятый пульт.
+const DEED_STAGES: Array = ["placed", "busy", "dug", "wiped", "done"]
 
 var _o: Vector2i = Vector2i.ZERO
 
@@ -186,8 +198,54 @@ func run_host() -> void:
 	ok("хост: клиент поставил карту хоста в пульт кнопкой «на ленту»", await wait_until(func() -> bool:
 		return lm != null and lm.tape_text() == "повтори 2, кругом, конец", 8.0), lm.tape_text() if lm != null else "-")
 	await barrier("loaded")
+	# Этап 3, дела: пятый пульт — на нижнем этаже ещё правее, за стеной четвёртого; вплотную к
+	# нему, с той стороны, где котика нет, — сундук с тремя камнями. Клиент стоит за сундуком:
+	# клетка перед котиком свободна. Ниже этажей не строим: под ними островок звездочёта.
+	var dc: Vector2i = _o + Vector2i(20, 4)
+	for x in range(_o.x + 17, _o.x + 28):
+		for y in range(_o.y + 2, _o.y + 5):
+			World.set_tile(x, y, IDs.T.AIR)
+		World.set_tile(x, _o.y + 5, IDs.T.STONE)
+	MachineBase.place_machine("Clockwork", dc)
+	MachineBase.place_machine("Chest", dc + Vector2i(-1, 0))
+	var dm: ClockworkConsole = World.machines.get(dc) as ClockworkConsole
+	var dbox: Chest = World.machines.get(dc + Vector2i(-1, 0)) as Chest
+	if dbox != null:
+		Workplace.stow(dbox, IDs.I.STONE, 3)
+	var front: Vector2i = dc + Vector2i(2, 0)
+	ok("клиент у пятого пульта", await teleport_proxy(p0, World.cell_to_world(dc + Vector2i(-2, 0)) + Vector2(0.0, -3.0)))
+	share_put("clockwork_deeds", [dc.x, dc.y])
+	await wait(0.5)
+	await barrier("deeds")
+	ok("хост: лента клиента «покрась, поставь» выполнена — пол под котиком покрашен, блок из сундука у пульта встал перед котиком",
+			await wait_until(func() -> bool:
+				return (dm != null and dm.state == ClockworkConsole.St.DONE and dm.paint == [Vector2i(1, 0)]
+						and World.get_tile_v(front) == IDs.T.STONE), 10.0)
+			and dbox != null and Stall.chest_count(dbox, IDs.I.STONE) == 2,
+			"лента «%s», состояние %d, причина %d, краска %s, тайл %d, камня в сундуке %d" % [dm.tape_text() if dm != null else "-",
+			dm.state if dm != null else -1, dm.why if dm != null else -1, str(dm.paint) if dm != null else "-",
+			World.get_tile_v(front), Stall.chest_count(dbox, IDs.I.STONE) if dbox != null else -1])
+	await barrier("placed")
+	ok("хост: второй пуск клиента — клетка занята: котик встал на «поставь», второй камень из сундука не взят",
+			await wait_until(func() -> bool:
+				return (dm != null and dm.state == ClockworkConsole.St.FAIL and dm.why == ClockworkConsole.Why.BUSY
+						and dm.cur == 1), 8.0)
+			and dbox != null and Stall.chest_count(dbox, IDs.I.STONE) == 2 and dm.paint.size() == 1,
+			"состояние %d, причина %d, клетка ленты %d, камня в сундуке %d" % [dm.state if dm != null else -1,
+			dm.why if dm != null else -1, dm.cur if dm != null else -1, Stall.chest_count(dbox, IDs.I.STONE) if dbox != null else -1])
+	await barrier("busy")
+	ok("хост: лента клиента «копай» — блок перед котиком выкопан и вернулся в сундук у пульта", await wait_until(func() -> bool:
+		return (dm != null and dm.state == ClockworkConsole.St.DONE and World.get_tile_v(front) == IDs.T.AIR
+				and dbox != null and Stall.chest_count(dbox, IDs.I.STONE) == 3), 8.0),
+			"лента «%s», состояние %d, причина %d, тайл %d, камня в сундуке %d" % [dm.tape_text() if dm != null else "-",
+			dm.state if dm != null else -1, dm.why if dm != null else -1, World.get_tile_v(front),
+			Stall.chest_count(dbox, IDs.I.STONE) if dbox != null else -1])
+	await barrier("dug")
+	ok("хост: «на место» клиента — котик у пульта, краска стёрта", await wait_until(func() -> bool:
+		return dm != null and dm.at_home and dm.paint.is_empty(), 6.0), str(dm.paint) if dm != null else "-")
+	await barrier("wiped")
 	await barrier("done")
-	share_clear(["clockwork", "clockwork_beam", "clockwork_hands", "clockwork_sample", "clockwork_loops"])
+	share_clear(["clockwork", "clockwork_beam", "clockwork_hands", "clockwork_sample", "clockwork_loops", "clockwork_deeds"])
 	finish()
 
 
@@ -337,7 +395,7 @@ func run_client(_i: int) -> void:
 	else:
 		ok("c0: хост передал клетку четвёртого пульта", false, str(ls))
 	if lm == null:
-		for name in ["looped", "repeated", "whiled", "cards", "carded", "loaded", "done"]:
+		for name in ["looped", "repeated", "whiled", "cards", "carded", "loaded", "deeds"] + DEED_STAGES:
 			await barrier(name)
 		finish()
 		return
@@ -396,6 +454,60 @@ func run_client(_i: int) -> void:
 		return lm.tape_text() == "повтори 2, кругом, конец", 8.0) and not w3.carding, lm.tape_text())
 	ClockworkCards.save_mine([])
 	await barrier("loaded")
+	# Этап 3, дела: пятый пульт с сундуком камня вплотную.
+	await barrier("deeds")
+	var ds = share_get("clockwork_deeds")
+	var dm: ClockworkConsole = null
+	if ds is Array and (ds as Array).size() >= 2:
+		var dc: Vector2i = Vector2i(int(ds[0]), int(ds[1]))
+		ok("c0: пятый пульт и сундук вплотную к нему пришли", await wait_until(func() -> bool:
+			return World.machines.get(dc) is ClockworkConsole and World.machines.get(dc + Vector2i(-1, 0)) is Chest, 5.0))
+		dm = World.machines.get(dc) as ClockworkConsole
+	else:
+		ok("c0: хост передал клетку пятого пульта", false, str(ds))
+	if dm == null:
+		for name in DEED_STAGES:
+			await barrier(name)
+		finish()
+		return
+	var front: Vector2i = dm.cell + Vector2i(2, 0)
+	ok("c0: клиент сам видит сундук у пульта и пустую клетку перед котиком", dm.supply() == World.machines.get(dm.cell + Vector2i(-1, 0))
+			and dm.front_cell() == front and World.get_tile_v(front) == IDs.T.AIR and dm.paint.is_empty(),
+			"клетка перед котиком %s, тайл %d" % [dm.front_cell(), World.get_tile_v(front)])
+	UI.open_clockwork(dm)
+	var w4: ClockworkPanel = UI.clockwork
+	w4.press("cmd:%d" % PAINT)
+	w4.press("cmd:%d" % PLACE)
+	ok("c0: новые команды окна встали на ленту хоста: «покрась, поставь»", await wait_until(func() -> bool:
+		return dm.tape_text() == "покрась, поставь", 5.0) and w4.visible and w4.caret == 2,
+			"«%s», курсор %d" % [dm.tape_text(), w4.caret])
+	w4.press("run")
+	ok("c0: красил и ставил котик у хоста — клиент видит краску под котиком и блок, вставший перед ним", await wait_until(func() -> bool:
+		return (dm.state == ClockworkConsole.St.DONE and dm.paint == [Vector2i(1, 0)]
+				and World.get_tile_v(front) == IDs.T.STONE), 10.0),
+			"состояние %d, причина %d, краска %s, тайл %d" % [dm.state, dm.why, str(dm.paint), World.get_tile_v(front)])
+	ok("c0: краска — в цвет пульта, клетка покрашена и у клиента", dm.painted(dm.cell + Vector2i(1, 0))
+			and not dm.painted(front) and ClockworkConsole.PAINT_COLORS.has(dm.paint_color()), str(dm.paint_color()))
+	await barrier("placed")
+	dm.command(player, ClockworkConsole.ACT_RUN, 0)
+	ok("c0: второй пуск — отказ «клетка занята» виден клиенту: причина, клетка ленты и слова", await wait_until(func() -> bool:
+		return dm.state == ClockworkConsole.St.FAIL and dm.why == ClockworkConsole.Why.BUSY and dm.cur == 1, 8.0)
+			and dm.refusal_text() == "Не могу: клетка занята" and dm.logic_hint().contains("не могу — клетка занята"),
+			"состояние %d, причина %d, клетка ленты %d, «%s»" % [dm.state, dm.why, dm.cur, dm.logic_hint()])
+	await barrier("busy")
+	dm.command(player, ClockworkConsole.ACT_CLEAR, 0)
+	dm.command(player, ClockworkConsole.ACT_INSERT, ClockworkConsole.insert_arg(0, DIG))
+	dm.command(player, ClockworkConsole.ACT_RUN, 0)
+	ok("c0: лента «копай» — блок перед котиком пропал и у клиента; краску правка ленты не стирает", await wait_until(func() -> bool:
+		return (dm.tape_text() == "копай" and dm.state == ClockworkConsole.St.DONE
+				and World.get_tile_v(front) == IDs.T.AIR), 8.0) and dm.paint.size() == 1,
+			"лента «%s», состояние %d, причина %d, тайл %d, краска %s" % [dm.tape_text(), dm.state, dm.why,
+			World.get_tile_v(front), str(dm.paint)])
+	await barrier("dug")
+	dm.command(player, ClockworkConsole.ACT_HOME, 0)
+	ok("c0: «на место» — котик у пульта, краска стёрта и у клиента", await wait_until(func() -> bool:
+		return dm.at_home and dm.paint.is_empty(), 6.0), str(dm.paint))
+	await barrier("wiped")
 	await barrier("done")
 	finish()
 
