@@ -89,8 +89,20 @@ msgid "Черепица"
 msgstr "Roof Tiles"
 
 #: scripts/autoload/game.gd
+msgid "{kitten} дома! Котят спасено: {n}."
+msgstr "{kitten} is home! Kittens rescued: {n}."
+
+#: scripts/autoload/game.gd
+msgid "{kitten} прыгнул к тебе на спину! Отнеси его домой: {owner} ждёт внизу."
+msgstr "{kitten} jumped on your back! Take him home: {owner} is waiting down below."
+
+#: scripts/autoload/game.gd
 msgid "За смену: %s."
 msgstr "This shift: %s."
+
+#: scripts/autoload/game.gd
+msgid "Мяу-мяу! {kitten} залез на крышу и боится слезть. {owner} зовёт на помощь!"
+msgstr "Meow-meow! {kitten} climbed up on a roof and is too scared to come down. {owner} is calling for help!"
 
 #: scripts/autoload/game.gd
 msgid "Прилетели ночные птицы. Сбей одну — упадёт перо, а то и элитры!"
@@ -598,6 +610,7 @@ msgid "Мох"
 msgstr "Moss"
 
 #: scripts/core/avatar.gd
+#: scripts/world/village.gd
 msgid "Мятка"
 msgstr "Minty"
 
@@ -654,6 +667,7 @@ msgid "Розочка"
 msgstr "Rosie"
 
 #: scripts/core/avatar.gd
+#: scripts/world/village.gd
 msgid "Рыжик"
 msgstr "Ginger"
 
@@ -1859,6 +1873,22 @@ msgstr "ask the teller about your fish"
 msgid "что-то блестит… поискать"
 msgstr "something shiny… take a look"
 
+#: scripts/entities/kitten.gd
+msgid "{kitten} сидит на крыше — {owner} просит его снять"
+msgstr "{kitten} is stuck on the roof — {owner} asks you to get him down"
+
+#: scripts/entities/kitten.gd
+msgid "{kitten} хочет домой — {owner} ждёт его у своего дома"
+msgstr "{kitten} wants to go home — {owner} is waiting by the house"
+
+#: scripts/entities/kitten.gd
+msgid "Котёнок"
+msgstr "Kitten"
+
+#: scripts/entities/kitten.gd
+msgid "мяу!"
+msgstr "meow!"
+
 #: scripts/entities/phantom.gd
 msgid "Звёздочка ниндзя рассеяла тень!"
 msgstr "A ninja star made the shadow vanish!"
@@ -2641,6 +2671,10 @@ msgstr "Not grown yet — and which beam grows them:"
 #: scripts/ui/journal_panel.gd
 msgid "Ещё не летал — и где эти птицы водятся:"
 msgstr "Not flown yet — and where these birds live:"
+
+#: scripts/ui/journal_panel.gd
+msgid "Котят спасено: {n}"
+msgstr "Kittens rescued: {n}"
 
 #: scripts/ui/journal_panel.gd
 msgid "Номер мира: %d. Назови его другу — у него будет такой же мир."
@@ -3990,6 +4024,10 @@ msgid "Эту постройку редактор не стирает: тайн�
 msgstr "The editor does not erase this: a cache or a post is part of the world."
 
 #: scripts/world/village.gd
+msgid "Бабушка Мурлыка"
+msgstr "Granny Purr"
+
+#: scripts/world/village.gd
 msgid "Бип! Купол скользкий — я проверял."
 msgstr "Beep! The dome is slippery — I checked."
 
@@ -3998,8 +4036,28 @@ msgid "Бип-мяу! Оттуда видно мою звезду?"
 msgstr "Beep-meow! Can you see my star from up there?"
 
 #: scripts/world/village.gd
+msgid "Вот он, Гвоздик! Спасибо. Крепкие у тебя лапы!"
+msgstr "There he is, Rivet! Thanks. You've got strong paws!"
+
+#: scripts/world/village.gd
+msgid "Гвоздик"
+msgstr "Rivet"
+
+#: scripts/world/village.gd
+msgid "Клац! Гвоздик опять на крыше — и ни туда ни сюда. Снимешь его?"
+msgstr "Clang! Rivet is up on the roof again and can't get down. Will you fetch him?"
+
+#: scripts/world/village.gd
 msgid "Крыша крепкая: гвозди ковал сам."
 msgstr "The roof is sturdy: I forged the nails myself."
+
+#: scripts/world/village.gd
+msgid "Лютик"
+msgstr "Buttercup"
+
+#: scripts/world/village.gd
+msgid "Лютик! Спасибо тебе. Больше за бабочками — ни-ни."
+msgstr "Buttercup! Thank you. No more chasing butterflies!"
 
 #: scripts/world/village.gd
 msgid "Мур! С крыши звёзды ближе."
@@ -4010,12 +4068,28 @@ msgid "Мятка дарит росток света! Посади его и п�
 msgstr "Minty gives you a light sprout! Plant it and shine a beam on it: the flower will be the color of the beam."
 
 #: scripts/world/village.gd
+msgid "Мяу! Лютик полез за бабочкой и сидит на крыше. Помоги ему слезть!"
+msgstr "Meow! Buttercup chased a butterfly and now he's stuck on the roof. Help him get down!"
+
+#: scripts/world/village.gd
 msgid "Мяу! Только цветы под окном не помни."
 msgstr "Meow! Just don't crush the flowers under the window."
 
 #: scripts/world/village.gd
+msgid "Ох, внучек! Пушок залез на крышу и боится слезть. Сними его, а?"
+msgstr "Oh, dearie! Fluffy climbed up on the roof and is too scared to come down. Will you get him?"
+
+#: scripts/world/village.gd
 msgid "Ох, внучек, осторожнее там, на крыше!"
 msgstr "Oh, dearie, do be careful up there on the roof!"
+
+#: scripts/world/village.gd
+msgid "Пушок"
+msgstr "Fluffy"
+
+#: scripts/world/village.gd
+msgid "Пушок дома! Спасибо, внучек, ты настоящий верхолаз."
+msgstr "Fluffy is home! Thank you, dearie, you're a real little climber."
 
 #: scripts/world/village.gd
 msgid "С крыши мой сад как на ладони, правда?"

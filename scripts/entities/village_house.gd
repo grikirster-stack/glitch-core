@@ -1279,6 +1279,88 @@ func tower_ledge() -> Vector3:
 	return Vector3(INF, 0.0, 0.0)
 
 
+## Прыжок котика с места с подтягиванием достаёт уступ на столько px выше ступней: прыжок —
+## 49 px, подтягивание — 6 (World.LEDGE_MANTLE), полпикселя — запас.
+const CLIMB_HOP: float = 54.5
+## Тело котика, px (Player.SIZE; класс героя здесь не называем — цикл зависимостей).
+const CLIMB_BODY: Vector2 = Vector2(12.0, 22.0)
+
+
+## Котик в столбце x перебирается между опорой и уступом над ней (мировые y, выше — меньше):
+## от макушки котика на верхнем до его ступней на нижнем нет твёрдых клеток мира. Прыжку
+## ничто не мешает, и встать наверху есть куда. Фонарь под карнизом или стена, которую
+## поставил игрок, — мешают.
+static func hop_clear(x: float, lower: float, upper: float) -> bool:
+	var top: float = upper - CLIMB_BODY.y
+	return not World.rect_solid_hero(Rect2(x - CLIMB_BODY.x * 0.5, top, CLIMB_BODY.x, maxf(lower - 0.5 - top, 1.0)))
+
+
+## Самое высокое место дома, куда котик залезает с земли прыжками с «вверх» с места и шагом
+## по уступам (шаг вбок в прыжке в расчёт не идёт): точка на уступе в мировых px. Vector2.INF
+## — на этот дом с земли не залезть (круглые окна без подоконников, нора). Труба не в счёт:
+## на неё прыгают отдельно. Считается по миру, какой он сейчас: клетки, что мешают прыжку
+## (hop_clear), в расчёт идут. Сюда забирается котёнок (Kitten, ADR-027).
+func climb_spot() -> Vector2:
+	var lines: Array = ledges()
+	if lines.is_empty():
+		return Vector2.INF
+	var half: float = CLIMB_BODY.x * 0.5
+	var ground: float = floor_left.y
+	var x0: float = floorf(_ledge_span.x) - 8.0
+	var cols: int = int(ceilf(_ledge_span.y) - x0) + 9
+	# Высоты уступов по столбцам (шаг 1 px): INF — котик над уступом не стоит.
+	var ys: Array = []
+	for l in lines:
+		var column: PackedFloat32Array = PackedFloat32Array()
+		column.resize(cols)
+		for n in cols:
+			column[n] = World.ledge_y(l, x0 + float(n), half)
+		ys.append(column)
+	# С опоры (−1 — земля) достаём уступы не выше прыжка; с каждого нового — дальше. Уступ
+	# ниже опоры тоже достижим: на него спрыгивают.
+	var got: Dictionary = {}
+	var queue: Array = [-1]
+	while not queue.is_empty():
+		var i: int = queue.pop_back()
+		var n0: int = 0
+		var n1: int = cols - 1
+		if i >= 0:
+			var base: PackedVector2Array = lines[i]
+			n0 = clampi(int(floorf(base[0].x - x0)) - 8, 0, cols - 1)
+			n1 = clampi(int(ceilf(base[base.size() - 1].x - x0)) + 8, 0, cols - 1)
+		for n in range(n0, n1 + 1):
+			var from: float = ground if i < 0 else float(ys[i][n])
+			if from == INF:
+				continue
+			for j in lines.size():
+				if got.has(j):
+					continue
+				var to: float = float(ys[j][n])
+				if to == INF or to < from - CLIMB_HOP:
+					continue
+				if hop_clear(x0 + float(n), maxf(from, to), minf(from, to)):
+					got[j] = true
+					queue.append(j)
+	var cap: float = chimney_top()
+	var spot: Vector2 = Vector2.INF
+	for j in lines.size():
+		if not got.has(j):
+			continue
+		var line: PackedVector2Array = lines[j]
+		var flat: bool = not World.ledge_sloped(line)
+		if flat and absf(line[0].y - cap) < 0.01:
+			continue   # труба
+		var top: Vector2 = (line[0] + line[line.size() - 1]) * 0.5
+		if not flat:
+			for pt in line:
+				if pt.y < top.y:
+					top = pt
+		# На самом месте свободно: котик встаёт там в полный рост.
+		if top.y < spot.y and hop_clear(top.x, top.y, top.y):
+			spot = top
+	return spot
+
+
 ## Шапка трубы — самое высокое место дома: мировой y её уступа; INF — трубы нет.
 func chimney_top() -> float:
 	if chimney.is_empty() or String(s()["arch"]) == "burrow":
