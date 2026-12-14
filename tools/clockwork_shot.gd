@@ -12,6 +12,8 @@ extends SceneTree
 ##     «повтори», курсор, палитра команд и блоков, пуск, кнопка «берёт» с образцом;
 ##   * docs/img/shots/clockwork_pick.png — выбор образца груза поверх окна: «любое» и вещи из
 ##     рюкзака героя.
+##   * docs/img/shots/clockwork_tasks.png — задачки: журнал на «Находках», карточка пульта —
+##     три задачки решены, у остальных — что попробовать;
 ##   * docs/img/shots/clockwork_deeds.png — дела: котик ставит забор блоками из сундука у пульта
 ##     (перелезает третий столб), второй докрасил коридор до стены, третий копает тоннель в
 ##     стене. Ленты идут по-настоящему: кадр снят, когда у каждого выполнено нужное число команд.
@@ -37,6 +39,7 @@ const OUT_PICK: String = "res://docs/img/shots/clockwork_pick.png"
 const OUT_LOOPS: String = "res://docs/img/shots/clockwork_loops.png"
 const OUT_CARDS: String = "res://docs/img/shots/clockwork_cards.png"
 const OUT_DEEDS: String = "res://docs/img/shots/clockwork_deeds.png"
+const OUT_TASKS: String = "res://docs/img/shots/clockwork_tasks.png"
 ## Кадр дел: три дорожки, как в первом кадре; ждать его не дольше стольких кадров.
 const DEEDS_ZOOM: float = 3.4
 const DEEDS_FRAMES: int = 900
@@ -156,6 +159,7 @@ func _run() -> void:
 	# Окно пульта: лента курьера с двумя блоками «повтори», курсор сразу за первым.
 	var e2: int = FAILED
 	var e4: int = FAILED
+	var e7: int = OK
 	if ui != null and player != null and long != null:
 		long.call("set_tape", "возьми повтори 4 шаг конец положи кругом повтори 4 шаг конец кругом")
 		long.set("want_id", IDs.I.COAL)
@@ -181,7 +185,39 @@ func _run() -> void:
 			await _frames(20)
 			var tall: bool = root.size.y > root.size.x
 			print("clockwork_shot: %s (%d)" % ["стоя" if tall else "лёжа", _save(OUT_PHONE % ("tall" if tall else "wide"))])
-	quit(0 if e1 == OK and e2 == OK and e3 == OK and e4 == OK and e5 == OK and e6 == OK else 1)
+		else:
+			e7 = await _tasks_page(ui, player)
+			print("clockwork_shot: %s (%d)" % [OUT_TASKS, e7])
+	quit(0 if e1 == OK and e2 == OK and e3 == OK and e4 == OK and e5 == OK and e6 == OK and e7 == OK else 1)
+
+
+## Задачки: журнал на «Находках», карточка пульта долистана до задачек; три задачки решены.
+## Профиль прогона — тестовый, счёт задачек в нём включаем сами (ClockworkTasks.in_scenario).
+func _tasks_page(ui: Node, player: Node2D) -> int:
+	var journal: Node = ui.get("journal")
+	var tasks: GDScript = load("res://scripts/core/clockwork_tasks.gd")
+	if journal == null or player == null or tasks == null:
+		return FAILED
+	ui.get("clockwork").call("close")
+	tasks.set("in_scenario", true)
+	for key in ["first", "there_back", "repeat"]:
+		tasks.call("note", key)
+	player.get("inv").call("mark_seen", IDs.I.CLOCKWORK)
+	journal.call("open")
+	journal.call("show_page", "finds", IDs.I.CLOCKWORK)
+	# Карточка помнит, чью прокрутку держит (первый расчёт сбрасывает её в начало), а строки
+	# листаются без имени предмета: строка i карточки — это строка i - 1 прокрутки.
+	journal.call("find_card", IDs.I.CLOCKWORK)
+	var lines: Array = journal.call("find_lines", IDs.I.CLOCKWORK)
+	for i in lines.size():
+		if String(lines[i][0]).begins_with("ЗАДАЧКИ"):
+			journal.set("finds_card_scroll", i - 1)
+	journal.call("queue_redraw")
+	await _frames(20)
+	var err: int = _save(OUT_TASKS)
+	journal.call("close")
+	tasks.set("in_scenario", false)
+	return err
 
 
 ## Перфокарты: пульт с лентой, окно, в нём — список карт этого мира (карты хозяина мира из

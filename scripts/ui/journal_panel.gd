@@ -1317,8 +1317,28 @@ func find_lines(id: int) -> Array:
 	if uses != "":
 		out.append(["НУЖЕН ДЛЯ", C_HEAD, true])
 		out.append([uses.substr(0, 1).to_upper() + uses.substr(1), Color(0.8, 0.84, 0.9), false])
+	out.append_array(clockwork_task_lines(id))
 	out.append_array(herbarium_lines(id))
 	out.append_array(bird_album_lines(id))
+	return out
+
+
+## Задачки заводного котика в карточке пульта (ClockworkTasks, docs/clockwork.md): заголовок со
+## счётом, решённые — одной строкой, у нерешённых — что попробовать. Пусто — это не пульт или
+## герой его ещё не находил.
+func clockwork_task_lines(id: int) -> Array:
+	var out: Array = []
+	if id != IDs.I.CLOCKWORK or not find_seen(id):
+		return out
+	out.append([ClockworkTasks.title(), C_HEAD, true])
+	if ClockworkTasks.full():
+		out.append([Tr.s("Все задачки решены: котик слушается тебя с полуслова!"), C_GOLD, false])
+	for key in ClockworkTasks.keys():
+		if ClockworkTasks.has(String(key)):
+			out.append([Tr.f("{name} — решена", {"name": ClockworkTasks.title_of(String(key))}), C_GOLD, false])
+		else:
+			out.append(["%s. %s" % [ClockworkTasks.title_of(String(key)), ClockworkTasks.hint_of(String(key))],
+					Color(0.8, 0.84, 0.9), false])
 	return out
 
 
