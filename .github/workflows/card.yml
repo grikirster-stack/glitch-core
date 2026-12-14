@@ -53,9 +53,9 @@ jobs:
       - name: Сборщик проверяет себя
         run: python3 -B -m unittest discover -s tools/store
 
-      # Кадры снимаются отдельным шагом (#903): пока их нет, это не ошибка.
+      # Кадры лежат в store/<язык>/shots (#939): без них карточка проверку не проходит.
       - name: Тексты, значок и кадры — по пределам магазина
-        run: python3 -B tools/store/card.py --check --no-shots
+        run: python3 -B tools/store/card.py --check
 
       - name: Собрать открытую часть
         run: python3 -B tools/store/card.py --out _card --version "$VERSION"
