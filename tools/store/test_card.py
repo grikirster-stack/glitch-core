@@ -77,10 +77,8 @@ class LimitTests(CardCase):
         self.assertEqual(card.problems(self.store().root), [])
 
     def test_card_of_the_repository_fits_the_limits(self):
-        """Настоящая карточка: всё по пределам; не хватать может только кадров."""
-        self.assertEqual(card.problems(card.ROOT, need_shots=False), [])
-        for problem in card.problems(card.ROOT):
-            self.assertIn("кадров", problem)
+        """Настоящая карточка: всё по пределам, кадры на месте."""
+        self.assertEqual(card.problems(card.ROOT), [])
 
     def test_text_longer_or_shorter_than_the_field_is_a_problem(self):
         self.one_problem(self.store(name="Н" * 31), "store/ru/name.txt: 31 знаков, а нужно от 2 до 30")
