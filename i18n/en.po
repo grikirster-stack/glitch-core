@@ -1025,6 +1025,14 @@ msgid "добудь десять кусков руды"
 msgstr "mine ten pieces of ore"
 
 #: scripts/core/daily_world.gd
+msgid "заберись на трубу своего дома"
+msgstr "climb onto the chimney of your house"
+
+#: scripts/core/daily_world.gd
+msgid "загляни в телескоп Звездочёта"
+msgstr "look through the Stargazer's telescope"
+
+#: scripts/core/daily_world.gd
 msgid "июля"
 msgstr "July"
 
@@ -1043,6 +1051,10 @@ msgstr "May"
 #: scripts/core/daily_world.gd
 msgid "найди Большого Мура и погладь его"
 msgstr "find Big Mur and pet him"
+
+#: scripts/core/daily_world.gd
+msgid "найди секретик в домике Мурграда"
+msgstr "find a secret in a Murgrad house"
 
 #: scripts/core/daily_world.gd
 msgid "ноября"

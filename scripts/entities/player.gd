@@ -615,6 +615,10 @@ func _ledge_landed() -> void:
 		return
 	_spire_secret()
 	_roof_greet()
+	# Задание дня «заберись на трубу своего дома» (ADR-023, § 7).
+	if ledge_house != null and ledge_house.owner_index() == -1 and not on_slope \
+			and absf(global_position.y + SIZE.y * 0.5 - ledge_house.chimney_top()) < 1.0:
+		DailyTask.note("roof")
 	if _ledge_told:
 		return
 	_ledge_told = true

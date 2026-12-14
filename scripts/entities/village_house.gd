@@ -1179,7 +1179,7 @@ func ledges() -> Array:
 		local.append(_porch_line())
 	if not chimney.is_empty():
 		var cx: float = float(chimney["x"])
-		local.append(_flat(float(chimney["top"]) - 5.0, cx - 3.0, cx + float(chimney["w"]) + 3.0))
+		local.append(_flat(chimney_top() - floor_left.y, cx - 3.0, cx + float(chimney["w"]) + 3.0))
 	var lo: float = INF
 	var hi: float = -INF
 	for l in local:
@@ -1277,6 +1277,13 @@ func tower_ledge() -> Vector3:
 		return Vector3(rc.position.y - LEDGE_RISE + floor_left.y, rc.position.x - lo + floor_left.x,
 				rc.end.x + lo + floor_left.x)
 	return Vector3(INF, 0.0, 0.0)
+
+
+## Шапка трубы — самое высокое место дома: мировой y её уступа; INF — трубы нет.
+func chimney_top() -> float:
+	if chimney.is_empty() or String(s()["arch"]) == "burrow":
+		return INF
+	return floor_left.y + float(chimney["top"]) - 5.0
 
 
 ## Ключ секретика башни в профиле: раз на мир, как секретики в домах (HouseInterior.secret_key).
