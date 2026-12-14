@@ -73,25 +73,16 @@ static func price_text(price: int) -> String:
 
 
 ## Дом Города котиков, в лавке которого стоит герой p и где продают предмет id (null — нет).
-## Свой герой — по дому, в который вошёл; герой клиента у хоста — по месту: карта дома лежит у
-## двери (HouseInterior.may_cover). Соседние дома стоят стена к стене, поэтому хост ищет среди
-## всех домов, чья карта накрывает героя, тот, где такой товар есть.
+## И свой герой, и герой клиента у хоста — по дому, в который вошёл (Player.guest_house: у
+## прокси он запомнен на входе, #1037). Прежде хост искал дом клиента по месту — среди всех,
+## чья карта накрывает героя, тот, где такой товар есть: соседние дома стоят стена к стене.
 static func shop_of(p, id: int) -> VillageHouse:
 	var deal: Array = deal_of(id)
-	if deal.is_empty() or p == null or not is_instance_valid(p):
+	if deal.is_empty() or p == null or not is_instance_valid(p) or not p.has_method("guest_house"):
 		return null
-	var own = p.get("house")
-	if own is VillageHouse:
-		return own if _has_counter(own, String(deal[3])) else null
-	if not bool(p.get("net_inside")):
-		return null
-	for h in World.village_houses:
-		if not is_instance_valid(h):
-			continue
-		var vh: VillageHouse = h
-		if _has_counter(vh, String(deal[3])) and HouseInterior.may_cover(vh.door_pos(), p.global_position,
-				HouseInterior.reach_up(vh)):
-			return vh
+	var at = p.guest_house()
+	if at is VillageHouse and _has_counter(at, String(deal[3])):
+		return at
 	return null
 
 

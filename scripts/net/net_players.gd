@@ -392,7 +392,8 @@ func _on_input(sender: int, payload: PackedByteArray) -> void:
 	var flags: int = int(d["flags"])
 	p.net_touch = (flags & NetCodec.IF_TOUCH) != 0
 	# В гостях (BIT_INSIDE, #949): владелец на карте домика или каюты — на улице его нет.
-	p.net_inside = (int(d["keys"]) & (1 << NetCodec.BIT_INSIDE)) != 0 and indoor_spot(d["pos"])
+	# В какой дом он вошёл, прокси запоминает на входе (Player.net_set_inside, #1037).
+	p.net_set_inside((int(d["keys"]) & (1 << NetCodec.BIT_INSIDE)) != 0 and indoor_spot(d["pos"]), d["pos"])
 	# Граница хотбара — как у владельца (шесть ячеек или десять), а не как у хоста: по ней
 	# выбирается ячейка, перекладывается стопка и собирается мешок при гибели. Стопки не
 	# двигаем: ячейки 7–10 у владельца с шестью — обычный рюкзак.

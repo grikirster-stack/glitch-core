@@ -401,16 +401,19 @@ func _host_side(hall: VillageHouse) -> void:
 			not bool(street["ok"]) and String(street["text"]).contains("сдают в ратуше") and not bool(late["ok"])
 			and String(late["text"]).contains("другое поручение") and player.inv.count_of(ask_id) == int(o["ask"][1]) * 2
 			and Game.city_board_done == 0, "улица %s, опоздал %s" % [street, late])
-	# Герой клиента у хоста: дом он не «открывал» — хост узнаёт ратушу по месту героя.
+	# Герой клиента у хоста: дом он не «открывал» — хост запоминает ратушу, когда герой в неё
+	# вошёл (Player.net_set_inside, #1037); в небе над городом дома нет.
 	player.global_position = spot + Vector2(0.0, -900.0)
-	player.net_inside = true
+	player.net_set_inside(true, player.global_position)
 	var far: Dictionary = CityBoard.hand_in(player, CityBoard.today())
+	player.net_set_inside(false, player.global_position)
 	player.global_position = spot
+	player.net_set_inside(true, spot)
 	var proxy: Dictionary = CityBoard.hand_in(player, CityBoard.today())
-	player.net_inside = false
+	player.net_set_inside(false, spot)
 	player.global_position = hall.door_pos() + Vector2(0.0, 5.0)
 	player.vel = Vector2.ZERO
-	ok("герою клиента хост засчитывает по месту: в ратуше — да, в небе над городом — нет", not bool(far["ok"])
+	ok("герою клиента хост засчитывает по дому, в который тот вошёл: в ратуше — да, в небе над городом — нет", not bool(far["ok"])
 			and bool(proxy["ok"]) and player.inv.count_of(ask_id) == int(o["ask"][1])
 			and player.inv.count_of(give_id) == give0 + int(o["give"][1]) and Game.city_board_done == 1,
 			"в небе %s, в ратуше %s" % [far, proxy])
