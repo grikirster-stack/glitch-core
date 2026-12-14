@@ -286,10 +286,7 @@ func _physics_process(delta: float) -> void:
 		boost_t = maxf(0.0, boost_t - dt)   # свой и владелец гасят рывок в _glide
 	_tick_firework_trail(dt)
 
-	# Урон от лавы
-	var here: int = World.get_tile_v(World.world_to_cell(global_position))
-	if here == IDs.T.LAVA and not indoors():
-		damage(18.0 * dt, Vector2.ZERO, "lava")
+	_tick_lava(dt)
 
 	var prev_phase: float = walk_anim
 	# На санках и лыжах ноги не шагают — едем (docs/ski.md), под ними шуршит снег.
@@ -1562,6 +1559,32 @@ func _tick_air(dt: float) -> void:
 		_drown_t = 0.0
 		if air >= max_air():
 			_air_warned = false
+
+
+## Сколько секунд копится следующий ожог лавы и когда игра в последний раз сказала «Горячо!».
+var _lava_t: float = Balance.LAVA_BITE_GAP
+var _lava_said: float = -1.0e9
+
+
+## Лава жжёт порциями: Balance.LAVA_BITE здоровья раз в Balance.LAVA_BITE_GAP секунд, первая —
+## сразу, как котик в неё ступил. До #971 урон шёл каждый кадр (18 в секунду), но после удара
+## герой 0,6 с неуязвим — проходил один кадр из тридцати шести: 0,3 здоровья за 0,6 с, и в
+## лаве можно было стоять без конца. Считают все, кроме марионетки: урон всё равно проходит
+## только там, где его считают (у клиента — на хосте); «Горячо!» видит свой герой.
+func _tick_lava(dt: float) -> void:
+	var here: int = World.get_tile_v(World.world_to_cell(global_position))
+	if dead or here != IDs.T.LAVA or indoors():   # карта домика лежит и над лавой — там не жжёт
+		_lava_t = Balance.LAVA_BITE_GAP           # новая лава обожжёт сразу
+		return
+	if _net_view() and not Game.creative and absf(Game.game_time - _lava_said) >= Balance.LAVA_WARN_GAP:
+		_lava_said = Game.game_time
+		_notify(tr("Горячо! Выпрыгивай из лавы!"), Color(1.0, 0.62, 0.3))
+	_lava_t = minf(_lava_t + dt, Balance.LAVA_BITE_GAP)
+	# Неуязвимость (после удара, после возвращения в капсулу) ожог не съедает: он её ждёт.
+	if _lava_t < Balance.LAVA_BITE_GAP or invuln > 0.0:
+		return
+	_lava_t = 0.0
+	damage(Balance.LAVA_BITE, Vector2.ZERO, "lava")
 
 
 ## Урон от падения: от точки, где герой начал падать «камнем» (быстрее FALL_FREE_SPEED),
