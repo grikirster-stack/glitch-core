@@ -48,16 +48,27 @@ extends MachineBase
 ## Ленту, в которой блоки не сходятся, котик не понимает: «пуск» красит клетку, а котик говорит
 ## «Не понимаю: нет «конец»» — и с места не трогается (tape_check, parse).
 ##
+## Этап 3 — дела (ADR-008, § 3.1). «Покрась» красит пол под котиком цветом пульта: краска —
+## запись пульта (paint), а не тайл; «на место» её стирает, сняли пульт — её нет. «Поставь»
+## ставит перед котиком блок из сундука у пульта — того, что стоит к нему вплотную (supply);
+## показан образец груза — только такой блок. «Копай» убирает блок перед котиком в тот же
+## сундук: копается то, что выкопал бы герой, постройки котик не разбирает. Дальше поводка он
+## не ставит и не копает. Отказы: нет сундука, нет блоков (в сундуке), клетка занята, впереди
+## пусто, блок не копается, сундук полон.
+##
 ## Считает хост. Клиенту идёт хвост net_state: где котик, куда смотрит, что выполняет, почему
-## отказался, что несёт, образец груза, счётчики повторов и сама лента. Окно у клиента своё,
-## команды — InvOp.NEURON (net_cmd).
+## отказался, что несёт, образец груза, счётчики повторов, сама лента и краска. Окно у клиента
+## своё, команды — InvOp.NEURON (net_cmd).
 
-enum Cmd { NONE, STEP, TURN, WAIT, UP, DOWN, TAKE, PUT, REPEAT, WHILE, IF, ELSE, END }
+## Команды ленты — четыре бита клетки, свободных номеров больше нет. Блоки — подряд, с REPEAT
+## по END (is_block); дела этапа 3 встали после них, чтобы номера прежних лент не сдвинулись.
+enum Cmd { NONE, STEP, TURN, WAIT, UP, DOWN, TAKE, PUT, REPEAT, WHILE, IF, ELSE, END, PAINT, PLACE, DIG }
 enum St { IDLE, RUN, DONE, FAIL }
-## Почему котик встал. До NO_SUCH — «не могу»: команду не выполнить. С OPEN — «не понимаю»:
-## блоки ленты не сходятся (is_syntax).
+## Почему котик встал. С OPEN по NESTED — «не понимаю»: блоки ленты не сходятся (is_syntax).
+## Остальное — «не могу»: команду не выполнить. Причины этапа 3 дописаны в конец: номер
+## причины лежит в сохранении и идёт по сети.
 enum Why { NONE, WALL, CLIFF, LEASH, NO_STEP, HIGH, CEIL, NO_DROP, DEEP, NO_BOX, EMPTY, BARE, NOWHERE, NO_SUCH,
-		OPEN, STRAY_END, STRAY_ELSE, NESTED }
+		OPEN, STRAY_END, STRAY_ELSE, NESTED, NO_BLOCK, BUSY, NOTHING, HARD, FULL }
 
 ## Команды окна (InvOp.NEURON: act, arg).
 const ACT_INSERT: int = 1       ## arg: место << 4 | команда — поставить её перед клеткой «место» (add_cmd)
@@ -75,11 +86,16 @@ const WANT_ANY: int = 0xFF
 ## Группа узлов-пультов: по ней плитка узнаёт, стоит ли на ней заводной котик.
 const GROUP: StringName = &"clockwork"
 
+## Слова команд и причины отказа. Игроку их показывают переведёнными (cmd_word, why_word); в
+## файле мира, в сценариях и в журнале лента пишется этими же словами как есть.
+# i18n: таблица
 const CMD_NAME: Array[String] = ["", "шаг", "кругом", "жди", "вверх", "вниз", "возьми", "положи",
-		"повтори", "пока", "если", "иначе", "конец"]
+		"повтори", "пока", "если", "иначе", "конец", "покрась", "поставь", "копай"]
+# i18n: таблица
 const WHY_TEXT: Array[String] = ["", "стена", "обрыв", "далеко от пульта", "нет ступеньки", "высоко", "потолок",
 		"нет спуска", "глубоко", "нет сундука", "сундук пуст", "лапы пусты", "некуда положить", "нет такой вещи",
-		"нет «конец»", "лишний «конец»", "нет «если»", "много блоков"]
+		"нет «конец»", "лишний «конец»", "нет «если»", "много блоков",
+		"нет блоков", "клетка занята", "впереди пусто", "блок не копается", "сундук полон"]
 ## Как починить ленту, которую котик не понял: строка окна пульта (Why — причина).
 const WHY_FIX: Dictionary = {
 	Why.OPEN: "У блока нет «конец»: поставь его после команд блока.",
@@ -87,9 +103,10 @@ const WHY_FIX: Dictionary = {
 	Why.STRAY_ELSE: "«Иначе» ставят внутри «если» — и только один раз.",
 	Why.NESTED: "Блок в блоке — можно, третий внутрь — нельзя.",
 }
-## Команды, которые есть в палитре окна: сначала — как ходить, потом — ждать и что делать
-## лапами (стоя это два ряда кнопок: ClockworkPanel.TALL_COLS).
-const PALETTE: Array[int] = [Cmd.STEP, Cmd.TURN, Cmd.UP, Cmd.DOWN, Cmd.WAIT, Cmd.TAKE, Cmd.PUT]
+## Команды, которые есть в палитре окна: пять — как ходить и ждать, пять — что делать (стоя
+## это два ряда кнопок: ClockworkPanel.TALL_COLS).
+const PALETTE: Array[int] = [Cmd.STEP, Cmd.TURN, Cmd.UP, Cmd.DOWN, Cmd.WAIT,
+		Cmd.TAKE, Cmd.PUT, Cmd.PAINT, Cmd.PLACE, Cmd.DIG]
 ## Блоки — свой ряд палитры: три заголовка и «иначе». Кнопки «конец» нет: он встаёт на ленту
 ## вместе с заголовком и уходит вместе с ним (add_cmd, erase_cmd).
 const BLOCKS: Array[int] = [Cmd.REPEAT, Cmd.WHILE, Cmd.IF, Cmd.ELSE]
@@ -104,6 +121,7 @@ const NEST_MAX: int = 2
 const THINK_MAX: int = 128
 ## Что делает команда — одной строкой: окно пульта показывает её, когда команду ставят на
 ## ленту и когда по её клетке тапают (cmd_help подставляет числа баланса).
+# i18n: таблица
 const CMD_HELP: Array[String] = ["",
 	"Шаг — на клетку вперёд. Стена или обрыв — котик встанет.",
 	"Кругом — котик поворачивается в другую сторону.",
@@ -117,11 +135,15 @@ const CMD_HELP: Array[String] = ["",
 	"Если — команды до «иначе» идут, когда впереди стена.",
 	"Иначе — что делать, когда впереди свободно.",
 	"Конец закрывает блок «повтори», «пока» или «если».",
+	"Покрась — котик красит пол под собой. «На место» сотрёт.",
+	"Поставь — блок из сундука у пульта встаёт перед котиком.",
+	"Копай — блок перед котиком уходит в сундук у пульта.",
 ]
 
 ## Значки команд 5×5: строка — пять бит слева направо. Лапка, две встречные стрелки, пауза,
 ## стрелка наискосок вверх и вниз, стрелка из лотка и в лоток; знак «раз» (на ленте вместо
-## него — «×N», draw_times), «вперёд до упора», вопрос, развилка и закрывающая скобка.
+## него — «×N», draw_times), «вперёд до упора», вопрос, развилка и закрывающая скобка; кисть
+## над покрашенным полом, блок и лопата.
 const GLYPHS: Array = [
 	[0, 0, 0, 0, 0],
 	[21, 0, 14, 31, 14],
@@ -136,6 +158,9 @@ const GLYPHS: Array = [
 	[14, 17, 6, 0, 4],
 	[17, 10, 4, 4, 4],
 	[14, 2, 2, 2, 14],
+	[2, 4, 8, 31, 31],
+	[31, 17, 17, 17, 31],
+	[4, 4, 4, 14, 14],
 ]
 ## Крестик 3×3 знака «×N» и цифры 3×5 (строка — три бита): число кругов на клетке «повтори».
 const TIMES: Array = [5, 2, 5]
@@ -184,6 +209,10 @@ const HOLD_PX: float = 8.0
 const WANT_PX: float = 10.0
 const C_PLATE: Color = Color(0.13, 0.10, 0.13, 0.88)
 const C_PAPER: Color = Color("#F0E4C8")
+## Краска «покрась»: полоска по верху блока пола — толщина, px, и цвета (paint_color).
+const PAINT_PX: float = 3.0
+const PAINT_COLORS: Array[Color] = [Color("#F06A8C"), Color("#5AC8E8"), Color("#F2C84B"), Color("#8ADB6A"),
+		Color("#B58AF0"), Color("#F29A4B")]
 
 ## Лента: Balance.CLOCKWORK_TAPE байт, команды подряд с начала, 0 — пусто. Младшие четыре
 ## бита — команда, старшие — её число (этап 2: «повтори N»).
@@ -216,6 +245,9 @@ var hold_n: int = 0
 var hold_from: Vector2i = Vector2i(-1, -1)
 ## Образец груза: «возьми» берёт только такие вещи (IDs.I.NONE — то, что лежит первым).
 var want_id: int = IDs.I.NONE
+## Краска: клетки, где котик покрасил пол, — смещения от пульта, по порядку. Она принадлежит
+## пульту: «на место» её стирает, сняли пульт — её нет. Отдельного тайла у краски нет.
+var paint: Array[Vector2i] = []
 ## Луч в пульте: вход прошлого перестроения, вход идущего прохода и вход прошлого такта.
 var _beam: bool = false
 var _beam_now: bool = false
@@ -266,7 +298,7 @@ func cmd_at(i: int) -> int:
 
 ## Есть ли у котика такая команда: дело из PALETTE или клетка блока из BLOCKS.
 static func known(c: int) -> bool:
-	return c > Cmd.NONE and c <= Cmd.END
+	return c > Cmd.NONE and c <= Cmd.DIG
 
 
 ## Клетка блока: заголовок, «иначе» или «конец». Такта она не занимает.
@@ -281,7 +313,7 @@ static func opens(c: int) -> bool:
 
 ## Котик ленту не понял (блоки не сходятся) — а не «не смог» выполнить команду.
 static func is_syntax(reason: int) -> bool:
-	return reason >= Why.OPEN
+	return reason >= Why.OPEN and reason <= Why.NESTED
 
 
 ## Байт клетки «повтори n раз».
@@ -304,10 +336,21 @@ static func cmd_help(c: int) -> String:
 		return ""
 	match c:
 		Cmd.DOWN:
-			return CMD_HELP[c] % Balance.CLOCKWORK_DROP
+			return Tr.s(CMD_HELP[c]) % Balance.CLOCKWORK_DROP
 		Cmd.TAKE:
-			return CMD_HELP[c] % Balance.CLOCKWORK_CARRY
-	return CMD_HELP[c]
+			return Tr.s(CMD_HELP[c]) % Balance.CLOCKWORK_CARRY
+	return Tr.s(CMD_HELP[c])
+
+
+## Слово команды c на языке игрока — для кнопки палитры и строки состояния. Лента в файле
+## мира пишется словами CMD_NAME как есть.
+static func cmd_word(c: int) -> String:
+	return Tr.s(CMD_NAME[c]) if known(c) else ""
+
+
+## Причина отказа reason на языке игрока.
+static func why_word(reason: int) -> String:
+	return Tr.s(WHY_TEXT[reason]) if reason > Why.NONE and reason < WHY_TEXT.size() else ""
 
 
 ## Клетка ленты словом: «шаг», «повтори 3».
@@ -744,11 +787,12 @@ func stop() -> void:
 
 
 ## На место: котик возвращается к пульту, лента — на первую клетку. Груз из лап — обратно
-## в сундук, из которого взят.
+## в сундук, из которого взят. Краска стирается: следующий пуск рисует с чистого пола.
 func go_home() -> void:
 	var was: Vector2 = _cat_px()
 	stop()
 	_unload()
+	_wipe_paint()
 	at_home = true
 	cat = Vector2i.ZERO
 	face = 1
@@ -837,6 +881,13 @@ func _advance() -> void:
 			var no_put: int = _put()
 			if no_put != Why.NONE:
 				_refuse(no_put)
+				return
+		Cmd.PAINT:
+			_paint()
+		Cmd.PLACE, Cmd.DIG:
+			var no_deed: int = _place() if cmd_at(pc) == Cmd.PLACE else _dig()
+			if no_deed != Why.NONE:
+				_refuse(no_deed)
 				return
 	_tick_sound(cmd_at(pc))
 	_fail_sig = []
@@ -1008,6 +1059,149 @@ func _unload() -> void:
 	queue_redraw()
 
 
+# ------------------------------------------------------------------ ДЕЛА
+## Сундук у пульта: тот, что стоит к нему вплотную. Из него «поставь» берёт блоки, в него
+## «копай» складывает выкопанное. Их несколько — берётся первый: с той стороны, где котика
+## нет, потом с его стороны, сверху и снизу. null — сундука нет.
+func supply() -> Chest:
+	for off in [Vector2i(-home_face(), 0), Vector2i(home_face(), 0), Vector2i(0, -1), Vector2i(0, 1)]:
+		var m = World.machines.get(cell + off)
+		if m != null and is_instance_valid(m) and not m.is_queued_for_deletion() and m is Chest:
+			return m
+	return null
+
+
+## Клетка мира перед котиком: туда он ставит блок и оттуда копает.
+func front_cell() -> Vector2i:
+	return cell + where() + Vector2i(facing(), 0)
+
+
+## Покрашена ли клетка мира c краской этого пульта.
+func painted(c: Vector2i) -> bool:
+	return paint.has(c - cell)
+
+
+## «Покрась»: пол под котиком — в цвет пульта. Отказа нет: покрашенное остаётся покрашенным.
+## Больше Balance.CLOCKWORK_PAINT клеток пульт не помнит — стирается самая старая.
+func _paint() -> void:
+	if paint.has(cat):
+		return
+	paint.append(cat)
+	while paint.size() > Balance.CLOCKWORK_PAINT:
+		paint.remove_at(0)
+
+
+## Краска стирается: «на место» и пульт сняли.
+func _wipe_paint() -> void:
+	if paint.is_empty():
+		return
+	paint.clear()
+	queue_redraw()
+
+
+## Тайл, которым встаёт вещь id (DB.item_place — «tile:N»); −1 — это не блок.
+static func block_tile(id: int) -> int:
+	var place: String = DB.item_place(id)
+	return int(place.substr(5)) if place.begins_with("tile:") else -1
+
+
+## Дальше поводка котик не ставит и не копает: пульт у чужого дома чужих стен не достанет.
+func _out_of_reach(c: Vector2i) -> bool:
+	return maxi(absi(c.x - cell.x), absi(c.y - cell.y)) > Balance.CLOCKWORK_LEASH
+
+
+## Стоит ли в клетке мира c кто-то из героев: блок на голову котик не ставит.
+static func _hero_in(c: Vector2i) -> bool:
+	var box: Rect2 = Rect2(Vector2(c) * float(World.TILE), Vector2(World.TILE, World.TILE))
+	for h in Game.players:
+		if is_instance_valid(h) and box.intersects(Rect2((h as Node2D).global_position - Player.SIZE * 0.5, Player.SIZE)):
+			return true
+	return false
+
+
+## «Поставь»: блок из сундука у пульта — в клетку перед котиком. Показан образец груза —
+## только такой блок. Клетка свободна, когда её занял бы и герой (Player.place_denial): в ней
+## воздух или вода, нет постройки, открытой двери и героя. Why.NONE — блок встал.
+func _place() -> int:
+	var box: Chest = supply()
+	if box == null:
+		return Why.NO_BOX
+	var c: Vector2i = front_cell()
+	if _out_of_reach(c):
+		return Why.LEASH
+	var tid: int = World.get_tile_v(c) if World.in_bounds(c.x, c.y) else IDs.T.BEDROCK
+	if tid == IDs.T.DOOR_OPEN or (tid != IDs.T.AIR and not DB.is_liquid(tid)) or World.machines.has(c) or _hero_in(c):
+		return Why.BUSY
+	# Сундук ушедшего хозяина чужому котику блоков не даёт (Chest.gives_to), как и груза.
+	if not box.gives_to(self):
+		return Why.NO_BLOCK
+	for s in box.slots:
+		if s.is_empty() or (want_id != IDs.I.NONE and int(s.id) != want_id):
+			continue
+		var id: int = int(s.id)
+		var tile: int = block_tile(id)
+		if tile < 0 or not World.tile_place_ok(c, tile):
+			continue
+		if box.take_any(id) != id:
+			continue
+		World.set_tile(c.x, c.y, tile)
+		InvOps.chest_changed(box)
+		_chip(c, tile)
+		return Why.NONE
+	return Why.NO_BLOCK
+
+
+## «Копай»: блок перед котиком — в сундук у пульта. Копается то, что выкопал бы герой
+## (Player.can_dig): не коренная порода и не фундамент Мурграда; постройки котик не разбирает.
+## Сундук полон — блок остаётся на месте: выкопанное не пропадает. Why.NONE — выкопан.
+func _dig() -> int:
+	var box: Chest = supply()
+	if box == null:
+		return Why.NO_BOX
+	var c: Vector2i = front_cell()
+	if _out_of_reach(c):
+		return Why.LEASH
+	if World.machines.has(c):
+		return Why.HARD
+	var tid: int = World.get_tile_v(c) if World.in_bounds(c.x, c.y) else IDs.T.AIR
+	if tid == IDs.T.AIR or DB.is_liquid(tid):
+		return Why.NOTHING
+	if not Player.can_dig(c):
+		return Why.HARD
+	var drop: int = DB.tile_drop(tid)
+	if drop != IDs.I.NONE and not Workplace.chest_room(box, drop):
+		return Why.FULL
+	World.set_tile(c.x, c.y, IDs.T.AIR)
+	_chip(c, tid)
+	if drop != IDs.I.NONE:
+		_keep(box, drop, 1, c)
+	# Срубил ствол — крона без опоры падает, как у героя: брёвна упавших стеблей — туда же.
+	var above: int = World.get_tile(c.x, c.y - 1)
+	if tid == IDs.T.TREE or tid == IDs.T.LEAVES or above == IDs.T.TREE or above == IDs.T.LEAVES:
+		for f in World.fix_floating_near(c):
+			if int(f[1]) == IDs.T.TREE:
+				_keep(box, IDs.I.LOG, 1, f[0])
+	InvOps.chest_changed(box)
+	return Why.NONE
+
+
+## Выкопанное — в сундук у пульта; что не влезло — на землю там, где выкопано.
+func _keep(box: Chest, id: int, n: int, from: Vector2i) -> void:
+	var left: int = Workplace.stow(box, id, n)
+	if left > 0:
+		put_out(id, left, World.cell_to_world(from), box)
+
+
+## Крошка блока там, где котик его поставил или выкопал, — всем, кто рядом.
+func _chip(c: Vector2i, tile: int) -> void:
+	if not is_inside_tree():
+		return
+	var at: Vector2 = World.cell_to_world(c)
+	NetPlayers.play_fx(NetCodec.Fx.CHIP_TILE, at, tile)
+	if Net.is_host():
+		NetPlayers.send_fx(NetCodec.Fx.CHIP_TILE, at, tile)
+
+
 # ------------------------------------------------------------------ ОБРАЗЕЦ ГРУЗА
 ## Годится ли вещь в образец: настоящая, не снятая и не прокатная — как образец ящика заказа.
 static func can_want(id: int) -> bool:
@@ -1059,6 +1253,12 @@ func _tick_sound(c: int) -> void:
 			Sfx.play_at("pickup", at, -16.0, 1.2)
 		Cmd.PUT:
 			Sfx.play_at("pickup", at, -16.0, 0.85)
+		Cmd.PAINT:
+			Sfx.play_at("place", at, -18.0, 2.6)
+		Cmd.PLACE:
+			Sfx.play_at("place", at, -12.0, 1.1)
+		Cmd.DIG:
+			Sfx.play_at("break", at, -12.0, 1.1)
 
 
 func _fail_sound() -> void:
@@ -1214,7 +1414,7 @@ func status_text() -> String:
 		St.DONE:
 			return "готово: лента пройдена до конца"
 		St.FAIL:
-			return "%s: %s (команда %d — «%s»)" % [refusal_word(), WHY_TEXT[why], cur + 1, CMD_NAME[cmd_at(cur)]]
+			return "%s: %s (команда %d — «%s»)" % [refusal_word(), why_word(why), cur + 1, cmd_word(cmd_at(cur))]
 	if n == 0:
 		return "лента пуста"
 	return "команд на ленте — %d" % n
@@ -1228,7 +1428,7 @@ func logic_hint() -> String:
 			# Ленту котик не понял: какой блок не сходится, говорят его облачко и окно.
 			if is_syntax(why):
 				return "Пульт: не понимаю ленту · [E] — поправить"
-			return "Пульт: не могу — %s · [E] — лента" % WHY_TEXT[why]
+			return "Пульт: не могу — %s · [E] — лента" % why_word(why)
 		St.DONE:
 			return "Пульт: готово · [E] — лента"
 	if tape_len() == 0:
@@ -1271,6 +1471,7 @@ func _draw() -> void:
 	if has_meta("icon"):
 		_draw_icon()
 		return
+	_draw_paint()
 	_draw_post()
 	_draw_tape()
 	_draw_want()
@@ -1280,10 +1481,30 @@ func _draw() -> void:
 		Workers.draw_note(self, refusal_at(), refusal_text())
 
 
+## Цвет краски этого пульта: свой у каждого, по клетке, — два пульта рядом красят разным.
+func paint_color() -> Color:
+	return PAINT_COLORS[posmod(cell.x * 7 + cell.y * 13, PAINT_COLORS.size())]
+
+
+## Краска на полу: полоска по верху блока, на котором котик стоял, когда красил. Пол из-под
+## краски убрали — её не видно.
+func _draw_paint() -> void:
+	if paint.is_empty():
+		return
+	var col: Color = paint_color()
+	var t: float = float(World.TILE)
+	for off in paint:
+		if not World.is_solid_cell(cell + off + Vector2i(0, 1)):
+			continue
+		var at: Vector2 = Vector2(float(off.x) * t - t * 0.5, float(off.y) * t + t * 0.5)
+		draw_rect(Rect2(at, Vector2(t, PAINT_PX)), col)
+		draw_rect(Rect2(at, Vector2(t, 1.0)), col.lightened(0.4))
+
+
 ## Что котик говорит, когда встал: «Не могу: стена», «Не понимаю: нет «конец»».
 func refusal_text() -> String:
 	var word: String = refusal_word()
-	return "%s%s: %s" % [word.substr(0, 1).to_upper(), word.substr(1), WHY_TEXT[why]]
+	return "%s%s: %s" % [word.substr(0, 1).to_upper(), word.substr(1), why_word(why)]
 
 
 ## Где встаёт его облачко (px от середины пульта; середина нижней кромки букв): над головой
@@ -1554,6 +1775,13 @@ func save_state() -> Dictionary:
 	if hold_n > 0:
 		d["hold"] = [hold_id, hold_n]
 		d["hold_from"] = hold_from
+	# Краска — числами подряд: dx, dy первой клетки, второй…
+	if not paint.is_empty():
+		var cells: Array = []
+		for off in paint:
+			cells.append(off.x)
+			cells.append(off.y)
+		d["paint"] = cells
 	return d
 
 
@@ -1600,6 +1828,14 @@ func load_state(d: Dictionary) -> void:
 	# Образец груза: чужая или снятая вещь — образца нет.
 	var wanted: int = int(d.get("want", IDs.I.NONE))
 	want_id = wanted if can_want(wanted) else IDs.I.NONE
+	# Краска: пары чисел в пределах поводка; кривая запись — пол чистый.
+	paint.clear()
+	var painted_cells = d.get("paint", [])
+	if painted_cells is Array and painted_cells.size() % 2 == 0:
+		for i in range(0, mini(painted_cells.size(), Balance.CLOCKWORK_PAINT * 2), 2):
+			var off: Vector2i = Vector2i(int(painted_cells[i]), int(painted_cells[i + 1]))
+			if maxi(absi(off.x), absi(off.y)) <= Balance.CLOCKWORK_LEASH and not paint.has(off):
+				paint.append(off)
 	_slide = 1.0
 	# Загруженный пульт в горящем луче сам не стартует: фронт — только после перестроения.
 	_primed = false
@@ -1614,7 +1850,8 @@ const NET_TAIL: int = 13
 ## Хвост: смещение котика dx, dy (+128) · флаги (бит 0 — смотрит влево, биты 1–2 — состояние,
 ## 6 — медленно, 7 — у пульта) · клетка ленты + 1 · счётчик команд · счётчик пусков · причина
 ## отказа · вещь в лапах u16 и сколько её · образец груза u16 · счётчики повторов (_loops) ·
-## лента (Balance.CLOCKWORK_TAPE байт).
+## лента (Balance.CLOCKWORK_TAPE байт) · краска: сколько клеток и по два байта на клетку —
+## dx, dy (+128).
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	var w: Vector2i = where()
@@ -1634,6 +1871,10 @@ func net_state() -> PackedByteArray:
 	b.append((wanted >> 8) & 0xFF)
 	b.append(_loops())
 	b.append_array(tape)
+	b.append(mini(paint.size(), 0xFF))
+	for i in mini(paint.size(), 0xFF):
+		b.append(clampi(paint[i].x, -127, 127) + 128)
+		b.append(clampi(paint[i].y, -127, 127) + 128)
 	return b
 
 
@@ -1653,7 +1894,11 @@ func _loops() -> int:
 func apply_net_state(b: PackedByteArray) -> int:
 	var o: int = super(b)
 	var n: int = tape.size()
-	if o < 0 or b.size() < o + NET_TAIL + n:
+	if o < 0 or b.size() < o + NET_TAIL + n + 1:
+		return -1
+	var spots: int = int(b[o + NET_TAIL + n])
+	var end: int = o + NET_TAIL + n + 1 + spots * 2
+	if b.size() < end:
 		return -1
 	var was: Vector2 = _cat_px()
 	var stood: Vector2 = _cat_stand()
@@ -1696,5 +1941,9 @@ func apply_net_state(b: PackedByteArray) -> int:
 	elif stepped and cur >= 0:
 		_fail_sig = []
 		_tick_sound(cmd_at(cur))
+	paint.clear()
+	for i in spots:
+		var at: int = o + NET_TAIL + n + 1 + i * 2
+		paint.append(Vector2i(int(b[at]) - 128, int(b[at + 1]) - 128))
 	queue_redraw()
-	return o + NET_TAIL + n
+	return end

@@ -12,6 +12,9 @@ extends SceneTree
 ##     «повтори», курсор, палитра команд и блоков, пуск, кнопка «берёт» с образцом;
 ##   * docs/img/shots/clockwork_pick.png — выбор образца груза поверх окна: «любое» и вещи из
 ##     рюкзака героя.
+##   * docs/img/shots/clockwork_deeds.png — дела: котик ставит забор блоками из сундука у пульта
+##     (перелезает третий столб), второй докрасил коридор до стены, третий копает тоннель в
+##     стене. Ленты идут по-настоящему: кадр снят, когда у каждого выполнено нужное число команд.
 ##   * docs/img/shots/clockwork_cards.png — перфокарты поверх окна пульта: вкладка «этого
 ##     мира» с картами хозяина мира и игроков, выбрана «Лестница». Отдельный запуск — с ключом
 ##     --cards и миром «Заводной двор»: `-- --seed=31337 --cards --world=res://worlds/clockwork_yard.json`.
@@ -33,6 +36,10 @@ const OUT_HANDS: String = "res://docs/img/shots/clockwork_hands.png"
 const OUT_PICK: String = "res://docs/img/shots/clockwork_pick.png"
 const OUT_LOOPS: String = "res://docs/img/shots/clockwork_loops.png"
 const OUT_CARDS: String = "res://docs/img/shots/clockwork_cards.png"
+const OUT_DEEDS: String = "res://docs/img/shots/clockwork_deeds.png"
+## Кадр дел: три дорожки, как в первом кадре; ждать его не дольше стольких кадров.
+const DEEDS_ZOOM: float = 3.4
+const DEEDS_FRAMES: int = 900
 ## Кадр блоков: из окна 1280×720 — полоса с двумя дорожками.
 const LOOPS_ZOOM: float = 3.6
 const LOOPS_CROP: Rect2i = Rect2i(0, 90, 1280, 540)
@@ -85,6 +92,11 @@ func _run() -> void:
 	game = root.get_node("Game")
 	game.set("time_of_day", 0.42)
 	await _frames(30)   # иконки построек (MachineIcons) пекутся в первые кадры
+	# Показ двора в начале новой игры (ViewZoom.intro) четыре секунды сам ведёт зум и камеру:
+	# кадры выходили мелкими и не там. Обрываем его — дальше камеру ставит этот скрипт.
+	var hero: Node2D = current_scene.get("player")
+	if hero != null and hero.get("view_zoom") != null:
+		hero.get("view_zoom").call("skip_intro")
 	var o: Vector2i = Vector2i(world.W / 2 - 60, 10)
 	for x in range(o.x - 4, o.x + 22):
 		for y in range(o.y - 4, o.y + 12):
@@ -136,6 +148,8 @@ func _run() -> void:
 	print("clockwork_shot: %s (%d)" % [OUT_HANDS, e3])
 	var e5: int = await _loops(o + Vector2i(-44, 2), player.get("camera") if player != null else null)
 	print("clockwork_shot: %s (%d)" % [OUT_LOOPS, e5])
+	var e6: int = await _deeds(o + Vector2i(-88, 2), player.get("camera") if player != null else null)
+	print("clockwork_shot: %s (%d)" % [OUT_DEEDS, e6])
 	if player != null and player.get("camera") != null:
 		(player.get("camera") as Camera2D).global_position = world.cell_to_world(o + Vector2i(8, 4))
 		(player.get("camera") as Camera2D).reset_smoothing()
@@ -167,7 +181,7 @@ func _run() -> void:
 			await _frames(20)
 			var tall: bool = root.size.y > root.size.x
 			print("clockwork_shot: %s (%d)" % ["стоя" if tall else "лёжа", _save(OUT_PHONE % ("tall" if tall else "wide"))])
-	quit(0 if e1 == OK and e2 == OK and e3 == OK and e4 == OK and e5 == OK else 1)
+	quit(0 if e1 == OK and e2 == OK and e3 == OK and e4 == OK and e5 == OK and e6 == OK else 1)
 
 
 ## Перфокарты: пульт с лентой, окно, в нём — список карт этого мира (карты хозяина мира из
@@ -253,6 +267,77 @@ func _loops(at: Vector2i, cam: Camera2D) -> int:
 			fogs.append(n)
 	await _frames(40)
 	var err: int = _save(OUT_LOOPS, LOOPS_CROP)
+	for n in fogs:
+		n.visible = true
+	if cam != null:
+		cam.zoom = zoom
+	return err
+
+
+## Дела: три дорожки. Наверху — забор лентой «повтори 5: поставь, вверх, вниз», камень — из
+## сундука вплотную к пульту; посередине — коридор до стены, покрашенный лентой «пока: покрась,
+## шаг; покрась»; внизу — тоннель в стене лентой «повтори 3: копай, шаг». Котики идут по лентам
+## сами; кадр — когда первый влез на третий столб, второй докрасил, третий стоит в тоннеле.
+func _deeds(at: Vector2i, cam: Camera2D) -> int:
+	for x in range(at.x - 6, at.x + 27):
+		for y in range(at.y - 6, at.y + 13):
+			world.set_tile(x, y, IDs.T.AIR)
+		for row in 3:
+			world.set_tile(x, at.y + 1 + row * 4, IDs.T.STONE)
+	var stow: GDScript = load("res://scripts/machines/workplace.gd")
+	# 1. Забор: блоки — из сундука у пульта.
+	var fence = _put(at + Vector2i(2, 0), 0, [])
+	var fence_box = _machine("Chest", at + Vector2i(1, 0), 0)
+	if fence_box != null:
+		stow.call("stow", fence_box, IDs.I.STONE, 5)
+	# 2. Краска: коридор до стены в девятой клетке от пульта.
+	var paint_at: Vector2i = at + Vector2i(2, 4)
+	world.set_tile(paint_at.x + 9, paint_at.y, IDs.T.STONE)
+	world.set_tile(paint_at.x + 9, paint_at.y - 1, IDs.T.STONE)
+	var painter = _put(paint_at, 0, [])
+	# 3. Тоннель: стена в три блока толщиной и высотой, выкопанное — в сундук у пульта.
+	var dig_at: Vector2i = at + Vector2i(2, 8)
+	for x in range(dig_at.x + 2, dig_at.x + 5):
+		for y in range(dig_at.y - 2, dig_at.y + 1):
+			world.set_tile(x, y, IDs.T.STONE)
+	var digger = _put(dig_at, 0, [])
+	_machine("Chest", dig_at + Vector2i(-1, 0), 0)
+	if fence == null or painter == null or digger == null:
+		return FAILED
+	fence.call("set_tape", "повтори 5 поставь вверх вниз конец")
+	painter.call("set_tape", "пока покрась шаг конец покрась")
+	digger.call("set_tape", "повтори 3 копай шаг конец")
+	var zoom: Vector2 = cam.zoom if cam != null else Vector2.ONE
+	if cam != null:
+		cam.zoom = Vector2(DEEDS_ZOOM, DEEDS_ZOOM)
+		cam.global_position = world.cell_to_world(at + Vector2i(7, 4))
+		cam.reset_smoothing()
+	var fogs: Array = []
+	for n in current_scene.get_children():
+		if n.get_script() != null and n.get_script().get_global_name() == "FogLayer" and n.visible:
+			n.visible = false
+			fogs.append(n)
+	for m in [fence, painter, digger]:
+		m.call("run")
+	# Сколько команд выполнить до кадра: забор — «поставь, вверх, вниз» дважды и «поставь,
+	# вверх»; тоннель — «копай, шаг» дважды. Дальше такт заморожен, как в _pose.
+	var stop_at: Dictionary = {fence: 8, digger: 4}
+	var ready: bool = false
+	for i in DEEDS_FRAMES:
+		var frozen: int = 0
+		for m in stop_at:
+			if int(m.get("steps")) >= int(stop_at[m]):
+				m.set("_left", 1.0e6)
+				frozen += 1
+		if frozen == stop_at.size() and int(painter.get("state")) == 2:
+			ready = true
+			break
+		await process_frame
+	if not ready:
+		push_error("clockwork_shot: дела не дошли до кадра: забор %d, краска — состояние %d, тоннель %d" % [
+				int(fence.get("steps")), int(painter.get("state")), int(digger.get("steps"))])
+	await _frames(40)
+	var err: int = _save(OUT_DEEDS) if ready else FAILED
 	for n in fogs:
 		n.visible = true
 	if cam != null:

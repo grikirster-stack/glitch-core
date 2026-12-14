@@ -519,7 +519,9 @@ static func _waters(places: Array) -> Dictionary:
 ## Заводные котики героя (ClockworkConsole): идёт по ленте, прошёл её или встал. Встал на
 ## команде, которую не выполнить, — «?»: программа себя не чинит, её чинит автор. Пройденная
 ## лента — не затор: котик ждёт пуска. И пустой сундук — не затор: нести нечего, как тележке
-## без груза; лента цела, а позовёт тот, кому котик носил, — червь проголодается.
+## без груза; лента цела, а позовёт тот, кому котик носил, — червь проголодается. Строителю
+## и землекопу помочь некому: кончились блоки в сундуке у пульта или он полон — котик зовёт,
+## и строка говорит не «поправь ленту», а «загляни в сундук».
 static func _consoles(consoles: Array) -> Dictionary:
 	var rows: Array = []
 	var running: int = 0
@@ -536,9 +538,14 @@ static func _consoles(consoles: Array) -> Dictionary:
 				text = Tr.s("лента пройдена: ждёт пуска")
 			ClockworkConsole.St.FAIL:
 				if c.why == ClockworkConsole.Why.EMPTY or c.why == ClockworkConsole.Why.NO_SUCH:
-					text = Tr.s("ждёт груз: %s") % ClockworkConsole.WHY_TEXT[c.why]
+					text = Tr.s("ждёт груз: %s") % ClockworkConsole.why_word(c.why)
+				elif c.why == ClockworkConsole.Why.NO_BLOCK or c.why == ClockworkConsole.Why.FULL:
+					# Лента цела, дело за сундуком у пульта: в нём кончились блоки или нет места
+					# выкопанному. Нести туда некому, кроме хозяина, — поэтому котик зовёт.
+					text = Tr.s("встал на команде %d — %s: загляни в сундук у пульта") % [c.cur + 1, ClockworkConsole.why_word(c.why)]
+					mark = Mark.ASK
 				else:
-					text = Tr.s("встал на команде %d — %s: поправь ленту") % [c.cur + 1, ClockworkConsole.WHY_TEXT[c.why]]
+					text = Tr.s("встал на команде %d — %s: поправь ленту") % [c.cur + 1, ClockworkConsole.why_word(c.why)]
 					mark = Mark.ASK
 		rows.append(_row(IDs.I.CLOCKWORK, Tr.s("Заводной котик"), text, mark, "", c.cell))
 	return {"title": Tr.s("ЗАВОДНЫЕ КОТИКИ"), "note": (Tr.s("идут: %d") % running) if running > 0 else "", "rows": rows}

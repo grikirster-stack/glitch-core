@@ -364,8 +364,8 @@ func _net() -> void:
 	var twin: ClockworkConsole = ClockworkConsole.new()
 	var pack: PackedByteArray = m.net_state()
 	var used: int = twin.apply_net_state(pack)
-	ok("net_state: хвост — %d байт, прочитан целиком" % (ClockworkConsole.NET_TAIL + Balance.CLOCKWORK_TAPE),
-			used == pack.size() and pack.size() == MachineBase.NET_BASE_BYTES + ClockworkConsole.NET_TAIL + Balance.CLOCKWORK_TAPE,
+	ok("net_state: хвост — %d байт и байт краски, прочитан целиком" % (ClockworkConsole.NET_TAIL + Balance.CLOCKWORK_TAPE),
+			used == pack.size() and pack.size() == MachineBase.NET_BASE_BYTES + ClockworkConsole.NET_TAIL + Balance.CLOCKWORK_TAPE + 1,
 			"%d из %d" % [used, pack.size()])
 	ok("до клиента доезжают котик, сторона, клетка ленты, отказ и лента", twin.where() == Vector2i(2, 0)
 			and twin.facing() == -1 and twin.state == FAIL and twin.why == ClockworkConsole.Why.CLIFF and twin.cur == m.cur
@@ -408,9 +408,10 @@ func _window() -> void:
 	var w: ClockworkPanel = UI.clockwork
 	ok("окно пульта открывается и забирает ввод у мира", w.visible and UI.blocking())
 	var bs: Dictionary = w.buttons()
-	ok("в окне — шестнадцать клеток ленты, палитра из семи команд и четырёх блоков, пуск, стоп и «на место»",
+	ok("в окне — шестнадцать клеток ленты, палитра из десяти команд и четырёх блоков, пуск, стоп и «на место»",
 			bs.has("slot:0") and bs.has("slot:15") and not bs.has("slot:16") and bs.has("cmd:1") and bs.has("cmd:2")
 			and bs.has("cmd:3") and bs.has("cmd:7") and bs.has("cmd:8") and bs.has("cmd:11") and not bs.has("cmd:12")
+			and bs.has("cmd:13") and bs.has("cmd:15") and not bs.has("cmd:16")
 			and bs.has("run") and bs.has("stop") and bs.has("home") and bs.has("slow") and bs.has("erase")
 			and bs.has("clear") and bs.has("close"), str(bs.keys()))
 	var inside: bool = true
