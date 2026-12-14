@@ -13,6 +13,8 @@ extends ScenarioBase
 ##  * кассир называет рыбки героя, доска ратуши листает объявления, часы в башне бьют;
 ##  * вещь вплотную к двери — E по вещи, а не выход на улицу: кто ближе к герою, тому и E;
 ##  * у двери подсказка по вывеске: в банк, в лавку, в ратушу;
+##  * карты соседних домов накрывают друг друга, поэтому дом чужого героя (сеть) — тот, в
+##    который он вошёл, а не тот, чья дверь ближе (#1037);
 ##  * домики Мурграда — как были: один-два этажа, вещи по хозяину.
 
 const HOMES: Array = [31337, 4242, 12345]
@@ -48,6 +50,7 @@ func run() -> void:
 	await _visit_hall()
 	await _item_by_door()
 	await _door_hints()
+	_neighbors()
 	make_biome(Biomes.MEADOW, _seed0)
 	await wait(0.2)
 	finish()
@@ -535,3 +538,101 @@ func _door_hints() -> void:
 		player.vel = Vector2.ZERO
 		await wait(0.3)
 		ok("у пекарни подсказка прежняя", UI.hud.hint_text == HUD.HINT_BAKERY, "«%s»" % UI.hud.hint_text)
+
+
+# ------------------------------------------------------------------ СОСЕДИ ЧЕРЕЗ СТЕНУ (#1037)
+
+## Карта дома шире дома, а дома Города стоят стена к стене: карты соседей накрывают друг друга.
+## Дом чужого героя (прокси хоста, марионетка клиента) — тот, в который он вошёл: его
+## запоминают на входе (Player.net_set_inside). Свой герой тут стоит за чужого: ему приходят
+## «пакеты» — в гостях или нет и где он стоит.
+func _neighbors() -> void:
+	# Расчёт краёв карты без самой карты сходится с построенной картой — у каждого дома.
+	var off: Array = []
+	for h in World.village_houses:
+		var vh: VillageHouse = h
+		var had: bool = vh.interior != null
+		var it: HouseInterior = vh.open_interior()
+		var span: Vector2 = HouseInterior.span_x(vh)
+		if absf(span.x - it.global_position.x) > 0.01 or absf(span.y - (it.global_position.x + float(it.cols) * HouseInterior.C)) > 0.01 \
+				or not is_equal_approx(it.door_spawn().x, vh.door_pos().x):
+			off.append("%s: %s против %.0f" % [vh.trade(), str(span), it.global_position.x])
+		if not had:
+			vh.close_interior()
+	ok("края карты дома считаются и без карты — как у построенной; вошедший стоит ровно у двери", off.is_empty(), str(off))
+	# Пары соседей, у которых карты накрывают друг друга; берём самую широкую, где место гостя у
+	# стены ближе к чужой двери, чем к своей.
+	var pairs: int = 0
+	var a: VillageHouse = null
+	var b: VillageHouse = null
+	var widest: float = 0.0
+	var gap: float = HouseInterior.C + 9.0
+	var doors: float = INF
+	for ha in World.village_houses:
+		for hb in World.village_houses:
+			var la: VillageHouse = ha
+			var rb: VillageHouse = hb
+			if la == rb or rb.door_pos().x <= la.door_pos().x or absf(rb.door_pos().y - la.door_pos().y) > 1.0:
+				continue
+			doors = minf(doors, rb.door_pos().x - la.door_pos().x)
+			var over: float = HouseInterior.span_x(la).y - HouseInterior.span_x(rb).x
+			if over < 2.0 * HouseInterior.C:
+				continue
+			pairs += 1
+			var gx: float = HouseInterior.span_x(rb).x + gap
+			if over > widest and absf(gx - la.door_pos().x) + 8.0 < absf(gx - rb.door_pos().x):
+				widest = over
+				a = la
+				b = rb
+	print("  [соседи] пар домов с накрывающими друг друга картами: %d, самое широкое — %.0f px; двери не ближе %.0f px" % [pairs,
+			widest, doors])
+	ok("в городе есть соседи, чьи карты накрывают друг друга, а двери домов — не ближе двух Player.NET_ENTER_REACH",
+			a != null and b != null and doors > 2.0 * Player.NET_ENTER_REACH, "пар %d, двери от %.0f px" % [pairs, doors])
+	if a == null or b == null:
+		return
+	var home: Vector2 = player.global_position
+	var door_b: Vector2 = b.door_pos() + Vector2(0.0, 5.0)
+	var wall: Vector2 = Vector2(HouseInterior.span_x(b).x + gap, door_b.y)
+	# Вошёл в дом Б: стоит у его двери.
+	player.net_set_inside(true, door_b)
+	player.global_position = door_b
+	var entered: bool = player.guest_house() == b
+	# Подошёл к стене со стороны соседа: дверь дома А ближе, его карта накрывает героя.
+	player.net_set_inside(true, wall)
+	player.global_position = wall
+	ok("чужой герой вошёл в дом Б и подошёл к стене соседа: по месту вышел бы дом А, а дом его — по-прежнему Б", entered
+			and World.house_around(wall) == a and player.guest_house() == b and CityShop.shop_of(player, IDs.I.PIE) == null,
+			"по месту «%s», дом «%s»" % [(World.house_around(wall) as VillageHouse).trade() if World.house_around(wall) != null else "нет",
+			(player.guest_house() as VillageHouse).trade() if player.guest_house() is VillageHouse else "нет"])
+	ok("его место для мира — у двери дома Б", player.street_pos().distance_to(b.door_pos()) < 8.0, str(player.street_pos()))
+	# Вышел.
+	player.net_set_inside(false, door_b)
+	player.global_position = door_b
+	ok("вышел — дома нет", player.guest_house() == null and player.net_house == null and not player.indoors())
+	# Вход не застали: первый же пакет — уже у стены. Тогда — по месту, как раньше.
+	player.net_set_inside(true, wall)
+	player.global_position = wall
+	var guessed: bool = player.guest_house() == World.house_around(wall)
+	player.net_set_inside(false, wall)
+	# «Вышел» потерялся, а герой уже в другом доме, далеко: запомненный дом его не накрывает.
+	var far: VillageHouse = null
+	for h in World.village_houses:
+		var vh: VillageHouse = h
+		if far == null or absf(vh.door_pos().x - b.door_pos().x) > absf(far.door_pos().x - b.door_pos().x):
+			far = vh
+	player.net_set_inside(true, door_b)
+	var jumped: bool = false
+	if far != null and not HouseInterior.may_cover(b.door_pos(), far.door_pos(), HouseInterior.reach_up(b)):
+		player.net_set_inside(true, far.door_pos() + Vector2(0.0, 5.0))
+		player.global_position = far.door_pos() + Vector2(0.0, 5.0)
+		jumped = player.guest_house() == far
+	# В небе над городом карты домов нет: «в гостях» там — без дома.
+	var sky: Vector2 = door_b + Vector2(0.0, -900.0)
+	player.net_set_inside(true, sky)
+	player.global_position = sky
+	var nowhere: bool = player.guest_house() == null
+	player.net_set_inside(false, sky)
+	player.global_position = home
+	player.vel = Vector2.ZERO
+	ok("вход не застали — дом по месту; оказался вне карты запомненного дома — дом заново; в небе дома нет",
+			guessed and jumped and nowhere, "по месту %s, другой дом %s, небо %s" % [str(guessed), str(jumped), str(nowhere)])
