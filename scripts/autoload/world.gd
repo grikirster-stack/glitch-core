@@ -3645,10 +3645,13 @@ func _slopes_near(pos: Vector2, motion: Vector2, size: Vector2) -> bool:
 ## Ход героя (свой, прокси, сон): как move_body, но горки — по поверхности. grounded —
 ## стоял на земле до хода: тогда он сам шагает вверх до SLOPE_STEP px (на горку, на
 ## полублок) и прилипает к спуску, а не слетает с него. Без горок рядом — move_body.
-## ledge_from и ledge_skip — уступы домов Города (ADR-026, ledge_between): INF — уступов
-## для этого хода нет (полёт, планирование); встал на уступ — в ответе "ledge": true.
+## Уступы домов (ADR-026): ledge_from — с какой высоты герой пришёл, INF — уступов для этого
+## хода нет (полёт, планирование); ledge_skip — где и с какой высоты он спрыгивает «вниз»;
+## ledge_follow — стоял на скате: идёт по нему, не отрываясь. Встал на уступ — в ответе
+## "ledge": true, "slope" (уступ наклонный), "slope_k" (уклон под лапами) и "ledge_top"
+## (самая высокая точка уступа).
 func move_hero(pos: Vector2, motion: Vector2, size: Vector2, grounded: bool = false,
-		ledge_from: float = INF, ledge_skip: float = -INF) -> Dictionary:
+		ledge_from: float = INF, ledge_skip: Vector2 = LEDGE_NO_SKIP, ledge_follow: bool = false) -> Dictionary:
 	var res: Dictionary = _move_hero_tiles(pos, motion, size, grounded)
 	if ledge_from == INF or motion.y < 0.0 or village_houses.is_empty():
 		return res
@@ -3658,24 +3661,36 @@ func move_hero(pos: Vector2, motion: Vector2, size: Vector2, grounded: bool = fa
 	var feet_to: float = p.y + half.y
 	if feet_to < feet_from - 0.001:
 		return res   # клетки подняли героя (шаг на горку): уступ тут ни при чём
-	# Держит «вверх» и уже в воздухе — цепляется за уступ, до которого чуть не допрыгнул.
-	var mantle: float = LEDGE_MANTLE if ledge_from == -INF and not grounded else 0.0
-	var y: float = ledge_between(feet_from, feet_to, p.x - half.x, p.x + half.x, ledge_from, ledge_skip, mantle)
-	if y == INF:
+	var hit: Dictionary = {}
+	if ledge_follow and grounded:
+		# Идёт по скату: поднимается и опускается вместе с ним, не отрываясь.
+		hit = ledge_along(feet_from, p.x, half.x, maxf(LEDGE_STEP, absf(motion.x) * 2.0 + 2.0))
+	if hit.is_empty():
+		# Держит «вверх» и уже в воздухе — цепляется за уступ, до которого чуть не допрыгнул.
+		var mantle: float = LEDGE_MANTLE if ledge_from == -INF and not grounded else 0.0
+		hit = ledge_between(feet_from, feet_to, pos.x, p.x, half.x, ledge_from, ledge_skip, mantle)
+	if hit.is_empty():
 		return res
-	p.y = y - half.y - 0.01
-	res["position"] = p
+	var stand: Vector2 = Vector2(p.x, float(hit["y"]) - half.y - 0.01)
+	if absf(stand.y - p.y) > 0.001 and _hero_blocked(stand, size):
+		return res   # на уступе стоит блок мира: встать некуда
+	res["position"] = stand
 	res["hit_y"] = true
 	res["on_ground"] = true
 	res["ledge"] = true
+	res["slope"] = bool(hit["sloped"])
+	res["slope_k"] = float(hit["k"])
+	res["ledge_top"] = float(hit["top"])
+	res["ledge_house"] = hit["house"]
 	return res
 
 
 # ------------------------------------------------------------ УСТУПЫ ДОМОВ (ADR-026)
-# Подоконники, навесы, карнизы и балкончики домов Города держат героя (VillageHouse.ledges).
-# Это не клетки мира: снизу сквозь уступ проходят, сверху на него встают. Держат только
-# героя — мячик, вещи, тени и луч уступов не замечают. В сохранение и в сеть ничего не
-# идёт: уступы считаются из домов, дома — из номера мира.
+# Подоконники, навесы, карнизы, балкончики, трубы и скаты крыш держат героя
+# (VillageHouse.ledges). Уступ — ломаная в мировых px: ровная полка или наклонный скат. Это
+# не клетки мира: снизу сквозь уступ проходят, сверху на него встают. Держат только героя —
+# мячик, вещи, тени и луч уступов не замечают. В сохранение и в сеть ничего не идёт: уступы
+# считаются из домов, дома — из номера мира.
 
 ## Тело шире уступа на столько px с каждой стороны ещё стоит на нём: край лапы — не опора.
 const LEDGE_INSET: float = 2.0
@@ -3686,41 +3701,116 @@ const LEDGE_GRIP: float = 0.5
 ## на него. Прыжок котика — 49 px, этаж дома — 48: без запаса до следующего карниза
 ## оставался бы один пиксель.
 const LEDGE_MANTLE: float = 6.0
+## Герой идёт по скату: за ход поднимается или опускается вслед за ним не больше чем на
+## столько px. Столько же — ступенька на стыке двух крыш: с ската пристройки на скат дома.
+const LEDGE_STEP: float = 14.0
+## «Герой ни с чего не спрыгивает» для move_hero и ledge_between.
+const LEDGE_NO_SKIP: Vector2 = Vector2(0.0, -INF)
+
+
+## Высота уступа line под телом: середина тела — x, полуширина — half. За краем уступа —
+## высота края, пока тело стоит на нём хотя бы лапой. INF — тело не над уступом.
+static func ledge_y(line: PackedVector2Array, x: float, half: float) -> float:
+	var reach: float = half - LEDGE_INSET
+	if x + reach < line[0].x or x - reach > line[line.size() - 1].x:
+		return INF
+	return VillageHouse.line_y(line, x)
+
+
+## Уступ наклонный: по нему идут вверх и вниз (скат, навес крыльца, купол).
+static func ledge_sloped(line: PackedVector2Array) -> bool:
+	for i in range(1, line.size()):
+		if absf(line[i].y - line[0].y) > 0.01:
+			return true
+	return false
+
+
+## Что герой узнаёт об уступе, на который встал: высота под лапами, самая высокая точка,
+## наклонный ли он, уклон под лапами и чей это дом.
+static func _ledge_hit(line: PackedVector2Array, y: float, x: float, house: VillageHouse) -> Dictionary:
+	return {"y": y, "top": VillageHouse.line_top(line), "sloped": ledge_sloped(line),
+			"k": VillageHouse.line_slope(line, x), "house": house}
 
 
 ## Верхний уступ, через который за этот ход прошли ступни героя: они опустились с feet_from
-## до feet_to (мировые px), тело занимает x0…x1. from — с какой высоты герой пришёл: уступ
-## ловит его, только если лежит не выше (y ≥ from − 1); −INF — ловит любой (герой держит
-## «вверх» или падает с неба). skip — уступы не ниже этой высоты пропускаем: с них герой
-## как раз спрыгивает. mantle — на сколько px ниже верха уступа ступни ещё цепляются за него
-## (герой подтягивается). Возвращает y уступа или INF — опоры нет.
-func ledge_between(feet_from: float, feet_to: float, x0: float, x1: float, from: float = -INF,
-		skip: float = -INF, mantle: float = 0.0) -> float:
+## до feet_to (мировые px), середина тела прошла от x_from до x_to, полуширина тела — half.
+## from — с какой высоты герой пришёл: уступ ловит его, только если лежит не выше
+## (y ≥ from − 1); −INF — ловит любой (герой держит «вверх» или падает с неба). skip — где
+## (x) и с какой высоты (y) герой спрыгивает: уступ, который там был у него под лапами или
+## выше, пропускаем. mantle — на сколько px ниже верха уступа ступни ещё цепляются за него
+## (герой подтягивается). Пусто — опоры нет; иначе — как в _ledge_hit.
+func ledge_between(feet_from: float, feet_to: float, x_from: float, x_to: float, half: float,
+		from: float = -INF, skip: Vector2 = LEDGE_NO_SKIP, mantle: float = 0.0) -> Dictionary:
 	var best: float = INF
-	var left: float = x0 + LEDGE_INSET
-	var right: float = x1 - LEDGE_INSET
+	var best_line: PackedVector2Array = PackedVector2Array()
+	var best_house: VillageHouse = null
+	var reach: float = half - LEDGE_INSET
 	for h in village_houses:
 		if not is_instance_valid(h):
 			continue
 		var house: VillageHouse = h
 		var span: Vector2 = house.ledge_span()
-		if right < span.x or left > span.y:
+		if x_to + reach < span.x or x_to - reach > span.y:
 			continue
 		for l in house.ledges():
-			var ledge: Vector3 = l
-			if ledge.x >= best or ledge.x < feet_from - LEDGE_GRIP - mantle or ledge.x > feet_to + 0.01:
+			var line: PackedVector2Array = l
+			var y: float = ledge_y(line, x_to, half)
+			if y >= best or y > feet_to + 0.01:
+				continue   # не над уступом, уступ ниже найденного или до него ещё не долетел
+			# До хода герой был на уступе или над ним: скат над головой не ловит.
+			if feet_from > VillageHouse.line_y(line, x_from) + LEDGE_GRIP + mantle:
 				continue
-			if ledge.x < from - 1.0 or ledge.x <= skip:
+			if y < from - 1.0 or ledge_y(line, skip.x, half) <= skip.y:
 				continue
-			if right < ledge.y or left > ledge.z:
+			best = y
+			best_line = line
+			best_house = house
+	if best == INF:
+		return {}
+	return _ledge_hit(best_line, best, x_to, best_house)
+
+
+## Уступ, по которому герой идёт дальше: стоял на скате ступнями на высоте feet, середина
+## тела теперь в x. Скат под ним не дальше step px по высоте — герой на нём; кончился — на
+## другом скате, а нет его — на ровном уступе в тех же пределах. Из нескольких — верхний.
+## Пусто — идти не по чему: дальше падение (ledge_between).
+func ledge_along(feet: float, x: float, half: float, step: float) -> Dictionary:
+	var best: float = INF
+	var best_line: PackedVector2Array = PackedVector2Array()
+	var best_house: VillageHouse = null
+	var best_sloped: bool = false
+	var reach: float = half - LEDGE_INSET
+	for h in village_houses:
+		if not is_instance_valid(h):
+			continue
+		var house: VillageHouse = h
+		var span: Vector2 = house.ledge_span()
+		if x + reach < span.x or x - reach > span.y:
+			continue
+		for l in house.ledges():
+			var line: PackedVector2Array = l
+			var y: float = ledge_y(line, x, half)
+			if y < feet - step or y > feet + step:
 				continue
-			best = ledge.x
-	return best
+			var sloped: bool = ledge_sloped(line)
+			if best_sloped and not sloped:
+				continue
+			if sloped == best_sloped and y >= best:
+				continue
+			best = y
+			best_line = line
+			best_house = house
+			best_sloped = sloped
+	if best == INF:
+		return {}
+	return _ledge_hit(best_line, best, x, best_house)
 
 
 ## Есть ли уступ прямо над героем — не выше reach px над ступнями feet и над телом x0…x1:
 ## по нему подсказка зовёт запрыгнуть.
 func ledge_above(feet: float, x0: float, x1: float, reach: float) -> bool:
+	var x: float = (x0 + x1) * 0.5
+	var half: float = (x1 - x0) * 0.5
 	for h in village_houses:
 		if not is_instance_valid(h):
 			continue
@@ -3729,11 +3819,24 @@ func ledge_above(feet: float, x0: float, x1: float, reach: float) -> bool:
 		if x1 < span.x or x0 > span.y:
 			continue
 		for l in house.ledges():
-			var ledge: Vector3 = l
-			if ledge.x < feet - 1.0 and ledge.x >= feet - reach and x1 - LEDGE_INSET >= ledge.y \
-					and x0 + LEDGE_INSET <= ledge.z:
+			var y: float = ledge_y(l, x, half)
+			if y < feet - 1.0 and y >= feet - reach:
 				return true
 	return false
+
+
+## Верхний уступ под точкой x (тело полуширины half) не выше ступней feet — куда герой
+## встанет, упав отсюда. INF — под ним уступов нет. Для сценариев и кадров.
+func ledge_below(feet: float, x: float, half: float) -> float:
+	var best: float = INF
+	for h in village_houses:
+		if not is_instance_valid(h):
+			continue
+		for l in (h as VillageHouse).ledges():
+			var y: float = ledge_y(l, x, half)
+			if y >= feet - LEDGE_GRIP and y < best:
+				best = y
+	return best
 
 
 ## Ход героя по клеткам мира — без уступов домов (их добавляет move_hero).

@@ -13,7 +13,7 @@ extends SceneTree
 ##   inside — герой внутри дома с делом --trade (ближний к площади): вся карта дома в кадре,
 ##            герой стоит у вещи --at (без неё — у первой вещи первого этажа);
 ##   shop   — фасад дома с делом --trade: вывеска над дверью и навес;
-##   roofs  — котик на краю крыши лавки в три этажа: под ним карнизы, навес и подоконник,
+##   roofs  — котик на крыше лавки в три этажа: под ним карнизы, навес и подоконник,
 ##            по которым он туда залез (уступы домов, docs/adr/0026-city-ledges.md).
 
 const HARD_LIMIT: float = 40.0
@@ -175,12 +175,11 @@ func _run() -> void:
 			return
 		var base: Vector2 = climb.get("floor_left")
 		var wide: float = float(climb.call("wall_w"))
-		var top: float = INF
-		for l in climb.call("ledges"):
-			top = minf(top, (l as Vector3).x)
+		# Герой встаёт на крышу сам — на её скат или верх стены: уступ ловит того, кто пришёл «с неба».
+		var px: float = base.x + wide * 0.62
+		var top: float = float(world.call("ledge_below", -INF, px, 6.0))
 		zoom = 2.5
-		# Герой встаёт на край крыши сам: уступ ловит того, кто пришёл «с неба».
-		player.global_position = Vector2(base.x + wide * 0.62, top - 12.0)
+		player.global_position = Vector2(px, top - 12.0)
 		player.set("vel", Vector2.ZERO)
 		player.set("_ledge_from", -INF)
 		player.set("facing", 1)
