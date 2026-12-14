@@ -1,7 +1,7 @@
 extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## mp_dawn_gift: подарок рассвета по сети (Perks, docs/adr/0021-dawn-gift.md).
 ##
-## Подарки героя считает хост. Владельцу героя маска и «подарок ждёт» приходят байтом
+## Подарки героя считает хост. Владельцу героя маска и «подарок ждёт» приходят двумя байтами
 ## пакета OWN, три карточки он считает сам — от сида мира, своего ключа и маски, как и хост.
 ## Выбор уходит хосту командой InvOp.UNLOCK: хост сверяет карточку с тремя предложенными.
 ##
@@ -13,10 +13,13 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##  * подарок действует по обе стороны: вещь летит к герою клиента издалека (подбор считает
 ##    хост), а прыгает клиент выше сам — и хост его не одёргивает;
 ##  * правила срока (ADR-021, § 8) держит хост: подарок взят только что — следующий рассвет
-##    нового не приносит; срок подарка вышел — он уходит, клиент видит это по маске и ему сказано.
+##    нового не приносит; срок подарка вышел — он уходит, клиент видит это по маске и ему сказано;
+##  * восьмой подарок, «Огнеупорные усы» (§ 9), доходит до клиента в маске — в прежний байт он
+##    не влезал; героя клиента в лаве хост жжёт вдвое слабее, а клиенту сказано про усы.
 
 const WAIT: float = 8.0
-const BARS: Array[String] = ["placed", "ctrl", "dawn", "took", "cheat0", "cheat", "granted", "jumped", "gone", "done"]
+const BARS: Array[String] = ["placed", "ctrl", "dawn", "took", "cheat0", "cheat", "granted", "jumped", "gone", "whiskers",
+		"lava", "done"]
 ## Вещь лежит дальше обычного притяжения, но ближе, чем тянет «Магнитный хвост».
 const FAR: float = ItemEntity.MAGNET_DIST + 30.0
 
@@ -121,6 +124,30 @@ func run_host() -> void:
 			and (p0.perks & _bit(Perks.MAGNET)) != 0 and (int(took) == spring_i or (p0.perks & (1 << int(took))) != 0),
 			"маска %d, выбран был %d" % [p0.perks, int(took)])
 	await barrier("gone", -1, 40.0)
+
+	# --- 6. «Огнеупорные усы» (§ 9): восьмой подарок доходит до клиента, лава жжёт его героя слабее.
+	p0.call("_set_perks", p0.perks | _bit(Perks.FIREPROOF))
+	await barrier("whiskers", -1, 40.0)
+	var tub: Vector2i = World.world_to_cell(p0.global_position)
+	p0.hp = p0.max_hp()
+	p0.invuln = 0.0
+	World.set_tile(tub.x - 1, tub.y, IDs.T.STONE)
+	World.set_tile(tub.x + 1, tub.y, IDs.T.STONE)
+	World.set_tile(tub.x, tub.y, IDs.T.LAVA)
+	var hp0: float = p0.hp
+	var waited: float = 0.0
+	while waited < 4.0 and p0.hp >= hp0 - 0.01:
+		await wait(0.02)
+		waited += 0.02
+	var bite: float = hp0 - p0.hp
+	ok("хост: героя клиента с «Огнеупорными усами» лава жжёт вдвое слабее — порция %.1f, а не %.0f" % [
+			Balance.LAVA_BITE * Perks.LAVA_K, Balance.LAVA_BITE], is_equal_approx(bite, Balance.LAVA_BITE * Perks.LAVA_K),
+			"порция %.2f за %.2f с" % [bite, waited])
+	await barrier("lava", -1, 40.0)
+	World.set_tile(tub.x, tub.y, IDs.T.AIR)
+	World.set_tile(tub.x - 1, tub.y, IDs.T.AIR)
+	World.set_tile(tub.x + 1, tub.y, IDs.T.AIR)
+	p0.hp = p0.max_hp()
 	await barrier("done")
 	if is_instance_valid(e):
 		e.queue_free()
@@ -216,6 +243,19 @@ func run_client(i: int) -> void:
 		return note_has("Подарок «%s» с котиком до следующего рассвета." % Perks.name_of(magnet_i)), WAIT)
 			and player.gift_left(magnet_i) == 1, "осталось %d | %s" % [player.gift_left(magnet_i), _notes()])
 	await barrier("gone", -1, 40.0)
+
+	# --- 6. Восьмой подарок: в прежний байт пакета он не влезал.
+	var whiskers: int = Perks.index_of(Perks.FIREPROOF)
+	ok("c%d: «Огнеупорные усы» — восьмой подарок — пришли в маске с хоста, клиенту сказано" % i, await wait_until(func() -> bool:
+		return (player.perks & _bit(Perks.FIREPROOF)) != 0 and note_has("Подарок рассвета: «%s»" % Perks.name_of(whiskers)), WAIT)
+			and whiskers == 7 and (player.perks & _bit(Perks.MAGNET)) != 0, "маска %d | %s" % [player.perks, _notes()])
+	UI.hud.clear_notes()
+	await barrier("whiskers", -1, 40.0)
+	ok("c%d: в лаве клиенту сказано про усы, а не «Горячо!»" % i, await wait_until(func() -> bool:
+		return note_has("Огнеупорные усы: лава жжёт вдвое слабее"), WAIT) and not note_has("Горячо! Выпрыгивай"), _notes())
+	ok("c%d: ожог считает хост — здоровье убывает и у клиента" % i, await wait_until(func() -> bool:
+		return player.hp < player.max_hp() - 1.0, WAIT), "здоровье %.1f" % player.hp)
+	await barrier("lava", -1, 40.0)
 	await barrier("done")
 	finish()
 

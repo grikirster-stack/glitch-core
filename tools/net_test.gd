@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 109
-const SCHEMA_HASH: String = "ff44b56fe52811be4a1e41c437aa4164"
+const SCHEMA_PROTO: int = 110
+const SCHEMA_HASH: String = "01cea633eca3ada9fcb305413f32c9a6"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -359,21 +359,29 @@ func _codec() -> bool:
 	ok("STATE пустой", NetCodec.decode_state(NetCodec.encode_state(1, [], [], [])).get("tick") == 1)
 
 	# Свой герой
-	# Подарки рассвета (Perks): два подарка из семи и «подарок ждёт» — в байте, где раньше
-	# шёл таймер укрытия в вентиляции (#705).
-	var gifts: int = Perks.pack((1 << Perks.index_of(Perks.SPRING)) | (1 << Perks.index_of(Perks.LIVES)), true)
-	var own: Dictionary = {"hp": 0.0, "flags": NetCodec.OF_STUN | NetCodec.OF_SLEEP, "spare": gifts,
+	# Подарки рассвета (Perks): три подарка из восьми и «подарок ждёт» — в двух байтах (PROTO
+	# 110: восьмому подарку, «Огнеупорным усам», в прежнем одном байте не хватило места).
+	var gifts: int = Perks.pack((1 << Perks.index_of(Perks.SPRING)) | (1 << Perks.index_of(Perks.LIVES))
+			| (1 << Perks.index_of(Perks.FIREPROOF)), true)
+	var own: Dictionary = {"hp": 0.0, "flags": NetCodec.OF_STUN | NetCodec.OF_SLEEP, "gifts": gifts,
 			"emp_cd": 8.0, "seq_ack": 65535, "fatigue": 87.0, "bed": true}
 	var ob: PackedByteArray = NetCodec.encode_own(own)
-	ok("OWN без поправки — 7 Б (с усталостью и сном), туда-обратно", ob.size() == 7 and NetCodec.decode_own(ob) == own,
+	ok("OWN без поправки — 8 Б (с усталостью и сном), туда-обратно", ob.size() == 8 and NetCodec.decode_own(ob) == own,
 			str(NetCodec.decode_own(ob)))
-	ok("OWN: подарки рассвета — в байте 2 (маска и «ждёт»), бит укрытия не стоит",
-			ob[2] == gifts and Perks.pending_of(ob[2]) and Perks.count(Perks.mask_of(ob[2])) == 2 and (ob[1] & 1) == 0,
-			"байт %d, флаги %d" % [ob[2], ob[1]])
+	var word: int = ob.decode_u16(2)
+	ok("OWN: подарки рассвета — в байтах 2–3 (маска и «ждёт»), восьмой подарок на месте",
+			word == gifts and Perks.pending_of(word) and Perks.count(Perks.mask_of(word)) == 3
+			and Perks.has(Perks.mask_of(word), Perks.FIREPROOF) and (ob[1] & 1) == 0, "слово %d, флаги %d" % [word, ob[1]])
 	var plain: Dictionary = own.duplicate()
-	plain.erase("spare")
-	ok("OWN хоста прежней версии: байт подарков — ноль, подарков нет",
-			NetCodec.encode_own(plain)[2] == 0 and int(NetCodec.decode_own(NetCodec.encode_own(plain))["spare"]) == 0)
+	plain.erase("gifts")
+	ok("OWN без поля подарков: слово — ноль, подарков нет",
+			NetCodec.encode_own(plain).decode_u16(2) == 0 and int(NetCodec.decode_own(NetCodec.encode_own(plain))["gifts"]) == 0)
+	# Маска подарков вмещает весь список и «ждёт» отдельно от него; пятнадцать подарков — предел.
+	var all_gifts: int = (1 << Perks.LIST.size()) - 1
+	ok("подарки: весь список и «ждёт» — туда-обратно; в двух байтах места на пятнадцать",
+			Perks.mask_of(Perks.pack(all_gifts, true)) == all_gifts and Perks.pending_of(Perks.pack(all_gifts, true))
+			and not Perks.pending_of(Perks.pack(all_gifts, false)) and Perks.LIST.size() == 8 and Perks.LIST.size() <= 15
+			and Perks.pack(all_gifts, true) <= 0xFFFF)
 	# Перо ночной птицы (ADR-025): «птичка» — бит 0 флагов OWN и бит 2 флагов игрока в STATE.
 	var bird_own: Dictionary = own.duplicate()
 	bird_own["flags"] = int(own["flags"]) | NetCodec.OF_BIRD
@@ -388,8 +396,10 @@ func _codec() -> bool:
 	var own2: Dictionary = own.duplicate()
 	own2["correction"] = Vector2(10240, 2880)
 	var ob2: PackedByteArray = NetCodec.encode_own(own2)
-	ok("OWN с поправкой — 11 Б, туда-обратно", ob2.size() == 11 and NetCodec.decode_own(ob2) == own2)
-	ok("OWN: флаг поправки без поправки → {}", NetCodec.decode_own(ob2.slice(0, 7)).is_empty())
+	ok("OWN с поправкой — 12 Б, туда-обратно", ob2.size() == 12 and NetCodec.decode_own(ob2) == own2)
+	ok("OWN: флаг поправки без поправки → {}", NetCodec.decode_own(ob2.slice(0, 8)).is_empty())
+	ok("OWN прежней раскладки (7 и 11 Б) не читается", NetCodec.decode_own(ob.slice(0, 7)).is_empty()
+			and NetCodec.decode_own(ob2.slice(0, 11)).is_empty())
 
 	# Ввод клиента
 	var keys: Dictionary = {KEY_A: true, KEY_SPACE: true, KEY_G: true, KEY_S: true, KEY_D: false}
