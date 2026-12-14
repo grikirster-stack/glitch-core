@@ -42,6 +42,7 @@ func run() -> void:
 	await _food()
 	await _lives()
 	await _eyes()
+	await _lava()
 	await _saved()
 	_pm.close()
 	Game.gifts_in_scenario = false
@@ -58,8 +59,8 @@ func run() -> void:
 # ------------------------------------------------------------------ ПРАВИЛА
 
 func _rules() -> void:
-	ok("подарков семь, носит котик не больше трёх; подарок — на девять рассветов, между подарками — десять минут игры",
-			Perks.LIST.size() == 7 and Perks.HOLD == 3 and Perks.LIFE == 9 and is_equal_approx(Perks.GAP, 600.0),
+	ok("подарков восемь, носит котик не больше трёх; подарок — на девять рассветов, между подарками — десять минут игры",
+			Perks.LIST.size() == 8 and Perks.HOLD == 3 and Perks.LIFE == 9 and is_equal_approx(Perks.GAP, 600.0),
 			"носит %d, срок %d, пауза %.0f с" % [Perks.HOLD, Perks.LIFE, Perks.GAP])
 	# Новый мир, сутки — четыре минуты, подарок берут сразу: на каких рассветах он приходит и
 	# сколько подарков с котиком одновременно.
@@ -84,15 +85,17 @@ func _rules() -> void:
 			Perks.leaving(0b0010101, until) == 2 and Perks.leaving(0b0000101, until) == -1 and Perks.leaving(0b0010111, until) == 1,
 			"%d, %d, %d" % [Perks.leaving(0b0010101, until), Perks.leaving(0b0000101, until), Perks.leaving(0b0010111, until)])
 	var bits: Dictionary = {Perks.SPRING: Perks.B_SPRING, Perks.PADS: Perks.B_PADS, Perks.MAGNET: Perks.B_MAGNET,
-			Perks.FISHTAIL: Perks.B_FISHTAIL, Perks.BELLY: Perks.B_BELLY, Perks.EYES: Perks.B_EYES, Perks.LIVES: Perks.B_LIVES}
+			Perks.FISHTAIL: Perks.B_FISHTAIL, Perks.BELLY: Perks.B_BELLY, Perks.EYES: Perks.B_EYES, Perks.LIVES: Perks.B_LIVES,
+			Perks.FIREPROOF: Perks.B_FIREPROOF}
 	var bits_ok: bool = bits.size() == Perks.LIST.size()
 	for id in bits:
 		bits_ok = bits_ok and int(bits[id]) == 1 << Perks.index_of(String(id))
 	ok("бит каждого подарка стоит на его месте в списке", bits_ok)
 	var all: int = (1 << Perks.LIST.size()) - 1
-	ok("маска подарков и «подарок ждёт» — один байт, туда и обратно",
-			Perks.pack(all, true) == 0xFF and Perks.mask_of(Perks.pack(0x55, true)) == 0x55
-			and Perks.pending_of(Perks.pack(0x55, true)) and not Perks.pending_of(Perks.pack(0x55, false)))
+	ok("маска подарков и «подарок ждёт» — два байта, туда и обратно; места — на пятнадцать подарков",
+			Perks.pack(all, true) == (0x8000 | all) and Perks.mask_of(Perks.pack(0xD5, true)) == 0xD5
+			and Perks.pending_of(Perks.pack(0xD5, true)) and not Perks.pending_of(Perks.pack(0xD5, false))
+			and Perks.pack(0x7FFF, true) == 0xFFFF and Perks.LIST.size() <= 15)
 	var first: PackedInt32Array = Perks.offer(31337, 5, 0)
 	var differ: bool = first.size() == Perks.CARDS
 	for i in first.size():
@@ -692,6 +695,95 @@ func _eyes() -> void:
 	_perks(0)
 
 
+# ------------------------------------------------------------------ ОГНЕУПОРНЫЕ УСЫ
+
+## Самое широкое лавовое море Адского края на сорока мирах, клеток (ADR-001, § 4.11).
+const WIDEST_SEA: int = 52
+
+
+## Жёлоб лавы в каменном коробе: в нём котик стоит и идёт по каменному дну. Без подарка лава
+## жжёт порциями по Balance.LAVA_BITE, с «Огнеупорными усами» — вдвое слабее, так же часто; подарок
+## называет себя вместо «Горячо!». И расчёт: сколько клеток лавы котик проходит вброд.
+func _lava() -> void:
+	var x0: int = _cx + 100
+	var len: int = 16
+	_carve_box(x0, x0 + len - 1, _floor - 4, _floor)
+	for x in range(x0, x0 + len):
+		World.set_tile(x, _floor - 1, IDs.T.LAVA)
+	await wait(0.3)
+	# --- Без подарка.
+	_perks(0)
+	var plain: Array[float] = await _lava_bites(x0 + 1, 3.0)
+	ok("без подарка лава жжёт по Balance.LAVA_BITE и говорит «Горячо!»", _all_equal(plain, Balance.LAVA_BITE) and plain.size() >= 5
+			and note_has("Горячо! Выпрыгивай из лавы!") and not note_has("Огнеупорные усы"), "%s | %s" % [str(plain), _notes()])
+	# Скорость вброд: две секунды шагом по дну жёлоба.
+	_reset_hero()
+	player.invuln = 1.0e9
+	player.global_position = _stand_at(x0 + 1, _floor)
+	player.vel = Vector2.ZERO
+	await wait(0.2)
+	var from: float = player.global_position.x
+	hold(KEY_D)
+	await wait(2.0)
+	release_all()
+	var speed: float = (player.global_position.x - from) / 2.0
+	await wait(0.2)
+	# --- С подарком.
+	_only(Perks.FIREPROOF)
+	var cool: Array[float] = await _lava_bites(x0 + 1, 3.0)
+	ok("«Огнеупорные усы»: порция ожога вдвое меньше, порции идут так же часто",
+			_all_equal(cool, Balance.LAVA_BITE * Perks.LAVA_K) and is_equal_approx(Perks.LAVA_K, 0.5)
+			and absi(cool.size() - plain.size()) <= 1 and is_equal_approx(Perks.lava_k(0), 1.0), "%s против %s" % [str(cool), str(plain)])
+	ok("подарок называет себя вместо «Горячо!»", note_has("Огнеупорные усы: лава жжёт вдвое слабее")
+			and not note_has("Горячо! Выпрыгивай из лавы!"), _notes())
+	# Вброд: здоровья хватает на столько секунд, а шагом по дну это столько клеток.
+	var secs_plain: float = Player.MAX_HP / Balance.LAVA_BITE * Balance.LAVA_BITE_GAP
+	var secs_cool: float = Player.MAX_HP / (Balance.LAVA_BITE * Perks.LAVA_K) * Balance.LAVA_BITE_GAP
+	var cells_plain: float = speed * secs_plain / float(World.TILE)
+	var cells_cool: float = speed * secs_cool / float(World.TILE)
+	print("  [усы] вброд по лаве %.0f px/с; ста здоровья хватает без подарка на %.0f с — %.0f клеток, с подарком на %.0f с — %.0f клеток" % [
+			speed, secs_plain, cells_plain, secs_cool, cells_cool])
+	ok("вброд: без подарка самое широкое море Адского края не перейти, с подарком — можно",
+			speed > 20.0 and cells_plain < float(WIDEST_SEA) and cells_cool > float(WIDEST_SEA),
+			"без подарка %.0f клеток, с подарком %.0f, море %d" % [cells_plain, cells_cool, WIDEST_SEA])
+	_perks(0)
+	_reset_hero()
+	stand_in_corridor(4)
+	for x in range(x0, x0 + len):
+		World.set_tile(x, _floor - 1, IDs.T.STONE)
+	await wait(0.2)
+
+
+## Котик secs секунд стоит в лаве в столбце x жёлоба: порции ожога по порядку.
+func _lava_bites(x: int, secs: float) -> Array[float]:
+	_reset_hero()
+	player._lava_said = -1.0e9
+	player.global_position = _stand_at(x, _floor - 4)
+	player.vel = Vector2.ZERO
+	await wait(Balance.LAVA_BITE_GAP + 0.4)   # неуязвимость после прошлого ожога вышла
+	_reset_hero()
+	player.global_position = _stand_at(x, _floor)
+	player.vel = Vector2.ZERO
+	var out: Array[float] = []
+	var hp: float = player.hp
+	var t0: float = now()
+	while now() - t0 < secs:
+		await get_tree().physics_frame
+		if player.hp < hp - 0.001:
+			out.append(hp - player.hp)
+		hp = player.hp
+	return out
+
+
+func _all_equal(bites: Array[float], want: float) -> bool:
+	if bites.is_empty():
+		return false
+	for b in bites:
+		if not is_equal_approx(b, want):
+			return false
+	return true
+
+
 # ------------------------------------------------------------------ СОХРАНЕНИЕ
 
 func _saved() -> void:
@@ -724,6 +816,18 @@ func _saved() -> void:
 			and is_equal_approx(player.gift_at, 2900.0) and player.gift_wait() > 480.0 and player.gift_wait() <= 500.0,
 			"рассветов %d, осталось %d и %d, ждать %.0f с" % [player.gift_dawns, player.gift_left(Perks.index_of(Perks.SPRING)),
 			player.gift_left(Perks.index_of(Perks.LIVES)), player.gift_wait()])
+	# Мир, записанный до «Огнеупорных усов»: сроков в записи героя семь, а подарков теперь восемь.
+	var seven: Array = []
+	seven.resize(7)
+	seven.fill(0)
+	seven[Perks.index_of(Perks.SPRING)] = 15
+	seven[Perks.index_of(Perks.LIVES)] = 21
+	player.load_state({"pos": player.global_position, "perks": mask, "perk_until": seven, "gift_dawns": 12})
+	ok("мир, записанный с семью подарками, читается: маска и сроки на месте, восьмого подарка у котика нет",
+			player.perks == mask and player.perk_until.size() == Perks.LIST.size()
+			and player.gift_left(Perks.index_of(Perks.SPRING)) == 3 and player.gift_left(Perks.index_of(Perks.LIVES)) == 9
+			and player.perk_until[Perks.index_of(Perks.FIREPROOF)] == 0 and is_equal_approx(Perks.lava_k(player.perks), 1.0),
+			"маска %d, сроков %d: %s" % [player.perks, player.perk_until.size(), str(Array(player.perk_until))])
 	player.load_state({"pos": player.global_position})
 	ok("сохранение прежней версии — без подарков: герой как был до них; первый подарок ему придёт на ближайшем рассвете",
 			player.perks == 0 and not player.gift_pending and player.gift_wait() == 0.0 and player.gift_dawns == 0)
