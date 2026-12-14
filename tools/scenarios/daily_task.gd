@@ -488,6 +488,12 @@ func _secret() -> void:
 	if not other.is_empty():
 		it.interact(other, player)
 	var idle: bool = not Game.daily_done and Game.daily_have == 0
+	# Тайник этого мира мог найти сценарий раньше: флажок лежит в профиле — снимаем его, а в
+	# конце возвращаем профиль, каким он был.
+	var found_before: bool = Profile.read_flag("secrets", it.secret_key())
+	_forget_secret(it.secret_key())
+	if not secret.is_empty():
+		secret["done"] = false
 	var said: String = it.interact(secret, player) if not secret.is_empty() else ""
 	ok("«найди секретик в домике Мурграда»: миска и полка не в счёт; заглянул в тайник — выполнено", _key() == "secret" and idle
 			and said.contains("Секретик") and Game.daily_done and note_has("Задание дня выполнено: найди секретик в домике Мурграда"),
@@ -498,10 +504,23 @@ func _secret() -> void:
 	var again: String = it.interact(secret, player) if not secret.is_empty() else ""
 	ok("тайник уже пуст — заглянул, и задание всё равно выполнено; рыбок за задание нет", again.contains("уже нашёл")
 			and Game.daily_done and Profile.read_fish() == fish0, "«%s», рыбок %d → %d" % [again, fish0, Profile.read_fish()])
+	if not found_before:
+		_forget_secret(it.secret_key())
+		if not secret.is_empty():
+			secret["done"] = false
 	player.call("_leave_house")
 	player.global_position = at0
 	player.vel = Vector2.ZERO
 	await wait(0.3)
+
+
+## Снять в профиле флажок «секретик найден» с ключом key.
+func _forget_secret(key: String) -> void:
+	var cfg: ConfigFile = ConfigFile.new()
+	Profile.fetch(cfg, Profile.default_path())
+	if cfg.has_section_key("secrets", key):
+		cfg.erase_section_key("secrets", key)
+		Profile.store(cfg, Profile.default_path())
 
 
 ## Мир без Мурграда: задания про трубу, телескоп и секретик заменяются на «переживи ночь».
