@@ -816,6 +816,18 @@ func _saved() -> void:
 			and is_equal_approx(player.gift_at, 2900.0) and player.gift_wait() > 480.0 and player.gift_wait() <= 500.0,
 			"рассветов %d, осталось %d и %d, ждать %.0f с" % [player.gift_dawns, player.gift_left(Perks.index_of(Perks.SPRING)),
 			player.gift_left(Perks.index_of(Perks.LIVES)), player.gift_wait()])
+	# Мир, записанный до «Огнеупорных усов»: сроков в записи героя семь, а подарков теперь восемь.
+	var seven: Array = []
+	seven.resize(7)
+	seven.fill(0)
+	seven[Perks.index_of(Perks.SPRING)] = 15
+	seven[Perks.index_of(Perks.LIVES)] = 21
+	player.load_state({"pos": player.global_position, "perks": mask, "perk_until": seven, "gift_dawns": 12})
+	ok("мир, записанный с семью подарками, читается: маска и сроки на месте, восьмого подарка у котика нет",
+			player.perks == mask and player.perk_until.size() == Perks.LIST.size()
+			and player.gift_left(Perks.index_of(Perks.SPRING)) == 3 and player.gift_left(Perks.index_of(Perks.LIVES)) == 9
+			and player.perk_until[Perks.index_of(Perks.FIREPROOF)] == 0 and is_equal_approx(Perks.lava_k(player.perks), 1.0),
+			"маска %d, сроков %d: %s" % [player.perks, player.perk_until.size(), str(Array(player.perk_until))])
 	player.load_state({"pos": player.global_position})
 	ok("сохранение прежней версии — без подарков: герой как был до них; первый подарок ему придёт на ближайшем рассвете",
 			player.perks == 0 and not player.gift_pending and player.gift_wait() == 0.0 and player.gift_dawns == 0)
