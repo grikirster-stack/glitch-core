@@ -2805,6 +2805,45 @@ func _lava_mark_around(x: int, y: int) -> void:
 			_lava_mark(i)
 
 
+# --- Пар у лавы (#967, п. 4; docs/adr/0001-core-loop.md, § 4.11): лава стала твёрдой
+# клеткой — над ней клубы пара и «пш-ш». Клетку у клиента меняет тот же set_tile, что у хоста
+# (net_apply_tiles), поэтому пар видят все, а новых сообщений в сети нет.
+## Сколько клеток лавы стало твёрдыми; сколько из них шипели вслух — рядом с камерой и не
+## сверх пачки; у скольких звук в самом деле запущен (сценарии).
+var lava_hisses: int = 0
+var lava_hiss_heard: int = 0
+var lava_hiss_sounds: int = 0
+## Море лавы, остывающее разом, не шипит сотней голосов: за LAVA_HISS_FRAMES кадров физики
+## (0,15 с) вслух шипят и парят не больше LAVA_HISS_BURST клеток, остальные твердеют молча.
+## Счёт идёт по кадрам, а не по времени игры: в мастерской время стоит, а лава шипит.
+const LAVA_HISS_FRAMES: int = 9
+const LAVA_HISS_BURST: int = 3
+var _hiss_from: int = -1000000
+var _hiss_n: int = 0
+
+
+func lava_hiss(c: Vector2i) -> void:
+	lava_hisses += 1
+	var at: Vector2 = cell_to_world(c)
+	# Серверу без окна и далеко от камеры шипеть некому: ни пара, ни звука; в пачку такая
+	# клетка не идёт — дальнее море не глушит блок, поставленный в лаву под лапами.
+	if Net.no_view or not Sfx.in_earshot(at):
+		return
+	var now: int = Engine.get_physics_frames()
+	if now - _hiss_from >= LAVA_HISS_FRAMES:
+		_hiss_from = now
+		_hiss_n = 0
+	_hiss_n += 1
+	if _hiss_n > LAVA_HISS_BURST:
+		return
+	lava_hiss_heard += 1
+	UI.spawn_lava_steam(c)
+	# «Пш-ш»: тон чуть гуляет — две клетки подряд не шипят одинаково. Чаще, чем раз в
+	# Sfx.GAP_MS, голос не тратится.
+	if Sfx.play_at("lava_hiss", at, -6.0, randf_range(0.9, 1.12)):
+		lava_hiss_sounds += 1
+
+
 func lava_level(c: Vector2i) -> int:
 	if c.x < 0 or c.x >= W or c.y < 0 or c.y >= H or lava.size() != W * H:
 		return 0
@@ -3319,6 +3358,9 @@ func set_tile(x: int, y: int, id: int) -> void:
 		else:
 			lava[idx] = 0
 		_lava_mark_around(x, y)
+	# Лава стала твёрдой клеткой — остыла от воды или в неё поставили блок: пар и «пш-ш».
+	if old == IDs.T.LAVA and DB.tile_solid(id):
+		lava_hiss(Vector2i(x, y))
 	var pushed: int = 0
 	if fluid.size() == W * H:
 		if id == IDs.T.WATER:
