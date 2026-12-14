@@ -69,6 +69,15 @@ const FAR_W: int = 640
 const FAR_H: int = 96
 const MID_W: int = 960
 const MID_H: int = 128
+## Огни вдали (#1040): окно далёкого дома Города, px маски; доля тёмных окон и «ночников»
+## (остальные гаснут к середине ночи); значения маски — ночник и засыпающее окно на доме
+## светлого тона, FAR_ALT_ADD — прибавка для дома тёмного тона. Шейдер делит значение на 40.
+const FAR_WIN: Vector2i = Vector2i(2, 3)
+const FAR_DARK: float = 0.3
+const FAR_OWLS: float = 0.2
+const FAR_OWL: int = 160
+const FAR_SLEEPY: int = 180
+const FAR_ALT_ADD: int = 40
 ## Параллакс по горизонтали: доля сдвига камеры (0 — стоит, 1 — как мир).
 const PAR_FAR: float = 0.12
 const PAR_MID: float = 0.3
@@ -101,6 +110,9 @@ uniform vec3 mid2;
 uniform vec3 bio = vec3(0.5, 0.9, 0.82);
 uniform vec2 sun = vec2(-100.0);     // центр солнца, px экрана в пикселях мира
 uniform float sun_a = 1.0;
+// Огни вдали (Город): доля ночи (0 — закат, 1 — рассвет; днём 0) и цвет света в окне.
+uniform float night_t = 0.0;
+uniform vec3 lamp = vec3(1.0, 0.82, 0.44);
 
 // Задняя стена пещер: рельеф (r — поверхность, g — средние пещеры, b — глубина;
 // номера строк тайлов), цвета биомов, амбиент мира (стена — под ним, как тайлы).
@@ -224,7 +236,17 @@ void fragment() {
 			int fx = imod(p.x + int(floor(cam.x * par.x)), FAR_W);
 			float fm = texelFetch(far_mask, ivec2(fx, FAR_H - fy), 0).r * 255.0 / 40.0;
 			if (fm > 0.5) {
-				col = fm < 1.5 ? far2 : (fm < 2.5 ? far1 : far_alt);
+				col = fm < 1.5 ? far2 : (fm < 2.5 ? far1 : (fm < 3.5 ? far_alt : (fm < 4.75 ? far1 : far_alt)));
+				if (fm > 3.5) {
+					// Окно далёкого дома: днём — тон стены, в сумерках загорается. «Ночник»
+					// (4 и 5) горит до утра; остальные (4,5 и 5,5) к середине ночи гаснут —
+					// город засыпает — и под утро загораются снова.
+					float lit = clamp(phase.z + phase.y * 0.7, 0.0, 1.0);
+					if ((fm > 4.25 && fm < 4.75) || fm > 5.25) {
+						lit *= 1.0 - smoothstep(0.30, 0.42, night_t) + smoothstep(0.86, 0.94, night_t);
+					}
+					col = mix(col, lamp, lit * 0.9);
+				}
 			}
 		}
 		// 6. Средний план: деревья края (сакуры, ёлочки, грибы); ночью светятся огоньки.
@@ -344,6 +366,14 @@ static func phase_weights(dl: float) -> Vector3:
 	return Vector3(0.0, 0.0, 1.0)
 
 
+## Доля ночи по времени суток t (Game.time_of_day): 0 — закат (Balance.NIGHT_START), 1 —
+## рассвет (NIGHT_END); днём — 0. По ней окна далёких домов Города гаснут и загораются.
+static func night_progress(t: float) -> float:
+	var span: float = fposmod(Balance.NIGHT_END - Balance.NIGHT_START, 1.0)
+	var into: float = fposmod(t - Balance.NIGHT_START, 1.0)
+	return clampf(into / span, 0.0, 1.0) if span > 0.0 and into < span else 0.0
+
+
 ## Амбиент мира (цвет CanvasModulate) по Game.daylight().
 static func ambient(dl: float) -> Color:
 	var w: Vector3 = phase_weights(dl)
@@ -357,11 +387,13 @@ func _update_phase() -> void:
 	var p: float = clampf((Game.time_of_day - Balance.NIGHT_END) / (Balance.NIGHT_START - Balance.NIGHT_END), 0.0, 1.0)
 	var sun: Vector2 = Vector2(floorf(vs.x * lerpf(0.70, 0.12, p)), floorf(vs.y * 0.5 - sin(p * PI) * vs.y * 0.42))
 	var amb: Color = ambient(Game.daylight())
+	var night: float = night_progress(Game.time_of_day)
 	var key: PackedInt32Array = PackedInt32Array([int(w.x * 255.0), int(w.y * 255.0), int(w.z * 255.0),
-			int(sun.x), int(sun.y), amb.to_rgba32()])
+			int(sun.x), int(sun.y), amb.to_rgba32(), int(night * 128.0)])
 	if key == _key:
 		return
 	_key = key
+	_mat.set_shader_parameter("night_t", night)
 	_mat.set_shader_parameter("phase", w)
 	_mat.set_shader_parameter("sun", sun)
 	_mat.set_shader_parameter("sun_a", 1.0 - w.z)
@@ -491,6 +523,7 @@ func _bake_far(b: String = "") -> Image:
 						var rw: int = hw + 4 - k * (hw + 4) / 5
 						img.fill_rect(Rect2i(x0 - rw / 2, by - hh - (k + 1) * 3, rw, 3), v)
 					img.fill_rect(Rect2i(x0 + hw / 4, by - hh - 20, 4, 12), v)
+					_far_windows(img, x0 - hw / 2, by - hh, hw, hh, i, i % 2 == 0)
 				_:
 					# Далёкое дерево: короткий ствол и пышная круглая крона из кругов.
 					var r0: int = 8 + cw / 6
@@ -503,6 +536,29 @@ func _bake_far(b: String = "") -> Image:
 		var hh: int = 6 + int((sin(TAU * float(x) / float(FAR_W) * 3.0) * 0.5 + 0.5) * 8.0 + _h(x / 4, 0, 62) * 4.0)
 		img.fill_rect(Rect2i(x, by - hh, 4, hh), Color8(40, 40, 40))
 	return img
+
+
+## Окна далёкого дома Города (огни вдали, #1040): сетка окошек FAR_WIN по коробке дома —
+## левый верхний угол (left, top), ширина w, высота h. Дом номер i, light — светлый тон стены
+## (far1) или тёмный (far_alt). Окно — значение маски: FAR_OWL (ночник, горит до утра) или
+## FAR_SLEEPY (гаснет к середине ночи) плюс FAR_ALT_ADD у дома тёмного тона; тёмное окно не
+## рисуется вовсе. Днём шейдер красит окно в тон стены. Нижние ряды закрывают холмы.
+func _far_windows(img: Image, left: int, top: int, w: int, h: int, i: int, light: bool) -> void:
+	var base: int = 0 if light else FAR_ALT_ADD
+	var col: int = 0
+	var x: int = left + 3
+	while x + FAR_WIN.x <= left + w - 2:
+		var row: int = 0
+		var y: int = top + 4
+		while y + FAR_WIN.y <= top + h - 2:
+			var r: float = _h(i * 37 + col, row, 91)
+			if r >= FAR_DARK:
+				var v: int = (FAR_OWL if r < FAR_DARK + FAR_OWLS else FAR_SLEEPY) + base
+				img.fill_rect(Rect2i(Vector2i(x, y), FAR_WIN), Color8(v, v, v))
+			y += FAR_WIN.y + 4
+			row += 1
+		x += FAR_WIN.x + 4
+		col += 1
 
 
 ## Купол из прямоугольников: центр cx, низ y, полуширина half, высота h (h < 0 —
