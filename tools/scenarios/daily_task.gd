@@ -1,14 +1,15 @@
 extends ScenarioBase
 ## Задание дня (docs/adr/0023-daily-world.md, § 7; DailyWorld.TASKS, DailyTask).
-##  * у каждого дня одно задание из списка, по кругу: назавтра оно всегда другое, за неделю
-##    проходят все; круг не рвётся на конце месяца, в високосный день и под Новый год;
+##  * у каждого дня одно задание из списка, по кругу: назавтра оно всегда другое, за десять
+##    дней проходят все; круг не рвётся на конце месяца, в високосный день и под Новый год;
 ##  * задание есть только у мира дня в его слоте: в обычном мире, в мире с номером-датой в
 ##    другом слоте и в мастерской его нет;
 ##  * каждое задание засчитывается своим делом — ночь, руда, тени, задание жителя, семечки,
-##    глубина, Большой Мур, — и чужое дело в счёт не идёт;
+##    глубина, Большой Мур, труба своего дома, телескоп Звездочёта, секретик в домике, — и
+##    чужое дело в счёт не идёт;
 ##  * выполнено — строка героям и отметка; второй раз не празднуют; наград нет;
 ##  * в мире, где Большому Муру негде жить, его задание заменяется на «переживи ночь», и мир
-##    это помнит;
+##    это помнит; так же — в мире без Мурграда задания про трубу, телескоп и секретик;
 ##  * отметка и счёт переживают сохранение и рейс котолёта; файл до заданий — без отметки;
 ##  * строки: в начале мира дня, при загрузке (со счётом) и на странице «Мир» журнала;
 ##  * меню: под кнопкой «Мир дня» — задание; выполнено — так и сказано; про вчерашний мир —
@@ -42,6 +43,10 @@ func run() -> void:
 	_seeds()
 	_deep()
 	await _mur()
+	await _roof()
+	await _scope()
+	await _secret()
+	_no_village()
 	_saved()
 	_lines()
 	_menu_lines()
@@ -135,13 +140,24 @@ func _calendar() -> void:
 		var text: String = String(t["text"])
 		if int(t["need"]) < 1 or text == "" or text.length() > 48 or text.ends_with(".") or text[0] != text[0].to_lower():
 			texts_ok = false
-	ok("заданий семь, ключи разные; цель — короткая строка, которая встаёт после «Задание дня: »", DailyWorld.TASKS.size() == 7
+	ok("заданий десять, ключи разные; цель — короткая строка, которая встаёт после «Задание дня: »", DailyWorld.TASKS.size() == 10
 			and keys.size() == DailyWorld.TASKS.size() and texts_ok)
-	ok("13 декабря 2026 — «найди Большого Мура и погладь его», 14-го — «переживи ночь»",
-			String(DailyWorld.task_of(20261213)["key"]) == "mur" and String(DailyWorld.task_of(20261214)["key"]) == "night"
+	ok("13 декабря 2026 — «найди Большого Мура и погладь его», 14-го — секретик, 15-го — «переживи ночь»",
+			String(DailyWorld.task_of(20261213)["key"]) == "mur" and String(DailyWorld.task_of(20261214)["key"]) == "secret"
+			and String(DailyWorld.task_of(20261215)["key"]) == "night"
 			and DailyWorld.task_text(DailyWorld.task_of(20261213)) == "найди Большого Мура и погладь его",
-			"%s, %s" % [String(DailyWorld.task_of(20261213)["key"]), String(DailyWorld.task_of(20261214)["key"])])
-	# Четыре года подряд: назавтра задание другое, за любые семь дней проходят все.
+			"%s, %s, %s" % [String(DailyWorld.task_of(20261213)["key"]), String(DailyWorld.task_of(20261214)["key"]),
+			String(DailyWorld.task_of(20261215)["key"])])
+	# Задания про Мурград в круге не стоят подряд: день в деревне, день — в поле и под землёй.
+	var village_keys: Array = ["quest", "roof", "scope", "secret"]
+	var in_row: int = 0
+	for i in DailyWorld.TASKS.size():
+		var here: String = String(DailyWorld.TASKS[i]["key"])
+		var after: String = String(DailyWorld.TASKS[(i + 1) % DailyWorld.TASKS.size()]["key"])
+		if village_keys.has(here) and village_keys.has(after):
+			in_row += 1
+	ok("задания про Мурград в круге не идут два дня подряд", in_row == 0, "подряд %d" % in_row)
+	# Четыре года подряд: назавтра задание другое, за любые десять дней проходят все.
 	var d: Dictionary = TODAY
 	var same: int = 0
 	var short_week: int = 0
@@ -160,8 +176,8 @@ func _calendar() -> void:
 			if seen.size() != DailyWorld.TASKS.size():
 				short_week += 1
 		d = _next(d)
-	ok("назавтра задание всегда другое, за неделю проходят все — и через конец месяца, 29 февраля и Новый год",
-			same == 0 and short_week == 0 and DailyWorld.number(d) > 20300000, "повторов %d, неполных недель %d" % [same, short_week])
+	ok("назавтра задание всегда другое, за десять дней проходят все — и через конец месяца, 29 февраля и Новый год",
+			same == 0 and short_week == 0 and DailyWorld.number(d) > 20300000, "повторов %d, неполных кругов %d" % [same, short_week])
 	ok("вчера считается и через начало месяца и года; 1 марта високосного года — после 29 февраля",
 			DailyWorld.day_before({"year": 2027, "month": 1, "day": 1}) == {"year": 2026, "month": 12, "day": 31}
 			and DailyWorld.day_before({"year": 2024, "month": 3, "day": 1}) == {"year": 2024, "month": 2, "day": 29}
@@ -363,6 +379,145 @@ func _mur() -> void:
 			and Game.daily_key == "night" and _key() == "night" and DailyTask.line() == "Задание дня: переживи ночь.", DailyTask.line())
 
 
+# ------------------------------------------------------------------ ТРУБА СВОЕГО ДОМА
+
+func _roof() -> void:
+	_as_daily(_day_of("roof"))
+	var home: VillageHouse = World.house_of(-1)
+	# Сосед с трубой: труба есть не у каждого дома, у дома героя — всегда.
+	var neighbour: VillageHouse = null
+	for h in World.village_houses:
+		var house: VillageHouse = h
+		if house.owner_index() >= 0 and house.chimney_top() < INF:
+			neighbour = house
+			break
+	ok("у дома героя есть труба, и в Мурграде есть сосед с трубой", home != null and neighbour != null
+			and home.chimney_top() < INF and DailyTask.possible("roof"))
+	if home == null or neighbour == null:
+		return
+	var at0: Vector2 = player.global_position
+	# Верх стены своего дома — ещё не труба; чужая труба — не своя.
+	var wall: float = home.floor_left.y - float(VillageHouse.FLOOR1_ROWS) * VillageHouse.C - VillageHouse.LEDGE_RISE
+	await _land_on(wall, home.floor_left.x + home.wall_w() * 0.5)
+	var on_wall: bool = player.on_ledge and player.ledge_house == home and not Game.daily_done
+	await _land_on(neighbour.chimney_top(), _chimney_x(neighbour))
+	var other: bool = player.on_ledge and player.ledge_house == neighbour and not Game.daily_done and Game.daily_have == 0
+	await _land_on(home.chimney_top(), _chimney_x(home))
+	ok("«заберись на трубу своего дома»: верх стены и чужая труба — ещё нет; встал на свою трубу — выполнено", _key() == "roof"
+			and on_wall and other and player.on_ledge and player.ledge_house == home and Game.daily_done
+			and note_has("Задание дня выполнено: заберись на трубу своего дома"),
+			"стена %s, чужая %s | %s" % [str(on_wall), str(other), _notes()])
+	player.global_position = at0
+	player.vel = Vector2.ZERO
+	await wait(0.3)
+
+
+## Мировой x середины трубы дома.
+func _chimney_x(house: VillageHouse) -> float:
+	return house.floor_left.x + float(house.chimney["x"]) + float(house.chimney["w"]) * 0.5
+
+
+## Поставить героя на уступ высоты y в точке x — чуть выше него, стоящим — и дождаться посадки.
+func _land_on(y: float, x: float) -> void:
+	player.global_position = Vector2(x, y - Player.SIZE.y * 0.5 - 0.1)
+	player.vel = Vector2.ZERO
+	player.on_ground = true
+	player.on_ledge = false
+	player.on_slope = false
+	player.set("_ledge_from", -INF)
+	await wait(0.3)
+
+
+# ------------------------------------------------------------------ ТЕЛЕСКОП ЗВЕЗДОЧЁТА
+
+func _scope() -> void:
+	_as_daily(_day_of("scope"))
+	var house: VillageHouse = World.house_of(Village.STARGAZER)
+	ok("у Звездочёта есть обсерватория", house != null and DailyTask.possible("scope"))
+	if house == null:
+		return
+	var at0: Vector2 = player.global_position
+	player.call("_enter_house", house)
+	await wait(0.3)
+	var it: HouseInterior = house.interior
+	var telescope: Dictionary = {}
+	var globe: Dictionary = {}
+	for x in it.items:
+		if String(x["kind"]) == "telescope":
+			telescope = x
+		elif String(x["kind"]) == "globe":
+			globe = x
+	# Глобус рядом с телескопом — не телескоп.
+	if not globe.is_empty():
+		it.interact(globe, player)
+	var idle: bool = not Game.daily_done and Game.daily_have == 0
+	if not telescope.is_empty():
+		player.global_position = it.item_pos(telescope)
+		it.interact(telescope, player)
+	await wait(0.2)
+	ok("«загляни в телескоп Звездочёта»: глобус не в счёт; открыл вид в небо — выполнено", _key() == "scope" and idle
+			and not telescope.is_empty() and UI.telescope.visible and Game.daily_done
+			and note_has("Задание дня выполнено: загляни в телескоп Звездочёта"), _notes())
+	UI.telescope.close()
+	player.call("_leave_house")
+	player.global_position = at0
+	player.vel = Vector2.ZERO
+	await wait(0.3)
+
+
+# ------------------------------------------------------------------ СЕКРЕТИК В ДОМИКЕ
+
+func _secret() -> void:
+	_as_daily(_day_of("secret"))
+	var house: VillageHouse = World.house_of(Village.ELDER)
+	ok("у Бабушки Мурлыки есть дом с тайником", house != null and DailyTask.possible("secret"))
+	if house == null:
+		return
+	var at0: Vector2 = player.global_position
+	var fish0: int = Profile.read_fish()
+	player.call("_enter_house", house)
+	await wait(0.3)
+	var it: HouseInterior = house.interior
+	var secret: Dictionary = {}
+	var other: Dictionary = {}
+	for x in it.items:
+		if String(x["kind"]) == "secret":
+			secret = x
+		elif String(x["kind"]) == "bowl" or String(x["kind"]) == "shelf":
+			other = x
+	if not other.is_empty():
+		it.interact(other, player)
+	var idle: bool = not Game.daily_done and Game.daily_have == 0
+	var said: String = it.interact(secret, player) if not secret.is_empty() else ""
+	ok("«найди секретик в домике Мурграда»: миска и полка не в счёт; заглянул в тайник — выполнено", _key() == "secret" and idle
+			and said.contains("Секретик") and Game.daily_done and note_has("Задание дня выполнено: найди секретик в домике Мурграда"),
+			"«%s» | %s" % [said, _notes()])
+	# Тот же мир с начала (сохранение стёрли, а флажок секретика в профиле остался): тайник
+	# пуст, но заглянуть в него — то же дело.
+	_as_daily(_day_of("secret"))
+	var again: String = it.interact(secret, player) if not secret.is_empty() else ""
+	ok("тайник уже пуст — заглянул, и задание всё равно выполнено; рыбок за задание нет", again.contains("уже нашёл")
+			and Game.daily_done and Profile.read_fish() == fish0, "«%s», рыбок %d → %d" % [again, fish0, Profile.read_fish()])
+	player.call("_leave_house")
+	player.global_position = at0
+	player.vel = Vector2.ZERO
+	await wait(0.3)
+
+
+## Мир без Мурграда: задания про трубу, телескоп и секретик заменяются на «переживи ночь».
+func _no_village() -> void:
+	var houses: Array = World.village_houses
+	World.village_houses = []
+	var swapped: PackedStringArray = PackedStringArray()
+	for key in ["roof", "scope", "secret"]:
+		_as_daily(_day_of(String(key)))
+		swapped.append(_key())
+	World.village_houses = houses
+	ok("в мире без Мурграда задания про трубу, телескоп и секретик заменяются на «переживи ночь», и мир это помнит",
+			swapped == PackedStringArray(["night", "night", "night"]) and Game.daily_key == "night" and _key() == "night",
+			str(swapped))
+
+
 # ------------------------------------------------------------------ СОХРАНЕНИЕ
 
 func _saved() -> void:
@@ -506,7 +661,7 @@ func _menu_lines() -> void:
 	DailyWorld.fake_today = _next(TODAY)
 	_menu.refresh_daily()
 	ok("наступило завтра — задание другое, а «вчера» — уже сегодняшний мир", _menu.daily_task_note.text
-			== "Задание дня: переживи ночь. Вчера ты дошёл до смены 2 и выполнил задание.", _menu.daily_task_note.text)
+			== "Задание дня: найди секретик в домике Мурграда. Вчера ты дошёл до смены 2 и выполнил задание.", _menu.daily_task_note.text)
 	DailyWorld.fake_today = TODAY
 	_menu.queue_free()
 	_menu = null
