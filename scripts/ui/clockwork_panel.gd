@@ -3,10 +3,11 @@ extends Control
 ## Окно пульта (E у пульта; ADR-008, docs/clockwork.md) — лента заводного котика:
 ##   * лента — два ряда по восемь клеток; светлая черта — курсор: туда встанет новая команда,
 ##     тап по клетке переставляет его и говорит, что это за команда;
-##   * палитра — команды, которые котик знает: «шаг», «кругом», «вверх», «вниз», «жди», «возьми»,
-##     «положи». Других он не понимает, и набрать их нечем. «Убрать» стирает клетку перед
-##     курсором, «очистить» — всю ленту;
-##   * блоки — второй ряд палитры: «повтори», «пока», «если» и «иначе». Блок встаёт на ленту
+##   * палитра — команды, которые котик знает: как ходить — «шаг», «кругом», «вверх», «вниз»,
+##     «жди» — и что делать — «возьми», «положи», «покрась», «поставь», «копай». Других он не
+##     понимает, и набрать их нечем. «Убрать» стирает клетку перед курсором, «очистить» — всю
+##     ленту;
+##   * блоки — за командами: «повтори», «пока», «если» и «иначе». Блок встаёт на ленту
 ##     двумя клетками — заголовок и «конец», курсор — между ними: туда и ставят его команды.
 ##     Блок виден цветом: его клетки залиты, команды внутри подчёркнуты. Нажатие на клетку
 ##     «повтори», когда курсор уже стоит сразу за ней, — число кругов на единицу больше (bump);
@@ -40,8 +41,11 @@ const GAP: float = 8.0
 ## Клетка ленты в окне: не крупнее стольких px, зазор между клетками.
 const SLOT_MAX: float = 64.0
 const SLOT_GAP: float = 6.0
-## Стоя команды палитры идут рядами по стольку кнопок: два ряда команд и ряд блоков.
-const TALL_COLS: int = 4
+## Стоя команды палитры идут рядами по стольку кнопок: ряд «как ходить», ряд «что делать»
+## и ряд блоков.
+const TALL_COLS: int = 5
+## Лёжа палитра — два ряда по стольку мест: десять команд, четыре блока, «убрать» и «очистить».
+const WIDE_COLS: int = 8
 ## Высота кнопки палитры: стоя и лёжа.
 const TALL_BTN_H: float = 60.0
 const WIDE_BTN_H: float = 56.0
@@ -53,8 +57,9 @@ const RUN_SPLIT: float = 0.58
 ## Лёжа клетка ленты не выше, чем (высота окна − столько) / 2: остальное — заголовок, два ряда
 ## палитры, две строки состояния и подвал.
 const WIDE_REST: float = 316.0
-## Кнопка «берёт» в заголовке окна (лёжа): ширина. Стоя она — отдельный ряд на всю ширину.
+## Кнопки «берёт» и «карты» в заголовке окна (лёжа): ширина. Стоя они — отдельный ряд.
 const WANT_W: float = 190.0
+const CARDS_W: float = 116.0
 ## Выбор образца: вещей из рюкзака не больше стольких (и «любое» первым), клеток в ряду лёжа
 ## и стоя, высота клетки (значок и подпись).
 const PICK_MAX: int = 15
@@ -197,8 +202,8 @@ func _panel_size() -> Vector2:
 
 
 ## Кнопки окна: имя → прямоугольник (сценарии и съёмка жмут их по имени): close, клетки ленты
-## slot:0 … slot:15, команды палитры cmd:1 … cmd:7 и блоки cmd:8 … cmd:11 (номер —
-## ClockworkConsole.Cmd), erase, clear, run, stop, home, slow, want (образец груза). Пока
+## slot:0 … slot:15, команды палитры cmd:1 … cmd:7 и cmd:13 … cmd:15, блоки cmd:8 … cmd:11
+## (номер — ClockworkConsole.Cmd), erase, clear, run, stop, home, slow, want (образец груза). Пока
 ## открыт выбор образца — ещё его клетки (pick_layout): pick:any, pick:now, pick:<ячейка рюкзака>.
 ## status и pick:box — не кнопки: место строки состояния и рамка выбора.
 func buttons() -> Dictionary:
@@ -321,7 +326,7 @@ static func layout(pr: Rect2, tall: bool, touch: bool) -> Dictionary:
 	var blocks: Array[int] = ClockworkConsole.BLOCKS
 	var y: float = o.y + 58.0
 	if tall:
-		# Стоя: лента посередине; команды в два ряда (как ходить — и что делать), блоки —
+		# Стоя: лента посередине; команды в два ряда по пять (как ходить — и что делать), блоки —
 		# третьим; под ними «убрать» и «очистить», «берёт», пуск и ряд «стоп — на место — медленно».
 		var slot: float = floorf(minf(SLOT_MAX, (cw - gaps) / float(per_row)))
 		var tx: float = x0 + floorf((cw - slot * float(per_row) - gaps) * 0.5)
@@ -355,8 +360,10 @@ static func layout(pr: Rect2, tall: bool, touch: bool) -> Dictionary:
 		out["slow"] = Rect2(x0 + 2.0 * (third + GAP), y, x0 + cw - (x0 + 2.0 * (third + GAP)), 48.0)
 		y += 48.0 + 14.0
 	else:
-		# Лёжа «берёт» стоит в заголовке, слева от крестика: рядам кнопок высота не лишняя.
+		# Лёжа «берёт» и «карты» стоят в заголовке, слева от крестика: рядам кнопок высота не
+		# лишняя, а палитре нужны все шестнадцать мест.
 		out["want"] = Rect2(o + Vector2(pw - 12.0 - close_size.x - 12.0 - WANT_W, 7.0), Vector2(WANT_W, close_size.y))
+		out["cards"] = Rect2((out["want"] as Rect2).position - Vector2(GAP + CARDS_W, 0.0), Vector2(CARDS_W, close_size.y))
 		# Лента — слева; справа от неё, вровень с её рядами, — «пуск» и «стоп», «медленно» и
 		# «на место».
 		var slot: float = floorf(minf(SLOT_MAX, (cw - RUN_W - RUN_GAP - gaps) / float(per_row)))
@@ -373,21 +380,21 @@ static func layout(pr: Rect2, tall: bool, touch: bool) -> Dictionary:
 		out["slow"] = Rect2(rx, low, wide, slot)
 		out["home"] = Rect2(rx + wide + GAP, low, rw - wide - GAP, slot)
 		y += float(tape_rows) * slot + float(tape_rows - 1) * SLOT_GAP + 14.0
-		# Два ряда палитры по семь мест: команды, а под ними — блоки и, через место, «убрать»
-		# и «очистить».
-		var cols: int = cmds.size()
-		var bw: float = floorf((cw - GAP * float(cols - 1)) / float(cols))
-		for k in cmds.size():
-			out["cmd:%d" % cmds[k]] = Rect2(x0 + float(k) * (bw + GAP), y, bw, WIDE_BTN_H)
-		y += WIDE_BTN_H + GAP
-		for k in blocks.size():
-			out["cmd:%d" % blocks[k]] = Rect2(x0 + float(k) * (bw + GAP), y, bw, WIDE_BTN_H)
-		# Между блоками и «убрать» — перфокарты.
-		out["cards"] = Rect2(x0 + float(blocks.size()) * (bw + GAP), y, bw, WIDE_BTN_H)
-		var ex: float = x0 + float(cols - 2) * (bw + GAP)
-		out["erase"] = Rect2(ex, y, bw, WIDE_BTN_H)
-		out["clear"] = Rect2(ex + bw + GAP, y, bw, WIDE_BTN_H)
-		y += WIDE_BTN_H + 12.0
+		# Два ряда палитры по WIDE_COLS мест: команды подряд, за ними блоки, в конце второго
+		# ряда — «убрать» и «очистить».
+		var keys: Array[String] = []
+		for c in cmds:
+			keys.append("cmd:%d" % c)
+		for c in blocks:
+			keys.append("cmd:%d" % c)
+		keys.append("erase")
+		keys.append("clear")
+		var bw: float = floorf((cw - GAP * float(WIDE_COLS - 1)) / float(WIDE_COLS))
+		for k in keys.size():
+			out[keys[k]] = Rect2(x0 + float(k % WIDE_COLS) * (bw + GAP), y + float(k / WIDE_COLS) * (WIDE_BTN_H + GAP),
+					bw, WIDE_BTN_H)
+		var rows: int = (keys.size() + WIDE_COLS - 1) / WIDE_COLS
+		y += float(rows) * WIDE_BTN_H + float(rows - 1) * GAP + 12.0
 	out["status"] = Rect2(x0, y, cw, o.y + ph - 50.0 - y)
 	return out
 
@@ -748,10 +755,10 @@ func _draw() -> void:
 	draw_rect(_pr, Color(C_BG, 1.0) if dock == 0 else C_BG)
 	draw_rect(_pr, C_EDGE, false, 2.0)
 	var cr: Rect2 = bs["close"]
-	# Лёжа заголовок делит строку с кнопкой «берёт»: ему — место до неё.
-	var title_end: float = cr.position.x if _tall else (bs["want"] as Rect2).position.x
-	draw_string(font, o + Vector2(PAD, 34.0), "ПУЛЬТ — лента заводного котика", HORIZONTAL_ALIGNMENT_LEFT,
-			title_end - o.x - 28.0, ft - 6, C_TEXT)
+	# Лёжа заголовок делит строку с кнопками «карты» и «берёт»: ему — место до них, и он короче.
+	var title_end: float = cr.position.x if _tall else (bs["cards"] as Rect2).position.x
+	draw_string(font, o + Vector2(PAD, 34.0), "ПУЛЬТ — лента заводного котика" if _tall else tr("ЗАВОДНОЙ КОТИК"),
+			HORIZONTAL_ALIGNMENT_LEFT, title_end - o.x - 28.0, ft - 6, C_TEXT)
 	draw_rect(cr, Color(0.16, 0.14, 0.12))
 	draw_rect(cr, C_EDGE, false, 1.0)
 	var cc: Vector2 = cr.get_center()
@@ -1004,7 +1011,7 @@ func _draw_cmd(r: Rect2, c: int, fill: Color, font: Font, fs: int) -> void:
 				px, C_INK)
 	else:
 		ClockworkConsole.draw_glyph(self, c, Vector2(floorf(r.get_center().x - px * 2.5), r.position.y + 8.0), px, C_INK)
-	draw_string(font, Vector2(r.position.x, r.end.y - 8.0), ClockworkConsole.CMD_NAME[c], HORIZONTAL_ALIGNMENT_CENTER,
+	draw_string(font, Vector2(r.position.x, r.end.y - 8.0), ClockworkConsole.cmd_word(c), HORIZONTAL_ALIGNMENT_CENTER,
 			r.size.x, fs, C_TEXT)
 
 

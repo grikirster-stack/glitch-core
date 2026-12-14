@@ -263,6 +263,7 @@ msgid "до края города"
 msgstr "to the edge of the city"
 
 #: scripts/autoload/world.gd
+#: scripts/machines/clockwork_console.gd
 #: scripts/machines/fish_pail.gd
 #: scripts/world/farm_board.gd
 msgid "шаг"
@@ -2066,6 +2067,210 @@ msgstr "Locked, {soon} · [E] — open"
 msgid "Заперт: хозяина нет в мире · [E] — открыть"
 msgstr "Locked: the owner is away · [E] — open"
 
+#: scripts/machines/clockwork_console.gd
+msgid "Вверх — на ступеньку высотой в один блок."
+msgstr "Up — onto a step one block high."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Вниз — с уступа на пол ниже, не глубже %d клеток."
+msgstr "Down — off a ledge to the floor below, up to %d squares."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Возьми — до %d вещей из сундука перед котиком."
+msgstr "Take — up to %d items from the chest in front."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Если — команды до «иначе» идут, когда впереди стена."
+msgstr "If — commands up to “else” run when a wall is ahead."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Жди — котик пропускает такт."
+msgstr "Wait — the kitty skips a beat."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Иначе — что делать, когда впереди свободно."
+msgstr "Else — what to do when the way is clear."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Конец закрывает блок «повтори», «пока» или «если»."
+msgstr "End closes a “repeat”, “while” or “if” block."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Копай — блок перед котиком уходит в сундук у пульта."
+msgstr "Dig — the block in front goes into the console's chest."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Кругом — котик поворачивается в другую сторону."
+msgstr "Turn — the kitty turns to face the other way."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Повтори — команды до «конец» идут несколько раз."
+msgstr "Repeat — commands up to “end” run several times."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Пока — команды до «конец» идут, пока впереди свободно."
+msgstr "While — commands up to “end” run while the way is clear."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Покрась — котик красит пол под собой. «На место» сотрёт."
+msgstr "Paint — the kitty paints the floor under it. “Home” wipes it."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Положи — груз в сундук или постройку перед котиком."
+msgstr "Put — the load into the chest or machine in front."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Поставь — блок из сундука у пульта встаёт перед котиком."
+msgstr "Place — a block from the console's chest goes in front."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Шаг — на клетку вперёд. Стена или обрыв — котик встанет."
+msgstr "Step — one square forward. A wall or a cliff stops the kitty."
+
+#: scripts/machines/clockwork_console.gd
+msgid "блок не копается"
+msgstr "this block can't be dug"
+
+#: scripts/machines/clockwork_console.gd
+msgid "вверх"
+msgstr "up"
+
+#: scripts/machines/clockwork_console.gd
+msgid "вниз"
+msgstr "down"
+
+#: scripts/machines/clockwork_console.gd
+msgid "возьми"
+msgstr "take"
+
+#: scripts/machines/clockwork_console.gd
+msgid "впереди пусто"
+msgstr "nothing ahead"
+
+#: scripts/machines/clockwork_console.gd
+msgid "высоко"
+msgstr "too high"
+
+#: scripts/machines/clockwork_console.gd
+msgid "глубоко"
+msgstr "too deep"
+
+#: scripts/machines/clockwork_console.gd
+msgid "далеко от пульта"
+msgstr "too far from the console"
+
+#: scripts/machines/clockwork_console.gd
+msgid "если"
+msgstr "if"
+
+#: scripts/machines/clockwork_console.gd
+msgid "жди"
+msgstr "wait"
+
+#: scripts/machines/clockwork_console.gd
+msgid "иначе"
+msgstr "else"
+
+#: scripts/machines/clockwork_console.gd
+msgid "клетка занята"
+msgstr "the spot is taken"
+
+#: scripts/machines/clockwork_console.gd
+msgid "конец"
+msgstr "end"
+
+#: scripts/machines/clockwork_console.gd
+msgid "копай"
+msgstr "dig"
+
+#: scripts/machines/clockwork_console.gd
+msgid "кругом"
+msgstr "turn"
+
+#: scripts/machines/clockwork_console.gd
+msgid "лапы пусты"
+msgstr "paws are empty"
+
+#: scripts/machines/clockwork_console.gd
+msgid "лишний «конец»"
+msgstr "an extra “end”"
+
+#: scripts/machines/clockwork_console.gd
+msgid "много блоков"
+msgstr "too many blocks"
+
+#: scripts/machines/clockwork_console.gd
+msgid "некуда положить"
+msgstr "nowhere to put it"
+
+#: scripts/machines/clockwork_console.gd
+msgid "нет «если»"
+msgstr "no “if”"
+
+#: scripts/machines/clockwork_console.gd
+msgid "нет «конец»"
+msgstr "no “end”"
+
+#: scripts/machines/clockwork_console.gd
+msgid "нет блоков"
+msgstr "no blocks"
+
+#: scripts/machines/clockwork_console.gd
+msgid "нет спуска"
+msgstr "no way down"
+
+#: scripts/machines/clockwork_console.gd
+msgid "нет ступеньки"
+msgstr "no step"
+
+#: scripts/machines/clockwork_console.gd
+msgid "нет сундука"
+msgstr "no chest"
+
+#: scripts/machines/clockwork_console.gd
+msgid "нет такой вещи"
+msgstr "no such item"
+
+#: scripts/machines/clockwork_console.gd
+msgid "обрыв"
+msgstr "cliff"
+
+#: scripts/machines/clockwork_console.gd
+msgid "повтори"
+msgstr "repeat"
+
+#: scripts/machines/clockwork_console.gd
+msgid "пока"
+msgstr "while"
+
+#: scripts/machines/clockwork_console.gd
+msgid "покрась"
+msgstr "paint"
+
+#: scripts/machines/clockwork_console.gd
+msgid "положи"
+msgstr "put"
+
+#: scripts/machines/clockwork_console.gd
+msgid "поставь"
+msgstr "place"
+
+#: scripts/machines/clockwork_console.gd
+msgid "потолок"
+msgstr "ceiling"
+
+#: scripts/machines/clockwork_console.gd
+msgid "стена"
+msgstr "wall"
+
+#: scripts/machines/clockwork_console.gd
+msgid "сундук полон"
+msgstr "the chest is full"
+
+#: scripts/machines/clockwork_console.gd
+msgid "сундук пуст"
+msgstr "the chest is empty"
+
 #: scripts/machines/dispenser.gd
 msgid "Сундук рядом заперт: хозяина нет в мире"
 msgstr "The chest nearby is locked: its owner is away"
@@ -2596,6 +2801,10 @@ msgstr "Don't report"
 #: scripts/ui/chat_panel.gd
 msgid "жалоба"
 msgstr "report"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "ЗАВОДНОЙ КОТИК"
+msgstr "CLOCKWORK KITTY"
 
 #: scripts/ui/glitch_fx.gd
 msgid "Без экранных глитч-эффектов; тени не мерцают"
@@ -4107,6 +4316,10 @@ msgstr "LIGHT FLOWERS"
 #: scripts/world/farm_board.gd
 msgid "Цветок света"
 msgstr "Light flower"
+
+#: scripts/world/farm_board.gd
+msgid "встал на команде %d — %s: загляни в сундук у пульта"
+msgstr "stopped at command %d — %s: check the chest by the console"
 
 #: scripts/world/farm_board.gd
 msgid "встал на команде %d — %s: поправь ленту"

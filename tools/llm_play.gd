@@ -2911,7 +2911,8 @@ func _setup(s: Dictionary) -> void:
 				# hold — что котик несёт в лапах: [номер предмета, сколько] ([0, 0] — лапы пусты);
 				# want — образец груза: номер предмета (0 — берёт то, что лежит первым);
 				# reps — числа на клетках «повтори» по порядку ленты: пока котик идёт по блоку —
-				# сколько кругов осталось, иначе — сколько раз блок повторяет.
+				# сколько кругов осталось, иначе — сколько раз блок повторяет;
+				# paint — клетки мира, где котик покрасил пол: [[x, y], …] по порядку.
 				if String(m.kind) == "Clockwork":
 					var cat_at: Vector2i = m.call("cat_cell")
 					var cw_reps: Array = []
@@ -2931,6 +2932,10 @@ func _setup(s: Dictionary) -> void:
 					mi["runs"] = int(m.get("runs"))
 					mi["beam_runs"] = int(m.get("beam_runs"))
 					mi["beam"] = bool(m.call("beam_lit"))
+					var cw_paint: Array = []
+					for cw_off in m.get("paint"):
+						cw_paint.append([int(m.cell.x) + int(cw_off.x), int(m.cell.y) + int(cw_off.y)])
+					mi["paint"] = cw_paint
 				if m.has_method("is_open"):
 					mi["open"] = bool(m.call("is_open"))
 				if m.has_method("burning"):
@@ -3161,7 +3166,7 @@ func _setup(s: Dictionary) -> void:
 			elif String(k) == "tape" and mm.has_method("set_tape"):
 				# Пульт заводного котика: лента словами («повтори 3 шаг конец») или команды числами
 				# (1 — шаг, 2 — кругом, 3 — жди, …, 8 + 16 × N — повтори N, 9 — пока, 10 — если,
-				# 11 — иначе, 12 — конец).
+				# 11 — иначе, 12 — конец, 13 — покрась, 14 — поставь, 15 — копай).
 				mm.call("set_tape", props[k])
 			elif String(k) == "want" and mm.has_method("set_want"):
 				# Пульт: образец груза — номер предмета (0 — образца нет, берёт то, что лежит первым).

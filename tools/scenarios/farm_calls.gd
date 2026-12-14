@@ -16,6 +16,8 @@ extends ScenarioBase
 ##    работнике — зов; у заводного котика встала лента — зов, поправили — пропал;
 ##  * зов, который мигает, — один: котик на мигалке идёт заново и упирается в то же самое;
 ##  * пустой сундук курьера — не зов: нести нечего, лента цела;
+##  * строителю нечего ставить (в сундуке у пульта нет блоков) — зов: лента цела, строка шлёт
+##    к сундуку; блок положили — зов пропал;
 ##  * колокольчик и кнопка журнала со счётчиком (телефон) открывают журнал сразу на странице
 ##    «Хозяйство»; строка «?» там говорит, где зовущий; тап по ней закрывает журнал и ведёт
 ##    карточку к зовущему, а палец, который листает доску, дороги не просит;
@@ -61,6 +63,7 @@ func run() -> void:
 	_box_keep_and_full()
 	_console()
 	_courier()
+	_builder()
 	_open_list()
 	_card()
 	_modes()
@@ -449,6 +452,40 @@ func _courier() -> void:
 			and String(row.get("text", "")) == "ждёт груз: сундук пуст" and int(row.get("mark", -1)) == FarmBoard.Mark.IDLE,
 			"%s · зовут %d" % [str(row.get("text", "")), _hud.calls - before])
 	remove_machine(chest_at)
+	remove_machine(Vector2i(_bx + CONSOLE_DX, _row))
+	_stand(1)
+	_look()
+
+
+## Строитель без блоков: «поставь» не выполнить, лента цела, а нести блоки в сундук у пульта
+## некому, кроме хозяина. Это зов, и строка говорит не «поправь ленту», а куда заглянуть.
+func _builder() -> void:
+	var before: int = _hud.calls
+	_stand(CONSOLE_DX - 20)
+	var console: ClockworkConsole = _place("Clockwork", CONSOLE_DX) as ClockworkConsole
+	var chest: Chest = put_machine("Chest", console.cell + Vector2i(-1, 0), 0) as Chest
+	var front: Vector2i = console.front_cell()
+	console.set_tape([ClockworkConsole.Cmd.PLACE])
+	console.run()
+	console._advance()
+	var rings0: int = _hud.call_rings
+	_hud._ring_t = 0.0
+	_look()
+	var call: Dictionary = _call("Заводной котик")
+	ok("строителю нечего ставить — он зовёт: лента цела, строка шлёт к сундуку у пульта", chest != null
+			and console.supply() == chest and console.state == ClockworkConsole.St.FAIL
+			and console.why == ClockworkConsole.Why.NO_BLOCK and _hud.calls == before + 1 and _hud.call_rings == rings0 + 1
+			and String(call.get("text", "")) == "встал на команде 1 — нет блоков: загляни в сундук у пульта",
+			"причина %d · %s" % [console.why, str(call)])
+	Workplace.stow(chest, IDs.I.STONE, 1)
+	console.run()
+	console._advance()
+	_look()
+	ok("блок в сундук положили — котик поставил его, зов пропал", console.state != ClockworkConsole.St.FAIL
+			and World.get_tile_v(front) == IDs.T.STONE and _hud.calls == before and _call("Заводной котик").is_empty(),
+			"состояние %d, тайл %d, зовут %d" % [console.state, World.get_tile_v(front), _hud.calls - before])
+	World.set_tile(front.x, front.y, IDs.T.AIR)
+	remove_machine(chest.cell)
 	remove_machine(Vector2i(_bx + CONSOLE_DX, _row))
 	_stand(1)
 	_look()

@@ -1,7 +1,7 @@
 extends ScenarioBase
 ## Заводной котик, этап 3а (ADR-008 § 3.5, docs/clockwork.md): ступеньки и лапы.
 ## Дорожки в небе справа от лагеря, в два столбца: пол из камня, пульт в начале, котик рядом.
-##  * семь команд: к «шаг», «кругом», «жди» — «вверх», «вниз», «возьми», «положи»; у каждой
+##  * первые семь команд: к «шаг», «кругом», «жди» — «вверх», «вниз», «возьми», «положи»; у каждой
 ##    свой значок, у каждого отказа — свои слова; слова ленты в файле мира;
 ##  * «вверх»: на ступеньку в один блок; нет ступеньки, высоко, потолок — «не могу»;
 ##  * «вниз»: с уступа на пол ниже, не глубже трёх клеток; нет спуска, глубоко, стена — «не могу»;
@@ -21,7 +21,7 @@ extends ScenarioBase
 ##    что-то есть — добирает того же; смена образца останавливает программу; курьер с образцом
 ##    носит из сундука, где лежит всё подряд, только своё; образец в файле мира — ключом
 ##    предмета, сосед мира снимает чужой образец;
-##  * пульт сняли — груз на земле; сохранение и сеть помнят груз и образец; окно: семь команд
+##  * пульт сняли — груз на земле; сохранение и сеть помнят груз и образец; окно: все команды
 ##    в палитре, строка «в лапах», кнопка «берёт» и выбор образца из рюкзака.
 
 const STEP: int = ClockworkConsole.Cmd.STEP
@@ -76,8 +76,8 @@ func run() -> void:
 
 func _data() -> void:
 	var names: Array = Array(ClockworkConsole.CMD_NAME.slice(1))
-	ok("котик знает семь команд: к «шаг», «кругом», «жди» — «вверх», «вниз», «возьми», «положи»",
-			ClockworkConsole.PALETTE.size() == 7
+	ok("первые семь команд котика: к «шаг», «кругом», «жди» — «вверх», «вниз», «возьми», «положи»",
+			ClockworkConsole.PALETTE.size() >= 7
 			and names.slice(0, 7) == ["шаг", "кругом", "жди", "вверх", "вниз", "возьми", "положи"]
 			and ClockworkConsole.GLYPHS.size() == ClockworkConsole.CMD_NAME.size(), str(names))
 	var glyphs: Dictionary = {}
@@ -606,8 +606,8 @@ func _save_net() -> void:
 	var twin: ClockworkConsole = ClockworkConsole.new()
 	var pack: PackedByteArray = m.net_state()
 	var used: int = twin.apply_net_state(pack)
-	ok("net_state: хвост — %d байт; до клиента доезжают груз, образец и причина отказа" % (ClockworkConsole.NET_TAIL + Balance.CLOCKWORK_TAPE),
-			used == pack.size() and pack.size() == MachineBase.NET_BASE_BYTES + ClockworkConsole.NET_TAIL + Balance.CLOCKWORK_TAPE
+	ok("net_state: хвост — %d байт и байт краски; до клиента доезжают груз, образец и причина отказа" % (ClockworkConsole.NET_TAIL + Balance.CLOCKWORK_TAPE),
+			used == pack.size() and pack.size() == MachineBase.NET_BASE_BYTES + ClockworkConsole.NET_TAIL + Balance.CLOCKWORK_TAPE + 1
 			and ClockworkConsole.NET_TAIL == 13 and twin.hold_id == COAL and twin.hold_n == 3 and twin.want_id == APPLE
 			and twin.why == ClockworkConsole.Why.NOWHERE and twin.state == FAIL
 			and twin.tape_text() == "возьми, шаг, положи", "%d из %d, в лапах %d × %d, образец %d, причина %d" % [used, pack.size(),
@@ -632,7 +632,7 @@ func _window() -> void:
 	var all: bool = true
 	for c in ClockworkConsole.PALETTE:
 		all = all and bs.has("cmd:%d" % c)
-	ok("в палитре окна — все семь команд", w.visible and all, str(bs.keys()))
+	ok("в палитре окна — все команды котика", w.visible and all, str(bs.keys()))
 	for name in ["cmd:%d" % TAKE, "cmd:%d" % STEP, "cmd:%d" % UP, "cmd:%d" % DOWN, "cmd:%d" % PUT]:
 		w.press(name)
 	ok("новые команды встают в ленту, как прежние", m.tape_text() == "возьми, шаг, вверх, вниз, положи" and w.caret == 5,
@@ -687,8 +687,8 @@ func _window() -> void:
 	var tall: Dictionary = ClockworkPanel.layout(Rect2(Vector2(10.0, 10.0), ClockworkPanel.MIN_TALL), true, true)
 	var up: Rect2 = tall["cmd:%d" % UP]
 	var take: Rect2 = tall["cmd:%d" % TAKE]
-	ok("стоя палитра — в два ряда по %d кнопки" % ClockworkPanel.TALL_COLS, take.position.y > up.position.y
-			and (tall["cmd:%d" % STEP] as Rect2).position.y == up.position.y and up.size.x >= 100.0, "%s | %s" % [up, take])
+	ok("стоя палитра — в два ряда по %d кнопок: как ходить — и что делать" % ClockworkPanel.TALL_COLS, take.position.y > up.position.y
+			and (tall["cmd:%d" % STEP] as Rect2).position.y == up.position.y and up.size.x >= 88.0, "%s | %s" % [up, take])
 	var wide: Dictionary = ClockworkPanel.layout(Rect2(Vector2(10.0, 10.0), ClockworkPanel.MIN_DESK), false, false)
 	var font: Font = ThemeDB.fallback_font
 	var tight: Array = []
@@ -702,15 +702,16 @@ func _window() -> void:
 			tight.append(String(pair[1]))
 	ok("лёжа в самом узком окне подписи кнопок помещаются: оба ряда палитры, «на место» и «медленно»", tight.is_empty(),
 			str(tight))
-	# «Берёт»: лёжа — в заголовке между названием и крестиком, стоя — своим рядом.
-	var title_w: float = font.get_string_size("ПУЛЬТ — лента заводного котика", HORIZONTAL_ALIGNMENT_LEFT, -1,
+	# «Берёт»: лёжа — в заголовке между названием и крестиком (левее неё — «карты»), стоя —
+	# своим рядом.
+	var title_w: float = font.get_string_size("ЗАВОДНОЙ КОТИК", HORIZONTAL_ALIGNMENT_LEFT, -1,
 			int(UI.FONT["title"]) - 6).x
 	var head_ok: bool = true
 	var head_note: Array = []
 	for lay in [[ClockworkPanel.MIN_DESK, false], [ClockworkPanel.MIN_WIDE, true]]:
 		var bs2: Dictionary = ClockworkPanel.layout(Rect2(Vector2(10.0, 10.0), lay[0]), false, bool(lay[1]))
 		var want_r: Rect2 = bs2["want"]
-		var room: float = want_r.position.x - 10.0 - 28.0
+		var room: float = (bs2["cards"] as Rect2).position.x - 10.0 - 28.0
 		head_note.append("названию %.0f из %.0f px" % [title_w, room])
 		head_ok = head_ok and want_r.end.x <= (bs2["close"] as Rect2).position.x - 8.0 and title_w <= room \
 				and want_r.size.x >= 180.0 and want_r.size.y >= 36.0
