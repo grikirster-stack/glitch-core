@@ -426,11 +426,16 @@ func _visit_hall() -> void:
 		return
 	ok("в ратуше три этажа: зал, кабинет и комната часов", it.floors == HouseInterior.HALL_FLOORS
 			and _has_all(_kinds(it, 0), ["desk", "board", "flagpole"]), "этажей %d, в зале %s" % [it.floors, _kinds(it, 0)])
+	# Первым листком на доске — поручение города (CityBoard, сценарий city_board), дальше —
+	# объявления по кругу.
 	var hint: String = await _use(it, "board")
-	var first: bool = note_has(String(HouseInterior.HALL_NOTES[1]))
+	var first: bool = note_has("Поручение города.")
 	await _press_e()
-	ok("доска объявлений листает объявления", hint == "[E] — почитать объявления" and first
-			and note_has(String(HouseInterior.HALL_NOTES[2])), "«%s»" % hint)
+	var second: bool = note_has(String(HouseInterior.HALL_NOTES[0]))
+	await _press_e()
+	ok("доска ратуши: первым листком — поручение города, дальше листаются объявления",
+			hint == "[E] — почитать, что просит город" and first and second and note_has(String(HouseInterior.HALL_NOTES[1])),
+			"«%s»" % hint)
 	var top: int = it.floors - 1
 	await _climb(it, top)
 	var room: Vector2i = it.span_of(top)
