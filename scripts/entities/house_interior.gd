@@ -686,6 +686,9 @@ func interact(it: Dictionary, p) -> String:
 			return ""
 		"secret":
 			var key: String = secret_key()
+			# Задание дня «найди секретик» (ADR-023, § 7): заглянул в тайник — нашёл, даже если
+			# рыбки из него уже забрал в прошлый раз.
+			DailyTask.note("secret")
 			if bool(it["done"]) or Profile.read_flag("secrets", key):
 				it["done"] = true
 				return "Тут пусто — этот секретик ты уже нашёл."
@@ -734,6 +737,7 @@ func interact(it: Dictionary, p) -> String:
 			# Телескоп звездочёта — миры котолёта (TelescopeView): куда летим, что там, груз.
 			if UI.open_telescope(p):
 				_fx.append(["spin", at + Vector2(0.0, -26.0), 1.0])
+				DailyTask.note("scope")   # задание дня «загляни в телескоп» (ADR-023, § 7)
 			return ""
 		"globe":
 			_fx.append(["spin", at + Vector2(0.0, -16.0), 1.2])
