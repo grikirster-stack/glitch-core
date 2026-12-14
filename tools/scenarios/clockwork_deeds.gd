@@ -8,6 +8,7 @@ extends ScenarioBase
 ##  * «покрась»: пол под котиком — в цвет пульта; та же клетка дважды — одна запись; «пока
 ##    свободно — покрась, шаг» красит коридор любой длины; пульт помнит не больше
 ##    Balance.CLOCKWORK_PAINT клеток; «на место» и поворот пульта стирают краску, «стоп» — нет;
+##    пульт сняли — краска ушла вместе с ним;
 ##  * «поставь»: блок из сундука у пульта — в клетку перед котиком, в сундуке на один меньше;
 ##    «не могу»: нет сундука, нет блоков (в сундуке), клетка занята (блок, постройка, герой),
 ##    далеко от пульта; образец груза — только такой блок;
@@ -153,13 +154,22 @@ func _paint_row() -> void:
 	var one: bool = m.paint.size() == 1
 	m.turn()
 	ok("поворот пульта — тоже «на место»: краски нет", one and m.paint.is_empty() and m.at_home)
-	# Пол из-под краски убрали: запись остаётся, полоски не видно — рисунок её пропускает.
+	# Краска — запись пульта: пол под ней тот же блок, что и был.
 	m.turn()
 	m.set_tape([PAINT])
 	m.run()
 	await _until_stops(m, 3.0)
 	ok("краска — запись пульта, а не блок: тайл пола тот же", World.get_tile_v(m.cat_cell() + Vector2i(0, 1)) == T_STONE
 			and m.paint.size() == 1)
+	# Пульт сняли: краска уходит вместе с ним — у нового пульта на том же месте пол чистый.
+	var at: Vector2i = m.cell
+	var had: int = m.paint.size()
+	var got: int = m.dismantle()
+	await wait(0.2)
+	var again: ClockworkConsole = put_machine("Clockwork", at, 0) as ClockworkConsole
+	ok("пульт сняли — краска ушла вместе с ним: новый пульт на том же месте красит с чистого пола", had == 1
+			and got == IDs.I.CLOCKWORK and again != null and again.paint.is_empty() and not again.painted(at + Vector2i(1, 0))
+			and not again.save_state().has("paint"), "было клеток %d, у нового %d" % [had, again.paint.size() if again != null else -1])
 
 
 func _paint_corridor() -> void:
