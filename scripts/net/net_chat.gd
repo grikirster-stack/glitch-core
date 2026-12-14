@@ -45,6 +45,8 @@ extends Node
 ## цензор ответил или вышло время (ChatWatch.wait_sec, три секунды). Обидная уходит мурчанием.
 ## Ответ опоздал — хост правит уже разосланную реплику кадром CHAT.FIX: по номеру реплики
 ## окно чата, облачко и строка HUD меняют её слова на мурчание. Готовые фразы не ждут.
+## Цензор, который здесь работал, замолчал — свой текст закрыт до его возвращения
+## (ChatWatch.text_closed): хост его не рассылает, а пишущему отвечает строкой NOTE_REST.
 
 const C_CHAT: Color = Color(0.82, 0.93, 1.0)
 const C_OWN: Color = Color(0.75, 1.0, 0.82)
@@ -351,6 +353,13 @@ func _on_chat(sender: int, payload: PackedByteArray) -> void:
 ## Сообщение игрока peer (1 — сам хост): решить, разослать, записать в журнал.
 func _host_say(peer: int, text_kind: bool, phrase: int, text: String) -> void:
 	if not Net.peers.has(peer):
+		return
+	# Цензор был и замолчал (предел подписки, модель не отвечает): свой текст закрыт, пока он не
+	# вернётся, — говорят готовыми фразами (ChatWatch.text_closed, ADR-014, § 3.12). Реплика
+	# никуда не идёт: ни игрокам, ни в окно разговора, ни в счёт частоты.
+	if text_kind and ChatWatch.text_closed():
+		stats["rested"] = int(stats.get("rested", 0)) + 1
+		_tell(peer, ChatWatch.NOTE_REST)
 		return
 	var st: Dictionary = _sender(peer)
 	var uid: int = int(Net.peers[peer].get("uid", 0))

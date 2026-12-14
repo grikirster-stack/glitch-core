@@ -39,6 +39,13 @@ extends Node
 ## видит. Ответ опоздал — реплика ушла как есть, а мир правит её у тех, кто её получил
 ## (NetChat.line_verdict, кадр CHAT.FIX). В режиме advise реплики не придерживаются и не
 ## правятся: ответ цензора ложится только в журнал.
+##
+## Цензор замолчал (ADR-014, § 3.12, решение владельца). Мир, которому велено действовать
+## (act) и где цензор включён (служба пишет lines.json и не говорит в нём «off»), без цензора
+## свой текст не пускает: кончился предел подписки, модель не отвечает, службу остановили —
+## игроки говорят готовыми фразами, пока цензор не вернётся (text_closed). Тому, кто пишет, —
+## одна строка, почему. Цензор не включён — у службы нет ключа, быстрый проход выключен,
+## службы не было никогда — мир работает как раньше: там защищает фильтр слов.
 
 enum Mode { OFF, ADVISE, ACT }
 const MODE_KEYS: PackedStringArray = ["off", "advise", "act"]
@@ -94,6 +101,8 @@ const NOTE_LINE_SELF: String = "Эти слова прозвучали мурч�
 const NOTE_RETOLD: String = "Кот-цензор пересказал твои слова мягче: грубить в игре не надо"   # i18n: таблица
 ## Владелец сервера снял срок замурлыкивания (constellation.py pardon).
 const NOTE_PARDON: String = "Твои слова снова слышны как обычно"   # i18n: таблица
+## Цензор молчит — свой текст закрыт (text_closed): что сказать тому, кто его написал.
+const NOTE_REST: String = "Кот-цензор отдыхает. Пока говори готовыми фразами"   # i18n: таблица
 
 ## Как часто читать ответы цензора, пока их ждёт хоть одна реплика, с.
 const LINE_POLL_SEC: float = 0.2
@@ -117,6 +126,12 @@ var hold_sec: float = ChatHold.HOLD_SEC
 ## придерживать реплики: при сбое модели или исчерпанном пределе — нет.
 var censor_alive: float = 0.0
 var censor_hold: bool = false
+## Цензор здесь включён: в папке мира лежит lines.json службы, и в нём нет «off» (так служба
+## говорит, что у неё нет ключа или быстрый проход выключен). Такой мир цензора ждёт — и без
+## него свой текст закрывает (text_closed). Файла нет — службы не было: защищает фильтр слов.
+var censor_known: bool = false
+## Почему цензор молчит — словами службы, для журнала сервера ("" — не сказано).
+var censor_why: String = ""
 ## Реплики, про которые ждём ответа цензора: номер в окне → когда сказана (секунды Unix).
 var line_wait: Dictionary = {}
 ## Грубые реплики, которые цензор ещё может пересказать по-кошачьи (CatRetell): номер в окне →
@@ -152,6 +167,7 @@ var _polled: float = -1.0e9
 var _seen: int = -1          ## номер последнего прочитанного решения службы
 var _lines_polled: float = -1.0e9
 var _report_new: bool = false   ## пришла жалоба: окно пишется сразу
+var _closed_said: int = -1      ## что журнал сервера знает про свой текст: 1 — закрыт, 0 — открыт, −1 — ничего
 var _pruned: float = -1.0e9     ## когда (по часам tick) в последний раз стирали старые записи
 
 
@@ -359,6 +375,17 @@ static func acting() -> bool:
 	return instance != null and is_instance_valid(instance) and instance.mode == Mode.ACT and instance.censor_on()
 
 
+## Свой текст сейчас закрыт: этот сервер цензору верит (act), цензор здесь включён, а сейчас
+## молчит — исчерпан предел, модель не отвечает, служба остановлена. Игроки говорят готовыми
+## фразами (ADR-014, § 3.12). Чат хоста спрашивает перед каждой репликой со своим текстом.
+static func text_closed() -> bool:
+	return instance != null and is_instance_valid(instance) and instance.censor_resting()
+
+
+func censor_resting() -> bool:
+	return mode == Mode.ACT and censor_known and not censor_on()
+
+
 ## Сколько секунд придержать реплику до ответа цензора (0 — не придерживать).
 static func wait_sec() -> float:
 	if not acting() or not instance.censor_hold:
@@ -460,6 +487,15 @@ func poll_lines() -> int:
 	var alive = v.get("alive", 0.0)
 	censor_alive = float(alive) if (alive is float or alive is int) else 0.0
 	censor_hold = censor_on() and v.get("hold", false) == true
+	# Файл есть — служба здесь работает; файла нет — её не было (или её убрали вместе с папкой).
+	# Файл, который не прочитался (служба как раз его пишет), ничего не меняет.
+	if not v.is_empty():
+		# «off» — цензор не включён: у службы нет ключа или быстрый проход выключили. Его не ждём.
+		censor_known = v.get("off", false) != true
+		censor_why = String(v["why"]).left(WHY_MAX) if v.get("why", null) is String else ""
+	elif not FileAccess.file_exists(dir() + "lines.json"):
+		censor_known = false
+	_say_closed()
 	var taken: int = 0
 	var list = v.get("verdicts", [])
 	var unix: float = Time.get_unix_time_from_system()
@@ -489,6 +525,22 @@ func poll_lines() -> int:
 		if unix - float(retell_wait[n]) > RETELL_WAIT_SEC:
 			retell_wait.erase(n)
 	return taken
+
+
+## Журнал сервера: свой текст закрылся или открылся — одной строкой на перемену. О том, что
+## он открыт с самого запуска, не пишем: это обычное дело.
+func _say_closed() -> void:
+	var closed: int = int(censor_resting())
+	if closed == _closed_said:
+		return
+	if closed == 1:
+		# i18n: нет — журнал сервера
+		print("МОДЕРАТОР: цензор молчит%s — свой текст закрыт: игроки говорят готовыми фразами. Открыть его без цензора — флаг мира --moderator=off"
+				% ((" (%s)" % censor_why) if censor_why != "" else ""))
+	elif _closed_said == 1:
+		# i18n: нет — журнал сервера
+		print("МОДЕРАТОР: %s — свой текст открыт" % ("цензор снова читает реплики" if censor_on() else "цензора здесь больше не ждут"))
+	_closed_said = closed
 
 
 ## Ответ цензора про одну реплику в проверенном виде: {n, bad, category, say} или {}. say —
