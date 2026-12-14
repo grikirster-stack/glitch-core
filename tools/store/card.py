@@ -247,7 +247,8 @@ def main(argv=None, env=None) -> int:
     parser = argparse.ArgumentParser(description="Карточка игры для магазина.")
     parser.add_argument("--out", help="собрать карточку в эту папку (папка пересоздаётся)")
     parser.add_argument("--check", action="store_true", help="проверить тексты, значок и кадры по пределам магазина")
-    parser.add_argument("--no-shots", action="store_true", help="с --check: кадров ещё нет, и это не ошибка")
+    parser.add_argument("--no-shots", action="store_true",
+                        help="с --check: языку карточки кадры ещё не сняты, и это не ошибка")
     parser.add_argument("--version", default="", help=f"версия сборки vX.Y.Z; без ключа — build из {CHANNEL}")
     parser.add_argument("--root", default=str(ROOT), help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
