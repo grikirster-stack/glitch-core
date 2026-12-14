@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 109
-const SCHEMA_HASH: String = "ff44b56fe52811be4a1e41c437aa4164"
+const SCHEMA_PROTO: int = 111
+const SCHEMA_HASH: String = "85f82e423d27a3678f269d4845cb3274"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -301,13 +301,14 @@ func _codec() -> bool:
 			"flags": NetCodec.PF_FACING_LEFT | NetCodec.PF_DEAD | NetCodec.PF_ROLLCALL | NetCodec.PF_BIRD, "hp": 1.0,
 			"mine_cell": 115199,
 			"mine": 0.0, "held": 255, "anim": 1.0, "noise": 255.0,
-			"flags2": NetCodec.PF2_GLIDE | NetCodec.PF2_ELYTRA | (3 << NetCodec.PF2_PICK_SHIFT)}   # кристальная кирка-коготь
+			"flags2": NetCodec.PF2_GLIDE | NetCodec.PF2_ELYTRA | (3 << NetCodec.PF2_PICK_SHIFT),   # кристальная кирка-коготь
+			"form": 1}   # мышка (мышиное зелье, ADR-029): Player.FORM_MOUSE
 	var ph: Dictionary = {"id": 65535, "pos": Vector2(0.0, 2880.0), "vel": Vector2(-2048.0, 2032.0),
 			"kind": 7, "state": 3, "facing_left": true, "frozen": false, "stunned": true, "hp": 0.0,
 			"stun": 12.75, "flags": 255}
 	var it: Dictionary = {"id": 1, "pos": Vector2(5000.5, 1440.25), "vel": Vector2(160.0, -320.0)}
 	var sb: PackedByteArray = NetCodec.encode_state(65535, [pl, pl], [ph], [it, it, it])
-	ok("STATE: 5 + 19·nP + 12·nF + 8·nI", sb.size() == 5 + 2 * 19 + 12 + 3 * 8, "%d Б" % sb.size())
+	ok("STATE: 5 + 20·nP + 12·nF + 8·nI", sb.size() == 5 + 2 * 20 + 12 + 3 * 8, "%d Б" % sb.size())
 	# Ночные птицы (Msg.BIRDS): строки туда-обратно, пустой кадр, битый кадр.
 	var birds: Array = [{"id": 65535, "pos": Vector2(10239.75, 0.25), "facing_left": true,
 			"swoop": false, "hurt": true}, {"id": 1, "pos": Vector2(0.0, 2879.75),
@@ -338,9 +339,15 @@ func _codec() -> bool:
 	var sd: Dictionary = NetCodec.decode_state(sb)
 	ok("STATE разобран", sd.size() == 4 and sd["players"].size() == 2 and sd["phantoms"].size() == 1 and sd["items"].size() == 3)
 	if sd.size() == 4:
-		ok("игрок туда-обратно (граница мира, скорость, флаги, клетка копки, ступень кирки)", sd["players"][0] == pl
-				and (int(sd["players"][0]["flags2"]) & NetCodec.PF2_PICK_MASK) >> NetCodec.PF2_PICK_SHIFT == 3,
-				str(sd["players"][0]))
+		ok("игрок туда-обратно (граница мира, скорость, флаги, клетка копки, ступень кирки, форма)", sd["players"][0] == pl
+				and (int(sd["players"][0]["flags2"]) & NetCodec.PF2_PICK_MASK) >> NetCodec.PF2_PICK_SHIFT == 3
+				and int(sd["players"][0]["form"]) == 1, str(sd["players"][0]))
+		# Мышиное зелье (ADR-029): форма героя — последний байт строки игрока; без поля — котик.
+		var cat_row: Dictionary = pl.duplicate()
+		cat_row.erase("form")
+		ok("STATE: форма героя — последний байт строки игрока; строка без формы — котик",
+				sb[3 + NetCodec.PLAYER_BYTES - 1] == 1 and NetCodec.FORM_MASK == 7
+				and int(NetCodec.decode_state(NetCodec.encode_state(0, [cat_row], [], []))["players"][0]["form"]) == 0)
 		ok("фантом туда-обратно (вид 7, состояние 3, скорость ±2048/16)", sd["phantoms"][0] == ph,
 				str(sd["phantoms"][0]))
 		ok("предмет туда-обратно", sd["items"][2] == it, str(sd["items"][2]))
@@ -359,21 +366,35 @@ func _codec() -> bool:
 	ok("STATE пустой", NetCodec.decode_state(NetCodec.encode_state(1, [], [], [])).get("tick") == 1)
 
 	# Свой герой
-	# Подарки рассвета (Perks): два подарка из семи и «подарок ждёт» — в байте, где раньше
-	# шёл таймер укрытия в вентиляции (#705).
-	var gifts: int = Perks.pack((1 << Perks.index_of(Perks.SPRING)) | (1 << Perks.index_of(Perks.LIVES)), true)
-	var own: Dictionary = {"hp": 0.0, "flags": NetCodec.OF_STUN | NetCodec.OF_SLEEP, "spare": gifts,
-			"emp_cd": 8.0, "seq_ack": 65535, "fatigue": 87.0, "bed": true}
+	# Подарки рассвета (Perks): три подарка из восьми и «подарок ждёт» — в двух байтах (PROTO
+	# 110: восьмому подарку, «Огнеупорным усам», в прежнем одном байте не хватило места).
+	var gifts: int = Perks.pack((1 << Perks.index_of(Perks.SPRING)) | (1 << Perks.index_of(Perks.LIVES))
+			| (1 << Perks.index_of(Perks.FIREPROOF)), true)
+	var own: Dictionary = {"hp": 0.0, "flags": NetCodec.OF_STUN | NetCodec.OF_SLEEP, "gifts": gifts,
+			"emp_cd": 8.0, "seq_ack": 65535, "fatigue": 87.0, "bed": true, "form": 1}   # мышка
 	var ob: PackedByteArray = NetCodec.encode_own(own)
-	ok("OWN без поправки — 7 Б (с усталостью и сном), туда-обратно", ob.size() == 7 and NetCodec.decode_own(ob) == own,
+	ok("OWN без поправки — 9 Б (с усталостью, сном и формой героя), туда-обратно", ob.size() == 9 and NetCodec.decode_own(ob) == own,
 			str(NetCodec.decode_own(ob)))
-	ok("OWN: подарки рассвета — в байте 2 (маска и «ждёт»), бит укрытия не стоит",
-			ob[2] == gifts and Perks.pending_of(ob[2]) and Perks.count(Perks.mask_of(ob[2])) == 2 and (ob[1] & 1) == 0,
-			"байт %d, флаги %d" % [ob[2], ob[1]])
+	# Мышиное зелье (ADR-029, PROTO 111): «ты мышка» — байт формы, последний перед поправкой.
+	var cat_own: Dictionary = own.duplicate()
+	cat_own.erase("form")
+	ok("OWN: форма героя — байт 8; пакет без формы — котик", ob[8] == 1
+			and int(NetCodec.decode_own(NetCodec.encode_own(cat_own))["form"]) == 0
+			and NetCodec.encode_own(cat_own)[8] == 0)
+	var word: int = ob.decode_u16(2)
+	ok("OWN: подарки рассвета — в байтах 2–3 (маска и «ждёт»), восьмой подарок на месте",
+			word == gifts and Perks.pending_of(word) and Perks.count(Perks.mask_of(word)) == 3
+			and Perks.has(Perks.mask_of(word), Perks.FIREPROOF) and (ob[1] & 1) == 0, "слово %d, флаги %d" % [word, ob[1]])
 	var plain: Dictionary = own.duplicate()
-	plain.erase("spare")
-	ok("OWN хоста прежней версии: байт подарков — ноль, подарков нет",
-			NetCodec.encode_own(plain)[2] == 0 and int(NetCodec.decode_own(NetCodec.encode_own(plain))["spare"]) == 0)
+	plain.erase("gifts")
+	ok("OWN без поля подарков: слово — ноль, подарков нет",
+			NetCodec.encode_own(plain).decode_u16(2) == 0 and int(NetCodec.decode_own(NetCodec.encode_own(plain))["gifts"]) == 0)
+	# Маска подарков вмещает весь список и «ждёт» отдельно от него; пятнадцать подарков — предел.
+	var all_gifts: int = (1 << Perks.LIST.size()) - 1
+	ok("подарки: весь список и «ждёт» — туда-обратно; в двух байтах места на пятнадцать",
+			Perks.mask_of(Perks.pack(all_gifts, true)) == all_gifts and Perks.pending_of(Perks.pack(all_gifts, true))
+			and not Perks.pending_of(Perks.pack(all_gifts, false)) and Perks.LIST.size() == 8 and Perks.LIST.size() <= 15
+			and Perks.pack(all_gifts, true) <= 0xFFFF)
 	# Перо ночной птицы (ADR-025): «птичка» — бит 0 флагов OWN и бит 2 флагов игрока в STATE.
 	var bird_own: Dictionary = own.duplicate()
 	bird_own["flags"] = int(own["flags"]) | NetCodec.OF_BIRD
@@ -388,8 +409,10 @@ func _codec() -> bool:
 	var own2: Dictionary = own.duplicate()
 	own2["correction"] = Vector2(10240, 2880)
 	var ob2: PackedByteArray = NetCodec.encode_own(own2)
-	ok("OWN с поправкой — 11 Б, туда-обратно", ob2.size() == 11 and NetCodec.decode_own(ob2) == own2)
-	ok("OWN: флаг поправки без поправки → {}", NetCodec.decode_own(ob2.slice(0, 7)).is_empty())
+	ok("OWN с поправкой — 13 Б, туда-обратно", ob2.size() == 13 and NetCodec.decode_own(ob2) == own2)
+	ok("OWN: флаг поправки без поправки → {}", NetCodec.decode_own(ob2.slice(0, 9)).is_empty())
+	ok("OWN прежней раскладки (8 и 12 Б) не читается", NetCodec.decode_own(ob.slice(0, 8)).is_empty()
+			and NetCodec.decode_own(ob2.slice(0, 12)).is_empty())
 
 	# Ввод клиента
 	var keys: Dictionary = {KEY_A: true, KEY_SPACE: true, KEY_G: true, KEY_S: true, KEY_D: false}
@@ -576,7 +599,7 @@ func _sizes() -> bool:
 	print("  |---|---|---|---|")
 	for r in rows:
 		print("  | %s | %d | %d | %.1f |" % [r[0], r[1], r[2], float(r[2]) / float(r[1])])
-	ok("кодек: игрок 19 Б, фантом 12 Б, предмет 8 Б, ввод 26 Б", rows[0][1] == 19 and rows[1][1] == 12
+	ok("кодек: игрок 20 Б, фантом 12 Б, предмет 8 Б, ввод 26 Б", rows[0][1] == 20 and rows[1][1] == 12
 			and rows[2][1] == 8 and rows[4][1] == 26)
 	return true
 

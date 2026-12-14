@@ -152,6 +152,7 @@ func reset_run() -> void:
 	relay_active = false
 	relay_timer = 0.0
 	lock_quest = 0
+	brew_state = 0
 	light_blooms = 0
 	rest_used = 0.0
 	world_schemes = []
@@ -1311,6 +1312,10 @@ func village_talk(p, i: int) -> String:
 		var lock_say: String = _lock_quest_talk(p)
 		if lock_say != "":
 			return lock_say
+	if i == Village.GARDENER:
+		var brew_say: String = _brew_talk(p)
+		if brew_say != "":
+			return brew_say
 	var res: Dictionary = Village.talk(village, i, p.inv)
 	var r: Array = res["reward"]
 	if not r.is_empty():
@@ -1349,6 +1354,30 @@ func village_talk(p, i: int) -> String:
 		if Net.is_host():
 			Net.send(NetCodec.Msg.VILLAGE, var_to_bytes(village))
 	return String(res["say"])
+
+
+## Котёл и секретный рецепт мира (ADR-029): что этот мир уже знает. BREW_KNOWN — рецепт
+## края найден: котлы показывают его всем, кто подошёл. BREW_HINT — садовница назвала первый
+## дар рецепта. Считает хост; клиентам оба бита идут в хвосте состояния котла.
+var brew_state: int = 0
+const BREW_KNOWN: int = 1
+const BREW_HINT: int = 2
+## Что садовница говорит про зелье: называет первый дар рецепта этого края.
+const BREW_HINT_SAY: String = "Мяу! Варишь зелье? Один дар рецепта нашего края я знаю точно: %s. Остальные подскажет сам котёл: считай искорки над ним!"   # i18n: таблица
+
+
+## Реплика садовницы про зелье или "" — обычный разговор. Подсказывает один раз: когда котёл
+## уже побывал в лапах героя, рецепт края ещё не найден и сдать ей сейчас нечего. Дальше
+## подсказку помнит любой котёл (Cauldron.status_line).
+func _brew_talk(p) -> String:
+	if (brew_state & (BREW_KNOWN | BREW_HINT)) != 0 or World.village_npcs.size() <= Village.GARDENER:
+		return ""
+	if p == null or p.get("inv") == null or not bool(p.inv.call("has_seen", IDs.I.CAULDRON)):
+		return ""
+	if Village.marker(village, Village.GARDENER, p.inv) == "?":
+		return ""   # принёс задание — сначала его
+	brew_state |= BREW_HINT
+	return Tr.s(BREW_HINT_SAY) % Cauldron.names([Cauldron.world_recipe()[0]])
 
 
 ## Задание Звездочёта (docs/logic.md, пакет 3): «собери кодовый замок для обсерватории».
@@ -2827,6 +2856,7 @@ const SAVE_FIELDS: Array[String] = [
 	"blueprints",                        # чертежи команды (ADR-005 § 7.1, #169)
 	"guide_latch", "raid_note", "guide_fiber", "guide_lit",
 	"lock_quest",                        # задание Звездочёта: кодовый замок (docs/logic.md)
+	"brew_state",                        # котёл: рецепт края найден, садовница подсказала (ADR-029)
 	"light_blooms",                      # цветок света: сколько раскрылось (docs/light-flower.md)
 	"handmade",                          # мир нарисован в мастерской (ADR-023): номер его не повторит
 	"daily_key", "daily_have", "daily_done",   # задание дня (ADR-023, § 7)
@@ -2872,6 +2902,8 @@ func load_state(d: Dictionary) -> void:
 	for f in SAVE_FIELDS:
 		if d.has(f):
 			set(f, d[f])
+	# Файл до котла: рецепт края не найден, садовница ещё не подсказывала.
+	brew_state = int(d.get("brew_state", 0)) & (BREW_KNOWN | BREW_HINT)
 	# Файл до цветка света: в том мире ещё ни один не раскрылся.
 	light_blooms = maxi(0, int(d.get("light_blooms", 0)))
 	handmade = bool(d.get("handmade", false))   # файл до флага — обычный мир
