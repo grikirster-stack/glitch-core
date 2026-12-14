@@ -285,8 +285,10 @@ func _phone() -> void:
 		caps[word] = tc.tr(word)
 		if _has_cyrillic(tc.tr(word)):
 			bad.append("«%s»" % tc.tr(word))
+	# Кнопка E подписана по цели: «action», а у терминала рядом с лагерем — «hold».
 	ok("кнопки телефона подписаны по-английски, и подпись влезает в круг", bad.is_empty() and caps.size() >= 19
-			and String(caps["прыжок"]) == "jump" and tc.e_caption() == "action", "%d: %s" % [bad.size(), " | ".join(bad.slice(0, 6))])
+			and String(caps["прыжок"]) == "jump" and tc.e_caption() in ["action", "hold"],
+			"%d: %s | подписей %d, E — «%s»" % [bad.size(), " | ".join(bad.slice(0, 6)), caps.size(), tc.e_caption()])
 	var off: PackedStringArray = PackedStringArray()
 	for pair in NAMED:
 		var label: String = Tr.s(String(pair[0]))
