@@ -92,7 +92,8 @@ func _meadow() -> void:
 		var ninja: NinjaCat = n
 		if ninja.on_ledge or ninja.ledge_lands > 0:
 			climbed += 1
-		if absf(ninja.global_position.y + ninja.size.y * 0.5 - house.floor_left.y) < 40.0:
+		# На земле — под лапами нет уступа дома: ниндзя стоит на клетках мира.
+		if World.ledge_near(ninja.global_position.y + ninja.size.y * 0.5, ninja.global_position.x, ninja.size.x * 0.5, 4.0) == INF:
 			grounded += 1
 	ok("ниндзя луга стоят на земле и на дом не лезут, а звёздочки бросают снизу", star and climbed == 0 and grounded == squad.size()
 			and player.on_ledge, "звёздочка %s, на земле %d из %d, на уступах %d" % [str(star), grounded, squad.size(), climbed])
