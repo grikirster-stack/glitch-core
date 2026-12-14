@@ -1902,6 +1902,10 @@ msgid "Воротам нужно место: клетка и ещё две на�
 msgstr "The goal needs room: its cell and two empty cells above"
 
 #: scripts/entities/player.gd
+msgid "Горячо! Выпрыгивай из лавы!"
+msgstr "Hot! Jump out of the lava!"
+
+#: scripts/entities/player.gd
 msgid "Девять жизней! Котик устоял. До рассвета подарок отдыхает."
 msgstr "Nine lives! Your kitty stayed on its paws. The gift rests until dawn."
 
