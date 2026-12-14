@@ -46,6 +46,8 @@ const HP_STEP: float = 15.0
 ## per — прибавка за уровень (доля), teacher — житель (Village.NPCS), line — что даёт.
 ## values — значение по уровням вместо per (предел червей: 2, 3, 5); need — что нужно,
 ## кроме рыбок, чтобы выучить уровень (рейсов своих червей в этом мире).
+## name и line — русские: на языке игрока их отдают name_of(), effect_text() и step_text().
+# i18n: таблица
 const LIST: Array = [
 	{"id": DIG, "name": "Острые коготки", "teacher": 1, "per": 0.15, "prices": [20, 40, 70],
 		"line": "копка быстрее на %d %%", "icon": "claw"},
@@ -92,6 +94,12 @@ static func taught_by(i: int) -> String:
 	return "» и «".join(names)
 
 
+## Название навыка на языке игрока: «Острые коготки».
+static func name_of(id: String) -> String:
+	var s: Dictionary = info(id)
+	return Tr.s(String(s["name"])) if not s.is_empty() else ""
+
+
 static func level(skills: Dictionary, id: String) -> int:
 	return clampi(int(skills.get(id, 0)), 0, MAX_LEVEL)
 
@@ -103,7 +111,13 @@ static func bonus(id: String, lv: int) -> float:
 
 ## Что даёт уровень lv словами: «копка быстрее на 30 %», «здоровье +30».
 static func effect_text(id: String, lv: int) -> String:
-	return String(info(id).get("line", "%d")) % _value(id, lv)
+	return _line(id) % _value(id, lv)
+
+
+## Строка навыка на языке игрока, с местом под число: «копка быстрее на %d %%».
+static func _line(id: String) -> String:
+	var s: Dictionary = info(id)
+	return Tr.s(String(s["line"])) if s.has("line") else "%d"
 
 
 ## Число уровня lv для строки навыка: проценты, штуки или значение из values.
@@ -122,8 +136,7 @@ static func _value(id: String, lv: int) -> int:
 static func step_text(id: String, lv: int) -> String:
 	if lv <= 0:
 		return effect_text(id, 1)
-	var s: Dictionary = info(id)
-	return String(s.get("line", "%d")).replace("%d", "%s") % ("%d → %d" % [_value(id, lv), _value(id, lv + 1)])
+	return _line(id).replace("%d", "%s") % ("%d → %d" % [_value(id, lv), _value(id, lv + 1)])
 
 
 ## Цена следующего уровня (0 — уже всё выучено).
@@ -220,20 +233,20 @@ static func load_profile() -> Dictionary:
 ## done — сколько уже сделано того, что навык требует сверх рыбок (рейсы червей героя).
 static func buy(id: String, done: int = 0) -> String:
 	if frozen:
-		return "В мастерской навыки не учат: рыбки и навыки профиля она не трогает"
+		return Tr.s("В мастерской навыки не учат: рыбки и навыки профиля она не трогает")
 	var skills: Dictionary = load_profile()
 	if info(id).is_empty():
-		return "Такого навыка нет"
+		return Tr.s("Такого навыка нет")
 	var lv: int = level(skills, id)
 	if lv >= MAX_LEVEL:
-		return "Уже выучено до конца"
+		return Tr.s("Уже выучено до конца")
 	var need: int = next_need(skills, id)
 	if done < need:
-		return "Сначала пусть твои черви сделают %d рейсов: пока %d" % [need, done]
+		return Tr.f("Сначала пусть твои черви сделают {need} рейсов: пока {done}", {"need": need, "done": done})
 	var price: int = next_price(skills, id)
 	var fish: int = Profile.read_fish(profile_path)
 	if fish < price:
-		return "Не хватает рыбок: есть %d, нужно %d" % [fish, price]
+		return Tr.f("Не хватает рыбок: есть {have}, нужно {need}", {"have": fish, "need": price})
 	skills[id] = lv + 1
 	Profile.write_shop(fish - price, Profile.read_owned(profile_path), profile_path)
 	Profile.write_skills(pack(skills), profile_path)

@@ -55,6 +55,17 @@
 | Огнеупорные усы | Fireproof whiskers | подарок рассвета: «лава жжёт вдвое слабее» — «lava burns half as much» |
 | смена | day | счёт дней мира: «смена 4» — «day 4» |
 | забег | game | одна игра в мире: «Забег сохранён» — «Game saved» |
+| пауза, «Управление» | pause, Controls | «Сохранить и выйти в меню» — «Save and exit to menu», «Выход из игры» — «Quit game»; причина, по которой сохранить нельзя, — хвост фразы «Can't save: …»: «хардкор — сохранений нет» — «hardcore — no saves» |
+| справка «что нажать — что будет» | — | слева — что нажать («Left mouse button», «Tap a slot at the bottom»), справа — что будет, со строчной и глаголом без «to»: «идти» — «walk», «приблизить и отдалить» — «zoom in and out». Английская строка не длиннее русской: таблица видна без прокрутки |
+| кнопки телефона | jump, run, action, hold, dig, build, throw, fly, pick up, pulse, backpack, journal, menu, chat, roll call, rocket, time, editor | подписи кнопок — со строчной, как по-русски; в тексте кнопку зовут ровно так же и в кавычках: «жми «прыжок»» — «tap “jump”», режим «строить» — “build” mode |
+| взять вещь в лапу | hold an item | «в лапе» — «holding», «пустой лапой» — «empty paw» |
+| импульс | pulse | клавиша Q: «оглушить тени» — «stun shadows» |
+| перекличка | roll call | клавиша G в сетевой игре: «где друзья» |
+| журнал: дневник, находки, хозяйство | journal: diary, finds, farm | страницы журнала (J); «Находки» в кавычках — “Finds” |
+| тетрадь схем, чертёж | blueprint notebook, blueprint | клавиша N |
+| редактор карты: кисть, ластик, область, сеятель, рука, пипетка | map editor: brush, eraser, area, seeder, hand, picker | «мазок» — «stroke»: «отменить и вернуть мазок» — «undo and redo a stroke» |
+| навыки котика | kitty skills | названия — как имена, с заглавных: Острые коготки — Sharp Claws, Быстрые лапки — Quick Paws, Крепкий котик — Tough Kitty, Бодрый котик — Peppy Kitty, Котячья удача — Kitty Luck, Заряд Зелёнчика — Greenie's Charge, Большой рюкзак — Big Backpack, Мастер червей — Worm Master. Проценты без пробела: «на 15 %» — «15% faster» |
+| жители Мурграда | the kitties of Murgrad | имя с ремеслом: Рыжик-кузнец — Ginger the Blacksmith, Уголёк-разведчик — Sooty the Scout, Мятка-садовница — Minty the Gardener, Звёздочка-звездочёт — Starry the Stargazer, Бабушка Мурлыка — Granny Purr, Зелёнчик — Greenie; ремесло отдельно — со строчной: elder, blacksmith, scout, gardener, stargazer, guest from the stars |
 | номер мира | world number | число, по которому строится мир; в строке списка — «мир № 4242» — «world #4242». Слова «сид» игрок не видит: оно осталось в коде и журналах |
 | хотбар | hotbar | |
 | рюкзак | backpack | |

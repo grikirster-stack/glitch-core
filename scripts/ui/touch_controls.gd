@@ -142,6 +142,9 @@ const FADE_SEC: float = 0.25
 ## Раскладка — в _layout(). Буква остаётся только там, где на неё ссылается подсказка
 ## («[E] — открыть»). Рюкзак, дневник и импульс — картинкой: буквы I, J и Q
 ## ребёнку на телефоне ничего не говорят (аудит интерфейса, docs/audit-2026-12.md § 9).
+## Подписи — русские ключи: на языке игрока их рисует _draw_buttons (tr). Справка «Управление»
+## (ControlsHelp) называет кнопки этими же словами — в переводе они должны совпадать.
+# i18n: таблица
 const BUTTONS: Array = [
 	{"id": "jump", "key": KEY_SPACE, "glyph": "", "cap": "прыжок"},
 	{"id": "run", "key": KEY_SHIFT, "glyph": "", "cap": "бег"},
@@ -1594,17 +1597,17 @@ func _draw_pad() -> void:
 			on = p != null and p.flying
 		elif id == "clock":
 			on = Game.clock_stopped()
-		var cap: String = String(b["cap"])
+		var cap: String = tr(String(b["cap"]))
 		if id == "clock" and Game.clock_stopped():
-			cap = String(Creative.CLOCK_NAMES[Game.clock_mode])   # часы стоят: на каком времени суток
+			cap = tr(String(Creative.CLOCK_NAMES[Game.clock_mode]))   # часы стоят: на каком времени суток
 		if id == "build" and build_mode:
 			# Со звёздочкой ниндзя в лапе тап не строит, а бросает; с пером ночной птицы —
 			# взмахивает им, и котик летит (ADR-025).
-			cap = "бросить" if p != null and p.throws_in_hand() else "строить"
+			cap = tr("бросить") if p != null and p.throws_in_hand() else tr("строить")
 			if p != null and p.waves_in_hand():
 				cap = tr("лететь")
 		elif id == "e" and _e_hold():
-			cap = "держи"
+			cap = tr("держи")
 		_draw_button(font, id, String(b["glyph"]), cap, on, p)
 
 
@@ -1615,12 +1618,13 @@ func _e_hold() -> bool:
 	if hud == null:
 		return false
 	var hint: String = hud.hint_text
-	return hint.contains("(держи)") or hint.contains("удерживать") or hint.contains("Удерживай")
+	# Подсказку HUD разбираем по русским словам: она ещё не переведена (ADR-013, этап Л1).
+	return hint.contains("(держи)") or hint.contains("удерживать") or hint.contains("Удерживай")   # i18n: нет
 
 
 ## Подпись кнопки E сейчас (сценарии).
 func e_caption() -> String:
-	return "держи" if _e_hold() else "действие"
+	return tr("держи") if _e_hold() else tr("действие")
 
 
 ## Пока палец на мире: кольцо радиуса, рамка клетки и, в стройке, стрелка
