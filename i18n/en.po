@@ -1548,6 +1548,10 @@ msgid "Ночные глаза"
 msgstr "Night eyes"
 
 #: scripts/core/perks.gd
+msgid "Огнеупорные усы"
+msgstr "Fireproof whiskers"
+
+#: scripts/core/perks.gd
 msgid "Пружинные лапки"
 msgstr "Springy paws"
 
@@ -1570,6 +1574,10 @@ msgstr "things fly to your paws from far away"
 #: scripts/core/perks.gd
 msgid "еда лечит в полтора раза сильнее"
 msgstr "food heals one and a half times more"
+
+#: scripts/core/perks.gd
+msgid "лава жжёт вдвое слабее"
+msgstr "lava burns half as much"
 
 #: scripts/core/perks.gd
 msgid "падает с 10 клеток и не ушибается"
@@ -1969,6 +1977,10 @@ msgstr "Soft paw pads: fell %d blocks and did not get hurt!"
 #: scripts/entities/player.gd
 msgid "Не хватает рыбок: нужно {need}, а у тебя {have}. Рыбки дают котики за задания, рыбалка и рассветы"
 msgstr "Not enough fish: you need {need}, you have {have}. Fish come from kitty tasks, fishing and sunrises"
+
+#: scripts/entities/player.gd
+msgid "Огнеупорные усы: лава жжёт вдвое слабее. Но всё равно выпрыгивай!"
+msgstr "Fireproof whiskers: lava burns half as much. Jump out anyway!"
 
 #: scripts/entities/player.gd
 msgid "Перо погасло — ты снова котик."

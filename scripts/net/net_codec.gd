@@ -76,7 +76,7 @@ const PLAYER_BYTES: int = 19
 const PHANTOM_BYTES: int = 12
 const ITEM_BYTES: int = 8
 const INPUT_BYTES: int = 26
-const OWN_BYTES: int = 7        ## без поправки позиции; с поправкой — 11
+const OWN_BYTES: int = 8        ## без поправки позиции; с поправкой — 12
 const HELLO_MAX: int = 512      ## рукопожатие длиннее — мусор
 ## Приветствие хоста несёт файл своего мира (gzip+base64) — до 64 КБ.
 const WELCOME_MAX: int = 65536
@@ -607,13 +607,13 @@ static func _get_item(b: PackedByteArray, o: int) -> Dictionary:
 
 
 # ------------------------------------------------------------------ СВОЙ ГЕРОЙ (OWN)
-## hp u8 (доля) · флаги u8 (OF_*) · подарки u8 · emp_cd u8 (×20) · seq_ack u16 ·
+## hp u8 (доля) · флаги u8 (OF_*) · подарки u16 · emp_cd u8 (×20) · seq_ack u16 ·
 ## отдых u8 (усталость 0..100 в 7 битах, REST_BED — на лежанке)
-## [+ поправка позиции 2×u16, если OF_CORRECTION]. 7 или 11 Б.
-## Подарки (поле spare) — подарки рассвета героя (Perks.pack: семь бит маски и старший —
-## «подарок ждёт выбора»). Раньше в этом байте шёл таймер укрытия в вентиляции (#705), потом
-## он пустовал: хост прежней версии пишет 0 — подарков нет, клиент прежней версии байт не
-## читает. Раскладка PROTO 78 не менялась.
+## [+ поправка позиции 2×u16, если OF_CORRECTION]. 8 или 12 Б.
+## Подарки (поле gifts) — подарки рассвета героя (Perks.pack: пятнадцать бит маски и старший —
+## «подарок ждёт выбора»). До PROTO 109 это был один байт — семь подарков и «ждёт» (в нём же
+## когда-то шёл таймер укрытия в вентиляции, #705): восьмому подарку, «Огнеупорным усам»
+## (#1045), места не хватило.
 
 static func encode_own(d: Dictionary) -> PackedByteArray:
 	var flags: int = int(d.get("flags", 0)) & 0xFF & ~OF_CORRECTION
@@ -624,17 +624,17 @@ static func encode_own(d: Dictionary) -> PackedByteArray:
 	out.resize(OWN_BYTES + (4 if has_corr else 0))
 	out.encode_u8(0, frac_u8(float(d.get("hp", 1.0))))
 	out.encode_u8(1, flags)
-	out.encode_u8(2, int(d.get("spare", 0)) & 0xFF)
-	out.encode_u8(3, clampi(roundi(float(d.get("emp_cd", 0.0)) * 20.0), 0, 255))
-	out.encode_u16(4, int(d.get("seq_ack", 0)) & 0xFFFF)
+	out.encode_u16(2, int(d.get("gifts", 0)) & 0xFFFF)
+	out.encode_u8(4, clampi(roundi(float(d.get("emp_cd", 0.0)) * 20.0), 0, 255))
+	out.encode_u16(5, int(d.get("seq_ack", 0)) & 0xFFFF)
 	var rest: int = clampi(roundi(float(d.get("fatigue", 0.0))), 0, 100)
 	if bool(d.get("bed", false)):
 		rest |= REST_BED
-	out.encode_u8(6, rest)
+	out.encode_u8(7, rest)
 	if has_corr:
 		var c: Vector2 = d["correction"]
-		out.encode_u16(7, pos_u16(c.x))
-		out.encode_u16(9, pos_u16(c.y))
+		out.encode_u16(8, pos_u16(c.x))
+		out.encode_u16(10, pos_u16(c.y))
 	return out
 
 
@@ -648,14 +648,14 @@ static func decode_own(b: PackedByteArray) -> Dictionary:
 	var d: Dictionary = {
 		"hp": u8_frac(b.decode_u8(0)),
 		"flags": flags & ~OF_CORRECTION,
-		"spare": b.decode_u8(2),
-		"emp_cd": b.decode_u8(3) / 20.0,
-		"seq_ack": b.decode_u16(4),
-		"fatigue": float(b.decode_u8(6) & 0x7F),
-		"bed": (b.decode_u8(6) & REST_BED) != 0,
+		"gifts": b.decode_u16(2),
+		"emp_cd": b.decode_u8(4) / 20.0,
+		"seq_ack": b.decode_u16(5),
+		"fatigue": float(b.decode_u8(7) & 0x7F),
+		"bed": (b.decode_u8(7) & REST_BED) != 0,
 	}
 	if has_corr:
-		d["correction"] = Vector2(u16_pos(b.decode_u16(7)), u16_pos(b.decode_u16(9)))
+		d["correction"] = Vector2(u16_pos(b.decode_u16(8)), u16_pos(b.decode_u16(10)))
 	return d
 
 
@@ -1144,9 +1144,8 @@ static func schema_sample() -> PackedByteArray:
 				"state": 2, "facing_left": true, "frozen": true, "stunned": false, "hp": 0.76,
 				"stun": 1.5, "flags": 5}],
 				[{"id": 300, "pos": Vector2(10.0, 20.0), "vel": Vector2(48, -96)}]),
-		# Свободный бит 0 флагов и байт запаса в образце заполнены, как при укрытии: байты
-		# образца прежние — прежний и хэш схемы PROTO 78. Текст уведомления ниже — тоже.
-		encode_own({"hp": 0.9, "flags": 1, "spare": 100, "emp_cd": 4.0, "seq_ack": 999,
+		# Подарки героя — два байта (PROTO 109): в образце восьмой подарок и «подарок ждёт».
+		encode_own({"hp": 0.9, "flags": 1, "gifts": 0x8085, "emp_cd": 4.0, "seq_ack": 999,
 				"correction": Vector2(100.0, 200.0)}),
 		encode_input({"seq": 65535, "keys": 0x5005, "mouse": Vector2(321.0, 654.0), "slot": 3,
 				"presses": 0x4321, "pos": Vector2(5000.5, 1400.25), "vel": Vector2(-248, 520), "flags": 3}),

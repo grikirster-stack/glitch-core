@@ -1578,13 +1578,18 @@ func _tick_lava(dt: float) -> void:
 		return
 	if _net_view() and not Game.creative and absf(Game.game_time - _lava_said) >= Balance.LAVA_WARN_GAP:
 		_lava_said = Game.game_time
-		_notify(tr("Горячо! Выпрыгивай из лавы!"), Color(1.0, 0.62, 0.3))
+		# Подарок, который работает незаметно, называет себя (ADR-021): «Огнеупорные усы».
+		if (perks & Perks.B_FIREPROOF) != 0:
+			_notify(tr("Огнеупорные усы: лава жжёт вдвое слабее. Но всё равно выпрыгивай!"), GIFT_COLOR,
+					Perks.icon_of(Perks.index_of(Perks.FIREPROOF)))
+		else:
+			_notify(tr("Горячо! Выпрыгивай из лавы!"), Color(1.0, 0.62, 0.3))
 	_lava_t = minf(_lava_t + dt, Balance.LAVA_BITE_GAP)
 	# Неуязвимость (после удара, после возвращения в капсулу) ожог не съедает: он её ждёт.
 	if _lava_t < Balance.LAVA_BITE_GAP or invuln > 0.0:
 		return
 	_lava_t = 0.0
-	damage(Balance.LAVA_BITE, Vector2.ZERO, "lava")
+	damage(Balance.LAVA_BITE * Perks.lava_k(perks), Vector2.ZERO, "lava")
 
 
 ## Урон от падения: от точки, где герой начал падать «камнем» (быстрее FALL_FREE_SPEED),
@@ -2571,15 +2576,15 @@ func _gift_gone_say(i: int, replaced: bool) -> void:
 	_notify(text, Color(0.8, 0.86, 0.95), Perks.icon_of(i))
 
 
-## Владелец у клиента: подарки своего героя с хоста (байт пакета OWN). Новый бит — подарок
-## взят: говорим о нём. Первый пакет после входа только заполняет маску.
-func _net_apply_gift(byte: int) -> void:
-	var mask: int = Perks.mask_of(byte)
+## Владелец у клиента: подарки своего героя с хоста (два байта пакета OWN). Новый бит —
+## подарок взят: говорим о нём. Первый пакет после входа только заполняет маску.
+func _net_apply_gift(word: int) -> void:
+	var mask: int = Perks.mask_of(word)
 	var gained: int = mask & ~perks
 	var lost: int = perks & ~mask
 	if mask != perks:
 		_set_perks(mask)
-	gift_pending = Perks.pending_of(byte)
+	gift_pending = Perks.pending_of(word)
 	for i in Perks.taken(lost):
 		perk_until[i] = 0
 		if _gift_synced:
@@ -7129,7 +7134,7 @@ func net_own(seq_ack: int, epoch: int, correction: bool) -> Dictionary:
 	if is_bird():
 		flags |= NetCodec.OF_BIRD
 	var d: Dictionary = {"hp": hp / max_hp(), "flags": flags, "emp_cd": emp_cd, "seq_ack": seq_ack,
-		"fatigue": fatigue, "bed": sleep_bed, "spare": Perks.pack(perks, gift_pending)}
+		"fatigue": fatigue, "bed": sleep_bed, "gifts": Perks.pack(perks, gift_pending)}
 	if correction:
 		d["correction"] = global_position
 	return d
@@ -7149,7 +7154,7 @@ func net_apply_own(d: Dictionary) -> void:
 	if (flags & NetCodec.OF_INVULN) != 0:
 		invuln = maxf(invuln, 1.0 / float(Net.TICK_HZ))
 	_net_apply_rest(d, (flags & NetCodec.OF_SLEEP) != 0)
-	_net_apply_gift(int(d.get("spare", 0)))
+	_net_apply_gift(int(d.get("gifts", 0)))
 	_net_apply_bird((flags & NetCodec.OF_BIRD) != 0)
 	if d.has("correction") and epoch != net_epoch:
 		net_epoch = epoch
