@@ -172,22 +172,26 @@ func _smoke(house: VillageHouse) -> void:
 		return
 	_put_on(cornice, x)
 	await wait(0.3)
-	var ninja: NinjaCat = NinjaCat.create(Vector2(x + 30.0, cornice - 11.5), 13)
+	# Ниндзя — на том же карнизе вплотную к герою, и дымовой шаг разрешён с первого же хода:
+	# ждать, пока он «встанет», нельзя — от героя ближе NINJA_KEEP_MIN он сразу уходит пешком
+	# (150 px/с), и через треть секунды герой уже дальше 48 px, с которых шаг срабатывает.
+	# Так проверка и флакала: успеет ли ниндзя отойти, решали кадры (#1029).
+	var ninja: NinjaCat = NinjaCat.create(Vector2(x + 20.0, cornice - 11.5), 13)
 	World.add_world_node(ninja)
-	ninja.global_position = Vector2(x + 30.0, cornice - 11.1)
+	var before: Vector2 = Vector2(x + 20.0, cornice - ninja.size.y * 0.5 - 0.01)
+	ninja.global_position = before
 	ninja.set("_ledge_from", -INF)
 	ninja.set("_throw_t", 1000.0)
-	ninja.set("_smoke_cd", 1000.0)
-	await wait(0.3)
-	var before: Vector2 = ninja.global_position
-	var stood: bool = ninja.on_ledge and absf(before.y + ninja.size.y * 0.5 - cornice) < 0.5
 	ninja.set("_smoke_cd", 0.0)
-	var stepped: bool = await wait_until(func() -> bool: return absf(ninja.global_position.x - before.x) > 60.0, 3.0)
-	await wait(0.3)
-	ok("дымовой шаг от героя на карнизе — на тот же карниз в стороне, а не на улицу", stood and stepped and ninja.on_ledge
-			and absf(ninja.global_position.y + ninja.size.y * 0.5 - cornice) < 0.5
-			and absf(ninja.global_position.x - player.global_position.x) >= Balance.NINJA_KEEP_MIN,
-			"был %s, стал %s, карниз %.0f" % [str(before), str(ninja.global_position), cornice])
+	# Шаг сделан — пошёл отсчёт до следующего: обычная ходьба его не трогает.
+	var stepped: bool = await wait_until(func() -> bool: return float(ninja.get("_smoke_cd")) > 1.0, 1.0)
+	await wait(0.1)
+	var away: float = absf(ninja.global_position.x - player.global_position.x)
+	ok("дымовой шаг от героя на карнизе — на тот же карниз в стороне, а не на улицу", stepped and ninja.on_ledge
+			and absf(ninja.global_position.y + ninja.size.y * 0.5 - cornice) < 0.5 and away >= Balance.NINJA_KEEP_MIN
+			and away <= Balance.NINJA_KEEP_MAX + 12.0 and player.on_ledge,
+			"был %s, стал %s, карниз %.0f, от героя %.0f px, шаг %s" % [str(before), str(ninja.global_position), cornice,
+			away, str(stepped)])
 	ninja.queue_free()
 	await wait(0.1)
 
