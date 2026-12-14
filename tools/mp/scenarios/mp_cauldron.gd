@@ -1,0 +1,238 @@
+extends "res://tools/mp/scenarios/mp_players_base.gd"
+## mp_cauldron: котёл и мышиное зелье по сети (docs/adr/0029-cauldron.md).
+##
+## Варит хост: дары уходят из рюкзака героя клиента у хоста, а клиент видит котёл по хвосту
+## его состояния. Срок мышки тоже считает хост: владельцу «ты мышка» приходит байтом формы
+## пакета OWN, остальным — байтом формы строки игрока в STATE.
+##
+##  * клиент кладёт три дара — два из рецепта мира и один чужой: у хоста дары ушли из рюкзака
+##    его героя, котёл сварил и насчитал два верных; клиент видел дары в котле и варку, ему
+##    сказано «почти», его котёл помнит счёт;
+##  * клиент кладёт три дара рецепта: зелье приходит в его рюкзак, ему сказано про рецепт, хосту
+##    — что рецепт найден; котёл у клиента показывает рецепт края;
+##  * клиент пьёт зелье: у хоста зелье ушло, прокси — мышка, тени её не видят, в строке
+##    состояния стоит байт формы; клиент — мышка, ему сказано; его шаг хост принимает без поправок;
+##  * хост сам становится мышкой: клиент видит мышкой его марионетку;
+##  * срок у хоста вышел: клиент снова котик, и ему об этом сказано.
+
+const WAIT: float = 8.0
+const LONG: float = 60.0
+const BARS: Array[String] = ["placed", "missed", "found", "drunk", "host_mouse", "seen", "over", "done"]
+
+
+func _skip(bars: Array) -> void:
+	for b in bars:
+		await barrier(String(b))
+
+
+## Дар кладовой этого мира, которого нет в рецепте.
+func _stranger() -> int:
+	for id in Cauldron.larder():
+		if not Cauldron.world_recipe().has(id):
+			return int(id)
+	return IDs.I.NONE
+
+
+# ------------------------------------------------------------------ ХОСТ
+
+func run_host() -> void:
+	ok("хост + клиент вошли", await wait_players(2, 45.0))
+	ok("прокси клиента с вводом", await wait_proxies(1, 10.0))
+	await barrier("in")
+	var p0: Player = hero_of(0)
+	if p0 == null:
+		ok("прокси клиента есть", false)
+		await _skip(BARS)
+		finish()
+		return
+	Game.brew_state = 0
+	var recipe: Array = Cauldron.world_recipe()
+	var stranger: int = _stranger()
+	# Ровное место у лагеря: герой клиента — в двух клетках от котла.
+	var spot: Vector2i = flat_cell()
+	if spot.x < 0:
+		var sx: int = World.beacon_cell.x + 25
+		spot = Vector2i(sx, World.surface[sx] - 1)
+	var stand: Vector2 = Vector2(float(spot.x * World.TILE) + 8.0, float((spot.y + 1) * World.TILE) - 11.0)
+	var pot_cell: Vector2i = Vector2i(spot.x + 2, spot.y)
+	World.set_tile(pot_cell.x, pot_cell.y, IDs.T.AIR)
+	ok("хост: котёл поставлен", MachineBase.place_machine("Cauldron", pot_cell), str(pot_cell))
+	var pot: Cauldron = World.machines.get(pot_cell) as Cauldron
+	if pot == null:
+		await _skip(BARS)
+		finish()
+		return
+	player.global_position = surface_stand(spot.x - 12)
+	player.vel = Vector2.ZERO
+	await wait(0.8)
+	ok("герой клиента у котла", await teleport_proxy(p0, stand, 6.0))
+	# Хотбар героя клиента — только дары: по два первых дара рецепта, третий и один чужой.
+	for k in p0.inv.hotbar_size:
+		var st: ItemStack = p0.inv.slots[k]
+		if not st.is_empty():
+			p0.inv.remove_at(k, st.count)
+	p0.inv.add(int(recipe[0]), 2)
+	p0.inv.add(int(recipe[1]), 2)
+	p0.inv.add(int(recipe[2]), 1)
+	p0.inv.add(stranger, 1)
+	p0.hp = p0.max_hp()
+	p0.invuln = 1.0e9
+	share_put("pot", [pot_cell.x, pot_cell.y])
+	UI.hud.clear_notes()
+	await barrier("placed")
+
+	# --- 1. Два верных дара из трёх.
+	await barrier("missed", -1, LONG)
+	ok("хост: котёл сварил и насчитал два верных дара; дары ушли из рюкзака героя клиента",
+			pot.brews == 1 and pot.last_hits == 2 and pot.potions == 0 and not pot.brewing
+			and p0.inv.count_of(int(recipe[0])) == 1 and p0.inv.count_of(int(recipe[1])) == 1
+			and p0.inv.count_of(stranger) == 0 and (Game.brew_state & Game.BREW_KNOWN) == 0,
+			"варок %d, верных %d, %s" % [pot.brews, pot.last_hits, str(pot.last)])
+
+	# --- 2. Рецепт мира.
+	await barrier("found", -1, LONG)
+	ok("хост: рецепт найден — зелье в рюкзаке героя клиента, мир рецепт запомнил",
+			pot.potions == 1 and p0.inv.count_of(IDs.I.MOUSE_POTION) == 1 and (Game.brew_state & Game.BREW_KNOWN) != 0,
+			"зелий %d" % p0.inv.count_of(IDs.I.MOUSE_POTION))
+	ok("хост: его герою сказано, что рецепт края найден", note_has("Секретный рецепт края найден")
+			and note_has("любой котёл"), _notes())
+
+	# --- 3. Клиент пьёт зелье и бежит.
+	var corr0: int = int(np()._st[p0.peer_id]["corr_n"])
+	var x0: float = p0.global_position.x
+	await barrier("drunk", -1, LONG)
+	ok("хост: клиент выпил — зелье из рюкзака его героя ушло, прокси — мышка, тени её не видят",
+			p0.is_mouse() and p0.unseen() and p0.inv.count_of(IDs.I.MOUSE_POTION) == 0 and p0.mouse_turns == 1,
+			"мышка %s, зелий %d" % [p0.is_mouse(), p0.inv.count_of(IDs.I.MOUSE_POTION)])
+	ok("хост: в строке состояния героя клиента и в его пакете OWN стоит байт формы «мышка»",
+			int(p0.net_state_row(0)["form"]) == Player.FORM_MOUSE and int(p0.net_own(0, 0, false)["form"]) == Player.FORM_MOUSE)
+	ok("хост: шаг мышки принят — прокси ушёл вместе с клиентом, ни одной поправки позиции",
+			absf(p0.global_position.x - x0) > 40.0 and int(np()._st[p0.peer_id]["corr_n"]) == corr0,
+			"сдвиг %.0f px, поправок %d" % [p0.global_position.x - x0, int(np()._st[p0.peer_id]["corr_n"]) - corr0])
+
+	# --- 4. Хост сам мышка: клиент видит это по его марионетке.
+	player.mouse_begin()
+	await barrier("host_mouse")
+	await barrier("seen", -1, LONG)
+
+	# --- 5. Срок героя клиента вышел.
+	p0.mouse_t = 0.2
+	ok("хост: срок вышел — прокси снова котик", await wait_until(func() -> bool: return not p0.is_mouse(), WAIT))
+	await barrier("over", -1, LONG)
+	await barrier("done")
+	player.mouse_end()
+	share_clear(["pot"])
+	finish()
+
+
+# ------------------------------------------------------------------ КЛИЕНТ
+
+func run_client(i: int) -> void:
+	await barrier("in")
+	await barrier("placed")
+	var recipe: Array = Cauldron.world_recipe()
+	var stranger: int = _stranger()
+	var at = share_get("pot")
+	var pot_cell: Vector2i = Vector2i(int(at[0]), int(at[1])) if at is Array else Vector2i(-1, -1)
+	ok("c%d: котёл пришёл с хоста" % i, await wait_until(func() -> bool: return World.machines.get(pot_cell) is Cauldron, WAIT))
+	var pot: Cauldron = World.machines.get(pot_cell) as Cauldron
+	ok("c%d: дары от хоста — в хотбаре" % i, await wait_until(func() -> bool:
+		return player.inv.count_of(int(recipe[0])) == 2 and player.inv.count_of(stranger) == 1, WAIT)
+			and slot_of(stranger) >= 0 and slot_of(stranger) < player.inv.hotbar_size)
+	if pot == null:
+		await _skip(BARS.slice(1))
+		finish()
+		return
+
+	# --- 1. Два дара рецепта и чужой.
+	UI.hud.clear_notes()
+	ok("c%d: первый дар в котле виден клиенту" % i, await _put(int(recipe[0]), pot) and pot.pot == [int(recipe[0])], str(pot.pot))
+	ok("c%d: второй — тоже" % i, await _put(int(recipe[1]), pot) and pot.pot.size() == 2, str(pot.pot))
+	await _put(stranger, pot)
+	ok("c%d: третий дар — котёл у клиента варит" % i, await wait_until(func() -> bool: return pot.brewing, WAIT)
+			and pot.pot.size() == Brew.PARTS, "в котле %s" % str(pot.pot))
+	ok("c%d: ему сказано, что котёл закипел" % i, await wait_until(func() -> bool: return note_has("Котёл закипел"), WAIT), _notes())
+	ok("c%d: варка кончилась: котёл помнит счёт — два верных из трёх, над ним облачко" % i, await wait_until(func() -> bool:
+		return not pot.brewing and pot.last_hits == 2, Balance.BREW_TIME + WAIT) and pot._puff > 0.0 and pot.pot.is_empty()
+			and pot.last == [int(recipe[0]), int(recipe[1]), stranger], "верных %d, было %s" % [pot.last_hits, str(pot.last)])
+	ok("c%d: и сказано «почти»" % i, await wait_until(func() -> bool: return note_has("верных два"), WAIT), _notes())
+	ok("c%d: рецепт ещё не найден — котёл его не показывает" % i, not pot.known() and pot.logic_hint().contains("верных 2 из 3"), pot.logic_hint())
+	await barrier("missed", -1, LONG)
+
+	# --- 2. Три дара рецепта.
+	UI.hud.clear_notes()
+	for id in [recipe[2], recipe[0], recipe[1]]:
+		await _put(int(id), pot)
+	ok("c%d: три дара рецепта — котёл варит" % i, await wait_until(func() -> bool: return pot.brewing, WAIT))
+	ok("c%d: зелье пришло в рюкзак" % i, await wait_until(func() -> bool:
+		return player.inv.count_of(IDs.I.MOUSE_POTION) == 1, Balance.BREW_TIME + WAIT), "зелий %d" % player.inv.count_of(IDs.I.MOUSE_POTION))
+	ok("c%d: ему сказано, что секретный рецепт края найден" % i, await wait_until(func() -> bool:
+		return note_has("Секретный рецепт края найден"), WAIT), _notes())
+	ok("c%d: котёл у клиента показывает рецепт края" % i, await wait_until(func() -> bool: return pot.known(), WAIT)
+			and pot.logic_hint().contains("Рецепт: %s" % Cauldron.names(recipe)), pot.logic_hint())
+	await barrier("found", -1, LONG)
+
+	# --- 3. Выпить и побежать.
+	var slot: int = slot_of(IDs.I.MOUSE_POTION)
+	if slot < 0 or slot >= player.inv.hotbar_size:
+		ok("c%d: зелье лежит в хотбаре" % i, false, "ячейка %d" % slot)
+		await _skip(BARS.slice(3))
+		finish()
+		return
+	player.inv.selected = slot
+	UI.hud.clear_notes()
+	await wait(0.3)
+	aim(player.global_position + Vector2(-200.0, -80.0))
+	await wait(0.2)
+	press_mouse(MOUSE_BUTTON_RIGHT)
+	await wait(0.2)
+	release_mouse(MOUSE_BUTTON_RIGHT)
+	ok("c%d: выпил — хост сделал героя мышкой, зелье потрачено" % i, await wait_until(func() -> bool:
+		return player.is_mouse() and player.inv.count_of(IDs.I.MOUSE_POTION) == 0, WAIT),
+			"мышка %s, зелий %d" % [player.is_mouse(), player.inv.count_of(IDs.I.MOUSE_POTION)])
+	ok("c%d: ему сказано, что он мышка" % i, await wait_until(func() -> bool: return note_has("Ты мышка"), WAIT), _notes())
+	var epoch0: int = player.net_epoch
+	var x0: float = player.global_position.x
+	hold(KEY_A)
+	await wait(0.9)
+	release(KEY_A)
+	await wait(0.5)
+	ok("c%d: мышка бежит, хост её не вернул" % i, absf(player.global_position.x - x0) > 60.0 and player.net_epoch == epoch0
+			and player.is_mouse(), "сдвиг %.0f px" % (player.global_position.x - x0))
+	await barrier("drunk", -1, LONG)
+
+	# --- 4. Хост — мышка: видно по его марионетке.
+	await barrier("host_mouse")
+	var host_hero: Player = np().heroes.get(1) as Player
+	ok("c%d: марионетка хоста — мышка" % i, host_hero != null and await wait_until(func() -> bool: return host_hero.is_mouse(), WAIT))
+	UI.hud.clear_notes()
+	await barrier("seen", -1, LONG)
+
+	# --- 5. Срок вышел у хоста.
+	ok("c%d: срок у хоста вышел — герой снова котик" % i, await wait_until(func() -> bool: return not player.is_mouse(), WAIT))
+	ok("c%d: и ему об этом сказано" % i, await wait_until(func() -> bool: return note_has("снова котик"), WAIT), _notes())
+	await barrier("over", -1, LONG)
+	await barrier("done")
+	finish()
+
+
+## Дар id из хотбара — в котёл: выбрать, навести, E. Ждёт, пока хост его принял.
+func _put(id: int, pot: Cauldron) -> bool:
+	var slot: int = slot_of(id)
+	if slot < 0 or slot >= player.inv.hotbar_size:
+		return false
+	var before: int = pot.pot.size()
+	player.inv.selected = slot
+	aim(pot.global_position)
+	await wait(0.3)
+	hold(KEY_E)
+	await wait(0.15)
+	release(KEY_E)
+	return await wait_until(func() -> bool: return pot.pot.size() == before + 1 or pot.brewing, WAIT)
+
+
+func _notes() -> String:
+	var out: PackedStringArray = PackedStringArray()
+	for n in UI.hud.notes:
+		out.append(String(n.get("text", "")))
+	return " | ".join(out)

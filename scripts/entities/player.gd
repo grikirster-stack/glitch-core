@@ -229,6 +229,7 @@ func _physics_process(delta: float) -> void:
 	if net_role == NetRole.PUPPET:   # СЕТЬ (ADR-002): марионетку двигает NetPlayers
 		_net_indoor_view()
 		_bird_tick(delta)
+		_mouse_tick(delta)
 		_net_puppet_tick(delta)
 		_tick_firework_trail(delta)
 		_tick_sleep_anim(delta)
@@ -241,6 +242,7 @@ func _physics_process(delta: float) -> void:
 		_net_indoor_view()
 	_gift_tick(dt)   # подарок рассвета: часы игры героя — пауза между подарками (ADR-021, § 8)
 	_bird_tick(dt)   # перо ночной птицы: сколько герой ещё птичка (ADR-025)
+	_mouse_tick(dt)   # мышиное зелье: сколько герой ещё мышка (ADR-029)
 	invuln = maxf(0.0, invuln - dt)
 	slash_cd = maxf(0.0, slash_cd - dt)
 	emp_cd = maxf(0.0, emp_cd - dt)
@@ -363,6 +365,8 @@ func _integrate(dt: float, sprint: bool) -> void:
 	# На скате крыши скорость — вдоль ската: на крутой крыше котик идёт медленнее (ADR-026).
 	if on_slope and on_ground:
 		target_speed /= sqrt(1.0 + _slope_k * _slope_k)
+	if is_mouse():   # мышиное зелье (ADR-029): мышка бежит быстрее котика
+		target_speed *= Balance.POTION_SPEED_K
 	var swimming: bool = in_water()
 	if swimming:
 		target_speed *= minf(1.0, SWIM_SPEED_K * Perks.swim_k(perks))
@@ -865,6 +869,127 @@ func bird_look() -> Dictionary:
 			style[key] = Atelier.unlit(style[key], amb)
 	return style
 
+# --- Мышиное зелье (ADR-029): выпил — и полминуты мышка.
+## Сколько секунд герой ещё мышка; 0 — котик. Срок считает тот, кто считает героя: одиночная
+## игра и хост (своего героя и прокси). Владельцу и марионеткам хост шлёт только «мышка или
+## нет» (байт формы в OWN и в строке STATE), остаток они ведут сами: по нему рисунок мигает.
+var mouse_t: float = 0.0
+## Сколько раз герой становился мышкой (сценарии).
+var mouse_turns: int = 0
+## «Мышка или нет» из прошлого пакета сети (владелец, марионетка): ловим смену.
+var _net_mouse: bool = false
+const POTION_COLOR: Color = Color(0.86, 0.72, 1.0)
+const POTION_GO: String = "Ты мышка! Беги: тени тебя не замечают. Лапки малы — ни копать, ни строить."   # i18n: таблица
+const POTION_OVER: String = "Зелье кончилось — ты снова котик."   # i18n: таблица
+## Форма героя в пакетах сети (байт формы в OWN и в строке STATE): 0 — котик.
+const FORM_MOUSE: int = 1
+
+
+func is_mouse() -> bool:
+	return mouse_t > 0.0
+
+
+## Котик превращён (птичка, мышка): лапы не работают — ни копать, ни строить, ни открывать.
+func is_shaped() -> bool:
+	return is_bird() or is_mouse()
+
+
+## Тени, ниндзя и дикий червь героя не замечают: он мышка. Ночные птицы — видят.
+func unseen() -> bool:
+	return is_mouse()
+
+
+## Что в лапе взмахивают или пьют (место предмета "wave:вид"): "bird" — перо ночной птицы,
+## "mouse" — мышиное зелье, "" — ничего такого.
+func wave_kind() -> String:
+	var st: ItemStack = inv.selected_stack()
+	if st.is_empty():
+		return ""
+	# Без сборки строк: кнопки телефона спрашивают это каждый кадр.
+	match DB.item_place(st.id):
+		"wave:bird":
+			return "bird"
+		"wave:mouse":
+			return "mouse"
+	return ""
+
+
+## Правая кнопка с пером или зельем в лапе: взмахнуть или выпить.
+func _wave_hand() -> void:
+	match wave_kind():
+		"bird":
+			_wave_feather()
+		"mouse":
+			_drink_potion()
+
+
+## Выпить зелье из лапы: зелье потрачено, герой — мышка. Зовёт тот, кто считает героя.
+func _drink_potion() -> void:
+	if is_shaped() or dead or editing:
+		return
+	_spend_hand()
+	mouse_begin()
+	_sfx_here("cat_meow", -8.0, 2.4)
+	_notify(tr(POTION_GO), POTION_COLOR, IDs.I.MOUSE_POTION)
+
+
+## Стать мышкой на seconds секунд: крылья сложены, лыжи и санки не едут.
+func mouse_begin(seconds: float = Balance.POTION_TIME) -> void:
+	if seconds <= 0.0 or is_bird():
+		return
+	if not is_mouse():
+		mouse_turns += 1
+	mouse_t = seconds
+	if gliding:
+		_close_wings()
+	skiing = false
+	_ski_air = false
+	queue_redraw()
+
+
+## Снова котик. said — сказать об этом герою: говорит тот, кто считает срок.
+func mouse_end(said: bool = false) -> void:
+	if not is_mouse():
+		return
+	mouse_t = 0.0
+	if said and not dead:
+		_sfx_here("place", -12.0, 0.8)
+		_notify(tr(POTION_OVER), POTION_COLOR, IDs.I.MOUSE_POTION)
+	queue_redraw()
+
+
+## Кадр зелья. Срок ведёт тот, кто считает героя; владелец и марионетка только убавляют
+## остаток для рисунка — конец им придёт байтом формы из сети (_net_apply_mouse).
+func _mouse_tick(dt: float) -> void:
+	if not is_mouse():
+		return
+	if net_role == NetRole.OWNER or net_role == NetRole.PUPPET:
+		mouse_t = maxf(0.05, mouse_t - dt)
+		return
+	mouse_t -= dt
+	# Уснул, погиб, сел в гондолу, вошёл в дом — мышка кончилась раньше срока.
+	if mouse_t <= 0.0 or dead or sleeping or riding >= 0 or net_ride or house != null or net_inside:
+		mouse_t = maxf(mouse_t, 0.01)
+		mouse_end(true)
+
+
+## Владелец и марионетка: «мышка или нет» из пакета хоста. Как у птички, сверяем и с тем, что
+## есть: герой, загруженный мышкой, которого хост мышкой не считает, иначе остался бы ею.
+func _net_apply_mouse(on: bool) -> void:
+	if on == _net_mouse and on == is_mouse():
+		return
+	_net_mouse = on
+	if on and not is_mouse():
+		mouse_begin()
+	elif not on and is_mouse():
+		mouse_end()
+
+
+## Рисунок мигает между мышкой и котиком: последние Balance.POTION_WARN секунд.
+func mouse_blinks() -> bool:
+	return is_mouse() and mouse_t <= Balance.POTION_WARN and fmod(mouse_t, 0.3) < 0.15
+
+
 # --- Редактор карты (docs/adr/0011-workshop.md, этап М5).
 ## В редакторе котика на карте нет: он невидим, не падает, клавиш и мыши не слышит и висит
 ## над миром (GHOST_Y) — как «сервер» выделенного сервера. Мир его не замечает: плитка не
@@ -882,6 +1007,7 @@ func set_editing(on: bool, at: Vector2 = Vector2.INF) -> void:
 		return
 	if on:
 		bird_end()
+		mouse_end()
 		set_flying(false)
 		if gliding:
 			_close_wings()
@@ -1307,6 +1433,8 @@ const SKI_LIP_TIME: float = 0.12
 ## Предмет для катания в руке (IDs.I.SLED / SKIS / SNOWBOARD) или 0. Марионетка — по
 ## предмету в руке из сети.
 func ski_gear() -> int:
+	if is_mouse():   # мышке санки и лыжи не по лапам (ADR-029)
+		return 0
 	var id: int = 0
 	if net_role == NetRole.PUPPET:
 		id = net_held
@@ -2013,7 +2141,7 @@ func dig_k() -> float:
 
 ## Можно ли держать крылья открытыми: не оглушён, не в воде и лаве.
 func _can_glide() -> bool:
-	if _stun > 0.0 or dead:
+	if _stun > 0.0 or dead or is_mouse():
 		return false
 	return not DB.is_liquid(World.get_tile_v(World.world_to_cell(global_position)))
 
@@ -2763,7 +2891,8 @@ func _handle_input(dt: float) -> void:
 
 	# Птичка (перо ночной птицы, ADR-025) только летает: лапы — крылья. Ни двери, ни E, ни
 	# копки, ни стройки, ни удара, ни импульса, ни фейерверка — пока перо не погаснет.
-	if is_bird():
+	# Мышка (мышиное зелье, ADR-029) только бегает: лапки малы — то же самое.
+	if is_shaped():
 		_drop_world_aim()
 		# Правая кнопка зажата с самого взмаха: когда перо погаснет, это не новое нажатие —
 		# второе перо само не взмахнёт и блок не встанет.
@@ -2919,7 +3048,7 @@ func _pointer_actions(dt: float, mouse: Vector2, cell: Vector2i, grab: Vector2i,
 		var first_wave: bool = _place_cd == 0.0
 		_place_cd = 0.16
 		if first_wave:
-			_wave_feather()
+			_wave_hand()
 	elif rmb and throws_in_hand():
 		# Звёздочка ниндзя в лапе: ПКМ бросает её в сторону курсора — на любое расстояние.
 		# Нажатие занято броском до отпускания: удержание очередью не бросает.
@@ -3839,7 +3968,7 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 	# Перо ночной птицы (ADR-025): взмах, клетка ни при чём (обычно его ловит _pointer_actions).
 	if place.begins_with("wave:"):
 		if fresh:
-			_wave_feather()
+			_wave_hand()
 		return
 	# Удержание ПКМ ставит блоки рядом (рисовать стену удобно), а машину — только
 	# новым нажатием: курсор съезжал на соседнюю клетку, и вставала вторая машина
@@ -6015,6 +6144,7 @@ func _die() -> void:
 	dead = true
 	gliding = false
 	bird_end()   # птичкой не погибают: перо гаснет вместе с героем (ADR-025)
+	mouse_end()   # и мышкой тоже: зелье кончается вместе с героем (ADR-029)
 	sleeping = false
 	sleep_bed = false
 	vel = Vector2.ZERO
@@ -6127,6 +6257,10 @@ func _draw() -> void:
 	if is_bird() and not bird_blinks():
 		_draw_bird()
 		return
+	# Мышка (мышиное зелье, ADR-029): вместо котика — мышка в его окрасе; перед концом мигает.
+	if is_mouse() and not mouse_blinks():
+		_draw_mouse()
+		return
 	# Рисунок героя — шов Avatar (ADR-002 § 4.6): тот же для превью меню,
 	# товарищей по сети и двойника. Фигура уже отзеркалена по facing (body_layout).
 	# Сон: котик лежит на боку — тот же рисунок, повёрнутый на четверть оборота
@@ -6197,6 +6331,57 @@ func _draw_bird() -> void:
 	var wing: float = float(Time.get_ticks_msec()) * 0.012
 	var hover: float = roundf(sin(wing * 0.5) * 1.5)
 	Bird.paint(self, bird_look(), wing, facing, _hit_flash > 0.0, false, BIRD_ZOOM, Vector2(0.0, -2.0 + hover))
+
+
+## Мышка (мышиное зелье, ADR-029): маленькая, в окрасе котика и с его бубенчиком — себя узнаёт
+## и хозяин, и товарищ по сети. Рисунок — справа налево от носа к хвосту; зеркалит _mouse_px.
+func _draw_mouse() -> void:
+	GroundShadow.draw(self, foot_point(), false, 10.0)
+	var coat: Color = Avatar.cat_coat(look)["base"] if Avatar.is_cat(look) else Color("#B9B4C6")
+	if _hit_flash > 0.0:
+		coat = coat.lerp(Color(1.0, 0.45, 0.45), 0.6)
+	var dark: Color = Color("#2A1E24")
+	var pink: Color = Color("#F2A0B4")
+	var belly: Color = coat.lightened(0.35)
+	var running: bool = absf(vel.x) > MOVE_EPS
+	var step: int = (int(walk_anim / (PI * 0.5)) % 2) if running else 0
+	# Бежит — тельце подпрыгивает на пиксель; стоит — дышит: ушки чуть ходят.
+	var hop: float = -1.0 if step == 1 else 0.0
+	var ear: float = 0.0 if running else roundf(sin(_breath * 2.0) * 0.6)
+	var foot: float = SIZE.y * 0.5
+	var y0: float = foot - 11.0 + hop
+	# Хвост: тонкая розовая дуга за спиной.
+	for p in [Vector2(-7.0, 8.0), Vector2(-8.0, 7.0), Vector2(-9.0, 6.0), Vector2(-9.0, 5.0), Vector2(-8.0, 4.0)]:
+		_mouse_px(p.x, y0 + p.y, 1.0, 1.0, pink)
+	# Тельце: кромка, шерсть, светлое брюшко.
+	_mouse_px(-6.0, y0 + 5.0, 10.0, 5.0, dark)
+	_mouse_px(-5.0, y0 + 4.0, 8.0, 1.0, dark)
+	_mouse_px(-5.0, y0 + 5.0, 8.0, 4.0, coat)
+	_mouse_px(-4.0, y0 + 9.0, 6.0, 1.0, belly)
+	_mouse_px(-5.0, y0 + 5.0, 3.0, 1.0, coat.lightened(0.18))
+	# Голова с острой мордочкой.
+	_mouse_px(1.0, y0 + 3.0, 6.0, 7.0, dark)
+	_mouse_px(7.0, y0 + 6.0, 2.0, 3.0, dark)
+	_mouse_px(2.0, y0 + 4.0, 4.0, 5.0, coat)
+	_mouse_px(6.0, y0 + 6.0, 1.0, 2.0, coat)
+	_mouse_px(7.0, y0 + 7.0, 1.0, 1.0, pink)
+	_mouse_px(4.0, y0 + 5.0, 1.0, 2.0, dark)
+	# Большие круглые ушки, розовые внутри.
+	_mouse_px(0.0, y0 + ear, 4.0, 4.0, dark)
+	_mouse_px(1.0, y0 + 1.0 + ear, 2.0, 2.0, pink)
+	_mouse_px(4.0, y0 + 1.0 + ear, 3.0, 3.0, dark)
+	_mouse_px(5.0, y0 + 2.0 + ear, 1.0, 1.0, pink)
+	# Бубенчик на шее — как у котика.
+	_mouse_px(1.0, y0 + 8.0, 1.0, 1.0, Color("#F2C230"))
+	# Лапки семенят: шаг — пара вперёд, пара назад.
+	var shift: float = 1.0 if step == 1 else 0.0
+	_mouse_px(-4.0 - shift, foot - 1.0, 2.0, 1.0, pink)
+	_mouse_px(1.0 + shift, foot - 1.0, 2.0, 1.0, pink)
+
+
+## Прямоугольник рисунка мышки: x — вперёд по взгляду, зеркалится по facing.
+func _mouse_px(x: float, y: float, w: float, h: float, col: Color) -> void:
+	draw_rect(Rect2(x if facing >= 0 else -(x + w), y, w, h), col)
 
 
 ## Перо погасло в воздухе: котик держит над головой пёрышко и опускается на нём. Рисунок
@@ -6601,6 +6786,8 @@ func save_state() -> Dictionary:
 		"perk_until": Array(perk_until), "gift_dawns": gift_dawns, "gift_clock": gift_clock, "gift_at": gift_at,
 		# Перо ночной птицы (ADR-025): сколько секунд герой ещё птичка и опускается ли на пёрышке.
 		"bird": bird_t, "feather_fall": feather_fall,
+		# Мышиное зелье (ADR-029): сколько секунд герой ещё мышка.
+		"mouse": mouse_t,
 	}
 
 
@@ -6682,6 +6869,9 @@ func load_state(d: Dictionary) -> void:
 	feather_fall = bool(d.get("feather_fall", false))
 	bird_begin(clampf(float(d.get("bird", 0.0)), 0.0, Balance.FEATHER_TIME))
 	feather_fall = feather_fall and not is_bird()
+	# Мышиное зелье (ADR-029): записался мышкой — мышкой и загрузился, с тем же остатком.
+	mouse_t = 0.0
+	mouse_begin(clampf(float(d.get("mouse", 0.0)), 0.0, Balance.POTION_TIME))
 	sleeping = false   # загрузка — котик проснулся
 	sleep_bed = false
 	sleep_anim = 0.0
@@ -7117,7 +7307,8 @@ func net_state_row(slot: int) -> Dictionary:
 	flags2 |= (pick_tier() << NetCodec.PF2_PICK_SHIFT) & NetCodec.PF2_PICK_MASK
 	return {"slot": slot, "pos": global_position, "vel": vel, "flags": flags, "hp": hp / max_hp(),
 		"mine_cell": mc, "mine": mining_progress, "held": inv.selected_stack().id,
-		"anim": fposmod(walk_anim, TAU) / TAU, "noise": noise, "flags2": flags2}
+		"anim": fposmod(walk_anim, TAU) / TAU, "noise": noise, "flags2": flags2,
+		"form": FORM_MOUSE if is_mouse() else 0}
 
 
 ## Личное состояние прокси для владельца (OWN); эпоху и поправку ведёт NetPlayers.
@@ -7134,7 +7325,8 @@ func net_own(seq_ack: int, epoch: int, correction: bool) -> Dictionary:
 	if is_bird():
 		flags |= NetCodec.OF_BIRD
 	var d: Dictionary = {"hp": hp / max_hp(), "flags": flags, "emp_cd": emp_cd, "seq_ack": seq_ack,
-		"fatigue": fatigue, "bed": sleep_bed, "gifts": Perks.pack(perks, gift_pending)}
+		"fatigue": fatigue, "bed": sleep_bed, "gifts": Perks.pack(perks, gift_pending),
+		"form": FORM_MOUSE if is_mouse() else 0}
 	if correction:
 		d["correction"] = global_position
 	return d
@@ -7156,6 +7348,7 @@ func net_apply_own(d: Dictionary) -> void:
 	_net_apply_rest(d, (flags & NetCodec.OF_SLEEP) != 0)
 	_net_apply_gift(int(d.get("gifts", 0)))
 	_net_apply_bird((flags & NetCodec.OF_BIRD) != 0)
+	_net_apply_mouse(int(d.get("form", 0)) == FORM_MOUSE)
 	if d.has("correction") and epoch != net_epoch:
 		net_epoch = epoch
 		global_position = d["correction"]
@@ -7217,6 +7410,7 @@ func net_apply_puppet(pos: Vector2, v: Vector2, row: Dictionary) -> void:
 		_hit_flash = HIT_FLASH
 	rollcall_t = 1.0 if (flags & NetCodec.PF_ROLLCALL) != 0 else 0.0
 	_net_apply_bird((flags & NetCodec.PF_BIRD) != 0)
+	_net_apply_mouse(int(row.get("form", 0)) == FORM_MOUSE)
 	hp = float(row["hp"]) * max_hp()
 	net_held = int(row["held"])
 	var flags2: int = int(row.get("flags2", 0))
