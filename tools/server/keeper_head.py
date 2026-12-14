@@ -72,6 +72,11 @@ PROMPT_MAX = 600
 FREE_MAX = 4
 
 THINK_RE = re.compile(r"<think>.*?</think>", flags=re.DOTALL)
+# Отказ с кодом HTTP 200: по каким кодам MiniMax и словам ответа видно, что кончился предел или
+# деньги, а по каким — что не принят ключ (ModelError.kind).
+LIMIT_CODES = (1002, 1008, 1039)
+LIMIT_WORDS = ("limit", "quota", "balance", "too many requests")
+AUTH_CODES = (1004, 2049)
 NAME_BAD_RE = re.compile(r"[^А-Яа-яЁё0-9 \-]")
 SPACES_RE = re.compile(r"\s+")
 
@@ -108,13 +113,14 @@ class Settings:
 
 @dataclass
 class Reply:
-    """Ответ модели: текст, счётчики токенов и сколько секунд она думала."""
+    """Ответ модели: текст, счётчики токенов, сколько секунд она думала и какая модель отвечала."""
 
     text: str
     prompt_tokens: int = 0
     completion_tokens: int = 0
     reasoning_tokens: int = 0
     seconds: float = 0.0
+    model: str = ""
 
 
 class ModelError(Exception):
@@ -122,11 +128,18 @@ class ModelError(Exception):
 
     spent — токены, которые всё равно ушли (модель думала до потолка и не успела ответить):
     тогда это не сбой API, и паузы после него нет.
+
+    kind — что случилось, одним словом; по нему служба решает, звать ли запасного поставщика
+    (moderator.Providers): limit — предел или деньги кончились, auth — ключ не принят, request —
+    запрос не принят (нет такой модели), server — у поставщика сбой, timeout — ответа не
+    дождались, network — нет связи, api — ответ не разобрать, empty — модель ответила пусто.
+    "" — не сказано (ошибку создал не call_minimax и не call_openai).
     """
 
-    def __init__(self, message: str, spent: "Reply | None" = None):
+    def __init__(self, message: str, spent: "Reply | None" = None, kind: str = ""):
         super().__init__(message)
         self.spent = spent
+        self.kind = kind
 
 
 @dataclass
@@ -425,17 +438,28 @@ def parse_reply(text: str):
     return parsed if isinstance(parsed, dict) else None
 
 
-def call_minimax(settings: Settings, messages: list[dict]) -> Reply:
-    """Один запрос к MiniMax (совместимый с OpenAI адрес /chat/completions)."""
-    body = {
-        "model": settings.model,
-        "messages": messages,
-        "max_completion_tokens": settings.max_tokens,
-        # Размышление — отдельным полем, а не внутри текста ответа.
-        "reasoning_split": True,
-    }
-    if settings.effort:
-        body["reasoning_effort"] = settings.effort
+def http_kind(code: int) -> str:
+    """Вид отказа по коду HTTP (ModelError.kind)."""
+    if code in (402, 429):
+        return "limit"
+    if code in (401, 403):
+        return "auth"
+    return "server" if code >= 500 else "request"
+
+
+def refusal_kind(code: int, message: str) -> str:
+    """Вид отказа, который API вернул с кодом HTTP 200 (base_resp у MiniMax): предел, ключ или иное."""
+    said = message.lower()
+    if code in LIMIT_CODES or any(word in said for word in LIMIT_WORDS):
+        return "limit"
+    if code in AUTH_CODES or "api key" in said or "apikey" in said or "unauthorized" in said:
+        return "auth"
+    return "api"
+
+
+def post_chat(settings, body: dict) -> Reply:
+    """Запрос /chat/completions и разбор ответа — общее у MiniMax и у любого адреса, совместимого
+    с OpenAI. settings — у кого спрашиваем: base_url, key, timeout."""
     request = urllib.request.Request(
         settings.base_url.rstrip("/") + "/chat/completions",
         data=json.dumps(body).encode("utf-8"),
@@ -448,19 +472,25 @@ def call_minimax(settings: Settings, messages: list[dict]) -> Reply:
             payload = response.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as error:
         detail = error.read().decode("utf-8", errors="replace")[:200]
-        raise ModelError(f"HTTP {error.code}: {detail}") from None
+        raise ModelError(f"HTTP {error.code}: {detail}", kind=http_kind(error.code)) from None
     except (urllib.error.URLError, OSError, ValueError) as error:
-        raise ModelError(f"нет связи: {error}") from None
+        late = isinstance(error, TimeoutError) or isinstance(getattr(error, "reason", None), TimeoutError) \
+            or "timed out" in str(error)
+        raise ModelError(f"нет связи: {error}", kind="timeout" if late else "network") from None
     try:
         data = json.loads(payload)
     except ValueError:
-        raise ModelError("ответ API — не JSON") from None
+        raise ModelError("ответ API — не JSON", kind="api") from None
+    if not isinstance(data, dict):
+        raise ModelError("ответ API — не JSON", kind="api")
     base = data.get("base_resp") or {}
     if int(base.get("status_code", 0) or 0) != 0:
-        raise ModelError(f"отказ API {base.get('status_code')}: {str(base.get('status_msg', ''))[:160]}")
+        said = str(base.get("status_msg", ""))
+        raise ModelError(f"отказ API {base.get('status_code')}: {said[:160]}",
+                         kind=refusal_kind(int(base.get("status_code", 0) or 0), said))
     choices = data.get("choices") or []
     if not choices:
-        raise ModelError("в ответе API нет choices")
+        raise ModelError("в ответе API нет choices", kind="api")
     usage = data.get("usage") or {}
     details = usage.get("completion_tokens_details") or {}
     text = (choices[0].get("message") or {}).get("content") or ""
@@ -470,12 +500,40 @@ def call_minimax(settings: Settings, messages: list[dict]) -> Reply:
         completion_tokens=int(usage.get("completion_tokens", 0) or 0),
         reasoning_tokens=int(details.get("reasoning_tokens", 0) or 0),
         seconds=round(time.time() - started, 1),
+        model=str(body.get("model", "")),
     )
     if not text.strip():
         # Модель думала до потолка токенов и ответить не успела: токены ушли, рисунка нет.
         raise ModelError(f"пустой ответ (finish_reason={choices[0].get('finish_reason')}, "
-                         f"токенов {reply.completion_tokens})", spent=reply)
+                         f"токенов {reply.completion_tokens})", spent=reply, kind="empty")
     return reply
+
+
+def call_minimax(settings: Settings, messages: list[dict]) -> Reply:
+    """Один запрос к MiniMax (совместимый с OpenAI адрес /chat/completions)."""
+    body = {
+        "model": settings.model,
+        "messages": messages,
+        "max_completion_tokens": settings.max_tokens,
+        # Размышление — отдельным полем, а не внутри текста ответа.
+        "reasoning_split": True,
+    }
+    if settings.effort:
+        body["reasoning_effort"] = settings.effort
+    return post_chat(settings, body)
+
+
+def call_openai(settings, messages: list[dict]) -> Reply:
+    """Один запрос к другому поставщику с адресом, совместимым с OpenAI (DeepSeek, Qwen): без
+    полей MiniMax. settings.extra — что дописать в тело запроса или убрать из него (значение
+    null): у каждого поставщика свои слова для «не размышляй» и для потолка токенов."""
+    body = {"model": settings.model, "messages": messages, "max_tokens": settings.max_tokens}
+    for name, value in (getattr(settings, "extra", None) or {}).items():
+        if value is None:
+            body.pop(name, None)
+        else:
+            body[name] = value
+    return post_chat(settings, body)
 
 
 # ------------------------------------------------------------------ ЖРЕБИЙ: ПОСТРОЙКА БЕЗ МОДЕЛИ

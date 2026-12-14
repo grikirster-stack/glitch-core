@@ -17,6 +17,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##  * пересказ по-кошачьи (ADR-014, § 3.11): грубая реплика Бориса, в которой есть дело, по
 ##    ответу цензора сначала звучит мурчанием, как всё плохое; следом цензор присылает пересказ —
 ##    и мурчание у всех сменяется им: «отойди от моего дома, мяу». Борису сказано почему;
+##  * цензор замолчал (ADR-014, § 3.12): свой текст Ани хост не рассылает и в окно разговора не
+##    кладёт — ей одной строка «кот-цензор отдыхает»; её готовая фраза доходит до всех словами;
 ##  * Борис перестал слушать Аню — её фразу он не видит, остальные видят; запомнена её метка
 ##    (PlayerTag), а не ник, и лежит она в профиле Бориса;
 ##  * жалоба (ADR-014, § 3.7): Аня жалуется на реплику Бориса из окна чата — у хоста запись в
@@ -59,6 +61,9 @@ const LATE_HOLD: float = 0.4
 const RETELL_TEXT: String = "отвали от моего дома"
 const RETELL_SAID: String = "отойди от моего дома"
 const RETELL_SHOWN: String = "отойди от моего дома, мяу"
+## Пока цензор молчит: свой текст, который никуда не уйдёт, и готовая фраза (номер и слова).
+const REST_TEXT: String = "го на остров за сакурой"
+const REST_PHRASE: int = 10
 
 var _notes: Array = []
 
@@ -378,11 +383,28 @@ func _host_censor(c: NetChat, watch: ChatWatch) -> void:
 			and int(c.stats.get("censored", 0)) == 3 and _noted(ChatWatch.NOTE_RETOLD) == 0 and watch.retell_wait.is_empty(),
 			"%s %s" % [str(c.stats), str(c.history.slice(-2))])
 	await barrier("retell_done")
-	# Служба замолчала: дальше чат идёт без ожидания.
+	# Цензор замолчал — кончился предел подписки, модель не отвечает: свой текст закрыт, говорят
+	# готовыми фразами (ADR-014, § 3.12). Службу опять играет сценарий: «меня нет» и почему.
+	var rest_phrase: String = ChatRules.PHRASES[REST_PHRASE]
+	var f: FileAccess = FileAccess.open(ChatWatch.dir() + "lines.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify({"version": 1, "alive": 0, "hold": false, "verdicts": [], "why": "предел в час (900)"}))
+	f.close()
+	watch.poll_lines()
+	ok("хост: цензор замолчал — свой текст закрыт", ChatWatch.text_closed() and not ChatWatch.acting()
+			and watch.censor_why == "предел в час (900)")
+	await barrier("rest")
+	ok("хост: готовая фраза Ани пришла словами, а её текст никуда не ушёл — ни игрокам, ни в окно разговора",
+			await wait_until(func() -> bool: return _said(NICKS[0], rest_phrase) == 1, WAIT) and _said(NICKS[0], REST_TEXT) == 0
+			and int(c.stats.get("rested", 0)) == 1 and not str(watch.lines).contains(REST_TEXT)
+			and String(watch.lines[-1]["text"]) == rest_phrase and _noted(ChatWatch.NOTE_REST) == 0,
+			"%s %s" % [str(c.stats), str(c.history.slice(-2))])
+	await barrier("rest_done")
+	# Службу убрали вместе с её файлом: цензора не ждут, дальше чат идёт без ожидания.
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(ChatWatch.dir() + "lines.json"))
 	watch.poll_lines()
 	watch.hold_sec = ChatHold.HOLD_SEC
-	ok("хост: службы не слышно — реплики больше не ждут", not ChatWatch.acting() and watch.line_wait.is_empty())
+	ok("хост: службы нет — реплики больше не ждут, свой текст открыт", not ChatWatch.acting() and watch.line_wait.is_empty()
+			and not ChatWatch.text_closed())
 
 
 ## Файл службы: «я жива», придерживать, ответы про реплики.
@@ -519,6 +541,19 @@ func _run_anya() -> void:
 			and _said(NICKS[1], retell_purr) == 0 and not str(c.history).contains("отвали")
 			and _noted(ChatWatch.NOTE_RETOLD) == 0 and int(c.stats.get("fixed", 0)) == 3, str(c.history.slice(-2)))
 	await barrier("retell_done")
+
+	# --- Цензор замолчал: свой текст закрыт, готовые фразы — как обычно.
+	var rest_phrase: String = ChatRules.PHRASES[REST_PHRASE]
+	await barrier("rest")
+	await wait(ChatRules.REFILL_SEC + 0.3)
+	c.say_text(REST_TEXT)
+	ok("c0: цензор молчит — текст Ани не ушёл, ей сказано почему",
+			await wait_until(func() -> bool: return _noted(ChatWatch.NOTE_REST) == 1, WAIT) and _said(me, REST_TEXT) == 0,
+			"%s %s" % [str(c.history.slice(-2)), str(_notes.slice(-2))])
+	c.say_phrase(REST_PHRASE)
+	ok("c0: готовая фраза ушла и вернулась словами", await wait_until(func() -> bool: return _said(me, rest_phrase) == 1, WAIT),
+			str(c.history.slice(-2)))
+	await barrier("rest_done")
 
 	await barrier("mute")
 	c.say_phrase(0)
@@ -772,6 +807,12 @@ func _run_boris() -> void:
 			and _said(me, retell_purr) == 0 and int(c.stats.get("fixed", 0)) == fixed0 + 2,
 			"%s %s" % [str(c.history.slice(-2)), str(_notes.slice(-2))])
 	await barrier("retell_done")
+
+	await barrier("rest")
+	ok("c1: цензор молчит — фраза Ани пришла словами, её текста у Бориса нет, замечание — не ему",
+			await wait_until(func() -> bool: return _said(NICKS[0], ChatRules.PHRASES[REST_PHRASE]) == 1, WAIT)
+			and not str(c.history).contains(REST_TEXT) and _noted(ChatWatch.NOTE_REST) == 0, str(c.history.slice(-2)))
+	await barrier("rest_done")
 
 	ok("c1: перестал слушать Аню — запомнена её метка, а не ник", c.toggle_mute(NICKS[0]) and c.is_muted(NICKS[0])
 			and NetChat.muted_tags.size() == 1 and not NetChat.muted.has(NICKS[0])

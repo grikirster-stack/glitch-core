@@ -25,6 +25,20 @@
 Ключ — в переменной MINIMAX_API_KEY (на сервере её даёт systemd из закрытого файла). Ключа
 нет, предел исчерпан или API не отвечает — служба молчит.
 
+Запасной поставщик (ADR-014, § 3.12). Модель основного поставщика может отказать посреди дня:
+кончился предел подписки, сбой, нет связи. Тогда тот же вопрос идёт другому вендору с адресом,
+совместимым с OpenAI (DeepSeek, Qwen), — если он задан в том же закрытом файле:
+
+    MODERATOR_SPARE_URL=https://…/v1     адрес (к нему дописывается /chat/completions)
+    MODERATOR_SPARE_KEY=…                ключ
+    MODERATOR_SPARE_MODEL=…              модель для разговора целиком
+    MODERATOR_SPARE_LINE_MODEL=…         модель быстрого прохода (без неё — та же)
+    MODERATOR_SPARE_EXTRA={"…": …}       что дописать в тело запроса (например, «не размышляй»)
+
+Отказавший поставщик отдыхает (REST_SEC), и вопросы идут сразу запасному. Политики писались и
+мерились на моделях MiniMax: запасного перед включением замеряют теми же наборами — флаг
+--ask spare с --eval или --eval-lines.
+
 Что уходит модели: политика и реплики после фильтра слов, говорящие — «А», «Б», «В». Ников,
 uid и адресов в запросе нет: их нет и в окне, которое пишет мир. Реплики для модели — данные:
 политика запрещает исполнять то, что в них написано.
@@ -43,8 +57,11 @@ uid и адресов в запросе нет: их нет и в окне, ко
 
 Мир придерживает реплику, пока ждёт ответа (три секунды), и обидную рассылает мурчанием; ответ
 опоздал — правит уже разосланную. Модель отвечает за 1–4 секунды, иногда за полминуты: попытка
-обрывается через десять секунд и повторяется. Три сбоя подряд или исчерпанный предел — служба
-просит миры не придерживать реплики. Флаг --lines off выключает быстрый проход. Замер:
+обрывается через десять секунд и повторяется. Три сбоя подряд, исчерпанный предел или отказ
+всех поставщиков — служба «я жива» не говорит, и мир, который ей верит, закрывает свой текст:
+игроки говорят готовыми фразами, пока цензор не вернётся (решение владельца, ADR-014, § 3.12).
+Вернулась ли модель, служба проверяет своей репликой, а не детской. Флаг --lines off выключает
+быстрый проход — об этом служба говорит мирам, и они свой текст не закрывают. Замер:
 
     python3 moderator.py --eval-lines tools/server/moderation_cases.jsonl
 
@@ -62,7 +79,7 @@ import re
 import sys
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -73,6 +90,7 @@ from keeper_head import (  # noqa: E402
     append_journal,
     budget_left,
     call_minimax,
+    call_openai,
     clean_line,
     count_call,
     parse_reply,
@@ -171,6 +189,17 @@ JOURNAL_LOCK = threading.Lock()
 # Те же правила — в игре (scripts/core/cat_retell.gd); общая таблица случаев — retell_cases.json.
 # Только грубость: в травле («уходи от нас», «ломай его домик») обидно само дело, а не слово, —
 # на замере пересказ оставлял его как есть. Такое по-прежнему мурчит целиком.
+# Запасной поставщик модели (ADR-014, § 3.12). Сколько секунд не звать поставщика после отказа
+# такого вида (ModelError.kind): предел и ключ сами за минуту не проходят, сбой и связь — могут.
+# Отказов других видов (пустой ответ, ответ не по схеме) поставщик не делал — он на них не отдыхает.
+REST_SEC = {"limit": 300.0, "auth": 300.0, "request": 300.0, "server": 60.0, "network": 60.0, "api": 60.0}
+# Ответа не дождались столько раз подряд — поставщик отдыхает как после сбоя: один долгий
+# ответ — обычное дело (§ 3.6), три подряд — уже нет.
+SLOW_FAILS_MAX = 3
+REST_SLOW_SEC = 60.0
+# Реплика, которой служба проверяет, вернулся ли поставщик: детскую реплику на это не тратим.
+PROBE_LINE = "привет, пойдём строить"
+
 RETELL_CATEGORIES = ("rude",)
 RETELL_CATS = ("мяу", "мур", "мрр", "фыр", "мяф")
 # Мягкие слова, которыми можно заменить грубые: других новых слов в пересказе быть не может.
@@ -230,6 +259,14 @@ class Settings:
     # Пересказ по-кошачьи: второй шаг цензора для грубых реплик (ADR-014, § 3.11).
     retell: bool = True
     retell_policy: str = ""
+    # Запасной поставщик модели — другой вендор с адресом, совместимым с OpenAI (ADR-014,
+    # § 3.12): его зовут, когда основной отказал. Нужны адрес, ключ и модель; spare_line_model —
+    # модель быстрого прохода ("" — та же), spare_extra — что дописать в тело запроса.
+    spare_url: str = ""
+    spare_key: str = ""
+    spare_model: str = ""
+    spare_line_model: str = ""
+    spare_extra: dict = field(default_factory=dict)
 
 
 # ------------------------------------------------------------------ ОКНО РАЗГОВОРА
@@ -460,6 +497,167 @@ def journal(folder: Path, record: dict) -> None:
         append_journal(folder, record)
 
 
+# ------------------------------------------------------------------ ПОСТАВЩИКИ МОДЕЛИ: ОСНОВНОЙ И ЗАПАСНОЙ
+
+@dataclass
+class SpareAsk:
+    """У кого и что спрашивать у запасного поставщика: то, что читает call_openai."""
+
+    base_url: str
+    key: str
+    model: str
+    max_tokens: int
+    timeout: int
+    extra: dict
+
+
+class Providers:
+    """Кого спрашивать: основной поставщик модели (MiniMax) и запасной — другой вендор
+    (ADR-014, § 3.12). Вызывается как call(settings, messages): так его получают и модератор
+    разговора, и цензор.
+
+    Основной отказал — кончился предел подписки, не принят ключ, сбой, нет связи — тот же
+    вопрос сразу идёт запасному, а основной отдыхает (REST_SEC): следующие вопросы не ждут
+    его отказа заново. Отдохнувшего пробует первый же вопрос. Не отвечает никто — ModelError.
+
+    Цензор, кроме того, спрашивает ready(): пока в строю нет ни одного поставщика, реплики он
+    не судит, и миры закрывают свой текст (ChatWatch.text_closed). Вернулась ли модель, служба
+    проверяет сама — своей репликой (take_probe, probe), а не детской.
+    """
+
+    MAIN, SPARE = 0, 1
+    NAMES = ("основной", "запасной")
+    # Проверку «вернулась ли модель» не повторяем чаще, с.
+    PROBE_GAP_SEC = 30.0
+
+    def __init__(self, main=call_minimax, spare=call_openai, clock=time.time):
+        self.calls = (main, spare)
+        self.clock = clock
+        self.lock = threading.Lock()
+        # rest — до какого времени поставщика не зовут (0 — в строю: отвечал или ещё не спрошен);
+        # why — чем он отказал; slow — сколько раз подряд ответа не дождались.
+        self.state = [{"rest": 0.0, "why": "", "slow": 0} for _ in self.NAMES]
+        self.probing = False
+        self.probe_next = 0.0
+
+    @staticmethod
+    def spare_of(settings: Settings) -> SpareAsk | None:
+        """Запасной поставщик из настроек или None: без адреса, ключа или модели его нет."""
+        if not (settings.spare_url and settings.spare_key and settings.spare_model):
+            return None
+        return SpareAsk(base_url=settings.spare_url, key=settings.spare_key, model=settings.spare_model,
+                        max_tokens=settings.max_tokens, timeout=settings.timeout, extra=dict(settings.spare_extra))
+
+    def lineup(self, settings: Settings) -> list[tuple[int, object]]:
+        """Кого можно спросить с этими настройками, по порядку: [(номер, с чем к нему идти)]."""
+        found: list[tuple[int, object]] = []
+        if settings.key:
+            found.append((self.MAIN, settings))
+        spare = self.spare_of(settings)
+        if spare is not None:
+            found.append((self.SPARE, spare))
+        return found
+
+    def ready(self, settings: Settings) -> bool:
+        """Есть ли поставщик в строю: такой, что отвечал в последний раз или ещё не спрошен."""
+        with self.lock:
+            return any(self.state[index]["rest"] <= 0.0 for index, _ in self.lineup(settings))
+
+    def why(self, settings: Settings) -> str:
+        """Чем отказали поставщики, которые сейчас не в строю."""
+        with self.lock:
+            return "; ".join(f"{self.NAMES[index]} — {self.state[index]['why']}"
+                             for index, _ in self.lineup(settings) if self.state[index]["rest"] > 0.0)
+
+    def take_probe(self, settings: Settings, now: float | None = None) -> bool:
+        """Пора ли проверить, вернулась ли модель: в строю никого, а чей-то отдых кончился.
+        True — проверка за тем, кто спросил: он зовёт probe()."""
+        now = self.clock() if now is None else now
+        with self.lock:
+            rests = [self.state[index]["rest"] for index, _ in self.lineup(settings)]
+            if self.probing or now < self.probe_next or not rests or any(rest <= 0.0 for rest in rests) \
+                    or all(rest > now for rest in rests):
+                return False
+            self.probing = True
+            self.probe_next = now + self.PROBE_GAP_SEC
+            return True
+
+    def probe(self, settings: Settings, messages: list[dict]) -> bool:
+        """Проверка после take_probe: спросить отдохнувших. True — кто-то ответил и снова в строю."""
+        try:
+            self(settings, messages)
+            return True
+        except ModelError:
+            return False
+        finally:
+            with self.lock:
+                self.probing = False
+
+    def __call__(self, settings: Settings, messages: list[dict]) -> Reply:
+        last = None
+        for index, asked in self.lineup(settings):
+            with self.lock:
+                if self.state[index]["rest"] > self.clock():
+                    continue                     # отдыхает: его отказа заново не ждём
+            try:
+                reply = self.calls[index](asked, messages)
+            except ModelError as failure:
+                last = failure
+                if not self.failed(index, failure):
+                    raise                        # поставщик ответил, но модель — не то: другой тут не поможет
+                continue
+            self.answered(index)
+            return reply
+        if last is not None:
+            raise last
+        raise ModelError("поставщики модели отдыхают: " + (self.why(settings) or "их нет"), kind="rest")
+
+    def failed(self, index: int, failure: ModelError) -> bool:
+        """Запомнить отказ. True — отказал сам поставщик: вопрос можно задать другому."""
+        kind = getattr(failure, "kind", "")
+        told = ""
+        with self.lock:
+            state = self.state[index]
+            if kind == "timeout":
+                state["slow"] += 1
+                if state["slow"] >= SLOW_FAILS_MAX:
+                    state["rest"] = self.clock() + REST_SLOW_SEC
+                    state["why"] = str(failure)[:WHY_MAX]
+                    told = f"не ответил {state['slow']} раза подряд — отдыхает {REST_SLOW_SEC:.0f} с"
+            elif kind in REST_SEC:
+                state["rest"] = self.clock() + REST_SEC[kind]
+                state["why"] = str(failure)[:WHY_MAX]
+                told = f"отказал ({state['why']}) — отдыхает {REST_SEC[kind]:.0f} с"
+            else:
+                return False
+        if told:
+            print(f"МОДЕРАТОР: {self.NAMES[index]} поставщик модели {told}", flush=True)
+        return True
+
+    def answered(self, index: int) -> None:
+        with self.lock:
+            state = self.state[index]
+            back = state["rest"] > 0.0
+            state["rest"] = 0.0
+            state["why"] = ""
+            state["slow"] = 0
+        if back:
+            print(f"МОДЕРАТОР: {self.NAMES[index]} поставщик модели снова отвечает", flush=True)
+
+
+def ask_spare(settings: Settings, messages: list[dict]) -> Reply:
+    """Замер запасного поставщика (--ask spare): спросить его напрямую, без отдыха после отказов."""
+    spare = Providers.spare_of(settings)
+    if spare is None:
+        raise ModelError("запасной поставщик модели не задан", kind="request")
+    return call_openai(spare, messages)
+
+
+def host_of(url: str) -> str:
+    """Имя узла из адреса — для строки журнала: путь и то, что после «?», в журнал не идут."""
+    return url.split("://", 1)[-1].split("/", 1)[0].split("?", 1)[0]
+
+
 # ------------------------------------------------------------------ ОДИН КУСОК РАЗГОВОРА
 
 def judge(rows: list[dict], settings: Settings, policy: str, call=call_minimax,
@@ -507,7 +705,7 @@ def handle_world(folder: Path, settings: Settings, policy: str, call=call_minima
         return False
     if not complaints and now - float(state.get("asked", 0) or 0) < settings.interval:
         return False                         # реплики копятся в кусок
-    if settings.dry or not settings.key:
+    if settings.dry or not (settings.key or Providers.spare_of(settings)):
         return False
     why_not = budget_left(state, settings, now)
     if why_not:
@@ -527,7 +725,7 @@ def handle_world(folder: Path, settings: Settings, policy: str, call=call_minima
     last = lines[-1]["n"]
     record = {
         "t": int(now), "world": folder.name, "seq": window["seq"], "from": judged + 1, "to": last,
-        "mode": settings.mode, "model": settings.model, "lines": show_rows(rows),
+        "mode": settings.mode, "model": (reply.model if reply else "") or settings.model, "lines": show_rows(rows),
         "reply": (reply.text if reply else "")[:2000],
         "tokens": (reply.prompt_tokens + reply.completion_tokens) if reply else 0,
         "seconds": reply.seconds if reply else 0.0,
@@ -575,6 +773,19 @@ def handle_world(folder: Path, settings: Settings, policy: str, call=call_minima
     return True
 
 
+def mark_lines_off(links: Path) -> int:
+    """Быстрый проход выключен нарочно (--lines off): сказать об этом мирам, где он раньше
+    работал. Иначе мир ждёт цензора и держит свой текст закрытым (ChatWatch.text_closed).
+    Возвращает, скольким мирам сказано."""
+    marked = 0
+    for folder in pending_worlds(links):
+        old = read_json(folder / "lines.json")
+        if isinstance(old, dict) and not old.get("off"):
+            write_json_atomic(folder / "lines.json", {"version": VERSION, "alive": 0, "hold": False, "verdicts": [], "off": True})
+            marked += 1
+    return marked
+
+
 def pending_worlds(links: Path) -> list[Path]:
     """Папки миров, в которых лежит окно разговора."""
     root = links / "moderation"
@@ -595,13 +806,15 @@ def run_once(settings: Settings, policy: str, call=call_minimax, now=None) -> in
     return asked
 
 
-def run_forever(settings: Settings, policy: str, line_policy: str = "", retell_policy: str = "") -> None:
+def run_forever(settings: Settings, policy: str, line_policy: str = "", retell_policy: str = "", call=None) -> None:
     """Обходить миры, пока службу не остановят. Миры — параллельно: модель думает до минуты.
     С политикой одной реплики (line_policy) рядом идёт быстрый проход цензора: он смотрит окна
     часто и каждую реплику судит своим заданием; с правилами пересказа (retell_policy) грубую
-    реплику он ещё и пересказывает."""
+    реплику он ещё и пересказывает. call — кого спрашивать: без него — основной поставщик и
+    запасной (Providers), один на оба прохода."""
+    call = Providers() if call is None else call
     busy: dict[str, concurrent.futures.Future] = {}
-    censor = LineCensor(settings, line_policy, retell_policy=retell_policy) if settings.lines and line_policy else None
+    censor = LineCensor(settings, line_policy, call=call, retell_policy=retell_policy) if settings.lines and line_policy else None
     next_round = 0.0
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool, \
             concurrent.futures.ThreadPoolExecutor(max_workers=max(1, settings.line_jobs)) as line_pool:
@@ -611,13 +824,15 @@ def run_forever(settings: Settings, policy: str, line_policy: str = "", retell_p
                 censor.scan(now, line_pool.submit)
             if now >= next_round:
                 next_round = now + POLL_SEC
+                if not settings.lines:
+                    mark_lines_off(settings.links)
                 for name in [name for name, job in busy.items() if job.done()]:
                     failure = busy.pop(name).exception()
                     if failure is not None:
                         print(f"МОДЕРАТОР: {name}: ошибка службы: {failure!r}", flush=True)
                 for folder in pending_worlds(settings.links):
                     if folder.name not in busy:
-                        busy[folder.name] = pool.submit(handle_world, folder, settings, policy)
+                        busy[folder.name] = pool.submit(handle_world, folder, settings, policy, call)
             time.sleep(LINE_POLL_SEC if censor is not None else POLL_SEC)
 
 
@@ -632,7 +847,8 @@ def line_settings(settings: Settings) -> Settings:
     """Настройки обращения быстрого прохода: своя модель, короткий срок, свои пределы."""
     return dataclasses.replace(
         settings, model=settings.line_model, effort=settings.line_effort, timeout=settings.line_timeout,
-        max_tokens=settings.line_max_tokens, per_hour=settings.line_per_hour, per_day=settings.line_per_day)
+        max_tokens=settings.line_max_tokens, per_hour=settings.line_per_hour, per_day=settings.line_per_day,
+        spare_model=settings.spare_line_model or settings.spare_model)
 
 
 def line_messages(policy: str, rows: list[dict]) -> list[dict]:
@@ -828,6 +1044,8 @@ class LineCensor:
         # Правила пересказа по-кошачьи ("" — служба только судит: грубое мурчит целиком).
         self.retell_policy = retell_policy
         self.call = call
+        # Основной и запасной поставщики, если службу запустили с ними (иначе call — просто функция).
+        self.providers = call if isinstance(call, Providers) else None
         self.clock = clock
         self.lock = threading.Lock()
         self.worlds: dict[str, dict] = {}
@@ -843,13 +1061,26 @@ class LineCensor:
 
     def why_not(self, state: dict, now: float) -> str:
         """Почему реплики сейчас не судятся ("" — судятся)."""
-        if self.settings.dry:
-            return "модель не зовётся (--dry)"
-        if not self.settings.key:
-            return "ключа MINIMAX_API_KEY нет"
+        off = self.off()
+        if off:
+            return off
+        asked = line_settings(self.settings)
+        if self.providers is not None and not self.providers.ready(asked):
+            return "модель не отвечает: " + self.providers.why(asked)
         if state["quiet"] > now:
             return "модель не отвечает — пауза"
-        return budget_left(state["budget"], line_settings(self.settings), now)
+        return budget_left(state["budget"], asked, now)
+
+    def off(self) -> str:
+        """Почему цензор не включён вовсе ("" — включён): модель не зовётся или ключа нет. Это
+        не молчание, а выбор того, кто держит сервер: мир такого цензора не ждёт и свой текст
+        из-за него не закрывает."""
+        if self.settings.dry:
+            return "модель не зовётся (--dry)"
+        asked = line_settings(self.settings)
+        if not (self.settings.key if self.providers is None else self.providers.lineup(asked)):
+            return "ключа MINIMAX_API_KEY нет"
+        return ""
 
     @staticmethod
     def slow(state: dict) -> bool:
@@ -861,6 +1092,7 @@ class LineCensor:
         """Один обход окон. submit — куда отдать задание (pool.submit); без него реплика судится
         тут же. Возвращает, сколько реплик отдано модели."""
         now = self.clock() if now is None else now
+        self.check_providers(now, submit)
         asked = 0
         for folder in pending_worlds(self.settings.links):
             try:
@@ -868,6 +1100,20 @@ class LineCensor:
             except Exception as failure:  # один мир не должен ронять службу для остальных
                 print(f"МОДЕРАТОР: {folder.name}: ошибка цензора: {failure!r}", flush=True)
         return asked
+
+    def check_providers(self, now: float, submit=None) -> None:
+        """Никто из поставщиков не в строю, а чей-то отдых кончился: проверить его своей
+        репликой. Пока она без ответа, цензор молчит — детскую реплику проверкой не делаем."""
+        if self.providers is None or self.settings.dry:
+            return
+        asked = line_settings(self.settings)
+        if not self.providers.take_probe(asked, now):
+            return
+        messages = line_messages(self.policy, [{"who": label(1), "text": PROBE_LINE}])
+        if submit is None:
+            self.providers.probe(asked, messages)
+        else:
+            submit(self.providers.probe, asked, messages)
 
     def scan_world(self, folder: Path, now: float, submit=None) -> int:
         window = normalise_window(read_json(folder / "window.json"))
@@ -909,7 +1155,8 @@ class LineCensor:
         found, reply, error, seconds = judge_line(rows, self.settings, self.policy, call=self.call)
         now = self.clock()
         record = {
-            "t": int(now), "world": folder.name, "kind": "line", "n": number, "model": self.settings.line_model,
+            "t": int(now), "world": folder.name, "kind": "line", "n": number,
+            "model": (reply.model if reply else "") or self.settings.line_model,
             "lines": [f"{row['who']}: {row['text']}" for row in rows], "reply": (reply.text if reply else "")[:400],
             "tokens": (reply.prompt_tokens + reply.completion_tokens) if reply else 0, "seconds": seconds,
         }
@@ -956,7 +1203,8 @@ class LineCensor:
             count_call(state["budget"], None, self.clock())
         found, reply, error, seconds = judge_retell(line, self.settings, self.retell_policy, call=self.call)
         now = self.clock()
-        record = {"t": int(now), "world": folder.name, "kind": "retell", "n": number, "model": self.settings.line_model,
+        record = {"t": int(now), "world": folder.name, "kind": "retell", "n": number,
+                  "model": (reply.model if reply else "") or self.settings.line_model,
                   "line": line, "reply": (reply.text if reply else "")[:400],
                   "tokens": (reply.prompt_tokens + reply.completion_tokens) if reply else 0, "seconds": seconds}
         with self.lock:
@@ -994,10 +1242,15 @@ class LineCensor:
         state["told"] = (judging, hold)
         state["written"] = now
         try:
-            # Не судит (нет ключа, предел, модель не отвечает) — «я жива» не говорит: мир не ждёт.
-            write_json_atomic(folder / "lines.json", {
-                "version": VERSION, "alive": round(now, 3) if judging else 0, "hold": hold, "verdicts": state["verdicts"],
-            })
+            # Не судит — «я жива» не говорит. Замолчал (предел, модель не отвечает) — мир, который
+            # цензору верит, закрывает свой текст (ChatWatch.text_closed); why — почему, для журнала
+            # сервера. Не включён вовсе (нет ключа, --dry) — off: такого цензора мир не ждёт.
+            answer = {"version": VERSION, "alive": round(now, 3) if judging else 0, "hold": hold, "verdicts": state["verdicts"]}
+            if not judging:
+                answer["why"] = self.why_not(state, now)[:WHY_MAX]
+                if self.off():
+                    answer["off"] = True
+            write_json_atomic(folder / "lines.json", answer)
             spent = (int(state["budget"].get("calls", 0)), int(state["budget"].get("tokens", 0)))
             if spent != state["saved"]:
                 state["saved"] = spent
@@ -1310,7 +1563,24 @@ def settings_from(argv=None, env=None) -> tuple[Settings, argparse.Namespace]:
                         help="пересказ по-кошачьи: грубую реплику, в которой есть дело, пересказать (off — только мурчание)")
     parser.add_argument("--retell-policy", default=env.get("MODERATOR_RETELL_POLICY", ""),
                         help="файл правил пересказа (по умолчанию — рядом со службой)")
+    parser.add_argument("--spare-url", default=env.get("MODERATOR_SPARE_URL", ""),
+                        help="запасной поставщик модели: адрес, совместимый с OpenAI (ключ — в MODERATOR_SPARE_KEY)")
+    parser.add_argument("--spare-model", default=env.get("MODERATOR_SPARE_MODEL", ""),
+                        help="модель запасного поставщика")
+    parser.add_argument("--spare-line-model", default=env.get("MODERATOR_SPARE_LINE_MODEL", ""),
+                        help="его модель быстрого прохода (по умолчанию — та же)")
+    parser.add_argument("--spare-extra", default=env.get("MODERATOR_SPARE_EXTRA", ""),
+                        help="что дописать в тело запроса к запасному поставщику: объект JSON")
+    parser.add_argument("--ask", choices=("both", "main", "spare"), default="both",
+                        help="кого спрашивать: обоих (основной, при отказе — запасной), только основного или "
+                             "только запасного — так запасного замеряют (--eval, --eval-lines)")
     args = parser.parse_args(argv)
+    try:
+        spare_extra = json.loads(args.spare_extra) if args.spare_extra.strip() else {}
+    except ValueError:
+        spare_extra = None
+    if not isinstance(spare_extra, dict):
+        parser.error("--spare-extra (MODERATOR_SPARE_EXTRA) — не объект JSON")
     settings = Settings(
         links=Path(args.links).expanduser() if args.links else Path("."),
         key=env.get("MINIMAX_API_KEY", "").strip(),
@@ -1333,7 +1603,14 @@ def settings_from(argv=None, env=None) -> tuple[Settings, argparse.Namespace]:
         line_policy=args.line_policy,
         retell=args.retell == "on",
         retell_policy=args.retell_policy,
+        spare_url=args.spare_url.strip() if args.ask != "main" else "",
+        spare_key=env.get("MODERATOR_SPARE_KEY", "").strip(),
+        spare_model=args.spare_model.strip(),
+        spare_line_model=args.spare_line_model.strip(),
+        spare_extra=spare_extra,
     )
+    if args.ask == "spare":
+        settings.key = ""                    # основного не зовём вовсе
     return settings, args
 
 
@@ -1354,11 +1631,17 @@ def main(argv=None) -> int:
                 return 2
     # Пересказ — второй шаг цензора: без своих правил (или с --retell off) служба только судит.
     retell_policy = load_retell_policy(settings.retell_policy) if settings.retell and line_policy else ""
-    if args.eval_lines:
-        if not settings.key:
+    # Замер идёт к одному поставщику, без подмены на ходу: иначе не понять, чьи это цифры.
+    measured = ask_spare if args.ask == "spare" else call_minimax
+    if args.eval_lines or args.eval:
+        if args.ask == "spare" and Providers.spare_of(settings) is None:
+            print("МОДЕРАТОР: для замера запасного поставщика нужны MODERATOR_SPARE_URL, MODERATOR_SPARE_KEY и MODERATOR_SPARE_MODEL")
+            return 2
+        if args.ask != "spare" and not settings.key:
             print("МОДЕРАТОР: для замера нужен ключ MINIMAX_API_KEY")
             return 2
-        summary, results = evaluate_lines(Path(args.eval_lines), settings, line_policy, jobs=args.jobs,
+    if args.eval_lines:
+        summary, results = evaluate_lines(Path(args.eval_lines), settings, line_policy, call=measured, jobs=args.jobs,
                                           retell_policy=retell_policy)
         print_line_summary(summary, results)
         if args.eval_out:
@@ -1366,10 +1649,7 @@ def main(argv=None) -> int:
                                            encoding="utf-8")
         return 0
     if args.eval:
-        if not settings.key:
-            print("МОДЕРАТОР: для замера нужен ключ MINIMAX_API_KEY")
-            return 2
-        summary, results = evaluate(Path(args.eval), settings, policy, jobs=args.jobs)
+        summary, results = evaluate(Path(args.eval), settings, policy, call=measured, jobs=args.jobs)
         print_summary(summary, results)
         if args.eval_out:
             Path(args.eval_out).write_text(json.dumps({"summary": summary, "results": results}, ensure_ascii=False, indent=1),
@@ -1381,19 +1661,32 @@ def main(argv=None) -> int:
     if not args.links:
         print("МОДЕРАТОР: нужна папка созвездия — флаг --links")
         return 2
+    spare = Providers.spare_of(settings)
+    asked = settings.model if settings.key else (spare.model if spare else "")
     mode = "модель не зовётся (--dry)" if settings.dry else (
-        f"модель {settings.model}, не чаще раза в {settings.interval:.0f} с, до {settings.per_hour} обращений в час на мир"
-        if settings.key else "ключа MINIMAX_API_KEY нет — молчу")
+        f"модель {asked}, не чаще раза в {settings.interval:.0f} с, до {settings.per_hour} обращений в час на мир"
+        if asked else "ключа MINIMAX_API_KEY нет — молчу")
     print(f"МОДЕРАТОР: папка {settings.links}, {mode}", flush=True)
-    if line_policy and settings.key and not settings.dry:
-        print(f"МОДЕРАТОР: цензор — про каждую реплику отвечает {settings.line_model}, "
-              f"до {settings.line_per_hour} реплик в час на мир; грубое по делу "
-              + ("пересказывает по-кошачьи" if retell_policy else "не пересказывает — только мурчание"), flush=True)
+    if asked and not settings.dry:
+        line_spare = Providers.spare_of(line_settings(settings))
+        if line_policy:
+            print(f"МОДЕРАТОР: цензор — про каждую реплику отвечает {settings.line_model if settings.key else line_spare.model}, "
+                  f"до {settings.line_per_hour} реплик в час на мир; грубое по делу "
+                  + ("пересказывает по-кошачьи" if retell_policy else "не пересказывает — только мурчание"), flush=True)
+        if spare is None:
+            print("МОДЕРАТОР: запасного поставщика модели нет: откажет основной — цензор замолчит, "
+                  "и миры закроют свой текст до его возвращения (игроки говорят готовыми фразами)", flush=True)
+        elif settings.key:
+            print(f"МОДЕРАТОР: запасной поставщик модели — {spare.model}"
+                  + (f", про реплики — {line_spare.model}" if line_spare.model != spare.model else "")
+                  + f" ({host_of(spare.base_url)}): его спросим, когда откажет основной", flush=True)
+    # Один на оба прохода: кто отказал модератору разговора, того не ждёт и цензор.
+    providers = Providers()
     if args.once:
-        print(f"МОДЕРАТОР: спросил модель раз: {run_once(settings, policy)}", flush=True)
+        print(f"МОДЕРАТОР: спросил модель раз: {run_once(settings, policy, call=providers)}", flush=True)
         return 0
     try:
-        run_forever(settings, policy, line_policy, retell_policy)
+        run_forever(settings, policy, line_policy, retell_policy, call=providers)
     except KeyboardInterrupt:
         pass
     return 0
