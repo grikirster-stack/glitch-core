@@ -1097,17 +1097,26 @@ func look_line() -> String:
 
 
 # ------------------------------------------------------------------ УСТУПЫ (ADR-026)
-## Уступы городского дома, на которых стоит котик (World.move_hero): подоконники витрин
-## первого этажа, навесы лавок, карнизы между этажами, край крыши и балкончики. Каждый —
-## Vector3(y, x0, x1) в мировых px: y — верх уступа, x0…x1 — его длина. У домика Мурграда,
-## сруба и пекарни уступов нет. Считаются один раз: дом переставили или собрали заново —
+## Уступы дома, на которых стоит котик (World.move_hero). Каждый — ломаная в мировых px,
+## слева направо: ровная (подоконник, карниз, балкон, труба) или наклонная (скат крыши,
+## навес крыльца, купол). Что нарисовано как опора — то и держит:
+##   городской дом — подоконники витрин, навесы лавок, карнизы между этажами, верх стены под
+##     крышей, балкончики, скаты и труба;
+##   домик Мурграда и пекарня — подоконники всех окон, верх стены каждой части, карниз,
+##     навес, балкон и навес крыльца сруба, скаты, макушка купола и труба.
+## У норы разведчика уступов нет. Считаются один раз: дом переставили или собрали заново —
 ## заново и они (_ledges_stale).
 var _ledges: Array = []
 var _ledges_stale: bool = true
-## Карниз и край крыши: верх на столько px выше линии этажа — по верхней кромке нарисованного
-## карниза. У плоской крыши плита нарисована выше, но уступ тот же: иначе с карниза под ней
-## было бы не допрыгнуть (этаж — 48 px, прыжок котика — чуть больше 51).
+var _ledge_span: Vector2 = Vector2.ZERO
+## Верх стены под крышей и карниз: уступ на столько px выше линии этажа — по верхней кромке
+## нарисованного карниза. У плоской крыши плита нарисована выше, но уступ тот же: иначе с
+## карниза под ней было бы не допрыгнуть (этаж — 48 px, прыжок котика — чуть больше 49).
 const LEDGE_RISE: float = 3.0
+## Купол: по нему ходят не дальше стольких градусов от макушки (ниже стекло круче 45°), а
+## дуга собрана из стольких отрезков.
+const DOME_WALK: float = 54.0
+const DOME_STEPS: int = 6
 
 
 func ledges() -> Array:
@@ -1115,35 +1124,150 @@ func ledges() -> Array:
 		return _ledges
 	_ledges_stale = false
 	_ledges = []
-	if not townhouse():
+	_ledge_span = Vector2(floor_left.x, floor_left.x)
+	if String(s()["arch"]) == "burrow":
 		return _ledges
 	var local: Array = []
+	var town: bool = townhouse()
+	var th: float = _roof_th()
 	for p in parts:
 		var rc: Rect2 = _rect(p)
-		var lo: float = float(p.get("ledge", 2.0))
-		local.append(Vector3(rc.position.y - LEDGE_RISE, rc.position.x - lo, rc.end.x + lo))
+		var roof: String = String(p["roof"])
+		if roof == "none":
+			continue   # этаж под таким же широким этажом: между ними ничего не нарисовано
+		# Верх стены: карниз между этажами, плита плоской крыши или линия под скатом.
+		var out_l: float = float(p.get("ledge", 2.0))
+		var out_r: float = out_l
+		if roof == "ledge":
+			out_l = float(p.get("ledge", 8.0))
+			out_r = out_l
+		elif roof == "flat":
+			out_l = float(p["ov_l"]) * 0.5
+			out_r = float(p["ov_r"]) * 0.5
+		local.append(_flat(rc.position.y - LEDGE_RISE, rc.position.x - out_l, rc.end.x + out_r))
+		# Скат — верхняя кромка полосы крыши вместе со свесами; у купола — его макушка.
+		var line: PackedVector2Array = _roof_line(p)
+		if not line.is_empty():
+			var slope: PackedVector2Array = PackedVector2Array()
+			for pt in line:
+				slope.append(pt + Vector2(0.0, -th * 0.4))
+			local.append(slope)
+		elif roof == "dome" or roof == "obs":
+			local.append(_dome_line(p))
 	var first_floor: float = -float(FLOOR1_ROWS) * C
+	var awning: bool = deco.has("shop") or bool(deco.get("pie", false))
 	for w in windows:
-		var at: Vector2 = w[0]
-		if String(w[1]) != "sq" or at.y <= first_floor:
+		if String(w[1]) != "sq" or _window_hidden(w):
 			continue
+		var at: Vector2 = w[0]
 		var sz: float = float(w[2])
-		# Подоконник — нижняя кромка рамы витрины; навес лавки — его тёмная верхняя кромка.
-		local.append(Vector3(at.y + sz + 2.0, at.x - 2.0, at.x + sz + 2.0))
-		if deco.has("shop"):
-			local.append(Vector3(at.y - 8.0, at.x - 4.0, at.x + sz + 4.0))
+		var low: bool = at.y > first_floor
+		# В городе подоконник держит только у витрин: выше — карнизы и балкончики.
+		if town and not low:
+			continue
+		local.append(_sill_ledge(at, sz))
+		# Навес лавки и пекарни — его тёмная верхняя кромка.
+		if low and awning:
+			local.append(_flat(at.y - 8.0, at.x - 4.0, at.x + sz + 4.0))
 	for b in deco.get("balconies", []):
 		var br: Rect2 = b
-		local.append(Vector3(br.end.y - 3.0, br.position.x, br.end.x))
+		local.append(_flat(br.end.y - 3.0, br.position.x, br.end.x))
+	if bool(deco.get("balcony", false)):
+		var deck: Rect2 = _rect(_top_part())
+		local.append(_flat(deck.end.y - 2.0, deck.position.x - 5.0, deck.end.x + 5.0))
+	if bool(deco.get("porch", false)):
+		local.append(_porch_line())
+	if not chimney.is_empty():
+		var cx: float = float(chimney["x"])
+		local.append(_flat(float(chimney["top"]) - 5.0, cx - 3.0, cx + float(chimney["w"]) + 3.0))
+	var lo: float = INF
+	var hi: float = -INF
 	for l in local:
-		var v: Vector3 = l
-		_ledges.append(Vector3(v.x + floor_left.y, v.y + floor_left.x, v.z + floor_left.x))
+		var from: PackedVector2Array = l
+		var to: PackedVector2Array = PackedVector2Array()
+		for pt in from:
+			to.append(pt + floor_left)
+		_ledges.append(to)
+		lo = minf(lo, to[0].x)
+		hi = maxf(hi, to[to.size() - 1].x)
+	if not _ledges.is_empty():
+		_ledge_span = Vector2(lo, hi)
 	return _ledges
 
 
+## Ровный уступ высоты y от x0 до x1 (px от левого нижнего угла корпуса).
+static func _flat(y: float, x0: float, x1: float) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(x0, y), Vector2(x1, y)])
+
+
+## Подоконник окна at размера sz: у сруба — доска пошире рамы (_arch_window), у прочих домов —
+## доска под рамой (_sill) или ящик с цветами на её месте.
+func _sill_ledge(at: Vector2, sz: float) -> PackedVector2Array:
+	if cabin():
+		return _flat(at.y + sz + 1.0, at.x - 4.0, at.x + sz + 4.0)
+	return _flat(at.y + sz + 2.0, at.x - 2.0, at.x + sz + 2.0)
+
+
+## Под окном at висит ящик с цветами: подоконник там не рисуем — котик стоит на ящике.
+func _boxed(at: Vector2, sz: float) -> bool:
+	for b in flower_boxes:
+		var box: Vector2 = b[0]
+		if absf(box.x - (at.x - 3.0)) < 2.0 and box.y >= at.y + sz - 2.0 and box.y <= at.y + sz + 6.0:
+			return true
+	return false
+
+
+## Макушка купола (капсула Зелёнчика, обсерватория) ломаной: DOME_WALK градусов в обе стороны.
+func _dome_line(p: Dictionary) -> PackedVector2Array:
+	var c: Vector2 = _dome_center(p)
+	var rad: float = _dome_rad(p)
+	var line: PackedVector2Array = PackedVector2Array()
+	for k in DOME_STEPS + 1:
+		var a: float = deg_to_rad(lerpf(-DOME_WALK, DOME_WALK, float(k) / float(DOME_STEPS)))
+		line.append(c + Vector2(sin(a), -cos(a)) * rad)
+	return line
+
+
+func _dome_center(p: Dictionary) -> Vector2:
+	var rc: Rect2 = _rect(p)
+	return Vector2(rc.position.x + rc.size.x * 0.5, rc.position.y + 2.0)
+
+
+func _dome_rad(p: Dictionary) -> float:
+	return _rect(p).size.x * 0.5 - 4.0
+
+
+## Навес крыльца сруба: верхняя кромка его двускатной крыши (левый свес, конёк, правый свес).
+func _porch_line() -> PackedVector2Array:
+	var x0: float = door_left - 8.0
+	var x1: float = door_left + DOOR_W + 8.0
+	var eave: float = -door_h - 3.0
+	var peak: float = -door_h - 10.0
+	return PackedVector2Array([Vector2(x0 - 3.0, eave + 1.0), Vector2(door_left + DOOR_W * 0.5, peak - 1.0),
+			Vector2(x1 + 3.0, eave + 1.0)])
+
+
+## Самая высокая точка ломаной уступа (наименьший y).
+static func line_top(line: PackedVector2Array) -> float:
+	var top: float = INF
+	for pt in line:
+		top = minf(top, pt.y)
+	return top
+
+
+## Уклон ломаной под x: на сколько px она поднимается или опускается за 1 px хода (0 — ровно).
+static func line_slope(line: PackedVector2Array, x: float) -> float:
+	for i in line.size() - 1:
+		var a: Vector2 = line[i]
+		var b: Vector2 = line[i + 1]
+		if x <= b.x or i == line.size() - 2:
+			return absf(b.y - a.y) / maxf(b.x - a.x, 0.001)
+	return 0.0
+
+
 ## Карниз башни ратуши в мировых px — Vector3(y, x0, x1); у дома без башни y = INF. С крыши
-## до него не допрыгнуть: туда прилетают пером ночной птицы или на элитрах, и там лежит
-## секретик (spire_key, Player._spire_secret).
+## до него не допрыгнуть: на башню прилетают пером ночной птицы или на элитрах. Встал на
+## карниз или на шпиль над ним — нашёл секретик (spire_key, Player._spire_secret).
 func tower_ledge() -> Vector3:
 	for p in parts:
 		if not bool(p.get("tower", false)):
@@ -1182,9 +1306,11 @@ func spire_found() -> void:
 	_spire_checked = _t
 
 
-## Мировые x левого и правого края дома вместе с выносом карнизов: дальше уступов нет.
+## Мировые x самого левого и самого правого края уступов дома (свесы крыши, вынос
+## карнизов): дальше уступов нет.
 func ledge_span() -> Vector2:
-	return Vector2(floor_left.x - 8.0, floor_left.x + wall_w() + 8.0)
+	ledges()
+	return _ledge_span
 
 
 # ------------------------------------------------------------------ ГЕОМЕТРИЯ
@@ -1360,8 +1486,9 @@ func _draw_outside(st: Dictionary) -> void:
 			_arch_window(w[0], float(w[2]))
 		else:
 			_window(w[0], float(w[2]))
-			# Подоконник витрины городского дома: на нём стоит котик (ledges, ADR-026).
-			if townhouse() and (w[0] as Vector2).y > -float(FLOOR1_ROWS) * C:
+			# Подоконник: на нём стоит котик (ledges, ADR-026). У городского дома — только у
+			# витрин; где под окном ящик с цветами, котик стоит на нём.
+			if (not townhouse() or (w[0] as Vector2).y > -float(FLOOR1_ROWS) * C) and not _boxed(w[0], float(w[2])):
 				_sill(w[0], float(w[2]))
 			# Навес над витриной первого этажа: у пекарни красный, у лавок города — свой.
 			if (bool(deco.get("pie", false)) or deco.has("shop")) and (w[0] as Vector2).y > -float(FLOOR1_ROWS) * C:
@@ -1653,7 +1780,7 @@ func _sod_tufts(line: PackedVector2Array, th: float, roof: Color) -> void:
 	var flowers: Array = [Color("#FFF8EE"), Color("#FFD84A"), Color("#FF8AC0")]
 	var x: float = line[0].x + 2.0
 	while x < line[line.size() - 1].x - 2.0:
-		var y: float = roundf(_line_y(line, x) - th * 0.4)
+		var y: float = roundf(line_y(line, x) - th * 0.4)
 		var h: float = float(lr.randi_range(1, 3))
 		cv.draw_rect(Rect2(roundf(x), y - h, 1.0, h), roof.lightened(lr.randf_range(0.12, 0.34)))
 		if lr.randf() < 0.14:
@@ -1701,7 +1828,7 @@ func _roof_line(p: Dictionary) -> PackedVector2Array:
 
 
 ## Высота ломаной line над x (x в её пределах; за краями — крайние точки).
-static func _line_y(line: PackedVector2Array, x: float) -> float:
+static func line_y(line: PackedVector2Array, x: float) -> float:
 	if x <= line[0].x:
 		return line[0].y
 	for i in line.size() - 1:
@@ -1758,9 +1885,8 @@ func _snow_cap(line: PackedVector2Array, th: float) -> void:
 
 ## Стеклянный купол Зелёнчика с антеннами или обсерватория звездочёта.
 func _draw_dome_roof(p: Dictionary, st: Dictionary) -> void:
-	var rc: Rect2 = _rect(p)
-	var c: Vector2 = Vector2(rc.position.x + rc.size.x * 0.5, rc.position.y + 2.0)
-	var rad: float = rc.size.x * 0.5 - 4.0
+	var c: Vector2 = _dome_center(p)
+	var rad: float = _dome_rad(p)
 	if String(p["roof"]) == "obs":
 		cv.draw_circle(c, rad + 1.0, PixelCanvas.edge(st["roof"]))
 		cv.draw_circle(c, rad, st["roof"])
@@ -1831,8 +1957,8 @@ func _window(at: Vector2, s: float) -> void:
 		_frost(r)
 
 
-## Подоконник под витриной: светлая доска на ширину рамы и тень под ней. Верх доски —
-## уступ, на котором стоит котик (ledges).
+## Подоконник под окном: светлая доска на ширину рамы и тень под ней. Верх доски — уступ,
+## на котором стоит котик (ledges). У сруба подоконник рисует само арочное окно.
 func _sill(at: Vector2, s: float) -> void:
 	cv.draw_rect(Rect2(at.x - 3.0, at.y + s + 2.0, s + 6.0, 2.0), FRAME.lightened(0.35))
 	cv.draw_rect(Rect2(at.x - 3.0, at.y + s + 4.0, s + 6.0, 1.0), FRAME.darkened(0.25))
@@ -2093,7 +2219,7 @@ func _snow_heavy(line: PackedVector2Array, th: float, icicles: bool) -> void:
 	var rim: Color = Color("#C8D6E6")
 	for xi in range(xa, xb + 1):
 		var x: float = float(xi)
-		var y: float = roundf(_line_y(line, x + 0.5) - th * 0.4)
+		var y: float = roundf(line_y(line, x + 0.5) - th * 0.4)
 		var d: float = 5.0 + roundf(1.3 * sin(x * 0.42 + ph) + 0.9 * sin(x * 0.15 + ph * 2.0))
 		if xi - xa < 2 or xb - xi < 2:
 			d += 3.0
@@ -2104,7 +2230,7 @@ func _snow_heavy(line: PackedVector2Array, th: float, icicles: bool) -> void:
 		return
 	var ix: float = float(xa) + r.randf_range(1.0, 4.0)
 	while ix < float(xb) - 1.0:
-		var yb: float = roundf(_line_y(line, ix + 0.5) + th * 0.6)
+		var yb: float = roundf(line_y(line, ix + 0.5) + th * 0.6)
 		var ln: int = r.randi_range(3, 8)
 		if r.randf() < 0.3:
 			ln = r.randi_range(10, 16)
@@ -2183,8 +2309,9 @@ func _porch(st: Dictionary) -> void:
 		cv.draw_rect(Rect2(px, eave + 3.0, 3.0, -eave - 3.0), PixelCanvas.edge(post))
 		cv.draw_rect(Rect2(px + 1.0, eave + 3.0, 1.0, -eave - 3.0), post)
 	var roof: Color = st["roof"]
-	var band: PackedVector2Array = PackedVector2Array([Vector2(x0 - 3.0, eave + 1.0), Vector2(mid, peak - 1.0),
-			Vector2(x1 + 3.0, eave + 1.0), Vector2(x1 + 3.0, eave + 5.0), Vector2(mid, peak + 3.0), Vector2(x0 - 3.0, eave + 5.0)])
+	# Верхняя кромка навеса — уступ, на котором стоит котик (_porch_line, ledges).
+	var band: PackedVector2Array = _porch_line()
+	band.append_array(PackedVector2Array([Vector2(x1 + 3.0, eave + 5.0), Vector2(mid, peak + 3.0), Vector2(x0 - 3.0, eave + 5.0)]))
 	_poly(band, roof)
 	cv.draw_polyline(PackedVector2Array([Vector2(x0 - 3.0, eave + 2.0), Vector2(mid, peak), Vector2(x1 + 3.0, eave + 2.0)]),
 			roof.lightened(0.25), 1.0)

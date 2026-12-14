@@ -350,7 +350,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 
 	# Мастерская (ADR-011, этап М2): прыжок дважды подряд — полёт, ещё дважды — упасть.
 	if _fly_input(dt, space_fresh):
-		on_ledge = false
+		_off_ledge()
 		_fly(dt, move_dir, sprint)
 		return
 
@@ -358,11 +358,14 @@ func _integrate(dt: float, sprint: bool) -> void:
 		if space_fresh or not _can_glide():
 			_close_wings()
 		else:
-			on_ledge = false
+			_off_ledge()
 			_glide(dt, move_dir)
 			return
 
 	var target_speed: float = (SPRINT_SPEED if sprint else SPEED) * fatigue_work_k() * Skills.run_k(skills)
+	# На скате крыши скорость — вдоль ската: на крутой крыше котик идёт медленнее (ADR-026).
+	if on_slope and on_ground:
+		target_speed /= sqrt(1.0 + _slope_k * _slope_k)
 	var swimming: bool = in_water()
 	if swimming:
 		target_speed *= minf(1.0, SWIM_SPEED_K * Perks.swim_k(perks))
@@ -435,7 +438,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 	if jump_fresh and not jumped and not on_ground and _coyote <= 0.0 and not climbing \
 			and not World.liana_at(global_position) and _can_glide() and has_elytra():
 		_open_wings()
-		on_ledge = false
+		_off_ledge()
 		_glide(dt, move_dir)
 		return
 
@@ -487,21 +490,24 @@ func _integrate(dt: float, sprint: bool) -> void:
 	if climbing and not was_climbing:
 		_sfx_self("step", -16.0, 1.35)
 
-	# Уступы домов Города (ADR-026). «Вниз» на уступе — спрыгнуть на уровень ниже. «Вверх» в
-	# воздухе — встать на любой уступ, через который падаешь; без «вверх» ловят только уступы
-	# не выше места, откуда герой прыгнул или сошёл: прыжок под витриной на подоконник не сажает.
+	# Уступы домов (ADR-026). «Вниз» на уступе — спрыгнуть на уровень ниже. «Вверх» в воздухе —
+	# встать на любой уступ, через который падаешь; без «вверх» ловят только уступы не выше
+	# места, откуда герой прыгнул или сошёл: прыжок под окном на подоконник не сажает. По скату
+	# герой идёт, не отрываясь от него.
 	var down_held: bool = _key(KEY_S) or _key(KEY_DOWN)
 	var down_fresh: bool = down_held and not _down_prev
 	_down_prev = down_held
 	_ledge_drop_t = maxf(0.0, _ledge_drop_t - dt)
+	_roof_greet_cd = maxf(0.0, _roof_greet_cd - dt)
 	if on_ledge and on_ground and down_fresh and not jumped and _stun <= 0.0:
 		_ledge_drop_t = LEDGE_DROP_TIME
-		_ledge_drop_y = global_position.y + SIZE.y * 0.5 + 1.0
+		_ledge_drop_at = global_position + Vector2(0.0, SIZE.y * 0.5 + 1.0)
 		on_ground = false
 		ledge_drops += 1
 	var ledge_from: float = -INF if (_key(KEY_W) or _key(KEY_UP)) and _stun <= 0.0 else _ledge_from
-	var ledge_skip: float = _ledge_drop_y if _ledge_drop_t > 0.0 else -INF
-	var res: Dictionary = World.move_hero(global_position, vel * dt, SIZE, on_ground and not jumped, ledge_from, ledge_skip)
+	var ledge_skip: Vector2 = _ledge_drop_at if _ledge_drop_t > 0.0 else World.LEDGE_NO_SKIP
+	var res: Dictionary = World.move_hero(global_position, vel * dt, SIZE, on_ground and not jumped, ledge_from, ledge_skip,
+			on_slope and on_ground and not jumped)
 	global_position = res["position"]
 	var impact: float = vel.y
 	if res["hit_y"]:
@@ -541,28 +547,33 @@ func _integrate(dt: float, sprint: bool) -> void:
 	# Койот-тайм: пока стоим на земле — окно живёт, слетели — гаснет.
 	if on_ground:
 		_coyote = COYOTE_TIME
-		_ledge_from = global_position.y + SIZE.y * 0.5   # отсюда герой прыгнет или сойдёт
 	else:
 		_coyote = maxf(0.0, _coyote - dt)
-	var was_ledge: bool = on_ledge
-	on_ledge = on_ground and bool(res.get("ledge", false))
-	if on_ledge and not was_ledge:
-		_ledge_landed()
+	_ledge_stand(res)
 	in_hole = on_ground and _wall_height(-1) >= 3 and _wall_height(1) >= 3
 
 
-# --- Уступы домов Города (docs/adr/0026-city-ledges.md).
-## Герой стоит на уступе дома — подоконнике, навесе, карнизе, балкончике или крае крыши
-## (World.ledge_between), а не на клетке мира. Знает об этом только тот, кто двигает героя:
-## свой герой у себя. Хосту и товарищам хватает его «на земле».
+# --- Уступы домов (docs/adr/0026-city-ledges.md).
+## Герой стоит на уступе дома — подоконнике, навесе, карнизе, балкончике, трубе или скате
+## крыши (World.ledge_between), а не на клетке мира. Знает об этом только тот, кто двигает
+## героя: свой герой у себя. Хосту и товарищам хватает его «на земле».
 var on_ledge: bool = false
-## Высота ступней там, где герой последний раз стоял: уступы не выше ловят его сами, те, что
-## выше, — только пока он держит «вверх». −INF — «с неба» (перо погасло, крылья сложены,
-## загрузка): ловит любой.
+## Уступ под лапами наклонный — скат крыши, навес крыльца, купол: по нему герой идёт вверх и
+## вниз, не отрываясь (World.ledge_along), и тем медленнее, чем скат круче (_slope_k — на
+## сколько px скат поднимается за 1 px хода).
+var on_slope: bool = false
+var _slope_k: float = 0.0
+## Дом, на уступе которого герой стоит (null — не на уступе).
+var ledge_house: VillageHouse = null
+## Высота, с которой герой пришёл: ступни там, где он последний раз стоял, а на скате — его
+## конёк. Уступы не выше ловят героя сами: прыжок на скате сажает на тот же скат и выше по
+## нему. Те, что выше, — только пока он держит «вверх». −INF — «с неба» (перо погасло, крылья
+## сложены, загрузка): ловит любой.
 var _ledge_from: float = -INF
-## Спрыгивает с уступа: ещё столько секунд уступ на высоте _ledge_drop_y и выше его не ловит.
+## Спрыгивает с уступа: ещё столько секунд уступ, что был под лапами в точке _ledge_drop_at,
+## и всё, что над ним, героя не ловит.
 var _ledge_drop_t: float = 0.0
-var _ledge_drop_y: float = -INF
+var _ledge_drop_at: Vector2 = Vector2(0.0, -INF)
 var _down_prev: bool = false
 ## Сколько раз герой встал на уступ и сколько раз спрыгнул с него клавишей (сценарии).
 var ledge_lands: int = 0
@@ -574,32 +585,92 @@ const LEDGE_NOTE: String = "Котик на уступе! Выше — держ�
 const LEDGE_NOTE_TOUCH: String = "Котик на уступе! Выше — джойстик вверх. Ниже — джойстик вниз."   # i18n: таблица
 
 
-## Встал на уступ: первый раз в игре — как лезть выше и как спуститься. На карнизе башни
-## ратуши — ещё и секретик.
+## Ход сделан (res — ответ World.move_hero): стоит ли герой на уступе, на скате ли, и с
+## какой высоты он отсюда прыгнет или сойдёт.
+func _ledge_stand(res: Dictionary) -> void:
+	if on_ground:
+		_ledge_from = minf(global_position.y + SIZE.y * 0.5, float(res.get("ledge_top", INF)))
+	var was_ledge: bool = on_ledge
+	on_ledge = on_ground and bool(res.get("ledge", false))
+	on_slope = on_ledge and bool(res.get("slope", false))
+	_slope_k = float(res.get("slope_k", 0.0)) if on_slope else 0.0
+	ledge_house = res.get("ledge_house") as VillageHouse if on_ledge else null
+	if on_ledge and not was_ledge:
+		_ledge_landed()
+
+
+## Герой взлетел или планирует: уступ его больше не держит.
+func _off_ledge() -> void:
+	on_ledge = false
+	on_slope = false
+	_slope_k = 0.0
+	ledge_house = null
+
+
+## Встал на уступ: первый раз в игре — как лезть выше и как спуститься. На башне ратуши — ещё
+## и секретик.
 func _ledge_landed() -> void:
 	ledge_lands += 1
 	if not _net_view():
 		return
 	_spire_secret()
+	_roof_greet()
 	if _ledge_told:
 		return
 	_ledge_told = true
 	_notify(tr(LEDGE_NOTE_TOUCH if uses_touch() else LEDGE_NOTE), Color(0.85, 0.92, 1.0))
 
 
+## Хозяин замечает котика на своей крыше не чаще раза в столько секунд.
+const ROOF_GREET_GAP: float = 30.0
+var _roof_greet_cd: float = 0.0
+## Сколько раз хозяева заметили котика на крыше (реплики идут по кругу; сценарии).
+var roof_greets: int = 0
+
+
+## Котик встал на крышу дома жителя Мурграда (ADR-026): хозяин, если он на улице и не дальше
+## своей улицы, говорит ему облачком. Видит это только сам игрок: наград и заданий тут нет.
+func _roof_greet() -> void:
+	var h: VillageHouse = ledge_house
+	if h == null or not is_instance_valid(h) or _roof_greet_cd > 0.0:
+		return
+	var who: int = h.owner_index()
+	if who < 0 or not Village.ROOF_LINES.has(who) or who >= World.village_npcs.size():
+		return
+	# В своём мире сервера жители другие (WorldPack): чужими словами они не говорят.
+	if Village.overrides.has(who):
+		return
+	# Подоконник первого этажа — ещё не крыша; навес крыльца, пристройка и всё, что выше, — уже.
+	if global_position.y + SIZE.y * 0.5 > h.floor_left.y - ROOF_GREET_LEVEL:
+		return
+	var cat: VillageCat = World.village_npcs[who] as VillageCat
+	if cat == null or not is_instance_valid(cat) or h.inside or cat.say_t > 0.0 \
+			or absf(cat.global_position.x - global_position.x) > ROOF_GREET_REACH:
+		return
+	var lines: Array = Village.ROOF_LINES[who]
+	cat.say(Tr.s(String(lines[roof_greets % lines.size()])))
+	roof_greets += 1
+	_roof_greet_cd = ROOF_GREET_GAP
+
+
+## Хозяин видит котика на своей крыше, пока тот не дальше стольких px по горизонтали.
+const ROOF_GREET_REACH: float = 260.0
+## Крыша для хозяина — всё, что выше стольких px над землёй (подоконник — в 24–25 px).
+const ROOF_GREET_LEVEL: float = 40.0
 const SPIRE_FISH: int = 2
 const SPIRE_NOTE: String = "Секретик! На башне ратуши спрятаны рыбки: +2"   # i18n: таблица
 
 
-## Секретик на карнизе башни ратуши (ADR-026): туда не допрыгнуть — только прилететь пером
-## ночной птицы или на элитрах. Раз на мир, флажок в профиле — как у секретиков в домах.
+## Секретик на башне ратуши (ADR-026): туда не допрыгнуть — только прилететь пером ночной
+## птицы или на элитрах. Встал на башню — на её карниз или на шпиль — нашёл. Раз на мир,
+## флажок в профиле — как у секретиков в домах.
 func _spire_secret() -> void:
 	var hall: VillageHouse = World.town_hall
 	if hall == null or not is_instance_valid(hall):
 		return
 	var top: Vector3 = hall.tower_ledge()
 	var feet: float = global_position.y + SIZE.y * 0.5
-	if top.x == INF or absf(feet - top.x) > 1.0 or global_position.x < top.y - SIZE.x or global_position.x > top.z + SIZE.x:
+	if top.x == INF or feet > top.x + 1.0 or global_position.x < top.y - SIZE.x or global_position.x > top.z + SIZE.x:
 		return
 	if Game.creative:
 		return   # мастерская профиль не трогает: секретик дождётся обычной игры
@@ -2241,8 +2312,9 @@ func _integrate_sleep(dt: float) -> void:
 		vel = Vector2.ZERO
 		return
 	vel.y = minf(vel.y + GRAVITY * WorldPack.gravity() * dt, MAX_FALL)
-	# Уснул на карнизе — на нём и лежит: спящего ловит любой уступ (ADR-026).
-	var res: Dictionary = World.move_hero(global_position, vel * dt, SIZE, on_ground, -INF)
+	# Уснул на карнизе или на скате — на нём и лежит: спящего ловит любой уступ (ADR-026).
+	var res: Dictionary = World.move_hero(global_position, vel * dt, SIZE, on_ground, -INF, World.LEDGE_NO_SKIP,
+			on_slope and on_ground)
 	global_position = res["position"]
 	if res["hit_y"]:
 		if vel.y > 0.0:

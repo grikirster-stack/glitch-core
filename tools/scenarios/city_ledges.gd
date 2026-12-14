@@ -1,29 +1,33 @@
 extends ScenarioBase
 ## Уступы домов Города котиков (docs/adr/0026-city-ledges.md): подоконники, навесы, карнизы,
-## балкончики и край крыши держат котика — по домам можно лазить и бегать по крышам.
-##  * у каждого городского дома есть подоконник, карнизы и край крыши; от улицы до крыши каждая
-##    ступенька не выше прыжка; у лавки есть навес; у домика Мурграда и пекарни уступов нет;
+## балкончики, верх стены, скаты и трубы держат котика — по домам лазят и бегают по крышам.
+##  * у каждого городского дома есть подоконник, карнизы и верх стены под крышей; от улицы до
+##    крыши каждая ступенька не выше прыжка; у лавки есть навес; у дома с двускатной крышей —
+##    скат, у пекарни — подоконник и навес;
 ##  * прыжок под витриной без «вверх» на подоконник не сажает — ни коротким нажатием, ни долгим;
-##  * с «вверх» котик встаёт на подоконник, с него — на карниз, и так до края крыши;
+##  * с «вверх» котик встаёт на подоконник, с него — на карниз, и так до верха стены и выше;
 ##  * первый раз герою говорят, как лезть выше и как спуститься; плашка подсказывает то же;
 ##  * «вниз» — на один уступ ниже за нажатие: зажатая клавиша до улицы не роняет;
 ##  * сошёл с края — уступ ниже ловит сам, и соседний дом тоже;
+##  * по скату котик идёт вверх и вниз, не отрываясь, и медленнее, чем по ровному; прыжок на
+##    скате сажает на скат; «вниз» роняет сквозь скат на верх стены; с ската — на трубу;
 ##  * перо ночной птицы погасло над крышей — котик опускается на неё, а не на улицу;
-##  * уснул на карнизе — на нём и лежит; записался на карнизе — на нём и загрузился;
+##  * уснул на крыше — на ней и лежит; записался на крыше — на ней и загрузился;
 ##  * мячик уступов не замечает;
-##  * на карнизе башни ратуши блестит секретик: с крыши до него не допрыгнуть, перо погасло
-##    над башней — котик на карнизе, +2 рыбки раз на мир, блеск гаснет.
+##  * на башне ратуши блестит секретик: с крыши до него не допрыгнуть, перо погасло над
+##    башней — котик на ней, +2 рыбки раз на мир, блеск гаснет.
 
 const HOMES: Array = [31337, 4242, 12345]
 
 var _seed0: int = 0
+## Высота прыжка котика с места, px (замер _jump_height).
+var _apex: float = 49.2
 
 
 func run() -> void:
 	player.invuln = 1.0e9
 	_seed0 = World.world_seed
 	await wait(0.3)
-	_murgrad()
 	for home in HOMES:
 		make_biome(Biomes.CITY, Biomes.world_seed(int(home), Biomes.CITY))
 		await wait(0.1)
@@ -39,8 +43,9 @@ func run() -> void:
 		await _climb(house)
 		await _drop(house)
 		await _neighbour(house)
+		await _slopes()
 		await _feather(house)
-		await _sleep_and_save(house)
+		await _sleep_and_save()
 		await _ball(house)
 		await _spire()
 	clear_input()
@@ -51,40 +56,28 @@ func run() -> void:
 
 # ------------------------------------------------------------------ ЧТО ЕСТЬ У ДОМОВ
 
-func _murgrad() -> void:
-	var with_ledges: int = 0
-	for h in World.village_houses:
-		if not (h as VillageHouse).ledges().is_empty():
-			with_ledges += 1
-	ok("у домиков Мурграда уступов нет: мир луга ходит как раньше", with_ledges == 0 and not World.village_houses.is_empty(),
-			"домов %d, с уступами %d" % [World.village_houses.size(), with_ledges])
-
-
 func _shape(tag: String) -> void:
 	var town: Array = _town()
 	var bare: Array = []
 	var steep: Array = []
 	var shops: int = 0
 	var no_awning: int = 0
+	var pitched: int = 0
+	var no_slope: int = 0
 	for h in town:
 		var house: VillageHouse = h
 		var street: float = house.floor_left.y
 		var sill: float = street - 24.0
-		var has_sill: bool = false
-		var has_awning: bool = false
 		var tops: Array = []
-		for l in house.ledges():
-			var ledge: Vector3 = l
-			if is_equal_approx(ledge.x, sill):
-				has_sill = true
-			if is_equal_approx(ledge.x, street - 60.0):
-				has_awning = true
 		for p in house.parts:
 			if not bool(p.get("tower", false)):
 				tops.append(street - float(int(p["r1"])) * VillageHouse.C - VillageHouse.LEDGE_RISE)
-		if not has_sill or tops.is_empty():
+		if not _has_flat(house, sill) or tops.is_empty():
 			bare.append(int(house.floor_left.x))
-		# Лестница уступов: улица → подоконник → карнизы → край крыши; башня ратуши — не в счёт.
+		for y in tops:
+			if not _has_flat(house, float(y)):
+				bare.append(int(house.floor_left.x))
+		# Лестница уступов: улица → подоконник → карнизы → верх стены; башня ратуши — не в счёт.
 		var steps: Array = [street, sill] + tops
 		steps.sort()
 		steps.reverse()
@@ -93,17 +86,24 @@ func _shape(tag: String) -> void:
 				steep.append("%d: %.0f" % [int(house.floor_left.x), float(steps[k - 1]) - float(steps[k])])
 		if house.deco.has("shop"):
 			shops += 1
-			if not has_awning:
+			if not _has_flat(house, street - 60.0):
 				no_awning += 1
-	ok("%s: у каждого городского дома есть подоконник и край крыши" % tag, bare.is_empty() and town.size() >= 10,
+		if house.landmark == "" and String(_top(house)["roof"]) in ["gable", "steep", "shed_l", "shed_r"]:
+			pitched += 1
+			if _slope_of(house).is_empty():
+				no_slope += 1
+	ok("%s: у каждого городского дома есть подоконник, карнизы и верх стены" % tag, bare.is_empty() and town.size() >= 10,
 			"домов %d, без уступов %s" % [town.size(), str(bare)])
 	ok("%s: от улицы до крыши каждая ступенька не выше прыжка котика" % tag, steep.is_empty(), str(steep))
 	ok("%s: у каждой лавки есть навес-уступ" % tag, shops >= 4 and no_awning == 0, "лавок %d, без навеса %d" % [shops, no_awning])
-	var bakery: int = 0
+	ok("%s: у каждого дома со скатной крышей скат — уступ" % tag, pitched >= 3 and no_slope == 0,
+			"со скатом %d, без уступа %d" % [pitched, no_slope])
+	var bakery: VillageHouse = null
 	for h in World.village_houses:
-		if (h as VillageHouse).owner_index() != VillageHouse.TOWN and not (h as VillageHouse).ledges().is_empty():
-			bakery += 1
-	ok("%s: у пекарни и домиков Мурграда уступов нет" % tag, bakery == 0)
+		if (h as VillageHouse).owner_index() == VillageHouse.BAKERY:
+			bakery = h
+	ok("%s: у пекарни есть подоконник и навес над ним" % tag, bakery != null and _has_flat(bakery, bakery.floor_left.y - 24.0)
+			and _has_flat(bakery, bakery.floor_left.y - 60.0))
 
 
 # ------------------------------------------------------------------ ПРЫЖОК
@@ -119,11 +119,11 @@ func _jump_height() -> void:
 		top = minf(top, _feet())
 	release(KEY_SPACE)
 	await wait_until(func() -> bool: return player.on_ground, 3.0)
-	var apex: float = y0 - top
+	_apex = y0 - top
 	# Этаж дома — 48 px: прыжка едва хватает, запас даёт подтягивание (World.LEDGE_MANTLE).
 	ok("прыжок котика — около 49 px; с подтягиванием до карниза выше — запас не меньше 5 px",
-			apex > 48.0 and apex < 51.0 and apex + World.LEDGE_MANTLE - 48.0 >= 5.0 and Player.LEDGE_REACH <= apex + 1.0,
-			"%.1f px" % apex)
+			_apex > 48.0 and _apex < 51.0 and _apex + World.LEDGE_MANTLE - 48.0 >= 5.0 and Player.LEDGE_REACH <= _apex + 1.0,
+			"%.1f px" % _apex)
 
 
 # ------------------------------------------------------------------ БЕЗ «ВВЕРХ» НЕ ЦЕПЛЯЕТ
@@ -167,27 +167,39 @@ func _climb(house: VillageHouse) -> void:
 	await wait(0.4)
 	ok("на уступе плашка говорит, как спрыгнуть", UI.hud.hint_text == HUD.HINT_LEDGE, UI.hud.hint_text)
 	UI.hud.clear_notes()
+	# Прыжок за прыжком, пока есть куда: каждый сажает на верхний уступ, до которого котик достаёт.
 	var levels: Array = _levels(house)
 	var reached: Array = []
-	for k in levels.size():
+	var missed: Array = []
+	var guard: int = 0
+	while guard < 10:
+		guard += 1
+		var before: float = _feet()
+		var want: float = _hop_target(player.global_position.x, before)
 		await _hop_up()
+		if want < INF and absf(_feet() - want) > 0.75:
+			missed.append("с %.1f на %.1f, а не на %.1f" % [before, _feet(), want])
+		if _feet() > before - 1.0:
+			break
 		reached.append(snappedf(_feet(), 0.1))
-	var want: Array = []
+	var cornices: int = 0
 	for y in levels:
-		want.append(snappedf(float(y), 0.1))
-	ok("с подоконника — на карниз, с карниза на карниз — до края крыши", reached == want and player.on_ledge,
-			"%s против %s" % [str(reached), str(want)])
+		if reached.has(snappedf(float(y), 0.1)):
+			cornices += 1
+	var roof: float = float(levels[levels.size() - 1])
+	ok("с подоконника — на карниз, с карниза на карниз — до верха стены под крышей", cornices >= levels.size() - 1
+			and _feet() <= roof + 0.5 and player.on_ledge, "%s из %s" % [str(reached), str(levels)])
+	ok("каждый прыжок с «вверх» сажает на верхний уступ, до которого котик достаёт", missed.is_empty(), str(missed))
 	ok("второй раз про уступ не говорят", not note_has("Котик на уступе"), _notes())
-	# Выше крыши прыгать некуда: котик возвращается на неё же.
-	var roof: float = _feet()
+	# Выше прыгать некуда: котик возвращается на то же место.
+	var high: float = _feet()
 	await _hop_up()
-	ok("прыжок на крыше — и снова на крыше", absf(_feet() - roof) < 0.5 and player.on_ledge)
-	# Сон на карнизе: спящего уступ держит.
+	ok("выше некуда: прыжок с «вверх» возвращает на то же место", absf(_feet() - high) < 0.5 and player.on_ledge)
 	hold(KEY_SPACE)
 	await wait(0.05)
 	release(KEY_SPACE)
 	await wait_until(func() -> bool: return player.on_ground, 3.0)
-	ok("обычный прыжок с крыши вверх возвращает на неё и без «вверх»", absf(_feet() - roof) < 0.5 and player.on_ledge)
+	ok("обычный прыжок с крыши вверх возвращает на неё и без «вверх»", absf(_feet() - high) < 0.5 and player.on_ledge)
 
 
 # ------------------------------------------------------------------ ВНИЗ ПО ОДНОМУ
@@ -196,7 +208,9 @@ func _drop(house: VillageHouse) -> void:
 	var levels: Array = _levels(house)
 	var roof: float = float(levels[levels.size() - 1])
 	var below: float = float(levels[levels.size() - 2])
-	ok("котик на краю крыши", absf(_feet() - roof) < 0.5 and player.on_ledge)
+	_put_on(roof, _window_x(house))
+	await wait(0.3)
+	ok("котик на верху стены под крышей", absf(_feet() - roof) < 0.5 and player.on_ledge and not player.on_slope)
 	var drops0: int = player.ledge_drops
 	hold(KEY_S)
 	await wait(0.5)
@@ -230,49 +244,141 @@ func _neighbour(house: VillageHouse) -> void:
 	var next: VillageHouse = _right_neighbour(house)
 	var levels: Array = _levels(house)
 	var roof: float = float(levels[levels.size() - 1])
-	# Встать на край крыши у правой стены и пойти вправо, на соседа.
-	_put_on(house, roof, house.floor_left.x + house.wall_w() - 20.0)
+	# Встать на верх стены у правого края и пойти вправо, на соседа.
+	_put_on(roof, house.floor_left.x + house.wall_w() - 20.0)
 	await wait(0.3)
-	ok("котик стоит на краю крыши у стены соседа", absf(_feet() - roof) < 0.5 and player.on_ledge)
+	ok("котик стоит на верху стены у соседа", absf(_feet() - roof) < 0.5 and player.on_ledge and player.ledge_house == house)
 	hold(KEY_D)
 	var across: bool = await wait_until(func() -> bool:
 		return player.global_position.x > next.floor_left.x + 24.0 and player.on_ground, 4.0)
 	release(KEY_D)
 	await wait(0.2)
-	var theirs: Array = []
-	for l in next.ledges():
-		theirs.append(snappedf((l as Vector3).x, 0.1))
 	ok("сошёл с края на соседний дом — встал на его уступ, не на улицу", across and player.on_ledge
-			and theirs.has(snappedf(_feet(), 0.1)) and _feet() >= roof - 0.5 and _feet() < next.floor_left.y - 20.0,
+			and player.ledge_house == next and _feet() < next.floor_left.y - 20.0,
 			"ступни %.1f, крыша %.1f, улица %.1f" % [_feet(), roof, next.floor_left.y])
+
+
+# ------------------------------------------------------------------ ПО СКАТУ
+
+func _slopes() -> void:
+	var house: VillageHouse = _pick_pitched()
+	ok("в городе есть дом с двускатной крышей — по ней и ходим", house != null)
+	if house == null:
+		return
+	var line: PackedVector2Array = _slope_of(house)
+	var eave: Vector2 = line[0]
+	var ridge: Vector2 = line[1]
+	var k: float = (eave.y - ridge.y) / (ridge.x - eave.x)
+	var levels: Array = _levels(house)
+	var roof: float = float(levels[levels.size() - 1])
+	# С верха стены у левого края: прыжок с «вверх» — и котик на скате.
+	_put_on(roof, house.floor_left.x + float(int(_top(house)["c0"])) * VillageHouse.C + 12.0)
+	await wait(0.3)
+	await _hop_up()
+	ok("с верха стены прыжок с «вверх» сажает на скат", player.on_slope and player.on_ledge
+			and absf(_feet() - VillageHouse.line_y(line, player.global_position.x)) < 0.75,
+			"ступни %.1f, скат %.1f" % [_feet(), VillageHouse.line_y(line, player.global_position.x)])
+	# Вверх по скату до конька: котик всё время «на земле» и идёт медленнее, чем по ровному.
+	var flat_speed: float = Player.SPEED * player.fatigue_work_k() * Skills.run_k(player.skills)
+	var air: int = 0
+	var off: float = 0.0
+	var frames: int = 0
+	var fastest: float = 0.0
+	hold(KEY_D)
+	while player.global_position.x < ridge.x - 3.0 and frames < 900:
+		await get_tree().physics_frame
+		frames += 1
+		if not player.on_ground or not player.on_slope:
+			air += 1
+		off = maxf(off, absf(_feet() - VillageHouse.line_y(line, player.global_position.x)))
+		fastest = maxf(fastest, absf(player.vel.x))
+	release(KEY_D)
+	await wait(0.3)
+	ok("вверх по скату до конька котик идёт, не отрываясь от крыши", air == 0 and off < 0.75 and frames < 900
+			and player.global_position.x >= ridge.x - 3.0, "кадров в воздухе %d из %d, отрыв %.2f px" % [air, frames, off])
+	var want_speed: float = flat_speed / sqrt(1.0 + k * k)
+	ok("на скате скорость — вдоль ската: по горизонтали котик идёт медленнее", fastest > want_speed * 0.9
+			and fastest < want_speed * 1.06 and want_speed < flat_speed * 0.9,
+			"быстрее всего %.0f px/с, по расчёту %.0f, по ровному %.0f, уклон %.2f" % [fastest, want_speed, flat_speed, k])
+	ok("котик у конька: выше на этой крыше только труба", absf(_feet() - ridge.y) < 3.0 * maxf(1.0, k) + 1.0 and player.on_slope,
+			"ступни %.1f, конёк %.1f" % [_feet(), ridge.y])
+	# Через конёк — вниз по другому скату: тоже не отрываясь.
+	air = 0
+	frames = 0
+	hold(KEY_D)
+	while player.global_position.x < ridge.x + 14.0 and frames < 300:
+		await get_tree().physics_frame
+		frames += 1
+		if not player.on_ground or not player.on_slope:
+			air += 1
+	release(KEY_D)
+	await wait(0.3)
+	ok("через конёк и вниз по другому скату — тоже не отрываясь", air == 0 and player.global_position.x >= ridge.x + 14.0
+			and _feet() > ridge.y + 4.0, "кадров в воздухе %d из %d" % [air, frames])
+	# Прыжок пробелом на ходу вверх по скату, от самого свеса: котик садится на крышу выше
+	# места, откуда прыгнул, а не проваливается сквозь неё.
+	_put_on(VillageHouse.line_y(line, eave.x + 10.0), eave.x + 10.0)
+	await wait(0.3)
+	var from_y: float = _feet()
+	hold_all([KEY_D, KEY_SPACE])
+	await wait(0.12)
+	release_all()   # короткий шаг в прыжке: с разбега котик перелетел бы узкую крышу целиком
+	await wait(0.2)
+	await wait_until(func() -> bool: return player.on_ground, 3.0)
+	await wait(0.2)
+	ok("прыжок без «вверх» вверх по скату сажает на скат выше, а не сквозь него", player.on_slope
+			and player.ledge_house == house and _feet() < from_y - 4.0 and player.global_position.x < ridge.x,
+			"ступни %.1f, прыгнул с %.1f, верх стены %.1f" % [_feet(), from_y, roof])
+	# Труба: с ската под ней — прыжок с «вверх».
+	if not house.chimney.is_empty():
+		var cx: float = house.floor_left.x + float(house.chimney["x"]) + float(house.chimney["w"]) * 0.5
+		var cap: float = house.floor_left.y + float(house.chimney["top"]) - 5.0
+		_put_on(VillageHouse.line_y(line, cx), cx)
+		await wait(0.3)
+		var want: float = _hop_target(cx, _feet())
+		await _hop_up()
+		ok("с ската под трубой прыжок с «вверх» сажает на трубу", absf(_feet() - cap) < 0.5 and player.on_ledge
+				and not player.on_slope and (want == INF or absf(want - cap) < 0.5), "ступни %.1f, труба %.1f" % [_feet(), cap])
+		_put_on(VillageHouse.line_y(line, ridge.x - 20.0), ridge.x - 20.0)
+		await wait(0.3)
+	# «Вниз» на скате: сквозь него — на верх стены под крышей.
+	ok("котик стоит на скате", player.on_slope and player.on_ground)
+	var drops0: int = player.ledge_drops
+	hold(KEY_S)
+	await wait(0.1)
+	release(KEY_S)
+	await wait(0.2)
+	await wait_until(func() -> bool: return player.on_ground, 3.0)
+	await wait(0.2)
+	ok("«вниз» на скате: котик проходит сквозь скат и встаёт на верх стены под ним", absf(_feet() - roof) < 0.5
+			and player.on_ledge and not player.on_slope and player.ledge_drops == drops0 + 1,
+			"ступни %.1f, верх стены %.1f" % [_feet(), roof])
 
 
 # ------------------------------------------------------------------ ПЕРО НАД КРЫШЕЙ
 
 func _feather(house: VillageHouse) -> void:
-	var levels: Array = _levels(house)
-	var roof: float = float(levels[levels.size() - 1])
 	var mid: float = house.floor_left.x + house.wall_w() * 0.5
+	var top: float = World.ledge_below(-INF, mid, _half())
 	player.global_position = Vector2(mid, house.floor_left.y - 11.0)
 	player.vel = Vector2.ZERO
 	await wait(0.3)
 	player.bird_begin()
-	player.global_position = Vector2(mid, roof - 80.0)
+	player.global_position = Vector2(mid, top - 60.0)
 	player.vel = Vector2.ZERO
 	await wait(0.2)
 	player.bird_t = 0.05
 	await wait_until(func() -> bool: return not player.is_bird(), 1.0)
 	var landed: bool = await wait_until(func() -> bool: return player.on_ground, 6.0)
 	ok("перо погасло над крышей — котик опустился на неё, а не на улицу", landed and player.on_ledge
-			and absf(_feet() - roof) < 0.5, "ступни %.1f, крыша %.1f" % [_feet(), roof])
+			and absf(_feet() - top) < 0.75 and top < house.floor_left.y - 60.0, "ступни %.1f, крыша %.1f" % [_feet(), top])
 
 
 # ------------------------------------------------------------------ СОН И СОХРАНЕНИЕ
 
-func _sleep_and_save(house: VillageHouse) -> void:
-	var levels: Array = _levels(house)
-	var roof: float = float(levels[levels.size() - 1])
-	ok("котик на крыше", absf(_feet() - roof) < 0.5 and player.on_ledge)
+func _sleep_and_save() -> void:
+	var roof: float = _feet()
+	ok("котик на крыше", player.on_ledge and player.on_ground)
 	# Свалился с ног от усталости: спит, пока не отдохнёт.
 	Game.fatigue_in_scenario = true
 	player.fatigue = Balance.FATIGUE_MAX - 0.05
@@ -293,16 +399,15 @@ func _sleep_and_save(house: VillageHouse) -> void:
 # ------------------------------------------------------------------ МЯЧИК
 
 func _ball(house: VillageHouse) -> void:
-	var levels: Array = _levels(_pick_house())
+	var levels: Array = _levels(house)
 	var roof: float = float(levels[levels.size() - 1])
-	var home: VillageHouse = _pick_house()
-	var at: Vector2 = Vector2(home.floor_left.x + home.wall_w() * 0.5 + 24.0, roof - 30.0)
+	var at: Vector2 = Vector2(house.floor_left.x + house.wall_w() * 0.5 + 24.0, roof - 30.0)
 	var ball: ToyBall = ToyBall.create(at, Vector2.ZERO)
 	World.add_world_node(ball)
 	ball.global_position = at
 	await wait_until(func() -> bool: return ball.grounded, 6.0)
-	ok("мячик уступов не замечает: упал на улицу", ball.global_position.y > home.floor_left.y - 16.0,
-			"мячик %.1f, улица %.1f" % [ball.global_position.y, home.floor_left.y])
+	ok("мячик уступов не замечает: упал на улицу", ball.global_position.y > house.floor_left.y - 16.0,
+			"мячик %.1f, улица %.1f" % [ball.global_position.y, house.floor_left.y])
 	ball.queue_free()
 
 
@@ -316,7 +421,7 @@ func _spire() -> void:
 		var levels: Array = _levels(hall)
 		roof = float(levels[levels.size() - 1])
 	ok("у ратуши есть карниз башни, и на нём блестит секретик", hall != null and top.x < INF and hall.spire_shines()
-			and hall.ledges().has(top))
+			and _has_flat(hall, top.x))
 	ok("с крыши ратуши до карниза башни не допрыгнуть: выше прыжка с подтягиванием",
 			roof - top.x > Player.LEDGE_REACH + World.LEDGE_MANTLE + 16.0, "%.0f px" % (roof - top.x))
 	if hall == null or top.x == INF:
@@ -324,26 +429,33 @@ func _spire() -> void:
 	Game.fish_in_scenario = true
 	var fish0: int = Profile.read_fish()
 	var mid: float = (top.y + top.z) * 0.5
+	var spire: float = World.ledge_below(-INF, mid, _half())
 	UI.hud.clear_notes()
 	clear_input()
 	player.bird_begin()
-	player.global_position = Vector2(mid, top.x - 70.0)
+	player.global_position = Vector2(mid, spire - 70.0)
 	player.vel = Vector2.ZERO
 	await wait(0.2)
 	player.bird_t = 0.05
 	await wait_until(func() -> bool: return not player.is_bird(), 1.0)
 	var landed: bool = await wait_until(func() -> bool: return player.on_ground, 6.0)
 	await wait(0.2)
-	ok("перо погасло над башней — котик на её карнизе", landed and player.on_ledge and absf(_feet() - top.x) < 0.5,
-			"ступни %.1f, карниз %.1f" % [_feet(), top.x])
+	ok("перо погасло над башней — котик на её шпиле", landed and player.on_ledge and absf(_feet() - spire) < 0.75
+			and spire < top.x - 20.0 and player.ledge_house == hall, "ступни %.1f, шпиль %.1f, карниз %.1f" % [_feet(), spire, top.x])
 	ok("секретик башни: +2 рыбки, строка герою, блеск погас", Profile.read_fish() == fish0 + Player.SPIRE_FISH
 			and note_has("Секретик! На башне ратуши") and Profile.read_flag("secrets", VillageHouse.spire_key())
 			and not hall.spire_shines(), "%d → %d | %s" % [fish0, Profile.read_fish(), _notes()])
-	# Подпрыгнул и встал снова — второй раз рыбок нет.
+	# «Вниз» на шпиле — на карниз башни; второй раз рыбок нет.
 	UI.hud.clear_notes()
-	await _hop_up()
-	ok("второй раз на том же карнизе — ничего", player.on_ledge and absf(_feet() - top.x) < 0.5
-			and Profile.read_fish() == fish0 + Player.SPIRE_FISH and not note_has("Секретик"), _notes())
+	hold(KEY_S)
+	await wait(0.1)
+	release(KEY_S)
+	await wait(0.2)
+	await wait_until(func() -> bool: return player.on_ground, 3.0)
+	await wait(0.2)
+	ok("«вниз» на шпиле — котик на карнизе башни; второй раз рыбок нет", player.on_ledge and absf(_feet() - top.x) < 0.5
+			and Profile.read_fish() == fish0 + Player.SPIRE_FISH and not note_has("Секретик"),
+			"ступни %.1f, карниз %.1f | %s" % [_feet(), top.x, _notes()])
 	Game.fish_in_scenario = false
 
 
@@ -351,6 +463,10 @@ func _spire() -> void:
 
 func _feet() -> float:
 	return player.global_position.y + Player.SIZE.y * 0.5
+
+
+func _half() -> float:
+	return Player.SIZE.x * 0.5
 
 
 ## Дома города без пекарни (ратуша — тоже городской дом).
@@ -387,6 +503,55 @@ func _pick_house() -> VillageHouse:
 	return best
 
 
+## Дом для ходьбы по скату: не ратуша, с двускатной или крутой крышей; лучше — с трубой и
+## поближе к площади.
+func _pick_pitched() -> VillageHouse:
+	var best: VillageHouse = null
+	var best_d: float = INF
+	for h in _town():
+		var house: VillageHouse = h
+		if house.landmark != "" or not (String(_top(house)["roof"]) in ["gable", "steep"]):
+			continue
+		var d: float = absf(house.floor_left.x - float(World.W / 2 * World.TILE)) + (0.0 if not house.chimney.is_empty() else 1.0e6)
+		if d < best_d:
+			best_d = d
+			best = house
+	return best
+
+
+## Верхняя часть дома (башня ратуши — не в счёт).
+func _top(house: VillageHouse) -> Dictionary:
+	var top: Dictionary = {}
+	for p in house.parts:
+		if not bool(p.get("tower", false)) and (top.is_empty() or int(p["r1"]) > int(top["r1"])):
+			top = p
+	return top
+
+
+## Скат крыши дома — его наклонный уступ в мировых px (пусто — крыша ровная).
+func _slope_of(house: VillageHouse) -> PackedVector2Array:
+	var best: PackedVector2Array = PackedVector2Array()
+	var tower: Vector3 = house.tower_ledge()
+	for l in house.ledges():
+		var line: PackedVector2Array = l
+		if not World.ledge_sloped(line):
+			continue
+		if tower.x < INF and VillageHouse.line_top(line) < tower.x:
+			continue   # шпиль башни
+		if best.is_empty() or VillageHouse.line_top(line) < VillageHouse.line_top(best):
+			best = line
+	return best
+
+
+## Есть ли у дома ровный уступ на высоте y (мировые px).
+func _has_flat(house: VillageHouse, y: float) -> bool:
+	for l in house.ledges():
+		var line: PackedVector2Array = l
+		if not World.ledge_sloped(line) and absf(line[0].y - y) < 0.01:
+			return true
+	return false
+
+
 ## Мировой x середины витрины первого этажа подальше от двери (−1 — витрин нет).
 func _window_x(house: VillageHouse) -> float:
 	var best: float = -1.0
@@ -403,7 +568,7 @@ func _window_x(house: VillageHouse) -> float:
 	return best
 
 
-## Уступы над витриной по порядку снизу вверх, без подоконника и навеса: карнизы и край крыши.
+## Верх стены каждой части дома по порядку снизу вверх: карнизы между этажами и линия под крышей.
 func _levels(house: VillageHouse) -> Array:
 	var out: Array = []
 	for p in house.parts:
@@ -412,6 +577,16 @@ func _levels(house: VillageHouse) -> Array:
 	out.sort()
 	out.reverse()
 	return out
+
+
+## Куда сядет котик, прыгнув с «вверх» с места (ступни на высоте feet, середина тела — x):
+## на верхний уступ не выше вершины прыжка с подтягиванием. INF — уступ на самой границе
+## досягаемости: проверка была бы неустойчивой.
+func _hop_target(x: float, feet: float) -> float:
+	var reach: float = _apex + World.LEDGE_MANTLE
+	var far: float = World.ledge_below(feet - reach - 1.5, x, _half())
+	var near: float = World.ledge_below(feet - reach + 1.5, x, _half())
+	return near if is_equal_approx(far, near) else INF
 
 
 ## Поставить героя на улицу под витриной дома и дождаться, пока встанет.
@@ -426,11 +601,15 @@ func _stand_under(house: VillageHouse) -> void:
 	await wait(0.2)
 
 
-## Поставить героя на уступ высоты y в точке x.
-func _put_on(_house: VillageHouse, y: float, x: float) -> void:
+## Поставить героя на уступ высоты y в точке x: чуть выше него, стоящим — уступ ловит его
+## тем же ходом, а скат в шести пикселях над головой не подтягивает к себе.
+func _put_on(y: float, x: float) -> void:
 	clear_input()
-	player.global_position = Vector2(x, y - Player.SIZE.y * 0.5 - 0.5)
+	player.global_position = Vector2(x, y - Player.SIZE.y * 0.5 - 0.1)
 	player.vel = Vector2.ZERO
+	player.on_ground = true
+	player.on_ledge = false
+	player.on_slope = false
 	player.set("_ledge_from", -INF)
 
 

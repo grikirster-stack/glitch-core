@@ -3978,8 +3978,48 @@ msgid "Эту постройку редактор не стирает: тайн�
 msgstr "The editor does not erase this: a cache or a post is part of the world."
 
 #: scripts/world/village.gd
+msgid "Бип! Купол скользкий — я проверял."
+msgstr "Beep! The dome is slippery — I checked."
+
+#: scripts/world/village.gd
+msgid "Бип-мяу! Оттуда видно мою звезду?"
+msgstr "Beep-meow! Can you see my star from up there?"
+
+#: scripts/world/village.gd
+msgid "Крыша крепкая: гвозди ковал сам."
+msgstr "The roof is sturdy: I forged the nails myself."
+
+#: scripts/world/village.gd
+msgid "Мур! С крыши звёзды ближе."
+msgstr "Purr! The stars are closer from the roof."
+
+#: scripts/world/village.gd
 msgid "Мятка дарит росток света! Посади его и посвети лучом: какого цвета луч — такого будет цветок."
 msgstr "Minty gives you a light sprout! Plant it and shine a beam on it: the flower will be the color of the beam."
+
+#: scripts/world/village.gd
+msgid "Мяу! Только цветы под окном не помни."
+msgstr "Meow! Just don't crush the flowers under the window."
+
+#: scripts/world/village.gd
+msgid "Ох, внучек, осторожнее там, на крыше!"
+msgstr "Oh, dearie, do be careful up there on the roof!"
+
+#: scripts/world/village.gd
+msgid "С крыши мой сад как на ладони, правда?"
+msgstr "You can see my whole garden from the roof, can't you?"
+
+#: scripts/world/village.gd
+msgid "Слезай к чаю, верхолаз! Только черепицу не урони."
+msgstr "Come down for tea, little climber! Just don't knock the tiles off."
+
+#: scripts/world/village.gd
+msgid "Телескоп лапами не трогай — собьёшь наводку!"
+msgstr "Paws off the telescope — you'll knock it off target!"
+
+#: scripts/world/village.gd
+msgid "Эй, на крыше! Трубу мне не погни!"
+msgstr "Hey, you on the roof! Don't bend my chimney!"
 
 #: scripts/world/voyage.gd
 msgid "Рюкзак тут свой: у каждого мира — свои вещи. Рыбки, навыки и наряд — с тобой."
