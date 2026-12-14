@@ -11,6 +11,7 @@ import socket
 import tempfile
 import threading
 import time
+import types
 import unittest
 from pathlib import Path
 
@@ -448,17 +449,22 @@ class FakeApi(http.server.BaseHTTPRequestHandler):
     seen = []
     status = 200
     body = {}
+    delay = 0.0
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length", 0))
         FakeApi.seen.append({"path": self.path, "auth": self.headers.get("Authorization"),
                              "body": json.loads(self.rfile.read(length).decode("utf-8"))})
+        time.sleep(FakeApi.delay)
         payload = json.dumps(FakeApi.body, ensure_ascii=False).encode("utf-8")
-        self.send_response(FakeApi.status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(payload)))
-        self.end_headers()
-        self.wfile.write(payload)
+        try:
+            self.send_response(FakeApi.status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+        except OSError:
+            pass                             # спросивший не дождался ответа и ушёл
 
     def log_message(self, *_args):
         pass
@@ -479,6 +485,7 @@ class ApiTests(unittest.TestCase):
     def setUp(self):
         FakeApi.seen = []
         FakeApi.status = 200
+        FakeApi.delay = 0.0
         FakeApi.body = {
             "model": "MiniMax-M3",
             "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": json.dumps(GOOD, ensure_ascii=False),
@@ -532,6 +539,71 @@ class ApiTests(unittest.TestCase):
         probe.close()
         with self.assertRaisesRegex(ModelError, "нет связи"):
             keeper_head.call_minimax(settings(base_url="http://127.0.0.1:%d/v1" % port, timeout=2), [])
+
+    def kind_of_failure(self) -> str:
+        with self.assertRaises(ModelError) as caught:
+            self.call()
+        return caught.exception.kind
+
+    def test_failure_says_what_kind_it_is(self):
+        # По виду отказа модератор решает, звать ли запасного поставщика (moderator.Providers).
+        for status, kind in ((429, "limit"), (402, "limit"), (401, "auth"), (403, "auth"), (404, "request"),
+                             (400, "request"), (500, "server"), (503, "server")):
+            FakeApi.status = status
+            self.assertEqual(self.kind_of_failure(), kind, status)
+        FakeApi.status = 200
+        for code, said, kind in ((1008, "insufficient balance", "limit"), (1002, "", "limit"), (2056, "usage limit exceeded", "limit"),
+                                 (1004, "login fail", "auth"), (2049, "invalid api key", "auth"), (2013, "invalid params", "api")):
+            FakeApi.body = {"base_resp": {"status_code": code, "status_msg": said}, "choices": []}
+            self.assertEqual(self.kind_of_failure(), kind, code)
+        FakeApi.body = {"choices": []}
+        self.assertEqual(self.kind_of_failure(), "api")
+        FakeApi.body = ["не объект"]
+        self.assertEqual(self.kind_of_failure(), "api")
+        FakeApi.body = {"choices": [{"finish_reason": "length", "message": {"content": ""}}], "usage": {"completion_tokens": 9}}
+        self.assertEqual(self.kind_of_failure(), "empty")
+
+    def test_no_answer_in_time_is_a_timeout_not_a_broken_link(self):
+        FakeApi.delay = 1.6
+        with self.assertRaisesRegex(ModelError, "нет связи") as caught:
+            keeper_head.call_minimax(settings(base_url=self.url, timeout=1), [])
+        self.assertEqual(caught.exception.kind, "timeout")
+        probe = socket.socket()
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+        probe.close()
+        # Срок с запасом: Windows отказывает в соединении не сразу, а секунды через две.
+        with self.assertRaises(ModelError) as refused:
+            keeper_head.call_minimax(settings(base_url="http://127.0.0.1:%d/v1" % port, timeout=8), [])
+        self.assertEqual(refused.exception.kind, "network")
+
+    def test_reply_names_the_model_that_answered(self):
+        self.assertEqual(self.call(model="MiniMax-M4").model, "MiniMax-M4")
+
+    def spare(self, **options):
+        base = {"base_url": self.url, "key": "spare-key-456", "model": "spare-fast", "max_tokens": 1200, "timeout": 5, "extra": {}}
+        base.update(options)
+        return types.SimpleNamespace(**base)
+
+    def test_other_vendor_gets_a_plain_openai_request(self):
+        reply = keeper_head.call_openai(self.spare(), [{"role": "user", "content": "суди"}])
+        self.assertEqual((keeper_head.parse_reply(reply.text), reply.model, reply.prompt_tokens), (GOOD, "spare-fast", 744))
+        sent = FakeApi.seen[0]
+        self.assertEqual((sent["path"], sent["auth"]), ("/v1/chat/completions", "Bearer spare-key-456"))
+        # Полей MiniMax (reasoning_split, max_completion_tokens) другому поставщику не шлём.
+        self.assertEqual(sent["body"], {"model": "spare-fast", "messages": [{"role": "user", "content": "суди"}], "max_tokens": 1200})
+
+    def test_other_vendor_extra_adds_and_removes_fields(self):
+        extra = {"enable_thinking": False, "max_tokens": None, "max_completion_tokens": 900}
+        keeper_head.call_openai(self.spare(extra=extra), [])
+        self.assertEqual(FakeApi.seen[0]["body"], {"model": "spare-fast", "messages": [], "enable_thinking": False,
+                                                   "max_completion_tokens": 900})
+
+    def test_other_vendor_failures_have_kinds_too(self):
+        FakeApi.status = 429
+        with self.assertRaisesRegex(ModelError, "HTTP 429") as caught:
+            keeper_head.call_openai(self.spare(), [])
+        self.assertEqual(caught.exception.kind, "limit")
 
     def test_key_never_reaches_the_journal(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -171,6 +171,10 @@ func reset_run() -> void:
 	kittens_saved = 0
 	kitten_key = ""
 	_kitten = null
+	city_board_key = ""
+	city_board_done = 0
+	city_salute_key = ""
+	_salute_left = 0
 	workers_waiting = {}
 	farm = {}
 	farm_led = Farm.led_fresh()
@@ -269,6 +273,7 @@ func _process(delta: float) -> void:
 	_tick_birds()
 	_tick_mobs()
 	_tick_kitten()
+	_tick_city_salute(delta)
 	_tick_village_hint()
 	_tick_flora(delta)
 	# Хроника мира: кто пробыл в мире полминуты — гость этой смены.
@@ -2277,6 +2282,56 @@ func kitten_gone(_k: Kitten) -> void:
 	kitten_key = kitten_event_key()
 
 
+# ------------------------------------------------- ПОРУЧЕНИЕ ГОРОДА (ADR-028)
+## Какое поручение города уже выполнено — «номер мира:смена» (CityBoard.key) — и сколько их
+## выполнено в этом мире. Считает хост; клиенту приходят в пакете GLOBAL (CityBoard.net_bits).
+var city_board_key: String = ""
+var city_board_done: int = 0
+## За какое поручение салют уже был (тот же ключ) и сколько ракет осталось пустить.
+var city_salute_key: String = ""
+var _salute_left: int = 0
+var _salute_t: float = 0.0
+
+
+## Салют над ратушей вечером той смены, в которую город получил, что просил (ADR-028): ракеты
+## по одной, веером над дверью. Наград в нём нет — это «спасибо» города, его видят все.
+func _tick_city_salute(delta: float) -> void:
+	if not Net.is_authority():
+		return
+	if _salute_left > 0:
+		_salute_t -= delta
+		if _salute_t <= 0.0:
+			_salute_t = CityBoard.SALUTE_GAP
+			_salute_left -= 1
+			_salute_shot(CityBoard.SALUTE_SHOTS - 1 - _salute_left)
+		return
+	# Вечер — это ночь той же смены: и после заката, и под утро, пока не рассвело.
+	if city_board_key == "" or city_salute_key == city_board_key or not is_night():
+		return
+	if city_board_key != CityBoard.key() or CityBoard.hall() == null:
+		return
+	city_salute_key = city_board_key
+	_salute_left = CityBoard.SALUTE_SHOTS
+	_salute_t = 0.0
+	for h in (players if not players.is_empty() else [local_player]):
+		if h != null and is_instance_valid(h) and h.has_method("tell") and not bool(h.get("server_ghost")):
+			h.tell(Tr.s("Салют над ратушей! Город благодарит за выполненное поручение."), CityBoard.COLOR)
+
+
+## Одна ракета салюта: рисунок и шипение — у всех в сети.
+func _salute_shot(shot: int) -> void:
+	var at: Vector2 = CityBoard.salute_point(shot)
+	if not at.is_finite():
+		_salute_left = 0
+		return
+	var look: int = (int(World.world_seed) + day_number * 7 + shot * 3) & 0xFF
+	NetPlayers.play_fx(NetCodec.Fx.FIREWORK, at, look)
+	Sfx.play_at("firework_whoosh", at, -6.0, 0.9 + 0.04 * float(shot % 3))
+	if Net.is_host():
+		NetPlayers.send_fx(NetCodec.Fx.FIREWORK, at, look)
+		NetPlayers.send_sound(at, "firework_whoosh", -6.0, 0.9 + 0.04 * float(shot % 3))
+
+
 ## Большой Мур: один на мир, живёт на лугу у Мурграда. Пропал (новый мир, сценарий
 ## пересобрал сцену) — появляется снова у дома.
 func _tick_giant() -> void:
@@ -2776,6 +2831,7 @@ const SAVE_FIELDS: Array[String] = [
 	"handmade",                          # мир нарисован в мастерской (ADR-023): номер его не повторит
 	"daily_key", "daily_have", "daily_done",   # задание дня (ADR-023, § 7)
 	"kittens_saved", "kitten_key",       # котёнок на крыше (ADR-027)
+	"city_board_key", "city_board_done", "city_salute_key",   # поручение города (ADR-028)
 ]
 
 
@@ -2826,6 +2882,11 @@ func load_state(d: Dictionary) -> void:
 	# Файл до котят на крышах: никого ещё не спасали, событие этой смены не разыграно.
 	kittens_saved = maxi(0, int(d.get("kittens_saved", 0)))
 	kitten_key = String(d.get("kitten_key", ""))
+	# Файл до поручений города: ни одного не выполняли. Салют, прерванный загрузкой, не доигрываем.
+	city_board_key = String(d.get("city_board_key", ""))
+	city_board_done = maxi(0, int(d.get("city_board_done", 0)))
+	city_salute_key = String(d.get("city_salute_key", ""))
+	_salute_left = 0
 	rest_used = maxf(0.0, float(d.get("rest_used", 0.0)))
 	# Мастерская: только одиночная игра. Файл мастерской, поднятый сервером, — обычная игра.
 	creative = bool(d.get("creative", false)) and not Net.is_online()
@@ -3008,10 +3069,11 @@ func _net_client_process(delta: float) -> void:
 
 
 ## Хост: глобальное состояние для NetCodec.encode_global (hash кладёт NetWorld).
-## Поле research в пакете — заглушка 0. Чертежи в пакет не кладём — битовая маска
-## ждёт очереди PROTO (эпик #182). Дуги и клетка ядра — хвост global (#175, PROTO 15).
+## Поле city — поручение города (CityBoard.net_bits; до PROTO 108 там была заглушка 0 снятого
+## счётчика данных). Чертежи в пакет не кладём — битовая маска ждёт очереди PROTO (эпик #182).
+## Дуги и клетка ядра — хвост global (#175, PROTO 15).
 func net_global() -> Dictionary:
-	return {"time": time_of_day, "day": day_number, "state": state, "research": 0,
+	return {"time": time_of_day, "day": day_number, "state": state, "city": CityBoard.net_bits(),
 			"stage": objective_stage, "relay_active": relay_active, "relay_timer": relay_timer,
 			"tasks_done": tasks_done, "tasks_total": tasks_total,
 			# бит 1 — сигнал уже отправлен (#174). Счётчик передач — своё поле (PROTO 24).
@@ -3046,7 +3108,8 @@ func net_apply_global(d: Dictionary) -> void:
 		day_started.emit(day)
 		notify(dawn_line(day), DAWN_COLOR)
 		shift_summary()
-	# d["research"] — заглушка старого пакета (счётчик данных снят, #169): не читаем.
+	# Поручение города (ADR-028): счёт выполненных и «сегодняшнее выполнено» — после смены.
+	CityBoard.net_apply(int(d.get("city", 0)))
 	tasks_total = int(d["tasks_total"])
 	if int(d["tasks_done"]) != tasks_done:
 		tasks_done = int(d["tasks_done"])

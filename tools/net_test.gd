@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 107
-const SCHEMA_HASH: String = "591ad8816e303f2a168eadedf1b58056"
+const SCHEMA_PROTO: int = 108
+const SCHEMA_HASH: String = "ff44b56fe52811be4a1e41c437aa4164"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -440,7 +440,7 @@ func _codec() -> bool:
 	ok("INPUT не 26 Б → {}", NetCodec.decode_input(ib.slice(0, 25)).is_empty())
 
 	# Глобальное
-	var gl: Dictionary = {"time": 0.5, "day": 65535, "state": 2, "research": 999, "stage": 4,
+	var gl: Dictionary = {"time": 0.5, "day": 65535, "state": 2, "city": 0x8000 | 999, "stage": 4,
 			"relay_active": true, "relay_timer": 180.0, "tasks_done": 3, "tasks_total": 12, "threat": 1,
 			"threat_budget": 7.25, "brownout": false, "hash": 0xFFFFFFFF, "game_time": 3600.5,
 			"core_arcs": 0, "core_cell": Vector2i(-1, -1),
@@ -545,7 +545,7 @@ func _sizes() -> bool:
 	var inp: Dictionary = {"seq": 1, "keys": 5, "mouse": Vector2(5100, 1390), "slot": 2, "presses": 0x11,
 			"pos": Vector2(5000.25, 1400.5), "vel": Vector2(168, 0), "flags": 2}
 	var own: Dictionary = {"hp": 0.8, "flags": 2, "emp_cd": 0.0, "seq_ack": 7}
-	var gl: Dictionary = {"time": 0.66, "day": 3, "state": 0, "research": 12, "stage": 2, "relay_active": false,
+	var gl: Dictionary = {"time": 0.66, "day": 3, "state": 0, "city": 12, "stage": 2, "relay_active": false,
 			"relay_timer": 0.0, "tasks_done": 2, "tasks_total": 5, "threat": 1, "threat_budget": 7.5,
 			"brownout": false, "hash": 12345678, "game_time": 1234.5}
 	var slots: Array = []
@@ -1404,6 +1404,7 @@ func _codec_inv() -> bool:
 		[Op.CRAFT, {"recipe": 34, "times": 3}],
 		[Op.DROP, {"from": NetCodec.Box.INV, "fslot": 35, "id": 3, "n": 64, "cell": NetCodec.CELL_NONE}],
 		[Op.SELECT, {"slot": 9}], [Op.UNLOCK, {"node": 5}],
+		[Op.ERRAND, {"n": 7}],   # поручение города (ADR-028): какое поручение герой читал на доске
 	]
 	var all_ok: bool = true
 	var bad_ok: bool = true
@@ -1414,7 +1415,7 @@ func _codec_inv() -> bool:
 			print("    расхождение: команда %d" % int(smp[0]))
 		if not NetCodec.decode_inv_args(int(smp[0]), b.slice(0, b.size() - 1)).is_empty():
 			bad_ok = false
-	ok("команды InvOps: аргументы туда-обратно (10 видов)", all_ok)
+	ok("команды InvOps: аргументы туда-обратно (11 видов)", all_ok)
 	ok("команды InvOps: короткий кадр — отказ", bad_ok and NetCodec.decode_inv_args(99, PackedByteArray([1])).is_empty())
 	var move: PackedByteArray = NetCodec.frame(NetCodec.Msg.CMD, NetCodec.encode_cmd(Op.MOVE, 1,
 			NetCodec.encode_inv_args(Op.MOVE, samples[0][1])))

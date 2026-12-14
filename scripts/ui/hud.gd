@@ -1017,6 +1017,9 @@ func probe_hint() -> String:
 static func town_door_hint(trade: String) -> String:
 	match trade:
 		"hall":
+			# Пока поручение города не выполнено, дверь говорит, зачем зайти (CityBoard).
+			if CityBoard.open():
+				return Tr.f("[E] — в ратушу: поручение города — {ask}", {"ask": CityBoard.ask_text()})
 			return Tr.s("[E] — в ратушу: зал, кабинет и часы в башне")
 		"bank":
 			return Tr.s("[E] — в банк: кассир пересчитает твои рыбки")

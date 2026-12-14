@@ -117,6 +117,10 @@ msgid "Рекорд хозяйства: +%s за смену!"
 msgstr "Farm record: +%s in one shift!"
 
 #: scripts/autoload/game.gd
+msgid "Салют над ратушей! Город благодарит за выполненное поручение."
+msgstr "Fireworks over the town hall! The City says thank you for the errand."
+
+#: scripts/autoload/game.gd
 msgid "выкопано %d"
 msgstr "dug %d"
 
@@ -1674,6 +1678,14 @@ msgid "[E] — купить: {what} за {price}"
 msgstr "[E] — buy: {what} for {price}"
 
 #: scripts/entities/house_interior.gd
+msgid "[E] — почитать, что просит город"
+msgstr "[E] — read what the City asks for"
+
+#: scripts/entities/house_interior.gd
+msgid "[E] — сдать поручение города: {ask}"
+msgstr "[E] — hand in the city errand: {ask}"
+
+#: scripts/entities/house_interior.gd
 msgid "Банк Города котиков. Кассир пересчитал: у тебя {n} {fish}. Всё сходится!"
 msgstr "Cat City Bank. The teller counted: you have {n} {fish}. It all adds up!"
 
@@ -1726,6 +1738,7 @@ msgid "Флаг Города котиков: золотая рыбка на си
 msgstr "The flag of Cat City: a golden fish on blue. Meow-hooray!"
 
 #: scripts/entities/house_interior.gd
+#: scripts/world/city_board.gd
 msgid "Шлёп! На листке — печать ратуши: кошачья лапка."
 msgstr "Stamp! The paper now has the town hall seal: a cat paw."
 
@@ -2256,6 +2269,10 @@ msgid "Мурра, планета котиков. Ядро глючит — по
 msgstr "Murra, the planet of kitties. The core is glitching — at night, shadows crawl out of the cracks."
 
 #: scripts/net/chat_watch.gd
+msgid "Кот-цензор отдыхает. Пока говори готовыми фразами"
+msgstr "The censor cat is resting. Use ready-made phrases for now"
+
+#: scripts/net/chat_watch.gd
 msgid "Кот-цензор пересказал твои слова мягче: грубить в игре не надо"
 msgstr "The censor cat retold your words more gently: please don't be rude in the game"
 
@@ -2587,6 +2604,10 @@ msgstr "[E] — into the toy shop"
 #: scripts/ui/hud.gd
 msgid "[E] — в ратушу: зал, кабинет и часы в башне"
 msgstr "[E] — into the town hall: the hall, the office and the tower clock"
+
+#: scripts/ui/hud.gd
+msgid "[E] — в ратушу: поручение города — {ask}"
+msgstr "[E] — into the town hall: city errand — {ask}"
 
 #: scripts/ui/hud.gd
 msgid "[E] — в рыбную лавку"
@@ -3914,6 +3935,98 @@ msgstr "A long-abandoned farm became shared — buildings: %d"
 #: scripts/world/chronicle.gd
 msgid "Хозяйство котика %s стало общим — построек: %d"
 msgstr "%s's farm became shared — buildings: %d"
+
+#: scripts/world/city_board.gd
+msgid "Каменщику нужен камень: мостовую размыло дождём."
+msgstr "The mason needs stone: the rain washed out the pavement."
+
+#: scripts/world/city_board.gd
+msgid "Кондитеру нужны вишни: он печёт пироги для горожан."
+msgstr "The pastry chef needs cherries: he bakes pies for the townsfolk."
+
+#: scripts/world/city_board.gd
+msgid "На доске уже другое поручение: прочитай его."
+msgstr "There is a new errand on the board: go and read it."
+
+#: scripts/world/city_board.gd
+msgid "Пекарю нужны колоски: мука кончается."
+msgstr "The baker needs wheat: the flour is running out."
+
+#: scripts/world/city_board.gd
+msgid "Плотнику нужны брёвна: он чинит скамейки на площади."
+msgstr "The carpenter needs logs: he is fixing the benches on the square."
+
+#: scripts/world/city_board.gd
+msgid "Поручение города выполнено"
+msgstr "City errand done"
+
+#: scripts/world/city_board.gd
+msgid "Поручение города выполнено — спасибо! Вечером над ратушей салют. Завтра на доске будет новое."
+msgstr "The city errand is done — thank you! Fireworks over the town hall tonight. A new one will be on the board tomorrow."
+
+#: scripts/world/city_board.gd
+msgid "Поручение города — {ask}, а у тебя {have}. Принеси — и поставим печать."
+msgstr "The city errand is {ask}, and you have {have}. Bring it all — and we will stamp it."
+
+#: scripts/world/city_board.gd
+msgid "Поручение города. {line} Принеси к столу с печатью: {ask}. Взамен — {give}."
+msgstr "City errand. {line} Bring to the desk with the seal: {ask}. You get: {give}."
+
+#: scripts/world/city_board.gd
+msgid "Поручение города: {ask} — к столу с печатью в ратуше"
+msgstr "City errand: {ask} — to the desk with the seal in the town hall"
+
+#: scripts/world/city_board.gd
+msgid "Поручений города выполнено: {n} — {rank}"
+msgstr "City errands done: {n} — {rank}"
+
+#: scripts/world/city_board.gd
+msgid "Рюкзак полон: награда лежит за дверью ратуши."
+msgstr "Your backpack is full: the reward is outside the town hall door."
+
+#: scripts/world/city_board.gd
+msgid "Садовнику нужны цветы: сквер готовят к празднику."
+msgstr "The gardener needs flowers: the garden by the square is getting ready for a party."
+
+#: scripts/world/city_board.gd
+msgid "Сегодня город уже получил, что просил. Завтра на доске будет новое поручение."
+msgstr "The City already got what it asked for today. A new errand will be on the board tomorrow."
+
+#: scripts/world/city_board.gd
+msgid "Стекольщику нужно стекло: в ратуше треснуло окно."
+msgstr "The glazier needs glass: a window cracked in the town hall."
+
+#: scripts/world/city_board.gd
+msgid "Стол с печатью далеко: поручение сдают в ратуше"
+msgstr "The desk with the seal is far away: hand in the errand at the town hall"
+
+#: scripts/world/city_board.gd
+msgid "Теперь ты — {rank}!"
+msgstr "Now you are {rank}!"
+
+#: scripts/world/city_board.gd
+msgid "Фонарщику нужен уголь: фонари в переулках гаснут."
+msgstr "The lamplighter needs coal: the lamps in the alleys are going out."
+
+#: scripts/world/city_board.gd
+msgid "Часовщику нужна медь: шестерёнки часов стёрлись."
+msgstr "The clockmaker needs copper: the clock gears are worn out."
+
+#: scripts/world/city_board.gd
+msgid "Шлёп! Печать ратуши: поручение выполнено. Тебе — {give}. Вечером над ратушей будет салют!"
+msgstr "Stamp! The town hall seal: the errand is done. You get: {give}. Fireworks over the town hall tonight!"
+
+#: scripts/world/city_board.gd
+msgid "гость города"
+msgstr "a guest of the City"
+
+#: scripts/world/city_board.gd
+msgid "друг города"
+msgstr "a friend of the City"
+
+#: scripts/world/city_board.gd
+msgid "почётный горожанин"
+msgstr "an honorary citizen"
 
 #: scripts/world/city_shop.gd
 msgid "В лавке такого нет"

@@ -751,7 +751,8 @@ static func presses_bump(presses: int, i: int) -> int:
 
 
 # ------------------------------------------------------------------ ГЛОБАЛЬНОЕ (1 Гц)
-## time f32 · смена u16 · состояние u8 · данные u16 (заглушка 0, #169: счётчик снят)
+## time f32 · смена u16 · состояние u8 · поручение города u16 (CityBoard.net_bits: счёт
+## выполненных и бит «сегодняшнее выполнено»; до PROTO 108 — заглушка 0 снятого счётчика данных)
 ## · этап u8 · релей u8 + f32 · задания 2×u8 · угроза u8 + f32 · браун-аут u8 ·
 ## hash мира u32 · game_time f32 · дуги ядра u8 · клетка ядра u32 (idx, нет ядра —
 ## 0xFFFFFFFF) · передачи u16 · метка базы 2×u16 (0xFFFF — метки нет).
@@ -767,7 +768,7 @@ static func encode_global(d: Dictionary) -> PackedByteArray:
 	out.encode_float(0, float(d.get("time", 0.0)))
 	out.encode_u16(4, clampi(int(d.get("day", 0)), 0, 0xFFFF))
 	out.encode_u8(6, int(d.get("state", 0)) & 0xFF)
-	out.encode_u16(7, clampi(int(d.get("research", 0)), 0, 0xFFFF))
+	out.encode_u16(7, clampi(int(d.get("city", 0)), 0, 0xFFFF))
 	out.encode_u8(9, int(d.get("stage", 0)) & 0xFF)
 	out.encode_u8(10, 1 if bool(d.get("relay_active", false)) else 0)
 	out.encode_float(11, float(d.get("relay_timer", 0.0)))
@@ -808,7 +809,7 @@ static func decode_global(b: PackedByteArray) -> Dictionary:
 		return {}
 	return {
 		"time": b.decode_float(0), "day": b.decode_u16(4), "state": b.decode_u8(6),
-		"research": b.decode_u16(7), "stage": b.decode_u8(9), "relay_active": b.decode_u8(10) != 0,
+		"city": b.decode_u16(7), "stage": b.decode_u8(9), "relay_active": b.decode_u8(10) != 0,
 		"relay_timer": b.decode_float(11), "tasks_done": b.decode_u8(15),
 		"tasks_total": b.decode_u8(16), "threat": b.decode_u8(17),
 		"threat_budget": b.decode_float(18), "brownout": b.decode_u8(22) != 0,
@@ -1149,7 +1150,7 @@ static func schema_sample() -> PackedByteArray:
 				"correction": Vector2(100.0, 200.0)}),
 		encode_input({"seq": 65535, "keys": 0x5005, "mouse": Vector2(321.0, 654.0), "slot": 3,
 				"presses": 0x4321, "pos": Vector2(5000.5, 1400.25), "vel": Vector2(-248, 520), "flags": 3}),
-		encode_global({"time": 0.66, "day": 3, "state": 0, "research": 12, "stage": 2,
+		encode_global({"time": 0.66, "day": 3, "state": 0, "city": 12, "stage": 2,
 				"relay_active": true, "relay_timer": 90.5, "tasks_done": 2, "tasks_total": 5,
 				"threat": 1, "threat_budget": 7.5, "brownout": true, "hash": 0xDEADBEEF, "game_time": 1234.5,
 				"signal_sends": 2, "base_mark": Vector2i(12, 34), "base_mark_set": true, "raid_phase": 1, "raid_number": 2, "raid_target": Vector2i(8, 9), "raid_reward_id": 2, "raid_remain": 12.5}),
@@ -1548,7 +1549,9 @@ static func lobby_schema_sample() -> PackedByteArray:
 ## свои), NAP — вздремнуть на лежанке в домике (здоровье героя клиента считает хост).
 ## VOYAGE — котолёт: действие u8 (Voyage.Act: сесть, выйти, кнопка, построить, куда) · аргумент u8.
 ## FISH — поймал рыбку или рачка лапками: без аргументов, хост берёт рыбу из запаса озера у героя.
-enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP, VOYAGE, SKILLS, BAKE, RENT, SETUP, NEURON, FISH }
+## ERRAND — сдать поручение города у стола с печатью в ратуше (CityBoard): номер поручения u8,
+## которое герой читал на доске, — хост сверяет его с сегодняшним.
+enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP, VOYAGE, SKILLS, BAKE, RENT, SETUP, NEURON, FISH, ERRAND }
 ## Контейнеры команд: инвентарь героя, открытый сундук, «рука» (окно, по сети не ходит).
 enum Box { INV, CHEST, HAND }
 ## События TECH. Только дописывать в конец.
@@ -1601,7 +1604,8 @@ static func _mark_cell(x: int, y: int) -> Vector2i:
 ##   SELECT — слот u8 (slot); UNLOCK — подарок рассвета u8 (node, номер в Perks.LIST;
 ##       раньше — узел дерева чертежей, #169);
 ##   TALK, NAP — житель u8 (npc, номер в Village.NPCS; у NAP — хозяин домика, 0xFF — дом героя);
-##   NEURON — клетка u32 (cell) · команда u8 (act, Neuron.ACT_*) · аргумент u8 (arg).
+##   NEURON — клетка u32 (cell) · команда u8 (act, Neuron.ACT_*) · аргумент u8 (arg);
+##   ERRAND — номер поручения города u8 (n, место в CityBoard.ORDERS).
 static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 	var s: StreamPeerBuffer = StreamPeerBuffer.new()
 	match op:
@@ -1638,6 +1642,8 @@ static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 			s.put_u16(int(d.get("v", 0)) & 0xFFFF)
 		InvOp.RENT:
 			s.put_u8(int(d.get("item", 0)) & 0xFF)
+		InvOp.ERRAND:
+			s.put_u8(int(d.get("n", 0)) & 0xFF)
 		InvOp.SETUP:
 			s.put_u32(int(d.get("cell", CELL_NONE)) & 0xFFFFFFFF)
 			s.put_u8(int(d.get("dir", 0xFF)) & 0xFF)
@@ -1653,7 +1659,7 @@ static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 const INV_ARGS_SIZE: Dictionary = {InvOp.MOVE: 12, InvOp.SPLIT: 12, InvOp.TAKE_ALL: 4,
 		InvOp.PUT_ALL: 4, InvOp.CLOSE: 4, InvOp.MARK: 4, InvOp.CRAFT: 3, InvOp.DROP: 9, InvOp.SELECT: 1,
 		InvOp.UNLOCK: 1, InvOp.TALK: 1, InvOp.NAP: 1, InvOp.VOYAGE: 2, InvOp.SKILLS: 2, InvOp.BAKE: 0,
-		InvOp.RENT: 1, InvOp.SETUP: 6, InvOp.NEURON: 6, InvOp.FISH: 0}
+		InvOp.RENT: 1, InvOp.SETUP: 6, InvOp.NEURON: 6, InvOp.FISH: 0, InvOp.ERRAND: 1}
 
 
 ## {} — неизвестная команда или размер не тот.
@@ -1684,6 +1690,9 @@ static func decode_inv_args(op: int, b: PackedByteArray) -> Dictionary:
 			return {"bake": true}   # печь пекарни: без аргументов
 		InvOp.FISH:
 			return {"fish": true}   # рыбка лапками: без аргументов, озеро — по месту героя
+		InvOp.ERRAND:
+			# Поручение города (CityBoard): какое поручение герой читал на доске.
+			return {"n": s.get_u8()}
 		InvOp.RENT:
 			# Вещь за рыбки — прокат курорта или лавка Города котиков: какой предмет (рыбки
 			# клиент уже отдал из своего кошелька).

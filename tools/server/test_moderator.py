@@ -775,6 +775,7 @@ class LineCensorTests(unittest.TestCase):
             world.put(line(3, "aaa111", "уходи"))
             self.assertEqual(censor.scan(NOON + 1.0), 0)
             self.assertEqual((self.lines(world)["alive"], self.lines(world)["hold"], model.asked), (0, False, []))
+            self.assertTrue(self.lines(world)["off"])    # не включён — мир его и не ждёт
             # Служба без ключа сказала «меня нет» один раз и файл больше не переписывает.
             written = (world.folder / "lines.json").stat().st_mtime_ns
             (world.folder / "lines.json").write_text('{"alive": 0, "hold": false, "verdicts": [], "mark": 1}', encoding="utf-8")
@@ -1090,6 +1091,276 @@ class ReportTests(unittest.TestCase):
         self.assertIn("сигнал, куда смотреть, а не доказательство", moderator.load_policy())
 
 
+class Vendor:
+    """Поставщик модели по сценарию: отвечает по очереди и помнит, с чем к нему пришли."""
+
+    def __init__(self, *replies):
+        self.replies = list(replies)
+        self.asked = []
+
+    def __call__(self, asked, messages):
+        self.asked.append((asked, messages))
+        reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return Reply(text=json.dumps(reply, ensure_ascii=False), prompt_tokens=100, completion_tokens=10, model=asked.model)
+
+
+def limit():
+    return ModelError("HTTP 429: Token Plan usage limit reached", kind="limit")
+
+
+SPARE = {"spare_url": "https://spare.example/v1", "spare_key": "запасной-ключ", "spare_model": "spare-big",
+         "spare_line_model": "spare-fast", "spare_extra": {"enable_thinking": False}}
+
+
+class ProvidersTests(unittest.TestCase):
+    """Основной поставщик модели и запасной (ADR-014, § 3.12)."""
+
+    def providers(self, main, spare):
+        self.now = NOON
+        return moderator.Providers(main=main, spare=spare, clock=lambda: self.now)
+
+    def test_main_answers_and_spare_is_not_asked(self):
+        main, spare = Vendor(FINE), Vendor()
+        providers = self.providers(main, spare)
+        asked = settings(**SPARE)
+        self.assertEqual(providers(asked, []).model, moderator.DEFAULT_MODEL)
+        self.assertEqual(spare.asked, [])
+        self.assertTrue(providers.ready(asked))
+
+    def test_limit_sends_the_question_to_the_spare_at_once(self):
+        main, spare = Vendor(limit(), FINE), Vendor(FINE, FINE)
+        providers = self.providers(main, spare)
+        asked = settings(**SPARE)
+        self.assertEqual(providers(asked, ["вопрос"]).model, "spare-big")
+        went, messages = spare.asked[0]
+        self.assertEqual((went.base_url, went.key, went.model, went.extra, messages),
+                         ("https://spare.example/v1", "запасной-ключ", "spare-big", {"enable_thinking": False}, ["вопрос"]))
+        self.assertTrue(providers.ready(asked))                 # запасной в строю
+        self.assertIn("основной — HTTP 429", providers.why(asked))
+        # Пока основной отдыхает, его отказа заново не ждут.
+        self.now = NOON + moderator.REST_SEC["limit"] - 1.0
+        self.assertEqual(providers(asked, []).model, "spare-big")
+        self.assertEqual(len(main.asked), 1)
+        # Отдохнул — первый же вопрос снова ему.
+        self.now = NOON + moderator.REST_SEC["limit"] + 1.0
+        self.assertEqual(providers(asked, []).model, moderator.DEFAULT_MODEL)
+        self.assertEqual((len(main.asked), len(spare.asked), providers.why(asked)), (2, 2, ""))
+
+    def test_line_pass_asks_the_fast_model_of_the_spare(self):
+        main, spare = Vendor(limit()), Vendor(FINE)
+        providers = self.providers(main, spare)
+        providers(moderator.line_settings(settings(**SPARE)), [])
+        went = spare.asked[0][0]
+        self.assertEqual((went.model, went.timeout, went.max_tokens),
+                         ("spare-fast", moderator.DEFAULT_LINE_TIMEOUT, moderator.DEFAULT_LINE_MAX_TOKENS))
+        # Своей быстрой модели у запасного нет — отвечает его обычная.
+        only = dict(SPARE, spare_line_model="")
+        self.assertEqual(moderator.Providers.spare_of(moderator.line_settings(settings(**only))).model, "spare-big")
+
+    def test_one_slow_answer_is_not_a_failure_of_the_provider(self):
+        slow = [ModelError("нет связи: timed out", kind="timeout") for _ in range(moderator.SLOW_FAILS_MAX)]
+        main, spare = Vendor(*slow), Vendor(*[FINE] * (moderator.SLOW_FAILS_MAX + 1))
+        providers = self.providers(main, spare)
+        asked = settings(**SPARE)
+        for _ in range(moderator.SLOW_FAILS_MAX - 1):
+            self.assertEqual(providers(asked, []).model, "spare-big")   # ответил запасной…
+            self.assertEqual(providers.why(asked), "")                  # …а основной не отдыхает
+        providers(asked, [])                                            # третий раз подряд
+        self.assertIn("основной — нет связи", providers.why(asked))
+        providers(asked, [])
+        self.assertEqual(len(main.asked), moderator.SLOW_FAILS_MAX)
+
+    def test_empty_reply_is_the_model_not_the_provider(self):
+        spent = Reply(text="", prompt_tokens=700, completion_tokens=1200)
+        main, spare = Vendor(ModelError("пустой ответ", spent=spent, kind="empty"), ModelError("ответ не тот")), Vendor()
+        providers = self.providers(main, spare)
+        asked = settings(**SPARE)
+        for _ in range(2):                       # вид отказа не назван — тоже не повод звать другого
+            with self.assertRaises(ModelError):
+                providers(asked, [])
+        self.assertEqual((spare.asked, providers.why(asked), providers.ready(asked)), ([], "", True))
+
+    def test_nobody_answers(self):
+        main, spare = Vendor(limit()), Vendor(ModelError("нет связи: отказано", kind="network"))
+        providers = self.providers(main, spare)
+        asked = settings(**SPARE)
+        with self.assertRaisesRegex(ModelError, "нет связи"):
+            providers(asked, [])
+        self.assertFalse(providers.ready(asked))
+        self.assertEqual(providers.why(asked), "основной — HTTP 429: Token Plan usage limit reached; запасной — нет связи: отказано")
+        # Оба отдыхают: вопрос никуда не идёт.
+        with self.assertRaisesRegex(ModelError, "поставщики модели отдыхают") as caught:
+            providers(asked, [])
+        self.assertEqual((caught.exception.kind, len(main.asked), len(spare.asked)), ("rest", 1, 1))
+
+    def test_without_spare_the_failure_is_final(self):
+        main, spare = Vendor(limit()), Vendor()
+        providers = self.providers(main, spare)
+        asked = settings()
+        self.assertEqual([index for index, _ in providers.lineup(asked)], [moderator.Providers.MAIN])
+        with self.assertRaisesRegex(ModelError, "HTTP 429"):
+            providers(asked, [])
+        self.assertEqual((spare.asked, providers.ready(asked)), ([], False))
+        # Запасной без ключа, адреса или модели — не запасной.
+        for missing in ("spare_url", "spare_key", "spare_model"):
+            self.assertIsNone(moderator.Providers.spare_of(settings(**dict(SPARE, **{missing: ""}))))
+
+    def test_spare_alone(self):
+        main, spare = Vendor(), Vendor(FINE)
+        providers = self.providers(main, spare)
+        asked = settings(key="", **SPARE)
+        self.assertEqual(providers(asked, []).model, "spare-big")
+        self.assertEqual((main.asked, providers.lineup(settings(key=""))), ([], []))
+
+    def test_service_checks_itself_whether_the_model_is_back(self):
+        main, spare = Vendor(limit(), limit(), FINE), Vendor()
+        providers = self.providers(main, spare)
+        asked = settings()
+        self.assertFalse(providers.take_probe(asked, NOON))             # все в строю — проверять нечего
+        with self.assertRaises(ModelError):
+            providers(asked, [])
+        self.assertFalse(providers.take_probe(asked, NOON + 10.0))       # отдых не кончился
+        later = NOON + moderator.REST_SEC["limit"] + 1.0
+        self.now = later
+        self.assertTrue(providers.take_probe(asked, later))
+        self.assertFalse(providers.take_probe(asked, later))             # проверка уже идёт
+        self.assertFalse(providers.probe(asked, ["проба"]))              # предел не вернулся
+        self.assertFalse(providers.ready(asked))
+        again = later + moderator.REST_SEC["limit"] + 1.0
+        self.now = again
+        self.assertTrue(providers.take_probe(asked, again))
+        self.assertTrue(providers.probe(asked, ["проба"]))
+        self.assertTrue(providers.ready(asked))
+        self.assertEqual([messages for _, messages in main.asked], [[], ["проба"], ["проба"]])
+
+    def test_measuring_the_spare_asks_it_directly(self):
+        seen = []
+
+        def fake(asked, messages):
+            seen.append((asked.base_url, asked.model, messages))
+            return Reply(text="{}", model=asked.model)
+
+        with unittest.mock.patch.object(moderator, "call_openai", fake):
+            self.assertEqual(moderator.ask_spare(moderator.line_settings(settings(**SPARE)), ["вопрос"]).model, "spare-fast")
+            with self.assertRaisesRegex(ModelError, "не задан"):
+                moderator.ask_spare(settings(), [])
+        self.assertEqual(seen, [("https://spare.example/v1", "spare-fast", ["вопрос"])])
+
+    def test_only_the_host_goes_to_the_journal(self):
+        self.assertEqual(moderator.host_of("https://api.spare.example/compatible-mode/v1?key=тайна"), "api.spare.example")
+
+
+class CensorProvidersTests(unittest.TestCase):
+    """Цензор и поставщики: отказал основной — отвечает запасной; не отвечает никто — цензор
+    молчит сразу, и мир закрывает свой текст (ChatWatch.text_closed)."""
+
+    def started(self, world, main, spare, **options):
+        self.now = NOON
+        providers = moderator.Providers(main=main, spare=spare, clock=lambda: self.now)
+        censor = moderator.LineCensor(settings(world.links, **options), LINE_POLICY, call=providers, clock=lambda: self.now)
+        world.put(line(1, "aaa111", "го строить маяк"), line(2, "bbb222", "давай"))
+        self.assertEqual(censor.scan(self.now), 0)
+        return censor
+
+    def lines(self, world):
+        return moderator.read_json(world.folder / "lines.json")
+
+    def say(self, world, censor, number, text, after):
+        self.now = NOON + after
+        world.put(line(number, "aaa111", text, stamp=self.now), seq=number)
+        return censor.scan(self.now)
+
+    def test_spare_answers_when_the_main_is_out_of_limit(self):
+        world = World(self)
+        main, spare = Vendor(limit()), Vendor(BAD)
+        censor = self.started(world, main, spare, **SPARE)
+        self.assertEqual(self.say(world, censor, 3, "уходи, с тобой никто не играет", 1.0), 1)
+        answer = self.lines(world)
+        self.assertEqual((answer["alive"], answer["verdicts"]), (NOON + 1.0, [{"n": 3, "v": "bad", "category": "bullying", "confidence": 0.9}]))
+        self.assertNotIn("why", answer)
+        self.assertEqual(world.journal()[-1]["model"], "spare-fast")     # в журнале — кто ответил
+
+    def test_limit_without_a_spare_silences_the_censor_at_once(self):
+        world = World(self)
+        main = Vendor(limit())
+        censor = self.started(world, main, Vendor())
+        self.assertEqual(self.lines(world)["alive"], NOON)
+        self.assertEqual(self.say(world, censor, 3, "привет", 1.0), 1)
+        # Одного отказа «предел исчерпан» хватает: три реплики подряд служба на него не тратит.
+        answer = self.lines(world)
+        self.assertEqual((answer["alive"], answer["hold"], answer["verdicts"]), (0, False, []))
+        self.assertIn("модель не отвечает: основной — HTTP 429", answer["why"])
+        self.assertNotIn("off", answer)          # включён и замолчал: мир закроет свой текст
+        # Пока поставщик отдыхает, детские реплики к модели не идут.
+        self.assertEqual(self.say(world, censor, 4, "а теперь?", 30.0), 0)
+        self.assertEqual(len(main.asked), 1)
+
+    def test_censor_comes_back_on_its_own_line_not_on_a_childs(self):
+        world = World(self)
+        main = Vendor(limit(), limit(), FINE, FINE)
+        censor = self.started(world, main, Vendor())
+        self.say(world, censor, 3, "привет", 1.0)
+        rest = moderator.REST_SEC["limit"]
+        # Отдых кончился: служба спрашивает сама. Предел ещё не вернулся — цензор молчит дальше.
+        self.assertEqual(self.say(world, censor, 4, "есть кто?", rest + 2.0), 0)
+        self.assertEqual((len(main.asked), self.lines(world)["alive"]), (2, 0))
+        self.assertIn(moderator.PROBE_LINE, main.asked[1][1][1]["content"])
+        self.assertNotIn("есть кто?", main.asked[1][1][1]["content"])
+        # Вторая проверка прошла: цензор снова жив — и реплика, сказанная после неё, судится.
+        self.assertEqual(self.say(world, censor, 5, "го копать", 2 * rest + 4.0), 1)
+        self.assertEqual(len(main.asked), 4)
+        self.assertIn(moderator.PROBE_LINE, main.asked[2][1][1]["content"])     # сначала — своя реплика службы
+        self.assertIn("го копать", main.asked[3][1][1]["content"])              # и только потом — детская
+        answer = self.lines(world)
+        self.assertEqual((answer["alive"], answer["verdicts"]), (NOON + 2 * rest + 4.0, [{"n": 5, "v": "ok"}]))
+        self.assertNotIn("why", answer)
+
+    def test_no_key_and_no_spare(self):
+        world = World(self)
+        censor = self.started(world, Vendor(), Vendor(), key="")
+        self.assertEqual(self.say(world, censor, 3, "привет", 1.0), 0)
+        # Без ключа цензор не включён: это не молчание — мир его не ждёт и свой текст не закрывает.
+        answer = self.lines(world)
+        self.assertEqual((answer["alive"], answer["why"], answer["off"]), (0, "ключа MINIMAX_API_KEY нет", True))
+
+    def test_spare_alone_judges(self):
+        world = World(self)
+        main, spare = Vendor(), Vendor(FINE)
+        censor = self.started(world, main, spare, key="", **SPARE)
+        self.assertEqual(self.say(world, censor, 3, "привет", 1.0), 1)
+        self.assertEqual((main.asked, self.lines(world)["verdicts"]), ([], [{"n": 3, "v": "ok"}]))
+
+    def test_lines_switched_off_on_purpose_are_told_to_the_worlds(self):
+        world = World(self)
+        self.started(world, Vendor(), Vendor())
+        self.assertEqual(self.lines(world)["alive"], NOON)
+        # Службу перезапустили с --lines off: мир не должен ждать цензора, которого выключили.
+        self.assertEqual(moderator.mark_lines_off(world.links), 1)
+        self.assertEqual(self.lines(world), {"version": 1, "alive": 0, "hold": False, "verdicts": [], "off": True})
+        self.assertEqual(moderator.mark_lines_off(world.links), 0)       # сказано один раз
+        # Мир, где быстрого прохода не было, файла не получает.
+        fresh = World(self, "yard")
+        fresh.put(line(1, "aaa111", "привет"))
+        self.assertEqual(moderator.mark_lines_off(fresh.links), 0)
+        self.assertFalse((fresh.folder / "lines.json").exists())
+
+    def test_talk_moderator_falls_back_too(self):
+        world = World(self)
+        world.put(line(1, "aaa111", "ты в каком городе живёшь?"))
+        main, spare = Vendor(limit()), Vendor({"violations": [violation("И1", "personal", 0.9)]})
+        providers = moderator.Providers(main=main, spare=spare, clock=lambda: NOON)
+        self.assertTrue(moderator.handle_world(world.folder, settings(world.links, **SPARE), POLICY, call=providers, now=NOON))
+        self.assertEqual(world.verdict()["verdicts"][0]["category"], "personal")
+        self.assertEqual(world.journal()[-1]["model"], "spare-big")
+        # Основного ключа нет вовсе — модератор разговора идёт к запасному.
+        other = World(self, "yard")
+        other.put(line(1, "aaa111", "го строить"))
+        spare.replies.append(CLEAN)
+        self.assertTrue(moderator.handle_world(other.folder, settings(other.links, key="", **SPARE), POLICY, call=providers, now=NOON))
+
+
 class WorldSideTests(unittest.TestCase):
     """Мир (scripts/net/chat_watch.gd) и служба говорят одними словами."""
 
@@ -1108,6 +1379,12 @@ class WorldSideTests(unittest.TestCase):
         rules = (Path(moderator.__file__).resolve().parents[2] / "scripts" / "core" / "chat_rules.gd").read_text(encoding="utf-8")
         listed = re.search(r'const REPORT_KEYS: PackedStringArray = \[(.*?)\]', rules).group(1)
         self.assertEqual(set(re.findall(r'"([a-z]+)"', listed)), set(moderator.REPORT_REASONS))
+
+    def test_world_reads_what_the_censor_says_about_itself(self):
+        source = (Path(moderator.__file__).resolve().parents[2] / "scripts" / "net" / "chat_watch.gd").read_text(encoding="utf-8")
+        # «why» — почему цензор молчит, «off» — быстрый проход выключен нарочно (LineCensor.write, mark_lines_off).
+        for key in ('v.get("why"', 'v.get("off"'):
+            self.assertIn(key, source)
 
     def test_steps_match(self):
         self.assertEqual(self.keys_of("STEP_NAMES"), set(moderator.STEPS))
@@ -1132,6 +1409,37 @@ class SettingsTests(unittest.TestCase):
         got, _ = moderator.settings_from(["--links", "/srv/links", "--lines", "off", "--line-per-hour", "50"],
                                          env={"MODERATOR_LINE_MODEL": "MiniMax-M4"})
         self.assertEqual((got.lines, got.line_model, got.line_per_hour), (False, "MiniMax-M4", 50))
+
+    def test_spare_provider_comes_from_the_environment(self):
+        env = {"MINIMAX_API_KEY": "ключ", "MODERATOR_SPARE_URL": " https://spare.example/v1 ", "MODERATOR_SPARE_KEY": " запасной ",
+               "MODERATOR_SPARE_MODEL": "spare-big", "MODERATOR_SPARE_LINE_MODEL": "spare-fast",
+               "MODERATOR_SPARE_EXTRA": '{"enable_thinking": false, "max_tokens": null}'}
+        got, _ = moderator.settings_from(["--links", "/srv/links"], env=env)
+        spare = moderator.Providers.spare_of(got)
+        self.assertEqual((spare.base_url, spare.key, spare.model, spare.extra),
+                         ("https://spare.example/v1", "запасной", "spare-big", {"enable_thinking": False, "max_tokens": None}))
+        self.assertEqual(moderator.Providers.spare_of(moderator.line_settings(got)).model, "spare-fast")
+        # Без переменных запасного нет.
+        got, _ = moderator.settings_from(["--links", "/srv/links"], env={"MINIMAX_API_KEY": "ключ"})
+        self.assertIsNone(moderator.Providers.spare_of(got))
+
+    def test_ask_picks_one_provider(self):
+        env = {"MINIMAX_API_KEY": "ключ", "MODERATOR_SPARE_URL": "https://spare.example/v1", "MODERATOR_SPARE_KEY": "запасной",
+               "MODERATOR_SPARE_MODEL": "spare-big"}
+        only_spare, _ = moderator.settings_from(["--links", "/srv/links", "--ask", "spare"], env=env)
+        self.assertEqual((only_spare.key, moderator.Providers.spare_of(only_spare).model), ("", "spare-big"))
+        only_main, _ = moderator.settings_from(["--links", "/srv/links", "--ask", "main"], env=env)
+        self.assertEqual((only_main.key, moderator.Providers.spare_of(only_main)), ("ключ", None))
+
+    def test_spare_extra_must_be_a_json_object(self):
+        for bad in ("не json", "[1, 2]"):
+            with self.assertRaises(SystemExit), unittest.mock.patch("sys.stderr"):
+                moderator.settings_from(["--links", "/srv/links"], env={"MODERATOR_SPARE_EXTRA": bad})
+
+    def test_measuring_the_spare_needs_its_settings(self):
+        with unittest.mock.patch.dict("os.environ", {"MINIMAX_API_KEY": "ключ"}, clear=False):
+            self.assertEqual(moderator.main(["--eval-lines", str(KIT / "moderation_cases.jsonl"), "--ask", "spare",
+                                             "--spare-url", "", "--spare-model", ""]), 2)
 
 
 if __name__ == "__main__":

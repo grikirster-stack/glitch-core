@@ -209,6 +209,8 @@ var _t: float = 0.0
 var _fx: Array = []
 var _bloom: bool = false
 var _talk_i: int = 0
+## Какой листок доски ратуши читали последним (−1 — ещё не читали): первым идёт поручение города.
+var _board_i: int = -1
 
 
 func _ready() -> void:
@@ -657,9 +659,24 @@ func hint_at(gpos: Vector2) -> String:
 		if not deal.is_empty():
 			return Tr.f("[E] — купить: {what} за {price}", {"what": CityShop.ware_text(int(deal[0]), int(deal[1])),
 					"price": CityShop.price_text(int(deal[2]))})
+		# Ратуша: на доске — поручение города, у стола с печатью его сдают (CityBoard).
+		var errand: String = errand_hint(String(it["kind"]))
+		if errand != "":
+			return errand
 		return "[E] — %s" % Tr.s(String(ACTIONS.get(String(it["kind"]), "посмотреть")))
 	if ladder_c >= 0 and ladder_at(gpos, Vector2(12.0, 22.0)):
 		return "W / S — лезть по лесенке"
+	return ""
+
+
+## Подсказка у доски и стола ратуши, пока в городе есть поручения ("" — обычная подпись вещи).
+static func errand_hint(kind: String) -> String:
+	if not CityBoard.active():
+		return ""
+	if kind == "board":
+		return Tr.s("[E] — почитать, что просит город")
+	if kind == "desk" and not CityBoard.done_today():
+		return Tr.f("[E] — сдать поручение города: {ask}", {"ask": CityBoard.ask_text()})
 	return ""
 
 
@@ -791,11 +808,21 @@ func interact(it: Dictionary, p) -> String:
 					{"n": Balance.FLOUR_WHEAT})
 		"desk":
 			_fx.append(["stamp", at + Vector2(-9.0, -15.0), 1.2])
+			# Поручение города (CityBoard): сдают здесь; что вышло — говорит герой.
+			if CityBoard.active() and p != null:
+				p.city_errand()
+				return ""
 			return Tr.s("Шлёп! На листке — печать ратуши: кошачья лапка.")
 		"board":
 			_fx.append(["page", at + Vector2(0.0, -30.0), 1.2])
-			_talk_i = (_talk_i + 1) % HALL_NOTES.size()
-			return Tr.s(String(HALL_NOTES[_talk_i]))
+			# Первым листком — поручение города, дальше объявления по кругу, потом снова оно.
+			var pages: int = HALL_NOTES.size() + (1 if CityBoard.active() else 0)
+			_board_i = (_board_i + 1) % pages
+			if CityBoard.active():
+				if _board_i == 0:
+					return CityBoard.board_line()
+				return Tr.s(String(HALL_NOTES[_board_i - 1]))
+			return Tr.s(String(HALL_NOTES[_board_i]))
 		"flagpole":
 			_fx.append(["flag", at, 2.0])
 			return Tr.s("Флаг Города котиков: золотая рыбка на синем. Мяу-ура!")
@@ -858,6 +885,7 @@ func _draw() -> void:
 	cv = PixelCanvas.live(self)
 	_draw_live()
 	_draw_wares()
+	_draw_errand()
 
 
 ## Товар дня лавок (CityShop): над прилавком висит ценник — значок товара, сколько штук и
@@ -891,6 +919,43 @@ func _draw_wares() -> void:
 		draw_rect(Rect2(lx + lw + 3.0, ly, 2.0, 5.0), fish)
 		draw_rect(Rect2(lx + lw + 6.0, ly, 1.0, 5.0), fish.darkened(0.2))
 		draw_rect(Rect2(lx + lw + 3.0, ly + 2.0, 1.0, 1.0), OUT)
+
+
+## Поручение города (CityBoard): на доске ратуши — листок «что принести», над столом с
+## печатью — «что дадут» в золотой рамке. Выполнено — на листке доски печать-лапка, над столом
+## пусто. Рисуется каждый кадр: со сменой поручение другое.
+func _draw_errand() -> void:
+	if house.trade() != "hall" or not CityBoard.active():
+		return
+	var done: bool = CityBoard.done_today()
+	var ord: Dictionary = CityBoard.order()
+	for it in items:
+		var kind: String = String(it["kind"])
+		if (kind != "board" and kind != "desk") or (kind == "desk" and done):
+			continue
+		var cx: float = roundf((float(it["c"]) + float(it["w"]) * 0.5) * C)
+		var card: Rect2 = Rect2(cx - 10.0, floor_y(int(it["f"])) - (47.0 if kind == "board" else 52.0), 20.0, 19.0)
+		draw_rect(card.grow(1.0), OUT if kind == "board" else Color("#C8962A"))
+		draw_rect(card, Color("#FFFCF6"))
+		if kind == "board":
+			draw_rect(Rect2(cx - 1.0, card.position.y - 1.0, 2.0, 2.0), Color("#D81E50"))   # кнопка
+		if done:
+			# Печать ратуши — кошачья лапка: подушечка и три пальчика.
+			var ink: Color = Color("#C8283A")
+			draw_rect(Rect2(cx - 4.0, card.position.y + 9.0, 8.0, 5.0), ink)
+			draw_rect(Rect2(cx - 3.0, card.position.y + 14.0, 6.0, 1.0), ink)
+			for dx in [-6.0, -1.0, 4.0]:
+				draw_rect(Rect2(cx + float(dx), card.position.y + 4.0, 2.0, 3.0), ink)
+			continue
+		var pair: Array = ord["ask"] if kind == "board" else ord["give"]
+		var tex: Texture2D = DB.item_texture(int(pair[0]))
+		if tex != null:
+			draw_texture_rect(tex, Rect2(card.position + Vector2(2.0, 1.0), Vector2(16.0, 16.0)), false)
+		if int(pair[1]) > 1:
+			var many: String = "×%d" % int(pair[1])
+			var mw: float = PixelCanvas.glyphs_width(many)
+			draw_rect(Rect2(card.end.x - mw - 2.0, card.position.y + 11.0, mw + 2.0, 7.0), Color("#FFFCF6"))
+			PixelCanvas.draw_glyphs(self, Vector2(card.end.x - mw - 1.0, card.position.y + 12.0), many, OUT)
 
 
 func _bake() -> void:

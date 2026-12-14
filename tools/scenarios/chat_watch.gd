@@ -15,6 +15,9 @@ extends ScenarioBase
 ##    говорит «я жива». Жива и мир ей верит — чат придерживает реплики, окно пишется сразу,
 ##    ответы читаются часто; молчит дольше пятнадцати секунд или просит не ждать — не
 ##    придерживает. Ответ не по схеме мир не берёт, один и тот же дважды — тоже;
+##  * цензор замолчал (§ 3.12): мир, где служба работала, свой текст закрывает до её возвращения —
+##    говорят готовыми фразами; мир без службы, режим «советует» и нарочно выключенный быстрый
+##    проход текст не закрывают;
 ##  * жалоба (§ 3.7): ложится в окно разговора (метки, причина, номер реплики — без слов) и в
 ##    файл жалоб со словами реплики; окно с жалобой пишется сразу; жалоб в окне не больше
 ##    восьми и не старше двадцати минут; причины, которой нет, мир не берёт;
@@ -320,6 +323,8 @@ func _censor(watch: ChatWatch) -> void:
 	watch.mode = ChatWatch.Mode.ACT
 	ok("службы не слышно — цензора нет: реплики не ждут и не придерживаются", watch.poll_lines() == 0
 			and not watch.censor_on() and not ChatWatch.acting() and is_zero_approx(ChatWatch.wait_sec()))
+	ok("службы здесь не было никогда — свой текст открыт: защищает фильтр слов", not watch.censor_known
+			and not ChatWatch.text_closed())
 	var quiet: int = ChatWatch.heard(UID_BORIS, 3, true, "без цензора")
 	ok("реплика без цензора ложится в окно, но ответа про неё никто не ждёт", quiet == watch.serial and watch.line_wait.is_empty())
 	# Служба подала голос.
@@ -327,6 +332,7 @@ func _censor(watch: ChatWatch) -> void:
 	watch.poll_lines()
 	ok("служба жива и просит придерживать — чат ждёт её три секунды", watch.censor_on() and ChatWatch.acting()
 			and is_equal_approx(ChatWatch.wait_sec(), ChatHold.HOLD_SEC))
+	ok("служба жива — свой текст открыт", watch.censor_known and not ChatWatch.text_closed())
 	watch.mode = ChatWatch.Mode.ADVISE
 	ok("в режиме «советует» реплики не придерживаются и не правятся", not ChatWatch.acting() and is_zero_approx(ChatWatch.wait_sec()))
 	watch.mode = ChatWatch.Mode.ACT
@@ -337,9 +343,29 @@ func _censor(watch: ChatWatch) -> void:
 	_put("lines.json", {"version": 1, "alive": unix - ChatWatch.ALIVE_SEC - 1.0, "hold": true, "verdicts": []})
 	watch.poll_lines()
 	ok("служба молчит дольше %.0f с — цензора нет" % ChatWatch.ALIVE_SEC, not watch.censor_on() and not ChatWatch.acting())
+	# Цензор здесь работал и замолчал: свой текст закрыт, пока он не вернётся (ADR-014, § 3.12).
+	ok("служба работала и замолчала — свой текст закрыт: говорят готовыми фразами", ChatWatch.text_closed())
+	watch.mode = ChatWatch.Mode.ADVISE
+	ok("в режиме «советует» молчание цензора текст не закрывает", not ChatWatch.text_closed())
+	watch.mode = ChatWatch.Mode.ACT
+	_put("lines.json", {"version": 1, "alive": 0, "hold": false, "verdicts": [], "why": "предел в час (900)"})
+	watch.poll_lines()
+	ok("служба сказала «меня нет» и почему (предел, модель не отвечает) — закрыт; причина — для журнала сервера",
+			ChatWatch.text_closed() and watch.censor_why == "предел в час (900)", watch.censor_why)
+	_put("lines.json", {"version": 1, "alive": 0, "hold": false, "verdicts": [], "off": true})
+	watch.poll_lines()
+	ok("быстрый проход выключен нарочно (служба с --lines off) — цензора не ждут, текст открыт",
+			not watch.censor_known and not ChatWatch.text_closed())
+	_put("lines.json", {"version": 1, "alive": unix - ChatWatch.ALIVE_SEC - 1.0, "hold": true, "verdicts": []})
+	watch.poll_lines()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_file("lines.json")))
+	var closed_before: bool = ChatWatch.text_closed()
+	watch.poll_lines()
+	ok("файл службы убрали вместе с ней — цензора не ждут, текст открыт", closed_before and not watch.censor_known
+			and not ChatWatch.text_closed())
 	_put("lines.json", {"version": 1, "alive": "вчера", "hold": true, "verdicts": []})
 	watch.poll_lines()
-	ok("кривое «я жива» — цензора нет", not watch.censor_on())
+	ok("кривое «я жива» — цензора нет, и текст закрыт", not watch.censor_on() and ChatWatch.text_closed())
 	# Реплика ждёт ответа: окно пишется сразу, ответы читаются часто.
 	_put("lines.json", {"version": 1, "alive": unix, "hold": true, "verdicts": []})
 	watch.poll_lines()
