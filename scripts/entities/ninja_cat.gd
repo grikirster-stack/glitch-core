@@ -73,6 +73,7 @@ static func create(at: Vector2, seed: int) -> NinjaCat:
 	n.position = at
 	n.rng.seed = seed
 	n.clan = BiomeStyle.ninja(World.biome)
+	n.ledge_walker = bool(n.clan.get("roofs", false))
 	var parts: PackedInt32Array = PackedInt32Array(LOOK_PARTS)
 	parts[Profile.Look.COLOR] = int(n.clan.get("coat", LOOK_PARTS[0]))
 	n.look = Profile.Look.pack(parts)
@@ -147,9 +148,14 @@ func _physics_process(delta: float) -> void:
 				state = St.WINDUP
 				_t = 0.0
 				_sound("turret_zap", -12.0, 2.4)
-			if on_ground and to.y < -40.0 and rng.randf() < delta * 2.0:
+			if ledge_walker and state == St.RUN:
+				want = _roof_chase(to, want)
+			# Герой выше — ниндзя подпрыгивает. Клан Крыш прыгает сам — под уступом (_roof_chase).
+			if not ledge_walker and on_ground and to.y < -40.0 and rng.randf() < delta * 2.0:
 				vel.y = -Balance.NINJA_JUMP
 				on_ground = false
+	else:
+		ledge_want = 0
 	_walk(delta, want, -Balance.NINJA_JUMP)
 	_update_flags()
 	queue_redraw()
@@ -169,6 +175,38 @@ func _update_flags() -> void:
 		flags |= F_CRACKED
 	if _smoke_pulse > 0.0:
 		flags |= F_SMOKE
+
+
+## Герой на столько px выше или ниже — ниндзя клана Крыш лезет за ним или спрыгивает.
+const ROOF_NEAR: float = 30.0
+## Над ниндзя нет уступа ближе стольких px — лезть здесь не по чему: идёт к герою.
+const ROOF_REACH: float = 62.0
+## Под уступом ниндзя прыгает на него в среднем столько раз в секунду.
+const ROOF_HOPS: float = 3.0
+
+
+## Клан Крыш (ADR-026, § 9): герой выше — ниндзя лезет с уступа на уступ (прыжок ловит любой
+## уступ), ниже — спрыгивает сквозь свой. to — от ниндзя к герою, want — куда он шёл бы по
+## земле. Возвращает, куда идти: если над головой уступов нет, а герой выше, — под него.
+func _roof_chase(to: Vector2, want: float) -> float:
+	if not on_ground:
+		# В полёте решение не меняется: прыгнул на уступ — из-под него не уходит и цепляется за
+		# него, даже когда в прыжке поравнялся с героем.
+		return 0.0 if ledge_want > 0 else want
+	ledge_want = 1 if to.y < -ROOF_NEAR else (-1 if to.y > ROOF_NEAR else 0)
+	if ledge_want < 0:
+		_ledge_drop()
+		return want
+	if ledge_want == 0:
+		return want
+	var feet: float = global_position.y + size.y * 0.5
+	if World.ledge_above(feet, global_position.x - size.x * 0.5, global_position.x + size.x * 0.5, ROOF_REACH):
+		# Над головой уступ: стоим под ним и прыгаем, пока не запрыгнули.
+		if rng.randf() < get_physics_process_delta_time() * ROOF_HOPS:
+			vel.y = -Balance.NINJA_JUMP
+			on_ground = false
+		return 0.0
+	return signf(to.x) * Balance.NINJA_SPEED if absf(to.x) > 12.0 else want
 
 
 ## Чары треснули: первый удар прошёл, осталась одна искорка (у марионетки — флаг хоста).
@@ -268,6 +306,7 @@ func _tell_cracked(by: Node2D) -> void:
 func _free_cat(by: Node2D) -> void:
 	alive = false
 	state = St.FREED
+	ledge_want = 0
 	_freed_t = 0.0
 	remove_from_group("ninja")
 	CatMob.puff(global_position)

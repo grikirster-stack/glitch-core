@@ -41,12 +41,14 @@ const OUTFITS: Dictionary = {
 ## Клан котиков-ниндзя: окрас (Avatar.CAT_COATS), повязка, звёздочка, одёжка.
 ##   star — "star" стальная, "snowflake" снежинка, "spore" спора, "rock" камешек,
 ##          "fire" огонёк, "sand" песчаная (Shuriken рисует).
+##   roofs — клан знает уступы домов: стоит на карнизах и скатах и лезет за героем на крышу
+##          (CatMob.ledge_walker, ADR-026, § 9). Это клан Крыш Города котиков.
 const NINJA: Dictionary = {
 	"meadow": {"clan": "Тени", "coat": 3, "band": Color("#D8283A"), "star": "star"},
 	"snow": {"clan": "Метели", "coat": 5, "band": Color("#4A90E8"), "star": "snowflake",
 		"outfit": {"paws": "mittens"}},
 	"mushroom": {"clan": "Спор", "coat": 9, "band": Color("#5CC870"), "star": "spore"},
-	"city": {"clan": "Крыш", "coat": 11, "band": Color("#E0C040"), "star": "star"},
+	"city": {"clan": "Крыш", "coat": 11, "band": Color("#E0C040"), "star": "star", "roofs": true},
 	"mountains": {"clan": "Скал", "coat": 4, "band": Color("#6E9A3A"), "star": "rock"},
 	"hell": {"clan": "Пепла", "coat": 3, "band": Color("#FF8A2A"), "star": "fire",
 		"outfit": {"face": "respirator"}},
