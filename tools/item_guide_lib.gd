@@ -257,9 +257,8 @@ static func problems() -> Array:
 			out.append("%s: описание %d знаков (не длиннее %d)" % [name, about.length(), ItemNotes.ABOUT_MAX])
 		elif about.ends_with("."):
 			out.append("%s: описание с точкой в конце" % name)
-		for word in ["ЛКМ", "ПКМ", "клик", "мыш"]:
-			if about.contains(word):
-				out.append("%s: в описании «%s» — на телефоне этого нет" % [name, word])
+		for word in phone_strangers(about):
+			out.append("%s: в описании «%s» — на телефоне этого нет" % [name, word])
 		if ItemNotes.source(id).length() > ItemNotes.SOURCE_MAX:
 			out.append("%s: «где взять» длиннее %d знаков" % [name, ItemNotes.SOURCE_MAX])
 		if sources(id).is_empty():
@@ -272,6 +271,24 @@ static func problems() -> Array:
 			out.append("%s: описание у снятого или несуществующего предмета" % DB.item_name(int(id)))
 	out.append_array(howto_problems())
 	out.append_array(craft_problems())
+	return out
+
+
+## Слова, которых на телефоне нет: кнопки мыши и сама мышь — «мышь», «мышью», «кнопка мыши».
+## Мышка-зверёк из мышиного зелья (ADR-029) — «мышка», «мышкой», «мышиное» — не в счёт.
+static func phone_strangers(text: String) -> Array:
+	var out: Array = []
+	for word in ["ЛКМ", "ПКМ", "клик"]:
+		if text.contains(word):
+			out.append(word)
+	var lower: String = text.to_lower()
+	var at: int = lower.find("мыш")
+	while at >= 0:
+		var tail: String = lower.substr(at + 3, 2)
+		if not tail.begins_with("к") and not tail.begins_with("ин"):
+			out.append("мышь")
+			break
+		at = lower.find("мыш", at + 3)
 	return out
 
 
@@ -307,7 +324,6 @@ static func howto_problems() -> Array:
 				out.append("%s: шаг с точкой в конце: %s" % [name, step])
 			if step.contains("{") or step.contains("}"):
 				out.append("%s: в шаге осталась подстановка без числа: %s" % [name, step])
-			for word in ["ЛКМ", "ПКМ", "клик", "мыш"]:
-				if step.contains(word):
-					out.append("%s: в шаге «%s» — на телефоне этого нет" % [name, word])
+			for word in phone_strangers(step):
+				out.append("%s: в шаге «%s» — на телефоне этого нет" % [name, word])
 	return out

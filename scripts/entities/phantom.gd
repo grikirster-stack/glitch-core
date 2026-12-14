@@ -308,7 +308,9 @@ func _physics_process(delta: float) -> void:
 	# Герой в гостях (домик Мурграда, каюта котолёта): он на своей карте, на улице его нет
 	# (#949). Тень его не видит и не слышит — решает, будто он далеко, — и воздух у домика
 	# не бьёт: раньше она стояла «на герое», удар не проходил, а звук удара шёл каждый кадр.
-	var hidden: bool = player.has_method("indoors") and player.indoors()
+	# Мышку (мышиное зелье, ADR-029) тень тоже не замечает: она ищет котиков.
+	var hidden: bool = (player.has_method("indoors") and player.indoors()) \
+			or (player.has_method("unseen") and player.unseen())
 	# Директор (#268): сквозь свет, пока героя не видно. Кристалл в соседней
 	# клетке закрывает луч — _has_los врёт, и эхо стоит в свете у героя.
 	# Свет самой клетки героя при дистанции удара — та же видимость.
@@ -1968,7 +1970,7 @@ func _net_pick_target(dt: float) -> void:
 		_net_seek_t = 0.0
 	_net_seek_t -= dt
 	var cur: Player = player as Player if is_instance_valid(player) else null
-	if _net_seek_t > 0.0 and cur != null and cur.net_targetable():
+	if _net_seek_t > 0.0 and cur != null and cur.net_targetable() and not cur.unseen():
 		return
 	_net_seek_t = SEEK_INTERVAL
 	if kind == "doppel" and _net_doppel_pick():   # MP-J: жертва — самый отбившийся
@@ -1988,7 +1990,8 @@ func _net_pick_target(dt: float) -> void:
 		if d < alive_d:
 			alive_d = d
 			alive_best = hero
-		if d < best_d and hero.net_targetable():
+		# Мышку (ADR-029) тень не замечает: пока рядом есть котик, охотится на него.
+		if d < best_d and hero.net_targetable() and not hero.unseen():
 			best_d = d
 			best = hero
 	if best == null:
@@ -2133,7 +2136,7 @@ func _net_doppel_pick() -> bool:
 	var best: float = -1.0
 	var cur_iso: float = -1.0
 	for h in alive:
-		if not h.net_targetable():
+		if not h.net_targetable() or h.unseen():   # мышку (ADR-029) двойник не выбирает
 			continue
 		var iso: float = INF
 		for o in alive:

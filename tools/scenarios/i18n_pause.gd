@@ -281,7 +281,7 @@ func _phone() -> void:
 		var room: float = float(tc.btn_radius.get(String(b["id"]), TouchControls.BTN_R)) * TouchControls.CAP_CHORD
 		if _has_cyrillic(cap) or font.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, floor_size).x > room:
 			bad.append("«%s» — %.0f px из %.0f" % [cap, font.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, floor_size).x, room])
-	for word in ["бросить", "строить", "держи", "лететь"]:
+	for word in ["бросить", "строить", "держи", "лететь", "выпить"]:
 		caps[word] = tc.tr(word)
 		if _has_cyrillic(tc.tr(word)):
 			bad.append("«%s»" % tc.tr(word))

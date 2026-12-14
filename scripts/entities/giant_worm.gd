@@ -352,6 +352,8 @@ func _hear() -> Node2D:
 			continue
 		if h.has_method("net_targetable") and not h.net_targetable():
 			continue
+		if h.has_method("unseen") and h.unseen():   # мышку (ADR-029) червь не слышит
+			continue
 		var d: float = (h as Node2D).global_position.distance_to(global_position)
 		var loud: bool = float(h.get("noise")) >= Balance.WORM_HEAR_NOISE
 		if (d < Balance.WORM_HEAR_NEAR or (loud and d < Balance.WORM_HEAR_FAR)) and d < best_d:
