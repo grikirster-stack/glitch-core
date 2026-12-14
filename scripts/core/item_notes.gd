@@ -422,6 +422,13 @@ const HOWTO: Dictionary = {
 		"Успел, пока полоска зелёная, — рыбки и сердечко. Сердечки копятся в звёзды хозяйства",
 		"Отошёл на {stall_at} клеток (с работниками — на {stall_self}) — приходят только за тем, что в сундуке",
 	],
+	# --- Ведро воды: пруд, рыбка — и лава (ADR-001, § 4.11)
+	IDs.I.BUCKET_WATER: [
+		"Вылей в яму — будет пруд: {pond_cells} клеток воды хватит, чтобы в нём жила рыба",   # i18n: таблица
+		"В лапах у удочки: пойманная рыбка попадёт в ведро — выпусти её в свой пруд",   # i18n: таблица
+		"Вылей на лаву — «пш-ш»: лава застынет камнем, а вода уйдёт паром",   # i18n: таблица
+		"Клеток камня с одного ведра: {quench_cells}. В Адском краю воды нет — неси её с собой",   # i18n: таблица
+	],
 	# --- Резина
 	IDs.I.RUBBER: [
 		"Упал на резину — подбросит. Держи прыжок — с каждым разом выше; вниз (S, джойстик) — сесть",
@@ -564,6 +571,8 @@ static func howto_nums() -> Dictionary:
 		"stall_at": Balance.STALL_AT_CELLS,
 		"stall_self": Balance.STALL_SELF_CELLS,
 		"mail_fuel": Balance.MAIL_FUEL,
+		"pond_cells": Balance.POND_MIN_CELLS,
+		"quench_cells": World.FLUID_MAX / Balance.LAVA_QUENCH_WATER,
 		"rubber_h1": rubber_height(1),
 		"rubber_h2": rubber_height(2),
 		"rubber_h3": rubber_height(3),

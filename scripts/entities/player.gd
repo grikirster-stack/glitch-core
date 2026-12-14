@@ -3975,6 +3975,11 @@ func _use_bucket(cell: Vector2i, id: int) -> void:
 		_notify(DENY_FAR, Color(1.0, 0.6, 0.5))
 		return
 	if id == IDs.I.BUCKET:
+		if World.get_tile_v(cell) == IDs.T.LAVA:
+			# Лаву попробуют зачерпнуть — заодно скажем, что с ней делает вода (#1035).
+			_notify(Tr.s("Лаву ведром не зачерпнуть: горячо! Её остужает вода — вылей на лаву полное ведро."),
+					Color(1.0, 0.75, 0.55), IDs.I.BUCKET)
+			return
 		if World.get_tile_v(cell) != IDs.T.WATER:
 			_notify("Ведром черпают воду: наведи на воду.", Color(1.0, 0.75, 0.55), IDs.I.BUCKET)
 			return
@@ -3993,9 +3998,17 @@ func _use_bucket(cell: Vector2i, id: int) -> void:
 		if target.x < 0:
 			_notify("Сюда воду не вылить: клетка занята.", Color(1.0, 0.6, 0.5))
 			return
+		# Лава отвечает на воду сразу, поэтому смотрим, куда льём, до того как вылили.
+		var onto_lava: bool = _pour_hits_lava(target)
 		World.pour_fluid(target, World.FLUID_MAX)
 		_swap_bucket(IDs.I.BUCKET)
 		_sfx_here("place", -10.0, 0.7)
+		# Первый раз на лаву: что случилось и почему воды больше нет (#1035).
+		if onto_lava and not has_meta("quench_taught"):
+			set_meta("quench_taught", true)
+			var n: int = World.FLUID_MAX / Balance.LAVA_QUENCH_WATER
+			_notify(Tr.f("Пш-ш! Вода остужает лаву в камень и уходит паром: ведра хватает на {n} {cells}.",
+					{"n": n, "cells": Tr.n(n, ["клетку", "клетки", "клеток"])}), Color(0.75, 0.95, 1.0), IDs.I.BUCKET_WATER)
 		return
 	# Ведро с рыбкой: в пруд — малёк, мимо пруда — рыбка в кошелёк.
 	var wc: Vector2i = _water_near(cell)
@@ -4030,11 +4043,21 @@ func _swap_bucket(to: int) -> void:
 		ItemEntity.drop(to, left, global_position)
 
 
+## Навёл ведром в глубину лавы — вода льётся на её верх, если он не выше стольких клеток.
+const POUR_LAVA_UP: int = 8
+
+
 ## Куда выльется вода: сама клетка, если в ней есть место, иначе первая свободная над ней
-## (над полным прудом — клетка воздуха). (−1, −1) — некуда.
+## (над полным прудом — клетка воздуха). Навёл на лаву — вода льётся на неё сверху: первая
+## свободная клетка над лавой (#1035). (−1, −1) — некуда.
 func _pour_cell(cell: Vector2i) -> Vector2i:
+	var from: Vector2i = cell
+	for k in POUR_LAVA_UP:
+		if World.get_tile_v(from) != IDs.T.LAVA:
+			break
+		from.y -= 1
 	for k in 4:
-		var c: Vector2i = cell + Vector2i(0, -k)
+		var c: Vector2i = from + Vector2i(0, -k)
 		if not World.in_bounds(c.x, c.y) or World.machines.has(c):
 			break
 		var t: int = World.get_tile_v(c)
@@ -4043,6 +4066,19 @@ func _pour_cell(cell: Vector2i) -> Vector2i:
 		if World.fluid_level(c) < World.FLUID_MAX:
 			return c
 	return Vector2i(-1, -1)
+
+
+## Вода, вылитая в клетку c, попадёт на лаву: падает до опоры, и лава — под ней или сбоку.
+func _pour_hits_lava(c: Vector2i) -> bool:
+	var at: Vector2i = c
+	for k in 12:
+		var below: int = World.get_tile(at.x, at.y + 1)
+		if below == IDs.T.LAVA:
+			return true
+		if below != IDs.T.AIR and below != IDs.T.WATER:
+			break
+		at.y += 1
+	return World.get_tile(at.x - 1, at.y) == IDs.T.LAVA or World.get_tile(at.x + 1, at.y) == IDs.T.LAVA
 
 
 ## Вода в клетке или вплотную к ней (под ней и по бокам): в какой водоём выпускают рыбку.

@@ -2503,6 +2503,7 @@ func pour_fluid(c: Vector2i, amount: int) -> int:
 			_fluid_mark_cell(c.x + d.x, c.y + d.y)
 	if amount - add > 0:
 		_displace_fluid(c.x, c.y, amount - add)
+	_quench_poured(c)   # вылили на лаву — она отвечает сразу (#1035)
 	return amount
 
 
@@ -2850,6 +2851,76 @@ func lava_level(c: Vector2i) -> int:
 	return int(lava[c.y * W + c.x])
 
 
+## Сколько порций воды ушло паром, остужая лаву (сценарии).
+var water_boiled: int = 0
+## Дальше стольких клеток лавы от места встречи вода не достаёт.
+const QUENCH_SCAN: int = 48
+
+
+## Вода в клетке wc встретила лаву в клетке lc (#1035; ADR-001, § 4.11): лава застывает
+## камнем — по клетке на каждые Balance.LAVA_QUENCH_WATER порций воды, — а эта вода уходит
+## паром. Вода растекается по лаве: сначала застывает ряд клетки lc (ближние раньше), потом
+## то, что ниже. Лавы меньше, чем хватило бы воды, — лишняя вода остаётся; меньше видимого
+## слоя не остаётся — последние капли испаряются тоже. Прежде вода оставалась целой, и одним
+## ведром мостили лавовое море любой ширины. Считает хост.
+func _quench(lc: Vector2i, wc: Vector2i) -> void:
+	var can: int = 1
+	var have: int = 0
+	var wi: int = wc.y * W + wc.x
+	if fluid.size() == W * H and in_bounds(wc.x, wc.y):
+		have = int(fluid[wi])
+		can = maxi(1, have / maxi(1, Balance.LAVA_QUENCH_WATER))
+	# Лава, связная с клеткой встречи: обход в ширину, не дальше QUENCH_SCAN клеток.
+	var found: Array[Vector2i] = [lc]
+	var seen: Dictionary = {lc: true}
+	var head: int = 0
+	while head < found.size() and found.size() < QUENCH_SCAN:
+		var at: Vector2i = found[head]
+		head += 1
+		for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = at + d
+			if seen.has(n) or get_tile(n.x, n.y) != IDs.T.LAVA:
+				continue
+			seen[n] = true
+			found.append(n)
+	found.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var ay: int = absi(a.y - lc.y)
+		var by: int = absi(b.y - lc.y)
+		if ay != by:
+			return ay < by
+		var ax: int = absi(a.x - lc.x)
+		var bx: int = absi(b.x - lc.x)
+		if ax != bx:
+			return ax < bx
+		return a.x < b.x)
+	var cells: int = mini(can, found.size())
+	if have > 0:
+		var used: int = mini(have, cells * Balance.LAVA_QUENCH_WATER)
+		if have - used < FLUID_VISIBLE:
+			used = have
+		fluid[wi] = have - used
+		water_boiled += used
+		_set_fluid_cell(wc.x, wc.y)
+		_fluid_mark(wi)
+		for d in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+			_fluid_mark_cell(wc.x + d.x, wc.y + d.y)
+	for k in cells:
+		var c: Vector2i = found[k]
+		lava[c.y * W + c.x] = 0
+		set_tile(c.x, c.y, IDs.T.STONE)
+
+
+## Вода только что налита в клетку c (ведро): лава рядом отвечает сразу, а не через шаг лавы —
+## пока вода не растеклась, её хватает на положенное число клеток. Считает хост.
+func _quench_poured(c: Vector2i) -> void:
+	if not Net.is_authority() or lava.size() != W * H or get_tile(c.x, c.y) != IDs.T.WATER:
+		return
+	for d in [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1)]:
+		var n: Vector2i = c + d
+		if get_tile(n.x, n.y) == IDs.T.LAVA and get_tile(c.x, c.y) == IDs.T.WATER:
+			_quench(n, c)
+
+
 func _lava_tick() -> void:
 	if not Net.is_authority() or _lava_queue.is_empty():
 		return
@@ -2867,11 +2938,10 @@ func _lava_step(idx: int) -> void:
 		return
 	var x: int = idx % W
 	var y: int = idx / W
-	# Вода рядом — лава остывает и становится камнем.
+	# Вода рядом — лава остывает и становится камнем, а вода уходит паром (#1035).
 	for d in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
 		if get_tile(x + d.x, y + d.y) == IDs.T.WATER:
-			lava[idx] = 0
-			set_tile(x, y, IDs.T.STONE)
+			_quench(Vector2i(x, y), Vector2i(x + d.x, y + d.y))
 			return
 	var level: int = int(lava[idx])
 	# Вниз — сколько влезет.
