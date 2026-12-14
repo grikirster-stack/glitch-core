@@ -48,12 +48,20 @@ msgid "Кора"
 msgstr "Bark"
 
 #: scripts/autoload/db.gd
+msgid "Котёл"
+msgstr "Cauldron"
+
+#: scripts/autoload/db.gd
 msgid "Красный лепесток"
 msgstr "Red petal"
 
 #: scripts/autoload/db.gd
 msgid "Листва"
 msgstr "Leaves"
+
+#: scripts/autoload/db.gd
+msgid "Мышиное зелье"
+msgstr "Mouse potion"
 
 #: scripts/autoload/db.gd
 msgid "Мячик"
@@ -99,6 +107,10 @@ msgstr "{kitten} jumped on your back! Take him home: {owner} is waiting down bel
 #: scripts/autoload/game.gd
 msgid "За смену: %s."
 msgstr "This shift: %s."
+
+#: scripts/autoload/game.gd
+msgid "Мяу! Варишь зелье? Один дар рецепта нашего края я знаю точно: %s. Остальные подскажет сам котёл: считай искорки над ним!"
+msgstr "Meow! Brewing a potion? I know one gift of our land's recipe for sure: %s. The cauldron will tell you the rest: count the sparks above it!"
 
 #: scripts/autoload/game.gd
 msgid "Мяу-мяу! {kitten} залез на крышу и боится слезть. {owner} зовёт на помощь!"
@@ -1214,6 +1226,10 @@ msgid "три разных луча по очереди, каждый — не �
 msgstr "three different beams in turn, each for at least a quarter of the growth"
 
 #: scripts/core/item_notes.gd
+msgid "E пустой лапой — забрать последний дар. Один дар рецепта знает садовница Мурграда"
+msgstr "E with an empty paw takes the last gift back. The gardener of Murgrad knows one gift"
+
+#: scripts/core/item_notes.gd
 msgid "E у ворот — обнулить счёт. Пока висит «ГОЛ!», сквозь ворота идёт луч: подключи счётчик"
 msgstr "E at the goal resets the score. While “GOAL!” is shown, a beam passes through the goal: connect a counter"
 
@@ -1230,12 +1246,24 @@ msgid "В лапах у удочки: пойманная рыбка попадё
 msgstr "Hold it at a fishing rod: the fish you catch lands in the bucket — free it in your pond"
 
 #: scripts/core/item_notes.gd
+msgid "Варит зелье из трёх разных даров края. Какие три — секрет этого мира"
+msgstr "Brews a potion from three different gifts of the land. Which three is a secret"
+
+#: scripts/core/item_notes.gd
 msgid "Вложи в фонарик-цветок: E у фонарика с лепестком в лапе — засветит его цветом"
 msgstr "Put it in a flower lamp: press E at the lamp while holding a petal — it glows that color"
 
 #: scripts/core/item_notes.gd
+msgid "Возьми в лапу дар края — цветок, колосок, яйцо, уголь или плод — и нажми E у котла"
+msgstr "Hold a gift of the land — flower, wheat, egg, coal or fruit — and press E at the cauldron"
+
+#: scripts/core/item_notes.gd
 msgid "Возьми в лапу и взмахни: полетишь птичкой, пока перо светится"
 msgstr "Hold it and wave it: you fly as a bird while the feather glows"
+
+#: scripts/core/item_notes.gd
+msgid "Возьми в лапу и выпей: полминуты побегаешь мышкой, тени её не замечают"
+msgstr "Hold it and drink: half a minute as a mouse, and shadows do not notice it"
 
 #: scripts/core/item_notes.gd
 msgid "Возьми в лапу и поставь на траву или землю (пальму — на песок): над ростком нужно место"
@@ -1246,12 +1274,20 @@ msgid "Возьми в лапу лепесток цветка света и на
 msgstr "Hold a light flower petal and press E at the lamp: it will glow the color of the petal"
 
 #: scripts/core/item_notes.gd
+msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет мышкой"
+msgstr "Hold the potion and drink it: for {potion_s} seconds your kitty turns into a mouse"
+
+#: scripts/core/item_notes.gd
 msgid "Возьми мячик в лапу и брось: летит по дуге, скачет от земли и стен, потом катится"
 msgstr "Hold the ball and throw it: it flies in an arc, bounces off the ground and walls, then rolls"
 
 #: scripts/core/item_notes.gd
 msgid "Возьми перо в лапу и взмахни им: на {feather_s} секунд котик станет птицей этого края"
 msgstr "Hold the feather and wave it: for {feather_s} seconds your kitty turns into a bird of this land"
+
+#: scripts/core/item_notes.gd
+msgid "Все три верные — выйдет «Мышиное зелье», а рецепт края котёл запомнит и покажет всем"
+msgstr "All three right — a Mouse potion! The cauldron keeps the recipe and shows it to all"
 
 #: scripts/core/item_notes.gd
 msgid "Второй и третий цвет нашивки — цветки в кроне; больше вышито — пышнее крона"
@@ -1310,6 +1346,10 @@ msgid "Задняя стенка домика из досок. Ходить и �
 msgstr "A back wall made of planks. You can walk and put things in front of it — it is just cozy"
 
 #: scripts/core/item_notes.gd
+msgid "Зелье кончается — мышка мигает. Рецепт у каждого мира свой: спроси друзей про их миры"
+msgstr "The mouse blinks before the potion ends. Each world has its own recipe: ask friends"
+
+#: scripts/core/item_notes.gd
 msgid "Клеток камня с одного ведра: {quench_cells}. В Адском краю воды нет — неси её с собой"
 msgstr "Stone blocks from one bucket: {quench_cells}. Lava Land has no water — bring it with you"
 
@@ -1322,8 +1362,16 @@ msgid "Крепкий блок ствола: на таком держится д
 msgstr "A strong trunk block: the treehouse rests on blocks like this. Place it like any block"
 
 #: scripts/core/item_notes.gd
+msgid "Лапки у мышки малы: ни копать, ни строить, ни открывать. Ушибётся и обожжётся — как котик"
+msgstr "Mouse paws are tiny: no digging, building or opening. It gets hurt just like a kitty"
+
+#: scripts/core/item_notes.gd
 msgid "Листва для кроны и живой изгороди: ставится блоком, а пройти сквозь неё можно"
 msgstr "Leaves for a treetop or a hedge: it is a block, but you can walk through it"
+
+#: scripts/core/item_notes.gd
+msgid "Мышка бегает быстрее котика, а тени, ниндзя и черви её не замечают"
+msgstr "The mouse runs faster than a kitty, and shadows, ninjas and worms do not notice it"
 
 #: scripts/core/item_notes.gd
 msgid "Мячик влетел спереди — гол: счёт растёт, ворота сами выкатят мячик обратно на поле"
@@ -1398,6 +1446,10 @@ msgid "Сажают на траву или землю. Растёт только
 msgstr "Planted on grass or dirt. It grows only under a beam and takes its color"
 
 #: scripts/core/item_notes.gd
+msgid "Третий дар — и котёл варит {brew_s} секунд. Не вышло — искорки покажут, сколько даров верные"
+msgstr "The third gift starts a {brew_s}-second brew. No luck? Sparks show how many gifts fit"
+
+#: scripts/core/item_notes.gd
 msgid "Тёмная кора изнутри — стенка для дупла и арки. Ходить и ставить вещи не мешает"
 msgstr "Dark bark from the inside — a back wall for a hollow or an arch. It doesn't get in the way of walking or placing things"
 
@@ -1420,6 +1472,10 @@ msgstr "buy it at the toy shop in Cat City"
 #: scripts/core/item_notes.gd
 msgid "сбей ночную птицу: с каждой падает перо"
 msgstr "knock down a night bird: each one drops a feather"
+
+#: scripts/core/item_notes.gd
+msgid "свари в котле по секретному рецепту этого мира"
+msgstr "brew it in a cauldron by this world's secret recipe"
 
 #: scripts/core/item_notes.gd
 msgid "сними блок с кроны Большого дерева над лагерем"
@@ -2001,6 +2057,10 @@ msgid "Девять жизней! Котик устоял. До рассвета
 msgstr "Nine lives! Your kitty stayed on its paws. The gift rests until dawn."
 
 #: scripts/entities/player.gd
+msgid "Зелье кончилось — ты снова котик."
+msgstr "The potion wore off — you are a kitty again."
+
+#: scripts/entities/player.gd
 msgid "Котик на уступе! Выше — держи W. Ниже — S."
 msgstr "Your kitty is on a ledge! Up — hold W. Down — S."
 
@@ -2101,6 +2161,10 @@ msgid "Такой карточки в этом подарке нет."
 msgstr "That card is not in this gift."
 
 #: scripts/entities/player.gd
+msgid "Ты мышка! Беги: тени тебя не замечают. Лапки малы — ни копать, ни строить."
+msgstr "You are a mouse! Run: shadows do not notice you. Tiny paws — no digging, no building."
+
+#: scripts/entities/player.gd
 msgid "Ты птичка! Лети джойстиком, пока перо светится."
 msgstr "You are a bird! Fly with the joystick while the feather glows."
 
@@ -2123,6 +2187,98 @@ msgid "раз"
 msgid_plural "раз"
 msgstr[0] "time"
 msgstr[1] "times"
+
+#: scripts/machines/cauldron.gd
+msgid "Было: {pot} — верных {hits} из 3"
+msgstr "Last: {pot} — {hits} of 3 right"
+
+#: scripts/machines/cauldron.gd
+msgid "В котле уже есть %s. Нужны три разных дара."
+msgstr "The cauldron already has %s. It needs three different gifts."
+
+#: scripts/machines/cauldron.gd
+msgid "В котле: %s. [E] с даром — добавить"
+msgstr "In the pot: %s. [E] with a gift — add it"
+
+#: scripts/machines/cauldron.gd
+msgid "В котле: %s. Нужно три разных дара — клади ещё."
+msgstr "In the pot: %s. It needs three different gifts — add more."
+
+#: scripts/machines/cauldron.gd
+msgid "Готово: «Мышиное зелье»! Возьми в лапу и выпей — побегаешь мышкой."
+msgstr "Done: a Mouse potion! Hold it and drink — you will run as a mouse."
+
+#: scripts/machines/cauldron.gd
+msgid "Из котла снова в рюкзаке: %s."
+msgstr "Back in your backpack from the pot: %s."
+
+#: scripts/machines/cauldron.gd
+msgid "Котёл варит из трёх разных даров этого края: %s. Какие три дают зелье — секрет этого мира."
+msgstr "The cauldron brews three different gifts of this land: %s. Which three make the potion is this world's secret."
+
+#: scripts/machines/cauldron.gd
+msgid "Котёл варит. Ещё %d с."
+msgstr "The cauldron is brewing. %d s left."
+
+#: scripts/machines/cauldron.gd
+msgid "Котёл варит: %d %%"
+msgstr "Cauldron brewing: %d %%"
+
+#: scripts/machines/cauldron.gd
+msgid "Котёл закипел! Через %d секунд узнаем, что вышло."
+msgstr "The cauldron is boiling! In %d seconds we will see what comes out."
+
+#: scripts/machines/cauldron.gd
+msgid "Котёл помят после налёта. Почини камнем или хламом."
+msgstr "The cauldron got dented in the raid. Fix it with stone or scrap."
+
+#: scripts/machines/cauldron.gd
+msgid "Котёл помят: почини камнем или хламом"
+msgstr "Cauldron dented: fix it with stone or scrap"
+
+#: scripts/machines/cauldron.gd
+msgid "Котёл пуст: [E] с даром края в лапе — положить"
+msgstr "Cauldron empty: [E] with a gift of the land — put it in"
+
+#: scripts/machines/cauldron.gd
+msgid "Прошлая варка: {pot} — верных даров {hits} из трёх. Замени дар и свари снова."
+msgstr "Last brew: {pot} — {hits} of three gifts were right. Swap a gift and brew again."
+
+#: scripts/machines/cauldron.gd
+msgid "Пуф! Вышла бурда: ни одного верного дара. Попробуй три других."
+msgstr "Poof! Just slop: not one gift was right. Try three others."
+
+#: scripts/machines/cauldron.gd
+msgid "Пуф! Не то: из трёх даров верный один. Искорка над котлом — за него."
+msgstr "Poof! Not it: one gift of three was right. The spark above the cauldron is for it."
+
+#: scripts/machines/cauldron.gd
+msgid "Пуф! Почти: из трёх даров верных два. Замени один — и получится."
+msgstr "Poof! So close: two gifts of three were right. Swap one — and it will work."
+
+#: scripts/machines/cauldron.gd
+msgid "Рецепт: %s. [E] — класть"
+msgstr "Recipe: %s. [E] — add a gift"
+
+#: scripts/machines/cauldron.gd
+msgid "Садовница назвала один дар рецепта: %s."
+msgstr "The gardener named one gift of the recipe: %s."
+
+#: scripts/machines/cauldron.gd
+msgid "Секретный рецепт края найден: %s! Вышло «Мышиное зелье» — выпей и побегай мышкой."
+msgstr "You found the land's secret recipe: %s! Out came a Mouse potion — drink it and run as a mouse."
+
+#: scripts/machines/cauldron.gd
+msgid "Секретный рецепт края найден: %s. Его покажет любой котёл."
+msgstr "The land's secret recipe is found: %s. Any cauldron will show it."
+
+#: scripts/machines/cauldron.gd
+msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Мышиное зелье»."
+msgstr "This land's secret recipe: %s. Add the gifts one by one — the cauldron brews a Mouse potion."
+
+#: scripts/machines/cauldron.gd
+msgid "Это в котёл не кладут. Дары этого края: %s."
+msgstr "That does not go in the cauldron. Gifts of this land: %s."
 
 #: scripts/machines/chest.gd
 msgid "Заперт, {soon} · [E] — открыть"
@@ -2944,6 +3100,10 @@ msgid "ПКМ — взмахнуть пером: полетишь птичкой
 msgstr "Right click — wave the feather: you fly as a bird"
 
 #: scripts/ui/hud.gd
+msgid "ПКМ — выпить зелье: побегаешь мышкой"
+msgstr "Right click — drink the potion: you run as a mouse"
+
+#: scripts/ui/hud.gd
 msgid "Подсказки по строительству мастерской"
 msgstr "Tips for building in the workshop"
 
@@ -2954,6 +3114,14 @@ msgstr "Hide tips"
 #: scripts/ui/hud.gd
 msgid "Тапни — взмахнуть пером: полетишь птичкой"
 msgstr "Tap — wave the feather: you fly as a bird"
+
+#: scripts/ui/hud.gd
+msgid "Тапни — выпить зелье: побегаешь мышкой"
+msgstr "Tap — drink the potion: you run as a mouse"
+
+#: scripts/ui/hud.gd
+msgid "Ты мышка — беги! Ещё %d с"
+msgstr "You are a mouse — run! %d s left"
 
 #: scripts/ui/hud.gd
 msgid "Ты птичка — лети! Ещё %d с"
@@ -4221,6 +4389,10 @@ msgstr "lobby"
 #: scripts/ui/server_browser.gd
 msgid "смена %d"
 msgstr "day %d"
+
+#: scripts/ui/touch_controls.gd
+msgid "выпить"
+msgstr "drink"
 
 #: scripts/ui/touch_controls.gd
 msgid "лететь"
