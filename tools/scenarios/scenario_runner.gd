@@ -1783,6 +1783,13 @@ func _reset_world() -> void:
 		UI.hud.cancel_card_look()
 	elif p.camera != null:
 		p.camera.position = Vector2.ZERO
+	# И сглаживание камеры — тоже. Ускоренная ночь (cheap_win: Engine.time_scale = 16) при
+	# --fixed-fps 60 даёт кадр в 0,27 с: шаг сглаживания 9 × 0,27 = 2,4 больше двух, ошибка
+	# растёт в 1,4 раза за кадр и за ночь переполняет число — центр экрана становится NaN и
+	# остаётся им. Сценарий, который переводит клетку мира в точку экрана (touch_build), после
+	# такого тапал мимо мира; падал он или нет, решал порядок сценариев в части.
+	if p.camera != null:
+		p.camera.reset_smoothing()
 	# Экран финала мог остаться от прошлого сценария.
 	var es: Node = scene.get("end_screen")
 	if es != null:
