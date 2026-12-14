@@ -156,6 +156,9 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			# рыбок]), во сколько раз лавка дороже труда и дороже перепродажи.
 			"city_shop": {"goods": _shop_goods(ik), "fish_seconds": CityShop.FISH_SECONDS,
 				"labor_markup": CityShop.LABOR_MARKUP, "resale_markup": CityShop.RESALE_MARKUP},
+			# Поручения города (docs/city.md, «Доска ратуши»; ADR-028): что ратуша просит и что
+			# даёт взамен — [предмет, сколько, предмет, сколько] по кругу, одно на смену.
+			"city_board": {"orders": _board_orders(ik)},
 			# Верстак (docs/workers.md § 3): одна вещь за BENCH_EVERY секунд и секунду передышки.
 			"bench": {"every": Balance.BENCH_EVERY, "rest": 1.0},
 			# Пенёк лесоруба (docs/workers.md § 3): дерево за LUMBER_EVERY секунд и секунду передышки,
@@ -282,6 +285,14 @@ static func _shop_goods(ik: Array) -> Dictionary:
 		for g in CityShop.GOODS[kind]:
 			rows.append([String(ik[int(g[0])]), int(g[1]), int(g[2])])
 		out[String(kind)] = rows
+	return out
+
+
+## Поручения города: [[что просят, сколько, что дают, сколько], …] — по кругу.
+static func _board_orders(ik: Array) -> Array:
+	var out: Array = []
+	for o in CityBoard.ORDERS:
+		out.append([String(ik[int(o["ask"][0])]), int(o["ask"][1]), String(ik[int(o["give"][0])]), int(o["give"][1])])
 	return out
 
 

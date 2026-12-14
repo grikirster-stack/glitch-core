@@ -1046,6 +1046,59 @@ def main():
         metric("Лавка: покупка — мелочь", "самый дорогой товар / доход за смену", "≤ 50 %",
                f"{top_price} рыбок, {top_price / income_1 * 100:.0f} %", top_price / income_1 <= 0.5,
                "цели на несколько смен — лавка героя, навыки и ателье")
+    # 7.20 Поручение города (docs/city.md, «Доска ратуши»; ADR-028): раз в смену ратуша меняет
+    # то, что растёт и копается в Городе, на то, что в городе делают. Поручение повторяется
+    # каждую смену, поэтому оно не должно быть заработком: награда стоит меньше труда, чем то,
+    # что просят, и её не продать покупателям дороже сданного. А чтобы за него брались, оно
+    # по силам за часть дня.
+    cb = e.get("city_board")
+    if cb:
+        city = vals["city"]
+        buyer = {}
+        for rows in (st["goods"].values() if st else []):
+            for item, count, price, _star in rows:
+                buyer[item] = max(buyer.get(item, 0.0), price * 2.0 / count)
+        for rows in (ml["goods"].values() if ml else []):
+            for _to, item, count, price in rows:
+                buyer[item] = max(buyer.get(item, 0.0), price * ml["max"] / count)
+        ratios, missing, resale_cb, table_cb = [], [], [], []
+        for ask, ask_n, give, give_n in cb["orders"]:
+            if ask not in city or give not in city:
+                missing.append(name(ask if ask not in city else give))
+                continue
+            cost = city[ask] * ask_n
+            gain = city[give] * give_n
+            deal = f"{name(ask)} × {ask_n} → {name(give)} × {give_n}"
+            ratios.append((gain / cost, cost, deal))
+            paid = buyer.get(ask, 0.0) * ask_n
+            got = buyer.get(give, 0.0) * give_n
+            if paid and got > paid + 1e-6:
+                resale_cb.append(f"{deal}: сдал на {paid:.1f} рыбки, награду продал за {got:.1f}")
+            table_cb.append((name(ask), ask_n, cost, name(give), give_n, gain))
+        w("\nПоручение города: каждую смену на доске ратуши одно — по кругу, у каждого мира со своего места. "
+          "Принёс к столу с печатью, что просят, — получил, что дают; сверх вещей — печать в счёт города и салют вечером. "
+          "Цена — труд в Городе.\n")
+        w("| Просят | Цена | Дают | Цена | Награда/цена |")
+        w("|---|---|---|---|---|")
+        for ask_name, ask_n, cost, give_name, give_n, gain in table_cb:
+            w(f"| {ask_n} {ask_name} | {fmt(cost)} | {give_n} {give_name} | {fmt(gain)} | ×{gain / cost:.2f} |")
+        w("")
+        w("| Метрика | Формула | Цель | Факт | |")
+        w("|---|---|---|---|---|")
+        if ratios:
+            ratios.sort()
+            metric("Поручение города — не заработок", "цена награды / цена того, что просят", "0,7–1,0",
+                   f"×{ratios[0][0]:.2f}–×{ratios[-1][0]:.2f} ({ratios[0][2]} — {ratios[-1][2]})",
+                   ratios[0][0] >= 0.7 and ratios[-1][0] <= 1.0,
+                   "больше единицы — каждая смена печатает вещи; меньше 0,7 — за поручение не возьмутся")
+            heavy = max(ratios, key=lambda r: r[1])
+            metric("Поручение города по силам", "цена самого тяжёлого поручения / день копки", "≤ 25 %",
+                   f"{fmt(heavy[1])}, {heavy[1] / DAY_DIG * 100:.0f} % ({heavy[2]})", heavy[1] / DAY_DIG <= 0.25,
+                   "поручение — дело на часть дня, а не на всю смену")
+        metric("Поручение города: всё есть в Городе", "вещи, которых в Городе не добыть и не сделать", "нет",
+               "все добываются" if not missing else "; ".join(missing), not missing)
+        metric("Поручение города: награду не перепродать", "рыбок за награду / рыбок за сданное у покупателей и почты", "≤ 1",
+               "выгодной нет" if not resale_cb else "; ".join(resale_cb), not resale_cb, "иначе ратуша печатает рыбки")
     w("")
     w("## 8. Критические проблемы\n")
     if not crit and not issues:

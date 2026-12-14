@@ -1104,6 +1104,8 @@ func world_card() -> Array:
 	# Сколько котят снято с крыш: счёт ведёт тот, кто считает мир.
 	if Game.kittens_saved > 0 and Net.is_authority():
 		out.append([Tr.f("Котят спасено: {n}", {"n": Game.kittens_saved}), "ok"])
+	# Поручение города (ADR-028): что просит ратуша сегодня и сколько поручений уже выполнено.
+	out.append_array(CityBoard.card_rows())
 	var keeper: Dictionary = WorldPack.keeper()
 	var post: KeeperPost = World.keeper_post() if not keeper.is_empty() else null
 	if post != null and not is_instance_valid(post):
