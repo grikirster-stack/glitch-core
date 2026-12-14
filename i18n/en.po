@@ -959,6 +959,59 @@ msgstr "snow owl"
 msgid "снежная сова — в Снегу"
 msgstr "snow owl — in Snow"
 
+#: scripts/core/call_plan.gd
+msgid "{who} вернулся из рейсов и проголодался."
+msgstr "{who} is back from the trips and got hungry."
+
+#: scripts/core/call_plan.gd
+msgid "{who} ждёт у норы: класть груз больше некуда."
+msgstr "{who} is waiting by the burrow: no room left for cargo."
+
+#: scripts/core/call_plan.gd
+msgid "{who} наполнил ящик доверху и отдыхает."
+msgstr "{who} has filled the box to the top and is resting."
+
+#: scripts/core/call_plan.gd
+msgid "{who} раскрылся."
+msgstr "{who} has opened."
+
+#: scripts/core/call_plan.gd
+msgid "{who} раскрылся: лепестки готовы."
+msgstr "{who} has opened: the petals are ready."
+
+#: scripts/core/call_plan.gd
+msgid "{who} распустился и светится."
+msgstr "{who} has bloomed and is glowing."
+
+#: scripts/core/call_plan.gd
+msgid "{who} сходил в {n} {trips} и ждёт лакомств."
+msgstr "{who} went on {n} {trips} and is waiting for treats."
+
+#: scripts/core/call_plan.gd
+msgid "И ещё {n} {deeds}."
+msgstr "And {n} more {deeds}."
+
+#: scripts/core/call_plan.gd
+msgid "Кормушка пуста: {who} ждёт лакомств."
+msgstr "The feeder is empty: {who} is waiting for treats."
+
+#: scripts/core/call_plan.gd
+msgid "Ящик полон: {who} привёз всё, что влезло."
+msgstr "The box is full: {who} brought all that fits."
+
+#: scripts/core/call_plan.gd
+msgid "дело ждёт"
+msgid_plural "дел ждут"
+msgstr[0] "thing is waiting"
+msgstr[1] "things are waiting"
+
+#: scripts/core/call_plan.gd
+#: scripts/machines/worm_burrow.gd
+msgid "рейс"
+msgid_plural "рейсов"
+msgstr[0] "trip"
+msgstr[1] "trips"
+
 #: scripts/core/chat_rules.gd
 msgid "Выспрашивает про меня"
 msgstr "Asks things about me"
@@ -2484,12 +2537,6 @@ msgstr "waiting: the chest is locked"
 #: scripts/machines/workplace.gd
 msgid "сундук заперт"
 msgstr "chest is locked"
-
-#: scripts/machines/worm_burrow.gd
-msgid "рейс"
-msgid_plural "рейсов"
-msgstr[0] "trip"
-msgstr[1] "trips"
 
 #: scripts/main.gd
 msgid "Котолёт возит котиков в другие миры. Груз для него собирают в сундуках у доски склада."
