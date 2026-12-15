@@ -8483,6 +8483,14 @@ msgid "Пш-ш! Вода остужает лаву в камень и уходи
 msgstr "Hiss! Water cools lava into stone and goes up as steam: one bucket is enough for {n} {cells}."
 
 #: scripts/entities/player.gd
+msgid "Санки едут и по снежной крыше! S — тормоз, а со свеса — полёт."
+msgstr "Sleds ride on snowy roofs too! S — brake, and off the eave — you fly."
+
+#: scripts/entities/player.gd
+msgid "Санки едут и по снежной крыше! Джойстик вниз — тормоз, а со свеса — полёт."
+msgstr "Sleds ride on snowy roofs too! Joystick down — brake, and off the eave — you fly."
+
+#: scripts/entities/player.gd
 msgid "Секретик! На башне ратуши спрятаны рыбки: +2"
 msgstr "A secret! Fish are hidden on the town hall tower: +2"
 
