@@ -4605,18 +4605,18 @@ func _throw_ball(mouse: Vector2) -> void:
 var flasks_thrown: int = 0
 
 
-## Бросить склянку воды из лапы в сторону точки mouse: летит дугой и разбивается о первое, что
-## встретит (WaterFlask); не чаще раза в Balance.STAR_THROW_CD.
+## Бросить склянку воды из лапы в точку mouse (туда, куда показали): летит дугой и разбивается о
+## первое, что встретит (WaterFlask.lob); не чаще раза в Balance.STAR_THROW_CD.
 func _throw_flask(mouse: Vector2) -> void:
 	if _throw_cd > 0.0:
 		return
 	var hand: Vector2 = global_position + Vector2(0.0, -6.0)
-	var dir: Vector2 = mouse - hand
-	if not mouse.is_finite() or dir.length() < 2.0:
-		dir = Vector2(float(facing), 0.0)
+	var to: Vector2 = mouse
+	if not mouse.is_finite() or (mouse - hand).length() < 2.0:
+		to = hand + Vector2(float(facing) * 64.0, 0.0)
 	_throw_cd = Balance.STAR_THROW_CD
 	inv.remove_at(inv.selected, 1)
-	var flask: WaterFlask = WaterFlask.thrown_by(self, hand, dir)
+	var flask: WaterFlask = WaterFlask.thrown_by(self, hand, to)
 	World.add_world_node(flask)
 	flask.global_position = hand
 	flasks_thrown += 1

@@ -23,9 +23,11 @@ const MAX_FALL: float = 520.0
 
 ## Номера склянок для сети — свои, не как у звёздочек и мячиков.
 static var _next_id: int = 1
-## Сколько склянок разбилось и сколько воды из них вылито, порций (сценарии).
+## Сколько склянок разбилось, сколько воды из них вылито (порций) и где разбилась последняя
+## (сценарии).
 static var shattered: int = 0
 static var poured: int = 0
+static var last_at: Vector2 = Vector2.INF
 
 var vel: Vector2 = Vector2.ZERO
 var life: float = Balance.FLASK_LIFE
@@ -35,16 +37,27 @@ var thrower: Node2D = null
 var _spin: float = 0.0
 
 
-## Склянка из лап героя hero: из точки at в сторону dir, чуть вверх. В мир её ставит вызывающий.
-static func thrown_by(hero: Node2D, at: Vector2, dir: Vector2) -> WaterFlask:
+## Склянка из лап героя hero: из точки at в точку to (курсор) — дугой (lob). В мир её ставит
+## вызывающий.
+static func thrown_by(hero: Node2D, at: Vector2, to: Vector2) -> WaterFlask:
 	var f: WaterFlask = WaterFlask.new()
 	f.position = at
-	var d: Vector2 = dir.normalized() if dir.length() > 0.01 else Vector2.RIGHT
-	f.vel = d * Balance.FLASK_THROW + Vector2(0.0, -Balance.FLASK_THROW_UP)
+	f.vel = lob(at, to)
 	f.thrower = hero
 	f.net_id = _next_id
 	_next_id = _next_id % 0xFFFF + 1
 	return f
+
+
+## Скорость броска, с которой склянка из from долетит дугой до to: время полёта — по дальности
+## (Balance.FLASK_THROW px/с, от FLASK_T_MIN до FLASK_T_MAX секунд), скорость — не больше
+## FLASK_THROW_MAX: дальше силы броска не хватит, склянка упадёт раньше.
+static func lob(from: Vector2, to: Vector2) -> Vector2:
+	var d: Vector2 = to - from
+	var g: float = GRAVITY * WorldPack.gravity()
+	var t: float = clampf(d.length() / Balance.FLASK_THROW, Balance.FLASK_T_MIN, Balance.FLASK_T_MAX)
+	var v: Vector2 = Vector2(d.x / t, d.y / t - 0.5 * g * t)
+	return v.limit_length(Balance.FLASK_THROW_MAX)
 
 
 ## Марионетка клиента: склянка номер id, которую считает хост.
@@ -64,8 +77,12 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_spin += delta * 12.0
 	if net_puppet:
+		# Марионетка летит сама между строками хоста, но в стену и в лаву не залетает: ждёт у
+		# преграды — там её и разобьёт пропавшая строка.
 		vel.y = minf(vel.y + GRAVITY * WorldPack.gravity() * delta, MAX_FALL)
-		global_position += vel * delta
+		var ahead: Vector2 = global_position + vel * delta
+		if not _blocks(World.world_to_cell(ahead)):
+			global_position = ahead
 		queue_redraw()
 		return
 	life -= delta
@@ -107,6 +124,7 @@ func shatter(at: Vector2) -> void:
 			break
 	shattered += 1
 	poured += got
+	last_at = at
 	burst(at)
 	queue_free()
 
