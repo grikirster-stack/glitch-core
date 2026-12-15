@@ -4863,6 +4863,14 @@ msgstr "dark: the beam went out, grown %d%%"
 msgid "цветёт и светит: %s"
 msgstr "blooming and glowing: %s"
 
+#: scripts/machines/mail_pad.gd
+msgid "Это настоящий мир: посылку получит его сосед — %s."
+msgstr "This is a real world: the parcel goes to its neighbour, %s."
+
+#: scripts/machines/mail_pad.gd
+msgid "Это настоящий мир: посылку получит его сосед."
+msgstr "This is a real world: the parcel goes to its neighbour."
+
 #: scripts/machines/order_box.gd
 msgid "Больше %d в один ящик не заказать."
 msgstr "You can't order more than %d in one box."
@@ -8371,6 +8379,10 @@ msgid "Порода в шахте соседа кончилась — откры
 msgstr "The neighbour's mine ran out of rock — a new one was opened nearby, mine no. %d"
 
 #: scripts/world/chronicle.gd
+msgid "Посылки почтой из мира «%s»: %s"
+msgstr "Parcels by mail from the world “%s”: %s"
+
+#: scripts/world/chronicle.gd
 msgid "Хозяйство котика %s стало общим — построек: %d"
 msgstr "%s's farm became shared — buildings: %d"
 
@@ -8537,6 +8549,10 @@ msgid " — берёт из сундука"
 msgstr " — takes it from the chest"
 
 #: scripts/world/farm_board.gd
+msgid "Другому миру"
+msgstr "To another world"
+
+#: scripts/world/farm_board.gd
 msgid "ЗАВОДНЫЕ КОТИКИ"
 msgstr "CLOCKWORK KITTIES"
 
@@ -8609,6 +8625,34 @@ msgstr "I'll sow gel where I dug: rock will grow back in it."
 #: scripts/world/keeper_rules.gd
 msgid "Пустая шахта зарастает гелем — будет камень на потом."
 msgstr "The empty mine is filling up with gel — stone for later."
+
+#: scripts/world/mail.gd
+msgid "{keeper} говорит «Мяу!» — это значит «спасибо»."
+msgstr "{keeper} says “Meow!” — that means “thank you”."
+
+#: scripts/world/mail.gd
+msgid "{keeper} передаёт привет: всё пригодилось."
+msgstr "{keeper} says hi: everything came in handy."
+
+#: scripts/world/mail.gd
+msgid "{keeper}: спасибо! Посылка уже в деле."
+msgstr "{keeper}: thank you! The parcel is already in use."
+
+#: scripts/world/mail.gd
+msgid "Миру «%s»"
+msgstr "To the world “%s”"
+
+#: scripts/world/mail.gd
+msgid "Сосед"
+msgstr "The neighbour"
+
+#: scripts/world/mail.gd
+msgid "Твоя посылка уже на месте — прилетай посмотреть!"
+msgstr "Your parcel is already in place — fly over and see!"
+
+#: scripts/world/mail.gd
+msgid "мира «%s»"
+msgstr "the world “%s”"
 
 #: scripts/world/map_editor.gd
 msgid "Отменять нечего."

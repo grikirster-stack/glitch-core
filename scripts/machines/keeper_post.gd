@@ -123,6 +123,8 @@ const JUNK_WAIT: float = 20.0
 ## Помнит, что было в выкопанных им клетках шахт, не больше чем для стольких клеток — всех клеток
 ## всех его шахт.
 const DUG_MAX: int = KeeperRules.MINES_MAX * KeeperRules.MINE_W * KeeperRules.MINE_DEPTH
+## Чего он ждёт от других миров, пересчитывается не чаще, мс.
+const WORLD_ORDERS_EVERY: int = 10000
 const C_MINE: Color = Color(0.8, 0.92, 1.0)
 const C_POST: Color = Color("#8E623E")
 const C_POST_D: Color = Color("#5E3F27")
@@ -247,6 +249,11 @@ var _got_n: int = 0
 var _tree_i: int = -1
 ## Хост: в какой из своих шахт он копает в этой ходке.
 var _trip_mine: int = 0
+## Хост, почта между мирами (Links.card): чего он ждёт от других миров и когда это считано
+## (мс, Time.get_ticks_msec): карточка пишется раз в три секунды, а считать заново шахты
+## незачем чаще, чем раз в WORLD_ORDERS_EVERY.
+var _world_orders: Array = []
+var _world_orders_ms: int = -1000000
 ## Хост, гель (ADR-009 § 21): клетки шахт, которые он выкопал сам, и что в них было (клетка →
 ## тайл) — их пустоту он засевает гелем; где гель уже посеян — когда он прорастёт (клетка →
 ## отметка своих часов _clock); до следующей ходки с гелем и до следующей проверки всходов, с.
@@ -640,6 +647,79 @@ func _gather_one() -> bool:
 		NetPlayers.send_fx(NetCodec.Fx.CHIP_TILE, at, t)
 		NetPlayers.send_sound(at, "place", -12.0, 0.8)
 	return _got_n < _want_n
+
+
+# ------------------------------------------------------------------ ПОЧТА МЕЖДУ МИРАМИ
+
+## Чего он ждёт от других миров (карточка созвездия, Links.card; ADR-009 § 7, этап К5): то, что
+## можно прислать почтой (Mail.WORLD_GOODS) и что сам он не добудет — ни в шахте, ни с дерева.
+## Сначала — чего он ждёт сейчас (asks), потом — чего в его сундуке меньше стартового запаса
+## (keeper.stock). [[предмет, сколько], …], не больше Mail.WORLD_ASKS строк.
+func world_orders() -> Array:
+	var now: int = Time.get_ticks_msec()
+	if now - _world_orders_ms < WORLD_ORDERS_EVERY:
+		return _world_orders
+	_world_orders_ms = now
+	# Сколько не хватает до стартового запаса — того, что сам он не добудет.
+	var have: Dictionary = own_stock()
+	var deficit: Dictionary = {}
+	for e in rules().get("stock", []):
+		var item: int = int(e[0])
+		var need: int = int(e[1]) - int(have.get(item, 0))
+		if need <= 0 or Mail.world_good(item).is_empty():
+			continue
+		if KeeperRules.mine_cell(cell, item, blueprint()).x >= 0 or KeeperRules.tree_for(cell, item) >= 0:
+			continue
+		deficit[item] = need
+	var out: Array = []
+	var seen: Dictionary = {}
+	# Чего он ждёт сейчас — первым; сколько — с запасом, если запаса тоже не хватает.
+	for a in asks:
+		var item2: int = int(a[0])
+		if seen.has(item2) or Mail.world_good(item2).is_empty():
+			continue
+		seen[item2] = true
+		out.append([item2, clampi(maxi(int(a[1]), int(deficit.get(item2, 0))), 1, 255)])
+	var short: Array = []
+	for item3 in deficit:
+		if not seen.has(item3):
+			short.append([int(item3), clampi(int(deficit[item3]), 1, 255)])
+	short.sort_custom(func(a: Array, b: Array) -> bool:
+		return int(a[1]) > int(b[1]) if int(a[1]) != int(b[1]) else int(a[0]) < int(b[0]))
+	out.append_array(short)
+	if out.size() > Mail.WORLD_ASKS:
+		out.resize(Mail.WORLD_ASKS)
+	_world_orders = out
+	return out
+
+
+## Посылка почтой из мира world_name от игрока nick (Links.deliver_parcels): items — [[предмет,
+## сколько], …]. Нужное — в сундук, как подарок: ни за кем не числится, забрать его нельзя; что
+## ему не пригодится — к табличке, бери кто хочет. Хроника мира пишет, откуда и от кого.
+func receive_parcel(world_name: String, nick: String, items: Array) -> void:
+	if not Net.is_authority():
+		return
+	var box: Chest = chest()
+	var need: Dictionary = wanted()
+	var total: int = 0
+	for e in items:
+		var item: int = int(e[0])
+		var n: int = int(e[1])
+		if n <= 0 or not DB.item_defs.has(item):
+			continue
+		if need.has(item) and box != null:
+			_stow(box, item, n)
+		else:
+			_lay_out(item, n)
+		total += n
+	if total <= 0:
+		return
+	if box != null:
+		InvOps.chest_changed(box)
+	_owes_fit()
+	_world_orders_ms = -1000000
+	_scan_t = minf(_scan_t, 0.5)
+	Chronicle.note("post", nick, world_name, total)
 
 
 # ------------------------------------------------------------------ ГЕЛЬ: ШАХТА ЗАРАСТАЕТ

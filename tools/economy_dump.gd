@@ -150,11 +150,12 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 				"bite": Balance.ROD_BITE, "bite_k": Balance.ROD_BITE_K, "feed_k": Balance.POND_FEED_K,
 				"barrel": Balance.BARREL_PER_SHIFT, "barrel_cap": Balance.BARREL_CAP},
 			# Почтовая ракета (docs/workers.md § 5): что просят края в каждом мире-источнике
-			# ([кому, предмет, сколько, рыбок]), топливо, спрос и доверие.
+			# ([кому, предмет, сколько, рыбок]), топливо, спрос и доверие; что могут попросить
+			# почтой настоящие миры созвездия ([предмет, сколько в заказе, рыбок], ADR-009 § 7).
 			"mail": {"goods": _mail_goods(ik), "orders": Balance.MAIL_ORDERS, "fuel": Balance.MAIL_FUEL,
 				"fuel_item": String(ik[IDs.I.COAL]), "drop": Balance.MAIL_DEMAND_DROP, "rise": Balance.MAIL_DEMAND_RISE,
 				"min": Balance.MAIL_DEMAND_MIN, "max": Balance.MAIL_DEMAND_MAX, "trust": Balance.MAIL_TRUST,
-				"trust_k": Balance.MAIL_TRUST_K},
+				"trust_k": Balance.MAIL_TRUST_K, "world_goods": _world_goods(ik)},
 			# Лавки Города котиков (docs/city.md, ADR-020): товары прилавков ([предмет, сколько,
 			# рыбок]), во сколько раз лавка дороже труда и дороже перепродажи.
 			"city_shop": {"goods": _shop_goods(ik), "fish_seconds": CityShop.FISH_SECONDS,
@@ -283,6 +284,14 @@ static func _mail_goods(ik: Array) -> Dictionary:
 			for g in Mail.GOODS[to]:
 				rows.append([to, String(ik[Biomes.local_item(here, int(g[0]))]), int(g[1]), int(g[2])])
 		out[here] = rows
+	return out
+
+
+## Что могут попросить почтой настоящие миры созвездия: [[предмет, сколько в заказе, рыбок], …].
+static func _world_goods(ik: Array) -> Array:
+	var out: Array = []
+	for id in Mail.WORLD_GOODS:
+		out.append([String(ik[int(id)]), int(Mail.WORLD_GOODS[id][0]), int(Mail.WORLD_GOODS[id][1])])
 	return out
 
 

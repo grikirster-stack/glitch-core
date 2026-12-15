@@ -44,6 +44,8 @@ const TICK: float = 5.0
 ##   own    — сосед придумал и построил своё: название ("" — без названия), сколько;
 ##   mine   — порода в шахте соседа кончилась, он открыл новую рядом: которую по счёту;
 ##   gift   — игрок положил соседу в сундук нужные блоки: ник, "", сколько (взял назад — меньше);
+##   post   — посылка почтой из другого мира созвездия (Links, этап К5): ник, название мира,
+##            сколько вещей;
 ##   jump   — рекорд прыжка курорта: ник, "", метры;
 ##   speed  — рекорд скорости курорта: ник, "", км/ч;
 ##   raid   — налёт теней отбит без потерь: сколько; hit — налёт что-то сломал: сколько;
@@ -52,8 +54,8 @@ const TICK: float = 5.0
 ##   free   — хозяина не было дольше срока, его хозяйство стало общим (NetLapse, ADR-018,
 ##            этап С2): ник ("" — неизвестен), "", сколько построек;
 ##   out    — улетел котолётом: ник, название мира назначения, сколько раз.
-const KINDS: Array[String] = ["in", "lib", "own", "mine", "gift", "jump", "speed", "raid", "hit", "signal", "brew",
-		"free", "out"]
+const KINDS: Array[String] = ["in", "lib", "own", "mine", "gift", "post", "jump", "speed", "raid", "hit", "signal",
+		"brew", "free", "out"]
 ## Счёт соседа: ключ → как он назван в записи. «Поставлено» и «убрано лишних», а не «починено»
 ## и «убрано чужих»: в тот же счёт идут блоки его собственных построек и старая постройка,
 ## которую он разобрал, чтобы на её месте собрать новую.
@@ -463,6 +465,7 @@ static func sentences(rec: Dictionary, keeper_name: String = "", own_names: bool
 			parts.append(Tr.s("Порода в шахте соседа кончилась — открыта новая рядом, уже %d-я") % int(e[3]))
 	if not gifts.is_empty():
 		parts.append("Помощь соседу блоками: %s" % ", ".join(gifts))
+	_posts(parts, ev)
 	for e in ev:
 		match String(e[0]):
 			"jump":
@@ -521,6 +524,23 @@ static func _flights(parts: PackedStringArray, ev: Array, kind: String, pattern:
 			(by_world[world] as Array).append(String(e[1]))
 	for world in order:
 		parts.append(pattern % [world, names(by_world[world], WHO_SHOWN)])
+
+
+## Посылки почтой по мирам: «Посылки почтой из мира «Мурград»: Кира — 12, Тим — 6».
+static func _posts(parts: PackedStringArray, ev: Array) -> void:
+	var by_world: Dictionary = {}
+	var order: Array = []
+	for e in ev:
+		if String(e[0]) != "post":
+			continue
+		var world: String = String(e[2])
+		if not by_world.has(world):
+			by_world[world] = []
+			order.append(world)
+		var who: String = String(e[1])
+		(by_world[world] as Array).append("%s — %d" % [who, int(e[3])] if who != "" else "%d" % int(e[3]))
+	for world in order:
+		parts.append(Tr.s("Посылки почтой из мира «%s»: %s") % [world, ", ".join(PackedStringArray(by_world[world]))])
 
 
 ## Имена через запятую: «Кира, Тим и ещё 2».

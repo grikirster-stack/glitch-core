@@ -20,6 +20,8 @@ const OF_READY: int = 1
 const OF_UP: int = 2
 const OF_DOWN: int = 4
 const OF_STOCK: int = 8
+## Старший бит номера края в хвосте: заказ настоящего мира созвездия.
+const WORLD_BIT: int = 0x80
 const ROW_H: float = 18.0
 const BOARD_W: float = 78.0
 
@@ -46,7 +48,9 @@ var owner_uid: int = -1
 var owner_nick: String = ""
 var why: int = Why.NOBODY
 ## Зеркало Mail для рисунка и подсказок (клиенту приходит по сети): ракета в пути, рыбок в
-## ящике, заказы [край, предмет, сколько, рыбок сейчас, флаги OF_*].
+## ящике, заказы [край, предмет, сколько, рыбок сейчас, флаги OF_*, каким краем отмечен]. Заказ
+## мира созвездия: край — «@имя» (у клиента просто «@»: имени мира он не знает), отмечен — биомом
+## того мира.
 var away: bool = false
 var till: int = 0
 var orders: Array = []
@@ -221,7 +225,7 @@ func _refresh() -> void:
 				spent[id] = int(spent.get(id, 0)) + int(o[2])
 				if not bool(ok[i]):
 					flags |= OF_STOCK
-			orders.append([String(o[0]), id, int(o[2]), Mail.payout(int(o[3]), m), flags])
+			orders.append([String(o[0]), id, int(o[2]), Mail.payout(int(o[3]), m), flags, Mail.biome_of(String(o[0]))])
 	if was != [why, away, till, orders.hash()]:
 		queue_redraw()
 
@@ -255,12 +259,15 @@ func _dawn(res: Dictionary) -> void:
 	if int(res["back"]) >= 0:
 		said.append("Почтовая ракета вернулась: %s." % FishPail.fishes(int(res["back"])))
 		if String(res["letter"]) != "":
-			said.append("Письмо из %s: «%s»" % [String(Mail.FROM.get(String(res["from"]), "")), String(res["letter"])])
+			said.append("Письмо из %s: «%s»" % [Mail.from_text(String(res["from"])), String(res["letter"])])
 	var sent: Array = res["sent"]
 	if not sent.is_empty():
 		var parts: PackedStringArray = PackedStringArray()
 		for o in sent:
-			parts.append("%s — %s" % [String(Mail.TO.get(String(o[0]), "")), Mail.order_text(o)])
+			parts.append("%s — %s" % [Mail.to_text(String(o[0])), Mail.order_text(o)])
+			# Заказ настоящего мира: посылка улетает туда по-настоящему — в папку созвездия.
+			if Mail.is_world(String(o[0])):
+				Links.send_parcel(Mail.world_id(String(o[0])), owner_nick, [[int(o[1]), int(o[2])]])
 		said.append("Ракета улетела: %s. Вернётся на рассвете с рыбками." % ", ".join(parts))
 		_fly(true)
 		_sound("firework_whoosh", -8.0, 0.8)
@@ -333,8 +340,13 @@ func info_lines() -> PackedStringArray:
 			trend = " Давно не возили — платят больше."
 		elif (int(o[4]) & OF_DOWN) != 0:
 			trend = " Возили недавно — платят меньше."
-		out.append("%s нужно: %s — заплатят %s, %s.%s" % [String(Mail.TO.get(String(o[0]), "")),
-				"%s × %d" % [DB.item_name(int(o[1])), int(o[2])], FishPail.fishes(int(o[3])), where, trend])
+		var line: String = "%s нужно: %s — заплатят %s, %s.%s" % [Mail.to_text(String(o[0])),
+				"%s × %d" % [DB.item_name(int(o[1])), int(o[2])], FishPail.fishes(int(o[3])), where, trend]
+		if Mail.is_world(String(o[0])):
+			var keeper: String = Mail.world_keeper(Mail.world_id(String(o[0])))
+			line += " " + (Tr.s("Это настоящий мир: посылку получит его сосед — %s.") % keeper if keeper != ""
+					else Tr.s("Это настоящий мир: посылку получит его сосед."))
+		out.append(line)
 	if why == Why.NO_CHEST:
 		out.append("Поставь рядом с площадкой сундук: ракета берёт посылки из него.")
 	out.append(("Ракета в пути — вернётся на рассвете с рыбками и письмом. " if away else "")
@@ -483,7 +495,11 @@ func _draw_board() -> void:
 			# Товар в хозяйстве есть, осталось донести: строка жёлтая.
 			draw_rect(Rect2(x0 + 1.0, y, BOARD_W - 2.0, ROW_H - 1.0), Color(C_GOLD, 0.3))
 		draw_rect(Rect2(x0 + 3.0, y + 5.0, 6.0, 6.0), C_OUT)
-		draw_rect(Rect2(x0 + 4.0, y + 6.0, 4.0, 4.0), Biomes.COLORS.get(String(o[0]), Color.WHITE))
+		draw_rect(Rect2(x0 + 4.0, y + 6.0, 4.0, 4.0), Biomes.COLORS.get(_row_biome(o), Color.WHITE))
+		if Mail.is_world(String(o[0])) or String(o[0]) == Mail.WORLD:
+			# Заказ настоящего мира: над кружком края — золотая звёздочка.
+			draw_rect(Rect2(x0 + 5.0, y + 2.0, 2.0, 2.0), C_GOLD)
+			draw_rect(Rect2(x0 + 4.0, y + 3.0, 4.0, 1.0), C_GOLD)
 		var tex: Texture2D = DB.item_texture(int(o[1]))
 		if tex != null:
 			draw_texture_rect(tex, Rect2(x0 + 11.0, y, 16.0, 16.0), false)
@@ -517,9 +533,15 @@ func load_state(d: Dictionary) -> void:
 	queue_redraw()
 
 
+## Каким краем отмечен заказ (6-й элемент строки зеркала; старые строки — по краю).
+static func _row_biome(o: Array) -> String:
+	return String(o[5]) if o.size() > 5 else String(o[0])
+
+
 ## Хвост после базы: метка хозяина u16 · флаги u8 (причина — биты 0–1, ракета в пути — 4) ·
 ## рыбок в ящике u8 · MAIL_ORDERS заказов по NET_ORDER: край u8 (номер в Biomes.ORDER, 0xFF —
-## нет) · предмет u16 · сколько u8 · рыбок u8 · флаги u8 (OF_*).
+## нет; старший бит — заказ мира созвездия, тогда номер — биом того мира) · предмет u16 ·
+## сколько u8 · рыбок u8 · флаги u8 (OF_*).
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	var o: int = b.size()
@@ -535,7 +557,8 @@ func net_state() -> PackedByteArray:
 			b[p] = 0xFF
 			continue
 		var row: Array = orders[k]
-		b[p] = maxi(0, Biomes.ORDER.find(String(row[0])))
+		var world: bool = Mail.is_world(String(row[0])) or String(row[0]) == Mail.WORLD
+		b[p] = maxi(0, Biomes.ORDER.find(_row_biome(row))) | (WORLD_BIT if world else 0)
 		b.encode_u16(p + 1, int(row[1]))
 		b[p + 3] = clampi(int(row[2]), 0, 255)
 		b[p + 4] = clampi(int(row[3]), 0, 255)
@@ -560,8 +583,10 @@ func apply_net_state(b: PackedByteArray) -> int:
 	for k in Balance.MAIL_ORDERS:
 		var p: int = o + NET_HEAD + k * NET_ORDER
 		var bi: int = int(b[p])
-		if bi == 0xFF or bi >= Biomes.ORDER.size():
+		if bi == 0xFF or (bi & ~WORLD_BIT) >= Biomes.ORDER.size():
 			continue
-		orders.append([Biomes.ORDER[bi], b.decode_u16(p + 1), int(b[p + 3]), int(b[p + 4]), int(b[p + 5])])
+		var biome: String = Biomes.ORDER[bi & ~WORLD_BIT]
+		orders.append([Mail.WORLD if (bi & WORLD_BIT) != 0 else biome, b.decode_u16(p + 1), int(b[p + 3]), int(b[p + 4]),
+				int(b[p + 5]), biome])
 	queue_redraw()
 	return o + NET_TAIL
