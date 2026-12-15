@@ -258,18 +258,18 @@ func missing_gear() -> int:
 func chest_hint() -> String:
 	var need: int = missing_gear()
 	if need > 0:
-		return "Нужен %s · [E] — другой груз" % WormPets.gear_name(need).to_lower()
+		return tr("Нужен %s · [E] — другой груз") % WormPets.gear_name(need).to_lower()
 	var more: int = ask_count() - 1
 	# «открыть, выбрать груз · железная руда и ещё 1» в плашку уже не входило: короче.
-	return "[E] — выбрать груз · %s%s" % [DB.item_name(wanted()).to_lower(), (" и ещё %d" % more) if more > 0 else ""]
+	return tr("[E] — выбрать груз · %s%s") % [Tr.s(DB.item_name(wanted())).to_lower(), (tr(" и ещё %d") % more) if more > 0 else ""]
 
 
 ## То же для телефона: одна фраза без « · » (плашка телефона режет подсказку по нему): груз
 ## выбирают в окне ящика, тапом по ряду «что носить».
 func touch_hint() -> String:
 	var more: int = ask_count() - 1
-	return "[E] — ящик запроса: выбери груз в окне. Сейчас: %s%s" % [DB.item_name(wanted()).to_lower(),
-			(" и ещё %d" % more) if more > 0 else ""]
+	return tr("[E] — ящик запроса: выбери груз в окне. Сейчас: %s%s") % [Tr.s(DB.item_name(wanted())).to_lower(),
+			(tr(" и ещё %d") % more) if more > 0 else ""]
 
 
 ## Что сказать тому, кто сменил образец (Player после поворота): что теперь понесёт червь —
@@ -278,19 +278,19 @@ func touch_hint() -> String:
 ## рейса и что мне с этим делать?» — плейтест, декабрь 2026).
 func turned_note(_hero) -> PackedStringArray:
 	var want: int = wanted()
-	var name: String = DB.item_name(want).to_lower()
+	var name: String = Tr.s(DB.item_name(want)).to_lower()
 	var home: WormBurrow = WormPets.burrow_of(self)
 	var need: int = missing_gear()
 	if need > 0:
 		if home == null:
-			return PackedStringArray(["Груз «%s» — для червя, у которого есть %s. Пока выбери другой груз."
+			return PackedStringArray([tr("Груз «%s» — для червя, у которого есть %s. Пока выбери другой груз.")
 					% [name, WormPets.gear_name(need).to_lower()]])
 		# Нора то же самое скажет сама, когда червь встанет ждать, — второй раз не нужно.
 		home.gear_told(need)
 		return home.gear_help_lines(need)
 	if home == null:
-		return PackedStringArray(["Ящик запроса: %s. Червь из норы рядом будет носить этот груз сюда." % name])
-	return PackedStringArray(["Ящик запроса: %s. %s принесёт за рейс %d." % [name, home.worm_name(),
+		return PackedStringArray([tr("Ящик запроса: %s. Червь из норы рядом будет носить этот груз сюда.") % name])
+	return PackedStringArray([tr("Ящик запроса: %s. %s принесёт за рейс %d.") % [name, home.worm_name(),
 			home.load_of(want, false)]])
 
 

@@ -160,23 +160,23 @@ func interact(p) -> void:
 	var inv = p.get("inv")
 	var sel: ItemStack = inv.selected_stack() if inv != null else null
 	if sel == null or sel.is_empty() or not WormPets.is_feed(sel.id):
-		p.tell("Кормушка: %d из %d. Возьми в лапу %s — и E. От пирога червь носит больше." % [stock.size(),
-				Balance.PET_FEEDER_CAP, WormPets.TREATS_TEXT], Color(0.85, 0.9, 1.0))
+		p.tell(tr("Кормушка: %d из %d. Возьми в лапу %s — и E. От пирога червь носит больше.") % [stock.size(),
+				Balance.PET_FEEDER_CAP, tr(WormPets.TREATS_TEXT)], Color(0.85, 0.9, 1.0))
 		return
 	var left: int = receive_item(sel.id, sel.count)
 	if left == sel.count:
-		p.tell("Кормушка полна: %d из %d." % [stock.size(), Balance.PET_FEEDER_CAP], Color(1.0, 0.8, 0.6))
+		p.tell(tr("Кормушка полна: %d из %d.") % [stock.size(), Balance.PET_FEEDER_CAP], Color(1.0, 0.8, 0.6))
 		return
 	inv.remove_at(inv.selected, sel.count - left)
 	_sound("place", -12.0, 1.2)
-	p.tell("В кормушке %d из %d." % [stock.size(), Balance.PET_FEEDER_CAP], Color(0.75, 1.0, 0.7))
+	p.tell(tr("В кормушке %d из %d.") % [stock.size(), Balance.PET_FEEDER_CAP], Color(0.75, 1.0, 0.7))
 
 
 func logic_hint() -> String:
 	var n: int = food()
 	if n >= Balance.PET_FEEDER_CAP:
-		return "Кормушка полна: %d из %d" % [n, Balance.PET_FEEDER_CAP]
-	return "[E] — положить лакомство в кормушку: %d из %d" % [n, Balance.PET_FEEDER_CAP]
+		return tr("Кормушка полна: %d из %d") % [n, Balance.PET_FEEDER_CAP]
+	return tr("[E] — положить лакомство в кормушку: %d из %d") % [n, Balance.PET_FEEDER_CAP]
 
 
 func _on_destroyed() -> void:

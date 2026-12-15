@@ -752,6 +752,14 @@ msgid "Ящик запроса"
 msgstr "Request box"
 
 #: scripts/autoload/game.gd
+msgid "%s Шуршит слева."
+msgstr "%s Rustling on the left."
+
+#: scripts/autoload/game.gd
+msgid "%s Шуршит справа."
+msgstr "%s Rustling on the right."
+
+#: scripts/autoload/game.gd
 msgid "{arc} дуга: {how}"
 msgstr "{arc} arc: {how}"
 
@@ -1188,7 +1196,9 @@ msgid "Бубенчик звякнул в последний раз за эту 
 msgstr "The little bell jingled for the last time tonight. In the morning your kitty will be back on its paws."
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/autoload/lore.gd
+#: scripts/world/worm_pets.gd
 msgid "Бублик"
 msgstr "Bagel"
 
@@ -1210,7 +1220,9 @@ msgid "Бусинка"
 msgstr "Pearl"
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/autoload/lore.gd
+#: scripts/world/worm_pets.gd
 msgid "Буся"
 msgstr "Boo"
 
@@ -1508,8 +1520,10 @@ msgstr "Raisin"
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/autoload/lore.gd
 #: scripts/world/farm.gd
+#: scripts/world/worm_pets.gd
 msgid "Ириска"
 msgstr "Toffee"
 
@@ -1541,8 +1555,10 @@ msgstr "Chestnut"
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
 #. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/autoload/lore.gd
 #: scripts/world/workers.gd
+#: scripts/world/worm_pets.gd
 msgid "Кексик"
 msgstr "Cupcake"
 
@@ -1993,8 +2009,10 @@ msgstr "First Bed Glade"
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
 #. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/autoload/lore.gd
 #: scripts/world/workers.gd
+#: scripts/world/worm_pets.gd
 msgid "Пончик"
 msgstr "Donut"
 
@@ -7446,8 +7464,86 @@ msgid "Большой Мур шипит на тени: рядом с ним он
 msgstr "Big Mur hisses at the shadows: they won't come near him."
 
 #: scripts/entities/giant_worm.gd
+msgid "%s взял угощение вместо груза и уполз довольный. Ящик цел!"
+msgstr "%s took the treat instead of the cargo and crawled off happy. The box is safe!"
+
+#: scripts/entities/giant_worm.gd
+msgid "%s ещё жуёт. Подожди!"
+msgstr "%s is still chewing. Wait!"
+
+#: scripts/entities/giant_worm.gd
+msgid "%s любит вкусненькое: возьми в лапу %s — и E."
+msgstr "%s loves tasty things: hold %s — and E."
+
+#: scripts/entities/giant_worm.gd
+msgid "%s не дождался угощения и сердится!"
+msgstr "%s didn't get the treat and is angry!"
+
+#: scripts/entities/giant_worm.gd
+msgid "%s почти твой друг, но ему негде жить! Сделай нору, поставь её — и угости ещё раз."
+msgstr "%s is almost your friend, but he has nowhere to live! Make a burrow, place it — and give him a treat again."
+
+#: scripts/entities/giant_worm.gd
+msgid "%s принюхивается к лакомству! Подойди и нажми E — угости."
+msgstr "%s is sniffing the treat! Come closer and press E to feed him."
+
+#: scripts/entities/giant_worm.gd
+msgid "%s съел из ящика запроса %d шт. и опрокинул его! Поставь у ящика фонарь — света он боится."
+msgstr "%s ate %d items from the request box and knocked it over! Put a lamp by the box — he's afraid of light."
+
+#: scripts/entities/giant_worm.gd
+msgid "%s уполз в глубину и оставил рудный клубок!"
+msgstr "%s crawled into the depths and left a lump of ore!"
+
+#: scripts/entities/giant_worm.gd
+msgid "%s уполз в твою нору. Теперь его зовут %s! %s"
+msgstr "%s crawled into your burrow. His name is %s now! %s"
+
+#: scripts/entities/giant_worm.gd
+msgid "%s щурится от света и уползает! Фонари его отпугивают."
+msgstr "%s squints at the light and crawls away! Lamps scare him off."
+
+#: scripts/entities/giant_worm.gd
+msgid "%sСердечко %d из %d. Угости ещё!"
+msgstr "%sHeart %d of %d. Give him another treat!"
+
+#: scripts/entities/giant_worm.gd
+msgid "%sТри сердечка — %s теперь твой друг!"
+msgstr "%sThree hearts — %s is your friend now!"
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/entities/giant_worm.gd
+#: scripts/world/biome_style.gd
+msgid "Большой червь"
+msgstr "Big worm"
+
+#: scripts/entities/giant_worm.gd
+msgid "В этом мире уже слишком много ручных червей."
+msgstr "There are already too many pet worms in this world."
+
+#: scripts/entities/giant_worm.gd
+msgid "Ням! "
+msgstr "Yum! "
+
+#: scripts/entities/giant_worm.gd
+msgid "Ням-ням! Любимое лакомство — сразу два сердечка! "
+msgstr "Yum-yum! A favorite treat — two hearts at once! "
+
+#: scripts/entities/giant_worm.gd
 msgid "Ты прогнал дикого червя! Ящик цел. Фонарь у ящика — и он не придёт."
 msgstr "You chased off the wild worm! The box is safe. Put a lamp by the box and it won't come back."
+
+#: scripts/entities/giant_worm.gd
+msgid "У тебя уже %d %s — больше не бывает."
+msgstr "You already have %d %s — that's the most you can have."
+
+#: scripts/entities/giant_worm.gd
+msgid "У тебя уже %d %s. Ещё одного разрешит следующий уровень «Мастера червей»."
+msgstr "You already have %d %s. The next level of “Worm Master” allows one more."
+
+#: scripts/entities/giant_worm.gd
+msgid "У тебя уже есть ручной червь — %s. Второго разрешит навык «Мастер червей»."
+msgstr "You already have a pet worm — %s. The “Worm Master” skill allows a second one."
 
 #: scripts/entities/giant_worm.gd
 msgid "червь"
@@ -9160,6 +9256,18 @@ msgid " По очереди, рейс за рейсом."
 msgstr " One by one, trip after trip."
 
 #: scripts/machines/request_box.gd
+msgid " и ещё %d"
+msgstr " and %d more"
+
+#: scripts/machines/request_box.gd
+msgid "[E] — выбрать груз · %s%s"
+msgstr "[E] — choose cargo · %s%s"
+
+#: scripts/machines/request_box.gd
+msgid "[E] — ящик запроса: выбери груз в окне. Сейчас: %s%s"
+msgstr "[E] — request box: choose cargo in the window. Now: %s%s"
+
+#: scripts/machines/request_box.gd
 msgid "Больше %d — только без предела: нажми «−» до конца."
 msgstr "Over %d means no limit: press “−” all the way down."
 
@@ -9170,6 +9278,14 @@ msgstr "“%s” is cargo for a worm with the %s."
 #: scripts/machines/request_box.gd
 msgid "Груз «%s» — для червя, у которого есть %s. %s"
 msgstr "“%s” is cargo for a worm with the %s. %s"
+
+#: scripts/machines/request_box.gd
+msgid "Груз «%s» — для червя, у которого есть %s. Пока выбери другой груз."
+msgstr "Cargo “%s” is for a worm with a %s. For now, choose another cargo."
+
+#: scripts/machines/request_box.gd
+msgid "Нужен %s · [E] — другой груз"
+msgstr "Needs a %s · [E] — other cargo"
 
 #: scripts/machines/request_box.gd
 msgid "Червь носит без предела: пока ящик не полон."
@@ -9186,6 +9302,14 @@ msgstr "The worm brings: %s.%s"
 #: scripts/machines/request_box.gd
 msgid "Что-то червь носить должен: сначала выбери другой груз, потом сними этот."
 msgstr "The worm must bring something: pick another cargo first, then remove this one."
+
+#: scripts/machines/request_box.gd
+msgid "Ящик запроса: %s. %s принесёт за рейс %d."
+msgstr "Request box: %s. %s will bring %d per trip."
+
+#: scripts/machines/request_box.gd
+msgid "Ящик запроса: %s. Червь из норы рядом будет носить этот груз сюда."
+msgstr "Request box: %s. The worm from the burrow nearby will bring this cargo here."
 
 #: scripts/machines/request_box.gd
 msgid "без предела"
@@ -10186,12 +10310,228 @@ msgid "сундук заперт"
 msgstr "chest is locked"
 
 #: scripts/machines/worm_burrow.gd
+msgid " и ему впору %s"
+msgstr " and he's ready for the %s"
+
+#: scripts/machines/worm_burrow.gd
+msgid "%s в рейсе. Надень, когда вернётся."
+msgstr "%s is on a trip. Put it on when he's back."
+
+#: scripts/machines/worm_burrow.gd
+msgid "%s в рейсе. Позови его, когда вернётся."
+msgstr "%s is on a trip. Call him when he's back."
+
+#: scripts/machines/worm_burrow.gd
+msgid "%s в рейсе: несёт %s. Вернётся через %d с."
+msgstr "%s is on a trip: bringing %s. Back in %d s."
+
+#: scripts/machines/worm_burrow.gd
+msgid "%s вернулся из первого рейса: %s × %d. Загляни в ящик запроса!"
+msgstr "%s is back from his first trip: %s × %d. Look in the request box!"
+
+#: scripts/machines/worm_burrow.gd
+msgid "%s впору червю %d-го уровня: %s подрастёт через %d %s."
+msgstr "The %s fits a level %d worm: %s will grow in %d %s."
+
+#: scripts/machines/worm_burrow.gd
+msgid "%s голоден и спит. Положи лакомство в кормушку у норы."
+msgstr "%s is hungry and asleep. Put a treat in the feeder by the burrow."
+
+#: scripts/machines/worm_burrow.gd
+msgid "%s ещё мал для этого: %s впору червю %d-го уровня. До роста рейсов: %d."
+msgstr "%s is too small for that: the %s fits a level %d worm. Trips until he grows: %d."
+
+#: scripts/machines/worm_burrow.gd
+msgid "%s ждёт: %s."
+msgstr "%s is waiting: %s."
+
+#: scripts/machines/worm_burrow.gd
+msgid "%s надел %s! Теперь в ящике запроса можно выбрать: %s."
+msgstr "%s put on the %s! Now you can choose in the request box: %s."
+
+#: scripts/machines/worm_burrow.gd
+msgid "%s переехал в эту нору!"
+msgstr "%s moved into this burrow!"
+
+#: scripts/machines/worm_burrow.gd
+msgid "%s подрос! Теперь носит больше%s."
+msgstr "%s grew! Now he carries more%s."
+
+#: scripts/machines/worm_burrow.gd
+msgid "%s принёс чешуйку! Она в ящике запроса: на снаряжение или украшение норы."
+msgstr "%s brought a worm scale! It's in the request box: for gear or to decorate the burrow."
+
+#: scripts/machines/worm_burrow.gd
+msgid "%s проголодался и уснул. Положи лакомство в кормушку у норы."
+msgstr "%s got hungry and fell asleep. Put a treat in the feeder by the burrow."
+
+#: scripts/machines/worm_burrow.gd
+msgid "%s съел пирог! %d рейса несёт больше и сам сторожит ящик."
+msgstr "%s ate the pie! For %d trips he carries more and guards the box himself."
+
+#: scripts/machines/worm_burrow.gd
+msgid "%s уже дорос. %s делают лапками: %s. Чешуйку червь приносит каждый %d-й рейс. Надеть — E у норы."
+msgstr "%s is big enough. The %s is made by paw: %s. The worm brings a worm scale every %d trips. To put it on — E at the burrow."
+
+#: scripts/machines/worm_burrow.gd
+msgid ", до роста: %d"
+msgstr ", until he grows: %d"
+
+#: scripts/machines/worm_burrow.gd
+msgid "[E] — %s в рейсе, ещё %d с"
+msgstr "[E] — %s is on a trip, %d s more"
+
+#: scripts/machines/worm_burrow.gd
+msgid "[E] — %s ждёт: %s"
+msgstr "[E] — %s is waiting: %s"
+
+#: scripts/machines/worm_burrow.gd
+msgid "[E] — %s спит: кормушка пуста"
+msgstr "[E] — %s is asleep: the feeder is empty"
+
+#: scripts/machines/worm_burrow.gd
+msgid "[E] — надеть на червя: %s"
+msgstr "[E] — put on the worm: %s"
+
+#: scripts/machines/worm_burrow.gd
+msgid "[E] — нора пуста: приручи или позови червя"
+msgstr "[E] — empty burrow: tame or call a worm"
+
+#: scripts/machines/worm_burrow.gd
+msgid "[E] — погладить: %s · рейсов: %d"
+msgstr "[E] — pet: %s · trips: %d"
+
+#: scripts/machines/worm_burrow.gd
+msgid "[E] — украсить нору: %s"
+msgstr "[E] — decorate the burrow: %s"
+
+#: scripts/machines/worm_burrow.gd
+msgid "В норе живёт %s. Позови его в другую нору — тогда эту можно забрать."
+msgstr "%s lives in this burrow. Call him to another burrow — then you can pick this one up."
+
+#: scripts/machines/worm_burrow.gd
+msgid "Груз «%s» — для червя, у которого есть %s. Пока выбери в ящике запроса другой груз."
+msgstr "Cargo “%s” is for a worm with a %s. For now, choose another cargo in the request box."
+
+#: scripts/machines/worm_burrow.gd
+msgid "Здесь живёт %s — червь другого котика"
+msgstr "%s lives here — another kitty's worm"
+
+#: scripts/machines/worm_burrow.gd
+msgid "Здесь живёт %s — червь котика %s."
+msgstr "%s lives here — %s's worm."
+
+#: scripts/machines/worm_burrow.gd
+msgid "Кормушка и ящик запроса рядом — он уже собирается в рейс."
+msgstr "The feeder and the request box are nearby — he's getting ready for a trip."
+
+#: scripts/machines/worm_burrow.gd
+msgid "Мур! %s доволен. Рейсов: %d%s."
+msgstr "Purr! %s is happy. Trips: %d%s."
+
+#: scripts/machines/worm_burrow.gd
+msgid "Нора другого котика"
+msgstr "Another kitty's burrow"
+
+#: scripts/machines/worm_burrow.gd
+msgid "Нора ждёт нового червя. Переселить сюда %s — нажми E ещё раз."
+msgstr "The burrow is waiting for a new worm. To move %s here, press E again."
+
+#: scripts/machines/worm_burrow.gd
 msgid "Нора пуста. Найди червя в глубине и угости его три раза — он поселится здесь."
 msgstr "The burrow is empty. Find a worm deep underground and give it a treat three times — it will settle here."
 
 #: scripts/machines/worm_burrow.gd
 msgid "Нора уже украшена целиком."
 msgstr "The burrow is already fully decorated."
+
+#: scripts/machines/worm_burrow.gd
+msgid "Нора украшена: %s (%d из %d)."
+msgstr "Burrow decorated: %s (%d of %d)."
+
+#: scripts/machines/worm_burrow.gd
+msgid "Положи лакомство в кормушку — и он пойдёт в рейс."
+msgstr "Put a treat in the feeder — and he'll go on a trip."
+
+#: scripts/machines/worm_burrow.gd
+msgid "Поставь рядом кормушку и ящик запроса."
+msgstr "Place a feeder and a request box nearby."
+
+#: scripts/machines/worm_burrow.gd
+msgid "Поставь рядом кормушку — не дальше %d клеток от норы."
+msgstr "Place a feeder nearby — within %d squares of the burrow."
+
+#: scripts/machines/worm_burrow.gd
+msgid "Поставь рядом ящик запроса — не дальше %d клеток от норы."
+msgstr "Place a request box nearby — within %d squares of the burrow."
+
+#: scripts/machines/worm_burrow.gd
+msgid "У %s уже есть %s."
+msgstr "%s already has a %s."
+
+#: scripts/machines/worm_burrow.gd
+msgid "Это нора другого котика%s."
+msgstr "This is another kitty's burrow%s."
+
+#: scripts/machines/worm_burrow.gd
+msgid "груза в ящике хватает"
+msgstr "enough cargo in the box"
+
+#: scripts/machines/worm_burrow.gd
+msgid "груза хватает"
+msgstr "enough cargo"
+
+#: scripts/machines/worm_burrow.gd
+msgid "для этого образца нужен %s"
+msgstr "this cargo needs a %s"
+
+#: scripts/machines/worm_burrow.gd
+msgid "кормушка пуста"
+msgstr "the feeder is empty"
+
+#: scripts/machines/worm_burrow.gd
+msgid "нет ящика запроса"
+msgstr "no request box"
+
+#: scripts/machines/worm_burrow.gd
+msgid "нужен %s"
+msgstr "needs a %s"
+
+#: scripts/machines/worm_burrow.gd
+msgid "по соседству"
+msgstr "the neighbor kitty"
+
+#: scripts/machines/worm_burrow.gd
+msgid "рядом нет кормушки"
+msgstr "no feeder nearby"
+
+#: scripts/machines/worm_burrow.gd
+msgid "рядом нет ящика запроса"
+msgstr "no request box nearby"
+
+#: scripts/machines/worm_burrow.gd
+msgid "ящик запроса полон"
+msgstr "the request box is full"
+
+#: scripts/machines/worm_feeder.gd
+msgid "[E] — положить лакомство в кормушку: %d из %d"
+msgstr "[E] — put a treat in the feeder: %d of %d"
+
+#: scripts/machines/worm_feeder.gd
+msgid "В кормушке %d из %d."
+msgstr "In the feeder: %d of %d."
+
+#: scripts/machines/worm_feeder.gd
+msgid "Кормушка полна: %d из %d"
+msgstr "Feeder is full: %d of %d"
+
+#: scripts/machines/worm_feeder.gd
+msgid "Кормушка полна: %d из %d."
+msgstr "The feeder is full: %d of %d."
+
+#: scripts/machines/worm_feeder.gd
+msgid "Кормушка: %d из %d. Возьми в лапу %s — и E. От пирога червь носит больше."
+msgstr "Feeder: %d of %d. Hold %s — and E. After a pie the worm carries more."
 
 #: scripts/main.gd
 msgid " · дальше — «%s»"
@@ -15464,6 +15804,71 @@ msgstr "Green"
 msgid "Пурпурный"
 msgstr "Magenta"
 
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Грибница шевелится… рядом Грибной червь! Слепой, идёт на шум, боится света; камень не прогрызёт."
+msgstr "The mycelium stirs… a Mushroom worm is near! It's blind, follows noise and fears light; it can't chew through stone."
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Грибной червь"
+msgstr "Mushroom worm"
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Земля дрожит… рядом Большой червь! Он слепой и идёт на шум — копай тише, свети фонарём; каменную стену он не прогрызёт. После трёх ударов огрызается — отскочи!"
+msgstr "The ground shakes… a Big worm is near! It's blind and follows noise — dig quietly, use a lamp; it can't chew through a stone wall. After three hits it snaps back — jump away!"
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Каменный червь"
+msgstr "Stone worm"
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Лава булькает… рядом Огненный червь! Плавает в лаве, идёт на шум, боится света; камень не прогрызёт."
+msgstr "The lava bubbles… a Fire worm is near! It swims in lava, follows noise and fears light; it can't chew through stone."
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Ледяной червь"
+msgstr "Ice worm"
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Лёд трещит… рядом Ледяной червь! Грызёт лёд и снег, идёт на шум; камень и свет фонаря его останавливают."
+msgstr "The ice cracks… an Ice worm is near! It chews ice and snow and follows noise; stone and lamplight stop it."
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Огненный червь"
+msgstr "Fire worm"
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Песок шуршит… рядом Песчаный червь! Ныряет в песок и песчаник, идёт на шум; свет фонаря его отпугивает."
+msgstr "The sand rustles… a Sand worm is near! It dives into sand and sandstone and follows noise; lamplight scares it off."
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Песчаный червь"
+msgstr "Sand worm"
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Скалы гудят… рядом Каменный червь! Грызёт даже камень — спасают стальная стена, руда и свет фонаря."
+msgstr "The rocks hum… a Stone worm is near! It chews even stone — a steel wall, ore and lamplight will save you."
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Трубный червь"
+msgstr "Pipe worm"
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Трубы гудят… рядом Трубный червь! Слепой, идёт на шум, боится света; камень не прогрызёт."
+msgstr "The pipes hum… a Pipe worm is near! It's blind, follows noise and fears light; it can't chew through stone."
+
 #: scripts/world/biomes.gd
 msgid "Адский край"
 msgstr "Lava Land"
@@ -16361,3 +16766,119 @@ msgid "работник"
 msgid_plural "работников"
 msgstr[0] "worker"
 msgstr[1] "workers"
+
+#: scripts/world/worm_pets.gd
+msgid " Любимое — %s: два сердечка сразу."
+msgstr " Favorite — %s: two hearts at once."
+
+#: scripts/world/worm_pets.gd
+msgid "%s не смог прогрызть стену вокруг ящика запроса и уполз."
+msgstr "%s couldn't chew through the wall around the request box and crawled away."
+
+#: scripts/world/worm_pets.gd
+msgid "%s подкрался к ящику запроса, но испугался света и уполз. Фонарь бережёт груз!"
+msgstr "%s crept up to the request box, but got scared of the light and crawled away. The lamp keeps the cargo safe!"
+
+#: scripts/world/worm_pets.gd
+msgid "%s подкрался к ящику запроса, но твой червь его прогнал!"
+msgstr "%s crept up to the request box, but your worm chased him off!"
+
+#: scripts/world/worm_pets.gd
+msgid "%s уполз от ящика запроса."
+msgstr "%s crawled away from the request box."
+
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
+#: scripts/world/worm_pets.gd
+msgid "Жужа"
+msgstr "Buzzy"
+
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
+#: scripts/world/worm_pets.gd
+msgid "Копуша"
+msgstr "Slowpoke"
+
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
+#: scripts/world/worm_pets.gd
+msgid "Крендель"
+msgstr "Pretzel"
+
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
+#: scripts/world/worm_pets.gd
+msgid "Лапша"
+msgstr "Noodle"
+
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
+#: scripts/world/worm_pets.gd
+msgid "Макарон"
+msgstr "Macaroni"
+
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
+#: scripts/world/worm_pets.gd
+msgid "Мармелад"
+msgstr "Gummy"
+
+#: scripts/world/worm_pets.gd
+msgid "Новые рецепты: нора, кормушка и ящик запроса. Другу нужна нора — без неё он не останется."
+msgstr "New recipes: burrow, feeder and request box. Your friend needs a burrow — without it he won't stay."
+
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
+#: scripts/world/worm_pets.gd
+msgid "Пружинка"
+msgstr "Springy"
+
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
+#: scripts/world/worm_pets.gd
+msgid "Тянучка"
+msgstr "Chewy"
+
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
+#: scripts/world/worm_pets.gd
+msgid "Усик"
+msgstr "Feeler"
+
+#: scripts/world/worm_pets.gd
+msgid "Червя можно приручить! Возьми в лапу яблоко, вишню, кокос, гриб или шишку и трижды угости его: E."
+msgstr "You can tame the worm! Hold an apple, a cherry, a coconut, a mushroom or a pine cone and feed him three times: E."
+
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
+#: scripts/world/worm_pets.gd
+msgid "Шнурок"
+msgstr "Shoelace"
+
+#. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
+#: scripts/world/worm_pets.gd
+msgid "Шуршик"
+msgstr "Swishy"
+
+#. украшения норы червя: «Нора украшена: фонарик (2 из 4)»
+#: scripts/world/worm_pets.gd
+msgid "табличка с сердечком"
+msgstr "sign with a heart"
+
+#. украшения норы червя: «Нора украшена: фонарик (2 из 4)»
+#: scripts/world/worm_pets.gd
+msgid "флажок"
+msgstr "flag"
+
+#. украшения норы червя: «Нора украшена: фонарик (2 из 4)»
+#: scripts/world/worm_pets.gd
+msgid "фонарик"
+msgstr "lantern"
+
+#. украшения норы червя: «Нора украшена: фонарик (2 из 4)»
+#: scripts/world/worm_pets.gd
+msgid "цветы у входа"
+msgstr "flowers at the entrance"
+
+#. лакомства червя после «возьми в лапу»: «Возьми в лапу яблоко, вишню, кокос, гриб или шишку — и E»
+#: scripts/world/worm_pets.gd
+msgid "яблоко, вишню, кокос, гриб или шишку"
+msgstr "an apple, a cherry, a coconut, a mushroom or a pine cone"
+
+#: scripts/world/worm_raids.gd
+msgid "Дикий червь"
+msgstr "Wild worm"
+
+#: scripts/world/worm_raids.gd
+msgid "Земля дрожит у ящика запроса! Ползёт дикий червь: поставь рядом фонарь или прогони его."
+msgstr "The ground shakes by the request box! A wild worm is coming: put a lamp nearby or chase it off."

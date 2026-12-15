@@ -62,6 +62,8 @@ const NINJA: Dictionary = {
 ## лакомство: при приручении даёт сразу два сердечка (docs/worms.md).
 ##   deco — "" нет, "icicles" сосульки, "caps" грибочки, "plates" каменные пластины,
 ##          "embers" тлеющие трещинки, "bolts" заклёпки, "sand" песчаный гребень.
+# i18n: таблица
+# TRANSLATORS: имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
 const WORMS: Dictionary = {
 	"meadow": {"name": "Большой червь", "treat": IDs.I.APPLE, "body": Color("#C9779E"), "dark": Color("#8E4A72"),
 		"belly": Color("#E8A7C2"), "spot": Color("#7FE6D2"), "deco": "",
