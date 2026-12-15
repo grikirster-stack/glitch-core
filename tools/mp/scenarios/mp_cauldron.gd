@@ -9,7 +9,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##    его героя, котёл сварил и насчитал два верных; клиент видел дары в котле и варку, ему
 ##    сказано «почти», его котёл помнит счёт;
 ##  * клиент кладёт три дара рецепта: зелье приходит в его рюкзак, ему сказано про рецепт, хосту
-##    — что рецепт найден; котёл у клиента показывает рецепт края;
+##    — что рецепт найден; котёл у клиента показывает рецепт края; край записан в книгу
+##    рецептов клиента (личное событие «запись в альбом»), а не хоста; хроника мира помнит;
 ##  * клиент пьёт зелье: у хоста зелье ушло, прокси — мышка, тени её не видят, в строке
 ##    состояния стоит байт формы; клиент — мышка, ему сказано; его шаг хост принимает без поправок;
 ##  * хост сам становится мышкой: клиент видит мышкой его марионетку;
@@ -48,6 +49,7 @@ func run_host() -> void:
 		finish()
 		return
 	Game.brew_state = 0
+	_clear_book()
 	var recipe: Array = Cauldron.world_recipe()
 	var stranger: int = _stranger()
 	# Ровное место у лагеря: герой клиента — в двух клетках от котла.
@@ -98,6 +100,8 @@ func run_host() -> void:
 			"зелий %d" % p0.inv.count_of(IDs.I.MOUSE_POTION))
 	ok("хост: его герою сказано, что рецепт края найден", note_has("Секретный рецепт края найден")
 			and note_has("любой котёл"), _notes())
+	ok("хост: варил клиент — в книгу хоста край не попал; хроника мира помнит находку", not RecipeAlbum.has(World.biome)
+			and _chronicle_has("brew"))
 
 	# --- 3. Клиент пьёт зелье и бежит.
 	var corr0: int = int(np()._st[p0.peer_id]["corr_n"])
@@ -153,6 +157,7 @@ func run_client(i: int) -> void:
 	await barrier("placed")
 	var recipe: Array = Cauldron.world_recipe()
 	var stranger: int = _stranger()
+	_clear_book()
 	var at = share_get("pot")
 	var pot_cell: Vector2i = Vector2i(int(at[0]), int(at[1])) if at is Array else Vector2i(-1, -1)
 	ok("c%d: котёл пришёл с хоста" % i, await wait_until(func() -> bool: return World.machines.get(pot_cell) is Cauldron, WAIT))
@@ -191,6 +196,8 @@ func run_client(i: int) -> void:
 		return note_has("Секретный рецепт края найден"), WAIT), _notes())
 	ok("c%d: котёл у клиента показывает рецепт края" % i, await wait_until(func() -> bool: return pot.known(), WAIT)
 			and pot.logic_hint().contains("Рецепт: %s" % Cauldron.names(recipe)), pot.logic_hint())
+	ok("c%d: край записан в его книгу рецептов — в профиле клиента, и ему об этом сказано" % i, await wait_until(func() -> bool:
+		return RecipeAlbum.has(World.biome), WAIT) and RecipeAlbum.count() == 1 and note_has("В книге рецептов новый край"), _notes())
 	await barrier("found", -1, LONG)
 
 	# --- 3. Выпить и побежать.
@@ -262,6 +269,25 @@ func _put(id: int, pot: Cauldron) -> bool:
 	await wait(0.15)
 	release(KEY_E)
 	return await wait_until(func() -> bool: return pot.pot.size() == before + 1 or pot.brewing, WAIT)
+
+
+## Стереть книгу рецептов в профиле этого процесса: прогон начинает с пустой.
+func _clear_book() -> void:
+	var cfg: ConfigFile = ConfigFile.new()
+	var path: String = Profile.default_path()
+	if Profile.fetch(cfg, path) == OK and cfg.has_section(RecipeAlbum.SECTION):
+		cfg.erase_section(RecipeAlbum.SECTION)
+		Profile.store(cfg, path)
+	RecipeAlbum.forget()
+
+
+## Есть ли в хронике мира событие вида kind.
+func _chronicle_has(kind: String) -> bool:
+	for rec in Chronicle.list:
+		for e in (rec as Dictionary).get("ev", []):
+			if String(e[0]) == kind:
+				return true
+	return false
 
 
 func _notes() -> String:

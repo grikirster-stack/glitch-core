@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 112
-const SCHEMA_HASH: String = "df0bc48c427d42f44a056133559d0408"
+const SCHEMA_PROTO: int = 113
+const SCHEMA_HASH: String = "65612319fcb64e9bb7fe6837365afcb8"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -531,6 +531,14 @@ func _codec() -> bool:
 			and int(et.get("thread", -1)) == Atelier.LIGHT_RAINBOW and NetCodec.Ev.THREAD == NetCodec.Ev.RENT + 1
 			and NetCodec.decode_event(NetCodec.encode_thread(Vector2.ZERO, 1) + PackedByteArray([0])).is_empty()
 			and NetCodec.decode_event(NetCodec.encode_thread(Vector2.ZERO, 1).slice(0, 5)).is_empty(), str(et))
+	# Запись в альбом профиля (PROTO 113): хост говорит владельцу героя, в какой альбом и что
+	# записать — книга рецептов и номер края (RecipeAlbum, ADR-029).
+	var ea: Dictionary = NetCodec.decode_event(NetCodec.encode_album(Vector2(60, 70), NetCodec.ALBUM_RECIPES, 5))
+	ok("EVENT запись в альбом: какой альбом и что; битый → {}", ea.get("type") == NetCodec.Ev.ALBUM
+			and int(ea.get("album", -1)) == NetCodec.ALBUM_RECIPES and int(ea.get("value", -1)) == 5
+			and NetCodec.Ev.ALBUM == NetCodec.Ev.THREAD + 1
+			and NetCodec.decode_event(NetCodec.encode_album(Vector2.ZERO, 1, 2) + PackedByteArray([0])).is_empty()
+			and NetCodec.decode_event(NetCodec.encode_album(Vector2.ZERO, 1, 2).slice(0, 6)).is_empty(), str(ea))
 	var snd_ok: bool = NetCodec.SOUNDS.size() <= 256
 	for i in NetCodec.SOUNDS.size():
 		snd_ok = snd_ok and NetCodec.sound_id(NetCodec.sound_name(i)) == i
