@@ -91,20 +91,21 @@ static func exists(s: String = slot) -> bool:
 	return FileAccess.file_exists(path_for(s))
 
 
-## Почему сейчас нельзя сохраниться (пустая строка — можно).
+## Почему сейчас нельзя сохраниться (пустая строка — можно). Причина — русский ключ: её
+## сравнивают и пишут в журнал; на языке игрока её показывает тот, кто показывает (tr).
 static func save_blocker() -> String:
 	if Net.is_client():   # СЕТЬ (ADR-002 § 4.9): сохраняет только хост
 		return NET_HOST_SAVES
-	if Game.first_flight(): return "путевой журнал автоматически сохраняет этапы рейса"
+	if Game.first_flight(): return "путевой журнал автоматически сохраняет этапы рейса"   # i18n: таблица
 	if Game.in_mission():
 		return MISSION_NO_SAVE
 	var p = Game.player
 	if p == null or not is_instance_valid(p):
-		return "нет игрока"
+		return "нет игрока"   # i18n: таблица
 	if Game.state != Game.State.PLAYING:
-		return "забег окончен"
+		return "забег окончен"   # i18n: таблица
 	if bool(p.get("dead")):
-		return "котик отдыхает"
+		return "котик отдыхает"   # i18n: таблица
 	return ""
 
 
@@ -967,8 +968,8 @@ static func apply_join(d: Dictionary) -> bool:
 ## (и свой) получают своё по uid, остальные ждут в Net.parked до входа; незнакомый uid
 ## входит со стартовым набором.
 
-const NET_HOST_SAVES: String = "сохраняет хост"
-const MISSION_NO_SAVE: String = "в главе кампании сохранений нет — её можно начать заново"
+const NET_HOST_SAVES: String = "сохраняет хост"   # i18n: таблица
+const MISSION_NO_SAVE: String = "в главе кампании сохранений нет — её можно начать заново"   # i18n: таблица
 const NET_LOAD_IN_MENU: String = "в сети загрузка — из меню при создании игры"
 
 static var _net_loading: bool = false

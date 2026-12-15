@@ -1,6 +1,6 @@
 extends SceneTree
 ## Кадры всего интерфейса забега для проверки глазами: HUD днём и ночью, рюкзак с крафтом,
-## дневник, тетрадь схем, пауза, навыки, передышка, победа. Один прогон — один экран:
+## дневник, тетрадь схем, пауза, «Управление», навыки, передышка, победа. Один прогон — один экран:
 ## размер окна задаёт соотношение сторон холста, --touch включает сенсорную раскладку,
 ## --ui-scale — «Размер интерфейса». Окно за экраном, без звука, сам выходит (≤ 60 с).
 ##
@@ -13,7 +13,8 @@ extends SceneTree
 ## Телефон стоя (холст 1280×2844):
 ##   … --resolution 486x1080 --touch --script res://tools/ui_audit_shot.gd -- --ui-scale=2.5 --out=…/portrait/
 ##
-## --only=hud_play,backpack — снять только названные кадры. Растяжку проекта не трогаем:
+## --only=hud_play,backpack — снять только названные кадры; --lang=en — на другом языке
+## (ADR-013): так сняты английские кадры паузы для документов. Растяжку проекта не трогаем:
 ## canvas_items/expand из project.godot, как в игре. Рядом с кадрами ложится sizes.txt:
 ## холст, коэффициенты панелей и кегли в мм на телефоне 6,1″ и мониторе 24″.
 
@@ -416,10 +417,15 @@ func _run() -> void:
 				ui.get("neuron").close()
 
 	# 7. Пауза и навыки.
-	if _want("pause") or _want("skills") or _want("save_as"):
+	if _want("pause") or _want("skills") or _want("save_as") or _want("controls"):
 		var pause: Node = ui.get("pause")
 		pause.call("open")
 		await _shot("pause", hud)
+		# «Управление»: таблица «что нажать — что будет» для этого устройства.
+		if _want("controls"):
+			pause.call("show_controls")
+			await _shot("controls", hud)
+			pause.call("_show_items")
 		# «Сохранить как…»: страница с полем названия (самое длинное название).
 		pause.call("show_save_as")
 		(pause.get("name_edit") as LineEdit).text = "Замок на горе у озера 24"

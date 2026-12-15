@@ -9,19 +9,24 @@ extends RefCounted
 ##
 ## Правила текста: слева — что нажать, справа — что будет, коротко и глаголом. Слов «ЛКМ» и
 ## «ПКМ» нет: ребёнок говорит «левая кнопка мыши».
+##
+## Язык (ADR-013): таблицы ниже — русские, по ним же строки подменяются (колесо, ступенька,
+## мастерская). На языке игрока их отдают rows() и lead(): страница считает высоту строк по
+## тому тексту, который покажет.
 
 ## Подписи строк про колесо мыши: как есть и при настройке «Колесо мыши: зум».
-const WHEEL_ITEMS: String = "1 … 0, колесо мыши"
-const WHEEL_ZOOM: String = "Ctrl и колесо,  +  −"
-const WHEEL_ITEMS_ALT: String = "1 … 0, Ctrl и колесо"
-const WHEEL_ZOOM_ALT: String = "Колесо мыши,  +  −"
+const WHEEL_ITEMS: String = "1 … 0, колесо мыши"   # i18n: таблица
+const WHEEL_ZOOM: String = "Ctrl и колесо,  +  −"   # i18n: таблица
+const WHEEL_ITEMS_ALT: String = "1 … 0, Ctrl и колесо"   # i18n: таблица
+const WHEEL_ZOOM_ALT: String = "Колесо мыши,  +  −"   # i18n: таблица
 
 ## Строка телефона про ступеньку: как есть и при настройке «Ступеньки: кнопкой».
-const STEP_KEY: String = "Ступенька на пути"
-const STEP_AUTO: String = "котик запрыгнет сам"
-const STEP_BUTTON: String = "жми «прыжок» или веди джойстик вверх"
+const STEP_KEY: String = "Ступенька на пути"   # i18n: таблица
+const STEP_AUTO: String = "котик запрыгнет сам"   # i18n: таблица
+const STEP_BUTTON: String = "жми «прыжок» или веди джойстик вверх"   # i18n: таблица
 
 ## Компьютер: [что нажать, что будет].
+# i18n: таблица
 const DESK: Array = [
 	["A  D  или стрелки", "идти"],
 	["Пробел или W", "прыжок; у стены держи — лезет вверх"],
@@ -48,6 +53,7 @@ const DESK: Array = [
 ]
 
 ## Телефон: [что нажать, что будет].
+# i18n: таблица
 const TOUCH: Array = [
 	["Джойстик слева", "идти; вверх — прыжок, вниз — сесть"],
 	["«прыжок»", "прыгнуть; у стены держи — лезет вверх"],
@@ -68,15 +74,18 @@ const TOUCH: Array = [
 ## Мастерская (ADR-011) — одиночная игра без теней: строки про чат, перекличку и импульс там
 ## ни к чему. На их месте — полёт и кнопка времени, число строк то же (окно паузы рассчитано
 ## на него). Ключ — левая подпись строки, которую заменяем.
+# i18n: таблица
 const CREATIVE_DESK: Dictionary = {
 	"T или Enter": ["T", "мастерская: время — утро, день, ночь"],
 	"G": ["Пробел дважды", "мастерская: полёт; W и S — выше и ниже"],
 }
+# i18n: таблица
 const CREATIVE_TOUCH: Dictionary = {
 	"«импульс»": ["«полёт» и «время»", "летать; часы: утро, день, ночь"],
 }
 
 ## Редактор карты (ADR-011, этап М5): котика на карте нет, клавиши и жесты — свои.
+# i18n: таблица
 const EDITOR_DESK: Array = [
 	["W  A  S  D  или стрелки", "вести камеру; с Shift — быстрее"],
 	["Колесо мыши,  +  −", "приблизить и отдалить"],
@@ -97,6 +106,7 @@ const EDITOR_DESK: Array = [
 	["F5 или Ctrl+S,  F9", "сохранить; F9 два раза — загрузить"],
 	["Esc", "пауза: «Играть на этой карте»"],
 ]
+# i18n: таблица
 const EDITOR_TOUCH: Array = [
 	["Палец по карте", "рисует выбранным инструментом"],
 	["Два пальца", "двигать карту, приблизить и отдалить"],
@@ -112,29 +122,31 @@ const EDITOR_TOUCH: Array = [
 ]
 
 ## Одна строка над таблицей: главное сходство с играми, которые ребёнок уже знает.
-const LEAD_DESK: String = "Как в Майнкрафте: левая кнопка мыши ломает, правая — ставит и открывает."
-const LEAD_TOUCH: String = "Палец на земле копает, тап по вещи — открывает."
-const LEAD_EDITOR: String = "Редактор карты: слева палитра, сверху инструменты. Котика на карте нет."
+const LEAD_DESK: String = "Как в Майнкрафте: левая кнопка мыши ломает, правая — ставит и открывает."   # i18n: таблица
+const LEAD_TOUCH: String = "Палец на земле копает, тап по вещи — открывает."   # i18n: таблица
+const LEAD_EDITOR: String = "Редактор карты: слева палитра, сверху инструменты. Котика на карте нет."   # i18n: таблица
 
 
 ## Строки справки для этого устройства. wheel_zoom — настройка «Колесо мыши: зум»: колесо
 ## приближает и отдаляет, а вещи листает Ctrl и колесо. auto_step — настройка телефона
 ## «Ступеньки: сам»; при «кнопкой» строка про ступеньку говорит, чем на неё запрыгнуть.
 ## creative — игра в мастерской: вместо строк про сеть и тени — полёт и кнопка времени.
-## editor — открыт редактор карты: своя таблица, без котика.
+## editor — открыт редактор карты: своя таблица, без котика. Строки — на языке игрока.
 static func rows(touch: bool, wheel_zoom: bool = false, auto_step: bool = true, creative: bool = false,
 		editor: bool = false) -> Array:
+	var out: Array = []
 	if editor:
-		return (EDITOR_TOUCH if touch else EDITOR_DESK).duplicate(true)
+		for row in (EDITOR_TOUCH if touch else EDITOR_DESK):
+			out.append(_shown(row))
+		return out
 	var swap: Dictionary = {}
 	if creative:
 		swap = CREATIVE_TOUCH if touch else CREATIVE_DESK
-	var out: Array = []
 	for row in (TOUCH if touch else DESK):
 		var key: String = String(row[0])
 		var what: String = String(row[1])
 		if swap.has(key):
-			out.append((swap[key] as Array).duplicate())
+			out.append(_shown(swap[key]))
 			continue
 		if touch and not auto_step and key == STEP_KEY:
 			what = STEP_BUTTON
@@ -142,11 +154,18 @@ static func rows(touch: bool, wheel_zoom: bool = false, auto_step: bool = true, 
 			key = WHEEL_ITEMS_ALT
 		elif not touch and wheel_zoom and key == WHEEL_ZOOM:
 			key = WHEEL_ZOOM_ALT
-		out.append([key, what])
+		out.append(_shown([key, what]))
 	return out
 
 
+## Строка таблицы на языке игрока: [что нажать, что будет]. Подпись без русских букв
+## («Shift», «E») в каталоге не лежит и выходит как есть.
+static func _shown(row: Array) -> Array:
+	return [Tr.s(String(row[0])), Tr.s(String(row[1]))]
+
+
+## Зачин страницы — на языке игрока.
 static func lead(touch: bool, editor: bool = false) -> String:
 	if editor:
-		return LEAD_EDITOR
-	return LEAD_TOUCH if touch else LEAD_DESK
+		return Tr.s(LEAD_EDITOR)
+	return Tr.s(LEAD_TOUCH if touch else LEAD_DESK)
