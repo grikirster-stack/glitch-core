@@ -85,6 +85,8 @@ const C_OK: Color = Color(0.45, 0.95, 0.55)
 const C_BAD: Color = Color(1.0, 0.5, 0.45)
 const C_WARN: Color = Color(1.0, 0.72, 0.35)
 const C_CHEST: Color = Color(1.0, 0.8, 0.4)
+## Своё в сундуке соседа: рамка и лапка на ячейке (ADR-009 § 21).
+const C_MINE_CELL: Color = Color(0.55, 0.92, 0.6)
 
 var player = null    ## Игрок (без типа — во избежание цикла зависимостей).
 var chest = null     ## Открытый сундук.
@@ -1172,13 +1174,18 @@ func _draw_chest(origin: Vector2) -> void:
 	_text(origin + Vector2(_chest_x(), _chest_grid_y() - 8.0), _chest_caption(), maxf(300.0, _chest_w()),
 			UI.FONT["small"], C_CHEST)
 	var locked: bool = _chest_locked()
+	var mine_marks: Array = chest_mine_marks()
 	for i in Chest.CAP:
 		var shown: ItemStack = _shown(chest.slots, NetCodec.Box.CHEST, i)
 		_draw_slot(_chest_slot_rect(i), shown, false)
 		# Запертый сундук (хозяина нет в мире): вещи видно, но взять нельзя — на них замочек.
-		# Пустые ячейки без него: положить можно.
+		# Пустые ячейки без него: положить можно. В сундуке соседа то, что числится за героем, —
+		# с лапкой, а не с замком: это вернёт «Забрать своё».
 		if locked and not shown.is_empty():
-			_draw_cell_lock(_chest_slot_rect(i))
+			if int(mine_marks[i]) > 0:
+				_draw_cell_mine(_chest_slot_rect(i), int(mine_marks[i]), int(mine_marks[i]) < shown.count)
+			else:
+				_draw_cell_lock(_chest_slot_rect(i))
 	var has_chest: bool = false
 	for s in chest.slots:
 		if not s.is_empty():
@@ -1319,6 +1326,41 @@ func _draw_lock(r: Rect2) -> void:
 	draw_rect(Rect2(c + Vector2(6, 1), Vector2(1, 3)), lock)
 	draw_rect(Rect2(c + Vector2(0, 4), Vector2(8, 5)), lock)
 	draw_rect(Rect2(c + Vector2(3, 6), Vector2(2, 2)), Color(0.08, 0.08, 0.1))
+
+
+## Сколько в каждой ячейке открытого сундука соседа числится за героем этого экрана: массив
+## Chest.CAP чисел (0 — ячейка соседа). Своё раскладывается по ячейкам с этим предметом по
+## порядку. У хоста и в одиночной игре счёт — KeeperPost.mine_of, у клиента — хвост кадра CHEST.
+func chest_mine_marks() -> Array:
+	var out: Array = []
+	out.resize(Chest.CAP)
+	out.fill(0)
+	var post: KeeperPost = _neighbour()
+	if post == null:
+		return out
+	var left: Dictionary = ((chest as Chest).client_mine if Net.is_client() else post.mine_of(player)).duplicate()
+	for i in mini(Chest.CAP, chest.slots.size()):
+		var s: ItemStack = chest.slots[i]
+		if s.is_empty():
+			continue
+		var n: int = mini(int(left.get(s.id, 0)), s.count)
+		if n > 0:
+			out[i] = n
+			left[s.id] = int(left[s.id]) - n
+	return out
+
+
+## Ячейка сундука соседа, где лежит своё: зелёная рамка и лапка в углу; своего в стопке только
+## часть — рядом с лапкой число: сколько из стопки твоё.
+func _draw_cell_mine(r: Rect2, n: int, part: bool) -> void:
+	draw_rect(r.grow(-1.0), C_MINE_CELL, false, 2.0)
+	var c: Vector2 = (r.position + Vector2(3, 3)).round()
+	draw_rect(Rect2(c + Vector2(-1, -1), Vector2(11, 10)), Color(0.05, 0.08, 0.06, 0.85))
+	draw_rect(Rect2(c + Vector2(2, 4), Vector2(5, 4)), C_MINE_CELL)
+	for p in [Vector2(0, 2), Vector2(3, 0), Vector2(6, 0), Vector2(8, 2)]:
+		draw_rect(Rect2(c + p, Vector2(2, 2)), C_MINE_CELL)
+	if part:
+		_text(r.position + Vector2(14.0, 12.0), str(n), r.size.x - 14.0, UI.FONT["small"], C_MINE_CELL, HORIZONTAL_ALIGNMENT_LEFT, r)
 
 
 ## Замочек на ячейке запертого сундука: вещь видна, но притушена, в углу — стальной замок.
@@ -1842,7 +1884,11 @@ func _tooltip_for(t: Dictionary) -> Array:
 			# Строки управления ниже зовут кнопки окна («осмотр») — они переводятся вместе с окном.
 			out.append(_line("%s ×%d" % [Tr.s(DB.item_name(s.id)), s.count], C_TEXT, s.id))
 			out.append_array(_about_lines(s.id))
-			if from_chest and _chest_locked():
+			var mine_here: int = int(chest_mine_marks()[int(t["i"])]) if from_chest else 0
+			if from_chest and mine_here > 0:
+				# Сундук соседа, а в ячейке — своё: как его вернуть.
+				out.append(_line(Tr.f("Твоё: {n} шт. Вернёт кнопка «Забрать своё».", {"n": mine_here}), C_MINE_CELL))
+			elif from_chest and _chest_locked():
 				# Запертый сундук: «как взять» не говорим — взять нельзя; говорим почему.
 				out.append(_line(_locked_line(), C_WARN))
 			elif UI.touch_on:

@@ -421,6 +421,8 @@ func _on_chest(sender: int, payload: PackedByteArray) -> void:
 	for i in mini(slots.size(), c.slots.size()):
 		var e: Array = slots[i]
 		c.slots[i] = ItemStack.new(int(e[0]), int(e[1])) if int(e[1]) > 0 else ItemStack.new()
+	# Сундук соседа: что в нём числится за этим героем — окно отмечает это лапкой.
+	c.client_mine = d["mine"] if d.get("mine") is Dictionary else {}
 	c.queue_redraw()
 	if flags & NetCodec.CHEST_CLOSED:
 		if UI.panel != null and UI.panel.chest == c:
@@ -789,13 +791,34 @@ static func _chest_slots(c: Chest) -> Array:
 ## Свежий сундук всем подписчикам (и also_peer, даже если он не подписан — отказ).
 func _push_chest(c: Chest, also_peer: int = 0) -> void:
 	var slots: Array = _chest_slots(c)
-	var payload: PackedByteArray = NetCodec.encode_chest(cell_of(c), 0, slots)
-	_sent_hash[c.cell] = hash(slots)
+	_sent_hash[c.cell] = _chest_hash(c, slots)
 	var subs: Dictionary = _subs.get(c.cell, {})
 	for peer in subs:
-		Net.send(NetCodec.Msg.CHEST, payload, int(peer))
+		Net.send(NetCodec.Msg.CHEST, _chest_payload(c, 0, slots, int(peer)), int(peer))
 	if also_peer > 1 and not subs.has(also_peer):
-		Net.send(NetCodec.Msg.CHEST, payload, also_peer)
+		Net.send(NetCodec.Msg.CHEST, _chest_payload(c, 0, slots, also_peer), also_peer)
+
+
+## Кадр сундука для клиента peer. Сундук соседа (ADR-009 § 21) — с хвостом: что в нём числится за
+## героем этого клиента; у каждого подписчика своё. Остальные сундуки — как были.
+func _chest_payload(c: Chest, flags: int, slots: Array, peer: int) -> PackedByteArray:
+	var post: KeeperPost = c.neighbour()
+	if post == null:
+		return NetCodec.encode_chest(cell_of(c), flags, slots)
+	var hero: Player = _proxy(peer)
+	return NetCodec.encode_chest(cell_of(c), flags, slots, post.mine_of(hero) if hero != null else {}, true)
+
+
+## Отпечаток того, что подписчики уже видели: содержимое, а у сундука соседа — ещё и чьё оно.
+func _chest_hash(c: Chest, slots: Array) -> int:
+	var post: KeeperPost = c.neighbour()
+	if post == null:
+		return hash(slots)
+	var mines: Array = []
+	for peer in (_subs.get(c.cell, {}) as Dictionary).keys():
+		var hero: Player = _proxy(int(peer))
+		mines.append(post.mine_of(hero) if hero != null else {})
+	return hash([slots, mines])
 
 
 ## Хост: прокси нажал E у сундука — окно открывается у владельца, он подписан на сундук.
@@ -816,8 +839,8 @@ func _open_for(peer: int, c: Chest) -> void:
 		_subs[c.cell] = {}
 	_subs[c.cell][peer] = true
 	var slots: Array = _chest_slots(c)
-	_sent_hash[c.cell] = hash(slots)
-	Net.send(NetCodec.Msg.CHEST, NetCodec.encode_chest(cell_of(c), NetCodec.CHEST_OPEN, slots), peer)
+	_sent_hash[c.cell] = _chest_hash(c, slots)
+	Net.send(NetCodec.Msg.CHEST, _chest_payload(c, NetCodec.CHEST_OPEN, slots, peer), peer)
 
 
 func _unsubscribe(peer: int) -> void:
@@ -868,7 +891,7 @@ func _process(delta: float) -> void:
 			_subs.erase(cell)
 			_sent_hash.erase(cell)
 			continue
-		if hash(_chest_slots(c)) != int(_sent_hash.get(cell, 0)):
+		if _chest_hash(c, _chest_slots(c)) != int(_sent_hash.get(cell, 0)):
 			_push_chest(c)
 
 

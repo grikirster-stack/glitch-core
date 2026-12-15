@@ -1827,32 +1827,55 @@ static func decode_travel(b: PackedByteArray) -> Dictionary:
 	return v
 
 
-## CHEST: клетка u32 · флаги u8 (CHEST_OPEN, CHEST_CLOSED) · u8 n · n × (u8 id, u16 count).
-## 24 слота — 78 Б. slots — массив [id, count].
-static func encode_chest(cell: int, flags: int, slots: Array) -> PackedByteArray:
+## CHEST: клетка u32 · флаги u8 (CHEST_OPEN, CHEST_CLOSED) · u8 n · n × (u8 id, u16 count) ·
+## [u8 m · m × (u8 id, u16 count)] — хвост есть только у сундука соседа (ADR-009 § 21): что в
+## нём числится за героем того, кому кадр (KeeperPost.mine_of). 24 слота — 78 Б. slots —
+## массив [id, count], mine — {id: count} (пусто — хвоста нет).
+static func encode_chest(cell: int, flags: int, slots: Array, mine: Dictionary = {}, with_mine: bool = false) -> PackedByteArray:
 	var n: int = mini(slots.size(), 255)
+	var m: int = mini(mine.size(), 255) if with_mine else 0
 	var out: PackedByteArray = PackedByteArray()
-	out.resize(6 + 3 * n)
+	out.resize(6 + 3 * n + (1 + 3 * m if with_mine else 0))
 	out.encode_u32(0, cell & 0xFFFFFFFF)
 	out.encode_u8(4, flags & 0xFF)
 	out.encode_u8(5, n)
 	for i in n:
 		out.encode_u8(6 + 3 * i, int(slots[i][0]) & 0xFF)
 		out.encode_u16(7 + 3 * i, clampi(int(slots[i][1]), 0, 0xFFFF))
+	if with_mine:
+		var o: int = 6 + 3 * n
+		out.encode_u8(o, m)
+		var k: int = 0
+		for id in mine:
+			if k >= m:
+				break
+			out.encode_u8(o + 1 + 3 * k, int(id) & 0xFF)
+			out.encode_u16(o + 2 + 3 * k, clampi(int(mine[id]), 0, 0xFFFF))
+			k += 1
 	return out
 
 
-## {cell, flags, slots} или {} у битого.
+## {cell, flags, slots, mine} или {} у битого. mine — {id: count}; null — хвоста не было (сундук
+## не соседа).
 static func decode_chest(b: PackedByteArray) -> Dictionary:
 	if b.size() < 6:
 		return {}
 	var n: int = b.decode_u8(5)
-	if b.size() != 6 + 3 * n:
+	var o: int = 6 + 3 * n
+	if b.size() < o:
 		return {}
 	var slots: Array = []
 	for i in n:
 		slots.append([b.decode_u8(6 + 3 * i), b.decode_u16(7 + 3 * i)])
-	return {"cell": int(b.decode_u32(0)), "flags": b.decode_u8(4), "slots": slots}
+	var mine = null
+	if b.size() > o:
+		var m: int = b.decode_u8(o)
+		if b.size() != o + 1 + 3 * m:
+			return {}
+		mine = {}
+		for k in m:
+			mine[b.decode_u8(o + 1 + 3 * k)] = b.decode_u16(o + 2 + 3 * k)
+	return {"cell": int(b.decode_u32(0)), "flags": b.decode_u8(4), "slots": slots, "mine": mine}
 
 
 ## TECH: вид u8 (TechEv) · данные u16 (заглушка 0, #169: счётчик снят) · дальше по виду:

@@ -154,6 +154,8 @@ func _mine_back() -> void:
 	await wait(0.7)   # сосед сверяет сундук раз в полсекунды — счёт от этого не меняется
 	ok("положенное героем числится за ним; что в ту же минуту привезла постройка — нет",
 			_post.mine_of(player) == {IDs.I.FLOWER: 5}, str(_post.mine_of(player)))
+	ok("в окне своё отмечено лапкой: ячейка с цветами — его, у остальных — замочки", _marks_of(IDs.I.FLOWER) == 5
+			and _marks_total() == 5, "цветов %d, всего отмечено %d" % [_marks_of(IDs.I.FLOWER), _marks_total()])
 	_take_n(_box, IDs.I.COAL, 2)
 	panel.last_feedback = ""
 	var back: int = panel.take_all()
@@ -173,6 +175,18 @@ func _mine_back() -> void:
 	await _open()
 	ok("открыл снова — герою сказано, что тут лежит его", note_has("В сундуке соседа лежит твоё: %s ×3." % DB.item_name(IDs.I.GLASS)),
 			_notes())
+	var glass_slot: int = -1
+	for i in _box.slots.size():
+		if not _box.slots[i].is_empty() and _box.slots[i].id == IDs.I.GLASS:
+			glass_slot = i
+			break
+	var tip: Array = panel._tooltip_for({"kind": "chest", "i": glass_slot}) if glass_slot >= 0 else []
+	var tip_text: String = ""
+	for row in tip:
+		tip_text += String(row.get("t", "")) + " | "
+	ok("три своих стекла в общей стопке соседа: на ячейке лапка и число 3, подсказка говорит, как вернуть",
+			glass_slot >= 0 and int(panel.chest_mine_marks()[glass_slot]) == 3 and _box.slots[glass_slot].count > 3
+			and tip_text.contains("Твоё: 3 шт. Вернёт кнопка «Забрать своё»."), tip_text)
 	back = panel.take_all()
 	ok("и «Забрать своё» вернуло три стекла — из сундука, где стекла соседа в восемь раз больше", back == 3
 			and player.inv.count_of(IDs.I.GLASS) == 3 and chest_count(_box, IDs.I.GLASS) == glass0,
@@ -516,6 +530,23 @@ func _slot_with(full: bool) -> int:
 		if _box.slots[i].is_empty() != full:
 			return i
 	return 0
+
+
+## Сколько своего отмечено в окне в ячейках с предметом id и всего (InventoryPanel.chest_mine_marks).
+func _marks_of(id: int) -> int:
+	var n: int = 0
+	var marks: Array = UI.panel.chest_mine_marks()
+	for i in _box.slots.size():
+		if not _box.slots[i].is_empty() and _box.slots[i].id == id:
+			n += int(marks[i])
+	return n
+
+
+func _marks_total() -> int:
+	var n: int = 0
+	for m in UI.panel.chest_mine_marks():
+		n += int(m)
+	return n
 
 
 ## Убрать из рюкзака весь предмет id.
