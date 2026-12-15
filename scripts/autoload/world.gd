@@ -5704,7 +5704,7 @@ func _wild_tile(t: int) -> bool:
 	match t:
 		IDs.T.AIR, IDs.T.STONE, IDs.T.DIRT, IDs.T.GRASS, IDs.T.SAND, IDs.T.SANDSTONE, IDs.T.MOSS, \
 				IDs.T.TREE, IDs.T.LEAVES, IDs.T.WATER, IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.COAL_ORE, \
-				IDs.T.CRYSTAL_ORE, IDs.T.SCRAP_ORE, IDs.T.SULFUR_ORE:
+				IDs.T.CRYSTAL_ORE, IDs.T.SCRAP_ORE, IDs.T.SULFUR_ORE, IDs.T.GEL:
 			return true
 	return false
 

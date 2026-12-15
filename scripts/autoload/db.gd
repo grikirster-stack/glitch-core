@@ -126,6 +126,10 @@ func _build_tile_defs() -> void:
 		IDs.T.PLANKS: {"solid": true, "hard": 1.0, "drop": IDs.I.PLANKS, "light": 0.0, "name": "Доски"},   # i18n: таблица
 		IDs.T.ROOF: {"solid": true, "hard": 1.2, "drop": IDs.I.ROOF, "light": 0.0, "name": "Черепица"},   # i18n: таблица
 		IDs.T.GARLAND: {"solid": false, "hard": 0.4, "drop": IDs.I.GARLAND, "light": 0.9, "name": "Гирлянда"},   # i18n: таблица
+		# Гель (ADR-009 § 21): сосед сеет его в пустотах своей шахты — в клетках, которые выкопал
+		# сам, — и через срок в геле прорастает прежняя порода. Мягкий, чуть светится; с него
+		# ничего не падает, и игроку его не поставить: копать его незачем.
+		IDs.T.GEL: {"solid": true, "hard": 0.4, "drop": 0, "light": 0.3, "name": "Гель"},   # i18n: таблица
 	}
 	tile_defs[IDs.T.ICE]["slippery"] = true
 	custom_style.clear()
@@ -390,6 +394,8 @@ func tile_color(id: int) -> Color:
 			return YARD_ROOF[0]
 		IDs.T.GARLAND:
 			return YARD_GLOW[0]
+		IDs.T.GEL:
+			return GEL_COLS[0]
 		IDs.T.CUSTOM_0, IDs.T.CUSTOM_1, IDs.T.CUSTOM_2, IDs.T.CUSTOM_3, IDs.T.CUSTOM_4, \
 				IDs.T.CUSTOM_5, IDs.T.CUSTOM_6, IDs.T.CUSTOM_7:
 			return custom_style[id - IDs.T.CUSTOM_0]["colors"][0]
@@ -1490,6 +1496,8 @@ func _tile_base(id: int, bio: int, alt: int) -> Image:
 			_paint_custom(t, {"colors": YARD_PLANK, "pattern": "planks"}, rng)
 		IDs.T.ROOF:
 			_paint_shingles(t)
+		IDs.T.GEL:
+			_paint_gel(t, rng)
 		_:
 			if id >= IDs.T.CUSTOM_0 and id <= IDs.T.CUSTOM_7:
 				_paint_custom(t, custom_style[id - IDs.T.CUSTOM_0], rng)
@@ -1714,6 +1722,36 @@ func _paint_snow_shape(t: Image, kind: int, rng: RandomNumberGenerator) -> void:
 				sy = 2
 		if sy < n - 1:
 			t.set_pixel(sx, sy, pal("snow_blue"))
+
+
+## Гель соседа (ADR-009 § 21): мятное желе — светлее сверху, тёмная кромка снизу и справа,
+## пузырьки с бликом и тёмное зёрнышко посередине: из него прорастает порода.
+const GEL_COLS: Array[Color] = [Color("#8FE3CF"), Color("#4E9E95"), Color("#E6FFF7"), Color("#5E5470")]
+
+
+func _paint_gel(t: Image, rng: RandomNumberGenerator) -> void:
+	var base: Color = GEL_COLS[0]
+	var dark: Color = GEL_COLS[1]
+	var hi: Color = GEL_COLS[2]
+	for y in TILE_SIZE:
+		for x in TILE_SIZE:
+			var c: Color = base.lerp(hi, 0.22) if y < 4 else base
+			if y >= TILE_SIZE - 2 or x == TILE_SIZE - 1:
+				c = dark
+			elif y == 0 or x == 0:
+				c = base.lerp(hi, 0.5)
+			elif rng.randf() < 0.05:
+				c = base.lerp(dark, 0.3)   # желе мутноватое, не стекло
+			t.set_pixel(x, y, c)
+	# Пузырьки: светлые кружки с бликом, не на зёрнышке.
+	for spot in [Vector2i(3, 3), Vector2i(11, 4), Vector2i(4, 11)]:
+		var p: Vector2i = spot + Vector2i(rng.randi_range(-1, 1), rng.randi_range(-1, 1))
+		_rect(t, p.x, p.y, 2, 2, base.lerp(hi, 0.6))
+		t.set_pixel(p.x, p.y, hi)
+	# Зёрнышко: тёмное ядро и светлая искорка — порода, которая в нём прорастёт.
+	_rect(t, 7, 7, 3, 3, GEL_COLS[3])
+	t.set_pixel(7, 7, GEL_COLS[3].lightened(0.35))
+	t.set_pixel(10, 8, GEL_COLS[3].lerp(base, 0.5))
 
 
 ## Лёд: голубой, светлые косые блики и тёмные трещинки.

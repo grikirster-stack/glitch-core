@@ -71,6 +71,7 @@ static func for_client(state: Dictionary) -> Dictionary:
 		state["owner_uid"] = Chest.owner_tag(int(state["owner_uid"]))
 	state.erase("by")
 	state.erase("owes")   # счёт чужого в сундуке соседа (KeeperPost) — по uid игроков
+	state.erase("gel")    # выкопанные соседом клетки и посеянный гель (KeeperPost) — считает хост
 	return state
 
 
