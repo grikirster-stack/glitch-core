@@ -238,7 +238,7 @@ func _draw() -> void:
 	var font: Font = ThemeDB.fallback_font
 	var top: float = -26.0
 	if show_name:
-		var nm: String = Village.npc_name(index)
+		var nm: String = Village.shown_name(index)
 		var w: float = font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
 		draw_rect(Rect2(-w * 0.5 - 2.0, top - 7.0, w + 4.0, 9.0), Color(0.13, 0.10, 0.13, 0.75))
 		draw_string(font, Vector2(-w * 0.5, top), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 7,

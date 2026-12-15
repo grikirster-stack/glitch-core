@@ -20,7 +20,7 @@ const WANT: int = 7
 
 ## Подписи состояний (ADR-006 § 3.2). HUD и сценарии читают status_text().
 const ST_GROW: String = "Растёт"
-const ST_DARK: String = "Нет белого луча"
+const ST_DARK: String = "Нет белого луча"   # i18n: таблица
 const ST_FULL: String = "Выход полон"
 
 ## Лоток: готовые волокна, ещё не отданные. Не _output базы: deliver() сам

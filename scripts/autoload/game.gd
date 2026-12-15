@@ -587,16 +587,17 @@ func set_objective_stage(s: int) -> void:
 	objective_changed.emit(s)
 
 
+## Время суток — ключ: переводит тот, кто показывает (HUD.day_label, ADR-013).
 func phase_name() -> String:
 	if is_night():
-		return "НОЧЬ"
+		return "НОЧЬ"   # i18n: таблица
 	if is_dusk():
-		return "СУМЕРКИ"
+		return "СУМЕРКИ"   # i18n: таблица
 	if time_of_day < 0.3:
-		return "УТРО"
+		return "УТРО"   # i18n: таблица
 	if time_of_day < 0.55:
-		return "ДЕНЬ"
-	return "ВЕЧЕР"
+		return "ДЕНЬ"   # i18n: таблица
+	return "ВЕЧЕР"   # i18n: таблица
 
 
 # ------------------------------------------------- ЦЕЛЬ И ЯДРО (ADR-005 § 6.3–6.4, #175, #212)
@@ -791,6 +792,8 @@ const BURNER_CLAY: int = 2
 ## Порядок дуг для ребёнка (биты CORE_ARC_COLOR): сначала чистые топлива у поверхности
 ## (уголь, медь), потом первая смесь, потом глубокий кристалл и смеси с ним.
 const ARC_ORDER: Array[int] = [0, 1, 3, 2, 4, 5]
+## Шаги карточки — ключи: переводит HUD._set_card (ADR-013).
+# i18n: таблица
 const ARC_MIX_TEXT: Dictionary = {
 	3: "Смешай красный и зелёный",
 	4: "Смешай зелёный и синий",
@@ -804,14 +807,14 @@ static func burner_step_for(lit: bool, placed: bool, burners: int, stone: int, c
 	if lit:
 		return {}
 	if placed:
-		return {"text": "Положи уголь в горелку", "have": 0, "need": 1, "icon": IDs.I.COAL}
+		return {"text": "Положи уголь в горелку", "have": 0, "need": 1, "icon": IDs.I.COAL}   # i18n: таблица
 	if burners > 0:
-		return {"text": "Поставь горелку у базы", "have": 0, "need": 1, "icon": IDs.I.BURNER}
+		return {"text": "Поставь горелку у базы", "have": 0, "need": 1, "icon": IDs.I.BURNER}   # i18n: таблица
 	if stone >= BURNER_STONE and clay >= BURNER_CLAY:
-		return {"text": "Сделай горелку", "have": 0, "need": 1, "icon": IDs.I.BURNER}
+		return {"text": "Сделай горелку", "have": 0, "need": 1, "icon": IDs.I.BURNER}   # i18n: таблица
 	if stone < BURNER_STONE:
-		return {"text": "Накопай 4 камня", "have": stone, "need": BURNER_STONE, "icon": IDs.I.STONE}
-	return {"text": "Накопай 2 глины", "have": clay, "need": BURNER_CLAY, "icon": IDs.I.CLAY}
+		return {"text": "Накопай 4 камня", "have": stone, "need": BURNER_STONE, "icon": IDs.I.STONE}   # i18n: таблица
+	return {"text": "Накопай 2 глины", "have": clay, "need": BURNER_CLAY, "icon": IDs.I.CLAY}   # i18n: таблица
 
 
 ## Следующая дуга по ARC_ORDER. lit / need — маски дуг; mixer_bp — чертёж смесителя;
@@ -824,20 +827,20 @@ static func arc_step_for(lit: int, need: int, mixer_bp: bool, mixers: int, fuel:
 			continue
 		match i:
 			0:
-				return {"text": "Направь красный луч в ядро", "icon": IDs.I.COAL}
+				return {"text": "Направь красный луч в ядро", "icon": IDs.I.COAL}   # i18n: таблица
 			1:
 				if copper <= 0 and (fuel & Beams.G) == 0:
-					return {"text": "Накопай медную руду", "icon": IDs.I.COPPER_ORE}
-				return {"text": "Направь зелёный луч в ядро", "icon": IDs.I.COPPER_ORE}
+					return {"text": "Накопай медную руду", "icon": IDs.I.COPPER_ORE}   # i18n: таблица
+				return {"text": "Направь зелёный луч в ядро", "icon": IDs.I.COPPER_ORE}   # i18n: таблица
 			2:
 				if crystal <= 0 and (fuel & Beams.B) == 0:
-					return {"text": "Накопай кристалл в глубине", "icon": IDs.I.CRYSTAL}
-				return {"text": "Направь синий луч в ядро", "icon": IDs.I.CRYSTAL}
+					return {"text": "Накопай кристалл в глубине", "icon": IDs.I.CRYSTAL}   # i18n: таблица
+				return {"text": "Направь синий луч в ядро", "icon": IDs.I.CRYSTAL}   # i18n: таблица
 			_:
 				if not mixer_bp:
-					return {"text": "Найди чертёж смесителя", "icon": IDs.I.MIXER}
+					return {"text": "Найди чертёж смесителя", "icon": IDs.I.MIXER}   # i18n: таблица
 				if mixers <= 0:
-					return {"text": "Сделай смеситель", "icon": IDs.I.MIXER}
+					return {"text": "Сделай смеситель", "icon": IDs.I.MIXER}   # i18n: таблица
 				return {"text": String(ARC_MIX_TEXT[i]), "icon": IDs.I.MIXER}
 	return {}
 
@@ -871,10 +874,12 @@ func free_build_step() -> Dictionary:
 		return {}
 	if not core_placed():
 		if inv.count_of(IDs.I.RAINBOW_CORE) > 0:
+			# i18n: таблица
 			return {"text": "Поставь Радужное ядро", "have": 0, "need": 1, "icon": IDs.I.RAINBOW_CORE,
 					"at": Vector2.INF}
 		var chest_at: Vector2 = World.cell_to_world(World.camp_chest_cell) if World.camp_chest_cell.x >= 0 \
 				else Vector2.INF
+		# i18n: таблица
 		return {"text": "Возьми ядро из сундука", "have": 0, "need": 1, "icon": IDs.I.RAINBOW_CORE,
 				"at": chest_at}
 	var fuel: int = 0
@@ -944,10 +949,11 @@ func arc_need() -> int:
 ## дуга и то, как её зажечь: на плашке — коротко, по E — целой фразой.
 
 ## Имя дуги по её биту (CORE_ARC_COLOR): «Зелёная дуга».
-const ARC_TITLE: Array[String] = ["Красная", "Зелёная", "Синяя", "Жёлтая", "Голубая", "Пурпурная", "Белая"]
+const ARC_TITLE: Array[String] = ["Красная", "Зелёная", "Синяя", "Жёлтая", "Голубая", "Пурпурная", "Белая"]   # i18n: таблица
 ## «Зажги … дугу» — карточка заправки котолёта (Voyage.card).
 const ARC_TITLE_ACC: Array[String] = ["красную", "зелёную", "синюю", "жёлтую", "голубую", "пурпурную", "белую"]
 ## Как зажечь дугу — коротко, для плашки над хотбаром (вместе с «· [X] — забрать» влезает).
+# i18n: таблица
 const ARC_HOW_SHORT: Array[String] = ["луч горелки с углём", "луч горелки с медной рудой",
 		"луч горелки с кристаллом", "смешай красный и зелёный", "смешай зелёный и синий",
 		"смешай красный и синий", "белый луч коллектора"]
@@ -975,10 +981,13 @@ func core_next_arc() -> int:
 	return -1
 
 
-## Плашка у ядра: «Зелёная дуга: луч горелки с медной рудой» ("" — все дуги горят).
+## Плашка у ядра: «Зелёная дуга: луч горелки с медной рудой» ("" — все дуги горят). На языке
+## игрока: слова « дуга: » плашка ищет и в переводе (HUD.CORE_ARC_MARK).
 func core_arc_hint() -> String:
 	var i: int = core_next_arc()
-	return "%s дуга: %s" % [ARC_TITLE[i], ARC_HOW_SHORT[i]] if i >= 0 else ""
+	if i < 0:
+		return ""
+	return Tr.f("{arc} дуга: {how}", {"arc": Tr.s(ARC_TITLE[i]), "how": Tr.s(ARC_HOW_SHORT[i])})
 
 
 ## Слово по E у ядра: сколько дуг горит, какая следующая и как её зажечь ("" — все горят).

@@ -108,33 +108,33 @@ var raid_line: String = ""
 var raid_cell: Vector2i = Vector2i(-1, -1)
 
 # ------------------------------------------- ТЕКСТЫ ПОДСКАЗОК (читают сценарии)
-const HINT_TERMINAL: String = "[E] — прочитать терминал (держи)"
-const HINT_BEACON: String = "[E] — запустить ядро (удерживать 3 с)"
-const HINT_BEACON_WAIT: String = "Рано запускать — ядро на месте"
-const HINT_BEACON_ARCS: String = "Не хватает дуг — запуск по [E]"
-const HINT_BEACON_HOLD: String = "Отсчёт идёт — держитесь у ядра"
-const HINT_CHEST: String = "[E] — открыть сундук"
+const HINT_TERMINAL: String = "[E] — прочитать терминал (держи)"   # i18n: таблица
+const HINT_BEACON: String = "[E] — запустить ядро (удерживать 3 с)"   # i18n: таблица
+const HINT_BEACON_WAIT: String = "Рано запускать — ядро на месте"   # i18n: таблица
+const HINT_BEACON_ARCS: String = "Не хватает дуг — запуск по [E]"   # i18n: таблица
+const HINT_BEACON_HOLD: String = "Отсчёт идёт — держитесь у ядра"   # i18n: таблица
+const HINT_CHEST: String = "[E] — открыть сундук"   # i18n: таблица
 ## Котолёт (docs/rocket.md): доска склада и дверца котолёта.
-const HINT_STORAGE: String = "[E] — склад: груз для котолёта %d/%d · [X] — забрать"
+const HINT_STORAGE: String = "[E] — склад: груз для котолёта %d/%d · [X] — забрать"   # i18n: таблица
 ## Доска, которую не снять (порт мира вне созвездия): без обещания «забрать».
-const HINT_STORAGE_FIXED: String = "[E] — склад: груз для котолёта %d/%d"
-const HINT_PORT: String = "[E] — порт: билет на котолёт %d/%d"
-const HINT_PORT_FREE: String = "[E] — порт: куда летит котолёт"
-const HINT_ROCKET_IN: String = "[E] — сесть в котолёт"
-const TOUCH_STORAGE: String = "Забрать доску · [E] — склад"
-const HINT_CHEST_PICKUP: String = "[E] — открыть сундук · [X] — забрать"
+const HINT_STORAGE_FIXED: String = "[E] — склад: груз для котолёта %d/%d"   # i18n: таблица
+const HINT_PORT: String = "[E] — порт: билет на котолёт %d/%d"   # i18n: таблица
+const HINT_PORT_FREE: String = "[E] — порт: куда летит котолёт"   # i18n: таблица
+const HINT_ROCKET_IN: String = "[E] — сесть в котолёт"   # i18n: таблица
+const TOUCH_STORAGE: String = "Забрать доску · [E] — склад"   # i18n: таблица
+const HINT_CHEST_PICKUP: String = "[E] — открыть сундук · [X] — забрать"   # i18n: таблица
 ## Телефон: тап по плашке забирает пустой сундук, кнопка [E] открывает.
-const TOUCH_CHEST_PICKUP: String = "Забрать сундук · [E] — открыть"
+const TOUCH_CHEST_PICKUP: String = "Забрать сундук · [E] — открыть"   # i18n: таблица
 ## Телефон, свой сундук с вещами: кнопки «Забрать» нет, пока он не пуст, — так и говорим
 ## (отзыв: «на телефоне непонятно, как забрать сундук обратно»).
-const TOUCH_CHEST_FULL: String = "[E] — открыть. Пустой можно забрать"
+const TOUCH_CHEST_FULL: String = "[E] — открыть. Пустой можно забрать"   # i18n: таблица
 ## Котик-ниндзя рядом, а цели E нет: чем его расколдовать. На телефоне тап куда угодно
 ## отбивает звёздочку, пока она летит рядом (TouchControls.star_target).
-const HINT_NINJA: String = "Ниндзя заколдован: ЛКМ по звёздочке отобьёт её в него"
-const TOUCH_NINJA: String = "Тап, когда летит звёздочка"
+const HINT_NINJA: String = "Ниндзя заколдован: ЛКМ по звёздочке отобьёт её в него"   # i18n: таблица
+const TOUCH_NINJA: String = "Тап, когда летит звёздочка"   # i18n: таблица
 ## Звёздочка ниндзя в лапе (подобрал ту, что воткнулась): её бросают сами.
-const HINT_THROW: String = "ПКМ — бросить звёздочку: в ниндзя, тень или птицу"
-const TOUCH_THROW: String = "Тапни в сторону врага — бросить звёздочку"
+const HINT_THROW: String = "ПКМ — бросить звёздочку: в ниндзя, тень или птицу"   # i18n: таблица
+const TOUCH_THROW: String = "Тапни в сторону врага — бросить звёздочку"   # i18n: таблица
 ## Перо ночной птицы в лапе (ADR-025): взмах — и герой птичка. Клетка под курсором ни при чём.
 const HINT_FEATHER: String = "ПКМ — взмахнуть пером: полетишь птичкой"   # i18n: таблица
 const TOUCH_FEATHER: String = "Тапни — взмахнуть пером: полетишь птичкой"   # i18n: таблица
@@ -161,36 +161,39 @@ const PICK_ICON: float = 12.0
 ## Сколько кусков подсказки постройки идёт хвостом кнопки «Забрать» на телефоне (touch_tail).
 const TOUCH_TAIL_PARTS: int = 2
 ## Начало плашки «Забрать: Имя» (её собирает _touch_hint из «[X] — забрать: Имя»).
-const PICK_NAMED: String = "Забрать: "
+# TRANSLATORS: начало кнопки «Забрать: Зеркало» на плашке телефона — должно начинаться со слова кнопки «Забрать» (контекст «плашка»)
+const PICK_NAMED: String = "Забрать: "   # i18n: таблица
 ## На сколько px кнопка «Забрать» ловит палец выше и ниже своей строки (pickup_plate_near).
 const PICK_SLOP: float = 6.0
-const HINT_BURNER_FUEL: String = "[E] — загрузить топливо в горелку"
+const HINT_BURNER_FUEL: String = "[E] — загрузить топливо в горелку"   # i18n: таблица
 ## Своя горелка и топливо в лапе: E — в топку, [X] — забрать. Раньше плашка в этот момент
 ## говорила «[E] — рубильник», хотя E загружает топливо.
-const HINT_BURNER_FUEL_PICK: String = "[E] — топливо в горелку · [X] — забрать"
+const HINT_BURNER_FUEL_PICK: String = "[E] — топливо в горелку · [X] — забрать"   # i18n: таблица
 ## В топке другое топливо: E его заменит (Burner._swap_fuel) — и сразу видно, каким станет луч.
-const HINT_BURNER_SWAP: String = "[E] — сменить топливо: будет %s луч"
-const HINT_PICKUP_TAIL: String = " · [X] — забрать"
+const HINT_BURNER_SWAP: String = "[E] — сменить топливо: будет %s луч"   # i18n: таблица
+const HINT_PICKUP_TAIL: String = " · [X] — забрать"   # i18n: таблица
 ## Коротко: прежняя строка («рубильник горелки (вкл/выкл) · топливо в руке + [E] — топка»)
 ## не влезала в плашку и обрывалась на «т…». Про топливо говорит HINT_BURNER_FUEL — она
 ## встаёт на это место сама, едва топливо окажется в лапе.
-const HINT_BURNER_SWITCH: String = "[E] — включить или выключить горелку"
-const HINT_ACCUMULATOR: String = "[E] — накопитель: копить / отдавать"
+const HINT_BURNER_SWITCH: String = "[E] — включить или выключить горелку"   # i18n: таблица
+const HINT_ACCUMULATOR: String = "[E] — накопитель: копить / отдавать"   # i18n: таблица
 ## Явный забор: [X] на ПК, тап по этой плашке на телефоне. Не ЛКМ и не тап по миру.
-const HINT_PICKUP: String = "[X] — забрать: %s"
-const HINT_PICKUP_BURNER: String = "[X] — забрать горелку · [E] — рубильник"
+const HINT_PICKUP: String = "[X] — забрать: %s"   # i18n: таблица
+const HINT_PICKUP_BURNER: String = "[X] — забрать горелку · [E] — рубильник"   # i18n: таблица
 ## После забора предмет в руке: куда его ставить. Ставит ПКМ, не ЛКМ.
-const HINT_PLACE: String = "ПКМ — поставить"
+const HINT_PLACE: String = "ПКМ — поставить"   # i18n: таблица
 ## Курсор на свободной клетке призрака схемы: ПКМ сам возьмёт нужный блок.
-const HINT_GHOST: String = "ПКМ — поставить по схеме: %s"
-const TOUCH_PICKUP_BURNER: String = "Забрать горелку"
-const TOUCH_PLACE: String = "Тапни клетку — поставить"
-const TOUCH_BURNER_FUEL: String = "Забрать · Тап — топка"
-const TOUCH_BURNER_SWITCH: String = "Забрать горелку · Тап — рубильник"
-const TOUCH_BURNER_SWAP: String = "Забрать · Тап — сменить топливо"
+const HINT_GHOST: String = "ПКМ — поставить по схеме: %s"   # i18n: таблица
+const TOUCH_PICKUP_BURNER: String = "Забрать горелку"   # i18n: таблица
+const TOUCH_PLACE: String = "Тапни клетку — поставить"   # i18n: таблица
+const TOUCH_BURNER_FUEL: String = "Забрать · Тап — топка"   # i18n: таблица
+const TOUCH_BURNER_SWITCH: String = "Забрать горелку · Тап — рубильник"   # i18n: таблица
+const TOUCH_BURNER_SWAP: String = "Забрать · Тап — сменить топливо"   # i18n: таблица
 
 ## Одна строка в нижней плашке на телефоне, пока игрок не начал действовать.
 ## CONTROLS_TOUCH на экране больше не рисуется — три строки закрывали карточку.
+## Подсказка приходит уже на языке игрока: сверяют её с переводом ключей (_touch_short).
+# i18n: таблица
 const TOUCH_HINTS: Dictionary = {
 	HINT_TERMINAL: "[E] — прочитать терминал",
 	HINT_BEACON: "[E] — запустить ядро",
@@ -285,6 +288,7 @@ const TOUCH_HINT_WORDS: Array = [
 	["ПКМ гондолой у опоры — повесить", "тапни гондолой по опоре"],
 ]
 
+# i18n: таблица
 const INTRO_LINES: Array = [
 	"Джойстик — идти",
 	"Тап — копать",
@@ -298,11 +302,14 @@ const INTRO_TIME: float = 20.0
 ## картинка мыши с подсвеченной левой кнопкой, правой или колесом (слово «ЛКМ» ребёнок не
 ## знает). Импульса здесь нет: его клавиша написана на самой полоске «ИМПУЛЬС [Q]», а вот
 ## как взять в лапу другую вещь, не было сказано нигде. Все клавиши — пауза, «Управление».
+## Надписи и подписи переводит _shown_caps при показе.
+# i18n: таблица
 const CONTROLS_CAPS: Array = [
 	[["A  D", "идти"], ["ПРОБЕЛ", "прыжок"], ["@L", "копать"], ["@R", "поставить"]],
 	[["E", "действие"], ["TAB", "рюкзак"], ["@W", "другая вещь"], ["ESC", "пауза"]],
 ]
 ## Третий ряд той же подсказки — только в мастерской (ADR-011): полёт и кнопка времени.
+# i18n: таблица
 const CONTROLS_CAPS_CREATIVE: Array = [["ПРОБЕЛ ×2", "полёт"], ["W  S", "выше и ниже"], ["T", "время суток"]]
 
 
@@ -313,11 +320,23 @@ static func controls_caps() -> Array:
 	var out: Array = CONTROLS_CAPS.duplicate()
 	out.append(CONTROLS_CAPS_CREATIVE)
 	return out
+
+
+## Те же ряды на языке игрока: надписи клавиш («ПРОБЕЛ» — «SPACE») и подписи.
+static func _shown_caps() -> Array:
+	var out: Array = []
+	for row in controls_caps():
+		var shown: Array = []
+		for it in row:
+			shown.append([Tr.s(String(it[0])), Tr.s(String(it[1]))])
+		out.append(shown)
+	return out
 ## Плашка «Новый цвет!» (ADR-005 § 13): первый раз за игру луч нового цвета — праздник
 ## и одна строка, что этот цвет делает. Так ребёнок сам собирает таблицу цветов § 5.
 const DISC_SEC: float = 4.0
 ## Порядок, если в кадре сразу несколько новых: основные, потом смеси, белый.
 const DISC_ORDER: Array[int] = [1, 2, 4, 3, 6, 5, 7]
+# i18n: таблица
 const DISC_TEXT: Dictionary = {
 	1: "Маяк под красным жжёт теней",
 	2: "Маяк под зелёным чинит постройки",
@@ -330,86 +349,85 @@ const DISC_TEXT: Dictionary = {
 ## Сколько секунд забега видна подсказка управления (последние 6 — затухает).
 const CONTROLS_SEC: float = 22.0
 ## Яма глубже прыжка (присоски скафандра, плейтест): как вылезти. Телефон — TOUCH_HINTS.
-const HINT_HOLE: String = "Прижмись к стене и держи прыжок — вылезешь"
-const HINT_HOLE_TOUCH: String = "Джойстик вверх и к стене — вылезешь"
-const HINT_REPAIR: String = "Удерживай [E] с камнем или хламом"
-const HINT_LOAD: String = "[E] — загрузить в постройку"
-## Разбор постройки: E удерживать — снять машину и вернуть предмет в рюкзак.
-const HINT_DISMANTLE: String = "[E] (удерживать) — разобрать"
+const HINT_HOLE: String = "Прижмись к стене и держи прыжок — вылезешь"   # i18n: таблица
+const HINT_HOLE_TOUCH: String = "Джойстик вверх и к стене — вылезешь"   # i18n: таблица
+const HINT_REPAIR: String = "Удерживай [E] с камнем или хламом"   # i18n: таблица
+const HINT_LOAD: String = "[E] — загрузить в постройку"   # i18n: таблица
 ## Хвост подсказки: к своему действию E машины добавляется разбор.
-const HINT_DISMANTLE_TAIL: String = " · удерживать [E] — разобрать"
+const HINT_DISMANTLE_TAIL: String = " · удерживать [E] — разобрать"   # i18n: таблица
 ## Сирена (#172): не больше шести слов — ребёнок читает кнопку, не абзац.
-const HINT_SIREN: String = "[E] — включить сирену"
+const HINT_SIREN: String = "[E] — включить сирену"   # i18n: таблица
 ## Сирену и ядро тоже забирают. Раньше их строка звала только E, и на телефоне
 ## (там нет [X]) поставленную не туда сирену или ядро было не снять. Не длиннее
 ## 6 слов (сценарий siren): E — первым, это главное дело у сирены.
-const HINT_PICKUP_SIREN: String = "[E] — сирена · [X] забрать"
-const TOUCH_PICKUP_SIREN: String = "Забрать сирену · [E] — сирена"
+const HINT_PICKUP_SIREN: String = "[E] — сирена · [X] забрать"   # i18n: таблица
+const TOUCH_PICKUP_SIREN: String = "Забрать сирену · [E] — сирена"   # i18n: таблица
 ## Ядро — только пока дуг мало: готовое к запуску ядро плашка не забирает, иначе
 ## тап по ней в миг запуска снял бы ядро вместо передачи.
-const HINT_PICKUP_CORE: String = "Мало дуг · [X] забрать ядро"
-const TOUCH_PICKUP_CORE: String = "Забрать ядро · мало дуг"
+const HINT_PICKUP_CORE: String = "Мало дуг · [X] забрать ядро"   # i18n: таблица
+const TOUCH_PICKUP_CORE: String = "Забрать ядро · мало дуг"   # i18n: таблица
 ## По этим словам плашка узнаёт подсказку следующей дуги (Game.core_arc_hint: «Зелёная дуга: …»).
-const CORE_ARC_MARK: String = " дуга: "
-const HINT_LENS: String = "[E] — вставить линзу"
+# TRANSLATORS: по этим словам плашка узнаёт подсказку дуги ядра «Зелёная дуга: луч горелки…» — переводите так же, как в той строке
+const CORE_ARC_MARK: String = " дуга: "   # i18n: таблица
+const HINT_LENS: String = "[E] — вставить линзу"   # i18n: таблица
 ## Рубильник жёлтого маяка (#311). Линза — отдельная строка HINT_LENS.
-const HINT_PHAROS: String = "[E] — прожектор"
-const HINT_SPORE_BED: String = "[E] — забрать волокно"
-const HINT_PRESS: String = "[E] — забрать панели"
+const HINT_PHAROS: String = "[E] — прожектор"   # i18n: таблица
+const HINT_SPORE_BED: String = "[E] — забрать волокно"   # i18n: таблица
+const HINT_PRESS: String = "[E] — забрать панели"   # i18n: таблица
 ## Житель Мурграда рядом (docs/cats.md).
-const HINT_TALK: String = "[E] — поговорить: %s"
-const HINT_GRAVE: String = "[E] — прочитать: могилка %s"
-const HINT_GRAVE_FLOWER: String = "[E] — положить цветок: %s"
-const HINT_GIANT_PET: String = "[E] — погладить Большого Мура"
+const HINT_TALK: String = "[E] — поговорить: %s"   # i18n: таблица
+const HINT_GRAVE: String = "[E] — прочитать: могилка %s"   # i18n: таблица
+const HINT_GRAVE_FLOWER: String = "[E] — положить цветок: %s"   # i18n: таблица
+const HINT_GIANT_PET: String = "[E] — погладить Большого Мура"   # i18n: таблица
 ## Мячик (ADR-022): рядом с ним E — забрать. Пинают его без клавиш: набежал — пнул.
 const HINT_BALL: String = "[E] — забрать мячик"   # i18n: таблица
-const HINT_GIANT_FEED: String = "[E] — угостить Большого Мура: помириться"
+const HINT_GIANT_FEED: String = "[E] — угостить Большого Мура: помириться"   # i18n: таблица
 ## Коротко: прежняя строка («…Возьми в руку вишню, яблоко или кокос — и E») в плашку не входила.
-const HINT_GIANT_ANGRY: String = "Мур сердится! Возьми вишню, яблоко или кокос — и [E]"
+const HINT_GIANT_ANGRY: String = "Мур сердится! Возьми вишню, яблоко или кокос — и [E]"   # i18n: таблица
 ## Дикий червь рядом, лакомство в лапе (docs/worms.md): сколько сердечек уже есть.
-const HINT_WORM_FEED: String = "[E] — угостить червя: сердечек %d из %d"
+const HINT_WORM_FEED: String = "[E] — угостить червя: сердечек %d из %d"   # i18n: таблица
 ## Домик: у двери снаружи — в гости (или домой), внутри — выйти.
-const HINT_HOUSE_IN: String = "[E] — в гости: %s"
-const HINT_HOUSE_HOME: String = "[E] — домой"
-const HINT_TOWN_HOUSE: String = "[E] — в гости к горожанину"
-const HINT_BAKERY: String = "[E] — в пекарню: испечь вишнёвый пирог"
-const HINT_HOUSE_OUT: String = "[E] — выйти из домика"
-const HINT_PLANT: String = "ПКМ — посадить семечко (трава, земля; пальма — песок)"
-const HINT_CATCH: String = "[E] — поймать %s"
-const HINT_SWIM: String = "W / пробел — плыть вверх · S — нырнуть · следи за пузырьками"
-const HINT_LIANA: String = "W / S — лезть по лиане · пробел — спрыгнуть"
+const HINT_HOUSE_IN: String = "[E] — в гости: %s"   # i18n: таблица
+const HINT_HOUSE_HOME: String = "[E] — домой"   # i18n: таблица
+const HINT_TOWN_HOUSE: String = "[E] — в гости к горожанину"   # i18n: таблица
+const HINT_BAKERY: String = "[E] — в пекарню: испечь вишнёвый пирог"   # i18n: таблица
+const HINT_HOUSE_OUT: String = "[E] — выйти из домика"   # i18n: таблица
+const HINT_PLANT: String = "ПКМ — посадить семечко (трава, земля; пальма — песок)"   # i18n: таблица
+const HINT_CATCH: String = "[E] — поймать %s"   # i18n: таблица
+const HINT_SWIM: String = "W / пробел — плыть вверх · S — нырнуть · следи за пузырьками"   # i18n: таблица
+const HINT_LIANA: String = "W / S — лезть по лиане · пробел — спрыгнуть"   # i18n: таблица
 ## Растения: потрясти дерево, сорвать цветы; плод в руке — съесть.
-const HINT_SHAKE: String = "[E] — потрясти: %s"
-const HINT_PICK: String = "[E] — сорвать цветы"
-const HINT_RIPENING: String = "%s: плоды ещё зреют"
+const HINT_SHAKE: String = "[E] — потрясти: %s"   # i18n: таблица
+const HINT_PICK: String = "[E] — сорвать цветы"   # i18n: таблица
+const HINT_RIPENING: String = "%s: плоды ещё зреют"   # i18n: таблица
 ## Каучуковое дерево (docs/rubber.md): сок из плошки собирают, а не трясут.
-const HINT_TAP: String = "[E] — собрать сок: %s"
-const HINT_SAP: String = "%s: сок ещё набегает"
+const HINT_TAP: String = "[E] — собрать сок: %s"   # i18n: таблица
+const HINT_SAP: String = "%s: сок ещё набегает"   # i18n: таблица
 ## Колоски и гнездо пыхтунов (docs/cats.md): что сделает E и чего ждать — слова вида растения.
 const HINT_PLANT_PICK: String = "[E] — %s"
 const HINT_PLANT_WAIT: String = "%s: %s"
-const HINT_GROWING: String = "%s растёт: %d %%"
-const HINT_CHOP_TAIL: String = " · ЛКМ — срубить"
-const HINT_EAT: String = "ПКМ — съесть"
+const HINT_GROWING: String = "%s растёт: %d %%"   # i18n: таблица
+const HINT_CHOP_TAIL: String = " · ЛКМ — срубить"   # i18n: таблица
+const HINT_EAT: String = "ПКМ — съесть"   # i18n: таблица
 ## Горнолыжный курорт (docs/ski.md).
-const HINT_SHAPE: String = "ПКМ — лепить снег: горка вправо → влево → полублок → блок"
-const HINT_SHAPE_SNOW: String = "Шейпер лепит снег: наведи на снежный блок или снег"
-const HINT_RIDE: String = "Катись с горки! A / D — толкаться · S — тормоз"
-const HINT_RIDE_SNOW: String = "Санки, лыжи и доска едут по снегу — найди снежную горку"
+const HINT_SHAPE: String = "ПКМ — лепить снег: горка вправо → влево → полублок → блок"   # i18n: таблица
+const HINT_SHAPE_SNOW: String = "Шейпер лепит снег: наведи на снежный блок или снег"   # i18n: таблица
+const HINT_RIDE: String = "Катись с горки! A / D — толкаться · S — тормоз"   # i18n: таблица
+const HINT_RIDE_SNOW: String = "Санки, лыжи и доска едут по снегу — найди снежную горку"   # i18n: таблица
 ## Канатка (docs/ski.md, пакет 2).
-const HINT_CABLE: String = "Трос: [E] по опоре — натянуть канат к ближайшей опоре"
-const HINT_GONDOLA_PLACE: String = "ПКМ по опоре с канатом — повесить гондолу"
+const HINT_CABLE: String = "Трос: [E] по опоре — натянуть канат к ближайшей опоре"   # i18n: таблица
+const HINT_GONDOLA_PLACE: String = "ПКМ по опоре с канатом — повесить гондолу"   # i18n: таблица
 ## Ведро (свой пруд, docs/workers.md § 4): пустое черпает, полное льёт, с рыбкой — выпускает.
-const HINT_BUCKET_SCOOP: String = "ПКМ по воде — зачерпнуть ведро"
-const HINT_BUCKET_POUR: String = "ПКМ — вылить воду в клетку"
-const HINT_BUCKET_FISH: String = "ПКМ по своему пруду — выпустить рыбку"
-const HINT_GONDOLA_IN: String = "[E] — сесть в гондолу"
-const HINT_GONDOLA_WAIT: String = "Гондола едет — подожди у опоры"
-const HINT_GONDOLA_OUT: String = "[E] — выйти · пробел — выпрыгнуть"
-const HINT_GONDOLA_RIDE: String = "Гондола едет… пробел — выпрыгнуть"
+const HINT_BUCKET_SCOOP: String = "ПКМ по воде — зачерпнуть ведро"   # i18n: таблица
+const HINT_BUCKET_POUR: String = "ПКМ — вылить воду в клетку"   # i18n: таблица
+const HINT_BUCKET_FISH: String = "ПКМ по своему пруду — выпустить рыбку"   # i18n: таблица
+const HINT_GONDOLA_IN: String = "[E] — сесть в гондолу"   # i18n: таблица
+const HINT_GONDOLA_WAIT: String = "Гондола едет — подожди у опоры"   # i18n: таблица
+const HINT_GONDOLA_OUT: String = "[E] — выйти · пробел — выпрыгнуть"   # i18n: таблица
+const HINT_GONDOLA_RIDE: String = "Гондола едет… пробел — выпрыгнуть"   # i18n: таблица
 ## Элитры: в падении — как раскрыть, в полёте — как править.
-const HINT_ELYTRA: String = "[Пробел] в воздухе — раскрыть элитры"
-const HINT_GLIDE: String = "[W] — вверх · [S] — пике · [Пробел] — сложить"
+const HINT_ELYTRA: String = "[Пробел] в воздухе — раскрыть элитры"   # i18n: таблица
+const HINT_GLIDE: String = "[W] — вверх · [S] — пике · [Пробел] — сложить"   # i18n: таблица
 ## Полоса усталости на ПК: когда видна. Клиент копит её не сам — видна всегда, у хоста
 ## своя настройка; в одиночной — пока усталость включена (настройка, правило мира).
 func rest_shown() -> bool:
@@ -433,7 +451,7 @@ func _draw_rest(r: Rect2, font: Font, fs: int) -> void:
 	draw_circle(mc, 8.5, C_REST_BADGE)
 	draw_circle(mc, 6.0, Color("#FFE9A8"))
 	draw_circle(mc + Vector2(3.0, -2.0), 5.0, C_REST_BADGE)
-	var label: String = "СОН Zz" if player.sleeping else "УСТАЛОСТЬ"
+	var label: String = tr("СОН Zz") if player.sleeping else tr("УСТАЛОСТЬ")
 	_text_outlined(font, r.position + Vector2(22, 17), label, fs, Color(C_LINE, 0.95))
 
 
@@ -444,38 +462,38 @@ func _draw_sleep_overlay(font: Font, w: float, h: float) -> void:
 	var k: float = clampf(player.sleep_anim, 0.0, 1.0)
 	draw_rect(Rect2(0, 0, w, h), Color(0.04, 0.02, 0.10, 0.42 * k))
 	var fb: int = UI.FONT["title"]
-	var title: String = "Zzz… котик спит"
+	var title: String = tr("Zzz… котик спит")
 	var tw: float = _tw(title, fb)
 	_text_outlined(font, Vector2((w - tw) * 0.5, h * 0.36), title, fb, Color(0.86, 0.88, 1.0))
 	var rest: float = 1.0 - player.fatigue / Balance.FATIGUE_MAX
 	var line: String
 	if player.sleep_bed:
-		var how: String = "прыжок" if UI.touch_on else "пробел"
-		line = "Отдых %d %% · %s — проснуться" % [int(rest * 100.0), how]
+		var how: String = tr("прыжок") if UI.touch_on else tr("пробел")
+		line = tr("Отдых %d %% · %s — проснуться") % [int(rest * 100.0), how]
 	else:
 		var span: float = Balance.FATIGUE_MAX - Balance.SLEEP_GROUND_WAKE
 		var got: float = clampf((Balance.FATIGUE_MAX - player.fatigue) / span, 0.0, 1.0)
-		line = "Свалился с ног… сил набирается: %d %%" % int(got * 100.0)
+		line = tr("Свалился с ног… сил набирается: %d %%") % int(got * 100.0)
 	var fs: int = UI.FONT["body"]
 	var lw: float = _tw(line, fs)
 	_text_outlined(font, Vector2((w - lw) * 0.5, h * 0.36 + 30.0), line, fs, Color(C_LINE, 0.9))
 
 
 ## Фонтан желаний Мурграда.
-const HINT_FOUNTAIN: String = "[E] — попить из фонтана · с цветком в руке — желание"
-const HINT_FOUNTAIN_WISH: String = "[E] — бросить цветок в фонтан и загадать желание"
+const HINT_FOUNTAIN: String = "[E] — попить из фонтана · с цветком в руке — желание"   # i18n: таблица
+const HINT_FOUNTAIN_WISH: String = "[E] — бросить цветок в фонтан и загадать желание"   # i18n: таблица
 ## Лежанка (усталость и сон).
-const HINT_BED: String = "[E] — поспать на лежанке"
-const HINT_BED_PICKUP: String = "[E] — поспать на лежанке · [X] — забрать"
+const HINT_BED: String = "[E] — поспать на лежанке"   # i18n: таблица
+const HINT_BED_PICKUP: String = "[E] — поспать на лежанке · [X] — забрать"   # i18n: таблица
 ## Телефон: плашка забирает лежанку, спать — кнопка [E]. Раньше плашка у лежанки звала
 ## только спать, и забрать её можно было лишь отойдя на две клетки и тапнув по ней.
-const TOUCH_BED_PICKUP: String = "Забрать лежанку · [E] — спать"
-const HINT_TIRED: String = "Котик устал — пора спать: лежанка [E] или домик"
-const HINT_SLEEPY: String = "Котик засыпает на ходу! Скорее на лежанку"
+const TOUCH_BED_PICKUP: String = "Забрать лежанку · [E] — спать"   # i18n: таблица
+const HINT_TIRED: String = "Котик устал — пора спать: лежанка [E] или домик"   # i18n: таблица
+const HINT_SLEEPY: String = "Котик засыпает на ходу! Скорее на лежанку"   # i18n: таблица
 ## Фейерверк в рюкзаке: в полёте — рывок, на земле с элитрами — взлёт, без элитр — салют.
-const HINT_GLIDE_FW: String = "[F] — фейерверк: вверх! · [W]/[S] — нос · [Пробел] — сложить"
-const HINT_FW_TAKEOFF: String = "[F] — взлететь на фейерверке"
-const HINT_FW_SALUTE: String = "[F] или ПКМ — салют!"
+const HINT_GLIDE_FW: String = "[F] — фейерверк: вверх! · [W]/[S] — нос · [Пробел] — сложить"   # i18n: таблица
+const HINT_FW_TAKEOFF: String = "[F] — взлететь на фейерверке"   # i18n: таблица
+const HINT_FW_SALUTE: String = "[F] или ПКМ — салют!"   # i18n: таблица
 
 ## Цепочка обучения: шаги по порядку, DONE — пройдена (строка скрыта).
 enum Tut { DIG, CRAFT, PLACE, TERMINAL, DONE }
@@ -496,6 +514,8 @@ var mission_lines: Array[String] = []
 ## Карточка «Сейчас»: одна невыполненная цель. card_text — ≤ 6 слов; card_icon —
 ## IDs.I или −1 (пиктограмма этапа); card_at — мировая точка или INF.
 var card_text: String = ""
+## Карточка зовёт сделать вещь («Сделай горелку»): тап по ней открывает рецепт.
+var _card_recipe: bool = false
 ## Съёмка (харнесс, setup.quiet_card): карточка «Сейчас» и строка её шага над
 ## хотбаром не рисуются — кадр чище.
 var quiet_card: bool = false
@@ -662,7 +682,7 @@ func _ready() -> void:
 	_card_hit.gui_input.connect(_on_card_input)
 	add_child(_card_hit)
 	# «Скрыть» на карточке и «?» когда помощь погашена. Не кнопки боя.
-	_guide_hide = _guide_button("Скрыть", _on_guide_hide)
+	_guide_hide = _guide_button(tr("Скрыть"), _on_guide_hide)
 	_guide_help = _guide_button("?", _on_guide_help)
 	_guide_help.tooltip_text = "Подсказки по строительству мастерской"
 	# Кнопка времени мастерской (ADR-011): значок рисуем сами — солнце, месяц, «стоит».
@@ -922,7 +942,7 @@ func _intro_index() -> int:
 func _intro_line() -> String:
 	if not UI.touch_on or _intro_done or Game.game_time >= INTRO_TIME:
 		return ""
-	return String(INTRO_LINES[_intro_index()])
+	return tr(String(INTRO_LINES[_intro_index()]))
 
 
 ## Заменить в строке слова клавиатуры и мыши словами пальца (таблица — пары «было, стало»).
@@ -958,48 +978,86 @@ static func device_words(text: String) -> String:
 	return touch_words(text, TOUCH_NOTE_WORDS) if UI.touch_on else text
 
 
-## Короткая подсказка телефона. hint_text не трогаем — его читают сценарии.
+## Короткая строка телефона из TOUCH_HINTS. Подсказка приходит уже на языке игрока, а ключи
+## таблицы русские — сверяем с их переводом. Язык меняют в настройках на ходу: тогда таблица
+## переводится заново.
+var _touch_lang: String = ""
+var _touch_tr: Dictionary = {}
+
+
+func _touch_short(text: String) -> String:
+	if _touch_lang != Tr.language():
+		_touch_lang = Tr.language()
+		_touch_tr.clear()
+		for key in TOUCH_HINTS:
+			_touch_tr[tr(String(key))] = tr(String(TOUCH_HINTS[key]))
+	return String(_touch_tr.get(text, ""))
+
+
+## Начало шаблона до первой подстановки: по нему узнают строку, собранную из шаблона.
+static func _head(template: String) -> String:
+	var at: int = template.find("%")
+	return template if at < 0 else template.substr(0, at)
+
+
+## Кнопки мыши так, как их пишут подсказки. По ним (и по клавише [X]) телефон узнаёт строку,
+## которую пальцем не выполнить.
+# TRANSLATORS: кнопки мыши так, как они стоят в подсказках: «ЛКМ» — click, «ПКМ» — right click
+# i18n: таблица
+const MOUSE_WORDS: Array = ["ЛКМ", "ПКМ"]
+
+
+## В строке слова мыши или клавиша [X]. Ищем и русское слово, и его перевод: подсказки HUD
+## уже на языке игрока, а подсказки построек пока русские (ADR-013, Л1д).
+static func _desktop_only(s: String) -> bool:
+	if s.contains("[X]"):
+		return true
+	var low: String = s.to_lower()
+	for word in MOUSE_WORDS:
+		if low.contains(String(word).to_lower()) or low.contains(Tr.s(String(word)).to_lower()):
+			return true
+	return false
+
+
+## Короткая подсказка телефона. hint_text не трогаем — его читают сценарии. Подсказки HUD
+## приходят уже на языке игрока (ADR-013, Л1д): шаблоны узнаём по их переводу.
 func _touch_hint(text: String) -> String:
 	if text == "":
 		return ""
-	if TOUCH_HINTS.has(text):
-		return String(TOUCH_HINTS[text])
+	var short: String = _touch_short(text)
+	if short != "":
+		return short
 	text = touch_words(text, TOUCH_HINT_WORDS)
 	# «[X] — забрать: Зеркало» → «Забрать: Зеркало». Плашка сама и есть кнопка.
-	if text.begins_with("[X] — забрать: "):
-		return "Забрать: " + text.substr("[X] — забрать: ".length())
-	if text.begins_with("ЛКМ — забрать: "):
-		return "Забрать: " + text.substr("ЛКМ — забрать: ".length())
+	var pick_head: String = _head(tr(HINT_PICKUP))
+	if text.begins_with(pick_head):
+		return tr(PICK_NAMED) + text.substr(pick_head.length())
 	# Призрак схемы: тап по нему сам ставит нужный блок.
-	var ghost_head: String = HINT_GHOST.substr(0, HINT_GHOST.find("%s"))
+	var ghost_head: String = _head(tr(HINT_GHOST))
 	if text.begins_with(ghost_head):
-		return "Тапни призрак: " + text.substr(ghost_head.length())
+		return tr("Тапни призрак: ") + text.substr(ghost_head.length())
 	# Горелка с другим топливом в лапе: тап по ней меняет топливо, плашка — забор.
-	if text.begins_with(HINT_BURNER_SWAP.substr(0, HINT_BURNER_SWAP.find("%s"))):
-		return TOUCH_BURNER_SWAP if text.ends_with(HINT_PICKUP_TAIL) else "Тап — сменить топливо"
+	if text.begins_with(_head(tr(HINT_BURNER_SWAP))):
+		return tr(TOUCH_BURNER_SWAP) if text.ends_with(tr(HINT_PICKUP_TAIL)) else tr("Тап — сменить топливо")
 	# Ядро без нужных дуг: на телефоне плашка — кнопка «Забрать», строка короче; какая дуга
 	# следующая и как её зажечь, говорит кнопка [E] у ядра.
-	if text.contains(CORE_ARC_MARK):
-		return TOUCH_PICKUP_CORE if text.ends_with(HINT_PICKUP_TAIL) else String(TOUCH_HINTS[HINT_BEACON_ARCS])
+	if text.contains(tr(CORE_ARC_MARK)):
+		return tr(TOUCH_PICKUP_CORE) if text.ends_with(tr(HINT_PICKUP_TAIL)) else tr(String(TOUCH_HINTS[HINT_BEACON_ARCS]))
 	# Доска склада: тап по плашке забирает, кнопка [E] открывает склад.
-	if text.begins_with("[E] — склад: "):
-		return TOUCH_STORAGE
+	if text.begins_with(_head(tr(HINT_STORAGE))):
+		return tr(TOUCH_STORAGE)
 	var s: String = text
-	# Разбор: «[E] (удерживать) — разобрать: предмет» → «[E] — разобрать: предмет».
-	if s.begins_with(HINT_DISMANTLE):
-		s = "[E] — разобрать" + s.substr(HINT_DISMANTLE.length())
 	var cut: int = s.find(" · ")
 	if cut >= 0:
 		s = s.substr(0, cut)
-	s = s.replace(" (удерживать 3 с)", "")
-	s = s.replace(" (удерживать)", "")
+	s = s.replace(" (удерживать 3 с)", "")   # i18n: нет — разбор строки, на экран не идёт
+	s = s.replace(" (удерживать)", "")   # i18n: нет — разбор строки, на экран не идёт
 	s = s.strip_edges()
 	# Десктоп-слова на телефоне невыполнимы: из клавиш там только кнопка [E].
 	# Пустая плашка честнее команды, которую нельзя нажать.
-	if s.contains("ЛКМ") or s.contains("ПКМ") or s.contains("[X]"):
+	if _desktop_only(s):
 		return ""
 	return s
-
 
 func _set_hint(h: String) -> void:
 	if h == hint_text:
@@ -1024,8 +1082,8 @@ func _compute_hint(pos: Vector2) -> String:
 ## Щуп мастерской: какой луч идёт через клетку под курсором (на телефоне — под последним
 ## тапом). Тонкий луч огонька годится только для схем, сильный — кормит маяк, грядку и ядро:
 ## с виду они похожи, а схема из-за этого «не работает». "" — луча в клетке нет.
-const HINT_PROBE_THIN: String = "Щуп: %s луч, тонкий — только для схем"
-const HINT_PROBE_STRONG: String = "Щуп: %s луч, сильный"
+const HINT_PROBE_THIN: String = "Щуп: %s луч, тонкий — только для схем"   # i18n: таблица
+const HINT_PROBE_STRONG: String = "Щуп: %s луч, сильный"   # i18n: таблица
 
 
 func probe_hint() -> String:
@@ -1036,8 +1094,8 @@ func probe_hint() -> String:
 	# Клетка с постройкой говорит о себе сама (её подсказка E), щуп — про луч в воздухе.
 	if color == 0 or World.machines.has(cell):
 		return ""
-	var name: String = String(Beams.NAME[color]).to_lower()
-	return (HINT_PROBE_STRONG if World.beams.strong_cells.has(cell) else HINT_PROBE_THIN) % name
+	var name: String = tr(String(Beams.NAME[color])).to_lower()
+	return tr(HINT_PROBE_STRONG if World.beams.strong_cells.has(cell) else HINT_PROBE_THIN) % name
 
 
 ## Дверь дома Города котиков: что за ней — по вывеске (VillageHouse.trade). Жилой дом — в гости.
@@ -1056,7 +1114,7 @@ static func town_door_hint(trade: String) -> String:
 			return Tr.s("[E] — в зелёную лавку")
 		"toys":
 			return Tr.s("[E] — в лавку игрушек")
-	return HINT_TOWN_HOUSE
+	return Tr.s(HINT_TOWN_HOUSE)
 
 
 func _hint_for(_pos: Vector2) -> String:
@@ -1081,7 +1139,7 @@ func _hint_for(_pos: Vector2) -> String:
 			return ih
 		var host: Dictionary = player.interact_target()
 		if not host.is_empty():
-			return HINT_TALK % Village.npc_name(int(host["npc"]))
+			return tr(HINT_TALK) % Village.shown_name(int(host["npc"]))
 		return ""
 	if Game.first_flight():
 		var station: Dictionary = Game.mission.target_at(player.global_position)
@@ -1092,16 +1150,16 @@ func _hint_for(_pos: Vector2) -> String:
 	var door = World.house_door_near(player.global_position, VillageHouse.DOOR_REACH)
 	if door != null:
 		if player.house == door:
-			return HINT_HOUSE_OUT
+			return tr(HINT_HOUSE_OUT)
 		var owner: int = door.owner_index()
 		if owner == VillageHouse.BAKERY:
-			return HINT_BAKERY
+			return tr(HINT_BAKERY)
 		if owner == VillageHouse.TOWN:
 			return town_door_hint(door.trade())
-		return HINT_HOUSE_HOME if owner < 0 else HINT_HOUSE_IN % Village.npc_name(owner)
+		return tr(HINT_HOUSE_HOME) if owner < 0 else tr(HINT_HOUSE_IN) % Village.shown_name(owner)
 	# Котолёт: дверца рядом — сесть.
 	if Game.voyage != null and Game.voyage.rocket_door_near(player.global_position) != null:
-		return HINT_ROCKET_IN
+		return tr(HINT_ROCKET_IN)
 	# Курсор (на телефоне — последний тап) прямо на своей постройке: речь о ней, что бы ни
 	# было вокруг. Рыбка у берега и «как плыть» раньше закрывали плашку «Забрать» у удочки,
 	# до которой дотянулся из воды («на телефоне непонятно, как забрать удочку», декабрь 2026).
@@ -1110,29 +1168,29 @@ func _hint_for(_pos: Vector2) -> String:
 	if aimed_m == null and World.water_life != null and is_instance_valid(World.water_life):
 		var ci: int = World.water_life.near(player.global_position)
 		if ci >= 0:
-			return HINT_CATCH % World.water_life.critter_name(ci)
+			return tr(HINT_CATCH) % tr(World.water_life.critter_name(ci))
 	# Под водой — как плыть.
 	if aimed_m == null and player.head_in_water():
-		return HINT_SWIM
+		return tr(HINT_SWIM)
 	# Лиана рядом в воздухе — как по ней лазить. Стоя на земле — ниже, если руке нечего
 	# ставить и E некуда (лиана к небесному островку свисает до самой площади).
 	if not player.on_ground and World.liana_at(player.global_position):
-		return HINT_LIANA
+		return tr(HINT_LIANA)
 	# Элитры: в полёте — как править; в падении с элитрами в рюкзаке — как раскрыть.
 	var fw: bool = player.inv.count_of(IDs.I.FIREWORK) > 0
 	if player.gliding:
-		return HINT_GLIDE_FW if fw else HINT_GLIDE
+		return tr(HINT_GLIDE_FW if fw else HINT_GLIDE)
 	if not player.on_ground and not player.climbing and player.vel.y > 80.0 and player.has_elytra():
-		return HINT_ELYTRA
+		return tr(HINT_ELYTRA)
 	# Фейерверк в руке: с элитрами — взлёт, без них — салют.
 	var held: ItemStack = player.inv.selected_stack()
 	if fw and not held.is_empty() and held.id == IDs.I.FIREWORK:
-		return HINT_FW_TAKEOFF if player.has_elytra() else HINT_FW_SALUTE
+		return tr(HINT_FW_TAKEOFF if player.has_elytra() else HINT_FW_SALUTE)
 	# Валится с ног — важнее всего, кроме самой лежанки рядом.
 	if player.fatigue >= Balance.FATIGUE_EXHAUSTED and not player.sleeping:
 		var tgb: Dictionary = player.interact_target()
 		if String(tgb.get("kind", "")) != player.ET_BED:
-			return HINT_SLEEPY
+			return tr(HINT_SLEEPY)
 	# Предмет в руке и клетка под прицелом свободна — куда его ставить.
 	var place: String = _place_hint()
 	# Цель E выбирает сам герой (Player.interact_target, #116): подсказка и рамка
@@ -1151,30 +1209,30 @@ func _hint_for(_pos: Vector2) -> String:
 	# «потрясти яблоню». Своя постройка, дверь и житель под E остаются важнее.
 	if (tg.is_empty() or String(tg["kind"]) == player.ET_PLANT) and _ninja_near():
 		_hint_target = Rect2()
-		return HINT_NINJA
+		return tr(HINT_NINJA)
 	if tg.is_empty():
 		# Пусто вокруг, а герой в яме глубже прыжка — как вылезти (присоски).
 		if place == "" and bool(player.get("in_hole")):
-			return HINT_HOLE
+			return tr(HINT_HOLE)
 		# Лиана до самой земли (к небесному островку, у ствола Большого дерева): стоишь у её
 		# низа — W, и полез. Строка важнее «поставить»: новичок с фонарём в лапе иначе не узнавал,
 		# как залезть на дерево над лагерем. Клавишу над лианой рисует _liana_key — она видна и
 		# тогда, когда плашку занял терминал рядом.
 		if player.under_liana():
-			return HINT_LIANA
+			return tr(HINT_LIANA)
 		# Уступы домов Города: пока игрок не освоился — как запрыгнуть и как спуститься.
 		if place == "" and player.on_ledge and player.ledge_drops < HINT_LEDGE_TIMES:
 			return tr(TOUCH_LEDGE) if UI.touch_on else tr(HINT_LEDGE)
 		if place == "" and not player.on_ledge and player.ledge_lands < HINT_LEDGE_TIMES and player.under_ledge():
 			return tr(TOUCH_LEDGE_UP) if UI.touch_on else tr(HINT_LEDGE_UP)
 		if place == "" and player.tired():
-			return HINT_TIRED
+			return tr(HINT_TIRED)
 		return place
 	# Прицел не на этой машине, а предмет уже в руке: ставить важнее чужой горелки базы.
 	# Телефон, в лапе еда, а герой стоит у своей постройки, которую можно забрать: плашка там —
 	# единственная кнопка «Забрать», и подсказка «съесть» её не занимает.
 	var near_own = tg.get("node")
-	var eat_by_own: bool = UI.touch_on and place == HINT_EAT and near_own is MachineBase and _can_show_pickup(near_own)
+	var eat_by_own: bool = UI.touch_on and place == tr(HINT_EAT) and near_own is MachineBase and _can_show_pickup(near_own)
 	if place != "" and not eat_by_own and tg.get("cell") != player.building_cell and String(tg["kind"]) != player.ET_GIANT \
 			and String(tg["kind"]) != player.ET_GONDOLA and String(tg["kind"]) != player.ET_WORM:
 		_hint_target = Rect2()
@@ -1188,13 +1246,13 @@ func _hint_for(_pos: Vector2) -> String:
 		# выбрать санки, лыжи или доску — тап по прокату в режиме стройки (как поворот).
 		if UI.touch_on:
 			var th: String = String(tg["node"].touch_hint())
-			return ("Забрать прокат · " + th) if _can_show_pickup(tg["node"]) else th
+			return (tr("Забрать прокат · ") + th) if _can_show_pickup(tg["node"]) else th
 		return String(tg["node"].hint())
 	if kind == player.ET_GONDOLA:
 		_hint_target = Rect2()
 		if bool(tg.get("riding", false)):
-			return HINT_GONDOLA_RIDE if bool(tg.get("moving", false)) else HINT_GONDOLA_OUT
-		return HINT_GONDOLA_WAIT if bool(tg.get("moving", false)) else HINT_GONDOLA_IN
+			return tr(HINT_GONDOLA_RIDE if bool(tg.get("moving", false)) else HINT_GONDOLA_OUT)
+		return tr(HINT_GONDOLA_WAIT if bool(tg.get("moving", false)) else HINT_GONDOLA_IN)
 	_hint_target = _cell_rect(tg["cell"])
 	var lifted = tg.get("node")
 	if lifted != null and is_instance_valid(lifted) and lifted.has_method("mark_lift"):
@@ -1208,30 +1266,30 @@ func _hint_for(_pos: Vector2) -> String:
 		# у огонька, раздатчика, заслонки она обрывалась на самом деле.
 		if UI.touch_on:
 			return _pickup_with(String(tg["node"].logic_hint()), tg["node"])
-		return String(tg["node"].logic_hint()) + (HINT_PICKUP_TAIL if _can_show_pickup(tg["node"]) else "")
+		return String(tg["node"].logic_hint()) + (tr(HINT_PICKUP_TAIL) if _can_show_pickup(tg["node"]) else "")
 	if kind == player.ET_ACCUMULATOR:
-		return _pickup_or(HINT_ACCUMULATOR + _dismantle_tail(tg["node"]), tg["node"])
+		return _pickup_or(tr(HINT_ACCUMULATOR) + _dismantle_tail(tg["node"]), tg["node"])
 	if kind == player.ET_SIREN:
-		return HINT_PICKUP_SIREN if _can_show_pickup(tg["node"]) else HINT_SIREN
+		return tr(HINT_PICKUP_SIREN if _can_show_pickup(tg["node"]) else HINT_SIREN)
 	if kind == player.ET_LENS:
-		return HINT_LENS
+		return tr(HINT_LENS)
 	if kind == player.ET_PHAROS:
-		return HINT_PHAROS
+		return tr(HINT_PHAROS)
 	if kind == player.ET_SPORE_BED:
-		return HINT_SPORE_BED
+		return tr(HINT_SPORE_BED)
 	if kind == player.ET_PRESS:
-		return HINT_PRESS
+		return tr(HINT_PRESS)
 	if kind == player.ET_TERMINAL:
-		return HINT_TERMINAL
+		return tr(HINT_TERMINAL)
 	if kind == player.ET_BEACON:
 		var bh: String = _beacon_hint()
-		if bh == HINT_BEACON_ARCS:
+		if bh == tr(HINT_BEACON_ARCS):
 			# Не «мало дуг», а какая дуга следующая и как её зажечь (Game.core_arc_hint);
 			# целой фразой то же говорит E у ядра.
 			var step: String = Game.core_arc_hint()
 			if step == "":
-				return HINT_PICKUP_CORE if _can_show_pickup(tg["node"]) else bh
-			return step + HINT_PICKUP_TAIL if _can_show_pickup(tg["node"]) else step
+				return tr(HINT_PICKUP_CORE) if _can_show_pickup(tg["node"]) else bh
+			return step + tr(HINT_PICKUP_TAIL) if _can_show_pickup(tg["node"]) else step
 		return bh
 	if kind == player.ET_CHEST:
 		# Сундук хозяина, которого нет в мире (NetLapse): открыть и положить можно, взять и
@@ -1247,13 +1305,13 @@ func _hint_for(_pos: Vector2) -> String:
 					return _pickup_with(String(tg["node"].chest_hint()), tg["node"])
 				return String(tg["node"].touch_hint()) if tg["node"].has_method("touch_hint") \
 						else String(tg["node"].chest_hint())
-			return String(tg["node"].chest_hint()) + (" · [X] — забрать" if _can_show_pickup(tg["node"]) else "")
+			return String(tg["node"].chest_hint()) + (tr(HINT_PICKUP_TAIL) if _can_show_pickup(tg["node"]) else "")
 		if _can_show_pickup(tg["node"]):
-			return HINT_CHEST_PICKUP
+			return tr(HINT_CHEST_PICKUP)
 		# Телефон: свой сундук с вещами — кнопки «Забрать» нет, пока он не пуст; говорим об этом.
-		return TOUCH_CHEST_FULL if UI.touch_on and _pickup_when_empty(tg["node"]) else HINT_CHEST
+		return tr(TOUCH_CHEST_FULL if UI.touch_on and _pickup_when_empty(tg["node"]) else HINT_CHEST)
 	if kind == player.ET_BED:
-		return HINT_BED_PICKUP if _can_show_pickup(tg["node"]) else HINT_BED
+		return tr(HINT_BED_PICKUP if _can_show_pickup(tg["node"]) else HINT_BED)
 	if UI.touch_on and (kind == player.ET_STALL or kind == player.ET_WORKPLACE) and tg["node"].has_method("touch_busy") \
 			and bool(tg["node"].touch_busy()):
 		# Телефон: пока постройка занята делом игрока, плашка говорит о нём, а не «Забрать».
@@ -1267,57 +1325,57 @@ func _hint_for(_pos: Vector2) -> String:
 		# разбирает; снять — [X] или плашкой.
 		if UI.touch_on:
 			return _pickup_with(String(tg["node"].logic_hint()), tg["node"])
-		return String(tg["node"].logic_hint()) + (" · [X] — забрать" if _can_show_pickup(tg["node"]) else "")
+		return String(tg["node"].logic_hint()) + (tr(HINT_PICKUP_TAIL) if _can_show_pickup(tg["node"]) else "")
 	if kind == player.ET_STORAGE:
 		var vg = Game.voyage
 		var lines: Array = [vg.cargo_lines_done() if vg != null else 0, vg.cargo_need.size() if vg != null else 0]
 		# Доска порта котолётов: это билет на готовый рейс, и забрать её нельзя.
 		if vg != null and bool(vg.port_mode()) and tg["node"] is StorageBoard and (tg["node"] as StorageBoard).port.x >= 0:
-			return HINT_PORT_FREE if bool(vg.ticket_free()) else HINT_PORT % lines
-		return (HINT_STORAGE if _can_show_pickup(tg["node"]) else HINT_STORAGE_FIXED) % lines
+			return tr(HINT_PORT_FREE) if bool(vg.ticket_free()) else tr(HINT_PORT) % lines
+		return tr(HINT_STORAGE if _can_show_pickup(tg["node"]) else HINT_STORAGE_FIXED) % lines
 	if kind == player.ET_CAT:
-		return HINT_TALK % Village.npc_name(int(tg.get("npc", 0)))
+		return tr(HINT_TALK) % Village.shown_name(int(tg.get("npc", 0)))
 	if kind == player.ET_FOUNTAIN:
 		var fsel: ItemStack = player.inv.selected_stack()
-		return HINT_FOUNTAIN_WISH if not fsel.is_empty() and fsel.id == IDs.I.FLOWER else HINT_FOUNTAIN
+		return tr(HINT_FOUNTAIN_WISH if not fsel.is_empty() and fsel.id == IDs.I.FLOWER else HINT_FOUNTAIN)
 	if kind == player.ET_GRAVE:
 		var gi: int = int(tg.get("grave", -1))
 		var gnick: String = String(World.graves[gi]["nick"]) if gi >= 0 and gi < World.graves.size() else ""
 		var gsel: ItemStack = player.inv.selected_stack()
-		return (HINT_GRAVE_FLOWER if not gsel.is_empty() and gsel.id == IDs.I.FLOWER else HINT_GRAVE) % gnick
+		return tr(HINT_GRAVE_FLOWER if not gsel.is_empty() and gsel.id == IDs.I.FLOWER else HINT_GRAVE) % gnick
 	if kind == player.ET_BALL:
 		return tr(HINT_BALL)
 	if kind == player.ET_GIANT:
 		var g = tg["node"]
 		if not bool(g.call("angry")):
-			return HINT_GIANT_PET
+			return tr(HINT_GIANT_PET)
 		var sel: ItemStack = player.inv.selected_stack()
 		if not sel.is_empty() and GiantCat.FOODS.has(sel.id):
-			return HINT_GIANT_FEED
-		return HINT_GIANT_ANGRY
+			return tr(HINT_GIANT_FEED)
+		return tr(HINT_GIANT_ANGRY)
 	if kind == player.ET_WORM:
-		return HINT_WORM_FEED % [int(tg["node"].get("hearts")), Balance.PET_HEARTS]
+		return tr(HINT_WORM_FEED) % [int(tg["node"].get("hearts")), Balance.PET_HEARTS]
 	if kind == player.ET_PLANT:
 		var pl = tg["node"]
 		if not bool(pl.call("grown")):
-			return HINT_GROWING % [pl.plant_name(), int(round(float(pl.call("growth")) * 100.0))]
+			return tr(HINT_GROWING) % [tr(pl.plant_name()), int(round(float(pl.call("growth")) * 100.0))]
 		var tap: bool = bool(Plant.info(String(pl.kind)).get("tap", false))
 		# Колоски и гнездо пыхтунов (docs/cats.md): свои слова; гнездо к тому же не рубят.
 		var own: Dictionary = Plant.info(String(pl.kind))
 		if own.has("hint"):
-			var tail: String = "" if bool(own.get("fixed", false)) else HINT_CHOP_TAIL
+			var tail: String = "" if bool(own.get("fixed", false)) else tr(HINT_CHOP_TAIL)
 			if Game.flora_at(int(tg.get("plant", 0))) <= 0:
-				return HINT_PLANT_WAIT % [pl.plant_name(), String(own.get("wait", ""))] + tail
-			return HINT_PLANT_PICK % String(own["hint"]) + tail
+				return HINT_PLANT_WAIT % [tr(pl.plant_name()), tr(String(own.get("wait", "")))] + tail
+			return HINT_PLANT_PICK % tr(String(own["hint"])) + tail
 		if Game.flora_at(int(tg.get("plant", 0))) <= 0:
-			return (HINT_SAP if tap else HINT_RIPENING) % pl.plant_name() + HINT_CHOP_TAIL
+			return tr(HINT_SAP if tap else HINT_RIPENING) % tr(pl.plant_name()) + tr(HINT_CHOP_TAIL)
 		if tap:
-			return HINT_TAP % pl.plant_name() + HINT_CHOP_TAIL
-		return (HINT_PICK if String(pl.kind) == "bush" else HINT_SHAKE % pl.plant_name()) + HINT_CHOP_TAIL
+			return tr(HINT_TAP) % tr(pl.plant_name()) + tr(HINT_CHOP_TAIL)
+		return (tr(HINT_PICK) if String(pl.kind) == "bush" else tr(HINT_SHAKE) % tr(pl.plant_name())) + tr(HINT_CHOP_TAIL)
 	if kind == player.ET_REPAIR:
-		return HINT_REPAIR
+		return tr(HINT_REPAIR)
 	if kind == player.ET_LOAD:
-		return HINT_LOAD
+		return tr(HINT_LOAD)
 	if kind == player.ET_DISMANTLE:
 		return _pickup_line(tg["node"])
 	_hint_target = Rect2()
@@ -1327,13 +1385,13 @@ func _hint_for(_pos: Vector2) -> String:
 ## У ядра E только запускает. Подсказка говорит, готов ли запуск, а не «разобрать».
 func _beacon_hint() -> String:
 	if Game.relay_active:
-		return HINT_BEACON_HOLD
+		return tr(HINT_BEACON_HOLD)
 	var why: String = Game.core_block_text()
 	if why == "":
-		return HINT_BEACON
-	if why.begins_with("Не хватает дуг"):
-		return HINT_BEACON_ARCS
-	return HINT_BEACON_WAIT
+		return tr(HINT_BEACON)
+	if why.begins_with("Не хватает дуг"):   # i18n: нет — сверка со строкой Game.core_block_text
+		return tr(HINT_BEACON_ARCS)
+	return tr(HINT_BEACON_WAIT)
 
 
 ## Подсказка забора, если машину можно снять. Иначе — обычное действие E.
@@ -1360,8 +1418,10 @@ func _pickup_with(hint: String, m) -> String:
 static func touch_tail(hint: String) -> String:
 	var keep: PackedStringArray = PackedStringArray()
 	for part in hint.split(" · ", false):
-		var s: String = String(part).replace("[E] или ПКМ", "[E]").strip_edges()
-		if s == "" or s.contains("ЛКМ") or s.contains("ПКМ") or s.contains("[X]"):
+		# Подсказки построек пока русские (ADR-013): «[E] или ПКМ» ищем и в переводе, и по-русски.
+		var s: String = String(part).replace(Tr.s("[E] или ПКМ"), "[E]")
+		s = s.replace("[E] или ПКМ", "[E]").strip_edges()   # i18n: нет — разбор русской подсказки постройки
+		if s == "" or _desktop_only(s):
 			continue
 		keep.append(s)
 		if keep.size() >= TOUCH_TAIL_PARTS:
@@ -1416,16 +1476,16 @@ func _aimed_pickup():
 
 
 func _pickup_line(m) -> String:
-	var name: String = DB.item_name(MachineBase.machine_item_id(String(m.kind)))
+	var name: String = tr(DB.item_name(MachineBase.machine_item_id(String(m.kind))))
 	if m is Burner:
 		# Топливо в лапе: E — в топку (или сменить топливо), забор — хвостом.
 		var fuel: String = _burner_fuel_line(m)
 		if fuel == "":
-			return HINT_PICKUP_BURNER
-		if fuel == HINT_BURNER_FUEL:
-			return HINT_BURNER_FUEL_PICK
-		return fuel + HINT_PICKUP_TAIL
-	return HINT_PICKUP % name
+			return tr(HINT_PICKUP_BURNER)
+		if fuel == tr(HINT_BURNER_FUEL):
+			return tr(HINT_BURNER_FUEL_PICK)
+		return fuel + tr(HINT_PICKUP_TAIL)
+	return tr(HINT_PICKUP) % name
 
 
 ## Предмет в руке ставится: куда тапнуть или кликнуть. Пустая рука — пусто.
@@ -1436,12 +1496,12 @@ func _place_hint() -> String:
 	var ghost: Dictionary = GhostPlan.cell_entry(player.building_cell)
 	if not ghost.is_empty() and not bool(ghost["done"]) and not bool(ghost["busy"]) \
 			and World.cell_to_world(player.building_cell).distance_to(player.global_position) <= Player.REACH:
-		return HINT_GHOST % DB.item_name(int(ghost["item"]))
+		return tr(HINT_GHOST) % tr(DB.item_name(int(ghost["item"])))
 	var st: ItemStack = player.inv.selected_stack()
 	if not st.is_empty() and DB.item_food(st.id) > 0.0:
-		return HINT_EAT
+		return tr(HINT_EAT)
 	if not st.is_empty() and World.seed_kind(st.id) != "":
-		return HINT_PLANT
+		return tr(HINT_PLANT)
 	# Лепестки цветка света в лапе: нитка света в нашивку (LightThreads) — сколько лепестков
 	# нужно и что сделает правая кнопка (на телефоне — тап в режиме «строить»: строку для
 	# пальца подсказка даёт сама). Нитка уже вшита — подсказки нет.
@@ -1449,7 +1509,7 @@ func _place_hint() -> String:
 		return LightThreads.hint(LightThreads.kind_of(st.id), int(player.threads), player.inv.count_of(st.id), UI.touch_on)
 	# Звёздочка ниндзя в лапе: бросают в сторону курсора, досягаемость ни при чём.
 	if not st.is_empty() and DB.item_place(st.id).begins_with("throw:"):
-		return HINT_THROW
+		return tr(HINT_THROW)
 	# Перо ночной птицы в лапе: взмахивают где угодно.
 	# Мышиное зелье в лапе: пьют где угодно.
 	if not st.is_empty() and DB.item_place(st.id) == "wave:mouse":
@@ -1458,20 +1518,20 @@ func _place_hint() -> String:
 		return tr(TOUCH_FEATHER) if UI.touch_on else tr(HINT_FEATHER)
 	# Горнолыжный курорт (docs/ski.md): санки, лыжи, доска в руке; шейпер — по снегу.
 	if not st.is_empty() and st.id == IDs.I.CABLE:
-		return HINT_CABLE
+		return tr(HINT_CABLE)
 	if not st.is_empty() and Balance.ski_base(st.id) != 0:
-		return HINT_RIDE if bool(player.call("on_snow")) or not player.on_ground else HINT_RIDE_SNOW
+		return tr(HINT_RIDE if bool(player.call("on_snow")) or not player.on_ground else HINT_RIDE_SNOW)
 	if st.is_empty() or DB.item_place(st.id) == "":
 		return ""
 	var cell: Vector2i = player.building_cell
 	if DB.item_place(st.id).begins_with("gondola:"):
-		return HINT_GONDOLA_PLACE
+		return tr(HINT_GONDOLA_PLACE)
 	if DB.item_place(st.id).begins_with("shape:"):
-		return HINT_SHAPE if cell.x >= 0 and bool(player.call("can_shape_at", cell)) else HINT_SHAPE_SNOW
+		return tr(HINT_SHAPE if cell.x >= 0 and bool(player.call("can_shape_at", cell)) else HINT_SHAPE_SNOW)
 	if DB.item_place(st.id).begins_with("bucket:"):
 		if st.id == IDs.I.BUCKET:
-			return HINT_BUCKET_SCOOP
-		return HINT_BUCKET_FISH if st.id == IDs.I.BUCKET_FISH else HINT_BUCKET_POUR
+			return tr(HINT_BUCKET_SCOOP)
+		return tr(HINT_BUCKET_FISH if st.id == IDs.I.BUCKET_FISH else HINT_BUCKET_POUR)
 	if cell.x < 0 or not player.can_place_at(cell):
 		return ""
 	if World.cell_to_world(cell).distance_to(player.global_position) > Player.REACH:
@@ -1481,7 +1541,7 @@ func _place_hint() -> String:
 	var tc: Node = _touch()
 	if tc != null and not bool(tc.get("build_mode")):
 		return ""
-	return HINT_PLACE
+	return tr(HINT_PLACE)
 
 
 ## Хвост подсказки про разбор — только если постройку и правда можно снять.
@@ -1493,7 +1553,7 @@ func _dismantle_tail(m) -> String:
 	# Нору с червём не разобрать — и не обещаем.
 	if m.has_method("pickup_denied") and String(m.pickup_denied()) != "":
 		return ""
-	return HINT_DISMANTLE_TAIL
+	return tr(HINT_DISMANTLE_TAIL)
 
 
 ## Клетка мира как прямоугольник в мировых px (для рамки интерактива).
@@ -1507,7 +1567,7 @@ func burner_hint(b) -> String:
 	var fuel: String = _burner_fuel_line(b)
 	if fuel != "":
 		return fuel + _dismantle_tail(b)
-	return HINT_BURNER_SWITCH + _dismantle_tail(b)
+	return tr(HINT_BURNER_SWITCH) + _dismantle_tail(b)
 
 
 ## Что E сделает с топливом в лапе у горелки b: загрузит или сменит то, что в топке
@@ -1519,8 +1579,14 @@ func _burner_fuel_line(b) -> String:
 	if not Balance.FUEL.has(id):
 		return ""
 	if b != null and is_instance_valid(b) and b.has_method("holds_other") and bool(b.holds_other(id)):
-		return HINT_BURNER_SWAP % Burner.beam_name(id)
-	return HINT_BURNER_FUEL
+		return tr(HINT_BURNER_SWAP) % _fuel_beam(id)
+	return tr(HINT_BURNER_FUEL)
+
+
+## Цвет луча топлива на языке игрока, строчными: «красный» — «red».
+static func _fuel_beam(item: int) -> String:
+	var c: int = Burner.color_of(item)
+	return Tr.s(String(Beams.NAME[c])).to_lower() if c > 0 and c < Beams.NAME.size() else ""
 
 
 # ------------------------------------------------ ТРЕКЕР ЦЕЛИ, ОБУЧЕНИЕ, МОЩНОСТЬ
@@ -1561,7 +1627,7 @@ func _compute_tracker() -> void:
 		return
 	mission_lines = []
 	if _guide_owns_card():
-		tracker_title = "Световая мастерская"
+		tracker_title = "Световая мастерская"   # i18n: нет — строка замера, на экран не идёт
 		tracker_detail = guide_plate
 		_set_guide_card()
 		return
@@ -1589,36 +1655,37 @@ func _compute_tracker() -> void:
 		1:
 			have = 0
 			need = 1
-			words = "Поставь горелку"
-			tracker_detail = "камень и глина · у базы"
+			words = "Поставь горелку"   # i18n: таблица — переводит _set_card
+			tracker_detail = "камень и глина · у базы"   # i18n: нет — строка замера
 		2:
 			have = Game.stats_ore
 			need = Balance.FREE_ORE_NEED
-			words = "Накопай руды"
-			tracker_detail = "руда %d/%d · камень и глина не считаются" % [have, need]
+			words = "Накопай руды"   # i18n: таблица — переводит _set_card
+			tracker_detail = "руда %d/%d · камень и глина не считаются" % [have, need]   # i18n: нет — строка замера
 		3:
 			have = mini(Game.nights_survived, Balance.FREE_NIGHTS_NEED)
 			need = Balance.FREE_NIGHTS_NEED
-			words = "Переживи ночь"
-			tracker_detail = "рассвет ещё не был"
+			words = "Переживи ночь"   # i18n: таблица — переводит _set_card
+			tracker_detail = "рассвет ещё не был"   # i18n: нет — строка замера
 		4:
 			have = Game.core_arc_count()
 			need = Game.arc_need_count()
-			words = "Зажги шесть дуг"
+			words = "Зажги шесть дуг"   # i18n: таблица — переводит _set_card
 			var miss: String = ", ".join(Game.core_missing_names())
+			# i18n: нет — строка замера
 			tracker_detail = "дуги %d/%d%s · белый не считается" % [have, need,
 					(" · нет " + miss) if miss != "" else ""]
 		5:
 			have = Game.core_arc_count()
 			need = Game.arc_need_count()
-			words = "Запусти ядро"
-			tracker_detail = "дуги готовы · [E] 3 с у ядра"
+			words = "Запусти ядро"   # i18n: таблица — переводит _set_card
+			tracker_detail = "дуги готовы · [E] 3 с у ядра"   # i18n: нет — строка замера
 		_:
 			var left: int = int(ceil(Game.relay_timer))
 			have = maxi(0, int(Balance.RELAY_TIME) - left)
 			need = int(Balance.RELAY_TIME)
-			words = "Держись у ядра"
-			tracker_detail = "до отправки сигнала %d:%02d" % [left / 60, left % 60]
+			words = "Держись у ядра"   # i18n: таблица — переводит _set_card
+			tracker_detail = "до отправки сигнала %d:%02d" % [left / 60, left % 60]   # i18n: нет — строка замера
 	# Следующая постройка (ADR-005 § 13): перед ночью — горелка с углём, на этапе дуг —
 	# ядро и луч каждого цвета по порядку. Строка замера (tracker_detail) остаётся этапной.
 	var step: Dictionary = Game.free_build_step()
@@ -1653,10 +1720,10 @@ func _compute_mission() -> void:
 	if open.is_empty():
 		_set_card("", 0, 0, -1, Vector2.INF)
 		return
-	_set_card(tr(String(open["text"])), int(open["have"]), int(open["need"]),
+	_set_card(String(open["text"]), int(open["have"]), int(open["need"]),
 			int(open.get("icon", -1)), open.get("at", Vector2.INF))
 	# Глава «Радуга»: таблица смесей — три картинки, не слова клавиш.
-	card_mix = String(open.get("text", "")) == "Зажги семь дуг"
+	card_mix = String(open.get("text", "")) == "Зажги семь дуг"   # i18n: нет — сверка с ключом главы
 
 
 ## После сигнала: одно дело. Непрочитанный терминал (ближайший к герою,
@@ -1669,24 +1736,24 @@ func _compute_after_signal() -> void:
 		var left: int = World.terminals.size()
 		# Счётчик — как у всех карточек: прочитано / всего, не remaining/remaining.
 		var total: int = Game.tasks_done + left
-		tracker_title = "Смена %d · Сигнал отправлен" % Game.day_number
+		tracker_title = "Смена %d · Сигнал отправлен" % Game.day_number   # i18n: нет — строка замера
 		# Место не пишем: имя руины длинное, маркер и так ведёт к ближайшему.
-		tracker_detail = "терминалов ещё %d" % left
+		tracker_detail = "терминалов ещё %d" % left   # i18n: нет — строка замера
 		_set_card("Прочитай терминал", Game.tasks_done, maxi(total, 1), -1,
 				World.cell_to_world(term))
 		return
 	var color: int = _unseen_pharos_color()
 	if color > 0:
 		var seen_n: int = _pharos_colors_count()
-		var name: String = Beams.NAME[color] if color < Beams.NAME.size() else "?"
-		tracker_title = "Смена %d · Сигнал отправлен" % Game.day_number
-		tracker_detail = "цветов %d/7 · маяк держит один цвет" % seen_n
-		_set_card("Зажги %s маяк" % name, seen_n, 7, IDs.I.PHAROS, _pharos_at())
+		var name: String = tr(Beams.NAME[color]) if color < Beams.NAME.size() else "?"
+		tracker_title = "Смена %d · Сигнал отправлен" % Game.day_number   # i18n: нет — строка замера
+		tracker_detail = "цветов %d/7 · маяк держит один цвет" % seen_n   # i18n: нет — строка замера
+		_set_card(tr("Зажги %s маяк") % name, seen_n, 7, IDs.I.PHAROS, _pharos_at())
 		return
 	if _set_call_card():
 		return
-	tracker_title = "Смена %d · Сигнал отправлен" % Game.day_number
-	tracker_detail = "рассвет сам не придёт"
+	tracker_title = "Смена %d · Сигнал отправлен" % Game.day_number   # i18n: нет — строка замера
+	tracker_detail = "рассвет сам не придёт"   # i18n: нет — строка замера
 	_set_card("Смени день", Game.day_number, 1, -1, Vector2.INF)
 
 
@@ -1734,7 +1801,8 @@ func _set_voyage_card(always: bool) -> bool:
 		return false
 	_voyage_card_active = true
 	_voyage_counter = String(c.get("counter", ""))
-	tracker_title = String(c.get("title", "Котолёт"))
+	var title: String = String(c.get("title", ""))
+	tracker_title = tr(title) if title != "" else tr("Котолёт")
 	tracker_detail = String(c.get("detail", ""))
 	_set_card(String(c["text"]), int(c.get("have", 0)), int(c.get("need", 1)), int(c.get("icon", -1)),
 			c.get("at", Vector2.INF))
@@ -1844,12 +1912,12 @@ func _guide_plate_wins(hint: String) -> bool:
 		return false
 	if hint != hint_text:
 		return false
-	if hint == "" or hint == HINT_TERMINAL:
+	if hint == "" or hint == tr(HINT_TERMINAL):
 		return true
 	# Под лианой на земле: новая игра начинается под лианой Большого дерева, и строка «как лезть»
 	# закрывала бы шаг всё время, пока котик стоит на месте. Над лианой своя метка (клавиша «W»,
 	# на телефоне — стрелка), плашка остаётся шагу. На самой лиане строка про лиану важнее.
-	return hint == HINT_LIANA and player != null and player.on_ground
+	return hint == tr(HINT_LIANA) and player != null and player.on_ground
 
 
 ## Снять итог налёта, пока фаза 3. Threat строку и урон потом стирает сам.
@@ -1867,12 +1935,12 @@ func _note_raid() -> void:
 ## Один следующий проект и одна альтернатива. Не модалка: дерево не стоит.
 func _raid_next_line() -> String:
 	if Game.raid_damage == "section":
-		return "Дальше: дождись суток. Или закрой вторую дверь."
+		return tr("Дальше: дождись суток. Или закрой вторую дверь.")
 	if Game.raid_damage == "device":
-		return "Дальше: чини камнем. Или поставь запасную горелку."
+		return tr("Дальше: чини камнем. Или поставь запасную горелку.")
 	if _guide_bed() == null:
-		return "Дальше: поставь грядку. Или закрой комнату."
-	return "Дальше: закрой комнату дверью. Или поставь сундук у выхода."
+		return tr("Дальше: поставь грядку. Или закрой комнату.")
+	return tr("Дальше: закрой комнату дверью. Или поставь сундук у выхода.")
 
 
 ## Факты мира, которые шаг не откатывают. Волокно и луч запоминаем сразу.
@@ -1944,51 +2012,52 @@ func _fill_guide(step: int) -> void:
 	guide_step = step
 	guide_pause = ""
 	var touch: bool = UI.touch_on
-	var place: String = "тап" if touch else "ПКМ"
-	var take: String = "тап [E]" if touch else "[E]"
+	var place: String = tr("тап") if touch else tr("ПКМ")
+	var take: String = tr("тап [E]") if touch else "[E]"
+	# guide_line — ключ: карточку переводит _set_card; guide_plate — уже на языке игрока.
 	match step:
 		1:
-			guide_line = "Поставь панель у лагеря"
-			guide_plate = "Выбери панель для стены · %s у лагеря" % place
+			guide_line = "Поставь панель у лагеря"   # i18n: таблица
+			guide_plate = tr("Выбери панель для стены · %s у лагеря") % place
 		2:
-			guide_line = "Поставь дверь"
-			guide_plate = "Выбери дверь · %s рядом с панелью" % place
+			guide_line = "Поставь дверь"   # i18n: таблица
+			guide_plate = tr("Выбери дверь · %s рядом с панелью") % place
 		3:
-			guide_line = "Поставь грядку"
-			guide_plate = "Выбери грядку · %s у стены" % place
+			guide_line = "Поставь грядку"   # i18n: таблица
+			guide_plate = tr("Выбери грядку · %s у стены") % place
 			if player != null and player.inv.count_of(IDs.I.SPORE_BED) == 0:
-				guide_line = "Сделай споровую грядку"
-				guide_plate = "Открой рецепт на карточке"
+				guide_line = "Сделай споровую грядку"   # i18n: таблица
+				guide_plate = tr("Открой рецепт на карточке")
 		4:
 			_guide_first_beam()
 		5:
 			var bed = _guide_bed()
-			guide_line = "Забери волокно" if bed != null and int(bed.tray) > 0 else "Дождись первого волокна"
-			guide_plate = "Забери волокно: %s у грядки" % take
+			guide_line = "Забери волокно" if bed != null and int(bed.tray) > 0 else "Дождись первого волокна"   # i18n: таблица
+			guide_plate = tr("Забери волокно: %s у грядки") % take
 			if bed != null and int(bed.tray) == 0:
-				guide_plate = "Грядка растёт под белым лучом"
+				guide_plate = tr("Грядка растёт под белым лучом")
 			guide_pause = _guide_pause_line()
 			if guide_pause != "":
 				guide_plate = guide_pause
 		6:
-			guide_line = "Поставь сундук у выхода"
-			guide_plate = "Поставь сундук у выхода грядки"
+			guide_line = "Поставь сундук у выхода"   # i18n: таблица
+			guide_plate = tr("Поставь сундук у выхода грядки")
 			guide_pause = _guide_pause_line()
 			if guide_pause != "":
 				guide_plate = guide_pause
 		7:
-			guide_line = "Закрой комнату дверью"
-			guide_plate = "Закрой комнату дверью: панели и дверь"
+			guide_line = "Закрой комнату дверью"   # i18n: таблица
+			guide_plate = tr("Закрой комнату дверью: панели и дверь")
 		_:
 			guide_line = ""
 			guide_plate = ""
 	# Поломка после шага — ремонт, защёлку не уменьшаем.
 	if step == 9:
-		guide_line = "Почини после налёта"
+		guide_line = "Почини после налёта"   # i18n: таблица
 		if Game.raid_damage == "section":
-			guide_plate = "Почини участок: дождись суток"
+			guide_plate = tr("Почини участок: дождись суток")
 		else:
-			guide_plate = "Почини: камень или хлам на устройство"
+			guide_plate = tr("Почини: камень или хлам на устройство")
 
 
 func _set_guide_card() -> void:
@@ -2009,10 +2078,10 @@ func _set_guide_card() -> void:
 ## До первого волокна подсказываем, как провести прямой луч к грядке.
 func _guide_first_beam() -> void:
 	_guide_collector_at = Vector2.INF
-	guide_line = "Подведи белый луч"
+	guide_line = "Подведи белый луч"   # i18n: таблица
 	guide_pause = _guide_pause_line()
 	guide_plate = guide_pause
-	if guide_pause != SporeBed.ST_DARK:
+	if guide_pause != tr(SporeBed.ST_DARK):
 		return
 	var bed: SporeBed = _guide_bed()
 	var collector: Collector = null
@@ -2026,29 +2095,29 @@ func _guide_first_beam() -> void:
 			collector = machine
 	if collector == null:
 		if player != null and player.inv.count_of(IDs.I.COLLECTOR) > 0:
-			guide_line = "Поставь коллектор у грядки"
-			guide_plate = "На уровне грядки, под открытым небом"
+			guide_line = "Поставь коллектор у грядки"   # i18n: таблица
+			guide_plate = tr("На уровне грядки, под открытым небом")
 		elif Game.has_blueprint(IDs.I.COLLECTOR):
-			guide_line = "Сделай коллектор"
-			guide_plate = "Открой рецепт на карточке"
+			guide_line = "Сделай коллектор"   # i18n: таблица
+			guide_plate = tr("Открой рецепт на карточке")
 		return
 	_guide_collector_at = collector.global_position
 	if collector.raid_stopped:
-		guide_line = "Почини коллектор"
-		guide_plate = MachineBase.REPAIR_AFTER_RAID
+		guide_line = "Почини коллектор"   # i18n: таблица
+		guide_plate = tr(MachineBase.REPAIR_AFTER_RAID)
 	elif not collector.sky_open:
-		guide_line = "Открой небо над коллектором"
-		guide_plate = "Убери крышу над коллектором"
+		guide_line = "Открой небо над коллектором"   # i18n: таблица
+		guide_plate = tr("Убери крышу над коллектором")
 	else:
 		var delta_cell := bed.cell - collector.cell
 		if delta_cell.x != 0 and delta_cell.y != 0:
-			guide_line = "Поставь коллектор на уровне грядки"
-			guide_plate = "Оставь прямой проход для луча"
+			guide_line = "Поставь коллектор на уровне грядки"   # i18n: таблица
+			guide_plate = tr("Оставь прямой проход для луча")
 		elif delta_cell.sign() != Beams.DIR[collector.dir]:
-			guide_line = "Поверни коллектор к грядке"
-			guide_plate = "«Строить» · тап по коллектору" if UI.touch_on else "Правая кнопка мыши по коллектору"
+			guide_line = "Поверни коллектор к грядке"   # i18n: таблица
+			guide_plate = tr("«Строить» · тап по коллектору") if UI.touch_on else tr("Правая кнопка мыши по коллектору")
 		else:
-			guide_plate = "Проверь путь от коллектора до грядки"
+			guide_plate = tr("Проверь путь от коллектора до грядки")
 
 
 ## Куда вести «Показать»: к устройству шага, не к выдуманной клетке.
@@ -2155,17 +2224,17 @@ func _guide_pause_line() -> String:
 	if bed == null:
 		return ""
 	if bed.raid_stopped:
-		return MachineBase.REPAIR_AFTER_RAID
+		return tr(MachineBase.REPAIR_AFTER_RAID)
 	if int(bed.get("tray")) >= Balance.SPORE_BED_TRAY:
-		return "Выход полон — забери"
+		return tr("Выход полон — забери")
 	if bool(bed.get("lit")):
 		return ""
 	if Game.is_night():
-		return "Ночь: свет гаснет"
+		return tr("Ночь: свет гаснет")
 	var wall: Vector2i = _guide_white_wall(bed)
 	if wall.x >= 0:
-		return "Луч перекрыт: стена (%d, %d)" % [wall.x, wall.y]
-	return SporeBed.ST_DARK
+		return tr("Луч перекрыт: стена (%d, %d)") % [wall.x, wall.y]
+	return tr(SporeBed.ST_DARK)
 
 
 ## Белая стена на луче к этой грядке. Нет честной клетки — (-1, -1), не выдумка.
@@ -2208,7 +2277,7 @@ func _lay_guide_buttons(L: Dictionary, card: Rect2) -> void:
 	_guide_hide.mouse_filter = Control.MOUSE_FILTER_STOP if show_hide else Control.MOUSE_FILTER_IGNORE
 	if show_hide:
 		var button := _guide_hide as Button
-		button.text = "×" if UI.touch_on else "Скрыть"
+		button.text = "×" if UI.touch_on else tr("Скрыть")
 		button.tooltip_text = "Скрыть подсказки"
 		var bs := button.get_combined_minimum_size()
 		var br := Rect2(card.end - bs, bs)
@@ -2320,8 +2389,12 @@ func _cards_off() -> bool:
 
 
 ## Записать карточку. Текст длиннее 6 слов режется — полный текст глав правит G*.
+## text — русский ключ (из таблиц игры и глав) или строка, уже собранная на языке игрока:
+## переводит здесь, при показе (ADR-013, Л1д). Ключ «Сделай …» — карточка рецепта.
+# i18n: таблицы _set_card
 func _set_card(text: String, have: int, need: int, icon: int, at: Vector2) -> void:
 	card_mix = false
+	_card_recipe = text.begins_with("Сделай")   # i18n: нет — сверка с ключом карточки
 	if Game.creative:
 		# Мастерская: ни текста, ни счёта, ни стрелки «до брёвен 29 шагов» у края экрана.
 		card_text = ""
@@ -2330,7 +2403,7 @@ func _set_card(text: String, have: int, need: int, icon: int, at: Vector2) -> vo
 		card_icon = -1
 		card_at = Vector2.INF
 		return
-	card_text = "" if _cards_off() else _card_words(text, CARD_WORDS)
+	card_text = "" if _cards_off() else _card_words(tr(text), CARD_WORDS)
 	card_have = maxi(0, have)
 	card_need = maxi(0, need)
 	card_icon = icon
@@ -2383,22 +2456,22 @@ func tutorial_line(step: int, stone: int, clay: int, bagged: bool = false) -> St
 	var n: int = int(TUT_NUM.get(step, 4))
 	match step:
 		Tut.DIG:
-			return "%d/4 Копай: %s — камень %d/%d, глина %d/%d" % [n,
-					"тап" if UI.touch_on else "ЛКМ", mini(stone, TUT_STONE), TUT_STONE,
+			return tr("%d/4 Копай: %s — камень %d/%d, глина %d/%d") % [n,
+					tr("тап") if UI.touch_on else tr("ЛКМ"), mini(stone, TUT_STONE), TUT_STONE,
 					mini(clay, TUT_CLAY), TUT_CLAY]
 		Tut.CRAFT:
 			# Раньше «Крафт: I»: на телефоне клавиши I нет, а на компьютере карточка начала
 			# игры и «Управление» называют Tab.
-			return ("%d/4 Крафт: «рюкзак» — «Горелка»" if UI.touch_on else "%d/4 Крафт: Tab — «Горелка»") % n
+			return (tr("%d/4 Крафт: «рюкзак» — «Горелка»") if UI.touch_on else tr("%d/4 Крафт: Tab — «Горелка»")) % n
 		Tut.PLACE:
 			if bagged:
 				# Хотбар был занят — горелка легла в рюкзак. «Выбери в хотбаре» тут обман: внизу
 				# экрана её нет, и ребёнок не знает, где искать.
-				return ("%d/4 Горелка в рюкзаке: тапни её, потом хотбар" if UI.touch_on
-						else "%d/4 Горелка в рюкзаке: переложи её в хотбар") % n
-			return ("%d/4 Горелка: выбери в хотбаре, тап у базы" if UI.touch_on else "%d/4 Горелка: ПКМ — у базы") % n
+				return (tr("%d/4 Горелка в рюкзаке: тапни её, потом хотбар") if UI.touch_on
+						else tr("%d/4 Горелка в рюкзаке: переложи её в хотбар")) % n
+			return (tr("%d/4 Горелка: выбери в хотбаре, тап у базы") if UI.touch_on else tr("%d/4 Горелка: ПКМ — у базы")) % n
 		Tut.TERMINAL:
-			return "%d/4 Терминал: держи [E]" % n
+			return tr("%d/4 Терминал: держи [E]") % n
 	return ""
 
 
@@ -2473,7 +2546,7 @@ func _on_card_input(event: InputEvent) -> void:
 	if not pressed:
 		return
 	# «Сделай горелку / зеркало / смеситель»: тап открывает рюкзак на нужном рецепте.
-	if card_text.begins_with("Сделай") and card_icon > 0 and player != null:
+	if _card_recipe and card_icon > 0 and player != null:
 		_card_hit.accept_event()
 		UI.open_craft(card_icon)
 		return
@@ -2560,8 +2633,8 @@ func _night_countdown() -> int:
 ## в щель 512 лог. px между стиком и боем, и секунды пропадали (#310).
 func _countdown_label() -> String:
 	if UI.touch_on:
-		return "НОЧЬ %d с" % night_countdown
-	return "НОЧЬ ЧЕРЕЗ %d с" % night_countdown
+		return tr("НОЧЬ %d с") % night_countdown
+	return tr("НОЧЬ ЧЕРЕЗ %d с") % night_countdown
 
 
 # ------------------------------------------------------------ МИНИКАРТА
@@ -2807,7 +2880,7 @@ func _draw_map_layer() -> void:
 		var pp: Vector2 = r.position + Vector2(_map_dot)
 		c.draw_rect(Rect2(pp - Vector2(3, 3), Vector2(6, 6)), C_LINE)
 		c.draw_rect(Rect2(pp - Vector2(2, 2), Vector2(4, 4)), C_HP)
-	c.draw_string(ThemeDB.fallback_font, r.position + Vector2(4, 15), "КАРТА",
+	c.draw_string(ThemeDB.fallback_font, r.position + Vector2(4, 15), tr("КАРТА"),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], Color(C_LINE, 0.6))
 	var dt: int = Time.get_ticks_usec() - t0
 	stat_us += dt
@@ -3596,13 +3669,14 @@ func _wrap_text(text: String, fs: int, max_w: float, max_lines: int) -> Array:
 
 
 func day_label() -> String:
-	var s: String = "Смена %d — %s" % [Game.day_number, Game.phase_name()]
+	# Время суток — ключ Game.phase_name(): переводим при показе.
+	var s: String = tr("Смена %d — %s") % [Game.day_number, tr(Game.phase_name())]
 	if Game.creative:
-		s = "Мастерская — %s" % Game.phase_name()   # смены там не в счёт: видно режим и время суток
+		s = tr("Мастерская — %s") % tr(Game.phase_name())   # смены там не в счёт: видно режим и время суток
 		if Game.clock_stopped():
-			s += " · стоит"   # кнопка времени: часы стоят на этом времени суток
+			s += tr(" · стоит")   # кнопка времени: часы стоят на этом времени суток
 	if Game.signal_sent:
-		s += " · Сигнал отправлен"
+		s += tr(" · Сигнал отправлен")
 	# В своём мире сервера первым идёт его название: между мирами созвездия игрок летает и
 	# должен видеть, в каком он сейчас («Резиновый лес», а не край «Грибной лес»). Мастерская
 	# строит холсты на тех же файлах — там название не нужно.
@@ -3610,7 +3684,7 @@ func day_label() -> String:
 		s = "%s · %s" % [WorldPack.title(), s]
 	elif World.biome != Biomes.MEADOW:
 		# Котолёт: в другом биоме — его имя первым (Мурград не пишем — дом).
-		s = "%s · %s" % [Biomes.name_of(World.biome), s]
+		s = "%s · %s" % [tr(Biomes.name_of(World.biome)), s]
 	return s
 
 
@@ -3712,7 +3786,7 @@ func _touch_tutorial() -> String:
 ## плашку (в уже сжатой «Забрать · хвост» имени нет, а в узкой щели нужно «Забрать: Имя»),
 ## у остальных — уже сжатую строку, как раньше.
 func _refit_src(plate: String, fitted: String) -> String:
-	return plate if plate.begins_with(PICK_NAMED) else fitted
+	return plate if plate.begins_with(tr(PICK_NAMED)) else fitted
 
 
 ## Строка плашки, которая влезает в max_w без «…». Сначала как есть. Если не
@@ -3735,10 +3809,11 @@ func _touch_plate_fit(text: String, fs: int, max_w: float) -> String:
 	# «Забрать: Копилка · [E] — положить рыбки: 19 из 30»: имя постройки игрок видит и так
 	# (рамка у клетки), поэтому им жертвуем первым — «Забрать · [E] — положить рыбки…». Не
 	# влезло и так — остаётся «Забрать: Копилка», как раньше.
-	var named: bool = line.begins_with(PICK_NAMED)
-	var dot: int = line.find(" · ") if line.begins_with("Забрать") else -1
+	var named: bool = line.begins_with(tr(PICK_NAMED))
+	var pick: String = _pick_word()
+	var dot: int = line.find(" · ") if line.begins_with(pick) else -1
 	if named and dot > 0:
-		var brief: String = "Забрать" + line.substr(dot)
+		var brief: String = pick + line.substr(dot)
 		if max_w <= 8.0 or _tw(brief, fs) <= max_w + 0.5:
 			return brief
 	elif max_w <= 8.0 or _tw(line, fs) <= max_w + 0.5:
@@ -3747,10 +3822,10 @@ func _touch_plate_fit(text: String, fs: int, max_w: float) -> String:
 	# совсем узкой щели (экран стоя, два ряда хотбара) остаётся одно слово. Раньше такая
 	# щель подменяла подпись кнопки подсказкой этапа («Стой у ядра,»), а тап по ней
 	# всё равно забирал постройку.
-	if line.begins_with("Забрать"):
+	if line.begins_with(pick):
 		if dot > 0 and _tw(line.substr(0, dot), fs) <= max_w + 0.5:
 			return line.substr(0, dot)
-		return "Забрать"
+		return pick
 	# Хвост после разделителя — только если в нём действие. Голову «Руда в камне»
 	# не возвращаем: это описание без глагола, игрок не знает, что нажать.
 	for sep in [" — ", " · ", ": "]:
@@ -3774,11 +3849,24 @@ func _touch_plate_fit(text: String, fs: int, max_w: float) -> String:
 	return line
 
 
-## Есть ли в строке действие, а не только описание предмета.
+## Слова действия: по ним плашка телефона отличает строку «что нажать» от описания предмета.
+# TRANSLATORS: корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+# i18n: таблица
+const ACTION_WORDS: Array = ["копай", "тап", "держи", "стой", "пережди", "крафт", "луч", "иди", "меню"]
+
+
+## Слово кнопки «Забрать» на плашке телефона. Все строки этой кнопки начинаются с него — и в
+## переводе тоже (сценарий i18n_hud): по нему плашку узнают как кнопку.
+func _pick_word() -> String:
+	return tr("Забрать", "плашка")
+
+
+## Есть ли в строке действие, а не только описание предмета. Строка — на языке игрока или
+## ещё русская (подсказки построек): ищем и слово, и его перевод.
 func _touch_has_action(text: String) -> bool:
 	var low: String = text.to_lower()
-	for verb in ["копай", "тап", "держи", "стой", "пережди", "крафт", "луч", "иди", "меню"]:
-		if low.contains(verb):
+	for verb in ACTION_WORDS:
+		if low.contains(String(verb)) or low.contains(tr(String(verb)).to_lower()):
 			return true
 	return false
 
@@ -3820,17 +3908,17 @@ func _touch_stage_help() -> String:
 	# Длинный текст подгонка срезала до описания без действия.
 	match st:
 		1:
-			return "Крафт: «рюкзак», тап у базы"
+			return tr("Крафт: «рюкзак», тап у базы")
 		2:
-			return "Копай тапом по земле"
+			return tr("Копай тапом по земле")
 		3:
-			return "Пережди ночь у базы"
+			return tr("Пережди ночь у базы")
 		4:
-			return "Луч в ядро — не белый"
+			return tr("Луч в ядро — не белый")
 		5:
-			return "Держи [E] у ядра"
+			return tr("Держи [E] у ядра")
 		_:
-			return "Стой у ядра, держи сигнал"
+			return tr("Стой у ядра, держи сигнал")
 
 
 ## Высота карточки, сторона иконки и кегли заголовка и счётчика. На ПК — как было.
@@ -4223,7 +4311,7 @@ func _layout_blocks() -> Dictionary:
 			# не на весь экран. Не влезла в щель — короче текст, плашку не прячем.
 			hfont = _slot_font()
 			var hpad: float = 0.0 if portrait else 16.0
-			if plate.begins_with("Забрать"):
+			if plate.begins_with(_pick_word()):
 				hpad += PICK_ICON   # у кнопки «Забрать» слева значок
 			ht = _touch_plate_fit(plate, hfont, hint_max - hpad)
 		else:
@@ -4233,7 +4321,7 @@ func _layout_blocks() -> Dictionary:
 			L["hint_font"] = hfont
 			# Поля по 8 с обеих сторон. Ширина — по нарисованной строке, не шире экрана.
 			# Кнопке «Забрать» на телефоне — ещё место под значок.
-			var side: float = 16.0 + (PICK_ICON if touch and ht.begins_with("Забрать") else 0.0)
+			var side: float = 16.0 + (PICK_ICON if touch and ht.begins_with(_pick_word()) else 0.0)
 			var hw: float = minf(_tw(ht, hfont) + side, w - 2.0 * PAD)
 			var grabs: Array = _grab_circles()
 			var slot_r: Rect2 = Rect2()
@@ -4285,7 +4373,7 @@ func _layout_blocks() -> Dictionary:
 				slot_r = Rect2(hcx, hy - gap - hint_h, hw, hint_h)
 			if slot_r.has_area() and not _hits_grab(slot_r, grabs):
 				L["hint"] = slot_r
-				L["hint_pick"] = touch and String(L["hint_text"]).begins_with("Забрать")
+				L["hint_pick"] = touch and String(L["hint_text"]).begins_with(_pick_word())
 				stack_top = minf(stack_top, slot_r.position.y)
 	if touch:
 		if not L.has("card"):
@@ -5378,7 +5466,7 @@ func _draw() -> void:
 			var ef: float = 1.0 - player.emp_cd / player.emp_max
 			draw_rect(Rect2(emp_rect.position + Vector2(1, 1), Vector2((emp_rect.size.x - 2) * ef, emp_rect.size.y - 2)),
 					Color(C_BIO, 0.55))
-			_text_outlined(font, emp_rect.position + Vector2(6, 13), "ИМПУЛЬС [Q]" if not UI.touch_on else "ИМПУЛЬС", fs, Color(C_LINE, 0.95))
+			_text_outlined(font, emp_rect.position + Vector2(6, 13), tr("ИМПУЛЬС [Q]") if not UI.touch_on else tr("ИМПУЛЬС"), fs, Color(C_LINE, 0.95))
 			# Воздух под водой: ряд пузырьков (есть — светлые, кончились — пустые кружки).
 			# Пузырьков всегда десять: с подарком «Рыбий хвост» каждый — на вдвое больше воздуха.
 			if player.air < player.max_air() - 0.01:
@@ -5556,7 +5644,7 @@ func _draw_controls(font: Font, w: float, ta: float) -> void:
 	const ITEM_GAP: float = 22.0
 	var widths: Array = []
 	var block_w: float = 0.0
-	var caps: Array = controls_caps()
+	var caps: Array = _shown_caps()
 	for row in caps:
 		var rw: float = 0.0
 		for it in row:
@@ -5799,9 +5887,9 @@ func _draw_discovery(font: Font, w: float) -> void:
 	var ft: int = UI.FONT["title"]
 	var fb: int = UI.FONT["body"]
 	var fs: int = UI.FONT["small"]
-	var title: String = "НОВЫЙ ЦВЕТ: " + String(Beams.NAME[disc_color]).to_upper()
-	var line: String = String(DISC_TEXT.get(disc_color, ""))
-	var count: String = "Цветов найдено: %d из 7" % colors_found()
+	var title: String = tr("НОВЫЙ ЦВЕТ: ") + tr(String(Beams.NAME[disc_color])).to_upper()
+	var line: String = tr(String(DISC_TEXT.get(disc_color, "")))
+	var count: String = tr("Цветов найдено: %d из 7") % colors_found()
 	var tw: float = maxf(_tw(title, ft), maxf(_tw(line, fb), _tw(count, fs)))
 	var bw: float = minf(tw + 80.0, w - 2.0 * PAD)
 	var r: Rect2 = Rect2((w - bw) * 0.5, size.y * 0.2, bw, 92.0)
@@ -5872,7 +5960,7 @@ func _voyage_progress() -> String:
 
 
 func _guide_card_action() -> String:
-	return "Рецепт" if card_text.begins_with("Сделай") else "Показать"
+	return tr("Рецепт") if _card_recipe else tr("Показать")
 
 
 ## Заголовок и счётчик, вписанные в карточку: title → body → «…». На телефоне счётчик
@@ -5976,8 +6064,8 @@ func _draw_card(font: Font) -> void:
 					counter2, sf2, C_BIO.lerp(C_LINE, 0.25))
 		elif Game.first_flight():
 			var fs := _card_sub_font()
-			_text_outlined(font, Vector2(tx, r.end.y - 5.0), _fit_text("«журнал» — путевой журнал" if UI.touch_on
-					else "J — путевой журнал", fs, r.end.x - tx - 8.0), fs, C_BIO)
+			_text_outlined(font, Vector2(tx, r.end.y - 5.0), _fit_text(tr("«журнал» — путевой журнал") if UI.touch_on
+					else tr("J — путевой журнал"), fs, r.end.x - tx - 8.0), fs, C_BIO)
 
 
 ## Три смеси на карточке: R+G, G+B, R+B. Квадраты, без букв и клавиш.
@@ -6162,7 +6250,7 @@ func pickup_plate_near(pos: Vector2) -> bool:
 
 func _plate_is_pickup() -> bool:
 	var t: String = _plate_text()
-	return t.begins_with("Забрать")
+	return t.begins_with(_pick_word())
 
 
 ## Весь хотбар на экране, px холста. Клик по нему не должен копать мир.
@@ -6379,7 +6467,7 @@ func _draw_team(font: Font, w: float) -> void:
 	var win: int = _key[48]
 	draw_rect(plate, C_PLATE)
 	var fs: int = UI.FONT["small"]
-	var head: String = _fit_text("КОМАНДА" if win <= 0 else "ПЕРЕКЛИЧКА %d с · [G] — ответить" % win, fs, plate.size.x - 8.0)
+	var head: String = _fit_text(tr("КОМАНДА") if win <= 0 else tr("ПЕРЕКЛИЧКА %d с · [G] — ответить") % win, fs, plate.size.x - 8.0)
 	draw_string(font, Vector2(x + 4, y + 15), head, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
 			C_BIO if win > 0 else Color(C_LINE, 0.6))
 	y += TEAM_HEAD_H
@@ -6394,7 +6482,7 @@ func _draw_team(font: Font, w: float) -> void:
 		draw_string(font, Vector2(x + 18, ry + 15), _fit_text(String(m.nick), fs, 76.0), HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
 				col.lightened(0.55))
 		if m.dead:
-			draw_string(font, Vector2(x + 98, ry + 15), "спит", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C_DANGER)
+			draw_string(font, Vector2(x + 98, ry + 15), tr("спит"), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C_DANGER)
 		else:
 			var bar: Rect2 = Rect2(x + 98, ry + 8, 60, 5)
 			# Доля от своего максимума: с навыком «Крепкий котик» здоровья до 145, и при

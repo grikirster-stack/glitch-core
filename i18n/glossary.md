@@ -88,6 +88,9 @@
 | взять вещь в лапу | hold an item | «в лапе» — «holding», «пустой лапой» — «empty paw» |
 | импульс | pulse | клавиша Q: «оглушить тени» — «stun shadows» |
 | перекличка | roll call | клавиша G в сетевой игре: «где друзья» |
+| HUD: сутки, ночь, полосы, карта | Day 1 — DAY; MORNING, DUSK, EVENING, NIGHT; NIGHT IN 40 s; PULSE [Q]; TIREDNESS, SLEEP Zz; MAP; TEAM, ROLL CALL; NEW COLOR | «Смена» в верхней строке — «Day» (см. «смена»); время суток и подписи полос — заглавными, как по-русски |
+| плашка HUD | [E] — open the chest, [X] — pick up: Lever, Right click — place, Tap a square — place | клавиша — в квадратных скобках первой, действие после тире со строчной; «ПКМ» — Right click, «ЛКМ» — click, «тап» — tap. Кнопка-плашка телефона «Забрать» — **Pick up**: каждая её строка начинается с этих слов («Pick up chest · [E] — open»), по ним телефон узнаёт кнопку |
+| подсказка управления клавишами | SPACE — jump, A D — walk, E — action, TAB — backpack, wheel — next item, ESC — pause | надпись клавиши — заглавными, как на клавиатуре; подпись — со строчной, тем же словом, что на кнопке телефона |
 | журнал: дневник, находки, хозяйство | journal: diary, finds, farm | страницы журнала (J); «Находки» в кавычках — “Finds” |
 | тетрадь схем, чертёж | blueprint notebook, blueprint | клавиша N |
 | редактор карты: кисть, ластик, область, сеятель, рука, пипетка | map editor: brush, eraser, area, seeder, hand, picker | «мазок» — «stroke»: «отменить и вернуть мазок» — «undo and redo a stroke» |

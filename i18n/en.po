@@ -745,6 +745,10 @@ msgid "Ящик запроса"
 msgstr "Request box"
 
 #: scripts/autoload/game.gd
+msgid "{arc} дуга: {how}"
+msgstr "{arc} arc: {how}"
+
+#: scripts/autoload/game.gd
 msgid "{kitten} дома! Котят спасено: {n}."
 msgstr "{kitten} is home! Kittens rescued: {n}."
 
@@ -753,8 +757,40 @@ msgid "{kitten} прыгнул к тебе на спину! Отнеси его 
 msgstr "{kitten} jumped on your back! Take him home: {owner} is waiting down below."
 
 #: scripts/autoload/game.gd
+msgid "Белая"
+msgstr "White"
+
+#: scripts/autoload/game.gd
+msgid "ВЕЧЕР"
+msgstr "EVENING"
+
+#: scripts/autoload/game.gd
+msgid "Возьми ядро из сундука"
+msgstr "Take the core from the chest"
+
+#: scripts/autoload/game.gd
+msgid "Голубая"
+msgstr "Cyan"
+
+#: scripts/autoload/game.gd
+msgid "ДЕНЬ"
+msgstr "DAY"
+
+#: scripts/autoload/game.gd
+msgid "Жёлтая"
+msgstr "Yellow"
+
+#: scripts/autoload/game.gd
 msgid "За смену: %s."
 msgstr "This shift: %s."
+
+#: scripts/autoload/game.gd
+msgid "Зелёная"
+msgstr "Green"
+
+#: scripts/autoload/game.gd
+msgid "Красная"
+msgstr "Red"
 
 #: scripts/autoload/game.gd
 msgid "Мяу! Варишь зелье? Один дар рецепта нашего края я знаю точно: %s. Остальные подскажет сам котёл: считай искорки над ним!"
@@ -765,6 +801,54 @@ msgid "Мяу-мяу! {kitten} залез на крышу и боится сле
 msgstr "Meow-meow! {kitten} climbed up on a roof and is too scared to come down. {owner} is calling for help!"
 
 #: scripts/autoload/game.gd
+msgid "НОЧЬ"
+msgstr "NIGHT"
+
+#: scripts/autoload/game.gd
+msgid "Найди чертёж смесителя"
+msgstr "Find the mixer blueprint"
+
+#: scripts/autoload/game.gd
+msgid "Накопай 2 глины"
+msgstr "Dig 2 clay"
+
+#: scripts/autoload/game.gd
+msgid "Накопай 4 камня"
+msgstr "Dig 4 stone"
+
+#: scripts/autoload/game.gd
+msgid "Накопай кристалл в глубине"
+msgstr "Dig crystal deep down"
+
+#: scripts/autoload/game.gd
+msgid "Накопай медную руду"
+msgstr "Dig copper ore"
+
+#: scripts/autoload/game.gd
+msgid "Направь зелёный луч в ядро"
+msgstr "Aim a green beam at core"
+
+#: scripts/autoload/game.gd
+msgid "Направь красный луч в ядро"
+msgstr "Aim a red beam at core"
+
+#: scripts/autoload/game.gd
+msgid "Направь синий луч в ядро"
+msgstr "Aim a blue beam at core"
+
+#: scripts/autoload/game.gd
+msgid "Положи уголь в горелку"
+msgstr "Put coal in the burner"
+
+#: scripts/autoload/game.gd
+msgid "Поставь Радужное ядро"
+msgstr "Place the Rainbow Core"
+
+#: scripts/autoload/game.gd
+msgid "Поставь горелку у базы"
+msgstr "Place the burner by the base"
+
+#: scripts/autoload/game.gd
 msgid "Прилетели ночные птицы. Сбей одну — упадёт перо, а то и элитры!"
 msgstr "Night birds are here. Knock one down — it drops a feather, maybe even elytra!"
 
@@ -773,16 +857,68 @@ msgid "Прошлый — +%d."
 msgstr "Previous best: +%d."
 
 #: scripts/autoload/game.gd
+msgid "Пурпурная"
+msgstr "Magenta"
+
+#: scripts/autoload/game.gd
 msgid "Рекорд хозяйства: +%s за смену!"
 msgstr "Farm record: +%s in one shift!"
+
+#: scripts/autoload/game.gd
+msgid "СУМЕРКИ"
+msgstr "DUSK"
 
 #: scripts/autoload/game.gd
 msgid "Салют над ратушей! Город благодарит за выполненное поручение."
 msgstr "Fireworks over the town hall! The City says thank you for the errand."
 
 #: scripts/autoload/game.gd
+msgid "Сделай горелку"
+msgstr "Craft a burner"
+
+#: scripts/autoload/game.gd
+msgid "Сделай смеситель"
+msgstr "Craft a mixer"
+
+#: scripts/autoload/game.gd
+msgid "Синяя"
+msgstr "Blue"
+
+#: scripts/autoload/game.gd
+msgid "Смешай зелёный и синий"
+msgstr "Mix green and blue"
+
+#: scripts/autoload/game.gd
+msgid "Смешай красный и зелёный"
+msgstr "Mix red and green"
+
+#: scripts/autoload/game.gd
+msgid "Смешай красный и синий"
+msgstr "Mix red and blue"
+
+#: scripts/autoload/game.gd
+msgid "УТРО"
+msgstr "MORNING"
+
+#: scripts/autoload/game.gd
+msgid "белый луч коллектора"
+msgstr "white beam from a collector"
+
+#: scripts/autoload/game.gd
 msgid "выкопано %d"
 msgstr "dug %d"
+
+#: scripts/autoload/game.gd
+msgid "луч горелки с кристаллом"
+msgstr "burner beam with crystal"
+
+#: scripts/autoload/game.gd
+msgid "луч горелки с медной рудой"
+msgstr "burner beam with copper ore"
+
+#: scripts/autoload/game.gd
+msgid "луч горелки с углём"
+msgstr "burner beam with coal"
 
 #: scripts/autoload/game.gd
 msgid "руды %d"
@@ -804,6 +940,18 @@ msgstr "fish +%d"
 #: scripts/autoload/game.gd
 msgid "сделано %d"
 msgstr "crafted %d"
+
+#: scripts/autoload/game.gd
+msgid "смешай зелёный и синий"
+msgstr "mix green and blue"
+
+#: scripts/autoload/game.gd
+msgid "смешай красный и зелёный"
+msgstr "mix red and green"
+
+#: scripts/autoload/game.gd
+msgid "смешай красный и синий"
+msgstr "mix red and blue"
 
 #: scripts/autoload/game.gd
 msgid "теней %d"
@@ -2940,6 +3088,7 @@ msgid "Котик: ушки"
 msgstr "Kitty: ears"
 
 #: scripts/core/avatar.gd
+#: scripts/world/beams.gd
 msgid "Красный"
 msgstr "Red"
 
@@ -3022,6 +3171,7 @@ msgid "Сиамка"
 msgstr "Siamese"
 
 #: scripts/core/avatar.gd
+#: scripts/world/beams.gd
 msgid "Синий"
 msgstr "Blue"
 
@@ -5884,6 +6034,17 @@ msgid_plural "раз"
 msgstr[0] "time"
 msgstr[1] "times"
 
+#: scripts/entities/water_life.gd
+msgid "рачка"
+msgstr "shrimp"
+
+#: scripts/entities/water_life.gd
+#: scripts/world/city_shop.gd
+msgid "рыбку"
+msgid_plural "рыбок"
+msgstr[0] "fish"
+msgstr[1] "fish"
+
 #: scripts/machines/cauldron.gd
 msgid "Было: {pot} — верных {hits} из 3"
 msgstr "Last: {pot} — {hits} of 3 right"
@@ -6220,7 +6381,9 @@ msgstr "commands — %d"
 msgid "конец"
 msgstr "end"
 
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
 #: scripts/machines/clockwork_console.gd
+#: scripts/ui/hud.gd
 msgid "копай"
 msgstr "dig"
 
@@ -6539,6 +6702,10 @@ msgstr "dark: the beam went out, grown %d%%"
 msgid "цветёт и светит: %s"
 msgstr "blooming and glowing: %s"
 
+#: scripts/machines/machine_base.gd
+msgid "Почини камнем или хламом"
+msgstr "Fix it with stone or scrap"
+
 #: scripts/machines/mail_pad.gd
 msgid "Это настоящий мир: посылку получит его сосед — %s."
 msgstr "This is a real world: the parcel goes to its neighbour, %s."
@@ -6626,6 +6793,10 @@ msgstr "up to %d each"
 #: scripts/machines/siren.gd
 msgid "Сирене нужен луч."
 msgstr "The siren needs a beam."
+
+#: scripts/machines/spore_bed.gd
+msgid "Нет белого луча"
+msgstr "No white beam"
 
 #: scripts/machines/toy_goal.gd
 msgid "Большой Мур"
@@ -7097,6 +7268,7 @@ msgid "снег, лёд и ёлочки"
 msgstr "snow, ice and little fir trees"
 
 #: scripts/net/world_list.gd
+#: scripts/ui/hud.gd
 msgid "спит"
 msgstr "asleep"
 
@@ -7609,6 +7781,7 @@ msgid "забрать свою постройку в рюкзак"
 msgstr "pick up your own building"
 
 #: scripts/ui/controls_help.gd
+#: scripts/ui/hud.gd
 msgid "идти"
 msgstr "walk"
 
@@ -7883,8 +8056,77 @@ msgid " (F9 — загрузить)"
 msgstr " (F9 — load)"
 
 #: scripts/ui/hud.gd
+msgid " · [X] — забрать"
+msgstr " · [X] — pick up"
+
+#: scripts/ui/hud.gd
+msgid " · ЛКМ — срубить"
+msgstr " · click — chop"
+
+#: scripts/ui/hud.gd
+msgid " · Сигнал отправлен"
+msgstr " · Signal sent"
+
+#: scripts/ui/hud.gd
+msgid " · стоит"
+msgstr " · paused"
+
+#: scripts/ui/hud.gd
+msgid " · удерживать [E] — разобрать"
+msgstr " · hold [E] — take apart"
+
+#. по этим словам плашка узнаёт подсказку дуги ядра «Зелёная дуга: луч горелки…» — переводите так же, как в той строке
+#: scripts/ui/hud.gd
+msgid " дуга: "
+msgstr " arc: "
+
+#: scripts/ui/hud.gd
 msgid " — кнопка «журнал»"
 msgstr " — the “journal” button"
+
+#: scripts/ui/hud.gd
+msgid "%d/4 Горелка в рюкзаке: переложи её в хотбар"
+msgstr "%d/4 Burner in backpack: move it to the hotbar"
+
+#: scripts/ui/hud.gd
+msgid "%d/4 Горелка в рюкзаке: тапни её, потом хотбар"
+msgstr "%d/4 Burner in backpack: tap it, then hotbar"
+
+#: scripts/ui/hud.gd
+msgid "%d/4 Горелка: ПКМ — у базы"
+msgstr "%d/4 Burner: right click by the base"
+
+#: scripts/ui/hud.gd
+msgid "%d/4 Горелка: выбери в хотбаре, тап у базы"
+msgstr "%d/4 Burner: pick in hotbar, tap by the base"
+
+#: scripts/ui/hud.gd
+msgid "%d/4 Копай: %s — камень %d/%d, глина %d/%d"
+msgstr "%d/4 Dig: %s — stone %d/%d, clay %d/%d"
+
+#: scripts/ui/hud.gd
+msgid "%d/4 Крафт: Tab — «Горелка»"
+msgstr "%d/4 Craft: Tab — “Burner”"
+
+#: scripts/ui/hud.gd
+msgid "%d/4 Крафт: «рюкзак» — «Горелка»"
+msgstr "%d/4 Craft: “backpack” — “Burner”"
+
+#: scripts/ui/hud.gd
+msgid "%d/4 Терминал: держи [E]"
+msgstr "%d/4 Terminal: hold [E]"
+
+#: scripts/ui/hud.gd
+msgid "%s растёт: %d %%"
+msgstr "%s is growing: %d %%"
+
+#: scripts/ui/hud.gd
+msgid "%s: плоды ещё зреют"
+msgstr "%s: fruit is still ripening"
+
+#: scripts/ui/hud.gd
+msgid "%s: сок ещё набегает"
+msgstr "%s: sap is still dripping"
 
 #: scripts/ui/hud.gd
 msgid "(«журнал» → "
@@ -7907,6 +8149,10 @@ msgid "(поворачивает тап в режиме «строить»)"
 msgstr "(tap in “build” mode turns it)"
 
 #: scripts/ui/hud.gd
+msgid "J — путевой журнал"
+msgstr "J — travel log"
+
+#: scripts/ui/hud.gd
 msgid "S — спрыгнуть ниже · держи W — выше"
 msgstr "S — hop down · hold W — climb higher"
 
@@ -7915,8 +8161,36 @@ msgid "W / S — лезть по лесенке"
 msgstr "W / S — climb the ladder"
 
 #: scripts/ui/hud.gd
+msgid "W / S — лезть по лиане · пробел — спрыгнуть"
+msgstr "W / S — climb the vine · space — jump off"
+
+#: scripts/ui/hud.gd
+msgid "W / пробел — плыть вверх · S — нырнуть · следи за пузырьками"
+msgstr "W / space — swim up · S — dive · watch your bubbles"
+
+#: scripts/ui/hud.gd
+msgid "Zzz… котик спит"
+msgstr "Zzz… the kitty is asleep"
+
+#: scripts/ui/hud.gd
+msgid "[E] или ПКМ"
+msgstr "[E] or right click"
+
+#: scripts/ui/hud.gd
+msgid "[E] — бросить цветок в фонтан и загадать желание"
+msgstr "[E] — toss a flower in the fountain and make a wish"
+
+#: scripts/ui/hud.gd
 msgid "[E] — в банк: кассир пересчитает твои рыбки"
 msgstr "[E] — into the bank: the teller will count your fish"
+
+#: scripts/ui/hud.gd
+msgid "[E] — в гости к горожанину"
+msgstr "[E] — visit a city kitty"
+
+#: scripts/ui/hud.gd
+msgid "[E] — в гости: %s"
+msgstr "[E] — visit: %s"
 
 #: scripts/ui/hud.gd
 msgid "[E] — в зелёную лавку"
@@ -7925,6 +8199,10 @@ msgstr "[E] — into the green shop"
 #: scripts/ui/hud.gd
 msgid "[E] — в лавку игрушек"
 msgstr "[E] — into the toy shop"
+
+#: scripts/ui/hud.gd
+msgid "[E] — в пекарню: испечь вишнёвый пирог"
+msgstr "[E] — to the bakery: bake a cherry pie"
 
 #: scripts/ui/hud.gd
 msgid "[E] — в ратушу: зал, кабинет и часы в башне"
@@ -7939,8 +8217,228 @@ msgid "[E] — в рыбную лавку"
 msgstr "[E] — into the fish shop"
 
 #: scripts/ui/hud.gd
+msgid "[E] — включить или выключить горелку"
+msgstr "[E] — turn the burner on or off"
+
+#: scripts/ui/hud.gd
+msgid "[E] — включить сирену"
+msgstr "[E] — sound the siren"
+
+#: scripts/ui/hud.gd
+msgid "[E] — волокно"
+msgstr "[E] — fiber"
+
+#: scripts/ui/hud.gd
+msgid "[E] — вставить линзу"
+msgstr "[E] — insert a lens"
+
+#: scripts/ui/hud.gd
+msgid "[E] — выйти · пробел — выпрыгнуть"
+msgstr "[E] — get off · space — jump out"
+
+#: scripts/ui/hud.gd
+msgid "[E] — выйти · прыжок — выпрыгнуть"
+msgstr "[E] — get off · jump — jump out"
+
+#: scripts/ui/hud.gd
+msgid "[E] — выйти из домика"
+msgstr "[E] — leave the house"
+
+#: scripts/ui/hud.gd
+msgid "[E] — домой"
+msgstr "[E] — go home"
+
+#: scripts/ui/hud.gd
+msgid "[E] — забрать волокно"
+msgstr "[E] — collect fiber"
+
+#: scripts/ui/hud.gd
 msgid "[E] — забрать мячик"
 msgstr "[E] — pick up the ball"
+
+#: scripts/ui/hud.gd
+msgid "[E] — забрать панели"
+msgstr "[E] — collect panels"
+
+#: scripts/ui/hud.gd
+msgid "[E] — загрузить"
+msgstr "[E] — load"
+
+#: scripts/ui/hud.gd
+msgid "[E] — загрузить в постройку"
+msgstr "[E] — load into the machine"
+
+#: scripts/ui/hud.gd
+msgid "[E] — загрузить топливо в горелку"
+msgstr "[E] — load fuel into the burner"
+
+#: scripts/ui/hud.gd
+msgid "[E] — запустить ядро"
+msgstr "[E] — launch the core"
+
+#: scripts/ui/hud.gd
+msgid "[E] — запустить ядро (удерживать 3 с)"
+msgstr "[E] — launch the core (hold 3 s)"
+
+#: scripts/ui/hud.gd
+msgid "[E] — линзу"
+msgstr "[E] — lens"
+
+#: scripts/ui/hud.gd
+msgid "[E] — накопитель"
+msgstr "[E] — battery"
+
+#: scripts/ui/hud.gd
+msgid "[E] — накопитель: копить / отдавать"
+msgstr "[E] — battery: store / release"
+
+#: scripts/ui/hud.gd
+msgid "[E] — открыть сундук"
+msgstr "[E] — open the chest"
+
+#: scripts/ui/hud.gd
+msgid "[E] — открыть сундук · [X] — забрать"
+msgstr "[E] — open the chest · [X] — pick up"
+
+#: scripts/ui/hud.gd
+msgid "[E] — открыть. Пустой можно забрать"
+msgstr "[E] — open. Pick it up once it's empty"
+
+#: scripts/ui/hud.gd
+msgid "[E] — погладить Большого Мура"
+msgstr "[E] — pet Big Mur"
+
+#: scripts/ui/hud.gd
+msgid "[E] — поговорить: %s"
+msgstr "[E] — talk: %s"
+
+#: scripts/ui/hud.gd
+msgid "[E] — поймать %s"
+msgstr "[E] — catch the %s"
+
+#: scripts/ui/hud.gd
+msgid "[E] — положить цветок: %s"
+msgstr "[E] — leave a flower: %s"
+
+#: scripts/ui/hud.gd
+msgid "[E] — попить из фонтана · с цветком в руке — желание"
+msgstr "[E] — drink from the fountain · with a flower — a wish"
+
+#: scripts/ui/hud.gd
+msgid "[E] — порт: билет на котолёт %d/%d"
+msgstr "[E] — port: catcopter ticket %d/%d"
+
+#: scripts/ui/hud.gd
+msgid "[E] — порт: куда летит котолёт"
+msgstr "[E] — port: where the catcopter flies"
+
+#: scripts/ui/hud.gd
+msgid "[E] — поспать на лежанке"
+msgstr "[E] — sleep on the cat bed"
+
+#: scripts/ui/hud.gd
+msgid "[E] — поспать на лежанке · [X] — забрать"
+msgstr "[E] — sleep on the cat bed · [X] — pick up"
+
+#: scripts/ui/hud.gd
+msgid "[E] — потрясти: %s"
+msgstr "[E] — shake: %s"
+
+#: scripts/ui/hud.gd
+msgid "[E] — починить"
+msgstr "[E] — fix"
+
+#: scripts/ui/hud.gd
+msgid "[E] — прожектор"
+msgstr "[E] — floodlight"
+
+#: scripts/ui/hud.gd
+msgid "[E] — прочитать терминал"
+msgstr "[E] — read the terminal"
+
+#: scripts/ui/hud.gd
+msgid "[E] — прочитать терминал (держи)"
+msgstr "[E] — read the terminal (hold)"
+
+#: scripts/ui/hud.gd
+msgid "[E] — прочитать: могилка %s"
+msgstr "[E] — read: grave of %s"
+
+#: scripts/ui/hud.gd
+msgid "[E] — сесть в гондолу"
+msgstr "[E] — board the gondola"
+
+#: scripts/ui/hud.gd
+msgid "[E] — сесть в котолёт"
+msgstr "[E] — board the catcopter"
+
+#: scripts/ui/hud.gd
+msgid "[E] — сирена · [X] забрать"
+msgstr "[E] — siren · [X] pick up"
+
+#: scripts/ui/hud.gd
+msgid "[E] — сирену"
+msgstr "[E] — siren"
+
+#: scripts/ui/hud.gd
+msgid "[E] — склад: груз для котолёта %d/%d"
+msgstr "[E] — storage: catcopter cargo %d/%d"
+
+#: scripts/ui/hud.gd
+msgid "[E] — склад: груз для котолёта %d/%d · [X] — забрать"
+msgstr "[E] — storage: catcopter cargo %d/%d · [X] — pick up"
+
+#: scripts/ui/hud.gd
+msgid "[E] — сменить топливо: будет %s луч"
+msgstr "[E] — swap fuel: the beam turns %s"
+
+#: scripts/ui/hud.gd
+msgid "[E] — собрать сок: %s"
+msgstr "[E] — collect sap: %s"
+
+#: scripts/ui/hud.gd
+msgid "[E] — сорвать цветы"
+msgstr "[E] — pick flowers"
+
+#: scripts/ui/hud.gd
+msgid "[E] — топливо в горелку · [X] — забрать"
+msgstr "[E] — fuel into the burner · [X] — pick up"
+
+#: scripts/ui/hud.gd
+msgid "[E] — угостить Большого Мура: помириться"
+msgstr "[E] — treat Big Mur: make up"
+
+#: scripts/ui/hud.gd
+msgid "[E] — угостить червя: сердечек %d из %d"
+msgstr "[E] — treat the worm: hearts %d of %d"
+
+#: scripts/ui/hud.gd
+msgid "[F] или ПКМ — салют!"
+msgstr "[F] or right click — fireworks!"
+
+#: scripts/ui/hud.gd
+msgid "[F] — взлететь на фейерверке"
+msgstr "[F] — take off on a firework"
+
+#: scripts/ui/hud.gd
+msgid "[F] — фейерверк: вверх! · [W]/[S] — нос · [Пробел] — сложить"
+msgstr "[F] — firework: up! · [W]/[S] — nose · [Space] — fold"
+
+#: scripts/ui/hud.gd
+msgid "[W] — вверх · [S] — пике · [Пробел] — сложить"
+msgstr "[W] — up · [S] — dive · [Space] — fold"
+
+#: scripts/ui/hud.gd
+msgid "[X] — забрать горелку · [E] — рубильник"
+msgstr "[X] — pick up the burner · [E] — switch"
+
+#: scripts/ui/hud.gd
+msgid "[X] — забрать: %s"
+msgstr "[X] — pick up: %s"
+
+#: scripts/ui/hud.gd
+msgid "[Пробел] в воздухе — раскрыть элитры"
+msgstr "[Space] in the air — open the elytra"
 
 #: scripts/ui/hud.gd
 msgid "«Прыжок» в воздухе"
@@ -7951,8 +8449,36 @@ msgid "«Прыжок» — выпрыгнуть"
 msgstr "“Jump” — jump out"
 
 #: scripts/ui/hud.gd
+msgid "«Ракета» — вверх! · джойстик — нос · прыжок — сложить"
+msgstr "“Rocket” — up! · joystick — nose · jump — fold"
+
+#: scripts/ui/hud.gd
+msgid "«Ракета» — взлететь"
+msgstr "“Rocket” — take off"
+
+#: scripts/ui/hud.gd
+msgid "«Ракета» — салют!"
+msgstr "“Rocket” — fireworks!"
+
+#: scripts/ui/hud.gd
+msgid "«Строить» · тап по коллектору"
+msgstr "“Build” · tap the collector"
+
+#: scripts/ui/hud.gd
+msgid "«журнал» — путевой журнал"
+msgstr "“journal” — travel log"
+
+#: scripts/ui/hud.gd
+msgid "«меню» — пауза"
+msgstr "“menu” — pause"
+
+#: scripts/ui/hud.gd
 msgid "«прыжок» — выпрыгнуть"
 msgstr "“jump” — jump out"
+
+#: scripts/ui/hud.gd
+msgid "Белый показывает руду сквозь стены"
+msgstr "White shows ore through walls"
 
 #: scripts/ui/hud.gd
 msgid "Вернуться в редактор карты [C]"
@@ -7963,20 +8489,100 @@ msgid "Время суток [T]: идёт само → утро → день �
 msgstr "Time of day [T]: runs by itself → morning → day → night"
 
 #: scripts/ui/hud.gd
+msgid "Выбери грядку · %s у стены"
+msgstr "Pick the spore bed · %s by the wall"
+
+#: scripts/ui/hud.gd
+msgid "Выбери дверь · %s рядом с панелью"
+msgstr "Pick the door · %s next to a panel"
+
+#: scripts/ui/hud.gd
+msgid "Выбери панель для стены · %s у лагеря"
+msgstr "Pick a wall panel · %s by the camp"
+
+#: scripts/ui/hud.gd
+msgid "Выход полон — забери"
+msgstr "Output is full — collect it"
+
+#: scripts/ui/hud.gd
+msgid "Гондола едет — подожди у опоры"
+msgstr "The gondola is moving — wait by the pylon"
+
+#: scripts/ui/hud.gd
+msgid "Гондола едет… пробел — выпрыгнуть"
+msgstr "The gondola is moving… space — jump out"
+
+#: scripts/ui/hud.gd
+msgid "Гондола едет… прыжок — выпрыгнуть"
+msgstr "The gondola is moving… jump — jump out"
+
+#: scripts/ui/hud.gd
+msgid "Грядка растёт под белым лучом"
+msgstr "The bed grows under a white beam"
+
+#: scripts/ui/hud.gd
+msgid "Дальше: дождись суток. Или закрой вторую дверь."
+msgstr "Next: wait a day. Or close the second door."
+
+#: scripts/ui/hud.gd
+msgid "Дальше: закрой комнату дверью. Или поставь сундук у выхода."
+msgstr "Next: close the room with a door. Or put a chest at the output."
+
+#: scripts/ui/hud.gd
+msgid "Дальше: поставь грядку. Или закрой комнату."
+msgstr "Next: place a spore bed. Or close the room."
+
+#: scripts/ui/hud.gd
+msgid "Дальше: чини камнем. Или поставь запасную горелку."
+msgstr "Next: fix with stone. Or place a spare burner."
+
+#: scripts/ui/hud.gd
 msgid "Держи W — запрыгнуть на уступ"
 msgstr "Hold W — hop onto the ledge"
+
+#: scripts/ui/hud.gd
+msgid "Держи [E] у ядра"
+msgstr "Hold [E] by the core"
+
+#: scripts/ui/hud.gd
+msgid "Держись у ядра"
+msgstr "Stay by the core"
+
+#: scripts/ui/hud.gd
+msgid "Джойстик вверх и вниз — лезть · прыжок — слезть"
+msgstr "Joystick up and down — climb · jump — let go"
 
 #: scripts/ui/hud.gd
 msgid "Джойстик вверх и вниз — лезть по лесенке"
 msgstr "Joystick up and down — climb the ladder"
 
 #: scripts/ui/hud.gd
+msgid "Джойстик вверх и к стене — вылезешь"
+msgstr "Joystick up and into the wall — climb out"
+
+#: scripts/ui/hud.gd
+msgid "Джойстик вверх — всплыть · вниз — нырнуть"
+msgstr "Joystick up — surface · down — dive"
+
+#: scripts/ui/hud.gd
 msgid "Джойстик вверх — запрыгнуть на уступ"
 msgstr "Joystick up — hop onto the ledge"
 
 #: scripts/ui/hud.gd
+msgid "Джойстик вверх/вниз — высота · прыжок — сложить"
+msgstr "Joystick up/down — height · jump — fold"
+
+#: scripts/ui/hud.gd
 msgid "Джойстик вниз — спрыгнуть ниже"
 msgstr "Joystick down — hop down"
+
+#: scripts/ui/hud.gd
+msgid "Джойстик — идти"
+msgstr "Joystick — walk"
+
+#: scripts/ui/hud.gd
+msgid "Дождись первого волокна"
+msgstr "Wait for the first fiber"
 
 #: scripts/ui/hud.gd
 msgid "Ешь (ПКМ)"
@@ -7987,24 +8593,251 @@ msgid "Ешь: возьми в лапу и тапни"
 msgstr "Eat: hold it and tap"
 
 #: scripts/ui/hud.gd
+msgid "Забери волокно"
+msgstr "Collect the fiber"
+
+#: scripts/ui/hud.gd
+msgid "Забери волокно: %s у грядки"
+msgstr "Collect the fiber: %s by the bed"
+
+#: scripts/ui/hud.gd
 msgid "Забери горелку и поставь на метку"
 msgstr "Pick up the burner and put it on the marker"
+
+#: scripts/ui/hud.gd
+msgctxt "плашка"
+msgid "Забрать"
+msgstr "Pick up"
+
+#: scripts/ui/hud.gd
+msgid "Забрать · Тап — сменить топливо"
+msgstr "Pick up · Tap — swap fuel"
+
+#: scripts/ui/hud.gd
+msgid "Забрать · Тап — топка"
+msgstr "Pick up · Tap — firebox"
+
+#: scripts/ui/hud.gd
+msgid "Забрать горелку"
+msgstr "Pick up burner"
+
+#: scripts/ui/hud.gd
+msgid "Забрать горелку · Тап — рубильник"
+msgstr "Pick up burner · Tap — switch"
+
+#: scripts/ui/hud.gd
+msgid "Забрать доску · [E] — склад"
+msgstr "Pick up board · [E] — storage"
+
+#: scripts/ui/hud.gd
+msgid "Забрать лежанку · [E] — спать"
+msgstr "Pick up cat bed · [E] — sleep"
+
+#: scripts/ui/hud.gd
+msgid "Забрать прокат · "
+msgstr "Pick up rental · "
+
+#: scripts/ui/hud.gd
+msgid "Забрать сирену · [E] — сирена"
+msgstr "Pick up siren · [E] — siren"
+
+#: scripts/ui/hud.gd
+msgid "Забрать сундук · [E] — открыть"
+msgstr "Pick up chest · [E] — open"
+
+#: scripts/ui/hud.gd
+msgid "Забрать ядро · мало дуг"
+msgstr "Pick up core · arcs missing"
+
+#. начало кнопки «Забрать: Зеркало» на плашке телефона — должно начинаться со слова кнопки «Забрать» (контекст «плашка»)
+#: scripts/ui/hud.gd
+msgid "Забрать: "
+msgstr "Pick up: "
+
+#: scripts/ui/hud.gd
+msgid "Зажги %s маяк"
+msgstr "Light the %s lighthouse"
+
+#: scripts/ui/hud.gd
+msgid "Зажги шесть дуг"
+msgstr "Light six arcs"
+
+#: scripts/ui/hud.gd
+msgid "Закрой комнату дверью"
+msgstr "Close the room with a door"
+
+#: scripts/ui/hud.gd
+msgid "Закрой комнату дверью: панели и дверь"
+msgstr "Close the room: panels and a door"
+
+#: scripts/ui/hud.gd
+msgid "Запусти ядро"
+msgstr "Launch the core"
 
 #: scripts/ui/hud.gd
 msgid "Зовёт: %s"
 msgstr "Calling: %s"
 
 #: scripts/ui/hud.gd
+msgid "ИМПУЛЬС"
+msgstr "PULSE"
+
+#: scripts/ui/hud.gd
+msgid "ИМПУЛЬС [Q]"
+msgstr "PULSE [Q]"
+
+#: scripts/ui/hud.gd
 msgid "Импульс (Q)"
 msgstr "Pulse (Q)"
+
+#: scripts/ui/hud.gd
+msgid "КАРТА"
+msgstr "MAP"
+
+#: scripts/ui/hud.gd
+msgid "КОМАНДА"
+msgstr "TEAM"
+
+#: scripts/ui/hud.gd
+msgid "Катись с горки! A / D — толкаться · S — тормоз"
+msgstr "Slide down! A / D — push · S — brake"
+
+#: scripts/ui/hud.gd
+msgid "Катись с горки! Джойстик вниз — тормоз"
+msgstr "Slide down! Joystick down — brake"
 
 #: scripts/ui/hud.gd
 msgid "Кнопка «импульс»"
 msgstr "The “pulse” button"
 
 #: scripts/ui/hud.gd
+msgid "Копай тапом по земле"
+msgstr "Tap the ground to dig"
+
+#: scripts/ui/hud.gd
+msgid "Котик засыпает на ходу! Скорее на лежанку"
+msgstr "The kitty is falling asleep! Get to a cat bed"
+
+#: scripts/ui/hud.gd
+msgid "Котик устал — пора спать: лежанка [E] или домик"
+msgstr "Kitty is tired — sleep: cat bed [E] or a house"
+
+#: scripts/ui/hud.gd
+msgid "Котик устал — пора спать: лежанка или домик"
+msgstr "Kitty is tired — sleep: cat bed or a house"
+
+#: scripts/ui/hud.gd
 msgid "Котику тут тесно: выберись на простор"
 msgstr "Too tight for a kitty: get out into the open"
+
+#: scripts/ui/hud.gd
+msgid "Котолёт"
+msgstr "Catcopter"
+
+#: scripts/ui/hud.gd
+msgid "Крафт: «рюкзак», тап у базы"
+msgstr "Craft: “backpack”, tap by the base"
+
+#. кнопки мыши так, как они стоят в подсказках: «ЛКМ» — click, «ПКМ» — right click
+#: scripts/ui/hud.gd
+msgid "ЛКМ"
+msgstr "click"
+
+#: scripts/ui/hud.gd
+msgid "Луч в ядро — не белый"
+msgstr "Beam into the core — not white"
+
+#: scripts/ui/hud.gd
+msgid "Луч перекрыт: стена (%d, %d)"
+msgstr "Beam blocked: wall (%d, %d)"
+
+#: scripts/ui/hud.gd
+msgid "Мало дуг · [X] забрать ядро"
+msgstr "Arcs missing · [X] pick up core"
+
+#: scripts/ui/hud.gd
+msgid "Мастерская — %s"
+msgstr "Workshop — %s"
+
+#: scripts/ui/hud.gd
+msgid "Маяк под голубым ставит купол-щит"
+msgstr "A cyan lighthouse raises a shield dome"
+
+#: scripts/ui/hud.gd
+msgid "Маяк под жёлтым светит ярко — эхо уходит"
+msgstr "A yellow lighthouse shines bright — echoes flee"
+
+#: scripts/ui/hud.gd
+msgid "Маяк под зелёным чинит постройки"
+msgstr "A green lighthouse repairs buildings"
+
+#: scripts/ui/hud.gd
+msgid "Маяк под красным жжёт теней"
+msgstr "A red lighthouse burns shadows"
+
+#: scripts/ui/hud.gd
+msgid "Маяк под пурпурным манит рой к себе"
+msgstr "A magenta lighthouse lures the swarm"
+
+#: scripts/ui/hud.gd
+msgid "Маяк под синим морозит теней"
+msgstr "A blue lighthouse freezes shadows"
+
+#: scripts/ui/hud.gd
+msgid "Мур сердится! Возьми вишню, яблоко или кокос — и [E]"
+msgstr "Mur is angry! Hold a cherry, apple or coconut — and [E]"
+
+#: scripts/ui/hud.gd
+msgid "НОВЫЙ ЦВЕТ: "
+msgstr "NEW COLOR: "
+
+#: scripts/ui/hud.gd
+msgid "НОЧЬ %d с"
+msgstr "NIGHT %d s"
+
+#: scripts/ui/hud.gd
+msgid "НОЧЬ ЧЕРЕЗ %d с"
+msgstr "NIGHT IN %d s"
+
+#: scripts/ui/hud.gd
+msgid "На уровне грядки, под открытым небом"
+msgstr "Level with the bed, under open sky"
+
+#: scripts/ui/hud.gd
+msgid "Накопай руды"
+msgstr "Dig some ore"
+
+#: scripts/ui/hud.gd
+msgid "Не хватает дуг"
+msgstr "Arcs missing"
+
+#: scripts/ui/hud.gd
+msgid "Не хватает дуг — запуск по [E]"
+msgstr "Arcs missing — launch with [E]"
+
+#: scripts/ui/hud.gd
+msgid "Ниндзя заколдован: ЛКМ по звёздочке отобьёт её в него"
+msgstr "The ninja is cursed: click a star to bat it back"
+
+#: scripts/ui/hud.gd
+msgid "Ночь: свет гаснет"
+msgstr "Night: the light is fading"
+
+#: scripts/ui/hud.gd
+msgid "Оставь прямой проход для луча"
+msgstr "Leave a straight path for the beam"
+
+#: scripts/ui/hud.gd
+msgid "Отдых %d %% · %s — проснуться"
+msgstr "Rest %d %% · %s — wake up"
+
+#: scripts/ui/hud.gd
+msgid "Открой небо над коллектором"
+msgstr "Open the sky above the collector"
+
+#: scripts/ui/hud.gd
+msgid "Открой рецепт на карточке"
+msgstr "Open the recipe on the card"
 
 #: scripts/ui/hud.gd
 msgid "Открой рюкзак"
@@ -8013,6 +8846,23 @@ msgstr "Open the backpack"
 #: scripts/ui/hud.gd
 msgid "Открой рюкзак (Tab)"
 msgstr "Open the backpack (Tab)"
+
+#: scripts/ui/hud.gd
+msgid "Отсчёт идёт"
+msgstr "Countdown on"
+
+#: scripts/ui/hud.gd
+msgid "Отсчёт идёт — держитесь у ядра"
+msgstr "Countdown on — stay by the core"
+
+#: scripts/ui/hud.gd
+msgid "ПЕРЕКЛИЧКА %d с · [G] — ответить"
+msgstr "ROLL CALL %d s · [G] — answer"
+
+#. кнопки мыши так, как они стоят в подсказках: «ЛКМ» — click, «ПКМ» — right click
+#: scripts/ui/hud.gd
+msgid "ПКМ"
+msgstr "right click"
 
 #: scripts/ui/hud.gd
 msgid "ПКМ гондолой у опоры"
@@ -8027,24 +8877,92 @@ msgid "ПКМ ею у опоры"
 msgstr "right-click a pylon with it"
 
 #: scripts/ui/hud.gd
+msgid "ПКМ по воде — зачерпнуть ведро"
+msgstr "Right-click water — fill the bucket"
+
+#: scripts/ui/hud.gd
 msgid "ПКМ по мигалке"
 msgstr "Right-click the blinker"
+
+#: scripts/ui/hud.gd
+msgid "ПКМ по опоре с канатом — повесить гондолу"
+msgstr "Right-click a cabled pylon — hang the gondola"
 
 #: scripts/ui/hud.gd
 msgid "ПКМ по пианино"
 msgstr "Right-click the piano"
 
 #: scripts/ui/hud.gd
+msgid "ПКМ по своему пруду — выпустить рыбку"
+msgstr "Right-click your pond — let the fish go"
+
+#: scripts/ui/hud.gd
+msgid "ПКМ — бросить звёздочку: в ниндзя, тень или птицу"
+msgstr "Right click — throw the star: at a ninja, shadow or bird"
+
+#: scripts/ui/hud.gd
 msgid "ПКМ — взмахнуть пером: полетишь птичкой"
 msgstr "Right click — wave the feather: you fly as a bird"
+
+#: scripts/ui/hud.gd
+msgid "ПКМ — вылить воду в клетку"
+msgstr "Right click — pour the water out"
 
 #: scripts/ui/hud.gd
 msgid "ПКМ — выпить зелье: побегаешь мышкой"
 msgstr "Right click — drink the potion: you run as a mouse"
 
 #: scripts/ui/hud.gd
+msgid "ПКМ — лепить снег: горка вправо → влево → полублок → блок"
+msgstr "Right click — shape snow: ramp right → left → slab → block"
+
+#: scripts/ui/hud.gd
+msgid "ПКМ — посадить семечко (трава, земля; пальма — песок)"
+msgstr "Right click — plant a seed (grass, dirt; palm — sand)"
+
+#: scripts/ui/hud.gd
+msgid "ПКМ — поставить"
+msgstr "Right click — place"
+
+#: scripts/ui/hud.gd
+msgid "ПКМ — поставить по схеме: %s"
+msgstr "Right click — place by the blueprint: %s"
+
+#: scripts/ui/hud.gd
+msgid "ПКМ — съесть"
+msgstr "Right click — eat"
+
+#: scripts/ui/hud.gd
+msgid "ПРОБЕЛ"
+msgstr "SPACE"
+
+#: scripts/ui/hud.gd
+msgid "ПРОБЕЛ ×2"
+msgstr "SPACE ×2"
+
+#: scripts/ui/hud.gd
+msgid "Пережди ночь у базы"
+msgstr "Wait out the night at the base"
+
+#: scripts/ui/hud.gd
+msgid "Переживи ночь"
+msgstr "Survive the night"
+
+#: scripts/ui/hud.gd
+msgid "Поверни коллектор к грядке"
+msgstr "Turn the collector to the bed"
+
+#: scripts/ui/hud.gd
+msgid "Подведи белый луч"
+msgstr "Bring in a white beam"
+
+#: scripts/ui/hud.gd
 msgid "Подсказки по строительству мастерской"
 msgstr "Tips for building in the workshop"
+
+#: scripts/ui/hud.gd
+msgid "Показать"
+msgstr "Show"
 
 #: scripts/ui/hud.gd
 msgid "Посади семечко (ПКМ)"
@@ -8055,6 +8973,62 @@ msgid "Посади семечко: возьми его в лапу и тапн�
 msgstr "Plant a seed: hold it and tap the grass"
 
 #: scripts/ui/hud.gd
+msgid "Поставь горелку"
+msgstr "Place a burner"
+
+#: scripts/ui/hud.gd
+msgid "Поставь грядку"
+msgstr "Place a spore bed"
+
+#: scripts/ui/hud.gd
+msgid "Поставь дверь"
+msgstr "Place a door"
+
+#: scripts/ui/hud.gd
+msgid "Поставь коллектор на уровне грядки"
+msgstr "Set the collector level with bed"
+
+#: scripts/ui/hud.gd
+msgid "Поставь коллектор у грядки"
+msgstr "Place a collector by the bed"
+
+#: scripts/ui/hud.gd
+msgid "Поставь панель у лагеря"
+msgstr "Place a panel by the camp"
+
+#: scripts/ui/hud.gd
+msgid "Поставь сундук у выхода"
+msgstr "Put a chest at the output"
+
+#: scripts/ui/hud.gd
+msgid "Поставь сундук у выхода грядки"
+msgstr "Put a chest at the bed's output"
+
+#: scripts/ui/hud.gd
+msgid "Почини коллектор"
+msgstr "Fix the collector"
+
+#: scripts/ui/hud.gd
+msgid "Почини после налёта"
+msgstr "Fix up after the raid"
+
+#: scripts/ui/hud.gd
+msgid "Почини участок: дождись суток"
+msgstr "Fix the section: wait a day"
+
+#: scripts/ui/hud.gd
+msgid "Почини: камень или хлам на устройство"
+msgstr "Fix: stone or scrap on the device"
+
+#: scripts/ui/hud.gd
+msgid "Правая кнопка мыши по коллектору"
+msgstr "Right-click the collector"
+
+#: scripts/ui/hud.gd
+msgid "Прижмись к стене и держи прыжок — вылезешь"
+msgstr "Hug the wall and hold jump — you'll climb out"
+
+#: scripts/ui/hud.gd
 msgid "Пробел в воздухе"
 msgstr "Space in the air"
 
@@ -8063,8 +9037,88 @@ msgid "Пробел — выпрыгнуть"
 msgstr "Space — jump out"
 
 #: scripts/ui/hud.gd
+msgid "Проверь путь от коллектора до грядки"
+msgstr "Check the path from collector to bed"
+
+#: scripts/ui/hud.gd
+msgid "Прочитай терминал"
+msgstr "Read a terminal"
+
+#: scripts/ui/hud.gd
+msgid "Прыжок в воздухе — элитры"
+msgstr "Jump in the air — elytra"
+
+#: scripts/ui/hud.gd
+msgid "Рано запускать"
+msgstr "Too early"
+
+#: scripts/ui/hud.gd
+msgid "Рано запускать — ядро на месте"
+msgstr "Too early to launch — the core is in place"
+
+#: scripts/ui/hud.gd
+msgid "Рецепт"
+msgstr "Recipe"
+
+#: scripts/ui/hud.gd
+msgid "СОН Zz"
+msgstr "SLEEP Zz"
+
+#: scripts/ui/hud.gd
+msgid "Санки едут по снегу — найди горку"
+msgstr "Sleds ride on snow — find a slope"
+
+#: scripts/ui/hud.gd
+msgid "Санки, лыжи и доска едут по снегу — найди снежную горку"
+msgstr "Sled, skis and board ride on snow — find a snowy slope"
+
+#: scripts/ui/hud.gd
+msgid "Свалился с ног… сил набирается: %d %%"
+msgstr "Collapsed… getting strength back: %d %%"
+
+#: scripts/ui/hud.gd
+msgid "Сделай коллектор"
+msgstr "Craft a collector"
+
+#: scripts/ui/hud.gd
+msgid "Сделай споровую грядку"
+msgstr "Craft a spore bed"
+
+#: scripts/ui/hud.gd
+msgid "Скрыть"
+msgstr "Hide"
+
+#: scripts/ui/hud.gd
 msgid "Скрыть подсказки"
 msgstr "Hide tips"
+
+#: scripts/ui/hud.gd
+msgid "Смена %d — %s"
+msgstr "Day %d — %s"
+
+#: scripts/ui/hud.gd
+msgid "Смени день"
+msgstr "Wait for the next day"
+
+#: scripts/ui/hud.gd
+msgid "Стой у ядра, держи сигнал"
+msgstr "Stand by the core, hold the signal"
+
+#: scripts/ui/hud.gd
+msgid "Тап E — бросить цветок: желание"
+msgstr "Tap E — toss a flower: a wish"
+
+#: scripts/ui/hud.gd
+msgid "Тап E — забрать панели"
+msgstr "Tap E — collect panels"
+
+#: scripts/ui/hud.gd
+msgid "Тап E — попить · с цветком — желание"
+msgstr "Tap E — drink · with a flower — a wish"
+
+#: scripts/ui/hud.gd
+msgid "Тап E — поспать на лежанке"
+msgstr "Tap E — sleep on the cat bed"
 
 #: scripts/ui/hud.gd
 msgid "Тап в режиме «строить» по пианино"
@@ -8075,12 +9129,64 @@ msgid "Тап по мигалке в режиме «строить»"
 msgstr "Tap the blinker in “build” mode"
 
 #: scripts/ui/hud.gd
+msgid "Тап по сундуку — открыть"
+msgstr "Tap a chest — open it"
+
+#: scripts/ui/hud.gd
+msgid "Тап — копать"
+msgstr "Tap — dig"
+
+#: scripts/ui/hud.gd
+msgid "Тап — прожектор"
+msgstr "Tap — floodlight"
+
+#: scripts/ui/hud.gd
+msgid "Тап — сменить топливо"
+msgstr "Tap — swap fuel"
+
+#: scripts/ui/hud.gd
+msgid "Тап, когда летит звёздочка"
+msgstr "Tap when a star is flying"
+
+#: scripts/ui/hud.gd
 msgid "Тапай по ней"
 msgstr "Tap it"
 
 #: scripts/ui/hud.gd
+msgid "Тапни в сторону врага — бросить звёздочку"
+msgstr "Tap toward an enemy — throw the star"
+
+#: scripts/ui/hud.gd
+msgid "Тапни воду — зачерпнуть ведро"
+msgstr "Tap water — fill the bucket"
+
+#: scripts/ui/hud.gd
 msgid "Тапни зеркало"
 msgstr "Tap the mirror"
+
+#: scripts/ui/hud.gd
+msgid "Тапни клетку — вылить воду"
+msgstr "Tap a square — pour the water"
+
+#: scripts/ui/hud.gd
+msgid "Тапни клетку — поставить"
+msgstr "Tap a square — place"
+
+#: scripts/ui/hud.gd
+msgid "Тапни опору с канатом — повесить гондолу"
+msgstr "Tap a cabled pylon — hang the gondola"
+
+#: scripts/ui/hud.gd
+msgid "Тапни призрак: "
+msgstr "Tap the ghost: "
+
+#: scripts/ui/hud.gd
+msgid "Тапни свой пруд — выпустить рыбку"
+msgstr "Tap your pond — let the fish go"
+
+#: scripts/ui/hud.gd
+msgid "Тапни снег — сменить форму: горка, полублок"
+msgstr "Tap snow — change its shape: ramp, slab"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — взмахнуть пером: полетишь птичкой"
@@ -8091,6 +9197,14 @@ msgid "Тапни — выпить зелье: побегаешь мышкой"
 msgstr "Tap — drink the potion: you run as a mouse"
 
 #: scripts/ui/hud.gd
+msgid "Трос: [E] по опоре — натянуть канат к ближайшей опоре"
+msgstr "Cable: [E] on a pylon — string it to the nearest pylon"
+
+#: scripts/ui/hud.gd
+msgid "Трос: [E] у опоры — натянуть канат"
+msgstr "Cable: [E] at a pylon — string the cable"
+
+#: scripts/ui/hud.gd
 msgid "Ты мышка — беги! Ещё %d с"
 msgstr "You are a mouse — run! %d s left"
 
@@ -8099,8 +9213,40 @@ msgid "Ты птичка — лети! Ещё %d с"
 msgstr "You are a bird — fly! %d s left"
 
 #: scripts/ui/hud.gd
+msgid "УСТАЛОСТЬ"
+msgstr "TIREDNESS"
+
+#: scripts/ui/hud.gd
+msgid "Убери крышу над коллектором"
+msgstr "Remove the roof above the collector"
+
+#: scripts/ui/hud.gd
+msgid "Удерживай [E] с камнем или хламом"
+msgstr "Hold [E] with stone or scrap"
+
+#: scripts/ui/hud.gd
 msgid "Хозяйство зовёт: %d. Клик или [J] — журнал, страница «Хозяйство»"
 msgstr "The farm is calling: %d. Click or [J] — journal, “Farm” page"
+
+#: scripts/ui/hud.gd
+msgid "Цветов найдено: %d из 7"
+msgstr "Colors found: %d of 7"
+
+#: scripts/ui/hud.gd
+msgid "Шейпер лепит снег: наведи на снежный блок или снег"
+msgstr "The shaper shapes snow: point at a snow block or snow"
+
+#: scripts/ui/hud.gd
+msgid "Шейпер лепит снег: тапни снежный блок"
+msgstr "The shaper shapes snow: tap a snow block"
+
+#: scripts/ui/hud.gd
+msgid "Щуп: %s луч, сильный"
+msgstr "Probe: %s beam, strong"
+
+#: scripts/ui/hud.gd
+msgid "Щуп: %s луч, тонкий — только для схем"
+msgstr "Probe: %s beam, thin — only for circuits"
 
 #: scripts/ui/hud.gd
 msgid "Щёлкай по ней"
@@ -8115,6 +9261,14 @@ msgid "веди джойстик вверх"
 msgstr "push the joystick up"
 
 #: scripts/ui/hud.gd
+msgid "время суток"
+msgstr "time of day"
+
+#: scripts/ui/hud.gd
+msgid "выше и ниже"
+msgstr "up and down"
+
+#: scripts/ui/hud.gd
 msgid "выше, S — сесть"
 msgstr "higher, S — land"
 
@@ -8123,8 +9277,28 @@ msgid "выше, джойстик вниз — сесть"
 msgstr "higher, joystick down — land"
 
 #: scripts/ui/hud.gd
+#: scripts/ui/touch_controls.gd
+msgid "действие"
+msgstr "action"
+
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+#: scripts/ui/touch_controls.gd
+msgid "держи"
+msgstr "hold"
+
+#: scripts/ui/hud.gd
 msgid "держи W"
 msgstr "hold W"
+
+#: scripts/ui/hud.gd
+msgid "другая вещь"
+msgstr "next item"
+
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "иди"
+msgstr "walk"
 
 #: scripts/ui/hud.gd
 msgid "к двери (ПКМ)"
@@ -8143,6 +9317,27 @@ msgid "кнопкой «забрать»"
 msgstr "with the “pick up” button"
 
 #: scripts/ui/hud.gd
+#: scripts/ui/touch_controls.gd
+msgid "копать"
+msgstr "dig"
+
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "крафт"
+msgstr "craft"
+
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "луч"
+msgstr "beam"
+
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+#: scripts/ui/touch_controls.gd
+msgid "меню"
+msgstr "menu"
+
+#: scripts/ui/hud.gd
 msgid "наведи на воду"
 msgstr "point at the water"
 
@@ -8159,8 +9354,54 @@ msgid "нажми пробел ещё раз — полетишь. W — вве�
 msgstr "press Space again to fly. W — up, S — dive"
 
 #: scripts/ui/hud.gd
+msgid "пауза"
+msgstr "pause"
+
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "пережди"
+msgstr "wait"
+
+#: scripts/ui/hud.gd
+#: scripts/ui/touch_controls.gd
+msgid "полёт"
+msgstr "fly"
+
+#: scripts/ui/hud.gd
+msgid "поставить"
+msgstr "place"
+
+#: scripts/ui/hud.gd
+msgid "пробел"
+msgstr "space"
+
+#: scripts/ui/hud.gd
 msgid "пробел — выпрыгнуть"
 msgstr "Space — jump out"
+
+#: scripts/ui/hud.gd
+#: scripts/ui/touch_controls.gd
+msgid "прыжок"
+msgstr "jump"
+
+#: scripts/ui/hud.gd
+#: scripts/ui/touch_controls.gd
+msgid "рюкзак"
+msgstr "backpack"
+
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "стой"
+msgstr "stand"
+
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "тап"
+msgstr "tap"
+
+#: scripts/ui/hud.gd
+msgid "тап [E]"
+msgstr "tap [E]"
 
 #: scripts/ui/hud.gd
 msgid "тапни гондолой по опоре"
@@ -10254,14 +11495,6 @@ msgid "выпить"
 msgstr "drink"
 
 #: scripts/ui/touch_controls.gd
-msgid "действие"
-msgstr "action"
-
-#: scripts/ui/touch_controls.gd
-msgid "держи"
-msgstr "hold"
-
-#: scripts/ui/touch_controls.gd
 msgid "журнал"
 msgstr "journal"
 
@@ -10274,28 +11507,12 @@ msgid "импульс"
 msgstr "pulse"
 
 #: scripts/ui/touch_controls.gd
-msgid "копать"
-msgstr "dig"
-
-#: scripts/ui/touch_controls.gd
 msgid "лететь"
 msgstr "fly"
 
 #: scripts/ui/touch_controls.gd
-msgid "меню"
-msgstr "menu"
-
-#: scripts/ui/touch_controls.gd
 msgid "перекличка"
 msgstr "roll call"
-
-#: scripts/ui/touch_controls.gd
-msgid "полёт"
-msgstr "fly"
-
-#: scripts/ui/touch_controls.gd
-msgid "прыжок"
-msgstr "jump"
 
 #: scripts/ui/touch_controls.gd
 msgid "ракета"
@@ -10306,16 +11523,32 @@ msgid "редактор"
 msgstr "editor"
 
 #: scripts/ui/touch_controls.gd
-msgid "рюкзак"
-msgstr "backpack"
-
-#: scripts/ui/touch_controls.gd
 msgid "строить"
 msgstr "build"
 
 #: scripts/ui/touch_controls.gd
 msgid "чат"
 msgstr "chat"
+
+#: scripts/world/beams.gd
+msgid "Белый"
+msgstr "White"
+
+#: scripts/world/beams.gd
+msgid "Голубой"
+msgstr "Cyan"
+
+#: scripts/world/beams.gd
+msgid "Жёлтый"
+msgstr "Yellow"
+
+#: scripts/world/beams.gd
+msgid "Зелёный"
+msgstr "Green"
+
+#: scripts/world/beams.gd
+msgid "Пурпурный"
+msgstr "Magenta"
 
 #: scripts/world/biomes.gd
 msgid "Адский край"
@@ -10488,12 +11721,6 @@ msgstr "The shop is far away: you buy at the counter"
 #: scripts/world/city_shop.gd
 msgid "Рюкзак полон: покупка лежит за дверью лавки"
 msgstr "Your backpack is full: the purchase is outside the shop door"
-
-#: scripts/world/city_shop.gd
-msgid "рыбку"
-msgid_plural "рыбок"
-msgstr[0] "fish"
-msgstr[1] "fish"
 
 #: scripts/world/clockwork_cards.gd
 msgid "Карта %d"
