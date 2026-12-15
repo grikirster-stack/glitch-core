@@ -242,6 +242,26 @@ func _junk() -> void:
 	var back: int = panel.take_all()
 	panel.close()
 	ok("а стекло вернула кнопка «Забрать своё»", back == 3 and chest_count(_box, IDs.I.GLASS) == glass0)
+	# На выделенном сервере выставленная вещь ждёт именно того, кто её положил (как вещи ушедшего
+	# хозяина, NetLapse): другой игрок её не подберёт.
+	var uid0: int = int(player.net_uid)
+	NetLapse.forced = true
+	player.net_uid = 7102
+	await _open()
+	panel.quick_move_inv(slot_of(IDs.I.FLOWER))
+	panel.close()
+	player.global_position = World.spawn_point
+	player.vel = Vector2.ZERO
+	_post._junk_t = 0.2
+	await wait_until(func() -> bool: return chest_count(_box, IDs.I.FLOWER) == 0, 6.0)
+	await wait(0.2)
+	lying = _on_ground(IDs.I.FLOWER)
+	ok("на выделенном сервере выставленная вещь ждёт того, кто её положил", lying != null and lying.kept_for == 7102
+			and not lying.despawn, "ждёт %s" % (str(lying.kept_for) if lying != null else "—"))
+	if lying != null:
+		lying.queue_free()
+	player.net_uid = uid0
+	NetLapse.forced = false
 	_strip(IDs.I.FLOWER)
 	_strip(IDs.I.GLASS)
 
