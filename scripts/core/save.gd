@@ -283,6 +283,9 @@ static func apply(d: Dictionary) -> bool:
 	# игрока остаются, где стояли.
 	var city_note: bool = not city_stamp.is_empty() \
 			and World.stamp_cells(city_stamp["idx"], city_stamp["val"], city_stamp["grass"], true) > 0
+	# Фонари прежних домиков: столбиков под ними больше нет — в воздухе им не висеть (#1044).
+	if not city_stamp.is_empty():
+		World.drop_stray_city_lanterns()
 	# Канатка над крышами — в мир города, записанный до неё: линия встаёт, если место свободно.
 	var cable_note: bool = city_old and World.ensure_city_cable()
 	# Файл записан до дороги в спрятанный Мурград: сакуры и лианы поставил генератор, а

@@ -25,6 +25,13 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
+## Клетка фонаря на кронштейне (тайл LIGHT_CRYSTAL): соседняя со столбиком по side, на
+## LANTERN_ROW клеток над землёй. Позиция столбика — середина клетки, земля под ним.
+func lantern_cell() -> Vector2i:
+	var post: Vector2i = Vector2i(floori(position.x / float(World.TILE)), floori(position.y / float(World.TILE)))
+	return Vector2i(post.x + side, post.y - LANTERN_ROW)
+
+
 ## Середина кольца фонаря на кронштейне, от земли под столбиком (px).
 func hook() -> Vector2:
 	var top: float = -float(LANTERN_ROW * World.TILE)

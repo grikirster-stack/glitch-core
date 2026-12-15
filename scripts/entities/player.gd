@@ -4828,8 +4828,8 @@ func street_pos() -> Vector2:
 
 
 ## Домик или котолёт, в котором герой в гостях (null — он на улице). У своего героя — house;
-## у чужого (прокси хоста, марионетка клиента) — дом, в который он вошёл (net_house); вход не
-## застали — по месту: карта домика и каюты лежит у двери (HouseInterior.may_cover).
+## у чужого (прокси хоста, марионетка клиента) — дом, в который он вошёл или который назвал хост
+## (net_house); не знаем — по месту: карта домика и каюты лежит у двери (HouseInterior.may_cover).
 func guest_house() -> Node2D:
 	if house != null and is_instance_valid(house):
 		return house
@@ -4852,16 +4852,21 @@ func _house_by_place(at: Vector2) -> Node2D:
 
 
 ## СЕТЬ: чужой герой в гостях (inside) или на улице — по пакету, в котором он стоял в точке at.
-## Только что вошедший стоит у двери своего дома: этот дом запоминаем (net_house) и держим,
-## пока герой в гостях и карта этого дома может его накрывать. Вход не застали (герой далеко
-## от любой двери) или герой оказался вне карты запомненного дома — дом по месту.
-func net_set_inside(inside: bool, at: Vector2) -> void:
+## Хост называет дом в строке STATE (code, net_house_code): марионетке клиента — тот дом, если
+## его карта может накрывать это место (#1044: клиент вошёл в мир, когда товарищ уже стоял в доме
+## у стены соседа). Без номера (прокси хоста — по вводу клиента): только что вошедший стоит у
+## двери своего дома, этот дом запоминаем (net_house) и держим, пока герой в гостях и карта
+## этого дома может его накрывать. Вход не застали или герой вне карты запомненного дома — по месту.
+func net_set_inside(inside: bool, at: Vector2, code: int = NetCodec.HOUSE_NONE) -> void:
 	# Дом мог пропасть вместе с миром (перелёт в другой край, новый мир): узел удалён, а
 	# ссылка осталась. Удалённый узел нельзя даже передать в функцию с типом — сначала сверка.
 	if not is_instance_valid(net_house):
 		net_house = null
+	var named: Node2D = _house_of_code(code) if inside else null
 	if not inside:
 		net_house = null
+	elif named != null and _house_covers(named, at):
+		net_house = named
 	elif not net_inside or net_house == null or not _house_covers(net_house, at):
 		net_house = _house_entered(at)
 	net_inside = inside
@@ -7458,7 +7463,7 @@ func net_input_sample() -> Dictionary:
 		MOUSE_BUTTON_RIGHT: _mouse_down(MOUSE_BUTTON_RIGHT) and not inside}}
 
 
-## Строка пакета состояния (NetCodec, игрок 18 Б).
+## Строка пакета состояния (NetCodec, игрок 21 Б).
 func net_state_row(slot: int) -> Dictionary:
 	var flags: int = 0
 	if facing < 0:
@@ -7497,7 +7502,33 @@ func net_state_row(slot: int) -> Dictionary:
 	return {"slot": slot, "pos": global_position, "vel": vel, "flags": flags, "hp": hp / max_hp(),
 		"mine_cell": mc, "mine": mining_progress, "held": inv.selected_stack().id,
 		"anim": fposmod(walk_anim, TAU) / TAU, "noise": noise, "flags2": flags2,
-		"form": net_form()}
+		"form": net_form(), "house": net_house_code()}
+
+
+## СЕТЬ: в каком доме герой в гостях — для строки STATE (NetCodec.HOUSE_*): дом Мурграда или Города —
+## его номер в World.village_houses плюс один, каюта котолёта — HOUSE_CABIN, на улице — HOUSE_NONE.
+## Считает хост: у своего героя дом — house, у героя клиента — дом, в который тот вошёл (#1044).
+func net_house_code() -> int:
+	if not indoors():
+		return NetCodec.HOUSE_NONE
+	var h: Node2D = guest_house()
+	if h is VillageHouse:
+		var k: int = World.village_houses.find(h)
+		return k + 1 if k >= 0 and k + 1 < NetCodec.HOUSE_CABIN else NetCodec.HOUSE_NONE
+	if h != null and Game.voyage != null and h == Game.voyage.rocket:
+		return NetCodec.HOUSE_CABIN
+	return NetCodec.HOUSE_NONE
+
+
+## Дом по номеру из строки STATE (net_house_code); null — номера нет или такого дома в мире нет.
+func _house_of_code(code: int) -> Node2D:
+	if code == NetCodec.HOUSE_CABIN:
+		var r = Game.voyage.rocket if Game.voyage != null else null
+		return r if r != null and is_instance_valid(r) else null
+	var k: int = code - 1
+	if k < 0 or k >= World.village_houses.size() or not is_instance_valid(World.village_houses[k]):
+		return null
+	return World.village_houses[k]
 
 
 ## Личное состояние прокси для владельца (OWN); эпоху и поправку ведёт NetPlayers.
@@ -7608,7 +7639,7 @@ func net_apply_puppet(pos: Vector2, v: Vector2, row: Dictionary) -> void:
 	net_boost = (flags2 & NetCodec.PF2_BOOST) != 0
 	sleeping = (flags2 & NetCodec.PF2_SLEEP) != 0
 	net_tired = (flags2 & NetCodec.PF2_TIRED) != 0
-	net_set_inside((flags2 & NetCodec.PF2_INSIDE) != 0, pos)
+	net_set_inside((flags2 & NetCodec.PF2_INSIDE) != 0, pos, int(row.get("house", NetCodec.HOUSE_NONE)))
 	net_pick = (flags2 & NetCodec.PF2_PICK_MASK) >> NetCodec.PF2_PICK_SHIFT
 	if gliding:
 		glide_pitch = atan2(v.y, maxf(absf(v.x), 1.0))

@@ -5,9 +5,12 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## к стене: карты соседей накрывают друг друга на две-шесть клеток. Дом чужого героя — тот, в
 ## который он вошёл, а не тот, чья дверь сейчас ближе.
 ##
-## Хост поднимает мир Города и только потом пускает клиента. Проверки:
-##  * хост входит в дом А, клиент — в соседний дом Б; оба идут к общей стене и стоят там,
-##    где карты накрывают друг друга, клиент — ближе к двери А, чем к своей;
+## Хост поднимает мир Города, входит в дом А и встаёт у стены соседа — и только потом пускает
+## клиента. Проверки:
+##  * клиент вошёл в мир, когда хост уже был в гостях (#1044): входа он не застал, а по месту
+##    угадался бы дом Б — дом хоста ему называет строка STATE (байт дома), это А;
+##  * клиент входит в соседний дом Б и идёт к общей стене — туда, где карты накрывают друг
+##    друга, ближе к двери А, чем к своей;
 ##  * хост: герой клиента — в доме Б, в комнате хоста его не видно;
 ##  * клиент: герой хоста — в доме А, в комнате клиента его не видно;
 ##  * клиент выбрасывает камень — он ложится за дверь дома Б, а не А;
@@ -51,7 +54,8 @@ func _span(h: VillageHouse) -> Vector2:
 
 
 ## Пара соседних домов [левый, правый] с самым широким перекрытием карт, у которой место
-## клиента у стены (в доме справа) ближе к двери левого дома, чем к своей. [] — такой нет.
+## клиента у стены (в доме справа) ближе к двери левого дома, чем к своей, а место хоста у стены
+## (в доме слева) — ближе к двери правого: по месту оба дома угадывались бы не те. [] — такой нет.
 func _pair() -> Array:
 	var best: Array = []
 	var best_w: float = 0.0
@@ -66,7 +70,9 @@ func _pair() -> Array:
 			var over: float = _span(ha).y - _span(hb).x
 			var guest_x: float = _span(hb).x + WALL_GAP
 			var nearer_a: bool = absf(guest_x - ha.door_pos().x) + 8.0 < absf(guest_x - hb.door_pos().x)
-			if over > best_w and nearer_a and guest_x + 8.0 < _span(ha).y:
+			var host_x: float = _span(ha).y - WALL_GAP
+			var nearer_b: bool = absf(host_x - hb.door_pos().x) + 8.0 < absf(host_x - ha.door_pos().x)
+			if over > best_w and nearer_a and nearer_b and guest_x + 8.0 < _span(ha).y:
 				best_w = over
 				best = [ha, hb]
 	return best
@@ -87,14 +93,12 @@ func run_host() -> void:
 	make_biome(Biomes.CITY, seed0)
 	Net.session["biome"] = World.biome
 	Game.time_of_day = 0.3
-	launch([0])
-	ok("хост + клиент вошли", await wait_players(2, 45.0))
-	ok("прокси клиента с вводом", await wait_proxies(1, 10.0))
-	await barrier("in")
-	var p0: Player = hero_of(0)
 	var pair: Array = _pair()
-	if p0 == null or pair.is_empty():
-		ok("прокси клиента и пара соседних домов с накрывающими друг друга картами есть", false)
+	if pair.is_empty():
+		launch([0])
+		ok("хост + клиент вошли", await wait_players(2, 45.0))
+		await barrier("in")
+		ok("пара соседних домов с накрывающими друг друга картами есть", false)
 		await _skip(BARS)
 		await _home(seed0)
 		return
@@ -104,22 +108,35 @@ func run_host() -> void:
 	print("  [соседи] дом А «%s» дверь %s, дом Б «%s» дверь %s; карты накрывают друг друга на %.0f px" % [a.trade(),
 			str(a.door_pos()), b.trade(), str(b.door_pos()), over])
 	ok("у соседних домов карты накрывают друг друга не меньше чем на две клетки", over >= 2.0 * HouseInterior.C, "%.0f px" % over)
-	p0.invuln = 1.0e9
 	player.invuln = 1.0e9
+
+	# --- 0. Хост — в доме А у правой стены ещё до того, как клиент вошёл в мир (#1044).
+	player.global_position = a.door_pos() + Vector2(0.0, 5.0)
+	player.vel = Vector2.ZERO
+	await wait(0.3)
+	await _press_e()
+	ok("хост: E у двери — в доме А", player.house == a and a.interior != null)
+	ok("хост: дошёл до стены со стороны соседа", await _walk_to(_span(a).y - WALL_GAP))
+	share_put("plan", {"a": World.village_houses.find(a), "b": World.village_houses.find(b)})
+	launch([0])
+	ok("хост + клиент вошли", await wait_players(2, 45.0))
+	ok("прокси клиента с вводом", await wait_proxies(1, 10.0))
+	await barrier("in")
+	var p0: Player = hero_of(0)
+	if p0 == null:
+		ok("прокси клиента есть", false)
+		await _skip(BARS)
+		await _home(seed0)
+		return
+	p0.invuln = 1.0e9
 	p0.inv.remove_id(IDs.I.STONE, p0.inv.count_of(IDs.I.STONE))
 	p0.inv.add(IDs.I.STONE, 2)
 	for e in _stones():
 		e.queue_free()
-	player.global_position = a.door_pos() + Vector2(0.0, 5.0)
-	player.vel = Vector2.ZERO
 	ok("клиент у двери дома Б", await teleport_proxy(p0, b.door_pos() + Vector2(0.0, 5.0), 6.0))
-	share_put("plan", {"a": World.village_houses.find(a), "b": World.village_houses.find(b)})
 	await barrier("plan")
 
-	# --- 1. Хост — в дом А, к правой стене.
-	await _press_e()
-	ok("хост: E у двери — в доме А", player.house == a and a.interior != null)
-	ok("хост: дошёл до стены со стороны соседа", await _walk_to(_span(a).y - WALL_GAP))
+	# --- 1. Клиент идёт в дом Б, к левой стене; хост уже стоит у правой стены дома А.
 	await barrier("apart", -1, 60.0)
 	await wait(0.5)
 	var at: Vector2 = p0.global_position
@@ -178,6 +195,16 @@ func run_client(i: int) -> void:
 	var a: VillageHouse = World.village_houses[int(plan["a"])]
 	var b: VillageHouse = World.village_houses[int(plan["b"])]
 	var host: Player = np().heroes.get(1) as Player
+
+	# --- 0. Клиент вошёл в мир, когда хост уже стоял в доме А у стены соседа (#1044): входа не
+	# застал, а по месту угадался бы дом Б. Дом хоста называет строка STATE.
+	var named: bool = await wait_until(func() -> bool:
+		return host != null and host.net_inside and host.guest_house() == a, WAIT)
+	var at0: Vector2 = host.global_position if host != null else Vector2.ZERO
+	ok("c%d: вошёл в мир, когда хост уже был в гостях: его дом — А, как назвал хост, хотя по месту угадался бы Б" % i,
+			named and World.house_around(at0) == b and not host.visible,
+			"дом хоста %s, по месту %s, место %s" % [str(World.village_houses.find(host.guest_house())) if host != null else "?",
+			str(World.village_houses.find(World.house_around(at0))), str(at0)])
 
 	# --- 1. В дом Б, к левой стене — туда, где лежит и карта дома А.
 	await wait(0.3)
