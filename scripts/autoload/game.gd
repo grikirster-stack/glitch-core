@@ -1818,6 +1818,9 @@ func chop_plant(p, i: int) -> String:
 	var at: Vector2 = plant.global_position + Vector2(0.0, -10.0)
 	var grown_up: bool = bool(plant.call("grown"))
 	var logs: int = int(info.get("logs", 0)) if grown_up else 0
+	# Юное дерево (#955): одно бревно — ствол уже есть, но тонкий; плодов и второго семечка нет.
+	if not grown_up and float(plant.call("young_scale")) > 0.0:
+		logs = mini(Plant.YOUNG_LOGS, int(info.get("logs", 0)))
 	var seeds: int = 1
 	if grown_up and randf() < float(info.get("seed2", 0.0)):
 		seeds = 2
@@ -1826,7 +1829,7 @@ func chop_plant(p, i: int) -> String:
 	if logs > 0:
 		ItemEntity.drop(log_item, logs, at + Vector2(-6.0, 0.0))
 		# И что ещё даёт взрослое растение (ножка гигантского гриба — брёвна).
-		for ex in info.get("extra", []):
+		for ex in (info.get("extra", []) if grown_up else []):
 			ItemEntity.drop(int(ex[0]), int(ex[1]), at + Vector2(0.0, -4.0))
 			tail_extra += tr(" и %s: %d") % [tr(DB.item_name(int(ex[0]))).to_lower(), int(ex[1])]
 	ItemEntity.drop(int(info.get("seed", IDs.I.SEED_BUSH)), seeds, at + Vector2(6.0, 0.0))
