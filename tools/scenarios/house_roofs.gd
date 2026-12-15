@@ -3,7 +3,8 @@ extends ScenarioBase
 ## скатам ходят.
 ##  * в пяти краях у каждого дома, кроме норы разведчика, есть уступы, у скатной крыши — скат,
 ##    у купола — макушка; на дом героя с земли залезают прыжками с «вверх» до самого верха;
-##    до купола обсерватории с земли не достать;
+##    на дом, куда с земли не залезть (обсерватория, капсула без пристройки), ведёт приставная
+##    лестница (#1010): по её ступенькам — до самого верха; у дома героя лестницы нет;
 ##  * прыжок пробелом под окном своего дома на подоконник не сажает; бег вдоль дома с
 ##    прыжками на «вверх» на месте не держит;
 ##  * с «вверх» — на подоконник, на верх стены и на скат; герою сказано, как лезть;
@@ -59,8 +60,9 @@ func _shape(tag: String) -> void:
 	var bare: Array = []
 	var no_slope: Array = []
 	var burrow_ok: bool = true
-	var dome_low: Array = []
+	var dome_bad: Array = []
 	var domes: int = 0
+	var short: Array = []
 	for h in World.village_houses:
 		var house: VillageHouse = h
 		var kind: String = String(house.s()["kind"])
@@ -75,11 +77,21 @@ func _shape(tag: String) -> void:
 			if roof in ["gable", "steep", "shed_l", "shed_r", "dome", "obs"] and _slopes(house) == 0:
 				no_slope.append(kind)
 		# Обсерватория — в один этаж, окна круглые, пристройки нет: подоконника под её куполом
-		# не бывает. К капсуле Зелёнчика пристройку иногда ставят — по ней залезают.
+		# не бывает — к стене приставлена лестница (#1010). К капсуле Зелёнчика пристройку иногда
+		# ставят — тогда по ней залезают, а без пристройки — по лестнице.
 		if kind == "stars":
 			domes += 1
-			if _reach(house) > 0:
-				dome_low.append(kind)
+			if house.ladder.is_empty() or _reach(house) != house.ledges().size():
+				dome_bad.append("лестница %s, достижимо %d из %d" % [str(not house.ladder.is_empty()), _reach(house),
+						house.ledges().size()])
+		# На каждый дом — до верха стены верхнего этажа: сам или по лестнице.
+		var wall_top: float = house.floor_left.y - float(int(house.parts[house.parts.size() - 1]["r1"])) * VillageHouse.C
+		for p in house.parts:
+			if bool(p["main"]) and not bool(p.get("tower", false)):
+				wall_top = minf(wall_top, house.floor_left.y - float(int(p["r1"])) * VillageHouse.C)
+		var spot: Vector2 = house.climb_spot()
+		if not spot.is_finite() or spot.y > wall_top - VillageHouse.LEDGE_RISE + 0.5:
+			short.append("%s: %s" % [kind, "никуда" if not spot.is_finite() else "%.0f px" % (house.floor_left.y - spot.y)])
 	ok("%s: у каждого дома Мурграда есть уступы, у скатной крыши и купола — скат" % tag, houses >= 5 and bare.is_empty()
 			and no_slope.is_empty(), "домов %d, без уступов %s, без ската %s" % [houses, str(bare), str(no_slope)])
 	ok("%s: у норы разведчика уступов нет" % tag, burrow_ok)
@@ -87,8 +99,9 @@ func _shape(tag: String) -> void:
 	var all: int = home.ledges().size() if home != null else 0
 	ok("%s: на дом героя с земли залезают прыжками с «вверх» — до самого верха" % tag, home != null and all >= 4
 			and _reach(home) == all, "уступов %d, достижимо %d" % [all, _reach(home) if home != null else 0])
-	ok("%s: до купола обсерватории с земли не достать — только с неба" % tag, domes == 1 and dome_low.is_empty(),
-			"обсерваторий %d, достижимы %s" % [domes, str(dome_low)])
+	ok("%s: на обсерваторию — по приставной лестнице до самого купола; на каждый дом Мурграда, кроме норы, залезают с земли до верха стены" % tag,
+			domes == 1 and dome_bad.is_empty() and short.is_empty() and home != null and home.ladder.is_empty(),
+			"обсерваторий %d, %s; не долезть: %s" % [domes, str(dome_bad), str(short)])
 
 
 ## Сколько у дома наклонных уступов.
