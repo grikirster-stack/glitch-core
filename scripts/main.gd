@@ -301,9 +301,12 @@ func _intro_notify() -> void:
 		for line in WorldPack.intro():
 			Game.notify(String(line), Color(0.8, 0.9, 1.0))
 		return
-	# Мир дня (ADR-023): первой строкой — что это за мир и что он сегодня такой у всех.
+	# Мир дня (ADR-023): первой строкой — что это за мир и что он сегодня такой у всех. Сетевая
+	# игра на мире дня (§ 8) — так же у хоста; клиенту строки придут с пакетом GLOBAL.
 	var daily: int = DailyWorld.new_in(Net.session)
-	if daily > 0:
+	if daily <= 0 and Net.is_host() and not Net.session.has("load"):
+		daily = int(Net.session.get("daily", 0))
+	if daily > 0 and not DailyWorld.date_of(daily).is_empty():
 		Game.notify(DailyWorld.greeting(daily), Color(1.0, 0.9, 0.55))
 		DailyTask.announce()   # и какое у этого дня задание (§ 7)
 	Game.notify("Мурра, планета котиков. Ядро глючит — по ночам из трещин лезут тени.", Color(0.8, 0.9, 1.0))
@@ -1097,6 +1100,7 @@ func _net_load_save() -> void:
 	if Save.load_net(slot):
 		print("СЕТЬ: загружено сохранение «%s» (%.1f мс), игроков ждёт %d" % [slot,
 				Save.last_load_ms, Net.parked.size()])
+		DailyTask.announce()   # мир дня с заданием (ADR-023, § 8): напомнить хосту задание и счёт
 		Away.welcome(saved_at)   # мир отдыхал, пока его никто не держал (docs/come-back.md)
 		# Сроки хозяев (NetLapse, ADR-018, этап С2). Сервер стоял — войти было нельзя, и это время
 		# в срок не идёт; чей срок всё же вышел — хозяйство общее.

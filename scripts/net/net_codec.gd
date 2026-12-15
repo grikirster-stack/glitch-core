@@ -785,8 +785,9 @@ static func presses_bump(presses: int, i: int) -> int:
 ## 0xFFFFFFFF) · передачи u16 · метка базы 2×u16 (0xFFFF — метки нет).
 ## 56 Б (#316, PROTO 27). Хвост налёта — 14 Б после 42 Б #315:
 ## фаза u8, номер u16, цель 2×u16, награда u16, pad u8, остаток f32.
+## Задание дня u16 (DailyTask.net_bits: номер задания + 1, «выполнено», счёт) — 58 Б, PROTO 121.
 
-const GLOBAL_BYTES: int = 56
+const GLOBAL_BYTES: int = 58
 
 
 static func encode_global(d: Dictionary) -> PackedByteArray:
@@ -828,6 +829,8 @@ static func encode_global(d: Dictionary) -> PackedByteArray:
 	out.encode_u16(49, clampi(int(d.get("raid_reward_id", 0)), 0, 0xFFFF))
 	out.encode_u8(51, 0)
 	out.encode_float(52, float(d.get("raid_remain", 0.0)))
+	# Задание дня (ADR-023, § 8): общее, считает хост.
+	out.encode_u16(56, clampi(int(d.get("daily", 0)), 0, 0xFFFF))
 	return out
 
 
@@ -850,6 +853,7 @@ static func decode_global(b: PackedByteArray) -> Dictionary:
 		"raid_target": _mark_cell(b.decode_u16(45), b.decode_u16(47)),
 		"raid_reward_id": b.decode_u16(49),
 		"raid_remain": b.decode_float(52),
+		"daily": b.decode_u16(56),
 	}
 
 
@@ -1211,7 +1215,8 @@ static func schema_sample() -> PackedByteArray:
 		encode_global({"time": 0.66, "day": 3, "state": 0, "city": 12, "stage": 2,
 				"relay_active": true, "relay_timer": 90.5, "tasks_done": 2, "tasks_total": 5,
 				"threat": 1, "threat_budget": 7.5, "brownout": true, "hash": 0xDEADBEEF, "game_time": 1234.5,
-				"signal_sends": 2, "base_mark": Vector2i(12, 34), "base_mark_set": true, "raid_phase": 1, "raid_number": 2, "raid_target": Vector2i(8, 9), "raid_reward_id": 2, "raid_remain": 12.5}),
+				"signal_sends": 2, "base_mark": Vector2i(12, 34), "base_mark_set": true, "raid_phase": 1, "raid_number": 2, "raid_target": Vector2i(8, 9), "raid_reward_id": 2, "raid_remain": 12.5,
+				"daily": 0x0C45}),
 		encode_sound(Vector2(100, 200), 5, -6.0, 1.2),
 		encode_notify(Vector2(0, 0), "Рядом нет вентиляции", Color(1.0, 0.5, 0.25), 0),
 		encode_fx(Vector2(1, 2), 3, 4),
@@ -1621,7 +1626,9 @@ static func lobby_schema_sample() -> PackedByteArray:
 ## FISH — поймал рыбку или рачка лапками: без аргументов, хост берёт рыбу из запаса озера у героя.
 ## ERRAND — сдать поручение города у стола с печатью в ратуше (CityBoard): номер поручения u8,
 ## которое герой читал на доске, — хост сверяет его с сегодняшним.
-enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP, VOYAGE, SKILLS, BAKE, RENT, SETUP, NEURON, FISH, ERRAND }
+## DAILY — у героя клиента случилось задание дня (ADR-023, § 8: труба своего дома, телескоп,
+## тайник): номер задания u8 в DailyWorld.TASKS — хост сверяет и засчитывает общий счёт.
+enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP, VOYAGE, SKILLS, BAKE, RENT, SETUP, NEURON, FISH, ERRAND, DAILY }
 ## Контейнеры команд: инвентарь героя, открытый сундук, «рука» (окно, по сети не ходит).
 enum Box { INV, CHEST, HAND }
 ## События TECH. Только дописывать в конец.
@@ -1675,7 +1682,8 @@ static func _mark_cell(x: int, y: int) -> Vector2i:
 ##       раньше — узел дерева чертежей, #169);
 ##   TALK, NAP — житель u8 (npc, номер в Village.NPCS; у NAP — хозяин домика, 0xFF — дом героя);
 ##   NEURON — клетка u32 (cell) · команда u8 (act, Neuron.ACT_*) · аргумент u8 (arg);
-##   ERRAND — номер поручения города u8 (n, место в CityBoard.ORDERS).
+##   ERRAND — номер поручения города u8 (n, место в CityBoard.ORDERS);
+##   DAILY — номер задания дня u8 (task, место в DailyWorld.TASKS).
 static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 	var s: StreamPeerBuffer = StreamPeerBuffer.new()
 	match op:
@@ -1714,6 +1722,8 @@ static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 			s.put_u8(int(d.get("item", 0)) & 0xFF)
 		InvOp.ERRAND:
 			s.put_u8(int(d.get("n", 0)) & 0xFF)
+		InvOp.DAILY:
+			s.put_u8(int(d.get("task", 0)) & 0xFF)
 		InvOp.SETUP:
 			s.put_u32(int(d.get("cell", CELL_NONE)) & 0xFFFFFFFF)
 			s.put_u8(int(d.get("dir", 0xFF)) & 0xFF)
@@ -1729,7 +1739,7 @@ static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 const INV_ARGS_SIZE: Dictionary = {InvOp.MOVE: 12, InvOp.SPLIT: 12, InvOp.TAKE_ALL: 4,
 		InvOp.PUT_ALL: 4, InvOp.CLOSE: 4, InvOp.MARK: 4, InvOp.CRAFT: 3, InvOp.DROP: 9, InvOp.SELECT: 1,
 		InvOp.UNLOCK: 1, InvOp.TALK: 1, InvOp.NAP: 1, InvOp.VOYAGE: 2, InvOp.SKILLS: 2, InvOp.BAKE: 0,
-		InvOp.RENT: 1, InvOp.SETUP: 6, InvOp.NEURON: 6, InvOp.FISH: 0, InvOp.ERRAND: 1}
+		InvOp.RENT: 1, InvOp.SETUP: 6, InvOp.NEURON: 6, InvOp.FISH: 0, InvOp.ERRAND: 1, InvOp.DAILY: 1}
 
 
 ## {} — неизвестная команда или размер не тот.
@@ -1763,6 +1773,9 @@ static func decode_inv_args(op: int, b: PackedByteArray) -> Dictionary:
 		InvOp.ERRAND:
 			# Поручение города (CityBoard): какое поручение герой читал на доске.
 			return {"n": s.get_u8()}
+		InvOp.DAILY:
+			# Задание дня (DailyTask): какое задание случилось у героя клиента.
+			return {"task": s.get_u8()}
 		InvOp.RENT:
 			# Вещь за рыбки — прокат курорта или лавка Города котиков: какой предмет (рыбки
 			# клиент уже отдал из своего кошелька).
