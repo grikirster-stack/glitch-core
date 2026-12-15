@@ -212,6 +212,8 @@ func _start_english(id: String) -> Mission:
 	World.yard_skip = true
 	runner._reset_world()
 	Tr.set_language(EN, false)
+	# Оповещения сброса мира (стартовый набор открывает рецепты) сказаны ещё по-русски.
+	UI.hud.notes.clear()
 	for i in player.inv.slots.size():
 		player.inv.slots[i] = ItemStack.new()
 	player.invuln = 1.0e9
@@ -222,7 +224,6 @@ func _start_english(id: String) -> Mission:
 
 
 func _chapter_one() -> void:
-	UI.hud.notes.clear()
 	m = _start_english("postcard")
 	m.evaluate()
 	UI.hud._compute_tracker()
