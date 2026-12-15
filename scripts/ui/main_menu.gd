@@ -2322,7 +2322,7 @@ func _on_world_card(i: int) -> void:
 		_worlds_say(tr("Ещё спрашиваю «%s» — секунду…") % tr(String(w["title"])), false)
 		return
 	if not WorldList.can_join(r):
-		var why: String = String(r.get("why", ""))
+		var why: String = tr(String(r.get("why", "")))   # причина пробы — ключ (ServerProbe)
 		if not bool(r.get("online", false)):
 			why = tr("мир спит: сервер выключен или обновляется. Загляни через пять минут")
 		_worlds_say("«%s»: %s." % [tr(String(w["title"])), why], true)

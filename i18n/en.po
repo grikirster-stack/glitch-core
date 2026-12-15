@@ -3134,7 +3134,9 @@ msgstr "The telescope is on a little island in the sky. Climb the vine by the fo
 msgid "Телескоп стоит на площадке у почты. Поднимись и нажми E."
 msgstr "The telescope is on the platform by the post office. Climb up and press E."
 
+#. готовая фраза чата детской игры — коротко, как на кнопке
 #: scripts/campaign/first_flight.gd
+#: scripts/core/chat_rules.gd
 msgid "Тени идут!"
 msgstr "Shadows are coming!"
 
@@ -3463,6 +3465,7 @@ msgid "Новую печку"
 msgstr "A new stove"
 
 #: scripts/campaign/flight_instrument.gd
+#: scripts/ui/chat_panel.gd
 msgid "Отправить"
 msgstr "Send"
 
@@ -4909,7 +4912,9 @@ msgstr "Minty"
 msgid "Мятный"
 msgstr "Mint"
 
+#. готовая фраза чата детской игры — коротко, как на кнопке
 #: scripts/core/avatar.gd
+#: scripts/core/chat_rules.gd
 msgid "Нет"
 msgstr "No"
 
@@ -5295,9 +5300,28 @@ msgstr[1] "trips"
 msgid "Выспрашивает про меня"
 msgstr "Asks things about me"
 
+#. готовая фраза чата детской игры — коротко, как на кнопке
+#: scripts/core/chat_rules.gd
+msgid "Где ты?"
+msgstr "Where are you?"
+
 #: scripts/core/chat_rules.gd
 msgid "Грубит"
 msgstr "Is being rude"
+
+#: scripts/core/chat_rules.gd
+msgid "Грубые слова в чате превращаются в «мяу» и «мур»"
+msgstr "Rude words in chat turn into “meow” and “purr”"
+
+#. готовая фраза чата детской игры — коротко, как на кнопке
+#: scripts/core/chat_rules.gd
+msgid "Да"
+msgstr "Yes"
+
+#. готовая фраза чата детской игры — коротко, как на кнопке
+#: scripts/core/chat_rules.gd
+msgid "Давай строить!"
+msgstr "Let's build!"
 
 #: scripts/core/chat_rules.gd
 msgid "Другое"
@@ -5306,6 +5330,58 @@ msgstr "Something else"
 #: scripts/core/chat_rules.gd
 msgid "Жалоб слишком много. Подожди немного"
 msgstr "That's a lot of reports. Wait a little"
+
+#: scripts/core/chat_rules.gd
+msgid "Здесь говорят только готовыми фразами"
+msgstr "Only ready-made phrases here"
+
+#. готовая фраза чата детской игры — коротко, как на кнопке
+#: scripts/core/chat_rules.gd
+msgid "Иди сюда!"
+msgstr "Come here!"
+
+#. готовая фраза чата детской игры — коротко, как на кнопке
+#: scripts/core/chat_rules.gd
+msgid "Молодец!"
+msgstr "Well done!"
+
+#. готовая фраза чата детской игры — коротко, как на кнопке
+#: scripts/core/chat_rules.gd
+msgid "Мяу!"
+msgstr "Meow!"
+
+#: scripts/core/chat_rules.gd
+msgid "Не пиши в чате телефон, адрес и соцсети — это небезопасно"
+msgstr "Don't write phone numbers, addresses or social media in chat — it's not safe"
+
+#: scripts/core/chat_rules.gd
+msgid "Не так быстро — подожди пару секунд"
+msgstr "Not so fast — wait a couple of seconds"
+
+#. готовая фраза чата детской игры — коротко, как на кнопке
+#: scripts/core/chat_rules.gd
+msgid "Нужна еда"
+msgstr "Need food"
+
+#. готовая фраза чата детской игры — коротко, как на кнопке
+#: scripts/core/chat_rules.gd
+msgid "Пойдём копать!"
+msgstr "Let's go dig!"
+
+#. готовая фраза чата детской игры — коротко, как на кнопке
+#: scripts/core/chat_rules.gd
+msgid "Пока!"
+msgstr "Bye!"
+
+#. готовая фраза чата детской игры — коротко, как на кнопке
+#: scripts/core/chat_rules.gd
+msgid "Помоги!"
+msgstr "Help!"
+
+#. готовая фраза чата детской игры — коротко, как на кнопке
+#: scripts/core/chat_rules.gd
+msgid "Привет!"
+msgstr "Hi!"
 
 #: scripts/core/chat_rules.gd
 msgid "Пугает"
@@ -5319,9 +5395,32 @@ msgstr "Right now your words come out as purring. Ready-made phrases work as usu
 msgid "Слишком много запрещённых слов. Пять минут твои слова будут мурчанием"
 msgstr "Too many words that aren't allowed. For five minutes your words will come out as purring"
 
+#. готовая фраза чата детской игры — коротко, как на кнопке
+#: scripts/core/chat_rules.gd
+msgid "Спасибо!"
+msgstr "Thanks!"
+
 #: scripts/core/chat_rules.gd
 msgid "Спасибо, что сказал. Мы посмотрим"
 msgstr "Thanks for telling us. We'll look into it"
+
+#: scripts/core/chat_rules.gd
+msgid "Чат в этой игре выключен"
+msgstr "Chat is off in this game"
+
+#: scripts/core/chat_rules.gd
+msgid "Это ты уже говорил — подожди немного"
+msgstr "You already said that — wait a little"
+
+#. готовая фраза чата детской игры — коротко, как на кнопке
+#: scripts/core/chat_rules.gd
+msgid "Я нашёл руду!"
+msgstr "I found ore!"
+
+#. готовая фраза чата детской игры — коротко, как на кнопке
+#: scripts/core/chat_rules.gd
+msgid "Я тут!"
+msgstr "I'm here!"
 
 #: scripts/core/chat_rules.gd
 msgid "только готовые фразы"
@@ -10893,6 +10992,30 @@ msgstr "Welcome back! You were away for %s."
 msgid "Тебя не было больше %d дней — твоё хозяйство стало общим: его могли разобрать другие котики."
 msgstr "You were away for more than %d days, so your farm became shared: other cats may have taken it apart."
 
+#: scripts/net/net_chat.gd
+msgid "В этой игре говорят готовыми фразами"
+msgstr "This game uses ready-made phrases"
+
+#: scripts/net/net_chat.gd
+msgid "Свой текст выключен в настройках игры"
+msgstr "Your own text is off in the game settings"
+
+#: scripts/net/net_chat.gd
+msgid "Чат выключен в настройках игры"
+msgstr "Chat is off in the game settings"
+
+#: scripts/net/net_chat.gd
+msgid "Чат есть только в игре по сети"
+msgstr "Chat is only in online games"
+
+#: scripts/net/net_chat.gd
+msgid "Чат с друзьями: клавиша T или Enter"
+msgstr "Chat with friends: T or Enter key"
+
+#: scripts/net/net_chat.gd
+msgid "Чат с друзьями: кнопка «чат»"
+msgstr "Chat with friends: the “chat” button"
+
 #: scripts/net/net_coop.gd
 msgid "Все котики выбились из сил."
 msgstr "All the kitties are worn out."
@@ -10968,6 +11091,50 @@ msgstr "shared in {n} {days}"
 #: scripts/net/net_players.gd
 msgid "Связь с хостом прерывается…"
 msgstr "The connection to the host is breaking up…"
+
+#: scripts/net/server_probe.gd
+msgid "DNS не ответил"
+msgstr "DNS didn't answer"
+
+#: scripts/net/server_probe.gd
+msgid "версии разные: у мира %s, у тебя %s"
+msgstr "versions differ: the world has %s, you have %s"
+
+#: scripts/net/server_probe.gd
+msgid "имя не найдено (DNS)"
+msgstr "name not found (DNS)"
+
+#: scripts/net/server_probe.gd
+msgid "мир ещё обновляется — загляни через пять минут"
+msgstr "the world is still updating — come back in five minutes"
+
+#: scripts/net/server_probe.gd
+msgid "мир обновился — обнови игру"
+msgstr "the world has updated — update the game"
+
+#: scripts/net/server_probe.gd
+msgid "не отвечает"
+msgstr "not responding"
+
+#: scripts/net/server_probe.gd
+msgid "не удалось открыть соединение"
+msgstr "couldn't open a connection"
+
+#: scripts/net/server_probe.gd
+msgid "неверный адрес"
+msgstr "wrong address"
+
+#: scripts/net/server_probe.gd
+msgid "ответил непонятно — нужна другая версия игры"
+msgstr "answered strangely — another version of the game is needed"
+
+#: scripts/net/server_probe.gd
+msgid "у мира версия %s, у тебя %s — мир ещё обновляется, загляни через пять минут"
+msgstr "the world has version %s, you have %s — the world is still updating, come back in five minutes"
+
+#: scripts/net/server_probe.gd
+msgid "у мира версия %s, у тебя %s — обнови игру"
+msgstr "the world has version %s, you have %s — update the game"
 
 #: scripts/net/world_list.gd
 msgid "Горы: заводные котики, салют и шарманка"
@@ -11082,6 +11249,18 @@ msgid "Цвет: %s"
 msgstr "Color: %s"
 
 #: scripts/ui/chat_panel.gd
+msgid ". Выбери фразу:"
+msgstr ". Pick a phrase:"
+
+#: scripts/ui/chat_panel.gd
+msgid "Enter — отправить   Esc — закрыть"
+msgstr "Enter — send   Esc — close"
+
+#: scripts/ui/chat_panel.gd
+msgid "Esc — закрыть"
+msgstr "Esc — close"
+
+#: scripts/ui/chat_panel.gd
 msgid "Больше не слушаем: %s"
 msgstr "Muted: %s"
 
@@ -11098,8 +11277,28 @@ msgid "Не жаловаться"
 msgstr "Don't report"
 
 #: scripts/ui/chat_panel.gd
+msgid "Не слушаешь:"
+msgstr "Muted:"
+
+#: scripts/ui/chat_panel.gd
+msgid "Снова слушаем: %s"
+msgstr "Unmuted: %s"
+
+#: scripts/ui/chat_panel.gd
+msgid "Чат"
+msgstr "Chat"
+
+#: scripts/ui/chat_panel.gd
 msgid "жалоба"
 msgstr "report"
+
+#: scripts/ui/chat_panel.gd
+msgid "не слушать"
+msgstr "mute"
+
+#: scripts/ui/chat_panel.gd
+msgid "слушать"
+msgstr "unmute"
 
 #: scripts/ui/clockwork_panel.gd
 msgid "«%s» теперь и в твоих картах — под номером %d."
