@@ -466,3 +466,19 @@ func stand_beside(cell: Vector2i) -> bool:
 		player.vel = Vector2.ZERO
 		return true
 	return false
+
+
+# ------------------------------------------------------------------ ПЕРЕВОД
+
+## Есть ли в тексте кириллица: проверки перевода «русских надписей нет».
+func has_cyrillic(text: String) -> bool:
+	for i in text.length():
+		var code: int = text.unicode_at(i)
+		if code >= 0x0400 and code <= 0x04FF:
+			return true
+	return false
+
+
+## Во сколько строк встанет текст в колонку ширины width.
+func text_lines(font: Font, text: String, width: float, size: int) -> int:
+	return maxi(1, int(round(font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width, size).y / font.get_height(size))))

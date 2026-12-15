@@ -1,6 +1,11 @@
 extends Node
 ## База данных тайлов, предметов, рецептов + процедурная генерация всей графики.
 ## Внешних ассетов нет: все текстуры рисуются кодом при запуске.
+##
+## Названия предметов и блоков в таблицах — русские, это ключи: item_name() и tile_name()
+## отдают их как есть. Игроку название переводит тот, кто его показывает:
+## Tr.s(DB.item_name(id)) (ADR-013). В каталог перевода названия идут сами — по пометке ниже.
+# i18n: таблицы _item:0 _add_item_def:1
 
 const TILE_SIZE: int = 16
 const ATLAS_COLS: int = 32  # ADR-003 V1: ~1080 клеток вариантов (биом × фактура × маска)
@@ -39,6 +44,7 @@ func _ready() -> void:
 ## light — сила свечения; dig — роет ли его копатель (ADR-001 § 4.4): природная
 ## порода не твёрже Balance.BURROWER_DIG_MAX_HARD — да, всё построенное — нет.
 func _build_tile_defs() -> void:
+	# i18n: таблица
 	tile_defs = {
 		IDs.T.AIR: {"solid": false, "hard": 0.0, "drop": 0, "light": 0.0, "name": "Воздух"},
 		IDs.T.STONE: {"solid": true, "hard": 1.4, "drop": IDs.I.STONE, "light": 0.0, "name": "Камень", "dig": true},
@@ -144,9 +150,11 @@ const CUSTOM_PATTERNS: Array = ["plain", "bricks", "stone", "planks", "crystal",
 var custom_style: Array = []
 
 
+## Имя-заглушка «Свой блок N» игроку не показывают: блок скрыт, пока файл мира не даст ему
+## своё имя, — поэтому в перевод оно не идёт.
 func _custom_tile_default(k: int) -> Dictionary:
 	return {"solid": true, "hard": 1.0, "drop": IDs.I.CUSTOM_0 + k, "light": 0.0,
-			"name": "Свой блок %d" % (k + 1), "dig": false, "custom": k}
+			"name": "Свой блок %d" % (k + 1), "dig": false, "custom": k}   # i18n: нет
 
 
 func _custom_style_default() -> Dictionary:
@@ -187,7 +195,7 @@ func _reset_customs() -> void:
 		custom_style.append(_custom_style_default())
 		tile_defs[IDs.T.CUSTOM_0 + k] = _custom_tile_default(k)
 		if item_defs.has(IDs.I.CUSTOM_0 + k):
-			item_defs[IDs.I.CUSTOM_0 + k]["name"] = "Свой блок %d" % (k + 1)
+			item_defs[IDs.I.CUSTOM_0 + k]["name"] = "Свой блок %d" % (k + 1)   # i18n: нет
 			item_defs[IDs.I.CUSTOM_0 + k]["legacy"] = true
 	recipes = recipes.filter(func(r: Dictionary) -> bool: return not bool(r.get("pack", false)))
 
@@ -297,6 +305,7 @@ func tile_name(id: int) -> String:
 
 
 ## Имя природного тайла в мире биома (котолёт): поверхность одна, а выглядит по-разному.
+# i18n: таблица
 const BIOME_TILE_NAMES: Dictionary = {
 	IDs.T.GRASS: {"snow": "Снег", "mushroom": "Мицелий"},
 	IDs.T.DIRT: {"snow": "Мёрзлая глина"},
@@ -526,6 +535,7 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.CLAY, "Глина", PAL["s_hi"], "clay", 99, "tile:%d" % IDs.T.DIRT)
 	# Свои блоки мира сервера: скрыты (legacy), пока файл мира их не опишет.
 	for k in CUSTOM_SLOTS:
+		# i18n: нет
 		_add_item_def(IDs.I.CUSTOM_0 + k, "Свой блок %d" % (k + 1), Color("#9A92A6"), "block", 99,
 				"tile:%d" % (IDs.T.CUSTOM_0 + k), 0, true)
 	# Фейерверк: F или ПКМ — на элитрах рывок вверх, без них — салют (не ставится).

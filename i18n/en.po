@@ -8,8 +8,60 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #: scripts/autoload/db.gd
+msgid "Анализатор"
+msgstr "Analyzer"
+
+#: scripts/autoload/db.gd
+msgid "Антенна релея"
+msgstr "Relay antenna"
+
+#: scripts/autoload/db.gd
 msgid "Белый лепесток"
 msgstr "White petal"
+
+#: scripts/autoload/db.gd
+msgid "Бревно"
+msgstr "Log"
+
+#: scripts/autoload/db.gd
+msgid "Брёвна"
+msgstr "Logs"
+
+#: scripts/autoload/db.gd
+msgid "Буровая станция"
+msgstr "Drill station"
+
+#: scripts/autoload/db.gd
+msgid "Ведро"
+msgstr "Bucket"
+
+#: scripts/autoload/db.gd
+msgid "Ведро воды"
+msgstr "Water bucket"
+
+#: scripts/autoload/db.gd
+msgid "Ведро с рыбкой"
+msgstr "Fish bucket"
+
+#: scripts/autoload/db.gd
+msgid "Верстак"
+msgstr "Workbench"
+
+#: scripts/autoload/db.gd
+msgid "Вишня"
+msgstr "Cherry"
+
+#: scripts/autoload/db.gd
+msgid "Вишнёвый пирог"
+msgstr "Cherry pie"
+
+#: scripts/autoload/db.gd
+msgid "Вода"
+msgstr "Water"
+
+#: scripts/autoload/db.gd
+msgid "Воздух"
+msgstr "Air"
 
 #: scripts/autoload/db.gd
 msgid "Ворота"
@@ -17,11 +69,60 @@ msgstr "Goal"
 
 #: scripts/autoload/db.gd
 msgid "Гирлянда"
-msgstr "String Light"
+msgstr "String light"
+
+#: scripts/autoload/db.gd
+#: scripts/core/avatar.gd
+msgid "Глина"
+msgstr "Clay"
+
+#: scripts/autoload/db.gd
+msgid "Глубинный бур"
+msgstr "Deep drill"
 
 #: scripts/autoload/db.gd
 msgid "Голубой лепесток"
 msgstr "Sky blue petal"
+
+#: scripts/autoload/db.gd
+msgid "Гондола"
+msgstr "Gondola"
+
+#: scripts/autoload/db.gd
+msgid "Горелка"
+msgstr "Burner"
+
+#: scripts/autoload/db.gd
+msgid "Гриб"
+msgstr "Mushroom"
+
+#: scripts/autoload/db.gd
+msgid "Датчик"
+msgstr "Sensor"
+
+#: scripts/autoload/db.gd
+msgid "Дверь"
+msgstr "Door"
+
+#: scripts/autoload/db.gd
+msgid "Дверь (открыта)"
+msgstr "Door (open)"
+
+#: scripts/autoload/db.gd
+msgid "Дверь на луче"
+msgstr "Beam door"
+
+#: scripts/autoload/db.gd
+msgid "Дверь на луче (открыта)"
+msgstr "Beam door (open)"
+
+#: scripts/autoload/db.gd
+msgid "Дождевая бочка"
+msgstr "Rain barrel"
+
+#: scripts/autoload/db.gd
+msgid "Доска склада"
+msgstr "Storage board"
 
 #: scripts/autoload/db.gd
 msgid "Доски"
@@ -29,55 +130,363 @@ msgstr "Planks"
 
 #: scripts/autoload/db.gd
 msgid "Дощатая стенка"
-msgstr "Plank Wall"
+msgstr "Plank wall"
 
 #: scripts/autoload/db.gd
 msgid "Дупло"
 msgstr "Hollow"
 
 #: scripts/autoload/db.gd
+msgid "Железная кирка"
+msgstr "Iron pickaxe"
+
+#: scripts/autoload/db.gd
+msgid "Железная пластина"
+msgstr "Iron plate"
+
+#: scripts/autoload/db.gd
+msgid "Железная руда"
+msgstr "Iron ore"
+
+#: scripts/autoload/db.gd
+msgid "Железный блок"
+msgstr "Iron block"
+
+#: scripts/autoload/db.gd
+msgid "Железный слиток"
+msgstr "Iron ingot"
+
+#: scripts/autoload/db.gd
 msgid "Жёлтый лепесток"
 msgstr "Yellow petal"
+
+#: scripts/autoload/db.gd
+msgid "Задержка"
+msgstr "Delay"
+
+#: scripts/autoload/db.gd
+msgid "Заслонка"
+msgstr "Shutter"
+
+#: scripts/autoload/db.gd
+msgid "Защёлка"
+msgstr "Latch"
+
+#: scripts/autoload/db.gd
+msgid "Звёздочка ниндзя"
+msgstr "Ninja star"
 
 #: scripts/autoload/db.gd
 msgid "Зелёный лепесток"
 msgstr "Green petal"
 
 #: scripts/autoload/db.gd
+msgid "Зеркало"
+msgstr "Mirror"
+
+#: scripts/autoload/db.gd
+msgid "Каменный зуб"
+msgstr "Stone tooth"
+
+#: scripts/autoload/db.gd
+msgid "Камень"
+msgstr "Stone"
+
+#: scripts/autoload/db.gd
+msgid "Кнопка"
+msgstr "Button"
+
+#: scripts/autoload/db.gd
+msgid "Кокос"
+msgstr "Coconut"
+
+#: scripts/autoload/db.gd
+msgid "Коллектор"
+msgstr "Collector"
+
+#: scripts/autoload/db.gd
+msgid "Колосок"
+msgstr "Wheat"
+
+#: scripts/autoload/db.gd
+msgid "Конвейер"
+msgstr "Conveyor"
+
+#: scripts/autoload/db.gd
+msgid "Копилка"
+msgstr "Fish bank"
+
+#: scripts/autoload/db.gd
 msgid "Кора"
 msgstr "Bark"
+
+#: scripts/autoload/db.gd
+msgid "Коренная порода"
+msgstr "Bedrock"
+
+#: scripts/autoload/db.gd
+msgid "Корзина"
+msgstr "Basket"
+
+#: scripts/autoload/db.gd
+msgid "Кормушка"
+msgstr "Feeder"
 
 #: scripts/autoload/db.gd
 msgid "Котёл"
 msgstr "Cauldron"
 
 #: scripts/autoload/db.gd
+msgid "Кочка мицелия"
+msgstr "Mycelium mound"
+
+#: scripts/autoload/db.gd
 msgid "Красный лепесток"
 msgstr "Red petal"
+
+#: scripts/autoload/db.gd
+msgid "Кристалл глитча"
+msgstr "Glitch crystal"
+
+#: scripts/autoload/db.gd
+msgid "Кристальная кирка"
+msgstr "Crystal pickaxe"
+
+#: scripts/autoload/db.gd
+msgid "Кристальный блок"
+msgstr "Crystal block"
+
+#: scripts/autoload/db.gd
+msgid "Кристальный бур"
+msgstr "Crystal drill"
+
+#: scripts/autoload/db.gd
+msgid "Лава"
+msgstr "Lava"
+
+#: scripts/autoload/db.gd
+msgid "Лежанка"
+msgstr "Cat bed"
+
+#: scripts/autoload/db.gd
+msgid "Линза"
+msgstr "Lens"
 
 #: scripts/autoload/db.gd
 msgid "Листва"
 msgstr "Leaves"
 
 #: scripts/autoload/db.gd
+msgid "Лишайник"
+msgstr "Lichen"
+
+#: scripts/autoload/db.gd
+msgid "Лишайниковая кочка"
+msgstr "Lichen mound"
+
+#: scripts/autoload/db.gd
+msgid "Лыжи"
+msgstr "Skis"
+
+#: scripts/autoload/db.gd
+msgid "Лёд"
+msgstr "Ice"
+
+#: scripts/autoload/db.gd
+msgid "Маяк"
+msgstr "Lighthouse"
+
+#: scripts/autoload/db.gd
+msgid "Медная кирка"
+msgstr "Copper pickaxe"
+
+#: scripts/autoload/db.gd
+msgid "Медная пластина"
+msgstr "Copper plate"
+
+#: scripts/autoload/db.gd
+msgid "Медная руда"
+msgstr "Copper ore"
+
+#: scripts/autoload/db.gd
+msgid "Медный блок"
+msgstr "Copper block"
+
+#: scripts/autoload/db.gd
+msgid "Медный слиток"
+msgstr "Copper ingot"
+
+#: scripts/autoload/db.gd
+msgid "Мешок"
+msgstr "Bag"
+
+#: scripts/autoload/db.gd
+msgid "Мигалка"
+msgstr "Blinker"
+
+#: scripts/autoload/db.gd
+msgid "Микросхема"
+msgstr "Circuit"
+
+#: scripts/autoload/db.gd
+msgid "Мицелий"
+msgstr "Mycelium"
+
+#: scripts/autoload/db.gd
+msgid "Мука"
+msgstr "Flour"
+
+#: scripts/autoload/db.gd
 msgid "Мышиное зелье"
 msgstr "Mouse potion"
+
+#: scripts/autoload/db.gd
+msgid "Мяу-пианино"
+msgstr "Meow piano"
 
 #: scripts/autoload/db.gd
 msgid "Мячик"
 msgstr "Ball"
 
 #: scripts/autoload/db.gd
+msgid "Мёрзлая глина"
+msgstr "Frozen clay"
+
+#: scripts/autoload/db.gd
+msgid "Нажимная плитка"
+msgstr "Pressure plate"
+
+#: scripts/autoload/db.gd
+msgid "Накопитель"
+msgstr "Battery"
+
+#: scripts/autoload/db.gd
+msgid "Нейрон"
+msgstr "Neuron"
+
+#: scripts/autoload/db.gd
+msgid "Нора червя"
+msgstr "Worm burrow"
+
+#: scripts/autoload/db.gd
+msgid "Обшивка"
+msgstr "Back wall"
+
+#: scripts/autoload/db.gd
+msgid "Огонёк"
+msgstr "Ember"
+
+#: scripts/autoload/db.gd
+msgid "Опора канатки"
+msgstr "Cable pylon"
+
+#: scripts/autoload/db.gd
+msgid "Панель"
+msgstr "Panel"
+
+#: scripts/autoload/db.gd
+msgid "Пенёк лесоруба"
+msgstr "Lumberjack's stump"
+
+#: scripts/autoload/db.gd
 msgid "Перо ночной птицы"
 msgstr "Night bird feather"
+
+#: scripts/autoload/db.gd
+msgid "Песок"
+msgstr "Sand"
+
+#: scripts/autoload/db.gd
+msgid "Песчаник"
+msgstr "Sandstone"
+
+#: scripts/autoload/db.gd
+msgid "Печка"
+msgstr "Oven"
+
+#: scripts/autoload/db.gd
+msgid "Плавильня"
+msgstr "Smelter"
+
+#: scripts/autoload/db.gd
+msgid "Плита мастерской"
+msgstr "Workshop floor"
+
+#: scripts/autoload/db.gd
+msgid "Пост сторожа"
+msgstr "Guard post"
+
+#: scripts/autoload/db.gd
+msgid "Почтовая площадка"
+msgstr "Mail pad"
+
+#: scripts/autoload/db.gd
+msgid "Пресс"
+msgstr "Press"
+
+#: scripts/autoload/db.gd
+msgid "Призма"
+msgstr "Prism"
+
+#: scripts/autoload/db.gd
+msgid "Прилавок"
+msgstr "Stall"
+
+#: scripts/autoload/db.gd
+msgid "Прожектор"
+msgstr "Floodlight"
+
+#: scripts/autoload/db.gd
+msgid "Прокат"
+msgstr "Rental stand"
+
+#: scripts/autoload/db.gd
+msgid "Прокатные лыжи"
+msgstr "Rental skis"
+
+#: scripts/autoload/db.gd
+msgid "Прокатные санки"
+msgstr "Rental sled"
+
+#: scripts/autoload/db.gd
+msgid "Прокатный сноуборд"
+msgstr "Rental snowboard"
+
+#: scripts/autoload/db.gd
+msgid "Пульт"
+msgstr "Console"
 
 #: scripts/autoload/db.gd
 msgid "Пурпурный лепесток"
 msgstr "Purple petal"
 
 #: scripts/autoload/db.gd
+msgid "Радужное ядро"
+msgstr "Rainbow Core"
+
+#: scripts/autoload/db.gd
 msgid "Радужный лепесток"
 msgstr "Rainbow petal"
+
+#: scripts/autoload/db.gd
+msgid "Раздатчик"
+msgstr "Dispenser"
+
+#: scripts/autoload/db.gd
+msgid "Резиновый блок"
+msgstr "Rubber block"
+
+#: scripts/autoload/db.gd
+msgid "Решётка"
+msgstr "Grate"
+
+#: scripts/autoload/db.gd
+msgid "Решётка вентиляции"
+msgstr "Vent grate"
+
+#: scripts/autoload/db.gd
+msgid "Росток пальмы"
+msgstr "Palm sprout"
 
 #: scripts/autoload/db.gd
 #: scripts/world/farm_board.gd
@@ -85,16 +494,250 @@ msgid "Росток света"
 msgstr "Light sprout"
 
 #: scripts/autoload/db.gd
+msgid "Рука"
+msgstr "Hand"
+
+#: scripts/autoload/db.gd
+msgid "Рычаг"
+msgstr "Lever"
+
+#: scripts/autoload/db.gd
+msgid "Салютница"
+msgstr "Firework launcher"
+
+#: scripts/autoload/db.gd
+msgid "Санки"
+msgstr "Sled"
+
+#: scripts/autoload/db.gd
+msgid "Семечко каучука"
+msgstr "Rubber seed"
+
+#: scripts/autoload/db.gd
+msgid "Семечко куста"
+msgstr "Bush seed"
+
+#: scripts/autoload/db.gd
+msgid "Семечко сакуры"
+msgstr "Sakura seed"
+
+#: scripts/autoload/db.gd
+msgid "Семечко яблони"
+msgstr "Apple seed"
+
+#: scripts/autoload/db.gd
+msgid "Сера"
+msgstr "Sulfur"
+
+#: scripts/autoload/db.gd
+msgid "Серная жила"
+msgstr "Sulfur vein"
+
+#: scripts/autoload/db.gd
 msgid "Синий лепесток"
 msgstr "Blue petal"
+
+#: scripts/autoload/db.gd
+msgid "Сирена"
+msgstr "Siren"
+
+#: scripts/autoload/db.gd
+msgid "Смеситель"
+msgstr "Mixer"
+
+#: scripts/autoload/db.gd
+#: scripts/world/biomes.gd
+msgid "Снег"
+msgstr "Snow"
+
+#: scripts/autoload/db.gd
+msgid "Снежная горка"
+msgstr "Snow ramp"
+
+#: scripts/autoload/db.gd
+msgid "Снежный блок"
+msgstr "Snow block"
+
+#: scripts/autoload/db.gd
+msgid "Снежный полублок"
+msgstr "Snow slab"
+
+#: scripts/autoload/db.gd
+msgid "Сноуборд"
+msgstr "Snowboard"
+
+#: scripts/autoload/db.gd
+msgid "Сок каучука"
+msgstr "Rubber sap"
+
+#: scripts/autoload/db.gd
+msgid "Солнечная панель"
+msgstr "Solar panel"
+
+#: scripts/autoload/db.gd
+msgid "Спора"
+msgstr "Spore"
+
+#: scripts/autoload/db.gd
+msgid "Споровая грядка"
+msgstr "Spore bed"
+
+#: scripts/autoload/db.gd
+msgid "Споровое волокно"
+msgstr "Spore fiber"
+
+#: scripts/autoload/db.gd
+msgid "Стальная пластина"
+msgstr "Steel plate"
+
+#: scripts/autoload/db.gd
+msgid "Стальная стена"
+msgstr "Steel wall"
+
+#: scripts/autoload/db.gd
+msgid "Стебель свечника"
+msgstr "Candleshroom stem"
+
+#: scripts/autoload/db.gd
+msgid "Стекло"
+msgstr "Glass"
+
+#: scripts/autoload/db.gd
+msgid "Стена мастерской"
+msgstr "Workshop wall"
+
+#: scripts/autoload/db.gd
+msgid "Сугроб"
+msgstr "Snowdrift"
+
+#: scripts/autoload/db.gd
+msgid "Сундук"
+msgstr "Chest"
+
+#: scripts/autoload/db.gd
+msgid "Счётчик"
+msgstr "Counter"
+
+#: scripts/autoload/db.gd
+msgid "Табло курорта"
+msgstr "Resort scoreboard"
+
+#: scripts/autoload/db.gd
+msgid "Тележка"
+msgstr "Cart"
+
+#: scripts/autoload/db.gd
+msgid "Терминал"
+msgstr "Terminal"
+
+#: scripts/autoload/db.gd
+msgid "Трос"
+msgstr "Cable"
+
+#: scripts/autoload/db.gd
+msgid "Турель-разрядник"
+msgstr "Zapper turret"
+
+#: scripts/autoload/db.gd
+msgid "Уголь"
+msgstr "Coal"
+
+#: scripts/autoload/db.gd
+msgid "Угольная ТЭЦ"
+msgstr "Coal generator"
+
+#: scripts/autoload/db.gd
+msgid "Удочка"
+msgstr "Fishing rod"
+
+#: scripts/autoload/db.gd
+msgid "Фейерверк"
+msgstr "Firework"
 
 #: scripts/autoload/db.gd
 msgid "Фонарик-цветок"
 msgstr "Flower lamp"
 
 #: scripts/autoload/db.gd
+#: scripts/core/avatar.gd
+msgid "Фонарь"
+msgstr "Lamp"
+
+#: scripts/autoload/db.gd
+msgid "Хлам"
+msgstr "Scrap"
+
+#: scripts/autoload/db.gd
+msgid "Цветная лампа"
+msgstr "Colored lamp"
+
+#: scripts/autoload/db.gd
+msgid "Цветное стекло"
+msgstr "Colored glass"
+
+#: scripts/autoload/db.gd
+msgid "Цветок"
+msgstr "Flower"
+
+#: scripts/autoload/db.gd
 msgid "Черепица"
-msgstr "Roof Tiles"
+msgstr "Roof tiles"
+
+#: scripts/autoload/db.gd
+msgid "Чешуйка червя"
+msgstr "Worm scale"
+
+#: scripts/autoload/db.gd
+msgid "Шейпер"
+msgstr "Shaper"
+
+#: scripts/autoload/db.gd
+msgid "Шишка"
+msgstr "Pine cone"
+
+#: scripts/autoload/db.gd
+msgid "Шкатулка"
+msgstr "Little box"
+
+#: scripts/autoload/db.gd
+msgid "Шлюз"
+msgstr "Airlock"
+
+#: scripts/autoload/db.gd
+msgid "Шлюз (открыт)"
+msgstr "Airlock (open)"
+
+#: scripts/autoload/db.gd
+msgid "Шляпка гриба"
+msgstr "Mushroom cap"
+
+#: scripts/autoload/db.gd
+msgid "Шляпка свечника"
+msgstr "Candleshroom cap"
+
+#: scripts/autoload/db.gd
+msgid "Элитры"
+msgstr "Elytra"
+
+#: scripts/autoload/db.gd
+msgid "Энергоячейка"
+msgstr "Power cell"
+
+#: scripts/autoload/db.gd
+msgid "Яблоко"
+msgstr "Apple"
+
+#: scripts/autoload/db.gd
+msgid "Яйцо"
+msgstr "Egg"
+
+#: scripts/autoload/db.gd
+msgid "Ящик заказа"
+msgstr "Order box"
+
+#: scripts/autoload/db.gd
+msgid "Ящик запроса"
+msgstr "Request box"
 
 #: scripts/autoload/game.gd
 msgid "{kitten} дома! Котят спасено: {n}."
@@ -433,6 +1076,7 @@ msgid "коричневый"
 msgstr "brown"
 
 #: scripts/core/atelier.gd
+#: scripts/ui/clockwork_panel.gd
 msgid "котик"
 msgstr "kitty"
 
@@ -545,10 +1189,6 @@ msgstr "Burgundy"
 #: scripts/core/avatar.gd
 msgid "Высокий"
 msgstr "Tall"
-
-#: scripts/core/avatar.gd
-msgid "Глина"
-msgstr "Clay"
 
 #: scripts/core/avatar.gd
 msgid "Глитч"
@@ -732,10 +1372,6 @@ msgstr "Long"
 #: scripts/core/avatar.gd
 msgid "Фиолетовый"
 msgstr "Purple"
-
-#: scripts/core/avatar.gd
-msgid "Фонарь"
-msgstr "Lamp"
 
 #: scripts/core/avatar.gd
 msgid "Шарфик"
@@ -2569,6 +3205,30 @@ msgid "Это сундук соседа: забрать его нельзя."
 msgstr "This is the neighbor's chest: you cannot pick it up."
 
 #: scripts/machines/clockwork_console.gd
+msgid "{word}: {why} (команда {i} — «{cmd}»)"
+msgstr "{word}: {why} (command {i} — “{cmd}”)"
+
+#: scripts/machines/clockwork_console.gd
+msgid "«Иначе» ставят внутри «если» — и только один раз."
+msgstr "“Else” goes inside “if” — and only once."
+
+#: scripts/machines/clockwork_console.gd
+msgid "«Конец» встаёт сам — вместе со своим блоком."
+msgstr "“End” comes by itself — together with its block."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Блок в блоке — можно, третий внутрь — нельзя."
+msgstr "A block inside a block is fine, a third one inside is not."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Блоку нужны две клетки: ему и его «конец». На ленте места нет."
+msgstr "A block needs two squares: itself and its “end”. The tape has no room."
+
+#: scripts/machines/clockwork_console.gd
+msgid "В этой ячейке рюкзака пусто."
+msgstr "This backpack slot is empty."
+
+#: scripts/machines/clockwork_console.gd
 msgid "Вверх — на ступеньку высотой в один блок."
 msgstr "Up — onto a step one block high."
 
@@ -2601,8 +3261,40 @@ msgid "Копай — блок перед котиком уходит в сун�
 msgstr "Dig — the block in front goes into the console's chest."
 
 #: scripts/machines/clockwork_console.gd
+msgid "Котик берёт то, что лежит в сундуке первым."
+msgstr "The kitty takes whatever comes first in the chest."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Котик берёт только: %s."
+msgstr "The kitty takes only: %s."
+
+#: scripts/machines/clockwork_console.gd
 msgid "Кругом — котик поворачивается в другую сторону."
 msgstr "Turn — the kitty turns to face the other way."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Лента полна: на ней 16 команд."
+msgstr "The tape is full: it holds 16 commands."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Лента пуста: сначала собери команды."
+msgstr "The tape is empty: add some commands first."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Не понимаю: лишний «конец». Этот «конец» ничего не закрывает: убери его."
+msgstr "Don't understand: extra “end”. This “end” closes nothing: remove it."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Не понимаю: много блоков. Блок в блоке — можно, третий внутрь — нельзя."
+msgstr "Don't understand: too many blocks. A block inside a block is fine, a third one inside is not."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Не понимаю: нет «если». «Иначе» ставят внутри «если» — и только один раз."
+msgstr "Don't understand: no “if”. “Else” goes inside “if” — and only once."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Не понимаю: нет «конец». У блока нет «конец»: поставь его после команд блока."
+msgstr "Don't understand: no “end”. The block has no “end”: put it after the block's commands."
 
 #: scripts/machines/clockwork_console.gd
 msgid "Повтори — команды до «конец» идут несколько раз."
@@ -2621,16 +3313,60 @@ msgid "Положи — груз в сундук или постройку пе�
 msgstr "Put — the load into the chest or machine in front."
 
 #: scripts/machines/clockwork_console.gd
+msgid "Поправь ленту."
+msgstr "Fix the tape."
+
+#: scripts/machines/clockwork_console.gd
 msgid "Поставь — блок из сундука у пульта встаёт перед котиком."
 msgstr "Place — a block from the console's chest goes in front."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Пульт: %s · [E] — лента"
+msgstr "Console: %s · [E] — tape"
+
+#: scripts/machines/clockwork_console.gd
+msgid "Пульт: %s · [E] — лента и пуск"
+msgstr "Console: %s · [E] — tape and run"
+
+#: scripts/machines/clockwork_console.gd
+msgid "Пульт: готово · [E] — лента"
+msgstr "Console: done · [E] — tape"
+
+#: scripts/machines/clockwork_console.gd
+msgid "Пульт: лента пуста · [E] — собрать"
+msgstr "Console: the tape is empty · [E] — build it"
+
+#: scripts/machines/clockwork_console.gd
+msgid "Пульт: не могу — %s · [E] — лента"
+msgstr "Console: can't — %s · [E] — tape"
+
+#: scripts/machines/clockwork_console.gd
+msgid "Пульт: не понимаю ленту · [E] — поправить"
+msgstr "Console: don't understand the tape · [E] — fix it"
+
+#: scripts/machines/clockwork_console.gd
+msgid "Такой команды котик не знает."
+msgstr "The kitty doesn't know that command."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Такую вещь котику не показать."
+msgstr "You can't show the kitty that item."
+
+#: scripts/machines/clockwork_console.gd
+msgid "У блока нет «конец»: поставь его после команд блока."
+msgstr "The block has no “end”: put it after the block's commands."
 
 #: scripts/machines/clockwork_console.gd
 msgid "Шаг — на клетку вперёд. Стена или обрыв — котик встанет."
 msgstr "Step — one square forward. A wall or a cliff stops the kitty."
 
 #: scripts/machines/clockwork_console.gd
+msgid "Этот «конец» ничего не закрывает: убери его."
+msgstr "This “end” closes nothing: remove it."
+
+#: scripts/machines/clockwork_console.gd
 msgid "блок не копается"
-msgstr "this block can't be dug"
+msgstr "this can't be dug"
 
 #: scripts/machines/clockwork_console.gd
 msgid "вверх"
@@ -2657,8 +3393,12 @@ msgid "глубоко"
 msgstr "too deep"
 
 #: scripts/machines/clockwork_console.gd
+msgid "готово: лента пройдена до конца"
+msgstr "done: the tape ran to the end"
+
+#: scripts/machines/clockwork_console.gd
 msgid "далеко от пульта"
-msgstr "too far from the console"
+msgstr "too far from console"
 
 #: scripts/machines/clockwork_console.gd
 msgid "если"
@@ -2669,12 +3409,20 @@ msgid "жди"
 msgstr "wait"
 
 #: scripts/machines/clockwork_console.gd
+msgid "идёт: команда {i} из {n}"
+msgstr "running: command {i} of {n}"
+
+#: scripts/machines/clockwork_console.gd
 msgid "иначе"
 msgstr "else"
 
 #: scripts/machines/clockwork_console.gd
 msgid "клетка занята"
-msgstr "the spot is taken"
+msgstr "spot is taken"
+
+#: scripts/machines/clockwork_console.gd
+msgid "команд на ленте — %d"
+msgstr "commands — %d"
 
 #: scripts/machines/clockwork_console.gd
 msgid "конец"
@@ -2693,12 +3441,24 @@ msgid "лапы пусты"
 msgstr "paws are empty"
 
 #: scripts/machines/clockwork_console.gd
+msgid "лента пуста"
+msgstr "the tape is empty"
+
+#: scripts/machines/clockwork_console.gd
 msgid "лишний «конец»"
-msgstr "an extra “end”"
+msgstr "extra “end”"
 
 #: scripts/machines/clockwork_console.gd
 msgid "много блоков"
 msgstr "too many blocks"
+
+#: scripts/machines/clockwork_console.gd
+msgid "не могу"
+msgstr "can't"
+
+#: scripts/machines/clockwork_console.gd
+msgid "не понимаю"
+msgstr "don't understand"
 
 #: scripts/machines/clockwork_console.gd
 msgid "некуда положить"
@@ -2766,11 +3526,11 @@ msgstr "wall"
 
 #: scripts/machines/clockwork_console.gd
 msgid "сундук полон"
-msgstr "the chest is full"
+msgstr "chest is full"
 
 #: scripts/machines/clockwork_console.gd
 msgid "сундук пуст"
-msgstr "the chest is empty"
+msgstr "chest is empty"
 
 #: scripts/machines/dispenser.gd
 msgid "Сундук рядом заперт: хозяина нет в мире"
@@ -3081,11 +3841,11 @@ msgstr "Those words came out as purring: that's not how we talk in this game"
 
 #: scripts/net/inv_ops.gd
 msgid "Брошено: {item} ×{n}. Отойди и вернись — возьмёшь."
-msgstr "Dropped: {item} ×{n}. Walk away and come back to take it."
+msgstr "Dropped: {item} ×{n}. Step away and come back for it."
 
 #: scripts/net/inv_ops.gd
 msgid "За дверь: {item} ×{n}. Отойди и вернись — возьмёшь."
-msgstr "Out the door: {item} ×{n}. Walk away and come back to take it."
+msgstr "Out the door: {item} ×{n}. Step away and come back for it."
 
 #: scripts/net/net_away.gd
 msgid "%d дн"
@@ -3338,8 +4098,208 @@ msgid "жалоба"
 msgstr "report"
 
 #: scripts/ui/clockwork_panel.gd
+msgid "«%s» теперь и в твоих картах — под номером %d."
+msgstr "“%s” is now in your cards too — as number %d."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "«%s» — в картах этого мира: её увидят все, кто здесь играет."
+msgstr "“%s” is in this world's cards: everyone who plays here will see it."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "«%s» — на ленте. «Пуск» — котик выполнит её."
+msgstr "“%s” is on the tape. “Run” — the kitty will do it."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "«Пуск» — ещё раз с того места, где котик стоит."
+msgstr "“Run” — again from where the kitty stands."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "«Пуск» — котик выполнит их по порядку."
+msgstr "“Run” — the kitty will do them in order."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "БЕРЁТ: %s"
+msgstr "TAKES: %s"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "БЕРЁТ: ЛЮБОЕ"
+msgstr "TAKES: ANY"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Берёт только: %s."
+msgstr "Takes only: %s."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Буфер обмена пуст. Скопируй код карты — он начинается с «%s»."
+msgstr "The clipboard is empty. Copy a card code — it starts with “%s”."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "В МИР"
+msgstr "TO WORLD"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "В лапах: %s."
+msgstr "In its paws: %s."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "В рюкзаке пусто: показать нечего. Положи туда вещь — и покажи её котику"
+msgstr "Your backpack is empty. Put an item in it, then show it to the kitty"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "В этом мире карт пока нет. Свою карту сюда отправляет кнопка «В мир» — её увидят все, кто здесь играет."
+msgstr "This world has no cards yet. The “to world” button sends your card here — everyone who plays here will see it."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "ВЗЯТЬ СЕБЕ"
+msgstr "TAKE IT"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "ВСТАВИТЬ КОД"
+msgstr "PASTE CODE"
+
+#: scripts/ui/clockwork_panel.gd
 msgid "ЗАВОДНОЙ КОТИК"
 msgstr "CLOCKWORK KITTY"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "ЗАПИСАТЬ ЛЕНТУ"
+msgstr "SAVE TAPE"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "КОД"
+msgstr "CODE"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Карта вставлена — под номером %d: %s."
+msgstr "Card pasted — as number %d: %s."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Карта не вставилась: %s."
+msgstr "The card was not pasted: %s."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Карта стёрта."
+msgstr "Card deleted."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Код карты скопирован. Отправь его другу: у него — «вставить код»."
+msgstr "Card code copied. Send it to a friend: they tap “paste code”."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Код: %s"
+msgstr "Code: %s"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Котик остановился: поправь ленту и нажми «пуск»."
+msgstr "The kitty stopped: fix the tape and press “run”."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "ЛКМ по кнопкам   E/ESC — закрыть"
+msgstr "Click the buttons   E/ESC — close"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Лента записана на карту %d."
+msgstr "Tape saved to card %d."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Лента пуста: записывать нечего."
+msgstr "The tape is empty: nothing to save."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "МЕДЛЕННО: ДА"
+msgstr "SLOW: ON"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "МЕДЛЕННО: НЕТ"
+msgstr "SLOW: OFF"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "МОИ"
+msgstr "MINE"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "НА ЛЕНТУ"
+msgstr "TO TAPE"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "НА МЕСТО"
+msgstr "HOME"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Нажимай команды — они встают в ленту по порядку."
+msgstr "Tap commands — they go onto the tape in order."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Нажми на карту — увидишь, что на ней."
+msgstr "Tap a card to see what is on it."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "ПЕРФОКАРТЫ"
+msgstr "PUNCH CARDS"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "ПУЛЬТ — лента заводного котика"
+msgstr "CONSOLE — the clockwork kitty's tape"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "ПУСК"
+msgstr "RUN"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Повторов — %d. Нажми на клетку ещё раз — станет больше."
+msgstr "Repeats — %d. Tap the square again for more."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Повторов — %d: нажми на клетку «повтори» ещё раз — станет больше."
+msgstr "Repeats — %d: tap the “repeat” square again for more."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "СТЕРЕТЬ"
+msgstr "DELETE"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "СТОП"
+msgstr "STOP"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Самая старая карта ушла: их не больше %d."
+msgstr "The oldest card is gone: you can keep up to %d."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Своих карт пока нет. «Записать ленту» — и лента этого пульта ляжет на карту. Карта остаётся с тобой в любом мире."
+msgstr "You have no cards yet. “Save tape” puts this console's tape on a card. The card stays with you in any world."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Такую ленту котик не понимает — на карту она не ляжет."
+msgstr "The kitty doesn't understand this tape — it can't go on a card."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Тап по кнопкам   × — закрыть"
+msgstr "Tap the buttons   × — close"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Что брать из сундука? Покажи котику вещь из рюкзака"
+msgstr "What to take? Show the kitty an item from your backpack"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "ЭТОГО МИРА"
+msgstr "THIS WORLD'S"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "карты"
+msgstr "cards"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "любое"
+msgstr "any"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "очистить"
+msgstr "clear"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "убрать"
+msgstr "remove"
 
 #: scripts/ui/controls_help.gd
 msgid "1 … 0, Ctrl и колесо"
@@ -5445,10 +6405,6 @@ msgstr "Mountains"
 msgid "Грибной лес"
 msgstr "Mushroom forest"
 
-#: scripts/world/biomes.gd
-msgid "Снег"
-msgstr "Snow"
-
 #: scripts/world/chronicle.gd
 msgid "Давно оставленное хозяйство стало общим — построек: %d"
 msgstr "A long-abandoned farm became shared — buildings: %d"
@@ -5578,6 +6534,22 @@ msgid "рыбку"
 msgid_plural "рыбок"
 msgstr[0] "fish"
 msgstr[1] "fish"
+
+#: scripts/world/clockwork_cards.gd
+msgid "Карта %d"
+msgstr "Card %d"
+
+#: scripts/world/clockwork_cards.gd
+msgid "код оборван — скопируй его целиком"
+msgstr "the code is cut off — copy all of it"
+
+#: scripts/world/clockwork_cards.gd
+msgid "на карте лента, которую котик не поймёт"
+msgstr "the card holds a tape the kitty won't understand"
+
+#: scripts/world/clockwork_cards.gd
+msgid "это не код карты — он начинается с «%s»"
+msgstr "this is not a card code — one starts with “%s”"
 
 #: scripts/world/daily_task.gd
 msgid "{task} — {have} из {need}"

@@ -32,6 +32,9 @@
     # i18n: нет        строка не для игрока
     # i18n: таблица    константа, которую переводит отдающая её функция
     # TRANSLATORS: …   пояснение переводчику — уходит в каталог
+Пометки файла (в любом его комментарии; имя функции и место аргумента с нуля):
+    # i18n: надписи _button _field_row:1     функция кладёт аргумент в надпись узла — переведёт движок
+    # i18n: таблицы _add_item_def:1          функция собирает таблицу — переведёт тот, кто таблицу отдаёт
 
 Нужен только Python 3.9+ без сторонних модулей.
 """
@@ -74,6 +77,10 @@ TRANSPARENT_CALLS = {"PackedStringArray", "Array"}
 # Пометка файла: функции, которые кладут строку-аргумент в надпись узла, — движок переведёт
 # её сам. «# i18n: надписи _button make_label _field_row:1» — имя и место аргумента (с нуля).
 MARK_LABELS = re.compile(r"#\s*i18n:\s*надписи\s+(.+)$")
+# Пометка файла: функции, которые собирают таблицу из своих аргументов, — строку переведёт
+# тот, кто таблицу отдаёт. «# i18n: таблицы _add_item_def:1» — имя и место аргумента (с нуля).
+# Таблица в сотню вызовов размечена одной строкой, и новая запись в ней — уже в каталоге.
+MARK_TABLES = re.compile(r"#\s*i18n:\s*таблицы\s+(.+)$")
 MARK_NO = re.compile(r"#\s*i18n:\s*нет\b")
 MARK_TABLE = re.compile(r"#\s*i18n:\s*таблица\b")
 MARK_NOTE = re.compile(r"#\s*TRANSLATORS:\s*(.+)$")
@@ -269,12 +276,14 @@ def walk(path: str, source: str) -> tuple[list[Token], list[Hit]]:
     if path in SKIP_FILES:
         return tokens, []
     labels: dict[str, int] = {}
+    tables: dict[str, int] = {}
     for text in comments.values():
-        match = MARK_LABELS.search(text)
-        if match:
-            for part in match.group(1).split():
-                name, _, place = part.partition(":")
-                labels[name] = int(place) if place.isdigit() else 0
+        for pattern, places in ((MARK_LABELS, labels), (MARK_TABLES, tables)):
+            match = pattern.search(text)
+            if match:
+                for part in match.group(1).split():
+                    name, _, place = part.partition(":")
+                    places[name] = int(place) if place.isdigit() else 0
     hits: list[Hit] = []
     stack: list[list] = []
     statement_mark = ""      # «нет» или «таблица» для оператора, который сейчас идёт
@@ -325,7 +334,7 @@ def walk(path: str, source: str) -> tuple[list[Token], list[Hit]]:
         line_mark, line_note = marks_of(token.line)
         mark = line_mark or statement_mark
         note = line_note or statement_note
-        status, context, plural = _classify(tokens, at, stack, labels)
+        status, context, plural = _classify(tokens, at, stack, labels, tables)
         if status == "context":
             continue
         if status == "log" or mark == "нет":
@@ -343,9 +352,11 @@ def scan_file(path: str, source: str) -> list[Found]:
     return _join_plural_forms(found)
 
 
-def _classify(tokens: list[Token], at: int, stack: list[list], labels: dict[str, int] | None = None) -> tuple[str, str, str]:
+def _classify(tokens: list[Token], at: int, stack: list[list], labels: dict[str, int] | None = None,
+              tables: dict[str, int] | None = None) -> tuple[str, str, str]:
     """Как строка tokens[at] идёт к игроку: (вид, контекст, форма множественного числа)."""
     labels = labels or {}
+    tables = tables or {}
     # Ближайший вызов с именем и то, каким по счёту аргументом в нём стоит строка.
     depth_inside = 0
     for level in range(len(stack) - 1, -1, -1):
@@ -383,6 +394,9 @@ def _classify(tokens: list[Token], at: int, stack: list[list], labels: dict[str,
         if short in labels and "." not in callee.replace("self.", ""):
             whole = depth_inside == 0 and arg == labels[short] and _whole_argument(tokens, at)
             return ("control" if whole else "bare"), "", ""
+        if short in tables and "." not in callee.replace("self.", ""):
+            whole = depth_inside == 0 and arg == tables[short] and _whole_argument(tokens, at)
+            return ("table" if whole else "bare"), "", ""
         break
     # Надпись узла: <что-то>.text = "…" — и больше ничего в правой части.
     if at >= 2 and _is_assign(tokens, at - 1) and tokens[at - 2].kind == "name":
