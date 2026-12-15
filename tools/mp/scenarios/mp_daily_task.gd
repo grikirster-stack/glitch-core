@@ -12,7 +12,7 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##    пещере глубже пятидесяти клеток, герой хоста на земле: засчитано, у клиента счёт полный.
 
 const WAIT: float = 8.0
-const BARS: Array[String] = ["task", "refused", "hold", "above", "roof", "deep_task", "deep", "done"]
+const BARS: Array[String] = ["task", "refused", "hold", "above", "roof", "deep_task", "deep_seen", "deep", "done"]
 ## На сколько клеток под землёй хост выкапывает пещеру для героя клиента.
 const DEEP_ROWS: int = 56
 
@@ -86,6 +86,9 @@ func run_host() -> void:
 		World.set_tile(cx2, floor_y, IDs.T.STONE)
 	await wait(0.6)   # клетки пещеры — клиенту, раньше поправки позиции
 	await barrier("deep_task", -1, 20.0)
+	# Пакет GLOBAL идёт раз в секунду: пока клиент не увидел новое задание невыполненным, героя
+	# в пещеру не ставим — иначе «выполнено» пришло бы к нему вместе с самим заданием.
+	await barrier("deep_seen", -1, 20.0)
 	var spot: Vector2 = Vector2(float(x * World.TILE) + 8.0, float(floor_y * World.TILE) - Player.SIZE.y * 0.5 - 0.5)
 	ok("хост: герой клиента в пещере на %d клеток под землёй, герой хоста на земле" % (DEEP_ROWS - 1),
 			await teleport_proxy(p0, spot, 4.0) and DailyTask._depth_of(player) == 0)
@@ -145,6 +148,7 @@ func run_client(i: int) -> void:
 	await barrier("deep_task")
 	ok("c%d: новое задание — глубина, счёт с нуля" % i, await wait_until(func() -> bool:
 		return String(DailyTask.task().get("key", "")) == "deep" and not DailyTask.done(), WAIT))
+	await barrier("deep_seen")
 	ok("c%d: глубину засчитал хост — у клиента выполнено, счёт полный" % i, await wait_until(func() -> bool:
 		return DailyTask.done() and DailyTask.have(DailyTask.task()) == 50, WAIT + 4.0),
 			"счёт %d" % DailyTask.have(DailyTask.task()))
