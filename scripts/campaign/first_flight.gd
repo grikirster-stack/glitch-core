@@ -346,6 +346,7 @@ func stages() -> Array:
 
 ## Подсказка под карточкой: куда идти и что нажать. Раньше у половины станций она была одна
 ## на всех — «Метка указывает место. Подойди и нажми E.»
+# i18n: таблица
 const INSTRUCTION := {
 	"table": "Бабушка Мурлыка стоит рядом. Подойди к ней и нажми E.",
 	"shutter": "Иди за стрелкой к кузнице Рыжика. У окна со ставней нажми E.",
@@ -390,7 +391,7 @@ const INSTRUCTION := {
 
 func _instruction(key: String) -> String:
 	if key in ["fuel","land","home","defend"]: return stations[key].text
-	return String(INSTRUCTION.get(key,"Иди за стрелкой. У метки нажми E."))
+	return String(INSTRUCTION.get(key,"Иди за стрелкой. У метки нажми E."))   # i18n: таблица
 
 
 ## Дело сделано — Бабушка говорит, что из этого вышло (ScriptBook.AFTER).
@@ -399,12 +400,13 @@ func _told(key: String) -> void:
 	if after != "": say(after)
 
 
-## Текст в окне станции. У перехода через трещину он свой для моста и для фонарей.
+## Текст в окне станции на языке игрока. У перехода через трещину он свой для моста и для
+## фонарей: хвост — отдельная целая фраза.
 func station_text(key: String) -> String:
 	if not stations.has(key): return ""
-	var text := String(stations[key].text)
+	var text := tr(String(stations[key].text))
 	if stations[key].kind == "cross":
-		text += " У тебя складной мост: поставь опоры и балки." if cargo == "bridge" else " У тебя фонари: впереди тёмный ход, освети его повороты."
+		text += tr(" У тебя складной мост: поставь опоры и балки.") if cargo == "bridge" else tr(" У тебя фонари: впереди тёмный ход, освети его повороты.")
 	return text
 
 
@@ -413,10 +415,10 @@ func button_label(key: String) -> String:
 	return String(stations[key].button) if stations.has(key) else ""
 
 
-## Что записано в журнале о сделанном: итог, а у разговора — сама реплика.
+## Что записано в журнале о сделанном: итог, а у разговора — сама реплика (на языке игрока).
 func record(key: String) -> String:
 	var after := String(stations[key].after)
-	return after if after != "" else String(stations[key].text)
+	return tr(after) if after != "" else tr(String(stations[key].text))
 
 
 ## Облик котика станции — один и тот же у метки, в окне и в отряде. Уголёк — тот самый
@@ -443,16 +445,16 @@ func _icon(key: String) -> int:
 
 func live_hint() -> String:
 	if id == "post_cargo" and stage == 1:
-		if found.has("timber"): return "Балки у тебя. Иди за стрелкой к ямам и построй мост: нажми E."
-		if found.has("drain"): return "Вода ушла. Иди за стрелкой к нижним воротам и нажми E."
+		if found.has("timber"): return "Балки у тебя. Иди за стрелкой к ямам и построй мост: нажми E."   # i18n: таблица
+		if found.has("drain"): return "Вода ушла. Иди за стрелкой к нижним воротам и нажми E."   # i18n: таблица
 	if id == "post_cargo" and stage in [1,2] and _party_lost():
-		return "Сани стоят на тормозе. Вернись к ним и нажми E." if brake else "Сани отстали. Вернись к ним — они поедут за тобой."
+		return "Сани стоят на тормозе. Вернись к ним и нажми E." if brake else "Сани отстали. Вернись к ним — они поедут за тобой."   # i18n: таблица
 	if id == "post_snow" and stage == 2 and not found.has("home") and _party_lost():
-		return "Котики отстали. Вернись к ним — они пойдут за тобой."
+		return "Котики отстали. Вернись к ним — они пойдут за тобой."   # i18n: таблица
 	if id == "post_launch" and trial_live:
 		# Слова мыши и клавиш: подсказку собирает хост, а читают её и с телефона — там её
 		# переводит показ (HUD.device_words).
-		return "Тень рядом! Щёлкай по ней — бей лапой. Импульс (Q) её оглушит."
+		return "Тень рядом! Щёлкай по ней — бей лапой. Импульс (Q) её оглушит."   # i18n: таблица
 	if id == "post_launch" and stage == 2:
 		var next_arc := _arcs_hint()
 		if next_arc != "": return next_arc
@@ -467,28 +469,41 @@ func live_hint() -> String:
 func _radio_hint() -> String:
 	var hero = lead()
 	if hero == null: return ""
-	var turn := "Щёлкни по зеркалу правой кнопкой мыши — оно повернётся."   # телефону — HUD.device_words
 	var here: Vector2 = hero.global_position
 	if not _achieved("eaves|workshop"):
 		for key in ["eaves","workshop"]:
-			if here.distance_to(pos(key)) < YARD_NEAR: return turn+" Красный луч должен дойти до лампы."
+			if here.distance_to(pos(key)) < YARD_NEAR: return RADIO_TURN
 	elif found.has("forge") and not found.has("receive") and here.distance_to(pos("receive")) < YARD_NEAR:
-		if World.machines.has(positions.receive): return turn+" Красный луч должен дойти до лампы."
-		return "Возьми своё зеркало в лапу и поставь на пустое место у метки."
+		if World.machines.has(positions.receive): return RADIO_TURN
+		return "Возьми своё зеркало в лапу и поставь на пустое место у метки."   # i18n: таблица
 	return ""
+
+
+## Подсказка у зеркал — целой строкой-ключом: её собирает хост, а переводит показ (HUD), и
+## на телефоне слова мыши меняет HUD.device_words.
+const RADIO_TURN := "Щёлкни по зеркалу правой кнопкой мыши — оно повернётся. Красный луч должен дойти до лампы."   # i18n: таблица
 
 
 const YARD_NEAR := 150.0
 
 
-## Какую дугу зажигать следующей и что для этого сделать с горелками прямо сейчас. Раньше
+## Какую дугу зажигать следующей и что для этого сделать с горелками прямо сейчас. Строку
+## собирает хост из частей — на своём языке, его видят все разом (ADR-013 § 3.1.2: ключи вместо
+## готовой строки — этап Л3). Раньше
 ## подсказка была одна на все шесть дуг («три пары сведи через смеситель»): горелка съедала
 ## всю стопку угля и четыре минуты светила красным, а про выключатель (E пустой лапой)
 ## ребёнку никто не говорил.
+# i18n: таблица
 const ARC_NAME := ["Красная дуга","Зелёная дуга","Синяя дуга","Жёлтая дуга = красный + зелёный",
 	"Голубая дуга = зелёный + синий","Пурпурная дуга = красный + синий"]
-## Цвет пламени: [какую горелку, чем её топят].
-const FLAME := {Beams.R: ["красную","уголь"], Beams.G: ["зелёную","медь"], Beams.B: ["синюю","кристалл"]}
+## Что сделать с горелкой цвета: [включить, положить топливо, выключить] — целыми фразами,
+## чтобы перевод не собирал их из слов («красную» — «the red one»).
+# i18n: таблица
+const FLAME := {
+	Beams.R: ["включи красную", "положи уголь в пустую горелку", "выключи красную"],
+	Beams.G: ["включи зелёную", "положи медь в пустую горелку", "выключи зелёную"],
+	Beams.B: ["включи синюю", "положи кристалл в пустую горелку", "выключи синюю"],
+}
 
 
 func _arcs_hint() -> String:
@@ -511,15 +526,16 @@ func _arcs_hint() -> String:
 	for color in [Beams.R,Beams.G,Beams.B]:
 		if (mask & color) == 0 or (lit & color) != 0: continue
 		if (asleep & color) != 0:
-			steps.append("включи %s" % FLAME[color][0])
+			steps.append(tr(FLAME[color][0]))
 			switches = true
-		else: steps.append("положи %s в пустую горелку" % FLAME[color][1])
+		else: steps.append(tr(FLAME[color][1]))
 	for color in [Beams.R,Beams.G,Beams.B]:
 		if (lit & color) != 0 and (mask & color) == 0:
-			steps.append("выключи %s" % FLAME[color][0])
+			steps.append(tr(FLAME[color][2]))
 			switches = true
-	if steps.is_empty(): return "%s: свет уже идёт к ядру!" % ARC_NAME[want]
-	return "%s: %s%s." % [ARC_NAME[want],", ".join(steps)," (E пустой лапой)" if switches else ""]
+	var arc: String = tr(ARC_NAME[want])
+	if steps.is_empty(): return tr("%s: свет уже идёт к ядру!") % arc
+	return tr("%s: %s%s.") % [arc, ", ".join(steps), tr(" (E пустой лапой)") if switches else ""]
 
 
 ## Чем заряжена негорящая горелка (маска Beams; 0 — пустая).
@@ -650,10 +666,11 @@ func action_point(key: String) -> Vector2:
 	return pos(key)
 
 
+## Надпись станции на языке игрока: заголовок окна станции и подпись цели у метки (HUD).
 func action_label(key: String) -> String:
-	if key == "@cargo": return "Поменять третий ящик"
-	if key == "@sled": return "Отпустить тормоз" if brake else "Закрепить сани"
-	return str(stations[key].label)
+	if key == "@cargo": return tr("Поменять третий ящик")
+	if key == "@sled": return tr("Отпустить тормоз") if brake else tr("Закрепить сани")
+	return tr(str(stations[key].label))
 
 
 func mechanism(key: String) -> String:
@@ -707,9 +724,9 @@ func operate(hero, key: String, button: int, rev: int, at_stage: int) -> void:
 	station_versions[key] = revision
 	controls[key] = v
 	if (kind == "load" or key == "unload") and (runners.is_empty() or Vector2(runners[0]).distance_to(pos(key)) > REACH):
-		v["note"] = "Сани ещё далеко. Приведи их сюда и попробуй снова."
+		v["note"] = "Сани ещё далеко. Приведи их сюда и попробуй снова."   # i18n: таблица
 	elif kind == "trial" and trial_live:
-		v["note"] = "Тень ещё здесь. Прогони её!"
+		v["note"] = "Тень ещё здесь. Прогони её!"   # i18n: таблица
 	elif Instrument.operate(kind,v,button):
 		if kind == "kit": cargo = "bridge" if int(v.n) == 1 else "light"
 		if key == "@sled": brake = not brake
@@ -721,7 +738,7 @@ func operate(hero, key: String, button: int, rev: int, at_stage: int) -> void:
 			# Днём эхо за 120 px героя не замечает и уходит вглубь: «проба» кончалась сама
 			# собой, тени никто не видел. Тревога ведёт её к герою сразу.
 			if is_instance_valid(trial_enemy): trial_enemy.alert = TRIAL_SEC
-			announce("Пробная тень","Тень идёт слева! Свет её гонит. Удар лапой — тоже.",_trial_spot(hero))
+			announce("Пробная тень","Тень идёт слева! Свет её гонит. Удар лапой — тоже.",_trial_spot(hero))   # i18n: таблица
 		else:
 			if key != "@cargo":
 				found[key] = true
@@ -808,7 +825,7 @@ func on_tick(dt: float) -> void:
 		if gone:
 			trial_live = false
 			found.trial = true
-			say("Тень отступила. Защита держит!")
+			say("Тень отступила. Защита держит!")   # i18n: таблица
 			_schedule_checkpoint()
 	if chapter == 4 and stage == 3 and World.biome != Biomes.SNOW:
 		var fuel: float = Game.voyage.fuel
@@ -817,10 +834,10 @@ func on_tick(dt: float) -> void:
 			# Враги приходят по нарастающей: сначала новый враг один, потом оба вместе.
 			if raid_step == 1:
 				Game.voyage._spawn_raid(1,0)
-				announce("Котик-ниндзя!","Он заколдован и бросает звёздочки. Отбей звёздочку взмахом лапы!",pos("east"))
+				announce("Котик-ниндзя!","Он заколдован и бросает звёздочки. Отбей звёздочку взмахом лапы!",pos("east"))   # i18n: таблица
 			else:
 				Game.voyage._spawn_raid(1,1)
-				announce("Тени идут!","Тень и ниндзя у двери котолёта!",pos("land"))
+				announce("Тени идут!","Тень и ниндзя у двери котолёта!",pos("land"))   # i18n: таблица
 	if chapter == 5 and stage == 2 and not found.has("home") and _count("home").x >= 3:
 		found.home = true
 		_schedule_checkpoint()
@@ -839,10 +856,11 @@ func evaluate() -> void:
 		desk.refresh()
 
 
+## Итог главы для экрана победы: хост собирает его на своём языке (уходит всем в state()).
 func outro() -> String:
-	var message := str(book.outro)
+	var message := tr(str(book.outro))
 	if chapter in [3,4,5]:
-		message += " Твой третий ящик — %s." % ("складной мост" if cargo == "bridge" else "фонари")
+		message += tr(" Твой третий ящик — складной мост.") if cargo == "bridge" else tr(" Твой третий ящик — фонари.")
 	return message
 
 
@@ -908,7 +926,7 @@ func resume_checkpoint() -> void:
 	_t_begin = Game.game_time - float(d.get("elapsed",0.0))
 	deaths = int(d.get("deaths",0))
 	_enter(clampi(int(d.get("episode",0)),0,book.episodes.size()-1))
-	say("Продолжаем с того места, где остановились.")
+	say("Продолжаем с того места, где остановились.")   # i18n: таблица
 
 
 func _schedule_checkpoint() -> void:

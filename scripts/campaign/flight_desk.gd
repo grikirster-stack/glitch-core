@@ -77,7 +77,7 @@ func _ready() -> void:
 	choices.columns = 2
 	side.add_child(choices)
 	var close := Button.new()
-	close.text = "Закрыть"
+	close.text = "Закрыть"   # постоянная надпись кнопки: переводит движок (ADR-013 § 3.1.1)
 	close.pressed.connect(func(): mission.close_station())
 	stack.add_child(close)
 	get_viewport().size_changed.connect(_refit)
@@ -197,7 +197,9 @@ func refresh() -> void:
 	if key == "": return
 	_size_content.call_deferred()
 	if key == "@journal":
-		heading.text = "Путевой журнал · " + mission.title
+		# Путевой журнал — на языке игрока: задачи, подсказка и строки глав приходят от хоста
+		# русскими ключами (Mission.state), переводит показ.
+		heading.text = tr("Путевой журнал · %s") % tr(String(mission.title))
 		body.text = ""
 		var lines := PackedStringArray()
 		var remaining := PackedStringArray()
@@ -206,21 +208,21 @@ func refresh() -> void:
 			if goal.have >= goal.need:
 				has_completed_goal = true
 				continue
-			var task := String(goal.text)
+			var task := tr(String(goal.text))
 			if goal.need > 1: task += "  %d/%d" % [goal.have, goal.need]
 			if body.text.is_empty():
-				body.text = "Сейчас — " + task + "\n" + HUD.device_words(mission.hint)
+				body.text = tr("Сейчас — %s") % task + "\n" + HUD.device_words(tr(String(mission.hint)))
 			else:
 				remaining.append(task)
 		var ep: int = mini(mission.stage, mission.book.episodes.size() - 1)
 		var scene: Dictionary = mission.book.episodes[ep]
-		if not has_completed_goal and scene.line != mission.hint: lines.append(HUD.device_words(scene.line))
+		if not has_completed_goal and scene.line != mission.hint: lines.append(HUD.device_words(tr(String(scene.line))))
 		if not remaining.is_empty():
-			lines.append("Ещё в этом этапе\n" + "\n".join(remaining))
+			lines.append(tr("Ещё в этом этапе") + "\n" + "\n".join(remaining))
 		for n in range(1,mission.chapter):
 			var earlier: Dictionary = mission.ScriptBook.chapter(n)
-			lines.append(str(earlier.title)+"\n"+str(earlier.outro))
-		if mission.chapter >= 4: lines.append("Третий ящик — "+("складной мост" if mission.cargo=="bridge" else "фонари")+".")
+			lines.append(tr(str(earlier.title))+"\n"+tr(str(earlier.outro)))
+		if mission.chapter >= 4: lines.append(tr("Третий ящик — складной мост.") if mission.cargo=="bridge" else tr("Третий ящик — фонари."))
 		for k in mission.found:
 			if mission.stations.has(k): lines.append("✓  " + mission.record(k))
 		status.text = "\n\n".join(lines)
@@ -233,13 +235,14 @@ func refresh() -> void:
 	var kind: String = mission.mechanism(key)
 	var v: Dictionary = mission.controls.get(key,{})
 	heading.text = mission.action_label(key)
-	if key == "@sled": body.text = "На тормозе сани стоят и ждут тебя. Без тормоза — едут за тобой."
-	elif key == "@cargo": body.text = "Можно поменять третий ящик: складной мост или фонари. Когда начнётся отсчёт, люк закроется."
+	if key == "@sled": body.text = tr("На тормозе сани стоят и ждут тебя. Без тормоза — едут за тобой.")
+	elif key == "@cargo": body.text = tr("Можно поменять третий ящик: складной мост или фонари. Когда начнётся отсчёт, люк закроется.")
 	else: body.text = mission.station_text(key)
 	status.text = Tool.readout(kind,v)
 	if _arrow_keys(kind) and not UI.touch_on:
-		status.text += ("\n" if status.text != "" else "")+"Можно стрелками на клавиатуре."
-	if v.has("note"): status.text += "\n"+str(v.note)
+		status.text += ("\n" if status.text != "" else "")+tr("Можно стрелками на клавиатуре.")
+	# Ответ пульта — русский ключ от хоста (ScriptBook, Instrument.operate): переводит окно.
+	if v.has("note"): status.text += "\n"+tr(str(v.note))
 	drawing.custom_minimum_size.y = _diagram_height(kind)
 	if page != key:
 		page = key
@@ -251,7 +254,7 @@ func refresh() -> void:
 		if opts.size() == 1 and own != "": opts = [own]
 		for i in opts.size():
 			var button := Button.new()
-			button.text = opts[i]
+			button.text = tr(String(opts[i]))
 			button.custom_minimum_size.y = TOUCH_BUTTON_H if UI.touch_on else 34.0
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			button.pressed.connect(mission.press.bind(i))

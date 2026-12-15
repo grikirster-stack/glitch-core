@@ -30,7 +30,7 @@ extends Node
 ## при каждой смене и раз в NET_RESEND_SEC. Базу клиент получает обычным снимком мира.
 
 ## Голос главы — Бабушка Мурлыка (в прежней игре — бортовой ИИ станции).
-const VOICE: String = "МУРЛЫКА"
+const VOICE: String = "МУРЛЫКА"   # i18n: таблица
 const C_VOICE: Color = Color(0.55, 0.9, 1.0)
 const C_WIN: Color = Color(0.4, 1.0, 0.7)
 const C_LOSE: Color = Color(1.0, 0.45, 0.4)
@@ -182,7 +182,7 @@ func begin() -> void:
 			Game.blueprints.append(bp)
 	build()
 	Game.tasks_total = World.terminals.size() + Game.tasks_done
-	say("Глава %d. %s" % [chapter, title])
+	say(tr("Глава %d. %s") % [chapter, tr(title)])
 	_enter(0)
 	# Этапы пишут статическую строку. Живая команда (кнопка, носик) должна
 	# быть на плашке с первого кадра, не после первого _process.
@@ -283,7 +283,7 @@ func win() -> void:
 	if result != Result.RUNNING:
 		return
 	result = Result.WON
-	result_title = "ГЛАВА %d ПРОЙДЕНА" % chapter
+	result_title = tr("ГЛАВА %d ПРОЙДЕНА") % chapter   # хост собирает на своём языке: уходит всем в state()
 	result_text = outro()
 	goals = []
 	hint = ""
@@ -302,7 +302,7 @@ func lose(why: String) -> void:
 	if result != Result.RUNNING:
 		return
 	result = Result.LOST
-	result_title = "ГЛАВА ПРОВАЛЕНА"
+	result_title = "ГЛАВА ПРОВАЛЕНА"   # i18n: таблица — ключ; переводит экран итога (main.gd)
 	result_text = why
 	send_state()
 	Game.set_state(Game.State.DEAD)
@@ -316,7 +316,7 @@ func on_game_state(s: int) -> void:
 	if s == Game.State.WON:
 		win()
 	elif s == Game.State.DEAD:
-		lose("Котик выбился из сил.")
+		lose("Котик выбился из сил.")   # i18n: таблица — причина-ключ; переводит экран итога
 
 
 # ------------------------------------------------------------------ ВОЛНЫ
@@ -386,10 +386,12 @@ func voice() -> String:
 	return VOICE
 
 
-## Реплика ПСА: всем (в сети — и товарищам).
+## Реплика ПСА: всем (в сети — и товарищам). text — русский ключ или уже собранная строка;
+## «КТО: строка» хост собирает на своём языке, переводя обе части (ADR-013 § 3.1.2: товарищам
+## она уходит готовой — ключи вместо строк будут на этапе Л3).
 func say(text: String, color: Color = C_VOICE) -> void:
-	var who: String = voice()
-	var line: String = "%s: %s" % [who, text] if who != "" else text
+	var who: String = tr(voice())
+	var line: String = "%s: %s" % [who, tr(text)] if who != "" else tr(text)
 	if Net.is_host():
 		NetCoop.team_notify(line, color)
 	else:

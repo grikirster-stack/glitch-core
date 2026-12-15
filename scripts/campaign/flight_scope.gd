@@ -1,18 +1,23 @@
 extends RefCounted
 ## The eyepiece moves over a continuous sky. At low magnification the player
 ## can see the whole field. The fine lens resolves the chimney silhouette.
-const WORLDS := ["Мурград","Снег","Грибной лес"]
+const WORLDS := ["Мурград","Снег","Грибной лес"]   # i18n: таблица
 const SIGHTS := [Vector2i(-3,1),Vector2i(2,-2),Vector2i(4,2)]
 const DIR := [Vector2i.LEFT,Vector2i.UP,Vector2i.DOWN,Vector2i.RIGHT]
 
 
 static func options() -> Array:
-	return ["←  Влево","↑  Вверх","↓  Вниз","→  Вправо","Другой мир","Ближе / дальше","Это он!"]
+	return ["←  Влево","↑  Вверх","↓  Вниз","→  Вправо","Другой мир","Ближе / дальше","Это он!"]   # i18n: таблица
 
 
+## Что видно в телескоп — на языке игрока.
 static func readout(v: Dictionary) -> String:
-	return "Мир: %s   ·   %s   ·   Ищи дом с двумя трубами" % [
-		WORLDS[int(v.get("world",0))], ["смотрим издалека","смотрим поближе","смотрим совсем близко"][int(v.get("zoom",0))]]
+	return Tr.s("Мир: %s   ·   %s   ·   Ищи дом с двумя трубами") % [
+		Tr.s(WORLDS[int(v.get("world",0))]), Tr.s(ZOOM[int(v.get("zoom",0))])]
+
+
+# i18n: таблица
+const ZOOM := ["смотрим издалека","смотрим поближе","смотрим совсем близко"]
 
 
 static func operate(v: Dictionary,b: int) -> bool:
@@ -23,10 +28,10 @@ static func operate(v: Dictionary,b: int) -> bool:
 		v.p = Vector2i.ZERO
 	elif b==5: v.zoom = (int(v.get("zoom",0))+1)%3
 	elif p==SIGHTS[2] and int(v.get("world",0))==1 and int(v.get("zoom",0))==2: return true
-	elif int(v.get("zoom",0))!=2: v.note = "Слишком мелко — не разглядеть. Наведи кружок на дом и нажимай «Ближе / дальше»."
-	elif p==SIGHTS[0]: v.note = "Это лёд на озере. В нём только отражаются чужие окна."
-	elif p==SIGHTS[1]: v.note = "У этого дома одна труба. А на открытке — две."
-	else: v.note = "В кружке пусто. Отодвинься и поищи дом с двумя трубами."
+	elif int(v.get("zoom",0))!=2: v.note = "Слишком мелко — не разглядеть. Наведи кружок на дом и нажимай «Ближе / дальше»."   # i18n: таблица
+	elif p==SIGHTS[0]: v.note = "Это лёд на озере. В нём только отражаются чужие окна."   # i18n: таблица
+	elif p==SIGHTS[1]: v.note = "У этого дома одна труба. А на открытке — две."   # i18n: таблица
+	else: v.note = "В кружке пусто. Отодвинься и поищи дом с двумя трубами."   # i18n: таблица
 	return false
 
 

@@ -30,7 +30,7 @@ const DESIGN_SHORT: Vector2 = Vector2(720, 360)
 const SUBTITLE_PAD: float = 32.0
 ## Передышка — бывший экран «ТЕБЯ НАШЛИ» старой страшилки. Котик выбился из сил и скоро
 ## проснётся: заголовок спокойный, цвет тёплый, а не тревожный красный.
-const REST_TITLE: String = "ПЕРЕДЫШКА"
+const REST_TITLE: String = "ПЕРЕДЫШКА"   # i18n: таблица — заголовок-ключ: переводит рисование (tr(title))
 const REST_COLOR: Color = Color(1.0, 0.74, 0.45)
 
 var title: String = ""
@@ -121,7 +121,7 @@ func show_end(p_title: String, p_subtitle: String, p_color: Color, p_stats: Arra
 
 ## Победа: Радужное ядро зажглось — эпилог Мурры и итоги.
 func show_victory(p_epilogue: String, p_stats: Array) -> void:
-	show_end("МУРРА СПАСЕНА", "Радужный кот вышел из ядра, и тени ушли под землю.",
+	show_end(tr("МУРРА СПАСЕНА"), tr("Радужный кот вышел из ядра, и тени ушли под землю."),
 			Color(0.40, 1.0, 0.78), p_stats)
 	epilogue = p_epilogue
 	fit()
@@ -255,7 +255,7 @@ func _draw() -> void:
 		return
 	var cy: float = size.y * 0.30
 	var bob: float = sin(t * 2.0) * 3.0
-	draw_string(font, Vector2(0, cy + bob), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 52, Color(color.r, color.g, color.b, a))
+	draw_string(font, Vector2(0, cy + bob), tr(title), HORIZONTAL_ALIGNMENT_CENTER, size.x, 52, Color(color.r, color.g, color.b, a))
 	# Добрые слова бывают длиннее экрана телефона: переносим по словам, итоги сдвигаем ниже.
 	var sub_w: float = size.x - 2.0 * SUBTITLE_PAD
 	var sub_h: float = font.get_multiline_string_size(subtitle, HORIZONTAL_ALIGNMENT_CENTER, sub_w, 20).y
@@ -267,7 +267,7 @@ func _draw() -> void:
 		y += 26
 	if respawn_delay >= 0.0:
 		var left: int = ceili(maxf(0.0, respawn_delay - t))
-		draw_string(font, Vector2(0, size.y * 0.78), "Котик проснётся через %d с…" % left,
+		draw_string(font, Vector2(0, size.y * 0.78), tr("Котик проснётся через %d с…") % left,
 				HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color(1.0, 0.95, 0.7, a))
 		return
 	_draw_prompt(font, a, size.y * 0.78)
@@ -279,7 +279,7 @@ func _draw_victory(font: Font, a: float) -> void:
 	var w: float = size.x
 	var bob: float = sin(t * 2.0) * 3.0
 	var y: float = maxf(56.0, size.y * 0.13)
-	draw_string(font, Vector2(0, y + bob), title, HORIZONTAL_ALIGNMENT_CENTER, w, 44, Color(color.r, color.g, color.b, a))
+	draw_string(font, Vector2(0, y + bob), tr(title), HORIZONTAL_ALIGNMENT_CENTER, w, 44, Color(color.r, color.g, color.b, a))
 	y += 34
 	draw_string(font, Vector2(0, y), subtitle, HORIZONTAL_ALIGNMENT_CENTER, w, 18, Color(0.85, 0.9, 1.0, a))
 	y += 30
@@ -327,7 +327,7 @@ func _draw_stars(font: Font, a: float, y: float) -> float:
 	# при 96 px соседние подписи наезжали друг на друга.
 	var gap: float = minf(150.0, (size.x - 48.0) / 3.0)
 	var cx: float = size.x * 0.5
-	var labels: Array = ["пройдена", "без передышек", "быстрее %d:%02d" % [int(star_par) / 60, int(star_par) % 60]]
+	var labels: Array = [tr("пройдена"), tr("без передышек"), tr("быстрее %d:%02d") % [int(star_par) / 60, int(star_par) % 60]]
 	for i in 3:
 		var got: bool = i < star_marks.size() and bool(star_marks[i])
 		var appear: float = clampf((t - STAR_FIRST - STAR_STEP * float(i)) / STAR_GROW, 0.0, 1.0)
@@ -345,7 +345,7 @@ func _draw_stars(font: Font, a: float, y: float) -> float:
 				Color(1.0, 0.92, 0.6, a) if got else Color(0.6, 0.64, 0.72, a))
 	y += size_px * 2.0 + 44.0
 	if star_record and t > 1.6:
-		draw_string(font, Vector2(0, y), "Новый рекорд звёзд!", HORIZONTAL_ALIGNMENT_CENTER, size.x, 16,
+		draw_string(font, Vector2(0, y), tr("Новый рекорд звёзд!"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 16,
 				Color(1.0, 0.84, 0.25, a))
 		y += 22.0
 	return y + 6.0
@@ -380,7 +380,7 @@ func _draw_postcard(at: Vector2, lamps: bool) -> void:
 
 
 func _draw_stay(font: Font, a: float, y: float) -> float:
-	var label: String = "Остаться на планете"
+	var label: String = tr("Остаться на планете")
 	var fs: int = 22
 	var tw: float = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var bw: float = maxf(tw + 48.0, STAY_MIN_HIT)
@@ -403,18 +403,18 @@ func _stay_hit(pos: Vector2) -> bool:
 
 func _draw_prompt(font: Font, a: float, y: float) -> void:
 	var blink: float = 0.55 + 0.45 * sin(t * 4.0)
-	var line: String = "[R] — новая попытка"
+	var line: String = tr("[R] — новая попытка")
 	if can_next:
-		line = "[N] — следующая глава   [R] — заново"
+		line = tr("[N] — следующая глава   [R] — заново")
 	elif can_stay:
-		line = "[C] — остаться на планете   [R] — новая попытка"
+		line = tr("[C] — остаться на планете   [R] — новая попытка")
 	# На телефоне клавиш нет: тап по экрану делает то же (_on_pointer).
 	if UI.touch_on:
-		line = "Тапни — новая попытка"
+		line = tr("Тапни — новая попытка")
 		if can_next:
-			line = "Тапни — следующая глава"
+			line = tr("Тапни — следующая глава")
 		elif can_stay:
-			line = "Кнопка — остаться · тап мимо — новая попытка"
+			line = tr("Кнопка — остаться · тап мимо — новая попытка")
 	draw_string(font, Vector2(0, y), line,
 			HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color(1.0, 0.95, 0.7, a * blink))
 
@@ -459,17 +459,17 @@ func _draw_net_death(a: float) -> void:
 	var w: float = size.x
 	draw_rect(Rect2(0, 0, w, 120.0), Color(0.02, 0.02, 0.05, 0.62 * a))
 	draw_rect(Rect2(0, size.y - 64.0, w, 64.0), Color(0.02, 0.02, 0.05, 0.62 * a))
-	draw_string(font, Vector2(0, 52), title, HORIZONTAL_ALIGNMENT_CENTER, w, 40,
+	draw_string(font, Vector2(0, 52), tr(title), HORIZONTAL_ALIGNMENT_CENTER, w, 40,
 			Color(color.r, color.g, color.b, a))
 	draw_string(font, Vector2(0, 84), subtitle, HORIZONTAL_ALIGNMENT_CENTER, w, 17, Color(0.85, 0.9, 1.0, a))
-	var eyes: String = "Глазами: %s · A/D — следующий" % net_watch if net_watch != "" else "Рядом никого нет"
+	var eyes: String = tr("Глазами: %s · A/D — следующий") % net_watch if net_watch != "" else tr("Рядом никого нет")
 	draw_string(font, Vector2(0, 108), eyes, HORIZONTAL_ALIGNMENT_CENTER, w, 14, Color(0.7, 0.85, 1.0, a))
 	var line: String
 	if net_spectator:
-		line = "Хардкор: ты — зритель до конца забега."
+		line = tr("Хардкор: ты — зритель до конца забега.")
 	elif net_wipe:
-		line = "Вся команда выбилась из сил. Проснётесь через %d с — к рассвету…" % ceili(net_respawn_left())
+		line = tr("Вся команда выбилась из сил. Проснётесь через %d с — к рассвету…") % ceili(net_respawn_left())
 	else:
-		line = "Котик проснётся через %d с…" % ceili(net_respawn_left())
+		line = tr("Котик проснётся через %d с…") % ceili(net_respawn_left())
 	draw_string(font, Vector2(0, size.y - 26.0), line, HORIZONTAL_ALIGNMENT_CENTER, w, 20,
 			Color(1.0, 0.95, 0.7, a))

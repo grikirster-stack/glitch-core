@@ -465,13 +465,14 @@ func _show_mission_end() -> void:
 	m.on_game_state(Game.state)
 	var won: bool = int(m.result) == Mission.Result.WON or Game.state == Game.State.WON
 	var nxt: String = Campaign.next_of(String(m.id)) if won and not Net.is_online() else ""
-	var sub: String = "Глава %d «%s»" % [int(m.chapter), String(m.title)]
+	# Итог главы — на языке игрока: названия глав и причина — русские ключи (ADR-013, Л1г).
+	var sub: String = tr("Глава %d «%s»") % [int(m.chapter), tr(String(m.title))]
 	if nxt != "":
-		sub += " · дальше — «%s»" % String(Campaign.info(nxt).get("title", ""))
-	var head: String = String(m.result_title)
+		sub += tr(" · дальше — «%s»") % tr(String(Campaign.info(nxt).get("title", "")))
+	var head: String = tr(String(m.result_title))
 	if head == "":
-		head = "ГЛАВА %d ПРОЙДЕНА" % int(m.chapter) if won else "ГЛАВА ПРОВАЛЕНА"
-	end_screen.show_mission(head, sub, String(m.result_text),
+		head = tr("ГЛАВА %d ПРОЙДЕНА") % int(m.chapter) if won else tr("ГЛАВА ПРОВАЛЕНА")
+	end_screen.show_mission(head, sub, tr(String(m.result_text)),
 			Mission.C_WIN if won else Mission.C_LOSE, _mission_stats(m), nxt != "")
 	end_screen.can_stay = won and m.id == "post_snow" and not Net.is_online()
 	if won:

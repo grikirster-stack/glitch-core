@@ -103,7 +103,7 @@ func _draw() -> void:
 			if mission.brake: draw_line(Vector2(-11,2),Vector2(-14,9),AMBER,2)
 		else:
 			_cat(mission.look_of(CREW[i%3]))
-			draw_string(ThemeDB.fallback_font,Vector2(-15,-19),["Уголёк","Ива","Тиша"][i%3],HORIZONTAL_ALIGNMENT_LEFT,-1,7,AMBER)
+			draw_string(ThemeDB.fallback_font,Vector2(-15,-19),tr(["Уголёк","Ива","Тиша"][i%3]),HORIZONTAL_ALIGNMENT_LEFT,-1,7,AMBER)   # i18n: таблица
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
 
