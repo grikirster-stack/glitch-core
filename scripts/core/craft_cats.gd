@@ -9,8 +9,10 @@ extends RefCounted
 enum { ALL, BASE, BEAMS, LOGIC, FARM, WORM, RESORT }
 const COUNT: int = 7
 ## Короткие имена: шапка списка («РЕЦЕПТЫ · Хозяйство») и подсказка значка.
-const NAMES: Array[String] = ["Всё", "Основа", "Лучи", "Логика", "Хозяйство", "Червь", "Курорт"]
+## Таблицы — русские ключи перевода: показывают их через name_of и about_of.
+const NAMES: Array[String] = ["Всё", "Основа", "Лучи", "Логика", "Хозяйство", "Червь", "Курорт"]   # i18n: таблица
 ## Что лежит в разделе — вторая строка подсказки значка.
+# i18n: таблица
 const ABOUT: Array[String] = [
 	"Все рецепты подряд",
 	"Слитки, стекло, сундук, стены, двери, резина, кирка-коготь — с чего всё начинается",
@@ -63,17 +65,19 @@ const OF: Dictionary = {
 ## находки. В обычной игре его нет: в списке одни рецепты, поэтому в COUNT и в таблицы выше он
 ## не входит. Имя, пояснение и значок любого раздела — name_of, about_of, icon_of.
 const RAW: int = 7
-const RAW_NAME: String = "Сырьё"
-const RAW_ABOUT: String = "Руда, семена, еда и находки — то, что лапками не делают"
+const RAW_NAME: String = "Сырьё"   # i18n: таблица
+const RAW_ABOUT: String = "Руда, семена, еда и находки — то, что лапками не делают"   # i18n: таблица
 const RAW_ICON: int = IDs.I.COAL
 
 
+## Имя раздела на языке игрока.
 static func name_of(c: int) -> String:
-	return RAW_NAME if c == RAW else String(NAMES[c])
+	return Tr.s(RAW_NAME if c == RAW else String(NAMES[c]))
 
 
+## Что в разделе — на языке игрока.
 static func about_of(c: int) -> String:
-	return RAW_ABOUT if c == RAW else String(ABOUT[c])
+	return Tr.s(RAW_ABOUT if c == RAW else String(ABOUT[c]))
 
 
 static func icon_of(c: int) -> int:

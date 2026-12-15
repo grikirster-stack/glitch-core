@@ -75,7 +75,7 @@ func ask_ids() -> Array:
 func asks_text() -> String:
 	var names: PackedStringArray = PackedStringArray()
 	for id in ask_ids():
-		names.append(DB.item_name(int(id)).to_lower())
+		names.append(Tr.s(DB.item_name(int(id))).to_lower())
 	return ", ".join(names)
 
 
@@ -116,10 +116,10 @@ func gear_missing_for(i: int) -> int:
 func toggle_ask(i: int) -> String:
 	if i < 0 or i >= WormPets.CARGO.size():
 		return ""
-	var name: String = DB.item_name(int(WormPets.CARGO[i][0])).to_lower()
+	var name: String = Tr.s(DB.item_name(int(WormPets.CARGO[i][0]))).to_lower()
 	if asked(i):
 		if ask_count() <= 1:
-			return "Что-то червь носить должен: сначала выбери другой груз, потом сними этот."
+			return tr("Что-то червь носить должен: сначала выбери другой груз, потом сними этот.")
 		asks &= ~(1 << i)
 		if dir == i:
 			advance()
@@ -127,14 +127,16 @@ func toggle_ask(i: int) -> String:
 		var need: int = gear_missing_for(i)
 		if need > 0:
 			var home: WormBurrow = WormPets.burrow_of(self)
-			var tool_name: String = WormPets.gear_name(need).to_lower()
-			if home == null:
-				return "Груз «%s» — для червя, у которого есть %s." % [name, tool_name]
+			var tool_name: String = Tr.s(WormPets.gear_name(need)).to_lower()
+			# Строки норы о снаряжении (gear_help_lines) пока только по-русски — они придут с
+			# оповещениями HUD (ADR-013, Л1). На другом языке ответ короткий, без них.
+			if home == null or Tr.language() != Tr.SOURCE:
+				return tr("Груз «%s» — для червя, у которого есть %s.") % [name, tool_name]
 			var lines: PackedStringArray = home.gear_help_lines(need)
-			return "Груз «%s» — для червя, у которого есть %s. %s" % [name, tool_name, lines[lines.size() - 1]]
+			return tr("Груз «%s» — для червя, у которого есть %s. %s") % [name, tool_name, lines[lines.size() - 1]]
 		asks |= 1 << i
 	queue_redraw()
-	return "Червь носит: %s.%s" % [asks_text(), " По очереди, рейс за рейсом." if ask_count() > 1 else ""]
+	return tr("Червь носит: %s.%s") % [asks_text(), tr(" По очереди, рейс за рейсом.") if ask_count() > 1 else ""]
 
 
 ## Сколько груза id лежит в ящике (хост; у клиента ячейки закрытого ящика устаревают).
@@ -161,7 +163,7 @@ func load_under_keep(id: int, load: int, coming: int = 0) -> int:
 
 ## «до 20 каждого» или «без предела» — для подписи ряда и подсказок.
 func keep_text() -> String:
-	return "до %d каждого" % keep if keep > 0 else "без предела"
+	return tr("до %d каждого") % keep if keep > 0 else tr("без предела")
 
 
 ## Изменить число «сколько держать» по лесенке KEEP_STEPS (хост и одиночная): up — больше,
@@ -172,13 +174,13 @@ func step_keep(up: bool) -> String:
 		if KEEP_STEPS[i] <= keep:
 			at = i
 	if up and at >= KEEP_STEPS.size() - 1:
-		return "Больше %d — только без предела: нажми «−» до конца." % keep
+		return tr("Больше %d — только без предела: нажми «−» до конца.") % keep
 	at = clampi(at + (1 if up else -1), 0, KEEP_STEPS.size() - 1)
 	keep = KEEP_STEPS[at]
 	queue_redraw()
 	if keep <= 0:
-		return "Червь носит без предела: пока ящик не полон."
-	return "Червь носит, пока каждого груза меньше %d. Набрал — отдыхает." % keep
+		return tr("Червь носит без предела: пока ящик не полон.")
+	return tr("Червь носит, пока каждого груза меньше %d. Набрал — отдыхает.") % keep
 
 
 ## Команда окна от героя клиента (InvOps, как у копилки): выбрать или снять вид груза,

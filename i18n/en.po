@@ -1818,6 +1818,70 @@ msgstr "Three rounds"
 msgid "Туда и обратно"
 msgstr "There and back"
 
+#: scripts/core/craft_cats.gd
+msgid "Все рецепты подряд"
+msgstr "Every recipe in one list"
+
+#: scripts/core/craft_cats.gd
+msgid "Всё"
+msgstr "All"
+
+#: scripts/core/craft_cats.gd
+msgid "Горелка и всё, что ведёт, красит и ловит её луч"
+msgstr "The burner and all that guides, colors and catches its beam"
+
+#: scripts/core/craft_cats.gd
+msgid "Курорт"
+msgstr "Resort"
+
+#: scripts/core/craft_cats.gd
+msgid "Логика"
+msgstr "Logic"
+
+#: scripts/core/craft_cats.gd
+msgid "Лучи"
+msgstr "Beams"
+
+#: scripts/core/craft_cats.gd
+msgid "Места для работников, ящик заказа, копилка, прилавок, удочка, почта, мука и печка"
+msgstr "Workplaces, order box, fish bank, stall, fishing rod, mail, flour and oven"
+
+#: scripts/core/craft_cats.gd
+msgid "Нора, кормушка, ящик запроса и снаряжение червя"
+msgstr "Burrow, feeder, request box and worm gear"
+
+#: scripts/core/craft_cats.gd
+msgid "Огонёк, рычаги, датчики и блоки, которые думают"
+msgstr "Ember, levers, sensors and blocks that think"
+
+#: scripts/core/craft_cats.gd
+msgid "Основа"
+msgstr "Basics"
+
+#: scripts/core/craft_cats.gd
+msgid "Руда, семена, еда и находки — то, что лапками не делают"
+msgstr "Ore, seeds, food and finds — things paws can't make"
+
+#: scripts/core/craft_cats.gd
+msgid "Слитки, стекло, сундук, стены, двери, резина, кирка-коготь — с чего всё начинается"
+msgstr "Ingots, glass, chest, walls, doors, rubber, claw pickaxe — where it all begins"
+
+#: scripts/core/craft_cats.gd
+msgid "Снег, санки и лыжи, канатка, табло и прокат"
+msgstr "Snow, sled and skis, cable car, scoreboard and rental stand"
+
+#: scripts/core/craft_cats.gd
+msgid "Сырьё"
+msgstr "Raw"
+
+#: scripts/core/craft_cats.gd
+msgid "Хозяйство"
+msgstr "Farm"
+
+#: scripts/core/craft_cats.gd
+msgid "Червь"
+msgstr "Worm"
+
 #: scripts/core/creative.gd
 msgid "Мастерская %d"
 msgstr "Workshop %d"
@@ -4799,9 +4863,81 @@ msgstr "dark: the beam went out, grown %d%%"
 msgid "цветёт и светит: %s"
 msgstr "blooming and glowing: %s"
 
+#: scripts/machines/order_box.gd
+msgid "Больше %d в один ящик не заказать."
+msgstr "You can't order more than %d in one box."
+
+#: scripts/machines/order_box.gd
+msgid "В лапе пусто: возьми вещь из рюкзака и положи в ячейку ряда."
+msgstr "Your paw is empty: take an item from the backpack and put it in a row slot."
+
+#: scripts/machines/order_box.gd
+msgid "Вещь «%s» уже заказана в соседней ячейке: число меняй там."
+msgstr "“%s” is already ordered in another slot: change the number there."
+
+#: scripts/machines/order_box.gd
+msgid "Заказ снят: %s."
+msgstr "Order removed: %s."
+
+#: scripts/machines/order_box.gd
+msgid "Заказ: %s × %d."
+msgstr "Order: %s × %d."
+
+#: scripts/machines/order_box.gd
+msgid "Заказ: %s × %d. Работники рядом несут и делают, пока не станет столько."
+msgstr "Order: %s × %d. Workers nearby bring and make it until there are that many."
+
+#: scripts/machines/order_box.gd
+msgid "Сначала положи в ячейку ряда вещь из рюкзака: это образец заказа."
+msgstr "First put an item from the backpack in a row slot: it is the order sample."
+
+#: scripts/machines/order_box.gd
+msgid "Такую вещь заказать нельзя."
+msgstr "This item can't be ordered."
+
 #: scripts/machines/pharos.gd
 msgid "Линза вставлена в маяк."
 msgstr "The lens is set into the lighthouse."
+
+#: scripts/machines/request_box.gd
+msgid " По очереди, рейс за рейсом."
+msgstr " One by one, trip after trip."
+
+#: scripts/machines/request_box.gd
+msgid "Больше %d — только без предела: нажми «−» до конца."
+msgstr "Over %d means no limit: press “−” all the way down."
+
+#: scripts/machines/request_box.gd
+msgid "Груз «%s» — для червя, у которого есть %s."
+msgstr "“%s” is cargo for a worm with the %s."
+
+#: scripts/machines/request_box.gd
+msgid "Груз «%s» — для червя, у которого есть %s. %s"
+msgstr "“%s” is cargo for a worm with the %s. %s"
+
+#: scripts/machines/request_box.gd
+msgid "Червь носит без предела: пока ящик не полон."
+msgstr "The worm brings with no limit: until the box is full."
+
+#: scripts/machines/request_box.gd
+msgid "Червь носит, пока каждого груза меньше %d. Набрал — отдыхает."
+msgstr "The worm brings while each cargo is under %d. Then it rests."
+
+#: scripts/machines/request_box.gd
+msgid "Червь носит: %s.%s"
+msgstr "The worm brings: %s.%s"
+
+#: scripts/machines/request_box.gd
+msgid "Что-то червь носить должен: сначала выбери другой груз, потом сними этот."
+msgstr "The worm must bring something: pick another cargo first, then remove this one."
+
+#: scripts/machines/request_box.gd
+msgid "без предела"
+msgstr "no limit"
+
+#: scripts/machines/request_box.gd
+msgid "до %d каждого"
+msgstr "up to %d each"
 
 #: scripts/machines/siren.gd
 msgid "Сирене нужен луч."
@@ -4900,12 +5036,176 @@ msgid "Эти слова прозвучали мурчанием: так гов�
 msgstr "Those words came out as purring: that's not how we talk in this game"
 
 #: scripts/net/inv_ops.gd
+msgid " — в рюкзаке."
+msgstr " — in the backpack."
+
+#: scripts/net/inv_ops.gd
+msgid " — в рюкзаке. Переложи в хотбар — возьмёшь в лапу."
+msgstr " — in the backpack. Move it to the hotbar to hold it."
+
+#: scripts/net/inv_ops.gd
+msgid " — в хотбаре."
+msgstr " — in the hotbar."
+
+#: scripts/net/inv_ops.gd
 msgid "Брошено: {item} ×{n}. Отойди и вернись — возьмёшь."
 msgstr "Dropped: {item} ×{n}. Step away and come back for it."
 
 #: scripts/net/inv_ops.gd
+msgid "В рюкзаке: %s ×%d — больше не влезло."
+msgstr "In the backpack: %s ×%d — no room for more."
+
+#: scripts/net/inv_ops.gd
+msgid "В рюкзаке: %s ×%d."
+msgstr "In the backpack: %s ×%d."
+
+#: scripts/net/inv_ops.gd
+msgid "Героя нет."
+msgstr "No kitty."
+
+#: scripts/net/inv_ops.gd
 msgid "За дверь: {item} ×{n}. Отойди и вернись — возьмёшь."
 msgstr "Out the door: {item} ×{n}. Step away and come back for it."
+
+#: scripts/net/inv_ops.gd
+msgid "Забрано в инвентарь: %s ×%d"
+msgstr "Taken: %s ×%d"
+
+#: scripts/net/inv_ops.gd
+msgid "Забрано из сундука: %d шт."
+msgstr "Taken from the chest: %d."
+
+#: scripts/net/inv_ops.gd
+msgid "Инвентарь полон — некуда забрать %s."
+msgstr "Backpack full — no room for %s."
+
+#: scripts/net/inv_ops.gd
+msgid "Инвентарь полон: забрано %d, в сундуке осталось %d."
+msgstr "Backpack full: took %d, %d left in the chest."
+
+#: scripts/net/inv_ops.gd
+msgid "Команда не распознана."
+msgstr "Unknown command."
+
+#: scripts/net/inv_ops.gd
+msgid "Места нет — %s не переложить %s."
+msgstr "No room — can't move %s %s."
+
+#: scripts/net/inv_ops.gd
+msgid "Места нет."
+msgstr "No room."
+
+#: scripts/net/inv_ops.gd
+msgid "Метка базы перенесена на этот сундук."
+msgstr "The base marker is now on this chest."
+
+#: scripts/net/inv_ops.gd
+msgid "Не переложить: ячейка занята."
+msgstr "Can't move: the slot is taken."
+
+#: scripts/net/inv_ops.gd
+msgid "Не хватает материалов."
+msgstr "Not enough materials."
+
+#: scripts/net/inv_ops.gd
+msgid "Нет такого рецепта."
+msgstr "No such recipe."
+
+#: scripts/net/inv_ops.gd
+msgid "Нет такой ячейки."
+msgstr "No such slot."
+
+#: scripts/net/inv_ops.gd
+msgid "Нет чертежа: «%s» — в терминале."
+msgstr "No blueprint: “%s” is at a terminal."
+
+#: scripts/net/inv_ops.gd
+msgid "Опоздали: в ячейке уже другое."
+msgstr "Too late: something else is in the slot."
+
+#: scripts/net/inv_ops.gd
+msgid "Переложено %s: %s ×%d"
+msgstr "Moved %s: %s ×%d"
+
+#: scripts/net/inv_ops.gd
+msgid "Постройка далеко."
+msgstr "The building is too far."
+
+#: scripts/net/inv_ops.gd
+msgid "Прокат забрал %s: прокатное не выбрасывают"
+msgstr "The rental stand took back the %s: rentals aren't thrown away"
+
+#: scripts/net/inv_ops.gd
+msgid "Прокатное в сундук не кладут: срок идёт, пока оно у тебя"
+msgstr "Rentals don't go in a chest: time runs while you have them"
+
+#: scripts/net/inv_ops.gd
+msgid "Рецепт ещё закрыт: сначала подбери ингредиент."
+msgstr "The recipe is still locked: pick up an ingredient first."
+
+#: scripts/net/inv_ops.gd
+msgid "Рюкзак полон: освободи ячейку — и бери."
+msgstr "Backpack full: free a slot, then take it."
+
+#: scripts/net/inv_ops.gd
+msgid "Рюкзак пуст (хотбар «Сложить всё» не трогает)."
+msgstr "The backpack is empty (“Put all” leaves the hotbar alone)."
+
+#: scripts/net/inv_ops.gd
+msgid "Скрафчено: %s ×%d"
+msgstr "Made: %s ×%d"
+
+#: scripts/net/inv_ops.gd
+msgid "Скрафчено: %s ×%d — инвентарь полон, лежит под ногами."
+msgstr "Made: %s ×%d — backpack full, it is on the ground."
+
+#: scripts/net/inv_ops.gd
+msgid "Сложено в сундук: %d шт. Хотбар не тронут."
+msgstr "Put in the chest: %d. Hotbar untouched."
+
+#: scripts/net/inv_ops.gd
+msgid "Станков больше нет: крафт только руками."
+msgstr "No more workbenches: you craft by paw."
+
+#: scripts/net/inv_ops.gd
+msgid "Сундук далеко."
+msgstr "The chest is too far."
+
+#: scripts/net/inv_ops.gd
+msgid "Сундук лагеря меткой базы не становится."
+msgstr "The camp chest can't be the base marker."
+
+#: scripts/net/inv_ops.gd
+msgid "Сундук полон: сложено %d, осталось %d."
+msgstr "Chest full: put %d, %d left."
+
+#: scripts/net/inv_ops.gd
+msgid "Сундук пуст."
+msgstr "The chest is empty."
+
+#: scripts/net/inv_ops.gd
+msgid "Чужой сундук. Метку базы ставит только хозяин."
+msgstr "Not your chest. Only its owner sets the base marker."
+
+#: scripts/net/inv_ops.gd
+msgid "Этот сундук меткой базы не становится."
+msgstr "This chest can't be the base marker."
+
+#: scripts/net/inv_ops.gd
+msgid "Ячейка заперта: рюкзак шире с навыком «Большой рюкзак» (пауза → «Навыки котика»)."
+msgstr "Slot locked: the “Big Backpack” skill makes the backpack bigger (pause → “Kitty skills”)."
+
+#: scripts/net/inv_ops.gd
+msgid "в рюкзак"
+msgstr "to backpack"
+
+#: scripts/net/inv_ops.gd
+msgid "в сундук"
+msgstr "to chest"
+
+#: scripts/net/inv_ops.gd
+msgid "в хотбар"
+msgstr "to hotbar"
 
 #: scripts/net/net_away.gd
 msgid "%d дн"
@@ -5912,6 +6212,10 @@ msgid "Хозяйство зовёт: %d. Клик или [J] — журнал, 
 msgstr "The farm is calling: %d. Click or [J] — journal, “Farm” page"
 
 #: scripts/ui/inventory_panel.gd
+msgid " (один груз остаётся всегда)"
+msgstr " (one cargo always stays)"
+
+#: scripts/ui/inventory_panel.gd
 msgid " · взять — только своё"
 msgstr " · take only what is yours"
 
@@ -5928,12 +6232,172 @@ msgid " · положить можно, взять — только своё"
 msgstr " · put things in, take only what is yours"
 
 #: scripts/ui/inventory_panel.gd
+msgid " · пустой можно забрать"
+msgstr " · take when empty"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · пустой можно забрать с собой"
+msgstr " · take it along when empty"
+
+#: scripts/ui/inventory_panel.gd
+msgid " — все вещи игры, даром"
+msgstr " — every item in the game, free"
+
+#: scripts/ui/inventory_panel.gd
+msgid " — руками, сразу в инвентарь%s"
+msgstr " — by paw, straight to backpack%s"
+
+#: scripts/ui/inventory_panel.gd
+msgid "%d–%d из %d · %s"
+msgstr "%d–%d of %d · %s"
+
+#: scripts/ui/inventory_panel.gd
 msgid "%s (ещё %d)"
 msgstr "%s (%d more)"
 
 #: scripts/ui/inventory_panel.gd
+msgid "%s · %d–%d из %d ▲▼"
+msgstr "%s · %d–%d of %d ▲▼"
+
+#: scripts/ui/inventory_panel.gd
+msgid "%s принесёт за рейс %d"
+msgstr "%s brings %d per trip"
+
+#: scripts/ui/inventory_panel.gd
+msgid "%s — выбрать; «−» и «+» меняют число"
+msgstr "%s — select; “−” and “+” change the number"
+
+#: scripts/ui/inventory_panel.gd
 msgid "%s — есть %d / нужно %d"
 msgstr "%s — have %d / need %d"
+
+#: scripts/ui/inventory_panel.gd
+msgid "%s — заказать вместо этого: %s"
+msgstr "%s — order this instead: %s"
+
+#: scripts/ui/inventory_panel.gd
+msgid "%s — пусть носит и это. Выбрано несколько — носит по очереди"
+msgstr "%s — bring this too. With several picked, it brings them in turn"
+
+#: scripts/ui/inventory_panel.gd
+msgid "%s — сделать: результат сразу в рюкзаке."
+msgstr "%s — make: the result goes to the backpack."
+
+#: scripts/ui/inventory_panel.gd
+msgid "%s — стопка сразу в рюкзаке."
+msgstr "%s — the stack goes to the backpack."
+
+#: scripts/ui/inventory_panel.gd
+msgid "%s: держать %d"
+msgstr "%s: keep %d"
+
+#: scripts/ui/inventory_panel.gd
+msgid "%s: есть %d из %d"
+msgstr "%s: have %d of %d"
+
+#: scripts/ui/inventory_panel.gd
+msgid "%s: есть %d из %d. Число меняют «−» и «+»."
+msgstr "%s: have %d of %d. “−” and “+” change the number."
+
+#: scripts/ui/inventory_panel.gd
+msgid ". Слиток — две руды."
+msgstr ". An ingot is two ores."
+
+#: scripts/ui/inventory_panel.gd
+msgid "E / Esc — закрыть"
+msgstr "E / Esc — close"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Q или клик мимо окна — бросить"
+msgstr "Q or click outside — throw"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Q — бросить одну штуку вперёд: на землю или другу в лапы"
+msgstr "Q — throw one forward: to the ground or a friend's paws"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Shift+ЛКМ перекладывает стопку между сундуком и инвентарём."
+msgstr "Shift+click moves a stack between chest and backpack."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Shift+ЛКМ — забрать стопку в инвентарь"
+msgstr "Shift+click — take the stack"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Shift+ЛКМ — переложить в сундук/инвентарь"
+msgstr "Shift+click — move to chest/backpack"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Shift+ЛКМ — переложить в хотбар"
+msgstr "Shift+click — move to hotbar"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Shift+ЛКМ — положить стопку в сундук"
+msgstr "Shift+click — put the stack in the chest"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Shift+ЛКМ — убрать из хотбара в рюкзак"
+msgstr "Shift+click — move from hotbar to backpack"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Shift+ЛКМ — хотбар/рюкзак"
+msgstr "Shift+click — hotbar/backpack"
+
+#: scripts/ui/inventory_panel.gd
+msgid "«переложить» переносит стопку."
+msgstr "“move” moves a stack."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Без «осмотра»: тап — взять в лапу, тап по другой ячейке — положить"
+msgstr "Without “inspect”: tap to hold, tap another slot to put down"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Больше"
+msgstr "More"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Бросить стопку из лапы вперёд. Друг подберёт сразу, ты сам — когда отойдёшь и вернёшься."
+msgstr "Throw the stack forward. A friend picks it up at once, you — after you walk away and back."
+
+#: scripts/ui/inventory_panel.gd
+msgid "В руке: %s ×%d"
+msgstr "Holding: %s ×%d"
+
+#: scripts/ui/inventory_panel.gd
+msgid "ВЫ"
+msgstr "YOU"
+
+#: scripts/ui/inventory_panel.gd
+msgid "ВЫ · верхний ряд — хотбар"
+msgstr "YOU · top row — hotbar"
+
+#: scripts/ui/inventory_panel.gd
+msgid "ВЫ · ряды %d–%d из %d · листай ▲▼"
+msgstr "YOU · rows %d–%d of %d · scroll ▲▼"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Возьми вещь из рюкзака и положи в эту ячейку: она станет образцом заказа и останется у тебя."
+msgstr "Put an item from your backpack in this slot: it becomes the order sample and stays yours."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Возьми вещь из рюкзака и положи сюда: это образец. Вещь останется у тебя"
+msgstr "Put an item from your backpack here: it is the sample. The item stays yours"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Все вещи игры подряд"
+msgstr "Every item in the game"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Всё делается лапками: без станка, сразу в рюкзак."
+msgstr "All made by paw: no workbench, straight to the backpack."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Всё открыто"
+msgstr "All open"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Выбрано. %s — снять%s"
+msgstr "Picked. %s — remove%s"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Где взять: %s"
@@ -5944,6 +6408,18 @@ msgid "Делается лапками · сразу"
 msgstr "Made by paw · right away"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Дуги %d/%d"
+msgstr "Arcs %d/%d"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Забрать"
+msgstr "Take"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Забрать всё"
+msgstr "Take all"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Забрать своё"
 msgstr "Take mine"
 
@@ -5952,20 +6428,72 @@ msgid "Забрать своё: что положил сам, пока сосе�
 msgstr "Take mine: what you put in yourself, until the neighbor has used it, and your own blocks the neighbor removed from their buildings."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Заказ"
+msgstr "Order"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Заказы хозяина: менять нельзя"
 msgstr "The owner's orders: cannot be changed"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Закрыть инвентарь. Предмет в руке вернётся в ячейку."
+msgstr "Close the backpack. The held item goes back to its slot."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Как пользоваться — в журнале, вкладка «Находки»"
 msgstr "How to use it — in the journal, “Finds” tab"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Клик"
+msgstr "Click"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Крафт"
+msgstr "Crafting"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Крафт только руками."
 msgstr "Made by paw only."
 
 #: scripts/ui/inventory_panel.gd
+msgid "ЛКМ по ячейке — положить"
+msgstr "Click a slot — put down"
+
+#: scripts/ui/inventory_panel.gd
+msgid "ЛКМ — взять в руку, ПКМ — взять половину"
+msgstr "Click — hold, right click — take half"
+
+#: scripts/ui/inventory_panel.gd
+msgid "ЛКМ — взять/положить"
+msgstr "Click — take/put"
+
+#: scripts/ui/inventory_panel.gd
+msgid "МАСТЕРСКАЯ"
+msgstr "WORKSHOP"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Мастер, корзина и тележка рядом несут и делают, пока не станет столько"
+msgstr "The crafter, basket and cart nearby bring and make it until there are that many"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Мастерская: бери сколько нужно."
 msgstr "Workshop: take as many as you need."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Меньше; до конца — без предела"
+msgstr "Less; at the end — no limit"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Меньше; на единице — снять заказ"
+msgstr "Less; at one — remove the order"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Наведи — что нужно. Клик — сделать."
+msgstr "Hover — what it needs. Click — make."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Наведи — что это. Клик — стопка в рюкзак."
+msgstr "Hover — what it is. Click — stack to backpack."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Не хватает: %s — %s."
@@ -5980,6 +6508,66 @@ msgid "Не хватает: %s. %s — %s."
 msgstr "Missing: %s. %s — %s."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Нужен %s: надень на червя (E у норы)"
+msgstr "Needs the %s: put it on the worm (E at the burrow)"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Обменять можно только всю стопку: сначала положи её в пустую ячейку."
+msgstr "Only a whole stack can be swapped: put it in an empty slot first."
+
+#: scripts/ui/inventory_panel.gd
+msgid "ПКМ — половина"
+msgstr "Right click — half"
+
+#: scripts/ui/inventory_panel.gd
+msgid "ПКМ — положить 1"
+msgstr "Right click — put 1"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Переложить весь рюкзак в сундук. Хотбар (верхний ряд) остаётся при тебе."
+msgstr "Move the whole backpack into the chest. The hotbar (top row) stays with you."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Переложить всё из сундука в инвентарь (что влезет)."
+msgstr "Move everything from the chest to your backpack (what fits)."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Подойди к сундуку или тайнику руины и нажми E — его ячейки появятся здесь. "
+msgstr "Walk up to a chest or a ruin stash and press E — its slots show up here. "
+
+#: scripts/ui/inventory_panel.gd
+msgid "Пока пусто. Накопай камень и глину — тут появится рецепт горелки. Каждая новая находка открывает новый рецепт."
+msgstr "Empty for now. Dig stone and clay — the burner recipe shows up here. Each new find opens a new recipe."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Положи в ячейку вещь из рюкзака"
+msgstr "Put an item from your backpack in the slot"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Пустая ячейка заказа"
+msgstr "Empty order slot"
+
+#: scripts/ui/inventory_panel.gd
+msgid "РЕЦЕПТЫ"
+msgstr "RECIPES"
+
+#: scripts/ui/inventory_panel.gd
+msgid "РЮКЗАК И КРАФТ"
+msgstr "BACKPACK AND CRAFTING"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Руками сразу и без станка. Слиток — две руды."
+msgstr "By paw, at once, no workbench. An ingot is two ores."
+
+#: scripts/ui/inventory_panel.gd
+msgid "СУНДУК"
+msgstr "CHEST"
+
+#: scripts/ui/inventory_panel.gd
+msgid "СУНДУК НЕ ОТКРЫТ"
+msgstr "NO CHEST OPEN"
+
+#: scripts/ui/inventory_panel.gd
 msgid "СУНДУК СОСЕДА"
 msgstr "NEIGHBOR'S CHEST"
 
@@ -5988,8 +6576,221 @@ msgid "Своё"
 msgstr "Mine"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Сделать меткой базы"
+msgstr "Make base marker"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Сколько держать каждого груза: %s"
+msgstr "How much of each cargo to keep: %s"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Сложить"
+msgstr "Put"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Сложить всё"
+msgstr "Put all"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Сначала положи в ячейку ряда вещь из рюкзака"
+msgstr "First put an item from your backpack in a row slot"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Сундук лагеря меткой не становится"
+msgstr "The camp chest can't be a marker"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Сундук соседа меткой не становится"
-msgstr "The neighbor's chest cannot be the base marker"
+msgstr "Neighbor's chest can't be a marker"
+
+#: scripts/ui/inventory_panel.gd
+msgid "ТАЙНИК «%s»"
+msgstr "STASH “%s”"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Тап"
+msgstr "Tap"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Тап без «осмотра»"
+msgstr "Tap without “inspect”"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Тап по вещи — стопка в рюкзак."
+msgstr "Tap an item — stack to backpack."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Тап по рецепту — сделать."
+msgstr "Tap a recipe to make it."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Тап по ячейке или рецепту покажет, что это и хватает ли. Ещё раз — спрятать."
+msgstr "Tap a slot or recipe to see what it is and if you have enough. Again — hide."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Тап по ячейке переложит стопку: из сундука в рюкзак или обратно. Ещё раз — отмена."
+msgstr "Tap a slot to move the stack: from chest to backpack or back. Again — cancel."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Теперь можно сделать: %s"
+msgstr "Now you can make: %s"
+
+#: scripts/ui/inventory_panel.gd
+msgid "ЧТО ДЕРЖАТЬ — вещь из рюкзака и число"
+msgstr "WHAT TO KEEP — an item from the backpack and a number"
+
+#: scripts/ui/inventory_panel.gd
+msgid "ЧТО НОСИТЬ ЧЕРВЮ — %s"
+msgstr "WHAT THE WORM BRINGS — %s"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Червь идёт в рейс, пока под числом есть место на целый груз. Без предела — пока ящик не полон"
+msgstr "The worm goes on trips while there is room for a full load under the number. No limit — until the box is full"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Червь из норы рядом будет носить это сюда"
+msgstr "A worm from a burrow nearby will bring this here"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Червь носит"
+msgstr "The worm brings"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Чертежи: %d из %d"
+msgstr "Blueprints: %d of %d"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Чтобы мастерить, закрой сундук и открой рюкзак."
+msgstr "To craft, close the chest and open the backpack."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Чужой — метку ставит хозяин"
+msgstr "Not yours — owner sets marker"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Это метка базы"
+msgstr "It's the base marker"
+
+#: scripts/ui/inventory_panel.gd
+msgid "ЯЩИК ЗАКАЗА"
+msgstr "ORDER BOX"
+
+#: scripts/ui/inventory_panel.gd
+msgid "ЯЩИК ЗАПРОСА"
+msgstr "REQUEST BOX"
+
+#: scripts/ui/inventory_panel.gd
+#: scripts/ui/touch_controls.gd
+msgid "бросить"
+msgstr "throw"
+
+#: scripts/ui/inventory_panel.gd
+msgid "бросить — на землю или другу в лапы"
+msgstr "throw — to the ground or a friend's paws"
+
+#: scripts/ui/inventory_panel.gd
+msgid "верхний ряд — хотбар"
+msgstr "top row — hotbar"
+
+#: scripts/ui/inventory_panel.gd
+msgid "верхний ряд — хотбар (%s)"
+msgstr "top row — hotbar (%s)"
+
+#: scripts/ui/inventory_panel.gd
+msgid "вещь"
+msgid_plural "вещей"
+msgstr[0] "item"
+msgstr[1] "items"
+
+#: scripts/ui/inventory_panel.gd
+msgid "есть %d из %d"
+msgstr "have %d of %d"
+
+#: scripts/ui/inventory_panel.gd
+msgid "закроешь панель — вернётся в инвентарь"
+msgstr "close the panel — it goes back to the backpack"
+
+#: scripts/ui/inventory_panel.gd
+msgid "закроешь — вернётся в рюкзак"
+msgstr "close — it goes back to the backpack"
+
+#: scripts/ui/inventory_panel.gd
+msgid "закрыть"
+msgstr "close"
+
+#: scripts/ui/inventory_panel.gd
+msgid "закрыть — убрать панель"
+msgstr "close — hide the panel"
+
+#: scripts/ui/inventory_panel.gd
+msgid "замочки — навык «Большой рюкзак»"
+msgstr "locks — “Big Backpack” skill"
+
+#: scripts/ui/inventory_panel.gd
+msgid "клик — загрузить"
+msgstr "click — load"
+
+#: scripts/ui/inventory_panel.gd
+msgid "клик — сделать"
+msgstr "click — make"
+
+#: scripts/ui/inventory_panel.gd
+msgid "клик — стопка твоя"
+msgstr "click — the stack is yours"
+
+#: scripts/ui/inventory_panel.gd
+msgid "колесо мыши — листать"
+msgstr "mouse wheel — scroll"
+
+#: scripts/ui/inventory_panel.gd
+msgid "листай пальцем"
+msgstr "swipe to scroll"
+
+#: scripts/ui/inventory_panel.gd
+msgid "наведи — подсказка"
+msgstr "hover — tip"
+
+#: scripts/ui/inventory_panel.gd
+msgid "наведи — что нужно, клик — сделать"
+msgstr "hover — what it needs, click — make"
+
+#: scripts/ui/inventory_panel.gd
+msgid "не хватает"
+msgstr "missing"
+
+#: scripts/ui/inventory_panel.gd
+msgid "нет станка"
+msgstr "no workbench"
+
+#: scripts/ui/inventory_panel.gd
+msgid "осмотр"
+msgstr "inspect"
+
+#: scripts/ui/inventory_panel.gd
+msgid "осмотр — что это"
+msgstr "inspect — what it is"
+
+#: scripts/ui/inventory_panel.gd
+msgid "переложить"
+msgstr "move"
+
+#: scripts/ui/inventory_panel.gd
+msgid "переложить — стопка"
+msgstr "move — a stack"
+
+#: scripts/ui/inventory_panel.gd
+msgid "рецепт"
+msgid_plural "рецептов"
+msgstr[0] "recipe"
+msgstr[1] "recipes"
+
+#: scripts/ui/inventory_panel.gd
+msgid "станок далеко"
+msgstr "workbench far"
+
+#: scripts/ui/inventory_panel.gd
+msgid "стопка в рюкзак — даром"
+msgstr "stack to backpack — free"
 
 #: scripts/ui/inventory_panel.gd
 msgid "сундук заперт: положить можно, взять — нет"
@@ -5998,6 +6799,26 @@ msgstr "chest is locked: you can put things in, but not take them out"
 #: scripts/ui/inventory_panel.gd
 msgid "сундук соседа: положить можно, взять — только своё"
 msgstr "neighbor's chest: put things in, take only what is yours"
+
+#: scripts/ui/inventory_panel.gd
+msgid "сундук: подойди и нажми E"
+msgstr "chest: walk up and press E"
+
+#: scripts/ui/inventory_panel.gd
+msgid "тап по ячейке — положить"
+msgstr "tap a slot — put down"
+
+#: scripts/ui/inventory_panel.gd
+msgid "тап — взять"
+msgstr "tap — take"
+
+#: scripts/ui/inventory_panel.gd
+msgid "тап — сделать"
+msgstr "tap — make"
+
+#: scripts/ui/inventory_panel.gd
+msgid "тап — стопка твоя"
+msgstr "tap — the stack is yours"
 
 #: scripts/ui/journal_panel.gd
 msgid "{name} — решена"
@@ -7444,10 +8265,6 @@ msgstr "day %d"
 #: scripts/ui/touch_controls.gd
 msgid "бег"
 msgstr "run"
-
-#: scripts/ui/touch_controls.gd
-msgid "бросить"
-msgstr "throw"
 
 #: scripts/ui/touch_controls.gd
 msgid "время"
