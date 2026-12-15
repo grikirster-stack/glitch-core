@@ -45,8 +45,10 @@ const KEEPER_AREA_CELLS: int = 4000
 ## Случаи, на которые у хранителя есть фразы (KeeperRules.DEFAULT_PHRASES — умолчания). Номер
 ## случая идёт по сети: только дописывать в конец.
 ## idea — он придумал постройку сам (голова, этап К3г): названия у неё в игре нет.
-## dig — блоки кончились, идёт добывать их сам.
-const KEEPER_CASES: Array = ["hello", "fix", "tidy", "done", "wait", "patch", "new", "fuel", "idea", "dig"]
+## dig — блоки кончились, идёт добывать их сам. mine — порода в его шахте кончилась, открывает
+## новую рядом. sow — засевает гелем пустоты своих шахт.
+const KEEPER_CASES: Array = ["hello", "fix", "tidy", "done", "wait", "patch", "new", "fuel", "idea", "dig", "mine",
+		"sow"]
 ## Нашивок на грудке (keeper.patches) — не больше: он вышивает их одну за другой.
 const KEEPER_PATCHES: int = 12
 ## Во фразе хранителя — имя того, к кому он обращается (KeeperRules.fill), и название того, что

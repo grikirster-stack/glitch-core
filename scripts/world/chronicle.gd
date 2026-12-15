@@ -8,7 +8,7 @@ extends RefCounted
 ##   {"a": первая смена, "b": последняя, "who": [ники], "n": {счёт соседа}, "ev": [события]}
 ##   n   — что сделал сосед (KeeperPost) за эти смены: fix — поставил блоков (починка и свои
 ##         постройки), tidy — убрал лишних, dig — выкопал в шахте, chop — срубил деревьев,
-##         fuel — подкинул угля в огоньки;
+##         fuel — подкинул угля в огоньки, sow — посеял геля в пустотах своих шахт;
 ##   ev  — [вид, строка, строка, число] по порядку появления, виды — KINDS.
 ## Смена кончилась — её запись сливается с предыдущей, если играли те же и смены идут подряд
 ## (не длиннее SPAN_MAX смен): день в игре — четыре минуты, строка на каждую была бы шумом.
@@ -42,6 +42,7 @@ const TICK: float = 5.0
 ##   in     — прилетел котолётом: ник, название мира отлёта, сколько раз;
 ##   lib    — сосед собрал постройку из библиотеки устава: её название;
 ##   own    — сосед придумал и построил своё: название ("" — без названия), сколько;
+##   mine   — порода в шахте соседа кончилась, он открыл новую рядом: которую по счёту;
 ##   gift   — игрок положил соседу в сундук нужные блоки: ник, "", сколько (взял назад — меньше);
 ##   jump   — рекорд прыжка курорта: ник, "", метры;
 ##   speed  — рекорд скорости курорта: ник, "", км/ч;
@@ -51,13 +52,14 @@ const TICK: float = 5.0
 ##   free   — хозяина не было дольше срока, его хозяйство стало общим (NetLapse, ADR-018,
 ##            этап С2): ник ("" — неизвестен), "", сколько построек;
 ##   out    — улетел котолётом: ник, название мира назначения, сколько раз.
-const KINDS: Array[String] = ["in", "lib", "own", "gift", "jump", "speed", "raid", "hit", "signal", "brew", "free",
-		"out"]
+const KINDS: Array[String] = ["in", "lib", "own", "mine", "gift", "jump", "speed", "raid", "hit", "signal", "brew",
+		"free", "out"]
 ## Счёт соседа: ключ → как он назван в записи. «Поставлено» и «убрано лишних», а не «починено»
 ## и «убрано чужих»: в тот же счёт идут блоки его собственных построек и старая постройка,
 ## которую он разобрал, чтобы на её месте собрать новую.
+# i18n: таблица
 const WORK: Array = [["fix", "поставлено блоков"], ["tidy", "убрано лишних"], ["dig", "выкопано в шахте"],
-		["chop", "срублено деревьев"], ["fuel", "подкинуто угля"]]
+		["chop", "срублено деревьев"], ["fuel", "подкинуто угля"], ["sow", "посеяно геля"]]
 ## Файл хроники у выделенного сервера больше этого уходит в «.old» и начинается заново.
 const FILE_MAX: int = 512 * 1024
 
@@ -269,8 +271,8 @@ static func _add_event(rec: Dictionary, kind: String, s1: String, s2: String, n:
 		if String(e[0]) != kind:
 			continue
 		match kind:
-			"jump", "speed", "signal":
-				# Рекорд и номер сигнала только растут: остаётся последний.
+			"jump", "speed", "signal", "mine":
+				# Рекорд, номер сигнала и номер шахты только растут: остаётся последний.
 				if n < int(e[3]):
 					return false
 				ev.remove_at(i)
@@ -311,7 +313,8 @@ static func _counts_now() -> Dictionary:
 	var post: KeeperPost = World.keeper_post()
 	if post == null or not is_instance_valid(post):
 		return {}
-	return {"fix": post.fixed, "tidy": post.tidied, "dig": post.dug, "chop": post.chopped, "fuel": post.fed}
+	return {"fix": post.fixed, "tidy": post.tidied, "dig": post.dug, "chop": post.chopped, "fuel": post.fed,
+			"sow": post.sown}
 
 
 ## Что сосед сделал с прошлого рассвета — в запись смены day.
@@ -416,8 +419,8 @@ static func head(rec: Dictionary, keeper: bool) -> String:
 
 
 ## Что было за запись — фразами без точки на конце, по порядку (пусто — только заголовок):
-## рейсы сюда, что сделал сосед, постройки, помощь, рекорды, налёты, сигнал, рецепт края, рейсы
-## отсюда.
+## рейсы сюда, что сделал сосед, постройки, новая шахта, помощь, рекорды, налёты, сигнал, рецепт
+## края, рейсы отсюда.
 ## keeper_name — имя соседа. Род имён неизвестен: вместо «поставил» и «прилетела» — «поставлено»
 ## и «рейс». own_names — показывать ли названия построек, которые сосед придумал сам: их
 ## сочинила модель, и игроку, у которого свой текст в чате выключен, они не показываются
@@ -430,7 +433,7 @@ static func sentences(rec: Dictionary, keeper_name: String = "", own_names: bool
 	var counts: Dictionary = rec.get("n", {})
 	for pair in WORK:
 		if int(counts.get(pair[0], 0)) > 0:
-			work.append("%s: %d" % [String(pair[1]), int(counts[pair[0]])])
+			work.append("%s: %d" % [Tr.s(String(pair[1])), int(counts[pair[0]])])
 	if not work.is_empty():
 		parts.append("%s — %s" % [keeper_name if keeper_name != "" else "Сосед", ", ".join(work)])
 	var built: PackedStringArray = PackedStringArray()
@@ -455,6 +458,9 @@ static func sentences(rec: Dictionary, keeper_name: String = "", own_names: bool
 		parts.append("Придумано и построено: %s%s" % [", ".join(own), " и ещё %d" % own_more if own_more > 0 else ""])
 	elif own_more > 0:
 		parts.append("Придумано и построено своих построек: %d" % own_more)
+	for e in ev:
+		if String(e[0]) == "mine":
+			parts.append(Tr.s("Порода в шахте соседа кончилась — открыта новая рядом, уже %d-я") % int(e[3]))
 	if not gifts.is_empty():
 		parts.append("Помощь соседу блоками: %s" % ", ".join(gifts))
 	for e in ev:

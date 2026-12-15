@@ -185,6 +185,12 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			# просит каждая.
 			"atelier": {"cells": Atelier.CELLS, "spool": Atelier.SPOOL, "gift": Atelier.GIFT,
 				"prices": _spool_prices(), "guides": _guide_threads()},
+			# Шахты и гель соседа (ADR-009 § 21): клеток геля за ходку, секунд между ходками и до
+			# всхода; как медленно он копает (с на единицу твёрдости), сколько несёт за ходку и
+			# сколько клеток в шахте под постом и во всех его шахтах.
+			"keeper_gel": {"trip": Balance.GEL_TRIP, "every": Balance.GEL_EVERY, "grow": Balance.GEL_GROW,
+				"dig_slow": KeeperPost.DIG_SLOW, "carry": 8,
+				"mine_cells": KeeperRules.MINE_W * KeeperRules.MINE_DEPTH, "mines": KeeperRules.MINES_MAX},
 			# Цветок света (ADR-018 § 4, docs/light-flower.md): секунд луча по числу основных
 			# цветов в нём, лепестков с цветка, во сколько раз быстрее первый цветок мира,
 			# лепестки по маскам цвета луча, радужный лепесток и цвет луча от топлива горелки.

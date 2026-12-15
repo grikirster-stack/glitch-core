@@ -5704,7 +5704,7 @@ func _wild_tile(t: int) -> bool:
 	match t:
 		IDs.T.AIR, IDs.T.STONE, IDs.T.DIRT, IDs.T.GRASS, IDs.T.SAND, IDs.T.SANDSTONE, IDs.T.MOSS, \
 				IDs.T.TREE, IDs.T.LEAVES, IDs.T.WATER, IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.COAL_ORE, \
-				IDs.T.CRYSTAL_ORE, IDs.T.SCRAP_ORE, IDs.T.SULFUR_ORE:
+				IDs.T.CRYSTAL_ORE, IDs.T.SCRAP_ORE, IDs.T.SULFUR_ORE, IDs.T.GEL:
 			return true
 	return false
 
@@ -8104,18 +8104,23 @@ func plant_denial(kind: String, cell: Vector2i, tier: int = 0) -> String:
 
 
 ## Посаженное растение (born — Game.game_time): в конец списка, номера не съезжают.
-## dna — ДНК посадившего (Dna; 0 — её нет): дерево растёт по ней.
-func add_planted(kind: String, x: int, ground: int, born: float, dna: int = 0) -> Plant:
+## dna — ДНК посадившего (Dna; 0 — её нет): дерево растёт по ней. by — его ник ("" — сажал
+## не котик: рассвет, редактор карты): табличка у растения. И то и другое — только у деревьев
+## и куста (Plant.takes_dna): колоски — урожай, их не подписывают.
+func add_planted(kind: String, x: int, ground: int, born: float, dna: int = 0, by: String = "") -> Plant:
 	_add_plant(kind, x, ground)
 	var p: Plant = plants[plants.size() - 1]
 	p.born = born
 	p.dna = dna if Plant.takes_dna(p.kind) else 0
+	p.by = Plant.clean_by(by) if Plant.takes_dna(p.kind) else ""
 	return p
 
 
 ## Растения мира для сети и сохранения: [вид, x, y земли, born, растёт] по номерам. У дерева
 ## с ДНК посадившего (Plant.dna) — шестое поле, она сама; у остальных его нет: список уходит
 ## клиентам целиком при каждой перемене, и лишнее поле у сотен деревьев — лишний трафик.
+## У дерева и куста, которые посадил котик (Plant.by), — седьмое поле, его ник; шестое при
+## этом есть всегда (ДНК или 0). Срубленному подпись ни к чему — в его записи ника нет.
 func plant_specs() -> Array:
 	var out: Array = []
 	for p in plants:
@@ -8124,8 +8129,11 @@ func plant_specs() -> Array:
 			continue
 		var c: Vector2i = world_to_cell((p as Plant).global_position)
 		var row: Array = [(p as Plant).kind, c.x, c.y, (p as Plant).born, (p as Plant).alive]
-		if (p as Plant).dna != 0:
+		var by: String = (p as Plant).by if (p as Plant).alive else ""
+		if (p as Plant).dna != 0 or by != "":
 			row.append((p as Plant).dna)
+		if by != "":
+			row.append(by)
 		out.append(row)
 	return out
 
@@ -8178,6 +8186,11 @@ func apply_plant_specs(specs: Array) -> void:
 		(p as Plant).alive = bool(s[4])
 		# ДНК посадившего — шестым полем; чужую запись (не ДНК) не принимаем.
 		(p as Plant).dna = Dna.clean(int(s[5])) if (s as Array).size() > 5 and Plant.takes_dna(kind) else 0
+		# Ник посадившего — седьмым; что не ник, то пусто. Список приходит при каждой перемене в
+		# мире, а ник проверяет фильтр слов — прежний ник заново не проверяем.
+		var by = s[6] if (s as Array).size() > 6 and Plant.takes_dna(kind) else ""
+		if not (by is String) or String(by) != (p as Plant).by:
+			(p as Plant).by = Plant.clean_by(by)
 	# Каучуковое дерево, которого в списке нет, появилось в генераторе позже файла (мир
 	# старше резины): оно встаёт, только если его место герой не застроил и не срыл. То же —
 	# колоски и гнёзда пыхтунов (Plant.LATE_KINDS): им хватает двух свободных клеток.
