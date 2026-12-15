@@ -152,6 +152,8 @@ const HINT_LEDGE_TIMES: int = 3
 const HINT_BIRD: String = "Ты птичка — лети! Ещё %d с"   # i18n: таблица
 ## Герой — мышка: сколько секунд ещё бегать. Одна строка и клавиатуре, и телефону.
 const HINT_MOUSE: String = "Ты мышка — беги! Ещё %d с"   # i18n: таблица
+## Зелье кончилось, а котику тут тесно (ADR-029, этап К2): мышка ждёт простора.
+const HINT_MOUSE_TIGHT: String = "Котику тут тесно: выберись на простор"   # i18n: таблица
 ## Ближе этого котик-ниндзя «рядом», px: чуть дальше, чем он держится от героя.
 const NINJA_HINT_REACH: float = 260.0
 ## Плашка «Забрать» на телефоне — кнопка: место под значок слева от подписи, px.
@@ -1049,6 +1051,8 @@ func _hint_for(_pos: Vector2) -> String:
 		return tr(HINT_BIRD) % ceili(player.bird_t)
 	# Мышка (мышиное зелье, ADR-029): то же — лапки малы, плашка считает секунды.
 	if player.is_mouse():
+		if player.mouse_tight:
+			return tr(HINT_MOUSE_TIGHT)
 		return tr(HINT_MOUSE) % ceili(player.mouse_t)
 	# В гостях — своя карта домика: дверь, вещи, лесенка, хозяин.
 	if player.house != null and is_instance_valid(player.house) and player.house.interior != null:

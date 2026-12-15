@@ -84,7 +84,9 @@ func _process(delta: float) -> void:
 	show_name = near and hp.distance_to(global_position) < NAME_DIST and _nearest_to(hp)
 	if _at_home_inside:
 		chaser.drop()
-	if not _at_home_inside and chaser.tick(self, delta):
+	if not _at_home_inside and _mouse_play(hero, hp, delta):
+		chaser.drop()   # мышка важнее мячика
+	elif not _at_home_inside and chaser.tick(self, delta):
 		pass   # бежит к мячику или бьёт по нему: на героя не оглядывается
 	elif near or _at_home_inside:
 		# Герой рядом — стоим и смотрим на него.
@@ -99,6 +101,65 @@ func _process(delta: float) -> void:
 		marker = Village.marker(Game.village, index, inv)
 		_kitten_talk()
 	queue_redraw()
+
+
+## Мышка рядом (герой выпил мышиное зелье, ADR-029, § 11): житель её замечает — он же котик.
+## Говорит «Ой, мышка!» и подбегает посмотреть: по своей улице и только по ровному (зона и
+## проверка дороги — те же, что у игры с мячиком, BallChaser). Догнал — узнаёт котика по
+## бубенчику. Мышке от этого ничего не бывает: это игра, не охота. Жители у каждого игрока
+## свои и бегут за его героем — по сети ничего не идёт.
+const MOUSE_RUN: float = 80.0
+## Ближе этого житель мышку «догнал», px.
+const MOUSE_TOUCH: float = 12.0
+## «Ой, мышка!» — не чаще раза в столько секунд.
+const MOUSE_SAY_GAP: float = 9.0
+## Мышка выше или ниже жителя больше чем на столько px — она не на его улице.
+const MOUSE_LEVEL: float = 28.0
+## Сколько раз житель побежал к мышке и сколько раз догнал (сценарии).
+var mouse_runs: int = 0
+var mouse_caught: int = 0
+var _mouse_on: bool = false
+var _mouse_met: bool = false
+var _mouse_said: float = -1.0e9
+var _mouse_lines: int = 0
+
+
+## Кадр игры с мышкой. true — житель занят ею: на прогулку и к мячику не идёт.
+func _mouse_play(hero, hp: Vector2, delta: float) -> bool:
+	var seen: bool = near and hero != null and is_instance_valid(hero) and hero.has_method("is_mouse") \
+			and bool(hero.is_mouse()) and absf(hp.y - global_position.y) <= MOUSE_LEVEL
+	if not seen:
+		if _mouse_on:
+			# Мышка убежала или снова котик: постоять — и обратно к своему месту.
+			_mouse_on = false
+			_mouse_met = false
+			_idle_t = 0.6
+			_target_x = home.x + _rng.randf_range(-WANDER, WANDER)
+		return false
+	if not _mouse_on:
+		_mouse_on = true
+		mouse_runs += 1
+	facing = 1 if hp.x >= global_position.x else -1
+	if absf(hp.x - position.x) <= MOUSE_TOUCH:
+		walk_anim = 0.0
+		if not _mouse_met:
+			_mouse_met = true
+			say(Tr.s(String(Village.MOUSE_CAUGHT[mouse_caught % Village.MOUSE_CAUGHT.size()])))
+			mouse_caught += 1
+		return true
+	if breath - _mouse_said >= MOUSE_SAY_GAP and say_t <= 0.0:
+		_mouse_said = breath
+		say(Tr.s(String(Village.MOUSE_SEEN[(index + _mouse_lines) % Village.MOUSE_SEEN.size()])))
+		_mouse_lines += 1
+	var want: float = clampf(hp.x, chaser.zone_lo, chaser.zone_hi)
+	var dx: float = want - position.x
+	if absf(dx) < 1.0 or not chaser._span_clear(position.x, want):
+		walk_anim = 0.0
+		return true
+	var step: float = signf(dx) * minf(absf(dx), MOUSE_RUN * delta)
+	position.x += step
+	walk_anim += absf(step) * 0.08
+	return true
 
 
 ## Малыш этого жителя сидит на крыше (Kitten, ADR-027) — хозяин просит героя помочь, когда

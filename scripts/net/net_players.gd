@@ -394,6 +394,9 @@ func _on_input(sender: int, payload: PackedByteArray) -> void:
 	# В гостях (BIT_INSIDE, #949): владелец на карте домика или каюты — на улице его нет.
 	# В какой дом он вошёл, прокси запоминает на входе (Player.net_set_inside, #1037).
 	p.net_set_inside((int(d["keys"]) & (1 << NetCodec.BIT_INSIDE)) != 0 and indoor_spot(d["pos"]), d["pos"])
+	# Малое тело (BIT_SMALL, ADR-029): мышка, у которой срок зелья вышел, растёт у владельца —
+	# когда ему хватило места. Прокси узнаёт об этом здесь.
+	p.net_small((int(d["keys"]) & (1 << NetCodec.BIT_SMALL)) != 0)
 	# Граница хотбара — как у владельца (шесть ячеек или десять), а не как у хоста: по ней
 	# выбирается ячейка, перекладывается стопка и собирается мешок при гибели. Стопки не
 	# двигаем: ячейки 7–10 у владельца с шестью — обычный рюкзак.
@@ -422,7 +425,7 @@ func _on_input(sender: int, payload: PackedByteArray) -> void:
 		var in_cabin: bool = Game.voyage != null and (Game.voyage.aboard as Dictionary).has(sender)
 		# То же в домике Мурграда: дом у холма или с соседом вплотную — клетки мира под его
 		# картой твёрдые, и хост возвращал героя к двери.
-		if position_ok(p.global_position, pos, dt, riding or in_cabin or p.net_inside):
+		if position_ok(p.global_position, pos, dt, riding or in_cabin or p.net_inside, p.body):
 			p.global_position = pos
 			p.vel = d["vel"]
 			p.facing = -1 if (flags & NetCodec.IF_FACING_LEFT) != 0 else 1
@@ -442,13 +445,16 @@ func _on_input(sender: int, payload: PackedByteArray) -> void:
 
 
 ## Правдоподобие позиции владельца (§ 4.2.3): скорость и не в стене.
-static func position_ok(from: Vector2, to: Vector2, dt: float, riding: bool = false) -> bool:
+## size — коробка тела героя: у мышки (мышиное зелье, ADR-029) она ниже котиковой, и в лазе в
+## одну клетку мышка «не в стене».
+static func position_ok(from: Vector2, to: Vector2, dt: float, riding: bool = false,
+		size: Vector2 = Player.SIZE) -> bool:
 	var limit: float = (Player.SPRINT_SPEED + Player.MAX_FALL) * dt * POS_FACTOR + POS_SLACK
 	if from.distance_to(to) > limit:
 		return false
 	if riding:
 		return true
-	return not World.rect_solid_hero(Rect2(to - Player.SIZE * 0.5, Player.SIZE))   # горки — по поверхности
+	return not World.rect_solid_hero(Rect2(to - size * 0.5, size))   # горки — по поверхности
 
 
 ## Может ли точка лежать на карте домика или каюты котолёта: у двери, не дальше размаха
@@ -605,7 +611,8 @@ func _client_tick() -> void:
 		if own.inv.hotbar_size <= Inventory.HOTBAR_MIN:
 			flags |= NetCodec.IF_HOTBAR6
 		Net.send(NetCodec.Msg.INPUT, NetCodec.encode_input({"seq": _seq,
-			"keys": NetCodec.keys_mask(keys, s["buttons"], UI.blocking(), own.house != null), "mouse": s["mouse"],
+			"keys": NetCodec.keys_mask(keys, s["buttons"], UI.blocking(), own.house != null, own.is_small()),
+			"mouse": s["mouse"],
 			"slot": own.inv.selected, "presses": _presses, "pos": own.global_position,
 			"vel": own.vel, "flags": flags}))
 		_seq = (_seq + 1) & 0xFFFF
