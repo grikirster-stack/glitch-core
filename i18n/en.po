@@ -583,6 +583,7 @@ msgid "Звёздочка"
 msgstr "Starry"
 
 #: scripts/core/avatar.gd
+#: scripts/world/village.gd
 msgid "Зелёнчик"
 msgstr "Greenie"
 
@@ -1190,12 +1191,34 @@ msgid "Холмы, пещеры, руда и деревья — как в игр
 msgstr "Hills, caves, ore and trees — just like in the game."
 
 #: scripts/core/creative.gd
+#: scripts/net/net_lapse.gd
+msgid "день"
+msgid_plural "дней"
+msgstr[0] "day"
+msgstr[1] "days"
+
+#: scripts/core/creative.gd
+msgid "идёт само"
+msgstr "runs by itself"
+
+#: scripts/core/creative.gd
+#: scripts/ui/pause_menu.gd
+msgid "ночь"
+msgid_plural "ночей"
+msgstr[0] "night"
+msgstr[1] "nights"
+
+#: scripts/core/creative.gd
 msgid "обычный мир"
 msgstr "regular world"
 
 #: scripts/core/creative.gd
 msgid "ровная площадка"
 msgstr "flat ground"
+
+#: scripts/core/creative.gd
+msgid "утро"
+msgstr "morning"
 
 #: scripts/core/daily_world.gd
 msgid "Мир дня {date}. У всех котиков сегодня такой же!"
@@ -1688,7 +1711,7 @@ msgstr "The rainbow light thread is yours! The whole design on your patch glows 
 
 #: scripts/core/light_threads.gd
 msgid "Режим «строить» и тап — вшить {which} нитку света"
-msgstr "“Build” mode and tap — sew in the {which} light thread"
+msgstr "“build” mode and tap — sew in the {which} light thread"
 
 #: scripts/core/light_threads.gd
 msgid "белую"
@@ -1850,6 +1873,114 @@ msgstr "A cable car has been built in the city: the gondola runs above the rooft
 msgid "Город котиков вырос: кварталы стоят у самой площадки котолёта, а на ратуше идут часы."
 msgstr "Cat City has grown: its blocks now stand right by the catcopter pad, and the town hall clock is ticking."
 
+#: scripts/core/save.gd
+msgid "в главе кампании сохранений нет — её можно начать заново"
+msgstr "a campaign chapter has no saves — you can restart it"
+
+#: scripts/core/save.gd
+msgid "забег окончен"
+msgstr "the game is over"
+
+#: scripts/core/save.gd
+msgid "котик отдыхает"
+msgstr "your kitty is resting"
+
+#: scripts/core/save.gd
+msgid "нет игрока"
+msgstr "no player"
+
+#: scripts/core/save.gd
+msgid "путевой журнал автоматически сохраняет этапы рейса"
+msgstr "the flight log saves each stage of the flight by itself"
+
+#: scripts/core/save.gd
+msgid "сохраняет хост"
+msgstr "the host saves"
+
+#: scripts/core/skills.gd
+msgid "Бодрый котик"
+msgstr "Peppy Kitty"
+
+#: scripts/core/skills.gd
+msgid "Большой рюкзак"
+msgstr "Big Backpack"
+
+#: scripts/core/skills.gd
+msgid "Быстрые лапки"
+msgstr "Quick Paws"
+
+#: scripts/core/skills.gd
+msgid "В мастерской навыки не учат: рыбки и навыки профиля она не трогает"
+msgstr "Skills are not taught in the workshop: it does not touch your fish and skills"
+
+#: scripts/core/skills.gd
+msgid "Заряд Зелёнчика"
+msgstr "Greenie's Charge"
+
+#: scripts/core/skills.gd
+msgid "Котячья удача"
+msgstr "Kitty Luck"
+
+#: scripts/core/skills.gd
+msgid "Крепкий котик"
+msgstr "Tough Kitty"
+
+#: scripts/core/skills.gd
+msgid "Мастер червей"
+msgstr "Worm Master"
+
+#: scripts/core/skills.gd
+msgid "Не хватает рыбок: есть {have}, нужно {need}"
+msgstr "Not enough fish: you have {have}, you need {need}"
+
+#: scripts/core/skills.gd
+msgid "Острые коготки"
+msgstr "Sharp Claws"
+
+#: scripts/core/skills.gd
+msgid "Сначала пусть твои черви сделают {need} рейсов: пока {done}"
+msgstr "First let your worms make {need} trips: so far {done}"
+
+#: scripts/core/skills.gd
+msgid "Такого навыка нет"
+msgstr "There is no such skill"
+
+#: scripts/core/skills.gd
+msgid "Уже выучено до конца"
+msgstr "Already fully learned"
+
+#: scripts/core/skills.gd
+msgid "здоровье +%d"
+msgstr "health +%d"
+
+#: scripts/core/skills.gd
+msgid "импульс заряжается быстрее на %d %%"
+msgstr "pulse charges %d%% faster"
+
+#: scripts/core/skills.gd
+msgid "копка быстрее на %d %%"
+msgstr "digging %d%% faster"
+
+#: scripts/core/skills.gd
+msgid "ручных червей: %d"
+msgstr "pet worms: %d"
+
+#: scripts/core/skills.gd
+msgid "рюкзак +%d ячеек"
+msgstr "backpack +%d slots"
+
+#: scripts/core/skills.gd
+msgid "усталость копится медленнее на %d %%"
+msgstr "gets tired %d%% slower"
+
+#: scripts/core/skills.gd
+msgid "ходит и бегает быстрее на %d %%"
+msgstr "walks and runs %d%% faster"
+
+#: scripts/core/skills.gd
+msgid "шанс второй руды %d %%"
+msgstr "second ore chance %d%%"
+
 #: scripts/entities/ball_chaser.gd
 msgid "Давай ещё!"
 msgstr "One more!"
@@ -1880,7 +2011,7 @@ msgstr "A feather fell off the bird! Hold it and right click to wave it — you 
 
 #: scripts/entities/bird.gd
 msgid "С птицы упало перо! Возьми его в лапу и тапни в режиме «строить» — полетишь."
-msgstr "A feather fell off the bird! Hold it and tap in “Build” mode — you will fly."
+msgstr "A feather fell off the bird! Hold it and tap in “build” mode — you will fly."
 
 #: scripts/entities/city_cat.gd
 msgid "Видел часы на ратуше? Идут как надо!"
@@ -3066,12 +3197,6 @@ msgid "Это ящик котика %s, а его сейчас нет в мир�
 msgstr "This box belongs to %s, who is not in the world right now: its settings cannot be changed."
 
 #: scripts/net/net_lapse.gd
-msgid "день"
-msgid_plural "дней"
-msgstr[0] "day"
-msgstr[1] "days"
-
-#: scripts/net/net_lapse.gd
 msgid "постройка"
 msgstr "building"
 
@@ -3211,6 +3336,442 @@ msgstr "report"
 #: scripts/ui/clockwork_panel.gd
 msgid "ЗАВОДНОЙ КОТИК"
 msgstr "CLOCKWORK KITTY"
+
+#: scripts/ui/controls_help.gd
+msgid "1 … 0, Ctrl и колесо"
+msgstr "1 … 0, Ctrl and wheel"
+
+#: scripts/ui/controls_help.gd
+msgid "1 … 0, колесо мыши"
+msgstr "1 … 0, mouse wheel"
+
+#: scripts/ui/controls_help.gd
+msgid "A  D  или стрелки"
+msgstr "A  D  or arrows"
+
+#: scripts/ui/controls_help.gd
+msgid "Ctrl и колесо,  +  −"
+msgstr "Ctrl and wheel,  +  −"
+
+#: scripts/ui/controls_help.gd
+msgid "Ctrl+Z и Ctrl+Y"
+msgstr "Ctrl+Z and Ctrl+Y"
+
+#: scripts/ui/controls_help.gd
+msgid "E — держи"
+msgstr "E — hold"
+
+#: scripts/ui/controls_help.gd
+msgid "F5 и F9"
+msgstr "F5 and F9"
+
+#: scripts/ui/controls_help.gd
+msgid "F5 или Ctrl+S,  F9"
+msgstr "F5 or Ctrl+S,  F9"
+
+#: scripts/ui/controls_help.gd
+msgid "T или Enter"
+msgstr "T or Enter"
+
+#: scripts/ui/controls_help.gd
+msgid "Tab или I"
+msgstr "Tab or I"
+
+#: scripts/ui/controls_help.gd
+msgid "W  A  S  D  или стрелки"
+msgstr "W  A  S  D  or arrows"
+
+#: scripts/ui/controls_help.gd
+msgid "[  ]  или Ctrl и колесо"
+msgstr "[  ]  or Ctrl and wheel"
+
+#: scripts/ui/controls_help.gd
+msgid "«Играть»"
+msgstr "“Play”"
+
+#: scripts/ui/controls_help.gd
+msgid "«бег»"
+msgstr "“run”"
+
+#: scripts/ui/controls_help.gd
+msgid "«забрать»"
+msgstr "“pick up”"
+
+#: scripts/ui/controls_help.gd
+msgid "«импульс»"
+msgstr "“pulse”"
+
+#: scripts/ui/controls_help.gd
+msgid "«копать» и «строить»"
+msgstr "“dig” and “build”"
+
+#: scripts/ui/controls_help.gd
+msgid "«меню»"
+msgstr "“menu”"
+
+#: scripts/ui/controls_help.gd
+msgid "«полёт» и «время»"
+msgstr "“fly” and “time”"
+
+#: scripts/ui/controls_help.gd
+msgid "«прыжок»"
+msgstr "“jump”"
+
+#: scripts/ui/controls_help.gd
+msgid "«рюкзак» и «журнал»"
+msgstr "“backpack” and “journal”"
+
+#: scripts/ui/controls_help.gd
+msgid "«−» и «+»"
+msgstr "“−” and “+”"
+
+#: scripts/ui/controls_help.gd
+msgid "Два пальца"
+msgstr "Two fingers"
+
+#: scripts/ui/controls_help.gd
+msgid "Джойстик слева"
+msgstr "Joystick on the left"
+
+#: scripts/ui/controls_help.gd
+msgid "Как в Майнкрафте: левая кнопка мыши ломает, правая — ставит и открывает."
+msgstr "Like in Minecraft: the left mouse button breaks, the right one places and opens."
+
+#: scripts/ui/controls_help.gd
+msgid "Карта справа"
+msgstr "Map on the right"
+
+#: scripts/ui/controls_help.gd
+msgid "Кнопка E"
+msgstr "E button"
+
+#: scripts/ui/controls_help.gd
+msgid "Кнопка паузы"
+msgstr "Pause button"
+
+#: scripts/ui/controls_help.gd
+msgid "Кнопка с котиком"
+msgstr "Kitty button"
+
+#: scripts/ui/controls_help.gd
+msgid "Кнопки сверху"
+msgstr "Buttons at the top"
+
+#: scripts/ui/controls_help.gd
+msgid "Колесо мыши,  +  −"
+msgstr "Mouse wheel,  +  −"
+
+#: scripts/ui/controls_help.gd
+msgid "Левая кнопка мыши"
+msgstr "Left mouse button"
+
+#: scripts/ui/controls_help.gd
+msgid "Палец на земле"
+msgstr "Finger on the ground"
+
+#: scripts/ui/controls_help.gd
+msgid "Палец на земле копает, тап по вещи — открывает."
+msgstr "A finger on the ground digs, a tap on a thing opens it."
+
+#: scripts/ui/controls_help.gd
+msgid "Палец по карте"
+msgstr "Finger on the map"
+
+#: scripts/ui/controls_help.gd
+msgid "Палитра слева"
+msgstr "Palette on the left"
+
+#: scripts/ui/controls_help.gd
+msgid "Правая кнопка мыши"
+msgstr "Right mouse button"
+
+#: scripts/ui/controls_help.gd
+msgid "Правая — по сундуку, двери, лежанке"
+msgstr "Right — on a chest, door, cat bed"
+
+#: scripts/ui/controls_help.gd
+msgid "Пробел дважды"
+msgstr "Space twice"
+
+#: scripts/ui/controls_help.gd
+msgid "Пробел или W"
+msgstr "Space or W"
+
+#: scripts/ui/controls_help.gd
+msgid "Редактор карты: слева палитра, сверху инструменты. Котика на карте нет."
+msgstr "Map editor: palette on the left, tools at the top. There is no kitty on the map."
+
+#: scripts/ui/controls_help.gd
+msgid "Рука: тап по постройке"
+msgstr "Hand: tap a building"
+
+#: scripts/ui/controls_help.gd
+msgid "Ряд внизу"
+msgstr "Row at the bottom"
+
+#: scripts/ui/controls_help.gd
+msgid "Средняя кнопка мыши"
+msgstr "Middle mouse button"
+
+#: scripts/ui/controls_help.gd
+msgid "Ступенька на пути"
+msgstr "A step in the way"
+
+#: scripts/ui/controls_help.gd
+msgid "Тап по сундуку, двери, котику"
+msgstr "Tap a chest, a door, a kitty"
+
+#: scripts/ui/controls_help.gd
+msgid "Тап по ячейке внизу"
+msgstr "Tap a slot at the bottom"
+
+#: scripts/ui/controls_help.gd
+msgid "бежать"
+msgstr "run"
+
+#: scripts/ui/controls_help.gd
+msgid "бежать: нажал — бежит, ещё раз — идёт"
+msgstr "run: tap — runs, tap again — walks"
+
+#: scripts/ui/controls_help.gd
+msgid "вернуть свою постройку в рюкзак"
+msgstr "put your building back in the backpack"
+
+#: scripts/ui/controls_help.gd
+msgid "вести камеру; с Shift — быстрее"
+msgstr "move the camera; with Shift — faster"
+
+#: scripts/ui/controls_help.gd
+msgid "вещи и рецепты; дневник и находки"
+msgstr "items and recipes; diary and finds"
+
+#: scripts/ui/controls_help.gd
+msgid "взять вещь в лапу"
+msgstr "hold an item"
+
+#: scripts/ui/controls_help.gd
+msgid "взять вещь в лапу (или клик по ячейке)"
+msgstr "hold an item (or click its slot)"
+
+#: scripts/ui/controls_help.gd
+msgid "вниз: слезть с лианы, сесть на резину"
+msgstr "down: get off a vine, sit on rubber"
+
+#: scripts/ui/controls_help.gd
+msgid "время: день, ночь, идёт само"
+msgstr "time: day, night, runs by itself"
+
+#: scripts/ui/controls_help.gd
+msgid "выбрать блок или постройку"
+msgstr "pick a block or a building"
+
+#: scripts/ui/controls_help.gd
+msgid "двигать карту, приблизить и отдалить"
+msgstr "move the map, zoom in and out"
+
+#: scripts/ui/controls_help.gd
+msgid "девять кистей под рукой"
+msgstr "nine brushes at hand"
+
+#: scripts/ui/controls_help.gd
+msgid "действие рядом; «держи» — терминал, разбор"
+msgstr "use what is near; “hold” — terminal, taking apart"
+
+#: scripts/ui/controls_help.gd
+msgid "действие рядом; рядом пусто — рюкзак"
+msgstr "use what is near; nothing near — backpack"
+
+#: scripts/ui/controls_help.gd
+msgid "держи: копать, рубить дерево, бить тень"
+msgstr "hold: dig, chop a tree, hit a shadow"
+
+#: scripts/ui/controls_help.gd
+msgid "жми «прыжок» или веди джойстик вверх"
+msgstr "tap “jump” or push the joystick up"
+
+#: scripts/ui/controls_help.gd
+msgid "журнал: дневник, находки, хозяйство"
+msgstr "journal: diary, finds, farm"
+
+#: scripts/ui/controls_help.gd
+msgid "забрать свою постройку в рюкзак"
+msgstr "pick up your own building"
+
+#: scripts/ui/controls_help.gd
+msgid "идти"
+msgstr "walk"
+
+#: scripts/ui/controls_help.gd
+msgid "идти; вверх — прыжок, вниз — сесть"
+msgstr "walk; up — jump, down — sit"
+
+#: scripts/ui/controls_help.gd
+msgid "импульс: оглушить тени; в рюкзаке — бросить"
+msgstr "pulse: stun shadows; in the backpack — drop"
+
+#: scripts/ui/controls_help.gd
+msgid "кисть из быстрого ряда"
+msgstr "a brush from the quick row"
+
+#: scripts/ui/controls_help.gd
+msgid "кисть, ластик, область, сеятель, рука"
+msgstr "brush, eraser, area, seeder, hand"
+
+#: scripts/ui/controls_help.gd
+msgid "котик запрыгнет сам"
+msgstr "your kitty hops up by itself"
+
+#: scripts/ui/controls_help.gd
+msgid "летать; часы: утро, день, ночь"
+msgstr "fly; clock: morning, day, night"
+
+#: scripts/ui/controls_help.gd
+msgid "мастерская: время — утро, день, ночь"
+msgstr "workshop: time — morning, day, night"
+
+#: scripts/ui/controls_help.gd
+msgid "мастерская: полёт; W и S — выше и ниже"
+msgstr "workshop: fly; W and S — higher and lower"
+
+#: scripts/ui/controls_help.gd
+msgid "навыки котика; подарок рассвета"
+msgstr "kitty skills; dawn gift"
+
+#: scripts/ui/controls_help.gd
+msgid "настроить постройку под курсором"
+msgstr "set up the building under the cursor"
+
+#: scripts/ui/controls_help.gd
+msgid "настроить; кистью — повернуть"
+msgstr "set it up; with a brush — turn it"
+
+#: scripts/ui/controls_help.gd
+msgid "обычная игра на этой карте"
+msgstr "a normal game on this map"
+
+#: scripts/ui/controls_help.gd
+msgid "оглушить тени рядом"
+msgstr "stun the shadows nearby"
+
+#: scripts/ui/controls_help.gd
+msgid "открыть, лечь спать — то же, что E"
+msgstr "open, go to sleep — same as E"
+
+#: scripts/ui/controls_help.gd
+msgid "открыть, поговорить — как кнопка E"
+msgstr "open, talk — like the E button"
+
+#: scripts/ui/controls_help.gd
+msgid "отменить и вернуть мазок"
+msgstr "undo and redo a stroke"
+
+#: scripts/ui/controls_help.gd
+msgid "пауза и это окно"
+msgstr "pause and this window"
+
+#: scripts/ui/controls_help.gd
+msgid "пауза: «Играть на этой карте»"
+msgstr "pause: “Play on this map”"
+
+#: scripts/ui/controls_help.gd
+msgid "перекличка: где друзья"
+msgstr "roll call: where your friends are"
+
+#: scripts/ui/controls_help.gd
+msgid "пипетка: взять блок под курсором"
+msgstr "picker: take the block under the cursor"
+
+#: scripts/ui/controls_help.gd
+msgid "повернуть постройку под курсором"
+msgstr "turn the building under the cursor"
+
+#: scripts/ui/controls_help.gd
+msgid "поставить блок, съесть плод, повернуть"
+msgstr "place a block, eat a fruit, turn"
+
+#: scripts/ui/controls_help.gd
+msgid "приблизить и отдалить"
+msgstr "zoom in and out"
+
+#: scripts/ui/controls_help.gd
+msgid "пройтись котиком — и обратно"
+msgstr "walk around as a kitty — and back"
+
+#: scripts/ui/controls_help.gd
+msgid "пройтись по карте лапками"
+msgstr "walk the map on your own paws"
+
+#: scripts/ui/controls_help.gd
+msgid "прыгнуть; у стены держи — лезет вверх"
+msgstr "jump; hold at a wall to climb up"
+
+#: scripts/ui/controls_help.gd
+msgid "прыжок; у стены держи — лезет вверх"
+msgstr "jump; hold at a wall to climb up"
+
+#: scripts/ui/controls_help.gd
+msgid "размер кисти"
+msgstr "brush size"
+
+#: scripts/ui/controls_help.gd
+msgid "ракета: взлёт на элитрах и салют"
+msgstr "rocket: take off on elytra, fireworks"
+
+#: scripts/ui/controls_help.gd
+msgid "рисовать выбранным блоком"
+msgstr "paint with the chosen block"
+
+#: scripts/ui/controls_help.gd
+msgid "рисует выбранным инструментом"
+msgstr "paints with the chosen tool"
+
+#: scripts/ui/controls_help.gd
+msgid "рюкзак и все вещи: наполнить сундук"
+msgstr "backpack and all items: fill a chest"
+
+#: scripts/ui/controls_help.gd
+msgid "рюкзак и рецепты; закрыть — E или Esc"
+msgstr "backpack and recipes; close — E or Esc"
+
+#: scripts/ui/controls_help.gd
+msgid "сохранить, выйти и это окно"
+msgstr "save, exit and this window"
+
+#: scripts/ui/controls_help.gd
+msgid "сохранить; F9 два раза — загрузить"
+msgstr "save; F9 twice — load"
+
+#: scripts/ui/controls_help.gd
+msgid "стереть"
+msgstr "erase"
+
+#: scripts/ui/controls_help.gd
+msgid "тап — перейти в это место"
+msgstr "tap — go to that place"
+
+#: scripts/ui/controls_help.gd
+msgid "тетрадь схем"
+msgstr "blueprint notebook"
+
+#: scripts/ui/controls_help.gd
+msgid "тетрадь схем: поставить чертёж"
+msgstr "blueprint notebook: place a blueprint"
+
+#: scripts/ui/controls_help.gd
+msgid "тяни — двигать карту; клик — пипетка"
+msgstr "drag — move the map; click — picker"
+
+#: scripts/ui/controls_help.gd
+msgid "чат в игре по сети"
+msgstr "chat when you play together"
+
+#: scripts/ui/controls_help.gd
+msgid "читать терминал; пустой лапой — разобрать"
+msgstr "read a terminal; empty paw — take apart"
+
+#: scripts/ui/controls_help.gd
+msgid "что делает палец: копает или ставит"
+msgstr "what your finger does: digs or places"
 
 #: scripts/ui/glitch_fx.gd
 msgid "Без экранных глитч-эффектов; тени не мерцают"
@@ -4098,6 +4659,7 @@ msgid "Проверяю версию…"
 msgstr "Checking the version…"
 
 #: scripts/ui/main_menu.gd
+#: scripts/ui/pause_menu.gd
 msgid "Продолжить"
 msgstr "Continue"
 
@@ -4462,8 +5024,28 @@ msgid "▶  Новый мир"
 msgstr "▶  New world"
 
 #: scripts/ui/pause_menu.gd
+msgid " · рейсов: %d из %d"
+msgstr " · trips: %d of %d"
+
+#: scripts/ui/pause_menu.gd
+msgid "%d рыбок"
+msgstr "%d fish"
+
+#: scripts/ui/pause_menu.gd
+msgid "В редактор"
+msgstr "To editor"
+
+#: scripts/ui/pause_menu.gd
 msgid "Вернуться в редактор карты: мастерская такая, какой была перед «Играть»"
 msgstr "Back to the map editor: the workshop is as it was before “Play”"
+
+#: scripts/ui/pause_menu.gd
+msgid "Выйти без сохранения"
+msgstr "Exit without saving"
+
+#: scripts/ui/pause_menu.gd
+msgid "Выйти в меню"
+msgstr "Exit to menu"
 
 #: scripts/ui/pause_menu.gd
 msgid "Выйти из главы? Потом она начнётся сначала."
@@ -4474,12 +5056,60 @@ msgid "Выучено"
 msgstr "Learned"
 
 #: scripts/ui/pause_menu.gd
+msgid "Выучено: %s"
+msgstr "Learned: %s"
+
+#: scripts/ui/pause_menu.gd
+msgid "Выучено: «%s» %s — %s!"
+msgstr "Learned: “%s” %s — %s!"
+
+#: scripts/ui/pause_menu.gd
+msgid "Выход в меню закончит игру для всех."
+msgstr "Exiting to the menu ends the game for everyone."
+
+#: scripts/ui/pause_menu.gd
+msgid "Выход из игры"
+msgstr "Quit game"
+
+#: scripts/ui/pause_menu.gd
+msgid "Глава короткая — сохранять её не нужно."
+msgstr "The chapter is short — no need to save it."
+
+#: scripts/ui/pause_menu.gd
+msgid "Забег не сохранён (%s). Выйти в меню?"
+msgstr "The game is not saved (%s). Exit to the menu?"
+
+#: scripts/ui/pause_menu.gd
+msgid "Забег не сохранён. Выйти в меню?"
+msgstr "The game is not saved. Exit to the menu?"
+
+#: scripts/ui/pause_menu.gd
 msgid "Забег сохранён."
 msgstr "Game saved."
 
 #: scripts/ui/pause_menu.gd
+msgid "Игра осталась в «Загрузить»: «%s»."
+msgstr "The game stays in “Load”: “%s”."
+
+#: scripts/ui/pause_menu.gd
 msgid "Играть"
 msgstr "Play"
+
+#: scripts/ui/pause_menu.gd
+msgid "Играть на этой карте"
+msgstr "Play on this map"
+
+#: scripts/ui/pause_menu.gd
+msgid "Идёт запись прогона: %s"
+msgstr "Recording this playtest: %s"
+
+#: scripts/ui/pause_menu.gd
+msgid "Колесо мыши: вещи"
+msgstr "Mouse wheel: items"
+
+#: scripts/ui/pause_menu.gd
+msgid "Колесо мыши: зум"
+msgstr "Mouse wheel: zoom"
 
 #: scripts/ui/pause_menu.gd
 msgid "Котик пережил ночь! Выбери одно из трёх."
@@ -4488,6 +5118,10 @@ msgstr "Kitty made it through the night! Pick one of three."
 #: scripts/ui/pause_menu.gd
 msgid "Котик сам запрыгивает на ступеньку в одну клетку — или только по кнопке «прыжок»"
 msgstr "Your kitty hops onto a one-block step by itself — or only when you press “jump”"
+
+#: scripts/ui/pause_menu.gd
+msgid "МЕНЮ"
+msgstr "MENU"
 
 #: scripts/ui/pause_menu.gd
 msgid "Мастерская останется как была, а на её копии начнётся обычная игра"
@@ -4502,8 +5136,44 @@ msgid "НАВЫКИ КОТИКА"
 msgstr "KITTY SKILLS"
 
 #: scripts/ui/pause_menu.gd
+msgid "Навыки котика"
+msgstr "Kitty skills"
+
+#: scripts/ui/pause_menu.gd
+msgid "Навыки котика (рыбок: %d)"
+msgstr "Kitty skills (fish: %d)"
+
+#: scripts/ui/pause_menu.gd
+msgid "Название: до %d букв"
+msgstr "Name: up to %d letters"
+
+#: scripts/ui/pause_menu.gd
 msgid "Назови мир — например, «Мой замок»."
 msgstr "Name the world — for example, “My castle”."
+
+#: scripts/ui/pause_menu.gd
+msgid "Начать главу заново"
+msgstr "Restart chapter"
+
+#: scripts/ui/pause_menu.gd
+msgid "Не вышло: %s."
+msgstr "It didn't work: %s."
+
+#: scripts/ui/pause_menu.gd
+msgid "Не сохранено: %s"
+msgstr "Not saved: %s"
+
+#: scripts/ui/pause_menu.gd
+msgid "Не хватает: нужно %d, есть %d"
+msgstr "Not enough: you need %d, you have %d"
+
+#: scripts/ui/pause_menu.gd
+msgid "Отключиться и выйти в меню"
+msgstr "Disconnect and exit to menu"
+
+#: scripts/ui/pause_menu.gd
+msgid "ПАУЗА"
+msgstr "PAUSE"
 
 #: scripts/ui/pause_menu.gd
 msgid "ПОДАРКИ РАССВЕТА"
@@ -4542,8 +5212,16 @@ msgid "Потом"
 msgstr "Later"
 
 #: scripts/ui/pause_menu.gd
+msgid "Проба карты: игра ещё не записана. В редакторе она не останется — нужна, так сохрани."
+msgstr "Map trial: this game is not saved yet. It won't stay in the editor — save it if you need it."
+
+#: scripts/ui/pause_menu.gd
 msgid "Пробу карты не записывали — её не осталось."
 msgstr "The map test was not saved — nothing is left of it."
+
+#: scripts/ui/pause_menu.gd
+msgid "Рыбок: %d — учи навыки у жителей Мурграда"
+msgstr "Fish: %d — learn skills from the kitties of Murgrad"
 
 #: scripts/ui/pause_menu.gd
 msgid "С ВОЗВРАЩЕНИЕМ!"
@@ -4558,6 +5236,10 @@ msgid "СОХРАНИТЬ КАК"
 msgstr "SAVE AS"
 
 #: scripts/ui/pause_menu.gd
+msgid "Сетевая игра: мир не остановлен — товарищи играют дальше."
+msgstr "Network game: the world is not paused — your friends keep playing."
+
+#: scripts/ui/pause_menu.gd
 msgid "Следующий подарок — на ближайшем рассвете."
 msgstr "Next gift — at the next dawn."
 
@@ -4566,8 +5248,40 @@ msgid "Следующий подарок — через {n} {nights}."
 msgstr "Next gift — in {n} {nights}."
 
 #: scripts/ui/pause_menu.gd
+msgid "Сначала пусть твои черви сделают %d рейсов"
+msgstr "First let your worms make %d trips"
+
+#: scripts/ui/pause_menu.gd
 msgid "Снова редактор: мастерская как была перед «Играть»."
 msgstr "Back in the editor: the workshop is as it was before “Play”."
+
+#: scripts/ui/pause_menu.gd
+msgid "Сохранено: «%s»."
+msgstr "Saved: “%s”."
+
+#: scripts/ui/pause_menu.gd
+msgid "Сохранить"
+msgstr "Save"
+
+#: scripts/ui/pause_menu.gd
+msgid "Сохранить и выйти в меню"
+msgstr "Save and exit to menu"
+
+#: scripts/ui/pause_menu.gd
+msgid "Сохранить как…"
+msgstr "Save as…"
+
+#: scripts/ui/pause_menu.gd
+msgid "Сохранить нельзя: %s."
+msgstr "Can't save: %s."
+
+#: scripts/ui/pause_menu.gd
+msgid "Ступеньки: кнопкой"
+msgstr "Steps: by button"
+
+#: scripts/ui/pause_menu.gd
+msgid "Ступеньки: сам"
+msgstr "Steps: auto"
 
 #: scripts/ui/pause_menu.gd
 msgid "Такое сохранение уже есть — оно заменится этим миром."
@@ -4582,6 +5296,10 @@ msgid "Уже с котиком: {names}."
 msgstr "Already with the kitty: {names}."
 
 #: scripts/ui/pause_menu.gd
+msgid "Управление"
+msgstr "Controls"
+
+#: scripts/ui/pause_menu.gd
 msgid "Что делает колесо мыши: листает вещи внизу экрана или приближает и отдаляет"
 msgstr "What the mouse wheel does: scrolls through the items at the bottom of the screen, or zooms in and out"
 
@@ -4590,16 +5308,14 @@ msgid "ещё {n} {dawns}"
 msgstr "{n} more {dawns}"
 
 #: scripts/ui/pause_menu.gd
-msgid "ночь"
-msgid_plural "ночей"
-msgstr[0] "night"
-msgstr[1] "nights"
-
-#: scripts/ui/pause_menu.gd
 msgid "рассвет"
 msgid_plural "рассветов"
 msgstr[0] "dawn"
 msgstr[1] "dawns"
+
+#: scripts/ui/pause_menu.gd
+msgid "хардкор — сохранений нет"
+msgstr "hardcore — no saves"
 
 #: scripts/ui/server_browser.gd
 msgid "%s — %s    игроков %d/%d    %d мс    %s"
@@ -4630,12 +5346,84 @@ msgid "смена %d"
 msgstr "day %d"
 
 #: scripts/ui/touch_controls.gd
+msgid "бег"
+msgstr "run"
+
+#: scripts/ui/touch_controls.gd
+msgid "бросить"
+msgstr "throw"
+
+#: scripts/ui/touch_controls.gd
+msgid "время"
+msgstr "time"
+
+#: scripts/ui/touch_controls.gd
 msgid "выпить"
 msgstr "drink"
 
 #: scripts/ui/touch_controls.gd
+msgid "действие"
+msgstr "action"
+
+#: scripts/ui/touch_controls.gd
+msgid "держи"
+msgstr "hold"
+
+#: scripts/ui/touch_controls.gd
+msgid "журнал"
+msgstr "journal"
+
+#: scripts/ui/touch_controls.gd
+msgid "забрать"
+msgstr "pick up"
+
+#: scripts/ui/touch_controls.gd
+msgid "импульс"
+msgstr "pulse"
+
+#: scripts/ui/touch_controls.gd
+msgid "копать"
+msgstr "dig"
+
+#: scripts/ui/touch_controls.gd
 msgid "лететь"
 msgstr "fly"
+
+#: scripts/ui/touch_controls.gd
+msgid "меню"
+msgstr "menu"
+
+#: scripts/ui/touch_controls.gd
+msgid "перекличка"
+msgstr "roll call"
+
+#: scripts/ui/touch_controls.gd
+msgid "полёт"
+msgstr "fly"
+
+#: scripts/ui/touch_controls.gd
+msgid "прыжок"
+msgstr "jump"
+
+#: scripts/ui/touch_controls.gd
+msgid "ракета"
+msgstr "rocket"
+
+#: scripts/ui/touch_controls.gd
+msgid "редактор"
+msgstr "editor"
+
+#: scripts/ui/touch_controls.gd
+msgid "рюкзак"
+msgstr "backpack"
+
+#: scripts/ui/touch_controls.gd
+msgid "строить"
+msgstr "build"
+
+#: scripts/ui/touch_controls.gd
+msgid "чат"
+msgstr "chat"
 
 #: scripts/world/biomes.gd
 msgid "Адский край"
@@ -4902,6 +5690,10 @@ msgid "Гвоздик"
 msgstr "Rivet"
 
 #: scripts/world/village.gd
+msgid "Звёздочка-звездочёт"
+msgstr "Starry the Stargazer"
+
+#: scripts/world/village.gd
 msgid "Клац! Гвоздик опять на крыше — и ни туда ни сюда. Снимешь его?"
 msgstr "Clang! Rivet is up on the roof again and can't get down. Will you fetch him?"
 
@@ -4928,6 +5720,10 @@ msgstr "A mouse! Catch it!"
 #: scripts/world/village.gd
 msgid "Мятка дарит росток света! Посади его и посвети лучом: какого цвета луч — такого будет цветок."
 msgstr "Minty gives you a light sprout! Plant it and shine a beam on it: the flower will be the color of the beam."
+
+#: scripts/world/village.gd
+msgid "Мятка-садовница"
+msgstr "Minty the Gardener"
 
 #: scripts/world/village.gd
 msgid "Мяу! Лютик полез за бабочкой и сидит на крыше. Помоги ему слезть!"
@@ -4966,6 +5762,10 @@ msgid "Пушок дома! Спасибо, внучек, ты настоящи�
 msgstr "Fluffy is home! Thank you, dearie, you're a real little climber."
 
 #: scripts/world/village.gd
+msgid "Рыжик-кузнец"
+msgstr "Ginger the Blacksmith"
+
+#: scripts/world/village.gd
 msgid "С крыши мой сад как на ладони, правда?"
 msgstr "You can see my whole garden from the roof, can't you?"
 
@@ -4978,12 +5778,40 @@ msgid "Телескоп лапами не трогай — собьёшь нав
 msgstr "Paws off the telescope — you'll knock it off target!"
 
 #: scripts/world/village.gd
+msgid "Уголёк-разведчик"
+msgstr "Sooty the Scout"
+
+#: scripts/world/village.gd
 msgid "Хвать! Постой, а бубенчик-то котика!"
 msgstr "Gotcha! Wait, that is a kitty's bell!"
 
 #: scripts/world/village.gd
 msgid "Эй, на крыше! Трубу мне не погни!"
 msgstr "Hey, you on the roof! Don't bend my chimney!"
+
+#: scripts/world/village.gd
+msgid "гость со звёзд"
+msgstr "guest from the stars"
+
+#: scripts/world/village.gd
+msgid "звездочёт"
+msgstr "stargazer"
+
+#: scripts/world/village.gd
+msgid "кузнец"
+msgstr "blacksmith"
+
+#: scripts/world/village.gd
+msgid "разведчик"
+msgstr "scout"
+
+#: scripts/world/village.gd
+msgid "садовница"
+msgstr "gardener"
+
+#: scripts/world/village.gd
+msgid "старейшина"
+msgstr "elder"
 
 #: scripts/world/voyage.gd
 msgid "Рюкзак тут свой: у каждого мира — свои вещи. Рыбки, навыки и наряд — с тобой."

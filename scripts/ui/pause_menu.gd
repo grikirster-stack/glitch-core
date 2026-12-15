@@ -22,6 +22,11 @@ extends CanvasLayer
 ## Сам выход — main.gd exit_to_menu(): клиент отключается, хост заканчивает сессию.
 ##
 ## Слой — над HUD (UI, 10), сенсорными кнопками (15) и экраном финала (20).
+##
+## Язык (ADR-013): пауза живёт всю игру, а язык меняют в меню. Постоянные надписи кнопок —
+## русские ключи, их переводит движок и сам меняет при смене языка. Надписи с подстановками
+## собираются заново при каждом открытии страницы (refresh, show_*).
+# i18n: надписи _button
 
 const LAYER: int = 25
 ## Ширина колонки кнопок и высота кнопки, px при 1280×720 (палец попадает, как в меню).
@@ -66,10 +71,15 @@ const DIM: Color = Color(0.72, 0.78, 0.88)
 const WARN: Color = Color(1.0, 0.72, 0.45)
 const OK_COLOR: Color = Color(0.6, 1.0, 0.75)
 
-const T_SAVE_EXIT: String = "Сохранить и выйти в меню"
-const T_EXIT: String = "Выйти в меню"
-const T_LEAVE: String = "Отключиться и выйти в меню"
-const NOT_SAVED: String = "Забег не сохранён"
+## Надписи кнопки выхода: русские ключи — переводит их сама кнопка.
+const T_SAVE_EXIT: String = "Сохранить и выйти в меню"   # i18n: таблица
+const T_EXIT: String = "Выйти в меню"   # i18n: таблица
+const T_LEAVE: String = "Отключиться и выйти в меню"   # i18n: таблица
+## Предупреждение о выходе без сохранения — целыми фразами: без причины и с причиной в
+## скобках. NOT_SAVED — их общее начало, по нему русскую фразу узнают проверки.
+const NOT_SAVED: String = "Забег не сохранён"   # i18n: нет
+const NOT_SAVED_ASK: String = "Забег не сохранён. Выйти в меню?"   # i18n: таблица
+const NOT_SAVED_WHY_ASK: String = "Забег не сохранён (%s). Выйти в меню?"   # i18n: таблица
 
 ## Как ведёт себя кнопка выхода в меню (refresh): сохранить и выйти, выйти через
 ## предупреждение, отключиться (клиент).
@@ -244,13 +254,13 @@ func refresh() -> void:
 		exit_button.text = T_SAVE_EXIT
 	var lines: PackedStringArray = PackedStringArray()
 	if Net.is_online():
-		lines.append("Сетевая игра: мир не остановлен — товарищи играют дальше.")
+		lines.append(tr("Сетевая игра: мир не остановлен — товарищи играют дальше."))
 		if Net.is_host():
-			lines.append("Выход в меню закончит игру для всех.")
+			lines.append(tr("Выход в меню закончит игру для всех."))
 	if chapter:
-		lines.append("Глава короткая — сохранять её не нужно.")
+		lines.append(tr("Глава короткая — сохранять её не нужно."))
 	elif why != "":
-		lines.append("Сохранить нельзя: %s." % why)
+		lines.append(tr("Сохранить нельзя: %s.") % why)
 	# Пока игрока нет, мир растёт (Away): что именно подрастёт — чтобы было к чему вернуться.
 	# Только в одиночной игре: в сети под заголовком уже две строки, колонка паузы не растёт.
 	if not Net.is_online() and not chapter:
@@ -260,11 +270,11 @@ func refresh() -> void:
 	# Запись живого прогона (#318): взрослый видит, куда она пишется.
 	var log_node: Node = get_tree().get_first_node_in_group("playtest_log")
 	if log_node != null:
-		lines.append("Идёт запись прогона: %s" % ProjectSettings.globalize_path(String(log_node.get("path"))))
+		lines.append(tr("Идёт запись прогона: %s") % ProjectSettings.globalize_path(String(log_node.get("path"))))
 	hint_label.text = "\n".join(lines)
-	title_label.text = "ПАУЗА" if not Net.is_online() else "МЕНЮ"
+	title_label.text = tr("ПАУЗА") if not Net.is_online() else tr("МЕНЮ")
 	if skills_button != null:
-		skills_button.text = "Навыки котика (рыбок: %d)" % Profile.read_fish(Skills.profile_path)
+		skills_button.text = tr("Навыки котика (рыбок: %d)") % Profile.read_fish(Skills.profile_path)
 		skills_button.visible = not Game.creative
 	if play_map_button != null:
 		play_map_button.visible = Game.creative
@@ -273,7 +283,7 @@ func refresh() -> void:
 		# Игра на карте из мастерской (Creative.play_map): из неё есть дорога назад, в редактор.
 		editor_button.visible = Creative.can_return()
 		if Creative.is_trial():
-			lines.append("Проба карты: игра ещё не записана. В редакторе она не останется — нужна, так сохрани.")
+			lines.append(tr("Проба карты: игра ещё не записана. В редакторе она не останется — нужна, так сохрани."))
 			hint_label.text = "\n".join(lines)
 	_refresh_gift_button()
 
@@ -292,7 +302,7 @@ func play_map() -> bool:
 	var p: Player = get_tree().get_first_node_in_group("player") as Player
 	var title: String = Creative.play_map(p, get_tree().current_scene)
 	if title == "":
-		status_label.text = "Не вышло: %s." % Save.last_error
+		status_label.text = tr("Не вышло: %s.") % Save.last_error
 		status_label.add_theme_color_override("font_color", WARN)
 		return false
 	close(true)
@@ -313,7 +323,7 @@ func back_to_editor() -> bool:
 	var trial: bool = Creative.is_trial()
 	var game_title: String = Save.title
 	if not Creative.back_to_editor():
-		status_label.text = "Не вышло: %s." % Save.last_error
+		status_label.text = tr("Не вышло: %s.") % Save.last_error
 		status_label.add_theme_color_override("font_color", WARN)
 		return false
 	close(true)
@@ -323,7 +333,7 @@ func back_to_editor() -> bool:
 	if trial:
 		Game.notify("Пробу карты не записывали — её не осталось.", Color(0.85, 0.92, 1.0))
 	else:
-		Game.notify("Игра осталась в «Загрузить»: «%s»." % game_title, Color(0.85, 0.92, 1.0))
+		Game.notify(tr("Игра осталась в «Загрузить»: «%s».") % game_title, Color(0.85, 0.92, 1.0))
 	UI.run_loaded.emit()
 	return true
 
@@ -341,11 +351,13 @@ func restart_chapter() -> void:
 		sc.call("_restart")
 
 
-## Почему нельзя сохраниться ("" — можно): хардкор и Save.save_blocker.
+## Почему нельзя сохраниться ("" — можно): хардкор и Save.save_blocker. Причина — на языке
+## игрока: её показывают подсказка паузы, статус и предупреждение о выходе.
 func save_blocked() -> String:
 	if UI.hardcore():
-		return "хардкор — сохранений нет"
-	return Save.save_blocker()
+		return tr("хардкор — сохранений нет")
+	var why: String = Save.save_blocker()
+	return tr(why) if why != "" else ""
 
 
 # ------------------------------------------------------------------ ДЕЙСТВИЯ
@@ -359,7 +371,7 @@ func save_run() -> bool:
 		status_label.text = "Забег сохранён."
 		status_label.add_theme_color_override("font_color", OK_COLOR)
 	else:
-		status_label.text = "Не сохранено: %s" % (Save.last_error if Save.last_error != "" else save_blocked())
+		status_label.text = tr("Не сохранено: %s") % (Save.last_error if Save.last_error != "" else save_blocked())
 		status_label.add_theme_color_override("font_color", WARN)
 	return ok
 
@@ -376,6 +388,7 @@ func show_save_as() -> void:
 	name_box.visible = true
 	status_label.text = ""
 	title_label.text = "СОХРАНИТЬ КАК"
+	name_edit.placeholder_text = tr("Название: до %d букв") % Save.TITLE_MAX
 	name_edit.text = Save.title
 	_on_name_changed(name_edit.text)
 	name_edit.grab_focus()
@@ -401,10 +414,10 @@ func save_named() -> bool:
 	var ok: bool = UI.save_as(name_edit.text)
 	_show_items()
 	if ok:
-		status_label.text = "Сохранено: «%s»." % Save.title
+		status_label.text = tr("Сохранено: «%s».") % Save.title
 		status_label.add_theme_color_override("font_color", OK_COLOR)
 	else:
-		status_label.text = "Не сохранено: %s" % (Save.last_error if Save.last_error != "" else save_blocked())
+		status_label.text = tr("Не сохранено: %s") % (Save.last_error if Save.last_error != "" else save_blocked())
 		status_label.add_theme_color_override("font_color", WARN)
 	return ok
 
@@ -508,7 +521,7 @@ func _build() -> void:
 	page.add_theme_constant_override("separation", 10)
 	plate.add_child(page)
 
-	title_label = MainMenu.make_label("ПАУЗА", UI.FONT["title"], ACCENT)
+	title_label = MainMenu.make_label(tr("ПАУЗА"), UI.FONT["title"], ACCENT)
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(title_label)
 	hint_label = MainMenu.make_label("", UI.FONT["small"], DIM)
@@ -613,8 +626,7 @@ func _build() -> void:
 	name_box.visible = false
 	page.add_child(name_box)
 	name_edit = LineEdit.new()
-	name_edit.max_length = Save.TITLE_MAX
-	name_edit.placeholder_text = "Название: до %d букв" % Save.TITLE_MAX
+	name_edit.max_length = Save.TITLE_MAX   # текст-заглушку ставит show_save_as: на языке игрока
 	name_edit.custom_minimum_size = Vector2(COL_W, BUTTON_H)
 	name_edit.text_changed.connect(_on_name_changed)
 	name_edit.text_submitted.connect(func(_text: String) -> void: save_named())
@@ -779,10 +791,11 @@ func _on_step_pressed() -> void:
 func _refresh_controls() -> void:
 	var wheel_zoom: bool = Profile.read_wheel_zoom()
 	controls_wheel.visible = not UI.touch_on
-	controls_wheel.text = "Колесо мыши: %s" % ("зум" if wheel_zoom else "вещи")
+	# Целые надписи, а не «Колесо мыши: %s» со словом: слово в другом языке согласуется иначе.
+	controls_wheel.text = tr("Колесо мыши: зум") if wheel_zoom else tr("Колесо мыши: вещи")
 	var auto_step: bool = Profile.read_auto_step()
 	controls_step.visible = UI.touch_on
-	controls_step.text = "Ступеньки: %s" % ("сам" if auto_step else "кнопкой")
+	controls_step.text = tr("Ступеньки: сам") if auto_step else tr("Ступеньки: кнопкой")
 	# В редакторе карты ни колеса вещей, ни ступенек нет: кнопки настроек котика прячутся.
 	if Game.editing:
 		controls_wheel.visible = false
@@ -932,35 +945,35 @@ func _fit_skills() -> void:
 func refresh_skills() -> void:
 	var have: Dictionary = Skills.load_profile()
 	var fish: int = Profile.read_fish(Skills.profile_path)
-	skills_fish.text = "Рыбок: %d — учи навыки у жителей Мурграда" % fish
+	skills_fish.text = tr("Рыбок: %d — учи навыки у жителей Мурграда") % fish
 	for r in skill_rows:
 		var id: String = String(r["id"])
 		var s: Dictionary = Skills.info(id)
 		var lv: int = Skills.level(have, id)
 		var pips: String = "★".repeat(lv) + "☆".repeat(Skills.MAX_LEVEL - lv)
-		(r["name"] as Label).text = "%s  %s" % [String(s["name"]), pips]
-		var teacher: String = Village.npc_name(int(s["teacher"]))
+		(r["name"] as Label).text = "%s  %s" % [Skills.name_of(id), pips]
+		var teacher: String = Village.shown_name(int(s["teacher"]))
 		var b: Button = r["buy"]
 		if lv >= Skills.MAX_LEVEL:
-			(r["line"] as Label).text = "Выучено: %s" % Skills.effect_text(id, lv)
+			(r["line"] as Label).text = tr("Выучено: %s") % Skills.effect_text(id, lv)
 			b.text = "Выучено"
 			b.disabled = true
 		else:
 			(r["line"] as Label).text = "%s: %s" % [teacher, Skills.step_text(id, lv)]
 			var price: int = Skills.next_price(have, id)
-			b.text = "%d рыбок" % price
+			b.text = tr("%d рыбок") % price
 			b.disabled = fish < price
-			b.tooltip_text = "" if fish >= price else "Не хватает: нужно %d, есть %d" % [price, fish]
+			b.tooltip_text = "" if fish >= price else tr("Не хватает: нужно %d, есть %d") % [price, fish]
 			# «Мастер червей»: кроме рыбок, нужны рейсы своих червей в этом мире.
 			var need: int = Skills.next_need(have, id)
 			if need > 0:
 				var done: int = _skill_done(id)
-				(r["line"] as Label).text += " · рейсов: %d из %d" % [mini(done, need), need]
+				(r["line"] as Label).text += tr(" · рейсов: %d из %d") % [mini(done, need), need]
 				if done < need:
 					b.disabled = true
-					b.tooltip_text = "Сначала пусть твои черви сделают %d рейсов" % need
+					b.tooltip_text = tr("Сначала пусть твои черви сделают %d рейсов") % need
 	if skills_button != null:
-		skills_button.text = "Навыки котика (рыбок: %d)" % fish
+		skills_button.text = tr("Навыки котика (рыбок: %d)") % fish
 	# Пустая строка итога покупки места не занимает: на телефоне оно нужно четвёртому ряду.
 	skills_status.visible = skills_status.text != ""
 	_fit_skills()   # подписи сменились — высота строк тоже
@@ -982,8 +995,7 @@ func buy_skill(id: String) -> void:
 	if Net.is_client():
 		InvOps.send(NetCodec.InvOp.SKILLS, {"v": Skills.pack(now)})
 	Net.local_profile["skills"] = Skills.pack(now)
-	var s: Dictionary = Skills.info(id)
-	skills_status.text = "Выучено: «%s» %s — %s!" % [String(s["name"]), "★".repeat(Skills.level(now, id)),
+	skills_status.text = tr("Выучено: «%s» %s — %s!") % [Skills.name_of(id), "★".repeat(Skills.level(now, id)),
 			Skills.effect_text(id, Skills.level(now, id))]
 	skills_status.add_theme_color_override("font_color", OK_COLOR)
 	Sfx.play("craft", -6.0, 1.2)
@@ -1006,7 +1018,7 @@ func _show_confirm() -> void:
 	if in_chapter():
 		confirm_label.text = "Выйти из главы? Потом она начнётся сначала."
 	else:
-		confirm_label.text = "%s%s. Выйти в меню?" % [NOT_SAVED, (" (%s)" % why) if why != "" else ""]
+		confirm_label.text = tr(NOT_SAVED_ASK) if why == "" else tr(NOT_SAVED_WHY_ASK) % why
 	_items.visible = false
 	confirm_box.visible = true
 	confirm_back_button.grab_focus()

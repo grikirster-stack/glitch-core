@@ -82,7 +82,7 @@ const CLOCK_MORNING: int = 1
 const CLOCK_DAY: int = 2
 const CLOCK_NIGHT: int = 3
 const CLOCK_TIMES: Array[float] = [-1.0, 0.10, 0.42, 0.85]
-const CLOCK_NAMES: Array[String] = ["идёт само", "утро", "день", "ночь"]
+const CLOCK_NAMES: Array[String] = ["идёт само", "утро", "день", "ночь"]   # i18n: таблица
 
 
 ## Холсты новой мастерской (этап М4): на каком мире она строится. «world» — обычный мир
