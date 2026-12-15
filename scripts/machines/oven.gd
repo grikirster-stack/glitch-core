@@ -268,6 +268,9 @@ func _finish() -> void:
 		if NetLapse.stranger_to(self, m):
 			NetLapse.tell_skipped(self, m)
 			continue
+		# Сундук соседа по миру закрыт: пирог из него потом не забрать — печка его пропускает.
+		if (m as Chest).neighbour() != null:
+			continue
 		left = Workplace.stow(m, IDs.I.PIE, left)
 		if left <= 0:
 			InvOps.chest_changed(m)

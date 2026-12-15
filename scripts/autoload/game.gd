@@ -1172,12 +1172,16 @@ func _mark_target_alive(cell: Vector2i) -> bool:
 
 ## Свой сундук: Chest, не капсульный сундук лагеря. owner_uid < 0 — ещё ничей,
 ## свой для просящего. Чужой uid (сценарий ставит 7) отказывает. Одиночный герой — uid 0.
+## Сундук соседа по миру (Chest.neighbour) — не свой никому: тени его не ломают, и с меткой
+## на нём налёт бил бы в пустоту.
 func _own_chest(cell: Vector2i, hero) -> bool:
 	if not _mark_target_alive(cell):
 		return false
 	if cell == World.camp_chest_cell:
 		return false
 	var box = World.machines.get(cell)
+	if (box as Chest).neighbour() != null:
+		return false
 	var uid: int = 0
 	if hero != null and hero.get("net_uid") != null:
 		uid = int(hero.net_uid)

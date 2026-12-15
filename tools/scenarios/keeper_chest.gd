@@ -1,0 +1,455 @@
+extends ScenarioBase
+## Сундук соседа закрыт (docs/adr/0009-living-universe.md, § 21; задача #908): запас сосед
+## добывал сам, как игрок, — унести его из открытого сундука было халявой.
+##  * сундук соседа — тот, что мир поставил справа от таблички: он заперт для всех, забрать его
+##    нельзя, меткой базы он не становится, плашка говорит о замке раньше, чем его открыли;
+##    сундук, который игрок поставил у таблички сам, остаётся обычным, и сосед его своим не
+##    считает;
+##  * E у сундука: окно открывается, герою сказано, что тут можно; заголовок «СУНДУК СОСЕДА»,
+##    кнопка — «Забрать своё»; взять стопку в лапу, переложить, бросить из сундука и обменять
+##    на лежащую в нём нельзя; «Забрать своё» без своего ничего не забирает и говорит почему;
+##  * положить можно. Положенное числится за героем: «Забрать своё» вернёт его — и только его;
+##    положил и сразу закрыл окно — числится тоже; что в сундук привезла постройка, пока окно
+##    героя открыто, за ним не числится;
+##  * рюкзак полон — своё ждёт в сундуке;
+##  * что сосед пустил в дело — уже не твоё: положил три резины, две ушли на батут — вернётся одна;
+##  * блок героя на постройке соседа: сосед снял его и унёс в сундук — блок числится за героем,
+##    герою сказано; сосед его бережёт: камень на починку копает сам, а этот не трогает;
+##  * постройка игрока из сундука соседа не берёт (огонёк) — хозяину сказано один раз; машине
+##    своей же постройки сундук отдаёт; рабочее место игрока рядом с ним не работает — добыча
+##    в него не ляжет; кабинка канатки и склад котолёта его не видят; тени его не ломают;
+##  * сохранение помнит счёт; клиентам он не идёт;
+##  * в мастерской замка нет.
+
+const FILE: String = "res://worlds/keeper_glade.json"
+const SLOT: String = "keeper_chest_test"
+const WAIT: float = 25.0
+const LOCKED: String = "Это запас соседа: положить можно, взять — нет. Своё вернёт кнопка «Забрать своё»."
+const NOT_MINE: String = "Твоего тут нет: это запас соседа. Положить можно, взять — только своё."
+const HINT: String = "Сундук соседа: взять — только своё · [E] — открыть"
+
+var _seed0: int = 0
+var _post: KeeperPost = null
+var _box: Chest = null
+
+
+func run() -> void:
+	player.invuln = 1.0e9
+	_seed0 = World.world_seed
+	var plain_hash: int = hash(World.tiles)
+	var src: String = FileAccess.get_file_as_string(FILE)
+	ok("файл мира с соседом применён", WorldPack.apply_text(src) == "" and WorldPack.has_keeper())
+	_make()
+	await wait(0.4)
+	_post = World.keeper_post()
+	_box = _post.chest() if _post != null else null
+	if _post == null or _box == null:
+		ok("табличка соседа и его сундук стоят", false)
+		_restore(plain_hash)
+		finish()
+		return
+	_whose()
+	await _hint()
+	await _window()
+	await _mine_back()
+	await _bag_full()
+	await _used()
+	await _block_back()
+	await _takers()
+	await _saving()
+	_creative()
+	_restore(plain_hash)
+	clear_input()
+	finish()
+
+
+# ------------------------------------------------------------------ ЧЕЙ СУНДУК
+
+func _whose() -> void:
+	ok("сундук соседа — справа от таблички, его поставил мир: заперт для всех, забрать нельзя, срока у замка нет",
+			_box.cell == _post.cell + Vector2i(1, 0) and _box.permanent and _box.neighbour() == _post
+			and _box.locked_to(player) and _box.pickup_denied() == "Это сундук соседа: забрать его нельзя."
+			and _box.days_to_free() == 0, _box.pickup_denied())
+	# Тени его не ломают — значит, и меткой базы ему не быть: налёт бил бы в пустоту.
+	var mark0: Vector2i = Game.base_mark_cell()
+	ok("меткой базы сундук соседа не становится", not Game.base_mark_move(_box.cell, player)
+			and Game.base_mark_cell() == mark0)
+	# Свой сундук игрока слева от таблички: сосед его своим не считает и из него не берёт.
+	var own: Chest = put_machine("Chest", _post.cell + Vector2i(-1, 0), 0) as Chest
+	player._stamp_placed("Chest", own.cell)
+	own.receive_item(IDs.I.COAL, 3)
+	ok("сундук, который игрок поставил у таблички сам, — его сундук: не заперт, в запас соседа не идёт",
+			own.neighbour() == null and not own.locked_to(player) and _post.chest() == _box
+			and int(_post.own_stock().get(IDs.I.COAL, 0)) == 0)
+	remove_machine(own.cell)
+
+
+func _hint() -> void:
+	stand_beside(_box.cell)
+	select_empty_slot()
+	aim(_box.global_position)
+	await wait(0.3)
+	ok("плашка у сундука говорит, что он соседа, раньше, чем его открыли", String(UI.hud.hint_text) == HINT
+			and _box.locked_hint() == HINT, "«%s»" % UI.hud.hint_text)
+
+
+# ------------------------------------------------------------------ ОКНО: ВЗЯТЬ НЕЛЬЗЯ
+
+func _window() -> void:
+	var panel: InventoryPanel = UI.panel
+	UI.hud.clear_notes()
+	await _open()
+	ok("E у сундука: окно открылось, герою сказано, что тут можно", panel.visible and panel.chest == _box
+			and note_has("Сундук соседа: положить можно, взять — только своё."), _notes())
+	ok("окно: заголовок «СУНДУК СОСЕДА», отказ — теми же словами, что у хоста", panel._chest_locked()
+			and panel._chest_caption().begins_with("СУНДУК СОСЕДА") and panel._chest_caption().contains("взять — только своё")
+			and panel._locked_line() == LOCKED, "«%s» | «%s»" % [panel._chest_caption(), panel._locked_line()])
+	ok("кнопка метки базы в его окне выключена и говорит почему", not panel._mark_enabled()
+			and panel._mark_label() == "Сундук соседа меткой не становится" and not panel.mark_base(), panel._mark_label())
+	var stock0: Dictionary = KeeperPost.stock_of(_box)
+	var full: int = _slot_with(true)
+	panel.last_feedback = ""
+	panel._click_chest(full, false)
+	var no_hand: bool = panel.held.is_empty() and panel.last_feedback == LOCKED
+	panel.last_feedback = ""
+	var quick: int = panel.quick_move_chest(full)
+	var no_quick: bool = quick == 0 and panel.last_feedback == LOCKED
+	panel.last_feedback = ""
+	var thrown: int = panel.drop_slot("chest", full, 1)
+	ok("взять стопку в лапу, переложить её и бросить из сундука нельзя — запас соседа на месте", no_hand and no_quick
+			and thrown == 0 and panel.last_feedback == LOCKED and KeeperPost.stock_of(_box) == stock0,
+			"в лапе пусто %s, переложено %d, брошено %d" % [no_hand, quick, thrown])
+	panel.last_feedback = ""
+	var taken: int = panel.take_all()
+	ok("«Забрать своё», когда своего в сундуке нет, ничего не забирает и говорит почему", taken == 0
+			and panel.last_feedback == NOT_MINE and KeeperPost.stock_of(_box) == stock0,
+			"забрано %d, «%s»" % [taken, panel.last_feedback])
+	# Положить можно: цветы из рюкзака — в пустую ячейку; обменять на лежащую стопку — нельзя.
+	_strip(IDs.I.FLOWER)
+	player.inv.add(IDs.I.FLOWER, 5)
+	panel._click_inv(slot_of(IDs.I.FLOWER), false)
+	var holding: bool = not panel.held.is_empty() and panel.held.id == IDs.I.FLOWER
+	panel.last_feedback = ""
+	panel._click_chest(full, false)
+	var no_swap: bool = panel.held.id == IDs.I.FLOWER and panel.held.count == 5 and panel.last_feedback == LOCKED
+	panel._click_chest(_slot_with(false), false)
+	ok("положить в сундук соседа можно, обменять стопку на лежащую в нём — нельзя", holding and no_swap
+			and panel.held.is_empty() and chest_count(_box, IDs.I.FLOWER) == 5 and player.inv.count_of(IDs.I.FLOWER) == 0,
+			"цветов в сундуке %d" % chest_count(_box, IDs.I.FLOWER))
+
+
+# ------------------------------------------------------------------ СВОЁ — НАЗАД
+
+func _mine_back() -> void:
+	var panel: InventoryPanel = UI.panel
+	var stock0: Dictionary = KeeperPost.stock_of(_box)
+	stock0.erase(IDs.I.FLOWER)
+	# Пока окно героя открыто, в сундук привезли уголь (чужая тележка): это не его.
+	_box.receive_item(IDs.I.COAL, 2)
+	await wait(0.7)   # сосед сверяет сундук раз в полсекунды — счёт от этого не меняется
+	ok("положенное героем числится за ним; что в ту же минуту привезла постройка — нет",
+			_post.mine_of(player) == {IDs.I.FLOWER: 5}, str(_post.mine_of(player)))
+	_take_n(_box, IDs.I.COAL, 2)
+	panel.last_feedback = ""
+	var back: int = panel.take_all()
+	ok("«Забрать своё» вернуло цветы — и только их: запас соседа цел", back == 5 and player.inv.count_of(IDs.I.FLOWER) == 5
+			and KeeperPost.stock_of(_box) == stock0 and _post.mine_of(player).is_empty()
+			and panel.last_feedback == "Твоё из сундука соседа: %s ×5." % DB.item_name(IDs.I.FLOWER),
+			"вернулось %d, «%s»" % [back, panel.last_feedback])
+	# Положил и в том же кадре закрыл окно: сверка идёт, пока окно ещё на сундуке.
+	_strip(IDs.I.GLASS)
+	player.inv.add(IDs.I.GLASS, 3)
+	var glass0: int = chest_count(_box, IDs.I.GLASS)
+	panel.quick_move_inv(slot_of(IDs.I.GLASS))
+	panel.close()
+	ok("положил стекло и сразу закрыл окно — оно всё равно числится за героем", _post.mine_of(player) == {IDs.I.GLASS: 3}
+			and chest_count(_box, IDs.I.GLASS) == glass0 + 3, str(_post.mine_of(player)))
+	UI.hud.clear_notes()
+	await _open()
+	ok("открыл снова — герою сказано, что тут лежит его", note_has("В сундуке соседа лежит твоё: %s ×3." % DB.item_name(IDs.I.GLASS)),
+			_notes())
+	back = panel.take_all()
+	ok("и «Забрать своё» вернуло три стекла — из сундука, где стекла соседа в восемь раз больше", back == 3
+			and player.inv.count_of(IDs.I.GLASS) == 3 and chest_count(_box, IDs.I.GLASS) == glass0,
+			"вернулось %d, в сундуке %d" % [back, chest_count(_box, IDs.I.GLASS)])
+	_strip(IDs.I.GLASS)
+
+
+# ------------------------------------------------------------------ РЮКЗАК ПОЛОН
+
+func _bag_full() -> void:
+	var panel: InventoryPanel = UI.panel
+	panel.quick_move_inv(slot_of(IDs.I.FLOWER))
+	# Свободные ячейки рюкзака забиты досками: цветам лечь некуда.
+	var filled: Array = []
+	for i in player.inv.slots.size():
+		if player.inv.slots[i].is_empty():
+			player.inv.slots[i] = ItemStack.new(IDs.I.PLANKS, DB.item_max_stack(IDs.I.PLANKS))
+			filled.append(i)
+	panel.last_feedback = ""
+	var none: int = panel.take_all()
+	ok("рюкзак полон — своё ждёт в сундуке, и окно говорит об этом", none == 0 and chest_count(_box, IDs.I.FLOWER) == 5
+			and _post.mine_of(player) == {IDs.I.FLOWER: 5}
+			and panel.last_feedback == "Рюкзак полон: твоё подождёт в сундуке соседа.", "«%s»" % panel.last_feedback)
+	for i in filled:
+		player.inv.slots[i] = ItemStack.new()
+	var back: int = panel.take_all()
+	ok("освободил место — забрал", back == 5 and chest_count(_box, IDs.I.FLOWER) == 0 and player.inv.count_of(IDs.I.FLOWER) == 5)
+	panel.close()
+	_strip(IDs.I.FLOWER)
+
+
+# ------------------------------------------------------------------ ПУСТИЛ В ДЕЛО — УЖЕ НЕ ТВОЁ
+
+func _used() -> void:
+	var panel: InventoryPanel = UI.panel
+	# Резины у соседа нет (вынута мимо окна): батут ему чинить нечем. Герой кладёт три.
+	_take_n(_box, IDs.I.RUBBER, chest_count(_box, IDs.I.RUBBER))
+	_strip(IDs.I.RUBBER)
+	player.inv.add(IDs.I.RUBBER, 3)
+	await _open()
+	panel.quick_move_inv(slot_of(IDs.I.RUBBER))
+	panel.close()
+	ok("три резины героя — в сундуке и числятся за ним", _post.mine_of(player) == {IDs.I.RUBBER: 3}, str(_post.mine_of(player)))
+	var pad: Vector2i = _rect(1).position
+	var holes: Array = [pad + Vector2i(2, 1), pad + Vector2i(3, 1)]
+	for c in holes:
+		World.set_tile(c.x, c.y, IDs.T.AIR)
+	var fixed: bool = await wait_until(func() -> bool:
+		return World.get_tile_v(holes[0]) == IDs.T.RUBBER and World.get_tile_v(holes[1]) == IDs.T.RUBBER, WAIT)
+	var home: bool = await wait_until(_calm, WAIT)
+	ok("батут пробит в двух местах: сосед пустил две резины в дело — за героем осталась одна", fixed and home
+			and chest_count(_box, IDs.I.RUBBER) == 1 and _post.mine_of(player) == {IDs.I.RUBBER: 1},
+			"в сундуке %d, за героем %s" % [chest_count(_box, IDs.I.RUBBER), str(_post.mine_of(player))])
+	await _open()
+	var back: int = panel.take_all()
+	panel.close()
+	ok("«Забрать своё» вернуло одну резину: что ушло на батут — уже помощь", back == 1
+			and player.inv.count_of(IDs.I.RUBBER) == 1 and chest_count(_box, IDs.I.RUBBER) == 0, "вернулось %d" % back)
+	_strip(IDs.I.RUBBER)
+
+
+# ------------------------------------------------------------------ БЛОК ГЕРОЯ НА ПОСТРОЙКЕ СОСЕДА
+
+func _block_back() -> void:
+	var panel: InventoryPanel = UI.panel
+	var hut: Rect2i = _rect(0)
+	var c: Vector2i = hut.position + Vector2i(4, 3)
+	_strip(IDs.I.STONE)
+	var slot: int = empty_slot()
+	player.inv.slots[slot] = ItemStack.new(IDs.I.STONE, 1)
+	player.inv.selected = slot
+	stand_at_cell(hut.position + Vector2i(2, 4))
+	await wait(0.3)
+	UI.hud.clear_notes()
+	var stone0: int = chest_count(_box, IDs.I.STONE)
+	var tidied0: int = _post.tidied
+	aim(World.cell_to_world(c))
+	await wait(0.1)
+	press_mouse(MOUSE_BUTTON_RIGHT)
+	await wait(0.15)
+	release_mouse(MOUSE_BUTTON_RIGHT)
+	ok("герой поставил свой камень посреди беседки соседа", World.get_tile_v(c) == IDs.T.STONE
+			and player.inv.count_of(IDs.I.STONE) == 0, "тайл %d" % World.get_tile_v(c))
+	var gone: bool = await wait_until(func() -> bool: return World.get_tile_v(c) == IDs.T.AIR, WAIT)
+	var home: bool = await wait_until(_calm, WAIT)
+	await wait(0.2)
+	ok("сосед снял блок героя и унёс в сундук: камень числится за героем, герою сказано", gone and home
+			and _post.tidied == tidied0 + 1 and chest_count(_box, IDs.I.STONE) == stone0 + 1
+			and _post.mine_of(player) == {IDs.I.STONE: 1}
+			and note_has("Твои блоки с постройки соседа — в его сундуке: %s ×1." % DB.item_name(IDs.I.STONE)),
+			"камня %d → %d, за героем %s | %s" % [stone0, chest_count(_box, IDs.I.STONE), str(_post.mine_of(player)), _notes()])
+	ok("свой запас сосед считает без камня героя", int(_post.own_stock().get(IDs.I.STONE, 0)) == stone0)
+	# Своего камня у соседа нет — в сундуке один, героя. Сосед его не тратит: копает сам.
+	stand_beside(_box.cell)
+	_take_n(_box, IDs.I.STONE, stone0)
+	var floor_cell: Vector2i = hut.position + Vector2i(4, 5)
+	var dug0: int = _post.dug
+	World.set_tile(floor_cell.x, floor_cell.y, IDs.T.AIR)
+	var digs: bool = await wait_until(func() -> bool:
+		return _post.job == KeeperPost.Job.DIG and _post.state != KeeperPost.St.HOME, 8.0)
+	ok("пол беседки пробит, своего камня у соседа нет: камень героя он не берёт — идёт копать сам", digs
+			and chest_count(_box, IDs.I.STONE) == 1, "в сундуке %d, занятие %d" % [chest_count(_box, IDs.I.STONE), _post.job])
+	var fixed: bool = await wait_until(func() -> bool: return World.get_tile_v(floor_cell) == IDs.T.STONE, 60.0)
+	home = await wait_until(_calm, WAIT)
+	ok("пол починен выкопанным камнем; камень героя лежит в сундуке, как лежал", fixed and home and _post.dug > dug0
+			and chest_count(_box, IDs.I.STONE) == 1 and _post.mine_of(player) == {IDs.I.STONE: 1},
+			"выкопано %d, в сундуке %d" % [_post.dug - dug0, chest_count(_box, IDs.I.STONE)])
+	await _open()
+	var back: int = panel.take_all()
+	panel.close()
+	ok("«Забрать своё» вернуло герою его камень", back == 1 and player.inv.count_of(IDs.I.STONE) == 1
+			and chest_count(_box, IDs.I.STONE) == 0 and _post.mine_of(player).is_empty(), "вернулось %d" % back)
+	_strip(IDs.I.STONE)
+
+
+# ------------------------------------------------------------------ ЗАМОК НЕ ОБОЙТИ
+
+func _takers() -> void:
+	_box.receive_item(IDs.I.COAL, 4)
+	await wait(0.7)
+	UI.hud.clear_notes()
+	var ember: Ember = put_machine("Ember", _box.cell + Vector2i(1, 0), 0) as Ember
+	player._stamp_placed("Ember", ember.cell)
+	await wait(1.5)
+	ok("огонёк игрока у сундука соседа угля не берёт: не горит, уголь на месте; хозяину сказано один раз",
+			not _box.gives_to(ember) and ember.coal == 0 and chest_count(_box, IDs.I.COAL) == 4
+			and _count_notes("из сундука соседа не берёт") == 1, "угля в огоньке %d | %s" % [ember.coal, _notes()])
+	ember.kept = true
+	ok("машине своей же постройки сундук соседа отдаёт", _box.gives_to(ember))
+	remove_machine(ember.cell)
+	# Корзина игрока у самой таблички: сундук соседа ей не свой — яблоки в него не лягут.
+	var basket: Workplace = put_machine("Basket", _box.cell + Vector2i(2, 0), 0) as Workplace
+	ok("рабочее место игрока у сундука соседа с ним не работает: добыча в него не ляжет",
+			Workplace.chests_near(basket.cell).has(_box) and not basket.chests().has(_box) and basket.linked_chest() == null)
+	remove_machine(basket.cell)
+	ok("кабинка канатки сундук соседа ничьим не считает: груз из него не возит",
+			_box.owner_uid < 0 and not Cableway._for_owner(_box, WormPets.uid_of(player)))
+	var voyage = Game.voyage
+	if voyage != null:
+		var board0: Vector2i = voyage.board_cell
+		voyage.board_cell = _box.cell + Vector2i(2, 0)
+		ok("склад котолёта сундук соседа не видит, даже если доска стоит рядом", not voyage.store_chests().has(_box))
+		voyage.board_cell = board0
+	var hp0: float = _box.hp
+	_box.take_damage(10000.0)
+	ok("тени и налёты сундук соседа не ломают", is_instance_valid(_box) and World.machines.get(_box.cell) == _box
+			and is_equal_approx(_box.hp, hp0))
+	_take_n(_box, IDs.I.COAL, 4)
+
+
+# ------------------------------------------------------------------ СОХРАНЕНИЕ
+
+func _saving() -> void:
+	var panel: InventoryPanel = UI.panel
+	# За героем: пять цветов (положил сам) и доска (её сосед снял со своей постройки).
+	_strip(IDs.I.FLOWER)
+	player.inv.add(IDs.I.FLOWER, 5)
+	await _open()
+	panel.quick_move_inv(slot_of(IDs.I.FLOWER))
+	panel.close()
+	_box.receive_item(IDs.I.PLANKS, 1)
+	KeeperPost._owe(_post._back, WormPets.uid_of(player), IDs.I.PLANKS, 1)
+	_post._owes_fit()
+	var mine0: Dictionary = _post.mine_of(player)
+	ok("за героем в сундуке соседа — цветы и доска", mine0 == {IDs.I.FLOWER: 5, IDs.I.PLANKS: 1}, str(mine0))
+	var rec: Dictionary = _post.save_state()
+	var joined: int = 0
+	for row in Save.gather_join()["machines"]:
+		if row is Dictionary and row.has("owes"):
+			joined += 1
+	ok("счёт пишется в файл мира, а клиентам не идёт: в нём uid игроков", rec.has("owes")
+			and not MachineBase.for_client(rec.duplicate(true)).has("owes") and joined == 0, str(rec.get("owes")))
+	ok("сохранение записано", Save.save_game(SLOT))
+	_post._back.clear()
+	_post._lent.clear()
+	ok("загрузка вернула мир", Save.load_game(SLOT))
+	await wait(0.3)
+	_post = World.keeper_post()
+	_box = _post.chest() if _post != null else null
+	ok("после загрузки счёт цел: за героем те же цветы и доска", _post != null and _box != null
+			and _post.mine_of(player) == mine0, str(_post.mine_of(player)) if _post != null else "поста нет")
+	Save.remove(SLOT)
+	if _post == null or _box == null:
+		return
+	stand_beside(_box.cell)
+	await wait(0.2)
+	await _open()
+	var back: int = panel.take_all()
+	panel.close()
+	ok("и «Забрать своё» возвращает их", back == 6 and _post.mine_of(player).is_empty(), "вернулось %d" % back)
+	_strip(IDs.I.FLOWER)
+
+
+# ------------------------------------------------------------------ МАСТЕРСКАЯ
+
+func _creative() -> void:
+	if _box == null:
+		return
+	Game.creative = true
+	var open_there: bool = _box.neighbour() == null and not _box.locked_to(player)
+	Game.creative = false
+	ok("в мастерской замка нет: там мир правят, а не играют", open_there and _box.locked_to(player))
+
+
+# ------------------------------------------------------------------ ПОМОЩНИКИ
+
+func _make() -> void:
+	if World.tilemap:
+		World.tilemap.clear()
+	World.biome = WorldPack.biome() if WorldPack.active() else Biomes.MEADOW
+	World.generate(_seed0)
+	Game.reset_run()
+	Threat.reset()
+	Game.tasks_total = World.terminals.size()
+	player.global_position = World.spawn_point
+	player.vel = Vector2.ZERO
+
+
+func _restore(plain_hash: int) -> void:
+	UI.panel.close()
+	WorldPack.clear()
+	_make()
+	ok("файл мира снят — обычный мир без соседа", not WorldPack.active() and hash(World.tiles) == plain_hash
+			and World.keeper_post() == null)
+
+
+func _rect(i: int) -> Rect2i:
+	return World.pack_structures[i]["rect"]
+
+
+func _calm() -> bool:
+	return _post.state == KeeperPost.St.HOME and KeeperRules.faults(_post.blueprint(), _post.cell, 1).is_empty()
+
+
+## E у сундука соседа: герой стоит рядом, курсор на сундуке.
+func _open() -> void:
+	if UI.panel.visible:
+		UI.panel.close()
+		await wait(0.1)
+	stand_beside(_box.cell)
+	select_empty_slot()
+	aim(_box.global_position)
+	await wait(0.2)
+	hold(KEY_E)
+	await wait_until(func() -> bool: return UI.panel.visible and UI.panel.chest == _box, 1.5)
+	release(KEY_E)
+	await wait(0.1)
+
+
+## Ячейка сундука соседа: занятая (full) или пустая.
+func _slot_with(full: bool) -> int:
+	for i in _box.slots.size():
+		if _box.slots[i].is_empty() != full:
+			return i
+	return 0
+
+
+## Убрать из рюкзака весь предмет id.
+func _strip(id: int) -> void:
+	player.inv.remove_id(id, player.inv.count_of(id))
+
+
+## Вынуть из сундука n предметов id (мимо окна сундука: это не игрок берёт).
+func _take_n(box: Chest, id: int, n: int) -> void:
+	var left: int = n
+	for s in box.slots:
+		if left <= 0:
+			break
+		if not s.is_empty() and s.id == id:
+			left -= s.take(mini(left, s.count))
+
+
+func _count_notes(part: String) -> int:
+	var n: int = 0
+	for e in UI.hud.notes:
+		if String(e.get("text", "")).contains(part):
+			n += 1
+	return n
+
+
+func _notes() -> String:
+	var out: PackedStringArray = PackedStringArray()
+	for n in UI.hud.notes:
+		out.append(String(n.get("text", "")))
+	return " | ".join(out)
