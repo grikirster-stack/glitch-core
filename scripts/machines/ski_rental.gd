@@ -17,7 +17,7 @@ const GEAR: Array = [IDs.I.SLED, IDs.I.SKIS, IDs.I.SNOWBOARD]
 const ACT_CLAIM: int = 1
 const NET_TAIL: int = 3
 const NO_OWNER: int = 0xFFFF
-const CLAIMED: String = "Прокат теперь твой: катайся бесплатно, рыбки гостей — тебе. Погибнешь — прокат освободится"
+const CLAIMED: String = "Прокат теперь твой: катайся бесплатно, рыбки гостей — тебе. Погибнешь — прокат освободится"   # i18n: таблица
 const C_WOOD: Color = Color("#A86E44")
 const C_WOOD_D: Color = Color("#7A4A2C")
 const C_AWN: Color = Color("#C0392B")
@@ -64,11 +64,12 @@ static func limit_denial() -> String:
 	var cap: int = Game.rentals_max
 	if count() < cap:
 		return ""
+	# Целая строка — ключ: её переводит тот, кто покажет (герой — _notify).
 	if cap <= 0:
-		return "В этой игре прокаты не ставят: так решил хозяин игры"
+		return "В этой игре прокаты не ставят: так решил хозяин игры"   # i18n: таблица
 	if cap == 1:
-		return "Прокат на карте уже есть, а больше одного нельзя. Ничей прокат можно занять — подойди и нажми E"
-	return "На карте уже %d прокатов — это предел. Ничей прокат можно занять — подойди и нажми E" % cap
+		return "Прокат на карте уже есть, а больше одного нельзя. Ничей прокат можно занять — подойди и нажми E"   # i18n: таблица
+	return Tr.s("На карте уже %d прокатов — это предел. Ничей прокат можно занять — подойди и нажми E") % cap
 
 
 ## «9:05» — остаток срока для подписей.
@@ -118,9 +119,9 @@ func mine(hero) -> bool:
 ## Занять ничей прокат (хост и одиночная). "" — занят, иначе — почему нет.
 func claim(hero) -> String:
 	if hero == null or not is_instance_valid(hero) or bool(hero.get("dead")):
-		return "Прокат не занять"
+		return "Прокат не занять"   # i18n: таблица — ключ, переводит показ
 	if not vacant():
-		return "Прокат уже занят: хозяин — %s" % (owner_nick if owner_nick != "" else "другой котик")
+		return tr("Прокат уже занят: хозяин — %s") % (owner_nick if owner_nick != "" else tr("другой котик"))
 	stamp(hero)
 	return ""
 
@@ -148,8 +149,8 @@ func pay_owner(p, id: int) -> void:
 	var boss = owner_hero()
 	if boss == null or boss == p:
 		return
-	var who: String = String(p.get("nick")) if p.get("nick") != null and String(p.get("nick")) != "" else "Котик"
-	boss.call("_notify", "Твой прокат: %s берёт %s" % [who, DB.item_name(id).to_lower()], Color(1.0, 0.86, 0.5), id)
+	var who: String = String(p.get("nick")) if p.get("nick") != null and String(p.get("nick")) != "" else tr("Котик")
+	boss.call("_notify", tr("Твой прокат: %s берёт %s") % [who, Tr.s(DB.item_name(id)).to_lower()], Color(1.0, 0.86, 0.5), id)
 	Game.give_fish(boss, price(id))
 
 
@@ -185,19 +186,19 @@ func price_for(hero, id: int) -> int:
 
 func hint() -> String:
 	if vacant():
-		return "[E] — занять прокат: он ничей"
+		return tr("[E] — занять прокат: он ничей")
 	var id: int = gear()
-	var cost: String = "бесплатно" if mine(Game.player) else "за %s" % fish(price(id), true)
-	return "[E] — %s %s · ПКМ — выбрать" % [DB.item_name(id).to_lower(), cost]
+	var cost: String = tr("бесплатно") if mine(Game.player) else tr("за %s") % fish(price(id), true)
+	return tr("[E] — %s %s · ПКМ — выбрать") % [Tr.s(DB.item_name(id)).to_lower(), cost]
 
 
 ## Телефон: выбрать — тап по прокату в режиме стройки (как поворот), взять — кнопка [E].
 func touch_hint() -> String:
 	if vacant():
-		return "[E] — занять прокат"
+		return tr("[E] — занять прокат")
 	var id: int = gear()
-	var cost: String = "бесплатно" if mine(Game.player) else "за %s" % fish(price(id), true)
-	return "[E] — %s %s" % [DB.item_name(id).to_lower(), cost]
+	var cost: String = tr("бесплатно") if mine(Game.player) else tr("за %s") % fish(price(id), true)
+	return tr("[E] — %s %s") % [Tr.s(DB.item_name(id)).to_lower(), cost]
 
 
 ## Чужой прокат не забрать, пока его хозяин в игре; ничей — можно.
@@ -207,14 +208,15 @@ func pickup_denied() -> String:
 
 func pickup_denied_for(hero) -> String:
 	if not vacant() and not mine(hero):
-		return "Это прокат котика %s" % (owner_nick if owner_nick != "" else "другого игрока")
+		return tr("Это прокат котика %s") % (owner_nick if owner_nick != "" else tr("другого игрока"))
 	return ""
 
 
 ## «3 рыбки», «5 рыбок»; acc — после «за» («за 1 рыбку»).
 static func fish(n: int, acc: bool = false) -> String:
-	var forms: PackedStringArray = ["рыбку" if acc else "рыбка", "рыбки", "рыбок"]
-	return "%d %s" % [n, Lore._plural(n, forms)]
+	if acc:
+		return "%d %s" % [n, Tr.n(n, ["рыбку", "рыбки", "рыбок"])]
+	return "%d %s" % [n, Tr.n(n, ["рыбка", "рыбки", "рыбок"])]
 
 
 func _draw() -> void:
@@ -239,7 +241,7 @@ func _draw() -> void:
 	# Вывеска «ПРОКАТ».
 	var font: Font = ThemeDB.fallback_font
 	draw_rect(Rect2(r.position.x - 1.0, r.position.y - 14.0, r.size.x + 2.0, 8.0), Color("#2E3A4A"))
-	draw_string(font, Vector2(r.position.x, r.position.y - 7.5), "ПРОКАТ", HORIZONTAL_ALIGNMENT_CENTER,
+	draw_string(font, Vector2(r.position.x, r.position.y - 7.5), tr("ПРОКАТ"), HORIZONTAL_ALIGNMENT_CENTER,
 			r.size.x, 6, Color("#FFD86E"))
 	# Витрина: выбранный предмет его иконкой и цена.
 	var win: Rect2 = Rect2(r.position.x + 4.0, r.position.y + 5.0, 22.0, 16.0)
@@ -288,13 +290,14 @@ static func near(p) -> SkiRental:
 ## Выдать снаряжение id герою p на срок (одиночная, хост; клиенту — по InvOp.RENT).
 ## Рыбки гость уже отдал из своего кошелька — они идут хозяину проката. "" — выдано.
 static func hand_out(p, id: int) -> String:
+	# Целая строка — ключ: её переводит тот, кто покажет (герой — _notify, клиент — ответ InvOps).
 	if p == null or not is_instance_valid(p) or not Balance.RENT_PRICE.has(id):
-		return "В прокате такого нет"
+		return "В прокате такого нет"   # i18n: таблица
 	var m: SkiRental = near(p)
 	if m == null:
-		return "Прокат далеко"
+		return "Прокат далеко"   # i18n: таблица
 	if m.vacant():
-		return "Прокат ничей — сначала займи его: нажми E"
+		return "Прокат ничей — сначала займи его: нажми E"   # i18n: таблица
 	var why: String = String(p.call("rent_take", id))
 	if why != "":
 		return why
