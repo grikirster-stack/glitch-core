@@ -40,7 +40,7 @@ func beam_pass(in_dir: int, color: int) -> Array:
 func interact(_p) -> void:
 	set_filter(FILTERS[(FILTERS.find(filter) + 1) % FILTERS.size()])
 	Sfx.play_at("place", global_position, -12.0, 1.4)
-	Game.notify("Цветное стекло: пропускает %s" % Beams.NAME[filter].to_lower(), Beams.COLOR[filter])
+	Game.notify(tr("Цветное стекло: пропускает %s") % tr(Beams.NAME[filter]).to_lower(), Beams.COLOR[filter])
 
 
 func set_filter(f: int) -> void:
@@ -53,7 +53,7 @@ func set_filter(f: int) -> void:
 
 
 func logic_hint() -> String:
-	return "[E] — цвет стекла (пропускает %s)" % Beams.NAME[filter].to_lower()
+	return tr("[E] — цвет стекла (пропускает %s)") % tr(Beams.NAME[filter]).to_lower()
 
 
 ## Цвет, что прошёл сквозь стекло на последнем перестроении (0 — темно).

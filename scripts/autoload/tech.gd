@@ -36,7 +36,7 @@ func read_chapter(i: int) -> bool:
 		return false
 	read_chapters.append(i)
 	chapter_read.emit(i)
-	Game.notify("Журнал: глава «%s» (J)" % Lore.chapter_title(i), Color(0.85, 0.85, 0.6))
+	Game.notify(Tr.f("Журнал: глава «{title}» (J)", {"title": Lore.chapter_title(i)}), Color(0.85, 0.85, 0.6))
 	return true
 
 

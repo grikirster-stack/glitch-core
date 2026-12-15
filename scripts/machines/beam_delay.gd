@@ -44,7 +44,7 @@ func seconds() -> float:
 
 ## «0,5 с» — для подсказки и уведомления.
 func seconds_text() -> String:
-	return ("%.1f с" % seconds()).replace(".", ",")
+	return Tr.decimal(tr("%.1f с") % seconds())
 
 
 func beam_reset_inputs() -> void:
@@ -83,7 +83,7 @@ func beam_emit() -> Array:
 func interact(_p) -> void:
 	turn()
 	Sfx.play_at("power", global_position, -12.0, 1.2)
-	Game.notify("Задержка: %s" % seconds_text(), Color(0.95, 0.85, 0.6))
+	Game.notify(tr("Задержка: %s") % seconds_text(), Color(0.95, 0.85, 0.6))
 
 
 func _on_turned() -> void:
@@ -92,7 +92,7 @@ func _on_turned() -> void:
 
 
 func logic_hint() -> String:
-	return "Задержка луча %s · [E] или ПКМ — другая" % seconds_text()
+	return tr("Задержка луча %s · [E] или ПКМ — другая") % seconds_text()
 
 
 func _draw() -> void:

@@ -67,31 +67,31 @@ func _draw() -> void:
 	var fs: int = 7
 	var x0: float = r.position.x + 4.0
 	var y: float = r.position.y + 9.0
-	draw_string(font, Vector2(x0, y), "КУРОРТ «МУР-ГЛИТЧ»", HORIZONTAL_ALIGNMENT_LEFT, W - 8.0, fs, C_TITLE)
+	draw_string(font, Vector2(x0, y), tr("КУРОРТ «МУР-ГЛИТЧ»"), HORIZONTAL_ALIGNMENT_LEFT, W - 8.0, fs, C_TITLE)
 	if cw == null:
 		return
 	y += 10.0
-	var jump: String = "ПРЫЖОК  —"
+	var jump: String = tr("ПРЫЖОК  —")
 	if float(cw.rec_jump[0]) > 0.0:
-		jump = "ПРЫЖОК  %d м · %s" % [roundi(float(cw.rec_jump[0])), String(cw.rec_jump[1])]
+		jump = tr("ПРЫЖОК  %d м · %s") % [roundi(float(cw.rec_jump[0])), String(cw.rec_jump[1])]
 	draw_string(font, Vector2(x0, y), jump, HORIZONTAL_ALIGNMENT_LEFT, W - 8.0, fs, C_LED)
 	y += 9.0
-	var spd: String = "СКОРОСТЬ  —"
+	var spd: String = tr("СКОРОСТЬ  —")
 	if int(cw.rec_speed[0]) > 0:
-		spd = "СКОРОСТЬ  %d км/ч · %s" % [int(cw.rec_speed[0]), String(cw.rec_speed[1])]
+		spd = tr("СКОРОСТЬ  %d км/ч · %s") % [int(cw.rec_speed[0]), String(cw.rec_speed[1])]
 	draw_string(font, Vector2(x0, y), spd, HORIZONTAL_ALIGNMENT_LEFT, W - 8.0, fs, C_LED)
 	y += 9.0
 	var last: Array = cw.rec_last
-	var line: String = "ЖДЁМ ПЕРВЫЙ ЗАЕЗД!"
+	var line: String = tr("ЖДЁМ ПЕРВЫЙ ЗАЕЗД!")
 	var col: Color = C_TITLE
 	if String(last[0]) == "jump":
 		if bool(last[3]):
-			line = "БУМ! %s · %d м" % [String(last[2]).to_upper(), roundi(float(last[1]))]
+			line = tr("БУМ! %s · %d м") % [String(last[2]).to_upper(), roundi(float(last[1]))]
 			col = C_RED
 		else:
-			line = "ПОСЛЕДНИЙ %d м · %s" % [roundi(float(last[1])), String(last[2])]
+			line = tr("ПОСЛЕДНИЙ %d м · %s") % [roundi(float(last[1])), String(last[2])]
 	elif String(last[0]) == "speed":
-		line = "ПОСЛЕДНИЙ %d км/ч · %s" % [roundi(float(last[1])), String(last[2])]
+		line = tr("ПОСЛЕДНИЙ %d км/ч · %s") % [roundi(float(last[1])), String(last[2])]
 	draw_string(font, Vector2(x0, y), line, HORIZONTAL_ALIGNMENT_LEFT, W - 8.0, fs, col)
 
 

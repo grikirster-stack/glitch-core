@@ -453,9 +453,9 @@ static func label_of(m) -> String:
 	if m is MeowPiano:
 		return MeowPiano.NOTES[posmod(int(m.dir), MeowPiano.NOTES.size())]
 	if m is BeamDelay:
-		return (m as BeamDelay).seconds_text()
+		return seconds_key((m as BeamDelay).seconds())
 	if m is BeamBlinker:
-		return (m as BeamBlinker).seconds_text()
+		return seconds_key(float((m as BeamBlinker).half_ticks()) / float(Balance.LOGIC_HZ))
 	if m is BeamSensor:
 		return ["ДЕНЬ", "НОЧЬ", "ВРАГ"][posmod(int(m.dir), 3)]
 	if m is Neuron:
@@ -463,6 +463,12 @@ static func label_of(m) -> String:
 	if m is BeamCounter:
 		return "осн. %d" % (m as BeamCounter).base()   # основание: сколько цифр у разряда
 	return ""
+
+
+## Подпись секунд в схеме — «0,5 с» на любом языке: схема уходит в профиль, в мир и в код
+## другу, а подписи сверяет label_ok. Показ переводит её сам.
+static func seconds_key(secs: float) -> String:
+	return ("%.1f с" % secs).replace(".", ",")   # i18n: нет — подпись схемы, ключ
 
 
 static func mode_of(m) -> int:

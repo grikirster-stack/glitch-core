@@ -28,7 +28,7 @@ func half_ticks() -> int:
 
 
 func seconds_text() -> String:
-	return ("%.1f с" % (float(half_ticks()) / float(Balance.LOGIC_HZ))).replace(".", ",")
+	return Tr.decimal(tr("%.1f с") % (float(half_ticks()) / float(Balance.LOGIC_HZ)))
 
 
 func logic_step(tick: int) -> void:
@@ -59,7 +59,7 @@ func beam_pass(in_dir: int, color: int) -> Array:
 func interact(_p) -> void:
 	turn()
 	Sfx.play_at("power", global_position, -12.0, 1.3)
-	Game.notify("Мигалка: %s горит, %s нет" % [seconds_text(), seconds_text()], Color(1.0, 0.85, 0.5))
+	Game.notify(tr("Мигалка: %s горит, %s нет") % [seconds_text(), seconds_text()], Color(1.0, 0.85, 0.5))
 
 
 func _on_turned() -> void:
@@ -68,7 +68,7 @@ func _on_turned() -> void:
 
 
 func logic_hint() -> String:
-	return "Мигалка: такт %s · [E] или ПКМ — другой" % seconds_text()
+	return tr("Мигалка: такт %s · [E] или ПКМ — другой") % seconds_text()
 
 
 func _draw() -> void:

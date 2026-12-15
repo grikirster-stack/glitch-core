@@ -77,7 +77,7 @@ func interact(_p) -> void:
 	_lamp_frame = f
 	lamp_off = not lamp_off
 	_sync_light()
-	Game.notify("Прожектор: %s" % ("погашен" if lamp_off else "горит"),
+	Game.notify(tr("Прожектор: %s") % (tr("погашен") if lamp_off else tr("горит")),
 			Color(1.0, 0.85, 0.4) if lamp_off else Color(1.0, 0.95, 0.55), IDs.I.PHAROS)
 
 
