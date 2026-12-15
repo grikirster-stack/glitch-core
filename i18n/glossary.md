@@ -49,6 +49,9 @@
 | ворота, гол | goal | постройка для мячика и то, что кричат, когда мячик в ней: «ГОЛ!» — «GOAL!» |
 | мир дня | daily world | мир, номер которого — сегодняшняя дата: «Мир дня · 13 декабря» — «Daily world · 13 December» |
 | Звездочёт, секретик | the Stargazer, a secret | житель Мурграда с телескопом и тайник с рыбками в домике: «загляни в телескоп Звездочёта» — «look through the Stargazer's telescope» |
+| телескоп, бортовой компьютер, падающая звезда | telescope, onboard computer, shooting star | подпись Звёздочки в окне — «Starry:»; «ЛЕТИМ ТУДА!» — «FLY THERE!»; «Далёкий мир» — «Distant world»; «Мы здесь — …» — «We're here — …»; «Открыт! Там …» — «Open! There you'll find …»; склад — storage, доска склада — storage board, трюм — hold; «Бип!» — «Beep!» |
+| могилка, надпись | grave, inscription | «Здесь прилёг котик …» — «Here kitty … lay down for a rest»; «Смена 3» — «Day 3»; «Жизней осталось: 7 из 9» — «Lives left: 7 of 9»; места — «На дне озера» — «At the bottom of a lake», «В Адском краю» — «In Lava Land» |
+| налёт (теней) | raid | «Налёт с востока, цель — база» — «Raid from the east, target — the base»; стороны — east, west, north, south; «отбит» — «beaten off»; шкатулка теней — little box, записка — note |
 | задание дня | daily task | одна цель на мир дня: «Задание дня: переживи ночь.» — «Daily task: survive a night.» Цель пишется со строчной буквы и без точки: она встаёт после двоеточия |
 | Радужное ядро | Rainbow Core | |
 | Первая семёрка, дневник, двойник | the First Seven, diary, copycat | котики лора и их дневник; двойник — тень, что копирует котика: «двойник Чижика» — «Finch's copycat», о двойнике — «it»; Ядро Мурры — Murra's Core, Радужный кот — the Rainbow Cat; позывной — call sign. Роли: вожак — leader, мастер — crafter, лекарь — healer, рудокоп — miner, звонарь — bell-ringer, летун — flyer, фонарщик — lamplighter |

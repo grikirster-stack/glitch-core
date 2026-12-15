@@ -24,7 +24,13 @@ const DECOR: Array = ["candle", "fishbone", "yarn", "mouse", "milk", "bell", "no
 const KINDS: Array = ["meadow", "snow", "mushroom", "cave", "deep", "water", "lava", "village", "camp",
 		"peak", "ash", "city"]
 
+## Заголовок и причина надписи — ключи: в записи могилки лежит только вид и причина, текст
+## собирает показ на языке игрока (epitaph).
+# i18n: таблица
+# TRANSLATORS: заголовок надписи на могилке котика, %s — ник: «Здесь прилёг котик Мурзик»
 const TITLES: Array = ["Здесь прилёг котик %s", "Тут отдыхает %s", "%s был здесь", "Мур. Здесь %s"]
+# i18n: таблица
+# TRANSLATORS: почему котик упал без сил — шутливая строка на могилке
 const CAUSES: Dictionary = {
 	"fall": ["Хотел полетать без крыльев.", "Сказал «Высоко!» и прыгнул.", "Проверял, где земля. Нашёл."],
 	"lava": ["Проверял, горячая ли лава. Горячая!", "Грел лапки у лавы. Перегрел."],
@@ -105,28 +111,28 @@ static func pick(rec: Dictionary, arr: Array, salt: int):
 static func place_name(rec: Dictionary) -> String:
 	match String(rec.get("kind", "")):
 		"water":
-			return "На дне озера"
+			return Tr.s("На дне озера")
 		"lava":
-			return "У самой лавы"
+			return Tr.s("У самой лавы")
 		"village":
-			return "В Мурграде"
+			return Tr.s("В Мурграде")
 		"camp":
-			return "У лагеря"
+			return Tr.s("У лагеря")
 		"cave":
-			return "В пещере, %s под землёй" % cells(int(rec.get("depth", 0)))
+			return Tr.s("В пещере, %s под землёй") % cells(int(rec.get("depth", 0)))
 		"deep":
-			return "В глубине у лавы, %s вниз" % cells(int(rec.get("depth", 0)))
+			return Tr.s("В глубине у лавы, %s вниз") % cells(int(rec.get("depth", 0)))
 		"snow":
-			return "В снегах"
+			return Tr.s("В снегах")
 		"mushroom":
-			return "В грибном лесу"
+			return Tr.s("В грибном лесу")
 		"peak":
-			return "В горах"
+			return Tr.s("В горах")
 		"ash":
-			return "В Адском краю"
+			return Tr.s("В Адском краю")
 		"city":
-			return "В Городе котиков"
-	return "На лугу"
+			return Tr.s("В Городе котиков")
+	return Tr.s("На лугу")
 
 
 ## «1 клетка», «3 клетки», «12 клеток».
@@ -136,17 +142,17 @@ static func cells(n: int) -> String:
 
 ## Надпись: заголовок, почему, где и когда, жизни.
 static func epitaph(rec: Dictionary) -> PackedStringArray:
-	var nick: String = String(rec.get("nick", "котик"))
+	var nick: String = String(rec.get("nick", Tr.s("котик")))
 	var cause: String = String(rec.get("cause", ""))
 	var lines: PackedStringArray = PackedStringArray()
-	lines.append(String(pick(rec, TITLES, 1)) % nick)
-	lines.append(String(pick(rec, CAUSES.get(cause, CAUSES[""]), 2)))
-	lines.append("%s. Смена %d." % [place_name(rec), int(rec.get("day", 1))])
+	lines.append(Tr.s(String(pick(rec, TITLES, 1))) % nick)
+	lines.append(Tr.s(String(pick(rec, CAUSES.get(cause, CAUSES[""]), 2))))
+	lines.append(Tr.s("%s. Смена %d.") % [place_name(rec), int(rec.get("day", 1))])
 	var left: int = 9 - posmod(int(rec.get("life", 1)) - 1, 9) - 1
-	lines.append("Жизней осталось: %d из 9. Мяу!" % left if left > 0 else "Это была девятая жизнь — котики считают заново!")
+	lines.append(Tr.s("Жизней осталось: %d из 9. Мяу!") % left if left > 0 else Tr.s("Это была девятая жизнь — котики считают заново!"))
 	var fl: int = int(rec.get("flowers", 0))
 	if fl > 0:
-		lines.append("Цветов принесли: %d" % fl)
+		lines.append(Tr.s("Цветов принесли: %d") % fl)
 	return lines
 
 
