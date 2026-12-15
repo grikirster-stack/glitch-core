@@ -1375,8 +1375,8 @@ msgid "Возьми в лапу и взмахни: полетишь птичко
 msgstr "Hold it and wave it: you fly as a bird while the feather glows"
 
 #: scripts/core/item_notes.gd
-msgid "Возьми в лапу и выпей: полминуты побегаешь мышкой, тени её не замечают"
-msgstr "Hold it and drink: half a minute as a mouse, and shadows do not notice it"
+msgid "Возьми в лапу и выпей: полминуты ты мышка — пролезаешь в щели, тени не замечают"
+msgstr "Hold and drink: half a minute as a mouse — fit through gaps, unseen by shadows"
 
 #: scripts/core/item_notes.gd
 msgid "Возьми в лапу и поставь на траву или землю (пальму — на песок): над ростком нужно место"
@@ -1459,8 +1459,8 @@ msgid "Задняя стенка домика из досок. Ходить и �
 msgstr "A back wall made of planks. You can walk and put things in front of it — it is just cozy"
 
 #: scripts/core/item_notes.gd
-msgid "Зелье кончается — мышка мигает. Рецепт у каждого мира свой: спроси друзей про их миры"
-msgstr "The mouse blinks before the potion ends. Each world has its own recipe: ask friends"
+msgid "Зелье кончается — мышка мигает. Кончилось в лазе — выберись на простор и станешь котиком"
+msgstr "The mouse blinks before the potion ends. Ended in a hole? Get out to be a kitty again"
 
 #: scripts/core/item_notes.gd
 msgid "Клеток камня с одного ведра: {quench_cells}. В Адском краю воды нет — неси её с собой"
@@ -1483,8 +1483,8 @@ msgid "Листва для кроны и живой изгороди: стави
 msgstr "Leaves for a treetop or a hedge: it is a block, but you can walk through it"
 
 #: scripts/core/item_notes.gd
-msgid "Мышка бегает быстрее котика, а тени, ниндзя и черви её не замечают"
-msgstr "The mouse runs faster than a kitty, and shadows, ninjas and worms do not notice it"
+msgid "Мышка пролезает в лаз высотой в клетку и бежит быстрее; тени, ниндзя и черви её не видят"
+msgstr "The mouse fits through one-block gaps and runs faster; shadows, ninjas and worms miss it"
 
 #: scripts/core/item_notes.gd
 msgid "Мячик влетел спереди — гол: счёт растёт, ворота сами выкатят мячик обратно на поле"
@@ -1834,6 +1834,14 @@ msgstr "Outfit or accessory"
 msgid "Окрас котика"
 msgstr "Kitty's coat"
 
+#: scripts/core/recipe_album.gd
+msgid "В книге рецептов новый край: {name}. Собрано {n} из {all}."
+msgstr "A new land in the recipe book: {name}. Collected: {n} of {all}."
+
+#: scripts/core/recipe_album.gd
+msgid "КНИГА РЕЦЕПТОВ: %d ИЗ %d"
+msgstr "RECIPE BOOK: %d OF %d"
+
 #: scripts/core/save.gd
 msgid "В городе построили канатку: гондола ходит над крышами от площади котолёта."
 msgstr "A cable car has been built in the city: the gondola runs above the rooftops from the catcopter square."
@@ -2172,6 +2180,14 @@ msgstr "Nine lives! Your kitty stayed on its paws. The gift rests until dawn."
 #: scripts/entities/player.gd
 msgid "Зелье кончилось — ты снова котик."
 msgstr "The potion wore off — you are a kitty again."
+
+#: scripts/entities/player.gd
+msgid "Зелье кончилось, но котику тут тесно. Выберись на простор — и снова станешь котиком."
+msgstr "The potion wore off, but it is too tight here for a kitty. Get out into the open — and you will be a kitty again."
+
+#: scripts/entities/player.gd
+msgid "Книга рецептов собрана: ты сварил зелье в каждом краю Мурры! Салют!"
+msgstr "Recipe book complete: you brewed the potion in every land of Murra! Fireworks!"
 
 #: scripts/entities/player.gd
 msgid "Котик на уступе! Выше — держи W. Ниже — S."
@@ -3027,6 +3043,7 @@ msgid "Космосклон"
 msgstr "Cosmoslope"
 
 #: scripts/net/world_list.gd
+#: scripts/world/biomes.gd
 msgid "Мурград"
 msgstr "Murgrad"
 
@@ -3209,6 +3226,10 @@ msgid "Зовёт: %s"
 msgstr "Calling: %s"
 
 #: scripts/ui/hud.gd
+msgid "Котику тут тесно: выберись на простор"
+msgstr "Too tight for a kitty: get out into the open"
+
+#: scripts/ui/hud.gd
 msgid "ПКМ — взмахнуть пером: полетишь птичкой"
 msgstr "Right click — wave the feather: you fly as a bird"
 
@@ -3269,6 +3290,10 @@ msgid "Все восемь цветков выросли у тебя: герба
 msgstr "You grew all eight flowers: the herbarium is complete!"
 
 #: scripts/ui/journal_panel.gd
+msgid "Все шесть краёв в книге: ты сварил зелье в каждом краю Мурры!"
+msgstr "All six lands are in the book: you brewed the potion in every land of Murra!"
+
+#: scripts/ui/journal_panel.gd
 msgid "Все шесть птиц в альбоме: ты летал в каждом краю Мурры!"
 msgstr "All six birds are in the album: you flew in every land of Murra!"
 
@@ -3287,6 +3312,10 @@ msgstr "Kittens rescued: {n}"
 #: scripts/ui/journal_panel.gd
 msgid "Номер мира: %d. Назови его другу — у него будет такой же мир."
 msgstr "World number: %d. Tell it to a friend — they will get the same world."
+
+#: scripts/ui/journal_panel.gd
+msgid "У каждого края рецепт свой. Ещё не варил: %s"
+msgstr "Every land has its own recipe. Not brewed yet: %s"
 
 #: scripts/ui/main_menu.gd
 msgid ""
@@ -4515,9 +4544,37 @@ msgstr "drink"
 msgid "лететь"
 msgstr "fly"
 
+#: scripts/world/biomes.gd
+msgid "Адский край"
+msgstr "Lava Land"
+
+#: scripts/world/biomes.gd
+msgid "Город котиков"
+msgstr "Cat City"
+
+#: scripts/world/biomes.gd
+msgid "Горы"
+msgstr "Mountains"
+
+#: scripts/world/biomes.gd
+msgid "Грибной лес"
+msgstr "Mushroom forest"
+
+#: scripts/world/biomes.gd
+msgid "Снег"
+msgstr "Snow"
+
 #: scripts/world/chronicle.gd
 msgid "Давно оставленное хозяйство стало общим — построек: %d"
 msgstr "A long-abandoned farm became shared — buildings: %d"
+
+#: scripts/world/chronicle.gd
+msgid "Найден секретный рецепт края"
+msgstr "The land's secret recipe was found"
+
+#: scripts/world/chronicle.gd
+msgid "Найден секретный рецепт края — %s"
+msgstr "The land's secret recipe was found — %s"
 
 #: scripts/world/chronicle.gd
 msgid "Хозяйство котика %s стало общим — построек: %d"
@@ -4772,6 +4829,10 @@ msgid "Мур! С крыши звёзды ближе."
 msgstr "Purr! The stars are closer from the roof."
 
 #: scripts/world/village.gd
+msgid "Мышь! Лови её!"
+msgstr "A mouse! Catch it!"
+
+#: scripts/world/village.gd
 msgid "Мятка дарит росток света! Посади его и посвети лучом: какого цвета луч — такого будет цветок."
 msgstr "Minty gives you a light sprout! Plant it and shine a beam on it: the flower will be the color of the beam."
 
@@ -4784,12 +4845,24 @@ msgid "Мяу! Только цветы под окном не помни."
 msgstr "Meow! Just don't crush the flowers under the window."
 
 #: scripts/world/village.gd
+msgid "Мяу?! Кто это тут бегает?"
+msgstr "Meow?! Who is running around here?"
+
+#: scripts/world/village.gd
+msgid "Ой, мышка!"
+msgstr "Oh, a mouse!"
+
+#: scripts/world/village.gd
 msgid "Ох, внучек! Пушок залез на крышу и боится слезть. Сними его, а?"
 msgstr "Oh, dearie! Fluffy climbed up on the roof and is too scared to come down. Will you get him?"
 
 #: scripts/world/village.gd
 msgid "Ох, внучек, осторожнее там, на крыше!"
 msgstr "Oh, dearie, do be careful up there on the roof!"
+
+#: scripts/world/village.gd
+msgid "Попалась! Ой… да это же ты!"
+msgstr "Gotcha! Oh… it is you!"
 
 #: scripts/world/village.gd
 msgid "Пушок"
@@ -4810,6 +4883,10 @@ msgstr "Come down for tea, little climber! Just don't knock the tiles off."
 #: scripts/world/village.gd
 msgid "Телескоп лапами не трогай — собьёшь наводку!"
 msgstr "Paws off the telescope — you'll knock it off target!"
+
+#: scripts/world/village.gd
+msgid "Хвать! Постой, а бубенчик-то котика!"
+msgstr "Gotcha! Wait, that is a kitty's bell!"
 
 #: scripts/world/village.gd
 msgid "Эй, на крыше! Трубу мне не погни!"
