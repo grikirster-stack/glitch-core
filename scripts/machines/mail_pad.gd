@@ -263,11 +263,16 @@ func _dawn(res: Dictionary) -> void:
 	var sent: Array = res["sent"]
 	if not sent.is_empty():
 		var parts: PackedStringArray = PackedStringArray()
+		var parcels: int = 0
 		for o in sent:
 			parts.append("%s — %s" % [Mail.to_text(String(o[0])), Mail.order_text(o)])
 			# Заказ настоящего мира: посылка улетает туда по-настоящему — в папку созвездия.
-			if Mail.is_world(String(o[0])):
-				Links.send_parcel(Mail.world_id(String(o[0])), owner_nick, [[int(o[1]), int(o[2])]])
+			if Mail.is_world(String(o[0])) and Links.send_parcel(Mail.world_id(String(o[0])), owner_nick,
+					[[int(o[1]), int(o[2])]]):
+				parcels += 1
+		# Посылка ушла — мир записывается сразу: на рассвете он записан раньше, чем улетела почта.
+		if parcels > 0:
+			Links.save_world("посылка почтой ушла")
 		said.append("Ракета улетела: %s. Вернётся на рассвете с рыбками." % ", ".join(parts))
 		_fly(true)
 		_sound("firework_whoosh", -8.0, 0.8)
