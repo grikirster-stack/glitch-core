@@ -131,9 +131,9 @@ static func is_machine(b: Dictionary) -> bool:
 
 static func name_of(b: Dictionary) -> String:
 	if is_tile(b):
-		return DB.tile_name(int(b["id"]))
+		return Tr.s(DB.tile_name(int(b["id"])))
 	if is_item(b):
-		return DB.item_name(int(b["id"]))
+		return Tr.s(DB.item_name(int(b["id"])))
 	if is_start(b):
 		return Tr.s("Старт")
 	return "—"

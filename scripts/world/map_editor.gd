@@ -29,10 +29,11 @@ extends Node2D
 ## плиткой, не уходя в обычную игру.
 
 enum Tool { BRUSH, ERASER, AREA, SEED, HAND }
-const TOOL_NAMES: Array[String] = ["Кисть", "Ластик", "Область", "Сеятель", "Рука"]
+const TOOL_NAMES: Array[String] = ["Кисть", "Ластик", "Область", "Сеятель", "Рука"]   # i18n: таблица
 const TOOL_KEYS: Array[int] = [KEY_B, KEY_X, KEY_G, KEY_V, KEY_H]
 const TOOL_KEY_NAMES: Array[String] = ["B", "X", "G", "V", "H"]
 ## Что делает инструмент — одной строкой (подсказка при выборе).
+# i18n: таблица
 const TOOL_ABOUT: Array[String] = [
 	"Кисть: левая кнопка рисует, правая стирает. Клик по постройке — повернуть.",
 	"Ластик: стирает постройку, блок, обшивку — по слою за мазок.",
@@ -40,6 +41,7 @@ const TOOL_ABOUT: Array[String] = [
 	"Сеятель: сеет выбранный блок в породу. Правая кнопка убирает его.",
 	"Рука: клик по постройке — настроить, правая кнопка — повернуть. Тяни — двигать карту.",
 ]
+# i18n: таблица
 const TOOL_ABOUT_TOUCH: Array[String] = [
 	"Кисть: веди пальцем — рисует. Тап по постройке — повернуть.",
 	"Ластик: веди пальцем — стирает по слою за мазок.",
@@ -51,7 +53,7 @@ const TOOL_ABOUT_TOUCH: Array[String] = [
 const SIZES: Array[int] = [1, 3, 5, 7, 9]
 ## Густота сеятеля: доля клеток породы под кистью, которая становится ресурсом за один проход.
 const DENSITIES: Array[float] = [0.04, 0.12, 0.30]
-const DENSITY_NAMES: Array[String] = ["редко", "средне", "густо"]
+const DENSITY_NAMES: Array[String] = ["редко", "средне", "густо"]   # i18n: таблица
 ## Сеятель с зажатой кнопкой делает проход не чаще раза в столько секунд.
 const SEED_GAP: float = 0.12
 ## Масштаб: px экрана на px мира. Дальше всего — вчетверо шире обычного вида героя.
@@ -257,8 +259,8 @@ func set_cat(on: bool) -> void:
 	if on and active:
 		_walked = true
 		_leave(stand_near(cam_pos))
-		Game.notify("Котик на карте: проверь лапками. В редактор — %s." % (
-				"кнопка «редактор»" if UI.touch_on else "клавиша C"), C_NOTE)
+		Game.notify(tr("Котик на карте: проверь лапками. В редактор — %s.") % (
+				tr("кнопка «редактор»") if UI.touch_on else tr("клавиша C")), C_NOTE)
 		Game.notify(Creative.intro(UI.touch_on)[2], C_NOTE)   # как взлететь
 	_sync()
 
@@ -381,7 +383,7 @@ func play(here: bool = false) -> String:
 	_leave(stand_near(cam_pos if here else World.spawn_point))
 	var title: String = Creative.play_map(_player(), get_tree().current_scene)
 	if title == "":
-		Game.notify("Играть не вышло: %s." % Save.last_error, C_DENY)
+		Game.notify(tr("Играть не вышло: %s.") % Save.last_error, C_DENY)
 		_sync()
 		return ""
 	if UI.hud != null:
@@ -518,9 +520,9 @@ func set_tool(t: int) -> void:
 		return
 	_finish_stroke()
 	tool = t
-	var about: String = (TOOL_ABOUT_TOUCH if UI.touch_on else TOOL_ABOUT)[t]
+	var about: String = tr((TOOL_ABOUT_TOUCH if UI.touch_on else TOOL_ABOUT)[t])
 	if t == Tool.SEED:
-		about += " Сейчас — %s; нажми «сеятель» ещё раз — следующая густота." % DENSITY_NAMES[density]
+		about += tr(" Сейчас — %s; нажми «сеятель» ещё раз — следующая густота.") % tr(DENSITY_NAMES[density])
 	Game.notify(about, C_NOTE)
 
 
@@ -536,7 +538,7 @@ func step_size(step: int) -> void:
 
 func step_density() -> void:
 	density = (density + 1) % DENSITIES.size()
-	Game.notify("Сеятель сеет %s." % DENSITY_NAMES[density], C_NOTE)
+	Game.notify(tr("Сеятель сеет %s.") % tr(DENSITY_NAMES[density]), C_NOTE)
 
 
 ## Пипетка: взять кистью то, что стоит в клетке.
@@ -549,7 +551,7 @@ func pipette(c: Vector2i) -> bool:
 	if m != null and is_instance_valid(m):
 		var id: int = MachineBase.machine_item_id(String(m.kind))
 		if id == IDs.I.NONE or not EditorPalette.placeable(id):
-			_deny("Такую постройку ставит только мир — в палитре её нет.")
+			_deny(tr("Такую постройку ставит только мир — в палитре её нет."))
 			return false
 		pick(EditorPalette.item(id))
 		return true
@@ -576,11 +578,11 @@ func arm_stamp(s: Dictionary) -> void:
 		return
 	_finish_stroke()
 	stamp = s
-	var title: String = String(s.get("title", "Схема"))
+	var title: String = GhostPlan.title_shown(String(s.get("title", GhostPlan.UNTITLED)))
 	if UI.touch_on:
-		Game.notify("Схема «%s»: веди пальцем по карте, отпусти — встанет. Убрать — кнопка «кисть»." % title, C_NOTE)
+		Game.notify(tr("Схема «%s»: веди пальцем по карте, отпусти — встанет. Убрать — кнопка «кисть».") % title, C_NOTE)
 	else:
-		Game.notify("Схема «%s» — у курсора: клик — поставить, Esc — убрать." % title, C_NOTE)
+		Game.notify(tr("Схема «%s» — у курсора: клик — поставить, Esc — убрать.") % title, C_NOTE)
 
 
 func _deny(text: String) -> void:
@@ -1181,7 +1183,7 @@ func paint_at(c: Vector2i, fresh: bool = true) -> int:
 	var b: Dictionary = brush()
 	if b.is_empty():
 		if fresh:
-			_deny("Кисть пуста: выбери блок в палитре.")
+			_deny(tr("Кисть пуста: выбери блок в палитре."))
 		return 0
 	_begin_stroke()
 	var n: int = 0
@@ -1211,7 +1213,7 @@ func paint_tile(c: Vector2i, tid: int) -> bool:
 	if not World.in_bounds(c.x, c.y) or World.machines.has(c):
 		return false
 	if not World.tile_place_ok(c, tid):
-		_deny("Решётку ставят на вентиляцию.")
+		_deny(tr("Решётку ставят на вентиляцию."))
 		return false
 	_drop_terminal(c)
 	return _set_tile(c, tid)
@@ -1350,7 +1352,7 @@ func erase_cell(c: Vector2i) -> bool:
 	if i >= 0:
 		var pl: Plant = World.plants[i]
 		if pl.no_chop or Plant.is_fixed(pl.kind):
-			_deny("%s редактор не стирает." % pl.plant_name())
+			_deny(tr("%s редактор не стирает.") % pl.plant_name())
 			return false
 		_plant_alive(i, false)
 		(_stroke["p_del"] as Array).append(i)
@@ -1441,7 +1443,7 @@ func area(a: Vector2i, b: Vector2i, clear: bool = false) -> int:
 	var r: Rect2i = area_rect(a, b)
 	var br: Dictionary = brush()
 	if not clear and not (EditorPalette.is_tile(br) or EditorPalette.is_sheath(br)):
-		_deny("Область заливают блоком или обшивкой: постройки ставит кисть.")
+		_deny(tr("Область заливают блоком или обшивкой: постройки ставит кисть."))
 		return 0
 	_finish_stroke()
 	_begin_stroke()
@@ -1485,7 +1487,7 @@ func sow_cells(c: Vector2i) -> Array[Vector2i]:
 func sow(c: Vector2i, remove: bool = false) -> int:
 	var b: Dictionary = brush()
 	if b.is_empty():
-		_deny("Сеятель пуст: выбери в палитре руду или другой блок.")
+		_deny(tr("Сеятель пуст: выбери в палитре руду или другой блок."))
 		return 0
 	_begin_stroke()
 	var n: int = 0
@@ -1504,7 +1506,7 @@ func sow(c: Vector2i, remove: bool = false) -> int:
 		seeded += n
 		return n
 	if not EditorPalette.is_tile(b) or not DB.tile_solid(int(b["id"])):
-		_deny("Сеют твёрдые блоки и семечки: постройки, воду и лаву кладёт кисть.")
+		_deny(tr("Сеют твёрдые блоки и семечки: постройки, воду и лаву кладёт кисть."))
 		return 0
 	var tid: int = int(b["id"])
 	for cc in sow_cells(c):
@@ -1531,8 +1533,8 @@ func use(c: Vector2i) -> bool:
 		_mark_edit()   # рычаг щёлкнул или открыто окно: в сундуке сейчас переложат вещи
 		return true
 	if World.machines.has(c):
-		_deny("У этой постройки настроек нет. Повернуть — %s." % (
-				"тап кистью" if UI.touch_on else "правая кнопка или R"))
+		_deny(tr("У этой постройки настроек нет. Повернуть — %s.") % (
+				tr("тап кистью") if UI.touch_on else tr("правая кнопка или R")))
 	return false
 
 
@@ -1585,8 +1587,9 @@ func place_stamp(anchor: Vector2i) -> int:
 			_note_tile(c, int(before[c][1]))
 	if left > 0:
 		GhostPlan.stop()
-		Game.notify("Схема «%s»: встало %s, не встало %s — там занято. Сотри лишнее и поставь ещё раз." % [
-				String(stamp.get("title", "Схема")), GhostPlan.blocks(built), GhostPlan.blocks(left)], C_DENY)
+		Game.notify(tr("Схема «%s»: встало %s, не встало %s — там занято. Сотри лишнее и поставь ещё раз.") % [
+				GhostPlan.title_shown(String(stamp.get("title", GhostPlan.UNTITLED))), GhostPlan.blocks(built),
+				GhostPlan.blocks(left)], C_DENY)
 	painted += built
 	_finish_stroke()
 	return built
@@ -1757,7 +1760,7 @@ func _draw_stamp(t: float, w: float) -> void:
 		draw_rect(r, Color(C_PAINT if free else C_ERASE, 0.9), false, w)
 		box = r if not box.has_area() else box.merge(r)
 	if box.has_area():
-		_label(box.position + Vector2(0.0, -4.0 / zoom), String(stamp.get("title", "Схема")), C_PAINT)
+		_label(box.position + Vector2(0.0, -4.0 / zoom), GhostPlan.title_shown(String(stamp.get("title", GhostPlan.UNTITLED))), C_PAINT)
 
 
 ## Подпись в мире ровным экранным кеглем (масштаб камеры на буквы не действует).
