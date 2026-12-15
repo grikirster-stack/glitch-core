@@ -129,6 +129,9 @@
 | прокат | rental stand | курорт |
 | лобби, хост | lobby, host | |
 | взрослый | grown-up | «Для взрослого: …» — «For a grown-up: …» |
+| крепость (котолёта) | fortress | сила базы против налёта: «Крепость: 45 — Каменный замок» — «Fortress: 45 — Stone castle»; бак — tank, трюм — hold, «Пристегнулся!» — «Buckled up!», красная кнопка — the red button |
+| растения | sakura, apple tree, flower bush, palm, little fir tree, giant mushroom, rubber tree, wheat, puffer nest | названия видов — с заглавной только первое слово, как у вещей; «колосок» и «колоски» — wheat; «Срублено: …» — «Chopped: …», «Собрано: …» — «Picked: …» |
+| клан ниндзя | the … clan | Тени — Shadow, Метели — Blizzard, Спор — Spore, Крыш — Rooftop, Скал — Cliff, Пепла — Ash, Барханов — Dune |
 | «не слушать» | mute | кнопка в окне чата; «слушать» — unmute, «Не слушаешь:» — «Muted:», «Снова слушаем: …» — «Unmuted: …» |
 | готовые фразы (чата) | ready-made phrases | кнопки окна чата: короткие, как на кнопке, и все разные («Привет!» — «Hi!»); «свой текст» — typing |
 | жалоба | report | «Жалоба на игрока …» — «Reporting …»; причины: Грубит — Is being rude, Выспрашивает про меня — Asks things about me, Пугает — Scares me, Другое — Something else |

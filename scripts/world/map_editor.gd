@@ -1352,7 +1352,7 @@ func erase_cell(c: Vector2i) -> bool:
 	if i >= 0:
 		var pl: Plant = World.plants[i]
 		if pl.no_chop or Plant.is_fixed(pl.kind):
-			_deny(tr("%s редактор не стирает.") % pl.plant_name())
+			_deny(tr("%s редактор не стирает.") % tr(pl.plant_name()))
 			return false
 		_plant_alive(i, false)
 		(_stroke["p_del"] as Array).append(i)

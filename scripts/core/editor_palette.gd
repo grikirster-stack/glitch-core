@@ -186,14 +186,15 @@ static func custom_tiles() -> Array[int]:
 	return out
 
 
-## Вкладки палитры: [{id, name, about, icon}] — пустые разделы построек не показываем.
+## Вкладки палитры: [{id, name, about, icon}] — пустые разделы построек не показываем. Имя и
+## пояснение — на языке игрока (как у CraftCats.name_of).
 static func tabs() -> Array:
 	var out: Array = [
-		{"id": TAB_GROUND, "name": "Земля", "about": "Порода, снег, вода и лава — из чего сделан мир",
+		{"id": TAB_GROUND, "name": Tr.s("Земля"), "about": Tr.s("Порода, снег, вода и лава — из чего сделан мир"),
 			"icon": tile(IDs.T.GRASS)},
-		{"id": TAB_ORE, "name": "Руда", "about": "Ресурсы: уголь, медь, железо, кристалл, сера, хлам",
+		{"id": TAB_ORE, "name": Tr.s("Руда"), "about": Tr.s("Ресурсы: уголь, медь, железо, кристалл, сера, хлам"),
 			"icon": tile(IDs.T.COAL_ORE)},
-		{"id": TAB_BLOCKS, "name": "Блоки", "about": "Из чего строят: стекло, панели, двери, фонари",
+		{"id": TAB_BLOCKS, "name": Tr.s("Блоки"), "about": Tr.s("Из чего строят: стекло, панели, двери, фонари"),
 			"icon": tile(IDs.T.GLASS)},
 	]
 	for c in range(CraftCats.BASE, CraftCats.COUNT):
@@ -202,7 +203,7 @@ static func tabs() -> Array:
 			continue
 		out.append({"id": id, "name": CraftCats.name_of(c), "about": CraftCats.about_of(c),
 				"icon": item(CraftCats.icon_of(c))})
-	out.append({"id": TAB_PLANTS, "name": "Растения", "about": "Семечки: посадил — и дерево уже выросло",
+	out.append({"id": TAB_PLANTS, "name": Tr.s("Растения"), "about": Tr.s("Семечки: посадил — и дерево уже выросло"),
 			"icon": item(IDs.I.SEED_APPLE)})
 	return out
 

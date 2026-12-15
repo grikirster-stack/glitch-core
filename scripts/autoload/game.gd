@@ -1731,10 +1731,10 @@ func plant_pick(p, i: int) -> String:
 	var pick: bool = bool(info.get("pick", false))
 	if n <= 0:
 		if pick:
-			return "%s: %s" % [String(info["name"]), String(info.get("wait", "ещё не готово"))]
+			return "%s: %s" % [tr(String(info["name"])), tr(String(info.get("wait", "ещё не готово")))]   # i18n: таблица
 		if tap:
-			return "%s: сок ещё набегает в плошку" % String(info["name"])
-		return "%s: плоды ещё зреют" % String(info["name"])
+			return tr("%s: сок ещё набегает в плошку") % tr(String(info["name"]))
+		return tr("%s: плоды ещё зреют") % tr(String(info["name"]))
 	var item: int = int(info["item"])
 	# Цветы с куста, сок из плошки каучукового дерева, колоски и яйца — сразу в рюкзак;
 	# деревья трясут.
@@ -1750,8 +1750,8 @@ func plant_pick(p, i: int) -> String:
 				_send_flora()
 				_flora_dirty = false
 			if pick:
-				return "Собрано: %s × %d. %s" % [DB.item_name(item).to_lower(), n, String(info.get("got", ""))]
-			return "Собрано: %s × %d. С серой из него выйдет резина" % [DB.item_name(item).to_lower(), n]
+				return tr("Собрано: %s × %d. %s") % [tr(DB.item_name(item)).to_lower(), n, tr(String(info.get("got", "")))]
+			return tr("Собрано: %s × %d. С серой из него выйдет резина") % [tr(DB.item_name(item)).to_lower(), n]
 	else:
 		var take: int = mini(2, n)
 		flora[i] = n - take
@@ -1762,7 +1762,7 @@ func plant_pick(p, i: int) -> String:
 	if Net.is_host():
 		_send_flora()
 		_flora_dirty = false
-	return "Собрано: %s" % DB.item_name(item)
+	return tr("Собрано: %s") % tr(DB.item_name(item))
 
 
 ## Работник корзины снял плоды с растения i (хост): [предмет, сколько]. Куст отдаёт всё,
@@ -1809,11 +1809,11 @@ func chop_plant(p, i: int) -> String:
 		return ""
 	if bool(plant.get("no_chop")):
 		# Лианы к звездочёту, в нору разведчика и дорога в спрятанный Мурград.
-		return "%s держит лиану — рубить нельзя." % String(plant.call("plant_name"))
+		return tr("%s держит лиану — рубить нельзя.") % tr(String(plant.call("plant_name")))
 	var info: Dictionary = _plant_info(i)
 	if bool(info.get("fixed", false)):
 		# Гнездо пыхтунов: его не разоряют — яйца берут E, и пыхтуны снесут новые.
-		return "%s не трогают: возьми яйца [E] — пыхтуны снесут новые." % String(info["name"])
+		return tr("%s не трогают: возьми яйца [E] — пыхтуны снесут новые.") % tr(String(info["name"]))
 	var at: Vector2 = plant.global_position + Vector2(0.0, -10.0)
 	var grown_up: bool = bool(plant.call("grown"))
 	var logs: int = int(info.get("logs", 0)) if grown_up else 0
@@ -1827,7 +1827,7 @@ func chop_plant(p, i: int) -> String:
 		# И что ещё даёт взрослое растение (ножка гигантского гриба — брёвна).
 		for ex in info.get("extra", []):
 			ItemEntity.drop(int(ex[0]), int(ex[1]), at + Vector2(0.0, -4.0))
-			tail_extra += " и %s: %d" % [DB.item_name(int(ex[0])).to_lower(), int(ex[1])]
+			tail_extra += tr(" и %s: %d") % [tr(DB.item_name(int(ex[0]))).to_lower(), int(ex[1])]
 	ItemEntity.drop(int(info.get("seed", IDs.I.SEED_BUSH)), seeds, at + Vector2(6.0, 0.0))
 	var ripe: int = int(flora[i]) if grown_up else 0
 	if ripe > 0:
@@ -1841,13 +1841,13 @@ func chop_plant(p, i: int) -> String:
 		_flora_dirty = false
 	var tail: String = ""
 	if logs > 0:
-		tail = (" и брёвна: %d" % logs) if log_item == IDs.I.LOG else (" и %s: %d" % [DB.item_name(log_item).to_lower(), logs])
+		tail = (tr(" и брёвна: %d") % logs) if log_item == IDs.I.LOG else (tr(" и %s: %d") % [tr(DB.item_name(log_item)).to_lower(), logs])
 	tail += tail_extra
 	if info.has("chopped"):
 		# Колоски: срезали под корень — и семечки, и урожай тут одно и то же.
-		return String(info["chopped"]) % (seeds + ripe)
-	return "Срублено: %s — семечек %d%s. Посади семечко (ПКМ) — вырастет новое!" % [
-			String(info["name"]), seeds, tail]
+		return tr(String(info["chopped"])) % (seeds + ripe)
+	return tr("Срублено: %s — семечек %d%s. Посади семечко (ПКМ) — вырастет новое!") % [
+			tr(String(info["name"])), seeds, tail]
 
 
 ## Рубят ли растение i работники-лесорубы: живое дерево (брёвна есть), не лиана-опора и не
@@ -2206,11 +2206,11 @@ func spawn_ninja_squad(seed: int = -1) -> Array:
 			ninja.free()
 	if not out.is_empty():
 		# Нажать — и клик мышью, и тап пальцем: хост не знает, с чего играет товарищ.
-		var clan: String = String(BiomeStyle.ninja(World.biome).get("clan", "Тени"))
+		var clan: String = String(BiomeStyle.ninja(World.biome).get("clan", "Тени"))   # i18n: таблица
 		for h in heroes:
 			if h.has_method("tell"):
-				h.tell("Пришли котики-ниндзя клана %s — они заколдованы! Нажми на летящую звёздочку: она полетит обратно и расколдует котика."
-						% clan, Color(0.85, 0.78, 1.0))
+				h.tell(tr("Пришли котики-ниндзя клана %s — они заколдованы! Нажми на летящую звёздочку: она полетит обратно и расколдует котика.")
+						% tr(clan), Color(0.85, 0.78, 1.0))
 	return out
 
 
