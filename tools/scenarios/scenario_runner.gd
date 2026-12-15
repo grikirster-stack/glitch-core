@@ -134,6 +134,7 @@ const CI_SECONDS: Dictionary = {
 	"keeper_chest": 75,
 	"keeper_mine": 60,
 	"keeper_gel": 50,
+	"world_mail": 40,
 	"chronicle": 45,
 	"port": 110,
 	"creative": 14,
