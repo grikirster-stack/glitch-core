@@ -13,6 +13,9 @@ extends ScenarioBase
 ##    редактор карты — переведены целиком, строк столько же;
 ##  * кнопки телефона подписаны на языке игрока и влезают в круг, а справка зовёт их теми же
 ##    словами, что написаны на кнопках;
+##  * «Управление» и «Навыки котика» влезают в экран целиком на пяти экранах — монитор 16:9 и
+##    4:3, телефон лёжа 16:9 и 20:9, телефон стоя — на обоих языках (холст подставляется через
+##    UI.force_canvas);
 ##  * причина «сохранить нельзя» показана на языке игрока, а ключ причины остаётся русским;
 ##    имя жителя переводится, имя, которое дал хозяин своего мира, — нет;
 ##  * в конце язык снова русский, и пауза — русская.
@@ -31,6 +34,11 @@ const NAMED: Array = [
 	["«меню»", ["меню"]],
 	["«полёт» и «время»", ["полёт", "время"]],
 ]
+
+## Экраны: холст, «Размер интерфейса», палец ли, подпись.
+const SCREENS: Array = [[Vector2(1280, 720), 1.0, false, "монитор 16:9"], [Vector2(1280, 960), 1.0, false, "монитор 4:3"],
+		[Vector2(1280, 720), 2.0, true, "телефон лёжа 16:9"], [Vector2(1600, 720), 2.5, true, "телефон лёжа 20:9"],
+		[Vector2(1280, 2844), 2.5, true, "телефон стоя"]]
 
 var _pm: PauseMenu = null
 ## Ширина колонки пунктов по-русски, px: английская не должна быть шире.
@@ -56,6 +64,7 @@ func run() -> void:
 	await _skills()
 	await _phone()
 	_key_strings()
+	await _screens()
 	# --- Назад, на русский: пауза та же, что была собрана до смены языка.
 	Tr.set_language(Tr.SOURCE, false)
 	Profile.write_wheel_zoom(wheel0)
@@ -309,6 +318,49 @@ func _phone() -> void:
 	_pm.close()
 	tc.set_enabled(false)
 	await get_tree().process_frame
+
+
+# ------------------------------------------------------------------ ЭКРАНЫ
+
+## «Управление» и «Навыки котика» на пяти экранах и двух языках: страница влезает целиком.
+func _screens() -> void:
+	var scale0: float = UI.ui_scale
+	var touch0: bool = UI.touch_on
+	var fails: PackedStringArray = PackedStringArray()
+	var seen: int = 0
+	for screen in SCREENS:
+		UI.touch_on = bool(screen[2])
+		UI.set_ui_scale(float(screen[1]), false)
+		UI.force_canvas = screen[0]
+		# Раскладку страницы пауза считает при открытии — на холсте, который уже устоялся.
+		for i in 2:
+			await get_tree().process_frame
+		for lang in [Tr.SOURCE, EN]:
+			Tr.set_language(String(lang), false)
+			for page in ["controls", "skills"]:
+				_pm.open()
+				if page == "controls":
+					_pm.show_controls()
+				else:
+					_pm.show_skills()
+				for i in 3:
+					await get_tree().process_frame
+				var plate: Control = _pm.title_label.get_parent().get_parent() as Control
+				# Место на экране этого устройства в px страницы: холст, делённый на её коэффициент.
+				var room: Vector2 = (screen[0] as Vector2) / _pm.scale.x
+				seen += 1
+				print("  [замер] %s, %s, %s: страница %s, места %s, коэффициент %.2f" % [screen[3], lang, page, str(plate.size),
+						str(room), _pm.scale.x])
+				if plate.size.x > room.x + 0.5 or plate.size.y > room.y + 0.5:
+					fails.append("%s, %s, %s: страница %s не влезает в %s" % [screen[3], lang, page, str(plate.size), str(room)])
+				_pm.close()
+				await get_tree().process_frame
+	UI.force_canvas = Vector2.ZERO
+	UI.set_ui_scale(scale0, false)
+	UI.touch_on = touch0
+	Tr.set_language(EN, false)
+	ok("пять экранов и два языка: «Управление» и «Навыки котика» влезают целиком", fails.is_empty() and seen == 20,
+			"%d: %s" % [fails.size(), "; ".join(fails)])
 
 
 # ------------------------------------------------------------------ КЛЮЧИ

@@ -121,9 +121,13 @@ var controls_lead: Label
 var controls_wheel: Button
 ## Телефон: «Ступеньки: сам / кнопкой» (Player.auto_step).
 var controls_step: Button
+var controls_back: Button
 var controls_scroll: ScrollContainer
 var controls_grid: GridContainer
 var control_rows: Array = []
+## Ширина пояснения в строке таблицы сейчас, px: в одну колонку на узком экране (телефон
+## стоя) оно уже CTRL_TEXT_W — иначе страница шире экрана (_fill_controls).
+var _ctrl_text_w: float = CTRL_TEXT_W
 ## Предупреждение «забег не сохранён»: подпись и кнопки.
 ## Карточка «С возвращением!» (Away, docs/come-back.md): что выросло, пока игрока не было.
 var away_box: VBoxContainer
@@ -175,7 +179,9 @@ func apply_scale(f: float) -> void:
 	scale = Vector2.ONE * f
 	root.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	root.position = Vector2.ZERO
-	root.size = get_viewport().get_visible_rect().size / f
+	# Холст игры — или подставленный проверкой (UI.force_canvas): страницы считают раскладку
+	# по размеру корня, и на эмулированном экране он должен быть таким же, как на настоящем.
+	root.size = UI.canvas() / f
 	if skills_box != null and skills_box.visible:
 		_fit_skills()   # окно повернули или растянули, пока открыты навыки
 	if controls_box != null and controls_box.visible:
@@ -759,10 +765,10 @@ func _build_controls(page: VBoxContainer) -> void:
 	controls_step.tooltip_text = "Котик сам запрыгивает на ступеньку в одну клетку — или только по кнопке «прыжок»"
 	controls_step.pressed.connect(_on_step_pressed)
 	buttons.add_child(controls_step)
-	var back_b: Button = _button("Назад")
-	back_b.custom_minimum_size = Vector2(CTRL_BTN_W, BUTTON_H)
-	back_b.pressed.connect(back)
-	buttons.add_child(back_b)
+	controls_back = _button("Назад")
+	controls_back.custom_minimum_size = Vector2(CTRL_BTN_W, BUTTON_H)
+	controls_back.pressed.connect(back)
+	buttons.add_child(controls_back)
 
 
 ## «Колесо мыши: вещи» (как в Minecraft) или «зум» (как было раньше). Пишется в профиль;
@@ -803,10 +809,15 @@ func _refresh_controls() -> void:
 	_fill_controls(ControlsHelp.rows(UI.touch_on, wheel_zoom, auto_step, Game.creative, Game.editing))
 
 
+## Сколько места по ширине есть под таблицу, px: экран без полей подложки и запаса по краям.
+func controls_room() -> float:
+	return root.size.x - 2.0 * PLATE_PAD - 2.0 * UI.PANEL_MARGIN
+
+
 ## Две колонки таблицы помещаются по ширине экрана.
 func controls_two_columns() -> bool:
 	var col: float = CTRL_KEY_W + CTRL_TEXT_W + 10.0
-	return root.size.x >= col * 2.0 + CTRL_GAP + 2.0 * PLATE_PAD + 2.0 * UI.PANEL_MARGIN
+	return controls_room() >= col * 2.0 + CTRL_GAP
 
 
 ## Открыть страницу «Управление»: клавиши на компьютере, кнопки и жесты на телефоне.
@@ -836,6 +847,11 @@ func _fill_controls(rows: Array) -> void:
 		c.queue_free()
 	control_rows.clear()
 	var two: bool = controls_two_columns()
+	var col: float = CTRL_KEY_W + CTRL_TEXT_W + 10.0
+	# Одна колонка на узком экране (телефон стоя): таблица не шире места на экране, сужается
+	# пояснение — оно переносится по словам. Уже обычной колонки паузы страница не бывает.
+	var width: float = col * 2.0 + CTRL_GAP if two else clampf(controls_room(), COL_W, col)
+	_ctrl_text_w = CTRL_TEXT_W if two else width - CTRL_KEY_W - 10.0
 	controls_grid.columns = 5 if two else 2
 	var half: int = int(ceil(float(rows.size()) / 2.0)) if two else rows.size()
 	for i in half:
@@ -850,12 +866,14 @@ func _fill_controls(rows: Array) -> void:
 		else:
 			for k in 2:
 				controls_grid.add_child(Control.new())
-	var col: float = CTRL_KEY_W + CTRL_TEXT_W + 10.0
 	var free_h: float = root.size.y - 2.0 * UI.PANEL_MARGIN - CTRL_CHROME_H
 	var rows_h: float = _controls_height(rows, half, two) + 8.0   # запас: низ последней строки не под кнопкой
-	controls_scroll.custom_minimum_size = Vector2(col * 2.0 + CTRL_GAP if two else maxf(COL_W, col),
-			clampf(rows_h, CTRL_ROWS_MIN, maxf(CTRL_ROWS_MIN, free_h)))
-	controls_lead.custom_minimum_size = Vector2(controls_scroll.custom_minimum_size.x, 0)
+	controls_scroll.custom_minimum_size = Vector2(width, clampf(rows_h, CTRL_ROWS_MIN, maxf(CTRL_ROWS_MIN, free_h)))
+	controls_lead.custom_minimum_size = Vector2(width, 0)
+	# Кнопки под таблицей — две в ряд, и ряд не шире таблицы.
+	var button_w: float = minf(CTRL_BTN_W, (width - 10.0) / 2.0)
+	for b in [controls_wheel, controls_step, controls_back]:
+		(b as Button).custom_minimum_size = Vector2(button_w, BUTTON_H)
 
 
 ## Высота таблицы, px. Считаем по шрифту сами: подпись с переносом узнаёт свою высоту только
@@ -872,7 +890,7 @@ func _controls_height(rows: Array, half: int, two: bool) -> float:
 
 
 func _control_row_height(row: Array) -> float:
-	return maxf(_wrapped_height(String(row[0]), CTRL_KEY_W), _wrapped_height(String(row[1]), CTRL_TEXT_W))
+	return maxf(_wrapped_height(String(row[0]), CTRL_KEY_W), _wrapped_height(String(row[1]), _ctrl_text_w))
 
 
 ## Высота подписи шрифтом таблицы при переносе по словам в ширину width.
@@ -891,7 +909,7 @@ func _control_row(row: Array) -> void:
 	key.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	controls_grid.add_child(key)
 	var what: Label = MainMenu.make_label(String(row[1]), UI.FONT["small"], Color(0.92, 0.95, 1.0))
-	what.custom_minimum_size = Vector2(CTRL_TEXT_W, 0)
+	what.custom_minimum_size = Vector2(_ctrl_text_w, 0)
 	what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	controls_grid.add_child(what)
 	control_rows.append([key, what])
