@@ -107,7 +107,7 @@ const FIND_CELL_TOUCH: float = 54.0
 ## Иконка в карточке предмета: 16 px × 3.
 const FIND_ICON: float = 48.0
 ## Раздел карточки с шагами ItemNotes.howto и цвет шагов.
-const HOWTO_HEAD: String = "КАК ПОЛЬЗОВАТЬСЯ"
+const HOWTO_HEAD: String = "КАК ПОЛЬЗОВАТЬСЯ"   # i18n: таблица
 const C_HOWTO: Color = Color(0.86, 0.92, 0.8)
 ## Зазор между строками карточки и пометкой «листай» под ними.
 const CARD_NOTE_GAP: float = 4.0
@@ -1300,25 +1300,25 @@ func find_lines(id: int) -> Array:
 	if id < 0:
 		return out
 	var seen: bool = find_seen(id)
-	out.append([DB.item_name(id) if seen else "???", C_GOLD, true])
+	out.append([Tr.s(DB.item_name(id)) if seen else "???", C_GOLD, true])
 	if seen:
 		out.append([ItemNotes.about(id), Color(0.92, 0.93, 0.95), false])
 	else:
-		out.append(["Ещё не найдено. Подсказка — ниже.", Color(0.62, 0.65, 0.72), false])
+		out.append([Tr.s("Ещё не найдено. Подсказка — ниже."), Color(0.62, 0.65, 0.72), false])
 	# Шаги — сразу под описанием: «что это» и «что с этим делать» читают подряд.
 	var steps: PackedStringArray = ItemNotes.howto(id) if seen else PackedStringArray()
 	if not steps.is_empty():
-		out.append([HOWTO_HEAD, C_HEAD, true])
+		out.append([Tr.s(HOWTO_HEAD), C_HEAD, true])
 		for i in steps.size():
 			out.append(["%d. %s" % [i + 1, steps[i]], C_HOWTO, false])
 	var where: Array = ItemNotes.where_lines(id, UI.player)
 	if not where.is_empty():
-		out.append(["ГДЕ ВЗЯТЬ", C_HEAD, true])
+		out.append([Tr.s("ГДЕ ВЗЯТЬ"), C_HEAD, true])
 		for line in where:
 			out.append([String(line), Color(0.8, 0.84, 0.9), false])
 	var uses: String = ItemNotes.used_for(id) if seen else ""
 	if uses != "":
-		out.append(["НУЖЕН ДЛЯ", C_HEAD, true])
+		out.append([Tr.s("НУЖЕН ДЛЯ"), C_HEAD, true])
 		out.append([uses.substr(0, 1).to_upper() + uses.substr(1), Color(0.8, 0.84, 0.9), false])
 	out.append_array(clockwork_task_lines(id))
 	out.append_array(herbarium_lines(id))
@@ -1636,17 +1636,18 @@ func _card_rows(parts: Array, from: int, top: float, end_y: float) -> Array:
 	return rows
 
 
-## Как предмет ставится — одной строкой под именем ("" — носят в лапе).
+## Как предмет ставится — одной строкой под именем ("" — носят в лапе). На языке игрока, как
+## и вся карточка о вещи (ADR-013, этап Л2б).
 func _find_place(id: int) -> String:
 	var place: String = DB.item_place(id)
 	if place.begins_with("tile:"):
-		return "ставится блоком"
+		return Tr.s("ставится блоком")
 	if place.begins_with("machine:"):
-		return "ставится постройкой"
+		return Tr.s("ставится постройкой")
 	if place.begins_with("sheath:"):
-		return "ставится фоном за блоками"
+		return Tr.s("ставится фоном за блоками")
 	if DB.item_food(id) > 0.0:
-		return "еда"
+		return Tr.s("еда")
 	return ""
 
 

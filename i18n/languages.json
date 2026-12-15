@@ -1,6 +1,7 @@
 {
  "en": {
   "name": "English",
-  "ready": false
+  "ready": false,
+  "decimal": "."
  }
 }
