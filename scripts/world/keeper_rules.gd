@@ -236,6 +236,21 @@ static func _mine_cells(post: Vector2i, k: int, yields: Dictionary, bp: Dictiona
 	return out
 
 
+## Что лежит в его шахтах: предмет → сколько клеток он может из них выкопать — с потолками и
+## запретами, как копал бы сам (сводка мира, PackReport).
+static func mine_stock(post: Vector2i, bp: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for k in MINES_MAX:
+		var rect: Rect2i = mine_rect(post, k)
+		for x in range(rect.position.x, rect.end.x):
+			for y in range(mine_top(post, k, x), rect.end.y):
+				var c: Vector2i = Vector2i(x, y)
+				if minable(c, bp):
+					var item: int = DB.tile_drop(World.get_tile_v(c))
+					out[item] = int(out.get(item, 0)) + 1
+	return out
+
+
 ## Клетка, из которой выйдет предмет item: в первой по счёту шахте, где такая порода ещё есть,
 ## — ближняя к потолку ((−1, −1) — нет ни в одной).
 static func mine_cell(post: Vector2i, item: int, bp: Dictionary) -> Vector2i:
