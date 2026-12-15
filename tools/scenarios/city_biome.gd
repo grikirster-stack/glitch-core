@@ -9,7 +9,8 @@ extends ScenarioBase
 ##    мостовой не растёт, озёра и дикие растения в город не встают, а всё для пирога в мире есть;
 ##  * город на виду: центр открыт с посадки, исследованные улицы туман не затемняет;
 ##  * мир на том же сиде — тот же; другим краям город не достаётся;
-##  * мир, записанный до кварталов: улицы достраиваются при загрузке, постройки игрока целы.
+##  * мир, записанный до кварталов: улицы достраиваются при загрузке, постройки игрока целы;
+##    фонари прежних домиков без столбиков в воздухе не висят, фонари игрока и на кронштейнах целы (#1044).
 
 const HOMES: Array = [31337, 4242, 12345, 2]
 
@@ -533,7 +534,34 @@ func _cable_ride() -> void:
 
 # ------------------------------------------------------------------ СТАРОЕ СОХРАНЕНИЕ
 
+## Фонари на кронштейнах нынешних столбиков: {клетка фонаря: столбик города (true) или Мурграда}.
+func _lamp_hooks() -> Dictionary:
+	var out: Dictionary = {}
+	for n in World.village_decor:
+		if is_instance_valid(n) and n is VillageLamp:
+			var lamp: VillageLamp = n
+			out[lamp.lantern_cell()] = World._city_posts.has(floori(lamp.position.x / float(World.TILE)))
+	return out
+
+
+## Клетка над травой за городом, где фонарь висел бы в воздухе: сама и четыре соседа — воздух.
+func _open_cell_past_city() -> Vector2i:
+	for x in range(World.city_span.y + 6, World.W - 24):
+		var c: Vector2i = Vector2i(x, World.surface[x] - VillageLamp.LANTERN_ROW)
+		var free: bool = true
+		for d in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if World.get_tile_v(c + d) != IDs.T.AIR:
+				free = false
+		if free:
+			return c
+	return Vector2i(-1, -1)
+
+
 func _old_save() -> void:
+	# Стенка-фон у одного дома: фонарь игрока на ней — не «в воздухе».
+	var lots0: Array[Vector2i] = World.city_lots.duplicate()
+	var wall_lamp: Vector2i = Vector2i(lots0[4].x + 2, World.surface[lots0[4].x + 2] - 4)
+	World.set_sheath(wall_lamp, World.SHEATH_BACK)
 	var fresh: Dictionary = Save.gather()
 	ok("новый файл помнит раскладку города", int((fresh["world"] as Dictionary).get("city", 0)) == World.CITY_LAYOUT)
 	# Мир прежней версии: о раскладке в файле ни слова, а улицы в нём другие — бугор и вода там,
@@ -557,6 +585,18 @@ func _old_save() -> void:
 		tiles[(pond_row + 1) * World.W + x] = IDs.T.WATER
 	tiles[(mine_row - 1) * World.W + mine.x + 1] = IDs.T.PLANKS
 	tiles[(mine_row - 2) * World.W + mine.x + 1] = IDs.T.PLANKS
+	# Фонари (#1044): у прежних домиков висели свои — над нынешним участком и за городом, а у
+	# нынешних столбиков фонарей ещё не было. Игрок поставил фонарь на доски и на стенку-фон.
+	var hooks: Dictionary = _lamp_hooks()
+	for hc in hooks:
+		if bool(hooks[hc]):
+			tiles[(hc as Vector2i).y * World.W + (hc as Vector2i).x] = IDs.T.AIR
+	var stray_lot: Vector2i = Vector2i(lots[6].x + 2, World.surface[lots[6].x + 2] - VillageLamp.LANTERN_ROW)
+	var stray_far: Vector2i = _open_cell_past_city()
+	var mine_lamp: Vector2i = Vector2i(mine.x + 1, mine_row - 3)
+	for lc in [stray_lot, stray_far, mine_lamp, wall_lamp]:
+		if (lc as Vector2i).x >= 0:
+			tiles[(lc as Vector2i).y * World.W + (lc as Vector2i).x] = IDs.T.LIGHT_CRYSTAL
 	wd["tiles"] = tiles
 	var chest_cell: Vector2i = Vector2i(mine.x + 3, mine_row - 1)
 	(old["machines"] as Array).append({"kind": "Chest", "cell": chest_cell})
@@ -587,13 +627,25 @@ func _old_save() -> void:
 				bad.append("дыра %s" % Vector2i(x, row))
 			for dy in range(1, 8):
 				var t: int = World.get_tile(x, row - dy)
-				if World.is_solid_cell(Vector2i(x, row - dy)) and t != IDs.T.PLANKS and not World.machines.has(Vector2i(x, row - dy)):
-					bad.append("порода в доме %s" % Vector2i(x, row - dy))
+				var at: Vector2i = Vector2i(x, row - dy)
+				if World.is_solid_cell(at) and t != IDs.T.PLANKS and not World.machines.has(at) and at != mine_lamp \
+						and at != wall_lamp:
+					bad.append("порода в доме %s" % at)
 	ok("после загрузки под домами улица: бугор срезан, вода засыпана", bad.is_empty()
 			and World.get_tile(hill.x, hill_row - 2) == IDs.T.AIR and World.get_tile(pond.x, pond_row) == IDs.T.GRASS
 			and World.surface[hill.x] == hill_row, str(bad.slice(0, 6)))
 	ok("постройки игрока остались: доски и сундук на месте", World.get_tile(mine.x + 1, mine_row - 1) == IDs.T.PLANKS
 			and World.get_tile(mine.x + 1, mine_row - 2) == IDs.T.PLANKS and World.machines.get(chest_cell) is Chest)
+	var hooks_lit: Array = []
+	for hc in _lamp_hooks():
+		if World.get_tile_v(hc) != IDs.T.LIGHT_CRYSTAL:
+			hooks_lit.append(str(hc))
+	ok("фонари прежних домиков без столбиков убраны: над участком и за городом в воздухе не висят",
+			stray_far.x >= 0 and World.get_tile_v(stray_lot) == IDs.T.AIR and World.get_tile_v(stray_far) == IDs.T.AIR,
+			"над участком %d, за городом %s → %d" % [World.get_tile_v(stray_lot), stray_far, World.get_tile_v(stray_far)])
+	ok("фонари игрока — на досках и на стенке-фоне — и фонари на кронштейнах столбиков целы",
+			World.get_tile_v(mine_lamp) == IDs.T.LIGHT_CRYSTAL and World.get_tile_v(wall_lamp) == IDs.T.LIGHT_CRYSTAL
+			and hooks_lit.is_empty() and hooks.size() >= 4, "без фонаря: %s из %d" % [", ".join(hooks_lit), hooks.size()])
 	ok("игроку сказано, что город вырос", note_has("Город котиков вырос"))
 	ok("канатка встала и в старом мире: опоры, канат и гондола — и об этом сказано", _cable_stands()
 			and note_has("построили канатку"))
