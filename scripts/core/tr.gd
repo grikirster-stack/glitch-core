@@ -11,6 +11,7 @@ extends RefCounted
 ##   Tr.f("Схема «{title}»: встало {n}.", {...})      две подстановки и больше — с именами: переводчик
 ##                                                    переставит их сам
 ##   Tr.n(n, ["блок", "блока", "блоков"])             слово по числу — по правилам языка
+##   Tr.cap(tr("удочка"))                             первая буква заглавная (не capitalize())
 ##
 ## Надписи Label и Button движок переводит сам, если строка есть в каталоге. Каталог из кода
 ## собирает tools/i18n/extract.py; он же в CI следит, чтобы новые строки не шли мимо перевода.
@@ -163,6 +164,12 @@ static func n_source(count: int, forms) -> String:
 	if m10 >= 2 and m10 <= 4 and (m100 < 12 or m100 > 14):
 		return String(forms[1])
 	return String(forms[2])
+
+
+## Первая буква — заглавная, остальное как есть: «удочка» → «Удочка», «fishing rod» →
+## «Fishing rod». String.capitalize() делает заглавным каждое слово («Fishing Rod»).
+static func cap(text: String) -> String:
+	return text.left(1).to_upper() + text.substr(1)
 
 
 ## Число с дробью так, как его пишут на языке игрока: «1,25» по-русски, «1.25» по-английски.

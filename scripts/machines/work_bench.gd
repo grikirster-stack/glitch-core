@@ -44,17 +44,17 @@ func _init() -> void:
 
 
 func job_text() -> String:
-	return "мастерит у верстака"
+	return tr("мастерит у верстака")
 
 
 func place_name() -> String:
-	return "верстак"
+	return tr("верстак")
 
 
 ## Верстаку нужен сундук рядом: мастер берёт припасы из всех сундуков и ящиков запроса не
 ## дальше WORK_CHEST_CELLS клеток, а готовое кладёт в ближний сундук, где есть место.
 func setup_problem() -> String:
-	return "поставь сундук рядом" if linked_chest() == null else ""
+	return tr("поставь сундук рядом") if linked_chest() == null else ""
 
 
 ## Откуда мастер берёт припасы: сундуки рядом и ящики запроса (в них — груз червя).
@@ -104,10 +104,10 @@ static func needs_text(r: Dictionary) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for k in r.get("in", {}).keys():
 		var n: int = int(r["in"][k])
-		parts.append(DB.item_name(int(k)).to_lower() + (" × %d" % n if n > 1 else ""))
+		parts.append(Tr.s(DB.item_name(int(k))).to_lower() + (" × %d" % n if n > 1 else ""))
 	if parts.size() <= 1:
 		return "".join(parts)
-	return "%s и %s" % [", ".join(parts.slice(0, parts.size() - 1)), parts[parts.size() - 1]]
+	return ", ".join(parts.slice(0, parts.size() - 1)) + Tr.s(" и ") + parts[parts.size() - 1]
 
 
 ## Вещь в лапе героя, которая годится в образец (IDs.I.NONE — в лапе пусто или не то).
@@ -131,7 +131,7 @@ func interact(p) -> void:
 	if r.is_empty():
 		# Не образец: пока его нет — объяснить, каким он бывает; иначе E — как с пустой лапой.
 		if sample == IDs.I.NONE:
-			p.tell("%s на верстаке не сделать: образец — вещь, которую ты умеешь делать лапками." % DB.item_name(shown),
+			p.tell(tr("%s на верстаке не сделать: образец — вещь, которую ты умеешь делать лапками.") % Tr.s(DB.item_name(shown)),
 					Color(1.0, 0.85, 0.6))
 		else:
 			super(p)
@@ -139,8 +139,8 @@ func interact(p) -> void:
 	sample = shown
 	missing = IDs.I.NONE
 	_sound("pickup", -10.0, 1.2)
-	p.tell("Образец — %s. Мастеру нужно: %s — клади в сундук рядом, готовое появится там же." % [
-			DB.item_name(sample), needs_text(r)], Color(0.75, 1.0, 0.7))
+	p.tell(tr("Образец — %s. Мастеру нужно: %s — клади в сундук рядом, готовое появится там же.") % [
+			Tr.s(DB.item_name(sample)), needs_text(r)], Color(0.75, 1.0, 0.7))
 	if state == St.IDLE:
 		_timer = minf(_timer, 0.2)
 	queue_redraw()
@@ -284,19 +284,19 @@ func _on_destroyed() -> void:
 func _why_text() -> String:
 	match why:
 		Why.NO_TARGET:
-			return "ждёт: покажи образец — E с вещью в лапе"
+			return tr("ждёт: покажи образец — E с вещью в лапе")
 		Why.NOTHING:
-			return "ждёт: не хватает — %s" % DB.item_name(missing).to_lower() if missing != IDs.I.NONE \
-					else "ждёт: в сундуке не хватает припасов"
+			return tr("ждёт: не хватает — %s") % Tr.s(DB.item_name(missing)).to_lower() if missing != IDs.I.NONE \
+					else tr("ждёт: в сундуке не хватает припасов")
 		Why.CHEST_FULL:
 			# Рядом только ящик заказа, а образец в нём не заказан (или ящик забит): сундука нет.
 			if only_order_boxes():
-				return "ждёт: ящик это не берёт"
+				return tr("ждёт: ящик это не берёт")
 	return super()
 
 
 func _work_text() -> String:
-	return "делает: %s" % DB.item_name(sample).to_lower() if sample != IDs.I.NONE else "работает"
+	return tr("делает: %s") % Tr.s(DB.item_name(sample)).to_lower() if sample != IDs.I.NONE else tr("работает")
 
 
 func stand_at() -> Vector2:
@@ -309,28 +309,28 @@ func _still() -> bool:
 
 func why_short() -> String:
 	if state == St.IDLE and why == Why.NO_TARGET:
-		return "нет образца"
+		return tr("нет образца")
 	if state == St.IDLE and why == Why.NOTHING:
-		return "нет припасов"
+		return tr("нет припасов")
 	if state == St.IDLE and why == Why.CHEST_FULL and only_order_boxes():
-		return "ящик не берёт"
+		return tr("ящик не берёт")
 	return super()
 
 
 func status_line() -> String:
 	if worker <= 0:
-		var tail: String = "Образец — %s." % DB.item_name(sample) if sample != IDs.I.NONE \
-				else "Образец покажи заранее: E с вещью в лапе."
+		var tail: String = tr("Образец — %s.") % Tr.s(DB.item_name(sample)) if sample != IDs.I.NONE \
+				else tr("Образец покажи заранее: E с вещью в лапе.")
 		var miss: String = lacks()
-		var who: String = "Работник придёт сам, когда в сундуках рядом будут припасы." if Workers.pool_size(self) > 0 \
-				else "Ночью расколдуй котика-ниндзя — он останется мастером."
+		var who: String = tr("Работник придёт сам, когда в сундуках рядом будут припасы.") if Workers.pool_size(self) > 0 \
+				else tr("Ночью расколдуй котика-ниндзя — он останется мастером.")
 		if order_done() and Workers.pool_size(self) > 0:
-			who = "Заказ выполнен: работник придёт, когда вещи в ящике заказа станет меньше."
-		return "Верстак: место свободно. %s %s%s" % [who, tail, (" А пока: %s." % miss) if miss != "" else ""]
+			who = tr("Заказ выполнен: работник придёт, когда вещи в ящике заказа станет меньше.")
+		return tr("Верстак: место свободно. %s %s%s") % [who, tail, (tr(" А пока: %s.") % miss) if miss != "" else ""]
 	if (state == St.WORK or why == Why.NONE) and sample != IDs.I.NONE:
 		var left: int = order_left(sample)
-		return "%s делает: %s (нужно: %s).%s За смену: %d." % [worker_name(), DB.item_name(sample).to_lower(),
-				needs_text(recipe_for(sample, null)), (" По заказу — ещё %d." % left) if left > 0 else "", moved]
+		return tr("%s делает: %s (нужно: %s).%s За смену: %d.") % [worker_name(), Tr.s(DB.item_name(sample)).to_lower(),
+				needs_text(recipe_for(sample, null)), (tr(" По заказу — ещё %d.") % left) if left > 0 else "", moved]
 	return super()
 
 
@@ -345,29 +345,29 @@ func logic_hint() -> String:
 	var me = Game.player
 	var shown: int = _shown_by(me)
 	if shown != IDs.I.NONE and shown != sample and (owner_uid < 0 or mine(me)) and not recipe_for(shown, me).is_empty():
-		return "[E] — образец: %s" % DB.item_name(shown).to_lower()
+		return tr("[E] — образец: %s") % Tr.s(DB.item_name(shown)).to_lower()
 	if worker <= 0:
 		if sample == IDs.I.NONE:
-			return "[E] с вещью в лапе — показать образец"
+			return tr("[E] с вещью в лапе — показать образец")
 		var miss: String = lacks()
 		if miss != "":
-			return "Верстак: %s" % miss
+			return tr("Верстак: %s") % miss
 		if order_done():
-			return "Верстак: заказ выполнен"
+			return tr("Верстак: заказ выполнен")
 		# Чего не хватит мастеру, видно заранее; а работник хозяина придёт сам, когда припасы
 		# появятся: «ждёт котика-ниндзя» верстак говорит, только пока работников нет вовсе.
 		if Net.is_authority():
 			work_why()
 		if missing != IDs.I.NONE:
-			return "Верстаку не хватает: %s" % DB.item_name(missing).to_lower()
-		return "Верстак ждёт работника" if Workers.pool_size(self) > 0 else "Верстак ждёт котика-ниндзя"
+			return tr("Верстаку не хватает: %s") % Tr.s(DB.item_name(missing)).to_lower()
+		return tr("Верстак ждёт работника") if Workers.pool_size(self) > 0 else tr("Верстак ждёт котика-ниндзя")
 	if state == St.IDLE and why == Why.NO_TARGET:
-		return "[E] с вещью в лапе — показать образец"
+		return tr("[E] с вещью в лапе — показать образец")
 	# Имя мастера в плашку с названием вещи не влезает: его видно на табличке над котиком.
 	if state == St.IDLE and why == Why.NOTHING and missing != IDs.I.NONE:
-		return "Мастеру не хватает: %s" % DB.item_name(missing).to_lower()
+		return tr("Мастеру не хватает: %s") % Tr.s(DB.item_name(missing)).to_lower()
 	if (state == St.WORK or (state == St.IDLE and why == Why.NONE)) and sample != IDs.I.NONE:
-		return "[E] — делает: %s, за смену %d" % [DB.item_name(sample).to_lower(), moved]
+		return tr("[E] — делает: %s, за смену %d") % [Tr.s(DB.item_name(sample)).to_lower(), moved]
 	return super()
 
 

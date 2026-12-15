@@ -35,11 +35,11 @@ func _init() -> void:
 
 
 func job_text() -> String:
-	return "стоит за прилавком"
+	return tr("стоит за прилавком")
 
 
 func place_name() -> String:
-	return "прилавок"
+	return tr("прилавок")
 
 
 ## У запасного и ничейного прилавка стоять незачем.
@@ -124,18 +124,18 @@ func _finish_trip() -> void:
 func _why_text() -> String:
 	match why:
 		Why.NOTHING:
-			return "ждёт покупателей"
+			return tr("ждёт покупателей")
 		Why.NO_SOURCE:
-			return "ждёт: в сундуке нет товара"
+			return tr("ждёт: в сундуке нет товара")
 	return super()
 
 
 func _work_text() -> String:
-	return "продаёт"
+	return tr("продаёт")
 
 
 func count_text() -> String:
-	return "продал за смену %d" % moved if moved > 0 else ""
+	return tr("продал за смену %d") % moved if moved > 0 else ""
 
 
 ## Покупателей нет — это не беда: над продавцом пусто. Беда — когда просят, а товара нет.
@@ -143,7 +143,7 @@ func why_short() -> String:
 	if state == St.IDLE and why == Why.NOTHING:
 		return ""
 	if state == St.IDLE and why == Why.NO_SOURCE:
-		return "нет товара"
+		return tr("нет товара")
 	return super()
 
 

@@ -27,24 +27,24 @@ func _init() -> void:
 
 
 func job_text() -> String:
-	return "собирает плоды у корзины"
+	return tr("собирает плоды у корзины")
 
 
 func place_name() -> String:
-	return "корзина"
+	return tr("корзина")
 
 
 ## Корзине нужен сундук рядом и дерево или куст в досягаемости (плоды на нём могут ещё зреть).
 func setup_problem() -> String:
 	if linked_chest() == null:
-		return "поставь сундук рядом"
+		return tr("поставь сундук рядом")
 	for pl in World.plants:
 		if not is_instance_valid(pl):
 			continue
 		var dc: Vector2i = World.world_to_cell(pl.global_position) - cell
 		if absi(dc.x) <= Balance.BASKET_REACH and absi(dc.y) <= Balance.BASKET_REACH:
 			return ""
-	return "рядом нет деревьев и кустов"
+	return tr("рядом нет деревьев и кустов")
 
 
 ## Ближайшее растение с плодами не дальше BASKET_REACH клеток (номер в World.plants; −1 — нет).
@@ -155,18 +155,18 @@ func _finish_trip() -> void:
 
 func _why_text() -> String:
 	if why == Why.NOTHING:
-		return "ждёт: плоды ещё зреют"
+		return tr("ждёт: плоды ещё зреют")
 	# Рядом только ящик заказа, а этот плод в нём не заказан (или ящик забит): сундука нет.
 	if why == Why.CHEST_FULL and only_order_boxes():
-		return "ждёт: ящик это не берёт"
+		return tr("ждёт: ящик это не берёт")
 	return super()
 
 
 func why_short() -> String:
 	if state == St.IDLE and why == Why.NOTHING:
-		return "плоды зреют"
+		return tr("плоды зреют")
 	if state == St.IDLE and why == Why.CHEST_FULL and only_order_boxes():
-		return "ящик не берёт"
+		return tr("ящик не берёт")
 	return super()
 
 

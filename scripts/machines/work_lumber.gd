@@ -41,11 +41,11 @@ func _init() -> void:
 
 
 func job_text() -> String:
-	return "рубит деревья у пенька"
+	return tr("рубит деревья у пенька")
 
 
 func place_name() -> String:
-	return "пенёк"
+	return tr("пенёк")
 
 
 ## Дерево i, которое рубят, стоит в досягаемости пенька: смещение его клетки от пенька
@@ -63,11 +63,11 @@ func _reach(i: int) -> Vector2i:
 ## Пеньку нужен сундук рядом и дерево в досягаемости (оно может ещё расти).
 func setup_problem() -> String:
 	if linked_chest() == null:
-		return "поставь сундук рядом"
+		return tr("поставь сундук рядом")
 	for i in World.plants.size():
 		if _reach(i).x != 9999:
 			return ""
-	return "рядом нет деревьев"
+	return tr("рядом нет деревьев")
 
 
 ## Ближайшее взрослое дерево не дальше LUMBER_REACH клеток (номер в World.plants; −1 — нет).
@@ -183,26 +183,26 @@ func _on_destroyed() -> void:
 
 func _why_text() -> String:
 	if why == Why.NOTHING:
-		return "ждёт: деревья ещё растут"
+		return tr("ждёт: деревья ещё растут")
 	# Рядом только ящик заказа, а бревно в нём не заказано (или ящик забит): сундука нет.
 	if why == Why.CHEST_FULL and only_order_boxes():
-		return "ждёт: ящик это не берёт"
+		return tr("ждёт: ящик это не берёт")
 	return super()
 
 
 func _work_text() -> String:
-	return "рубит дерево"
+	return tr("рубит дерево")
 
 
 func count_text() -> String:
-	return "брёвен за смену %d" % moved if moved > 0 else ""
+	return tr("брёвен за смену %d") % moved if moved > 0 else ""
 
 
 func why_short() -> String:
 	if state == St.IDLE and why == Why.NOTHING:
-		return "деревья растут"
+		return tr("деревья растут")
 	if state == St.IDLE and why == Why.CHEST_FULL and only_order_boxes():
-		return "ящик не берёт"
+		return tr("ящик не берёт")
 	return super()
 
 

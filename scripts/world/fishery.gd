@@ -251,7 +251,7 @@ static func balance_stock(cap: int, n: int) -> float:
 
 ## «рыбы 8 из 12».
 static func stock_text(fish: int, cap: int) -> String:
-	return "рыбы %d из %d" % [fish, cap]
+	return Tr.s("рыбы %d из %d") % [fish, cap]
 
 
 ## Герой hero поймал рыбку или рачка лапками в диком озере рядом (хост): она из того же
@@ -264,6 +264,6 @@ static func catch_by_hand(hero) -> Dictionary:
 	if body.is_empty():
 		return {"ok": false, "text": ""}
 	if not take(body):
-		return {"ok": false, "text": "Рыбы в озере почти не осталось — дай ей подрасти."}
+		return {"ok": false, "text": "Рыбы в озере почти не осталось — дай ей подрасти."}   # i18n: таблица — ключ, переводит показ
 	Game.give_fish(hero, 1)
-	return {"ok": true, "text": "В озере осталось: %s." % stock_text(count(body), int(body["cap"]))}
+	return {"ok": true, "text": Tr.s("В озере осталось: %s.") % stock_text(count(body), int(body["cap"]))}

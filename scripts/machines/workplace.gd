@@ -86,6 +86,14 @@ func worker_name() -> String:
 	return Workers.worker_name(worker - 1)
 
 
+## «Мурзик спит до рассвета»: работник и что с ним (state_text — без имени). Шаблон — для
+## переводчика: по-английски между ними встаёт связка («Sooty is sleeping till dawn»).
+static func doing(who: String, what: String) -> String:
+	var args: Dictionary = {"кто": who, "что": what}   # i18n: нет — ключи подстановки
+	# TRANSLATORS: работник и что с ним: «Мурзик спит до рассвета», «Мурзик ждёт: сундук полон»
+	return Tr.f("{кто} {что}", args)
+
+
 ## Что делает работник на этом месте (для строки «остался работать: …»).
 func job_text() -> String:
 	return ""
@@ -178,7 +186,7 @@ func stamp(hero) -> void:
 			worker = int(was[0]) + 1
 			paid_day = int(was[1])
 			_settle()
-			_tell_owner("%s переехал: теперь %s." % [worker_name(), job_text()], Color(0.75, 1.0, 0.7))
+			_tell_owner(tr("%s переехал: теперь %s.") % [worker_name(), job_text()], Color(0.75, 1.0, 0.7))
 	queue_redraw()
 
 
@@ -367,7 +375,7 @@ func _sleeps_now() -> bool:
 
 ## «спит до рассвета» — и когда проснётся (сторож — «до заката»).
 func _sleep_text() -> String:
-	return "спит до рассвета"
+	return tr("спит до рассвета")
 
 
 ## Взять рыбку за смену из казны хозяина: место должно стоять в зоне его копилки, а рыбка
@@ -382,12 +390,12 @@ func _try_pay() -> void:
 		return
 	if _said_pay_day != Game.day_number:
 		_said_pay_day = Game.day_number
-		var ask: String = "положи рыбки в копилку"
+		var ask: String = tr("положи рыбки в копилку")
 		if pail == null:
 			# Место вне зон копилок: в казне рыбки могут и лежать — до места не дотянулась зона.
-			ask = "место вне зон копилок — поставь копилку ближе или открой к ней проход" \
-					if FishPail.treasury(owner_uid) >= Balance.WORKER_PAY else "поставь рядом копилку и положи в неё рыбки"
-		_tell_owner("%s ждёт рыбку за смену: %s." % [worker_name(), ask], Color(1.0, 0.8, 0.6))
+			ask = tr("место вне зон копилок — поставь копилку ближе или открой к ней проход") \
+					if FishPail.treasury(owner_uid) >= Balance.WORKER_PAY else tr("поставь рядом копилку и положи в неё рыбки")
+		_tell_owner(tr("%s ждёт рыбку за смену: %s.") % [worker_name(), ask], Color(1.0, 0.8, 0.6))
 
 
 ## Работник без рыбки за смену, чьё место стоит вне зон копилок хозяина (хост): взять её тут
@@ -404,7 +412,7 @@ func _leave_zoneless() -> bool:
 	var who: String = worker_name()
 	var was: String = place_name()
 	send_worker(to)
-	to._tell_owner("%s ушёл: %s стоит вне зон копилок. Теперь %s." % [who, was, to.job_text()], Color(1.0, 0.8, 0.6))
+	to._tell_owner(tr("%s ушёл: %s стоит вне зон копилок. Теперь %s.") % [who, was, to.job_text()], Color(1.0, 0.8, 0.6))
 	return true
 
 
@@ -424,7 +432,7 @@ func pail_problem() -> String:
 	# Коротко: у тележки к этой строке добавляется « · ПКМ — повернуть» и « · [X] — забрать».
 	# Не «нет копилки рядом»: копилка может стоять за стеной в двух клетках — зона течёт по
 	# клеткам и сквозь твёрдое не идёт.
-	return "вне зон копилок"
+	return tr("вне зон копилок")
 
 
 ## Чего свободному месту не хватает, чтобы работник взялся за дело: сначала своё (сундук,
@@ -670,26 +678,26 @@ func interact(p) -> void:
 func status_line() -> String:
 	if worker <= 0:
 		var miss: String = lacks()
-		var tail: String = (" А пока: %s." % miss) if miss != "" else ""
+		var tail: String = (tr(" А пока: %s.") % miss) if miss != "" else ""
 		if joins_pool() and Workers.pool_size(self) > 0:
-			return "%s: место свободно. Работник придёт сам, когда тут появится дело, а у него самого дела не будет.%s" \
-					% [place_name().capitalize(), tail]
-		return "%s: место свободно. Ночью отбей звёздочку котика-ниндзя или ударь его дважды — расколдуешь, и он останется работать.%s" \
-				% [place_name().capitalize(), tail]
+			return tr("%s: место свободно. Работник придёт сам, когда тут появится дело, а у него самого дела не будет.%s") \
+					% [Tr.cap(place_name()), tail]
+		return tr("%s: место свободно. Ночью отбей звёздочку котика-ниндзя или ударь его дважды — расколдуешь, и он останется работать.%s") \
+				% [Tr.cap(place_name()), tail]
 	var who: String = worker_name()
 	match state:
 		St.SLEEP:
-			return "%s %s." % [who, _sleep_text()]
+			return doing(who, _sleep_text()) + "."
 		St.REST:
 			if pail_problem() != "":
-				return "%s ждёт рыбку за смену: место вне зон копилок. Поставь копилку ближе или открой к ней проход." % who
-			return "%s ждёт рыбку за смену: положи рыбки в копилку рядом." % who
+				return tr("%s ждёт рыбку за смену: место вне зон копилок. Поставь копилку ближе или открой к ней проход.") % who
+			return tr("%s ждёт рыбку за смену: положи рыбки в копилку рядом.") % who
 		St.COME:
-			return "%s идёт сюда работать: на прежнем месте дела не было." % who
+			return tr("%s идёт сюда работать: на прежнем месте дела не было.") % who
 	# Секунда между ходками — тоже работа: причины стоять нет.
 	if state == St.WORK or why == Why.NONE:
-		return "%s работает. За смену: %d." % [who, moved]
-	return "%s %s. За смену: %d." % [who, _why_text(), moved]
+		return tr("%s работает. За смену: %d.") % [who, moved]
+	return tr("%s. За смену: %d.") % [doing(who, _why_text()), moved]
 
 
 ## Что с работником — без имени, для доски хозяйства (FarmBoard): «работает», «спит до
@@ -701,7 +709,7 @@ func state_text() -> String:
 		St.REST:
 			return tr("берёт рыбку за смену") if pay_ready() else tr("ждёт рыбку: %s") % _rest_ask()
 		St.COME:
-			return "идёт сюда работать"
+			return tr("идёт сюда работать")
 	if state == St.WORK or why == Why.NONE:
 		return _work_text()
 	return _why_text()
@@ -710,17 +718,17 @@ func state_text() -> String:
 ## Что сделать хозяину, чтобы работник получил рыбку за смену: место вне зон копилок — до
 ## него должна дотянуться зона (в казне рыбки могут и быть), иначе — в казне пусто.
 func _rest_ask() -> String:
-	return pail_problem() if pail_problem() != "" else "наполни копилку"
+	return pail_problem() if pail_problem() != "" else tr("наполни копилку")
 
 
 ## Чем занят работающий — для доски (наследник: «делает: стекло»).
 func _work_text() -> String:
-	return "работает"
+	return tr("работает")
 
 
 ## Счёт работника для доски: «за смену 12» ("" — считать пока нечего).
 func count_text() -> String:
-	return "за смену %d" % moved if moved > 0 else ""
+	return tr("за смену %d") % moved if moved > 0 else ""
 
 
 ## То же коротко — для подсказки над хотбаром (без « · »: телефон режет плашку по нему).
@@ -728,34 +736,34 @@ func short_line() -> String:
 	var who: String = worker_name()
 	match state:
 		St.SLEEP:
-			return "%s %s" % [who, _sleep_text()]
+			return doing(who, _sleep_text())
 		St.REST:
-			return "%s ждёт рыбку: %s" % [who, _rest_ask()]
+			return tr("%s ждёт рыбку: %s") % [who, _rest_ask()]
 		St.COME:
-			return "%s идёт сюда работать" % who
+			return tr("%s идёт сюда работать") % who
 	if state == St.WORK or why == Why.NONE:
-		return "%s работает, за смену %d" % [who, moved]
-	return "%s %s" % [who, _why_text()]
+		return tr("%s работает, за смену %d") % [who, moved]
+	return doing(who, _why_text())
 
 
 ## Почему работник стоит (без точки: и в подсказку, и в строку по E).
 func _why_text() -> String:
 	match why:
 		Why.NO_CHEST:
-			return "ждёт: поставь сундук рядом"
+			return tr("ждёт: поставь сундук рядом")
 		Why.CHEST_FULL:
-			return "ждёт: сундук полон"
+			return tr("ждёт: сундук полон")
 		Why.NO_TARGET:
-			return "ждёт: некуда везти"
+			return tr("ждёт: некуда везти")
 		Why.NO_SOURCE:
-			return "ждёт: нет сундука за спиной"
+			return tr("ждёт: нет сундука за спиной")
 		Why.NOTHING:
-			return "ждёт: пока нечего нести"
+			return tr("ждёт: пока нечего нести")
 		Why.DONE:
-			return "ждёт: заказ выполнен"
+			return tr("ждёт: заказ выполнен")
 		Why.LOCKED:
 			return tr("ждёт: сундук заперт")
-	return "работает"
+	return tr("работает")
 
 
 ## Подсказка: у свободного места — кого оно ждёт, у занятого — что с работником (E гладит
@@ -765,11 +773,11 @@ func logic_hint() -> String:
 	if worker <= 0:
 		var miss: String = lacks()
 		if miss != "":
-			return "%s: %s" % [place_name().capitalize(), miss]
+			return "%s: %s" % [Tr.cap(place_name()), miss]
 		# Работники у хозяина уже есть — свободный придёт сам; нет — нужен котик-ниндзя.
 		if joins_pool() and Workers.pool_size(self) > 0:
-			return "%s ждёт работника" % place_name().capitalize()
-		return "%s ждёт котика-ниндзя" % place_name().capitalize()
+			return tr("%s ждёт работника") % Tr.cap(place_name())
+		return tr("%s ждёт котика-ниндзя") % Tr.cap(place_name())
 	return "[E] — %s" % short_line()
 
 
@@ -780,24 +788,24 @@ func logic_hint() -> String:
 func why_short() -> String:
 	match state:
 		St.REST:
-			return "жду рыбку"
+			return tr("жду рыбку")
 		St.COME:
-			return "иду работать"
+			return tr("иду работать")
 	if state != St.IDLE:
 		return ""
 	match why:
 		Why.NO_CHEST:
-			return "нет сундука"
+			return tr("нет сундука")
 		Why.CHEST_FULL:
-			return "сундук полон"
+			return tr("сундук полон")
 		Why.NO_TARGET:
-			return "некуда везти"
+			return tr("некуда везти")
 		Why.NO_SOURCE:
-			return "нет сундука сзади"
+			return tr("нет сундука сзади")
 		Why.NOTHING:
-			return "нечего нести"
+			return tr("нечего нести")
 		Why.DONE:
-			return "заказ выполнен"
+			return tr("заказ выполнен")
 		Why.LOCKED:
 			return tr("сундук заперт")
 	return ""
@@ -812,7 +820,7 @@ func pickup_denied() -> String:
 ## (раньше хост спрашивал про своего — и клиент не мог снять собственную тележку).
 func pickup_denied_for(hero) -> String:
 	if worker > 0 and owner_uid >= 0 and hero != null and is_instance_valid(hero) and not mine(hero):
-		return "Это рабочее место котика %s" % (owner_nick if owner_nick != "" else "другого игрока")
+		return tr("Это рабочее место котика %s") % (owner_nick if owner_nick != "" else tr("другого игрока"))
 	return ""
 
 
@@ -838,10 +846,10 @@ func rehome_worker() -> void:
 		var to: Workplace = Workers.spare_place(self)
 		if to != null:
 			to.take_worker(worker - 1, paid_day, cell)
-			_tell_owner("%s перешёл: теперь %s." % [who, to.job_text()], Color(0.75, 1.0, 0.7))
+			_tell_owner(tr("%s перешёл: теперь %s.") % [who, to.job_text()], Color(0.75, 1.0, 0.7))
 		else:
 			Workers.push_waiting(owner_uid, worker - 1, paid_day)
-			_tell_owner("%s подождёт: поставь корзину, тележку, удочку или верстак — он переедет." % who, Color(1.0, 0.85, 0.6))
+			_tell_owner(tr("%s подождёт: поставь корзину, тележку, удочку или верстак — он переедет.") % who, Color(1.0, 0.85, 0.6))
 	worker = 0
 
 
