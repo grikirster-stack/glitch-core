@@ -13,7 +13,8 @@ var _night: bool = false
 var _inside: int = -1
 var _cam_cell: Vector2i = Vector2i(0, -5)
 var _zoom: float = 3.0
-## Навести камеру на первую пальму или лиану: --find=palm | --find=liana.
+## Навести камеру на первую пальму или лиану: --find=palm | --find=liana; на приставную
+## лестницу у домика жителя: --find=ladder.
 var _find: String = ""
 ## Мир другого биома (--biome=snow): одёжка котиков и враги края (BiomeStyle).
 var _biome: String = ""
@@ -105,6 +106,19 @@ func _run() -> void:
 				if String(p.kind) == _find:
 					target = p.global_position + Vector2(0.0, -40.0)
 					break
+		elif _find == "ladder" or _find.begins_with("ladder:"):
+			# Приставная лестница (#1010): домик, на крышу которого с земли не залезть (--find=ladder:N —
+			# у жителя N); котик — на ступеньке.
+			var want: int = int(_find.substr(7)) if _find.begins_with("ladder:") else -99
+			for h in world.get("village_houses"):
+				var plan: Dictionary = h.get("ladder")
+				if plan.is_empty() or (want != -99 and int(h.call("owner_index")) != want):
+					continue
+				var base: Vector2 = h.get("floor_left")
+				target = base + Vector2(float(plan["x0"]) + 28.0, float(plan["top"]) * 0.55)
+				player.global_position = base + Vector2((float(plan["x0"]) + float(plan["x1"])) * 0.5,
+						float((plan["rungs"] as PackedFloat32Array)[0]) - 11.5)
+				break
 		elif _find == "lake":
 			var lakes: Array = world.get("lakes")
 			if not lakes.is_empty():
