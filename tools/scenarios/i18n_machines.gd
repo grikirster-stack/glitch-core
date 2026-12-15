@@ -7,6 +7,7 @@ extends ScenarioBase
 ##  * подписи-ключи (режимы датчика, ноты пианино, состояния пресса и грядки) остаются русскими:
 ##    по ним постройки сверяют своё состояние, — показ переводит;
 ##  * слово по числу: «1 pie», «3 pies», «1 square», «12 squares»; строки табло курорта влезают в доску;
+##  * подпись секунд в схеме — ключ «0,1 с» на любом языке (GhostPlan.label_ok), в плашке — «0.1 s»;
 ##  * снова по-русски — те же подсказки, что в начале.
 
 const EN: String = "en"
@@ -218,6 +219,16 @@ func _keys_and_words() -> void:
 		if has_cyrillic(String(line)) or font.get_string_size(String(line), HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x > BOARD_ROOM:
 			wide.append("«%s» %.0f px" % [line, font.get_string_size(String(line), HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x])
 	ok("строки табло курорта по-английски влезают в доску (%.0f px)" % BOARD_ROOM, wide.is_empty(), " | ".join(wide))
+	# Подпись секунд в схеме — ключ «0,1 с» на любом языке: схему сверяет label_ok, когда она
+	# приходит другу кодом или из тетради мира; показ — «0.5 s».
+	var delay: BeamDelay = _put("Delay") as BeamDelay
+	var blinker: BeamBlinker = _put("Blinker", 1) as BeamBlinker
+	var keys: Array = [GhostPlan.label_of(delay), GhostPlan.label_of(blinker)]
+	ok("подпись секунд в схеме — прежний ключ «%s», «%s», в плашке — «%s»" % [keys[0], keys[1], delay.seconds_text()],
+			String(keys[0]) == ("%.1f с" % delay.seconds()).replace(".", ",") and GhostPlan.label_ok(String(keys[0]))
+			and GhostPlan.label_ok(String(keys[1])) and delay.seconds_text() == "%.1f s" % delay.seconds())
+	remove_machine(delay.cell)
+	remove_machine(blinker.cell)
 
 
 # ------------------------------------------------------------------ ТЕЛЕФОН
