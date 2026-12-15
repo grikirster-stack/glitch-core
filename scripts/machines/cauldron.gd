@@ -76,6 +76,19 @@ static func world_recipe() -> Array:
 	return Brew.recipe(int(World.world_seed), World.biome, WorldPack.plant_kinds())
 
 
+## Дом, где на полке стоит старая книжка с рецептом этого мира (этап К4, Brew.book_owner), —
+## null, если у этого жителя в мире нет дома (свой мир сервера без него).
+static func book_house() -> VillageHouse:
+	return World.house_of(Brew.book_owner(int(World.world_seed), World.biome))
+
+
+## Как зовут хозяина книжки — в строках садовницы и котла («у Бабушки Мурлыки»). "" — книжки нет.
+static func book_keeper() -> String:
+	if book_house() == null:
+		return ""
+	return Village.shown_name(Brew.book_owner(int(World.world_seed), World.biome))
+
+
 ## Дары словами, через запятую: «яблоко, цветок, уголь».
 static func names(ids: Array) -> String:
 	var parts: PackedStringArray = PackedStringArray()
@@ -163,6 +176,8 @@ func status_line() -> String:
 				{"pot": names(last), "hits": last_hits})
 	if hinted():
 		out += " " + Tr.s("Садовница назвала один дар рецепта: %s.") % names([world_recipe()[0]])
+		if book_keeper() != "":
+			out += " " + Tr.f("Второй записан в старой книжке — на полке в доме, где живёт {who}.", {"who": book_keeper()})
 	return out
 
 

@@ -14,6 +14,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##  * клиент пьёт зелье: у хоста зелье ушло, прокси — мышка, тени её не видят, в строке
 ##    состояния стоит байт формы; клиент — мышка, ему сказано; его шаг хост принимает без поправок;
 ##  * хост сам становится мышкой: клиент видит мышкой его марионетку;
+##  * книжка с рецептом (этап К4): карта дома строится у клиента, и у него старая книжка на
+##    полке называет второй дар — рецепт и «котёл был в лапах» он знает без новых пакетов;
 ##  * срок у хоста вышел, пока клиент в лазе в одну клетку (этап К2): и у хоста, и у клиента
 ##    герой остаётся мышкой без срока, клиенту сказано выбраться; выбрался — вырос сам, хост
 ##    узнал об этом из его ввода (бит «малое тело»): прокси снова котик, поправок позиции нет.
@@ -79,6 +81,9 @@ func run_host() -> void:
 	p0.inv.add(int(recipe[1]), 2)
 	p0.inv.add(int(recipe[2]), 1)
 	p0.inv.add(stranger, 1)
+	# Котёл «был в лапах» героя клиента: список увиденного уходит клиенту с рюкзаком — книжка с
+	# рецептом откроется и у него.
+	p0.inv.mark_seen(IDs.I.CAULDRON)
 	p0.hp = p0.max_hp()
 	p0.invuln = 1.0e9
 	share_put("pot", [pot_cell.x, pot_cell.y])
@@ -183,6 +188,17 @@ func run_client(i: int) -> void:
 			and pot.last == [int(recipe[0]), int(recipe[1]), stranger], "верных %d, было %s" % [pot.last_hits, str(pot.last)])
 	ok("c%d: и сказано «почти»" % i, await wait_until(func() -> bool: return note_has("верных два"), WAIT), _notes())
 	ok("c%d: рецепт ещё не найден — котёл его не показывает" % i, not pot.known() and pot.logic_hint().contains("верных 2 из 3"), pot.logic_hint())
+	# Книжка с рецептом (этап К4): карта дома — у клиента, читает он сам.
+	var book: String = ""
+	var book_house: VillageHouse = Cauldron.book_house()
+	if book_house != null and await wait_until(func() -> bool: return player.inv.has_seen(IDs.I.CAULDRON), WAIT):
+		var it: HouseInterior = book_house.open_interior()
+		for x in it.items:
+			if String(x["kind"]) == "shelf":
+				book = it.interact(x, player)
+		book_house.close_interior()
+	ok("c%d: старая книжка на полке называет второй дар рецепта" % i, book.contains(Cauldron.names([int(recipe[1])]))
+			and book.contains("Мышиное зелье"), book)
 	await barrier("missed", -1, LONG)
 
 	# --- 2. Три дара рецепта.
