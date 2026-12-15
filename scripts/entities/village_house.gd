@@ -697,6 +697,7 @@ func generate(p_seed: int, budget: int) -> void:
 	deco["bigbush"] = bush_side
 	if cabin():
 		_dress_cabin(kind)
+	_plan_ladder()
 
 
 ## Городской дом (Город котиков): корпус во всю ширину участка, от двух до четырёх этажей,
@@ -1170,9 +1171,28 @@ func ledges() -> Array:
 	_ledges_stale = false
 	_ledges = []
 	_ledge_span = Vector2(floor_left.x, floor_left.x)
-	if String(s()["arch"]) == "burrow":
-		return _ledges
+	var local: Array = _local_ledges()
+	var lo: float = INF
+	var hi: float = -INF
+	for l in local:
+		var from: PackedVector2Array = l
+		var to: PackedVector2Array = PackedVector2Array()
+		for pt in from:
+			to.append(pt + floor_left)
+		_ledges.append(to)
+		lo = minf(lo, to[0].x)
+		hi = maxf(hi, to[to.size() - 1].x)
+	if not _ledges.is_empty():
+		_ledge_span = Vector2(lo, hi)
+	return _ledges
+
+
+## Уступы дома у самого дома (px от левого нижнего угла корпуса) — вместе со ступеньками
+## приставной лестницы (ladder).
+func _local_ledges() -> Array:
 	var local: Array = []
+	if String(s()["arch"]) == "burrow":
+		return local
 	var town: bool = townhouse()
 	var th: float = _roof_th()
 	for p in parts:
@@ -1225,19 +1245,160 @@ func ledges() -> Array:
 	if not chimney.is_empty():
 		var cx: float = float(chimney["x"])
 		local.append(_flat(chimney_top() - floor_left.y, cx - 3.0, cx + float(chimney["w"]) + 3.0))
-	var lo: float = INF
-	var hi: float = -INF
-	for l in local:
-		var from: PackedVector2Array = l
-		var to: PackedVector2Array = PackedVector2Array()
-		for pt in from:
-			to.append(pt + floor_left)
-		_ledges.append(to)
-		lo = minf(lo, to[0].x)
-		hi = maxf(hi, to[to.size() - 1].x)
-	if not _ledges.is_empty():
-		_ledge_span = Vector2(lo, hi)
-	return _ledges
+	for y in ladder.get("rungs", PackedFloat32Array()):
+		local.append(_flat(float(y), float(ladder["x0"]), float(ladder["x1"])))
+	return local
+
+
+# ------------------------------------------------------------------ ПРИСТАВНАЯ ЛЕСТНИЦА (#1010)
+## У домика Мурграда, на крышу которого с земли не залезть (обсерватория, капсула без
+## пристройки, кузня с круглыми окнами без подоконников), к стене приставлена лестница. Её
+## ступеньки — уступы: по ним лезут прыжками с «вверх», как по карнизам, через LADDER_STEP px
+## и не реже — до верха стены, оттуда — на крышу. Туда же забирается котёнок (Game.spawn_kitten).
+## ladder: {"x0", "x1" — края лестницы, "top" — верх тетив (верх стены), "rungs" — высоты
+## ступенек, на которых стоят; px от левого нижнего угла корпуса}. Пусто — лестницы нет.
+var ladder: Dictionary = {}
+const LADDER_W: float = 14.0
+## Лестница заходит на стену на столько px: верхняя ступенька — под самым краем верха стены.
+const LADDER_LEAN: float = 6.0
+const LADDER_STEP: float = 40.0
+
+
+## Нужна ли дому лестница и где ей стоять: по чертежу, без клеток мира (у всех игроков одна).
+func _plan_ladder() -> void:
+	ladder = {}
+	_ledges_stale = true
+	if townhouse() or String(s()["arch"]) == "burrow" or parts.is_empty():
+		return
+	var lines: Array = _local_ledges()
+	var goal: float = _rect(_top_part()).position.y - LEDGE_RISE
+	if _reach_local(lines, false) <= goal + 0.5:
+		return
+	# Лучше лестница, по которой лезут только вверх — прыжок за прыжком, как по карнизам; если такой
+	# нет — та, с которой на крышу попадают, сойдя на карниз пониже.
+	var anchors: Array = [_rect(_top_part()), _rect(_ground_main())]
+	for up_only in [true, false]:
+		for side in _ladder_sides():
+			for rc in anchors:
+				var plan: Dictionary = _ladder_at(int(side), rc)
+				var with: Array = lines.duplicate()
+				for y in plan["rungs"]:
+					with.append(_flat(float(y), float(plan["x0"]), float(plan["x1"])))
+				if _reach_local(with, bool(up_only)) <= goal + 0.5:
+					ladder = plan
+					_ledges_stale = true
+					return
+
+
+## С какой стороны корпуса ставить лестницу: где нет пристройки, садика и большого куста;
+## сначала слева.
+func _ladder_sides() -> Array:
+	var out: Array = []
+	for side in [-1, 1]:
+		if wing_side() == side or (not garden.is_empty() and int(garden["side"]) == side) \
+				or int(deco.get("bigbush", 0)) == side:
+			continue
+		out.append(side)
+	if out.is_empty():
+		out = [-1, 1]
+	return out
+
+
+## Лестница у края rc со стороны side: заходит на стену на LADDER_LEAN px, тетивы — от земли до
+## верха стены верхнего блока; ступеньки — поровну, не реже LADDER_STEP.
+func _ladder_at(side: int, rc: Rect2) -> Dictionary:
+	var x0: float = rc.position.x - LADDER_W + LADDER_LEAN if side < 0 else rc.end.x - LADDER_LEAN
+	var top: float = _rect(_top_part()).position.y - LEDGE_RISE
+	var n: int = int(ceilf(-top / LADDER_STEP)) - 1
+	var rungs: PackedFloat32Array = PackedFloat32Array()
+	for k in range(1, n + 1):
+		rungs.append(roundf(top * float(k) / float(n + 1)))
+	return {"x0": x0, "x1": x0 + LADDER_W, "top": top, "rungs": rungs, "side": side}
+
+
+## Как высоко с земли (y = 0) залезает котик по уступам lines (у дома, px) — прыжками с «вверх»
+## с места и шагом по уступу, как climb_spot, но по чертежу: клетки мира не мешают. up_only —
+## только вверх: прыжок сажает на самый высокий уступ, до которого достаёт (как в игре), а сойти
+## с уступа на нижний нельзя. Наименьший y достижимого уступа; земля — 0.
+func _reach_local(lines: Array, up_only: bool) -> float:
+	if lines.is_empty():
+		return 0.0
+	var half: float = CLIMB_BODY.x * 0.5
+	var x0: float = INF
+	var x1: float = -INF
+	for l in lines:
+		x0 = minf(x0, (l as PackedVector2Array)[0].x)
+		x1 = maxf(x1, (l as PackedVector2Array)[(l as PackedVector2Array).size() - 1].x)
+	x0 = floorf(x0) - 8.0
+	var cols: int = int(ceilf(x1) - x0) + 9
+	var ys: Array = []
+	for l in lines:
+		var column: PackedFloat32Array = PackedFloat32Array()
+		column.resize(cols)
+		for n in cols:
+			column[n] = World.ledge_y(l, x0 + float(n), half)
+		ys.append(column)
+	var got: Dictionary = {}
+	var queue: Array = [-1]
+	var best: float = 0.0
+	while not queue.is_empty():
+		var i: int = queue.pop_back()
+		for n in cols:
+			var from: float = 0.0 if i < 0 else float(ys[i][n])
+			if from == INF:
+				continue
+			var hits: Array = []
+			if up_only:
+				# Прыжок с «вверх» сажает на самый высокий уступ в досягаемости.
+				var top_j: int = -1
+				var top_y: float = from - 2.0
+				for j in lines.size():
+					var y: float = float(ys[j][n])
+					if j != i and y != INF and y < top_y and y >= from - CLIMB_HOP:
+						top_y = y
+						top_j = j
+				if top_j >= 0:
+					hits.append(top_j)
+			else:
+				for j in lines.size():
+					var to: float = float(ys[j][n])
+					if to != INF and to >= from - CLIMB_HOP:
+						hits.append(j)
+			for j in hits:
+				if got.has(j):
+					continue
+				got[j] = true
+				queue.append(j)
+				best = minf(best, line_top(lines[j]))
+	return best
+
+
+## Приставная лестница: две тетивы от земли чуть выше верха стены и перекладины через 8 px —
+## на высотах ступенек, где стоят, — тоже.
+func _draw_ladder() -> void:
+	if ladder.is_empty():
+		return
+	var x0: float = float(ladder["x0"])
+	var x1: float = float(ladder["x1"])
+	var top: float = float(ladder["top"]) - 6.0
+	var wood: Color = Color("#B08258")
+	var dark: Color = Color("#6A4030")
+	var ys: Array = []
+	var y: float = -6.0
+	while y > top + 2.0:
+		ys.append(y)
+		y -= 8.0
+	for r in ladder.get("rungs", PackedFloat32Array()):
+		if not ys.has(float(r)):
+			ys.append(float(r))
+	for ry in ys:
+		cv.draw_rect(Rect2(x0 + 1.0, float(ry) - 1.0, x1 - x0 - 2.0, 3.0), OUT)
+		cv.draw_rect(Rect2(x0 + 2.0, float(ry), x1 - x0 - 4.0, 1.0), wood)
+	for rx in [x0, x1 - 3.0]:
+		cv.draw_rect(Rect2(rx, top, 3.0, -top), OUT)
+		cv.draw_rect(Rect2(rx + 1.0, top + 1.0, 1.0, -top - 1.0), wood)
+	cv.draw_rect(Rect2(x0, top, 3.0, 1.0), dark)
+	cv.draw_rect(Rect2(x1 - 3.0, top, 3.0, 1.0), dark)
 
 
 ## Ровный уступ высоты y от x0 до x1 (px от левого нижнего угла корпуса).
@@ -1675,6 +1836,7 @@ func _draw_outside(st: Dictionary) -> void:
 	_draw_biome_outside()
 	for pr in deco.get("props", []):
 		_prop(String(pr[0]), float(pr[1]))
+	_draw_ladder()
 
 
 ## Мелочи края у стен (BIOME_LOOK): сугробы, поленница, светящиеся грибочки, сажа.

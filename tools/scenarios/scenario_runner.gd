@@ -106,7 +106,7 @@ const CI_SECONDS: Dictionary = {
 	"city_ledges": 68,
 	"house_roofs": 45,
 	"ninja_roofs": 40,
-	"kitten_roof": 60,
+	"kitten_roof": 76,
 	"city_board": 30,
 	"dawn_gift": 45,
 	"toy_ball": 48,
