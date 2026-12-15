@@ -10,7 +10,10 @@ extends RefCounted
 ## сохранение мира: снял прилавок и поставил заново — день и серия не начинаются сначала.
 ## Очередь, таймеры и рисунок — в постройке (Stall). Считает хост.
 
-## Покупатели — горожане: имя по номеру, вид — от номера (look_of).
+## Покупатели — горожане: имя по номеру, вид — от номера (look_of). В очереди и сети — номер,
+## имя переводит показ (customer_name).
+# i18n: таблица
+# TRANSLATORS: клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 const NAMES: Array[String] = ["Сметанка", "Пушок", "Ириска", "Барон", "Муся", "Клубочек", "Зефирка", "Васька",
 		"Булочка", "Тучка", "Лучик", "Фантик", "Мармеладка", "Гвоздик", "Соня", "Пряник"]
 
@@ -48,7 +51,8 @@ const STOCK_EVERY: int = 2
 ## Сердечек до звезды: вторая — с 4 (день без ошибок), пятая — с 40.
 const STAR_HEARTS: Array = [0, 4, 12, 24, 40]
 const STARS_MAX: int = 5
-## Что открывает звезда (строка герою): каждая звезда со второй — ещё один работник.
+## Что открывает звезда (строка герою; переводит Stall): каждая звезда со второй — ещё один работник.
+# i18n: таблица
 const STAR_GIFTS: Array = ["", "ещё один работник, навес и товары подороже: стекло и медные слитки",
 		"ещё один работник, вывеска и новые товары", "ещё один работник, фонарики и товары мастера",
 		"ещё один работник и золотая вывеска"]
@@ -461,7 +465,7 @@ static func top_items(plan: Array) -> Array:
 
 ## «Яблоко × 5».
 static func order_text(id: int, n: int) -> String:
-	return "%s × %d" % [DB.item_name(id), n]
+	return "%s × %d" % [Tr.s(DB.item_name(id)), n]
 
 
 ## Заказы покупателей дня, что ещё не приходили: «Цветок × 6, Фонарь × 3» (не больше limit;
@@ -483,16 +487,16 @@ static func rest_text(uid: int, limit: int = 2) -> String:
 static func names_text(ids: Array) -> String:
 	var names: PackedStringArray = PackedStringArray()
 	for id in ids:
-		names.append(DB.item_name(int(id)))
+		names.append(Tr.s(DB.item_name(int(id))))
 	if names.size() <= 1:
 		return "".join(names)
-	return "%s и %s" % [", ".join(names.slice(0, names.size() - 1)), names[names.size() - 1]]
+	return ", ".join(names.slice(0, names.size() - 1)) + Tr.s(" и ") + names[names.size() - 1]
 
 
 # ------------------------------------------------------------------ ПОКУПАТЕЛЬ
 
 static func customer_name(i: int) -> String:
-	return NAMES[posmod(i, NAMES.size())]
+	return Tr.s(NAMES[posmod(i, NAMES.size())])
 
 
 ## Вид покупателя номер i для Avatar: окрас, голова, одёжка и «за спиной» — от номера;

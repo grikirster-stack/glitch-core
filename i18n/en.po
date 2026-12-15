@@ -947,6 +947,7 @@ msgstr "ore %d"
 #: scripts/core/atelier.gd
 #: scripts/entities/house_interior.gd
 #: scripts/machines/fish_pail.gd
+#: scripts/machines/ski_rental.gd
 msgid "рыбка"
 msgid_plural "рыбок"
 msgstr[0] "fish"
@@ -1192,7 +1193,9 @@ msgid "Бублик"
 msgstr "Bagel"
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
+#: scripts/world/farm.gd
 msgid "Булочка"
 msgstr "Muffin"
 
@@ -1316,7 +1319,9 @@ msgid "Г"
 msgstr "D"
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
+#: scripts/world/farm.gd
 #: scripts/world/village.gd
 msgid "Гвоздик"
 msgstr "Rivet"
@@ -1502,7 +1507,9 @@ msgid "Изюм"
 msgstr "Raisin"
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
+#: scripts/world/farm.gd
 msgid "Ириска"
 msgstr "Toffee"
 
@@ -1555,7 +1562,9 @@ msgid "Клубков"
 msgstr "Yarnley"
 
 #. позывной — звоночек на ошейнике, одно короткое слово; позывные не повторяются
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
+#: scripts/world/farm.gd
 msgid "Клубочек"
 msgstr "Yarn"
 
@@ -2015,7 +2024,9 @@ msgid "Проголосовали: {n} {#лапа|лапы|лап} «за», о�
 msgstr "We voted: {n} {#paw|paws|paws} “for”, the rest scratched behind their ears."
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
+#: scripts/world/farm.gd
 msgid "Пряник"
 msgstr "Cookie"
 
@@ -2177,7 +2188,9 @@ msgid "Сонная"
 msgstr "Sleepy"
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
+#: scripts/world/farm.gd
 msgid "Соня"
 msgstr "Sonya"
 
@@ -2296,7 +2309,9 @@ msgid "Травяная"
 msgstr "Herb Room"
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
+#: scripts/world/farm.gd
 msgid "Тучка"
 msgstr "Cloudy"
 
@@ -2346,7 +2361,9 @@ msgid "Утром у входа нашлись следы лап — точь-в
 msgstr "In the morning there were paw prints by the entrance, just like ours. The shadows played at being us while we slept."
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
+#: scripts/world/farm.gd
 msgid "Фантик"
 msgstr "Candy"
 
@@ -4653,7 +4670,7 @@ msgstr "lime"
 msgid "сердечко"
 msgid_plural "сердечек"
 msgstr[0] "heart"
-msgstr[1] "heart"
+msgstr[1] "hearts"
 
 #: scripts/core/atelier.gd
 msgid "серый"
@@ -7876,6 +7893,7 @@ msgid "рачка"
 msgstr "shrimp"
 
 #: scripts/entities/water_life.gd
+#: scripts/machines/ski_rental.gd
 #: scripts/world/city_shop.gd
 msgid "рыбку"
 msgid_plural "рыбок"
@@ -8568,6 +8586,8 @@ msgid "Это копилка котика %s"
 msgstr "This is %s's fish bank"
 
 #: scripts/machines/fish_pail.gd
+#: scripts/machines/ski_rental.gd
+#: scripts/machines/stall.gd
 #: scripts/machines/workplace.gd
 msgid "другого игрока"
 msgstr "another player"
@@ -8947,6 +8967,7 @@ msgstr "This item can't be ordered."
 
 #: scripts/machines/oven.gd
 #: scripts/machines/work_bench.gd
+#: scripts/world/farm.gd
 msgid " и "
 msgstr " and "
 
@@ -9258,6 +9279,82 @@ msgstr "Siren: %d running away."
 msgid "Сирене нужен луч."
 msgstr "The siren needs a beam."
 
+#: scripts/machines/ski_rental.gd
+msgid "[E] — %s %s · ПКМ — выбрать"
+msgstr "[E] — %s %s · Right click — choose"
+
+#: scripts/machines/ski_rental.gd
+msgid "[E] — занять прокат"
+msgstr "[E] — take the rental stand"
+
+#: scripts/machines/ski_rental.gd
+msgid "[E] — занять прокат: он ничей"
+msgstr "[E] — take the rental stand: it's nobody's"
+
+#: scripts/machines/ski_rental.gd
+msgid "В прокате такого нет"
+msgstr "The rental stand doesn't have that"
+
+#: scripts/machines/ski_rental.gd
+msgid "В этой игре прокаты не ставят: так решил хозяин игры"
+msgstr "No rental stands in this game: the host decided so"
+
+#: scripts/machines/ski_rental.gd
+msgid "Котик"
+msgstr "Kitty"
+
+#: scripts/machines/ski_rental.gd
+msgid "На карте уже %d прокатов — это предел. Ничей прокат можно занять — подойди и нажми E"
+msgstr "There are already %d rental stands on the map — that's the limit. You can take a stand nobody owns — go up to it and press E"
+
+#: scripts/machines/ski_rental.gd
+msgid "ПРОКАТ"
+msgstr "RENTAL"
+
+#: scripts/machines/ski_rental.gd
+msgid "Прокат далеко"
+msgstr "The rental stand is too far"
+
+#: scripts/machines/ski_rental.gd
+msgid "Прокат на карте уже есть, а больше одного нельзя. Ничей прокат можно занять — подойди и нажми E"
+msgstr "There's already a rental stand on the map, and only one is allowed. You can take a stand nobody owns — go up to it and press E"
+
+#: scripts/machines/ski_rental.gd
+msgid "Прокат не занять"
+msgstr "Can't take the rental stand"
+
+#: scripts/machines/ski_rental.gd
+msgid "Прокат ничей — сначала займи его: нажми E"
+msgstr "The rental stand is nobody's — take it first: press E"
+
+#: scripts/machines/ski_rental.gd
+msgid "Прокат теперь твой: катайся бесплатно, рыбки гостей — тебе. Погибнешь — прокат освободится"
+msgstr "The rental stand is yours now: ride for free, guests' fish go to you. If you get knocked out, the stand is free again"
+
+#: scripts/machines/ski_rental.gd
+msgid "Прокат уже занят: хозяин — %s"
+msgstr "The rental stand is taken: owner — %s"
+
+#: scripts/machines/ski_rental.gd
+msgid "Твой прокат: %s берёт %s"
+msgstr "Your rental stand: %s takes %s"
+
+#: scripts/machines/ski_rental.gd
+msgid "Это прокат котика %s"
+msgstr "This is %s's rental stand"
+
+#: scripts/machines/ski_rental.gd
+msgid "бесплатно"
+msgstr "for free"
+
+#: scripts/machines/ski_rental.gd
+msgid "другой котик"
+msgstr "another kitty"
+
+#: scripts/machines/ski_rental.gd
+msgid "за %s"
+msgstr "for %s"
+
 #: scripts/machines/spore_bed.gd
 msgid "Нет белого луча"
 msgstr "No white beam"
@@ -9267,8 +9364,168 @@ msgid "Растёт"
 msgstr "Growing"
 
 #: scripts/machines/stall.gd
+msgid " За день ушли трое — минус сердечко."
+msgstr " Three left today — minus a heart."
+
+#: scripts/machines/stall.gd
+msgid " Серия %d: рыбок %s."
+msgstr " Streak %d: %s fish."
+
+#: scripts/machines/stall.gd
+msgid " Серия оборвалась."
+msgstr " The streak is broken."
+
+#: scripts/machines/stall.gd
+msgid "%s просит %s. Положи товар в сундук рядом — %s отдаст, или принеси в рюкзаке и отдай здесь."
+msgstr "%s wants %s. Put the goods in a chest nearby and %s will hand them over, or bring them in your backpack and give them here."
+
+#: scripts/machines/stall.gd
+msgid "%s просит %s. Положи товар в сундук рядом — возьмёт сам, или принеси в рюкзаке и отдай здесь."
+msgstr "%s wants %s. Put the goods in a chest nearby and they'll take them, or bring them in your backpack and give them here."
+
+#: scripts/machines/stall.gd
+msgid "%s ушёл без покупки: не дождался %s."
+msgstr "%s left without buying: didn't get %s."
+
+#: scripts/machines/stall.gd
+msgid "%s: спасибо! Рыбки — тебе, сердечко — прилавку."
+msgstr "%s: thank you! The fish go to you, the heart to the stall."
+
+#: scripts/machines/stall.gd
+msgid ", до следующей — %d %s"
+msgstr ", next one in %d %s"
+
+#: scripts/machines/stall.gd
+msgid "[E] — за прилавком %s, ждём покупателя"
+msgstr "[E] — %s is at the stall, waiting for a shopper"
+
+#: scripts/machines/stall.gd
+msgid "[E] — отдать: %s"
+msgstr "[E] — give: %s"
+
+#: scripts/machines/stall.gd
+msgid "[E] — прилавок открыт, ждём покупателя"
+msgstr "[E] — stall is open, waiting for a shopper"
+
+#: scripts/machines/stall.gd
+msgid "[E] — просят: %s"
+msgstr "[E] — they want: %s"
+
+#: scripts/machines/stall.gd
+msgid "[E] — что спросят завтра"
+msgstr "[E] — what they'll want tomorrow"
+
+#: scripts/machines/stall.gd
 msgid "Выручку продавец кладёт в копилку: из неё работники берут рыбку за смену. Копилки полны — рыбки идут тебе."
 msgstr "The seller puts the earnings in the fish bank: workers take their daily fish from it. When the fish banks are full, the fish go to you."
+
+#: scripts/machines/stall.gd
+msgid "Завтра спросят: %s."
+msgstr "Tomorrow they'll want: %s."
+
+#: scripts/machines/stall.gd
+msgid "Звёзд %d из %d"
+msgstr "Stars %d of %d"
+
+#: scripts/machines/stall.gd
+msgid "На сегодня покупатели кончились. %s %s"
+msgstr "No more shoppers today. %s %s"
+
+#: scripts/machines/stall.gd
+msgid "Первая покупка! Успевай, пока полоска зелёная: сердечки ведут к звезде, а три довольных подряд — рыбок в полтора раза больше."
+msgstr "First sale! Hurry while the bar is green: hearts lead to a star, and three happy shoppers in a row give 1.5 times as many fish."
+
+#: scripts/machines/stall.gd
+msgid "Покупатели ждут тебя у прилавка: просят %s. Положи товар в сундук рядом — придут и без тебя."
+msgstr "Shoppers are waiting for you at the stall: they want %s. Put the goods in a chest nearby and they'll come even without you."
+
+#: scripts/machines/stall.gd
+msgid "Покупатели ждут хозяина у прилавка"
+msgstr "Shoppers are waiting for the owner"
+
+#: scripts/machines/stall.gd
+msgid "Покупатели ждут хозяина у прилавка: их товара в сундуках рядом нет. Товар в сундуке — придут и без хозяина. %s"
+msgstr "Shoppers are waiting for the owner at the stall: their goods aren't in the chests nearby. With goods in a chest, they'll come without the owner. %s"
+
+#: scripts/machines/stall.gd
+msgid "Покупатель заждался: рыбки есть, а сердечка нет."
+msgstr "The shopper waited too long: you get the fish, but no heart."
+
+#: scripts/machines/stall.gd
+msgid "Поставь рядом сундук с товаром"
+msgstr "Put a chest with goods nearby"
+
+#: scripts/machines/stall.gd
+msgid "Прилавок закрыт: работает другой твой"
+msgstr "Stall is closed: your other one works"
+
+#: scripts/machines/stall.gd
+msgid "Прилавок закрыт: хозяин далеко"
+msgstr "Stall is closed: the owner is far away"
+
+#: scripts/machines/stall.gd
+msgid "Прилавок закрыт: хозяин далеко. Покупатели приходят, пока он рядом — или пока за прилавок может встать работник."
+msgstr "The stall is closed: the owner is far away. Shoppers come while the owner is nearby — or while a worker can stand at the stall."
+
+#: scripts/machines/stall.gd
+msgid "Прилавок ничей. Сними его и поставь сам — тогда к тебе придут покупатели."
+msgstr "The stall is nobody's. Pick it up and place it yourself — then shoppers will come to you."
+
+#: scripts/machines/stall.gd
+msgid "Прилавок ничей: сними и поставь сам"
+msgstr "Nobody's stall: pick it up and place it yourself"
+
+#: scripts/machines/stall.gd
+msgid "Прилавок открыт, за ним %s: %s. %s"
+msgstr "The stall is open, %s is behind it: %s. %s"
+
+#: scripts/machines/stall.gd
+msgid "Прилавок открыт. Поставь рядом сундук с товаром — покупатели будут брать сами. %s"
+msgstr "The stall is open. Put a chest with goods nearby and shoppers will take from it themselves. %s"
+
+#: scripts/machines/stall.gd
+msgid "Прилавок открыт: покупатель скоро придёт. Свободный работник сам встанет за прилавок. %s"
+msgstr "The stall is open: a shopper will come soon. A free worker will stand at the stall by himself. %s"
+
+#: scripts/machines/stall.gd
+msgid "Прилавок получил звезду %d из %d! Открылось: %s."
+msgstr "The stall got star %d of %d! Unlocked: %s."
+
+#: scripts/machines/stall.gd
+msgid "Прилавок спит до утра. %s %s"
+msgstr "The stall sleeps till morning. %s %s"
+
+#: scripts/machines/stall.gd
+msgid "Работает только один твой прилавок — тот, что поставлен первым. Этот закрыт."
+msgstr "Only one of your stalls works — the one placed first. This one is closed."
+
+#: scripts/machines/stall.gd
+msgid "Серия %d! Рыбок теперь в полтора раза больше — не упусти покупателя."
+msgstr "Streak %d! Now 1.5 times as many fish — don't miss a shopper."
+
+#: scripts/machines/stall.gd
+msgid "Серия %d! Рыбок теперь вдвое больше."
+msgstr "Streak %d! Now twice as many fish."
+
+#: scripts/machines/stall.gd
+msgid "У прилавка %s: просит %s."
+msgstr "%s is at the stall: wants %s."
+
+#: scripts/machines/stall.gd
+msgid "У прилавка ждут тебя: просят %s."
+msgstr "Shoppers are waiting for you at the stall: they want %s."
+
+#: scripts/machines/stall.gd
+msgid "Это прилавок котика %s"
+msgstr "This is %s's stall"
+
+#: scripts/machines/stall.gd
+msgid "в полтора раза больше"
+msgstr "1.5 times as many"
+
+#: scripts/machines/stall.gd
+msgid "вдвое больше"
+msgstr "twice as many"
 
 #: scripts/machines/storage_board.gd
 msgid "Это доска порта: она общая, её не забрать"
@@ -15403,10 +15660,67 @@ msgstr "{task} — {have} of {need}"
 msgid "Задание дня выполнено: {task}! Расскажи друзьям — у них сегодня такой же мир."
 msgstr "Daily task done: {task}! Tell your friends — they have the same world today."
 
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
+msgid "Барон"
+msgstr "Baron"
+
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
+msgid "Васька"
+msgstr "Vaska"
+
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
+msgid "Зефирка"
+msgstr "Marshmallow"
+
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
+msgid "Лучик"
+msgstr "Sunny"
+
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
+msgid "Мармеладка"
+msgstr "Jelly"
+
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
+msgid "Муся"
+msgstr "Musya"
+
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
+#: scripts/world/village.gd
+msgid "Пушок"
+msgstr "Fluffy"
+
+#. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/farm.gd
+msgid "Сметанка"
+msgstr "Creamy"
+
 #. порядковое слово к «звезда прилавка»: «вторая звезда» — «second star»
 #: scripts/world/farm.gd
 msgid "вторая"
 msgstr "second"
+
+#: scripts/world/farm.gd
+msgid "ещё один работник и золотая вывеска"
+msgstr "one more worker and a golden sign"
+
+#: scripts/world/farm.gd
+msgid "ещё один работник, вывеска и новые товары"
+msgstr "one more worker, a sign and new goods"
+
+#: scripts/world/farm.gd
+msgid "ещё один работник, навес и товары подороже: стекло и медные слитки"
+msgstr "one more worker, an awning and pricier goods: glass and copper ingots"
+
+#: scripts/world/farm.gd
+msgid "ещё один работник, фонарики и товары мастера"
+msgstr "one more worker, lanterns and crafter's goods"
 
 #. порядковое слово к «звезда прилавка»: «вторая звезда» — «second star»
 #: scripts/world/farm.gd
@@ -15892,10 +16206,6 @@ msgstr "Oh, dearie, do be careful up there on the roof!"
 #: scripts/world/village.gd
 msgid "Попалась! Ой… да это же ты!"
 msgstr "Gotcha! Oh… it is you!"
-
-#: scripts/world/village.gd
-msgid "Пушок"
-msgstr "Fluffy"
 
 #: scripts/world/village.gd
 msgid "Пушок дома! Спасибо, внучек, ты настоящий верхолаз."

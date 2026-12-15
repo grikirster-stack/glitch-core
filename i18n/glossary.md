@@ -63,7 +63,7 @@
 | итог главы | CHAPTER 1 COMPLETE, CHAPTER FAILED | «Глава 1 «…»» — «Chapter 1 “…”», «дальше — «…»» — «next — “…”»; звёзды — «completed», «no rests», «faster than 12:00» |
 | слова клавиатуры в подсказке | hold W, Open the backpack (Tab), Pulse (Q), Click on it, Right-click the mirror, Plant a seed (right click) | на телефоне их меняет `HUD.touch_words` по переводу пары (`TOUCH_NOTE_WORDS`): в переводе подсказки левая часть пары стоит слово в слово — иначе телефон покажет клавишу |
 | ящик запроса, ящик заказа, кошелёк, казна | request box, order box, purse, bank | ряды окна: «что носить» — “what to bring”, «что держать» — “what to keep” |
-| покупатель, терпение, сердечко, звёзды хозяйства | shopper, patience, heart, farm stars | прилавок днём |
+| покупатель, терпение, сердечко, звёзды хозяйства | shopper, patience, heart, farm stars | прилавок днём; «серия» — «streak»: «Серия 6: рыбок вдвое больше» — «Streak 6: twice as many fish», «в полтора раза» — «1.5 times as many»; «просят: Уголь × 5» — «they want: Coal × 5», «отдать» — «give»; «Завтра спросят: …» — «Tomorrow they'll want: …»; «Звёзд 2 из 5, до следующей — 7 сердечек» — «Stars 2 of 5, next one in 7 hearts»; прилавок ничей — «nobody's stall»; вывеска проката — RENTAL |
 | носик, пунктир | nozzle, dots | у горелки, смесителя и раздатчика: «пунктир покажет путь луча» — «dots show the beam» |
 | купол-щит, рой | dome shield, swarm | что делает маяк голубым и пурпурным лучом |
 | разряд, перенос, основание | digit, carry, base | счётчик |
@@ -165,3 +165,9 @@
 Кексик — Cupcake, Пончик — Donut, Дымок — Smoky, Лапка — Paws, Черныш — Blackie, Барсик — Barsik,
 Орешек — Peanut, Сверчок — Cricket, Топтыжка — Stompy, Ниндзюк — Ninjy. Те, что совпали с кличками
 лора и окрасами, переводятся так же (каталог общий); разные клички — разные слова.
+
+## Клички покупателей
+
+Сметанка — Creamy, Пушок — Fluffy, Ириска — Toffee, Барон — Baron, Муся — Musya, Клубочек — Yarn,
+Зефирка — Marshmallow, Васька — Vaska, Булочка — Muffin, Тучка — Cloudy, Лучик — Sunny, Фантик — Candy,
+Мармеладка — Jelly, Гвоздик — Rivet, Соня — Sonya, Пряник — Cookie.
