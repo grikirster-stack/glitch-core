@@ -12,9 +12,13 @@ extends ScenarioBase
 ##    положил и сразу закрыл окно — числится тоже; что в сундук привезла постройка, пока окно
 ##    героя открыто, за ним не числится;
 ##  * рюкзак полон — своё ждёт в сундуке;
+##  * сундук — для запаса соседа: что герой положил, а соседу не пригодится (цветы), сосед через
+##    двадцать секунд выставляет у таблички — вещь ждёт героя там, ему об этом сказано; нужное
+##    соседу (стекло) остаётся в сундуке и числится за героем;
 ##  * что сосед пустил в дело — уже не твоё: положил три резины, две ушли на батут — вернётся одна;
 ##  * блок героя на постройке соседа: сосед снял его и унёс в сундук — блок числится за героем,
-##    герою сказано; сосед его бережёт: камень на починку копает сам, а этот не трогает;
+##    герою сказано; сосед его бережёт: камень на починку копает сам, а этот не трогает; блок,
+##    которым сосед не строит (доски), он кладёт у таблички — тот ждёт героя там;
 ##  * постройка игрока из сундука соседа не берёт (огонёк) — хозяину сказано один раз; машине
 ##    своей же постройки сундук отдаёт; рабочее место игрока рядом с ним не работает — добыча
 ##    в него не ляжет; кабинка канатки и склад котолёта его не видят; тени его не ломают;
@@ -53,6 +57,7 @@ func run() -> void:
 	await _window()
 	await _mine_back()
 	await _bag_full()
+	await _junk()
 	await _used()
 	await _block_back()
 	await _takers()
@@ -199,6 +204,48 @@ func _bag_full() -> void:
 	_strip(IDs.I.FLOWER)
 
 
+# ------------------------------------------------------------------ НЕНУЖНОЕ — К ТАБЛИЧКЕ
+
+func _junk() -> void:
+	var panel: InventoryPanel = UI.panel
+	ok("соседу пригодится стекло (из него беседка), а цветы и доски — нет", _post.wanted().has(IDs.I.GLASS)
+			and not _post.wanted().has(IDs.I.FLOWER) and not _post.wanted().has(IDs.I.PLANKS), str(_post.wanted().keys()))
+	_strip(IDs.I.FLOWER)
+	_strip(IDs.I.GLASS)
+	player.inv.add(IDs.I.FLOWER, 5)
+	player.inv.add(IDs.I.GLASS, 3)
+	var glass0: int = chest_count(_box, IDs.I.GLASS)
+	await _open()
+	panel.quick_move_inv(slot_of(IDs.I.FLOWER))
+	panel.quick_move_inv(slot_of(IDs.I.GLASS))
+	panel.close()
+	ok("цветы и стекло героя лежат в сундуке соседа и числятся за ним",
+			_post.mine_of(player) == {IDs.I.FLOWER: 5, IDs.I.GLASS: 3}, str(_post.mine_of(player)))
+	# Герой уходит к лагерю: вещь у таблички не должна сама прыгнуть ему в рюкзак.
+	player.global_position = World.spawn_point
+	player.vel = Vector2.ZERO
+	UI.hud.clear_notes()
+	var out: bool = await wait_until(func() -> bool: return chest_count(_box, IDs.I.FLOWER) == 0, KeeperPost.JUNK_WAIT + 6.0)
+	await wait(0.3)
+	var lying: ItemEntity = _on_ground(IDs.I.FLOWER)
+	ok("цветы соседу не пригодятся: через двадцать секунд он выставил их у таблички, герою сказано где", out
+			and lying != null and lying.count == 5 and lying.global_position.distance_to(_post.global_position) < 48.0
+			and note_has("Соседу это не пригодится — лежит у его таблички: %s ×5." % DB.item_name(IDs.I.FLOWER)),
+			"на земле %s | %s" % [str(lying.count) if lying != null else "нет", _notes()])
+	ok("цветы ждут героя: по сроку уборки не рассыплются; стекло осталось в сундуке и числится за героем",
+			lying != null and not lying.despawn and chest_count(_box, IDs.I.GLASS) == glass0 + 3
+			and _post.mine_of(player) == {IDs.I.GLASS: 3}, str(_post.mine_of(player)))
+	stand_beside(_box.cell)
+	var picked: bool = await wait_until(func() -> bool: return player.inv.count_of(IDs.I.FLOWER) == 5, 6.0)
+	ok("герой вернулся к табличке — цветы снова в рюкзаке", picked and _on_ground(IDs.I.FLOWER) == null)
+	await _open()
+	var back: int = panel.take_all()
+	panel.close()
+	ok("а стекло вернула кнопка «Забрать своё»", back == 3 and chest_count(_box, IDs.I.GLASS) == glass0)
+	_strip(IDs.I.FLOWER)
+	_strip(IDs.I.GLASS)
+
+
 # ------------------------------------------------------------------ ПУСТИЛ В ДЕЛО — УЖЕ НЕ ТВОЁ
 
 func _used() -> void:
@@ -281,6 +328,31 @@ func _block_back() -> void:
 	ok("«Забрать своё» вернуло герою его камень", back == 1 and player.inv.count_of(IDs.I.STONE) == 1
 			and chest_count(_box, IDs.I.STONE) == 0 and _post.mine_of(player).is_empty(), "вернулось %d" % back)
 	_strip(IDs.I.STONE)
+	# Досками сосед не строит: такой блок героя он кладёт не в сундук, а у таблички.
+	_strip(IDs.I.PLANKS)
+	slot = empty_slot()
+	player.inv.slots[slot] = ItemStack.new(IDs.I.PLANKS, 1)
+	player.inv.selected = slot
+	stand_at_cell(hut.position + Vector2i(2, 4))
+	await wait(0.3)
+	UI.hud.clear_notes()
+	aim(World.cell_to_world(c))
+	await wait(0.1)
+	press_mouse(MOUSE_BUTTON_RIGHT)
+	await wait(0.15)
+	release_mouse(MOUSE_BUTTON_RIGHT)
+	var planked: bool = World.get_tile_v(c) == IDs.T.PLANKS
+	gone = await wait_until(func() -> bool: return World.get_tile_v(c) == IDs.T.AIR, WAIT)
+	home = await wait_until(_calm, WAIT)
+	await wait(0.3)
+	var plank: ItemEntity = _on_ground(IDs.I.PLANKS)
+	ok("доску героя с беседки сосед положил у таблички: в сундуке её нет, она ждёт героя, герою сказано", planked and gone
+			and home and plank != null and plank.count == 1 and not plank.despawn and chest_count(_box, IDs.I.PLANKS) == 0
+			and _post.mine_of(player).is_empty()
+			and note_has("Твои блоки с постройки соседа лежат у его таблички: %s ×1." % DB.item_name(IDs.I.PLANKS)), _notes())
+	stand_beside(_box.cell)
+	await wait_until(func() -> bool: return player.inv.count_of(IDs.I.PLANKS) == 1, 6.0)
+	_strip(IDs.I.PLANKS)
 
 
 # ------------------------------------------------------------------ ЗАМОК НЕ ОБОЙТИ
@@ -322,17 +394,18 @@ func _takers() -> void:
 
 func _saving() -> void:
 	var panel: InventoryPanel = UI.panel
-	# За героем: пять цветов (положил сам) и доска (её сосед снял со своей постройки).
+	# За героем: пять цветов (положил сам) и камень (его сосед снял со своей постройки).
 	_strip(IDs.I.FLOWER)
 	player.inv.add(IDs.I.FLOWER, 5)
 	await _open()
 	panel.quick_move_inv(slot_of(IDs.I.FLOWER))
 	panel.close()
-	_box.receive_item(IDs.I.PLANKS, 1)
-	KeeperPost._owe(_post._back, WormPets.uid_of(player), IDs.I.PLANKS, 1)
+	_take_n(_box, IDs.I.STONE, chest_count(_box, IDs.I.STONE))
+	_box.receive_item(IDs.I.STONE, 1)
+	KeeperPost._owe(_post._back, WormPets.uid_of(player), IDs.I.STONE, 1)
 	_post._owes_fit()
 	var mine0: Dictionary = _post.mine_of(player)
-	ok("за героем в сундуке соседа — цветы и доска", mine0 == {IDs.I.FLOWER: 5, IDs.I.PLANKS: 1}, str(mine0))
+	ok("за героем в сундуке соседа — цветы и камень", mine0 == {IDs.I.FLOWER: 5, IDs.I.STONE: 1}, str(mine0))
 	var rec: Dictionary = _post.save_state()
 	var joined: int = 0
 	for row in Save.gather_join()["machines"]:
@@ -347,7 +420,7 @@ func _saving() -> void:
 	await wait(0.3)
 	_post = World.keeper_post()
 	_box = _post.chest() if _post != null else null
-	ok("после загрузки счёт цел: за героем те же цветы и доска", _post != null and _box != null
+	ok("после загрузки счёт цел: за героем те же цветы и камень", _post != null and _box != null
 			and _post.mine_of(player) == mine0, str(_post.mine_of(player)) if _post != null else "поста нет")
 	Save.remove(SLOT)
 	if _post == null or _box == null:
@@ -438,6 +511,15 @@ func _take_n(box: Chest, id: int, n: int) -> void:
 			break
 		if not s.is_empty() and s.id == id:
 			left -= s.take(mini(left, s.count))
+
+
+## Кучка предмета id, которая лежит на земле (null — такой нет).
+func _on_ground(id: int) -> ItemEntity:
+	for host in [get_tree().current_scene, World]:
+		for c in host.get_children():
+			if c is ItemEntity and c.item_id == id and not c.is_queued_for_deletion():
+				return c
+	return null
 
 
 func _count_notes(part: String) -> int:
