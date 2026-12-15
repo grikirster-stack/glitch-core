@@ -290,8 +290,10 @@ func _neighbors() -> void:
 	_neighbor()
 	ok("сосед снова на связи — рейс есть", v.link_block(v.target_biome()) == "")
 	var wire: Dictionary = NetCodec.decode_rocket(NetCodec.encode_rocket(v.state_dict()))
-	ok("в кадре ROCKET клиенту — соседи и отметка порта", wire.get("ln") == [[NEAR, "Космосклон", Biomes.SNOW, ""]]
-			and bool(wire.get("pt", false)) and not bool(wire.get("lk", true)), str(wire.get("ln")))
+	var ln: Array = wire.get("ln", [])
+	ok("в кадре ROCKET клиенту — соседи и отметка порта", ln.size() == 1 and (ln[0] as Array).slice(0, 4) == [NEAR, "Космосклон", Biomes.SNOW, ""]
+			and Voyage.links_from_wire(ln)[0]["orders"] == [] and bool(wire.get("pt", false)) and not bool(wire.get("lk", true)),
+			str(wire.get("ln")))
 	# Меню «Наши миры» узнаёт соседей из ответа сервера на пробу: только миры с внешним адресом.
 	var shown: Array = Links.public_list()
 	_neighbor(-600.0, {"addrs": ["100.67.76.38:24652", ":24652"]})
