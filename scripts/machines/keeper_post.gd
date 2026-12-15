@@ -14,9 +14,10 @@ extends MachineBase
 ##     дороге (WorkerPath, как работник) и чинит по блоку за 1 / pace секунд всё, до чего
 ##     достаёт с места (REACH клеток): ставит недостающее, чужое снимает и уносит;
 ##   * вернулся — складывает находки и лишнее в сундук и идёт дальше;
-##   * блоков нет — добывает сам, как игрок: камень и глину копает в своей шахте под постом,
-##     за брёвнами рубит дерево (оно вырастет снова). Из воздуха блоки не берутся: чего так
-##     не добыть (резина, стекло), он ждёт — игрок может положить блоки в его сундук;
+##   * блоков нет — добывает сам, как игрок: камень и глину копает в своей шахте под постом
+##     (порода в ней кончилась — открывает новую рядом), за брёвнами рубит дерево (оно
+##     вырастет снова). Из воздуха блоки не берутся: чего так не добыть (резина, стекло), он
+##     ждёт — игрок может положить блоки в его сундук;
 ##   * здоровается с героем, которого увидел, и говорит, что делает, — фразами устава:
 ##     облачком над собой, а изредка и строкой чата, как игрок (CHAT_GAP и соседние числа
 ##     не дают ему частить);
@@ -69,7 +70,7 @@ const SEE_DIST: float = 240.0
 const CHAT_GAP: float = 45.0
 const CHAT_HELLO_AGAIN: float = 600.0
 const CHAT_CASE_GAP: Dictionary = {"fix": 240.0, "tidy": 360.0, "wait": 300.0, "patch": 600.0, "new": 60.0, "fuel": 600.0,
-		"idea": 60.0, "dig": 300.0}
+		"idea": 60.0, "dig": 300.0, "mine": 60.0}
 ## Голова (KeeperHead): рисунок, который не подошёл, он просит заново не больше стольких раз
 ## подряд — потом отдыхает и просит уже новый.
 const HEAD_RETRIES: int = 2
@@ -112,6 +113,9 @@ const SKIP_TRIES: int = 3
 ## клеток; строка «твоё: …» называет столько видов вещей, остальное — «и ещё N».
 const PLACED_MAX: int = 512
 const MINE_SHOWN: int = 3
+## Что игрок положил в сундук, а соседу не пригодится, он через столько секунд выставляет у
+## таблички: сундук — для его запаса, а не чужой склад. До этого «Забрать своё» вернёт всё разом.
+const JUNK_WAIT: float = 20.0
 const C_MINE: Color = Color(0.8, 0.92, 1.0)
 const C_POST: Color = Color("#8E623E")
 const C_POST_D: Color = Color("#5E3F27")
@@ -143,6 +147,9 @@ var fed: int = 0
 var job: int = Job.FIX
 var dug: int = 0
 var chopped: int = 0
+## До какой по счёту шахты он дошёл: первая — под постом; порода в ней кончилась — открывает
+## следующую рядом (KeeperRules.mine_rect, не больше KeeperRules.MINES_MAX).
+var mines: int = 1
 ## Какой по счёту запас файла мира (keeper.kit) уже лежал в его сундуке.
 var kit_n: int = 0
 ## Снимки областей устава: какими хранитель их застал (по порядку keeper.areas).
@@ -228,6 +235,8 @@ var _want_item: int = IDs.I.NONE
 var _want_n: int = 0
 var _got_n: int = 0
 var _tree_i: int = -1
+## Хост: в какой из своих шахт он копает в этой ходке.
+var _trip_mine: int = 0
 ## Хост: сколько секунд свою постройку нечем достроить.
 var _head_stall: float = 0.0
 ## Хост, помощь игроков: что ему пригодится (предмет → true), сколько нужных блоков игрок
@@ -246,6 +255,9 @@ var _lent: Dictionary = {}
 ## домой в этой ходке (uid → {предмет → штук}).
 var _placed: Dictionary = {}
 var _finds_of: Dictionary = {}
+## Хост: через сколько секунд он выставит у таблички положенное игроками, что ему не
+## пригодится (JUNK_WAIT с последнего такого вклада; −1 — выставлять нечего).
+var _junk_t: float = -1.0
 var _say_lines: PackedStringArray = PackedStringArray()
 ## Дорога ходки (WorkerPath) в px от середины поста и для какой цели она считана.
 var _path: PackedVector2Array = PackedVector2Array()
@@ -314,8 +326,12 @@ func _process(delta: float) -> void:
 	if not head_wait and not head_busy():
 		head_rest += delta
 	_tick_reply(delta)
+	if _junk_t > 0.0:
+		_junk_t = maxf(0.0, _junk_t - delta)
 	match state:
 		St.HOME, St.WAIT:
+			if _junk_t == 0.0:
+				_junk_out()
 			_greet()
 			_tick_patch(delta)
 			_scan_t -= delta
@@ -521,7 +537,13 @@ func _gather() -> bool:
 	for item in _short:
 		var spot: Vector2i = KeeperRules.mine_cell(cell, int(item), blueprint())
 		if spot.x >= 0:
-			_gather_start(Job.DIG, int(item), spot - cell)
+			# В прежних шахтах такой породы больше нет — он открывает следующую, рядом.
+			_trip_mine = maxi(0, KeeperRules.mine_of(cell, spot))
+			var opened: bool = _trip_mine >= mines
+			if opened:
+				mines = _trip_mine + 1
+				Chronicle.note("mine", "", "", mines)
+			_gather_start(Job.DIG, int(item), spot - cell, "mine" if opened else "dig")
 			return true
 		var tree: int = KeeperRules.tree_for(cell, int(item))
 		if tree >= 0:
@@ -532,7 +554,7 @@ func _gather() -> bool:
 	return false
 
 
-func _gather_start(kind: int, item: int, to: Vector2i) -> void:
+func _gather_start(kind: int, item: int, to: Vector2i, case: String = "dig") -> void:
 	job = kind
 	_want_item = item
 	_want_n = clampi(int(_short.get(item, 1)), 1, clampi(int(rules().get("carry", 8)), 1, 24))
@@ -540,7 +562,7 @@ func _gather_start(kind: int, item: int, to: Vector2i) -> void:
 	carry_tile = IDs.T.AIR
 	_head_stall = 0.0
 	_set_out(to)
-	_say("dig")
+	_say(case)
 
 
 ## Один шаг добычи на месте: выкопать блок в шахте или срубить дерево. Добытое идёт в сумку и
@@ -562,7 +584,8 @@ func _gather_one() -> bool:
 	if _got_n >= _want_n:
 		return false
 	var c: Vector2i = KeeperRules.mine_cell(cell, _want_item, blueprint())
-	if c.x < 0:
+	# Порода в этой шахте кончилась посреди ходки — домой: в соседнюю он пойдёт отдельно.
+	if c.x < 0 or KeeperRules.mine_of(cell, c) != _trip_mine:
 		return false
 	var t: int = World.get_tile_v(c)
 	World.set_tile(c.x, c.y, IDs.T.AIR)
@@ -1025,22 +1048,39 @@ func _head_load(v) -> void:
 		head_wait = head_site >= 0 and head_site < sites_n and head_rect.size.x > 0
 
 
-## Вернулся: находки и лишнее — в сундук (не влезло — на землю у поста), сразу новая сверка.
+## Вернулся: лишнее и находки, которые ему пригодятся, — в сундук (не влезло — на землю у
+## поста); что не пригодится — у таблички: сундук для его запаса. Сразу новая сверка.
 func _come_home() -> void:
 	var box: Chest = chest()
-	for src in [_finds, _bag]:
-		for item in (src as Dictionary):
-			if int(src[item]) > 0:
-				_stow(box, int(item), int(src[item]))
-	# Блоки игроков, снятые с его построек: в сундуке они числятся за теми, кто их ставил.
+	var need: Dictionary = wanted()
+	for item in _bag:
+		if int(_bag[item]) > 0:
+			_stow(box, int(item), int(_bag[item]))
+	# Находки: добытое и чужие блоки, о которых неизвестно, чьи они. Что с дерева упало сверх
+	# брёвен (семечки, плоды) и блоки, которыми он не строит, — к табличке: бери кто хочет.
+	for item in _finds:
+		if int(_finds[item]) <= 0:
+			continue
+		if need.has(item):
+			_stow(box, int(item), int(_finds[item]))
+		else:
+			_lay_out(int(item), int(_finds[item]))
+	# Блоки игроков, снятые с его построек: нужные ему лежат в сундуке и числятся за теми, кто
+	# их ставил; остальные ждут хозяев у таблички.
 	for who in _finds_of:
 		var kept: Dictionary = {}
+		var laid: Dictionary = {}
 		for item in (_finds_of[who] as Dictionary):
-			var got: int = _stow(box, int(item), int(_finds_of[who][item]))
+			var n: int = int(_finds_of[who][item])
+			if not need.has(item):
+				_lay_out(int(item), n, int(who))
+				laid[int(item)] = n
+				continue
+			var got: int = _stow(box, int(item), n)
 			if got > 0:
 				_owe(_back, int(who), int(item), got)
 				kept[int(item)] = got
-		_tell_back(int(who), kept)
+		_tell_back(int(who), kept, laid)
 	_owes_fit()
 	_finds.clear()
 	_finds_of.clear()
@@ -1307,6 +1347,8 @@ func note_put(hero, before: Dictionary) -> void:
 			_owe(_lent, uid, int(item), d)
 			if need.has(item):
 				help += d
+			else:
+				_junk_t = JUNK_WAIT   # не пригодится: полежит и будет выставлено у таблички
 	_note_help(_nick_of(hero), help)
 
 
@@ -1429,15 +1471,71 @@ func chest_note(hero) -> String:
 	return Tr.s("В сундуке соседа лежит твоё: %s. Вернёт кнопка «Забрать своё».") % list_text(mine)
 
 
-## Блоки героя uid, снятые с построек соседа, легли в сундук: сказать ему, если он в мире.
-func _tell_back(uid: int, kept: Dictionary) -> void:
-	if kept.is_empty():
+## Блоки героя uid сняты с построек соседа: kept легли в его сундук, laid — у таблички.
+## Сказать герою, если он в мире.
+func _tell_back(uid: int, kept: Dictionary, laid: Dictionary = {}) -> void:
+	var hero: Node = _hero_by(uid)
+	if hero == null:
 		return
+	if not kept.is_empty():
+		hero.tell(Tr.s("Твои блоки с постройки соседа — в его сундуке: %s. Вернёт кнопка «Забрать своё».")
+				% list_text(kept), C_MINE)
+	if not laid.is_empty():
+		hero.tell(Tr.s("Твои блоки с постройки соседа лежат у его таблички: %s.") % list_text(laid), C_MINE)
+
+
+## Живой герой с таким uid, который может услышать строку (null — его нет в мире).
+static func _hero_by(uid: int) -> Node:
 	for h in Game.players:
 		if _alive(h) and WormPets.uid_of(h) == uid and h.has_method("tell"):
-			h.tell(Tr.s("Твои блоки с постройки соседа — в его сундуке: %s. Вернёт кнопка «Забрать своё».")
-					% list_text(kept), C_MINE)
-			return
+			return h
+	return null
+
+
+## Выставить у таблички n предметов item: ему они не пригодятся. uid >= 0 — вещь героя: она
+## его ждёт и по сроку уборки не рассыпается (на выделенном сервере взять её может только он).
+## Ничья вещь лежит, как любая находка: не подобрали — рассыплется.
+func _lay_out(item: int, n: int, uid: int = -1) -> void:
+	if n <= 0:
+		return
+	var e: ItemEntity = ItemEntity.drop(item, n, global_position + Vector2(0.0, -4.0))
+	if uid >= 0:
+		e.keep()
+		e.wait_for(uid)
+
+
+## Что игроки положили в сундук, а ему не пригодится, — к табличке (срок JUNK_WAIT вышел, он
+## дома). Хозяину сказано, где это лежит. Сундук остаётся для его запаса: чужим складом и
+## сейфом он не становится, и забить его ненужным нельзя.
+func _junk_out() -> void:
+	_junk_t = -1.0
+	var box: Chest = chest()
+	if box == null or _lent.is_empty():
+		return
+	_owes_fit()
+	var need: Dictionary = wanted()
+	var changed: bool = false
+	for who in _lent.keys():
+		var laid: Dictionary = {}
+		for item in (_lent[who] as Dictionary).keys():
+			if need.has(item):
+				continue
+			var n: int = mini(int(_lent[who][item]), int(stock_of(box).get(item, 0)))
+			if n <= 0:
+				continue
+			_take_from(box, int(item), n)
+			_lay_out(int(item), n, int(who))
+			laid[int(item)] = n
+		for item in laid:
+			_owe(_lent, int(who), int(item), -int(laid[item]))
+		if laid.is_empty():
+			continue
+		changed = true
+		var hero: Node = _hero_by(int(who))
+		if hero != null:
+			hero.tell(Tr.s("Соседу это не пригодится — лежит у его таблички: %s.") % list_text(laid), C_MINE)
+	if changed:
+		InvOps.chest_changed(box)
 
 
 ## Постройка игрока (раздатчик, тележка, заводной котик, прилавок) хотела взять из его
@@ -1445,12 +1543,7 @@ func _tell_back(uid: int, kept: Dictionary) -> void:
 func tell_no_take(taker) -> void:
 	if taker == null or not is_instance_valid(taker):
 		return
-	var uid: int = NetLapse.keeper_of(taker)
-	var hero: Node = null
-	for h in Game.players:
-		if _alive(h) and WormPets.uid_of(h) == uid:
-			hero = h
-			break
+	var hero: Node = _hero_by(NetLapse.keeper_of(taker))
 	if not NetLapse._tell_once("neighbour:%d" % taker.get_instance_id(), hero):   # i18n: нет — ключ памяти
 		return
 	var item: int = MachineBase.machine_item_id(String(taker.get("kind")))
@@ -1852,6 +1945,8 @@ func save_state() -> Dictionary:
 		d["fed"] = fed
 	if dug != 0 or chopped != 0:
 		d["got"] = [dug, chopped]
+	if mines > 1:
+		d["mines"] = mines
 	if kit_n != 0:
 		d["kit"] = kit_n
 	if patch_no != 0 or patch_done != 0:
@@ -1926,6 +2021,7 @@ func load_state(d: Dictionary) -> void:
 	var got = d.get("got", [])
 	dug = maxi(0, int(got[0])) if got is Array and got.size() == 2 else 0
 	chopped = maxi(0, int(got[1])) if got is Array and got.size() == 2 else 0
+	mines = clampi(int(d.get("mines", 1)), 1, KeeperRules.MINES_MAX)
 	kit_n = maxi(0, int(d.get("kit", 0)))
 	job = Job.FIX
 	var patch = d.get("patch", [])
@@ -1954,6 +2050,8 @@ func load_state(d: Dictionary) -> void:
 	_lent = _owes_load(owes.get("lent", {})) if owes is Dictionary else {}
 	_placed.clear()
 	_finds_of.clear()
+	# Срок «выставить ненужное» в файл не идёт: после загрузки он начинается заново.
+	_junk_t = JUNK_WAIT if not _lent.is_empty() else -1.0
 	state = St.HOME
 	trip_cells = Vector2i.ZERO
 	progress = 0.0

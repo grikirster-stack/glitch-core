@@ -28,15 +28,21 @@ const DEFAULT_PHRASES: Dictionary = {
 	"fuel": ["Подкину уголька в огоньки: ночью без угля они гаснут.", "Огоньку нужен уголь — несу."],
 	"idea": ["Придумал кое-что новое. Сейчас соберу!", "{nick}, смотри, что я придумал! Строю."],
 	"dig": ["Блоки кончились. Схожу добуду сам.", "Нужны блоки — пойду копать."],
+	"mine": ["В старой шахте такой породы больше нет. Копаю новую рядом.",   # i18n: таблица
+			"В шахте пусто — открываю соседнюю."],   # i18n: таблица
 }
 ## Тайлы «земли»: друг друга заменяют без починки.
 const SOIL: Array = [IDs.T.GRASS, IDs.T.DIRT, IDs.T.MOSS]
 
-## Шахта соседа — откуда он сам берёт камень, глину, уголь и руду: порода под его постом. Столько колонок (пост — посередине), под потолком в MINE_ROOF клеток (пол под
-## постом остаётся целым), на столько рядов вглубь. Порода кончилась — добывать нечего.
+## Шахта соседа — откуда он сам берёт камень, глину, уголь и руду: порода под его постом.
+## Столько колонок (пост — посередине), под потолком в MINE_ROOF клеток (пол под постом
+## остаётся целым), на столько рядов вглубь. Порода в ней настоящая и кончается — тогда он
+## открывает новую шахту рядом: такую же, вплотную к прежним, по очереди справа и слева от
+## первой (mine_side). Шахт не больше MINES_MAX: кончились все — блоки приносят игроки.
 const MINE_W: int = 7
 const MINE_ROOF: int = 1
 const MINE_DEPTH: int = 40
+const MINES_MAX: int = 5
 ## За деревом он ходит не дальше стольких клеток от поста.
 const TREE_REACH: int = 60
 
@@ -55,7 +61,8 @@ static func phrases(keeper: Dictionary, case: String) -> Array:
 ## строит, на месте «{thing}». Обращаться не к кому — «{nick}» уходит вместе с запятой рядом:
 ## «Привет, {nick}! Заходи» → «Привет! Заходи». Названия нет — «новую штуку».
 static func fill(text: String, nick: String, thing: String = "") -> String:
-	var out: String = text
+	# Фразы по умолчанию, помеченные для перевода, идут на языке игрока; фразы файла мира — как есть.
+	var out: String = Tr.s(text)
 	var what: String = WorldPack.KEEPER_THING
 	if out.contains(what):
 		if thing != "":
@@ -134,22 +141,57 @@ static func cost_item(tile: int) -> int:
 
 # ------------------------------------------------------------------ ДОБЫЧА: ШАХТА И ДЕРЕВЬЯ
 
-## Клетки шахты соседа с постом в клетке post (пустой прямоугольник — копать негде).
-static func mine_rect(post: Vector2i) -> Rect2i:
+## На сколько шахт шахта номер k сдвинута от первой: 0, +1, −1, +2, −2 — новые шахты встают
+## вплотную к прежним, по очереди справа и слева.
+static func mine_side(k: int) -> int:
+	return (k + 1) / 2 * (1 if k % 2 == 1 else -1)
+
+
+## Клетки шахты номер k соседа с постом в клетке post: 0 — под постом, дальше — рядом (пустой
+## прямоугольник — копать негде или такой шахты нет).
+static func mine_rect(post: Vector2i, k: int = 0) -> Rect2i:
 	var top: int = post.y + 1 + MINE_ROOF
 	var rows: int = mini(MINE_DEPTH, World.H - 4 - top)
-	if rows <= 0:
+	if rows <= 0 or k < 0 or k >= MINES_MAX:
 		return Rect2i()
-	return Rect2i(post.x - MINE_W / 2, top, MINE_W, rows).intersection(Rect2i(3, 0, World.W - 6, World.H))
+	return Rect2i(post.x - MINE_W / 2 + mine_side(k) * MINE_W, top, MINE_W, rows) \
+			.intersection(Rect2i(3, 0, World.W - 6, World.H))
+
+
+## В какой из его шахт лежит клетка c (−1 — ни в какой).
+static func mine_of(post: Vector2i, c: Vector2i) -> int:
+	for k in MINES_MAX:
+		if mine_rect(post, k).has_point(c):
+			return k
+	return -1
+
+
+## С какого ряда он копает колонку x шахты номер k (rect.end.y — колонка закрыта). Над этим
+## рядом — потолок: первый твёрдый блок колонки, если идти вниз от ряда над шахтой. Потолок он
+## не трогает никогда, поэтому ямы с поверхности не будет и там, где земля ниже поста, а пол под
+## постом цел. Колонки новых шахт под лагерем и деревней закрыты: там копают не его лапы.
+static func mine_top(post: Vector2i, k: int, x: int) -> int:
+	var rect: Rect2i = mine_rect(post, k)
+	if x < rect.position.x or x >= rect.end.x:
+		return rect.end.y
+	if k > 0:
+		for z in World._pack_keepout():
+			if x >= int(z.x) and x < int(z.y):
+				return rect.end.y
+	for y in range(rect.position.y - 1, rect.end.y):
+		if DB.tile_solid(World.get_tile(x, y)):
+			return y + 1
+	return rect.end.y
 
 
 ## Можно ли ему выкопать клетку c: порода или руда, с которой что-то падает; не его эталон
-## (bp), не чья-то постройка (блоки, которых в природе нет, и машины) и не у воды или лавы.
+## (bp), не чья-то постройка (блоки, которых в природе нет, и машины), не пол под чьей-то
+## машиной и не у воды или лавы. Где клетка лежит, тут не проверяется (mine_top).
 static func minable(c: Vector2i, bp: Dictionary) -> bool:
 	var t: int = World.get_tile_v(c)
 	if not DB.tile_solid(t) or DB.tile_drop(t) == IDs.I.NONE:
 		return false
-	if bp.has(c) or World.machines.has(c) or KeeperHead.MADE.has(t):
+	if bp.has(c) or World.machines.has(c) or KeeperHead.MADE.has(t) or World.machines.has(c + Vector2i.UP):
 		return false
 	for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 		if DB.is_liquid(World.get_tile_v(c + d)):
@@ -157,28 +199,77 @@ static func minable(c: Vector2i, bp: Dictionary) -> bool:
 	return true
 
 
-## Ближняя к потолку клетка шахты, из которой выйдет предмет item ((−1, −1) — такой нет).
-static func mine_cell(post: Vector2i, item: int, bp: Dictionary) -> Vector2i:
-	var rect: Rect2i = mine_rect(post)
-	for y in range(rect.position.y, rect.end.y):
+## Тайлы, из которых в шахте выходит предмет item (тайл → true): твёрдая порода и руда. Блоков,
+## которых в природе нет, тут нет — резину и стекло в шахте искать незачем.
+static func _yields(item: int) -> Dictionary:
+	var out: Dictionary = {}
+	if item == IDs.I.NONE:
+		return out
+	for t in range(1, IDs.TILE_COUNT):
+		if DB.tile_drop(t) == item and DB.tile_solid(t) and not KeeperHead.MADE.has(t):
+			out[t] = true
+	return out
+
+
+## Клетки шахты номер k, из которых выйдет предмет item, — ряд за рядом от потолка, не больше
+## limit штук. Сначала сверяется сам тайл (байт мира), и только у подходящих — остальные правила.
+static func _mine_cells(post: Vector2i, k: int, yields: Dictionary, bp: Dictionary, limit: int) -> Array:
+	var out: Array = []
+	var rect: Rect2i = mine_rect(post, k)
+	if rect.size.x <= 0 or yields.is_empty():
+		return out
+	var tops: PackedInt32Array = PackedInt32Array()
+	var first: int = rect.end.y
+	for x in range(rect.position.x, rect.end.x):
+		tops.append(mine_top(post, k, x))
+		first = mini(first, tops[tops.size() - 1])
+	for y in range(first, rect.end.y):
+		var row: int = y * World.W
+		for i in rect.size.x:
+			if y < tops[i] or not yields.has(World.tiles[row + rect.position.x + i]):
+				continue
+			var c: Vector2i = Vector2i(rect.position.x + i, y)
+			if minable(c, bp):
+				out.append(c)
+				if out.size() >= limit:
+					return out
+	return out
+
+
+## Что лежит в его шахтах: предмет → сколько клеток он может из них выкопать — с потолками и
+## запретами, как копал бы сам (сводка мира, PackReport).
+static func mine_stock(post: Vector2i, bp: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for k in MINES_MAX:
+		var rect: Rect2i = mine_rect(post, k)
 		for x in range(rect.position.x, rect.end.x):
-			var c: Vector2i = Vector2i(x, y)
-			if DB.tile_drop(World.get_tile_v(c)) == item and minable(c, bp):
-				return c
+			for y in range(mine_top(post, k, x), rect.end.y):
+				var c: Vector2i = Vector2i(x, y)
+				if minable(c, bp):
+					var item: int = DB.tile_drop(World.get_tile_v(c))
+					out[item] = int(out.get(item, 0)) + 1
+	return out
+
+
+## Клетка, из которой выйдет предмет item: в первой по счёту шахте, где такая порода ещё есть,
+## — ближняя к потолку ((−1, −1) — нет ни в одной).
+static func mine_cell(post: Vector2i, item: int, bp: Dictionary) -> Vector2i:
+	var yields: Dictionary = _yields(item)
+	for k in MINES_MAX:
+		var found: Array = _mine_cells(post, k, yields, bp, 1)
+		if not found.is_empty():
+			return found[0]
 	return Vector2i(-1, -1)
 
 
-## Сколько предмета item ещё лежит в его шахте (не больше limit — дальше не считаем).
+## Сколько предмета item ещё лежит в его шахтах (не больше limit — дальше не считаем).
 static func mine_count(post: Vector2i, item: int, bp: Dictionary, limit: int = 999) -> int:
 	var n: int = 0
-	var rect: Rect2i = mine_rect(post)
-	for y in range(rect.position.y, rect.end.y):
-		for x in range(rect.position.x, rect.end.x):
-			var c: Vector2i = Vector2i(x, y)
-			if DB.tile_drop(World.get_tile_v(c)) == item and minable(c, bp):
-				n += 1
-				if n >= limit:
-					return n
+	var yields: Dictionary = _yields(item)
+	for k in MINES_MAX:
+		n += _mine_cells(post, k, yields, bp, limit - n).size()
+		if n >= limit:
+			return n
 	return n
 
 
