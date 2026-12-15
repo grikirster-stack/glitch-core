@@ -5673,8 +5673,8 @@ msgid "Бур впору червю 3-го уровня: это {trips_lv3} ре
 msgstr "The drill fits a level 3 worm: that is {trips_lv3} trips"
 
 #: scripts/core/item_notes.gd
-msgid "В воде мячик плавает. E рядом с ним — забрать в рюкзак"
-msgstr "The ball floats in water. Press E nearby to put it in your backpack"
+msgid "В воде мячик плавает, E рядом — забрать. Цвета у мячика — с твоей нашивки из ателье"
+msgstr "Floats in water; E next to it picks it up. Its colors come from your atelier patch"
 
 #: scripts/core/item_notes.gd
 msgid "В лапах у удочки: пойманная рыбка попадёт в ведро — выпусти её в свой пруд"

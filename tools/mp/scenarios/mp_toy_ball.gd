@@ -9,13 +9,27 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##    клиента ушёл; клиент видит марионетку, она останавливается там же, где мячик хоста;
 ##  * клиент набегает на мячик — пинок считает хост, марионетка у клиента сдвигается;
 ##  * хост бьёт по мячику — клиент видит, куда тот улетел;
-##  * клиент забирает мячик клавишей E: мячик в его рюкзаке, в мире его нет ни у кого.
+##  * клиент забирает мячик клавишей E: мячик в его рюкзаке, в мире его нет ни у кого;
+##  * мячик твоего цвета (#1047): у героя клиента нашивка — брошенный им мячик у хоста её
+##    цветов, и марионетка у клиента тех же цветов (байт цветов в строке Msg.MOBS).
 
 const WAIT: float = 8.0
 const BARS: Array[String] = ["placed", "thrown", "rest", "kicked", "back", "picked", "done"]
 ## Ровная дорожка под открытым небом: столько клеток влево и вправо от героя клиента.
 const LANE_LEFT: int = 6
 const LANE_RIGHT: int = 70
+
+
+## Нашивка героя клиента: голубого вышито больше, оранжевого меньше. ДНК у хоста — с нашивки
+## из списка игроков (NetPlayers.dna_of); в сценарии её ставим прокси прямо.
+static func _patch() -> PackedByteArray:
+	var cells: PackedByteArray = PackedByteArray()
+	cells.resize(Atelier.CELLS)
+	for k in 5:
+		cells[k] = 10
+	for k in 2:
+		cells[20 + k] = 5
+	return cells
 
 
 func _skip(bars: Array) -> void:
@@ -81,6 +95,7 @@ func run_host() -> void:
 	while p0.inv.count_of(IDs.I.BALL) > 0:
 		p0.inv.remove_id(IDs.I.BALL, 1)
 	p0.inv.add(IDs.I.BALL, 1)
+	p0.dna = Dna.from_patch(_patch())
 	await barrier("placed")
 
 	# --- 1. Клиент бросает.
@@ -93,6 +108,8 @@ func run_host() -> void:
 		await _skip(BARS.slice(2))
 		finish()
 		return
+	ok("хост: мячик клиента — цветов его нашивки: голубой с оранжевым боком", ball.paint == 10 | (5 << 4)
+			and ball.paint == ToyBall.paint_of(p0.dna), "цвета %d" % ball.paint)
 	ok("хост: мячик остановился на дорожке", await wait_until(func() -> bool: return ball.grounded and ball.vel.length() < 2.0, 10.0),
 			str(ball.global_position))
 	await wait(0.4)
@@ -160,6 +177,10 @@ func run_client(i: int) -> void:
 		finish()
 		return
 	ok("c%d: у клиента мячик — марионетка: считает его хост" % i, ball.net_puppet)
+	ok("c%d: марионетка мячика — цветов нашивки бросившего, как у хоста" % i, await wait_until(func() -> bool:
+		return is_instance_valid(ball) and ball.paint == 10 | (5 << 4), WAIT)
+			and (ball.colors()[0] as Color) == Atelier.PALETTE[10] and (ball.colors()[1] as Color) == Atelier.PALETTE[5],
+			"цвета %d" % (ball.paint if is_instance_valid(ball) else -1))
 	await barrier("rest")
 	var rest = share_get("rest")
 	ok("c%d: марионетка остановилась там же, где мячик хоста" % i, rest is Vector2 and await wait_until(func() -> bool:
