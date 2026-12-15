@@ -3760,8 +3760,9 @@ func _slopes_near(pos: Vector2, motion: Vector2, size: Vector2) -> bool:
 ## Уступы домов (ADR-026): ledge_from — с какой высоты герой пришёл, INF — уступов для этого
 ## хода нет (полёт, планирование); ledge_skip — где и с какой высоты он спрыгивает «вниз»;
 ## ledge_follow — стоял на скате: идёт по нему, не отрываясь. Встал на уступ — в ответе
-## "ledge": true, "slope" (уступ наклонный), "slope_k" (уклон под лапами) и "ledge_top"
-## (самая высокая точка уступа).
+## "ledge": true, "slope" (уступ наклонный), "slope_k" (уклон под лапами по модулю),
+## "slope_dy" (он же со знаком: больше нуля — скат опускается вправо), "slope_snow" (на
+## скате снег: санки едут, #1010) и "ledge_top" (самая высокая точка уступа).
 func move_hero(pos: Vector2, motion: Vector2, size: Vector2, grounded: bool = false,
 		ledge_from: float = INF, ledge_skip: Vector2 = LEDGE_NO_SKIP, ledge_follow: bool = false) -> Dictionary:
 	return ledge_land(pos, motion, size, _move_hero_tiles(pos, motion, size, grounded), grounded, ledge_from, ledge_skip,
@@ -3801,6 +3802,8 @@ func ledge_land(pos: Vector2, motion: Vector2, size: Vector2, res: Dictionary, g
 	res["ledge"] = true
 	res["slope"] = bool(hit["sloped"])
 	res["slope_k"] = float(hit["k"])
+	res["slope_dy"] = float(hit["dy"])
+	res["slope_snow"] = bool(hit["snowy"]) and bool(hit["sloped"])
 	res["ledge_top"] = float(hit["top"])
 	res["ledge_house"] = hit["house"]
 	return res
@@ -3847,11 +3850,13 @@ static func ledge_sloped(line: PackedVector2Array) -> bool:
 
 
 ## Что герой узнаёт об уступе, на который встал: высота под лапами, самая высокая точка,
-## наклонный ли он, уклон под лапами (k — по модулю, dy — со знаком: куда скат опускается) и
-## чей это дом.
-static func _ledge_hit(line: PackedVector2Array, y: float, x: float, house: VillageHouse) -> Dictionary:
+## наклонный ли он, уклон под лапами (k — по модулю, dy — со знаком: куда скат опускается),
+## чей это дом и лежит ли на уступе снег (snowy — VillageHouse.ledge_snowy: санки едут).
+static func _ledge_hit(line: PackedVector2Array, y: float, x: float, house: VillageHouse,
+		snowy: bool = false) -> Dictionary:
 	return {"y": y, "top": VillageHouse.line_top(line), "sloped": ledge_sloped(line),
-			"k": VillageHouse.line_slope(line, x), "dy": VillageHouse.line_dy(line, x), "house": house}
+			"k": VillageHouse.line_slope(line, x), "dy": VillageHouse.line_dy(line, x), "house": house,
+			"snowy": snowy}
 
 
 ## Верхний уступ, через который за этот ход прошли ступни героя: они опустились с feet_from
@@ -3866,6 +3871,7 @@ func ledge_between(feet_from: float, feet_to: float, x_from: float, x_to: float,
 	var best: float = INF
 	var best_line: PackedVector2Array = PackedVector2Array()
 	var best_house: VillageHouse = null
+	var best_i: int = -1
 	var reach: float = half - LEDGE_INSET
 	for h in village_houses:
 		if not is_instance_valid(h):
@@ -3874,8 +3880,9 @@ func ledge_between(feet_from: float, feet_to: float, x_from: float, x_to: float,
 		var span: Vector2 = house.ledge_span()
 		if x_to + reach < span.x or x_to - reach > span.y:
 			continue
-		for l in house.ledges():
-			var line: PackedVector2Array = l
+		var lines: Array = house.ledges()
+		for i in lines.size():
+			var line: PackedVector2Array = lines[i]
 			var y: float = ledge_y(line, x_to, half)
 			if y >= best or y > feet_to + 0.01:
 				continue   # не над уступом, уступ ниже найденного или до него ещё не долетел
@@ -3887,9 +3894,10 @@ func ledge_between(feet_from: float, feet_to: float, x_from: float, x_to: float,
 			best = y
 			best_line = line
 			best_house = house
+			best_i = i
 	if best == INF:
 		return {}
-	return _ledge_hit(best_line, best, x_to, best_house)
+	return _ledge_hit(best_line, best, x_to, best_house, best_house.ledge_snowy(best_i))
 
 
 ## Уступ, по которому герой идёт дальше: стоял на скате ступнями на высоте feet, середина
@@ -3901,6 +3909,7 @@ func ledge_along(feet: float, x: float, half: float, step: float) -> Dictionary:
 	var best_line: PackedVector2Array = PackedVector2Array()
 	var best_house: VillageHouse = null
 	var best_sloped: bool = false
+	var best_i: int = -1
 	var reach: float = half - LEDGE_INSET
 	for h in village_houses:
 		if not is_instance_valid(h):
@@ -3909,8 +3918,9 @@ func ledge_along(feet: float, x: float, half: float, step: float) -> Dictionary:
 		var span: Vector2 = house.ledge_span()
 		if x + reach < span.x or x - reach > span.y:
 			continue
-		for l in house.ledges():
-			var line: PackedVector2Array = l
+		var lines: Array = house.ledges()
+		for i in lines.size():
+			var line: PackedVector2Array = lines[i]
 			var y: float = ledge_y(line, x, half)
 			if y < feet - step or y > feet + step:
 				continue
@@ -3923,9 +3933,10 @@ func ledge_along(feet: float, x: float, half: float, step: float) -> Dictionary:
 			best_line = line
 			best_house = house
 			best_sloped = sloped
+			best_i = i
 	if best == INF:
 		return {}
-	return _ledge_hit(best_line, best, x, best_house)
+	return _ledge_hit(best_line, best, x, best_house, best_house.ledge_snowy(best_i))
 
 
 ## Есть ли уступ прямо над героем — не выше reach px над ступнями feet и над телом x0…x1:

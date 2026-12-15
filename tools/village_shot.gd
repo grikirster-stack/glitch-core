@@ -14,7 +14,8 @@ var _inside: int = -1
 var _cam_cell: Vector2i = Vector2i(0, -5)
 var _zoom: float = 3.0
 ## Навести камеру на первую пальму или лиану: --find=palm | --find=liana; на приставную
-## лестницу у домика жителя: --find=ladder.
+## лестницу у домика жителя: --find=ladder; котик на санках на снежной крыше своего сруба:
+## --find=ski_roof (с --biome=snow).
 var _find: String = ""
 ## Мир другого биома (--biome=snow): одёжка котиков и враги края (BiomeStyle).
 var _biome: String = ""
@@ -118,6 +119,36 @@ func _run() -> void:
 				target = base + Vector2(float(plan["x0"]) + 28.0, float(plan["top"]) * 0.55)
 				player.global_position = base + Vector2((float(plan["x0"]) + float(plan["x1"])) * 0.5,
 						float((plan["rungs"] as PackedFloat32Array)[0]) - 11.5)
+				break
+		elif _find == "ski_roof":
+			# Санки по снежной крыше (#1010, --biome=snow): котик на санках на скате своего сруба —
+			# санки лежат по скату. Ход героя стоит: на снежном скате он сразу поехал бы.
+			var vh_script = load("res://scripts/entities/village_house.gd")
+			for h in world.get("village_houses"):
+				if int(h.call("owner_index")) != -1:
+					continue
+				var roof: PackedVector2Array = PackedVector2Array()
+				for l in h.call("ledges"):
+					var line: PackedVector2Array = l
+					if line.size() == 3 and line[1].y < line[0].y and (roof.is_empty() or line[1].y < roof[1].y):
+						roof = line
+				if roof.is_empty():
+					break
+				var rx: float = lerpf(roof[1].x, roof[2].x, 0.45)
+				var ry: float = float(vh_script.line_y(roof, rx))
+				var inv4 = player.get("inv")
+				inv4.slots[0] = ItemStack.new(int(IDs.I.SLED), 1)
+				inv4.selected = 0
+				player.global_position = Vector2(rx, ry - 11.01)
+				player.set("on_ground", true)
+				player.set("on_ledge", true)
+				player.set("on_slope", true)
+				player.set("_slope_snow", true)
+				player.set("_slope_dy", (roof[2].y - roof[1].y) / maxf(roof[2].x - roof[1].x, 1.0))
+				player.set("facing", 1)
+				player.set_physics_process(false)
+				player.queue_redraw()
+				target = Vector2(roof[1].x + 8.0, roof[1].y + 24.0)
 				break
 		elif _find == "lake":
 			var lakes: Array = world.get("lakes")

@@ -371,6 +371,13 @@ func season() -> String:
 	return "summer" if Village.biome == "meadow" else ("winter" if Village.biome == "snow" else "alpine")
 
 
+## На скатах дома лежит снег (рисунок — _snow_heavy, _snow_cap и снег на навесе крыльца): у
+## сруба в Снегу и в Горах и у каждого дома Снега. Купол — стекло, снега на нём нет. По
+## снежному скату едут санки и лыжи (ledge_snowy, Player.on_snow; #1010).
+func snowy_roof() -> bool:
+	return (cabin() and season() != "summer") or Village.biome == "snow"
+
+
 ## Ширина корпуса, px.
 func wall_w() -> float:
 	return float(body_cols) * C
@@ -1155,6 +1162,9 @@ func look_line() -> String:
 var _ledges: Array = []
 var _ledges_stale: bool = true
 var _ledge_span: Vector2 = Vector2.ZERO
+## Уступы под снегом, по номерам в _ledges: 1 — скат крыши или навес крыльца дома со снегом
+## на крыше (snowy_roof). Считаются вместе с уступами.
+var _ledge_snow: PackedByteArray = PackedByteArray()
 ## Верх стены под крышей и карниз: уступ на столько px выше линии этажа — по верхней кромке
 ## нарисованного карниза. У плоской крыши плита нарисована выше, но уступ тот же: иначе с
 ## карниза под ней было бы не допрыгнуть (этаж — 48 px, прыжок котика — чуть больше 49).
@@ -1171,7 +1181,12 @@ func ledges() -> Array:
 	_ledges_stale = false
 	_ledges = []
 	_ledge_span = Vector2(floor_left.x, floor_left.x)
-	var local: Array = _local_ledges()
+	var snowy: Array = []
+	var local: Array = _local_ledges(snowy)
+	_ledge_snow = PackedByteArray()
+	_ledge_snow.resize(local.size())
+	for i in snowy:
+		_ledge_snow[int(i)] = 1
 	var lo: float = INF
 	var hi: float = -INF
 	for l in local:
@@ -1187,10 +1202,18 @@ func ledges() -> Array:
 	return _ledges
 
 
+## Уступ номер i в ledges() — под снегом: скат крыши или навес крыльца дома, у которого на
+## крыше снег (snowy_roof). По нему едут санки и лыжи (Player.on_snow; #1010).
+func ledge_snowy(i: int) -> bool:
+	ledges()
+	return i >= 0 and i < _ledge_snow.size() and _ledge_snow[i] != 0
+
+
 ## Уступы дома у самого дома (px от левого нижнего угла корпуса) — вместе со ступеньками
-## приставной лестницы (ladder).
-func _local_ledges() -> Array:
+## приставной лестницы (ladder). В snowy дописываются номера снежных уступов (ledge_snowy).
+func _local_ledges(snowy: Array = []) -> Array:
 	var local: Array = []
+	var snow: bool = snowy_roof()
 	if String(s()["arch"]) == "burrow":
 		return local
 	var town: bool = townhouse()
@@ -1216,6 +1239,8 @@ func _local_ledges() -> Array:
 			var slope: PackedVector2Array = PackedVector2Array()
 			for pt in line:
 				slope.append(pt + Vector2(0.0, -th * 0.4))
+			if snow:
+				snowy.append(local.size())
 			local.append(slope)
 		elif roof == "dome" or roof == "obs":
 			local.append(_dome_line(p))
@@ -1241,6 +1266,8 @@ func _local_ledges() -> Array:
 		var deck: Rect2 = _rect(_top_part())
 		local.append(_flat(deck.end.y - 2.0, deck.position.x - 5.0, deck.end.x + 5.0))
 	if bool(deco.get("porch", false)):
+		if snow:
+			snowy.append(local.size())
 		local.append(_porch_line())
 	if not chimney.is_empty():
 		var cx: float = float(chimney["x"])

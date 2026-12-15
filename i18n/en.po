@@ -8650,6 +8650,14 @@ msgid "Рыбок нет. Их дают котики за задания, рыб
 msgstr "No fish. You get them from kitties for tasks, from fishing, dawns and freed ninjas"
 
 #: scripts/entities/player.gd
+msgid "Санки едут и по снежной крыше! S — тормоз, а со свеса — полёт."
+msgstr "Sleds ride on snowy roofs too! S — brake, and off the eave — you fly."
+
+#: scripts/entities/player.gd
+msgid "Санки едут и по снежной крыше! Джойстик вниз — тормоз, а со свеса — полёт."
+msgstr "Sleds ride on snowy roofs too! Joystick down — brake, and off the eave — you fly."
+
+#: scripts/entities/player.gd
 msgid "Сегодня ты уже загадал желание. Крылатая кошка ждёт тебя завтра!"
 msgstr "You already made a wish today. The Winged Cat is waiting for you tomorrow!"
 
