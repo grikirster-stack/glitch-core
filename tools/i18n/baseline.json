@@ -1,8 +1,7 @@
 {
  "scripts/autoload/game.gd": 100,
- "scripts/autoload/lore.gd": 418,
+ "scripts/autoload/lore.gd": 2,
  "scripts/autoload/net.gd": 10,
- "scripts/autoload/tech.gd": 1,
  "scripts/autoload/threat.gd": 20,
  "scripts/autoload/ui.gd": 14,
  "scripts/autoload/world.gd": 52,
