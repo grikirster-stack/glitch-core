@@ -550,6 +550,7 @@ msgid "Смеситель"
 msgstr "Mixer"
 
 #: scripts/autoload/db.gd
+#: scripts/campaign/flight_scope.gd
 #: scripts/world/biomes.gd
 msgid "Снег"
 msgstr "Snow"
@@ -865,6 +866,7 @@ msgid "этот котик уже в игре — подожди десять с
 msgstr "this kitty is already in the game — wait ten seconds or leave on the other computer"
 
 #: scripts/autoload/sfx.gd
+#: scripts/campaign/flight_instrument.gd
 #: scripts/core/chat_rules.gd
 msgid "выключен"
 msgstr "off"
@@ -930,6 +932,384 @@ msgid_plural "шагов"
 msgstr[0] "step"
 msgstr[1] "steps"
 
+#: scripts/campaign/first_flight.gd
+msgid " (E пустой лапой)"
+msgstr " (E with an empty paw)"
+
+#: scripts/campaign/first_flight.gd
+msgid " Твой третий ящик — складной мост."
+msgstr " Your third crate is the folding bridge."
+
+#: scripts/campaign/first_flight.gd
+msgid " Твой третий ящик — фонари."
+msgstr " Your third crate is the lamps."
+
+#: scripts/campaign/first_flight.gd
+msgid " У тебя складной мост: поставь опоры и балки."
+msgstr " You have the folding bridge: set up the posts and planks."
+
+#: scripts/campaign/first_flight.gd
+msgid " У тебя фонари: впереди тёмный ход, освети его повороты."
+msgstr " You have the lamps: a dark tunnel lies ahead, light up its turns."
+
+#: scripts/campaign/first_flight.gd
+msgid "%s: свет уже идёт к ядру!"
+msgstr "%s: the light is already going to the core!"
+
+#: scripts/campaign/first_flight.gd
+msgid "Бабушка Мурлыка стоит рядом. Подойди к ней и нажми E."
+msgstr "Granny Purr is standing nearby. Walk up to her and press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Балки у тебя. Иди за стрелкой к ямам и построй мост: нажми E."
+msgstr "You have the planks. Follow the arrow to the pits and build a bridge: press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Веди сани за стрелкой в сад Мятки. У метки нажми E."
+msgstr "Lead the sled along the arrow to Minty's garden. Press E at the marker."
+
+#: scripts/campaign/first_flight.gd
+msgid "Веди сани за стрелкой к ангару. У метки нажми E."
+msgstr "Lead the sled along the arrow to the hangar. Press E at the marker."
+
+#: scripts/campaign/first_flight.gd
+msgid "Веди сани за стрелкой к углю. У метки нажми E."
+msgstr "Lead the sled along the arrow to the coal. Press E at the marker."
+
+#: scripts/campaign/first_flight.gd
+msgid "Вода ушла. Иди за стрелкой к нижним воротам и нажми E."
+msgstr "The water is gone. Follow the arrow to the lower gate and press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Возьми своё зеркало в лапу и поставь на пустое место у метки."
+msgstr "Hold your mirror and place it on the empty spot by the marker."
+
+#: scripts/campaign/first_flight.gd
+msgid "Возьми топливо в лапу и нажми E у горелки. Уголь — красный, медь — зелёный, кристалл — синий."
+msgstr "Hold some fuel and press E at a burner. Coal is red, copper is green, crystal is blue."
+
+#: scripts/campaign/first_flight.gd
+msgid "Голубая дуга = зелёный + синий"
+msgstr "Sky blue arc = green + blue"
+
+#: scripts/campaign/first_flight.gd
+msgid "Доска с заказами рядом. Подойди и нажми E."
+msgstr "The order board is nearby. Walk up and press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Жёлтая дуга = красный + зелёный"
+msgstr "Yellow arc = red + green"
+
+#: scripts/campaign/first_flight.gd
+msgid "Закрепить сани"
+msgstr "Set the sled brake"
+
+#: scripts/campaign/first_flight.gd
+msgid "Зелёная дуга"
+msgstr "Green arc"
+
+#: scripts/campaign/first_flight.gd
+msgid "Иди за стрелкой в сортировочную, к посылкам. Нажми E."
+msgstr "Follow the arrow to the sorting room, to the parcels. Press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Иди за стрелкой дальше в лес. Нажми E рядом с Ивой."
+msgstr "Follow the arrow deeper into the forest. Press E next to Willow."
+
+#: scripts/campaign/first_flight.gd
+msgid "Иди за стрелкой и залезь на уступ. У метки нажми E."
+msgstr "Follow the arrow and climb onto the ledge. Press E at the marker."
+
+#: scripts/campaign/first_flight.gd
+msgid "Иди за стрелкой к котельной за прудом. Нажми E рядом с Тишей."
+msgstr "Follow the arrow to the boiler room past the pond. Press E next to Hush."
+
+#: scripts/campaign/first_flight.gd
+msgid "Иди за стрелкой к котолёту. Нажми E."
+msgstr "Follow the arrow to the catcopter. Press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Иди за стрелкой к краю площадки. У метки нажми E."
+msgstr "Follow the arrow to the edge of the pad. Press E at the marker."
+
+#: scripts/campaign/first_flight.gd
+msgid "Иди за стрелкой к крыльцу почты. Нажми E."
+msgstr "Follow the arrow to the post office porch. Press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Иди за стрелкой к кузнице Рыжика. У окна со ставней нажми E."
+msgstr "Follow the arrow to Ginger's forge. Press E at the window with the shutter."
+
+#: scripts/campaign/first_flight.gd
+msgid "Иди за стрелкой к луже на дороге. Нажми E."
+msgstr "Follow the arrow to the puddle on the road. Press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Иди за стрелкой к лучу «обратно». Возьми своё зеркало в лапу и поставь на пустое место у метки."
+msgstr "Follow the arrow to the “back” beam. Hold your mirror and place it on the empty spot by the marker."
+
+#: scripts/campaign/first_flight.gd
+msgid "Иди за стрелкой к печке на почте. Нажми E."
+msgstr "Follow the arrow to the stove at the post office. Press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Иди за стрелкой к полке, где лежала линза. Нажми E."
+msgstr "Follow the arrow to the shelf where the lens was. Press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Иди за стрелкой к пульту почты. Нажми E."
+msgstr "Follow the arrow to the post office console. Press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Иди за стрелкой к пульту. Нажми E."
+msgstr "Follow the arrow to the console. Press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Иди за стрелкой к саням. Нажми E."
+msgstr "Follow the arrow to the sled. Press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Иди за стрелкой к трещине, к первой ленточке. Нажми E."
+msgstr "Follow the arrow to the crack, to the first ribbon. Press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Иди за стрелкой к ящикам у ангара. Нажми E."
+msgstr "Follow the arrow to the crates by the hangar. Press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Иди за стрелкой ко второй ленточке. Нажми E."
+msgstr "Follow the arrow to the second ribbon. Press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Иди за стрелкой на склад. Нажми E."
+msgstr "Follow the arrow to the storehouse. Press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Иди за стрелкой по следам. У метки нажми E."
+msgstr "Follow the arrow along the tracks. Press E at the marker."
+
+#: scripts/campaign/first_flight.gd
+msgid "Иди за стрелкой. У метки нажми E."
+msgstr "Follow the arrow. Press E at the marker."
+
+#: scripts/campaign/first_flight.gd
+msgid "Котик-ниндзя!"
+msgstr "Ninja kitty!"
+
+#: scripts/campaign/first_flight.gd
+msgid "Котики отстали. Вернись к ним — они пойдут за тобой."
+msgstr "The kitties fell behind. Go back to them — they will follow you."
+
+#: scripts/campaign/first_flight.gd
+msgid "Красная дуга"
+msgstr "Red arc"
+
+#: scripts/campaign/first_flight.gd
+msgid "Маяк стоит на высокой площадке. Поднимись к нему и нажми E."
+msgstr "The lighthouse stands on a high platform. Climb up to it and press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Обе лампы горят! Иди за стрелкой к почте и нажми E."
+msgstr "Both lamps are lit! Follow the arrow to the post office and press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Он заколдован и бросает звёздочки. Отбей звёздочку взмахом лапы!"
+msgstr "He is under a spell and throws ninja stars. Swat a star back with your paw!"
+
+#: scripts/campaign/first_flight.gd
+msgid "Открой рюкзак (Tab). Нажми «Медный слиток» два раза, потом «Зеркало». Медь про запас — в сундуке рядом."
+msgstr "Open the backpack (Tab). Pick “Copper ingot” twice, then “Mirror”. Spare copper is in the chest nearby."
+
+#: scripts/campaign/first_flight.gd
+#: scripts/campaign/flight_instrument.gd
+msgid "Отпустить тормоз"
+msgstr "Release the brake"
+
+#: scripts/campaign/first_flight.gd
+msgid "Переход готов! Иди за стрелкой к Угольку и нажми E."
+msgstr "The crossing is ready! Follow the arrow to Sooty and press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Поменять третий ящик"
+msgstr "Swap the third crate"
+
+#: scripts/campaign/first_flight.gd
+msgid "Почта Снега отвечает. Иди за стрелкой и нажми E."
+msgstr "The Snow post office answers. Follow the arrow and press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Пробная тень"
+msgstr "Test shadow"
+
+#: scripts/campaign/first_flight.gd
+msgid "Продолжаем с того места, где остановились."
+msgstr "Let's carry on from where we stopped."
+
+#: scripts/campaign/first_flight.gd
+msgid "Пульт щита стоит у котолёта. Подойди и нажми E."
+msgstr "The shield console is by the catcopter. Walk up and press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Пурпурная дуга = красный + синий"
+msgstr "Purple arc = red + blue"
+
+#: scripts/campaign/first_flight.gd
+msgid "Рыжик ждёт у почты. Подойди к нему и нажми E."
+msgstr "Ginger is waiting at the post office. Walk up to him and press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Сани ещё далеко. Приведи их сюда и попробуй снова."
+msgstr "The sled is still far away. Bring it here and try again."
+
+#: scripts/campaign/first_flight.gd
+msgid "Сани отстали. Вернись к ним — они поедут за тобой."
+msgstr "The sled fell behind. Go back to it — it will follow you."
+
+#: scripts/campaign/first_flight.gd
+msgid "Сани стоят на тормозе. Вернись к ним и нажми E."
+msgstr "The sled has its brake on. Go back to it and press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Синяя дуга"
+msgstr "Blue arc"
+
+#: scripts/campaign/first_flight.gd
+msgid "Сумка рядом. Подойди к ней и нажми E."
+msgstr "The bag is nearby. Walk up to it and press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Телескоп стоит на островке в небе. Лезь по лиане у фонтана: держи W."
+msgstr "The telescope is on a little island in the sky. Climb the vine by the fountain: hold W."
+
+#: scripts/campaign/first_flight.gd
+msgid "Телескоп стоит на площадке у почты. Поднимись и нажми E."
+msgstr "The telescope is on the platform by the post office. Climb up and press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "Тени идут!"
+msgstr "Shadows are coming!"
+
+#: scripts/campaign/first_flight.gd
+msgid "Тень ещё здесь. Прогони её!"
+msgstr "The shadow is still here. Chase it away!"
+
+#: scripts/campaign/first_flight.gd
+msgid "Тень и ниндзя у двери котолёта!"
+msgstr "A shadow and a ninja at the catcopter door!"
+
+#: scripts/campaign/first_flight.gd
+msgid "Тень идёт слева! Свет её гонит. Удар лапой — тоже."
+msgstr "A shadow is coming from the left! Light chases it off. So does a swat of your paw."
+
+#: scripts/campaign/first_flight.gd
+msgid "Тень отступила. Защита держит!"
+msgstr "The shadow backed off. The defense holds!"
+
+#: scripts/campaign/first_flight.gd
+msgid "Тень рядом! Щёлкай по ней — бей лапой. Импульс (Q) её оглушит."
+msgstr "A shadow is near! Click on it to swat it. Pulse (Q) will stun it."
+
+#: scripts/campaign/first_flight.gd
+msgid "Щёлкни по зеркалу правой кнопкой мыши — оно повернётся. Красный луч должен дойти до лампы."
+msgstr "Right-click the mirror to turn it. The red beam must reach the lamp."
+
+#: scripts/campaign/first_flight.gd
+msgid "Ящик с оранжевой лентой рядом. Подойди и нажми E."
+msgstr "The crate with the orange ribbon is nearby. Walk up and press E."
+
+#: scripts/campaign/first_flight.gd
+msgid "включи зелёную"
+msgstr "turn on the green one"
+
+#: scripts/campaign/first_flight.gd
+msgid "включи красную"
+msgstr "turn on the red one"
+
+#: scripts/campaign/first_flight.gd
+msgid "включи синюю"
+msgstr "turn on the blue one"
+
+#: scripts/campaign/first_flight.gd
+msgid "выключи зелёную"
+msgstr "turn off the green one"
+
+#: scripts/campaign/first_flight.gd
+msgid "выключи красную"
+msgstr "turn off the red one"
+
+#: scripts/campaign/first_flight.gd
+msgid "выключи синюю"
+msgstr "turn off the blue one"
+
+#: scripts/campaign/first_flight.gd
+msgid "положи кристалл в пустую горелку"
+msgstr "put crystal in an empty burner"
+
+#: scripts/campaign/first_flight.gd
+msgid "положи медь в пустую горелку"
+msgstr "put copper in an empty burner"
+
+#: scripts/campaign/first_flight.gd
+msgid "положи уголь в пустую горелку"
+msgstr "put coal in an empty burner"
+
+#: scripts/campaign/flight_crossing.gd
+msgid "Вперёд  →"
+msgstr "Forward  →"
+
+#: scripts/campaign/flight_crossing.gd
+msgid "Дальше темно. Поставь фонарь там, где кончается светлая дорожка."
+msgstr "It's dark ahead. Put a lamp where the bright path ends."
+
+#: scripts/campaign/flight_crossing.gd
+msgid "Левая опора  →"
+msgstr "Left post  →"
+
+#: scripts/campaign/flight_crossing.gd
+msgid "Мост шатается. Каждая опора должна стоять на сером столбике, и до неё должна доставать балка."
+msgstr "The bridge wobbles. Each post must stand on a gray pillar, and a plank must reach it."
+
+#: scripts/campaign/flight_crossing.gd
+msgid "Поменять балки местами"
+msgstr "Swap the planks"
+
+#: scripts/campaign/flight_crossing.gd
+msgid "Поставить / убрать фонарь"
+msgstr "Place / remove lamp"
+
+#: scripts/campaign/flight_crossing.gd
+msgid "Правая опора  →"
+msgstr "Right post  →"
+
+#: scripts/campaign/flight_crossing.gd
+#: scripts/campaign/flight_instrument.gd
+msgid "Проверить"
+msgstr "Check"
+
+#: scripts/campaign/flight_crossing.gd
+msgid "Проверить мост"
+msgstr "Test the bridge"
+
+#: scripts/campaign/flight_crossing.gd
+msgid "Свет идёт только прямо. Поставь фонарь на каждом повороте — и светлая дорожка дойдёт до конца. Белое колечко — где ты сейчас."
+msgstr "Light only goes straight. Put a lamp at every turn and the bright path will reach the end. The white ring is where you are now."
+
+#: scripts/campaign/flight_crossing.gd
+msgid "Серый столбик — крепкий камень, штрихи — рыхлая земля. Голубые опоры должны стоять на камне, а жёлтые балки — доставать до них. Слева балка в %d шага, справа — в %d."
+msgstr "A gray pillar is solid stone, stripes are loose dirt. The blue posts must stand on stone, and the yellow planks must reach them. The left plank is %d steps long, the right one is %d."
+
+#: scripts/campaign/flight_crossing.gd
+msgid "Фонари кончились. Убери один и поставь его на повороте."
+msgstr "Out of lamps. Remove one and put it at a turn."
+
+#: scripts/campaign/flight_crossing.gd
+msgid "←  Назад"
+msgstr "←  Back"
+
+#: scripts/campaign/flight_desk.gd
+msgid "Ещё в этом этапе"
+msgstr "Also in this part"
+
 #: scripts/campaign/flight_desk.gd
 msgid "Закрыть"
 msgstr "Close"
@@ -939,48 +1319,1326 @@ msgid "Можно поменять третий ящик: складной мо�
 msgstr "You can swap the third crate: a folding bridge or lanterns. Once the countdown starts, the hatch closes."
 
 #: scripts/campaign/flight_desk.gd
+msgid "Можно стрелками на клавиатуре."
+msgstr "You can use the arrow keys."
+
+#: scripts/campaign/flight_desk.gd
 msgid "На тормозе сани стоят и ждут тебя. Без тормоза — едут за тобой."
 msgstr "With the brake on, the sled stays put and waits for you. With the brake off, it follows you."
+
+#: scripts/campaign/flight_desk.gd
+msgid "Путевой журнал · %s"
+msgstr "Travel log · %s"
+
+#: scripts/campaign/flight_desk.gd
+msgid "Сейчас — %s"
+msgstr "Now — %s"
+
+#: scripts/campaign/flight_desk.gd
+msgid "Третий ящик — складной мост."
+msgstr "Third crate — the folding bridge."
+
+#: scripts/campaign/flight_desk.gd
+msgid "Третий ящик — фонари."
+msgstr "Third crate — the lamps."
+
+#: scripts/campaign/flight_field.gd
+msgid "%s: %s, шагов %d."
+msgstr "%s: %s, steps: %d."
+
+#: scripts/campaign/flight_field.gd
+msgid "А"
+msgstr "A"
+
+#: scripts/campaign/flight_field.gd
+msgid "Б"
+msgstr "B"
+
+#: scripts/campaign/flight_field.gd
+msgid "Жёлтый кружок — твоя тележка. Толкай ею ящики на кольца. Тележка двигает один ящик перед собой."
+msgstr "The yellow circle is your cart. Push the crates onto the rings with it. The cart pushes one crate at a time."
+
+#: scripts/campaign/flight_field.gd
+msgid "Жёлтый кружок — это ты. Дойди до флажка А, потом до флажка Б. На каждом нажми «Посмотреть отсюда»."
+msgstr "The yellow circle is you. Walk to flag A, then to flag B. At each one press “Look from here”."
+
+#: scripts/campaign/flight_field.gd
+msgid "Начать заново"
+msgstr "Start over"
+
+#: scripts/campaign/flight_field.gd
+msgid "Не здесь. Встань на клетку с колечком — там сходятся оба взгляда."
+msgstr "Not here. Stand on the square with the ring — that's where both views meet."
+
+#: scripts/campaign/flight_field.gd
+msgid "Оба взгляда сходятся на клетке с колечком. Встань на неё и нажми «Посмотреть отсюда».   %s   %s"
+msgstr "Both views meet at the square with the ring. Stand on it and press “Look from here”.   %s   %s"
+
+#: scripts/campaign/flight_field.gd
+msgid "Посмотреть отсюда"
+msgstr "Look from here"
+
+#: scripts/campaign/flight_field.gd
+msgid "С флажка %s видно: искать надо %s."
+msgstr "From flag %s you can see it: look %s."
+
+#: scripts/campaign/flight_field.gd
+msgid "Сначала дойди до флажков А и Б и посмотри с каждого."
+msgstr "First walk to flags A and B and look from each one."
+
+#: scripts/campaign/flight_field.gd
+msgid "Теперь дойди до второго флажка и посмотри с него.   %s"
+msgstr "Now walk to the second flag and look from there.   %s"
+
+#: scripts/campaign/flight_field.gd
+msgid "Ящик упёрся. Зайди к нему с другой стороны."
+msgstr "The crate is stuck. Go around to its other side."
+
+#: scripts/campaign/flight_field.gd
+msgid "вверху"
+msgstr "at the top"
+
+#: scripts/campaign/flight_field.gd
+msgid "внизу"
+msgstr "at the bottom"
+
+#: scripts/campaign/flight_field.gd
+msgid "слева"
+msgstr "on the left"
+
+#: scripts/campaign/flight_field.gd
+msgid "слева вверху"
+msgstr "top left"
+
+#: scripts/campaign/flight_field.gd
+msgid "слева внизу"
+msgstr "bottom left"
+
+#: scripts/campaign/flight_field.gd
+msgid "справа"
+msgstr "on the right"
+
+#: scripts/campaign/flight_field.gd
+msgid "справа вверху"
+msgstr "top right"
+
+#: scripts/campaign/flight_field.gd
+msgid "справа внизу"
+msgstr "bottom right"
+
+#: scripts/campaign/flight_field.gd
+#: scripts/campaign/flight_scope.gd
+msgid "←  Влево"
+msgstr "←  Left"
+
+#: scripts/campaign/flight_field.gd
+#: scripts/campaign/flight_scope.gd
+msgid "↑  Вверх"
+msgstr "↑  Up"
+
+#: scripts/campaign/flight_field.gd
+#: scripts/campaign/flight_scope.gd
+msgid "→  Вправо"
+msgstr "→  Right"
+
+#: scripts/campaign/flight_field.gd
+#: scripts/campaign/flight_scope.gd
+msgid "↓  Вниз"
+msgstr "↓  Down"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Антенну"
+msgstr "An antenna"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Беру этот!"
+msgstr "I'll take this!"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Взять с собой"
+msgstr "Take it along"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Включить питание"
+msgstr "Turn on power"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Включить щит"
+msgstr "Turn on shield"
+
+#: scripts/campaign/flight_instrument.gd
+#: scripts/ui/main_menu.gd
+msgid "Готово"
+msgstr "Done"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Длинная  —"
+msgstr "Long  —"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Дрова и карта"
+msgstr "Firewood and a map"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Закрыть ставню"
+msgstr "Close the shutter"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Записать"
+msgstr "Write down"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Кирпич и стекло"
+msgstr "Bricks and glass"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Короткая  ·"
+msgstr "Short  ·"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Линия идёт слева. Поворачивай уголки 1–4, пока она не дойдёт до кольца."
+msgstr "The line starts on the left. Turn corners 1–4 until it reaches the ring."
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Линия уходит мимо кольца. Поверни уголок, после которого она сворачивает не туда."
+msgstr "The line misses the ring. Turn the corner where it goes the wrong way."
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Мост: перекинешь через трещину и пройдёшь поверху."
+msgstr "Bridge: lay it over the crack and walk across the top."
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Не тот рисунок. Посмотри ещё раз: сколько коротких и сколько длинных?"
+msgstr "Wrong pattern. Look again: how many short and how many long?"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Не тот. Печке нужно топливо, а маяку — новое стекло."
+msgstr "Not that one. The stove needs fuel, and the lighthouse needs new glass."
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Новую печку"
+msgstr "A new stove"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Отправить"
+msgstr "Send"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Перевернуть"
+msgstr "Turn over"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Печка цела — ей нечем топиться. А стекло маяка треснуло."
+msgstr "The stove is fine — it just has nothing to burn. But the lighthouse glass is cracked."
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Питание: %s   ·   Луч «туда»: %s   ·   Луч «обратно»: %s"
+msgstr "Power: %s   ·   “Out” beam: %s   ·   “Back” beam: %s"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Погрузить"
+msgstr "Load"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Позвать тень"
+msgstr "Call a shadow"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Понятно!"
+msgstr "Got it!"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Посмотри оба набора и выбери один."
+msgstr "Look at both kits and pick one."
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Посчитай хвосты на ленте ещё раз."
+msgstr "Count the tails on the tape again."
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Посылка с бокалом"
+msgstr "Parcel with a cup"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Посылка с лапой"
+msgstr "Parcel with a paw"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Посылка с пером"
+msgstr "Parcel with a feather"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Проверить луч «обратно»"
+msgstr "Check the “back” beam"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Проверить луч «туда»"
+msgstr "Check the “out” beam"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Проверить слева"
+msgstr "Check left"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Проверить справа"
+msgstr "Check right"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Сзади: точка, точка, тире — и подпись «Почта Снега»."
+msgstr "Back: dot, dot, dash — and the words “Snow Post”."
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Складной мост"
+msgstr "Folding bridge"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Сначала включи питание."
+msgstr "Turn on the power first."
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Сначала включи щит."
+msgstr "Turn on the shield first."
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Сначала выбери: мост или фонари."
+msgstr "First choose: bridge or lamps."
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Сначала переверни открытку: сзади тоже что-то есть."
+msgstr "Turn the postcard over first: there's something on the back too."
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Спереди: дом с двумя трубами."
+msgstr "Front: a house with two chimneys."
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Стереть"
+msgstr "Erase"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Там никого нет"
+msgstr "Nobody is there"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Твоя запись:   %s"
+msgstr "Your record:   %s"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Трое котиков"
+msgstr "Three kitties"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Тут что-то мягко шуршит. Стекло хрупкое — что из нарисованного бьётся?"
+msgstr "Something soft rustles in here. Glass is fragile — which of the pictures can break?"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Уголок 1  ↻"
+msgstr "Corner 1  ↻"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Уголок 2  ↻"
+msgstr "Corner 2  ↻"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Уголок 3  ↻"
+msgstr "Corner 3  ↻"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Уголок 4  ↻"
+msgstr "Corner 4  ↻"
+
+#: scripts/campaign/flight_instrument.gd
+#: scripts/campaign/flight_script.gd
+msgid "Уголь и линза"
+msgstr "Coal and a lens"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Уголь и линзу для маяка"
+msgstr "Coal and a lighthouse lens"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Фонари"
+msgstr "Lamps"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Фонари: осветишь тёмный ход и пройдёшь понизу."
+msgstr "Lamps: light up the dark tunnel and go along the bottom."
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Четверо котиков"
+msgstr "Four kitties"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "Щит: %s   ·   Слева: %s   ·   Справа: %s"
+msgstr "Shield: %s   ·   Left: %s   ·   Right: %s"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "включён"
+msgstr "on"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "выключено"
+msgstr "off"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "горит"
+msgstr "on"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "дыра!"
+msgstr "hole!"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "пока пусто"
+msgstr "empty so far"
+
+#: scripts/campaign/flight_instrument.gd
+msgid "сломан!"
+msgstr "broken!"
+
+#: scripts/campaign/flight_markers.gd
+msgid "Ива"
+msgstr "Willow"
+
+#: scripts/campaign/flight_markers.gd
+msgid "Тиша"
+msgstr "Hush"
+
+#: scripts/campaign/flight_markers.gd
+#: scripts/core/avatar.gd
+msgid "Уголёк"
+msgstr "Sooty"
+
+#: scripts/campaign/flight_scope.gd
+msgid "Ближе / дальше"
+msgstr "Zoom in / out"
+
+#: scripts/campaign/flight_scope.gd
+msgid "В кружке пусто. Отодвинься и поищи дом с двумя трубами."
+msgstr "The circle is empty. Move away and look for the house with two chimneys."
+
+#: scripts/campaign/flight_scope.gd
+#: scripts/world/biomes.gd
+msgid "Грибной лес"
+msgstr "Mushroom forest"
+
+#: scripts/campaign/flight_scope.gd
+msgid "Другой мир"
+msgstr "Other world"
+
+#: scripts/campaign/flight_scope.gd
+msgid "Мир: %s   ·   %s   ·   Ищи дом с двумя трубами"
+msgstr "World: %s   ·   %s   ·   Look for the house with two chimneys"
+
+#: scripts/campaign/flight_scope.gd
+#: scripts/net/world_list.gd
+#: scripts/world/biomes.gd
+msgid "Мурград"
+msgstr "Murgrad"
+
+#: scripts/campaign/flight_scope.gd
+msgid "Слишком мелко — не разглядеть. Наведи кружок на дом и нажимай «Ближе / дальше»."
+msgstr "Too small to make out. Put the circle on a house and press “Zoom in / out”."
+
+#: scripts/campaign/flight_scope.gd
+msgid "У этого дома одна труба. А на открытке — две."
+msgstr "This house has one chimney. The postcard shows two."
+
+#: scripts/campaign/flight_scope.gd
+msgid "Это лёд на озере. В нём только отражаются чужие окна."
+msgstr "That's ice on a lake. It only reflects other windows."
+
+#: scripts/campaign/flight_scope.gd
+msgid "Это он!"
+msgstr "That's it!"
+
+#: scripts/campaign/flight_scope.gd
+msgid "смотрим издалека"
+msgstr "looking from far away"
+
+#: scripts/campaign/flight_scope.gd
+msgid "смотрим поближе"
+msgstr "looking closer"
+
+#: scripts/campaign/flight_scope.gd
+msgid "смотрим совсем близко"
+msgstr "looking very close"
+
+#: scripts/campaign/flight_script.gd
+msgid "«Нас трое. Нам холодно. Маяк погас». Им нужны уголь и линза! Рыжик снимает со стены ключ от ангара с котолётом."
+msgstr "“There are three of us. We are cold. The lighthouse went out.” They need coal and a lens! Ginger takes the key to the catcopter hangar off the wall."
+
+#: scripts/campaign/flight_script.gd
+msgid "«Наша почта говорит светом. Один луч летит в Снег, другой приходит обратно. Сейчас обе лампы тёмные. Пойдём к пульту — найдём поломку!»"
+msgstr "“Our post office talks with light. One beam flies to Snow, the other comes back. Right now both lamps are dark. Let's go to the console and find what's broken!”"
+
+#: scripts/campaign/flight_script.gd
+msgid "«Почта Снега, вижу все три окна!» Уголёк греет лапы. Ива рисует твой путь на карте, а Тиша вешает табличку «Открыто»."
+msgstr "“Snow post office, I can see all three windows!” Sooty warms his paws. Willow draws your path on the map, and Hush hangs up an “Open” sign."
+
+#: scripts/campaign/flight_script.gd
+msgid "«Смотри, внучек: по скатерти бегает белый огонёк! Это не моя лампа. Сбегай к Рыжику — может, это его кузница светит?»"
+msgstr "“Look, little one: a white light is running across the tablecloth! It's not my lamp. Run over to Ginger — maybe it's his forge shining?”"
+
+#: scripts/campaign/flight_script.gd
+msgid "«Я Ива! Уголёк остался за трещиной и не может перейти. Я привязала ленточки там, где можно строить переход»."
+msgstr "“I'm Willow! Sooty is stuck behind the crack and can't get across. I tied ribbons where a crossing can be built.”"
+
+#: scripts/campaign/flight_script.gd
+msgid "«Я Тиша! Это я стучал ложкой по трубе. Печка остыла: уголь кончился. Пойдём, покажу дорогу к трещине!»"
+msgstr "“I'm Hush! I was the one tapping a spoon on the pipe. The stove went cold: the coal ran out. Come on, I'll show you the way to the crack!”"
+
+#: scripts/campaign/flight_script.gd
+msgid "«Я Уголёк! Ты построил переход — теперь мы все пройдём. Веди нас к почте, мы пойдём за тобой»."
+msgstr "“I'm Sooty! You built the crossing — now we can all get across. Lead us to the post office, we'll follow you.”"
+
+#: scripts/campaign/flight_script.gd
+msgid "Бабушка Мурлыка зовёт тебя к столу. Что-то случилось!"
+msgstr "Granny Purr is calling you to the table. Something has happened!"
+
+#: scripts/campaign/flight_script.gd
+msgid "Бак наполняется 90 секунд. Не подпускай тени к котолёту, а потом садись в кабину."
+msgstr "The tank takes 90 seconds to fill. Keep the shadows away from the catcopter, then get in the cabin."
+
+#: scripts/campaign/flight_script.gd
+msgid "Бак наполняется 90 секунд. Тени ломают щит — прогоняй их от котолёта!"
+msgstr "The tank takes 90 seconds to fill. Shadows break the shield — chase them away from the catcopter!"
+
+#: scripts/campaign/flight_script.gd
+msgid "Бак полон! Зайди в дверь котолёта (E) и нажми красную кнопку."
+msgstr "The tank is full! Go in through the catcopter door (E) and press the red button."
+
+#: scripts/campaign/flight_script.gd
+msgid "Белый огонёк"
+msgstr "The White Light"
+
+#: scripts/campaign/flight_script.gd
+msgid "В котолёт влезет ещё один ящик. В Снегу дорогу перегородит трещина. Что возьмёшь: складной мост или фонари?"
+msgstr "One more crate fits in the catcopter. In Snow, a crack will block the way. What will you take: a folding bridge or lamps?"
+
+#: scripts/campaign/flight_script.gd
+msgid "В котолёте три ящика. Мятка завязала на последнем оранжевую ленту. На носу написано: «Почта Мурграда». Можно лететь!"
+msgstr "There are three crates in the catcopter. Minty tied an orange ribbon on the last one. The nose says: “Murgrad Post”. Time to fly!"
+
+#: scripts/campaign/flight_script.gd
+msgid "В луже мигает белый огонёк. Смотри на него и повтори: короткая вспышка — точка, длинная — тире."
+msgstr "A white light is blinking in the puddle. Watch it and copy it: a short flash is a dot, a long one is a dash."
+
+#: scripts/campaign/flight_script.gd
+msgid "В почтовой сумке лежит открытка от Уголька. Сумка висит высоко, на островке."
+msgstr "There is a postcard from Sooty in the mailbag. The bag hangs up high, on a little island."
+
+#: scripts/campaign/flight_script.gd
+msgid "В сумке лежит открытка от Уголька. Рассмотри её с двух сторон."
+msgstr "There is a postcard from Sooty in the bag. Look at both sides of it."
+
+#: scripts/campaign/flight_script.gd
+msgid "В щите две дыры: слева внизу и справа вверху."
+msgstr "The shield has two holes: low on the left and high on the right."
+
+#: scripts/campaign/flight_script.gd
+msgid "В этом ящике твой набор из Мурграда. А на снегу рядом — следы маленьких лап!"
+msgstr "This crate holds your kit from Murgrad. And in the snow nearby — tracks of little paws!"
+
+#: scripts/campaign/flight_script.gd
+msgid "Веди сани к углю и к линзе, а потом к ангару. Сани можно оставить: нажми E рядом с ними."
+msgstr "Lead the sled to the coal and the lens, then to the hangar. You can leave the sled: press E next to it."
+
+#: scripts/campaign/flight_script.gd
+msgid "Взять балки"
+msgstr "Take the planks"
+
+#: scripts/campaign/flight_script.gd
+msgid "Включи щит у котолёта и осмотри оба края площадки."
+msgstr "Turn on the shield by the catcopter and look at both edges of the pad."
+
+#: scripts/campaign/flight_script.gd
+msgid "Вода ушла! Теперь можно открыть нижние ворота."
+msgstr "The water is gone! Now you can open the lower gate."
+
+#: scripts/campaign/flight_script.gd
+msgid "Вода ушла. За воротами — сухая нижняя дорога."
+msgstr "The water is gone. Behind the gate is the dry lower road."
+
+#: scripts/campaign/flight_script.gd
+msgid "Возьми балки под навесом"
+msgstr "Take the planks from under the shed"
+
+#: scripts/campaign/flight_script.gd
+msgid "Возьми грузовые сани"
+msgstr "Take the cargo sled"
+
+#: scripts/campaign/flight_script.gd
+msgid "Ворота открыты: сани проедут понизу."
+msgstr "The gate is open: the sled can go along the bottom."
+
+#: scripts/campaign/flight_script.gd
+msgid "Вот вторая ленточка Ивы. Дострой переход до другого края трещины."
+msgstr "Here is Willow's second ribbon. Finish the crossing to the other side of the crack."
+
+#: scripts/campaign/flight_script.gd
+msgid "Вот первая ленточка Ивы. Отсюда начинается переход через трещину."
+msgstr "Here is Willow's first ribbon. The crossing over the crack starts here."
+
+#: scripts/campaign/flight_script.gd
+msgid "Все ящики на месте. Рыжик закрывает люк — котолёт готов!"
+msgstr "All the crates are in place. Ginger closes the hatch — the catcopter is ready!"
+
+#: scripts/campaign/flight_script.gd
+msgid "Вставь в маяк новую линзу и доведи луч до кольца."
+msgstr "Put the new lens into the lighthouse and guide the beam to the ring."
+
+#: scripts/campaign/flight_script.gd
+msgid "Вторая лампа горит! Теперь мы слышим Снег, а Снег — нас."
+msgstr "The second lamp is lit! Now we can hear Snow, and Snow can hear us."
+
+#: scripts/campaign/flight_script.gd
+msgid "Выбери третий ящик в дорогу"
+msgstr "Pick a third crate for the trip"
+
+#: scripts/campaign/flight_script.gd
+msgid "Выбери, что ещё взять в Снег, и загрузи котолёт."
+msgstr "Choose what else to take to Snow, and load the catcopter."
+
+#: scripts/campaign/flight_script.gd
+msgid "Вывеска почты горит: луч «туда» работает."
+msgstr "The post office sign is lit: the “out” beam works."
+
+#: scripts/campaign/flight_script.gd
+msgid "Две балки у тебя. Из них получится мост."
+msgstr "You have two planks. They will make a bridge."
+
+#: scripts/campaign/flight_script.gd
+msgid "Две трубы"
+msgstr "Two Chimneys"
+
+#: scripts/campaign/flight_script.gd
+msgid "Для моста возьми балки под навесом. Для ворот сначала спусти воду."
+msgstr "For the bridge, take the planks from under the shed. For the gate, drain the water first."
+
+#: scripts/campaign/flight_script.gd
+msgid "Для нового зеркала нужно стекло. Оно в одной из трёх посылок. Стекло хрупкое — на какой посылке нарисовано то, что бьётся?"
+msgstr "A new mirror needs glass. It is in one of the three parcels. Glass is fragile — which parcel has a picture of something that breaks?"
+
+#: scripts/campaign/flight_script.gd
+msgid "Доведи троих котиков до почты"
+msgstr "Lead the three kitties to the post office"
+
+#: scripts/campaign/flight_script.gd
+msgid "Доведи троих котиков до почты, разожги печку и поднимись к маяку."
+msgstr "Lead the three kitties to the post office, light the stove and climb up to the lighthouse."
+
+#: scripts/campaign/flight_script.gd
+msgid "Довези ящики до ангара"
+msgstr "Bring the crates to the hangar"
+
+#: scripts/campaign/flight_script.gd
+msgid "Домой, к печке"
+msgstr "Home to the Stove"
+
+#: scripts/campaign/flight_script.gd
+msgid "Дорогу к углю размыло. Построй мост из балок или спусти воду и открой нижние ворота."
+msgstr "The road to the coal is washed out. Build a bridge from planks, or drain the water and open the lower gate."
+
+#: scripts/campaign/flight_script.gd
+msgid "Дорогу размыло: впереди ямы. Построй мост, чтобы сани проехали."
+msgstr "The road is washed out: there are pits ahead. Build a bridge so the sled can get through."
+
+#: scripts/campaign/flight_script.gd
+msgid "Достань открытку из сумки"
+msgstr "Take the postcard out of the bag"
+
+#: scripts/campaign/flight_script.gd
+msgid "Достань почтовую сумку"
+msgstr "Get the mailbag"
+
+#: scripts/campaign/flight_script.gd
+msgid "Загрузи ящики в котолёт"
+msgstr "Load the crates into the catcopter"
+
+#: scripts/campaign/flight_script.gd
+msgid "Зажги вывеску почты"
+msgstr "Light the post office sign"
+
+#: scripts/campaign/flight_script.gd
+msgid "Зажги лампу в мастерской"
+msgstr "Light the lamp in the workshop"
+
+#: scripts/campaign/flight_script.gd
+msgid "Зажги шесть дуг у ядра"
+msgstr "Light six arcs at the core"
+
+#: scripts/campaign/flight_script.gd
+msgid "Заказ для Снега"
+msgstr "An Order for Snow"
+
+#: scripts/campaign/flight_script.gd
+msgid "Заказ для Снега: уголь и линза."
+msgstr "The order for Snow: coal and a lens."
+
+#: scripts/campaign/flight_script.gd
+msgid "Заказ и сани"
+msgstr "The Order and the Sled"
+
+#: scripts/campaign/flight_script.gd
+msgid "Закрой ставню кузницы"
+msgstr "Close the forge shutter"
+
+#: scripts/campaign/flight_script.gd
+msgid "Залезь на вышку слева от площади или иди направо, к заводи. Хватит одного места."
+msgstr "Climb the tower left of the square, or go right to the creek. One place is enough."
+
+#: scripts/campaign/flight_script.gd
+msgid "Записано: точка, точка, тире. Кто-то зовёт нас светом!"
+msgstr "Written down: dot, dot, dash. Someone is calling us with light!"
+
+#: scripts/campaign/flight_script.gd
+msgid "Запомнить"
+msgstr "Remember"
+
+#: scripts/campaign/flight_script.gd
+msgid "Заправка"
+msgstr "Refueling"
+
+#: scripts/campaign/flight_script.gd
+msgid "Зарисуй вспышки в луже"
+msgstr "Draw the flashes in the puddle"
+
+#: scripts/campaign/flight_script.gd
+msgid "Защита стоит. Проверим её! Позови одну тень и прогони: свети на неё или бей лапой."
+msgstr "The defense is up. Let's test it! Call one shadow and chase it off: shine light on it or swat it with your paw."
+
+#: scripts/campaign/flight_script.gd
+msgid "Защити котолёт, пока идёт заправка"
+msgstr "Protect the catcopter while it refuels"
+
+#: scripts/campaign/flight_script.gd
+msgid "Звёздочка пускает тебя к телескопу. Найди дом с двумя трубами, как на открытке. Он мигает: точка, точка, тире."
+msgstr "Starry lets you use the telescope. Find the house with two chimneys, like on the postcard. It blinks: dot, dot, dash."
+
+#: scripts/campaign/flight_script.gd
+msgid "Здесь не хватает зеркала. Поставь своё и доведи луч до лампы."
+msgstr "A mirror is missing here. Place yours and guide the beam to the lamp."
+
+#: scripts/campaign/flight_script.gd
+msgid "Здесь узкий проход понизу. Тут пролезет тень, которая ходит по земле. Её остановит стена."
+msgstr "There is a narrow passage down low. A shadow that walks on the ground can crawl through. A wall will stop it."
+
+#: scripts/campaign/flight_script.gd
+msgid "Зеркало готово. Поставь его на луч «обратно»."
+msgstr "The mirror is ready. Put it on the “back” beam."
+
+#: scripts/campaign/flight_script.gd
+msgid "Зеркало делают из двух медных слитков и стекла."
+msgstr "A mirror is made from two copper ingots and glass."
+
+#: scripts/campaign/flight_script.gd
+msgid "Иди к вывеске почты или в мастерскую. Доведи красный луч от горелки до лампы."
+msgstr "Go to the post office sign or to the workshop. Guide the red beam from the burner to the lamp."
+
+#: scripts/campaign/flight_script.gd
+msgid "Иди к почте — котики пойдут за тобой. Не убегай далеко: отстанут."
+msgstr "Go to the post office — the kitties will follow you. Don't run too far ahead: they will fall behind."
+
+#: scripts/campaign/flight_script.gd
+msgid "Иди по ступенькам у почты или по уступам на скале. Хватит одного пути."
+msgstr "Take the steps by the post office or the ledges on the cliff. One way is enough."
+
+#: scripts/campaign/flight_script.gd
+msgid "Идти по следу"
+msgstr "Follow the tracks"
+
+#: scripts/campaign/flight_script.gd
+msgid "Из окна кузницы льётся рыжий свет. Закрой ставню и посмотри: пропадёт ли белый огонёк?"
+msgstr "Orange light pours out of the forge window. Close the shutter and see: will the white light go away?"
+
+#: scripts/campaign/flight_script.gd
+msgid "Им нужен уголь для печки и линза — стекло для маяка."
+msgstr "They need coal for the stove and a lens — glass for the lighthouse."
+
+#: scripts/campaign/flight_script.gd
+msgid "Их трое: Уголёк, Ива и Тиша."
+msgstr "There are three of them: Sooty, Willow and Hush."
+
+#: scripts/campaign/flight_script.gd
+msgid "Котики показывают картинки: печка без огня и маяк с трещиной на стекле. Что им привезти?"
+msgstr "The kitties show pictures: a stove with no fire and a lighthouse with cracked glass. What should we bring them?"
 
 #: scripts/campaign/flight_script.gd
 msgid "Котолёт готов. Защити его от теней, зажги шесть цветных дуг, заправь бак — и лети в Снег!"
 msgstr "The catcopter is ready. Protect it from the shadows, light six colored arcs, fill the tank — and fly to Snow!"
 
 #: scripts/campaign/flight_script.gd
+msgid "Котолёт летает на радуге! У ядра стоят три горелки, топливо лежит в сундуке рядом."
+msgstr "The catcopter flies on a rainbow! Three burners stand by the core, and the fuel is in the chest nearby."
+
+#: scripts/campaign/flight_script.gd
+msgid "Котолёт сел в Снегу! Под крыльцом почты кто-то стучит: тук, тук, ту-у-ук. Они совсем рядом!"
+msgstr "The catcopter landed in Snow! Someone is tapping under the post office porch: tap, tap, ta-a-ap. They are very close!"
+
+#: scripts/campaign/flight_script.gd
+msgid "Красный луч от горелки должен дойти до лампы. Поворачивай зеркала."
+msgstr "The red beam from the burner must reach the lamp. Turn the mirrors."
+
+#: scripts/campaign/flight_script.gd
+msgid "Кто на связи?"
+msgstr "Who's There?"
+
+#: scripts/campaign/flight_script.gd
 msgid "Кто-то мигает Бабушке в окно. Узнай, откуда этот свет, и найди его в телескоп."
 msgstr "Someone is blinking a light into Granny's window. Find out where the light comes from and spot it through the telescope."
+
+#: scripts/campaign/flight_script.gd
+msgid "Кто-то стучит по трубе! Послушай и повтори: короткий стук — точка, долгий — тире."
+msgstr "Someone is tapping on the pipe! Listen and copy it: a short tap is a dot, a long one is a dash."
+
+#: scripts/campaign/flight_script.gd
+msgid "Лампа в мастерской горит: луч «туда» работает."
+msgstr "The workshop lamp is lit: the “out” beam works."
+
+#: scripts/campaign/flight_script.gd
+msgid "Лезь по лиане у фонтана (держи W) или почини мост в кладовой. Хватит одного пути."
+msgstr "Climb the vine by the fountain (hold W) or fix the bridge in the storeroom. One way is enough."
+
+#: scripts/campaign/flight_script.gd
+msgid "Линза на санях. Вези груз к ангару!"
+msgstr "The lens is on the sled. Take the cargo to the hangar!"
+
+#: scripts/campaign/flight_script.gd
+msgid "Луч «туда» сбит зеркалами. Лучу «обратно» не хватает зеркала."
+msgstr "The “out” beam is knocked off by the mirrors. The “back” beam is missing a mirror."
+
+#: scripts/campaign/flight_script.gd
+msgid "Маяк светит! Его видно даже из Мурграда."
+msgstr "The lighthouse is shining! You can see it even from Murgrad."
+
+#: scripts/campaign/flight_script.gd
+msgid "Маяк светит, и в телескоп видно почту Мурграда. Отправь домой сигнал — дома его ждут."
+msgstr "The lighthouse is shining, and the telescope shows the Murgrad post office. Send a signal home — they are waiting for it."
+
+#: scripts/campaign/flight_script.gd
+msgid "Мост готов! Сумку подтянули сюда. В ней открытка."
+msgstr "The bridge is ready! The bag was pulled over here. There's a postcard in it."
+
+#: scripts/campaign/flight_script.gd
+msgid "Мост готов: сани проедут поверху."
+msgstr "The bridge is ready: the sled can go over the top."
+
+#: scripts/campaign/flight_script.gd
+msgid "Мятка спрятала линзу от воды у себя в саду. Подведи сани к метке и погрузи ящик."
+msgstr "Minty hid the lens from the water in her garden. Bring the sled to the marker and load the crate."
+
+#: scripts/campaign/flight_script.gd
+msgid "На доске три заказа. Какой из них для почты Снега? Вспомни: там холодная печка и разбитый маяк."
+msgstr "There are three orders on the board. Which one is for the Snow post office? Remember: a cold stove and a broken lighthouse."
+
+#: scripts/campaign/flight_script.gd
+msgid "На открытке — дом с двумя трубами и тот самый сигнал."
+msgstr "On the postcard: a house with two chimneys and that very signal."
+
+#: scripts/campaign/flight_script.gd
+msgid "На пульте три кнопки. Включи питание, а потом проверь каждый луч."
+msgstr "The console has three buttons. Turn on the power, then check each beam."
+
+#: scripts/campaign/flight_script.gd
+msgid "На этих санях возят ящики. Отпусти тормоз — и сани поедут за тобой. Не убегай далеко: отстанут."
+msgstr "This sled carries crates. Release the brake and the sled will follow you. Don't run too far ahead: it will fall behind."
+
+#: scripts/campaign/flight_script.gd
+msgid "Набор у тебя. Следы ведут в лес и к крыльцу почты."
+msgstr "You have the kit. The tracks lead into the forest and to the post office porch."
+
+#: scripts/campaign/flight_script.gd
+msgid "Найди заказ для Снега"
+msgstr "Find the order for Snow"
+
+#: scripts/campaign/flight_script.gd
+msgid "Найди на доске заказ для Снега и возьми грузовые сани."
+msgstr "Find the order for Snow on the board and take the cargo sled."
+
+#: scripts/campaign/flight_script.gd
+msgid "Найди огонёк: вышка или заводь"
+msgstr "Find the light: tower or creek"
+
+#: scripts/campaign/flight_script.gd
+msgid "Найди поломки на пульте"
+msgstr "Find what's broken on the console"
+
+#: scripts/campaign/flight_script.gd
+msgid "Найди почту Снега в телескоп"
+msgstr "Find the Snow post office in the telescope"
+
+#: scripts/campaign/flight_script.gd
+msgid "Найди стекло среди посылок"
+msgstr "Find the glass among the parcels"
+
+#: scripts/campaign/flight_script.gd
+msgid "Найди, куда делась линза"
+msgstr "Find out where the lens went"
+
+#: scripts/campaign/flight_script.gd
+msgid "Нижний проход закроет стена."
+msgstr "A wall will close the lower passage."
+
+#: scripts/campaign/flight_script.gd
+msgid "Нижнюю дорогу залило. Поверни уголки труб, чтобы вода дошла до слива."
+msgstr "The lower road is flooded. Turn the pipe corners so the water reaches the drain."
 
 #: scripts/campaign/flight_script.gd
 msgid "Ночь на стартовой площадке"
 msgstr "A Night on the Launch Pad"
 
 #: scripts/campaign/flight_script.gd
+msgid "Ночью к котолёту придут тени. Включи щит и проверь оба края площадки: откуда их ждать?"
+msgstr "At night, shadows will come to the catcopter. Turn on the shield and check both edges of the pad: where will they come from?"
+
+#: scripts/campaign/flight_script.gd
+msgid "Огонёк мигает издалека. Посмотри на него с вышки или от заводи."
+msgstr "The light blinks from far away. Look at it from the tower or from the creek."
+
+#: scripts/campaign/flight_script.gd
+msgid "Огонёк мигает на северном склоне, в мире Снег."
+msgstr "The light blinks on the north slope, in the world of Snow."
+
+#: scripts/campaign/flight_script.gd
 msgid "Огонёк на скатерти"
 msgstr "A Light on the Tablecloth"
+
+#: scripts/campaign/flight_script.gd
+msgid "Осмотреться"
+msgstr "Look around"
+
+#: scripts/campaign/flight_script.gd
+msgid "Осмотри проход слева"
+msgstr "Check the passage on the left"
+
+#: scripts/campaign/flight_script.gd
+msgid "Осмотри уступ справа"
+msgstr "Check the ledge on the right"
+
+#: scripts/campaign/flight_script.gd
+msgid "Отдать заказ"
+msgstr "Hand in the order"
+
+#: scripts/campaign/flight_script.gd
+msgid "Открой дорогу: мост или ворота"
+msgstr "Open the way: bridge or gate"
+
+#: scripts/campaign/flight_script.gd
+msgid "Открой нижние ворота"
+msgstr "Open the lower gate"
+
+#: scripts/campaign/flight_script.gd
+msgid "Открой свой ящик. Потом иди по следам в лес и на стук под крыльцом — в любом порядке."
+msgstr "Open your crate. Then follow the tracks into the forest and the tapping under the porch — in any order."
+
+#: scripts/campaign/flight_script.gd
+msgid "Открой ящик с оранжевой лентой"
+msgstr "Open the crate with the orange ribbon"
+
+#: scripts/campaign/flight_script.gd
+msgid "Открыть ворота"
+msgstr "Open the gate"
+
+#: scripts/campaign/flight_script.gd
+msgid "Открыть ящик"
+msgstr "Open the crate"
+
+#: scripts/campaign/flight_script.gd
+msgid "Откуда придут тени?"
+msgstr "Where Will Shadows Come From?"
+
+#: scripts/campaign/flight_script.gd
+msgid "Откуда свет?"
+msgstr "Where Is the Light From?"
+
+#: scripts/campaign/flight_script.gd
+msgid "Отнеси заказ на склад"
+msgstr "Take the order to the storehouse"
+
+#: scripts/campaign/flight_script.gd
+msgid "Отнеси заказ на склад — пора собирать груз."
+msgstr "Take the order to the storehouse — it's time to pack the cargo."
+
+#: scripts/campaign/flight_script.gd
+msgid "Отправь привет в Мурград"
+msgstr "Send a hello to Murgrad"
+
+#: scripts/campaign/flight_script.gd
+msgid "Отправь сигнал в Снег"
+msgstr "Send a signal to Snow"
+
+#: scripts/campaign/flight_script.gd
+msgid "Отправь сигнал в Снег и узнай, кто там и что случилось."
+msgstr "Send a signal to Snow and find out who is there and what happened."
+
+#: scripts/campaign/flight_script.gd
+msgid "Первая тень"
+msgstr "The First Shadow"
+
+#: scripts/campaign/flight_script.gd
+msgid "Переход готов! Теперь к Угольку можно пройти."
+msgstr "The crossing is ready! Now you can get to Sooty."
+
+#: scripts/campaign/flight_script.gd
+msgid "Печка гудит! Трое котиков греют лапы."
+msgstr "The stove is roaring! The three kitties warm their paws."
+
+#: scripts/campaign/flight_script.gd
+msgid "Печка совсем холодная. Положи в неё уголь из Мурграда!"
+msgstr "The stove is ice cold. Put the coal from Murgrad in it!"
+
+#: scripts/campaign/flight_script.gd
+msgid "Поговори с Бабушкой Мурлыкой"
+msgstr "Talk to Granny Purr"
+
+#: scripts/campaign/flight_script.gd
+msgid "Поговори с Ивой"
+msgstr "Talk to Willow"
+
+#: scripts/campaign/flight_script.gd
+msgid "Поговори с Рыжиком"
+msgstr "Talk to Ginger"
+
+#: scripts/campaign/flight_script.gd
+msgid "Поговори с Тишей"
+msgstr "Talk to Hush"
+
+#: scripts/campaign/flight_script.gd
+msgid "Поговори с Угольком"
+msgstr "Talk to Sooty"
+
+#: scripts/campaign/flight_script.gd
+msgid "Погрузи линзу на сани"
+msgstr "Load the lens onto the sled"
+
+#: scripts/campaign/flight_script.gd
+msgid "Погрузи уголь на сани"
+msgstr "Load the coal onto the sled"
+
+#: scripts/campaign/flight_script.gd
+msgid "Под веткой ивы видно далёкий склон. Найди на карте место, откуда мигает огонёк."
+msgstr "Under the willow branch you can see a faraway slope. Find the place on the map where the light blinks from."
+
+#: scripts/campaign/flight_script.gd
+msgid "Под навесом лежат две крепкие балки. Из них получится мост через ямы."
+msgstr "Two strong planks lie under the shed. They will make a bridge over the pits."
+
+#: scripts/campaign/flight_script.gd
+msgid "Поднимись к маяку"
+msgstr "Climb up to the lighthouse"
+
+#: scripts/campaign/flight_script.gd
+msgid "Поднимись по ступенькам у почты"
+msgstr "Climb the steps by the post office"
+
+#: scripts/campaign/flight_script.gd
+msgid "Поднимись по уступам на скале"
+msgstr "Climb the ledges on the cliff"
+
+#: scripts/campaign/flight_script.gd
+msgid "Пол в кладовой провалился, а сумка висит наверху. Почини мост — и сумку подтянут сюда."
+msgstr "The storeroom floor caved in, and the bag hangs up high. Fix the bridge and the bag will be pulled over here."
+
+#: scripts/campaign/flight_script.gd
+msgid "Полка пустая! По мокрой земле тянется след колёс."
+msgstr "The shelf is empty! Wheel tracks run across the wet ground."
+
+#: scripts/campaign/flight_script.gd
+msgid "Половина перехода готова."
+msgstr "Half of the crossing is ready."
+
+#: scripts/campaign/flight_script.gd
+msgid "Помнишь огонёк из лужи? Отправь такой же сигнал — на почте Снега его ждут."
+msgstr "Remember the light in the puddle? Send the same signal — the Snow post office is waiting for it."
+
+#: scripts/campaign/flight_script.gd
+msgid "Последнее дело! Расставь ящики по местам в котолёте."
+msgstr "Last job! Put the crates in their places in the catcopter."
 
 #: scripts/campaign/flight_script.gd
 msgid "Последнее место в трюме"
 msgstr "The Last Spot in the Hold"
 
 #: scripts/campaign/flight_script.gd
+msgid "Послушай стук под крыльцом"
+msgstr "Listen to the tapping under the porch"
+
+#: scripts/campaign/flight_script.gd
+msgid "Посмотри от тихой заводи"
+msgstr "Look from the quiet creek"
+
+#: scripts/campaign/flight_script.gd
+msgid "Посмотри с вышки"
+msgstr "Look from the tower"
+
+#: scripts/campaign/flight_script.gd
+msgid "Поставь защиту у котолёта"
+msgstr "Set up a defense by the catcopter"
+
+#: scripts/campaign/flight_script.gd
+msgid "Поставь стену или прожектор и проверь защиту на одной тени."
+msgstr "Place a wall or a floodlight and test the defense on one shadow."
+
+#: scripts/campaign/flight_script.gd
+msgid "Поставь у котолёта стальную стену или прожектор. Они лежат у тебя в рюкзаке."
+msgstr "Place a steel wall or a floodlight by the catcopter. They are in your backpack."
+
+#: scripts/campaign/flight_script.gd
+msgid "Построй мост через ямы"
+msgstr "Build a bridge over the pits"
+
+#: scripts/campaign/flight_script.gd
+msgid "Построй переход: вторая половина"
+msgstr "Build the crossing: second half"
+
+#: scripts/campaign/flight_script.gd
+msgid "Построй переход: первая половина"
+msgstr "Build the crossing: first half"
+
+#: scripts/campaign/flight_script.gd
+msgid "Почини два луча"
+msgstr "Fix Two Beams"
+
+#: scripts/campaign/flight_script.gd
+msgid "Почини луч «обратно»"
+msgstr "Fix the “back” beam"
+
+#: scripts/campaign/flight_script.gd
+msgid "Почини луч «туда»"
+msgstr "Fix the “out” beam"
+
+#: scripts/campaign/flight_script.gd
+msgid "Почини маяк"
+msgstr "Fix the lighthouse"
+
+#: scripts/campaign/flight_script.gd
+msgid "Почини маяк и отправь сигнал в Мурград."
+msgstr "Fix the lighthouse and send a signal to Murgrad."
+
+#: scripts/campaign/flight_script.gd
+msgid "Почини мост в кладовой"
+msgstr "Fix the bridge in the storeroom"
+
+#: scripts/campaign/flight_script.gd
 msgid "Почта Снега мигает нам. Почини световую почту Мурграда: ответь котикам и узнай, что у них случилось."
 msgstr "The Snow post office is blinking at us. Repair Murgrad's light mail: answer the kitties and find out what happened to them."
+
+#: scripts/campaign/flight_script.gd
+msgid "Почта Снега отвечает! На ленте появились хвосты: один большой и два маленьких. Сколько котиков ждут помощи?"
+msgstr "The Snow post office answers! Tails appeared on the tape: one big and two small. How many kitties are waiting for help?"
+
+#: scripts/campaign/flight_script.gd
+msgid "Почтовая сумка"
+msgstr "The Mailbag"
+
+#: scripts/campaign/flight_script.gd
+msgid "Привет домой"
+msgstr "Hello Home"
+
+#: scripts/campaign/flight_script.gd
+msgid "Проверь защиту: позови тень"
+msgstr "Test the defense: call a shadow"
+
+#: scripts/campaign/flight_script.gd
+msgid "Проверь щит котолёта"
+msgstr "Check the catcopter's shield"
+
+#: scripts/campaign/flight_script.gd
+msgid "Пройди по следам в лес"
+msgstr "Follow the tracks into the forest"
+
+#: scripts/campaign/flight_script.gd
+msgid "Разгрузить"
+msgstr "Unload"
+
+#: scripts/campaign/flight_script.gd
+msgid "Разжечь печку"
+msgstr "Light the stove"
+
+#: scripts/campaign/flight_script.gd
+msgid "Размытая дорога"
+msgstr "The Washed-Out Road"
+
+#: scripts/campaign/flight_script.gd
+msgid "Разожги печку на почте"
+msgstr "Light the stove at the post office"
+
+#: scripts/campaign/flight_script.gd
+msgid "Рыжий свет погас. А белый огонёк всё мигает — в луже!"
+msgstr "The orange light went out. But the white light is still blinking — in the puddle!"
+
+#: scripts/campaign/flight_script.gd
+msgid "Рыжик ждёт тебя у почты. Узнай, почему погасли обе лампы."
+msgstr "Ginger is waiting for you at the post office. Find out why both lamps went out."
+
+#: scripts/campaign/flight_script.gd
+msgid "С вышки видно далеко. Найди на карте место, откуда мигает огонёк."
+msgstr "You can see far from the tower. Find the place on the map where the light blinks from."
+
+#: scripts/campaign/flight_script.gd
+msgid "С этого уступа видно всю площадку. Тени боятся света — их отгонит прожектор."
+msgstr "From this ledge you can see the whole pad. Shadows are afraid of light — a floodlight will chase them off."
+
+#: scripts/campaign/flight_script.gd
+msgid "Садись в котолёт и взлетай"
+msgstr "Get in the catcopter and take off"
+
+#: scripts/campaign/flight_script.gd
+msgid "Сверху тени отгонит прожектор."
+msgstr "A floodlight will chase off the shadows from above."
+
+#: scripts/campaign/flight_script.gd
+msgid "Сделай зеркало"
+msgstr "Make a mirror"
+
+#: scripts/campaign/flight_script.gd
+msgid "Сигнал ушёл. Почта Снега отвечает!"
+msgstr "The signal is sent. The Snow post office answers!"
+
+#: scripts/campaign/flight_script.gd
+msgid "След колёс ведёт в сад Мятки."
+msgstr "The wheel tracks lead to Minty's garden."
+
+#: scripts/campaign/flight_script.gd
+msgid "Следы ведут к ёлкам у трещины. Там кто-то есть!"
+msgstr "The tracks lead to the fir trees by the crack. Someone is there!"
+
+#: scripts/campaign/flight_script.gd
+msgid "Следы и стук"
+msgstr "Tracks and Tapping"
+
+#: scripts/campaign/flight_script.gd
+msgid "Следы путаются между ёлками. Найди на карте место, куда они ведут."
+msgstr "The tracks wind between the fir trees. Find the place on the map where they lead."
 
 #: scripts/campaign/flight_script.gd
 msgid "Слышно в обе стороны"
 msgstr "Heard Both Ways"
 
 #: scripts/campaign/flight_script.gd
+msgid "Сначала почини луч «туда». Для луча «обратно» понадобится новое зеркало."
+msgstr "First fix the “out” beam. The “back” beam will need a new mirror."
+
+#: scripts/campaign/flight_script.gd
+msgid "Сними почтовую сумку с крюка"
+msgstr "Take the mailbag off the hook"
+
+#: scripts/campaign/flight_script.gd
+msgid "Снять сумку"
+msgstr "Take the bag"
+
+#: scripts/campaign/flight_script.gd
 msgid "Собери груз для Снега: уголь и линзу. Вези ящики на санях и выбери, что ещё взять в полёт."
 msgstr "Gather the cargo for Snow: coal and a lens. Haul the crates on the sled and choose what else to take on the flight."
+
+#: scripts/campaign/flight_script.gd
+msgid "Спусти воду с нижней дороги"
+msgstr "Drain the water from the lower road"
+
+#: scripts/campaign/flight_script.gd
+msgid "Стекло нашлось! Теперь из него можно сделать зеркало."
+msgstr "Found the glass! Now you can make a mirror from it."
+
+#: scripts/campaign/flight_script.gd
+msgid "Сумка у тебя! Внутри лежит открытка."
+msgstr "You have the bag! There's a postcard inside."
+
+#: scripts/campaign/flight_script.gd
+msgid "Теперь ты знаешь, как выглядит тот дом. Найди его в телескоп у Звёздочки."
+msgstr "Now you know what that house looks like. Find it with Starry's telescope."
+
+#: scripts/campaign/flight_script.gd
+msgid "Тормоз отпущен. Сани едут за тобой!"
+msgstr "The brake is off. The sled follows you!"
+
+#: scripts/campaign/flight_script.gd
+msgid "Третий ящик"
+msgstr "The Third Crate"
+
+#: scripts/campaign/flight_script.gd
+msgid "Трещина"
+msgstr "The Crack"
 
 #: scripts/campaign/flight_script.gd
 msgid "Трое на перевале"
 msgstr "Three on the Pass"
 
 #: scripts/campaign/flight_script.gd
+msgid "Тук, тук, ту-у-ук — тот самый сигнал! Стучат из котельной."
+msgstr "Tap, tap, ta-a-ap — that very signal! The tapping comes from the boiler room."
+
+#: scripts/campaign/flight_script.gd
+msgid "Тут лежит сухой уголь для печки. Подведи сани к метке и погрузи ящик."
+msgstr "Dry coal for the stove is here. Bring the sled to the marker and load the crate."
+
+#: scripts/campaign/flight_script.gd
 msgid "Ты в Снегу! Найди троих котиков-почтальонов, доведи их до тёплой печки и зажги маяк."
 msgstr "You are in Snow! Find the three mail kitties, lead them to a warm stove and light the lighthouse."
+
+#: scripts/campaign/flight_script.gd
+msgid "Ты забрался по уступам на скалу. Маяк совсем рядом!"
+msgstr "You climbed the ledges up the cliff. The lighthouse is very close!"
+
+#: scripts/campaign/flight_script.gd
+msgid "Ты залез на островок! На крюке висит почтовая сумка."
+msgstr "You climbed up to the little island! A mailbag hangs on the hook."
+
+#: scripts/campaign/flight_script.gd
+msgid "Ты записал заказ для Снега: ящик угля и линза для маяка. Отдай его на склад — завтра соберём груз!"
+msgstr "You wrote down the order for Snow: a crate of coal and a lens for the lighthouse. Hand it in at the storehouse — tomorrow we'll pack the cargo!"
+
+#: scripts/campaign/flight_script.gd
+msgid "Ты поднялся по ступенькам. Маяк совсем рядом!"
+msgstr "You climbed the steps. The lighthouse is very close!"
+
+#: scripts/campaign/flight_script.gd
+msgid "Ты у ангара! Подведи сани к метке и разгрузи их."
+msgstr "You are at the hangar! Bring the sled to the marker and unload it."
+
+#: scripts/campaign/flight_script.gd
+msgid "Ты у маяка. Отсюда видно весь твой путь по снегу!"
+msgstr "You are at the lighthouse. From here you can see your whole path through the snow!"
+
+#: scripts/campaign/flight_script.gd
+msgid "Тёмные лампы"
+msgstr "Dark Lamps"
+
+#: scripts/campaign/flight_script.gd
+msgid "Уголь горит красным, медь — зелёным, кристалл — синим. Два цвета вместе дают новый."
+msgstr "Coal burns red, copper green, crystal blue. Two colors together make a new one."
+
+#: scripts/campaign/flight_script.gd
+msgid "Уголь и линза у ангара."
+msgstr "The coal and the lens are at the hangar."
+
+#: scripts/campaign/flight_script.gd
+msgid "Уголь на санях."
+msgstr "The coal is on the sled."
+
+#: scripts/campaign/flight_script.gd
+msgid "Уголёк остался за трещиной. Построй переход у ленточек Ивы."
+msgstr "Sooty is stuck behind the crack. Build a crossing at Willow's ribbons."
+
+#: scripts/campaign/flight_script.gd
+msgid "Узнай, сколько там котиков"
+msgstr "Find out how many kitties are there"
+
+#: scripts/campaign/flight_script.gd
+msgid "Узнай, что им привезти"
+msgstr "Find out what to bring them"
+
+#: scripts/campaign/flight_script.gd
+msgid "Шесть дуг"
+msgstr "Six Arcs"
+
+#: scripts/campaign/flight_script.gd
+msgid "Это мигает почта Снега! Бабушка узнала рисунок Уголька: он там с учениками и зовёт на помощь. Надо им ответить!"
+msgstr "It's the Snow post office blinking! Granny recognized Sooty's drawing: he's there with his students and calling for help. We have to answer them!"
+
+#: scripts/campaign/flight_script.gd
+msgid "Это почта Снега! Там мигает Уголёк с учениками."
+msgstr "It's the Snow post office! Sooty and his students are blinking from there."
 
 #: scripts/campaign/flight_script.gd
 msgid "лучи и зеркала, изготовление зеркала, световая азбука"
@@ -1001,6 +2659,28 @@ msgstr "steering the sled, repairing the track and choosing your gear"
 #: scripts/campaign/flight_script.gd
 msgid "чтение следов, прокладка перехода и сопровождение котиков"
 msgstr "reading tracks, building a crossing and escorting the kitties"
+
+#: scripts/campaign/mission.gd
+#: scripts/main.gd
+msgid "ГЛАВА %d ПРОЙДЕНА"
+msgstr "CHAPTER %d COMPLETE"
+
+#: scripts/campaign/mission.gd
+#: scripts/main.gd
+msgid "ГЛАВА ПРОВАЛЕНА"
+msgstr "CHAPTER FAILED"
+
+#: scripts/campaign/mission.gd
+msgid "Глава %d. %s"
+msgstr "Chapter %d. %s"
+
+#: scripts/campaign/mission.gd
+msgid "Котик выбился из сил."
+msgstr "Your kitty is worn out."
+
+#: scripts/campaign/mission.gd
+msgid "МУРЛЫКА"
+msgstr "GRANNY PURR"
 
 #: scripts/core/atelier.gd
 #: scripts/core/dna.gd
@@ -1364,10 +3044,6 @@ msgstr "Bag"
 #: scripts/core/avatar.gd
 msgid "Трёшка"
 msgstr "Calico"
-
-#: scripts/core/avatar.gd
-msgid "Уголёк"
-msgstr "Sooty"
 
 #: scripts/core/avatar.gd
 msgid "Удлинённый"
@@ -5000,6 +6676,14 @@ msgid "сундук заперт"
 msgstr "chest is locked"
 
 #: scripts/main.gd
+msgid " · дальше — «%s»"
+msgstr " · next — “%s”"
+
+#: scripts/main.gd
+msgid "Глава %d «%s»"
+msgstr "Chapter %d “%s”"
+
+#: scripts/main.gd
 msgid "Котолёт возит котиков в другие миры. Груз для него собирают в сундуках у доски склада."
 msgstr "The catcopter carries kitties to other worlds. Its cargo is gathered in the chests by the storage board."
 
@@ -5359,11 +7043,6 @@ msgstr "Clockwork Yard"
 #: scripts/net/world_list.gd
 msgid "Космосклон"
 msgstr "Cosmoslope"
-
-#: scripts/net/world_list.gd
-#: scripts/world/biomes.gd
-msgid "Мурград"
-msgstr "Murgrad"
 
 #: scripts/net/world_list.gd
 msgid "Резиновый лес"
@@ -6105,6 +7784,82 @@ msgstr "read a terminal; empty paw — take apart"
 msgid "что делает палец: копает или ставит"
 msgstr "what your finger does: digs or places"
 
+#: scripts/ui/end_screen.gd
+msgid "[C] — остаться на планете   [R] — новая попытка"
+msgstr "[C] — stay on the planet   [R] — try again"
+
+#: scripts/ui/end_screen.gd
+msgid "[N] — следующая глава   [R] — заново"
+msgstr "[N] — next chapter   [R] — again"
+
+#: scripts/ui/end_screen.gd
+msgid "[R] — новая попытка"
+msgstr "[R] — try again"
+
+#: scripts/ui/end_screen.gd
+msgid "Вся команда выбилась из сил. Проснётесь через %d с — к рассвету…"
+msgstr "The whole team is worn out. You'll wake up in %d s — by dawn…"
+
+#: scripts/ui/end_screen.gd
+msgid "Глазами: %s · A/D — следующий"
+msgstr "Watching: %s · A/D — next"
+
+#: scripts/ui/end_screen.gd
+msgid "Кнопка — остаться · тап мимо — новая попытка"
+msgstr "Button — stay · tap elsewhere — try again"
+
+#: scripts/ui/end_screen.gd
+msgid "Котик проснётся через %d с…"
+msgstr "Your kitty wakes up in %d s…"
+
+#: scripts/ui/end_screen.gd
+msgid "МУРРА СПАСЕНА"
+msgstr "MURRA IS SAVED"
+
+#: scripts/ui/end_screen.gd
+msgid "Новый рекорд звёзд!"
+msgstr "New star record!"
+
+#: scripts/ui/end_screen.gd
+msgid "Остаться на планете"
+msgstr "Stay on the planet"
+
+#: scripts/ui/end_screen.gd
+msgid "ПЕРЕДЫШКА"
+msgstr "A LITTLE REST"
+
+#: scripts/ui/end_screen.gd
+msgid "Радужный кот вышел из ядра, и тени ушли под землю."
+msgstr "The Rainbow Cat came out of the core, and the shadows went back underground."
+
+#: scripts/ui/end_screen.gd
+msgid "Рядом никого нет"
+msgstr "No one is nearby"
+
+#: scripts/ui/end_screen.gd
+msgid "Тапни — новая попытка"
+msgstr "Tap — try again"
+
+#: scripts/ui/end_screen.gd
+msgid "Тапни — следующая глава"
+msgstr "Tap — next chapter"
+
+#: scripts/ui/end_screen.gd
+msgid "Хардкор: ты — зритель до конца забега."
+msgstr "Hardcore: you're watching until the game ends."
+
+#: scripts/ui/end_screen.gd
+msgid "без передышек"
+msgstr "no rests"
+
+#: scripts/ui/end_screen.gd
+msgid "быстрее %d:%02d"
+msgstr "faster than %d:%02d"
+
+#: scripts/ui/end_screen.gd
+msgid "пройдена"
+msgstr "completed"
+
 #: scripts/ui/glitch_fx.gd
 msgid "Без экранных глитч-эффектов; тени не мерцают"
 msgstr "No screen glitch effects; shadows don't flicker"
@@ -6124,8 +7879,40 @@ msgid "нет"
 msgstr "no"
 
 #: scripts/ui/hud.gd
+msgid " (F9 — загрузить)"
+msgstr " (F9 — load)"
+
+#: scripts/ui/hud.gd
+msgid " — кнопка «журнал»"
+msgstr " — the “journal” button"
+
+#: scripts/ui/hud.gd
+msgid "(«журнал» → "
+msgstr "(“journal” → "
+
+#: scripts/ui/hud.gd
+msgid "(ПКМ поворачивает)"
+msgstr "(right click turns it)"
+
+#: scripts/ui/hud.gd
+msgid "(ПКМ — куда)"
+msgstr "(right click — direction)"
+
+#: scripts/ui/hud.gd
+msgid "(куда — тап в режиме «строить»)"
+msgstr "(direction — tap in “build” mode)"
+
+#: scripts/ui/hud.gd
+msgid "(поворачивает тап в режиме «строить»)"
+msgstr "(tap in “build” mode turns it)"
+
+#: scripts/ui/hud.gd
 msgid "S — спрыгнуть ниже · держи W — выше"
 msgstr "S — hop down · hold W — climb higher"
+
+#: scripts/ui/hud.gd
+msgid "W / S — лезть по лесенке"
+msgstr "W / S — climb the ladder"
 
 #: scripts/ui/hud.gd
 msgid "[E] — в банк: кассир пересчитает твои рыбки"
@@ -6156,6 +7943,18 @@ msgid "[E] — забрать мячик"
 msgstr "[E] — pick up the ball"
 
 #: scripts/ui/hud.gd
+msgid "«Прыжок» в воздухе"
+msgstr "“Jump” in the air"
+
+#: scripts/ui/hud.gd
+msgid "«Прыжок» — выпрыгнуть"
+msgstr "“Jump” — jump out"
+
+#: scripts/ui/hud.gd
+msgid "«прыжок» — выпрыгнуть"
+msgstr "“jump” — jump out"
+
+#: scripts/ui/hud.gd
 msgid "Вернуться в редактор карты [C]"
 msgstr "Back to the map editor [C]"
 
@@ -6168,6 +7967,10 @@ msgid "Держи W — запрыгнуть на уступ"
 msgstr "Hold W — hop onto the ledge"
 
 #: scripts/ui/hud.gd
+msgid "Джойстик вверх и вниз — лезть по лесенке"
+msgstr "Joystick up and down — climb the ladder"
+
+#: scripts/ui/hud.gd
 msgid "Джойстик вверх — запрыгнуть на уступ"
 msgstr "Joystick up — hop onto the ledge"
 
@@ -6176,12 +7979,60 @@ msgid "Джойстик вниз — спрыгнуть ниже"
 msgstr "Joystick down — hop down"
 
 #: scripts/ui/hud.gd
+msgid "Ешь (ПКМ)"
+msgstr "Eat (right click)"
+
+#: scripts/ui/hud.gd
+msgid "Ешь: возьми в лапу и тапни"
+msgstr "Eat: hold it and tap"
+
+#: scripts/ui/hud.gd
+msgid "Забери горелку и поставь на метку"
+msgstr "Pick up the burner and put it on the marker"
+
+#: scripts/ui/hud.gd
 msgid "Зовёт: %s"
 msgstr "Calling: %s"
 
 #: scripts/ui/hud.gd
+msgid "Импульс (Q)"
+msgstr "Pulse (Q)"
+
+#: scripts/ui/hud.gd
+msgid "Кнопка «импульс»"
+msgstr "The “pulse” button"
+
+#: scripts/ui/hud.gd
 msgid "Котику тут тесно: выберись на простор"
 msgstr "Too tight for a kitty: get out into the open"
+
+#: scripts/ui/hud.gd
+msgid "Открой рюкзак"
+msgstr "Open the backpack"
+
+#: scripts/ui/hud.gd
+msgid "Открой рюкзак (Tab)"
+msgstr "Open the backpack (Tab)"
+
+#: scripts/ui/hud.gd
+msgid "ПКМ гондолой у опоры"
+msgstr "right-click a pylon with the gondola"
+
+#: scripts/ui/hud.gd
+msgid "ПКМ гондолой у опоры — повесить"
+msgstr "right-click a pylon with the gondola — hang it"
+
+#: scripts/ui/hud.gd
+msgid "ПКМ ею у опоры"
+msgstr "right-click a pylon with it"
+
+#: scripts/ui/hud.gd
+msgid "ПКМ по мигалке"
+msgstr "Right-click the blinker"
+
+#: scripts/ui/hud.gd
+msgid "ПКМ по пианино"
+msgstr "Right-click the piano"
 
 #: scripts/ui/hud.gd
 msgid "ПКМ — взмахнуть пером: полетишь птичкой"
@@ -6196,8 +8047,40 @@ msgid "Подсказки по строительству мастерской"
 msgstr "Tips for building in the workshop"
 
 #: scripts/ui/hud.gd
+msgid "Посади семечко (ПКМ)"
+msgstr "Plant a seed (right click)"
+
+#: scripts/ui/hud.gd
+msgid "Посади семечко: возьми его в лапу и тапни по траве"
+msgstr "Plant a seed: hold it and tap the grass"
+
+#: scripts/ui/hud.gd
+msgid "Пробел в воздухе"
+msgstr "Space in the air"
+
+#: scripts/ui/hud.gd
+msgid "Пробел — выпрыгнуть"
+msgstr "Space — jump out"
+
+#: scripts/ui/hud.gd
 msgid "Скрыть подсказки"
 msgstr "Hide tips"
+
+#: scripts/ui/hud.gd
+msgid "Тап в режиме «строить» по пианино"
+msgstr "Tap the piano in “build” mode"
+
+#: scripts/ui/hud.gd
+msgid "Тап по мигалке в режиме «строить»"
+msgstr "Tap the blinker in “build” mode"
+
+#: scripts/ui/hud.gd
+msgid "Тапай по ней"
+msgstr "Tap it"
+
+#: scripts/ui/hud.gd
+msgid "Тапни зеркало"
+msgstr "Tap the mirror"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — взмахнуть пером: полетишь птичкой"
@@ -6218,6 +8101,82 @@ msgstr "You are a bird — fly! %d s left"
 #: scripts/ui/hud.gd
 msgid "Хозяйство зовёт: %d. Клик или [J] — журнал, страница «Хозяйство»"
 msgstr "The farm is calling: %d. Click or [J] — journal, “Farm” page"
+
+#: scripts/ui/hud.gd
+msgid "Щёлкай по ней"
+msgstr "Click on it"
+
+#: scripts/ui/hud.gd
+msgid "Щёлкни по зеркалу правой кнопкой мыши"
+msgstr "Right-click the mirror"
+
+#: scripts/ui/hud.gd
+msgid "веди джойстик вверх"
+msgstr "push the joystick up"
+
+#: scripts/ui/hud.gd
+msgid "выше, S — сесть"
+msgstr "higher, S — land"
+
+#: scripts/ui/hud.gd
+msgid "выше, джойстик вниз — сесть"
+msgstr "higher, joystick down — land"
+
+#: scripts/ui/hud.gd
+msgid "держи W"
+msgstr "hold W"
+
+#: scripts/ui/hud.gd
+msgid "к двери (ПКМ)"
+msgstr "to the door (right click)"
+
+#: scripts/ui/hud.gd
+msgid "к двери (тап в режиме «строить»)"
+msgstr "to the door (tap in “build” mode)"
+
+#: scripts/ui/hud.gd
+msgid "клавишей X"
+msgstr "with the X key"
+
+#: scripts/ui/hud.gd
+msgid "кнопкой «забрать»"
+msgstr "with the “pick up” button"
+
+#: scripts/ui/hud.gd
+msgid "наведи на воду"
+msgstr "point at the water"
+
+#: scripts/ui/hud.gd
+msgid "наведи на опору"
+msgstr "point at the pylon"
+
+#: scripts/ui/hud.gd
+msgid "нажми «прыжок» ещё раз — полетишь. Джойстик вверх — выше, вниз — пике"
+msgstr "tap “jump” again to fly. Joystick up — higher, down — dive"
+
+#: scripts/ui/hud.gd
+msgid "нажми пробел ещё раз — полетишь. W — вверх, S — пике"
+msgstr "press Space again to fly. W — up, S — dive"
+
+#: scripts/ui/hud.gd
+msgid "пробел — выпрыгнуть"
+msgstr "Space — jump out"
+
+#: scripts/ui/hud.gd
+msgid "тапни гондолой по опоре"
+msgstr "tap a pylon with the gondola"
+
+#: scripts/ui/hud.gd
+msgid "тапни ею по опоре"
+msgstr "tap a pylon with it"
+
+#: scripts/ui/hud.gd
+msgid "тапни по воде"
+msgstr "tap the water"
+
+#: scripts/ui/hud.gd
+msgid "тапни по опоре"
+msgstr "tap the pylon"
 
 #: scripts/ui/inventory_panel.gd
 msgid " (один груз остаётся всегда)"
@@ -7123,10 +9082,6 @@ msgstr "Chapters"
 #: scripts/ui/main_menu.gd
 msgid "Готов"
 msgstr "Ready"
-
-#: scripts/ui/main_menu.gd
-msgid "Готово"
-msgstr "Done"
 
 #: scripts/ui/main_menu.gd
 msgid "Готово: %s. Отправь его другу — у него «Загрузить» → «Принять файл»."
@@ -8369,10 +10324,6 @@ msgstr "Cat City"
 #: scripts/world/biomes.gd
 msgid "Горы"
 msgstr "Mountains"
-
-#: scripts/world/biomes.gd
-msgid "Грибной лес"
-msgstr "Mushroom forest"
 
 #: scripts/world/chronicle.gd
 msgid "Давно оставленное хозяйство стало общим — построек: %d"

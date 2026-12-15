@@ -927,18 +927,28 @@ func _intro_line() -> String:
 
 ## Заменить в строке слова клавиатуры и мыши словами пальца (таблица — пары «было, стало»).
 static func touch_words(text: String, words: Array) -> String:
+	# Строка уже на языке игрока (ADR-013, Л1г): слова клавиатуры и мыши ищем в переводе пары.
+	# Строка, которая ещё русская, меняется по русской паре — как раньше.
+	var shown: bool = Tr.language() != Tr.SOURCE and not _has_cyrillic(text)
 	for pair in words:
 		var from: String = String(pair[0])
 		var to: String = String(pair[1])
+		if shown:
+			from = Tr.s(from)
+			# Пустой замены не переводим: пустая строка в каталоге — его шапка.
+			to = Tr.s(to) if to != "" else ""
 		if text.contains(from):
 			text = text.replace(from, to)
-		elif Tr.language() != Tr.SOURCE:
-			# Строка уже на языке игрока (ADR-013): слова клавиатуры и мыши — в переводе пары.
-			# Пустой замены не переводим: пустая строка в каталоге — его шапка.
-			var from_shown: String = Tr.s(from)
-			if from_shown != from and text.contains(from_shown):
-				text = text.replace(from_shown, Tr.s(to) if to != "" else "")
 	return text
+
+
+static var _cyrillic: RegEx = null
+
+
+static func _has_cyrillic(text: String) -> bool:
+	if _cyrillic == null:
+		_cyrillic = RegEx.create_from_string("[А-Яа-яЁё]")   # i18n: нет
+	return _cyrillic.search(text) != null
 
 
 ## Строка, как её прочтёт игрок за этим устройством: на телефоне — без слов клавиатуры и
