@@ -13,7 +13,7 @@ extends ScenarioBase
 ##    скате сажает на скат; «вниз» роняет сквозь скат на верх стены; с ската — на трубу;
 ##  * перо ночной птицы погасло над крышей — котик опускается на неё, а не на улицу;
 ##  * уснул на крыше — на ней и лежит; записался на крыше — на ней и загрузился;
-##  * мячик уступов не замечает;
+##  * мячик ложится на уступ сверху, снизу сквозь него пролетает, с крутого ската скатывается;
 ##  * на башне ратуши блестит секретик: с крыши до него не допрыгнуть, перо погасло над
 ##    башней — котик на ней, +2 рыбки раз на мир, блеск гаснет.
 
@@ -399,16 +399,61 @@ func _sleep_and_save() -> void:
 # ------------------------------------------------------------------ МЯЧИК
 
 func _ball(house: VillageHouse) -> void:
-	var levels: Array = _levels(house)
-	var roof: float = float(levels[levels.size() - 1])
-	var at: Vector2 = Vector2(house.floor_left.x + house.wall_w() * 0.5 + 24.0, roof - 30.0)
-	var ball: ToyBall = ToyBall.create(at, Vector2.ZERO)
+	# Ровный уступ (подоконник, карниз, верх стены) шире мячика и крутой скат крыши.
+	var flat: PackedVector2Array = PackedVector2Array()
+	var steep: PackedVector2Array = PackedVector2Array()
+	for h in World.village_houses:
+		if not is_instance_valid(h):
+			continue
+		for l in (h as VillageHouse).ledges():
+			var line: PackedVector2Array = l
+			var w: float = line[line.size() - 1].x - line[0].x
+			if not World.ledge_sloped(line) and w >= 28.0 and (flat.is_empty() or line[0].y < flat[0].y):
+				flat = line
+			elif World.ledge_sloped(line) and line.size() == 3 and steep.is_empty() \
+					and absf(VillageHouse.line_dy(line, line[0].x + 2.0)) >= 0.6:
+				steep = line
+	if flat.is_empty() or steep.is_empty():
+		ok("в городе есть ровный уступ и крутой скат", false, "ровный %d, скат %d" % [flat.size(), steep.size()])
+		return
+	# Ровный уступ ловит мячик сверху: лёг и уснул на нём.
+	var mid: float = (flat[0].x + flat[flat.size() - 1].x) * 0.5
+	var ball: ToyBall = _drop_ball(Vector2(mid, flat[0].y - 40.0), Vector2.ZERO)
+	var lay: bool = await wait_until(func() -> bool: return ball.grounded and ball._still >= ToyBall.SLEEP_AFTER, 6.0)
+	await wait(1.0)
+	ok("мячик упал на уступ дома — лёг на него, а не на улицу, и уснул", lay and ball.on_ledge
+			and absf(ball.global_position.y + ToyBall.RADIUS - flat[0].y) < 1.0,
+			"низ мячика %.1f, уступ %.1f" % [ball.global_position.y + ToyBall.RADIUS, flat[0].y])
+	# Снизу сквозь уступ мячик пролетает, а падая обратно — ложится на него.
+	ball.queue_free()
+	ball = _drop_ball(Vector2(mid, flat[0].y + 12.0), Vector2(0.0, -260.0))
+	var above: bool = await wait_until(func() -> bool: return ball.global_position.y + ToyBall.RADIUS < flat[0].y - 4.0, 2.0)
+	var back: bool = await wait_until(func() -> bool: return ball.grounded and ball.on_ledge, 4.0)
+	ok("снизу сквозь уступ мячик пролетает, а падая обратно — ложится на него", above and back
+			and absf(ball.global_position.y + ToyBall.RADIUS - flat[0].y) < 1.0, "низ %.1f" % (ball.global_position.y + ToyBall.RADIUS))
+	ball.queue_free()
+	# Крутой скат: мячик катится туда, куда скат опускается, и падает с края.
+	var x0: float = steep[1].x + (steep[0].x - steep[1].x) * 0.3
+	var down: int = 1 if VillageHouse.line_dy(steep, x0) > 0.0 else -1
+	var top_y: float = VillageHouse.line_y(steep, x0)
+	ball = _drop_ball(Vector2(x0, top_y - 20.0), Vector2.ZERO)
+	var rolled: bool = await wait_until(func() -> bool: return ball.on_ledge and ball.grounded, 3.0)
+	var start_x: float = ball.global_position.x
+	var gone: bool = await wait_until(func() -> bool:
+		return (ball.global_position.x - start_x) * float(down) > 12.0 and not ball.on_ledge, 4.0)
+	var low: bool = await wait_until(func() -> bool: return ball.grounded, 6.0)
+	ok("с крутого ската мячик скатывается вниз и падает с края", rolled and gone and low
+			and ball.global_position.y > top_y, "x %.1f → %.1f, y %.1f (скат %.1f)" % [start_x, ball.global_position.x,
+			ball.global_position.y, top_y])
+	ball.queue_free()
+
+
+## Мячик в точке at со скоростью v — в мире.
+func _drop_ball(at: Vector2, v: Vector2) -> ToyBall:
+	var ball: ToyBall = ToyBall.create(at, v)
 	World.add_world_node(ball)
 	ball.global_position = at
-	await wait_until(func() -> bool: return ball.grounded, 6.0)
-	ok("мячик уступов не замечает: упал на улицу", ball.global_position.y > house.floor_left.y - 16.0,
-			"мячик %.1f, улица %.1f" % [ball.global_position.y, house.floor_left.y])
-	ball.queue_free()
+	return ball
 
 
 # ------------------------------------------------------------------ СЕКРЕТИК НА БАШНЕ

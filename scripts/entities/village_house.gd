@@ -1255,6 +1255,17 @@ static func line_top(line: PackedVector2Array) -> float:
 	return top
 
 
+## Уклон ломаной под x со знаком: на сколько px она опускается за 1 px хода вправо (меньше
+## нуля — поднимается). Мячик катится туда, куда скат опускается.
+static func line_dy(line: PackedVector2Array, x: float) -> float:
+	for i in line.size() - 1:
+		var a: Vector2 = line[i]
+		var b: Vector2 = line[i + 1]
+		if x <= b.x or i == line.size() - 2:
+			return (b.y - a.y) / maxf(b.x - a.x, 0.001)
+	return 0.0
+
+
 ## Уклон ломаной под x: на сколько px она поднимается или опускается за 1 px хода (0 — ровно).
 static func line_slope(line: PackedVector2Array, x: float) -> float:
 	for i in line.size() - 1:

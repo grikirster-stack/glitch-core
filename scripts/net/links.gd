@@ -531,15 +531,31 @@ static func take_parcels() -> Array:
 
 
 ## Посылки, пришедшие в этот мир, — соседу (KeeperPost.receive_parcel). Соседа в мире нет — их
-## некому принять: в журнал, и всё (заказов от такого мира и не бывает).
+## некому принять: в журнал, и всё (заказов от такого мира и не бывает). Принял — мир сразу
+## записывается: файл посылки уже стёрт, и упади служба до рассвета, посылка пропала бы.
 static func deliver_parcels() -> void:
+	var got: int = 0
 	for p in take_parcels():
 		var post: KeeperPost = World.keeper_post()
 		if post != null and is_instance_valid(post) and not post.rules().is_empty():
 			post.receive_parcel(String(p["name"]), String(p["nick"]), p["items"])
+			got += 1
 			print("СОЗВЕЗДИЕ: посылка почтой из мира «%s» — соседу" % String(p["name"]))
 		else:
 			print("СОЗВЕЗДИЕ: посылка почтой из мира «%s» — принять некому" % String(p["name"]))
+	if got > 0:
+		save_world("посылка почтой пришла")   # i18n: нет — повод для журнала сервера
+
+
+## Записать мир сейчас (автосохранение выделенного сервера, NetCoop.save_now): вещи между
+## мирами ушли или пришли. Мир пишется на рассвете, а почта улетает чуть позже — упади служба
+## до следующего рассвета, посылка ушла бы, а вещи вернулись бы в сундук: дубль. Вне сервера
+## (одиночная игра, глава) — ничего. true — записано.
+static func save_world(why: String) -> bool:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var scene: Node = tree.current_scene if tree != null else null
+	var coop: NetCoop = scene.get("net_coop") as NetCoop if scene != null else null
+	return coop != null and coop.save_now(why)
 
 
 ## Стереть папку созвездия — для тестов.
