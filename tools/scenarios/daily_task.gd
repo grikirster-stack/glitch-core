@@ -1,12 +1,13 @@
 extends ScenarioBase
 ## Задание дня (docs/adr/0023-daily-world.md, § 7; DailyWorld.TASKS, DailyTask).
-##  * у каждого дня одно задание из списка, по кругу: назавтра оно всегда другое, за десять
+##  * у каждого дня одно задание из списка, по кругу: назавтра оно всегда другое, за одиннадцать
 ##    дней проходят все; круг не рвётся на конце месяца, в високосный день и под Новый год;
 ##  * задание есть только у мира дня в его слоте: в обычном мире, в мире с номером-датой в
 ##    другом слоте и в мастерской его нет;
 ##  * каждое задание засчитывается своим делом — ночь, руда, тени, задание жителя, семечки,
-##    глубина, Большой Мур, труба своего дома, телескоп Звездочёта, секретик в домике, — и
-##    чужое дело в счёт не идёт;
+##    глубина, Большой Мур, труба своего дома, телескоп Звездочёта, секретик в домике, котёнок с
+##    крыши, — и чужое дело в счёт не идёт; с заданием «котёнок» малыш на крыше бывает в каждую
+##    смену, пока задание не выполнено (#1048);
 ##  * выполнено — строка героям и отметка; второй раз не празднуют; наград нет;
 ##  * в мире, где Большому Муру негде жить, его задание заменяется на «переживи ночь», и мир
 ##    это помнит; так же — в мире без Мурграда задания про трубу, телескоп и секретик;
@@ -46,6 +47,7 @@ func run() -> void:
 	await _roof()
 	await _scope()
 	await _secret()
+	_kitten()
 	_no_village()
 	_saved()
 	_lines()
@@ -140,7 +142,7 @@ func _calendar() -> void:
 		var text: String = String(t["text"])
 		if int(t["need"]) < 1 or text == "" or text.length() > 48 or text.ends_with(".") or text[0] != text[0].to_lower():
 			texts_ok = false
-	ok("заданий десять, ключи разные; цель — короткая строка, которая встаёт после «Задание дня: »", DailyWorld.TASKS.size() == 10
+	ok("заданий одиннадцать, ключи разные; цель — короткая строка, которая встаёт после «Задание дня: »", DailyWorld.TASKS.size() == 11
 			and keys.size() == DailyWorld.TASKS.size() and texts_ok)
 	ok("13 декабря 2026 — «найди Большого Мура и погладь его», 14-го — секретик, 15-го — «переживи ночь»",
 			String(DailyWorld.task_of(20261213)["key"]) == "mur" and String(DailyWorld.task_of(20261214)["key"]) == "secret"
@@ -149,7 +151,7 @@ func _calendar() -> void:
 			"%s, %s, %s" % [String(DailyWorld.task_of(20261213)["key"]), String(DailyWorld.task_of(20261214)["key"]),
 			String(DailyWorld.task_of(20261215)["key"])])
 	# Задания про Мурград в круге не стоят подряд: день в деревне, день — в поле и под землёй.
-	var village_keys: Array = ["quest", "roof", "scope", "secret"]
+	var village_keys: Array = ["quest", "roof", "kitten", "scope", "secret"]
 	var in_row: int = 0
 	for i in DailyWorld.TASKS.size():
 		var here: String = String(DailyWorld.TASKS[i]["key"])
@@ -176,7 +178,7 @@ func _calendar() -> void:
 			if seen.size() != DailyWorld.TASKS.size():
 				short_week += 1
 		d = _next(d)
-	ok("назавтра задание всегда другое, за десять дней проходят все — и через конец месяца, 29 февраля и Новый год",
+	ok("назавтра задание всегда другое, за одиннадцать дней проходят все — и через конец месяца, 29 февраля и Новый год",
 			same == 0 and short_week == 0 and DailyWorld.number(d) > 20300000, "повторов %d, неполных кругов %d" % [same, short_week])
 	ok("вчера считается и через начало месяца и года; 1 марта високосного года — после 29 февраля",
 			DailyWorld.day_before({"year": 2027, "month": 1, "day": 1}) == {"year": 2026, "month": 12, "day": 31}
@@ -514,6 +516,63 @@ func _secret() -> void:
 	await wait(0.3)
 
 
+# ------------------------------------------------------------------ КОТЁНОК С КРЫШИ
+
+## «Сними котёнка с крыши и отнеси домой» (#1048): в мире дня с этим заданием малыш на крыше в
+## каждую смену со второй, пока задание не выполнено; донёс домой — выполнено. Как малыша носят
+## и отдают, проверяет kitten_roof.
+func _kitten() -> void:
+	var keep: Array = [Game.day_number, Game.time_of_day, Game.kitten_key, Game.kittens_saved, Game.kittens_in_scenario]
+	# Смена, в которую обычный жребий котят не даёт.
+	var quiet: int = -1
+	for d in range(Balance.KITTEN_FROM_DAY, Balance.KITTEN_FROM_DAY + 60):
+		if Game.kitten_order(World.world_seed, d).is_empty():
+			quiet = d
+			break
+	Game.kittens_in_scenario = true
+	Game.time_of_day = 0.3
+	Game.day_number = quiet
+	# Другое задание — в такую смену котят нет, как и раньше.
+	_as_daily(_day_of("night"))
+	Game.kitten_key = ""
+	Game._tick_kitten()
+	var none: bool = not is_instance_valid(Game._kitten)
+	_as_daily(_day_of("kitten"))
+	ok("задание «котёнок» в этом мире выполнимо: есть крыша, куда малыш сядет", _key() == "kitten" and DailyTask.possible("kitten"))
+	Game.kitten_key = ""
+	Game._tick_kitten()
+	var k: Kitten = Game._kitten if is_instance_valid(Game._kitten) else null
+	ok("в смену без котят по жребию — с этим заданием малыш на крыше; с другим заданием — нет", quiet >= 0 and none
+			and k != null and DailyTask.wants("kitten"), "смена %d" % quiet)
+	var other: bool = Game.daily_have == 0 and not Game.daily_done
+	if k != null:
+		Game.kitten_saved(k, player)
+	ok("«сними котёнка с крыши»: донёс малыша домой — задание выполнено, героям сказано", other and Game.daily_done
+			and not DailyTask.wants("kitten") and note_has("Задание дня выполнено: сними котёнка с крыши и отнеси домой"), _notes())
+	# Выполнено — в следующую тихую смену котят снова нет: жребий как у всех.
+	var next_quiet: int = -1
+	for d in range(quiet + 1, quiet + 60):
+		if Game.kitten_order(World.world_seed, d).is_empty():
+			next_quiet = d
+			break
+	if k != null and is_instance_valid(k):
+		k.queue_free()
+	Game._kitten = null
+	Game.day_number = next_quiet
+	Game.kitten_key = ""
+	Game._tick_kitten()
+	ok("задание выполнено — в тихую смену малыша снова нет", next_quiet >= 0 and not is_instance_valid(Game._kitten),
+			"смена %d" % next_quiet)
+	if is_instance_valid(Game._kitten):
+		Game._kitten.queue_free()
+	Game._kitten = null
+	Game.day_number = int(keep[0])
+	Game.time_of_day = float(keep[1])
+	Game.kitten_key = String(keep[2])
+	Game.kittens_saved = int(keep[3])
+	Game.kittens_in_scenario = bool(keep[4])
+
+
 ## Снять в профиле флажок «секретик найден» с ключом key.
 func _forget_secret(key: String) -> void:
 	var cfg: ConfigFile = ConfigFile.new()
@@ -523,17 +582,17 @@ func _forget_secret(key: String) -> void:
 		Profile.store(cfg, Profile.default_path())
 
 
-## Мир без Мурграда: задания про трубу, телескоп и секретик заменяются на «переживи ночь».
+## Мир без Мурграда: задания про трубу, телескоп, секретик и котёнка заменяются на «переживи ночь».
 func _no_village() -> void:
 	var houses: Array = World.village_houses
 	World.village_houses = []
 	var swapped: PackedStringArray = PackedStringArray()
-	for key in ["roof", "scope", "secret"]:
+	for key in ["roof", "scope", "secret", "kitten"]:
 		_as_daily(_day_of(String(key)))
 		swapped.append(_key())
 	World.village_houses = houses
-	ok("в мире без Мурграда задания про трубу, телескоп и секретик заменяются на «переживи ночь», и мир это помнит",
-			swapped == PackedStringArray(["night", "night", "night"]) and Game.daily_key == "night" and _key() == "night",
+	ok("в мире без Мурграда задания про трубу, телескоп, секретик и котёнка заменяются на «переживи ночь», и мир это помнит",
+			swapped == PackedStringArray(["night", "night", "night", "night"]) and Game.daily_key == "night" and _key() == "night",
 			str(swapped))
 
 

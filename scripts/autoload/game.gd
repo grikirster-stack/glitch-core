@@ -2246,18 +2246,24 @@ func _tick_kitten() -> void:
 	var key: String = kitten_event_key()
 	if kitten_key == key:
 		return
-	for owner in kitten_order(World.world_seed, day_number):
+	var order: Array = kitten_order(World.world_seed, day_number)
+	# Задание мира дня — снять котёнка (DailyTask): малыш на крыше в каждую смену, пока его не
+	# сняли. Чей — тот же жребий смены, только без пропуска.
+	if order.is_empty() and DailyTask.wants("kitten"):
+		order = kitten_order(World.world_seed, day_number, true)
+	for owner in order:
 		if spawn_kitten(int(owner)) != null:
 			return
 	kitten_key = key   # сегодня котята дома — или лезть им некуда
 
 
 ## Чьи малыши в смену day мира seed могут оказаться на крыше — по порядку, кого пробовать
-## первым. Пусто — день без котят (шанс события — Balance.KITTEN_CHANCE).
-static func kitten_order(seed: int, day: int) -> Array:
+## первым. Пусто — день без котят (шанс события — Balance.KITTEN_CHANCE); always — событие
+## есть в любую смену (задание мира дня), порядок хозяев — тот же.
+static func kitten_order(seed: int, day: int, always: bool = false) -> Array:
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
 	r.seed = (seed ^ KITTEN_SALT) + day * 6151
-	if r.randf() >= Balance.KITTEN_CHANCE:
+	if r.randf() >= Balance.KITTEN_CHANCE and not always:
 		return []
 	var owners: Array = Village.KITTENS.keys()
 	owners.sort()
@@ -2273,16 +2279,27 @@ func kitten_event_key() -> String:
 	return "%d:%d" % [int(World.world_seed), day_number]
 
 
+## Где на крыше дома жителя owner сидел бы его малыш — самое высокое место, куда герой
+## залезает с земли. Vector2.INF — жителя, дома или малыша нет либо на крышу с земли не залезть.
+func kitten_spot(owner: int) -> Vector2:
+	if not Village.KITTENS.has(owner):
+		return Vector2.INF
+	var house: VillageHouse = World.house_of(owner)
+	if house == null or owner >= World.village_npcs.size() or World.village_npcs[owner] == null:
+		return Vector2.INF
+	var spot: Vector2 = house.climb_spot()
+	if not spot.is_finite() or spot.y > house.floor_left.y - KITTEN_ROOF:
+		return Vector2.INF
+	return spot
+
+
 ## Посадить малыша жителя owner на крышу его дома — туда, куда герой залезает с земли. null —
 ## жителя или дома в этом мире нет либо на крышу с земли не залезть.
 func spawn_kitten(owner: int) -> Kitten:
-	if not Net.is_authority() or not Village.KITTENS.has(owner):
+	if not Net.is_authority():
 		return null
-	var house: VillageHouse = World.house_of(owner)
-	if house == null or owner >= World.village_npcs.size() or World.village_npcs[owner] == null:
-		return null
-	var spot: Vector2 = house.climb_spot()
-	if not spot.is_finite() or spot.y > house.floor_left.y - KITTEN_ROOF:
+	var spot: Vector2 = kitten_spot(owner)
+	if not spot.is_finite():
 		return null
 	if _kitten != null and is_instance_valid(_kitten):
 		_kitten.queue_free()
@@ -2323,6 +2340,7 @@ func kitten_picked(k: Kitten, hero: Node2D) -> void:
 func kitten_saved(k: Kitten, hero: Node2D) -> void:
 	kittens_saved += 1
 	kitten_key = kitten_event_key()
+	DailyTask.note("kitten")
 	# Хроника мира помнит, кто снял малыша: «Котёнок Пушок снят с крыши — герой дня: Кира».
 	Chronicle.note("kitten", Chronicle.nick_of(hero) if hero != null and is_instance_valid(hero) else "", k.pet_name())
 	if hero != null and is_instance_valid(hero) and hero.has_method("tell"):

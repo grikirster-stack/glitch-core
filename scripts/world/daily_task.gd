@@ -55,9 +55,15 @@ static func task() -> Dictionary:
 
 
 ## Можно ли выполнить задание key в этом мире. Большому Муру нужен ровный луг, трубе — дом
-## героя, телескопу — обсерватория, секретику — домик: в редком мире Мурграда нет.
+## героя, телескопу — обсерватория, секретику — домик, котёнку — крыша, на которую он сядет: в
+## редком мире Мурграда нет.
 static func possible(key: String) -> bool:
 	match key:
+		"kitten":
+			for owner in Village.KITTENS.keys():
+				if Game.kitten_spot(int(owner)).is_finite():
+					return true
+			return false
 		"mur":
 			return _mur_lives()
 		"roof":
@@ -95,10 +101,18 @@ static func done() -> bool:
 	return Game.daily_done and not task().is_empty()
 
 
+## Задание этого мира — key, и оно ещё не выполнено: событие, которое нужно заданию, должно
+## случиться (котёнок на крыше — Game._tick_kitten).
+static func wants(key: String) -> bool:
+	if Game.daily_done:
+		return false
+	return String(task().get("key", "")) == key
+
+
 ## В мире случилось то, что считают заданием дня: житель принял задание ("quest"), посажено
 ## семечко ("seeds"), Большого Мура погладили ("mur"), котик встал на трубу своего дома
-## ("roof"), заглянул в телескоп Звездочёта ("scope") или в тайник домика ("secret"). В счёт
-## идёт, только если задание этого мира — как раз оно.
+## ("roof"), заглянул в телескоп Звездочёта ("scope") или в тайник домика ("secret"), донёс
+## котёнка с крыши домой ("kitten"). В счёт идёт, только если задание этого мира — как раз оно.
 static func note(key: String, n: int = 1) -> void:
 	if Game.daily_done or not Net.is_authority():
 		return
