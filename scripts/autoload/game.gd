@@ -1880,7 +1880,8 @@ func plant_fell(i: int) -> Array:
 
 
 ## Посадить семечко seed_id в клетку cell (хост). "" — посажено, иначе — почему нет.
-## Дерево берёт ДНК посадившего p (Player.dna — пока это нашивка из ателье) и растёт по ней.
+## Дерево берёт ДНК посадившего p (Player.dna — пока это нашивка из ателье) и растёт по ней;
+## растение помнит его ник (Plant.by).
 func plant_seed(p, seed_id: int, cell: Vector2i) -> String:
 	var kind: String = World.seed_kind(seed_id)
 	if kind == "":
@@ -1891,7 +1892,8 @@ func plant_seed(p, seed_id: int, cell: Vector2i) -> String:
 	if not Net.is_authority():
 		return ""
 	var dna: int = int(p.get("dna")) if p != null and is_instance_valid(p) and p.get("dna") != null else 0
-	World.add_planted(kind, cell.x, cell.y + 1, game_time, dna)
+	var by: String = String(p.get("nick")) if p != null and is_instance_valid(p) and p.get("nick") != null else ""
+	World.add_planted(kind, cell.x, cell.y + 1, game_time, dna, by)
 	DailyTask.note("seeds")   # задание дня «посади три семечка» (ADR-023, § 7)
 	_flora_added()
 	_flora_dirty = true

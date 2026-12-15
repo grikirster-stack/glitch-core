@@ -12,11 +12,16 @@ extends ScenarioBase
 ##  * колоски ДНК не берут;
 ##  * в записи растения ДНК — шестое поле, только у дерева с ДНК; сохранение и загрузка;
 ##  * мусор вместо ДНК в чужой записи не принимается;
-##  * лесоруб сажает на месте срубленного — росток с той же ДНК.
+##  * лесоруб сажает на месте срубленного — росток с той же ДНК;
+##  * растение помнит, кто его посадил (#1067): ник — седьмое поле записи, табличка «посадил
+##    котик …» видна, пока герой стоит рядом, — у одного растения, ближнего; сменил ник — старое
+##    дерево подписано по-старому; подписаны деревья и куст, колоски — нет;
+##    дерево генератора и дерево редактора — без подписи; что не ник, то не подпись; подпись
+##    стоит не больше 40 байт на посаженное растение, у срубленного её в записи нет.
 
 const HEART: int = 0     ## схема ателье «сердечко»: красный и белый
 const FISH: int = 3      ## «рыбка»: голубой и чёрный
-const GLADE: int = 60
+const GLADE: int = 96
 
 
 var _origin: Vector2i = Vector2i.ZERO
@@ -36,6 +41,8 @@ func run() -> void:
 		player.inv.slots[i] = ItemStack.new()
 	player.inv.changed.emit()
 	UI.hud.clear_notes()
+
+	ok("на полянке хватает свободных столбцов под все посадки", _cols.size() >= 6, "столбцов %d" % _cols.size())
 
 	# --- 1. ДНК с нашивки.
 	var heart: PackedByteArray = Atelier.guide_cells(HEART)
@@ -95,12 +102,34 @@ func run() -> void:
 	var apple: Plant = await _plant(IDs.I.SEED_APPLE)
 	ok("росток взял ДНК посадившего, об этом сказано", apple != null and apple.dna == d_heart
 			and note_has("взял твою ДНК — красный и белый"), "ДНК %d" % (apple.dna if apple != null else -1))
+	# Кто посадил (#1067): ник — на день посадки; табличка — пока герой рядом.
+	var nick: String = String(player.nick)
+	ok("росток помнит, кто его посадил: табличка «посадил котик …» видна, пока герой стоит рядом", apple != null
+			and nick != "" and apple.by == nick and apple.by_text() == "посадил котик %s" % nick and apple.by_shown()
+			and _tag(apple) == apple.by_text()
+			and apple.by_at().y <= -(Player.SIZE.y + NetPlayers.NickTag.LIFT + 10.0), "«%s», видна %s, место %s" % [apple.by_text() if apple != null else "",
+			str(apple != null and apple.by_shown()), str(apple.by_at() if apple != null else Vector2.ZERO)])
+	# Табличка — строка игрока: на английском она английская (ADR-013).
+	Tr.set_language("en", false)
+	var en_sign: String = apple.by_text() if apple != null else ""
+	Tr.set_language(Tr.SOURCE, false)
+	ok("по-английски на табличке — «planted by …»", en_sign == "planted by %s" % nick, en_sign)
 
 	# --- 4. Сменил нашивку: старое дерево прежнее, новое — по новой.
 	player.set_chest(fish)
 	var sakura: Plant = await _plant(IDs.I.SEED_SAKURA)
 	ok("сменил нашивку — новое дерево с новой ДНК, старое — с прежней", sakura != null and sakura.dna == d_fish
 			and apple != null and apple.dna == d_heart)
+	ok("герой ушёл к другому ростку — у первого таблички нет, у нового есть", apple != null and sakura != null
+			and not apple.by_shown() and sakura.by_shown() and sakura.by == nick
+			and _tag(apple) == "" and _tag(sakura) == sakura.by_text(), "«%s», «%s»" % [_tag(apple), _tag(sakura)])
+	# Сменил ник: старые деревья подписаны по-старому, новое — по-новому.
+	player.nick = "Тим"
+	var renamed: Plant = await _plant(IDs.I.SEED_BUSH)
+	player.nick = nick
+	ok("сменил ник — новый куст подписан новым ником, старые деревья — прежним", renamed != null and renamed.by == "Тим"
+			and renamed.by_text() == "посадил котик Тим" and apple != null and apple.by == nick,
+			"«%s»" % (renamed.by if renamed != null else ""))
 
 	# --- 5. Без нашивки — обычное дерево; про ателье — один раз.
 	player.set_chest(PackedByteArray())
@@ -120,6 +149,19 @@ func run() -> void:
 	var wheat: Plant = await _plant(IDs.I.WHEAT)
 	ok("колоски ДНК не берут", wheat != null and wheat.kind == "wheat" and wheat.dna == Dna.NONE
 			and not Plant.takes_dna("wheat") and Plant.takes_dna("apple") and Plant.takes_dna("bush"))
+	ok("колоски — урожай, а не дерево: их не подписывают, в записи пять полей", wheat != null and wheat.by == ""
+			and not wheat.by_shown() and (World.plant_specs()[wheat.index] as Array).size() == 5,
+			str(World.plant_specs()[wheat.index]) if wheat != null else "")
+	# Между двумя подписанными растениями E дотягивается до обоих — табличка у ближнего, одна.
+	if plain2 != null:
+		var px: int = World.world_to_cell(plain2.global_position).x
+		var twin: Plant = World.add_planted("bush", px + 3, _origin.y, Game.game_time, 0, "Борис")
+		player.global_position = Vector2(float((px + 1) * World.TILE) + 8.0, float(_origin.y * World.TILE) - 11.0)
+		var at_first: bool = plain2.by_shown() and not twin.by_shown()
+		player.global_position.x += float(World.TILE)
+		ok("между двумя подписанными растениями табличка одна — у того, что ближе к герою", at_first
+				and twin.by_shown() and not plain2.by_shown() and twin.by_text() == "посадил котик Борис",
+				"у яблони %s, у куста %s" % [str(at_first), str(twin.by_shown())])
 
 	ok("в карточке семечка сказано про ДНК", ItemNotes.has_howto(IDs.I.SEED_APPLE)
 			and " ".join(ItemNotes.howto(IDs.I.SEED_APPLE)).contains("ДНК")
@@ -131,17 +173,53 @@ func run() -> void:
 		finish()
 		return
 	var specs: Array = World.plant_specs()
-	ok("в записи растения ДНК — шестое поле, только у дерева с ДНК", (specs[apple.index] as Array).size() == 6
-			and int(specs[apple.index][5]) == d_heart and (specs[plain.index] as Array).size() == 5
-			and (specs[0] as Array).size() == 5)
+	ok("в записи растения ДНК — шестое поле, ник посадившего — седьмое; у дерева генератора их нет",
+			(specs[apple.index] as Array).size() == 7 and int(specs[apple.index][5]) == d_heart
+			and String(specs[apple.index][6]) == nick and (specs[plain.index] as Array).size() == 7
+			and int(specs[plain.index][5]) == Dna.NONE and String(specs[plain.index][6]) == nick
+			and (specs[0] as Array).size() == 5, str(specs[apple.index]))
+	# Цена подписи в сети: список растений уходит клиентам целиком при каждой перемене.
+	var unsigned: Array = (specs[apple.index] as Array).slice(0, 6)
+	var longest: Array = unsigned.duplicate()
+	longest.append("Щ".repeat(Net.NICK_MAX))
+	var cost: int = var_to_bytes(specs[apple.index]).size() - var_to_bytes(unsigned).size()
+	var worst: int = var_to_bytes(longest).size() - var_to_bytes(unsigned).size()
+	# Тот же список без подписей — каким он был до них: пять полей и ДНК, если она есть.
+	var unsigned_specs: Array = []
+	var signed: int = 0
+	for s in specs:
+		var row: Array = (s as Array).slice(0, 5)
+		if (s as Array).size() > 5 and int(s[5]) != 0:
+			row.append(s[5])
+		if (s as Array).size() > 6:
+			signed += 1
+		unsigned_specs.append(row)
+	ok("подпись в записи — не больше 40 байт на посаженное растение, даже с самым длинным ником", cost > 0
+			and cost <= worst and worst <= 40, "ник «%s» — %d Б, ник из %d букв — %d Б; растений в мире %d, подписанных %d, пакет растений %d Б, без подписей — %d Б" % [
+			nick, cost, Net.NICK_MAX, worst, specs.size(), signed, var_to_bytes({"f": Game.flora, "p": specs}).size(),
+			var_to_bytes({"f": Game.flora, "p": unsigned_specs}).size()])
+	# Дерево без ника (рассвет, редактор карты): с ДНК запись — шесть полей, как раньше.
+	var edited: Plant = World.add_planted("apple", _origin.x + GLADE - 2, _origin.y, Plant.BORN_GROWN, d_heart)
+	ok("дерево, которое сажал не котик, — без подписи: запись из шести полей, таблички нет", edited.by == ""
+			and edited.by_text() == "" and not edited.by_shown() and (World.plant_specs()[edited.index] as Array).size() == 6)
+	# Срубленному растению подпись ни к чему: в записи ника нет — список растений зря не растёт.
+	if renamed != null:
+		renamed.alive = false
+		ok("срубленное растение — в записи без ника, таблички нет", not renamed.by_shown()
+				and (World.plant_specs()[renamed.index] as Array).size() == 6, str(World.plant_specs()[renamed.index]))
 	var ia: int = apple.index
 	var isk: int = sakura.index
+	var iw: int = wheat.index if wheat != null else -1
+	var ip: int = plain.index
 	var applied: bool = Save.apply(Save.decode(Save.encode(Save.gather())))
 	apple = World.plants[ia] if ia < World.plants.size() else null
 	sakura = World.plants[isk] if isk < World.plants.size() else null
 	ok("сохранение и загрузка: ДНК у деревьев та же", applied and apple != null and sakura != null
 			and apple.kind == "apple" and apple.dna == d_heart and sakura.dna == d_fish,
 			"применено %s" % str(applied))
+	ok("сохранение и загрузка: и подпись у деревьев та же", apple != null and sakura != null and apple.by == nick
+			and sakura.by == nick and ip < World.plants.size() and (World.plants[ip] as Plant).by == nick,
+			"«%s»" % (apple.by if apple != null else ""))
 
 	# --- 8. Мусор вместо ДНК в чужой записи.
 	if apple != null:
@@ -152,14 +230,39 @@ func run() -> void:
 		forged[apple.index][5] = d_heart
 		World.apply_plant_specs(forged)
 		ok("а настоящая ДНК из записи встаёт на место", apple.dna == d_heart)
+		# Запись из шести полей (мир старше подписей) — дерево без подписи. Что не ник — не подпись.
+		ok("старая запись без ника читается: ДНК на месте, подписи нет", apple.by == "" and apple.by_text() == "")
+		var junk: PackedStringArray = PackedStringArray()
+		for bad in [7, "я", "ник@плохой", "оченьдлинныйникизмногихбукв", "  ", ["Аня"]]:
+			forged[apple.index] = [apple.kind, forged[apple.index][1], forged[apple.index][2], forged[apple.index][3], true, d_heart, bad]
+			World.apply_plant_specs(forged)
+			if apple.by != "":
+				junk.append("%s → «%s»" % [str(bad), apple.by])
+		forged[apple.index][6] = "Аня"
+		World.apply_plant_specs(forged)
+		ok("мусор вместо ника в чужой записи — подписи нет; настоящий ник встаёт на место", junk.is_empty() and apple.by == "Аня"
+				and apple.dna == d_heart, "%s | «%s»" % [" | ".join(junk), apple.by])
+		# Колоски подписи не берут — и из чужой записи тоже.
+		var crop: Plant = World.plants[iw] if iw >= 0 and iw < World.plants.size() else null
+		if crop != null and crop.kind == "wheat":
+			forged = World.plant_specs()
+			forged[iw] = ["wheat", forged[iw][1], forged[iw][2], forged[iw][3], true, 0, "Аня"]
+			World.apply_plant_specs(forged)
+			ok("ник в чужой записи колосков не принимается", crop.by == "" and not crop.by_shown())
 
 		# --- 9. Лесоруб рубит взрослое дерево и сажает на его месте: росток с той же ДНК.
 		apple.born = Game.game_time - float(Plant.info("apple")["grow"]) - 1.0
 		var got: Array = Game.plant_fell(apple.index)
-		ok("лесоруб срубил дерево с ДНК — росток на его месте с той же ДНК", not got.is_empty() and apple.alive
-				and not apple.grown() and apple.dna == d_heart)
+		ok("лесоруб срубил дерево с ДНК — росток на его месте с той же ДНК и той же подписью", not got.is_empty() and apple.alive
+				and not apple.grown() and apple.dna == d_heart and apple.by == "Аня")
 	_cleanup(worn)
 	finish()
+
+
+## Что сейчас написано на табличке растения ("" — таблички нет).
+func _tag(p: Plant) -> String:
+	var tag: Node = p.get_node_or_null("ByTag") if p != null else null
+	return String(tag.get("shown")) if tag != null else ""
 
 
 func _cleanup(worn: PackedByteArray) -> void:

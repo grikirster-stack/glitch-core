@@ -248,6 +248,13 @@ var want_id: int = IDs.I.NONE
 ## Краска: клетки, где котик покрасил пол, — смещения от пульта, по порядку. Она принадлежит
 ## пульту: «на место» её стирает, сняли пульт — её нет. Отдельного тайла у краски нет.
 var paint: Array[Vector2i] = []
+## Счёт этого пуска — для задачек (ClockworkTasks): что котик успел от «пуска» до «готово».
+## Ведёт тот, кто считает программу; в сохранение и по сети не идёт — загрузили посреди ленты,
+## и этот пуск задачек не решает.
+var run_stats: Dictionary = {}
+## Кто дал этот пуск: 0 — хозяин мира или луч, иначе — гость сетевого мира из своего окна: его
+## пир (−1 — гость, которому уже не ответить). Задачки за пуск гостя идут гостю, не хозяину.
+var _run_peer: int = 0
 ## Луч в пульте: вход прошлого перестроения, вход идущего прохода и вход прошлого такта.
 var _beam: bool = false
 var _beam_now: bool = false
@@ -768,6 +775,8 @@ func run(by_beam: bool = false) -> bool:
 	why = Why.NONE
 	steps = 0
 	runs = (runs + 1) & 0xFF
+	run_stats = {"beam": by_beam, "from": cat}
+	_run_peer = 0
 	state = St.RUN
 	_left = START_DELAY
 	queue_redraw()
@@ -854,6 +863,7 @@ func _advance() -> void:
 		_left = 0.0
 		_reps.fill(0)
 		queue_redraw()
+		_finished()
 		return
 	cur = pc
 	match cmd_at(pc):
@@ -864,6 +874,7 @@ func _advance() -> void:
 				_refuse(block)
 				return
 			_move(to)
+			_count("moves")
 		Cmd.TURN:
 			face = -face
 		Cmd.UP, Cmd.DOWN:
@@ -872,23 +883,32 @@ func _advance() -> void:
 				_refuse(int(plan[0]))
 				return
 			_move(plan[1])
+			_count("moves")
+			if cmd_at(pc) == Cmd.UP:
+				_count("ups")
 		Cmd.TAKE:
 			var no_take: int = _take()
 			if no_take != Why.NONE:
 				_refuse(no_take)
 				return
 		Cmd.PUT:
+			var had: int = hold_n
 			var no_put: int = _put()
 			if no_put != Why.NONE:
 				_refuse(no_put)
 				return
+			_count("carried", had - hold_n)
 		Cmd.PAINT:
+			var fresh: bool = not paint.has(cat)
 			_paint()
+			if fresh:
+				_count("paints")
 		Cmd.PLACE, Cmd.DIG:
 			var no_deed: int = _place() if cmd_at(pc) == Cmd.PLACE else _dig()
 			if no_deed != Why.NONE:
 				_refuse(no_deed)
 				return
+			_count("places" if cmd_at(pc) == Cmd.PLACE else "digs")
 	_tick_sound(cmd_at(pc))
 	_fail_sig = []
 	pc += 1
@@ -908,12 +928,20 @@ func _branch(p: Dictionary) -> void:
 			_reps[pc] = reps_at(pc)
 			pc += 1
 		Cmd.WHILE:
-			pc = pc + 1 if ahead_free() else close + 1
+			if ahead_free():
+				_count("whiles")
+				pc += 1
+			else:
+				pc = close + 1
 		Cmd.IF:
 			var mid: int = int(p["mid"][pc])
 			if not ahead_free():
+				_count("if_yes")
 				pc += 1
 			else:
+				# «Иначе» есть — сработала вторая ветка; нет — блок просто пропущен.
+				if mid >= 0:
+					_count("if_no")
 				pc = (mid if mid >= 0 else close) + 1
 		Cmd.ELSE:
 			# Первая ветка «если» дошла до «иначе»: вторая пропускается.
@@ -921,12 +949,43 @@ func _branch(p: Dictionary) -> void:
 		Cmd.END:
 			match cmd_at(h):
 				Cmd.REPEAT:
+					_count("rounds")
 					_reps[h] = maxi(0, int(_reps[h]) - 1)
 					pc = h + 1 if int(_reps[h]) > 0 else pc + 1
 				Cmd.WHILE:
 					pc = h
 				_:
 					pc += 1
+
+
+## Прибавить к счёту этого пуска (run_stats): шаги, ступеньки, круги блоков, дела.
+func _count(key: String, n: int = 1) -> void:
+	if n > 0:
+		run_stats[key] = int(run_stats.get(key, 0)) + n
+
+
+## Лента пройдена до конца: счёт пуска идёт задачкам (ClockworkTasks). Считает тот, кто считает
+## программу. Пустил хозяин мира или луч — задачки хозяина: котик называет их его герою (на
+## выделенном сервере хозяина-игрока нет — решать некому). Пустил гость сетевого мира — задачки
+## гостя: решённое лежит в его профиле, поэтому хозяин шлёт ему маску (NetCodec.Ev.TASKS), а
+## записывает и говорит о них его устройство. Хозяину пуск гостя не засчитывается.
+func _finished() -> void:
+	if not is_inside_tree() or not Net.is_authority() or not run_stats.has("from"):
+		return
+	var stats: Dictionary = run_stats.duplicate()
+	stats["cmds"] = steps
+	stats["back"] = cat == stats["from"]
+	if _run_peer != 0:
+		var mask: int = ClockworkTasks.mask_of(ClockworkTasks.solved_by(stats))
+		# Гость ушёл, пока котик шёл по ленте, — сказать некому.
+		if mask != 0 and Net.is_host() and Net.peers.has(_run_peer):
+			Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_tasks(global_position, mask), _run_peer)
+		return
+	var hero = Game.player
+	if Net.dedicated or hero == null or not is_instance_valid(hero):
+		return
+	for line in ClockworkTasks.note_run(stats):
+		hero._notify(String(line), ClockworkTasks.COLOR, IDs.I.CLOCKWORK)
 
 
 ## Отказ: команда не выполнена, программа стоит, клетка ленты — красная. Тот же отказ на том
@@ -1333,6 +1392,8 @@ func net_cmd(p, act: int, arg: int) -> String:
 				return "Лента пуста: сначала собери команды."
 			if not run():
 				return "%s. %s" % [refusal_text(), String(WHY_FIX.get(why, "Поправь ленту."))]
+			# Пустил гость сетевого мира из своего окна — задачки за этот пуск его, а не хозяина.
+			_run_peer = _guest_peer(p)
 		ACT_STOP:
 			stop()
 		ACT_HOME:
@@ -1343,6 +1404,15 @@ func net_cmd(p, act: int, arg: int) -> String:
 		ACT_WANT:
 			return _cmd_want(p, arg)
 	return ""
+
+
+## Пир героя p, если он гость сетевого мира: 0 — свой герой хозяина (или никто), −1 — чужой
+## герой, у которого пира нет.
+func _guest_peer(p) -> int:
+	if p == null or not is_instance_valid(p) or p == Game.player:
+		return 0
+	var peer = p.get("peer_id")
+	return int(peer) if (peer is int and int(peer) > 1) else -1
 
 
 ## Команда окна «образец груза»: вещь из ячейки arg рюкзака героя (WANT_ANY — образца нет).

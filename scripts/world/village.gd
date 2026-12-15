@@ -12,37 +12,38 @@ extends RefCounted
 ## за железо с глубины (последнее задание круга) разведчик Уголёк отдаёт свои элитры.
 
 ## Жители: имя, вид (Profile.Look: окрас, голова, одёжка, за спиной), чем занят.
+## Имя и роль помечены для перевода построчно (shown_name); реплики — пока нет.
 const NPCS: Array = [
-	{"name": "Бабушка Мурлыка", "look": [4, 4, 3, 2], "role": "старейшина",
+	{"name": "Бабушка Мурлыка", "look": [4, 4, 3, 2], "role": "старейшина",   # i18n: таблица
 		"hello": "Мур-р, внучек! Ядро опять глючит — тени лезут по ночам.",
 		# Ревизия баланса (docs/economy.md § 7): вишен 10, а не 6 — второе задание не
 		# легче первого вдвое; за 12 брёвен — 5 кристаллов (в грибном лесу брёвна дороже).
 		"quests": [[IDs.I.STONE, 20], [IDs.I.CHERRY, 10], [IDs.I.GLASS, 8], [IDs.I.LOG, 12]],
 		"rewards": [[IDs.I.LAMP, 4], [IDs.I.COPPER_INGOT, 4], [IDs.I.COLLECTOR, 2], [IDs.I.CRYSTAL, 5]],
 		"thanks": "Вот это котёнок! Держи гостинец."},
-	{"name": "Рыжик-кузнец", "look": [2, 4, 3, 1], "role": "кузнец",
+	{"name": "Рыжик-кузнец", "look": [2, 4, 3, 1], "role": "кузнец",   # i18n: таблица
 		"hello": "Клац-клац! В кузне кончилась руда.",
 		"quests": [[IDs.I.COPPER_ORE, 8], [IDs.I.COAL, 10], [IDs.I.IRON_ORE, 8], [IDs.I.COPPER_INGOT, 5]],
 		"rewards": [[IDs.I.IRON_INGOT, 4], [IDs.I.STEEL_WALL, 8], [IDs.I.MIRROR, 2], [IDs.I.CHEST, 2]],
 		"thanks": "Отличная руда! Вот, сковал тебе."},
-	{"name": "Уголёк-разведчик", "look": [3, 4, 0, 0], "role": "разведчик",
+	{"name": "Уголёк-разведчик", "look": [3, 4, 0, 0], "role": "разведчик",   # i18n: таблица
 		"hello": "Тс-с! Я хожу в пещеры, где светятся кристаллы.",
 		# Чёрный ящик вскрывается сам, едва попав в рюкзак (2 кристалла и обрывок) — его не
 		# принести. Последнее задание разведчика — железо с глубины, за него — его элитры.
 		"quests": [[IDs.I.CRYSTAL, 3], [IDs.I.SCRAP, 10], [IDs.I.CRYSTAL, 4], [IDs.I.IRON_ORE, 12]],
 		"rewards": [[IDs.I.LAMP, 3], [IDs.I.COAL, 12], [IDs.I.SIREN, 1], [IDs.I.ELYTRA, 1]],
 		"thanks": "Ты настоящий разведчик! Держи находку."},
-	{"name": "Мятка-садовница", "look": [10, 4, 1, 1], "role": "садовница",
+	{"name": "Мятка-садовница", "look": [10, 4, 1, 1], "role": "садовница",   # i18n: таблица
 		"hello": "Мяу! Собери мне цветов с кустов — сплету венок.",
 		"quests": [[IDs.I.FLOWER, 5], [IDs.I.APPLE, 4], [IDs.I.LOG, 10], [IDs.I.SPORE_FIBER, 6]],
 		"rewards": [[IDs.I.SPORE_FIBER, 8], [IDs.I.SPORE_BED, 1], [IDs.I.PANEL, 24], [IDs.I.DOOR, 4]],
 		"thanks": "Мур-мур, какая ты умница! Вот тебе из сада."},
-	{"name": "Звёздочка-звездочёт", "look": [12, 6, 2, 2], "role": "звездочёт",
+	{"name": "Звёздочка-звездочёт", "look": [12, 6, 2, 2], "role": "звездочёт",   # i18n: таблица
 		"hello": "Мур! В мой телескоп видно миры, куда летает котолёт. Загляни ко мне в обсерваторию!",
 		"quests": [[IDs.I.GLASS, 5], [IDs.I.CRYSTAL, 4], [IDs.I.IRON_INGOT, 4], [IDs.I.COPPER_ORE, 12]],
 		"rewards": [[IDs.I.PRISM, 2], [IDs.I.MIRROR, 3], [IDs.I.LENS, 2], [IDs.I.ACCUMULATOR, 2]],
 		"thanks": "Звёзды говорят: ты молодец! Держи."},
-	{"name": "Зелёнчик", "look": [1, 5, 2, 0], "role": "гость со звёзд",
+	{"name": "Зелёнчик", "look": [1, 5, 2, 0], "role": "гость со звёзд",   # i18n: таблица
 		"hello": "Бип-мяу! Я прилетел со звезды. Хочу послать сигнал домой — через Радужное ядро.",
 		"quests": [[IDs.I.CRYSTAL, 2], [IDs.I.COPPER_INGOT, 4], [IDs.I.GLASS, 10], [IDs.I.IRON_INGOT, 6]],
 		"rewards": [[IDs.I.BURNER, 2], [IDs.I.PHAROS, 1], [IDs.I.ACCUMULATOR, 1], [IDs.I.RAINBOW_CORE, 1]],
@@ -148,6 +149,15 @@ static var overrides: Dictionary = {}
 
 static func npc_name(i: int) -> String:
 	return String(npc(i)["name"])
+
+
+## Имя жителя на языке игрока: «Рыжик-кузнец» — «Ginger the Blacksmith». Имя, которое дал
+## хозяин своего мира (WorldPack), — текст игрока: остаётся как есть.
+static func shown_name(i: int) -> String:
+	var name: String = npc_name(i)
+	if overrides.has(i) and (overrides[i] as Dictionary).has("name"):
+		return name
+	return Tr.s(name)
 
 
 ## Вид жителя для Avatar (u16 Profile.Look).

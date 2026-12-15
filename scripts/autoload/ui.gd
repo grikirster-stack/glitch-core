@@ -985,6 +985,12 @@ func net_event(_sender: int, payload: PackedByteArray) -> void:
 			rec["value"] = int(e["value"])
 			if player != null:
 				player.album_granted(int(e["album"]), int(e["value"]))
+		NetCodec.Ev.TASKS:
+			# Задачки заводного котика (ClockworkTasks): пуск считал хост, а решённое — в своём
+			# профиле. Строки о задачках говорит это устройство: на своём языке и со своим счётом.
+			rec["tasks"] = int(e["tasks"])
+			for line in ClockworkTasks.note_keys(ClockworkTasks.keys_of(int(e["tasks"]))):
+				Game.notify(String(line), ClockworkTasks.COLOR, IDs.I.CLOCKWORK)
 	net_events.append(rec)
 	if net_events.size() > NET_EVENT_LOG:
 		net_events.pop_front()

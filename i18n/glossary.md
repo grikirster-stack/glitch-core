@@ -44,6 +44,7 @@
 | задание дня | daily task | одна цель на мир дня: «Задание дня: переживи ночь.» — «Daily task: survive a night.» Цель пишется со строчной буквы и без точки: она встаёт после двоеточия |
 | Радужное ядро | Rainbow Core | |
 | огонёк | ember | живой огонь-помощник |
+| задачки котика | kitty puzzles | двенадцать целей заводного котика в журнале; «решена» — «solved» |
 | заводной котик, пульт, лента | clockwork kitty, console, tape | исполнитель с лентой команд. Команды — одним словом, как на кнопке: step, turn, up, down, wait, take, put, paint, place, dig; блоки — repeat, while, if, else, end. Причина отказа — хвост фразы, со строчной: «стена» — «wall», «сундук полон» — «the chest is full». Кнопка «на место» — “Home” |
 | пыхтун, пыхтуны | puffer, puffers | зверьки, что несут яйца: «гнездо пыхтунов» — «the puffers' nest» |
 | Город котиков | Cat City | край котолёта; «в Городе» — «in the City» |
@@ -56,6 +57,17 @@
 | котёл, дар края, мышиное зелье, мышка | cauldron, gift of the land, Mouse potion, mouse | котёл варит зелье из трёх даров края: «Дары этого края» — «Gifts of this land»; в плашке котёл коротко — «the pot»; «искорка» — «spark»; «бурда» — «slop»; садовница — «the gardener»; «Ты мышка!» — «You are a mouse!»; лаз в одну клетку — «a one-block gap», «Котику тут тесно» — «Too tight for a kitty», «на простор» — «into the open»; книга рецептов — «recipe book» («КНИГА РЕЦЕПТОВ: 2 ИЗ 6» — «RECIPE BOOK: 2 OF 6»); жители про мышку: «Ой, мышка!» — «Oh, a mouse!», «Попалась!» — «Gotcha!» |
 | смена | day | счёт дней мира: «смена 4» — «day 4» |
 | забег | game | одна игра в мире: «Забег сохранён» — «Game saved» |
+| пауза, «Управление» | pause, Controls | «Сохранить и выйти в меню» — «Save and exit to menu», «Выход из игры» — «Quit game»; причина, по которой сохранить нельзя, — хвост фразы «Can't save: …»: «хардкор — сохранений нет» — «hardcore — no saves» |
+| справка «что нажать — что будет» | — | слева — что нажать («Left mouse button», «Tap a slot at the bottom»), справа — что будет, со строчной и глаголом без «to»: «идти» — «walk», «приблизить и отдалить» — «zoom in and out». Английская строка не длиннее русской: таблица видна без прокрутки |
+| кнопки телефона | jump, run, action, hold, dig, build, throw, fly, pick up, pulse, backpack, journal, menu, chat, roll call, rocket, time, editor | подписи кнопок — со строчной, как по-русски; в тексте кнопку зовут ровно так же и в кавычках: «жми «прыжок»» — «tap “jump”», режим «строить» — “build” mode |
+| взять вещь в лапу | hold an item | «в лапе» — «holding», «пустой лапой» — «empty paw» |
+| импульс | pulse | клавиша Q: «оглушить тени» — «stun shadows» |
+| перекличка | roll call | клавиша G в сетевой игре: «где друзья» |
+| журнал: дневник, находки, хозяйство | journal: diary, finds, farm | страницы журнала (J); «Находки» в кавычках — “Finds” |
+| тетрадь схем, чертёж | blueprint notebook, blueprint | клавиша N |
+| редактор карты: кисть, ластик, область, сеятель, рука, пипетка | map editor: brush, eraser, area, seeder, hand, picker | «мазок» — «stroke»: «отменить и вернуть мазок» — «undo and redo a stroke» |
+| навыки котика | kitty skills | названия — как имена, с заглавных: Острые коготки — Sharp Claws, Быстрые лапки — Quick Paws, Крепкий котик — Tough Kitty, Бодрый котик — Peppy Kitty, Котячья удача — Kitty Luck, Заряд Зелёнчика — Greenie's Charge, Большой рюкзак — Big Backpack, Мастер червей — Worm Master. Проценты без пробела: «на 15 %» — «15% faster» |
+| жители Мурграда | the kitties of Murgrad | имя с ремеслом: Рыжик-кузнец — Ginger the Blacksmith, Уголёк-разведчик — Sooty the Scout, Мятка-садовница — Minty the Gardener, Звёздочка-звездочёт — Starry the Stargazer, Бабушка Мурлыка — Granny Purr, Зелёнчик — Greenie; ремесло отдельно — со строчной: elder, blacksmith, scout, gardener, stargazer, guest from the stars |
 | номер мира | world number | число, по которому строится мир; в строке списка — «мир № 4242» — «world #4242». Слова «сид» игрок не видит: оно осталось в коде и журналах |
 | хотбар | hotbar | |
 | рюкзак | backpack | |
