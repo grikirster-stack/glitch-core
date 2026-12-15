@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 120
-const SCHEMA_HASH: String = "5aeda97202c8bc676989f3393ad17c63"
+const SCHEMA_PROTO: int = 121
+const SCHEMA_HASH: String = "813c9222a38509ceea771683a82a4a87"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -505,7 +505,7 @@ func _codec() -> bool:
 			"core_arcs": 0, "core_cell": Vector2i(-1, -1),
 			"signal_sends": 65535, "base_mark": Vector2i(639, 179), "base_mark_set": true,
 			"raid_phase": 2, "raid_number": 7, "raid_target": Vector2i(400, 120),
-			"raid_reward_id": 3, "raid_remain": 12.5}
+			"raid_reward_id": 3, "raid_remain": 12.5, "daily": 0xFFFF}
 	var gl_none: Dictionary = gl.duplicate()
 	gl_none["base_mark"] = Vector2i(-1, -1)
 	gl_none["base_mark_set"] = false

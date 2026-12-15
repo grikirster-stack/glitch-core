@@ -213,6 +213,7 @@ func reset_run() -> void:
 	daily_key = ""
 	daily_have = 0
 	daily_done = false
+	DailyTask.reset_net()   # задание хоста клиент узнает из пакета GLOBAL заново
 	shift_reset()
 	# scenario_mode НЕ сбрасывается: это режим запуска (--scenario), а не забега.
 	# Раннер сценариев зовёт reset_run() перед каждым сценарием — флаг должен
@@ -3160,7 +3161,8 @@ func net_global() -> Dictionary:
 			"base_mark_set": base_mark_set,
 			"raid_phase": raid_phase, "raid_number": raid_number,
 			"raid_target": raid_target, "raid_reward_id": raid_reward_id,
-			"raid_remain": raid_remain}
+			"raid_remain": raid_remain,
+			"daily": DailyTask.net_bits()}   # задание дня — общее, считает хост (ADR-023, § 8)
 
 
 ## Клиент: глобальный пакет хоста. Рассвет и этап цели — с теми же уведомлениями,
@@ -3184,6 +3186,8 @@ func net_apply_global(d: Dictionary) -> void:
 		shift_summary()
 	# Поручение города (ADR-028): счёт выполненных и «сегодняшнее выполнено» — после смены.
 	CityBoard.net_apply(int(d.get("city", 0)))
+	# Задание дня (ADR-023, § 8): номер, общий счёт и «выполнено» — от хоста.
+	DailyTask.net_apply(int(d.get("daily", 0)))
 	tasks_total = int(d["tasks_total"])
 	if int(d["tasks_done"]) != tasks_done:
 		tasks_done = int(d["tasks_done"])
