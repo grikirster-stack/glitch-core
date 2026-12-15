@@ -50,6 +50,8 @@ const TRADE_MIN_COLS: int = 11
 const HALL_FLOORS: int = 3
 ## Комната в башне ратуши: столько свободных колонок (лесенка, механизм часов и секретик).
 const TOWER_COLS: int = 5
+## Мансарда внутри не у́же стольких свободных колонок: лежанка, секретик, полка и лесенка.
+const ATTIC_MIN: int = 6
 const BACKDROP: Color = Color("#120C16")
 ## Обои жилых этажей городского дома (выше первого, по кругу): тёплый, мятный, сиреневый.
 const ROOM_TONES: Array = [Color("#FFD8A8"), Color("#BFE8D0"), Color("#D8C8F0")]
@@ -258,6 +260,8 @@ func build(h: VillageHouse) -> void:
 		ladder_c = 2 if door_c >= cols / 2 else cols - 3
 		if h.trade() == "hall":
 			_carve_tower()
+		else:
+			_carve_attic(h)
 		# Одна лесенка сквозь все этажи: в каждом перекрытии люк, под ним — ступеньки.
 		for f in range(1, floors):
 			for r in range(slab_row(f) + 1, slab_row(f - 1)):
@@ -290,17 +294,53 @@ static func storeys_of(h: VillageHouse) -> int:
 ## Башня ратуши стоит над входом: верхний этаж — узкая комната над дверью, по бокам от неё
 ## над крышей пусто (Cell.VOID). Лесенка идёт вдоль стены башни, с дальней от двери стороны.
 func _carve_tower() -> void:
-	var top: int = floors - 1
 	var lo: int = clampi(door_c - TOWER_COLS / 2, 2, cols - 2 - TOWER_COLS)
 	var hi: int = lo + TOWER_COLS
-	spans[top] = Vector2i(lo, hi)
+	_carve_top(lo, hi)
 	ladder_c = hi - 1 if hi - 1 - door_c >= door_c - lo else lo
+
+
+## Мансарда (#1044) и второй этаж над домом с пристройкой снаружи у́же корпуса — внутри верхний
+## этаж той же доли ширины (upper_span), по бокам от его стен пусто, как у башни ратуши.
+## Лесенка, если оказалась мимо мансарды, — у её стены, дальней от двери.
+func _carve_attic(h: VillageHouse) -> void:
+	var room: Vector2i = HouseInterior.upper_span(h, cols)
+	if room == Vector2i(1, cols - 1):
+		return
+	_carve_top(room.x, room.y)
+	if ladder_c < room.x or ladder_c >= room.y:
+		ladder_c = room.y - 1 if room.y - 1 - door_c >= door_c - room.x else room.x
+
+
+## Верхний этаж у́же карты: свободны колонки [lo, hi), по бокам — стены, за ними над крышей
+## нижнего этажа пустота (Cell.VOID).
+func _carve_top(lo: int, hi: int) -> void:
+	var top: int = floors - 1
+	spans[top] = Vector2i(lo, hi)
 	for r in range(0, slab_row(top)):
 		for c in cols:
 			if c < lo - 1 or c > hi:
 				_put(c, r, Cell.VOID)
 			elif c == lo - 1 or c == hi:
 				_put(c, r, Cell.WALL)
+
+
+## Свободные колонки верхнего этажа дома h на карте шириной n: та же доля ширины, что у верхнего
+## этажа снаружи (VillageHouse.upper_cols), но не у́же ATTIC_MIN. Во всю ширину — Vector2i(1, n - 1).
+static func upper_span(h: VillageHouse, n: int) -> Vector2i:
+	var full: Vector2i = Vector2i(1, n - 1)
+	var up: Vector2i = h.upper_cols()
+	if up.x < 0 or h.body_cols <= 0 or (up.x <= 0 and up.y >= h.body_cols):
+		return full
+	var inner: float = float(n - 2)
+	var lo: int = 1 + int(round(float(up.x) / float(h.body_cols) * inner))
+	var hi: int = 1 + int(round(float(up.y) / float(h.body_cols) * inner))
+	while hi - lo < ATTIC_MIN and (lo > 1 or hi < n - 1):
+		if lo > 1:
+			lo -= 1
+		if hi - lo < ATTIC_MIN and hi < n - 1:
+			hi += 1
+	return Vector2i(lo, hi)
 
 
 ## Свободные колонки этажа f: [x, y). Обычно — от стены до стены; башня ратуши у́же.
@@ -991,9 +1031,9 @@ func _bake() -> void:
 		var rx: float = float(room.x) * C
 		var rw: float = float(room.y - room.x) * C
 		if house.cabin():
-			_log_wall(y0, st)
+			_log_wall(y0, st, room)
 		elif BIOME_ROOM.has(Village.biome):
-			_room_wall(y0)
+			_room_wall(y0, room)
 		else:
 			# Жилые этажи городского дома — каждый в свой тон; комната часов в башне ратуши —
 			# голая кладка. Домик Мурграда и первый этаж — обои в цвет дома, как были.
@@ -1050,11 +1090,11 @@ func _bake() -> void:
 
 ## Стена комнаты в краю (BIOME_ROOM): Снег — брёвна сруба, Горы — каменная кладка,
 ## Адский край — базальт с огненными трещинками, Грибной лес — обои в пятнышках.
-func _room_wall(y0: float) -> void:
+func _room_wall(y0: float, room: Vector2i) -> void:
 	var base: Color = BIOME_ROOM[Village.biome][0]
 	var line: Color = BIOME_ROOM[Village.biome][1]
-	var x0: float = C
-	var w: float = float(cols - 2) * C
+	var x0: float = float(room.x) * C
+	var w: float = float(room.y - room.x) * C
 	var h: float = float(ROOM) * C
 	cv.draw_rect(Rect2(x0, y0, w, h), base)
 	match Village.biome:
@@ -1096,10 +1136,10 @@ func _room_wall(y0: float) -> void:
 
 
 ## Сруб изнутри (Луг, Снег, Горы — как снаружи): те же брёвна в тон дома, посветлее.
-func _log_wall(y0: float, st: Dictionary) -> void:
+func _log_wall(y0: float, st: Dictionary, room: Vector2i) -> void:
 	var tint: Color = (st["wall"] as Color).lightened(0.2)
 	cv.use_pattern(PixelCanvas.material("logs", tint))
-	cv.draw_rect(Rect2(C, y0, float(cols - 2) * C, float(ROOM) * C), tint)
+	cv.draw_rect(Rect2(float(room.x) * C, y0, float(room.y - room.x) * C, float(ROOM) * C), tint)
 	cv.use_pattern(null)
 
 

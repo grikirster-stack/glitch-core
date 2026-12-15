@@ -2,7 +2,7 @@ extends SceneTree
 ## Кадры Города котиков (docs/city.md). Headless не рисует — окно за экраном:
 ##   godot --path . --audio-driver Dummy --windowed --position -10000,-10000 --resolution 1280x720 \
 ##     --script res://tools/city_shot.gd -- --seed=31337 [--view=square|street|night|land|cable|inside|shop|roofs|ninjas|salute] \
-##     [--trade=bank|fish|green|toys|hall|bakery|home] [--at=вещь] [--errand=done] [--time=0…1] [--out=res://…png]
+##     [--trade=bank|fish|green|toys|hall|bakery|home|attic] [--at=вещь] [--errand=done] [--time=0…1] [--out=res://…png]
 ##
 ## --seed — сид стартового мира: сид города считается от него, как при перелёте котолётом.
 ##   square — площадь: ратуша с часами, площадка лагеря и пекарня (масштаб — чтобы влезли обе);
@@ -15,6 +15,7 @@ extends SceneTree
 ##   inside — герой внутри дома с делом --trade (ближний к площади): вся карта дома в кадре,
 ##            герой стоит у вещи --at (без неё — у первой вещи первого этажа); в ратуше
 ##            --errand=done — поручение города этой смены уже выполнено: на листке печать;
+##            --trade=attic — ближний к площади дом с мансардой: верхний этаж у́же и внутри (#1044);
 ##   shop   — фасад дома с делом --trade: вывеска над дверью и навес;
 ##   roofs  — котик на крыше лавки в три этажа: под ним карнизы, навес и подоконник,
 ##            по которым он туда залез (уступы домов, docs/adr/0026-city-ledges.md);
@@ -279,7 +280,14 @@ func _house_of(world: Node, trade: String):
 	var best_d: float = INF
 	var mid: float = float(int(world.get("W")) / 2 * 16)
 	for h in world.get("village_houses"):
-		if String(h.call("trade")) != trade:
+		if trade == "attic":
+			# Дом с мансардой (#1044): верхний этаж снаружи у́же корпуса — и внутри у́же. Скрипт
+			# карты дома — по пути: инструмент собирается раньше, чем встают синглтоны игры.
+			var hi: GDScript = load("res://scripts/entities/house_interior.gd")
+			var n: int = int(hi.call("cols_of", h))
+			if String(h.call("trade")) == "hall" or hi.call("upper_span", h, n) == Vector2i(1, n - 1):
+				continue
+		elif String(h.call("trade")) != trade:
 			continue
 		var d: float = absf((h.get("floor_left") as Vector2).x + float(h.call("wall_w")) * 0.5 - mid)
 		if d < best_d:

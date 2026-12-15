@@ -6761,6 +6761,37 @@ func city_cells() -> Dictionary:
 	return {"idx": idx, "val": val, "grass": surface.duplicate()}
 
 
+## Мир, записанный до кварталов (Save.apply): фонари прежних домиков пришли клетками из файла,
+## а столбиков под ними больше нет — нынешний город ставит свои в переулках. Такой фонарь висит
+## в воздухе над улицей. Убираем фонарь над травой (до CITY_CLEAR_UP клеток), если он не на
+## кронштейне нынешнего столбика (VillageLamp.lantern_cell), за ним нет стенки-фона и все
+## четыре соседа — воздух. Фонарь игрока у стены, на блоке или на земле остаётся. Сколько убрано.
+func drop_stray_city_lanterns() -> int:
+	if surface.size() != W:
+		return 0
+	var hooks: Dictionary = {}
+	for n in village_decor:
+		if is_instance_valid(n) and n is VillageLamp:
+			hooks[(n as VillageLamp).lantern_cell()] = true
+	var dropped: int = 0
+	for x in range(1, W - 1):
+		for y in range(maxi(1, surface[x] - CITY_CLEAR_UP), surface[x]):
+			if tiles[y * W + x] != IDs.T.LIGHT_CRYSTAL:
+				continue
+			var c: Vector2i = Vector2i(x, y)
+			if hooks.has(c) or machines.has(c) or sheath_at(c) != SHEATH_NONE:
+				continue
+			var alone: bool = true
+			for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if get_tile_v(c + d) != IDs.T.AIR:
+					alone = false
+					break
+			if alone:
+				set_tile(x, y, IDs.T.AIR)
+				dropped += 1
+	return dropped
+
+
 # ------------------------------------------------------------ ГОРОДСКАЯ КАНАТКА (docs/city.md)
 ## Канатка Города котиков: одна линия от площади над крышами — до Мурграда, а если он стоит
 ## вплотную к лагерю, то до окраины. У площади — опора на мостовой, над ней — угол на высоте

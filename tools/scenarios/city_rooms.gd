@@ -9,6 +9,7 @@ extends ScenarioBase
 ##  * первый этаж — по делу дома: окошко кассира и сейф, прилавок с рыбой и аквариум, яблоки и
 ##    ящики, игрушки, печь с витриной, стол ратуши с доской; наверху — спальня с секретиком;
 ##  * комната часов в башне ратуши у́же этажа под ней, по бокам — стены;
+##  * мансарда снаружи у́же корпуса — и внутри верхний этаж у́же, по бокам стены и пустота (#1044);
 ##  * по лесенке — до самого верха и обратно; карта дома накрывает героя и наверху;
 ##  * кассир называет рыбки героя, доска ратуши листает объявления, часы в башне бьют;
 ##  * вещь вплотную к двери — E по вещи, а не выход на улицу: кто ближе к герою, тому и E;
@@ -26,6 +27,8 @@ const CITY_KINDS: Array = ["counter_fish", "aquarium", "barrel", "counter_green"
 		"counter_toys", "toy_shelf", "counter_pie", "flour", "desk", "board", "flagpole", "gears"]
 
 var _seed0: int = 0
+## Сколько мансард (верхний этаж у́же карты) нашлось во всех городах и в Мурграде.
+var _attics: int = 0
 
 
 func run() -> void:
@@ -38,6 +41,7 @@ func run() -> void:
 		await wait(0.1)
 		_trades("дом %d" % int(home))
 		_rooms("дом %d" % int(home))
+	ok("мансарды нашлись: внутри они у́же, как снаружи", _attics >= 2, "мансард %d" % _attics)
 	var before: Array = _trade_list()
 	make_biome(Biomes.CITY, Biomes.world_seed(int(HOMES[HOMES.size() - 1]), Biomes.CITY))
 	await wait(0.1)
@@ -124,13 +128,19 @@ func _murgrad() -> void:
 		if vh.trade() != "" or it.floors != want or HouseInterior.storeys_of(vh) != want:
 			bad.append("%s: этажей %d, дело «%s»" % [String(vh.s()["kind"]), it.floors, vh.trade()])
 		for f in it.floors:
-			if it.span_of(f) != Vector2i(1, it.cols - 1):
-				bad.append("%s: этаж %d не во всю ширину" % [String(vh.s()["kind"]), f])
+			# Во всю ширину — кроме мансарды: она у́же и снаружи (#1044).
+			var want_span: Vector2i = HouseInterior.upper_span(vh, it.cols) if f > 0 and f == it.floors - 1 \
+					else Vector2i(1, it.cols - 1)
+			if it.span_of(f) != want_span:
+				bad.append("%s: этаж %d — %s, а нужно %s" % [String(vh.s()["kind"]), f, it.span_of(f), want_span])
+		var attic: String = _attic_bad(vh, it)
+		if attic != "":
+			bad.append("%s: %s" % [String(vh.s()["kind"]), attic])
 		for x in it.items:
 			if CITY_KINDS.has(String(x["kind"])):
 				bad.append("%s: городская вещь %s" % [String(vh.s()["kind"]), String(x["kind"])])
 		vh.close_interior()
-	ok("домики Мурграда — как были: один-два этажа, городских вещей нет", seen >= 5 and bad.is_empty(),
+	ok("домики Мурграда — как были: один-два этажа, мансарда у́же, городских вещей нет", seen >= 5 and bad.is_empty(),
 			"%d домиков; %s" % [seen, "; ".join(bad)])
 	var elder: VillageHouse = World.house_of(0)
 	var smith: VillageHouse = World.house_of(1)
@@ -243,6 +253,9 @@ func _rooms(tag: String) -> void:
 				top_bad.append("%s: кабинет %s, башня %s" % [name, _kinds(it, 1), up])
 		elif not _has_all(up, ["bed", "secret"]):
 			top_bad.append("%s: наверху %s" % [name, up])
+		var attic: String = _attic_bad(vh, it)
+		if attic != "":
+			top_bad.append("%s: %s" % [name, attic])
 		vh.close_interior()
 	ok("%s: этажей внутри — как снаружи, у ратуши три" % tag, floors_bad.is_empty() and tallest >= 3,
 			"самый высокий — %d; %s" % [tallest, "; ".join(floors_bad)])
@@ -270,6 +283,32 @@ func _rooms(tag: String) -> void:
 			and hi.cell(tower.x - 2, mid_row) == HouseInterior.Cell.VOID and hi.cell(tower.y + 1, mid_row) == HouseInterior.Cell.VOID
 			and hi.cell(tower.x, mid_row) == HouseInterior.Cell.AIR and hi.cell(tower.y - 1, mid_row) != HouseInterior.Cell.WALL)
 	hall.close_interior()
+
+
+## Мансарда внутри — как снаружи (#1044): верхний этаж у́же карты, но не у́же ATTIC_MIN, по бокам —
+## стены, за ними пустота над нижней крышей; лесенка и вещи верхнего этажа — в комнате. Дом, у
+## которого верх во всю ширину (и ратуша — у неё башня), не в счёт. "" — всё так.
+func _attic_bad(vh: VillageHouse, it: HouseInterior) -> String:
+	var up: Vector2i = vh.upper_cols()
+	if vh.trade() == "hall" or it.floors < 2 or up.x < 0 or (up.x <= 0 and up.y >= vh.body_cols):
+		return ""
+	_attics += 1
+	var top: int = it.floors - 1
+	var room: Vector2i = it.span_of(top)
+	var row: int = it.slab_row(top) - 2
+	var void_l: bool = room.x <= 1 or it.cell(room.x - 2, row) == HouseInterior.Cell.VOID
+	var void_r: bool = room.y >= it.cols - 1 or it.cell(room.y + 1, row) == HouseInterior.Cell.VOID
+	if room.y - room.x >= it.cols - 2 or room.y - room.x < HouseInterior.ATTIC_MIN:
+		return "мансарда %s на карте в %d колонок — не у́же" % [room, it.cols]
+	if it.cell(room.x - 1, row) != HouseInterior.Cell.WALL or it.cell(room.y, row) != HouseInterior.Cell.WALL \
+			or not void_l or not void_r or it.cell(room.x, row) != HouseInterior.Cell.AIR:
+		return "у мансарды %s по бокам не стены и пустота" % room
+	if it.ladder_c < room.x or it.ladder_c >= room.y:
+		return "лесенка %d мимо мансарды %s" % [it.ladder_c, room]
+	for x in it.items:
+		if int(x["f"]) == top and (int(x["c"]) < room.x or int(x["c"]) + int(x["w"]) > room.y):
+			return "%s в клетке %d мимо мансарды %s" % [String(x["kind"]), int(x["c"]), room]
+	return ""
 
 
 # ------------------------------------------------------------------ ПО ЛЕСЕНКЕ

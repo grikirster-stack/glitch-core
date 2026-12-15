@@ -394,6 +394,20 @@ func has_upper() -> bool:
 	return false
 
 
+## Колонки верхнего жилого этажа снаружи, [от, до) в клетках корпуса: у мансарды и второго
+## этажа над домом с пристройкой они у́же корпуса. Башня ратуши — не этаж. Vector2i(-1, -1) —
+## дом в один этаж.
+func upper_cols() -> Vector2i:
+	var top: Dictionary = {}
+	for p in parts:
+		if bool(p["main"]) and not bool(p.get("tower", false)) and int(p["r0"]) > 0 \
+				and (top.is_empty() or int(p["r0"]) > int(top["r0"])):
+			top = p
+	if top.is_empty():
+		return Vector2i(-1, -1)
+	return Vector2i(int(top["c0"]), int(top["c1"]))
+
+
 ## Пристройка: −1 слева, 1 справа, 0 — нет (внутри — кладовка за аркой).
 func wing_side() -> int:
 	for p in parts:
