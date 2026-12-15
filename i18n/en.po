@@ -1258,8 +1258,8 @@ msgid "Возьми в лапу дар края — цветок, колосок
 msgstr "Hold a gift of the land — flower, wheat, egg, coal or fruit — and press E at the cauldron"
 
 #: scripts/core/item_notes.gd
-msgid "Возьми в лапу и взмахни: полетишь птичкой, пока перо светится"
-msgstr "Hold it and wave it: you fly as a bird while the feather glows"
+msgid "Возьми в лапу и взмахни: полетишь птичкой. Из дюжины перьев шьют элитры"
+msgstr "Hold it and wave it: you fly as a bird. A dozen feathers can be sewn into elytra"
 
 #: scripts/core/item_notes.gd
 msgid "Возьми в лапу и выпей: полминуты ты мышка — пролезаешь в щели, тени не замечают"
@@ -1366,6 +1366,10 @@ msgid "Лапки у мышки малы: ни копать, ни строить
 msgstr "Mouse paws are tiny: no digging, building or opening. It gets hurt just like a kitty"
 
 #: scripts/core/item_notes.gd
+msgid "Лететь или копить? Из {elytra_feathers} перьев лапками шьют элитры — крылья, которые не гаснут"
+msgstr "Fly or save up? {elytra_feathers} feathers can be sewn by paw into elytra — wings that never go out"
+
+#: scripts/core/item_notes.gd
 msgid "Листва для кроны и живой изгороди: ставится блоком, а пройти сквозь неё можно"
 msgstr "Leaves for a treetop or a hedge: it is a block, but you can walk through it"
 
@@ -1406,10 +1410,6 @@ msgid "Ночные птицы прилетают не каждую ночь. С
 msgstr "Night birds do not come every night. Knock one down with a paw or a ninja star — it drops a feather"
 
 #: scripts/core/item_notes.gd
-msgid "Перо гаснет — птичка мигает. Погасло в воздухе — пёрышко опустит котика мягко"
-msgstr "The feather fades — the bird flickers. If it goes out in the air, it sets your kitty down gently"
-
-#: scripts/core/item_notes.gd
 msgid "Поверни ворота открытой стороной к полю — как любую постройку. Двое ворот ставь напротив"
 msgstr "Turn the goal so its open side faces the field — like any building. Put two goals facing each other"
 
@@ -1426,8 +1426,8 @@ msgid "Поставь фонарик дома или во дворе. Пусто
 msgstr "Place the lamp at home or in the yard. An empty one does not glow"
 
 #: scripts/core/item_notes.gd
-msgid "Птичка летает куда хочет, но лапы у неё — крылья: ни копать, ни строить, ни открывать"
-msgstr "The bird flies anywhere, but its paws are wings: no digging, no building, no opening"
+msgid "Птичка только летает: лапы — крылья. Перо погаснет в воздухе — опустит котика мягко"
+msgstr "The bird only flies: its paws are wings. If the feather goes out in the air, it sets your kitty down gently"
 
 #: scripts/core/item_notes.gd
 msgid "Раскрылся — E: лепестки, и снова бутон. Три разных луча по очереди — выйдет радужный"
@@ -2063,6 +2063,10 @@ msgstr "Hot! Jump out of the lava!"
 #: scripts/entities/player.gd
 msgid "Девять жизней! Котик устоял. До рассвета подарок отдыхает."
 msgstr "Nine lives! Your kitty stayed on its paws. The gift rests until dawn."
+
+#: scripts/entities/player.gd
+msgid "Дюжина перьев! Из них можно сшить элитры — открой рюкзак, рецепт уже там."
+msgstr "A dozen feathers! You can sew them into elytra — open your backpack, the recipe is already there."
 
 #: scripts/entities/player.gd
 msgid "Зелье кончилось — ты снова котик."
