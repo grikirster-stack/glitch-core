@@ -19,9 +19,9 @@ const STAGE_READY: int = 3
 const WANT: int = 7
 
 ## Подписи состояний (ADR-006 § 3.2). HUD и сценарии читают status_text().
-const ST_GROW: String = "Растёт"
+const ST_GROW: String = "Растёт"   # i18n: таблица
 const ST_DARK: String = "Нет белого луча"   # i18n: таблица
-const ST_FULL: String = "Выход полон"
+const ST_FULL: String = "Выход полон"   # i18n: таблица
 
 ## Лоток: готовые волокна, ещё не отданные. Не _output базы: deliver() сам
 ## кладёт в сундук, а лоток должен ждать игрока и соседа.
@@ -167,7 +167,7 @@ func interact(p) -> void:
 	var left: int = p.inv.add(IDs.I.SPORE_FIBER, got)
 	if left > 0:
 		ItemEntity.drop(IDs.I.SPORE_FIBER, left, p.global_position)
-	Game.notify("Забрано: %s ×%d" % [DB.item_name(IDs.I.SPORE_FIBER), got],
+	Game.notify(tr("Забрано: %s ×%d") % [tr(DB.item_name(IDs.I.SPORE_FIBER)), got],
 			DB.item_color(IDs.I.SPORE_FIBER), IDs.I.SPORE_FIBER)
 
 

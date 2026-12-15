@@ -35,7 +35,7 @@ func press() -> void:
 
 
 func logic_hint() -> String:
-	return "[E] — нажать кнопку: луч пройдёт %d с" % int(Balance.BUTTON_SECONDS)
+	return tr("[E] — нажать кнопку: луч пройдёт %d с") % int(Balance.BUTTON_SECONDS)
 
 
 func _draw() -> void:

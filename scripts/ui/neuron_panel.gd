@@ -255,7 +255,7 @@ func _draw() -> void:
 	draw_rect(_pr, Color(C_BG, 1.0) if dock == 0 else C_BG)
 	draw_rect(_pr, C_EDGE, false, 2.0)
 	var cr: Rect2 = bs["close"]
-	draw_string(font, o + Vector2(16, 34), "НЕЙРОН — перцептрон Розенблатта", HORIZONTAL_ALIGNMENT_LEFT,
+	draw_string(font, o + Vector2(16, 34), tr("НЕЙРОН — перцептрон Розенблатта"), HORIZONTAL_ALIGNMENT_LEFT,
 			cr.position.x - o.x - 28.0, ft - 6, C_TEXT)
 	draw_rect(cr, Color(0.16, 0.14, 0.12))
 	draw_rect(cr, C_EDGE, false, 1.0)
@@ -264,15 +264,15 @@ func _draw() -> void:
 	draw_line(cc + Vector2(8, -8), cc + Vector2(-8, 8), C_TEXT, 3.0)
 	_draw_diagram(font, fb, fs, bs)
 	_draw_sum(font, fb, fs, ft, bs)
-	var hint: String = "Ошибся нейрон? Нажми, как было надо: веса горящих входов и порог сдвинутся на 1."
+	var hint: String = tr("Ошибся нейрон? Нажми, как было надо: веса горящих входов и порог сдвинутся на 1.")
 	# В узком окне (экран стоя) подсказка занимает две строки, а не обрезается.
 	var said: String = note if note != "" else hint
 	var lh: float = font.get_height(fs)
 	var lines: int = clampi(int(ceil(font.get_multiline_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, pw - 32.0, fs).y / lh - 0.05)), 1, 2)
 	draw_multiline_string(font, Vector2(o.x + 16.0, o.y + ph - 34.0 - float(lines - 1) * lh), said,
 			HORIZONTAL_ALIGNMENT_LEFT, pw - 32.0, fs, lines, Color(1.0, 0.85, 0.55) if note != "" else C_DIM)
-	draw_string(font, o + Vector2(16, ph - 10), "Тап по кнопкам   × — закрыть" if UI.touch_on
-			else "ЛКМ по кнопкам   E/ESC — закрыть", HORIZONTAL_ALIGNMENT_LEFT, pw - 32.0, fs, C_DIM)
+	draw_string(font, o + Vector2(16, ph - 10), tr("Тап по кнопкам   × — закрыть") if UI.touch_on
+			else tr("ЛКМ по кнопкам   E/ESC — закрыть"), HORIZONTAL_ALIGNMENT_LEFT, pw - 32.0, fs, C_DIM)
 
 
 func _draw_diagram(font: Font, fb: int, fs: int, bs: Dictionary) -> void:
@@ -286,7 +286,7 @@ func _draw_diagram(font: Font, fb: int, fs: int, bs: Dictionary) -> void:
 	draw_colored_polygon(PackedVector2Array([tip + on * 14.0, tip + ot * 11.0, tip - ot * 11.0]),
 			C_FIRE if fire else Color(0.35, 0.36, 0.42))
 	var lab: Vector2 = c + on * (R_WEIGHT + 4.0) + ot.abs() * 18.0
-	draw_string(font, lab + Vector2(-40.0, 6.0), "ВЫХОД", HORIZONTAL_ALIGNMENT_CENTER, 80, fs,
+	draw_string(font, lab + Vector2(-40.0, 6.0), tr("ВЫХОД"), HORIZONTAL_ALIGNMENT_CENTER, 80, fs,
 			C_FIRE if fire else C_DIM)
 	# Входы.
 	for side in neuron.input_sides():
@@ -299,7 +299,7 @@ func _draw_diagram(font: Font, fb: int, fs: int, bs: Dictionary) -> void:
 		draw_circle(lamp, 10.0, C_LIT if lit else Color(0.24, 0.24, 0.28))
 		# Подпись грани: у верхнего входа — над лампой, у остальных — под ней.
 		var name_at: Vector2 = lamp + (Vector2(0.0, -20.0) if n.y < 0.0 else Vector2(0.0, 32.0))
-		draw_string(font, name_at + Vector2(-40.0, 0.0), Neuron.SIDE_NAME[side], HORIZONTAL_ALIGNMENT_CENTER, 80, fs,
+		draw_string(font, name_at + Vector2(-40.0, 0.0), tr(Neuron.SIDE_NAME[side]), HORIZONTAL_ALIGNMENT_CENTER, 80, fs,
 				C_LIT if lit else C_DIM)
 		# Вес: число в рамке, кнопки − и +.
 		var wc: Vector2 = c + n * R_WEIGHT
@@ -326,41 +326,41 @@ func _draw_sum(font: Font, fb: int, fs: int, ft: int, bs: Dictionary) -> void:
 	var parts: Array[String] = []
 	for side in neuron.input_sides():
 		if neuron.input_lit(side):
-			parts.append("%s %s" % [Neuron.SIDE_NAME[side], signed(neuron.weights[side])])
+			parts.append("%s %s" % [tr(Neuron.SIDE_NAME[side]), signed(neuron.weights[side])])
 	var s: int = neuron.total()
-	draw_string(font, Vector2(x, _cy(20.0)), "Сумма весов горящих входов:", HORIZONTAL_ALIGNMENT_LEFT, COL_W, fs, C_DIM)
-	draw_string(font, Vector2(x, _cy(48.0)), ("  ".join(parts) if not parts.is_empty() else "все входы тёмные"),
+	draw_string(font, Vector2(x, _cy(20.0)), tr("Сумма весов горящих входов:"), HORIZONTAL_ALIGNMENT_LEFT, COL_W, fs, C_DIM)
+	draw_string(font, Vector2(x, _cy(48.0)), ("  ".join(parts) if not parts.is_empty() else tr("все входы тёмные")),
 			HORIZONTAL_ALIGNMENT_LEFT, COL_W, fb, C_LIT if not parts.is_empty() else C_DIM)
 	draw_string(font, Vector2(x, _cy(78.0)), "Σ = %s" % signed(s), HORIZONTAL_ALIGNMENT_LEFT, COL_W, fb + 4, C_TEXT)
 	# Порог.
 	var tm: Rect2 = bs["t-"]
-	draw_string(font, Vector2(x, tm.position.y + 25.0), "Порог:", HORIZONTAL_ALIGNMENT_LEFT, 90, fb, C_TEXT)
+	draw_string(font, Vector2(x, tm.position.y + 25.0), tr("Порог:"), HORIZONTAL_ALIGNMENT_LEFT, 90, fb, C_TEXT)
 	_btn(tm, "−", font, fb)
 	_btn(bs["t+"], "+", font, fb)
-	var tr: Rect2 = Rect2(Vector2(x + 132.0, tm.position.y), Vector2(72.0, 36.0))
-	draw_rect(tr, Color(0.12, 0.12, 0.15))
-	draw_rect(tr, C_EDGE, false, 2.0)
-	draw_string(font, tr.position + Vector2(0.0, 27.0), signed(neuron.threshold), HORIZONTAL_ALIGNMENT_CENTER,
-			tr.size.x, fb + 2, C_TEXT)
+	var th: Rect2 = Rect2(Vector2(x + 132.0, tm.position.y), Vector2(72.0, 36.0))
+	draw_rect(th, Color(0.12, 0.12, 0.15))
+	draw_rect(th, C_EDGE, false, 2.0)
+	draw_string(font, th.position + Vector2(0.0, 27.0), signed(neuron.threshold), HORIZONTAL_ALIGNMENT_CENTER,
+			th.size.x, fb + 2, C_TEXT)
 	# Ответ.
 	var fire: bool = neuron.firing
 	var cmp: String = "%s %s %s" % [signed(s), "≥" if s >= neuron.threshold else "<", signed(neuron.threshold)]
-	draw_string(font, Vector2(x, _cy(172.0)), cmp + "  →  " + ("ГОРИТ" if fire else "НЕ ГОРИТ"),
+	draw_string(font, Vector2(x, _cy(172.0)), cmp + "  →  " + (tr("ГОРИТ") if fire else tr("НЕ ГОРИТ")),
 			HORIZONTAL_ALIGNMENT_LEFT, COL_W + 10.0, ft - 8, C_FIRE if fire else C_MINUS)
 	# Урок.
 	for key in ["yes", "no"]:
 		var r: Rect2 = bs[key]
 		draw_rect(r, C_YES if key == "yes" else C_NO)
 		draw_rect(r, Color(1, 1, 1, 0.45), false, 2.0)
-		draw_string(font, r.position + Vector2(0.0, floorf(r.size.y * 0.5) + 7.0), "✓ НАДО: ГОРЕТЬ" if key == "yes" else "✗ НАДО: НЕ ГОРЕТЬ",
+		draw_string(font, r.position + Vector2(0.0, floorf(r.size.y * 0.5) + 7.0), tr("✓ НАДО: ГОРЕТЬ") if key == "yes" else tr("✗ НАДО: НЕ ГОРЕТЬ"),
 				HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fb + 1, Color.WHITE)
 	var rr: Rect2 = bs["reset"]
-	draw_string(font, Vector2(x, rr.position.y + 12.0), "Уроков: %d" % neuron.lessons, HORIZONTAL_ALIGNMENT_LEFT, 136, fs, C_DIM)
-	draw_string(font, Vector2(x, rr.position.y + 32.0), "Ошибок: %d" % neuron.mistakes, HORIZONTAL_ALIGNMENT_LEFT, 136, fs,
+	draw_string(font, Vector2(x, rr.position.y + 12.0), tr("Уроков: %d") % neuron.lessons, HORIZONTAL_ALIGNMENT_LEFT, 136, fs, C_DIM)
+	draw_string(font, Vector2(x, rr.position.y + 32.0), tr("Ошибок: %d") % neuron.mistakes, HORIZONTAL_ALIGNMENT_LEFT, 136, fs,
 			C_MINUS if neuron.mistakes > 0 else C_DIM)
 	draw_rect(rr, C_BTN)
 	draw_rect(rr, C_EDGE, false, 1.0)
-	draw_string(font, rr.position + Vector2(0.0, 22.0), "Забыть всё", HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, fs, C_TEXT)
+	draw_string(font, rr.position + Vector2(0.0, 22.0), tr("Забыть всё"), HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, fs, C_TEXT)
 
 
 func _btn(r: Rect2, label: String, font: Font, fb: int) -> void:

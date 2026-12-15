@@ -51,7 +51,7 @@ func interact(_p) -> void:
 
 
 func logic_hint() -> String:
-	return "Цветная лампа: горит цветом луча" + (" — горит" if lit_color != 0 else " — луча нет")
+	return tr("Цветная лампа: горит цветом луча") + (tr(" — горит") if lit_color != 0 else tr(" — луча нет"))
 
 
 ## Цвет колбы — тот же, что у луча (Beams.COLOR): красный луч — красная лампа.

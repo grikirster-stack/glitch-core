@@ -155,7 +155,7 @@ func set_mode(next: int) -> void:
 	_mark_beam()
 	queue_redraw()
 	Sfx.play("power", -10.0, 1.0 if mode == MODE_EMIT else 0.7)
-	Game.notify("Накопитель: %s" % ("отдавать" if mode == MODE_EMIT else "копить"),
+	Game.notify(tr("Накопитель: %s") % (tr("отдавать") if mode == MODE_EMIT else tr("копить")),
 			Color(0.6, 1.0, 0.6) if mode == MODE_EMIT else Color(1.0, 0.85, 0.45))
 
 

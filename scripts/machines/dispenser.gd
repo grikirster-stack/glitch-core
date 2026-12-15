@@ -210,11 +210,11 @@ static func hint_for(empty: bool, waits: bool, wait_id: int, locked: bool = fals
 	if locked:
 		return Tr.s("Сундук рядом заперт: хозяина нет в мире")
 	if empty:
-		return "Сундук рядом пуст · [E] — повернуть носик"
+		return Tr.s("Сундук рядом пуст · [E] — повернуть носик")
 	if waits:
 		# Не «забери»: следом в плашке идёт «[X] — забрать» — это уже про сам раздатчик.
-		return "Раздатчик ждёт: %s у носика" % ("выданное" if wait_id == IDs.I.NONE else DB.item_name(wait_id).to_lower())
-	return "Бросает вещь по лучу · [E] — повернуть носик"
+		return Tr.s("Раздатчик ждёт: %s у носика") % (Tr.s("выданное") if wait_id == IDs.I.NONE else Tr.s(DB.item_name(wait_id)).to_lower())
+	return Tr.s("Бросает вещь по лучу · [E] — повернуть носик")
 
 
 func net_state() -> PackedByteArray:

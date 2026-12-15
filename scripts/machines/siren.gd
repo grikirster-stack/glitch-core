@@ -71,7 +71,7 @@ func trigger() -> bool:
 	_ring = 0.7
 	Sfx.play_at("siren", global_position, -4.0, 1.0)
 	UI.flash_ring(global_position, Color(1.0, 0.55, 0.15))
-	Game.notify("Сирена: %d бегут." % n, Color(1.0, 0.7, 0.35))
+	Game.notify(tr("Сирена: %d бегут.") % n, Color(1.0, 0.7, 0.35))
 	queue_redraw()
 	return true
 
@@ -104,7 +104,7 @@ func interact(_p) -> void:
 		return
 	var left: int = ceili(Balance.SIREN_RECHARGE - charge)
 	if charging:
-		Game.notify("Сирена заряжается: %d с." % left, Color(1.0, 0.85, 0.4))
+		Game.notify(tr("Сирена заряжается: %d с.") % left, Color(1.0, 0.85, 0.4))
 	else:
 		Game.notify("Сирене нужен луч.", Color(1.0, 0.55, 0.35))
 
