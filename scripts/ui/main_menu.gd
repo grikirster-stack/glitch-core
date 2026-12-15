@@ -2081,6 +2081,7 @@ func show_host_form() -> void:
 		return
 	host_name_edit.text = (tr("Мурград ") + profile.nick).substr(0, NAME_MAX)
 	host_seed_edit.text = ""
+	host_daily_filled = 0
 	clear_host_load()   # #132
 	set_host_mission("")   # ADR-004
 	host_port_edit.text = str(profile.port)
@@ -2093,11 +2094,26 @@ func show_host_form() -> void:
 
 
 ## «Мир дня» в форме «Создать игру»: номер сегодняшнего мира — в поле сида. Сетевая игра на
-## нём — тот же мир, что у всех сегодня в одиночной. Сид закрыт (игра из сохранения, глава
-## кампании) — кнопка серая: мир там уже выбран.
+## нём — тот же мир, что у всех сегодня в одиночной, и с заданием дня — общим (ADR-023, § 8).
+## Сид закрыт (игра из сохранения, глава кампании) — кнопка серая: мир там уже выбран.
 func fill_host_daily() -> void:
 	if host_seed_edit.editable:
-		host_seed_edit.text = str(DailyWorld.number(DailyWorld.today()))
+		host_daily_filled = DailyWorld.number(DailyWorld.today())
+		host_seed_edit.text = str(host_daily_filled)
+
+
+## Номер мира дня, который кнопка «Мир дня» положила в поле формы хоста (0 — не клала).
+var host_daily_filled: int = 0
+
+
+## Сетевая игра из формы «Создать игру» — на мире дня с заданием (ADR-023, § 8): номер мира —
+## тот, что положила кнопка «Мир дня» (filled), игра новая и не глава. Итог — номер мира дня
+## для Net.session["daily"] или 0: номер набран руками или поправлен после кнопки (как и в
+## одиночной, задания там нет), мир из сохранения (его задание — в файле) или глава.
+static func host_daily_of(sd: int, filled: int, mission: String, load_slot: String) -> int:
+	if filled <= 0 or sd != filled or mission != "" or load_slot != "":
+		return 0
+	return filled if not DailyWorld.date_of(filled).is_empty() else 0
 
 
 func _refresh_host_daily() -> void:
@@ -2166,6 +2182,7 @@ func create_game() -> void:
 	var sd: int = int(f["seed"]) if int(f["seed"]) >= 0 else int(_rng.randi() & 0x7FFFFFFF)
 	if host_mission != "":
 		sd = Campaign.SEED   # ADR-004: глава — на мире кампании
+	var daily: int = host_daily_of(sd, host_daily_filled, host_mission, host_load_slot)
 	profile.port = int(f["port"])
 	profile.save_to(profile_path)
 	_publish_profile()
@@ -2187,6 +2204,8 @@ func create_game() -> void:
 		Net.session["mission"] = host_mission
 	elif host_load_slot != "":   # #132: при «Старт» хост грузит слот (main.gd → Save.load_net, MP-I)
 		Net.session["load"] = host_load_slot
+	elif daily > 0:   # ADR-023, § 8: мир дня с заданием — общим, его считает хост
+		Net.session["daily"] = daily
 	show_screen("lobby")
 	_refresh_lobby()
 
