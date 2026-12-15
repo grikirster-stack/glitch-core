@@ -1,5 +1,5 @@
 {
- "scripts/autoload/game.gd": 100,
+ "scripts/autoload/game.gd": 97,
  "scripts/autoload/lore.gd": 2,
  "scripts/autoload/net.gd": 10,
  "scripts/autoload/threat.gd": 20,
@@ -14,7 +14,6 @@
  "scripts/core/save_history.gd": 1,
  "scripts/core/skills.gd": 1,
  "scripts/entities/giant_cat.gd": 10,
- "scripts/entities/giant_worm.gd": 19,
  "scripts/entities/house_interior.gd": 41,
  "scripts/entities/phantom.gd": 1,
  "scripts/entities/plant.gd": 17,
@@ -23,9 +22,6 @@
  "scripts/machines/keeper_post.gd": 34,
  "scripts/machines/mail_pad.gd": 24,
  "scripts/machines/order_box.gd": 5,
- "scripts/machines/request_box.gd": 8,
- "scripts/machines/worm_burrow.gd": 52,
- "scripts/machines/worm_feeder.gd": 5,
  "scripts/main.gd": 19,
  "scripts/net/inv_ops.gd": 1,
  "scripts/net/lan_discovery.gd": 3,
@@ -50,7 +46,7 @@
  "scripts/ui/storage_panel.gd": 27,
  "scripts/ui/telescope_view.gd": 31,
  "scripts/world/beams.gd": 2,
- "scripts/world/biome_style.gd": 34,
+ "scripts/world/biome_style.gd": 20,
  "scripts/world/biomes.gd": 6,
  "scripts/world/cableway.gd": 14,
  "scripts/world/chronicle.gd": 19,
@@ -64,7 +60,5 @@
  "scripts/world/scheme_code.gd": 6,
  "scripts/world/village.gd": 25,
  "scripts/world/voyage.gd": 128,
- "scripts/world/world_pack.gd": 100,
- "scripts/world/worm_pets.gd": 29,
- "scripts/world/worm_raids.gd": 2
+ "scripts/world/world_pack.gd": 100
 }
