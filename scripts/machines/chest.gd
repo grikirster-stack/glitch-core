@@ -29,6 +29,9 @@ const NF_DAYS_SHIFT: int = 3
 const NF_DAYS_MASK: int = 15
 var net_locked: bool = false
 var net_days: int = 0
+## Клиент, сундук соседа (ADR-009 § 21): что в нём числится за героем этого экрана — предмет →
+## штук. Приходит хвостом кадра CHEST (InvOps); у хоста и в одиночной игре — KeeperPost.mine_of.
+var client_mine: Dictionary = {}
 
 
 func _init() -> void:

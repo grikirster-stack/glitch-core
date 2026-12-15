@@ -394,6 +394,13 @@ func _client_chest(i: int, post: KeeperPost) -> void:
 	panel.quick_move_inv(slot_of(IDs.I.FLOWER))
 	ok("c%d: цветы легли в сундук соседа" % i, await wait_until(func() -> bool:
 		return chest_count(box, IDs.I.FLOWER) == 4 and player.inv.count_of(IDs.I.FLOWER) == 0, WAIT))
+	# Хост прислал, что тут числится за героем клиента, — окно отмечает это лапкой.
+	var marked: bool = await wait_until(func() -> bool:
+		var n: int = 0
+		for m in panel.chest_mine_marks():
+			n += int(m)
+		return box.client_mine == {IDs.I.FLOWER: 4} and n == 4, WAIT)
+	ok("c%d: хост прислал, что в сундуке соседа его — цветы; в окне они с лапкой" % i, marked, str(box.client_mine))
 	await wait(1.0)   # сосед сверяет сундук раз в полсекунды
 	await barrier("put", -1, 60.0)
 	panel.last_feedback = ""

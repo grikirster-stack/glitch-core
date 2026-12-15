@@ -20,7 +20,7 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 117
+const SCHEMA_PROTO: int = 118
 const SCHEMA_HASH: String = "dd11fce9e19c496e6fdc5ea54d6268af"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
@@ -1487,6 +1487,16 @@ func _codec_inv() -> bool:
 	ok("CHEST 24 слота — 78 Б, туда-обратно", NetCodec.encode_chest(77, NetCodec.CHEST_OPEN, cs).size() == 78
 			and ch.get("cell") == 77 and ch.get("flags") == NetCodec.CHEST_OPEN and ch.get("slots") == cs)
 	ok("CHEST: битый — пусто", NetCodec.decode_chest(PackedByteArray([1, 2, 3, 4, 0, 5])).is_empty())
+	# Сундук соседа (ADR-009 § 21): хвост — что числится за героем того, кому кадр.
+	var tail_b: PackedByteArray = NetCodec.encode_chest(77, 0, cs, {8: 5, 12: 300}, true)
+	var tail: Dictionary = NetCodec.decode_chest(tail_b)
+	var none_b: PackedByteArray = NetCodec.encode_chest(77, 0, cs, {}, true)
+	var bad_b: PackedByteArray = tail_b.duplicate()
+	bad_b.append(9)
+	ok("CHEST сундука соседа: хвост «твоё» туда-обратно; пустой хвост — пусто; без хвоста — null; битый хвост — пусто",
+			tail_b.size() == 78 + 1 + 6 and tail.get("slots") == cs and tail.get("mine") == {8: 5, 12: 300}
+			and none_b.size() == 79 and NetCodec.decode_chest(none_b).get("mine") == {} and ch.get("mine") == null
+			and NetCodec.decode_chest(bad_b).is_empty(), str(tail.get("mine")))
 	var tu: Dictionary = NetCodec.decode_tech(NetCodec.encode_tech(NetCodec.TechEv.UNLOCK, 1234, 3))
 	var tf: Dictionary = NetCodec.decode_tech(NetCodec.encode_tech(NetCodec.TechEv.FRAGMENT, 7, 0, "…сигнал…"))
 	ok("TECH туда-обратно (узел, обрывок)", tu.get("kind") == NetCodec.TechEv.UNLOCK and tu.get("research") == 1234
