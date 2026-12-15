@@ -17,13 +17,14 @@ extends RefCounted
 ## хозяина · просто сведения.
 enum Mark { OK, IDLE, SLEEP, ASK, INFO }
 
-const HINT_START: String = "Хозяйства пока нет. Это доска управляющего: когда появятся работники, прилавок или почта, здесь будет видно, кто чем занят, где затор и сколько рыбок принесла смена."
-const HINT_FISH: String = "Удочка у воды ловит рыбки. Рыба в озере растёт сама, но выловишь всю — ждать придётся долго."
-const HINT_WORMS: String = "Приручи червя лакомством и поставь ему нору — он будет носить руду из-под земли в ящик запроса."
-const HINT_WORKERS: String = "Поставь корзину, тележку, удочку или верстак и расколдуй ночью котика-ниндзя — он останется работать."
-const HINT_STALL: String = "Выполни задание жителя Мурграда — откроется рецепт прилавка, и горожане придут за покупками."
-const HINT_MAIL: String = "С прилавком откроется почтовая площадка: ракета возит товары другим краям и привозит рыбки."
-const HINT_ORDERS: String = "заказов нет: открой ящик и выбери, что держать"
+# Подсказки пустых разделов — ключи: переводит _hint (и итог доски).
+const HINT_START: String = "Хозяйства пока нет. Это доска управляющего: когда появятся работники, прилавок или почта, здесь будет видно, кто чем занят, где затор и сколько рыбок принесла смена."   # i18n: таблица
+const HINT_FISH: String = "Удочка у воды ловит рыбки. Рыба в озере растёт сама, но выловишь всю — ждать придётся долго."   # i18n: таблица
+const HINT_WORMS: String = "Приручи червя лакомством и поставь ему нору — он будет носить руду из-под земли в ящик запроса."   # i18n: таблица
+const HINT_WORKERS: String = "Поставь корзину, тележку, удочку или верстак и расколдуй ночью котика-ниндзя — он останется работать."   # i18n: таблица
+const HINT_STALL: String = "Выполни задание жителя Мурграда — откроется рецепт прилавка, и горожане придут за покупками."   # i18n: таблица
+const HINT_MAIL: String = "С прилавком откроется почтовая площадка: ракета возит товары другим краям и привозит рыбки."   # i18n: таблица
+const HINT_ORDERS: String = "заказов нет: открой ящик и выбери, что держать"   # i18n: таблица
 const KIND_ITEMS: Dictionary = {"Basket": IDs.I.WORK_BASKET, "Cart": IDs.I.WORK_CART, "Rod": IDs.I.WORK_ROD,
 		"Bench": IDs.I.WORKBENCH, "Guard": IDs.I.GUARD_POST, "Seller": IDs.I.STALL, "Lumber": IDs.I.WORK_LUMBER}
 
@@ -85,7 +86,7 @@ static func _row(icon: int, name: String, text: String, mark: int, num: String =
 
 ## Строка-подсказка пустого раздела: как это завести.
 static func _hint(text: String) -> Dictionary:
-	return {"icon": -1, "name": "", "text": text, "mark": Mark.INFO, "num": "", "cell": Vector2i(-1, -1), "hint": true}
+	return {"icon": -1, "name": "", "text": Tr.s(text), "mark": Mark.INFO, "num": "", "cell": Vector2i(-1, -1), "hint": true}
 
 
 ## Вся доска героя: {"empty": хозяйства нет, "asks": сколько строк с «?», "stars": звёзд
@@ -112,9 +113,10 @@ static func build(hero) -> Dictionary:
 			hired += 1
 	if empty:
 		# Хозяйства ещё нет: вместо строк — с чего оно начинается, раздел за разделом.
+		# i18n: таблица
 		for pair in [["РАБОТНИКИ", HINT_WORKERS], ["ПРИЛАВОК", HINT_STALL], ["ПОЧТА", HINT_MAIL], ["РЫБА", HINT_FISH],
 				["ЧЕРВИ", HINT_WORMS]]:
-			sections.append({"title": String(pair[0]), "note": "", "rows": [_hint(String(pair[1]))]})
+			sections.append({"title": Tr.s(String(pair[0])), "note": "", "rows": [_hint(String(pair[1]))]})
 	else:
 		# Сколько работников можно: хост знает звёзды хозяйства, клиент — по своему прилавку.
 		var limit: int = Workers.limit_of(hero) if Net.is_authority() \
@@ -126,7 +128,7 @@ static func build(hero) -> Dictionary:
 		if not (pay["rows"] as Array).is_empty():
 			sections.append(pay)
 		sections.append(_stall(stall))
-		sections.append(_mail(pad))
+		sections.append(_titled(_mail(pad)))
 		var water: Dictionary = _waters(places)
 		if not (water["rows"] as Array).is_empty():
 			sections.append(water)
@@ -186,6 +188,13 @@ static func where_text(hero, cell: Vector2i) -> String:
 	return "%s %d %s" % [arrow, far, Lore._plural(far, PackedStringArray(["шаг", "шага", "шагов"]))]
 
 
+## Заголовок раздела — на языке игрока. Раздел почты (_mail) пишет его ключом «ПОЧТА»: строки
+## почты переводятся отдельной частью (они сейчас меняются вместе с почтой между мирами).
+static func _titled(section: Dictionary) -> Dictionary:
+	section["title"] = Tr.s(String(section["title"]))
+	return section
+
+
 ## Действующая постройка из своих: первая, что не «лишняя» и не «ничья»; иначе первая.
 static func _active(list: Array, spare: int, nobody: int):
 	for m in list:
@@ -202,16 +211,17 @@ static func led_line(led: Dictionary, part: String) -> String:
 	var a: Array = led.get(part, Farm.led_fresh()["now"])
 	var income: int = Farm.led_income(led, part)
 	var from: PackedStringArray = PackedStringArray()
+	# i18n: таблица
 	for pair in [[Farm.LED_STALL, "прилавок"], [Farm.LED_MAIL, "почта"], [Farm.LED_FISH, "рыбалка"]]:
 		if int(a[int(pair[0])]) > 0:
-			from.append("%s %d" % [String(pair[1]), int(a[int(pair[0])])])
-	var out: String = "рыбок не пришло"
+			from.append("%s %d" % [Tr.s(String(pair[1])), int(a[int(pair[0])])])
+	var out: String = Tr.s("рыбок не пришло")
 	if income > 0:
 		out = "+%s: %s" % [FishPail.fishes(income), ", ".join(from)]
 	if int(a[Farm.LED_PAY]) > 0:
-		out += " · зарплата −%d" % int(a[Farm.LED_PAY])
+		out += Tr.s(" · зарплата −%d") % int(a[Farm.LED_PAY])
 	if a.size() > Farm.LED_LOST and int(a[Farm.LED_LOST]) > 0:
-		out += " · тени −%d" % int(a[Farm.LED_LOST])
+		out += Tr.s(" · тени −%d") % int(a[Farm.LED_LOST])
 	return out
 
 
@@ -222,23 +232,23 @@ static func led_line(led: Dictionary, part: String) -> String:
 static func _summary(hero, empty: bool, sections: Array, stall: Stall, pails: Array, hired: int) -> Array:
 	var out: Array = []
 	if empty:
-		out.append([HINT_START, "dim"])
+		out.append([Tr.s(HINT_START), "dim"])
 		return out
 	if stall != null:
 		var need: int = Farm.hearts_to_next(stall.hearts)
-		out.append(["ещё %d %s" % [need, Lore._plural(need, PackedStringArray(["сердечко", "сердечка", "сердечек"]))]
-				if need > 0 else "все звёзды твои", "stars"])
+		out.append([Tr.s("ещё %d %s") % [need, Lore._plural(need, PackedStringArray(["сердечко", "сердечка", "сердечек"]))]
+				if need > 0 else Tr.s("все звёзды твои"), "stars"])
 	var led: Dictionary = Farm.ledger_of(hero)
-	out.append(["Эта смена: %s" % led_line(led, "now"), "plain"])
+	out.append([Tr.s("Эта смена: %s") % led_line(led, "now"), "plain"])
 	var asks: Array = []
 	for s in sections:
 		for r in s["rows"]:
 			if int(r["mark"]) == Mark.ASK:
 				asks.append("? %s" % String(r["name"]))
 	if asks.is_empty():
-		out.append(["Заторов нет: хозяйство работает само", "ok"])
+		out.append([Tr.s("Заторов нет: хозяйство работает само"), "ok"])
 	else:
-		out.append(["Нужна твоя лапа: %d" % asks.size(), "ask"])
+		out.append([Tr.s("Нужна твоя лапа: %d") % asks.size(), "ask"])
 		for line in asks:
 			out.append([String(line), "ask"])
 	if not pails.is_empty():
@@ -250,9 +260,9 @@ static func _summary(hero, empty: bool, sections: Array, stall: Stall, pails: Ar
 		# (остальным из неё не платят). −1 — в зонах никто не работает.
 		var shifts: int = (pails[0] as FishPail).shifts_left((pails[0] as FishPail).fish)
 		if hired > 0 and shifts >= 0:
-			left = " — работникам на %s" % FishPail.shifts(shifts) if shifts > 0 else " — на смену работникам мало"
-		out.append(["В копилках %s%s" % [FishPail.fishes(fish), left], "plain"])
-	out.append(["Прошлая смена: %s" % led_line(led, "was"), "dim"])
+			left = Tr.s(" — работникам на %s") % FishPail.shifts(shifts) if shifts > 0 else Tr.s(" — на смену работникам мало")
+		out.append([Tr.s("В копилках %s%s") % [FishPail.fishes(fish), left], "plain"])
+	out.append([Tr.s("Прошлая смена: %s") % led_line(led, "was"), "dim"])
 	# Рекорд смены (ADR-016, В2): лучший итог хозяйства за одну смену — есть что побить.
 	# Знает его тот, кто считает мир; клиенту книга приходит без рекорда — строки нет.
 	var top: int = Farm.best(WormPets.uid_of(hero)) if Net.is_authority() else 0
@@ -272,43 +282,43 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 			# Работники сами ходят туда, где есть дело: свободному месту нужен не новый
 			# котик-ниндзя, а чтобы кто-то из своих освободился. Сторожевому посту — свой сторож.
 			var pooled: bool = w.joins_pool() and Workers.pool_size(w) > 0
-			var who: String = "работник придёт сам" if pooled else "ждёт котика-ниндзя"
-			var free: String = "место свободно: %s" % who
+			var who: String = Tr.s("работник придёт сам") if pooled else Tr.s("ждёт котика-ниндзя")
+			var free: String = Tr.s("место свободно: %s") % who
 			# Чего месту не хватает уже сейчас: сундука, деревьев, цели впереди. Без «?» —
 			# пока работника нет, ничего не стоит, — но видно заранее.
 			var miss: String = w.lacks()
 			if w is WorkRod:
 				# Герой рыбачит и без копилки: её просит только работник.
-				free = "свободна: рыбачь сам — или %s" % ("работник придёт сам" if pooled else "расколдуй котика-ниндзя")
+				free = Tr.s("свободна: рыбачь сам — или %s") % (Tr.s("работник придёт сам") if pooled else Tr.s("расколдуй котика-ниндзя"))
 				if miss != "":
-					free = "рыбачь сам; чтобы рыбачил работник — %s" % miss
+					free = Tr.s("рыбачь сам; чтобы рыбачил работник — %s") % miss
 			elif miss != "" and pooled and w.setup_problem() == "":
 				# Всё на месте, кроме копилки: место вне зон, и работники сюда не пойдут, пока
 				# хозяин не поставит копилку рядом. Это затор — «?».
-				rows.append(_row(icon, w.place_name().capitalize(), "%s: поставь копилку ближе или открой к ней проход" % miss,
+				rows.append(_row(icon, Tr.cap(w.place_name()), Tr.s("%s: поставь копилку ближе или открой к ней проход") % miss,
 						Mark.ASK, "", w.cell))
 				continue
 			elif miss != "":
-				free = "%s; а пока — %s" % ["свободно" if pooled else "ждёт котика-ниндзя", miss]
+				free = Tr.s("%s; а пока — %s") % [Tr.s("свободно") if pooled else Tr.s("ждёт котика-ниндзя"), miss]
 			elif w is WorkBench and (w as WorkBench).sample != IDs.I.NONE:
 				var bench: WorkBench = w
-				var made: String = DB.item_name(bench.sample).to_lower()
+				var made: String = Tr.s(DB.item_name(bench.sample)).to_lower()
 				if pooled and bench.missing != IDs.I.NONE:
 					# Мастер ушёл туда, где есть дело, а верстак стоит: припасов нет. Это затор, и
 					# снять его может хозяин — «?» остаётся, стоит кто-то у верстака или нет.
 					# Раньше значок гас, едва работник уходил, и доска то звала хозяина, то
 					# писала «заторов нет» (плейтест башни, декабрь 2026).
-					rows.append(_row(icon, w.place_name().capitalize(), "образец — %s: не хватает — %s" % [made,
-							DB.item_name(bench.missing).to_lower()], Mark.ASK, "", w.cell))
+					rows.append(_row(icon, Tr.cap(w.place_name()), Tr.s("образец — %s: не хватает — %s") % [made,
+							Tr.s(DB.item_name(bench.missing)).to_lower()], Mark.ASK, "", w.cell))
 					continue
-				free = "образец — %s; %s" % [made, "заказ выполнен" if bench.order_done() else who]
-			rows.append(_row(icon, w.place_name().capitalize(), free, Mark.IDLE, "", w.cell))
+				free = Tr.s("образец — %s; %s") % [made, Tr.s("заказ выполнен") if bench.order_done() else who]
+			rows.append(_row(icon, Tr.cap(w.place_name()), free, Mark.IDLE, "", w.cell))
 			continue
 		rows.append(_row(icon, "%s · %s" % [w.worker_name(), w.place_name()], w.state_text(), work_mark(w),
 				w.count_text(), w.cell))
 	if rows.is_empty():
 		rows.append(_hint(HINT_WORKERS))
-	return {"title": "РАБОТНИКИ", "note": "%d из %d" % [hired, limit], "rows": rows}
+	return {"title": Tr.s("РАБОТНИКИ"), "note": Tr.s("%d из %d") % [hired, limit], "rows": rows}
 
 
 ## Ящики заказа героя (OrderBox): строка на каждую заказанную вещь — сколько лежит из скольких.
@@ -321,7 +331,7 @@ static func _orders(boxes: Array) -> Dictionary:
 	for m in boxes:
 		var box: OrderBox = m
 		if box.order_count() == 0:
-			rows.append(_row(IDs.I.ORDER_BOX, "Ящик заказа", HINT_ORDERS, Mark.IDLE, "", box.cell))
+			rows.append(_row(IDs.I.ORDER_BOX, Tr.s("Ящик заказа"), Tr.s(HINT_ORDERS), Mark.IDLE, "", box.cell))
 			continue
 		for k in OrderBox.ROWS:
 			var id: int = box.want_id[k]
@@ -332,10 +342,10 @@ static func _orders(boxes: Array) -> Dictionary:
 			total += 1
 			if lying >= want:
 				met += 1
-			rows.append(_row(id, DB.item_name(id), "заказ набран" if lying >= want
-					else "не хватает %d: несут и делают работники рядом" % (want - lying),
-					Mark.OK if lying >= want else Mark.IDLE, "%d из %d" % [lying, want], box.cell))
-	return {"title": "ЗАКАЗЫ", "note": ("набрано %d из %d" % [met, total]) if total > 0 else "", "rows": rows}
+			rows.append(_row(id, Tr.s(DB.item_name(id)), Tr.s("заказ набран") if lying >= want
+					else Tr.s("не хватает %d: несут и делают работники рядом") % (want - lying),
+					Mark.OK if lying >= want else Mark.IDLE, Tr.s("%d из %d") % [lying, want], box.cell))
+	return {"title": Tr.s("ЗАКАЗЫ"), "note": (Tr.s("набрано %d из %d") % [met, total]) if total > 0 else "", "rows": rows}
 
 
 ## Значок работника: спит, ждёт зарплату или сундук («?»), нечего нести (ждёт своего часа).
@@ -372,22 +382,22 @@ static func _pails(pails: Array, hired: int) -> Dictionary:
 		elif left == 0:
 			mark = Mark.ASK
 		var text: String = "%s, %s" % [FishPail.fishes(p.fish), p.lasts(p.fish)]
-		var row: Dictionary = _row(IDs.I.FISH_PAIL, "Копилка", text, mark, "%d из %d" % [p.fish, Balance.PAIL_CAP], p.cell)
+		var row: Dictionary = _row(IDs.I.FISH_PAIL, Tr.s("Копилка"), text, mark, Tr.s("%d из %d") % [p.fish, Balance.PAIL_CAP], p.cell)
 		if left == 0:
-			row["text"] = text + " — положи рыбки"
+			row["text"] = text + Tr.s(" — положи рыбки")
 			row["why"] = "мало рыбок"   # i18n: нет — ключ зова, игрок его не видит
 		rows.append(row)
 	if rows.is_empty() and hired > 0:
-		rows.append(_row(IDs.I.FISH_PAIL, "Копилки нет", "работникам нечем платить: поставь копилку и положи рыбки", Mark.ASK))
-	var note: String = "общая казна: %s" % FishPail.fishes(total) if pails.size() > 1 else ""
-	return {"title": "КОПИЛКИ", "note": note, "rows": rows}
+		rows.append(_row(IDs.I.FISH_PAIL, Tr.s("Копилки нет"), Tr.s("работникам нечем платить: поставь копилку и положи рыбки"), Mark.ASK))
+	var note: String = Tr.s("общая казна: %s") % FishPail.fishes(total) if pails.size() > 1 else ""
+	return {"title": Tr.s("КОПИЛКИ"), "note": note, "rows": rows}
 
 
 static func _stall(s: Stall) -> Dictionary:
 	var rows: Array = []
 	if s == null:
 		rows.append(_hint(HINT_STALL))
-		return {"title": "ПРИЛАВОК", "note": "", "rows": rows}
+		return {"title": Tr.s("ПРИЛАВОК"), "note": "", "rows": rows}
 	# Кто ждёт: первым называем того, чьего заказа в сундуках рядом нет, — ему нужна лапа
 	# хозяина («?»). Заказ лежит в сундуке — покупатель возьмёт сам или из лап продавца: это не
 	# затор, и колокольчик о нём молчит. Есть ли товар, знает хост (Stall._refresh), клиенту
@@ -400,39 +410,39 @@ static func _stall(s: Stall) -> Dictionary:
 			c = q
 			lacks = true
 			break
-	var text: String = "прилавок открыт: покупатель скоро придёт"
+	var text: String = Tr.s("прилавок открыт: покупатель скоро придёт")
 	var mark: int = Mark.OK
 	if s.why == Stall.Why.SPARE or s.why == Stall.Why.NOBODY:
-		text = "закрыт: работает только первый твой прилавок"
+		text = Tr.s("закрыт: работает только первый твой прилавок")
 		mark = Mark.IDLE
 	elif not c.is_empty():
-		text = "%s просит: %s" % [Farm.customer_name(int(c["who"])), Farm.order_text(int(c["id"]), int(c["n"]))]
+		text = Tr.s("%s просит: %s") % [Farm.customer_name(int(c["who"])), Farm.order_text(int(c["id"]), int(c["n"]))]
 		if lacks:
 			mark = Mark.ASK
 		else:
 			text += Tr.s(" — берёт из сундука")
 	elif s.why == Stall.Why.NIGHT:
-		text = "прилавок спит до утра"
+		text = Tr.s("прилавок спит до утра")
 		mark = Mark.SLEEP
 	elif s.why == Stall.Why.DONE:
-		text = "на сегодня все пришли"
+		text = Tr.s("на сегодня все пришли")
 	elif s.why == Stall.Why.FAR:
-		text = "прилавок закрыт: ты далеко, покупатели подождут"
+		text = Tr.s("прилавок закрыт: ты далеко, покупатели подождут")
 		mark = Mark.IDLE
 	elif s.waits_owner:
 		# Товара оставшихся покупателей в сундуках нет: без хозяина у прилавка они не приходят.
 		var rest: String = Farm.rest_text(s.owner_uid)
-		text = "ждут тебя у прилавка: %s" % rest if rest != "" else "ждут тебя у прилавка: их товара в сундуках нет"
+		text = Tr.s("ждут тебя у прилавка: %s") % rest if rest != "" else Tr.s("ждут тебя у прилавка: их товара в сундуках нет")
 		mark = Mark.IDLE
 	elif not s.has_chest:
-		text = "поставь рядом сундук с товаром — будут брать сами"
+		text = Tr.s("поставь рядом сундук с товаром — будут брать сами")
 		mark = Mark.ASK
-	rows.append(_row(IDs.I.STALL, "Покупатели", text, mark,
-			"%d из %d" % [s.came, s.plan_size] if s.plan_size > 0 else "", s.cell))
+	rows.append(_row(IDs.I.STALL, Tr.s("Покупатели"), text, mark,
+			Tr.s("%d из %d") % [s.came, s.plan_size] if s.plan_size > 0 else "", s.cell))
 	if not s.forecast.is_empty():
-		rows.append(_row(int(s.forecast[0]), "Завтра спросят", Farm.names_text(s.forecast), Mark.INFO, "", s.cell))
+		rows.append(_row(int(s.forecast[0]), Tr.s("Завтра спросят"), Farm.names_text(s.forecast), Mark.INFO, "", s.cell))
 	var series: String = Farm.mult_text(s.streak)
-	return {"title": "ПРИЛАВОК", "note": ("серия %d, рыбок %s" % [s.streak, series]) if series != "" else "", "rows": rows}
+	return {"title": Tr.s("ПРИЛАВОК"), "note": (Tr.s("серия %d, рыбок %s") % [s.streak, series]) if series != "" else "", "rows": rows}
 
 
 static func _mail(pad: MailPad) -> Dictionary:
@@ -502,22 +512,22 @@ static func _waters(places: Array) -> Dictionary:
 		var mark: int = Mark.OK
 		var why: String = ""
 		if r.water == Vector2i.ZERO:
-			text = "рядом нет воды: переставь удочку к берегу"
+			text = Tr.s("рядом нет воды: переставь удочку к берегу")
 			mark = Mark.ASK
 		elif r.fish_cap <= 0:
-			text = "мелко, рыбе негде жить: нужен водоём побольше"
+			text = Tr.s("мелко, рыбе негде жить: нужен водоём побольше")
 			mark = Mark.ASK
 		elif float(r.fish_n) < Balance.FISH_MIN:
-			text += ": не клюёт — дай подрасти или покорми плодом"
+			text += Tr.s(": не клюёт — дай подрасти или покорми плодом")
 			mark = Mark.ASK
 			why = "не клюёт"   # i18n: нет — ключ зова
 		elif r.fed:
-			text += ", подкормлена: растёт вдвое быстрее"
-		var row: Dictionary = _row(IDs.I.WORK_ROD, "Вода у удочки", text, mark, "", r.cell)
+			text += Tr.s(", подкормлена: растёт вдвое быстрее")
+		var row: Dictionary = _row(IDs.I.WORK_ROD, Tr.s("Вода у удочки"), text, mark, "", r.cell)
 		if why != "":
 			row["why"] = why
 		rows.append(row)
-	return {"title": "РЫБА", "note": "", "rows": rows}
+	return {"title": Tr.s("РЫБА"), "note": "", "rows": rows}
 
 
 ## Заводные котики героя (ClockworkConsole): идёт по ленте, прошёл её или встал. Встал на
@@ -585,20 +595,20 @@ static func _worms(burrows: Array) -> Dictionary:
 	for m in burrows:
 		var b: WormBurrow = m
 		if not b.has_worm:
-			rows.append(_row(IDs.I.WORM_BURROW, "Нора", "пуста: приручи червя лакомством или позови своего", Mark.IDLE, "", b.cell))
+			rows.append(_row(IDs.I.WORM_BURROW, Tr.s("Нора"), Tr.s("пуста: приручи червя лакомством или позови своего"), Mark.IDLE, "", b.cell))
 			continue
 		living += 1
-		var text: String = "дома, доволен"
+		var text: String = Tr.s("дома, доволен")
 		var mark: int = Mark.OK
 		match b.state:
 			WormBurrow.St.AWAY:
-				text = "в рейсе под землёй"
+				text = Tr.s("в рейсе под землёй")
 			WormBurrow.St.SLEEP:
-				text = "голоден и спит: положи лакомство в кормушку"
+				text = Tr.s("голоден и спит: положи лакомство в кормушку")
 				mark = Mark.ASK
 			WormBurrow.St.WAIT:
-				text = "ждёт: %s" % b._why_text()
+				text = Tr.s("ждёт: %s") % b._why_text()
 				# Груза набрано, сколько просили держать, — это не затор.
 				mark = Mark.IDLE if b.why == WormBurrow.Why.ENOUGH else Mark.ASK
-		rows.append(_row(IDs.I.WORM_BURROW, "%s · червь" % b.worm_name(), text, mark, "рейсов %d" % b.trips, b.cell))
-	return {"title": "ЧЕРВИ", "note": "%d" % living if living > 0 else "", "rows": rows}
+		rows.append(_row(IDs.I.WORM_BURROW, Tr.s("%s · червь") % b.worm_name(), text, mark, Tr.s("рейсов %d") % b.trips, b.cell))
+	return {"title": Tr.s("ЧЕРВИ"), "note": "%d" % living if living > 0 else "", "rows": rows}
