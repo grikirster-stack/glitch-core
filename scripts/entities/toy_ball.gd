@@ -35,6 +35,12 @@ const REST_SPEED: float = 14.0
 ## После удара чужой лапой (bat) мячик столько секунд не замечает ударившего: пас Мура,
 ## отбитый «через себя», пролетает сквозь него, а не отскакивает от пуза.
 const BAT_CD: float = 0.6
+## Уступы домов (ADR-026, § 8): скат, карниз, подоконник ловят мячик сверху, как героя. По скату
+## он катится вниз — тяжесть вдоль ската, катящийся шар (5/7), — и тормозит, как на полу: на
+## пологом скате лежит, с крутого скатывается и падает с края.
+const LEDGE_ROLL: float = 5.0 / 7.0
+## Лежащий мячик ещё стоит на уступе, если низ его не дальше стольких px от уступа.
+const LEDGE_HOLD: float = 1.5
 const C_RED: Color = Color("#F25C54")
 const C_BLUE: Color = Color("#3D7BE0")
 const C_WHITE: Color = Color("#FFF6E8")
@@ -51,6 +57,9 @@ var vel: Vector2 = Vector2.ZERO
 var grounded: bool = false
 ## Плавает: середина в воде или лаве.
 var afloat: bool = false
+## Лежит или катится по уступу дома, и уклон под ним со знаком (больше нуля — скат опускается вправо).
+var on_ledge: bool = false
+var _ledge_dy: float = 0.0
 ## Сколько раз подряд мячика коснулись в воздухе (набивание) и кто коснулся последним.
 var juggles: int = 0
 var last_toucher: Node2D = null
@@ -161,9 +170,21 @@ func _physics_process(delta: float) -> void:
 		vel.y = minf(vel.y + GRAVITY * WorldPack.gravity() * delta, Balance.BALL_MAX_SPEED)
 	vel = vel.limit_length(Balance.BALL_MAX_SPEED)
 	var fell: float = vel.y
+	var from: Vector2 = global_position
 	var res: Dictionary = World.move_body(global_position, vel * delta, SIZE)
 	global_position = res["position"]
+	# Уступ дома ловит мячик сверху: падал сквозь него — лёг на него (или отскочил).
+	var ledge: bool = false
 	if bool(res["hit_y"]):
+		on_ledge = false
+	elif fell > 0.0 and not afloat:
+		var hit: Dictionary = _ledge_catch(from, global_position)
+		if not hit.is_empty():
+			global_position.y = float(hit["y"]) - RADIUS
+			on_ledge = true
+			_ledge_dy = float(hit["dy"])
+			ledge = true
+	if bool(res["hit_y"]) or ledge:
 		if fell > 0.0:
 			_floor(fell)
 		else:
@@ -171,6 +192,7 @@ func _physics_process(delta: float) -> void:
 			_thud(absf(fell))
 	elif absf(vel.y) > 1.0:
 		grounded = false
+		on_ledge = false
 	if bool(res["hit_x"]):
 		var side: int = 1 if vel.x > 0.0 else -1
 		var bounce: float = Balance.BALL_BOUNCE_RUBBER if World.rubber_touch(global_position, SIZE, Vector2i(side, 0)) \
@@ -178,6 +200,10 @@ func _physics_process(delta: float) -> void:
 		_thud(absf(vel.x))
 		vel.x = -vel.x * bounce
 	if grounded:
+		if on_ledge and absf(_ledge_dy) > 0.001:
+			# Скат: тяжесть вдоль него катит мячик туда, куда он опускается.
+			var along: float = _ledge_dy / sqrt(1.0 + _ledge_dy * _ledge_dy)
+			vel.x += GRAVITY * WorldPack.gravity() * along * LEDGE_ROLL * delta
 		vel.x = move_toward(vel.x, 0.0, Balance.BALL_ROLL * delta)
 	_spin += vel.x * delta / RADIUS
 	_touch_heroes()
@@ -219,14 +245,24 @@ func _end_juggle() -> void:
 				Color(1.0, 0.86, 0.5))
 
 
-## Под мячиком есть на чём лежать.
+## Под мячиком есть на чём лежать: клетка мира или уступ дома.
 func _has_floor() -> bool:
-	return World.rect_solid(Rect2(global_position - SIZE * 0.5 + Vector2(0.0, 2.0), SIZE))
+	if World.rect_solid(Rect2(global_position - SIZE * 0.5 + Vector2(0.0, 2.0), SIZE)):
+		return true
+	return on_ledge and World.ledge_near(global_position.y + RADIUS, global_position.x, RADIUS, LEDGE_HOLD) != INF
+
+
+## Уступ дома, сквозь который мячик прошёл сверху за этот ход: с from до to ({} — такого нет).
+func _ledge_catch(from: Vector2, to: Vector2) -> Dictionary:
+	if World.village_houses.is_empty():
+		return {}
+	return World.ledge_between(from.y + RADIUS, to.y + RADIUS, from.x, to.x, RADIUS)
 
 
 func _wake() -> void:
 	_still = 0.0
 	grounded = false
+	on_ledge = false
 
 
 ## Герои, чьих касаний мячик слушается: живые, на улице, не «сервер» и не в редакторе.
