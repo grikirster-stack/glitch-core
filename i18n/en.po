@@ -1515,6 +1515,7 @@ msgstr "Toffee"
 
 #. кличка кошки — коротко и по-доброму; клички в списке не повторяются
 #: scripts/autoload/lore.gd
+#: scripts/world/village.gd
 msgid "Искорка"
 msgstr "Sparkle"
 
@@ -4751,6 +4752,7 @@ msgid "Дымок"
 msgstr "Smoky"
 
 #: scripts/core/avatar.gd
+#: scripts/world/village.gd
 msgid "Звёздочка"
 msgstr "Starry"
 
@@ -16114,8 +16116,20 @@ msgid "Бип! Купол скользкий — я проверял."
 msgstr "Beep! The dome is slippery — I checked."
 
 #: scripts/world/village.gd
+msgid "Бип-бип! Бипик дома! Спасибо, друг!"
+msgstr "Beep-beep! Beepy is home! Thank you, friend!"
+
+#: scripts/world/village.gd
+msgid "Бип-мяу! Бипик на крыше капсулы и боится слезть! По лестнице у стены можно подняться."
+msgstr "Beep-meow! Beepy is on the capsule roof and too scared to come down! You can climb the ladder by the wall."
+
+#: scripts/world/village.gd
 msgid "Бип-мяу! Оттуда видно мою звезду?"
 msgstr "Beep-meow! Can you see my star from up there?"
+
+#: scripts/world/village.gd
+msgid "Бипик"
+msgstr "Beepy"
 
 #: scripts/world/village.gd
 msgid "Вот он, Гвоздик! Спасибо. Крепкие у тебя лапы!"
@@ -16124,6 +16138,10 @@ msgstr "There he is, Rivet! Thanks. You've got strong paws!"
 #: scripts/world/village.gd
 msgid "Звёздочка-звездочёт"
 msgstr "Starry the Stargazer"
+
+#: scripts/world/village.gd
+msgid "Искорка дома! Мур-спасибо: звёзды говорят, что ты герой."
+msgstr "Sparkle is home! Purr-thanks: the stars say you're a hero."
 
 #: scripts/world/village.gd
 msgid "Клац! Гвоздик опять на крыше — и ни туда ни сюда. Снимешь его?"
@@ -16140,6 +16158,10 @@ msgstr "Buttercup"
 #: scripts/world/village.gd
 msgid "Лютик! Спасибо тебе. Больше за бабочками — ни-ни."
 msgstr "Buttercup! Thank you. No more chasing butterflies!"
+
+#: scripts/world/village.gd
+msgid "Мур! Искорка залезла на обсерваторию к звёздам и боится слезть. У стены лестница — снимешь её?"
+msgstr "Purr! Sparkle climbed onto the observatory to see the stars and is too scared to come down. There's a ladder by the wall — will you get her?"
 
 #: scripts/world/village.gd
 msgid "Мур! С крыши звёзды ближе."
