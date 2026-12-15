@@ -59,7 +59,7 @@ const TIP_W: float = 360.0
 const TIP_ICON_PAD: float = 18.0
 
 ## Одна вкладка (#170). «Исследования» убирает D2 — её уже нет.
-const TABS: Array = ["Крафт"]
+const TABS: Array = ["Крафт"]   # i18n: таблица — подпись вкладки переводит _draw
 const STATIONS: Array = ["hand"]
 ## Разделы рецептов (CraftCats) появляются, когда открытых рецептов больше стольких: пока их
 ## мало, список виден почти целиком и выбирать не из чего.
@@ -133,7 +133,7 @@ var _font: Font = null
 var _width_cache: Dictionary = {}       ## кегль -> {строка -> ширина}
 var _line_cache: Dictionary = {}        ## кегль -> {строка -> TextLine}
 var _wrap_cache: Dictionary = {}        ## "кегль|ширина|строк|текст" -> строки
-var _chest_title: String = "СУНДУК"
+var _chest_title: String = ""   ## ставит open_chest: «СУНДУК», «ЯЩИК ЗАПРОСА», «ТАЙНИК «…»»
 var _toast_col: Color = C_TEXT
 var _toast_until: int = 0
 var _flash_rec: Dictionary = {}
@@ -195,14 +195,14 @@ func open_chest(p: Player, c: Chest) -> void:
 	chest = c
 	_bind_seen(p)
 	visible = true
-	_chest_title = "ЯЩИК ЗАПРОСА" if c is RequestBox else ("ЯЩИК ЗАКАЗА" if c is OrderBox else "СУНДУК")
+	_chest_title = tr("ЯЩИК ЗАПРОСА") if c is RequestBox else (tr("ЯЩИК ЗАКАЗА") if c is OrderBox else tr("СУНДУК"))
 	if c != null and c.neighbour() != null:
 		_chest_title = tr("СУНДУК СОСЕДА")
 	# Ящик заказа: число меняют у выбранной ячейки ряда — сначала это первая с заказом.
 	_order_sel = maxi(0, (c as OrderBox).shown_row()) if c is OrderBox else 0
 	for rc in World.ruin_caches:
 		if rc.get("chest") == c:
-			_chest_title = "ТАЙНИК «%s»" % String(rc.get("name", ""))
+			_chest_title = tr("ТАЙНИК «%s»") % String(rc.get("name", ""))
 			break
 	queue_redraw()
 
@@ -1046,14 +1046,14 @@ func _draw() -> void:
 	draw_rect(_pr, Color(0.35, 0.55, 0.75, 0.8), false, 2.0)
 	_scan_stations()
 	_tag = "panel"
-	_text(origin + Vector2(16, 26.0 if _lay == Lay.DESK else 34.0), "РЮКЗАК И КРАФТ", 360, UI.FONT["body"], C_TITLE)
+	_text(origin + Vector2(16, 26.0 if _lay == Lay.DESK else 34.0), tr("РЮКЗАК И КРАФТ"), 360, UI.FONT["body"], C_TITLE)
 	if UI.touch_on:
 		# Стопка в руке: осматривать нечем — на этом месте «бросить» (другу в лапы).
 		if held.is_empty():
-			_button(_inspect_rect(), "осмотр", not _inspect.is_empty())
+			_button(_inspect_rect(), tr("осмотр"), not _inspect.is_empty())
 		else:
-			_button(_inspect_rect(), "бросить", true)
-		_button(_close_rect(), "закрыть", true)
+			_button(_inspect_rect(), tr("бросить"), true)
+		_button(_close_rect(), tr("закрыть"), true)
 
 	# ---- Вкладки -------------------------------------------------------------
 	# Одна вкладка («Крафт») не рисуется: выбирать нечего, а на телефоне она
@@ -1064,7 +1064,7 @@ func _draw() -> void:
 		var active: bool = (station_tab == i)
 		draw_rect(r, Color(0.16, 0.24, 0.34) if active else Color(0.10, 0.12, 0.16))
 		draw_rect(r, Color(0.4, 0.8, 1.0, 0.9) if active else Color(1, 1, 1, 0.2), false, 1.0)
-		_text(r.position + Vector2(10, 20), String(TABS[i]), r.size.x - 30, UI.FONT["small"],
+		_text(r.position + Vector2(10, 20), tr(String(TABS[i])), r.size.x - 30, UI.FONT["small"],
 				Color(1, 1, 1) if active else Color(0.7, 0.75, 0.85), HORIZONTAL_ALIGNMENT_LEFT, r)
 	if not _shot_list_only:
 		_draw_chest(origin)
@@ -1083,14 +1083,14 @@ func _draw() -> void:
 ## Подпись кнопки метки. Чужой и капсульный сундук говорят, почему нельзя.
 func _mark_label() -> String:
 	if _mark_here():
-		return "Это метка базы"
+		return tr("Это метка базы")
 	if _mark_camp():
-		return "Сундук лагеря меткой не становится"
+		return tr("Сундук лагеря меткой не становится")
 	if _neighbour() != null:
 		return tr("Сундук соседа меткой не становится")
 	if _mark_foreign():
-		return "Чужой — метку ставит хозяин"
-	return "Сделать меткой базы"
+		return tr("Чужой — метку ставит хозяин")
+	return tr("Сделать меткой базы")
 
 
 ## Кнопка жива только у своего сундука, который ещё не метка.
@@ -1120,7 +1120,7 @@ func _mark_foreign() -> bool:
 
 ## Хвосты заголовка своего сундука: как забрать его с собой. На телефоне иначе не узнать,
 ## почему у сундука с вещами нет кнопки «Забрать» (отзыв владельца, декабрь 2026).
-const CHEST_TAILS: PackedStringArray = [" · пустой можно забрать с собой", " · пустой можно забрать"]
+const CHEST_TAILS: PackedStringArray = [" · пустой можно забрать с собой", " · пустой можно забрать"]   # i18n: таблица
 
 
 ## Заголовок над сеткой сундука. Своему сундуку и ящику запроса (не тайнику руины, не
@@ -1143,8 +1143,9 @@ func _chest_caption() -> String:
 		_font = ThemeDB.fallback_font
 	var room: float = maxf(300.0, _chest_w())
 	for tail in CHEST_TAILS:
-		if _w(_chest_title + tail, UI.FONT["small"]) <= room:
-			return _chest_title + tail
+		var said: String = tr(String(tail))
+		if _w(_chest_title + said, UI.FONT["small"]) <= room:
+			return _chest_title + said
 	return _chest_title
 
 
@@ -1159,11 +1160,11 @@ func _draw_chest(origin: Vector2) -> void:
 		var tw: float = box.size.x - 24.0
 		draw_rect(box, Color(0.08, 0.09, 0.12, 0.6))
 		draw_rect(box, Color(1, 1, 1, 0.08), false, 1.0)
-		_text(origin + Vector2(28, 108 - up), "СУНДУК НЕ ОТКРЫТ", tw, UI.FONT["small"], Color(C_CHEST, 0.7),
+		_text(origin + Vector2(28, 108 - up), tr("СУНДУК НЕ ОТКРЫТ"), tw, UI.FONT["small"], Color(C_CHEST, 0.7),
 				HORIZONTAL_ALIGNMENT_LEFT, box)
 		var y: float = 132.0 - up
-		var hint: String = "Подойди к сундуку или тайнику руины и нажми E — его ячейки появятся здесь. "
-		hint += "«переложить» переносит стопку." if UI.touch_on else "Shift+ЛКМ перекладывает стопку между сундуком и инвентарём."
+		var hint: String = tr("Подойди к сундуку или тайнику руины и нажми E — его ячейки появятся здесь. ")
+		hint += tr("«переложить» переносит стопку.") if UI.touch_on else tr("Shift+ЛКМ перекладывает стопку между сундуком и инвентарём.")
 		for line in _wrap(hint, tw, UI.FONT["small"], 5):
 			_text(origin + Vector2(28, y), line, tw, UI.FONT["small"], C_DIM, HORIZONTAL_ALIGNMENT_LEFT, box)
 			y += 18.0
@@ -1191,25 +1192,29 @@ func _draw_chest(origin: Vector2) -> void:
 	var short: bool = _lay != Lay.DESK
 	# Сундук соседа: взять из него можно только своё — кнопка так и называется и работает.
 	var mine: bool = _neighbour() != null
-	var take_label: String = "Забрать" if short else "Забрать всё"
+	var take_label: String = tr("Забрать") if short else tr("Забрать всё")
 	if mine:
 		take_label = tr("Своё") if short else tr("Забрать своё")
 	_button(_take_all_rect(), take_label, has_chest and (mine or not locked))
-	_button(_put_all_rect(), "Сложить" if short else "Сложить всё", has_pack)
+	_button(_put_all_rect(), tr("Сложить") if short else tr("Сложить всё"), has_pack)
 	if _mark_rect().has_area():
 		_button(_mark_rect(), _mark_label(), _mark_enabled())
 	if UI.touch_on:
-		_button(_move_rect(), "переложить", _quick_latch)
+		_button(_move_rect(), tr("переложить"), _quick_latch)
 	if _asks_on():
 		_draw_asks(origin)
 	elif _orders_on():
 		_draw_orders(origin)
 
 
+## Начало ответа ящика, когда всё получилось (_row_said): ящик запроса — «Червь носит…»,
+## ящик заказа — «Заказ…». Ответ бывает на языке хоста, поэтому сверяем и с переводом.
+const OK_ASK: String = "Червь носит"   # i18n: таблица
+const OK_ORDER: String = "Заказ"   # i18n: таблица
 ## Подпись ряда «что носить» ящика запроса: за тире — сколько держать каждого груза.
-const ASKS_CAPTION: String = "ЧТО НОСИТЬ ЧЕРВЮ — %s"
+const ASKS_CAPTION: String = "ЧТО НОСИТЬ ЧЕРВЮ — %s"   # i18n: таблица
 ## Подпись ряда «что держать» ящика заказа.
-const ORDERS_CAPTION: String = "ЧТО ДЕРЖАТЬ — вещь из рюкзака и число"
+const ORDERS_CAPTION: String = "ЧТО ДЕРЖАТЬ — вещь из рюкзака и число"   # i18n: таблица
 const C_ASK_ON: Color = Color(0.20, 0.17, 0.08, 0.96)
 const C_ASK_OFF: Color = Color(0.08, 0.09, 0.12, 0.92)
 
@@ -1223,7 +1228,7 @@ func _draw_asks(origin: Vector2) -> void:
 	# Ящик хозяина, которого нет в мире: что он выбрал — видно, поменять нельзя. Ряд притушен,
 	# кнопки числа выключены.
 	var shut: bool = _chest_locked()
-	_text(origin + Vector2(_chest_x(), _asks_y() - 6.0), ASKS_CAPTION % box.keep_text(), maxf(300.0, _chest_w()),
+	_text(origin + Vector2(_chest_x(), _asks_y() - 6.0), tr(ASKS_CAPTION) % box.keep_text(), maxf(300.0, _chest_w()),
 			UI.FONT["small"], C_CHEST)
 	_button(_num_rect(0), "−", box.keep > 0 and not shut)
 	_button(_num_rect(1), "+", box.keep < RequestBox.KEEP_STEPS[RequestBox.KEEP_STEPS.size() - 1] and not shut)
@@ -1258,7 +1263,7 @@ func _draw_asks(origin: Vector2) -> void:
 func _draw_orders(origin: Vector2) -> void:
 	_tag = "chest"
 	var box: OrderBox = chest
-	_text(origin + Vector2(_chest_x(), _asks_y() - 6.0), ORDERS_CAPTION, maxf(300.0, _chest_w()), UI.FONT["small"], C_CHEST)
+	_text(origin + Vector2(_chest_x(), _asks_y() - 6.0), tr(ORDERS_CAPTION), maxf(300.0, _chest_w()), UI.FONT["small"], C_CHEST)
 	# Ящик хозяина, которого нет в мире: заказы видно, поменять нельзя — ряд притушен.
 	var shut: bool = _chest_locked()
 	var sel: int = clampi(_order_sel, 0, OrderBox.ROWS - 1)
@@ -1288,14 +1293,14 @@ func _draw_orders(origin: Vector2) -> void:
 	var sel_id: int = box.want_id[sel]
 	if sel_id != IDs.I.NONE:
 		var lying: int = box.have(sel_id)
-		_text(info.position + Vector2(0.0, floorf(info.size.y * 0.5) - 3.0), DB.item_name(sel_id), info.size.x, UI.FONT["small"],
+		_text(info.position + Vector2(0.0, floorf(info.size.y * 0.5) - 3.0), Tr.s(DB.item_name(sel_id)), info.size.x, UI.FONT["small"],
 				C_TEXT, HORIZONTAL_ALIGNMENT_LEFT, info)
-		_text(info.position + Vector2(0.0, floorf(info.size.y * 0.5) + 12.0), "есть %d из %d" % [lying, box.want_n[sel]],
+		_text(info.position + Vector2(0.0, floorf(info.size.y * 0.5) + 12.0), tr("есть %d из %d") % [lying, box.want_n[sel]],
 				info.size.x, UI.FONT["small"], C_OK if lying >= box.want_n[sel] else C_DIM, HORIZONTAL_ALIGNMENT_LEFT, info)
 	else:
 		var y: float = floorf(info.size.y * 0.5) - 3.0
 		# Запертый ящик: образец положить нельзя — и подсказка про это молчит.
-		for line in _wrap(tr("Заказы хозяина: менять нельзя") if shut else "Положи в ячейку вещь из рюкзака", info.size.x,
+		for line in _wrap(tr("Заказы хозяина: менять нельзя") if shut else tr("Положи в ячейку вещь из рюкзака"), info.size.x,
 				UI.FONT["small"], 2):
 			_text(info.position + Vector2(0.0, y), line, info.size.x, UI.FONT["small"], C_DIM, HORIZONTAL_ALIGNMENT_LEFT, info)
 			y += 15.0
@@ -1374,9 +1379,9 @@ func _draw_inventory(origin: Vector2) -> void:
 	if _touch_grid():
 		_inv_scroll = clampi(_inv_scroll, 0, _inv_max_scroll())
 		var scrolls: bool = _inv_max_scroll() > 0
-		var label: String = "ВЫ · верхний ряд — хотбар"
+		var label: String = tr("ВЫ · верхний ряд — хотбар")
 		if scrolls:
-			label = "ВЫ · ряды %d–%d из %d · листай ▲▼" % [_inv_scroll + 1, _inv_scroll + _touch_vis_rows(), _touch_rows()]
+			label = tr("ВЫ · ряды %d–%d из %d · листай ▲▼") % [_inv_scroll + 1, _inv_scroll + _touch_vis_rows(), _touch_rows()]
 		_text(origin + Vector2(16, inv_y - 6), label, TOUCH_COLS * TOUCH_CELL, UI.FONT["small"], C_HEAD)
 		var clip: Rect2 = _inv_grid_rect()
 		draw_rect(clip, Color(1, 1, 1, 0.04), false, 1.0)
@@ -1397,10 +1402,10 @@ func _draw_inventory(origin: Vector2) -> void:
 		return
 	var cols: int = _hotbar_cols()
 	var keys: String = "1-0" if cols >= Inventory.HOTBAR_MAX else "1-%d" % cols
-	var w: float = _text(origin + Vector2(16, inv_y - 6), "ВЫ", 40, UI.FONT["small"], C_HEAD)
+	var w: float = _text(origin + Vector2(16, inv_y - 6), tr("ВЫ"), 40, UI.FONT["small"], C_HEAD)
 	var hint_x: float = 16.0 + w + 8.0
 	var grid_w: float = float(Inventory.HOTBAR_MAX * _cell())
-	_text(origin + Vector2(hint_x, inv_y - 6), "верхний ряд — хотбар" if UI.touch_on else "верхний ряд — хотбар (%s)" % keys,
+	_text(origin + Vector2(hint_x, inv_y - 6), tr("верхний ряд — хотбар") if UI.touch_on else tr("верхний ряд — хотбар (%s)") % keys,
 			grid_w - hint_x, UI.FONT["small"], C_DIM)
 	# Разделитель хотбар | рюкзак — посередине зазора между рядами, по ширине рюкзака (10).
 	var a: Rect2 = _inv_slot_rect(0)
@@ -1427,16 +1432,16 @@ func _draw_recipes(rx: float, origin: Vector2) -> void:
 	var st: Array = _station_line(station)
 	if recipe_rows() == 0:
 		# Телефон лёжа, сундук открыт, а под ним не помещается и двух строк.
-		_text(Vector2(rx, head - 12.0), "Чтобы мастерить, закрой сундук и открой рюкзак.", rw, UI.FONT["small"], C_DIM)
+		_text(Vector2(rx, head - 12.0), tr("Чтобы мастерить, закрой сундук и открой рюкзак."), rw, UI.FONT["small"], C_DIM)
 		return
 	# Выбран раздел — шапка называет его: значок без подписи понятен не каждому.
 	var picked: String = " · %s" % CraftCats.name_of(cat) if cats_on() and cat != CraftCats.ALL else ""
 	if _lay == Lay.DESK:
 		# С разделами пояснение под списком уступило место их полосе: что слиток — это две
 		# руды, договаривает шапка.
-		var plain: String = " — руками, сразу в инвентарь%s" % (". Слиток — две руды." if cats_on() else "")
+		var plain: String = tr(" — руками, сразу в инвентарь%s") % (tr(". Слиток — две руды.") if cats_on() else "")
 		if Game.creative:
-			plain = " — все вещи игры, даром"
+			plain = tr(" — все вещи игры, даром")
 		_text(Vector2(rx, head - 26.0), "%s%s" % [_list_title(), picked if picked != "" else plain], rw, UI.FONT["small"], C_HEAD)
 		_text(Vector2(rx, head - 8.0), String(st[0]), rw, UI.FONT["small"], st[1])
 	else:
@@ -1455,8 +1460,8 @@ func _draw_recipes(rx: float, origin: Vector2) -> void:
 	if recipes.is_empty():
 		# Пустой список ребёнку непонятен: рецепт открывается первым подбором (#171).
 		var ey: float = _recipe_row_rect(0).position.y + 22.0
-		for line in _wrap("Пока пусто. Накопай камень и глину — тут появится рецепт горелки. "
-				+ "Каждая новая находка открывает новый рецепт.", rw, UI.FONT["body"], 4):
+		var empty_note: String = tr("Пока пусто. Накопай камень и глину — тут появится рецепт горелки. Каждая новая находка открывает новый рецепт.")
+		for line in _wrap(empty_note, rw, UI.FONT["body"], 4):
 			_text(Vector2(rx, ey), line, rw, UI.FONT["body"], Color(C_DIM, 0.95))
 			ey += 24
 	_tag = "recipes"
@@ -1465,13 +1470,13 @@ func _draw_recipes(rx: float, origin: Vector2) -> void:
 	var y: float = _foot_y()
 	var range_text: String = ""
 	if recipes.size() > rows:
-		range_text = "%d–%d из %d · %s" % [first + 1, last, recipes.size(),
-				"листай пальцем" if UI.touch_on else "колесо мыши — листать"]
+		range_text = tr("%d–%d из %d · %s") % [first + 1, last, recipes.size(),
+				tr("листай пальцем") if UI.touch_on else tr("колесо мыши — листать")]
 	if _lay == Lay.WIDE:
 		# Одна строка под списком: слева чертежи и счёт строк, справа дуги ядра.
 		var both: String = _blueprint_line()
 		if range_text != "":
-			both = "%s · %d–%d из %d ▲▼" % [both, first + 1, last, recipes.size()]
+			both = tr("%s · %d–%d из %d ▲▼") % [both, first + 1, last, recipes.size()]
 		_text(Vector2(rx, y), both, rw - GOAL_W - 12.0, UI.FONT["small"], Color(0.45, 0.95, 1.0))
 		return
 	# Иконку следующего чертежа не рисуем: она была чужим предметом рядом со строкой.
@@ -1486,7 +1491,7 @@ func _draw_recipes(rx: float, origin: Vector2) -> void:
 	if _shot_list_only or _lay == Lay.TALL or cats_on():
 		return
 	# Пояснение вкладки: станков больше нет (#170). С разделами его место занято их полосой.
-	var info: String = "Руками сразу и без станка. Слиток — две руды."
+	var info: String = tr("Руками сразу и без станка. Слиток — две руды.")
 	var ly: float = y + 18
 	for line in _wrap(info, rw, UI.FONT["small"], 2):
 		_text(Vector2(rx, ly), line, rw, UI.FONT["small"], Color(C_DIM, 0.85))
@@ -1545,11 +1550,11 @@ func _draw_cats() -> void:
 func _station_line(_station: String) -> Array:
 	if Game.creative:
 		if UI.touch_on:
-			return ["тап — стопка твоя" if _lay != Lay.DESK else "Тап по вещи — стопка в рюкзак.", C_DIM]
-		return ["клик — стопка твоя" if _lay != Lay.DESK else "Наведи — что это. Клик — стопка в рюкзак.", C_DIM]
+			return [tr("тап — стопка твоя") if _lay != Lay.DESK else tr("Тап по вещи — стопка в рюкзак."), C_DIM]
+		return [tr("клик — стопка твоя") if _lay != Lay.DESK else tr("Наведи — что это. Клик — стопка в рюкзак."), C_DIM]
 	if UI.touch_on:
-		return ["тап — сделать" if _lay != Lay.DESK else "Тап по рецепту — сделать.", C_DIM]
-	return ["наведи — что нужно, клик — сделать" if _lay != Lay.DESK else "Наведи — что нужно. Клик — сделать.", C_DIM]
+		return [tr("тап — сделать") if _lay != Lay.DESK else tr("Тап по рецепту — сделать."), C_DIM]
+	return [tr("наведи — что нужно, клик — сделать") if _lay != Lay.DESK else tr("Наведи — что нужно. Клик — сделать."), C_DIM]
 
 
 ## Ширина блока «дуги и кот» от начала подписи до конца полоски заряда.
@@ -1571,7 +1576,7 @@ func _draw_goal(origin: Vector2) -> void:
 		x0 = origin.x + _panel_size().x - 16.0 - GOAL_W
 	var need: int = Game.arc_need()
 	var lit: int = Game.core_arcs & need
-	var label: String = "Дуги %d/%d" % [Game.core_arc_count(), Game.arc_need_count()]
+	var label: String = tr("Дуги %d/%d") % [Game.core_arc_count(), Game.arc_need_count()]
 	_text(Vector2(x0 + 16.0, y), label, 80.0, UI.FONT["small"], Color(C_DIM, 0.9))
 	var drawn: int = 0
 	for i in Game.CORE_ARC_COLOR.size():
@@ -1617,23 +1622,23 @@ func _draw_bottom(origin: Vector2) -> void:
 	var parts: Array = []
 	if not held.is_empty() and UI.touch_on:
 		# Палец: ни ЛКМ, ни ПКМ — только тап.
-		parts = ["В руке: %s ×%d" % [DB.item_name(held.id), held.count], "тап по ячейке — положить",
-				"бросить — на землю или другу в лапы", "закроешь — вернётся в рюкзак"]
+		parts = [tr("В руке: %s ×%d") % [Tr.s(DB.item_name(held.id)), held.count], tr("тап по ячейке — положить"),
+				tr("бросить — на землю или другу в лапы"), tr("закроешь — вернётся в рюкзак")]
 	elif not held.is_empty():
-		parts = ["В руке: %s ×%d" % [DB.item_name(held.id), held.count], "ЛКМ по ячейке — положить",
-				"ПКМ — положить 1", "Q или клик мимо окна — бросить", "закроешь панель — вернётся в инвентарь"]
+		parts = [tr("В руке: %s ×%d") % [Tr.s(DB.item_name(held.id)), held.count], tr("ЛКМ по ячейке — положить"),
+				tr("ПКМ — положить 1"), tr("Q или клик мимо окна — бросить"), tr("закроешь панель — вернётся в инвентарь")]
 	elif UI.touch_on:
-		parts = ["осмотр — что это", "переложить — стопка" if chest else "тап — взять"]
+		parts = [tr("осмотр — что это"), tr("переложить — стопка") if chest else tr("тап — взять")]
 		# Подсказки, которые раньше стояли под сеткой: теперь сетка занимает всю высоту.
 		if chest == null and player.inv.open < player.inv.size:
-			parts.append("замочки — навык «Большой рюкзак»")
+			parts.append(tr("замочки — навык «Большой рюкзак»"))
 		elif chest == null:
-			parts.append("сундук: подойди и нажми E")
-		parts.append("закрыть — убрать панель")
+			parts.append(tr("сундук: подойди и нажми E"))
+		parts.append(tr("закрыть — убрать панель"))
 	else:
-		parts = ["ЛКМ — взять/положить", "ПКМ — половина"]
-		parts.append("Shift+ЛКМ — переложить в сундук/инвентарь" if chest else "Shift+ЛКМ — хотбар/рюкзак")
-		parts.append_array(["E / Esc — закрыть", "наведи — подсказка"])
+		parts = [tr("ЛКМ — взять/положить"), tr("ПКМ — половина")]
+		parts.append(tr("Shift+ЛКМ — переложить в сундук/инвентарь") if chest else tr("Shift+ЛКМ — хотбар/рюкзак"))
+		parts.append_array([tr("E / Esc — закрыть"), tr("наведи — подсказка")])
 	if _neighbour() != null and held.is_empty():
 		parts.push_front(tr("сундук соседа: положить можно, взять — только своё"))
 	elif _chest_locked() and held.is_empty():
@@ -1725,23 +1730,23 @@ func _draw_recipe(r: Rect2, rec: Dictionary) -> void:
 	var tag_col: Color = C_OK
 	match code:
 		"missing":
-			tag = "не хватает"
+			tag = tr("не хватает")
 			tag_col = C_BAD
 		"far", "none":
-			tag = "станок далеко" if code == "far" else "нет станка"
+			tag = tr("станок далеко") if code == "far" else tr("нет станка")
 			tag_col = C_WARN
 	var tw: float = 0.0
 	if tag != "":
 		tw = minf(_w(tag, UI.FONT["small"]), 170.0)
 		_text(Vector2(r.end.x - tw - 8, r.position.y + 17), tag, tw, UI.FONT["small"], tag_col, HORIZONTAL_ALIGNMENT_LEFT, r)
 	var name_col: Color = Color(0.95, 0.97, 1.0) if can else Color(0.72, 0.75, 0.82)
-	var title: String = String(rec["name"]) if String(rec["name"]) != "" else DB.item_name(out_id)
+	var title: String = Tr.s(String(rec["name"])) if String(rec["name"]) != "" else Tr.s(DB.item_name(out_id))
 	if int(rec["amount"]) > 1:
 		title += " ×%d" % int(rec["amount"])
 	_text(r.position + Vector2(42, 17), title, r.size.x - 42 - tw - 18, UI.FONT["small"], name_col, HORIZONTAL_ALIGNMENT_LEFT, r)
 	if bool(rec.get("free", false)):
 		# Каталог мастерской: входов нет — вместо них, что даст тап.
-		_text(r.position + Vector2(42, 34), "стопка в рюкзак — даром", r.size.x - 48, UI.FONT["small"], C_DIM,
+		_text(r.position + Vector2(42, 34), tr("стопка в рюкзак — даром"), r.size.x - 48, UI.FONT["small"], C_DIM,
 				HORIZONTAL_ALIGNMENT_LEFT, r)
 		return
 	# Входы — иконка и короткое имя. Счёт «есть/нужно» остаётся в подсказке.
@@ -1758,7 +1763,7 @@ func _draw_recipe(r: Rect2, rec: Dictionary) -> void:
 		var room: float = maxf(8.0, (r.end.x - 6.0 - gx) / float(maxi(left_n, 1)) - 8.0)
 		# Имя целиком — когда оно влезает; иначе короткое: «Перо ночной ×12» вместо «Перо ночной
 		# птицы ×12» читается обрывком, а места в строке с одним входом хватает.
-		var label: String = DB.item_name(id) + count
+		var label: String = Tr.s(DB.item_name(id)) + count
 		if _w(label, UI.FONT["small"]) > room:
 			label = _short_name(id) + count
 		gx += _text(Vector2(gx, r.position.y + 34), label, room, UI.FONT["small"], col, HORIZONTAL_ALIGNMENT_LEFT, r) + 8
@@ -1842,18 +1847,18 @@ func _tooltip_for(t: Dictionary) -> Array:
 				out.append(_line(_locked_line(), C_WARN))
 			elif UI.touch_on:
 				# На телефоне нет ни Shift, ни кнопок мыши: раньше осмотр показывал их и там.
-				out.append(_line("Без «осмотра»: тап — взять в лапу, тап по другой ячейке — положить", C_DIM))
+				out.append(_line(tr("Без «осмотра»: тап — взять в лапу, тап по другой ячейке — положить"), C_DIM))
 			else:
 				if from_chest:
-					out.append(_line("Shift+ЛКМ — забрать стопку в инвентарь", C_HEAD))
+					out.append(_line(tr("Shift+ЛКМ — забрать стопку в инвентарь"), C_HEAD))
 				elif chest:
-					out.append(_line("Shift+ЛКМ — положить стопку в сундук", C_HEAD))
+					out.append(_line(tr("Shift+ЛКМ — положить стопку в сундук"), C_HEAD))
 				elif int(t["i"]) < player.inv.hotbar_size:
-					out.append(_line("Shift+ЛКМ — убрать из хотбара в рюкзак", C_HEAD))
+					out.append(_line(tr("Shift+ЛКМ — убрать из хотбара в рюкзак"), C_HEAD))
 				else:
-					out.append(_line("Shift+ЛКМ — переложить в хотбар", C_HEAD))
-				out.append(_line("ЛКМ — взять в руку, ПКМ — взять половину", C_DIM))
-				out.append(_line("Q — бросить одну штуку вперёд: на землю или другу в лапы", C_DIM))
+					out.append(_line(tr("Shift+ЛКМ — переложить в хотбар"), C_HEAD))
+				out.append(_line(tr("ЛКМ — взять в руку, ПКМ — взять половину"), C_DIM))
+				out.append(_line(tr("Q — бросить одну штуку вперёд: на землю или другу в лапы"), C_DIM))
 		"ask":
 			out = _ask_tooltip(int(t["i"]))
 		"order":
@@ -1867,27 +1872,26 @@ func _tooltip_for(t: Dictionary) -> Array:
 			elif _chest_locked():
 				out.append(_line(_locked_line(), C_WARN))
 			else:
-				out.append(_line("Переложить всё из сундука в инвентарь (что влезет).", C_TEXT))
+				out.append(_line(tr("Переложить всё из сундука в инвентарь (что влезет)."), C_TEXT))
 		"put_all":
-			out.append(_line("Переложить весь рюкзак в сундук. Хотбар (верхний ряд) остаётся при тебе.", C_TEXT))
+			out.append(_line(tr("Переложить весь рюкзак в сундук. Хотбар (верхний ряд) остаётся при тебе."), C_TEXT))
 		"move":
-			out.append(_line("Тап по ячейке переложит стопку: из сундука в рюкзак или обратно. Ещё раз — отмена.", C_TEXT))
+			out.append(_line(tr("Тап по ячейке переложит стопку: из сундука в рюкзак или обратно. Ещё раз — отмена."), C_TEXT))
 		"inspect":
 			if not held.is_empty():
-				out.append(_line("Бросить стопку из лапы вперёд. Друг подберёт сразу, ты сам — когда отойдёшь и вернёшься.", C_TEXT))
+				out.append(_line(tr("Бросить стопку из лапы вперёд. Друг подберёт сразу, ты сам — когда отойдёшь и вернёшься."), C_TEXT))
 			else:
-				out.append(_line("Тап по ячейке или рецепту покажет, что это и хватает ли. Ещё раз — спрятать.", C_TEXT))
+				out.append(_line(tr("Тап по ячейке или рецепту покажет, что это и хватает ли. Ещё раз — спрятать."), C_TEXT))
 		"close":
-			out.append(_line("Закрыть инвентарь. Предмет в руке вернётся в ячейку.", C_TEXT))
+			out.append(_line(tr("Закрыть инвентарь. Предмет в руке вернётся в ячейку."), C_TEXT))
 		"tab":
-			out.append(_line("Всё делается лапками: без станка, сразу в рюкзак.", C_TEXT))
+			out.append(_line(tr("Всё делается лапками: без станка, сразу в рюкзак."), C_TEXT))
 		"cat":
 			var c: int = int(t["i"])
 			var n: int = int(_cat_n.get(c, 0))
-			var things: PackedStringArray = PackedStringArray(["вещь", "вещи", "вещей"]) if Game.creative \
-					else PackedStringArray(["рецепт", "рецепта", "рецептов"])
-			out.append(_line("%s: %d %s" % [CraftCats.name_of(c), n, Lore._plural(n, things)], C_TEXT, CraftCats.icon_of(c)))
-			out.append(_line("Все вещи игры подряд" if Game.creative and c == CraftCats.ALL else CraftCats.about_of(c), C_DIM))
+			var things: String = Tr.n(n, ["вещь", "вещи", "вещей"]) if Game.creative else Tr.n(n, ["рецепт", "рецепта", "рецептов"])
+			out.append(_line("%s: %d %s" % [CraftCats.name_of(c), n, things], C_TEXT, CraftCats.icon_of(c)))
+			out.append(_line(tr("Все вещи игры подряд") if Game.creative and c == CraftCats.ALL else CraftCats.about_of(c), C_DIM))
 		"recipe":
 			out = _recipe_tooltip(t["rec"])
 	return out
@@ -1907,20 +1911,20 @@ func _ask_tooltip(k: int) -> Array:
 		return out
 	var box: RequestBox = chest
 	var id: int = int(WormPets.CARGO[k][0])
-	out.append(_line(DB.item_name(id), C_TEXT, id))
+	out.append(_line(Tr.s(DB.item_name(id)), C_TEXT, id))
 	var need: int = box.gear_missing_for(k)
 	var home: WormBurrow = WormPets.burrow_of(box)
 	if need > 0:
-		out.append(_line("Нужен %s: надень на червя (E у норы)" % WormPets.gear_name(need).to_lower(), C_WARN))
+		out.append(_line(tr("Нужен %s: надень на червя (E у норы)") % Tr.s(WormPets.gear_name(need)).to_lower(), C_WARN))
 	elif home != null and home.has_worm:
-		out.append(_line("%s принесёт за рейс %d" % [home.worm_name(), home.load_of(id, false)], C_ABOUT))
+		out.append(_line(tr("%s принесёт за рейс %d") % [home.worm_name(), home.load_of(id, false)], C_ABOUT))
 	else:
-		out.append(_line("Червь из норы рядом будет носить это сюда", C_ABOUT))
-	var act: String = "Тап" if UI.touch_on else "Клик"
+		out.append(_line(tr("Червь из норы рядом будет носить это сюда"), C_ABOUT))
+	var act: String = tr("Тап") if UI.touch_on else tr("Клик")
 	if box.asked(k):
-		out.append(_line("Выбрано. %s — снять%s" % [act, "" if box.ask_count() > 1 else " (один груз остаётся всегда)"], C_HEAD))
+		out.append(_line(tr("Выбрано. %s — снять%s") % [act, "" if box.ask_count() > 1 else tr(" (один груз остаётся всегда)")], C_HEAD))
 	elif need == 0:
-		out.append(_line("%s — пусть носит и это. Выбрано несколько — носит по очереди" % act, C_HEAD))
+		out.append(_line(tr("%s — пусть носит и это. Выбрано несколько — носит по очереди") % act, C_HEAD))
 	return out
 
 
@@ -1931,17 +1935,17 @@ func _order_tooltip(k: int) -> Array:
 		return out
 	var box: OrderBox = chest
 	var id: int = box.want_id[k]
-	var act: String = "Тап" if UI.touch_on else "Клик"
+	var act: String = tr("Тап") if UI.touch_on else tr("Клик")
 	if id == IDs.I.NONE:
-		out.append(_line("Пустая ячейка заказа", C_TEXT))
-		out.append(_line("Возьми вещь из рюкзака и положи сюда: это образец. Вещь останется у тебя", C_ABOUT))
+		out.append(_line(tr("Пустая ячейка заказа"), C_TEXT))
+		out.append(_line(tr("Возьми вещь из рюкзака и положи сюда: это образец. Вещь останется у тебя"), C_ABOUT))
 		return out
-	out.append(_line("%s: есть %d из %d" % [DB.item_name(id), box.have(id), box.want_n[k]], C_TEXT, id))
-	out.append(_line("Мастер, корзина и тележка рядом несут и делают, пока не станет столько", C_ABOUT))
+	out.append(_line(tr("%s: есть %d из %d") % [Tr.s(DB.item_name(id)), box.have(id), box.want_n[k]], C_TEXT, id))
+	out.append(_line(tr("Мастер, корзина и тележка рядом несут и делают, пока не станет столько"), C_ABOUT))
 	if held.is_empty():
-		out.append(_line("%s — выбрать; «−» и «+» меняют число" % act, C_HEAD))
+		out.append(_line(tr("%s — выбрать; «−» и «+» меняют число") % act, C_HEAD))
 	elif held.id != id:
-		out.append(_line("%s — заказать вместо этого: %s" % [act, DB.item_name(held.id).to_lower()], C_HEAD))
+		out.append(_line(tr("%s — заказать вместо этого: %s") % [act, Tr.s(DB.item_name(held.id)).to_lower()], C_HEAD))
 	return out
 
 
@@ -1951,17 +1955,17 @@ func _num_tooltip(up: bool) -> Array:
 	var out: Array = []
 	if _asks_on():
 		var rbox: RequestBox = chest
-		out.append(_line("Сколько держать каждого груза: %s" % rbox.keep_text(), C_TEXT))
-		out.append(_line("Червь идёт в рейс, пока под числом есть место на целый груз. Без предела — пока ящик не полон", C_ABOUT))
-		out.append(_line("Больше" if up else "Меньше; до конца — без предела", C_HEAD))
+		out.append(_line(tr("Сколько держать каждого груза: %s") % rbox.keep_text(), C_TEXT))
+		out.append(_line(tr("Червь идёт в рейс, пока под числом есть место на целый груз. Без предела — пока ящик не полон"), C_ABOUT))
+		out.append(_line(tr("Больше") if up else tr("Меньше; до конца — без предела"), C_HEAD))
 	elif _orders_on():
 		var box: OrderBox = chest
 		var sel: int = clampi(_order_sel, 0, OrderBox.ROWS - 1)
 		if box.want_id[sel] == IDs.I.NONE:
-			out.append(_line("Сначала положи в ячейку ряда вещь из рюкзака", C_TEXT))
+			out.append(_line(tr("Сначала положи в ячейку ряда вещь из рюкзака"), C_TEXT))
 		else:
-			out.append(_line("%s: держать %d" % [DB.item_name(box.want_id[sel]), box.want_n[sel]], C_TEXT, box.want_id[sel]))
-			out.append(_line("Больше" if up else "Меньше; на единице — снять заказ", C_HEAD))
+			out.append(_line(tr("%s: держать %d") % [Tr.s(DB.item_name(box.want_id[sel])), box.want_n[sel]], C_TEXT, box.want_id[sel]))
+			out.append(_line(tr("Больше") if up else tr("Меньше; на единице — снять заказ"), C_HEAD))
 	return out
 
 
@@ -1999,7 +2003,7 @@ func _recipe_tooltip(rec: Dictionary) -> Array:
 		out.append(_line(about, C_ABOUT))
 	if bool(rec.get("free", false)):
 		out.append(_line(Tr.s("Мастерская: бери сколько нужно."), C_DIM))
-		out.append(_line("%s — стопка сразу в рюкзаке." % ("Тап без «осмотра»" if UI.touch_on else "Клик"), C_OK))
+		out.append(_line(tr("%s — стопка сразу в рюкзаке.") % (tr("Тап без «осмотра»") if UI.touch_on else tr("Клик")), C_OK))
 		return out
 	out.append(_line(Tr.s("Делается лапками · сразу"), C_DIM))
 	var bare: Array = []     ## чего не хватает, а как добыть — сказать нечего
@@ -2024,7 +2028,7 @@ func _recipe_tooltip(rec: Dictionary) -> Array:
 	if not bare.is_empty():
 		out.append(_line(Tr.s("Не хватает: %s.") % ", ".join(PackedStringArray(bare)), C_WARN))
 	if _recipe_code(rec) == "ok":
-		out.append(_line("%s — сделать: результат сразу в рюкзаке." % ("Тап без «осмотра»" if UI.touch_on else "Клик"), C_OK))
+		out.append(_line(tr("%s — сделать: результат сразу в рюкзаке.") % (tr("Тап без «осмотра»") if UI.touch_on else tr("Клик")), C_OK))
 	return out
 
 
@@ -2100,7 +2104,7 @@ func _draw_tooltip() -> void:
 				row[1], HORIZONTAL_ALIGNMENT_LEFT, box)
 		y += LH
 	if text_audit != null:
-		text_audit.append({"text": "<подсказка>", "full": "", "rect": box, "box": Rect2(Vector2.ZERO, size), "tag": "tip_box"})
+		text_audit.append({"text": "<подсказка>", "full": "", "rect": box, "box": Rect2(Vector2.ZERO, size), "tag": "tip_box"})   # i18n: нет
 
 
 # ---------------------------------------------------------------- СОСТОЯНИЕ РЕЦЕПТА
@@ -2112,11 +2116,11 @@ func _recipe_status(rec: Dictionary) -> Dictionary:
 	var station: String = String(rec["station"])
 	match code:
 		"far", "none":
-			return {"code": code, "short": "станок далеко" if code == "far" else "нет станка",
+			return {"code": code, "short": tr("станок далеко") if code == "far" else tr("нет станка"),
 					"reason": _station_text(station)}
 		"missing":
-			return {"code": code, "short": "не хватает", "reason": Tr.s("Не хватает: %s.") % ", ".join(_missing(rec))}
-	return {"code": "ok", "short": "клик — сделать" if station == "hand" else "клик — загрузить", "reason": ""}
+			return {"code": code, "short": tr("не хватает"), "reason": Tr.s("Не хватает: %s.") % ", ".join(_missing(rec))}
+	return {"code": "ok", "short": tr("клик — сделать") if station == "hand" else tr("клик — загрузить"), "reason": ""}
 
 
 ## Подсветить рецепт предмета item_id (тап по карточке «Сделай …»): список листается к
@@ -2195,13 +2199,13 @@ func _missing(rec: Dictionary) -> Array:
 ## сюда не входит — длинное («Решётка вентиляции») резалось в «…».
 func _blueprint_line() -> String:
 	if Game.creative:
-		return "Всё открыто"   # коротко: на телефоне лёжа за ней в той же строке идёт счёт строк
-	return "Чертежи: %d из %d" % [Game.blueprints.size(), Game.blueprint_total()]
+		return tr("Всё открыто")   # коротко: на телефоне лёжа за ней в той же строке идёт счёт строк
+	return tr("Чертежи: %d из %d") % [Game.blueprints.size(), Game.blueprint_total()]
 
 
 ## Слово над списком: в мастерской это каталог вещей, а не рецепты.
 func _list_title() -> String:
-	return "МАСТЕРСКАЯ" if Game.creative else "РЕЦЕПТЫ"
+	return tr("МАСТЕРСКАЯ") if Game.creative else tr("РЕЦЕПТЫ")
 
 
 # ---------------------------------------------------------------- КЭШ РЕЦЕПТОВ
@@ -2230,7 +2234,7 @@ func _bind_seen(p: Player) -> void:
 func _on_item_first_seen(id: int) -> void:
 	_cache_size = -1
 	for r in DB.recipes_opened_by(id, player):
-		var text: String = "Теперь можно сделать: %s" % DB.item_name(int(r["out"]))
+		var text: String = tr("Теперь можно сделать: %s") % Tr.s(DB.item_name(int(r["out"])))
 		var icon: int = int(r["out"])
 		if player != null and player.has_method("_notify"):
 			player._notify(text, Color(0.55, 0.95, 0.7), icon)
@@ -2241,7 +2245,7 @@ func _on_item_first_seen(id: int) -> void:
 
 ## Короткое имя входа: 2–4 слова, без «…».
 func _short_name(id: int) -> String:
-	var name: String = DB.item_name(id)
+	var name: String = Tr.s(DB.item_name(id))
 	var words: PackedStringArray = name.split(" ", false)
 	if words.size() <= 2:
 		return name
@@ -2483,11 +2487,11 @@ func pick_ask(k: int) -> void:
 		InvOps.send(NetCodec.InvOp.NEURON, {"cell": NetCodec.cell_idx(box.cell), "act": RequestBox.ACT_ASK, "arg": k},
 				func(_ok: bool, said: String) -> void:
 					if said != "":
-						_feedback(said, C_OK if said.begins_with("Червь носит") else C_WARN)
+						_feedback(said, C_OK if _row_good(said, OK_ASK) else C_WARN)
 						queue_redraw())
 		return
 	var said: String = box.toggle_ask(k)
-	_row_said(said, "Червь носит")
+	_row_said(said, OK_ASK)
 
 
 ## Что вышло из команды ряда — строкой обратной связи окна и звуком: fine — начало строки,
@@ -2495,12 +2499,18 @@ func pick_ask(k: int) -> void:
 func _row_said(said: String, fine: String) -> void:
 	if said == "":
 		return
-	var good: bool = said.begins_with(fine)
+	var good: bool = _row_good(said, fine)
 	if good:
 		Sfx.play("pickup", -12.0)
 	else:
 		Sfx.play("power", -14.0, 0.7)
 	_feedback(said, C_OK if good else C_WARN)
+
+
+## Получилось ли: ответ начинается с fine — по-русски или в переводе (свой ящик отвечает на языке
+## игрока, ящик у хоста — на языке хоста).
+func _row_good(said: String, fine: String) -> bool:
+	return said.begins_with(fine) or said.begins_with(tr(fine))
 
 
 ## Клиент: команда ряда хосту (InvOp.NEURON — клетка, действие, аргумент); ответ — строкой
@@ -2509,7 +2519,7 @@ func _row_send(act: int, arg: int, fine: String) -> void:
 	InvOps.send(NetCodec.InvOp.NEURON, {"cell": NetCodec.cell_idx((chest as Chest).cell), "act": act, "arg": arg},
 			func(_ok: bool, said: String) -> void:
 				if said != "":
-					_feedback(said, C_OK if said.begins_with(fine) else C_WARN)
+					_feedback(said, C_OK if _row_good(said, fine) else C_WARN)
 					queue_redraw())
 
 
@@ -2522,9 +2532,9 @@ func pick_order(k: int) -> void:
 	if held.is_empty():
 		_order_sel = k
 		if box.want_id[k] == IDs.I.NONE:
-			_feedback("Возьми вещь из рюкзака и положи в эту ячейку: она станет образцом заказа и останется у тебя.", C_WARN)
+			_feedback(tr("Возьми вещь из рюкзака и положи в эту ячейку: она станет образцом заказа и останется у тебя."), C_WARN)
 		else:
-			_feedback("%s: есть %d из %d. Число меняют «−» и «+»." % [DB.item_name(box.want_id[k]), box.have(box.want_id[k]),
+			_feedback(tr("%s: есть %d из %d. Число меняют «−» и «+».") % [Tr.s(DB.item_name(box.want_id[k])), box.have(box.want_id[k]),
 					box.want_n[k]], C_TEXT)
 		return
 	_order_sel = k
@@ -2534,9 +2544,9 @@ func pick_order(k: int) -> void:
 			return
 		var from_box: bool = int(_hand_from[0]) == NetCodec.Box.CHEST
 		_row_send(OrderBox.ACT_PICK + k, (int(_hand_from[1]) & (OrderBox.ARG_FROM_BOX - 1)) | (OrderBox.ARG_FROM_BOX if from_box else 0),
-				"Заказ")
+				OK_ORDER)
 		return
-	_row_said(box.set_order(k, held.id), "Заказ")
+	_row_said(box.set_order(k, held.id), OK_ORDER)
 
 
 ## Кнопки «−» и «+» у ряда: у ящика заказа — число выбранной ячейки, у ящика запроса —
@@ -2548,15 +2558,15 @@ func step_num(up: bool) -> void:
 		var box: OrderBox = chest
 		var sel: int = clampi(_order_sel, 0, OrderBox.ROWS - 1)
 		if Net.is_client():
-			_row_send((OrderBox.ACT_MORE if up else OrderBox.ACT_LESS) + sel, 0, "Заказ")
+			_row_send((OrderBox.ACT_MORE if up else OrderBox.ACT_LESS) + sel, 0, OK_ORDER)
 			return
-		_row_said(box.step(sel, up), "Заказ")
+		_row_said(box.step(sel, up), OK_ORDER)
 	elif _asks_on():
 		var rbox: RequestBox = chest
 		if Net.is_client():
-			_row_send(RequestBox.ACT_KEEP, 1 if up else 0, "Червь носит")
+			_row_send(RequestBox.ACT_KEEP, 1 if up else 0, OK_ASK)
 			return
-		_row_said(rbox.step_keep(up), "Червь носит")
+		_row_said(rbox.step_keep(up), OK_ASK)
 
 
 func put_all() -> int:
@@ -2686,12 +2696,12 @@ func _tone_color(tone: int) -> Color:
 func _click_inv(index: int, right: bool) -> void:
 	# Запертая ячейка («Большой рюкзак»): забрать оттуда можно, положить — нет.
 	if not player.inv.is_open(index) and not held.is_empty():
-		_feedback(InvOps.LOCKED_SLOT, C_WARN, {}, false)
+		_feedback(Tr.s(InvOps.LOCKED_SLOT), C_WARN, {}, false)
 		return
 	# Клиент: рука держит стопку из сундука, а в ячейке прокатное — обмен унёс бы его в сундук.
 	if Net.is_client() and not _hand_from.is_empty() and int(_hand_from[0]) == NetCodec.Box.CHEST \
 			and Balance.rented(player.inv.slots[index].id):
-		_feedback(InvOps.RENT_STAYS, C_WARN, {}, false)
+		_feedback(Tr.s(InvOps.RENT_STAYS), C_WARN, {}, false)
 		return
 	if Net.is_client():   # СЕТЬ (ADR-002): рука — окно, перекладывает хост
 		_net_click(NetCodec.Box.INV, index, right)
@@ -2701,7 +2711,7 @@ func _click_inv(index: int, right: bool) -> void:
 
 func _click_chest(index: int, right: bool) -> void:
 	if not held.is_empty() and Balance.rented(held.id):
-		_feedback(InvOps.RENT_STAYS, C_WARN, {}, false)
+		_feedback(Tr.s(InvOps.RENT_STAYS), C_WARN, {}, false)
 		return
 	# Запертый сундук: положить в пустую ячейку или к такой же стопке можно; взять и обменять
 	# стопку на лежащую — нет (как решит и хост: InvOps._takes_from_locked).
@@ -2848,7 +2858,7 @@ func _net_click(box: int, index: int, right: bool) -> void:
 		if not swap:
 			return
 		if (src[fi] as ItemStack).count != held.count:
-			_feedback("Обменять можно только всю стопку: сначала положи её в пустую ячейку.", C_WARN)
+			_feedback(tr("Обменять можно только всю стопку: сначала положи её в пустую ячейку."), C_WARN)
 			return
 	var n: int = 1 if right and same else held.count
 	var id: int = held.id

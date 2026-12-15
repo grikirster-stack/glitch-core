@@ -199,17 +199,17 @@ func set_order(row: int, id: int) -> String:
 	if row < 0 or row >= ROWS:
 		return ""
 	if not can_order(id):
-		return "Такую вещь заказать нельзя."
-	var name: String = DB.item_name(id).to_lower()
+		return tr("Такую вещь заказать нельзя.")
+	var name: String = Tr.s(DB.item_name(id)).to_lower()
 	var other: int = row_of(id)
 	if other >= 0 and other != row:
-		return "Вещь «%s» уже заказана в соседней ячейке: число меняй там." % name
+		return tr("Вещь «%s» уже заказана в соседней ячейке: число меняй там.") % name
 	if want_id[row] != id:
 		want_id[row] = id
 		want_n[row] = DEFAULT_COUNT
 	_look_sig = -1
 	queue_redraw()
-	return "Заказ: %s × %d. Работники рядом несут и делают, пока не станет столько." % [name, want_n[row]]
+	return tr("Заказ: %s × %d. Работники рядом несут и делают, пока не станет столько.") % [name, want_n[row]]
 
 
 ## Изменить число заказа в ячейке row по лесенке STEPS: up — больше, иначе меньше; «меньше» на
@@ -218,12 +218,12 @@ func step(row: int, up: bool) -> String:
 	if row < 0 or row >= ROWS:
 		return ""
 	if want_id[row] == IDs.I.NONE:
-		return "Сначала положи в ячейку ряда вещь из рюкзака: это образец заказа."
-	var name: String = DB.item_name(want_id[row]).to_lower()
+		return tr("Сначала положи в ячейку ряда вещь из рюкзака: это образец заказа.")
+	var name: String = Tr.s(DB.item_name(want_id[row])).to_lower()
 	var n: int = want_n[row]
 	if up:
 		if n >= MAX_COUNT:
-			return "Больше %d в один ящик не заказать." % MAX_COUNT
+			return tr("Больше %d в один ящик не заказать.") % MAX_COUNT
 		for v in STEPS:
 			if v > n:
 				n = v
@@ -238,12 +238,12 @@ func step(row: int, up: bool) -> String:
 			want_n[row] = 0
 			_look_sig = -1
 			queue_redraw()
-			return "Заказ снят: %s." % name
+			return tr("Заказ снят: %s.") % name
 		n = lower
 	want_n[row] = n
 	_look_sig = -1
 	queue_redraw()
-	return "Заказ: %s × %d." % [name, n]
+	return tr("Заказ: %s × %d.") % [name, n]
 
 
 ## Команда окна от героя клиента (InvOps, как у ящика запроса): образец или число.
@@ -257,7 +257,7 @@ func net_cmd(p, act: int, arg: int) -> String:
 		var src = slots if (arg & ARG_FROM_BOX) != 0 else (p.inv.slots if p != null and p.get("inv") != null else null)
 		var i: int = arg & (ARG_FROM_BOX - 1)
 		if src == null or i >= src.size() or (src[i] as ItemStack).is_empty():
-			return "В лапе пусто: возьми вещь из рюкзака и положи в ячейку ряда."
+			return tr("В лапе пусто: возьми вещь из рюкзака и положи в ячейку ряда.")
 		return set_order(act - ACT_PICK, int((src[i] as ItemStack).id))
 	if act >= ACT_MORE and act < ACT_MORE + ROWS:
 		return step(act - ACT_MORE, true)
