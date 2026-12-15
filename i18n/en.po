@@ -504,6 +504,7 @@ msgid "Росток света"
 msgstr "Light sprout"
 
 #: scripts/autoload/db.gd
+#: scripts/world/map_editor.gd
 msgid "Рука"
 msgstr "Hand"
 
@@ -1691,6 +1692,7 @@ msgstr "Marusya"
 
 #. старая мастерская котика: «Кузница Барсика», «Почта 3-Б»
 #: scripts/autoload/lore.gd
+#: scripts/core/creative.gd
 #: scripts/ui/main_menu.gd
 msgid "Мастерская"
 msgstr "Workshop"
@@ -2689,6 +2691,7 @@ msgid "громко"
 msgstr "loud"
 
 #: scripts/autoload/sfx.gd
+#: scripts/world/map_editor.gd
 msgid "средне"
 msgstr "medium"
 
@@ -5371,16 +5374,100 @@ msgid "Червь"
 msgstr "Worm"
 
 #: scripts/core/creative.gd
+msgid "Esc — пауза: там кнопка «В редактор»."
+msgstr "Esc — pause: “To editor” is there."
+
+#: scripts/core/creative.gd
+msgid "T — время суток: утро, день, ночь."
+msgstr "T — time: morning, day, night."
+
+#: scripts/core/creative.gd
+msgid "«Играть» — обычная игра на карте."
+msgstr "“Play” — normal game on the map."
+
+#: scripts/core/creative.gd
+msgid "«Играть» — обычная игра на этой карте."
+msgstr "“Play” — a normal game on this map."
+
+#: scripts/core/creative.gd
+msgid "«меню» — там «В редактор»."
+msgstr "“menu” — “To editor” is there."
+
+#: scripts/core/creative.gd
+msgid "Два пальца — двигать и масштаб."
+msgstr "Two fingers — move and zoom."
+
+#: scripts/core/creative.gd
+msgid "Кнопка «время» — день и ночь."
+msgstr "Tap “time” for day or night."
+
+#: scripts/core/creative.gd
+msgid "Кнопка «полёт» — летать."
+msgstr "Tap “fly” to fly."
+
+#: scripts/core/creative.gd
+msgid "Колесо — масштаб, W A S D — камера."
+msgstr "Wheel — zoom, W A S D — camera."
+
+#: scripts/core/creative.gd
 msgid "Мастерская %d"
 msgstr "Workshop %d"
+
+#: scripts/core/creative.gd
+msgid "Мастерская: всё есть и ничего не грозит."
+msgstr "Workshop: everything is here, and nothing can hurt you."
+
+#: scripts/core/creative.gd
+msgid "Моя карта"
+msgstr "My map"
+
+#: scripts/core/creative.gd
+msgid "Обычная игра на твоей карте."
+msgstr "A normal game on your map."
+
+#: scripts/core/creative.gd
+msgid "Обычная игра на твоей карте: рюкзак стартовый."
+msgstr "A normal game on your map: starting backpack."
+
+#: scripts/core/creative.gd
+msgid "Открой рюкзак: там все вещи игры, бери даром."
+msgstr "Open the backpack: every item is there, take them free."
+
+#: scripts/core/creative.gd
+msgid "Прыжок дважды — полёт: W и S — вверх и вниз."
+msgstr "Jump twice to fly: W and S — up and down."
+
+#: scripts/core/creative.gd
+msgid "Редактор карты: выбери блок и рисуй."
+msgstr "Map editor: pick a block and draw."
+
+#: scripts/core/creative.gd
+msgid "Редактор карты: выбери блок слева и рисуй."
+msgstr "Map editor: pick a block on the left, draw."
 
 #: scripts/core/creative.gd
 msgid "Ровная земля без холмов, пещер и руды, леса почти нет: строй с чистого листа."
 msgstr "Flat land with no hills, caves or ore, and hardly any forest: build from a clean slate."
 
 #: scripts/core/creative.gd
+msgid "Ровная площадка"
+msgstr "Flat ground"
+
+#: scripts/core/creative.gd
+msgid "Сохрани игру (F5) — она останется в «Загрузить»."
+msgstr "Save the game (F5) — it stays in “Load”."
+
+#: scripts/core/creative.gd
+msgid "Сохрани игру — останется в «Загрузить»."
+msgstr "Save the game — it stays in “Load”."
+
+#: scripts/core/creative.gd
 msgid "Холмы, пещеры, руда и деревья — как в игре."
 msgstr "Hills, caves, ore and trees — just like in the game."
+
+#: scripts/core/creative.gd
+msgid "Холст мастерской: ровная земля без холмов, пещер и руды."
+msgstr "Workshop canvas: flat ground with no hills, caves or ore."
 
 #: scripts/core/creative.gd
 #: scripts/net/net_lapse.gd
@@ -5409,8 +5496,20 @@ msgid "ровная площадка"
 msgstr "flat ground"
 
 #: scripts/core/creative.gd
+msgid "слишком много карт с названием «%s» — удали лишние в «Загрузить»"
+msgstr "too many maps named “%s” — delete some in “Load”"
+
+#: scripts/core/creative.gd
 msgid "утро"
 msgstr "morning"
+
+#: scripts/core/creative.gd
+msgid "эта игра началась не из мастерской"
+msgstr "this game didn't start in the workshop"
+
+#: scripts/core/creative.gd
+msgid "это не мастерская"
+msgstr "this isn't the workshop"
 
 #: scripts/core/daily_world.gd
 msgid "Мир дня {date}. У всех котиков сегодня такой же!"
@@ -9478,6 +9577,7 @@ msgid "Крестик — ластик: распороть клетку."
 msgstr "The cross is the eraser: it unpicks a square."
 
 #: scripts/ui/atelier_editor.gd
+#: scripts/world/map_editor.gd
 msgid "Ластик"
 msgstr "Eraser"
 
@@ -10151,6 +10251,75 @@ msgstr "read a terminal; empty paw — take apart"
 #: scripts/ui/controls_help.gd
 msgid "что делает палец: копает или ставит"
 msgstr "what your finger does: digs or places"
+
+#: scripts/ui/editor_panel.gd
+msgid " — ещё раз: густота"
+msgstr " — again: density"
+
+#: scripts/ui/editor_panel.gd
+msgid "Вернуть мазок (Ctrl+Y)"
+msgstr "Redo stroke (Ctrl+Y)"
+
+#: scripts/ui/editor_panel.gd
+msgid "Время суток: день, ночь, идёт само (T)"
+msgstr "Time of day: day, night, runs by itself (T)"
+
+#: scripts/ui/editor_panel.gd
+msgctxt "кнопка редактора"
+msgid "Играть"
+msgstr "Play"
+
+#: scripts/ui/editor_panel.gd
+msgid "Играть: обычная игра на этой карте"
+msgstr "Play: a normal game on this map"
+
+#: scripts/ui/editor_panel.gd
+msgid "Кисть больше ( ] )"
+msgstr "Bigger brush ( ] )"
+
+#: scripts/ui/editor_panel.gd
+msgid "Кисть меньше ( [ )"
+msgstr "Smaller brush ( [ )"
+
+#: scripts/ui/editor_panel.gd
+msgid "Кисть: %s."
+msgstr "Brush: %s."
+
+#: scripts/ui/editor_panel.gd
+msgid "Меню: сохранить, выйти (Esc)"
+msgstr "Menu: save, exit (Esc)"
+
+#: scripts/ui/editor_panel.gd
+msgid "Отменить мазок (Ctrl+Z)"
+msgstr "Undo stroke (Ctrl+Z)"
+
+#: scripts/ui/editor_panel.gd
+msgid "Палитра: показать или свернуть"
+msgstr "Palette: show or hide"
+
+#: scripts/ui/editor_panel.gd
+msgid "Пройтись котиком: проверить лапками (C)"
+msgstr "Walk as the kitty: test it with your paws (C)"
+
+#: scripts/ui/editor_panel.gd
+msgid "Рюкзак и все вещи — наполнить сундук (Tab)"
+msgstr "Backpack and all items — fill a chest (Tab)"
+
+#: scripts/ui/editor_panel.gd
+msgid "Схема «%s»"
+msgstr "Blueprint “%s”"
+
+#: scripts/ui/editor_panel.gd
+msgid "Тетрадь схем: поставить чертёж (N)"
+msgstr "Blueprint notebook: place a blueprint (N)"
+
+#: scripts/ui/editor_panel.gd
+msgid "кисть пуста"
+msgstr "brush is empty"
+
+#: scripts/ui/editor_panel.gd
+msgid "клетка %d, %d%s"
+msgstr "square %d, %d%s"
 
 #: scripts/ui/end_screen.gd
 msgid "[C] — остаться на планете   [R] — новая попытка"
@@ -14626,6 +14795,62 @@ msgid "мира «%s»"
 msgstr "the world “%s”"
 
 #: scripts/world/map_editor.gd
+msgid " Сейчас — %s; нажми «сеятель» ещё раз — следующая густота."
+msgstr " Now — %s; tap “seeder” again for the next density."
+
+#: scripts/world/map_editor.gd
+msgid "%s редактор не стирает."
+msgstr "The editor doesn't erase %s."
+
+#: scripts/world/map_editor.gd
+msgid "Играть не вышло: %s."
+msgstr "Couldn't start the game: %s."
+
+#: scripts/world/map_editor.gd
+msgid "Кисть"
+msgstr "Brush"
+
+#: scripts/world/map_editor.gd
+msgid "Кисть пуста: выбери блок в палитре."
+msgstr "The brush is empty: pick a block in the palette."
+
+#: scripts/world/map_editor.gd
+msgid "Кисть: веди пальцем — рисует. Тап по постройке — повернуть."
+msgstr "Brush: drag your finger to draw. Tap a building to turn it."
+
+#: scripts/world/map_editor.gd
+msgid "Кисть: левая кнопка рисует, правая стирает. Клик по постройке — повернуть."
+msgstr "Brush: left button draws, right erases. Click a building to turn it."
+
+#: scripts/world/map_editor.gd
+msgid "Котик на карте: проверь лапками. В редактор — %s."
+msgstr "Your kitty is on the map: test it with your paws. Back to the editor — %s."
+
+#: scripts/world/map_editor.gd
+msgid "Ластик: веди пальцем — стирает по слою за мазок."
+msgstr "Eraser: drag your finger — erases one layer per stroke."
+
+#: scripts/world/map_editor.gd
+msgid "Ластик: стирает постройку, блок, обшивку — по слою за мазок."
+msgstr "Eraser: erases a building, block or back wall — one layer per stroke."
+
+#: scripts/world/map_editor.gd
+msgid "Область"
+msgstr "Area"
+
+#: scripts/world/map_editor.gd
+msgid "Область заливают блоком или обшивкой: постройки ставит кисть."
+msgstr "Areas are filled with a block or back wall: buildings go in with the brush."
+
+#: scripts/world/map_editor.gd
+msgid "Область: протяни рамку и убери палец — зальётся выбранным блоком."
+msgstr "Area: drag a frame and lift your finger — it fills with the chosen block."
+
+#: scripts/world/map_editor.gd
+msgid "Область: протяни рамку — зальётся блоком. Правой кнопкой — очистится."
+msgstr "Area: drag a frame — it fills with a block. With the right button — it clears."
+
+#: scripts/world/map_editor.gd
 msgid "Отменять нечего."
 msgstr "Nothing to undo."
 
@@ -14634,8 +14859,44 @@ msgid "Повторять нечего."
 msgstr "Nothing to redo."
 
 #: scripts/world/map_editor.gd
+msgid "Решётку ставят на вентиляцию."
+msgstr "A grate goes on a vent."
+
+#: scripts/world/map_editor.gd
+msgid "Рука: клик по постройке — настроить, правая кнопка — повернуть. Тяни — двигать карту."
+msgstr "Hand: click a building to set it up, right button to turn it. Drag to move the map."
+
+#: scripts/world/map_editor.gd
+msgid "Рука: тап по постройке — настроить. Веди пальцем — двигать карту."
+msgstr "Hand: tap a building to set it up. Drag your finger to move the map."
+
+#: scripts/world/map_editor.gd
 msgid "СТАРТ"
 msgstr "START"
+
+#: scripts/world/map_editor.gd
+msgid "Сеют твёрдые блоки и семечки: постройки, воду и лаву кладёт кисть."
+msgstr "You sow solid blocks and seeds: buildings, water and lava go in with the brush."
+
+#: scripts/world/map_editor.gd
+msgid "Сеятель"
+msgstr "Seeder"
+
+#: scripts/world/map_editor.gd
+msgid "Сеятель пуст: выбери в палитре руду или другой блок."
+msgstr "The seeder is empty: pick an ore or another block in the palette."
+
+#: scripts/world/map_editor.gd
+msgid "Сеятель сеет %s."
+msgstr "The seeder sows %s."
+
+#: scripts/world/map_editor.gd
+msgid "Сеятель: веди пальцем — сеет выбранный блок в породу."
+msgstr "Seeder: drag your finger — sows the chosen block into the rock."
+
+#: scripts/world/map_editor.gd
+msgid "Сеятель: сеет выбранный блок в породу. Правая кнопка убирает его."
+msgstr "Seeder: sows the chosen block into the rock. The right button removes it."
 
 #: scripts/world/map_editor.gd
 msgid "Старт здесь: на этой карте котик начнёт игру отсюда."
@@ -14650,8 +14911,52 @@ msgid "Старт убран: котик начнёт игру у лагеря."
 msgstr "Start removed: the kitty will begin the game at the camp."
 
 #: scripts/world/map_editor.gd
+msgid "Схема «%s» — у курсора: клик — поставить, Esc — убрать."
+msgstr "“%s” is at the cursor: click to place, Esc to remove."
+
+#: scripts/world/map_editor.gd
+msgid "Схема «%s»: веди пальцем по карте, отпусти — встанет. Убрать — кнопка «кисть»."
+msgstr "“%s”: drag your finger across the map, let go to place it. To remove — the “brush” button."
+
+#: scripts/world/map_editor.gd
+msgid "Схема «%s»: встало %s, не встало %s — там занято. Сотри лишнее и поставь ещё раз."
+msgstr "“%s”: %s placed, %s didn't fit — those spots are taken. Erase what's in the way and place it again."
+
+#: scripts/world/map_editor.gd
+msgid "Такую постройку ставит только мир — в палитре её нет."
+msgstr "Only the world places this building — it isn't in the palette."
+
+#: scripts/world/map_editor.gd
+msgid "У этой постройки настроек нет. Повернуть — %s."
+msgstr "This building has no settings. To turn it — %s."
+
+#: scripts/world/map_editor.gd
 msgid "Эту постройку редактор не стирает: тайник или пост — часть мира."
 msgstr "The editor does not erase this: a cache or a post is part of the world."
+
+#: scripts/world/map_editor.gd
+msgid "густо"
+msgstr "thick"
+
+#: scripts/world/map_editor.gd
+msgid "клавиша C"
+msgstr "the C key"
+
+#: scripts/world/map_editor.gd
+msgid "кнопка «редактор»"
+msgstr "the “editor” button"
+
+#: scripts/world/map_editor.gd
+msgid "правая кнопка или R"
+msgstr "right button or R"
+
+#: scripts/world/map_editor.gd
+msgid "редко"
+msgstr "sparse"
+
+#: scripts/world/map_editor.gd
+msgid "тап кистью"
+msgstr "tap with the brush"
 
 #: scripts/world/village.gd
 msgid "Бабушка Мурлыка"
