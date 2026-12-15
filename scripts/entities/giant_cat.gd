@@ -30,7 +30,7 @@ enum St { WANDER, NAP, ANGRY, HOME }
 ## Окрас «Дымок» (серый полосатый), обычные ушки, шарфик, без рюкзака.
 const LOOK_PARTS: Array = [4, 4, 0, 3]
 const SCALE: float = 2.0
-const NAME: String = "Большой Мур"
+const NAME: String = "Большой Мур"   # i18n: таблица — имя переводят строки и табличка над ним
 ## Флаг строки сети «шипит»: обиделся или отгоняет тени. У ниндзя этот бит — «расколдован», у
 ## червя — «уходит в землю»; Мур ни тем, ни другим не бывает. Пока бит стоит, взмах и тап в
 ## Мура не целятся (Player, TouchControls) — тень рядом с ним бьют, не обижая его.
@@ -280,7 +280,7 @@ func _smash() -> void:
 	if broke > 0 and state == St.ANGRY and offender != null and is_instance_valid(offender) \
 			and offender.has_method("tell") and not _told_smash:
 		_told_smash = true
-		offender.tell("БАМ! %s ломает стену — от него не спрячешься. Угости его фруктом!" % NAME,
+		offender.tell(tr("БАМ! %s ломает стену — от него не спрячешься. Угости его фруктом!") % tr(NAME),
 				Color(1.0, 0.6, 0.5))
 
 
@@ -564,7 +564,7 @@ func provoke(by: Node2D) -> void:
 		_hiss_t = 1.6
 		_sound("cat_meow", 0.0, 0.55)
 		if by.has_method("tell"):
-			by.tell("ШШШ! %s обиделся! Убегай — или угости его фруктом (E с вишней, яблоком, кокосом)." % NAME,
+			by.tell(tr("ШШШ! %s обиделся! Убегай — или угости его фруктом (E с вишней, яблоком, кокосом).") % tr(NAME),
 					Color(1.0, 0.6, 0.5))
 
 
@@ -579,22 +579,22 @@ func pet(by: Node2D) -> String:
 			inv.remove_id(sel.id, 1)
 			_calm(true)
 			_sound("cat_meow", -4.0, 0.7)
-			return "Ням-ням! %s простил тебя. Мур-р-р!" % NAME
-		return "%s сердится! Угости его: возьми в руку вишню, яблоко или кокос и нажми E." % NAME
+			return tr("Ням-ням! %s простил тебя. Мур-р-р!") % tr(NAME)
+		return tr("%s сердится! Угости его: возьми в руку вишню, яблоко или кокос и нажми E.") % tr(NAME)
 	_hearts_t = 1.2
 	_sound("cat_meow", -8.0, 0.6)
 	DailyTask.note("mur")   # задание дня «найди Большого Мура и погладь его» (ADR-023, § 7)
 	var key: int = by.get_instance_id()
 	var last: float = float(_pet_at.get(key, -1.0e9))
 	if Game.game_time - last < Balance.GIANT_PET_CD:
-		return "Мур-р… %s уже доволен. Приходи попозже!" % NAME
+		return tr("Мур-р… %s уже доволен. Приходи попозже!") % tr(NAME)
 	_pet_at[key] = Game.game_time
 	var was: float = float(by.get("hp"))
 	var top: float = float(by.call("max_hp")) if by.has_method("max_hp") else Player.MAX_HP
 	by.set("hp", minf(top, was + Balance.GIANT_PET_HEAL))
 	if state == St.NAP:
-		return "Мур-р-р… %s мурлычет во сне. +%d здоровья" % [NAME, int(Balance.GIANT_PET_HEAL)]
-	return "Мур-р-р! %s доволен. +%d здоровья" % [NAME, int(Balance.GIANT_PET_HEAL)]
+		return tr("Мур-р-р… %s мурлычет во сне. +%d здоровья") % [tr(NAME), int(Balance.GIANT_PET_HEAL)]
+	return tr("Мур-р-р! %s доволен. +%d здоровья") % [tr(NAME), int(Balance.GIANT_PET_HEAL)]
 
 
 func _update_flags() -> void:
@@ -660,9 +660,10 @@ func _draw() -> void:
 	var font: Font = ThemeDB.fallback_font
 	var top: float = -38.0
 	if show_name:
-		var w: float = font.get_string_size(NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
+		var shown: String = tr(NAME)
+		var w: float = font.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
 		draw_rect(Rect2(-w * 0.5 - 2.0, top - 7.0, w + 4.0, 9.0), Color(0.13, 0.10, 0.13, 0.75))
-		draw_string(font, Vector2(-w * 0.5, top), NAME, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(1.0, 0.95, 0.8))
+		draw_string(font, Vector2(-w * 0.5, top), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(1.0, 0.95, 0.8))
 		top -= 11.0
 	if state == St.NAP:
 		var zt: float = fmod(breath, 2.0)
@@ -678,13 +679,13 @@ func _draw() -> void:
 				Vector2(10, 13), Vector2(4, 8), Vector2(3, 9), Vector2(12, 6), Vector2(13, 5)]:
 			draw_rect(Rect2(o + (p as Vector2), Vector2(1.0, 1.0)), crack)
 	if _bam_t > 0.0:
-		var bs: String = "БАМ!"
+		var bs: String = tr("БАМ!")
 		var bw: float = font.get_string_size(bs, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
 		var bx: float = float(facing) * 22.0 - bw * 0.5
 		draw_rect(Rect2(bx - 3.0, -22.0, bw + 6.0, 13.0), Color(1.0, 0.92, 0.55))
 		draw_string(font, Vector2(bx, -12.0), bs, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#7A2418"))
 	if _hiss_t > 0.0:
-		var hs: String = "ШШШ!"
+		var hs: String = tr("ШШШ!")
 		var hw: float = font.get_string_size(hs, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
 		draw_rect(Rect2(-hw * 0.5 - 3.0, top - 10.0, hw + 6.0, 12.0), Color(1.0, 0.97, 0.9))
 		draw_string(font, Vector2(-hw * 0.5, top), hs, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, RED)

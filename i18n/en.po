@@ -754,12 +754,37 @@ msgid "Ящик запроса"
 msgstr "Request box"
 
 #: scripts/autoload/game.gd
+msgid " и %s: %d"
+msgstr " and %s: %d"
+
+#: scripts/autoload/game.gd
+msgid " и брёвна: %d"
+msgstr " and logs: %d"
+
+#: scripts/autoload/game.gd
 msgid "%s Шуршит слева."
 msgstr "%s Rustling on the left."
 
 #: scripts/autoload/game.gd
 msgid "%s Шуршит справа."
 msgstr "%s Rustling on the right."
+
+#: scripts/autoload/game.gd
+msgid "%s держит лиану — рубить нельзя."
+msgstr "%s holds up a vine — you can't chop it."
+
+#: scripts/autoload/game.gd
+msgid "%s не трогают: возьми яйца [E] — пыхтуны снесут новые."
+msgstr "%s: don't chop it — take the eggs [E], the puffers will lay new ones."
+
+#: scripts/autoload/game.gd
+#: scripts/ui/hud.gd
+msgid "%s: плоды ещё зреют"
+msgstr "%s: fruit is still ripening"
+
+#: scripts/autoload/game.gd
+msgid "%s: сок ещё набегает в плошку"
+msgstr "%s: sap is still dripping into the bowl"
 
 #: scripts/autoload/game.gd
 msgid "{arc} дуга: {how}"
@@ -882,6 +907,10 @@ msgid "Прилетели ночные птицы. Сбей одну — упа�
 msgstr "Night birds are here. Knock one down — it drops a feather, maybe even elytra!"
 
 #: scripts/autoload/game.gd
+msgid "Пришли котики-ниндзя клана %s — они заколдованы! Нажми на летящую звёздочку: она полетит обратно и расколдует котика."
+msgstr "Ninja kitties of the %s clan are here — they're under a spell! Tap a flying star: it flies back and frees the kitty from the spell."
+
+#: scripts/autoload/game.gd
 msgid "Прошлый — +%d."
 msgstr "Previous best: +%d."
 
@@ -926,6 +955,28 @@ msgid "Смешай красный и синий"
 msgstr "Mix red and blue"
 
 #: scripts/autoload/game.gd
+msgid "Собрано: %s"
+msgstr "Picked: %s"
+
+#: scripts/autoload/game.gd
+msgid "Собрано: %s × %d. %s"
+msgstr "Picked: %s × %d. %s"
+
+#: scripts/autoload/game.gd
+msgid "Собрано: %s × %d. С серой из него выйдет резина"
+msgstr "Picked: %s × %d. With sulfur it makes rubber"
+
+#: scripts/autoload/game.gd
+msgid "Срублено: %s — семечек %d%s. Посади семечко (ПКМ) — вырастет новое!"
+msgstr "Chopped: %s — seeds: %d%s. Plant a seed (right click) and a new one will grow!"
+
+#. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
+#: scripts/autoload/game.gd
+#: scripts/world/biome_style.gd
+msgid "Тени"
+msgstr "Shadow"
+
+#: scripts/autoload/game.gd
 msgid "УТРО"
 msgstr "MORNING"
 
@@ -936,6 +987,10 @@ msgstr "white beam from a collector"
 #: scripts/autoload/game.gd
 msgid "выкопано %d"
 msgstr "dug %d"
+
+#: scripts/autoload/game.gd
+msgid "ещё не готово"
+msgstr "not ready yet"
 
 #: scripts/autoload/game.gd
 msgid "луч горелки с кристаллом"
@@ -5846,6 +5901,38 @@ msgid "{a}, {b} и {c}"
 msgstr "{a}, {b} and {c}"
 
 #: scripts/core/editor_palette.gd
+msgid "Блоки"
+msgstr "Blocks"
+
+#: scripts/core/editor_palette.gd
+msgid "Земля"
+msgstr "Ground"
+
+#: scripts/core/editor_palette.gd
+msgid "Из чего строят: стекло, панели, двери, фонари"
+msgstr "What you build with: glass, panels, doors, lamps"
+
+#: scripts/core/editor_palette.gd
+msgid "Порода, снег, вода и лава — из чего сделан мир"
+msgstr "Rock, snow, water and lava — what the world is made of"
+
+#: scripts/core/editor_palette.gd
+msgid "Растения"
+msgstr "Plants"
+
+#: scripts/core/editor_palette.gd
+msgid "Ресурсы: уголь, медь, железо, кристалл, сера, хлам"
+msgstr "Resources: coal, copper, iron, crystal, sulfur, scrap"
+
+#: scripts/core/editor_palette.gd
+msgid "Руда"
+msgstr "Ore"
+
+#: scripts/core/editor_palette.gd
+msgid "Семечки: посадил — и дерево уже выросло"
+msgstr "Seeds: plant one and the tree is already grown"
+
+#: scripts/core/editor_palette.gd
 #: scripts/ui/main_menu.gd
 msgid "Старт"
 msgstr "Start"
@@ -7639,12 +7726,53 @@ msgid "Тс-с, у меня тут цветы. Не урони горшок!"
 msgstr "Shh, I have flowers here. Don't knock over the pot!"
 
 #: scripts/entities/giant_cat.gd
+msgid "%s сердится! Угости его: возьми в руку вишню, яблоко или кокос и нажми E."
+msgstr "%s is angry! Give him a treat: hold a cherry, an apple or a coconut and press E."
+
+#: scripts/entities/giant_cat.gd
+msgid "БАМ!"
+msgstr "BAM!"
+
+#: scripts/entities/giant_cat.gd
+msgid "БАМ! %s ломает стену — от него не спрячешься. Угости его фруктом!"
+msgstr "BAM! %s breaks the wall — you can't hide from him. Give him some fruit!"
+
+#: scripts/entities/giant_cat.gd
+#: scripts/machines/toy_goal.gd
+msgid "Большой Мур"
+msgstr "Big Mur"
+
+#: scripts/entities/giant_cat.gd
 msgid "Большой Мур отбил мячик лапой: он играет с тобой в пас!"
 msgstr "Big Mur batted the ball with his paw: he is playing catch with you!"
 
 #: scripts/entities/giant_cat.gd
 msgid "Большой Мур шипит на тени: рядом с ним они не подойдут."
 msgstr "Big Mur hisses at the shadows: they won't come near him."
+
+#: scripts/entities/giant_cat.gd
+msgid "Мур-р-р! %s доволен. +%d здоровья"
+msgstr "Purr! %s is happy. +%d health"
+
+#: scripts/entities/giant_cat.gd
+msgid "Мур-р-р… %s мурлычет во сне. +%d здоровья"
+msgstr "Purr… %s purrs in his sleep. +%d health"
+
+#: scripts/entities/giant_cat.gd
+msgid "Мур-р… %s уже доволен. Приходи попозже!"
+msgstr "Purr… %s is already happy. Come back later!"
+
+#: scripts/entities/giant_cat.gd
+msgid "Ням-ням! %s простил тебя. Мур-р-р!"
+msgstr "Yum-yum! %s forgives you. Purr!"
+
+#: scripts/entities/giant_cat.gd
+msgid "ШШШ!"
+msgstr "HISS!"
+
+#: scripts/entities/giant_cat.gd
+msgid "ШШШ! %s обиделся! Убегай — или угости его фруктом (E с вишней, яблоком, кокосом)."
+msgstr "HISS! %s is upset! Run — or give him some fruit (E with a cherry, apple or coconut)."
 
 #: scripts/entities/giant_worm.gd
 msgid "%s взял угощение вместо груза и уполз довольный. Ящик цел!"
@@ -7995,9 +8123,94 @@ msgstr "A ninja star made the shadow vanish!"
 msgid "Тень рассеяна! Хорошая работа."
 msgstr "The shadow is gone! Good job."
 
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "Ёлочка"
+msgstr "Little fir tree"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "Гигантский гриб"
+msgstr "Giant mushroom"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "Гнездо пыхтунов"
+msgstr "Puffer nest"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "Из трёх колосков выйдет мука"
+msgstr "Three wheat make flour"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "Каучуковое дерево"
+msgstr "Rubber tree"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "Колоски"
+msgstr "Wheat"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "Колоски срезаны под корень — колосков: %d. Колосок можно посадить: вырастут новые"
+msgstr "Wheat cut down to the root — wheat: %d. Plant some and new wheat will grow"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "Пальма"
+msgstr "Palm"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "Посажено! Скоро тут вырастут колоски."
+msgstr "Planted! Wheat will grow here soon."
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "С мукой, вишнями и углём — в печку: выйдет пирог"
+msgstr "With flour, cherries and coal — into the oven: you'll get a pie"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "Сакура"
+msgstr "Sakura"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "Цветочный куст"
+msgstr "Flower bush"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "Яблоня"
+msgstr "Apple tree"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "взять яйца"
+msgstr "take the eggs"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "колоски ещё зреют"
+msgstr "still ripening"
+
 #: scripts/entities/plant.gd
 msgid "посадил котик %s"
 msgstr "planted by %s"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "пыхтуны ещё не снесли яйцо"
+msgstr "the puffers haven't laid an egg yet"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "срезать колоски"
+msgstr "cut the wheat"
 
 #: scripts/entities/player.gd
 msgid "Воротам нужно место: клетка и ещё две над ней — пустые"
@@ -8144,6 +8357,94 @@ msgid "клетку"
 msgid_plural "клеток"
 msgstr[0] "block"
 msgstr[1] "blocks"
+
+#: scripts/entities/rocket_cabin.gd
+msgid "[E] — выйти из котолёта"
+msgstr "[E] — get out of the catcopter"
+
+#: scripts/entities/rocket_cabin.gd
+msgid "[E] — выскочить (отсчёт остановится)"
+msgstr "[E] — jump out (the countdown stops)"
+
+#: scripts/entities/rocket_cabin.gd
+msgid "[E] — другой мир (сейчас — «%s»)"
+msgstr "[E] — another world (now “%s”)"
+
+#: scripts/entities/rocket_cabin.gd
+msgid "[E] — карта миров: куда летим"
+msgstr "[E] — world map: where we fly"
+
+#: scripts/entities/rocket_cabin.gd
+msgid "[E] — карта миров: куда летим (сейчас — «%s»)"
+msgstr "[E] — world map: where we fly (now “%s”)"
+
+#: scripts/entities/rocket_cabin.gd
+msgid "[E] — красная кнопка: летим в «%s»!"
+msgstr "[E] — red button: fly to “%s”!"
+
+#: scripts/entities/rocket_cabin.gd
+msgid "[E] — красная кнопка: облёт планеты!"
+msgstr "[E] — red button: fly around the planet!"
+
+#: scripts/entities/rocket_cabin.gd
+msgid "[E] — стоп! Отсчёт: %d"
+msgstr "[E] — stop! Countdown: %d"
+
+#: scripts/entities/rocket_cabin.gd
+msgid "Бак: %d%%. Трюм: %s. Крепость: %d — %s."
+msgstr "Tank: %d%%. Hold: %s. Fortress: %d — %s."
+
+#: scripts/entities/rocket_cabin.gd
+msgid "Курс — мир «%s»!"
+msgstr "Course: world “%s”!"
+
+#: scripts/entities/rocket_cabin.gd
+msgid "Курс — мир «%s». Других рейсов отсюда нет"
+msgstr "Course: world “%s”. No other flights from here"
+
+#: scripts/entities/rocket_cabin.gd
+msgid "Курс — мир «%s». Других рейсов отсюда нет."
+msgstr "Course: world “%s”. No other flights from here."
+
+#. что сделать у вещи в кабине котолёта, после «[E] — »
+#: scripts/entities/rocket_cabin.gd
+msgid "НАЖАТЬ КРАСНУЮ КНОПКУ"
+msgstr "PRESS THE RED BUTTON"
+
+#: scripts/entities/rocket_cabin.gd
+msgid "Пристегнулся! Все на борту — жми красную кнопку!"
+msgstr "Buckled up! Everyone's aboard — press the red button!"
+
+#: scripts/entities/rocket_cabin.gd
+msgid "Пристегнулся! На борту %d из %d — ждём: %s."
+msgstr "Buckled up! %d of %d aboard — waiting for: %s."
+
+#. что сделать у вещи в кабине котолёта, после «[E] — »
+#: scripts/entities/rocket_cabin.gd
+msgid "выбрать, куда летим"
+msgstr "choose where we fly"
+
+#: scripts/entities/rocket_cabin.gd
+msgid "груз для «%s»"
+msgstr "cargo for “%s”"
+
+#: scripts/entities/rocket_cabin.gd
+msgid "посмотреть"
+msgstr "look"
+
+#. что сделать у вещи в кабине котолёта, после «[E] — »
+#: scripts/entities/rocket_cabin.gd
+msgid "посмотреть бак и крепость"
+msgstr "check the tank and the fortress"
+
+#: scripts/entities/rocket_cabin.gd
+msgid "пусто"
+msgstr "empty"
+
+#. что сделать у вещи в кабине котолёта, после «[E] — »
+#: scripts/entities/rocket_cabin.gd
+msgid "сесть в кресло"
+msgstr "sit in the seat"
 
 #: scripts/entities/shuriken.gd
 msgid "Звёздочка воткнулась рядом! Подойди — заберёшь её, а потом брось сам."
@@ -9837,10 +10138,6 @@ msgstr "twice as many"
 #: scripts/machines/storage_board.gd
 msgid "Это доска порта: она общая, её не забрать"
 msgstr "This is the port board: it's shared, you can't pick it up"
-
-#: scripts/machines/toy_goal.gd
-msgid "Большой Мур"
-msgstr "Big Mur"
 
 #: scripts/machines/toy_goal.gd
 msgid "Ворота · забито {n} · [E] — обнулить счёт"
@@ -12174,10 +12471,6 @@ msgstr "%d/4 Terminal: hold [E]"
 #: scripts/ui/hud.gd
 msgid "%s растёт: %d %%"
 msgstr "%s is growing: %d %%"
-
-#: scripts/ui/hud.gd
-msgid "%s: плоды ещё зреют"
-msgstr "%s: fruit is still ripening"
 
 #: scripts/ui/hud.gd
 msgid "%s: сок ещё набегает"
@@ -16224,6 +16517,41 @@ msgstr "Green"
 msgid "Пурпурный"
 msgstr "Magenta"
 
+#. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
+#: scripts/world/biome_style.gd
+msgid "Барханов"
+msgstr "Dune"
+
+#. зачем котики края так одеты — уведомление при посадке котолёта
+#: scripts/world/biome_style.gd
+msgid "В Адском краю жарко и дымно — огнеупорный шлем и респиратор!"
+msgstr "Lava Land is hot and smoky — a fireproof helmet and a respirator!"
+
+#. зачем котики края так одеты — уведомление при посадке котолёта
+#: scripts/world/biome_style.gd
+msgid "В Горах тёмные пещеры — у котиков каски с фонариком."
+msgstr "The Mountains have dark caves — kitties wear helmets with a flashlight."
+
+#. зачем котики края так одеты — уведомление при посадке котолёта
+#: scripts/world/biome_style.gd
+msgid "В Городе котиков все ходят в кепках — так заведено у горожан."
+msgstr "In Cat City everyone wears a cap — that's how city folk do it."
+
+#. зачем котики края так одеты — уведомление при посадке котолёта
+#: scripts/world/biome_style.gd
+msgid "В Грибном лесу все носят грибные шляпки — от спор."
+msgstr "In the Mushroom forest everyone wears a mushroom cap — against the spores."
+
+#. зачем котики края так одеты — уведомление при посадке котолёта
+#: scripts/world/biome_style.gd
+msgid "В Дюнах песок летит в нос — котики в респираторах и очках."
+msgstr "In the Dunes sand gets up your nose — kitties wear respirators and goggles."
+
+#. зачем котики края так одеты — уведомление при посадке котолёта
+#: scripts/world/biome_style.gd
+msgid "В Снегу холодно — котики в ушанках, варежках и валенках!"
+msgstr "It's cold in the Snow — kitties wear fur hats, mittens and felt boots!"
+
 #. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
 #: scripts/world/biome_style.gd
 msgid "Грибница шевелится… рядом Грибной червь! Слепой, идёт на шум, боится света; камень не прогрызёт."
@@ -16244,6 +16572,11 @@ msgstr "The ground shakes… a Big worm is near! It's blind and follows noise �
 msgid "Каменный червь"
 msgstr "Stone worm"
 
+#. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
+#: scripts/world/biome_style.gd
+msgid "Крыш"
+msgstr "Rooftop"
+
 #. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
 #: scripts/world/biome_style.gd
 msgid "Лава булькает… рядом Огненный червь! Плавает в лаве, идёт на шум, боится света; камень не прогрызёт."
@@ -16259,10 +16592,20 @@ msgstr "Ice worm"
 msgid "Лёд трещит… рядом Ледяной червь! Грызёт лёд и снег, идёт на шум; камень и свет фонаря его останавливают."
 msgstr "The ice cracks… an Ice worm is near! It chews ice and snow and follows noise; stone and lamplight stop it."
 
+#. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
+#: scripts/world/biome_style.gd
+msgid "Метели"
+msgstr "Blizzard"
+
 #. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
 #: scripts/world/biome_style.gd
 msgid "Огненный червь"
 msgstr "Fire worm"
+
+#. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
+#: scripts/world/biome_style.gd
+msgid "Пепла"
+msgstr "Ash"
 
 #. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
 #: scripts/world/biome_style.gd
@@ -16274,10 +16617,20 @@ msgstr "The sand rustles… a Sand worm is near! It dives into sand and sandston
 msgid "Песчаный червь"
 msgstr "Sand worm"
 
+#. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
+#: scripts/world/biome_style.gd
+msgid "Скал"
+msgstr "Cliff"
+
 #. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
 #: scripts/world/biome_style.gd
 msgid "Скалы гудят… рядом Каменный червь! Грызёт даже камень — спасают стальная стена, руда и свет фонаря."
 msgstr "The rocks hum… a Stone worm is near! It chews even stone — a steel wall, ore and lamplight will save you."
+
+#. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
+#: scripts/world/biome_style.gd
+msgid "Спор"
+msgstr "Spore"
 
 #. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
 #: scripts/world/biome_style.gd
