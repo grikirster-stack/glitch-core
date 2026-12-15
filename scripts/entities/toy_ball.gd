@@ -261,7 +261,7 @@ func _touch_heroes() -> void:
 		var hero: Node2D = h
 		if _cd.has(hero.get_instance_id()):
 			continue
-		var box: Rect2 = Rect2(hero.global_position - Player.SIZE * 0.5, Player.SIZE).grow(RADIUS - 1.0)
+		var box: Rect2 = Player.box_of(hero).grow(RADIUS - 1.0)
 		if box.has_point(global_position):
 			_bump(hero)
 
@@ -270,7 +270,7 @@ func _bump(hero: Node2D) -> void:
 	var hv: Vector2 = hero.get("vel")
 	var rel: Vector2 = global_position - hero.global_position
 	var side: float = signf(rel.x) if absf(rel.x) > 0.5 else float(int(hero.get("facing")))
-	var half: float = Player.SIZE.y * 0.5
+	var half: float = Player.box_of(hero).size.y * 0.5
 	var airborne: bool = not grounded and not afloat
 	if rel.y < -half + 4.0 and hv.y < 60.0:
 		# Мячик над головой: удар головой — вверх, и немного туда, куда идёт котик.

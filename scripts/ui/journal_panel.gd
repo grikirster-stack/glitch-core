@@ -119,6 +119,9 @@ const ROW_HERBARIUM: String = "herbarium"
 ## Птичий альбом (BirdAlbum) в карточке пера ночной птицы: полоска из шести птиц — в клетках
 ## того же размера, что у гербария.
 const ROW_BIRDS: String = "birds"
+## Книга рецептов (RecipeAlbum) в карточках котла и мышиного зелья: полоска из шести краёв —
+## в клетках того же размера.
+const ROW_RECIPES: String = "recipes"
 
 ## Какая страница открыта. Журнал помнит её до конца игры.
 var page: String = PAGE_DIARY
@@ -1320,6 +1323,7 @@ func find_lines(id: int) -> Array:
 	out.append_array(clockwork_task_lines(id))
 	out.append_array(herbarium_lines(id))
 	out.append_array(bird_album_lines(id))
+	out.append_array(recipe_album_lines(id))
 	return out
 
 
@@ -1380,6 +1384,43 @@ func bird_album_lines(id: int) -> Array:
 	for e in BirdAlbum.missing():
 		out.append([String(e[1]), Color(0.8, 0.84, 0.9), false])
 	return out
+
+
+## Книга рецептов в карточках котла и мышиного зелья (RecipeAlbum, ADR-029 § 11): заголовок со
+## счётом, полоска из шести краёв — где котик уже сварил зелье по рецепту мира — и где ещё
+## нет. Пусто — это другая вещь или герой её ещё не находил.
+func recipe_album_lines(id: int) -> Array:
+	var out: Array = []
+	if (id != IDs.I.CAULDRON and id != IDs.I.MOUSE_POTION) or not find_seen(id):
+		return out
+	out.append([RecipeAlbum.title(), C_HEAD, true])
+	out.append(["", Color.WHITE, false, ROW_RECIPES])
+	if RecipeAlbum.full():
+		out.append([Tr.s("Все шесть краёв в книге: ты сварил зелье в каждом краю Мурры!"), C_GOLD, false])
+		return out
+	out.append([Tr.s("У каждого края рецепт свой. Ещё не варил: %s") % RecipeAlbum.missing(), Color(0.8, 0.84, 0.9), false])
+	return out
+
+
+## Клетка края номер k в полоске книги рецептов (размеры — как у птичьего альбома).
+func recipe_album_cell(at: Vector2, k: int, w: float) -> Rect2:
+	return bird_album_cell(at, k, w)
+
+
+## Полоска книги рецептов: край, где зелье сварено, — склянка в рамке цвета края; остальные —
+## тёмным силуэтом.
+func _draw_recipe_album(at: Vector2, w: float) -> void:
+	var lands: Array = RecipeAlbum.lands()
+	var tex: ImageTexture = DB.item_texture(IDs.I.MOUSE_POTION)
+	for k in lands.size():
+		var biome: String = String(lands[k])
+		var got: bool = RecipeAlbum.has(biome)
+		var r: Rect2 = recipe_album_cell(at, k, w)
+		var tone: Color = Biomes.COLORS.get(biome, Color.WHITE)
+		draw_rect(r, Color(tone, 0.28) if got else Color(0.09, 0.09, 0.1, 0.95))
+		draw_rect(r, Color(tone, 0.95) if got else Color(0.75, 0.68, 0.45, 0.18), false, 1.0)
+		if tex != null:
+			draw_texture_rect(tex, r, false, Color(1, 1, 1, 1) if got else Color(0.0, 0.0, 0.0, 0.55))
 
 
 ## Сторона клетки в полоске альбома при ширине карточки w: как у гербария — 32 px, а в узкой
@@ -1513,6 +1554,8 @@ func _draw_finds(font: Font) -> void:
 			_draw_herbarium(Vector2(c.position.x, float(row["y"]) - lh + 5.0), c.size.x)
 		elif String(row.get("kind", "")) == ROW_BIRDS:
 			_draw_bird_album(Vector2(c.position.x, float(row["y"]) - lh + 5.0), c.size.x)
+		elif String(row.get("kind", "")) == ROW_RECIPES:
+			_draw_recipe_album(Vector2(c.position.x, float(row["y"]) - lh + 5.0), c.size.x)
 		elif bool(row["head"]):
 			draw_string(font, Vector2(c.position.x, float(row["y"])), String(row["text"]), HORIZONTAL_ALIGNMENT_LEFT,
 					c.size.x, UI.FONT["small"], row["color"])
@@ -1551,7 +1594,7 @@ func find_card(id: int) -> Dictionary:
 		var head: bool = bool(lines[i][2])
 		var n: int = 1
 		var kind: String = String(lines[i][3]) if (lines[i] as Array).size() > 3 else ""
-		if kind == ROW_HERBARIUM or kind == ROW_BIRDS:
+		if kind == ROW_HERBARIUM or kind == ROW_BIRDS or kind == ROW_RECIPES:
 			# Полоска гербария: высота значка с полями — целым числом строк.
 			n = maxi(1, int(ceil((HERB_ICON + 8.0) / lh)))
 		elif not head:

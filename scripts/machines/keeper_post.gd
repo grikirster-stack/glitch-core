@@ -1128,8 +1128,7 @@ func _someone_in(c: Vector2i) -> bool:
 	for h in Game.players:
 		if not is_instance_valid(h):
 			continue
-		var p: Vector2 = (h as Node2D).global_position
-		if box.intersects(Rect2(p - Player.SIZE * 0.5, Player.SIZE)):
+		if box.intersects(Player.box_of(h as Node2D)):
 			return true
 	return false
 

@@ -8,14 +8,19 @@ extends SceneTree
 ##   godot --path . --audio-driver Dummy --disable-vsync --fixed-fps 60 \
 ##     --windowed --position -10000,-10000 --resolution 1280x720 \
 ##     --script res://tools/cauldron_shot.gd -- --seed=31337
+##   docs/img/shots/mouse_hole.png — мышка в лазе в одну клетку: зелье кончилось, котику тут
+##   тесно, плашка велит выбраться на простор (--hole).
 ## Ключи: --out=путь — куда записать.
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
 
 const HARD_LIMIT: float = 90.0
 const OUT: String = "res://docs/img/shots/cauldron.png"
-## На сколько клеток правее места высадки стоит сцена.
+const OUT_HOLE: String = "res://docs/img/shots/mouse_hole.png"
+## На сколько клеток правее места высадки стоит сцена; лаз — за краем площадки лагеря, где
+## нет ни ящиков, ни фонарей.
 const SIDE: int = 8
+const SIDE_HOLE: int = 21
 
 var _elapsed: float = 0.0
 
@@ -50,10 +55,15 @@ func _run() -> void:
 	var game: Node = root.get_node("Game")
 	var ui: Node = root.get_node("UI")
 	var world: Node = root.get_node("World")
-	var out: String = OUT
+	var out: String = ""
+	var hole: bool = false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
+		elif a == "--hole":
+			hole = true
+	if out == "":
+		out = OUT_HOLE if hole else OUT
 	var player: Node2D = current_scene.get("player")
 	var zoom: Node = player.get("view_zoom")
 	zoom.call("skip_intro")
@@ -75,10 +85,25 @@ func _run() -> void:
 	hud.call("clear_notes")
 	var tile: float = 16.0
 	# Правее Большого дерева: на светлом небе видны и кромки котлов, и ушки мышки.
-	player.global_position += Vector2(tile * float(SIDE), 0.0)
+	player.global_position += Vector2(tile * float(SIDE_HOLE if hole else SIDE), 0.0)
 	player.set("vel", Vector2.ZERO)
 	await _frames(6)
 	var here: Vector2i = world.call("world_to_cell", player.global_position)
+	if hole:
+		await _hole_scene(world, player, here)
+	else:
+		_pots_scene(world, player, here)
+	await _frames(12)
+	var img: Image = root.get_texture().get_image()
+	var path: String = ProjectSettings.globalize_path(out)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var err: int = img.save_png(path)
+	print("cauldron_shot: %s (%d)" % [out, err])
+	quit(0 if err == OK else 1)
+
+
+## Два котла и мышка между ними: один варит, над вторым — облачко неудачной варки.
+func _pots_scene(world: Node, player: Node2D, here: Vector2i) -> void:
 	var machines: GDScript = load("res://scripts/machines/machine_base.gd")
 	var pots: Array = []
 	for dx in [2, 5]:
@@ -96,18 +121,31 @@ func _run() -> void:
 		missed.set("last_hits", 2)
 		missed.set("_puff", 1.9)
 		missed.set("_puff_hits", 2)
-	# Герой — мышка между котлами.
 	player.call("mouse_begin")
-	player.global_position += Vector2(tile * 3.5 + 2.0, 0.0)
+	player.global_position += Vector2(16.0 * 3.5 + 2.0, 0.0)
 	player.set("vel", Vector2.ZERO)
 	player.set("facing", -1)
-	await _frames(12)
-	var img: Image = root.get_texture().get_image()
-	var path: String = ProjectSettings.globalize_path(out)
-	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
-	var err: int = img.save_png(path)
-	print("cauldron_shot: %s (%d)" % [out, err])
-	quit(0 if err == OK else 1)
+
+
+## Лаз в одну клетку: каменный потолок над пятью клетками пола, в лазе — мышка, у которой
+## зелье только что кончилось: она ждёт простора, и плашка говорит об этом.
+func _hole_scene(world: Node, player: Node2D, here: Vector2i) -> void:
+	# Свой ровный пол из камня и чистое небо над ним: рельеф за площадкой лагеря не мешает.
+	for dx in range(0, 9):
+		world.call("set_tile", here.x + dx, here.y + 1, IDs.T.STONE)
+		for up in range(0, 5):
+			world.call("set_tile", here.x + dx, here.y - up, IDs.T.AIR)
+	for dx in range(2, 7):
+		world.call("set_tile", here.x + dx, here.y - 1, IDs.T.STONE)
+	player.call("mouse_begin")
+	player.global_position = Vector2(float((here.x + 4) * 16) + 8.0, float((here.y + 1) * 16) - 5.5)
+	player.set("vel", Vector2.ZERO)
+	player.set("facing", 1)
+	await _frames(4)
+	player.call("mouse_over")
+	root.get_node("UI").get("hud").call("clear_notes")
+	# Плашка обновляется раз в четверть секунды: ждём, пока она скажет про тесноту.
+	await _frames(30)
 
 
 func _frames(n: int) -> void:
