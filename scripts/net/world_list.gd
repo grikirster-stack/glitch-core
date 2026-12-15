@@ -463,11 +463,11 @@ static func apply_args(args: PackedStringArray) -> String:
 		if a.begins_with("--worlds="):
 			var path: String = a.substr(9)
 			if not FileAccess.file_exists(path):
-				return "нет файла списка миров: %s" % path
+				return "нет файла списка миров: %s" % path   # i18n: нет — журнал и проверка файла списка миров (для взрослого)
 			var body: String = FileAccess.get_file_as_string(path)
 			var res: Dictionary = parse(body)
 			if (res["worlds"] as Array).is_empty():
-				return "в списке миров %s нет ни одного мира: %s" % [path, ", ".join(PackedStringArray(res["errors"]))]
+				return "в списке миров %s нет ни одного мира: %s" % [path, ", ".join(PackedStringArray(res["errors"]))]   # i18n: нет — журнал и проверка файла списка миров (для взрослого)
 			override_text = body
 	return ""
 
@@ -476,14 +476,14 @@ static func apply_args(args: PackedStringArray) -> String:
 static func parse(text: String) -> Dictionary:
 	var j: JSON = JSON.new()
 	if j.parse(text) != OK or not (j.data is Dictionary):
-		return {"worlds": [], "errors": ["список миров — не JSON-объект"]}
+		return {"worlds": [], "errors": ["список миров — не JSON-объект"]}   # i18n: нет — журнал и проверка файла списка миров (для взрослого)
 	var d: Dictionary = j.data
 	var errors: Array = []
 	if String(d.get("format", "")) != FORMAT:
-		errors.append("format: нужен «%s»" % FORMAT)
+		errors.append("format: нужен «%s»" % FORMAT)   # i18n: нет — журнал и проверка файла списка миров (для взрослого)
 	var raw = d.get("worlds", [])
 	if not (raw is Array):
-		return {"worlds": [], "errors": errors + ["worlds: нужен список"]}
+		return {"worlds": [], "errors": errors + ["worlds: нужен список"]}   # i18n: нет — журнал и проверка файла списка миров (для взрослого)
 	var res: Dictionary = clean(raw)
 	return {"worlds": res["worlds"], "errors": errors + (res["errors"] as Array)}
 
@@ -495,18 +495,18 @@ static func clean(raw: Array) -> Dictionary:
 	var seen: Dictionary = {}
 	for e in raw:
 		if worlds.size() >= MAX_WORLDS:
-			errors.append("worlds: не больше %d — лишние пропущены" % MAX_WORLDS)
+			errors.append("worlds: не больше %d — лишние пропущены" % MAX_WORLDS)   # i18n: нет — журнал и проверка файла списка миров (для взрослого)
 			break
 		if not (e is Dictionary):
-			errors.append("worlds: запись — объект {id, title, addr}")
+			errors.append("worlds: запись — объект {id, title, addr}")   # i18n: нет — журнал и проверка файла списка миров (для взрослого)
 			continue
 		var id: String = String(e.get("id", "")).strip_edges().to_lower()
 		var title: String = String(e.get("title", "")).strip_edges().substr(0, TITLE_MAX)
 		if id == "" or title == "" or not id.is_valid_identifier():
-			errors.append("worlds: у записи нужны id (латиницей) и title")
+			errors.append("worlds: у записи нужны id (латиницей) и title")   # i18n: нет — журнал и проверка файла списка миров (для взрослого)
 			continue
 		if seen.has(id):
-			errors.append("worlds «%s»: такой id уже есть" % id)
+			errors.append("worlds «%s»: такой id уже есть" % id)   # i18n: нет — журнал и проверка файла списка миров (для взрослого)
 			continue
 		var a: Dictionary = split_addr(String(e.get("addr", "")))
 		if not bool(a["ok"]):
@@ -533,23 +533,23 @@ static func split_addr(text: String) -> Dictionary:
 	var out: Dictionary = {"ok": false, "host": "", "port": NetScript.GAME_PORT, "error": ""}
 	var s: String = text.strip_edges().to_lower()
 	if s == "":
-		out["error"] = "нужен адрес «имя:порт»"
+		out["error"] = "нужен адрес «имя:порт»"   # i18n: нет — журнал и проверка файла списка миров (для взрослого)
 		return out
 	var colon: int = s.rfind(":")
 	if colon >= 0:
 		var ps: String = s.substr(colon + 1)
 		if not ps.is_valid_int() or int(ps) < 1 or int(ps) > 65535:
-			out["error"] = "порт — число от 1 до 65535"
+			out["error"] = "порт — число от 1 до 65535"   # i18n: нет — журнал и проверка файла списка миров (для взрослого)
 			return out
 		out["port"] = int(ps)
 		s = s.substr(0, colon)
 	if s == "" or s.contains(":") or s.contains("/") or s.contains(" "):
-		out["error"] = "нужно имя хоста или IPv4 без «http://» и пробелов"
+		out["error"] = "нужно имя хоста или IPv4 без «http://» и пробелов"   # i18n: нет — журнал и проверка файла списка миров (для взрослого)
 		return out
 	for i in s.length():
 		var u: int = s.unicode_at(i)
 		if not ((u >= 0x30 and u <= 0x39) or (u >= 0x61 and u <= 0x7A) or u == 0x2D or u == 0x2E):
-			out["error"] = "в имени хоста — только латинские буквы, цифры, точка и дефис"
+			out["error"] = "в имени хоста — только латинские буквы, цифры, точка и дефис"   # i18n: нет — журнал и проверка файла списка миров (для взрослого)
 			return out
 	out["ok"] = true
 	out["host"] = s
@@ -559,14 +559,14 @@ static func split_addr(text: String) -> Dictionary:
 ## Что не так с рисунком открытки ("" — годится).
 static func art_error(rows: Array) -> String:
 	if rows.size() != ART_H:
-		return "нужно %d рядов" % ART_H
+		return "нужно %d рядов" % ART_H   # i18n: нет — журнал и проверка файла списка миров (для взрослого)
 	for y in rows.size():
 		var row: String = String(rows[y]).to_lower()
 		if row.length() != ART_W:
-			return "в ряду %d нужно %d знаков" % [y + 1, ART_W]
+			return "в ряду %d нужно %d знаков" % [y + 1, ART_W]   # i18n: нет — журнал и проверка файла списка миров (для взрослого)
 		for x in row.length():
 			if row[x] != "." and Atelier.HEX.find(row[x]) < 1:
-				return "знак «%s» в ряду %d: точка — небо, цвет — цифра 1…f" % [row[x], y + 1]
+				return "знак «%s» в ряду %d: точка — небо, цвет — цифра 1…f" % [row[x], y + 1]   # i18n: нет — журнал и проверка файла списка миров (для взрослого)
 	return ""
 
 
@@ -578,7 +578,7 @@ static func status_line(r: Dictionary) -> String:
 		return Tr.s("спит")
 	var why: String = String(r.get("why", ""))
 	if why != "":
-		return Tr.s("в сети, но ") + why
+		return Tr.s("в сети, но ") + Tr.s(why)
 	var n: int = int(r.get("n", -1))
 	if n < 0:
 		return Tr.s("в сети")

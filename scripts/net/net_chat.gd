@@ -179,12 +179,13 @@ static func free_text() -> bool:
 
 ## Почему чат сейчас не открыть ("" — открыть можно).
 static func closed_reason() -> String:
+	# Причины — ключи: их переводит показ (Game.notify, окно чата).
 	if instance == null or not instance._active or not Net.is_online():
-		return "Чат есть только в игре по сети"
+		return "Чат есть только в игре по сети"   # i18n: таблица
 	if server_mode() == ChatRules.Mode.OFF:
 		return ChatRules.NOTE_OFF
 	if instance.own_setting == ChatRules.Mode.OFF:
-		return "Чат выключен в настройках игры"
+		return "Чат выключен в настройках игры"   # i18n: таблица
 	return ""
 
 
@@ -194,9 +195,9 @@ static func text_closed_reason() -> String:
 	if why != "":
 		return why
 	if server_mode() < ChatRules.Mode.TEXT:
-		return "В этой игре говорят готовыми фразами"
+		return "В этой игре говорят готовыми фразами"   # i18n: таблица
 	if instance.own_setting < ChatRules.Mode.TEXT:
-		return "Свой текст выключен в настройках игры"
+		return "Свой текст выключен в настройках игры"   # i18n: таблица
 	return ""
 
 
@@ -695,7 +696,8 @@ static func resident_say(nick: String, body: String, at: Vector2, case: int, ind
 		if (solo_setting if solo_setting >= 0 else Profile.read_chat()) == ChatRules.Mode.OFF:
 			return false
 		if not muted.has(nick):
-			Game.notify("%s: %s" % [nick, body], C_CHAT)
+			# Готовая фраза чата (ключ) — на языке игрока; строки из файла мира — как есть.
+			Game.notify("%s: %s" % [nick, Tr.s(body)], C_CHAT)
 		return true
 	var chat: NetChat = instance
 	if chat == null or not is_instance_valid(chat) or not chat._active or not Net.is_host() \
@@ -716,7 +718,8 @@ func _show_resident_frame(to_slot: int, case: int, index: int, arg: int = 0) -> 
 		return
 	var body: String = ""
 	if case == KeeperPost.CASE_READY:
-		# Он ответил готовой фразой чата — той же, что есть у всех игроков.
+		# Он ответил готовой фразой чата — той же, что есть у всех игроков. Фраза — ключ:
+		# на язык игрока её переводит _show_resident.
 		if index < 0 or index >= ChatRules.PHRASES.size():
 			return
 		body = ChatRules.PHRASES[index]
@@ -746,6 +749,8 @@ func _show_resident(nick: String, body: String) -> void:
 	if muted.has(nick):
 		stats["muted"] = int(stats.get("muted", 0)) + 1
 		return
+	# Готовая фраза чата (ключ) — на языке игрока; свои строки соседа из файла мира — как есть.
+	body = tr(body)
 	history.append({"slot": -1, "nick": nick, "text": body, "own": false, "n": 0, "tag": ""})
 	while history.size() > HISTORY_MAX:
 		history.remove_at(0)
@@ -774,7 +779,8 @@ func _show(slot: int, text_kind: bool, phrase: int, text: String, n: int = 0) ->
 	if text_kind:
 		body = String(ChatFilter.clean(text)["text"])   # второй раз: хост мог быть чужим
 	elif phrase >= 0 and phrase < ChatRules.PHRASES.size():
-		body = ChatRules.PHRASES[phrase]
+		# Готовая фраза пришла номером: каждый видит её на своём языке.
+		body = tr(ChatRules.PHRASES[phrase])
 	else:
 		return
 	if body == "":
@@ -851,7 +857,7 @@ func _hint() -> void:
 			or closed_reason() != "":
 		return
 	_hinted = true
-	Game.notify("Чат с друзьями: кнопка «чат»" if UI.touch_on else "Чат с друзьями: клавиша T или Enter", C_CHAT)
+	Game.notify("Чат с друзьями: кнопка «чат»" if UI.touch_on else "Чат с друзьями: клавиша T или Enter", C_CHAT)   # i18n: таблица — переводит Game.notify
 
 
 # ------------------------------------------------------------------ ОБЛАЧКО НАД ГЕРОЕМ

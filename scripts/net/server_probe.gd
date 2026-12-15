@@ -28,7 +28,8 @@ const NetScript = preload("res://scripts/autoload/net.gd")
 ## Сколько ждать ответа сервера и ответа DNS, мс.
 const TIMEOUT_MS: int = 5000
 const DNS_TIMEOUT_MS: int = 6000
-const WHY_SILENT: String = "не отвечает"
+# Причины — ключи: их переводит показ (карточка мира, WorldList.status_line).
+const WHY_SILENT: String = "не отвечает"   # i18n: таблица
 
 enum St { IDLE, RESOLVE, CONNECT }
 
@@ -67,7 +68,7 @@ func start(p_host: String, p_port: int) -> void:
 	result = {}
 	_t0 = Time.get_ticks_msec()
 	if host == "" or port < 1 or port > 65535:
-		_finish(offline("неверный адрес"))
+		_finish(offline("неверный адрес"))   # i18n: таблица
 		return
 	set_process(true)
 	if LanDiscovery.is_ipv4(host):
@@ -75,7 +76,7 @@ func start(p_host: String, p_port: int) -> void:
 		return
 	_dns_id = IP.resolve_hostname_queue_item(host, IP.TYPE_IPV4)
 	if _dns_id == IP.RESOLVER_INVALID_ID:
-		_finish(offline("имя не найдено (DNS)"))
+		_finish(offline("имя не найдено (DNS)"))   # i18n: таблица
 		return
 	state = St.RESOLVE
 
@@ -99,13 +100,13 @@ func _process(_delta: float) -> void:
 			var status: int = IP.get_resolve_item_status(_dns_id)
 			if status == IP.RESOLVER_STATUS_WAITING:
 				if now - _t0 > DNS_TIMEOUT_MS:
-					_finish(offline("DNS не ответил"))
+					_finish(offline("DNS не ответил"))   # i18n: таблица
 				return
 			var ip: String = IP.get_resolve_item_address(_dns_id) if status == IP.RESOLVER_STATUS_DONE else ""
 			IP.erase_resolve_item(_dns_id)
 			_dns_id = -1
 			if ip == "" or not LanDiscovery.is_ipv4(ip):
-				_finish(offline("имя не найдено (DNS)"))
+				_finish(offline("имя не найдено (DNS)"))   # i18n: таблица
 				return
 			_t0 = now   # время ответа сервера считаем без DNS
 			_connect(ip)
@@ -122,7 +123,7 @@ func _connect(ip: String) -> void:
 	_peer = ENetMultiplayerPeer.new()
 	if _peer.create_client(ip, port) != OK:
 		_peer = null
-		_finish(offline("не удалось открыть соединение"))
+		_finish(offline("не удалось открыть соединение"))   # i18n: таблица
 		return
 	_api = SceneMultiplayer.new()
 	_api.auth_callback = _on_auth
@@ -141,7 +142,7 @@ func _on_authenticating(id: int) -> void:
 	if id != 1 or _api == null:
 		return
 	_api.send_auth(1, NetCodec.encode_hello({"proto": NetScript.PROBE_PROTO, "build": my_build, "uid": 0,
-			"nick": "проба", "look": 0, "skills": 0, "chest": ""}))
+			"nick": "проба", "look": 0, "skills": 0, "chest": ""}))   # i18n: нет — ник пробы, его никто не видит
 
 
 ## Ответ хоста. Зовётся из опроса сети — итог только запоминаем (_pending).
@@ -197,7 +198,7 @@ static func parse_reply(w: Dictionary, ms: int, my_proto: int, my_build: String)
 	out["online"] = true
 	out["ms"] = ms
 	if w.is_empty():
-		out["why"] = "ответил непонятно — нужна другая версия игры"
+		out["why"] = "ответил непонятно — нужна другая версия игры"   # i18n: таблица
 		return out
 	# Название пишет чужой человек, а видит ребёнок: грубое слово и телефон заменяются.
 	out["name"] = NetScript.shown_name(String(w.get("session_name", "")).substr(0, 64))
@@ -230,7 +231,7 @@ static func parse_reply(w: Dictionary, ms: int, my_proto: int, my_build: String)
 			out["links"] = WorldList.clean_links(info["links"])
 	else:
 		# Сервер старее пробы: «версии разные: протокол хоста N, у вас 0».
-		var re: RegEx = RegEx.create_from_string("протокол хоста ([0-9]+)")
+		var re: RegEx = RegEx.create_from_string("протокол хоста ([0-9]+)")   # i18n: нет — разбирает строку хоста
 		var m: RegExMatch = re.search(reason)
 		if m != null:
 			out["proto"] = int(m.get_string(1))
@@ -243,15 +244,15 @@ static func parse_reply(w: Dictionary, ms: int, my_proto: int, my_build: String)
 static func why_not(r: Dictionary, my_proto: int, my_build: String) -> String:
 	var proto: int = int(r.get("proto", -1))
 	if proto >= 0 and proto != my_proto:
-		return "мир обновился — обнови игру" if proto > my_proto else "мир ещё обновляется — загляни через пять минут"
+		return "мир обновился — обнови игру" if proto > my_proto else "мир ещё обновляется — загляни через пять минут"   # i18n: таблица
 	var build: String = String(r.get("build", ""))
 	if build != "" and build != my_build:
 		var c: int = version_cmp(build, my_build)
 		if c > 0:
-			return "у мира версия %s, у тебя %s — обнови игру" % [build, my_build]
+			return Tr.s("у мира версия %s, у тебя %s — обнови игру") % [build, my_build]
 		if c < 0:
-			return "у мира версия %s, у тебя %s — мир ещё обновляется, загляни через пять минут" % [build, my_build]
-		return "версии разные: у мира %s, у тебя %s" % [build, my_build]
+			return Tr.s("у мира версия %s, у тебя %s — мир ещё обновляется, загляни через пять минут") % [build, my_build]
+		return Tr.s("версии разные: у мира %s, у тебя %s") % [build, my_build]
 	if int(r.get("max", -1)) > 0 and int(r.get("n", 0)) >= int(r.get("max", 0)):
 		return NetScript.R_FULL
 	return ""
