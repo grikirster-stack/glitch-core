@@ -388,15 +388,15 @@ func _respawn(h: Player, text: String) -> void:
 ## Вайп — правило одиночной (main._respawn): все на базе, часы к рассвету.
 func _respawn_text() -> String:
 	if Game.core_placed():
-		return "Котик проснулся у ядра. Мешок с вещами ждёт там, где он прилёг."
-	return "Котик проснулся в лагере. Мешок с вещами ждёт там, где он прилёг."
+		return "Котик проснулся у ядра. Мешок с вещами ждёт там, где он прилёг."   # i18n: таблица — строку целиком переводит получатель
+	return "Котик проснулся в лагере. Мешок с вещами ждёт там, где он прилёг."   # i18n: таблица
 
 
 func _wipe_respawn() -> void:
 	wipe_left = -1.0
 	for h in Game.players:
 		if is_instance_valid(h) and h.dead:
-			_respawn(h, "Котики проснулись в лагере. Мешки с вещами ждут там, где они прилегли.")
+			_respawn(h, "Котики проснулись в лагере. Мешки с вещами ждут там, где они прилегли.")   # i18n: таблица
 	if not Game.in_mission():   # ADR-004: в главе ночь не перематывается — её надо пережить
 		Game.time_of_day = Balance.NIGHT_END - 0.0005
 		Game.advance_clock(0.001)
@@ -531,7 +531,7 @@ static func team_notify(text: String, color: Color) -> void:
 ## Хост: автосохранение на каждом рассвете (D13). В --hardcore сохранений нет.
 func _on_dawn(_day: int) -> void:
 	NetLapse.sweep()   # чей срок вышел — хозяйство общее (выделенный сервер, этап С2)
-	save_now("рассвет")
+	save_now("рассвет")   # i18n: нет — повод записи для журнала
 
 
 ## Хост: записать мир в слот автосохранения сейчас. why — повод для журнала: рассвет,
@@ -572,7 +572,7 @@ func _rows() -> Array:
 
 
 static func _line(nick: String, deaths: int) -> String:
-	return "%s: передышек %d" % [nick, deaths]
+	return Tr.s("%s: передышек %d") % [nick, deaths]
 
 
 ## Строки личной статистики для экрана итогов (main._stats).

@@ -93,6 +93,7 @@
 | кнопки телефона | jump, run, action, hold, dig, build, throw, fly, pick up, pulse, backpack, journal, menu, chat, roll call, rocket, time, editor | подписи кнопок — со строчной, как по-русски; в тексте кнопку зовут ровно так же и в кавычках: «жми «прыжок»» — «tap “jump”», режим «строить» — “build” mode |
 | взять вещь в лапу | hold an item | «в лапе» — «holding», «пустой лапой» — «empty paw» |
 | импульс | pulse | клавиша Q: «оглушить тени» — «stun shadows» |
+| сеть: проброс порта, список игр | port, router, “By IP” | «Открываем порт %d на роутере…» — «Opening port %d on the router…»; причина в списке игр — хвост строки маленькими буквами: «different protocol: the host has 121, you have 120», «the game has a password — a newer version is needed»; «Свой: …» — «Friend: …»; передышки в итогах — rests |
 | перекличка | roll call | клавиша G в сетевой игре: «где друзья» |
 | HUD: сутки, ночь, полосы, карта | Day 1 — DAY; MORNING, DUSK, EVENING, NIGHT; NIGHT IN 40 s; PULSE [Q]; TIREDNESS, SLEEP Zz; MAP; TEAM, ROLL CALL; NEW COLOR | «Смена» в верхней строке — «Day» (см. «смена»); время суток и подписи полос — заглавными, как по-русски |
 | плашка HUD | [E] — open the chest, [X] — pick up: Lever, Right click — place, Tap a square — place | клавиша — в квадратных скобках первой, действие после тире со строчной; «ПКМ» — Right click, «ЛКМ» — click, «тап» — tap. Кнопка-плашка телефона «Забрать» — **Pick up**: каждая её строка начинается с этих слов («Pick up chest · [E] — open»), по ним телефон узнаёт кнопку |

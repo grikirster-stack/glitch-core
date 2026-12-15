@@ -83,7 +83,7 @@ const REJECT_LINGER_MS: int = 500
 ## Выделенный сервер (--server): у хоста нет своего героя — запись в списке игроков
 ## с этим видом клиенты не рисуют и не считают (мир живёт, играют только клиенты).
 const SERVER_LOOK: int = 0xFFFF
-const SERVER_NICK: String = "Сервер"
+const SERVER_NICK: String = "Сервер"   # i18n: нет — ник выделенного сервера: данные списка игроков, по нему его узнают
 const NICK_MIN: int = 2
 const NICK_MAX: int = 16
 const DEFAULT_NICK: String = "Игрок"   # i18n: таблица — новому игроку ник даёт Profile.default_nick
@@ -248,7 +248,7 @@ func host(port: int, bind_ip: String, p_seed: int, session_name: String,
 	p.set_bind_ip(bind_ip)
 	var err: int = p.create_server(port, max_players - 1 + SPARE_CONNECTIONS)
 	if err != OK:
-		last_error = "порт %d занят или недоступен (%s)" % [port, error_string(err)]
+		last_error = tr("порт %d занят или недоступен (%s)") % [port, error_string(err)]
 		return err
 	_peer = p
 	_wire()
@@ -283,18 +283,18 @@ func host(port: int, bind_ip: String, p_seed: int, session_name: String,
 ## Игра через интернет: попросить роутер открыть порт и узнать внешний адрес.
 func _open_public(port: int) -> void:
 	public_address = ""
-	public_note = "Открываем порт %d на роутере…" % port
+	public_note = tr("Открываем порт %d на роутере…") % port
 	_opener = PortOpener.new()
 	_opener.name = "PortOpener"
 	add_child(_opener)
 	_opener.finished.connect(func(ok: bool, ip: String, note: String) -> void:
 		public_address = ("%s:%d" % [ip, port]) if ok and ip != "" and not PortOpener.is_private_or_cgnat(ip) else ""
 		if note != "":
-			public_note = "Через интернет: " + note
+			public_note = tr("Через интернет: ") + note   # note — уже на языке игрока (PortOpener._done)
 		elif public_address != "":
-			public_note = "Друзья из интернета: «По IP» → %s" % public_address
+			public_note = tr("Друзья из интернета: «По IP» → %s") % public_address
 		else:
-			public_note = "Через интернет: внешний адрес не узнали — см. docs/server.md"
+			public_note = tr("Через интернет: внешний адрес не узнали — см. docs/server.md")
 		print("СЕТЬ: " + public_note)
 		public_address_changed.emit())
 	public_address_changed.emit()
@@ -310,7 +310,7 @@ func join(ip: String, port: int) -> int:
 	var p: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
 	var err: int = p.create_client(ip, port)
 	if err != OK:
-		last_error = "не удалось подключиться к %s:%d (%s)" % [ip, port, error_string(err)]
+		last_error = tr("не удалось подключиться к %s:%d (%s)") % [ip, port, error_string(err)]
 		return err
 	_peer = p
 	_wire()

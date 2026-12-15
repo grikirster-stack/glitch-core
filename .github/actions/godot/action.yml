@@ -7,16 +7,29 @@ inputs:
 runs:
   using: composite
   steps:
+    # Архив Godot — в кэше Actions по версии: двенадцать заданий каждого PR не качают его с
+    # GitHub заново, а единичный отказ GitHub (403 при скачивании релиза) не красит проверку —
+    # curl повторяет попытку.
+    - name: Кэш Godot ${{ inputs.version }}
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/godot-dl
+        key: godot-${{ inputs.version }}-linux-x86_64
+
     - name: Скачать Godot ${{ inputs.version }}
       shell: bash
       run: |
         set -euo pipefail
-        url="https://github.com/godotengine/godot/releases/download/${{ inputs.version }}/Godot_v${{ inputs.version }}_linux.x86_64.zip"
-        curl -fsSL "$url" -o godot.zip
-        unzip -q godot.zip
+        mkdir -p ~/.cache/godot-dl
+        zip="$HOME/.cache/godot-dl/Godot_v${{ inputs.version }}_linux.x86_64.zip"
+        if [ ! -s "$zip" ]; then
+          url="https://github.com/godotengine/godot/releases/download/${{ inputs.version }}/Godot_v${{ inputs.version }}_linux.x86_64.zip"
+          curl -fsSL --retry 5 --retry-delay 15 --retry-all-errors "$url" -o "$zip.part"
+          mv "$zip.part" "$zip"
+        fi
+        unzip -q -o "$zip"
         mv "Godot_v${{ inputs.version }}_linux.x86_64" /usr/local/bin/godot
         chmod +x /usr/local/bin/godot
-        rm godot.zip
         godot --version
 
     # ВАЖНО: без импорта class_name-классы (Player, IDs, Phantom, ...) не регистрируются
