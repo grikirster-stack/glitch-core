@@ -5,6 +5,11 @@ extends Node2D
 signal died
 
 const SIZE: Vector2 = Vector2(12.0, 22.0)
+## Коробка тела героя сейчас: у котика — SIZE, у мышки (мышиное зелье, ADR-029, этап К2) —
+## MOUSE_SIZE: в щель в одну клетку мышка проходит, котик — нет. Середина коробки —
+## global_position; когда коробка меняется, ступни остаются на месте (_shape).
+var body: Vector2 = SIZE
+const MOUSE_SIZE: Vector2 = Vector2(12.0, 10.0)
 const SPEED: float = 168.0
 const SPRINT_SPEED: float = 248.0
 const ACCEL: float = 1500.0
@@ -365,7 +370,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 	# На скате крыши скорость — вдоль ската: на крутой крыше котик идёт медленнее (ADR-026).
 	if on_slope and on_ground:
 		target_speed /= sqrt(1.0 + _slope_k * _slope_k)
-	if is_mouse():   # мышиное зелье (ADR-029): мышка бежит быстрее котика
+	if unseen():   # мышиное зелье (ADR-029): пока оно действует, мышка бежит быстрее котика
 		target_speed *= Balance.POTION_SPEED_K
 	var swimming: bool = in_water()
 	if swimming:
@@ -450,7 +455,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 		var down_l: bool = _key(KEY_S) or _key(KEY_DOWN)
 		vel.y = -CLIMB_SPEED if up_l else (CLIMB_SPEED if down_l else 0.0)
 		# Выше верха лианы не залезть: держимся за её верхушку.
-		var at_top: bool = up_l and not World.liana_at(global_position + Vector2(0.0, -SIZE.y * 0.2))
+		var at_top: bool = up_l and not World.liana_at(global_position + Vector2(0.0, -body.y * 0.2))
 		if at_top:
 			vel.y = 0.0
 		vel.x *= 0.7
@@ -502,12 +507,12 @@ func _integrate(dt: float, sprint: bool) -> void:
 	_roof_greet_cd = maxf(0.0, _roof_greet_cd - dt)
 	if on_ledge and on_ground and down_fresh and not jumped and _stun <= 0.0:
 		_ledge_drop_t = LEDGE_DROP_TIME
-		_ledge_drop_at = global_position + Vector2(0.0, SIZE.y * 0.5 + 1.0)
+		_ledge_drop_at = global_position + Vector2(0.0, body.y * 0.5 + 1.0)
 		on_ground = false
 		ledge_drops += 1
 	var ledge_from: float = -INF if (_key(KEY_W) or _key(KEY_UP)) and _stun <= 0.0 else _ledge_from
 	var ledge_skip: Vector2 = _ledge_drop_at if _ledge_drop_t > 0.0 else World.LEDGE_NO_SKIP
-	var res: Dictionary = World.move_hero(global_position, vel * dt, SIZE, on_ground and not jumped, ledge_from, ledge_skip,
+	var res: Dictionary = World.move_hero(global_position, vel * dt, body, on_ground and not jumped, ledge_from, ledge_skip,
 			on_slope and on_ground and not jumped)
 	global_position = res["position"]
 	var impact: float = vel.y
@@ -519,7 +524,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 		if impact <= -Balance.RUBBER_CEIL_MIN and not res["on_ground"] and _rubber_ceiling():
 			vel.y = -impact * Balance.RUBBER_CEIL_K
 			last_ceil_bounce = vel.y
-			_rubber_fx(global_position + Vector2(0.0, -SIZE.y * 0.5), 0.3, Vector2.DOWN)
+			_rubber_fx(global_position + Vector2(0.0, -body.y * 0.5), 0.3, Vector2.DOWN)
 	if res["hit_x"]:
 		# Резиновая стена отбрасывает; любая другая — останавливает.
 		var wall: int = 1 if vel.x > 0.0 else -1
@@ -590,7 +595,7 @@ const LEDGE_NOTE_TOUCH: String = "Котик на уступе! Выше — д�
 ## какой высоты он отсюда прыгнет или сойдёт.
 func _ledge_stand(res: Dictionary) -> void:
 	if on_ground:
-		_ledge_from = minf(global_position.y + SIZE.y * 0.5, float(res.get("ledge_top", INF)))
+		_ledge_from = minf(global_position.y + body.y * 0.5, float(res.get("ledge_top", INF)))
 	var was_ledge: bool = on_ledge
 	on_ledge = on_ground and bool(res.get("ledge", false))
 	on_slope = on_ledge and bool(res.get("slope", false))
@@ -618,7 +623,7 @@ func _ledge_landed() -> void:
 	_roof_greet()
 	# Задание дня «заберись на трубу своего дома» (ADR-023, § 7).
 	if ledge_house != null and ledge_house.owner_index() == -1 and not on_slope \
-			and absf(global_position.y + SIZE.y * 0.5 - ledge_house.chimney_top()) < 1.0:
+			and absf(global_position.y + body.y * 0.5 - ledge_house.chimney_top()) < 1.0:
 		DailyTask.note("roof")
 	if _ledge_told:
 		return
@@ -646,7 +651,7 @@ func _roof_greet() -> void:
 	if Village.overrides.has(who):
 		return
 	# Подоконник первого этажа — ещё не крыша; навес крыльца, пристройка и всё, что выше, — уже.
-	if global_position.y + SIZE.y * 0.5 > h.floor_left.y - ROOF_GREET_LEVEL:
+	if global_position.y + body.y * 0.5 > h.floor_left.y - ROOF_GREET_LEVEL:
 		return
 	var cat: VillageCat = World.village_npcs[who] as VillageCat
 	if cat == null or not is_instance_valid(cat) or h.inside or cat.say_t > 0.0 \
@@ -674,8 +679,8 @@ func _spire_secret() -> void:
 	if hall == null or not is_instance_valid(hall):
 		return
 	var top: Vector3 = hall.tower_ledge()
-	var feet: float = global_position.y + SIZE.y * 0.5
-	if top.x == INF or feet > top.x + 1.0 or global_position.x < top.y - SIZE.x or global_position.x > top.z + SIZE.x:
+	var feet: float = global_position.y + body.y * 0.5
+	if top.x == INF or feet > top.x + 1.0 or global_position.x < top.y - body.x or global_position.x > top.z + body.x:
 		return
 	if Game.creative:
 		return   # мастерская профиль не трогает: секретик дождётся обычной игры
@@ -694,8 +699,8 @@ func _spire_secret() -> void:
 func under_ledge() -> bool:
 	if not on_ground:
 		return false
-	var feet: float = global_position.y + SIZE.y * 0.5
-	return World.ledge_above(feet, global_position.x - SIZE.x * 0.5, global_position.x + SIZE.x * 0.5, LEDGE_REACH)
+	var feet: float = global_position.y + body.y * 0.5
+	return World.ledge_above(feet, global_position.x - body.x * 0.5, global_position.x + body.x * 0.5, LEDGE_REACH)
 
 
 ## На сколько px вверх котик допрыгивает до уступа: чуть меньше высоты прыжка (51,7 px).
@@ -793,7 +798,7 @@ func _album_note() -> void:
 	_notify(news, FEATHER_COLOR, IDs.I.FEATHER)
 	if BirdAlbum.full():
 		_notify(tr(ALBUM_FULL), GIFT_COLOR, IDs.I.FEATHER)
-		_fx(NetCodec.Fx.FIREWORK, global_position + Vector2(0.0, -SIZE.y), randi() & 0xFF)
+		_fx(NetCodec.Fx.FIREWORK, global_position + Vector2(0.0, -body.y), randi() & 0xFF)
 
 
 ## Снова котик. В воздухе — опускается на пёрышке и не ушибается. said — сказать об этом
@@ -815,7 +820,7 @@ func bird_end(said: bool = false) -> void:
 
 ## Под лапами земля — не дальше px пикселей (птичка висит и «на земле» не числится).
 func _ground_under(px: float = 3.0) -> bool:
-	return World.rect_solid_hero(Rect2(global_position - SIZE * 0.5 + Vector2(0.0, px), SIZE))
+	return World.rect_solid_hero(Rect2(global_position - body * 0.5 + Vector2(0.0, px), body))
 
 
 ## Кадр пера. Срок ведёт тот, кто считает героя; владелец и марионетка только убавляют
@@ -870,23 +875,41 @@ func bird_look() -> Dictionary:
 	return style
 
 # --- Мышиное зелье (ADR-029): выпил — и полминуты мышка.
-## Сколько секунд герой ещё мышка; 0 — котик. Срок считает тот, кто считает героя: одиночная
-## игра и хост (своего героя и прокси). Владельцу и марионеткам хост шлёт только «мышка или
-## нет» (байт формы в OWN и в строке STATE), остаток они ведут сами: по нему рисунок мигает.
+## Сколько секунд герой ещё мышка по зелью; 0 — срок вышел. Срок считает тот, кто считает
+## героя: одиночная игра и хост (своего героя и прокси). Владельцу и марионеткам хост шлёт
+## форму героя (байт формы в OWN и в строке STATE), остаток они ведут сами: по нему рисунок
+## мигает.
 var mouse_t: float = 0.0
+## Срок вышел, а котику тут тесно (ADR-029, этап К2): герой остаётся маленьким, пока не
+## выберется на простор. Тени его уже видят, лапки по-прежнему не работают. Расти решает тот,
+## кто сам ведёт героя (свой герой, владелец): хосту владелец говорит об этом битом ввода.
+var mouse_tight: bool = false
 ## Сколько раз герой становился мышкой (сценарии).
 var mouse_turns: int = 0
-## «Мышка или нет» из прошлого пакета сети (владелец, марионетка): ловим смену.
-var _net_mouse: bool = false
+## Форма из прошлого пакета сети (владелец, марионетка): ловим смену.
+var _net_form: int = 0
 const POTION_COLOR: Color = Color(0.86, 0.72, 1.0)
 const POTION_GO: String = "Ты мышка! Беги: тени тебя не замечают. Лапки малы — ни копать, ни строить."   # i18n: таблица
 const POTION_OVER: String = "Зелье кончилось — ты снова котик."   # i18n: таблица
-## Форма героя в пакетах сети (байт формы в OWN и в строке STATE): 0 — котик.
+const POTION_TIGHT: String = "Зелье кончилось, но котику тут тесно. Выберись на простор — и снова станешь котиком."   # i18n: таблица
+## Форма героя в пакетах сети (байт формы в OWN и в строке STATE): 0 — котик, FORM_MOUSE —
+## мышка по зелью, FORM_TIGHT — мышка без срока: ждёт простора.
 const FORM_MOUSE: int = 1
+const FORM_TIGHT: int = 2
 
 
+## Герой сейчас мышка: по зелью или потому, что котику тесно.
 func is_mouse() -> bool:
-	return mouse_t > 0.0
+	return mouse_t > 0.0 or mouse_tight
+
+
+## Коробка тела героя h в мире: у мышки она меньше котиковой. Для тех, кто проверяет, задел ли
+## он героя: звёздочка, мячик, нажимная плитка, клетка заводного котика.
+static func box_of(h: Node2D) -> Rect2:
+	var size: Vector2 = SIZE
+	if h is Player:
+		size = (h as Player).body
+	return Rect2(h.global_position - size * 0.5, size)
 
 
 ## Котик превращён (птичка, мышка): лапы не работают — ни копать, ни строить, ни открывать.
@@ -894,9 +917,22 @@ func is_shaped() -> bool:
 	return is_bird() or is_mouse()
 
 
-## Тени, ниндзя и дикий червь героя не замечают: он мышка. Ночные птицы — видят.
+## Тени, ниндзя и дикий червь героя не замечают: он мышка и зелье ещё действует. Ночные
+## птицы — видят.
 func unseen() -> bool:
-	return is_mouse()
+	return mouse_t > 0.0
+
+
+## Форма героя для пакетов сети.
+func net_form() -> int:
+	if mouse_t > 0.0:
+		return FORM_MOUSE
+	return FORM_TIGHT if mouse_tight else 0
+
+
+## Тело героя сейчас малое (мышиное): владелец говорит это хосту битом ввода.
+func is_small() -> bool:
+	return body != SIZE
 
 
 ## Что в лапе взмахивают или пьют (место предмета "wave:вид"): "bird" — перо ночной птицы,
@@ -933,13 +969,32 @@ func _drink_potion() -> void:
 	_notify(tr(POTION_GO), POTION_COLOR, IDs.I.MOUSE_POTION)
 
 
-## Стать мышкой на seconds секунд: крылья сложены, лыжи и санки не едут.
+## Сменить коробку тела. Кто сам ведёт героя (свой герой, владелец), оставляет ступни на
+## месте; прокси и марионетке место приходит по сети — им только размер.
+func _shape(size: Vector2) -> void:
+	if body == size:
+		return
+	if net_role == NetRole.LOCAL or net_role == NetRole.OWNER:
+		global_position.y += (body.y - size.y) * 0.5
+	body = size
+	queue_redraw()
+
+
+## Встанет ли здесь котик: его коробка от тех же ступней не упирается ни во что твёрдое.
+func cat_fits() -> bool:
+	var feet: float = global_position.y + body.y * 0.5
+	return not World.rect_solid_hero(Rect2(global_position.x - SIZE.x * 0.5, feet - SIZE.y, SIZE.x, SIZE.y))
+
+
+## Стать мышкой на seconds секунд: тело малое, крылья сложены, лыжи и санки не едут.
 func mouse_begin(seconds: float = Balance.POTION_TIME) -> void:
 	if seconds <= 0.0 or is_bird():
 		return
 	if not is_mouse():
 		mouse_turns += 1
 	mouse_t = seconds
+	mouse_tight = false
+	_shape(MOUSE_SIZE)
 	if gliding:
 		_close_wings()
 	skiing = false
@@ -947,47 +1002,119 @@ func mouse_begin(seconds: float = Balance.POTION_TIME) -> void:
 	queue_redraw()
 
 
-## Снова котик. said — сказать об этом герою: говорит тот, кто считает срок.
-func mouse_end(said: bool = false) -> void:
+## Срок зелья вышел (или мышка кончилась раньше срока): тени героя снова видят. Котиком он
+## станет, как только ему хватит места, — сразу, если стоит на просторе.
+func mouse_over() -> void:
 	if not is_mouse():
 		return
 	mouse_t = 0.0
-	if said and not dead:
-		_sfx_here("place", -12.0, 0.8)
-		_notify(tr(POTION_OVER), POTION_COLOR, IDs.I.MOUSE_POTION)
+	mouse_tight = true
+	_grow(true)
 	queue_redraw()
 
 
+## Сразу котик, хватает места или нет: погиб, ушёл в редактор карты, сценарий ставит героя заново.
+func mouse_reset() -> void:
+	mouse_t = 0.0
+	mouse_tight = false
+	_shape(SIZE)
+	queue_redraw()
+
+
+## Мышка без срока пробует вырасти. Решает тот, кто сам ведёт героя: прокси хоста ждёт слова
+## владельца (net_small), марионетка — формы из сети. first — срок вышел только что: тесно —
+## сказать герою, что делать.
+func _grow(first: bool) -> void:
+	if not mouse_tight or net_role == NetRole.PROXY or net_role == NetRole.PUPPET:
+		return
+	if dead or cat_fits():
+		mouse_tight = false
+		_shape(SIZE)
+		if not dead:
+			_sfx_here("place", -12.0, 0.8)
+			_notify(tr(POTION_OVER), POTION_COLOR, IDs.I.MOUSE_POTION)
+	elif first:
+		_notify(tr(POTION_TIGHT), POTION_COLOR, IDs.I.MOUSE_POTION)
+
+
+## Хост: владелец прокси сказал битом ввода, малое ли у него тело. Мышка без срока, которая у
+## владельца уже выросла, — котик и здесь.
+func net_small(small: bool) -> void:
+	if mouse_tight and not small and net_role == NetRole.PROXY:
+		mouse_tight = false
+		_shape(SIZE)
+
+
 ## Кадр зелья. Срок ведёт тот, кто считает героя; владелец и марионетка только убавляют
-## остаток для рисунка — конец им придёт байтом формы из сети (_net_apply_mouse).
+## остаток для рисунка — конец срока им придёт байтом формы из сети (_net_apply_form).
 func _mouse_tick(dt: float) -> void:
 	if not is_mouse():
 		return
 	if net_role == NetRole.OWNER or net_role == NetRole.PUPPET:
-		mouse_t = maxf(0.05, mouse_t - dt)
+		if mouse_t > 0.0:
+			mouse_t = maxf(0.05, mouse_t - dt)
+		else:
+			_grow(false)
+		return
+	if mouse_t <= 0.0:
+		_grow(false)
 		return
 	mouse_t -= dt
 	# Уснул, погиб, сел в гондолу, вошёл в дом — мышка кончилась раньше срока.
 	if mouse_t <= 0.0 or dead or sleeping or riding >= 0 or net_ride or house != null or net_inside:
 		mouse_t = maxf(mouse_t, 0.01)
-		mouse_end(true)
+		mouse_over()
 
 
-## Владелец и марионетка: «мышка или нет» из пакета хоста. Как у птички, сверяем и с тем, что
-## есть: герой, загруженный мышкой, которого хост мышкой не считает, иначе остался бы ею.
-func _net_apply_mouse(on: bool) -> void:
-	if on == _net_mouse and on == is_mouse():
+## Владелец и марионетка: форма героя из пакета хоста. Марионетка повторяет её как есть.
+## Владелец входит в «мышку без срока» по слову хоста, а растёт сам: пока хост не узнал об
+## этом из его ввода, форма в пакетах ещё прежняя — её не слушаем.
+func _net_apply_form(form: int) -> void:
+	var was: int = _net_form
+	_net_form = form
+	if net_role == NetRole.PUPPET:
+		if form == FORM_MOUSE:
+			if mouse_t <= 0.0:
+				mouse_begin()
+		elif form == FORM_TIGHT:
+			mouse_t = 0.0
+			mouse_tight = true
+			_shape(MOUSE_SIZE)
+		elif is_mouse():
+			mouse_reset()
 		return
-	_net_mouse = on
-	if on and not is_mouse():
-		mouse_begin()
-	elif not on and is_mouse():
-		mouse_end()
+	match form:
+		FORM_MOUSE:
+			if mouse_t <= 0.0:
+				_small_as_placed()
+				mouse_begin()
+		FORM_TIGHT:
+			if was != FORM_TIGHT:
+				if mouse_t <= 0.0 and not mouse_tight:
+					mouse_turns += 1   # вошёл в игру уже мышкой без срока
+				mouse_t = 0.0
+				mouse_tight = true
+				_small_as_placed()
+				_shape(MOUSE_SIZE)
+				_grow(true)
+		_:
+			# Котик по слову хоста: сам владелец к этому времени уже вырос; иначе — хост вернул
+			# героя котиком (погиб, редактор карты).
+			if is_mouse() and (was == 0 or mouse_t > 0.0):
+				mouse_reset()
 
 
-## Рисунок мигает между мышкой и котиком: последние Balance.POTION_WARN секунд.
+## Владелец входит в игру уже мышкой: хост поставил героя на место по малой коробке, а здесь
+## он ещё котик — и котик на этом месте стоит в полу. Тогда коробку меняем, не двигая
+## ступни: середина тела уже мышиная.
+func _small_as_placed() -> void:
+	if body == SIZE and World.rect_solid_hero(Rect2(global_position - SIZE * 0.5, SIZE)):
+		body = MOUSE_SIZE
+
+
+## Рисунок мигает между мышкой и котиком: последние Balance.POTION_WARN секунд срока.
 func mouse_blinks() -> bool:
-	return is_mouse() and mouse_t <= Balance.POTION_WARN and fmod(mouse_t, 0.3) < 0.15
+	return mouse_t > 0.0 and mouse_t <= Balance.POTION_WARN and fmod(mouse_t, 0.3) < 0.15
 
 
 # --- Редактор карты (docs/adr/0011-workshop.md, этап М5).
@@ -1007,7 +1134,7 @@ func set_editing(on: bool, at: Vector2 = Vector2.INF) -> void:
 		return
 	if on:
 		bird_end()
-		mouse_end()
+		mouse_reset()
 		set_flying(false)
 		if gliding:
 			_close_wings()
@@ -1177,7 +1304,7 @@ func _fly(dt: float, move_dir: float, sprint: bool) -> void:
 	vel = vel.move_toward(dir.limit_length(1.0) * speed, accel * dt)
 	if absf(move_dir) > 0.01:
 		facing = 1 if move_dir > 0.0 else -1
-	var res: Dictionary = World.move_hero(global_position, vel * dt, SIZE, false)
+	var res: Dictionary = World.move_hero(global_position, vel * dt, body, false)
 	global_position = res["position"]
 	var landed: bool = bool(res["hit_y"]) and vel.y > 0.0
 	if res["hit_x"]:
@@ -1258,8 +1385,8 @@ const RUBBER_PROXY_REACH: float = 44.0
 
 ## Стоит ли герой на прыгучем блоке (под серединой или под краем ступни).
 func on_cap() -> bool:
-	var y: float = SIZE.y * 0.5 + 2.0
-	for dx in [0.0, -SIZE.x * 0.35, SIZE.x * 0.35]:
+	var y: float = body.y * 0.5 + 2.0
+	for dx in [0.0, -body.x * 0.35, body.x * 0.35]:
 		if DB.tile_bouncy(World.get_tile_v(World.world_to_cell(global_position + Vector2(dx, y)))):
 			return true
 	return false
@@ -1271,8 +1398,8 @@ func on_cap() -> bool:
 func rubber_under(reach: float = 2.0) -> int:
 	var best: int = 0
 	var steps: int = int(ceil(maxf(0.0, reach - 2.0) / float(World.TILE)))
-	for dx in [0.0, -SIZE.x * 0.35, SIZE.x * 0.35]:
-		var c: Vector2i = World.world_to_cell(global_position + Vector2(dx, SIZE.y * 0.5 + 2.0))
+	for dx in [0.0, -body.x * 0.35, body.x * 0.35]:
+		var c: Vector2i = World.world_to_cell(global_position + Vector2(dx, body.y * 0.5 + 2.0))
 		for k in steps:
 			if World.is_solid_cell(c):
 				break
@@ -1289,12 +1416,12 @@ func rubber_under(reach: float = 2.0) -> int:
 ## клиента, который уже отскочил.
 func _rubber_stand_y(reach: float) -> float:
 	var steps: int = int(ceil(maxf(0.0, reach - 2.0) / float(World.TILE)))
-	for dx in [0.0, -SIZE.x * 0.35, SIZE.x * 0.35]:
-		var c: Vector2i = World.world_to_cell(global_position + Vector2(dx, SIZE.y * 0.5 + 2.0))
+	for dx in [0.0, -body.x * 0.35, body.x * 0.35]:
+		var c: Vector2i = World.world_to_cell(global_position + Vector2(dx, body.y * 0.5 + 2.0))
 		for k in steps + 1:
 			if World.is_solid_cell(c):
 				if DB.tile_rubber(World.get_tile_v(c)):
-					return float(c.y * World.TILE) - SIZE.y * 0.5
+					return float(c.y * World.TILE) - body.y * 0.5
 				break
 			c.y += 1
 	return INF
@@ -1345,7 +1472,7 @@ func _cap_bounce(impact: float, jump_held: bool) -> void:
 	_fall_from = INF
 	crouch = CROUCH_TIME
 	if layers > 0:
-		_rubber_fx(global_position + Vector2(0.0, SIZE.y * 0.5), up / float(Balance.RUBBER_BOUNCE_MAX[Balance.RUBBER_LAYERS - 1]),
+		_rubber_fx(global_position + Vector2(0.0, body.y * 0.5), up / float(Balance.RUBBER_BOUNCE_MAX[Balance.RUBBER_LAYERS - 1]),
 				Vector2.UP)
 		_rubber_tip()
 	else:
@@ -1355,14 +1482,14 @@ func _cap_bounce(impact: float, jump_held: bool) -> void:
 ## Резиновая стена сбоку dir (−1 / 1) вплотную к телу — на высоте головы. Блок по пояс не
 ## стена: в него упираются и запрыгивают на него, как на любой другой, а не отлетают.
 func _rubber_wall(dir: int) -> bool:
-	var at: Vector2 = global_position + Vector2(float(dir) * (SIZE.x * 0.5 + 2.0), -SIZE.y * 0.4)
+	var at: Vector2 = global_position + Vector2(float(dir) * (body.x * 0.5 + 2.0), -body.y * 0.4)
 	return DB.tile_rubber(World.get_tile_v(World.world_to_cell(at)))
 
 
 ## Резиновый потолок вплотную над головой.
 func _rubber_ceiling() -> bool:
-	var y: float = global_position.y - SIZE.y * 0.5 - 2.0
-	for dx in [0.0, -SIZE.x * 0.35, SIZE.x * 0.35]:
+	var y: float = global_position.y - body.y * 0.5 - 2.0
+	for dx in [0.0, -body.x * 0.35, body.x * 0.35]:
 		if DB.tile_rubber(World.get_tile_v(World.world_to_cell(Vector2(global_position.x + dx, y)))):
 			return true
 	return false
@@ -1388,7 +1515,7 @@ func _wall_bounce(dir: int, jump_held: bool) -> void:
 	_wall_fly = Balance.RUBBER_WALL_FLY
 	_wall_dir = dir
 	_wall_cd = Balance.RUBBER_WALL_GAP
-	_rubber_fx(global_position + Vector2(float(dir) * SIZE.x * 0.5, 0.0), 0.45, Vector2(-float(dir), -0.3))
+	_rubber_fx(global_position + Vector2(float(dir) * body.x * 0.5, 0.0), 0.45, Vector2(-float(dir), -0.3))
 
 
 ## Отскок от резины: «бойнг» (чем сильнее, тем ниже тон) и брызги из точки удара at в
@@ -1445,8 +1572,8 @@ func ski_gear() -> int:
 
 ## Под ногами снег (санки едут): середина или край ступни на снежной клетке.
 func on_snow() -> bool:
-	var y: float = SIZE.y * 0.5 + 2.0
-	for dx in [0.0, -SIZE.x * 0.45, SIZE.x * 0.45]:
+	var y: float = body.y * 0.5 + 2.0
+	for dx in [0.0, -body.x * 0.45, body.x * 0.45]:
 		for dy in [0.0, 6.0]:
 			var t: int = World.get_tile_v(World.world_to_cell(global_position + Vector2(dx, y + dy)))
 			if DB.tile_snowy(t):
@@ -1478,7 +1605,7 @@ func ski_pose() -> bool:
 
 ## Середина ступней в мировых px.
 func foot_point() -> Vector2:
-	return global_position + Vector2(0.0, SIZE.y * 0.5)
+	return global_position + Vector2(0.0, body.y * 0.5)
 
 
 ## Шаг катания по снегу: горка разгоняет вниз, стрелки — толчок палками до push_max,
@@ -1638,7 +1765,7 @@ func _stair_down_ahead(dir: int) -> bool:
 
 ## Стоит ли герой на льду (клетка под ногами).
 func on_ice() -> bool:
-	return DB.tile_slippery(World.get_tile_v(World.world_to_cell(global_position + Vector2(0.0, SIZE.y * 0.5 + 2.0))))
+	return DB.tile_slippery(World.get_tile_v(World.world_to_cell(global_position + Vector2(0.0, body.y * 0.5 + 2.0))))
 
 
 func in_water() -> bool:
@@ -1647,7 +1774,7 @@ func in_water() -> bool:
 
 ## Голова под водой — дышать нечем.
 func head_in_water() -> bool:
-	return World.get_tile_v(World.world_to_cell(global_position + Vector2(0.0, -SIZE.y * 0.4))) == IDs.T.WATER
+	return World.get_tile_v(World.world_to_cell(global_position + Vector2(0.0, -body.y * 0.4))) == IDs.T.WATER
 
 
 func _swim(dt: float, up_held: bool, jump_fresh: bool) -> void:
@@ -1766,7 +1893,7 @@ func _tick_fall() -> void:
 				_bounce_air = true
 				bounce_chain += 1
 				if not dead:
-					_rubber_echo(Vector2(global_position.x, stand + SIZE.y * 0.5),
+					_rubber_echo(Vector2(global_position.x, stand + body.y * 0.5),
 							-vel.y / float(Balance.RUBBER_BOUNCE_MAX[Balance.RUBBER_LAYERS - 1]))
 		_fall_from = INF
 
@@ -1808,12 +1935,12 @@ func _land(fall_px: float, reach: float = 2.0) -> void:
 		_notify("Шляпка гриба мягкая — упал и не ушибся!", Color(0.95, 0.8, 1.0))
 		return
 	# Улица Мурграда в пещере: туда спускаются по колодцу или падают со свода, раскопав его.
-	if World.village_soft(World.world_to_cell(global_position + Vector2(0.0, SIZE.y * 0.5 + 2.0))):
+	if World.village_soft(World.world_to_cell(global_position + Vector2(0.0, body.y * 0.5 + 2.0))):
 		_notify("Мох Мурграда мягкий — упал и не ушибся!", Color(0.95, 0.8, 1.0))
 		return
 	# Двор у Большого дерева (ADR-012): под кроной — опавшая листва. С домика, крыши и
 	# макушки падают все, а у дома новичок в первую минуту гибнуть не должен.
-	if World.yard_soft(World.world_to_cell(global_position + Vector2(0.0, SIZE.y * 0.5 + 2.0))):
+	if World.yard_soft(World.world_to_cell(global_position + Vector2(0.0, body.y * 0.5 + 2.0))):
 		_notify(tr("Под Большим деревом мягко: листва — упал и не ушибся!"), Color(0.8, 1.0, 0.85))
 		return
 	if _soft_ski_landing():
@@ -2034,7 +2161,7 @@ func on_liana() -> bool:
 ## висит через клетку от края его островка: шаг к островку перелетает эту клетку.
 func _liana_side_safe(side: int) -> bool:
 	for step in [1, 2]:
-		var feet: Vector2i = World.world_to_cell(global_position + Vector2(float(side * int(step) * World.TILE), SIZE.y * 0.5))
+		var feet: Vector2i = World.world_to_cell(global_position + Vector2(float(side * int(step) * World.TILE), body.y * 0.5))
 		for k in int(Balance.FALL_SAFE_TILES) + 1:
 			var c: Vector2i = feet + Vector2i(0, k)
 			if World.is_solid_cell(c) or World.get_tile_v(c) == IDs.T.WATER:
@@ -2059,8 +2186,8 @@ func _liana_pull(dt: float) -> float:
 
 ## Лиана под лапой: тело котика пересекает её клетку — за неё можно взяться.
 func liana_here() -> bool:
-	return World.liana_at(global_position) or World.liana_at(global_position + Vector2(0.0, -SIZE.y * 0.4)) \
-			or World.liana_at(global_position + Vector2(0.0, SIZE.y * 0.45))
+	return World.liana_at(global_position) or World.liana_at(global_position + Vector2(0.0, -body.y * 0.4)) \
+			or World.liana_at(global_position + Vector2(0.0, body.y * 0.45))
 
 
 func _liana_grab(space_fresh: bool) -> bool:
@@ -2092,7 +2219,7 @@ func _side_key() -> bool:
 
 ## Под лапами, не дальше безопасного падения, есть земля или вода.
 func _ground_near() -> bool:
-	var feet: Vector2i = World.world_to_cell(global_position + Vector2(0.0, SIZE.y * 0.5))
+	var feet: Vector2i = World.world_to_cell(global_position + Vector2(0.0, body.y * 0.5))
 	for k in int(Balance.FALL_SAFE_TILES) + 1:
 		var c: Vector2i = feet + Vector2i(0, k)
 		if World.is_solid_cell(c) or World.get_tile_v(c) == IDs.T.WATER:
@@ -2103,7 +2230,7 @@ func _ground_near() -> bool:
 ## Котик стоит на земле под лианой, которая висит до самой земли: «вверх» — и полез. По этому
 ## HUD рисует метку над лианой, а джойстик телефона держит котика прямо.
 func under_liana() -> bool:
-	return on_ground and World.liana_at(global_position + Vector2(0.0, SIZE.y * 0.45))
+	return on_ground and World.liana_at(global_position + Vector2(0.0, body.y * 0.45))
 
 
 ## Элитры в рюкзаке. У марионетки рюкзака нет — бит строки STATE.
@@ -2208,7 +2335,7 @@ func _glide(dt: float, move_dir: float) -> void:
 	cap = maxf(cap, minf(_glide_speed, Balance.FIREWORK_MAX_SPEED))
 	_glide_speed = clampf(_glide_speed + acc * dt, 0.0, cap)
 	vel = Vector2(float(facing) * cos(glide_pitch), sin(glide_pitch)) * _glide_speed
-	var res: Dictionary = World.move_hero(global_position, vel * dt, SIZE)
+	var res: Dictionary = World.move_hero(global_position, vel * dt, body)
 	global_position = res["position"]
 	on_ground = false
 	if res["hit_y"]:
@@ -2295,7 +2422,7 @@ func _firework_boost() -> void:
 
 ## Салют без элитр (или в воде): ракета из лап вверх, хлопок — у всех в сети.
 func _salute() -> void:
-	_fx(NetCodec.Fx.FIREWORK, global_position + Vector2(float(facing) * 4.0, -SIZE.y * 0.5), randi() & 0xFF)
+	_fx(NetCodec.Fx.FIREWORK, global_position + Vector2(float(facing) * 4.0, -body.y * 0.5), randi() & 0xFF)
 	_sfx_here("firework_whoosh", -6.0, 0.95)
 
 
@@ -2473,7 +2600,7 @@ func _integrate_sleep(dt: float) -> void:
 		return
 	vel.y = minf(vel.y + GRAVITY * WorldPack.gravity() * dt, MAX_FALL)
 	# Уснул на карнизе или на скате — на нём и лежит: спящего ловит любой уступ (ADR-026).
-	var res: Dictionary = World.move_hero(global_position, vel * dt, SIZE, on_ground, -INF, World.LEDGE_NO_SKIP,
+	var res: Dictionary = World.move_hero(global_position, vel * dt, body, on_ground, -INF, World.LEDGE_NO_SKIP,
 			on_slope and on_ground)
 	global_position = res["position"]
 	if res["hit_y"]:
@@ -2754,8 +2881,8 @@ func tired() -> bool:
 ## Стена вплотную сбоку dir (−1 / 1): твёрдая клетка у головы или у самых ног.
 ## Ноги — до последнего пикселя: лезем, пока ступни не выше кромки, и сходим на уступ.
 func touching_wall(dir: int) -> bool:
-	var x: float = global_position.x + float(dir) * (SIZE.x * 0.5 + 1.0)
-	for dy in [-SIZE.y * 0.4, SIZE.y * 0.5 - 1.0]:
+	var x: float = global_position.x + float(dir) * (body.x * 0.5 + 1.0)
+	for dy in [-body.y * 0.4, body.y * 0.5 - 1.0]:
 		if World.is_solid_cell(World.world_to_cell(Vector2(x, global_position.y + dy))):
 			return true
 	return false
@@ -2773,15 +2900,15 @@ func _step_ahead(move_dir: float) -> bool:
 		return false
 	if gliding or sleeping or _liana_hold or mining_progress > 0.0 or _mouse_raw(MOUSE_BUTTON_LEFT):
 		return false
-	var at: Vector2 = global_position - SIZE * 0.5
+	var at: Vector2 = global_position - body * 0.5
 	var ahead: Vector2 = at + Vector2(1.0 if move_dir > 0.0 else -1.0, 0.0)
 	# Впереди свободно — идём; с подъёмом на полклетки свободно — это горка или полублок.
-	if not World.rect_solid_hero(Rect2(ahead, SIZE)) \
-			or not World.rect_solid_hero(Rect2(ahead - Vector2(0.0, World.SLOPE_STEP), SIZE)):
+	if not World.rect_solid_hero(Rect2(ahead, body)) \
+			or not World.rect_solid_hero(Rect2(ahead - Vector2(0.0, World.SLOPE_STEP), body)):
 		return false
 	# Прыжок поднимает на клетку: над головой — место подпрыгнуть, на ступеньке — встать в рост.
 	var up: Vector2 = Vector2(0.0, float(World.TILE) + 1.0)
-	if World.rect_solid_hero(Rect2(at - up, SIZE)) or World.rect_solid_hero(Rect2(ahead - up, SIZE)):
+	if World.rect_solid_hero(Rect2(at - up, body)) or World.rect_solid_hero(Rect2(ahead - up, body)):
 		return false
 	return _step_safe(1 if move_dir > 0.0 else -1)
 
@@ -3889,7 +4016,7 @@ func place_denial(cell: Vector2i) -> String:
 
 func _cell_hits_hero(cell: Vector2i) -> bool:
 	var r: Rect2 = Rect2(Vector2(cell.x * World.TILE, cell.y * World.TILE), Vector2(World.TILE, World.TILE))
-	var pr: Rect2 = Rect2(global_position - SIZE * 0.5, SIZE)
+	var pr: Rect2 = Rect2(global_position - body * 0.5, body)
 	return r.intersects(pr)
 
 
@@ -4254,7 +4381,7 @@ func _shape_snow(cell: Vector2i) -> void:
 				Color(1.0, 0.75, 0.55), IDs.I.SNOW)
 		return
 	World.set_tile(cell.x, cell.y, next)
-	if World.rect_solid_hero(Rect2(global_position - SIZE * 0.5, SIZE)):
+	if World.rect_solid_hero(Rect2(global_position - body * 0.5, body)):
 		World.set_tile(cell.x, cell.y, tid)
 		_notify(DENY_HERO, Color(1.0, 0.6, 0.5))
 		return
@@ -5216,12 +5343,12 @@ func _ride_exit(jump: bool) -> void:
 		on_ground = false
 		return
 	# Шаг из кабинки: на пол под ней, а если там пусто (верх шахты лифта) — вбок на твёрдое.
-	var half: Vector2 = SIZE * 0.5
+	var half: Vector2 = body * 0.5
 	for dx in [0.0, 10.0 * float(facing), -10.0 * float(facing), 16.0, -16.0]:
 		var c: Vector2 = fl + Vector2(dx, -half.y - 0.5)
-		if World.rect_solid_hero(Rect2(c - half, SIZE)):
+		if World.rect_solid_hero(Rect2(c - half, body)):
 			continue
-		if World.rect_solid_hero(Rect2(c + Vector2(-half.x, half.y), Vector2(SIZE.x, 3.0))):
+		if World.rect_solid_hero(Rect2(c + Vector2(-half.x, half.y), Vector2(body.x, 3.0))):
 			global_position = c
 			vel = Vector2.ZERO
 			return
@@ -5247,7 +5374,7 @@ func _ride_catch() -> void:
 	# Только над шахтой: под полом кабинки пусто. У станции на земле под ней пол — герой и так
 	# на него встанет, а прыжок рядом с гондолой посадкой быть не должен.
 	var fl: Vector2 = World.cableway.cabin_floor(cab)
-	if World.rect_solid_hero(Rect2(fl.x - SIZE.x * 0.5, fl.y, SIZE.x, 4.0)):
+	if World.rect_solid_hero(Rect2(fl.x - body.x * 0.5, fl.y, body.x, 4.0)):
 		return
 	_ride_board(cab)
 
@@ -5400,7 +5527,7 @@ func _integrate_house(dt: float, sprint: bool) -> void:
 		facing = 1 if move_dir > 0.0 else -1
 	else:
 		vel.x = move_toward(vel.x, 0.0, FRICTION * dt)
-	var near_ladder: bool = it.ladder_c >= 0 and it.ladder_at(global_position, SIZE) \
+	var near_ladder: bool = it.ladder_c >= 0 and it.ladder_at(global_position, body) \
 			and absf(global_position.x - it.ladder_x()) < 10.0
 	if near_ladder and (up or down):
 		_on_ladder = true
@@ -5411,9 +5538,9 @@ func _integrate_house(dt: float, sprint: bool) -> void:
 	# сойти — «застрял наверху». Ноги над люком — встаёт сразу; ноги в верхней половине люка —
 	# долезает до пола сам.
 	if _on_ladder and not up and not down:
-		if it.over_hatch(global_position, SIZE):
+		if it.over_hatch(global_position, body):
 			_on_ladder = false
-		elif it.in_hatch_top(global_position, SIZE):
+		elif it.in_hatch_top(global_position, body):
 			up = true
 	if _on_ladder:
 		vel.x *= 0.4
@@ -5426,7 +5553,7 @@ func _integrate_house(dt: float, sprint: bool) -> void:
 			crouch = CROUCH_TIME
 		vel.y = minf(vel.y + GRAVITY * dt, MAX_FALL)
 	climbing = _on_ladder
-	var res: Dictionary = it.move_body(global_position, vel * dt, SIZE, _on_ladder or down)
+	var res: Dictionary = it.move_body(global_position, vel * dt, body, _on_ladder or down)
 	global_position = res["position"]
 	if res["hit_y"]:
 		if vel.y > 0.0:
@@ -6144,7 +6271,7 @@ func _die() -> void:
 	dead = true
 	gliding = false
 	bird_end()   # птичкой не погибают: перо гаснет вместе с героем (ADR-025)
-	mouse_end()   # и мышкой тоже: зелье кончается вместе с героем (ADR-029)
+	mouse_reset()   # и мышкой тоже: зелье кончается вместе с героем (ADR-029)
 	sleeping = false
 	sleep_bed = false
 	vel = Vector2.ZERO
@@ -6244,7 +6371,7 @@ func shadow_in_drawing(lie: float, xf: Transform2D) -> bool:
 
 ## Ширина тени: у лежащего котика она длиннее — тело легло вдоль земли.
 func shadow_width(lie: float) -> float:
-	return roundf(lerpf(GroundShadow.WIDE, SIZE.y + 2.0, clampf(lie, 0.0, 1.0)) * 0.5) * 2.0
+	return roundf(lerpf(GroundShadow.WIDE, body.y + 2.0, clampf(lie, 0.0, 1.0)) * 0.5) * 2.0
 
 
 func _draw() -> void:
@@ -6348,7 +6475,7 @@ func _draw_mouse() -> void:
 	# Бежит — тельце подпрыгивает на пиксель; стоит — дышит: ушки чуть ходят.
 	var hop: float = -1.0 if step == 1 else 0.0
 	var ear: float = 0.0 if running else roundf(sin(_breath * 2.0) * 0.6)
-	var foot: float = SIZE.y * 0.5
+	var foot: float = body.y * 0.5
 	var y0: float = foot - 11.0 + hop
 	# Хвост: тонкая розовая дуга за спиной.
 	for p in [Vector2(-7.0, 8.0), Vector2(-8.0, 7.0), Vector2(-9.0, 6.0), Vector2(-9.0, 5.0), Vector2(-8.0, 4.0)]:
@@ -6391,7 +6518,7 @@ const FEATHER_ROWS: Array = [0.0, 1.0, 2.0, 2.0, 2.0, 1.0, 1.0, 0.0]
 
 func _draw_feather_hold() -> void:
 	var sway: float = roundf(sin(_breath * 3.0))
-	var base: Vector2 = Vector2(float(facing) * 2.0 + sway, -SIZE.y * 0.5 - 12.0)
+	var base: Vector2 = Vector2(float(facing) * 2.0 + sway, -body.y * 0.5 - 12.0)
 	var edge: Color = Color(0.20, 0.16, 0.30)
 	var vane: Color = Color(0.86, 0.84, 0.96)
 	# Очин: короткая чёрточка от макушки к перу.
@@ -6532,7 +6659,7 @@ func ride_xform(ride: int = -1) -> Transform2D:
 	var tilt: float = ride_lean(ride)
 	if tilt == 0.0:
 		return Transform2D(0.0, Vector2(0.0, sink))
-	var pivot: Vector2 = Vector2(0.0, SIZE.y * 0.5)
+	var pivot: Vector2 = Vector2(0.0, body.y * 0.5)
 	return Transform2D(tilt, pivot + Vector2(0.0, sink) - pivot.rotated(tilt))
 
 
@@ -6547,7 +6674,7 @@ func _draw_ski_gear(id: int, ang: float, split: bool = false) -> void:
 	var steel: Color = Color("#7E8CA4")
 	var out: Color = DB.ICON_OUT
 	var f: float = float(facing)
-	var foot: float = SIZE.y * 0.5
+	var foot: float = body.y * 0.5
 	# Группы частей: [части, крепление (x вдоль хода, y вниз от ступней), наклон]. Часть —
 	# [x0, y0, w, h, цвет] в осях предмета от его крепления.
 	var groups: Array = []
@@ -6786,8 +6913,9 @@ func save_state() -> Dictionary:
 		"perk_until": Array(perk_until), "gift_dawns": gift_dawns, "gift_clock": gift_clock, "gift_at": gift_at,
 		# Перо ночной птицы (ADR-025): сколько секунд герой ещё птичка и опускается ли на пёрышке.
 		"bird": bird_t, "feather_fall": feather_fall,
-		# Мышиное зелье (ADR-029): сколько секунд герой ещё мышка.
-		"mouse": mouse_t,
+		# Мышиное зелье (ADR-029): сколько секунд герой ещё мышка и ждёт ли он простора, чтобы
+		# вырасти (срок вышел в тесноте). Место в записи — середина его нынешней коробки.
+		"mouse": mouse_t, "mouse_tight": mouse_tight,
 	}
 
 
@@ -6869,9 +6997,17 @@ func load_state(d: Dictionary) -> void:
 	feather_fall = bool(d.get("feather_fall", false))
 	bird_begin(clampf(float(d.get("bird", 0.0)), 0.0, Balance.FEATHER_TIME))
 	feather_fall = feather_fall and not is_bird()
-	# Мышиное зелье (ADR-029): записался мышкой — мышкой и загрузился, с тем же остатком.
+	# Мышиное зелье (ADR-029): записался мышкой — мышкой и загрузился, с тем же остатком;
+	# ждал простора — ждёт дальше. Место в записи уже стоит по малой коробке: ступни не двигаем.
 	mouse_t = 0.0
-	mouse_begin(clampf(float(d.get("mouse", 0.0)), 0.0, Balance.POTION_TIME))
+	mouse_tight = false
+	body = SIZE
+	var mouse_left: float = clampf(float(d.get("mouse", 0.0)), 0.0, Balance.POTION_TIME)
+	if (mouse_left > 0.0 or bool(d.get("mouse_tight", false))) and not is_bird():
+		body = MOUSE_SIZE
+		mouse_t = mouse_left
+		mouse_tight = mouse_left <= 0.0
+		mouse_turns += 1
 	sleeping = false   # загрузка — котик проснулся
 	sleep_bed = false
 	sleep_anim = 0.0
@@ -7308,7 +7444,7 @@ func net_state_row(slot: int) -> Dictionary:
 	return {"slot": slot, "pos": global_position, "vel": vel, "flags": flags, "hp": hp / max_hp(),
 		"mine_cell": mc, "mine": mining_progress, "held": inv.selected_stack().id,
 		"anim": fposmod(walk_anim, TAU) / TAU, "noise": noise, "flags2": flags2,
-		"form": FORM_MOUSE if is_mouse() else 0}
+		"form": net_form()}
 
 
 ## Личное состояние прокси для владельца (OWN); эпоху и поправку ведёт NetPlayers.
@@ -7326,7 +7462,7 @@ func net_own(seq_ack: int, epoch: int, correction: bool) -> Dictionary:
 		flags |= NetCodec.OF_BIRD
 	var d: Dictionary = {"hp": hp / max_hp(), "flags": flags, "emp_cd": emp_cd, "seq_ack": seq_ack,
 		"fatigue": fatigue, "bed": sleep_bed, "gifts": Perks.pack(perks, gift_pending),
-		"form": FORM_MOUSE if is_mouse() else 0}
+		"form": net_form()}
 	if correction:
 		d["correction"] = global_position
 	return d
@@ -7348,7 +7484,7 @@ func net_apply_own(d: Dictionary) -> void:
 	_net_apply_rest(d, (flags & NetCodec.OF_SLEEP) != 0)
 	_net_apply_gift(int(d.get("gifts", 0)))
 	_net_apply_bird((flags & NetCodec.OF_BIRD) != 0)
-	_net_apply_mouse(int(d.get("form", 0)) == FORM_MOUSE)
+	_net_apply_form(int(d.get("form", 0)))
 	if d.has("correction") and epoch != net_epoch:
 		net_epoch = epoch
 		global_position = d["correction"]
@@ -7410,7 +7546,7 @@ func net_apply_puppet(pos: Vector2, v: Vector2, row: Dictionary) -> void:
 		_hit_flash = HIT_FLASH
 	rollcall_t = 1.0 if (flags & NetCodec.PF_ROLLCALL) != 0 else 0.0
 	_net_apply_bird((flags & NetCodec.PF_BIRD) != 0)
-	_net_apply_mouse(int(row.get("form", 0)) == FORM_MOUSE)
+	_net_apply_form(int(row.get("form", 0)))
 	hp = float(row["hp"]) * max_hp()
 	net_held = int(row["held"])
 	var flags2: int = int(row.get("flags2", 0))

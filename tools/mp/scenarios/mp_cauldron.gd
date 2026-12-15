@@ -13,11 +13,13 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##  * клиент пьёт зелье: у хоста зелье ушло, прокси — мышка, тени её не видят, в строке
 ##    состояния стоит байт формы; клиент — мышка, ему сказано; его шаг хост принимает без поправок;
 ##  * хост сам становится мышкой: клиент видит мышкой его марионетку;
-##  * срок у хоста вышел: клиент снова котик, и ему об этом сказано.
+##  * срок у хоста вышел, пока клиент в лазе в одну клетку (этап К2): и у хоста, и у клиента
+##    герой остаётся мышкой без срока, клиенту сказано выбраться; выбрался — вырос сам, хост
+##    узнал об этом из его ввода (бит «малое тело»): прокси снова котик, поправок позиции нет.
 
 const WAIT: float = 8.0
 const LONG: float = 60.0
-const BARS: Array[String] = ["placed", "missed", "found", "drunk", "host_mouse", "seen", "over", "done"]
+const BARS: Array[String] = ["placed", "missed", "found", "drunk", "host_mouse", "seen", "tight", "out", "done"]
 
 
 func _skip(bars: Array) -> void:
@@ -115,12 +117,31 @@ func run_host() -> void:
 	await barrier("host_mouse")
 	await barrier("seen", -1, LONG)
 
-	# --- 5. Срок героя клиента вышел.
+	# --- 5. Срок вышел в лазе (этап К2). Лаз — каменный потолок над четырьмя клетками правее
+	# котла: проход высотой в клетку. Мышка клиента — в его середине.
+	for x in range(spot.x + 4, spot.x + 8):
+		World.set_tile(x, spot.y - 1, IDs.T.STONE)
+	var in_hole: Vector2 = Vector2(float((spot.x + 6) * World.TILE) + 8.0,
+			float((spot.y + 1) * World.TILE) - Player.MOUSE_SIZE.y * 0.5 - 0.5)
+	ok("хост: мышка клиента — в лазе, котику там тесно", await teleport_proxy(p0, in_hole, 6.0) and p0.is_mouse()
+			and p0.body == Player.MOUSE_SIZE and not p0.cat_fits())
+	await wait(0.5)
+	var corr1: int = int(np()._st[p0.peer_id]["corr_n"])
 	p0.mouse_t = 0.2
-	ok("хост: срок вышел — прокси снова котик", await wait_until(func() -> bool: return not p0.is_mouse(), WAIT))
-	await barrier("over", -1, LONG)
+	ok("хост: срок вышел в лазе — прокси остаётся мышкой без срока, тени её уже видят", await wait_until(func() -> bool:
+		return p0.mouse_tight, WAIT) and p0.is_mouse() and not p0.unseen()
+			and int(p0.net_state_row(0)["form"]) == Player.FORM_TIGHT and int(p0.net_own(0, 0, false)["form"]) == Player.FORM_TIGHT)
+	await barrier("tight", -1, LONG)
+	ok("хост: пока клиент в лазе, прокси не растёт", p0.mouse_tight and p0.body == Player.MOUSE_SIZE)
+	await barrier("out", -1, LONG)
+	ok("хост: клиент выбрался и вырос — прокси снова котик, не в камне", await wait_until(func() -> bool:
+		return not p0.is_mouse(), WAIT) and p0.body == Player.SIZE and not World.rect_solid_hero(Player.box_of(p0)))
+	ok("хост: ни одной поправки позиции — ни в лазе, ни на выходе", int(np()._st[p0.peer_id]["corr_n"]) == corr1,
+			"поправок %d" % (int(np()._st[p0.peer_id]["corr_n"]) - corr1))
+	for x in range(spot.x + 4, spot.x + 8):
+		World.set_tile(x, spot.y - 1, IDs.T.AIR)
 	await barrier("done")
-	player.mouse_end()
+	player.mouse_reset()
 	share_clear(["pot"])
 	finish()
 
@@ -208,10 +229,22 @@ func run_client(i: int) -> void:
 	UI.hud.clear_notes()
 	await barrier("seen", -1, LONG)
 
-	# --- 5. Срок вышел у хоста.
-	ok("c%d: срок у хоста вышел — герой снова котик" % i, await wait_until(func() -> bool: return not player.is_mouse(), WAIT))
-	ok("c%d: и ему об этом сказано" % i, await wait_until(func() -> bool: return note_has("снова котик"), WAIT), _notes())
-	await barrier("over", -1, LONG)
+	# --- 5. Срок вышел у хоста, а герой в лазе.
+	ok("c%d: срок у хоста вышел в лазе — герой остаётся мышкой и ждёт простора" % i, await wait_until(func() -> bool:
+		return player.mouse_tight, LONG) and player.is_mouse() and player.body == Player.MOUSE_SIZE and not player.cat_fits(),
+			"мышка %s, тесно %s" % [player.is_mouse(), player.mouse_tight])
+	ok("c%d: ему сказано выбраться на простор" % i, await wait_until(func() -> bool: return note_has("тесно"), WAIT)
+			and not note_has("снова котик"), _notes())
+	await barrier("tight", -1, LONG)
+	var epoch1: int = player.net_epoch
+	hold(KEY_A)
+	var grown: bool = await wait_until(func() -> bool: return not player.is_mouse(), 6.0)
+	release(KEY_A)
+	await wait(0.5)
+	ok("c%d: выбрался из лаза — снова котик, и ему об этом сказано" % i, grown and player.body == Player.SIZE
+			and note_has("снова котик") and not World.rect_solid_hero(Player.box_of(player)), _notes())
+	ok("c%d: хост его не вернул" % i, player.net_epoch == epoch1)
+	await barrier("out", -1, LONG)
 	await barrier("done")
 	finish()
 

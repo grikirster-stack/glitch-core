@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 111
-const SCHEMA_HASH: String = "85f82e423d27a3678f269d4845cb3274"
+const SCHEMA_PROTO: int = 112
+const SCHEMA_HASH: String = "df0bc48c427d42f44a056133559d0408"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -381,6 +381,13 @@ func _codec() -> bool:
 	ok("OWN: форма героя — байт 8; пакет без формы — котик", ob[8] == 1
 			and int(NetCodec.decode_own(NetCodec.encode_own(cat_own))["form"]) == 0
 			and NetCodec.encode_own(cat_own)[8] == 0)
+	# Этап К2 (PROTO 112): форма 2 — мышка, у которой срок зелья вышел в тесном лазе.
+	var tight_own: Dictionary = own.duplicate()
+	tight_own["form"] = 2
+	var tight_row: Dictionary = {"slot": 1, "form": 2}
+	ok("форма «мышка без срока» (2) — туда-обратно в OWN и в строке игрока",
+			int(NetCodec.decode_own(NetCodec.encode_own(tight_own))["form"]) == 2
+			and int(NetCodec.decode_state(NetCodec.encode_state(0, [tight_row], [], []))["players"][0]["form"]) == 2)
 	var word: int = ob.decode_u16(2)
 	ok("OWN: подарки рассвета — в байтах 2–3 (маска и «ждёт»), восьмой подарок на месте",
 			word == gifts and Perks.pending_of(word) and Perks.count(Perks.mask_of(word)) == 3
@@ -448,6 +455,18 @@ func _codec() -> bool:
 			and not in_back["mouse_buttons"][MOUSE_BUTTON_LEFT] and int(in_pkt["keys"]) == in_mask
 			and NetCodec.keys_mask({KEY_A: true}) == (1 << NetCodec.key_bit(KEY_A)),
 			"маска %x" % in_mask)
+	# «Малое тело» (мышиное зелье, ADR-029, этап К2): владелец-мышка говорит хосту битом 30,
+	# что ещё не вырос. Это тоже не клавиша; с битом «в гостях» не пересекается.
+	var small_mask: int = NetCodec.keys_mask({KEY_D: true}, {}, false, false, true)
+	var small_back: Dictionary = NetCodec.mask_to_input(small_mask)
+	var small_pkt: Dictionary = NetCodec.decode_input(NetCodec.encode_input({"seq": 2, "keys": small_mask}))
+	ok("бит «малое тело»: свой бит маски ввода, клавиши не задеты, пакет несёт его целиком",
+			small_mask == (1 << NetCodec.BIT_SMALL) | (1 << NetCodec.key_bit(KEY_D))
+			and NetCodec.BIT_SMALL != NetCodec.BIT_INSIDE and NetCodec.BIT_SMALL < 32
+			and NetCodec.BIT_SMALL >= NetCodec.KEY_BITS_HI_FROM + NetCodec.KEY_BITS_HI.size()
+			and small_back["keys"][KEY_D] and not small_back["keys"][KEY_F] and int(small_pkt["keys"]) == small_mask
+			and NetCodec.keys_mask({}, {}, false, true, true) == (1 << NetCodec.BIT_INSIDE) | (1 << NetCodec.BIT_SMALL),
+			"маска %x" % small_mask)
 	ok("флаг состояния «в гостях» не задевает остальные флаги второго байта", NetCodec.PF2_INSIDE < 256
 			and NetCodec.PF2_INSIDE & (NetCodec.PF2_GLIDE | NetCodec.PF2_ELYTRA | NetCodec.PF2_BOOST | NetCodec.PF2_SLEEP
 			| NetCodec.PF2_TIRED | NetCodec.PF2_PICK_MASK) == 0)

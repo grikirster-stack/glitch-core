@@ -125,7 +125,7 @@ func _physics_process(delta: float) -> void:
 				continue
 			if h.has_method("net_targetable") and not h.net_targetable():
 				continue
-			var box: Rect2 = Rect2((h as Node2D).global_position - Player.SIZE * 0.5, Player.SIZE).grow(2.0)
+			var box: Rect2 = Player.box_of(h as Node2D).grow(2.0)
 			if box.has_point(global_position):
 				h.damage(Balance.SHURIKEN_DMG, vel.normalized() * Balance.SHURIKEN_KNOCK, "ninja")
 				queue_free()
