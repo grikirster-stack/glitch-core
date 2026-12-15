@@ -1829,11 +1829,11 @@ func _ski_launch(gear: int) -> void:
 	if now - _ski_tip_t < 20.0:
 		return
 	_ski_tip_t = now
-	var what: String = "Сноуборд крутит сальто! " if gear == IDs.I.SNOWBOARD else ""
+	var what: String = Tr.word("Сноуборд крутит сальто! ") if gear == IDs.I.SNOWBOARD else ""
 	if has_elytra():
-		_notify("Трамплин! %sПробел в воздухе — раскрыть элитры" % what, Color(0.75, 0.9, 1.0))
+		_notify(Tr.pack("Трамплин! %sПробел в воздухе — раскрыть элитры", [what]), Color(0.75, 0.9, 1.0))
 	else:
-		_notify("Трамплин! %sСадись на склон по ходу — по ровному больно" % what, Color(0.75, 0.9, 1.0))
+		_notify(Tr.pack("Трамплин! %sСадись на склон по ходу — по ровному больно", [what]), Color(0.75, 0.9, 1.0))
 
 
 ## Мягкая посадка (docs/ski.md): на санках, лыжах или доске сел на горку, которая идёт
@@ -2032,13 +2032,13 @@ func _land(fall_px: float, reach: float = 2.0) -> void:
 		var soft_dmg: float = (float(whole) - soft) * Balance.FALL_DMG_PER_TILE * Balance.RUBBER_FALL_K * WorldPack.fall_damage()
 		if soft_dmg <= 0.0:
 			if not _bounce_air and hard_dmg > 0.0:
-				_notify("Резина мягкая — упал с %d клеток и не ушибся!" % whole, Color(0.85, 0.82, 1.0), IDs.I.RUBBER)
+				_notify(Tr.pack("Резина мягкая — упал с %d клеток и не ушибся!", [whole]), Color(0.85, 0.82, 1.0), IDs.I.RUBBER)
 			return
 		last_fall_damage = soft_dmg
 		damage(soft_dmg, Vector2.ZERO, "fall")
 		_sfx_here("hit", -8.0, 0.8)
 		if not dead:
-			_notify("Резина смягчила: с %d клеток −%d здоровья вместо −%d" % [whole, int(soft_dmg), int(hard_dmg)],
+			_notify(Tr.pack("Резина смягчила: с %d клеток −%d здоровья вместо −%d", [whole, int(soft_dmg), int(hard_dmg)]),
 					Color(1.0, 0.8, 0.7), IDs.I.RUBBER)
 		return
 	if on_cap():
@@ -2055,7 +2055,7 @@ func _land(fall_px: float, reach: float = 2.0) -> void:
 		return
 	if _soft_ski_landing():
 		ski_soft_landings += 1
-		_notify("Мягко сел на склон с %d клеток — как настоящий прыгун!" % whole, Color(0.75, 0.95, 1.0))
+		_notify(Tr.pack("Мягко сел на склон с %d клеток — как настоящий прыгун!", [whole]), Color(0.75, 0.95, 1.0))
 		return
 	var dmg: float = (float(whole) - safe) * Balance.FALL_DMG_PER_TILE * WorldPack.fall_damage()
 	if dmg <= 0.0:
@@ -2064,7 +2064,7 @@ func _land(fall_px: float, reach: float = 2.0) -> void:
 	damage(dmg, Vector2.ZERO, "fall")
 	_sfx_here("hit", -4.0, 0.7)
 	if not dead:
-		_notify("Ой! Упал с высоты %d клеток: −%d здоровья" % [whole, int(dmg)], Color(1.0, 0.7, 0.6))
+		_notify(Tr.pack("Ой! Упал с высоты %d клеток: −%d здоровья", [whole, int(dmg)]), Color(1.0, 0.7, 0.6))
 
 
 ## Поймать рыбку или рачка в озере (E рядом). Живность у каждого своя — ловим у себя.
@@ -2123,17 +2123,17 @@ func _fountain_interact(fn) -> void:
 		var what: String
 		if int(gift[0]) == 0:
 			Game.give_fish(self, int(gift[1]))
-			what = "рыбки ×%d" % int(gift[1])
+			what = Tr.pack("рыбки ×%d", [int(gift[1])])
 		else:
 			var left: int = inv.add(int(gift[0]), int(gift[1]))
 			if left > 0:
 				ItemEntity.drop(int(gift[0]), left, global_position)
-			what = "%s ×%d" % [DB.item_name(int(gift[0])), int(gift[1])]
+			what = Tr.pack("%s ×%d", [Tr.word(DB.item_name(int(gift[0]))), int(gift[1])])
 		if big:
-			_notify("Радуга! Крылатая кошка расправила крылья — желание сбылось: %s!" % what,
+			_notify(Tr.pack("Радуга! Крылатая кошка расправила крылья — желание сбылось: %s!", [what]),
 					Color(1.0, 0.9, 0.5), IDs.I.FLOWER)
 		else:
-			_notify("Цветок поплыл по воде… Крылатая кошка подмигнула: %s. Желание сбудется!" % what,
+			_notify(Tr.pack("Цветок поплыл по воде… Крылатая кошка подмигнула: %s. Желание сбудется!", [what]),
 					Color(1.0, 0.85, 0.95), IDs.I.FLOWER)
 		_village_cheer(pos)
 		return
@@ -2144,12 +2144,18 @@ func _fountain_interact(fn) -> void:
 		hp = minf(max_hp(), hp + Balance.FOUNTAIN_DRINK_HEAL)
 		_fx(NetCodec.Fx.FOUNTAIN, pos, (VillageFountain.Ev.DRINK << 4) | World.fountain_flowers)
 		_sfx_here("pickup", -8.0, 0.8)
-		_notify("Котик попил из фонтана — свежо! Бодрость и +%d здоровья. С цветком в руке — загадай желание"
-				% int(Balance.FOUNTAIN_DRINK_HEAL), Color(0.7, 0.9, 1.0))
+		_notify(Tr.pack("Котик попил из фонтана — свежо! Бодрость и +%d здоровья. С цветком в руке — загадай желание",
+				[int(Balance.FOUNTAIN_DRINK_HEAL)]), Color(0.7, 0.9, 1.0))
 		return
 	_fx(NetCodec.Fx.FOUNTAIN, pos, (VillageFountain.Ev.SPLASH << 4) | World.fountain_flowers)
 	_sfx_here("pickup", -10.0, 1.6)
 	_notify("Котик сунул лапку в воду — брызги! Брр, мокро. Попить снова можно завтра", Color(0.75, 0.9, 1.0))
+
+
+## Что говорит житель у фонтана, когда загадали желание (переводит _village_cheer).
+# i18n: таблица
+const FOUNTAIN_CHEERS: Array[String] = ["Мур! Желание обязательно сбудется!", "Ой, радуга! Крылатая кошка тебя любит!",
+		"Загадал? Только никому не говори!"]
 
 
 ## Жители рядом радуются желанию: ближний к фонтану говорит облачком.
@@ -2161,8 +2167,7 @@ func _village_cheer(at: Vector2) -> void:
 			best_d = (c as Node2D).global_position.distance_to(at)
 			best = c
 	if best != null and best.has_method("say"):
-		best.say(["Мур! Желание обязательно сбудется!", "Ой, радуга! Крылатая кошка тебя любит!",
-				"Загадал? Только никому не говори!"][randi() % 3])
+		best.say(tr(FOUNTAIN_CHEERS[randi() % FOUNTAIN_CHEERS.size()]))
 
 
 ## Могилка (Graves): с цветком в руке — положить цветок, иначе — прочитать надпись.
@@ -2176,10 +2181,10 @@ func _grave_interact(i: int) -> void:
 	if not sel.is_empty() and sel.id == IDs.I.FLOWER:
 		if World.grave_flower(i):
 			inv.remove_at(inv.selected, 1)
-			_notify("Ты положил цветок на могилку %s. Мур!" % String(rec["nick"]), Color(1.0, 0.8, 0.9))
+			_notify(Tr.pack("Ты положил цветок на могилку %s. Мур!", [String(rec["nick"])]), Color(1.0, 0.8, 0.9))
 			_sfx_here("pickup", -10.0, 1.3)
 		else:
-			_notify("На могилке %s уже полно цветов." % String(rec["nick"]), Color(1.0, 0.85, 0.75))
+			_notify(Tr.pack("На могилке %s уже полно цветов.", [String(rec["nick"])]), Color(1.0, 0.85, 0.75))
 		return
 	var lines: PackedStringArray = Graves.epitaph(rec)
 	_notify("%s. %s" % [lines[0], lines[1]], Color(0.9, 0.88, 1.0))
@@ -2623,7 +2628,7 @@ func _collapse() -> void:
 
 
 ## Сон ночь не пропускает: строка тому, кто впервые лёг в сумерках или ночью.
-const NIGHT_SLEEP_NOTE: String = "Ночь не проспать: время идёт как шло. Лежанка снимает усталость и лечит"
+const NIGHT_SLEEP_NOTE: String = "Ночь не проспать: время идёт как шло. Лежанка снимает усталость и лечит"   # i18n: таблица — переводит сток (Game.notify)
 
 
 ## Уснуть на лежанке в точке at (ступни): своя постройка или лежанка в домике.
@@ -2642,8 +2647,8 @@ func sleep_on_bed(at: Vector2) -> bool:
 	if net_role == NetRole.OWNER:
 		_sleep_hold_t = 1.5   # хост подтвердит сон пакетом OWN чуть позже
 	sleep_anim = 1.0   # на лежанку ложатся, а не валятся
-	var how: String = "прыжок" if uses_touch() else "пробел"
-	_notify("Мур-р… Котик уснул на лежанке. Проснуться — %s" % how, Color(0.85, 0.85, 1.0), IDs.I.CAT_BED)
+	var how: String = Tr.word("прыжок") if uses_touch() else Tr.word("пробел")
+	_notify(Tr.pack("Мур-р… Котик уснул на лежанке. Проснуться — %s", [how]), Color(0.85, 0.85, 1.0), IDs.I.CAT_BED)
 	# В Minecraft кровать пропускает ночь — у нас нет: ночью базу защищают. Говорим об этом
 	# один раз, когда котик впервые лёг в сумерках или ночью (docs/kids-controls.md § 4).
 	if (Game.is_night() or Game.is_dusk()) and not has_meta("night_sleep_told"):
@@ -3558,7 +3563,7 @@ func _use_far(at: Vector2) -> String:
 	if _entry_door().is_empty() and not _hand_takes_rmb(cell, null):
 		for h in World.village_houses:
 			if is_instance_valid(h) and ENTRY_DOOR.has_point(at - (h as VillageHouse).door_pos()):
-				return "Подойди к двери — и войдёшь"
+				return Tr.pack("Подойди к двери — и войдёшь")
 	var m = World.machines.get(cell)
 	if m == null or not is_instance_valid(m) or bool(m.can_turn) or _hand_takes_rmb(cell, m):
 		return ""
@@ -3567,7 +3572,7 @@ func _use_far(at: Vector2) -> String:
 	if near.is_empty() or not USE_TAP.has(String(near["kind"])):
 		return ""
 	var item: int = MachineBase.machine_item_id(String(m.kind))
-	return "Подойди ближе" if item == IDs.I.NONE else "Подойди ближе: %s" % DB.item_name(item).to_lower()
+	return Tr.pack("Подойди ближе") if item == IDs.I.NONE else Tr.pack("Подойди ближе: %s", [Tr.word(DB.item_name(item), true)])
 
 
 ## Проглотить ли ПКМ: решение — на первом кадре нажатия и держится до отпускания (как
@@ -3719,30 +3724,30 @@ func _ghost_step(down: bool) -> void:
 		if global_position.y - at.y > REACH * 0.7:
 			_notify("Высоко — построй ступеньки и заберись к призраку", Color(1.0, 0.6, 0.5))
 		else:
-			_notify("%s — подойди к призраку ближе" % DENY_FAR, Color(1.0, 0.6, 0.5))
+			_notify(Tr.pack("%s — подойди к призраку ближе", [Tr.word(DENY_FAR)]), Color(1.0, 0.6, 0.5))
 		return
 	if bool(e["done"]):
 		var set_m = World.machines.get(cell)
 		if set_m != null and is_instance_valid(set_m) and bool(set_m.can_turn):
 			_ghost_mute = true
-			_notify("«%s» уже стоит как на схеме — крутить не нужно" % need_name, C_GHOST_NOTE, need)
+			_notify(Tr.pack("«%s» уже стоит как на схеме — крутить не нужно", [Tr.word(need_name)]), C_GHOST_NOTE, need)
 		return
 	if bool(e["busy"]):
 		_ghost_mute = true
 		var other = World.machines.get(cell)
 		if other != null and is_instance_valid(other):
-			_notify("Клетка занята: убери «%s» — по схеме здесь «%s»" % [
-					DB.item_name(MachineBase.machine_item_id(String(other.kind))), need_name], C_GHOST_DENY, need)
+			_notify(Tr.pack("Клетка занята: убери «%s» — по схеме здесь «%s»", [
+					Tr.word(DB.item_name(MachineBase.machine_item_id(String(other.kind)))), Tr.word(need_name)]), C_GHOST_DENY, need)
 		else:
-			_notify("Клетка занята: выкопай её — по схеме здесь «%s»" % need_name, C_GHOST_DENY, need)
+			_notify(Tr.pack("Клетка занята: выкопай её — по схеме здесь «%s»", [Tr.word(need_name)]), C_GHOST_DENY, need)
 		return
 	match _take_in_hand(need):
 		Hand.WAIT:
 			_ghost_mute = true
-			_notify("«%s» из рюкзака — в лапе. Нажми на призрак ещё раз" % need_name, C_GHOST_NOTE, need)
+			_notify(Tr.pack("«%s» из рюкзака — в лапе. Нажми на призрак ещё раз", [Tr.word(need_name)]), C_GHOST_NOTE, need)
 		Hand.NONE:
 			_ghost_mute = true
-			_notify("Сюда нужен блок «%s» — в рюкзаке его нет" % need_name, C_GHOST_DENY, need)
+			_notify(Tr.pack("Сюда нужен блок «%s» — в рюкзаке его нет", [Tr.word(need_name)]), C_GHOST_DENY, need)
 
 
 ## Взять предмет в лапу: ячейка хотбара, где он лежит; лежит глубже в рюкзаке — меняется
@@ -4069,7 +4074,7 @@ func _break_tile(cell: Vector2i) -> void:
 		# «Котячья удача»: в руде — вторая.
 		if _ore_drop(drop) and randf() < Skills.luck(skills):
 			ItemEntity.drop(drop, 1, World.cell_to_world(cell) + Vector2(0.0, -4.0))
-			_notify("Котячья удача! Ещё %s" % DB.item_name(drop).to_lower(), Color(1.0, 0.9, 0.5), drop)
+			_notify(Tr.pack("Котячья удача! Ещё %s", [Tr.word(DB.item_name(drop), true)]), Color(1.0, 0.9, 0.5), drop)
 	# Обшивка на сломанной клетке остаётся: это фон, не часть тайла.
 
 
@@ -4105,9 +4110,9 @@ func _ore_drop(drop: int) -> bool:
 
 ## Почему клетку нельзя занять предметом в руке. Пустая строка — можно.
 ## Тексты приёмки (#312): «Занято», «Далеко», «Пересекается с героем».
-const DENY_BUSY: String = "Занято"
-const DENY_FAR: String = "Далеко"
-const DENY_HERO: String = "Пересекается с героем"
+const DENY_BUSY: String = "Занято"   # i18n: таблица — переводит сток (Game.notify)
+const DENY_FAR: String = "Далеко"   # i18n: таблица — переводит сток (Game.notify)
+const DENY_HERO: String = "Пересекается с героем"   # i18n: таблица — переводит сток (Game.notify)
 
 func place_denial(cell: Vector2i) -> String:
 	if not World.in_bounds(cell.x, cell.y):
@@ -4290,7 +4295,7 @@ func _pylon_placed(c: Vector2i) -> void:
 		if why != "":
 			_notify(why, Color(1.0, 0.75, 0.55))
 		else:
-			_notify("Опора стоит. Поставь вторую не дальше %d клеток — и натяни между ними трос" % int(Balance.CABLE_RANGE),
+			_notify(Tr.pack("Опора стоит. Поставь вторую не дальше %d клеток — и натяни между ними трос", [int(Balance.CABLE_RANGE)]),
 					Color(0.8, 0.92, 1.0), IDs.I.CABLE)
 		return
 	if inv.count_of(IDs.I.CABLE) <= 0:
@@ -4301,7 +4306,7 @@ func _pylon_placed(c: Vector2i) -> void:
 	cw.link(c, to)
 	inv.remove_id(IDs.I.CABLE, 1)
 	var tiles: int = roundi(Cableway.station(c).distance_to(Cableway.station(to)) / float(World.TILE))
-	_notify("Канат натянут сам: %s (трос из рюкзака)" % Graves.cells(tiles), Color(0.8, 0.92, 1.0), IDs.I.CABLE)
+	_notify(Tr.pack("Канат натянут сам: %s (трос из рюкзака)", [Graves.cells(tiles)]), Color(0.8, 0.92, 1.0), IDs.I.CABLE)
 
 
 ## Повесить гондолу на канат опоры у курсора (клетка опоры или её мачта).
@@ -4388,14 +4393,14 @@ func _use_bucket(cell: Vector2i, id: int) -> void:
 	var body: Dictionary = Fishery.body_at(wc) if wc.x >= 0 else {}
 	if not body.is_empty() and int(body["cap"]) > 0:
 		if Fishery.add(body, 1) <= 0:
-			_notify("В этом водоёме рыбе уже тесно: %s." % Fishery.stock_text(Fishery.count(body), int(body["cap"])),
+			_notify(Tr.pack("В этом водоёме рыбе уже тесно: %s.", [Fishery.stock_text(Fishery.count(body), int(body["cap"]))]),
 					Color(1.0, 0.75, 0.55), IDs.I.BUCKET_FISH)
 			return
 		if target.x >= 0:
 			World.pour_fluid(target, World.FLUID_MAX)
 		_swap_bucket(IDs.I.BUCKET)
 		_sfx_here("pickup", -8.0, 1.5)
-		_notify("Рыбка выпущена: %s. Двух хватит, чтобы пруд ожил." % Fishery.stock_text(Fishery.count(body), int(body["cap"])),
+		_notify(Tr.pack("Рыбка выпущена: %s. Двух хватит, чтобы пруд ожил.", [Fishery.stock_text(Fishery.count(body), int(body["cap"]))]),
 				Color(0.75, 1.0, 0.7), IDs.I.BUCKET_FISH)
 		return
 	if target.x < 0:
@@ -4404,7 +4409,7 @@ func _use_bucket(cell: Vector2i, id: int) -> void:
 	World.pour_fluid(target, World.FLUID_MAX)
 	_swap_bucket(IDs.I.BUCKET)
 	Game.give_fish(self, 1)
-	_notify("Пруда тут нет: рыбке нужно хотя бы %d клеток воды. Рыбка — в кошелёк." % Balance.POND_MIN_CELLS,
+	_notify(Tr.pack("Пруда тут нет: рыбке нужно хотя бы %d клеток воды. Рыбка — в кошелёк.", [Balance.POND_MIN_CELLS]),
 			Color(1.0, 0.85, 0.6), IDs.I.BUCKET_FISH)
 
 
@@ -4624,12 +4629,12 @@ func _eat(id: int, food: float) -> void:
 	fatigue -= perk
 	inv.remove_at(inv.selected, 1)
 	_sfx_here("pickup", -6.0, 1.5)
-	var parts: PackedStringArray = PackedStringArray()
+	var parts: Array = []
 	if heal >= 1.0:
-		parts.append("+%d здоровья" % int(heal))
+		parts.append(Tr.pack("+%d здоровья", [int(heal)]))
 	if perk >= 1.0:
-		parts.append("−%d усталости" % int(perk))
-	_notify("Ням! %s: %s" % [DB.item_name(id), ", ".join(parts)], Color(1.0, 0.8, 0.75))
+		parts.append(Tr.pack("−%d усталости", [int(perk)]))
+	_notify(Tr.pack("Ням! %s: %s", [Tr.word(DB.item_name(id)), Tr.join(parts)]), Color(1.0, 0.8, 0.75))
 
 
 ## Обшивка — фон клетки. На стене и на воздухе лежит одинаково: луч её не видит.
@@ -5081,11 +5086,11 @@ func _pail_put(m: FishPail) -> void:
 	if m == null or not is_instance_valid(m):
 		return
 	if not m.mine(self):
-		_notify("Это копилка котика %s — свою поставь рядом со своими работниками" % (
-				m.owner_nick if m.owner_nick != "" else "другого игрока"), Color(1.0, 0.75, 0.55))
+		_notify(Tr.pack("Это копилка котика %s — свою поставь рядом со своими работниками", [
+				m.owner_nick if m.owner_nick != "" else Tr.word("другого игрока")]), Color(1.0, 0.75, 0.55))
 		return
 	if m.room() <= 0:
-		_notify("Копилка полна: %s" % FishPail.fishes(m.fish), Color(1.0, 0.86, 0.5))
+		_notify(Tr.pack("Копилка полна: %s", [FishPail.fishes(m.fish)]), Color(1.0, 0.86, 0.5))
 		return
 	# Мастерская кошелёк профиля не трогает: рыбки в копилку там кладутся даром.
 	var free: bool = (Game.scenario_mode and not Game.fish_in_scenario) or Game.creative
@@ -5105,7 +5110,7 @@ func _pail_put(m: FishPail) -> void:
 		m.put(n)
 	_sfx_self("coin", -8.0)
 	var total: int = m.fish + (n if net_role == NetRole.OWNER else 0)
-	_notify("В копилку: %s. %s" % [FishPail.fishes(n), m.lasts_line(total)], Color(1.0, 0.86, 0.5))
+	_notify(Tr.pack("В копилку: %s. %s", [FishPail.fishes(n), m.lasts_line(total)]), Color(1.0, 0.86, 0.5))
 
 
 ## Копилка в лапе, E по своей стоящей копилке: вложить — стоящая растёт на уровень, её зона
@@ -5115,11 +5120,11 @@ func _pail_grow(m: FishPail) -> void:
 	if m == null or not is_instance_valid(m):
 		return
 	if not m.mine(self):
-		_notify("Это копилка котика %s — вырастить можно только свою" % (
-				m.owner_nick if m.owner_nick != "" else "другого игрока"), Color(1.0, 0.75, 0.55))
+		_notify(Tr.pack("Это копилка котика %s — вырастить можно только свою", [
+				m.owner_nick if m.owner_nick != "" else Tr.word("другого игрока")]), Color(1.0, 0.75, 0.55))
 		return
 	if m.level >= FishPail.max_level():
-		_notify("Копилка уже самая большая: зона — %s." % FishPail.steps_text(m.reach()), Color(1.0, 0.86, 0.5),
+		_notify(Tr.pack("Копилка уже самая большая: зона — %s.", [FishPail.steps_text(m.reach())]), Color(1.0, 0.86, 0.5),
 				IDs.I.FISH_PAIL)
 		return
 	if net_role == NetRole.OWNER:
@@ -5151,16 +5156,15 @@ func _rent(m: SkiRental) -> void:
 	var cost: int = m.price_for(self, id)
 	var free: bool = cost == 0 or (Game.scenario_mode and not Game.fish_in_scenario) or Game.creative
 	if not free and not Profile.spend_fish(cost):
-		_notify("Нужно %s, а у тебя %d. Рыбки дают котики за задания, рыбалка и рассветы" % [
-				SkiRental.fish(cost), Profile.read_fish()], Color(1.0, 0.75, 0.55))
+		_notify(Tr.pack("Нужно %s, а у тебя %d. Рыбки дают котики за задания, рыбалка и рассветы", [
+				SkiRental.fish(cost), Profile.read_fish()]), Color(1.0, 0.75, 0.55))
 		return
-	var what: String = DB.item_name(id).to_lower()
 	if net_role == NetRole.OWNER:
 		InvOps.send(NetCodec.InvOp.RENT, {"item": id}, func(ok: bool, text: String) -> void:
 			if not ok:
 				if not free:
 					Profile.add_fish(cost)
-				_notify(text if text != "" else "Прокат не выдал — рыбки вернулись", Color(1.0, 0.75, 0.55)))
+				_notify(text if text != "" else Tr.pack("Прокат не выдал — рыбки вернулись"), Color(1.0, 0.75, 0.55)))
 	else:
 		var why: String = SkiRental.hand_out(self, id)
 		if why != "":
@@ -5170,11 +5174,11 @@ func _rent(m: SkiRental) -> void:
 			return
 		_select_item(int(Balance.RENT_ITEM[id]))
 	_sfx_self("coin", -6.0)   # монетка — тому, кто платит (рыбки свои)
-	var deal: String = "бесплатно, прокат твой" if cost == 0 else "за %s" % SkiRental.fish(cost, true)
+	var deal: String = Tr.word("бесплатно, прокат твой") if cost == 0 else Tr.pack("за %s", [SkiRental.fish(cost, true)])
 	if Game.creative and cost > 0:
-		deal = "бесплатно: это мастерская"
-	_notify("Прокат: %s на %d мин %s — катись с горки!" % [what, m.minutes(), deal], Color(1.0, 0.86, 0.5),
-			int(Balance.RENT_ITEM[id]))
+		deal = Tr.word("бесплатно: это мастерская")
+	_notify(Tr.pack("Прокат: %s на %d мин %s — катись с горки!", [Tr.word(DB.item_name(id), true), m.minutes(), deal]),
+			Color(1.0, 0.86, 0.5), int(Balance.RENT_ITEM[id]))
 
 
 ## Лавка Города котиков (CityShop, docs/city.md, «Лавки»): купить товар дня у вещи kind.
@@ -5277,14 +5281,14 @@ func rent_seconds(gear: int) -> float:
 
 ## Почему снаряжение gear сейчас не взять и не продлить ("" — можно): срок ещё большой.
 ## Продлевают, когда осталось не больше Balance.RENT_EXTEND_AT срока, — случайное второе
-## нажатие E не берёт рыбки зря.
+## нажатие E не берёт рыбки зря. Ответ — для стока (Tr.pack): его переводит тот, кто покажет.
 func rent_extend_denial(gear: int, minutes: int) -> String:
 	var left: float = rent_seconds(gear)
 	var gate: float = float(minutes) * 60.0 * Balance.RENT_EXTEND_AT
 	if left <= gate:
 		return ""
-	return "Прокат: %s ещё на %s. Продлить можно, когда останется меньше %s" % [
-			DB.item_name(gear).to_lower(), SkiRental.clock(left), SkiRental.clock(gate)]
+	return Tr.pack("Прокат: %s ещё на %s. Продлить можно, когда останется меньше %s", [
+			Tr.word(DB.item_name(gear), true), SkiRental.clock(left), SkiRental.clock(gate)])
 
 
 ## Взять снаряжение gear напрокат (хост и одиночная): прокатная копия в рюкзак и срок.
@@ -5292,12 +5296,12 @@ func rent_extend_denial(gear: int, minutes: int) -> String:
 func rent_take(gear: int) -> String:
 	var item: int = int(Balance.RENT_ITEM.get(gear, 0))
 	if item == 0:
-		return "В прокате такого нет"
+		return "В прокате такого нет"   # i18n: таблица — переводит сток: свой герой или ответ хоста клиенту
 	var early: String = rent_extend_denial(gear, Game.rent_minutes)
 	if early != "":
 		return early
 	if inv.count_of(item) == 0 and inv.add(item, 1) > 0:
-		return "Рюкзак полон — прокатное некуда положить"
+		return "Рюкзак полон — прокатное некуда положить"   # i18n: таблица — переводит сток: свой герой или ответ хоста клиенту
 	rent_left[gear] = rent_seconds(gear) + float(Game.rent_minutes) * 60.0
 	_rent_warned.erase(gear)
 	_rent_over.erase(gear)
@@ -5316,14 +5320,14 @@ func _tick_rent(dt: float) -> void:
 			if left <= Balance.RENT_WARN and not _rent_warned.has(gear) \
 					and float(Game.rent_minutes) * 60.0 > Balance.RENT_WARN * 2.0:
 				_rent_warned[gear] = true
-				_notify("Прокат: %s — осталась минута. Продлить можно у проката" % DB.item_name(gear).to_lower(),
+				_notify(Tr.pack("Прокат: %s — осталась минута. Продлить можно у проката", [Tr.word(DB.item_name(gear), true)]),
 						Color(1.0, 0.86, 0.5), int(Balance.RENT_ITEM[gear]))
 			continue
 		var coasting: bool = ride_gear() == gear and (not on_ground or absf(vel.x) > Balance.RENT_COAST)
 		if coasting and -left < Balance.RENT_GRACE:
 			if not _rent_over.has(gear):
 				_rent_over[gear] = true
-				_notify("Срок проката вышел. Докатись — и прокат заберёт %s" % DB.item_name(gear).to_lower(),
+				_notify(Tr.pack("Срок проката вышел. Докатись — и прокат заберёт %s", [Tr.word(DB.item_name(gear), true)]),
 						Color(1.0, 0.86, 0.5), int(Balance.RENT_ITEM[gear]))
 			continue
 		_rent_return(gear, "Срок проката вышел: прокат забрал %s")
@@ -5347,7 +5351,8 @@ func _rent_sweep() -> void:
 
 
 ## Прокат забирает снаряжение gear: копии из рюкзака, срок закрыт. text — что сказать
-## герою (%s — название снаряжения), "" — молча.
+## герою (%s — название снаряжения), "" — молча: шаблон, его переводит получатель (Tr.pack).
+# i18n: таблицы _rent_return:1
 func _rent_return(gear: int, text: String) -> void:
 	var item: int = int(Balance.RENT_ITEM.get(gear, 0))
 	var n: int = inv.count_of(item)
@@ -5358,7 +5363,7 @@ func _rent_return(gear: int, text: String) -> void:
 	_rent_over.erase(gear)
 	_rent_push(gear)
 	if text != "":
-		_notify(text % DB.item_name(gear).to_lower(), Color(1.0, 0.86, 0.5), item)
+		_notify(Tr.pack(text, [Tr.word(DB.item_name(gear), true)]), Color(1.0, 0.86, 0.5), item)
 
 
 ## Герой погиб (хост и одиночная): прокатное возвращается в прокат, а не падает в мешок.
@@ -5368,9 +5373,9 @@ func _rent_on_death() -> void:
 		if rent_left.has(gear) or inv.count_of(int(Balance.RENT_ITEM[gear])) > 0:
 			_rent_return(int(gear), "")
 	if SkiRental.release_owned(self) > 0:
-		var who: String = nick if nick != "" else String(Net.local_profile.get("nick", "Котик"))
-		NetCoop.team_notify("%s погиб — его прокат теперь ничей. Кто первый нажмёт E у проката, тот и хозяин" % who,
-				Color(1.0, 0.86, 0.5))
+		var who: String = nick if nick != "" else String(Net.local_profile.get("nick", ""))
+		NetCoop.team_notify(Tr.pack("%s погиб — его прокат теперь ничей. Кто первый нажмёт E у проката, тот и хозяин",
+				[who if who != "" else Tr.word("Котик")]), Color(1.0, 0.86, 0.5))
 
 
 ## Хост → владельцу героя: остаток срока снаряжения gear (личное событие Ev.RENT).
@@ -6042,7 +6047,7 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 			if left < sel.count:
 				inv.remove_at(inv.selected, sel.count - left)
 				_sfx_here("place", -12.0)
-				_notify("Загружено: %s" % load_name, Color(0.7, 0.9, 1.0))
+				_notify(Tr.pack("Загружено: %s", [Tr.word(load_name)]), Color(0.7, 0.9, 1.0))
 	# Разбор постройки (DISMANTLE): удержание E с пустой рукой снимает машину и
 	# возвращает её предмет в инвентарь. Отпустил раньше — ничего не разобрано.
 	var dm: MachineBase = _dismantle_node(tg, kind)
@@ -6119,8 +6124,8 @@ func _try_pickup(cell: Vector2i) -> bool:
 	if bool(m.permanent):
 		# Машину соседа по миру (KeeperPost, MachineBase.kept) забрать нельзя, но крутить и
 		# настраивать можно: об этом и говорим.
-		_notify("Это штука соседа: забрать нельзя, а покрутить и настроить — можно" if bool(m.get("kept"))
-				else "Это постройка базы — её нельзя забрать", Color(1.0, 0.6, 0.5))
+		_notify(Tr.pack("Это штука соседа: забрать нельзя, а покрутить и настроить — можно") if bool(m.get("kept"))
+				else Tr.pack("Это постройка базы — её нельзя забрать"), Color(1.0, 0.6, 0.5))
 		return true
 	if m is Chest and not _chest_empty(m):
 		_notify(_chest_full_text(m), Color(1.0, 0.6, 0.5), MachineBase.machine_item_id(String(m.kind)))
@@ -6138,10 +6143,10 @@ func _try_pickup(cell: Vector2i) -> bool:
 ## Сундук или ящик запроса с вещами не забирается: что сделать сначала (теми же словами,
 ## что и подсказка _tip_pickup).
 func _chest_full_text(m) -> String:
-	var name: String = DB.item_name(MachineBase.machine_item_id(String(m.kind)))
+	var name: String = Tr.word(DB.item_name(MachineBase.machine_item_id(String(m.kind))))
 	if uses_touch():
-		return "%s не пуст: открой [E] и вынь всё — над хотбаром появится кнопка «Забрать»" % name
-	return "%s не пуст: открой [E] и вынь всё, потом наведи и нажми X" % name
+		return Tr.pack("%s не пуст: открой [E] и вынь всё — над хотбаром появится кнопка «Забрать»", [name])
+	return Tr.pack("%s не пуст: открой [E] и вынь всё, потом наведи и нажми X", [name])
 
 
 ## ЛКМ (на телефоне — тап) по своей машине: подсказать, как её забрать (X или кнопка
@@ -6160,17 +6165,17 @@ func _tip_pickup(cell: Vector2i) -> void:
 		return
 	_pickup_tip_t = PICKUP_TIP_GAP
 	_pickup_tip_cell = cell
-	var name: String = DB.item_name(MachineBase.machine_item_id(String(m.kind)))
+	var name: String = Tr.word(DB.item_name(MachineBase.machine_item_id(String(m.kind))))
 	var touch: bool = uses_touch()
 	if full and touch:
-		_notify("Забрать «%s»: открой [E] и вынь всё — над хотбаром появится кнопка «Забрать»" % name,
+		_notify(Tr.pack("Забрать «%s»: открой [E] и вынь всё — над хотбаром появится кнопка «Забрать»", [name]),
 				Color(1.0, 0.85, 0.45))
 	elif full:
-		_notify("Забрать «%s»: открой [E] и вынь всё, потом наведи и нажми X" % name, Color(1.0, 0.85, 0.45))
+		_notify(Tr.pack("Забрать «%s»: открой [E] и вынь всё, потом наведи и нажми X", [name]), Color(1.0, 0.85, 0.45))
 	elif touch:
-		_notify("Забрать «%s»: кнопка «Забрать» над хотбаром" % name, Color(1.0, 0.85, 0.45))
+		_notify(Tr.pack("Забрать «%s»: кнопка «Забрать» над хотбаром", [name]), Color(1.0, 0.85, 0.45))
 	else:
-		_notify("Забрать «%s»: наведи и нажми X" % name, Color(1.0, 0.85, 0.45))
+		_notify(Tr.pack("Забрать «%s»: наведи и нажми X", [name]), Color(1.0, 0.85, 0.45))
 
 
 ## Стартовый набор кладётся молча: девять «новых находок» разом — стена текста.
@@ -6198,13 +6203,12 @@ func _on_item_first_seen(id: int) -> void:
 		return
 	var touch: bool = uses_touch()
 	if id == IDs.I.FIREWORK:
-		var how: String = "кнопка «Ракета»" if touch else "F"
 		if has_elytra():
-			_notify("Фейерверк! В полёте на элитрах — %s: рывок вверх. С земли — взлёт" % how,
-					Color(1.0, 0.82, 0.55), IDs.I.FIREWORK)
+			_notify(Tr.pack("Фейерверк! В полёте на элитрах — %s: рывок вверх. С земли — взлёт",
+					[Tr.word("кнопка «Ракета»") if touch else "F"]), Color(1.0, 0.82, 0.55), IDs.I.FIREWORK)
 		else:
-			_notify("Фейерверк! %s — салют. С элитрами он поднимет в небо" % how.capitalize(),
-					Color(1.0, 0.82, 0.55), IDs.I.FIREWORK)
+			_notify(Tr.pack("Фейерверк! %s — салют. С элитрами он поднимет в небо",
+					[Tr.word("Кнопка «Ракета»") if touch else "F"]), Color(1.0, 0.82, 0.55), IDs.I.FIREWORK)
 		return
 	if touch:
 		_notify("Элитры! В прыжке нажми прыжок ещё раз — полетишь", Color(0.85, 0.78, 1.0), IDs.I.ELYTRA)
@@ -6238,15 +6242,15 @@ func _dismantle(m: MachineBase) -> void:
 		if lens_left > 0:
 			ItemEntity.drop(IDs.I.LENS, lens_left, global_position)
 	_sfx_here("pickup", -10.0, 1.1)
-	var back: String = DB.item_name(item)
+	var back: String = Tr.word(DB.item_name(item))
 	if count > 1:
-		back += " × %d" % count
+		back = Tr.pack("%s × %d", [back, count])
 	if had_lens:
-		back += " и линза"
+		back = Tr.pack("%s и линза", [back])
 	if dropped:
-		_notify("Рюкзак полон — %s у ног" % back, Color(1.0, 0.85, 0.45))
+		_notify(Tr.pack("Рюкзак полон — %s у ног", [back]), Color(1.0, 0.85, 0.45))
 	else:
-		_notify("Забрано: %s" % back, Color(0.8, 0.9, 0.75))
+		_notify(Tr.pack("Забрано: %s", [back]), Color(0.8, 0.9, 0.75))
 	_arm_touch_build(item)
 
 
@@ -6298,18 +6302,18 @@ func _read_terminal(t: Vector2i) -> void:
 ## Кольцо не рисуем: цвет кольца сеть не несёт, а импульс Q занимает свой FX.
 func _announce_terminal(chapter: int, blueprint_id: int, gift: Array) -> void:
 	var place: String = Lore.chapter_place(chapter) if chapter >= 0 else ""
-	var where: String = "Терминал «%s»" % place if place != "" else "Терминал"
+	var where: String = Tr.pack("Терминал «%s»", [place]) if place != "" else Tr.word("Терминал")
 	if blueprint_id >= 0:
 		var label: String = Game.blueprint_label(Game.blueprint_name(blueprint_id))
-		_notify("Чертёж: %s" % label, Color(0.45, 0.9, 1.0))
-		_notify("%s: глава журнала, чертёж и подарок." % where, Color(0.4, 0.95, 0.6))
+		_notify(Tr.pack("Чертёж: %s", [Tr.word(label)]), Color(0.45, 0.9, 1.0))
+		_notify(Tr.pack("%s: глава журнала, чертёж и подарок.", [where]), Color(0.4, 0.95, 0.6))
 	else:
-		_notify("%s: глава журнала и подарок." % where, Color(0.4, 0.95, 0.6))
+		_notify(Tr.pack("%s: глава журнала и подарок.", [where]), Color(0.4, 0.95, 0.6))
 	if not gift.is_empty():
-		var parts: PackedStringArray = PackedStringArray()
+		var parts: Array = []
 		for e in gift:
-			parts.append("%s ×%d" % [DB.item_name(int(e[0])), int(e[1])])
-		_notify("Подарок: " + ", ".join(parts), Color(0.85, 0.8, 0.45))
+			parts.append(Tr.pack("%s ×%d", [Tr.word(DB.item_name(int(e[0]))), int(e[1])]))
+		_notify(Tr.pack("Подарок: %s", [Tr.join(parts)]), Color(0.85, 0.8, 0.45))
 
 
 ## Ремонт хламом: +Balance.REPAIR_PER_SCRAP HP машине-цели E (ET_REPAIR) за
@@ -6327,8 +6331,8 @@ func _repair(best: MachineBase) -> void:
 	inv.remove_at(inv.selected, 1)
 	_sfx_here("place", -10.0, 1.2)
 	_fx(NetCodec.Fx.CHIP_REPAIR, World.cell_to_world(best.cell))
-	_notify("Ремонт: %s %d/%d" % [DB.item_name(MachineBase.machine_item_id(best.kind)),
-			int(best.hp), int(best.max_hp)], Color(0.7, 0.95, 0.7))
+	_notify(Tr.pack("Ремонт: %s %d/%d", [Tr.word(DB.item_name(MachineBase.machine_item_id(best.kind))),
+			int(best.hp), int(best.max_hp)]), Color(0.7, 0.95, 0.7))
 
 
 func collect(item_id: int, count: int) -> int:
@@ -6364,8 +6368,8 @@ func _bag_full_note() -> void:
 	if Game.game_time - _bag_note_t < 20.0:
 		return
 	_bag_note_t = Game.game_time
-	var more: String = " или выучи «Большой рюкзак» (пауза → «Навыки котика»)" if inv.open < inv.size else ""
-	_notify("Рюкзак полон: что не влезло, подождёт на земле. Сложи лишнее в сундук%s." % more, Color(1.0, 0.8, 0.45))
+	var more: String = Tr.word(" или выучи «Большой рюкзак» (пауза → «Навыки котика»)") if inv.open < inv.size else ""
+	_notify(Tr.pack("Рюкзак полон: что не влезло, подождёт на земле. Сложи лишнее в сундук%s.", [more]), Color(1.0, 0.8, 0.45))
 
 
 func damage(amount: float, knock: Vector2, cause: String = "") -> void:
@@ -6414,7 +6418,7 @@ func _die() -> void:
 	_net_own_bag(drop_hotbar_bag())   # СЕТЬ (ADR-002 § 4.7): мешок — сначала владельцу
 	# Могилка на месте гибели — своя у каждого места (Graves). Ставит тот, кто считает урон.
 	if Net.is_authority() and not Game.in_mission():
-		var who: String = nick if nick != "" else String(Net.local_profile.get("nick", "Котик"))
+		var who: String = nick if nick != "" else String(Net.local_profile.get("nick", "Котик"))   # i18n: нет — имя в записи могилки: данные, как ник
 		World.add_grave(Graves.make(global_position, who, Avatar.resolve(look, Profile.Look.COLOR),
 				Game.day_number, last_cause))
 	last_cause = ""
@@ -7487,8 +7491,8 @@ func request_base_mark(c: Chest) -> bool:
 
 ## Грузовая гондола: что сказать, когда ящик заказа встал у опоры и когда гондолу повесили на
 ## линию, где ящик заказа уже есть.
-const NOTE_ORDER_AT_PYLON: String = "Ящик заказа у опоры: гондола привезёт заказанное с других станций"
-const NOTE_GONDOLA_CARGO: String = "Гондола на канате! Она возит и груз — в ящик заказа у опоры"
+const NOTE_ORDER_AT_PYLON: String = "Ящик заказа у опоры: гондола привезёт заказанное с других станций"   # i18n: таблица — переводит сток (Game.notify)
+const NOTE_GONDOLA_CARGO: String = "Гондола на канате! Она возит и груз — в ящик заказа у опоры"   # i18n: таблица — переводит сток (Game.notify)
 
 
 ## Игрок поставил машину. Сундук запоминает, чей он: иначе чужой неотличим от своего.
@@ -7791,9 +7795,9 @@ func _net_terminal_read(chapter: int, blueprint_id: int) -> void:
 	if not Net.is_host():
 		return
 	var place: String = Lore.chapter_place(chapter) if chapter >= 0 else ""
-	var what: String = "терминал «%s»" % place if place != "" else "терминал"
-	var got: String = "глава журнала, чертёж и подарок" if blueprint_id >= 0 else "глава журнала и подарок"
-	NetCoop.team_notify("%s: %s прочитан — %s." % [nick, what, got], Color(0.4, 0.95, 0.6))
+	var what: String = Tr.pack("терминал «%s»", [place]) if place != "" else Tr.word("терминал")
+	var got: String = Tr.word("глава журнала, чертёж и подарок") if blueprint_id >= 0 else Tr.word("глава журнала и подарок")
+	NetCoop.team_notify(Tr.pack("%s: %s прочитан — %s.", [nick, what, got]), Color(0.4, 0.95, 0.6))
 
 
 ## Мешок с хотбаром погибшего — MP_BAG_OWNER_LOCK с поднимает только владелец (по uid).
