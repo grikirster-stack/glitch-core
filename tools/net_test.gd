@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 114
-const SCHEMA_HASH: String = "5f0ad88d3686e08f7828bd4a57b7a716"
+const SCHEMA_PROTO: int = 115
+const SCHEMA_HASH: String = "e6776ed83467c3270d3c3f4b262689be"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -539,7 +539,7 @@ func _codec() -> bool:
 			and NetCodec.Ev.ALBUM == NetCodec.Ev.THREAD + 1
 			and NetCodec.decode_event(NetCodec.encode_album(Vector2.ZERO, 1, 2) + PackedByteArray([0])).is_empty()
 			and NetCodec.decode_event(NetCodec.encode_album(Vector2.ZERO, 1, 2).slice(0, 6)).is_empty(), str(ea))
-	# Задачки заводного котика гостю (PROTO 114): хост говорит владельцу героя, какие задачки решил его пуск.
+	# Задачки заводного котика гостю (PROTO 115): хост говорит владельцу героя, какие задачки решил его пуск.
 	var ek: Dictionary = NetCodec.decode_event(NetCodec.encode_tasks(Vector2(40, 50), 0x0805))
 	ok("EVENT задачки котика: маска u16, старшие биты срезаны; битый → {}", ek.get("type") == NetCodec.Ev.TASKS
 			and int(ek.get("tasks", -1)) == 0x0805 and NetCodec.Ev.TASKS == NetCodec.Ev.ALBUM + 1
