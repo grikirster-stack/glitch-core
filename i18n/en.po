@@ -7233,7 +7233,7 @@ msgstr "BOOM! %s · %d m"
 
 #: scripts/machines/scoreboard.gd
 msgid "ЖДЁМ ПЕРВЫЙ ЗАЕЗД!"
-msgstr "WAITING FOR THE FIRST RUN!"
+msgstr "AWAITING FIRST RUN!"
 
 #: scripts/machines/scoreboard.gd
 msgid "КУРОРТ «МУР-ГЛИТЧ»"

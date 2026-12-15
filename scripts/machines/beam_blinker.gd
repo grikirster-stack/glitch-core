@@ -28,7 +28,7 @@ func half_ticks() -> int:
 
 
 func seconds_text() -> String:
-	return (tr("%.1f с") % (float(half_ticks()) / float(Balance.LOGIC_HZ))).replace(".", ",")
+	return Tr.decimal(tr("%.1f с") % (float(half_ticks()) / float(Balance.LOGIC_HZ)))
 
 
 func logic_step(tick: int) -> void:

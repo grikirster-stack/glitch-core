@@ -44,7 +44,7 @@ func seconds() -> float:
 
 ## «0,5 с» — для подсказки и уведомления.
 func seconds_text() -> String:
-	return (tr("%.1f с") % seconds()).replace(".", ",")
+	return Tr.decimal(tr("%.1f с") % seconds())
 
 
 func beam_reset_inputs() -> void:
