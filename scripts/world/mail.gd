@@ -15,6 +15,10 @@ extends RefCounted
 ##     не возил — цена растёт на десятую в день, до полутора. Возить выгодно разное.
 ##   * Доверие края растёт с каждым выполненным заказом: заказы становятся крупнее.
 ##
+##   * Мир созвездия (ADR-009 § 7, этап К5): если соседу другого мира чего-то не хватает, один
+##     из заказов дня — от этого мира. Ракета увозит товар туда по-настоящему: посылка ложится
+##     в папку созвездия (Links.send_parcel), и мир-получатель кладёт её в сундук своего соседа.
+##
 ## Здесь — правила и числа. Состояние хозяина — в Farm.state(uid)["mail"] (сохранение мира),
 ## рисунок и подсказки — в постройке (MailPad). Считает хост.
 
@@ -66,6 +70,23 @@ const LETTERS: Dictionary = {
 		"У нас тепло. Даже слишком. Присылай ещё!"],
 }
 
+## Заказ настоящего мира созвездия: у края вместо имени — WORLD и имя мира в созвездии
+## («@glade»). Что такой мир может попросить: предмет → [сколько в заказе, рыбок] — те же ~15 с
+## труда за рыбку (сверяет tools/economy_audit.py). Свои блоки мира и машины, которых не
+## сделать в любом краю, сюда не входят.
+const WORLD: String = "@"
+const WORLD_GOODS: Dictionary = {
+	IDs.I.RUBBER: [10, 4], IDs.I.GLASS: [20, 4], IDs.I.LAMP: [7, 4], IDs.I.COAL: [20, 4], IDs.I.LOG: [30, 4],
+	IDs.I.STONE: [30, 4], IDs.I.MUSH_CAP: [30, 4], IDs.I.PANEL: [50, 4], IDs.I.PLATE: [10, 4],
+	IDs.I.EMBER: [3, 4], IDs.I.CLOCKWORK: [2, 4],
+}
+## Чего ждёт сосед мира — в его карточке не больше стольких строк.
+const WORLD_ASKS: int = 3
+## Письма из мира созвездия: «{keeper}» — имя его соседа. Род имени неизвестен — без «он».
+# i18n: таблица
+const WORLD_LETTERS: Array = ["{keeper}: спасибо! Посылка уже в деле.", "{keeper} передаёт привет: всё пригодилось.",
+		"{keeper} говорит «Мяу!» — это значит «спасибо».", "Твоя посылка уже на месте — прилетай посмотреть!"]
+
 
 static func fresh() -> Dictionary:
 	return {"day": -1, "orders": [], "away": false, "due": 0, "from": [], "till": 0, "demand": {}, "trust": {},
@@ -94,21 +115,102 @@ static func clean(v) -> Dictionary:
 		out["cell"] = v["cell"]
 	if v.get("orders") is Array:
 		for e in v["orders"]:
-			if e is Array and (e as Array).size() >= 4 and GOODS.has(String(e[0])) and DB.item_defs.has(int(e[1])) \
-					and (out["orders"] as Array).size() < Balance.MAIL_ORDERS:
-				out["orders"].append([String(e[0]), int(e[1]), clampi(int(e[2]), 1, 99), clampi(int(e[3]), 1, 99)])
+			if not (e is Array) or (e as Array).size() < 4 or not DB.item_defs.has(int(e[1])) \
+					or (out["orders"] as Array).size() >= Balance.MAIL_ORDERS:
+				continue
+			var who: String = String(e[0])
+			if GOODS.has(who) or (is_world(who) and WORLD_GOODS.has(int(e[1]))):
+				out["orders"].append([who, int(e[1]), clampi(int(e[2]), 1, 99), clampi(int(e[3]), 1, 99)])
 	if v.get("from") is Array:
 		for b in v["from"]:
-			if GOODS.has(String(b)):
+			if GOODS.has(String(b)) or is_world(String(b)):
 				out["from"].append(String(b))
 	if v.get("demand") is Dictionary:
 		for id in v["demand"]:
 			out["demand"][int(id)] = clampf(float(v["demand"][id]), Balance.MAIL_DEMAND_MIN, Balance.MAIL_DEMAND_MAX)
 	if v.get("trust") is Dictionary:
 		for b in v["trust"]:
-			if GOODS.has(String(b)):
+			if GOODS.has(String(b)) or is_world(String(b)):
 				out["trust"][String(b)] = clampi(int(v["trust"][b]), 0, 9999)
 	return out
+
+
+# ------------------------------------------------------------------ МИРЫ СОЗВЕЗДИЯ
+
+## Заказ от мира созвездия, а не от края.
+static func is_world(from: String) -> bool:
+	return from.begins_with(WORLD) and from.length() > 1 and Links.slug(from.substr(1)) == from.substr(1)
+
+
+## Имя мира в созвездии из «@glade» ("" — это край).
+static func world_id(from: String) -> String:
+	return from.substr(1) if is_world(from) else ""
+
+
+## Можно ли такое попросить почтой из другого мира: [сколько в заказе, рыбок] ([] — нельзя).
+static func world_good(id: int) -> Array:
+	return WORLD_GOODS.get(id, [])
+
+
+## Название мира созвездия по его карточке; карточки нет — его имя в созвездии.
+static func world_name(wid: String) -> String:
+	return String(Links.neighbor(wid).get("name", wid))
+
+
+## Сосед мира созвездия по карточке ("" — неизвестен).
+static func world_keeper(wid: String) -> String:
+	return String(Links.neighbor(wid).get("keeper", ""))
+
+
+## Кому везут: «Снегу», «Миру «Поляна Попрыгуна»».
+static func to_text(from: String) -> String:
+	if is_world(from):
+		return Tr.s("Миру «%s»") % world_name(world_id(from))
+	return String(TO.get(from, ""))
+
+
+## Откуда письмо: «Снега», «мира «Поляна Попрыгуна»».
+static func from_text(from: String) -> String:
+	if is_world(from):
+		return Tr.s("мира «%s»") % world_name(world_id(from))
+	return String(FROM.get(from, ""))
+
+
+## Каким краем отмечен заказ на доске: край — он сам, мир — биом из его карточки.
+static func biome_of(from: String) -> String:
+	if is_world(from):
+		return String(Links.neighbor(world_id(from)).get("biome", Biomes.MEADOW))
+	return from
+
+
+## Письмо из мира созвездия номер n (по кругу): спасибо от его соседа.
+static func world_letter(wid: String, n: int) -> String:
+	var keeper: String = world_keeper(wid)
+	var line: String = Tr.s(String(WORLD_LETTERS[posmod(n, WORLD_LETTERS.size())]))
+	return line.replace("{keeper}", keeper if keeper != "" else Tr.s("Сосед"))
+
+
+## Заказ дня от мира созвездия ([] — сегодня такого нет): из того, чего ждут соседи живых миров
+## той же версии (Links.offers), по жребию дня. Товар из taken (он уже в заказах краёв) не
+## повторяется. Размер — по доверию мира, как у края, но не больше, чем там ждут; рыбки — за
+## то, что везут.
+static func world_order(seed: int, trust: Dictionary, taken: Array) -> Array:
+	var offers: Array = []
+	for o in Links.offers():
+		if not taken.has(int(o["item"])) and not world_good(int(o["item"])).is_empty():
+			offers.append(o)
+	if offers.is_empty():
+		return []
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = hash([seed, "world"])
+	var pick: Dictionary = offers[rng.randi() % offers.size()]
+	var g: Array = world_good(int(pick["item"]))
+	var key: String = WORLD + String(pick["id"])
+	var k_trust: float = trust_k(int(trust.get(key, 0)))
+	var full_n: int = int(ceil(float(int(g[0])) * k_trust))
+	var full_fish: int = int(floor(float(int(g[1])) * k_trust))
+	var n: int = clampi(int(pick["n"]), 1, full_n)
+	return [key, int(pick["item"]), n, maxi(1, roundi(float(full_fish) * float(n) / float(full_n)))]
 
 
 # ------------------------------------------------------------------ ДОВЕРИЕ И СПРОС
@@ -292,7 +394,8 @@ static func dawn(uid: int, day: int, chests) -> Dictionary:
 		if not from.is_empty():
 			var b: String = String(from[0])
 			res["from"] = b
-			res["letter"] = letter(b, int((st["trust"] as Dictionary).get(b, 1)) - 1)
+			var nth: int = int((st["trust"] as Dictionary).get(b, 1)) - 1
+			res["letter"] = world_letter(world_id(b), nth) if is_world(b) else letter(b, nth)
 		st["away"] = false
 		st["due"] = 0
 		st["from"] = []
@@ -323,12 +426,31 @@ static func dawn(uid: int, day: int, chests) -> Dictionary:
 			st["due"] = due
 			st["sent"] = int(st["sent"]) + 1
 	# 3. Спрос: привезённое дешевеет, остальное дорожает.
-	for id in all_items(World.biome):
+	var common: Array = all_items(World.biome)
+	for id in common:
 		var m: float = demand(st, int(id))
 		st["demand"][int(id)] = demand_drop(m) if delivered.has(int(id)) else demand_rise(m)
+	# Товары миров созвездия: привезённое дешевеет так же, остальное возвращается к обычной цене.
+	for id in (st["demand"] as Dictionary).keys():
+		if not common.has(int(id)):
+			var m2: float = demand(st, int(id))
+			st["demand"][int(id)] = demand_drop(m2) if delivered.has(int(id)) else minf(1.0, demand_rise(m2))
+	for id in delivered:
+		if not common.has(int(id)) and not (st["demand"] as Dictionary).has(int(id)):
+			st["demand"][int(id)] = demand_drop(1.0)
 	if first:
 		st["demand"] = {}   # новая площадка: спрос обычный
-	# 4. Новые заказы.
-	st["orders"] = make_orders(_seed(uid, day), World.biome, st["trust"])
+	# 4. Новые заказы. Один из них — от настоящего мира созвездия, если там чего-то ждут.
+	var fresh_orders: Array = make_orders(_seed(uid, day), World.biome, st["trust"])
+	var taken: Array = []
+	for i in mini(fresh_orders.size(), Balance.MAIL_ORDERS - 1):
+		taken.append(int(fresh_orders[i][1]))
+	var wo: Array = world_order(_seed(uid, day), st["trust"], taken)
+	if not wo.is_empty():
+		if fresh_orders.size() >= Balance.MAIL_ORDERS:
+			fresh_orders[fresh_orders.size() - 1] = wo
+		else:
+			fresh_orders.append(wo)
+	st["orders"] = fresh_orders
 	st["day"] = day
 	return res
