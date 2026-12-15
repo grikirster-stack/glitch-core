@@ -1097,7 +1097,8 @@ func _panel_status() -> Dictionary:
 		# Окно пульта заводного котика: что на ленте и экранные центры кнопок (click или
 		# setup.clockwork_press): close, slot:0…15, cmd:1 (шаг), cmd:2 (кругом), cmd:3 (жди),
 		# cmd:4 (вверх), cmd:5 (вниз), cmd:6 (возьми), cmd:7 (положи), блоки cmd:8 (повтори — встаёт
-		# с «конец», курсор между ними), cmd:9 (пока), cmd:10 (если), cmd:11 (иначе), erase, clear,
+		# с «конец», курсор между ними), cmd:9 (пока), cmd:10 (если), cmd:11 (иначе), дела cmd:13
+		# (покрась), cmd:14 (поставь), cmd:15 (копай), cmd:16 (пни), erase, clear,
 		# run, stop, home, slow. slot:N ставит курсор за клеткой N; он уже там, а в клетке
 		# «повтори» — число кругов на единицу больше.
 		var cw_x: Transform2D = cwp.get_global_transform_with_canvas()
@@ -2847,7 +2848,7 @@ func _setup(s: Dictionary) -> void:
 		elif cw_win != null:
 			cw_win.close()
 	if s.has("clockwork_press") and ui.get("clockwork") != null and ui.get("clockwork").visible:
-		# Кнопка окна пульта по имени (как ЛКМ): cmd:1 … cmd:7, erase, clear, run, stop, home,
+		# Кнопка окна пульта по имени (как ЛКМ): cmd:1 … cmd:11, cmd:13 … cmd:16, erase, clear, run, stop, home,
 		# slow, close; want — открыть и закрыть выбор образца груза, pick:any и pick:<ячейка
 		# рюкзака> — выбрать в нём.
 		ui.get("clockwork").press(String(s["clockwork_press"]))

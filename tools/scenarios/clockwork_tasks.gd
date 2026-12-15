@@ -1,7 +1,7 @@
 extends ScenarioBase
-## Задачки заводного котика (ADR-008, § 3.9; этап 5): двенадцать целей в журнале.
+## Задачки заводного котика (ADR-008, § 3.9; этап 5): тринадцать целей в журнале (с этапа 7 — и гол).
 ## Дорожки в небе слева от лагеря: пол из камня, пульт в начале, котик рядом.
-##  * двенадцать задачек, у каждой — название и подсказка с числом из ClockworkTasks.NEED;
+##  * тринадцать задачек, у каждой — название и подсказка с числом из ClockworkTasks.NEED;
 ##  * какие задачки решает счёт пуска — таблицей случаев (ClockworkTasks.solved_by);
 ##  * в проверках счёт выключен, пока сценарий его не включит; пуск гостя сетевого мира хозяину
 ##    не засчитывается; отказ посреди ленты ничего не решает;
@@ -64,8 +64,8 @@ func run() -> void:
 
 func _data() -> void:
 	var keys: Array = ClockworkTasks.keys()
-	ok("двенадцать задачек: ходить, носить, блоки, дела", keys == ["first", "there_back", "stairs", "courier", "beam", "card",
-			"repeat", "while", "if_else", "paint", "fence", "tunnel"] and ClockworkTasks.total() == 12, str(keys))
+	ok("тринадцать задачек: ходить, носить, блоки, дела, мячик", keys == ["first", "there_back", "stairs", "courier", "beam", "card",
+			"repeat", "while", "if_else", "paint", "fence", "tunnel", "goal"] and ClockworkTasks.total() == 13, str(keys))
 	var notes: Array = []
 	var titles: Dictionary = {}
 	for key in keys:
@@ -123,10 +123,10 @@ func _table() -> void:
 	ok("таблица из %d случаев: какие задачки решает счёт пуска — и чего для задачки мало" % cases.size(), bad.is_empty(), str(bad))
 	# Гостю сетевого мира решённое едет маской: бит — номер задачки на странице.
 	var mask: int = ClockworkTasks.mask_of(["first", "paint", "tunnel", "fly"])
-	ok("маска задачек для сети: бит — номер задачки; туда и обратно; чужой ключ и биты за двенадцатой задачкой — мимо",
+	ok("маска задачек для сети: бит — номер задачки; туда и обратно; чужой ключ и биты за тринадцатой задачкой — мимо",
 			mask == 0x0A01 and ClockworkTasks.keys_of(mask) == ["first", "paint", "tunnel"]
-			and ClockworkTasks.keys_of(0xF000).is_empty() and ClockworkTasks.keys_of(0xFFFF) == ClockworkTasks.keys()
-			and ClockworkTasks.mask_of([]) == 0 and ClockworkTasks.mask_of(ClockworkTasks.keys()) == 0x0FFF,
+			and ClockworkTasks.keys_of(0xE000).is_empty() and ClockworkTasks.keys_of(0xFFFF) == ClockworkTasks.keys()
+			and ClockworkTasks.mask_of([]) == 0 and ClockworkTasks.mask_of(ClockworkTasks.keys()) == 0x1FFF,
 			"0x%04X → %s" % [mask, str(ClockworkTasks.keys_of(mask))])
 
 
@@ -176,7 +176,7 @@ func _walk() -> void:
 	await _until_stops(m, 4.0)
 	ok("«Первая программа»: три команды пройдены до конца — задачка решена, котик говорит об этом и о том, где остальные",
 			ClockworkTasks.has("first") and ClockworkTasks.count() == 1
-			and note_has("Задачка котика решена: «Первая программа». Решено 1 из 12.")
+			and note_has("Задачка котика решена: «Первая программа». Решено 1 из 13.")
 			and note_has("Остальные задачки — в журнале: «Находки», карточка пульта."), _notes())
 	UI.hud.notes.clear()
 	m.go_home()
@@ -195,7 +195,7 @@ func _walk() -> void:
 	await _until_stops(m, 5.0)
 	ok("«Туда и обратно»: четыре шага в одну сторону — нет; два туда, «кругом», два обратно — да", one_way
 			and ClockworkTasks.has("there_back") and bool(m.run_stats.get("from") == m.cat)
-			and note_has("«Туда и обратно». Решено 2 из 12."), "%s | %s" % [str(m.run_stats), _notes()])
+			and note_has("«Туда и обратно». Решено 2 из 13."), "%s | %s" % [str(m.run_stats), _notes()])
 	m.go_home()
 	# Лестница: две ступеньки подряд.
 	var s: ClockworkConsole = _track(0, 7, 8)
@@ -248,7 +248,7 @@ func _carry() -> void:
 	var saved: bool = w.save_card("Тестер")
 	ok("«Перфокарта»: лента записана на карту — задачка решена; окно говорит о карте, герою — строка о задачке",
 			saved and ClockworkTasks.has("card") and w.note == "Лента записана на карту 1."
-			and note_has("«Перфокарта». Решено 6 из 12."), "%s | %s" % [w.note, _notes()])
+			and note_has("«Перфокарта». Решено 6 из 13."), "%s | %s" % [w.note, _notes()])
 	w.press("close")
 	ClockworkCards.save_mine([])
 
@@ -328,6 +328,12 @@ func _deeds() -> void:
 	ok("«Забор»: три блока из сундука у пульта встали за один пуск", f.state == DONE and ClockworkTasks.has("fence")
 			and chest_count(box, IDs.I.STONE) == 0 and int(f.run_stats.get("places", 0)) == 3, "причина %d, %s" % [f.why, str(f.run_stats)])
 	f.go_home()
+	# Гол программой (этап 7): мячик, который пнул котик, влетел в ворота — ворота зовут scored().
+	# Сам пинок и ворота проверяет сценарий clockwork_kick; здесь — что задачка идёт тому, кто пустил.
+	UI.hud.notes.clear()
+	f.scored()
+	ok("«Гол программой»: гол мячиком котика — задачка решена, котик говорит об этом", ClockworkTasks.has("goal")
+			and note_has("Задачка котика решена: «Гол программой». Решено 12 из 13."), _notes())
 	# Тоннель: три блока стены — в сундук. Последняя задачка: котик говорит, что решены все.
 	var t: ClockworkConsole = _track(0, 19, 10)
 	var tbox: Chest = put_machine("Chest", t.cell + Vector2i(-1, 0), 0) as Chest
@@ -337,9 +343,9 @@ func _deeds() -> void:
 	t.set_tape([ClockworkConsole.rep(3), DIG, STEP, END])
 	t.run()
 	await _until_stops(t, 8.0)
-	ok("«Тоннель»: три блока выкопаны за один пуск — решены все двенадцать, и котик об этом говорит", t.state == DONE
+	ok("«Тоннель»: три блока выкопаны за один пуск — решены все тринадцать, и котик об этом говорит", t.state == DONE
 			and ClockworkTasks.has("tunnel") and chest_count(tbox, IDs.I.STONE) == 3 and ClockworkTasks.full()
-			and note_has("«Тоннель». Решено 12 из 12.") and note_has("Все задачки решены: котик слушается тебя с полуслова!"),
+			and note_has("«Тоннель». Решено 13 из 13.") and note_has("Все задачки решены: котик слушается тебя с полуслова!"),
 			"причина %d, решено %d | %s" % [t.why, ClockworkTasks.count(), _notes()])
 	t.go_home()
 
@@ -348,7 +354,7 @@ func _deeds() -> void:
 
 func _profile_and_journal() -> void:
 	ClockworkTasks.forget()
-	ok("решённое лежит в профиле: забыли прочитанное — прочитали снова все двенадцать", ClockworkTasks.count() == 12
+	ok("решённое лежит в профиле: забыли прочитанное — прочитали снова все тринадцать", ClockworkTasks.count() == 13
 			and Profile.read_flag(ClockworkTasks.SECTION, "tunnel"))
 	var journal: JournalPanel = UI.journal
 	player.inv.seen_items.erase(IDs.I.CLOCKWORK)
@@ -356,11 +362,12 @@ func _profile_and_journal() -> void:
 			and journal.clockwork_task_lines(IDs.I.CHEST).is_empty())
 	player.inv.seen_items[IDs.I.CLOCKWORK] = true
 	var lines: Array = journal.clockwork_task_lines(IDs.I.CLOCKWORK)
-	ok("журнал, все решены: «12 из 12», строка о том, что решены все, и двенадцать решённых", lines.size() == 14
-			and String(lines[0][0]) == "ЗАДАЧКИ КОТИКА: 12 ИЗ 12" and bool(lines[0][2]) and String(lines[1][0]).begins_with("Все задачки решены")
-			and String(lines[2][0]) == "Первая программа — решена" and String(lines[13][0]) == "Тоннель — решена", str(lines.size()))
+	ok("журнал, все решены: «13 из 13», строка о том, что решены все, и тринадцать решённых", lines.size() == 15
+			and String(lines[0][0]) == "ЗАДАЧКИ КОТИКА: 13 ИЗ 13" and bool(lines[0][2]) and String(lines[1][0]).begins_with("Все задачки решены")
+			and String(lines[2][0]) == "Первая программа — решена" and String(lines[13][0]) == "Тоннель — решена"
+			and String(lines[14][0]) == "Гол программой — решена", str(lines.size()))
 	ok("задачки — в карточке пульта на «Находках»: после «как пользоваться» и «где взять»",
-			journal.find_lines(IDs.I.CLOCKWORK).any(func(l) -> bool: return String(l[0]) == "ЗАДАЧКИ КОТИКА: 12 ИЗ 12"))
+			journal.find_lines(IDs.I.CLOCKWORK).any(func(l) -> bool: return String(l[0]) == "ЗАДАЧКИ КОТИКА: 13 ИЗ 13"))
 	# Часть решена: решённые — одной строкой, у остальных — что попробовать.
 	_clear_tasks()
 	ClockworkTasks.note("first")
@@ -370,8 +377,8 @@ func _profile_and_journal() -> void:
 	var widest: float = 0.0
 	for l in lines:
 		widest = maxf(widest, font.get_string_size(String(l[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(UI.FONT["body"])).x)
-	ok("журнал, решены две: «2 из 12», решённые — «Первая программа — решена», у остальных — название и что попробовать",
-			lines.size() == 13 and String(lines[0][0]) == "ЗАДАЧКИ КОТИКА: 2 ИЗ 12" and String(lines[1][0]) == "Первая программа — решена"
+	ok("журнал, решены две: «2 из 13», решённые — «Первая программа — решена», у остальных — название и что попробовать",
+			lines.size() == 14 and String(lines[0][0]) == "ЗАДАЧКИ КОТИКА: 2 ИЗ 13" and String(lines[1][0]) == "Первая программа — решена"
 			and String(lines[2][0]) == "Туда и обратно. 4 шага за один пуск — и котик снова там, где стоял. Поможет «кругом»."
 			and String(lines[10][0]) == "Маляр — решена" and String(lines[12][0]) == "Тоннель. Выкопай 3 блока за один пуск.",
 			"строк %d, самая широкая %.0f px" % [lines.size(), widest])
@@ -392,7 +399,7 @@ func _workshop() -> void:
 	Game.creative = false
 	ok("в мастерской задачки решаются тоже: три команды пройдены — «Первая программа»", m.state == DONE
 			and ClockworkTasks.has("first") and ClockworkTasks.count() == 1
-			and note_has("Задачка котика решена: «Первая программа». Решено 1 из 12."), "решено %d | %s" % [ClockworkTasks.count(), _notes()])
+			and note_has("Задачка котика решена: «Первая программа». Решено 1 из 13."), "решено %d | %s" % [ClockworkTasks.count(), _notes()])
 	m.go_home()
 
 
