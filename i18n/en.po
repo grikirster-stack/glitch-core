@@ -2888,6 +2888,39 @@ msgid "юга"
 msgstr "south"
 
 #: scripts/autoload/ui.gd
+msgid "Забег загружен: смена %d."
+msgstr "Game loaded: day %d."
+
+#: scripts/autoload/ui.gd
+msgid "Забег сохранён (F9 — загрузить)."
+msgstr "Game saved (F9 — load)."
+
+#: scripts/autoload/ui.gd
+#: scripts/main.gd
+msgid "Загрузить нельзя: %s."
+msgstr "Can't load: %s."
+
+#: scripts/autoload/ui.gd
+msgid "Загрузить сохранение? Всё, что сделано после него, пропадёт. Нажми F9 ещё раз"
+msgstr "Load the save? Everything done since then will be lost. Press F9 again"
+
+#: scripts/autoload/ui.gd
+msgid "Запись легла."
+msgstr "Saved."
+
+#: scripts/autoload/ui.gd
+msgid "Мир сохранён."
+msgstr "World saved."
+
+#: scripts/autoload/ui.gd
+msgid "Не сохранено: %s."
+msgstr "Not saved: %s."
+
+#: scripts/autoload/ui.gd
+msgid "Ошибка сохранения: %s"
+msgstr "Save error: %s"
+
+#: scripts/autoload/ui.gd
 msgid "Подарок рассвета ждёт! Кнопка «меню», потом «Подарок рассвета»."
 msgstr "A dawn gift is waiting! Tap “menu”, then “Dawn gift!”."
 
@@ -2896,8 +2929,25 @@ msgid "Подарок рассвета ждёт! Нажми [P] и выбери 
 msgstr "A dawn gift is waiting! Press [P] and pick one of three."
 
 #: scripts/autoload/ui.gd
+msgid "Прежний мир цел: «%s» в меню «Загрузить»."
+msgstr "Your previous world is safe: “%s” in the “Load” menu."
+
+#: scripts/autoload/ui.gd
+msgid "Сохранено: «%s». Найдёшь в меню «Загрузить»."
+msgstr "Saved: “%s”. Find it in the “Load” menu."
+
+#: scripts/autoload/ui.gd
+#: scripts/ui/pause_menu.gd
+msgid "Сохранить нельзя: %s."
+msgstr "Can't save: %s."
+
+#: scripts/autoload/ui.gd
 msgid "Хардкор: сохранений нет."
 msgstr "Hardcore: no saves."
+
+#: scripts/autoload/ui.gd
+msgid "в сетевой игре мир хранит хост"
+msgstr "in an online game the host keeps the world"
 
 #: scripts/autoload/world.gd
 msgid "Городская канатка: гондола ходит сама над крышами — %s. Сесть — E у гондолы, позвать — E у опоры"
@@ -7529,17 +7579,50 @@ msgstr "A new land in the recipe book: {name}. Collected: {n} of {all}."
 msgid "КНИГА РЕЦЕПТОВ: %d ИЗ %d"
 msgstr "RECIPE BOOK: %d OF %d"
 
+#. имя файла мира для друга — без пробелов, слова через подчёркивание
+#: scripts/core/save.gd
+msgid "%s_смена_%d"
+msgstr "%s_day_%d"
+
 #: scripts/core/save.gd
 msgid "В городе построили канатку: гондола ходит над крышами от площади котолёта."
 msgstr "A cable car has been built in the city: the gondola runs above the rooftops from the catcopter square."
+
+#: scripts/core/save.gd
+msgid "В этот мир пришёл Мурград — деревня котиков. Ищи её по табличкам «Мурград →»."
+msgstr "Murgrad, the kitty village, has come to this world. Follow the “Murgrad →” signs."
 
 #: scripts/core/save.gd
 msgid "Город котиков вырос: кварталы стоят у самой площадки котолёта, а на ратуше идут часы."
 msgstr "Cat City has grown: its blocks now stand right by the catcopter pad, and the town hall clock is ticking."
 
 #: scripts/core/save.gd
+msgid "Мир друга"
+msgstr "Friend's world"
+
+#: scripts/core/save.gd
+msgid "Прежний мир"
+msgstr "Previous world"
+
+#: scripts/core/save.gd
 msgid "в главе кампании сохранений нет — её можно начать заново"
 msgstr "a campaign chapter has no saves — you can restart it"
+
+#: scripts/core/save.gd
+msgid "в названии нужны буквы или цифры"
+msgstr "the name needs letters or numbers"
+
+#: scripts/core/save.gd
+msgid "в сети загрузка — из меню при создании игры"
+msgstr "online, you load from the menu when you create a game"
+
+#: scripts/core/save.gd
+msgid "введи название"
+msgstr "enter a name"
+
+#: scripts/core/save.gd
+msgid "версия файла %d, игра знает до %d"
+msgstr "file version %d, the game knows up to %d"
 
 #: scripts/core/save.gd
 msgid "забег окончен"
@@ -7548,6 +7631,23 @@ msgstr "the game is over"
 #: scripts/core/save.gd
 msgid "котик отдыхает"
 msgstr "your kitty is resting"
+
+#. имя файла мира для друга — без пробелов, слова через подчёркивание
+#: scripts/core/save.gd
+msgid "мир_%d_смена_%d"
+msgstr "world_%d_day_%d"
+
+#: scripts/core/save.gd
+msgid "не открыть %s: %s"
+msgstr "can't open %s: %s"
+
+#: scripts/core/save.gd
+msgid "не переименовать %s"
+msgstr "can't rename %s"
+
+#: scripts/core/save.gd
+msgid "нет доступа к user://"
+msgstr "no access to user://"
 
 #: scripts/core/save.gd
 msgid "нет игрока"
@@ -7558,8 +7658,49 @@ msgid "путевой журнал автоматически сохраняет
 msgstr "the flight log saves each stage of the flight by itself"
 
 #: scripts/core/save.gd
+msgid "сетка мира в файле повреждена"
+msgstr "the world grid in the file is damaged"
+
+#: scripts/core/save.gd
+msgid "сохранения нет"
+msgstr "there is no save"
+
+#: scripts/core/save.gd
 msgid "сохраняет хост"
 msgstr "the host saves"
+
+#: scripts/core/save.gd
+msgid "файл из более новой версии игры — обнови игру"
+msgstr "the file is from a newer version of the game — update the game"
+
+#: scripts/core/save.gd
+msgid "файл мира в сохранении: %s"
+msgstr "world file in the save: %s"
+
+#: scripts/core/save.gd
+msgid "файл новее игры (версия %d)"
+msgstr "the file is newer than the game (version %d)"
+
+#: scripts/core/save.gd
+msgid "файл повреждён"
+msgstr "the file is damaged"
+
+#: scripts/core/save.gd
+msgid "файл слишком большой"
+msgstr "the file is too big"
+
+#: scripts/core/save.gd
+msgid "это не файл мира"
+msgstr "this isn't a world file"
+
+#: scripts/core/save.gd
+msgid "это не файл сохранения"
+msgstr "this isn't a save file"
+
+#: scripts/core/save_history.gd
+#: scripts/ui/main_menu.gd
+msgid "записи нет"
+msgstr "there is no entry"
 
 #: scripts/core/skills.gd
 msgid "Бодрый котик"
@@ -11023,6 +11164,10 @@ msgstr " · next — “%s”"
 #: scripts/main.gd
 msgid "Глава %d «%s»"
 msgstr "Chapter %d “%s”"
+
+#: scripts/main.gd
+msgid "Играть не вышло: %s. Открыт редактор."
+msgstr "Couldn't play: %s. The editor is open."
 
 #: scripts/main.gd
 msgid "Котолёт возит котиков в другие миры. Груз для него собирают в сундуках у доски склада."
@@ -15410,10 +15555,6 @@ msgid "ждём"
 msgstr "waiting"
 
 #: scripts/ui/main_menu.gd
-msgid "записи нет"
-msgstr "there is no entry"
-
-#: scripts/ui/main_menu.gd
 msgid "игрок 1"
 msgstr "1 player"
 
@@ -15796,10 +15937,6 @@ msgstr "Save and exit to menu"
 #: scripts/ui/pause_menu.gd
 msgid "Сохранить как…"
 msgstr "Save as…"
-
-#: scripts/ui/pause_menu.gd
-msgid "Сохранить нельзя: %s."
-msgstr "Can't save: %s."
 
 #: scripts/ui/pause_menu.gd
 msgid "Ступеньки: кнопкой"

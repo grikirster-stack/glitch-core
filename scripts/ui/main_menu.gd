@@ -3126,7 +3126,7 @@ func restore_selected() -> bool:
 	var info: Dictionary = saves[selected_save]
 	var res: Dictionary = SaveHistory.restore(String(info["slot"]), String(info["key"]))
 	if not bool(res["ok"]):
-		load_hint_label.text = tr("Вернуться к записи не вышло: %s.") % String(res["error"])
+		load_hint_label.text = tr("Вернуться к записи не вышло: %s.") % tr(String(res["error"]))
 		return false
 	return true
 
@@ -3281,7 +3281,7 @@ static func save_row_text(info: Dictionary) -> String:
 		kind += Tr.s(" · мастерская")   # режим «креатив» (ADR-011): только одиночная игра
 	var head: String = "%s · %s" % [kind, format_time(int(info.get("time", 0)))]
 	if not bool(info.get("ok", false)):
-		return Tr.s("%s\nне читается: %s") % [head, String(info.get("error", ""))]
+		return Tr.s("%s\nне читается: %s") % [head, Tr.s(String(info.get("error", "")))]
 	var who: String = Tr.s("игрок 1")
 	if bool(info.get("net", false)):
 		var nicks: PackedStringArray = info.get("nicks", PackedStringArray())
@@ -3304,7 +3304,7 @@ static func copy_row_text(info: Dictionary) -> String:
 			head = Tr.s("До возврата, смена %d · %s") % [day, when]
 			note = Tr.s("что было в мире перед возвратом назад")
 	if not bool(info.get("ok", false)):
-		note = Tr.s("не читается: %s") % String(info.get("error", ""))
+		note = Tr.s("не читается: %s") % Tr.s(String(info.get("error", "")))
 	return "%s\n%s" % [head, note]
 
 
@@ -3357,7 +3357,7 @@ func export_selected() -> void:
 		bytes = Save.export_bundle(slot)
 		file_name = Save.bundle_file_name(slot)
 	if bytes.is_empty():
-		load_hint_label.text = tr("Файл не собрать: %s.") % (Save.last_error if Save.last_error != "" else tr("записи нет"))
+		load_hint_label.text = tr("Файл не собрать: %s.") % (tr(Save.last_error) if Save.last_error != "" else tr("записи нет"))
 		return
 	if native_files():
 		var asked: int = DisplayServer.file_dialog_show(tr("Куда положить файл мира"), downloads_dir(), file_name, false,
@@ -3416,7 +3416,7 @@ func import_from(path: String) -> bool:
 func import_bytes(bytes: PackedByteArray, fallback_title: String = "") -> bool:
 	var res: Dictionary = Save.import_bundle(bytes, fallback_title)
 	if not bool(res["ok"]):
-		load_hint_label.text = tr("Файл не принят: %s.") % String(res["error"])
+		load_hint_label.text = tr("Файл не принят: %s.") % tr(String(res["error"]))
 		return false
 	refresh_saves()
 	for i in saves.size():

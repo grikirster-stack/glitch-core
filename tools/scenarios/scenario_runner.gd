@@ -1547,6 +1547,11 @@ const REGISTRY: Dictionary = {
 		"title": "язык игры, Л2з: кабина котолёта, растения, Большой Мур, одёжка краёв и палитра мастерской по-английски",
 		"desc": "по-русски строки прежние и в конце те же; по-английски кабина котолёта — дверь, кресло, датчики, карта миров, отсчёт у двери и кнопки, «Buckled up! 1 of 2 aboard — waiting for: Murzik.», бак, трюм и крепость; названия всех растений, колоски и гнездо пыхтунов — «Wheat: still ripening», «Picked: wheat × 3. Three wheat make flour», «Puffer nest: don't chop it…», срубленная яблоня — «Chopped: Apple tree — seeds: N and logs: 3…»; Большой Мур — табличка «Big Mur», погладить, уже доволен, во сне, сердится, обиделся; одёжка всех краёв при посадке, кланы ниндзя и строка «Ninja kitties of the Shadow clan are here…»; разделы палитры «Ground», «Ore», «Blocks», «Plants» — без кириллицы",
 	},
+	"i18n_save": {
+		"file": "i18n_save.gd",
+		"title": "язык игры, Л2и: сохранение и загрузка по-английски",
+		"desc": "по-русски строки прежние и в конце те же; по-английски F5 в своём слоте — «Game saved (F9 — load).», первое F9 спрашивает «Load the save? …», загрузка — «Game loaded: day N.», F9 без сохранения — «Can't load: there is no save.»; причины — не файл сохранения, не файл мира, пустое название и одни значки; строка битого файла в меню «Загрузить» — «… can't be read: the file is damaged»; мир, который увела новая игра, — «Previous world» и строка «Your previous world is safe: …»; имя файла для друга — «world_<номер>_day_<смена>.mursave» — без кириллицы",
+	},
 	"i18n_farm_board": {
 		"file": "i18n_farm_board.gd",
 		"title": "язык игры, Л1к: доска «Хозяйства» по-английски",

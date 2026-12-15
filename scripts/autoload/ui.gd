@@ -396,7 +396,7 @@ func app_paused() -> void:
 ## на смену. Сеть пишет сама (NetCoop, слот mp_*_auto) — здесь молчим, чтобы
 ## не класть копию в слот F5. Глава кампании и хардкор сохранений не имеют.
 ## Сценарии (--scenario) рассвет гоняют сами и слот игрока не трогают.
-const DAWN_SAVED: String = "Запись легла."
+const DAWN_SAVED: String = "Запись легла."   # i18n: таблица — переводит Game.notify
 const DAWN_SAVED_COLOR: Color = Color(0.6, 1.0, 0.75)
 ## Смена, которую автосохранение уже записало (−1 — ещё ни одной).
 var _dawn_saved_day: int = -1
@@ -493,13 +493,13 @@ func _on_dawn_save(day: int) -> void:
 
 ## Запись новой игры впервые легла в основной слот, и мир, который там лежал, переехал в
 ## названный (Save.keep_previous): сказать, где он теперь. Строка — не длиннее HUD.NOTE_LONG.
-const KEPT_NOTE: String = "Прежний мир цел: «%s» в меню «Загрузить»."
+const KEPT_NOTE: String = "Прежний мир цел: «%s» в меню «Загрузить»."   # i18n: таблица
 
 
 func _tell_kept() -> void:
 	if Save.kept_title == "":
 		return
-	Game.notify(KEPT_NOTE % Save.kept_title, Color(0.75, 0.9, 1.0))
+	Game.notify(tr(KEPT_NOTE) % Save.kept_title, Color(0.75, 0.9, 1.0))
 	Save.kept_title = ""
 
 
@@ -625,14 +625,14 @@ func quick_save() -> bool:
 		return false
 	var why: String = Save.save_blocker()
 	if why != "":
-		Game.notify("Сохранить нельзя: %s." % why, Color(1.0, 0.6, 0.4))
+		Game.notify(tr("Сохранить нельзя: %s.") % tr(why), Color(1.0, 0.6, 0.4))
 		return false
 	# Хост сетевой игры пишет в её сохранение (там же рассвет и её миры биомов), а не в
 	# слот одиночной: раньше его F5 ложилась поверх безымянного одиночного мира.
 	if not Save.save_game(Save.run_slot()):
-		Game.notify("Ошибка сохранения: %s" % Save.last_error, Color(1.0, 0.4, 0.4))
+		Game.notify(tr("Ошибка сохранения: %s") % tr(Save.last_error), Color(1.0, 0.4, 0.4))
 		return false
-	Game.notify("Мир сохранён." if Net.is_online() else "Забег сохранён (F9 — загрузить).", Color(0.6, 1.0, 0.75))
+	Game.notify(tr("Мир сохранён.") if Net.is_online() else tr("Забег сохранён (F9 — загрузить)."), Color(0.6, 1.0, 0.75))
 	_tell_kept()
 	run_saved.emit()
 	return true
@@ -645,14 +645,14 @@ func save_as(title: String) -> bool:
 		return false
 	var why: String = Save.save_blocker()
 	if why == "" and Net.is_online():
-		why = "в сетевой игре мир хранит хост"
+		why = "в сетевой игре мир хранит хост"   # i18n: таблица
 	if why != "":
-		Game.notify("Сохранить нельзя: %s." % why, Color(1.0, 0.6, 0.4))
+		Game.notify(tr("Сохранить нельзя: %s.") % tr(why), Color(1.0, 0.6, 0.4))
 		return false
 	if not Save.save_as(title):
-		Game.notify("Не сохранено: %s." % Save.last_error, Color(1.0, 0.4, 0.4))
+		Game.notify(tr("Не сохранено: %s.") % tr(Save.last_error), Color(1.0, 0.4, 0.4))
 		return false
-	Game.notify("Сохранено: «%s». Найдёшь в меню «Загрузить»." % Save.title, Color(0.6, 1.0, 0.75))
+	Game.notify(tr("Сохранено: «%s». Найдёшь в меню «Загрузить».") % Save.title, Color(0.6, 1.0, 0.75))
 	run_saved.emit()
 	return true
 
@@ -662,7 +662,7 @@ func save_as(title: String) -> bool:
 ## первое F9 спрашивает, а загружает второе — в течение F9_CONFIRM секунд. Когда загрузить
 ## нельзя (сохранения нет, сеть, глава, хардкор), вопроса нет: F9 сразу говорит почему.
 const F9_CONFIRM: float = 4.0
-const F9_ASK: String = "Загрузить сохранение? Всё, что сделано после него, пропадёт. Нажми F9 ещё раз"
+const F9_ASK: String = "Загрузить сохранение? Всё, что сделано после него, пропадёт. Нажми F9 ещё раз"   # i18n: таблица — переводит Game.notify
 var _f9_at: int = -1000000
 
 
@@ -682,12 +682,12 @@ func quick_load() -> bool:
 		Game.notify("Хардкор: сохранений нет.", Color(1.0, 0.6, 0.4))
 		return false
 	if Game.in_mission():   # ADR-004: поверх главы чужой забег не кладём
-		Game.notify("Загрузить нельзя: %s." % Save.MISSION_NO_SAVE, Color(1.0, 0.6, 0.4))
+		Game.notify(tr("Загрузить нельзя: %s.") % tr(Save.MISSION_NO_SAVE), Color(1.0, 0.6, 0.4))
 		return false
 	if not Save.load_game():
-		Game.notify("Загрузить нельзя: %s." % Save.last_error, Color(1.0, 0.6, 0.4))
+		Game.notify(tr("Загрузить нельзя: %s.") % tr(Save.last_error), Color(1.0, 0.6, 0.4))
 		return false
-	Game.notify("Забег загружен: смена %d." % Game.day_number, Color(0.6, 1.0, 0.75))
+	Game.notify(tr("Забег загружен: смена %d.") % Game.day_number, Color(0.6, 1.0, 0.75))
 	run_loaded.emit()
 	return true
 
