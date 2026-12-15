@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 119
-const SCHEMA_HASH: String = "6f35acb78dbe4af58e98873dd3557f30"
+const SCHEMA_PROTO: int = 120
+const SCHEMA_HASH: String = "5aeda97202c8bc676989f3393ad17c63"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -323,15 +323,21 @@ func _codec() -> bool:
 	# Котики-мобы и звёздочки (Msg.MOBS).
 	var mobs: Array = [{"kind": 0, "id": 65535, "pos": Vector2(10239.75, 0.25), "flags": 255},
 			{"kind": 1, "id": 2, "pos": Vector2(800.5, 700.0), "flags": 8}]
-	# Третья строка — мячик (ToyBall, ADR-022): та же строка звёздочки с флагом «мячик», лежит.
+	# Третья строка — мячик (ToyBall, ADR-022): та же строка звёздочки с флагом «мячик», лежит;
+	# последний байт — его цвета с нашивки бросившего (#1047): синий с жёлтым боком.
 	var stars: Array = [{"id": 7, "pos": Vector2(812.25, 690.0), "vel": Vector2(-188.0, 12.0), "reflected": true, "stuck": false,
-			"ball": false},
+			"ball": false, "paint": 0},
 			{"id": 8, "pos": Vector2(0.0, 2879.75), "vel": Vector2(508.0, -508.0), "reflected": false, "stuck": true,
-			"ball": false},
+			"ball": false, "paint": 0},
 			{"id": 1, "pos": Vector2(640.5, 512.0), "vel": Vector2(-248.0, -300.0), "reflected": false, "stuck": true,
-			"ball": true}]
+			"ball": true, "paint": 11 | (6 << 4)}]
 	var mb: PackedByteArray = NetCodec.encode_mobs(mobs, stars)
-	ok("MOBS: 2 + 8·n + 9·m", mb.size() == 2 + 2 * NetCodec.MOB_BYTES + 3 * NetCodec.STAR_BYTES, "%d Б" % mb.size())
+	ok("MOBS: 2 + 8·n + 10·m", mb.size() == 2 + 2 * NetCodec.MOB_BYTES + 3 * 10 and NetCodec.STAR_BYTES == 10, "%d Б" % mb.size())
+	var plain_star: Dictionary = (stars[0] as Dictionary).duplicate()
+	plain_star.erase("paint")
+	ok("мячик: цвета — последний байт строки звёздочки; без поля — 0, мячик прежний",
+			mb[mb.size() - 1] == (11 | (6 << 4))
+			and int((NetCodec.decode_mobs(NetCodec.encode_mobs([], [plain_star]))["stars"] as Array)[0]["paint"]) == 0)
 	ok("мобы и звёздочки туда-обратно", NetCodec.decode_mobs(mb) == {"mobs": mobs, "stars": stars},
 			str(NetCodec.decode_mobs(mb)))
 	ok("пустой кадр мобов — 2 Б", NetCodec.encode_mobs([], []).size() == 2

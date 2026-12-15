@@ -1247,7 +1247,8 @@ static func schema_sample() -> PackedByteArray:
 			"swoop": true, "hurt": false}]))   # ночные птицы
 	out.append_array(encode_mobs([{"kind": 1, "id": 7, "pos": Vector2(1200.0, 640.5), "flags": 0x29},
 			{"kind": 2, "id": 8, "pos": Vector2(1300.0, 1640.5), "flags": 0x0A}],
-			[{"id": 9, "pos": Vector2(1180.25, 630.0), "vel": Vector2(-190.0, 12.0), "reflected": true, "stuck": false}]))
+			[{"id": 9, "pos": Vector2(1180.25, 630.0), "vel": Vector2(-190.0, 12.0), "reflected": true, "stuck": false,
+			"ball": true, "paint": 0xC6}]))   # мячик в цветах нашивки (#1047)
 	out.append_array(schema_sample_phantoms())   # MP-F (#92)
 	out.append_array(schema_sample_cat())   # #176: Msg.CAT
 	out.append_array(encode_cat({}))   # пустой кадр — кота нет
@@ -1477,15 +1478,17 @@ static func decode_birds(b: PackedByteArray):
 ## Msg.MOBS, канал 1, 20 Гц — тем же тактом, что STATE: котики-ниндзя, Большой Мур
 ## (CatMob) и летящие звёздочки (Shuriken). Новых клиент заводит марионетками,
 ## пропавших снимает. Кадр: u8 n · n × 8 Б (вид u8 · id u16 · x,y u16 · флаги u8
-## CatMob.F_*) · u8 m · m × 9 Б (id u16 · x,y u16 · vx,vy i8 по 4 px/с · флаги u8:
-## 1 — отражена, 2 — воткнулась, 4 — это мячик). Пустой кадр (0, 0) — никого нет.
+## CatMob.F_*) · u8 m · m × 10 Б (id u16 · x,y u16 · vx,vy i8 по 4 px/с · флаги u8:
+## 1 — отражена, 2 — воткнулась, 4 — это мячик · цвета мячика u8). Пустой кадр (0, 0) — никого нет.
 ## Мячик (ToyBall, ADR-022) идёт той же строкой, что звёздочка: у него «отражена» значит
-## «плавает», «воткнулась» — «лежит». Номера мячиков и звёздочек — каждые свои.
+## «плавает», «воткнулась» — «лежит». Номера мячиков и звёздочек — каждые свои. Последний байт —
+## цвета мячика с нашивки бросившего (ToyBall.paint, #1047, PROTO 120): главный цвет палитры
+## ателье в младших четырёх битах, второй — в старших, 0 — мячик прежний; у звёздочки — 0.
 ## Котёнок на крыше (Kitten, ADR-027) — строка моба вида CatMob.Kind.KITTEN; флаги у него
 ## свои: бит 0 — смотрит влево, биты 1–3 — номер жителя-хозяина, биты 4–5 — что он делает.
 
 const MOB_BYTES: int = 8
-const STAR_BYTES: int = 9
+const STAR_BYTES: int = 10
 const MOBS_MAX: int = 16
 const STARS_MAX: int = 48
 
@@ -1520,10 +1523,11 @@ static func encode_mobs(mobs: Array, stars: Array) -> PackedByteArray:
 		var f: int = (1 if bool(s.get("reflected", false)) else 0) | (2 if bool(s.get("stuck", false)) else 0) \
 				| (4 if bool(s.get("ball", false)) else 0)
 		out.encode_u8(o2 + 8, f)
+		out.encode_u8(o2 + 9, int(s.get("paint", 0)) & 0xFF)
 	return out
 
 
-## {mobs: [{kind, id, pos, flags}], stars: [{id, pos, vel, reflected, stuck, ball}]} или null у битого.
+## {mobs: [{kind, id, pos, flags}], stars: [{id, pos, vel, reflected, stuck, ball, paint}]} или null у битого.
 static func decode_mobs(b: PackedByteArray):
 	if b.size() < 2:
 		return null
@@ -1547,7 +1551,8 @@ static func decode_mobs(b: PackedByteArray):
 		stars.append({"id": b.decode_u16(o2),
 				"pos": Vector2(u16_pos(b.decode_u16(o2 + 2)), u16_pos(b.decode_u16(o2 + 4))),
 				"vel": Vector2(float(b.decode_s8(o2 + 6)) * 4.0, float(b.decode_s8(o2 + 7)) * 4.0),
-				"reflected": (f & 1) != 0, "stuck": (f & 2) != 0, "ball": (f & 4) != 0})
+				"reflected": (f & 1) != 0, "stuck": (f & 2) != 0, "ball": (f & 4) != 0,
+				"paint": b.decode_u8(o2 + 9)})
 	return {"mobs": mobs, "stars": stars}
 
 

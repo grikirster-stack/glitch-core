@@ -7,7 +7,10 @@ extends ScenarioBase
 ##    туда, куда смотрит курсор; три касания в воздухе — «Набил мячик 3 раза подряд!»;
 ##  * от резины скачет выше, чем от камня; в воде плавает;
 ##  * E рядом — забрать; мячиков в мире не больше Balance.BALL_MAX; в сохранении мячик —
-##    предмет, который лежит там же.
+##    предмет, который лежит там же;
+##  * мячик твоего цвета (#1047): брошенный мячик — цветов нашивки бросившего, без нашивки —
+##    прежний красный; пинок цвет не меняет; одноцветный мячик — с бортом темнее, светлый — с
+##    серой полосой.
 ## Зал вырезан в камне под землёй: ни рельефа, ни деревьев.
 
 const HALL_W: int = 44
@@ -27,6 +30,7 @@ func run() -> void:
 	_carve_box(_x0, _x0 + HALL_W - 1, _floor - HALL_H, _floor)
 	_item()
 	await _throw()
+	await _colors()
 	await _dribble()
 	await _header()
 	await _swing()
@@ -120,6 +124,77 @@ func _throw() -> void:
 	await wait(1.2)
 	ok("мячик — не предмет на земле: рядом с ним стоят, а в лапы он не летит", is_instance_valid(ball)
 			and player.inv.count_of(IDs.I.BALL) == 0 and ball.touches == 0, "до мячика было %.0f px" % near)
+
+
+# ------------------------------------------------------------------ ЦВЕТА (#1047)
+
+## Бросить мячик из лапы вправо-вверх; вернуть брошенный (null — не бросился).
+func _throw_one() -> ToyBall:
+	_clear_balls()
+	# Пауза броска (Balance.STAR_THROW_CD) после прошлого мячика.
+	await wait(Balance.STAR_THROW_CD + 0.05)
+	await _stand(4)
+	player.inv.selected = _give_ball(1)
+	aim(player.global_position + Vector2(120.0, -60.0))
+	await wait(0.1)
+	press_mouse(MOUSE_BUTTON_RIGHT)
+	await wait_until(func() -> bool: return _ball() != null, 1.0)
+	release_mouse(MOUSE_BUTTON_RIGHT)
+	await wait(0.05)
+	return _ball()
+
+
+## Нашивка: клетки по цветам палитры ателье, по порядку — {цвет: сколько клеток}.
+func _patch(colors: Dictionary) -> PackedByteArray:
+	var cells: PackedByteArray = PackedByteArray()
+	cells.resize(Atelier.CELLS)
+	var k: int = 0
+	for c in colors:
+		for _n in int(colors[c]):
+			cells[k] = int(c)
+			k += 1
+	return cells
+
+
+func _colors() -> void:
+	var keep: PackedByteArray = player.chest
+	var keep_light: int = player.chest_light
+	# Без нашивки — прежний мячик.
+	player.set_chest(PackedByteArray())
+	var plain: ToyBall = await _throw_one()
+	ok("без нашивки мячик прежний: красный, бок синий, полоса белая", plain != null and plain.paint == 0
+			and plain.colors() == [ToyBall.C_RED, ToyBall.C_BLUE, ToyBall.C_WHITE])
+	# Нашивка: жёлтого вышито больше всех, фиолетового меньше.
+	player.set_chest(_patch({6: 6, 12: 3}))
+	var ball: ToyBall = await _throw_one()
+	var look: Array = ball.colors() if ball != null else []
+	ok("брошенный мячик — цветов нашивки бросившего: тело жёлтое, бок фиолетовый", ball != null
+			and ball.paint == 6 | (12 << 4) and look[0] == Atelier.PALETTE[6] and look[1] == Atelier.PALETTE[12],
+			"цвета %d, ДНК %d" % [ball.paint if ball != null else -1, player.dna])
+	if ball != null:
+		ball.kick(player, Vector2(1.0, -0.3))
+		await wait(0.3)
+		ok("пинок цвет не меняет", is_instance_valid(ball) and ball.paint == 6 | (12 << 4))
+	# Одноцветная нашивка — бок того же цвета, темнее; светлый мячик — полоса серая.
+	player.set_chest(_patch({11: 5}))
+	var blue: ToyBall = _put_ball(_stand_at(_x0 + 20, _floor))
+	blue.paint = ToyBall.paint_of(player.dna)
+	var blue_look: Array = blue.colors()
+	player.set_chest(_patch({1: 4, 13: 2}))
+	var white: ToyBall = _put_ball(_stand_at(_x0 + 22, _floor))
+	white.paint = ToyBall.paint_of(player.dna)
+	var white_look: Array = white.colors()
+	ok("синий в один цвет — с бортом темнее; белый с розовым — с серой полосой",
+			blue_look[0] == Atelier.PALETTE[11] and blue_look[1] != blue_look[0]
+			and blue_look[1].get_luminance() < blue_look[0].get_luminance() and blue_look[2] == ToyBall.C_WHITE
+			and white_look[0] == Atelier.PALETTE[1] and white_look[1] == Atelier.PALETTE[13]
+			and white_look[2] == ToyBall.C_STRIPE_DARK, "%s; %s" % [str(blue_look), str(white_look)])
+	ok("чужая или битая ДНК — мячик прежний", ToyBall.paint_of(Dna.NONE) == 0 and ToyBall.paint_of(-5) == 0
+			and ToyBall.paint_of(1 << 40) == 0)
+	player.set_chest(keep, keep_light)
+	_clear_balls()
+	_take_all()
+	await wait(0.1)
 
 
 # ------------------------------------------------------------------ ПИНОК НА ХОДУ
