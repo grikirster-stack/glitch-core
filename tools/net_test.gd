@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 118
-const SCHEMA_HASH: String = "dd11fce9e19c496e6fdc5ea54d6268af"
+const SCHEMA_PROTO: int = 119
+const SCHEMA_HASH: String = "6f35acb78dbe4af58e98873dd3557f30"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -302,13 +302,14 @@ func _codec() -> bool:
 			"mine_cell": 115199,
 			"mine": 0.0, "held": 255, "anim": 1.0, "noise": 255.0,
 			"flags2": NetCodec.PF2_GLIDE | NetCodec.PF2_ELYTRA | (3 << NetCodec.PF2_PICK_SHIFT),   # кристальная кирка-коготь
-			"form": 1}   # мышка (мышиное зелье, ADR-029): Player.FORM_MOUSE
+			"form": 1,   # мышка (мышиное зелье, ADR-029): Player.FORM_MOUSE
+			"house": NetCodec.HOUSE_CABIN}   # в гостях в каюте котолёта (#1044)
 	var ph: Dictionary = {"id": 65535, "pos": Vector2(0.0, 2880.0), "vel": Vector2(-2048.0, 2032.0),
 			"kind": 7, "state": 3, "facing_left": true, "frozen": false, "stunned": true, "hp": 0.0,
 			"stun": 12.75, "flags": 255}
 	var it: Dictionary = {"id": 1, "pos": Vector2(5000.5, 1440.25), "vel": Vector2(160.0, -320.0)}
 	var sb: PackedByteArray = NetCodec.encode_state(65535, [pl, pl], [ph], [it, it, it])
-	ok("STATE: 5 + 20·nP + 12·nF + 8·nI", sb.size() == 5 + 2 * 20 + 12 + 3 * 8, "%d Б" % sb.size())
+	ok("STATE: 5 + 21·nP + 12·nF + 8·nI", sb.size() == 5 + 2 * 21 + 12 + 3 * 8, "%d Б" % sb.size())
 	# Ночные птицы (Msg.BIRDS): строки туда-обратно, пустой кадр, битый кадр.
 	var birds: Array = [{"id": 65535, "pos": Vector2(10239.75, 0.25), "facing_left": true,
 			"swoop": false, "hurt": true}, {"id": 1, "pos": Vector2(0.0, 2879.75),
@@ -345,9 +346,19 @@ func _codec() -> bool:
 		# Мышиное зелье (ADR-029): форма героя — последний байт строки игрока; без поля — котик.
 		var cat_row: Dictionary = pl.duplicate()
 		cat_row.erase("form")
-		ok("STATE: форма героя — последний байт строки игрока; строка без формы — котик",
-				sb[3 + NetCodec.PLAYER_BYTES - 1] == 1 and NetCodec.FORM_MASK == 7
+		ok("STATE: форма героя — предпоследний байт строки игрока; строка без формы — котик",
+				sb[3 + NetCodec.PLAYER_BYTES - 2] == 1 and NetCodec.FORM_MASK == 7
 				and int(NetCodec.decode_state(NetCodec.encode_state(0, [cat_row], [], []))["players"][0]["form"]) == 0)
+		# Дом героя (#1044): последний байт строки — каюта, номер дома, а без поля — «ни в каком».
+		var house_row: Dictionary = pl.duplicate()
+		house_row["house"] = 254
+		var street_row: Dictionary = pl.duplicate()
+		street_row.erase("house")
+		ok("STATE: дом героя — последний байт строки игрока: каюта, номер дома, без поля — на улице",
+				sb[3 + NetCodec.PLAYER_BYTES - 1] == NetCodec.HOUSE_CABIN
+				and int(NetCodec.decode_state(NetCodec.encode_state(0, [house_row], [], []))["players"][0]["house"]) == 254
+				and int(NetCodec.decode_state(NetCodec.encode_state(0, [street_row], [], []))["players"][0]["house"])
+				== NetCodec.HOUSE_NONE)
 		ok("фантом туда-обратно (вид 7, состояние 3, скорость ±2048/16)", sd["phantoms"][0] == ph,
 				str(sd["phantoms"][0]))
 		ok("предмет туда-обратно", sd["items"][2] == it, str(sd["items"][2]))
@@ -633,7 +644,7 @@ func _sizes() -> bool:
 	print("  |---|---|---|---|")
 	for r in rows:
 		print("  | %s | %d | %d | %.1f |" % [r[0], r[1], r[2], float(r[2]) / float(r[1])])
-	ok("кодек: игрок 20 Б, фантом 12 Б, предмет 8 Б, ввод 26 Б", rows[0][1] == 20 and rows[1][1] == 12
+	ok("кодек: игрок 21 Б, фантом 12 Б, предмет 8 Б, ввод 26 Б", rows[0][1] == 21 and rows[1][1] == 12
 			and rows[2][1] == 8 and rows[4][1] == 26)
 	return true
 

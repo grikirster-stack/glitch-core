@@ -72,7 +72,7 @@ const NO_CELL: int = 0xFFFFFF
 ## Ширина мира в клетках: индекс клетки = y · WORLD_W_CELLS + x.
 const WORLD_W_CELLS: int = 640
 
-const PLAYER_BYTES: int = 20
+const PLAYER_BYTES: int = 21
 const PHANTOM_BYTES: int = 12
 const ITEM_BYTES: int = 8
 const INPUT_BYTES: int = 26
@@ -139,6 +139,13 @@ const PF2_PICK_MASK: int = 96
 ## FORM_TIGHT). Птичка идёт своими битами (PF_BIRD, OF_BIRD): во флагах свободных битов
 ## не осталось ни в STATE, ни в OWN, а новым превращениям теперь есть куда встать.
 const FORM_MASK: int = 7
+## Байт дома — последний в строке игрока STATE (PROTO 119, #1044): в каком доме герой в гостях.
+## HOUSE_NONE — ни в каком (на улице или хост не знает), 1…254 — номер дома в World.village_houses
+## плюс один, HOUSE_CABIN — каюта котолёта. Клиент, вошедший в мир, когда товарищ уже стоял в доме
+## у стены соседа, угадывал его дом по месту — а карты соседних домов Города накрывают друг друга
+## (#1037): товарищ оказывался «в доме соседа».
+const HOUSE_NONE: int = 0
+const HOUSE_CABIN: int = 255
 
 ## Флаги OWN. Бит 0 (значение 1) — «ты птичка» (ADR-025, PROTO 106): владелец летит, пока
 ## хост его держит; раньше бит значил «в укрытии» (#705) и пустовал.
@@ -445,11 +452,12 @@ static func decode_despawn(b: PackedByteArray) -> Dictionary:
 
 
 # ------------------------------------------------------------------ СОСТОЯНИЕ 20 Гц
-## u16 tick, u8 nP + nP × 20, u8 nF + nF × 12, u8 nI + nI × 8.
+## u16 tick, u8 nP + nP × 21, u8 nF + nF × 12, u8 nI + nI × 8.
 ##
-## Игрок (20 Б): slot u8 · x,y u16 · vx,vy s16 (px/с) · флаги u8 (PF_*) · hp u8 (доля) ·
+## Игрок (21 Б): slot u8 · x,y u16 · vx,vy s16 (px/с) · флаги u8 (PF_*) · hp u8 (доля) ·
 ##   клетка копки u24 (NO_CELL — нет) · прогресс копки u8 · предмет в руке u8 ·
-##   фаза шага u8 · шум u8 · флаги-2 u8 (PF2_*: элитры) · форма u8 (FORM_MASK: мышка).
+##   фаза шага u8 · шум u8 · флаги-2 u8 (PF2_*: элитры) · форма u8 (FORM_MASK: мышка) ·
+##   дом u8 (HOUSE_*: в каком доме в гостях).
 ## Фантом (12 Б): id u16 · x,y u16 · vx,vy s8 (/16) · вид(3)|состояние(2)<<3|
 ##   facing_left<<5|frozen<<6|stunned<<7 · hp u8 (доля) · оглушение u8 (×20) · флаги u8.
 ## Предмет в полёте (8 Б): id u16 · x,y u16 · vx,vy s8 (/16).
@@ -544,6 +552,7 @@ static func _put_player(out: PackedByteArray, o: int, p: Dictionary) -> void:
 	out.encode_u8(o + 17, clampi(roundi(float(p.get("noise", 0.0))), 0, 255))
 	out.encode_u8(o + 18, int(p.get("flags2", 0)) & 0xFF)
 	out.encode_u8(o + 19, int(p.get("form", 0)) & FORM_MASK)
+	out.encode_u8(o + 20, int(p.get("house", HOUSE_NONE)) & 0xFF)
 
 
 static func _get_player(b: PackedByteArray, o: int) -> Dictionary:
@@ -560,6 +569,7 @@ static func _get_player(b: PackedByteArray, o: int) -> Dictionary:
 		"noise": float(b.decode_u8(o + 17)),
 		"flags2": b.decode_u8(o + 18),
 		"form": b.decode_u8(o + 19) & FORM_MASK,
+		"house": b.decode_u8(o + 20),
 	}
 
 
@@ -1186,7 +1196,7 @@ static func schema_sample() -> PackedByteArray:
 		encode_despawn(2, 513),
 		encode_state(258, [{"slot": 1, "pos": Vector2(5000.25, 1400.5), "vel": Vector2(168, -305),
 				"flags": PF_ON_GROUND | PF_SPRINT, "hp": 0.5, "mine_cell": 70000, "mine": 0.25,
-				"held": 9, "anim": 0.75, "noise": 40.0, "form": 1}],
+				"held": 9, "anim": 0.75, "noise": 40.0, "form": 1, "house": 3}],
 				[{"id": 17, "pos": Vector2(5123.5, 1402.25), "vel": Vector2(-64, 32), "kind": 3,
 				"state": 2, "facing_left": true, "frozen": true, "stunned": false, "hp": 0.76,
 				"stun": 1.5, "flags": 5}],
@@ -1232,6 +1242,7 @@ static func schema_sample() -> PackedByteArray:
 	out.append_array(var_to_bytes([FORM_MASK, PLAYER_BYTES]))   # мышиное зелье: байт формы (ADR-029)
 	out.append_array(var_to_bytes([BIT_INSIDE, BIT_SMALL]))   # верхние биты маски ввода: в гостях, малое тело
 	out.append_array(var_to_bytes([PF2_PICK_SHIFT, PF2_PICK_MASK]))   # кирка-коготь
+	out.append_array(var_to_bytes([HOUSE_NONE, HOUSE_CABIN]))   # байт дома в строке игрока (#1044)
 	out.append_array(encode_birds([{"id": 3, "pos": Vector2(2048.5, 600.25), "facing_left": true,
 			"swoop": true, "hurt": false}]))   # ночные птицы
 	out.append_array(encode_mobs([{"kind": 1, "id": 7, "pos": Vector2(1200.0, 640.5), "flags": 0x29},
