@@ -1114,7 +1114,7 @@ func _out_of_reach(c: Vector2i) -> bool:
 static func _hero_in(c: Vector2i) -> bool:
 	var box: Rect2 = Rect2(Vector2(c) * float(World.TILE), Vector2(World.TILE, World.TILE))
 	for h in Game.players:
-		if is_instance_valid(h) and box.intersects(Rect2((h as Node2D).global_position - Player.SIZE * 0.5, Player.SIZE)):
+		if is_instance_valid(h) and box.intersects(Player.box_of(h as Node2D)):
 			return true
 	return false
 

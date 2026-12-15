@@ -979,6 +979,12 @@ func net_event(_sender: int, payload: PackedByteArray) -> void:
 				player.thread_granted(int(e["thread"]))
 			else:
 				Atelier.grant_light(int(e["thread"]))   # героя на сцене нет, а лепестки уже списаны: нитку не теряем
+		NetCodec.Ev.ALBUM:
+			# Запись в альбом профиля (книга рецептов, ADR-029): записывает сам владелец.
+			rec["album"] = int(e["album"])
+			rec["value"] = int(e["value"])
+			if player != null:
+				player.album_granted(int(e["album"]), int(e["value"]))
 	net_events.append(rec)
 	if net_events.size() > NET_EVENT_LOG:
 		net_events.pop_front()
