@@ -95,14 +95,14 @@ func _step(r: Dictionary) -> bool:
 		return false
 	var guard: String = WormPets.box_guard(box)
 	if guard != "":
-		var who: String = String(BiomeStyle.worm(World.biome).get("name", "Дикий червь"))
+		var who: String = Tr.s(String(BiomeStyle.worm(World.biome).get("name", "Дикий червь")))   # i18n: таблица — имя червя края
 		WormPets.tell_box_owner(box, WormPets.raid_saved_text(guard, who), Color(0.75, 1.0, 0.7))
 		return false
 	if not bool(r["warned"]):
 		r["warned"] = true
 		r["t"] = Balance.PET_RAID_WARN
 		WormPets.tell_box_owner(box,
-				"Земля дрожит у ящика запроса! Ползёт дикий червь: поставь рядом фонарь или прогони его.",
+				"Земля дрожит у ящика запроса! Ползёт дикий червь: поставь рядом фонарь или прогони его.",   # i18n: таблица — ключ, переводит показ (tell)
 				Color(1.0, 0.6, 0.5))
 		return true
 	var seed: int = rng(World.world_seed, Game.day_number, box.cell.x * 4099 + box.cell.y).randi()
