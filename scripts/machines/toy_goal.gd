@@ -140,6 +140,9 @@ func _goal(ball: ToyBall, id: int) -> void:
 	ball.vel = Vector2(0.0, minf(ball.vel.y, 0.0) * 0.3)
 	_celebrate()
 	_tell_goal(ball.last_toucher)
+	# Пнул заводной котик — гол его программы: задачка «Гол программой» (ADR-008, этап 7).
+	if ball.last_toucher != null and is_instance_valid(ball.last_toucher) and ball.last_toucher is ClockworkConsole:
+		(ball.last_toucher as ClockworkConsole).scored()
 
 
 ## Мячик лежит в сетке: из ворот не выкатывается; срок вышел — ворота выкатывают его на поле.
@@ -180,6 +183,8 @@ func _tell_goal(by: Node2D) -> void:
 	if by != null and is_instance_valid(by):
 		if by is GiantCat:
 			who = Tr.s("Большой Мур")   # отбил мячик лапой — и в ворота (ADR-022, § 9)
+		elif by is ClockworkConsole:
+			who = Tr.s("заводной котик")   # «пни» на ленте пульта (ADR-008, этап 7)
 		else:
 			who = String(by.get("nick")) if by.get("nick") != null else ""
 	var line: String = Tr.f("Гол! Забил {who}. В этих воротах уже {n}.", {"who": who, "n": score}) if who != "" \

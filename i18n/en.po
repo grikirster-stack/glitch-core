@@ -5590,6 +5590,10 @@ msgid "Выкопай {n} блока за один пуск."
 msgstr "Dig {n} blocks in one run."
 
 #: scripts/core/clockwork_tasks.gd
+msgid "Гол программой"
+msgstr "Goal by program"
+
+#: scripts/core/clockwork_tasks.gd
 msgid "До упора"
 msgstr "All the way"
 
@@ -5656,6 +5660,10 @@ msgstr "Place {n} blocks in one run. The blocks are in the console's chest."
 #: scripts/core/clockwork_tasks.gd
 msgid "Пусти котика лучом: поставь перед пультом огонёк и кнопку."
 msgstr "Start the kitty with a beam: put an ember and a button in front of the console."
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Пусть котик забьёт гол: «пни» мячик в ворота."
+msgstr "Let the kitty score a goal: “kick” the ball into the goal."
 
 #: scripts/core/clockwork_tasks.gd
 msgid "Развилка"
@@ -9184,6 +9192,10 @@ msgid "Не понимаю: нет «конец». У блока нет «кон
 msgstr "Don't understand: no “end”. The block has no “end”: put it after the block's commands."
 
 #: scripts/machines/clockwork_console.gd
+msgid "Пни — мячик перед котиком катится и ложится в %d клетках."
+msgstr "Kick — the ball in front of the kitty rolls and stops %d squares away."
+
+#: scripts/machines/clockwork_console.gd
 msgid "Повтори — команды до «конец» идут несколько раз."
 msgstr "Repeat — commands up to “end” run several times."
 
@@ -9366,6 +9378,10 @@ msgid "нет блоков"
 msgstr "no blocks"
 
 #: scripts/machines/clockwork_console.gd
+msgid "нет мячика"
+msgstr "no ball"
+
+#: scripts/machines/clockwork_console.gd
 msgid "нет спуска"
 msgstr "no way down"
 
@@ -9385,6 +9401,10 @@ msgstr "no such item"
 #: scripts/machines/clockwork_console.gd
 msgid "обрыв"
 msgstr "cliff"
+
+#: scripts/machines/clockwork_console.gd
+msgid "пни"
+msgstr "kick"
 
 #: scripts/machines/clockwork_console.gd
 msgid "повтори"
@@ -10561,6 +10581,10 @@ msgstr "This goal's score is already zero. Kick the ball in!"
 #: scripts/machines/toy_goal.gd
 msgid "Счёт этих ворот обнулён."
 msgstr "This goal's score is reset."
+
+#: scripts/machines/toy_goal.gd
+msgid "заводной котик"
+msgstr "the clockwork kitty"
 
 #: scripts/machines/work_basket.gd
 msgid "ждёт: плоды ещё зреют"

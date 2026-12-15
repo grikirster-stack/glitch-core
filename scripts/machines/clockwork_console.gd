@@ -60,15 +60,17 @@ extends MachineBase
 ## отказался, что несёт, образец груза, счётчики повторов, сама лента и краска. Окно у клиента
 ## своё, команды — InvOp.NEURON (net_cmd).
 
-## Команды ленты — четыре бита клетки, свободных номеров больше нет. Блоки — подряд, с REPEAT
-## по END (is_block); дела этапа 3 встали после них, чтобы номера прежних лент не сдвинулись.
-enum Cmd { NONE, STEP, TURN, WAIT, UP, DOWN, TAKE, PUT, REPEAT, WHILE, IF, ELSE, END, PAINT, PLACE, DIG }
+## Команды ленты. Первый ряд — четыре младших бита клетки, все шестнадцать номеров заняты: блоки —
+## подряд, с REPEAT по END (is_block); дела этапа 3 встали после них, чтобы номера прежних лент не
+## сдвинулись. Второй ряд (этап 7: KICK и дальше) пишется байтом с пустыми младшими битами — в
+## старших его номер, с единицы (byte_of, cmd_of). У KICK номер команды и байт совпадают: 16 = 0x10.
+enum Cmd { NONE, STEP, TURN, WAIT, UP, DOWN, TAKE, PUT, REPEAT, WHILE, IF, ELSE, END, PAINT, PLACE, DIG, KICK }
 enum St { IDLE, RUN, DONE, FAIL }
 ## Почему котик встал. С OPEN по NESTED — «не понимаю»: блоки ленты не сходятся (is_syntax).
-## Остальное — «не могу»: команду не выполнить. Причины этапа 3 дописаны в конец: номер
+## Остальное — «не могу»: команду не выполнить. Причины этапа 3 и 7 дописаны в конец: номер
 ## причины лежит в сохранении и идёт по сети.
 enum Why { NONE, WALL, CLIFF, LEASH, NO_STEP, HIGH, CEIL, NO_DROP, DEEP, NO_BOX, EMPTY, BARE, NOWHERE, NO_SUCH,
-		OPEN, STRAY_END, STRAY_ELSE, NESTED, NO_BLOCK, BUSY, NOTHING, HARD, FULL }
+		OPEN, STRAY_END, STRAY_ELSE, NESTED, NO_BLOCK, BUSY, NOTHING, HARD, FULL, NO_BALL }
 
 ## Команды окна (InvOp.NEURON: act, arg).
 const ACT_INSERT: int = 1       ## arg: место << 4 | команда — поставить её перед клеткой «место» (add_cmd)
@@ -80,6 +82,7 @@ const ACT_HOME: int = 6         ## на место: котик у пульта
 const ACT_SLOW: int = 7         ## arg: 1 — медленно, 0 — обычный такт
 const ACT_WANT: int = 8         ## образец груза: arg — ячейка рюкзака героя с такой вещью, WANT_ANY — любой груз
 const ACT_NUM: int = 9          ## arg: клетка << 4 | число — сколько раз повторяет «повтори» в этой клетке
+const ACT_INSERT_X: int = 10    ## arg: место << 4 | номер во втором ряду с нуля — как ACT_INSERT для KICK и дальше
 ## Аргумент ACT_WANT «образца нет»: котик берёт то, что лежит в сундуке первым.
 const WANT_ANY: int = 0xFF
 
@@ -90,12 +93,12 @@ const GROUP: StringName = &"clockwork"
 ## файле мира, в сценариях и в журнале лента пишется этими же словами как есть.
 # i18n: таблица
 const CMD_NAME: Array[String] = ["", "шаг", "кругом", "жди", "вверх", "вниз", "возьми", "положи",
-		"повтори", "пока", "если", "иначе", "конец", "покрась", "поставь", "копай"]
+		"повтори", "пока", "если", "иначе", "конец", "покрась", "поставь", "копай", "пни"]
 # i18n: таблица
 const WHY_TEXT: Array[String] = ["", "стена", "обрыв", "далеко от пульта", "нет ступеньки", "высоко", "потолок",
 		"нет спуска", "глубоко", "нет сундука", "сундук пуст", "лапы пусты", "некуда положить", "нет такой вещи",
 		"нет «конец»", "лишний «конец»", "нет «если»", "много блоков",
-		"нет блоков", "клетка занята", "впереди пусто", "блок не копается", "сундук полон"]
+		"нет блоков", "клетка занята", "впереди пусто", "блок не копается", "сундук полон", "нет мячика"]
 ## Как починить ленту, которую котик не понял: строка окна пульта (Why — причина). Строки —
 ## русские ключи: окно переводит их, когда показывает (ClockworkPanel._say, status_line).
 # i18n: таблица
@@ -132,10 +135,10 @@ const SAY_WANT_ANY: String = "Котик берёт то, что лежит в �
 const SAY_WANT_EMPTY: String = "В этой ячейке рюкзака пусто."   # i18n: таблица
 const SAY_WANT_BAD: String = "Такую вещь котику не показать."   # i18n: таблица
 const SAY_WANT: String = "Котик берёт только: %s."   # i18n: таблица
-## Команды, которые есть в палитре окна: пять — как ходить и ждать, пять — что делать (стоя
-## это два ряда кнопок: ClockworkPanel.TALL_COLS).
+## Команды, которые есть в палитре окна: пять — как ходить и ждать, пять — что делать, и «пни»
+## (стоя это ряды по ClockworkPanel.TALL_COLS кнопок: «пни» открывает ряд блоков).
 const PALETTE: Array[int] = [Cmd.STEP, Cmd.TURN, Cmd.UP, Cmd.DOWN, Cmd.WAIT,
-		Cmd.TAKE, Cmd.PUT, Cmd.PAINT, Cmd.PLACE, Cmd.DIG]
+		Cmd.TAKE, Cmd.PUT, Cmd.PAINT, Cmd.PLACE, Cmd.DIG, Cmd.KICK]
 ## Блоки — свой ряд палитры: три заголовка и «иначе». Кнопки «конец» нет: он встаёт на ленту
 ## вместе с заголовком и уходит вместе с ним (add_cmd, erase_cmd).
 const BLOCKS: Array[int] = [Cmd.REPEAT, Cmd.WHILE, Cmd.IF, Cmd.ELSE]
@@ -167,12 +170,13 @@ const CMD_HELP: Array[String] = ["",
 	"Покрась — котик красит пол под собой. «На место» сотрёт.",
 	"Поставь — блок из сундука у пульта встаёт перед котиком.",
 	"Копай — блок перед котиком уходит в сундук у пульта.",
+	"Пни — мячик перед котиком катится и ложится в %d клетках.",
 ]
 
 ## Значки команд 5×5: строка — пять бит слева направо. Лапка, две встречные стрелки, пауза,
 ## стрелка наискосок вверх и вниз, стрелка из лотка и в лоток; знак «раз» (на ленте вместо
 ## него — «×N», draw_times), «вперёд до упора», вопрос, развилка и закрывающая скобка; кисть
-## над покрашенным полом, блок и лопата.
+## над покрашенным полом, блок и лопата; мячик.
 const GLYPHS: Array = [
 	[0, 0, 0, 0, 0],
 	[21, 0, 14, 31, 14],
@@ -190,6 +194,7 @@ const GLYPHS: Array = [
 	[2, 4, 8, 31, 31],
 	[31, 17, 17, 17, 31],
 	[4, 4, 4, 14, 14],
+	[14, 17, 21, 17, 14],
 ]
 ## Крестик 3×3 знака «×N» и цифры 3×5 (строка — три бита): число кругов на клетке «повтори».
 const TIMES: Array = [5, 2, 5]
@@ -329,12 +334,28 @@ func tape_len() -> int:
 
 ## Команда в клетке i (Cmd.NONE — пусто).
 func cmd_at(i: int) -> int:
-	return int(tape[i]) & 0x0F if i >= 0 and i < tape.size() else Cmd.NONE
+	return cmd_of(int(tape[i])) if i >= 0 and i < tape.size() else Cmd.NONE
+
+
+## Команда клетки по её байту b. Младшие четыре бита — команда первого ряда (у «повтори» в
+## старших — число кругов); младшие пусты, старшие нет — команда второго ряда: DIG + старшие.
+## Байт 0 — конец ленты.
+static func cmd_of(b: int) -> int:
+	var c: int = b & 0x0F
+	if c == Cmd.NONE and b != 0:
+		return Cmd.DIG + ((b >> 4) & 0x0F)
+	return c
+
+
+## Байт клетки команды c (у «повтори» с числом — rep()): первый ряд — сам номер, второй —
+## номер в ряду в старших битах.
+static func byte_of(c: int) -> int:
+	return (c - Cmd.DIG) << 4 if c > Cmd.DIG else c
 
 
 ## Есть ли у котика такая команда: дело из PALETTE или клетка блока из BLOCKS.
 static func known(c: int) -> bool:
-	return c > Cmd.NONE and c <= Cmd.DIG
+	return c > Cmd.NONE and c <= Cmd.KICK
 
 
 ## Клетка блока: заголовок, «иначе» или «конец». Такта она не занимает.
@@ -358,12 +379,16 @@ static func rep(n: int) -> int:
 
 
 ## Байт клетки ленты из записи raw (сохранение, файл мира, сценарий): чужая команда — 0. Число
-## в старших четырёх битах есть только у «повтори» (нет его — REP_MIN).
+## в старших четырёх битах есть только у «повтори» (нет его — REP_MIN). raw — байт клетки или
+## номер команды первого ряда; KICK — и то и другое (16 = 0x10).
 static func cell_byte(raw: int) -> int:
-	var c: int = raw & 0x0F
+	var c: int = cmd_of(raw)
 	if not known(c):
 		return 0
-	return rep((raw >> 4) & 0x0F) if c == Cmd.REPEAT else c
+	# Число в старших битах держится только у «повтори»; у остальных команд первого ряда оно
+	# срезается. Номер команды второго ряда передают её байтом (byte_of): 17 — это «шаг» с
+	# мусором, а не семнадцатая команда.
+	return rep((raw >> 4) & 0x0F) if c == Cmd.REPEAT else byte_of(c)
 
 
 ## Что делает команда c — одной строкой для окна пульта.
@@ -375,6 +400,8 @@ static func cmd_help(c: int) -> String:
 			return Tr.s(CMD_HELP[c]) % Balance.CLOCKWORK_DROP
 		Cmd.TAKE:
 			return Tr.s(CMD_HELP[c]) % Balance.CLOCKWORK_CARRY
+		Cmd.KICK:
+			return Tr.s(CMD_HELP[c]) % Balance.CLOCKWORK_KICK_CELLS
 	return Tr.s(CMD_HELP[c])
 
 
@@ -391,7 +418,7 @@ static func why_word(reason: int) -> String:
 
 ## Клетка ленты словом: «шаг», «повтори 3».
 static func cell_text(b: int) -> String:
-	var c: int = b & 0x0F
+	var c: int = cmd_of(b)
 	if not known(c):
 		return ""
 	return "%s %d" % [CMD_NAME[c], clampi(b >> 4, REP_MIN, REP_MAX)] if c == Cmd.REPEAT else CMD_NAME[c]
@@ -399,7 +426,7 @@ static func cell_text(b: int) -> String:
 
 ## То же на языке игрока — для окна: «step», «repeat 3». Файл мира и журнал пишут cell_text().
 static func cell_shown(b: int) -> String:
-	var c: int = b & 0x0F
+	var c: int = cmd_of(b)
 	if not known(c):
 		return ""
 	return "%s %d" % [cmd_word(c), clampi(b >> 4, REP_MIN, REP_MAX)] if c == Cmd.REPEAT else cmd_word(c)
@@ -482,7 +509,7 @@ static func parse(bytes: PackedByteArray) -> Dictionary:
 	var why: int = Why.NONE
 	var at: int = -1
 	for i in n:
-		var c: int = int(bytes[i]) & 0x0F
+		var c: int = cmd_of(int(bytes[i]))
 		var top: int = open.back() if not open.is_empty() else -1
 		if opens(c):
 			if open.size() >= NEST_MAX and why == Why.NONE:
@@ -492,7 +519,7 @@ static func parse(bytes: PackedByteArray) -> Dictionary:
 			open.append(i)
 			head[i] = i
 		elif c == Cmd.ELSE:
-			if top >= 0 and (int(bytes[top]) & 0x0F) == Cmd.IF and mid[top] < 0:
+			if top >= 0 and cmd_of(int(bytes[top])) == Cmd.IF and mid[top] < 0:
 				mid[top] = i
 			elif why == Why.NONE:
 				why = Why.STRAY_ELSE
@@ -565,7 +592,7 @@ func insert_cmd(at: int, c: int) -> bool:
 ## c — не заголовок.
 func insert_block(at: int, c: int) -> bool:
 	var n: int = tape_len()
-	if n + 2 > tape.size() or not opens(c & 0x0F):
+	if n + 2 > tape.size() or not opens(cmd_of(c)):
 		return false
 	var i: int = clampi(at, 0, n)
 	for k in range(n + 1, i + 1, -1):
@@ -946,6 +973,12 @@ func _advance() -> void:
 				_refuse(no_deed)
 				return
 			_count("places" if cmd_at(pc) == Cmd.PLACE else "digs")
+		Cmd.KICK:
+			var no_kick: int = _kick()
+			if no_kick != Why.NONE:
+				_refuse(no_kick)
+				return
+			_count("kicks")
 	_tick_sound(cmd_at(pc))
 	_fail_sig = []
 	pc += 1
@@ -1012,8 +1045,16 @@ func _finished() -> void:
 	var stats: Dictionary = run_stats.duplicate()
 	stats["cmds"] = steps
 	stats["back"] = cat == stats["from"]
+	_award(ClockworkTasks.solved_by(stats))
+
+
+## Задачки solved (ключи) — тому, кто пустил котика последним: хозяину мира (и лучу) — его
+## герою строкой, гостю — маской (NetCodec.Ev.TASKS). На выделенном сервере хозяина-игрока нет.
+func _award(solved: Array) -> void:
+	if solved.is_empty():
+		return
 	if _run_peer != 0:
-		var mask: int = ClockworkTasks.mask_of(ClockworkTasks.solved_by(stats))
+		var mask: int = ClockworkTasks.mask_of(solved)
 		# Гость ушёл, пока котик шёл по ленте, — сказать некому.
 		if mask != 0 and Net.is_host() and Net.peers.has(_run_peer):
 			Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_tasks(global_position, mask), _run_peer)
@@ -1021,8 +1062,18 @@ func _finished() -> void:
 	var hero = Game.player
 	if Net.dedicated or hero == null or not is_instance_valid(hero):
 		return
-	for line in ClockworkTasks.note_run(stats):
+	for line in ClockworkTasks.note_keys(solved):
 		hero._notify(String(line), ClockworkTasks.COLOR, IDs.I.CLOCKWORK)
+
+
+## Мячик, который пнул котик, влетел в ворота (ToyGoal зовёт у хоста и в одиночной игре):
+## задачка «Гол программой» — тому, кто пустил котика. Мячик мог докатиться и после конца
+## ленты: гол засчитывается всё равно — пинок был программы.
+func scored() -> void:
+	if not is_inside_tree() or not Net.is_authority():
+		return
+	_count("goals")
+	_award(["goal"])
 
 
 ## Отказ: команда не выполнена, программа стоит, клетка ленты — красная. Тот же отказ на том
@@ -1280,6 +1331,43 @@ func _dig() -> int:
 	InvOps.chest_changed(box)
 	return Why.NONE
 
+# ------------------------------------------------------------------ МЯЧИК (этап 7)
+## Мячик перед котиком: в его клетке или в соседней, куда он смотрит, на высоте его клетки
+## (мячик под лапами — тоже перед ним). Ближайший к котику; null — бить нечего. Марионеток
+## клиента не трогаем: мячик считает хост.
+func ball_ahead() -> ToyBall:
+	var feet: Vector2 = global_position + _cat_stand()
+	var f: float = float(facing())
+	var near_x: float = feet.x - f * float(World.TILE) * 0.5
+	var far_x: float = feet.x + f * float(World.TILE) * 1.5
+	var zone: Rect2 = Rect2(minf(near_x, far_x), feet.y - float(World.TILE) - 2.0, float(World.TILE) * 2.0,
+			float(World.TILE) + 4.0)
+	var best: ToyBall = null
+	var best_d: float = INF
+	for n in get_tree().get_nodes_in_group(ToyBall.GROUP):
+		var b: ToyBall = n as ToyBall
+		if b == null or b.net_puppet or b.is_queued_for_deletion() or not zone.has_point(b.global_position):
+			continue
+		var d: float = absf(b.global_position.x - feet.x)
+		if d < best_d:
+			best_d = d
+			best = b
+	return best
+
+
+## «Пни»: мячик перед котиком летит вперёд — так, чтобы по ровному полу лечь в
+## Balance.CLOCKWORK_KICK_CELLS клетках (ToyBall.lob_to_rest): по нему можно рассчитать ленту.
+## Бьёт лапа котика, а не героя (ToyBall.bat): ворота запомнят, что забил котик (scored).
+## Why.NONE — мячик полетел; Why.NO_BALL — бить нечего.
+func _kick() -> int:
+	var ball: ToyBall = ball_ahead()
+	if ball == null:
+		return Why.NO_BALL
+	var dx: float = float(facing()) * float(Balance.CLOCKWORK_KICK_CELLS * World.TILE)
+	ball.bat(self, ToyBall.lob_to_rest(dx, Balance.CLOCKWORK_KICK_UP))
+	return Why.NONE
+
+
 
 ## Выкопанное — в сундук у пульта; что не влезло — на землю там, где выкопано.
 func _keep(box: Chest, id: int, n: int, from: Vector2i) -> void:
@@ -1418,6 +1506,8 @@ func net_cmd(p, act: int, arg: int) -> String:
 	match act:
 		ACT_INSERT:
 			return add_cmd((arg >> 4) & 15, arg & 15)
+		ACT_INSERT_X:
+			return add_cmd((arg >> 4) & 15, Cmd.DIG + 1 + (arg & 15))
 		ACT_NUM:
 			set_num((arg >> 4) & 15, arg & 15)
 		ACT_ERASE:
@@ -1494,6 +1584,14 @@ static func insert_arg(at: int, c: int) -> int:
 	return ((at & 15) << 4) | (c & 15)
 
 
+## Команда окна «поставь c перед клеткой at»: [действие, аргумент] для command(). Номер
+## команды второго ряда в четыре бита аргумента не входит — у неё своё действие ACT_INSERT_X.
+static func insert_op(at: int, c: int) -> Array:
+	if c > Cmd.DIG:
+		return [ACT_INSERT_X, ((at & 15) << 4) | ((c - Cmd.DIG - 1) & 15)]
+	return [ACT_INSERT, insert_arg(at, c)]
+
+
 ## Команды окна, которые собирают на пульте ленту cells (байты клеток; блоки в ней сходятся —
 ## такова лента перфокарты): стереть и поставить клетку за клеткой. «Конец» отдельно не
 ## ставится: он встаёт вместе со своим заголовком и к своей очереди уже стоит на месте.
@@ -1502,10 +1600,10 @@ static func load_ops(cells: Array) -> Array:
 	var ops: Array = [[ACT_CLEAR, 0]]
 	for i in cells.size():
 		var b: int = int(cells[i])
-		var c: int = b & 0x0F
+		var c: int = cmd_of(b)
 		if c == Cmd.END:
 			continue
-		ops.append([ACT_INSERT, insert_arg(i, c)])
+		ops.append(insert_op(i, c))
 		if c == Cmd.REPEAT and (b >> 4) != REP_MIN:
 			ops.append([ACT_NUM, insert_arg(i, b >> 4)])
 	return ops
@@ -1756,10 +1854,10 @@ func _draw_tape() -> void:
 ## Чем залита клетка i ленты bytes (p — её разбор, parse): заголовок блока, «иначе» и
 ## «конец» — цветом своего блока, «иначе» и «конец» без блока — C_STRAY, команда — base.
 static func cell_fill(bytes: PackedByteArray, p: Dictionary, i: int, base: Color) -> Color:
-	if not is_block(int(bytes[i]) & 0x0F):
+	if not is_block(cmd_of(int(bytes[i]))):
 		return base
 	var h: int = int(p["head"][i])
-	return BLOCK_FILL[int(bytes[h]) & 0x0F] if h >= 0 else C_STRAY
+	return BLOCK_FILL[cmd_of(int(bytes[h]))] if h >= 0 else C_STRAY
 
 
 ## Полоски клетки i: цвета блоков, которые её обнимают, — [внешний, вложенный]; прозрачный —
@@ -1768,12 +1866,12 @@ static func cell_fill(bytes: PackedByteArray, p: Dictionary, i: int, base: Color
 static func cell_bands(bytes: PackedByteArray, p: Dictionary, i: int) -> Array:
 	var out: Array = [Color(0, 0, 0, 0), Color(0, 0, 0, 0)]
 	var h: int = int(p["head"][i])
-	if h >= 0 and is_block(int(bytes[i]) & 0x0F):
+	if h >= 0 and is_block(cmd_of(int(bytes[i]))):
 		h = int(p["parent"][h])
 	while h >= 0:
 		var level: int = int(p["depth"][h]) - 1
 		if level >= 0 and level < out.size():
-			out[level] = BLOCK_BAND[int(bytes[h]) & 0x0F]
+			out[level] = BLOCK_BAND[cmd_of(int(bytes[h]))]
 		h = int(p["parent"][h])
 	return out
 
