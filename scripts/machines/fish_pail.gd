@@ -183,7 +183,7 @@ func _process(delta: float) -> void:
 			_zone_drawn = _zone_key.duplicate()
 			_zone_layer.queue_redraw()
 	if robbed > 0 and robbed_day >= 0 and robbed_day < Game.day_number and Net.is_authority():
-		_tell_owner("Ночью тени унесли из копилки %s. Поставь рядом пост сторожа — он прогонит их звоном." % fishes(robbed),
+		_tell_owner(tr("Ночью тени унесли из копилки %s. Поставь рядом пост сторожа — он прогонит их звоном.") % fishes(robbed),
 				Color(1.0, 0.8, 0.6))
 		robbed = 0
 
@@ -221,8 +221,8 @@ func give_back(n: int) -> void:
 	robbed = maxi(0, _robbed_now() - n)
 	Farm.note(owner_uid, "lost", -n)
 	Sfx.play_at("coin", global_position, -8.0, 1.2)
-	_tell_owner("Тень бросила рыбки: %s — снова в копилке." % fishes(n) if got >= n
-			else "Тень бросила рыбки: %s — тебе в кошелёк." % fishes(n), Color(0.75, 1.0, 0.7))
+	_tell_owner(tr("Тень бросила рыбки: %s — снова в копилке.") % fishes(n) if got >= n
+			else tr("Тень бросила рыбки: %s — тебе в кошелёк.") % fishes(n), Color(0.75, 1.0, 0.7))
 
 
 ## Герой-хозяин копилки, если он в игре (null — нет).
@@ -345,7 +345,7 @@ static func bank(near: FishPail, uid: int, n: int) -> int:
 ## «копилка полна» — а когда копилок у хозяина uid несколько, «копилки полны»: выручка
 ## ложится в любую, и ждать приходится, только когда места нет ни в одной.
 static func full_text(uid: int) -> String:
-	return "копилки полны" if of_owner(uid).size() > 1 else "копилка полна"
+	return Tr.s("копилки полны") if of_owner(uid).size() > 1 else Tr.s("копилка полна")
 
 
 # ------------------------------------------------------------------ ЗОНА ТЕЧЁТ ПО КЛЕТКАМ
@@ -438,17 +438,17 @@ func grow(p) -> String:
 	if p == null or not is_instance_valid(p) or not is_owner(p):
 		return ""
 	if level >= max_level():
-		return "Копилка уже самая большая: зона — %s." % steps_text(reach())
+		return tr("Копилка уже самая большая: зона — %s.") % steps_text(reach())
 	var inv = p.get("inv")
 	if inv == null or not inv.remove_id(IDs.I.FISH_PAIL, 1):
-		return "Чтобы вырастить копилку, вложи в неё ещё одну: копилка в лапе и E."
+		return "Чтобы вырастить копилку, вложи в неё ещё одну: копилка в лапе и E."   # i18n: таблица — ключ, переводит показ
 	level += 1
 	_zone_key = []
 	queue_redraw()
 	if WormPets.is_local(p):
 		_zone_t = ZONE_FLASH
 	Sfx.play_at("coin", global_position, -6.0, 1.3)
-	return "Копилка выросла: уровень %d из %d, зона — %s." % [level, max_level(), steps_text(reach())]
+	return tr("Копилка выросла: уровень %d из %d, зона — %s.") % [level, max_level(), steps_text(reach())]
 
 
 ## Сколько работников хозяина кормится из казны: те, чьи места стоят в зоне его копилок.
@@ -490,8 +490,8 @@ func shifts_left(n: int) -> int:
 func lasts(n: int) -> String:
 	var left: int = shifts_left(n)
 	if left < 0:
-		return "работников нет"
-	return "на %s" % shifts(left) if left > 0 else "на смену мало"
+		return tr("работников нет")
+	return tr("на %s") % shifts(left) if left > 0 else tr("на смену мало")
 
 
 ## И фразой, для строки герою, который положил рыбки. Копилок несколько — называет казну:
@@ -500,10 +500,10 @@ func lasts_line(n: int) -> String:
 	var left: int = shifts_left(n)
 	var pool: String = ""
 	if of_owner(owner_uid).size() > 1:
-		pool = "В казне %s: копилки общие. " % fishes(treasury(owner_uid) - fish + n)
+		pool = tr("В казне %s: копилки общие. ") % fishes(treasury(owner_uid) - fish + n)
 	if left < 0:
-		return pool + "Работников в зоне копилок пока нет."
-	return pool + ("Работникам хватит на %s." % shifts(left) if left > 0 else "Работникам на смену пока мало.")
+		return pool + tr("Работников в зоне копилок пока нет.")
+	return pool + (tr("Работникам хватит на %s.") % shifts(left) if left > 0 else tr("Работникам на смену пока мало."))
 
 
 ## Плашка ПК вмещает около 60 знаков вместе с « · [X] — забрать» (сценарий workers). «На
@@ -514,11 +514,11 @@ func logic_hint() -> String:
 	if me != null and is_instance_valid(me) and me.get("inv") != null \
 			and int(me.inv.selected_stack().id) == IDs.I.FISH_PAIL and mine(me):
 		if level >= max_level():
-			return "Копилка самая большая: зона — %s" % steps_text(reach())
-		return "[E] — вложить копилку: зона %d → %s" % [reach(), steps_text(reach_of(level + 1))]
+			return tr("Копилка самая большая: зона — %s") % steps_text(reach())
+		return tr("[E] — вложить копилку: зона %d → %s") % [reach(), steps_text(reach_of(level + 1))]
 	if fish >= Balance.PAIL_CAP:
-		return "Копилка полна: %s, %s" % [fishes(fish), lasts(fish)]
-	return "[E] — положить рыбки: %d из %d, %s" % [fish, Balance.PAIL_CAP, lasts(fish)]
+		return tr("Копилка полна: %s, %s") % [fishes(fish), lasts(fish)]
+	return tr("[E] — положить рыбки: %d из %d, %s") % [fish, Balance.PAIL_CAP, lasts(fish)]
 
 
 func pickup_denied() -> String:
@@ -528,7 +528,7 @@ func pickup_denied() -> String:
 ## То же для героя hero: у хоста копилку снимает и прокси клиента, а не только свой герой.
 func pickup_denied_for(hero) -> String:
 	if owner_uid >= 0 and hero != null and is_instance_valid(hero) and not mine(hero):
-		return "Это копилка котика %s" % (owner_nick if owner_nick != "" else "другого игрока")
+		return tr("Это копилка котика %s") % (owner_nick if owner_nick != "" else tr("другого игрока"))
 	return ""
 
 
@@ -604,8 +604,8 @@ func _draw_zone_layer() -> void:
 
 ## Подпись зоны над копилкой: «зона: 12 шагов», у выросшей — с уровнем.
 func zone_label() -> String:
-	var text: String = "зона: %s" % steps_text(reach())
-	return text if level <= 1 else "%s · уровень %d" % [text, level]
+	var text: String = tr("зона: %s") % steps_text(reach())
+	return text if level <= 1 else tr("%s · уровень %d") % [text, level]
 
 
 ## Что рисовать для зоны zone копилки в клетке origin, px от середины этой клетки. "fill" —

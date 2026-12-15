@@ -1140,7 +1140,9 @@ msgid "Бантик"
 msgstr "Bow"
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
+#: scripts/world/workers.gd
 msgid "Барсик"
 msgstr "Barsik"
 
@@ -1531,7 +1533,9 @@ msgid "Каштан"
 msgstr "Chestnut"
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
+#: scripts/world/workers.gd
 msgid "Кексик"
 msgstr "Cupcake"
 
@@ -1748,7 +1752,9 @@ msgid "Мур! Твои друзья, Первая семёрка."
 msgstr "Purr! Your friends, the First Seven."
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
+#: scripts/world/workers.gd
 msgid "Мурзик"
 msgstr "Murzik"
 
@@ -1977,7 +1983,9 @@ msgid "Поляна первой лежанки"
 msgstr "First Bed Glade"
 
 #. кличка кота — коротко и по-доброму; клички в списке не повторяются
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
+#: scripts/world/workers.gd
 msgid "Пончик"
 msgstr "Donut"
 
@@ -2107,7 +2115,9 @@ msgid "Сад кормит червей, черви греют лагерь. П�
 msgstr "The garden feeds the worms, the worms warm the camp. Break one link, and the whole chain stops."
 
 #. позывной — звоночек на ошейнике, одно короткое слово; позывные не повторяются
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/autoload/lore.gd
+#: scripts/world/workers.gd
 msgid "Сверчок"
 msgstr "Cricket"
 
@@ -3525,8 +3535,10 @@ msgstr "Willow"
 msgid "Тиша"
 msgstr "Hush"
 
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/campaign/flight_markers.gd
 #: scripts/core/avatar.gd
+#: scripts/world/workers.gd
 msgid "Уголёк"
 msgstr "Sooty"
 
@@ -4716,7 +4728,9 @@ msgstr "Twin tanks"
 msgid "Два фонаря"
 msgstr "Two lamps"
 
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/core/avatar.gd
+#: scripts/world/workers.gd
 msgid "Дымок"
 msgstr "Smoky"
 
@@ -7415,6 +7429,10 @@ msgid "Большой Мур шипит на тени: рядом с ним он
 msgstr "Big Mur hisses at the shadows: they won't come near him."
 
 #: scripts/entities/giant_worm.gd
+msgid "Ты прогнал дикого червя! Ящик цел. Фонарь у ящика — и он не придёт."
+msgstr "You chased off the wild worm! The box is safe. Put a lamp by the box and it won't come back."
+
+#: scripts/entities/giant_worm.gd
 msgid "червь"
 msgid_plural "червей"
 msgstr[0] "worm"
@@ -7653,6 +7671,26 @@ msgstr "Kitten"
 msgid "мяу!"
 msgstr "meow!"
 
+#: scripts/entities/ninja_cat.gd
+msgid "Котик-ниндзя расколдован! %s"
+msgstr "Ninja kitty freed! %s"
+
+#: scripts/entities/ninja_cat.gd
+msgid "Котик-ниндзя расколдован: «Мяу, спасибо!»"
+msgstr "Ninja kitty freed: “Meow, thank you!”"
+
+#: scripts/entities/ninja_cat.gd
+msgid "Котик-ниндзя расколдован: «Мяу, спасибо!» %s"
+msgstr "Ninja kitty freed: “Meow, thank you!” %s"
+
+#: scripts/entities/ninja_cat.gd
+msgid "Котик-ниндзя расколдован: «Мяу, спасибо!» В рецептах появились корзина и тележка: поставь — и следующий котик останется работать."
+msgstr "Ninja kitty freed: “Meow, thank you!” The basket and the cart are now in your recipes: place one and the next kitty will stay to work."
+
+#: scripts/entities/ninja_cat.gd
+msgid "Чары треснули! Ещё один удар — и котик-ниндзя расколдован."
+msgstr "The spell cracked! One more hit and the ninja kitty is free."
+
 #: scripts/entities/phantom.gd
 msgid "Звёздочка ниндзя рассеяла тень!"
 msgstr "A ninja star made the shadow vanish!"
@@ -7811,6 +7849,10 @@ msgid_plural "клеток"
 msgstr[0] "block"
 msgstr[1] "blocks"
 
+#: scripts/entities/shuriken.gd
+msgid "Звёздочка воткнулась рядом! Подойди — заберёшь её, а потом брось сам."
+msgstr "A star stuck in nearby! Go and pick it up, then throw it yourself."
+
 #: scripts/entities/toy_ball.gd
 msgid "Набил мячик {n} {times} подряд!"
 msgstr "Kept the ball up {n} {times} in a row!"
@@ -7820,6 +7862,14 @@ msgid "раз"
 msgid_plural "раз"
 msgstr[0] "time"
 msgstr[1] "times"
+
+#: scripts/entities/water_life.gd
+msgid "Поймал рачка! %s"
+msgstr "Caught a crayfish! %s"
+
+#: scripts/entities/water_life.gd
+msgid "Поймал рыбку! %s"
+msgstr "Caught a fish! %s"
 
 #: scripts/entities/water_life.gd
 msgid "рачка"
@@ -8340,6 +8390,7 @@ msgid "нет ступеньки"
 msgstr "no step"
 
 #: scripts/machines/clockwork_console.gd
+#: scripts/machines/workplace.gd
 msgid "нет сундука"
 msgstr "no chest"
 
@@ -8380,6 +8431,7 @@ msgid "стена"
 msgstr "wall"
 
 #: scripts/machines/clockwork_console.gd
+#: scripts/machines/workplace.gd
 msgid "сундук полон"
 msgstr "chest is full"
 
@@ -8446,6 +8498,103 @@ msgstr "coal %d"
 #: scripts/machines/firework_launcher.gd
 msgid "Салютница: луч зажёгся — салют в небо"
 msgstr "Firework launcher: the beam lit up — fireworks into the sky"
+
+#: scripts/machines/fish_pail.gd
+msgid "%s · уровень %d"
+msgstr "%s · level %d"
+
+#: scripts/machines/fish_pail.gd
+msgid "[E] — вложить копилку: зона %d → %s"
+msgstr "[E] — add a fish bank: zone %d → %s"
+
+#: scripts/machines/fish_pail.gd
+msgid "[E] — положить рыбки: %d из %d, %s"
+msgstr "[E] — put in fish: %d of %d, %s"
+
+#: scripts/machines/fish_pail.gd
+msgid "В казне %s: копилки общие. "
+msgstr "The bank has %s: fish banks are shared. "
+
+#: scripts/machines/fish_pail.gd
+msgid "Копилка выросла: уровень %d из %d, зона — %s."
+msgstr "The fish bank grew: level %d of %d, zone — %s."
+
+#: scripts/machines/fish_pail.gd
+msgid "Копилка полна: %s, %s"
+msgstr "Fish bank is full: %s, %s"
+
+#: scripts/machines/fish_pail.gd
+msgid "Копилка самая большая: зона — %s"
+msgstr "Biggest fish bank: zone — %s"
+
+#: scripts/machines/fish_pail.gd
+msgid "Копилка уже самая большая: зона — %s."
+msgstr "This fish bank is already the biggest: zone — %s."
+
+#: scripts/machines/fish_pail.gd
+msgid "Ночью тени унесли из копилки %s. Поставь рядом пост сторожа — он прогонит их звоном."
+msgstr "Last night shadows took %s from the fish bank. Put a guard post nearby — its bell will chase them off."
+
+#: scripts/machines/fish_pail.gd
+msgid "Работникам на смену пока мало."
+msgstr "Not enough for the workers' day yet."
+
+#: scripts/machines/fish_pail.gd
+msgid "Работникам хватит на %s."
+msgstr "Enough for the workers for %s."
+
+#: scripts/machines/fish_pail.gd
+msgid "Работников в зоне копилок пока нет."
+msgstr "No workers in the fish bank zones yet."
+
+#: scripts/machines/fish_pail.gd
+msgid "Тень бросила рыбки: %s — снова в копилке."
+msgstr "The shadow dropped the fish: %s — back in the fish bank."
+
+#: scripts/machines/fish_pail.gd
+msgid "Тень бросила рыбки: %s — тебе в кошелёк."
+msgstr "The shadow dropped the fish: %s — into your purse."
+
+#: scripts/machines/fish_pail.gd
+msgid "Тень таскает рыбки из копилки! Прогони её — импульсом, сиреной или звоном сторожа, — и она их бросит."
+msgstr "A shadow is stealing fish from the fish bank! Chase it off with a pulse, a siren or the guard's bell and it will drop them."
+
+#: scripts/machines/fish_pail.gd
+msgid "Чтобы вырастить копилку, вложи в неё ещё одну: копилка в лапе и E."
+msgstr "To grow the fish bank, add another one to it: hold a fish bank and press E."
+
+#: scripts/machines/fish_pail.gd
+msgid "Это копилка котика %s"
+msgstr "This is %s's fish bank"
+
+#: scripts/machines/fish_pail.gd
+#: scripts/machines/workplace.gd
+msgid "другого игрока"
+msgstr "another player"
+
+#: scripts/machines/fish_pail.gd
+msgid "зона: %s"
+msgstr "zone: %s"
+
+#: scripts/machines/fish_pail.gd
+msgid "копилка полна"
+msgstr "fish bank is full"
+
+#: scripts/machines/fish_pail.gd
+msgid "копилки полны"
+msgstr "fish banks are full"
+
+#: scripts/machines/fish_pail.gd
+msgid "на %s"
+msgstr "for %s"
+
+#: scripts/machines/fish_pail.gd
+msgid "на смену мало"
+msgstr "not enough for a day"
+
+#: scripts/machines/fish_pail.gd
+msgid "работников нет"
+msgstr "no workers"
 
 #: scripts/machines/fish_pail.gd
 #: scripts/machines/rain_barrel.gd
@@ -8797,6 +8946,7 @@ msgid "Такую вещь заказать нельзя."
 msgstr "This item can't be ordered."
 
 #: scripts/machines/oven.gd
+#: scripts/machines/work_bench.gd
 msgid " и "
 msgstr " and "
 
@@ -9116,6 +9266,10 @@ msgstr "No white beam"
 msgid "Растёт"
 msgstr "Growing"
 
+#: scripts/machines/stall.gd
+msgid "Выручку продавец кладёт в копилку: из неё работники берут рыбку за смену. Копилки полны — рыбки идут тебе."
+msgstr "The seller puts the earnings in the fish bank: workers take their daily fish from it. When the fish banks are full, the fish go to you."
+
 #: scripts/machines/storage_board.gd
 msgid "Это доска порта: она общая, её не забрать"
 msgstr "This is the port board: it's shared, you can't pick it up"
@@ -9148,25 +9302,639 @@ msgstr "This goal's score is already zero. Kick the ball in!"
 msgid "Счёт этих ворот обнулён."
 msgstr "This goal's score is reset."
 
+#: scripts/machines/work_basket.gd
+msgid "ждёт: плоды ещё зреют"
+msgstr "waiting: the fruit is still ripening"
+
+#: scripts/machines/work_basket.gd
+#: scripts/machines/work_bench.gd
+#: scripts/machines/work_lumber.gd
+msgid "ждёт: ящик это не берёт"
+msgstr "waiting: the box won't take it"
+
+#: scripts/machines/work_basket.gd
+msgid "корзина"
+msgstr "basket"
+
+#: scripts/machines/work_basket.gd
+msgid "плоды зреют"
+msgstr "fruit ripening"
+
+#: scripts/machines/work_basket.gd
+#: scripts/machines/work_bench.gd
+#: scripts/machines/work_lumber.gd
+msgid "поставь сундук рядом"
+msgstr "put a chest nearby"
+
+#: scripts/machines/work_basket.gd
+msgid "рядом нет деревьев и кустов"
+msgstr "no trees or bushes nearby"
+
+#: scripts/machines/work_basket.gd
+msgid "собирает плоды у корзины"
+msgstr "gathers fruit at the basket"
+
+#: scripts/machines/work_basket.gd
+#: scripts/machines/work_bench.gd
+#: scripts/machines/work_lumber.gd
+msgid "ящик не берёт"
+msgstr "box won't take it"
+
+#: scripts/machines/work_bench.gd
+#: scripts/machines/work_rod.gd
+#: scripts/machines/workplace.gd
+msgid " А пока: %s."
+msgstr " For now: %s."
+
+#: scripts/machines/work_bench.gd
+msgid " По заказу — ещё %d."
+msgstr " Order: %d more."
+
+#: scripts/machines/work_bench.gd
+msgid "%s делает: %s (нужно: %s).%s За смену: %d."
+msgstr "%s is making: %s (needs: %s).%s Today: %d."
+
+#: scripts/machines/work_bench.gd
+msgid "%s на верстаке не сделать: образец — вещь, которую ты умеешь делать лапками."
+msgstr "%s can't be made at the workbench: the sample must be something you can make by paw."
+
+#: scripts/machines/work_bench.gd
+msgid "[E] с вещью в лапе — показать образец"
+msgstr "[E] holding an item — show a sample"
+
+#: scripts/machines/work_bench.gd
+msgid "[E] — делает: %s, за смену %d"
+msgstr "[E] — making: %s, %d today"
+
+#: scripts/machines/work_bench.gd
+msgid "[E] — образец: %s"
+msgstr "[E] — sample: %s"
+
+#: scripts/machines/work_bench.gd
+msgid "Верстак ждёт котика-ниндзя"
+msgstr "Workbench needs a ninja kitty"
+
+#: scripts/machines/work_bench.gd
+msgid "Верстак ждёт работника"
+msgstr "Workbench needs a worker"
+
+#: scripts/machines/work_bench.gd
+msgid "Верстак: %s"
+msgstr "Workbench: %s"
+
+#: scripts/machines/work_bench.gd
+msgid "Верстак: заказ выполнен"
+msgstr "Workbench: order done"
+
+#: scripts/machines/work_bench.gd
+msgid "Верстак: место свободно. %s %s%s"
+msgstr "Workbench: free spot. %s %s%s"
+
+#: scripts/machines/work_bench.gd
+msgid "Верстаку не хватает: %s"
+msgstr "Workbench is missing: %s"
+
+#: scripts/machines/work_bench.gd
+msgid "Заказ выполнен: работник придёт, когда вещи в ящике заказа станет меньше."
+msgstr "Order done: a worker will come when there's less of the item in the order box."
+
+#: scripts/machines/work_bench.gd
+msgid "Мастеру не хватает: %s"
+msgstr "Crafter is missing: %s"
+
+#: scripts/machines/work_bench.gd
+msgid "Ночью расколдуй котика-ниндзя — он останется мастером."
+msgstr "Free a ninja kitty at night — he'll stay as the crafter."
+
+#: scripts/machines/work_bench.gd
+msgid "Образец покажи заранее: E с вещью в лапе."
+msgstr "Show a sample in advance: E while holding an item."
+
+#: scripts/machines/work_bench.gd
+msgid "Образец — %s."
+msgstr "Sample — %s."
+
+#: scripts/machines/work_bench.gd
+msgid "Образец — %s. Мастеру нужно: %s — клади в сундук рядом, готовое появится там же."
+msgstr "Sample — %s. The crafter needs: %s — put it in the chest nearby, the result will appear there too."
+
+#: scripts/machines/work_bench.gd
+msgid "Работник придёт сам, когда в сундуках рядом будут припасы."
+msgstr "A worker will come by himself when the chests nearby have supplies."
+
+#: scripts/machines/work_bench.gd
+msgid "верстак"
+msgstr "workbench"
+
+#: scripts/machines/work_bench.gd
+msgid "делает: %s"
+msgstr "making: %s"
+
+#: scripts/machines/work_bench.gd
+msgid "ждёт: в сундуке не хватает припасов"
+msgstr "waiting: not enough supplies"
+
+#: scripts/machines/work_bench.gd
+msgid "ждёт: не хватает — %s"
+msgstr "waiting: missing — %s"
+
+#: scripts/machines/work_bench.gd
+msgid "ждёт: покажи образец — E с вещью в лапе"
+msgstr "waiting: show a sample — E while holding an item"
+
+#: scripts/machines/work_bench.gd
+msgid "мастерит у верстака"
+msgstr "crafts at the workbench"
+
+#: scripts/machines/work_bench.gd
+msgid "нет образца"
+msgstr "no sample"
+
+#: scripts/machines/work_bench.gd
+msgid "нет припасов"
+msgstr "no supplies"
+
+#: scripts/machines/work_bench.gd
+#: scripts/machines/workplace.gd
+msgid "работает"
+msgstr "working"
+
+#: scripts/machines/work_cart.gd
+msgid " · ПКМ — повернуть"
+msgstr " · Right click — turn"
+
+#: scripts/machines/work_cart.gd
+msgid " Возит только: %s."
+msgstr " Hauls only: %s."
+
+#: scripts/machines/work_cart.gd
+msgid " Тележку можно повернуть: стрелка на столбике — куда везти."
+msgstr " You can turn the cart: the arrow on the post shows where it hauls."
+
 #: scripts/machines/work_cart.gd
 msgid " Хозяина сундука за тележкой нет в мире: взять из него нельзя. Поставь за ней свой сундук."
 msgstr " The owner of the chest behind the cart is not in the world: nothing can be taken from it. Put your own chest behind the cart."
+
+#: scripts/machines/work_cart.gd
+msgid " Чтобы возила одно — возьми такую вещь из сундука за ней и нажми E."
+msgstr " To haul just one thing, take that item from the chest behind it and press E."
+
+#: scripts/machines/work_cart.gd
+msgid "[E] — возить всё подряд"
+msgstr "[E] — haul everything"
+
+#: scripts/machines/work_cart.gd
+msgid "[E] — возить только: %s"
+msgstr "[E] — haul only: %s"
+
+#: scripts/machines/work_cart.gd
+msgid "Тележка возит только: %s. Покажи ту же вещь ещё раз — и она снова повезёт всё подряд."
+msgstr "The cart hauls only: %s. Show the same item again and it will haul everything again."
+
+#: scripts/machines/work_cart.gd
+msgid "Тележка снова возит всё подряд."
+msgstr "The cart hauls everything again."
+
+#: scripts/machines/work_cart.gd
+msgid "везти некуда"
+msgstr "nowhere to haul"
+
+#: scripts/machines/work_cart.gd
+msgid "возит груз на тележке"
+msgstr "hauls cargo on the cart"
+
+#: scripts/machines/work_cart.gd
+msgid "нечего везти"
+msgstr "nothing to haul"
+
+#: scripts/machines/work_cart.gd
+msgid "сзади нет сундука"
+msgstr "no chest behind"
+
+#: scripts/machines/work_cart.gd
+msgid "тележка"
+msgstr "cart"
+
+#: scripts/machines/work_guard.gd
+msgid "%s сторожит: раз в %d секунд звонит в колокольчик — тени ближе %d клеток убегают. За ночь прогнал: %d."
+msgstr "%s is on guard: rings the bell every %d seconds — shadows closer than %d squares run away. Chased off tonight: %d."
+
+#: scripts/machines/work_guard.gd
+msgid "[E] — %s сторожит, прогнал %d"
+msgstr "[E] — %s is on guard, chased off %d"
+
+#: scripts/machines/work_guard.gd
+msgid "Пост ждёт котика-ниндзя"
+msgstr "Guard post needs a ninja kitty"
+
+#: scripts/machines/work_guard.gd
+msgid "Пост сторожа: место свободно. Расколдуй ночью котика-ниндзя — он будет ходить тут с фонарём и звоном прогонять теней."
+msgstr "Guard post: free spot. Free a ninja kitty at night — he'll walk here with a lantern and chase shadows off with a bell."
+
+#: scripts/machines/work_guard.gd
+msgid "пост"
+msgstr "guard post"
+
+#: scripts/machines/work_guard.gd
+msgid "прогнал теней: %d"
+msgstr "shadows chased off: %d"
+
+#: scripts/machines/work_guard.gd
+msgid "спит до заката"
+msgstr "sleeping till sunset"
+
+#: scripts/machines/work_guard.gd
+msgid "сторожит"
+msgstr "on guard"
+
+#: scripts/machines/work_guard.gd
+msgid "сторожит по ночам у поста"
+msgstr "guards the post at night"
+
+#: scripts/machines/work_lumber.gd
+msgid "брёвен за смену %d"
+msgstr "logs today: %d"
+
+#: scripts/machines/work_lumber.gd
+msgid "деревья растут"
+msgstr "trees growing"
+
+#: scripts/machines/work_lumber.gd
+msgid "ждёт: деревья ещё растут"
+msgstr "waiting: the trees are still growing"
+
+#: scripts/machines/work_lumber.gd
+msgid "пенёк"
+msgstr "stump"
+
+#: scripts/machines/work_lumber.gd
+msgid "рубит дерево"
+msgstr "chopping a tree"
+
+#: scripts/machines/work_lumber.gd
+msgid "рубит деревья у пенька"
+msgstr "chops trees at the stump"
+
+#: scripts/machines/work_lumber.gd
+msgid "рядом нет деревьев"
+msgstr "no trees nearby"
+
+#: scripts/machines/work_rod.gd
+msgid "%s — рыбе: смену она растёт вдвое быстрее."
+msgstr "%s for the fish: they'll grow twice as fast for a day."
+
+#: scripts/machines/work_rod.gd
+msgid "[E] — закинуть удочку: %s"
+msgstr "[E] — cast the line: %s"
+
+#: scripts/machines/work_rod.gd
+msgid "[E] — клюёт! Тяни!"
+msgstr "[E] — a bite! Pull!"
+
+#: scripts/machines/work_rod.gd
+msgid "[E] — покормить рыбу: вырастет быстрее"
+msgstr "[E] — feed the fish: they'll grow faster"
+
+#: scripts/machines/work_rod.gd
+msgid "В этой воде рыбы нет. Поймай рыбку в озере с ведром воды в лапах и выпусти её сюда: двух хватит, чтобы пруд ожил."
+msgstr "There are no fish in this water. Catch a fish in a lake while holding a water bucket and let it go here: two are enough to bring the pond to life."
+
+#: scripts/machines/work_rod.gd
+msgid "Жди: поплавок нырнёт — жми [E]"
+msgstr "Wait: when the float dips, press [E]"
+
+#: scripts/machines/work_rod.gd
+msgid "Закинул удочку! Жди: поплавок нырнёт — сразу жми [E]."
+msgstr "Line cast! Wait: when the float dips, press [E] right away."
+
+#: scripts/machines/work_rod.gd
+msgid "Кормить некого: в воде у удочки рыбы нет."
+msgstr "Nobody to feed: there are no fish in the water by the rod."
+
+#: scripts/machines/work_rod.gd
+msgid "Не клюёт: %s, пусть подрастёт"
+msgstr "Not biting: %s, let them grow"
+
+#: scripts/machines/work_rod.gd
+msgid "Не клюёт: %s. Дай ей подрасти — рыба размножается сама, а в пустом озере некому."
+msgstr "Not biting: %s. Let them grow — fish breed by themselves, but in an empty lake there's nobody to breed."
+
+#: scripts/machines/work_rod.gd
+msgid "Поймал рыбку! В воде осталось: %s."
+msgstr "Caught a fish! Left in the water: %s."
+
+#: scripts/machines/work_rod.gd
+msgid "Рано! Леска смотана. Закинь снова и жди, пока поплавок нырнёт."
+msgstr "Too early! The line is reeled in. Cast again and wait for the float to dip."
+
+#: scripts/machines/work_rod.gd
+msgid "Рыба сыта: корма хватит ещё на %d с."
+msgstr "The fish are full: the food will last %d s more."
+
+#: scripts/machines/work_rod.gd
+msgid "Рыба сыта: растёт вдвое быстрее"
+msgstr "Fish are fed: growing twice as fast"
+
+#: scripts/machines/work_rod.gd
+msgid "Рыбка — в ведре с водой! Выпусти её в свой пруд: двух хватит, чтобы он ожил."
+msgstr "The fish is in the water bucket! Let it go in your pond: two are enough to bring it to life."
+
+#: scripts/machines/work_rod.gd
+msgid "Рыбы нет: выпусти сюда мальков из ведра"
+msgstr "No fish: let some fry go here from a bucket"
+
+#: scripts/machines/work_rod.gd
+msgid "Сорвалась!"
+msgstr "It got away!"
+
+#: scripts/machines/work_rod.gd
+msgid "Сорвалась! Жми [E] сразу, как поплавок нырнёт."
+msgstr "It got away! Press [E] as soon as the float dips."
+
+#: scripts/machines/work_rod.gd
+msgid "Тут мелко: рыбе нужно %d клеток воды"
+msgstr "Too shallow: fish need %d squares of water"
+
+#: scripts/machines/work_rod.gd
+msgid "Тут мелко: рыбе нужно хотя бы %d клеток воды."
+msgstr "Too shallow here: fish need at least %d squares of water."
+
+#: scripts/machines/work_rod.gd
+msgid "Удочка занята: рыбачит другой котик."
+msgstr "The rod is taken: another kitty is fishing."
+
+#: scripts/machines/work_rod.gd
+msgid "Удочка: рыбачь сам (E) или расколдуй ночью котика-ниндзя — он останется рыбаком и будет носить рыбки в копилку.%s"
+msgstr "Fishing rod: fish yourself (E) or free a ninja kitty at night — he'll stay as a fisher and carry fish to the fish bank.%s"
+
+#: scripts/machines/work_rod.gd
+msgid "Удочка: рыбачь сам (E) — или подожди: свободный работник придёт рыбачить сам и будет носить рыбки в копилку.%s"
+msgstr "Fishing rod: fish yourself (E) — or wait: a free worker will come to fish and carry fish to the fish bank.%s"
+
+#: scripts/machines/work_rod.gd
+msgid "Удочке нужна вода не дальше %d клеток: поставь её на берегу."
+msgstr "The rod needs water within %d squares: place it on the shore."
+
+#: scripts/machines/work_rod.gd
+msgid "Удочке нужна вода рядом"
+msgstr "The rod needs water nearby"
+
+#: scripts/machines/work_rod.gd
+msgid "ждёт: %s"
+msgstr "waiting: %s"
+
+#: scripts/machines/work_rod.gd
+msgid "ждёт: поставь копилку рядом"
+msgstr "waiting: put a fish bank nearby"
+
+#: scripts/machines/work_rod.gd
+msgid "ждёт: рыбы мало"
+msgstr "waiting: too few fish"
+
+#: scripts/machines/work_rod.gd
+msgid "ждёт: рядом нет воды"
+msgstr "waiting: no water nearby"
+
+#: scripts/machines/work_rod.gd
+msgid "ловит рыбу у удочки"
+msgstr "fishes at the rod"
+
+#: scripts/machines/work_rod.gd
+msgid "нет воды"
+msgstr "no water"
+
+#: scripts/machines/work_rod.gd
+msgid "нет копилки"
+msgstr "no fish bank"
+
+#: scripts/machines/work_rod.gd
+msgid "нужна вода рядом"
+msgstr "needs water nearby"
+
+#: scripts/machines/work_rod.gd
+msgid "поставь копилку рядом"
+msgstr "put a fish bank nearby"
+
+#: scripts/machines/work_rod.gd
+msgid "рыбы мало"
+msgstr "too few fish"
+
+#: scripts/machines/work_rod.gd
+msgid "тут мелко для рыбы"
+msgstr "too shallow for fish"
+
+#: scripts/machines/work_rod.gd
+msgid "удочка"
+msgstr "fishing rod"
+
+#: scripts/machines/work_seller.gd
+msgid "ждёт покупателей"
+msgstr "waiting for shoppers"
+
+#: scripts/machines/work_seller.gd
+msgid "ждёт: в сундуке нет товара"
+msgstr "waiting: no goods in the chest"
+
+#: scripts/machines/work_seller.gd
+msgid "нет товара"
+msgstr "no goods"
+
+#: scripts/machines/work_seller.gd
+msgid "прилавок"
+msgstr "stall"
+
+#: scripts/machines/work_seller.gd
+msgid "продал за смену %d"
+msgstr "sold today: %d"
+
+#: scripts/machines/work_seller.gd
+msgid "продаёт"
+msgstr "selling"
+
+#: scripts/machines/work_seller.gd
+msgid "стоит за прилавком"
+msgstr "tends the stall"
+
+#: scripts/machines/workplace.gd
+msgid "%s ждёт котика-ниндзя"
+msgstr "%s needs a ninja kitty"
+
+#: scripts/machines/workplace.gd
+msgid "%s ждёт работника"
+msgstr "%s needs a worker"
+
+#: scripts/machines/workplace.gd
+msgid "%s ждёт рыбку за смену: %s."
+msgstr "%s is waiting for the day's fish: %s."
+
+#: scripts/machines/workplace.gd
+msgid "%s ждёт рыбку за смену: место вне зон копилок. Поставь копилку ближе или открой к ней проход."
+msgstr "%s is waiting for the day's fish: this spot is outside the fish bank zones. Put a fish bank closer or open a way to it."
+
+#: scripts/machines/workplace.gd
+msgid "%s ждёт рыбку за смену: положи рыбки в копилку рядом."
+msgstr "%s is waiting for the day's fish: put fish in the fish bank nearby."
+
+#: scripts/machines/workplace.gd
+msgid "%s ждёт рыбку: %s"
+msgstr "%s is waiting for a fish: %s"
+
+#: scripts/machines/workplace.gd
+msgid "%s идёт сюда работать"
+msgstr "%s is coming here to work"
+
+#: scripts/machines/workplace.gd
+msgid "%s идёт сюда работать: на прежнем месте дела не было."
+msgstr "%s is coming here to work: there was nothing to do at the old spot."
+
+#: scripts/machines/workplace.gd
+msgid "%s переехал: теперь %s."
+msgstr "%s moved in: now he %s."
+
+#: scripts/machines/workplace.gd
+msgid "%s перешёл: теперь %s."
+msgstr "%s moved over: now he %s."
+
+#: scripts/machines/workplace.gd
+msgid "%s подождёт: поставь корзину, тележку, удочку или верстак — он переедет."
+msgstr "%s will wait: place a basket, cart, fishing rod or workbench and he'll move there."
+
+#: scripts/machines/workplace.gd
+msgid "%s работает, за смену %d"
+msgstr "%s is working, %d today"
+
+#: scripts/machines/workplace.gd
+msgid "%s работает. За смену: %d."
+msgstr "%s is working. Today: %d."
+
+#: scripts/machines/workplace.gd
+msgid "%s ушёл: %s стоит вне зон копилок. Теперь %s."
+msgstr "%s left: the %s is outside the fish bank zones. Now he %s."
+
+#: scripts/machines/workplace.gd
+msgid "%s. За смену: %d."
+msgstr "%s. Today: %d."
+
+#: scripts/machines/workplace.gd
+msgid "%s: место свободно. Ночью отбей звёздочку котика-ниндзя или ударь его дважды — расколдуешь, и он останется работать.%s"
+msgstr "%s: free spot. At night, knock back a ninja kitty's star or hit him twice to free him, and he'll stay to work.%s"
+
+#: scripts/machines/workplace.gd
+msgid "%s: место свободно. Работник придёт сам, когда тут появится дело, а у него самого дела не будет.%s"
+msgstr "%s: free spot. A worker will come by himself when there's work here and he has none of his own.%s"
+
+#. работник и что с ним: «Мурзик спит до рассвета», «Мурзик ждёт: сундук полон»
+#: scripts/machines/workplace.gd
+msgid "{кто} {что}"
+msgstr "{кто} is {что}"
+
+#: scripts/machines/workplace.gd
+msgid "Это рабочее место котика %s"
+msgstr "This is %s's workplace"
 
 #: scripts/machines/workplace.gd
 msgid "берёт рыбку за смену"
 msgstr "taking a fish for the shift"
 
 #: scripts/machines/workplace.gd
+msgid "вне зон копилок"
+msgstr "outside fish bank zones"
+
+#: scripts/machines/workplace.gd
+msgid "жду рыбку"
+msgstr "want my fish"
+
+#: scripts/machines/workplace.gd
 msgid "ждёт рыбку: %s"
 msgstr "waiting for a fish: %s"
+
+#: scripts/machines/workplace.gd
+msgid "ждёт: заказ выполнен"
+msgstr "waiting: order done"
+
+#: scripts/machines/workplace.gd
+msgid "ждёт: некуда везти"
+msgstr "waiting: nowhere to haul"
+
+#: scripts/machines/workplace.gd
+msgid "ждёт: нет сундука за спиной"
+msgstr "waiting: no chest behind"
+
+#: scripts/machines/workplace.gd
+msgid "ждёт: пока нечего нести"
+msgstr "waiting: nothing to carry yet"
+
+#: scripts/machines/workplace.gd
+msgid "ждёт: поставь сундук рядом"
+msgstr "waiting: put a chest nearby"
 
 #: scripts/machines/workplace.gd
 msgid "ждёт: сундук заперт"
 msgstr "waiting: the chest is locked"
 
 #: scripts/machines/workplace.gd
+msgid "ждёт: сундук полон"
+msgstr "waiting: the chest is full"
+
+#: scripts/machines/workplace.gd
+msgid "за смену %d"
+msgstr "today: %d"
+
+#: scripts/machines/workplace.gd
+msgid "заказ выполнен"
+msgstr "order done"
+
+#: scripts/machines/workplace.gd
+msgid "иду работать"
+msgstr "going to work"
+
+#: scripts/machines/workplace.gd
+msgid "идёт сюда работать"
+msgstr "coming here to work"
+
+#: scripts/machines/workplace.gd
+msgid "место вне зон копилок — поставь копилку ближе или открой к ней проход"
+msgstr "this spot is outside the fish bank zones — put a fish bank closer or open a way to it"
+
+#: scripts/machines/workplace.gd
+msgid "наполни копилку"
+msgstr "fill the fish bank"
+
+#: scripts/machines/workplace.gd
+msgid "некуда везти"
+msgstr "nowhere to haul"
+
+#: scripts/machines/workplace.gd
+msgid "нет сундука сзади"
+msgstr "no chest behind"
+
+#: scripts/machines/workplace.gd
+msgid "нечего нести"
+msgstr "nothing to carry"
+
+#: scripts/machines/workplace.gd
+msgid "положи рыбки в копилку"
+msgstr "put fish in the fish bank"
+
+#: scripts/machines/workplace.gd
+msgid "поставь рядом копилку и положи в неё рыбки"
+msgstr "put a fish bank nearby and fill it with fish"
+
+#: scripts/machines/workplace.gd
+msgid "спит до рассвета"
+msgstr "sleeping till dawn"
+
+#: scripts/machines/workplace.gd
 msgid "сундук заперт"
 msgstr "chest is locked"
+
+#: scripts/machines/worm_burrow.gd
+msgid "Нора пуста. Найди червя в глубине и угости его три раза — он поселится здесь."
+msgstr "The burrow is empty. Find a worm deep underground and give it a treat three times — it will settle here."
+
+#: scripts/machines/worm_burrow.gd
+msgid "Нора уже украшена целиком."
+msgstr "The burrow is already fully decorated."
 
 #: scripts/main.gd
 msgid " · дальше — «%s»"
@@ -14635,6 +15403,31 @@ msgstr "{task} — {have} of {need}"
 msgid "Задание дня выполнено: {task}! Расскажи друзьям — у них сегодня такой же мир."
 msgstr "Daily task done: {task}! Tell your friends — they have the same world today."
 
+#. порядковое слово к «звезда прилавка»: «вторая звезда» — «second star»
+#: scripts/world/farm.gd
+msgid "вторая"
+msgstr "second"
+
+#. порядковое слово к «звезда прилавка»: «вторая звезда» — «second star»
+#: scripts/world/farm.gd
+msgid "первая"
+msgstr "first"
+
+#. порядковое слово к «звезда прилавка»: «вторая звезда» — «second star»
+#: scripts/world/farm.gd
+msgid "пятая"
+msgstr "fifth"
+
+#. порядковое слово к «звезда прилавка»: «вторая звезда» — «second star»
+#: scripts/world/farm.gd
+msgid "третья"
+msgstr "third"
+
+#. порядковое слово к «звезда прилавка»: «вторая звезда» — «second star»
+#: scripts/world/farm.gd
+msgid "четвёртая"
+msgstr "fourth"
+
 #: scripts/world/farm_board.gd
 msgid " — берёт из сундука"
 msgstr " — takes it from the chest"
@@ -14694,6 +15487,18 @@ msgstr "in bloom: %d"
 #: scripts/world/farm_board.gd
 msgid "рядом"
 msgstr "nearby"
+
+#: scripts/world/fishery.gd
+msgid "В озере осталось: %s."
+msgstr "Left in the lake: %s."
+
+#: scripts/world/fishery.gd
+msgid "Рыбы в озере почти не осталось — дай ей подрасти."
+msgstr "Almost no fish left in the lake — let them grow."
+
+#: scripts/world/fishery.gd
+msgid "рыбы %d из %d"
+msgstr "%d of %d fish"
 
 #: scripts/world/ghost_plan.gd
 msgid " · занято %d"
@@ -15159,6 +15964,87 @@ msgstr "The neighboring world did not answer — the catcopter came back."
 #: scripts/world/voyage.gd
 msgid "Твой котик в мире «%s» — летим к нему…"
 msgstr "Your kitty is in the world “%s” — flying there…"
+
+#: scripts/world/workers.gd
+msgid " Ещё одного откроет %s звезда прилавка."
+msgstr " The stall's %s star will unlock one more."
+
+#: scripts/world/workers.gd
+msgid "%s остался работать: %s. Первая смена — даром, дальше — рыбка за смену из копилки."
+msgstr "%s stayed to work: he %s. First day free, then a fish a day from the fish bank."
+
+#: scripts/world/workers.gd
+msgid "%s пошёл туда, где есть дело: теперь %s. Работники сами меняют место, когда на своём делать нечего."
+msgstr "%s went where there's work: now he %s. Workers switch places by themselves when there's nothing to do at their own."
+
+#: scripts/world/workers.gd
+msgid "В этом мире уже работают %d котиков — новым места нет."
+msgstr "%d kitties are already working in this world — no room for new ones."
+
+#: scripts/world/workers.gd
+msgid "Все твои рабочие места заняты — поставь ещё корзину, тележку, удочку или верстак, и следующий котик останется."
+msgstr "All your workplaces are taken — place another basket, cart, fishing rod or workbench and the next kitty will stay."
+
+#: scripts/world/workers.gd
+msgid "Кто чем занят и где затор — в журнале, вкладка «Хозяйство»."
+msgstr "Who's doing what and where things are stuck — in the journal, “Farm” tab."
+
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/workers.gd
+msgid "Лапка"
+msgstr "Paws"
+
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/workers.gd
+msgid "Ниндзюк"
+msgstr "Ninjy"
+
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/workers.gd
+msgid "Орешек"
+msgstr "Peanut"
+
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/workers.gd
+msgid "Плюш"
+msgstr "Plush"
+
+#: scripts/world/workers.gd
+msgid "Поставь корзину, тележку, удочку или верстак — и следующий расколдованный котик останется работать."
+msgstr "Place a basket, cart, fishing rod or workbench and the next freed kitty will stay to work."
+
+#: scripts/world/workers.gd
+msgid "Свободное рабочее место слишком далеко — расколдуй котика поближе к нему, и он останется."
+msgstr "The free workplace is too far — free a kitty closer to it and he'll stay."
+
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/workers.gd
+msgid "Сумрак"
+msgstr "Dusk"
+
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/workers.gd
+msgid "Тишка"
+msgstr "Tishka"
+
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/workers.gd
+msgid "Топтыжка"
+msgstr "Stompy"
+
+#: scripts/world/workers.gd
+msgid "У тебя уже %d %s — больше котиков хозяйству не прокормить.%s"
+msgstr "You already have %d %s — the farm can't feed any more kitties.%s"
+
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/workers.gd
+msgid "Черныш"
+msgstr "Blackie"
+
+#. клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
+#: scripts/world/workers.gd
+msgid "Шорох"
+msgstr "Rustle"
 
 #: scripts/world/workers.gd
 msgid "работник"

@@ -21,7 +21,10 @@ extends RefCounted
 ## Зарплата — рыбка за смену из копилки рядом (FishPail). Нет рыбки — работник отдыхает
 ## и не уходит. Ночью работники спят.
 
-## Имена работников: по номеру (у расколдованного — от клетки, где его расколдовали).
+## Имена работников: по номеру (у расколдованного — от клетки, где его расколдовали). В
+## сохранении и сети — номер, имя переводит показ (worker_name).
+# i18n: таблица
+# TRANSLATORS: клички котиков-работников: по смыслу, где выходит кошачье имя, иначе как есть
 const NAMES: Array[String] = ["Уголёк", "Тишка", "Шорох", "Сумрак", "Плюш", "Мурзик", "Кексик", "Пончик",
 		"Дымок", "Лапка", "Черныш", "Барсик", "Орешек", "Сверчок", "Топтыжка", "Ниндзюк"]
 
@@ -39,16 +42,17 @@ const C_NAME: Color = Color(1.0, 0.97, 0.86)
 ## Подпись «чего ждёт» над именем работника: жёлтая, как значок «?».
 const C_NOTE: Color = Color(1.0, 0.86, 0.4)
 
-## Почему расколдованный котик не остался (строки герою).
-const NOTE_NO_PLACE: String = "Поставь корзину, тележку, удочку или верстак — и следующий расколдованный котик останется работать."
-const NOTE_BUSY: String = "Все твои рабочие места заняты — поставь ещё корзину, тележку, удочку или верстак, и следующий котик останется."
+## Почему расколдованный котик не остался (строки герою; переводит hire — строку дописывают
+## к «Котик-ниндзя расколдован: …»).
+const NOTE_NO_PLACE: String = "Поставь корзину, тележку, удочку или верстак — и следующий расколдованный котик останется работать."   # i18n: таблица
+const NOTE_BUSY: String = "Все твои рабочие места заняты — поставь ещё корзину, тележку, удочку или верстак, и следующий котик останется."   # i18n: таблица
 ## Первому работнику вслед: где видно всё хозяйство сразу (доска, FarmBoard).
-const NOTE_BOARD: String = "Кто чем занят и где затор — в журнале, вкладка «Хозяйство»."
-const NOTE_FAR: String = "Свободное рабочее место слишком далеко — расколдуй котика поближе к нему, и он останется."
+const NOTE_BOARD: String = "Кто чем занят и где затор — в журнале, вкладка «Хозяйство»."   # i18n: таблица
+const NOTE_FAR: String = "Свободное рабочее место слишком далеко — расколдуй котика поближе к нему, и он останется."   # i18n: таблица
 
 
 static func worker_name(i: int) -> String:
-	return NAMES[posmod(i, NAMES.size())]
+	return Tr.s(NAMES[posmod(i, NAMES.size())])
 
 
 ## Вид работника для Avatar (Profile.Look).
@@ -480,7 +484,7 @@ static func _teach_switch(to: Workplace, who: String) -> void:
 	if hero == null or hero.has_meta("jobs_taught") or not hero.has_method("tell"):
 		return
 	hero.set_meta("jobs_taught", true)
-	hero.tell("%s пошёл туда, где есть дело: теперь %s. Работники сами меняют место, когда на своём делать нечего."
+	hero.tell(Tr.s("%s пошёл туда, где есть дело: теперь %s. Работники сами меняют место, когда на своём делать нечего.")
 			% [who, to.job_text()], Color(0.75, 1.0, 0.7))
 
 
@@ -567,16 +571,16 @@ static func hire(hero, at: Vector2) -> Dictionary:
 		res["text"] = _note_limit(hero)
 		return res
 	if count_world() >= Balance.WORKERS_PER_WORLD:
-		res["text"] = "В этом мире уже работают %d котиков — новым места нет." % Balance.WORKERS_PER_WORLD
+		res["text"] = Tr.s("В этом мире уже работают %d котиков — новым места нет.") % Balance.WORKERS_PER_WORLD
 		return res
 	var c: Vector2i = World.world_to_cell(at)
 	place.hire(hero, free_name(hero, c.x * 31 + c.y * 17 + Game.ninjas_freed))
 	res["place"] = place
-	res["text"] = "%s остался работать: %s. Первая смена — даром, дальше — рыбка за смену из копилки." % [
+	res["text"] = Tr.s("%s остался работать: %s. Первая смена — даром, дальше — рыбка за смену из копилки.") % [
 			place.worker_name(), place.job_text()]
 	# Первый работник: где смотреть за хозяйством.
 	if count_of(hero) == 1:
-		res["text"] += " " + NOTE_BOARD
+		res["text"] += " " + Tr.s(NOTE_BOARD)
 	return res
 
 
@@ -616,9 +620,9 @@ static func _note_limit(hero) -> String:
 	var more: String = ""
 	for need in Farm.WORKER_STARS:
 		if stars < int(need):
-			more = " Ещё одного откроет %s звезда прилавка." % Farm.STAR_WORDS[int(need)]
+			more = Tr.s(" Ещё одного откроет %s звезда прилавка.") % Tr.s(Farm.STAR_WORDS[int(need)])
 			break
-	return "У тебя уже %d %s — больше котиков хозяйству не прокормить.%s" % [n,
+	return Tr.s("У тебя уже %d %s — больше котиков хозяйству не прокормить.%s") % [n,
 			Lore._plural(n, PackedStringArray(["работник", "работника", "работников"])), more]
 
 
@@ -635,7 +639,7 @@ static func _why_no_place(hero) -> String:
 		if w.worker <= 0:
 			free += 1
 	if own == 0:
-		return NOTE_NO_PLACE
+		return Tr.s(NOTE_NO_PLACE)
 	if free > 0:
-		return NOTE_FAR
-	return _note_limit(hero) if own - free >= limit_of(hero) else NOTE_BUSY
+		return Tr.s(NOTE_FAR)
+	return _note_limit(hero) if own - free >= limit_of(hero) else Tr.s(NOTE_BUSY)

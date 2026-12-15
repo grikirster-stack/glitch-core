@@ -78,6 +78,11 @@ class ClassifyTest(unittest.TestCase):
         source = 'func f():\n\tGame.notify("Отменять нечего.")\n\tGame.notify("Кисть: %s." % name)\n'
         self.assertEqual(statuses(source), [("sink", "Отменять нечего."), ("bare", "Кисть: %s.")])
 
+    def test_tell_is_a_sink(self):
+        source = ('func f(p):\n\tp.tell("Удочка занята.", c)\n\t_tell_owner("Нора пуста.", c)\n'
+                  '\tto._tell_owner("%s ушёл." % who, c)\n')
+        self.assertEqual(statuses(source), [("sink", "Удочка занята."), ("sink", "Нора пуста."), ("bare", "%s ушёл.")])
+
     def test_control_text(self):
         source = 'func f():\n\tb.text = "Играть"\n\tb.text = "Чат: %s" % mode\n\tb.tooltip_text = "Подсказка"\n\tlocal = "Не узел"\n'
         self.assertEqual(statuses(source), [("control", "Играть"), ("bare", "Чат: %s"), ("control", "Подсказка"), ("bare", "Не узел")])
