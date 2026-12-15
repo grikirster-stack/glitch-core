@@ -389,6 +389,8 @@ func _integrate(dt: float, sprint: bool) -> void:
 	skiing = gear != 0 and not swimming and not in_lava and _stun <= 0.0 \
 			and ((on_ground and on_snow()) or (not on_ground and _ski_air))
 	if skiing:
+		if on_slope and _slope_snow:
+			_roof_ski_tip()
 		uphill = _ski(dt, move_dir, gear)
 		# Край трамплина: последние пиксели тело едет по самому ребру горки, где под
 		# серединой уже пусто, — скорость подъёма помним SKI_LIP_TIME.
@@ -505,7 +507,8 @@ func _integrate(dt: float, sprint: bool) -> void:
 	_down_prev = down_held
 	_ledge_drop_t = maxf(0.0, _ledge_drop_t - dt)
 	_roof_greet_cd = maxf(0.0, _roof_greet_cd - dt)
-	if on_ledge and on_ground and down_fresh and not jumped and _stun <= 0.0:
+	# На санках по снежному скату S — тормоз, как на горке (#1010): с крыши съезжают со свеса.
+	if on_ledge and on_ground and down_fresh and not jumped and _stun <= 0.0 and not skiing:
 		_ledge_drop_t = LEDGE_DROP_TIME
 		_ledge_drop_at = global_position + Vector2(0.0, body.y * 0.5 + 1.0)
 		on_ground = false
@@ -569,6 +572,10 @@ var on_ledge: bool = false
 ## сколько px скат поднимается за 1 px хода).
 var on_slope: bool = false
 var _slope_k: float = 0.0
+## Уклон ската под лапами со знаком (больше нуля — скат опускается вправо) и лежит ли на нём
+## снег (VillageHouse.ledge_snowy): по снежному скату едут санки и лыжи (#1010).
+var _slope_dy: float = 0.0
+var _slope_snow: bool = false
 ## Дом, на уступе которого герой стоит (null — не на уступе).
 var ledge_house: VillageHouse = null
 ## Высота, с которой герой пришёл: ступни там, где он последний раз стоял, а на скате — его
@@ -600,6 +607,8 @@ func _ledge_stand(res: Dictionary) -> void:
 	on_ledge = on_ground and bool(res.get("ledge", false))
 	on_slope = on_ledge and bool(res.get("slope", false))
 	_slope_k = float(res.get("slope_k", 0.0)) if on_slope else 0.0
+	_slope_dy = float(res.get("slope_dy", 0.0)) if on_slope else 0.0
+	_slope_snow = on_slope and bool(res.get("slope_snow", false))
 	ledge_house = res.get("ledge_house") as VillageHouse if on_ledge else null
 	if on_ledge and not was_ledge:
 		_ledge_landed()
@@ -610,6 +619,8 @@ func _off_ledge() -> void:
 	on_ledge = false
 	on_slope = false
 	_slope_k = 0.0
+	_slope_dy = 0.0
+	_slope_snow = false
 	ledge_house = null
 
 
@@ -1604,7 +1615,8 @@ func ski_gear() -> int:
 	return Balance.ski_base(id)   # прокатная копия едет как само снаряжение
 
 
-## Под ногами снег (санки едут): середина или край ступни на снежной клетке.
+## Под ногами снег (санки едут): середина или край ступни на снежной клетке — или снежный
+## скат крыши (on_snowy_roof).
 func on_snow() -> bool:
 	var y: float = body.y * 0.5 + 2.0
 	for dx in [0.0, -body.x * 0.45, body.x * 0.45]:
@@ -1614,7 +1626,61 @@ func on_snow() -> bool:
 				return true
 			if t != IDs.T.AIR:
 				break
-	return false
+	return on_snowy_roof()
+
+
+# --- Санки по снежным крышам (#1010, docs/ski.md): скат крыши со снегом — та же горка.
+## Марионетка и прокси хоста уступов не считают: снежный скат ищем у них под лапами, с таким
+## запасом по высоте, px (их позиция — из сети, на кадр-другой в прошлом).
+const ROOF_VIEW_STEP: float = 6.0
+const ROOF_SKI_NOTE: String = "Санки едут и по снежной крыше! S — тормоз, а со свеса — полёт."   # i18n: таблица
+const ROOF_SKI_NOTE_TOUCH: String = "Санки едут и по снежной крыше! Джойстик вниз — тормоз, а со свеса — полёт."   # i18n: таблица
+## Герою уже сказали, что санки едут и по снежной крыше.
+var _roof_ski_told: bool = false
+
+
+## Стоит на снежном скате крыши (VillageHouse.ledge_snowy): санки и лыжи едут и по нему.
+func on_snowy_roof() -> bool:
+	return roof_snow_dir() != 0
+
+
+## Снежный скат крыши под лапами: на сколько px он опускается за 1 px хода вправо (меньше
+## нуля — поднимается); 0 — под лапами не снежный скат. Свой герой знает свой уступ
+## (_ledge_stand), у марионетки и прокси хоста скат ищем под лапами (World.ledge_along).
+func roof_snow_dy() -> float:
+	if not on_ground:
+		return 0.0
+	if net_role == NetRole.LOCAL or net_role == NetRole.OWNER:
+		return _slope_dy if on_slope and _slope_snow else 0.0
+	if World.village_houses.is_empty():
+		return 0.0
+	var hit: Dictionary = World.ledge_along(foot_point().y, global_position.x, body.x * 0.5, ROOF_VIEW_STEP)
+	if hit.is_empty() or not bool(hit["snowy"]) or not bool(hit["sloped"]):
+		return 0.0
+	return float(hit["dy"])
+
+
+## Куда опускается снежный скат крыши под лапами: 1 — вправо, −1 — влево, 0 — не на нём
+## (как World.slope_down_dir у горки).
+func roof_snow_dir() -> int:
+	var dy: float = roof_snow_dy()
+	if absf(dy) < 0.01:
+		return 0
+	return 1 if dy > 0.0 else -1
+
+
+## Во сколько раз скат с уклоном k (px подъёма на 1 px хода) разгоняет санки сильнее горки
+## мира: горка — 45°, разгон вдоль склона — как синус угла.
+static func roof_pull_k(k: float) -> float:
+	return sqrt(2.0) * k / sqrt(1.0 + k * k)
+
+
+## Первый раз на санках по снежной крыше: S здесь — тормоз, а не «спрыгнуть с уступа».
+func _roof_ski_tip() -> void:
+	if _roof_ski_told or not _net_view():
+		return
+	_roof_ski_told = true
+	_notify(tr(ROOF_SKI_NOTE_TOUCH if uses_touch() else ROOF_SKI_NOTE), Color(0.75, 0.95, 1.0))
 
 
 ## С предметом для катания в руке последней опорой под ногами был снег: в прыжке и в
@@ -1631,7 +1697,8 @@ func ski_pose() -> bool:
 	if on_snow():
 		_rode_snow = true
 		return true
-	if World.get_tile_v(World.world_to_cell(foot_point() + Vector2(0.0, 3.0))) != IDs.T.AIR:
+	# Стоит не на снегу — на камне, земле, подоконнике или крыше без снега: идёт пешком.
+	if on_ground or World.get_tile_v(World.world_to_cell(foot_point() + Vector2(0.0, 3.0))) != IDs.T.AIR:
 		_rode_snow = false
 		return false
 	return _rode_snow
@@ -1657,6 +1724,11 @@ func _ski(dt: float, move_dir: float, gear: int) -> float:
 				vel.x = move_toward(vel.x, move_dir * SPEED, ACCEL * 0.5 * dt)
 		return 0.0
 	var sd: int = World.slope_down_dir(foot_point())
+	var pull: float = float(g["slope"])
+	if sd == 0 and on_slope:
+		# Снежный скат крыши (#1010): разгоняет по своей крутизне.
+		sd = roof_snow_dir()
+		pull *= roof_pull_k(_slope_k)
 	var brake: bool = _key(KEY_S) or _key(KEY_DOWN)
 	var uphill_walk: bool = sd != 0 and absf(move_dir) > 0.01 and move_dir * float(sd) < 0.0
 	if uphill_walk and absf(vel.x) < float(g["push_max"]) * 0.5 + 1.0:
@@ -1664,7 +1736,7 @@ func _ski(dt: float, move_dir: float, gear: int) -> float:
 		vel.x = move_toward(vel.x, move_dir * float(g["push_max"]) * 0.5, float(g["push"]) * dt)
 	else:
 		if sd != 0:
-			vel.x += float(sd) * float(g["slope"]) * dt
+			vel.x += float(sd) * pull * dt
 		if absf(move_dir) > 0.01:
 			if vel.x * move_dir < -1.0:
 				vel.x = move_toward(vel.x, 0.0, Balance.SKI_BRAKE * dt)
@@ -1772,6 +1844,10 @@ func _soft_ski_landing() -> bool:
 	var sd: int = World.slope_down_dir(foot_point())
 	if sd != 0 and vel.x * float(sd) > 0.0:
 		return true
+	# Снежный скат крыши (#1010) — та же горка: сел на него по ходу — мягко.
+	var roof: int = roof_snow_dir()
+	if roof != 0:
+		return vel.x * float(roof) > 0.0
 	return _stair_down_ahead(1 if vel.x > 0.0 else -1)
 
 
@@ -6692,12 +6768,15 @@ func ride_lean(ride: int) -> float:
 	return 0.0
 
 
-## Наклон горки под лапами, рад: ◣ (спуск вправо) — нос вниз вправо, ◢ — влево; 0 — ровно
-## или в воздухе.
+## Наклон горки под лапами, рад: ◣ (спуск вправо) — нос вниз вправо, ◢ — влево; на снежном
+## скате крыши — его наклон (#1010); 0 — ровно или в воздухе.
 func slope_angle() -> float:
 	if not on_ground:
 		return 0.0
-	return PI * 0.25 * float(World.slope_down_dir(foot_point()))
+	var sd: int = World.slope_down_dir(foot_point())
+	if sd == 0:
+		return atan(roof_snow_dy())
+	return PI * 0.25 * float(sd)
 
 
 ## Преобразование рисунка на горке и в сальто (docs/ski.md). Тело стоит на склоне углом —
