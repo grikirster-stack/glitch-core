@@ -815,6 +815,37 @@ func _generate_town(r: RandomNumberGenerator, budget: int) -> void:
 		var mid: float = (float(top["c0"]) + float(top["c1"])) * 0.5 * C
 		windows.append([Vector2(mid, -float(top["r1"]) * C - float(top["rise"]) * 0.42), "round", 6.0])
 	deco["bigbush"] = 0
+	if not hall:
+		_pick_sill_kitten()
+
+
+## Котёнок в окне (#1010): у городского дома — через раз, в окне верхнего этажа без балкончика
+## (перила закрыли бы его). Жребий — своим ГСЧ от сида дома: остальной фасад не сдвигается.
+## deco "sill_kitten" — [номер окна, окрас, стекло: 0 — левое нижнее, 1 — правое нижнее].
+const SILL_KITTEN_CHANCE: float = 0.45
+const SILL_SALT: int = 0x53494C4C   # «SILL»
+
+
+func _pick_sill_kitten() -> void:
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = _seed ^ SILL_SALT
+	if r.randf() >= SILL_KITTEN_CHANCE:
+		return
+	var free: Array = []
+	for k in windows.size():
+		var w: Array = windows[k]
+		var at: Vector2 = w[0]
+		if String(w[1]) != "sq" or at.y > -float(FLOOR1_ROWS) * C:
+			continue
+		var glass: Rect2 = Rect2(at, Vector2(float(w[2]), float(w[2])))
+		var railed: bool = false
+		for b in deco.get("balconies", []):
+			railed = railed or (b as Rect2).intersects(glass)
+		if not railed:
+			free.append(k)
+	if free.is_empty():
+		return
+	deco["sill_kitten"] = [int(free[r.randi_range(0, free.size() - 1)]), Avatar.random_cat_look(r), r.randi_range(0, 1)]
 
 
 ## Крыша верхнего блока по профессии.
@@ -1540,6 +1571,8 @@ func _draw_live(st: Dictionary) -> void:
 				Vector2(sz * 0.5 + 3.0, sz * 0.5 + 2.0)]:
 			cv.draw_rect(Rect2((at + o).round(), Vector2(3.0, 6.0)),
 					Color(1.0, 0.82, 0.55, glow) if hot else Color(1.0, 1.0, 0.86, glow))
+	if deco.has("sill_kitten"):
+		_sill_kitten(deco["sill_kitten"])
 	if deco.has("clock"):
 		_clock_hands(deco["clock"])
 	# Секретик на карнизе башни ратуши: блестит, пока не найден (ADR-026).
@@ -2824,6 +2857,51 @@ func _awning(at: Vector2, sz: float, stripe: Color = AWNING_RED) -> void:
 		x += 4.0
 		k += 1
 	cv.draw_rect(Rect2(x0, y - 1.0, w, 1.0), stripe.darkened(0.35))
+
+
+## Цвет перил балкончика: горожанин на балконе (CityCat.on_balcony) рисует их поверх себя.
+func balcony_iron() -> Color:
+	var st: Dictionary = pal if not pal.is_empty() else s()
+	return (st["roof"] as Color).darkened(0.35)
+
+
+## Котёнок в окне: голова и лапки над подоконником изнутри, в нижнем стекле. Моргает и иногда
+## поводит ушком. Только рисунок: ни E, ни сети.
+func _sill_kitten(spec: Array) -> void:
+	var k: int = int(spec[0])
+	if k < 0 or k >= windows.size():
+		return
+	var w: Array = windows[k]
+	var at: Vector2 = w[0]
+	var s: float = float(w[2])
+	var coat: Dictionary = Avatar.cat_coat(int(spec[1]))
+	var base: Color = coat["base"]
+	var p1: Color = coat["p1"]
+	var out: Color = Avatar.OUTLINE
+	# Середина головы — в середине нижнего стекла; лапки — на внутреннем подоконнике.
+	var cx: float = roundf(at.x + s * (0.25 if int(spec[2]) == 0 else 0.75))
+	var sill: float = at.y + s - 3.0
+	var phase: float = float(k) * 1.7
+	var blink: bool = fmod(_t + phase, 4.2) < 0.18
+	var ear: float = -1.0 if fmod(_t * 0.7 + phase, 6.0) < 0.3 else 0.0
+	# Голова с ушками.
+	cv.draw_rect(Rect2(cx - 4.0, sill - 8.0, 8.0, 7.0), out)
+	cv.draw_rect(Rect2(cx - 4.0, sill - 10.0 + ear, 3.0, 3.0), out)
+	cv.draw_rect(Rect2(cx + 1.0, sill - 10.0, 3.0, 3.0), out)
+	cv.draw_rect(Rect2(cx - 3.0, sill - 7.0, 6.0, 5.0), base)
+	cv.draw_rect(Rect2(cx - 3.0, sill - 9.0 + ear, 1.0, 2.0), p1)
+	cv.draw_rect(Rect2(cx + 2.0, sill - 9.0, 1.0, 2.0), p1)
+	# Глаза: моргает — щёлочки.
+	var eye: Color = coat.get("iris", out)
+	if blink:
+		cv.draw_rect(Rect2(cx - 2.0, sill - 4.0, 1.0, 1.0), out)
+		cv.draw_rect(Rect2(cx + 1.0, sill - 4.0, 1.0, 1.0), out)
+	else:
+		cv.draw_rect(Rect2(cx - 2.0, sill - 5.0, 1.0, 2.0), eye)
+		cv.draw_rect(Rect2(cx + 1.0, sill - 5.0, 1.0, 2.0), eye)
+	# Лапки на подоконнике.
+	cv.draw_rect(Rect2(cx - 3.0, sill - 1.0, 2.0, 1.0), base)
+	cv.draw_rect(Rect2(cx + 1.0, sill - 1.0, 2.0, 1.0), base)
 
 
 ## Балкончик городского дома: плита, перила и прутья — перед нижней половиной окна.

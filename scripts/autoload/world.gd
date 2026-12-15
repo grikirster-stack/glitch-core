@@ -6535,9 +6535,35 @@ func _place_city() -> void:
 			span = Vector2i(mini(span.x, x), maxi(span.y, x))
 	city_span = Vector2i(clampi(span.x, 0, W - 1), clampi(span.y, 0, W - 1))
 	_city_shops(bx)
+	_place_balcony_cats()
 	# Канатку ставит конец генерации (по готовому небу), здесь — только её план: небесный
 	# тайник обходит коридор линии (sky_plan).
 	_plan_city_cable(cable_dir, cable_home)
+
+
+## Горожане на балкончиках (#1010): у городского дома с балкончиком — с такой вероятностью
+## горожанин стоит на одном из них. Жребий — по чертежу дома, а не по ГСЧ города: дома,
+## прохожие и фонари не сдвигаются.
+const CITY_BALCONY_CHANCE: float = 0.6
+const BALCONY_SALT: int = 0x42414C43   # «BALC»
+
+
+func _place_balcony_cats() -> void:
+	for h in village_houses:
+		var house: VillageHouse = h
+		if not is_instance_valid(house) or not house.townhouse() or house.landmark != "":
+			continue
+		var spots: Array = house.deco.get("balconies", [])
+		if spots.is_empty():
+			continue
+		var r: RandomNumberGenerator = RandomNumberGenerator.new()
+		r.seed = house.signature().hash() ^ BALCONY_SALT
+		if r.randf() >= CITY_BALCONY_CHANCE:
+			continue
+		var br: Rect2 = spots[r.randi_range(0, spots.size() - 1)]
+		var cat: CityCat = CityCat.on_balcony(village_decor.size(), int(world_seed), house, br)
+		add_world_node(cat)
+		village_decor.append(cat)
 
 
 ## Лавки города — по кругу, считая от площади (её середина — колонка bx): банк, рыбная,
