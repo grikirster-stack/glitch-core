@@ -61,7 +61,7 @@ enum Msg {
 }
 
 ## Типы событий EVENT. Только дописывать в конец.
-enum Ev { NONE, SOUND, NOTIFY, FX, HIT, FISH, RENT, THREAD, TASKS }
+enum Ev { NONE, SOUND, NOTIFY, FX, HIT, FISH, RENT, THREAD, ALBUM, TASKS }
 
 ## Позиция в мире: px · POS_SCALE → u16.
 const POS_SCALE: float = 4.0
@@ -103,6 +103,11 @@ const KEY_BITS_HI_FROM: int = 16
 ## клавиш — u32, клавиши растут снизу (KEY_BITS_HI). Старый клиент бит не ставит (хост считает
 ## его на улице, как раньше), старый хост его не читает: PROTO не растёт.
 const BIT_INSIDE: int = 31
+## Бит 30 маски: у владельца малое тело — он мышка (мышиное зелье, ADR-029, этап К2). Срок
+## зелья считает хост, а вырасти обратно в котика решает владелец: в тесном лазе он остаётся
+## мышкой, пока не выберется. Хост узнаёт об этом по биту: мышку без срока, у которой бит
+## снят, он тоже считает котиком (Player.net_small).
+const BIT_SMALL: int = 30
 
 ## Флаги игрока в STATE. Бит 2 (значение 4) — герой птичка: взмахнул пером ночной птицы
 ## (ADR-025, PROTO 106); раньше бит значил «в укрытии» (#705) и пустовал.
@@ -129,8 +134,9 @@ const PF2_INSIDE: int = 128
 const PF2_PICK_SHIFT: int = 5
 const PF2_PICK_MASK: int = 96
 ## Байт формы героя — последний в строке игрока STATE и в пакете OWN (PROTO 111): во что
-## котик превращён зельем. 0 — котик, 1 — мышка (мышиное зелье, ADR-029; числа — у Player:
-## FORM_MOUSE). Птичка идёт своими битами (PF_BIRD, OF_BIRD): во флагах свободных битов
+## котик превращён зельем. 0 — котик, 1 — мышка, 2 — мышка, у которой срок зелья вышел, а
+## вырасти негде (PROTO 112; мышиное зелье, ADR-029; числа — у Player: FORM_MOUSE,
+## FORM_TIGHT). Птичка идёт своими битами (PF_BIRD, OF_BIRD): во флагах свободных битов
 ## не осталось ни в STATE, ни в OWN, а новым превращениям теперь есть куда встать.
 const FORM_MASK: int = 7
 
@@ -720,8 +726,10 @@ static func key_bit(code: int) -> int:
 
 ## Маска клавиш из словаря {код: нажата} шва ввода Player (keys/mouse_buttons).
 static func keys_mask(keys: Dictionary, buttons: Dictionary = {}, window_open: bool = false,
-		inside: bool = false) -> int:
+		inside: bool = false, small: bool = false) -> int:
 	var m: int = 1 << BIT_INSIDE if inside else 0
+	if small:
+		m |= 1 << BIT_SMALL
 	for code in keys:
 		var bit: int = key_bit(int(code))
 		if bit >= 0 and bool(keys[code]):
@@ -921,6 +929,17 @@ static func encode_thread(pos: Vector2, kind: int) -> PackedByteArray:
 	return encode_event(Ev.THREAD, pos, PackedByteArray([clampi(kind, 0, 255)]))
 
 
+## Запись в альбом профиля — владельцу героя (канал 2): какой альбом и что в него записать.
+## Альбомы лежат в профиле клиента, хост их не видит: записывает сам владелец. Первый такой
+## альбом — книга рецептов (RecipeAlbum, ADR-029): value — номер края в Biomes.ORDER, где
+## герой сварил зелье по рецепту мира.
+const ALBUM_RECIPES: int = 1
+
+
+static func encode_album(pos: Vector2, album: int, value: int) -> PackedByteArray:
+	return encode_event(Ev.ALBUM, pos, PackedByteArray([clampi(album, 0, 255), clampi(value, 0, 255)]))
+
+
 ## Задачки заводного котика (ClockworkTasks) — владельцу героя (канал 2): u16, маска задачек,
 ## которые решил его пуск (бит — номер задачки). Счёт пуска ведёт хост; решённое лежит в
 ## профиле клиента, туда задачки пишет он сам — и сам говорит о них на своём языке.
@@ -977,6 +996,11 @@ static func decode_event(b: PackedByteArray) -> Dictionary:
 			if a.size() != 1:
 				return {}
 			d["thread"] = a.decode_u8(0)
+		Ev.ALBUM:
+			if a.size() != 2:
+				return {}
+			d["album"] = a.decode_u8(0)
+			d["value"] = a.decode_u8(1)
 		Ev.TASKS:
 			if a.size() != 2:
 				return {}
@@ -1183,7 +1207,8 @@ static func schema_sample() -> PackedByteArray:
 		encode_hit(Vector2(5, 6), Vector2(-120.0, -80.0), 0.12),
 		encode_rent(Vector2(7, 8), 2, 600.0),
 		encode_thread(Vector2(9, 10), 8),
-		encode_tasks(Vector2(11, 12), 0x0805),
+		encode_album(Vector2(11, 12), ALBUM_RECIPES, 3),
+		encode_tasks(Vector2(13, 14), 0x0805),
 		encode_inv([[9, 99], [0, 0], [255, 65535]], 2, [9, 3]),
 		encode_cmd(4, 77, PackedByteArray([1, 2])),
 		encode_cmd_result(77, false, "далеко"),
@@ -1205,6 +1230,7 @@ static func schema_sample() -> PackedByteArray:
 	out.append_array(var_to_bytes([OF_SLEEP, REST_BED, PF2_SLEEP, PF2_TIRED, OWN_BYTES]))   # усталость и сон
 	out.append_array(var_to_bytes([PF_BIRD, OF_BIRD]))   # перо ночной птицы: герой птичка (ADR-025)
 	out.append_array(var_to_bytes([FORM_MASK, PLAYER_BYTES]))   # мышиное зелье: байт формы (ADR-029)
+	out.append_array(var_to_bytes([BIT_INSIDE, BIT_SMALL]))   # верхние биты маски ввода: в гостях, малое тело
 	out.append_array(var_to_bytes([PF2_PICK_SHIFT, PF2_PICK_MASK]))   # кирка-коготь
 	out.append_array(encode_birds([{"id": 3, "pos": Vector2(2048.5, 600.25), "facing_left": true,
 			"swoop": true, "hurt": false}]))   # ночные птицы

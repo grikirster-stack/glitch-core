@@ -32,7 +32,7 @@ func pressed_now() -> bool:
 	var r: Rect2 = Rect2(World.cell_to_world(cell) - Vector2(8.0, 8.0), Vector2(16.0, 16.0))
 	for p in Game.players:
 		if is_instance_valid(p) and not p.dead and not bool(p.get("server_ghost")):
-			if Rect2(p.global_position - Player.SIZE * 0.5, Player.SIZE).intersects(r.grow(-2.0)):
+			if Player.box_of(p).intersects(r.grow(-2.0)):
 				return true
 	for g in ["village_cat", "phantom", "cat_mob", ToyBall.GROUP]:
 		for n in get_tree().get_nodes_in_group(g):
