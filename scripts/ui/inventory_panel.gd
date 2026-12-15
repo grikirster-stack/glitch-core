@@ -1714,11 +1714,14 @@ func _draw_recipe(r: Rect2, rec: Dictionary) -> void:
 		var col: Color = C_OK if have >= need else C_BAD
 		_icon(id, Rect2(Vector2(gx, r.position.y + 23), Vector2(14, 14)), dim)
 		gx += 16
-		var label: String = _short_name(id)
-		if need > 1:
-			label += " ×%d" % need
+		var count: String = " ×%d" % need if need > 1 else ""
 		var left_n: int = ins.size() - ins.find(id)
 		var room: float = maxf(8.0, (r.end.x - 6.0 - gx) / float(maxi(left_n, 1)) - 8.0)
+		# Имя целиком — когда оно влезает; иначе короткое: «Перо ночной ×12» вместо «Перо ночной
+		# птицы ×12» читается обрывком, а места в строке с одним входом хватает.
+		var label: String = DB.item_name(id) + count
+		if _w(label, UI.FONT["small"]) > room:
+			label = _short_name(id) + count
 		gx += _text(Vector2(gx, r.position.y + 34), label, room, UI.FONT["small"], col, HORIZONTAL_ALIGNMENT_LEFT, r) + 8
 
 

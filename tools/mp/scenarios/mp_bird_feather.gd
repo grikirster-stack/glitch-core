@@ -9,10 +9,14 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##  * клиент летит вверх выше прыжка: хост видит прокси там же и ни разу его не одёргивает;
 ##  * хост сам становится птичкой: клиент видит птичкой его марионетку;
 ##  * срок у хоста вышел: клиент снова котик, ему сказано, он опускается на пёрышке не быстрее
-##    Balance.FEATHER_FALL; сел — хост падения «камнем» не увидел и урона не насчитал.
+##    Balance.FEATHER_FALL; сел — хост падения «камнем» не увидел и урона не насчитал;
+##  * элитры из перьев (ADR-025, § 10): герой клиента подобрал двенадцатое перо — про дюжину
+##    сказано ему, а не хосту; клиент шьёт элитры в своём рюкзаке — рецепт выполняет хост:
+##    перья у прокси ушли, элитры пришли, в строке состояния встал бит «элитры за спиной».
 
 const WAIT: float = 8.0
-const BARS: Array[String] = ["placed", "waved", "flew", "host_bird", "seen", "landed", "done"]
+const BARS: Array[String] = ["placed", "waved", "flew", "host_bird", "seen", "landed", "eleven", "dozen", "sewn",
+		"done"]
 ## Столько клеток неба хост расчищает над героем клиента: лететь есть куда в любом мире.
 const SKY: int = 30
 ## Столько секунд клиент летит вверх: это около восемнадцати клеток.
@@ -95,11 +99,34 @@ func run_host() -> void:
 	ok("хост: падения «камнем» не было — урона за него нет", is_equal_approx(p0.hp, p0.max_hp())
 			and p0.last_fall_tiles == 0.0 and p0.last_fall_damage == 0.0,
 			"здоровье %.1f, падение %.1f клеток, урон %.1f" % [p0.hp, p0.last_fall_tiles, p0.last_fall_damage])
+
+	# --- 5. Элитры из перьев: одиннадцать перьев в рюкзаке героя клиента, двенадцатое — у его лап.
+	_strip(p0)
+	p0.inv.add(IDs.I.FEATHER, Balance.ELYTRA_FEATHERS - 1)
+	UI.hud.clear_notes()
+	await barrier("eleven", -1, 40.0)
+	ItemEntity.drop(IDs.I.FEATHER, 1, p0.global_position)
+	ok("хост: двенадцатое перо подобрал герой клиента", await wait_until(func() -> bool:
+		return p0.inv.count_of(IDs.I.FEATHER) == Balance.ELYTRA_FEATHERS, WAIT), "перьев %d" % p0.inv.count_of(IDs.I.FEATHER))
+	await barrier("dozen", -1, 40.0)
+	ok("хост: про дюжину сказано клиенту, а не хосту", not note_has("Дюжина перьев"), _notes())
+	await barrier("sewn", -1, 40.0)
+	ok("хост: клиент сшил элитры — у его героя элитры, перья ушли все", await wait_until(func() -> bool:
+		return p0.inv.count_of(IDs.I.ELYTRA) == 1, WAIT) and p0.inv.count_of(IDs.I.FEATHER) == 0 and p0.has_elytra(),
+			"элитр %d, перьев %d" % [p0.inv.count_of(IDs.I.ELYTRA), p0.inv.count_of(IDs.I.FEATHER)])
+	ok("хост: в строке состояния героя клиента — бит «элитры за спиной»",
+			(int(p0.net_state_row(0)["flags2"]) & NetCodec.PF2_ELYTRA) != 0)
 	await barrier("done")
 	player.bird_end()
-	while p0.inv.count_of(IDs.I.FEATHER) > 0:
-		p0.inv.remove_id(IDs.I.FEATHER, 1)
+	_strip(p0)
 	finish()
+
+
+## Убрать перья и элитры из рюкзака героя.
+func _strip(hero: Player) -> void:
+	for id in [IDs.I.FEATHER, IDs.I.ELYTRA]:
+		while hero.inv.count_of(id) > 0:
+			hero.inv.remove_id(id, 1)
 
 
 # ------------------------------------------------------------------ КЛИЕНТ
@@ -167,6 +194,38 @@ func run_client(i: int) -> void:
 	ok("c%d: сел — пёрышко убрано, здоровье полное" % i, not player.feather_fall and is_equal_approx(player.hp, player.max_hp()),
 			"здоровье %.1f" % player.hp)
 	await barrier("landed", -1, 60.0)
+
+	# --- 5. Элитры из перьев: двенадцатое перо, строка про дюжину, рецепт у хоста.
+	ok("c%d: одиннадцать перьев от хоста — в рюкзаке" % i, await wait_until(func() -> bool:
+		return player.inv.count_of(IDs.I.FEATHER) == Balance.ELYTRA_FEATHERS - 1, WAIT),
+			"перьев %d" % player.inv.count_of(IDs.I.FEATHER))
+	UI.hud.clear_notes()
+	await barrier("eleven", -1, 40.0)
+	ok("c%d: двенадцатое перо подобрано — клиенту сказано, что из дюжины шьют элитры" % i, await wait_until(func() -> bool:
+		return player.inv.count_of(IDs.I.FEATHER) == Balance.ELYTRA_FEATHERS and note_has("Дюжина перьев"), WAIT), _notes())
+	await barrier("dozen", -1, 40.0)
+	var rec: Dictionary = {}
+	for r in DB.recipes_for("hand"):
+		if int(r["out"]) == IDs.I.ELYTRA:
+			rec = r
+	var panel: InventoryPanel = UI.panel
+	key_event(KEY_I)
+	await wait(0.3)
+	panel._check_cache()
+	ok("c%d: строка элитр — в списке рецептов рюкзака" % i, panel.visible and not rec.is_empty()
+			and panel._recipes("hand").has(rec))
+	UI.hud.clear_notes()
+	panel._craft(rec)
+	ok("c%d: рецепт ушёл хосту командой" % i, InvOps.pending_count() == 1)
+	ok("c%d: сшил — элитры в рюкзаке, перьев не осталось" % i, await wait_until(func() -> bool:
+		return player.inv.count_of(IDs.I.ELYTRA) == 1 and player.inv.count_of(IDs.I.FEATHER) == 0, WAIT),
+			"элитр %d, перьев %d, «%s»" % [player.inv.count_of(IDs.I.ELYTRA), player.inv.count_of(IDs.I.FEATHER),
+			panel.last_feedback])
+	ok("c%d: ему сказано, как лететь на элитрах" % i, await wait_until(func() -> bool: return note_has("Элитры!"), WAIT),
+			_notes())
+	key_event(KEY_I)
+	await wait(0.2)
+	await barrier("sewn", -1, 40.0)
 	await barrier("done")
 	finish()
 
