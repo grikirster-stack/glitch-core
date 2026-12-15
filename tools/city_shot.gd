@@ -1,7 +1,7 @@
 extends SceneTree
 ## Кадры Города котиков (docs/city.md). Headless не рисует — окно за экраном:
 ##   godot --path . --audio-driver Dummy --windowed --position -10000,-10000 --resolution 1280x720 \
-##     --script res://tools/city_shot.gd -- --seed=31337 [--view=square|street|night|land|cable|inside|shop|roofs|ninjas|salute] \
+##     --script res://tools/city_shot.gd -- --seed=31337 [--view=square|street|night|land|cable|inside|shop|roofs|ninjas|salute|balcony] \
 ##     [--trade=bank|fish|green|toys|hall|bakery|home|attic] [--at=вещь] [--errand=done] [--time=0…1] [--out=res://…png]
 ##
 ## --seed — сид стартового мира: сид города считается от него, как при перелёте котолётом.
@@ -21,7 +21,9 @@ extends SceneTree
 ##            по которым он туда залез (уступы домов, docs/adr/0026-city-ledges.md);
 ##   ninjas — та же крыша после заката: ниндзя клана Крыш лезут за котиком по карнизам (§ 9);
 ##   salute — вечер смены, в которую выполнено поручение города: салют над ратушей
-##            (docs/adr/0028-city-board.md).
+##            (docs/adr/0028-city-board.md);
+##   balcony — горожанин на балкончике ближнего к площади дома, а котик залез к нему по
+##            карнизам и стоит рядом: тот здоровается сверху (#1010).
 
 const HARD_LIMIT: float = 40.0
 
@@ -230,6 +232,24 @@ func _run() -> void:
 				ninja.global_position = spots[k]
 				ninja.set("_ledge_from", -INF)
 			_wait_frames = 150
+	if _view == "balcony":
+		var resident = _balcony_cat(world)
+		if resident == null:
+			push_error("city_shot: в городе нет горожанина на балкончике")
+			quit(1)
+			return
+		var deck: Rect2 = resident.get("balcony")
+		# Котик — на плите рядом с горожанином, лицом к нему; камера — на балкончике.
+		var side: float = -1.0 if (resident as Node2D).global_position.x > deck.get_center().x else 1.0
+		player.global_position = Vector2((resident as Node2D).global_position.x + side * 13.0, deck.end.y - 3.0 - 11.0)
+		player.set("vel", Vector2.ZERO)
+		player.set("_ledge_from", -INF)
+		player.set("facing", -int(side))
+		player.set("invuln", 1.0e9)
+		zoom = 3.0
+		cam_px = Vector2(deck.get_center().x, deck.position.y - 10.0)
+		center = world.world_to_cell(cam_px)
+		_wait_frames = 90
 	if _view == "cable":
 		# Гондола ждёт у площади: герой садится, и она уже над крышами — в первом пролёте.
 		var plan: Dictionary = world.get("city_cable")
@@ -293,6 +313,21 @@ func _house_of(world: Node, trade: String):
 		if d < best_d:
 			best_d = d
 			best = h
+	return best
+
+
+## Горожанин на балкончике ближе всех к площади (CityCat.on_balcony_now); null — таких нет.
+func _balcony_cat(world: Node):
+	var best = null
+	var best_d: float = INF
+	var mid: float = float(int(world.get("W")) / 2 * 16)
+	for c in world.get("village_decor"):
+		if not is_instance_valid(c) or not c.has_method("on_balcony_now") or not c.call("on_balcony_now"):
+			continue
+		var d: float = absf((c as Node2D).global_position.x - mid)
+		if d < best_d:
+			best_d = d
+			best = c
 	return best
 
 

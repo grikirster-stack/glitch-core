@@ -15,7 +15,11 @@ extends ScenarioBase
 ##  * уснул на крыше — на ней и лежит; записался на крыше — на ней и загрузился;
 ##  * мячик ложится на уступ сверху, снизу сквозь него пролетает, с крутого ската скатывается;
 ##  * на башне ратуши блестит секретик: с крыши до него не допрыгнуть, перо погасло над
-##    башней — котик на ней, +2 рыбки раз на мир, блеск гаснет.
+##    башней — котик на ней, +2 рыбки раз на мир, блеск гаснет;
+##  * горожане на балкончиках и котята в окнах (#1010): в каждом городе есть; горожанин стоит на
+##    плите своего балкончика и гуляет только по ней; снизу с ним не здороваются, залез к нему —
+##    здоровается сверху; за мячиком на улицу не прыгает; ночью — дома; котёнок — в окне
+##    верхнего этажа без балкончика; тот же сид — те же.
 
 const HOMES: Array = [31337, 4242, 12345]
 
@@ -32,6 +36,7 @@ func run() -> void:
 		make_biome(Biomes.CITY, Biomes.world_seed(int(home), Biomes.CITY))
 		await wait(0.1)
 		_shape("дом %d" % int(home))
+		_balcony_folk("дом %d" % int(home))
 	make_biome(Biomes.CITY, Biomes.world_seed(31337, Biomes.CITY))
 	Game.time_of_day = 0.3
 	await wait(0.3)
@@ -48,6 +53,7 @@ func run() -> void:
 		await _sleep_and_save()
 		await _ball(house)
 		await _spire()
+	await _balcony_hello()
 	clear_input()
 	make_biome(Biomes.MEADOW, _seed0)
 	await wait(0.2)
@@ -502,6 +508,125 @@ func _spire() -> void:
 			and Profile.read_fish() == fish0 + Player.SPIRE_FISH and not note_has("Секретик"),
 			"ступни %.1f, карниз %.1f | %s" % [_feet(), top.x, _notes()])
 	Game.fish_in_scenario = false
+
+
+# ------------------------------------------------------------------ ЖИТЕЛИ НА БАЛКОНАХ (#1010)
+
+## Горожане на балкончиках: [CityCat].
+func _balcony_cats() -> Array:
+	var out: Array = []
+	for n in World.village_decor:
+		if is_instance_valid(n) and n is CityCat and (n as CityCat).on_balcony_now():
+			out.append(n)
+	return out
+
+
+## Что стоит на балкончиках и в окнах: горожане на плитах своих балкончиков, котята — в окнах
+## верхних этажей без перил.
+func _balcony_folk(tag: String) -> void:
+	var cats: Array = _balcony_cats()
+	var bad: Array = []
+	for c in cats:
+		var cat: CityCat = c
+		var deck: Rect2 = cat.balcony
+		var mine: bool = false
+		for h in _town():
+			for b in (h as VillageHouse).deco.get("balconies", []):
+				mine = mine or Rect2((h as VillageHouse).floor_left + (b as Rect2).position, (b as Rect2).size) == deck
+		var feet: float = cat.global_position.y + 11.0
+		if not mine or absf(feet - (deck.end.y - 3.0)) > 0.01 or cat.walk_from < deck.position.x + 6.0 \
+				or cat.walk_to > deck.end.x - 6.0 or cat.global_position.x < cat.walk_from - 0.5 \
+				or cat.global_position.x > cat.walk_to + 0.5:
+			bad.append("%s: ступни %.1f, плита %.1f, ходит %.0f…%.0f" % [str(cat.global_position), feet, deck.end.y - 3.0,
+					cat.walk_from, cat.walk_to])
+	var kittens: int = 0
+	for h in _town():
+		var house: VillageHouse = h
+		if not house.deco.has("sill_kitten"):
+			continue
+		kittens += 1
+		var spec: Array = house.deco["sill_kitten"]
+		var w: Array = house.windows[int(spec[0])]
+		var glass: Rect2 = Rect2(w[0], Vector2(float(w[2]), float(w[2])))
+		var railed: bool = false
+		for b in house.deco.get("balconies", []):
+			railed = railed or (b as Rect2).intersects(glass)
+		if String(w[1]) != "sq" or (w[0] as Vector2).y > -float(VillageHouse.FLOOR1_ROWS) * VillageHouse.C or railed \
+				or house.landmark != "":
+			bad.append("котёнок в окне %s дома %d" % [str(w), int(house.floor_left.x)])
+	ok("%s: горожане на балкончиках стоят на своих плитах, котята — в окнах верхних этажей без перил" % tag,
+			cats.size() >= 1 and kittens >= 1 and bad.is_empty(),
+			"горожан %d, котят %d; %s" % [cats.size(), kittens, "; ".join(bad)])
+
+
+## Горожанин на балкончике: гуляет по плите, снизу не здоровается, наверху — здоровается; за
+## мячиком не прыгает; ночью дома. Тот же сид — те же места.
+func _balcony_hello() -> void:
+	var cats: Array = _balcony_cats()
+	var places: Array = []
+	for c in cats:
+		places.append((c as CityCat).balcony)
+	make_biome(Biomes.CITY, Biomes.world_seed(31337, Biomes.CITY))
+	Game.time_of_day = 0.3
+	await wait(0.3)
+	var again: Array = []
+	for c in _balcony_cats():
+		again.append((c as CityCat).balcony)
+	ok("тот же сид — горожане на тех же балкончиках", not places.is_empty() and places == again, "%d и %d" % [places.size(), again.size()])
+	var cat: CityCat = null
+	for c in _balcony_cats():
+		if cat == null or absf((c as CityCat).global_position.x - float(World.W / 2 * World.TILE)) \
+				< absf(cat.global_position.x - float(World.W / 2 * World.TILE)):
+			cat = c
+	if cat == null:
+		return
+	var deck: Rect2 = cat.balcony
+	# Снизу, с улицы под балкончиком, — не здоровается: далеко.
+	UI.hud.clear_notes()
+	var below: int = World.surface[clampi(int(deck.get_center().x / float(World.TILE)), 0, World.W - 1)]
+	player.global_position = Vector2(deck.get_center().x, float(below * World.TILE) - 11.0)
+	player.vel = Vector2.ZERO
+	cat.say_t = 0.0
+	await wait(1.0)
+	var quiet: bool = cat.say_t <= 0.0
+	# Наверху, на плите рядом с ним, — здоровается сверху.
+	var side: float = -1.0 if cat.global_position.x > deck.get_center().x else 1.0
+	player.global_position = Vector2(cat.global_position.x + side * 12.0, deck.end.y - 3.0 - 11.0 - 2.0)
+	player.vel = Vector2.ZERO
+	player._ledge_from = -INF
+	var stood: bool = await wait_until(func() -> bool: return player.on_ground and player.on_ledge, 2.0)
+	var hello: bool = await wait_until(func() -> bool: return cat.say_t > 0.0, 2.0)
+	var said: String = "".join(cat._say_lines)
+	var from_list: bool = false
+	for line in CityCat.BALCONY_HELLOS:
+		from_list = from_list or said.replace(" ", "") == Tr.s(String(line)).replace(" ", "")
+	ok("снизу горожанин на балкончике не здоровается, а залез к нему — здоровается сверху", quiet and stood and hello
+			and from_list, "снизу молчал %s, стоит %s, «%s»" % [str(quiet), str(stood), said])
+	# Гуляет только по плите.
+	var xs: Array = []
+	for k in 12:
+		await wait(0.5)
+		xs.append(cat.global_position.x)
+	var inside: bool = true
+	for x in xs:
+		inside = inside and float(x) >= cat.walk_from - 0.5 and float(x) <= cat.walk_to + 0.5
+	ok("горожанин гуляет только по своей плите", inside and absf(cat.global_position.y + 11.0 - (deck.end.y - 3.0)) < 0.01,
+			str(xs.map(func(x): return int(x))))
+	# Мячик на улице под балкончиком — горожанин не прыгает за ним.
+	var ball: ToyBall = ToyBall.create(Vector2(deck.get_center().x, float(below * World.TILE) - ToyBall.RADIUS - 1.0), Vector2.ZERO)
+	World.add_world_node(ball)
+	ball.global_position = Vector2(deck.get_center().x, float(below * World.TILE) - ToyBall.RADIUS - 1.0)
+	player.global_position = Vector2(deck.get_center().x + 60.0, float(below * World.TILE) - 11.0)
+	player.vel = Vector2.ZERO
+	await wait(2.0)
+	ok("за мячиком на улице горожанин с балкончика не прыгает", absf(cat.global_position.y + 11.0 - (deck.end.y - 3.0)) < 0.01
+			and cat.global_position.x >= cat.walk_from - 0.5 and cat.global_position.x <= cat.walk_to + 0.5)
+	ball.queue_free()
+	Game.time_of_day = 0.9
+	await wait(0.2)
+	ok("ночью горожанин с балкончика дома", not cat.visible)
+	Game.time_of_day = 0.3
+	await wait(0.2)
 
 
 # ------------------------------------------------------------------ ПОМОЩНИКИ
