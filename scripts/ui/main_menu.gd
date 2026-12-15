@@ -1946,7 +1946,7 @@ func _build_net_screens() -> void:
 		Net.public_address_changed.connect(_refresh_lobby)
 	_net_wired = true
 	if NetLobby.last_reason != "":
-		status_label.text = tr("Сеть: ") + tr(NetLobby.last_reason)
+		status_label.text = tr("Сеть: ") + Net.reason_shown(NetLobby.last_reason)
 		NetLobby.last_reason = ""
 
 
@@ -2179,7 +2179,7 @@ func create_game() -> void:
 	# Рисунки из ателье в своей игре — как в настройке «Рисунки других котиков».
 	Net.patterns = Atelier.host_allows(OS.get_cmdline_user_args(), Atelier.read_show(profile_path))
 	if lobby.host(int(f["port"]), net_bind, sd, String(f["name"]), int(f["slots"]), discovery_port) != OK:
-		host_error_label.text = tr("Не удалось создать игру: ") + tr(NetLobby.last_reason)
+		host_error_label.text = tr("Не удалось создать игру: ") + Net.reason_shown(NetLobby.last_reason)
 		lobby.queue_free()
 		lobby = null
 		return
@@ -2638,7 +2638,7 @@ func _on_net_failed(reason: String) -> void:
 	_pending_addr = ""
 	lobby = null
 	connect_label.add_theme_color_override("font_color", ERR_COLOR)
-	connect_label.text = tr("Ошибка: ") + tr(reason)   # причина — код Net.R_* или строка хоста
+	connect_label.text = tr("Ошибка: ") + Net.reason_shown(reason)   # причина — код Net.R_* или строка хоста
 	var vh: String = version_hint(reason)
 	if vh != "":
 		connect_label.text += "\n" + vh
@@ -2655,7 +2655,7 @@ func _on_net_ended(reason: String) -> void:
 	lobby = null
 	show_screen("main")
 	if reason != "":
-		status_label.text = tr("Сеть: ") + tr(reason)
+		status_label.text = tr("Сеть: ") + Net.reason_shown(reason)
 
 
 ## «Отмена» / «Выйти» / «Закрыть игру»: конец сессии, главный экран.

@@ -2754,6 +2754,14 @@ msgid "Через интернет: внешний адрес не узнали 
 msgstr "Over the internet: couldn't find the external address — see docs/server.md"
 
 #: scripts/autoload/net.gd
+msgid "версии разные: протокол хоста {host}, у вас {mine}"
+msgstr "versions differ: the host has protocol {host}, you have {mine}"
+
+#: scripts/autoload/net.gd
+msgid "версии разные: хост {host}, у вас {mine}"
+msgstr "versions differ: the host has {host}, you have {mine}"
+
+#: scripts/autoload/net.gd
 msgid "вход в этот мир для тебя пока закрыт — так решили взрослые, которые его держат"
 msgstr "this world is closed to you for now — the grown-ups who run it decided so"
 
@@ -2788,6 +2796,10 @@ msgstr "couldn't connect to %s:%d (%s)"
 #: scripts/autoload/net.gd
 msgid "неверное рукопожатие"
 msgstr "bad handshake"
+
+#: scripts/autoload/net.gd
+msgid "недопустимый ник: %s"
+msgstr "nickname not allowed: %s"
 
 #: scripts/autoload/net.gd
 msgid "недопустимый символ «%s»"
@@ -10307,6 +10319,7 @@ msgid "В этой игре прокаты не ставят: так решил 
 msgstr "No rental stands in this game: the host decided so"
 
 #: scripts/machines/ski_rental.gd
+#: scripts/net/links.gd
 msgid "Котик"
 msgstr "Kitty"
 
@@ -11646,6 +11659,10 @@ msgstr "different protocol: the host has %d, you have %d"
 #: scripts/net/lan_discovery.gd
 msgid "игра с паролем — нужна новая версия"
 msgstr "the game has a password — a newer version is needed"
+
+#: scripts/net/links.gd
+msgid "{who} прилетел из мира «{world}»!"
+msgstr "{who} flew in from the world “{world}”!"
 
 #: scripts/net/net_away.gd
 msgid "%d дн"

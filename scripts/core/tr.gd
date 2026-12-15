@@ -12,6 +12,9 @@ extends RefCounted
 ##                                                    переставит их сам
 ##   Tr.n(n, ["блок", "блока", "блоков"])             слово по числу — по правилам языка
 ##   Tr.cap(tr("удочка"))                             первая буква заглавная (не capitalize())
+##   p.tell(Tr.pack("Упал с высоты %d клеток", [h]))  строку с подстановкой покажет другой — сток
+##                                                    (Game.notify), герой клиента: переводит
+##                                                    получатель (Tr.shown), этап Л3б
 ##
 ## Надписи Label и Button движок переводит сам, если строка есть в каталоге. Каталог из кода
 ## собирает tools/i18n/extract.py; он же в CI следит, чтобы новые строки не шли мимо перевода.
@@ -178,6 +181,164 @@ static func cap(text: String) -> String:
 static func decimal(text: String) -> String:
 	var mark: String = "," if _language == SOURCE else String(_known.get(_language, {}).get("decimal", "."))
 	return text.replace(".", mark)
+
+
+# ------------------------------------------------------------------ СТРОКА ДЛЯ ДРУГОГО (Л3б)
+
+## Строку с подстановкой часто собирают не там, где её покажут: хост — для героя клиента,
+## постройка — для стока Game.notify. Собранную целиком её нет в каталоге, и перевести её
+## получателю нечем. Tr.pack кладёт в строку шаблон и подстановки как есть, а переводит их тот,
+## кто показывает (shown): шаблон — по своему каталогу, подстановки — по их виду:
+##   число                     — как есть;
+##   строка                    — как есть: ник, название мира из файла;
+##   Tr.word("уголь")          — слово каталога: его переведёт получатель;
+##   Tr.plural(n, [3 формы])   — слово по числу на языке получателя;
+##   Tr.pack(…)                — вложенная строка с подстановкой.
+## Подстановки — списком для %s и %d или словарём для {имени} (две и больше — с именами,
+## как в Tr.f). Упакованная строка годится только для стока: Label её не покажет.
+## Внутри — JSON за знаком PACKED: кодек сети его не замечает (строка как строка), а сеть
+## по-прежнему несёт одну строку.
+const PACKED: String = "\u0001"
+const WORD: String = "\u0002"
+const PLURAL: String = "\u0003"
+## Сколько вложенных строк разбирает shown: дальше — шаблон как есть (страховка от кривой записи).
+const PACK_DEPTH: int = 4
+
+
+static func pack(template: String, args = [], context: String = "") -> String:
+	var body: Dictionary = {"t": template}
+	if context != "":
+		body["c"] = context
+	if args is Dictionary:
+		var named: Dictionary = {}
+		for key in args:
+			named[String(key)] = _pack_arg(args[key])
+		body["k"] = named
+	elif args is Array and not (args as Array).is_empty():
+		var list: Array = []
+		for a in args:
+			list.append(_pack_arg(a))
+		body["a"] = list
+	return PACKED + JSON.stringify(body)
+
+
+## Слово каталога для Tr.pack: «уголь» → переведёт получатель.
+static func word(text: String) -> String:
+	return WORD + text
+
+
+## Слово по числу для Tr.pack: формы — три русские, как у Tr.n; выберет их получатель.
+static func plural(count: int, forms) -> String:
+	return PLURAL + JSON.stringify([count, [String(forms[0]), String(forms[1]), String(forms[2])]])
+
+
+## Упакована ли строка (Tr.pack, word, plural).
+static func packed(text: String) -> bool:
+	return text.begins_with(PACKED) or text.begins_with(WORD) or text.begins_with(PLURAL)
+
+
+## Строка на языке игрока: упакованную (Tr.pack) — разобрать, остальное — перевести целиком.
+## Так её показывает сток Game.notify.
+static func shown(text: String) -> String:
+	return _shown(text, 0)
+
+
+static func _shown(text: String, depth: int) -> String:
+	if text == "":
+		return ""
+	if text.begins_with(PACKED):
+		var body = _json(text.substr(PACKED.length()))
+		return _unpack(body, depth) if body is Dictionary else text.substr(PACKED.length())
+	if text.begins_with(WORD):
+		return s(text.substr(WORD.length()))
+	if text.begins_with(PLURAL):
+		var row = _json(text.substr(PLURAL.length()))
+		if row is Array and (row as Array).size() == 2 and row[1] is Array and (row[1] as Array).size() == 3:
+			return n(int(row[0]), row[1])
+		return ""
+	return s(text)
+
+
+static func _pack_arg(a):
+	if a is int:
+		return ["i", a]
+	if a is float:
+		return ["f", a]
+	var text: String = str(a)
+	if text.begins_with(PACKED):
+		var body = _json(text.substr(PACKED.length()))
+		return ["p", body] if body is Dictionary else ["s", text.substr(PACKED.length())]
+	if text.begins_with(WORD):
+		return ["w", text.substr(WORD.length())]
+	if text.begins_with(PLURAL):
+		var row = _json(text.substr(PLURAL.length()))
+		return ["n", row[0], row[1]] if row is Array and (row as Array).size() == 2 else ["s", ""]
+	return ["s", text]
+
+
+static func _unpack(body: Dictionary, depth: int) -> String:
+	var template: String = str(body.get("t", ""))
+	if template == "":
+		return ""
+	var mine: String = s(template, str(body.get("c", "")))
+	if depth >= PACK_DEPTH:
+		return mine
+	var named = body.get("k", null)
+	if named is Dictionary:
+		var values: Dictionary = {}
+		for key in named:
+			values[String(key)] = _unpack_arg(named[key], depth)
+		return mine.format(values)
+	var list = body.get("a", null)
+	if not (list is Array) or (list as Array).is_empty():
+		return mine
+	var values_list: Array = []
+	for a in list:
+		values_list.append(_unpack_arg(a, depth))
+	# Подстановок столько, сколько мест в переводе (проверка каталога это и стережёт); не
+	# сошлось — русский шаблон, а не ошибка формата посреди игры.
+	for candidate in [mine, template]:
+		if _slots(String(candidate)) == values_list.size():
+			return String(candidate) % values_list
+	return mine
+
+
+static func _unpack_arg(a, depth: int):
+	if not (a is Array) or (a as Array).size() < 2:
+		return ""
+	match str(a[0]):
+		"i":
+			return int(a[1])
+		"f":
+			return float(a[1])
+		"w":
+			return s(str(a[1]))
+		"n":
+			if (a as Array).size() >= 3 and a[2] is Array and (a[2] as Array).size() == 3:
+				return n(int(a[1]), a[2])
+			return ""
+		"p":
+			return _unpack(a[1], depth + 1) if a[1] is Dictionary else ""
+	return str(a[1])
+
+
+## Разобрать JSON упакованной строки; кривая запись — null, без ошибки в журнале движка
+## (JSON.parse_string о ней кричит, а строку мог испортить кто угодно).
+static func _json(text: String):
+	var parser: JSON = JSON.new()
+	return parser.data if parser.parse(text) == OK else null
+
+
+## Сколько мест для подстановки в строке формата: %s, %d, %5.1f…; «%%» — не место.
+static func _slots(template: String) -> int:
+	var count: int = 0
+	for m in _SLOT.search_all(template):
+		if m.get_string() != "%%":
+			count += 1
+	return count
+
+
+static var _SLOT: RegEx = RegEx.create_from_string("%(%|[-+ 0#]*[0-9*]*(\\.[0-9*]+)?[scdoxXfv])")
 
 
 static func _read_json(path: String):
