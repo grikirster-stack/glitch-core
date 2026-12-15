@@ -278,6 +278,10 @@ func _rescue(house: VillageHouse, cat: VillageCat) -> void:
 	ok("донёс до хозяйки — она благодарит, малыш дома, счёт вырос", home and Game.kittens_saved == saved0 + 1
 			and cat.say_text == String(Village.KITTEN_THANKS[owner]) and note_has("Пушок дома! Котят спасено: %d." % (saved0 + 1)),
 			"«%s» | %s" % [cat.say_text, _notes()])
+	var rec: Dictionary = Chronicle.list[Chronicle.list.size() - 1] if not Chronicle.list.is_empty() else {}
+	var told: String = Chronicle.body(rec)
+	ok("хроника мира помнит, кто снял малыша: «Котёнок Пушок снят с крыши — герой дня: …»",
+			told.contains("Котёнок Пушок снят с крыши — герой дня: %s" % _hero_nick()), told)
 	ok("наград нет: рыбок и вещей столько же", Profile.read_fish() == fish0 and _bag_total() == bag0,
 			"рыбок %d → %d, вещей %d → %d" % [fish0, Profile.read_fish(), bag0, _bag_total()])
 	var gone: bool = await wait_until(func() -> bool: return Kitten.of_owner(owner) == null, Balance.KITTEN_BYE + 2.0)
@@ -738,3 +742,8 @@ func _notes() -> String:
 	for n in UI.hud.notes:
 		out.append(String(n.get("text", "")))
 	return " | ".join(out)
+
+
+## Ник героя — как его пишет хроника мира.
+func _hero_nick() -> String:
+	return Chronicle.nick_of(player)

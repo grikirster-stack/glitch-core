@@ -2308,6 +2308,8 @@ func kitten_picked(k: Kitten, hero: Node2D) -> void:
 func kitten_saved(k: Kitten, hero: Node2D) -> void:
 	kittens_saved += 1
 	kitten_key = kitten_event_key()
+	# Хроника мира помнит, кто снял малыша: «Котёнок Пушок снят с крыши — герой дня: Кира».
+	Chronicle.note("kitten", Chronicle.nick_of(hero) if hero != null and is_instance_valid(hero) else "", k.pet_name())
 	if hero != null and is_instance_valid(hero) and hero.has_method("tell"):
 		hero.tell(Tr.f("{kitten} дома! Котят спасено: {n}.", {"kitten": k.pet_name(), "n": kittens_saved}), KITTEN_COLOR)
 
