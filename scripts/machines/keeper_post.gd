@@ -744,11 +744,12 @@ func _sow_one() -> bool:
 ## незачем.
 func _grow() -> void:
 	for c in _gel.keys():
+		if World.get_tile_v(c) != IDs.T.GEL:
+			_gel.erase(c)   # гель выкопали: клетка снова пустая, и он засеет её ещё раз
+			continue
 		if _clock < float(_gel[c]):
 			continue
 		_gel.erase(c)
-		if World.get_tile_v(c) != IDs.T.GEL:
-			continue
 		var t: int = int(_dug.get(c, IDs.T.STONE))
 		_dug.erase(c)
 		World.set_tile(c.x, c.y, t)
