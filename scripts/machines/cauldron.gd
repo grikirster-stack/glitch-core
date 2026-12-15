@@ -255,6 +255,11 @@ func _finish() -> void:
 		left = cook.inv.add(IDs.I.MOUSE_POTION, 1)
 	if left > 0:
 		ItemEntity.drop(IDs.I.MOUSE_POTION, left, global_position + Vector2(0.0, -8.0))
+	if first:
+		# Хроника мира (страница «Мир» журнала): кто нашёл секретный рецепт края.
+		Chronicle.note("brew", Chronicle.nick_of(cook))
+	if cook != null and cook.has_method("brew_done"):
+		cook.brew_done()   # край — в книгу рецептов того, кто варил (RecipeAlbum)
 	var line: String = Tr.s("Готово: «Мышиное зелье»! Возьми в лапу и выпей — побегаешь мышкой.")
 	if first:
 		line = Tr.s("Секретный рецепт края найден: %s! Вышло «Мышиное зелье» — выпей и побегай мышкой.") \

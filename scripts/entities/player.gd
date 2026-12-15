@@ -1104,6 +1104,38 @@ func _net_apply_form(form: int) -> void:
 				mouse_reset()
 
 
+const RECIPES_FULL: String = "Книга рецептов собрана: ты сварил зелье в каждом краю Мурры! Салют!"   # i18n: таблица
+
+
+## Котёл сварил зелье по рецепту края, и третий дар положил этот герой (Cauldron._finish):
+## край идёт в его книгу рецептов. Книга — в профиле игрока: герою клиента её пишет его
+## устройство, по личному событию; слова о новой записи говорит тоже оно.
+func brew_done() -> void:
+	var land: int = Biomes.ORDER.find(World.biome)
+	if land < 0:
+		return
+	if net_role == NetRole.PROXY:
+		Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_album(global_position, NetCodec.ALBUM_RECIPES, land), peer_id)
+	else:
+		album_granted(NetCodec.ALBUM_RECIPES, land)
+
+
+## Запись в альбом профиля своего героя. Книга рецептов (RecipeAlbum): новый край — строка со
+## счётом, шестой — салют. Мастерская профиль не трогает.
+func album_granted(album: int, value: int) -> void:
+	if album != NetCodec.ALBUM_RECIPES or not _net_view() or Game.creative:
+		return
+	if value < 0 or value >= Biomes.ORDER.size():
+		return
+	var news: String = RecipeAlbum.note(String(Biomes.ORDER[value]))
+	if news == "":
+		return
+	_notify(news, POTION_COLOR, IDs.I.MOUSE_POTION)
+	if RecipeAlbum.full():
+		_notify(tr(RECIPES_FULL), GIFT_COLOR, IDs.I.MOUSE_POTION)
+		_fx(NetCodec.Fx.FIREWORK, global_position + Vector2(0.0, -SIZE.y), randi() & 0xFF)
+
+
 ## Владелец входит в игру уже мышкой: хост поставил героя на место по малой коробке, а здесь
 ## он ещё котик — и котик на этом месте стоит в полу. Тогда коробку меняем, не двигая
 ## ступни: середина тела уже мышиная.

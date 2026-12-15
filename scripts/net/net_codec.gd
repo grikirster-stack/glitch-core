@@ -61,7 +61,7 @@ enum Msg {
 }
 
 ## Типы событий EVENT. Только дописывать в конец.
-enum Ev { NONE, SOUND, NOTIFY, FX, HIT, FISH, RENT, THREAD }
+enum Ev { NONE, SOUND, NOTIFY, FX, HIT, FISH, RENT, THREAD, ALBUM }
 
 ## Позиция в мире: px · POS_SCALE → u16.
 const POS_SCALE: float = 4.0
@@ -929,6 +929,17 @@ static func encode_thread(pos: Vector2, kind: int) -> PackedByteArray:
 	return encode_event(Ev.THREAD, pos, PackedByteArray([clampi(kind, 0, 255)]))
 
 
+## Запись в альбом профиля — владельцу героя (канал 2): какой альбом и что в него записать.
+## Альбомы лежат в профиле клиента, хост их не видит: записывает сам владелец. Первый такой
+## альбом — книга рецептов (RecipeAlbum, ADR-029): value — номер края в Biomes.ORDER, где
+## герой сварил зелье по рецепту мира.
+const ALBUM_RECIPES: int = 1
+
+
+static func encode_album(pos: Vector2, album: int, value: int) -> PackedByteArray:
+	return encode_event(Ev.ALBUM, pos, PackedByteArray([clampi(album, 0, 255), clampi(value, 0, 255)]))
+
+
 ## {type, pos, ...} или {} у битого.
 static func decode_event(b: PackedByteArray) -> Dictionary:
 	if b.size() < 5:
@@ -975,6 +986,11 @@ static func decode_event(b: PackedByteArray) -> Dictionary:
 			if a.size() != 1:
 				return {}
 			d["thread"] = a.decode_u8(0)
+		Ev.ALBUM:
+			if a.size() != 2:
+				return {}
+			d["album"] = a.decode_u8(0)
+			d["value"] = a.decode_u8(1)
 		_:
 			d["args"] = a
 	return d
@@ -1177,6 +1193,7 @@ static func schema_sample() -> PackedByteArray:
 		encode_hit(Vector2(5, 6), Vector2(-120.0, -80.0), 0.12),
 		encode_rent(Vector2(7, 8), 2, 600.0),
 		encode_thread(Vector2(9, 10), 8),
+		encode_album(Vector2(11, 12), ALBUM_RECIPES, 3),
 		encode_inv([[9, 99], [0, 0], [255, 65535]], 2, [9, 3]),
 		encode_cmd(4, 77, PackedByteArray([1, 2])),
 		encode_cmd_result(77, false, "далеко"),
