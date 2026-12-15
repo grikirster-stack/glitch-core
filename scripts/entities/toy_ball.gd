@@ -20,6 +20,11 @@ extends Node2D
 ##
 ## Считает тот, кто считает мир (одиночная игра, хост): физику, касания и счёт. Клиент видит
 ## марионетку по строкам Msg.MOBS — строка звёздочки с флагом «мячик».
+##
+## Мячик твоего цвета (#1047): брошенный мячик берёт цвета нашивки бросившего — той, что
+## вышита в ателье (Player.dna): тело — главного цвета, бок — второго. Нашивки нет — мячик
+## прежний, красный с синим боком. Пинки и пасы цвет не меняют; забрал и бросил другой — цвета
+## его. В сохранении мячик — предмет, и цвет он теряет: снова бросили — снова чей-то.
 
 const GROUP: StringName = &"toy_ball"
 const RADIUS: float = 5.0
@@ -45,6 +50,10 @@ const C_RED: Color = Color("#F25C54")
 const C_BLUE: Color = Color("#3D7BE0")
 const C_WHITE: Color = Color("#FFF6E8")
 const C_OUT: Color = Color("#2A1E24")
+## Полоса светлого мячика (белого, жёлтого, персикового): белая на нём не видна.
+const C_STRIPE_DARK: Color = Color("#8C8794")
+## Мячик светлее этого (яркость тела или бока) — полоса серая.
+const LIGHT_LUMA: float = 0.78
 
 ## Номера мячиков для сети.
 static var _next_id: int = 1
@@ -70,6 +79,10 @@ var touches: int = 0
 var bellies: int = 0
 var net_puppet: bool = false
 var net_id: int = 0
+## Цвета мячика с нашивки бросившего (paint_of): номер главного цвета палитры ателье — в
+## младших четырёх битах, второго — в старших. 0 — нашивки нет, мячик прежний. По сети едет
+## байтом строки Msg.MOBS.
+var paint: int = 0
 var _spin: float = 0.0
 var _still: float = 0.0
 ## Герой (id узла) → сколько секунд он ещё не трогает мячик.
@@ -92,7 +105,34 @@ static func thrown_by(hero: Node2D, at: Vector2, dir: Vector2) -> ToyBall:
 	var b: ToyBall = create(at, dir.normalized() * Balance.BALL_THROW + Vector2(0.0, -Balance.BALL_THROW_UP))
 	if hero != null and is_instance_valid(hero):
 		b._cd[hero.get_instance_id()] = 0.3
+		# Мячик бросившего — его цветов (#1047): ДНК героя — нашивка из ателье.
+		b.paint = paint_of(int(hero.get("dna")) if "dna" in hero else Dna.NONE)
 	return b
+
+
+## Цвета мячика с ДНК бросившего: главный и второй цвет нашивки (Dna.color_index). Нашивки
+## нет (или ДНК битая) — 0, мячик прежний.
+static func paint_of(dna: int) -> int:
+	if Dna.clean(dna) == Dna.NONE:
+		return 0
+	return Dna.color_index(dna, 0) | (Dna.color_index(dna, 1) << 4)
+
+
+## Рисунок мячика: [тело, бок, полоса]. Без нашивки — прежний красный мячик с синим боком. У
+## нашивки в один цвет бок того же цвета, только темнее (у тёмного мячика — светлее); у светлого
+## мячика полоса серая — белую на нём не видно.
+func colors() -> Array:
+	var main: int = paint & 15
+	if main == 0:
+		return [C_RED, C_BLUE, C_WHITE]
+	var body: Color = Atelier.PALETTE[main]
+	var second: int = (paint >> 4) & 15
+	var side: Color = Atelier.PALETTE[second]
+	if second == 0 or second == main:
+		var tones: PackedColorArray = Dna.tones(body)
+		side = tones[1] if body.get_luminance() < 0.25 else tones[4]
+	var light: bool = maxf(body.get_luminance(), side.get_luminance()) >= LIGHT_LUMA
+	return [body, side, C_STRIPE_DARK if light else C_WHITE]
 
 
 ## Марионетка клиента: мячик номер id, которого считает хост.
@@ -485,7 +525,7 @@ func _sound(id: String, volume: float, pitch: float) -> void:
 ## «лежит» — марионетке тогда не нужна тяжесть.
 func net_row() -> Dictionary:
 	return {"id": net_id, "pos": global_position, "vel": vel, "reflected": afloat, "stuck": grounded and vel.length() < 2.0,
-			"ball": true}
+			"ball": true, "paint": paint}
 
 
 func net_apply(row: Dictionary) -> void:
@@ -494,6 +534,7 @@ func net_apply(row: Dictionary) -> void:
 	vel = row["vel"]
 	afloat = bool(row.get("reflected", false))
 	grounded = bool(row.get("stuck", false))
+	paint = int(row.get("paint", paint))
 	queue_redraw()
 
 
@@ -510,10 +551,12 @@ func _puppet_tick(delta: float) -> void:
 
 # ------------------------------------------------------------------ РИСУНОК
 
-## Мячик 10 × 10: красный, с белой полосой и синим боком; полоса крутится, когда он катится.
+## Мячик 10 × 10: тело, полоса и бок другого цвета (colors: без нашивки — красный с белой
+## полосой и синим боком); полоса крутится, когда он катится.
 func _draw() -> void:
+	var look: Array = colors()
 	draw_circle(Vector2.ZERO, RADIUS + 1.0, C_OUT)
-	draw_circle(Vector2.ZERO, RADIUS, C_RED)
+	draw_circle(Vector2.ZERO, RADIUS, look[0])
 	var a: float = _spin
 	var across: Vector2 = Vector2(cos(a), sin(a))
 	var along: Vector2 = Vector2(-across.y, across.x)
@@ -522,6 +565,6 @@ func _draw() -> void:
 	for k in 9:
 		var t: float = a - PI * 0.5 + PI * float(k) / 8.0
 		arc.append(Vector2(cos(t), sin(t)) * RADIUS)
-	draw_colored_polygon(arc, C_BLUE)
-	draw_line(along * -RADIUS, along * RADIUS, C_WHITE, 2.0)
+	draw_colored_polygon(arc, look[1])
+	draw_line(along * -RADIUS, along * RADIUS, look[2], 2.0)
 	draw_rect(Rect2(-3.0, -4.0, 2.0, 2.0), Color(1.0, 1.0, 1.0, 0.85))
