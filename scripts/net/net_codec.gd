@@ -61,7 +61,7 @@ enum Msg {
 }
 
 ## Типы событий EVENT. Только дописывать в конец.
-enum Ev { NONE, SOUND, NOTIFY, FX, HIT, FISH, RENT, THREAD, ALBUM }
+enum Ev { NONE, SOUND, NOTIFY, FX, HIT, FISH, RENT, THREAD, ALBUM, TASKS }
 
 ## Позиция в мире: px · POS_SCALE → u16.
 const POS_SCALE: float = 4.0
@@ -940,6 +940,16 @@ static func encode_album(pos: Vector2, album: int, value: int) -> PackedByteArra
 	return encode_event(Ev.ALBUM, pos, PackedByteArray([clampi(album, 0, 255), clampi(value, 0, 255)]))
 
 
+## Задачки заводного котика (ClockworkTasks) — владельцу героя (канал 2): u16, маска задачек,
+## которые решил его пуск (бит — номер задачки). Счёт пуска ведёт хост; решённое лежит в
+## профиле клиента, туда задачки пишет он сам — и сам говорит о них на своём языке.
+static func encode_tasks(pos: Vector2, mask: int) -> PackedByteArray:
+	var a: PackedByteArray = PackedByteArray()
+	a.resize(2)
+	a.encode_u16(0, mask & 0xFFFF)
+	return encode_event(Ev.TASKS, pos, a)
+
+
 ## {type, pos, ...} или {} у битого.
 static func decode_event(b: PackedByteArray) -> Dictionary:
 	if b.size() < 5:
@@ -991,6 +1001,10 @@ static func decode_event(b: PackedByteArray) -> Dictionary:
 				return {}
 			d["album"] = a.decode_u8(0)
 			d["value"] = a.decode_u8(1)
+		Ev.TASKS:
+			if a.size() != 2:
+				return {}
+			d["tasks"] = a.decode_u16(0)
 		_:
 			d["args"] = a
 	return d
@@ -1194,6 +1208,7 @@ static func schema_sample() -> PackedByteArray:
 		encode_rent(Vector2(7, 8), 2, 600.0),
 		encode_thread(Vector2(9, 10), 8),
 		encode_album(Vector2(11, 12), ALBUM_RECIPES, 3),
+		encode_tasks(Vector2(13, 14), 0x0805),
 		encode_inv([[9, 99], [0, 0], [255, 65535]], 2, [9, 3]),
 		encode_cmd(4, 77, PackedByteArray([1, 2])),
 		encode_cmd_result(77, false, "далеко"),
