@@ -151,7 +151,7 @@ func _confirm_and_save_as() -> void:
 	ok("«Сохранить как…»: заголовок, текст-заглушка поля и подсказка — по-английски", _pm.name_box.visible
 			and _pm.title_label.atr(_pm.title_label.text) == "SAVE AS"
 			and _pm.name_edit.placeholder_text == "Name: up to %d letters" % Save.TITLE_MAX
-			and not _has_cyrillic(_pm.name_hint.atr(_pm.name_hint.text)),
+			and not has_cyrillic(_pm.name_hint.atr(_pm.name_hint.text)),
 			"%s | %s | %s" % [_pm.title_label.atr(_pm.title_label.text), _pm.name_edit.placeholder_text, _pm.name_hint.atr(_pm.name_hint.text)])
 	left = _russian_shown(_pm.root)
 	ok("английская пауза, «Сохранить как…»: русских надписей нет", left.is_empty(), "%d: %s" % [left.size(), " | ".join(left.slice(0, 6))])
@@ -187,7 +187,7 @@ func _controls() -> void:
 		keys += (row[0] as Label).text + " | "
 	ok("«Mouse wheel: zoom»: строки про колесо поменялись — и тоже по-английски", _pm.controls_wheel.text == "Mouse wheel: zoom"
 			and keys.contains(Tr.s(ControlsHelp.WHEEL_ITEMS_ALT)) and keys.contains("Mouse wheel,  +  −")
-			and not _has_cyrillic(keys), keys)
+			and not has_cyrillic(keys), keys)
 	_pm.controls_wheel.pressed.emit()
 	await get_tree().process_frame
 	_pm.back()
@@ -214,17 +214,17 @@ func _tables() -> void:
 				for k in 2:
 					var text: String = String(en[i][k])
 					var width: float = PauseMenu.CTRL_KEY_W if k == 0 else PauseMenu.CTRL_TEXT_W
-					if text == "" or _has_cyrillic(text):
+					if text == "" or has_cyrillic(text):
 						bad.append("«%s»" % text)
-					if _lines(font, text, width, size) > _lines(font, String(ru[i][k]), width, size):
-						tall.append("«%s»: строк %d, по-русски «%s» — %d" % [text, _lines(font, text, width, size), String(ru[i][k]),
-								_lines(font, String(ru[i][k]), width, size)])
+					if text_lines(font, text, width, size) > text_lines(font, String(ru[i][k]), width, size):
+						tall.append("«%s»: строк %d, по-русски «%s» — %d" % [text, text_lines(font, text, width, size), String(ru[i][k]),
+								text_lines(font, String(ru[i][k]), width, size)])
 	ok("все таблицы справки переведены целиком: %d строк на ПК и телефоне, с колесом-зумом, ступеньками кнопкой, в мастерской и в редакторе" % count,
 			bad.is_empty() and count > 150, "%d: %s" % [bad.size(), " | ".join(bad.slice(0, 6))])
 	ok("английская строка справки не выше русской — ни подпись, ни пояснение",
 			tall.is_empty(), "%d: %s" % [tall.size(), " | ".join(tall.slice(0, 4))])
 	var leads: Array = [ControlsHelp.lead(false), ControlsHelp.lead(true), ControlsHelp.lead(false, true)]
-	ok("зачины страницы — по-английски", not _has_cyrillic(" ".join(PackedStringArray(leads)))
+	ok("зачины страницы — по-английски", not has_cyrillic(" ".join(PackedStringArray(leads)))
 			and String(leads[2]).begins_with("Map editor"), str(leads))
 
 
@@ -254,9 +254,9 @@ func _skills() -> void:
 		var id: String = String(s["id"])
 		for lv in Skills.MAX_LEVEL:
 			var line: String = "%s: %s" % [Village.shown_name(int(s["teacher"])), Skills.step_text(id, lv)]
-			if _has_cyrillic(line) or _lines(font, line, width, size) > 2:
-				tall.append("«%s» — строк %d" % [line, _lines(font, line, width, size)])
-		if _has_cyrillic(Skills.name_of(id)) or _has_cyrillic(Skills.effect_text(id, Skills.MAX_LEVEL)):
+			if has_cyrillic(line) or text_lines(font, line, width, size) > 2:
+				tall.append("«%s» — строк %d" % [line, text_lines(font, line, width, size)])
+		if has_cyrillic(Skills.name_of(id)) or has_cyrillic(Skills.effect_text(id, Skills.MAX_LEVEL)):
 			tall.append("«%s» — «%s»" % [Skills.name_of(id), Skills.effect_text(id, Skills.MAX_LEVEL)])
 	ok("восемь навыков на каждом уровне: строка по-английски и не длиннее двух строк", tall.is_empty() and Skills.LIST.size() == 8,
 			"%d: %s" % [tall.size(), " | ".join(tall.slice(0, 4))])
@@ -288,11 +288,11 @@ func _phone() -> void:
 		var cap: String = tc.tr(String(b["cap"]))
 		caps[String(b["cap"])] = cap
 		var room: float = float(tc.btn_radius.get(String(b["id"]), TouchControls.BTN_R)) * TouchControls.CAP_CHORD
-		if _has_cyrillic(cap) or font.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, floor_size).x > room:
+		if has_cyrillic(cap) or font.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, floor_size).x > room:
 			bad.append("«%s» — %.0f px из %.0f" % [cap, font.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, floor_size).x, room])
 	for word in ["бросить", "строить", "держи", "лететь", "выпить"]:
 		caps[word] = tc.tr(word)
-		if _has_cyrillic(tc.tr(word)):
+		if has_cyrillic(tc.tr(word)):
 			bad.append("«%s»" % tc.tr(word))
 	# Кнопка E подписана по цели: «action», а у терминала рядом с лагерем — «hold».
 	ok("кнопки телефона подписаны по-английски, и подпись влезает в круг", bad.is_empty() and caps.size() >= 19
@@ -391,21 +391,8 @@ func _russian_shown(node: Node, out: PackedStringArray = PackedStringArray()) ->
 			shown.append(node.atr(String(node.placeholder_text)))
 		shown.append(node.atr(String((node as Control).tooltip_text)))
 		for text in shown:
-			if _has_cyrillic(text) and not out.has(text):
+			if has_cyrillic(text) and not out.has(text):
 				out.append(text)
 	for child in node.get_children():
 		_russian_shown(child, out)
 	return out
-
-
-func _has_cyrillic(text: String) -> bool:
-	for i in text.length():
-		var code: int = text.unicode_at(i)
-		if code >= 0x0400 and code <= 0x04FF:
-			return true
-	return false
-
-
-## Во сколько строк встанет текст в колонку ширины width.
-func _lines(font: Font, text: String, width: float, size: int) -> int:
-	return maxi(1, int(round(font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width, size).y / font.get_height(size))))

@@ -23,7 +23,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## блок «повтори» (он встаёт у хоста двумя клетками), кладёт в него «шаг» и тапом по клетке
 ## прибавляет круг: «повтори 3, шаг, конец». «Пуск» — клиент видит на клетке, сколько кругов
 ## осталось. Потом «пока, шаг, конец»: «иначе» вне «если» хост не ставит и отвечает словами;
-## котик доходит до стены без отказа.
+## котик доходит до стены без отказа. Ответ хоста — русский ключ: клиент, который играет
+## по-английски, видит его в окне по-английски (ADR-013, этап Л1б).
 ##
 ## Этап 5, перфокарты: клиент записывает ленту на карту и отправляет её «в мир» — у хоста она с
 ## ником клиента; карта хоста доезжает до клиента, он ставит её в пульт кнопкой «на ленту».
@@ -461,6 +462,15 @@ func run_client(_i: int) -> void:
 	ok("c0: «иначе» вне «если» хост не ставит и отвечает словами; лента и курсор — как до него", await wait_until(func() -> bool:
 		return w3.note == ClockworkConsole.WHY_FIX[ClockworkConsole.Why.STRAY_ELSE] and lm.tape_text() == "пока, шаг, конец", 6.0)
 			and w3.caret == 2, "«%s», «%s», курсор %d" % [lm.tape_text(), w3.note, w3.caret])
+	# Язык у каждого свой (ADR-013): хост отвечает окну русским ключом, а переводит его окно
+	# клиента. Клиент на минуту играет по-английски и спрашивает то, на что отвечает только хост.
+	Tr.set_language("en", false)
+	var shown: String = Tr.s(ClockworkConsole.SAY_WANT_ANY)
+	w3.press("pick:any")
+	var translated: bool = await wait_until(func() -> bool: return w3.note == shown, 6.0)
+	Tr.set_language(Tr.SOURCE, false)
+	ok("c0: клиент играет по-английски — ответ хоста его окно показывает по-английски: хост шлёт ключ",
+			translated and shown != ClockworkConsole.SAY_WANT_ANY and not has_cyrillic(shown), "«%s», ждали «%s»" % [w3.note, shown])
 	w3.press("run")
 	ok("c0: «пока» по сети: котик дошёл до стены и встал без отказа", await wait_until(func() -> bool:
 		return lm.state == ClockworkConsole.St.DONE and lm.where() == Vector2i(5, 0), 10.0) and lm.why == ClockworkConsole.Why.NONE,

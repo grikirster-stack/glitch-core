@@ -96,13 +96,42 @@ const WHY_TEXT: Array[String] = ["", "стена", "обрыв", "далеко �
 		"нет спуска", "глубоко", "нет сундука", "сундук пуст", "лапы пусты", "некуда положить", "нет такой вещи",
 		"нет «конец»", "лишний «конец»", "нет «если»", "много блоков",
 		"нет блоков", "клетка занята", "впереди пусто", "блок не копается", "сундук полон"]
-## Как починить ленту, которую котик не понял: строка окна пульта (Why — причина).
+## Как починить ленту, которую котик не понял: строка окна пульта (Why — причина). Строки —
+## русские ключи: окно переводит их, когда показывает (ClockworkPanel._say, status_line).
+# i18n: таблица
 const WHY_FIX: Dictionary = {
 	Why.OPEN: "У блока нет «конец»: поставь его после команд блока.",
 	Why.STRAY_END: "Этот «конец» ничего не закрывает: убери его.",
 	Why.STRAY_ELSE: "«Иначе» ставят внутри «если» — и только один раз.",
 	Why.NESTED: "Блок в блоке — можно, третий внутрь — нельзя.",
 }
+## Что окно отвечает на «пуск», когда котик ленту не понял: что он сказал (refusal_text) и как
+## ленту починить (WHY_FIX) — одной строкой. Целая строка — ключ: её переведёт и окно клиента
+## (сценарий i18n_clockwork сверяет её с частями на обоих языках).
+# i18n: таблица
+const RUN_NO: Dictionary = {
+	Why.OPEN: "Не понимаю: нет «конец». У блока нет «конец»: поставь его после команд блока.",
+	Why.STRAY_END: "Не понимаю: лишний «конец». Этот «конец» ничего не закрывает: убери его.",
+	Why.STRAY_ELSE: "Не понимаю: нет «если». «Иначе» ставят внутри «если» — и только один раз.",
+	Why.NESTED: "Не понимаю: много блоков. Блок в блоке — можно, третий внутрь — нельзя.",
+}
+## Ответы окну на его команды (net_cmd). Это русские ключи: ответ хоста клиент показывает на
+## своём языке — переводит окно (ClockworkPanel._say), как причины отказа сети. Строку, в
+## которую хост подставил слово, окно клиента не переведёт (этап Л3, ADR-013): своему герою
+## хост собирает её на языке игры, герою клиента — по-русски (_cmd_want). Такая строка одна —
+## SAY_WANT, с названием вещи.
+const SAY_UNKNOWN: String = "Такой команды котик не знает."   # i18n: таблица
+const SAY_END_ALONE: String = "«Конец» встаёт сам — вместе со своим блоком."   # i18n: таблица
+const SAY_NO_ROOM: String = "Блоку нужны две клетки: ему и его «конец». На ленте места нет."   # i18n: таблица
+## Число в строке — Balance.CLOCKWORK_TAPE (сверяет сценарий i18n_clockwork): строка без
+## подстановки — ключ, который переведёт и окно клиента.
+const SAY_FULL: String = "Лента полна: на ней 16 команд."   # i18n: таблица
+const SAY_EMPTY: String = "Лента пуста: сначала собери команды."   # i18n: таблица
+const SAY_FIX: String = "Поправь ленту."   # i18n: таблица
+const SAY_WANT_ANY: String = "Котик берёт то, что лежит в сундуке первым."   # i18n: таблица
+const SAY_WANT_EMPTY: String = "В этой ячейке рюкзака пусто."   # i18n: таблица
+const SAY_WANT_BAD: String = "Такую вещь котику не показать."   # i18n: таблица
+const SAY_WANT: String = "Котик берёт только: %s."   # i18n: таблица
 ## Команды, которые есть в палитре окна: пять — как ходить и ждать, пять — что делать (стоя
 ## это два ряда кнопок: ClockworkPanel.TALL_COLS).
 const PALETTE: Array[int] = [Cmd.STEP, Cmd.TURN, Cmd.UP, Cmd.DOWN, Cmd.WAIT,
@@ -368,6 +397,14 @@ static func cell_text(b: int) -> String:
 	return "%s %d" % [CMD_NAME[c], clampi(b >> 4, REP_MIN, REP_MAX)] if c == Cmd.REPEAT else CMD_NAME[c]
 
 
+## То же на языке игрока — для окна: «step», «repeat 3». Файл мира и журнал пишут cell_text().
+static func cell_shown(b: int) -> String:
+	var c: int = b & 0x0F
+	if not known(c):
+		return ""
+	return "%s %d" % [cmd_word(c), clampi(b >> 4, REP_MIN, REP_MAX)] if c == Cmd.REPEAT else cmd_word(c)
+
+
 ## Сколько раз повторяет блок «повтори» в клетке i (0 — там не «повтори»).
 func reps_at(i: int) -> int:
 	return clampi(int(tape[i]) >> 4, REP_MIN, REP_MAX) if cmd_at(i) == Cmd.REPEAT else 0
@@ -567,22 +604,22 @@ func blocks_at(at: int) -> Array:
 func can_add(at: int, c: int) -> String:
 	var n: int = tape_len()
 	if not known(c):
-		return "Такой команды котик не знает."
+		return SAY_UNKNOWN
 	if c == Cmd.END:
-		return "«Конец» встаёт сам — вместе со своим блоком."
+		return SAY_END_ALONE
 	var around: Array = blocks_at(clampi(at, 0, n))
 	if opens(c):
 		if around.size() >= NEST_MAX:
 			return String(WHY_FIX[Why.NESTED])
 		if n + 2 > tape.size():
-			return "Блоку нужны две клетки: ему и его «конец». На ленте места нет."
+			return SAY_NO_ROOM
 		return ""
 	if c == Cmd.ELSE:
 		var h: int = int(around.back()) if not around.is_empty() else -1
 		if h < 0 or cmd_at(h) != Cmd.IF or int(parse(tape)["mid"][h]) >= 0:
 			return String(WHY_FIX[Why.STRAY_ELSE])
 	if n >= tape.size():
-		return "Лента полна: на ней %d команд." % tape.size()
+		return SAY_FULL
 	return ""
 
 
@@ -1278,16 +1315,16 @@ func set_want(id: int) -> bool:
 	return true
 
 
-## Что берёт «возьми» — словами («уголь»; "" — образец не показан).
+## Что берёт «возьми» — словами на языке игрока («уголь»; "" — образец не показан).
 func want_text() -> String:
-	return DB.item_name(want_id).to_lower() if want_id != IDs.I.NONE else ""
+	return Tr.s(DB.item_name(want_id)).to_lower() if want_id != IDs.I.NONE else ""
 
 
 ## Что котик несёт — словами («уголь × 4»; "" — лапы пусты).
 func hold_text() -> String:
 	if hold_n <= 0 or hold_id == IDs.I.NONE:
 		return ""
-	return "%s × %d" % [DB.item_name(hold_id).to_lower(), hold_n]
+	return "%s × %d" % [Tr.s(DB.item_name(hold_id)).to_lower(), hold_n]
 
 
 func _on_destroyed() -> void:
@@ -1389,9 +1426,10 @@ func net_cmd(p, act: int, arg: int) -> String:
 			clear_tape()
 		ACT_RUN:
 			if tape_len() == 0:
-				return "Лента пуста: сначала собери команды."
+				return SAY_EMPTY
 			if not run():
-				return "%s. %s" % [refusal_text(), String(WHY_FIX.get(why, "Поправь ленту."))]
+				# Пуск не удался только у ленты, в которой блоки не сходятся (run): ответ — ключ.
+				return String(RUN_NO.get(why, SAY_FIX))
 			# Пустил гость сетевого мира из своего окна — задачки за этот пуск его, а не хозяина.
 			_run_peer = _guest_peer(p)
 		ACT_STOP:
@@ -1420,18 +1458,22 @@ func _guest_peer(p) -> int:
 func _cmd_want(p, arg: int) -> String:
 	if arg == WANT_ANY:
 		set_want(IDs.I.NONE)
-		return "Котик берёт то, что лежит в сундуке первым."
+		return SAY_WANT_ANY
 	var id: int = IDs.I.NONE
 	if p != null and is_instance_valid(p) and p.get("inv") != null and arg >= 0 and arg < p.inv.slots.size():
 		var st: ItemStack = p.inv.slots[arg]
 		if st != null and not st.is_empty():
 			id = int(st.id)
 	if id == IDs.I.NONE:
-		return "В этой ячейке рюкзака пусто."
+		return SAY_WANT_EMPTY
 	if not can_want(id):
-		return "Такую вещь котику не показать."
+		return SAY_WANT_BAD
 	set_want(id)
-	return "Котик берёт только: %s." % want_text()
+	# Строка с подстановкой: своему герою — на языке игры, герою клиента — русскими словами,
+	# как в коде: язык хозяина мира гостю ни к чему (см. SAY_WANT).
+	if _guest_peer(p) == 0:
+		return Tr.s(SAY_WANT) % want_text()
+	return SAY_WANT % DB.item_name(want_id).to_lower()
 
 
 ## Команда из окна: хост и одиночная — сразу, клиент — хосту (InvOp.NEURON). cb(текст).
@@ -1471,8 +1513,10 @@ static func load_ops(cells: Array) -> Array:
 
 ## Какими словами котик встал: «не могу» — команду не выполнить, «не понимаю» — блоки ленты
 ## не сходятся.
+const REFUSAL: String = "не могу"   # i18n: таблица
+const REFUSAL_SYNTAX: String = "не понимаю"   # i18n: таблица
 func refusal_word() -> String:
-	return "не понимаю" if is_syntax(why) else "не могу"
+	return Tr.s(REFUSAL_SYNTAX) if is_syntax(why) else Tr.s(REFUSAL)
 
 
 ## Что с программой — одной строкой (окно и плашка).
@@ -1480,30 +1524,31 @@ func status_text() -> String:
 	var n: int = tape_len()
 	match state:
 		St.RUN:
-			return "идёт: команда %d из %d" % [mini(cur + 1, n) if cur >= 0 else 1, n]
+			return Tr.f("идёт: команда {i} из {n}", {"i": mini(cur + 1, n) if cur >= 0 else 1, "n": n})
 		St.DONE:
-			return "готово: лента пройдена до конца"
+			return Tr.s("готово: лента пройдена до конца")
 		St.FAIL:
-			return "%s: %s (команда %d — «%s»)" % [refusal_word(), why_word(why), cur + 1, cmd_word(cmd_at(cur))]
+			return Tr.f("{word}: {why} (команда {i} — «{cmd}»)", {"word": refusal_word(), "why": why_word(why),
+					"i": cur + 1, "cmd": cmd_word(cmd_at(cur))})
 	if n == 0:
-		return "лента пуста"
-	return "команд на ленте — %d" % n
+		return Tr.s("лента пуста")
+	return Tr.s("команд на ленте — %d") % n
 
 
 func logic_hint() -> String:
 	match state:
 		St.RUN:
-			return "Пульт: %s · [E] — лента" % status_text()
+			return Tr.s("Пульт: %s · [E] — лента") % status_text()
 		St.FAIL:
 			# Ленту котик не понял: какой блок не сходится, говорят его облачко и окно.
 			if is_syntax(why):
-				return "Пульт: не понимаю ленту · [E] — поправить"
-			return "Пульт: не могу — %s · [E] — лента" % why_word(why)
+				return Tr.s("Пульт: не понимаю ленту · [E] — поправить")
+			return Tr.s("Пульт: не могу — %s · [E] — лента") % why_word(why)
 		St.DONE:
-			return "Пульт: готово · [E] — лента"
+			return Tr.s("Пульт: готово · [E] — лента")
 	if tape_len() == 0:
-		return "Пульт: лента пуста · [E] — собрать"
-	return "Пульт: %s · [E] — лента и пуск" % status_text()
+		return Tr.s("Пульт: лента пуста · [E] — собрать")
+	return Tr.s("Пульт: %s · [E] — лента и пуск") % status_text()
 
 
 # ------------------------------------------------------------------ ВИД

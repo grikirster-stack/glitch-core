@@ -21,7 +21,14 @@ extends SceneTree
 ##     мира» с картами хозяина мира и игроков, выбрана «Лестница». Отдельный запуск — с ключом
 ##     --cards и миром «Заводной двор»: `-- --seed=31337 --cards --world=res://worlds/clockwork_yard.json`.
 ## С ключом --phone — ещё и окно на телефоне с отказом котика, в .work/shots/ (в репозиторий
-## не идёт): лёжа, а при --resolution 720x1600 — стоя; с --cards — список карт на телефоне.
+## не идёт): лёжа, а при --resolution 720x1600 — стоя; за ним — тот же экран с ответом окна на
+## «пуск» ленты, которую котик не понял (стоя ответ встаёт в две строки), и выбор образца; с
+## --cards — список карт на телефоне.
+## С ключом --out=папка кадры ложатся в неё под теми же именами, а не в docs/img/shots: так
+## снимают игру на другом языке (--lang=en). Английское окно пульта в документах —
+## docs/img/shots/clockwork_panel_en.png: это кадр clockwork_panel.png такого прогона.
+## --ui-scale=2.5 — «Размер интерфейса» телефона: с ним окно стоя — самое узкое, как на
+## настоящем экране.
 ##
 ## Классы с автозагрузками (машины) в --script не компилируются заранее — команды ленты здесь
 ## числами: 1 — шаг, 2 — кругом, 3 — жди, 4 — вверх, 5 — вниз, 6 — возьми, 7 — положи; блоки —
@@ -62,6 +69,10 @@ const PUT: int = 7
 var _elapsed: float = 0.0
 var world: Node = null
 var game: Node = null
+## Папка из ключа --out ("" — кадры ложатся по своим путям).
+var _out_dir: String = ""
+## «Размер интерфейса» из ключа --ui-scale (0 — как в игре по умолчанию).
+var _ui_scale: float = 0.0
 
 
 func _initialize() -> void:
@@ -69,6 +80,11 @@ func _initialize() -> void:
 		print("clockwork_shot: headless не рендерит — нужен прогон с окном за экраном")
 		quit(1)
 		return
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--out="):
+			_out_dir = a.substr(6)
+		elif a.begins_with("--ui-scale="):
+			_ui_scale = float(a.substr(11))
 	root.set_flag(Window.FLAG_NO_FOCUS, true)
 	root.position = Vector2i(-10000, -10000)
 	_boot.call_deferred()
@@ -139,20 +155,22 @@ func _run() -> void:
 			cam.global_position = world.cell_to_world(o + Vector2i(8, 4))
 			cam.reset_smoothing()
 	var ui: Node = root.get_node_or_null("UI")
+	if ui != null and _ui_scale > 0.0:
+		ui.call("set_ui_scale", _ui_scale, false)
 	var hud: Node = ui.get("hud") if ui != null else null
 	if hud != null:
 		hud.set("notes", [])
 		hud.visible = false
 	await _frames(50)
 	var e1: int = _save(OUT)
-	print("clockwork_shot: %s (%d)" % [OUT, e1])
+	print("clockwork_shot: %s (%d)" % [_path(OUT), e1])
 	# Курьер — отдельная площадка правее: камера уезжает к ней и возвращается.
 	var e3: int = await _hands(o + Vector2i(44, 2), player.get("camera") if player != null else null)
-	print("clockwork_shot: %s (%d)" % [OUT_HANDS, e3])
+	print("clockwork_shot: %s (%d)" % [_path(OUT_HANDS), e3])
 	var e5: int = await _loops(o + Vector2i(-44, 2), player.get("camera") if player != null else null)
-	print("clockwork_shot: %s (%d)" % [OUT_LOOPS, e5])
+	print("clockwork_shot: %s (%d)" % [_path(OUT_LOOPS), e5])
 	var e6: int = await _deeds(o + Vector2i(-88, 2), player.get("camera") if player != null else null)
-	print("clockwork_shot: %s (%d)" % [OUT_DEEDS, e6])
+	print("clockwork_shot: %s (%d)" % [_path(OUT_DEEDS), e6])
 	if player != null and player.get("camera") != null:
 		(player.get("camera") as Camera2D).global_position = world.cell_to_world(o + Vector2i(8, 4))
 		(player.get("camera") as Camera2D).reset_smoothing()
@@ -170,12 +188,12 @@ func _run() -> void:
 		panel.call("set_caret", 2)
 		await _frames(20)
 		e2 = _save(OUT_PANEL)
-		print("clockwork_shot: %s (%d)" % [OUT_PANEL, e2])
+		print("clockwork_shot: %s (%d)" % [_path(OUT_PANEL), e2])
 		# Выбор образца: кнопка «берёт» открывает поверх окна вещи из рюкзака героя.
 		panel.call("press", "want")
 		await _frames(20)
 		e4 = _save(OUT_PICK)
-		print("clockwork_shot: %s (%d)" % [OUT_PICK, e4])
+		print("clockwork_shot: %s (%d)" % [_path(OUT_PICK), e4])
 		panel.set("picking", false)
 		if OS.get_cmdline_user_args().has("--phone"):
 			long.set("state", 3)
@@ -184,10 +202,20 @@ func _run() -> void:
 			ui.set("touch_on", true)
 			await _frames(20)
 			var tall: bool = root.size.y > root.size.x
-			print("clockwork_shot: %s (%d)" % ["стоя" if tall else "лёжа", _save(OUT_PHONE % ("tall" if tall else "wide"))])
+			var kind: String = "tall" if tall else "wide"
+			print("clockwork_shot: %s (%d)" % ["стоя" if tall else "лёжа", _save(OUT_PHONE % kind)])
+			# Ответ окна на «пуск» ленты, которую котик не понял, — самый длинный: стоя он в две строки.
+			long.call("set_tape", "повтори 2 пока если шаг конец конец конец")
+			panel.call("press", "run")
+			await _frames(20)
+			print("clockwork_shot: ответ %s (%d)" % [kind, _save(OUT_PHONE % (kind + "_note"))])
+			panel.call("press", "want")
+			await _frames(20)
+			print("clockwork_shot: выбор %s (%d)" % [kind, _save(OUT_PHONE % (kind + "_pick"))])
+			panel.set("picking", false)
 		else:
 			e7 = await _tasks_page(ui, player)
-			print("clockwork_shot: %s (%d)" % [OUT_TASKS, e7])
+			print("clockwork_shot: %s (%d)" % [_path(OUT_TASKS), e7])
 	quit(0 if e1 == OK and e2 == OK and e3 == OK and e4 == OK and e5 == OK and e6 == OK and e7 == OK else 1)
 
 
@@ -229,6 +257,8 @@ func _cards(o: Vector2i) -> int:
 	var ui: Node = root.get_node_or_null("UI")
 	if con == null or player == null or ui == null:
 		return 1
+	if _ui_scale > 0.0:
+		ui.call("set_ui_scale", _ui_scale, false)
 	var hud: Node = ui.get("hud")
 	if hud != null:
 		hud.visible = false
@@ -257,7 +287,7 @@ func _cards(o: Vector2i) -> int:
 		print("clockwork_shot: карты %s (%d)" % ["стоя" if tall else "лёжа", _save(OUT_PHONE % ("cards_tall" if tall else "cards_wide"))])
 	else:
 		err = _save(OUT_CARDS)
-		print("clockwork_shot: %s (%d)" % [OUT_CARDS, err])
+		print("clockwork_shot: %s (%d)" % [_path(OUT_CARDS), err])
 	load("res://scripts/world/clockwork_cards.gd").call("save_mine", [])
 	return 0 if err == OK else 1
 
@@ -453,12 +483,17 @@ func _pose(m, at: Vector2i, face: int, state: int, why: int, cur: int) -> void:
 	m.queue_redraw()
 
 
-## Кадр в файл; crop — вырезать эту часть окна (пустой — кадр целиком).
+## Куда ляжет кадр out: с ключом --out — в его папку под тем же именем.
+func _path(out: String) -> String:
+	return out if _out_dir == "" else _out_dir.path_join(out.get_file())
+
+
+## Кадр в файл (_path); crop — вырезать эту часть окна (пустой — кадр целиком).
 func _save(out: String, crop: Rect2i = Rect2i()) -> int:
 	var img: Image = root.get_texture().get_image()
 	if crop.size.x > 0 and crop.size.y > 0:
 		img = img.get_region(crop.intersection(Rect2i(Vector2i.ZERO, img.get_size())))
-	var path: String = ProjectSettings.globalize_path(out)
+	var path: String = ProjectSettings.globalize_path(_path(out))
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	return img.save_png(path)
 
