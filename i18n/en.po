@@ -219,6 +219,7 @@ msgid "Конвейер"
 msgstr "Conveyor"
 
 #: scripts/autoload/db.gd
+#: scripts/world/farm_board.gd
 msgid "Копилка"
 msgstr "Fish bank"
 
@@ -744,6 +745,7 @@ msgid "Яйцо"
 msgstr "Egg"
 
 #: scripts/autoload/db.gd
+#: scripts/world/farm_board.gd
 msgid "Ящик заказа"
 msgstr "Order box"
 
@@ -1908,6 +1910,7 @@ msgstr "Unknown place"
 
 #. подземный ход: «Нора 3-Б», «Лаз Дуни»
 #: scripts/autoload/lore.gd
+#: scripts/world/farm_board.gd
 msgid "Нора"
 msgstr "Burrow"
 
@@ -10059,6 +10062,7 @@ msgid "Удочке нужна вода рядом"
 msgstr "The rod needs water nearby"
 
 #: scripts/machines/work_rod.gd
+#: scripts/world/farm_board.gd
 msgid "ждёт: %s"
 msgstr "waiting: %s"
 
@@ -10119,6 +10123,7 @@ msgid "нет товара"
 msgstr "no goods"
 
 #: scripts/machines/work_seller.gd
+#: scripts/world/farm_board.gd
 msgid "прилавок"
 msgstr "stall"
 
@@ -10260,6 +10265,7 @@ msgid "за смену %d"
 msgstr "today: %d"
 
 #: scripts/machines/workplace.gd
+#: scripts/world/farm_board.gd
 msgid "заказ выполнен"
 msgstr "order done"
 
@@ -16146,8 +16152,68 @@ msgid "четвёртая"
 msgstr "fourth"
 
 #: scripts/world/farm_board.gd
+msgid " · зарплата −%d"
+msgstr " · wages −%d"
+
+#: scripts/world/farm_board.gd
+msgid " · тени −%d"
+msgstr " · shadows −%d"
+
+#: scripts/world/farm_board.gd
 msgid " — берёт из сундука"
 msgstr " — takes it from the chest"
+
+#: scripts/world/farm_board.gd
+msgid " — на смену работникам мало"
+msgstr " — not enough for the workers' day"
+
+#: scripts/world/farm_board.gd
+msgid " — положи рыбки"
+msgstr " — put fish in"
+
+#: scripts/world/farm_board.gd
+msgid " — работникам на %s"
+msgstr " — enough for the workers for %s"
+
+#: scripts/world/farm_board.gd
+msgid "%d из %d"
+msgstr "%d of %d"
+
+#: scripts/world/farm_board.gd
+msgid "%s · червь"
+msgstr "%s · worm"
+
+#: scripts/world/farm_board.gd
+msgid "%s просит: %s"
+msgstr "%s wants: %s"
+
+#: scripts/world/farm_board.gd
+msgid "%s: поставь копилку ближе или открой к ней проход"
+msgstr "%s: put a fish bank closer or open a way to it"
+
+#: scripts/world/farm_board.gd
+msgid "%s; а пока — %s"
+msgstr "%s; for now — %s"
+
+#: scripts/world/farm_board.gd
+msgid ", подкормлена: растёт вдвое быстрее"
+msgstr ", fed: growing twice as fast"
+
+#: scripts/world/farm_board.gd
+msgid ": не клюёт — дай подрасти или покорми плодом"
+msgstr ": not biting — let them grow or feed them fruit"
+
+#: scripts/world/farm_board.gd
+msgid "В копилках %s%s"
+msgstr "In the fish banks: %s%s"
+
+#: scripts/world/farm_board.gd
+msgid "Вода у удочки"
+msgstr "Water by the rod"
+
+#: scripts/world/farm_board.gd
+msgid "Выполни задание жителя Мурграда — откроется рецепт прилавка, и горожане придут за покупками."
+msgstr "Do a task for a kitty of Murgrad — the stall recipe will open, and townsfolk will come shopping."
 
 #: scripts/world/farm_board.gd
 msgid "Другому миру"
@@ -16158,12 +16224,80 @@ msgid "ЗАВОДНЫЕ КОТИКИ"
 msgstr "CLOCKWORK KITTIES"
 
 #: scripts/world/farm_board.gd
+msgid "ЗАКАЗЫ"
+msgstr "ORDERS"
+
+#: scripts/world/farm_board.gd
 msgid "Заводной котик"
 msgstr "Clockwork kitty"
 
 #: scripts/world/farm_board.gd
+msgid "Завтра спросят"
+msgstr "Tomorrow they'll want"
+
+#: scripts/world/farm_board.gd
+msgid "Заторов нет: хозяйство работает само"
+msgstr "No jams: the farm runs by itself"
+
+#: scripts/world/farm_board.gd
+msgid "КОПИЛКИ"
+msgstr "FISH BANKS"
+
+#: scripts/world/farm_board.gd
+msgid "Копилки нет"
+msgstr "No fish bank"
+
+#: scripts/world/farm_board.gd
+msgid "Нужна твоя лапа: %d"
+msgstr "Your paw is needed: %d"
+
+#: scripts/world/farm_board.gd
+msgid "ПОЧТА"
+msgstr "MAIL"
+
+#: scripts/world/farm_board.gd
+msgid "ПРИЛАВОК"
+msgstr "STALL"
+
+#: scripts/world/farm_board.gd
+msgid "Покупатели"
+msgstr "Shoppers"
+
+#: scripts/world/farm_board.gd
+msgid "Поставь корзину, тележку, удочку или верстак и расколдуй ночью котика-ниндзя — он останется работать."
+msgstr "Place a basket, cart, fishing rod or workbench and free a ninja kitty at night — he'll stay to work."
+
+#: scripts/world/farm_board.gd
+msgid "Приручи червя лакомством и поставь ему нору — он будет носить руду из-под земли в ящик запроса."
+msgstr "Tame a worm with a treat and give him a burrow — he'll bring ore from underground to the request box."
+
+#: scripts/world/farm_board.gd
+msgid "Прошлая смена: %s"
+msgstr "Yesterday: %s"
+
+#: scripts/world/farm_board.gd
+msgid "РАБОТНИКИ"
+msgstr "WORKERS"
+
+#: scripts/world/farm_board.gd
+msgid "РЫБА"
+msgstr "FISH"
+
+#: scripts/world/farm_board.gd
 msgid "Рекорд смены: +%s"
 msgstr "Best shift: +%s"
+
+#: scripts/world/farm_board.gd
+msgid "С прилавком откроется почтовая площадка: ракета возит товары другим краям и привозит рыбки."
+msgstr "With the stall, the mail pad opens: a rocket takes goods to other lands and brings back fish."
+
+#: scripts/world/farm_board.gd
+msgid "Удочка у воды ловит рыбки. Рыба в озере растёт сама, но выловишь всю — ждать придётся долго."
+msgstr "A fishing rod by the water catches fish. Fish in a lake grow by themselves, but catch them all and you'll wait a long time."
+
+#: scripts/world/farm_board.gd
+msgid "Хозяйства пока нет. Это доска управляющего: когда появятся работники, прилавок или почта, здесь будет видно, кто чем занят, где затор и сколько рыбок принесла смена."
+msgstr "No farm yet. This is the manager's board: when you have workers, a stall or mail, you'll see here who's doing what, where things are stuck and how many fish the day brought."
 
 #: scripts/world/farm_board.gd
 msgid "ЦВЕТЫ СВЕТА"
@@ -16174,6 +16308,22 @@ msgid "Цветок света"
 msgstr "Light flower"
 
 #: scripts/world/farm_board.gd
+msgid "ЧЕРВИ"
+msgstr "WORMS"
+
+#: scripts/world/farm_board.gd
+msgid "Эта смена: %s"
+msgstr "Today: %s"
+
+#: scripts/world/farm_board.gd
+msgid "в рейсе под землёй"
+msgstr "on a trip underground"
+
+#: scripts/world/farm_board.gd
+msgid "все звёзды твои"
+msgstr "all stars are yours"
+
+#: scripts/world/farm_board.gd
 msgid "встал на команде %d — %s: загляни в сундук у пульта"
 msgstr "stopped at command %d — %s: check the chest by the console"
 
@@ -16182,12 +16332,48 @@ msgid "встал на команде %d — %s: поправь ленту"
 msgstr "stopped at command %d — %s: fix the tape"
 
 #: scripts/world/farm_board.gd
+msgid "голоден и спит: положи лакомство в кормушку"
+msgstr "hungry and asleep: put a treat in the feeder"
+
+#: scripts/world/farm_board.gd
+msgid "дома, доволен"
+msgstr "at home, happy"
+
+#: scripts/world/farm_board.gd
+msgid "ещё %d %s"
+msgstr "%d more %s"
+
+#: scripts/world/farm_board.gd
+msgid "ждут тебя у прилавка: %s"
+msgstr "waiting for you at the stall: %s"
+
+#: scripts/world/farm_board.gd
+msgid "ждут тебя у прилавка: их товара в сундуках нет"
+msgstr "waiting for you at the stall: their goods aren't in the chests"
+
+#: scripts/world/farm_board.gd
 msgid "ждёт груз: %s"
 msgstr "waiting for cargo: %s"
 
 #: scripts/world/farm_board.gd
+msgid "ждёт котика-ниндзя"
+msgstr "waiting for a ninja kitty"
+
+#: scripts/world/farm_board.gd
 msgid "ждёт пуска: %s"
 msgstr "waiting for start: %s"
+
+#: scripts/world/farm_board.gd
+msgid "заказ набран"
+msgstr "order complete"
+
+#: scripts/world/farm_board.gd
+msgid "заказов нет: открой ящик и выбери, что держать"
+msgstr "no orders: open the box and choose what to keep"
+
+#: scripts/world/farm_board.gd
+msgid "закрыт: работает только первый твой прилавок"
+msgstr "closed: only your first stall works"
 
 #: scripts/world/farm_board.gd
 msgid "идут: %d"
@@ -16198,12 +16384,112 @@ msgid "лента пройдена: ждёт пуска"
 msgstr "tape finished: waiting for start"
 
 #: scripts/world/farm_board.gd
+msgid "мелко, рыбе негде жить: нужен водоём побольше"
+msgstr "too shallow, fish have nowhere to live: a bigger pond is needed"
+
+#: scripts/world/farm_board.gd
+msgid "место свободно: %s"
+msgstr "free spot: %s"
+
+#: scripts/world/farm_board.gd
+msgid "на сегодня все пришли"
+msgstr "everyone came today"
+
+#: scripts/world/farm_board.gd
+msgid "набрано %d из %d"
+msgstr "complete: %d of %d"
+
+#: scripts/world/farm_board.gd
+msgid "не хватает %d: несут и делают работники рядом"
+msgstr "%d missing: workers nearby bring and make it"
+
+#: scripts/world/farm_board.gd
+msgid "образец — %s: не хватает — %s"
+msgstr "sample — %s: missing — %s"
+
+#: scripts/world/farm_board.gd
+msgid "образец — %s; %s"
+msgstr "sample — %s; %s"
+
+#: scripts/world/farm_board.gd
+msgid "общая казна: %s"
+msgstr "shared bank: %s"
+
+#: scripts/world/farm_board.gd
+msgid "поставь рядом сундук с товаром — будут брать сами"
+msgstr "put a chest with goods nearby — they'll take from it themselves"
+
+#: scripts/world/farm_board.gd
+msgid "почта"
+msgstr "mail"
+
+#: scripts/world/farm_board.gd
+msgid "прилавок закрыт: ты далеко, покупатели подождут"
+msgstr "the stall is closed: you're far away, shoppers will wait"
+
+#: scripts/world/farm_board.gd
+msgid "прилавок открыт: покупатель скоро придёт"
+msgstr "the stall is open: a shopper will come soon"
+
+#: scripts/world/farm_board.gd
+msgid "прилавок спит до утра"
+msgstr "the stall sleeps till morning"
+
+#: scripts/world/farm_board.gd
+msgid "пуста: приручи червя лакомством или позови своего"
+msgstr "empty: tame a worm with a treat or call your own"
+
+#: scripts/world/farm_board.gd
+msgid "работник придёт сам"
+msgstr "a worker will come by himself"
+
+#: scripts/world/farm_board.gd
+msgid "работникам нечем платить: поставь копилку и положи рыбки"
+msgstr "nothing to pay the workers: place a fish bank and put fish in"
+
+#: scripts/world/farm_board.gd
+msgid "расколдуй котика-ниндзя"
+msgstr "free a ninja kitty"
+
+#: scripts/world/farm_board.gd
 msgid "раскрылось: %d"
 msgstr "in bloom: %d"
 
 #: scripts/world/farm_board.gd
+msgid "рейсов %d"
+msgstr "trips: %d"
+
+#: scripts/world/farm_board.gd
+msgid "рыбалка"
+msgstr "fishing"
+
+#: scripts/world/farm_board.gd
+msgid "рыбачь сам; чтобы рыбачил работник — %s"
+msgstr "fish yourself; for a worker to fish — %s"
+
+#: scripts/world/farm_board.gd
+msgid "рыбок не пришло"
+msgstr "no fish came in"
+
+#: scripts/world/farm_board.gd
 msgid "рядом"
 msgstr "nearby"
+
+#: scripts/world/farm_board.gd
+msgid "рядом нет воды: переставь удочку к берегу"
+msgstr "no water nearby: move the rod to the shore"
+
+#: scripts/world/farm_board.gd
+msgid "свободна: рыбачь сам — или %s"
+msgstr "free: fish yourself — or %s"
+
+#: scripts/world/farm_board.gd
+msgid "свободно"
+msgstr "free"
+
+#: scripts/world/farm_board.gd
+msgid "серия %d, рыбок %s"
+msgstr "streak %d, fish %s"
 
 #: scripts/world/fishery.gd
 msgid "В озере осталось: %s."
