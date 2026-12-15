@@ -8,7 +8,7 @@ extends RefCounted
 ##   {"a": первая смена, "b": последняя, "who": [ники], "n": {счёт соседа}, "ev": [события]}
 ##   n   — что сделал сосед (KeeperPost) за эти смены: fix — поставил блоков (починка и свои
 ##         постройки), tidy — убрал лишних, dig — выкопал в шахте, chop — срубил деревьев,
-##         fuel — подкинул угля в огоньки;
+##         fuel — подкинул угля в огоньки, sow — посеял геля в пустотах своих шахт;
 ##   ev  — [вид, строка, строка, число] по порядку появления, виды — KINDS.
 ## Смена кончилась — её запись сливается с предыдущей, если играли те же и смены идут подряд
 ## (не длиннее SPAN_MAX смен): день в игре — четыре минуты, строка на каждую была бы шумом.
@@ -57,8 +57,9 @@ const KINDS: Array[String] = ["in", "lib", "own", "mine", "gift", "jump", "speed
 ## Счёт соседа: ключ → как он назван в записи. «Поставлено» и «убрано лишних», а не «починено»
 ## и «убрано чужих»: в тот же счёт идут блоки его собственных построек и старая постройка,
 ## которую он разобрал, чтобы на её месте собрать новую.
+# i18n: таблица
 const WORK: Array = [["fix", "поставлено блоков"], ["tidy", "убрано лишних"], ["dig", "выкопано в шахте"],
-		["chop", "срублено деревьев"], ["fuel", "подкинуто угля"]]
+		["chop", "срублено деревьев"], ["fuel", "подкинуто угля"], ["sow", "посеяно геля"]]
 ## Файл хроники у выделенного сервера больше этого уходит в «.old» и начинается заново.
 const FILE_MAX: int = 512 * 1024
 
@@ -312,7 +313,8 @@ static func _counts_now() -> Dictionary:
 	var post: KeeperPost = World.keeper_post()
 	if post == null or not is_instance_valid(post):
 		return {}
-	return {"fix": post.fixed, "tidy": post.tidied, "dig": post.dug, "chop": post.chopped, "fuel": post.fed}
+	return {"fix": post.fixed, "tidy": post.tidied, "dig": post.dug, "chop": post.chopped, "fuel": post.fed,
+			"sow": post.sown}
 
 
 ## Что сосед сделал с прошлого рассвета — в запись смены day.
@@ -431,7 +433,7 @@ static func sentences(rec: Dictionary, keeper_name: String = "", own_names: bool
 	var counts: Dictionary = rec.get("n", {})
 	for pair in WORK:
 		if int(counts.get(pair[0], 0)) > 0:
-			work.append("%s: %d" % [String(pair[1]), int(counts[pair[0]])])
+			work.append("%s: %d" % [Tr.s(String(pair[1])), int(counts[pair[0]])])
 	if not work.is_empty():
 		parts.append("%s — %s" % [keeper_name if keeper_name != "" else "Сосед", ", ".join(work)])
 	var built: PackedStringArray = PackedStringArray()
