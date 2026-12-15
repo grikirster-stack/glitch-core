@@ -410,6 +410,10 @@ PR со строкой перевода не ждёт: в английской �
   — «My blueprint 3», «Схема друга» — «Friend's blueprint», «Схема на 7 блоков» — «Blueprint with
   7 blocks»; построенная схема в мире — circuit («Build a circuit and stand next to it»).
 
+![Тетрадь схем по-английски на ПК: страница «Auto door», шаги, «Needs:», кнопки](../img/shots/schemes_en.png)
+
+![То же на телефоне лёжа: «(tap in “build” mode turns it)» вместо слов мыши](../img/shots/schemes_en_phone.png)
+
 Чего на Л2г нет: причина «Схема не вставилась: …» (`SchemeCode`), редактор карты
 (`map_editor.gd`) с его строкой о схеме у курсора, ник по умолчанию «котик».
 
