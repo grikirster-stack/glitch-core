@@ -5881,6 +5881,10 @@ msgid "сентября"
 msgstr "September"
 
 #: scripts/core/daily_world.gd
+msgid "сними котёнка с крыши и отнеси домой"
+msgstr "rescue a kitten from a roof and carry it home"
+
+#: scripts/core/daily_world.gd
 msgid "спустись на пятьдесят клеток под землю"
 msgstr "go fifty blocks underground"
 
