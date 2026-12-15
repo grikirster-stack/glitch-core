@@ -738,9 +738,9 @@ func status_line() -> String:
 		var m = World.machines.get(c)
 		if m != null and is_instance_valid(m):
 			var item: int = MachineBase.machine_item_id(String(m.kind))
-			what = DB.item_name(item) if item != IDs.I.NONE else String(m.kind)
+			what = tr(DB.item_name(item)) if item != IDs.I.NONE else String(m.kind)
 		elif World.get_tile_v(c) != IDs.T.AIR:
-			what = DB.tile_name(World.get_tile_v(c))
+			what = tr(DB.tile_name(World.get_tile_v(c)))
 		parts.append(tr("клетка %d, %d%s") % [c.x, c.y, (": " + what) if what != "" else ""])
 	return " · ".join(parts)
 

@@ -5415,7 +5415,7 @@ msgstr "Workshop %d"
 
 #: scripts/core/creative.gd
 msgid "Мастерская: всё есть и ничего не грозит."
-msgstr "Workshop: everything is here, and nothing can hurt you."
+msgstr "Workshop: it's all here, and it's safe."
 
 #: scripts/core/creative.gd
 msgid "Моя карта"
@@ -5431,7 +5431,7 @@ msgstr "A normal game on your map: starting backpack."
 
 #: scripts/core/creative.gd
 msgid "Открой рюкзак: там все вещи игры, бери даром."
-msgstr "Open the backpack: every item is there, take them free."
+msgstr "Open the backpack: take any item, free."
 
 #: scripts/core/creative.gd
 msgid "Прыжок дважды — полёт: W и S — вверх и вниз."
@@ -14828,11 +14828,11 @@ msgstr "Your kitty is on the map: test it with your paws. Back to the editor —
 
 #: scripts/world/map_editor.gd
 msgid "Ластик: веди пальцем — стирает по слою за мазок."
-msgstr "Eraser: drag your finger — erases one layer per stroke."
+msgstr "Eraser: drag your finger — erases a layer per stroke."
 
 #: scripts/world/map_editor.gd
 msgid "Ластик: стирает постройку, блок, обшивку — по слою за мазок."
-msgstr "Eraser: erases a building, block or back wall — one layer per stroke."
+msgstr "Eraser: erases buildings, blocks, walls — a layer a stroke."
 
 #: scripts/world/map_editor.gd
 msgid "Область"
@@ -14844,11 +14844,11 @@ msgstr "Areas are filled with a block or back wall: buildings go in with the bru
 
 #: scripts/world/map_editor.gd
 msgid "Область: протяни рамку и убери палец — зальётся выбранным блоком."
-msgstr "Area: drag a frame and lift your finger — it fills with the chosen block."
+msgstr "Area: drag a frame, lift your finger — it fills with the block."
 
 #: scripts/world/map_editor.gd
 msgid "Область: протяни рамку — зальётся блоком. Правой кнопкой — очистится."
-msgstr "Area: drag a frame — it fills with a block. With the right button — it clears."
+msgstr "Area: drag a frame to fill it with a block. Right button clears."
 
 #: scripts/world/map_editor.gd
 msgid "Отменять нечего."
@@ -14868,7 +14868,7 @@ msgstr "Hand: click a building to set it up, right button to turn it. Drag to mo
 
 #: scripts/world/map_editor.gd
 msgid "Рука: тап по постройке — настроить. Веди пальцем — двигать карту."
-msgstr "Hand: tap a building to set it up. Drag your finger to move the map."
+msgstr "Hand: tap a building to set it up. Drag to move the map."
 
 #: scripts/world/map_editor.gd
 msgid "СТАРТ"
@@ -14892,11 +14892,11 @@ msgstr "The seeder sows %s."
 
 #: scripts/world/map_editor.gd
 msgid "Сеятель: веди пальцем — сеет выбранный блок в породу."
-msgstr "Seeder: drag your finger — sows the chosen block into the rock."
+msgstr "Seeder: drag your finger to sow the block into rock."
 
 #: scripts/world/map_editor.gd
 msgid "Сеятель: сеет выбранный блок в породу. Правая кнопка убирает его."
-msgstr "Seeder: sows the chosen block into the rock. The right button removes it."
+msgstr "Seeder: sows the chosen block into rock. Right button removes it."
 
 #: scripts/world/map_editor.gd
 msgid "Старт здесь: на этой карте котик начнёт игру отсюда."

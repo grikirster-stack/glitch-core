@@ -71,7 +71,7 @@ func _tables() -> void:
 				_bad.append("длинно: «%s»" % tr(String(line)))
 			count += 1
 	ok("инструменты редактора, их подсказки на ПК и телефоне, густота (%d) — по-английски" % count,
-			_bad.is_empty() and count == 17, " | ".join(_bad.slice(0, 4)))
+			_bad.is_empty() and count == 18, " | ".join(_bad.slice(0, 4)))
 	_bad = PackedStringArray()
 	count = 0
 	for touch in [false, true]:
