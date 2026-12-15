@@ -18151,6 +18151,26 @@ msgstr[0] "square"
 msgstr[1] "squares"
 
 #: scripts/world/keeper_rules.gd
+msgid "{nick}, смотри — строю «{thing}»."
+msgstr "{nick}, look — I'm building «{thing}»."
+
+#: scripts/world/keeper_rules.gd
+msgid "{nick}, смотри, что я придумал! Строю."
+msgstr "{nick}, look what I've thought up! Building it."
+
+#: scripts/world/keeper_rules.gd
+msgid "А это тут откуда? Уберу в сундук."
+msgstr "Where did this come from? I'll put it in the chest."
+
+#: scripts/world/keeper_rules.gd
+msgid "Блоки кончились. Схожу добуду сам."
+msgstr "Out of blocks. I'll go get some myself."
+
+#: scripts/world/keeper_rules.gd
+msgid "Блоков не хватает, а таких мне самому не добыть."
+msgstr "Not enough blocks, and I can't get these myself."
+
+#: scripts/world/keeper_rules.gd
 msgid "В старой шахте такой породы больше нет. Копаю новую рядом."
 msgstr "No more of that rock in the old mine. Digging a new one next to it."
 
@@ -18159,12 +18179,76 @@ msgid "В шахте пусто — открываю соседнюю."
 msgstr "The mine is empty — opening the next one."
 
 #: scripts/world/keeper_rules.gd
+msgid "Вот, как новое."
+msgstr "There, good as new."
+
+#: scripts/world/keeper_rules.gd
+msgid "Заходи. Сломаешь что-нибудь — не беда, починю."
+msgstr "Come on in. If you break something — no problem, I'll fix it."
+
+#: scripts/world/keeper_rules.gd
+msgid "Лишнее сложу в свой сундук — заберёшь, если твоё."
+msgstr "I'll put the extra things in my chest — take them if they're yours."
+
+#: scripts/world/keeper_rules.gd
+msgid "Нашивка готова! Свою можно вышить в ателье — оно в главном меню."
+msgstr "The patch is ready! You can sew your own in the atelier — it's in the main menu."
+
+#: scripts/world/keeper_rules.gd
+msgid "Нужны блоки — пойду копать."
+msgstr "I need blocks — off to dig."
+
+#: scripts/world/keeper_rules.gd
+msgid "Огоньку нужен уголь — несу."
+msgstr "The fire light needs coal — bringing some."
+
+#: scripts/world/keeper_rules.gd
+msgid "Опять разобрали. Чиню."
+msgstr "Taken apart again. Fixing it."
+
+#: scripts/world/keeper_rules.gd
+msgid "Подкину уголька в огоньки: ночью без угля они гаснут."
+msgstr "I'll add some coal to the fire lights: at night they go out without it."
+
+#: scripts/world/keeper_rules.gd
+msgid "Положишь блоков в мой сундук — починю."
+msgstr "Put some blocks in my chest and I'll fix it."
+
+#: scripts/world/keeper_rules.gd
+msgid "Порядок."
+msgstr "All tidy."
+
+#: scripts/world/keeper_rules.gd
 msgid "Посею гель там, где копал: в нём снова прорастёт порода."
 msgstr "I'll sow gel where I dug: rock will grow back in it."
 
 #: scripts/world/keeper_rules.gd
+msgid "Привет, {nick}! Я тут живу."
+msgstr "Hi, {nick}! I live here."
+
+#: scripts/world/keeper_rules.gd
+msgid "Придумал кое-что новое. Сейчас соберу!"
+msgstr "I've thought up something new. Building it now!"
+
+#: scripts/world/keeper_rules.gd
+msgid "Придумал новую штуку: «{thing}». Сейчас соберу!"
+msgstr "I've thought up a new thing: «{thing}». Building it now!"
+
+#: scripts/world/keeper_rules.gd
 msgid "Пустая шахта зарастает гелем — будет камень на потом."
 msgstr "The empty mine is filling up with gel — stone for later."
+
+#: scripts/world/keeper_rules.gd
+msgid "Сейчас верну, как было."
+msgstr "I'll put it back the way it was."
+
+#: scripts/world/keeper_rules.gd
+msgid "Смотри, {nick}, какую нашивку я вышил!"
+msgstr "Look, {nick}, what a patch I've sewn!"
+
+#: scripts/world/keeper_rules.gd
+msgid "новую штуку"
+msgstr "a new thing"
 
 #: scripts/world/mail.gd
 msgid "{keeper} говорит «Мяу!» — это значит «спасибо»."

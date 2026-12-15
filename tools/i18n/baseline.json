@@ -12,7 +12,6 @@
  "scripts/ui/journal_panel.gd": 57,
  "scripts/ui/storage_panel.gd": 27,
  "scripts/world/farm_board.gd": 14,
- "scripts/world/keeper_rules.gd": 22,
  "scripts/world/mail.gd": 36,
  "scripts/world/village.gd": 25,
  "scripts/world/voyage.gd": 128

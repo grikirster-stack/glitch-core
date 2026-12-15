@@ -5,6 +5,7 @@ extends ScenarioBase
 ##    сигнал — по-английски, без кириллицы (имена и миры в записи — латиницей);
 ##  * канатка: причины, почему канат не натянуть и гондолу не повесить, — ключи, их переводит
 ##    сток героя; рекорд курорта приходит герою строкой для получателя (Tr.pack);
+##  * фразы соседа по умолчанию (KeeperRules.fill) — на языке игрока, с ником или без;
 ##  * снова по-русски — те же строки, что в начале.
 
 const EN: String = "en"
@@ -20,7 +21,8 @@ func run() -> void:
 	ok("по-русски — прежние строки: «%s»" % ru.get("хроника/заголовок"),
 			String(ru.get("хроника/заголовок", "")) == "Смены 5–7 · в гостях: Kira, Tim"
 			and String(ru.get("хроника/одна смена", "")) == "Смена 4 · играли: Kira"
-			and String(ru.get("канатка/рекорд", "")) == "Рекорд курорта: прыжок 9 м!", str(ru))
+			and String(ru.get("канатка/рекорд", "")) == "Рекорд курорта: прыжок 9 м!"
+			and String(ru.get("сосед/привет", "")) == "Привет, Kira! Я тут живу.", str(ru))
 	Tr.set_language(EN, false)
 	var en: Dictionary = _lines()
 	var bad: PackedStringArray = PackedStringArray()
@@ -28,7 +30,7 @@ func run() -> void:
 		var line: String = String(en[key])
 		if line == "" or has_cyrillic(line) or line == String(ru.get(key, "")):
 			bad.append("%s: «%s»" % [key, line])
-	ok("по-английски все %d строк — без кириллицы и не русские" % en.size(), bad.is_empty() and en.size() >= 7,
+	ok("по-английски все %d строк — без кириллицы и не русские" % en.size(), bad.is_empty() and en.size() >= 9,
 			" | ".join(bad.slice(0, 6)))
 	ok("хроника по-английски: «%s»" % en.get("хроника/заголовок"),
 			String(en.get("хроника/заголовок", "")) == "Days 5–7 · visiting: Kira, Tim"
@@ -38,6 +40,9 @@ func run() -> void:
 	ok("канатка по-английски: «%s», «%s»" % [en.get("канатка/две опоры"), en.get("канатка/рекорд")],
 			String(en.get("канатка/две опоры", "")) == "A cable is stretched between two pylons"
 			and String(en.get("канатка/рекорд", "")) == "Resort record: a 9 m jump!")
+	ok("сосед по-английски: «%s», «%s»" % [en.get("сосед/привет"), en.get("сосед/без ника")],
+			String(en.get("сосед/привет", "")) == "Hi, Kira! I live here."
+			and String(en.get("сосед/без ника", "")) == "Look, what a patch I've sewn!")
 	Tr.set_language(Tr.SOURCE, false)
 	var back: Dictionary = _lines()
 	ok("снова по-русски — строки те же", back == ru, str(back))
@@ -69,6 +74,9 @@ func _lines() -> Dictionary:
 	cw.rec_last = was_last
 	Chronicle.list = was_log
 	out["хроника/дела соседа"] = String(Chronicle.sentences(rec, "")[1])
+	# Фразы соседа по умолчанию (KeeperRules.fill): на языке игрока, с ником на месте «{nick}».
+	out["сосед/привет"] = KeeperRules.fill(String(KeeperRules.DEFAULT_PHRASES["hello"][0]), "Kira")
+	out["сосед/без ника"] = KeeperRules.fill(String(KeeperRules.DEFAULT_PHRASES["patch"][0]), "")
 	return out
 
 
