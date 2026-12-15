@@ -2297,6 +2297,10 @@ msgstr "A ninja star made the shadow vanish!"
 msgid "Тень рассеяна! Хорошая работа."
 msgstr "The shadow is gone! Good job."
 
+#: scripts/entities/plant.gd
+msgid "посадил котик %s"
+msgstr "planted by %s"
+
 #: scripts/entities/player.gd
 msgid "Воротам нужно место: клетка и ещё две над ней — пустые"
 msgstr "The goal needs room: its cell and two empty cells above"
@@ -2965,12 +2969,20 @@ msgid "Рюкзак полон: твоё подождёт в сундуке со
 msgstr "Your backpack is full: your things will wait in the neighbor's chest."
 
 #: scripts/machines/keeper_post.gd
+msgid "Соседу это не пригодится — лежит у его таблички: %s."
+msgstr "The neighbor has no use for this — it is by the neighbor's sign: %s."
+
+#: scripts/machines/keeper_post.gd
 msgid "Сундук соседа: положить можно, взять — только своё."
 msgstr "Neighbor's chest: you can put things in, and take only what is yours."
 
 #: scripts/machines/keeper_post.gd
 msgid "Твоего тут нет: это запас соседа. Положить можно, взять — только своё."
 msgstr "Nothing here is yours: this is the neighbor's stock. You can put things in, and take only what is yours."
+
+#: scripts/machines/keeper_post.gd
+msgid "Твои блоки с постройки соседа лежат у его таблички: %s."
+msgstr "Your blocks from the neighbor's building are by the neighbor's sign: %s."
 
 #: scripts/machines/keeper_post.gd
 msgid "Твои блоки с постройки соседа — в его сундуке: %s. Вернёт кнопка «Забрать своё»."
@@ -5775,6 +5787,10 @@ msgid "Найден секретный рецепт края — %s"
 msgstr "The land's secret recipe was found — %s"
 
 #: scripts/world/chronicle.gd
+msgid "Порода в шахте соседа кончилась — открыта новая рядом, уже %d-я"
+msgstr "The neighbour's mine ran out of rock — a new one was opened nearby, mine no. %d"
+
+#: scripts/world/chronicle.gd
 msgid "Хозяйство котика %s стало общим — построек: %d"
 msgstr "%s's farm became shared — buildings: %d"
 
@@ -5973,6 +5989,14 @@ msgid "блок"
 msgid_plural "блоков"
 msgstr[0] "block"
 msgstr[1] "blocks"
+
+#: scripts/world/keeper_rules.gd
+msgid "В старой шахте такой породы больше нет. Копаю новую рядом."
+msgstr "No more of that rock in the old mine. Digging a new one next to it."
+
+#: scripts/world/keeper_rules.gd
+msgid "В шахте пусто — открываю соседнюю."
+msgstr "The mine is empty — opening the next one."
 
 #: scripts/world/map_editor.gd
 msgid "Отменять нечего."
