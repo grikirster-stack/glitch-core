@@ -2756,6 +2756,82 @@ msgstr "quiet"
 msgid "Журнал: глава «{title}» (J)"
 msgstr "Journal: chapter “{title}” (J)"
 
+#: scripts/autoload/threat.gd
+msgid "Налёт с %s не дошёл"
+msgstr "The raid from the %s didn't get through"
+
+#: scripts/autoload/threat.gd
+msgid "Налёт с %s отбит"
+msgstr "The raid from the %s is beaten off"
+
+#: scripts/autoload/threat.gd
+msgid "Налёт с %s, цель — %s"
+msgstr "Raid from the %s, target — %s"
+
+#: scripts/autoload/threat.gd
+msgid "Налёт с %s: участок встанет за сутки"
+msgstr "Raid from the %s: the section will be back up in a day"
+
+#: scripts/autoload/threat.gd
+msgid "Налёт с %s: чини камнем или хламом"
+msgstr "Raid from the %s: repair with stone or scrap"
+
+#: scripts/autoload/threat.gd
+msgid "Шкатулка: +%d кристалла (%s). Записка: «%s»"
+msgstr "Little box: +%d crystals (%s). Note: “%s”"
+
+#: scripts/autoload/threat.gd
+msgid "Шкатулка: +%d кристалла. Записка: «%s»"
+msgstr "Little box: +%d crystals. Note: “%s”"
+
+#: scripts/autoload/threat.gd
+msgid "база"
+msgstr "the base"
+
+#: scripts/autoload/threat.gd
+msgid "в инвентарь"
+msgstr "into the backpack"
+
+#. откуда налёт теней — после «Налёт с …»: «Налёт с востока» — «Raid from the east»
+#: scripts/autoload/threat.gd
+msgid "востока"
+msgstr "east"
+
+#: scripts/autoload/threat.gd
+msgid "грядка"
+msgstr "the garden bed"
+
+#. откуда налёт теней — после «Налёт с …»: «Налёт с востока» — «Raid from the east»
+#: scripts/autoload/threat.gd
+msgid "запада"
+msgstr "west"
+
+#: scripts/autoload/threat.gd
+msgid "на пол"
+msgstr "on the floor"
+
+#: scripts/autoload/threat.gd
+msgid "неясной стороны"
+msgstr "unknown side"
+
+#. откуда налёт теней — после «Налёт с …»: «Налёт с юга» — «Raid from the south»
+#: scripts/autoload/threat.gd
+msgid "севера"
+msgstr "north"
+
+#: scripts/autoload/threat.gd
+msgid "сторона не ясна"
+msgstr "unknown side"
+
+#: scripts/autoload/threat.gd
+msgid "часть на пол"
+msgstr "some on the floor"
+
+#. откуда налёт теней — после «Налёт с …»: «Налёт с юга» — «Raid from the south»
+#: scripts/autoload/threat.gd
+msgid "юга"
+msgstr "south"
+
 #: scripts/autoload/ui.gd
 msgid "Подарок рассвета ждёт! Кнопка «меню», потом «Подарок рассвета»."
 msgstr "A dawn gift is waiting! Tap “menu”, then “Dawn gift!”."
@@ -4633,6 +4709,7 @@ msgstr "brown"
 #: scripts/core/atelier.gd
 #: scripts/ui/clockwork_panel.gd
 #: scripts/ui/scheme_book.gd
+#: scripts/world/graves.gd
 msgid "котик"
 msgstr "kitty"
 
@@ -10940,23 +11017,33 @@ msgstr "online · nobody here yet"
 msgid "в сети, но "
 msgstr "online, but "
 
+#. что есть в краю — после «Там …» и «Мы здесь — …»: «луга, сакуры и Мурград»
 #: scripts/net/world_list.gd
+#: scripts/world/biomes.gd
 msgid "высокие горы и пещеры с рудой"
 msgstr "tall mountains and caves with ore"
 
+#. что есть в краю — после «Там …» и «Мы здесь — …»: «луга, сакуры и Мурград»
 #: scripts/net/world_list.gd
+#: scripts/world/biomes.gd
 msgid "грибы выше домиков и светлячки"
 msgstr "mushrooms taller than houses, and fireflies"
 
+#. что есть в краю — после «Там …» и «Мы здесь — …»: «луга, сакуры и Мурград»
 #: scripts/net/world_list.gd
+#: scripts/world/biomes.gd
 msgid "кварталы в четыре этажа, ратуша с часами и пекарня"
 msgstr "four-storey blocks, a town hall with a clock, and a bakery"
 
+#. что есть в краю — после «Там …» и «Мы здесь — …»: «луга, сакуры и Мурград»
 #: scripts/net/world_list.gd
+#: scripts/world/biomes.gd
 msgid "лава, жар и огненные котики"
 msgstr "lava, heat and fire kitties"
 
+#. что есть в краю — после «Там …» и «Мы здесь — …»: «луга, сакуры и Мурград»
 #: scripts/net/world_list.gd
+#: scripts/world/biomes.gd
 msgid "луга, сакуры и Мурград"
 msgstr "meadows, cherry blossoms and Murgrad"
 
@@ -15746,6 +15833,130 @@ msgstr "day %d"
 msgid "Летим в соседний мир. Там ждут: %s — это отправляют почтовой ракетой. Летят те, кто в кабине; рюкзак там свой."
 msgstr "Flying to a neighbouring world. They are waiting for: %s — send it with the mail rocket. Whoever is in the cabin flies; the backpack there is your own."
 
+#: scripts/ui/telescope_view.gd
+msgid "A/D или ◀ ▶ — смотреть миры   Пробел — летим туда   E — закрыть"
+msgstr "A/D or ◀ ▶ — look at worlds   Space — fly there   E — close"
+
+#: scripts/ui/telescope_view.gd
+msgid "Бип! Выбери мир."
+msgstr "Beep! Choose a world."
+
+#: scripts/ui/telescope_view.gd
+msgid "Бип! Лететь пока некуда: %s"
+msgstr "Beep! Nowhere to fly yet: %s"
+
+#: scripts/ui/telescope_view.gd
+msgid "Бортовой компьютер:"
+msgstr "Onboard computer:"
+
+#: scripts/ui/telescope_view.gd
+msgid "Груз в трюме! Заправь котолёт у Радужного ядра — и все на борт."
+msgstr "The cargo is in the hold! Fuel the catcopter at the Rainbow Core — and all aboard."
+
+#: scripts/ui/telescope_view.gd
+msgid "Груз для котолёта: "
+msgstr "Cargo for the catcopter: "
+
+#: scripts/ui/telescope_view.gd
+msgid "Груз на складе: "
+msgstr "Cargo in storage: "
+
+#: scripts/ui/telescope_view.gd
+msgid "Груз собран! Беги к доске склада — строй котолёт!"
+msgstr "Cargo gathered! Run to the storage board — build the catcopter!"
+
+#: scripts/ui/telescope_view.gd
+msgid "Далёкий мир"
+msgstr "Distant world"
+
+#: scripts/ui/telescope_view.gd
+msgid "Днём видно только миры. Приходи ночью — может, упадёт звезда и сбудется желание!"
+msgstr "In the daytime you can only see worlds. Come at night — maybe a star will fall and your wish will come true!"
+
+#: scripts/ui/telescope_view.gd
+msgid "Его ещё не разглядеть — сначала открой ближние миры"
+msgstr "Too far to see yet — open the nearer worlds first"
+
+#: scripts/ui/telescope_view.gd
+msgid "Звёздочка:"
+msgstr "Starry:"
+
+#: scripts/ui/telescope_view.gd
+msgid "Котолёт долетит до «%s», если собрать груз. Поставь доску склада и сундуки рядом!"
+msgstr "The catcopter will reach “%s” if you gather cargo. Place a storage board and chests nearby!"
+
+#: scripts/ui/telescope_view.gd
+msgid "Кто на борту — летит. Красная кнопка!"
+msgstr "Whoever's aboard flies. Red button!"
+
+#: scripts/ui/telescope_view.gd
+msgid "Курс на «%s»! Все на борт — и красная кнопка."
+msgstr "Course for “%s”! All aboard — and the red button."
+
+#: scripts/ui/telescope_view.gd
+msgid "Курс на «%s». %s"
+msgstr "Course for “%s”. %s"
+
+#: scripts/ui/telescope_view.gd
+msgid "Курс — вокруг «%s»! %s"
+msgstr "Course — around “%s”! %s"
+
+#: scripts/ui/telescope_view.gd
+msgid "ЛЕТИМ ТУДА!"
+msgstr "FLY THERE!"
+
+#: scripts/ui/telescope_view.gd
+msgid "Летим в «%s»!"
+msgstr "Flying to “%s”!"
+
+#: scripts/ui/telescope_view.gd
+msgid "Мы здесь — %s"
+msgstr "We're here — %s"
+
+#: scripts/ui/telescope_view.gd
+msgid "Новый мир откроется, когда поможешь котикам: заданий %d из %d."
+msgstr "A new world will open when you help the kitties: tasks %d of %d."
+
+#: scripts/ui/telescope_view.gd
+msgid "Носи груз на склад. Собранное видно на доске склада — и здесь, в телескопе!"
+msgstr "Carry cargo to the storage. What's gathered shows on the storage board — and here, in the telescope!"
+
+#: scripts/ui/telescope_view.gd
+msgid "Открыт! Там %s"
+msgstr "Open! There you'll find %s"
+
+#: scripts/ui/telescope_view.gd
+msgid "Отсюда котолёт летает в соседние миры: %s. Куда — выбирают стрелками на доске склада у котолёта."
+msgstr "From here the catcopter flies to neighbor worlds: %s. Choose where with the arrows on the storage board by the catcopter."
+
+#: scripts/ui/telescope_view.gd
+msgid "Падающая звезда! Загадай желание… +1 рыбка"
+msgstr "A shooting star! Make a wish… +1 fish"
+
+#: scripts/ui/telescope_view.gd
+msgid "Смотри, какие звёзды!"
+msgstr "Look at the stars!"
+
+#: scripts/ui/telescope_view.gd
+msgid "Там %s. Закрыт: %s"
+msgstr "There you'll find %s. Closed: %s"
+
+#: scripts/ui/telescope_view.gd
+msgid "Тап по планете или ◀ ▶ — смотреть миры   × — закрыть"
+msgstr "Tap a planet or ◀ ▶ — look at worlds   × — close"
+
+#: scripts/ui/telescope_view.gd
+msgid "Туда пока нельзя: %s."
+msgstr "Can't go there yet: %s."
+
+#: scripts/ui/telescope_view.gd
+msgid "Уже были: %s. Обратно — за четверть груза"
+msgstr "Been there: %s. Going back costs a quarter of the cargo"
+
+#: scripts/ui/telescope_view.gd
+msgid "Этот сервер живёт в одном краю. Котолёт облетит планету, если собрать груз: поставь доску склада и сундуки рядом!"
+msgstr "This server lives in one land. The catcopter will fly around the planet if you gather cargo: place a storage board and chests nearby!"
+
 #: scripts/ui/touch_controls.gd
 msgid "бег"
 msgstr "run"
@@ -15890,6 +16101,11 @@ msgstr "Cat City"
 #: scripts/world/biomes.gd
 msgid "Горы"
 msgstr "Mountains"
+
+#. что есть в краю — после «Там …» и «Мы здесь — …»: «луга, сакуры и Мурград»
+#: scripts/world/biomes.gd
+msgid "снег, лёд и ёлочки, котики в ушанках и варежках"
+msgstr "snow, ice and fir trees, kitties in fur hats and mittens"
 
 #: scripts/world/chronicle.gd
 msgid "Давно оставленное хозяйство стало общим — построек: %d"
@@ -16587,6 +16803,175 @@ msgstr "base %d"
 msgctxt "секунды"
 msgid "с"
 msgstr "s"
+
+#. заголовок надписи на могилке котика, %s — ник: «Здесь прилёг котик Мурзик»
+#: scripts/world/graves.gd
+msgid "%s был здесь"
+msgstr "%s was here"
+
+#: scripts/world/graves.gd
+msgid "%s. Смена %d."
+msgstr "%s. Day %d."
+
+#: scripts/world/graves.gd
+msgid "В Адском краю"
+msgstr "In Lava Land"
+
+#: scripts/world/graves.gd
+msgid "В Городе котиков"
+msgstr "In Cat City"
+
+#: scripts/world/graves.gd
+msgid "В Мурграде"
+msgstr "In Murgrad"
+
+#: scripts/world/graves.gd
+msgid "В глубине у лавы, %s вниз"
+msgstr "Deep down by the lava, %s down"
+
+#: scripts/world/graves.gd
+msgid "В горах"
+msgstr "In the Mountains"
+
+#: scripts/world/graves.gd
+msgid "В грибном лесу"
+msgstr "In the Mushroom forest"
+
+#: scripts/world/graves.gd
+msgid "В пещере, %s под землёй"
+msgstr "In a cave, %s underground"
+
+#: scripts/world/graves.gd
+msgid "В снегах"
+msgstr "In the snow"
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Встретил Большого червя. Червь победил."
+msgstr "Met the Big worm. The worm won."
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Грел лапки у лавы. Перегрел."
+msgstr "Warmed his paws by the lava. Too warm."
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Дёрнул Большого Мура за хвост."
+msgstr "Pulled Big Mur's tail."
+
+#: scripts/world/graves.gd
+msgid "Жизней осталось: %d из 9. Мяу!"
+msgstr "Lives left: %d of 9. Meow!"
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Забыл всплыть за воздухом."
+msgstr "Forgot to swim up for air."
+
+#. заголовок надписи на могилке котика, %s — ник: «Здесь прилёг котик Мурзик»
+#: scripts/world/graves.gd
+msgid "Здесь прилёг котик %s"
+msgstr "Here kitty %s lay down for a rest"
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Искал рыбку слишком глубоко."
+msgstr "Looked for fish too deep."
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Копал прямо в пасть червю."
+msgstr "Dug right into a worm's mouth."
+
+#. заголовок надписи на могилке котика, %s — ник: «Здесь прилёг котик Мурзик»
+#: scripts/world/graves.gd
+msgid "Мур. Здесь %s"
+msgstr "Purr. Here lies %s"
+
+#: scripts/world/graves.gd
+msgid "На дне озера"
+msgstr "At the bottom of a lake"
+
+#: scripts/world/graves.gd
+msgid "На лугу"
+msgstr "On the meadow"
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Не успел зажечь горелку."
+msgstr "Didn't light the burner in time."
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Ниндзя были быстрее."
+msgstr "The ninjas were faster."
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Поймал звёздочку ниндзя. Носом."
+msgstr "Caught a ninja star. With his nose."
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Проверял, где земля. Нашёл."
+msgstr "Was checking where the ground is. Found it."
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Проверял, горячая ли лава. Горячая!"
+msgstr "Was checking if lava is hot. It is!"
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Просто очень устал."
+msgstr "Just got very tired."
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Разбудил Большого Мура."
+msgstr "Woke up Big Mur."
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Сказал «Высоко!» и прыгнул."
+msgstr "Said “So high!” and jumped."
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Тени застали в темноте. Носи фонарик!"
+msgstr "Shadows caught him in the dark. Carry a lamp!"
+
+#. заголовок надписи на могилке котика, %s — ник: «Здесь прилёг котик Мурзик»
+#: scripts/world/graves.gd
+msgid "Тут отдыхает %s"
+msgstr "%s is resting here"
+
+#: scripts/world/graves.gd
+msgid "У лагеря"
+msgstr "By the camp"
+
+#: scripts/world/graves.gd
+msgid "У самой лавы"
+msgstr "Right by the lava"
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Ушёл за рыбкой. Скоро вернётся!"
+msgstr "Went for a fish. Back soon!"
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Хотел полетать без крыльев."
+msgstr "Wanted to fly without wings."
+
+#: scripts/world/graves.gd
+msgid "Цветов принесли: %d"
+msgstr "Flowers brought: %d"
+
+#: scripts/world/graves.gd
+msgid "Это была девятая жизнь — котики считают заново!"
+msgstr "That was the ninth life — kitties start counting again!"
 
 #: scripts/world/graves.gd
 msgid "клетка"
