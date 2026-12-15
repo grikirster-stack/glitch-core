@@ -272,7 +272,7 @@ func _dawn(res: Dictionary) -> void:
 				parcels += 1
 		# Посылка ушла — мир записывается сразу: на рассвете он записан раньше, чем улетела почта.
 		if parcels > 0:
-			Links.save_world("посылка почтой ушла")
+			Links.save_world("посылка почтой ушла")   # i18n: нет — повод для журнала сервера
 		said.append("Ракета улетела: %s. Вернётся на рассвете с рыбками." % ", ".join(parts))
 		_fly(true)
 		_sound("firework_whoosh", -8.0, 0.8)
