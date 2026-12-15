@@ -83,7 +83,7 @@ static func read(slot: String, key: String) -> Dictionary:
 			"day": day_of(key), "time": 0, "main": PackedByteArray(), "parks": {}}
 	var path: String = path_for(slot, key)
 	if out["kind"] == "" or not FileAccess.file_exists(path):
-		out["error"] = "записи нет"
+		out["error"] = "записи нет"   # i18n: таблица — причину переводит меню
 		return out
 	out["time"] = int(FileAccess.get_modified_time(path))
 	var body: Dictionary = Save.unpack_bundle(FileAccess.get_file_as_bytes(path))

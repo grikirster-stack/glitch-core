@@ -46,7 +46,7 @@ const HEADER_SIZE: int = 12
 ## Основной слот: сюда пишет игра без названия (F5, «Сохранить и выйти в меню»).
 const DEFAULT_SLOT: String = "1"
 ## В мир, записанный до появления Мурграда, деревня приходит при загрузке (_fit_village).
-const NOTE_VILLAGE_CAME: String = "В этот мир пришёл Мурград — деревня котиков. Ищи её по табличкам «Мурград →»."
+const NOTE_VILLAGE_CAME: String = "В этот мир пришёл Мурград — деревня котиков. Ищи её по табличкам «Мурград →»."   # i18n: таблица — переводит Game.notify
 ## Слот клавиш F5/F9. Сценарии и тесты подменяют его, чтобы не трогать сохранение игрока.
 static var slot: String = DEFAULT_SLOT
 ## Название текущей игры ("" — без названия): пишется в файл и читается из него.
@@ -194,7 +194,7 @@ static func _item_nodes() -> Array:
 ## Положить состояние в мир. false — файл не подходит (last_error — почему).
 static func apply(d: Dictionary) -> bool:
 	if int(d.get("version", 0)) > VERSION or int(d.get("version", 0)) <= 0:
-		last_error = "версия файла %d, игра знает до %d" % [int(d.get("version", 0)), VERSION]
+		last_error = Tr.s("версия файла %d, игра знает до %d") % [int(d.get("version", 0)), VERSION]
 		return false
 	# Сетку проверяем до того, как что-то снести: битый файл не ломает текущий забег.
 	var wd = d.get("world", {})
@@ -202,7 +202,7 @@ static func apply(d: Dictionary) -> bool:
 	if not (wd is Dictionary) or int(wd.get("w", 0)) != World.W or int(wd.get("h", 0)) != World.H \
 			or _bytes_len(wd.get("tiles")) != n or _bytes_len(wd.get("fluid")) != n \
 			or _bytes_len(wd.get("explored")) != n:
-		last_error = "сетка мира в файле повреждена"
+		last_error = "сетка мира в файле повреждена"   # i18n: таблица
 		return false
 	var sd: int = int(d.get("seed", World.world_seed))
 	# Биом мира (котолёт): старый файл — Мурград.
@@ -226,7 +226,7 @@ static func apply(d: Dictionary) -> bool:
 	if pack_changed:
 		var perr: String = WorldPack.apply_text(pack_src)
 		if perr != "":
-			last_error = "файл мира в сохранении: %s" % perr
+			last_error = Tr.s("файл мира в сохранении: %s") % perr
 			return false
 	# Окна — до инвентаря: предмет «в руке» панели вернётся в старый инвентарь,
 	# а не добавится к загруженному.
@@ -260,7 +260,7 @@ static func apply(d: Dictionary) -> bool:
 		# младший байт x как клетку и положит обшивку не туда.
 		wd_load["sheath_wide"] = 1 if int(d.get("version", 0)) >= 3 else 0
 	if not World.load_state(wd_load):
-		last_error = "сетка мира в файле повреждена"
+		last_error = "сетка мира в файле повреждена"   # i18n: таблица
 		return false
 	var refund: Array = []
 	_place_machines(d.get("machines", []), refund)
@@ -742,20 +742,20 @@ static func encode(d: Dictionary) -> PackedByteArray:
 ## Байты файла → словарь ({} — файл не наш или повреждён, last_error — почему).
 static func decode(bytes: PackedByteArray) -> Dictionary:
 	if bytes.size() < HEADER_SIZE or bytes.slice(0, 4).get_string_from_ascii() != MAGIC:
-		last_error = "это не файл сохранения"
+		last_error = "это не файл сохранения"   # i18n: таблица
 		return {}
 	var ver: int = bytes.decode_u32(4)
 	if ver > VERSION:
-		last_error = "файл новее игры (версия %d)" % ver
+		last_error = Tr.s("файл новее игры (версия %d)") % ver
 		return {}
 	var raw_size: int = bytes.decode_u32(8)
 	var raw: PackedByteArray = bytes.slice(HEADER_SIZE).decompress(raw_size, FileAccess.COMPRESSION_ZSTD)
 	if raw.size() != raw_size:
-		last_error = "файл повреждён"
+		last_error = "файл повреждён"   # i18n: таблица
 		return {}
 	var v = bytes_to_var(raw)
 	if not (v is Dictionary):
-		last_error = "файл повреждён"
+		last_error = "файл повреждён"   # i18n: таблица
 		return {}
 	return v
 
@@ -821,18 +821,18 @@ static func _write_slot(s: String, bytes: PackedByteArray) -> bool:
 	var tmp: String = path + ".tmp"
 	var f: FileAccess = FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
-		last_error = "не открыть %s: %s" % [tmp, error_string(FileAccess.get_open_error())]
+		last_error = Tr.s("не открыть %s: %s") % [tmp, error_string(FileAccess.get_open_error())]
 		return false
 	f.store_buffer(bytes)
 	f.close()
 	var dir: DirAccess = DirAccess.open("user://")
 	if dir == null:
-		last_error = "нет доступа к user://"
+		last_error = "нет доступа к user://"   # i18n: таблица
 		return false
 	# Прежний файл заранее не стираем: rename подменяет его сам (в Linux — одним шагом),
 	# и обрыв питания между «стёр» и «переименовал» не оставляет сервер без сохранения.
 	if dir.rename(tmp.get_file(), path.get_file()) != OK:
-		last_error = "не переименовать %s" % tmp
+		last_error = Tr.s("не переименовать %s") % tmp
 		return false
 	return true
 
@@ -845,7 +845,7 @@ static func load_game(s: String = slot) -> bool:
 	var t0: int = Time.get_ticks_usec()
 	var path: String = path_for(s)
 	if not FileAccess.file_exists(path):
-		last_error = "сохранения нет"
+		last_error = "сохранения нет"   # i18n: таблица
 		return false
 	var bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
 	var d: Dictionary = decode(bytes)
@@ -973,7 +973,7 @@ static func apply_join(d: Dictionary) -> bool:
 
 const NET_HOST_SAVES: String = "сохраняет хост"   # i18n: таблица
 const MISSION_NO_SAVE: String = "в главе кампании сохранений нет — её можно начать заново"   # i18n: таблица
-const NET_LOAD_IN_MENU: String = "в сети загрузка — из меню при создании игры"
+const NET_LOAD_IN_MENU: String = "в сети загрузка — из меню при создании игры"   # i18n: таблица
 
 static var _net_loading: bool = false
 
@@ -1119,12 +1119,12 @@ static func slot_info(s: String) -> Dictionary:
 			"nicks": PackedStringArray(), "players": 1, "creative": false, "daily_key": "", "daily_done": false}
 	info["title"] = slot_title(s)   # пока файл не назвал себя сам (мир, отложенный новой игрой)
 	var err0: String = last_error   # список не портит причину последней операции F5/F9
-	last_error = "сохранения нет"
+	last_error = "сохранения нет"   # i18n: таблица
 	var d: Dictionary = decode(FileAccess.get_file_as_bytes(path)) if FileAccess.file_exists(path) else {}
 	var why: String = last_error if d.is_empty() else ""
 	last_error = err0
 	if why == "" and int(d.get("version", 0)) <= 0:
-		why = "файл повреждён"
+		why = "файл повреждён"   # i18n: таблица
 	if why != "":
 		info["error"] = why
 		return info
@@ -1209,7 +1209,8 @@ const BUNDLE_HEADER: int = 8
 const BUNDLE_EXT: String = "mursave"
 ## Больше — не наш файл: мир с пятью биомами занимает около мегабайта.
 const BUNDLE_MAX_BYTES: int = 64 * 1024 * 1024
-const IMPORT_TITLE: String = "Мир друга"
+## Название — на языке игрока в миг приёма (Tr.s): дальше это его название, как любое введённое.
+const IMPORT_TITLE: String = "Мир друга"   # i18n: таблица
 
 
 ## Название, как его введут: без краёв, переводов строк и управляющих знаков, не длиннее TITLE_MAX.
@@ -1226,9 +1227,9 @@ static func clean_title(raw: String) -> String:
 static func title_error(raw: String) -> String:
 	var t: String = clean_title(raw)
 	if t == "":
-		return "введи название"
+		return "введи название"   # i18n: таблица
 	if _file_name(t).replace("_", "") == "":
-		return "в названии нужны буквы или цифры"
+		return "в названии нужны буквы или цифры"   # i18n: таблица
 	return ""
 
 
@@ -1316,9 +1317,11 @@ static func bundle_file_name(s: String, copy_day: int = -1) -> String:
 	var base: String = _file_name(String(info.get("title", "")))
 	var day: int = copy_day if copy_day >= 0 else int(info.get("day", 1))
 	if base.replace("_", "") == "":
-		base = "мир_%d_смена_%d" % [int(info.get("seed", 0)), day]
+		# TRANSLATORS: имя файла мира для друга — без пробелов, слова через подчёркивание
+		base = Tr.s("мир_%d_смена_%d") % [int(info.get("seed", 0)), day]
 	elif copy_day >= 0:
-		base = "%s_смена_%d" % [base, day]
+		# TRANSLATORS: имя файла мира для друга — без пробелов, слова через подчёркивание
+		base = Tr.s("%s_смена_%d") % [base, day]
 	return "%s.%s" % [base, BUNDLE_EXT]
 
 
@@ -1352,14 +1355,14 @@ static func pack_bundle(t: String, main: PackedByteArray, parks: Dictionary, ext
 ## Голый файл сохранения сюда не годится (его принимает import_bundle).
 static func unpack_bundle(bytes: PackedByteArray) -> Dictionary:
 	if bytes.size() > BUNDLE_MAX_BYTES:
-		return {"error": "файл слишком большой"}
+		return {"error": "файл слишком большой"}   # i18n: таблица
 	if bytes.size() < BUNDLE_HEADER or bytes.slice(0, 4).get_string_from_ascii() != BUNDLE_MAGIC:
-		return {"error": "это не файл мира"}
+		return {"error": "это не файл мира"}   # i18n: таблица
 	if bytes.decode_u32(4) > BUNDLE_VERSION:
-		return {"error": "файл из более новой версии игры — обнови игру"}
+		return {"error": "файл из более новой версии игры — обнови игру"}   # i18n: таблица
 	var v = bytes_to_var(bytes.slice(BUNDLE_HEADER))   # объекты не декодируются
 	if not (v is Dictionary) or not ((v as Dictionary).get("main") is PackedByteArray):
-		return {"error": "файл повреждён"}
+		return {"error": "файл повреждён"}   # i18n: таблица
 	var body: Dictionary = v
 	var parks: Dictionary = {}
 	var p = body.get("parks", {})
@@ -1379,18 +1382,18 @@ static func unpack_bundle(bytes: PackedByteArray) -> Dictionary:
 static func import_bundle(bytes: PackedByteArray, fallback: String = "") -> Dictionary:
 	var res: Dictionary = {"ok": false, "slot": "", "title": "", "error": ""}
 	if bytes.size() > BUNDLE_MAX_BYTES:
-		res["error"] = "файл слишком большой"
+		res["error"] = "файл слишком большой"   # i18n: таблица
 		return res
 	var main: PackedByteArray = bytes
 	var parks: Dictionary = {}
 	var t: String = ""
 	if bytes.size() >= BUNDLE_HEADER and bytes.slice(0, 4).get_string_from_ascii() == BUNDLE_MAGIC:
 		if bytes.decode_u32(4) > BUNDLE_VERSION:
-			res["error"] = "файл из более новой версии игры — обнови игру"
+			res["error"] = "файл из более новой версии игры — обнови игру"   # i18n: таблица
 			return res
 		var v = bytes_to_var(bytes.slice(BUNDLE_HEADER))   # объекты не декодируются
 		if not (v is Dictionary) or not ((v as Dictionary).get("main") is PackedByteArray):
-			res["error"] = "файл повреждён"
+			res["error"] = "файл повреждён"   # i18n: таблица
 			return res
 		main = v["main"]
 		t = clean_title(String(v.get("title", "")))
@@ -1406,7 +1409,7 @@ static func import_bundle(bytes: PackedByteArray, fallback: String = "") -> Dict
 	if why != "":
 		res["error"] = why
 		return res
-	for candidate in [t, String(d.get("title", "")), fallback, IMPORT_TITLE]:
+	for candidate in [t, String(d.get("title", "")), fallback, Tr.s(IMPORT_TITLE)]:
 		t = clean_title(String(candidate))
 		if title_error(t) == "":
 			break
@@ -1434,13 +1437,13 @@ static func import_bundle(bytes: PackedByteArray, fallback: String = "") -> Dict
 ## Сетка мира в файле — нашего размера? ("" — да). Та же проверка, что в apply().
 static func _grid_error(d: Dictionary) -> String:
 	if int(d.get("version", 0)) <= 0:
-		return "файл повреждён"
+		return "файл повреждён"   # i18n: таблица
 	var wd = d.get("world", {})
 	var n: int = World.W * World.H
 	if not (wd is Dictionary) or int(wd.get("w", 0)) != World.W or int(wd.get("h", 0)) != World.H \
 			or _bytes_len(wd.get("tiles")) != n or _bytes_len(wd.get("fluid")) != n \
 			or _bytes_len(wd.get("explored")) != n:
-		return "сетка мира в файле повреждена"
+		return "сетка мира в файле повреждена"   # i18n: таблица
 	return ""
 
 
@@ -1460,7 +1463,7 @@ static func peek(bytes: PackedByteArray) -> Dictionary:
 	var err0: String = last_error
 	var d: Dictionary = decode(bytes)
 	if d.is_empty() or int(d.get("version", 0)) <= 0:
-		out["error"] = last_error if d.is_empty() else "файл повреждён"
+		out["error"] = last_error if d.is_empty() else "файл повреждён"   # i18n: таблица
 		last_error = err0
 		return out
 	last_error = err0
@@ -1477,8 +1480,9 @@ static func peek(bytes: PackedByteArray) -> Dictionary:
 ## который там лежал, переезжает в названный слот «Прежний мир» со всем своим — мирами
 ## биомов, историей (SaveHistory) и звёздочкой — и остаётся в списке «Загрузить».
 
-## Название мира, который новая игра увела из своего слота; занято — «Прежний мир 2».
-const KEPT_TITLE: String = "Прежний мир"
+## Название мира, который новая игра увела из своего слота; занято — «Прежний мир 2». На языке
+## игрока в миг переезда (Tr.s): дальше это название мира, как любое введённое.
+const KEPT_TITLE: String = "Прежний мир"   # i18n: таблица
 
 
 ## Слот текущей игры: в одиночной — slot (F5, рассвет), у хоста сети — сохранение этой
@@ -1503,11 +1507,12 @@ static func slot_title(s: String) -> String:
 static func keep_previous(s: String) -> String:
 	if not exists(s):
 		return ""
-	var t: String = KEPT_TITLE
+	var base: String = Tr.s(KEPT_TITLE)
+	var t: String = base
 	var n: int = 1
 	while exists(title_slot(t)):
 		n += 1
-		t = "%s %d" % [KEPT_TITLE, n]
+		t = "%s %d" % [base, n]
 	var to: String = title_slot(t)
 	return to if _move_world(s, to) else ""
 

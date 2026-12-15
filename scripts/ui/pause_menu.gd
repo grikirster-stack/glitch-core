@@ -308,7 +308,7 @@ func play_map() -> bool:
 	var p: Player = get_tree().get_first_node_in_group("player") as Player
 	var title: String = Creative.play_map(p, get_tree().current_scene)
 	if title == "":
-		status_label.text = tr("Не вышло: %s.") % Save.last_error
+		status_label.text = tr("Не вышло: %s.") % tr(Save.last_error)
 		status_label.add_theme_color_override("font_color", WARN)
 		return false
 	close(true)
@@ -329,7 +329,7 @@ func back_to_editor() -> bool:
 	var trial: bool = Creative.is_trial()
 	var game_title: String = Save.title
 	if not Creative.back_to_editor():
-		status_label.text = tr("Не вышло: %s.") % Save.last_error
+		status_label.text = tr("Не вышло: %s.") % tr(Save.last_error)
 		status_label.add_theme_color_override("font_color", WARN)
 		return false
 	close(true)
@@ -377,7 +377,7 @@ func save_run() -> bool:
 		status_label.text = "Забег сохранён."
 		status_label.add_theme_color_override("font_color", OK_COLOR)
 	else:
-		status_label.text = tr("Не сохранено: %s") % (Save.last_error if Save.last_error != "" else save_blocked())
+		status_label.text = tr("Не сохранено: %s") % (tr(Save.last_error) if Save.last_error != "" else save_blocked())
 		status_label.add_theme_color_override("font_color", WARN)
 	return ok
 
@@ -423,7 +423,7 @@ func save_named() -> bool:
 		status_label.text = tr("Сохранено: «%s».") % Save.title
 		status_label.add_theme_color_override("font_color", OK_COLOR)
 	else:
-		status_label.text = tr("Не сохранено: %s") % (Save.last_error if Save.last_error != "" else save_blocked())
+		status_label.text = tr("Не сохранено: %s") % (tr(Save.last_error) if Save.last_error != "" else save_blocked())
 		status_label.add_theme_color_override("font_color", WARN)
 	return ok
 
