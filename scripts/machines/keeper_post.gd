@@ -108,9 +108,11 @@ const SAY_TIME: float = 5.0
 const SAY_COLS: int = 26
 ## Клетку, занятую героем, обходит столько раз, потом оставляет до следующей ходки.
 const SKIP_TRIES: int = 3
-## Помощь (хроника мира, Chronicle): раз в столько секунд он сверяет сундук — чего в нём
-## прибавилось не от него самого, то принёс игрок, у которого сундук сейчас открыт.
-const GIFT_EVERY: float = 0.5
+## Сундук закрыт: помнит, чей блок стоит на клетке его постройки, не больше чем для стольких
+## клеток; строка «твоё: …» называет столько видов вещей, остальное — «и ещё N».
+const PLACED_MAX: int = 512
+const MINE_SHOWN: int = 3
+const C_MINE: Color = Color(0.8, 0.92, 1.0)
 const C_POST: Color = Color("#8E623E")
 const C_POST_D: Color = Color("#5E3F27")
 const C_BOARD: Color = Color("#E9D7A8")
@@ -228,16 +230,22 @@ var _got_n: int = 0
 var _tree_i: int = -1
 ## Хост: сколько секунд свою постройку нечем достроить.
 var _head_stall: float = 0.0
-## Хост, помощь игроков: каким он видел свой сундук в прошлую сверку (предмет → штук), что ему
-## пригодится (предмет → true), сколько нужных блоков игрок положил за вычетом взятых (ник →
-## штук) и сколько из этого уже записано в хронику.
-var _gift_t: float = GIFT_EVERY
-var _stock_seen: Dictionary = {}
-var _stock_ready: bool = false
+## Хост, помощь игроков: что ему пригодится (предмет → true), сколько нужных блоков игрок
+## положил за вычетом взятых назад (ник → штук) и сколько из этого уже записано в хронику.
 var _wanted: Dictionary = {}
 var _wanted_ready: bool = false
 var _gave: Dictionary = {}
 var _noted: Dictionary = {}
+## Хост, сундук закрыт (ADR-009, § 21): что в его сундуке не его. uid героя → {предмет → штук}.
+##   _back — блоки героя, которые он снял со своих построек: их он бережёт и сам не тратит;
+##   _lent — что герой положил в сундук сам: пока сосед не пустил это в дело, можно забрать.
+## Оба счёта пишутся в сохранение (owes) и клиентам не идут: «Забрать своё» выполняет хост.
+var _back: Dictionary = {}
+var _lent: Dictionary = {}
+## Хост: кто поставил блок на клетку его постройки (клетка → [uid, тайл]) и чьи блоки он несёт
+## домой в этой ходке (uid → {предмет → штук}).
+var _placed: Dictionary = {}
+var _finds_of: Dictionary = {}
 var _say_lines: PackedStringArray = PackedStringArray()
 ## Дорога ходки (WorkerPath) в px от середины поста и для какой цели она считана.
 var _path: PackedVector2Array = PackedVector2Array()
@@ -265,8 +273,14 @@ func keeper_name() -> String:
 	return String(rules().get("name", "Котик"))
 
 
-## Сундук хранителя: стоит вплотную к посту.
+## Сундук хранителя: стоит вплотную к посту, справа, — его ставит мир вместе с постом
+## (World._place_keeper), и забрать его нельзя. Своим он считает именно его: сундук, который
+## игрок поставил у таблички с другой стороны, остаётся сундуком игрока. В мире, где справа
+## такого сундука нет (старое сохранение), — ближний, как раньше.
 func chest() -> Chest:
+	var own = World.machines.get(cell + Vector2i(1, 0))
+	if own is Chest and is_instance_valid(own) and bool((own as Chest).permanent):
+		return own
 	return Workplace.chest_near(cell)
 
 
@@ -300,10 +314,6 @@ func _process(delta: float) -> void:
 	if not head_wait and not head_busy():
 		head_rest += delta
 	_tick_reply(delta)
-	_gift_t -= delta
-	if _gift_t <= 0.0:
-		_gift_t = GIFT_EVERY
-		_gift_check()
 	match state:
 		St.HOME, St.WAIT:
 			_greet()
@@ -388,7 +398,6 @@ static func port_rect() -> Rect2i:
 ## Сверка и план ходки: ближняя поломка, которую есть чем чинить, и соседние с ней. Чинить
 ## нечем — идёт добывать сам (_gather); добыть негде — ждёт, пока блоки принесут.
 func _plan() -> void:
-	_gift_check()
 	_kit_check()
 	var faults: Array = KeeperRules.faults(blueprint(), cell, SCAN_MAX)
 	_short.clear()
@@ -403,7 +412,7 @@ func _plan() -> void:
 			_head_step()
 		return
 	var box: Chest = chest()
-	var have: Dictionary = stock_of(box)
+	var have: Dictionary = own_stock()
 	var limit: int = clampi(int(rules().get("carry", 8)), 1, 24)
 	var target: Vector2i = Vector2i(-9999, -9999)
 	var picked: Array = []
@@ -455,7 +464,7 @@ func _plan() -> void:
 	for item in take:
 		_take_from(box, int(item), int(take[item]))
 		_bag[int(item)] = int(_bag.get(int(item), 0)) + int(take[item])
-	_stock_mark()
+	_owes_fit()
 	_todo = picked
 	_skips.clear()
 	job = Job.FIX
@@ -586,7 +595,7 @@ func _kit_check() -> void:
 	for e in rules().get("stock", []):
 		Inventory.stack_into(box.slots, int(e[0]), int(e[1]))
 	box.queue_redraw()
-	_stock_mark()
+	_owes_fit()
 
 
 ## Починить одну клетку ходки. false — на этом месте дел больше нет.
@@ -621,7 +630,7 @@ func _fix_one() -> bool:
 		if int(f["have"]) != IDs.T.AIR:
 			var find: int = int(need["find"])
 			if find != IDs.I.NONE:
-				_finds[find] = int(_finds.get(find, 0)) + 1
+				_keep_find(c, int(f["have"]), find)
 			tidied += 1
 		World.set_tile(c.x, c.y, want)
 		if item != IDs.I.NONE:
@@ -671,7 +680,7 @@ func _fix_machine(c: Vector2i, f: Dictionary) -> bool:
 		if int(f["have"]) != IDs.T.AIR:
 			var find: int = int(KeeperRules.needs(f)["find"])
 			if find != IDs.I.NONE:
-				_finds[find] = int(_finds.get(find, 0)) + 1
+				_keep_find(c, int(f["have"]), find)
 			tidied += 1
 			World.set_tile(c.x, c.y, IDs.T.AIR)
 		if not World.pack_machine_put(c, spec, true):
@@ -784,7 +793,7 @@ func _head_step() -> void:
 ## прежней постройки на этой площадке и то, что он добудет сам, — не больше HEAD_GATHER штук.
 func head_have(site: int) -> Dictionary:
 	var out: Dictionary = {}
-	var stock: Dictionary = stock_of(chest())
+	var stock: Dictionary = own_stock()
 	var old: Dictionary = {}
 	if works.has(site):
 		var standing: Dictionary = KeeperHead.cells(works[site])
@@ -1018,20 +1027,23 @@ func _head_load(v) -> void:
 
 ## Вернулся: находки и лишнее — в сундук (не влезло — на землю у поста), сразу новая сверка.
 func _come_home() -> void:
-	_gift_check()
 	var box: Chest = chest()
 	for src in [_finds, _bag]:
 		for item in (src as Dictionary):
-			var n: int = int(src[item])
-			if n <= 0:
-				continue
-			var left: int = Inventory.stack_into(box.slots, int(item), n) if box != null else n
-			if box != null and left != n:
-				box.queue_redraw()
-			if left > 0:
-				ItemEntity.drop(int(item), left, global_position + Vector2(0.0, -4.0))
-	_stock_mark()
+			if int(src[item]) > 0:
+				_stow(box, int(item), int(src[item]))
+	# Блоки игроков, снятые с его построек: в сундуке они числятся за теми, кто их ставил.
+	for who in _finds_of:
+		var kept: Dictionary = {}
+		for item in (_finds_of[who] as Dictionary):
+			var got: int = _stow(box, int(item), int(_finds_of[who][item]))
+			if got > 0:
+				_owe(_back, int(who), int(item), got)
+				kept[int(item)] = got
+		_tell_back(int(who), kept)
+	_owes_fit()
 	_finds.clear()
+	_finds_of.clear()
 	_bag.clear()
 	_todo.clear()
 	job = Job.FIX
@@ -1185,63 +1197,265 @@ func wanted() -> Dictionary:
 	return _wanted
 
 
-## Запомнить сундук таким, какой он сейчас: что он сам взял или положил — не помощь.
-func _stock_mark() -> void:
-	_stock_seen = stock_of(chest())
-	_stock_ready = true
+## Помощь героя с ником nick изменилась на d нужных соседу блоков: положил их в сундук сам
+## (note_put) или забрал положенное назад (take_mine). В хронику мира идёт помощь за вычетом
+## взятого: положить и забрать — не помощь. Что привезла постройка (тележка, заводной котик),
+## в помощь не идёт: чья она, не видно.
+func _note_help(nick: String, d: int) -> void:
+	if nick == "" or d == 0:
+		return
+	_gave[nick] = int(_gave.get(nick, 0)) + d
+	var diff: int = maxi(0, int(_gave[nick])) - int(_noted.get(nick, 0))
+	if diff != 0:
+		_noted[nick] = int(_noted.get(nick, 0)) + Chronicle.gift(nick, diff)
 
 
-## У кого сейчас открыт его сундук: один герой — он; никого или несколько — null (кто именно
-## положил, не понять). Герои клиентов — подписчики сундука (InvOps), свой герой — окно сундука.
-func _opener(box: Chest) -> Node2D:
-	var found: Node2D = null
+# ------------------------------------------------------------------ СУНДУК ЗАКРЫТ: ЧУЖОЕ В НЁМ
+## Сундук соседа закрыт (ADR-009, § 21): положить в него можно, взять — только своё. Запас он
+## добывал сам, как игрок, и унести его из открытого сундука было халявой. «Своё» — это:
+##   * блоки героя, которые сосед снял со своих построек (_back): он их бережёт и сам не тратит;
+##   * то, что герой положил в сундук сам (_lent): пока сосед не пустил это в дело, можно
+##     забрать назад — положил не то или промахнулся кнопкой «Сложить всё».
+## Забирают кнопкой «Забрать своё» в окне сундука (take_mine). Чей блок стоял на клетке, чьей
+## не видно (поставил не игрок, сервер перезапускали), — находка соседа, как раньше. Что в
+## сундук привезла постройка (тележка, заводной котик), ни за кем не числится: это подарок.
+
+## Игрок поставил блок tile на клетку c (Player). Клетка его постройки — он запомнит, чей
+## это блок: снимет — в сундуке блок будет числиться за хозяином. Хост.
+static func note_block(c: Vector2i, tile: int, hero) -> void:
+	if not Net.is_authority():
+		return
+	var post: KeeperPost = World.keeper_post()
+	if post == null or not is_instance_valid(post) or post.rules().is_empty() or not post.blueprint().has(c):
+		return
+	if post._placed.size() >= PLACED_MAX:
+		post._placed.clear()
+	post._placed[c] = [WormPets.uid_of(hero), tile]
+
+
+## Чужой блок have с клетки c снят, с него упал предмет find. Известно, кто ставил именно
+## этот блок, — в сундуке он числится за ним. Нет — находка соседа.
+func _keep_find(c: Vector2i, have: int, find: int) -> void:
+	var mark = _placed.get(c)
+	_placed.erase(c)
+	if not (mark is Array) or int(mark[1]) != have:
+		_finds[find] = int(_finds.get(find, 0)) + 1
+		return
+	var theirs: Dictionary = _finds_of.get(int(mark[0]), {})
+	theirs[find] = int(theirs.get(find, 0)) + 1
+	_finds_of[int(mark[0])] = theirs
+
+
+## Положить n предметов item в сундук; что не влезло — на землю у поста. Сколько легло в сундук.
+func _stow(box: Chest, item: int, n: int) -> int:
+	var left: int = Inventory.stack_into(box.slots, item, n) if box != null else n
+	if box != null and left != n:
+		box.queue_redraw()
+	if left > 0:
+		ItemEntity.drop(item, left, global_position + Vector2(0.0, -4.0))
+	return n - left
+
+
+## Счёт book: за героем uid числится на n предметов item больше (n < 0 — меньше; до нуля).
+static func _owe(book: Dictionary, uid: int, item: int, n: int) -> void:
+	var mine: Dictionary = book.get(uid, {})
+	var now: int = int(mine.get(item, 0)) + n
+	if now > 0:
+		mine[item] = now
+	else:
+		mine.erase(item)
+	if mine.is_empty():
+		book.erase(uid)
+	else:
+		book[uid] = mine
+
+
+## Сколько предмета item числится в счёте book за всеми героями.
+static func _owed(book: Dictionary, item: int) -> int:
 	var n: int = 0
-	if InvOps.inst != null and Net.is_host():
-		for peer in InvOps.inst.subscribers(box):
-			for h in Game.players:
-				if is_instance_valid(h) and int(h.get("peer_id")) == int(peer):
-					found = h
-					n += 1
-	var own = Game.player
-	if own != null and is_instance_valid(own) and not bool(own.get("server_ghost")) and UI.panel != null \
-			and UI.panel.visible and UI.panel.chest == box:
-		found = own
-		n += 1
-	return found if n == 1 else null
+	for who in book:
+		n += int((book[who] as Dictionary).get(item, 0))
+	return n
 
 
-## Сверка сундука (раз в GIFT_EVERY секунд и перед каждым его собственным делом с сундуком):
-## нужных блоков прибавилось — их принёс тот, у кого сундук открыт; убавилось — он же и взял.
-## В хронику мира идёт помощь за вычетом взятого: положить и забрать — не помощь.
-func _gift_check() -> void:
-	var box: Chest = chest()
-	if box == null:
-		_stock_ready = false
+## Чем он располагает сам: сундук без блоков игроков, которые он бережёт для них (_back).
+## По этому он планирует ходку и считает запас для своих построек.
+func own_stock() -> Dictionary:
+	var out: Dictionary = stock_of(chest())
+	for who in _back:
+		for item in (_back[who] as Dictionary):
+			if out.has(item):
+				out[item] = maxi(0, int(out[item]) - int(_back[who][item]))
+	return out
+
+
+## Герой сам положил вещи в сундук — окном сундука, а герой клиента — командой, которую
+## выполнил хост. before — что лежало в сундуке до этого действия: что прибавилось, числится
+## за героем (_lent), пока сосед не пустит это в дело. Считается по самому действию, а не по
+## сверке раз в полсекунды: чужая тележка, которая привезла блоки в ту же секунду, в счёт
+## героя не попадёт, и двое у одного сундука друг другу не мешают.
+func note_put(hero, before: Dictionary) -> void:
+	if not Net.is_authority() or hero == null or not is_instance_valid(hero):
 		return
-	var now: Dictionary = stock_of(box)
-	if not _stock_ready:
-		_stock_seen = now
-		_stock_ready = true
-		return
-	if now == _stock_seen:
-		return
-	var who: Node2D = _opener(box)
-	var nick: String = _nick_of(who)
-	if nick != "":
-		var need: Dictionary = wanted()
-		var d: int = 0
-		for item in now:
+	var uid: int = WormPets.uid_of(hero)
+	var need: Dictionary = wanted()
+	var now: Dictionary = stock_of(chest())
+	var help: int = 0
+	for item in now:
+		var d: int = int(now[item]) - int(before.get(item, 0))
+		if d > 0:
+			_owe(_lent, uid, int(item), d)
 			if need.has(item):
-				d += int(now[item]) - int(_stock_seen.get(item, 0))
-		for item in _stock_seen:
-			if need.has(item) and not now.has(item):
-				d -= int(_stock_seen[item])
-		if d != 0:
-			_gave[nick] = int(_gave.get(nick, 0)) + d
-			var diff: int = maxi(0, int(_gave[nick])) - int(_noted.get(nick, 0))
-			if diff != 0:
-				_noted[nick] = int(_noted.get(nick, 0)) + Chronicle.gift(nick, diff)
-	_stock_seen = now
+				help += d
+	_note_help(_nick_of(hero), help)
+
+
+## Счёт чужого — не больше того, что лежит в сундуке. Блоки игроков с его построек (_back) он
+## не тратит: их меньше не становится. Положенное игроками (_lent) он берёт в дело, как своё,
+## — и тогда оно уже не их: счёт убывает у того, за кем числится больше.
+func _owes_fit() -> void:
+	if _back.is_empty() and _lent.is_empty():
+		return
+	var room: Dictionary = stock_of(chest())
+	for book in [_back, _lent]:
+		var items: Dictionary = {}
+		for who in book:
+			for item in (book[who] as Dictionary):
+				items[item] = true
+		for item in items:
+			var over: int = _owed(book, int(item)) - int(room.get(item, 0))
+			while over > 0:
+				var top: int = -1
+				var top_n: int = 0
+				for who in book:
+					var n: int = int((book[who] as Dictionary).get(item, 0))
+					if n > top_n or (n == top_n and n > 0 and int(who) < top):
+						top = int(who)
+						top_n = n
+				if top_n <= 0:
+					break
+				_owe(book, top, int(item), -1)
+				over -= 1
+			# Что числится в этом счёте, следующему не достаётся.
+			room[item] = maxi(0, int(room.get(item, 0)) - _owed(book, int(item)))
+
+
+## Что в сундуке сейчас числится за героем: предмет → штук (не больше, чем лежит).
+func mine_of(hero) -> Dictionary:
+	var out: Dictionary = {}
+	var uid: int = WormPets.uid_of(hero)
+	var now: Dictionary = stock_of(chest())
+	for book in [_back, _lent]:
+		for item in (book.get(uid, {}) as Dictionary):
+			out[int(item)] = int(out.get(int(item), 0)) + int(book[uid][item])
+	for item in out.keys():
+		out[item] = mini(int(out[item]), int(now.get(item, 0)))
+		if int(out[item]) <= 0:
+			out.erase(item)
+	return out
+
+
+## «Забрать своё» — кнопка окна его сундука (у клиента — команда TAKE_ALL): всё, что в
+## сундуке числится за героем, — ему в рюкзак, сколько влезет. Сначала его блоки с построек
+## соседа, потом то, что он положил сам. Итог — как у InvOps.take_all: {n, text, tone}.
+func take_mine(hero) -> Dictionary:
+	var box: Chest = chest()
+	if box == null or hero == null or not is_instance_valid(hero) or hero.get("inv") == null:
+		return {"n": 0, "text": "", "tone": InvOps.Tone.DIM}
+	_owes_fit()
+	var uid: int = WormPets.uid_of(hero)
+	var need: Dictionary = wanted()
+	var books: Array = [_back, _lent]
+	var got: Dictionary = {}
+	var total: int = 0
+	var help_back: int = 0
+	var waits: bool = false
+	for k in books.size():
+		var book: Dictionary = books[k]
+		var mine: Dictionary = (book.get(uid, {}) as Dictionary).duplicate()
+		for item in mine:
+			var n: int = mini(int(mine[item]), int(stock_of(box).get(item, 0)))
+			if n <= 0:
+				continue
+			var fit: int = n - int(hero.inv.add(int(item), n))
+			if fit < n:
+				waits = true
+			if fit <= 0:
+				continue
+			_take_from(box, int(item), fit)
+			_owe(book, uid, int(item), -fit)
+			got[int(item)] = int(got.get(int(item), 0)) + fit
+			total += fit
+			if k == 1 and need.has(int(item)):
+				help_back += fit
+	# Взятое назад — уже не помощь.
+	_note_help(_nick_of(hero), -help_back)
+	if total > 0:
+		var line: String = Tr.s("Твоё из сундука соседа: %s.") % list_text(got)
+		if waits:
+			line += " " + Tr.s("Рюкзак полон — остальное подождёт.")
+		return {"n": total, "text": line, "tone": InvOps.Tone.WARN if waits else InvOps.Tone.OK}
+	if waits:
+		return {"n": 0, "text": Tr.s("Рюкзак полон: твоё подождёт в сундуке соседа."), "tone": InvOps.Tone.WARN}
+	return {"n": 0, "text": Tr.s("Твоего тут нет: это запас соседа. Положить можно, взять — только своё."),
+			"tone": InvOps.Tone.DIM}
+
+
+## «Камень ×5, Доски ×3» — не больше MINE_SHOWN видов, сначала те, которых больше; остальное —
+## «и ещё N шт.».
+static func list_text(items: Dictionary) -> String:
+	var rows: Array = []
+	for item in items:
+		if int(items[item]) > 0:
+			rows.append([int(item), int(items[item])])
+	rows.sort_custom(func(a: Array, b: Array) -> bool:
+		return int(a[1]) > int(b[1]) if int(a[1]) != int(b[1]) else int(a[0]) < int(b[0]))
+	var parts: PackedStringArray = PackedStringArray()
+	var rest: int = 0
+	for i in rows.size():
+		if i < MINE_SHOWN:
+			parts.append("%s ×%d" % [DB.item_name(int(rows[i][0])), int(rows[i][1])])
+		else:
+			rest += int(rows[i][1])
+	var line: String = ", ".join(parts)
+	return line if rest <= 0 else Tr.s("%s и ещё %d шт.") % [line, rest]
+
+
+## Что сказать герою, который открыл его сундук: взять нельзя — или что тут лежит его.
+func chest_note(hero) -> String:
+	var mine: Dictionary = mine_of(hero)
+	if mine.is_empty():
+		return Tr.s("Сундук соседа: положить можно, взять — только своё.")
+	return Tr.s("В сундуке соседа лежит твоё: %s. Вернёт кнопка «Забрать своё».") % list_text(mine)
+
+
+## Блоки героя uid, снятые с построек соседа, легли в сундук: сказать ему, если он в мире.
+func _tell_back(uid: int, kept: Dictionary) -> void:
+	if kept.is_empty():
+		return
+	for h in Game.players:
+		if _alive(h) and WormPets.uid_of(h) == uid and h.has_method("tell"):
+			h.tell(Tr.s("Твои блоки с постройки соседа — в его сундуке: %s. Вернёт кнопка «Забрать своё».")
+					% list_text(kept), C_MINE)
+			return
+
+
+## Постройка игрока (раздатчик, тележка, заводной котик, прилавок) хотела взять из его
+## сундука. Не даёт — и говорит об этом тому, кто её поставил: один раз на постройку.
+func tell_no_take(taker) -> void:
+	if taker == null or not is_instance_valid(taker):
+		return
+	var uid: int = NetLapse.keeper_of(taker)
+	var hero: Node = null
+	for h in Game.players:
+		if _alive(h) and WormPets.uid_of(h) == uid:
+			hero = h
+			break
+	if not NetLapse._tell_once("neighbour:%d" % taker.get_instance_id(), hero):   # i18n: нет — ключ памяти
+		return
+	var item: int = MachineBase.machine_item_id(String(taker.get("kind")))
+	var what: String = DB.item_name(item) if item != IDs.I.NONE else Tr.s("Постройка")
+	hero.tell(Tr.s("%s из сундука соседа не берёт: это его запас.") % what, C_MINE)
 
 
 ## Название своей постройки для хроники мира ("" — она будет там без названия). Название
@@ -1655,13 +1869,52 @@ func save_state() -> Dictionary:
 	if not port_shot.is_empty():
 		d["port"] = Marshalls.raw_to_base64(port_shot)
 	var bag: Dictionary = {}
-	for src in [_bag, _finds]:
+	var carried: Array = [_bag, _finds]
+	carried.append_array(_finds_of.values())
+	for src in carried:
 		for item in (src as Dictionary):
 			if int(src[item]) > 0:
 				bag[int(item)] = int(bag.get(int(item), 0)) + int(src[item])
 	if not bag.is_empty():
 		d["bag"] = bag
+	var owes: Dictionary = _owes_save()
+	if not owes.is_empty():
+		d["owes"] = owes
 	return d
+
+
+## Счёт чужого в его сундуке для сохранения: {"back": {uid: {предмет: штук}}, "lent": {…}}.
+## Блоки игроков, которые он несёт домой, — уже в счёте: после загрузки они лягут в сундук
+## вместе с сумкой. Клиентам запись не идёт (MachineBase.for_client): в ней uid игроков.
+func _owes_save() -> Dictionary:
+	var back: Dictionary = {}
+	for who in _back:
+		back[int(who)] = (_back[who] as Dictionary).duplicate()
+	for who in _finds_of:
+		var mine: Dictionary = back.get(int(who), {})
+		for item in (_finds_of[who] as Dictionary):
+			mine[int(item)] = int(mine.get(int(item), 0)) + int(_finds_of[who][item])
+		back[int(who)] = mine
+	var lent: Dictionary = {}
+	for who in _lent:
+		lent[int(who)] = (_lent[who] as Dictionary).duplicate()
+	var out: Dictionary = {}
+	if not back.is_empty():
+		out["back"] = back
+	if not lent.is_empty():
+		out["lent"] = lent
+	return out
+
+
+## Один счёт из сохранения: ключи (uid, предмет) и числа приводятся к int.
+static func _owes_load(v) -> Dictionary:
+	var out: Dictionary = {}
+	if v is Dictionary:
+		for who in v:
+			var mine: Dictionary = MachineBase.load_counts(v[who])
+			if not mine.is_empty():
+				out[int(who)] = mine
+	return out
 
 
 func load_state(d: Dictionary) -> void:
@@ -1696,6 +1949,11 @@ func load_state(d: Dictionary) -> void:
 	# Что было в сумке на момент записи — вернётся в сундук с первой ходкой домой.
 	_bag.clear()
 	_finds = MachineBase.load_counts(d.get("bag", {}))
+	var owes = d.get("owes", {})
+	_back = _owes_load(owes.get("back", {})) if owes is Dictionary else {}
+	_lent = _owes_load(owes.get("lent", {})) if owes is Dictionary else {}
+	_placed.clear()
+	_finds_of.clear()
 	state = St.HOME
 	trip_cells = Vector2i.ZERO
 	progress = 0.0

@@ -2553,6 +2553,18 @@ msgstr "Locked, {soon} · [E] — open"
 msgid "Заперт: хозяина нет в мире · [E] — открыть"
 msgstr "Locked: the owner is away · [E] — open"
 
+#: scripts/machines/chest.gd
+msgid "Сундук соседа: взять — только своё · [E] — открыть"
+msgstr "Neighbor's chest: take only what is yours · [E] — open"
+
+#: scripts/machines/chest.gd
+msgid "Это запас соседа: положить можно, взять — нет. Своё вернёт кнопка «Забрать своё»."
+msgstr "This is the neighbor's stock: you can put things in, but not take them out. “Take mine” returns what is yours."
+
+#: scripts/machines/chest.gd
+msgid "Это сундук соседа: забрать его нельзя."
+msgstr "This is the neighbor's chest: you cannot pick it up."
+
 #: scripts/machines/clockwork_console.gd
 msgid "{word}: {why} (команда {i} — «{cmd}»)"
 msgstr "{word}: {why} (command {i} — “{cmd}”)"
@@ -2927,6 +2939,47 @@ msgstr "The flower lamp glows: %s."
 msgid "Фонарик-цветок светит: %s. Возьми в лапу другой лепесток и нажми E — сменишь цвет."
 msgstr "The flower lamp glows: %s. Hold another petal and press E to change the color."
 
+#: scripts/machines/keeper_post.gd
+msgid "%s и ещё %d шт."
+msgstr "%s and %d more"
+
+#: scripts/machines/keeper_post.gd
+msgid "%s из сундука соседа не берёт: это его запас."
+msgstr "%s takes nothing from the neighbor's chest: that is the neighbor's stock."
+
+#: scripts/machines/keeper_post.gd
+msgid "В сундуке соседа лежит твоё: %s. Вернёт кнопка «Забрать своё»."
+msgstr "The neighbor's chest holds something of yours: %s. “Take mine” returns it."
+
+#: scripts/machines/keeper_post.gd
+#: scripts/net/net_lapse.gd
+msgid "Постройка"
+msgstr "Building"
+
+#: scripts/machines/keeper_post.gd
+msgid "Рюкзак полон — остальное подождёт."
+msgstr "Your backpack is full — the rest will wait."
+
+#: scripts/machines/keeper_post.gd
+msgid "Рюкзак полон: твоё подождёт в сундуке соседа."
+msgstr "Your backpack is full: your things will wait in the neighbor's chest."
+
+#: scripts/machines/keeper_post.gd
+msgid "Сундук соседа: положить можно, взять — только своё."
+msgstr "Neighbor's chest: you can put things in, and take only what is yours."
+
+#: scripts/machines/keeper_post.gd
+msgid "Твоего тут нет: это запас соседа. Положить можно, взять — только своё."
+msgstr "Nothing here is yours: this is the neighbor's stock. You can put things in, and take only what is yours."
+
+#: scripts/machines/keeper_post.gd
+msgid "Твои блоки с постройки соседа — в его сундуке: %s. Вернёт кнопка «Забрать своё»."
+msgstr "Your blocks from the neighbor's building are in the neighbor's chest: %s. “Take mine” returns them."
+
+#: scripts/machines/keeper_post.gd
+msgid "Твоё из сундука соседа: %s."
+msgstr "Yours from the neighbor's chest: %s."
+
 #: scripts/machines/light_bud.gd
 msgid "[E] — сорвать лепестки: %s"
 msgstr "[E] — pick the petals: %s"
@@ -3227,10 +3280,6 @@ msgstr "{what}: the chest nearby is locked while its owner is not in the world �
 #: scripts/net/net_lapse.gd
 msgid "Давно оставленное хозяйство стало общим: его можно разобрать и построить своё."
 msgstr "A long-abandoned farm became shared: you can take it apart and build your own."
-
-#: scripts/net/net_lapse.gd
-msgid "Постройка"
-msgstr "Building"
 
 #: scripts/net/net_lapse.gd
 msgid "Хозяина этого сундука сейчас нет в мире"
@@ -4156,6 +4205,10 @@ msgid "Хозяйство зовёт: %d. Клик или [J] — журнал, 
 msgstr "The farm is calling: %d. Click or [J] — journal, “Farm” page"
 
 #: scripts/ui/inventory_panel.gd
+msgid " · взять — только своё"
+msgstr " · take only what is yours"
+
+#: scripts/ui/inventory_panel.gd
 msgid " · заперт"
 msgstr " · locked"
 
@@ -4164,12 +4217,40 @@ msgid " · заперт: хозяина нет в мире"
 msgstr " · locked: the owner is away"
 
 #: scripts/ui/inventory_panel.gd
+msgid " · положить можно, взять — только своё"
+msgstr " · put things in, take only what is yours"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Забрать своё"
+msgstr "Take mine"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Забрать своё: что положил сам, пока сосед не пустил это в дело, и свои блоки, которые он снял со своих построек."
+msgstr "Take mine: what you put in yourself, until the neighbor has used it, and your own blocks the neighbor removed from their buildings."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Заказы хозяина: менять нельзя"
 msgstr "The owner's orders: cannot be changed"
 
 #: scripts/ui/inventory_panel.gd
+msgid "СУНДУК СОСЕДА"
+msgstr "NEIGHBOR'S CHEST"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Своё"
+msgstr "Mine"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Сундук соседа меткой не становится"
+msgstr "The neighbor's chest cannot be the base marker"
+
+#: scripts/ui/inventory_panel.gd
 msgid "сундук заперт: положить можно, взять — нет"
 msgstr "chest is locked: you can put things in, but not take them out"
+
+#: scripts/ui/inventory_panel.gd
+msgid "сундук соседа: положить можно, взять — только своё"
+msgstr "neighbor's chest: put things in, take only what is yours"
 
 #: scripts/ui/journal_panel.gd
 msgid "{name} — решена"
