@@ -4743,6 +4743,10 @@ msgid "{a} и {b}"
 msgstr "{a} and {b}"
 
 #: scripts/core/atelier.gd
+msgid "В этой игре рисунки на котиках выключены"
+msgstr "Kitty designs are off in this game"
+
+#: scripts/core/atelier.gd
 msgid "Мимо холста"
 msgstr "Off the canvas"
 
@@ -8261,6 +8265,11 @@ msgid "Звёздочка ниндзя рассеяла тень!"
 msgstr "A ninja star made the shadow vanish!"
 
 #: scripts/entities/phantom.gd
+#: scripts/machines/fish_pail.gd
+msgid "Тень бросила рыбки: %s — тебе в кошелёк."
+msgstr "The shadow dropped the fish: %s — into your purse."
+
+#: scripts/entities/phantom.gd
 msgid "Тень рассеяна! Хорошая работа."
 msgstr "The shadow is gone! Good job."
 
@@ -9291,10 +9300,6 @@ msgid "Тень бросила рыбки: %s — снова в копилке."
 msgstr "The shadow dropped the fish: %s — back in the fish bank."
 
 #: scripts/machines/fish_pail.gd
-msgid "Тень бросила рыбки: %s — тебе в кошелёк."
-msgstr "The shadow dropped the fish: %s — into your purse."
-
-#: scripts/machines/fish_pail.gd
 msgid "Тень таскает рыбки из копилки! Прогони её — импульсом, сиреной или звоном сторожа, — и она их бросит."
 msgstr "A shadow is stealing fish from the fish bank! Chase it off with a pulse, a siren or the guard's bell and it will drop them."
 
@@ -9655,6 +9660,27 @@ msgid "снизу"
 msgstr "below"
 
 #: scripts/machines/order_box.gd
+#: scripts/machines/request_box.gd
+msgid " и ещё %d"
+msgstr " and %d more"
+
+#: scripts/machines/order_box.gd
+msgid "[E] — выбрать заказ"
+msgstr "[E] — choose an order"
+
+#: scripts/machines/order_box.gd
+msgid "[E] — заказ · %s%s"
+msgstr "[E] — order · %s%s"
+
+#: scripts/machines/order_box.gd
+msgid "[E] — ящик заказа: %s%s"
+msgstr "[E] — order box: %s%s"
+
+#: scripts/machines/order_box.gd
+msgid "[E] — ящик заказа: выбери в окне, что держать"
+msgstr "[E] — order box: choose in the window what to keep"
+
+#: scripts/machines/order_box.gd
 msgid "Больше %d в один ящик не заказать."
 msgstr "You can't order more than %d in one box."
 
@@ -9879,10 +9905,6 @@ msgstr "half a day"
 #: scripts/machines/request_box.gd
 msgid " По очереди, рейс за рейсом."
 msgstr " One by one, trip after trip."
-
-#: scripts/machines/request_box.gd
-msgid " и ещё %d"
-msgstr " and %d more"
 
 #: scripts/machines/request_box.gd
 msgid "[E] — выбрать груз · %s%s"
@@ -11530,6 +11552,10 @@ msgstr "building"
 msgid "через {n} {days} станет общим"
 msgstr "shared in {n} {days}"
 
+#: scripts/net/net_lobby.gd
+msgid "поиск в сети недоступен: порт %d занят (%s)"
+msgstr "network search is unavailable: port %d is busy (%s)"
+
 #: scripts/net/net_players.gd
 msgid "Связь с хостом прерывается…"
 msgstr "The connection to the host is breaking up…"
@@ -12529,6 +12555,19 @@ msgstr "faster than %d:%02d"
 #: scripts/ui/end_screen.gd
 msgid "пройдена"
 msgstr "completed"
+
+#: scripts/ui/flight_fx.gd
+#: scripts/ui/telescope_view.gd
+msgid "Летим в «%s»!"
+msgstr "Flying to “%s”!"
+
+#: scripts/ui/flight_fx.gd
+msgid "Облёт планеты!"
+msgstr "Flying around the planet!"
+
+#: scripts/ui/flight_fx.gd
+msgid "Поехали!"
+msgstr "Let's go!"
 
 #: scripts/ui/glitch_fx.gd
 msgid "Без экранных глитч-эффектов; тени не мерцают"
@@ -16535,10 +16574,6 @@ msgid "ЛЕТИМ ТУДА!"
 msgstr "FLY THERE!"
 
 #: scripts/ui/telescope_view.gd
-msgid "Летим в «%s»!"
-msgstr "Flying to “%s”!"
-
-#: scripts/ui/telescope_view.gd
 msgid "Мы здесь — %s"
 msgstr "We're here — %s"
 
@@ -16971,6 +17006,22 @@ msgstr "the card holds a tape the kitty won't understand"
 #: scripts/world/clockwork_cards.gd
 msgid "это не код карты — он начинается с «%s»"
 msgstr "this is not a card code — one starts with “%s”"
+
+#: scripts/world/code_lock.gd
+msgid "Дверь закрыта. Набери свой код — включи нужные рычаги, чтобы она открылась, — и позови меня."
+msgstr "The door is closed. Set your code — turn on the right levers so it opens — and call me."
+
+#: scripts/world/code_lock.gd
+msgid "Дверь открыта, но рычаги тут ни при чём. Пусти луч к двери через две заслонки «ДА», а над каждой — огонёк и рычаг."
+msgstr "The door is open, but the levers have nothing to do with it. Send the beam to the door through two “YES” shutters, with an ember and a lever above each."
+
+#: scripts/world/code_lock.gd
+msgid "Это выключатель, а не замок: держит один рычаг. Нужны два — чтобы дверь открывалась, только когда включены оба."
+msgstr "That's a switch, not a lock: one lever holds it. You need two — so the door opens only when both are on."
+
+#: scripts/world/code_lock.gd
+msgid "Я не вижу двери на луче у обсерватории. Поставь её у входа — как в тетради схем (J → «Тетрадь схем», «Кодовый замок»)."
+msgstr "I don't see a door on the beam by the observatory. Put it at the entrance — like in the blueprint notebook (J → “Blueprint notebook”, “Combination lock”)."
 
 #: scripts/world/daily_task.gd
 msgid "{task} — {have} из {need}"
@@ -17875,6 +17926,26 @@ msgstr "sparse"
 #: scripts/world/map_editor.gd
 msgid "тап кистью"
 msgstr "tap with the brush"
+
+#: scripts/world/scheme_code.gd
+msgid "в коде нет блоков, которые знает эта версия игры"
+msgstr "the code has no blocks this version of the game knows"
+
+#: scripts/world/scheme_code.gd
+msgid "код оборван"
+msgstr "the code is cut off"
+
+#: scripts/world/scheme_code.gd
+msgid "код повреждён — скопируй его целиком"
+msgstr "the code is damaged — copy all of it"
+
+#: scripts/world/scheme_code.gd
+msgid "код слишком длинный"
+msgstr "the code is too long"
+
+#: scripts/world/scheme_code.gd
+msgid "это не код схемы — он начинается с «%s»"
+msgstr "this isn't a blueprint code — it starts with “%s”"
 
 #: scripts/world/village.gd
 msgid "Бабушка Мурлыка"

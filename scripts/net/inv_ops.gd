@@ -574,6 +574,7 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 		Op.BAKE:
 			# Печь пекарни Города котиков: вишни и уголь — из инвентаря героя клиента (хост).
 			var baked: String = HouseInterior.bake(p)
+			# i18n: нет — сверка с ответом печи (HouseInterior.bake); переведут печь — сверять по итогу, а не по слову
 			return {"ok": baked.begins_with("Пирог"), "text": baked, "chest": null}
 		Op.RENT:
 			# Вещь за рыбки: рыбки клиент отдал из своего кошелька — хост кладёт предмет.

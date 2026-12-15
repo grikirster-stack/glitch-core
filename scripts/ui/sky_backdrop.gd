@@ -86,6 +86,7 @@ const PAR_SPORES: float = 0.5
 ## за камерой в PAR_HORIZON раз медленнее (герой под землёй — горизонт уходит вверх).
 const PAR_HORIZON: float = 0.3
 
+# i18n: нет — код шейдера: русские в нём только комментарии
 const SHADER_CODE: String = """
 shader_type canvas_item;
 render_mode blend_disabled;

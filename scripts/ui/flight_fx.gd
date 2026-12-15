@@ -61,13 +61,13 @@ func _draw() -> void:
 		draw_string_outline(font, Vector2(0, sz.y * 0.28), str(s), HORIZONTAL_ALIGNMENT_CENTER, sz.x, big, 8,
 				Color(0.15, 0.08, 0.05, 0.9))
 		draw_string(font, Vector2(0, sz.y * 0.28), str(s), HORIZONTAL_ALIGNMENT_CENTER, sz.x, big, col)
-		draw_string(font, Vector2(0, sz.y * 0.28 + 40.0), "Облёт планеты!" if bool(v.planet_locked())
-				else "Летим в «%s»!" % v.dest_name(v.target_biome()),
+		draw_string(font, Vector2(0, sz.y * 0.28 + 40.0), tr("Облёт планеты!") if bool(v.planet_locked())
+				else tr("Летим в «%s»!") % tr(v.dest_name(v.target_biome())),
 				HORIZONTAL_ALIGNMENT_CENTER, sz.x, UI.FONT["body"], Color(1, 1, 1, 0.9))
 	elif _go_t > 0.0:
-		draw_string_outline(font, Vector2(0, sz.y * 0.28), "Поехали!", HORIZONTAL_ALIGNMENT_CENTER, sz.x,
+		draw_string_outline(font, Vector2(0, sz.y * 0.28), tr("Поехали!"), HORIZONTAL_ALIGNMENT_CENTER, sz.x,
 				UI.FONT["title"] * 2, 8, Color(0.15, 0.08, 0.05, 0.9))
-		draw_string(font, Vector2(0, sz.y * 0.28), "Поехали!", HORIZONTAL_ALIGNMENT_CENTER, sz.x,
+		draw_string(font, Vector2(0, sz.y * 0.28), tr("Поехали!"), HORIZONTAL_ALIGNMENT_CENTER, sz.x,
 				UI.FONT["title"] * 2, Color(1.0, 0.9, 0.4))
 
 

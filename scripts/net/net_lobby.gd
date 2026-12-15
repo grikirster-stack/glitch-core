@@ -111,7 +111,7 @@ func host(port: int, bind_ip: String, p_seed: int, session_name: String, slots: 
 	add_child(discovery)
 	var derr: Error = discovery.start_host(disc_port, bind_ip, announce)
 	if derr != OK:
-		discovery_error = "поиск в сети недоступен: порт %d занят (%s)" % [disc_port, error_string(derr)]
+		discovery_error = tr("поиск в сети недоступен: порт %d занят (%s)") % [disc_port, error_string(derr)]
 		push_warning("СЕТЬ: " + discovery_error)
 	print("СЕТЬ: лобби «%s», %s:%d, мест %d, поиск %s:%d" % [session_name, bind_ip, port, slots,
 			bind_ip, disc_port])
