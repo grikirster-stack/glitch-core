@@ -725,6 +725,24 @@ def main():
                    per_fish[0][0] >= 8.0 and per_fish[-1][0] <= 25.0)
         metric("Почта: товар добывается в мире", "заказы, которые в мире-источнике не собрать", "нет",
                "все собираются" if not missing else "; ".join(missing[:4]), not missing)
+        # Заказы настоящих миров созвездия (ADR-009 § 7, этап К5): везут из того края, где товар
+        # дешевле всего, — цена та же, ~15 с труда за рыбку, и товар добывается хоть где-то.
+        wg = ml.get("world_goods", [])
+        if wg:
+            world_fish, world_missing = [], []
+            for item, count, price in wg:
+                costs = [vals[b][item] for b in vals if item in vals[b]]
+                if not costs:
+                    world_missing.append(name(item))
+                    continue
+                world_fish.append((min(costs) * count / price, f"{name(item)} × {count}"))
+            world_fish.sort()
+            if world_fish:
+                metric("Почта: заказы миров — труд за рыбку", "цена товара в самом дешёвом краю / рыбок за заказ", "8–25 с",
+                       f"{world_fish[0][0]:.0f}–{world_fish[-1][0]:.0f} с ({world_fish[0][1]} — {world_fish[-1][1]})",
+                       world_fish[0][0] >= 8.0 and world_fish[-1][0] <= 25.0)
+            metric("Почта: заказ мира где-то добывается", "товары заказов миров, которых не собрать ни в одном краю", "нет",
+                   "все собираются" if not world_missing else "; ".join(world_missing), not world_missing)
         metric("Почта: все три заказа", "плата за три заказа при полном доверии / доход за смену", "≤ 110 %",
                f"{top_day} рыбок, {top_day / income_1 * 100:.0f} %", top_day / income_1 <= 1.10)
         if labor_day:

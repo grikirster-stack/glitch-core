@@ -477,7 +477,11 @@ static func _mail(pad: MailPad) -> Dictionary:
 		elif (flags & MailPad.OF_STOCK) != 0:
 			# Без «?»: запас можно держать подальше от ракеты нарочно, чтобы она его не продала.
 			where = "есть в сундуках хозяйства: донеси к ракете"
-		rows.append(_row(int(o[1]), String(Mail.TO.get(String(o[0]), "Другому краю")), "%s × %d — %s" % [DB.item_name(int(o[1])),
+		# Кому: край — по имени; мир созвездия — по названию (у клиента имени мира нет — «другому миру»).
+		var to: String = Mail.to_text(String(o[0]))
+		if to == "":
+			to = Tr.s("Другому миру") if String(o[0]) == Mail.WORLD else "Другому краю"
+		rows.append(_row(int(o[1]), to, "%s × %d — %s" % [DB.item_name(int(o[1])),
 				int(o[2]), where], Mark.OK if is_ready else Mark.IDLE, pay, pad.cell))
 	return {"title": "ПОЧТА", "note": "", "rows": rows}
 

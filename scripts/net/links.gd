@@ -16,6 +16,10 @@ extends Node
 ## мир» — и шлёт клиенту TRAVEL с адресами мира назначения. Клиент переподключается, мир
 ## прилёта забирает запись и ставит героя у дверцы своего котолёта.
 ##
+## Почта между мирами (ADR-009 § 7, этап К5): в карточке мира — чего ждёт его сосед (orders).
+## Почтовая ракета другого мира берёт такой заказ и, улетая, кладёт посылку в
+## parcels/<мир-получатель>/; получатель забирает её и кладёт в сундук своего соседа.
+##
 ## Рюкзак не летит. В каждом мире у игрока свой герой: он ждёт там, где игрок его оставил
 ## (парковка NetCoop), а новичку мир выдаёт свой стартовый набор. С игроком летит то, что
 ## лежит в его профиле: вид, навыки, рисунок из ателье и рыбки. Почему так — ADR-009 § 8.
@@ -30,6 +34,12 @@ const ALIVE_STALE: float = 12.0
 const INTAKE_EVERY: float = 1.0
 ## Запись о рейсе старше — её уже никто не ждёт: стирается.
 const FLIGHT_STALE: float = 180.0
+## Посылка, которую мир-получатель не забрал за столько секунд (его служба остановлена), стирается;
+## посылок в папке одного мира не больше стольких — дальше новые не шлём.
+const PARCEL_STALE: float = 3.0 * 86400.0
+const PARCELS_MAX: int = 64
+## Имя соседа в карточке — не длиннее.
+const KEEPER_NAME_MAX: int = 24
 ## Соседей на доске склада не больше стольких (по алфавиту имён).
 const MAX_NEIGHBORS: int = 12
 const MAX_ADDRS: int = 4
@@ -200,7 +210,7 @@ static func order_addrs(hosts: Array, port: int, here: String) -> Array:
 # ------------------------------------------------------------------ КАРТОЧКИ МИРОВ
 
 static func _ensure_dirs() -> void:
-	for sub in ["worlds", "flights"]:
+	for sub in ["worlds", "flights", "parcels"]:
 		DirAccess.make_dir_recursive_absolute(_os(dir + sub))
 
 
@@ -219,12 +229,22 @@ static func title() -> String:
 
 ## Карточка этого мира.
 static func card() -> Dictionary:
-	return {"id": id, "name": title(), "biome": World.biome,
+	var c: Dictionary = {"id": id, "name": title(), "biome": World.biome,
 			"port": int(Net.session.get("port", Net.GAME_PORT)), "addrs": Array(addrs),
 			"t": Time.get_unix_time_from_system(), "players": maxi(0, Net.peers.size() - 1),
 			"max": maxi(1, Net.max_players - 1), "proto": Net.PROTO,
 			# У мира есть порт котолётов: прилетевших встретит готовый котолёт.
 			"dock": World.port_cell.x >= 0}
+	# Сосед этого мира и чего он ждёт от других миров (почта, Mail.world_order): ключ предмета и
+	# сколько. Ключ, а не номер: так карточку прочтёт и сборка, где номера предметов другие.
+	var post: KeeperPost = World.keeper_post()
+	if post != null and is_instance_valid(post) and not post.rules().is_empty():
+		c["keeper"] = post.keeper_name()
+		var rows: Array = []
+		for o in post.world_orders():
+			rows.append([String(IDs.I.keys()[int(o[0])]), int(o[1])])
+		c["orders"] = rows
+	return c
 
 
 ## Записать карточку этого мира. false — не вышло (нет прав на папку).
@@ -291,7 +311,29 @@ static func parse_card(text: String, file_id: String) -> Dictionary:
 	return {"id": cid, "name": nm if nm != "" else cid, "biome": b if Biomes.is_known(b) else Biomes.MEADOW,
 			"port": clampi(int(v.get("port", 0)), 0, 65535), "addrs": hosts, "t": float(v.get("t", 0.0)),
 			"players": maxi(0, int(v.get("players", 0))), "max": maxi(1, int(v.get("max", 1))),
-			"proto": int(v.get("proto", 0)), "dock": bool(v.get("dock", false))}
+			"proto": int(v.get("proto", 0)), "dock": bool(v.get("dock", false)),
+			"keeper": String(v.get("keeper", "")).strip_edges().left(KEEPER_NAME_MAX), "orders": parse_items(v.get("orders"))}
+
+
+## Строки «предмет — сколько» из карточки или посылки: [[номер предмета, сколько], …]. Ключ
+## предмета — имя из IDs.I; чужой ключ, свой блок мира (у каждого мира свой) и снятый предмет
+## пропускаются, число — 1…255, строк не больше Mail.WORLD_ASKS. Для посылки (any) годится любой
+## действующий предмет, для заказа — только то, что можно просить почтой.
+static func parse_items(v, any: bool = false) -> Array:
+	var out: Array = []
+	if not (v is Array):
+		return out
+	var keys: Array = IDs.I.keys()
+	for row in v:
+		if not (row is Array) or (row as Array).size() != 2 or out.size() >= Mail.WORLD_ASKS:
+			continue
+		var item: int = keys.find(String(row[0]))
+		if item <= IDs.I.NONE or (item >= IDs.I.CUSTOM_0 and item <= IDs.I.CUSTOM_7) or DB.item_legacy(item):
+			continue
+		if not any and Mail.world_good(item).is_empty():
+			continue
+		out.append([item, clampi(int(row[1]), 1, 255)])
+	return out
 
 
 ## Почему в мир с такой карточкой сейчас нельзя ("" — можно): спит, другая версия, мест нет.
@@ -357,6 +399,22 @@ static func neighbor(world_id: String, fresh: bool = false) -> Dictionary:
 	return {}
 
 
+## Чего ждут соседи других миров (почта, Mail.world_order): [{id, item, n}] — из живых карточек
+## той же версии. Спящий мир посылку заберёт позже, но заказ от него на доску не идёт: что ему
+## нужно, мог уже привезти кто-то другой.
+static func offers() -> Array:
+	var out: Array = []
+	if not active():
+		return out
+	var now: float = Time.get_unix_time_from_system()
+	for c in neighbors():
+		if now - float(c["t"]) >= ALIVE_STALE or int(c["proto"]) != Net.PROTO:
+			continue
+		for o in c.get("orders", []):
+			out.append({"id": String(c["id"]), "item": int(o[0]), "n": int(o[1])})
+	return out
+
+
 ## Соседи для доски склада и кадра ROCKET: [{id, name, biome, why}] (why "" — летать можно).
 static func brief() -> Array:
 	var out: Array = []
@@ -408,17 +466,100 @@ static func take_flights() -> Array:
 	return out
 
 
+# ------------------------------------------------------------------ ПОСЫЛКИ ПОЧТЫ
+
+## Почтовая ракета этого мира увезла в мир dest посылку: items — [[предмет, сколько], …], nick —
+## чья ракета. false — не вышло: созвездия нет, папка получателя переполнена (его служба давно
+## не забирает посылки) или нет прав на папку.
+static func send_parcel(dest: String, nick: String, items: Array) -> bool:
+	var to: String = slug(dest)
+	if dir == "" or id == "" or to == "" or to == id or items.is_empty():
+		return false
+	var folder: String = dir + "parcels/%s/" % to
+	DirAccess.make_dir_recursive_absolute(_os(folder))
+	var d: DirAccess = DirAccess.open(folder)
+	if d == null or d.get_files().size() >= PARCELS_MAX:
+		return false
+	var rows: Array = []
+	var keys: Array = IDs.I.keys()
+	for e in items:
+		if int(e[0]) > IDs.I.NONE and int(e[0]) < keys.size() and int(e[1]) > 0:
+			rows.append([String(keys[int(e[0])]), clampi(int(e[1]), 1, 255)])
+	if rows.is_empty():
+		return false
+	var fn: String = "%s-%d-%d.json" % [id, Time.get_ticks_usec(), randi() % 1000000]
+	var f: FileAccess = FileAccess.open(folder + fn, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify({"from": id, "name": title(), "nick": nick.strip_edges().left(Chronicle.NICK_MAX),
+			"items": rows, "t": Time.get_unix_time_from_system()}))
+	f.close()
+	return true
+
+
+## Забрать посылки, пришедшие в этот мир: [{from, name, nick, items}]; файлы стираются. Посылку,
+## которую не прочесть (её как раз пишут), оставляем до следующего раза; совсем старые — стираем.
+static func take_parcels() -> Array:
+	var out: Array = []
+	if dir == "" or id == "":
+		return out
+	var folder: String = dir + "parcels/%s/" % id
+	var d: DirAccess = DirAccess.open(folder)
+	if d == null:
+		return out
+	var now: float = Time.get_unix_time_from_system()
+	for fn in d.get_files():
+		if not fn.ends_with(".json"):
+			continue
+		var v = _json(FileAccess.get_file_as_string(folder + fn))
+		if not (v is Dictionary):
+			if now - float(FileAccess.get_modified_time(folder + fn)) > PARCEL_STALE:
+				d.remove(fn)
+			continue
+		d.remove(fn)
+		if now - float(v.get("t", 0.0)) > PARCEL_STALE:
+			continue
+		var items: Array = parse_items(v.get("items"), true)
+		if items.is_empty():
+			continue
+		var from: String = slug(String(v.get("from", "")))
+		var nm: String = String(v.get("name", "")).strip_edges().left(40)
+		out.append({"from": from, "name": nm if nm != "" else from, "nick": String(v.get("nick", "")).strip_edges(),
+				"items": items})
+	return out
+
+
+## Посылки, пришедшие в этот мир, — соседу (KeeperPost.receive_parcel). Соседа в мире нет — их
+## некому принять: в журнал, и всё (заказов от такого мира и не бывает).
+static func deliver_parcels() -> void:
+	for p in take_parcels():
+		var post: KeeperPost = World.keeper_post()
+		if post != null and is_instance_valid(post) and not post.rules().is_empty():
+			post.receive_parcel(String(p["name"]), String(p["nick"]), p["items"])
+			print("СОЗВЕЗДИЕ: посылка почтой из мира «%s» — соседу" % String(p["name"]))
+		else:
+			print("СОЗВЕЗДИЕ: посылка почтой из мира «%s» — принять некому" % String(p["name"]))
+
+
 ## Стереть папку созвездия — для тестов.
 static func wipe() -> void:
 	if dir == "":
 		return
+	var parcels: DirAccess = DirAccess.open(dir + "parcels")
+	if parcels != null:
+		for sub in parcels.get_directories():
+			var pd: DirAccess = DirAccess.open(dir + "parcels/" + sub)
+			if pd != null:
+				for fn in pd.get_files():
+					pd.remove(fn)
+			DirAccess.remove_absolute(_os(dir + "parcels/" + sub))
 	for sub in ["worlds/", "flights/", ""]:
 		var d: DirAccess = DirAccess.open(dir + sub)
 		if d == null:
 			continue
 		for fn in d.get_files():
 			d.remove(fn)
-	for sub in ["worlds", "flights"]:
+	for sub in ["worlds", "flights", "parcels"]:
 		DirAccess.remove_absolute(_os(dir + sub))
 	DirAccess.remove_absolute(_os(dir).trim_suffix("/"))
 	_cache = []
@@ -438,6 +579,7 @@ func _process(delta: float) -> void:
 	if _intake_t <= 0.0:
 		_intake_t = INTAKE_EVERY
 		intake()
+		deliver_parcels()
 
 
 ## Рейсы, летящие сюда: запомнить, кого ждём; если котолёта здесь нет — прилетевший садится

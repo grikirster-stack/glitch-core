@@ -401,8 +401,8 @@ func _net_and_save() -> void:
 	var pad: MailPad = _pad()
 	pad.away = true
 	pad.till = 9
-	pad.orders = [[Biomes.SNOW, IDs.I.LOG, 45, 6, MailPad.OF_READY | MailPad.OF_DOWN],
-			[Biomes.HELL, IDs.I.LAMP, 7, 6, MailPad.OF_UP | MailPad.OF_STOCK]]
+	pad.orders = [[Biomes.SNOW, IDs.I.LOG, 45, 6, MailPad.OF_READY | MailPad.OF_DOWN, Biomes.SNOW],
+			[Biomes.HELL, IDs.I.LAMP, 7, 6, MailPad.OF_UP | MailPad.OF_STOCK, Biomes.HELL]]
 	var twin: MailPad = MachineBase.create("Mail") as MailPad
 	var used: int = twin.apply_net_state(pad.net_state())
 	ok("запись сети площадки читается обратно: хозяин, ракета в пути, ящик, заказы", used == pad.net_state().size()

@@ -38,7 +38,7 @@
 | Миры | четыре службы из таблицы выше; каждая запускает сборку по ссылке `~/.local/opt/glitch-core/current` с файлом своего мира |
 | Туннели Playit | четыре туннеля UDP, по одному порту на мир: наружный адрес из таблицы → `127.0.0.1:<порт мира>` |
 | Обновление | [`tools/server/autoupdate.py`](../tools/server/autoupdate.py) (`~/.local/lib/glitch-core/autoupdate.py`), список миров — `~/.config/glitch-core/autoupdate.toml`: все миры обновляются разом. Какую версию ставить, решает [канал](#канал-версий): сейчас — последний релиз |
-| Общая папка созвездия | `~/.local/share/glitch-links`: карточки миров, рейсы и просьбы соседей к голове (`keepers/`) |
+| Общая папка созвездия | `~/.local/share/glitch-links`: карточки миров (в карточке мира с соседом — чего он ждёт: `keeper`, `orders`), рейсы, посылки почты между мирами (`parcels/<мир>/`, ADR-009 § 7) и просьбы соседей к голове (`keepers/`) |
 | Голова соседей | [`tools/server/keeper_head.py`](../tools/server/keeper_head.py) (`~/.local/lib/glitch-core/keeper_head.py`), служба `glitch-keeper.service`; ключ MiniMax — `~/.config/glitch-core/keeper.env`. Подробно — [«Голова соседей»](#голова-соседей) |
 | Настройки набора | `~/.config/glitch-core/constellation.toml`; сам набор — `~/.local/lib/glitch-core/kit/` |
 | Мест | 40 в каждом мире |
