@@ -454,6 +454,9 @@ func linked_chest() -> Chest:
 ## Тому, чей сундук пропущен, об этом говорится один раз. boxes — и ящики запроса.
 func chests(boxes: bool = false) -> Array:
 	var all: Array = chests_near(cell, boxes)
+	# Сундук соседа по миру месту не свой (Chest.neighbour): он закрыт — добычу из него потом не
+	# забрать, а припасы из него не берутся. Хозяйство у самой таблички работает со своими сундуками.
+	all = all.filter(func(m) -> bool: return (m as Chest).neighbour() == null)
 	if not NetLapse.gone(owner_uid):
 		return all   # одиночная, своя игра по сети, хозяин в мире: как было
 	var out: Array = []
