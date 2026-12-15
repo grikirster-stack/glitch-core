@@ -71,6 +71,8 @@ const HOP_TRIES: int = 20
 const LINK: String = "@"
 ## Команда клиента «куда летим»: соседний мир — его номер в списке links с этим сдвигом.
 const LINK_ARG: int = 100
+## Книга миров: в карточке мира — не больше стольких миров, где чего-то ждут.
+const BOOK_MAX: int = 4
 ## Клиент созвездия: кругов по адресам мира назначения, потом — попыток вернуться туда,
 ## откуда летел. Мир назначения уже работает (спящий рейса не принимает), ждать нечего.
 const LINK_ROUNDS: int = 2
@@ -2004,13 +2006,60 @@ func state_dict() -> Dictionary:
 			"ln": _links_wire(), "pt": port_mode()}
 
 
-## Соседние миры для кадра ROCKET: [[имя, название, биом, почему нельзя], …].
+## Соседние миры для кадра ROCKET: [[имя, название, биом, почему нельзя, сосед, чего он ждёт], …];
+## чего ждёт — плоско: [предмет, сколько, предмет, сколько…] (PackedInt32Array — кадр короче).
 func _links_wire() -> Array:
 	var out: Array = []
 	for l in links:
+		var flat: PackedInt32Array = PackedInt32Array()
+		for o in l.get("orders", []):
+			flat.append(int(o[0]))
+			flat.append(int(o[1]))
 		out.append([String(l.get("id", "")), String(l.get("name", "")), String(l.get("biome", "")),
-				String(l.get("why", ""))])
+				String(l.get("why", "")), String(l.get("keeper", "")), flat])
 	return out
+
+
+## Соседние миры из кадра ROCKET (клиент): то же, что Links.brief. Кривое пропускается: чужой
+## предмет, то, чего почтой не просят, число вне 1…255.
+static func links_from_wire(ln) -> Array:
+	var out: Array = []
+	if not (ln is Array):
+		return out
+	for e in ln:
+		if not (e is Array) or e.size() < 4 or out.size() >= Links.MAX_NEIGHBORS:
+			continue
+		var orders: Array = []
+		if e.size() >= 6 and (e[5] is PackedInt32Array or e[5] is Array):
+			var flat: Array = Array(e[5])
+			for i in range(0, flat.size() - 1, 2):
+				var item: int = int(flat[i])
+				if DB.item_defs.has(item) and not Mail.world_good(item).is_empty() and orders.size() < Mail.WORLD_ASKS:
+					orders.append([item, clampi(int(flat[i + 1]), 1, 255)])
+		out.append({"id": String(e[0]), "name": String(e[1]).left(40), "biome": String(e[2]), "why": String(e[3]).left(24),
+				"keeper": String(e[4]).left(Links.KEEPER_NAME_MAX) if e.size() >= 5 else "", "orders": orders})
+	return out
+
+
+## Книга миров (ADR-009 § 7): чего ждут соседи других миров созвездия — [{name, keeper, text}],
+## не больше BOOK_MAX миров. Это можно отправить почтовой ракетой. Считают и хост, и клиент.
+func book_rows() -> Array:
+	var out: Array = []
+	for l in links:
+		if out.size() >= BOOK_MAX:
+			break
+		var text: String = orders_text(l.get("orders", []))
+		if text != "":
+			out.append({"name": String(l.get("name", l.get("id", "?"))), "keeper": String(l.get("keeper", "")), "text": text})
+	return out
+
+
+## «Резиновый блок ×16, Стекло ×8» ("" — ничего не ждут).
+static func orders_text(orders: Array) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for o in orders:
+		parts.append("%s ×%d" % [Tr.s(DB.item_name(int(o[0]))), int(o[1])])
+	return ", ".join(parts)
 
 
 ## Хост: состояние котолёта одному клиенту — сразу за снимком мира (NetWorld.send_snapshot).
@@ -2050,13 +2099,7 @@ func apply_state(d: Dictionary) -> void:
 	if cd < 0.0 or absf(cd - countdown) > 0.6:
 		countdown = cd
 	# Созвездие: соседи и порт — раньше цели и полёта (от них зависит, как их читать).
-	links = []
-	var ln = d.get("ln", [])
-	if ln is Array:
-		for e in ln:
-			if e is Array and e.size() >= 4 and links.size() < Links.MAX_NEIGHBORS:
-				links.append({"id": String(e[0]), "name": String(e[1]).left(40), "biome": String(e[2]),
-						"why": String(e[3]).left(24)})
+	links = links_from_wire(d.get("ln", []))
 	port = bool(d.get("pt", false))
 	var fl: bool = bool(d.get("fl", false))
 	if fl and flight < 0.0:

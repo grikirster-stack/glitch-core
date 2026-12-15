@@ -245,10 +245,7 @@ func _draw() -> void:
 		if lap:
 			blurb = "Этот сервер живёт в одном краю: котолёт взлетит, облетит «%s» и сядет на место. Летят те, кто в кабине." % Biomes.name_of(tb)
 		elif world:
-			var why: String = String(v.link_block(tb))
-			blurb = "Летим в соседний мир. %s Летят те, кто в кабине; рюкзак там свой." % blurb
-			if why != "":
-				blurb = "Соседний мир сейчас %s — рейса пока нет. Выбери другой стрелками или загляни позже." % why
+			blurb = world_blurb(v, tb, blurb)
 		elif v.visited.has(tb):
 			blurb = "Маршрут открыт. " + blurb
 		draw_multiline_string(font, Vector2(_side.position.x, mid.end.y + 22.0), blurb, HORIZONTAL_ALIGNMENT_LEFT,
@@ -325,6 +322,19 @@ func _draw() -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, br.size.x, fs, lines, Color(1.0, 0.85, 0.55) if note != "" else C_DIM)
 	draw_string(font, o + Vector2(16, _pr.size.y - 9), "Тап по стрелкам — куда летим   × — закрыть" if UI.touch_on
 			else "ЛКМ по стрелкам — куда летим   E/ESC — закрыть", HORIZONTAL_ALIGNMENT_LEFT, _pr.size.x - 32.0, fs, C_DIM)
+
+
+## Что написано под стрелками, когда цель — соседний мир: рейса нет — почему; есть — что там и
+## что рюкзак там свой; сосед того мира чего-то ждёт — что именно (книга миров, ADR-009 § 7): это
+## отправляют почтой, рюкзак туда не летит. place — «Там: …» о краю того мира.
+static func world_blurb(v, tb: String, place: String) -> String:
+	var why: String = String(v.link_block(tb))
+	if why != "":
+		return "Соседний мир сейчас %s — рейса пока нет. Выбери другой стрелками или загляни позже." % why
+	var wants: String = Voyage.orders_text(v.link_of(tb).get("orders", []))
+	if wants != "":
+		return Tr.s("Летим в соседний мир. Там ждут: %s — это отправляют почтовой ракетой. Летят те, кто в кабине; рюкзак там свой.") % wants
+	return "Летим в соседний мир. %s Летят те, кто в кабине; рюкзак там свой." % place
 
 
 func _arrow(r: Rect2, dir: int) -> void:

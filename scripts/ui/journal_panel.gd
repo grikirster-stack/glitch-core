@@ -1135,6 +1135,14 @@ func world_card() -> Array:
 		out.append(["Хроника — что было в этом мире: кто играл, рейсы котолёта, рекорды и налёты.", "dim"])
 	else:
 		out.append(["Хроника — что было в этом мире: рекорды, налёты и сигналы.", "dim"])
+	# Книга миров (ADR-009 § 7): чего ждут соседи других миров созвездия. Это отправляют
+	# почтовой ракетой — заказ мира появится на её доске.
+	var book: Array = Game.voyage.book_rows() if Game.voyage != null else []
+	if not book.is_empty():
+		out.append([Tr.s("Ждут в других мирах:"), "gold"])
+		for b in book:
+			out.append([Tr.s("«%s» — %s") % [String(b["name"]), String(b["text"])], "ask"])
+		out.append([Tr.s("Это отправляют почтовой ракетой: заказ мира появится на её доске."), "dim"])
 	return out
 
 

@@ -14,7 +14,9 @@ extends ScenarioBase
 ##  * мир-получатель забирает посылку: нужное соседу — в его сундук, ни за кем не числится;
 ##    ненужное — у таблички; хроника мира пишет, откуда посылка и от кого;
 ##  * кривые посылки не принимаются; папка получателя полна — новых не шлём;
-##  * запись почты помнит заказ мира и доверие; клиенту — старший бит номера края.
+##  * запись почты помнит заказ мира и доверие; клиенту — старший бит номера края;
+##  * книга миров: доска порта и страница «Мир» знают, чего ждут соседи других миров, — у клиента
+##    то же из кадра ROCKET; двенадцать соседей с тремя заказами — кадр всё равно влезает.
 
 const FILE: String = "res://worlds/keeper_glade.json"
 const GLADE: String = "glade"
@@ -41,6 +43,7 @@ func run() -> void:
 	Links.configure(_dir, "home")
 	await _keeper_card()
 	_read_cards()
+	_book()
 	await _orders()
 	await _flight()
 	await _receive()
@@ -113,6 +116,62 @@ func _read_cards() -> void:
 			o == [Mail.WORLD + GLADE, IDs.I.RUBBER, 6, 2] and big == [Mail.WORLD + GLADE, IDs.I.RUBBER, 6, 2]
 			and full == [Mail.WORLD + GLADE, IDs.I.RUBBER, 15, 6] and taken.is_empty(),
 			"%s | %s | %s | %s" % [str(o), str(big), str(full), str(taken)])
+
+
+# ------------------------------------------------------------------ КНИГА МИРОВ
+
+func _book() -> void:
+	var v = Game.voyage
+	_glade_card([["RUBBER", 6], ["GLASS", 20]])
+	v._recount()
+	var target: String = Voyage.LINK + GLADE
+	var l: Dictionary = v.link_of(target)
+	ok("доска порта знает, чего ждёт сосед соседнего мира", String(l.get("keeper", "")) == "Попрыгун"
+			and l.get("orders") == [[IDs.I.RUBBER, 6], [IDs.I.GLASS, 20]], str(l))
+	var rows: Array = v.book_rows()
+	var lines: PackedStringArray = PackedStringArray()
+	for r in UI.journal.world_card():
+		lines.append(String(r[0]))
+	var joined: String = " | ".join(lines)
+	var want: String = "%s ×6, %s ×20" % [DB.item_name(IDs.I.RUBBER), DB.item_name(IDs.I.GLASS)]
+	ok("книга миров на странице «Мир»: чего ждут в других мирах и как это отправить", rows.size() == 1
+			and String(rows[0]["text"]) == want and joined.contains("Ждут в других мирах:")
+			and joined.contains("«%s» — %s" % [GLADE_NAME, want]) and joined.contains("почтовой ракетой"), joined)
+	var blurb: String = StoragePanel.world_blurb(v, target, "Там: луг.")
+	ok("на доске порта под стрелками — чего там ждут и что это отправляют почтой", blurb.contains("Там ждут: " + want)
+			and blurb.contains("почтовой ракетой") and blurb.contains("рюкзак там свой"), blurb)
+	var back: Array = Voyage.links_from_wire(v._links_wire())
+	var junk: Array = Voyage.links_from_wire([["x", "X", Biomes.MEADOW, "", "Кот",
+			PackedInt32Array([IDs.I.FLOWER, 3, 99999, 2, IDs.I.COAL, 500])]])
+	var old: Array = Voyage.links_from_wire([["x", "X", Biomes.MEADOW, ""]])
+	var mine: Dictionary = {}
+	for e in back:
+		if String(e["id"]) == GLADE:
+			mine = e
+	ok("клиенту — то же в кадре ROCKET; чего почтой не просят и чужой предмет — мимо; старая запись читается",
+			String(mine.get("keeper", "")) == "Попрыгун" and mine.get("orders") == [[IDs.I.RUBBER, 6], [IDs.I.GLASS, 20]]
+			and junk.size() == 1 and junk[0]["orders"] == [[IDs.I.COAL, 255]] and old.size() == 1
+			and old[0]["orders"] == [] and String(old[0]["keeper"]) == "", "%s | %s" % [str(mine), str(junk)])
+	# Двенадцать соседей с длинными названиями и тремя заказами — кадр ROCKET всё равно влезает.
+	var many: Array = []
+	for i in Links.MAX_NEIGHBORS:
+		var wid: String = "мир%02d" % i
+		many.append(wid)
+		var f: FileAccess = FileAccess.open(_dir + "worlds/%s.json" % wid, FileAccess.WRITE)
+		f.store_string(JSON.stringify({"id": wid, "name": "Очень длинное название мира котиков №%02d" % i,
+				"biome": Biomes.SNOW, "port": 24700 + i, "addrs": ["kot%02d.example.org:31337" % i],
+				"t": Time.get_unix_time_from_system(), "players": 0, "max": 8, "proto": Net.PROTO, "dock": true,
+				"keeper": "Котик-соседушка номер %02d" % i, "orders": [["RUBBER", 200], ["GLASS", 200], ["CLOCKWORK", 200]]}))
+		f.close()
+	Links.neighbors(true)
+	v._recount()
+	var size: int = NetCodec.encode_rocket(v.state_dict()).size()
+	ok("двенадцать соседей с длинными названиями и тремя заказами — кадр ROCKET влезает", v.links.size() == Links.MAX_NEIGHBORS
+			and size <= NetCodec.ROCKET_MAX, "%d байт из %d, соседей %d" % [size, NetCodec.ROCKET_MAX, v.links.size()])
+	for wid in many:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_dir + "worlds/%s.json" % wid))
+	Links.neighbors(true)
+	v._recount()
 
 
 # ------------------------------------------------------------------ ЗАКАЗ НА ПОЧТЕ
