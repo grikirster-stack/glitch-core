@@ -15,7 +15,9 @@ extends ScenarioBase
 ##  * строки: в начале мира дня, при загрузке (со счётом) и на странице «Мир» журнала;
 ##  * меню: под кнопкой «Мир дня» — задание; выполнено — так и сказано; про вчерашний мир —
 ##    до какой смены дошёл и выполнил ли задание (не выполнил — про задание молчит);
-##    страница помещается на экран.
+##    страница помещается на экран;
+##  * по сети (§ 8): поле daily пакета GLOBAL несёт номер задания, счёт и «выполнено»; все
+##    задания в него помещаются; задания, о которых говорит клиент, — из списка.
 
 const TODAY: Dictionary = {"year": 2026, "month": 12, "day": 13}
 const YESTERDAY: Dictionary = {"year": 2026, "month": 12, "day": 12}
@@ -51,6 +53,7 @@ func run() -> void:
 	_no_village()
 	_saved()
 	_lines()
+	_net_field()
 	_menu_lines()
 	_wipe()
 	DirAccess.remove_absolute(TestEnv.file(PROFILE))
@@ -684,6 +687,40 @@ func _lines() -> void:
 	ok("страница «Мир» журнала: задание со счётом, выполненное — другим цветом; в обычном мире строки нет",
 			card == "Задание дня: добудь десять кусков руды — 4 из 10./gold"
 			and card_done == "Задание дня выполнено: посади три семечка./ok" and none, "%s | %s" % [card, card_done])
+
+
+# ------------------------------------------------------------------ ПО СЕТИ (§ 8)
+
+## Поле daily пакета GLOBAL: хост кладёт номер задания + 1, «выполнено» и счёт, клиент читает.
+## Само поле от сети не зависит — net_bits считает задание этого мира.
+func _net_field() -> void:
+	_as_daily(_day_of("seeds"))
+	Game.daily_have = 2
+	var idx: int = DailyTask.index_of("seeds")
+	var bits: int = DailyTask.net_bits()
+	var open: bool = (bits & DailyTask.NET_TASK_MASK) == idx + 1 and (bits & DailyTask.NET_DONE_BIT) == 0 \
+			and (bits >> DailyTask.NET_HAVE_SHIFT) == 2
+	Game.daily_done = true
+	var done: bool = (DailyTask.net_bits() & DailyTask.NET_DONE_BIT) != 0
+	Game.voyage.home_seed = _home0
+	Save.title = ""
+	Game.daily_key = ""
+	Game.daily_have = 0
+	Game.daily_done = false
+	var none: bool = DailyTask.net_bits() == 0
+	ok("поле daily пакета GLOBAL: номер задания, счёт и «выполнено»; без задания — ноль", idx >= 0 and open and done and none,
+			"номер %d, поле %d" % [idx, bits])
+	var fits: bool = DailyWorld.TASKS.size() + 1 <= DailyTask.NET_TASK_MASK
+	for t in DailyWorld.TASKS:
+		if int(t["need"]) > DailyTask.NET_HAVE_MAX:
+			fits = false
+	var known: bool = true
+	for key in DailyTask.CLIENT_KEYS:
+		if DailyTask.index_of(String(key)) < 0:
+			known = false
+	ok("все задания помещаются в поле (номер — пять бит, счёт — десять); задания, о которых говорит клиент, — из списка",
+			fits and known, "заданий %d" % DailyWorld.TASKS.size())
+
 
 
 # ------------------------------------------------------------------ МЕНЮ

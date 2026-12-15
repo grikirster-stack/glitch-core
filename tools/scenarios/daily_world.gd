@@ -364,6 +364,17 @@ func _nick_and_host() -> void:
 	ok("«Создать игру»: кнопка «Мир дня» кладёт номер сегодняшнего мира в поле «Номер мира»", _menu.host_seed_edit.text == "20261214"
 			and bool(form["ok"]) and int(form["seed"]) == 20261214
 			and _menu.host_daily_button.get_parent() == _menu.host_seed_edit.get_parent(), str(form))
+	# Сетевая игра на мире дня — с заданием (ADR-023, § 8): номер положила кнопка. Набранный руками
+	# или поправленный после кнопки номер, мир из сохранения и глава — без задания.
+	var filled: int = _menu.host_daily_filled
+	var with_task: int = MainMenu.host_daily_of(int(form["seed"]), filled, "", "")
+	var typed: int = MainMenu.host_daily_of(20261214, 0, "", "")
+	var edited: int = MainMenu.host_daily_of(4242, filled, "", "")
+	var loaded: int = MainMenu.host_daily_of(20261214, filled, "", "slot")
+	var chapter: int = MainMenu.host_daily_of(20261214, filled, "first_flight", "")
+	ok("«Создать игру» с кнопкой «Мир дня» — сетевая игра с заданием дня; номер руками, поправленный, мир из сохранения и глава — без задания",
+			filled == 20261214 and with_task == 20261214 and typed == 0 and edited == 0 and loaded == 0 and chapter == 0,
+			"кнопка %d: %d, руками %d, поправлен %d, из сохранения %d, глава %d" % [filled, with_task, typed, edited, loaded, chapter])
 
 
 # ------------------------------------------------------------------ НАСТОЯЩИЙ ПУТЬ

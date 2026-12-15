@@ -624,6 +624,11 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 			# хост забирает из его рюкзака, что просили, и кладёт награду.
 			var errand: Dictionary = CityBoard.hand_in(p, int(a["n"]))
 			return {"ok": bool(errand["ok"]), "text": String(errand["text"]), "chest": null}
+		Op.DAILY:
+			# Задание дня (ADR-023, § 8): у героя клиента случилось то, что бывает только у него
+			# (труба своего дома, телескоп, тайник), — хост сверяет место и засчитывает общий счёт.
+			var daily: Dictionary = DailyTask.net_note(p, int(a["task"]))
+			return {"ok": bool(daily["ok"]), "text": String(daily["text"]), "chest": null}
 		Op.VOYAGE:
 			# Котолёт (docs/rocket.md): сесть/выйти, кнопка, построить, куда летим.
 			var vs: String = Game.voyage.net_cmd(p, int(a["act"]), int(a["arg"])) if Game.voyage != null else ""
