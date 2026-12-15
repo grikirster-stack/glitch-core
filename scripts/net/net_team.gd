@@ -220,7 +220,7 @@ func _press_g(p: Player) -> void:
 	var cd: float = float(_cd.get(id, 0.0))
 	if cd > 0.0:
 		stats["cooldown"] = int(stats["cooldown"]) + 1
-		p._notify("Перекличка — через %d с" % ceili(cd), Color(0.85, 0.85, 0.7))
+		p._notify(tr("Перекличка — через %d с") % ceili(cd), Color(0.85, 0.85, 0.7))
 		return
 	_cd[id] = Balance.MP_ROLLCALL_COOLDOWN
 	_answered.clear()
@@ -245,7 +245,7 @@ func _friendly_slash(p: Player) -> void:
 			continue
 		p.slash_cd = Balance.MP_FRIENDLY_SLASH_CD
 		p._sfx_here("place", -4.0, 1.7)
-		p._notify("Свой: %s" % o.nick, Color(0.85, 0.9, 1.0))
+		p._notify(tr("Свой: %s") % o.nick, Color(0.85, 0.9, 1.0))
 		stats["friendly"] = int(stats["friendly"]) + 1
 		return
 
@@ -292,7 +292,7 @@ func _apply_event(kind: int, slot: int) -> void:
 		window_left = ANSWER_WINDOW
 		caller_nick = nick_of_slot(slot)
 		stats["calls"] = int(stats["calls"]) + 1
-		Game.notify("%s: перекличка! [G] — ответить" % caller_nick, C_CALL)
+		Game.notify(tr("%s: перекличка! [G] — ответить") % caller_nick, C_CALL)
 	else:
 		stats["answers"] = int(stats["answers"]) + 1
 	if mine and own.net_role == Player.NetRole.OWNER:

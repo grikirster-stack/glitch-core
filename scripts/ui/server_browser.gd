@@ -84,7 +84,7 @@ static func row_text(e: Dictionary) -> String:
 	var reason: String = String(e.get("reason", ""))
 	var tail: String = Tr.s("%s:%d    версия %s · протокол %d") % [String(e.get("ip", "")), int(e.get("port", 0)),
 			String(e.get("build", "?")), int(e.get("proto", 0))]
-	return head + "\n" + tail + ("    — " + reason if reason != "" else "")
+	return head + "\n" + tail + ("    — " + Tr.s(reason) if reason != "" else "")
 
 
 func _rebuild() -> void:
@@ -108,7 +108,7 @@ func _rebuild() -> void:
 		b.text = row_text(e)
 		var bad: bool = String(e["reason"]) != ""
 		b.disabled = bad
-		b.tooltip_text = String(e["reason"]) if bad else tr("Войти")
+		b.tooltip_text = tr(String(e["reason"])) if bad else tr("Войти")
 		b.add_theme_color_override("font_color", OK_COLOR)
 		b.add_theme_color_override("font_disabled_color", GREY_COLOR)
 		b.set_meta("entry", e)

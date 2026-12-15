@@ -131,7 +131,7 @@ jobs:
         run: |
           set -euo pipefail
           url="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
-          curl -fsSL "$url" -o godot.zip
+          curl -fsSL --retry 5 --retry-delay 15 --retry-all-errors "$url" -o godot.zip
           unzip -q godot.zip
           mv "Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
           chmod +x /usr/local/bin/godot
@@ -180,7 +180,7 @@ jobs:
         run: |
           set -euo pipefail
           url="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
-          curl -fsSL "$url" -o "$RUNNER_TEMP/godot.zip"
+          curl -fsSL --retry 5 --retry-delay 15 --retry-all-errors "$url" -o "$RUNNER_TEMP/godot.zip"
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
           mv "$RUNNER_TEMP/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
           chmod +x /usr/local/bin/godot
@@ -199,7 +199,7 @@ jobs:
         run: |
           set -euo pipefail
           url="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
-          curl -fsSL "$url" -o "$RUNNER_TEMP/templates.tpz"
+          curl -fsSL --retry 5 --retry-delay 15 --retry-all-errors "$url" -o "$RUNNER_TEMP/templates.tpz"
           dir="$HOME/.local/share/godot/export_templates/$GODOT_TEMPLATES_DIR"
           mkdir -p "$dir"
           unzip -j -o "$RUNNER_TEMP/templates.tpz" \

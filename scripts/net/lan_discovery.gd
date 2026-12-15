@@ -318,13 +318,13 @@ static func decode_answer(b: PackedByteArray) -> Dictionary:
 ## (как в рукопожатии Net.check_hello: две "dev" равны).
 static func incompat_reason(e: Dictionary, proto: int, build: String) -> String:
 	if int(e.get("proto", -1)) != proto:
-		return "другой протокол: у хоста %d, у вас %d" % [int(e.get("proto", -1)), proto]
+		return Tr.s("другой протокол: у хоста %d, у вас %d") % [int(e.get("proto", -1)), proto]
 	if String(e.get("build", "")) != build:
-		return "другая версия: у хоста %s, у вас %s" % [String(e.get("build", "")), build]
+		return Tr.s("другая версия: у хоста %s, у вас %s") % [String(e.get("build", "")), build]
 	if int(e.get("n", 0)) >= int(e.get("max", 0)):
 		return NetScript.R_FULL
 	if bool(e.get("pw", false)):
-		return "игра с паролем — нужна новая версия"
+		return "игра с паролем — нужна новая версия"   # i18n: таблица — причину переводит список игр
 	return ""
 
 

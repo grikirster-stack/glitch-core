@@ -1180,6 +1180,7 @@ static func _get_str8(s: StreamPeerBuffer):
 ## поднимите Net.PROTO и обновите хэш.
 static func schema_sample() -> PackedByteArray:
 	var out: PackedByteArray = PackedByteArray()
+	# i18n: нет — образцы кадров для хэша схемы (tools/net_test.gd): слова в них не для игрока
 	var parts: Array = [
 		encode_hello({"proto": 1, "build": "dev", "uid": 123456789012, "nick": "Аня", "look": 0x1234,
 				"chest": "04400440414444444444444404444440004444000004400000000000", "light": 0x85}),
@@ -1263,6 +1264,7 @@ static func schema_sample() -> PackedByteArray:
 	out.append_array(coop_schema_sample())   # MP-I (#94)
 	out.append_array(team_schema_sample())   # MP-J (#95)
 	out.append_array(chat_schema_sample())   # чат (docs/chat.md)
+	# i18n: нет — образец кадра для хэша схемы
 	out.append_array(encode_mission({"id": "siege", "stage": 1, "stages": 2, "title": "Осада",
 			"goals": [["Дожить до рассвета", 0, 1]], "hint": "Q — импульс", "result": 0,
 			"rt": "", "rx": ""}))   # ADR-004
@@ -1371,6 +1373,7 @@ static func phantom_spawn_data(id: int, d: Dictionary) -> Dictionary:
 
 ## Образцы раздела для schema_sample (хэш в net_test): смена — поднять Net.PROTO.
 static func schema_sample_phantoms() -> PackedByteArray:
+	# i18n: нет — образец кадра для хэша схемы
 	var out: PackedByteArray = encode_phantom_spawn(4097, {"kind": 4, "pack": 3, "name": "Ефим Л.",
 			"pos": Vector2(5120.25, 1400.5)})
 	out.append_array(var_to_bytes(Ent.keys()))
@@ -1957,7 +1960,7 @@ static func inv_schema_sample() -> PackedByteArray:
 		encode_inv_args(InvOp.NAP, {"npc": 0xFF}),
 		encode_chest(cell_idx(Vector2i(320, 90)), CHEST_OPEN, [[9, 99], [0, 0], [255, 65535]]),
 		encode_tech(TechEv.UNLOCK, 12, 1),
-		encode_tech(TechEv.FRAGMENT, 0, 0, "…сигнал с глубины 40…"),
+		encode_tech(TechEv.FRAGMENT, 0, 0, "…сигнал с глубины 40…"),   # i18n: нет — образец кадра для хэша схемы
 	]
 	for p in parts:
 		out.append_array(encode_u32((p as PackedByteArray).size()))
@@ -2137,7 +2140,7 @@ static func coop_schema_sample() -> PackedByteArray:
 		encode_coop_relay({9: 24, 3: 48}, {9: 30, 3: 60}),
 		encode_coop_core(0x7F, Vector2i(320, 90)),
 		encode_coop_core(0x15, Vector2i(-1, -1)),
-		encode_coop_stats([120, 30, 7, 2], [["Аня", 1], ["Борис", 0]]),
+		encode_coop_stats([120, 30, 7, 2], [["Аня", 1], ["Борис", 0]]),   # i18n: нет — образец кадра для хэша схемы
 		encode_coop_away([["С возвращением! Тебя не было 3 ч.", 0], ["В сундуках прибавилось: уголь × 48.", 9]]),   # i18n: нет — образец кадра для хэша схемы
 	]
 	for p in parts:
@@ -2279,7 +2282,7 @@ static func decode_chat(b: PackedByteArray) -> Dictionary:
 ## Образцы сообщений чата для schema_sample().
 static func chat_schema_sample() -> PackedByteArray:
 	var out: PackedByteArray = PackedByteArray()
-	for p in [encode_chat(ChatEv.PHRASE, 2, 5), encode_chat(ChatEv.TEXT, 3, 0, "Привет, я тут!", 513),
+	for p in [encode_chat(ChatEv.PHRASE, 2, 5), encode_chat(ChatEv.TEXT, 3, 0, "Привет, я тут!", 513),   # i18n: нет — образец кадра
 			encode_chat_npc(1, 0, 1, 2), encode_chat(ChatEv.FIX, 3, 0, "мур мяу!", 513),   # i18n: нет — образец кадра
 			encode_chat_report(2, 1, 513)]:
 		out.append_array(encode_u32((p as PackedByteArray).size()))

@@ -68,9 +68,10 @@ FORMS_CALLS = {"Tr.n": 1, "Lore._plural": 1, "_plural": 1}
 # Где в вызове стоит контекст (msgctxt), если он есть.
 CONTEXT_ARG = {"tr": 1, "atr": 1, "Tr.s": 1, "Tr.f": 2, "TranslationServer.translate": 1, "tr_n": 3, "atr_n": 3}
 # Функции, которые сами переводят строку, отданную им целиком: имя → место аргумента.
-# p.tell(…) героя и _tell_owner(…) построек доносят её до Game.notify — у своего героя или
-# у клиента, которому строку шлёт хост: целая строка переводится там, где её покажут.
-SINK_CALLS = {"Game.notify": 0, "tell": 0, "_tell_owner": 0}
+# p.tell(…) и p._notify(…) героя, _tell_owner(…) построек и NetCoop.team_notify(…) доносят её
+# до Game.notify — у своего героя или у клиента, которому строку шлёт хост (событие NOTIFY
+# клиент показывает тем же Game.notify): целая строка переводится там, где её покажут.
+SINK_CALLS = {"Game.notify": 0, "tell": 0, "_tell_owner": 0, "_notify": 0, "team_notify": 0}
 # Вызовы журнала: их строки не для игрока.
 LOG_CALLS = {"print", "prints", "print_rich", "printerr", "print_debug", "push_error", "push_warning", "assert"}
 # Свойства узлов, которые движок переводит сам.
