@@ -315,9 +315,9 @@ static func tell_skipped(mine, other) -> void:
 ## которое её пропускает.
 static func skipped_text(uid: int, kind: String, other: String) -> String:
 	var item: int = MachineBase.machine_item_id(kind)
-	var what: String = DB.item_name(item) if item != IDs.I.NONE else Tr.s("Постройка")
+	var what: String = Tr.s(DB.item_name(item)) if item != IDs.I.NONE else Tr.s("Постройка")
 	var into: int = MachineBase.machine_item_id(other)
-	var where: String = DB.item_name(into).to_lower() if into != IDs.I.NONE else Tr.s("постройка")
+	var where: String = Tr.s(DB.item_name(into)).to_lower() if into != IDs.I.NONE else Tr.s("постройка")
 	var who: String = nick_of(uid)
 	if who != "":
 		return Tr.f("{what} котика {who} работает только с его постройками, пока его нет в мире. Твоя постройка рядом ({where}) не в счёт.",
@@ -348,7 +348,7 @@ static func waiting_text(uid: int) -> String:
 ## Что сказать хозяину постройки вида kind о запертом сундуке хозяина uid, из которого она не берёт.
 static func refused_text(uid: int, kind: String) -> String:
 	var item: int = MachineBase.machine_item_id(kind)
-	var what: String = DB.item_name(item) if item != IDs.I.NONE else Tr.s("Постройка")
+	var what: String = Tr.s(DB.item_name(item)) if item != IDs.I.NONE else Tr.s("Постройка")
 	var who: String = nick_of(uid)
 	if who != "":
 		return Tr.f("{what}: сундук котика {who} заперт, пока его нет в мире, — из него не берёт.", {"what": what, "who": who})

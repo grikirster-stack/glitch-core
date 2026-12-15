@@ -234,7 +234,7 @@ static func return_hand(p: Player, chest, hand: Array) -> void:
 ## рюкзака: на телефоне стоя там 488 px (замер: самое длинное имя и «×64» — 486 px). В гостях
 ## (at_door) — в домике и в каюте котолёта — вещь летит за дверь, на улицу.
 static func drop_text(id: int, n: int, at_door: bool = false) -> String:
-	var args: Dictionary = {"item": DB.item_name(id), "n": n}
+	var args: Dictionary = {"item": Tr.s(DB.item_name(id)), "n": n}
 	if at_door:
 		return Tr.f("За дверь: {item} ×{n}. Отойди и вернись — возьмёшь.", args)
 	return Tr.f("Брошено: {item} ×{n}. Отойди и вернись — возьмёшь.", args)

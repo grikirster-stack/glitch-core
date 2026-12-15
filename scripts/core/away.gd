@@ -344,7 +344,7 @@ static func farm_lines(farm: Dictionary, dawns: int = 0) -> Array:
 	if bool(farm.get("pail_full", false)):
 		out.append([Tr.s("Копилки полны — забери рыбки."), IDs.I.FISH_PAIL])
 	if int(farm.get("short", IDs.I.NONE)) != IDs.I.NONE:
-		out.append([Tr.s("Мастеру не хватило: %s.") % DB.item_name(int(farm["short"])).to_lower(), int(farm["short"])])
+		out.append([Tr.s("Мастеру не хватило: %s.") % Tr.s(DB.item_name(int(farm["short"]))).to_lower(), int(farm["short"])])
 	if bool(farm.get("done", false)):
 		out.append([Tr.s("Заказы в ящиках набраны — котики ждут новых."), IDs.I.ORDER_BOX])
 	return out
@@ -374,7 +374,7 @@ static func _listed(counts: Dictionary) -> String:
 	var ids: Array = _sorted(counts)
 	var parts: PackedStringArray = PackedStringArray()
 	for id in ids.slice(0, RIPE_SHOWN):
-		parts.append("%s × %d" % [DB.item_name(int(id)).to_lower(), int(counts[id])])
+		parts.append("%s × %d" % [Tr.s(DB.item_name(int(id))).to_lower(), int(counts[id])])
 	if ids.size() > RIPE_SHOWN:
 		parts.append(Tr.s("и ещё"))
 	return ", ".join(parts)
@@ -398,7 +398,7 @@ static func ore_line(added: Dictionary) -> String:
 	for tid in World.REGROW_ORES:
 		var n: int = int(added.get(tid, 0))
 		if n > 0:
-			parts.append("%s + %d" % [DB.tile_name(tid).to_lower(), n])
+			parts.append("%s + %d" % [Tr.s(DB.tile_name(tid)).to_lower(), n])
 	return "" if parts.is_empty() else Tr.s("Пока тебя не было, в шахтах подросло: %s.") % ", ".join(parts)
 
 
