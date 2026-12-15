@@ -33,18 +33,18 @@ func _init() -> void:
 
 
 func job_text() -> String:
-	return "возит груз на тележке"
+	return tr("возит груз на тележке")
 
 
 func place_name() -> String:
-	return "тележка"
+	return tr("тележка")
 
 
 ## Тележке нужен сундук за спиной и постройка впереди, которая принимает груз.
 func setup_problem() -> String:
 	if source() == null:
-		return "сзади нет сундука"
-	return "" if _has_target() else "везти некуда"
+		return tr("сзади нет сундука")
+	return "" if _has_target() else tr("везти некуда")
 
 
 ## Есть ли впереди (не дальше CART_REACH клеток) постройка, куда возят: сундук или то, что
@@ -255,8 +255,8 @@ func interact(p) -> void:
 		p.tell("Тележка снова возит всё подряд.", Color(0.75, 1.0, 0.7))
 	else:
 		only = shown
-		p.tell("Тележка возит только: %s. Покажи ту же вещь ещё раз — и она снова повезёт всё подряд."
-				% DB.item_name(only).to_lower(), Color(0.75, 1.0, 0.7))
+		p.tell(tr("Тележка возит только: %s. Покажи ту же вещь ещё раз — и она снова повезёт всё подряд.")
+				% Tr.s(DB.item_name(only)).to_lower(), Color(0.75, 1.0, 0.7))
 	_sound("pickup", -10.0, 1.2)
 	if state == St.IDLE:
 		_timer = minf(_timer, 0.2)
@@ -270,17 +270,17 @@ func logic_hint() -> String:
 	var me = Game.player
 	var shown: int = _shown_by(me)
 	if _can_sample(shown) and (owner_uid < 0 or mine(me)):
-		return "[E] — возить всё подряд" if shown == only else "[E] — возить только: %s" % DB.item_name(shown).to_lower()
+		return tr("[E] — возить всё подряд") if shown == only else tr("[E] — возить только: %s") % Tr.s(DB.item_name(shown)).to_lower()
 	if worker > 0:
 		return super()
-	return super() + " · ПКМ — повернуть"
+	return super() + tr(" · ПКМ — повернуть")
 
 
 func status_line() -> String:
-	var tail: String = (" Возит только: %s." % DB.item_name(only).to_lower()) if only != IDs.I.NONE \
-			else " Чтобы возила одно — возьми такую вещь из сундука за ней и нажми E."
+	var tail: String = (tr(" Возит только: %s.") % Tr.s(DB.item_name(only)).to_lower()) if only != IDs.I.NONE \
+			else tr(" Чтобы возила одно — возьми такую вещь из сундука за ней и нажми E.")
 	if worker > 0 and state == St.IDLE and (why == Why.NO_TARGET or why == Why.NO_SOURCE):
-		return super() + " Тележку можно повернуть: стрелка на столбике — куда везти." + tail
+		return super() + tr(" Тележку можно повернуть: стрелка на столбике — куда везти.") + tail
 	# Сундук за спиной заперт (NetLapse): поворот и образец не помогут — нужен свой сундук.
 	if worker > 0 and state == St.IDLE and why == Why.LOCKED:
 		return super() + tr(" Хозяина сундука за тележкой нет в мире: взять из него нельзя. Поставь за ней свой сундук.")
@@ -289,7 +289,7 @@ func status_line() -> String:
 
 func why_short() -> String:
 	if state == St.IDLE and why == Why.NOTHING:
-		return "нечего везти"
+		return tr("нечего везти")
 	return super()
 
 

@@ -153,19 +153,25 @@ func critter_name(i: int) -> String:
 func catch(i: int, hero = null) -> String:
 	if i < 0 or i >= critters.size() or float(critters[i]["gone"]) > 0.0:
 		return ""
-	var who: String = "рыбку" if String(critters[i]["kind"]) == "fish" else "рачка"
+	var is_fish: bool = String(critters[i]["kind"]) == "fish"
 	if Net.is_client():
 		InvOps.send(NetCodec.InvOp.FISH, {}, func(ok: bool, text: String) -> void:
 			if ok and i < critters.size():
 				critters[i]["gone"] = RESPAWN
 			if text != "":
-				Game.notify(("Поймал %s! %s" % [who, text]) if ok else text, Color(0.7, 0.9, 1.0)))
+				Game.notify(_caught(is_fish, text) if ok else text, Color(0.7, 0.9, 1.0)))
 		return ""
 	var res: Dictionary = Fishery.catch_by_hand(hero if hero != null else Game.player)
 	if not bool(res["ok"]):
 		return String(res["text"])
 	critters[i]["gone"] = RESPAWN
-	return "Поймал %s! %s" % [who, String(res["text"])]
+	return _caught(is_fish, String(res["text"]))
+
+
+## «Поймал рыбку! В озере осталось: рыбы 8 из 12.» — целой фразой на каждую живность: падеж
+## («рыбку», «рачка») переводчику не нужен.
+func _caught(is_fish: bool, rest: String) -> String:
+	return (tr("Поймал рыбку! %s") if is_fish else tr("Поймал рачка! %s")) % rest
 
 
 func _draw() -> void:

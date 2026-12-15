@@ -39,11 +39,11 @@ func has_time_animation() -> bool:
 
 
 func job_text() -> String:
-	return "сторожит по ночам у поста"
+	return tr("сторожит по ночам у поста")
 
 
 func place_name() -> String:
-	return "пост"
+	return tr("пост")
 
 
 func _sleeps_now() -> bool:
@@ -56,15 +56,15 @@ func joins_pool() -> bool:
 
 
 func _sleep_text() -> String:
-	return "спит до заката"
+	return tr("спит до заката")
 
 
 func _work_text() -> String:
-	return "сторожит"
+	return tr("сторожит")
 
 
 func count_text() -> String:
-	return "прогнал теней: %d" % moved if moved > 0 else ""
+	return tr("прогнал теней: %d") % moved if moved > 0 else ""
 
 
 # ------------------------------------------------------------------ НОЧЬ
@@ -141,9 +141,9 @@ func scare() -> int:
 
 func status_line() -> String:
 	if worker <= 0:
-		return "Пост сторожа: место свободно. Расколдуй ночью котика-ниндзя — он будет ходить тут с фонарём и звоном прогонять теней."
+		return tr("Пост сторожа: место свободно. Расколдуй ночью котика-ниндзя — он будет ходить тут с фонарём и звоном прогонять теней.")
 	if state == St.WORK or (state == St.IDLE and why == Why.NONE):
-		return "%s сторожит: раз в %d секунд звонит в колокольчик — тени ближе %d клеток убегают. За ночь прогнал: %d." % [
+		return tr("%s сторожит: раз в %d секунд звонит в колокольчик — тени ближе %d клеток убегают. За ночь прогнал: %d.") % [
 				worker_name(), int(Balance.GUARD_EVERY) + 1, Balance.GUARD_RADIUS, moved]
 	return super()
 
@@ -151,9 +151,9 @@ func status_line() -> String:
 ## Плашка ПК вмещает около 60 знаков вместе с « · [X] — забрать» (сценарий guard_post).
 func logic_hint() -> String:
 	if worker <= 0:
-		return "Пост ждёт котика-ниндзя"
+		return tr("Пост ждёт котика-ниндзя")
 	if state == St.WORK or (state == St.IDLE and why == Why.NONE):
-		return "[E] — %s сторожит, прогнал %d" % [worker_name(), moved]
+		return tr("[E] — %s сторожит, прогнал %d") % [worker_name(), moved]
 	return super()
 
 

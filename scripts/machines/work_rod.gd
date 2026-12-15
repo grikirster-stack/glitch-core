@@ -51,11 +51,11 @@ func has_time_animation() -> bool:
 
 
 func job_text() -> String:
-	return "ловит рыбу у удочки"
+	return tr("ловит рыбу у удочки")
 
 
 func place_name() -> String:
-	return "удочка"
+	return tr("удочка")
 
 
 # ------------------------------------------------------------------ ВОДА
@@ -148,10 +148,10 @@ func interact(p) -> void:
 		return
 	_look()
 	if water == Vector2i.ZERO:
-		p.tell("Удочке нужна вода не дальше %d клеток: поставь её на берегу." % Balance.ROD_REACH, Color(1.0, 0.85, 0.6))
+		p.tell(tr("Удочке нужна вода не дальше %d клеток: поставь её на берегу.") % Balance.ROD_REACH, Color(1.0, 0.85, 0.6))
 		return
 	if fish_cap <= 0:
-		p.tell("Тут мелко: рыбе нужно хотя бы %d клеток воды." % Balance.POND_MIN_CELLS, Color(1.0, 0.85, 0.6))
+		p.tell(tr("Тут мелко: рыбе нужно хотя бы %d клеток воды.") % Balance.POND_MIN_CELLS, Color(1.0, 0.85, 0.6))
 		return
 	if cast != Cast.IDLE and p != _angler:
 		p.tell("Удочка занята: рыбачит другой котик.", Color(1.0, 0.85, 0.6))
@@ -164,7 +164,7 @@ func interact(p) -> void:
 						Color(1.0, 0.85, 0.6))
 				return
 			if not Fishery.bites(b):
-				p.tell("Не клюёт: %s. Дай ей подрасти — рыба размножается сама, а в пустом озере некому." % Fishery.stock_text(
+				p.tell(tr("Не клюёт: %s. Дай ей подрасти — рыба размножается сама, а в пустом озере некому.") % Fishery.stock_text(
 						fish_n, fish_cap), Color(1.0, 0.85, 0.6))
 				return
 			cast = Cast.CAST
@@ -196,7 +196,7 @@ func interact(p) -> void:
 			else:
 				Game.give_fish(p, 1)
 				Farm.note(WormPets.uid_of(p), "fish", 1)
-				p.tell("Поймал рыбку! В воде осталось: %s." % Fishery.stock_text(fish_n, fish_cap), Color(0.75, 1.0, 0.7))
+				p.tell(tr("Поймал рыбку! В воде осталось: %s.") % Fishery.stock_text(fish_n, fish_cap), Color(0.75, 1.0, 0.7))
 	queue_redraw()
 
 
@@ -208,14 +208,14 @@ func _feed(p) -> void:
 		p.tell("Кормить некого: в воде у удочки рыбы нет.", Color(1.0, 0.85, 0.6))
 		return
 	if float(b["fed"]) > 0.0:
-		p.tell("Рыба сыта: корма хватит ещё на %d с." % int(ceil(float(b["fed"]))), Color(1.0, 0.85, 0.6))
+		p.tell(tr("Рыба сыта: корма хватит ещё на %d с.") % int(ceil(float(b["fed"]))), Color(1.0, 0.85, 0.6))
 		return
 	var id: int = int(p.inv.selected_stack().id)
 	p.inv.remove_at(p.inv.selected, 1)
 	b["fed"] = Balance.POND_FEED_TIME
 	_look()
 	_sound("pickup", -10.0, 1.1)
-	p.tell("%s — рыбе: смену она растёт вдвое быстрее." % DB.item_name(id), Color(0.75, 1.0, 0.7))
+	p.tell(tr("%s — рыбе: смену она растёт вдвое быстрее.") % Tr.s(DB.item_name(id)), Color(0.75, 1.0, 0.7))
 
 
 # ------------------------------------------------------------------ РАБОТНИК
@@ -225,10 +225,10 @@ func _feed(p) -> void:
 ## удочка (_look, у клиента — из записи сети).
 func setup_problem() -> String:
 	if water == Vector2i.ZERO:
-		return "нужна вода рядом"
+		return tr("нужна вода рядом")
 	if fish_cap <= 0:
-		return "тут мелко для рыбы"
-	return "поставь копилку рядом" if linked_pail() == null else ""
+		return tr("тут мелко для рыбы")
+	return tr("поставь копилку рядом") if linked_pail() == null else ""
 
 
 ## Дело есть, когда у удочки вода, в ней клюёт, а в казне есть место: удочка стоит в зоне
@@ -283,13 +283,13 @@ func _finish_trip() -> void:
 func _why_text() -> String:
 	match why:
 		Why.NO_SOURCE:
-			return "ждёт: рядом нет воды"
+			return tr("ждёт: рядом нет воды")
 		Why.NOTHING:
-			return "ждёт: рыбы мало"
+			return tr("ждёт: рыбы мало")
 		Why.NO_CHEST:
-			return "ждёт: поставь копилку рядом"
+			return tr("ждёт: поставь копилку рядом")
 		Why.CHEST_FULL:
-			return "ждёт: %s" % FishPail.full_text(owner_uid)
+			return tr("ждёт: %s") % FishPail.full_text(owner_uid)
 	return super()
 
 
@@ -306,11 +306,11 @@ func why_short() -> String:
 	if state == St.IDLE:
 		match why:
 			Why.NO_SOURCE:
-				return "нет воды"
+				return tr("нет воды")
 			Why.NOTHING:
-				return "рыбы мало"
+				return tr("рыбы мало")
 			Why.NO_CHEST:
-				return "нет копилки"
+				return tr("нет копилки")
 			Why.CHEST_FULL:
 				return FishPail.full_text(owner_uid)
 	return super()
@@ -322,23 +322,23 @@ func logic_hint() -> String:
 	var me = Game.player
 	if cast == Cast.IDLE and fish_n >= 1 and me != null and is_instance_valid(me) and me.get("inv") != null \
 			and WormPets.is_treat(int(me.inv.selected_stack().id)):
-		return "Рыба сыта: растёт вдвое быстрее" if fed else "[E] — покормить рыбу: вырастет быстрее"
+		return tr("Рыба сыта: растёт вдвое быстрее") if fed else tr("[E] — покормить рыбу: вырастет быстрее")
 	if worker > 0:
 		return super()
 	if water == Vector2i.ZERO:
-		return "Удочке нужна вода рядом"
+		return tr("Удочке нужна вода рядом")
 	if fish_cap <= 0:
-		return "Тут мелко: рыбе нужно %d клеток воды" % Balance.POND_MIN_CELLS
+		return tr("Тут мелко: рыбе нужно %d клеток воды") % Balance.POND_MIN_CELLS
 	match cast:
 		Cast.CAST:
-			return "Жди: поплавок нырнёт — жми [E]"
+			return tr("Жди: поплавок нырнёт — жми [E]")
 		Cast.BITE:
-			return "[E] — клюёт! Тяни!"
+			return tr("[E] — клюёт! Тяни!")
 	if fish_n < 1:
-		return "Рыбы нет: выпусти сюда мальков из ведра"
+		return tr("Рыбы нет: выпусти сюда мальков из ведра")
 	if float(fish_n) < Balance.FISH_MIN:
-		return "Не клюёт: %s, пусть подрастёт" % Fishery.stock_text(fish_n, fish_cap)
-	return "[E] — закинуть удочку: %s" % Fishery.stock_text(fish_n, fish_cap)
+		return tr("Не клюёт: %s, пусть подрастёт") % Fishery.stock_text(fish_n, fish_cap)
+	return tr("[E] — закинуть удочку: %s") % Fishery.stock_text(fish_n, fish_cap)
 
 
 ## Телефон: пока удочка закинута, плашка над хотбаром говорит «жди» и «тяни», а не «Забрать».
@@ -351,10 +351,10 @@ func status_line() -> String:
 	if worker > 0:
 		return super()
 	var miss: String = lacks()
-	var tail: String = (" А пока: %s." % miss) if miss != "" else ""
+	var tail: String = (tr(" А пока: %s.") % miss) if miss != "" else ""
 	if Workers.pool_size(self) > 0:
-		return "Удочка: рыбачь сам (E) — или подожди: свободный работник придёт рыбачить сам и будет носить рыбки в копилку.%s" % tail
-	return "Удочка: рыбачь сам (E) или расколдуй ночью котика-ниндзя — он останется рыбаком и будет носить рыбки в копилку.%s" % tail
+		return tr("Удочка: рыбачь сам (E) — или подожди: свободный работник придёт рыбачить сам и будет носить рыбки в копилку.%s") % tail
+	return tr("Удочка: рыбачь сам (E) или расколдуй ночью котика-ниндзя — он останется рыбаком и будет носить рыбки в копилку.%s") % tail
 
 
 func _on_destroyed() -> void:
