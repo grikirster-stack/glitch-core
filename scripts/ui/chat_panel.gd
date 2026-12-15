@@ -106,8 +106,8 @@ func refresh() -> void:
 	var why: String = NetChat.text_closed_reason()
 	text_row.visible = why == ""
 	text_note.visible = why != ""
-	text_note.text = why + ". Выбери фразу:" if why != "" else ""
-	title_hint.text = "" if UI.touch_on else ("Enter — отправить   Esc — закрыть" if why == "" else "Esc — закрыть")
+	text_note.text = tr(why) + tr(". Выбери фразу:") if why != "" else ""
+	title_hint.text = "" if UI.touch_on else (tr("Enter — отправить   Esc — закрыть") if why == "" else tr("Esc — закрыть"))
 	if chat == null:
 		return
 	_serial = chat.serial
@@ -125,7 +125,8 @@ func refresh() -> void:
 		label.add_theme_color_override("font_color", NetChat.C_OWN if bool(msg["own"]) else NetChat.C_CHAT)
 		var mute: Button = slot["mute"]
 		mute.visible = not bool(msg["own"])
-		mute.text = "слушать" if chat.is_muted(String(msg["nick"]), String(msg.get("tag", ""))) else "не слушать"
+		# Подпись кнопки — ключ: надпись переводит движок (и при смене языка).
+		mute.text = "слушать" if chat.is_muted(String(msg["nick"]), String(msg.get("tag", ""))) else "не слушать"   # i18n: таблица
 		mute.set_meta("nick", String(msg["nick"]))
 		mute.set_meta("tag", String(msg.get("tag", "")))
 		# Пожаловаться можно на игрока; сосед по миру (слот −1) говорит фразами своего файла.
@@ -168,7 +169,7 @@ func _on_mute(button: Button) -> void:
 		return
 	var nick: String = String(button.get_meta("nick", ""))
 	var now_muted: bool = chat.toggle_mute(nick, String(button.get_meta("tag", "")))
-	Game.notify(("Больше не слушаем: %s" if now_muted else "Снова слушаем: %s") % nick, C_WARN)
+	Game.notify((tr("Больше не слушаем: %s") if now_muted else tr("Снова слушаем: %s")) % nick, C_WARN)
 	refresh()
 
 
@@ -270,7 +271,7 @@ func _build() -> void:
 	var head: HBoxContainer = HBoxContainer.new()
 	head.add_theme_constant_override("separation", 12)
 	page.add_child(head)
-	var title: Label = MainMenu.make_label("Чат", 22, MainMenu.ACCENT)
+	var title: Label = MainMenu.make_label("Чат", 22, MainMenu.ACCENT)   # i18n: таблица — надпись переводит движок
 	head.add_child(title)
 	title_hint = MainMenu.make_label("", 14, C_DIM)
 	title_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -293,7 +294,7 @@ func _build() -> void:
 	text_edit.context_menu_enabled = false
 	text_edit.text_submitted.connect(func(_t: String) -> void: send_text())
 	text_row.add_child(text_edit)
-	send_button = _button("Отправить", 18)
+	send_button = _button("Отправить", 18)   # i18n: таблица — надпись переводит движок
 	send_button.custom_minimum_size = Vector2(130, 44)
 	send_button.pressed.connect(send_text)
 	text_row.add_child(send_button)
@@ -307,7 +308,7 @@ func _build() -> void:
 	phrase_grid.add_theme_constant_override("v_separation", 6)
 	page.add_child(phrase_grid)
 	for i in ChatRules.PHRASES.size():
-		var b: Button = _button(ChatRules.PHRASES[i], 16)
+		var b: Button = _button(ChatRules.PHRASES[i], 16)   # фраза — ключ: надпись кнопки переводит движок
 		b.clip_text = true
 		b.pressed.connect(say_phrase.bind(i))
 		phrase_grid.add_child(b)
@@ -327,12 +328,12 @@ func _build() -> void:
 	report_grid.add_theme_constant_override("v_separation", 6)
 	report_box.add_child(report_grid)
 	for i in ChatRules.REPORT_LABELS.size():
-		var reason: Button = _button(tr(ChatRules.REPORT_LABELS[i]), 16)
+		var reason: Button = _button(ChatRules.REPORT_LABELS[i], 16)   # причина — ключ: надпись переводит движок
 		reason.clip_text = true
 		reason.pressed.connect(report_reason.bind(i))
 		report_grid.add_child(reason)
 		report_buttons.append(reason)
-	var cancel: Button = _button(tr("Не жаловаться"), 14)
+	var cancel: Button = _button("Не жаловаться", 14)   # i18n: таблица — надпись переводит движок
 	cancel.custom_minimum_size = Vector2(0, 34)
 	cancel.pressed.connect(_report_cancel)
 	report_box.add_child(cancel)
@@ -345,11 +346,11 @@ func _build() -> void:
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.clip_text = true
 		row.add_child(label)
-		var mute: Button = _button("не слушать", 14)
+		var mute: Button = _button("не слушать", 14)   # i18n: таблица — надпись переводит движок
 		mute.custom_minimum_size = Vector2(112, 30)
 		mute.pressed.connect(_on_mute.bind(mute))
 		row.add_child(mute)
-		var report: Button = _button(tr("жалоба"), 14)
+		var report: Button = _button("жалоба", 14)   # i18n: таблица — надпись переводит движок
 		report.custom_minimum_size = Vector2(84, 30)
 		report.pressed.connect(_on_report.bind(report))
 		row.add_child(report)
@@ -359,7 +360,7 @@ func _build() -> void:
 	muted_row.add_theme_constant_override("separation", 8)
 	muted_row.visible = false
 	page.add_child(muted_row)
-	muted_row.add_child(MainMenu.make_label("Не слушаешь:", 14, C_DIM))
+	muted_row.add_child(MainMenu.make_label("Не слушаешь:", 14, C_DIM))   # i18n: таблица — надпись переводит движок
 
 
 func _button(text: String, font_size: int) -> Button:

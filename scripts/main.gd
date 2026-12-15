@@ -1176,7 +1176,7 @@ func _menu_load() -> void:
 			_away_card.call_deferred()
 	else:
 		print("МЕНЮ: сохранение «%s» не загружено: %s" % [slot, Save.last_error])
-		Game.notify("Загрузить нельзя: %s." % Save.last_error, Color(1.0, 0.6, 0.4))
+		Game.notify(tr("Загрузить нельзя: %s.") % tr(Save.last_error), Color(1.0, 0.6, 0.4))
 
 
 ## Карточка «С возвращением!» — когда сцена уже собрана и герой на месте. Сценарии и автотест
@@ -1207,7 +1207,7 @@ func _editor_start() -> void:
 	player.global_position = map_editor.stand_near(World.spawn_point)
 	player.vel = Vector2.ZERO
 	if Creative.play_map(player, self) == "":
-		Game.notify("Играть не вышло: %s. Открыт редактор." % Save.last_error, Color(1.0, 0.6, 0.4))
+		Game.notify(tr("Играть не вышло: %s. Открыт редактор.") % tr(Save.last_error), Color(1.0, 0.6, 0.4))
 		return
 	UI.hud.clear_notes()
 	for line in Creative.play_intro(UI.touch_on):

@@ -546,7 +546,7 @@ func _swarm_breath(delta: float) -> void:
 			p.breath_union(UNION_REST, UNION_PAUSE)
 			called += 1
 	var t: float = _wave_clock
-	var line: String = "выдох роя t=%.1f, тел %d" % [t, called]
+	var line: String = "выдох роя t=%.1f, тел %d" % [t, called]   # i18n: нет — журнал проверок
 	union_log.append(line)
 	if _pressure_diag():
 		print("  %s" % line)
@@ -934,7 +934,7 @@ func note_reborn(was: Vector2, at: Vector2, n: int, kind: String = "") -> void:
 		reborn_by[kind] = int(reborn_by.get(kind, 0)) + 1
 	var a: Vector2i = World.world_to_cell(was)
 	var b: Vector2i = World.world_to_cell(at)
-	var line: String = "тень застряла (%d,%d) → перерождение из (%d,%d)" % [a.x, a.y, b.x, b.y]
+	var line: String = "тень застряла (%d,%d) → перерождение из (%d,%d)" % [a.x, a.y, b.x, b.y]   # i18n: нет — журнал проверок
 	reborn_log.append(line)
 	if _pressure_diag():
 		var of_kind: int = int(reborn_by.get(kind, n)) if kind != "" else n
@@ -1084,11 +1084,11 @@ func open_black_box() -> void:
 			ItemEntity.drop(IDs.I.CRYSTAL, left, hero.global_position)
 	var text: String = Lore.fragment(_rng)
 	Tech.add_fragment(text)
-	var where: String = "на пол" if left == n else ("в инвентарь" if left == 0 else "часть на пол")
-	Game.notify("Шкатулка: +%d кристалла (%s). Записка: «%s»" % [n, where, text], Color(0.95, 0.6, 0.35))
-	if Net.is_host():   # СЕТЬ (ADR-002 § 4.2.5): обрывок — команде, уведомление всем
+	var where: String = tr("на пол") if left == n else (tr("в инвентарь") if left == 0 else tr("часть на пол"))
+	Game.notify(tr("Шкатулка: +%d кристалла (%s). Записка: «%s»") % [n, where, text], Color(0.95, 0.6, 0.35))
+	if Net.is_host():   # СЕТЬ (ADR-002 § 4.2.5): обрывок — команде, уведомление всем (на языке хоста — Л3)
 		Net.send(NetCodec.Msg.EVENT, NetCodec.encode_notify(Vector2.ZERO,
-				"Шкатулка: +%d кристалла. Записка: «%s»" % [n, text], Color(0.95, 0.6, 0.35)))
+				tr("Шкатулка: +%d кристалла. Записка: «%s»") % [n, text], Color(0.95, 0.6, 0.35)))
 
 
 # ------------------------------------------------------------------ СЛУЖЕБНОЕ
@@ -1455,21 +1455,22 @@ func _raid_was_sync() -> void:
 
 func _raid_line(pick: Dictionary) -> String:
 	var side: String = String(pick["side"])
-	var what: String = "грядка" if String(pick["kind"]) == "bed" else "база"
+	var what: String = tr("грядка") if String(pick["kind"]) == "bed" else tr("база")
 	if side == "":
-		side = "сторона не ясна"
-	return "Налёт с %s, цель — %s" % [side, what]
+		side = "сторона не ясна"   # i18n: таблица — сторона-ключ, переводит строка ниже
+	return tr("Налёт с %s, цель — %s") % [tr(side), what]
 
 
 func _raid_result_line(resolved: bool) -> String:
-	var side: String = raid_side if raid_side != "" else "неясной стороны"
+	# Сторона — ключ из сохранения («востока»): переводит показ.
+	var side: String = tr(raid_side) if raid_side != "" else tr("неясной стороны")
 	if not resolved:
-		return "Налёт с %s не дошёл" % side
+		return tr("Налёт с %s не дошёл") % side
 	if Game.raid_damage == "section":
-		return "Налёт с %s: участок встанет за сутки" % side
+		return tr("Налёт с %s: участок встанет за сутки") % side
 	if Game.raid_damage == "device":
-		return "Налёт с %s: чини камнем или хламом" % side
-	return "Налёт с %s отбит" % side
+		return tr("Налёт с %s: чини камнем или хламом") % side
+	return tr("Налёт с %s отбит") % side
 
 
 ## Цель: исправная тёмная грядка у метки, иначе ближайшее устройство.
@@ -1749,9 +1750,12 @@ func _raid_free_near(c: Vector2i) -> Vector2i:
 func _raid_side_name(cell: Vector2i, anchor: Vector2i) -> String:
 	var dx: int = cell.x - anchor.x
 	var dy: int = cell.y - anchor.y
+	# Ключи: сторона пишется в сохранение и сравнивается, переводит показ.
 	if absi(dx) >= absi(dy):
-		return "востока" if dx >= 0 else "запада"
-	return "юга" if dy >= 0 else "севера"
+		# TRANSLATORS: откуда налёт теней — после «Налёт с …»: «Налёт с востока» — «Raid from the east»
+		return "востока" if dx >= 0 else "запада"   # i18n: таблица
+	# TRANSLATORS: откуда налёт теней — после «Налёт с …»: «Налёт с юга» — «Raid from the south»
+	return "юга" if dy >= 0 else "севера"   # i18n: таблица
 
 
 ## Рабочая оборона: есть панель у базы. Иначе встаёт одно устройство.

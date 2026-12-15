@@ -129,7 +129,7 @@ func _on_shooting_star() -> void:
 		return
 	wish_day = Game.day_number
 	Game.fish_local(1)
-	_say("Падающая звезда! Загадай желание… +1 рыбка")
+	_say(tr("Падающая звезда! Загадай желание… +1 рыбка"))
 	Sfx.play("pickup", -8.0, 1.6)
 
 
@@ -171,11 +171,11 @@ func fly_here() -> void:
 		return
 	var b: String = Biomes.ORDER[sel]
 	if not v.can_fly_to(b):
-		_say("Туда пока нельзя: %s." % v.locked_reason(b))
+		_say(tr("Туда пока нельзя: %s.") % v.locked_reason(b))
 		return
 	var said: String = v.pick_target(player, b)
 	if said == "" and not Net.is_authority():
-		said = "Летим в «%s»!" % Biomes.name_of(b)
+		said = tr("Летим в «%s»!") % tr(Biomes.name_of(b))
 	_say(said)
 	Sfx.play("pickup", -8.0, 1.1)
 
@@ -485,7 +485,7 @@ func _draw_buttons(font: Font) -> void:
 		var fr: Rect2 = fly_rect()
 		draw_rect(fr, C_BTN)
 		draw_rect(fr, Color(1, 1, 1, 0.5), false, 2.0)
-		draw_string(font, fr.position + Vector2(0, 30), "ЛЕТИМ ТУДА!", HORIZONTAL_ALIGNMENT_CENTER, fr.size.x, fb + 2,
+		draw_string(font, fr.position + Vector2(0, 30), tr("ЛЕТИМ ТУДА!"), HORIZONTAL_ALIGNMENT_CENTER, fr.size.x, fb + 2,
 				Color.WHITE)
 
 
@@ -497,7 +497,7 @@ func _draw_info(font: Font, v) -> void:
 	var b: String = Biomes.ORDER[sel]
 	var seen: bool = known(sel)
 	var lay: Dictionary = _lay()
-	var title: String = Biomes.name_of(b) if seen else "Далёкий мир"
+	var title: String = tr(Biomes.name_of(b)) if seen else tr("Далёкий мир")
 	draw_string(font, Vector2(0, float(lay["title"]) + ft), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, ft,
 			Biomes.COLORS.get(b, C_TEXT) if seen else C_DIM)
 	draw_string(font, Vector2(24, float(lay["status"]) + fb), status_line(b) if v != null else "",
@@ -515,12 +515,12 @@ func _draw_info(font: Font, v) -> void:
 		_draw_console(plate.position + Vector2(30, 46))
 	else:
 		_draw_stargazer(plate.position + Vector2(30, 52))
-	draw_string(font, plate.position + Vector2(64, 24), "Бортовой компьютер:" if cabin else "Звёздочка:",
+	draw_string(font, plate.position + Vector2(64, 24), tr("Бортовой компьютер:") if cabin else tr("Звёздочка:"),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C_BRASS_HI)
 	draw_string(font, plate.position + Vector2(64, 46), say, HORIZONTAL_ALIGNMENT_LEFT, plate.size.x - 76.0, fs,
 			C_WARN if note != "" else C_TEXT)
-	var keys: String = "Тап по планете или ◀ ▶ — смотреть миры   × — закрыть" if UI.touch_on \
-			else "A/D или ◀ ▶ — смотреть миры   Пробел — летим туда   E — закрыть"
+	var keys: String = tr("Тап по планете или ◀ ▶ — смотреть миры   × — закрыть") if UI.touch_on \
+			else tr("A/D или ◀ ▶ — смотреть миры   Пробел — летим туда   E — закрыть")
 	draw_string(font, Vector2(0, float(lay["keys"]) + fs), keys, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, C_DIM)
 
 
@@ -529,16 +529,16 @@ func status_line(b: String) -> String:
 	var v = Game.voyage
 	if v == null:
 		return ""
-	var blurb: String = String(Biomes.BLURBS.get(b, ""))
+	var blurb: String = tr(String(Biomes.BLURBS.get(b, "")))
 	if b == v.biome:
-		return "Мы здесь — %s" % blurb
+		return tr("Мы здесь — %s") % blurb
 	if not known(Biomes.ORDER.find(b)):
-		return "Его ещё не разглядеть — сначала открой ближние миры"
+		return tr("Его ещё не разглядеть — сначала открой ближние миры")
 	if v.visited.has(b):
-		return "Уже были: %s. Обратно — за четверть груза" % blurb
+		return tr("Уже были: %s. Обратно — за четверть груза") % blurb
 	if v.can_fly_to(b):
-		return "Открыт! Там %s" % blurb
-	return "Там %s. Закрыт: %s" % [blurb, v.locked_reason(b)]
+		return tr("Открыт! Там %s") % blurb
+	return tr("Там %s. Закрыт: %s") % [blurb, v.locked_reason(b)]
 
 
 ## Груз для полёта в мир b (если туда можно): «брёвна 30, камень 80…».
@@ -548,54 +548,54 @@ func cargo_line(b: String) -> String:
 		return ""
 	# Цель котолёта — сколько уже на складе (как на доске): «брёвна 12/30…».
 	if b == v.target_biome() and not v.cargo_need.is_empty() and v.board_cell.x >= 0:
-		return "Груз на складе: " + v.cargo_text()
+		return tr("Груз на складе: ") + v.cargo_text()
 	var need: Dictionary = Biomes.cargo(b, v.visited.has(b), String(v.biome))
 	var parts: PackedStringArray = PackedStringArray()
 	for id in need:
-		parts.append("%s %d" % [DB.item_name(int(id)).to_lower(), int(need[id])])
-	return "Груз для котолёта: " + ", ".join(parts)
+		parts.append("%s %d" % [Tr.s(DB.item_name(int(id))).to_lower(), int(need[id])])
+	return tr("Груз для котолёта: ") + ", ".join(parts)
 
 
 ## Подсказка звездочёта: что делать дальше по пути котолёта.
 func stargazer_line() -> String:
 	var v = Game.voyage
 	if v == null:
-		return "Смотри, какие звёзды!"
+		return tr("Смотри, какие звёзды!")
 	var b: String = Biomes.ORDER[sel]
 	if not night() and wish_day != Game.day_number:
-		return "Днём видно только миры. Приходи ночью — может, упадёт звезда и сбудется желание!"
+		return tr("Днём видно только миры. Приходи ночью — может, упадёт звезда и сбудется желание!")
 	if bool(v.links_mode()):
 		# Созвездие: в телескоп видны края Мурры, а котолёт отсюда летает в миры соседей.
-		return "Отсюда котолёт летает в соседние миры: %s. Куда — выбирают стрелками на доске склада у котолёта." % v.links_text()
+		return tr("Отсюда котолёт летает в соседние миры: %s. Куда — выбирают стрелками на доске склада у котолёта.") % v.links_text()
 	if v.board_cell.x < 0 and bool(v.planet_locked()):
-		return "Этот сервер живёт в одном краю. Котолёт облетит планету, если собрать груз: поставь доску склада и сундуки рядом!"
+		return tr("Этот сервер живёт в одном краю. Котолёт облетит планету, если собрать груз: поставь доску склада и сундуки рядом!")
 	if v.board_cell.x < 0:
-		return "Котолёт долетит до «%s», если собрать груз. Поставь доску склада и сундуки рядом!" % \
-				Biomes.name_of(v.target_biome() if v.target_biome() != "" else b)
+		return tr("Котолёт долетит до «%s», если собрать груз. Поставь доску склада и сундуки рядом!") % \
+				tr(Biomes.name_of(v.target_biome() if v.target_biome() != "" else b))
 	if v.is_loaded():
-		return "Груз в трюме! Заправь котолёт у Радужного ядра — и все на борт."
+		return tr("Груз в трюме! Заправь котолёт у Радужного ядра — и все на борт.")
 	if bool(v.cargo_ready):
-		return "Груз собран! Беги к доске склада — строй котолёт!"
+		return tr("Груз собран! Беги к доске склада — строй котолёт!")
 	if not bool(v.planet_locked()) and not v.can_fly_to(Biomes.next_of(v._frontier())) and Biomes.next_of(v._frontier()) != "":
-		return "Новый мир откроется, когда поможешь котикам: заданий %d из %d." % [mini(int(v.village_done),
+		return tr("Новый мир откроется, когда поможешь котикам: заданий %d из %d.") % [mini(int(v.village_done),
 				Biomes.TASKS_TO_OPEN), Biomes.TASKS_TO_OPEN]
-	return "Носи груз на склад. Собранное видно на доске склада — и здесь, в телескопе!"
+	return tr("Носи груз на склад. Собранное видно на доске склада — и здесь, в телескопе!")
 
 
 ## Бортовой компьютер котолёта: куда летим и что держит старт (Voyage.launch_block).
 func cabin_line() -> String:
 	var v = Game.voyage
 	if v == null:
-		return "Бип! Выбери мир."
+		return tr("Бип! Выбери мир.")
 	var tb: String = String(v.target_biome())
 	if tb == "":
-		return "Бип! Лететь пока некуда: %s" % v.locked_reason(Biomes.next_of(v.biome))
+		return tr("Бип! Лететь пока некуда: %s") % v.locked_reason(Biomes.next_of(v.biome))
 	var why: String = String(v.launch_block())
 	if bool(v.planet_locked()):
-		return "Курс — вокруг «%s»! %s" % [Biomes.name_of(tb), why if why != "" else "Кто на борту — летит. Красная кнопка!"]
+		return tr("Курс — вокруг «%s»! %s") % [tr(Biomes.name_of(tb)), why if why != "" else tr("Кто на борту — летит. Красная кнопка!")]
 	if why == "":
-		return "Курс на «%s»! Все на борт — и красная кнопка." % v.dest_name(tb)
-	return "Курс на «%s». %s" % [v.dest_name(tb), why]
+		return tr("Курс на «%s»! Все на борт — и красная кнопка.") % tr(v.dest_name(tb))
+	return tr("Курс на «%s». %s") % [tr(v.dest_name(tb)), why]
 
 
 ## Экран бортового компьютера: рамка, зелёные строки, мигающая лампочка.

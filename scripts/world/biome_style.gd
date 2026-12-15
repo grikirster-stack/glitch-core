@@ -22,7 +22,9 @@ const DESERT: String = "desert"
 ##   feet  — "valenki" валенки;
 ##   face  — "respirator" респиратор;
 ##   eyes  — "goggles" очки от песка на лбу;
-##   why   — зачем (уведомление при прилёте).
+##   why   — зачем (уведомление при прилёте). Строка — ключ: переводит Game.notify.
+# i18n: таблица
+# TRANSLATORS: зачем котики края так одеты — уведомление при посадке котолёта
 const OUTFITS: Dictionary = {
 	"snow": {"hat": "ushanka", "paws": "mittens", "feet": "valenki",
 		"why": "В Снегу холодно — котики в ушанках, варежках и валенках!"},
@@ -43,6 +45,9 @@ const OUTFITS: Dictionary = {
 ##          "fire" огонёк, "sand" песчаная (Shuriken рисует).
 ##   roofs — клан знает уступы домов: стоит на карнизах и скатах и лезет за героем на крышу
 ##          (CatMob.ledge_walker, ADR-026, § 9). Это клан Крыш Города котиков.
+##   clan — имя клана после слова «клана» (родительный падеж) — ключ: переводит строка, где он стоит.
+# i18n: таблица
+# TRANSLATORS: имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
 const NINJA: Dictionary = {
 	"meadow": {"clan": "Тени", "coat": 3, "band": Color("#D8283A"), "star": "star"},
 	"snow": {"clan": "Метели", "coat": 5, "band": Color("#4A90E8"), "star": "snowflake",
@@ -90,6 +95,7 @@ const WORMS: Dictionary = {
 
 ## Ночная птица биома: тельце, контур, кончики крыльев, глаз, клюв; kind — подпись;
 ## tufts — ушки-пёрышки (сова), horns — рожки-перья (огнептица).
+# i18n: нет — подпись kind для того, кто читает код: на экран она не выходит
 const BIRDS: Dictionary = {
 	"meadow": {"kind": "ночная птица", "body": Color(0.86, 0.84, 0.96), "edge": Color(0.20, 0.16, 0.30),
 		"tip": Color(0.55, 0.95, 0.92), "eye": Color(1.0, 0.85, 0.40), "beak": Color(1.0, 0.7, 0.3)},

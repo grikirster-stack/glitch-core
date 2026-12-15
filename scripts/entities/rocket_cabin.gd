@@ -17,6 +17,8 @@ const SEAT: Color = Color("#E8483A")
 const SCREEN: Color = Color("#1E2A3A")
 const HAZARD_Y: Color = Color("#F2C230")
 
+# i18n: таблица
+# TRANSLATORS: что сделать у вещи в кабине котолёта, после «[E] — »
 const CABIN_ACTIONS: Dictionary = {
 	"seat": "сесть в кресло",
 	"starmap": "выбрать, куда летим",
@@ -67,8 +69,8 @@ func hint_at(gpos: Vector2) -> String:
 	if door_first(gpos):
 		var v = Game.voyage
 		if v != null and float(v.countdown) >= 0.0:
-			return "[E] — выскочить (отсчёт остановится)"
-		return "[E] — выйти из котолёта"
+			return tr("[E] — выскочить (отсчёт остановится)")
+		return tr("[E] — выйти из котолёта")
 	var it: Dictionary = item_near(gpos)
 	if it.is_empty():
 		return ""
@@ -76,21 +78,23 @@ func hint_at(gpos: Vector2) -> String:
 	var v2 = Game.voyage
 	if k == "button" and v2 != null:
 		if float(v2.countdown) >= 0.0:
-			return "[E] — стоп! Отсчёт: %d" % int(ceil(float(v2.countdown)))
+			return tr("[E] — стоп! Отсчёт: %d") % int(ceil(float(v2.countdown)))
 		var why: String = v2.launch_block()
 		if why != "":
 			return why
 		if bool(v2.planet_locked()):
-			return "[E] — красная кнопка: облёт планеты!"
-		return "[E] — красная кнопка: летим в «%s»!" % v2.dest_name(v2.target_biome())
+			return tr("[E] — красная кнопка: облёт планеты!")
+		return tr("[E] — красная кнопка: летим в «%s»!") % tr(v2.dest_name(v2.target_biome()))
 	if k == "starmap" and v2 != null:
 		var tb: String = String(v2.target_biome())
 		if bool(v2.links_mode()):
 			# Созвездие: миров на карте столько, сколько соседей, — E листает их по кругу.
-			return "[E] — другой мир (сейчас — «%s»)" % v2.dest_name(tb) if (v2.links as Array).size() > 1 \
-					else "Курс — мир «%s». Других рейсов отсюда нет" % v2.dest_name(tb)
-		return "[E] — карта миров: куда летим%s" % ((" (сейчас — «%s»)" % Biomes.name_of(tb)) if tb != "" else "")
-	return "[E] — %s" % String(CABIN_ACTIONS.get(k, "посмотреть"))
+			return tr("[E] — другой мир (сейчас — «%s»)") % tr(v2.dest_name(tb)) if (v2.links as Array).size() > 1 \
+					else tr("Курс — мир «%s». Других рейсов отсюда нет") % tr(v2.dest_name(tb))
+		if tb == "":
+			return tr("[E] — карта миров: куда летим")
+		return tr("[E] — карта миров: куда летим (сейчас — «%s»)") % tr(Biomes.name_of(tb))
+	return "[E] — %s" % tr(String(CABIN_ACTIONS.get(k, "посмотреть")))   # i18n: таблица
 
 
 func interact(it: Dictionary, p) -> String:
@@ -101,9 +105,9 @@ func interact(it: Dictionary, p) -> String:
 		"seat":
 			_fx.append(["sparkle", item_pos(it) - global_position + Vector2(0.0, -12.0), 0.8])
 			if int(v.aboard_n) < int(v.alive_n):
-				return "Пристегнулся! На борту %d из %d — ждём: %s." % [int(v.aboard_n), int(v.alive_n),
+				return tr("Пристегнулся! На борту %d из %d — ждём: %s.") % [int(v.aboard_n), int(v.alive_n),
 						String(v.waiting_for)]
-			return "Пристегнулся! Все на борту — жми красную кнопку!"
+			return tr("Пристегнулся! Все на борту — жми красную кнопку!")
 		"starmap":
 			# Карта — тот же вид миров, что телескоп звездочёта: планеты, маршрут, груз,
 			# «Летим туда!» (Voyage.pick_target). Звёздочки тут нет — говорит котолёт.
@@ -112,19 +116,19 @@ func interact(it: Dictionary, p) -> String:
 				# Созвездие: телескоп показывает биомы Мурры, а летим в миры соседей — их тут
 				# листает сама карта (как стрелки доски склада).
 				if (v.links as Array).size() < 2:
-					return "Курс — мир «%s». Других рейсов отсюда нет." % v.dest_name(v.target_biome())
+					return tr("Курс — мир «%s». Других рейсов отсюда нет.") % tr(v.dest_name(v.target_biome()))
 				var nxt: String = String(v.cycle_target(1))
 				var said: String = String(v.pick_target(p, nxt))
-				return said if said != "" else "Курс — мир «%s»!" % v.dest_name(nxt)
+				return said if said != "" else tr("Курс — мир «%s»!") % tr(v.dest_name(nxt))
 			UI.open_telescope(p, true)
 			return ""
 		"button":
 			_fx.append(["beep", item_pos(it) - global_position + Vector2(0.0, -20.0), 0.6])
 			return v.request_launch(p)
 		"gauge":
-			var hold: String = "груз для «%s»" % v.dest_name(v.loaded_for) if v.loaded_for != "" else "пусто"
-			return "Бак: %d%%. Трюм: %s. Крепость: %d — %s." % [int(float(v.fuel) * 100.0), hold, int(v.fort),
-					Voyage.level_name(int(v.fort_level))]
+			var hold: String = tr("груз для «%s»") % tr(v.dest_name(v.loaded_for)) if v.loaded_for != "" else tr("пусто")
+			return tr("Бак: %d%%. Трюм: %s. Крепость: %d — %s.") % [int(float(v.fuel) * 100.0), hold, int(v.fort),
+					tr(Voyage.level_name(int(v.fort_level)))]
 	return ""
 
 

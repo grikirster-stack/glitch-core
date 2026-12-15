@@ -49,6 +49,9 @@
 | ворота, гол | goal | постройка для мячика и то, что кричат, когда мячик в ней: «ГОЛ!» — «GOAL!» |
 | мир дня | daily world | мир, номер которого — сегодняшняя дата: «Мир дня · 13 декабря» — «Daily world · 13 December» |
 | Звездочёт, секретик | the Stargazer, a secret | житель Мурграда с телескопом и тайник с рыбками в домике: «загляни в телескоп Звездочёта» — «look through the Stargazer's telescope» |
+| телескоп, бортовой компьютер, падающая звезда | telescope, onboard computer, shooting star | подпись Звёздочки в окне — «Starry:»; «ЛЕТИМ ТУДА!» — «FLY THERE!»; «Далёкий мир» — «Distant world»; «Мы здесь — …» — «We're here — …»; «Открыт! Там …» — «Open! There you'll find …»; склад — storage, доска склада — storage board, трюм — hold; «Бип!» — «Beep!» |
+| могилка, надпись | grave, inscription | «Здесь прилёг котик …» — «Here kitty … lay down for a rest»; «Смена 3» — «Day 3»; «Жизней осталось: 7 из 9» — «Lives left: 7 of 9»; места — «На дне озера» — «At the bottom of a lake», «В Адском краю» — «In Lava Land» |
+| налёт (теней) | raid | «Налёт с востока, цель — база» — «Raid from the east, target — the base»; стороны — east, west, north, south; «отбит» — «beaten off»; шкатулка теней — little box, записка — note |
 | задание дня | daily task | одна цель на мир дня: «Задание дня: переживи ночь.» — «Daily task: survive a night.» Цель пишется со строчной буквы и без точки: она встаёт после двоеточия |
 | Радужное ядро | Rainbow Core | |
 | Первая семёрка, дневник, двойник | the First Seven, diary, copycat | котики лора и их дневник; двойник — тень, что копирует котика: «двойник Чижика» — «Finch's copycat», о двойнике — «it»; Ядро Мурры — Murra's Core, Радужный кот — the Rainbow Cat; позывной — call sign. Роли: вожак — leader, мастер — crafter, лекарь — healer, рудокоп — miner, звонарь — bell-ringer, летун — flyer, фонарщик — lamplighter |
@@ -84,6 +87,7 @@
 | котёл, дар края, мышиное зелье, мышка | cauldron, gift of the land, Mouse potion, mouse | котёл варит зелье из трёх даров края: «Дары этого края» — «Gifts of this land»; в плашке котёл коротко — «the pot»; «искорка» — «spark»; «бурда» — «slop»; садовница — «the gardener»; «Ты мышка!» — «You are a mouse!»; лаз в одну клетку — «a one-block gap», «Котику тут тесно» — «Too tight for a kitty», «на простор» — «into the open»; книга рецептов — «recipe book» («КНИГА РЕЦЕПТОВ: 2 ИЗ 6» — «RECIPE BOOK: 2 OF 6»); жители про мышку: «Ой, мышка!» — «Oh, a mouse!», «Попалась!» — «Gotcha!» |
 | смена | day | счёт дней мира: «смена 4» — «day 4» |
 | забег | game | одна игра в мире: «Забег сохранён» — «Game saved» |
+| сохранение, запись | save | «Загрузить нельзя: сохранения нет» — «Can't load: there is no save»; причина — хвост фразы маленькими буквами; «Прежний мир» — «Previous world», «Мир друга» — «Friend's world»; имя файла — через подчёркивание: «world_4242_day_3» |
 | пауза, «Управление» | pause, Controls | «Сохранить и выйти в меню» — «Save and exit to menu», «Выход из игры» — «Quit game»; причина, по которой сохранить нельзя, — хвост фразы «Can't save: …»: «хардкор — сохранений нет» — «hardcore — no saves» |
 | справка «что нажать — что будет» | — | слева — что нажать («Left mouse button», «Tap a slot at the bottom»), справа — что будет, со строчной и глаголом без «to»: «идти» — «walk», «приблизить и отдалить» — «zoom in and out». Английская строка не длиннее русской: таблица видна без прокрутки |
 | кнопки телефона | jump, run, action, hold, dig, build, throw, fly, pick up, pulse, backpack, journal, menu, chat, roll call, rocket, time, editor | подписи кнопок — со строчной, как по-русски; в тексте кнопку зовут ровно так же и в кавычках: «жми «прыжок»» — «tap “jump”», режим «строить» — “build” mode |
@@ -126,7 +130,13 @@
 | прокат | rental stand | курорт |
 | лобби, хост | lobby, host | |
 | взрослый | grown-up | «Для взрослого: …» — «For a grown-up: …» |
-| «не слушать» | mute | кнопка в окне чата |
+| крепость (котолёта) | fortress | сила базы против налёта: «Крепость: 45 — Каменный замок» — «Fortress: 45 — Stone castle»; бак — tank, трюм — hold, «Пристегнулся!» — «Buckled up!», красная кнопка — the red button |
+| растения | sakura, apple tree, flower bush, palm, little fir tree, giant mushroom, rubber tree, wheat, puffer nest | названия видов — с заглавной только первое слово, как у вещей; «колосок» и «колоски» — wheat; «Срублено: …» — «Chopped: …», «Собрано: …» — «Picked: …» |
+| клан ниндзя | the … clan | Тени — Shadow, Метели — Blizzard, Спор — Spore, Крыш — Rooftop, Скал — Cliff, Пепла — Ash, Барханов — Dune |
+| «не слушать» | mute | кнопка в окне чата; «слушать» — unmute, «Не слушаешь:» — «Muted:», «Снова слушаем: …» — «Unmuted: …» |
+| готовые фразы (чата) | ready-made phrases | кнопки окна чата: короткие, как на кнопке, и все разные («Привет!» — «Hi!»); «свой текст» — typing |
+| жалоба | report | «Жалоба на игрока …» — «Reporting …»; причины: Грубит — Is being rude, Выспрашивает про меня — Asks things about me, Пугает — Scares me, Другое — Something else |
+| мир в сети, спит | online, asleep | карточка «Наших миров»: «в сети, но …» — «online, but …» (хвост — причина маленькими буквами), «спрашиваю…» — «asking…» |
 | замурлыкан | purred | слова игрока слышны мурчанием: «your words come out as purring» |
 | «мяу», «мур» | “meow”, “purr” | на что фильтр чата меняет слова |
 
