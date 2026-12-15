@@ -94,7 +94,7 @@ const HEX: String = "0123456789abcdef"
 const WIRE_BYTES: int = CELLS / 2
 ## Слова флага сервера --patterns= и настройки устройства.
 const FLAG: String = "--patterns="
-const NOTE_OFF: String = "В этой игре рисунки на котиках выключены"
+const NOTE_OFF: String = "В этой игре рисунки на котиках выключены"   # i18n: таблица
 
 
 # ------------------------------------------------------------------ РИСУНОК

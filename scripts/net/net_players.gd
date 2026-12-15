@@ -205,7 +205,7 @@ func _dress_own(own: Player) -> void:
 			own.set_chest(mine, own.threads)
 		return
 	if not own.chest.is_empty() or Atelier.used(mine) > 0:
-		Game.notify(Atelier.NOTE_OFF + ".", Color(0.8, 0.8, 0.85))
+		Game.notify(tr(Atelier.NOTE_OFF) + ".", Color(0.8, 0.8, 0.85))
 		said_patterns_off = true
 	own.set_chest(PackedByteArray())
 

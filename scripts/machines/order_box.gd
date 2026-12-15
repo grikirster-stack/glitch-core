@@ -168,7 +168,7 @@ func shown_row() -> int:
 func row_text(k: int) -> String:
 	if k < 0 or k >= ROWS or want_id[k] == IDs.I.NONE:
 		return ""
-	return "%s %d/%d" % [DB.item_name(want_id[k]).to_lower(), have(want_id[k]), want_n[k]]
+	return "%s %d/%d" % [tr(DB.item_name(want_id[k])).to_lower(), have(want_id[k]), want_n[k]]
 
 
 ## Положить заказанное: не больше, чем не хватает до числа. Возвращает, сколько не взяли.
@@ -278,18 +278,18 @@ func mine(hero) -> bool:
 func chest_hint() -> String:
 	var k: int = shown_row()
 	if k < 0:
-		return "[E] — выбрать заказ"
+		return tr("[E] — выбрать заказ")
 	var more: int = order_count() - 1
-	return "[E] — заказ · %s%s" % [row_text(k), (" +%d" % more) if more > 0 else ""]
+	return tr("[E] — заказ · %s%s") % [row_text(k), (" +%d" % more) if more > 0 else ""]
 
 
 ## То же для телефона: одна фраза без « · » (плашка телефона режет подсказку по нему).
 func touch_hint() -> String:
 	var k: int = shown_row()
 	if k < 0:
-		return "[E] — ящик заказа: выбери в окне, что держать"
+		return tr("[E] — ящик заказа: выбери в окне, что держать")
 	var more: int = order_count() - 1
-	return "[E] — ящик заказа: %s%s" % [row_text(k), (" и ещё %d" % more) if more > 0 else ""]
+	return tr("[E] — ящик заказа: %s%s") % [row_text(k), (tr(" и ещё %d") % more) if more > 0 else ""]
 
 
 # ------------------------------------------------------------------ РИСУНОК

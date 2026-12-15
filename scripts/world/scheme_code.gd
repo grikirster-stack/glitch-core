@@ -50,7 +50,7 @@ static func raw(text: String) -> Dictionary:
 	last_error = ""
 	var at: int = text.find(PREFIX)
 	if at < 0:
-		last_error = "это не код схемы — он начинается с «%s»" % PREFIX
+		last_error = Tr.s("это не код схемы — он начинается с «%s»") % PREFIX
 		return {}
 	var body: String = ""
 	for i in range(at + PREFIX.length(), text.length()):
@@ -61,10 +61,10 @@ static func raw(text: String) -> Dictionary:
 			break
 		body += text[i]
 		if body.length() > MAX_CHARS:
-			last_error = "код слишком длинный"
+			last_error = "код слишком длинный"   # i18n: таблица — причину переводит тетрадь
 			return {}
 	if body.length() < 8:
-		last_error = "код оборван"
+		last_error = "код оборван"   # i18n: таблица
 		return {}
 	body = body.replace("-", "+").replace("_", "/")
 	while body.length() % 4 != 0:
@@ -73,11 +73,11 @@ static func raw(text: String) -> Dictionary:
 	var raw: PackedByteArray = packed.decompress_dynamic(MAX_RAW, FileAccess.COMPRESSION_GZIP) if packed.size() > 0 \
 			else PackedByteArray()
 	if raw.is_empty():
-		last_error = "код повреждён — скопируй его целиком"
+		last_error = "код повреждён — скопируй его целиком"   # i18n: таблица
 		return {}
 	var v = JSON.parse_string(raw.get_string_from_utf8())
 	if not (v is Dictionary):
-		last_error = "код повреждён — скопируй его целиком"
+		last_error = "код повреждён — скопируй его целиком"   # i18n: таблица
 		return {}
 	var cells: Array = []
 	var src = v.get("c", [])
@@ -94,7 +94,7 @@ static func raw(text: String) -> Dictionary:
 			"cells": cells, "beams": v.get("b", []) if v.get("b", []) is Array else [],
 			"steps": v.get("s", []) if v.get("s", []) is Array else [], "by": String(v.get("a", ""))})
 	if s.is_empty():
-		last_error = "в коде нет блоков, которые знает эта версия игры"
+		last_error = "в коде нет блоков, которые знает эта версия игры"   # i18n: таблица
 	return s
 
 

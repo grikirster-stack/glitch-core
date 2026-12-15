@@ -116,6 +116,7 @@ func line() -> String:
 	for i in mini(TOP_TYPES, sent.size()):
 		top.append("%s %.1f" % [String(sent[i][1]), float(sent[i][0])])
 	var players: int = maxi(0, Net.peers.size() - 1)
+	# i18n: нет — строка журнала сервера для взрослого
 	var text: String = "СЕРВЕР: игроков %d/%d · такт ср %.1f мс, p95 %.1f, макс %.1f · тактов %.1f/с · занято %d %% · заминка %d мс · отдача %.1f КБ/с%s · теней %d · машин %d · память %d МБ · смена %d" % [
 			players, maxi(0, Net.max_players - 1), float(s["avg"]), float(s["p95"]), float(s["max"]),
 			float(int(s["n"])) / sec, roundi(float(_busy_us) / 10000.0 / sec), roundi(_stall_ms), total,

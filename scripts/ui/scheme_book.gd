@@ -632,7 +632,7 @@ func paste_code(text: String = "") -> bool:
 		return false
 	var s: Dictionary = SchemeCode.decode(text)
 	if s.is_empty():
-		_say(tr("Схема не вставилась: %s.") % SchemeCode.last_error)
+		_say(tr("Схема не вставилась: %s.") % tr(SchemeCode.last_error))
 		return false
 	var mine: Array = Profile.read_schemes()
 	if String(s["title"]) == "":

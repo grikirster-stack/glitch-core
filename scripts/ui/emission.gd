@@ -123,6 +123,7 @@ static func shader_code() -> String:
 		checks.append("e = max(e, step(max3(abs(c - vec3(%.4f, %.4f, %.4f))), EPS));" % [g.r, g.g, g.b])
 	var spore: Color = DB.pal("fl3")
 	var bio: Color = DB.pal("bio")
+	# i18n: нет — код шейдера: русские в нём только комментарии
 	return """
 shader_type canvas_item;
 uniform vec3 inv_amb = vec3(1.0);   // 1 / цвет CanvasModulate

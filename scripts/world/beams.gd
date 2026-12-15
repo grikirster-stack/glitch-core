@@ -568,7 +568,7 @@ func _add_break(breaks: Array[Dictionary], index: Dictionary, cell: Vector2i, co
 		"cell": cell,
 		"color": color,
 		"reason": reason,
-		"marker": "искра" if reason == "wall" else "обрыв",
+		"marker": "искра" if reason == "wall" else "обрыв",   # i18n: нет — метка точки для проверок (beam_turns), на экран не выходит
 	}
 	if color == W and dir >= 0:
 		point["reach"] = {dir: remaining}
