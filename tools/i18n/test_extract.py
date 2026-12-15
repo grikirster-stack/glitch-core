@@ -202,6 +202,31 @@ class BaselineTest(unittest.TestCase):
         self.assertEqual(extract.bare_counts(found), {"scripts/a.gd": 1})
 
 
+class TablesTest(unittest.TestCase):
+    def test_file_directive_marks_table_builders(self):
+        source = ('# i18n: таблицы _add_item_def:1\n'
+                  'func f():\n\t_add_item_def(IDs.I.COAL, "Уголь", Color.BLACK, "lump", 99, "")\n'
+                  '\t_add_item_def(IDs.I.DOOR, "Дверь", WOOD, "door", 20,\n\t\t\t"tile:%d" % IDs.T.DOOR)\n'
+                  '\tother(1, "Голая")\n')
+        self.assertEqual(statuses(source), [("table", "Уголь"), ("table", "Дверь"), ("bare", "Голая")])
+
+    def test_only_the_named_argument_and_only_whole(self):
+        source = ('# i18n: таблицы _add:1\n'
+                  'func f(n):\n\t_add("Ключ", "Имя")\n\t_add(1, "Имя %d" % n)\n\tself._add(2, "Ещё имя")\n\tbox._add(3, "Чужое")\n')
+        self.assertEqual(statuses(source), [("bare", "Ключ"), ("table", "Имя"), ("bare", "Имя %d"), ("table", "Ещё имя"),
+                                            ("bare", "Чужое")])
+
+    def test_table_strings_go_to_the_catalog(self):
+        found = extract.scan_file("scripts/x.gd", '# i18n: таблицы _add:1\nfunc f():\n\t_add(1, "Уголь")\n')
+        self.assertEqual(list(extract.catalog_of(found)), [("", "Уголь")])
+        self.assertEqual(extract.bare_counts(found), {})
+
+    def test_single_and_plural_directive_do_not_clash(self):
+        # «таблица» — пометка оператора, «таблицы» — пометка файла: одно в другом не читается.
+        source = '# i18n: таблицы _add:0\nconst A: Array = ["Раз"]\nconst B: Array = ["Два"]   # i18n: таблица\n'
+        self.assertEqual(statuses(source), [("bare", "Раз"), ("table", "Два")])
+
+
 class LabelsTest(unittest.TestCase):
     def test_file_directive_marks_label_helpers(self):
         source = ('# i18n: надписи _button _field_row:1\n'

@@ -8,8 +8,60 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #: scripts/autoload/db.gd
+msgid "Анализатор"
+msgstr "Analyzer"
+
+#: scripts/autoload/db.gd
+msgid "Антенна релея"
+msgstr "Relay antenna"
+
+#: scripts/autoload/db.gd
 msgid "Белый лепесток"
 msgstr "White petal"
+
+#: scripts/autoload/db.gd
+msgid "Бревно"
+msgstr "Log"
+
+#: scripts/autoload/db.gd
+msgid "Брёвна"
+msgstr "Logs"
+
+#: scripts/autoload/db.gd
+msgid "Буровая станция"
+msgstr "Drill station"
+
+#: scripts/autoload/db.gd
+msgid "Ведро"
+msgstr "Bucket"
+
+#: scripts/autoload/db.gd
+msgid "Ведро воды"
+msgstr "Water bucket"
+
+#: scripts/autoload/db.gd
+msgid "Ведро с рыбкой"
+msgstr "Fish bucket"
+
+#: scripts/autoload/db.gd
+msgid "Верстак"
+msgstr "Workbench"
+
+#: scripts/autoload/db.gd
+msgid "Вишня"
+msgstr "Cherry"
+
+#: scripts/autoload/db.gd
+msgid "Вишнёвый пирог"
+msgstr "Cherry pie"
+
+#: scripts/autoload/db.gd
+msgid "Вода"
+msgstr "Water"
+
+#: scripts/autoload/db.gd
+msgid "Воздух"
+msgstr "Air"
 
 #: scripts/autoload/db.gd
 msgid "Ворота"
@@ -17,11 +69,60 @@ msgstr "Goal"
 
 #: scripts/autoload/db.gd
 msgid "Гирлянда"
-msgstr "String Light"
+msgstr "String light"
+
+#: scripts/autoload/db.gd
+#: scripts/core/avatar.gd
+msgid "Глина"
+msgstr "Clay"
+
+#: scripts/autoload/db.gd
+msgid "Глубинный бур"
+msgstr "Deep drill"
 
 #: scripts/autoload/db.gd
 msgid "Голубой лепесток"
 msgstr "Sky blue petal"
+
+#: scripts/autoload/db.gd
+msgid "Гондола"
+msgstr "Gondola"
+
+#: scripts/autoload/db.gd
+msgid "Горелка"
+msgstr "Burner"
+
+#: scripts/autoload/db.gd
+msgid "Гриб"
+msgstr "Mushroom"
+
+#: scripts/autoload/db.gd
+msgid "Датчик"
+msgstr "Sensor"
+
+#: scripts/autoload/db.gd
+msgid "Дверь"
+msgstr "Door"
+
+#: scripts/autoload/db.gd
+msgid "Дверь (открыта)"
+msgstr "Door (open)"
+
+#: scripts/autoload/db.gd
+msgid "Дверь на луче"
+msgstr "Beam door"
+
+#: scripts/autoload/db.gd
+msgid "Дверь на луче (открыта)"
+msgstr "Beam door (open)"
+
+#: scripts/autoload/db.gd
+msgid "Дождевая бочка"
+msgstr "Rain barrel"
+
+#: scripts/autoload/db.gd
+msgid "Доска склада"
+msgstr "Storage board"
 
 #: scripts/autoload/db.gd
 msgid "Доски"
@@ -29,55 +130,363 @@ msgstr "Planks"
 
 #: scripts/autoload/db.gd
 msgid "Дощатая стенка"
-msgstr "Plank Wall"
+msgstr "Plank wall"
 
 #: scripts/autoload/db.gd
 msgid "Дупло"
 msgstr "Hollow"
 
 #: scripts/autoload/db.gd
+msgid "Железная кирка"
+msgstr "Iron pickaxe"
+
+#: scripts/autoload/db.gd
+msgid "Железная пластина"
+msgstr "Iron plate"
+
+#: scripts/autoload/db.gd
+msgid "Железная руда"
+msgstr "Iron ore"
+
+#: scripts/autoload/db.gd
+msgid "Железный блок"
+msgstr "Iron block"
+
+#: scripts/autoload/db.gd
+msgid "Железный слиток"
+msgstr "Iron ingot"
+
+#: scripts/autoload/db.gd
 msgid "Жёлтый лепесток"
 msgstr "Yellow petal"
+
+#: scripts/autoload/db.gd
+msgid "Задержка"
+msgstr "Delay"
+
+#: scripts/autoload/db.gd
+msgid "Заслонка"
+msgstr "Shutter"
+
+#: scripts/autoload/db.gd
+msgid "Защёлка"
+msgstr "Latch"
+
+#: scripts/autoload/db.gd
+msgid "Звёздочка ниндзя"
+msgstr "Ninja star"
 
 #: scripts/autoload/db.gd
 msgid "Зелёный лепесток"
 msgstr "Green petal"
 
 #: scripts/autoload/db.gd
+msgid "Зеркало"
+msgstr "Mirror"
+
+#: scripts/autoload/db.gd
+msgid "Каменный зуб"
+msgstr "Stone tooth"
+
+#: scripts/autoload/db.gd
+msgid "Камень"
+msgstr "Stone"
+
+#: scripts/autoload/db.gd
+msgid "Кнопка"
+msgstr "Button"
+
+#: scripts/autoload/db.gd
+msgid "Кокос"
+msgstr "Coconut"
+
+#: scripts/autoload/db.gd
+msgid "Коллектор"
+msgstr "Collector"
+
+#: scripts/autoload/db.gd
+msgid "Колосок"
+msgstr "Wheat"
+
+#: scripts/autoload/db.gd
+msgid "Конвейер"
+msgstr "Conveyor"
+
+#: scripts/autoload/db.gd
+msgid "Копилка"
+msgstr "Fish bank"
+
+#: scripts/autoload/db.gd
 msgid "Кора"
 msgstr "Bark"
+
+#: scripts/autoload/db.gd
+msgid "Коренная порода"
+msgstr "Bedrock"
+
+#: scripts/autoload/db.gd
+msgid "Корзина"
+msgstr "Basket"
+
+#: scripts/autoload/db.gd
+msgid "Кормушка"
+msgstr "Feeder"
 
 #: scripts/autoload/db.gd
 msgid "Котёл"
 msgstr "Cauldron"
 
 #: scripts/autoload/db.gd
+msgid "Кочка мицелия"
+msgstr "Mycelium mound"
+
+#: scripts/autoload/db.gd
 msgid "Красный лепесток"
 msgstr "Red petal"
+
+#: scripts/autoload/db.gd
+msgid "Кристалл глитча"
+msgstr "Glitch crystal"
+
+#: scripts/autoload/db.gd
+msgid "Кристальная кирка"
+msgstr "Crystal pickaxe"
+
+#: scripts/autoload/db.gd
+msgid "Кристальный блок"
+msgstr "Crystal block"
+
+#: scripts/autoload/db.gd
+msgid "Кристальный бур"
+msgstr "Crystal drill"
+
+#: scripts/autoload/db.gd
+msgid "Лава"
+msgstr "Lava"
+
+#: scripts/autoload/db.gd
+msgid "Лежанка"
+msgstr "Cat bed"
+
+#: scripts/autoload/db.gd
+msgid "Линза"
+msgstr "Lens"
 
 #: scripts/autoload/db.gd
 msgid "Листва"
 msgstr "Leaves"
 
 #: scripts/autoload/db.gd
+msgid "Лишайник"
+msgstr "Lichen"
+
+#: scripts/autoload/db.gd
+msgid "Лишайниковая кочка"
+msgstr "Lichen mound"
+
+#: scripts/autoload/db.gd
+msgid "Лыжи"
+msgstr "Skis"
+
+#: scripts/autoload/db.gd
+msgid "Лёд"
+msgstr "Ice"
+
+#: scripts/autoload/db.gd
+msgid "Маяк"
+msgstr "Lighthouse"
+
+#: scripts/autoload/db.gd
+msgid "Медная кирка"
+msgstr "Copper pickaxe"
+
+#: scripts/autoload/db.gd
+msgid "Медная пластина"
+msgstr "Copper plate"
+
+#: scripts/autoload/db.gd
+msgid "Медная руда"
+msgstr "Copper ore"
+
+#: scripts/autoload/db.gd
+msgid "Медный блок"
+msgstr "Copper block"
+
+#: scripts/autoload/db.gd
+msgid "Медный слиток"
+msgstr "Copper ingot"
+
+#: scripts/autoload/db.gd
+msgid "Мешок"
+msgstr "Bag"
+
+#: scripts/autoload/db.gd
+msgid "Мигалка"
+msgstr "Blinker"
+
+#: scripts/autoload/db.gd
+msgid "Микросхема"
+msgstr "Circuit"
+
+#: scripts/autoload/db.gd
+msgid "Мицелий"
+msgstr "Mycelium"
+
+#: scripts/autoload/db.gd
+msgid "Мука"
+msgstr "Flour"
+
+#: scripts/autoload/db.gd
 msgid "Мышиное зелье"
 msgstr "Mouse potion"
+
+#: scripts/autoload/db.gd
+msgid "Мяу-пианино"
+msgstr "Meow piano"
 
 #: scripts/autoload/db.gd
 msgid "Мячик"
 msgstr "Ball"
 
 #: scripts/autoload/db.gd
+msgid "Мёрзлая глина"
+msgstr "Frozen clay"
+
+#: scripts/autoload/db.gd
+msgid "Нажимная плитка"
+msgstr "Pressure plate"
+
+#: scripts/autoload/db.gd
+msgid "Накопитель"
+msgstr "Battery"
+
+#: scripts/autoload/db.gd
+msgid "Нейрон"
+msgstr "Neuron"
+
+#: scripts/autoload/db.gd
+msgid "Нора червя"
+msgstr "Worm burrow"
+
+#: scripts/autoload/db.gd
+msgid "Обшивка"
+msgstr "Back wall"
+
+#: scripts/autoload/db.gd
+msgid "Огонёк"
+msgstr "Ember"
+
+#: scripts/autoload/db.gd
+msgid "Опора канатки"
+msgstr "Cable pylon"
+
+#: scripts/autoload/db.gd
+msgid "Панель"
+msgstr "Panel"
+
+#: scripts/autoload/db.gd
+msgid "Пенёк лесоруба"
+msgstr "Lumberjack's stump"
+
+#: scripts/autoload/db.gd
 msgid "Перо ночной птицы"
 msgstr "Night bird feather"
+
+#: scripts/autoload/db.gd
+msgid "Песок"
+msgstr "Sand"
+
+#: scripts/autoload/db.gd
+msgid "Песчаник"
+msgstr "Sandstone"
+
+#: scripts/autoload/db.gd
+msgid "Печка"
+msgstr "Oven"
+
+#: scripts/autoload/db.gd
+msgid "Плавильня"
+msgstr "Smelter"
+
+#: scripts/autoload/db.gd
+msgid "Плита мастерской"
+msgstr "Workshop floor"
+
+#: scripts/autoload/db.gd
+msgid "Пост сторожа"
+msgstr "Guard post"
+
+#: scripts/autoload/db.gd
+msgid "Почтовая площадка"
+msgstr "Mail pad"
+
+#: scripts/autoload/db.gd
+msgid "Пресс"
+msgstr "Press"
+
+#: scripts/autoload/db.gd
+msgid "Призма"
+msgstr "Prism"
+
+#: scripts/autoload/db.gd
+msgid "Прилавок"
+msgstr "Stall"
+
+#: scripts/autoload/db.gd
+msgid "Прожектор"
+msgstr "Floodlight"
+
+#: scripts/autoload/db.gd
+msgid "Прокат"
+msgstr "Rental stand"
+
+#: scripts/autoload/db.gd
+msgid "Прокатные лыжи"
+msgstr "Rental skis"
+
+#: scripts/autoload/db.gd
+msgid "Прокатные санки"
+msgstr "Rental sled"
+
+#: scripts/autoload/db.gd
+msgid "Прокатный сноуборд"
+msgstr "Rental snowboard"
+
+#: scripts/autoload/db.gd
+msgid "Пульт"
+msgstr "Console"
 
 #: scripts/autoload/db.gd
 msgid "Пурпурный лепесток"
 msgstr "Purple petal"
 
 #: scripts/autoload/db.gd
+msgid "Радужное ядро"
+msgstr "Rainbow Core"
+
+#: scripts/autoload/db.gd
 msgid "Радужный лепесток"
 msgstr "Rainbow petal"
+
+#: scripts/autoload/db.gd
+msgid "Раздатчик"
+msgstr "Dispenser"
+
+#: scripts/autoload/db.gd
+msgid "Резиновый блок"
+msgstr "Rubber block"
+
+#: scripts/autoload/db.gd
+msgid "Решётка"
+msgstr "Grate"
+
+#: scripts/autoload/db.gd
+msgid "Решётка вентиляции"
+msgstr "Vent grate"
+
+#: scripts/autoload/db.gd
+msgid "Росток пальмы"
+msgstr "Palm sprout"
 
 #: scripts/autoload/db.gd
 #: scripts/world/farm_board.gd
@@ -85,16 +494,250 @@ msgid "Росток света"
 msgstr "Light sprout"
 
 #: scripts/autoload/db.gd
+msgid "Рука"
+msgstr "Hand"
+
+#: scripts/autoload/db.gd
+msgid "Рычаг"
+msgstr "Lever"
+
+#: scripts/autoload/db.gd
+msgid "Салютница"
+msgstr "Firework launcher"
+
+#: scripts/autoload/db.gd
+msgid "Санки"
+msgstr "Sled"
+
+#: scripts/autoload/db.gd
+msgid "Семечко каучука"
+msgstr "Rubber seed"
+
+#: scripts/autoload/db.gd
+msgid "Семечко куста"
+msgstr "Bush seed"
+
+#: scripts/autoload/db.gd
+msgid "Семечко сакуры"
+msgstr "Sakura seed"
+
+#: scripts/autoload/db.gd
+msgid "Семечко яблони"
+msgstr "Apple seed"
+
+#: scripts/autoload/db.gd
+msgid "Сера"
+msgstr "Sulfur"
+
+#: scripts/autoload/db.gd
+msgid "Серная жила"
+msgstr "Sulfur vein"
+
+#: scripts/autoload/db.gd
 msgid "Синий лепесток"
 msgstr "Blue petal"
+
+#: scripts/autoload/db.gd
+msgid "Сирена"
+msgstr "Siren"
+
+#: scripts/autoload/db.gd
+msgid "Смеситель"
+msgstr "Mixer"
+
+#: scripts/autoload/db.gd
+#: scripts/world/biomes.gd
+msgid "Снег"
+msgstr "Snow"
+
+#: scripts/autoload/db.gd
+msgid "Снежная горка"
+msgstr "Snow ramp"
+
+#: scripts/autoload/db.gd
+msgid "Снежный блок"
+msgstr "Snow block"
+
+#: scripts/autoload/db.gd
+msgid "Снежный полублок"
+msgstr "Snow slab"
+
+#: scripts/autoload/db.gd
+msgid "Сноуборд"
+msgstr "Snowboard"
+
+#: scripts/autoload/db.gd
+msgid "Сок каучука"
+msgstr "Rubber sap"
+
+#: scripts/autoload/db.gd
+msgid "Солнечная панель"
+msgstr "Solar panel"
+
+#: scripts/autoload/db.gd
+msgid "Спора"
+msgstr "Spore"
+
+#: scripts/autoload/db.gd
+msgid "Споровая грядка"
+msgstr "Spore bed"
+
+#: scripts/autoload/db.gd
+msgid "Споровое волокно"
+msgstr "Spore fiber"
+
+#: scripts/autoload/db.gd
+msgid "Стальная пластина"
+msgstr "Steel plate"
+
+#: scripts/autoload/db.gd
+msgid "Стальная стена"
+msgstr "Steel wall"
+
+#: scripts/autoload/db.gd
+msgid "Стебель свечника"
+msgstr "Candleshroom stem"
+
+#: scripts/autoload/db.gd
+msgid "Стекло"
+msgstr "Glass"
+
+#: scripts/autoload/db.gd
+msgid "Стена мастерской"
+msgstr "Workshop wall"
+
+#: scripts/autoload/db.gd
+msgid "Сугроб"
+msgstr "Snowdrift"
+
+#: scripts/autoload/db.gd
+msgid "Сундук"
+msgstr "Chest"
+
+#: scripts/autoload/db.gd
+msgid "Счётчик"
+msgstr "Counter"
+
+#: scripts/autoload/db.gd
+msgid "Табло курорта"
+msgstr "Resort scoreboard"
+
+#: scripts/autoload/db.gd
+msgid "Тележка"
+msgstr "Cart"
+
+#: scripts/autoload/db.gd
+msgid "Терминал"
+msgstr "Terminal"
+
+#: scripts/autoload/db.gd
+msgid "Трос"
+msgstr "Cable"
+
+#: scripts/autoload/db.gd
+msgid "Турель-разрядник"
+msgstr "Zapper turret"
+
+#: scripts/autoload/db.gd
+msgid "Уголь"
+msgstr "Coal"
+
+#: scripts/autoload/db.gd
+msgid "Угольная ТЭЦ"
+msgstr "Coal generator"
+
+#: scripts/autoload/db.gd
+msgid "Удочка"
+msgstr "Fishing rod"
+
+#: scripts/autoload/db.gd
+msgid "Фейерверк"
+msgstr "Firework"
 
 #: scripts/autoload/db.gd
 msgid "Фонарик-цветок"
 msgstr "Flower lamp"
 
 #: scripts/autoload/db.gd
+#: scripts/core/avatar.gd
+msgid "Фонарь"
+msgstr "Lamp"
+
+#: scripts/autoload/db.gd
+msgid "Хлам"
+msgstr "Scrap"
+
+#: scripts/autoload/db.gd
+msgid "Цветная лампа"
+msgstr "Colored lamp"
+
+#: scripts/autoload/db.gd
+msgid "Цветное стекло"
+msgstr "Colored glass"
+
+#: scripts/autoload/db.gd
+msgid "Цветок"
+msgstr "Flower"
+
+#: scripts/autoload/db.gd
 msgid "Черепица"
-msgstr "Roof Tiles"
+msgstr "Roof tiles"
+
+#: scripts/autoload/db.gd
+msgid "Чешуйка червя"
+msgstr "Worm scale"
+
+#: scripts/autoload/db.gd
+msgid "Шейпер"
+msgstr "Shaper"
+
+#: scripts/autoload/db.gd
+msgid "Шишка"
+msgstr "Pine cone"
+
+#: scripts/autoload/db.gd
+msgid "Шкатулка"
+msgstr "Little box"
+
+#: scripts/autoload/db.gd
+msgid "Шлюз"
+msgstr "Airlock"
+
+#: scripts/autoload/db.gd
+msgid "Шлюз (открыт)"
+msgstr "Airlock (open)"
+
+#: scripts/autoload/db.gd
+msgid "Шляпка гриба"
+msgstr "Mushroom cap"
+
+#: scripts/autoload/db.gd
+msgid "Шляпка свечника"
+msgstr "Candleshroom cap"
+
+#: scripts/autoload/db.gd
+msgid "Элитры"
+msgstr "Elytra"
+
+#: scripts/autoload/db.gd
+msgid "Энергоячейка"
+msgstr "Power cell"
+
+#: scripts/autoload/db.gd
+msgid "Яблоко"
+msgstr "Apple"
+
+#: scripts/autoload/db.gd
+msgid "Яйцо"
+msgstr "Egg"
+
+#: scripts/autoload/db.gd
+msgid "Ящик заказа"
+msgstr "Order box"
+
+#: scripts/autoload/db.gd
+msgid "Ящик запроса"
+msgstr "Request box"
 
 #: scripts/autoload/game.gd
 msgid "{kitten} дома! Котят спасено: {n}."
@@ -548,10 +1191,6 @@ msgid "Высокий"
 msgstr "Tall"
 
 #: scripts/core/avatar.gd
-msgid "Глина"
-msgstr "Clay"
-
-#: scripts/core/avatar.gd
 msgid "Глитч"
 msgstr "Glitch"
 
@@ -733,10 +1372,6 @@ msgstr "Long"
 #: scripts/core/avatar.gd
 msgid "Фиолетовый"
 msgstr "Purple"
-
-#: scripts/core/avatar.gd
-msgid "Фонарь"
-msgstr "Lamp"
 
 #: scripts/core/avatar.gd
 msgid "Шарфик"
@@ -3206,11 +3841,11 @@ msgstr "Those words came out as purring: that's not how we talk in this game"
 
 #: scripts/net/inv_ops.gd
 msgid "Брошено: {item} ×{n}. Отойди и вернись — возьмёшь."
-msgstr "Dropped: {item} ×{n}. Walk away and come back to take it."
+msgstr "Dropped: {item} ×{n}. Step away and come back for it."
 
 #: scripts/net/inv_ops.gd
 msgid "За дверь: {item} ×{n}. Отойди и вернись — возьмёшь."
-msgstr "Out the door: {item} ×{n}. Walk away and come back to take it."
+msgstr "Out the door: {item} ×{n}. Step away and come back for it."
 
 #: scripts/net/net_away.gd
 msgid "%d дн"
@@ -5769,10 +6404,6 @@ msgstr "Mountains"
 #: scripts/world/biomes.gd
 msgid "Грибной лес"
 msgstr "Mushroom forest"
-
-#: scripts/world/biomes.gd
-msgid "Снег"
-msgstr "Snow"
 
 #: scripts/world/chronicle.gd
 msgid "Давно оставленное хозяйство стало общим — построек: %d"
