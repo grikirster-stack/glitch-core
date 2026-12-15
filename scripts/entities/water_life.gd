@@ -145,7 +145,7 @@ func near(p: Vector2, r: float = CATCH_REACH) -> int:
 
 
 func critter_name(i: int) -> String:
-	return "рыбку" if String(critters[i]["kind"]) == "fish" else "рачка"
+	return "рыбку" if String(critters[i]["kind"]) == "fish" else "рачка"   # i18n: таблица
 
 
 ## Поймать i героем hero: рыбка — из запаса озера (хост), живность вернётся через RESPAWN.
