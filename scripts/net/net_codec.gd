@@ -103,6 +103,11 @@ const KEY_BITS_HI_FROM: int = 16
 ## клавиш — u32, клавиши растут снизу (KEY_BITS_HI). Старый клиент бит не ставит (хост считает
 ## его на улице, как раньше), старый хост его не читает: PROTO не растёт.
 const BIT_INSIDE: int = 31
+## Бит 30 маски: у владельца малое тело — он мышка (мышиное зелье, ADR-029, этап К2). Срок
+## зелья считает хост, а вырасти обратно в котика решает владелец: в тесном лазе он остаётся
+## мышкой, пока не выберется. Хост узнаёт об этом по биту: мышку без срока, у которой бит
+## снят, он тоже считает котиком (Player.net_small).
+const BIT_SMALL: int = 30
 
 ## Флаги игрока в STATE. Бит 2 (значение 4) — герой птичка: взмахнул пером ночной птицы
 ## (ADR-025, PROTO 106); раньше бит значил «в укрытии» (#705) и пустовал.
@@ -129,8 +134,9 @@ const PF2_INSIDE: int = 128
 const PF2_PICK_SHIFT: int = 5
 const PF2_PICK_MASK: int = 96
 ## Байт формы героя — последний в строке игрока STATE и в пакете OWN (PROTO 111): во что
-## котик превращён зельем. 0 — котик, 1 — мышка (мышиное зелье, ADR-029; числа — у Player:
-## FORM_MOUSE). Птичка идёт своими битами (PF_BIRD, OF_BIRD): во флагах свободных битов
+## котик превращён зельем. 0 — котик, 1 — мышка, 2 — мышка, у которой срок зелья вышел, а
+## вырасти негде (PROTO 112; мышиное зелье, ADR-029; числа — у Player: FORM_MOUSE,
+## FORM_TIGHT). Птичка идёт своими битами (PF_BIRD, OF_BIRD): во флагах свободных битов
 ## не осталось ни в STATE, ни в OWN, а новым превращениям теперь есть куда встать.
 const FORM_MASK: int = 7
 
@@ -720,8 +726,10 @@ static func key_bit(code: int) -> int:
 
 ## Маска клавиш из словаря {код: нажата} шва ввода Player (keys/mouse_buttons).
 static func keys_mask(keys: Dictionary, buttons: Dictionary = {}, window_open: bool = false,
-		inside: bool = false) -> int:
+		inside: bool = false, small: bool = false) -> int:
 	var m: int = 1 << BIT_INSIDE if inside else 0
+	if small:
+		m |= 1 << BIT_SMALL
 	for code in keys:
 		var bit: int = key_bit(int(code))
 		if bit >= 0 and bool(keys[code]):
@@ -1190,6 +1198,7 @@ static func schema_sample() -> PackedByteArray:
 	out.append_array(var_to_bytes([OF_SLEEP, REST_BED, PF2_SLEEP, PF2_TIRED, OWN_BYTES]))   # усталость и сон
 	out.append_array(var_to_bytes([PF_BIRD, OF_BIRD]))   # перо ночной птицы: герой птичка (ADR-025)
 	out.append_array(var_to_bytes([FORM_MASK, PLAYER_BYTES]))   # мышиное зелье: байт формы (ADR-029)
+	out.append_array(var_to_bytes([BIT_INSIDE, BIT_SMALL]))   # верхние биты маски ввода: в гостях, малое тело
 	out.append_array(var_to_bytes([PF2_PICK_SHIFT, PF2_PICK_MASK]))   # кирка-коготь
 	out.append_array(encode_birds([{"id": 3, "pos": Vector2(2048.5, 600.25), "facing_left": true,
 			"swoop": true, "hurt": false}]))   # ночные птицы

@@ -13,12 +13,18 @@ extends ScenarioBase
 ##    не работают, урон идёт, второе зелье не пьётся, перед концом рисунок мигает и герою
 ##    сказано, что он снова котик;
 ##  * мышку не замечают тень и ниндзя; котика — замечают (контроль);
-##  * сохранение героя-мышки и байт формы в пакетах сети.
+##  * сохранение героя-мышки и байт формы в пакетах сети;
+##  * лаз в одну клетку (этап К2): котик упирается, мышка проходит; срок вышел в лазе —
+##    герой остаётся мышкой, тени его уже видят, ему сказано выбраться; сохранение в лазе;
+##    выбрался на простор — снова котик, стоит на полу.
 ## Зал вырезан в камне под землёй: ни рельефа, ни деревьев.
 
 const HALL_W: int = 30
 const HALL_H: int = 8
 const BIOMES: Array = ["meadow", "snow", "mushroom", "city", "mountains", "hell"]
+## Лаз в одну клетку: над какими клетками пола зала стоит каменный потолок (от левой стены).
+const HOLE_FROM: int = 16
+const HOLE_TO: int = 20
 
 var _x0: int = 0
 var _floor: int = 0
@@ -46,6 +52,7 @@ func run() -> void:
 	await _paws()
 	await _unseen()
 	await _fade()
+	await _hole()
 	_take_all()
 	if _pot != null and is_instance_valid(_pot):
 		remove_machine(_pot_cell)
@@ -128,7 +135,7 @@ func _items() -> void:
 			not potion_made and CityShop.deal_of(IDs.I.MOUSE_POTION).is_empty() and not sold
 			and DB.item_food(IDs.I.MOUSE_POTION) <= 0.0 and DB.item_place(IDs.I.MOUSE_POTION) == "wave:mouse")
 	var steps: PackedStringArray = ItemNotes.howto(IDs.I.MOUSE_POTION)
-	ok("у зелья есть описание, строка «где взять» про котёл и шаги с числом секунд", ItemNotes.about(IDs.I.MOUSE_POTION) != ""
+	ok("у зелья есть описание про щели, строка «где взять» про котёл и шаги с числом секунд", ItemNotes.about(IDs.I.MOUSE_POTION).contains("щели")
 			and ItemNotes.how_to_get(IDs.I.MOUSE_POTION).contains("котле") and steps.size() >= 3
 			and " ".join(steps).contains("%d секунд" % int(Balance.POTION_TIME)), ItemNotes.how_to_get(IDs.I.MOUSE_POTION))
 	ok("у котла есть описание и шаги: сколько варит и что значат искорки", ItemNotes.about(IDs.I.CAULDRON) != ""
@@ -380,7 +387,7 @@ func _drink() -> void:
 	# Сохранение: записался мышкой — мышкой и загрузился.
 	player.mouse_t = 12.0
 	var saved: Dictionary = player.save_state()
-	player.mouse_end()
+	player.mouse_over()
 	ok("зелье кончилось — котик", not player.is_mouse() and not player.is_shaped())
 	player.load_state(saved)
 	ok("сохранение: записался мышкой — мышкой и загрузился, с тем же остатком", player.is_mouse()
@@ -471,7 +478,7 @@ func _unseen() -> void:
 			and CatMob.nearest_hero(player.global_position, 300.0) == player)
 	ok("для мира мышка на месте: сигнал под присмотром считается", player.net_targetable())
 	# Зелье кончилось — та же тень бьёт снова.
-	player.mouse_end()
+	player.mouse_over()
 	hp0 = player.hp
 	hit = await wait_until(func() -> bool: return player.hp < hp0, 6.0)
 	ok("зелье кончилось — тень снова видит котика", hit, "hp %.0f → %.0f" % [hp0, player.hp])
@@ -500,6 +507,80 @@ func _fade() -> void:
 	ok("последние секунды рисунок мигает: кадр мышка, кадр котик", blinked and steady)
 	ok("срок вышел — герой снова котик, и ему об этом сказано", not player.is_mouse() and note_has("снова котик"), _notes())
 	player.hp = Player.MAX_HP
+
+
+# ------------------------------------------------------------------ ЛАЗ В ОДНУ КЛЕТКУ
+
+func _hole() -> void:
+	# Лаз: каменный потолок над клетками пола — проход высотой ровно в клетку.
+	for x in range(_x0 + HOLE_FROM, _x0 + HOLE_TO + 1):
+		World.set_tile(x, _floor - 2, IDs.T.STONE)
+	var mouth: float = float((_x0 + HOLE_FROM) * World.TILE)
+	var far: float = float((_x0 + HOLE_TO + 1) * World.TILE)
+	var floor_y: float = float(_floor * World.TILE)
+	# Котик упирается.
+	await _stand(HOLE_FROM - 3)
+	hold(KEY_D)
+	await wait(1.2)
+	release(KEY_D)
+	await wait(0.2)
+	ok("котик в лаз в одну клетку не проходит", player.global_position.x + Player.SIZE.x * 0.5 <= mouth + 1.0
+			and player.global_position.x > mouth - 2.0 * float(World.TILE), "x %.0f, лаз с %.0f" % [player.global_position.x, mouth])
+	# Мышка проходит насквозь.
+	await _mouse_at(HOLE_FROM - 3)
+	ok("коробка тела у мышки ниже клетки; ступни остались на полу", player.body == Player.MOUSE_SIZE
+			and Player.MOUSE_SIZE.y < float(World.TILE) and player.is_small()
+			and absf(player.global_position.y + player.body.y * 0.5 - floor_y) < 1.0,
+			"ступни %.1f, пол %.1f" % [player.global_position.y + player.body.y * 0.5, floor_y])
+	hold(KEY_D)
+	var through: bool = await wait_until(func() -> bool: return player.global_position.x > far + 8.0, 4.0)
+	release(KEY_D)
+	ok("мышка проходит лаз насквозь", through and player.is_mouse(), "x %.0f, лаз до %.0f" % [player.global_position.x, far])
+	ok("на просторе котику места хватает", player.cat_fits())
+	# Срок вышел в лазе.
+	await _mouse_at(HOLE_FROM - 1)
+	hold(KEY_D)
+	await wait_until(func() -> bool: return player.global_position.x > mouth + 28.0, 3.0)
+	release(KEY_D)
+	await wait(0.2)
+	ok("в лазе котику тесно", not player.cat_fits() and player.global_position.x < far - 20.0, "x %.0f" % player.global_position.x)
+	UI.hud.clear_notes()
+	player.mouse_t = 0.2
+	await wait(0.8)
+	ok("срок вышел в лазе: герой остаётся мышкой и ждёт простора, и ему об этом сказано",
+			player.is_mouse() and player.mouse_tight and player.mouse_t <= 0.0 and player.body == Player.MOUSE_SIZE
+			and note_has("тесно") and not note_has("снова котик"), _notes())
+	ok("тени такую мышку уже видят, а лапки по-прежнему не работают", not player.unseen() and player.is_shaped()
+			and not player.mouse_blinks() and CatMob.nearest_hero(player.global_position, 300.0, true) == player)
+	ok("по сети это своя форма — «мышка без срока», тело малое", player.net_form() == Player.FORM_TIGHT
+			and int(player.net_state_row(0)["form"]) == Player.FORM_TIGHT and int(player.net_own(0, 0, false)["form"]) == Player.FORM_TIGHT
+			and player.is_small())
+	await wait(0.4)
+	ok("плашка говорит, что делать", UI.hud.hint_text.contains("тесно"), UI.hud.hint_text)
+	# Сохранение в лазе.
+	var saved: Dictionary = player.save_state()
+	var here: Vector2 = player.global_position
+	player.mouse_reset()
+	ok("сразу котик — только по слову игры: в записи до зелья мышек нет", not player.is_mouse() and player.body == Player.SIZE)
+	player.load_state(saved)
+	ok("сохранение: записался мышкой в лазе — там же мышкой и загрузился, не в камне", player.mouse_tight
+			and player.body == Player.MOUSE_SIZE and player.global_position.distance_to(here) < 1.0
+			and not World.rect_solid_hero(Player.box_of(player)), "сдвиг %.1f px" % player.global_position.distance_to(here))
+	player.invuln = 1.0e9
+	await wait(0.4)
+	# Выбрался — вырос.
+	UI.hud.clear_notes()
+	hold(KEY_D)
+	var grown: bool = await wait_until(func() -> bool: return not player.is_mouse(), 4.0)
+	release(KEY_D)
+	await wait(0.4)
+	ok("выбрался на простор — снова котик, и ему сказано", grown and player.body == Player.SIZE and not player.is_small()
+			and player.global_position.x > far - 8.0 and note_has("снова котик"), "x %.0f | %s" % [player.global_position.x, _notes()])
+	ok("котик стоит на полу, не в камне", player.on_ground and not World.rect_solid_hero(Player.box_of(player))
+			and absf(player.global_position.y + Player.SIZE.y * 0.5 - floor_y) < 1.0,
+			"ступни %.1f, пол %.1f" % [player.global_position.y + Player.SIZE.y * 0.5, floor_y])
+	for x in range(_x0 + HOLE_FROM, _x0 + HOLE_TO + 1):
+		World.set_tile(x, _floor - 2, IDs.T.AIR)
 
 
 # ------------------------------------------------------------------ ПОМОЩНИКИ
@@ -563,7 +644,7 @@ func _walk_speed() -> float:
 ## Поставить героя-котика на пол зала в k клетках от левой стены и дождаться, пока встанет.
 func _stand(k: int) -> void:
 	clear_input()
-	player.mouse_end()
+	player.mouse_reset()
 	player.bird_end()
 	player.feather_fall = false
 	player.hp = Player.MAX_HP
