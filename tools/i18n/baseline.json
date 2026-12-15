@@ -16,8 +16,6 @@
  "scripts/world/farm_board.gd": 14,
  "scripts/world/keeper_rules.gd": 22,
  "scripts/world/mail.gd": 36,
- "scripts/world/pack_report.gd": 54,
  "scripts/world/village.gd": 25,
- "scripts/world/voyage.gd": 128,
- "scripts/world/world_pack.gd": 100
+ "scripts/world/voyage.gd": 128
 }
