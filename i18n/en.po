@@ -2296,6 +2296,10 @@ msgstr "A ninja star made the shadow vanish!"
 msgid "Тень рассеяна! Хорошая работа."
 msgstr "The shadow is gone! Good job."
 
+#: scripts/entities/plant.gd
+msgid "посадил котик %s"
+msgstr "planted by %s"
+
 #: scripts/entities/player.gd
 msgid "Воротам нужно место: клетка и ещё две над ней — пустые"
 msgstr "The goal needs room: its cell and two empty cells above"

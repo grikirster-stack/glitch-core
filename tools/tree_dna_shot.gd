@@ -5,8 +5,12 @@ extends SceneTree
 ##   godot --path . --audio-driver Dummy --windowed --position -10000,-10000 \
 ##     --resolution 1280x720 --script res://tools/tree_dna_shot.gd -- --seed=31337
 ##     [--out=res://…png] [--biome=snow] [--zoom=2] [--set=1] [--shift=50]
+##     [--by] [--stand=11] [--look=14] [--phone]
 ## --set=1 — другой набор нашивок (проверка глазами: деревья разных котиков разные);
-## --biome=snow — ёлочки, --biome=mushroom — гигантские грибы.
+## --biome=snow — ёлочки, --biome=mushroom — гигантские грибы;
+## --by — деревья и ростки посажены котиками с никами (#1067): у растения рядом с героем —
+## табличка «посадил котик …»; --stand — в какой клетке полянки стоит герой, --look — на
+## какую клетку смотрит камера; --phone — подписи мира как на телефоне (в полтора раза крупнее).
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
 
@@ -21,6 +25,15 @@ var _zoom: float = 2.0
 var _set: int = 0
 ## На сколько клеток дальше от лагеря ставить полянку: ближе стоят руины и норы.
 var _shift: int = 50
+## Растения подписаны никами посадивших (#1067).
+var _by: bool = false
+## Клетка полянки, где стоит герой, и клетка, на которую смотрит камера.
+var _stand: int = 6
+var _look: int = 20
+## Подписи мира — как на телефоне.
+var _phone: bool = false
+## Кто сажал: по нику на нашивку.
+const NICKS: Array = ["Аня", "Борис", "Вера", "Гоша", "Даша"]
 
 
 func _initialize() -> void:
@@ -35,6 +48,14 @@ func _initialize() -> void:
 			_set = int(a.substr(6))
 		elif a.begins_with("--shift="):
 			_shift = int(a.substr(8))
+		elif a == "--by":
+			_by = true
+		elif a.begins_with("--stand="):
+			_stand = int(a.substr(8))
+		elif a.begins_with("--look="):
+			_look = int(a.substr(7))
+		elif a == "--phone":
+			_phone = true
 	if DisplayServer.get_name() == "headless":
 		print("tree_dna_shot: headless не рендерит — нужен прогон с окном за экраном")
 		quit(1)
@@ -129,22 +150,22 @@ func _run() -> void:
 	made.append(world.add_planted(String(kinds[0]), x0 + 3, g, -2.0, 0))
 	for k in kinds.size():
 		var dna: int = Dna.from_patch(patches[k])
-		made.append(world.add_planted(String(kinds[k]), x0 + 9 + k * 6, g, -2.0, dna))
+		made.append(world.add_planted(String(kinds[k]), x0 + 9 + k * 6, g, -2.0, dna, _nick(k)))
 	# Между деревьями и справа — ростки двух котиков (треть и две трети роста) и куст.
 	var d0: int = Dna.from_patch(patches[0])
 	var d1: int = Dna.from_patch(patches[1])
 	var young: Array = [
-		world.add_planted("apple", x0 + 12, g, float(game.game_time) - 0.3 * float(grow["apple"]), d0),
-		world.add_planted("sakura", x0 + 18, g, float(game.game_time) - 0.7 * float(grow["sakura"]), d1),
+		world.add_planted("apple", x0 + 12, g, float(game.game_time) - 0.3 * float(grow["apple"]), d0, _nick(0)),
+		world.add_planted("sakura", x0 + 18, g, float(game.game_time) - 0.7 * float(grow["sakura"]), d1, _nick(1)),
 	]
-	var bush = world.add_planted("bush", x0 + 37, g, -2.0, d0)
+	var bush = world.add_planted("bush", x0 + 37, g, -2.0, d0, _nick(0))
 	game._ensure_flora()
 	for p in made:
 		game.flora[p.index] = int(p.call("info", String(p.kind))["max"])
 	game.flora[bush.index] = 3
 	var player: Node2D = current_scene.get("player")
 	if player != null:
-		player.global_position = world.cell_to_world(Vector2i(x0 + 6, g - 1))
+		player.global_position = world.cell_to_world(Vector2i(x0 + _stand, g - 1))
 		player.set("facing", 1)
 		player.set("look", Profile.DEFAULT_LOOK)
 		player.call("set_chest", patches[0])
@@ -166,7 +187,7 @@ func _run() -> void:
 			vz.set("current", _zoom)
 			cam.position_smoothing_enabled = false
 			cam.zoom = Vector2(_zoom, _zoom)
-			cam.global_position = world.cell_to_world(Vector2i(x0 + 20, g - 7))
+			cam.global_position = world.cell_to_world(Vector2i(x0 + _look, g - 7))
 			cam.reset_smoothing()
 	# Туман войны затемняет всё дальше обзора героя: в кадре полянка целиком на свету.
 	for c in current_scene.get_children():
@@ -177,6 +198,8 @@ func _run() -> void:
 	var hud: Node = ui.get("hud") if ui != null else null
 	if hud != null:
 		hud.visible = false
+	if _phone and ui != null:
+		ui.set("touch_on", true)
 	await _frames(120)
 	var img: Image = root.get_texture().get_image()
 	# В кадр — полоса полянки: от макушек деревьев до травы (землю под ней не показываем).
@@ -195,6 +218,11 @@ func _run() -> void:
 	print("tree_dna_shot: %s (%d) %dx%d; деревья %s; ростков %d" % [path, err, img.get_width(), img.get_height(),
 			", ".join(codes), young.size()])
 	quit(0 if err == OK else 1)
+
+
+## Ник посадившего дерево с нашивкой k ("" — подписи не просили).
+func _nick(k: int) -> String:
+	return String(NICKS[k % NICKS.size()]) if _by else ""
 
 
 func _frames(n: int) -> void:
