@@ -57,7 +57,7 @@ func interact(p) -> void:
 		_tie(p)
 		return
 	if cw.linked(cell).is_empty():
-		_tell(p, "К опоре не идёт канат: возьми трос в руку и нажми E — натянется к ближайшей опоре")
+		_tell(p, tr("К опоре не идёт канат: возьми трос в руку и нажми E — натянется к ближайшей опоре"))
 		return
 	# Гондола стоит у этой опоры, герой рядом с кабинкой: он садится сам
 	# (Player._cabin_at_pylon решает у себя), звать и говорить нечего.
@@ -75,14 +75,14 @@ func _tie(p) -> void:
 	var best: Dictionary = cw.best_link(cell)
 	if not best.has("to"):
 		var why: String = String(best.get("why", ""))
-		_tell(p, why if why != "" else "Рядом нет второй опоры — поставь её не дальше %d клеток" % int(Balance.CABLE_RANGE))
+		_tell(p, why if why != "" else tr("Рядом нет второй опоры — поставь её не дальше %d клеток") % int(Balance.CABLE_RANGE))
 		return
 	var to: Vector2i = best["to"]
 	cw.link(cell, to)
 	p.inv.remove_id(IDs.I.CABLE, 1)
 	var tiles: int = roundi(Cableway.station(cell).distance_to(Cableway.station(to)) / float(World.TILE))
-	_tell(p, "Канат натянут: %s. Теперь гондола — ПКМ ею у опоры" % Graves.cells(tiles) if cw.cabin_on_line(cell).is_empty()
-			else "Канат натянут: %s" % Graves.cells(tiles))
+	_tell(p, tr("Канат натянут: %s. Теперь гондола — ПКМ ею у опоры") % Graves.cells(tiles) if cw.cabin_on_line(cell).is_empty()
+			else tr("Канат натянут: %s") % Graves.cells(tiles))
 	Sfx.play_at("place", global_position, -8.0, 0.8)
 
 
@@ -92,32 +92,32 @@ func _tell(p, text: String) -> void:
 
 
 ## Подсказки опоры (все — в плашку ПК целиком: сценарий hint_fit).
-const HINT_CABLE: String = "[E] — натянуть канат к ближайшей опоре"
-const HINT_BARE: String = "Опора без каната: [E] с тросом в лапе"
-const HINT_NO_CABIN: String = "Канат готов: ПКМ гондолой у опоры — повесить"
-const HINT_CALL: String = "[E] — позвать гондолу"
-const HINT_CALL_LIT: String = "[E] — позвать гондолу · луч: едет сама"
+const HINT_CABLE: String = "[E] — натянуть канат к ближайшей опоре"   # i18n: таблица
+const HINT_BARE: String = "Опора без каната: [E] с тросом в лапе"   # i18n: таблица
+const HINT_NO_CABIN: String = "Канат готов: ПКМ гондолой у опоры — повесить"   # i18n: таблица
+const HINT_CALL: String = "[E] — позвать гондолу"   # i18n: таблица
+const HINT_CALL_LIT: String = "[E] — позвать гондолу · луч: едет сама"   # i18n: таблица
 
 
 ## Гондола линии везёт груз what («уголь ×12 +8»): его и показываем. Коротко: с самым длинным
 ## именем вещи и хвостом « · [X] — забрать» строка должна войти в плашку ПК (сценарий hint_fit).
 static func hint_cargo(what: String) -> String:
-	return "[E] — позвать · груз: %s" % what
+	return Tr.s("[E] — позвать · груз: %s") % what
 
 
 func logic_hint() -> String:
 	var cw: Cableway = World.cableway
 	var who = Game.player
 	if who != null and is_instance_valid(who) and who.inv.selected_stack().id == IDs.I.CABLE:
-		return HINT_CABLE
+		return tr(HINT_CABLE)
 	if cw == null or cw.linked(cell).is_empty():
-		return HINT_BARE
+		return tr(HINT_BARE)
 	var cab: Dictionary = cw.cabin_on_line(cell)
 	if cab.is_empty():
-		return HINT_NO_CABIN
+		return tr(HINT_NO_CABIN)
 	if Cableway.cargo_count(cab) > 0:
 		return hint_cargo(Cableway.cargo_brief(cab))
-	return HINT_CALL_LIT if lit else HINT_CALL
+	return tr(HINT_CALL_LIT if lit else HINT_CALL)
 
 
 ## Сняли или сломали: канаты возвращаются тросом, гондолы — предметом.

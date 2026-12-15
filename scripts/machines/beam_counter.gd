@@ -166,7 +166,7 @@ func _on_turned() -> void:
 
 
 func logic_hint() -> String:
-	return "Счётчик: %s · [E] — ноль · основание %d (ПКМ)" % [digit_text(), base()]
+	return tr("Счётчик: %s · [E] — ноль · основание %d (ПКМ)") % [digit_text(), base()]
 
 
 func _draw() -> void:

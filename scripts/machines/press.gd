@@ -10,10 +10,10 @@ extends MachineBase
 
 
 ## Подписи состояний (ADR-006 § 3.2 и § 5). HUD их не рисует — сценарии и кадр.
-const ST_WAIT: String = "Ждёт волокно"
-const ST_WORK: String = "Прессует"
-const ST_FULL: String = "Выход полон"
-const ST_SIDE: String = "Не та сторона"
+const ST_WAIT: String = "Ждёт волокно"   # i18n: таблица
+const ST_WORK: String = "Прессует"   # i18n: таблица
+const ST_FULL: String = "Выход полон"   # i18n: таблица
+const ST_SIDE: String = "Не та сторона"   # i18n: таблица
 
 ## Волокон во внутреннем слоте. Партия забирается целиком, не по одному.
 var batch: int = 0
@@ -276,7 +276,7 @@ func interact(p) -> void:
 	var left: int = p.inv.add(IDs.I.PANEL, got)
 	if left > 0:
 		ItemEntity.drop(IDs.I.PANEL, left, p.global_position)
-	Game.notify("Забрано: %s ×%d" % [DB.item_name(IDs.I.PANEL), got],
+	Game.notify(tr("Забрано: %s ×%d") % [tr(DB.item_name(IDs.I.PANEL)), got],
 			DB.item_color(IDs.I.PANEL), IDs.I.PANEL)
 
 

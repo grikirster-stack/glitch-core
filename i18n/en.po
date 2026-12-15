@@ -773,6 +773,7 @@ msgid "Голубая"
 msgstr "Cyan"
 
 #: scripts/autoload/game.gd
+#: scripts/machines/beam_sensor.gd
 msgid "ДЕНЬ"
 msgstr "DAY"
 
@@ -801,6 +802,7 @@ msgid "Мяу-мяу! {kitten} залез на крышу и боится сле
 msgstr "Meow-meow! {kitten} climbed up on a roof and is too scared to come down. {owner} is calling for help!"
 
 #: scripts/autoload/game.gd
+#: scripts/machines/beam_sensor.gd
 msgid "НОЧЬ"
 msgstr "NIGHT"
 
@@ -1551,6 +1553,7 @@ msgid "внизу"
 msgstr "at the bottom"
 
 #: scripts/campaign/flight_field.gd
+#: scripts/machines/neuron.gd
 msgid "слева"
 msgstr "on the left"
 
@@ -1563,6 +1566,7 @@ msgid "слева внизу"
 msgstr "bottom left"
 
 #: scripts/campaign/flight_field.gd
+#: scripts/machines/neuron.gd
 msgid "справа"
 msgstr "on the right"
 
@@ -1829,6 +1833,8 @@ msgid "выключено"
 msgstr "off"
 
 #: scripts/campaign/flight_instrument.gd
+#: scripts/machines/neuron.gd
+#: scripts/machines/pharos.gd
 msgid "горит"
 msgstr "on"
 
@@ -6045,6 +6051,111 @@ msgid_plural "рыбок"
 msgstr[0] "fish"
 msgstr[1] "fish"
 
+#: scripts/machines/accumulator.gd
+msgid "Накопитель: %s"
+msgstr "Battery: %s"
+
+#: scripts/machines/accumulator.gd
+msgid "копить"
+msgstr "store"
+
+#: scripts/machines/accumulator.gd
+msgid "отдавать"
+msgstr "release"
+
+#: scripts/machines/beam_blinker.gd
+#: scripts/machines/beam_delay.gd
+msgid "%.1f с"
+msgstr "%.1f s"
+
+#: scripts/machines/beam_blinker.gd
+msgid "Мигалка: %s горит, %s нет"
+msgstr "Blinker: %s on, %s off"
+
+#: scripts/machines/beam_blinker.gd
+msgid "Мигалка: такт %s · [E] или ПКМ — другой"
+msgstr "Blinker: beat %s · [E] or right click — another"
+
+#: scripts/machines/beam_button.gd
+msgid "[E] — нажать кнопку: луч пройдёт %d с"
+msgstr "[E] — press the button: the beam passes for %d s"
+
+#: scripts/machines/beam_counter.gd
+msgid "Счётчик: %s · [E] — ноль · основание %d (ПКМ)"
+msgstr "Counter: %s · [E] — zero · base %d (right click)"
+
+#: scripts/machines/beam_delay.gd
+msgid "Задержка луча %s · [E] или ПКМ — другая"
+msgstr "Beam delay %s · [E] or right click — another"
+
+#: scripts/machines/beam_delay.gd
+msgid "Задержка: %s"
+msgstr "Delay: %s"
+
+#: scripts/machines/beam_latch.gd
+msgid "Защёлка включена: светит · [E] — выключить"
+msgstr "Latch on: shining · [E] — turn off"
+
+#: scripts/machines/beam_latch.gd
+msgid "Защёлка выключена · [E] — включить"
+msgstr "Latch off · [E] — turn on"
+
+#: scripts/machines/beam_sensor.gd
+msgid "ВРАГ"
+msgstr "ENEMY"
+
+#: scripts/machines/beam_sensor.gd
+msgid "Датчик «%s»: %s · [E] — режим"
+msgstr "Sensor “%s”: %s · [E] — mode"
+
+#: scripts/machines/beam_sensor.gd
+msgid "луч идёт днём"
+msgstr "beam flows by day"
+
+#: scripts/machines/beam_sensor.gd
+msgid "луч идёт ночью"
+msgstr "beam flows at night"
+
+#: scripts/machines/beam_sensor.gd
+msgid "луч идёт при враге"
+msgstr "beam flows when an enemy is near"
+
+#: scripts/machines/burner.gd
+msgid " В рюкзак вернулось: %s."
+msgstr " Back in the backpack: %s."
+
+#: scripts/machines/burner.gd
+msgid " Горелка выключена: E пустой лапой — включить."
+msgstr " The burner is off: E with an empty paw — turn it on."
+
+#: scripts/machines/burner.gd
+msgid "ВКЛ"
+msgstr "ON"
+
+#: scripts/machines/burner.gd
+msgid "ВЫКЛ"
+msgstr "OFF"
+
+#: scripts/machines/burner.gd
+msgid "Горелка жжёт топливо: уголь — красный луч, медная руда — зелёный, кристалл — синий. Пустой лапой E — рубильник."
+msgstr "The burner burns fuel: coal — red beam, copper ore — green, crystal — blue. E with an empty paw — switch."
+
+#: scripts/machines/burner.gd
+msgid "Горелка: %s"
+msgstr "Burner: %s"
+
+#: scripts/machines/burner.gd
+msgid "Горелка: теперь %s — %s луч."
+msgstr "Burner: now %s — %s beam."
+
+#: scripts/machines/burner.gd
+msgid "Топка горелки полна: %d из %d."
+msgstr "The burner's firebox is full: %d of %d."
+
+#: scripts/machines/burner.gd
+msgid "Топливо загружено: %s луч, в топке %d из %d.%s"
+msgstr "Fuel loaded: %s beam, firebox %d of %d.%s"
+
 #: scripts/machines/cauldron.gd
 msgid "Было: {pot} — верных {hits} из 3"
 msgstr "Last: {pot} — {hits} of 3 right"
@@ -6487,15 +6598,68 @@ msgstr "chest is full"
 msgid "сундук пуст"
 msgstr "chest is empty"
 
+#: scripts/machines/color_glass.gd
+msgid "[E] — цвет стекла (пропускает %s)"
+msgstr "[E] — glass color (lets %s through)"
+
+#: scripts/machines/color_glass.gd
+msgid "Цветное стекло: пропускает %s"
+msgstr "Colored glass: lets %s through"
+
+#: scripts/machines/dispenser.gd
+msgid "Бросает вещь по лучу · [E] — повернуть носик"
+msgstr "Throws an item on a beam · [E] — turn the nozzle"
+
+#: scripts/machines/dispenser.gd
+msgid "Раздатчик ждёт: %s у носика"
+msgstr "Dispenser is waiting: %s at the nozzle"
+
 #: scripts/machines/dispenser.gd
 msgid "Сундук рядом заперт: хозяина нет в мире"
 msgstr "The chest nearby is locked: its owner is away"
+
+#: scripts/machines/dispenser.gd
+msgid "Сундук рядом пуст · [E] — повернуть носик"
+msgstr "The chest next to it is empty · [E] — turn the nozzle"
+
+#: scripts/machines/dispenser.gd
+msgid "выданное"
+msgstr "the last item"
+
+#: scripts/machines/ember.gd
+msgid "[E] — подкинуть уголь: в топке %d из %d"
+msgstr "[E] — add coal: firebox %d of %d"
+
+#: scripts/machines/ember.gd
+msgid "[E] — цвет: %s · ПКМ — повернуть · %s"
+msgstr "[E] — color: %s · right click — turn · %s"
+
+#: scripts/machines/ember.gd
+msgid "Огонёк: %s луч"
+msgstr "Ember: %s beam"
 
 #: scripts/machines/ember.gd
 msgid "Топка огонька полна."
 msgstr "The ember's firebox is full."
 
+#: scripts/machines/ember.gd
+msgid "Уголь в огоньке: %d из %d. Один горит 10 минут."
+msgstr "Coal in the ember: %d of %d. One burns for 10 minutes."
+
+#: scripts/machines/ember.gd
+msgid "солнце"
+msgstr "sun"
+
+#: scripts/machines/ember.gd
+msgid "угля %d"
+msgstr "coal %d"
+
+#: scripts/machines/firework_launcher.gd
+msgid "Салютница: луч зажёгся — салют в небо"
+msgstr "Firework launcher: the beam lit up — fireworks into the sky"
+
 #: scripts/machines/fish_pail.gd
+#: scripts/machines/rain_barrel.gd
 msgid "смену"
 msgid_plural "смен"
 msgstr[0] "day"
@@ -6589,6 +6753,18 @@ msgstr "Yours from the neighbor's chest: %s."
 #: scripts/machines/keeper_post.gd
 msgid "засевает гелем пустоты своей шахты"
 msgstr "sowing gel into the empty spots of the mine"
+
+#: scripts/machines/lever.gd
+msgid "[E] — рычаг: %s"
+msgstr "[E] — lever: %s"
+
+#: scripts/machines/lever.gd
+msgid "включить (сейчас луч не проходит)"
+msgstr "turn on (the beam is blocked now)"
+
+#: scripts/machines/lever.gd
+msgid "выключить (сейчас луч проходит)"
+msgstr "turn off (the beam passes now)"
 
 #: scripts/machines/light_bud.gd
 msgid "[E] — сорвать лепестки: %s"
@@ -6714,6 +6890,83 @@ msgstr "This is a real world: the parcel goes to its neighbour, %s."
 msgid "Это настоящий мир: посылку получит его сосед."
 msgstr "This is a real world: the parcel goes to its neighbour."
 
+#: scripts/machines/meow_piano.gd
+msgid "ДО"
+msgstr "C"
+
+#: scripts/machines/meow_piano.gd
+msgid "ЛЯ"
+msgstr "A"
+
+#: scripts/machines/meow_piano.gd
+msgid "МИ"
+msgstr "E"
+
+#: scripts/machines/meow_piano.gd
+msgid "Нота %s · ПКМ — другая нота · [E] — сыграть"
+msgstr "Note %s · right click — another note · [E] — play"
+
+#: scripts/machines/meow_piano.gd
+msgid "РЕ"
+msgstr "D"
+
+#: scripts/machines/meow_piano.gd
+msgid "СИ"
+msgstr "B"
+
+#: scripts/machines/meow_piano.gd
+msgid "СОЛЬ"
+msgstr "G"
+
+#: scripts/machines/meow_piano.gd
+msgid "ФА"
+msgstr "F"
+
+#: scripts/machines/neuron.gd
+msgid "Верно! Нейрон и так %s — веса не меняются."
+msgstr "Right! The neuron is already %s — weights stay the same."
+
+#: scripts/machines/neuron.gd
+#: scripts/ui/neuron_panel.gd
+msgid "ГОРИТ"
+msgstr "ON"
+
+#: scripts/machines/neuron.gd
+msgid "Нейрон %s · [E] — веса · ПКМ — повернуть"
+msgstr "Neuron %s · [E] — weights · right click — turn"
+
+#: scripts/machines/neuron.gd
+msgid "Нейрон забыл всё: веса 0, порог %d."
+msgstr "The neuron forgot everything: weights 0, threshold %d."
+
+#: scripts/machines/neuron.gd
+msgid "Ошибка! Входы тёмные — веса не трогаем, порог %s до %d."
+msgstr "Wrong! The inputs are dark — weights stay, threshold %s to %d."
+
+#: scripts/machines/neuron.gd
+msgid "Ошибка! Горящим входам (%s) вес %s1, порог %s1 → %d."
+msgstr "Wrong! Lit inputs (%s): weight %s1, threshold %s1 → %d."
+
+#: scripts/machines/neuron.gd
+msgid "выше"
+msgstr "up"
+
+#: scripts/machines/neuron.gd
+msgid "не горит"
+msgstr "off"
+
+#: scripts/machines/neuron.gd
+msgid "ниже"
+msgstr "down"
+
+#: scripts/machines/neuron.gd
+msgid "сверху"
+msgstr "above"
+
+#: scripts/machines/neuron.gd
+msgid "снизу"
+msgstr "below"
+
 #: scripts/machines/order_box.gd
 msgid "Больше %d в один ящик не заказать."
 msgstr "You can't order more than %d in one box."
@@ -6746,9 +6999,193 @@ msgstr "First put an item from the backpack in a row slot: it is the order sampl
 msgid "Такую вещь заказать нельзя."
 msgstr "This item can't be ordered."
 
+#: scripts/machines/oven.gd
+msgid " и "
+msgstr " and "
+
+#: scripts/machines/oven.gd
+msgid "[E] — в печку: %s"
+msgstr "[E] — into the oven: %s"
+
+#: scripts/machines/oven.gd
+msgid "[E] — заложить ещё. Пирог печётся: %d %%"
+msgstr "[E] — add more. Pie baking: %d %%"
+
+#: scripts/machines/oven.gd
+msgid "Для пирога нужно: %s. Не хватает: %s.%s"
+msgstr "A pie needs: %s. Missing: %s.%s"
+
+#: scripts/machines/oven.gd
+msgid "Заложено! В печке припасов ещё на %s — испекутся следом."
+msgstr "Loaded! The oven has supplies for %s more — they bake next."
+
+#: scripts/machines/oven.gd
+msgid "Заложено! Пирог испечётся через %d секунд — и выпадет у печки."
+msgstr "Loaded! The pie bakes in %d seconds — and drops by the oven."
+
+#: scripts/machines/oven.gd
+msgid "Печка полна: припасов на %s. Пироги испекутся один за другим."
+msgstr "The oven is full: supplies for %s. The pies bake one after another."
+
+#: scripts/machines/oven.gd
+msgid "Печка стоит после налёта. %s."
+msgstr "The oven is stopped after the raid. %s."
+
+#: scripts/machines/oven.gd
+msgid "Печка стоит: почини камнем или хламом"
+msgstr "The oven is stopped: fix it with stone or scrap"
+
+#: scripts/machines/oven.gd
+msgid "Пирог печётся: %d %%. Печка полна"
+msgstr "Pie baking: %d %%. Oven full"
+
+#: scripts/machines/oven.gd
+msgid "вишни — на сакурах"
+msgstr "cherries — on sakura trees"
+
+#: scripts/machines/oven.gd
+msgid "мука — из колосков, лапками"
+msgstr "flour — from wheat, by paw"
+
+#: scripts/machines/oven.gd
+msgid "пирог"
+msgid_plural "пирогов"
+msgstr[0] "pie"
+msgstr[1] "pies"
+
+#: scripts/machines/oven.gd
+msgid "уголь — в земле"
+msgstr "coal — in the ground"
+
+#: scripts/machines/oven.gd
+msgid "яйца — в гнёздах пыхтунов"
+msgstr "eggs — in the puffers' nests"
+
 #: scripts/machines/pharos.gd
 msgid "Линза вставлена в маяк."
 msgstr "The lens is set into the lighthouse."
+
+#: scripts/machines/pharos.gd
+msgid "Прожектор: %s"
+msgstr "Floodlight: %s"
+
+#: scripts/machines/pharos.gd
+msgid "погашен"
+msgstr "off"
+
+#: scripts/machines/press.gd
+#: scripts/machines/spore_bed.gd
+msgid "Выход полон"
+msgstr "Output is full"
+
+#: scripts/machines/press.gd
+msgid "Ждёт волокно"
+msgstr "Waiting for fiber"
+
+#: scripts/machines/press.gd
+#: scripts/machines/spore_bed.gd
+msgid "Забрано: %s ×%d"
+msgstr "Taken: %s ×%d"
+
+#: scripts/machines/press.gd
+msgid "Не та сторона"
+msgstr "Wrong side"
+
+#: scripts/machines/press.gd
+msgid "Прессует"
+msgstr "Pressing"
+
+#: scripts/machines/pressure_plate.gd
+msgid "Нажимная плитка нажата: луч идёт"
+msgstr "Pressure plate pressed: the beam flows"
+
+#: scripts/machines/pressure_plate.gd
+msgid "Нажимная плитка: встань — луч пройдёт"
+msgstr "Pressure plate: stand on it — the beam passes"
+
+#: scripts/machines/pylon.gd
+msgid "[E] — натянуть канат к ближайшей опоре"
+msgstr "[E] — string the cable to the nearest pylon"
+
+#: scripts/machines/pylon.gd
+msgid "[E] — позвать · груз: %s"
+msgstr "[E] — call · cargo: %s"
+
+#: scripts/machines/pylon.gd
+msgid "[E] — позвать гондолу"
+msgstr "[E] — call the gondola"
+
+#: scripts/machines/pylon.gd
+msgid "[E] — позвать гондолу · луч: едет сама"
+msgstr "[E] — call the gondola · beam: it rides itself"
+
+#: scripts/machines/pylon.gd
+msgid "К опоре не идёт канат: возьми трос в руку и нажми E — натянется к ближайшей опоре"
+msgstr "No cable reaches this pylon: hold a cable and press E — it strings to the nearest pylon"
+
+#: scripts/machines/pylon.gd
+msgid "Канат готов: ПКМ гондолой у опоры — повесить"
+msgstr "Cable ready: right-click a pylon with the gondola — hang it"
+
+#: scripts/machines/pylon.gd
+msgid "Канат натянут: %s"
+msgstr "Cable strung: %s"
+
+#: scripts/machines/pylon.gd
+msgid "Канат натянут: %s. Теперь гондола — ПКМ ею у опоры"
+msgstr "Cable strung: %s. Now the gondola — right-click a pylon with it"
+
+#: scripts/machines/pylon.gd
+msgid "Опора без каната: [E] с тросом в лапе"
+msgstr "Pylon without a cable: [E] with a cable in your paw"
+
+#: scripts/machines/pylon.gd
+msgid "Рядом нет второй опоры — поставь её не дальше %d клеток"
+msgstr "No second pylon nearby — place one within %d squares"
+
+#: scripts/machines/rain_barrel.gd
+msgid "[E] — набрать ведро: воды %d из %d"
+msgstr "[E] — fill a bucket: water %d of %d"
+
+#: scripts/machines/rain_barrel.gd
+msgid "Бочка копит дождь: 0 из %d вёдер"
+msgstr "The barrel collects rain: 0 of %d buckets"
+
+#: scripts/machines/rain_barrel.gd
+msgid "Бочка копит дождь: ведро воды — раз в %s. Загляни позже с пустым ведром."
+msgstr "The barrel collects rain: a bucket of water every %s. Come back later with an empty bucket."
+
+#: scripts/machines/rain_barrel.gd
+msgid "Бочке нужно открытое небо"
+msgstr "The barrel needs open sky"
+
+#: scripts/machines/rain_barrel.gd
+msgid "Бочке нужно открытое небо: над ней %d пустых клеток — тогда в неё попадёт дождь."
+msgstr "The barrel needs open sky: %d empty squares above it — then the rain gets in."
+
+#: scripts/machines/rain_barrel.gd
+msgid "В бочке воды на %d из %d вёдер. Подойди с пустым ведром — наберёшь."
+msgstr "The barrel holds %d of %d buckets of water. Come with an empty bucket to fill it."
+
+#: scripts/machines/rain_barrel.gd
+msgid "В этом краю дождя не бывает: бочка останется пустой. Воду сюда привозят вёдрами."
+msgstr "It never rains in this land: the barrel stays empty. Water comes here in buckets."
+
+#: scripts/machines/rain_barrel.gd
+msgid "В этом краю дождя нет"
+msgstr "No rain in this land"
+
+#: scripts/machines/rain_barrel.gd
+msgid "Набрал ведро воды. В бочке осталось: %d из %d."
+msgstr "Filled a bucket. Left in the barrel: %d of %d."
+
+#: scripts/machines/rain_barrel.gd
+msgid "Нужно пустое ведро: два медных слитка — и оно в рюкзаке."
+msgstr "You need an empty bucket: two copper ingots — and it's in your backpack."
+
+#: scripts/machines/rain_barrel.gd
+msgid "полсмены"
+msgstr "half a day"
 
 #: scripts/machines/request_box.gd
 msgid " По очереди, рейс за рейсом."
@@ -6790,6 +7227,86 @@ msgstr "no limit"
 msgid "до %d каждого"
 msgstr "up to %d each"
 
+#: scripts/machines/scoreboard.gd
+msgid "БУМ! %s · %d м"
+msgstr "BOOM! %s · %d m"
+
+#: scripts/machines/scoreboard.gd
+msgid "ЖДЁМ ПЕРВЫЙ ЗАЕЗД!"
+msgstr "AWAITING FIRST RUN!"
+
+#: scripts/machines/scoreboard.gd
+msgid "КУРОРТ «МУР-ГЛИТЧ»"
+msgstr "“MUR-GLITCH” RESORT"
+
+#: scripts/machines/scoreboard.gd
+msgid "ПОСЛЕДНИЙ %d км/ч · %s"
+msgstr "LAST %d km/h · %s"
+
+#: scripts/machines/scoreboard.gd
+msgid "ПОСЛЕДНИЙ %d м · %s"
+msgstr "LAST %d m · %s"
+
+#: scripts/machines/scoreboard.gd
+msgid "ПРЫЖОК  %d м · %s"
+msgstr "JUMP  %d m · %s"
+
+#: scripts/machines/scoreboard.gd
+msgid "ПРЫЖОК  —"
+msgstr "JUMP  —"
+
+#: scripts/machines/scoreboard.gd
+msgid "СКОРОСТЬ  %d км/ч · %s"
+msgstr "SPEED  %d km/h · %s"
+
+#: scripts/machines/scoreboard.gd
+msgid "СКОРОСТЬ  —"
+msgstr "SPEED  —"
+
+#: scripts/machines/shutter.gd
+msgid "«ДА»"
+msgstr "“YES”"
+
+#: scripts/machines/shutter.gd
+msgid "«НЕ»"
+msgstr "“NOT”"
+
+#: scripts/machines/shutter.gd
+msgid "Заслонка %s · [E] — режим · ПКМ — повернуть"
+msgstr "Shutter %s · [E] — mode · right click — turn"
+
+#: scripts/machines/shutter.gd
+msgid "Заслонка: %s"
+msgstr "Shutter: %s"
+
+#: scripts/machines/shutter.gd
+msgid "луч в бок ЗАКРЫВАЕТ проход (НЕ)"
+msgstr "a side beam CLOSES the way (NOT)"
+
+#: scripts/machines/shutter.gd
+msgid "луч в бок ОТКРЫВАЕТ проход (ДА)"
+msgstr "a side beam OPENS the way (YES)"
+
+#: scripts/machines/signal_lamp.gd
+msgid " — горит"
+msgstr " — on"
+
+#: scripts/machines/signal_lamp.gd
+msgid " — луча нет"
+msgstr " — no beam"
+
+#: scripts/machines/signal_lamp.gd
+msgid "Цветная лампа: горит цветом луча"
+msgstr "Colored lamp: shines in the beam's color"
+
+#: scripts/machines/siren.gd
+msgid "Сирена заряжается: %d с."
+msgstr "Siren charging: %d s."
+
+#: scripts/machines/siren.gd
+msgid "Сирена: %d бегут."
+msgstr "Siren: %d running away."
+
 #: scripts/machines/siren.gd
 msgid "Сирене нужен луч."
 msgstr "The siren needs a beam."
@@ -6797,6 +7314,14 @@ msgstr "The siren needs a beam."
 #: scripts/machines/spore_bed.gd
 msgid "Нет белого луча"
 msgstr "No white beam"
+
+#: scripts/machines/spore_bed.gd
+msgid "Растёт"
+msgstr "Growing"
+
+#: scripts/machines/storage_board.gd
+msgid "Это доска порта: она общая, её не забрать"
+msgstr "This is the port board: it's shared, you can't pick it up"
 
 #: scripts/machines/toy_goal.gd
 msgid "Большой Мур"
@@ -7413,6 +7938,7 @@ msgid "Котик остановился: поправь ленту и нажм�
 msgstr "The kitty stopped: fix the tape and press “run”."
 
 #: scripts/ui/clockwork_panel.gd
+#: scripts/ui/neuron_panel.gd
 msgid "ЛКМ по кнопкам   E/ESC — закрыть"
 msgstr "Click the buttons   E/ESC — close"
 
@@ -7493,6 +8019,7 @@ msgid "Такую ленту котик не понимает — на карт�
 msgstr "The kitty doesn't understand this tape — it can't go on a card."
 
 #: scripts/ui/clockwork_panel.gd
+#: scripts/ui/neuron_panel.gd
 msgid "Тап по кнопкам   × — закрыть"
 msgstr "Tap the buttons   × — close"
 
@@ -11156,6 +11683,54 @@ msgstr "▶  Play: chapter %d"
 msgid "▶  Новый мир"
 msgstr "▶  New world"
 
+#: scripts/ui/neuron_panel.gd
+msgid "ВЫХОД"
+msgstr "OUTPUT"
+
+#: scripts/ui/neuron_panel.gd
+msgid "Забыть всё"
+msgstr "Forget all"
+
+#: scripts/ui/neuron_panel.gd
+msgid "НЕ ГОРИТ"
+msgstr "OFF"
+
+#: scripts/ui/neuron_panel.gd
+msgid "НЕЙРОН — перцептрон Розенблатта"
+msgstr "NEURON — Rosenblatt's perceptron"
+
+#: scripts/ui/neuron_panel.gd
+msgid "Ошибок: %d"
+msgstr "Mistakes: %d"
+
+#: scripts/ui/neuron_panel.gd
+msgid "Ошибся нейрон? Нажми, как было надо: веса горящих входов и порог сдвинутся на 1."
+msgstr "Did the neuron get it wrong? Press what it should have done: the lit inputs' weights and the threshold move by 1."
+
+#: scripts/ui/neuron_panel.gd
+msgid "Порог:"
+msgstr "Threshold:"
+
+#: scripts/ui/neuron_panel.gd
+msgid "Сумма весов горящих входов:"
+msgstr "Sum of lit inputs' weights:"
+
+#: scripts/ui/neuron_panel.gd
+msgid "Уроков: %d"
+msgstr "Lessons: %d"
+
+#: scripts/ui/neuron_panel.gd
+msgid "все входы тёмные"
+msgstr "all inputs dark"
+
+#: scripts/ui/neuron_panel.gd
+msgid "✓ НАДО: ГОРЕТЬ"
+msgstr "✓ SHOULD: BE ON"
+
+#: scripts/ui/neuron_panel.gd
+msgid "✗ НАДО: НЕ ГОРЕТЬ"
+msgstr "✗ SHOULD: BE OFF"
+
 #: scripts/ui/pause_menu.gd
 msgid " · рейсов: %d из %d"
 msgstr " · trips: %d of %d"
@@ -11811,6 +12386,12 @@ msgid "блок"
 msgid_plural "блоков"
 msgstr[0] "block"
 msgstr[1] "blocks"
+
+#: scripts/world/graves.gd
+msgid "клетка"
+msgid_plural "клеток"
+msgstr[0] "square"
+msgstr[1] "squares"
 
 #: scripts/world/keeper_rules.gd
 msgid "В старой шахте такой породы больше нет. Копаю новую рядом."

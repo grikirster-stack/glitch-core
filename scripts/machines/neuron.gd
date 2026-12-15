@@ -34,7 +34,7 @@ const ACT_THRESHOLD: int = 3    ## arg: порог − T_MIN
 const ACT_RESET: int = 4        ## веса 0, порог T_START, счётчики 0
 
 ## Имена граней (индекс — Beams.DIR: 0 справа, 1 снизу, 2 слева, 3 сверху).
-const SIDE_NAME: Array[String] = ["справа", "снизу", "слева", "сверху"]
+const SIDE_NAME: Array[String] = ["справа", "снизу", "слева", "сверху"]   # i18n: таблица
 
 ## Веса по граням мира (как Beams.DIR). Вес грани-выхода не используется.
 var weights: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])
@@ -125,7 +125,7 @@ func teach(target: bool) -> String:
 	_update_output()
 	lessons += 1
 	if firing == target:
-		last_note = "Верно! Нейрон и так %s — веса не меняются." % ("горит" if target else "не горит")
+		last_note = tr("Верно! Нейрон и так %s — веса не меняются.") % (tr("горит") if target else tr("не горит"))
 		queue_redraw()
 		return last_note
 	mistakes += 1
@@ -134,13 +134,13 @@ func teach(target: bool) -> String:
 	for side in input_sides():
 		if input_lit(side):
 			weights[side] = clampi(weights[side] + step, W_MIN, W_MAX)
-			lit.append(SIDE_NAME[side])
+			lit.append(tr(SIDE_NAME[side]))
 	threshold = clampi(threshold - step, T_MIN, T_MAX)
 	if lit.is_empty():
-		last_note = "Ошибка! Входы тёмные — веса не трогаем, порог %s до %d." % [
-				"ниже" if target else "выше", threshold]
+		last_note = tr("Ошибка! Входы тёмные — веса не трогаем, порог %s до %d.") % [
+				tr("ниже") if target else tr("выше"), threshold]
 	else:
-		last_note = "Ошибка! Горящим входам (%s) вес %s1, порог %s1 → %d." % [", ".join(lit),
+		last_note = tr("Ошибка! Горящим входам (%s) вес %s1, порог %s1 → %d.") % [", ".join(lit),
 				"+" if target else "−", "−" if target else "+", threshold]
 	_changed()
 	_update_output()
@@ -164,7 +164,7 @@ func reset_learning() -> void:
 	threshold = T_START
 	lessons = 0
 	mistakes = 0
-	last_note = "Нейрон забыл всё: веса 0, порог %d." % T_START
+	last_note = tr("Нейрон забыл всё: веса 0, порог %d.") % T_START
 	_changed()
 
 
@@ -253,7 +253,7 @@ func interact(_p) -> void:
 
 
 func logic_hint() -> String:
-	return "Нейрон %s · [E] — веса · ПКМ — повернуть" % ("ГОРИТ" if firing else "не горит")
+	return tr("Нейрон %s · [E] — веса · ПКМ — повернуть") % (tr("ГОРИТ") if firing else tr("не горит"))
 
 
 ## ПКМ: веса поворачиваются вместе с нейроном — «левый» вход остаётся тем же входом.

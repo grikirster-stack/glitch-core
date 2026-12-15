@@ -7,7 +7,7 @@ extends MachineBase
 ## кнопка играет мелодию, а с мигалкой в начале она звучит сама по кругу.
 ## Луч каждый считает сам — по сети нота звучит у всех без пакетов; E — звук хоста всем.
 
-const NOTES: Array[String] = ["ДО", "РЕ", "МИ", "ФА", "СОЛЬ", "ЛЯ", "СИ", "ДО"]
+const NOTES: Array[String] = ["ДО", "РЕ", "МИ", "ФА", "СОЛЬ", "ЛЯ", "СИ", "ДО"]   # i18n: таблица
 const SEMI: Array[int] = [0, 2, 4, 5, 7, 9, 11, 12]
 
 var lit: bool = false
@@ -90,7 +90,7 @@ func apply_net_state(b: PackedByteArray) -> int:
 
 
 func logic_hint() -> String:
-	return "Нота %s · ПКМ — другая нота · [E] — сыграть" % NOTES[dir % NOTES.size()]
+	return tr("Нота %s · ПКМ — другая нота · [E] — сыграть") % tr(NOTES[dir % NOTES.size()])
 
 
 func _draw() -> void:

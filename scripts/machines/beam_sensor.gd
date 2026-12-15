@@ -4,7 +4,7 @@ extends Lever
 ## Три режима — ПКМ или E по кругу: ДЕНЬ, НОЧЬ, ВРАГ (враг ближе SENSOR_RANGE клеток).
 ## Считает хост раз в SENSOR_CHECK с; клиент видит «сработал» битом net_state, режим — dir.
 
-const MODES: Array[String] = ["ДЕНЬ", "НОЧЬ", "ВРАГ"]
+const MODES: Array[String] = ["ДЕНЬ", "НОЧЬ", "ВРАГ"]   # i18n: таблица
 const SENSOR_CHECK: float = 0.25
 var _check_t: float = 0.0
 
@@ -61,8 +61,8 @@ func _on_turned() -> void:
 
 
 func logic_hint() -> String:
-	var what: String = ["луч идёт днём", "луч идёт ночью", "луч идёт при враге"][dir % MODES.size()]
-	return "Датчик «%s»: %s · [E] — режим" % [MODES[dir % MODES.size()], what]
+	var what: String = [tr("луч идёт днём"), tr("луч идёт ночью"), tr("луч идёт при враге")][dir % MODES.size()]
+	return tr("Датчик «%s»: %s · [E] — режим") % [tr(MODES[dir % MODES.size()]), what]
 
 
 func _draw() -> void:

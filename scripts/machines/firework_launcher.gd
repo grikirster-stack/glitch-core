@@ -55,7 +55,7 @@ func interact(_p) -> void:
 
 
 func logic_hint() -> String:
-	return "Салютница: луч зажёгся — салют в небо"
+	return tr("Салютница: луч зажёгся — салют в небо")
 
 
 func _draw() -> void:

@@ -25,6 +25,7 @@ const C_SACK: Color = Color("#F4EBD8")
 const C_SMOKE: Color = Color("#DAD4CC")
 
 ## Где взять то, чего не хватило на пирог.
+# i18n: таблица
 const WHERE: Dictionary = {
 	IDs.I.FLOUR: "мука — из колосков, лапками",
 	IDs.I.EGG: "яйца — в гнёздах пыхтунов",
@@ -77,20 +78,23 @@ static func part_ids() -> Array:
 	return out
 
 
-## «мука, яйцо, вишня × 2 и уголь» (last — чем отделить последнее: « и » или «, »).
-static func needs_text(last: String = " и ") -> String:
+## «мука, яйцо, вишня × 2 и уголь» (last — чем отделить последнее: « и » или «, »; пусто — « и »
+## на языке игрока).
+static func needs_text(last: String = "") -> String:
 	var rows: Array = []
 	for part in recipe():
 		rows.append([int(part[0][0]), int(part[1])])
 	return list_text(rows, last)
 
 
-## Перечень [[предмет, сколько], ...] словами: «мука и вишня × 2».
-static func list_text(rows: Array, last: String = " и ") -> String:
+## Перечень [[предмет, сколько], ...] словами: «мука и вишня × 2». Пустой last — « и ».
+static func list_text(rows: Array, last: String = "") -> String:
+	if last == "":
+		last = Tr.s(" и ")
 	var parts: PackedStringArray = PackedStringArray()
 	for row in rows:
 		var n: int = int(row[1])
-		parts.append(DB.item_name(int(row[0])).to_lower() + (" × %d" % n if n > 1 else ""))
+		parts.append(Tr.s(DB.item_name(int(row[0]))).to_lower() + (" × %d" % n if n > 1 else ""))
 	if parts.size() <= 1:
 		return "".join(parts)
 	return ", ".join(parts.slice(0, parts.size() - 1)) + last + parts[parts.size() - 1]
@@ -98,11 +102,7 @@ static func list_text(rows: Array, last: String = " и ") -> String:
 
 ## «1 пирог», «3 пирога», «5 пирогов».
 static func pies_text(n: int) -> String:
-	if n % 10 == 1 and n % 100 != 11:
-		return "%d пирог" % n
-	if n % 10 >= 2 and n % 10 <= 4 and (n % 100 < 12 or n % 100 > 14):
-		return "%d пирога" % n
-	return "%d пирогов" % n
+	return "%d %s" % [n, Tr.n(n, ["пирог", "пирога", "пирогов"])]
 
 
 static func _held(counts: Dictionary, ids: Array) -> int:
@@ -136,12 +136,12 @@ static func lack_line(lack: Array) -> String:
 	var tips: PackedStringArray = PackedStringArray()
 	for row in lack:
 		if WHERE.has(int(row[0])):
-			tips.append(String(WHERE[int(row[0])]))
+			tips.append(Tr.s(String(WHERE[int(row[0])])))
 	var tail: String = ""
 	if not tips.is_empty():
 		var joined: String = "; ".join(tips)
 		tail = " %s%s." % [joined.substr(0, 1).to_upper(), joined.substr(1)]
-	return "Для пирога нужно: %s. Не хватает: %s.%s" % [needs_text(), list_text(lack), tail]
+	return Tr.s("Для пирога нужно: %s. Не хватает: %s.%s") % [needs_text(), list_text(lack), tail]
 
 
 # ------------------------------------------------------------------ ПРИПАСЫ
@@ -188,11 +188,11 @@ func interact(p) -> void:
 	if inv == null:
 		return
 	if raid_stopped:
-		p.tell("Печка стоит после налёта. %s." % REPAIR_AFTER_RAID, Color(1.0, 0.8, 0.6))
+		p.tell(tr("Печка стоит после налёта. %s.") % tr(REPAIR_AFTER_RAID), Color(1.0, 0.8, 0.6))
 		return
 	var ready: int = sets()
 	if ready >= Balance.OVEN_SETS:
-		p.tell("Печка полна: припасов на %s. Пироги испекутся один за другим." % pies_text(ready),
+		p.tell(tr("Печка полна: припасов на %s. Пироги испекутся один за другим.") % pies_text(ready),
 				Color(1.0, 0.85, 0.6))
 		return
 	var todo: Dictionary = plan(inv, stock, ready + 1)
@@ -204,11 +204,11 @@ func interact(p) -> void:
 		stock[int(row[0])] = int(stock.get(int(row[0]), 0)) + int(row[1])
 	_sound("place", -10.0, 0.9)
 	if baking:
-		p.tell("Заложено! В печке припасов ещё на %s — испекутся следом." % pies_text(sets()),
+		p.tell(tr("Заложено! В печке припасов ещё на %s — испекутся следом.") % pies_text(sets()),
 				Color(0.75, 1.0, 0.7))
 	else:
 		_start()
-		p.tell("Заложено! Пирог испечётся через %d секунд — и выпадет у печки." % int(Balance.OVEN_BAKE_TIME),
+		p.tell(tr("Заложено! Пирог испечётся через %d секунд — и выпадет у печки.") % int(Balance.OVEN_BAKE_TIME),
 				Color(0.75, 1.0, 0.7))
 	queue_redraw()
 
@@ -311,13 +311,13 @@ func has_time_animation() -> bool:
 ## с хвостом « · [X] — забрать» входит в плашку ПК (сценарий hint_fit).
 func logic_hint() -> String:
 	if raid_stopped:
-		return "Печка стоит: почини камнем или хламом"
+		return tr("Печка стоит: почини камнем или хламом")
 	if not baking:
-		return "[E] — в печку: %s" % needs_text(", ")
+		return tr("[E] — в печку: %s") % needs_text(", ")
 	var pct: int = int(round(progress * 100.0))
 	if sets() >= Balance.OVEN_SETS:
-		return "Пирог печётся: %d %%. Печка полна" % pct
-	return "[E] — заложить ещё. Пирог печётся: %d %%" % pct
+		return tr("Пирог печётся: %d %%. Печка полна") % pct
+	return tr("[E] — заложить ещё. Пирог печётся: %d %%") % pct
 
 
 # ------------------------------------------------------------------ РИСУНОК

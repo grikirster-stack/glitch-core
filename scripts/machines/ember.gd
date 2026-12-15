@@ -131,14 +131,14 @@ func interact(p) -> void:
 		if added > 0:
 			p.inv.remove_at(p.inv.selected, added)
 			Sfx.play_at("craft", global_position, -12.0)
-			Game.notify("Уголь в огоньке: %d из %d. Один горит 10 минут." % [coal, Balance.EMBER_FUEL_MAX],
+			Game.notify(tr("Уголь в огоньке: %d из %d. Один горит 10 минут.") % [coal, Balance.EMBER_FUEL_MAX],
 					Beams.COLOR[color])
 		else:
 			Game.notify("Топка огонька полна.", Color(1.0, 0.7, 0.4))
 		return
 	set_color(COLORS[(COLORS.find(color) + 1) % COLORS.size()])
 	Sfx.play_at("power", global_position, -12.0, 1.3)
-	Game.notify("Огонёк: %s луч" % Beams.NAME[color].to_lower(), Beams.COLOR[color])
+	Game.notify(tr("Огонёк: %s луч") % tr(Beams.NAME[color]).to_lower(), Beams.COLOR[color])
 
 
 func set_color(c: int) -> void:
@@ -162,8 +162,8 @@ func logic_hint() -> String:
 
 static func hint_for(beam: int, coal_n: int, sun: bool, coal_in_paw: bool) -> String:
 	if coal_in_paw:
-		return "[E] — подкинуть уголь: в топке %d из %d" % [coal_n, Balance.EMBER_FUEL_MAX]
-	return "[E] — цвет: %s · ПКМ — повернуть · %s" % [Beams.NAME[beam].to_lower(), "солнце" if sun else "угля %d" % coal_n]
+		return Tr.s("[E] — подкинуть уголь: в топке %d из %d") % [coal_n, Balance.EMBER_FUEL_MAX]
+	return Tr.s("[E] — цвет: %s · ПКМ — повернуть · %s") % [Tr.s(Beams.NAME[beam]).to_lower(), Tr.s("солнце") if sun else Tr.s("угля %d") % coal_n]
 
 
 func _check_sky() -> void:

@@ -131,13 +131,7 @@ static func place_name(rec: Dictionary) -> String:
 
 ## «1 клетка», «3 клетки», «12 клеток».
 static func cells(n: int) -> String:
-	var m10: int = n % 10
-	var m100: int = n % 100
-	if m10 == 1 and m100 != 11:
-		return "%d клетка" % n
-	if m10 >= 2 and m10 <= 4 and (m100 < 12 or m100 > 14):
-		return "%d клетки" % n
-	return "%d клеток" % n
+	return "%d %s" % [n, Tr.n(n, ["клетка", "клетки", "клеток"])]
 
 
 ## Надпись: заголовок, почему, где и когда, жизни.

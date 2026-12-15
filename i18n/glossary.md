@@ -91,6 +91,7 @@
 | HUD: сутки, ночь, полосы, карта | Day 1 — DAY; MORNING, DUSK, EVENING, NIGHT; NIGHT IN 40 s; PULSE [Q]; TIREDNESS, SLEEP Zz; MAP; TEAM, ROLL CALL; NEW COLOR | «Смена» в верхней строке — «Day» (см. «смена»); время суток и подписи полос — заглавными, как по-русски |
 | плашка HUD | [E] — open the chest, [X] — pick up: Lever, Right click — place, Tap a square — place | клавиша — в квадратных скобках первой, действие после тире со строчной; «ПКМ» — Right click, «ЛКМ» — click, «тап» — tap. Кнопка-плашка телефона «Забрать» — **Pick up**: каждая её строка начинается с этих слов («Pick up chest · [E] — open»), по ним телефон узнаёт кнопку |
 | подсказка управления клавишами | SPACE — jump, A D — walk, E — action, TAB — backpack, wheel — next item, ESC — pause | надпись клавиши — заглавными, как на клавиатуре; подпись — со строчной, тем же словом, что на кнопке телефона |
+| постройки логики: режимы и подписи | датчик: DAY, NIGHT, ENEMY; заслонка: “YES” / “NOT”; ноты пианино: C D E F G A B; ON / OFF; store / release (накопитель) | подписи на постройке и в подсказке — заглавными, как по-русски; «клетка» в мире — square, как у заводного котика: «12 squares» |
 | журнал: дневник, находки, хозяйство | journal: diary, finds, farm | страницы журнала (J); «Находки» в кавычках — “Finds” |
 | тетрадь схем, чертёж | blueprint notebook, blueprint | клавиша N |
 | редактор карты: кисть, ластик, область, сеятель, рука, пипетка | map editor: brush, eraser, area, seeder, hand, picker | «мазок» — «stroke»: «отменить и вернуть мазок» — «undo and redo a stroke» |

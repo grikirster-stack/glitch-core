@@ -17,7 +17,7 @@ const PULL_PERIOD: float = 1.0
 ## Соседи по стороне — откуда брать топливо.
 const NEIGHBORS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
 ## E с вещью, которая не горит: чем кормят горелку и какой луч это даёт.
-const FUEL_HELP: String = "Горелка жжёт топливо: уголь — красный луч, медная руда — зелёный, кристалл — синий. Пустой лапой E — рубильник."
+const FUEL_HELP: String = "Горелка жжёт топливо: уголь — красный луч, медная руда — зелёный, кристалл — синий. Пустой лапой E — рубильник."   # i18n: таблица
 
 ## Топка: [[item, count], ...] в порядке загрузки. Горит первая единица.
 var fuel: Array = []
@@ -176,7 +176,7 @@ static func color_of(item: int) -> int:
 ## «красный», «зелёный», «синий» — имя луча от топлива ("" — не топливо).
 static func beam_name(item: int) -> String:
 	var c: int = color_of(item)
-	return Beams.NAME[c].to_lower() if c > 0 and c < Beams.NAME.size() else ""
+	return Tr.s(Beams.NAME[c]).to_lower() if c > 0 and c < Beams.NAME.size() else ""
 
 
 ## Лежит или горит ли в горелке другое топливо, не item: E с item его заменит.
@@ -250,10 +250,10 @@ func _on_interact(p) -> void:
 		if added > 0:
 			p.inv.remove_at(p.inv.selected, added)
 			Sfx.play("craft", -12.0)
-			_say(p, "Топливо загружено: %s луч, в топке %d из %d.%s" % [beam_name(item), fuel_units(), FUEL_MAX,
-					"" if enabled else " Горелка выключена: E пустой лапой — включить."], Beams.COLOR[color_of(item)])
+			_say(p, tr("Топливо загружено: %s луч, в топке %d из %d.%s") % [beam_name(item), fuel_units(), FUEL_MAX,
+					"" if enabled else tr(" Горелка выключена: E пустой лапой — включить.")], Beams.COLOR[color_of(item)])
 		else:
-			_say(p, "Топка горелки полна: %d из %d." % [fuel_units(), FUEL_MAX], Color(1.0, 0.7, 0.4))
+			_say(p, tr("Топка горелки полна: %d из %d.") % [fuel_units(), FUEL_MAX], Color(1.0, 0.7, 0.4))
 		return
 	if not st.is_empty():
 		# Не топливо: раньше E молчала — и было не понять, почему «ничего не происходит».
@@ -279,7 +279,7 @@ func _swap_fuel(p, st: ItemStack) -> void:
 			var left: int = int(p.inv.add(id, n))
 			if left > 0:
 				ItemEntity.drop(id, left, global_position + Vector2(0.0, -4.0))
-			back.append("%s × %d" % [DB.item_name(id).to_lower(), n])
+			back.append("%s × %d" % [tr(DB.item_name(id)).to_lower(), n])
 	fuel = keep
 	burn_left = 0.0
 	color = 0
@@ -289,11 +289,11 @@ func _swap_fuel(p, st: ItemStack) -> void:
 	p.inv.changed.emit()
 	_mark_beam()
 	Sfx.play("craft", -12.0, 1.15)
-	var text: String = "Горелка: теперь %s — %s луч." % [DB.item_name(item).to_lower(), beam_name(item)]
+	var text: String = tr("Горелка: теперь %s — %s луч.") % [tr(DB.item_name(item)).to_lower(), beam_name(item)]
 	if not back.is_empty():
-		text += " В рюкзак вернулось: %s." % ", ".join(back)
+		text += tr(" В рюкзак вернулось: %s.") % ", ".join(back)
 	if not enabled:
-		text += " Горелка выключена: E пустой лапой — включить."
+		text += tr(" Горелка выключена: E пустой лапой — включить.")
 	_say(p, text, Beams.COLOR[color_of(item)])
 
 
@@ -313,7 +313,7 @@ func set_enabled(on: bool) -> void:
 	_mark_beam()
 	queue_redraw()
 	Sfx.play("power", -10.0, 1.0 if on else 0.7)
-	Game.notify("Горелка: %s" % ("ВКЛ" if on else "ВЫКЛ"),
+	Game.notify(tr("Горелка: %s") % (tr("ВКЛ") if on else tr("ВЫКЛ")),
 			Color(0.6, 1.0, 0.6) if on else Color(1.0, 0.7, 0.4))
 
 
