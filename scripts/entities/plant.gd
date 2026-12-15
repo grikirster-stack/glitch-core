@@ -102,6 +102,20 @@ var _span_rev: int = -1
 var dna: int = 0
 ## Виды, что растут по ДНК посадившего: деревья и цветочный куст. Колоски — нет.
 const DNA_KINDS: Array = ["sakura", "apple", "rubber", "spruce", "mushroom", "palm", "bush"]
+## Кто посадил: ник котика в день посадки ("" — выросло само, поставлено редактором карты
+## или посажено без ника). Только у тех, кто берёт ДНК, — у деревьев и куста: колоски — урожай,
+## их не подписывают. Как и ДНК, пишется в запись растения (World.plant_specs) и не меняется,
+## когда котик сменил ник. Показывает его табличка у растения (ByTag): в плашку HUD
+## название растения с ником не входит.
+var by: String = ""
+## Узел таблички: заводится у подписанного растения, когда оно первый раз попало на глаза.
+var _by_tag: ByTag = null
+## Ближайшее к своему герою растение, до которого дотягивается E, и для какого кадра и места
+## героя оно найдено (near_hero): одно на все растения.
+static var _near: Plant = null
+static var _near_key: Array = []
+## На сколько px выше корня растения стоит табличка (низ букв).
+const BY_RISE: float = 44.0
 ## Сколько плодов висит (зеркало Game.flora для рисунка).
 var fruit: int = 0
 var _t: float = 0.0
@@ -154,6 +168,86 @@ static func is_fixed(k: String) -> bool:
 ## и возле него (World.regrow_trees).
 static func is_low(k: String) -> bool:
 	return bool(info(k).get("low", false))
+
+
+## Ник посадившего из записи (сеть, сохранение): годится только настоящий ник — длина, знаки
+## и фильтр слов те же, что у ника игрока (Net.nick_error). Остальное — "".
+static func clean_by(raw) -> String:
+	var nick: String = String(raw).strip_edges() if raw is String else ""
+	return nick if nick != "" and Net.nick_error(nick) == "" else ""
+
+
+## Что написано на табличке ("" — подписи нет).
+func by_text() -> String:
+	return Tr.s("посадил котик %s") % by if by != "" else ""
+
+
+## Растение, до которого сейчас дотягивается E своего героя (World.plant_near; null — такого
+## нет): ближайшее к нему. Ищется раз на кадр и место героя, сколько бы растений ни спросило.
+static func near_hero() -> Plant:
+	var hero = Game.player
+	if hero == null or not is_instance_valid(hero) or bool(hero.get("dead")):
+		return null
+	var pos: Vector2 = (hero as Node2D).global_position
+	var key: Array = [Engine.get_process_frames(), pos]
+	if key != _near_key:
+		_near_key = key
+		_near = World.plant_near(pos, REACH)
+	return _near if is_instance_valid(_near) else null
+
+
+## Видна ли табличка сейчас: растение живо, подпись есть, окна закрыты, и это то самое растение,
+## до которого дотягивается E своего героя. У одного растения, а не у каждого рядом: между
+## двумя ростками таблички легли бы друг на друга.
+func by_shown() -> bool:
+	if by == "" or not alive or UI.blocking():
+		return false
+	var hero = Game.player
+	if hero == null or not is_instance_valid(hero):
+		return false
+	# Сначала дёшево — далеко ли герой от этого растения; ближайшее ли оно, ищем раз на кадр.
+	return (hero as Node2D).global_position.distance_to(reach_point()) < REACH and near_hero() == self
+
+
+## Где стоит табличка (от корня растения; середина нижней кромки букв): выше головы героя,
+## что стоит у растения, и ника товарища над ней (NetPlayers.NickTag), выше ростка любого
+## роста — у дерева это ствол под кроной.
+func by_at() -> Vector2:
+	return Vector2(0.0, -BY_RISE)
+
+
+## Табличка «посадил котик …» над растением. Отдельный узел: он выше растений — крона и плоды
+## соседнего дерева табличку не закрывают, — и без материала родителя (шляпка гриба светится).
+## Плашка та же, что у имён работников (Workers.draw_name), под ней уголок — он показывает на
+## растение: герой стоит рядом, и без уголка не видно, чья подпись — ростка или дерева за ним.
+class ByTag extends Node2D:
+	## Что написано сейчас ("" — таблички нет) и в каком масштабе подписей мира.
+	var shown: String = ""
+	var _scale: float = 0.0
+
+	func _ready() -> void:
+		z_index = 1
+
+	func _process(_delta: float) -> void:
+		var plant: Plant = get_parent() as Plant
+		var label: String = plant.by_text() if plant != null and plant.by_shown() else ""
+		var k: float = Workers.label_scale()
+		if label != shown or (label != "" and not is_equal_approx(k, _scale)):
+			shown = label
+			_scale = k
+			queue_redraw()
+
+	func _draw() -> void:
+		var plant: Plant = get_parent() as Plant
+		if shown == "" or plant == null or not PixelCanvas.can_draw():
+			return
+		var at: Vector2 = plant.by_at()
+		Workers.draw_name(self, at, shown)
+		var bottom: float = Workers.label_box(at, shown, "").end.y
+		var rows: int = roundi(2.0 * _scale)
+		for row in rows:
+			var half: float = float(rows - 1 - row)
+			draw_rect(Rect2(at.x - half, bottom + float(row), half * 2.0 + 1.0, 1.0), Workers.C_NAME_BG)
 
 
 ## Растение вида k берёт ДНК того, кто его посадил.
@@ -228,6 +322,10 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	_shake = maxf(0.0, _shake - delta)
+	if by != "" and _by_tag == null:
+		_by_tag = ByTag.new()
+		_by_tag.name = "ByTag"
+		add_child(_by_tag)
 	if kind == "mushroom" and material == null:
 		var em: Node = get_tree().get_first_node_in_group("emission")
 		if em != null:

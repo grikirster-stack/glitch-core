@@ -9,10 +9,13 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##    цвета; у клиента 1 в списке растений тот же росток с той же ДНК;
 ##  * хост скрыл чужие рисунки на своём экране — ДНК клиента 1 никуда не делась: его дерево
 ##    всё равно растёт по его нашивке;
-##  * хост сажает сам — дерево с ДНК его нашивки, оба клиента её получили.
+##  * хост сажает сам — дерево с ДНК его нашивки, оба клиента её получили;
+##  * каждый росток помнит ник посадившего (Plant.by, #1067): он дошёл до хоста и до обоих
+##    клиентов, и на табличке у ростка — «посадил котик Аня».
 ##
 ## mp_tree_dna_off — хозяин игры рисунки выключил: нашивок в списке игроков нет, ДНК взять
-## неоткуда — дерево обычное, и в ателье клиента не зовут.
+## неоткуда — дерево обычное, и в ателье клиента не зовут. Ник от рисунков не зависит:
+## табличка у ростка есть и тут.
 
 const HOST_ART: String = "bbbbbbbb000000007777777700000000bbbbbbbb0000000077777777"
 const ARTS: Array = ["04400440414444444444444404444440004444000004400000000000",
@@ -125,6 +128,8 @@ func run_host() -> void:
 	var x0: int = spot.x + AHEAD
 	ok("хост: росток клиента 0 стоит", await wait_until(func() -> bool: return _sprout(x0) != null, WAIT))
 	var t0: Plant = _sprout(x0)
+	ok("хост: росток помнит, кто его посадил, — ник клиента 0", t0 != null and t0.by == String(NICKS[0])
+			and t0.by == String(p0.nick), "«%s»" % (t0.by if t0 != null else "?"))
 	if _off():
 		ok("хост: рисунки выключены — у героя клиента ДНК нет, дерево обычное", t0 != null and t0.dna == Dna.NONE
 				and p0.dna == Dna.NONE and not Net.patterns_on())
@@ -146,6 +151,8 @@ func run_host() -> void:
 	var t1: Plant = _sprout(x1)
 	ok("хост: росток клиента 1 — с ДНК его нашивки, не такой, как у клиента 0", t1 != null
 			and t1.dna == _dna(String(ARTS[1])) and t1.dna != t0.dna)
+	ok("хост: и ник у него свой — клиента 1, хотя рисунки хост скрыл", t1 != null and t1.by == String(NICKS[1])
+			and t0.by == String(NICKS[0]), "«%s»" % (t1.by if t1 != null else "?"))
 	np().set_show_patterns(true)
 	await barrier("seen1", -1, 40.0)
 
@@ -155,10 +162,18 @@ func run_host() -> void:
 	var th: Plant = _sprout(xh)
 	ok("хост посадил сам — росток с ДНК его нашивки", th != null and th.dna == _dna(HOST_ART)
 			and player.dna == th.dna and note_has("взял твою ДНК"), "ДНК %d" % (th.dna if th != null else -1))
+	# Хост стоит ровно между ростком клиента 1 и своим: табличка у одного, ближнего. Шаг к своему.
+	player.global_position.x += float(World.TILE)
+	ok("хост: его росток помнит ник хоста — табличка «посадил котик …» у ближнего ростка, у прочих её нет", th != null
+			and th.by == String(player.nick) and th.by != "" and th.by_shown()
+			and th.by_text() == "посадил котик " + String(player.nick) and not t0.by_shown() and not t1.by_shown(),
+			"«%s», до ростка %.0f px" % [th.by_text() if th != null else "?",
+			player.global_position.distance_to(th.reach_point()) if th != null else -1.0])
 	share_put("cols", [x0, x1, xh])
+	share_put("who", String(player.nick))
 	await barrier("host", -1, 40.0)
 	await barrier("done", -1, 40.0)
-	share_clear(["cols"])
+	share_clear(["cols", "who"])
 	finish()
 
 
@@ -179,6 +194,11 @@ func run_client(i: int) -> void:
 		await _sow()
 		ok("c0: росток встал, семечко потрачено", await wait_until(func() -> bool:
 			return _sprout(x0) != null and player.inv.count_of(IDs.I.SEED_APPLE) == 0, WAIT))
+		var own: Plant = _sprout(x0)
+		ok("c0: росток помнит, кто его посадил, — табличка со своим ником видна, пока герой рядом", own != null
+				and own.by == String(NICKS[0]) and own.by_text() == "посадил котик " + String(NICKS[0]) and own.by_shown(),
+				"«%s», до ростка %.0f px" % [own.by_text() if own != null else "?",
+				player.global_position.distance_to(own.reach_point()) if own != null else -1.0])
 		if _off():
 			ok("c0: рисунки в игре выключены — дерево обычное, в ателье не зовут", await wait_until(func() -> bool:
 				return note_has("Росток вырастет в дерево"), WAIT) and not note_has("ДНК") and not note_has("ателье")
@@ -201,6 +221,14 @@ func run_client(i: int) -> void:
 				if is_instance_valid(p) and (p as Plant).alive and (p as Plant).dna == friend:
 					return true
 			return false, WAIT))
+		var theirs: Plant = null
+		for p in World.plants:
+			if is_instance_valid(p) and (p as Plant).alive and (p as Plant).dna == friend:
+				theirs = p
+		ok("c1: и с его ником — «посадил котик Аня»: чужую табличку видно, c1 стоит в двух клетках", theirs != null
+				and theirs.by == String(NICKS[0]) and theirs.by_text() == "посадил котик " + String(NICKS[0])
+				and theirs.by_shown(), "«%s», до ростка %.0f px" % [theirs.by_text() if theirs != null else "?",
+				player.global_position.distance_to(theirs.reach_point()) if theirs != null else -1.0])
 	await barrier("seen0", -1, 40.0)
 
 	# --- 2. Клиент 1 сажает, пока хост чужие рисунки скрыл.
@@ -212,6 +240,8 @@ func run_client(i: int) -> void:
 				"столбец %d, строки: %s" % [x1, str(UI.hud.notes.map(func(n): return String(n.get("text", ""))))])
 		ok("c1: сказано про его ДНК — жёлтый", await wait_until(func() -> bool:
 			return note_has("взял твою ДНК — жёлтый"), WAIT))
+		ok("c1: свой росток — со своим ником, не с ником товарища", _sprout(x1) != null
+				and _sprout(x1).by == String(NICKS[1]), "«%s»" % (_sprout(x1).by if _sprout(x1) != null else "?"))
 	await barrier("sown1", -1, 40.0)
 	await barrier("seen1", -1, 40.0)
 
@@ -225,5 +255,13 @@ func run_client(i: int) -> void:
 				return th != null and th.dna == host_dna, WAIT)
 			and _sprout(int(cols[0])) != null and _sprout(int(cols[1])) != null
 			and _sprout(int(cols[0])).dna == _dna(String(ARTS[0])) and _sprout(int(cols[1])).dna == _dna(String(ARTS[1])))
+	var who = share_get("who")
+	var signs: Array = []
+	if cols is Array and (cols as Array).size() == 3:
+		for x in cols:
+			signs.append(_sprout(int(x)).by if _sprout(int(x)) != null else "?")
+	ok("c%d: у трёх ростков три ника — клиента 0, клиента 1 и хоста; табличку хоста издали не видно" % i,
+			who is String and String(who) != "" and signs == [String(NICKS[0]), String(NICKS[1]), String(who)]
+			and not _sprout(int(cols[2])).by_shown(), str(signs))
 	await barrier("done", -1, 40.0)
 	finish()
