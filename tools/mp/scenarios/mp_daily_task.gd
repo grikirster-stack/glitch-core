@@ -106,8 +106,10 @@ func run_host() -> void:
 # ------------------------------------------------------------------ КЛИЕНТ
 
 func run_client(i: int) -> void:
-	await barrier("in")
+	# Ленту — до барьера: хост называет задание сразу за ним, и пакет может прийти раньше, чем
+	# клиент выйдет из барьера.
 	UI.hud.clear_notes()
+	await barrier("in")
 	await barrier("task")
 	var home: VillageHouse = World.house_of(-1)
 	ok("c%d: задание пришло в пакете GLOBAL — труба своего дома" % i, await wait_until(func() -> bool:
