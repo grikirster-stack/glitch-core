@@ -68,6 +68,10 @@ msgid "Ворота"
 msgstr "Goal"
 
 #: scripts/autoload/db.gd
+msgid "Гель"
+msgstr "Gel"
+
+#: scripts/autoload/db.gd
 msgid "Гирлянда"
 msgstr "String light"
 
@@ -3579,6 +3583,10 @@ msgid "Фонарик-цветок светит: %s. Возьми в лапу д
 msgstr "The flower lamp glows: %s. Hold another petal and press E to change the color."
 
 #: scripts/machines/keeper_post.gd
+msgid "%s засевает гелем пустоты своей шахты: в геле прорастает порода. Посеяно: %d, проросло: %d"
+msgstr "%s is sowing gel into the empty spots of the mine: rock grows back in the gel. Sown: %d, grown: %d"
+
+#: scripts/machines/keeper_post.gd
 msgid "%s и ещё %d шт."
 msgstr "%s and %d more"
 
@@ -3626,6 +3634,10 @@ msgstr "Your blocks from the neighbor's building are in the neighbor's chest: %s
 #: scripts/machines/keeper_post.gd
 msgid "Твоё из сундука соседа: %s."
 msgstr "Yours from the neighbor's chest: %s."
+
+#: scripts/machines/keeper_post.gd
+msgid "засевает гелем пустоты своей шахты"
+msgstr "sowing gel into the empty spots of the mine"
 
 #: scripts/machines/light_bud.gd
 msgid "[E] — сорвать лепестки: %s"
@@ -6425,6 +6437,30 @@ msgstr "The neighbour's mine ran out of rock — a new one was opened nearby, mi
 msgid "Хозяйство котика %s стало общим — построек: %d"
 msgstr "%s's farm became shared — buildings: %d"
 
+#: scripts/world/chronicle.gd
+msgid "выкопано в шахте"
+msgstr "dug in the mine"
+
+#: scripts/world/chronicle.gd
+msgid "подкинуто угля"
+msgstr "coal added"
+
+#: scripts/world/chronicle.gd
+msgid "посеяно геля"
+msgstr "gel sown"
+
+#: scripts/world/chronicle.gd
+msgid "поставлено блоков"
+msgstr "blocks placed"
+
+#: scripts/world/chronicle.gd
+msgid "срублено деревьев"
+msgstr "trees chopped"
+
+#: scripts/world/chronicle.gd
+msgid "убрано лишних"
+msgstr "extra blocks removed"
+
 #: scripts/world/city_board.gd
 msgid "Каменщику нужен камень: мостовую размыло дождём."
 msgstr "The mason needs stone: the rain washed out the pavement."
@@ -6628,6 +6664,14 @@ msgstr "No more of that rock in the old mine. Digging a new one next to it."
 #: scripts/world/keeper_rules.gd
 msgid "В шахте пусто — открываю соседнюю."
 msgstr "The mine is empty — opening the next one."
+
+#: scripts/world/keeper_rules.gd
+msgid "Посею гель там, где копал: в нём снова прорастёт порода."
+msgstr "I'll sow gel where I dug: rock will grow back in it."
+
+#: scripts/world/keeper_rules.gd
+msgid "Пустая шахта зарастает гелем — будет камень на потом."
+msgstr "The empty mine is filling up with gel — stone for later."
 
 #: scripts/world/map_editor.gd
 msgid "Отменять нечего."
