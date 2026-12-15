@@ -4150,6 +4150,8 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			_notify("Решётку ставят на вентиляцию.", Color(1.0, 0.6, 0.5))
 			return
 		World.set_tile(cell.x, cell.y, tid)
+		# Блок на клетке постройки соседа по миру: он запомнит, чей это блок, и вернёт (ADR-009, § 21).
+		KeeperPost.note_block(cell, tid, self)
 		_spend_hand()
 		_sfx_here("place", -10.0)
 	elif place.begins_with("machine:"):
@@ -7374,7 +7376,10 @@ func _refuse_foreign_chest(c: Chest) -> void:
 		return
 	var owner: int = int(c.owner_uid)
 	var uid: int = int(net_uid) if get("net_uid") != null else 0
-	if NetLapse.locked(c, self):
+	if c.neighbour() != null:
+		# Сундук соседа по миру: положить можно, взять — только своё. Лежит своё — сказать что.
+		_notify(c.neighbour().chest_note(self), Color(1.0, 0.75, 0.55), IDs.I.CHEST)
+	elif NetLapse.locked(c, self):
 		# Хозяина нет в мире выделенного сервера: сундук открывается, но взять из него нельзя.
 		# Срок близко — строка говорит, через сколько дней сундук станет общим.
 		_notify(c.locked_line(), Color(1.0, 0.75, 0.55), IDs.I.CHEST)

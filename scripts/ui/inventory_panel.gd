@@ -196,6 +196,8 @@ func open_chest(p: Player, c: Chest) -> void:
 	_bind_seen(p)
 	visible = true
 	_chest_title = "ЯЩИК ЗАПРОСА" if c is RequestBox else ("ЯЩИК ЗАКАЗА" if c is OrderBox else "СУНДУК")
+	if c != null and c.neighbour() != null:
+		_chest_title = tr("СУНДУК СОСЕДА")
 	# Ящик заказа: число меняют у выбранной ячейки ряда — сначала это первая с заказом.
 	_order_sel = maxi(0, (c as OrderBox).shown_row()) if c is OrderBox else 0
 	for rc in World.ruin_caches:
@@ -216,6 +218,29 @@ func close() -> void:
 	chest = null
 
 
+## Открыт сундук соседа по миру (Chest.neighbour, ADR-009 § 21): положить можно, взять — только
+## своё, и кнопка «Забрать всё» в его окне — «Забрать своё». null — сундук обычный или его нет.
+func _neighbour() -> KeeperPost:
+	if chest == null or not is_instance_valid(chest) or not (chest is Chest):
+		return null
+	return (chest as Chest).neighbour()
+
+
+## Перед тем как герой этого экрана кладёт вещи в сундук: если это сундук соседа по миру —
+## что в нём лежит сейчас (иначе null). После действия _put_note отдаст это соседу, и он
+## запишет прибавку за героем (KeeperPost.note_put). У клиента счёт ведёт хост — по команде.
+func _put_mark() -> Variant:
+	if Net.is_client() or _neighbour() == null:
+		return null
+	return KeeperPost.stock_of(chest)
+
+
+func _put_note(before: Variant) -> void:
+	var post: KeeperPost = _neighbour()
+	if before is Dictionary and post != null:
+		post.note_put(player, before)
+
+
 ## Предмет «в руке» не пропадает: обратно в инвентарь, не влез — в открытый
 ## сундук, и уж совсем никак — на землю под ноги (подберётся, когда будет место).
 func _return_held() -> void:
@@ -223,7 +248,9 @@ func _return_held() -> void:
 		_net_drop_hand()
 		return
 	var had: bool = not held.is_empty()
+	var before: Variant = _put_mark()
 	InvOps.return_hand(player, chest, _hand)
+	_put_note(before)
 	if had:
 		InvOps.chest_changed(chest)
 
@@ -1059,6 +1086,8 @@ func _mark_label() -> String:
 		return "Это метка базы"
 	if _mark_camp():
 		return "Сундук лагеря меткой не становится"
+	if _neighbour() != null:
+		return tr("Сундук соседа меткой не становится")
 	if _mark_foreign():
 		return "Чужой — метку ставит хозяин"
 	return "Сделать меткой базы"
@@ -1066,7 +1095,7 @@ func _mark_label() -> String:
 
 ## Кнопка жива только у своего сундука, который ещё не метка.
 func _mark_enabled() -> bool:
-	return chest != null and not _mark_here() and not _mark_foreign() and not _mark_camp()
+	return chest != null and not _mark_here() and not _mark_foreign() and not _mark_camp() and _neighbour() == null
 
 
 func _mark_here() -> bool:
@@ -1100,7 +1129,10 @@ func _chest_caption() -> String:
 	if _chest_locked():
 		if _font == null:
 			_font = ThemeDB.fallback_font
-		for tail in [tr(" · заперт: хозяина нет в мире"), tr(" · заперт")]:
+		var tails: Array = [tr(" · заперт: хозяина нет в мире"), tr(" · заперт")]
+		if _neighbour() != null:
+			tails = [tr(" · положить можно, взять — только своё"), tr(" · взять — только своё")]
+		for tail in tails:
 			if _w(_chest_title + String(tail), UI.FONT["small"]) <= maxf(300.0, _chest_w()):
 				return _chest_title + String(tail)
 		return _chest_title
@@ -1157,7 +1189,12 @@ func _draw_chest(origin: Vector2) -> void:
 			has_pack = true
 			break
 	var short: bool = _lay != Lay.DESK
-	_button(_take_all_rect(), "Забрать" if short else "Забрать всё", has_chest and not locked)
+	# Сундук соседа: взять из него можно только своё — кнопка так и называется и работает.
+	var mine: bool = _neighbour() != null
+	var take_label: String = "Забрать" if short else "Забрать всё"
+	if mine:
+		take_label = tr("Своё") if short else tr("Забрать своё")
+	_button(_take_all_rect(), take_label, has_chest and (mine or not locked))
 	_button(_put_all_rect(), "Сложить" if short else "Сложить всё", has_pack)
 	if _mark_rect().has_area():
 		_button(_mark_rect(), _mark_label(), _mark_enabled())
@@ -1597,7 +1634,9 @@ func _draw_bottom(origin: Vector2) -> void:
 		parts = ["ЛКМ — взять/положить", "ПКМ — половина"]
 		parts.append("Shift+ЛКМ — переложить в сундук/инвентарь" if chest else "Shift+ЛКМ — хотбар/рюкзак")
 		parts.append_array(["E / Esc — закрыть", "наведи — подсказка"])
-	if _chest_locked() and held.is_empty():
+	if _neighbour() != null and held.is_empty():
+		parts.push_front(tr("сундук соседа: положить можно, взять — только своё"))
+	elif _chest_locked() and held.is_empty():
 		var soon: String = NetLapse.soon_short((chest as Chest).days_to_free())
 		parts.push_front(tr("сундук заперт: положить можно, взять — нет") + ("" if soon == "" else "  ·  " + soon))
 	# Части по важности: что не влезает целиком — пропускаем, не обрезаем.
@@ -1820,7 +1859,10 @@ func _tooltip_for(t: Dictionary) -> Array:
 		"num":
 			out = _num_tooltip(int(t["i"]) == 1)
 		"take_all":
-			if _chest_locked():
+			if _neighbour() != null:
+				out.append(_line(tr("Забрать своё: что положил сам, пока сосед не пустил это в дело, и свои блоки, которые он снял со своих построек."),
+						C_TEXT))
+			elif _chest_locked():
 				out.append(_line(_locked_line(), C_WARN))
 			else:
 				out.append(_line("Переложить всё из сундука в инвентарь (что влезет).", C_TEXT))
@@ -2384,7 +2426,9 @@ func quick_move_chest(index: int) -> int:
 func quick_move_inv(index: int) -> int:
 	if Net.is_client():   # СЕТЬ (ADR-002): команду выполняет хост
 		return _net_quick(NetCodec.Box.INV, index)
+	var before: Variant = _put_mark()
 	var r: Dictionary = InvOps.quick_from_inv(player.inv, chest, index)
+	_put_note(before)
 	InvOps.chest_changed(chest)
 	return _op_feedback(r, -14.0)
 
@@ -2393,7 +2437,14 @@ func quick_move_inv(index: int) -> int:
 func take_all() -> int:
 	if chest == null:
 		return 0
-	if _chest_locked():
+	# Сундук соседа по миру: кнопка забирает только своё (KeeperPost.take_mine). У клиента —
+	# та же команда TAKE_ALL: что отдать, решает хост.
+	var post: KeeperPost = _neighbour()
+	if post != null and not Net.is_client():
+		var mine: Dictionary = post.take_mine(player)
+		InvOps.chest_changed(chest)
+		return _op_feedback(mine, -12.0)
+	if post == null and _chest_locked():
 		_refuse_locked()
 		return 0
 	if Net.is_client():   # СЕТЬ (ADR-002): команду выполняет хост
@@ -2510,7 +2561,9 @@ func put_all() -> int:
 	if Net.is_client():   # СЕТЬ (ADR-002): команду выполняет хост
 		InvOps.send(NetCodec.InvOp.PUT_ALL, {"cell": InvOps.cell_of(chest)}, _on_net_op.bind(-12.0))
 		return 0
+	var before: Variant = _put_mark()
 	var r: Dictionary = InvOps.put_all(player.inv, chest)
+	_put_note(before)
 	InvOps.chest_changed(chest)
 	return _op_feedback(r, -12.0)
 
@@ -2658,7 +2711,9 @@ func _click_chest(index: int, right: bool) -> void:
 	if Net.is_client():   # СЕТЬ (ADR-002): рука — окно, перекладывает хост
 		_net_click(NetCodec.Box.CHEST, index, right)
 		return
+	var before: Variant = _put_mark()
 	_click_slot(chest.slots, index, right, true)
+	_put_note(before)
 	InvOps.chest_changed(chest)
 
 
