@@ -15,7 +15,7 @@ var _cam_cell: Vector2i = Vector2i(0, -5)
 var _zoom: float = 3.0
 ## Навести камеру на первую пальму или лиану: --find=palm | --find=liana; на приставную
 ## лестницу у домика жителя: --find=ladder; котик на санках на снежной крыше своего сруба:
-## --find=ski_roof (с --biome=snow).
+## --find=ski_roof (с --biome=snow); росток, юное дерево и взрослое: --find=young_tree.
 var _find: String = ""
 ## Мир другого биома (--biome=snow): одёжка котиков и враги края (BiomeStyle).
 var _biome: String = ""
@@ -150,6 +150,30 @@ func _run() -> void:
 				player.queue_redraw()
 				target = Vector2(roof[1].x + 8.0, roof[1].y + 24.0)
 				break
+		elif _find == "young_tree":
+			# Юное дерево (#955): четыре яблони в ряд — росток, юное дерево двух размеров и взрослое.
+			# Время посадки — после начала мира (born < 0 — «выросло само»), герой — посреди ряда:
+			# камера идёт за ним.
+			var yx: int = vc.x + 30
+			var yg: int = int(world.surface[yx])
+			for x in range(yx - 4, yx + 36):
+				for y in range(yg - 9, yg):
+					world.set_tile(x, y, 0)   # воздух
+				world.set_tile(x, yg, int(IDs.T.GRASS))
+				world.set_tile(x, yg + 1, int(IDs.T.DIRT))
+			for p in world.get("plants"):
+				var ppx: float = (p as Node2D).global_position.x
+				if ppx > float((yx - 6) * 16) and ppx < float((yx + 38) * 16):
+					(p as Node2D).visible = false
+			game.set("game_time", 1000.0)
+			var grow: float = 200.0
+			var stages: Array = [0.35, 0.65, 0.85, 1.0]
+			for k in stages.size():
+				var np = world.call("add_planted", "apple", yx + 10 + k * 7, yg, 1000.0 - grow * float(stages[k]), 0, "")
+				print("village_shot: яблоня ", np.global_position, " рост ", np.call("growth"), " размер ", np.call("young_scale"),
+						" вид ", np.call("variant"))
+			player.global_position = world.cell_to_world(Vector2i(yx + 21, yg - 1))
+			target = world.cell_to_world(Vector2i(yx + 21, yg - 3))
 		elif _find == "lake":
 			var lakes: Array = world.get("lakes")
 			if not lakes.is_empty():
@@ -1004,7 +1028,7 @@ func _run() -> void:
 		if target.is_finite() and _find != "sleep" and _find != "bakery_in" and not _find.begins_with("ski") and _find != "lift" \
 				and _find != "worm_pet" and _find != "worm_raid" and not _find.begins_with("stall") \
 				and _find != "fishing" and not _find.begins_with("mail") and _find != "workbench" and _find != "guard" and _find != "pail_raid" \
-				and not _find.begins_with("order_"):   # герой поставлен сам
+				and not _find.begins_with("order_") and _find != "young_tree":   # герой поставлен сам
 			player.global_position = target + Vector2(30.0, 0.0)
 		if target.is_finite():
 			world.reveal_around(world.world_to_cell(target), 30)
@@ -1101,6 +1125,9 @@ func _run() -> void:
 		print("village_shot: искр %d, ракет %d, хлопков %d, герой %s, камера %s" % [fx2.sparks.size(),
 				fx2.rockets.size(), fx2.stat_bursts, str(player.global_position),
 				str(player.get_viewport().get_camera_2d().get_screen_center_position())])
+	if _find == "young_tree" and player != null:
+		var cam_y: Camera2D = player.get_viewport().get_camera_2d()
+		print("village_shot: камера ", cam_y.get_screen_center_position(), " зум ", cam_y.zoom.x, " герой ", player.global_position)
 	var img: Image = root.get_texture().get_image()
 	var path: String = ProjectSettings.globalize_path(_out)
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())

@@ -274,6 +274,38 @@ func grown() -> bool:
 	return alive and growth() >= 1.0
 
 
+# --- Юное дерево (#955, ADR-019 § 6).
+## Между ростком и взрослым деревом: с YOUNG_FROM роста росток — уже дерево, только меньше.
+## Рисунок — картинка взрослого дерева ступенями YOUNG_SCALES ([доля роста, размер]), пиксели
+## без сглаживания, как у тайлов. Плодов у юного дерева ещё нет; срубишь — YOUNG_LOGS бревно
+## и семечко назад. Взрослое даёт все брёвна: бревно юного выходит за YOUNG_FROM роста, и
+## даже у пальмы (два бревна) ждать взрослого выгоднее — сценарий young_tree сверяет это.
+const YOUNG_FROM: float = 0.6
+const YOUNG_SCALES: Array = [[0.6, 0.5], [0.8, 0.75]]
+const YOUNG_LOGS: int = 1
+
+
+## У растения вида k есть стадия «юное дерево»: это дерево (даёт брёвна), а не куст, колоски
+## или гнездо.
+static func has_young(k: String) -> bool:
+	var i: Dictionary = info(k)
+	return int(i.get("logs", 0)) > 0 and not bool(i.get("low", false)) and not bool(i.get("fixed", false))
+
+
+## Размер юного дерева — доля картинки взрослого; 0 — не юное: росток, взрослое или не дерево.
+func young_scale() -> float:
+	if not alive or not has_young(kind):
+		return 0.0
+	var g: float = growth()
+	if g >= 1.0:
+		return 0.0
+	var s: float = 0.0
+	for step in YOUNG_SCALES:
+		if g >= float(step[0]):
+			s = float(step[1])
+	return s
+
+
 ## Где растение нарисовано (для ЛКМ и тапа «срубить»): ствол и вся крона — по
 ## непрозрачным пикселям картинок PixelFlora (замер ноября 2026, +1–2 px запаса), низ —
 ## земля под стволом. Раньше прямоугольник считался из w × 12 px: у осенней яблони
@@ -298,10 +330,13 @@ const HIT: Dictionary = {
 
 
 func hit_rect() -> Rect2:
-	if not grown():
+	var young: float = young_scale()
+	if not grown() and young <= 0.0:
 		var h: float = 10.0 + 22.0 * growth()
 		return Rect2(global_position.x - 7.0, global_position.y - h, 14.0, h)
 	var r: Rect2 = HIT.get(variant(), HIT.get(kind, Rect2(-30.0, -90.0, 60.0, 90.0)))
+	if young > 0.0:
+		r = Rect2(r.position * young, r.size * young)   # юное дерево — та же картинка, меньше
 	return Rect2(global_position + r.position, r.size)
 
 
@@ -387,6 +422,10 @@ func _draw() -> void:
 		if kind == "wheat":
 			_shadow_live(20.0)
 			_draw_wheat_young(growth())
+			return
+		var young: float = young_scale()
+		if young > 0.0:
+			_draw_young(young)
 			return
 		cv = PixelCanvas.live(self)
 		_sapling(growth())
@@ -510,6 +549,25 @@ func _draw_body(tex: Texture2D, at: Vector2) -> void:
 	if x1 - x0 >= 1.0:
 		draw_texture_rect_region(tex, Rect2(at + Vector2(x0, band), Vector2(x1 - x0, sz.y - band)),
 				Rect2(x0, band, x1 - x0, sz.y - band))
+
+
+## Юное дерево размера s (young_scale): картинки взрослого дерева без ковра лепестков у корней
+## и без плодов — их у юного дерева ещё нет. Тень — по размеру.
+func _draw_young(s: float) -> void:
+	_shadow_live(float(info(kind)["w"]) * 14.0 * s)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(s, s))
+	if kind == "palm":
+		var b: Dictionary = _baked_for(kind, dna)
+		draw_texture(b["body"], b["body_at"])
+		draw_texture(b["crown"], b["crown_at"])
+	else:
+		var t: Dictionary = _tree()
+		var body: Texture2D = t["body"]
+		var band: float = float(PixelFlora.GY - PixelFlora.CARPET_ROWS + 1)
+		draw_texture_rect_region(body, Rect2(t["at"], Vector2(body.get_width(), band)),
+				Rect2(0.0, 0.0, body.get_width(), band))
+		draw_texture(t["crown"], t["at"])
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Росток: стебелёк растёт вверх, листики прибавляются; у пальмы — веер, у сакуры —
