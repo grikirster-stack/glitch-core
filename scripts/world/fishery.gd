@@ -254,6 +254,11 @@ static func stock_text(fish: int, cap: int) -> String:
 	return Tr.s("рыбы %d из %d") % [fish, cap]
 
 
+## То же для Tr.pack: переведёт тот, кому строку покажут.
+static func stock_word(fish: int, cap: int) -> String:
+	return Tr.pack("рыбы %d из %d", [fish, cap])
+
+
 ## Герой hero поймал рыбку или рачка лапками в диком озере рядом (хост): она из того же
 ## запаса. Итог: {"ok": поймал ли, "text": что сказать}.
 static func catch_by_hand(hero) -> Dictionary:

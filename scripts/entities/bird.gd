@@ -299,9 +299,9 @@ func take_damage(amount: float, from: Vector2) -> void:
 	# Тому, кто сбил: у героя клиента тост приходит ему, а не хосту.
 	if said != "":
 		if hero != null and is_instance_valid(hero) and hero.has_method("tell"):
-			hero.tell(tr(said), Color(0.85, 0.78, 1.0))
+			hero.tell(said, Color(0.85, 0.78, 1.0))   # ключ: переводит сток у того, кто видит
 		else:
-			Game.notify(tr(said), Color(0.85, 0.78, 1.0))
+			Game.notify(said, Color(0.85, 0.78, 1.0))
 	queue_free()
 
 

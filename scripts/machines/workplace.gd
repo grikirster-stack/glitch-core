@@ -86,6 +86,11 @@ func worker_name() -> String:
 	return Workers.worker_name(worker - 1)
 
 
+## Имя словом для Tr.pack (Workers.worker_word).
+func worker_word() -> String:
+	return Workers.worker_word(worker - 1)
+
+
 ## «Мурзик спит до рассвета»: работник и что с ним (state_text — без имени). Шаблон — для
 ## переводчика: по-английски между ними встаёт связка («Sooty is sleeping till dawn»).
 static func doing(who: String, what: String) -> String:
@@ -186,7 +191,7 @@ func stamp(hero) -> void:
 			worker = int(was[0]) + 1
 			paid_day = int(was[1])
 			_settle()
-			_tell_owner(tr("%s переехал: теперь %s.") % [worker_name(), job_text()], Color(0.75, 1.0, 0.7))
+			_tell_owner(Tr.pack("%s переехал: теперь %s.", [worker_word(), job_text()]), Color(0.75, 1.0, 0.7))
 	queue_redraw()
 
 
@@ -390,12 +395,12 @@ func _try_pay() -> void:
 		return
 	if _said_pay_day != Game.day_number:
 		_said_pay_day = Game.day_number
-		var ask: String = tr("положи рыбки в копилку")
+		var ask: String = Tr.word("положи рыбки в копилку")
 		if pail == null:
 			# Место вне зон копилок: в казне рыбки могут и лежать — до места не дотянулась зона.
-			ask = tr("место вне зон копилок — поставь копилку ближе или открой к ней проход") \
-					if FishPail.treasury(owner_uid) >= Balance.WORKER_PAY else tr("поставь рядом копилку и положи в неё рыбки")
-		_tell_owner(tr("%s ждёт рыбку за смену: %s.") % [worker_name(), ask], Color(1.0, 0.8, 0.6))
+			ask = Tr.word("место вне зон копилок — поставь копилку ближе или открой к ней проход") \
+					if FishPail.treasury(owner_uid) >= Balance.WORKER_PAY else Tr.word("поставь рядом копилку и положи в неё рыбки")
+		_tell_owner(Tr.pack("%s ждёт рыбку за смену: %s.", [worker_word(), ask]), Color(1.0, 0.8, 0.6))
 
 
 ## Работник без рыбки за смену, чьё место стоит вне зон копилок хозяина (хост): взять её тут
@@ -409,10 +414,10 @@ func _leave_zoneless() -> bool:
 	var to: Workplace = Workers.spare_place(self)
 	if to == null:
 		return false
-	var who: String = worker_name()
+	var who: String = worker_word()
 	var was: String = place_name()
 	send_worker(to)
-	to._tell_owner(tr("%s ушёл: %s стоит вне зон копилок. Теперь %s.") % [who, was, to.job_text()], Color(1.0, 0.8, 0.6))
+	to._tell_owner(Tr.pack("%s ушёл: %s стоит вне зон копилок. Теперь %s.", [who, was, to.job_text()]), Color(1.0, 0.8, 0.6))
 	return true
 
 
@@ -842,14 +847,14 @@ func lapse() -> void:
 ## Место снимают (хост): его работник идёт на свободное место хозяина; нет такого — ждёт новое.
 func rehome_worker() -> void:
 	if worker > 0 and Net.is_authority() and owner_uid >= 0:
-		var who: String = worker_name()
+		var who: String = worker_word()
 		var to: Workplace = Workers.spare_place(self)
 		if to != null:
 			to.take_worker(worker - 1, paid_day, cell)
-			_tell_owner(tr("%s перешёл: теперь %s.") % [who, to.job_text()], Color(0.75, 1.0, 0.7))
+			_tell_owner(Tr.pack("%s перешёл: теперь %s.", [who, to.job_text()]), Color(0.75, 1.0, 0.7))
 		else:
 			Workers.push_waiting(owner_uid, worker - 1, paid_day)
-			_tell_owner(tr("%s подождёт: поставь корзину, тележку, удочку или верстак — он переедет.") % who, Color(1.0, 0.85, 0.6))
+			_tell_owner(Tr.pack("%s подождёт: поставь корзину, тележку, удочку или верстак — он переедет.", [who]), Color(1.0, 0.85, 0.6))
 	worker = 0
 
 

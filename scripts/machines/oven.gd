@@ -105,6 +105,11 @@ static func pies_text(n: int) -> String:
 	return "%d %s" % [n, Tr.n(n, ["пирог", "пирога", "пирогов"])]
 
 
+## То же для Tr.pack: число и слово по числу выберет тот, кому строку покажут.
+static func pies_word(n: int) -> String:
+	return Tr.join([n, Tr.plural(n, ["пирог", "пирога", "пирогов"])], " ")
+
+
 static func _held(counts: Dictionary, ids: Array) -> int:
 	var n: int = 0
 	for id in ids:
@@ -188,11 +193,11 @@ func interact(p) -> void:
 	if inv == null:
 		return
 	if raid_stopped:
-		p.tell(tr("Печка стоит после налёта. %s.") % tr(REPAIR_AFTER_RAID), Color(1.0, 0.8, 0.6))
+		p.tell(Tr.pack("Печка стоит после налёта. %s.", [Tr.word(REPAIR_AFTER_RAID)]), Color(1.0, 0.8, 0.6))
 		return
 	var ready: int = sets()
 	if ready >= Balance.OVEN_SETS:
-		p.tell(tr("Печка полна: припасов на %s. Пироги испекутся один за другим.") % pies_text(ready),
+		p.tell(Tr.pack("Печка полна: припасов на %s. Пироги испекутся один за другим.", [pies_word(ready)]),
 				Color(1.0, 0.85, 0.6))
 		return
 	var todo: Dictionary = plan(inv, stock, ready + 1)
@@ -204,11 +209,11 @@ func interact(p) -> void:
 		stock[int(row[0])] = int(stock.get(int(row[0]), 0)) + int(row[1])
 	_sound("place", -10.0, 0.9)
 	if baking:
-		p.tell(tr("Заложено! В печке припасов ещё на %s — испекутся следом.") % pies_text(sets()),
+		p.tell(Tr.pack("Заложено! В печке припасов ещё на %s — испекутся следом.", [pies_word(sets())]),
 				Color(0.75, 1.0, 0.7))
 	else:
 		_start()
-		p.tell(tr("Заложено! Пирог испечётся через %d секунд — и выпадет у печки.") % int(Balance.OVEN_BAKE_TIME),
+		p.tell(Tr.pack("Заложено! Пирог испечётся через %d секунд — и выпадет у печки.", [int(Balance.OVEN_BAKE_TIME)]),
 				Color(0.75, 1.0, 0.7))
 	queue_redraw()
 
