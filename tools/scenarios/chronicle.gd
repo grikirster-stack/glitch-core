@@ -16,7 +16,8 @@ extends ScenarioBase
 ##  * сосед починил и убрал — на рассвете это в записи смены; старое сохранение без хроники
 ##    не выливает в первую запись всё, что он сделал за жизнь мира;
 ##  * игрок положил в сундук соседа резину — имя в хронике; цветы ему не нужны — не помощь;
-##    сундук закрыт — прибавка ничья;
+##    забрал положенное назад кнопкой «Забрать своё» — записи нет; блоки привезла постройка
+##    (окно сундука ни у кого не открыто) — прибавка ничья;
 ##  * чего соседу не хватает и самому не добыть (резина), написано у таблички и в карточке мира —
 ##    предмет и число; клиенту это идёт в хвосте состояния таблички; камень он копает сам — его
 ##    в списке нет; принесли — список пуст;
@@ -444,36 +445,30 @@ func _help() -> void:
 	await wait(1.2)
 	UI.open_chest(box)
 	var rubber0: int = chest_count(box, IDs.I.RUBBER)
-	InvOps.quick_from_inv(player.inv, box, slot_of(IDs.I.RUBBER))
+	UI.panel.quick_move_inv(slot_of(IDs.I.RUBBER))
 	var noted: bool = await wait_until(func() -> bool: return _gift_of("Кира") == 9, 4.0)
 	ok("игрок положил в сундук соседа девять резины — имя и число в хронике этой смены", noted
 			and chest_count(box, IDs.I.RUBBER) == rubber0 + 9
 			and Chronicle.body(_last(), "Попрыгун") == "Помощь соседу блоками: Кира — 9.", Chronicle.body(_last(), "Попрыгун"))
-	InvOps.quick_from_inv(player.inv, box, slot_of(IDs.I.FLOWER))
+	UI.panel.quick_move_inv(slot_of(IDs.I.FLOWER))
 	await wait(1.2)
 	ok("цветы соседу не нужны: положил — не помощь", chest_count(box, IDs.I.FLOWER) == 4 and _gift_of("Кира") == 9)
-	# Забрал назад — помощи меньше; забрал больше, чем дал, — записи нет.
-	var rubber_slot: int = -1
-	for i in box.slots.size():
-		if not box.slots[i].is_empty() and box.slots[i].id == IDs.I.RUBBER and box.slots[i].count >= 12:
-			rubber_slot = i
-	var to: int = -1
-	for i in range(player.inv.hotbar_size, player.inv.slots.size()):
-		if player.inv.slots[i].is_empty():
-			to = i
-			break
-	InvOps.xfer(box.slots, rubber_slot, player.inv.slots, to, 4)
-	var less: bool = await wait_until(func() -> bool: return _gift_of("Кира") == 5, 4.0)
-	InvOps.xfer(box.slots, rubber_slot, player.inv.slots, to, 8)
+	# Сундук соседа закрыт (сценарий keeper_chest): взять из него можно только своё — кнопкой
+	# «Забрать своё». Забрал назад — это уже не помощь; запас соседа при этом цел.
+	var rubber_mine: int = player.inv.count_of(IDs.I.RUBBER)
+	var back: int = UI.panel.take_all()
 	var none: bool = await wait_until(func() -> bool: return _gift_of("Кира") == 0, 4.0)
-	ok("забрал четыре — записано пять; забрал ещё восемь — записи нет", less and none
-			and chest_count(box, IDs.I.RUBBER) == rubber0 - 3, "в сундуке %d, было %d" % [chest_count(box, IDs.I.RUBBER), rubber0])
-	InvOps.xfer(player.inv.slots, to, box.slots, rubber_slot, 3)
-	await wait(1.2)
-	var even: bool = _gift_of("Кира") == 0
-	InvOps.xfer(player.inv.slots, to, box.slots, rubber_slot, 6)
+	ok("«Забрать своё» вернуло резину и цветы: записи о помощи нет, запас соседа цел", back == 13 and none
+			and chest_count(box, IDs.I.RUBBER) == rubber0 and chest_count(box, IDs.I.FLOWER) == 0
+			and player.inv.count_of(IDs.I.RUBBER) == rubber_mine + 9,
+			"вернулось %d, резины в сундуке %d, было %d" % [back, chest_count(box, IDs.I.RUBBER), rubber0])
+	# Шесть из девяти — снова в сундук (три на время убраны из рюкзака: окно кладёт стопку целиком).
+	player.inv.remove_id(IDs.I.RUBBER, 3)
+	UI.panel.quick_move_inv(slot_of(IDs.I.RUBBER))
+	player.inv.add(IDs.I.RUBBER, 3)
 	var again: bool = await wait_until(func() -> bool: return _gift_of("Кира") == 6, 4.0)
-	ok("вернул взятое — ещё не помощь; положил сверх того шесть — записано шесть", even and again, "записано %d" % _gift_of("Кира"))
+	ok("положил снова шесть — записано шесть", again and chest_count(box, IDs.I.RUBBER) == rubber0 + 6,
+			"записано %d" % _gift_of("Кира"))
 	UI.panel.close()
 	await wait(0.2)
 	box.receive_item(IDs.I.RUBBER, 5)
@@ -546,7 +541,7 @@ func _asks() -> void:
 	player.inv.add(IDs.I.RUBBER, 5)
 	var brought: int = player.inv.count_of(IDs.I.RUBBER)
 	UI.open_chest(box)
-	InvOps.quick_from_inv(player.inv, box, slot_of(IDs.I.RUBBER))
+	UI.panel.quick_move_inv(slot_of(IDs.I.RUBBER))
 	var fixed: bool = await wait_until(func() -> bool:
 		return World.get_tile(pad.x + 2, pad.y + 1) == IDs.T.RUBBER and World.get_tile(pad.x + 3, pad.y + 1) == IDs.T.RUBBER, WAIT)
 	await wait_until(_calm, WAIT)

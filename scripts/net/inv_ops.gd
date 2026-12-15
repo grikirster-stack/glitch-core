@@ -468,7 +468,14 @@ func _on_cmd(sender: int, payload: PackedByteArray) -> void:
 	if p == null:
 		res["text"] = "Героя нет."
 	elif not a.is_empty():
+		# Сундук соседа по миру: что герой положил в него этой командой, числится за ним
+		# (KeeperPost.note_put) — он сможет забрать это назад кнопкой «Забрать своё».
+		var box: Chest = _chest_at(int(a.get("cell", NetCodec.CELL_NONE)))
+		var post: KeeperPost = box.neighbour() if box != null and is_instance_valid(box) else null
+		var before: Dictionary = KeeperPost.stock_of(box) if post != null else {}
 		res = _exec(p, sender, op, a)
+		if post != null and is_instance_valid(post):
+			post.note_put(p, before)
 	stats["exec"] = int(stats.get("exec", 0)) + 1
 	if not bool(res["ok"]):
 		stats["host_refused"] = int(stats.get("host_refused", 0)) + 1
@@ -496,7 +503,11 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 				res["text"] = "Сундук далеко."
 				res["chest"] = _chest_at(int(a["cell"]))
 				return res
-			if op == Op.TAKE_ALL and NetLapse.locked(ch, p):
+			# Сундук соседа по миру: «Забрать всё» в его окне — «Забрать своё» (KeeperPost.take_mine).
+			if op == Op.TAKE_ALL and ch.neighbour() != null:
+				var mine: Dictionary = ch.neighbour().take_mine(p)
+				return {"ok": int(mine["n"]) > 0, "text": String(mine["text"]), "chest": ch}
+			if op == Op.TAKE_ALL and ch.locked_to(p):
 				return {"ok": false, "text": ch.locked_line(), "chest": ch}
 			var r: Dictionary = take_all(p.inv, ch) if op == Op.TAKE_ALL else put_all(p.inv, ch)
 			return {"ok": int(r["n"]) > 0, "text": String(r["text"]), "chest": ch}
@@ -525,7 +536,7 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 				if chd == null:
 					res["text"] = "Сундук далеко."
 					return res
-				if NetLapse.locked(chd, p):
+				if chd.locked_to(p):
 					return {"ok": false, "text": chd.locked_line(), "chest": chd}
 			var arr = _arr(p, chd, int(a["from"]))
 			if arr == null or not _expect(arr, int(a["fslot"]), int(a["id"]), int(a["n"])):
@@ -683,11 +694,11 @@ func _exec_move(p: Player, op: int, a: Dictionary) -> Dictionary:
 	return {"ok": true, "text": "", "chest": ch}
 
 
-## Берёт ли команда MOVE или SPLIT вещи из сундука, запертого для героя p (NetLapse: хозяина
-## нет в мире выделенного сервера). Положить в такой сундук можно; взять, переложить внутри
-## и обменять стопку на лежащую в нём — нет.
+## Берёт ли команда MOVE или SPLIT вещи из сундука, запертого для героя p (Chest.locked_to:
+## хозяина нет в мире выделенного сервера или это сундук соседа по миру). Положить в такой
+## сундук можно; взять, переложить внутри и обменять стопку на лежащую в нём — нет.
 static func _takes_from_locked(p: Player, ch: Chest, from: int, to: int, tslot: int, a: Dictionary) -> bool:
-	if not NetLapse.locked(ch, p):
+	if not ch.locked_to(p):
 		return false
 	if from == Box.CHEST:
 		return true
