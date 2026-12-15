@@ -6,7 +6,8 @@ extends SceneTree
 ##     --windowed --position -10000,-10000 --resolution 1280x720 \
 ##     --script res://tools/chronicle_shot.gd -- --seed=31337 --world=res://worlds/rubber_forest.json
 ## Ключи: --out=путь — кадр в другой файл (окно другого размера — экран телефона);
-## --touch — раскладка под палец.
+## --touch — раскладка под палец; --chest — вместо страницы «Мир» окно сундука соседа
+## (docs/img/shots/neighbour_chest.png, § 21: сундук закрыт — «Забрать своё»).
 ##
 ## Записи — придуманные: так выглядит хроника мира, в котором неделю играли трое; сосед
 ## поставлен ждать резину и стекло. Классы с автозагрузками в --script заранее не
@@ -14,6 +15,7 @@ extends SceneTree
 ## Headless не рисует: окно за экраном, без звука, скрипт сам выходит.
 
 const OUT: String = "res://docs/img/shots/world_page.png"
+const OUT_CHEST: String = "res://docs/img/shots/neighbour_chest.png"
 const HARD_LIMIT: float = 60.0
 const DAY: int = 115
 const RECORDS: Array = [
@@ -59,7 +61,8 @@ func _process(delta: float) -> bool:
 func _run() -> void:
 	var game: Node = root.get_node("Game")
 	var ui: Node = root.get_node("UI")
-	var out: String = OUT
+	var chest_shot: bool = OS.get_cmdline_user_args().has("--chest")
+	var out: String = OUT_CHEST if chest_shot else OUT
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
@@ -79,7 +82,16 @@ func _run() -> void:
 	var hud: Node = ui.get("hud")
 	if hud != null:
 		hud.set("notes", [])
-	ui.call("open_world_page")
+	if chest_shot and post != null and post.call("chest") != null:
+		# Окно сундука соседа: герой рядом, в сундуке — запас соседа и пять цветов героя.
+		var box: Node2D = post.call("chest")
+		var hero: Node2D = current_scene.get("player")
+		hero.global_position = box.global_position + Vector2(20.0, 0.0)
+		hero.set("vel", Vector2.ZERO)
+		box.call("receive_item", IDs.I.FLOWER, 5)
+		ui.call("open_chest", box)
+	else:
+		ui.call("open_world_page")
 	await _frames(40)
 	var img: Image = root.get_texture().get_image()
 	var path: String = ProjectSettings.globalize_path(out)
