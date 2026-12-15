@@ -9402,7 +9402,7 @@ msgstr "making: %s"
 
 #: scripts/machines/work_bench.gd
 msgid "ждёт: в сундуке не хватает припасов"
-msgstr "waiting: not enough supplies in the chest"
+msgstr "waiting: not enough supplies"
 
 #: scripts/machines/work_bench.gd
 msgid "ждёт: не хватает — %s"

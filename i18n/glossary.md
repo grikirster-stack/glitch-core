@@ -55,7 +55,8 @@
 | названия вещей | — | маяк — lighthouse, горелка — burner, фонарь — lamp, пульт — console, копилка — fish bank, прилавок — stall (а счётчик — counter), печка — oven, лежанка — cat bed, канатка — cable car (опора — cable pylon, трос — cable), прокат — rental stand, накопитель — battery, обшивка — back wall, шкатулка — little box, колосок — wheat, хлам — scrap, свечник — candleshroom; ведро воды — water bucket, ведро с рыбкой — fish bucket; полублок — slab, горка — ramp; «(открыта)» — «(open)» |
 | огонёк | ember | живой огонь-помощник |
 | заметки о вещах | — | «Где взять: …» — «Where to get it: …», «Сделай лапками: …» — «Make by paw: …», «Копай: …» — «Dig: …», «Не хватает: …» — «Missing: …», «есть 2 / нужно 4» — «have 2 / need 4»; заголовки карточки «Находок» — HOW TO USE IT, WHERE TO GET IT, USED FOR; «ставится блоком» — «placed as a block», «постройкой» — «as a building», «фоном за блоками» — «as a back wall» |
-| рабочее место, работник, котик-мастер, расколдовать | workplace, worker, crafter kitty, free | «расколдованный котик-ниндзя» — «a freed ninja kitty»; «первая смена — даром» — «first day free» |
+| рабочее место, работник, котик-мастер, расколдовать | workplace, worker, crafter kitty, free | «расколдованный котик-ниндзя» — «a freed ninja kitty»; «первая смена — даром» — «first day free»; места: корзина — basket, тележка — cart, удочка — fishing rod, верстак — workbench, пенёк — stump, пост (сторожа) — guard post, прилавок — stall, копилка — fish bank; «место свободно» — «free spot»; «рыбка за смену» — «the day's fish»; «за смену: 12» — «today: 12» |
+| что с работником | working, sleeping till dawn, waiting: the chest is full | состояние — причастием и со строчной: оно стоит и одно (доска, подпись), и после клички — шаблон «{кто} {что}» — «{кто} is {что}» («Sooty is sleeping till dawn»); причина «ждёт: …» — «waiting: …»; что работник делает (`job_text`) — глаголом: «ловит рыбу у удочки» — «fishes at the rod», «остался работать: …» — «stayed to work: he …»; подпись над головой — два-три слова: «жду рыбку» — «want my fish», «сундук полон» — «chest full». Подсказка с самой длинной кличкой и « · [X] — pick up» влезает в плашку ПК — это сверяет проверка `i18n_workers` |
 | ручной червь, лакомство, рейс, чешуйка, каменный зуб, кристальный бур | pet worm, treat, trip, worm scale, stone tooth, crystal drill | «каждый 5-й рейс» — «every 5 trips»; «червь 2-го уровня» — «a level 2 worm» |
 | «Первый рейс Мурграда»: станция, пульт, путевой журнал | station, console, travel log | «Сейчас — …» — «Now — …», «Ещё в этом этапе» — «Also in this part»; огонёк в главах — «light» («белый огонёк» — «the white light»), не «ember»; луч «туда» и «обратно» — the “out” beam, the “back” beam; балки моста — planks (beam — только луч); почтовая сумка — mailbag; трещина — crack, переход — crossing, ленточка — ribbon; набор — kit: складной мост — folding bridge, фонари — lamps; сани — sled, тормоз — brake; ангар — hangar, люк — hatch; вышка — tower, заводь — creek, островок — little island |
 | Ива, Тиша | Willow, Hush | котики-почтальоны Снега (Тиша — мальчик: «he»); Уголёк с ними — Sooty; голос глав — Бабушка Мурлыка: «МУРЛЫКА» — «GRANNY PURR», к игроку она обращается «little one» |
@@ -157,3 +158,10 @@
 Глитч — Glitch.
 
 Жители с именами-окрасами (Рыжик, Уголёк) в тексте глав называются так же.
+
+## Клички работников
+
+Уголёк — Sooty, Тишка — Tishka, Шорох — Rustle, Сумрак — Dusk, Плюш — Plush, Мурзик — Murzik,
+Кексик — Cupcake, Пончик — Donut, Дымок — Smoky, Лапка — Paws, Черныш — Blackie, Барсик — Barsik,
+Орешек — Peanut, Сверчок — Cricket, Топтыжка — Stompy, Ниндзюк — Ninjy. Те, что совпали с кличками
+лора и окрасами, переводятся так же (каталог общий); разные клички — разные слова.
