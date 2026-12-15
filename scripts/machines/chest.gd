@@ -113,10 +113,25 @@ func _draw_padlock(at: Vector2) -> void:
 	draw_rect(Rect2(at.x - 1.0, at.y + 1.0, 2.0, 2.0), C_FRAME)
 
 
-## Заперт ли сундук для героя hero (NetLapse: хозяина нет в мире выделенного сервера): положить
-## можно, взять и забрать сам сундук — нет. У хоста — по правилу, у клиента — по слову хоста:
-## хозяина нет, значит, заперт для всех, кто сейчас в мире.
+## Сундук соседа по миру (KeeperPost, ADR-009 § 21): тот, что мир поставил справа от его
+## таблички. Положить в него можно, взять — только своё (KeeperPost.take_mine): запас сосед
+## добывал сам. null — обычный сундук. Считают и хост, и клиент: табличка и сундук — в мире у
+## обоих. В мастерской замка нет: там мир правят, а не играют.
+func neighbour() -> KeeperPost:
+	if not permanent or Game.creative:
+		return null
+	var post = World.machines.get(cell + Vector2i(-1, 0))
+	if not (post is KeeperPost) or not is_instance_valid(post) or (post as KeeperPost).rules().is_empty():
+		return null
+	return post if (post as KeeperPost).chest() == self else null
+
+
+## Заперт ли сундук для героя hero: положить можно, взять и забрать сам сундук — нет. Заперт
+## сундук соседа по миру (для всех, всегда) и сундук хозяина, которого нет в мире выделенного
+## сервера (NetLapse): у хоста — по правилу, у клиента — по слову хоста.
 func locked_to(hero) -> bool:
+	if neighbour() != null:
+		return true
 	if Net.is_client():
 		return net_locked
 	return NetLapse.locked(self, hero)
@@ -125,12 +140,17 @@ func locked_to(hero) -> bool:
 ## Через сколько дней запертый сундук станет общим, когда осталось меньше NetLapse.SOON_DAYS
 ## (0 — не скоро, срока нет или сундук не заперт). У клиента — по слову хоста.
 func days_to_free() -> int:
+	if neighbour() != null:
+		return 0   # сундук соседа общим не станет
 	return net_days if Net.is_client() else NetLapse.days_left(self)
 
 
 ## Что сказать о запертом сундуке: чей он, что с ним можно (pickup — хотели забрать его самого)
 ## и — когда срок близко — через сколько дней он станет общим. Ник хозяина знает только хост.
 func locked_line(pickup: bool = false) -> String:
+	if neighbour() != null:
+		return Tr.s("Это сундук соседа: забрать его нельзя.") if pickup \
+				else Tr.s("Это запас соседа: положить можно, взять — нет. Своё вернёт кнопка «Забрать своё».")
 	var line: String = NetLapse.locked_text(0 if Net.is_client() else owner_uid, pickup)
 	var soon: String = NetLapse.soon_text(days_to_free())
 	return line if soon == "" else line + " " + soon
@@ -140,6 +160,8 @@ func locked_line(pickup: bool = false) -> String:
 ## можно; срок близко — через сколько дней он станет общим. Состояние — первым: на телефоне от
 ## плашки остаётся кусок до « · ».
 func locked_hint() -> String:
+	if neighbour() != null:
+		return Tr.s("Сундук соседа: взять — только своё · [E] — открыть")
 	var soon: String = NetLapse.soon_short(days_to_free())
 	if soon != "":
 		return Tr.f("Заперт, {soon} · [E] — открыть", {"soon": soon})
@@ -163,6 +185,14 @@ func settings_denied(hero) -> String:
 ## от машин. Тому, кто поставил постройку, об отказе говорится один раз. Класть в такой сундук
 ## можно всем.
 func gives_to(taker) -> bool:
+	# Сундук соседа по миру отдаёт только машинам его же построек: иначе замок обходился бы
+	# раздатчиком, тележкой или заводным котиком у его сундука.
+	var post: KeeperPost = neighbour()
+	if post != null:
+		if taker != null and is_instance_valid(taker) and bool(taker.get("kept")):
+			return true
+		post.tell_no_take(taker)
+		return false
 	if not NetLapse.locked_for(self, taker):
 		return true
 	NetLapse.tell_refused(self, taker)
@@ -182,6 +212,14 @@ func pickup_denied_for(hero) -> String:
 ## кнопку «Забрать».
 func pickup_denied() -> String:
 	return locked_line(true) if locked_to(Game.player) else super()
+
+
+## Сундук соседа по миру тени и налёты не берут, как и его табличку: иначе запас высыпался бы
+## на землю — бери кто хочет.
+func take_damage(amount: float) -> void:
+	if neighbour() != null:
+		return
+	super(amount)
 
 
 ## Сундук сняли или снесли — содержимое на землю, ничего не пропадает: высыпанное ждёт

@@ -424,7 +424,8 @@ func _find_board() -> Vector2i:
 
 ## Сундуки склада: в радиусе STORE_RADIUS клеток от доски. Сундук хозяина, которого нет в мире
 ## выделенного сервера (NetLapse.away), в склад не идёт: он заперт, и груз из него в котолёт
-## не уйдёт — как не взять его лапами. Хозяин вернулся — его сундук снова на складе.
+## не уйдёт — как не взять его лапами. Хозяин вернулся — его сундук снова на складе. Сундук
+## соседа по миру (Chest.neighbour) в склад не идёт никогда: это его запас.
 func store_chests() -> Array:
 	var out: Array = []
 	if board_cell.x < 0:
@@ -433,7 +434,7 @@ func store_chests() -> Array:
 		var m = World.machines[c]
 		if m == null or not is_instance_valid(m) or m.is_queued_for_deletion() or not (m is Chest):
 			continue
-		if NetLapse.away(m):
+		if NetLapse.away(m) or (m as Chest).neighbour() != null:
 			continue
 		if absi(c.x - board_cell.x) <= STORE_RADIUS and absi(c.y - board_cell.y) <= STORE_RADIUS:
 			out.append(m)

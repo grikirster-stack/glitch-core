@@ -18,12 +18,18 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##  * чего хранителю не хватает (резина) — у клиента в хвосте состояния поста: подсказка у
 ##    таблички и карточка мира называют предмет и число;
 ##  * клиент жмёт E у поста — у него открывается журнал на странице «Мир»: хроника, сосед и
-##    чем он занят, кто сейчас в мире.
+##    чем он занят, кто сейчас в мире;
+##  * сундук соседа закрыт (§ 21): у клиента он заперт — плашка, окно «СУНДУК СОСЕДА»; взять
+##    стопку окно не даёт, а команду «взять» мимо окна хост отклоняет теми же словами; цветы
+##    клиент кладёт — у хоста они числятся за его героем; «Забрать своё» возвращает их, запас
+##    соседа цел.
 ## В конце хост возвращает обычный мир.
 
 const FILE: String = "res://worlds/keeper_glade.json"
-const KEYS: Array = ["hole", "patch", "chron"]
+const KEYS: Array = ["hole", "patch", "chron", "box"]
 const WAIT: float = 25.0
+const LOCKED: String = "Это запас соседа: положить можно, взять — нет. Своё вернёт кнопка «Забрать своё»."
+const HINT: String = "Сундук соседа: взять — только своё · [E] — открыть"
 
 
 func _init() -> void:
@@ -108,6 +114,36 @@ func _host_fix(post: KeeperPost) -> void:
 	await _host_chronicle(post, p0)
 	# Клиент у поста жмёт E: у него открывается страница «Мир» журнала.
 	await barrier("talk", 1, 20.0)
+	await _host_chest(post, p0)
+
+
+## Сундук соседа закрыт (ADR-009, § 21): клиент пробует взять — хост не даёт; кладёт цветы —
+## они числятся за его героем; «Забрать своё» возвращает их, запас соседа цел.
+func _host_chest(post: KeeperPost, p0: Player) -> void:
+	var box: Chest = post.chest()
+	if box == null or p0 == null:
+		ok("хост: сундук соседа и герой клиента на месте", false)
+		for name in ["chest", "put", "mine"]:
+			await barrier(String(name), 1, 30.0)
+		return
+	p0.inv.remove_id(IDs.I.FLOWER, p0.inv.count_of(IDs.I.FLOWER))
+	p0.inv.remove_id(IDs.I.STONE, p0.inv.count_of(IDs.I.STONE))
+	p0.inv.add(IDs.I.FLOWER, 4)
+	var stock0: Dictionary = KeeperPost.stock_of(box)
+	share_put("box", {"stone": int(stock0.get(IDs.I.STONE, 0))})
+	await barrier("chest", 1, 30.0)
+	await barrier("put", 1, 60.0)
+	var with_flowers: Dictionary = stock0.duplicate()
+	with_flowers[IDs.I.FLOWER] = 4
+	ok("хост: клиент пробовал взять из сундука соседа — запас цел, камня у его героя нет",
+			KeeperPost.stock_of(box) == with_flowers and p0.inv.count_of(IDs.I.STONE) == 0, str(KeeperPost.stock_of(box)))
+	ok("хост: цветы клиента лежат в сундуке соседа и числятся за его героем", post.mine_of(p0) == {IDs.I.FLOWER: 4}
+			and post.mine_of(player).is_empty(), str(post.mine_of(p0)))
+	await barrier("mine", 1, 40.0)
+	ok("хост: «Забрать своё» вернуло клиенту цветы — и только их", await wait_until(func() -> bool:
+		return p0.inv.count_of(IDs.I.FLOWER) == 4, WAIT) and KeeperPost.stock_of(box) == stock0
+			and post.mine_of(p0).is_empty(), "цветов у героя %d, сундук %s" % [p0.inv.count_of(IDs.I.FLOWER),
+			str(KeeperPost.stock_of(box))])
 
 
 ## Хроника мира: гость, рассвет с работой хранителя, чего ему не хватает — и всё это у клиента.
@@ -187,6 +223,8 @@ func run_client(i: int) -> void:
 		await barrier("thanks")
 		await barrier("chron")
 		await barrier("talk")
+		for name in ["chest", "put", "mine"]:
+			await barrier(String(name))
 		await barrier("done")
 		finish()
 		return
@@ -291,5 +329,80 @@ func run_client(i: int) -> void:
 			and not str(journal._world_recs).to_lower().contains("хранител") and not note_has("хранител"), str(top))
 	journal.close()
 	await barrier("talk")
+	await _client_chest(i, post)
 	await barrier("done")
 	finish()
+
+
+## Сундук соседа у клиента: заперт, взять нельзя ни окном, ни командой мимо окна; положить
+## можно, «Забрать своё» возвращает положенное.
+func _client_chest(i: int, post: KeeperPost) -> void:
+	var box: Chest = post.chest()
+	var panel: InventoryPanel = UI.panel
+	await wait_until(func() -> bool: return share_get("box") is Dictionary, WAIT)
+	var plan = share_get("box")
+	var stone0: int = int((plan as Dictionary).get("stone", -1)) if plan is Dictionary else -1
+	await barrier("chest")
+	ok("c%d: сундук соседа заперт и у клиента: он тот же, что у хоста, плашка говорит об этом заранее" % i,
+			box != null and box.neighbour() == post and box.locked_to(player) and box.locked_hint() == HINT)
+	if box == null:
+		await barrier("put")
+		await barrier("mine")
+		return
+	UI.hud.clear_notes()
+	select_empty_slot()
+	aim(box.global_position)
+	await wait(0.3)
+	var hint: String = String(UI.hud.hint_text)
+	hold(KEY_E)
+	var opened: bool = await wait_until(func() -> bool: return panel.visible and panel.chest == box, 5.0)
+	release(KEY_E)
+	ok("c%d: E у сундука — окно «СУНДУК СОСЕДА»; хост сказал, что тут можно" % i, opened and hint == HINT
+			and panel._chest_caption().begins_with("СУНДУК СОСЕДА")
+			and await wait_until(func() -> bool: return note_has("Сундук соседа: положить можно, взять — только своё."), 5.0),
+			"плашка «%s», заголовок «%s»" % [hint, panel._chest_caption()])
+	ok("c%d: содержимое пришло: камень соседа виден" % i, await wait_until(func() -> bool:
+		return chest_count(box, IDs.I.STONE) == stone0 and stone0 > 0, WAIT), "камня %d, у хоста %d" % [chest_count(box, IDs.I.STONE), stone0])
+	var full: int = -1
+	for k in box.slots.size():
+		if not box.slots[k].is_empty() and box.slots[k].id == IDs.I.STONE:
+			full = k
+			break
+	# Окно отказывает само: команда хосту не уходит.
+	panel.last_feedback = ""
+	panel._click_chest(maxi(full, 0), false)
+	ok("c%d: взять стопку в лапу окно не даёт и говорит почему — команда хосту не уходит" % i, full >= 0
+			and panel.held.is_empty() and panel.last_feedback == LOCKED and InvOps.pending_count() == 0, "«%s»" % panel.last_feedback)
+	# Команда «взять» мимо окна (чужая сборка, чит): хост отклоняет её теми же словами.
+	var reply: Dictionary = {"got": false, "ok": true, "text": ""}
+	if full >= 0:
+		InvOps.send(NetCodec.InvOp.MOVE, {"from": NetCodec.Box.CHEST, "fslot": full, "to": NetCodec.Box.INV,
+				"tslot": NetCodec.SLOT_AUTO, "id": IDs.I.STONE, "n": box.slots[full].count, "cell": InvOps.cell_of(box)},
+				func(done: bool, said: String) -> void:
+					reply["got"] = true
+					reply["ok"] = done
+					reply["text"] = said)
+	var answered: bool = await wait_until(func() -> bool: return bool(reply["got"]), WAIT)
+	await wait(0.3)
+	ok("c%d: команду «взять» мимо окна хост отклонил теми же словами — камень соседа на месте" % i, answered
+			and not bool(reply["ok"]) and String(reply["text"]) == LOCKED and chest_count(box, IDs.I.STONE) == stone0
+			and player.inv.count_of(IDs.I.STONE) == 0, "ответ «%s», камня у героя %d" % [String(reply["text"]),
+			player.inv.count_of(IDs.I.STONE)])
+	# Положить можно.
+	ok("c%d: цветы от хоста — в рюкзаке" % i, await wait_until(func() -> bool:
+		return player.inv.count_of(IDs.I.FLOWER) == 4, WAIT))
+	panel.quick_move_inv(slot_of(IDs.I.FLOWER))
+	ok("c%d: цветы легли в сундук соседа" % i, await wait_until(func() -> bool:
+		return chest_count(box, IDs.I.FLOWER) == 4 and player.inv.count_of(IDs.I.FLOWER) == 0, WAIT))
+	await wait(1.0)   # сосед сверяет сундук раз в полсекунды
+	await barrier("put", -1, 60.0)
+	panel.last_feedback = ""
+	panel.take_all()
+	var back: bool = await wait_until(func() -> bool:
+		return player.inv.count_of(IDs.I.FLOWER) == 4 and chest_count(box, IDs.I.FLOWER) == 0, WAIT)
+	ok("c%d: «Забрать своё» вернуло цветы — хост называет их; камень соседа в сундуке, как был" % i, back
+			and panel.last_feedback == "Твоё из сундука соседа: %s ×4." % DB.item_name(IDs.I.FLOWER)
+			and chest_count(box, IDs.I.STONE) == stone0, "«%s»" % panel.last_feedback)
+	panel.close()
+	await wait(0.2)
+	await barrier("mine", -1, 40.0)

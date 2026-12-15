@@ -70,6 +70,7 @@ static func for_client(state: Dictionary) -> Dictionary:
 	if int(state.get("owner_uid", -1)) >= 0:
 		state["owner_uid"] = Chest.owner_tag(int(state["owner_uid"]))
 	state.erase("by")
+	state.erase("owes")   # счёт чужого в сундуке соседа (KeeperPost) — по uid игроков
 	return state
 
 
