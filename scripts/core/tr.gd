@@ -16,7 +16,8 @@ extends RefCounted
 ## собирает tools/i18n/extract.py; он же в CI следит, чтобы новые строки не шли мимо перевода.
 ##
 ## Языки перечислены в i18n/languages.json: код → {name — как язык называет себя сам, ready —
-## перевод закончен}. Незаконченный язык можно выбрать в настройках, но сам он не включается.
+## перевод закончен, decimal — знак дроби в числах: «.» или «,»}. Незаконченный язык можно
+## выбрать в настройках, но сам он не включается.
 ## От автозагрузок класс не зависит: его зовёт Boot в _init и инструменты под --script.
 ##
 ## Запасной язык проекта — русский (project.godot, internationalization/locale/fallback):
@@ -57,7 +58,8 @@ static func boot() -> void:
 			var po = load(path)
 			if po is Translation:
 				TranslationServer.add_translation(po)
-				_known[String(code)] = {"name": String(info.get("name", code)), "ready": bool(info.get("ready", false))}
+				_known[String(code)] = {"name": String(info.get("name", code)), "ready": bool(info.get("ready", false)),
+						"decimal": String(info.get("decimal", "."))}
 	set_language(_start_language(), false)
 
 
@@ -155,6 +157,14 @@ static func n(count: int, forms) -> String:
 	if m10 >= 2 and m10 <= 4 and (m100 < 12 or m100 > 14):
 		return String(forms[1])
 	return String(forms[2])
+
+
+## Число с дробью так, как его пишут на языке игрока: «1,25» по-русски, «1.25» по-английски.
+## text — число, записанное с точкой. Знак дроби языка — поле decimal в languages.json (нет
+## поля — точка); у исходного языка — запятая.
+static func decimal(text: String) -> String:
+	var mark: String = "," if _language == SOURCE else String(_known.get(_language, {}).get("decimal", "."))
+	return text.replace(".", mark)
 
 
 static func _read_json(path: String):

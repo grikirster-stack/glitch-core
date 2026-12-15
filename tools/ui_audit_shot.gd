@@ -13,7 +13,8 @@ extends SceneTree
 ## Телефон стоя (холст 1280×2844):
 ##   … --resolution 486x1080 --touch --script res://tools/ui_audit_shot.gd -- --ui-scale=2.5 --out=…/portrait/
 ##
-## --only=hud_play,backpack — снять только названные кадры; --lang=en — на другом языке
+## --only=hud_play,backpack — снять только названные кадры; --find=BURNER — какую вещь открыть
+## на странице «Находки» (по умолчанию кристалл); --lang=en — на другом языке
 ## (ADR-013): так сняты английские кадры паузы для документов. Растяжку проекта не трогаем:
 ## canvas_items/expand из project.godot, как в игре. Рядом с кадрами ложится sizes.txt:
 ## холст, коэффициенты панелей и кегли в мм на телефоне 6,1″ и мониторе 24″.
@@ -28,6 +29,8 @@ var scene: Node = null
 var out_dir: String = ""
 var ui_scale: float = 1.0
 var only: PackedStringArray = PackedStringArray()
+## Вещь, открытая на странице «Находки» (имя из IDs.I).
+var find_item: String = "CRYSTAL"
 var saved: int = 0
 var _elapsed: float = 0.0
 var _report: PackedStringArray = PackedStringArray()
@@ -45,6 +48,8 @@ func _initialize() -> void:
 			ui_scale = float(a.substr(11))
 		elif a.begins_with("--only="):
 			only = a.substr(7).split(",", false)
+		elif a.begins_with("--find="):
+			find_item = a.substr(7)
 	if out_dir == "" or out_dir.contains("docs/img"):
 		push_error("ui_audit_shot: нужен --out=папка вне docs/img")
 		quit(1)
@@ -382,7 +387,9 @@ func _run() -> void:
 		hud.set("notes", [])
 		ui.toggle_journal()
 		var book: Control = ui.get("journal")
-		book.call("show_page", "finds", int(IDs.I.CRYSTAL))
+		var shown: int = int(IDs.I.get(find_item, IDs.I.CRYSTAL))
+		finds_inv.call("mark_seen", shown)
+		book.call("show_page", "finds", shown)
 		await _shot("finds", hud)
 		book.call("show_page", "finds", int(IDs.I.WORM_DRILL))
 		await _shot("finds_unknown", hud)

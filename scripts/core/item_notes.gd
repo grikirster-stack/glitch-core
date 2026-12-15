@@ -23,6 +23,12 @@ extends RefCounted
 ## docs: в игре «нигде нет описания — как включить ядро на полную, как приручить червя,
 ## что делать с каменным зубом» (плейтест владельца, декабрь 2026). Числа в шагах — из
 ## Balance (подстановки {…}, HOWTO_NUM): поменяли баланс — текст не врёт.
+##
+## Язык (docs/adr/0013-localization.md, этап Л2б). Таблицы ниже — русские ключи каталога: каждая
+## помечена «# i18n: таблица» целиком, строкой над константой, — новая заметка попадает в
+## каталог сама. Переводит функция, которая заметку отдаёт: about, source, howto, how_to_get,
+## where_lines, used_for, first_line говорят на языке игрока. Перевод держится в тех же пределах
+## длины, что русский текст (проверка i18n_notes).
 
 ## Самая длинная строка «что это».
 const ABOUT_MAX: int = 80
@@ -32,6 +38,7 @@ const SOURCE_MAX: int = 60
 const HOWTO_MAX: int = 90
 const HOWTO_STEPS: int = 4
 
+# i18n: таблица
 const ABOUT: Dictionary = {
 	# --- Сырьё
 	IDs.I.COPPER_ORE: "Из двух — медный слиток. В горелке горит зелёным лучом",
@@ -193,6 +200,7 @@ const ABOUT: Dictionary = {
 }
 
 ## Где взять то, что не делается лапками и не копается жилой или блоком.
+# i18n: таблица
 const SOURCE: Dictionary = {
 	IDs.I.LOG: "сруби любое дерево",
 	IDs.I.BLACK_BOX: "выпадает из тени, если её прогнать",
@@ -250,6 +258,7 @@ const SOURCE: Dictionary = {
 ## генерации мира (World: уголь и медь — почти сразу под землёй, хлам — только в верхней
 ## трети, железо — с пятой части глубины, кристалл — с середины, сера — глубже всех, там,
 ## где начинается лава). Автотест «Данные» сверяет эти слова с World.REGROW_DEPTH.
+# i18n: таблица
 const VEINS: Dictionary = {
 	IDs.I.COAL: "копай жилы под землёй",
 	IDs.I.COPPER_ORE: "копай жилы под землёй",
@@ -264,6 +273,7 @@ const VEINS: Dictionary = {
 ## {имя} — число из Balance (howto_nums). Правила — как у ABOUT: без названий клавиш мыши
 ## («поверни», а не «ПКМ»), без точки в конце; длину и число шагов сторожит автотест «Данные».
 ## Кирка-коготь: шаги одни на все три ступени.
+# i18n: таблица
 const PICK_HOWTO: Array = [
 	"Кирку не берут в лапу: лежит в рюкзаке — и котик копает землю, камень и руду быстрее",
 	"Медная ускоряет копку в {pick_1} раза, железная — в {pick_2}, кристальная — в {pick_3}. Считается лучшая",
@@ -273,6 +283,7 @@ const PICK_HOWTO: Array = [
 
 ## Лепестки цветка света: шаги одни на все восемь. Долгий расход лепестков — фонарик-цветок и
 ## нитка света в нашивку (LightThreads): рыбок они не дают.
+# i18n: таблица
 const PETAL_HOWTO: Array = [
 	"Вложи в фонарик-цветок: E у фонарика с лепестком в лапе — засветит его цветом",   # i18n: таблица
 	"Нитка света: возьми {thread_petals} лепестков цвета в лапу и поставь, как блок. Спросит — повтори",   # i18n: таблица
@@ -281,6 +292,7 @@ const PETAL_HOWTO: Array = [
 
 ## Семечки деревьев и куста: шаги одни на все. Дерево берёт ДНК посадившего (Dna, #950) —
 ## пока это нашивка из ателье.
+# i18n: таблица
 const SEED_HOWTO: Array = [
 	"Возьми в лапу и поставь на траву или землю (пальму — на песок): над ростком нужно место",   # i18n: таблица
 	"Росток берёт твою ДНК — нашивку из ателье: листва будет её главного цвета",   # i18n: таблица
@@ -288,6 +300,7 @@ const SEED_HOWTO: Array = [
 	"Нашивки нет — дерево вырастет обычным. Ателье — в главном меню",   # i18n: таблица
 ]
 
+# i18n: таблица
 const HOWTO: Dictionary = {
 	# --- Свет: лучи и ядро
 	IDs.I.RAINBOW_CORE: [
@@ -540,14 +553,19 @@ const NOT_FOUND: Array = [IDs.I.LOOT_BAG]
 const USES_SHOWN: int = 6
 
 
+## Заметка из таблицы на языке игрока ("" остаётся пустой строкой).
+static func _said(note: String) -> String:
+	return Tr.s(note) if note != "" else ""
+
+
 ## Что это и зачем ("" — у снятого предмета и своего блока мира).
 static func about(id: int) -> String:
-	return String(ABOUT.get(id, ""))
+	return _said(String(ABOUT.get(id, "")))
 
 
 ## Где взять ("" — делается лапками или копается).
 static func source(id: int) -> String:
-	return String(SOURCE.get(id, ""))
+	return _said(String(SOURCE.get(id, "")))
 
 
 ## Числа для шагов «как пользоваться»: имя подстановки → значение из баланса. Функция, а не
@@ -617,10 +635,11 @@ static func howto_nums() -> Dictionary:
 	}
 
 
-## Множитель словами для «в … раза»: 1.25 → «1,25», 1.5 → «1,5», 2.0 → «2».
+## Множитель словами для «в … раза»: 1.25 → «1,25», 1.5 → «1,5», 2.0 → «2». Знак дроби — как
+## пишут на языке игрока (Tr.decimal): по-английски «1.25».
 static func times(k: float) -> String:
 	var s: String = ("%.2f" % k).rstrip("0").rstrip(".")
-	return s.replace(".", ",")
+	return Tr.decimal(s)
 
 
 ## На сколько целых клеток подбрасывает резина в layers слоёв, если раскачаться до предела:
@@ -637,7 +656,7 @@ static func howto(id: int) -> PackedStringArray:
 		return out
 	var nums: Dictionary = howto_nums()
 	for step in HOWTO[id]:
-		out.append(String(step).format(nums))
+		out.append(_said(String(step)).format(nums))
 	return out
 
 
@@ -651,11 +670,12 @@ static func first_line(id: int) -> String:
 	var text: String = about(id)
 	if text == "":
 		return ""
-	# После тире — со строчной, но «E — открыть» остаётся клавишей.
+	# После тире — со строчной, но «E — открыть» остаётся клавишей. Слово в одну букву — не
+	# клавиша: «В полёте…», «С серой…», а по-английски «A soft metal…».
 	var second: String = text.substr(1, 1)
-	if second != " " and second == second.to_lower():
+	if not text.begins_with("E ") and second == second.to_lower():
 		text = text.substr(0, 1).to_lower() + text.substr(1)
-	return "%s — %s" % [DB.item_name(id), text]
+	return "%s — %s" % [Tr.s(DB.item_name(id)), text]
 
 
 ## Предметы «Находок» журнала: по порядку разделов ABOUT, без тех, что в рюкзак не попадают.
@@ -687,6 +707,24 @@ static func dug_from(id: int) -> Array:
 	return out
 
 
+## Состав рецепта r словами на языке игрока, со строчной: «медная руда ×2, уголь».
+static func _inputs(r: Dictionary) -> String:
+	var ins: PackedStringArray = []
+	for k in r["in"].keys():
+		var n: int = int(r["in"][k])
+		ins.append(Tr.s(DB.item_name(int(k))).to_lower() + (" ×%d" % n if n > 1 else ""))
+	return ", ".join(ins)
+
+
+## Блоки, из которых предмет выкапывается, словами на языке игрока, со строчной: «камень,
+## песчаник» ("" — не выкапывается). Сами имена блоков — dug_from: их читает и справочник.
+static func _dug_words(id: int) -> String:
+	var names: PackedStringArray = []
+	for name in dug_from(id):
+		names.append(Tr.s(String(name)).to_lower())
+	return ", ".join(names)
+
+
 ## Рецепт предмета ({} — не делается).
 static func recipe_of(id: int) -> Dictionary:
 	for r in DB.recipes:
@@ -702,19 +740,15 @@ static func where_lines(id: int, who = null) -> Array:
 	var r: Dictionary = recipe_of(id)
 	if not r.is_empty():
 		if DB.recipe_unlocked(r, who):
-			var ins: PackedStringArray = []
-			for k in r["in"].keys():
-				var n: int = int(r["in"][k])
-				ins.append(DB.item_name(int(k)).to_lower() + (" ×%d" % n if n > 1 else ""))
-			var made: String = "" if int(r["amount"]) == 1 else " — выйдет %d" % int(r["amount"])
-			out.append("Сделай лапками: %s%s" % [", ".join(ins), made])
+			var made: String = "" if int(r["amount"]) == 1 else Tr.s(" — выйдет %d") % int(r["amount"])
+			out.append(Tr.f("Сделай лапками: {what}{made}", {"what": _inputs(r), "made": made}))
 		elif Game.blueprint_name(id) != "" and not Game.has_blueprint(id):
-			out.append("Делается по чертежу. Чертежи дают терминалы: держи у них E")
+			out.append(Tr.s("Делается по чертежу. Чертежи дают терминалы: держи у них E"))
 		else:
-			out.append("Делается лапками. Рецепт появится в рюкзаке, когда найдёшь, из чего")
-	var dug: Array = dug_from(id)
-	if not dug.is_empty():
-		out.append("Копай: %s" % ", ".join(PackedStringArray(dug)).to_lower())
+			out.append(Tr.s("Делается лапками. Рецепт появится в рюкзаке, когда найдёшь, из чего"))
+	var dug: String = _dug_words(id)
+	if dug != "":
+		out.append(Tr.s("Копай: %s") % dug)
 	var note: String = source(id)
 	if note != "":
 		out.append(note.substr(0, 1).to_upper() + note.substr(1))
@@ -730,17 +764,13 @@ static func how_to_get(id: int) -> String:
 	var r: Dictionary = recipe_of(id)
 	if not r.is_empty():
 		if Game.blueprint_name(id) != "" and not Game.has_blueprint(id):
-			return "нужен чертёж: чертежи дают терминалы"
-		var ins: PackedStringArray = []
-		for k in r["in"].keys():
-			var n: int = int(r["in"][k])
-			ins.append(DB.item_name(int(k)).to_lower() + (" ×%d" % n if n > 1 else ""))
-		return "сделай лапками: %s" % ", ".join(ins)
+			return Tr.s("нужен чертёж: чертежи дают терминалы")
+		return Tr.s("сделай лапками: %s") % _inputs(r)
 	if VEINS.has(id):
-		return String(VEINS[id])
-	var dug: Array = dug_from(id)
-	if not dug.is_empty():
-		return "копай: %s" % ", ".join(PackedStringArray(dug)).to_lower()
+		return _said(String(VEINS[id]))
+	var dug: String = _dug_words(id)
+	if dug != "":
+		return Tr.s("копай: %s") % dug
 	return source(id)
 
 
@@ -749,7 +779,7 @@ static func how_to_get(id: int) -> String:
 static func used_for(id: int) -> String:
 	var made: PackedStringArray = []
 	for r in DB.recipes:
-		var name: String = DB.item_name(int(r["out"])).to_lower()
+		var name: String = Tr.s(DB.item_name(int(r["out"]))).to_lower()
 		if r["in"].has(id) and not made.has(name):
 			made.append(name)
 	if made.is_empty():
@@ -757,4 +787,4 @@ static func used_for(id: int) -> String:
 	made.sort()
 	if made.size() <= USES_SHOWN:
 		return ", ".join(made)
-	return "%s и ещё %d" % [", ".join(made.slice(0, USES_SHOWN)), made.size() - USES_SHOWN]
+	return Tr.f("{list} и ещё {n}", {"list": ", ".join(made.slice(0, USES_SHOWN)), "n": made.size() - USES_SHOWN})

@@ -1998,16 +1998,132 @@ msgid "три разных луча по очереди, каждый — не �
 msgstr "three different beams in turn, each for at least a quarter of the growth"
 
 #: scripts/core/item_notes.gd
+msgid " — выйдет %d"
+msgstr " — makes %d"
+
+#: scripts/core/item_notes.gd
+msgid "E обнуляет. Перенос — обычный луч: за старшим разрядом он зажжёт лампу или даст салют"
+msgstr "E resets it. The carry is a plain beam: past the top digit it lights a lamp or fireworks"
+
+#: scripts/core/item_notes.gd
 msgid "E пустой лапой — забрать последний дар. Один дар рецепта знает садовница Мурграда"
 msgstr "E with an empty paw takes the last gift back. The gardener of Murgrad knows one gift"
 
 #: scripts/core/item_notes.gd
+msgid "E пустой лапой — рубильник. В топке до {fuel_max} штук, уголь горит {coal_s} с, кристалл — {crystal_s} с"
+msgstr "E with an empty paw: on/off. Holds up to {fuel_max}; coal burns {coal_s} s, crystal {crystal_s} s"
+
+#: scripts/core/item_notes.gd
+msgid "E с вещью из её сундука в лапе — возит только такие. Та же вещь ещё раз — всё подряд"
+msgstr "E with an item from its chest: hauls only those. The same item again: hauls everything"
+
+#: scripts/core/item_notes.gd
+msgid "E с другим топливом — сменить его: прежний запас вернётся в рюкзак"
+msgstr "E with other fuel swaps it: the old fuel goes back to your backpack"
+
+#: scripts/core/item_notes.gd
+msgid "E с лакомством в лапе — положить. Вмещает {feeder_cap}: плоды, шишки и пирог"
+msgstr "E with a treat in your paw puts it in. Holds {feeder_cap}: fruit, pine cones and pie"
+
+#: scripts/core/item_notes.gd
+msgid "E с топливом — зарядить. Уголь — красный луч, медная руда — зелёный, кристалл — синий"
+msgstr "E with fuel fills it. Coal makes a red beam, copper ore green, crystal blue"
+
+#: scripts/core/item_notes.gd
 msgid "E у ворот — обнулить счёт. Пока висит «ГОЛ!», сквозь ворота идёт луч: подключи счётчик"
-msgstr "E at the goal resets the score. While “GOAL!” is shown, a beam passes through the goal: connect a counter"
+msgstr "E at the goal resets the score. While “GOAL!” shows, a beam runs through it: add a counter"
+
+#: scripts/core/item_notes.gd
+msgid "E у норы с буром в лапе — надеть. Потом выбери кристаллы или серу в окне ящика запроса"
+msgstr "E at the burrow with the drill puts it on. Then pick crystal or sulfur in the request box"
+
+#: scripts/core/item_notes.gd
+msgid "E у норы с зубом в лапе — надеть. Потом выбери железную руду в окне ящика запроса"
+msgstr "E at the burrow with the tooth puts it on. Then pick iron ore in the request box"
+
+#: scripts/core/item_notes.gd
+msgid "E у норы с чешуйкой в лапе — украсить нору. Это для красоты, чешуйка потратится"
+msgstr "E at the burrow with a scale decorates it. Just for beauty: the scale is used up"
+
+#: scripts/core/item_notes.gd
+msgid "E у норы — что с червём. Зуб и бур надевают здесь же: E с ними в лапе"
+msgstr "E at the burrow: how is the worm? The tooth and drill go on here: E with one in your paw"
+
+#: scripts/core/item_notes.gd
+msgid "E у опоры с тросом в лапе — канат натянется до соседней опоры"
+msgstr "E at a pylon with the cable in your paw stretches it to the next pylon"
+
+#: scripts/core/item_notes.gd
+msgid "E у печки — всё нужное само уйдёт из рюкзака. Пирог печётся {oven_s} секунд"
+msgstr "E at the oven takes what is needed from your backpack. A pie bakes for {oven_s} seconds"
+
+#: scripts/core/item_notes.gd
+msgid "E — котик спит: усталость уходит быстро, здоровье возвращается"
+msgstr "E puts your kitty to sleep: tiredness goes fast, health comes back"
+
+#: scripts/core/item_notes.gd
+msgid "E — луч проходит две секунды, потом кнопка отпускается сама"
+msgstr "E lets the beam through for two seconds, then the button pops back"
+
+#: scripts/core/item_notes.gd
+msgid "E — открыть. Вверху ячейки с грузом, под ними ряд «что носить»: выбери один или несколько"
+msgstr "E opens it. Cargo slots on top, the “what to bring” row below: pick one or more"
+
+#: scripts/core/item_notes.gd
+msgid "E — открыть. Возьми вещь из рюкзака и положи в ячейку ряда «что держать»: это образец"
+msgstr "E opens it. Put an item from your backpack in the “what to keep” row: that is the sample"
+
+#: scripts/core/item_notes.gd
+msgid "E — положить {pail_step} рыбок из кошелька (вмещает {pail_cap}). Выручку работники кладут сюда сами"
+msgstr "E adds {pail_step} fish from your purse (holds {pail_cap}). Workers bring their earnings here"
+
+#: scripts/core/item_notes.gd
+msgid "{list} и ещё {n}"
+msgstr "{list} and {n} more"
+
+#: scripts/core/item_notes.gd
+msgid "«Вверх» и «вниз» — ступеньки. «Возьми» и «положи» носят до {clock_carry} вещей, «берёт» — каких"
+msgstr "“Up” and “down” climb steps. “Take” and “put” carry up to {clock_carry}; “takes” picks which"
+
+#: scripts/core/item_notes.gd
+msgid "«Повтори», «пока», «если» — блоки до «конец». Не может — скажет: стена, дальше {clock_leash} клеток"
+msgstr "“Repeat”, “while”, “if” run up to “end”. It says when it can't: a wall, over {clock_leash} squares"
+
+#: scripts/core/item_notes.gd
+msgid "«Покрась» красит пол. «Поставь» и «копай» — блоки: из сундука у пульта и обратно в него"
+msgstr "“Paint” paints the floor. “Place” and “dig” move blocks from the console's chest and back"
+
+#: scripts/core/item_notes.gd
+msgid "«−» и «+» — сколько держать каждого груза. Набрал или ящик полон — червь ждёт"
+msgstr "“−” and “+” set how much of each to keep. Got it or box full — the worm waits"
+
+#: scripts/core/item_notes.gd
+msgid "Батарейка для схем: тонкий лучик. Днём горит от солнца, ночью — от угля"
+msgstr "Powers circuits with a thin beam: sunlight by day, coal by night"
+
+#: scripts/core/item_notes.gd
+msgid "Без хозяина: тележка возит лакомства из сундука, раздатчик с мигалкой бросает их рядом"
+msgstr "No one home? A cart brings treats from a chest, or a dispenser with a blinker drops them"
+
+#: scripts/core/item_notes.gd
+msgid "Берут отсюда, как из сундука: покупатель, ракета, мастер. Над ящиком — сколько уже есть"
+msgstr "Shoppers, the rocket and crafters take from it like a chest. The count is above the box"
+
+#: scripts/core/item_notes.gd
+msgid "Блок для стен, пола и крыши домика: крепче камня"
+msgstr "A block for house walls, floors and roofs: stronger than stone"
+
+#: scripts/core/item_notes.gd
+msgid "Бревенчатая стена. Дерево для дверей, лежанки, склада и канатки"
+msgstr "A log wall. Wood for doors, a cat bed, storage and the cable car"
 
 #: scripts/core/item_notes.gd
 msgid "Брось и пинай: набеги, подпрыгни под него или махни лапой. E рядом — забрать"
-msgstr "Throw it and kick it: run into it, jump under it or swing your paw. Press E nearby to pick it up"
+msgstr "Throw and kick: run into it, hop under it or swing a paw. E nearby picks it up"
+
+#: scripts/core/item_notes.gd
+msgid "Бур впору червю 3-го уровня: это {trips_lv3} рейсов"
+msgstr "The drill fits a level 3 worm: that is {trips_lv3} trips"
 
 #: scripts/core/item_notes.gd
 msgid "В воде мячик плавает. E рядом с ним — забрать в рюкзак"
@@ -2018,16 +2134,40 @@ msgid "В лапах у удочки: пойманная рыбка попадё
 msgstr "Hold it at a fishing rod: the fish you catch lands in the bucket — free it in your pond"
 
 #: scripts/core/item_notes.gd
+msgid "В полёте на элитрах подбрасывает вверх. Без крыльев — просто салют"
+msgstr "Boosts you up while you fly on elytra. Without wings it is just a firework"
+
+#: scripts/core/item_notes.gd
 msgid "Варит зелье из трёх разных даров края. Какие три — секрет этого мира"
 msgstr "Brews a potion from three different gifts of the land. Which three is a secret"
+
+#: scripts/core/item_notes.gd
+msgid "Вешается у опоры с канатом. E у кабинки — сесть, на станции E — выйти"
+msgstr "Hangs at a pylon with a cable. E at the cabin to get in, E at a station to get out"
+
+#: scripts/core/item_notes.gd
+msgid "Вещи котика, который упал в бою. Подойди — и они вернутся в рюкзак"
+msgstr "The things of a kitty who fell in a fight. Walk up to get them back"
 
 #: scripts/core/item_notes.gd
 msgid "Вложи в фонарик-цветок: E у фонарика с лепестком в лапе — засветит его цветом"
 msgstr "Put it in a flower lamp: press E at the lamp while holding a petal — it glows that color"
 
 #: scripts/core/item_notes.gd
+msgid "Возит в сундук, кормушку, горелку, огонёк, пресс и печку: берёт то, что цель примет"
+msgstr "Hauls to a chest, feeder, burner, ember, press or oven: takes what the target accepts"
+
+#: scripts/core/item_notes.gd
+msgid "Возит и груз: ящик заказа у дальней опоры, сундук — у ближней. Везёт только заказанное"
+msgstr "Carries cargo: order box by the far pylon, chest by the near one. Only what is ordered"
+
+#: scripts/core/item_notes.gd
 msgid "Возьми в лапу дар края — цветок, колосок, яйцо, уголь или плод — и нажми E у котла"
 msgstr "Hold a gift of the land — flower, wheat, egg, coal or fruit — and press E at the cauldron"
+
+#: scripts/core/item_notes.gd
+msgid "Возьми в лапу и брось: ранит тень, сбивает птицу, с двух раз расколдует ниндзя"
+msgstr "Hold it and throw: hurts shadows, knocks down birds, two hits free a ninja"
 
 #: scripts/core/item_notes.gd
 msgid "Возьми в лапу и взмахни: полетишь птичкой. Из дюжины перьев шьют элитры"
@@ -2038,6 +2178,18 @@ msgid "Возьми в лапу и выпей: полминуты ты мышк�
 msgstr "Hold and drink: half a minute as a mouse — fit through gaps, unseen by shadows"
 
 #: scripts/core/item_notes.gd
+msgid "Возьми в лапу и катись по снегу. Лыжи — самые быстрые"
+msgstr "Hold them and ride on snow. Skis are the fastest"
+
+#: scripts/core/item_notes.gd
+msgid "Возьми в лапу и катись по снегу. С трамплина прыгает выше всех"
+msgstr "Hold it and ride on snow. It jumps highest off a ski jump"
+
+#: scripts/core/item_notes.gd
+msgid "Возьми в лапу и катись по снегу. Санки устойчивые и неторопливые"
+msgstr "Hold it and ride on snow. A sled is steady and in no hurry"
+
+#: scripts/core/item_notes.gd
 msgid "Возьми в лапу и поставь на траву или землю (пальму — на песок): над ростком нужно место"
 msgstr "Hold it and place it on grass or dirt (a palm — on sand): the sprout needs room above"
 
@@ -2046,12 +2198,16 @@ msgid "Возьми в лапу лепесток цветка света и на
 msgstr "Hold a light flower petal and press E at the lamp: it will glow the color of the petal"
 
 #: scripts/core/item_notes.gd
+msgid "Возьми её в лапу и брось в сторону врага: летит прямо, ранит тень, сбивает птицу"
+msgstr "Hold it and throw it at a foe: it flies straight, hurts shadows, knocks down birds"
+
+#: scripts/core/item_notes.gd
 msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет мышкой"
 msgstr "Hold the potion and drink it: for {potion_s} seconds your kitty turns into a mouse"
 
 #: scripts/core/item_notes.gd
 msgid "Возьми мячик в лапу и брось: летит по дуге, скачет от земли и стен, потом катится"
-msgstr "Hold the ball and throw it: it flies in an arc, bounces off the ground and walls, then rolls"
+msgstr "Hold the ball and throw: it flies in an arc, bounces off ground and walls, then rolls"
 
 #: scripts/core/item_notes.gd
 msgid "Возьми перо в лапу и взмахни им: на {feather_s} секунд котик станет птицей этого края"
@@ -2062,8 +2218,32 @@ msgid "Все три верные — выйдет «Мышиное зелье»
 msgstr "All three right — a Mouse potion! The cauldron keeps the recipe and shows it to all"
 
 #: scripts/core/item_notes.gd
+msgid "Все три цвета вместе — белый. Выход смесителя направь в ядро или в маяк"
+msgstr "All three colors together make white. Aim the mixer's output at the core or a lighthouse"
+
+#: scripts/core/item_notes.gd
+msgid "Вставь в маяк (E с линзой в лапе) — маяк достанет дальше и ударит сильнее"
+msgstr "Put it in a lighthouse (E with it in paw): it reaches farther and hits harder"
+
+#: scripts/core/item_notes.gd
 msgid "Второй и третий цвет нашивки — цветки в кроне; больше вышито — пышнее крона"
-msgstr "The second and third patch colors are blossoms in the crown; the more you stitched, the fuller the crown"
+msgstr "The 2nd and 3rd patch colors bloom in the crown; more stitches, a fuller crown"
+
+#: scripts/core/item_notes.gd
+msgid "Выбрано несколько — червь из норы рядом (до {link} клеток) носит их по очереди"
+msgstr "Several picked? The worm from a burrow within {link} blocks brings them in turn"
+
+#: scripts/core/item_notes.gd
+msgid "Выдаёт по одному: пока прежний предмет лежит перед носиком, следующий ждёт в сундуке"
+msgstr "One at a time: while the last item lies by the nozzle, the next waits in the chest"
+
+#: scripts/core/item_notes.gd
+msgid "Выключатель для луча: E — пропустить или погасить"
+msgstr "A beam switch: E lets the beam through or stops it"
+
+#: scripts/core/item_notes.gd
+msgid "Вылей в яму — будет пруд. В лапах у удочки: пойманная рыбка попадёт в ведро"
+msgstr "Pour it into a pit for a pond. Hold it at a fishing rod: the catch lands in it"
 
 #: scripts/core/item_notes.gd
 msgid "Вылей в яму — будет пруд: {pond_cells} клеток воды хватит, чтобы в нём жила рыба"
@@ -2074,64 +2254,272 @@ msgid "Вылей на лаву — «пш-ш»: лава застынет ка�
 msgstr "Pour it on lava — “hiss”: the lava turns to stone and the water goes up as steam"
 
 #: scripts/core/item_notes.gd
+msgid "Выпусти рыбку в свой пруд: двух хватит, чтобы он ожил"
+msgstr "Let the fish go in your pond: two are enough to bring it to life"
+
+#: scripts/core/item_notes.gd
 msgid "Вырос под белым лучом: коллектор днём или три цвета. Для фонарика и нитки света"
-msgstr "Grown under a white beam: a collector by day, or three colors. For a lamp or a light thread"
+msgstr "Grew in white light: a day collector or 3 colors. For a flower lamp or a thread"
 
 #: scripts/core/item_notes.gd
 msgid "Вырос под голубым лучом: смесь зелёного и синего. Для фонарика и нитки света"
-msgstr "Grown under a sky blue beam: green mixed with blue. For a flower lamp or a light thread"
+msgstr "Grew under a sky blue beam: green and blue mixed. For a flower lamp or a thread"
 
 #: scripts/core/item_notes.gd
 msgid "Вырос под жёлтым лучом: смесь красного и зелёного. Для фонарика и нитки света"
-msgstr "Grown under a yellow beam: red mixed with green. For a flower lamp or a light thread"
+msgstr "Grew under a yellow beam: red and green mixed. For a flower lamp or a thread"
 
 #: scripts/core/item_notes.gd
 msgid "Вырос под зелёным лучом: горелка с медной рудой. Для фонарика и нитки света"
-msgstr "Grown under a green beam: a burner with copper ore. For a flower lamp or a light thread"
+msgstr "Grew under a green beam: a burner with copper ore. For a flower lamp or a thread"
 
 #: scripts/core/item_notes.gd
 msgid "Вырос под красным лучом: горелка с углём. Для фонарика и нитки света"
-msgstr "Grown under a red beam: a burner with coal. For a flower lamp or a light thread"
+msgstr "Grew under a red beam: a burner with coal. For a flower lamp or a light thread"
 
 #: scripts/core/item_notes.gd
 msgid "Вырос под пурпурным лучом: смесь красного и синего. Для фонарика и нитки света"
-msgstr "Grown under a purple beam: red mixed with blue. For a flower lamp or a light thread"
+msgstr "Grew under a purple beam: red and blue mixed. For a flower lamp or a thread"
 
 #: scripts/core/item_notes.gd
 msgid "Вырос под синим лучом: горелка с кристаллом. Для фонарика и нитки света"
-msgstr "Grown under a blue beam: a burner with a crystal. For a flower lamp or a light thread"
+msgstr "Grew under a blue beam: a burner with a crystal. For a flower lamp or a thread"
+
+#: scripts/core/item_notes.gd
+msgid "Выход — там, куда смотрит носик, остальные три стороны — входы. Поверни, как удобно"
+msgstr "Output is where the nozzle points, the other three sides are inputs. Turn it as you like"
+
+#: scripts/core/item_notes.gd
+msgid "Голубой ставит купол-щит, белый показывает руду сквозь стены, пурпурный манит рой"
+msgstr "Sky blue makes a dome shield, white shows ore through walls, purple lures the swarm"
+
+#: scripts/core/item_notes.gd
+msgid "Гондолу вешают у опоры с канатом. E у опоры — сесть, а если гондола далеко — позвать её"
+msgstr "Hang a gondola at a pylon with a cable. E at the pylon: get in, or call it if it is far"
+
+#: scripts/core/item_notes.gd
+msgid "Готовый пирог падает рядом, а если у печки стоит сундук — ложится в него"
+msgstr "A baked pie drops nearby, or into a chest if one stands by the oven"
+
+#: scripts/core/item_notes.gd
+msgid "Две опоры не дальше {cable_range} клеток соединяет трос: E у опоры с тросом в лапе"
+msgstr "A cable joins two pylons up to {cable_range} blocks apart: E at a pylon with the cable"
+
+#: scripts/core/item_notes.gd
+msgid "Дверь домика: E — открыть и закрыть. Закрытая держит, как стена"
+msgstr "A house door: E opens and closes it. Shut, it holds like a wall"
+
+#: scripts/core/item_notes.gd
+msgid "Делает только то, что ты умеешь делать лапками: одна вещь за {bench_s} секунд"
+msgstr "Makes only what you can make by paw: one thing every {bench_s} seconds"
+
+#: scripts/core/item_notes.gd
+msgid "Делается лапками. Рецепт появится в рюкзаке, когда найдёшь, из чего"
+msgstr "Made by paw. The recipe shows up in your backpack once you find what it takes"
+
+#: scripts/core/item_notes.gd
+msgid "Делается по чертежу. Чертежи дают терминалы: держи у них E"
+msgstr "Made from a blueprint. Terminals give blueprints: hold E at one"
+
+#: scripts/core/item_notes.gd
+msgid "Делит белый луч на три: красный, зелёный и синий"
+msgstr "Splits a white beam into three: red, green and blue"
+
+#: scripts/core/item_notes.gd
+msgid "Для лежанки, фейерверка и цветного стекла. Брось в фонтан — загадай желание"
+msgstr "For cat beds, fireworks and colored glass. Toss one in a fountain to wish"
+
+#: scripts/core/item_notes.gd
+msgid "Днём под открытым небом даёт белый луч без топлива"
+msgstr "Under the open sky by day, it gives a white beam with no fuel"
+
+#: scripts/core/item_notes.gd
+msgid "Днём приходят покупатели: над каждым — заказ и терпение. Вечером — что спросят завтра"
+msgstr "Shoppers come by day, each with an order and patience. In the evening: tomorrow's wishes"
+
+#: scripts/core/item_notes.gd
+msgid "Днём приходят покупатели: товар берут из сундука рядом и платят рыбками"
+msgstr "Shoppers come by day: they take goods from a chest nearby and pay in fish"
+
+#: scripts/core/item_notes.gd
+msgid "Дом ручного червя. Рядом поставь кормушку и ящик запроса"
+msgstr "A pet worm's home. Put a feeder and a request box nearby"
+
+#: scripts/core/item_notes.gd
+msgid "Домик проката: даёт санки, лыжи или сноуборд на срок. Рыбки гостей — хозяину"
+msgstr "Lends a sled, skis or a snowboard for a while. Guests' fish go to the owner"
 
 #: scripts/core/item_notes.gd
 msgid "Доски: пол, стены и мостки домика. Из одной доски — четыре дощатые стенки"
-msgstr "Planks for the floor, walls and decks of a house. One plank makes four plank walls"
+msgstr "Planks for a house's floor, walls and decks. One plank makes four plank walls"
 
 #: scripts/core/item_notes.gd
 msgid "Другой лепесток — другой цвет, прежний вернётся в рюкзак. Топлива фонарик не просит"
-msgstr "Another petal — another color, and the old one returns to your backpack. The lamp needs no fuel"
+msgstr "Another petal, another color: the old one goes back to your backpack. It needs no fuel"
+
+#: scripts/core/item_notes.gd
+msgid "Её уронила тень. Открывается сама: внутри кристаллы и записка в дневник"
+msgstr "A shadow dropped it. It opens by itself: crystals and a diary note inside"
+
+#: scripts/core/item_notes.gd
+msgid "Железная руда, кристалл и сера под замком, пока у червя нет каменного зуба и бура"
+msgstr "Iron ore, crystal and sulfur stay locked until the worm has a stone tooth and a drill"
+
+#: scripts/core/item_notes.gd
+msgid "Жжёт топливо и светит лучом. E с углём в лапе — зарядить"
+msgstr "Burns fuel and shines a beam. E with coal in your paw fills it"
+
+#: scripts/core/item_notes.gd
+msgid "Жёлтые кристаллы у самой лавы. С соком каучука — резина, лишнюю купят у прилавка"
+msgstr "Yellow crystals right by the lava. With rubber sap: rubber; a stall buys extra"
+
+#: scripts/core/item_notes.gd
+msgid "Жёлтый, голубой и пурпурный — смеси: два луча сведи в смеситель, его выход — в ядро"
+msgstr "Yellow, sky blue and purple are mixes: two beams into a mixer, its output into the core"
+
+#: scripts/core/item_notes.gd
+msgid "За рейс — до {cabin_cargo} вещей. Луч в опору — гондола ходит сама, котик ей не нужен"
+msgstr "Up to {cabin_cargo} things per trip. A beam in a pylon runs it with no kitty aboard"
 
 #: scripts/core/item_notes.gd
 msgid "Забей в них мячик — «ГОЛ!» и салют. Над воротами счёт; двое ворот — уже футбол"
-msgstr "Kick the ball in — “GOAL!” and fireworks. The score is above the goal; two goals make a match"
+msgstr "Kick the ball in: “GOAL!” and fireworks. Score on top; two goals make a match"
+
+#: scripts/core/item_notes.gd
+msgid "Загорается цветом луча: издалека видно, сработала ли схема"
+msgstr "Lights up in the beam's color: you can see from afar if a circuit works"
 
 #: scripts/core/item_notes.gd
 msgid "Задняя стенка домика из досок. Ходить и ставить вещи не мешает — просто уютно"
-msgstr "A back wall made of planks. You can walk and put things in front of it — it is just cozy"
+msgstr "A back wall of planks. You can walk and build in front of it — it is just cozy"
+
+#: scripts/core/item_notes.gd
+msgid "Задняя стенка комнаты. Ходить и лучу не мешает — просто уютно"
+msgstr "A room's back wall. It blocks neither you nor beams — it is just cozy"
+
+#: scripts/core/item_notes.gd
+msgid "Зажжённая дуга не гаснет. E у ядра — какая дуга следующая и как её зажечь"
+msgstr "A lit arc stays lit. E at the core tells which arc is next and how to light it"
+
+#: scripts/core/item_notes.gd
+msgid "Заряжается от луча. E — и тени вокруг разбегаются на 10 секунд"
+msgstr "Charges from a beam. E: the shadows around run away for 10 seconds"
+
+#: scripts/core/item_notes.gd
+msgid "Зачерпни воду из озера и вылей в яму — получится свой пруд"
+msgstr "Scoop water from a lake and pour it into a pit to make your own pond"
+
+#: scripts/core/item_notes.gd
+msgid "Звёздочка ниндзя втыкается в землю и стены и торчит {star_stuck} секунд — подойди и забери"
+msgstr "A ninja star sticks in the ground and walls for {star_stuck} seconds — walk up and take it"
 
 #: scripts/core/item_notes.gd
 msgid "Зелье кончается — мышка мигает. Кончилось в лазе — выберись на простор и станешь котиком"
 msgstr "The mouse blinks before the potion ends. Ended in a hole? Get out to be a kitty again"
 
 #: scripts/core/item_notes.gd
+msgid "Зона копилки — {pail_reach} шагов по клеткам от неё: стены её не пускают, двери — пускают"
+msgstr "Its zone reaches {pail_reach} steps over blocks: walls stop it, doors let it through"
+
+#: scripts/core/item_notes.gd
+msgid "Зону покажет курсор на копилке или тап. Копилка в лапе и E по стоящей — зона шире"
+msgstr "Point at or tap a fish bank to see its zone. E on it with a bank in paw widens the zone"
+
+#: scripts/core/item_notes.gd
+msgid "Зуб впору червю 2-го уровня. Червь растёт рейсами: второй уровень — после {trips_lv2} рейсов"
+msgstr "The tooth fits a level 2 worm. Worms grow by trips: level 2 comes after {trips_lv2} trips"
+
+#: scripts/core/item_notes.gd
+msgid "Зуб, что грызёт камень. Надень на червя (E у норы) — он понесёт железную руду"
+msgstr "A tooth that chews stone. Put it on a worm (E at the burrow) to get iron ore"
+
+#: scripts/core/item_notes.gd
+msgid "Из двух — железный слиток: металл покрепче меди"
+msgstr "Two make an iron ingot: a metal tougher than copper"
+
+#: scripts/core/item_notes.gd
+msgid "Из двух — медный слиток. В горелке горит зелёным лучом"
+msgstr "Two make a copper ingot. In a burner it shines a green beam"
+
+#: scripts/core/item_notes.gd
+msgid "Из трёх колосков — мука. Посади колосок на траву — вырастут новые"
+msgstr "Three make flour. Plant one on grass and more will grow"
+
+#: scripts/core/item_notes.gd
+msgid "Кабинка канатки: катает котиков и сама возит заказанный груз между опорами"
+msgstr "A cable car cabin: gives kitties rides and carries ordered cargo by itself"
+
+#: scripts/core/item_notes.gd
+msgid "Казна хозяйства: положи рыбки (E) — на рассвете каждый работник берёт одну"
+msgstr "The farm's bank: put fish in (E). At dawn every worker takes one"
+
+#: scripts/core/item_notes.gd
+msgid "Кирка-коготь покрепче: лежит в рюкзаке — и котик копает в полтора раза быстрее"
+msgstr "A tougher claw pickaxe: in the backpack, your kitty digs 1.5 times faster"
+
+#: scripts/core/item_notes.gd
+msgid "Кирка-коготь: лежит в рюкзаке — и котик копает на четверть быстрее"
+msgstr "A claw pickaxe: keep it in the backpack and your kitty digs a quarter faster"
+
+#: scripts/core/item_notes.gd
+msgid "Кирку не берут в лапу: лежит в рюкзаке — и котик копает землю, камень и руду быстрее"
+msgstr "Don't hold the pickaxe: from the backpack it speeds up digging dirt, stone and ore"
+
+#: scripts/core/item_notes.gd
 msgid "Клеток камня с одного ведра: {quench_cells}. В Адском краю воды нет — неси её с собой"
 msgstr "Stone blocks from one bucket: {quench_cells}. Lava Land has no water — bring it with you"
+
+#: scripts/core/item_notes.gd
+msgid "Кнопки «−» и «+» — сколько держать. Заказать можно до {order_rows} вещей, каждой — до {order_max}"
+msgstr "“−” and “+” set how many to keep. Order up to {order_rows} things, up to {order_max} of each"
+
+#: scripts/core/item_notes.gd
+msgid "Копай: %s"
+msgstr "Dig: %s"
+
+#: scripts/core/item_notes.gd
+msgid "Копилки — общая казна: рыбку за смену берут из любой. Места работников ставь в зонах"
+msgstr "Fish banks share one purse: a day's fish comes from any. Put workplaces in their zones"
+
+#: scripts/core/item_notes.gd
+msgid "Копит луч, пока он светит, и отдаёт, когда погас. E — рубильник"
+msgstr "Stores a beam while it shines and gives it out when it stops. E: on/off"
+
+#: scripts/core/item_notes.gd
+msgid "Красный жжёт теней, синий морозит, жёлтый светит ярко, зелёный чинит постройки"
+msgstr "Red burns shadows, blue freezes, yellow shines bright, green fixes buildings"
+
+#: scripts/core/item_notes.gd
+msgid "Красный и зелёный дают жёлтый, зелёный и синий — голубой, красный и синий — пурпурный"
+msgstr "Red and green make yellow, green and blue make sky blue, red and blue make purple"
+
+#: scripts/core/item_notes.gd
+msgid "Красный, зелёный и синий дают горелки: уголь, медная руда, кристалл"
+msgstr "Red, green and blue come from burners: coal, copper ore, crystal"
 
 #: scripts/core/item_notes.gd
 msgid "Красный, зелёный, синий — {bud_1} минут света. Смесь двух цветов — {bud_2}, белый — {bud_3}"
 msgstr "Red, green, blue — {bud_1} minutes of light. A mix of two colors — {bud_2}, white — {bud_3}"
 
 #: scripts/core/item_notes.gd
+msgid "Крепкая стена. Нужен горелке и рычагам, а ещё чинит постройки"
+msgstr "A strong wall. For burners and levers, and it fixes buildings too"
+
+#: scripts/core/item_notes.gd
 msgid "Крепкий блок ствола: на таком держится домик на дереве. Ставится, как любой блок"
-msgstr "A strong trunk block: the treehouse rests on blocks like this. Place it like any block"
+msgstr "A strong trunk block: treehouses rest on it. Place it like any block"
+
+#: scripts/core/item_notes.gd
+msgid "Крепкий металл: железная кирка, маяк, стальная стена, канатка"
+msgstr "A tough metal: an iron pickaxe, a lighthouse, steel walls, the cable car"
+
+#: scripts/core/item_notes.gd
+msgid "Крылья! В воздухе нажми прыжок ещё раз — и котик планирует"
+msgstr "Wings! Press jump again in the air and your kitty glides"
+
+#: scripts/core/item_notes.gd
+msgid "Лакомства, что упали у кормушки, она подбирает сама: так кормят червя без хозяина"
+msgstr "Treats dropped by a feeder go into it by themselves: a worm gets fed while you are away"
 
 #: scripts/core/item_notes.gd
 msgid "Лапки у мышки малы: ни копать, ни строить, ни открывать. Ушибётся и обожжётся — как котик"
@@ -2142,20 +2530,128 @@ msgid "Лететь или копить? Из {elytra_feathers} перьев л�
 msgstr "Fly or save up? {elytra_feathers} feathers can be sewn by paw into elytra — wings that never go out"
 
 #: scripts/core/item_notes.gd
+msgid "Линза (E с ней в лапе) — маяк достаёт дальше и бьёт сильнее"
+msgstr "A lens (E with it in your paw) makes it reach farther and hit harder"
+
+#: scripts/core/item_notes.gd
 msgid "Листва для кроны и живой изгороди: ставится блоком, а пройти сквозь неё можно"
 msgstr "Leaves for a treetop or a hedge: it is a block, but you can walk through it"
+
+#: scripts/core/item_notes.gd
+msgid "Лифт — тот же канат, только вверх: одна опора на дне шахты, вторая — наверху над ней"
+msgstr "A lift is the same cable going up: one pylon at the bottom of a shaft, one at the top"
+
+#: scripts/core/item_notes.gd
+msgid "Ловит луч и бережёт базу. Что он делает — решает цвет луча"
+msgstr "Catches a beam and guards the base. The beam's color decides what it does"
+
+#: scripts/core/item_notes.gd
+msgid "Лопатка для снега: превращает снежный блок в горку или полублок"
+msgstr "A snow scoop: turns a snow block into a ramp or a slab"
+
+#: scripts/core/item_notes.gd
+msgid "Луч в любую опору — автоматика: гондола ездит сама и стоит на каждом конце"
+msgstr "A beam into any pylon makes it automatic: the gondola runs itself and stops at each end"
+
+#: scripts/core/item_notes.gd
+msgid "Луч зажёгся — в небо летит салют. Фейерверки не тратит"
+msgstr "A beam comes on and fireworks fly up. It uses up no fireworks"
+
+#: scripts/core/item_notes.gd
+msgid "Луч зажёгся — выбрасывает один предмет из сундука рядом"
+msgstr "A beam comes on and it throws out one item from a chest nearby"
+
+#: scripts/core/item_notes.gd
+msgid "Луч зажёгся — котик мяукает нотой. Поверни пианино — будет другая нота"
+msgstr "A beam comes on and a kitty meows a note. Turn the piano for another note"
+
+#: scripts/core/item_notes.gd
+msgid "Луч сбоку открывает или закрывает проход. E — режим «ДА» или «НЕ»"
+msgstr "A beam from the side opens or closes the way. E: “YES” or “NOT” mode"
+
+#: scripts/core/item_notes.gd
+msgid "Лучшая кирка-коготь: с ней в рюкзаке котик копает почти вдвое быстрее"
+msgstr "The best claw pickaxe: in the backpack, your kitty digs almost twice as fast"
+
+#: scripts/core/item_notes.gd
+msgid "Лыжи из проката: едут как свои, но на срок — он виден в ячейке хотбара"
+msgstr "Rented skis: like your own, but for a while — the time is in the hotbar"
+
+#: scripts/core/item_notes.gd
+msgid "Мастер — расколдованный котик-ниндзя: ночью отбей его звёздочку или ударь дважды"
+msgstr "The crafter is a freed ninja kitty: at night bat back its star or hit it twice"
+
+#: scripts/core/item_notes.gd
+msgid "Мастер, корзина и тележка рядом (до {chest_cells} клеток) несут заказанное и встают: заказ выполнен"
+msgstr "The crafter, basket and cart within {chest_cells} blocks fill the order, then stop"
+
+#: scripts/core/item_notes.gd
+msgid "Мачта канатки. Две опоры соединяет трос — по нему ходит гондола"
+msgstr "A cable car mast. A cable joins two pylons, and the gondola runs on it"
+
+#: scripts/core/item_notes.gd
+msgid "Медная ускоряет копку в {pick_1} раза, железная — в {pick_2}, кристальная — в {pick_3}. Считается лучшая"
+msgstr "Copper digs {pick_1} times faster, iron {pick_2}, crystal {pick_3}. Only the best one counts"
+
+#: scripts/core/item_notes.gd
+msgid "Мигалка на пути луча — раздаёт сам, по одному. Кнопка или плитка — по сигналу"
+msgstr "With a blinker in the beam it hands out items one by one; a button or plate — on signal"
+
+#: scripts/core/item_notes.gd
+msgid "Миска для лакомств. Червь съедает одно перед каждым рейсом"
+msgstr "A bowl for treats. The worm eats one before every trip"
+
+#: scripts/core/item_notes.gd
+msgid "Мука для пирога: в печку вместе с яйцом, вишнями и углём"
+msgstr "Flour for a pie: into the oven with an egg, cherries and coal"
 
 #: scripts/core/item_notes.gd
 msgid "Мышка пролезает в лаз высотой в клетку и бежит быстрее; тени, ниндзя и черви её не видят"
 msgstr "The mouse fits through one-block gaps and runs faster; shadows, ninjas and worms miss it"
 
 #: scripts/core/item_notes.gd
+msgid "Мягкий металл: кирка, сундук, зеркала, блоки для схем"
+msgstr "A soft metal: a pickaxe, a chest, mirrors, circuit blocks"
+
+#: scripts/core/item_notes.gd
 msgid "Мячик влетел спереди — гол: счёт растёт, ворота сами выкатят мячик обратно на поле"
-msgstr "The ball flies in from the front — goal: the score goes up, and the goal rolls the ball back onto the field"
+msgstr "Ball in from the front — goal! The score goes up and the goal rolls the ball back out"
+
+#: scripts/core/item_notes.gd
+msgid "На дне шахты не больно падать с {rubber_safe1}, {rubber_safe2} и {rubber_safe3} клеток — по толщине. Выше — урон вдвое меньше"
+msgstr "At a shaft's bottom, falls of {rubber_safe1}, {rubber_safe2}, {rubber_safe3} blocks don't hurt, by layers. Higher: half damage"
+
+#: scripts/core/item_notes.gd
+msgid "На пирог нужны мука, яйцо, вишни ×{pie_cherries} и уголь. Мука — из {flour_wheat} колосков"
+msgstr "A pie needs flour, an egg, cherries ×{pie_cherries} and coal. Flour is {flour_wheat} wheat"
+
+#: scripts/core/item_notes.gd
+msgid "На рассвете ракета берёт товар и {mail_fuel} угля на старт из всех сундуков рядом — и улетает"
+msgstr "At dawn the rocket takes goods and {mail_fuel} coal to launch from nearby chests, and lifts off"
+
+#: scripts/core/item_notes.gd
+msgid "На следующем рассвете она возвращается с рыбками: они ложатся в копилку рядом"
+msgstr "Next dawn it comes back with fish: they go into a fish bank nearby"
 
 #: scripts/core/item_notes.gd
 msgid "Набеги на него — пнёшь. Подпрыгни под него — отобьёшь головой. Взмах лапой бьёт сильнее"
 msgstr "Run into it to kick it. Jump under it to head it. A paw swing hits harder"
+
+#: scripts/core/item_notes.gd
+msgid "Навык «Острые коготки» и кирка работают вместе. Деревья кирка быстрее не рубит"
+msgstr "The Sharp Claws skill and a pickaxe add up. A pickaxe doesn't chop trees faster"
+
+#: scripts/core/item_notes.gd
+msgid "Над площадкой — доска с заказами других краёв. Заказанный товар клади в сундук рядом"
+msgstr "Above the pad, a board shows orders from other lands. Put ordered goods in a chest nearby"
+
+#: scripts/core/item_notes.gd
+msgid "Надень на червя (E у норы) — он достанет из глубины кристаллы и серу"
+msgstr "Put it on a worm (E at the burrow) to get crystals and sulfur from the deep"
+
+#: scripts/core/item_notes.gd
+msgid "Направь в маяк луч: он работает, пока луч горит. Что делает маяк — решает цвет"
+msgstr "A lighthouse works while a beam shines into it. The beam's color decides what it does"
 
 #: scripts/core/item_notes.gd
 msgid "Направь на него луч горелки или коллектора. Какого цвета луч — такого будет цветок"
@@ -2167,63 +2663,447 @@ msgstr "No patch — the tree grows plain. The Sewing Room is in the main menu"
 
 #: scripts/core/item_notes.gd
 msgid "Не давай упасть: котику скажут, сколько раз подряд он набил. Вдвоём — пасуйте друг другу"
-msgstr "Keep it in the air: your kitty hears how many times in a row. With a friend — pass it to each other"
+msgstr "Keep it up: your kitty hears how many in a row. With a friend, pass it back and forth"
+
+#: scripts/core/item_notes.gd
+msgid "Ниндзя расколдуют две звёздочки. Отбитая взмахом — по-прежнему с одной"
+msgstr "Two stars free a ninja. Its own star batted back with a swing frees it in one"
 
 #: scripts/core/item_notes.gd
 msgid "Нитка света: возьми {thread_petals} лепестков цвета в лапу и поставь, как блок. Спросит — повтори"
-msgstr "Light thread: hold {thread_petals} petals of one color and place them like a block. It asks — do it again"
+msgstr "Light thread: hold {thread_petals} same-color petals and place them like a block. It asks — repeat"
 
 #: scripts/core/item_notes.gd
 msgid "Нитка — насовсем: её цвета на нашивке светятся в темноте. Радужной нужно {thread_rainbow} лепестков"
-msgstr "A thread is forever: its colors on your patch glow in the dark. The rainbow one takes {thread_rainbow} petals"
+msgstr "Threads are forever: their colors glow on your patch at night. Rainbow takes {thread_rainbow} petals"
 
 #: scripts/core/item_notes.gd
 msgid "Ночные птицы прилетают не каждую ночь. Сбей птицу лапой или звёздочкой — упадёт перо"
-msgstr "Night birds do not come every night. Knock one down with a paw or a ninja star — it drops a feather"
+msgstr "Night birds don't come every night. Hit one with a paw or a ninja star: it drops a feather"
+
+#: scripts/core/item_notes.gd
+msgid "Ночью сторож ходит с фонарём и звонит: тени ближе {guard_radius} клеток убегают"
+msgstr "At night the guard walks with a lantern and a bell: shadows within {guard_radius} blocks flee"
+
+#: scripts/core/item_notes.gd
+msgid "Нужен маяку, фонарю и ядру. В горелке даёт синий луч и горит дольше всех"
+msgstr "For lighthouses, lamps and the core. In a burner: a blue beam that lasts longest"
+
+#: scripts/core/item_notes.gd
+msgid "Нужен работник-котик, за ходку — до {cart_load} вещей. Поверни тележку — повезёт в другую сторону"
+msgstr "Needs a worker kitty; up to {cart_load} things a run. Turn the cart to haul the other way"
+
+#: scripts/core/item_notes.gd
+msgid "Открыта, пока в неё светит луч. Для автодверей и замков"
+msgstr "Open while a beam shines on it. For automatic doors and locks"
+
+#: scripts/core/item_notes.gd
+msgid "Отошёл на {stall_at} клеток (с работниками — на {stall_self}) — приходят только за тем, что в сундуке"
+msgstr "Away by {stall_at} blocks ({stall_self} with workers)? Shoppers come only for what is in the chest"
+
+#: scripts/core/item_notes.gd
+msgid "Память схемы: один импульс луча включает её, следующий — выключает"
+msgstr "A circuit's memory: one beam pulse turns it on, the next turns it off"
+
+#: scripts/core/item_notes.gd
+msgid "Первая смена — даром, потом рыбка за смену из копилки. E у корзины — что с работником"
+msgstr "First day free, then one fish a day from the fish bank. E at the basket: how is the worker"
+
+#: scripts/core/item_notes.gd
+msgid "Первую береги: она нужна для каменного зуба. Три — для кристального бура"
+msgstr "Keep the first one: it is for a stone tooth. Three make a crystal drill"
+
+#: scripts/core/item_notes.gd
+msgid "Печёт пироги: E — заложить муку, яйцо, вишни и уголь. Пирог выпадет сам"
+msgstr "Bakes pies: E puts in flour, an egg, cherries and coal. The pie pops out"
+
+#: scripts/core/item_notes.gd
+msgid "Плодовый сад держи подальше от пенька: срубленное дерево даёт плоды, только когда вырастет"
+msgstr "Keep your orchard away from the stump: a chopped tree gives fruit only when it regrows"
 
 #: scripts/core/item_notes.gd
 msgid "Поверни ворота открытой стороной к полю — как любую постройку. Двое ворот ставь напротив"
-msgstr "Turn the goal so its open side faces the field — like any building. Put two goals facing each other"
+msgstr "Turn the goal's open side to the field, like any building. Put two goals face to face"
+
+#: scripts/core/item_notes.gd
+msgid "Поверни носик к цели: пунктир покажет путь луча. Сундук с топливом вплотную кормит сам"
+msgstr "Turn the nozzle at the target: dots show the beam. A fuel chest right beside it feeds it"
+
+#: scripts/core/item_notes.gd
+msgid "Поверни счётчик — сменится основание: 10, 2, 8 или 16 цифр. После девятки идут буквы A–F"
+msgstr "Turn the counter to change its base: 10, 2, 8 or 16 digits. After 9 come the letters A–F"
+
+#: scripts/core/item_notes.gd
+msgid "Поворачивает луч за угол. Поверни зеркало — луч уйдёт в другую сторону"
+msgstr "Turns a beam around a corner. Turn the mirror to send the beam elsewhere"
+
+#: scripts/core/item_notes.gd
+msgid "Под белым лучом растит споровое волокно для панелей"
+msgstr "Under a white beam it grows spore fiber for panels"
+
+#: scripts/core/item_notes.gd
+msgid "Под открытым небом копит дождь. Подойди с пустым ведром (E) — наберёшь воды"
+msgstr "Collects rain under the open sky. Come with an empty bucket (E) for water"
+
+#: scripts/core/item_notes.gd
+msgid "Подарок ручного червя. Нужна для каменного зуба и кристального бура"
+msgstr "A gift from a pet worm. Needed for a stone tooth and a crystal drill"
+
+#: scripts/core/item_notes.gd
+msgid "Пока зуба нет, пусть червь носит уголь, медную руду, камень, глину или песок"
+msgstr "Until then, let the worm bring coal, copper ore, stone, clay or sand"
+
+#: scripts/core/item_notes.gd
+msgid "Покажи образец: E с вещью в лапе. Котик-мастер будет делать такие же"
+msgstr "Show a sample: E with an item in your paw. The crafter kitty makes the same"
+
+#: scripts/core/item_notes.gd
+msgid "Показывает рекорды курорта: самый дальний прыжок и скорость"
+msgstr "Shows the resort records: the longest jump and the top speed"
+
+#: scripts/core/item_notes.gd
+msgid "Посади в песок — вырастет пальма с кокосами"
+msgstr "Plant it in sand to grow a palm with coconuts"
 
 #: scripts/core/item_notes.gd
 msgid "Посади на траву или землю. Росток растёт только под лучом: без света ждёт и не вянет"
-msgstr "Plant it on grass or dirt. The sprout grows only under a beam: without light it waits and never wilts"
+msgstr "Plant it on grass or dirt. It grows only under a beam; in the dark it waits, never wilts"
+
+#: scripts/core/item_notes.gd
+msgid "Посади на траву — вырастет гигантский гриб"
+msgstr "Plant it on grass to grow a giant mushroom"
+
+#: scripts/core/item_notes.gd
+msgid "Посади на траву — вырастет каучуковое дерево: в плошку на стволе стекает сок"
+msgstr "Plant it on grass to grow a rubber tree: sap drips into a cup on the trunk"
+
+#: scripts/core/item_notes.gd
+msgid "Посади на траву — вырастет сакура с вишнями"
+msgstr "Plant it on grass to grow a sakura with cherries"
+
+#: scripts/core/item_notes.gd
+msgid "Посади на траву — вырастет цветочный куст"
+msgstr "Plant it on grass to grow a flower bush"
+
+#: scripts/core/item_notes.gd
+msgid "Посади на траву — вырастет яблоня"
+msgstr "Plant it on grass to grow an apple tree"
+
+#: scripts/core/item_notes.gd
+msgid "Посади на траву — вырастет ёлочка. А ещё это лакомство для червя"
+msgstr "Plant it on grass to grow a little fir tree. Worms love it as a treat too"
 
 #: scripts/core/item_notes.gd
 msgid "Поставь ворота на землю: им нужна клетка и две пустые над ней. Открыты в одну сторону"
-msgstr "Put the goal on the ground: it needs its cell and two empty cells above. It is open on one side"
+msgstr "Put the goal on the ground: it needs its block and two empty ones above. One side is open"
+
+#: scripts/core/item_notes.gd
+msgid "Поставь пост у копилки: без сторожа тени уносят до {pail_loss} рыбок за ночь"
+msgstr "Put the post by a fish bank: with no guard, shadows take up to {pail_loss} fish a night"
+
+#: scripts/core/item_notes.gd
+msgid "Поставь пульт: котик встанет рядом. E — лента команд. «Пуск» или луч — {clock_tick} с на команду"
+msgstr "Place the console: a kitty appears. E opens the tape. “Run” or a beam: {clock_tick} s a command"
+
+#: scripts/core/item_notes.gd
+msgid "Поставь сундук не дальше {chest_cells} клеток от корзины, а дерево или куст — не дальше {basket_reach}"
+msgstr "Put a chest within {chest_cells} blocks of the basket, and trees or bushes within {basket_reach}"
+
+#: scripts/core/item_notes.gd
+msgid "Поставь сундук не дальше {chest_cells} клеток от пенька: туда лесоруб несёт брёвна, семечки и плоды"
+msgstr "Put a chest within {chest_cells} blocks of the stump: logs, seeds and fruit go there"
+
+#: scripts/core/item_notes.gd
+msgid "Поставь у воды: E — закинуть, поплавок нырнул — тяни. Работник рыбачит сам"
+msgstr "Put it by water: E casts, pull when the float dips. A worker fishes alone"
 
 #: scripts/core/item_notes.gd
 msgid "Поставь фонарик дома или во дворе. Пустой он не светит"
 msgstr "Place the lamp at home or in the yard. An empty one does not glow"
 
 #: scripts/core/item_notes.gd
+msgid "Поставь ядро не дальше {core_near} клеток от котолёта и направь в него лучи разных цветов"
+msgstr "Put the core within {core_near} blocks of the catcopter and shine beams of many colors at it"
+
+#: scripts/core/item_notes.gd
+msgid "Припасы берёт из сундуков и ящиков запроса рядом (до {chest_cells} клеток), готовое кладёт в сундук"
+msgstr "Takes supplies from chests and request boxes within {chest_cells} blocks, puts results in a chest"
+
+#: scripts/core/item_notes.gd
+msgid "Прозрачный блок для окон. Нужно зеркалам, призмам и лампам"
+msgstr "A clear block for windows. Mirrors, prisms and lamps need it"
+
+#: scripts/core/item_notes.gd
+msgid "Промахнулся — она воткнётся снова, подбери. От резины звёздочка отскакивает"
+msgstr "Missed? It sticks in again — pick it up. Stars bounce off rubber"
+
+#: scripts/core/item_notes.gd
+msgid "Пропускает луч дальше с опозданием: от 0,1 до 2 секунд"
+msgstr "Passes a beam on a bit late: from 0.1 to 2 seconds"
+
+#: scripts/core/item_notes.gd
+msgid "Пропускает луч днём, ночью или когда рядом враг. E — что замечать"
+msgstr "Passes the beam by day, at night or when a foe is near. E: what to watch"
+
+#: scripts/core/item_notes.gd
+msgid "Пропускает луч только своего цвета. E — сменить цвет"
+msgstr "Lets through only beams of its color. E changes the color"
+
+#: scripts/core/item_notes.gd
+msgid "Пропускает луч, пока на ней кто-то стоит — или лежит мячик"
+msgstr "Lets the beam through while someone stands on it — or a ball lies there"
+
+#: scripts/core/item_notes.gd
+msgid "Пружинит и бережёт от ушибов. Держи прыжок — подбросит выше; три слоя — ещё выше"
+msgstr "Bouncy and soft to land on. Hold jump to go higher; three layers — even higher"
+
+#: scripts/core/item_notes.gd
+msgid "Прыгучий блок: упал на шляпку — подбросило вверх"
+msgstr "A bouncy block: land on the cap and it throws you up"
+
+#: scripts/core/item_notes.gd
 msgid "Птичка только летает: лапы — крылья. Перо погаснет в воздухе — опустит котика мягко"
-msgstr "The bird only flies: its paws are wings. If the feather goes out in the air, it sets your kitty down gently"
+msgstr "The bird only flies: paws are wings. If the feather fades midair, your kitty lands softly"
+
+#: scripts/core/item_notes.gd
+msgid "Пульт с заводным котиком. Собери ленту команд — котик выполнит их по порядку"
+msgstr "A clockwork kitty's console. Build a command tape and it follows it in order"
+
+#: scripts/core/item_notes.gd
+msgid "Работник — расколдованный котик-ниндзя: ночью отбей его звёздочку или ударь дважды"
+msgstr "A worker is a freed ninja kitty: at night bat back its star or hit it twice"
+
+#: scripts/core/item_notes.gd
+msgid "Работники сами идут туда, где есть дело: рабочих мест может быть больше, чем котиков"
+msgstr "Workers go where there is work: you can have more workplaces than kitties"
+
+#: scripts/core/item_notes.gd
+msgid "Рабочее место: котик возит вещи из сундука в сундук, кормушку или горелку"
+msgstr "A workplace: a kitty hauls things from a chest to a chest, feeder or burner"
+
+#: scripts/core/item_notes.gd
+msgid "Рабочее место: котик рубит взрослые деревья рядом, а на их месте сажает новые"
+msgstr "A workplace: a kitty chops grown trees nearby and plants new ones"
+
+#: scripts/core/item_notes.gd
+msgid "Рабочее место: ночью котик ходит с фонарём и звоном прогоняет теней"
+msgstr "A workplace: at night a kitty walks with a lantern and rings shadows away"
+
+#: scripts/core/item_notes.gd
+msgid "Рабочее место: покажи вещь (E) — котик будет делать такие из сундука рядом"
+msgstr "A workplace: show an item (E) and a kitty makes more from a chest nearby"
+
+#: scripts/core/item_notes.gd
+msgid "Рабочее место: расколдованный котик трясёт деревья и носит плоды в сундук"
+msgstr "A workplace: a freed kitty shakes trees and carries fruit to a chest"
+
+#: scripts/core/item_notes.gd
+msgid "Ракета возит заказы другим краям: товар — в сундук рядом, рыбки — утром"
+msgstr "A rocket flies orders to other lands: goods go in a chest, fish come at dawn"
 
 #: scripts/core/item_notes.gd
 msgid "Раскрылся — E: лепестки, и снова бутон. Три разных луча по очереди — выйдет радужный"
-msgstr "In bloom — E: petals, and it is a bud again. Three different beams in turn make a rainbow flower"
+msgstr "In bloom? E: petals, and it's a bud again. Three different beams in turn: a rainbow flower"
+
+#: scripts/core/item_notes.gd
+msgid "Рейс в глубину дольше: {trip_deep} секунд вместо {trip_top}"
+msgstr "A deep trip takes longer: {trip_deep} seconds instead of {trip_top}"
 
 #: scripts/core/item_notes.gd
 msgid "Росток берёт твою ДНК — нашивку из ателье: листва будет её главного цвета"
 msgstr "The sprout takes your DNA — your Sewing Room patch: the leaves will be its main color"
 
 #: scripts/core/item_notes.gd
+msgid "Рубит взрослые деревья не дальше {lumber_reach} клеток и сразу сажает семечко: роща растёт заново"
+msgstr "Chops grown trees within {lumber_reach} blocks and plants a seed right away: the grove regrows"
+
+#: scripts/core/item_notes.gd
+msgid "Ручной червь приносит чешуйку каждый {scale_every}-й рейс — она лежит в ящике запроса"
+msgstr "A pet worm brings a scale every {scale_every} trips — look in the request box"
+
+#: scripts/core/item_notes.gd
+msgid "Рядом с норой (до {link} клеток) поставь кормушку и ящик запроса — червь пойдёт в рейсы"
+msgstr "With a feeder and a request box within {link} blocks of the burrow, the worm goes on trips"
+
+#: scripts/core/item_notes.gd
 msgid "С радужного цветка: рос под тремя разными лучами. Для фонарика и радужной нитки"
-msgstr "From a rainbow flower grown under three different beams. For a lamp or the rainbow thread"
+msgstr "From a rainbow flower (three beams). For a flower lamp or the rainbow thread"
+
+#: scripts/core/item_notes.gd
+msgid "С серой становится резиной. Лишний сок купят у прилавка: положи в сундук рядом"
+msgstr "With sulfur it turns into rubber. A stall buys extra sap from a chest nearby"
 
 #: scripts/core/item_notes.gd
 msgid "Сажают на траву или землю. Растёт только под лучом и берёт его цвет"
 msgstr "Planted on grass or dirt. It grows only under a beam and takes its color"
 
 #: scripts/core/item_notes.gd
+msgid "Сам превращает волокно в панели: поставь между грядкой и сундуком"
+msgstr "Turns fiber into panels by itself: put it between a spore bed and a chest"
+
+#: scripts/core/item_notes.gd
+msgid "Сама включает и выключает луч: раз в 0,2–2 секунды"
+msgstr "Turns a beam on and off by itself: every 0.2–2 seconds"
+
+#: scripts/core/item_notes.gd
+msgid "Самая крепкая стена: её дольше всего ломать"
+msgstr "The strongest wall: it takes the longest to break"
+
+#: scripts/core/item_notes.gd
+msgid "Санки из проката: едут как свои, но на срок — он виден в ячейке хотбара"
+msgstr "A rented sled: like your own, but for a while — the time is in the hotbar"
+
+#: scripts/core/item_notes.gd
+msgid "Светит сам, без топлива. Поставь у шахты и возьми с собой под землю"
+msgstr "Shines on its own, no fuel. Put one by a mine and take some underground"
+
+#: scripts/core/item_notes.gd
+msgid "Сделай лапками: {what}{made}"
+msgstr "Make by paw: {what}{made}"
+
+#: scripts/core/item_notes.gd
+msgid "Сзади тележки — сундук, откуда брать. Впереди по прямой (до {cart_reach} клеток) — куда везти"
+msgstr "Chest to take from: behind the cart. Where to haul: straight ahead, up to {cart_reach} blocks"
+
+#: scripts/core/item_notes.gd
+msgid "Складывает цвета лучей: красный и зелёный вместе дают жёлтый"
+msgstr "Adds beam colors together: red and green make yellow"
+
+#: scripts/core/item_notes.gd
+msgid "Скользкий блок: котик по нему катится"
+msgstr "A slippery block: your kitty slides on it"
+
+#: scripts/core/item_notes.gd
+msgid "Слой толще — прыжок выше: блок — до {rubber_h1} клеток, два в стопке — до {rubber_h2}, три — до {rubber_h3}"
+msgstr "Thicker is higher: one block — up to {rubber_h1}, two stacked — {rubber_h2}, three — {rubber_h3}"
+
+#: scripts/core/item_notes.gd
+msgid "Сначала поставь нору: червю нужен дом. Потом ищи червя под землёй, глубже {worm_depth} клеток"
+msgstr "First build a burrow for a home. Then look for a worm deeper than {worm_depth} blocks down"
+
+#: scripts/core/item_notes.gd
+msgid "Снежный блок. Шейпером из него лепят горки и трамплины"
+msgstr "A snow block. The shaper turns it into ramps and ski jumps"
+
+#: scripts/core/item_notes.gd
+msgid "Сноуборд из проката: едет как свой, но на срок — он виден в ячейке хотбара"
+msgstr "A rented snowboard: like your own, but for a while — the time is in the hotbar"
+
+#: scripts/core/item_notes.gd
+msgid "Ставится блоком земли. С камнем — горелка, с брёвнами — нора червя"
+msgstr "Place it as a dirt block. With stone: a burner; with logs: a worm burrow"
+
+#: scripts/core/item_notes.gd
+msgid "Ставится блоком. Из двух — стекло"
+msgstr "Place it as a block. Two make glass"
+
+#: scripts/core/item_notes.gd
+msgid "Ставится на вентиляцию: пока решётка цела, тени оттуда не вылезут"
+msgstr "Goes over a vent: while the grate holds, no shadows get out"
+
+#: scripts/core/item_notes.gd
+msgid "Ставь на пути луча после кнопки или плитки: каждый импульс прибавляет единицу"
+msgstr "Put it in a beam's path after a button or plate: each pulse adds one"
+
+#: scripts/core/item_notes.gd
+msgid "Ставь не дальше {link} клеток от норы. После пирога червь {pie_trips} рейса носит больше"
+msgstr "Keep it within {link} blocks of the burrow. After a pie: {pie_trips} trips with bigger loads"
+
+#: scripts/core/item_notes.gd
+msgid "Стена из резины отбрасывает. Две стенки через три клетки, зажми прыжок — взлетишь зигзагом"
+msgstr "A rubber wall bounces you back. Two walls three blocks apart + hold jump: zigzag up"
+
+#: scripts/core/item_notes.gd
+msgid "Сторожа нанимают отдельно: расколдуй котика-ниндзя у поста. Днём он спит, плата — рыбка"
+msgstr "Hire a guard by freeing a ninja kitty near the post. It sleeps by day; pay is one fish"
+
+#: scripts/core/item_notes.gd
+msgid "Сундук с числом: работники рядом несут и делают вещь, пока не станет столько"
+msgstr "A chest with a number: workers nearby bring and make things until it is met"
+
+#: scripts/core/item_notes.gd
+msgid "Сундук ставь вплотную к раздатчику, но не спереди. Луч зажёгся — один предмет летит вперёд"
+msgstr "Put a chest right beside the dispenser, not in front. Beam on — one item flies out"
+
+#: scripts/core/item_notes.gd
+msgid "Сундуки не дальше 8 клеток от доски — склад. Тут собирают груз котолёта"
+msgstr "Chests within 8 blocks of it are storage: catcopter cargo is packed here"
+
+#: scripts/core/item_notes.gd
+msgid "Считает импульсы луча. Цифры кончились — ноль, а импульс уходит соседу"
+msgstr "Counts beam pulses. Out of digits — back to zero, and a pulse goes next door"
+
+#: scripts/core/item_notes.gd
+msgid "Счётчики в ряд — разряды числа: первый досчитал до конца — сосед прибавил единицу"
+msgstr "Counters in a row are digits: when the first one runs out, its neighbor adds one"
+
+#: scripts/core/item_notes.gd
+msgid "Съешь — вернёт 10 здоровья и чуть взбодрит. С мукой и яйцом — начинка пирога"
+msgstr "Eat it for 10 health and a little pep. With flour and an egg: pie filling"
+
+#: scripts/core/item_notes.gd
+msgid "Съешь — вернёт 15 здоровья"
+msgstr "Eat it for 15 health"
+
+#: scripts/core/item_notes.gd
+msgid "Съешь — вернёт 20 здоровья. Червь и жители тоже любят яблоки"
+msgstr "Eat it for 20 health. Worms and villagers love apples too"
+
+#: scripts/core/item_notes.gd
+msgid "Съешь — вернёт 25 здоровья"
+msgstr "Eat it for 25 health"
+
+#: scripts/core/item_notes.gd
+msgid "Съешь — вернёт 50 здоровья. Червь после пирога носит больше"
+msgstr "Eat it for 50 health. After a pie, a worm carries more"
+
+#: scripts/core/item_notes.gd
+msgid "Тележка возит припасы из сундука в печку: с работниками пекарня печёт сама"
+msgstr "A cart brings supplies from a chest to the oven: with workers, the bakery runs itself"
+
+#: scripts/core/item_notes.gd
+msgid "Товар клади в сундук рядом — возьмут сами или отдаст твой работник. E — отдать из рюкзака"
+msgstr "Put goods in a chest nearby for shoppers or your worker. E hands one from your backpack"
+
+#: scripts/core/item_notes.gd
+msgid "Топливо котолёта: зажги лучами его цветные дуги — и можно лететь"
+msgstr "The catcopter's fuel: light its colored arcs with beams, and off you fly"
+
+#: scripts/core/item_notes.gd
+msgid "Топливо: горелке — красный луч, огоньку — свет на 10 минут"
+msgstr "Fuel: a red beam in a burner, 10 minutes of light for an ember"
+
+#: scripts/core/item_notes.gd
 msgid "Третий дар — и котёл варит {brew_s} секунд. Не вышло — искорки покажут, сколько даров верные"
 msgstr "The third gift starts a {brew_s}-second brew. No luck? Sparks show how many gifts fit"
 
 #: scripts/core/item_notes.gd
+msgid "Трижды угости червя: E рядом с плодом или шишкой в лапе. Фонарь убери — он боится света"
+msgstr "Treat the worm three times: E with fruit or a pine cone. Put lamps away: it fears light"
+
+#: scripts/core/item_notes.gd
 msgid "Тёмная кора изнутри — стенка для дупла и арки. Ходить и ставить вещи не мешает"
-msgstr "Dark bark from the inside — a back wall for a hollow or an arch. It doesn't get in the way of walking or placing things"
+msgstr "Dark inner bark: a back wall for a hollow or arch. Walk and build in front of it"
+
+#: scripts/core/item_notes.gd
+msgid "Улучшай по цепочке: медная и 3 железных слитка — железная; она и 3 кристалла — кристальная"
+msgstr "Upgrade step by step: copper + 3 iron ingots = iron; iron + 3 crystals = crystal"
+
+#: scripts/core/item_notes.gd
+msgid "Упал на резину — подбросит. Держи прыжок — с каждым разом выше; вниз (S, джойстик) — сесть"
+msgstr "Fall on rubber to bounce. Hold jump: higher each time. Down (S or the stick) to stop"
+
+#: scripts/core/item_notes.gd
+msgid "Урожай споровой грядки. Из двух волокон — четыре панели"
+msgstr "The crop of a spore bed. Two fibers make four panels"
+
+#: scripts/core/item_notes.gd
+msgid "Успел, пока полоска зелёная, — рыбки и сердечко. Сердечки копятся в звёзды хозяйства"
+msgstr "Served while the bar is green: fish and a heart. Hearts add up to farm stars"
+
+#: scripts/core/item_notes.gd
+msgid "Учится сам: покажи, когда гореть, а когда нет, — и он подберёт веса"
+msgstr "Learns by itself: show it when to shine and when not, and it finds weights"
 
 #: scripts/core/item_notes.gd
 msgid "Фонарик для лепестка: вложи лепесток цветка света — засветит его цветом"
@@ -2231,15 +3111,139 @@ msgstr "A lamp for a petal: put a light flower petal inside — it glows that co
 
 #: scripts/core/item_notes.gd
 msgid "Фонарик на ниточке: светит, как фонарь, а пройти не мешает. В ряд — гирлянда"
-msgstr "A little lantern on a string: shines like a lantern, and you can walk through it. Put a few in a row"
+msgstr "A lantern on a string: shines like a lamp but lets you pass. Hang a row of them"
+
+#: scripts/core/item_notes.gd
+msgid "Хватит брёвен — закажи число в ящике заказа рядом: лесоруб нарубит столько и встанет"
+msgstr "Want a set amount? Put a number in an order box nearby: the lumberjack stops there"
+
+#: scripts/core/item_notes.gd
+msgid "Хранит 24 стопки вещей. E — открыть. Забрать можно только пустой"
+msgstr "Holds 24 stacks. E opens it. You can pick it up only when it is empty"
+
+#: scripts/core/item_notes.gd
+msgid "Червь носит сюда груз. E — открыть: внизу окна выбери, что ему носить"
+msgstr "The worm brings cargo here. E opens it: pick what to bring at the bottom"
+
+#: scripts/core/item_notes.gd
+msgid "Червь съедает одно перед каждым рейсом. Пусто — он спит и ждёт, но не убегает"
+msgstr "The worm eats one before each trip. Empty — it sleeps and waits, but never runs off"
 
 #: scripts/core/item_notes.gd
 msgid "Черепица для крыши домика: крепкий блок, по нему можно ходить"
 msgstr "Tiles for the roof of a house: a strong block you can walk on"
 
 #: scripts/core/item_notes.gd
+msgid "Чинит постройки: держи E с хламом в лапе. Из него же — решётка"
+msgstr "Fixes buildings: hold E with scrap in your paw. It also makes a grate"
+
+#: scripts/core/item_notes.gd
+msgid "Шахта внизу, завод наверху — тот же канат лифтом: руда поднимается сама"
+msgstr "Mine below, factory above — the same cable as a lift: ore rides up by itself"
+
+#: scripts/core/item_notes.gd
+msgid "Яйцо пыхтунов из гнезда в траве. Нужно для пирога; съешь — вернёт 8 здоровья"
+msgstr "A puffer egg from a nest in the grass. For a pie; eat it for 8 health"
+
+#: scripts/core/item_notes.gd
+msgid "Ящик запроса рядом — тоже годится: червь носит уголь и камень, ракета увозит их сама"
+msgstr "A request box nearby works too: a worm brings coal and stone, the rocket takes them"
+
+#: scripts/core/item_notes.gd
+msgid "возьми из гнезда пыхтунов в траве: E рядом с ним"
+msgstr "take one from a puffer nest in the grass: E next to it"
+
+#: scripts/core/item_notes.gd
+msgid "выпадает из тени, если её прогнать"
+msgstr "drops from a shadow when you chase it off"
+
+#: scripts/core/item_notes.gd
+msgid "домик проката: E рядом с ним"
+msgstr "a rental stand: E next to it"
+
+#: scripts/core/item_notes.gd
+msgid "зачерпни ведром воду или набери из дождевой бочки"
+msgstr "scoop water with a bucket or fill it at a rain barrel"
+
+#: scripts/core/item_notes.gd
+msgid "испеки в печке: мука, яйцо, вишни и уголь"
+msgstr "bake it in an oven: flour, an egg, cherries and coal"
+
+#: scripts/core/item_notes.gd
+msgid "копай жилы глубоко под землёй"
+msgstr "dig veins deep underground"
+
+#: scripts/core/item_notes.gd
+msgid "копай жилы неглубоко под землёй"
+msgstr "dig veins just under the ground"
+
+#: scripts/core/item_notes.gd
+msgid "копай жилы поглубже под землёй"
+msgstr "dig veins deeper underground"
+
+#: scripts/core/item_notes.gd
+msgid "копай жилы под землёй"
+msgstr "dig veins underground"
+
+#: scripts/core/item_notes.gd
+msgid "копай жёлтые жилы в самой глубине, у лавы"
+msgstr "dig yellow veins in the very depths, by the lava"
+
+#: scripts/core/item_notes.gd
+msgid "копай: %s"
+msgstr "dig: %s"
+
+#: scripts/core/item_notes.gd
 msgid "купи в лавке игрушек Города котиков"
 msgstr "buy it at the toy shop in Cat City"
+
+#: scripts/core/item_notes.gd
+msgid "лоток споровой грядки"
+msgstr "the tray of a spore bed"
+
+#: scripts/core/item_notes.gd
+msgid "нужен чертёж: чертежи дают терминалы"
+msgstr "needs a blueprint: terminals give them"
+
+#: scripts/core/item_notes.gd
+msgid "остаётся там, где котик упал"
+msgstr "stays where a kitty fell"
+
+#: scripts/core/item_notes.gd
+msgid "подбери звёздочку ниндзя, что воткнулась в стену"
+msgstr "pick up a ninja star stuck in a wall"
+
+#: scripts/core/item_notes.gd
+msgid "поймай рыбку удочкой, держа в лапах ведро воды"
+msgstr "catch a fish with a rod while holding a water bucket"
+
+#: scripts/core/item_notes.gd
+msgid "потряси гигантский гриб"
+msgstr "shake a giant mushroom"
+
+#: scripts/core/item_notes.gd
+msgid "потряси или сруби ёлочку"
+msgstr "shake or chop down a little fir tree"
+
+#: scripts/core/item_notes.gd
+msgid "потряси пальму"
+msgstr "shake a palm"
+
+#: scripts/core/item_notes.gd
+msgid "потряси сакуру"
+msgstr "shake a sakura"
+
+#: scripts/core/item_notes.gd
+msgid "потряси цветочный куст"
+msgstr "shake a flower bush"
+
+#: scripts/core/item_notes.gd
+msgid "потряси яблоню"
+msgstr "shake an apple tree"
+
+#: scripts/core/item_notes.gd
+msgid "приносит ручной червь"
+msgstr "a pet worm brings it"
 
 #: scripts/core/item_notes.gd
 msgid "сбей ночную птицу: с каждой падает перо"
@@ -2248,6 +3252,10 @@ msgstr "knock down a night bird: each one drops a feather"
 #: scripts/core/item_notes.gd
 msgid "свари в котле по секретному рецепту этого мира"
 msgstr "brew it in a cauldron by this world's secret recipe"
+
+#: scripts/core/item_notes.gd
+msgid "сделай лапками: %s"
+msgstr "make by paw: %s"
 
 #: scripts/core/item_notes.gd
 msgid "сними блок с кроны Большого дерева над лагерем"
@@ -2259,11 +3267,15 @@ msgstr "take a block from the trunk of the Big Tree above the camp"
 
 #: scripts/core/item_notes.gd
 msgid "сними стенку из арки под Большим деревом над лагерем"
-msgstr "take a wall piece from the arch under the Big Tree above the camp"
+msgstr "take a wall from the arch under the Big Tree by the camp"
 
 #: scripts/core/item_notes.gd
 msgid "сними фонарик с Большого дерева над лагерем"
 msgstr "take a little lantern from the Big Tree above the camp"
+
+#: scripts/core/item_notes.gd
+msgid "собери сок: E у каучукового дерева"
+msgstr "collect sap: E at a rubber tree"
 
 #: scripts/core/item_notes.gd
 msgid "сорви с радужного цветка света: E рядом с ним"
@@ -2272,6 +3284,42 @@ msgstr "pick from a rainbow light flower: E next to it"
 #: scripts/core/item_notes.gd
 msgid "сорви с раскрывшегося цветка света: E рядом с ним"
 msgstr "pick from a light flower in bloom: E next to it"
+
+#: scripts/core/item_notes.gd
+msgid "срежь колоски на лугу: E рядом с ними"
+msgstr "cut wheat in a meadow: E next to it"
+
+#: scripts/core/item_notes.gd
+msgid "сруби гигантский гриб"
+msgstr "chop down a giant mushroom"
+
+#: scripts/core/item_notes.gd
+msgid "сруби каучуковое дерево"
+msgstr "chop down a rubber tree"
+
+#: scripts/core/item_notes.gd
+msgid "сруби любое дерево"
+msgstr "chop down any tree"
+
+#: scripts/core/item_notes.gd
+msgid "сруби пальму"
+msgstr "chop down a palm"
+
+#: scripts/core/item_notes.gd
+msgid "сруби сакуру"
+msgstr "chop down a sakura"
+
+#: scripts/core/item_notes.gd
+msgid "сруби цветочный куст"
+msgstr "chop down a flower bush"
+
+#: scripts/core/item_notes.gd
+msgid "сруби яблоню"
+msgstr "chop down an apple tree"
+
+#: scripts/core/item_notes.gd
+msgid "тайники старых мастерских и ночные птицы"
+msgstr "old workshop stashes and night birds"
 
 #: scripts/core/light_threads.gd
 msgid "{name} нитка света у тебя уже есть — лепестки целы. Вложи их в фонарик-цветок."
@@ -4856,6 +5904,22 @@ msgid " · положить можно, взять — только своё"
 msgstr " · put things in, take only what is yours"
 
 #: scripts/ui/inventory_panel.gd
+msgid "%s (ещё %d)"
+msgstr "%s (%d more)"
+
+#: scripts/ui/inventory_panel.gd
+msgid "%s — есть %d / нужно %d"
+msgstr "%s — have %d / need %d"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Где взять: %s"
+msgstr "Where to get it: %s"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Делается лапками · сразу"
+msgstr "Made by paw · right away"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Забрать своё"
 msgstr "Take mine"
 
@@ -4866,6 +5930,30 @@ msgstr "Take mine: what you put in yourself, until the neighbor has used it, and
 #: scripts/ui/inventory_panel.gd
 msgid "Заказы хозяина: менять нельзя"
 msgstr "The owner's orders: cannot be changed"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Как пользоваться — в журнале, вкладка «Находки»"
+msgstr "How to use it — in the journal, “Finds” tab"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Крафт только руками."
+msgstr "Made by paw only."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Мастерская: бери сколько нужно."
+msgstr "Workshop: take as many as you need."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Не хватает: %s — %s."
+msgstr "Missing: %s — %s."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Не хватает: %s."
+msgstr "Missing: %s."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Не хватает: %s. %s — %s."
+msgstr "Missing: %s. %s — %s."
 
 #: scripts/ui/inventory_panel.gd
 msgid "СУНДУК СОСЕДА"
@@ -4904,6 +5992,10 @@ msgid "Все шесть птиц в альбоме: ты летал в кажд
 msgstr "All six birds are in the album: you flew in every land of Murra!"
 
 #: scripts/ui/journal_panel.gd
+msgid "ГДЕ ВЗЯТЬ"
+msgstr "WHERE TO GET IT"
+
+#: scripts/ui/journal_panel.gd
 msgid "Ещё не выросли — и каким лучом их вырастить:"
 msgstr "Not grown yet — and which beam grows them:"
 
@@ -4912,8 +6004,20 @@ msgid "Ещё не летал — и где эти птицы водятся:"
 msgstr "Not flown yet — and where these birds live:"
 
 #: scripts/ui/journal_panel.gd
+msgid "Ещё не найдено. Подсказка — ниже."
+msgstr "Not found yet. A hint is below."
+
+#: scripts/ui/journal_panel.gd
+msgid "КАК ПОЛЬЗОВАТЬСЯ"
+msgstr "HOW TO USE IT"
+
+#: scripts/ui/journal_panel.gd
 msgid "Котят спасено: {n}"
 msgstr "Kittens rescued: {n}"
+
+#: scripts/ui/journal_panel.gd
+msgid "НУЖЕН ДЛЯ"
+msgstr "USED FOR"
 
 #: scripts/ui/journal_panel.gd
 msgid "Номер мира: %d. Назови его другу — у него будет такой же мир."
@@ -4922,6 +6026,22 @@ msgstr "World number: %d. Tell it to a friend — they will get the same world."
 #: scripts/ui/journal_panel.gd
 msgid "У каждого края рецепт свой. Ещё не варил: %s"
 msgstr "Every land has its own recipe. Not brewed yet: %s"
+
+#: scripts/ui/journal_panel.gd
+msgid "еда"
+msgstr "food"
+
+#: scripts/ui/journal_panel.gd
+msgid "ставится блоком"
+msgstr "placed as a block"
+
+#: scripts/ui/journal_panel.gd
+msgid "ставится постройкой"
+msgstr "placed as a building"
+
+#: scripts/ui/journal_panel.gd
+msgid "ставится фоном за блоками"
+msgstr "placed as a back wall"
 
 #: scripts/ui/main_menu.gd
 msgid ""

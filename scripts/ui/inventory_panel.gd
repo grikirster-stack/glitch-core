@@ -80,7 +80,7 @@ const C_DIM: Color = Color(0.62, 0.67, 0.76)
 ## Строка «что это и зачем» про предмет: тёплая, чтобы не сливалась с подсказками клавиш.
 const C_ABOUT: Color = Color(0.97, 0.92, 0.76)
 ## Куда идти за шагами «как пользоваться» (ItemNotes.HOWTO): карточка предмета в журнале.
-const HOWTO_POINTER: String = "Как пользоваться — в журнале, вкладка «Находки»"
+const HOWTO_POINTER: String = "Как пользоваться — в журнале, вкладка «Находки»"   # i18n: таблица
 const C_OK: Color = Color(0.45, 0.95, 0.55)
 const C_BAD: Color = Color(1.0, 0.5, 0.45)
 const C_WARN: Color = Color(1.0, 0.72, 0.35)
@@ -1833,7 +1833,9 @@ func _tooltip_for(t: Dictionary) -> Array:
 			var s: ItemStack = chest.slots[int(t["i"])] if from_chest else player.inv.slots[int(t["i"])]
 			if s.is_empty():
 				return out
-			out.append(_line("%s ×%d" % [DB.item_name(s.id), s.count], C_TEXT, s.id))
+			# Что за вещь — на языке игрока, как и заметка о ней (ItemNotes, ADR-013, этап Л2б).
+			# Строки управления ниже зовут кнопки окна («осмотр») — они переводятся вместе с окном.
+			out.append(_line("%s ×%d" % [Tr.s(DB.item_name(s.id)), s.count], C_TEXT, s.id))
 			out.append_array(_about_lines(s.id))
 			if from_chest and _chest_locked():
 				# Запертый сундук: «как взять» не говорим — взять нельзя; говорим почему.
@@ -1972,10 +1974,10 @@ func _about_lines(id: int) -> Array:
 		out.append(_line(about, C_ABOUT))
 	var where: String = ItemNotes.source(id)
 	if where != "":
-		out.append(_line("Где взять: %s" % where, C_DIM))
+		out.append(_line(Tr.s("Где взять: %s") % where, C_DIM))
 	# У вещей с шагами «как пользоваться» подсказка зовёт в журнал: сами шаги сюда не влезут.
 	if ItemNotes.has_howto(id):
-		out.append(_line(HOWTO_POINTER, C_DIM))
+		out.append(_line(Tr.s(HOWTO_POINTER), C_DIM))
 	return out
 
 
@@ -1983,10 +1985,12 @@ func _recipe_tooltip(rec: Dictionary) -> Array:
 	var out: Array = []
 	var out_id: int = int(rec["out"])
 	var station: String = String(rec["station"])
-	var res: String = "%s ×%d" % [DB.item_name(out_id), int(rec["amount"])]
+	# Что выйдет, из чего и где взять — на языке игрока, как и заметки о вещах; строки «клик —
+	# сделать» зовут кнопки окна и переводятся вместе с ним.
+	var res: String = "%s ×%d" % [Tr.s(DB.item_name(out_id)), int(rec["amount"])]
 	# Своё имя рецепта — только если оно есть: пустое давало строку «→ Лежанка ×1».
 	if String(rec["name"]) != "" and String(rec["name"]) != DB.item_name(out_id):
-		res = "%s → %s" % [String(rec["name"]), res]
+		res = "%s → %s" % [Tr.s(String(rec["name"])), res]
 	out.append(_line(res, C_TEXT, out_id))
 	# Что это и зачем: раньше рецепт называл только имя и входы — «Заслонка: 2 меди и
 	# стекло», а для чего она, было неизвестно, пока не сделаешь.
@@ -1994,16 +1998,16 @@ func _recipe_tooltip(rec: Dictionary) -> Array:
 	if about != "":
 		out.append(_line(about, C_ABOUT))
 	if bool(rec.get("free", false)):
-		out.append(_line("Мастерская: бери сколько нужно.", C_DIM))
+		out.append(_line(Tr.s("Мастерская: бери сколько нужно."), C_DIM))
 		out.append(_line("%s — стопка сразу в рюкзаке." % ("Тап без «осмотра»" if UI.touch_on else "Клик"), C_OK))
 		return out
-	out.append(_line("Делается лапками · сразу", C_DIM))
+	out.append(_line(Tr.s("Делается лапками · сразу"), C_DIM))
 	var bare: Array = []     ## чего не хватает, а как добыть — сказать нечего
 	for id in rec["in"].keys():
 		var need: int = int(rec["in"][id])
 		var have: int = _have(id)
 		var col: Color = C_OK if have >= need else C_BAD
-		out.append(_line("%s — есть %d / нужно %d" % [DB.item_name(id), have, need], col, int(id)))
+		out.append(_line(Tr.s("%s — есть %d / нужно %d") % [Tr.s(DB.item_name(id)), have, need], col, int(id)))
 		if have >= need:
 			continue
 		# Чего не хватает — тут же, как это добыть: раньше подсказка называла нехватку, а где
@@ -2012,13 +2016,13 @@ func _recipe_tooltip(rec: Dictionary) -> Array:
 		if how != "":
 			out.append(_line(how, C_DIM, IDs.I.NONE, TIP_ICON_PAD))
 		else:
-			bare.append("%s (ещё %d)" % [DB.item_name(id), need - have])
+			bare.append(Tr.s("%s (ещё %d)") % [Tr.s(DB.item_name(id)), need - have])
 	# Остальные причины. Нехватку повторяем отдельной строкой, только если под входом не
 	# нашлось, что сказать: красная строка входа и «как добыть» под ней её уже назвали.
 	if station != "hand" and _near.get(station) == null:
 		out.append(_line(_station_text(station), C_WARN))
 	if not bare.is_empty():
-		out.append(_line("Не хватает: " + ", ".join(PackedStringArray(bare)) + ".", C_WARN))
+		out.append(_line(Tr.s("Не хватает: %s.") % ", ".join(PackedStringArray(bare)), C_WARN))
 	if _recipe_code(rec) == "ok":
 		out.append(_line("%s — сделать: результат сразу в рюкзаке." % ("Тап без «осмотра»" if UI.touch_on else "Клик"), C_OK))
 	return out
@@ -2111,7 +2115,7 @@ func _recipe_status(rec: Dictionary) -> Dictionary:
 			return {"code": code, "short": "станок далеко" if code == "far" else "нет станка",
 					"reason": _station_text(station)}
 		"missing":
-			return {"code": code, "short": "не хватает", "reason": "Не хватает: " + ", ".join(_missing(rec)) + "."}
+			return {"code": code, "short": "не хватает", "reason": Tr.s("Не хватает: %s.") % ", ".join(_missing(rec))}
 	return {"code": "ok", "short": "клик — сделать" if station == "hand" else "клик — загрузить", "reason": ""}
 
 
@@ -2156,7 +2160,7 @@ func _recipe_code(rec: Dictionary) -> String:
 
 
 func _station_text(_station: String) -> String:
-	return "Крафт только руками."
+	return Tr.s("Крафт только руками.")
 
 
 ## Строка обратной связи «не хватает» с тем, как добыть первое недостающее. Одно —
@@ -2172,8 +2176,8 @@ func _lack_how(rec: Dictionary) -> String:
 		if how == "":
 			return ""
 		if miss.size() == 1:
-			return "Не хватает: %s — %s." % [String(miss[0]), how]
-		return "Не хватает: %s. %s — %s." % [", ".join(PackedStringArray(miss)), DB.item_name(int(id)), how]
+			return Tr.s("Не хватает: %s — %s.") % [String(miss[0]), how]
+		return Tr.s("Не хватает: %s. %s — %s.") % [", ".join(PackedStringArray(miss)), Tr.s(DB.item_name(int(id))), how]
 	return ""
 
 
@@ -2183,7 +2187,7 @@ func _missing(rec: Dictionary) -> Array:
 	for id in rec["in"].keys():
 		var short: int = int(rec["in"][id]) - _have(id)
 		if short > 0:
-			out.append("%s (ещё %d)" % [DB.item_name(id), short])
+			out.append(Tr.s("%s (ещё %d)") % [Tr.s(DB.item_name(id)), short])
 	return out
 
 
