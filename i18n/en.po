@@ -1064,6 +1064,119 @@ msgstr "ready-made phrases only"
 msgid "фразы и свой текст"
 msgstr "phrases and typing"
 
+#: scripts/core/clockwork_tasks.gd
+msgid "{n} шага за один пуск — и котик снова там, где стоял. Поможет «кругом»."
+msgstr "{n} steps in one run, and the kitty is back where it stood. “Turn” will help."
+
+#: scripts/core/clockwork_tasks.gd
+msgid "«Возьми» из сундука, донеси и «положи» в другой сундук или в машину."
+msgstr "“Take” from a chest, carry it and “put” it into another chest or a machine."
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Блок «повтори»: пусть котик пройдёт его {n} раза за один пуск."
+msgstr "The “repeat” block: let the kitty go through it {n} times in one run."
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Блок «пока»: {n} круга подряд, пока впереди свободно."
+msgstr "The “while” block: {n} rounds in a row while the way is clear."
+
+#: scripts/core/clockwork_tasks.gd
+#: scripts/ui/journal_panel.gd
+msgid "Все задачки решены: котик слушается тебя с полуслова!"
+msgstr "All puzzles solved: the kitty follows your every word!"
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Выкопай {n} блока за один пуск."
+msgstr "Dig {n} blocks in one run."
+
+#: scripts/core/clockwork_tasks.gd
+msgid "До упора"
+msgstr "All the way"
+
+#: scripts/core/clockwork_tasks.gd
+msgid "ЗАДАЧКИ КОТИКА: %d ИЗ %d"
+msgstr "KITTY PUZZLES: %d OF %d"
+
+#: scripts/core/clockwork_tasks.gd
+msgid "За один пуск пусть сработают и «если», и «иначе»."
+msgstr "In one run, let both “if” and “else” fire."
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Забор"
+msgstr "Fence"
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Задачка котика решена: «{name}». Решено {n} из {all}."
+msgstr "Kitty puzzle solved: “{name}”. {n} of {all} done."
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Запиши ленту на карту: кнопка «карты» в окне пульта."
+msgstr "Save the tape to a card: the “cards” button in the console window."
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Курьер"
+msgstr "Courier"
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Лестница"
+msgstr "Stairs"
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Маляр"
+msgstr "Painter"
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Остальные задачки — в журнале: «Находки», карточка пульта."
+msgstr "The other puzzles are in the journal: “Finds”, the console card."
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Первая программа"
+msgstr "First program"
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Перфокарта"
+msgstr "Punch card"
+
+#: scripts/core/clockwork_tasks.gd
+msgid "По сигналу"
+msgstr "On a signal"
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Подними котика на {n} ступеньки за один пуск: команда «вверх»."
+msgstr "Take the kitty up {n} steps in one run: the “up” command."
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Покрась {n} клеток пола за один пуск."
+msgstr "Paint {n} floor squares in one run."
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Поставь {n} блока за один пуск. Блоки — в сундуке у пульта."
+msgstr "Place {n} blocks in one run. The blocks are in the console's chest."
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Пусти котика лучом: поставь перед пультом огонёк и кнопку."
+msgstr "Start the kitty with a beam: put an ember and a button in front of the console."
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Развилка"
+msgstr "Fork"
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Собери ленту из {n} команд — и пусть котик пройдёт её до конца."
+msgstr "Build a tape of {n} commands and let the kitty run it to the end."
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Тоннель"
+msgstr "Tunnel"
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Три круга"
+msgstr "Three rounds"
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Туда и обратно"
+msgstr "There and back"
+
 #: scripts/core/creative.gd
 msgid "Мастерская %d"
 msgstr "Workshop %d"
@@ -3260,6 +3373,10 @@ msgstr "chest is locked: you can put things in, but not take them out"
 #: scripts/ui/inventory_panel.gd
 msgid "сундук соседа: положить можно, взять — только своё"
 msgstr "neighbor's chest: put things in, take only what is yours"
+
+#: scripts/ui/journal_panel.gd
+msgid "{name} — решена"
+msgstr "{name} — solved"
 
 #: scripts/ui/journal_panel.gd
 msgid "Все восемь цветков выросли у тебя: гербарий собран!"

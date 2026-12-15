@@ -652,6 +652,10 @@ func save_card(nick: String) -> bool:
 	cards_world = false
 	card_sel = at
 	_say("Лента записана на карту %d.%s" % [at + 1, " Самая старая карта ушла: их не больше %d." % ClockworkCards.MINE_MAX if full else ""])
+	# Задачка «Перфокарта» решается здесь; строка о ней идёт герою, а не в окно.
+	for line in ClockworkTasks.note("card"):
+		if player != null and is_instance_valid(player) and player.has_method("_notify"):
+			player._notify(String(line), ClockworkTasks.COLOR, IDs.I.CLOCKWORK)
 	return true
 
 
