@@ -21,15 +21,18 @@ const HIDDEN: Array[int] = [IDs.I.LOOT_BAG]
 ## Что герой слышит при входе в мастерскую. Строки короткие (не длиннее HUD.NOTE_LONG): лента
 ## показывает их разом, без «…» и без очереди на разворот. Третья и четвёртая — про полёт и
 ## часы: на мониторе это клавиши, на телефоне — кнопки (intro()).
+# i18n: таблица — строки ленты: переводит Game.notify
 const INTRO: Array[String] = [
 	"Мастерская: всё есть и ничего не грозит.",
 	"Открой рюкзак: там все вещи игры, бери даром.",
 ]
+# i18n: таблица — строки ленты: переводит Game.notify
 const INTRO_KEYS: Array[String] = [
 	"Прыжок дважды — полёт: W и S — вверх и вниз.",
 	"T — время суток: утро, день, ночь.",
 ]
 ## На телефоне строка ленты короче (кегль крупнее): не длиннее 30 знаков.
+# i18n: таблица — строки ленты: переводит Game.notify
 const INTRO_TOUCH: Array[String] = [
 	"Кнопка «полёт» — летать.",
 	"Кнопка «время» — день и ночь.",
@@ -44,22 +47,26 @@ static func intro(touch: bool) -> Array[String]:
 
 
 ## Редактор карты (этап М5): что слышит игрок, когда мастерская открылась редактором.
+# i18n: таблица — строки ленты: переводит Game.notify
 const EDITOR_INTRO: Array[String] = [
 	"Редактор карты: выбери блок слева и рисуй.",
 	"Колесо — масштаб, W A S D — камера.",
 	"«Играть» — обычная игра на этой карте.",
 ]
+# i18n: таблица — строки ленты: переводит Game.notify
 const EDITOR_INTRO_TOUCH: Array[String] = [
 	"Редактор карты: выбери блок и рисуй.",
 	"Два пальца — двигать и масштаб.",
 	"«Играть» — обычная игра на карте.",
 ]
 ## Что слышит игрок, когда на карте началась обычная игра.
+# i18n: таблица — строки ленты: переводит Game.notify
 const PLAY_INTRO: Array[String] = [
 	"Обычная игра на твоей карте: рюкзак стартовый.",
 	"Esc — пауза: там кнопка «В редактор».",
 	"Сохрани игру (F5) — она останется в «Загрузить».",
 ]
+# i18n: таблица — строки ленты: переводит Game.notify
 const PLAY_INTRO_TOUCH: Array[String] = [
 	"Обычная игра на твоей карте.",
 	"«меню» — там «В редактор».",
@@ -97,8 +104,9 @@ const CANVAS_ABOUT: Dictionary = {
 	"world": "Холмы, пещеры, руда и деревья — как в игре.",
 	"flat": "Ровная земля без холмов, пещер и руды, леса почти нет: строй с чистого листа.",
 }
-## Название карты, в которую превращается мастерская («Играть на этой карте»).
-const MAP_TITLE: String = "Моя карта"
+## Название карты, в которую превращается мастерская («Играть на этой карте»): название
+## сохранения — на языке игрока, как имя файла.
+const MAP_TITLE: String = "Моя карта"   # i18n: таблица
 const MAP_TITLES_MAX: int = 99
 
 
@@ -107,8 +115,8 @@ static func canvas_text(canvas: String) -> String:
 	if canvas != "flat":
 		return ""
 	return JSON.stringify({
-		"format": WorldPack.FORMAT, "id": "canvas_flat", "title": "Ровная площадка", "author": "Мастерская",
-		"description": "Холст мастерской: ровная земля без холмов, пещер и руды.",
+		"format": WorldPack.FORMAT, "id": "canvas_flat", "title": Tr.s("Ровная площадка"), "author": Tr.s("Мастерская"),
+		"description": Tr.s("Холст мастерской: ровная земля без холмов, пещер и руды."),
 		"world": {"biome": "meadow", "height": 44, "hills": 0.0, "caves": 0.0, "tunnels": 0, "lava": 0.0,
 			"trees": 0.0, "lakes": 0.0,
 			"ores": {"coal": 0.0, "copper": 0.0, "iron": 0.0, "crystal": 0.0, "scrap": 0.0, "sulfur": 0.0},
@@ -124,7 +132,7 @@ static func next_canvas(canvas: String) -> String:
 ## Свободное название для карты из мастерской: «Моя карта», «Моя карта 2», …
 static func free_map_title() -> String:
 	for n in range(1, MAP_TITLES_MAX + 1):
-		var t: String = MAP_TITLE if n == 1 else "%s %d" % [MAP_TITLE, n]
+		var t: String = Tr.s(MAP_TITLE) if n == 1 else "%s %d" % [Tr.s(MAP_TITLE), n]
 		if not Save.exists(Save.title_slot(t)):
 			return t
 	return ""
@@ -137,7 +145,7 @@ static func free_map_title() -> String:
 ## Возвращает название нового сохранения; "" — не вышло (почему — Save.last_error).
 static func play_map(p: Player, scene: Node) -> String:
 	if not Game.creative or Net.is_online() or p == null or not is_instance_valid(p):
-		Save.last_error = "это не мастерская"
+		Save.last_error = Tr.s("это не мастерская")
 		return ""
 	if not Save.save_game(Save.slot):
 		return ""
@@ -145,7 +153,7 @@ static func play_map(p: Player, scene: Node) -> String:
 	var from_title: String = Save.title
 	var title: String = free_map_title()
 	if title == "":
-		Save.last_error = "слишком много карт с названием «%s» — удали лишние в «Загрузить»" % MAP_TITLE
+		Save.last_error = Tr.s("слишком много карт с названием «%s» — удали лишние в «Загрузить»") % Tr.s(MAP_TITLE)
 		return ""
 	if not Save.save_as(title):
 		return ""
@@ -204,7 +212,7 @@ static func is_trial() -> bool:
 ## вышло (почему — Save.last_error), игра идёт дальше.
 static func back_to_editor() -> bool:
 	if not can_return():
-		Save.last_error = "эта игра началась не из мастерской"
+		Save.last_error = Tr.s("эта игра началась не из мастерской")
 		return false
 	var trial: bool = is_trial()
 	var game_slot: String = play_slot

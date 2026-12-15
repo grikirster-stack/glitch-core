@@ -326,7 +326,9 @@ msgstr "Copper ingot"
 msgid "Мешок"
 msgstr "Bag"
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/autoload/db.gd
+#: scripts/ui/scheme_book.gd
 msgid "Мигалка"
 msgstr "Blinker"
 
@@ -502,6 +504,7 @@ msgid "Росток света"
 msgstr "Light sprout"
 
 #: scripts/autoload/db.gd
+#: scripts/world/map_editor.gd
 msgid "Рука"
 msgstr "Hand"
 
@@ -776,8 +779,12 @@ msgstr "Take the core from the chest"
 msgid "Голубая"
 msgstr "Cyan"
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#. подпись клетки в тетради схем: режим заслонки «ДА»/«НЕ», режим датчика — заглавными, коротко
 #: scripts/autoload/game.gd
 #: scripts/machines/beam_sensor.gd
+#: scripts/ui/scheme_book.gd
+#: scripts/world/ghost_plan.gd
 msgid "ДЕНЬ"
 msgstr "DAY"
 
@@ -809,8 +816,10 @@ msgstr "Meow! Brewing a potion? I know one gift of our land's recipe for sure: {
 msgid "Мяу-мяу! {kitten} залез на крышу и боится слезть. {owner} зовёт на помощь!"
 msgstr "Meow-meow! {kitten} climbed up on a roof and is too scared to come down. {owner} is calling for help!"
 
+#. подпись клетки в тетради схем: режим заслонки «ДА»/«НЕ», режим датчика — заглавными, коротко
 #: scripts/autoload/game.gd
 #: scripts/machines/beam_sensor.gd
+#: scripts/world/ghost_plan.gd
 msgid "НОЧЬ"
 msgstr "NIGHT"
 
@@ -1687,6 +1696,7 @@ msgstr "Marusya"
 
 #. старая мастерская котика: «Кузница Барсика», «Почта 3-Б»
 #: scripts/autoload/lore.gd
+#: scripts/core/creative.gd
 #: scripts/ui/main_menu.gd
 msgid "Мастерская"
 msgstr "Workshop"
@@ -2685,6 +2695,7 @@ msgid "громко"
 msgstr "loud"
 
 #: scripts/autoload/sfx.gd
+#: scripts/world/map_editor.gd
 msgid "средне"
 msgstr "medium"
 
@@ -4570,6 +4581,7 @@ msgstr "brown"
 
 #: scripts/core/atelier.gd
 #: scripts/ui/clockwork_panel.gd
+#: scripts/ui/scheme_book.gd
 msgid "котик"
 msgstr "kitty"
 
@@ -5366,16 +5378,100 @@ msgid "Червь"
 msgstr "Worm"
 
 #: scripts/core/creative.gd
+msgid "Esc — пауза: там кнопка «В редактор»."
+msgstr "Esc — pause: “To editor” is there."
+
+#: scripts/core/creative.gd
+msgid "T — время суток: утро, день, ночь."
+msgstr "T — time: morning, day, night."
+
+#: scripts/core/creative.gd
+msgid "«Играть» — обычная игра на карте."
+msgstr "“Play” — normal game on the map."
+
+#: scripts/core/creative.gd
+msgid "«Играть» — обычная игра на этой карте."
+msgstr "“Play” — a normal game on this map."
+
+#: scripts/core/creative.gd
+msgid "«меню» — там «В редактор»."
+msgstr "“menu” — “To editor” is there."
+
+#: scripts/core/creative.gd
+msgid "Два пальца — двигать и масштаб."
+msgstr "Two fingers — move and zoom."
+
+#: scripts/core/creative.gd
+msgid "Кнопка «время» — день и ночь."
+msgstr "Tap “time” for day or night."
+
+#: scripts/core/creative.gd
+msgid "Кнопка «полёт» — летать."
+msgstr "Tap “fly” to fly."
+
+#: scripts/core/creative.gd
+msgid "Колесо — масштаб, W A S D — камера."
+msgstr "Wheel — zoom, W A S D — camera."
+
+#: scripts/core/creative.gd
 msgid "Мастерская %d"
 msgstr "Workshop %d"
+
+#: scripts/core/creative.gd
+msgid "Мастерская: всё есть и ничего не грозит."
+msgstr "Workshop: it's all here, and it's safe."
+
+#: scripts/core/creative.gd
+msgid "Моя карта"
+msgstr "My map"
+
+#: scripts/core/creative.gd
+msgid "Обычная игра на твоей карте."
+msgstr "A normal game on your map."
+
+#: scripts/core/creative.gd
+msgid "Обычная игра на твоей карте: рюкзак стартовый."
+msgstr "A normal game on your map: starting backpack."
+
+#: scripts/core/creative.gd
+msgid "Открой рюкзак: там все вещи игры, бери даром."
+msgstr "Open the backpack: take any item, free."
+
+#: scripts/core/creative.gd
+msgid "Прыжок дважды — полёт: W и S — вверх и вниз."
+msgstr "Jump twice to fly: W and S — up and down."
+
+#: scripts/core/creative.gd
+msgid "Редактор карты: выбери блок и рисуй."
+msgstr "Map editor: pick a block and draw."
+
+#: scripts/core/creative.gd
+msgid "Редактор карты: выбери блок слева и рисуй."
+msgstr "Map editor: pick a block on the left, draw."
 
 #: scripts/core/creative.gd
 msgid "Ровная земля без холмов, пещер и руды, леса почти нет: строй с чистого листа."
 msgstr "Flat land with no hills, caves or ore, and hardly any forest: build from a clean slate."
 
 #: scripts/core/creative.gd
+msgid "Ровная площадка"
+msgstr "Flat ground"
+
+#: scripts/core/creative.gd
+msgid "Сохрани игру (F5) — она останется в «Загрузить»."
+msgstr "Save the game (F5) — it stays in “Load”."
+
+#: scripts/core/creative.gd
+msgid "Сохрани игру — останется в «Загрузить»."
+msgstr "Save the game — it stays in “Load”."
+
+#: scripts/core/creative.gd
 msgid "Холмы, пещеры, руда и деревья — как в игре."
 msgstr "Hills, caves, ore and trees — just like in the game."
+
+#: scripts/core/creative.gd
+msgid "Холст мастерской: ровная земля без холмов, пещер и руды."
+msgstr "Workshop canvas: flat ground with no hills, caves or ore."
 
 #: scripts/core/creative.gd
 #: scripts/net/net_lapse.gd
@@ -5404,8 +5500,20 @@ msgid "ровная площадка"
 msgstr "flat ground"
 
 #: scripts/core/creative.gd
+msgid "слишком много карт с названием «%s» — удали лишние в «Загрузить»"
+msgstr "too many maps named “%s” — delete some in “Load”"
+
+#: scripts/core/creative.gd
 msgid "утро"
 msgstr "morning"
+
+#: scripts/core/creative.gd
+msgid "эта игра началась не из мастерской"
+msgstr "this game didn't start in the workshop"
+
+#: scripts/core/creative.gd
+msgid "это не мастерская"
+msgstr "this isn't the workshop"
 
 #: scripts/core/daily_world.gd
 msgid "Мир дня {date}. У всех котиков сегодня такой же!"
@@ -7755,7 +7863,11 @@ msgstr "Latch on: shining · [E] — turn off"
 msgid "Защёлка выключена · [E] — включить"
 msgstr "Latch off · [E] — turn on"
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#. подпись клетки в тетради схем: режим заслонки «ДА»/«НЕ», режим датчика — заглавными, коротко
 #: scripts/machines/beam_sensor.gd
+#: scripts/ui/scheme_book.gd
+#: scripts/world/ghost_plan.gd
 msgid "ВРАГ"
 msgstr "ENEMY"
 
@@ -8549,7 +8661,9 @@ msgstr "This is a real world: the parcel goes to its neighbour, %s."
 msgid "Это настоящий мир: посылку получит его сосед."
 msgstr "This is a real world: the parcel goes to its neighbour."
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/machines/meow_piano.gd
+#: scripts/ui/scheme_book.gd
 msgid "ДО"
 msgstr "C"
 
@@ -8557,7 +8671,9 @@ msgstr "C"
 msgid "ЛЯ"
 msgstr "A"
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/machines/meow_piano.gd
+#: scripts/ui/scheme_book.gd
 msgid "МИ"
 msgstr "E"
 
@@ -8569,11 +8685,15 @@ msgstr "Note %s · right click — another note · [E] — play"
 msgid "РЕ"
 msgstr "D"
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/machines/meow_piano.gd
+#: scripts/ui/scheme_book.gd
 msgid "СИ"
 msgstr "B"
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/machines/meow_piano.gd
+#: scripts/ui/scheme_book.gd
 msgid "СОЛЬ"
 msgstr "G"
 
@@ -9469,6 +9589,7 @@ msgid "Крестик — ластик: распороть клетку."
 msgstr "The cross is the eraser: it unpicks a square."
 
 #: scripts/ui/atelier_editor.gd
+#: scripts/world/map_editor.gd
 msgid "Ластик"
 msgstr "Eraser"
 
@@ -10142,6 +10263,75 @@ msgstr "read a terminal; empty paw — take apart"
 #: scripts/ui/controls_help.gd
 msgid "что делает палец: копает или ставит"
 msgstr "what your finger does: digs or places"
+
+#: scripts/ui/editor_panel.gd
+msgid " — ещё раз: густота"
+msgstr " — again: density"
+
+#: scripts/ui/editor_panel.gd
+msgid "Вернуть мазок (Ctrl+Y)"
+msgstr "Redo stroke (Ctrl+Y)"
+
+#: scripts/ui/editor_panel.gd
+msgid "Время суток: день, ночь, идёт само (T)"
+msgstr "Time of day: day, night, runs by itself (T)"
+
+#: scripts/ui/editor_panel.gd
+msgctxt "кнопка редактора"
+msgid "Играть"
+msgstr "Play"
+
+#: scripts/ui/editor_panel.gd
+msgid "Играть: обычная игра на этой карте"
+msgstr "Play: a normal game on this map"
+
+#: scripts/ui/editor_panel.gd
+msgid "Кисть больше ( ] )"
+msgstr "Bigger brush ( ] )"
+
+#: scripts/ui/editor_panel.gd
+msgid "Кисть меньше ( [ )"
+msgstr "Smaller brush ( [ )"
+
+#: scripts/ui/editor_panel.gd
+msgid "Кисть: %s."
+msgstr "Brush: %s."
+
+#: scripts/ui/editor_panel.gd
+msgid "Меню: сохранить, выйти (Esc)"
+msgstr "Menu: save, exit (Esc)"
+
+#: scripts/ui/editor_panel.gd
+msgid "Отменить мазок (Ctrl+Z)"
+msgstr "Undo stroke (Ctrl+Z)"
+
+#: scripts/ui/editor_panel.gd
+msgid "Палитра: показать или свернуть"
+msgstr "Palette: show or hide"
+
+#: scripts/ui/editor_panel.gd
+msgid "Пройтись котиком: проверить лапками (C)"
+msgstr "Walk as the kitty: test it with your paws (C)"
+
+#: scripts/ui/editor_panel.gd
+msgid "Рюкзак и все вещи — наполнить сундук (Tab)"
+msgstr "Backpack and all items — fill a chest (Tab)"
+
+#: scripts/ui/editor_panel.gd
+msgid "Схема «%s»"
+msgstr "Blueprint “%s”"
+
+#: scripts/ui/editor_panel.gd
+msgid "Тетрадь схем: поставить чертёж (N)"
+msgstr "Blueprint notebook: place a blueprint (N)"
+
+#: scripts/ui/editor_panel.gd
+msgid "кисть пуста"
+msgstr "brush is empty"
+
+#: scripts/ui/editor_panel.gd
+msgid "клетка %d, %d%s"
+msgstr "square %d, %d%s"
 
 #: scripts/ui/end_screen.gd
 msgid "[C] — остаться на планете   [R] — новая попытка"
@@ -13151,6 +13341,7 @@ msgid "У этого мира автосохранений пока нет: пе
 msgstr "This world has no autosaves yet: the first one comes at dawn"
 
 #: scripts/ui/main_menu.gd
+#: scripts/ui/scheme_book.gd
 msgid "Удалить"
 msgstr "Delete"
 
@@ -13680,6 +13871,456 @@ msgstr[1] "dawns"
 msgid "хардкор — сохранений нет"
 msgstr "hardcore — no saves"
 
+#: scripts/ui/scheme_book.gd
+msgid "+ Вставить схему по коду"
+msgstr "+ Paste blueprint code"
+
+#: scripts/ui/scheme_book.gd
+msgid "+ Запомнить мою схему"
+msgstr "+ Save my blueprint"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "1 с"
+msgstr "1 s"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "2 с"
+msgstr "2 s"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "E по защёлке — переключить руками."
+msgstr "E on the latch switches it by paw."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "E по кнопке — луч бежит в дверь, и она открывается вся."
+msgstr "E on the button — the beam runs into the door, and all of it opens."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "E у нейрона — окно. Встань на плитку и жми, как надо: «НАДО: ГОРЕТЬ»."
+msgstr "E at the neuron opens its window. Stand on the plate and press the right answer: “SHOULD: BE ON”."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "E у нейрона: порог 2, каждому входу вес +1. Горит, только когда рассвет И будильник."
+msgstr "E at the neuron: threshold 2, each input weight +1. It lights only at dawn AND with the alarm on."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Автодверь"
+msgstr "Auto door"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Автомат с угощением"
+msgstr "Treat machine"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Будильник: на рассвете «мяу-мяу-мяу» — и дверь открыта."
+msgstr "An alarm clock: at dawn, “meow-meow-meow” — and the door opens."
+
+#: scripts/ui/scheme_book.gd
+msgid "Буфер обмена пуст. Скопируй код схемы — он начинается с «%s» — и нажми ещё раз."
+msgstr "The clipboard is empty. Copy a blueprint code — it starts with “%s” — and tap again."
+
+#: scripts/ui/scheme_book.gd
+msgid "В мир"
+msgstr "To world"
+
+#: scripts/ui/scheme_book.gd
+msgid "В тетради уже %d своих схем — удали лишнюю, и место найдётся."
+msgstr "The notebook already has %d of your blueprints — delete one to make room."
+
+#: scripts/ui/scheme_book.gd
+msgid "В этой схеме нет блоков — кода не получилось."
+msgstr "This blueprint has no blocks, so there's no code."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Включены оба рычага — луч проходит, дверь открыта. Один — закрыта."
+msgstr "Both levers on — the beam passes, the door opens. Just one — it stays shut."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Вместо лампы — салютница: салют каждую секунду!"
+msgstr "Swap the lamp for a firework launcher: fireworks every second!"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Враг подошёл — «мяу!» и салют в небо."
+msgstr "An enemy comes near — “meow!” and fireworks in the sky."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Встал на плитку перед дверью — дверь открыта."
+msgstr "Step on the plate by the door — it opens."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Встал на плитку — одна штука. С мигалкой — раздаёт сам."
+msgstr "Step on the plate — one item. With a blinker — it hands them out by itself."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Встал на плитку — получил яблоко."
+msgstr "Step on the plate — get an apple."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Встал — луч прошёл, дверь открыта. Ушёл — закрылась."
+msgstr "Step on — the beam goes through, the door opens. Step off — it shuts."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Второе нажатие выключает. Так же с плиткой: встал — свет насовсем."
+msgstr "A second press turns it off. Same with a plate: step on — the light stays."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Выключатель с памятью"
+msgstr "Switch with memory"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Главный огонёк светит в дверь через две заслонки. E по заслонке — режим «ДА»."
+msgstr "The main ember shines into the door through two shutters. E on a shutter — “YES” mode."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#. подпись клетки в тетради схем: режим заслонки «ДА»/«НЕ», режим датчика — заглавными, коротко
+#: scripts/ui/scheme_book.gd
+#: scripts/world/ghost_plan.gd
+msgid "ДА"
+msgstr "YES"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Дальше пианино и задержки — «мяу-мяу-мяу», и дверь открыта. В доме огонькам нужен уголь."
+msgstr "Then pianos and delays — “meow-meow-meow”, and the door opens. Indoors, embers need coal."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Датчик: E — режим «ВРАГ» (враг ближе 8 клеток)."
+msgstr "Sensor: E — “ENEMY” mode (an enemy within 8 squares)."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Две двери друг над другом — одна створка."
+msgstr "Two doors stacked up make one door."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Дверь открывается, только когда включены ОБА рычага."
+msgstr "The door opens only when BOTH levers are on."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Дверь сама учится пускать котиков и не пускать теней."
+msgstr "The door learns by itself to let kitties in and keep shadows out."
+
+#: scripts/ui/scheme_book.gd
+msgid "Для схемы не хватает: %s"
+msgstr "The blueprint still needs: %s"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Добавь датчик «ДЕНЬ» — ночью не откроется."
+msgstr "Add a “DAY” sensor — it won't open at night."
+
+#: scripts/ui/scheme_book.gd
+msgid "Запомнила «%s»: %s. «Код» на её странице — отправить другу, «В мир» — всем на сервере."
+msgstr "Saved “%s”: %s. “Code” on its page sends it to a friend, “To world” shares it with everyone on the server."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Звучит у всех по сети в один такт."
+msgstr "Online, everyone hears it on the same beat."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Импульс кнопки включает защёлку — она светит дальше сама."
+msgstr "The button's pulse turns the latch on — it keeps shining by itself."
+
+#: scripts/ui/scheme_book.gd
+msgctxt "кнопка схемы"
+msgid "Код"
+msgstr "Code"
+
+#: scripts/ui/scheme_book.gd
+msgid "Код схемы «%s» скопирован. Отправь его другу: у него «+ Вставить схему по коду»."
+msgstr "The code for “%s” is copied. Send it to a friend: they tap “+ Paste blueprint code”."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Кодовый замок"
+msgstr "Combination lock"
+
+#: scripts/ui/scheme_book.gd
+msgid "ЛКМ по схеме — открыть   ↑↓ — листать   N — закрыть   J — журнал"
+msgstr "Click a blueprint — open   ↑↓ — scroll   N — close   J — journal"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Лампа мигает сама: луч то есть, то нет."
+msgstr "The lamp blinks by itself: the beam is on, then off."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Луч идёт сквозь пианино дальше: пианино → задержка → пианино…"
+msgstr "The beam goes on through each piano: piano → delay → piano…"
+
+#: scripts/ui/scheme_book.gd
+msgid "МОИ СХЕМЫ"
+msgstr "MY BLUEPRINTS"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Между ними — кнопка."
+msgstr "A button goes between them."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Мелодия"
+msgstr "Melody"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Мигалка в начале — мелодия звучит сама. Вместо неё кнопка — по нажатию."
+msgstr "A blinker at the start — the tune plays by itself. A button instead — it plays when pressed."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Над каждой заслонкой — свой огонёк носиком вниз и рычаг."
+msgstr "Above each shutter: its own ember, nozzle down, and a lever."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Над нейроном — огонёк носиком вниз и датчик «ВРАГ»: второй вход, сверху."
+msgstr "Above the neuron: an ember, nozzle down, and an “ENEMY” sensor — the second input, from the top."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Над нейроном — огонёк носиком вниз и рычаг: это будильник."
+msgstr "Above the neuron: an ember, nozzle down, and a lever — that's the alarm clock."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Нажал кнопку — дверь открыта 2 секунды."
+msgstr "Press the button — the door opens for 2 seconds."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Нажал — дверь открыта насовсем, нажал ещё — закрыта."
+msgstr "Press — the door stays open; press again — it shuts."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Нажимная плитка лежит на полу перед дверью."
+msgstr "The pressure plate lies on the floor by the door."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Нейрон: умная дверь"
+msgstr "Neuron: smart door"
+
+#: scripts/ui/scheme_book.gd
+msgid "Нужно:"
+msgstr "Needs:"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Огонёк светит сквозь плитку в дверь."
+msgstr "The ember shines through the plate into the door."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Огонёк — носиком к двери (ПКМ поворачивает)."
+msgstr "Ember — nozzle toward the door (right click turns it)."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Огонёк → датчик «ДЕНЬ» → нейрон: глаза Стража ждут рассвета."
+msgstr "Ember → “DAY” sensor → neuron: the Guard's eyes wait for dawn."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Огонёк → кнопка → защёлка → дверь."
+msgstr "Ember → button → latch → door."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Огонёк → мигалка → цветная лампа."
+msgstr "Ember → blinker → colored lamp."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Огонёк → плитка → нейрон → дверь. Носик нейрона — к двери (ПКМ)."
+msgstr "Ember → plate → neuron → door. Neuron nozzle — to the door (right click)."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "ПКМ по мигалке — чаще или реже: 0,2 · 0,5 · 1 · 2 с."
+msgstr "Right-click the blinker — faster or slower: 0.2 · 0.5 · 1 · 2 s."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "ПКМ по пианино — нота, по задержке — пауза: 0,1 · 0,2 · 0,3 · 0,5 · 1 · 2 с."
+msgstr "Right-click the piano for a note, the delay for a pause: 0.1 · 0.2 · 0.3 · 0.5 · 1 · 2 s."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Пианино играют по очереди — сами, по кругу."
+msgstr "The pianos play in turn — by themselves, round and round."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Пианино мяукает и пропускает луч дальше — в салютницу."
+msgstr "The piano meows and passes the beam on — into the firework launcher."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Подошёл — открылось"
+msgstr "Walk up, it opens"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Положи в сундук яблоки, вишни или фонари."
+msgstr "Put apples, cherries or lamps in the chest."
+
+#: scripts/ui/scheme_book.gd
+msgid "Поставить схему"
+msgstr "Place blueprint"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Поставь у входа в базу — услышишь, что идут тени."
+msgstr "Put it by your base entrance — you'll hear the shadows coming."
+
+#: scripts/ui/scheme_book.gd
+msgid "Построить по схеме"
+msgstr "Build from blueprint"
+
+#: scripts/ui/scheme_book.gd
+msgid "Призрак схемы «%s» — рядом с тобой. Нажимай на призраки: нужный блок встанет и настроится сам!"
+msgstr "The ghost of “%s” is next to you. Tap the ghosts: the right block goes in and sets itself up!"
+
+#: scripts/ui/scheme_book.gd
+msgid "Призрак убран."
+msgstr "Ghost removed."
+
+#: scripts/ui/scheme_book.gd
+msgid "Призраку тесно: красные клетки заняты (%d). Освободи их или встань на свободное место"
+msgstr "The ghost doesn't fit: red squares are taken (%d). Clear them or stand in an open spot"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Раздатчик берёт предмет из сундука рядом и бросает вперёд (ПКМ — куда)."
+msgstr "The dispenser takes an item from the chest beside it and throws it forward (right click — direction)."
+
+#: scripts/ui/scheme_book.gd
+msgid "Рядом нет блоков логики. Построй схему и встань рядом с ней."
+msgstr "No logic blocks nearby. Build a circuit and stand next to it."
+
+#: scripts/ui/scheme_book.gd
+msgid "СХЕМЫ ЭТОГО МИРА"
+msgstr "THIS WORLD'S BLUEPRINTS"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Сигнализация"
+msgstr "Alarm"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Страж рассвета"
+msgstr "Dawn guard"
+
+#: scripts/ui/scheme_book.gd
+msgid "Схема «%s» в тетради: %s. «Поставить схему» — и она встанет рядом целиком."
+msgstr "“%s” is in the notebook: %s. “Place blueprint” puts it next to you, whole."
+
+#: scripts/ui/scheme_book.gd
+msgid "Схема «%s» в тетради: %s. «Построить по схеме» поставит призрак."
+msgstr "“%s” is in the notebook: %s. “Build from blueprint” places a ghost."
+
+#: scripts/ui/scheme_book.gd
+msgid "Схема «%s» поставлена целиком: блоки даром, огоньки с углём."
+msgstr "“%s” is placed whole: free blocks, embers with coal."
+
+#: scripts/ui/scheme_book.gd
+msgid "Схема «%s» уже есть в тетради — открыла её."
+msgstr "“%s” is already in the notebook — I opened it."
+
+#: scripts/ui/scheme_book.gd
+msgid "Схема «%s» — в тетради этого мира: её увидят все, кто здесь играет."
+msgstr "“%s” is in this world's notebook: everyone who plays here will see it."
+
+#: scripts/ui/scheme_book.gd
+msgid "Схема «%s» — у курсора: клик ставит её целиком."
+msgstr "“%s” is at the cursor: click to place it whole."
+
+#: scripts/ui/scheme_book.gd
+msgid "Схема «%s»: встало %s, ждёт %s. Освободи красные клетки и нажми на призрак — блок встанет сам."
+msgstr "“%s”: %s placed, %s waiting. Clear the red squares and tap the ghost — the block goes in by itself."
+
+#: scripts/ui/scheme_book.gd
+msgid "Схема котика %s — из тетради этого мира."
+msgstr "%s's blueprint — from this world's notebook."
+
+#: scripts/ui/scheme_book.gd
+msgid "Схема не вставилась: %s."
+msgstr "The blueprint didn't paste: %s."
+
+#: scripts/ui/scheme_book.gd
+msgid "Схема удалена."
+msgstr "Blueprint deleted."
+
+#: scripts/ui/scheme_book.gd
+msgid "ТЕТРАДЬ СХЕМ"
+msgstr "BLUEPRINT NOTEBOOK"
+
+#: scripts/ui/scheme_book.gd
+msgid "Тап по схеме — открыть   палец — листать   × — закрыть"
+msgstr "Tap a blueprint — open   finger — scroll   × — close"
+
+#: scripts/ui/scheme_book.gd
+msgid "У курсора нет блоков логики. Наведи на низ своей схемы и открой тетрадь."
+msgstr "No logic blocks at the cursor. Point at the bottom of your circuit and open the notebook."
+
+#: scripts/ui/scheme_book.gd
+msgid "Убрать"
+msgstr "Remove"
+
+#: scripts/ui/scheme_book.gd
+msgid "Убрать призрак"
+msgstr "Remove ghost"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Учи на примерах: котик, никого, тень рядом. Ошибок нет — нейрон выучил!"
+msgstr "Teach it with examples: a kitty, nobody, a shadow nearby. No mistakes — the neuron has learned!"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Хитрость: третья заслонка «НЕ» с рычагом-ловушкой запирает замок."
+msgstr "A trick: a third “NOT” shutter with a trap lever locks it."
+
+#: scripts/ui/scheme_book.gd
+msgid "логика на лучах: что куда поставить"
+msgstr "beam logic: what goes where"
+
+#: scripts/ui/scheme_book.gd
+msgid "‹ Журнал"
+msgstr "‹ Journal"
+
+#: scripts/ui/scheme_book.gd
+msgid "★ Задание Звездочёта: собери у обсерватории. "
+msgstr "★ The Stargazer's task: build it at the observatory. "
+
 #: scripts/ui/server_browser.gd
 msgid "%s — %s    игроков %d/%d    %d мс    %s"
 msgstr "%s — %s    players %d/%d    %d ms    %s"
@@ -14037,10 +14678,83 @@ msgid "рядом"
 msgstr "nearby"
 
 #: scripts/world/ghost_plan.gd
+msgid " · занято %d"
+msgstr " · taken %d"
+
+#: scripts/world/ghost_plan.gd
+msgid "%s · осталось %d"
+msgstr "%s · %d left"
+
+#: scripts/world/ghost_plan.gd
+msgid "Моя схема %d"
+msgstr "My blueprint %d"
+
+#. подпись клетки в тетради схем: режим заслонки «ДА»/«НЕ», режим датчика — заглавными, коротко
+#: scripts/world/ghost_plan.gd
+msgid "НЕ"
+msgstr "NOT"
+
+#: scripts/world/ghost_plan.gd
+msgid "Нажимай на призраки — нужный блок встанет и настроится сам."
+msgstr "Tap the ghosts — the right block goes in and sets itself up."
+
+#: scripts/world/ghost_plan.gd
+msgid "Нажми, включи, наступи — и смотри, что будет."
+msgstr "Press, switch, step on — and see what happens."
+
+#: scripts/world/ghost_plan.gd
+msgid "Огоньку нужен уголь или солнце."
+msgstr "The ember needs coal or sunlight."
+
+#: scripts/world/ghost_plan.gd
+msgid "Огонёк горит от солнца. На ночь и под крышей дай ему уголь: уголь в лапу и E"
+msgstr "The ember runs on sunlight. For the night or under a roof, give it coal: coal in paw and E"
+
+#: scripts/world/ghost_plan.gd
+msgid "Огонёк не горит — схема ждёт. Возьми уголь в лапу и нажми E у огонька"
+msgstr "The ember is out — the circuit is waiting. Hold coal in your paw and press E at the ember"
+
+#: scripts/world/ghost_plan.gd
+msgid "Схема"
+msgstr "Blueprint"
+
+#: scripts/world/ghost_plan.gd
+msgid "Схема «%s» собрана! Включай и пробуй."
+msgstr "“%s” is built! Switch it on and try it."
+
+#. название схемы, вставленной по коду друга; повтор получает номер: «Схема друга 2»
+#: scripts/world/ghost_plan.gd
+msgid "Схема друга"
+msgstr "Friend's blueprint"
+
+#. строка «что это» запомненной схемы: «Схема котика Мурзик: 7 блоков.»
+#: scripts/world/ghost_plan.gd
+msgid "Схема котика %s: %s."
+msgstr "%s's blueprint: %s."
+
+#. название схемы без своего названия; %s — «7 блоков»
+#: scripts/world/ghost_plan.gd
+msgid "Схема на %s"
+msgstr "Blueprint with %s"
+
+#: scripts/world/ghost_plan.gd
+msgid "Схема: %s."
+msgstr "Blueprint: %s."
+
+#: scripts/world/ghost_plan.gd
 msgid "блок"
 msgid_plural "блоков"
 msgstr[0] "block"
 msgstr[1] "blocks"
+
+#: scripts/world/ghost_plan.gd
+msgid "осн. %d"
+msgstr "base %d"
+
+#: scripts/world/ghost_plan.gd
+msgctxt "секунды"
+msgid "с"
+msgstr "s"
 
 #: scripts/world/graves.gd
 msgid "клетка"
@@ -14093,6 +14807,62 @@ msgid "мира «%s»"
 msgstr "the world “%s”"
 
 #: scripts/world/map_editor.gd
+msgid " Сейчас — %s; нажми «сеятель» ещё раз — следующая густота."
+msgstr " Now — %s; tap “seeder” again for the next density."
+
+#: scripts/world/map_editor.gd
+msgid "%s редактор не стирает."
+msgstr "The editor doesn't erase %s."
+
+#: scripts/world/map_editor.gd
+msgid "Играть не вышло: %s."
+msgstr "Couldn't start the game: %s."
+
+#: scripts/world/map_editor.gd
+msgid "Кисть"
+msgstr "Brush"
+
+#: scripts/world/map_editor.gd
+msgid "Кисть пуста: выбери блок в палитре."
+msgstr "The brush is empty: pick a block in the palette."
+
+#: scripts/world/map_editor.gd
+msgid "Кисть: веди пальцем — рисует. Тап по постройке — повернуть."
+msgstr "Brush: drag your finger to draw. Tap a building to turn it."
+
+#: scripts/world/map_editor.gd
+msgid "Кисть: левая кнопка рисует, правая стирает. Клик по постройке — повернуть."
+msgstr "Brush: left button draws, right erases. Click a building to turn it."
+
+#: scripts/world/map_editor.gd
+msgid "Котик на карте: проверь лапками. В редактор — %s."
+msgstr "Your kitty is on the map: test it with your paws. Back to the editor — %s."
+
+#: scripts/world/map_editor.gd
+msgid "Ластик: веди пальцем — стирает по слою за мазок."
+msgstr "Eraser: drag your finger — erases a layer per stroke."
+
+#: scripts/world/map_editor.gd
+msgid "Ластик: стирает постройку, блок, обшивку — по слою за мазок."
+msgstr "Eraser: erases buildings, blocks, walls — a layer a stroke."
+
+#: scripts/world/map_editor.gd
+msgid "Область"
+msgstr "Area"
+
+#: scripts/world/map_editor.gd
+msgid "Область заливают блоком или обшивкой: постройки ставит кисть."
+msgstr "Areas are filled with a block or back wall: buildings go in with the brush."
+
+#: scripts/world/map_editor.gd
+msgid "Область: протяни рамку и убери палец — зальётся выбранным блоком."
+msgstr "Area: drag a frame, lift your finger — it fills with the block."
+
+#: scripts/world/map_editor.gd
+msgid "Область: протяни рамку — зальётся блоком. Правой кнопкой — очистится."
+msgstr "Area: drag a frame to fill it with a block. Right button clears."
+
+#: scripts/world/map_editor.gd
 msgid "Отменять нечего."
 msgstr "Nothing to undo."
 
@@ -14101,8 +14871,44 @@ msgid "Повторять нечего."
 msgstr "Nothing to redo."
 
 #: scripts/world/map_editor.gd
+msgid "Решётку ставят на вентиляцию."
+msgstr "A grate goes on a vent."
+
+#: scripts/world/map_editor.gd
+msgid "Рука: клик по постройке — настроить, правая кнопка — повернуть. Тяни — двигать карту."
+msgstr "Hand: click a building to set it up, right button to turn it. Drag to move the map."
+
+#: scripts/world/map_editor.gd
+msgid "Рука: тап по постройке — настроить. Веди пальцем — двигать карту."
+msgstr "Hand: tap a building to set it up. Drag to move the map."
+
+#: scripts/world/map_editor.gd
 msgid "СТАРТ"
 msgstr "START"
+
+#: scripts/world/map_editor.gd
+msgid "Сеют твёрдые блоки и семечки: постройки, воду и лаву кладёт кисть."
+msgstr "You sow solid blocks and seeds: buildings, water and lava go in with the brush."
+
+#: scripts/world/map_editor.gd
+msgid "Сеятель"
+msgstr "Seeder"
+
+#: scripts/world/map_editor.gd
+msgid "Сеятель пуст: выбери в палитре руду или другой блок."
+msgstr "The seeder is empty: pick an ore or another block in the palette."
+
+#: scripts/world/map_editor.gd
+msgid "Сеятель сеет %s."
+msgstr "The seeder sows %s."
+
+#: scripts/world/map_editor.gd
+msgid "Сеятель: веди пальцем — сеет выбранный блок в породу."
+msgstr "Seeder: drag your finger to sow the block into rock."
+
+#: scripts/world/map_editor.gd
+msgid "Сеятель: сеет выбранный блок в породу. Правая кнопка убирает его."
+msgstr "Seeder: sows the chosen block into rock. Right button removes it."
 
 #: scripts/world/map_editor.gd
 msgid "Старт здесь: на этой карте котик начнёт игру отсюда."
@@ -14117,8 +14923,52 @@ msgid "Старт убран: котик начнёт игру у лагеря."
 msgstr "Start removed: the kitty will begin the game at the camp."
 
 #: scripts/world/map_editor.gd
+msgid "Схема «%s» — у курсора: клик — поставить, Esc — убрать."
+msgstr "“%s” is at the cursor: click to place, Esc to remove."
+
+#: scripts/world/map_editor.gd
+msgid "Схема «%s»: веди пальцем по карте, отпусти — встанет. Убрать — кнопка «кисть»."
+msgstr "“%s”: drag your finger across the map, let go to place it. To remove — the “brush” button."
+
+#: scripts/world/map_editor.gd
+msgid "Схема «%s»: встало %s, не встало %s — там занято. Сотри лишнее и поставь ещё раз."
+msgstr "“%s”: %s placed, %s didn't fit — those spots are taken. Erase what's in the way and place it again."
+
+#: scripts/world/map_editor.gd
+msgid "Такую постройку ставит только мир — в палитре её нет."
+msgstr "Only the world places this building — it isn't in the palette."
+
+#: scripts/world/map_editor.gd
+msgid "У этой постройки настроек нет. Повернуть — %s."
+msgstr "This building has no settings. To turn it — %s."
+
+#: scripts/world/map_editor.gd
 msgid "Эту постройку редактор не стирает: тайник или пост — часть мира."
 msgstr "The editor does not erase this: a cache or a post is part of the world."
+
+#: scripts/world/map_editor.gd
+msgid "густо"
+msgstr "thick"
+
+#: scripts/world/map_editor.gd
+msgid "клавиша C"
+msgstr "the C key"
+
+#: scripts/world/map_editor.gd
+msgid "кнопка «редактор»"
+msgstr "the “editor” button"
+
+#: scripts/world/map_editor.gd
+msgid "правая кнопка или R"
+msgstr "right button or R"
+
+#: scripts/world/map_editor.gd
+msgid "редко"
+msgstr "sparse"
+
+#: scripts/world/map_editor.gd
+msgid "тап кистью"
+msgstr "tap with the brush"
 
 #: scripts/world/village.gd
 msgid "Бабушка Мурлыка"

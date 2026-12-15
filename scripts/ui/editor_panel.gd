@@ -44,6 +44,7 @@ const C_SKY: Color = Color("#6E78A8")
 const C_CAVE: Color = Color("#17131B")
 
 ## Кнопки ряда: id → что написано в подсказке (клавиша — в скобках, только для мыши).
+# i18n: таблица
 const TIPS: Dictionary = {
 	"palette": "Палитра: показать или свернуть",
 	"size-": "Кисть меньше ( [ )",
@@ -365,7 +366,7 @@ func open_tab(id: String) -> void:
 ## Взять кисть из палитры.
 func pick(b: Dictionary) -> void:
 	editor.pick(b)
-	Game.notify("Кисть: %s." % EditorPalette.name_of(b), MapEditor.C_NOTE)
+	Game.notify(tr("Кисть: %s.") % EditorPalette.name_of(b), MapEditor.C_NOTE)
 	if UI.touch_on:
 		collapsed = true   # палец выбрал — палитра не закрывает карту
 
@@ -611,7 +612,7 @@ func _draw_button(id: String, r: Rect2, font: Font, fs: int) -> void:
 			var t: float = 7.0 * k
 			var px: float = r.position.x + 14.0
 			draw_colored_polygon(PackedVector2Array([Vector2(px, c.y - t), Vector2(px + t * 1.5, c.y), Vector2(px, c.y + t)]), C_LINE)
-			draw_string(font, Vector2(px + t * 1.5 + 8.0, c.y + 6.0), "Играть", HORIZONTAL_ALIGNMENT_LEFT,
+			draw_string(font, Vector2(px + t * 1.5 + 8.0, c.y + 6.0), tr("Играть", "кнопка редактора"), HORIZONTAL_ALIGNMENT_LEFT,
 					r.end.x - px - t * 1.5 - 10.0, UI.FONT["body"], C_LINE)
 		"menu":
 			for x in [-6.0, 2.0]:
@@ -719,28 +720,28 @@ func status_line() -> String:
 		return ""
 	var parts: PackedStringArray = PackedStringArray()
 	if not editor.stamp.is_empty():
-		parts.append("Схема «%s»" % String(editor.stamp.get("title", "Схема")))
+		parts.append(tr("Схема «%s»") % GhostPlan.title_shown(String(editor.stamp.get("title", GhostPlan.UNTITLED))))
 	else:
 		var t: int = int(editor.tool)
-		var head: String = MapEditor.TOOL_NAMES[t]
+		var head: String = tr(MapEditor.TOOL_NAMES[t])
 		if t != MapEditor.Tool.HAND and t != MapEditor.Tool.AREA:
 			head += " %d×%d" % [int(editor.size()), int(editor.size())]
 		if t == MapEditor.Tool.SEED:
-			head += ", %s" % MapEditor.DENSITY_NAMES[int(editor.density)]
+			head += ", %s" % tr(MapEditor.DENSITY_NAMES[int(editor.density)])
 		parts.append(head)
 		var b: Dictionary = editor.brush()
 		if t != MapEditor.Tool.ERASER and t != MapEditor.Tool.HAND:
-			parts.append(EditorPalette.name_of(b) if not b.is_empty() else "кисть пуста")
+			parts.append(EditorPalette.name_of(b) if not b.is_empty() else tr("кисть пуста"))
 	var c: Vector2i = editor.hover
 	if c != MapEditor.NO_CELL and World.in_bounds(c.x, c.y):
 		var what: String = ""
 		var m = World.machines.get(c)
 		if m != null and is_instance_valid(m):
 			var item: int = MachineBase.machine_item_id(String(m.kind))
-			what = DB.item_name(item) if item != IDs.I.NONE else String(m.kind)
+			what = tr(DB.item_name(item)) if item != IDs.I.NONE else String(m.kind)
 		elif World.get_tile_v(c) != IDs.T.AIR:
-			what = DB.tile_name(World.get_tile_v(c))
-		parts.append("клетка %d, %d%s" % [c.x, c.y, (": " + what) if what != "" else ""])
+			what = tr(DB.tile_name(World.get_tile_v(c)))
+		parts.append(tr("клетка %d, %d%s") % [c.x, c.y, (": " + what) if what != "" else ""])
 	return " · ".join(parts)
 
 
@@ -791,16 +792,22 @@ func _draw_notes(font: Font) -> void:
 		shown += 1
 
 
+## Подсказка кнопки id на языке игрока ("" — подсказки нет).
+func tip_text(id: String) -> String:
+	if id.begins_with("tool"):
+		var t: int = int(id.substr(4))
+		var text: String = "%s (%s)" % [tr(MapEditor.TOOL_NAMES[t]), MapEditor.TOOL_KEY_NAMES[t]]
+		if t == MapEditor.Tool.SEED:
+			text += tr(" — ещё раз: густота")
+		return text
+	return tr(String(TIPS.get(id, ""))) if TIPS.has(id) else ""
+
+
 ## Подсказка кнопки под курсором (только мышь): что делает и какой клавишей.
 func _draw_tip(font: Font, fs: int) -> void:
 	if hot == "" or hot == "size":
 		return
-	var text: String = String(TIPS.get(hot, ""))
-	if hot.begins_with("tool"):
-		var t: int = int(hot.substr(4))
-		text = "%s (%s)" % [MapEditor.TOOL_NAMES[t], MapEditor.TOOL_KEY_NAMES[t]]
-		if t == MapEditor.Tool.SEED:
-			text += " — ещё раз: густота"
+	var text: String = tip_text(hot)
 	if text == "":
 		return
 	for e in _btns:

@@ -150,6 +150,12 @@ static func f(template: String, args: Dictionary, context: String = "") -> Strin
 static func n(count: int, forms) -> String:
 	if _language != SOURCE:
 		return String(TranslationServer.translate_plural(String(forms[0]), String(forms[2]), count))
+	return n_source(count, forms)
+
+
+## Слово по числу по правилам исходного языка на любом языке игрока — для ключей, которые
+## пишутся в файлы и уходят по сети («Схема на 7 блоков» в тетради схем). Показ — Tr.n.
+static func n_source(count: int, forms) -> String:
 	var m100: int = absi(count) % 100
 	var m10: int = absi(count) % 10
 	if m10 == 1 and m100 != 11:
