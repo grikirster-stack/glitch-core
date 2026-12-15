@@ -144,6 +144,53 @@ class ChannelTests(unittest.TestCase):
         self.assertFalse(went_on)
 
 
+class OfflineTests(unittest.TestCase):
+    """Нет связи с GitHub при проверке релиза (#960): одна строка в журнал, миры не тронуты."""
+
+    def check(self, error):
+        """Одна проверка, где вопрос о релизе кончился ошибкой error: что напечатано и тронуты ли миры."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            build = root / "releases" / "v0.70.0"
+            build.mkdir(parents=True)
+            (build / updater.BINARY).write_text("")
+            (root / "current").mkdir()
+            with patch.object(updater, "recover"), patch.object(updater, "channel_release", side_effect=error), \
+                 patch.object(updater.Path, "resolve", lambda self, strict=False: build if self.name == "current" else self), \
+                 patch.object(updater, "running_world", return_value=None) as went_on, patch("builtins.print") as said:
+                updater.update(root, [updater.World("world.service", Path("data"), "slot")], "latest")
+            return [call[0][0] for call in said.call_args_list], went_on.called
+
+    def test_dns_failure_is_one_line(self):
+        said, went_on = self.check(updater.urllib.error.URLError(OSError(-3, "Temporary failure in name resolution")))
+        self.assertEqual(len(said), 1)
+        self.assertIn("Нет связи с GitHub", said[0])
+        self.assertIn("Temporary failure in name resolution", said[0])
+        self.assertFalse(went_on)
+
+    def test_rate_limit_is_one_line(self):
+        error = updater.urllib.error.HTTPError("https://api.github.com/", 403, "rate limit exceeded", {}, None)
+        said, went_on = self.check(error)
+        self.assertEqual(said, ["Нет связи с GitHub: GitHub ответил 403 (rate limit exceeded). "
+                                "Миры не тронуты — проверю снова через пять минут"])
+        self.assertFalse(went_on)
+
+    def test_timeout_is_one_line(self):
+        said, went_on = self.check(TimeoutError("timed out"))
+        self.assertEqual(len(said), 1)
+        self.assertIn("timed out", said[0])
+        self.assertFalse(went_on)
+
+    def test_missing_channel_file_still_fails_loudly(self):
+        error = updater.urllib.error.HTTPError("https://raw.githubusercontent.com/", 404, "Not Found", {}, None)
+        with self.assertRaises(updater.urllib.error.HTTPError):
+            self.check(error)
+
+    def test_broken_release_still_fails_loudly(self):
+        with self.assertRaises(RuntimeError):
+            self.check(RuntimeError("У v0.70.1 нет Linux-сборки с опубликованным SHA-256"))
+
+
 class WorldTests(unittest.TestCase):
     def test_only_server_events_establish_occupancy(self):
         self.assertEqual(updater.player_count("СЕРВЕР: «Мир» ждёт игроков на порту 24642 (мест 8)"), 0)

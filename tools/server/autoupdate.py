@@ -22,6 +22,7 @@ import subprocess
 import tempfile
 import time
 import tomllib
+import urllib.error
 import urllib.request
 import zipfile
 from dataclasses import dataclass
@@ -47,6 +48,9 @@ PLAYERS = r"^СЕРВЕР: (вошёл|вышел) .* \(пир [0-9]+\), игр�
 PREVIEW_WAIT = 60   # копия мира на временном порту
 READY_WAIT = 120    # рабочая служба после переключения: все миры стартуют разом
 PROBE_WAIT = 60     # контрольный клиент: поднять игру, войти и получить мир
+# Ответы GitHub, после которых стоит просто спросить позже: лимит запросов и сбои его серверов.
+# Остальные (404 — нет файла канала или тега) — настоящая ошибка настроек: пусть падает.
+OFFLINE_HTTP = (403, 429, 500, 502, 503, 504)
 
 
 @dataclass(frozen=True)
@@ -117,6 +121,22 @@ def release_of(release):
         if asset["name"] == f"glitch-core-{tag}-linux-x86_64.zip" and re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
             return Release(tag, digest.removeprefix("sha256:"))
     raise RuntimeError(f"У {tag} нет Linux-сборки с опубликованным SHA-256")
+
+
+def offline_reason(error):
+    """Почему не узнать релиз, если это временный сбой сети; "" — сбой не сетевой.
+
+    DNS не ответил, соединение оборвалось или истекло, GitHub упёрся в лимит — через пять минут
+    таймер спросит снова, а до проверки релиза ничего не тронуто. Журналу хватит одной строки:
+    трассировка на тридцать строк пусть остаётся настоящим сбоям (#960).
+    """
+    if isinstance(error, urllib.error.HTTPError):
+        return f"GitHub ответил {error.code} ({error.reason})" if error.code in OFFLINE_HTTP else ""
+    if isinstance(error, urllib.error.URLError):
+        return str(error.reason)
+    if isinstance(error, (TimeoutError, ConnectionError)):
+        return str(error) or type(error).__name__
+    return ""
 
 
 def latest_release():
@@ -449,7 +469,14 @@ def update(root, worlds, channel="latest"):
     current = (root / "current").resolve(strict=True)
     if current.parent != root / "releases" or not (current / BINARY).is_file():
         raise RuntimeError("current должен указывать на установленную сборку в releases")
-    release = channel_release(channel)
+    try:
+        release = channel_release(channel)
+    except OSError as error:   # URLError, HTTPError, тайм-ауты и обрывы — всё это OSError
+        reason = offline_reason(error)
+        if reason == "":
+            raise
+        print(f"Нет связи с GitHub: {reason}. Миры не тронуты — проверю снова через пять минут")
+        return
     if version(release.tag) <= version(current.name):
         if channel == "latest":
             print(f"Установлена {current.name}, свежий релиз {release.tag}. Обновление не нужно")
