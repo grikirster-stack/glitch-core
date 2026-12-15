@@ -2733,8 +2733,25 @@ msgid "чаща"
 msgstr "Thicket"
 
 #: scripts/autoload/net.gd
+msgid "Друзья из интернета: «По IP» → %s"
+msgstr "Friends from the internet: “By IP” → %s"
+
+#: scripts/autoload/net.gd
+#: scripts/net/net_players.gd
 msgid "Игрок"
 msgstr "Player"
+
+#: scripts/autoload/net.gd
+msgid "Открываем порт %d на роутере…"
+msgstr "Opening port %d on the router…"
+
+#: scripts/autoload/net.gd
+msgid "Через интернет: "
+msgstr "Over the internet: "
+
+#: scripts/autoload/net.gd
+msgid "Через интернет: внешний адрес не узнали — см. docs/server.md"
+msgstr "Over the internet: couldn't find the external address — see docs/server.md"
 
 #: scripts/autoload/net.gd
 msgid "вход в этот мир для тебя пока закрыт — так решили взрослые, которые его держат"
@@ -2765,12 +2782,20 @@ msgid "начинаться и кончаться должен буквой ил
 msgstr "must start and end with a letter or a digit"
 
 #: scripts/autoload/net.gd
+msgid "не удалось подключиться к %s:%d (%s)"
+msgstr "couldn't connect to %s:%d (%s)"
+
+#: scripts/autoload/net.gd
 msgid "неверное рукопожатие"
 msgstr "bad handshake"
 
 #: scripts/autoload/net.gd
 msgid "недопустимый символ «%s»"
 msgstr "the character “%s” is not allowed"
+
+#: scripts/autoload/net.gd
+msgid "порт %d занят или недоступен (%s)"
+msgstr "port %d is busy or unavailable (%s)"
 
 #: scripts/autoload/net.gd
 msgid "такое имя не подойдёт — придумай другое"
@@ -8363,8 +8388,48 @@ msgid "срезать колоски"
 msgstr "cut the wheat"
 
 #: scripts/entities/player.gd
+msgid "Ай! Котика разбудили"
+msgstr "Ouch! Someone woke the kitty up"
+
+#: scripts/entities/player.gd
+msgid "В гондоле кто-то едет"
+msgstr "Someone is riding in the gondola"
+
+#: scripts/entities/player.gd
+msgid "Ведро полное! Вылей воду в яму: шесть клеток воды — уже пруд, в нём можно разводить рыбу."
+msgstr "The bucket is full! Pour the water into a pit: six squares of water make a pond where you can raise fish."
+
+#: scripts/entities/player.gd
+msgid "Ведром черпают воду: наведи на воду."
+msgstr "A bucket scoops water: point at the water."
+
+#: scripts/entities/player.gd
+msgid "Воды тут на донышке — ведро не набрать."
+msgstr "There's barely any water here — you can't fill the bucket."
+
+#: scripts/entities/player.gd
 msgid "Воротам нужно место: клетка и ещё две над ней — пустые"
 msgstr "The goal needs room: its cell and two empty cells above"
+
+#: scripts/entities/player.gd
+msgid "Высоко — построй ступеньки и заберись к призраку"
+msgstr "Too high — build steps and climb up to the ghost"
+
+#: scripts/entities/player.gd
+msgid "Гондола едет — выйти можно на опоре. Пробел — выпрыгнуть"
+msgstr "The gondola is moving — you can get off at a pylon. Space — jump out"
+
+#: scripts/entities/player.gd
+msgid "Гондола едет — подожди её у опоры"
+msgstr "The gondola is moving — wait for it at the pylon"
+
+#: scripts/entities/player.gd
+msgid "Гондола на канате! E у кабинки — сесть и поехать"
+msgstr "The gondola is on the cable! E at the cabin — get in and ride"
+
+#: scripts/entities/player.gd
+msgid "Гондолу вешают у опоры с канатом: наведи на опору"
+msgstr "Hang the gondola at a pylon with a cable: point at the pylon"
 
 #: scripts/entities/player.gd
 msgid "Горячо! Выпрыгивай из лавы!"
@@ -8379,6 +8444,14 @@ msgid "Дюжина перьев! Из них можно сшить элитры
 msgstr "A dozen feathers! You can sew them into elytra — open your backpack, the recipe is already there."
 
 #: scripts/entities/player.gd
+msgid "Забрано: гондола"
+msgstr "Taken: gondola"
+
+#: scripts/entities/player.gd
+msgid "Запуск считает хост"
+msgstr "The host counts the launch"
+
+#: scripts/entities/player.gd
 msgid "Зелье кончилось — ты снова котик."
 msgstr "The potion wore off — you are a kitty again."
 
@@ -8391,12 +8464,56 @@ msgid "Книга рецептов собрана: ты сварил зелье 
 msgstr "Recipe book complete: you brewed the potion in every land of Murra! Fireworks!"
 
 #: scripts/entities/player.gd
+msgid "Котик выспался — бодрый и весёлый!"
+msgstr "The kitty slept well — lively and cheerful!"
+
+#: scripts/entities/player.gd
+msgid "Котик ещё бодрый — спать не хочется. Приходи, когда устанет!"
+msgstr "The kitty is still lively — not sleepy. Come back when it's tired!"
+
+#: scripts/entities/player.gd
+msgid "Котик засыпает на ходу! Ещё чуть-чуть — и уснёт прямо тут"
+msgstr "The kitty is falling asleep on its feet! A little more and it'll sleep right here"
+
+#: scripts/entities/player.gd
+msgid "Котик крепко спит… Zzz. Проснётся, когда чуть отдохнёт"
+msgstr "The kitty is sound asleep… Zzz. It'll wake up after a little rest"
+
+#: scripts/entities/player.gd
 msgid "Котик на уступе! Выше — держи W. Ниже — S."
 msgstr "Your kitty is on a ledge! Up — hold W. Down — S."
 
 #: scripts/entities/player.gd
 msgid "Котик на уступе! Выше — джойстик вверх. Ниже — джойстик вниз."
 msgstr "Your kitty is on a ledge! Up — joystick up. Down — joystick down."
+
+#: scripts/entities/player.gd
+msgid "Котик проснулся раньше времени"
+msgstr "The kitty woke up too early"
+
+#: scripts/entities/player.gd
+msgid "Котик проснулся, но не выспался. На лежанке сон быстрее"
+msgstr "The kitty woke up but didn't get enough sleep. Sleep is faster on a cat bed"
+
+#: scripts/entities/player.gd
+msgid "Котик свалился с ног и уснул… Zzz. На лежанке выспаться быстрее и безопаснее"
+msgstr "The kitty dropped and fell asleep… Zzz. Sleeping on a cat bed is faster and safer"
+
+#: scripts/entities/player.gd
+msgid "Котик сунул лапку в воду — брызги! Брр, мокро. Попить снова можно завтра"
+msgstr "The kitty dipped a paw in the water — splash! Brr, wet. You can drink again tomorrow"
+
+#: scripts/entities/player.gd
+msgid "Котик сыт — здоровье полное"
+msgstr "The kitty is full — health is full"
+
+#: scripts/entities/player.gd
+msgid "Котик устал и зевает. Пора спать: лежанка (E) или домик в Мурграде. Вишня чуть-чуть бодрит"
+msgstr "The kitty is tired and yawning. Time to sleep: a cat bed (E) or a house in Murgrad. A cherry perks it up a little"
+
+#: scripts/entities/player.gd
+msgid "Котику нужен воздух — всплывай!"
+msgstr "The kitty needs air — swim up!"
 
 #: scripts/entities/player.gd
 msgid "Куплено: {what} за {price}"
@@ -8415,6 +8532,15 @@ msgid "Лаву ведром не зачерпнуть: горячо! Её ос�
 msgstr "You can't scoop lava with a bucket: too hot! Water cools it — pour a full bucket on the lava."
 
 #: scripts/entities/player.gd
+#: scripts/net/inv_ops.gd
+msgid "Метка базы перенесена на этот сундук."
+msgstr "The base marker is now on this chest."
+
+#: scripts/entities/player.gd
+msgid "Мох Мурграда мягкий — упал и не ушибся!"
+msgstr "Murgrad moss is soft — you fell and didn't get hurt!"
+
+#: scripts/entities/player.gd
 msgid "Мягкие подушечки: упал с %d клеток и не ушибся!"
 msgstr "Soft paw pads: fell %d blocks and did not get hurt!"
 
@@ -8423,8 +8549,24 @@ msgid "Не хватает рыбок: нужно {need}, а у тебя {have}.
 msgstr "Not enough fish: you need {need}, you have {have}. Fish come from kitty tasks, fishing and sunrises"
 
 #: scripts/entities/player.gd
+msgid "Новый рецепт: фейерверк (уголь + цветок) — поднимет тебя в небо"
+msgstr "New recipe: firework (coal + flower) — it lifts you into the sky"
+
+#: scripts/entities/player.gd
 msgid "Огнеупорные усы: лава жжёт вдвое слабее. Но всё равно выпрыгивай!"
 msgstr "Fireproof whiskers: lava burns half as much. Jump out anyway!"
+
+#: scripts/entities/player.gd
+msgid "Опора рядом есть! Нужен трос (медный и железный слитки) — с ним E по опоре натянет канат"
+msgstr "There's a pylon nearby! You need a cable (copper and iron ingots) — with it, E on the pylon stretches the cable"
+
+#: scripts/entities/player.gd
+msgid "Опоре нужно место: клетка и ещё две над ней — пустые"
+msgstr "A pylon needs room: a square and two more above it — empty"
+
+#: scripts/entities/player.gd
+msgid "Отсчёт уже идёт"
+msgstr "The countdown is already on"
 
 #: scripts/entities/player.gd
 msgid "Перо погасло — ты снова котик."
@@ -8459,6 +8601,14 @@ msgid "Подарок рассвета: «{name}» — {line}."
 msgstr "Dawn gift: “{name}” — {line}."
 
 #: scripts/entities/player.gd
+msgid "Полёт! Вверх и вниз — W и S. Прыжок дважды — на землю."
+msgstr "Flying! Up and down — W and S. Jump twice — back to the ground."
+
+#: scripts/entities/player.gd
+msgid "Полёт! Вверх и вниз — джойстиком. «Полёт» ещё раз — на землю."
+msgstr "Flying! Up and down — with the joystick. “Fly” again — back to the ground."
+
+#: scripts/entities/player.gd
 msgid "Посажено! Вышей нашивку в ателье (главное меню) — деревья будут расти по твоей ДНК."
 msgstr "Planted! Stitch a patch in the Sewing Room (main menu) — trees will grow by your DNA."
 
@@ -8483,6 +8633,23 @@ msgid "Пш-ш! Вода остужает лаву в камень и уходи
 msgstr "Hiss! Water cools lava into stone and goes up as steam: one bucket is enough for {n} {cells}."
 
 #: scripts/entities/player.gd
+msgid "Резина — батут! Держи прыжок — выше, S — сесть"
+msgstr "Rubber is a trampoline! Hold jump — higher, S — sit"
+
+#: scripts/entities/player.gd
+msgid "Резина — батут! Держи прыжок, вниз — сесть"
+msgstr "Rubber is a trampoline! Hold jump; down — sit"
+
+#: scripts/entities/player.gd
+#: scripts/world/map_editor.gd
+msgid "Решётку ставят на вентиляцию."
+msgstr "A grate goes on a vent."
+
+#: scripts/entities/player.gd
+msgid "Рыбок нет. Их дают котики за задания, рыбалка, рассветы и расколдованные ниндзя"
+msgstr "No fish. You get them from kitties for tasks, from fishing, dawns and freed ninjas"
+
+#: scripts/entities/player.gd
 msgid "Санки едут и по снежной крыше! S — тормоз, а со свеса — полёт."
 msgstr "Sleds ride on snowy roofs too! S — brake, and off the eave — you fly."
 
@@ -8491,12 +8658,32 @@ msgid "Санки едут и по снежной крыше! Джойстик �
 msgstr "Sleds ride on snowy roofs too! Joystick down — brake, and off the eave — you fly."
 
 #: scripts/entities/player.gd
+msgid "Сегодня ты уже загадал желание. Крылатая кошка ждёт тебя завтра!"
+msgstr "You already made a wish today. The Winged Cat is waiting for you tomorrow!"
+
+#: scripts/entities/player.gd
 msgid "Секретик! На башне ратуши спрятаны рыбки: +2"
 msgstr "A secret! Fish are hidden on the town hall tower: +2"
 
 #: scripts/entities/player.gd
+msgid "Сюда воду не вылить: клетка занята."
+msgstr "You can't pour water here: the square is taken."
+
+#: scripts/entities/player.gd
+msgid "Сюда нельзя поставить."
+msgstr "You can't place it here."
+
+#: scripts/entities/player.gd
 msgid "Такой карточки в этом подарке нет."
 msgstr "That card is not in this gift."
+
+#: scripts/entities/player.gd
+msgid "Тут тесно: нужна клетка и пустое место над ней"
+msgstr "Too cramped: you need a square and empty space above it"
+
+#: scripts/entities/player.gd
+msgid "Ты в гондоле! Едет до конца каната и стоит у площадок по пути. E — выйти на остановке, пробел — выпрыгнуть"
+msgstr "You're in the gondola! It rides to the end of the cable and stops at platforms on the way. E — get off at a stop, Space — jump out"
 
 #: scripts/entities/player.gd
 msgid "Ты мышка! Беги: тени тебя не замечают. Лапки малы — ни копать, ни строить."
@@ -8509,6 +8696,47 @@ msgstr "You are a bird! Fly with the joystick while the feather glows."
 #: scripts/entities/player.gd
 msgid "Ты птичка! Лети, пока перо светится: W, A, S, D."
 msgstr "You are a bird! Fly while the feather glows: W, A, S, D."
+
+#: scripts/entities/player.gd
+msgid "Фейерверков нет. Уголь + цветок — два фейерверка"
+msgstr "No fireworks. Coal + flower — two fireworks"
+
+#: scripts/entities/player.gd
+#: scripts/net/inv_ops.gd
+msgid "Чужой сундук. Метку базы ставит только хозяин."
+msgstr "Not your chest. Only its owner sets the base marker."
+
+#: scripts/entities/player.gd
+msgid "Шейпер лепит только снег: снежный блок, горку, полублок (снег копают в снежном мире)"
+msgstr "The shaper only shapes snow: a snow block, a ramp, a half block (snow is dug in the snow world)"
+
+#: scripts/entities/player.gd
+msgid "Шляпка гриба мягкая — упал и не ушибся!"
+msgstr "The mushroom cap is soft — you fell and didn't get hurt!"
+
+#: scripts/entities/player.gd
+msgid "Элитры! В прыжке нажми пробел ещё раз — полетишь. W — вверх, S — пике"
+msgstr "Elytra! Press Space again mid-jump to fly. W — up, S — dive"
+
+#: scripts/entities/player.gd
+msgid "Элитры! В прыжке нажми прыжок ещё раз — полетишь"
+msgstr "Elytra! Press jump again mid-jump to fly"
+
+#: scripts/entities/player.gd
+msgid "Это фундамент Мурграда — копать нельзя, а то домики и котики повиснут!"
+msgstr "This is Murgrad's foundation — no digging, or the houses and kitties will be left hanging!"
+
+#: scripts/entities/player.gd
+msgid "Это часть базы — её не поворачивают."
+msgstr "This is part of the base — it doesn't turn."
+
+#: scripts/entities/player.gd
+msgid "Этот свечник держит лиану к островку звездочёта — его не рубят!"
+msgstr "This candleshroom holds the vine to the stargazer's little island — don't chop it!"
+
+#: scripts/entities/player.gd
+msgid "Ядро не стоит"
+msgstr "The core isn't placed"
 
 #: scripts/entities/player.gd
 msgid "клетку"
@@ -11304,10 +11532,6 @@ msgid "Места нет."
 msgstr "No room."
 
 #: scripts/net/inv_ops.gd
-msgid "Метка базы перенесена на этот сундук."
-msgstr "The base marker is now on this chest."
-
-#: scripts/net/inv_ops.gd
 msgid "Не переложить: ячейка занята."
 msgstr "Can't move: the slot is taken."
 
@@ -11392,10 +11616,6 @@ msgid "Сундук пуст."
 msgstr "The chest is empty."
 
 #: scripts/net/inv_ops.gd
-msgid "Чужой сундук. Метку базы ставит только хозяин."
-msgstr "Not your chest. Only its owner sets the base marker."
-
-#: scripts/net/inv_ops.gd
 msgid "Этот сундук меткой базы не становится."
 msgstr "This chest can't be the base marker."
 
@@ -11414,6 +11634,18 @@ msgstr "to chest"
 #: scripts/net/inv_ops.gd
 msgid "в хотбар"
 msgstr "to hotbar"
+
+#: scripts/net/lan_discovery.gd
+msgid "другая версия: у хоста %s, у вас %s"
+msgstr "different version: the host has %s, you have %s"
+
+#: scripts/net/lan_discovery.gd
+msgid "другой протокол: у хоста %d, у вас %d"
+msgstr "different protocol: the host has %d, you have %d"
+
+#: scripts/net/lan_discovery.gd
+msgid "игра с паролем — нужна новая версия"
+msgstr "the game has a password — a newer version is needed"
 
 #: scripts/net/net_away.gd
 msgid "%d дн"
@@ -11489,8 +11721,24 @@ msgid "Чат с друзьями: кнопка «чат»"
 msgstr "Chat with friends: the “chat” button"
 
 #: scripts/net/net_coop.gd
+msgid "%s: передышек %d"
+msgstr "%s: rests %d"
+
+#: scripts/net/net_coop.gd
 msgid "Все котики выбились из сил."
 msgstr "All the kitties are worn out."
+
+#: scripts/net/net_coop.gd
+msgid "Котик проснулся в лагере. Мешок с вещами ждёт там, где он прилёг."
+msgstr "The kitty woke up at camp. The bag of things is waiting where it lay down."
+
+#: scripts/net/net_coop.gd
+msgid "Котик проснулся у ядра. Мешок с вещами ждёт там, где он прилёг."
+msgstr "The kitty woke up by the core. The bag of things is waiting where it lay down."
+
+#: scripts/net/net_coop.gd
+msgid "Котики проснулись в лагере. Мешки с вещами ждут там, где они прилегли."
+msgstr "The kitties woke up at camp. The bags of things are waiting where they lay down."
 
 #: scripts/net/net_lapse.gd
 msgid ": забрать его нельзя."
@@ -11565,8 +11813,44 @@ msgid "поиск в сети недоступен: порт %d занят (%s)"
 msgstr "network search is unavailable: port %d is busy (%s)"
 
 #: scripts/net/net_players.gd
+msgid "%s выходит из игры."
+msgstr "%s is leaving the game."
+
+#: scripts/net/net_players.gd
 msgid "Связь с хостом прерывается…"
 msgstr "The connection to the host is breaking up…"
+
+#: scripts/net/net_team.gd
+msgid "%s: перекличка! [G] — ответить"
+msgstr "%s: roll call! [G] — answer"
+
+#: scripts/net/net_team.gd
+msgid "Перекличка — через %d с"
+msgstr "Roll call — in %d s"
+
+#: scripts/net/net_team.gd
+msgid "Свой: %s"
+msgstr "Friend: %s"
+
+#: scripts/net/port_opener.gd
+msgid "роутер найден, но UPnP в нём выключен"
+msgstr "router found, but UPnP is turned off in it"
+
+#: scripts/net/port_opener.gd
+msgid "роутер не ответил на UPnP (выключен или не поддерживается)"
+msgstr "the router didn't answer UPnP (off or not supported)"
+
+#: scripts/net/port_opener.gd
+msgid "роутер не открыл порт %d (код %d)"
+msgstr "the router didn't open port %d (code %d)"
+
+#: scripts/net/port_opener.gd
+msgid "у провайдера нет «белого» адреса (%s) — друзья из интернета не войдут; см. docs/server.md"
+msgstr "your provider gives no public address (%s) — friends from the internet can't join; see docs/server.md"
+
+#: scripts/net/server_keeper.gd
+msgid "Сервер перезапускается. Мир сохранён — заходи снова через минутку!"
+msgstr "The server is restarting. The world is saved — come back in a minute!"
 
 #: scripts/net/server_probe.gd
 msgid "DNS не ответил"
@@ -17834,10 +18118,6 @@ msgstr "Nothing to undo."
 #: scripts/world/map_editor.gd
 msgid "Повторять нечего."
 msgstr "Nothing to redo."
-
-#: scripts/world/map_editor.gd
-msgid "Решётку ставят на вентиляцию."
-msgstr "A grate goes on a vent."
 
 #: scripts/world/map_editor.gd
 msgid "Рука: клик по постройке — настроить, правая кнопка — повернуть. Тяни — двигать карту."

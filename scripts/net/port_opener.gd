@@ -35,21 +35,24 @@ func open(p: int) -> void:
 
 func _work() -> void:
 	var u: UPNP = UPNP.new()
-	var res: Dictionary = {"ok": false, "ip": "", "note": ""}
+	# Причина — ключ, числа к ней — args: переводит _done в главном потоке.
+	var res: Dictionary = {"ok": false, "ip": "", "note": "", "args": []}
 	var err: int = u.discover(DISCOVER_MS, 2, "InternetGatewayDevice")
 	if err != UPNP.UPNP_RESULT_SUCCESS:
-		res["note"] = "роутер не ответил на UPnP (выключен или не поддерживается)"
+		res["note"] = "роутер не ответил на UPnP (выключен или не поддерживается)"   # i18n: таблица
 	elif u.get_gateway() == null or not u.get_gateway().is_valid_gateway():
-		res["note"] = "роутер найден, но UPnP в нём выключен"
+		res["note"] = "роутер найден, но UPnP в нём выключен"   # i18n: таблица
 	else:
 		var m: int = u.add_port_mapping(port, port, MAPPING_NAME, "UDP", 0)
 		if m != UPNP.UPNP_RESULT_SUCCESS:
-			res["note"] = "роутер не открыл порт %d (код %d)" % [port, m]
+			res["note"] = "роутер не открыл порт %d (код %d)"   # i18n: таблица
+			res["args"] = [port, m]
 		else:
 			res["ok"] = true
 			res["ip"] = u.query_external_address()
 			if is_private_or_cgnat(String(res["ip"])):
-				res["note"] = "у провайдера нет «белого» адреса (%s) — друзья из интернета не войдут; см. docs/server.md" % res["ip"]
+				res["note"] = "у провайдера нет «белого» адреса (%s) — друзья из интернета не войдут; см. docs/server.md"   # i18n: таблица
+				res["args"] = [String(res["ip"])]
 	call_deferred("_done", res, u)
 
 
@@ -60,7 +63,10 @@ func _done(res: Dictionary, u: UPNP) -> void:
 	_upnp = u
 	opened = bool(res["ok"])
 	external_ip = String(res["ip"])
+	var args: Array = res.get("args", [])
 	note = String(res["note"])
+	if note != "":
+		note = tr(note) % args if not args.is_empty() else tr(note)
 	finished.emit(opened, external_ip, note)
 
 

@@ -266,7 +266,7 @@ func _on_peer_left(id: int, info: Dictionary) -> void:
 		return
 	_remove(id)
 	# «Из игры», а не «из Мурграда»: Мурград — деревня котиков, а миров у нас несколько.
-	Game.notify("%s выходит из игры." % String(info.get("nick", "Игрок")), Color(0.8, 0.8, 0.85))
+	Game.notify(tr("%s выходит из игры.") % String(info.get("nick", tr("Игрок"))), Color(0.8, 0.8, 0.85))
 
 
 func _remove(id: int) -> void:

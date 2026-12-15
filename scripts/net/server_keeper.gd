@@ -103,7 +103,7 @@ func _on_left(_id: int, _info: Dictionary) -> void:
 
 func _after_left() -> void:
 	if players() == 0 and _dirty and _stage == Stage.RUN:
-		_save("последний игрок вышел")
+		_save("последний игрок вышел")   # i18n: нет — повод записи для журнала
 
 
 func _process(delta: float) -> void:
@@ -123,7 +123,7 @@ func _process(delta: float) -> void:
 	_empty_t += delta
 	if pause_when_empty and not get_tree().paused and _empty_t >= IDLE_PAUSE_SEC:
 		if _dirty:
-			_save("сервер пуст")
+			_save("сервер пуст")   # i18n: нет — повод записи для журнала
 		get_tree().paused = true
 		Engine.max_fps = IDLE_FPS
 		_slept_unix = Away.now()
@@ -152,7 +152,7 @@ func _stop_tick(delta: float) -> void:
 	if _stage == Stage.NOTICE:
 		if _stop_left > 0.0:
 			return
-		_save("остановка")
+		_save("остановка")   # i18n: нет — повод записи для журнала
 		NetLapse.beat(true)
 		if Universe.active():
 			Universe.forget(World.biome)
