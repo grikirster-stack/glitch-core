@@ -33,6 +33,15 @@ extends Node
 ## копирует шерсть и звоночек, но не умеет отвечать на перекличку и замирает под
 ## взглядом. Имя этого котика носит ночной фантом-двойник (Phantom.display_name).
 ## Сам котик записей не ведёт: карандаш у него всё время таскает двойник.
+##
+## Язык (docs/adr/0013-localization.md, этап Л2в). Шаблоны, клички, фамилии, позывные, роли
+## и слова названий мест — таблицы каталога перевода. Перевод шаблона — свой шаблон языка: те же
+## подстановки по именам и свои слова рода и числа ({~he|she}, {#hour|hours|hours}). Падежей
+## у клички в других языках нет: {имя_р} и остальные падежи дают саму кличку, фамилия — одна на
+## оба рода. Котиков и места выбирают русские ключи, поэтому поток случайных чисел от языка не
+## зависит: один сид — те же котики на любом языке. Смена языка пересобирает лор с тем же
+## сидом. Роль в словаре котика (`role`) остаётся ключом — по ней выбирают тип руины и тайник
+## (`World`); показ переводит её сам.
 
 const CREW_NAME: String = "Первая семёрка"
 ## То же в родительном падеже: «Небесный чердак Первой семёрки».
@@ -49,13 +58,19 @@ const BASE_TERMINALS: int = 2            ## терминалы базы: гла�
 # Клички не совпадают с жителями Мурграда и героями роликов.
 # ----------------------------------------------------------------------------
 
+# i18n: таблица
+# TRANSLATORS: роль котика Первой семёрки, со строчной; в тексте — после «the» или с большой буквы перед кличкой
 const ROLES: Array = ["вожак", "мастер", "лекарь", "рудокоп", "звонарь", "летун", "фонарщик"]
 
+# i18n: таблица
+# TRANSLATORS: кличка кота — коротко и по-доброму; клички в списке не повторяются
 const NAMES_M: Array = [
 	"Мурзик", "Барсик", "Кексик", "Пончик", "Бублик", "Маркиз", "Батон", "Буран", "Кефир", "Изюм",
 	"Компот", "Пряник", "Боцман", "Шкипер", "Фантик", "Мячик", "Зефир", "Каштан", "Тигрик", "Усатик",
 	"Перчик", "Чижик", "Гвоздик", "Сухарик", "Бантик", "Винтик", "Сырник", "Финик",
 ]
+# i18n: таблица
+# TRANSLATORS: кличка кошки — коротко и по-доброму; клички в списке не повторяются
 const NAMES_F: Array = [
 	"Мурка", "Кнопка", "Плюшка", "Тучка", "Зорька", "Ласка", "Пчёлка", "Соня", "Дуня", "Маруся",
 	"Буся", "Луна", "Белка", "Тыква", "Сливка", "Крошка", "Ириска", "Булочка", "Ромашка", "Искорка",
@@ -63,6 +78,8 @@ const NAMES_F: Array = [
 ]
 ## Фамилии в мужской форме: женская — «+а», родительный — «+а» и «+ой» (_surname_for, _surname_gen).
 ## Полное имя — в подписи главы и над ночным двойником; места названы по кличке.
+# i18n: таблица
+# TRANSLATORS: котячья фамилия (в мужской форме); в языке без рода — одна на кота и кошку
 const SURNAMES: Array = [
 	"Мурлыкин", "Усатов", "Хвостов", "Лапкин", "Сметанин", "Молоков", "Клубков", "Мышкин", "Рыбкин", "Царапин",
 	"Мяукин", "Фыркин", "Зевакин", "Вишнёв", "Сливкин", "Подушкин", "Фонарёв", "Звонков", "Искоркин", "Тёплов",
@@ -70,6 +87,8 @@ const SURNAMES: Array = [
 ]
 
 ## Позывные — звоночки на ошейниках: по ним семёрка узнавала друг друга в темноте.
+# i18n: таблица
+# TRANSLATORS: позывной — звоночек на ошейнике, одно короткое слово; позывные не повторяются
 const CALLSIGNS: Array = [
 	"Искра", "Заря", "Маячок", "Звонок", "Ветерок", "Фонарик", "Сверчок", "Радуга", "Комета", "Ручеёк",
 	"Облачко", "Зайчик", "Пёрышко", "Бубенчик", "Клубочек", "Снежинка", "Листик", "Блик", "Росинка", "Вишенка",
@@ -79,13 +98,25 @@ const CALLSIGNS: Array = [
 # МЕСТА
 # ----------------------------------------------------------------------------
 
+# i18n: таблица
+# TRANSLATORS: кристальная долина: какая («Звонкая») + что («долина») — собирается по «{какая} {что}»
 const CRYSTAL_ADJ: Array = ["Звонкая", "Стеклянная", "Поющая", "Тихая", "Сонная", "Мерцающая", "Хрустальная", "Радужная"]
+# i18n: таблица
+# TRANSLATORS: кристальная долина: какая («Звонкая») + что («долина») — собирается по «{какая} {что}»
 const CRYSTAL_NOUN: Array = ["долина", "поляна", "чаща", "ложбина", "гряда", "пещера"]
+# i18n: таблица
+# TRANSLATORS: подземный ход: «Нора 3-Б», «Лаз Дуни»
 const TUNNEL_TYPES: Array = ["Нора", "Лаз", "Спуск", "Ход"]
+# i18n: таблица
+# TRANSLATORS: буква в номере места «Почта 3-Б» — по алфавиту языка: А — A, Б — B, В — C…
 const LETTERS: Array = ["А", "Б", "В", "Г", "Д", "Е"]
+# i18n: таблица
+# TRANSLATORS: название лагеря Первой семёрки
 const BASE_NAMES: Array = ["Старый лагерь", "Поляна первой лежанки"]
 ## Руина — старая мастерская одного из семерых: «Кузница Барсика» (мастер), «Почта 3-Б» (звонарь).
 ## В названии кличка, а не фамилия: в списке журнала котики записаны кличкой и позывным.
+# i18n: таблица
+# TRANSLATORS: старая мастерская котика: «Кузница Барсика», «Почта 3-Б»
 const RUIN_TYPES: Dictionary = {
 	"вожак": ["Сторожка", "Гостиная"],
 	"мастер": ["Мастерская", "Кузница"],
@@ -97,6 +128,8 @@ const RUIN_TYPES: Dictionary = {
 }
 
 ## Руды: [именительный, родительный].
+# i18n: таблица
+# TRANSLATORS: руда в тексте лора — именительный и родительный падеж («немного угля»); со строчной
 const ORES: Array = [
 	["кристалл", "кристалла"],
 	["железо", "железа"],
@@ -116,6 +149,8 @@ const ORES: Array = [
 # одна подсказка, которая работает в игре.
 # ----------------------------------------------------------------------------
 
+# i18n: таблица
+# TRANSLATORS: шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 const CHAPTERS: Array = [
 	{ # 1. Первая лежанка. n — часов с прихода на луг.
 		"title": "Первая лежанка",
@@ -359,6 +394,8 @@ const CHAPTERS: Array = [
 # семёрки, {n} — от 2 до 9. Шутка, загадка или подсказка — без страшилок.
 # ----------------------------------------------------------------------------
 
+# i18n: таблица
+# TRANSLATORS: шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 const FRAGMENTS: Array = [
 	"Слышишь шаги за спиной — скажи «мяу». Свой ответит.",
 	"{имя}, это ты {~утащил|утащила} мой клубок? Верни, я не сержусь.",
@@ -394,6 +431,8 @@ const FRAGMENTS: Array = [
 # По-доброму: у котиков девять жизней, утром — снова в строю.
 # ----------------------------------------------------------------------------
 
+# i18n: таблица
+# TRANSLATORS: шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 const EPITAPHS: Array = [
 	"Котик выбился из сил и свернулся клубочком. Мурград ждёт — отдохни и возвращайся!",
 	"Тени подкрались слишком близко. Ничего: у котиков девять жизней.",
@@ -411,16 +450,22 @@ const EPITAPHS: Array = [
 # C — привет от Первой семёрки: автор последней главы (род автора), {имя_р} — котик с двойником.
 # ----------------------------------------------------------------------------
 
+# i18n: таблица
+# TRANSLATORS: шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 const EPILOGUE_A: Array = [
 	"Все {n} цветов сошлись в Радужном ядре — и Радужный кот прогнал тени с Мурры.",
 	"Ядро Мурры больше не глючит: {n} радужных дуг горят, ночи снова тихие.",
 	"Сигнал Зелёнчика ушёл с Мурры к звёздам на {n} цветах сразу — и звёзды подмигнули в ответ.",
 ]
+# i18n: таблица
+# TRANSLATORS: шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 const EPILOGUE_B: Array = [
 	"В Мурграде зажгли фонарики на всех домиках и до утра угощались вишнями и молоком.",
 	"Бабушка Мурлыка записала эту ночь в книгу легенд — рядом с первой лежанкой под звёздами.",
 	"Даже двойник с красными глазами перестал дразниться и замурлыкал, когда ударил радужный свет.",
 ]
+# i18n: таблица
+# TRANSLATORS: шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 const EPILOGUE_C: Array = [
 	"{автор}, {автор_роль} Первой семёрки, {написал|написала} в дневнике: «Кто зажжёт все цвета — тот наш друг». Это про тебя.",
 	"Последнюю страницу дневника {написал|написала} {автор_роль} «{автор_позывной}»: «Свет, друзья и тёплая лежанка — вот и весь секрет».",
@@ -428,6 +473,8 @@ const EPILOGUE_C: Array = [
 	"Фонари в точке {место} горят до сих пор. Теперь понятно, кому они светят: тебе.",
 ]
 ## Строки статистики: ключ — поле словаря `stats` (days, kills, deaths — числа, time — секунды).
+# i18n: таблица
+# TRANSLATORS: строка итогов победы: {#day|days|days} — слово по числу {n}; смена — day
 const EPILOGUE_STATS: Dictionary = {
 	"days": "Вы продержались {n} {#смену|смены|смен}.",
 	"kills": "Рассеяно: {n} {#тень|тени|теней}.",
@@ -456,9 +503,12 @@ var _epitaph_n: int = 0
 var _epitaph_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _built: bool = false
 var _world_seed_seen: int = 0
+var _seed_used: int = 0              ## сид последней сборки: смена языка пересобирает с ним же
+var _lang_seen: String = ""          ## язык последней сборки (Tr.language())
 
 ## Первая семёрка: 7 словарей {idx, role, name, name_r/d/v/t (падежи), surname,
 ## surname_m, surname_gen, callsign, gender ("m"/"f"), impostor, full}. Порядок и роли фиксированы.
+## Кличка, фамилия и позывной — на языке игрока; role — русский ключ (показ переводит сам).
 var crew: Array:
 	get:
 		_ensure()
@@ -483,6 +533,8 @@ func generate(p_seed: int) -> void:
 	rng.seed = p_seed ^ SEED_SALT
 	_built = true
 	_world_seed_seen = World.world_seed
+	_seed_used = p_seed
+	_lang_seen = Tr.language()
 	_make_crew(rng)
 	_make_places(rng)
 	_make_chapters(rng)
@@ -521,7 +573,7 @@ func chapter_title(i: int) -> String:
 		return String(own["title"])
 	if i < 0 or i >= CHAPTERS.size():
 		return ""
-	return String(CHAPTERS[i]["title"])
+	return Tr.s(String(CHAPTERS[i]["title"]))
 
 
 ## Автор главы i (словарь из `crew`; никогда не котик с двойником). Пустой словарь, если i вне диапазона.
@@ -551,10 +603,10 @@ func ruin_owner(i: int) -> Dictionary:
 func place_name(kind: String, i: int) -> String:
 	_ensure()
 	if not _places.has(kind):
-		return "Неизвестное место"
+		return Tr.s("Неизвестное место")
 	var arr: Array = _places[kind]
 	if arr.is_empty():
-		return "Неизвестное место"
+		return Tr.s("Неизвестное место")
 	return String(arr[posmod(i, arr.size())])
 
 
@@ -583,13 +635,11 @@ func fragment_at(i: int, rng: RandomNumberGenerator) -> String:
 	var subject: Dictionary = rest[rng.randi() % rest.size()]
 	var ctx: Dictionary = _make_ctx(author, subject)
 	var ore: Array = ORES[rng.randi() % ORES.size()]
-	ctx["руда"] = ore[0]
-	ctx["руда_р"] = ore[1]
-	ctx["место"] = _q(place_name("ruin", rng.randi() % RUIN_COUNT))
-	ctx["тоннель"] = _q(place_name("tunnel", rng.randi() % TUNNEL_COUNT))
-	ctx["пустошь"] = _q(place_name("crystal", 0))
+	var ruin: String = place_name("ruin", rng.randi() % RUIN_COUNT)
+	var tunnel: String = place_name("tunnel", rng.randi() % TUNNEL_COUNT)
+	_add_places(ctx, ore, ruin, tunnel)
 	ctx["n"] = rng.randi_range(2, 9)
-	return _render(String(FRAGMENTS[posmod(i, FRAGMENTS.size())]), ctx)
+	return _render(Tr.s(String(FRAGMENTS[posmod(i, FRAGMENTS.size())])), ctx)
 
 
 ## Добрые слова для экрана передышки. Каждый вызов — следующая строка из перемешанного
@@ -604,8 +654,8 @@ func epitaph() -> String:
 	var tpl: String = String(EPITAPHS[int(_epitaph_order[_epitaph_n % _epitaph_order.size()])])
 	_epitaph_n += 1
 	var ctx: Dictionary = _make_ctx(who, who)
-	ctx["место"] = _q(place_name("ruin", _epitaph_rng.randi() % RUIN_COUNT))
-	return _render(tpl, ctx)
+	ctx["место"] = _q(place_name("ruin", _epitaph_rng.randi() % RUIN_COUNT))   # i18n: нет — ключ подстановки
+	return _render(Tr.s(tpl), ctx)
 
 
 ## Эпилог для экрана победы: семь цветов в ядре + праздник в Мурграде + привет от
@@ -616,16 +666,16 @@ func epilogue(stats: Dictionary) -> String:
 	var last: Dictionary = _chapter_meta[_chapter_meta.size() - 1]
 	var ctx: Dictionary = _make_ctx(_crew[int(last["author"])], _impostor)
 	ctx["n"] = _crew.size()
-	ctx["место"] = _q(place_name("base", 0))
+	ctx["место"] = _q(place_name("base", 0))   # i18n: нет — ключ подстановки
 	var lines: PackedStringArray = PackedStringArray()
-	lines.append(_render(String(EPILOGUE_A[int(_ep_pick[0])]), ctx))
-	lines.append(_render(String(EPILOGUE_B[int(_ep_pick[1])]), ctx))
-	lines.append(_render(String(EPILOGUE_C[int(_ep_pick[2])]), ctx))
+	lines.append(_render(Tr.s(String(EPILOGUE_A[int(_ep_pick[0])])), ctx))
+	lines.append(_render(Tr.s(String(EPILOGUE_B[int(_ep_pick[1])])), ctx))
+	lines.append(_render(Tr.s(String(EPILOGUE_C[int(_ep_pick[2])])), ctx))
 	var extra: String = _stats_line(stats)
 	if extra != "":
 		lines.append(extra)
 	if int(stats.get("sends", 0)) > 1:
-		lines.append("Вторая радуга: сигнал ушёл снова — и звёзды снова подмигнули в ответ.")
+		lines.append(Tr.s("Вторая радуга: сигнал ушёл снова — и звёзды снова подмигнули в ответ."))
 	return "\n".join(lines)
 
 
@@ -633,13 +683,13 @@ func epilogue(stats: Dictionary) -> String:
 ## творительный. Мужские клички кончаются на согласную, женские — на «а» или «я».
 func decline(first_name: String, female: bool) -> Dictionary:
 	if not female:
-		return {"r": first_name + "а", "d": first_name + "у", "v": first_name + "а", "t": first_name + "ом"}
+		return {"r": first_name + "а", "d": first_name + "у", "v": first_name + "а", "t": first_name + "ом"}   # i18n: нет — русская грамматика
 	var stem: String = first_name.substr(0, first_name.length() - 1)
-	if first_name.ends_with("я"):
-		return {"r": stem + "и", "d": stem + "е", "v": stem + "ю", "t": stem + "ей"}
+	if first_name.ends_with("я"):   # i18n: нет — русская грамматика
+		return {"r": stem + "и", "d": stem + "е", "v": stem + "ю", "t": stem + "ей"}   # i18n: нет — русская грамматика
 	# после г, к, х, ж, ч, ш, щ пишется «и», а не «ы»
-	var gen_end: String = "и" if "гкхжчшщ".contains(stem.substr(stem.length() - 1)) else "ы"
-	return {"r": stem + gen_end, "d": stem + "е", "v": stem + "у", "t": stem + "ой"}
+	var gen_end: String = "и" if "гкхжчшщ".contains(stem.substr(stem.length() - 1)) else "ы"   # i18n: нет — русская грамматика
+	return {"r": stem + gen_end, "d": stem + "е", "v": stem + "у", "t": stem + "ой"}   # i18n: нет — русская грамматика
 
 
 ## Число шаблонных строк во всех словарях (для замеров «объём словарей»).
@@ -664,11 +714,14 @@ func render(tpl: String, vars: Dictionary = {}) -> String:
 # ВНУТРЕННЕЕ
 # ----------------------------------------------------------------------------
 
-## Лениво пересобирает лор, если с прошлого обращения сменился сид мира.
+## Лениво пересобирает лор, если с прошлого обращения сменился сид мира; сменился язык —
+## пересобирает с тем же сидом (котики и места те же, тексты — на новом языке).
 func _ensure() -> void:
 	var ws: int = World.world_seed
 	if not _built or ws != _world_seed_seen:
 		generate(ws)
+	elif Tr.language() != _lang_seen:
+		generate(_seed_used)
 
 
 func _make_crew(rng: RandomNumberGenerator) -> void:
@@ -699,10 +752,26 @@ func _make_crew(rng: RandomNumberGenerator) -> void:
 			"impostor": false,
 			"full": first + " " + sur,
 		}
+		if Tr.language() != Tr.SOURCE:
+			_localize(c, first, base)
 		_crew.append(c)
 	var bad: int = rng.randi() % _crew.size()
 	_crew[bad]["impostor"] = true
 	_impostor = _crew[bad]
+
+
+## Котик на языке игрока: кличка без падежей, фамилия одна на оба рода, позывной — перевод.
+## Выбирали его русские ключи, поэтому на любом языке это тот же котик.
+func _localize(c: Dictionary, first: String, base: String) -> void:
+	var shown: String = Tr.s(first)
+	var sur: String = Tr.s(base)
+	for key in ["name", "name_r", "name_d", "name_v", "name_t"]:
+		c[key] = shown
+	c["surname"] = sur
+	c["surname_m"] = sur
+	c["surname_gen"] = sur
+	c["callsign"] = Tr.s(String(c["callsign"]))
+	c["full"] = shown + " " + sur
 
 
 func _unique_name(rng: RandomNumberGenerator, female: bool, used: Dictionary) -> String:
@@ -731,29 +800,34 @@ func _pick_unused(pool: Array, rng: RandomNumberGenerator, used: Dictionary) -> 
 func _surname_for(base: String, female: bool) -> String:
 	if not female:
 		return base
-	if base.ends_with("ский"):
-		return base.substr(0, base.length() - 2) + "ая"
-	return base + "а"
+	if base.ends_with("ский"):   # i18n: нет — русская грамматика
+		return base.substr(0, base.length() - 2) + "ая"   # i18n: нет — русская грамматика
+	return base + "а"   # i18n: нет — русская грамматика
 
 
 ## Родительный падеж («Шахта Вольской»): Волов → Волова, Волова → Воловой, Громская → Громской.
 func _surname_gen(base: String, female: bool) -> String:
-	var skiy: bool = base.ends_with("ский")
+	var skiy: bool = base.ends_with("ский")   # i18n: нет — русская грамматика
 	if female:
 		if skiy:
-			return base.substr(0, base.length() - 2) + "ой"
-		return base + "ой"
+			return base.substr(0, base.length() - 2) + "ой"   # i18n: нет — русская грамматика
+		return base + "ой"   # i18n: нет — русская грамматика
 	if skiy:
-		return base.substr(0, base.length() - 2) + "ого"
-	return base + "а"
+		return base.substr(0, base.length() - 2) + "ого"   # i18n: нет — русская грамматика
+	return base + "а"   # i18n: нет — русская грамматика
 
 
 func _make_places(rng: RandomNumberGenerator) -> void:
 	_places = {}
-	_places["base"] = BASE_NAMES.duplicate()
-	_places["crystal"] = [
-		String(CRYSTAL_ADJ[rng.randi() % CRYSTAL_ADJ.size()]) + " " + String(CRYSTAL_NOUN[rng.randi() % CRYSTAL_NOUN.size()]),
-	]
+	var bases: Array = []
+	for b in BASE_NAMES:
+		bases.append(Tr.s(String(b)))
+	_places["base"] = bases
+	var adj: String = String(CRYSTAL_ADJ[rng.randi() % CRYSTAL_ADJ.size()])
+	var noun: String = String(CRYSTAL_NOUN[rng.randi() % CRYSTAL_NOUN.size()])
+	var words: Dictionary = {"какая": Tr.s(adj), "что": Tr.s(noun)}   # i18n: нет — ключи подстановок
+	# TRANSLATORS: кристальная долина: {какая} — «Звонкая», {что} — «долина»; порядок слов — как в языке
+	_places["crystal"] = [Tr.f("{какая} {что}", words)]
 	# Хозяин руины — перестановка семёрки: у каждого котика ровно одна мастерская.
 	_ruin_owner = range(ROLES.size())
 	_shuffle(_ruin_owner, rng)
@@ -762,26 +836,43 @@ func _make_places(rng: RandomNumberGenerator) -> void:
 		var holder: Dictionary = _crew[int(_ruin_owner[i])]
 		var types: Array = RUIN_TYPES[holder["role"]]
 		var t: String = String(types[rng.randi() % types.size()])
-		if rng.randf() < 0.5:
-			ruins.append(t + " " + String(holder["name_r"]))
-		else:
-			ruins.append("%s %d-%s" % [t, rng.randi_range(1, 9), LETTERS[rng.randi() % LETTERS.size()]])
+		var place: Array = _owned(t, holder) if rng.randf() < 0.5 else _numbered(t, rng)
+		ruins.append(place[1])
 	_places["ruin"] = ruins
+	# Повторы сверяем по ключам, а не по названиям: перевод двух названий может совпасть,
+	# и тогда поток случайных чисел — а с ним и главы — разошёлся бы с русским.
 	var tunnels: Array = []
+	var keys: Array = []
 	var guard: int = 0
 	while tunnels.size() < TUNNEL_COUNT and guard < 60:
 		guard += 1
 		var tt: String = String(TUNNEL_TYPES[rng.randi() % TUNNEL_TYPES.size()])
-		var nm: String = ""
+		var place: Array = []
 		if rng.randf() < 0.5:
-			nm = "%s %d-%s" % [tt, rng.randi_range(1, 9), LETTERS[rng.randi() % LETTERS.size()]]
+			place = _numbered(tt, rng)
 		else:
-			nm = tt + " " + String(_crew[rng.randi() % _crew.size()]["name_r"])
-		if not tunnels.has(nm):
-			tunnels.append(nm)
+			place = _owned(tt, _crew[rng.randi() % _crew.size()])
+		if not keys.has(place[0]):
+			keys.append(place[0])
+			tunnels.append(place[1])
 	while tunnels.size() < TUNNEL_COUNT:
-		tunnels.append("Тоннель %d" % (tunnels.size() + 1))
+		tunnels.append(Tr.s("Тоннель %d") % (tunnels.size() + 1))
 	_places["tunnel"] = tunnels
+
+
+## Место с номером: «Почта 3-Б». [ключ, название на языке игрока].
+func _numbered(kind: String, rng: RandomNumberGenerator) -> Array:
+	var n: int = rng.randi_range(1, 9)
+	var letter: String = String(LETTERS[rng.randi() % LETTERS.size()])
+	return ["%s %d-%s" % [kind, n, letter], "%s %d-%s" % [Tr.s(kind), n, Tr.s(letter)]]
+
+
+## Место по кличке котика: «Кузница Барсика», «Лаз Дуни». [ключ, название на языке игрока].
+func _owned(kind: String, holder: Dictionary) -> Array:
+	var words: Dictionary = {"тип": Tr.s(kind), "кого": String(holder["name_r"])}   # i18n: нет — ключи подстановок
+	# TRANSLATORS: мастерская или нора по кличке котика: «Кузница Барсика»; {тип} — «Кузница», {кого} — кличка (по-русски — в родительном падеже)
+	var shown: String = Tr.f("{тип} {кого}", words)
+	return ["%s #%d" % [kind, int(holder["idx"])], shown]
 
 
 func _make_chapters(rng: RandomNumberGenerator) -> void:
@@ -809,16 +900,24 @@ func _make_chapters(rng: RandomNumberGenerator) -> void:
 		var place: String = _place_of(i)
 		var ctx: Dictionary = _make_ctx(author, subject)
 		ctx["n"] = rng.randi_range(int(span[0]), int(span[1]))
-		ctx["руда"] = ore[0]
-		ctx["руда_р"] = ore[1]
-		ctx["место"] = _q(place)
-		ctx["тоннель"] = _q(place_name("tunnel", rng.randi() % TUNNEL_COUNT))
-		ctx["пустошь"] = _q(place_name("crystal", 0))
+		_add_places(ctx, ore, place, place_name("tunnel", rng.randi() % TUNNEL_COUNT))
 		var parts: PackedStringArray = PackedStringArray()
 		for phrase in v:
-			parts.append(_render(String(phrase), ctx))
+			parts.append(_render(Tr.s(String(phrase)), ctx))
 		_chapters.append(" ".join(parts))
 		_chapter_meta.append({"author": int(author["idx"]), "subject": int(subject["idx"]), "place": place})
+
+
+## Руда и места в подстановки — на языке игрока: {руда} {руда_р} {место} {тоннель} {пустошь}.
+func _add_places(ctx: Dictionary, ore: Array, place: String, tunnel: String) -> void:
+	# i18n: нет — ключи подстановок
+	ctx.merge({
+		"руда": Tr.s(String(ore[0])),
+		"руда_р": Tr.s(String(ore[1])),
+		"место": _q(place),
+		"тоннель": _q(tunnel),
+		"пустошь": _q(place_name("crystal", 0)),
+	}, true)
 
 
 ## Место, где лежит глава i: два терминала базы, дальше — руины по порядку.
@@ -853,6 +952,7 @@ func _next_non_impostor(from_idx: int) -> Dictionary:
 
 ## Общая часть подстановок. «Герой» (subject) даёт {имя}/{фамилия}/{роль}/{позывной}.
 func _make_ctx(author: Dictionary, subject: Dictionary) -> Dictionary:
+	# i18n: нет — ключи подстановок
 	return {
 		"имя": subject["name"],
 		"имя_р": subject["name_r"],
@@ -860,8 +960,8 @@ func _make_ctx(author: Dictionary, subject: Dictionary) -> Dictionary:
 		"имя_в": subject["name_v"],
 		"имя_т": subject["name_t"],
 		"фамилия": subject["surname"],
-		"роль": subject["role"],
-		"Роль": _cap(String(subject["role"])),
+		"роль": Tr.s(String(subject["role"])),
+		"Роль": _cap(Tr.s(String(subject["role"]))),
 		"позывной": subject["callsign"],
 		"тот": _impostor["name"],
 		"тот_р": _impostor["name_r"],
@@ -869,7 +969,7 @@ func _make_ctx(author: Dictionary, subject: Dictionary) -> Dictionary:
 		"тот_в": _impostor["name_v"],
 		"тот_т": _impostor["name_t"],
 		"автор": author["name"],
-		"автор_роль": author["role"],
+		"автор_роль": Tr.s(String(author["role"])),
 		"автор_позывной": author["callsign"],
 		"_ga": author["gender"],
 		"_gs": subject["gender"],
@@ -881,16 +981,16 @@ func _stats_line(stats: Dictionary) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	var days: int = int(stats.get("days", 0))
 	if days > 0:
-		parts.append(_render(String(EPILOGUE_STATS["days"]), {"n": days}))
+		parts.append(_render(Tr.s(String(EPILOGUE_STATS["days"])), {"n": days}))
 	var kills: int = int(stats.get("kills", 0))
 	if kills > 0:
-		parts.append(_render(String(EPILOGUE_STATS["kills"]), {"n": kills}))
+		parts.append(_render(Tr.s(String(EPILOGUE_STATS["kills"])), {"n": kills}))
 	var deaths: int = int(stats.get("deaths", 0))
 	if deaths > 0:
-		parts.append(_render(String(EPILOGUE_STATS["deaths"]), {"n": deaths}))
+		parts.append(_render(Tr.s(String(EPILOGUE_STATS["deaths"])), {"n": deaths}))
 	var secs: float = float(stats.get("time", 0.0))
 	if secs > 0.0:
-		parts.append(_render(String(EPILOGUE_STATS["time"]), {"n": maxi(1, roundi(secs / 60.0))}))
+		parts.append(_render(Tr.s(String(EPILOGUE_STATS["time"])), {"n": maxi(1, roundi(secs / 60.0))}))
 	return " ".join(parts)
 
 
@@ -947,8 +1047,12 @@ func _plural(n: int, forms: PackedStringArray) -> String:
 	return Tr.n(n, forms)
 
 
+## Название места в тексте: по-русски в «ёлочках», в языке, где имена мест пишут с большой
+## буквы без кавычек, — как есть (так решает перевод).
 func _q(s: String) -> String:
-	return "«" + s + "»"
+	var words: Dictionary = {"место": s}   # i18n: нет — ключ подстановки
+	# TRANSLATORS: название места внутри текста лора: «Кузница Барсика»; в английском кавычки не нужны — {место}
+	return Tr.f("«{место}»", words)
 
 
 func _cap(s: String) -> String:
