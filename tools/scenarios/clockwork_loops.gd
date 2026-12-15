@@ -97,7 +97,9 @@ func _data() -> void:
 	ok("байт клетки «повтори»: число кругов — в старших битах, от %d до %d" % [ClockworkConsole.REP_MIN, ClockworkConsole.REP_MAX],
 			ClockworkConsole.rep(3) == (REPEAT | (3 << 4)) and ClockworkConsole.rep(1) == ClockworkConsole.rep(2)
 			and ClockworkConsole.rep(99) == ClockworkConsole.rep(9) and ClockworkConsole.cell_byte(REPEAT) == ClockworkConsole.rep(2)
-			and ClockworkConsole.cell_byte(STEP | 0x30) == STEP and ClockworkConsole.cell_byte(ClockworkConsole.Cmd.size()) == 0)
+			and ClockworkConsole.cell_byte(STEP | 0x30) == STEP
+			and ClockworkConsole.cell_byte(ClockworkConsole.byte_of(ClockworkConsole.Cmd.size())) == 0
+			and ClockworkConsole.cell_byte(ClockworkConsole.Cmd.KICK) == 0x10)
 	var syntax: bool = not ClockworkConsole.is_syntax(ClockworkConsole.Why.NO_SUCH)
 	var words: Array = []
 	for why in [OPEN, STRAY_END, STRAY_ELSE, NESTED]:
@@ -465,7 +467,7 @@ func _save_load() -> void:
 			"копия %s, образец %s" % [copy.where(), m.where()])
 	ok("готовая программа счётчиков в запись не кладёт", not m.save_state().has("reps"))
 	var odd: ClockworkConsole = ClockworkConsole.new()
-	odd.load_state({"kind": "Clockwork", "cell": Vector2i.ZERO, "dir": 0, "tape": [REPEAT, STEP, END, 16, STEP | 0x50],
+	odd.load_state({"kind": "Clockwork", "cell": Vector2i.ZERO, "dir": 0, "tape": [REPEAT, STEP, END, 0x20, STEP | 0x50],
 			"run": RUN, "reps": [99, 7, 7]})
 	ok("кривая запись: «повтори» без числа — два круга, клетка без команды выброшена, счётчик — в пределах",
 			odd.tape_text() == "повтори 2, шаг, конец, шаг" and int(odd._reps[0]) == ClockworkConsole.REP_MAX
@@ -604,12 +606,14 @@ func _layouts() -> void:
 	var step_r: Rect2 = wide["cmd:%d" % STEP]
 	var rep_r: Rect2 = wide["cmd:%d" % REPEAT]
 	var else_r: Rect2 = wide["cmd:%d" % ELSE]
-	var last_top: Rect2 = wide["cmd:%d" % ClockworkConsole.PALETTE[ClockworkPanel.WIDE_COLS - 1]]
+	# Во втором ряду WIDE_COLS мест, в первом — команды до него (их больше, кнопки уже).
+	var top_n: int = ClockworkConsole.PALETTE.size() + ClockworkConsole.BLOCKS.size() + 2 - ClockworkPanel.WIDE_COLS
+	var last_top: Rect2 = wide["cmd:%d" % ClockworkConsole.PALETTE[top_n - 1]]
 	ok("лёжа: блоки — во втором ряду палитры, за последними командами; за ними — «убрать» и «очистить»",
-			rep_r.position.y > step_r.end.y and rep_r.size == step_r.size
+			rep_r.position.y > step_r.end.y and rep_r.size.y == step_r.size.y and last_top.position.y == step_r.position.y
 			and else_r.position.y == rep_r.position.y and (wide["erase"] as Rect2).position.y == rep_r.position.y
 			and is_equal_approx((wide["erase"] as Rect2).position.x, else_r.end.x + gap)
-			and (wide["clear"] as Rect2).end.x == last_top.end.x, "%s | %s" % [rep_r, wide["erase"]])
+			and absf((wide["clear"] as Rect2).end.x - last_top.end.x) <= 8.0, "%s | %s" % [rep_r, wide["erase"]])
 	var tall: Dictionary = ClockworkPanel.layout(Rect2(Vector2(10.0, 10.0), ClockworkPanel.MIN_TALL), true, true)
 	var rep_t: Rect2 = tall["cmd:%d" % REPEAT]
 	ok("стоя: блоки — третьим рядом палитры, четыре кнопки; «убрать» и «очистить» — под ними",
