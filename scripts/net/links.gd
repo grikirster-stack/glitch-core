@@ -415,12 +415,13 @@ static func offers() -> Array:
 	return out
 
 
-## Соседи для доски склада и кадра ROCKET: [{id, name, biome, why}] (why "" — летать можно).
+## Соседи для доски склада и кадра ROCKET: [{id, name, biome, why, keeper, orders}] (why "" —
+## летать можно; keeper и orders — сосед того мира и чего он ждёт: книга миров, ADR-009 § 7).
 static func brief() -> Array:
 	var out: Array = []
 	for c in neighbors():
 		out.append({"id": String(c["id"]), "name": String(c["name"]), "biome": String(c["biome"]),
-				"why": why_not(c)})
+				"why": why_not(c), "keeper": String(c.get("keeper", "")), "orders": (c.get("orders", []) as Array).duplicate(true)})
 	return out
 
 

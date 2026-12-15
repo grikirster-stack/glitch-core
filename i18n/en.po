@@ -6861,6 +6861,10 @@ msgid "Ещё не найдено. Подсказка — ниже."
 msgstr "Not found yet. A hint is below."
 
 #: scripts/ui/journal_panel.gd
+msgid "Ждут в других мирах:"
+msgstr "Wanted in other worlds:"
+
+#: scripts/ui/journal_panel.gd
 msgid "КАК ПОЛЬЗОВАТЬСЯ"
 msgstr "HOW TO USE IT"
 
@@ -6879,6 +6883,10 @@ msgstr "World number: %d. Tell it to a friend — they will get the same world."
 #: scripts/ui/journal_panel.gd
 msgid "У каждого края рецепт свой. Ещё не варил: %s"
 msgstr "Every land has its own recipe. Not brewed yet: %s"
+
+#: scripts/ui/journal_panel.gd
+msgid "Это отправляют почтовой ракетой: заказ мира появится на её доске."
+msgstr "Send it with the mail rocket: the world's order will appear on its board."
 
 #: scripts/ui/journal_panel.gd
 msgid "еда"
@@ -8269,6 +8277,10 @@ msgstr "lobby"
 #: scripts/ui/server_browser.gd
 msgid "смена %d"
 msgstr "day %d"
+
+#: scripts/ui/storage_panel.gd
+msgid "Летим в соседний мир. Там ждут: %s — это отправляют почтовой ракетой. Летят те, кто в кабине; рюкзак там свой."
+msgstr "Flying to a neighbouring world. They are waiting for: %s — send it with the mail rocket. Whoever is in the cabin flies; the backpack there is your own."
 
 #: scripts/ui/touch_controls.gd
 msgid "бег"
