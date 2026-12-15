@@ -65,8 +65,8 @@ const C_OUT: Color = Color("#2A1E24")
 ## Хозяину, когда оставшихся покупателей встречать некому: иначе тишина у прилавка читается
 ## как «покупатели кончились». Первый раз за игру — что с этим делать, дальше — коротко, что
 ## просят: по строке на покупателя, как прежнее «У прилавка Сметанка: просит…».
-const NOTE_WAIT_FIRST: String = "Покупатели ждут тебя у прилавка: просят %s. Положи товар в сундук рядом — придут и без тебя."
-const NOTE_WAIT: String = "У прилавка ждут тебя: просят %s."
+const NOTE_WAIT_FIRST: String = "Покупатели ждут тебя у прилавка: просят %s. Положи товар в сундук рядом — придут и без тебя."   # i18n: таблица
+const NOTE_WAIT: String = "У прилавка ждут тебя: просят %s."   # i18n: таблица
 
 ## Чей прилавок: uid профиля (−1 — ничей, 0 — из одиночной игры), ник для подписи.
 var owner_uid: int = -1
@@ -361,10 +361,10 @@ func _tell_wait(st: Dictionary) -> void:
 	_wait_told = key
 	var asks: String = Farm.rest_text(owner_uid)
 	if boss.has_meta("stall_wait_taught"):
-		boss.tell(NOTE_WAIT % asks, Color(0.85, 0.9, 1.0))
+		boss.tell(tr(NOTE_WAIT) % asks, Color(0.85, 0.9, 1.0))
 		return
 	boss.set_meta("stall_wait_taught", true)
-	boss.tell(NOTE_WAIT_FIRST % asks, Color(0.85, 0.9, 1.0))
+	boss.tell(tr(NOTE_WAIT_FIRST) % asks, Color(0.85, 0.9, 1.0))
 
 
 ## Терпение покупателя стоит: его заказа в сундуках рядом нет, а хозяин далеко — или
@@ -418,7 +418,7 @@ func _arrive(id: int, n: int, price: int) -> Dictionary:
 	_sound("cat_meow", -13.0, _rng.randf_range(1.15, 1.45))
 	c["goods"] = _chest_with(id, n) != null
 	if not bool(c["goods"]):
-		_tell_owner("У прилавка %s: просит %s." % [Farm.customer_name(who), Farm.order_text(id, n)])
+		_tell_owner(tr("У прилавка %s: просит %s.") % [Farm.customer_name(who), Farm.order_text(id, n)])
 	queue_redraw()
 	return c
 
@@ -564,18 +564,19 @@ func _sell(c: Dictionary, hero, by_hand: bool, by_seller: bool = false) -> void:
 	_sound("coin", -9.0, 1.0 + 0.06 * float(mini(streak, 8)))
 	var said: String = ""
 	if int(res["star"]) > 0:
-		said = "Прилавок получил звезду %d из %d! Открылось: %s." % [int(res["star"]), Farm.STARS_MAX,
-				String(Farm.STAR_GIFTS[int(res["star"]) - 1])]
+		said = tr("Прилавок получил звезду %d из %d! Открылось: %s.") % [int(res["star"]), Farm.STARS_MAX,
+				tr(String(Farm.STAR_GIFTS[int(res["star"]) - 1]))]
 	elif green and streak == int(Balance.STALL_STREAK[0]):
-		said = "Серия %d! Рыбок теперь в полтора раза больше — не упусти покупателя." % streak
+		said = tr("Серия %d! Рыбок теперь в полтора раза больше — не упусти покупателя.") % streak
 	elif green and streak == int(Balance.STALL_STREAK[1]):
-		said = "Серия %d! Рыбок теперь вдвое больше." % streak
+		said = tr("Серия %d! Рыбок теперь вдвое больше.") % streak
 	elif first:
-		said = "Первая покупка! Успевай, пока полоска зелёная: сердечки ведут к звезде, а три довольных подряд — рыбок в полтора раза больше."
+		# Целая строка — ключ: её переводит тот, кто покажет (p.tell, _tell_owner).
+		said = "Первая покупка! Успевай, пока полоска зелёная: сердечки ведут к звезде, а три довольных подряд — рыбок в полтора раза больше."   # i18n: таблица
 	elif not green:
-		said = "Покупатель заждался: рыбки есть, а сердечка нет."
+		said = "Покупатель заждался: рыбки есть, а сердечка нет."   # i18n: таблица
 	elif by_hand and hero != null and not is_owner(hero):
-		said = "%s: спасибо! Рыбки — тебе, сердечко — прилавку." % Farm.customer_name(int(c["who"]))
+		said = tr("%s: спасибо! Рыбки — тебе, сердечко — прилавку.") % Farm.customer_name(int(c["who"]))
 	if said != "":
 		if by_hand and hero != null and is_instance_valid(hero) and hero.has_method("tell"):
 			hero.tell(said, Color(0.75, 1.0, 0.7))
@@ -600,12 +601,12 @@ func _walk_away(c: Dictionary) -> void:
 	hearts = int(Farm.state(owner_uid)["hearts"])
 	streak = 0
 	_sound("cat_meow", -12.0, 0.75)
-	var said: String = "%s ушёл без покупки: не дождался %s." % [Farm.customer_name(int(c["who"])),
+	var said: String = tr("%s ушёл без покупки: не дождался %s.") % [Farm.customer_name(int(c["who"])),
 			Farm.order_text(int(c["id"]), int(c["n"]))]
 	if int(res["streak"]) >= int(Balance.STALL_STREAK[0]):
-		said += " Серия оборвалась."
+		said += tr(" Серия оборвалась.")
 	if bool(res["heart"]):
-		said += " За день ушли трое — минус сердечко."
+		said += tr(" За день ушли трое — минус сердечко.")
 	_tell_owner(said, Color(1.0, 0.75, 0.55))
 	queue_redraw()
 
@@ -656,48 +657,48 @@ func interact(p) -> void:
 func status_line() -> String:
 	match why:
 		Why.NOBODY:
-			return "Прилавок ничей. Сними его и поставь сам — тогда к тебе придут покупатели."
+			return tr("Прилавок ничей. Сними его и поставь сам — тогда к тебе придут покупатели.")
 		Why.SPARE:
-			return "Работает только один твой прилавок — тот, что поставлен первым. Этот закрыт."
+			return tr("Работает только один твой прилавок — тот, что поставлен первым. Этот закрыт.")
 	var c: Dictionary = waiting()
 	if not c.is_empty():
 		if seller.worker > 0:
-			return "%s просит %s. Положи товар в сундук рядом — %s отдаст, или принеси в рюкзаке и отдай здесь." % [
+			return tr("%s просит %s. Положи товар в сундук рядом — %s отдаст, или принеси в рюкзаке и отдай здесь.") % [
 					Farm.customer_name(int(c["who"])), Farm.order_text(int(c["id"]), int(c["n"])), seller.worker_name()]
-		return "%s просит %s. Положи товар в сундук рядом — возьмёт сам, или принеси в рюкзаке и отдай здесь." % [
+		return tr("%s просит %s. Положи товар в сундук рядом — возьмёт сам, или принеси в рюкзаке и отдай здесь.") % [
 				Farm.customer_name(int(c["who"])), Farm.order_text(int(c["id"]), int(c["n"]))]
 	var tail: String = stars_line()
 	match why:
 		Why.FAR:
-			return "Прилавок закрыт: хозяин далеко. Покупатели приходят, пока он рядом — или пока за прилавок может встать работник."
+			return tr("Прилавок закрыт: хозяин далеко. Покупатели приходят, пока он рядом — или пока за прилавок может встать работник.")
 		Why.NIGHT:
-			return "Прилавок спит до утра. %s %s" % [forecast_line(), tail]
+			return tr("Прилавок спит до утра. %s %s") % [forecast_line(), tail]
 		Why.DONE:
-			return "На сегодня покупатели кончились. %s %s" % [forecast_line(), tail]
+			return tr("На сегодня покупатели кончились. %s %s") % [forecast_line(), tail]
 	if waits_owner:
-		return "Покупатели ждут хозяина у прилавка: их товара в сундуках рядом нет. Товар в сундуке — придут и без хозяина. %s" % tail
+		return tr("Покупатели ждут хозяина у прилавка: их товара в сундуках рядом нет. Товар в сундуке — придут и без хозяина. %s") % tail
 	if not has_chest:
-		return "Прилавок открыт. Поставь рядом сундук с товаром — покупатели будут брать сами. %s" % tail
+		return tr("Прилавок открыт. Поставь рядом сундук с товаром — покупатели будут брать сами. %s") % tail
 	if seller.worker > 0:
-		return "Прилавок открыт, за ним %s: %s. %s" % [seller.worker_name(), seller.state_text(), tail]
-	return "Прилавок открыт: покупатель скоро придёт. Свободный работник сам встанет за прилавок. %s" % tail
+		return tr("Прилавок открыт, за ним %s: %s. %s") % [seller.worker_name(), seller.state_text(), tail]
+	return tr("Прилавок открыт: покупатель скоро придёт. Свободный работник сам встанет за прилавок. %s") % tail
 
 
 ## «Завтра спросят: Яблоко, Уголь и Стекло.»
 func forecast_line() -> String:
-	return "Завтра спросят: %s." % Farm.names_text(forecast) if not forecast.is_empty() else ""
+	return tr("Завтра спросят: %s.") % Farm.names_text(forecast) if not forecast.is_empty() else ""
 
 
 ## «Звёзд 2 из 5, до следующей — 3 сердечка.» и серия, если она есть.
 func stars_line() -> String:
 	var s: int = Farm.stars(hearts)
-	var out: String = "Звёзд %d из %d" % [s, Farm.STARS_MAX]
+	var out: String = tr("Звёзд %d из %d") % [s, Farm.STARS_MAX]
 	var need: int = Farm.hearts_to_next(hearts)
 	if need > 0:
-		out += ", до следующей — %d %s" % [need, Lore._plural(need, PackedStringArray(["сердечко", "сердечка", "сердечек"]))]
+		out += tr(", до следующей — %d %s") % [need, Lore._plural(need, PackedStringArray(["сердечко", "сердечка", "сердечек"]))]
 	out += "."
 	if Farm.mult_text(streak) != "":
-		out += " Серия %d: рыбок %s." % [streak, "вдвое больше" if Farm.mult_halves(streak) == 4 else "в полтора раза больше"]
+		out += tr(" Серия %d: рыбок %s.") % [streak, tr("вдвое больше") if Farm.mult_halves(streak) == 4 else tr("в полтора раза больше")]
 	return out
 
 
@@ -705,27 +706,27 @@ func stars_line() -> String:
 func logic_hint() -> String:
 	match why:
 		Why.NOBODY:
-			return "Прилавок ничей: сними и поставь сам"
+			return tr("Прилавок ничей: сними и поставь сам")
 		Why.SPARE:
-			return "Прилавок закрыт: работает другой твой"
+			return tr("Прилавок закрыт: работает другой твой")
 	var c: Dictionary = can_serve(Game.player)
 	if not c.is_empty():
-		return "[E] — отдать: %s" % Farm.order_text(int(c["id"]), int(c["n"]))
+		return tr("[E] — отдать: %s") % Farm.order_text(int(c["id"]), int(c["n"]))
 	c = waiting()
 	if not c.is_empty():
-		return "[E] — просят: %s" % Farm.order_text(int(c["id"]), int(c["n"]))
+		return tr("[E] — просят: %s") % Farm.order_text(int(c["id"]), int(c["n"]))
 	match why:
 		Why.FAR:
-			return "Прилавок закрыт: хозяин далеко"
+			return tr("Прилавок закрыт: хозяин далеко")
 		Why.NIGHT, Why.DONE:
-			return "[E] — что спросят завтра"
+			return tr("[E] — что спросят завтра")
 	if waits_owner:
-		return "Покупатели ждут хозяина у прилавка"
+		return tr("Покупатели ждут хозяина у прилавка")
 	if not has_chest:
-		return "Поставь рядом сундук с товаром"
+		return tr("Поставь рядом сундук с товаром")
 	if seller.worker > 0 and seller.state != Workplace.St.COME:
-		return "[E] — за прилавком %s, ждём покупателя" % seller.worker_name()
-	return "[E] — прилавок открыт, ждём покупателя"
+		return tr("[E] — за прилавком %s, ждём покупателя") % seller.worker_name()
+	return tr("[E] — прилавок открыт, ждём покупателя")
 
 
 func pickup_denied() -> String:
@@ -735,7 +736,7 @@ func pickup_denied() -> String:
 ## Чужой прилавок не забрать (у хоста спрашивают про героя, который снимает, — и про прокси).
 func pickup_denied_for(hero) -> String:
 	if owner_uid >= 0 and hero != null and is_instance_valid(hero) and not mine(hero):
-		return "Это прилавок котика %s" % (owner_nick if owner_nick != "" else "другого игрока")
+		return tr("Это прилавок котика %s") % (owner_nick if owner_nick != "" else tr("другого игрока"))
 	return ""
 
 
