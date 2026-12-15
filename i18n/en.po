@@ -5462,6 +5462,10 @@ msgid "Найден секретный рецепт края — %s"
 msgstr "The land's secret recipe was found — %s"
 
 #: scripts/world/chronicle.gd
+msgid "Порода в шахте соседа кончилась — открыта новая рядом, уже %d-я"
+msgstr "The neighbour's mine ran out of rock — a new one was opened nearby, mine no. %d"
+
+#: scripts/world/chronicle.gd
 msgid "Хозяйство котика %s стало общим — построек: %d"
 msgstr "%s's farm became shared — buildings: %d"
 
@@ -5644,6 +5648,14 @@ msgid "блок"
 msgid_plural "блоков"
 msgstr[0] "block"
 msgstr[1] "blocks"
+
+#: scripts/world/keeper_rules.gd
+msgid "В старой шахте такой породы больше нет. Копаю новую рядом."
+msgstr "No more of that rock in the old mine. Digging a new one next to it."
+
+#: scripts/world/keeper_rules.gd
+msgid "В шахте пусто — открываю соседнюю."
+msgstr "The mine is empty — opening the next one."
 
 #: scripts/world/map_editor.gd
 msgid "Отменять нечего."

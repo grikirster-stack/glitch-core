@@ -242,8 +242,13 @@ static func keeper_stats() -> Dictionary:
 			gathers.append(IDs.I.keys()[int(item)])
 		else:
 			short.append(IDs.I.keys()[int(item)])
+	# Что он может накопать сам: все его шахты, с потолками и запретами (KeeperRules.mine_stock).
+	var rock: Dictionary = {}
+	var dug: Dictionary = KeeperRules.mine_stock(post.cell, bp)
+	for item in dug:
+		rock[IDs.I.keys()[int(item)]] = int(dug[item])
 	var out: Dictionary = {"name": k["name"], "placed": true, "post": [post.cell.x - World.W / 2, post.cell.y],
-			"cells": bp.size(), "blocks": need.size(),
+			"cells": bp.size(), "blocks": need.size(), "mine": rock,
 			# Блоки эталона, которых в сундуке нет: not_in_stock — и добыть негде (починит, только
 			# если принесут); gathers — добудет сам, как игрок.
 			"not_in_stock": short, "gathers": gathers,
