@@ -112,6 +112,9 @@ const SKIP_TRIES: int = 3
 ## клеток; строка «твоё: …» называет столько видов вещей, остальное — «и ещё N».
 const PLACED_MAX: int = 512
 const MINE_SHOWN: int = 3
+## Что игрок положил в сундук, а соседу не пригодится, он через столько секунд выставляет у
+## таблички: сундук — для его запаса, а не чужой склад. До этого «Забрать своё» вернёт всё разом.
+const JUNK_WAIT: float = 20.0
 const C_MINE: Color = Color(0.8, 0.92, 1.0)
 const C_POST: Color = Color("#8E623E")
 const C_POST_D: Color = Color("#5E3F27")
@@ -246,6 +249,9 @@ var _lent: Dictionary = {}
 ## домой в этой ходке (uid → {предмет → штук}).
 var _placed: Dictionary = {}
 var _finds_of: Dictionary = {}
+## Хост: через сколько секунд он выставит у таблички положенное игроками, что ему не
+## пригодится (JUNK_WAIT с последнего такого вклада; −1 — выставлять нечего).
+var _junk_t: float = -1.0
 var _say_lines: PackedStringArray = PackedStringArray()
 ## Дорога ходки (WorkerPath) в px от середины поста и для какой цели она считана.
 var _path: PackedVector2Array = PackedVector2Array()
@@ -314,8 +320,12 @@ func _process(delta: float) -> void:
 	if not head_wait and not head_busy():
 		head_rest += delta
 	_tick_reply(delta)
+	if _junk_t > 0.0:
+		_junk_t = maxf(0.0, _junk_t - delta)
 	match state:
 		St.HOME, St.WAIT:
+			if _junk_t == 0.0:
+				_junk_out()
 			_greet()
 			_tick_patch(delta)
 			_scan_t -= delta
@@ -1025,22 +1035,39 @@ func _head_load(v) -> void:
 		head_wait = head_site >= 0 and head_site < sites_n and head_rect.size.x > 0
 
 
-## Вернулся: находки и лишнее — в сундук (не влезло — на землю у поста), сразу новая сверка.
+## Вернулся: лишнее и находки, которые ему пригодятся, — в сундук (не влезло — на землю у
+## поста); что не пригодится — у таблички: сундук для его запаса. Сразу новая сверка.
 func _come_home() -> void:
 	var box: Chest = chest()
-	for src in [_finds, _bag]:
-		for item in (src as Dictionary):
-			if int(src[item]) > 0:
-				_stow(box, int(item), int(src[item]))
-	# Блоки игроков, снятые с его построек: в сундуке они числятся за теми, кто их ставил.
+	var need: Dictionary = wanted()
+	for item in _bag:
+		if int(_bag[item]) > 0:
+			_stow(box, int(item), int(_bag[item]))
+	# Находки: добытое и чужие блоки, о которых неизвестно, чьи они. Что с дерева упало сверх
+	# брёвен (семечки, плоды) и блоки, которыми он не строит, — к табличке: бери кто хочет.
+	for item in _finds:
+		if int(_finds[item]) <= 0:
+			continue
+		if need.has(item):
+			_stow(box, int(item), int(_finds[item]))
+		else:
+			_lay_out(int(item), int(_finds[item]))
+	# Блоки игроков, снятые с его построек: нужные ему лежат в сундуке и числятся за теми, кто
+	# их ставил; остальные ждут хозяев у таблички.
 	for who in _finds_of:
 		var kept: Dictionary = {}
+		var laid: Dictionary = {}
 		for item in (_finds_of[who] as Dictionary):
-			var got: int = _stow(box, int(item), int(_finds_of[who][item]))
+			var n: int = int(_finds_of[who][item])
+			if not need.has(item):
+				_lay_out(int(item), n, int(who))
+				laid[int(item)] = n
+				continue
+			var got: int = _stow(box, int(item), n)
 			if got > 0:
 				_owe(_back, int(who), int(item), got)
 				kept[int(item)] = got
-		_tell_back(int(who), kept)
+		_tell_back(int(who), kept, laid)
 	_owes_fit()
 	_finds.clear()
 	_finds_of.clear()
@@ -1307,6 +1334,8 @@ func note_put(hero, before: Dictionary) -> void:
 			_owe(_lent, uid, int(item), d)
 			if need.has(item):
 				help += d
+			else:
+				_junk_t = JUNK_WAIT   # не пригодится: полежит и будет выставлено у таблички
 	_note_help(_nick_of(hero), help)
 
 
@@ -1429,15 +1458,71 @@ func chest_note(hero) -> String:
 	return Tr.s("В сундуке соседа лежит твоё: %s. Вернёт кнопка «Забрать своё».") % list_text(mine)
 
 
-## Блоки героя uid, снятые с построек соседа, легли в сундук: сказать ему, если он в мире.
-func _tell_back(uid: int, kept: Dictionary) -> void:
-	if kept.is_empty():
+## Блоки героя uid сняты с построек соседа: kept легли в его сундук, laid — у таблички.
+## Сказать герою, если он в мире.
+func _tell_back(uid: int, kept: Dictionary, laid: Dictionary = {}) -> void:
+	var hero: Node = _hero_by(uid)
+	if hero == null:
 		return
+	if not kept.is_empty():
+		hero.tell(Tr.s("Твои блоки с постройки соседа — в его сундуке: %s. Вернёт кнопка «Забрать своё».")
+				% list_text(kept), C_MINE)
+	if not laid.is_empty():
+		hero.tell(Tr.s("Твои блоки с постройки соседа лежат у его таблички: %s.") % list_text(laid), C_MINE)
+
+
+## Живой герой с таким uid, который может услышать строку (null — его нет в мире).
+static func _hero_by(uid: int) -> Node:
 	for h in Game.players:
 		if _alive(h) and WormPets.uid_of(h) == uid and h.has_method("tell"):
-			h.tell(Tr.s("Твои блоки с постройки соседа — в его сундуке: %s. Вернёт кнопка «Забрать своё».")
-					% list_text(kept), C_MINE)
-			return
+			return h
+	return null
+
+
+## Выставить у таблички n предметов item: ему они не пригодятся. uid >= 0 — вещь героя: она
+## его ждёт и по сроку уборки не рассыпается (на выделенном сервере взять её может только он).
+## Ничья вещь лежит, как любая находка: не подобрали — рассыплется.
+func _lay_out(item: int, n: int, uid: int = -1) -> void:
+	if n <= 0:
+		return
+	var e: ItemEntity = ItemEntity.drop(item, n, global_position + Vector2(0.0, -4.0))
+	if uid >= 0:
+		e.keep()
+		e.wait_for(uid)
+
+
+## Что игроки положили в сундук, а ему не пригодится, — к табличке (срок JUNK_WAIT вышел, он
+## дома). Хозяину сказано, где это лежит. Сундук остаётся для его запаса: чужим складом и
+## сейфом он не становится, и забить его ненужным нельзя.
+func _junk_out() -> void:
+	_junk_t = -1.0
+	var box: Chest = chest()
+	if box == null or _lent.is_empty():
+		return
+	_owes_fit()
+	var need: Dictionary = wanted()
+	var changed: bool = false
+	for who in _lent.keys():
+		var laid: Dictionary = {}
+		for item in (_lent[who] as Dictionary).keys():
+			if need.has(item):
+				continue
+			var n: int = mini(int(_lent[who][item]), int(stock_of(box).get(item, 0)))
+			if n <= 0:
+				continue
+			_take_from(box, int(item), n)
+			_lay_out(int(item), n, int(who))
+			laid[int(item)] = n
+		for item in laid:
+			_owe(_lent, int(who), int(item), -int(laid[item]))
+		if laid.is_empty():
+			continue
+		changed = true
+		var hero: Node = _hero_by(int(who))
+		if hero != null:
+			hero.tell(Tr.s("Соседу это не пригодится — лежит у его таблички: %s.") % list_text(laid), C_MINE)
+	if changed:
+		InvOps.chest_changed(box)
 
 
 ## Постройка игрока (раздатчик, тележка, заводной котик, прилавок) хотела взять из его
@@ -1445,12 +1530,7 @@ func _tell_back(uid: int, kept: Dictionary) -> void:
 func tell_no_take(taker) -> void:
 	if taker == null or not is_instance_valid(taker):
 		return
-	var uid: int = NetLapse.keeper_of(taker)
-	var hero: Node = null
-	for h in Game.players:
-		if _alive(h) and WormPets.uid_of(h) == uid:
-			hero = h
-			break
+	var hero: Node = _hero_by(NetLapse.keeper_of(taker))
 	if not NetLapse._tell_once("neighbour:%d" % taker.get_instance_id(), hero):   # i18n: нет — ключ памяти
 		return
 	var item: int = MachineBase.machine_item_id(String(taker.get("kind")))
@@ -1954,6 +2034,8 @@ func load_state(d: Dictionary) -> void:
 	_lent = _owes_load(owes.get("lent", {})) if owes is Dictionary else {}
 	_placed.clear()
 	_finds_of.clear()
+	# Срок «выставить ненужное» в файл не идёт: после загрузки он начинается заново.
+	_junk_t = JUNK_WAIT if not _lent.is_empty() else -1.0
 	state = St.HOME
 	trip_cells = Vector2i.ZERO
 	progress = 0.0
