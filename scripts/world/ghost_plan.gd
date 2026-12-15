@@ -55,7 +55,7 @@ var _tipped: bool = false
 static func start(s: Dictionary, anchor: Vector2i) -> GhostPlan:
 	stop()
 	var g: GhostPlan = GhostPlan.new()
-	g.title = String(s.get("title", "Схема"))
+	g.title = String(s.get("title", UNTITLED))
 	var rows: int = 1
 	for c in s.get("cells", []):
 		rows = maxi(rows, int(c[1]) + 1)
@@ -145,9 +145,15 @@ static func stop() -> void:
 	active = null
 
 
-## «1 блок», «3 блока», «12 блоков».
+## «1 блок», «3 блока», «12 блоков» — на языке игрока («3 blocks»): для ленты и окна.
 static func blocks(n: int) -> String:
 	return "%d %s" % [n, Lore._plural(n, PackedStringArray(["блок", "блока", "блоков"]))]
+
+
+## «7 блоков» по-русски на любом языке: так число блоков записано в схему — её название и
+## строка уходят в профиль, в мир и в код другу. Показ — blocks() через line_shown/title_shown.
+static func blocks_key(n: int) -> String:
+	return "%d %s" % [n, Tr.n_source(n, BLOCK_FORMS)]
 
 
 ## Вид постройки предмета ("" — ставится не постройкой).
@@ -288,7 +294,7 @@ func _check() -> void:
 	if pending() == 0 and not cells.is_empty() and _done_t < 0.0:
 		_done_t = 0.0
 		completed += 1
-		Game.notify("Схема «%s» собрана! Включай и пробуй." % title, Color(0.6, 1.0, 0.7))
+		Game.notify(tr("Схема «%s» собрана! Включай и пробуй.") % title_shown(title), Color(0.6, 1.0, 0.7))
 		Sfx.play("fanfare", -6.0)
 		var at: Vector2 = World.cell_to_world(cells[0]["c"]) + Vector2(0.0, -48.0)
 		if UI.fireworks != null and is_instance_valid(UI.fireworks):
@@ -310,9 +316,9 @@ func fuel_tip() -> String:
 		elif Net.is_authority() and em.coal <= 0 and em.burn_left <= 0.0:
 			sun_only += 1
 	if dark > 0:
-		return "Огонёк не горит — схема ждёт. Возьми уголь в лапу и нажми E у огонька"
+		return tr("Огонёк не горит — схема ждёт. Возьми уголь в лапу и нажми E у огонька")
 	if sun_only > 0:
-		return "Огонёк горит от солнца. На ночь и под крышей дай ему уголь: уголь в лапу и E"
+		return tr("Огонёк горит от солнца. На ночь и под крышей дай ему уголь: уголь в лапу и E")
 	return ""
 
 
@@ -413,18 +419,97 @@ static func capture(center: Vector2i, by: String) -> Dictionary:
 			"beams": beams, "by": by, "steps": Array(AUTO_STEPS)}
 
 
-## Шаги, которые тетрадь сама пишет в запомненную схему.
+## Шаги, которые тетрадь сама пишет в запомненную схему (ключи: показ переводит их сам).
+# i18n: таблица
 const AUTO_STEPS: Array[String] = [
 	"Нажимай на призраки — нужный блок встанет и настроится сам.",
 	"Огоньку нужен уголь или солнце.", "Нажми, включи, наступи — и смотри, что будет."]
 
+## Слова, которые тетрадь сама пишет в схему, — русские ключи на любом языке: схема уходит в
+## профиль, в мир и в код другу, и по ним тетрадь узнаёт свои слова (SchemeBook.own_title,
+## SchemeBook.tame). Показ переводит их сам: title_shown, line_shown, label_shown.
+# i18n: таблица
+const UNTITLED: String = "Схема"
+# i18n: таблица
+const TITLE_MINE: String = "Моя схема %d"
+# i18n: таблица
+# TRANSLATORS: название схемы, вставленной по коду друга; повтор получает номер: «Схема друга 2»
+const TITLE_FRIEND: String = "Схема друга"
+# i18n: таблица
+# TRANSLATORS: название схемы без своего названия; %s — «7 блоков»
+const TITLE_BLOCKS: String = "Схема на %s"
+# i18n: таблица
+# TRANSLATORS: строка «что это» запомненной схемы: «Схема котика Мурзик: 7 блоков.»
+const LINE_BY: String = "Схема котика %s: %s."
+# i18n: таблица
+const LINE_PLAIN: String = "Схема: %s."
+const BLOCK_FORMS: Array = ["блок", "блока", "блоков"]   # i18n: нет — ключ схемы, русские формы
 
-## Строка «что это» запомненной схемы: её тетрадь пишет сама.
+
+## Строка «что это» запомненной схемы: её тетрадь пишет сама — ключом (line_shown).
 static func auto_line(by: String, n: int) -> String:
-	return "Схема котика %s: %s." % [by, blocks(n)] if by != "" else "Схема: %s." % blocks(n)
+	return LINE_BY % [by, blocks_key(n)] if by != "" else LINE_PLAIN % blocks_key(n)
+
+
+static var _shown_re: Dictionary = {}
+
+
+static func _re(key: String, pattern: String) -> RegEx:
+	if not _shown_re.has(key):
+		var r: RegEx = RegEx.new()
+		r.compile(pattern)
+		_shown_re[key] = r
+	return _shown_re[key]
+
+
+## Название схемы на языке игрока. Свои слова тетради («Моя схема 3», «Схема друга 2»,
+## «Схема на 7 блоков», «Схема», встроенные страницы) переводим; название игрока и слова
+## каталога docs/schemes остаются как написаны.
+static func title_shown(t: String) -> String:
+	var m: RegExMatch = _re("title", "^(Моя схема (\\d{1,3})|Схема друга|Схема на (\\d{1,2}) блок(а|ов)?)( \\d{1,3})?$").search(t)   # i18n: нет
+	if m == null:
+		return Tr.s(t)
+	var tail: String = m.get_string(5)
+	if m.get_string(2) != "":
+		return Tr.s(TITLE_MINE) % int(m.get_string(2)) + tail
+	if m.get_string(3) != "":
+		return Tr.s(TITLE_BLOCKS) % blocks(int(m.get_string(3))) + tail
+	return Tr.s(TITLE_FRIEND) + tail
+
+
+## Строка «что это» на языке игрока: строку, которую тетрадь пишет сама, переводим (и ту,
+## что успела записаться с английским «7 blocks»), свою строку игрока — нет.
+static func line_shown(line: String) -> String:
+	var m: RegExMatch = _re("line", "^Схема котика (.+): (\\d{1,3}) (блок(а|ов)?|blocks?)\\.$").search(line)   # i18n: нет
+	if m != null:
+		return Tr.s(LINE_BY) % [m.get_string(1), blocks(int(m.get_string(2)))]
+	m = _re("plain", "^Схема: (\\d{1,3}) (блок(а|ов)?|blocks?)\\.$").search(line)   # i18n: нет
+	if m != null:
+		return Tr.s(LINE_PLAIN) % blocks(int(m.get_string(1)))
+	return Tr.s(line)
+
+
+## Подпись клетки на языке игрока: «ДА» — «YES», «ДО» — «C», «0,5 с» — «0.5 s», «осн. 2» —
+## «base 2»; «≥3» и стрелка — как есть.
+static func label_shown(tag: String) -> String:
+	if tag == "":
+		return ""
+	var shown: String = Tr.s(tag)
+	if shown != tag:
+		return shown
+	var m: RegExMatch = _re("secs", "^(\\d{1,2})(,(\\d))? с$").search(tag)   # i18n: нет
+	if m != null:
+		var num: String = m.get_string(1) + ("." + m.get_string(3) if m.get_string(3) != "" else "")
+		return Tr.decimal(num) + " " + Tr.s("с", "секунды")
+	m = _re("base", "^осн\\. ?(\\d{1,2})$").search(tag)   # i18n: нет
+	if m != null:
+		return Tr.s("осн. %d") % int(m.get_string(1))
+	return tag
 
 
 ## Подписи клеток, которые ставит сама игра (label_of и встроенные страницы тетради).
+# i18n: таблица
+# TRANSLATORS: подпись клетки в тетради схем: режим заслонки «ДА»/«НЕ», режим датчика — заглавными, коротко
 const LABELS: Array[String] = ["ДА", "НЕ", "ДЕНЬ", "НОЧЬ", "ВРАГ", "→"]
 static var _label_re: RegEx = null
 
@@ -438,7 +523,7 @@ static func label_ok(text: String) -> bool:
 	if _label_re == null:
 		_label_re = RegEx.new()
 		# «≥3» — порог нейрона, «0,5 с» и «2 с» — задержка и мигалка, «осн. 2» — основание счётчика.
-		_label_re.compile("^(≥\\d{1,2}|\\d{1,2}(,\\d)? с|осн\\. ?\\d{0,2})$")
+		_label_re.compile("^(≥\\d{1,2}|\\d{1,2}(,\\d)? с|осн\\. ?\\d{0,2})$")   # i18n: нет
 	return _label_re.search(text) != null
 
 
@@ -449,7 +534,7 @@ static func _inside(c: Vector2i, lo: Vector2i, hi: Vector2i) -> bool:
 ## Подпись клетки в тетради: режим заслонки, нота, задержка, режим датчика.
 static func label_of(m) -> String:
 	if m is Shutter:
-		return "ДА" if (m as Shutter).mode == Shutter.MODE_YES else "НЕ"
+		return "ДА" if (m as Shutter).mode == Shutter.MODE_YES else "НЕ"   # i18n: нет — ключ подписи
 	if m is MeowPiano:
 		return MeowPiano.NOTES[posmod(int(m.dir), MeowPiano.NOTES.size())]
 	if m is BeamDelay:
@@ -457,11 +542,11 @@ static func label_of(m) -> String:
 	if m is BeamBlinker:
 		return seconds_key(float((m as BeamBlinker).half_ticks()) / float(Balance.LOGIC_HZ))
 	if m is BeamSensor:
-		return ["ДЕНЬ", "НОЧЬ", "ВРАГ"][posmod(int(m.dir), 3)]
+		return ["ДЕНЬ", "НОЧЬ", "ВРАГ"][posmod(int(m.dir), 3)]   # i18n: нет — ключ подписи
 	if m is Neuron:
 		return "≥%d" % (m as Neuron).threshold   # порог: сколько «за» нужно, чтобы загореться
 	if m is BeamCounter:
-		return "осн. %d" % (m as BeamCounter).base()   # основание: сколько цифр у разряда
+		return "осн. %d" % (m as BeamCounter).base()   # i18n: нет — ключ подписи: основание, сколько цифр у разряда
 	return ""
 
 
@@ -520,9 +605,9 @@ func _draw() -> void:
 		for e in cells:
 			var w: Vector2 = World.cell_to_world(e["c"])
 			top = Vector2(minf(top.x, w.x), minf(top.y, w.y))
-		var line: String = "%s · осталось %d" % [title, pending()]
+		var line: String = tr("%s · осталось %d") % [title_shown(title), pending()]
 		if busy_n > 0:
-			line += " · занято %d" % busy_n
+			line += tr(" · занято %d") % busy_n
 		# Обводка: надпись читается и на светлом небе, и на тёмной породе.
 		var where: Vector2 = Vector2(top.x - 8.0, top.y - 13.0)
 		draw_string_outline(font, where, line, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, 2, Color(0.03, 0.06, 0.1, 0.9))

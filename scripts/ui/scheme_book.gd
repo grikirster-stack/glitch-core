@@ -35,7 +35,10 @@ const C_OK: Color = Color(0.55, 0.95, 0.6)
 const C_MISS: Color = Color(1.0, 0.72, 0.5)
 
 ## Страница: title, line — что делает, cells — [x, y, предмет, подпись], beams —
-## [x0, y0, x1, y1, цвет Beams], steps — шаги, quest — задание Звездочёта.
+## [x0, y0, x1, y1, цвет Beams], steps — шаги, quest — задание Звездочёта. Слова — ключи:
+## по ним тетрадь узнаёт свою страницу в схеме из кода друга (_base_words); показ переводит.
+# i18n: таблица
+# TRANSLATORS: тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 const PAGES: Array = [
 	{"title": "Автодверь", "line": "Нажал кнопку — дверь открыта 2 секунды.",
 		"cells": [[0, 1, IDs.I.EMBER, "", 0, Beams.R], [2, 1, IDs.I.BUTTON, "", -1, -1],
@@ -227,7 +230,7 @@ static func clean(v) -> Dictionary:
 	for st in d.get("steps", []):
 		if steps.size() < 4:
 			steps.append(String(st).left(120))
-	return {"title": String(d.get("title", "Схема")).left(40), "line": String(d.get("line", "")).left(120),
+	return {"title": String(d.get("title", GhostPlan.UNTITLED)).left(40), "line": String(d.get("line", "")).left(120),
 			"cells": cells, "beams": beams, "steps": steps, "by": String(d.get("by", "")).left(24)}
 
 
@@ -238,7 +241,7 @@ static var _own_title_re: RegEx = null
 static func own_title(t: String) -> bool:
 	if _own_title_re == null:
 		_own_title_re = RegEx.new()
-		_own_title_re.compile("^(Моя схема|Схема друга|Схема на \\d{1,2} блок(а|ов)?)( \\d{1,3})?$")
+		_own_title_re.compile("^(Моя схема|Схема друга|Схема на \\d{1,2} блок(а|ов)?)( \\d{1,3})?$")   # i18n: нет — ключи названий
 	return _own_title_re.search(t) != null
 
 
@@ -274,13 +277,13 @@ static func tame(v, free: bool = true) -> Dictionary:
 	var n: int = (c["cells"] as Array).size()
 	if not free:
 		if not own_title(String(c["title"])):
-			c["title"] = "Схема на %s" % GhostPlan.blocks(n)
+			c["title"] = GhostPlan.TITLE_BLOCKS % GhostPlan.blocks_key(n)
 		c["line"] = GhostPlan.auto_line(String(c["by"]), n)
 		c["steps"] = Array(GhostPlan.AUTO_STEPS)
 		return c
 	c["title"] = String(ChatFilter.clean(String(c["title"]), 40)["text"])
 	if String(c["title"]) == "":
-		c["title"] = "Схема"
+		c["title"] = GhostPlan.UNTITLED
 	c["line"] = String(ChatFilter.clean(String(c["line"]), 120)["text"])
 	var steps: Array = []
 	for st in c["steps"]:
@@ -369,14 +372,14 @@ func _tab_rect() -> Rect2:
 ## длинный, внизу их не видно), дальше страницы и заголовки разделов.
 ## [{kind: "page" | "head" | "capture" | "paste", page, text}].
 func _rows() -> Array:
-	var out: Array = [{"kind": "capture", "text": "+ Запомнить мою схему"},
-			{"kind": "paste", "text": "+ Вставить схему по коду"}]
+	var out: Array = [{"kind": "capture", "text": tr("+ Запомнить мою схему")},
+			{"kind": "paste", "text": tr("+ Вставить схему по коду")}]
 	var ps: Array = pages()
 	var last: String = ""
 	for i in ps.size():
 		var src: String = String(ps[i]["src"])
 		if src != last and src != "base":
-			out.append({"kind": "head", "text": "МОИ СХЕМЫ" if src == "mine" else "СХЕМЫ ЭТОГО МИРА"})
+			out.append({"kind": "head", "text": tr("МОИ СХЕМЫ") if src == "mine" else tr("СХЕМЫ ЭТОГО МИРА")})
 		last = src
 		out.append({"kind": "page", "page": i})
 	return out
@@ -409,13 +412,13 @@ func _buttons() -> Array:
 	var cur: Dictionary = current()
 	var building: bool = GhostPlan.active != null and is_instance_valid(GhostPlan.active)
 	# В мастерской (ADR-011) схема встаёт целиком — и кнопка называется по делу.
-	var list: Array = [["build", "Поставить схему" if Game.creative else "Построить по схеме"]]
+	var list: Array = [["build", tr("Поставить схему") if Game.creative else tr("Построить по схеме")]]
 	if building:
-		list.append(["stop", "Убрать" if _tall else "Убрать призрак"])
-	list.append(["code", "Код"])
+		list.append(["stop", tr("Убрать") if _tall else tr("Убрать призрак")])
+	list.append(["code", tr("Код", "кнопка схемы")])
 	if String(cur["src"]) == "mine":
-		list.append(["share", "В мир"])
-		list.append(["del", "Удалить"])
+		list.append(["share", tr("В мир")])
+		list.append(["del", tr("Удалить")])
 	var out: Array = []
 	var font: Font = ThemeDB.fallback_font
 	var bh: float = _btn_h()
@@ -514,7 +517,7 @@ func press(id: String) -> void:
 			if Game.editing and MapEditor.instance != null and is_instance_valid(MapEditor.instance):
 				close()
 				MapEditor.instance.arm_stamp(s)
-				last_note = "Схема «%s» — у курсора: клик ставит её целиком." % String(s["title"])
+				last_note = tr("Схема «%s» — у курсора: клик ставит её целиком.") % GhostPlan.title_shown(String(s["title"]))
 				return
 			var ghost: GhostPlan = GhostPlan.start(s, GhostPlan.anchor_for(p, s))
 			close()
@@ -525,29 +528,29 @@ func press(id: String) -> void:
 				if left == 0:
 					# В ленту про это уже сказал сам призрак («Схема … собрана! Включай и пробуй») —
 					# второй строкой то же самое не повторяем.
-					last_note = "Схема «%s» поставлена целиком: блоки даром, огоньки с углём." % String(s["title"])
+					last_note = tr("Схема «%s» поставлена целиком: блоки даром, огоньки с углём.") % GhostPlan.title_shown(String(s["title"]))
 				else:
-					_say("Схема «%s»: встало %s, ждёт %s. Освободи красные клетки и нажми на призрак — блок встанет сам."
-							% [String(s["title"]), GhostPlan.blocks(built), GhostPlan.blocks(left)])
+					_say(tr("Схема «%s»: встало %s, ждёт %s. Освободи красные клетки и нажми на призрак — блок встанет сам.")
+							% [GhostPlan.title_shown(String(s["title"])), GhostPlan.blocks(built), GhostPlan.blocks(left)])
 				_reveal()
 				queue_redraw()
 				return
-			_say("Призрак схемы «%s» — рядом с тобой. Нажимай на призраки: нужный блок встанет и настроится сам!"
-					% String(s["title"]))
+			_say(tr("Призрак схемы «%s» — рядом с тобой. Нажимай на призраки: нужный блок встанет и настроится сам!")
+					% GhostPlan.title_shown(String(s["title"])))
 			# Чего не хватает и что мешает — сразу, а не красными рамками без слов.
 			var lack: String = lack_text(GhostPlan.missing(s, p.inv))
 			if lack != "":
-				Game.notify("Для схемы не хватает: %s" % lack, Color(1.0, 0.86, 0.45))
+				Game.notify(tr("Для схемы не хватает: %s") % lack, Color(1.0, 0.86, 0.45))
 			if ghost.blocked() > 0:
-				Game.notify("Призраку тесно: красные клетки заняты (%d). Освободи их или встань на свободное место"
+				Game.notify(tr("Призраку тесно: красные клетки заняты (%d). Освободи их или встань на свободное место")
 						% ghost.blocked(), Color(1.0, 0.75, 0.55))
 		"stop":
 			GhostPlan.stop()
-			_say("Призрак убран.")
+			_say(tr("Призрак убран."))
 		"share":
-			var nick: String = String(UI.player.nick) if UI.player != null else "котик"
+			var nick: String = String(UI.player.nick) if UI.player != null else tr("котик")
 			Game.share_scheme(cur["s"], nick)
-			_say("Схема «%s» — в тетради этого мира: её увидят все, кто здесь играет." % String(cur["s"]["title"]))
+			_say(tr("Схема «%s» — в тетради этого мира: её увидят все, кто здесь играет.") % GhostPlan.title_shown(String(cur["s"]["title"])))
 		"del":
 			var mine: Array = Profile.read_schemes()
 			var i: int = int(cur["i"])
@@ -555,7 +558,7 @@ func press(id: String) -> void:
 				mine.remove_at(i)
 				Profile.write_schemes(mine)
 			page = clampi(page - 1, 0, pages().size() - 1)
-			_say("Схема удалена.")
+			_say(tr("Схема удалена."))
 	_reveal()
 	queue_redraw()
 
@@ -576,26 +579,26 @@ func capture() -> void:
 	var p = UI.player
 	if p == null or not is_instance_valid(p):
 		return
-	var nick: String = String(p.nick) if String(p.nick) != "" else "котик"
+	var nick: String = String(p.nick) if String(p.nick) != "" else tr("котик")
 	# В редакторе карты котика нет: «рядом» — вокруг клетки, где был курсор.
 	var editing: bool = Game.editing and MapEditor.instance != null and is_instance_valid(MapEditor.instance) \
 			and MapEditor.instance.focus != MapEditor.NO_CELL
 	var center: Vector2i = MapEditor.instance.focus if editing else World.world_to_cell(p.global_position)
 	var s: Dictionary = GhostPlan.capture(center, nick)
 	if s.is_empty():
-		_say("У курсора нет блоков логики. Наведи на низ своей схемы и открой тетрадь." if editing
-				else "Рядом нет блоков логики. Построй схему и встань рядом с ней.")
+		_say(tr("У курсора нет блоков логики. Наведи на низ своей схемы и открой тетрадь.") if editing
+				else tr("Рядом нет блоков логики. Построй схему и встань рядом с ней."))
 		return
 	var mine: Array = Profile.read_schemes()
-	s["title"] = "Моя схема %d" % (mine.size() + 1)
+	s["title"] = GhostPlan.TITLE_MINE % (mine.size() + 1)
 	mine.append(clean(s))
 	while mine.size() > MINE_MAX:
 		mine.remove_at(0)
 	Profile.write_schemes(mine)
 	page = PAGES.size() + mine.size() - 1
 	_reveal()
-	_say("Запомнила «%s»: %s. «Код» на её странице — отправить другу, «В мир» — всем на сервере." % [
-			s["title"], GhostPlan.blocks((s["cells"] as Array).size())])
+	_say(tr("Запомнила «%s»: %s. «Код» на её странице — отправить другу, «В мир» — всем на сервере.") % [
+			GhostPlan.title_shown(String(s["title"])), GhostPlan.blocks((s["cells"] as Array).size())])
 
 
 # ------------------------------------------------------------------ КОД СХЕМЫ
@@ -612,11 +615,11 @@ func copy_code() -> String:
 	var s: Dictionary = current()["s"]
 	last_code = SchemeCode.encode(s)
 	if last_code == "":
-		_say("В этой схеме нет блоков — кода не получилось.")
+		_say(tr("В этой схеме нет блоков — кода не получилось."))
 		return ""
 	if clipboard_ok():
 		DisplayServer.clipboard_set(last_code)
-	_say("Код схемы «%s» скопирован. Отправь его другу: у него «+ Вставить схему по коду»." % String(s["title"]))
+	_say(tr("Код схемы «%s» скопирован. Отправь его другу: у него «+ Вставить схему по коду».") % GhostPlan.title_shown(String(s["title"])))
 	return last_code
 
 
@@ -625,15 +628,15 @@ func paste_code(text: String = "") -> bool:
 	if text == "" and clipboard_ok():
 		text = DisplayServer.clipboard_get()
 	if text.strip_edges() == "":
-		_say("Буфер обмена пуст. Скопируй код схемы — он начинается с «%s» — и нажми ещё раз." % SchemeCode.PREFIX)
+		_say(tr("Буфер обмена пуст. Скопируй код схемы — он начинается с «%s» — и нажми ещё раз.") % SchemeCode.PREFIX)
 		return false
 	var s: Dictionary = SchemeCode.decode(text)
 	if s.is_empty():
-		_say("Схема не вставилась: %s." % SchemeCode.last_error)
+		_say(tr("Схема не вставилась: %s.") % SchemeCode.last_error)
 		return false
 	var mine: Array = Profile.read_schemes()
 	if String(s["title"]) == "":
-		s["title"] = "Схема друга"
+		s["title"] = GhostPlan.TITLE_FRIEND
 	# Та же схема уже есть — открываем её; то же название у другой — добавляем номер.
 	var base: String = String(s["title"])
 	var n: int = 1
@@ -655,22 +658,22 @@ func paste_code(text: String = "") -> bool:
 	if same >= 0:
 		page = _mine_page(same)
 		_reveal()
-		_say("Схема «%s» уже есть в тетради — открыла её." % String(s["title"]))
+		_say(tr("Схема «%s» уже есть в тетради — открыла её.") % GhostPlan.title_shown(String(s["title"])))
 		queue_redraw()
 		return true
 	if mine.size() >= MINE_MAX:
-		_say("В тетради уже %d своих схем — удали лишнюю, и место найдётся." % MINE_MAX)
+		_say(tr("В тетради уже %d своих схем — удали лишнюю, и место найдётся.") % MINE_MAX)
 		return false
 	mine.append(s)
 	Profile.write_schemes(mine)
 	page = _mine_page(mine.size() - 1)
 	_reveal()
 	if Game.creative:
-		_say("Схема «%s» в тетради: %s. «Поставить схему» — и она встанет рядом целиком." % [String(s["title"]),
-				GhostPlan.blocks((s["cells"] as Array).size())])
+		_say(tr("Схема «%s» в тетради: %s. «Поставить схему» — и она встанет рядом целиком.") % [
+				GhostPlan.title_shown(String(s["title"])), GhostPlan.blocks((s["cells"] as Array).size())])
 	else:
-		_say("Схема «%s» в тетради: %s. «Построить по схеме» поставит призрак." % [String(s["title"]),
-				GhostPlan.blocks((s["cells"] as Array).size())])
+		_say(tr("Схема «%s» в тетради: %s. «Построить по схеме» поставит призрак.") % [
+				GhostPlan.title_shown(String(s["title"])), GhostPlan.blocks((s["cells"] as Array).size())])
 	queue_redraw()
 	return true
 
@@ -711,22 +714,23 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.05, 0.6))
 	draw_rect(_pr, Color(0.06, 0.07, 0.09, 1.0))
 	draw_rect(_pr, C_EDGE, false, 2.0)
-	var tr: Rect2 = _tab_rect()
+	var tab_r: Rect2 = _tab_rect()
 	var title_y: float = o.y + (34.0 if touch else 26.0)
-	draw_string(font, Vector2(o.x + 16, title_y), "ТЕТРАДЬ СХЕМ", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["body"], C_TEXT)
+	var head: String = tr("ТЕТРАДЬ СХЕМ")
+	draw_string(font, Vector2(o.x + 16, title_y), head, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["body"], C_TEXT)
 	# Подзаголовок: у пальца — в строку с названием (шапка одна), с мышью — под ним.
-	var sub: String = "логика на лучах: что куда поставить"
+	var sub: String = tr("логика на лучах: что куда поставить")
 	if touch:
-		var tw: float = font.get_string_size("ТЕТРАДЬ СХЕМ", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["body"]).x
-		var room: float = tr.position.x - 12.0 - (o.x + 16.0 + tw + 14.0)
+		var tw: float = font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["body"]).x
+		var room: float = tab_r.position.x - 12.0 - (o.x + 16.0 + tw + 14.0)
 		if font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"]).x <= room:
 			draw_string(font, Vector2(o.x + 16.0 + tw + 14.0, title_y), sub, HORIZONTAL_ALIGNMENT_LEFT, room, UI.FONT["small"], C_DIM)
 	else:
-		draw_string(font, Vector2(o.x + 16, o.y + 44), sub, HORIZONTAL_ALIGNMENT_LEFT, tr.position.x - o.x - 28.0, UI.FONT["small"], C_DIM)
-	draw_rect(tr, Color(0.12, 0.12, 0.10))
-	draw_rect(tr, C_EDGE, false, 1.0)
-	draw_string(font, tr.position + Vector2(0, floorf(tr.size.y * 0.5) + 6.0), "‹ Журнал", HORIZONTAL_ALIGNMENT_CENTER,
-			tr.size.x, UI.FONT["small"], C_TEXT)
+		draw_string(font, Vector2(o.x + 16, o.y + 44), sub, HORIZONTAL_ALIGNMENT_LEFT, tab_r.position.x - o.x - 28.0, UI.FONT["small"], C_DIM)
+	draw_rect(tab_r, Color(0.12, 0.12, 0.10))
+	draw_rect(tab_r, C_EDGE, false, 1.0)
+	draw_string(font, tab_r.position + Vector2(0, floorf(tab_r.size.y * 0.5) + 6.0), tab_text(), HORIZONTAL_ALIGNMENT_CENTER,
+			tab_r.size.x, UI.FONT["small"], C_TEXT)
 	var cr: Rect2 = _close_rect()
 	draw_rect(cr, Color(0.12, 0.12, 0.10))
 	draw_rect(cr, C_EDGE, false, 1.0)
@@ -735,10 +739,19 @@ func _draw() -> void:
 	draw_line(cc + Vector2(7, -7), cc + Vector2(-7, 7), C_TEXT, 2.0)
 	_draw_list(font)
 	_draw_page(font)
-	draw_string(font, o + Vector2(16, _pr.size.y - 10),
-			"Тап по схеме — открыть   палец — листать   × — закрыть" if touch
-			else "ЛКМ по схеме — открыть   ↑↓ — листать   N — закрыть   J — журнал",
+	draw_string(font, o + Vector2(16, _pr.size.y - 10), help_line(touch),
 			HORIZONTAL_ALIGNMENT_LEFT, _pr.size.x - 32.0, UI.FONT["small"], Color(0.7, 0.72, 0.78, 0.9))
+
+
+## Подпись вкладки «‹ Журнал» в шапке.
+func tab_text() -> String:
+	return tr("‹ Журнал")
+
+
+## Строка управления внизу окна.
+func help_line(touch: bool) -> String:
+	return tr("Тап по схеме — открыть   палец — листать   × — закрыть") if touch \
+			else tr("ЛКМ по схеме — открыть   ↑↓ — листать   N — закрыть   J — журнал")
 
 
 func _draw_list(font: Font) -> void:
@@ -767,7 +780,7 @@ func _draw_list(font: Font) -> void:
 		elif r.has_point(mp):
 			draw_rect(r, Color(0.14, 0.14, 0.11, 0.9))
 		var s: Dictionary = ps[i]["s"]
-		var title: String = String(s["title"])
+		var title: String = GhostPlan.title_shown(String(s["title"]))
 		if String(ps[i]["src"]) == "base":
 			title = "%d. %s" % [i + 1, title]
 		var col: Color = C_TEXT
@@ -796,12 +809,9 @@ func _draw_page(font: Font) -> void:
 	var fs: int = UI.FONT["small"]
 	if not _tall:
 		draw_line(Vector2(x - 9, r.position.y), Vector2(x - 9, r.end.y), Color(1, 1, 1, 0.1), 1.0)
-	draw_string(font, Vector2(x, r.position.y + 16), String(p["title"]), HORIZONTAL_ALIGNMENT_LEFT, w, UI.FONT["body"], C_TEXT)
-	var line: String = String(p.get("line", ""))
-	if bool(p.get("quest", false)) and Game.lock_quest == 1:
-		line = "★ Задание Звездочёта: собери у обсерватории. " + line
-	elif String(cur["src"]) == "world" and String(p.get("by", "")) != "":
-		line = "Схема котика %s — из тетради этого мира." % String(p["by"])
+	draw_string(font, Vector2(x, r.position.y + 16), GhostPlan.title_shown(String(p["title"])), HORIZONTAL_ALIGNMENT_LEFT, w,
+			UI.FONT["body"], C_TEXT)
+	var line: String = page_line(cur)
 	draw_string(font, Vector2(x, r.position.y + 34), line, HORIZONTAL_ALIGNMENT_LEFT, w, fs, C_DIM)
 	var side: bool = not _tall and r.size.y < 360.0
 	var bh: float = _btn_h()
@@ -818,7 +828,7 @@ func _draw_page(font: Font) -> void:
 	var steps: Array = []
 	var steps_h: float = 0.0
 	for st in p.get("steps", []):
-		var text: String = HUD.device_words(String(st))
+		var text: String = HUD.device_words(Tr.s(String(st)))
 		var h: float = minf(font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, steps_w - 22.0, fs).y,
 				3.0 * font.get_height(fs))
 		steps.append([text, maxf(20.0, h) + 4.0])
@@ -856,6 +866,18 @@ func _draw_page(font: Font) -> void:
 	_draw_need(need_at, font, p, r.end.x)
 
 
+## Строка «что делает» страницы на языке игрока: у задания Звездочёта — с заданием, у схемы
+## мира — чья она.
+static func page_line(cur: Dictionary) -> String:
+	var p: Dictionary = cur["s"]
+	var line: String = GhostPlan.line_shown(String(p.get("line", "")))
+	if bool(p.get("quest", false)) and Game.lock_quest == 1:
+		return Tr.s("★ Задание Звездочёта: собери у обсерватории. ") + line
+	if String(cur["src"]) == "world" and String(p.get("by", "")) != "":
+		return Tr.s("Схема котика %s — из тетради этого мира.") % String(p["by"])
+	return line
+
+
 ## Клетки схемы по центру рамки: лучи линиями цвета, поверх — иконки построек. Большая
 ## своя схема — клетки мельче, чтобы влезла.
 func _draw_diagram(box: Rect2, p: Dictionary, font: Font) -> void:
@@ -883,7 +905,7 @@ func _draw_diagram(box: Rect2, p: Dictionary, font: Font) -> void:
 		var tex: Texture2D = DB.item_texture(int(c[2]))
 		if tex != null:
 			draw_texture_rect(tex, r, false)
-		var tag: String = String(c[3])
+		var tag: String = GhostPlan.label_shown(String(c[3]))
 		if tag != "" and cell >= 24.0:
 			draw_string(font, Vector2(at.x - 8.0, at.y + cell + 12.0), tag, HORIZONTAL_ALIGNMENT_CENTER, cell + 16.0,
 					UI.FONT["small"], Color(1.0, 0.86, 0.45))
@@ -891,8 +913,9 @@ func _draw_diagram(box: Rect2, p: Dictionary, font: Font) -> void:
 
 ## «Нужно:» — иконки и сколько; хватает в рюкзаке — зелёным.
 func _draw_need(at: Vector2, font: Font, p: Dictionary, right: float) -> void:
-	draw_string(font, at + Vector2(0, 20), "Нужно:", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], C_DIM)
-	var x: float = at.x + 64.0
+	var need: String = tr("Нужно:")
+	draw_string(font, at + Vector2(0, 20), need, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], C_DIM)
+	var x: float = at.x + maxf(64.0, font.get_string_size(need, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"]).x + 10.0)
 	var inv = UI.player.inv if UI.player != null and is_instance_valid(UI.player) else null
 	var nd: Dictionary = need_of(p)
 	for id in nd.keys():
