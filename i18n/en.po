@@ -6640,6 +6640,10 @@ msgid "Тап по ячейке переложит стопку: из сунду
 msgstr "Tap a slot to move the stack: from chest to backpack or back. Again — cancel."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Твоё: {n} шт. Вернёт кнопка «Забрать своё»."
+msgstr "Yours: {n}. The “Take mine” button returns it."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Теперь можно сделать: %s"
 msgstr "Now you can make: %s"
 
