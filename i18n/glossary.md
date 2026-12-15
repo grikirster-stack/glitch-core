@@ -45,7 +45,10 @@
 | Радужное ядро | Rainbow Core | |
 | огонёк | ember | живой огонь-помощник |
 | задачки котика | kitty puzzles | двенадцать целей заводного котика в журнале; «решена» — «solved» |
-| заводной котик, пульт, лента | clockwork kitty, console, tape | исполнитель с лентой команд. Команды — одним словом, как на кнопке: step, turn, up, down, wait, take, put, paint, place, dig; блоки — repeat, while, if, else, end. Причина отказа — хвост фразы, со строчной: «стена» — «wall», «сундук полон» — «the chest is full». Кнопка «на место» — “Home” |
+| заводной котик, пульт, лента | clockwork kitty, console, tape | исполнитель с лентой команд. Команды — одним словом, как на кнопке: step, turn, up, down, wait, take, put, paint, place, dig; блоки — repeat, while, if, else, end. Клетка ленты и клетка, по которой котик шагает, — square: «на клетку вперёд» — «one square forward» |
+| «не могу», «не понимаю» | can't, don't understand | два разных отказа котика, их не смешиваем: «не могу» — команду не выполнить («Can't: wall»), «не понимаю» — блоки ленты не сходятся («Don't understand: no “end”»). Причина — хвост фразы, со строчной и без артикля в начале: котик заводной и говорит отрывисто — «сундук полон» — «chest is full», «далеко от пульта» — «too far from console», «клетка занята» — «spot is taken» |
+| окно пульта | RUN, STOP, HOME, SLOW: ON / SLOW: OFF, remove, clear, cards, TAKES: ANY | подписи — в том же регистре, что по-русски; в тексте кнопку зовут тем же словом в кавычках: «нажми «пуск»» — «press “run”», ««На место» сотрёт» — «“Home” wipes it». Плашка — «Console: …»: «лента пуста» — «the tape is empty», «команд на ленте — 3» — «commands — 3» (число после тире: слову не нужна форма по числу) |
+| перфокарты | punch cards | MINE, THIS WORLD'S, SAVE TAPE, PASTE CODE, TO TAPE, TO WORLD, TAKE IT, CODE, DELETE; «Карта 3» — «Card 3»; лента на карте — словами команд через запятую: «repeat 3, step, end» |
 | пыхтун, пыхтуны | puffer, puffers | зверьки, что несут яйца: «гнездо пыхтунов» — «the puffers' nest» |
 | Город котиков | Cat City | край котолёта; «в Городе» — «in the City» |
 | ратуша, пекарня, лавка | town hall, bakery, shop | дома Города котиков: «рыбная лавка» — «fish shop» |

@@ -433,6 +433,7 @@ msgid "коричневый"
 msgstr "brown"
 
 #: scripts/core/atelier.gd
+#: scripts/ui/clockwork_panel.gd
 msgid "котик"
 msgstr "kitty"
 
@@ -2569,6 +2570,30 @@ msgid "Это сундук соседа: забрать его нельзя."
 msgstr "This is the neighbor's chest: you cannot pick it up."
 
 #: scripts/machines/clockwork_console.gd
+msgid "{word}: {why} (команда {i} — «{cmd}»)"
+msgstr "{word}: {why} (command {i} — “{cmd}”)"
+
+#: scripts/machines/clockwork_console.gd
+msgid "«Иначе» ставят внутри «если» — и только один раз."
+msgstr "“Else” goes inside “if” — and only once."
+
+#: scripts/machines/clockwork_console.gd
+msgid "«Конец» встаёт сам — вместе со своим блоком."
+msgstr "“End” comes by itself — together with its block."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Блок в блоке — можно, третий внутрь — нельзя."
+msgstr "A block inside a block is fine, a third one inside is not."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Блоку нужны две клетки: ему и его «конец». На ленте места нет."
+msgstr "A block needs two squares: itself and its “end”. The tape has no room."
+
+#: scripts/machines/clockwork_console.gd
+msgid "В этой ячейке рюкзака пусто."
+msgstr "This backpack slot is empty."
+
+#: scripts/machines/clockwork_console.gd
 msgid "Вверх — на ступеньку высотой в один блок."
 msgstr "Up — onto a step one block high."
 
@@ -2601,8 +2626,40 @@ msgid "Копай — блок перед котиком уходит в сун�
 msgstr "Dig — the block in front goes into the console's chest."
 
 #: scripts/machines/clockwork_console.gd
+msgid "Котик берёт то, что лежит в сундуке первым."
+msgstr "The kitty takes whatever comes first in the chest."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Котик берёт только: %s."
+msgstr "The kitty takes only: %s."
+
+#: scripts/machines/clockwork_console.gd
 msgid "Кругом — котик поворачивается в другую сторону."
 msgstr "Turn — the kitty turns to face the other way."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Лента полна: на ней 16 команд."
+msgstr "The tape is full: it holds 16 commands."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Лента пуста: сначала собери команды."
+msgstr "The tape is empty: add some commands first."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Не понимаю: лишний «конец». Этот «конец» ничего не закрывает: убери его."
+msgstr "Don't understand: extra “end”. This “end” closes nothing: remove it."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Не понимаю: много блоков. Блок в блоке — можно, третий внутрь — нельзя."
+msgstr "Don't understand: too many blocks. A block inside a block is fine, a third one inside is not."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Не понимаю: нет «если». «Иначе» ставят внутри «если» — и только один раз."
+msgstr "Don't understand: no “if”. “Else” goes inside “if” — and only once."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Не понимаю: нет «конец». У блока нет «конец»: поставь его после команд блока."
+msgstr "Don't understand: no “end”. The block has no “end”: put it after the block's commands."
 
 #: scripts/machines/clockwork_console.gd
 msgid "Повтори — команды до «конец» идут несколько раз."
@@ -2621,16 +2678,60 @@ msgid "Положи — груз в сундук или постройку пе�
 msgstr "Put — the load into the chest or machine in front."
 
 #: scripts/machines/clockwork_console.gd
+msgid "Поправь ленту."
+msgstr "Fix the tape."
+
+#: scripts/machines/clockwork_console.gd
 msgid "Поставь — блок из сундука у пульта встаёт перед котиком."
 msgstr "Place — a block from the console's chest goes in front."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Пульт: %s · [E] — лента"
+msgstr "Console: %s · [E] — tape"
+
+#: scripts/machines/clockwork_console.gd
+msgid "Пульт: %s · [E] — лента и пуск"
+msgstr "Console: %s · [E] — tape and run"
+
+#: scripts/machines/clockwork_console.gd
+msgid "Пульт: готово · [E] — лента"
+msgstr "Console: done · [E] — tape"
+
+#: scripts/machines/clockwork_console.gd
+msgid "Пульт: лента пуста · [E] — собрать"
+msgstr "Console: the tape is empty · [E] — build it"
+
+#: scripts/machines/clockwork_console.gd
+msgid "Пульт: не могу — %s · [E] — лента"
+msgstr "Console: can't — %s · [E] — tape"
+
+#: scripts/machines/clockwork_console.gd
+msgid "Пульт: не понимаю ленту · [E] — поправить"
+msgstr "Console: don't understand the tape · [E] — fix it"
+
+#: scripts/machines/clockwork_console.gd
+msgid "Такой команды котик не знает."
+msgstr "The kitty doesn't know that command."
+
+#: scripts/machines/clockwork_console.gd
+msgid "Такую вещь котику не показать."
+msgstr "You can't show the kitty that item."
+
+#: scripts/machines/clockwork_console.gd
+msgid "У блока нет «конец»: поставь его после команд блока."
+msgstr "The block has no “end”: put it after the block's commands."
 
 #: scripts/machines/clockwork_console.gd
 msgid "Шаг — на клетку вперёд. Стена или обрыв — котик встанет."
 msgstr "Step — one square forward. A wall or a cliff stops the kitty."
 
 #: scripts/machines/clockwork_console.gd
+msgid "Этот «конец» ничего не закрывает: убери его."
+msgstr "This “end” closes nothing: remove it."
+
+#: scripts/machines/clockwork_console.gd
 msgid "блок не копается"
-msgstr "this block can't be dug"
+msgstr "this can't be dug"
 
 #: scripts/machines/clockwork_console.gd
 msgid "вверх"
@@ -2657,8 +2758,12 @@ msgid "глубоко"
 msgstr "too deep"
 
 #: scripts/machines/clockwork_console.gd
+msgid "готово: лента пройдена до конца"
+msgstr "done: the tape ran to the end"
+
+#: scripts/machines/clockwork_console.gd
 msgid "далеко от пульта"
-msgstr "too far from the console"
+msgstr "too far from console"
 
 #: scripts/machines/clockwork_console.gd
 msgid "если"
@@ -2669,12 +2774,20 @@ msgid "жди"
 msgstr "wait"
 
 #: scripts/machines/clockwork_console.gd
+msgid "идёт: команда {i} из {n}"
+msgstr "running: command {i} of {n}"
+
+#: scripts/machines/clockwork_console.gd
 msgid "иначе"
 msgstr "else"
 
 #: scripts/machines/clockwork_console.gd
 msgid "клетка занята"
-msgstr "the spot is taken"
+msgstr "spot is taken"
+
+#: scripts/machines/clockwork_console.gd
+msgid "команд на ленте — %d"
+msgstr "commands — %d"
 
 #: scripts/machines/clockwork_console.gd
 msgid "конец"
@@ -2693,12 +2806,24 @@ msgid "лапы пусты"
 msgstr "paws are empty"
 
 #: scripts/machines/clockwork_console.gd
+msgid "лента пуста"
+msgstr "the tape is empty"
+
+#: scripts/machines/clockwork_console.gd
 msgid "лишний «конец»"
-msgstr "an extra “end”"
+msgstr "extra “end”"
 
 #: scripts/machines/clockwork_console.gd
 msgid "много блоков"
 msgstr "too many blocks"
+
+#: scripts/machines/clockwork_console.gd
+msgid "не могу"
+msgstr "can't"
+
+#: scripts/machines/clockwork_console.gd
+msgid "не понимаю"
+msgstr "don't understand"
 
 #: scripts/machines/clockwork_console.gd
 msgid "некуда положить"
@@ -2766,11 +2891,11 @@ msgstr "wall"
 
 #: scripts/machines/clockwork_console.gd
 msgid "сундук полон"
-msgstr "the chest is full"
+msgstr "chest is full"
 
 #: scripts/machines/clockwork_console.gd
 msgid "сундук пуст"
-msgstr "the chest is empty"
+msgstr "chest is empty"
 
 #: scripts/machines/dispenser.gd
 msgid "Сундук рядом заперт: хозяина нет в мире"
@@ -3338,8 +3463,208 @@ msgid "жалоба"
 msgstr "report"
 
 #: scripts/ui/clockwork_panel.gd
+msgid "«%s» теперь и в твоих картах — под номером %d."
+msgstr "“%s” is now in your cards too — as number %d."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "«%s» — в картах этого мира: её увидят все, кто здесь играет."
+msgstr "“%s” is in this world's cards: everyone who plays here will see it."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "«%s» — на ленте. «Пуск» — котик выполнит её."
+msgstr "“%s” is on the tape. “Run” — the kitty will do it."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "«Пуск» — ещё раз с того места, где котик стоит."
+msgstr "“Run” — again from where the kitty stands."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "«Пуск» — котик выполнит их по порядку."
+msgstr "“Run” — the kitty will do them in order."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "БЕРЁТ: %s"
+msgstr "TAKES: %s"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "БЕРЁТ: ЛЮБОЕ"
+msgstr "TAKES: ANY"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Берёт только: %s."
+msgstr "Takes only: %s."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Буфер обмена пуст. Скопируй код карты — он начинается с «%s»."
+msgstr "The clipboard is empty. Copy a card code — it starts with “%s”."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "В МИР"
+msgstr "TO WORLD"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "В лапах: %s."
+msgstr "In its paws: %s."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "В рюкзаке пусто: показать нечего. Положи туда вещь — и покажи её котику"
+msgstr "Your backpack is empty. Put an item in it, then show it to the kitty"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "В этом мире карт пока нет. Свою карту сюда отправляет кнопка «В мир» — её увидят все, кто здесь играет."
+msgstr "This world has no cards yet. The “to world” button sends your card here — everyone who plays here will see it."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "ВЗЯТЬ СЕБЕ"
+msgstr "TAKE IT"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "ВСТАВИТЬ КОД"
+msgstr "PASTE CODE"
+
+#: scripts/ui/clockwork_panel.gd
 msgid "ЗАВОДНОЙ КОТИК"
 msgstr "CLOCKWORK KITTY"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "ЗАПИСАТЬ ЛЕНТУ"
+msgstr "SAVE TAPE"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "КОД"
+msgstr "CODE"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Карта вставлена — под номером %d: %s."
+msgstr "Card pasted — as number %d: %s."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Карта не вставилась: %s."
+msgstr "The card was not pasted: %s."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Карта стёрта."
+msgstr "Card deleted."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Код карты скопирован. Отправь его другу: у него — «вставить код»."
+msgstr "Card code copied. Send it to a friend: they tap “paste code”."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Код: %s"
+msgstr "Code: %s"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Котик остановился: поправь ленту и нажми «пуск»."
+msgstr "The kitty stopped: fix the tape and press “run”."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "ЛКМ по кнопкам   E/ESC — закрыть"
+msgstr "Click the buttons   E/ESC — close"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Лента записана на карту %d."
+msgstr "Tape saved to card %d."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Лента пуста: записывать нечего."
+msgstr "The tape is empty: nothing to save."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "МЕДЛЕННО: ДА"
+msgstr "SLOW: ON"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "МЕДЛЕННО: НЕТ"
+msgstr "SLOW: OFF"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "МОИ"
+msgstr "MINE"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "НА ЛЕНТУ"
+msgstr "TO TAPE"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "НА МЕСТО"
+msgstr "HOME"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Нажимай команды — они встают в ленту по порядку."
+msgstr "Tap commands — they go onto the tape in order."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Нажми на карту — увидишь, что на ней."
+msgstr "Tap a card to see what is on it."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "ПЕРФОКАРТЫ"
+msgstr "PUNCH CARDS"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "ПУЛЬТ — лента заводного котика"
+msgstr "CONSOLE — the clockwork kitty's tape"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "ПУСК"
+msgstr "RUN"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Повторов — %d. Нажми на клетку ещё раз — станет больше."
+msgstr "Repeats — %d. Tap the square again for more."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Повторов — %d: нажми на клетку «повтори» ещё раз — станет больше."
+msgstr "Repeats — %d: tap the “repeat” square again for more."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "СТЕРЕТЬ"
+msgstr "DELETE"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "СТОП"
+msgstr "STOP"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Самая старая карта ушла: их не больше %d."
+msgstr "The oldest card is gone: you can keep up to %d."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Своих карт пока нет. «Записать ленту» — и лента этого пульта ляжет на карту. Карта остаётся с тобой в любом мире."
+msgstr "You have no cards yet. “Save tape” puts this console's tape on a card. The card stays with you in any world."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Такую ленту котик не понимает — на карту она не ляжет."
+msgstr "The kitty doesn't understand this tape — it can't go on a card."
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Тап по кнопкам   × — закрыть"
+msgstr "Tap the buttons   × — close"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "Что брать из сундука? Покажи котику вещь из рюкзака"
+msgstr "What to take? Show the kitty an item from your backpack"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "ЭТОГО МИРА"
+msgstr "THIS WORLD'S"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "карты"
+msgstr "cards"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "любое"
+msgstr "any"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "очистить"
+msgstr "clear"
+
+#: scripts/ui/clockwork_panel.gd
+msgid "убрать"
+msgstr "remove"
 
 #: scripts/ui/controls_help.gd
 msgid "1 … 0, Ctrl и колесо"
@@ -5578,6 +5903,22 @@ msgid "рыбку"
 msgid_plural "рыбок"
 msgstr[0] "fish"
 msgstr[1] "fish"
+
+#: scripts/world/clockwork_cards.gd
+msgid "Карта %d"
+msgstr "Card %d"
+
+#: scripts/world/clockwork_cards.gd
+msgid "код оборван — скопируй его целиком"
+msgstr "the code is cut off — copy all of it"
+
+#: scripts/world/clockwork_cards.gd
+msgid "на карте лента, которую котик не поймёт"
+msgstr "the card holds a tape the kitty won't understand"
+
+#: scripts/world/clockwork_cards.gd
+msgid "это не код карты — он начинается с «%s»"
+msgstr "this is not a card code — one starts with “%s”"
 
 #: scripts/world/daily_task.gd
 msgid "{task} — {have} из {need}"

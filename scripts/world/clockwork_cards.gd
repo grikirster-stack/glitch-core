@@ -80,10 +80,19 @@ static func text(card: Dictionary) -> String:
 	return ", ".join(out)
 
 
+## То же на языке игрока — для окна пульта: «repeat 4, step, end». В файле мира, в коде карты
+## и в сценариях лента пишется словами text().
+static func shown_text(card: Dictionary) -> String:
+	var out: PackedStringArray = PackedStringArray()
+	for b in card.get("tape", []):
+		out.append(ClockworkConsole.cell_shown(int(b)))
+	return ", ".join(out)
+
+
 ## Как карту зовут: название из файла мира или «Карта N» (n — её место в списке с единицы).
 static func title(card: Dictionary, n: int) -> String:
 	var name: String = String(card.get("name", ""))
-	return name if name != "" else "Карта %d" % n
+	return name if name != "" else Tr.s("Карта %d") % n
 
 
 ## Добавить карту в список: та же лента уже есть — она переезжает в конец (с новым автором);
@@ -147,7 +156,7 @@ static func decode(source: String) -> Dictionary:
 	last_error = ""
 	var at: int = source.find(PREFIX)
 	if at < 0:
-		last_error = "это не код карты — он начинается с «%s»" % PREFIX
+		last_error = Tr.s("это не код карты — он начинается с «%s»") % PREFIX
 		return {}
 	var body: String = ""
 	for i in range(at + PREFIX.length(), source.length()):
@@ -158,7 +167,7 @@ static func decode(source: String) -> Dictionary:
 			break
 		body += source[i]
 	if body.length() < 2 or body.length() > 40:
-		last_error = "код оборван — скопируй его целиком"
+		last_error = Tr.s("код оборван — скопируй его целиком")
 		return {}
 	body = body.replace("-", "+").replace("_", "/")
 	while body.length() % 4 != 0:
@@ -166,7 +175,7 @@ static func decode(source: String) -> Dictionary:
 	var raw: PackedByteArray = Marshalls.base64_to_raw(body)
 	var card: Dictionary = clean({"tape": Array(raw)})
 	if card.is_empty():
-		last_error = "на карте лента, которую котик не поймёт"
+		last_error = Tr.s("на карте лента, которую котик не поймёт")
 	return card
 
 
