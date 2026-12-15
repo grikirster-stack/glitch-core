@@ -6637,7 +6637,7 @@ msgstr "Now you can make: %s"
 
 #: scripts/ui/inventory_panel.gd
 msgid "ЧТО ДЕРЖАТЬ — вещь из рюкзака и число"
-msgstr "WHAT TO KEEP — an item from the backpack and a number"
+msgstr "WHAT TO KEEP — an item and a number"
 
 #: scripts/ui/inventory_panel.gd
 msgid "ЧТО НОСИТЬ ЧЕРВЮ — %s"

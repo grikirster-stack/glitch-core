@@ -22,6 +22,8 @@ var fails: Array = []
 var checked: int = 0
 var cut: int = 0
 var cut_texts: Array = []
+## Подписи последнего замера (_audit): наследник читает в них язык (i18n_backpack).
+var last_entries: Array = []
 
 
 func run() -> void:
@@ -135,6 +137,7 @@ func _audit(label: String, mouse: Vector2) -> void:
 	await runner.get_tree().process_frame
 	var entries: Array = panel.text_audit
 	panel.text_audit = null
+	last_entries = entries
 	if entries.is_empty():
 		fails.append("%s: панель ничего не нарисовала" % label)
 		return
