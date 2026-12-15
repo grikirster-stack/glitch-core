@@ -741,6 +741,8 @@ const FEATHER_GO: String = "Ты птичка! Лети, пока перо св�
 const FEATHER_GO_TOUCH: String = "Ты птичка! Лети джойстиком, пока перо светится."   # i18n: таблица
 const FEATHER_OVER: String = "Перо погасло — ты снова котик."   # i18n: таблица
 const FEATHER_OVER_AIR: String = "Перо погасло — ты снова котик. Пёрышко опустит мягко."   # i18n: таблица
+## Перьев набралась дюжина (Balance.ELYTRA_FEATHERS) — из них шьют элитры (ADR-025, § 10).
+const FEATHER_DOZEN: String = "Дюжина перьев! Из них можно сшить элитры — открой рюкзак, рецепт уже там."   # i18n: таблица
 
 
 func is_bird() -> bool:
@@ -6247,12 +6249,26 @@ func _repair(best: MachineBase) -> void:
 
 
 func collect(item_id: int, count: int) -> int:
+	var feathers: int = inv.count_of(IDs.I.FEATHER) if item_id == IDs.I.FEATHER else 0
 	var left: int = inv.add(item_id, count)
 	if left < count:
 		_sfx_here("pickup", -16.0, randf_range(0.95, 1.15))
 	if left > 0:
 		_bag_full_note()
+	if item_id == IDs.I.FEATHER:
+		_feather_dozen(feathers)
 	return left
+
+
+## Подобрал перо — и их стала дюжина: сказать, что из дюжины шьют элитры (рецепт лапками,
+## ADR-025 § 10). Один раз на каждый набор — когда счёт перешёл черту; before — сколько перьев
+## было до этой находки. Тому, у кого элитры уже есть, не говорим: рецепт он видит и так, а
+## перья тратит на полёт. Говорит тот, кто считает героя (collect зовёт он же).
+func _feather_dozen(before: int) -> void:
+	var need: int = Balance.ELYTRA_FEATHERS
+	if before >= need or inv.count_of(IDs.I.FEATHER) < need or has_elytra() or Game.creative:
+		return
+	_notify(tr(FEATHER_DOZEN), FEATHER_COLOR, IDs.I.ELYTRA)
 
 
 ## Рюкзак полон, а предмет рядом лежит: подсказать, что делать (не чаще раза в 20 с).
