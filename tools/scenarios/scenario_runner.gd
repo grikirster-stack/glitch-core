@@ -103,7 +103,7 @@ const CI_SECONDS: Dictionary = {
 	"city_biome": 35,
 	"city_rooms": 30,
 	"city_shops": 20,
-	"city_ledges": 55,
+	"city_ledges": 68,
 	"house_roofs": 45,
 	"ninja_roofs": 40,
 	"kitten_roof": 60,

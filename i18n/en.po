@@ -809,6 +809,10 @@ msgid "Мяу! Варишь зелье? Один дар рецепта наше�
 msgstr "Meow! Brewing a potion? I know one gift of our land's recipe for sure: %s. The cauldron will tell you the rest: count the sparks above it!"
 
 #: scripts/autoload/game.gd
+msgid "Мяу! Варишь зелье? Один дар рецепта нашего края я знаю точно: {gift}. Второй записан в старой книжке — она на полке в доме, где живёт {who}. Третий подскажет котёл: считай искорки над ним!"
+msgstr "Meow! Brewing a potion? I know one gift of our land's recipe for sure: {gift}. The second is written in an old book on a shelf in the house where {who} lives. The cauldron will tell you the third: count the sparks above it!"
+
+#: scripts/autoload/game.gd
 msgid "Мяу-мяу! {kitten} залез на крышу и боится слезть. {owner} зовёт на помощь!"
 msgstr "Meow-meow! {kitten} climbed up on a roof and is too scared to come down. {owner} is calling for help!"
 
@@ -7379,8 +7383,16 @@ msgid "За городом растут колоски — на муку."
 msgstr "Wheat grows outside the city — for flour."
 
 #: scripts/entities/city_cat.gd
+msgid "Мур! С балкона весь город видно."
+msgstr "Purr! You can see the whole city from my balcony."
+
+#: scripts/entities/city_cat.gd
 msgid "Мур-р, гость! У нас тут улицы, не луга."
 msgstr "Purr, a guest! We have streets here, not meadows."
+
+#: scripts/entities/city_cat.gd
+msgid "Мяу! Смотри, канатка едет над крышами."
+msgstr "Meow! Look, the cable car is riding over the roofs."
 
 #: scripts/entities/city_cat.gd
 msgid "Мяу! Ты с котолёта?"
@@ -7391,12 +7403,20 @@ msgid "Мяу-мяу! Хорошего дня!"
 msgstr "Meow-meow! Have a nice day!"
 
 #: scripts/entities/city_cat.gd
+msgid "Ого, ты по карнизам залез? Ловко!"
+msgstr "Wow, you climbed up the ledges? Nimble!"
+
+#: scripts/entities/city_cat.gd
 msgid "Осторожно на мостовой — скользко после дождя."
 msgstr "Mind the cobbles — they are slippery after rain."
 
 #: scripts/entities/city_cat.gd
 msgid "Привет! Загляни в Мурград, это старый город."
 msgstr "Hi! Drop by Murgrad, it is the old town."
+
+#: scripts/entities/city_cat.gd
+msgid "Тс-с, у меня тут цветы. Не урони горшок!"
+msgstr "Shh, I have flowers here. Don't knock over the pot!"
 
 #: scripts/entities/giant_cat.gd
 msgid "Большой Мур отбил мячик лапой: он играет с тобой в пас!"
@@ -7475,6 +7495,10 @@ msgstr "Notice: “The tower clock keeps perfect time. Don't believe it? Climb u
 #: scripts/entities/house_interior.gd
 msgid "Раз монетка, два монетка… Мяу, сбился! Монетки тут — золотые рыбки."
 msgstr "One coin, two coins… Meow, lost count! The coins here are golden fish."
+
+#: scripts/entities/house_interior.gd
+msgid "Старая книжка с рецептами: «Мышиное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл»."
+msgstr "An old recipe book: “Mouse potion of our land. One of the three gifts is {gift}. The gardener and the cauldron know the rest.”"
 
 #: scripts/entities/house_interior.gd
 msgid "Флаг Города котиков: золотая рыбка на синем. Мяу-ура!"
@@ -7980,6 +8004,10 @@ msgstr "In the pot: %s. [E] with a gift — add it"
 #: scripts/machines/cauldron.gd
 msgid "В котле: %s. Нужно три разных дара — клади ещё."
 msgstr "In the pot: %s. It needs three different gifts — add more."
+
+#: scripts/machines/cauldron.gd
+msgid "Второй записан в старой книжке — на полке в доме, где живёт {who}."
+msgstr "The second is written in an old book on a shelf in the house where {who} lives."
 
 #: scripts/machines/cauldron.gd
 msgid "Готово: «Мышиное зелье»! Возьми в лапу и выпей — побегаешь мышкой."

@@ -8,6 +8,10 @@ extends Node2D
 ## прохожие, расставленные по сиду мира одинаково.
 ##
 ## Мячик на его улице (ADR-022, § 9) — горожанин подбегает и пинает его к герою: BallChaser.
+##
+## Горожанин на балкончике (#1010, on_balcony): стоит на плите своего дома, ходит от перил до
+## перил, смотрит на героя; здоровается, только когда тот залез к нему наверх. Перила — перед ним:
+## их прутья он рисует поверх себя. За мячиком с балкона не прыгает.
 
 const WALK_SPEED: float = 22.0
 ## Ближе — горожанин смотрит на героя; ещё ближе — здоровается.
@@ -31,6 +35,16 @@ const HELLOS: Array = [
 	"Привет! Загляни в Мурград, это старый город.",
 	"Мяу-мяу! Хорошего дня!",
 ]
+## Что говорит горожанин на балкончике тому, кто залез к нему наверх.
+# i18n: таблица
+const BALCONY_HELLOS: Array = [
+	"Мур! С балкона весь город видно.",
+	"Ого, ты по карнизам залез? Ловко!",
+	"Тс-с, у меня тут цветы. Не урони горшок!",
+	"Мяу! Смотри, канатка едет над крышами.",
+]
+## Сколько px от перил до середины горожанина на балкончике: тело — 12 px, и ещё пиксель.
+const BALCONY_MARGIN: float = 7.0
 
 var look: int = 0
 var facing: int = 1
@@ -43,6 +57,9 @@ var walk_to: float = 0.0
 
 ## Игра с мячиком (ADR-022, § 9): подбежать к мячику на своей улице и отдать пас герою.
 var chaser: BallChaser = BallChaser.new()
+## Балкончик, на котором он стоит (мировые px: перила сверху, плита снизу); пусто — на улице.
+var balcony: Rect2 = Rect2()
+var rail_color: Color = Color.BLACK
 
 var _target_x: float = 0.0
 var _idle_t: float = 0.0
@@ -70,6 +87,22 @@ static func create(i: int, seed: int, from: float, to: float, feet: float) -> Ci
 	return c
 
 
+## Горожанин номер i на балкончике br дома house (br — как в VillageHouse.deco "balconies": у
+## дома, плита — нижние 3 px): ступни на плите, гуляет от перил до перил.
+static func on_balcony(i: int, seed: int, house: VillageHouse, br: Rect2) -> CityCat:
+	var at: Vector2 = house.floor_left + br.position
+	var feet: float = at.y + br.size.y - 3.0
+	var c: CityCat = create(i, seed, at.x + BALCONY_MARGIN, at.x + br.size.x - BALCONY_MARGIN, feet - 11.0)
+	c.balcony = Rect2(at, br.size)
+	c.rail_color = house.balcony_iron()
+	return c
+
+
+## Стоит на балкончике, а не на улице.
+func on_balcony_now() -> bool:
+	return balcony.has_area()
+
+
 func _ready() -> void:
 	add_to_group("city_cat")
 	z_index = 4
@@ -84,8 +117,8 @@ func _process(delta: float) -> void:
 		chaser.drop()
 		return
 	# Мячик на его улице — бежит к нему, даже когда свой герой далеко: пинок считает хост, а у
-	# мячика может стоять герой клиента.
-	if chaser.tick(self, delta):
+	# мячика может стоять герой клиента. С балкончика за мячиком не прыгают.
+	if not on_balcony_now() and chaser.tick(self, delta):
 		breath += delta
 		say_t = maxf(0.0, say_t - delta)
 		queue_redraw()
@@ -104,7 +137,8 @@ func _process(delta: float) -> void:
 		facing = 1 if hp.x >= global_position.x else -1
 		walk_anim = 0.0
 		if d < HELLO_DIST and _hello_rest <= 0.0:
-			say(Tr.s(String(HELLOS[_rng.randi_range(0, HELLOS.size() - 1)])))
+			var lines: Array = BALCONY_HELLOS if on_balcony_now() else HELLOS
+			say(Tr.s(String(lines[_rng.randi_range(0, lines.size() - 1)])))
 			_hello_rest = HELLO_REST
 	else:
 		_stroll(delta)
@@ -128,6 +162,20 @@ func _stroll(delta: float) -> void:
 	walk_anim += absf(step) * 0.08
 
 
+## Перила балкончика поверх горожанина: верхняя перекладина и прутья через три пикселя, как
+## у дома (VillageHouse._town_balcony) — лапки видно сквозь них.
+func _draw_rail() -> void:
+	var o: Vector2 = (balcony.position - global_position).round()
+	var w: float = balcony.size.x
+	var h: float = balcony.size.y - 3.0
+	draw_rect(Rect2(o.x, o.y, w, 1.0), rail_color)
+	var x: float = 0.0
+	while x < w:
+		draw_rect(Rect2(o.x + x, o.y, 1.0, h), rail_color)
+		x += 3.0
+	draw_rect(Rect2(o.x + w - 1.0, o.y, 1.0, h), rail_color)
+
+
 ## Реплика облачком над головой.
 func say(text: String) -> void:
 	say_t = SAY_TIME
@@ -144,6 +192,8 @@ func _draw() -> void:
 	Avatar.draw(self, lay, look, {"breath": breath, "outfit": BiomeStyle.outfit(World.biome)})
 	if swing:
 		draw_set_transform(Vector2.ZERO)
+	if on_balcony_now():
+		_draw_rail()
 	if say_t > 0.0:
 		SpeechBubble.draw(self, _say_lines, -28.0, clampf(say_t / SpeechBubble.FADE, 0.0, 1.0),
 				(SAY_TIME - say_t) / SpeechBubble.GROW)
