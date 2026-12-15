@@ -234,8 +234,10 @@ func _screens() -> void:
 	book.close()
 	ok("окно тетради по-английски на трёх экранах (%d подписей): шапка, список, кнопки, строка управления — в своих рамках" % checked,
 			fails.is_empty() and checked > 30, " | ".join(fails.slice(0, 5)))
-	ok("шапка и «Нужно:» по-английски: «%s», «%s»" % [tr("ТЕТРАДЬ СХЕМ"), tr("Нужно:")],
-			tr("ТЕТРАДЬ СХЕМ") == "BLUEPRINT NOTEBOOK" and tr("Нужно:") == "Needs:")
+	var lack: String = SchemeBook.lack_text({IDs.I.PIANO: 2, IDs.I.DELAY: 1})
+	ok("шапка, «Нужно:» и чего не хватает — по-английски: «%s», «%s», «%s»" % [tr("ТЕТРАДЬ СХЕМ"), tr("Нужно:"), lack],
+			tr("ТЕТРАДЬ СХЕМ") == "BLUEPRINT NOTEBOOK" and tr("Нужно:") == "Needs:" and not has_cyrillic(lack)
+			and lack.contains(" ×2"))
 
 
 # ------------------------------------------------------------------ ОТВЕТЫ

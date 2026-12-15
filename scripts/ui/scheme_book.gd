@@ -569,7 +569,7 @@ static func lack_text(lack: Dictionary) -> String:
 	ids.sort()
 	var parts: PackedStringArray = []
 	for id in ids:
-		var name: String = DB.item_name(int(id)).to_lower()
+		var name: String = Tr.s(DB.item_name(int(id))).to_lower()
 		parts.append(name if int(lack[id]) == 1 else "%s ×%d" % [name, int(lack[id])])
 	return ", ".join(parts)
 
