@@ -1377,6 +1377,9 @@ const BREW_KNOWN: int = 1
 const BREW_HINT: int = 2
 ## Что садовница говорит про зелье: называет первый дар рецепта этого края.
 const BREW_HINT_SAY: String = "Мяу! Варишь зелье? Один дар рецепта нашего края я знаю точно: %s. Остальные подскажет сам котёл: считай искорки над ним!"   # i18n: таблица
+## То же, когда в мире есть старая книжка с рецептом (этап К4, Cauldron.book_house): садовница
+## говорит, у кого она на полке, — книжка называет второй дар.
+const BREW_HINT_BOOK: String = "Мяу! Варишь зелье? Один дар рецепта нашего края я знаю точно: {gift}. Второй записан в старой книжке — она на полке в доме, где живёт {who}. Третий подскажет котёл: считай искорки над ним!"   # i18n: таблица
 
 
 ## Реплика садовницы про зелье или "" — обычный разговор. Подсказывает один раз: когда котёл
@@ -1390,7 +1393,10 @@ func _brew_talk(p) -> String:
 	if Village.marker(village, Village.GARDENER, p.inv) == "?":
 		return ""   # принёс задание — сначала его
 	brew_state |= BREW_HINT
-	return Tr.s(BREW_HINT_SAY) % Cauldron.names([Cauldron.world_recipe()[0]])
+	var gift: String = Cauldron.names([Cauldron.world_recipe()[0]])
+	if Cauldron.book_keeper() != "":
+		return Tr.f(BREW_HINT_BOOK, {"gift": gift, "who": Cauldron.book_keeper()})
+	return Tr.s(BREW_HINT_SAY) % gift
 
 
 ## Задание Звездочёта (docs/logic.md, пакет 3): «собери кодовый замок для обсерватории».

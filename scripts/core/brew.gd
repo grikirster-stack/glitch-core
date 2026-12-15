@@ -14,6 +14,11 @@ extends RefCounted
 ## зовёт.
 
 const SALT: int = 0x42524557   # «BREW»
+## Старая книжка с рецептом (этап К4): у кого из жителей Мурграда она стоит на полке. Номера
+## жителей (Village.NPCS): Бабушка Мурлыка, Рыжик, Уголёк, Звёздочка, Зелёнчик — не садовница
+## (3): она называет свой дар сама.
+const BOOK_OWNERS: Array = [0, 1, 2, 4, 5]
+const BOOK_SALT: int = 0x424F4F4B   # «BOOK»
 ## Даров в рецепте — и в котле.
 const PARTS: int = 3
 ## Меньше даров в кладовой не бывает: иначе рецепт угадывался бы с первой-второй варки.
@@ -66,6 +71,14 @@ static func recipe(world_seed: int, biome: String, own_kinds: Array = []) -> Arr
 		pool[i] = pool[j]
 		pool[j] = kept
 	return pool.slice(0, PARTS)
+
+
+## У кого из жителей стоит книжка с рецептом мира (номер в Village.NPCS): по сиду и краю, как и
+## сам рецепт, — у хоста и у клиента один и тот же. Книжка называет второй дар рецепта.
+static func book_owner(world_seed: int, biome: String) -> int:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = _mix(world_seed, biome) ^ BOOK_SALT
+	return int(BOOK_OWNERS[rng.randi_range(0, BOOK_OWNERS.size() - 1)])
 
 
 ## Сколько даров из котла pot входят в рецепт (каждый дар считается один раз).

@@ -7,7 +7,9 @@ extends ScenarioBase
 ##    возвращается; третий дар — варит Balance.BREW_TIME секунд; не тот набор — дары пропали,
 ##    сказано, сколько верных, и котёл это помнит; рецепт мира — зелье в рюкзак, мир запомнил
 ##    рецепт, котёл его показывает;
-##  * садовница называет один дар рецепта — один раз, когда котёл уже был в лапах;
+##  * садовница называет один дар рецепта — один раз, когда котёл уже был в лапах; и говорит,
+##    в чьём доме старая книжка с рецептом (этап К4): на полке там второй дар — тому, у кого котёл
+##    был в лапах; у других жителей полки обычные, полка есть у каждого, кто может хранить книжку;
 ##  * сохранение и сеть котла; запись мира помнит, что рецепт найден;
 ##  * зелье: правая кнопка — герой мышка на Balance.POTION_TIME секунд; бежит быстрее, лапки
 ##    не работают, урон идёт, второе зелье не пьётся, перед концом рисунок мигает и герою
@@ -56,6 +58,7 @@ func run() -> void:
 	await _gifts()
 	await _miss()
 	await _gardener()
+	_recipe_book()
 	await _found()
 	await _kept()
 	await _drink()
@@ -267,6 +270,8 @@ func _gardener() -> void:
 	var first: String = Cauldron.names([Cauldron.world_recipe()[0]])
 	ok("садовница называет один дар рецепта этого края", say.contains(first) and say.contains("зелье")
 			and (Game.brew_state & Game.BREW_HINT) != 0, say)
+	ok("и говорит, в чьём доме старая книжка с рецептом", Cauldron.book_keeper() != ""
+			and say.contains("книжке") and say.contains(Cauldron.book_keeper()), say)
 	var again: String = Game.village_talk(player, Village.GARDENER)
 	ok("второй раз — обычный разговор: подсказка одна", not again.contains("зелье"), again)
 	select_empty_slot()
@@ -275,7 +280,67 @@ func _gardener() -> void:
 	aim(World.cell_to_world(_pot_cell))
 	await wait(0.2)
 	await _tap_e()
-	ok("подсказку садовницы помнит котёл", note_has("Садовница назвала") and note_has(first), _notes())
+	ok("подсказку садовницы помнит котёл — и где книжка", note_has("Садовница назвала") and note_has(first)
+			and note_has(Cauldron.book_keeper()), _notes())
+
+
+# ------------------------------------------------------------------ КНИЖКА С РЕЦЕПТОМ (К4)
+
+## Полка в доме жителя owner: [карта дома, вещь «полка»] (полки нет — пустая вещь).
+func _shelf_of(owner: int) -> Array:
+	var h: VillageHouse = World.house_of(owner)
+	if h == null:
+		return [null, {}]
+	var it: HouseInterior = h.open_interior()
+	for x in it.items:
+		if String(x["kind"]) == "shelf":
+			return [it, x]
+	return [it, {}]
+
+
+func _recipe_book() -> void:
+	var owner: int = Brew.book_owner(int(World.world_seed), World.biome)
+	var house: VillageHouse = Cauldron.book_house()
+	ok("книжка с рецептом — у жителя, а не у садовницы; тот же мир — тот же житель", house != null
+			and owner != Village.GARDENER and Brew.BOOK_OWNERS.has(owner)
+			and Brew.book_owner(int(World.world_seed), World.biome) == owner, "житель %d" % owner)
+	var picked: Dictionary = {}
+	for s in range(1, 41):
+		picked[Brew.book_owner(s, "meadow")] = true
+	ok("в разных мирах книжка у разных жителей: на сорока сидах — у всех пяти", picked.size() == Brew.BOOK_OWNERS.size(),
+			str(picked.keys()))
+	# Полка есть у каждого, кто может хранить книжку.
+	var no_shelf: Array = []
+	for o in Brew.BOOK_OWNERS:
+		var got: Array = _shelf_of(int(o))
+		if got[0] != null and (got[1] as Dictionary).is_empty():
+			no_shelf.append(int(o))
+		if World.house_of(int(o)) != null:
+			World.house_of(int(o)).close_interior()
+	ok("полка есть в доме каждого, кто может хранить книжку", no_shelf.is_empty(), str(no_shelf))
+	if house == null:
+		return
+	var second: String = Cauldron.names([Cauldron.world_recipe()[1]])
+	var got: Array = _shelf_of(owner)
+	var it: HouseInterior = got[0]
+	var shelf: Dictionary = got[1]
+	var before: String = it.interact(shelf, {"inv": Inventory.new()}) if not shelf.is_empty() else ""
+	var read: String = it.interact(shelf, player) if not shelf.is_empty() else ""
+	ok("на полке старая книжка: второй дар рецепта — тому, у кого котёл был в лапах; без котла — обычная книжка",
+			read.contains(second) and read.contains("Мышиное зелье") and not before.contains("Мышиное зелье")
+			and before.begins_with("Книжка"), "%s | %s" % [read, before])
+	house.close_interior()
+	var other: Array = []
+	for o in Brew.BOOK_OWNERS:
+		if int(o) == owner:
+			continue
+		var other_got: Array = _shelf_of(int(o))
+		if other_got[0] != null and not (other_got[1] as Dictionary).is_empty() \
+				and (other_got[0] as HouseInterior).interact(other_got[1], player).contains("Мышиное зелье"):
+			other.append(int(o))
+		if World.house_of(int(o)) != null:
+			World.house_of(int(o)).close_interior()
+	ok("у других жителей на полках обычные книжки", other.is_empty(), str(other))
 
 
 # ------------------------------------------------------------------ РЕЦЕПТ НАЙДЕН

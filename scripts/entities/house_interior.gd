@@ -394,8 +394,10 @@ func _place_items() -> void:
 	_add("bed", top, taken)
 	for k in PROF.get(kind, []):
 		_add(String(k), 0, taken)
-	_add("bowl", 0, taken)
+	# Полка — раньше миски: на ней может стоять старая книжка с рецептом (recipe_book), а в
+	# тесном домике в один этаж места хватает не всем.
 	_add("shelf", top, taken)
+	_add("bowl", 0, taken)
 	# Вещи края — на первом этаже, нет места — наверху.
 	for k2 in BIOME_PROPS.get(Village.biome, []):
 		var n0: int = items.size()
@@ -740,6 +742,18 @@ static func errand_hint(kind: String) -> String:
 	return ""
 
 
+## Старая книжка с рецептом мышиного зелья (ADR-029, этап К4): стоит на полке в доме жителя
+## Brew.book_owner и называет второй дар рецепта — тому, у кого котёл уже был в лапах (как и
+## садовница). Первый дар называет садовница, третий ищут котлом. "" — полка обычная.
+func recipe_book(p) -> String:
+	if house == null or Cauldron.book_house() != house:
+		return ""
+	if p == null or p.get("inv") == null or not bool(p.inv.call("has_seen", IDs.I.CAULDRON)):
+		return ""
+	return Tr.f("Старая книжка с рецептами: «Мышиное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл».",
+			{"gift": Cauldron.names([Cauldron.world_recipe()[1]])})
+
+
 ## E по вещи: что случилось — строка для уведомления.
 func interact(it: Dictionary, p) -> String:
 	var kind: String = String(it["kind"])
@@ -778,6 +792,9 @@ func interact(it: Dictionary, p) -> String:
 			return "Миска: %s. Пахнет рыбкой, но чужое не едим!" % host
 		"shelf":
 			_fx.append(["page", at + Vector2(0.0, -30.0), 1.2])
+			var book: String = recipe_book(p)
+			if book != "":
+				return book
 			return "Книжка: «%s»" % Lore.fragment(_rng)
 		"chair":
 			_talk_i = (_talk_i + 1) % ELDER_TALES.size()
