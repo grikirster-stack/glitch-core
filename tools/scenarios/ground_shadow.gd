@@ -15,6 +15,10 @@ extends ScenarioBase
 const P: int = 12
 const WIDTH: int = 6
 const TILE: float = 16.0
+## Сколько рядов воздуха вокруг площадки: над ней — ABOVE, под ней — глубже, чем тень ищет землю
+## (GroundShadow.REACH): иначе на сиде с высоким рельефом (2027) «пропасть» кончалась горой.
+const ABOVE: int = 10
+const BOX_H: int = ABOVE + GroundShadow.REACH + 4
 
 var bx: int = 0
 
@@ -22,7 +26,7 @@ var bx: int = 0
 func run() -> void:
 	player.invuln = 1.0e9
 	bx = World.beacon_cell.x + 24
-	clear_box(Vector2i(bx - 6, P - 10), WIDTH + 12, 14)
+	clear_box(Vector2i(bx - 6, P - ABOVE), WIDTH + 12, BOX_H)
 	for x in range(bx, bx + WIDTH):
 		World.set_tile(x, P, IDs.T.STONE)
 	_standing()
@@ -31,7 +35,7 @@ func run() -> void:
 	_shapes()
 	_plants()
 	await _hero()
-	clear_box(Vector2i(bx - 6, P - 10), WIDTH + 12, 14)
+	clear_box(Vector2i(bx - 6, P - ABOVE), WIDTH + 12, BOX_H)
 	finish()
 
 
