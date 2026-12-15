@@ -7562,6 +7562,14 @@ msgid "Давно оставленное хозяйство стало общи�
 msgstr "A long-abandoned farm became shared — buildings: %d"
 
 #: scripts/world/chronicle.gd
+msgid "Котёнок %s снят с крыши"
+msgstr "Kitten %s was rescued from the roof"
+
+#: scripts/world/chronicle.gd
+msgid "Котёнок %s снят с крыши — герой дня: %s"
+msgstr "Kitten %s was rescued from the roof — hero of the day: %s"
+
+#: scripts/world/chronicle.gd
 msgid "Найден секретный рецепт края"
 msgstr "The land's secret recipe was found"
 
