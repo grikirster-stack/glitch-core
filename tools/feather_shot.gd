@@ -1,11 +1,12 @@
 extends SceneTree
 ## Кадры пера ночной птицы (docs/adr/0025-bird-feather.md):
 ##   docs/img/shots/bird_feather.png       — ночь, котик-птичка летит над лугом, рядом ночные птицы;
-##   docs/img/shots/bird_feather_fall.png  — перо погасло: котик опускается на пёрышке (--fall).
+##   docs/img/shots/bird_feather_fall.png  — перо погасло: котик опускается на пёрышке (--fall);
+##   docs/img/shots/feather_elytra.png     — рюкзак с дюжиной перьев и строкой рецепта элитр (--sew).
 ## Headless не рисует: окно за экраном, без звука, скрипт сам выходит.
 ##   godot --path . --audio-driver Dummy --disable-vsync --fixed-fps 60 \
 ##     --windowed --position -10000,-10000 --resolution 1280x720 \
-##     --script res://tools/feather_shot.gd -- --seed=4242 [--fall]
+##     --script res://tools/feather_shot.gd -- --seed=4242 [--fall | --sew]
 ## Ключи: --out=путь — куда записать.
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
@@ -13,6 +14,7 @@ extends SceneTree
 const HARD_LIMIT: float = 90.0
 const OUT: String = "res://docs/img/shots/bird_feather.png"
 const OUT_FALL: String = "res://docs/img/shots/bird_feather_fall.png"
+const OUT_SEW: String = "res://docs/img/shots/feather_elytra.png"
 
 var _elapsed: float = 0.0
 
@@ -48,20 +50,23 @@ func _run() -> void:
 	var ui: Node = root.get_node("UI")
 	var world: Node = root.get_node("World")
 	var fall: bool = false
+	var sew: bool = false
 	var out: String = ""
 	for a in OS.get_cmdline_user_args():
 		if a == "--fall":
 			fall = true
+		elif a == "--sew":
+			sew = true
 		elif a.begins_with("--out="):
 			out = a.substr(6)
 	if out == "":
-		out = OUT_FALL if fall else OUT
+		out = OUT_SEW if sew else (OUT_FALL if fall else OUT)
 	var player: Node2D = current_scene.get("player")
 	player.get("view_zoom").call("skip_intro")
 	player.set("look", Profile.DEFAULT_LOOK)
 	player.set("invuln", 1.0e9)
 	# Птичка — ночью: видно, что перья светятся. Пёрышко — днём: видно котика и перо в лапе.
-	game.set("time_of_day", 0.3 if fall else 0.74)
+	game.set("time_of_day", 0.3 if fall or sew else 0.74)
 	game.set("game_time", 30.0)
 	await _frames(10)
 	var hud: Node = ui.get("hud")
@@ -71,7 +76,9 @@ func _run() -> void:
 			aim.visible = false
 	hud.call("clear_notes")
 	var at: Vector2 = player.global_position
-	if fall:
+	if sew:
+		await _sew(ui, player)
+	elif fall:
 		player.global_position = _free_spot(world, at + Vector2(-120.0, -72.0))
 		player.set("vel", Vector2.ZERO)
 		player.set("on_ground", false)
@@ -98,6 +105,39 @@ func _run() -> void:
 	var err: int = img.save_png(path)
 	print("feather_shot: %s (%d)" % [out, err])
 	quit(0 if err == OK else 1)
+
+
+## Рюкзак с дюжиной перьев: в списке — строка элитр (ADR-025, § 10), курсор на ней — видна
+## подсказка с числом перьев.
+func _sew(ui: Node, player: Node2D) -> void:
+	var ids: GDScript = load("res://scripts/core/ids.gd")
+	var balance: GDScript = load("res://scripts/core/balance.gd")
+	var inv = player.get("inv")
+	player.set("quiet_finds", true)
+	inv.call("add", int(ids.I.FEATHER), int(balance.ELYTRA_FEATHERS))
+	await _frames(4)
+	var panel: Node = ui.get("panel")
+	panel.call("open", player)
+	panel.set("station_tab", 0)
+	panel.set("scroll", 0)
+	var keep: Array = []
+	for r in panel.call("_recipes", "hand"):
+		if int(r["out"]) == int(ids.I.ELYTRA):
+			keep.append(r)
+	if keep.is_empty():
+		push_error("feather_shot: строки элитр в списке рецептов нет")
+		quit(1)
+		return
+	panel.set("_shot_rows", keep)
+	var hud: Node = ui.get("hud")
+	if hud != null:
+		hud.call("clear_notes")
+	await _frames(4)
+	# Курсор — на строке рецепта: подсказка говорит, что это и сколько перьев есть.
+	var row: Rect2 = panel.call("_recipe_row_rect", 0)
+	panel.set("mouse_pos", row.position + Vector2(row.size.x * 0.2, row.size.y * 0.5))
+	panel.queue_redraw()
+	await _frames(8)
 
 
 ## Свободное место у точки around: вокруг героя две клетки воздуха во все стороны. Ствол
