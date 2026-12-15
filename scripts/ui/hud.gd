@@ -247,6 +247,7 @@ const TOUCH_HINTS: Dictionary = {
 ## Слова клавиатуры и мыши в ленте — пальцу. Сообщение собирает тот, кто считает мир (в сети
 ## это хост, часто без экрана), а читает игрок со своего устройства — поэтому меняем при
 ## показе, у себя. [как написано, как сказать на телефоне]; порядок важен: длинное раньше.
+# i18n: таблица
 const TOUCH_NOTE_WORDS: Array = [
 	["Посади семечко (ПКМ)", "Посади семечко: возьми его в лапу и тапни по траве"],
 	["Ешь (ПКМ)", "Ешь: возьми в лапу и тапни"],
@@ -278,6 +279,7 @@ const TOUCH_NOTE_WORDS: Array = [
 	["к двери (ПКМ)", "к двери (тап в режиме «строить»)"],
 ]
 ## То же для нижней плашки — подсказки, которые собирают сами постройки и домики.
+# i18n: таблица
 const TOUCH_HINT_WORDS: Array = [
 	["W / S — лезть по лесенке", "Джойстик вверх и вниз — лезть по лесенке"],
 	["ПКМ гондолой у опоры — повесить", "тапни гондолой по опоре"],
@@ -925,10 +927,28 @@ func _intro_line() -> String:
 
 ## Заменить в строке слова клавиатуры и мыши словами пальца (таблица — пары «было, стало»).
 static func touch_words(text: String, words: Array) -> String:
+	# Строка уже на языке игрока (ADR-013, Л1г): слова клавиатуры и мыши ищем в переводе пары.
+	# Строка, которая ещё русская, меняется по русской паре — как раньше.
+	var shown: bool = Tr.language() != Tr.SOURCE and not _has_cyrillic(text)
 	for pair in words:
-		if text.contains(String(pair[0])):
-			text = text.replace(String(pair[0]), String(pair[1]))
+		var from: String = String(pair[0])
+		var to: String = String(pair[1])
+		if shown:
+			from = Tr.s(from)
+			# Пустой замены не переводим: пустая строка в каталоге — его шапка.
+			to = Tr.s(to) if to != "" else ""
+		if text.contains(from):
+			text = text.replace(from, to)
 	return text
+
+
+static var _cyrillic: RegEx = null
+
+
+static func _has_cyrillic(text: String) -> bool:
+	if _cyrillic == null:
+		_cyrillic = RegEx.create_from_string("[А-Яа-яЁё]")   # i18n: нет
+	return _cyrillic.search(text) != null
 
 
 ## Строка, как её прочтёт игрок за этим устройством: на телефоне — без слов клавиатуры и
@@ -1613,13 +1633,14 @@ func _compute_tracker() -> void:
 func _compute_mission() -> void:
 	var m = Game.mission
 	tracker_stage = int(m.stage) + 1
-	tracker_title = String(m.stage_title)
+	# Этап и задачи главы приходят от хоста русскими ключами (Mission.state): переводит показ.
+	tracker_title = tr(String(m.stage_title))
 	var lines: Array[String] = []
 	var open: Dictionary = {}
 	for g in m.goals:
 		var have: int = int(g["have"])
 		var need: int = int(g["need"])
-		var line: String = ("[+] " if have >= need else "[ ] ") + String(g["text"])
+		var line: String = ("[+] " if have >= need else "[ ] ") + tr(String(g["text"]))
 		if need > 1:
 			line += " %d/%d" % [have, need]
 		lines.append(line)
@@ -1632,7 +1653,7 @@ func _compute_mission() -> void:
 	if open.is_empty():
 		_set_card("", 0, 0, -1, Vector2.INF)
 		return
-	_set_card(String(open["text"]), int(open["have"]), int(open["need"]),
+	_set_card(tr(String(open["text"])), int(open["have"]), int(open["need"]),
 			int(open.get("icon", -1)), open.get("at", Vector2.INF))
 	# Глава «Радуга»: таблица смесей — три картинки, не слова клавиш.
 	card_mix = String(open.get("text", "")) == "Зажги семь дуг"
@@ -2319,9 +2340,9 @@ func _set_card(text: String, have: int, need: int, icon: int, at: Vector2) -> vo
 ## Подсказка этапа. На тач длинная десктопная строка не влезает в плашку.
 func _mission_help() -> String:
 	var raw: String = String(Game.mission.hint)
-	if UI.touch_on and raw.contains("забери и поставь"):
-		return "Забери горелку и поставь на метку"
-	return _one_hint(device_words(raw))
+	if UI.touch_on and raw.contains("забери и поставь"):   # i18n: нет — сверка с ключом
+		return tr("Забери горелку и поставь на метку")
+	return _one_hint(device_words(tr(raw)))
 
 
 ## Шаг обучения: самый дальний выполненный признак (вперёд — сразу, назад — никогда).
@@ -5590,8 +5611,8 @@ func _draw_wave_banner(font: Font, w: float) -> void:
 	var a: float = clampf(minf(left / 0.4, (3.0 - left) / 0.15), 0.0, 1.0)
 	var ft: int = int(round(float(UI.FONT["title"]) * 1.4))
 	var fb: int = UI.FONT["body"]
-	var title: String = String(m.banner)
-	var sub: String = _fit_text(String(m.banner_sub), fb, w - 2.0 * PAD - 24.0)
+	var title: String = tr(String(m.banner))
+	var sub: String = _fit_text(tr(String(m.banner_sub)), fb, w - 2.0 * PAD - 24.0)
 	var bw: float = minf(maxf(_tw(title, ft), _tw(sub, fb)) + 48.0, w - 2.0 * PAD)
 	var y: float = size.y * 0.33
 	var bh: float = float(ft) + float(fb) + 28.0

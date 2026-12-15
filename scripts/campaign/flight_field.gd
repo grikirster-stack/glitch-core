@@ -8,11 +8,14 @@ const SURVEY := ["bearing","trail","align"]
 const YARDS := ["stow"]
 const DIR := [Vector2i.LEFT,Vector2i.UP,Vector2i.DOWN,Vector2i.RIGHT]
 ## Стороны света словами: «ЮВ» ребёнок не читает, а «справа внизу» видит на карте сам.
+## Слова — ключи: по ним сравнивают взгляды (same_bearing), переводит показ.
+# i18n: таблица
 const COMPASS := ["вверху","справа вверху","справа","справа внизу","внизу","слева внизу","слева","слева вверху"]
 const YARD := ["##########","#  .   . #","#  #  #  #","#   $ $  #","# $ #    #","#   .  @ #","##########"]
 const MAP := ["###########","#A    #   #","# ### # # #","# #     # #","#   ##    #","###    ## #","#B  #    @#","###########"]
-## Буквы на карте латинские (так проще в MAP), на экране — русские «А» и «Б».
-const FLAG_NAME := {"A":"А","B":"Б"}
+## Буквы на карте латинские (так проще в MAP), на экране — русские «А» и «Б» (на другом
+## языке — его буквы, Tr.s).
+const FLAG_NAME := {"A":"А","B":"Б"}   # i18n: таблица
 
 
 static func handles(kind: String) -> bool:
@@ -36,7 +39,7 @@ static func initial(kind: String) -> Dictionary:
 
 
 static func options(kind: String) -> Array:
-	return ["←  Влево","↑  Вверх","↓  Вниз","→  Вправо","Посмотреть отсюда" if kind in SURVEY else "Начать заново"]
+	return ["←  Влево","↑  Вверх","↓  Вниз","→  Вправо","Посмотреть отсюда" if kind in SURVEY else "Начать заново"]   # i18n: таблица
 
 
 static func destination(kind: String) -> Vector2i:
@@ -64,10 +67,11 @@ static func operate(kind: String, state: Dictionary, button: int) -> bool:
 		var ground: String = map[p.y][p.x]
 		if ground in ["A","B"]:
 			state.flags = int(state.flags) | (1 if ground == "A" else 2)
-			state.note = "С флажка %s видно: искать надо %s." % [FLAG_NAME[ground],compass(p,destination(kind))]
+			# Ответ из частей хост собирает на своём языке (ADR-013 § 3.1.2, до этапа Л3).
+			state.note = Tr.s("С флажка %s видно: искать надо %s.") % [Tr.s(FLAG_NAME[ground]),Tr.s(compass(p,destination(kind)))]
 		elif int(state.flags) == 3 and p == destination(kind): return true
-		elif int(state.flags) != 3: state.note = "Сначала дойди до флажков А и Б и посмотри с каждого."
-		else: state.note = "Не здесь. Встань на клетку с колечком — там сходятся оба взгляда."
+		elif int(state.flags) != 3: state.note = "Сначала дойди до флажков А и Б и посмотри с каждого."   # i18n: таблица
+		else: state.note = "Не здесь. Встань на клетку с колечком — там сходятся оба взгляда."   # i18n: таблица
 		return false
 	if button < 0 or button > 3: return false
 	var next: Vector2i = p + DIR[button]
@@ -76,7 +80,7 @@ static func operate(kind: String, state: Dictionary, button: int) -> bool:
 	if i >= 0:
 		var beyond: Vector2i = next + DIR[button]
 		if map[beyond.y][beyond.x] == "#" or boxes.has(beyond):
-			state.note = "Ящик упёрся. Зайди к нему с другой стороны."
+			state.note = "Ящик упёрся. Зайди к нему с другой стороны."   # i18n: таблица
 			return false
 		boxes[i] = beyond
 	state.p = next
@@ -86,19 +90,21 @@ static func operate(kind: String, state: Dictionary, button: int) -> bool:
 	return true
 
 
+## Что видно на пульте — на языке игрока (каждое устройство собирает само из состояния v).
 static func readout(kind: String, v: Dictionary) -> String:
-	if kind in YARDS: return "Жёлтый кружок — твоя тележка. Толкай ею ящики на кольца. Тележка двигает один ящик перед собой."
+	if kind in YARDS: return Tr.s("Жёлтый кружок — твоя тележка. Толкай ею ящики на кольца. Тележка двигает один ящик перед собой.")
 	var d := destination(kind)
 	var a := Vector2i(1,1)
 	var b := Vector2i(1,6)
 	var flags := int(v.get("flags",0))
-	if flags == 0: return "Жёлтый кружок — это ты. Дойди до флажка А, потом до флажка Б. На каждом нажми «Посмотреть отсюда»."
-	if flags != 3: return "Теперь дойди до второго флажка и посмотри с него.   %s" % _sighting("А" if flags & 1 else "Б", a if flags & 1 else b, d)
-	return "Оба взгляда сходятся на клетке с колечком. Встань на неё и нажми «Посмотреть отсюда».   %s   %s" % [_sighting("А",a,d),_sighting("Б",b,d)]
+	if flags == 0: return Tr.s("Жёлтый кружок — это ты. Дойди до флажка А, потом до флажка Б. На каждом нажми «Посмотреть отсюда».")
+	if flags != 3: return Tr.s("Теперь дойди до второго флажка и посмотри с него.   %s") % _sighting("A" if flags & 1 else "B", a if flags & 1 else b, d)
+	return Tr.s("Оба взгляда сходятся на клетке с колечком. Встань на неё и нажми «Посмотреть отсюда».   %s   %s") % [_sighting("A",a,d),_sighting("B",b,d)]
 
 
-static func _sighting(flag_name: String, from: Vector2i, to: Vector2i) -> String:
-	return "%s: %s, шагов %d." % [flag_name,compass(from,to),roundi(Vector2(from).distance_to(Vector2(to)))]
+## Взгляд с флажка (буква на карте: A или B): сторона и сколько шагов — на языке игрока.
+static func _sighting(flag: String, from: Vector2i, to: Vector2i) -> String:
+	return Tr.s("%s: %s, шагов %d.") % [Tr.s(FLAG_NAME[flag]),Tr.s(compass(from,to)),roundi(Vector2(from).distance_to(Vector2(to)))]
 
 
 static func paint(view: Control,kind: String,raw: Dictionary) -> void:
@@ -114,7 +120,7 @@ static func paint(view: Control,kind: String,raw: Dictionary) -> void:
 			var tile: String = map[y][x]
 			view.draw_rect(rect,Color("#526274") if tile == "#" else Color("#293845"))
 			if tile in ["A","B"]:
-				view.draw_string(ThemeDB.fallback_font,rect.position+Vector2(0,unit*0.8),FLAG_NAME[tile],HORIZONTAL_ALIGNMENT_CENTER,unit,roundi(unit*0.8),Color("#ffe197"))
+				view.draw_string(ThemeDB.fallback_font,rect.position+Vector2(0,unit*0.8),Tr.s(FLAG_NAME[tile]),HORIZONTAL_ALIGNMENT_CENTER,unit,roundi(unit*0.8),Color("#ffe197"))
 			if tile == ".": view.draw_arc(rect.get_center(),unit*0.37,0,TAU,16,Color("#86e5d4"),maxf(2.0,unit*0.1))
 			if state.boxes.has(p):
 				view.draw_rect(rect.grow(-2),Color("#bb895b"))
