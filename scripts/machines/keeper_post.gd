@@ -14,9 +14,10 @@ extends MachineBase
 ##     дороге (WorkerPath, как работник) и чинит по блоку за 1 / pace секунд всё, до чего
 ##     достаёт с места (REACH клеток): ставит недостающее, чужое снимает и уносит;
 ##   * вернулся — складывает находки и лишнее в сундук и идёт дальше;
-##   * блоков нет — добывает сам, как игрок: камень и глину копает в своей шахте под постом,
-##     за брёвнами рубит дерево (оно вырастет снова). Из воздуха блоки не берутся: чего так
-##     не добыть (резина, стекло), он ждёт — игрок может положить блоки в его сундук;
+##   * блоков нет — добывает сам, как игрок: камень и глину копает в своей шахте под постом
+##     (порода в ней кончилась — открывает новую рядом), за брёвнами рубит дерево (оно
+##     вырастет снова). Из воздуха блоки не берутся: чего так не добыть (резина, стекло), он
+##     ждёт — игрок может положить блоки в его сундук;
 ##   * здоровается с героем, которого увидел, и говорит, что делает, — фразами устава:
 ##     облачком над собой, а изредка и строкой чата, как игрок (CHAT_GAP и соседние числа
 ##     не дают ему частить);
@@ -69,7 +70,7 @@ const SEE_DIST: float = 240.0
 const CHAT_GAP: float = 45.0
 const CHAT_HELLO_AGAIN: float = 600.0
 const CHAT_CASE_GAP: Dictionary = {"fix": 240.0, "tidy": 360.0, "wait": 300.0, "patch": 600.0, "new": 60.0, "fuel": 600.0,
-		"idea": 60.0, "dig": 300.0}
+		"idea": 60.0, "dig": 300.0, "mine": 60.0}
 ## Голова (KeeperHead): рисунок, который не подошёл, он просит заново не больше стольких раз
 ## подряд — потом отдыхает и просит уже новый.
 const HEAD_RETRIES: int = 2
@@ -146,6 +147,9 @@ var fed: int = 0
 var job: int = Job.FIX
 var dug: int = 0
 var chopped: int = 0
+## До какой по счёту шахты он дошёл: первая — под постом; порода в ней кончилась — открывает
+## следующую рядом (KeeperRules.mine_rect, не больше KeeperRules.MINES_MAX).
+var mines: int = 1
 ## Какой по счёту запас файла мира (keeper.kit) уже лежал в его сундуке.
 var kit_n: int = 0
 ## Снимки областей устава: какими хранитель их застал (по порядку keeper.areas).
@@ -231,6 +235,8 @@ var _want_item: int = IDs.I.NONE
 var _want_n: int = 0
 var _got_n: int = 0
 var _tree_i: int = -1
+## Хост: в какой из своих шахт он копает в этой ходке.
+var _trip_mine: int = 0
 ## Хост: сколько секунд свою постройку нечем достроить.
 var _head_stall: float = 0.0
 ## Хост, помощь игроков: что ему пригодится (предмет → true), сколько нужных блоков игрок
@@ -531,7 +537,13 @@ func _gather() -> bool:
 	for item in _short:
 		var spot: Vector2i = KeeperRules.mine_cell(cell, int(item), blueprint())
 		if spot.x >= 0:
-			_gather_start(Job.DIG, int(item), spot - cell)
+			# В прежних шахтах такой породы больше нет — он открывает следующую, рядом.
+			_trip_mine = maxi(0, KeeperRules.mine_of(cell, spot))
+			var opened: bool = _trip_mine >= mines
+			if opened:
+				mines = _trip_mine + 1
+				Chronicle.note("mine", "", "", mines)
+			_gather_start(Job.DIG, int(item), spot - cell, "mine" if opened else "dig")
 			return true
 		var tree: int = KeeperRules.tree_for(cell, int(item))
 		if tree >= 0:
@@ -542,7 +554,7 @@ func _gather() -> bool:
 	return false
 
 
-func _gather_start(kind: int, item: int, to: Vector2i) -> void:
+func _gather_start(kind: int, item: int, to: Vector2i, case: String = "dig") -> void:
 	job = kind
 	_want_item = item
 	_want_n = clampi(int(_short.get(item, 1)), 1, clampi(int(rules().get("carry", 8)), 1, 24))
@@ -550,7 +562,7 @@ func _gather_start(kind: int, item: int, to: Vector2i) -> void:
 	carry_tile = IDs.T.AIR
 	_head_stall = 0.0
 	_set_out(to)
-	_say("dig")
+	_say(case)
 
 
 ## Один шаг добычи на месте: выкопать блок в шахте или срубить дерево. Добытое идёт в сумку и
@@ -572,7 +584,8 @@ func _gather_one() -> bool:
 	if _got_n >= _want_n:
 		return false
 	var c: Vector2i = KeeperRules.mine_cell(cell, _want_item, blueprint())
-	if c.x < 0:
+	# Порода в этой шахте кончилась посреди ходки — домой: в соседнюю он пойдёт отдельно.
+	if c.x < 0 or KeeperRules.mine_of(cell, c) != _trip_mine:
 		return false
 	var t: int = World.get_tile_v(c)
 	World.set_tile(c.x, c.y, IDs.T.AIR)
@@ -1932,6 +1945,8 @@ func save_state() -> Dictionary:
 		d["fed"] = fed
 	if dug != 0 or chopped != 0:
 		d["got"] = [dug, chopped]
+	if mines > 1:
+		d["mines"] = mines
 	if kit_n != 0:
 		d["kit"] = kit_n
 	if patch_no != 0 or patch_done != 0:
@@ -2006,6 +2021,7 @@ func load_state(d: Dictionary) -> void:
 	var got = d.get("got", [])
 	dug = maxi(0, int(got[0])) if got is Array and got.size() == 2 else 0
 	chopped = maxi(0, int(got[1])) if got is Array and got.size() == 2 else 0
+	mines = clampi(int(d.get("mines", 1)), 1, KeeperRules.MINES_MAX)
 	kit_n = maxi(0, int(d.get("kit", 0)))
 	job = Job.FIX
 	var patch = d.get("patch", [])
