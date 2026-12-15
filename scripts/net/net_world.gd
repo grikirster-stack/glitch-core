@@ -564,7 +564,7 @@ func _on_scheme_up(sender: int, payload: PackedByteArray) -> void:
 	if not (v is Dictionary):
 		return
 	var s: Dictionary = v
-	var nick: String = String(Net.peers.get(sender, {}).get("nick", "котик"))
+	var nick: String = String(Net.peers.get(sender, {}).get("nick", "котик"))   # i18n: нет — подпись схемы хранится в мире
 	s["by"] = nick
 	Game.add_world_scheme(s)
 
@@ -591,7 +591,7 @@ func _on_card_up(sender: int, payload: PackedByteArray) -> void:
 	if not (v is Dictionary):
 		return
 	var card: Dictionary = v
-	card["by"] = String(Net.peers.get(sender, {}).get("nick", "котик"))
+	card["by"] = String(Net.peers.get(sender, {}).get("nick", "котик"))   # i18n: нет — подпись карты хранится в мире
 	Game.add_world_card(card)
 
 
