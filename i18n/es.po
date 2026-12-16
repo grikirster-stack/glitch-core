@@ -3367,7 +3367,7 @@ msgstr "El rayo chocó con una pared"
 
 #: scripts/autoload/world.gd
 msgid "Луч упёрся в стену. %s теряет свет"
-msgstr "El rayo chocó con una pared. %s pierde luz"
+msgstr "El rayo chocó con una pared: %s pierde luz"
 
 #: scripts/autoload/world.gd
 #: scripts/campaign/flight_scope.gd
@@ -3426,7 +3426,7 @@ msgstr "Panadería: el horno está dentro — harina, un huevo, cerezas y carbó
 
 #: scripts/autoload/world.gd
 msgid "Приёмник"
-msgstr "receptor"
+msgstr "el receptor"
 
 #: scripts/autoload/world.gd
 msgid "Руина: «%s»"
@@ -3450,7 +3450,7 @@ msgstr "La luz no llegó"
 
 #: scripts/autoload/world.gd
 msgid "Свет не дотянулся. %s теряет свет"
-msgstr "La luz no llegó. %s pierde luz"
+msgstr "La luz no llegó: %s pierde luz"
 
 #: scripts/autoload/world.gd
 msgid "Слишком близко к другому растению"
