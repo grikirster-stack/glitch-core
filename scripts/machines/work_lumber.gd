@@ -44,8 +44,8 @@ func job_key() -> String:
 	return "рубит деревья у пенька"   # i18n: таблица
 
 
-func place_name() -> String:
-	return tr("пенёк")
+func place_key() -> String:
+	return "пенёк"   # i18n: таблица
 
 
 ## Дерево i, которое рубят, стоит в досягаемости пенька: смещение его клетки от пенька
@@ -61,13 +61,13 @@ func _reach(i: int) -> Vector2i:
 
 
 ## Пеньку нужен сундук рядом и дерево в досягаемости (оно может ещё расти).
-func setup_problem() -> String:
+func setup_word() -> String:
 	if linked_chest() == null:
-		return tr("поставь сундук рядом")
+		return Tr.word("поставь сундук рядом")
 	for i in World.plants.size():
 		if _reach(i).x != 9999:
 			return ""
-	return tr("рядом нет деревьев")
+	return Tr.word("рядом нет деревьев")
 
 
 ## Ближайшее взрослое дерево не дальше LUMBER_REACH клеток (номер в World.plants; −1 — нет).
@@ -181,17 +181,17 @@ func _on_destroyed() -> void:
 	super()
 
 
-func _why_text() -> String:
+func _why_word() -> String:
 	if why == Why.NOTHING:
-		return tr("ждёт: деревья ещё растут")
+		return Tr.word("ждёт: деревья ещё растут")
 	# Рядом только ящик заказа, а бревно в нём не заказано (или ящик забит): сундука нет.
 	if why == Why.CHEST_FULL and only_order_boxes():
-		return tr("ждёт: ящик это не берёт")
+		return Tr.word("ждёт: ящик это не берёт")
 	return super()
 
 
-func _work_text() -> String:
-	return tr("рубит дерево")
+func _work_word() -> String:
+	return Tr.word("рубит дерево")
 
 
 func count_text() -> String:

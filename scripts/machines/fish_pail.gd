@@ -345,7 +345,12 @@ static func bank(near: FishPail, uid: int, n: int) -> int:
 ## «копилка полна» — а когда копилок у хозяина uid несколько, «копилки полны»: выручка
 ## ложится в любую, и ждать приходится, только когда места нет ни в одной.
 static func full_text(uid: int) -> String:
-	return Tr.s("копилки полны") if of_owner(uid).size() > 1 else Tr.s("копилка полна")
+	return Tr.shown(full_word(uid))
+
+
+## То же словом для Tr.pack.
+static func full_word(uid: int) -> String:
+	return Tr.word("копилки полны") if of_owner(uid).size() > 1 else Tr.word("копилка полна")
 
 
 # ------------------------------------------------------------------ ЗОНА ТЕЧЁТ ПО КЛЕТКАМ

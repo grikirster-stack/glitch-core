@@ -207,6 +207,7 @@ static func quote(text: String) -> String:
 ##   строка                    — как есть: ник, название мира из файла;
 ##   Tr.word("уголь")          — слово каталога: его переведёт получатель;
 ##   Tr.word("Уголь", true)    — то же со строчной буквы: «ещё уголь», «ещё coal»;
+##   Tr.word("корзина", false, true) — с заглавной: «Корзина: …», «Basket: …»;
 ##   Tr.plural(n, [3 формы])   — слово по числу на языке получателя;
 ##   Tr.pack(…)                — вложенная строка с подстановкой;
 ##   Tr.join([…])              — несколько таких через запятую: «+5 здоровья, −10 усталости».
@@ -218,6 +219,7 @@ const PACKED: String = "\u0001"
 const WORD: String = "\u0002"
 const PLURAL: String = "\u0003"
 const LOWER: String = "\u0004"
+const CAPITAL: String = "\u0005"
 ## Сколько вложенных строк разбирает shown: дальше — шаблон как есть (страховка от кривой записи).
 ## Самая глубокая строка игры — итог рассвета почты: строки через пробел (Tr.join) → «Ракета
 ## улетела: …» → заказы через запятую → «кому — что» → «Миру «…»» и «Бревно × 30» — шесть уровней.
@@ -242,9 +244,9 @@ static func pack(template: String, args = [], context: String = "") -> String:
 
 
 ## Слово каталога для Tr.pack: «уголь» → переведёт получатель; lower — со строчной буквы
-## (название вещи посреди фразы).
-static func word(text: String, lower: bool = false) -> String:
-	return WORD + (LOWER if lower else "") + text
+## (название вещи посреди фразы), capital — с заглавной (Tr.cap: «Корзина: место свободно»).
+static func word(text: String, lower: bool = false, capital: bool = false) -> String:
+	return WORD + (LOWER if lower else (CAPITAL if capital else "")) + text
 
 
 ## Несколько подстановок одной строкой через sep — каждую переведёт получатель.
@@ -279,7 +281,11 @@ static func _shown(text: String, depth: int) -> String:
 		return _unpack(body, depth) if body is Dictionary else text.substr(PACKED.length())
 	if text.begins_with(WORD):
 		var rest: String = text.substr(WORD.length())
-		return s(rest.substr(LOWER.length())).to_lower() if rest.begins_with(LOWER) else s(rest)
+		if rest.begins_with(LOWER):
+			return s(rest.substr(LOWER.length())).to_lower()
+		if rest.begins_with(CAPITAL):
+			return cap(s(rest.substr(CAPITAL.length())))
+		return s(rest)
 	if text.begins_with(PLURAL):
 		var row = _json(text.substr(PLURAL.length()))
 		if row is Array and (row as Array).size() == 2 and row[1] is Array and (row[1] as Array).size() == 3:
@@ -299,7 +305,11 @@ static func _pack_arg(a):
 		return ["p", body] if body is Dictionary else ["s", text.substr(PACKED.length())]
 	if text.begins_with(WORD):
 		var rest: String = text.substr(WORD.length())
-		return ["l", rest.substr(LOWER.length())] if rest.begins_with(LOWER) else ["w", rest]
+		if rest.begins_with(LOWER):
+			return ["l", rest.substr(LOWER.length())]
+		if rest.begins_with(CAPITAL):
+			return ["u", rest.substr(CAPITAL.length())]
+		return ["w", rest]
 	if text.begins_with(PLURAL):
 		var row = _json(text.substr(PLURAL.length()))
 		return ["n", row[0], row[1]] if row is Array and (row as Array).size() == 2 else ["s", ""]
@@ -352,6 +362,8 @@ static func _unpack_arg(a, depth: int):
 			return s(str(a[1]))
 		"l":
 			return s(str(a[1])).to_lower()
+		"u":
+			return cap(s(str(a[1])))
 		"n":
 			if (a as Array).size() >= 3 and a[2] is Array and (a[2] as Array).size() == 3:
 				return n(int(a[1]), a[2])

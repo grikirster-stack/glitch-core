@@ -47,14 +47,14 @@ func job_key() -> String:
 	return "мастерит у верстака"   # i18n: таблица
 
 
-func place_name() -> String:
-	return tr("верстак")
+func place_key() -> String:
+	return "верстак"   # i18n: таблица
 
 
 ## Верстаку нужен сундук рядом: мастер берёт припасы из всех сундуков и ящиков запроса не
 ## дальше WORK_CHEST_CELLS клеток, а готовое кладёт в ближний сундук, где есть место.
-func setup_problem() -> String:
-	return tr("поставь сундук рядом") if linked_chest() == null else ""
+func setup_word() -> String:
+	return Tr.word("поставь сундук рядом") if linked_chest() == null else ""
 
 
 ## Откуда мастер берёт припасы: сундуки рядом и ящики запроса (в них — груз червя).
@@ -294,22 +294,22 @@ func _on_destroyed() -> void:
 
 # ------------------------------------------------------------------ СТРОКИ
 
-func _why_text() -> String:
+func _why_word() -> String:
 	match why:
 		Why.NO_TARGET:
-			return tr("ждёт: покажи образец — E с вещью в лапе")
+			return Tr.word("ждёт: покажи образец — E с вещью в лапе")
 		Why.NOTHING:
-			return tr("ждёт: не хватает — %s") % Tr.s(DB.item_name(missing)).to_lower() if missing != IDs.I.NONE \
-					else tr("ждёт: в сундуке не хватает припасов")
+			return Tr.pack("ждёт: не хватает — %s", [Tr.word(DB.item_name(missing), true)]) if missing != IDs.I.NONE \
+					else Tr.word("ждёт: в сундуке не хватает припасов")
 		Why.CHEST_FULL:
 			# Рядом только ящик заказа, а образец в нём не заказан (или ящик забит): сундука нет.
 			if only_order_boxes():
-				return tr("ждёт: ящик это не берёт")
+				return Tr.word("ждёт: ящик это не берёт")
 	return super()
 
 
-func _work_text() -> String:
-	return tr("делает: %s") % Tr.s(DB.item_name(sample)).to_lower() if sample != IDs.I.NONE else tr("работает")
+func _work_word() -> String:
+	return Tr.pack("делает: %s", [Tr.word(DB.item_name(sample), true)]) if sample != IDs.I.NONE else Tr.word("работает")
 
 
 func stand_at() -> Vector2:
@@ -330,20 +330,20 @@ func why_short() -> String:
 	return super()
 
 
-func status_line() -> String:
+func status_pack() -> String:
 	if worker <= 0:
-		var tail: String = tr("Образец — %s.") % Tr.s(DB.item_name(sample)) if sample != IDs.I.NONE \
-				else tr("Образец покажи заранее: E с вещью в лапе.")
-		var miss: String = lacks()
-		var who: String = tr("Работник придёт сам, когда в сундуках рядом будут припасы.") if Workers.pool_size(self) > 0 \
-				else tr("Ночью расколдуй котика-ниндзя — он останется мастером.")
+		var tail: String = Tr.pack("Образец — %s.", [Tr.word(DB.item_name(sample))]) if sample != IDs.I.NONE \
+				else Tr.word("Образец покажи заранее: E с вещью в лапе.")
+		var miss: String = lacks_word()
+		var who: String = Tr.word("Работник придёт сам, когда в сундуках рядом будут припасы.") if Workers.pool_size(self) > 0 \
+				else Tr.word("Ночью расколдуй котика-ниндзя — он останется мастером.")
 		if order_done() and Workers.pool_size(self) > 0:
-			who = tr("Заказ выполнен: работник придёт, когда вещи в ящике заказа станет меньше.")
-		return tr("Верстак: место свободно. %s %s%s") % [who, tail, (tr(" А пока: %s.") % miss) if miss != "" else ""]
+			who = Tr.word("Заказ выполнен: работник придёт, когда вещи в ящике заказа станет меньше.")
+		return Tr.pack("Верстак: место свободно. %s %s%s", [who, tail, Tr.pack(" А пока: %s.", [miss]) if miss != "" else ""])
 	if (state == St.WORK or why == Why.NONE) and sample != IDs.I.NONE:
 		var left: int = order_left(sample)
-		return tr("%s делает: %s (нужно: %s).%s За смену: %d.") % [worker_name(), Tr.s(DB.item_name(sample)).to_lower(),
-				needs_text(recipe_for(sample, null)), (tr(" По заказу — ещё %d.") % left) if left > 0 else "", moved]
+		return Tr.pack("%s делает: %s (нужно: %s).%s За смену: %d.", [worker_word(), Tr.word(DB.item_name(sample), true),
+				needs_word(recipe_for(sample, null)), Tr.pack(" По заказу — ещё %d.", [left]) if left > 0 else "", moved])
 	return super()
 
 
