@@ -12,9 +12,16 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##
 ## Хроника миров (Chronicle) записывает рейсы: «альфа» — кто и куда улетел и кто откуда
 ## вернулся; «Поляна» — кто и откуда прилетел, и клиент читает это в её хронике.
+##
+## Трюм котолёта (ADR-009 § 7, этап К5б): в отсеке героя клиента в «альфе» — резина. Рейс уносит
+## её записью в папку созвездия, «Поляна» кладёт груз в отсек того же игрока и говорит ему; клиент
+## в кабине «Поляны» забирает резину пустой лапой — она в рюкзаке его здешнего героя.
 
 ## Вещь, которой нет ни в одном стартовом наборе: по ней видно, чей это рюкзак.
 const MARK: int = IDs.I.CRYSTAL
+## Груз трюма: резины в стартовых наборах тоже нет.
+const CARGO: int = IDs.I.RUBBER
+const CARGO_N: int = 5
 const FAR_ID: String = "glade"
 const FAR_TITLE: String = "Поляна Попрыгуна"
 
@@ -58,6 +65,10 @@ func run_host() -> void:
 	var p0: Player = hero_of(0)
 	var nick0: String = String(p0.nick)
 	p0.inv.add(MARK, 7)
+	# Трюм: резина уже в отсеке героя клиента (класть её ящиком проверяет mp_world_hold).
+	var uid0: int = WorldHold.key_of(p0)
+	v.hold.receive(uid0, [[CARGO, CARGO_N]])
+	v.hold.news.clear()
 	# Котолёт «альфы» сразу готов: билет в трюме, бак полон (их проверяет сценарий port).
 	v.rocket_cell = v.find_pad(World.world_to_cell(World.spawn_point) + Vector2i(14, 0))
 	v.rocket_build = 1.0
@@ -80,6 +91,7 @@ func run_host() -> void:
 	ok("летят те, кто сел: кнопка стартует", v.request_launch(null) == "" and v.countdown > 0.0, v.launch_block())
 	v.countdown = 0.5
 	ok("клиент ушёл с сервера «альфы»", await wait_until(func() -> bool: return Net.peers.size() <= 1, 20.0))
+	ok("груз клиента улетел с ним: отсек в «альфе» пуст", v.hold.list_of(uid0).is_empty(), str(v.hold.list_of(uid0)))
 	ok("хроника «альфы»: рейс в мир «%s» — с ником улетевшего" % FAR_TITLE, nick0 != "" and _flight_noted("out", nick0, FAR_TITLE),
 			str(Chronicle.list))
 	ok("котолёт без порта улетел с экипажем; герой клиента остался ждать в «альфе» с рюкзаком", v.rocket_cell.x < 0
@@ -184,8 +196,15 @@ func run_client(i: int) -> void:
 	var me: String = String(Net.session.get("nick", ""))
 	ok("c%d: хроника «Поляны» записала рейс — кто и из какого мира прилетел; клиент читает её у себя" % i, me != ""
 			and await wait_until(func() -> bool: return _flight_noted("in", me, "Тест mp_links"), 15.0), str(Chronicle.list))
-	# Обратно — сам: кабина и красная кнопка.
+	ok("c%d: груз из трюма «альфы» прилетел — в отсеке здешнего трюма, сказано" % i, await wait_until(func() -> bool:
+		return v.hold.mine == [[CARGO, CARGO_N]] and note_has("В трюме котолёта твой груз: 1 стопка"), 15.0), str(v.hold.mine))
+	# Обратно — сам: кабина и красная кнопка. Сначала — забрать груз из трюма.
 	await _board(i)
+	_select_empty()
+	v.hold_use(player)
+	ok("c%d: в кабине «Поляны» пустой лапой — резина в рюкзаке здешнего героя, отсек пуст" % i, await wait_until(func() -> bool:
+		return player.inv.count_of(CARGO) == CARGO_N and v.hold.mine.is_empty(), 10.0),
+			"резины %d, отсек %s" % [player.inv.count_of(CARGO), str(v.hold.mine)])
 	ok("c%d: на борту — кнопка даёт отсчёт" % i, await wait_until(func() -> bool:
 		if v.countdown < 0.0 and v.flight < 0.0:
 			v.request_launch(player)
@@ -201,6 +220,13 @@ func run_client(i: int) -> void:
 	ok("c%d: котолёт сел у лагеря, в трюме «обратно»" % i, await wait_until(func() -> bool:
 		return v.rocket != null and v.loaded_for == Voyage.LINK + FAR_ID and v.is_loaded(), 10.0), "трюм «%s»" % v.loaded_for)
 	finish()
+
+
+func _select_empty() -> void:
+	for k in player.inv.hotbar_size:
+		if player.inv.slots[k].is_empty():
+			player.inv.selected = k
+			return
 
 
 ## Клиент: E у дверцы — в кабину.

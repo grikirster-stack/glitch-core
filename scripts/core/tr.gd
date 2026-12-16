@@ -192,8 +192,10 @@ static func decimal(text: String) -> String:
 ##   число                     — как есть;
 ##   строка                    — как есть: ник, название мира из файла;
 ##   Tr.word("уголь")          — слово каталога: его переведёт получатель;
+##   Tr.word("Уголь", true)    — то же со строчной буквы: «ещё уголь», «ещё coal»;
 ##   Tr.plural(n, [3 формы])   — слово по числу на языке получателя;
-##   Tr.pack(…)                — вложенная строка с подстановкой.
+##   Tr.pack(…)                — вложенная строка с подстановкой;
+##   Tr.join([…])              — несколько таких через запятую: «+5 здоровья, −10 усталости».
 ## Подстановки — списком для %s и %d или словарём для {имени} (две и больше — с именами,
 ## как в Tr.f). Упакованная строка годится только для стока: Label её не покажет.
 ## Внутри — JSON за знаком PACKED: кодек сети его не замечает (строка как строка), а сеть
@@ -201,6 +203,7 @@ static func decimal(text: String) -> String:
 const PACKED: String = "\u0001"
 const WORD: String = "\u0002"
 const PLURAL: String = "\u0003"
+const LOWER: String = "\u0004"
 ## Сколько вложенных строк разбирает shown: дальше — шаблон как есть (страховка от кривой записи).
 const PACK_DEPTH: int = 4
 
@@ -222,9 +225,18 @@ static func pack(template: String, args = [], context: String = "") -> String:
 	return PACKED + JSON.stringify(body)
 
 
-## Слово каталога для Tr.pack: «уголь» → переведёт получатель.
-static func word(text: String) -> String:
-	return WORD + text
+## Слово каталога для Tr.pack: «уголь» → переведёт получатель; lower — со строчной буквы
+## (название вещи посреди фразы).
+static func word(text: String, lower: bool = false) -> String:
+	return WORD + (LOWER if lower else "") + text
+
+
+## Несколько подстановок одной строкой через sep — каждую переведёт получатель.
+static func join(items: Array, sep: String = ", ") -> String:
+	var list: Array = []
+	for a in items:
+		list.append(_pack_arg(a))
+	return PACKED + JSON.stringify({"j": list, "s": sep})
 
 
 ## Слово по числу для Tr.pack: формы — три русские, как у Tr.n; выберет их получатель.
@@ -250,7 +262,8 @@ static func _shown(text: String, depth: int) -> String:
 		var body = _json(text.substr(PACKED.length()))
 		return _unpack(body, depth) if body is Dictionary else text.substr(PACKED.length())
 	if text.begins_with(WORD):
-		return s(text.substr(WORD.length()))
+		var rest: String = text.substr(WORD.length())
+		return s(rest.substr(LOWER.length())).to_lower() if rest.begins_with(LOWER) else s(rest)
 	if text.begins_with(PLURAL):
 		var row = _json(text.substr(PLURAL.length()))
 		if row is Array and (row as Array).size() == 2 and row[1] is Array and (row[1] as Array).size() == 3:
@@ -269,7 +282,8 @@ static func _pack_arg(a):
 		var body = _json(text.substr(PACKED.length()))
 		return ["p", body] if body is Dictionary else ["s", text.substr(PACKED.length())]
 	if text.begins_with(WORD):
-		return ["w", text.substr(WORD.length())]
+		var rest: String = text.substr(WORD.length())
+		return ["l", rest.substr(LOWER.length())] if rest.begins_with(LOWER) else ["w", rest]
 	if text.begins_with(PLURAL):
 		var row = _json(text.substr(PLURAL.length()))
 		return ["n", row[0], row[1]] if row is Array and (row as Array).size() == 2 else ["s", ""]
@@ -277,6 +291,13 @@ static func _pack_arg(a):
 
 
 static func _unpack(body: Dictionary, depth: int) -> String:
+	var joined = body.get("j", null)
+	if joined is Array:
+		var parts: PackedStringArray = PackedStringArray()
+		if depth < PACK_DEPTH:
+			for a in joined:
+				parts.append(str(_unpack_arg(a, depth + 1)))
+		return str(body.get("s", ", ")).join(parts)
 	var template: String = str(body.get("t", ""))
 	if template == "":
 		return ""
@@ -313,6 +334,8 @@ static func _unpack_arg(a, depth: int):
 			return float(a[1])
 		"w":
 			return s(str(a[1]))
+		"l":
+			return s(str(a[1])).to_lower()
 		"n":
 			if (a as Array).size() >= 3 and a[2] is Array and (a[2] as Array).size() == 3:
 				return n(int(a[1]), a[2])
