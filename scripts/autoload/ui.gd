@@ -955,7 +955,7 @@ func net_event(_sender: int, payload: PackedByteArray) -> void:
 			if id != "":
 				Sfx.play_at(id, e["pos"], float(e["volume_db"]), float(e["pitch"]))
 		NetCodec.Ev.NOTIFY:
-			rec["text"] = String(e["text"])
+			rec["text"] = Tr.shown(String(e["text"]))   # как её видит игрок: упакованную — разобранной
 			rec["icon"] = int(e.get("icon", 0))
 			Game.notify(String(e["text"]), e["color"], int(e.get("icon", 0)))
 		NetCodec.Ev.FX:

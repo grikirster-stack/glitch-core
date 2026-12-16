@@ -60,13 +60,17 @@ SKIP_FILES = {
     "scripts/core/chat_filter.gd",   # списки слов фильтра чата
     "scripts/core/data_move.gd",     # переезд папки данных: журнал и записки взрослому, до загрузки перевода
     "scripts/core/playtest_log.gd",  # протокол живого прогона (#318): файл читает взрослый
+    "scripts/world/keeper_head.gd",  # голова соседа: просьба модели, ответ ей и отчёт файла мира — модели и взрослому
+    "scripts/world/pack_report.gd",  # справка и проверка файла мира (--pack-reference, --pack-check): автору и модели
+    "scripts/world/world_pack.gd",   # разбор файла мира: ошибки и предупреждения — автору файла и в журнал сервера
 }
 # Вызовы, в которых строка идёт через перевод: имя → место строки среди аргументов.
-TR_CALLS = {"tr": 0, "atr": 0, "Tr.s": 0, "Tr.f": 0, "TranslationServer.translate": 0}
+# Tr.pack и Tr.word — строка для другого (этап Л3б): шаблон и слово переводит получатель (Tr.shown).
+TR_CALLS = {"tr": 0, "atr": 0, "Tr.s": 0, "Tr.f": 0, "TranslationServer.translate": 0, "Tr.pack": 0, "Tr.word": 0}
 PLURAL_CALLS = {"tr_n": (0, 1), "atr_n": (0, 1)}
-FORMS_CALLS = {"Tr.n": 1, "Lore._plural": 1, "_plural": 1}
+FORMS_CALLS = {"Tr.n": 1, "Lore._plural": 1, "_plural": 1, "Tr.plural": 1}
 # Где в вызове стоит контекст (msgctxt), если он есть.
-CONTEXT_ARG = {"tr": 1, "atr": 1, "Tr.s": 1, "Tr.f": 2, "TranslationServer.translate": 1, "tr_n": 3, "atr_n": 3}
+CONTEXT_ARG = {"tr": 1, "atr": 1, "Tr.s": 1, "Tr.f": 2, "TranslationServer.translate": 1, "tr_n": 3, "atr_n": 3, "Tr.pack": 2}
 # Функции, которые сами переводят строку, отданную им целиком: имя → место аргумента.
 # p.tell(…) и p._notify(…) героя, _tell_owner(…) построек и NetCoop.team_notify(…) доносят её
 # до Game.notify — у своего героя или у клиента, которому строку шлёт хост (событие NOTIFY

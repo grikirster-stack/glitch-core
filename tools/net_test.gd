@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 122
-const SCHEMA_HASH: String = "813c9222a38509ceea771683a82a4a87"
+const SCHEMA_PROTO: int = 123
+const SCHEMA_HASH: String = "3c63779b2ea1bdf55bca7783749bba96"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -325,14 +325,17 @@ func _codec() -> bool:
 			{"kind": 1, "id": 2, "pos": Vector2(800.5, 700.0), "flags": 8}]
 	# Третья строка — мячик (ToyBall, ADR-022): та же строка звёздочки с флагом «мячик», лежит;
 	# последний байт — его цвета с нашивки бросившего (#1047): синий с жёлтым боком.
+	# Четвёртая — склянка воды (#1058): флаг «склянка», остальное как у звёздочки.
 	var stars: Array = [{"id": 7, "pos": Vector2(812.25, 690.0), "vel": Vector2(-188.0, 12.0), "reflected": true, "stuck": false,
-			"ball": false, "paint": 0},
+			"ball": false, "flask": false, "paint": 0},
 			{"id": 8, "pos": Vector2(0.0, 2879.75), "vel": Vector2(508.0, -508.0), "reflected": false, "stuck": true,
-			"ball": false, "paint": 0},
+			"ball": false, "flask": false, "paint": 0},
+			{"id": 2, "pos": Vector2(700.25, 500.0), "vel": Vector2(300.0, -88.0), "reflected": false, "stuck": false,
+			"ball": false, "flask": true, "paint": 0},
 			{"id": 1, "pos": Vector2(640.5, 512.0), "vel": Vector2(-248.0, -300.0), "reflected": false, "stuck": true,
-			"ball": true, "paint": 11 | (6 << 4)}]
+			"ball": true, "flask": false, "paint": 11 | (6 << 4)}]
 	var mb: PackedByteArray = NetCodec.encode_mobs(mobs, stars)
-	ok("MOBS: 2 + 8·n + 10·m", mb.size() == 2 + 2 * NetCodec.MOB_BYTES + 3 * 10 and NetCodec.STAR_BYTES == 10, "%d Б" % mb.size())
+	ok("MOBS: 2 + 8·n + 10·m", mb.size() == 2 + 2 * NetCodec.MOB_BYTES + 4 * 10 and NetCodec.STAR_BYTES == 10, "%d Б" % mb.size())
 	var plain_star: Dictionary = (stars[0] as Dictionary).duplicate()
 	plain_star.erase("paint")
 	ok("мячик: цвета — последний байт строки звёздочки; без поля — 0, мячик прежний",
@@ -723,9 +726,11 @@ func _handshake_table() -> bool:
 		var st: Dictionary = hs.duplicate()
 		st.merge(c[2], true)
 		var r: Dictionary = NetS.check_hello(h, st)
-		var good_r: bool = bool(r["ok"]) == bool(c[3]) and String(r["reason"]).begins_with(String(c[4])) \
+		# Причину показывает получатель (Net.reason_shown): ник — упакованной строкой (этап Л3б).
+		var shown: String = NetS.reason_shown(String(r["reason"]))
+		var good_r: bool = bool(r["ok"]) == bool(c[3]) and shown.begins_with(String(c[4])) \
 				and (not bool(c[3]) or (String(r["nick"]) == String(c[5]) and int(r["slot"]) == int(st["free_slot"])))
-		ok(String(c[0]), good_r, "→ %s «%s» %s" % ["вход" if r["ok"] else "отказ", r["reason"], r["nick"]])
+		ok(String(c[0]), good_r, "→ %s «%s» %s" % ["вход" if r["ok"] else "отказ", shown, r["nick"]])
 
 	var valid: Array = ["Аня", "Ab", "Ёжик_42", "Bob-1.2", "А Б", "ёлка", "Abcdefghij123456"]
 	var invalid: Array = ["A", "   ", "12345678901234567", "a  b", "_ab", "ab_", "ab!", "😀ab", "ab\tc", "-x-",

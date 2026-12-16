@@ -1413,7 +1413,8 @@ func place_target(p: Player, tap: Vector2) -> Dictionary:
 	if DB.item_place(p.inv.selected_stack().id).begins_with("shape:"):
 		return _cell_target(c) if p.can_shape_at(c) else {}
 	# Ведро (свой пруд): клетка под пальцем — зачерпнуть воду или вылить её.
-	if DB.item_place(p.inv.selected_stack().id).begins_with("bucket:"):
+	if DB.item_place(p.inv.selected_stack().id).begins_with("bucket:") \
+			or DB.item_place(p.inv.selected_stack().id).begins_with("flask:"):   # склянку наполняют, как ведро
 		return _cell_target(c) if p.can_bucket_at(c) else {}
 	# Гондола (канатка): клетка под пальцем — у опоры с канатом её и повесят.
 	if DB.item_place(p.inv.selected_stack().id).begins_with("gondola:"):

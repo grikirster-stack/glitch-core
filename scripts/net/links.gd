@@ -636,6 +636,10 @@ static func greet(p) -> void:
 		p.vel = Vector2.ZERO
 	p.invuln = maxf(float(p.invuln), 3.0)
 	var c: Dictionary = neighbor(from)
-	var nick: String = String(p.nick) if String(p.nick) != "" else "Котик"
-	NetCoop.team_notify("%s прилетел из мира «%s»!" % [nick, String(c.get("name", from))], Color(0.7, 0.95, 1.0))
+	var nick: String = String(p.nick) if String(p.nick) != "" else "Котик"   # i18n: нет — имя в записи хроники: данные, как ник
+	# Строку видят все в мире, у каждого свой язык: шаблон и подстановки переводит получатель
+	# (Tr.pack, этап Л3б). Ник и название мира — как есть; героя без ника — слово каталога.
+	var who: String = String(p.nick) if String(p.nick) != "" else Tr.word("Котик")
+	NetCoop.team_notify(Tr.pack("{who} прилетел из мира «{world}»!", {"who": who, "world": String(c.get("name", from))}),
+			Color(0.7, 0.95, 1.0))
 	Chronicle.note("in", nick, String(c.get("name", from)))   # хроника мира: рейс сюда

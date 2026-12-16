@@ -61,6 +61,8 @@ const LAZY: Dictionary = {
 	"boing": RATE,
 	# Лава остыла (docs/adr/0001-core-loop.md, § 4.11): пар шипит.
 	"lava_hiss": RATE,
+	# Склянка воды разбилась (#1058): звон стекла и плеск.
+	"glass": RATE,
 }
 ## Зацикленные звуки (петля по всей длине буфера).
 const LOOPED: Dictionary = {"vent_hum": true}
@@ -292,6 +294,8 @@ func synth(id: String) -> PackedFloat32Array:
 			return _syn_boing()
 		"lava_hiss":
 			return _syn_lava_hiss()
+		"glass":
+			return _syn_glass()
 	return PackedFloat32Array()
 
 
@@ -635,6 +639,29 @@ func _syn_lava_hiss() -> PackedFloat32Array:
 		var pop: float = exp(-t * 60.0) * 0.5
 		var tail: float = minf(1.0, t * 40.0) * pow(1.0 - t, 2.2) * (0.85 + 0.15 * sin(t * 95.0))
 		data[i] = hi * (pop + tail) * 0.8
+	return data
+
+
+## Склянка разбилась: «дзынь» — три коротких высоких звона осколков и мягкий плеск воды.
+func _syn_glass() -> PackedFloat32Array:
+	var n: int = int(0.4 * RATE)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 2718
+	var data: PackedFloat32Array = PackedFloat32Array()
+	data.resize(n)
+	var lp: float = 0.0
+	for i in n:
+		var s: float = float(i) / float(RATE)
+		var v: float = 0.0
+		for note in [[0.0, 3520.0], [0.025, 4186.0], [0.06, 2960.0]]:
+			var dt: float = s - float(note[0])
+			if dt >= 0.0:
+				v += sin(TAU * float(note[1]) * dt) * exp(-dt * 38.0) * 0.22
+		# Плеск — тёмный шум, который приходит чуть позже звона и глохнет.
+		lp += (rng.randf_range(-1.0, 1.0) - lp) * 0.18
+		var t: float = float(i) / float(n)
+		v += lp * minf(1.0, t * 12.0) * pow(1.0 - t, 2.0) * 0.45
+		data[i] = v
 	return data
 
 
