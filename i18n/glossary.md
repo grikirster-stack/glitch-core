@@ -317,3 +317,64 @@ ponha, cave, chute; блоки — repita, enquanto, se, senão, fim. Пульт
 vez só». В кнопки «cartões» и «qualquer um» не входят: кнопка «карты» — «fichas», образец «любое» —
 «tudo» («LEVA: TUDO»), «В МИР» — «AO MUNDO». Причины отказа в плашке — короткие, без глагола:
 «console longe», «baú vazio», «sem lugar», «nada à frente». На табло курорта скорость — «VEL.».
+
+## Как пишем по-индонезийски
+
+Перевод — `i18n/id.po` (этап Л4в, [#830](https://github.com/grikirster-stack/glitch-core/issues/830)).
+Пока его не вычитал носитель языка, в `i18n/languages.json` у индонезийского `ready: false`:
+выбрать его можно в «Настройках», сам он не включается.
+
+- Обращение — «kamu» и «-mu» (Ranselmu penuh), как в детских книгах и играх; повелительное — основой
+  глагола, без «-lah»: Pasang, Ambil, Tekan, Ketuk, Tahan, Gali. Ко всем — без местоимения: «Semua naik».
+- Рода нет: «ia» / «dia» — и кот, и кошка, поэтому формы {~|а} лора сходятся в одну.
+- Множественного числа нет: слово по числу — одна форма на все числа (`nplurals=1; plural=0`):
+  «1 perjalanan», «21 perjalanan»; рыбки — «ikan». Повтор слова («anak-anak kucing») — только где по
+  смыслу важно «много».
+- Кавычки — “…”; дробь — с запятой: «1,5», «0,2 · 0,5 · 1 · 2 dtk»; секунды — «dtk», скорость — «km/jam».
+- Названия предметов — с заглавной только первое слово: «Batang tembaga», «Kelopak ungu».
+- Прилагательное стоит после слова: «sinar merah», «Busur Merah». Поэтому «дуга» в подсказке ядра —
+  первое слово («Busur {arc}: {how}»), и плашка ищет метку « Busur », поставив перед строкой пробел
+  (`HUD.is_core_arc_hint`).
+- Строки телефона. Слова действия (`HUD.ACTION_WORDS`): gali, ketuk, tahan, tetap, lewati, buat, sinar,
+  pergi, menu. Левая часть пары замен (`HUD.TOUCH_NOTE_WORDS`) стоит в подсказке слово в слово:
+  «Tanam biji (klik kanan)», «Makan (klik kanan)», «tekan spasi lagi untuk terbang. W — naik, S —
+  menukik», «Spasi di udara», «spasi — lompat keluar», «klik kanan gondola di tiang», «Denyut (Q)»,
+  «dengan tombol X», «tahan W», «(klik kanan memutar)», «Klik kanan lampu kedip», «(klik kanan —
+  arah)», «ke pintu (klik kanan)». Кнопки телефона — одно слово: lompat, terbang, waktu, jurnal,
+  ambil, denyut, roket, bangun, lari, obrolan, gali, ransel.
+- Заметки о предметах — в русских пределах длины (80, 60 и 90 знаков): их меряет `i18n_langs`.
+  «Потолок» — «plafon»: короче, чем «langit-langit».
+
+| По-русски | Bahasa Indonesia | Заметка |
+|---|---|---|
+| Мур-Глитч, Мурград | Mur-Glitch, Murgrad | |
+| Снег; Грибной лес, Горы, Адский край, Город котиков | Salju; Hutan jamur, Pegunungan, Negeri Lava, Kota Kucing | края |
+| котик; котёнок | kucing; anak kucing | |
+| котолёт; трюм; склад | kucingkopter; palka; gudang | |
+| рыбки | ikan | монеты игры |
+| тени; налёт; двойник | bayangan; serbuan; kembaran | |
+| Радужное ядро; дуга; луч | Inti Pelangi; busur; sinar | |
+| горелка, смеситель, коллектор, огонёк | pembakar, pencampur, pengumpul, bara | |
+| чертёж, схема; тетрадь схем; схема на лучах | rancangan; buku rancangan; rangkaian | призрак схемы — hantu |
+| журнал; вкладки «Дневник», «Находки», «Хозяйство» | jurnal; «Buku harian», «Temuan», «Kebun» | |
+| смена; забег; хост | hari; permainan; tuan rumah | |
+| жители; ратуша; поручение города; задание жителя | warga; balai kota; misi; tugas | |
+| копилка, прилавок, прокат, канатка | celengan, lapak, penyewaan, kereta gantung | опора — tiang, трос — kabel |
+| ящик заказа; ящик запроса | kotak pesanan; kotak permintaan | |
+| нора, кормушка, лакомство, рейс | liang, tempat makan, camilan, perjalanan | червь — cacing |
+| хотбар; рюкзак; сундук; клетка | bilah cepat; ransel; peti; petak | |
+| ателье; нашивка; нитка света | butik; lencana; benang cahaya | |
+| мастерская; верстак; работник; мастер | bengkel; meja kerja; pekerja; perajin | |
+| котёл; зелье; дар | kuali; ramuan; hadiah | |
+| Девять жизней | Sembilan nyawa | подарок рассвета |
+| Бабушка Мурлыка, Рыжик, Мятка, Зелёнчик, Уголёк | Nenek Dengkur, Oren, Mint, Ijo, Arang | «внучек» — «Nak» |
+| Ива, Тиша; Звездочёт, Звёздочка | Dedalu, Senyap; Astronom, Bintang Kecil | |
+| Большой Мур, Радужный кот, Крылатая кошка | Mur Besar, Kucing Pelangi, Kucing Bersayap | |
+| пыхтуны; Первая семёрка; позывной | pendengus; Tujuh Pertama; kode panggil | |
+| «Мур!» | «Mrr!» | |
+
+Заводной котик (kucing mekanis): команды — langkah, putar, tunggu, naik, turun, ambil, taruh, cat,
+pasang, gali, tendang; блоки — ulangi, selama, jika, jika tidak, selesai. Пульт — konsol, лента — pita,
+перфокарта — kartu, кнопки — JALAN, BERHENTI, KE AWAL, «БЕРЁТ» — BAWA, «В МИР» — KE DUNIA. «За один
+пуск» — «sekali jalan». Причины отказа в плашке — короткие: «tak bisa digali», «depan kosong», «jauh
+dari konsol», «peti kosong». Хвост плашки ПК — « · [X] — ambil», кнопка телефона — «Ambil».
