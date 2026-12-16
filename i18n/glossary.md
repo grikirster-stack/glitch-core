@@ -218,7 +218,7 @@ flowers at the entrance, фонарик — lantern, флажок — flag, та
   подсказке слово в слово: «Planta una semilla (clic derecho)», «Come (clic derecho)», «pulsa Espacio
   otra vez para volar. W — arriba, S — en picado», «espacio — saltar fuera», «clic derecho en un poste
   con la góndola», «con la tecla X», «mantén W», «apunta al agua», «(clic derecho lo gira)», «a la
-  puerta (clic derecho)». Это сверяет проверка `i18n_es`.
+  puerta (clic derecho)». Это сверяет проверка `i18n_langs`.
 - Подсказку дуги ядра плашка узнаёт по « Arco »: шаблон «El Arco {arc}: {how}» — «El Arco Rojo: …».
 
 | По-русски | Español | Заметка |
@@ -251,3 +251,65 @@ flowers at the entrance, фонарик — lantern, флажок — flag, та
 cava, patea; блоки — repite, mientras, si, si no, fin. Пульт — consola, лента — cinta, перфокарта —
 tarjeta perforada, кнопки — ARRANCAR, PARAR, A SU SITIO, «БЕРЁТ» — LLEVA. «За один пуск» — «en un
 solo arranque».
+
+## Как пишем по-португальски (Бразилия)
+
+Перевод — `i18n/pt.po` (этап Л4б, [#830](https://github.com/grikirster-stack/glitch-core/issues/830)).
+Пока его не вычитал носитель языка, в `i18n/languages.json` у португальского `ready: false`:
+выбрать его можно в «Настройках», сам он не включается.
+
+- Бразильский португальский, на «você»; где по-русски обращаются ко всем, — «vocês» или фраза без
+  глагола («Todos a bordo»). Повелительное — на -e: Pegue, Coloque, Toque, Segure, Cave, Fique.
+- Род игрока не угадываем: «Que bom que você voltou!», а не «Bem-vindo»; «meu bem» вместо
+  «внучек»; «Valeu!» вместо «Obrigado/Obrigada» в готовых фразах чата.
+- Кавычки — “…”, как в бразильских книгах; дробь — с запятой: «1,5», «0,2 · 0,5 · 1 · 2 s».
+- Слово по числу — две формы, и 0 идёт с единственным (`nplurals=2; plural=(n > 1)`, как в
+  CLDR): «0 viagem», «1 viagem», «2 viagens», «21 viagens». Рыбки: «1 peixe», «5 peixes».
+- Названия предметов — с заглавной только первое слово: «Lingote de cobre», «Pétala magenta».
+- Цвета дуг, лучей и ниток — мужского рода (arco, raio, fio): vermelho, verde, azul, amarelo,
+  celeste, magenta (пурпурный), branco, arco-íris; к лепесткам (pétalas) — женского: vermelhas,
+  amarelas, brancas. «Молния» — relâmpago: raio занят лучом.
+- Края в письмах почты — с предлогом, слитым с артиклем («de Murgrad», «da Terra da Lava», «das
+  Montanhas», «do mundo “…”»), поэтому шаблон — «Carta %s: “%s”»; в заказах — с артиклем («a Terra
+  da Lava», «as Montanhas»): «Pedido para %s».
+- Строки телефона. Слова действия (`HUD.ACTION_WORDS`): cave, toque, segure, fique, espere, fabri,
+  raio, vá até, menu. Левая часть пары замен (`HUD.TOUCH_NOTE_WORDS`) стоит в подсказке слово в
+  слово: «Plante uma semente (clique direito)», «Coma (clique direito)», «aperte Espaço de novo para
+  voar. W — subir, S — mergulhar», «espaço — pular fora», «clique direito num poste com a gôndola»,
+  «com a tecla X», «segure W», «mire na água», «(clique direito gira)», «para a porta (clique
+  direito)». Правая часть встаёт в середину фразы, поэтому строки вокруг неё — такие, чтобы после
+  замены фраза читалась: «Pulso (Q): ela fica atordoada.» → «O botão “pulso”: ela fica atordoada.»
+- Заметки о предметах — в русских пределах длины (80, 60 и 90 знаков): их меряет `i18n_langs`.
+- Подсказку дуги ядра плашка узнаёт по « Arco »: шаблон «O Arco {arc}: {how}» — «O Arco Vermelho: …».
+
+| По-русски | Português | Заметка |
+|---|---|---|
+| Мур-Глитч, Мурра, Мурград | Mur-Glitch, Murra, Murgrad | |
+| Снег; Грибной лес, Горы, Адский край, Город котиков | Neve; Floresta de Cogumelos, Montanhas, Terra da Lava, Cidade dos Gatos | края; Neve — без артикля |
+| Первый рейс Мурграда | O primeiro voo de Murgrad | кампания |
+| котик; котёнок | gatinho; filhote | |
+| котолёт | gatocóptero | |
+| рыбки | peixe, peixes | монеты игры |
+| тени; налёт; двойник | sombras; ataque; sósia | |
+| Радужное ядро; дуга; луч | Núcleo Arco-Íris; arco; raio | |
+| горелка, смеситель, коллектор, огонёк | queimador, misturador, coletor, brasa | |
+| чертёж, схема; тетрадь схем | projeto; caderno de projetos | |
+| журнал; вкладка «Дневник»; «Находки»; «Хозяйство» | diário; «Páginas»; «Achados»; «Fazenda» | |
+| смена; забег; хост | dia; partida; anfitrião | |
+| жители; ратуша; поручение города; задание жителя | moradores; prefeitura; missão; tarefa | |
+| копилка, прилавок, прокат, канатка | cofrinho, barraca, aluguel, teleférico | |
+| ящик заказа; ящик запроса | caixa de pedidos; caixa de encomendas | |
+| нора, кормушка, лакомство, рейс | toca, comedouro, petisco, viagem | червь — minhoca |
+| хотбар; рюкзак; сундук; клетка | barra rápida; mochila; baú; quadrado | |
+| ателье; нашивка; нитка света; нитки | Ateliê; emblema; fio de luz; linha | |
+| мастерская; верстак; работник; мастер | oficina; bancada; trabalhador; artesão | |
+| Девять жизней | Nove vidas | подарок рассвета |
+| Бабушка Мурлыка, Рыжик, Мятка, Зелёнчик, Уголёк | Vovó Ronrom, Canela, Hortelã, Verdinho, Carvãozinho | |
+| Ива, Тиша; Звездочёт, Звёздочка | Salgueiro, Psiu; a Astrônoma, Estrelinha | Звёздочка — она |
+| Большой Мур, Радужный кот, Крылатая кошка | Grande Mur, Gato Arco-Íris, Gata Alada | |
+| пыхтуны; Первая семёрка | bufadores; os Primeiros Sete | |
+
+Заводной котик (gatinho de corda): команды — passo, vire, suba, desça, espere, pegue, solte, pinte,
+ponha, cave, chute; блоки — repita, enquanto, se, senão, fim. Пульт — console, лента — fita,
+перфокарта — cartão, кнопки — INICIAR, PARAR, AO INÍCIO, «БЕРЁТ» — LEVA. «За один пуск» — «de uma
+vez só».
