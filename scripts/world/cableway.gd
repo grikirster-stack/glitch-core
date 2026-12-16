@@ -167,22 +167,22 @@ func path_blocked(a: Vector2i, b: Vector2i) -> String:
 		var body: Rect2 = Rect2(r.position, Vector2(CAB_W, CAB_H - CORNER_SLACK))
 		# Снежные горки — по их треугольнику: канат над склоном (docs/ski.md).
 		if World.rect_solid_hero(core) or World.rect_solid_hero(body):
-			return "Гондоле не пройти: под канатом земля или стена"
+			return "Гондоле не пройти: под канатом земля или стена"   # i18n: таблица — причину переводит сток героя (_notify, tell)
 	return ""
 
 
 ## Можно ли натянуть канат a — b. "" — можно, иначе причина для героя.
 func can_link(a: Vector2i, b: Vector2i) -> String:
 	if a == b or not is_pylon(a) or not is_pylon(b):
-		return "Канат натягивают между двумя опорами"
+		return "Канат натягивают между двумя опорами"   # i18n: таблица — причину переводит сток героя (_notify, tell)
 	if linked(a).has(b):
-		return "Эти опоры уже связаны"
+		return "Эти опоры уже связаны"   # i18n: таблица — причину переводит сток героя (_notify, tell)
 	if linked(a).size() >= 2 or linked(b).size() >= 2:
-		return "К опоре уже идут два каната"
+		return "К опоре уже идут два каната"   # i18n: таблица — причину переводит сток героя (_notify, tell)
 	if line_of(a).has(b):
-		return "Опоры уже на одном канате"
+		return "Опоры уже на одном канате"   # i18n: таблица — причину переводит сток героя (_notify, tell)
 	if station(a).distance_to(station(b)) > Balance.CABLE_RANGE * float(World.TILE):
-		return "Далеко: канат — до %d клеток" % int(Balance.CABLE_RANGE)
+		return Tr.pack("Далеко: канат — до %d клеток", [int(Balance.CABLE_RANGE)])
 	return path_blocked(a, b)
 
 
@@ -264,9 +264,9 @@ func cabin_on_line(c: Vector2i) -> Dictionary:
 ## Повесить гондолу на канат у опоры c. "" — повесили, иначе причина.
 func add_cabin(c: Vector2i) -> String:
 	if not is_pylon(c) or linked(c).is_empty():
-		return "Гондолу вешают у опоры с канатом: две опоры и трос"
+		return "Гондолу вешают у опоры с канатом: две опоры и трос"   # i18n: таблица — причину переводит сток героя (_notify, tell)
 	if not cabin_on_line(c).is_empty():
-		return "На этом канате уже есть гондола"
+		return "На этом канате уже есть гондола"   # i18n: таблица — причину переводит сток героя (_notify, tell)
 	cabins.append({"id": _next_id, "a": c, "b": linked(c)[0], "f": 0.0, "goal": c,
 			"st": ST_STOP, "wait": 0.0})
 	_next_id += 1
@@ -343,15 +343,15 @@ func cabin_stop(cab: Dictionary) -> Vector2i:
 func call_to(c: Vector2i) -> String:
 	var cab: Dictionary = cabin_on_line(c)
 	if cab.is_empty():
-		return "На этом канате нет гондолы — повесь её: ПКМ гондолой у опоры"
+		return "На этом канате нет гондолы — повесь её: ПКМ гондолой у опоры"   # i18n: таблица — причину переводит сток героя (_notify, tell)
 	if cabin_stop(cab) == c and int(cab["st"]) == ST_STOP:
-		return "Гондола уже здесь — подойди к кабинке и нажми E"
+		return "Гондола уже здесь — подойди к кабинке и нажми E"   # i18n: таблица — причину переводит сток героя (_notify, tell)
 	# Позвали стоящую кабинку: она берёт у своей станции то, что заказано на линии.
 	var from: Vector2i = cabin_stop(cab)
 	if int(cab["st"]) == ST_STOP and from.x >= 0:
 		cargo_stop(cab, from)
 	_go(cab, c)
-	return "Гондола едет к этой опоре"
+	return "Гондола едет к этой опоре"   # i18n: таблица — причину переводит сток героя (_notify, tell)
 
 
 func _go(cab: Dictionary, goal: Vector2i) -> void:
@@ -381,7 +381,7 @@ func note_jump(p, tiles: float, crashed: bool) -> void:
 	rec_last = ["jump", snappedf(tiles, 0.1), nick, crashed]
 	if not crashed and tiles > float(rec_jump[0]) + 0.05:
 		rec_jump = [snappedf(tiles, 0.1), nick]
-		_record(p, "Рекорд курорта: прыжок %d м!" % roundi(tiles))
+		_record(p, Tr.pack("Рекорд курорта: прыжок %d м!", [roundi(tiles)]))
 		Chronicle.note("jump", nick, "", roundi(tiles))   # хроника мира
 	_redraw_boards()
 	_changed()
@@ -396,7 +396,7 @@ func note_speed(p, kmh: int) -> void:
 		rec_last = ["speed", float(kmh), nick, false]
 	if kmh > int(rec_speed[0]):
 		rec_speed = [kmh, nick]
-		_record(p, "Рекорд курорта: скорость %d км/ч!" % kmh)
+		_record(p, Tr.pack("Рекорд курорта: скорость %d км/ч!", [kmh]))
 		Chronicle.note("speed", nick, "", kmh)   # хроника мира
 	_redraw_boards()
 	_changed()
@@ -423,7 +423,7 @@ func _record(p, text: String) -> void:
 static func _nick_of(p) -> String:
 	var nick: String = String(p.get("nick")) if p != null and is_instance_valid(p) else ""
 	if nick == "":
-		nick = "Котик"
+		nick = "Котик"   # i18n: нет — имя в рекордах курорта и хронике: данные, как ник
 	return nick.substr(0, 10)
 
 
