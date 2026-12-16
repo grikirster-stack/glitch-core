@@ -120,7 +120,7 @@ func run() -> void:
 	var used: int = far.apply_net_state(box.net_state())
 	ok("набор и текущий груз доходят до клиента записью сети", used == box.net_state().size() and far.asks == box.asks
 			and far.dir == box.dir)
-	ok("команда окна от клиента — тот же выбор", box.net_cmd(player, RequestBox.ACT_ASK, 0).begins_with("Червь носит")
+	ok("команда окна от клиента — тот же выбор", Tr.shown(box.net_cmd(player, RequestBox.ACT_ASK, 0)).begins_with("Червь носит")
 			and box.asked(0))
 	twin.free()
 	far.free()

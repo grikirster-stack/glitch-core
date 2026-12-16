@@ -156,7 +156,7 @@ func _rules() -> void:
 			and box.chest_hint() == "[E] — выбрать заказ" and box.touch_hint().contains("выбери в окне"), box.chest_hint())
 	ok("без заказа ящик у работников ничего не берёт", box.put(IDs.I.GLASS, 3) == 3 and box.receive_item(IDs.I.GLASS, 3) == 3
 			and not Workplace.chest_room(box, IDs.I.GLASS) and Workplace.stow(box, IDs.I.GLASS, 3) == 3 and box.is_empty())
-	var said: String = box.set_order(0, IDs.I.GLASS)
+	var said: String = Tr.shown(box.set_order(0, IDs.I.GLASS))
 	ok("заказ: стекло × %d — так и сказано" % OrderBox.DEFAULT_COUNT, box.ordered(IDs.I.GLASS)
 			and box.target(IDs.I.GLASS) == OrderBox.DEFAULT_COUNT and said.begins_with("Заказ: стекло × %d" % OrderBox.DEFAULT_COUNT)
 			and box.wants(IDs.I.GLASS) == OrderBox.DEFAULT_COUNT, said)
@@ -168,14 +168,14 @@ func _rules() -> void:
 			Workplace.stow(box, IDs.I.COAL, 2, true) == 0 and box.have(IDs.I.COAL) == 2 and box.done())
 	ok("подсказка — что заказано и сколько лежит", box.chest_hint() == "[E] — заказ · стекло 10/10"
 			and box.touch_hint() == "[E] — ящик заказа: стекло 10/10", box.chest_hint())
-	var up: String = box.step(0, true)
-	var down: String = box.step(0, false)
-	var down2: String = box.step(0, false)
+	var up: String = Tr.shown(box.step(0, true))
+	var down: String = Tr.shown(box.step(0, false))
+	var down2: String = Tr.shown(box.step(0, false))
 	ok("число — по лесенке: «+» — 12, «−» — 10 и 8", up == "Заказ: стекло × 12." and down == "Заказ: стекло × 10."
 			and down2 == "Заказ: стекло × 8." and box.target(IDs.I.GLASS) == 8, "%s | %s | %s" % [up, down, down2])
 	ok("в ящике больше, чем заказано, — заказ набран, лишнее никто не уносит", box.done() and box.wants(IDs.I.GLASS) == 0
 			and box.have(IDs.I.GLASS) == 10)
-	ok("та же вещь во вторую ячейку — отказ: число меняют в первой", box.set_order(1, IDs.I.GLASS).contains("уже заказана")
+	ok("та же вещь во вторую ячейку — отказ: число меняют в первой", Tr.shown(box.set_order(1, IDs.I.GLASS)).contains("уже заказана")
 			and box.order_count() == 1)
 	ok("прокатное и снятое заказать нельзя", not OrderBox.can_order(IDs.I.RENT_SLED) and not OrderBox.can_order(IDs.I.NONE)
 			and box.set_order(1, IDs.I.RENT_SLED) == "Такую вещь заказать нельзя." and box.order_count() == 1)
@@ -183,11 +183,11 @@ func _rules() -> void:
 	ok("второй заказ — уголь; подсказка считает остальные: «+1»", box.order_count() == 2
 			and box.chest_hint() == "[E] — заказ · уголь 2/10 +1" and box.first_open() == 1 and box.shown_row() == 1, box.chest_hint())
 	box.want_n[1] = OrderBox.MAX_COUNT
-	ok("больше %d не заказать" % OrderBox.MAX_COUNT, box.step(1, true).contains("не заказать") and box.target(IDs.I.COAL) == OrderBox.MAX_COUNT)
+	ok("больше %d не заказать" % OrderBox.MAX_COUNT, Tr.shown(box.step(1, true)).contains("не заказать") and box.target(IDs.I.COAL) == OrderBox.MAX_COUNT)
 	box.want_n[1] = 1
-	var gone: String = box.step(1, false)
+	var gone: String = Tr.shown(box.step(1, false))
 	ok("«−» на единице снимает заказ", gone == "Заказ снят: уголь." and not box.ordered(IDs.I.COAL) and box.order_count() == 1, gone)
-	ok("кнопка у пустой ячейки говорит, с чего начать", box.step(2, true).contains("образец заказа"))
+	ok("кнопка у пустой ячейки говорит, с чего начать", Tr.shown(box.step(2, true)).contains("образец заказа"))
 	# Обещанное мастером: пока вещь в работе, второй за неё не берётся.
 	box.want_n[0] = 12
 	box.promise(IDs.I.GLASS, 1)
@@ -628,7 +628,7 @@ func _worm() -> void:
 	var load: int = home.load_of(IDs.I.COAL, false)
 	ok("новый ящик запроса носит без предела", box.keep == 0 and box.keep_text() == "без предела"
 			and box.load_under_keep(IDs.I.COAL, load) == load)
-	var said: String = box.step_keep(true)
+	var said: String = Tr.shown(box.step_keep(true))
 	ok("«+» — держать до 10 каждого груза", box.keep == 10 and said.begins_with("Червь носит, пока каждого груза меньше 10")
 			and box.keep_text() == "до 10 каждого", said)
 	var trips: int = 0
@@ -691,8 +691,8 @@ func _worm() -> void:
 	var far: RequestBox = RequestBox.new()
 	var used: int = far.apply_net_state(box.net_state())
 	ok("число доходит до клиента записью сети", used == box.net_state().size() and far.keep == 40 and far.asks == box.asks)
-	ok("команда окна от клиента — то же число", box.net_cmd(player, RequestBox.ACT_KEEP, 1).contains("меньше 60") and box.keep == 60
-			and box.net_cmd(player, RequestBox.ACT_KEEP, 0).contains("меньше 40") and box.keep == 40)
+	ok("команда окна от клиента — то же число", Tr.shown(box.net_cmd(player, RequestBox.ACT_KEEP, 1)).contains("меньше 60") and box.keep == 60
+			and Tr.shown(box.net_cmd(player, RequestBox.ACT_KEEP, 0)).contains("меньше 40") and box.keep == 40)
 	twin.free()
 	plain.free()
 	far.free()
@@ -729,13 +729,13 @@ func _net_and_save() -> void:
 	for i in player.inv.slots.size():
 		player.inv.slots[i] = ItemStack.new()
 	player.inv.slots[3] = ItemStack.new(IDs.I.COAL, 2)
-	var picked: String = box.net_cmd(player, OrderBox.ACT_PICK + 1, 3)
+	var picked: String = Tr.shown(box.net_cmd(player, OrderBox.ACT_PICK + 1, 3))
 	ok("команда клиента: образец из ячейки его рюкзака — заказ угля", picked.begins_with("Заказ: уголь × 10") and box.row_of(IDs.I.COAL) == 1, picked)
-	ok("команды «больше» и «меньше» меняют число той же ячейки", box.net_cmd(player, OrderBox.ACT_MORE + 1, 0) == "Заказ: уголь × 12."
-			and box.net_cmd(player, OrderBox.ACT_LESS + 1, 0) == "Заказ: уголь × 10." and box.target(IDs.I.COAL) == 10)
-	var from_box: String = box.net_cmd(player, OrderBox.ACT_PICK + 3, OrderBox.ARG_FROM_BOX | 0)
+	ok("команды «больше» и «меньше» меняют число той же ячейки", Tr.shown(box.net_cmd(player, OrderBox.ACT_MORE + 1, 0)) == "Заказ: уголь × 12."
+			and Tr.shown(box.net_cmd(player, OrderBox.ACT_LESS + 1, 0)) == "Заказ: уголь × 10." and box.target(IDs.I.COAL) == 10)
+	var from_box: String = Tr.shown(box.net_cmd(player, OrderBox.ACT_PICK + 3, OrderBox.ARG_FROM_BOX | 0))
 	ok("образец из ячейки самого ящика: стекло уже заказано — отказ словами", from_box.contains("уже заказана") and box.order_count() == 3, from_box)
-	ok("пустая ячейка — не образец", box.net_cmd(player, OrderBox.ACT_PICK + 3, 7).contains("В лапе пусто") and box.order_count() == 3)
+	ok("пустая ячейка — не образец", Tr.shown(box.net_cmd(player, OrderBox.ACT_PICK + 3, 7)).contains("В лапе пусто") and box.order_count() == 3)
 	ok("свой ящик заказа — на доске хозяйства виден хозяину", box.mine(player))
 	# Соседи берут из ящика заказа, как из сундука: покупатель у прилавка и ракета.
 	var stall: Stall = _place("Stall", 7) as Stall

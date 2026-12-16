@@ -271,4 +271,10 @@ static func catch_by_hand(hero) -> Dictionary:
 	if not take(body):
 		return {"ok": false, "text": "Рыбы в озере почти не осталось — дай ей подрасти."}   # i18n: таблица — ключ, переводит показ
 	Game.give_fish(hero, 1)
-	return {"ok": true, "text": Tr.s("В озере осталось: %s.") % stock_text(count(body), int(body["cap"]))}
+	return {"ok": true, "text": left_pack(count(body), int(body["cap"]))}
+
+
+## «В озере осталось: рыбы 8 из 12.» — Tr.pack: рыбку лапами ловит и герой клиента (InvOp.FISH),
+## строку переведёт он сам.
+static func left_pack(fish: int, cap: int) -> String:
+	return Tr.pack("В озере осталось: %s.", [stock_word(fish, cap)])

@@ -121,7 +121,8 @@ func claim(hero) -> String:
 	if hero == null or not is_instance_valid(hero) or bool(hero.get("dead")):
 		return "Прокат не занять"   # i18n: таблица — ключ, переводит показ
 	if not vacant():
-		return tr("Прокат уже занят: хозяин — %s") % (owner_nick if owner_nick != "" else tr("другой котик"))
+		# Tr.pack: занять ничей прокат просит и герой клиента (InvOp.NEURON) — переведёт он сам.
+		return Tr.pack("Прокат уже занят: хозяин — %s", [owner_nick if owner_nick != "" else Tr.word("другой котик")])
 	stamp(hero)
 	return ""
 

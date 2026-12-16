@@ -397,14 +397,14 @@ func _want() -> void:
 	_m.hold_n = 0
 	_m.hold_id = IDs.I.NONE
 	# Герою клиента отвечает хост, а язык у гостя свой: строка с подставленным словом идёт
-	# русскими словами, как в коде, — не на языке хозяина мира.
+	# Tr.pack — её переведёт гость, а не хозяин мира.
 	var guest: Guest = Guest.new()
 	guest.inv = player.inv
 	var to_guest: String = _m.net_cmd(guest, ACT_WANT, slot)
 	var no_item: String = _m.net_cmd(guest, ACT_WANT, _free_slot())
 	guest.free()
 	ok("что у котика в лапах — словами на языке игрока; герою клиента хост отвечает не на своём языке",
-			held.ends_with(" In its paws: planks × 2.") and to_guest == "Котик берёт только: доски."
+			held.ends_with(" In its paws: planks × 2.") and Tr.packed(to_guest) and Tr.shown(to_guest) == "The kitty takes only: planks."
 			and no_item == ClockworkConsole.SAY_WANT_EMPTY, "%s | %s | %s" % [held, to_guest, no_item])
 	_w.press("want")
 	_w.press("pick:any")

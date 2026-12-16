@@ -302,8 +302,8 @@ func _by_hand() -> void:
 	var a: Dictionary = Fishery.catch_by_hand(player)
 	var b: Dictionary = Fishery.catch_by_hand(player)
 	ok("рыбка лапками — из запаса озера: поймал одну, последнюю озеро уже не отдаёт", bool(a["ok"])
-			and String(a["text"]).contains("рыбы 1 из %d" % Balance.FISH_LAKE_CAP) and not bool(b["ok"])
-			and String(b["text"]).contains("почти не осталось") and Fishery.count(body) == 1, "%s | %s" % [str(a), str(b)])
+			and Tr.shown(String(a["text"])).contains("рыбы 1 из %d" % Balance.FISH_LAKE_CAP) and not bool(b["ok"])
+			and Tr.shown(String(b["text"])).contains("почти не осталось") and Fishery.count(body) == 1, "%s | %s" % [str(a), str(b)])
 	player.global_position = home
 	ok("вдали от озера лапками не поймать", Fishery.catch_by_hand(player)["ok"] == false
 			and String(Fishery.catch_by_hand(player)["text"]) == "")

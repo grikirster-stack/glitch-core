@@ -210,7 +210,7 @@ func _ask_window(box: RequestBox) -> void:
 	ok("подсказки ряда «что носить» и кнопок числа — по-английски", not has_cyrillic(tips) and tips.contains(tooth)
 			and tips.contains("How much of each cargo to keep: no limit"), tips)
 	ok("ответ хосту гостя узнаётся: команда окна по сети — «The worm brings…»",
-			box.net_cmd(player, RequestBox.ACT_ASK, ASK_COAL).begins_with(tr(InventoryPanel.OK_ASK))
+			Tr.shown(box.net_cmd(player, RequestBox.ACT_ASK, ASK_COAL)).begins_with(tr(InventoryPanel.OK_ASK))
 			and panel._row_good("The worm brings: x.", InventoryPanel.OK_ASK)
 			and panel._row_good("Червь носит: уголь.", InventoryPanel.OK_ASK))
 	panel.close()

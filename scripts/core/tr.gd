@@ -267,6 +267,14 @@ static func packed(text: String) -> bool:
 	return text.begins_with(PACKED) or text.begins_with(WORD) or text.begins_with(PLURAL)
 
 
+## Подстановка для Tr.pack и Tr.join, которую надо перевести, когда в ней то ключ каталога, то
+## упакованная строка (ответ постройки, реплика жителя): ключ — словом (Tr.word), упакованная —
+## как есть. Простая строка в подстановке остаётся как есть (ник), поэтому ключ без этой обёртки
+## получатель не переведёт. Ник и другой текст игрока сюда не передают.
+static func part(text: String) -> String:
+	return text if text == "" or packed(text) else word(text)
+
+
 ## Строка на языке игрока: упакованную (Tr.pack) — разобрать, остальное — перевести целиком.
 ## Так её показывает сток Game.notify.
 static func shown(text: String) -> String:

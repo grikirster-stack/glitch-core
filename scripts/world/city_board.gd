@@ -101,12 +101,28 @@ static func give_text(o: Dictionary = {}) -> String:
 	return CityShop.ware_text(int(ord["give"][0]), int(ord["give"][1]))
 
 
+## То же словами для Tr.pack: ответ стола с печатью хост шлёт и герою клиента.
+static func ask_word(o: Dictionary = {}) -> String:
+	var ord: Dictionary = o if not o.is_empty() else order()
+	return CityShop.ware_word(int(ord["ask"][0]), int(ord["ask"][1]))
+
+
+static func give_word(o: Dictionary = {}) -> String:
+	var ord: Dictionary = o if not o.is_empty() else order()
+	return CityShop.ware_word(int(ord["give"][0]), int(ord["give"][1]))
+
+
 ## Звание города по счёту выполненных поручений ("" — ещё ни одного).
 static func rank(done: int) -> String:
+	return Tr.shown(rank_word(done))
+
+
+## То же словом каталога для Tr.pack.
+static func rank_word(done: int) -> String:
 	var out: String = ""
 	for r in RANKS:
 		if done >= int(r[0]):
-			out = Tr.s(String(r[1]))
+			out = Tr.word(String(r[1]))
 	return out
 
 
@@ -149,37 +165,50 @@ static func hall_of(p) -> VillageHouse:
 ## seen — номер поручения, которое герой читал на доске (−1 — не сверять): смена могла
 ## смениться, пока он шёл к столу. Итог: {"ok": принято, "text": что сказать}.
 static func hand_in(p, seen: int = -1) -> Dictionary:
+	# Ответ — ключ или Tr.pack: герою клиента его переведёт он сам (ответ InvOp.ERRAND),
+	# своему — _notify (ADR-013, Л3з).
 	if not Net.is_authority() or not active():
-		return {"ok": false, "text": Tr.s("Шлёп! На листке — печать ратуши: кошачья лапка.")}
+		return {"ok": false, "text": "Шлёп! На листке — печать ратуши: кошачья лапка."}   # i18n: таблица
 	var house: VillageHouse = hall_of(p)
 	if house == null:
-		return {"ok": false, "text": Tr.s("Стол с печатью далеко: поручение сдают в ратуше")}
+		return {"ok": false, "text": "Стол с печатью далеко: поручение сдают в ратуше"}   # i18n: таблица
 	if done_today():
-		return {"ok": false, "text": Tr.s("Сегодня город уже получил, что просил. Завтра на доске будет новое поручение.")}
+		return {"ok": false, "text": "Сегодня город уже получил, что просил. Завтра на доске будет новое поручение."}   # i18n: таблица
 	if seen >= 0 and seen != today():
-		return {"ok": false, "text": Tr.s("На доске уже другое поручение: прочитай его.")}
+		return {"ok": false, "text": "На доске уже другое поручение: прочитай его."}   # i18n: таблица
 	var ord: Dictionary = order()
 	var inv: Inventory = p.get("inv")
 	var ask_id: int = int(ord["ask"][0])
 	var ask_n: int = int(ord["ask"][1])
 	var have: int = inv.count_of(ask_id)
 	if have < ask_n:
-		return {"ok": false, "text": Tr.f("Поручение города — {ask}, а у тебя {have}. Принеси — и поставим печать.",
-				{"ask": ask_text(ord), "have": have})}
+		return {"ok": false, "text": need_pack(ord, have)}
 	inv.remove_id(ask_id, ask_n)
 	var give_id: int = int(ord["give"][0])
 	var left: int = inv.add(give_id, int(ord["give"][1]))
 	Game.city_board_key = key()
 	Game.city_board_done += 1
 	DailyTask.note("errand")   # мир дня в субботу Города: это и есть задание дня (ADR-023, § 9)
-	var said: String = Tr.f("Шлёп! Печать ратуши: поручение выполнено. Тебе — {give}. Вечером над ратушей будет салют!",
-			{"give": give_text(ord)})
 	if left > 0:
 		ItemEntity.drop(give_id, left, house.door_pos())
-		said += " " + Tr.s("Рюкзак полон: награда лежит за дверью ратуши.")
-	if _rank_step(Game.city_board_done):
-		said += " " + Tr.f("Теперь ты — {rank}!", {"rank": rank(Game.city_board_done)})
-	return {"ok": true, "text": said}
+	return {"ok": true, "text": done_pack(ord, left > 0, Game.city_board_done if _rank_step(Game.city_board_done) else 0)}
+
+
+## «Принеси ещё» стола с печатью — Tr.pack: have — сколько просимого у героя.
+static func need_pack(ord: Dictionary, have: int) -> String:
+	return Tr.pack("Поручение города — {ask}, а у тебя {have}. Принеси — и поставим печать.", {"ask": ask_word(ord), "have": have})
+
+
+## «Печать ратуши» — Tr.pack: награда, «рюкзак полон» (spilled) и новое звание (ranked — счёт,
+## на котором оно пришло; 0 — звание прежнее).
+static func done_pack(ord: Dictionary, spilled: bool, ranked: int) -> String:
+	var parts: Array = [Tr.pack("Шлёп! Печать ратуши: поручение выполнено. Тебе — {give}. Вечером над ратушей будет салют!",
+			{"give": give_word(ord)})]
+	if spilled:
+		parts.append(Tr.word("Рюкзак полон: награда лежит за дверью ратуши."))
+	if ranked > 0:
+		parts.append(Tr.pack("Теперь ты — {rank}!", {"rank": rank_word(ranked)}))
+	return Tr.join(parts, " ")
 
 
 ## Счёт done — ровно порог нового звания.

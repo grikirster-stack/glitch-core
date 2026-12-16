@@ -162,7 +162,7 @@ func locked_pack(pickup: bool = false) -> String:
 				else "Это запас соседа: положить можно, взять — нет. Своё вернёт кнопка «Забрать своё»."
 	var line: String = NetLapse.locked_pack(0 if Net.is_client() else owner_uid, pickup)
 	var soon: String = NetLapse.soon_pack(days_to_free())
-	return line if soon == "" else Tr.join([line, soon], " ")
+	return line if soon == "" else Tr.join([Tr.part(line), soon], " ")
 
 
 ## Подсказка у запертого сундука (плашка над хотбаром): взять нельзя, открыть и положить —
@@ -181,11 +181,14 @@ func locked_hint() -> String:
 ## запроса), заказы (ящик заказа), образец поворотом: ящик заперт, его хозяина нет в мире. "" —
 ## можно. Настройки — часть хозяйства: пока хозяина нет, оно работает так, как он его оставил.
 func settings_denied(hero) -> String:
+	return Tr.shown(settings_pack(hero))
+
+
+## То же ключом или Tr.pack: отказ команде окна клиента хост шлёт ему — переведёт он сам.
+func settings_pack(hero) -> String:
 	if not locked_to(hero):
 		return ""
-	var line: String = NetLapse.settings_text(0 if Net.is_client() else owner_uid)
-	var soon: String = NetLapse.soon_text(days_to_free())
-	return line if soon == "" else line + " " + soon
+	return NetLapse.settings_pack(0 if Net.is_client() else owner_uid, days_to_free())
 
 
 ## Отдаёт ли сундук вещи постройке taker (раздатчик, горелка, огонёк, пресс, тележка, верстак,

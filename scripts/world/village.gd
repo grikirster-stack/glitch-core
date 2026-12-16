@@ -172,6 +172,12 @@ static func name_word(i: int) -> String:
 	return Tr.word(name)
 
 
+## Уведомление о разговоре «Имя: реплика» — Tr.pack. Реплика бывает ключом (Звездочёт) или
+## Tr.pack (Village.talk): Tr.part, иначе ключ в подстановке остался бы непереведённым.
+static func note_pack(i: int, line: String) -> String:
+	return Tr.pack("%s: %s", [name_word(i), Tr.part(line)])
+
+
 ## Вид жителя для Avatar (u16 Profile.Look).
 static func npc_look(i: int) -> int:
 	var l: Array = npc(i)["look"]
