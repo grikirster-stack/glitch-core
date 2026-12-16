@@ -1154,7 +1154,7 @@ msgstr "¡Muy cerca! Murgrad está %s"
 
 #: scripts/autoload/game.gd
 msgid "Срублено: %s — семечек %d%s. Посади семечко (ПКМ) — вырастет новое!"
-msgstr "Talado: %s — semillas: %d%s. ¡Planta una semilla (clic derecho) y crecerá uno nuevo!"
+msgstr "Talado: %s — semillas: %d%s. ¡Planta una semilla (clic derecho) para que crezca otro!"
 
 #. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
 #: scripts/autoload/game.gd
@@ -3782,7 +3782,7 @@ msgstr "La sombra retrocedió. ¡La defensa aguanta!"
 
 #: scripts/campaign/first_flight.gd
 msgid "Тень рядом! Щёлкай по ней — бей лапой. Импульс (Q) её оглушит."
-msgstr "¡Hay una sombra cerca! Haz clic en ella para darle un zarpazo. Con el pulso (Q) la aturdes."
+msgstr "¡Hay una sombra cerca! Haz clic en ella para darle un zarpazo. Pulso (Q): la aturde."
 
 #: scripts/campaign/first_flight.gd
 msgid "Щёлкни по зеркалу правой кнопкой мыши — оно повернётся. Красный луч должен дойти до лампы."
@@ -14932,7 +14932,7 @@ msgstr "PULSO [Q]"
 
 #: scripts/ui/hud.gd
 msgid "Импульс (Q)"
-msgstr "pulso (Q)"
+msgstr "Pulso (Q)"
 
 #: scripts/ui/hud.gd
 msgid "КАРТА"
@@ -18915,7 +18915,7 @@ msgstr "Un cable se tiende entre dos postes"
 
 #: scripts/world/cableway.gd
 msgid "На этом канате нет гондолы — повесь её: ПКМ гондолой у опоры"
-msgstr "No hay góndola en este cable: cuélgala con clic derecho en un poste con la góndola"
+msgstr "No hay góndola en este cable. Para colgarla: clic derecho en un poste con la góndola"
 
 #: scripts/world/cableway.gd
 msgid "На этом канате уже есть гондола"
