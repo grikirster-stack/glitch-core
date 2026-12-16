@@ -689,24 +689,49 @@ class Runner extends Node:
 				Tr.ready("en") or (en_label != tr("Язык · Language: %s") % "English" and menu.language_note().contains("English")),
 				"%s / %s" % [en_label, menu.language_note()])
 		menu.queue_free()
-		# Меню, собранное по-английски: на ПК и на телефоне ни одной русской надписи.
-		for phone in [0, 1]:
-			var en_menu = load(MENU_SCENE).instantiate()
-			en_menu.set("profile_path", path)
-			en_menu.set("compact", phone)
-			add_child(en_menu)
-			en_menu.show_workshop()     # строки слотов и главы пишет показ экрана
-			en_menu.show_campaign()
-			en_menu.show_host_form()
-			en_menu.show_screen("main")
-			var left: PackedStringArray = PackedStringArray()
-			_russian_left(en_menu, left)
-			_ok("английское меню (%s): русских надписей нет" % ("телефон" if phone == 1 else "ПК"),
-					left.is_empty(), "%d: %s" % [left.size(), " | ".join(left.slice(0, 6))])
-			en_menu.queue_free()
+		# Меню, собранное на каждом переводе (английский, испанский…): на ПК и на телефоне ни
+		# одной русской надписи. Перевод догоняет код (ADR-013, § 3.6): пока у языка, кроме
+		# английского, есть строки без перевода, они честно идут по-русски — такой язык не сверяем.
+		for lang in Tr.languages():
+			if lang == Tr.SOURCE:
+				continue
+			var behind: int = _untranslated_count(lang)
+			if lang != "en" and behind > 0:
+				_ok("меню «%s»: перевод отстаёт на %d строк — русские надписи пока законны" % [Tr.name_of(lang), behind], true)
+				continue
+			Tr.set_language(lang, false)
+			for phone in [0, 1]:
+				var lang_menu = load(MENU_SCENE).instantiate()
+				lang_menu.set("profile_path", path)
+				lang_menu.set("compact", phone)
+				add_child(lang_menu)
+				lang_menu.show_workshop()     # строки слотов и главы пишет показ экрана
+				lang_menu.show_campaign()
+				lang_menu.show_host_form()
+				lang_menu.show_screen("main")
+				var left: PackedStringArray = PackedStringArray()
+				_russian_left(lang_menu, left)
+				_ok("меню «%s» (%s): русских надписей нет" % [Tr.name_of(lang), "телефон" if phone == 1 else "ПК"],
+						left.is_empty(), "%d: %s" % [left.size(), " | ".join(left.slice(0, 6))])
+				lang_menu.queue_free()
 		Tr.set_language(Tr.SOURCE, false)
 		_ok("дальше проверки снова идут по-русски", Tr.language() == Tr.SOURCE and tr("Назад") == "Назад")
 		DirAccess.remove_absolute(path)
+
+	## Сколько строк английского каталога ещё без перевода на язык lang.
+	func _untranslated_count(lang: String) -> int:
+		var target: Translation = TranslationServer.get_translation_object(lang)
+		var en: Translation = TranslationServer.get_translation_object("en")
+		if target == null or en == null:
+			return 0
+		var n: int = 0
+		for key in en.get_message_list():
+			var k: String = String(key)
+			var said: String = String(target.get_message(k.get_slice("\u0004", 1), k.get_slice("\u0004", 0))) \
+					if k.contains("\u0004") else String(target.get_message(k))
+			if said == "":
+				n += 1
+		return n
 
 	# --- Напоминание перед первым входом в сеть (docs/adr/0014-kids-safety.md, слой 3).
 	# Это не замок: «Понятно» нажимает сам игрок, настройки чата меняются без вопросов.
@@ -2225,6 +2250,8 @@ var _menu = null
 var _frames: int = 0
 ## Меню, в котором нажали «Язык»: после нажатия сцена должна смениться на новую.
 var _lang_menu_id: int = 0
+## Сколько раз нажали «Язык» в проверке смены языка: по кругу через все переводы.
+var _lang_turn: int = 0
 var _shot_path: String = ""
 ## Какой экран меню снимать (--menu-screen=free|workshop|settings|worlds|…); пусто — главный.
 var _shot_screen: String = ""
@@ -2272,21 +2299,24 @@ func _process(_delta: float) -> bool:
 			_start_language()
 			_frames = 0
 			_step = 31
-		31, 33:
+		31:
 			_frames += 1          # настройки свёрстаны — тап «Язык»
 			if _frames >= 3:
 				_lang_menu_id = _menu.get_instance_id()
 				_tap(_menu.language_button)
 				_frames = 0
-				_step += 1
-		32, 34:
+				_step = 32
+		32:
 			_frames += 1
 			var fresh: Node = current_scene
 			if fresh != null and fresh.get_instance_id() != _lang_menu_id and fresh.get("language_button") != null:
 				_menu = fresh
-				_check_language_reload("en" if _step == 32 else "ru")
+				# Языки идут по кругу, как в Tr.languages(): английский, испанский… и снова русский.
+				var langs: PackedStringArray = Tr.languages()
+				_lang_turn += 1
+				_check_language_reload(langs[_lang_turn % langs.size()])
 				_frames = 0
-				_step = 33 if _step == 32 else 35
+				_step = 35 if _lang_turn % langs.size() == 0 else 31
 			elif _frames > 300:
 				_ok("после смены языка меню открылось заново", false, "нет нового меню за 300 кадров")
 				_step = 35
@@ -2429,8 +2459,8 @@ func _check_language_reload(lang: String) -> void:
 			"%s, экран «%s», «%s»" % [Tr.language(), _menu.current_screen, _menu.language_button.text])
 	_ok("пауза дерева и скрытый HUD пережили пересборку меню", paused and not ui.visible)
 	var back: Button = _button_in(_menu.screens["settings"], "Назад")
-	var catalog: Translation = TranslationServer.get_translation_object("en")
-	var want: String = "Назад" if lang == "ru" or catalog == null else String(catalog.get_message("Назад"))
+	var catalog: Translation = null if lang == Tr.SOURCE else TranslationServer.get_translation_object(lang)
+	var want: String = "Назад" if catalog == null else String(catalog.get_message("Назад"))
 	_ok("надписи нового меню — на языке «%s»" % lang, back != null and back.atr(back.text) == want and want != "",
 			back.atr(back.text) if back != null else "нет кнопки")
 

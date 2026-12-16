@@ -190,3 +190,64 @@
 Копуша — Slowpoke, Крендель — Pretzel, Усик — Feeler, Ириска — Toffee, Лапша — Noodle, Жужа — Buzzy,
 Тянучка — Chewy, Кексик — Cupcake, Пружинка — Springy, Мармелад — Gummy. Украшения норы: цветы у входа —
 flowers at the entrance, фонарик — lantern, флажок — flag, табличка с сердечком — sign with a heart.
+
+## Как пишем по-испански
+
+Перевод — `i18n/es.po` (этап Л4а, [#830](https://github.com/grikirster-stack/glitch-core/issues/830)).
+Пока его не вычитал носитель языка, в `i18n/languages.json` у испанского `ready: false`: выбрать
+его можно в «Настройках», сам он не включается.
+
+- Испанский нейтральный, на «tú»: без voseo и без vosotros. Где по-русски обращаются ко всем
+  («Садитесь в кабину»), фраза строится без глагола во множественном числе: «A la cabina: volarán
+  los que estén a bordo», «Todos a bordo».
+- Род игрока не угадываем: «¡Hola de nuevo!», а не «Bienvenido»; «cariño» вместо «внучек».
+- Кавычки — ёлочки «…», как по-русски; дробь — с запятой: «1,5 veces», «0,2 · 0,5 · 1 · 2 s»;
+  проценты — с пробелом: «un 20 %». Восклицание и вопрос — с перевёрнутым знаком в начале: «¡Gol!»,
+  «¿Dónde estás?».
+- Слово по числу — две формы (`nplurals=2; plural=(n != 1)`): «1 viaje», «0 viajes», «21 viajes».
+  Рыбки склоняются: «1 pez», «5 peces».
+- Названия предметов — с заглавной только первое слово: «Lingote de cobre», «Pétalo magenta».
+- Цвета дуг, лучей, ниток и лепестков — мужского рода (arco, rayo, hilo, pétalo): rojo, verde,
+  azul, amarillo, celeste, magenta (пурпурный), blanco, arcoíris. Стекло — vidrio, кристалл — cristal.
+- Края в письмах и заказах почты стоят с артиклем (la Tierra de Lava, las Montañas, la Ciudad
+  Gatuna, el Bosque de setas; Nieve, Murgrad, el mundo «…»), поэтому в шаблонах — «Carta desde %s»
+  и «Pedido para %s»: «de el…» не сливается само.
+- Строки телефона. Слова действия, по которым плашка отличает «что нажать» от описания
+  (`HUD.ACTION_WORDS`): cava, toca, mantén, quédate, espera, fabric, rayo, ve a, menú — короткая
+  строка с действием содержит одно из них. Левая часть пары замен (`HUD.TOUCH_NOTE_WORDS`) стоит в
+  подсказке слово в слово: «Planta una semilla (clic derecho)», «Come (clic derecho)», «pulsa Espacio
+  otra vez para volar. W — arriba, S — en picado», «espacio — saltar fuera», «clic derecho en un poste
+  con la góndola», «con la tecla X», «mantén W», «apunta al agua», «(clic derecho lo gira)», «a la
+  puerta (clic derecho)». Это сверяет проверка `i18n_es`.
+- Подсказку дуги ядра плашка узнаёт по « Arco »: шаблон «El Arco {arc}: {how}» — «El Arco Rojo: …».
+
+| По-русски | Español | Заметка |
+|---|---|---|
+| Мур-Глитч, Мурра, Мурград | Mur-Glitch, Murra, Murgrad | |
+| Снег; Грибной лес, Горы, Адский край, Город котиков | Nieve; Bosque de setas, Montañas, Tierra de Lava, Ciudad Gatuna | края |
+| Первый рейс Мурграда | El primer vuelo de Murgrad | кампания |
+| котик; котёнок | gatito; minino | |
+| котолёт | gatocóptero | |
+| рыбки | pez, peces | монеты игры |
+| тени; налёт | sombras; incursión | |
+| Радужное ядро; дуга; луч | Núcleo Arcoíris; arco; rayo | |
+| горелка, смеситель, коллектор, огонёк | quemador, mezclador, colector, brasa | |
+| чертёж, схема; тетрадь схем | plano; cuaderno de planos | |
+| журнал; вкладка «Дневник»; «Находки»; «Хозяйство» | diario; «Páginas»; «Hallazgos»; «Granja» | дневник Первой семёрки в тексте — «diario» |
+| смена; забег; хост | día; partida; anfitrión | |
+| жители; ратуша; поручение города | habitantes; ayuntamiento; encargo | |
+| копилка, прилавок, прокат, канатка | alcancía, puesto, alquiler, teleférico | |
+| ящик заказа; ящик запроса | caja de pedidos; caja de encargos | |
+| нора, кормушка, лакомство, рейс | madriguera, comedero, golosina, viaje | червь — gusano |
+| хотбар; рюкзак; сундук | barra rápida; mochila; cofre | |
+| ателье; нашивка; нитка света | Costurero; parche; hilo de luz | |
+| Девять жизней | Nueve vidas | навык; 9 — как у счётчика жизней на могилке |
+| Бабушка Мурлыка, Рыжик, Мятка, Зелёнчик, Уголёк | Abuela Ronrón, Canelo, Menta, Verdín, Carboncito | |
+| Ива, Тиша; Звездочёт, Звёздочка | Sauce, Chito; el Miraestrellas, Estrellita | |
+| Большой Мур, Радужный кот, Крылатая кошка | Gran Mur, Gato Arcoíris, Gata Alada | |
+| пыхтуны | resoplones | |
+
+Заводной котик (gatito de cuerda): команды — paso, gira, sube, baja, espera, toma, deja, pinta, pon,
+cava, patea; блоки — repite, mientras, si, si no, fin. Пульт — consola, лента — cinta, перфокарта —
+tarjeta perforada, кнопки — ARRANCAR, PARAR, A SU SITIO, «БЕРЁТ» — LLEVA. «За один пуск» — «en un
+solo arranque».
