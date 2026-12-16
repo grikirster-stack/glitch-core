@@ -106,7 +106,7 @@ static func tree(v: String, dna: int = 0) -> Dictionary:
 	var d: Dictionary = {}
 	match v:
 		"sakura_wind":
-			var bark: PackedColorArray = _cols(BARK["wind"])
+			var bark: PackedColorArray = _bark(dna, "wind")
 			var th: int = 46
 			var lean: float = 10.0 + lean_x
 			for yy in th:
@@ -124,7 +124,7 @@ static func tree(v: String, dna: int = 0) -> Dictionary:
 			d = {"crown_c": Vector2(fit[0]) - Vector2(CX, GY), "pal": "sakura", "fruit_y": 12.0}
 		"spruce":
 			# Ёлочка снежного мира: четыре яруса хвои, на каждом — снежная шапка.
-			var bark5: PackedColorArray = _cols(BARK["green"])
+			var bark5: PackedColorArray = _bark(dna, "green")
 			_trunk(body, 20, 5.0, 4.0, bark5, 0.0, 1)
 			_spruce(crown, _leaf(dna, "spruce"), _cols(PAL["snowcap"]))
 			if with_dna:
@@ -145,7 +145,7 @@ static func tree(v: String, dna: int = 0) -> Dictionary:
 		"rubber":
 			# Каучуковое дерево: высокий прямой светлый ствол с надрезами «ёлочкой» и плошкой,
 			# крона — выше и площе яблоневой, нефритовая.
-			var bark6: PackedColorArray = _cols(BARK["rubber"])
+			var bark6: PackedColorArray = _bark(dna, "rubber")
 			var th6: int = 66
 			_trunk(body, th6, 10.0, 6.0, bark6, 0.0, 2)
 			_rubber_tap(body, bark6)
@@ -157,13 +157,13 @@ static func tree(v: String, dna: int = 0) -> Dictionary:
 					{"branches": br6, "bark": bark6, "holes": 0.02 + more_holes})
 			d = {"crown_c": Vector2(fit6[0]) - Vector2(CX, GY), "pal": "rubber", "fruit_y": 0.0}
 		"apple":
-			var bark2: PackedColorArray = _cols(BARK["green"])
+			var bark2: PackedColorArray = _bark(dna, "green")
 			_trunk(body, 50, 6.0, 5.0, bark2, lean_x * 0.5, 2)
 			var fit2: Array = _crown_fit(dna, Vector2(CX, GY - 64), Vector2(30, 26))
 			_canopy(crown, fit2[0], fit2[1], _leaf(dna, "green"), 5, {"holes": more_holes} if with_dna else {})
 			d = {"crown_c": Vector2(fit2[0]) - Vector2(CX, GY), "pal": "green", "fruit_y": 4.0}
 		"apple_autumn":
-			var bark3: PackedColorArray = _cols(BARK["autumn"])
+			var bark3: PackedColorArray = _bark(dna, "autumn")
 			var th3: int = 44
 			_trunk(body, th3, 8.0, 5.0, bark3, -1.5 + lean_x * 0.5, 3)
 			var ty3: int = GY - th3
@@ -176,7 +176,7 @@ static func tree(v: String, dna: int = 0) -> Dictionary:
 				_carpet(body, 44, _cols(PAL["autumn"]), 7, 0.8)
 			d = {"crown_c": Vector2(fit3[0]) - Vector2(CX, GY), "pal": "autumn", "fruit_y": 8.0}
 		_:
-			var bark4: PackedColorArray = _cols(BARK["sakura"])
+			var bark4: PackedColorArray = _bark(dna, "sakura")
 			var th4: int = 50
 			_trunk(body, th4, 9.0, 5.0, bark4, 2.0 + lean_x * 0.5, 4)
 			var ty4: int = GY - th4
@@ -209,6 +209,11 @@ static func tree(v: String, dna: int = 0) -> Dictionary:
 ## Тона листвы: у дерева с ДНК — из её главного цвета, иначе — палитра вида.
 static func _leaf(dna: int, pal_name: String) -> PackedColorArray:
 	return Dna.leaf(dna) if dna != Dna.NONE else _cols(PAL[pal_name])
+
+
+## Кора дерева: тона вида name, у дерева с геном окраса — тронутые шерстью посадившего (Dna.bark).
+static func _bark(dna: int, name: String) -> PackedColorArray:
+	return Dna.bark(dna, _cols(BARK[name]))
 
 
 ## Крона дерева с ДНК: [середина, полуоси]. Полуоси — по генам (Dna.crown_scale), но в
