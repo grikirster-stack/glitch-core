@@ -7,12 +7,14 @@ extends SceneTree
 ##  4. (--out-tall=) Телефон стоя (холст 1280 × 2844): кнопки в два ряда, палитра свёрнута.
 ##  5. (--out-start=) Блок «старт»: флажок на площадке, палитра «Земля» с кистью «Старт»
 ##     (docs/img/shots/creative_start.png).
+##  6. (--out-dna=) Деревья из редактора (#955): обычная яблоня и яблоня кистью «с твоей ДНК»
+##     (нашивка строителя — сердечко), палитра «Растения» (docs/img/shots/editor_dna_trees.png).
 ## Игра запущена так же, как из меню: сессией новой мастерской — она открывается редактором.
 ## Headless не рисует — окно за экраном:
 ##   godot --path . --audio-driver Dummy --windowed --position -10000,-10000 \
 ##     --resolution 1280x720 --script res://tools/editor_shot.gd -- --seed=31337 \
 ##     [--out=res://…png] [--out-wide=res://…png] [--out-touch=res://…png] [--out-tall=res://…png]
-##     [--out-start=res://…png]
+##     [--out-start=res://…png] [--out-dna=res://…png]
 
 const HARD_LIMIT: float = 60.0
 
@@ -23,6 +25,7 @@ var _out_wide: String = ""
 var _out_touch: String = ""
 var _out_tall: String = ""
 var _out_start: String = ""
+var _out_dna: String = ""
 
 
 func _initialize() -> void:
@@ -37,6 +40,8 @@ func _initialize() -> void:
 			_out_tall = a.substr(11)
 		elif a.begins_with("--out-start="):
 			_out_start = a.substr(12)
+		elif a.begins_with("--out-dna="):
+			_out_dna = a.substr(10)
 		elif a.begins_with("--seed="):
 			_seed = int(a.substr(7))
 	if DisplayServer.get_name() == "headless":
@@ -141,6 +146,38 @@ func _run() -> void:
 		await _frames(30)
 		ok = _save(_out_start) == OK and world.start_cell == Vector2i(x0 + 4, deck - 1) and ok
 		print("editor_shot: %s, старт %s" % [_out_start, str(world.start_cell)])
+	if _out_dna != "":
+		# Деревья из редактора (#955): слева обычная яблоня, правее — кистью «с твоей ДНК»;
+		# у строителя на грудке сердечко. Полянка — ровная трава правее площадки.
+		var hero = current_scene.get("player")
+		hero.call("set_chest", load("res://scripts/core/atelier.gd").guide_cells(0))
+		# Место ищем левее лагеря: у фонтана и в деревне не сажают.
+		var gx: int = home.x - 30
+		var gy: int = int(world.surface[gx])
+		for dx in range(30, 200, 6):
+			gx = home.x - dx
+			gy = int(world.surface[gx])
+			for x in range(gx - 3, gx + 10):
+				for y in range(gy - 14, gy):
+					world.set_tile(x, y, IDs.T.AIR)
+				world.set_tile(x, gy, IDs.T.GRASS)
+			if world.plant_denial("apple", Vector2i(gx, gy - 1), 10) == "" \
+					and world.plant_denial("apple", Vector2i(gx + 6, gy - 1), 10) == "":
+				break
+		ed.set_tool(0)
+		ed.sizes[0] = 1
+		ed.pick(pal.item(IDs.I.SEED_APPLE))
+		ed.plant(Vector2i(gx, gy - 1), IDs.I.SEED_APPLE, true, false)
+		ed.pick(pal.seed_dna(IDs.I.SEED_APPLE))
+		ed.plant(Vector2i(gx + 6, gy - 1), IDs.I.SEED_APPLE, true, true)
+		ed._finish_stroke()
+		panel.open_tab("plants")
+		hud.call("clear_notes")
+		ed.jump_to(world.cell_to_world(Vector2i(gx + 3, gy - 4)))
+		ed.test_input = {"mouse": world.cell_to_world(Vector2i(gx + 9, gy - 1)), "buttons": {}}
+		await _frames(30)
+		ok = _save(_out_dna) == OK and ok
+		print("editor_shot: %s" % _out_dna)
 	if _out_wide != "":
 		ed.zoom_by(-40.0)
 		await _frames(40)

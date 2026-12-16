@@ -1,7 +1,5 @@
 {
- "scripts/autoload/game.gd": 83,
  "scripts/autoload/lore.gd": 2,
- "scripts/machines/keeper_post.gd": 34,
  "scripts/machines/mail_pad.gd": 24,
  "scripts/ui/journal_panel.gd": 57,
  "scripts/world/mail.gd": 30,

@@ -139,8 +139,8 @@ func _sky() -> void:
 			and String(last.title).contains("↑") and String(last.notice).contains("по лиане")
 			and near.x >= 0 and (sign_x - near.x) * camp_side >= 1 and absi(sign_x - near.x) <= 6,
 			"табличка %d, лиана %d" % [sign_x, near.x])
-	ok("остров: подсказка в начале зовёт к лиане", Game.village_hint_text(World.spawn_point).contains("по лиане"),
-			Game.village_hint_text(World.spawn_point))
+	ok("остров: подсказка в начале зовёт к лиане", Tr.shown(Game.village_hint_text(World.spawn_point)).contains("по лиане"),
+			Tr.shown(Game.village_hint_text(World.spawn_point)))
 	ok("остров: до таблички — шаги в нужном числе («31 шаг», «62 шага», «95 шагов»)", _steps_grammar(signs))
 
 
@@ -245,8 +245,8 @@ func _deep() -> void:
 	ok("пещера: последняя табличка — «↓», стоит у колодца и зовёт к лиане", last != null
 			and String(last.title).contains("↓") and String(last.notice).contains("по лиане")
 			and absi(sign_x - well.x) >= 1 and absi(sign_x - well.x) <= 6, "табличка %d, колодец %d" % [sign_x, well.x])
-	ok("пещера: подсказка в начале зовёт к лиане", Game.village_hint_text(World.spawn_point).contains("по лиане"),
-			Game.village_hint_text(World.spawn_point))
+	ok("пещера: подсказка в начале зовёт к лиане", Tr.shown(Game.village_hint_text(World.spawn_point)).contains("по лиане"),
+			Tr.shown(Game.village_hint_text(World.spawn_point)))
 	ok("пещера: до таблички — шаги в нужном числе", _steps_grammar(signs))
 
 
