@@ -32,6 +32,7 @@ const GOODS: Dictionary = {
 	Biomes.MOUNTAINS: [[IDs.I.APPLE, 20, 4], [IDs.I.LOG, 30, 4], [IDs.I.COAL, 20, 4]],
 	Biomes.HELL: [[IDs.I.LAMP, 7, 4], [IDs.I.GLASS, 20, 4], [IDs.I.STONE, 30, 4]],
 }
+# i18n: таблица — имена переводит показ (доска хозяйства: Tr.s)
 ## Кому (дательный падеж): «Снегу нужно…».
 const TO: Dictionary = {
 	Biomes.MEADOW: "Мурграду", Biomes.SNOW: "Снегу", Biomes.MUSHROOM: "Грибному лесу",

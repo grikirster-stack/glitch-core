@@ -339,11 +339,11 @@ static func parse_items(v, any: bool = false) -> Array:
 ## Почему в мир с такой карточкой сейчас нельзя ("" — можно): спит, другая версия, мест нет.
 static func why_not(c: Dictionary, riders: int = 1) -> String:
 	if Time.get_unix_time_from_system() - float(c.get("t", 0.0)) >= ALIVE_STALE:
-		return "спит"
+		return "спит"   # i18n: таблица — слово уходит в кадре ROCKET, переводит показ (доска склада, «Наши миры»)
 	if int(c.get("proto", 0)) != Net.PROTO:
-		return "обновляется"
+		return "обновляется"   # i18n: таблица
 	if int(c.get("players", 0)) + maxi(1, riders) > int(c.get("max", 1)):
-		return "мест нет"
+		return "мест нет"   # i18n: таблица
 	return ""
 
 

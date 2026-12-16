@@ -297,7 +297,7 @@ func _intro_notify() -> void:
 		return
 	if WorldPack.active() and not WorldPack.intro().is_empty():
 		# Свой мир сервера: своё вступление вместо истории Мурры.
-		Game.notify("Мир «%s»" % WorldPack.title(), Color(1.0, 0.9, 0.55))
+		Game.notify(tr("Мир «%s»") % WorldPack.title(), Color(1.0, 0.9, 0.55))
 		for line in WorldPack.intro():
 			Game.notify(String(line), Color(0.8, 0.9, 1.0))
 		return
@@ -521,17 +521,17 @@ func _mission_stats(m) -> Array:
 	if not Game.first_flight() or net_coop != null:
 		return _stats()
 	var sec: int = int(m.elapsed_sec())
-	return ["Время главы: %d:%02d" % [sec / 60, sec % 60], "Передышек: %d" % int(m.deaths)]
+	return [tr("Время главы: %d:%02d") % [sec / 60, sec % 60], tr("Передышек: %d") % int(m.deaths)]
 
 
 func _base_stats() -> Array:
 	return [
-		"Добыто блоков: %d" % Game.stats_mined,
-		"Изготовлено предметов: %d" % Game.stats_crafted,
-		"Рассеяно теней: %d" % Game.stats_kills,
-		"Выполнено заданий: %d из %d" % [Game.tasks_done, Game.tasks_total],
-		"Передышек: %d" % Game.stats_deaths,
-		"Время в игре: %d:%02d" % [int(Game.game_time) / 60, int(Game.game_time) % 60],
+		tr("Добыто блоков: %d") % Game.stats_mined,
+		tr("Изготовлено предметов: %d") % Game.stats_crafted,
+		tr("Рассеяно теней: %d") % Game.stats_kills,
+		tr("Выполнено заданий: %d из %d") % [Game.tasks_done, Game.tasks_total],
+		tr("Передышек: %d") % Game.stats_deaths,
+		tr("Время в игре: %d:%02d") % [int(Game.game_time) / 60, int(Game.game_time) % 60],
 	]
 
 
@@ -574,9 +574,11 @@ func _respawn() -> void:
 	var at_core: bool = Game.core_placed()
 	player.respawn_at(Game.respawn_point())
 	end_screen.hide_end()
-	var where: String = "Котик проснулся у ядра." if at_core else "Котик проснулся в лагере."
+	# Строка целиком, а не склейка «где» + «мешок ждёт»: так её переводят одним ключом.
+	var woke: String = tr("Котик проснулся у ядра. Мешок с вещами ждёт там, где он прилёг.") if at_core \
+			else tr("Котик проснулся в лагере. Мешок с вещами ждёт там, где он прилёг.")
 	if Game.in_mission():   # ADR-004: ночь главы не перематывается — её надо пережить
-		Game.notify("%s Мешок с вещами ждёт там, где он прилёг." % where, Color(1.0, 0.85, 0.6))
+		Game.notify(woke, Color(1.0, 0.85, 0.6))
 		return
 	var nights0: int = _nights_at_death
 	# К рассвету — ровно одна новая смена. За RESPAWN_DELAY ночь могла уже кончиться
@@ -586,7 +588,7 @@ func _respawn() -> void:
 		Game.advance_clock(0.001)
 	elif Game.time_of_day < Balance.NIGHT_END or Game.time_of_day >= Balance.NIGHT_START:
 		Game.time_of_day = Balance.NIGHT_END
-	Game.notify("%s Мешок с вещами ждёт там, где он прилёг." % where, Color(1.0, 0.85, 0.6))
+	Game.notify(woke, Color(1.0, 0.85, 0.6))
 
 
 # ------------------------------------------------- СЕТЬ (ADR-002, MP-A #86)
@@ -796,9 +798,9 @@ func _links_boot(title: String) -> void:
 func _port_ticket_text() -> String:
 	var t = WorldPack.port().get("ticket")
 	if not (t is Array):
-		return "четверть обычного груза (в файле мира не задан)"
+		return "четверть обычного груза (в файле мира не задан)"   # i18n: нет — журнал сервера
 	if (t as Array).is_empty():
-		return "не нужен (рейсы даром)"
+		return "не нужен (рейсы даром)"   # i18n: нет — журнал сервера
 	var parts: PackedStringArray = PackedStringArray()
 	for e in t:
 		parts.append("%s ×%d" % [DB.item_name(int(e[0])).to_lower(), int(e[1])])
@@ -1053,7 +1055,7 @@ func _keep_rest(slot: String, lapse_changed: bool = false) -> void:
 func _host_title() -> String:
 	if WorldPack.active() and not _net.has("name"):
 		return WorldPack.title()   # свой мир сервера: имя в списке серверов
-	return String(_net.get("name", "Мурград " + String(Net.local_profile.get("nick", Net.DEFAULT_NICK))))
+	return String(_net.get("name", "Мурград " + String(Net.local_profile.get("nick", Net.DEFAULT_NICK))))   # i18n: нет — имя мира в списке серверов и файле автосохранения
 
 
 ## Сохранение, которое хост поднимает сразу после старта: слот из лобби или --mp-load=, а у
@@ -1172,7 +1174,7 @@ func _menu_load() -> void:
 		if Game.creative:
 			Game.notify("Мастерская загружена: всё есть и ничего не грозит.", Color(0.75, 1.0, 0.85))
 		else:
-			Game.notify("Забег загружен: смена %d." % Game.day_number, Color(0.6, 1.0, 0.75))
+			Game.notify(tr("Забег загружен: смена %d.") % Game.day_number, Color(0.6, 1.0, 0.75))
 			DailyTask.announce()   # мир дня: напомнить задание и сколько сделано (ADR-023, § 7)
 		# Пока игрока не было, мир рос (Away): что выросло — карточкой «С возвращением!». F9 сюда
 		# не идёт: там игрок никуда не уходил.
