@@ -28,6 +28,11 @@ const RECORDS: Array = [
 			"ev": [["gift", "Лёва", "", 8], ["own", "Карусель", "", 1], ["own", "", "", 1]]},
 	{"a": 115, "b": 115, "who": ["Кира"], "n": {"fix": 3}, "ev": [["in", "Кира", "Мурград", 1]]},
 ]
+## Ники игроков и названия построек, которые придумали сами игроки и сосед, на кадре другого
+## языка (--lang=en): игра их не переводит, у английского кадра они свои. Названия миров —
+## из списка миров сервера, их переводит каталог.
+const WORDS_OTHER: Dictionary = {"Кира": "Kira", "Тим": "Tim", "Мурка": "Murka", "Лёва": "Leo",
+		"Большой батут": "Big trampoline", "Светящийся тоннель": "Glowing tunnel", "Карусель": "Carousel"}
 
 var _elapsed: float = 0.0
 
@@ -70,7 +75,7 @@ func _run() -> void:
 	await _frames(40)
 	game.set("day_number", DAY)
 	var chronicle: GDScript = load("res://scripts/world/chronicle.gd")
-	chronicle.call("from_net", RECORDS)
+	chronicle.call("from_net", _records())
 	# Сосед ждёт блоки, которых ему самому не добыть: строка «Соседу не хватает» в карточке мира.
 	var post = root.get_node("World").call("keeper_post")
 	if post != null:
@@ -104,3 +109,18 @@ func _run() -> void:
 func _frames(n: int) -> void:
 	for i in n:
 		await process_frame
+
+
+## Записи хроники на языке кадра (WORDS_OTHER).
+func _records() -> Array:
+	if Tr.language() == Tr.SOURCE:
+		return RECORDS
+	var out: Array = RECORDS.duplicate(true)
+	for rec in out:
+		var who: Array = []
+		for nick in rec["who"]:
+			who.append(WORDS_OTHER.get(String(nick), nick))
+		rec["who"] = who
+		for e in rec["ev"]:
+			e[1] = WORDS_OTHER.get(String(e[1]), e[1])
+	return out

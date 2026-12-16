@@ -43,6 +43,9 @@ const MATES: Array = [
 	["Боря", 0x1104, Vector2(64.0, 0.0), -1, 10],
 	["Вера", 0x0512, Vector2(126.0, 0.0), -1, -1],
 ]
+## Те же товарищи на кадре другого языка (--lang=en): ник — то, что ввёл игрок, игра его не
+## переводит, поэтому и игроки у английской карточки свои.
+const MATE_NICKS_OTHER: Array = ["Annie", "Bobby", "Vera"]
 const COOP_PORT: int = 47917
 ## Житель кадра «Мурград»: Рыжик-кузнец (Village.NPCS).
 const SMITH: int = 1
@@ -390,7 +393,8 @@ func _coop(game: Node, player: Node2D) -> void:
 	var peers: Dictionary = net.get("peers")
 	for i in MATES.size():
 		var id: int = 1000 + i
-		var info: Dictionary = {"peer": id, "slot": i + 1, "uid": 500 + i, "nick": MATES[i][0],
+		var nick: String = String(MATES[i][0]) if Tr.language() == Tr.SOURCE else String(MATE_NICKS_OTHER[i])
+		var info: Dictionary = {"peer": id, "slot": i + 1, "uid": 500 + i, "nick": nick,
 				"look": MATES[i][1], "skills": 0, "tag": "%012x" % (0xabc000 + i)}
 		peers[id] = info
 		np.call("_on_peer_joined", id, info)

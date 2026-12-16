@@ -116,7 +116,9 @@ func _run() -> void:
 	var ui: Node = root.get_node_or_null("UI")
 	var hud: Node = ui.get("hud") if ui != null else null
 	if hud != null:
-		hud.set("tutorial_step", HUD.Tut.DONE)
+		# Класс HUD под --script заранее не компилируется (он зовёт автозагрузки) — шаг
+		# обучения берём из таблицы констант его скрипта.
+		hud.set("tutorial_step", int(hud.get_script().get_script_constant_map()["Tut"]["DONE"]))
 		hud.set("tutorial_text", "")
 		hud.set("hint_text", "")
 		hud.set("notes", [])

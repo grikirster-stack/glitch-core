@@ -20,6 +20,12 @@ extends SceneTree
 
 const HARD_LIMIT: float = 40.0
 const MATES: Array = [["Аня", 0x0143, Vector2(-58.0, 0.0)], ["Борис", 0x0321, Vector2(64.0, 0.0)]]
+## Что игроки пишут сами: своим текстом у Бориса и в строке ввода у героя.
+const TYPED: Array = ["я нашёл пещеру с рудой!", "привет! идём копать?"]
+## То же на кадре другого языка (--lang=en): ники и свой текст игра не переводит — у английского
+## кадра и игроки свои.
+const MATE_NICKS_OTHER: Array = ["Annie", "Boris"]
+const TYPED_OTHER: Array = ["found a cave with ore!", "hi! let's go dig?"]
 
 var _elapsed: float = 0.0
 var out_path: String = "res://docs/img/shots/chat_world.png"
@@ -96,7 +102,7 @@ func _run() -> void:
 	var peers: Dictionary = net.get("peers")
 	for i in MATES.size():
 		var id: int = 100 + i
-		var info: Dictionary = {"peer": id, "slot": i + 1, "uid": 500 + i, "nick": MATES[i][0],
+		var info: Dictionary = {"peer": id, "slot": i + 1, "uid": 500 + i, "nick": _nick(i),
 				"look": MATES[i][1], "skills": 0, "tag": "%012x" % (0xabc000 + i)}
 		peers[id] = info
 		np.call("_on_peer_joined", id, info)
@@ -108,19 +114,19 @@ func _run() -> void:
 	await _frames(20)
 	ui.get("hud").call("clear_notes")
 	chat.call("_show", 1, false, 5, "")
-	chat.call("_show", 2, true, 0, "я нашёл пещеру с рудой!")
+	chat.call("_show", 2, true, 0, _typed(0))
 	chat.call("_show", 0, false, 14, "")
 	await _frames(6)
 	if with_muted:
-		chat.call("toggle_mute", String(MATES[1][0]))
+		chat.call("toggle_mute", _nick(1))
 	if view == "panel":
 		ui.call("toggle_chat")
 		var panel: Control = ui.get("chat")
-		(panel.get("text_edit") as LineEdit).text = "привет! идём копать?"
+		(panel.get("text_edit") as LineEdit).text = _typed(1)
 		await _frames(6)
 		if with_report:
 			for row in panel.get("recent_rows"):
-				if String((row["label"] as Label).text).begins_with(String(MATES[1][0])):
+				if String((row["label"] as Label).text).begins_with(_nick(1)):
 					(row["report"] as Button).pressed.emit()
 			await _frames(6)
 	await RenderingServer.frame_post_draw
@@ -140,3 +146,13 @@ func _run() -> void:
 func _frames(n: int) -> void:
 	for i in n:
 		await process_frame
+
+
+## Ник товарища i на языке кадра.
+func _nick(i: int) -> String:
+	return String(MATES[i][0]) if Tr.language() == Tr.SOURCE else String(MATE_NICKS_OTHER[i])
+
+
+## Свой текст игрока на языке кадра.
+func _typed(i: int) -> String:
+	return String(TYPED[i]) if Tr.language() == Tr.SOURCE else String(TYPED_OTHER[i])

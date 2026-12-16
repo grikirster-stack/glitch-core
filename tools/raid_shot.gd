@@ -96,14 +96,15 @@ func _run() -> void:
 		game.set("raid_phase", 3)
 		game.set("raid_damage", "section")
 		threat.set("raid_side", "востока")
-		hud.raid_line = "Налёт с востока: участок встанет за сутки"
+		# Строку собирает сама игра (Threat): с --lang=en кадр по-английски.
+		hud.raid_line = String(threat.call("_raid_result_line", true))
 		hud.raid_cell = inside
 	else:
 		if int(game.raid_phase) != 1:
 			game.set("raid_phase", 1)
 			game.set("raid_target", inside)
 			game.set("raid_remain", 25.0)
-			hud.raid_line = "Налёт с востока, цель — грядка"
+			hud.raid_line = String(threat.call("_raid_line", {"side": "востока", "kind": "bed"}))
 			hud.raid_cell = inside
 	await _frames(6)
 	var plate: String = hud.plate_text() if hud.has_method("plate_text") else ""
