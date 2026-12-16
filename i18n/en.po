@@ -11074,6 +11074,11 @@ msgstr " Order: %d more."
 msgid "%s делает: %s (нужно: %s).%s За смену: %d."
 msgstr "%s is making: %s (needs: %s).%s Today: %d."
 
+#. перечисление: «песок × 2, глина и стекло» — последнее через «и»
+#: scripts/machines/work_bench.gd
+msgid "%s и %s"
+msgstr "%s and %s"
+
 #: scripts/machines/work_bench.gd
 msgid "%s на верстаке не сделать: образец — вещь, которую ты умеешь делать лапками."
 msgstr "%s can't be made at the workbench: the sample must be something you can make by paw."

@@ -741,13 +741,13 @@ func _exec_mark(p: Player, cell: int) -> Dictionary:
 	if ch == null:
 		return {"ok": false, "text": tr("Сундук далеко."), "chest": _chest_at(cell)}
 	if Game.base_mark_move(ch.cell, p):
-		p._notify(tr("Метка базы перенесена на этот сундук."), Color(0.45, 0.95, 0.7))
+		p._notify("Метка базы перенесена на этот сундук.", Color(0.45, 0.95, 0.7))
 		return {"ok": true, "text": tr("Метка базы перенесена на этот сундук."), "chest": null}
 	if ch.cell == World.camp_chest_cell:
 		return {"ok": false, "text": tr("Сундук лагеря меткой базы не становится."), "chest": null}
 	var owner: int = int(ch.owner_uid)
 	if owner >= 0 and owner != int(p.net_uid):
-		p._notify(tr("Чужой сундук. Метку базы ставит только хозяин."), Color(1.0, 0.55, 0.4))
+		p._notify("Чужой сундук. Метку базы ставит только хозяин.", Color(1.0, 0.55, 0.4))
 		return {"ok": false, "text": tr("Чужой сундук. Метку базы ставит только хозяин."), "chest": null}
 	return {"ok": false, "text": tr("Этот сундук меткой базы не становится."), "chest": null}
 

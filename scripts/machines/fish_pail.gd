@@ -183,7 +183,7 @@ func _process(delta: float) -> void:
 			_zone_drawn = _zone_key.duplicate()
 			_zone_layer.queue_redraw()
 	if robbed > 0 and robbed_day >= 0 and robbed_day < Game.day_number and Net.is_authority():
-		_tell_owner(tr("Ночью тени унесли из копилки %s. Поставь рядом пост сторожа — он прогонит их звоном.") % fishes(robbed),
+		_tell_owner(Tr.pack("Ночью тени унесли из копилки %s. Поставь рядом пост сторожа — он прогонит их звоном.", [fishes_word(robbed)]),
 				Color(1.0, 0.8, 0.6))
 		robbed = 0
 
@@ -221,8 +221,8 @@ func give_back(n: int) -> void:
 	robbed = maxi(0, _robbed_now() - n)
 	Farm.note(owner_uid, "lost", -n)
 	Sfx.play_at("coin", global_position, -8.0, 1.2)
-	_tell_owner(tr("Тень бросила рыбки: %s — снова в копилке.") % fishes(n) if got >= n
-			else tr("Тень бросила рыбки: %s — тебе в кошелёк.") % fishes(n), Color(0.75, 1.0, 0.7))
+	_tell_owner(Tr.pack("Тень бросила рыбки: %s — снова в копилке.", [fishes_word(n)]) if got >= n
+			else Tr.pack("Тень бросила рыбки: %s — тебе в кошелёк.", [fishes_word(n)]), Color(0.75, 1.0, 0.7))
 
 
 ## Герой-хозяин копилки, если он в игре (null — нет).
@@ -469,6 +469,11 @@ func workers_near() -> int:
 ## «1 рыбка», «3 рыбки», «5 рыбок».
 static func fishes(n: int) -> String:
 	return "%d %s" % [n, Lore._plural(n, PackedStringArray(["рыбка", "рыбки", "рыбок"]))]
+
+
+## То же для Tr.pack: число и слово по числу выберет тот, кому строку покажут.
+static func fishes_word(n: int) -> String:
+	return Tr.join([n, Tr.plural(n, ["рыбка", "рыбки", "рыбок"])], " ")
 
 
 ## «на 1 смену», «на 3 смены», «на 5 смен».

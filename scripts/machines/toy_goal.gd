@@ -210,12 +210,12 @@ func _process(delta: float) -> void:
 func interact(p) -> void:
 	if score == 0:
 		if p != null and p.has_method("tell"):
-			p.tell(Tr.s("Счёт этих ворот и так ноль. Забей в них мячик!"), Color(0.85, 0.92, 1.0))
+			p.tell("Счёт этих ворот и так ноль. Забей в них мячик!", Color(0.85, 0.92, 1.0))
 		return
 	score = 0
 	queue_redraw()
 	if p != null and p.has_method("tell"):
-		p.tell(Tr.s("Счёт этих ворот обнулён."), Color(0.85, 0.92, 1.0))
+		p.tell("Счёт этих ворот обнулён.", Color(0.85, 0.92, 1.0))
 
 
 func logic_hint() -> String:
