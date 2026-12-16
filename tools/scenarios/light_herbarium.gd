@@ -232,7 +232,7 @@ func _gift() -> void:
 	UI.hud.clear_notes()
 	var prize: Dictionary = Village.reward(g, 0)
 	var prize0: int = player.inv.count_of(int(prize["item"]))
-	var say: String = Game.village_talk(player, g)
+	var say: String = Tr.shown(Game.village_talk(player, g))
 	ok("первое задание Мятки выполнено: награда — как раньше, и сверх неё росток света", int(Game.village[g][0]) == 1
 			and player.inv.count_of(int(prize["item"])) == prize0 + int(prize["count"])
 			and player.inv.count_of(IDs.I.LIGHT_BUD) == 1 and Village.gift(g, 0) == [IDs.I.LIGHT_BUD, 1], say)

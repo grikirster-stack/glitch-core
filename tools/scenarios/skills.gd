@@ -34,7 +34,7 @@ func run() -> void:
 func _teacher() -> void:
 	var st: Array = Village.fresh_state()
 	st[1] = [1, 0]
-	var say: String = String(Village.talk(st, 1, Inventory.new())["say"])   # пустой рюкзак: нечего сдать
+	var say: String = Tr.shown(String(Village.talk(st, 1, Inventory.new())["say"]))   # пустой рюкзак: нечего сдать
 	ok("знакомый житель напоминает, чему учит (Рыжик — «Острые коготки»)",
 			say.contains("Острые коготки") and say.contains("Навыки котика"), say)
 

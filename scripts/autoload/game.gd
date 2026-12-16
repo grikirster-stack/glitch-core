@@ -1322,7 +1322,8 @@ var village: Array = Village.fresh_state()
 
 
 ## Разговор героя p с жителем i (хост): принять принесённое, выдать награду.
-## Возвращает реплику жителя (её показывает облачко и уведомление тому, кто говорил).
+## Возвращает реплику жителя — ключ или Tr.pack (её показывает облачко и уведомление тому, кто
+## говорил; переводит тот, кто её прочтёт: Tr.shown).
 ## Строка героям, когда жители выполненным заданием «узнали» их (docs/workers.md § 8).
 const STALL_OPENED: String = "Жители теперь знают тебя! В рюкзаке появился рецепт прилавка: поставь его у дома — и горожане придут за покупками."   # i18n: таблица — переводит сток tell
 
@@ -1402,10 +1403,16 @@ func _brew_talk(p) -> String:
 	if Village.marker(village, Village.GARDENER, p.inv) == "?":
 		return ""   # принёс задание — сначала его
 	brew_state |= BREW_HINT
-	var gift: String = Cauldron.names([Cauldron.world_recipe()[0]])
-	if Cauldron.book_keeper() != "":
-		return Tr.f(BREW_HINT_BOOK, {"gift": gift, "who": Cauldron.book_keeper()})
-	return Tr.s(BREW_HINT_SAY) % gift
+	return brew_hint_pack()
+
+
+## Подсказка садовницы про первый дар рецепта края — Tr.pack: садовница говорит и с героем
+## клиента, дар и хозяина книжки переведёт тот, кто прочтёт (ADR-013, Л3ж).
+func brew_hint_pack() -> String:
+	var gift: String = Cauldron.names_pack([Cauldron.world_recipe()[0]])
+	if Cauldron.book_keeper_word() != "":
+		return Tr.pack(BREW_HINT_BOOK, {"gift": gift, "who": Cauldron.book_keeper_word()})
+	return Tr.pack(BREW_HINT_SAY, [gift])
 
 
 ## Задание Звездочёта (docs/logic.md, пакет 3): «собери кодовый замок для обсерватории».
@@ -1417,7 +1424,7 @@ const LOCK_QUEST_FISH: int = 12
 ## Награда: мигалка и задержки — собрать мелодию, что играет сама; и чип «Нейрон» —
 ## перцептрон в одной клетке (рецепт нейрона открывается, когда чип побывал в руках).
 const LOCK_QUEST_REWARD: Array = [[IDs.I.BLINKER, 1], [IDs.I.DELAY, 4], [IDs.I.NEURON, 1]]
-# i18n: таблица — реплику переводит _lock_quest_talk
+# i18n: таблица — реплику переводит тот, кто её прочтёт (Tr.shown)
 const LOCK_QUEST_OFFER: String = "Мур! По ночам к телескопу лезут тени. Собери у входа в обсерваторию кодовый замок: дверь на луче, которая открывается, только когда включены два рычага. Схема — в тетради схем (J → «Тетрадь схем»). Будет готово — открой дверь своим кодом и позови меня!"
 
 
@@ -1431,8 +1438,8 @@ func _lock_quest_talk(p) -> String:
 		if not logic_open or can_hand_in:
 			return ""
 		lock_quest = 1
-		# Реплику жителя собирает хост на своём языке (как Village.talk): герою клиента — его словами.
-		return Tr.s(LOCK_QUEST_OFFER)
+		# Реплика — ключ (как Village.talk — Tr.pack): переводит тот, кто её прочтёт.
+		return LOCK_QUEST_OFFER
 	var npc = World.village_npcs[Village.STARGAZER]
 	if npc == null or not is_instance_valid(npc):
 		return ""
@@ -1440,17 +1447,23 @@ func _lock_quest_talk(p) -> String:
 	if not bool(res["ok"]):
 		if can_hand_in:
 			return ""   # принёс задание «принеси» — сначала его
-		return CodeLock.hint(String(res["why"]))
+		return CodeLock.hint_key(String(res["why"]))
 	lock_quest = 2
 	for r in LOCK_QUEST_REWARD:
 		var left: int = p.inv.add(int(r[0]), int(r[1]))
 		if left > 0:
 			ItemEntity.drop(int(r[0]), left, p.global_position)
 	give_fish(p, LOCK_QUEST_FISH)
-	var trap: String = Tr.s(" И ловушка для чужих — хитро!") if int(res["traps"]) > 0 else ""
+	return lock_done_pack(int(res["keys"]), int(res["traps"]))
+
+
+## «Замок работает» — Tr.pack: Звездочёт говорит это и герою клиента, переведёт тот, кто прочтёт.
+## keys — сколько рычагов держат дверь, traps — сколько ловушек для чужих.
+static func lock_done_pack(keys: int, traps: int) -> String:
+	var trap: String = Tr.word(" И ловушка для чужих — хитро!") if traps > 0 else ""
 	# TRANSLATORS: %d — сколько рычагов держат дверь (два и больше), %s — «И ловушка…» с пробелом или пусто
-	return Tr.s("Замок работает: %d рычага держат дверь, без кода не войти!%s Держи мигалку и четыре задержки — собери мелодию, что играет сама (в тетради — «Мелодия»). А это чип «Нейрон»: перцептрон в одной клетке, он сам учится на примерах!") \
-			% [int(res["keys"]), trap]
+	return Tr.pack("Замок работает: %d рычага держат дверь, без кода не войти!%s Держи мигалку и четыре задержки — собери мелодию, что играет сама (в тетради — «Мелодия»). А это чип «Нейрон»: перцептрон в одной клетке, он сам учится на примерах!",
+			[keys, trap])
 
 
 ## Тетрадь этого мира (SchemeBook «Схемы этого мира»): схемы, которые котики

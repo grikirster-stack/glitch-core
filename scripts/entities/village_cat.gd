@@ -217,9 +217,10 @@ func _wander(delta: float) -> void:
 	walk_anim += absf(step) * 0.08
 
 
-## Реплика облачком над головой. Слова клавиш в ней — как в ленте: на телефоне их нет.
+## Реплика облачком над головой. Слова клавиш в ней — как в ленте: на телефоне их нет. Реплика
+## жителя — ключ или Tr.pack (Game.village_talk): переводит облачко.
 func say(text: String) -> void:
-	text = HUD.device_words(text)
+	text = HUD.device_words(Tr.shown(text))
 	say_text = text
 	say_t = SAY_TIME
 	_say_lines = SpeechBubble.wrap(text, SAY_COLS)

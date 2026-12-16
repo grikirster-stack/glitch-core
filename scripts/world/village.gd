@@ -161,10 +161,15 @@ static func npc_name(i: int) -> String:
 ## Имя жителя на языке игрока: «Рыжик-кузнец» — «Ginger the Blacksmith». Имя, которое дал
 ## хозяин своего мира (WorldPack), — текст игрока: остаётся как есть.
 static func shown_name(i: int) -> String:
+	return Tr.shown(name_word(i))
+
+
+## То же словом для Tr.pack: имя переведёт тот, кто прочтёт; имя хозяина своего мира — как есть.
+static func name_word(i: int) -> String:
 	var name: String = npc_name(i)
 	if overrides.has(i) and (overrides[i] as Dictionary).has("name"):
 		return name
-	return Tr.s(name)
+	return Tr.word(name)
 
 
 ## Вид жителя для Avatar (u16 Profile.Look).
@@ -214,7 +219,8 @@ static func gift(i: int, lvl: int) -> Array:
 ## Что герой слышит вместе с подарком item ("" — про такой подарок сказать нечего).
 static func gift_line(item: int) -> String:
 	if item == IDs.I.LIGHT_BUD:
-		return Tr.s("Мятка дарит росток света! Посади его и посвети лучом: какого цвета луч — такого будет цветок.")
+		# Ключ: его хост говорит герою (p.tell) — переводит тот, кто прочтёт.
+		return "Мятка дарит росток света! Посади его и посвети лучом: какого цвета луч — такого будет цветок."   # i18n: таблица
 	return ""
 
 
@@ -240,17 +246,24 @@ static func clean_state(v) -> Array:
 
 ## Строка задания: «Принеси: Камень × 12».
 static func ask_line(i: int, lvl: int, got: int) -> String:
+	return Tr.shown(ask_pack(i, lvl, got))
+
+
+## То же для Tr.pack: реплику жителя хост шлёт и герою клиента.
+static func ask_pack(i: int, lvl: int, got: int) -> String:
 	var q: Dictionary = quest(i, lvl)
 	var left: int = maxi(0, int(q["need"]) - got)
+	var item: String = Tr.word(DB.item_name(int(q["item"])))
 	if got > 0:
-		return Tr.s("Принеси ещё: %s × %d (из %d)") % [Tr.s(DB.item_name(int(q["item"]))), left, int(q["need"])]
-	return Tr.s("Принеси: %s × %d") % [Tr.s(DB.item_name(int(q["item"]))), int(q["need"])]
+		return Tr.pack("Принеси ещё: %s × %d (из %d)", [item, left, int(q["need"])])
+	return Tr.pack("Принеси: %s × %d", [item, int(q["need"])])
 
 
 ## Разговор с жителем i: забрать из инвентаря inv нужное (сколько есть), при
 ## выполненном задании выдать награду и открыть следующее. Меняет state.
-## Возвращает {"say": что сказал житель, "done": задание выполнено, "gave": сколько
-## принято, "reward": [предмет, число] или [], "gift": подарок сверх награды (gift) или []}.
+## Возвращает {"say": что сказал житель — Tr.pack (переведёт тот, кто прочтёт: Tr.shown),
+## "done": задание выполнено, "gave": сколько принято, "reward": [предмет, число] или [],
+## "gift": подарок сверх награды (gift) или []}.
 static func talk(state: Array, i: int, inv: Inventory) -> Dictionary:
 	var e: Array = state[i]
 	var lvl: int = int(e[0])
@@ -260,30 +273,31 @@ static func talk(state: Array, i: int, inv: Inventory) -> Dictionary:
 	var left: int = int(q["need"]) - got
 	var have: int = inv.count_of(item) if inv != null else 0
 	if have <= 0:
-		# Реплику собирает хост на своём языке: герою клиента она придёт готовой (Л3 — потом).
-		var hello: String = Tr.s(String(npc(i)["hello"])) if lvl == 0 and got == 0 else Tr.s("Мяу!")
+		# Реплику хост собирает словами (Tr.pack): герою клиента её переведёт он сам. Реплика
+		# жителя своего мира — текст автора: слово, которого нет в каталоге, остаётся как есть.
+		var hello: String = Tr.word(String(npc(i)["hello"])) if lvl == 0 and got == 0 else Tr.word("Мяу!")
 		if lvl >= 1 and got == 0:
 			# Знакомы — житель напоминает, чему учит за рыбки (Skills, пауза → «Навыки котика»).
 			var n_sk: int = Skills.taught_count(i)
 			if n_sk > 0:
 				# TRANSLATORS: %s — «навыку» или «навыкам», потом название навыка (или двух) в кавычках
-				hello = Tr.s("Мяу! А ещё я учу %s «%s» — загляни в «Навыки котика».") % [
-						Tr.s("навыкам") if n_sk > 1 else Tr.s("навыку"), Skills.taught_by(i)]
+				hello = Tr.pack("Мяу! А ещё я учу %s «%s» — загляни в «Навыки котика».", [
+						Tr.word("навыкам") if n_sk > 1 else Tr.word("навыку"), Skills.taught_word(i)])
 		if BIOME_FIRST.has(biome) and i == 0 and lvl == 0 and got == 0 \
 				and not (overrides.has(i) and (overrides[i] as Dictionary).has("hello")):
-			hello = Tr.s(String(BIOME_FIRST[biome]["hello"]))
-		return {"say": "%s %s" % [hello, ask_line(i, lvl, got)], "done": false, "gave": 0, "reward": [], "gift": []}
+			hello = Tr.word(String(BIOME_FIRST[biome]["hello"]))
+		return {"say": Tr.pack("%s %s", [hello, ask_pack(i, lvl, got)]), "done": false, "gave": 0, "reward": [], "gift": []}
 	var give: int = mini(have, left)
 	inv.remove_id(item, give)
 	got += give
 	if got < int(q["need"]):
 		state[i] = [lvl, got]
-		return {"say": Tr.s("Спасибо! %s") % ask_line(i, lvl, got), "done": false, "gave": give, "reward": [], "gift": []}
+		return {"say": Tr.pack("Спасибо! %s", [ask_pack(i, lvl, got)]), "done": false, "gave": give, "reward": [], "gift": []}
 	var r: Dictionary = reward(i, lvl)
 	state[i] = [lvl + 1, 0]
 	# TRANSLATORS: спасибо жителя, награда («Фонарь × 4») и следующее задание («Принеси: …»)
-	return {"say": Tr.s("%s %s × %d. Новое задание — %s") % [Tr.s(String(npc(i)["thanks"])), Tr.s(DB.item_name(int(r["item"]))),
-			int(r["count"]), ask_line(i, lvl + 1, 0)],
+	return {"say": Tr.pack("%s %s × %d. Новое задание — %s", [Tr.word(String(npc(i)["thanks"])), Tr.word(DB.item_name(int(r["item"]))),
+			int(r["count"]), ask_pack(i, lvl + 1, 0)]),
 			"done": true, "gave": give, "reward": [int(r["item"]), int(r["count"])], "gift": gift(i, lvl)}
 
 

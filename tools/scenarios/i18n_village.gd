@@ -7,7 +7,9 @@ extends ScenarioBase
 ##    заданием — без кириллицы, имя жителя — на языке игрока;
 ##  * таблички «Murgrad →» по дороге к деревне и подсказки к ним — поставленные по-английски;
 ##  * причины «тут не посадить» — ключи: их переводит тот, кто показывает;
-##  * снова по-русски — те же строки, что в начале (книжку на полке выбирает случай — её не сверяем).
+##  * снова по-русски — те же строки, что в начале (книжку на полке выбирает случай — её не сверяем);
+##  * Л3ж: реплики жителей, Звездочёта и садовницы хост собирает ключами (Tr.pack) — одни и те же
+##    на любом языке хоста; герой клиента читает их на своём: по-английски без кириллицы.
 
 const EN: String = "en"
 ## Вещи, которые по E не говорят, а делают: ложатся спать, открывают окно, покупают, дают рыбки.
@@ -49,7 +51,68 @@ func run() -> void:
 	ok("причина «тут не посадить» — по-английски у того, кто показывает: «%s»" % _first(en, "plant"),
 			_first(en, "plant") == "Plant in an empty square above the ground")
 	ok("снова по-русски — те же строки", back == ru, "%d → %d строк" % [ru.size(), back.size()])
+	_replies()
 	finish()
+
+
+## Л3ж: реплику жителя собирает хост, а читает герой клиента — каждый на своём языке.
+func _replies() -> void:
+	var host_ru: Array = _packs()
+	var read_ru: PackedStringArray = _read(host_ru)
+	Tr.set_language(EN, false)
+	var host_en: Array = _packs()
+	var read_en: PackedStringArray = _read(host_ru)
+	Tr.set_language(Tr.SOURCE, false)
+	var same: bool = host_en.size() == host_ru.size()
+	for k in mini(host_en.size(), host_ru.size()):
+		same = same and String(host_en[k][1]) == String(host_ru[k][1])
+	ok("хост собирает реплики одинаково на любом своём языке: %d" % host_ru.size(), same and host_ru.size() >= 14)
+	var bad: PackedStringArray = PackedStringArray()
+	for k in read_en.size():
+		if has_cyrillic(read_en[k]) or read_en[k] == "":
+			bad.append("%s: «%s»" % [host_ru[k][0], read_en[k]])
+	ok("реплики хоста по-русски герой клиента читает по-английски: «%s»" % (read_en[0] if not read_en.is_empty() else ""),
+			bad.is_empty() and read_en[0].begins_with("Purr, little one!") and read_en[1].begins_with("Granny Purr: Purr, little one!"),
+			" | ".join(bad.slice(0, 4)))
+	ok("по-русски реплики прежние: «%s»" % (read_ru[0] if not read_ru.is_empty() else ""),
+			not read_ru.is_empty() and read_ru[0].begins_with("Мур-р, внучек! Ядро опять глючит")
+			and read_ru[1].begins_with("Бабушка Мурлыка: Мур-р, внучек!"))
+
+
+## Реплики, которые хост шлёт герою клиента: [что, строка ключами]. Имя в уведомлении — как в
+## Player.net_talk; Звездочёт и садовница — те же функции, что у Game.
+func _packs() -> Array:
+	var out: Array = []
+	for i in Village.NPCS.size():
+		var said: String = String(Village.talk(Village.fresh_state(), i, Inventory.new())["say"])
+		out.append(["talk", said])
+		out.append(["note", Tr.pack("%s: %s", [Village.name_word(i), said])])
+	var known: Array = Village.fresh_state()
+	known[1] = [1, 0]
+	out.append(["skill", String(Village.talk(known, 1, Inventory.new())["say"])])
+	var q: Dictionary = Village.quest(0, 0)
+	if int(q["need"]) > 1:
+		var part: Inventory = Inventory.new()
+		part.add(int(q["item"]), int(q["need"]) - 1)
+		out.append(["thanks", String(Village.talk(Village.fresh_state(), 0, part)["say"])])
+	var full: Inventory = Inventory.new()
+	full.add(int(q["item"]), int(q["need"]))
+	out.append(["reward", String(Village.talk(Village.fresh_state(), 0, full)["say"])])
+	out.append(["gift", Village.gift_line(IDs.I.LIGHT_BUD)])
+	for why in [CodeLock.NO_DOOR, CodeLock.CLOSED, CodeLock.NO_KEYS, CodeLock.ONE_KEY]:
+		out.append(["lock", CodeLock.hint_key(why)])
+	out.append(["lock", Game.LOCK_QUEST_OFFER])
+	out.append(["lock", Game.lock_done_pack(2, 1)])
+	out.append(["brew", Game.brew_hint_pack()])
+	return out
+
+
+## Что увидит читающий: облачко и уведомление переводят реплику так (Tr.shown).
+func _read(packs: Array) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for t in packs:
+		out.append(Tr.shown(String(t[1])))
+	return out
 
 
 ## Строки домиков и жителей: [что, текст].
@@ -73,15 +136,15 @@ func _texts() -> Array:
 		h.close_interior()
 	for i in Village.NPCS.size():
 		var st: Array = Village.fresh_state()
-		out.append(["talk", String(Village.talk(st, i, Inventory.new())["say"])])
+		out.append(["talk", Tr.shown(String(Village.talk(st, i, Inventory.new())["say"]))])
 	var known: Array = Village.fresh_state()
 	known[1] = [1, 0]
-	out.append(["skill", String(Village.talk(known, 1, Inventory.new())["say"])])
+	out.append(["skill", Tr.shown(String(Village.talk(known, 1, Inventory.new())["say"]))])
 	var done: Array = Village.fresh_state()
 	var q: Dictionary = Village.quest(0, 0)
 	var inv: Inventory = Inventory.new()
 	inv.add(int(q["item"]), int(q["need"]))
-	out.append(["reward", String(Village.talk(done, 0, inv)["say"])])
+	out.append(["reward", Tr.shown(String(Village.talk(done, 0, inv)["say"]))])
 	out.append(["name", Village.shown_name(0)])
 	out.append(["plant", Tr.s(World.plant_denial("apple", Vector2i(World.W / 2, World.H - 3)))])
 	return out
