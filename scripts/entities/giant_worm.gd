@@ -215,7 +215,7 @@ func _think(delta: float) -> void:
 		_sniff_t += delta
 		if not _smell_said and treat.has_method("tell"):
 			_smell_said = true
-			treat.tell(tr("%s принюхивается к лакомству! Подойди и нажми E — угости.") % worm_name(),
+			treat.tell(Tr.pack("%s принюхивается к лакомству! Подойди и нажми E — угости.", [worm_word()]),
 					Color(1.0, 0.85, 0.9))
 		if _sniff_t > Balance.PET_SNIFF:
 			_sniff_t = 0.0
@@ -223,7 +223,7 @@ func _think(delta: float) -> void:
 			_calm_t = 0.0
 			_smell_said = false
 			if treat.has_method("tell"):
-				treat.tell(tr("%s не дождался угощения и сердится!") % worm_name(), Color(1.0, 0.6, 0.5))
+				treat.tell(Tr.pack("%s не дождался угощения и сердится!", [worm_word()]), Color(1.0, 0.6, 0.5))
 	else:
 		_sniff_t = maxf(0.0, _sniff_t - delta)
 	if hero != null:
@@ -237,7 +237,7 @@ func _think(delta: float) -> void:
 	if scary_light(World.world_to_cell(global_position), style) > Balance.WORM_LIGHT_FEAR:
 		if not _light_said and hero != null and hero.has_method("tell"):
 			_light_said = true
-			hero.tell(tr("%s щурится от света и уползает! Фонари его отпугивают.") % worm_name(), Color(0.85, 0.95, 1.0))
+			hero.tell(Tr.pack("%s щурится от света и уползает! Фонари его отпугивают.", [worm_word()]), Color(0.85, 0.95, 1.0))
 		if hearts > 0 and _heart_cd <= 0.0:
 			hearts -= 1   # свет пугает и почти ручного: сердечко пропало
 			_heart_cd = Balance.PET_HEART_LOSS_CD
@@ -459,8 +459,8 @@ func _eat_tick(delta: float) -> void:
 	_sound("cat_meow", -8.0, 1.6)
 	Game.worm_defeated()   # до рассвета новый дикий червь не придёт
 	if _friend.has_method("tell"):
-		_friend.tell(tr("%s уполз в твою нору. Теперь его зовут %s! %s")
-				% [worm_name(), home.worm_name(), home.setup_hint()], Color(0.75, 1.0, 0.7))
+		_friend.tell(Tr.pack("%s уполз в твою нору. Теперь его зовут %s! %s",
+				[worm_word(), home.worm_word(), home.setup_hint()]), Color(0.75, 1.0, 0.7))
 
 
 ## Набег: жуёт ящик запроса. Ящик сняли или он опустел — уползает; у ящика появился
@@ -493,8 +493,8 @@ func _raid_tick(delta: float) -> void:
 	var eaten: int = WormPets.raid_eat(box)
 	_sound("break", -4.0, 0.7)
 	if owner != null and owner.has_method("tell"):
-		owner.tell(tr("%s съел из ящика запроса %d шт. и опрокинул его! Поставь у ящика фонарь — света он боится.")
-				% [worm_name(), eaten], Color(1.0, 0.6, 0.5))
+		owner.tell(Tr.pack("%s съел из ящика запроса %d шт. и опрокинул его! Поставь у ящика фонарь — света он боится.",
+				[worm_word(), eaten]), Color(1.0, 0.6, 0.5))
 	_raid_leave()
 
 
@@ -635,6 +635,11 @@ func worm_name() -> String:
 	return tr(String(style.get("name", "Большой червь")))   # i18n: таблица — имя червя края (BiomeStyle.WORMS)
 
 
+## То же словом для Tr.pack: имя переведёт тот, кому строку покажут.
+func worm_word() -> String:
+	return Tr.word(String(style.get("name", "Большой червь")))   # i18n: таблица — имя червя края (BiomeStyle.WORMS)
+
+
 ## Куда можно ползти: мягкая порода; или воздух рядом со стеной (вдоль стен, не по небу).
 func _passable(c: Vector2i) -> bool:
 	return GiantWorm.passable_for(c, style)
@@ -723,7 +728,7 @@ func take_damage(amount: float, from: Vector2, by: Node2D = null) -> void:
 	Game.worm_defeated()
 	if hero != null and is_instance_valid(hero):
 		if hero.has_method("tell"):
-			hero.tell(tr("%s уполз в глубину и оставил рудный клубок!") % worm_name(), Color(0.95, 0.85, 1.0))
+			hero.tell(Tr.pack("%s уполз в глубину и оставил рудный клубок!", [worm_word()]), Color(0.95, 0.85, 1.0))
 		Game.give_fish(hero, Balance.WORM_FISH)
 
 

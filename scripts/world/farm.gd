@@ -468,6 +468,11 @@ static func order_text(id: int, n: int) -> String:
 	return "%s × %d" % [Tr.s(DB.item_name(id)), n]
 
 
+## То же для Tr.pack: название переведёт тот, кому строку покажут.
+static func order_word(id: int, n: int) -> String:
+	return Tr.pack("%s × %d", [Tr.word(DB.item_name(id)), n])
+
+
 ## Заказы покупателей дня, что ещё не приходили: «Цветок × 6, Фонарь × 3» (не больше limit;
 ## "" — все пришли или плана у этого экрана нет: клиенту план дня по сети не идёт).
 static func rest_text(uid: int, limit: int = 2) -> String:
@@ -481,6 +486,20 @@ static func rest_text(uid: int, limit: int = 2) -> String:
 			break
 		parts.append(order_text(int(plan[k][0]), int(plan[k][1])))
 	return ", ".join(parts)
+
+
+## То же для Tr.pack (rest_text): заказы переведёт тот, кому строку покажут.
+static func rest_word(uid: int, limit: int = 2) -> String:
+	if not Game.farm.has(uid):
+		return ""
+	var st: Dictionary = state(uid)
+	var plan: Array = st["plan"]
+	var parts: Array = []
+	for k in range(int(st["came"]), plan.size()):
+		if parts.size() >= limit:
+			break
+		parts.append(order_word(int(plan[k][0]), int(plan[k][1])))
+	return Tr.join(parts)
 
 
 ## «Яблоко, Уголь и Стекло» — для строки прогноза.
@@ -497,6 +516,11 @@ static func names_text(ids: Array) -> String:
 
 static func customer_name(i: int) -> String:
 	return Tr.s(NAMES[posmod(i, NAMES.size())])
+
+
+## Кличка покупателя словом для Tr.pack.
+static func customer_word(i: int) -> String:
+	return Tr.word(NAMES[posmod(i, NAMES.size())])
 
 
 ## Вид покупателя номер i для Avatar: окрас, голова, одёжка и «за спиной» — от номера;

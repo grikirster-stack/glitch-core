@@ -44,6 +44,11 @@ func _dna(code: String) -> int:
 	return Dna.from_patch(Atelier.decode(code))
 
 
+## Гены нашивки в ДНК дерева — без гена окраса (#955): его ставит хост по окрасу посадившего.
+func _genes(d: int) -> int:
+	return Dna.with_coat(d, -1)
+
+
 ## Хост: травяная полянка в небе над миром — в стороне от фонтана и домиков Мурграда (у
 ## фонтана не сажают). Растения на земле под ней убраны: растению мешает любое другое ближе
 ## трёх клеток по горизонтали. Итог — клетка над травой, от неё вправо двенадцать клеток.
@@ -137,8 +142,9 @@ func run_host() -> void:
 		await barrier("done", -1, 40.0)
 		finish()
 		return
-	ok("хост: росток взял ДНК героя клиента 0 — с его нашивки", t0 != null and t0.dna == _dna(String(ARTS[0]))
-			and t0.dna != Dna.NONE and p0.dna == t0.dna, "ДНК %d" % (t0.dna if t0 != null else -1))
+	ok("хост: росток взял ДНК героя клиента 0 — с его нашивки и его окраса", t0 != null and _genes(t0.dna) == _dna(String(ARTS[0]))
+			and t0.dna != Dna.NONE and p0.dna == _genes(t0.dna)
+			and Dna.coat(t0.dna) == Avatar.resolve(int(p0.look), Profile.Look.COLOR), "ДНК %d" % (t0.dna if t0 != null else -1))
 	await barrier("seen0", -1, 40.0)
 
 	# --- 2. Хост скрыл чужие рисунки у себя: ДНК клиента 1 на месте.
@@ -150,7 +156,7 @@ func run_host() -> void:
 	ok("хост: росток клиента 1 стоит", await wait_until(func() -> bool: return _sprout(x1) != null, WAIT))
 	var t1: Plant = _sprout(x1)
 	ok("хост: росток клиента 1 — с ДНК его нашивки, не такой, как у клиента 0", t1 != null
-			and t1.dna == _dna(String(ARTS[1])) and t1.dna != t0.dna)
+			and _genes(t1.dna) == _dna(String(ARTS[1])) and t1.dna != t0.dna)
 	ok("хост: и ник у него свой — клиента 1, хотя рисунки хост скрыл", t1 != null and t1.by == String(NICKS[1])
 			and t0.by == String(NICKS[0]), "«%s»" % (t1.by if t1 != null else "?"))
 	np().set_show_patterns(true)
@@ -160,8 +166,8 @@ func run_host() -> void:
 	await _sow()
 	var xh: int = spot.x + 8 + AHEAD
 	var th: Plant = _sprout(xh)
-	ok("хост посадил сам — росток с ДНК его нашивки", th != null and th.dna == _dna(HOST_ART)
-			and player.dna == th.dna and note_has("взял твою ДНК"), "ДНК %d" % (th.dna if th != null else -1))
+	ok("хост посадил сам — росток с ДНК его нашивки", th != null and _genes(th.dna) == _dna(HOST_ART)
+			and player.dna == _genes(th.dna) and note_has("взял твою ДНК"), "ДНК %d" % (th.dna if th != null else -1))
 	# Хост стоит ровно между ростком клиента 1 и своим: табличка у одного, ближнего. Шаг к своему.
 	player.global_position.x += float(World.TILE)
 	ok("хост: его росток помнит ник хоста — табличка «посадил котик …» у ближнего ростка, у прочих её нет", th != null
@@ -207,7 +213,7 @@ func run_client(i: int) -> void:
 			ok("c0: сказано, что росток взял его ДНК, и какие у неё цвета", await wait_until(func() -> bool:
 				return note_has("взял твою ДНК — красный и белый"), WAIT))
 			ok("c0: у ростка в списке растений — ДНК своей нашивки", await wait_until(func() -> bool:
-				return _sprout(x0) != null and _sprout(x0).dna == mine, WAIT))
+				return _sprout(x0) != null and _genes(_sprout(x0).dna) == mine, WAIT))
 	await barrier("sown0", -1, 40.0)
 	if _off():
 		await _skip(["seen0", "sown1", "seen1", "host"])
@@ -218,12 +224,12 @@ func run_client(i: int) -> void:
 		var friend: int = _dna(String(ARTS[0]))
 		ok("c1: росток товарища пришёл с его ДНК", await wait_until(func() -> bool:
 			for p in World.plants:
-				if is_instance_valid(p) and (p as Plant).alive and (p as Plant).dna == friend:
+				if is_instance_valid(p) and (p as Plant).alive and _genes((p as Plant).dna) == friend:
 					return true
 			return false, WAIT))
 		var theirs: Plant = null
 		for p in World.plants:
-			if is_instance_valid(p) and (p as Plant).alive and (p as Plant).dna == friend:
+			if is_instance_valid(p) and (p as Plant).alive and _genes((p as Plant).dna) == friend:
 				theirs = p
 		ok("c1: и с его ником — «посадил котик Аня»: чужую табличку видно, c1 стоит в двух клетках", theirs != null
 				and theirs.by == String(NICKS[0]) and theirs.by_text() == "посадил котик " + String(NICKS[0])
@@ -236,7 +242,7 @@ func run_client(i: int) -> void:
 		var x1: int = World.world_to_cell(player.global_position).x + AHEAD
 		await _sow()
 		ok("c1: росток встал — с ДНК своей нашивки, хотя хост рисунки у себя скрыл", await wait_until(func() -> bool:
-			return _sprout(x1) != null and _sprout(x1).dna == mine, WAIT),
+			return _sprout(x1) != null and _genes(_sprout(x1).dna) == mine, WAIT),
 				"столбец %d, строки: %s" % [x1, str(UI.hud.notes.map(func(n): return String(n.get("text", ""))))])
 		ok("c1: сказано про его ДНК — жёлтый", await wait_until(func() -> bool:
 			return note_has("взял твою ДНК — жёлтый"), WAIT))
@@ -252,9 +258,9 @@ func run_client(i: int) -> void:
 	ok("c%d: росток хоста пришёл с ДНК хоста; все три ростка — с разной ДНК" % i, cols is Array and (cols as Array).size() == 3
 			and await wait_until(func() -> bool:
 				var th: Plant = _sprout(int(cols[2]))
-				return th != null and th.dna == host_dna, WAIT)
+				return th != null and _genes(th.dna) == host_dna, WAIT)
 			and _sprout(int(cols[0])) != null and _sprout(int(cols[1])) != null
-			and _sprout(int(cols[0])).dna == _dna(String(ARTS[0])) and _sprout(int(cols[1])).dna == _dna(String(ARTS[1])))
+			and _genes(_sprout(int(cols[0])).dna) == _dna(String(ARTS[0])) and _genes(_sprout(int(cols[1])).dna) == _dna(String(ARTS[1])))
 	var who = share_get("who")
 	var signs: Array = []
 	if cols is Array and (cols as Array).size() == 3:

@@ -80,7 +80,7 @@ func interact(p) -> void:
 		p.tell(status_line(), _tone())
 		return
 	if mask == petal:
-		p.tell(Tr.s("Такой лепесток в фонарике уже есть: он и светит этим цветом."), _tone())
+		p.tell("Такой лепесток в фонарике уже есть: он и светит этим цветом.", _tone())
 		return
 	# Имя — до того, как лепесток уйдёт из лапы: опустевшая ячейка своего id не помнит.
 	var id: int = st.id
@@ -91,8 +91,10 @@ func interact(p) -> void:
 		if left > 0:
 			ItemEntity.drop(petal_item(was), left, p.global_position)
 	Sfx.play_at("pickup", global_position, -8.0, 1.3)
-	p.tell(Tr.s("Фонарик-цветок светит: %s.") % Tr.s(LightBud.BLOOM[petal]) + (
-			" " + Tr.s("Прежний лепесток — снова в рюкзаке.") if was != 0 else ""), DB.item_color(id))
+	var shines: String = Tr.pack("Фонарик-цветок светит: %s.", [Tr.word(LightBud.BLOOM[petal])])
+	if was != 0:
+		shines = Tr.join([shines, Tr.word("Прежний лепесток — снова в рюкзаке.")], " ")
+	p.tell(shines, DB.item_color(id))
 
 
 func _tone() -> Color:

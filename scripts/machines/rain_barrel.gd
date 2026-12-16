@@ -88,7 +88,7 @@ func interact(p) -> void:
 		p.tell(status_line(), Color(0.85, 0.9, 1.0))
 		return
 	if int(p.inv.count_of(IDs.I.BUCKET)) <= 0:
-		p.tell(tr("Нужно пустое ведро: два медных слитка — и оно в рюкзаке."), Color(1.0, 0.85, 0.6))
+		p.tell("Нужно пустое ведро: два медных слитка — и оно в рюкзаке.", Color(1.0, 0.85, 0.6))
 		return
 	p.inv.remove_id(IDs.I.BUCKET, 1)
 	var left: int = p.inv.add(IDs.I.BUCKET_WATER, 1)
@@ -96,7 +96,7 @@ func interact(p) -> void:
 		ItemEntity.drop(IDs.I.BUCKET_WATER, left, p.global_position)
 	water -= 1.0
 	Sfx.play_at("pickup", global_position, -10.0, 0.8)
-	p.tell(tr("Набрал ведро воды. В бочке осталось: %d из %d.") % [buckets(), Balance.BARREL_CAP], Color(0.75, 0.95, 1.0))
+	p.tell(Tr.pack("Набрал ведро воды. В бочке осталось: %d из %d.", [buckets(), Balance.BARREL_CAP]), Color(0.75, 0.95, 1.0))
 	queue_redraw()
 
 
