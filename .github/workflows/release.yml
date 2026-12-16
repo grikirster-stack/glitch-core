@@ -208,6 +208,18 @@ jobs:
           path: ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATES_DIR }}
           key: godot-templates-${{ env.GODOT_VERSION }}-android-linux-windows-v2
 
+      # Зависимости Gradle (плагин Android, androidx модуля уведомлений) — из кэша: Maven Central
+      # отвечает раннерам «429 Too Many Requests», и сборка падала, не начав компилировать.
+      - name: Кэш Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ env.GODOT_VERSION }}-notify-${{ env.NOTIFY_PLUGIN_VERSION }}-v1
+          restore-keys: |
+            gradle-${{ env.GODOT_VERSION }}-
+
       # Полный .tpz (~1 ГБ) — только при промахе кэша; берём из него лишь нужные шаблоны.
       - name: Скачать шаблоны экспорта ${{ env.GODOT_VERSION }}
         if: steps.tpl-cache.outputs.cache-hit != 'true'
@@ -386,11 +398,24 @@ jobs:
           PY
 
       - name: Экспорт Android (APK, Gradle)
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: |
           set -euo pipefail
           apk="build/out/glitch-core-$TAG-android.apk"
-          godot --headless --path . --export-release "Android" "$apk" 2>&1 | tee "$RUNNER_TEMP/export-android.log"
+          # Maven Central бывает отвечает раннерам «429 Too Many Requests» — тогда Gradle не
+          # скачал зависимости, и сборку стоит повторить через минуту (до трёх раз).
+          for attempt in 1 2 3; do
+            if godot --headless --path . --export-release "Android" "$apk" 2>&1 | tee "$RUNNER_TEMP/export-android.log"; then
+              :
+            fi
+            test -s "$apk" && break
+            if [ "$attempt" -lt 3 ] && grep -q "status code 429\|Could not resolve" "$RUNNER_TEMP/export-android.log"; then
+              echo "::warning::Gradle не скачал зависимости (попытка $attempt) — ещё раз через минуту"
+              sleep 60
+              continue
+            fi
+            break
+          done
           test -s "$apk" || { echo "::error::APK не собран"; exit 1; }
           # Журнал Gradle Godot в консоль не выводит — сборку через Gradle видно по её выходу.
           find android/build/build/outputs -name '*.apk' | grep -q . \
