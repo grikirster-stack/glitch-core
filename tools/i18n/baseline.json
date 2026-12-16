@@ -3,9 +3,7 @@
  "scripts/autoload/world.gd": 52,
  "scripts/core/skills.gd": 1,
  "scripts/entities/house_interior.gd": 41,
- "scripts/machines/mail_pad.gd": 24,
  "scripts/ui/journal_panel.gd": 57,
- "scripts/world/mail.gd": 30,
  "scripts/world/village.gd": 25,
  "scripts/world/voyage.gd": 128
 }
