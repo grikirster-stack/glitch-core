@@ -147,11 +147,13 @@ func _natural_shaft() -> void:
 	Game._worm_rest_day = -1
 	Game._worm = null
 	# Тёмное дно: у фонаря или светящейся руды червь не подползает (боится света).
+	# И путь есть: у дна шахты в кольце, где червь появляется, — глина или пещера, связанная с
+	# шахтой. Нет такой — игра ставит червя куда придётся, и он не доползает (сид 2027, #1143).
 	var x: int = clampi(World.world_to_cell(World.spawn_point).x - 90, 40, World.W - 40)
 	var top: int = World.surface[x]
 	var bottom: int = top + Balance.WORM_DEPTH + 9
-	for k in 12:
-		if _dark_shaft(x, bottom):
+	for k in 24:
+		if _dark_shaft(x, bottom) and _dry_shaft(x, top, bottom) and _shaft_reach(x, top, bottom):
 			break
 		x = clampi(x - 7, 40, World.W - 40)
 		top = World.surface[x]
@@ -229,6 +231,43 @@ func _stuck_cases() -> void:
 			"клетка %s, пол на %d, разворотов %d" % [str(c2), y1 + 5, int(air[0])])
 	w2.queue_free()
 	await wait(0.1)
+
+
+## Доползёт ли червь до героя на дне шахты (x, x + 1): шахту копаем на пробу и смотрим, есть
+## ли в кольце появления (Game.WORM_SPAWN_NEAR…WORM_SPAWN_FAR, слышно героя) клетка, откуда путь
+## по проходимым червю клеткам ведёт к герою (Game._worm_reach). Породу кладём обратно.
+func _shaft_reach(x: int, top: int, bottom: int) -> bool:
+	var kept: Dictionary = {}
+	for y in range(top - 2, bottom + 1):
+		for dx in 2:
+			kept[Vector2i(x + dx, y)] = World.get_tile(x + dx, y)
+			World.set_tile(x + dx, y, IDs.T.AIR)
+	# Пол под героем — как у настоящей шахты ниже: пещера под ним путь червю не открывает.
+	if not World.is_solid_cell(Vector2i(x, bottom + 1)):
+		kept[Vector2i(x, bottom + 1)] = World.get_tile(x, bottom + 1)
+		World.set_tile(x, bottom + 1, IDs.T.STONE)
+	var hc: Vector2i = Vector2i(x, bottom)
+	var reach: Dictionary = Game._worm_reach(hc, BiomeStyle.worm(World.biome), load("res://scripts/entities/giant_worm.gd"))
+	var found: bool = false
+	for c in reach:
+		var d: Vector2i = (c as Vector2i) - hc
+		if absi(d.x) >= Game.WORM_SPAWN_NEAR and absi(d.x) <= Game.WORM_SPAWN_FAR and absi(d.y) <= Game.WORM_SPAWN_DY + 4 \
+				and Vector2(d).length() * float(World.TILE) <= Balance.WORM_HEAR_FAR - 20.0:
+			found = true
+			break
+	for c in kept:
+		World.set_tile((c as Vector2i).x, (c as Vector2i).y, int(kept[c]))
+	return found
+
+
+## У шахты (x, x + 1) нет воды по бокам: вскрытая вода стекает в шахту за пару кадров и
+## перекрывает червю путь — через воду он не ползёт (сид 2027).
+func _dry_shaft(x: int, top: int, bottom: int) -> bool:
+	for y in range(top - 2, bottom + 3):
+		for dx in range(-2, 4):
+			if World.get_tile(x + dx, y) == IDs.T.WATER:
+				return false
+	return true
 
 
 ## В нижних 8 клетках шахты (x, x + 1) свет не пугает червя.

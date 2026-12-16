@@ -433,6 +433,14 @@ func chest_count(ch: Chest, id: int) -> int:
 	return n
 
 
+## Сид мира для проверки: у применённого файла мира свой сид (world.seed) — по нему, как живой
+## сервер без флага --seed: автор подобрал его под свои постройки. Иначе — fallback (сид прогона).
+func pack_seed(fallback: int) -> int:
+	if WorldPack.active() and WorldPack.world_seed() >= 0:
+		return WorldPack.world_seed()
+	return fallback
+
+
 ## Мир заново по сиду s, без сброса забега.
 func regen_world(s: int) -> void:
 	if World.tilemap:

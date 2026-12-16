@@ -244,10 +244,12 @@ func _flight() -> void:
 # ------------------------------------------------------------------ МИР-ПОЛУЧАТЕЛЬ
 
 func _receive() -> void:
-	# Тот же процесс становится миром-получателем: «Поляна Попрыгуна» со своим соседом.
-	Links.configure(_dir, GLADE)
 	ok("файл мира получателя применён", WorldPack.apply_text(FileAccess.get_file_as_string(FILE)) == "")
 	_make()
+	# Почту мир забирает раз в секунду (Links.INTAKE_EVERY): отсчёт — заново, иначе посылка могла
+	# лечь в сундук раньше замера запаса (после `port` в том же прогоне так и выходило: 22 → 22).
+	if Game.voyage != null and Game.voyage.links_node != null:
+		Game.voyage.links_node._intake_t = Links.INTAKE_EVERY
 	await wait(0.4)
 	var post: KeeperPost = World.keeper_post()
 	if post == null:
@@ -255,6 +257,11 @@ func _receive() -> void:
 		return
 	var box: Chest = post.chest()
 	var rubber0: int = chest_count(box, IDs.I.RUBBER)
+	# Тот же процесс становится миром-получателем «Поляна Попрыгуна» — только теперь, когда сундук
+	# соседа сосчитан: служба созвездия (Links._process) забирает посылки сама раз в секунду и
+	# могла забрать её ещё в ожидании выше — тогда в счёте сундука она уже была бы (гонка,
+	# которая роняла сценарий после port, i18n_cabin или world_hold).
+	Links.configure(_dir, GLADE)
 	var gifts: bool = await wait_until(func() -> bool: return _parcel_files(GLADE).is_empty(), 4.0)
 	var rec: Dictionary = Chronicle.list[Chronicle.list.size() - 1] if not Chronicle.list.is_empty() else {}
 	var told: String = Chronicle.body(rec, "Попрыгун")
@@ -319,7 +326,7 @@ func _make() -> void:
 	if World.tilemap:
 		World.tilemap.clear()
 	World.biome = WorldPack.biome() if WorldPack.active() else Biomes.MEADOW
-	World.generate(_seed0)
+	World.generate(pack_seed(_seed0))
 	Game.reset_run()
 	Threat.reset()
 	Game.tasks_total = World.terminals.size()

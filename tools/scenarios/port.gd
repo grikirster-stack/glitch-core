@@ -47,6 +47,7 @@ func run() -> void:
 		finish()
 		return
 	_placed()
+	_far_spot()
 	_no_links()
 	Links.forced = true
 	Links.configure("user://links_scn_%d/" % OS.get_process_id(), "glade")
@@ -71,7 +72,7 @@ func _make() -> void:
 	if World.tilemap:
 		World.tilemap.clear()
 	World.biome = WorldPack.biome() if WorldPack.active() else Biomes.MEADOW
-	World.generate(_seed0)
+	World.generate(pack_seed(_seed0))
 	Game.reset_run()
 	Threat.reset()
 	Game.tasks_total = World.terminals.size()
@@ -212,6 +213,17 @@ func _placed() -> void:
 	ok("отчёт о мире (--pack-check) называет порт: где котолёт, есть ли доска, какой билет", bool(stats.get("placed", false))
 			and bool(stats.get("board", false)) and stats.get("ticket") == [["LOG", 6], ["APPLE", 2]]
 			and stats.get("rocket") == [c.x - World.W / 2, c.y], str(stats))
+
+
+## Место у keeper.port.x занято шире сотни колонок (деревня встаёт по сиду, рядом лагерь и
+## постройки) — порт ищет ровное сухое место дальше, а не остаётся без места (#1143).
+func _far_spot() -> void:
+	var want: int = World.port_cell.x
+	World.pack_structures.append({"name": "занято", "ok": true, "rect": Rect2i(want - 120, 0, 240, 1), "why": ""})
+	var spot: Vector2i = World._port_spot({"x": want - World.W / 2}, true)
+	World.pack_structures.pop_back()
+	ok("у keeper.port.x занято на 120 колонок в обе стороны — порт встаёт за занятым, а не пропадает",
+			spot.x >= 0 and absi(spot.x - want) > 120, "клетка %s, хотел %d" % [str(spot), want])
 
 
 func _no_links() -> void:
