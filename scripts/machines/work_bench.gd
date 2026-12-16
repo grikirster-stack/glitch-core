@@ -110,6 +110,19 @@ static func needs_text(r: Dictionary) -> String:
 	return ", ".join(parts.slice(0, parts.size() - 1)) + Tr.s(" и ") + parts[parts.size() - 1]
 
 
+## То же для Tr.pack: названия и связку переведёт тот, кому строку покажут.
+static func needs_word(r: Dictionary) -> String:
+	var parts: Array = []
+	for k in r.get("in", {}).keys():
+		var n: int = int(r["in"][k])
+		var item: String = Tr.word(DB.item_name(int(k)), true)
+		parts.append(Tr.pack("%s × %d", [item, n]) if n > 1 else item)
+	if parts.size() <= 1:
+		return Tr.join(parts)
+	# TRANSLATORS: перечисление: «песок × 2, глина и стекло» — последнее через «и»
+	return Tr.pack("%s и %s", [Tr.join(parts.slice(0, parts.size() - 1)), parts[parts.size() - 1]])
+
+
 ## Вещь в лапе героя, которая годится в образец (IDs.I.NONE — в лапе пусто или не то).
 func _shown_by(p) -> int:
 	if p == null or not is_instance_valid(p) or p.get("inv") == null:
@@ -131,7 +144,7 @@ func interact(p) -> void:
 	if r.is_empty():
 		# Не образец: пока его нет — объяснить, каким он бывает; иначе E — как с пустой лапой.
 		if sample == IDs.I.NONE:
-			p.tell(tr("%s на верстаке не сделать: образец — вещь, которую ты умеешь делать лапками.") % Tr.s(DB.item_name(shown)),
+			p.tell(Tr.pack("%s на верстаке не сделать: образец — вещь, которую ты умеешь делать лапками.", [Tr.word(DB.item_name(shown))]),
 					Color(1.0, 0.85, 0.6))
 		else:
 			super(p)
@@ -139,8 +152,8 @@ func interact(p) -> void:
 	sample = shown
 	missing = IDs.I.NONE
 	_sound("pickup", -10.0, 1.2)
-	p.tell(tr("Образец — %s. Мастеру нужно: %s — клади в сундук рядом, готовое появится там же.") % [
-			Tr.s(DB.item_name(sample)), needs_text(r)], Color(0.75, 1.0, 0.7))
+	p.tell(Tr.pack("Образец — %s. Мастеру нужно: %s — клади в сундук рядом, готовое появится там же.", [
+			Tr.word(DB.item_name(sample)), needs_word(r)]), Color(0.75, 1.0, 0.7))
 	if state == St.IDLE:
 		_timer = minf(_timer, 0.2)
 	queue_redraw()

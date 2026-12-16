@@ -290,14 +290,20 @@ static func tree_gives(i: int) -> Dictionary:
 
 
 ## Ближнее к посту взрослое дерево, с которого выйдет предмет item (−1 — такого нет): не дальше
-## TREE_REACH клеток, не в лагере и не в деревне — там деревья не его. Срубленное вырастет снова.
+## TREE_REACH клеток, не в лагере и не в деревне — там деревья не его. Срубленное вырастет снова —
+## уже его деревом (KeeperPost._gather_one). Дерево, которое посадил игрок (табличка с чужим ником,
+## Plant.by), он не рубит (#955): рубит дикое или своё.
 static func tree_for(post: Vector2i, item: int) -> int:
 	var best: int = -1
 	var best_d: int = TREE_REACH + 1
 	var zones: Array = World._pack_keepout()
+	var own: String = String(WorldPack.keeper().get("name", "Котик"))   # i18n: нет — имя из устава: сверяется с табличкой
 	for i in World.plants.size():
 		var p = World.plants[i]
 		if not is_instance_valid(p) or not Game.plant_fellable(i) or not bool(p.call("grown")):
+			continue
+		var by: String = String(p.get("by"))
+		if by != "" and by != own:
 			continue
 		if not tree_gives(i).has(item):
 			continue

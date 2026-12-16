@@ -1870,7 +1870,10 @@ func plant_fellable(i: int) -> bool:
 ## лишнее семечко. Первое семечко лесоруб тут же сажает на месте дерева: растение i снова
 ## росток. Узел тот же — номера растений не съезжают, а список растений мира не растёт с
 ## каждым срубленным деревом. [] — рубить нечего.
-func plant_fell(i: int) -> Array:
+## Лесоруб игрока сажает росток с той же ДНК, что у срубленного дерева. Хранитель мира сажает
+## своё (#955): dna ≥ 0 — ДНК посадившего (его нашивка, 0 — нашивки нет), by — его имя на
+## табличке.
+func plant_fell(i: int, dna: int = -1, by: String = "") -> Array:
 	_ensure_flora()
 	if not Net.is_authority() or not plant_fellable(i):
 		return []
@@ -1887,6 +1890,10 @@ func plant_fell(i: int) -> Array:
 	if ripe > 0:
 		out.append([int(info["item"]), ripe])
 	plant.born = game_time
+	if dna >= 0 and Plant.takes_dna(String(plant.kind)):
+		plant.dna = Dna.clean(dna)
+		plant.by = Plant.clean_by(by)
+		plant.queue_redraw()
 	if not on_paper:
 		plant.call("shake")
 	flora[i] = 0
@@ -1912,6 +1919,9 @@ func plant_seed(p, seed_id: int, cell: Vector2i) -> String:
 	if not Net.is_authority():
 		return ""
 	var dna: int = int(p.get("dna")) if p != null and is_instance_valid(p) and p.get("dna") != null else 0
+	# ДНК не только с нашивки (#955): окрас посадившего — ген коры (Dna.with_coat).
+	if dna != Dna.NONE and p.get("look") != null:
+		dna = Dna.with_coat(dna, Avatar.resolve(int(p.get("look")), Profile.Look.COLOR))
 	var by: String = String(p.get("nick")) if p != null and is_instance_valid(p) and p.get("nick") != null else ""
 	World.add_planted(kind, cell.x, cell.y + 1, game_time, dna, by)
 	DailyTask.note("seeds")   # задание дня «посади три семечка» (ADR-023, § 7)
