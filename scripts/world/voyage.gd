@@ -55,6 +55,7 @@ const RAID_DPS: float = 4.0     ## урон щиту в секунду от ка
 const HP_REGEN: float = 6.0     ## щит отрастает, пока рядом никого
 const HP_RESUME: float = 40.0   ## на нуле заправка ждёт, пока щит не отрастёт до стольких
 ## Уровни крепости: [сила от, имя, ниндзя в отряде, фантомов в отряде].
+# i18n: таблица — имя уровня переводит показ (level_name: кабина, fort_text, строка хоста — Tr.word)
 const FORT_LEVELS: Array = [
 	[0, "Палатка", 4, 4],
 	[30, "Деревянный форт", 3, 2],
@@ -401,8 +402,9 @@ func _recount() -> void:
 		if int(cargo_have.get(id, 0)) < int(cargo_need[id]):
 			ready = false
 	if ready and not cargo_ready and not is_loaded():
-		_team_say("Груз готов! Подойди к доске склада — [E] и «%s»." % ("Загрузить котолёт" if rocket_cell.x >= 0
-				else "Построить котолёт"), Color(0.5, 1.0, 0.6))
+		# i18n: таблица — строку переводит получатель (_team_say)
+		_team_say("Груз готов! Подойди к доске склада — [E] и «Загрузить котолёт»." if rocket_cell.x >= 0
+				else "Груз готов! Подойди к доске склада — [E] и «Построить котолёт».", Color(0.5, 1.0, 0.6))
 	cargo_ready = ready
 	_count_aboard()
 	changed.emit()
@@ -529,6 +531,16 @@ func dest_name(t: String) -> String:
 	return Biomes.name_of(t)
 
 
+## Имя цели на языке игрока: край — из каталога, мир соседа — как его назвал хозяин.
+func dest_shown(t: String) -> String:
+	return dest_name(t) if is_link(t) else Tr.s(Biomes.name_of(t))
+
+
+## То же для строки другому (Tr.pack): имя края переведёт получатель.
+func dest_word(t: String) -> String:
+	return dest_name(t) if is_link(t) else Tr.word(Biomes.name_of(t))
+
+
 ## Биом цели: у соседнего мира — из его карточки.
 func dest_biome(t: String) -> String:
 	return String(link_of(t).get("biome", Biomes.MEADOW)) if is_link(t) else t
@@ -616,20 +628,21 @@ func can_fly_to(b: String) -> bool:
 	return Biomes.index_of(b) <= 1 or village_done >= Biomes.TASKS_TO_OPEN
 
 
-## Почему в биом b пока нельзя ("" — можно).
+## Почему в биом b пока нельзя ("" — можно). Строка для Tr.shown: её показывает телескоп, и она же
+## едет герою клиента внутри ответа pick_target — слова переводит тот, кто читает.
 func locked_reason(b: String) -> String:
 	if planet_locked():
-		return "" if b == biome else "этот сервер живёт в одном краю — котолёт летает над своей планетой"
+		return "" if b == biome else Tr.word("этот сервер живёт в одном краю — котолёт летает над своей планетой")
 	if links_mode():
-		return "" if can_fly_to(b) else "отсюда котолёт летает в соседние миры: %s" % links_text()
+		return "" if can_fly_to(b) else Tr.pack("отсюда котолёт летает в соседние миры: %s", [links_text()])
 	if b == biome:
-		return "мы здесь"
+		return Tr.word("мы здесь")
 	if can_fly_to(b):
 		return ""
 	if Biomes.next_of(_frontier()) == b:
-		return "помоги котикам этого мира: заданий %d/%d" % [mini(village_done, Biomes.TASKS_TO_OPEN),
-				Biomes.TASKS_TO_OPEN]
-	return "сначала открой биомы по порядку"
+		return Tr.pack("помоги котикам этого мира: заданий %d/%d", [mini(village_done, Biomes.TASKS_TO_OPEN),
+				Biomes.TASKS_TO_OPEN])
+	return Tr.word("сначала открой биомы по порядку")
 
 
 ## Самый дальний открытый биом по цепочке.
@@ -673,18 +686,21 @@ func pick_target(_hero, b: String) -> String:
 		_send_cmd(Act.TARGET, _target_arg(b))
 		return ""
 	if not can_fly_to(b):
-		return "Туда пока нельзя: %s." % locked_reason(b)
+		return Tr.pack("Туда пока нельзя: %s.", [locked_reason(b)])
 	if countdown >= 0.0 or flight >= 0.0:
-		return "Отсчёт уже идёт!"
+		return "Отсчёт уже идёт!"   # i18n: таблица
 	target = b
 	_recount()
 	if planet_locked():
-		return "Облёт планеты! Груз: %s." % cargo_text()
+		return Tr.pack("Облёт планеты! Груз: %s.", [cargo_pack()])
 	if is_link(b):
 		var why: String = link_block(b)
-		var bill: String = "Билет не нужен" if cargo_need.is_empty() else "Билет: %s" % cargo_text()
-		return "Летим в мир «%s»! %s.%s" % [dest_name(b), bill, (" Сейчас он %s — рейса пока нет." % why) if why != "" else ""]
-	return "Летим в «%s»! Груз: %s." % [Biomes.name_of(b), cargo_text()]
+		# TRANSLATORS: в конце строки «Летим в мир…» — почему рейса нет: «спит», «обновляется», «мест нет»
+		var late: String = Tr.pack(" Сейчас он %s — рейса пока нет.", [Tr.word(why)]) if why != "" else ""
+		if cargo_need.is_empty():
+			return Tr.pack("Летим в мир «%s»! Билет не нужен.%s", [dest_name(b), late])
+		return Tr.pack("Летим в мир «%s»! Билет: %s.%s", [dest_name(b), cargo_pack(), late])
+	return Tr.pack("Летим в «%s»! Груз: %s.", [dest_word(b), cargo_pack()])
 
 
 ## Номер цели для команды клиента: биом — его место в цепочке, соседний мир — место в
@@ -715,13 +731,22 @@ func cycle_target(step: int) -> String:
 	return String(open[posmod(i + step, open.size())])
 
 
-## Груз строкой: «брёвна 12/30, камень 80/80…».
+## Груз строкой на языке игрока: «брёвна 12/30, камень 80/80…».
 func cargo_text() -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for id in cargo_need:
-		parts.append("%s %d/%d" % [DB.item_name(int(id)).to_lower(), mini(int(cargo_have.get(id, 0)),
+		parts.append("%s %d/%d" % [Tr.s(DB.item_name(int(id))).to_lower(), mini(int(cargo_have.get(id, 0)),
 				int(cargo_need[id])), int(cargo_need[id])])
 	return ", ".join(parts)
+
+
+## То же для строки другому (Tr.pack): ответ хоста герою клиента — названия переведёт он сам.
+func cargo_pack() -> String:
+	var parts: Array = []
+	for id in cargo_need:
+		parts.append(Tr.pack("%s %d/%d", [Tr.word(DB.item_name(int(id)), true), mini(int(cargo_have.get(id, 0)),
+				int(cargo_need[id])), int(cargo_need[id])]))
+	return Tr.join(parts)
 
 
 # ------------------------------------------------------------------ КОТОЛЁТ
@@ -733,13 +758,13 @@ func build_rocket(_hero) -> String:
 		return ""
 	_recount()
 	if is_loaded():
-		return "Котолёт загружен — садись в него!"
+		return "Котолёт загружен — садись в него!"   # i18n: таблица
 	if board_cell.x < 0:
-		return "Нужна доска склада."
+		return "Нужна доска склада."   # i18n: таблица
 	if target_biome() == "":
-		return "Сначала открой маршрут в другой биом."
+		return "Сначала открой маршрут в другой биом."   # i18n: таблица
 	if not cargo_ready:
-		return "Груза не хватает: %s." % cargo_text()
+		return Tr.pack("Груза не хватает: %s.", [cargo_pack()])
 	if rocket_cell.x >= 0:
 		_take_cargo()
 		loaded_for = target_biome()
@@ -749,15 +774,15 @@ func build_rocket(_hero) -> String:
 		if planet_locked():
 			_team_say("Груз в трюме котолёта! Впереди облёт планеты.", Color(1.0, 0.85, 0.4))
 		elif port_mode():
-			_team_say("Билет в трюме! Котолёт летит в мир «%s»: садитесь в кабину — и красная кнопка."
-					% dest_name(loaded_for), Color(1.0, 0.85, 0.4))
+			_team_say(Tr.pack("Билет в трюме! Котолёт летит в мир «%s»: садитесь в кабину — и красная кнопка.",
+					[dest_word(loaded_for)]), Color(1.0, 0.85, 0.4))
 		else:
-			_team_say("Груз в трюме котолёта! Летим в «%s»." % dest_name(loaded_for), Color(1.0, 0.85, 0.4))
+			_team_say(Tr.pack("Груз в трюме котолёта! Летим в «%s».", [dest_word(loaded_for)]), Color(1.0, 0.85, 0.4))
 		Sfx.play("power", -6.0, 1.1)
 		return ""
 	var pad: Vector2i = find_pad(board_cell)
 	if pad.x < 0:
-		return "Нужна ровная площадка рядом со складом: 3 клетки земли и небо над ними."
+		return "Нужна ровная площадка рядом со складом: 3 клетки земли и небо над ними."   # i18n: таблица
 	_take_cargo()
 	rocket_cell = pad
 	rocket_build = 0.0
@@ -904,6 +929,20 @@ func park_at_door(p, entry: Dictionary) -> void:
 	st["vel"] = Vector2.ZERO
 
 
+## Кого ждём на борт, когда у героя нет ника: слово каталога (едет в кадре ROCKET, переводит показ).
+const WAIT_ANON: String = "друга"   # i18n: таблица
+
+
+## Кого ждём — на языке игрока: ник как есть, безымянного — словом каталога.
+func waiting_shown() -> String:
+	return Tr.s(waiting_for) if waiting_for == WAIT_ANON else waiting_for
+
+
+## То же для строки другому (Tr.pack).
+func _waiting_word() -> String:
+	return Tr.word(waiting_for) if waiting_for == WAIT_ANON else waiting_for
+
+
 ## Сколько живых героев и сколько из них на борту; кого ждём.
 func _count_aboard() -> void:
 	if not Net.is_authority():
@@ -919,41 +958,48 @@ func _count_aboard() -> void:
 		if aboard.has(id):
 			on += 1
 		elif waiting_for == "":
-			waiting_for = String(p.nick) if String(p.nick) != "" else "друга"
+			waiting_for = String(p.nick) if String(p.nick) != "" else WAIT_ANON
 	alive_n = maxi(alive, 1)
 	aboard_n = on
 
 
 ## Почему кнопка не стартует ("" — можно лететь). Без побочных эффектов: и для подсказки.
+## Строка для Tr.shown: подсказку кабины переводит показ, а ответ кнопки хост шлёт и герою
+## клиента — шаблон и слова тот переведёт сам.
 func launch_block() -> String:
 	if Game.first_flight() and (Game.mission.id != "post_launch" or Game.mission.stage != 3):
-		return "Экипаж готовит площадку к рейсу."
+		return "Экипаж готовит площадку к рейсу."   # i18n: таблица
 	if flight >= 0.0:
-		return "Летим!"
+		return "Летим!"   # i18n: таблица
 	if rocket_cell.x < 0 or rocket_build < 1.0:
-		return "Котолёт ещё собирается…"
+		return "Котолёт ещё собирается…"   # i18n: таблица
 	if target_biome() == "":
-		return "Лететь пока некуда."
+		return "Лететь пока некуда."   # i18n: таблица
 	if not sky_clear():
-		return "Над котолётом нужно небо! Убери блоки над носом."
+		return "Над котолётом нужно небо! Убери блоки над носом."   # i18n: таблица
 	if is_link(target_biome()) and link_block(target_biome()) != "":
-		return "Мир «%s» сейчас %s — рейса пока нет." % [dest_name(target_biome()), link_block(target_biome())]
+		# TRANSLATORS: мир соседа и почему рейса нет: «спит», «обновляется», «мест нет»
+		return Tr.pack("Мир «%s» сейчас %s — рейса пока нет.", [dest_name(target_biome()), Tr.word(link_block(target_biome()))])
 	if not is_loaded():
 		if planet_locked():
-			return "Трюм пуст! Собери груз для облёта на складе и загрузи котолёт у доски."
+			return "Трюм пуст! Собери груз для облёта на складе и загрузи котолёт у доски."   # i18n: таблица
 		if is_link(target_biome()):
-			return "Нужен билет до мира «%s»: положи его в сундук у доски склада и загрузи котолёт." % dest_name(target_biome())
-		return "Трюм пуст! Собери груз для «%s» на складе и загрузи котолёт у доски." % Biomes.name_of(target_biome())
+			return Tr.pack("Нужен билет до мира «%s»: положи его в сундук у доски склада и загрузи котолёт.",
+					[dest_name(target_biome())])
+		return Tr.pack("Трюм пуст! Собери груз для «%s» на складе и загрузи котолёт у доски.", [dest_word(target_biome())])
 	if fuel < 1.0 and not port_mode():
 		if fueling:
-			return "Бак заправляется: %d%%. Защищай котолёт!" % int(fuel * 100.0)
-		return "Бак пуст! Поставь Радужное ядро рядом с котолётом и зажги дуг: %d/%d." % [arcs_have, arcs_need]
+			return Tr.pack("Бак заправляется: %d%%. Защищай котолёт!", [int(fuel * 100.0)])
+		return Tr.pack("Бак пуст! Поставь Радужное ядро рядом с котолётом и зажги дуг: %d/%d.", [arcs_have, arcs_need])
 	if _riders_only():
 		# На своём сервере улетают те, кто сел; остальные остаются в этом биоме.
-		return "" if aboard_n > 0 else "Садитесь в кабину — %s те, кто на борту." % (
-				"полетят" if planet_locked() else "улетят")
+		if aboard_n > 0:
+			return ""
+		if planet_locked():
+			return "Садитесь в кабину — полетят те, кто на борту."   # i18n: таблица
+		return "Садитесь в кабину — улетят те, кто на борту."   # i18n: таблица
 	if aboard_n < alive_n:
-		return "На борту %d из %d — ждём: %s." % [aboard_n, alive_n, waiting_for]
+		return Tr.pack("На борту %d из %d — ждём: %s.", [aboard_n, alive_n, _waiting_word()])
 	return ""
 
 
@@ -1027,9 +1073,9 @@ func request_launch(_hero) -> String:
 	if planet_locked():
 		_team_say("Облёт планеты! Кто в кабине — летит. 10… 9… 8…", Color(1.0, 0.85, 0.4))
 	elif is_link(tb):
-		_team_say("Рейс в мир «%s»! Кто в кабине — летит. 10… 9… 8…" % dest_name(tb), Color(1.0, 0.85, 0.4))
+		_team_say(Tr.pack("Рейс в мир «%s»! Кто в кабине — летит. 10… 9… 8…", [dest_name(tb)]), Color(1.0, 0.85, 0.4))
 	else:
-		_team_say("Летим в «%s»! 10… 9… 8…" % Biomes.name_of(tb), Color(1.0, 0.85, 0.4))
+		_team_say(Tr.pack("Летим в «%s»! 10… 9… 8…", [dest_word(tb)]), Color(1.0, 0.85, 0.4))
 	return ""
 
 
@@ -1047,22 +1093,23 @@ const LAP_FISH: int = 5
 
 ## Облёт закончен (хост): котолёт снова на площадке, бак и трюм пусты, экипажу — рыбки.
 func _lap_done() -> void:
-	var crew: PackedStringArray = PackedStringArray()
+	var crew: Array = []
 	for p in Game.players:
 		if p == null or not is_instance_valid(p) or bool(p.get("server_ghost")):
 			continue
 		var id: int = int(p.peer_id) if int(p.peer_id) > 0 else 1
 		if aboard.has(id):
 			Game.give_fish(p, LAP_FISH)
-			crew.append(String(p.nick) if String(p.nick) != "" else "котик")
+			crew.append(String(p.nick) if String(p.nick) != "" else Tr.word("котик"))
 	fuel = 0.0
 	fueling = false
 	fuel_paused = false
 	rocket_hp = ROCKET_HP
 	loaded_for = ""
 	_recount()
-	_team_say("Облёт закончен! На борту были: %s. Каждому — %d рыбок." % [", ".join(crew), LAP_FISH],
-			Color(0.6, 1.0, 0.75))
+	# TRANSLATORS: кто был на борту (ники через запятую), сколько рыбок каждому и слово «рыбка» по числу
+	_team_say(Tr.pack("Облёт закончен! На борту были: %s. Каждому — %d %s.", [Tr.join(crew), LAP_FISH,
+			Tr.plural(LAP_FISH, ["рыбка", "рыбки", "рыбок"])]), Color(0.6, 1.0, 0.75))
 
 
 func _start_flight() -> void:
@@ -1098,7 +1145,7 @@ func _landed() -> void:
 	if planet_locked():
 		# Облёт: тот же край и та же площадка — про новый мир и одёжку говорить нечего.
 		if rides_local():
-			Game.notify("Посадка! Облетели «%s» — и снова дома." % Biomes.name_of(biome), Color(0.7, 0.95, 1.0))
+			Game.notify(Tr.pack("Посадка! Облетели «%s» — и снова дома.", [dest_word(biome)]), Color(0.7, 0.95, 1.0))
 		changed.emit()
 		return
 	if _link_arrived or links_mode() or _link_title != "":
@@ -1112,7 +1159,7 @@ func _landed() -> void:
 			_say_link_landing(title)
 		changed.emit()
 		return
-	Game.notify("Посадка! Это «%s»: %s." % [Biomes.name_of(biome), String(Biomes.BLURBS.get(biome, ""))],
+	Game.notify(Tr.pack("Посадка! Это «%s»: %s.", [dest_word(biome), Tr.word(String(Biomes.BLURBS.get(biome, "")))]),
 			Color(0.7, 0.95, 1.0))
 	var why: String = String(BiomeStyle.outfit(biome).get("why", ""))
 	if why != "":
@@ -1161,18 +1208,18 @@ func flight_line(t: float) -> String:
 	# Не рейс, а дорога следом за героем (#779): игрок вошёл в мир напрямую, а его котик живёт в
 	# другом биоме. Строка одна на весь путь — она и объясняет, почему вместо мира звёзды.
 	if Biomes.is_known(dest) and bool(_hop.get("after", false)):
-		return Tr.s("Твой котик в мире «%s» — летим к нему…") % Biomes.name_of(dest)
+		return Tr.s("Твой котик в мире «%s» — летим к нему…") % dest_shown(dest)
 	if _await_snapshot and t >= FLIGHT_TIME:
-		return "Садимся…"
+		return Tr.s("Садимся…")
 	if planet_locked():
-		return "Облетаем «%s»…" % Biomes.name_of(biome) if t < SWAP_AT else "Возвращаемся домой…"
+		return Tr.s("Облетаем «%s»…") % dest_shown(biome) if t < SWAP_AT else Tr.s("Возвращаемся домой…")
 	if _link_title != "":
-		return "Летим в мир «%s»…" % _link_title
+		return Tr.s("Летим в мир «%s»…") % _link_title
 	# Рейс: в пути к серверу биома называем его — раньше экран эти секунды называл биом отлёта
 	# (мир клиента меняется позже, уже на том сервере).
 	if not Biomes.is_known(dest):
 		dest = biome if t >= SWAP_AT else target_biome()
-	return "Летим в «%s»…" % Biomes.name_of(dest)
+	return Tr.s("Летим в «%s»…") % dest_shown(dest)
 
 
 ## Клиент прилетел в соседний мир созвездия: что это за мир. У своего мира сервера — первая
@@ -1180,8 +1227,11 @@ func flight_line(t: float) -> String:
 ## каждой посадке вытесняли с экрана саму «Посадку»). Про рюкзак — один раз за запуск игры.
 func _say_link_landing(title: String) -> void:
 	var blurb: String = String(Biomes.BLURBS.get(biome, ""))
-	Game.notify("Посадка! Это мир «%s»%s." % [title if title != "" else Biomes.name_of(biome),
-			(": " + blurb) if blurb != "" and not WorldPack.active() else ""], Color(0.7, 0.95, 1.0))
+	var named: String = title if title != "" else dest_word(biome)
+	if blurb != "" and not WorldPack.active():
+		Game.notify(Tr.pack("Посадка! Это мир «%s»: %s.", [named, Tr.word(blurb)]), Color(0.7, 0.95, 1.0))
+	else:
+		Game.notify(Tr.pack("Посадка! Это мир «%s».", [named]), Color(0.7, 0.95, 1.0))
 	if WorldPack.active() and not WorldPack.intro().is_empty():
 		Game.notify(String(WorldPack.intro()[0]), Color(0.8, 0.9, 1.0))
 	if not _bag_note_said:
@@ -1227,8 +1277,9 @@ func _tick_fuel(delta: float) -> void:
 	var was: bool = fuel_paused
 	fuel_paused = not ok_arcs or rocket_hp <= 0.0 or (was and rocket_hp < HP_RESUME)
 	if fuel_paused and not was:
-		_team_say("Заправка на паузе: %s" % ("тени точат котолёт — прогони их!" if ok_arcs else
-				"у ядра погасли дуги!"), Color(1.0, 0.6, 0.4))
+		# i18n: таблица — строку переводит получатель (_team_say)
+		_team_say("Заправка на паузе: тени точат котолёт — прогони их!" if ok_arcs else
+				"Заправка на паузе: у ядра погасли дуги!", Color(1.0, 0.6, 0.4))
 	elif was and not fuel_paused:
 		_team_say("Заправка снова идёт!", Color(0.6, 1.0, 0.7))
 	if fuel_paused:
@@ -1256,12 +1307,13 @@ func _start_fueling() -> void:
 		# Полный отряд «Палатки» (4 ниндзя и 4 тени разом) снимал ребёнку две трети
 		# здоровья за пару секунд (аудит 2026-12 § 10).
 		_spawn_raid(extra, 1 + extra)
-		_team_say("Заправка началась: %d секунд. Тени идут к котолёту — прогони их от корпуса!"
-				% int(FUEL_TIME), Color(1.0, 0.75, 0.4))
+		_team_say(Tr.pack("Заправка началась: %d секунд. Тени идут к котолёту — прогони их от корпуса!",
+				[int(FUEL_TIME)]), Color(1.0, 0.75, 0.4))
 	else:
 		_spawn_raid(int(lv[2]) + extra, int(lv[3]) + extra)
-		_team_say("Последняя ночь! Котолёт заправляется %d с — Глюк шлёт отряд. Крепость «%s» держит их!"
-				% [int(FUEL_TIME), String(lv[1])], Color(1.0, 0.75, 0.4))
+		# TRANSLATORS: секунды заправки и имя уровня крепости («Палатка», «Каменный замок»…)
+		_team_say(Tr.pack("Последняя ночь! Котолёт заправляется %d с — Глюк шлёт отряд. Крепость «%s» держит их!",
+				[int(FUEL_TIME), Tr.word(String(lv[1]))]), Color(1.0, 0.75, 0.4))
 	Sfx.play("alarm", -6.0)
 
 
@@ -1358,9 +1410,9 @@ static func level_name(lv: int) -> String:
 	return String(FORT_LEVELS[clampi(lv, 0, FORT_LEVELS.size() - 1)][1])
 
 
-## Строка для HUD: «Крепость 45 — Каменный замок».
+## Строка для HUD на языке игрока: «крепость 45 — Каменный замок».
 func fort_text() -> String:
-	return "крепость %d — %s" % [fort, level_name(fort_level)]
+	return Tr.s("крепость %d — %s") % [fort, Tr.s(level_name(fort_level))]
 
 
 # ------------------------------------------------------------------ ПЕРЕЛЁТ
@@ -1569,56 +1621,60 @@ func _place_heroes() -> void:
 # ------------------------------------------------------------------ КАРТОЧКА «СЕЙЧАС»
 
 ## Шаг котолёта для карточки HUD: {text, have, need, icon, at, title, detail} или {} —
-## перелёт ещё не начат (always включает подсказки по подготовке склада).
+## перелёт ещё не начат (always включает подсказки по подготовке склада). Карточку считает
+## каждый у себя. text и title — ключи каталога (их переводит HUD: _set_card, tracker_title) или
+## строки, уже собранные на языке игрока; detail и counter HUD показывает как есть — они сразу
+## на языке игрока. Ключ «Сделай …» остаётся ключом: по нему тап по карточке открывает рецепт.
 func card(always: bool = false) -> Dictionary:
 	var tb: String = target_biome()
-	var title: String = "Котолёт → «%s»" % dest_name(tb) if tb != "" else "Котолёт"
+	var title: String = Tr.s("Котолёт → «%s»") % dest_shown(tb) if tb != "" else "Котолёт"   # i18n: таблица
 	if planet_locked():
-		title = "Котолёт: облёт планеты"
+		title = "Котолёт: облёт планеты"   # i18n: таблица
 	if flight >= 0.0:
-		return {"text": "Котолёт в полёте", "title": title, "detail": "Дождись посадки", "icon": IDs.I.STORAGE}
+		return {"text": "Котолёт в полёте", "title": title, "detail": Tr.s("Дождись посадки"),   # i18n: таблица
+				"icon": IDs.I.STORAGE}
 	if is_loaded() and rocket != null and is_instance_valid(rocket):
 		var door: Vector2 = rocket.door_pos()
 		if countdown >= 0.0:
-			return {"text": "Отсчёт: %d…" % int(ceil(countdown)), "have": int(COUNTDOWN - ceil(countdown)),
+			return {"text": Tr.s("Отсчёт: %d…") % int(ceil(countdown)), "have": int(COUNTDOWN - ceil(countdown)),
 					"need": int(COUNTDOWN), "icon": IDs.I.STORAGE, "at": door, "title": title,
-					"detail": "выскочить — отсчёт остановится"}
+					"detail": Tr.s("выскочить — отсчёт остановится")}
 		if fueling:
-			return {"text": "Защищай котолёт!", "have": int(fuel * 100.0), "need": 100, "icon": IDs.I.RAINBOW_CORE,
-					"at": door, "title": title, "detail": "заправка %d%%%s · %s" % [int(fuel * 100.0),
-					" — пауза!" if fuel_paused else "", fort_text()]}
+			var tank: String = Tr.s("заправка %d%% — пауза! · %s") if fuel_paused else Tr.s("заправка %d%% · %s")
+			return {"text": "Защищай котолёт!", "have": int(fuel * 100.0), "need": 100, "icon": IDs.I.RAINBOW_CORE,   # i18n: таблица
+					"at": door, "title": title, "detail": tank % [int(fuel * 100.0), fort_text()]}
 		if fuel < 1.0:
 			var core_at: Vector2 = World.cell_to_world(Game.core_cell) if Game.core_placed() else door
 			if not core_near:
-				return {"text": "Поставь ядро у котолёта", "icon": IDs.I.RAINBOW_CORE,
-						"at": door, "title": title, "detail": "Радужное ядро — не дальше %d клеток · %s" % [CORE_NEAR, fort_text()]}
+				return {"text": "Поставь ядро у котолёта", "icon": IDs.I.RAINBOW_CORE, "at": door, "title": title,   # i18n: таблица
+						"detail": Tr.s("Радужное ядро — не дальше %d клеток · %s") % [CORE_NEAR, fort_text()]}
 			# Не «зажги дуги», а какую и чем (Game.core_next_arc): раньше карточка называла
 			# только счёт, и откуда берётся цвет, было не понять.
 			var arc: int = Game.core_next_arc()
 			if arc < 0:
-				return {"text": "Зажги дуги — заправка", "have": arcs_have, "need": arcs_need, "icon": IDs.I.RAINBOW_CORE,
-						"at": core_at, "title": title, "detail": "дуг %d/%d · потом последняя ночь · %s" % [arcs_have,
+				return {"text": "Зажги дуги — заправка", "have": arcs_have, "need": arcs_need, "icon": IDs.I.RAINBOW_CORE,   # i18n: таблица
+						"at": core_at, "title": title, "detail": Tr.s("дуг %d/%d · потом последняя ночь · %s") % [arcs_have,
 						arcs_need, fort_text()]}
-			return {"text": "Зажги %s дугу" % Game.ARC_TITLE_ACC[arc], "have": arcs_have, "need": arcs_need,
+			return {"text": Tr.s("Зажги %s дугу") % Tr.s(Game.ARC_TITLE_ACC[arc]), "have": arcs_have, "need": arcs_need,
 					"icon": IDs.I.RAINBOW_CORE, "at": core_at, "title": title,
-					"detail": "%s · потом последняя ночь" % Game.ARC_HOW_SHORT[arc]}
+					"detail": Tr.s("%s · потом последняя ночь") % Tr.s(Game.ARC_HOW_SHORT[arc])}
 		var me = Game.player
 		var me_house = me.get("house") if me != null and is_instance_valid(me) else null
 		var me_in: bool = me_house != null and is_instance_valid(me_house) and me_house is Rocket
 		if not sky_clear():
-			return {"text": "Освободи небо над котолётом", "at": door, "title": title,
-					"detail": "Убери блоки над носом котолёта"}
+			return {"text": "Освободи небо над котолётом", "at": door, "title": title,   # i18n: таблица
+					"detail": Tr.s("Убери блоки над носом котолёта")}
 		if is_link(tb) and link_block(tb) != "":
-			return {"text": "Рейса пока нет", "icon": IDs.I.STORAGE, "at": door, "title": title,
-					"detail": "мир «%s» сейчас %s · выбери другой на доске склада" % [dest_name(tb), link_block(tb)]}
+			return {"text": "Рейса пока нет", "icon": IDs.I.STORAGE, "at": door, "title": title,   # i18n: таблица
+					"detail": Tr.s("мир «%s» сейчас %s · выбери другой на доске склада") % [dest_name(tb), Tr.s(link_block(tb))]}
 		if not me_in:
-			return {"text": "Садись в котолёт", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,
-					"at": door, "title": title, "detail": "Войди через дверцу котолёта"}
+			return {"text": "Садись в котолёт", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,   # i18n: таблица
+					"at": door, "title": title, "detail": Tr.s("Войди через дверцу котолёта")}
 		if aboard_n < alive_n and not _riders_only():
-			return {"text": "Ждём всех на борт", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,
-					"at": door, "title": title, "detail": "ждём: %s" % waiting_for}
-		return {"text": "Жми красную кнопку!", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,
-				"at": door, "title": title, "detail": "все на борту"}
+			return {"text": "Ждём всех на борт", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,   # i18n: таблица
+					"at": door, "title": title, "detail": Tr.s("ждём: %s") % waiting_shown()}
+		return {"text": "Жми красную кнопку!", "have": aboard_n, "need": alive_n, "icon": IDs.I.STORAGE,   # i18n: таблица
+				"at": door, "title": title, "detail": Tr.s("все на борту")}
 	var has_rocket: bool = rocket_cell.x >= 0
 	# После посадки предлагаем открыть следующий мир. Выбранный игроком обратный
 	# рейс и уже начатый склад сохраняют собственный список груза.
@@ -1631,16 +1687,17 @@ func card(always: bool = false) -> Dictionary:
 	if board_cell.x >= 0:
 		var at: Vector2 = World.cell_to_world(board_cell)
 		if cargo_ready:
-			return {"text": "Загрузи котолёт у доски" if has_rocket else "Построй котолёт у доски", "have": 1,
-					"need": 1, "icon": IDs.I.STORAGE, "at": at, "title": title, "detail": "Груз собран · открой доску склада"}
+			return {"text": "Загрузи котолёт у доски" if has_rocket else "Построй котолёт у доски", "have": 1,   # i18n: таблица
+					"need": 1, "icon": IDs.I.STORAGE, "at": at, "title": title, "detail": Tr.s("Груз собран · открой доску склада")}
 		if store_chests().is_empty():
 			return _store_item_card(IDs.I.CHEST, at, title)
 		var item: int = _missing_icon()
 		# Порт созвездия: это не стройка котолёта, а билет на готовый рейс.
-		return {"text": "Неси билет в сундук порта" if port_mode() else "Неси груз на склад",
-				"have": cargo_lines_done(), "need": maxi(cargo_need.size(), 1), "counter": "Билет" if port_mode() else "Груз",
-				"icon": item, "at": at, "title": title, "detail": "В сундук · %s %d/%d" % [
-				DB.item_name(item), int(cargo_have.get(item, 0)), int(cargo_need.get(item, 0))]}
+		return {"text": "Неси билет в сундук порта" if port_mode() else "Неси груз на склад",   # i18n: таблица
+				"have": cargo_lines_done(), "need": maxi(cargo_need.size(), 1),
+				"counter": Tr.s("Билет") if port_mode() else Tr.s("Груз"),
+				"icon": item, "at": at, "title": title, "detail": Tr.s("В сундук · %s %d/%d") % [
+				Tr.s(DB.item_name(item)), int(cargo_have.get(item, 0)), int(cargo_need.get(item, 0))]}
 	if not (always or has_rocket or flights > 0 or biome != Biomes.MEADOW):
 		return {}
 	if not has_rocket and visited.has(tb) and target == "":
@@ -1656,12 +1713,12 @@ func _village_card(next: String) -> Dictionary:
 	var at := Vector2.INF
 	if not World.village_npcs.is_empty() and is_instance_valid(World.village_npcs[0]):
 		at = World.village_npcs[0].home
-	var action := "Собери припасы"
+	var action := Tr.s("Собери припасы")
 	if is_instance_valid(Game.player) and Game.player.inv.count_of(item) >= remaining:
-		action = "Отнеси жителям"
-	return {"text": "%s · %s ×%d" % [action, DB.item_name(item), remaining], "icon": item,
-			"have": village_done, "need": Biomes.TASKS_TO_OPEN, "counter": "Поручения", "at": at,
-			"title": "Маршрут в «%s»" % Biomes.name_of(next), "detail": "Поручение · %s" % Village.npc_name(0)}
+		action = Tr.s("Отнеси жителям")
+	return {"text": "%s · %s ×%d" % [action, Tr.s(DB.item_name(item)), remaining], "icon": item,
+			"have": village_done, "need": Biomes.TASKS_TO_OPEN, "counter": Tr.s("Поручения"), "at": at,
+			"title": Tr.s("Маршрут в «%s»") % dest_shown(next), "detail": Tr.s("Поручение · %s") % Village.shown_name(0)}
 
 
 ## Следующее доступное действие для склада. Количество берём из рецепта и рюкзака
@@ -1672,19 +1729,23 @@ func _store_item_card(item: int, at: Vector2, title: String) -> Dictionary:
 		return {}
 	var board := item == IDs.I.STORAGE
 	if p.inv.count_of(item) > 0:
-		return {"text": "Поставь доску склада" if board else "Поставь сундук у доски",
-				"icon": item, "at": at, "title": title, "detail": "Доска и сундук — в пределах %d клеток" % STORE_RADIUS}
+		return {"text": "Поставь доску склада" if board else "Поставь сундук у доски", "icon": item, "at": at,   # i18n: таблица
+				"title": title, "detail": Tr.s("Доска и сундук — в пределах %d клеток") % STORE_RADIUS}
 	var inputs: Dictionary = DB.find_recipe_for(item)["in"]
 	var logs: int = p.inv.count_of(IDs.I.LOG)
 	if logs < int(inputs.get(IDs.I.LOG, 0)):
 		var tree: Plant = _nearest_log_plant(p.global_position)
-		var action := "Собери брёвна для склада"
-		var hint := "Сруби дерево и подбери брёвна"
+		var action := "Собери брёвна для склада"   # i18n: таблица
+		var hint := Tr.s("Сруби дерево и подбери брёвна")
 		if tree != null and tree.kind == "mushroom":
-			hint = "Сруби гигантский гриб и подбери брёвна"
+			hint = Tr.s("Сруби гигантский гриб и подбери брёвна")
 		if tree != null and tree.global_position.distance_to(p.global_position) <= Player.CHOP_REACH:
-			var on_plant := "на грибе" if tree.kind == "mushroom" else "на стволе"
-			action = ("«Копать» — держи палец " if UI.touch_on else "Зажми левую кнопку мыши ") + on_plant
+			# Целой фразой: где держать — на стволе или на грибе — по-разному на каждом языке.
+			var mushroom: bool = tree.kind == "mushroom"
+			if UI.touch_on:
+				action = "«Копать» — держи палец на грибе" if mushroom else "«Копать» — держи палец на стволе"   # i18n: таблица
+			else:
+				action = "Зажми левую кнопку мыши на грибе" if mushroom else "Зажми левую кнопку мыши на стволе"   # i18n: таблица
 		return {"text": action, "have": logs, "need": inputs[IDs.I.LOG],
 				"icon": IDs.I.LOG, "at": tree.reach_point() if tree != null else Vector2.INF, "title": title, "detail": hint}
 	var ingots: int = p.inv.count_of(IDs.I.COPPER_INGOT)
@@ -1693,12 +1754,12 @@ func _store_item_card(item: int, at: Vector2, title: String) -> Dictionary:
 		var ore: int = p.inv.count_of(IDs.I.COPPER_ORE)
 		var per_ingot: int = int(DB.find_recipe_for(IDs.I.COPPER_INGOT)["in"][IDs.I.COPPER_ORE])
 		if ore < per_ingot:
-			return {"text": "Добудь медную руду", "have": ore, "need": (need - ingots) * per_ingot,
-					"icon": IDs.I.COPPER_ORE, "title": title, "detail": "Из руды сделай слитки для склада"}
-		return {"text": "Сделай медный слиток", "have": ingots, "need": need,
-				"icon": IDs.I.COPPER_INGOT, "title": title, "detail": "Открой рецепт на карточке"}
-	return {"text": "Сделай доску склада" if board else "Сделай сундук", "icon": item, "title": title,
-			"detail": "Открой рецепт на карточке"}
+			return {"text": "Добудь медную руду", "have": ore, "need": (need - ingots) * per_ingot,   # i18n: таблица
+					"icon": IDs.I.COPPER_ORE, "title": title, "detail": Tr.s("Из руды сделай слитки для склада")}
+		return {"text": "Сделай медный слиток", "have": ingots, "need": need,   # i18n: таблица
+				"icon": IDs.I.COPPER_INGOT, "title": title, "detail": Tr.s("Открой рецепт на карточке")}
+	return {"text": "Сделай доску склада" if board else "Сделай сундук", "icon": item, "title": title,   # i18n: таблица
+			"detail": Tr.s("Открой рецепт на карточке")}
 
 
 func _nearest_log_plant(origin: Vector2) -> Plant:
@@ -1785,11 +1846,12 @@ func land_for_universe() -> void:
 ## Котолёт порта остаётся на площадке; построенный игроками улетает с экипажем.
 func _hop_links(to: String) -> void:
 	var card: Dictionary = Links.neighbor(to.substr(LINK.length()), true)
-	var why: String = Links.why_not(card, aboard.size()) if not card.is_empty() else "спит"
+	var why: String = Links.why_not(card, aboard.size()) if not card.is_empty() else "спит"   # i18n: таблица
 	if why != "":
 		# Мир уснул или заполнился, пока шёл отсчёт: никто никуда не летит, билет цел.
 		_link_title = ""
-		_team_say("Мир «%s» сейчас %s — котолёт вернулся. Билет остался в трюме." % [dest_name(to), why],
+		# TRANSLATORS: мир соседа и почему рейса нет: «спит», «обновляется», «мест нет»
+		_team_say(Tr.pack("Мир «%s» сейчас %s — котолёт вернулся. Билет остался в трюме.", [dest_name(to), Tr.word(why)]),
 				Color(1.0, 0.7, 0.4))
 		return
 	var gives_return: bool = not free_leg
@@ -1907,7 +1969,7 @@ func _begin_hop() -> void:
 	Save.close_windows()
 	Net.hopping = true
 	# Отложенно: мы внутри разбора пакетов пира — закрывать его прямо здесь нельзя.
-	Net.leave.call_deferred("перелёт котолёта")
+	Net.leave.call_deferred("перелёт котолёта")   # i18n: таблица — причина ухода: её покажет меню (Net.reason_shown)
 
 
 func _tick_hop(delta: float) -> void:
@@ -2257,31 +2319,31 @@ func _on_snapshot_after_travel() -> void:
 		Game.notify("Соседний мир не ответил — котолёт вернулся.", Color(1.0, 0.75, 0.5))
 
 
-## Хост: команда клиента (InvOp.VOYAGE). Итог — строка ответа.
+## Хост: команда клиента (InvOp.VOYAGE). Ответ — уведомлением герою, а не строкой ответа
+## команды: в ней не больше 255 байт, а строка с подстановкой (Tr.pack) едет вместе с шаблоном —
+## «Летим в мир…» со списком билета обрезалась бы посреди записи. Строка ответа — всегда "".
 func net_cmd(hero, act: int, arg: int) -> String:
+	var said: String = ""
+	var color: Color = Color(1.0, 0.85, 0.55)   # как ответ команды у клиента (_send_cmd)
 	match act:
 		Act.BOARD_ON:
 			set_aboard(hero, true)
-			return ""
 		Act.BOARD_OFF:
 			set_aboard(hero, false)
-			return ""
 		Act.LAUNCH:
-			return request_launch(hero)
+			said = request_launch(hero)
 		Act.BUILD:
-			return build_rocket(hero)
+			said = build_rocket(hero)
 		Act.TARGET:
 			if arg >= LINK_ARG and arg - LINK_ARG < links.size():
-				return pick_target(hero, LINK + String(links[arg - LINK_ARG].get("id", "")))
-			if arg >= 0 and arg < Biomes.ORDER.size():
-				return pick_target(hero, Biomes.ORDER[arg])
+				said = pick_target(hero, LINK + String(links[arg - LINK_ARG].get("id", "")))
+			elif arg >= 0 and arg < Biomes.ORDER.size():
+				said = pick_target(hero, Biomes.ORDER[arg])
 		Act.HOLD_PUT, Act.HOLD_TAKE:
-			# Ответ трюма — уведомлением герою, а не строкой ответа команды: в ней не больше
-			# 255 байт, а строка с подстановкой (Tr.pack) едет вместе с шаблоном.
-			var said: String = _hold_do(hero, act == Act.HOLD_PUT, arg)
-			if said != "":
-				hero.tell(said, Color(1.0, 0.92, 0.75))
-			return ""
+			said = _hold_do(hero, act == Act.HOLD_PUT, arg)
+			color = Color(1.0, 0.92, 0.75)
+	if said != "" and hero != null and is_instance_valid(hero):
+		hero.tell(said, color)
 	return ""
 
 
@@ -2294,6 +2356,10 @@ func _send_cmd(act: int, arg: int) -> void:
 			Game.notify(why, Color(1.0, 0.85, 0.55)))
 
 
+## Строка всей команде: хост рассылает её клиентам, без сети — своё уведомление. Переводит её
+## получатель целиком (Game.notify → Tr.shown): постоянная строка — ключ каталога, строка с
+## подстановкой — Tr.pack.
+# i18n: таблицы _team_say:0
 func _team_say(text: String, color: Color) -> void:
 	if Net.is_host():
 		NetCoop.team_notify(text, color)

@@ -2,8 +2,7 @@ extends ScenarioBase
 ## Язык игры, этап Л2з (docs/adr/0013-localization.md): кабина котолёта, растения, Большой Мур,
 ## одёжка краёв и разделы палитры мастерской по-английски.
 ##  * кабина котолёта: подсказки у двери, кресла, карты миров, датчиков и красной кнопки во
-##    время отсчёта; «Пристегнулся!», бак, трюм и крепость (имя уровня крепости даёт voyage.gd —
-##    часть Л1 про котолёт, его здесь не сверяем);
+##    время отсчёта; «Пристегнулся!», бак, трюм и крепость с именем её уровня;
 ##  * растения: названия всех видов; колоски и гнездо пыхтунов — «ещё зреют», «собрано»,
 ##    «гнездо не рубят»; срубленная яблоня — «Chopped: Apple tree — …»;
 ##  * Большой Мур: табличка, погладить, «уже доволен», во сне, сердится, обиделся, «БАМ!» и «ШШШ!»;
@@ -176,14 +175,12 @@ func _biomes(out: Dictionary) -> void:
 			n.queue_free()
 
 
-## По-английски каждая строка — без кириллицы и не та, что по-русски. Имя уровня крепости в
-## строке датчика — из voyage.gd (Л1, котолёт): его вычитаем.
+## По-английски каждая строка — без кириллицы и не та, что по-русски.
 func _check(ru: Dictionary, en: Dictionary) -> void:
 	_bad = PackedStringArray()
-	var level: String = tr(Voyage.level_name(1))
 	for key in en:
-		var line: String = String(en[key]).replace(level, "") if String(key).begins_with("кабина/датчик") else String(en[key])
-		if line == "" or has_cyrillic(line) or String(en[key]) == String(ru.get(key, "")):
+		var line: String = String(en[key])
+		if line == "" or has_cyrillic(line) or line == String(ru.get(key, "")):
 			_bad.append("%s: «%s»" % [key, en[key]])
 	ok("кабина, растения, Мур, одёжка и палитра (%d строк) — по-английски, без кириллицы" % en.size(),
 			_bad.is_empty() and en.size() >= 45, " | ".join(_bad.slice(0, 6)))
@@ -192,7 +189,7 @@ func _check(ru: Dictionary, en: Dictionary) -> void:
 			and String(en.get("кабина/кнопка, отсчёт", "")) == "[E] — stop! Countdown: 5"
 			and String(en.get("кабина/карта", "")).begins_with("[E] — world map: where we fly")
 			and String(en.get("кабина/пристегнулся, ждём", "")) == "Buckled up! 1 of 2 aboard — waiting for: Murzik."
-			and String(en.get("кабина/датчик", "")).begins_with("Tank: 50%. Hold: cargo for “Snow”. Fortress: 45 — ")
+			and String(en.get("кабина/датчик", "")) == "Tank: 50%. Hold: cargo for “Snow”. Fortress: 45 — Wooden Fort."
 			and String(en.get("кабина/датчик, пусто", "")).contains("Hold: empty."))
 	var chopped: RegEx = RegEx.create_from_string(
 			"^Chopped: Apple tree — seeds: [12] and logs: 3\\. Plant a seed \\(right click\\) and a new one will grow!$")

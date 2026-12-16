@@ -88,7 +88,7 @@ func run_host() -> void:
 	# котолёта, сквозь камень. Хост не возвращает его к дверце: в кабине «не в стене» не сверяют.
 	ok("клиент прошёл по кабине к кнопке — стена снаружи ему не мешает", await wait_until(func() -> bool:
 		return p0.global_position.x > door.x + 60.0, 8.0), "%.0f" % (p0.global_position.x - door.x))
-	ok("летят те, кто сел: кнопка стартует", v.request_launch(null) == "" and v.countdown > 0.0, v.launch_block())
+	ok("летят те, кто сел: кнопка стартует", v.request_launch(null) == "" and v.countdown > 0.0, Tr.shown(v.launch_block()))
 	v.countdown = 0.5
 	ok("клиент ушёл с сервера «альфы»", await wait_until(func() -> bool: return Net.peers.size() <= 1, 20.0))
 	ok("груз клиента улетел с ним: отсек в «альфе» пуст", v.hold.list_of(uid0).is_empty(), str(v.hold.list_of(uid0)))
@@ -208,7 +208,7 @@ func run_client(i: int) -> void:
 	ok("c%d: на борту — кнопка даёт отсчёт" % i, await wait_until(func() -> bool:
 		if v.countdown < 0.0 and v.flight < 0.0:
 			v.request_launch(player)
-		return v.countdown >= 0.0 or v.flight >= 0.0, 10.0), v.launch_block())
+		return v.countdown >= 0.0 or v.flight >= 0.0, 10.0), Tr.shown(v.launch_block()))
 	var home: bool = await wait_until(func() -> bool:
 		return Net.is_client() and int(Net.session.get("port", 0)) == home_port, 60.0)
 	ok("c%d: вернулся на сервер «альфы»" % i, home, "%s" % str(Net.session.get("port", 0)))

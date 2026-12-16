@@ -216,7 +216,7 @@ func run() -> void:
 ## Этап 2: крепость растёт от башни; ядро у котолёта с дугами — заправка «последней
 ## ночью»: ночь, отряд у котолёта; бак полон — можно лететь.
 func _fuel_and_fort(v: Voyage) -> void:
-	ok("без топлива кнопка не стартует", v.launch_block().begins_with("Бак пуст"), v.launch_block())
+	ok("без топлива кнопка не стартует", Tr.shown(v.launch_block()).begins_with("Бак пуст"), Tr.shown(v.launch_block()))
 	ok("карточка — ядро у котолёта", String(v.card().get("text", "")) == "Поставь ядро у котолёта", str(v.card()))
 	await wait(1.2)
 	var f0: int = v.fort
