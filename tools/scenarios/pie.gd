@@ -85,7 +85,9 @@ func _plants_of(kind: String) -> Array:
 
 
 ## Перепись колосков и гнёзд этого мира: сколько, сколько у лагеря, все ли стоят на траве под
-## открытым небом и после прежних растений.
+## открытым небом и после прежних растений. Деревья, досаженные позже (World._fill_trees,
+## #925, флаг late), — не прежние: они встают в конец списка, как и колоски, и на части сидов
+## идут за ними (так в мире и задумано: номера прежних растений не съезжают).
 func _census(kind: String) -> Dictionary:
 	var mid: int = World.W / 2
 	var near: int = 0
@@ -96,7 +98,7 @@ func _census(kind: String) -> Dictionary:
 		var k: String = String(World.plants[i].kind)
 		if k == kind:
 			first = mini(first, i)
-		elif not Plant.LATE_KINDS.has(k):
+		elif not Plant.LATE_KINDS.has(k) and not bool(World.plants[i].late):
 			last_old = i
 	var all: Array = _plants_of(kind)
 	for p in all:

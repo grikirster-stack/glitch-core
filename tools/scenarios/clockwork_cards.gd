@@ -13,9 +13,9 @@ const STEP: int = ClockworkConsole.Cmd.STEP
 const TURN: int = ClockworkConsole.Cmd.TURN
 const END: int = ClockworkConsole.Cmd.END
 const NONE: int = ClockworkConsole.Why.NONE
-## Клетка без команды: младшие четыре бита — ноль. Чужих номеров команд после этапа 3 нет:
-## заняты все пятнадцать.
-const ALIEN: int = 16
+## Клетка без команды: младшие биты пусты, а в старших — номер второго ряда, которого котик не
+## знает (0x10 — это «пни», этап 7; 0x20 — команда, которой нет).
+const ALIEN: int = 0x20
 ## Ленты для проверки сборки: подряд, блоки, блок в блоке, «если — иначе», полная лента.
 const TAPES: Array = ["шаг шаг кругом", "повтори 3 шаг конец", "повтори 9 повтори 2 шаг конец кругом конец",
 		"если кругом иначе шаг конец", "пока шаг конец кругом пока шаг конец кругом",
@@ -95,7 +95,7 @@ func _code() -> void:
 			"самый длинный код — %d знаков" % worst)
 	var said: Array = []
 	for pair in [["привет", "это не код карты"], [ClockworkCards.PREFIX, "код оборван"], [ClockworkCards.PREFIX + "A", "код оборван"],
-			[ClockworkCards.PREFIX + "EBAQ", "котик не поймёт"], [ClockworkCards.PREFIX + "CAE", "котик не поймёт"]]:
+			[ClockworkCards.PREFIX + "ICAg", "котик не поймёт"], [ClockworkCards.PREFIX + "CAE", "котик не поймёт"]]:
 		var got: Dictionary = ClockworkCards.decode(String(pair[0]))
 		if not got.is_empty() or not ClockworkCards.last_error.contains(String(pair[1])):
 			said.append("«%s» → %s, «%s»" % [pair[0], str(got), ClockworkCards.last_error])

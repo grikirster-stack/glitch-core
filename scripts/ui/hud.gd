@@ -134,6 +134,13 @@ const HINT_NINJA: String = "Ниндзя заколдован: ЛКМ по зв�
 const TOUCH_NINJA: String = "Тап, когда летит звёздочка"   # i18n: таблица
 ## Звёздочка ниндзя в лапе (подобрал ту, что воткнулась): её бросают сами.
 const HINT_THROW: String = "ПКМ — бросить звёздочку: в ниндзя, тень или птицу"   # i18n: таблица
+## Мячик и склянка воды (#1058) бросаются так же, но говорят о себе.
+const HINT_THROW_BALL: String = "ПКМ — бросить мячик"   # i18n: таблица
+const TOUCH_THROW_BALL: String = "Тапни — бросить мячик"   # i18n: таблица
+const HINT_THROW_FLASK: String = "ПКМ — бросить склянку: разобьётся, вода остудит лаву"   # i18n: таблица
+const TOUCH_THROW_FLASK: String = "Тапни — бросить склянку: разобьётся, вода остудит лаву"   # i18n: таблица
+const HINT_FLASK_FILL: String = "ПКМ по воде — набрать склянку"   # i18n: таблица
+const TOUCH_FLASK_FILL: String = "Тапни воду — набрать склянку"   # i18n: таблица
 const TOUCH_THROW: String = "Тапни в сторону врага — бросить звёздочку"   # i18n: таблица
 ## Перо ночной птицы в лапе (ADR-025): взмах — и герой птичка. Клетка под курсором ни при чём.
 const HINT_FEATHER: String = "ПКМ — взмахнуть пером: полетишь птичкой"   # i18n: таблица
@@ -1508,6 +1515,10 @@ func _place_hint() -> String:
 	if not st.is_empty() and LightThreads.kind_of(st.id) != 0:
 		return LightThreads.hint(LightThreads.kind_of(st.id), int(player.threads), player.inv.count_of(st.id), UI.touch_on)
 	# Звёздочка ниндзя в лапе: бросают в сторону курсора, досягаемость ни при чём.
+	if not st.is_empty() and DB.item_place(st.id) == "throw:ball":
+		return tr(TOUCH_THROW_BALL) if UI.touch_on else tr(HINT_THROW_BALL)
+	if not st.is_empty() and DB.item_place(st.id) == "throw:flask":
+		return tr(TOUCH_THROW_FLASK) if UI.touch_on else tr(HINT_THROW_FLASK)
 	if not st.is_empty() and DB.item_place(st.id).begins_with("throw:"):
 		return tr(HINT_THROW)
 	# Перо ночной птицы в лапе: взмахивают где угодно.
@@ -1528,6 +1539,8 @@ func _place_hint() -> String:
 		return tr(HINT_GONDOLA_PLACE)
 	if DB.item_place(st.id).begins_with("shape:"):
 		return tr(HINT_SHAPE if cell.x >= 0 and bool(player.call("can_shape_at", cell)) else HINT_SHAPE_SNOW)
+	if DB.item_place(st.id).begins_with("flask:"):
+		return tr(TOUCH_FLASK_FILL) if UI.touch_on else tr(HINT_FLASK_FILL)
 	if DB.item_place(st.id).begins_with("bucket:"):
 		if st.id == IDs.I.BUCKET:
 			return tr(HINT_BUCKET_SCOOP)

@@ -42,9 +42,11 @@ const GAP: float = 8.0
 const SLOT_MAX: float = 64.0
 const SLOT_GAP: float = 6.0
 ## Стоя команды палитры идут рядами по стольку кнопок: ряд «как ходить», ряд «что делать»
-## и ряд блоков.
+## и ряд «пни» с блоками.
 const TALL_COLS: int = 5
-## Лёжа палитра — два ряда по стольку мест: десять команд, четыре блока, «убрать» и «очистить».
+## Лёжа палитра — два ряда. Во втором столько мест: последние команды, четыре блока, «убрать» и
+## «очистить»; в первом — остальные команды (их девять: кнопки уже, но слова команд короче
+## «повтори» и «очистить»).
 const WIDE_COLS: int = 8
 ## Высота кнопки палитры: стоя и лёжа.
 const TALL_BTN_H: float = 60.0
@@ -336,8 +338,8 @@ static func layout(pr: Rect2, tall: bool, touch: bool) -> Dictionary:
 	var blocks: Array[int] = ClockworkConsole.BLOCKS
 	var y: float = o.y + 58.0
 	if tall:
-		# Стоя: лента посередине; команды в два ряда по пять (как ходить — и что делать), блоки —
-		# третьим; под ними «убрать» и «очистить», «берёт», пуск и ряд «стоп — на место — медленно».
+		# Стоя: лента посередине; команды и блоки рядами по пять (как ходить, что делать, «пни» и
+		# блоки); под ними «убрать» и «очистить», «берёт», пуск и ряд «стоп — на место — медленно».
 		var slot: float = floorf(minf(SLOT_MAX, (cw - gaps) / float(per_row)))
 		var tx: float = x0 + floorf((cw - slot * float(per_row) - gaps) * 0.5)
 		for i in Balance.CLOCKWORK_TAPE:
@@ -345,14 +347,11 @@ static func layout(pr: Rect2, tall: bool, touch: bool) -> Dictionary:
 					y + float(i / per_row) * (slot + SLOT_GAP), slot, slot)
 		y += float(tape_rows) * slot + float(tape_rows - 1) * SLOT_GAP + 14.0
 		var bw: float = floorf((cw - GAP * float(TALL_COLS - 1)) / float(TALL_COLS))
-		for k in cmds.size():
-			out["cmd:%d" % cmds[k]] = Rect2(x0 + float(k % TALL_COLS) * (bw + GAP),
+		var palette: Array[int] = cmds + blocks
+		for k in palette.size():
+			out["cmd:%d" % palette[k]] = Rect2(x0 + float(k % TALL_COLS) * (bw + GAP),
 					y + float(k / TALL_COLS) * (TALL_BTN_H + GAP), bw, TALL_BTN_H)
-		y += float((cmds.size() + TALL_COLS - 1) / TALL_COLS) * (TALL_BTN_H + GAP)
-		for k in blocks.size():
-			out["cmd:%d" % blocks[k]] = Rect2(x0 + float(k % TALL_COLS) * (bw + GAP),
-					y + float(k / TALL_COLS) * (TALL_BTN_H + GAP), bw, TALL_BTN_H)
-		y += float((blocks.size() + TALL_COLS - 1) / TALL_COLS) * (TALL_BTN_H + GAP)
+		y += float((palette.size() + TALL_COLS - 1) / TALL_COLS) * (TALL_BTN_H + GAP)
 		var half: float = floorf((cw - GAP) * 0.5)
 		out["erase"] = Rect2(x0, y, half, 48.0)
 		out["clear"] = Rect2(x0 + half + GAP, y, half, 48.0)
@@ -390,8 +389,8 @@ static func layout(pr: Rect2, tall: bool, touch: bool) -> Dictionary:
 		out["slow"] = Rect2(rx, low, wide, slot)
 		out["home"] = Rect2(rx + wide + GAP, low, rw - wide - GAP, slot)
 		y += float(tape_rows) * slot + float(tape_rows - 1) * SLOT_GAP + 14.0
-		# Два ряда палитры по WIDE_COLS мест: команды подряд, за ними блоки, в конце второго
-		# ряда — «убрать» и «очистить».
+		# Два ряда палитры: команды подряд, за ними блоки, в конце второго ряда — «убрать» и
+		# «очистить». Во втором ряду WIDE_COLS мест, в первом — всё, что до него.
 		var keys: Array[String] = []
 		for c in cmds:
 			keys.append("cmd:%d" % c)
@@ -399,12 +398,14 @@ static func layout(pr: Rect2, tall: bool, touch: bool) -> Dictionary:
 			keys.append("cmd:%d" % c)
 		keys.append("erase")
 		keys.append("clear")
-		var bw: float = floorf((cw - GAP * float(WIDE_COLS - 1)) / float(WIDE_COLS))
+		var first: int = maxi(1, keys.size() - WIDE_COLS)
 		for k in keys.size():
-			out[keys[k]] = Rect2(x0 + float(k % WIDE_COLS) * (bw + GAP), y + float(k / WIDE_COLS) * (WIDE_BTN_H + GAP),
-					bw, WIDE_BTN_H)
-		var rows: int = (keys.size() + WIDE_COLS - 1) / WIDE_COLS
-		y += float(rows) * WIDE_BTN_H + float(rows - 1) * GAP + 12.0
+			var row: int = 0 if k < first else 1
+			var cols: int = first if row == 0 else WIDE_COLS
+			var col: int = k if row == 0 else k - first
+			var bw: float = floorf((cw - GAP * float(cols - 1)) / float(cols))
+			out[keys[k]] = Rect2(x0 + float(col) * (bw + GAP), y + float(row) * (WIDE_BTN_H + GAP), bw, WIDE_BTN_H)
+		y += 2.0 * WIDE_BTN_H + GAP + 12.0
 	out["status"] = Rect2(x0, y, cw, o.y + ph - 50.0 - y)
 	return out
 
@@ -541,7 +542,8 @@ func press(name: String) -> void:
 		_say(ClockworkConsole.cmd_help(c))
 		caret = mini(caret + 1, console.tape.size())
 		_caret_t = 0.0
-		console.command(player, ClockworkConsole.ACT_INSERT, ClockworkConsole.insert_arg(was, c), func(said: String) -> void:
+		var op: Array = ClockworkConsole.insert_op(was, c)
+		console.command(player, int(op[0]), int(op[1]), func(said: String) -> void:
 			_say(said)
 			# Хост команду не поставил — курсор возвращается.
 			if said != "":

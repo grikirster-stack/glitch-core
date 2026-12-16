@@ -554,6 +554,14 @@ msgid "Сирена"
 msgstr "Siren"
 
 #: scripts/autoload/db.gd
+msgid "Склянка"
+msgstr "Flask"
+
+#: scripts/autoload/db.gd
+msgid "Склянка воды"
+msgstr "Water flask"
+
+#: scripts/autoload/db.gd
 msgid "Смеситель"
 msgstr "Mixer"
 
@@ -5603,6 +5611,10 @@ msgid "Выкопай {n} блока за один пуск."
 msgstr "Dig {n} blocks in one run."
 
 #: scripts/core/clockwork_tasks.gd
+msgid "Гол программой"
+msgstr "Goal by program"
+
+#: scripts/core/clockwork_tasks.gd
 msgid "До упора"
 msgstr "All the way"
 
@@ -5669,6 +5681,10 @@ msgstr "Place {n} blocks in one run. The blocks are in the console's chest."
 #: scripts/core/clockwork_tasks.gd
 msgid "Пусти котика лучом: поставь перед пультом огонёк и кнопку."
 msgstr "Start the kitty with a beam: put an ember and a button in front of the console."
+
+#: scripts/core/clockwork_tasks.gd
+msgid "Пусть котик забьёт гол: «пни» мячик в ворота."
+msgstr "Let the kitty score a goal: “kick” the ball into the goal."
 
 #: scripts/core/clockwork_tasks.gd
 msgid "Развилка"
@@ -6194,6 +6210,10 @@ msgid "Брось и пинай: набеги, подпрыгни под нег�
 msgstr "Throw and kick: run into it, hop under it or swing a paw. E nearby picks it up"
 
 #: scripts/core/item_notes.gd
+msgid "Брось на лаву издалека: склянка разобьётся, а лава застынет камнем"
+msgstr "Throw it at lava from afar: the flask breaks and the lava sets into stone"
+
+#: scripts/core/item_notes.gd
 msgid "Бур впору червю 3-го уровня: это {trips_lv3} рейсов"
 msgstr "The drill fits a level 3 worm: that is {trips_lv3} trips"
 
@@ -6214,6 +6234,10 @@ msgid "Варит зелье из трёх разных даров края. К�
 msgstr "Brews a potion from three different gifts of the land. Which three is a secret"
 
 #: scripts/core/item_notes.gd
+msgid "Ведро льют рядом, склянку бросают издалека. В Адском краю воды нет — неси с собой"
+msgstr "Pour a bucket up close, throw a flask from afar. Lava Land has no water — bring it"
+
+#: scripts/core/item_notes.gd
 msgid "Вешается у опоры с канатом. E у кабинки — сесть, на станции E — выйти"
 msgstr "Hangs at a pylon with a cable. E at the cabin to get in, E at a station to get out"
 
@@ -6224,6 +6248,10 @@ msgstr "The things of a kitty who fell in a fight. Walk up to get them back"
 #: scripts/core/item_notes.gd
 msgid "Вложи в фонарик-цветок: E у фонарика с лепестком в лапе — засветит его цветом"
 msgstr "Put it in a flower lamp: press E at the lamp while holding a petal — it glows that color"
+
+#: scripts/core/item_notes.gd
+msgid "Вода из склянки остужает лаву: клеток камня с одной склянки — {flask_cells}"
+msgstr "Flask water cools lava: stone blocks from one flask: {flask_cells}"
 
 #: scripts/core/item_notes.gd
 msgid "Возит в сундук, кормушку, горелку, огонёк, пресс и печку: берёт то, что цель примет"
@@ -6514,6 +6542,10 @@ msgid "Из двух — медный слиток. В горелке горит
 msgstr "Two make a copper ingot. In a burner it shines a green beam"
 
 #: scripts/core/item_notes.gd
+msgid "Из куска стекла — две склянки. Пустую возьми в лапу и наведи на воду — наберёшь воды"
+msgstr "One piece of glass makes two flasks. Hold an empty one and point at water to fill it"
+
+#: scripts/core/item_notes.gd
 msgid "Из трёх колосков — мука. Посади колосок на траву — вырастут новые"
 msgstr "Three make flour. Plant one on grass and more will grow"
 
@@ -6708,6 +6740,10 @@ msgstr "Next dawn it comes back with fish: they go into a fish bank nearby"
 #: scripts/core/item_notes.gd
 msgid "Набеги на него — пнёшь. Подпрыгни под него — отобьёшь головой. Взмах лапой бьёт сильнее"
 msgstr "Run into it to kick it. Jump under it to head it. A paw swing hits harder"
+
+#: scripts/core/item_notes.gd
+msgid "Набери в неё воды у озера — выйдет склянка воды, её бросают"
+msgstr "Fill it with water at a lake to get a water flask — that one is for throwing"
 
 #: scripts/core/item_notes.gd
 msgid "Навык «Острые коготки» и кирка работают вместе. Деревья кирка быстрее не рубит"
@@ -7042,6 +7078,10 @@ msgid "Складывает цвета лучей: красный и зелён�
 msgstr "Adds beam colors together: red and green make yellow"
 
 #: scripts/core/item_notes.gd
+msgid "Склянку воды брось туда, куда надо: летит дугой и разбивается обо что угодно"
+msgstr "Throw a water flask right where you need it: it flies in an arc and breaks on anything"
+
+#: scripts/core/item_notes.gd
 msgid "Скользкий блок: котик по нему катится"
 msgstr "A slippery block: your kitty slides on it"
 
@@ -7272,6 +7312,10 @@ msgstr "buy it at the toy shop in Cat City"
 #: scripts/core/item_notes.gd
 msgid "лоток споровой грядки"
 msgstr "the tray of a spore bed"
+
+#: scripts/core/item_notes.gd
+msgid "набери воды в пустую склянку у озера или пруда"
+msgstr "fill an empty flask with water at a lake or pond"
 
 #: scripts/core/item_notes.gd
 msgid "нужен чертёж: чертежи дают терминалы"
@@ -8482,6 +8526,10 @@ msgid "Воды тут на донышке — ведро не набрать."
 msgstr "There's barely any water here — you can't fill the bucket."
 
 #: scripts/entities/player.gd
+msgid "Воды тут на донышке — склянку не набрать."
+msgstr "There's barely any water here — you can't fill the flask."
+
+#: scripts/entities/player.gd
 msgid "Воротам нужно место: клетка и ещё две над ней — пустые"
 msgstr "The goal needs room: its cell and two empty cells above"
 
@@ -8679,6 +8727,10 @@ msgstr "Bought: {what} — free: this is the Workshop"
 #: scripts/entities/player.gd
 msgid "Лавка не выдала покупку — рыбки вернулись"
 msgstr "The shop did not hand it over — your fish are back"
+
+#: scripts/entities/player.gd
+msgid "Лаву в склянку не набрать: горячо! Набери воды — и брось склянку на лаву."
+msgstr "You can't fill a flask with lava: too hot! Fill it with water and throw it at the lava."
 
 #: scripts/entities/player.gd
 msgid "Лаву ведром не зачерпнуть: горячо! Её остужает вода — вылей на лаву полное ведро."
@@ -8935,6 +8987,14 @@ msgid "Секретик! На башне ратуши спрятаны рыбк�
 msgstr "A secret! Fish are hidden on the town hall tower: +2"
 
 #: scripts/entities/player.gd
+msgid "Склянка воды! Брось её на лаву издалека — {n} {cells} застынут камнем."
+msgstr "A water flask! Throw it at lava from afar — {n} {cells} will set into stone."
+
+#: scripts/entities/player.gd
+msgid "Склянку наполняют водой: наведи на воду."
+msgstr "A flask is filled with water: point at the water."
+
+#: scripts/entities/player.gd
 msgid "Сноуборд крутит сальто! "
 msgstr "The snowboard does a flip! "
 
@@ -9103,6 +9163,13 @@ msgstr "another player"
 #: scripts/machines/ski_rental.gd
 msgid "за %s"
 msgstr "for %s"
+
+#: scripts/entities/player.gd
+#: scripts/world/graves.gd
+msgid "клетка"
+msgid_plural "клеток"
+msgstr[0] "square"
+msgstr[1] "squares"
 
 #: scripts/entities/player.gd
 msgid "клетку"
@@ -9581,6 +9648,10 @@ msgid "Не понимаю: нет «конец». У блока нет «кон
 msgstr "Don't understand: no “end”. The block has no “end”: put it after the block's commands."
 
 #: scripts/machines/clockwork_console.gd
+msgid "Пни — мячик перед котиком катится и ложится в %d клетках."
+msgstr "Kick — the ball in front of the kitty rolls and stops %d squares away."
+
+#: scripts/machines/clockwork_console.gd
 msgid "Повтори — команды до «конец» идут несколько раз."
 msgstr "Repeat — commands up to “end” run several times."
 
@@ -9763,6 +9834,10 @@ msgid "нет блоков"
 msgstr "no blocks"
 
 #: scripts/machines/clockwork_console.gd
+msgid "нет мячика"
+msgstr "no ball"
+
+#: scripts/machines/clockwork_console.gd
 msgid "нет спуска"
 msgstr "no way down"
 
@@ -9782,6 +9857,10 @@ msgstr "no such item"
 #: scripts/machines/clockwork_console.gd
 msgid "обрыв"
 msgstr "cliff"
+
+#: scripts/machines/clockwork_console.gd
+msgid "пни"
+msgstr "kick"
 
 #: scripts/machines/clockwork_console.gd
 msgid "повтори"
@@ -10935,6 +11014,10 @@ msgstr "This goal's score is already zero. Kick the ball in!"
 #: scripts/machines/toy_goal.gd
 msgid "Счёт этих ворот обнулён."
 msgstr "This goal's score is reset."
+
+#: scripts/machines/toy_goal.gd
+msgid "заводной котик"
+msgstr "the clockwork kitty"
 
 #: scripts/machines/work_basket.gd
 msgid "ждёт: плоды ещё зреют"
@@ -14083,6 +14166,10 @@ msgid "ПКМ по воде — зачерпнуть ведро"
 msgstr "Right-click water — fill the bucket"
 
 #: scripts/ui/hud.gd
+msgid "ПКМ по воде — набрать склянку"
+msgstr "Right-click water — fill the flask"
+
+#: scripts/ui/hud.gd
 msgid "ПКМ по мигалке"
 msgstr "Right-click the blinker"
 
@@ -14101,6 +14188,14 @@ msgstr "Right-click your pond — let the fish go"
 #: scripts/ui/hud.gd
 msgid "ПКМ — бросить звёздочку: в ниндзя, тень или птицу"
 msgstr "Right click — throw the star: at a ninja, shadow or bird"
+
+#: scripts/ui/hud.gd
+msgid "ПКМ — бросить мячик"
+msgstr "Right click — throw the ball"
+
+#: scripts/ui/hud.gd
+msgid "ПКМ — бросить склянку: разобьётся, вода остудит лаву"
+msgstr "Right click — throw the flask: it breaks, and the water cools lava"
 
 #: scripts/ui/hud.gd
 msgid "ПКМ — взмахнуть пером: полетишь птичкой"
@@ -14363,6 +14458,10 @@ msgid "Тапни воду — зачерпнуть ведро"
 msgstr "Tap water — fill the bucket"
 
 #: scripts/ui/hud.gd
+msgid "Тапни воду — набрать склянку"
+msgstr "Tap water — fill the flask"
+
+#: scripts/ui/hud.gd
 msgid "Тапни зеркало"
 msgstr "Tap the mirror"
 
@@ -14389,6 +14488,14 @@ msgstr "Tap your pond — let the fish go"
 #: scripts/ui/hud.gd
 msgid "Тапни снег — сменить форму: горка, полублок"
 msgstr "Tap snow — change its shape: ramp, slab"
+
+#: scripts/ui/hud.gd
+msgid "Тапни — бросить мячик"
+msgstr "Tap — throw the ball"
+
+#: scripts/ui/hud.gd
+msgid "Тапни — бросить склянку: разобьётся, вода остудит лаву"
+msgstr "Tap — throw the flask: it breaks, and the water cools lava"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — взмахнуть пером: полетишь птичкой"
@@ -18373,12 +18480,6 @@ msgstr "Flowers brought: %d"
 #: scripts/world/graves.gd
 msgid "Это была девятая жизнь — котики считают заново!"
 msgstr "That was the ninth life — kitties start counting again!"
-
-#: scripts/world/graves.gd
-msgid "клетка"
-msgid_plural "клеток"
-msgstr[0] "square"
-msgstr[1] "squares"
 
 #: scripts/world/keeper_rules.gd
 msgid "В старой шахте такой породы больше нет. Копаю новую рядом."
