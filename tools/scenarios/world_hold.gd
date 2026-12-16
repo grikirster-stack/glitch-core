@@ -22,6 +22,9 @@ const HOME: String = "glade"
 var v: Voyage = null
 var _seed0: int = 0
 var _uid: int = 0
+## Сетевой uid героя до сценария: свой uid на время прогона — и вернуть, иначе следующие
+## сценарии того же процесса видят героя с чужим uid (worm_pet: нора «чужая»).
+var _net_uid0: int = 0
 
 
 func run() -> void:
@@ -38,6 +41,7 @@ func run() -> void:
 		finish()
 		return
 	_uid = WorldHold.key_of(player)
+	_net_uid0 = player.net_uid
 	if _uid == 0:
 		player.net_uid = 4242
 		_uid = 4242
@@ -75,6 +79,7 @@ func _make() -> void:
 func _restore() -> void:
 	if player.house != null:
 		player._leave_house()
+	player.net_uid = _net_uid0
 	WorldPack.clear()
 	_make()
 	v.reset()

@@ -16,8 +16,11 @@ var _zoom: float = 3.0
 ## Навести камеру на первую пальму или лиану: --find=palm | --find=liana; на приставную
 ## лестницу у домика жителя: --find=ladder; котик на санках на снежной крыше своего сруба:
 ## --find=ski_roof (с --biome=snow); росток, юное дерево и взрослое: --find=young_tree; ящик
-## «Трюм» в кабине котолёта с грузом в отсеке (созвездие с соседом): --find=cabin_hold.
+## «Трюм» в кабине котолёта с грузом в отсеке (созвездие с соседом): --find=cabin_hold; доска
+## почты с заказом мира созвездия и обменом излишками: --find=mail_barter.
 var _find: String = ""
+## Строки уведомлений, которые кадр показывает уже после того, как убрал строки загрузки.
+var _notes_after: Array = []
 ## Мир другого биома (--biome=snow): одёжка котиков и враги края (BiomeStyle).
 var _biome: String = ""
 ## Где Мурград (--village=sky|deep|surface, docs/hidden_village.md); −1 — по сиду.
@@ -959,9 +962,11 @@ func _run() -> void:
 			player.set("facing", -1)
 			player.global_position = world.cell_to_world(Vector2i(bx10 + 8, by10)) + Vector2(4.0, -3.0)
 			target = world.cell_to_world(Vector2i(bx10 + 3, by10 - 2))
-		elif _find == "mail" or _find == "mail_launch":
+		elif _find == "mail" or _find == "mail_launch" or _find == "mail_barter":
 			# Хозяйство, этап 4 (docs/workers.md § 5): почтовая площадка с ракетой, над ней — доска
-			# трёх заказов; рядом сундук с посылками и копилка. mail_launch — ракета взлетает.
+			# трёх заказов; рядом сундук с посылками и копилка. mail_launch — ракета взлетает;
+			# mail_barter — третий заказ от мира созвездия с обменом (ADR-009 § 7, #1078): звёздочка
+			# над кружком края, значок излишка соседа перед рыбками и строка «доплатил за посылку».
 			var sp11: Vector2i = world.world_to_cell(world.get("spawn_point"))
 			var bx11: int = sp11.x + 8
 			var by11: int = int(world.surface[bx11]) - 1
@@ -984,6 +989,18 @@ func _run() -> void:
 			# Край, предмет, сколько, рыбок, флаги (1 — в сундуке, 2 — дороже, 4 — дешевле).
 			pad11.set("orders", [["snow", int(IDs.I.LOG), 30, 4, 1], ["hell", int(IDs.I.LAMP), 7, 5, 2],
 					["city", int(IDs.I.APPLE), 20, 3, 4]])
+			if _find == "mail_barter":
+				# Мир, край его биома, предмет, сколько, рыбок, флаги и обмен: излишек соседа и сколько.
+				pad11.set("orders", [["snow", int(IDs.I.LOG), 30, 4, 1, "snow"], ["hell", int(IDs.I.LAMP), 7, 5, 2, "hell"],
+						["@", int(IDs.I.RUBBER), 6, 1, 0, "mushroom", int(IDs.I.STONE), 8]])
+				# Классы с автозагрузками — через load: при разборе этого скрипта автозагрузок ещё нет.
+				var mail11 = load("res://scripts/world/mail.gd")
+				var uid11: int = int(pad11.get("owner_uid"))
+				mail11.call("receive_back", uid11, "Поляна Попрыгуна", [[int(IDs.I.STONE), 8]], 0)
+				var st11: Dictionary = mail11.call("state", uid11)
+				_notes_after = (st11["news"] as Array).duplicate()
+				st11["news"] = []
+				st11["inbox"] = []
 			pad11.set("till", 0 if _find == "mail_launch" else 8)
 			if _find == "mail_launch":
 				pad11.set("away", true)
@@ -1090,6 +1107,8 @@ func _run() -> void:
 	if hud != null:
 		hud.set("tutorial_text", "")
 		hud.set("notes", [])
+		for note in _notes_after:
+			game.call("notify", String(note), Color(0.75, 0.95, 1.0))
 	if _find == "inventory" and ui != null and player != null:
 		# Полный рюкзак (отзыв: «когда предметов много, на телефоне криво и через тап странно»).
 		var inv = player.get("inv")
@@ -1136,7 +1155,8 @@ func _run() -> void:
 	await _frames(10)
 	if _find in ["sleep", "collapse", "tired"]:
 		await _frames(20)   # упал на пол, свалился с ног, рисунок лёг до конца
-	if _find in ["worm_pet", "workers", "stall", "stall_evening", "fishing", "mail", "mail_launch", "order_box", "order_window", "order_worm"]:
+	if _find in ["worm_pet", "workers", "stall", "stall_evening", "fishing", "mail", "mail_launch", "mail_barter", "order_box",
+			"order_window", "order_worm"]:
 		await _frames(140)   # иконки построек в хотбаре запекаются по одной за кадр
 	if _find == "fireworks":
 		# Салют над героем: хлопки разлетаются шаром, ещё одна ракета летит.

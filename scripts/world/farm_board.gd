@@ -482,6 +482,9 @@ static func _mail(pad: MailPad) -> Dictionary:
 			pay += " ▲"
 		elif (flags & MailPad.OF_DOWN) != 0:
 			pay += " ▼"
+		# Обмен (#1078): часть платы — излишком соседа того мира.
+		if o.size() >= 8:
+			pay += " + %s × %d" % [Tr.s(DB.item_name(int(o[6]))), int(o[7])]
 		var where: String = Tr.s("положи в сундук")
 		if is_ready:
 			where = Tr.s("уже в сундуке")

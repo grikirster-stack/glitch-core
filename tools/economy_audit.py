@@ -743,6 +743,25 @@ def main():
                        world_fish[0][0] >= 8.0 and world_fish[-1][0] <= 25.0)
             metric("Почта: заказ мира где-то добывается", "товары заказов миров, которых не собрать ни в одном краю", "нет",
                    "все собираются" if not world_missing else "; ".join(world_missing), not world_missing)
+            # Обмен излишками (ADR-009 § 7, #1078): долю рыбок заказа мира сосед того мира платит
+            # излишком по цене почты. Целым числом вещей цену точно не набрать — излишек, который
+            # ошибся бы больше barter_slack, не платит (Mail.barter_n); сверяем все товары и доли.
+            share = ml.get("barter_share")
+            slack = ml.get("barter_slack")
+            if share and slack is not None:
+                top_fish = math.floor(max(p for _, _, p in wg) * ml["trust_k"][-1])
+                barter = []
+                for item, count, price in wg:
+                    for part in range(1, math.floor(top_fish * share) + 1):
+                        exact = count * part / price
+                        n = math.floor(exact + 0.5)
+                        if n >= 1 and abs(n - exact) <= exact * slack:
+                            barter.append((n / exact, f"{name(item)} × {n} за {part}"))
+                barter.sort()
+                if barter:
+                    metric("Почта: обмен излишком — по цене почты", "цена излишка по почте / рыбки, которые он заменяет, по всем товарам и долям",
+                           "75–125 %", f"{barter[0][0] * 100:.0f}–{barter[-1][0] * 100:.0f} % ({barter[0][1]} — {barter[-1][1]})",
+                           barter[0][0] >= 0.75 and barter[-1][0] <= 1.25, "излишек не дороже и не дешевле рыбок, которые он заменяет")
         metric("Почта: все три заказа", "плата за три заказа при полном доверии / доход за смену", "≤ 110 %",
                f"{top_day} рыбок, {top_day / income_1 * 100:.0f} %", top_day / income_1 <= 1.10)
         if labor_day:
