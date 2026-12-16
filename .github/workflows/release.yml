@@ -22,6 +22,11 @@ name: Релиз
 #
 # Godot и шаблоны экспорта — той же версии, что в ci.yml, напрямую из официальных
 # релизов godotengine, без сторонних actions для Godot.
+#
+# Android собирается через Gradle (ADR-018 § 2.3, #915): шаблон сборки android_source.zip
+# раскладывается в android/build только в раннере (в репозитории его нет), флаг
+# gradle_build/use_gradle_build включается там же. Gradle нужен модулям Android (уведомления)
+# и AAB для Google Play; подпись, имя пакета и версия — те же, APK ставится поверх прежнего.
 
 on:
   workflow_dispatch:
@@ -191,7 +196,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATES_DIR }}
-          key: godot-templates-${{ env.GODOT_VERSION }}-android-linux-windows-v1
+          key: godot-templates-${{ env.GODOT_VERSION }}-android-linux-windows-v2
 
       # Полный .tpz (~1 ГБ) — только при промахе кэша; берём из него лишь нужные шаблоны.
       - name: Скачать шаблоны экспорта ${{ env.GODOT_VERSION }}
@@ -204,7 +209,7 @@ jobs:
           mkdir -p "$dir"
           unzip -j -o "$RUNNER_TEMP/templates.tpz" \
             'templates/version.txt' \
-            'templates/android_debug.apk' 'templates/android_release.apk' \
+            'templates/android_debug.apk' 'templates/android_release.apk' 'templates/android_source.zip' \
             'templates/linux_debug.x86_64' 'templates/linux_release.x86_64' \
             'templates/windows_*_x86_64*.exe' \
             -d "$dir"
@@ -286,13 +291,14 @@ jobs:
           fi
           grep -n 'import_etc2_astc' project.godot
           sed -i \
+            -e "s|^gradle_build/use_gradle_build=.*|gradle_build/use_gradle_build=true|" \
             -e "s|^version/code=.*|version/code=$CODE|" \
             -e "s|^version/name=.*|version/name=\"$VERSION\"|" \
             -e "s|^application/file_version=.*|application/file_version=\"$VERSION.0\"|" \
             -e "s|^application/product_version=.*|application/product_version=\"$VERSION.0\"|" \
             export_presets.cfg
           grep -n '^config/version=' project.godot
-          grep -n '^version/\|_version=' export_presets.cfg
+          grep -n '^version/\|_version=\|^gradle_build/use_gradle_build=' export_presets.cfg
 
       # build/ — каталог сборки; .gdignore, чтобы Godot не сканировал APK и zip как ресурсы.
       - name: Импорт проекта
@@ -301,13 +307,31 @@ jobs:
           mkdir -p build/out && touch build/.gdignore
           godot --headless --path . --import
 
-      - name: Экспорт Android (APK)
-        timeout-minutes: 10
+      # Шаблон сборки — то же, что «Проект → Установить шаблон сборки Android» в редакторе:
+      # исходники из шаблонов экспорта той же версии, отметка версии и .gdignore (Godot не
+      # сканирует Java и Gradle как ресурсы).
+      - name: Шаблон сборки Android (Gradle)
+        run: |
+          set -euo pipefail
+          src="$HOME/.local/share/godot/export_templates/$GODOT_TEMPLATES_DIR/android_source.zip"
+          test -s "$src" || { echo "::error::нет android_source.zip в шаблонах экспорта"; exit 1; }
+          rm -rf android
+          mkdir -p android/build
+          unzip -q -o "$src" -d android/build
+          touch android/build/.gdignore
+          echo "$GODOT_TEMPLATES_DIR" > android/.build_version
+          test -f android/build/build.gradle || { echo "::error::шаблон сборки не встал"; ls -la android/build; exit 1; }
+          echo "Шаблон сборки: $(cat android/.build_version)"
+
+      - name: Экспорт Android (APK, Gradle)
+        timeout-minutes: 20
         run: |
           set -euo pipefail
           apk="build/out/glitch-core-$TAG-android.apk"
-          godot --headless --path . --export-release "Android" "$apk"
+          godot --headless --path . --export-release "Android" "$apk" 2>&1 | tee "$RUNNER_TEMP/export-android.log"
           test -s "$apk" || { echo "::error::APK не собран"; exit 1; }
+          grep -q "BUILD SUCCESSFUL" "$RUNNER_TEMP/export-android.log" \
+            || { echo "::error::APK собран не через Gradle"; exit 1; }
           ls -la "$apk"
 
       - name: Проверка APK (apksigner, aapt)
