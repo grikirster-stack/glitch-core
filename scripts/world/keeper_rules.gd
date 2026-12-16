@@ -297,7 +297,7 @@ static func tree_for(post: Vector2i, item: int) -> int:
 	var best: int = -1
 	var best_d: int = TREE_REACH + 1
 	var zones: Array = World._pack_keepout()
-	var own: String = String(WorldPack.keeper().get("name", "Котик"))
+	var own: String = String(WorldPack.keeper().get("name", "Котик"))   # i18n: нет — имя из устава: сверяется с табличкой
 	for i in World.plants.size():
 		var p = World.plants[i]
 		if not is_instance_valid(p) or not Game.plant_fellable(i) or not bool(p.call("grown")):
