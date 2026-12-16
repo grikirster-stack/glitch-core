@@ -397,7 +397,7 @@ const TOUCH_PICKUP_SIREN: String = "Забрать сирену · [E] — си�
 const HINT_PICKUP_CORE: String = "Мало дуг · [X] забрать ядро"   # i18n: таблица
 const TOUCH_PICKUP_CORE: String = "Забрать ядро · мало дуг"   # i18n: таблица
 ## По этим словам плашка узнаёт подсказку следующей дуги (Game.core_arc_hint: «Зелёная дуга: …»).
-# TRANSLATORS: по этим словам плашка узнаёт подсказку дуги ядра «Зелёная дуга: луч горелки…» — переводите так же, как в той строке
+# TRANSLATORS: по этим словам плашка узнаёт подсказку дуги ядра «Зелёная дуга: луч горелки…» — переводите так же, как в той строке, с пробелами по краям (и когда «дуга» в переводе — первое слово)
 const CORE_ARC_MARK: String = " дуга: "   # i18n: таблица
 const HINT_LENS: String = "[E] — вставить линзу"   # i18n: таблица
 ## Рубильник жёлтого маяка (#311). Линза — отдельная строка HINT_LENS.
@@ -1049,6 +1049,13 @@ static func _desktop_only(s: String) -> bool:
 	return false
 
 
+## Подсказка следующей дуги ядра (Game.core_arc_hint)? Метка CORE_ARC_MARK — слово с пробелами
+## по краям; перед строкой ставим пробел, чтобы метка совпала и там, где «дуга» в переводе —
+## первое слово фразы (по-индонезийски «Busur Merah: …», метка « Busur »).
+static func is_core_arc_hint(text: String) -> bool:
+	return (" " + text).contains(Tr.s(CORE_ARC_MARK))
+
+
 ## Короткая подсказка телефона. hint_text не трогаем — его читают сценарии. Подсказки HUD
 ## приходят уже на языке игрока (ADR-013, Л1д): шаблоны узнаём по их переводу.
 func _touch_hint(text: String) -> String:
@@ -1071,7 +1078,7 @@ func _touch_hint(text: String) -> String:
 		return tr(TOUCH_BURNER_SWAP) if text.ends_with(tr(HINT_PICKUP_TAIL)) else tr("Тап — сменить топливо")
 	# Ядро без нужных дуг: на телефоне плашка — кнопка «Забрать», строка короче; какая дуга
 	# следующая и как её зажечь, говорит кнопка [E] у ядра.
-	if text.contains(tr(CORE_ARC_MARK)):
+	if is_core_arc_hint(text):
 		return tr(TOUCH_PICKUP_CORE) if text.ends_with(tr(HINT_PICKUP_TAIL)) else tr(String(TOUCH_HINTS[HINT_BEACON_ARCS]))
 	# Доска склада: тап по плашке забирает, кнопка [E] открывает склад.
 	if text.begins_with(_head(tr(HINT_STORAGE))):

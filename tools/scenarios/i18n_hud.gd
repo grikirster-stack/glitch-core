@@ -159,7 +159,7 @@ func _lines() -> void:
 	ok("строка этапа на телефоне (с глаголом действия) и «что дальше» после налёта — по-английски", _bad.is_empty(),
 			" | ".join(_bad))
 	var arc: String = Game.core_arc_hint()
-	ok("подсказка дуги ядра — «%s»" % arc, arc != "" and arc.contains(tr(HUD.CORE_ARC_MARK)) and not has_cyrillic(arc))
+	ok("подсказка дуги ядра — «%s»" % arc, arc != "" and HUD.is_core_arc_hint(arc) and not has_cyrillic(arc))
 	ok("цвет луча топлива — по-английски: уголь даёт «%s»" % HUD._fuel_beam(IDs.I.COAL), HUD._fuel_beam(IDs.I.COAL) == "red")
 
 

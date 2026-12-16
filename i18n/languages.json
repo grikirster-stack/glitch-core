@@ -16,5 +16,11 @@
   "ready": false,
   "decimal": ",",
   "quotes": "“”"
+ },
+ "id": {
+  "name": "Bahasa Indonesia",
+  "ready": false,
+  "decimal": ",",
+  "quotes": "“”"
  }
 }
