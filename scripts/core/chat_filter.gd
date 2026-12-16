@@ -6,7 +6,8 @@ extends RefCounted
 ## Что убирается (слово или запись заменяется кошачьим звуком — «мяу», «мур», «фыр»…,
 ## остальное сообщение остаётся):
 ##   * мат и грубые слова — русские, английские, латиницей («blyat», «cyka»), с подменой
-##     букв («xуй», «6ля», «п1зда»), растянутые («сукааа»), по буквам («х у й», «с.у.к.а»),
+##     букв («xуй», «6ля», «п1зда»), с надстрочными знаками («fück» — LAT_FOLD), растянутые
+##     («сукааа»), по буквам («х у й», «с.у.к.а»),
 ##     со звёздочкой внутри слова («с*ка»);
 ##   * обидные слова и оскорбления по нации;
 ##   * личное: ссылки и адреса сайтов, «@имя», названия мессенджеров и соцсетей, длинные
@@ -203,6 +204,23 @@ const DIGIT_EN: Dictionary = {"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", 
 		"!": "i"}
 ## Буквы соседних алфавитов → русские.
 const CYR_EXTRA: Dictionary = {0x454: "е", 0x456: "и", 0x457: "и", 0x45E: "у", 0x491: "г"}
+## Латиница с надстрочными знаками (испанский, португальский, турецкий, немецкий, французский…)
+## → простая латиница: «fück» читается как «fuck». Такими буквами можно писать ник
+## (Net.nick_problem, ADR-013, Л3): фильтр видит их простыми, а показывается ник как есть. Буква —
+## в одну букву: места замен в тексте не сдвигаются. Ø, Æ, ß и буквы других алфавитов сюда не
+## входят — ник с ними не пройдёт, а в чате они разделяют слова, как прежде.
+const LAT_FOLD: Dictionary = {
+	0xC0: "a", 0xC1: "a", 0xC2: "a", 0xC3: "a", 0xC4: "a", 0xC5: "a",
+	0xE0: "a", 0xE1: "a", 0xE2: "a", 0xE3: "a", 0xE4: "a", 0xE5: "a",
+	0xC7: "c", 0xE7: "c",
+	0xC8: "e", 0xC9: "e", 0xCA: "e", 0xCB: "e", 0xE8: "e", 0xE9: "e", 0xEA: "e", 0xEB: "e",
+	0xCC: "i", 0xCD: "i", 0xCE: "i", 0xCF: "i", 0xEC: "i", 0xED: "i", 0xEE: "i", 0xEF: "i",
+	0xD1: "n", 0xF1: "n",
+	0xD2: "o", 0xD3: "o", 0xD4: "o", 0xD5: "o", 0xD6: "o", 0xF2: "o", 0xF3: "o", 0xF4: "o", 0xF5: "o", 0xF6: "o",
+	0xD9: "u", 0xDA: "u", 0xDB: "u", 0xDC: "u", 0xF9: "u", 0xFA: "u", 0xFB: "u", 0xFC: "u",
+	0xDD: "y", 0xFD: "y", 0xFF: "y",
+	0x11E: "g", 0x11F: "g", 0x130: "i", 0x131: "i", 0x15E: "s", 0x15F: "s",
+}
 
 const URL_RE: String = "(?:https?://|www\\.)\\S+"
 const DOMAIN_RE: String = "[a-zа-я0-9][a-zа-я0-9\\-]*\\.(?:ru|com|net|org|рф|su|me|io|gg|tv|cc|ly|app|xyz|info|online|site|by|ua|kz|pro|top|club|link|fun|store|shop|dev)(?![a-zа-я0-9])"
@@ -341,7 +359,23 @@ static func explain(raw: String) -> PackedStringArray:
 # ------------------------------------------------------------------ ЗНАКИ
 
 static func _lower(s: String) -> String:
-	return s.to_lower().replace("ё", "е")
+	return _fold(s).to_lower().replace("ё", "е")
+
+
+## Латиница с надстрочными знаками — простой латиницей (LAT_FOLD), длина та же.
+static func _fold(s: String) -> String:
+	var hit: bool = false
+	for i in s.length():
+		if LAT_FOLD.has(s.unicode_at(i)):
+			hit = true
+			break
+	if not hit:
+		return s
+	var out: String = ""
+	for i in s.length():
+		var u: int = s.unicode_at(i)
+		out += String(LAT_FOLD[u]) if LAT_FOLD.has(u) else s[i]
+	return out
 
 
 static func _is_space(u: int) -> bool:
