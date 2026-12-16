@@ -38,8 +38,8 @@ func job_key() -> String:
 	return "стоит за прилавком"   # i18n: таблица
 
 
-func place_name() -> String:
-	return tr("прилавок")
+func place_key() -> String:
+	return "прилавок"   # i18n: таблица
 
 
 ## У запасного и ничейного прилавка стоять незачем.
@@ -121,17 +121,17 @@ func _finish_trip() -> void:
 	_serving = {}
 
 
-func _why_text() -> String:
+func _why_word() -> String:
 	match why:
 		Why.NOTHING:
-			return tr("ждёт покупателей")
+			return Tr.word("ждёт покупателей")
 		Why.NO_SOURCE:
-			return tr("ждёт: в сундуке нет товара")
+			return Tr.word("ждёт: в сундуке нет товара")
 	return super()
 
 
-func _work_text() -> String:
-	return tr("продаёт")
+func _work_word() -> String:
+	return Tr.word("продаёт")
 
 
 func count_text() -> String:

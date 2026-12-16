@@ -1,8 +1,9 @@
 extends ScenarioBase
-## Язык игры, этап Л3г (docs/adr/0013-localization.md): строки, которые хост говорит герою, —
-## на языке того, кто читает. Хост собирает строку (котёл, нора червя, бочка, фонарик, росток
-## света, найм работника, сундук соседа, подарок рассвета), а показывает её Game.notify у героя:
-## у клиента язык может быть другим.
+## Язык игры, этапы Л3г и Л3д (docs/adr/0013-localization.md): строки, которые хост говорит
+## герою, — на языке того, кто читает. Хост собирает строку (котёл, нора червя, бочка, фонарик,
+## росток света, найм работника, сундук соседа, подарок рассвета; строка по E прилавка и рабочих
+## мест — свободных, с работником в каждом состоянии и по каждой причине, верстака с образцом,
+## тележки с грузом), а показывает её Game.notify у героя: у клиента язык может быть другим.
 ##  * строка, собранная по-русски, у читающего по-английски — английская, без кириллицы;
 ##  * та же строка, собранная по-английски, у читающего по-русски — та же, что собранная по-русски:
 ##    внутри нет готового перевода языка того, кто собирал;
@@ -53,6 +54,8 @@ func _packs() -> Dictionary:
 	_bud(out)
 	_burrow(out)
 	_cauldron(out)
+	_stall(out)
+	_places(out)
 	out["найм/предел мира"] = Tr.pack("В этом мире уже работают %d котиков — новым места нет.", [Balance.WORKERS_PER_WORLD])
 	var far: Vector2 = player.global_position + Vector2(float((Balance.WORKER_HIRE_CELLS + 40) * World.TILE), 0.0)
 	out["найм/мест нет"] = String(Workers.hire(player, far)["text"])
@@ -151,6 +154,67 @@ func _cauldron(out: Dictionary) -> void:
 	pot.free()
 
 
+## Прилавок (Л3д): строка по E во всех состояниях — ничей, запасной, хозяин далеко, ночь,
+## покупатели кончились, ждут хозяина, без сундука, с продавцом, покупатель просит.
+func _stall(out: Dictionary) -> void:
+	for w in Stall.Why.values():
+		var s: Stall = MachineBase.create("Stall") as Stall
+		s.why = int(w)
+		s.forecast = [IDs.I.APPLE, IDs.I.COAL, IDs.I.GLASS]
+		s.hearts = 5
+		s.streak = int(Balance.STALL_STREAK[0])
+		out["прилавок/%s" % Stall.Why.keys()[int(w)]] = s.status_pack()
+		s.has_chest = true
+		s.waits_owner = true
+		out["прилавок/%s/ждут" % Stall.Why.keys()[int(w)]] = s.status_pack()
+		s.free()
+	var s2: Stall = MachineBase.create("Stall") as Stall
+	s2.why = Stall.Why.OPEN
+	s2.has_chest = true
+	s2.seller.worker = 1
+	s2.seller.state = Workplace.St.IDLE
+	s2.seller.why = Workplace.Why.NOTHING
+	out["прилавок/продавец"] = s2.status_pack()
+	s2.queue.append({"st": Stall.Cs.WAIT, "who": 0, "id": IDs.I.COAL, "n": 5, "price": 2, "left": 10.0, "full": 20.0, "t": 0.0,
+			"pay": 0, "x": -1.0, "solo": false, "goods": false})
+	out["прилавок/просят, продавец"] = s2.status_pack()
+	s2.seller.worker = 0
+	out["прилавок/просят"] = s2.status_pack()
+	s2.free()
+
+
+## Рабочие места (Л3д): свободное; работник в каждом состоянии и по каждой причине; верстак с
+## образцом, тележка с образцом груза.
+func _places(out: Dictionary) -> void:
+	for kind in ["Basket", "Cart", "Rod", "Bench", "Lumber", "Guard"]:
+		var w: Workplace = MachineBase.create(kind) as Workplace
+		out["%s/свободно" % kind] = w.status_pack()
+		w.worker = 1
+		w.moved = 7
+		for st in [Workplace.St.WORK, Workplace.St.REST, Workplace.St.SLEEP, Workplace.St.COME]:
+			w.state = int(st)
+			out["%s/%s" % [kind, Workplace.St.keys()[int(st)]]] = w.status_pack()
+		w.state = Workplace.St.IDLE
+		for why in Workplace.Why.values():
+			w.why = int(why)
+			out["%s/%s" % [kind, Workplace.Why.keys()[int(why)]]] = w.status_pack()
+		w.free()
+	var bench: WorkBench = MachineBase.create("Bench") as WorkBench
+	bench.sample = IDs.I.GLASS
+	out["Bench/образец, свободно"] = bench.status_pack()
+	bench.worker = 1
+	bench.state = Workplace.St.WORK
+	out["Bench/образец, делает"] = bench.status_pack()
+	bench.free()
+	var cart: WorkCart = MachineBase.create("Cart") as WorkCart
+	cart.only = IDs.I.COAL
+	cart.worker = 1
+	cart.state = Workplace.St.IDLE
+	cart.why = Workplace.Why.NO_TARGET
+	out["Cart/образец, некуда"] = cart.status_pack()
+	cart.free()
+
+
 ## Строки на языке того, кто читает (как их покажет Game.notify).
 func _shown(packs: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
@@ -168,6 +232,9 @@ func _check(ru: Dictionary, en: Dictionary) -> void:
 			_bad.append("%s: «%s»" % [key, line])
 	ok("строки хоста герою (%d) — по-английски у читающего по-английски" % en.size(), _bad.is_empty() and en.size() >= 25,
 			" | ".join(_bad.slice(0, 6)))
+	ok("прилавок и места: «%s», «%s»" % [en.get("прилавок/просят"), en.get("Basket/свободно")],
+			String(en.get("прилавок/просят", "")).contains(" wants Coal × 5. ")
+			and String(en.get("Basket/свободно", "")).begins_with("Basket: free spot. "))
 	ok("сундук соседа и нора: «%s», «%s», «%s»" % [en.get("сосед/список"), en.get("сосед/длинный список"), en.get("нора/ждёт")],
 			String(en.get("сосед/список", "")) == "Stone ×5, Log ×3"
 			and String(en.get("сосед/длинный список", "")).ends_with(" and %d more" % (2 * (7 - KeeperPost.MINE_SHOWN)))

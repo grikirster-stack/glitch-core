@@ -99,6 +99,12 @@ static func doing(who: String, what: String) -> String:
 	return Tr.f("{кто} {что}", args)
 
 
+## То же для Tr.pack: who и what — слова (worker_word, _why_word), переведёт получатель.
+static func doing_word(who: String, what: String) -> String:
+	var args: Dictionary = {"кто": who, "что": what}   # i18n: нет — ключи подстановки
+	return Tr.pack("{кто} {что}", args)
+
+
 ## Что делает работник на этом месте — ключ каталога (наследник: «собирает плоды у корзины»);
 ## "" — ничего. Строка «остался работать: …» и «переехал: теперь …».
 func job_key() -> String:
@@ -115,9 +121,19 @@ func job_word() -> String:
 	return Tr.word(job_key()) if job_key() != "" else ""
 
 
-## Название места с маленькой буквы («корзина», «тележка»).
-func place_name() -> String:
+## Название места с маленькой буквы («корзина», «тележка»): ключ каталога — у наследника.
+func place_key() -> String:
 	return ""
+
+
+## То же на языке игрока.
+func place_name() -> String:
+	return tr(place_key()) if place_key() != "" else ""
+
+
+## То же словом для Tr.pack; capital — с заглавной («Корзина: место свободно»).
+func place_word(capital: bool = false) -> String:
+	return Tr.word(place_key(), false, capital) if place_key() != "" else ""
 
 
 ## Чего месту не хватает, чтобы работник сразу взялся за дело, — коротко, без точки
@@ -125,6 +141,11 @@ func place_name() -> String:
 ## место говорит это заранее: раньше ошибка раскладки открывалась только после того, как
 ## котика расколдовали и заплатили ему, — он вставал и «ждал сундук» (плейтест, декабрь 2026).
 func setup_problem() -> String:
+	return Tr.shown(setup_word())
+
+
+## То же словом для Tr.pack (Tr.word у наследника): строку по E хост шлёт и герою клиента.
+func setup_word() -> String:
 	return ""
 
 
@@ -391,7 +412,12 @@ func _sleeps_now() -> bool:
 
 ## «спит до рассвета» — и когда проснётся (сторож — «до заката»).
 func _sleep_text() -> String:
-	return tr("спит до рассвета")
+	return Tr.shown(_sleep_word())
+
+
+## То же словом для Tr.pack (наследник меняет слово).
+func _sleep_word() -> String:
+	return Tr.word("спит до рассвета")
 
 
 ## Взять рыбку за смену из казны хозяина: место должно стоять в зоне его копилки, а рыбка
@@ -426,7 +452,7 @@ func _leave_zoneless() -> bool:
 	if to == null:
 		return false
 	var who: String = worker_word()
-	var was: String = place_name()
+	var was: String = place_word()
 	send_worker(to)
 	to._tell_owner(Tr.pack("%s ушёл: %s стоит вне зон копилок. Теперь %s.", [who, was, to.job_word()]), Color(1.0, 0.8, 0.6))
 	return true
@@ -443,19 +469,29 @@ func pay_ready() -> bool:
 ## работники сюда за делом не ходят. "" — место в зоне (или копилок у хозяина ещё нет вовсе:
 ## первая смена расколдованного — даром, копилку просят потом).
 func pail_problem() -> String:
+	return Tr.shown(pail_word())
+
+
+## То же словом для Tr.pack ("" — место в зоне).
+func pail_word() -> String:
 	if linked_pail() != null or FishPail.of_owner(owner_uid).is_empty():
 		return ""
 	# Коротко: у тележки к этой строке добавляется « · ПКМ — повернуть» и « · [X] — забрать».
 	# Не «нет копилки рядом»: копилка может стоять за стеной в двух клетках — зона течёт по
 	# клеткам и сквозь твёрдое не идёт.
-	return tr("вне зон копилок")
+	return Tr.word("вне зон копилок")
 
 
 ## Чего свободному месту не хватает, чтобы работник взялся за дело: сначала своё (сундук,
 ## вода, цель), потом — зона копилки.
 func lacks() -> String:
-	var miss: String = setup_problem()
-	return miss if miss != "" else pail_problem()
+	return Tr.shown(lacks_word())
+
+
+## То же словом для Tr.pack ("" — всего хватает).
+func lacks_word() -> String:
+	var miss: String = setup_word()
+	return miss if miss != "" else pail_word()
 
 
 ## Копилка хозяина, в зоне которой стоит место (FishPail.zone: шаги по клеткам): ближняя с
@@ -687,59 +723,81 @@ func interact(p) -> void:
 	if worker > 0 and mine(p):
 		_pet_t = 1.4
 		_sound("cat_meow", -12.0, 1.4)
-	p.tell(status_line(), Color(0.85, 0.9, 1.0))
+	p.tell(status_pack(), Color(0.85, 0.9, 1.0))
 
 
-## Что сейчас с местом — полной строкой (её говорит E).
+## Что сейчас с местом — полной строкой на языке игрока.
 func status_line() -> String:
+	return Tr.shown(status_pack())
+
+
+## То же для строки герою (E у места): ключ или Tr.pack — переведёт тот, кто прочтёт. E жмёт и
+## герой клиента, а хост говорит на своём языке (ADR-013, Л3).
+func status_pack() -> String:
 	if worker <= 0:
-		var miss: String = lacks()
-		var tail: String = (tr(" А пока: %s.") % miss) if miss != "" else ""
+		var miss: String = lacks_word()
+		var tail: String = Tr.pack(" А пока: %s.", [miss]) if miss != "" else ""
 		if joins_pool() and Workers.pool_size(self) > 0:
-			return tr("%s: место свободно. Работник придёт сам, когда тут появится дело, а у него самого дела не будет.%s") \
-					% [Tr.cap(place_name()), tail]
-		return tr("%s: место свободно. Ночью отбей звёздочку котика-ниндзя или ударь его дважды — расколдуешь, и он останется работать.%s") \
-				% [Tr.cap(place_name()), tail]
-	var who: String = worker_name()
+			return Tr.pack("%s: место свободно. Работник придёт сам, когда тут появится дело, а у него самого дела не будет.%s",
+					[place_word(true), tail])
+		return Tr.pack("%s: место свободно. Ночью отбей звёздочку котика-ниндзя или ударь его дважды — расколдуешь, и он останется работать.%s",
+				[place_word(true), tail])
+	var who: String = worker_word()
 	match state:
 		St.SLEEP:
-			return doing(who, _sleep_text()) + "."
+			return Tr.join([doing_word(who, _sleep_word()), "."], "")
 		St.REST:
-			if pail_problem() != "":
-				return tr("%s ждёт рыбку за смену: место вне зон копилок. Поставь копилку ближе или открой к ней проход.") % who
-			return tr("%s ждёт рыбку за смену: положи рыбки в копилку рядом.") % who
+			if pail_word() != "":
+				return Tr.pack("%s ждёт рыбку за смену: место вне зон копилок. Поставь копилку ближе или открой к ней проход.", [who])
+			return Tr.pack("%s ждёт рыбку за смену: положи рыбки в копилку рядом.", [who])
 		St.COME:
-			return tr("%s идёт сюда работать: на прежнем месте дела не было.") % who
+			return Tr.pack("%s идёт сюда работать: на прежнем месте дела не было.", [who])
 	# Секунда между ходками — тоже работа: причины стоять нет.
 	if state == St.WORK or why == Why.NONE:
-		return tr("%s работает. За смену: %d.") % [who, moved]
-	return tr("%s. За смену: %d.") % [doing(who, _why_text()), moved]
+		return Tr.pack("%s работает. За смену: %d.", [who, moved])
+	return Tr.pack("%s. За смену: %d.", [doing_word(who, _why_word()), moved])
 
 
 ## Что с работником — без имени, для доски хозяйства (FarmBoard): «работает», «спит до
 ## рассвета», «ждёт: сундук полон».
 func state_text() -> String:
+	return Tr.shown(state_word())
+
+
+## То же словом для Tr.pack (строка прилавка с продавцом).
+func state_word() -> String:
 	match state:
 		St.SLEEP:
-			return _sleep_text()
+			return _sleep_word()
 		St.REST:
-			return tr("берёт рыбку за смену") if pay_ready() else tr("ждёт рыбку: %s") % _rest_ask()
+			return Tr.word("берёт рыбку за смену") if pay_ready() else Tr.pack("ждёт рыбку: %s", [_rest_ask_word()])
 		St.COME:
-			return tr("идёт сюда работать")
+			return Tr.word("идёт сюда работать")
 	if state == St.WORK or why == Why.NONE:
-		return _work_text()
-	return _why_text()
+		return _work_word()
+	return _why_word()
 
 
 ## Что сделать хозяину, чтобы работник получил рыбку за смену: место вне зон копилок — до
 ## него должна дотянуться зона (в казне рыбки могут и быть), иначе — в казне пусто.
 func _rest_ask() -> String:
-	return pail_problem() if pail_problem() != "" else tr("наполни копилку")
+	return Tr.shown(_rest_ask_word())
+
+
+## То же словом для Tr.pack.
+func _rest_ask_word() -> String:
+	var far: String = pail_word()
+	return far if far != "" else Tr.word("наполни копилку")
 
 
 ## Чем занят работающий — для доски (наследник: «делает: стекло»).
 func _work_text() -> String:
-	return tr("работает")
+	return Tr.shown(_work_word())
+
+
+## То же словом для Tr.pack (наследник меняет слово).
+func _work_word() -> String:
+	return Tr.word("работает")
 
 
 ## Счёт работника для доски: «за смену 12» ("" — считать пока нечего).
@@ -764,22 +822,27 @@ func short_line() -> String:
 
 ## Почему работник стоит (без точки: и в подсказку, и в строку по E).
 func _why_text() -> String:
+	return Tr.shown(_why_word())
+
+
+## То же словом для Tr.pack (наследник добавляет свои причины и зовёт super()).
+func _why_word() -> String:
 	match why:
 		Why.NO_CHEST:
-			return tr("ждёт: поставь сундук рядом")
+			return Tr.word("ждёт: поставь сундук рядом")
 		Why.CHEST_FULL:
-			return tr("ждёт: сундук полон")
+			return Tr.word("ждёт: сундук полон")
 		Why.NO_TARGET:
-			return tr("ждёт: некуда везти")
+			return Tr.word("ждёт: некуда везти")
 		Why.NO_SOURCE:
-			return tr("ждёт: нет сундука за спиной")
+			return Tr.word("ждёт: нет сундука за спиной")
 		Why.NOTHING:
-			return tr("ждёт: пока нечего нести")
+			return Tr.word("ждёт: пока нечего нести")
 		Why.DONE:
-			return tr("ждёт: заказ выполнен")
+			return Tr.word("ждёт: заказ выполнен")
 		Why.LOCKED:
-			return tr("ждёт: сундук заперт")
-	return tr("работает")
+			return Tr.word("ждёт: сундук заперт")
+	return Tr.word("работает")
 
 
 ## Подсказка: у свободного места — кого оно ждёт, у занятого — что с работником (E гладит

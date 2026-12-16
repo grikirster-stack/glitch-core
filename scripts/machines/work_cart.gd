@@ -36,15 +36,15 @@ func job_key() -> String:
 	return "возит груз на тележке"   # i18n: таблица
 
 
-func place_name() -> String:
-	return tr("тележка")
+func place_key() -> String:
+	return "тележка"   # i18n: таблица
 
 
 ## Тележке нужен сундук за спиной и постройка впереди, которая принимает груз.
-func setup_problem() -> String:
+func setup_word() -> String:
 	if source() == null:
-		return tr("сзади нет сундука")
-	return "" if _has_target() else tr("везти некуда")
+		return Tr.word("сзади нет сундука")
+	return "" if _has_target() else Tr.word("везти некуда")
 
 
 ## Есть ли впереди (не дальше CART_REACH клеток) постройка, куда возят: сундук или то, что
@@ -276,15 +276,15 @@ func logic_hint() -> String:
 	return super() + tr(" · ПКМ — повернуть")
 
 
-func status_line() -> String:
-	var tail: String = (tr(" Возит только: %s.") % Tr.s(DB.item_name(only)).to_lower()) if only != IDs.I.NONE \
-			else tr(" Чтобы возила одно — возьми такую вещь из сундука за ней и нажми E.")
+func status_pack() -> String:
+	var tail: String = Tr.pack(" Возит только: %s.", [Tr.word(DB.item_name(only), true)]) if only != IDs.I.NONE \
+			else Tr.word(" Чтобы возила одно — возьми такую вещь из сундука за ней и нажми E.")
 	if worker > 0 and state == St.IDLE and (why == Why.NO_TARGET or why == Why.NO_SOURCE):
-		return super() + tr(" Тележку можно повернуть: стрелка на столбике — куда везти.") + tail
+		return Tr.join([super(), Tr.word(" Тележку можно повернуть: стрелка на столбике — куда везти."), tail], "")
 	# Сундук за спиной заперт (NetLapse): поворот и образец не помогут — нужен свой сундук.
 	if worker > 0 and state == St.IDLE and why == Why.LOCKED:
-		return super() + tr(" Хозяина сундука за тележкой нет в мире: взять из него нельзя. Поставь за ней свой сундук.")
-	return super() + tail
+		return Tr.join([super(), Tr.word(" Хозяина сундука за тележкой нет в мире: взять из него нельзя. Поставь за ней свой сундук.")], "")
+	return Tr.join([super(), tail], "")
 
 
 func why_short() -> String:

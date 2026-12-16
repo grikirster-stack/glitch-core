@@ -513,6 +513,16 @@ static func names_text(ids: Array) -> String:
 	return ", ".join(names.slice(0, names.size() - 1)) + Tr.s(" и ") + names[names.size() - 1]
 
 
+## То же для Tr.pack: названия и «и» переведёт тот, кому строку покажут.
+static func names_word(ids: Array) -> String:
+	var words: Array = []
+	for id in ids:
+		words.append(Tr.word(DB.item_name(int(id))))
+	if words.size() <= 1:
+		return String(words[0]) if words.size() == 1 else ""
+	return Tr.join([Tr.join(words.slice(0, words.size() - 1)), Tr.word(" и "), words[words.size() - 1]], "")
+
+
 # ------------------------------------------------------------------ ПОКУПАТЕЛЬ
 
 static func customer_name(i: int) -> String:
