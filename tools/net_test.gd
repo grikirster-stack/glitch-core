@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 128
-const SCHEMA_HASH: String = "7d980edc82150485f431e948c67641ef"
+const SCHEMA_PROTO: int = 129
+const SCHEMA_HASH: String = "77d14eaec591698b01eca6449740dbe8"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -408,7 +408,7 @@ func _codec() -> bool:
 	ok("форма «мышка без срока» (2) — туда-обратно в OWN и в строке игрока",
 			int(NetCodec.decode_own(NetCodec.encode_own(tight_own))["form"]) == 2
 			and int(NetCodec.decode_state(NetCodec.encode_state(0, [tight_row], [], []))["players"][0]["form"]) == 2)
-	# Этап К3 (PROTO 127): формы 3 и 4 — саламандра по огненному зелью и саламандра в лаве без срока.
+	# Этап К3 (PROTO 128): формы 3 и 4 — саламандра по огненному зелью и саламандра в лаве без срока.
 	var fire_ok: bool = true
 	for f in [3, 4]:
 		var fire_own: Dictionary = own.duplicate()
@@ -417,6 +417,15 @@ func _codec() -> bool:
 				and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": f}], [], []))["players"][0]["form"]) == f
 	ok("формы «саламандра» (3) и «саламандра в лаве без срока» (4) — туда-обратно в OWN и в строке игрока",
 			fire_ok and 4 <= NetCodec.FORM_MASK)
+	# Этап К3 (PROTO 129): формы 5 и 6 — пингвин по ледяному зелью и пингвин под водой без срока.
+	var ice_ok: bool = true
+	for f in [5, 6]:
+		var ice_own: Dictionary = own.duplicate()
+		ice_own["form"] = f
+		ice_ok = ice_ok and int(NetCodec.decode_own(NetCodec.encode_own(ice_own))["form"]) == f \
+				and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": f}], [], []))["players"][0]["form"]) == f
+	ok("формы «пингвин» (5) и «пингвин под водой без срока» (6) — туда-обратно в OWN и в строке игрока",
+			ice_ok and 6 <= NetCodec.FORM_MASK)
 	var word: int = ob.decode_u16(2)
 	ok("OWN: подарки рассвета — в байтах 2–3 (маска и «ждёт»), восьмой подарок на месте",
 			word == gifts and Perks.pending_of(word) and Perks.count(Perks.mask_of(word)) == 3

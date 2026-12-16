@@ -691,6 +691,9 @@ func _build_item_defs() -> void:
 	# Огненное зелье (ADR-029 § 14, этап К3): своё зелье Адского края — котёл там варит его вместо
 	# мышиного (Brew.potion_of). Выпил (ПКМ где угодно) — полминуты саламандра: лава не жжётся.
 	_add_item_def(IDs.I.FIRE_POTION, "Огненное зелье", Color("#FF7A3A"), "potion", 10, "wave:salamander")   # i18n: таблица
+	# Ледяное зелье (ADR-029 § 15): своё зелье Снега. Выпил — полминуты пингвин: под водой воздух
+	# не кончается, по снегу — на пузе, как на санках.
+	_add_item_def(IDs.I.ICE_POTION, "Ледяное зелье", Color("#8FD8FF"), "potion", 10, "wave:penguin")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()

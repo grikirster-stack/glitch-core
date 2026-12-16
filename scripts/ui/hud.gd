@@ -164,6 +164,11 @@ const HINT_FIRE_POTION: String = "ПКМ — выпить зелье: лава �
 const TOUCH_FIRE_POTION: String = "Тапни — выпить зелье: лава не будет жечься"   # i18n: таблица
 const HINT_SALAMANDER: String = "Ты саламандра — лава не жжётся! Ещё %d с"   # i18n: таблица
 const HINT_SALAMANDER_HOT: String = "Зелье кончилось — всплывай из лавы"   # i18n: таблица
+## Ледяное зелье в лапе и пингвин в воде (ADR-029 § 15): как пить, сколько ещё, что делать.
+const HINT_ICE_POTION: String = "ПКМ — выпить зелье: нырнёшь подо лёд"   # i18n: таблица
+const TOUCH_ICE_POTION: String = "Тапни — выпить зелье: нырнёшь подо лёд"   # i18n: таблица
+const HINT_PENGUIN: String = "Ты пингвин — под водой воздух не кончается! Ещё %d с"   # i18n: таблица
+const HINT_PENGUIN_WET: String = "Зелье кончилось — всплывай, воздуха хватит"   # i18n: таблица
 ## Зелье кончилось, а котику тут тесно (ADR-029, этап К2): мышка ждёт простора.
 const HINT_MOUSE_TIGHT: String = "Котику тут тесно: выберись на простор"   # i18n: таблица
 ## Ближе этого котик-ниндзя «рядом», px: чуть дальше, чем он держится от героя.
@@ -1181,6 +1186,12 @@ func _hint_for(_pos: Vector2) -> String:
 		var ci: int = World.water_life.near(player.global_position)
 		if ci >= 0:
 			return tr(HINT_CATCH) % tr(World.water_life.critter_name(ci))
+	# Пингвин в воде (ADR-029 § 15): сколько ещё; срок вышел — всплывать. На суше — обычные
+	# подсказки: лапы у него работают.
+	if aimed_m == null and player.is_penguin() and player.in_water():
+		if player.penguin_wet:
+			return tr(HINT_PENGUIN_WET)
+		return tr(HINT_PENGUIN) % ceili(player.penguin_t)
 	# Под водой — как плыть.
 	if aimed_m == null and player.head_in_water():
 		return tr(HINT_SWIM)
@@ -1538,6 +1549,8 @@ func _place_hint() -> String:
 		return tr(TOUCH_POTION) if UI.touch_on else tr(HINT_POTION)
 	if not st.is_empty() and DB.item_place(st.id) == "wave:salamander":
 		return tr(TOUCH_FIRE_POTION) if UI.touch_on else tr(HINT_FIRE_POTION)
+	if not st.is_empty() and DB.item_place(st.id) == "wave:penguin":
+		return tr(TOUCH_ICE_POTION) if UI.touch_on else tr(HINT_ICE_POTION)
 	if not st.is_empty() and DB.item_place(st.id).begins_with("wave:"):
 		return tr(TOUCH_FEATHER) if UI.touch_on else tr(HINT_FEATHER)
 	# Горнолыжный курорт (docs/ski.md): санки, лыжи, доска в руке; шейпер — по снегу.

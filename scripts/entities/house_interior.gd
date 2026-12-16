@@ -755,8 +755,11 @@ func recipe_book(p) -> String:
 	if p == null or p.get("inv") == null or not bool(p.inv.call("has_seen", IDs.I.CAULDRON)):
 		return ""
 	var gift: Dictionary = {"gift": Cauldron.names([Cauldron.world_recipe()[1]])}
-	if Brew.potion_of(World.biome) == IDs.I.FIRE_POTION:   # своё зелье Адского края (ADR-029 § 14)
-		return Tr.f("Старая книжка с рецептами: «Огненное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл».", gift)
+	match Brew.potion_of(World.biome):   # своё зелье края (ADR-029 § 14–15)
+		IDs.I.FIRE_POTION:
+			return Tr.f("Старая книжка с рецептами: «Огненное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл».", gift)
+		IDs.I.ICE_POTION:
+			return Tr.f("Старая книжка с рецептами: «Ледяное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл».", gift)
 	return Tr.f("Старая книжка с рецептами: «Мышиное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл».", gift)
 
 
