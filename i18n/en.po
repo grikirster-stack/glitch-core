@@ -19064,6 +19064,18 @@ msgid "старейшина"
 msgstr "elder"
 
 #: scripts/world/voyage.gd
+msgid "[E] — забрать из трюма всё: %d %s"
+msgstr "[E] — take everything from the hold: %d %s"
+
+#: scripts/world/voyage.gd
+msgid "[E] — забрать из трюма: %s"
+msgstr "[E] — take from the hold: %s"
+
+#: scripts/world/voyage.gd
+msgid "[E] — положить в трюм: %s ×%d"
+msgstr "[E] — put in the hold: %s ×%d"
+
+#: scripts/world/voyage.gd
 msgid "Рюкзак тут свой: у каждого мира — свои вещи. Рыбки, навыки и наряд — с тобой."
 msgstr "Your backpack here is separate: each world has its own items. Your fish, skills and outfit stay with you."
 
@@ -19074,6 +19086,25 @@ msgstr "The neighboring world did not answer — the catcopter came back."
 #: scripts/world/voyage.gd
 msgid "Твой котик в мире «%s» — летим к нему…"
 msgstr "Your kitty is in the world “%s” — flying there…"
+
+#: scripts/world/voyage.gd
+msgid "Трюм возит груз в другие миры — рейсов туда отсюда нет."
+msgstr "The hold carries cargo to other worlds — there are no flights there from here."
+
+#: scripts/world/voyage.gd
+msgid "Трюм пуст. Возьми в лапу то, что повезёшь в другой мир, — и E"
+msgstr "The hold is empty. Hold what you'll take to another world — and press E"
+
+#: scripts/world/voyage.gd
+msgid "Трюм — в кабине котолёта: зайди внутрь."
+msgstr "The hold is in the catcopter cabin: go inside."
+
+#: scripts/world/voyage.gd
+#: scripts/world/world_hold.gd
+msgid "стопка"
+msgid_plural "стопок"
+msgstr[0] "stack"
+msgstr[1] "stacks"
 
 #: scripts/world/workers.gd
 msgid " Ещё одного откроет %s звезда прилавка."
@@ -19161,6 +19192,54 @@ msgid "работник"
 msgid_plural "работников"
 msgstr[0] "worker"
 msgstr[1] "workers"
+
+#: scripts/world/world_hold.gd
+msgid "Блоки этого мира в других мирах — другие: их в трюм не берут."
+msgstr "This world's blocks are different in other worlds: the hold won't take them."
+
+#: scripts/world/world_hold.gd
+msgid "В трюме котолёта твой груз: {n} {stacks}. Зайди в кабину — E у ящика «Трюм»."
+msgstr "Your cargo is in the catcopter hold: {n} {stacks}. Go into the cabin — E at the “Hold” crate."
+
+#: scripts/world/world_hold.gd
+msgid "Возьми в лапу то, что повезёшь в другой мир, — и E у трюма."
+msgstr "Hold what you'll take to another world — and press E at the hold."
+
+#: scripts/world/world_hold.gd
+msgid "Груз в другой мир возят только игроки с профилем."
+msgstr "Only players with a profile can send cargo to another world."
+
+#: scripts/world/world_hold.gd
+msgid "Груз не полетел — он остался в трюме мира «{world}»."
+msgstr "The cargo didn't fly — it stayed in the hold of the world “{world}”."
+
+#: scripts/world/world_hold.gd
+msgid "Забрал из трюма всё: {n} {stacks}."
+msgstr "Took everything from the hold: {n} {stacks}."
+
+#: scripts/world/world_hold.gd
+msgid "Положил в трюм: {item} ×{n}. Полетишь в другой мир — груз полетит с тобой."
+msgstr "Put in the hold: {item} ×{n}. Fly to another world, and the cargo flies with you."
+
+#: scripts/world/world_hold.gd
+msgid "Рюкзак полон — часть груза осталась в трюме."
+msgstr "Your backpack is full — some of the cargo stayed in the hold."
+
+#: scripts/world/world_hold.gd
+msgid "Трюм полон: {n} {stacks}. Забери что-нибудь — E с пустой лапой."
+msgstr "The hold is full: {n} {stacks}. Take something out — E with an empty paw."
+
+#: scripts/world/world_hold.gd
+msgid "Трюм пуст. Возьми в лапу то, что повезёшь в другой мир, — и E у трюма."
+msgstr "The hold is empty. Hold what you'll take to another world — and press E at the hold."
+
+#: scripts/world/world_hold.gd
+msgid "Это в другой мир не возят."
+msgstr "This can't be taken to another world."
+
+#: scripts/world/world_hold.gd
+msgid "Это мир дарит новичкам — отсюда его не вывозят."
+msgstr "This world gives it to newcomers — it can't be taken out of here."
 
 #: scripts/world/worm_pets.gd
 msgid " Любимое — %s: два сердечка сразу."
