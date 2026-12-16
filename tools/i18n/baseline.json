@@ -5,7 +5,6 @@
  "scripts/core/skills.gd": 1,
  "scripts/entities/house_interior.gd": 41,
  "scripts/machines/keeper_post.gd": 34,
- "scripts/machines/mail_pad.gd": 24,
  "scripts/main.gd": 17,
  "scripts/net/links.gd": 3,
  "scripts/ui/journal_panel.gd": 57,
@@ -14,7 +13,6 @@
  "scripts/world/chronicle.gd": 19,
  "scripts/world/farm_board.gd": 14,
  "scripts/world/keeper_rules.gd": 22,
- "scripts/world/mail.gd": 36,
  "scripts/world/village.gd": 25,
  "scripts/world/voyage.gd": 128
 }
