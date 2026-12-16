@@ -110,12 +110,15 @@ func _tasks() -> void:
 		var key: String = String(DailyWorld.task_of(n)["key"])
 		var before: String = String(DailyWorld.task_of(DailyWorld.number(DailyWorld.day_before(date)))["key"])
 		var after: String = String(DailyWorld.task_of(DailyWorld.number(_next_day(date)))["key"])
-		if not DailyWorld.KRAI_KEYS.has(key) or key == before or key == after:
+		var city: bool = DailyWorld.krai_of(n) == Biomes.CITY
+		if (city and key != "errand") or (not city and not DailyWorld.KRAI_KEYS.has(key)) or key == before or key == after:
 			bad.append("%d: %s (%s/%s)" % [n, key, before, after])
 		for d in 7:
 			date = _next_day(date)
-	ok("тридцать суббот подряд: задание края — из выполнимых в любом краю и не такое, как вчера и завтра",
+	ok("тридцать суббот подряд: в Городе — «выполни поручение города», в других краях — выполнимое в любом краю; не как вчера и завтра",
 			bad.is_empty(), str(bad))
+	ok("поручение города — задание только для Города: на лугу его не выполнить", not DailyTask.possible("errand")
+			and String(DailyWorld.task_of(20270102)["key"]) == "errand" and DailyWorld.krai_of(20270102) == Biomes.CITY)
 	ok("19 декабря по кругу — «труба своего дома», а в краю — «спустись на пятьдесят клеток»; 20-е — как было",
 			String(DailyWorld.task_of(N)["key"]) == "deep" and String(DailyWorld.task_of(20261220)["key"]) == "shades"
 			and String(DailyWorld.task_of(20261218)["key"]) == "seeds")

@@ -6396,6 +6396,10 @@ msgid "выполни задание жителя Мурграда"
 msgstr "complete a task for a Murgrad villager"
 
 #: scripts/core/daily_world.gd
+msgid "выполни поручение города"
+msgstr "do a city errand"
+
+#: scripts/core/daily_world.gd
 msgid "декабря"
 msgstr "December"
 
