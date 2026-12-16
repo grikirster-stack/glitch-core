@@ -330,8 +330,10 @@ jobs:
           apk="build/out/glitch-core-$TAG-android.apk"
           godot --headless --path . --export-release "Android" "$apk" 2>&1 | tee "$RUNNER_TEMP/export-android.log"
           test -s "$apk" || { echo "::error::APK не собран"; exit 1; }
-          grep -q "BUILD SUCCESSFUL" "$RUNNER_TEMP/export-android.log" \
-            || { echo "::error::APK собран не через Gradle"; exit 1; }
+          # Журнал Gradle Godot в консоль не выводит — сборку через Gradle видно по её выходу.
+          find android/build/build/outputs -name '*.apk' | grep -q . \
+            || { echo "::error::APK собран не через Gradle: в android/build/build/outputs пусто"; exit 1; }
+          find android/build/build/outputs -name '*.apk' -exec ls -la {} +
           ls -la "$apk"
 
       - name: Проверка APK (apksigner, aapt)
