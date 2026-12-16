@@ -96,12 +96,37 @@ func run() -> void:
 	ok("крона дерева с любой ДНК — в пределах картинки и не мельче куста", outside.is_empty(), str(outside))
 	ok("без ДНК крона — как у вида", PixelFlora._crown_fit(Dna.NONE, Vector2(52, 46), Vector2(44, 26)) == [Vector2(52, 46), Vector2(44, 26)])
 
+	# --- 2а. Ген окраса (#955: «ДНК не только с нашивки»): окрас посадившего — кора.
+	var coat: int = Avatar.resolve(int(player.look), Profile.Look.COLOR)
+	var m_heart: int = Dna.with_coat(d_heart, coat)
+	var m_fish: int = Dna.with_coat(d_fish, coat)
+	var ginger: int = Dna.with_coat(d_heart, 2)
+	ok("ген окраса: ложится поверх генов нашивки, читается обратно; без нашивки окрасу некуда лечь; чужой номер — гена нет",
+			Dna.coat(ginger) == 2 and Dna.coat(d_heart) == -1 and Dna.with_coat(Dna.NONE, 2) == Dna.NONE
+			and Dna.coat(Dna.with_coat(d_heart, 99)) == -1 and Dna.with_coat(ginger, 5) == Dna.with_coat(d_heart, 5)
+			and Dna.color_index(ginger, 0) == Dna.color_index(d_heart, 0) and Dna.mass(ginger) == Dna.mass(d_heart),
+			"%d %d" % [Dna.coat(ginger), Dna.coat(Dna.with_coat(d_heart, 99))])
+	ok("ДНК с геном окраса — настоящая ДНК; номер окраса больше, чем окрасов, — не ДНК",
+			Dna.clean(ginger) == ginger and Dna.clean(Dna.with_coat(d_heart, Avatar.CAT_COATS.size() - 1)) != Dna.NONE
+			and Dna.clean(d_heart | (31 << Dna.COAT_SHIFT)) == Dna.NONE)
+	var base_bark: PackedColorArray = PixelFlora._cols(PixelFlora.BARK["green"])
+	var snow_bark: PackedColorArray = Dna.bark(Dna.with_coat(d_heart, 5), base_bark)    # Снежок — белый
+	var coal_bark: PackedColorArray = Dna.bark(Dna.with_coat(d_heart, 3), base_bark)    # Уголёк — чёрный
+	var ginger_bark: PackedColorArray = Dna.bark(ginger, base_bark)                       # Рыжик
+	ok("кора — от окраса: у белого котика ствол светлее обычного, у чёрного — темнее, у рыжего — рыжее; без гена — обычная",
+			Dna.bark(d_heart, base_bark) == base_bark and snow_bark.size() == base_bark.size()
+			and snow_bark[0].get_luminance() > base_bark[0].get_luminance()
+			and coal_bark[0].get_luminance() < base_bark[0].get_luminance()
+			and ginger_bark[1].r - ginger_bark[1].b > base_bark[1].r - base_bark[1].b,
+			"%s | %s | %s" % [snow_bark[0].to_html(false), coal_bark[0].to_html(false), ginger_bark[1].to_html(false)])
+
 	# --- 3. Котик с нашивкой сажает семечко.
 	player.set_chest(heart)
 	ok("у котика с нашивкой есть ДНК", player.dna == d_heart)
 	var apple: Plant = await _plant(IDs.I.SEED_APPLE)
-	ok("росток взял ДНК посадившего, об этом сказано", apple != null and apple.dna == d_heart
-			and note_has("взял твою ДНК — красный и белый"), "ДНК %d" % (apple.dna if apple != null else -1))
+	ok("росток взял ДНК посадившего — нашивку и окрас, об этом сказано", apple != null and apple.dna == m_heart
+			and Dna.coat(apple.dna) == coat and note_has("взял твою ДНК — красный и белый"),
+			"ДНК %d" % (apple.dna if apple != null else -1))
 	# Кто посадил (#1067): ник — на день посадки; табличка — пока герой рядом.
 	var nick: String = String(player.nick)
 	ok("росток помнит, кто его посадил: табличка «посадил котик …» видна, пока герой стоит рядом", apple != null
@@ -118,8 +143,8 @@ func run() -> void:
 	# --- 4. Сменил нашивку: старое дерево прежнее, новое — по новой.
 	player.set_chest(fish)
 	var sakura: Plant = await _plant(IDs.I.SEED_SAKURA)
-	ok("сменил нашивку — новое дерево с новой ДНК, старое — с прежней", sakura != null and sakura.dna == d_fish
-			and apple != null and apple.dna == d_heart)
+	ok("сменил нашивку — новое дерево с новой ДНК, старое — с прежней", sakura != null and sakura.dna == m_fish
+			and apple != null and apple.dna == m_heart)
 	ok("герой ушёл к другому ростку — у первого таблички нет, у нового есть", apple != null and sakura != null
 			and not apple.by_shown() and sakura.by_shown() and sakura.by == nick
 			and _tag(apple) == "" and _tag(sakura) == sakura.by_text(), "«%s», «%s»" % [_tag(apple), _tag(sakura)])
@@ -174,7 +199,7 @@ func run() -> void:
 		return
 	var specs: Array = World.plant_specs()
 	ok("в записи растения ДНК — шестое поле, ник посадившего — седьмое; у дерева генератора их нет",
-			(specs[apple.index] as Array).size() == 7 and int(specs[apple.index][5]) == d_heart
+			(specs[apple.index] as Array).size() == 7 and int(specs[apple.index][5]) == m_heart
 			and String(specs[apple.index][6]) == nick and (specs[plain.index] as Array).size() == 7
 			and int(specs[plain.index][5]) == Dna.NONE and String(specs[plain.index][6]) == nick
 			and (specs[0] as Array).size() == 5, str(specs[apple.index]))
@@ -214,8 +239,8 @@ func run() -> void:
 	var applied: bool = Save.apply(Save.decode(Save.encode(Save.gather())))
 	apple = World.plants[ia] if ia < World.plants.size() else null
 	sakura = World.plants[isk] if isk < World.plants.size() else null
-	ok("сохранение и загрузка: ДНК у деревьев та же", applied and apple != null and sakura != null
-			and apple.kind == "apple" and apple.dna == d_heart and sakura.dna == d_fish,
+	ok("сохранение и загрузка: ДНК у деревьев та же — и ген окраса", applied and apple != null and sakura != null
+			and apple.kind == "apple" and apple.dna == m_heart and sakura.dna == m_fish,
 			"применено %s" % str(applied))
 	ok("сохранение и загрузка: и подпись у деревьев та же", apple != null and sakura != null and apple.by == nick
 			and sakura.by == nick and ip < World.plants.size() and (World.plants[ip] as Plant).by == nick,
