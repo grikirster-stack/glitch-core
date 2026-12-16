@@ -2666,7 +2666,7 @@ msgstr "Las sombras no son malas. Solo copian lo que hicimos ayer."
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
 msgid "Тени подкрались слишком близко. Ничего: у котиков девять жизней."
-msgstr "Las sombras se acercaron demasiado. No pasa nada: los gatitos tienen siete vidas."
+msgstr "Las sombras se acercaron demasiado. No pasa nada: los gatitos tienen nueve vidas."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
