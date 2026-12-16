@@ -1306,6 +1306,7 @@ msgstr "ore %d"
 #: scripts/entities/house_interior.gd
 #: scripts/machines/fish_pail.gd
 #: scripts/machines/ski_rental.gd
+#: scripts/world/mail.gd
 msgid "рыбка"
 msgid_plural "рыбок"
 msgstr[0] "fish"
@@ -10620,6 +10621,10 @@ msgid "Почини камнем или хламом"
 msgstr "Fix it with stone or scrap"
 
 #: scripts/machines/mail_pad.gd
+msgid "И ещё пришлют из его излишков: %s × %d."
+msgstr "The neighbour will also send some spare goods: %s × %d."
+
+#: scripts/machines/mail_pad.gd
 msgid "Это настоящий мир: посылку получит его сосед — %s."
 msgstr "This is a real world: the parcel goes to its neighbour, %s."
 
@@ -19275,6 +19280,14 @@ msgstr "Cat City"
 #: scripts/world/mail.gd
 msgid "Грибному лесу"
 msgstr "the Mushroom forest"
+
+#: scripts/world/mail.gd
+msgid "Мир «%s» доплатил за посылку: %s. Ищи у почтовой площадки."
+msgstr "The world “%s” paid extra for the parcel: %s. Look by the mail pad."
+
+#: scripts/world/mail.gd
+msgid "Мир «{world}» доплатил за посылку рыбками: {n} {fish} — излишка у соседа не нашлось."
+msgstr "The world “{world}” paid extra for the parcel in fish: {n} {fish} — the neighbour had nothing spare."
 
 #: scripts/world/mail.gd
 msgid "Миру «%s»"
