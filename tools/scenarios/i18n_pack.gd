@@ -6,7 +6,8 @@ extends ScenarioBase
 ##    (Tr.plural), вложенная строка; подстановки списком и по именам;
 ##  * сток: уведомление героя (Player._notify), общая строка (NetCoop.team_notify) и событие
 ##    NOTIFY, пришедшее по сети (кодек несёт упакованную строку как есть), — на языке игрока;
-##  * «… прилетел из мира …» (Links) — упакованной строкой;
+##  * «… прилетел из мира …» (Links) и строки героя (player.gd: шаблон, слово со строчной буквы,
+##    список через запятую) — упакованной строкой;
 ##  * отказ хоста при входе: «версии разные…» хост шлёт по-прежнему русской строкой (её понимает
 ##    и старая игра), получатель переводит её с теми же числами (Net.reason_shown), а
 ##    MainMenu.version_hint всё так же знает, кому обновляться; причина «недопустимый ник» —
@@ -31,7 +32,10 @@ func run() -> void:
 			and String(ru.get("отказ/протокол", "")) == "версии разные: протокол хоста %d, у вас %d" % [Net.PROTO, Net.PROTO + 1]
 			and String(ru.get("отказ/ник", "")) == "недопустимый ник: недопустимый символ «!»"
 			and String(ru.get("прилёт", "")) == "Котик прилетел из мира «%s»!" % WORLD
-			and String(ru.get("по числу", "")) == "И ещё 3 дела ждут.", str(ru))
+			and String(ru.get("по числу", "")) == "И ещё 3 дела ждут."
+			and String(ru.get("слово/строчное", "")) == "Котячья удача! Ещё уголь"
+			and String(ru.get("список", "")) == "Ням! Яблоко: +20 здоровья, −10 усталости"
+			and String(ru.get("герой/прокат", "")) == "Срок проката вышел: прокат забрал санки", str(ru))
 	_robust()
 	_reasons_raw()
 	Tr.set_language(EN, false)
@@ -53,6 +57,13 @@ func _lines() -> Dictionary:
 	out["вложенная"] = Tr.shown(Tr.pack("недопустимый ник: %s", [Tr.pack("короче %d символов", [2])]))
 	out["по числу"] = Tr.shown(Tr.pack("И ещё {n} {deeds}.", {"n": 3, "deeds": Tr.plural(3, ["дело ждёт", "дела ждут", "дел ждут"])}))
 	out["слово"] = Tr.shown(Tr.word("Котик"))
+	out["слово/строчное"] = Tr.shown(Tr.pack("Котячья удача! Ещё %s", [Tr.word("Уголь", true)]))
+	out["список"] = Tr.shown(Tr.pack("Ням! %s: %s", [Tr.word("Яблоко"),
+			Tr.join([Tr.pack("+%d здоровья", [20]), Tr.pack("−%d усталости", [10])])]))
+	# Строка героя из player.gd: прокат забрал снаряжение — шаблон передан функции (_rent_return).
+	_notes.clear()
+	player._rent_return(IDs.I.SLED, "Срок проката вышел: прокат забрал %s")
+	out["герой/прокат"] = _last_note()
 	# Сток: свой герой, вся команда и событие NOTIFY, пришедшее от хоста.
 	var arrived: String = Tr.pack("{who} прилетел из мира «{world}»!", {"who": Tr.word("Котик"), "world": WORLD})
 	_notes.clear()
@@ -131,8 +142,12 @@ func _check(ru: Dictionary, en: Dictionary) -> void:
 		var line: String = String(en[key])
 		if line == "" or has_cyrillic(line) or line == String(ru.get(key, "")):
 			bad.append("%s: «%s»" % [key, line])
-	ok("по-английски все %d строк — без кириллицы и не русские" % en.size(), bad.is_empty() and en.size() >= 14,
+	ok("по-английски все %d строк — без кириллицы и не русские" % en.size(), bad.is_empty() and en.size() >= 17,
 			" | ".join(bad.slice(0, 6)))
+	ok("слово со строчной, список и строка героя: «%s», «%s», «%s»" % [en.get("слово/строчное"), en.get("список"), en.get("герой/прокат")],
+			String(en.get("слово/строчное", "")) == "Kitty luck! One more coal"
+			and String(en.get("список", "")) == "Yum! Apple: +20 health, −10 tiredness"
+			and String(en.get("герой/прокат", "")) == "The rental time is up: the rental stand took back the sled")
 	ok("подстановки на месте: «%s», «%s», «%s»" % [en.get("прилёт"), en.get("по числу"), en.get("вложенная")],
 			String(en.get("прилёт", "")) == "Kitty flew in from the world “%s”!" % WORLD
 			and String(en.get("прилёт/ник", "")) == "Murzik flew in from the world “%s”!" % WORLD

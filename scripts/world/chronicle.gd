@@ -414,10 +414,10 @@ static func nick_of(h) -> String:
 static func head(rec: Dictionary, keeper: bool) -> String:
 	var a: int = int(rec.get("a", 0))
 	var b: int = int(rec.get("b", a))
-	var out: String = "Смена %d" % a if a == b else "Смены %d–%d" % [a, b]
+	var out: String = Tr.s("Смена %d") % a if a == b else Tr.s("Смены %d–%d") % [a, b]
 	var who: Array = rec.get("who", [])
 	if not who.is_empty():
-		out += " · %s: %s" % ["в гостях" if keeper else "играли", names(who, WHO_SHOWN)]
+		out += " · %s: %s" % [Tr.s("в гостях") if keeper else Tr.s("играли"), names(who, WHO_SHOWN)]
 	return out
 
 
@@ -431,14 +431,14 @@ static func head(rec: Dictionary, keeper: bool) -> String:
 static func sentences(rec: Dictionary, keeper_name: String = "", own_names: bool = true) -> PackedStringArray:
 	var ev: Array = rec.get("ev", [])
 	var parts: PackedStringArray = PackedStringArray()
-	_flights(parts, ev, "in", "Рейс из мира «%s»: %s")
+	_flights(parts, ev, "in", "Рейс из мира «%s»: %s")   # i18n: таблица — шаблон переводит _flights
 	var work: PackedStringArray = PackedStringArray()
 	var counts: Dictionary = rec.get("n", {})
 	for pair in WORK:
 		if int(counts.get(pair[0], 0)) > 0:
 			work.append("%s: %d" % [Tr.s(String(pair[1])), int(counts[pair[0]])])
 	if not work.is_empty():
-		parts.append("%s — %s" % [keeper_name if keeper_name != "" else "Сосед", ", ".join(work)])
+		parts.append("%s — %s" % [keeper_name if keeper_name != "" else Tr.s("Сосед"), ", ".join(work)])
 	var built: PackedStringArray = PackedStringArray()
 	var own: PackedStringArray = PackedStringArray()
 	var own_more: int = 0
@@ -456,29 +456,29 @@ static func sentences(rec: Dictionary, keeper_name: String = "", own_names: bool
 				if int(e[3]) > 0:
 					gifts.append("%s — %d" % [String(e[1]), int(e[3])])
 	if not built.is_empty():
-		parts.append("%s: %s" % ["Новая постройка" if built.size() == 1 else "Новые постройки", ", ".join(built)])
+		parts.append("%s: %s" % [Tr.s("Новая постройка") if built.size() == 1 else Tr.s("Новые постройки"), ", ".join(built)])
 	if not own.is_empty():
-		parts.append("Придумано и построено: %s%s" % [", ".join(own), " и ещё %d" % own_more if own_more > 0 else ""])
+		parts.append(Tr.s("Придумано и построено: %s%s") % [", ".join(own), Tr.s(" и ещё %d") % own_more if own_more > 0 else ""])
 	elif own_more > 0:
-		parts.append("Придумано и построено своих построек: %d" % own_more)
+		parts.append(Tr.s("Придумано и построено своих построек: %d") % own_more)
 	for e in ev:
 		if String(e[0]) == "mine":
 			parts.append(Tr.s("Порода в шахте соседа кончилась — открыта новая рядом, уже %d-я") % int(e[3]))
 	if not gifts.is_empty():
-		parts.append("Помощь соседу блоками: %s" % ", ".join(gifts))
+		parts.append(Tr.s("Помощь соседу блоками: %s") % ", ".join(gifts))
 	_posts(parts, ev)
 	for e in ev:
 		match String(e[0]):
 			"jump":
-				parts.append("Рекорд прыжка: %d м — %s" % [int(e[3]), String(e[1])])
+				parts.append(Tr.s("Рекорд прыжка: %d м — %s") % [int(e[3]), String(e[1])])
 			"speed":
-				parts.append("Рекорд скорости: %d км/ч — %s" % [int(e[3]), String(e[1])])
+				parts.append(Tr.s("Рекорд скорости: %d км/ч — %s") % [int(e[3]), String(e[1])])
 			"raid":
-				parts.append("Отбито налётов теней: %d" % int(e[3]))
+				parts.append(Tr.s("Отбито налётов теней: %d") % int(e[3]))
 			"hit":
-				parts.append("Налётов с поломками: %d" % int(e[3]))
+				parts.append(Tr.s("Налётов с поломками: %d") % int(e[3]))
 			"signal":
-				parts.append("К звёздам ушёл сигнал №%d" % int(e[3]))
+				parts.append(Tr.s("К звёздам ушёл сигнал №%d") % int(e[3]))
 			"brew":
 				parts.append(Tr.s("Найден секретный рецепт края — %s") % String(e[1]) if String(e[1]) != ""
 						else Tr.s("Найден секретный рецепт края"))
@@ -489,7 +489,7 @@ static func sentences(rec: Dictionary, keeper_name: String = "", own_names: bool
 				# Кто первый пришёл, тот и забирает: постройки ничьи, их можно разобрать.
 				parts.append((Tr.s("Хозяйство котика %s стало общим — построек: %d") % [String(e[1]), int(e[3])])
 						if String(e[1]) != "" else Tr.s("Давно оставленное хозяйство стало общим — построек: %d") % int(e[3]))
-	_flights(parts, ev, "out", "Рейс в мир «%s»: %s")
+	_flights(parts, ev, "out", "Рейс в мир «%s»: %s")   # i18n: таблица — шаблон переводит _flights
 	return parts
 
 
@@ -527,7 +527,7 @@ static func _flights(parts: PackedStringArray, ev: Array, kind: String, pattern:
 		if not (by_world[world] as Array).has(String(e[1])):
 			(by_world[world] as Array).append(String(e[1]))
 	for world in order:
-		parts.append(pattern % [world, names(by_world[world], WHO_SHOWN)])
+		parts.append(Tr.s(pattern) % [world, names(by_world[world], WHO_SHOWN)])
 
 
 ## Посылки почтой по мирам: «Посылки почтой из мира «Мурград»: Кира — 12, Тим — 6».
@@ -554,7 +554,7 @@ static func names(who: Array, shown: int) -> String:
 		out.append(String(who[i]))
 	var text: String = ", ".join(out)
 	if who.size() > shown:
-		text += " и ещё %d" % (who.size() - shown)
+		text += Tr.s(" и ещё %d") % (who.size() - shown)
 	return text
 
 
