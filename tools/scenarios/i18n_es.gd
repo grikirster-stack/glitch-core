@@ -4,6 +4,8 @@ extends ScenarioBase
 ##    человек, он не помечен готовым и испанскому телефону сам не включается;
 ##  * каталог полный: у каждой строки английского каталога есть испанский перевод, и в
 ##    испанских строках нет кириллицы, кроме имён подстановок вроде {имя};
+##  * заметки о предметах — в тех же пределах длины, что русские (шапка item_notes.gd):
+##    «что это», «где взять», жилы, шаги «как пользоваться» и «как добыть» под входом рецепта;
 ##  * по-испански «Назад» — «Atrás», слово по числу — по правилам языка (один — «viaje»,
 ##    0, 2, 5, 21 — «viajes»), дробь — с запятой, имя в кавычках — «ёлочками»;
 ##  * слова клавиатуры в испанских строках телефон меняет так же, как в русских: каждая пара
@@ -40,6 +42,7 @@ func run() -> void:
 	_basics()
 	_names()
 	_catalog()
+	_notes()
 	_touch(actions)
 	Tr.set_language(Tr.SOURCE, false)
 	ok("снова по-русски — строки прежние", Tr.language() == Tr.SOURCE and tr("Назад") == "Назад"
@@ -139,6 +142,42 @@ func _catalog() -> void:
 		if has_cyrillic(names.sub(String(text), "", true)):
 			_bad.append(String(text))
 	ok("в испанских строках нет кириллицы, кроме имён подстановок", _bad.is_empty(), " | ".join(_bad.slice(0, 6)))
+
+
+## Заметки о предметах по-испански: перевод есть, без кириллицы и точки в конце, не длиннее,
+## чем позволено русским (ItemNotes.ABOUT_MAX, SOURCE_MAX, HOWTO_MAX): строка «Имя — текст»
+## встаёт в оповещение телефона, «как добыть» — под вход рецепта.
+func _notes() -> void:
+	_bad = PackedStringArray()
+	var count: int = 0
+	for id in ItemNotes.ABOUT:
+		count += 1
+		_note_fits("что это", int(id), ItemNotes.about(int(id)), String(ItemNotes.ABOUT[id]), ItemNotes.ABOUT_MAX)
+	for id in ItemNotes.SOURCE:
+		count += 1
+		_note_fits("где взять", int(id), ItemNotes.source(int(id)), String(ItemNotes.SOURCE[id]), ItemNotes.SOURCE_MAX)
+	for id in ItemNotes.VEINS:
+		count += 1
+		_note_fits("жила", int(id), ItemNotes.how_to_get(int(id)), String(ItemNotes.VEINS[id]), ItemNotes.SOURCE_MAX)
+	for id in ItemNotes.HOWTO:
+		var steps: PackedStringArray = ItemNotes.howto(int(id))
+		for k in steps.size():
+			count += 1
+			_note_fits("шаг %d" % (k + 1), int(id), steps[k], String(ItemNotes.HOWTO[id][k]), ItemNotes.HOWTO_MAX)
+	for r in DB.recipes:
+		for k in r["in"].keys():
+			var how: String = ItemNotes.how_to_get(int(k))
+			var line: String = "как добыть «%s» (%d): %s" % [DB.item_name(int(k)), how.length(), how]
+			if (how.length() > ItemNotes.SOURCE_MAX or has_cyrillic(how)) and not _bad.has(line):
+				_bad.append(line)
+	ok("заметки о предметах по-испански (%d) — не длиннее русских пределов: «что это» %d, «где взять» и «как добыть» %d, шаг %d знаков" % [
+			count, ItemNotes.ABOUT_MAX, ItemNotes.SOURCE_MAX, ItemNotes.HOWTO_MAX], _bad.is_empty() and count > 300,
+			"%d: %s" % [_bad.size(), " | ".join(_bad.slice(0, 6))])
+
+
+func _note_fits(what: String, id: int, shown: String, source: String, limit: int) -> void:
+	if shown == "" or shown == source or has_cyrillic(shown) or shown.length() > limit or shown.ends_with("."):
+		_bad.append("%s «%s» (%d): %s" % [what, DB.item_name(id), shown.length(), shown])
 
 
 ## Телефон: слова клавиатуры в испанских строках, глагол действия, дуга ядра.
