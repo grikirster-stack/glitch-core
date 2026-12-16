@@ -335,7 +335,7 @@ godot --headless --path . -- --scenario=night,ruin_cache --seed=4242
 поровну по времени: долгие сценарии раскладываются жадно по замерам CI из
 `CI_SECONDS` в `tools/scenarios/scenario_runner.gd` (остальные считаются по 4 с).
 Новый сценарий дольше 15 с допишите туда — иначе он может упереть одну часть в лимит.
-Реестр — 286 сценариев (`ScenarioRunner.REGISTRY`), сетевых — 93 (`MpRunner.MP_REGISTRY`).
+Реестр — 287 сценариев (`ScenarioRunner.REGISTRY`), сетевых — 93 (`MpRunner.MP_REGISTRY`).
 В реальном времени весь реестр идёт ~31 мин на сид. Ожидания сценариев считаются по
 игровому времени (`ScenarioRunner.sim_time`), поэтому прогон можно не привязывать к часам
 стены: с `--fixed-fps 60` (перед `--path`) кадр — ровно 1/60 с игрового времени, и тот же
@@ -1635,6 +1635,16 @@ things are waiting.», «nickname not allowed: shorter than 2 characters»; от
 помощь блоками, рекорды, налёты, сигнал), причины канатки «канат не натянуть» и «гондолу не повесить» (ключи —
 переводит сток героя), рекорд курорта герою («Resort record: a 9 m jump!») и фразы соседа по умолчанию с ником и
 без («Hi, Kira! I live here.», «Look, what a patch I've sewn!»).
+
+Почтовая площадка и письма краёв по-английски (этап Л3в) — сценарий `-- --scenario=i18n_mail`: по-русски
+строка заказа прежняя («Снегу нужно: Бревно × 30 — заплатят 4 рыбки, уже лежит в сундуке рядом.») и в
+конце, снова по-русски, — те же строки; по-английски 22 строки без кириллицы — строки E площадки (заказ
+края и мира: «Order for Snow: Log × 30 — they pay 4 fish, already in the chest nearby.», «more than 6
+squares from the pad: carry it over», ход цены, «This is a real world: …», сундука нет, ракета в пути),
+шесть подсказок над хотбаром, «площадка ничья», чужая площадка («This is Tim's mail pad»), рассвет одной
+строкой («The mail rocket is back: 4 fish. Letter from Snow: “…” The rocket took off: Snow — Log × 30, the
+Mountains — Coal × 20. … The rocket didn't take off: …»), письмо мира созвездия с именем соседа; все 24
+письма краёв переведены. Строки хозяину — `Tr.pack`: их переводит тот, кому их говорят (`mp_mail`).
 
 Кампания по-английски (этап Л1г) — сценарий `-- --scenario=i18n_campaign` (наследник
 `campaign_common`): таблицы глав (`flight_script.gd`) — русские ключи, по-русски станции, этапы,

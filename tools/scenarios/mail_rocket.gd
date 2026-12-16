@@ -210,7 +210,7 @@ func _first_day() -> void:
 	chest.receive_item(IDs.I.COAL, Balance.MAIL_FUEL)
 	await wait(0.7)
 	ok("товар в сундуке — заказ на доске отмечен готовым", (int(pad.orders[0][4]) & MailPad.OF_READY) != 0
-			and (int(pad.orders[1][4]) & MailPad.OF_READY) == 0 and pad.info_lines()[0].contains("уже лежит в сундуке"),
+			and (int(pad.orders[1][4]) & MailPad.OF_READY) == 0 and Tr.shown(pad.info_lines()[0]).contains("уже лежит в сундуке"),
 			str(pad.orders))
 	aim(player.global_position + Vector2(0.0, -60.0))
 
@@ -340,15 +340,15 @@ func _many_chests() -> void:
 	for o in pad.orders:
 		flags.append((int(o[4]) & MailPad.OF_READY) != 0)
 	ok("брёвна частями в двух сундуках — заказ готов; угля в ящике запроса 21 — на заказ и старт мало; фонари в сундуке за семь клеток — не почты",
-			flags == [true, false, false] and pad.why == MailPad.Why.READY and pad.info_lines()[0].contains("уже лежит в сундуке рядом"),
-			"%s, «%s»" % [str(flags), pad.info_lines()[0]])
+			flags == [true, false, false] and pad.why == MailPad.Why.READY and Tr.shown(pad.info_lines()[0]).contains("уже лежит в сундуке рядом"),
+			"%s, «%s»" % [str(flags), Tr.shown(pad.info_lines()[0])])
 	# Фонари ракета не возьмёт, но они лежат в своём сундуке хозяйства: доска зовёт их донести.
 	var lamps: Dictionary = (FarmBoard._mail(pad)["rows"] as Array).back()
 	ok("фонари в своём сундуке за семь клеток: заказ не готов, но доска знает, что товар в хозяйстве есть",
 			_stocked(pad) == [false, false, true]
-			and pad.info_lines()[2].contains("есть в твоих сундуках, но дальше %d клеток от площадки: донеси" % Balance.WORK_CHEST_CELLS)
+			and Tr.shown(pad.info_lines()[2]).contains("есть в твоих сундуках, но дальше %d клеток от площадки: донеси" % Balance.WORK_CHEST_CELLS)
 			and String(lamps["text"]) == "Фонарь × 7 — есть в сундуках хозяйства: донеси к ракете"
-			and int(lamps["mark"]) == FarmBoard.Mark.IDLE, "%s, «%s»" % [str(_stocked(pad)), pad.info_lines()[2]])
+			and int(lamps["mark"]) == FarmBoard.Mark.IDLE, "%s, «%s»" % [str(_stocked(pad)), Tr.shown(pad.info_lines()[2])])
 	# Чужой сундук и тайник руин — не запас хозяина.
 	away.owner_uid = _uid + 7
 	pad._stock_t = 0

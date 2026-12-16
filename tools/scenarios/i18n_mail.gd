@@ -1,0 +1,131 @@
+extends ScenarioBase
+## Язык игры, этап Л3в (docs/adr/0013-localization.md): почтовая площадка и письма краёв
+## по-английски. Строки хозяину — Tr.pack: их переводит тот, кому их говорят.
+##  * строки E площадки: заказ края и мира («Order for Snow: Log × 30 — they pay 4 fish, …»),
+##    «донеси к площадке», ход цены, сундука нет, ракета в пути — без кириллицы;
+##  * подсказка над хотбаром во всех состояниях, «площадка ничья» и «закрыта», чужая площадка;
+##  * рассвет — одной строкой хозяину: ракета вернулась с рыбками и письмом края, улетела с
+##    заказами, не улетела без угля; письмо мира созвездия — с именем соседа;
+##  * все письма краёв переведены; по-русски строки прежние, снова по-русски — те же.
+## Мир созвездия — «nowhere»: его карточки нет ни в какой папке, имя и сосед не из чужого прогона.
+
+const EN: String = "en"
+
+var _pad: MailPad = null
+
+
+func run() -> void:
+	Game.fish_in_scenario = false
+	player.invuln = 1.0e9
+	clear_input()
+	var row: int = stand_in_corridor(1) - 1
+	_pad = put_machine("Mail", Vector2i(World.beacon_cell.x + 6, row), 0) as MailPad
+	if _pad == null:
+		finish()
+		return
+	_pad.set_process(false)
+	_pad.stamp(player)
+	var ru: Array = _texts()
+	Tr.set_language(EN, false)
+	var en: Array = _texts()
+	var letters: PackedStringArray = _letters()
+	Tr.set_language(Tr.SOURCE, false)
+	var back: Array = _texts()
+	ok("по-русски строка заказа прежняя: «%s»" % _first(ru, "e"),
+			_first(ru, "e") == "Снегу нужно: Бревно × 30 — заплатят 4 рыбки, уже лежит в сундуке рядом.")
+	var bad: PackedStringArray = PackedStringArray()
+	for t in en:
+		if has_cyrillic(String(t[1])):
+			bad.append("%s: «%s»" % [t[0], t[1]])
+	ok("почта по-английски: строк %d, без кириллицы" % en.size(), bad.is_empty() and en.size() >= 18, " | ".join(bad.slice(0, 6)))
+	var e: PackedStringArray = _all(en, "e")
+	ok("строки E: «%s»" % e[0], e[0] == "Order for Snow: Log × 30 — they pay 4 fish, already in the chest nearby."
+			and e[1].contains("more than %d squares from the pad" % Balance.WORK_CHEST_CELLS) and e[1].ends_with(" Not shipped for a while — they pay more.")
+			and e[2].begins_with("Order for the Mountains: ") and e[2].ends_with(" Shipped recently — they pay less.")
+			and e[3].begins_with("Order for the world “nowhere”: ") and e[3].ends_with("This is a real world: the parcel goes to its neighbour.")
+			and e[4].begins_with("The rocket leaves at dawn"), " | ".join(e))
+	var e2: PackedStringArray = _all(en, "e2")
+	ok("сундука нет, ракета в пути: «%s»" % e2[e2.size() - 1], e2.has("Place a chest next to the pad: the rocket takes parcels from it.")
+			and e2[e2.size() - 1].begins_with("The rocket is on the way — it will be back at dawn"), " | ".join(e2))
+	ok("подсказки над хотбаром: «%s»" % " / ".join(_all(en, "hint")), _all(en, "hint") == PackedStringArray([
+			"[E] — mail: what other lands ask for", "[E] — the rocket is on the way, back at dawn", "Place a chest for parcels nearby",
+			"[E] — take the fish from the mailbox: 4", "Nobody's pad: take it down, place it yourself", "Pad closed: another one of yours works"])
+			and _first(en, "status").begins_with("This pad is nobody's.") and _first(en, "denied") == "This is Tim's mail pad")
+	var dawn: String = _first(en, "dawn")
+	ok("рассвет одной строкой: «%s»" % dawn, dawn.begins_with("The mail rocket is back: 4 fish. Letter from Snow: “")
+			and dawn.contains("The rocket took off: Snow — Log × 30, the Mountains — Coal × 20. It will be back at dawn with fish.")
+			and dawn.ends_with("The rocket didn't take off: launch needs %d coal in the chest by the pad." % Balance.MAIL_FUEL))
+	ok("письмо мира созвездия — с именем соседа: «%s»" % _first(en, "world_letter"),
+			_first(en, "world_letter") == "Letter from the world “nowhere”: “The neighbour: thank you! The parcel is already in use.”")
+	ok("письма краёв переведены: %d" % letters.size(), letters.size() == 24 and not has_cyrillic("".join(letters)), " | ".join(letters.slice(0, 3)))
+	ok("снова по-русски — те же строки", back == ru, "%d → %d строк" % [ru.size(), back.size()])
+	remove_machine(_pad.cell)
+	finish()
+
+
+## Все проверяемые строки площадки: [что, текст]; упакованные — так, как их покажут.
+func _texts() -> Array:
+	var out: Array = []
+	_pad.owner_nick = "Tim"
+	_pad.why = MailPad.Why.READY
+	_pad.away = false
+	_pad.till = 0
+	_pad.orders = [[Biomes.SNOW, IDs.I.LOG, 30, 4, MailPad.OF_READY],
+			[Biomes.HELL, IDs.I.LAMP, 7, 5, MailPad.OF_UP | MailPad.OF_STOCK],
+			[Biomes.MOUNTAINS, IDs.I.COAL, 20, 3, MailPad.OF_DOWN], [Mail.WORLD + "nowhere", IDs.I.RUBBER, 6, 2, 0]]
+	for line in _pad.info_lines():
+		out.append(["e", Tr.shown(line)])
+	_pad.why = MailPad.Why.NO_CHEST
+	_pad.away = true
+	for line in _pad.info_lines():
+		out.append(["e2", Tr.shown(line)])
+	for st in [[MailPad.Why.READY, false, 0], [MailPad.Why.READY, true, 0], [MailPad.Why.NO_CHEST, false, 0],
+			[MailPad.Why.READY, false, 4], [MailPad.Why.NOBODY, false, 0], [MailPad.Why.SPARE, false, 0]]:
+		_pad.why = int(st[0])
+		_pad.away = bool(st[1])
+		_pad.till = int(st[2])
+		out.append(["hint", _pad.logic_hint()])
+	_pad.why = MailPad.Why.NOBODY
+	out.append(["status", Tr.shown(_pad.status_line())])
+	_pad.why = MailPad.Why.SPARE
+	out.append(["status", Tr.shown(_pad.status_line())])
+	_pad.why = MailPad.Why.READY
+	_pad.away = false
+	_pad.till = 0
+	var other: int = _pad.owner_uid
+	_pad.owner_uid = WormPets.uid_of(player) + 1000
+	out.append(["denied", _pad.pickup_denied_for(player)])
+	_pad.owner_uid = other
+	var res: Dictionary = {"back": 4, "letter": Mail.letter(Biomes.SNOW, 1), "letter_word": Tr.word(Mail.letter(Biomes.SNOW, 1)),
+			"from": Biomes.SNOW, "sent": [[Biomes.SNOW, IDs.I.LOG, 30, 4, 0], [Biomes.MOUNTAINS, IDs.I.COAL, 20, 3, 0]],
+			"why": "fuel", "chests": []}
+	out.append(["dawn", Tr.shown(MailPad.dawn_text(res))])
+	var from_world: Dictionary = {"back": 2, "letter": "x", "letter_word": Mail.world_letter_word("nowhere", 0),
+			"from": Mail.WORLD + "nowhere", "sent": [], "why": "", "chests": []}
+	var told: String = Tr.shown(MailPad.dawn_text(from_world))
+	out.append(["world_letter", told.substr(told.find(". ") + 2)])
+	return out
+
+
+## Все письма краёв на языке игры.
+func _letters() -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for b in Mail.LETTERS:
+		for i in (Mail.LETTERS[b] as Array).size():
+			out.append(Tr.shown(Tr.word(Mail.letter(String(b), i))))
+	return out
+
+
+func _first(texts: Array, kind: String) -> String:
+	for t in texts:
+		if String(t[0]) == kind:
+			return String(t[1])
+	return ""
+
+
+func _all(texts: Array, kind: String) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for t in texts:
+		if String(t[0]) == kind:
+			out.append(String(t[1]))
+	return out

@@ -191,7 +191,9 @@ func _orders() -> void:
 	ok("на площадке три заказа, последний — от настоящего мира: резина, сколько там ждут", orders.size() == Balance.MAIL_ORDERS
 			and last == [Mail.WORLD + GLADE, IDs.I.RUBBER, 6, 2], str(orders))
 	var row: Array = pad.orders[pad.orders.size() - 1] if not pad.orders.is_empty() else []
-	var lines: PackedStringArray = pad.info_lines()
+	var lines: PackedStringArray = PackedStringArray()
+	for raw in pad.info_lines():
+		lines.append(Tr.shown(raw))   # строки E — Tr.pack: их переводит тот, кому их говорят
 	ok("на доске он отмечен краем того мира; по E — кому и чей сосед получит посылку", not row.is_empty()
 			and String(row[0]) == Mail.WORLD + GLADE and String(row[5]) == Biomes.MUSHROOM
 			and lines[2].contains("Миру «%s» нужно: %s × 6" % [GLADE_NAME, DB.item_name(IDs.I.RUBBER)])
