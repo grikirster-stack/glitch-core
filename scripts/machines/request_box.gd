@@ -73,10 +73,15 @@ func ask_ids() -> Array:
 
 ## Имена выбранного груза через запятую: «уголь, медная руда».
 func asks_text() -> String:
-	var names: PackedStringArray = PackedStringArray()
+	return Tr.shown(asks_word())
+
+
+## То же словами для Tr.pack: названия груза переведёт тот, кому строку покажут.
+func asks_word() -> String:
+	var names: Array = []
 	for id in ask_ids():
-		names.append(Tr.s(DB.item_name(int(id))).to_lower())
-	return ", ".join(names)
+		names.append(Tr.word(DB.item_name(int(id)), true))
+	return Tr.join(names)
 
 
 ## Червь пошёл за грузом id: он и есть текущий (этикетка ящика).
@@ -116,10 +121,12 @@ func gear_missing_for(i: int) -> int:
 func toggle_ask(i: int) -> String:
 	if i < 0 or i >= WormPets.CARGO.size():
 		return ""
-	var name: String = Tr.s(DB.item_name(int(WormPets.CARGO[i][0]))).to_lower()
+	# Ответ — ключ или Tr.pack: груз выбирает и герой клиента (InvOp.NEURON) — переведёт он сам,
+	# окно рюкзака показывает Tr.shown (ADR-013, Л3з).
+	var name: String = Tr.word(DB.item_name(int(WormPets.CARGO[i][0])), true)
 	if asked(i):
 		if ask_count() <= 1:
-			return tr("Что-то червь носить должен: сначала выбери другой груз, потом сними этот.")
+			return "Что-то червь носить должен: сначала выбери другой груз, потом сними этот."   # i18n: таблица
 		asks &= ~(1 << i)
 		if dir == i:
 			advance()
@@ -127,16 +134,14 @@ func toggle_ask(i: int) -> String:
 		var need: int = gear_missing_for(i)
 		if need > 0:
 			var home: WormBurrow = WormPets.burrow_of(self)
-			var tool_name: String = Tr.s(WormPets.gear_name(need)).to_lower()
-			# Строки норы о снаряжении (gear_help_lines) пока только по-русски — они придут с
-			# оповещениями HUD (ADR-013, Л1). На другом языке ответ короткий, без них.
-			if home == null or Tr.language() != Tr.SOURCE:
-				return tr("Груз «%s» — для червя, у которого есть %s.") % [name, tool_name]
-			var lines: PackedStringArray = home.gear_help_lines(need)
-			return tr("Груз «%s» — для червя, у которого есть %s. %s") % [name, tool_name, lines[lines.size() - 1]]
+			var tool_name: String = WormPets.gear_word(need, true)
+			if home == null:
+				return Tr.pack("Груз «%s» — для червя, у которого есть %s.", [name, tool_name])
+			var lines: PackedStringArray = home.gear_help_packs(need)
+			return Tr.pack("Груз «%s» — для червя, у которого есть %s. %s", [name, tool_name, lines[lines.size() - 1]])
 		asks |= 1 << i
 	queue_redraw()
-	return tr("Червь носит: %s.%s") % [asks_text(), tr(" По очереди, рейс за рейсом.") if ask_count() > 1 else ""]
+	return Tr.pack("Червь носит: %s.%s", [asks_word(), Tr.word(" По очереди, рейс за рейсом.") if ask_count() > 1 else ""])
 
 
 ## Сколько груза id лежит в ящике (хост; у клиента ячейки закрытого ящика устаревают).
@@ -167,20 +172,20 @@ func keep_text() -> String:
 
 
 ## Изменить число «сколько держать» по лесенке KEEP_STEPS (хост и одиночная): up — больше,
-## иначе меньше. Возвращает строку для окна.
+## иначе меньше. Возвращает строку для окна — ключ или Tr.pack (окно показывает Tr.shown).
 func step_keep(up: bool) -> String:
 	var at: int = 0
 	for i in KEEP_STEPS.size():
 		if KEEP_STEPS[i] <= keep:
 			at = i
 	if up and at >= KEEP_STEPS.size() - 1:
-		return tr("Больше %d — только без предела: нажми «−» до конца.") % keep
+		return Tr.pack("Больше %d — только без предела: нажми «−» до конца.", [keep])
 	at = clampi(at + (1 if up else -1), 0, KEEP_STEPS.size() - 1)
 	keep = KEEP_STEPS[at]
 	queue_redraw()
 	if keep <= 0:
-		return tr("Червь носит без предела: пока ящик не полон.")
-	return tr("Червь носит, пока каждого груза меньше %d. Набрал — отдыхает.") % keep
+		return "Червь носит без предела: пока ящик не полон."   # i18n: таблица
+	return Tr.pack("Червь носит, пока каждого груза меньше %d. Набрал — отдыхает.", [keep])
 
 
 ## Команда окна от героя клиента (InvOps, как у копилки): выбрать или снять вид груза,
@@ -188,7 +193,7 @@ func step_keep(up: bool) -> String:
 func net_cmd(p, act: int, arg: int) -> String:
 	# Ящик хозяина, которого нет в мире, заперт: что носить червю и сколько держать, гость не
 	# меняет — иначе хозяин вернулся бы к двум неделям песка вместо угля (settings_denied).
-	var denied: String = settings_denied(p)
+	var denied: String = settings_pack(p)
 	if denied != "":
 		return denied
 	if act == ACT_KEEP:

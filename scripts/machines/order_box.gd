@@ -193,37 +193,39 @@ static func can_order(id: int) -> bool:
 	return id != IDs.I.NONE and DB.item_defs.has(id) and not DB.item_legacy(id) and not Balance.rented(id)
 
 
-## Поставить образец id в ячейку ряда row (хост и одиночная). Возвращает строку для окна:
-## что теперь заказано — или почему так нельзя.
+## Поставить образец id в ячейку ряда row (хост и одиночная). Возвращает строку для окна —
+## ключ или Tr.pack: что теперь заказано — или почему так нельзя.
 func set_order(row: int, id: int) -> String:
 	if row < 0 or row >= ROWS:
 		return ""
+	# Ответ — ключ или Tr.pack: заказ меняет и герой клиента (InvOp.NEURON) — переведёт он сам,
+	# окно рюкзака показывает Tr.shown (ADR-013, Л3з).
 	if not can_order(id):
-		return tr("Такую вещь заказать нельзя.")
-	var name: String = Tr.s(DB.item_name(id)).to_lower()
+		return "Такую вещь заказать нельзя."   # i18n: таблица
+	var name: String = Tr.word(DB.item_name(id), true)
 	var other: int = row_of(id)
 	if other >= 0 and other != row:
-		return tr("Вещь «%s» уже заказана в соседней ячейке: число меняй там.") % name
+		return Tr.pack("Вещь «%s» уже заказана в соседней ячейке: число меняй там.", [name])
 	if want_id[row] != id:
 		want_id[row] = id
 		want_n[row] = DEFAULT_COUNT
 	_look_sig = -1
 	queue_redraw()
-	return tr("Заказ: %s × %d. Работники рядом несут и делают, пока не станет столько.") % [name, want_n[row]]
+	return Tr.pack("Заказ: %s × %d. Работники рядом несут и делают, пока не станет столько.", [name, want_n[row]])
 
 
 ## Изменить число заказа в ячейке row по лесенке STEPS: up — больше, иначе меньше; «меньше» на
-## единице снимает заказ. Возвращает строку для окна.
+## единице снимает заказ. Возвращает строку для окна — ключ или Tr.pack.
 func step(row: int, up: bool) -> String:
 	if row < 0 or row >= ROWS:
 		return ""
 	if want_id[row] == IDs.I.NONE:
-		return tr("Сначала положи в ячейку ряда вещь из рюкзака: это образец заказа.")
-	var name: String = Tr.s(DB.item_name(want_id[row])).to_lower()
+		return "Сначала положи в ячейку ряда вещь из рюкзака: это образец заказа."   # i18n: таблица
+	var name: String = Tr.word(DB.item_name(want_id[row]), true)
 	var n: int = want_n[row]
 	if up:
 		if n >= MAX_COUNT:
-			return tr("Больше %d в один ящик не заказать.") % MAX_COUNT
+			return Tr.pack("Больше %d в один ящик не заказать.", [MAX_COUNT])
 		for v in STEPS:
 			if v > n:
 				n = v
@@ -238,26 +240,26 @@ func step(row: int, up: bool) -> String:
 			want_n[row] = 0
 			_look_sig = -1
 			queue_redraw()
-			return tr("Заказ снят: %s.") % name
+			return Tr.pack("Заказ снят: %s.", [name])
 		n = lower
 	want_n[row] = n
 	_look_sig = -1
 	queue_redraw()
-	return tr("Заказ: %s × %d.") % [name, n]
+	return Tr.pack("Заказ: %s × %d.", [name, n])
 
 
 ## Команда окна от героя клиента (InvOps, как у ящика запроса): образец или число.
 func net_cmd(p, act: int, arg: int) -> String:
 	# Ящик хозяина, которого нет в мире, заперт: заказы в нём гость не меняет — иначе работники
 	# и тележка хозяина встали бы или делали не то (Chest.settings_denied).
-	var denied: String = settings_denied(p)
+	var denied: String = settings_pack(p)
 	if denied != "":
 		return denied
 	if act >= ACT_PICK and act < ACT_PICK + ROWS:
 		var src = slots if (arg & ARG_FROM_BOX) != 0 else (p.inv.slots if p != null and p.get("inv") != null else null)
 		var i: int = arg & (ARG_FROM_BOX - 1)
 		if src == null or i >= src.size() or (src[i] as ItemStack).is_empty():
-			return tr("В лапе пусто: возьми вещь из рюкзака и положи в ячейку ряда.")
+			return "В лапе пусто: возьми вещь из рюкзака и положи в ячейку ряда."   # i18n: таблица
 		return set_order(act - ACT_PICK, int((src[i] as ItemStack).id))
 	if act >= ACT_MORE and act < ACT_MORE + ROWS:
 		return step(act - ACT_MORE, true)

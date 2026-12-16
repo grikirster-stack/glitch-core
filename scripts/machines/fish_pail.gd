@@ -374,6 +374,11 @@ static func steps_text(n: int) -> String:
 	return "%d %s" % [n, Lore._plural(n, PackedStringArray(["шаг", "шага", "шагов"]))]
 
 
+## То же для Tr.pack: число и слово по числу выберет тот, кому строку покажут.
+static func steps_word(n: int) -> String:
+	return Tr.join([n, Tr.plural(n, ["шаг", "шага", "шагов"])], " ")
+
+
 ## Течёт ли зона сквозь тайл t: сквозь всё нетвёрдое (воздух, вода, заросли; постройки стоят в
 ## таких же клетках) и сквозь двери. Закрытая дверь зону не режет: иначе хозяйство за дверью
 ## на луче выпадало бы из зоны на ночь, вместе с замком.
@@ -442,8 +447,9 @@ static func preview(c: Vector2i) -> Dictionary:
 func grow(p) -> String:
 	if p == null or not is_instance_valid(p) or not is_owner(p):
 		return ""
+	# Ответ — ключ или Tr.pack: вырастить копилку просит и герой клиента (InvOp.NEURON).
 	if level >= max_level():
-		return tr("Копилка уже самая большая: зона — %s.") % steps_text(reach())
+		return Tr.pack("Копилка уже самая большая: зона — %s.", [steps_word(reach())])
 	var inv = p.get("inv")
 	if inv == null or not inv.remove_id(IDs.I.FISH_PAIL, 1):
 		return "Чтобы вырастить копилку, вложи в неё ещё одну: копилка в лапе и E."   # i18n: таблица — ключ, переводит показ
@@ -453,7 +459,7 @@ func grow(p) -> String:
 	if WormPets.is_local(p):
 		_zone_t = ZONE_FLASH
 	Sfx.play_at("coin", global_position, -6.0, 1.3)
-	return tr("Копилка выросла: уровень %d из %d, зона — %s.") % [level, max_level(), steps_text(reach())]
+	return Tr.pack("Копилка выросла: уровень %d из %d, зона — %s.", [level, max_level(), steps_word(reach())])
 
 
 ## Сколько работников хозяина кормится из казны: те, чьи места стоят в зоне его копилок.

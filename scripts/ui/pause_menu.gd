@@ -1405,7 +1405,7 @@ func choose_gift(k: int) -> bool:
 		return false
 	var why: String = p.gift_choose(_gift_offer[k])
 	if why != "":
-		gift_note.text = why
+		gift_note.text = Tr.shown(why)
 		gift_note.visible = true
 		gift_note.add_theme_color_override("font_color", WARN)
 		return false

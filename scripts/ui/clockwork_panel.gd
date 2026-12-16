@@ -726,7 +726,8 @@ func paste_code(source: String = "") -> bool:
 func _say(s: String) -> void:
 	if s == "":
 		return
-	note = tr(s)
+	# Ответ пульта — ключ или Tr.pack (свой пульт) либо уже переведённая строка (ответ хоста).
+	note = Tr.shown(s)
 	_note_t = 6.0
 	queue_redraw()
 

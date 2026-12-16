@@ -919,27 +919,31 @@ func interact(it: Dictionary, p) -> String:
 					if text != "":
 						p._notify(text, Color(1.0, 0.85, 0.6)))
 				return ""
-			return HouseInterior.bake(p)
+			return Tr.shown(HouseInterior.bake(p))
 	return ""
 
 
 ## Печь пекарни (Город котиков): мука, яйцо, вишни и уголь — вишнёвый пирог. Рецепт тот же,
 ## что у своей печки (Oven.recipe), только пирог готов сразу: печь пекарни всегда горячая.
 ## Считает тот, у кого инвентарь героя (одиночная, хост; клиенту — команда InvOp.BAKE).
-## Строка — что сказать.
+## Строка — что сказать: ключ или Tr.pack (переведёт тот, кто покажет; пирог готов — PIE_READY).
 static func bake(p) -> String:
 	if p == null or not is_instance_valid(p):
 		return ""
 	var inv: Inventory = p.get("inv")
 	var todo: Dictionary = Oven.plan(inv)
 	if not (todo["lack"] as Array).is_empty():
-		return Oven.lack_line(todo["lack"])
+		return Oven.lack_pack(todo["lack"])
 	for row in todo["take"]:
 		inv.remove_id(int(row[0]), int(row[1]))
 	var left: int = inv.add(IDs.I.PIE, 1)
 	if left > 0:
 		ItemEntity.drop(IDs.I.PIE, left, p.global_position)
-	return Tr.s("Пирог готов! Вишнёвый, с хрустящей корочкой. Ешь (ПКМ) или неси на праздник.")
+	return PIE_READY
+
+
+## Ответ печи пекарни, когда пирог вышел: по нему InvOps отличает «испекла» от «не хватает».
+const PIE_READY: String = "Пирог готов! Вишнёвый, с хрустящей корочкой. Ешь (ПКМ) или неси на праздник."   # i18n: таблица
 
 
 ## Ключ секретика: мир и дом (в профиле — один раз на мир). У домов Города котиков — мир и

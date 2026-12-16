@@ -193,10 +193,10 @@ func _replies() -> void:
 	_notes_after("опора без каната", func() -> void: pylon.interact(player))
 	remove_machine(pylon.cell)
 	var neuron: Neuron = _put("Neuron") as Neuron
-	_english("нейрон: урок", neuron.teach(true))
-	_english("нейрон: ошибка", neuron.teach(not neuron.firing))
+	_english("нейрон: урок", Tr.shown(neuron.teach(true)))
+	_english("нейрон: ошибка", Tr.shown(neuron.teach(not neuron.firing)))
 	neuron.reset_learning()
-	_english("нейрон: забыл", neuron.last_note)
+	_english("нейрон: забыл", Tr.shown(neuron.last_note))
 	remove_machine(neuron.cell)
 	ok("ответы построек в ленте и в окне нейрона — по-английски", _bad.is_empty(), " | ".join(_bad.slice(0, 6)))
 

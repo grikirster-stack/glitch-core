@@ -557,13 +557,14 @@ func _settings() -> void:
 	player.inv.add(IDs.I.STONE, 1)
 	ok("ящик запроса и ящик заказа Ани заперты для Бориса: настройки менять нельзя", box.locked_to(player)
 			and box.settings_denied(player) == SETTINGS and order.settings_denied(player) == SETTINGS, box.settings_denied(player))
-	var said_ask: String = box.net_cmd(player, RequestBox.ACT_ASK, 2)
-	var said_keep: String = box.net_cmd(player, RequestBox.ACT_KEEP, 1)
+	# Ответ окна — ключ или Tr.pack (его хост шлёт клиенту): сверяем то, что увидит читающий.
+	var said_ask: String = Tr.shown(box.net_cmd(player, RequestBox.ACT_ASK, 2))
+	var said_keep: String = Tr.shown(box.net_cmd(player, RequestBox.ACT_KEEP, 1))
 	ok("команда окна «что носить» и «держать» от гостя не выполняется: ответ — почему", said_ask == SETTINGS and said_keep == SETTINGS
 			and box.asks == 1 and box.keep == 20, "носит %d, держать %d" % [box.asks, box.keep])
-	var said_pick: String = order.net_cmd(player, OrderBox.ACT_PICK + 1, slot_of(IDs.I.STONE))
-	var said_more: String = order.net_cmd(player, OrderBox.ACT_MORE, 0)
-	var said_less: String = order.net_cmd(player, OrderBox.ACT_LESS, 0)
+	var said_pick: String = Tr.shown(order.net_cmd(player, OrderBox.ACT_PICK + 1, slot_of(IDs.I.STONE)))
+	var said_more: String = Tr.shown(order.net_cmd(player, OrderBox.ACT_MORE, 0))
+	var said_less: String = Tr.shown(order.net_cmd(player, OrderBox.ACT_LESS, 0))
 	ok("заказы в ящике заказа гость не ставит, не прибавляет и не снимает", said_pick == SETTINGS and said_more == SETTINGS
 			and said_less == SETTINGS and order.want_id[0] == IDs.I.GLASS and order.want_n[0] == want0
 			and order.want_id[1] == IDs.I.NONE, "заказ %d × %d" % [order.want_id[0], order.want_n[0]])
@@ -606,8 +607,8 @@ func _settings() -> void:
 	Away.now_override = T0
 	# Хозяйка в мире — настройки меняет любой, как раньше.
 	_anna_in()
-	var open_ask: String = box.net_cmd(player, RequestBox.ACT_ASK, 2)
-	var open_more: String = order.net_cmd(player, OrderBox.ACT_MORE, 0)
+	var open_ask: String = Tr.shown(box.net_cmd(player, RequestBox.ACT_ASK, 2))
+	var open_more: String = Tr.shown(order.net_cmd(player, OrderBox.ACT_MORE, 0))
 	player._do_place(box.cell, true)
 	_anna_out()
 	ok("Аня в мире — ящики настраивает и гость, как раньше", box.settings_denied(player) == SETTINGS

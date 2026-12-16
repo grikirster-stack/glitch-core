@@ -100,6 +100,28 @@ static func list_text(rows: Array, last: String = "") -> String:
 	return ", ".join(parts.slice(0, parts.size() - 1)) + last + parts[parts.size() - 1]
 
 
+## То же для Tr.pack: названия и связку « и » переведёт тот, кому строку покажут. last, как у
+## list_text: пустой — « и » (слово каталога), иначе — как есть («, » у подсказки).
+static func list_word(rows: Array, last: String = "") -> String:
+	var parts: Array = []
+	for row in rows:
+		var n: int = int(row[1])
+		var name: String = Tr.word(DB.item_name(int(row[0])), true)
+		parts.append(Tr.join([name, " × %d" % n], "") if n > 1 else name)
+	if parts.size() <= 1:
+		return Tr.join(parts, "")
+	var tail: String = Tr.word(" и ") if last == "" else last
+	return Tr.join([Tr.join(parts.slice(0, parts.size() - 1)), tail, parts[parts.size() - 1]], "")
+
+
+## Состав пирога словами для Tr.pack.
+static func needs_word(last: String = "") -> String:
+	var rows: Array = []
+	for part in recipe():
+		rows.append([int(part[0][0]), int(part[1])])
+	return list_word(rows, last)
+
+
 ## «1 пирог», «3 пирога», «5 пирогов».
 static func pies_text(n: int) -> String:
 	return "%d %s" % [n, Tr.n(n, ["пирог", "пирога", "пирогов"])]
@@ -138,15 +160,18 @@ static func plan(inv: Inventory, have: Dictionary = {}, sets_wanted: int = 1) ->
 
 ## Строка герою: что нужно на пирог, чего не хватает (lack из plan) и где это взять.
 static func lack_line(lack: Array) -> String:
-	var tips: PackedStringArray = PackedStringArray()
+	return Tr.shown(lack_pack(lack))
+
+
+## То же для Tr.pack: печка и печь пекарни говорят это и герою клиента — переведёт он сам.
+## Первая подсказка «где взять» — с заглавной.
+static func lack_pack(lack: Array) -> String:
+	var tips: Array = []
 	for row in lack:
 		if WHERE.has(int(row[0])):
-			tips.append(Tr.s(String(WHERE[int(row[0])])))
-	var tail: String = ""
-	if not tips.is_empty():
-		var joined: String = "; ".join(tips)
-		tail = " %s%s." % [joined.substr(0, 1).to_upper(), joined.substr(1)]
-	return Tr.s("Для пирога нужно: %s. Не хватает: %s.%s") % [needs_text(), list_text(lack), tail]
+			tips.append(Tr.word(String(WHERE[int(row[0])]), false, tips.is_empty()))
+	var tail: String = Tr.join([" ", Tr.join(tips, "; "), "."], "") if not tips.is_empty() else ""
+	return Tr.pack("Для пирога нужно: %s. Не хватает: %s.%s", [needs_word(), list_word(lack), tail])
 
 
 # ------------------------------------------------------------------ ПРИПАСЫ
@@ -202,7 +227,7 @@ func interact(p) -> void:
 		return
 	var todo: Dictionary = plan(inv, stock, ready + 1)
 	if not (todo["lack"] as Array).is_empty():
-		p.tell(lack_line(todo["lack"]), Color(1.0, 0.85, 0.6))
+		p.tell(lack_pack(todo["lack"]), Color(1.0, 0.85, 0.6))
 		return
 	for row in todo["take"]:
 		inv.remove_id(int(row[0]), int(row[1]))

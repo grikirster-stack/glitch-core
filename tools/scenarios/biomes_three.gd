@@ -91,19 +91,19 @@ func _bake() -> void:
 	var cherry: int = Biomes.local_item(World.biome, IDs.I.CHERRY)
 	for id in Oven.part_ids():
 		player.inv.remove_id(int(id), player.inv.count_of(int(id)))
-	var said: String = HouseInterior.bake(player)
+	var said: String = Tr.shown(HouseInterior.bake(player))
 	ok("без припасов печь подсказывает, что нужно и где это взять", said.contains("Для пирога нужно")
 			and said.contains("мука") and said.contains("яйцо") and said.contains("колосков") and said.contains("пыхтунов"), said)
 	player.inv.add(cherry, Balance.PIE_CHERRIES)
 	player.inv.add(IDs.I.COAL, Balance.PIE_COAL)
 	var pies: int = player.inv.count_of(IDs.I.PIE)
-	said = HouseInterior.bake(player)
+	said = Tr.shown(HouseInterior.bake(player))
 	ok("одних вишен и угля мало: не хватает муки и яйца — печь ничего не взяла", player.inv.count_of(IDs.I.PIE) == pies
 			and player.inv.count_of(cherry) == Balance.PIE_CHERRIES and player.inv.count_of(IDs.I.COAL) == Balance.PIE_COAL
 			and said.contains("Не хватает: мука и яйцо"), said)
 	player.inv.add(IDs.I.FLOUR, Balance.PIE_FLOUR)
 	player.inv.add(IDs.I.EGG, Balance.PIE_EGGS)
-	said = HouseInterior.bake(player)
+	said = Tr.shown(HouseInterior.bake(player))
 	ok("мука, яйцо, вишни и уголь — вишнёвый пирог", player.inv.count_of(IDs.I.PIE) == pies + 1
 			and player.inv.count_of(cherry) == 0 and player.inv.count_of(IDs.I.FLOUR) == 0
 			and player.inv.count_of(IDs.I.EGG) == 0 and player.inv.count_of(IDs.I.COAL) == 0, said)

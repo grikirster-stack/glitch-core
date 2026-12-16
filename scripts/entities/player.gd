@@ -2232,7 +2232,7 @@ func net_talk(npc_i: int) -> String:
 	var line: String = Game.village_talk(self, npc_i)
 	if line != "":
 		# Реплика — ключ или Tr.pack: имя и слова переведёт тот, кто прочтёт.
-		_notify(Tr.pack("%s: %s", [Village.name_word(npc_i), line]), Color(1.0, 0.92, 0.75))
+		_notify(Village.note_pack(npc_i, line), Color(1.0, 0.92, 0.75))
 		# Житель отвечает облачком и у хоста: стоящий рядом товарищ видит разговор.
 		npc.say(line)
 	return line
@@ -2892,10 +2892,11 @@ func _gift_tick(dt: float) -> void:
 ## Взять подарок номер i (одиночная игра, хост). "" — взят, иначе почему нет. Подарков уже
 ## Perks.HOLD — самый давний уступает место новому.
 func gift_take(i: int) -> String:
+	# Отказ — ключ: герою клиента его переведёт он сам (ответ команды UNLOCK), своему — страница.
 	if not gift_pending:
-		return tr("Подарка пока нет: он приходит на рассвете.")
+		return "Подарка пока нет: он приходит на рассвете."   # i18n: таблица
 	if not gift_offer().has(i):
-		return tr("Такой карточки в этом подарке нет.")
+		return GIFT_NO_CARD
 	var mask: int = perks
 	var out_i: int = gift_leaving()
 	if out_i >= 0:
@@ -2921,11 +2922,12 @@ func _set_perks(mask: int) -> void:
 
 
 ## Выбор игрока со страницы подарка: свой герой берёт сам, клиент просит хоста. Итог клиенту
-## придёт пакетом OWN: в маске появится новый бит.
+## придёт пакетом OWN: в маске появится новый бит. Отказ — ключ (страница показывает Tr.shown).
+const GIFT_NO_CARD: String = "Такой карточки в этом подарке нет."   # i18n: таблица
 func gift_choose(i: int) -> String:
 	if net_role == NetRole.OWNER:
 		if not gift_pending or not gift_offer().has(i):
-			return tr("Такой карточки в этом подарке нет.")
+			return GIFT_NO_CARD
 		InvOps.send(NetCodec.InvOp.UNLOCK, {"node": i}, func(ok: bool, why: String) -> void:
 			if not ok and why != "":
 				_notify(why, Color(1.0, 0.75, 0.55)))
@@ -4155,7 +4157,7 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			return
 		# Ящик запроса хозяина, которого нет в мире: поворот меняет образец груза — это настройка
 		# чужого хозяйства (Chest.settings_denied). Клиент знает о замке из записи сети сундука.
-		var turn_denied: String = (turnable as Chest).settings_denied(self) if turnable is Chest else ""
+		var turn_denied: String = (turnable as Chest).settings_pack(self) if turnable is Chest else ""
 		if turn_denied != "":
 			if fresh:
 				_notify(turn_denied, NetLapse.NOTE_COLOR)
@@ -4404,14 +4406,14 @@ func _use_bucket(cell: Vector2i, id: int) -> void:
 	var body: Dictionary = Fishery.body_at(wc) if wc.x >= 0 else {}
 	if not body.is_empty() and int(body["cap"]) > 0:
 		if Fishery.add(body, 1) <= 0:
-			_notify(Tr.pack("В этом водоёме рыбе уже тесно: %s.", [Fishery.stock_text(Fishery.count(body), int(body["cap"]))]),
+			_notify(Tr.pack("В этом водоёме рыбе уже тесно: %s.", [Fishery.stock_word(Fishery.count(body), int(body["cap"]))]),
 					Color(1.0, 0.75, 0.55), IDs.I.BUCKET_FISH)
 			return
 		if target.x >= 0:
 			World.pour_fluid(target, World.FLUID_MAX)
 		_swap_bucket(IDs.I.BUCKET)
 		_sfx_here("pickup", -8.0, 1.5)
-		_notify(Tr.pack("Рыбка выпущена: %s. Двух хватит, чтобы пруд ожил.", [Fishery.stock_text(Fishery.count(body), int(body["cap"]))]),
+		_notify(Tr.pack("Рыбка выпущена: %s. Двух хватит, чтобы пруд ожил.", [Fishery.stock_word(Fishery.count(body), int(body["cap"]))]),
 				Color(0.75, 1.0, 0.7), IDs.I.BUCKET_FISH)
 		return
 	if target.x < 0:
@@ -5185,7 +5187,7 @@ func _pail_grow(m: FishPail) -> void:
 				m.owner_nick if m.owner_nick != "" else Tr.word("другого игрока")]), Color(1.0, 0.75, 0.55))
 		return
 	if m.level >= FishPail.max_level():
-		_notify(Tr.pack("Копилка уже самая большая: зона — %s.", [FishPail.steps_text(m.reach())]), Color(1.0, 0.86, 0.5),
+		_notify(Tr.pack("Копилка уже самая большая: зона — %s.", [FishPail.steps_word(m.reach())]), Color(1.0, 0.86, 0.5),
 				IDs.I.FISH_PAIL)
 		return
 	if net_role == NetRole.OWNER:
@@ -5782,7 +5784,7 @@ func _talk_to(tg: Dictionary) -> void:
 		return
 	if _net_view():
 		npc.say(line)
-	_notify(Tr.pack("%s: %s", [Village.name_word(int(tg["npc"])), line]), Color(1.0, 0.92, 0.75))
+	_notify(Village.note_pack(int(tg["npc"]), line), Color(1.0, 0.92, 0.75))
 	_sfx_here("cat_meow", -10.0, randf_range(1.1, 1.35))
 
 

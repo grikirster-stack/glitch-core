@@ -86,7 +86,7 @@ func _packs() -> Array:
 	for i in Village.NPCS.size():
 		var said: String = String(Village.talk(Village.fresh_state(), i, Inventory.new())["say"])
 		out.append(["talk", said])
-		out.append(["note", Tr.pack("%s: %s", [Village.name_word(i), said])])
+		out.append(["note", Village.note_pack(i, said)])
 	var known: Array = Village.fresh_state()
 	known[1] = [1, 0]
 	out.append(["skill", String(Village.talk(known, 1, Inventory.new())["say"])])
@@ -99,11 +99,15 @@ func _packs() -> Array:
 	full.add(int(q["item"]), int(q["need"]))
 	out.append(["reward", String(Village.talk(Village.fresh_state(), 0, full)["say"])])
 	out.append(["gift", Village.gift_line(IDs.I.LIGHT_BUD)])
+	var lock: Array = [Game.LOCK_QUEST_OFFER, Game.lock_done_pack(2, 1)]
 	for why in [CodeLock.NO_DOOR, CodeLock.CLOSED, CodeLock.NO_KEYS, CodeLock.ONE_KEY]:
-		out.append(["lock", CodeLock.hint_key(why)])
-	out.append(["lock", Game.LOCK_QUEST_OFFER])
-	out.append(["lock", Game.lock_done_pack(2, 1)])
+		lock.append(CodeLock.hint_key(why))
+	for line in lock:
+		out.append(["lock", String(line)])
+		# Ключ Звездочёта в уведомлении «Имя: реплика» — тоже на языке читающего (Tr.part).
+		out.append(["lock note", Village.note_pack(Village.STARGAZER, String(line))])
 	out.append(["brew", Game.brew_hint_pack()])
+	out.append(["brew note", Village.note_pack(Village.GARDENER, Game.brew_hint_pack())])
 	return out
 
 

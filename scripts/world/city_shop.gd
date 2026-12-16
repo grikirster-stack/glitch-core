@@ -67,6 +67,12 @@ static func ware_text(id: int, n: int) -> String:
 	return name if n <= 1 else "%s ×%d" % [name, n]
 
 
+## То же для Tr.pack: название переведёт тот, кому строку покажут.
+static func ware_word(id: int, n: int) -> String:
+	var name: String = Tr.word(DB.item_name(id), true)
+	return name if n <= 1 else Tr.join([name, " ×%d" % n], "")
+
+
 ## «за 2 рыбки»: число и слово в винительном падеже.
 static func price_text(price: int) -> String:
 	return "%d %s" % [price, Tr.n(price, ["рыбку", "рыбки", "рыбок"])]
@@ -95,15 +101,16 @@ static func _has_counter(h: VillageHouse, kind: String) -> bool:
 ## отдал из своего кошелька. Итог: {"ok": выдано, "text": что сказать}. Отказ — рыбки вернутся.
 ## Не влезло в рюкзак — остаток ложится за дверь лавки, на улицу, и об этом сказано.
 static func hand_out(p, id: int) -> Dictionary:
+	# Строки — ключи: герою клиента их переведёт он сам (ответ InvOp.RENT), своему — _notify.
 	var deal: Array = deal_of(id)
 	if deal.is_empty():
-		return {"ok": false, "text": Tr.s("В лавке такого нет")}
+		return {"ok": false, "text": "В лавке такого нет"}   # i18n: таблица
 	var shop: VillageHouse = shop_of(p, id)
 	if shop == null:
-		return {"ok": false, "text": Tr.s("Лавка далеко: покупают у прилавка")}
+		return {"ok": false, "text": "Лавка далеко: покупают у прилавка"}   # i18n: таблица
 	var inv: Inventory = p.get("inv")
 	var left: int = inv.add(id, int(deal[1]))
 	if left > 0:
 		ItemEntity.drop(id, left, shop.door_pos())
-		return {"ok": true, "text": Tr.s("Рюкзак полон: покупка лежит за дверью лавки")}
+		return {"ok": true, "text": "Рюкзак полон: покупка лежит за дверью лавки"}   # i18n: таблица
 	return {"ok": true, "text": ""}

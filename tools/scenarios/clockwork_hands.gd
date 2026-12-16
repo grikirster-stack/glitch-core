@@ -305,7 +305,7 @@ func _own_cell_and_boxes() -> void:
 	ob.want_n[0] = 3
 	m.run()
 	await _until_stops(m, 5.0)
-	ok("ящик заказа: заказано три — три и взял, четвёртая вещь осталась в лапах", set_note.begins_with("Заказ:") and m.state == DONE
+	ok("ящик заказа: заказано три — три и взял, четвёртая вещь осталась в лапах", Tr.shown(set_note).begins_with("Заказ:") and m.state == DONE
 			and ob.have(STONE) == 3 and m.hold_id == STONE and m.hold_n == 1, "ответ «%s», в ящике %d, в лапах %d" % [set_note,
 			ob.have(STONE), m.hold_n])
 	m.go_home()
@@ -527,7 +527,7 @@ func _sample() -> void:
 	m.set_want(IDs.I.NONE)
 	var said: String = m.net_cmd(player, ClockworkConsole.ACT_WANT, coal_slot)
 	ok("команда окна «образец»: вещь из ячейки рюкзака — образец, сама она остаётся у героя", coal_slot >= 0
-			and m.want_id == COAL and said == "Котик берёт только: %s." % DB.item_name(COAL).to_lower()
+			and m.want_id == COAL and Tr.shown(said) == "Котик берёт только: %s." % DB.item_name(COAL).to_lower()
 			and player.inv.count_of(COAL) == coal_before + 5, "«%s», ячейка %d" % [said, coal_slot])
 	var no_rent: String = m.net_cmd(player, ClockworkConsole.ACT_WANT, skis_slot)
 	var no_item: String = m.net_cmd(player, ClockworkConsole.ACT_WANT, empty_slot)

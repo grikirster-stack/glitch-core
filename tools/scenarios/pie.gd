@@ -583,11 +583,11 @@ func _oven_save_net() -> void:
 
 func _trade() -> void:
 	_pack(_one_pie())
-	var said: String = HouseInterior.bake(player)
+	var said: String = Tr.shown(HouseInterior.bake(player))
 	ok("печь пекарни печёт по тому же рецепту — и сразу", player.inv.count_of(IDs.I.PIE) == 1
 			and player.inv.count_of(IDs.I.FLOUR) == 0 and said.begins_with("Пирог готов!"), said)
 	_pack({IDs.I.CHERRY: 3, IDs.I.COAL: 1})
-	said = HouseInterior.bake(player)
+	said = Tr.shown(HouseInterior.bake(player))
 	ok("по старому рецепту (три вишни и уголь) пекарня больше не печёт", player.inv.count_of(IDs.I.PIE) == 0
 			and player.inv.count_of(IDs.I.CHERRY) == 3 and said.contains("Не хватает: мука и яйцо"), said)
 	_pack({})

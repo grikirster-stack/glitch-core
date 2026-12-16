@@ -124,24 +124,26 @@ func total() -> int:
 func teach(target: bool) -> String:
 	_update_output()
 	lessons += 1
+	# Ответ — Tr.pack: урок даёт и герой клиента (InvOp.NEURON) — переведёт он сам; окно у
+	# своего героя показывает Tr.shown (command).
 	if firing == target:
-		last_note = tr("Верно! Нейрон и так %s — веса не меняются.") % (tr("горит") if target else tr("не горит"))
+		last_note = Tr.pack("Верно! Нейрон и так %s — веса не меняются.", [Tr.word("горит") if target else Tr.word("не горит")])
 		queue_redraw()
 		return last_note
 	mistakes += 1
 	var step: int = 1 if target else -1
-	var lit: Array[String] = []
+	var lit: Array = []
 	for side in input_sides():
 		if input_lit(side):
 			weights[side] = clampi(weights[side] + step, W_MIN, W_MAX)
-			lit.append(tr(SIDE_NAME[side]))
+			lit.append(Tr.word(SIDE_NAME[side]))
 	threshold = clampi(threshold - step, T_MIN, T_MAX)
 	if lit.is_empty():
-		last_note = tr("Ошибка! Входы тёмные — веса не трогаем, порог %s до %d.") % [
-				tr("ниже") if target else tr("выше"), threshold]
+		last_note = Tr.pack("Ошибка! Входы тёмные — веса не трогаем, порог %s до %d.", [
+				Tr.word("ниже") if target else Tr.word("выше"), threshold])
 	else:
-		last_note = tr("Ошибка! Горящим входам (%s) вес %s1, порог %s1 → %d.") % [", ".join(lit),
-				"+" if target else "−", "−" if target else "+", threshold]
+		last_note = Tr.pack("Ошибка! Горящим входам (%s) вес %s1, порог %s1 → %d.", [Tr.join(lit),
+				"+" if target else "−", "−" if target else "+", threshold])
 	_changed()
 	_update_output()
 	return last_note
@@ -164,7 +166,7 @@ func reset_learning() -> void:
 	threshold = T_START
 	lessons = 0
 	mistakes = 0
-	last_note = tr("Нейрон забыл всё: веса 0, порог %d.") % T_START
+	last_note = Tr.pack("Нейрон забыл всё: веса 0, порог %d.", [T_START])
 	_changed()
 
 
@@ -194,7 +196,8 @@ func net_cmd(_p, act: int, arg: int) -> String:
 ## Команда из окна: хост и одиночная — сразу, клиент — хосту (InvOp.NEURON). cb(текст).
 func command(p, act: int, arg: int, cb: Callable = Callable()) -> void:
 	if Net.is_authority():
-		var said: String = net_cmd(p, act, arg)
+		# Ответ net_cmd — ключ или Tr.pack: окну — на языке игрока, как клиенту (InvOps).
+		var said: String = Tr.shown(net_cmd(p, act, arg))
 		if cb.is_valid():
 			cb.call(said)
 		return

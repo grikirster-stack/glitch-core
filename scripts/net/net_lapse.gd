@@ -388,10 +388,17 @@ static func locked_pack(uid: int, pickup: bool = false) -> String:
 ## Что сказать герою, который хотел поменять настройки запертого ящика хозяина uid (что носить
 ## червю, заказы, образец поворотом).
 static func settings_text(uid: int) -> String:
+	return Tr.shown(settings_pack(uid))
+
+
+## То же для Tr.pack: ответ на команду окна клиента переведёт он сам (ADR-013, Л3з). left —
+## через сколько дней ящик станет общим (0 — не скоро: про срок ни слова).
+static func settings_pack(uid: int, left: int = 0) -> String:
 	var who: String = nick_of(uid)
-	if who != "":
-		return Tr.s("Это ящик котика %s, а его сейчас нет в мире: настройки менять нельзя.") % who
-	return Tr.s("Хозяина этого ящика сейчас нет в мире: настройки менять нельзя.")
+	var line: String = Tr.pack("Это ящик котика %s, а его сейчас нет в мире: настройки менять нельзя.", [who]) if who != "" \
+			else Tr.word("Хозяина этого ящика сейчас нет в мире: настройки менять нельзя.")
+	var soon: String = soon_pack(left)
+	return line if soon == "" else Tr.join([line, soon], " ")
 
 
 # ------------------------------------------------------------------ СЕРВЕР СТОЯЛ

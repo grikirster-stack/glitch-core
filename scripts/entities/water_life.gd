@@ -161,11 +161,12 @@ func catch(i: int, hero = null) -> String:
 			if text != "":
 				Game.notify(_caught(is_fish, text) if ok else text, Color(0.7, 0.9, 1.0)))
 		return ""
+	# Ответ Fishery — ключ или Tr.pack (его хост шлёт и клиенту): здесь — на языке игрока.
 	var res: Dictionary = Fishery.catch_by_hand(hero if hero != null else Game.player)
 	if not bool(res["ok"]):
-		return String(res["text"])
+		return Tr.shown(String(res["text"]))
 	critters[i]["gone"] = RESPAWN
-	return _caught(is_fish, String(res["text"]))
+	return _caught(is_fish, Tr.shown(String(res["text"])))
 
 
 ## «Поймал рыбку! В озере осталось: рыбы 8 из 12.» — целой фразой на каждую живность: падеж
