@@ -494,6 +494,8 @@ static func _mail(pad: MailPad) -> Dictionary:
 			to = Tr.s("Другому миру") if String(o[0]) == Mail.WORLD else Tr.s("Другому краю")
 		else:
 			to = Tr.s(to)   # имя края в дательном падеже — таблица Mail.TO, переводит доска
+		# Подпись строки — с заглавной: по-английски имя края идёт без предлога («the Mountains»).
+		to = Tr.cap(to)
 		rows.append(_row(int(o[1]), to, "%s × %d — %s" % [Tr.s(DB.item_name(int(o[1]))),
 				int(o[2]), where], Mark.OK if is_ready else Mark.IDLE, pay, pad.cell))
 	return {"title": Tr.s("ПОЧТА"), "note": "", "rows": rows}

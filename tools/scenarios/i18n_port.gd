@@ -7,7 +7,7 @@ extends ScenarioBase
 ##  * соседний мир спит, обновляется или полон (Links.why_not) — рейса нет, причина в скобках
 ##    по-английски; облёт планеты одного края и открытый маршрут — тоже;
 ##  * раздел MAIL доски «Хозяйства»: ракета, почтовый ящик, заказы краям и другому миру — без
-##    кириллицы, край назван по-английски («To Snow»);
+##    кириллицы, край назван по-английски («Snow», с заглавной и «Another world»);
 ##  * итоги забега на экране конца — по-английски;
 ##  * снова по-русски — те же строки, что в начале.
 
@@ -268,7 +268,7 @@ func _check_mail(en: Array) -> void:
 	var texts: PackedStringArray = _all(en, "mail_text")
 	ok("раздел MAIL по-английски: строк %d, без кириллицы" % mail.size(), bad.is_empty() and mail.size() >= 30
 			and _first(en, "mail_title") == "MAIL", " | ".join(bad.slice(0, 6)))
-	var want: Array = ["To Snow", "To Lava Land", "To Cat City", "To another world"]
+	var want: Array = ["Snow", "Lava Land", "Cat City", "Another world"]
 	var missing: Array = []
 	for w in want:
 		if not names.has(String(w)):

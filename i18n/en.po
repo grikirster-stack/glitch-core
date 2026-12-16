@@ -17745,11 +17745,11 @@ msgstr "Do a task for a kitty of Murgrad — the stall recipe will open, and tow
 
 #: scripts/world/farm_board.gd
 msgid "Другому краю"
-msgstr "To another land"
+msgstr "another land"
 
 #: scripts/world/farm_board.gd
 msgid "Другому миру"
-msgstr "To another world"
+msgstr "another world"
 
 #: scripts/world/farm_board.gd
 msgid "ЗАВОДНЫЕ КОТИКИ"
@@ -18353,31 +18353,31 @@ msgstr "{keeper}: thank you! The parcel is already in use."
 
 #: scripts/world/mail.gd
 msgid "Адскому краю"
-msgstr "To Lava Land"
+msgstr "Lava Land"
 
 #: scripts/world/mail.gd
 msgid "Горам"
-msgstr "To the Mountains"
+msgstr "the Mountains"
 
 #: scripts/world/mail.gd
 msgid "Городу котиков"
-msgstr "To Cat City"
+msgstr "Cat City"
 
 #: scripts/world/mail.gd
 msgid "Грибному лесу"
-msgstr "To the Mushroom forest"
+msgstr "the Mushroom forest"
 
 #: scripts/world/mail.gd
 msgid "Миру «%s»"
-msgstr "To the world “%s”"
+msgstr "the world “%s”"
 
 #: scripts/world/mail.gd
 msgid "Мурграду"
-msgstr "To Murgrad"
+msgstr "Murgrad"
 
 #: scripts/world/mail.gd
 msgid "Снегу"
-msgstr "To Snow"
+msgstr "Snow"
 
 #: scripts/world/mail.gd
 msgid "Сосед"
