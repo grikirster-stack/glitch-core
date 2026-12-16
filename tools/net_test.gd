@@ -723,9 +723,11 @@ func _handshake_table() -> bool:
 		var st: Dictionary = hs.duplicate()
 		st.merge(c[2], true)
 		var r: Dictionary = NetS.check_hello(h, st)
-		var good_r: bool = bool(r["ok"]) == bool(c[3]) and String(r["reason"]).begins_with(String(c[4])) \
+		# Причину показывает получатель (Net.reason_shown): ник — упакованной строкой (этап Л3б).
+		var shown: String = NetS.reason_shown(String(r["reason"]))
+		var good_r: bool = bool(r["ok"]) == bool(c[3]) and shown.begins_with(String(c[4])) \
 				and (not bool(c[3]) or (String(r["nick"]) == String(c[5]) and int(r["slot"]) == int(st["free_slot"])))
-		ok(String(c[0]), good_r, "→ %s «%s» %s" % ["вход" if r["ok"] else "отказ", r["reason"], r["nick"]])
+		ok(String(c[0]), good_r, "→ %s «%s» %s" % ["вход" if r["ok"] else "отказ", shown, r["nick"]])
 
 	var valid: Array = ["Аня", "Ab", "Ёжик_42", "Bob-1.2", "А Б", "ёлка", "Abcdefghij123456"]
 	var invalid: Array = ["A", "   ", "12345678901234567", "a  b", "_ab", "ab_", "ab!", "😀ab", "ab\tc", "-x-",
