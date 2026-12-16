@@ -183,7 +183,7 @@ func build() -> void:
 func _say(s: String) -> void:
 	if s == "":
 		return
-	note = tr(s)   # ответ котолёта — ключ: окно переводит его само
+	note = Tr.shown(s)   # ответ котолёта — ключ или строка с подстановкой (Tr.pack): переводит окно
 	_note_t = 4.0
 	queue_redraw()
 

@@ -1151,6 +1151,7 @@ const RUIN_CACHE_SALT: int = 0x52554E53  # «RUNS»: свой поток слу�
 ## [[предмет, мин, макс], ...]. В пуле
 ## не меньше RUIN_CACHE_MAX позиций, чтобы тайник набирался без повторов.
 ## Фабрика снята (#170): в тайниках слитки, стекло, уголь, кристаллы и свет.
+# i18n: нет — ключи ролей лора (Lore.ROLES): по ним выбирается тайник, игрок их не видит
 const RUIN_LOOT: Dictionary = {
 	"вожак": [[IDs.I.CRYSTAL, 2, 4], [IDs.I.GLASS, 2, 4], [IDs.I.IRON_INGOT, 3, 6],
 			[IDs.I.COPPER_INGOT, 2, 4], [IDs.I.LAMP, 1, 3], [IDs.I.COLLECTOR, 1, 1]],
@@ -1198,7 +1199,7 @@ class RuinSign extends Node2D:
 			queue_redraw()
 		if near and not announced:
 			announced = true
-			Game.notify(notice if notice != "" else "Руина: «%s»" % title, Color(1.0, 0.92, 0.7))
+			Game.notify(notice if notice != "" else Tr.s("Руина: «%s»") % title, Color(1.0, 0.92, 0.7))
 
 	func _draw() -> void:
 		draw_rect(Rect2(-1.0, -3.0, 2.0, 11.0), Color(0.35, 0.33, 0.30))
@@ -1253,7 +1254,7 @@ func terminal_gift(chapter: int) -> Array:
 ## Ключи подарка двух терминалов лагеря. От строки зависит только hash() — какие
 ## предметы из пула выпадут; слова прежние, чтобы подарки лагеря в мире кампании
 ## (сид 31337) остались теми же. Игрок их не видит.
-const BASE_GIFT_KEYS: Array = ["капитан", "инженер"]
+const BASE_GIFT_KEYS: Array = ["капитан", "инженер"]   # i18n: нет — ключ для hash()
 
 
 ## Роль места терминала главы: руина — роль хозяина, база — по номеру главы.
@@ -1269,7 +1270,7 @@ func _terminal_gift_role(chapter: int) -> String:
 ## Содержимое тайника i-й руины: [[предмет, число], ...], 3–6 разных предметов
 ## из пула роли хозяина. Зависит только от сида мира, номера руины и роли.
 func ruin_cache_loot(i: int, role: String) -> Array:
-	var pool: Array = (RUIN_LOOT[role] if RUIN_LOOT.has(role) else RUIN_LOOT["фонарщик"]).duplicate()
+	var pool: Array = (RUIN_LOOT[role] if RUIN_LOOT.has(role) else RUIN_LOOT["фонарщик"]).duplicate()   # i18n: нет — ключ роли
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
 	r.seed = (world_seed ^ RUIN_CACHE_SALT) + i * 7919
 	var n: int = mini(r.randi_range(RUIN_CACHE_MIN, RUIN_CACHE_MAX), pool.size())
@@ -1386,6 +1387,7 @@ func _ruin_floor_cell(x: int, base: int) -> Vector2i:
 # и, с шансом SKY_DEBRIS_CHANCE, малый обломок обшивки справа, выше пола.
 
 const SKY_SALT: int = 0x534B5946       # «SKYF»: свой поток случайных чисел
+# i18n: таблица — название тайника переводит его вывеска (_sky_cache)
 const SKY_PLACES: Array = ["Небесный чердак", "Облачная кладовая", "Смотровая вышка", "Воздушная почта"]
 
 ## Тайник текущего мира (пусто — обломок не поместился): {cell, chest, wreck,
@@ -1421,7 +1423,7 @@ class SkyWreck extends Node2D:
 			queue_redraw()
 		if near and not announced:
 			announced = true
-			Game.notify("Небесный тайник: %s" % title, Color(0.8, 0.9, 1.0))
+			Game.notify(Tr.s("Небесный тайник: %s") % title, Color(0.8, 0.9, 1.0))
 		if not opened and chest != null and is_instance_valid(chest) \
 				and UI.panel != null and UI.panel.visible and UI.panel.chest == chest:
 			opened = true
@@ -1502,7 +1504,8 @@ func sky_plan() -> Dictionary:
 	var w: int = r.randi_range(9, 11)
 	var span: int = w + (6 if debris else 1)    # колонок от носа до края обломков
 	var want: int = r.randi_range(Balance.SKY_CLEARANCE_MIN, Balance.SKY_CLEARANCE_MAX)
-	var title: String = "%s %s" % [SKY_PLACES[r.randi() % SKY_PLACES.size()], Lore.CREW_NAME_GEN]
+	# TRANSLATORS: название небесного тайника: «Небесный чердак» + «Первой семёрки» (родительный падеж)
+	var title: String = "%s %s" % [Tr.s(SKY_PLACES[r.randi() % SKY_PLACES.size()]), Tr.s(Lore.CREW_NAME_GEN)]
 	var dx: int = r.randi_range(3, 4)
 	var dy: int = r.randi_range(1, 3)
 	for _k in Balance.SKY_TRIES:
@@ -1962,10 +1965,10 @@ func _place_pack_structures() -> void:
 			if x0 >= 0:
 				break
 		if x0 < 0:
-			rec["why"] = "некуда поставить"
+			rec["why"] = "некуда поставить"   # i18n: нет — отчёт автору файла мира (--pack-check)
 			continue
 		if x0 != want:
-			rec["why"] = "сдвинута на %d от лагеря, деревни или другой постройки" % (x0 - want)
+			rec["why"] = "сдвинута на %d от лагеря, деревни или другой постройки" % (x0 - want)   # i18n: нет — отчёт автору
 		rec["rect"] = Rect2i(x0, 0, wdt, hgt)
 		var gy: int = surface[x0 + wdt / 2]
 		var bottom: int = gy - 1
@@ -1982,7 +1985,7 @@ func _place_pack_structures() -> void:
 				bottom = gy + int(s["depth"]) + hgt - 1
 		var top_y: int = bottom - hgt + 1
 		if top_y < 2 or bottom > H - 5:
-			rec["why"] = "по высоте не влезает"
+			rec["why"] = "по высоте не влезает"   # i18n: нет — отчёт автору
 			continue
 		rec["rect"] = Rect2i(x0, top_y, wdt, hgt)
 		var legend: Dictionary = s["legend"]
@@ -4606,14 +4609,14 @@ func _note_beam_breaks() -> void:
 	var text: String = ""
 	var color: Color = Color(1.0, 0.78, 0.45)
 	if wall:
-		text = "Луч упёрся в стену"
+		text = Tr.s("Луч упёрся в стену")
 		if sink != "":
-			text = "Луч упёрся в стену. %s теряет свет" % sink
+			text = Tr.s("Луч упёрся в стену. %s теряет свет") % sink
 	elif budget:
-		text = "Свет не дотянулся"
+		text = Tr.s("Свет не дотянулся")
 		color = Color(0.45, 0.9, 0.85)
 		if sink != "":
-			text = "Свет не дотянулся. %s теряет свет" % sink
+			text = Tr.s("Свет не дотянулся. %s теряет свет") % sink
 	# Крутишь зеркало — луч упирается в стену на каждом щелчке: одну и ту же строку
 	# не повторяем чаще раза в BEAM_NOTE_GAP секунд, иначе она вытесняет из ленты всё остальное.
 	var now: float = Time.get_ticks_msec() * 0.001
@@ -4647,12 +4650,12 @@ func _beam_sink_near(cell: Vector2i) -> String:
 			continue
 		var kind: String = str(m.get("kind"))
 		if kind == "Pharos":
-			return "Маяк"
+			return Tr.s("Маяк")
 		if kind == "Siren":
-			return "Сирена"
+			return Tr.s("Сирена")
 		if kind == "RainbowCore":
-			return "Ядро"
-		return "Приёмник"
+			return Tr.s("Ядро")
+		return Tr.s("Приёмник")
 	return ""
 
 
@@ -5979,8 +5982,8 @@ func _place_village() -> void:
 	add_world_node(fountain)
 	village_decor.append(fountain)
 	var sign: RuinSign = RuinSign.new()
-	sign.title = "Мурград"
-	sign.notice = "Деревня котиков «Мурград»"
+	sign.title = Tr.s("Мурград")
+	sign.notice = Tr.s("Деревня котиков «Мурград»")
 	sign.z_index = 2
 	sign.position = cell_to_world(Vector2i(cx + 48, floor_y - 1))
 	add_world_node(sign)
@@ -6331,25 +6334,25 @@ func _place_village_signs() -> void:
 	if village_cell.x < 0:
 		return
 	var dir: int = 1 if village_cell.x > W / 2 else -1
-	var arrow: String = "Мурград →" if dir > 0 else "← Мурград"
+	var arrow: String = Tr.s("Мурград →") if dir > 0 else Tr.s("← Мурград")
 	# Куда ведут таблички: к самой деревне или к началу дороги в спрятанную.
 	var goal: int = village_way_sign_x()
 	var hidden: bool = village_mode != V_SURFACE
 	var x: int = W / 2 + dir * 24
 	while (goal - x) * dir > (VILLAGE_SIGN_STEP / 3 if hidden else VILLAGE_HALF + 6):
 		var steps: int = absi(goal - x)
-		_village_sign_at(x, arrow, "До Мурграда ещё %d %s — по табличкам" % [steps,
+		_village_sign_at(x, arrow, Tr.s("До Мурграда ещё %d %s — по табличкам") % [steps,
 				Lore._plural(steps, PackedStringArray(["шаг", "шага", "шагов"]))])
 		x += dir * VILLAGE_SIGN_STEP
 	match village_mode:
 		V_SKY:
-			_village_sign_at(goal, "↑ Мурград в небе!", "Мурград — на острове в небе! Лезь вверх по лиане"
-					if not _village_way_lianas.is_empty() else "Мурград — на острове в небе! Ищи дорогу наверх")
+			_village_sign_at(goal, Tr.s("↑ Мурград в небе!"), Tr.s("Мурград — на острове в небе! Лезь вверх по лиане")
+					if not _village_way_lianas.is_empty() else Tr.s("Мурград — на острове в небе! Ищи дорогу наверх"))
 		V_DEEP:
 			if village_well.x >= 0:
-				_village_sign_at(goal, "↓ Мурград глубоко!", "Мурград — глубоко под землёй. Лезь вниз по лиане!")
+				_village_sign_at(goal, Tr.s("↓ Мурград глубоко!"), Tr.s("Мурград — глубоко под землёй. Лезь вниз по лиане!"))
 			else:
-				_village_sign_at(goal, "↓ Мурград глубоко!", "Мурград — глубоко под землёй. Копай вниз прямо здесь!")
+				_village_sign_at(goal, Tr.s("↓ Мурград глубоко!"), Tr.s("Мурград — глубоко под землёй. Копай вниз прямо здесь!"))
 
 
 ## Столбец последней таблички: у деревни на траве — её середина; у острова — перед лианой
@@ -6712,8 +6715,8 @@ func _city_run(r: RandomNumberGenerator, from: int, dir: int, room: int, count: 
 			if house.style == VillageHouse.BAKERY_STYLE:
 				bakery = house
 				var sign: RuinSign = RuinSign.new()
-				sign.title = "Пекарня"
-				sign.notice = "Пекарня: печь внутри — мука, яйцо, вишни и уголь в пирог"
+				sign.title = Tr.s("Пекарня")
+				sign.notice = Tr.s("Пекарня: печь внутри — мука, яйцо, вишни и уголь в пирог")
 				sign.z_index = 2
 				sign.position = cell_to_world(Vector2i(lot, fl - 1))
 				add_world_node(sign)
@@ -7932,11 +7935,11 @@ func _place_ski_resort() -> void:
 		em.dir = 2
 		em._on_turned()
 		em.add_coal(4)
-	_ski_sign(x0 - 2, gy, "Горнолыжный курорт",
-			"Курорт котиков! Прокат — санки, лыжи, доска за рыбок. Гондола наверх — E у опоры. Садись на склон по ходу — мягко")
+	_ski_sign(x0 - 2, gy, Tr.s("Горнолыжный курорт"),
+			Tr.s("Курорт котиков! Прокат — санки, лыжи, доска за рыбок. Гондола наверх — E у опоры. Садись на склон по ходу — мягко"))
 	var side: int = signi(x0 - W / 2)
-	_ski_sign(W / 2 + side * 22, surface[W / 2 + side * 22], "Курорт →" if side > 0 else "← Курорт",
-			"Горнолыжный курорт — в %d шагах: склон, трамплин и канатка" % absi(x0 - W / 2))
+	_ski_sign(W / 2 + side * 22, surface[W / 2 + side * 22], Tr.s("Курорт →") if side > 0 else Tr.s("← Курорт"),
+			Tr.s("Горнолыжный курорт — в %d шагах: склон, трамплин и канатка") % absi(x0 - W / 2))
 	ski_resort = {"x0": x0, "gy": gy, "rect": Rect2i(x0 - 1, top - 4, SKI_WIDTH, SKI_TOP + 5),
 			"pylons": [pa, pb, pc, pd]}
 
@@ -8152,29 +8155,29 @@ func seed_kind(item_id: int) -> String:
 ## умолчанию — как было: ближе трёх клеток по горизонтали нельзя на любой высоте.
 func plant_denial(kind: String, cell: Vector2i, tier: int = 0) -> String:
 	if not in_bounds(cell.x, cell.y) or get_tile_v(cell) != IDs.T.AIR:
-		return "Сажают в пустую клетку над землёй"
+		return "Сажают в пустую клетку над землёй"   # i18n: таблица — причину переводит тот, кто её показывает (сток героя, лента редактора)
 	var soil: int = get_tile(cell.x, cell.y + 1)
 	var want: String = String(Plant.info(kind).get("soil", "grass"))
 	if want == "sand" and soil != IDs.T.SAND:
-		return "Пальма растёт только на песке"
+		return "Пальма растёт только на песке"   # i18n: таблица
 	if want == "grass" and soil != IDs.T.GRASS and soil != IDs.T.DIRT and soil != IDs.T.MOSS:
-		return "Сажают на траву или землю"
+		return "Сажают на траву или землю"   # i18n: таблица
 	for c in range(cell.y - 3, cell.y):
 		if get_tile(cell.x, c) != IDs.T.AIR:
-			return "Над ростком нужно место"
+			return "Над ростком нужно место"   # i18n: таблица
 	for p in plants:
 		if not is_instance_valid(p) or not (p as Plant).alive:
 			continue
 		var pc: Vector2i = world_to_cell((p as Plant).global_position)
 		if absi(pc.x - cell.x) < 3 and (tier <= 0 or absi(pc.y - cell.y - 1) < tier):
-			return "Слишком близко к другому растению"
+			return "Слишком близко к другому растению"   # i18n: таблица
 	# Фонтан Мурграда стоит на траве узлом, не тайлами: в чаше дерево не сажаем.
 	var fn: VillageFountain = fountain()
 	if fn != null:
 		var at: Vector2 = cell_to_world(cell)
 		if absf(at.x - fn.global_position.x) < VillageFountain.W * 0.5 + TILE \
 				and absf(at.y - fn.global_position.y) < 3.0 * TILE:
-			return "Тут фонтан — посади в стороне"
+			return "Тут фонтан — посади в стороне"   # i18n: таблица
 	return ""
 
 

@@ -12,49 +12,50 @@ extends RefCounted
 ## за железо с глубины (последнее задание круга) разведчик Уголёк отдаёт свои элитры.
 
 ## Жители: имя, вид (Profile.Look: окрас, голова, одёжка, за спиной), чем занят.
-## Имя и роль помечены для перевода построчно (shown_name); реплики — пока нет.
+## Имя, роль и реплики помечены для перевода построчно: имя — shown_name, реплики переводит talk
+## (у жителя своего мира сервера реплика — текст автора: перевода у неё нет, она остаётся как есть).
 const NPCS: Array = [
 	{"name": "Бабушка Мурлыка", "look": [4, 4, 3, 2], "role": "старейшина",   # i18n: таблица
-		"hello": "Мур-р, внучек! Ядро опять глючит — тени лезут по ночам.",
+		"hello": "Мур-р, внучек! Ядро опять глючит — тени лезут по ночам.",   # i18n: таблица
 		# Ревизия баланса (docs/economy.md § 7): вишен 10, а не 6 — второе задание не
 		# легче первого вдвое; за 12 брёвен — 5 кристаллов (в грибном лесу брёвна дороже).
 		"quests": [[IDs.I.STONE, 20], [IDs.I.CHERRY, 10], [IDs.I.GLASS, 8], [IDs.I.LOG, 12]],
 		"rewards": [[IDs.I.LAMP, 4], [IDs.I.COPPER_INGOT, 4], [IDs.I.COLLECTOR, 2], [IDs.I.CRYSTAL, 5]],
-		"thanks": "Вот это котёнок! Держи гостинец."},
+		"thanks": "Вот это котёнок! Держи гостинец."},   # i18n: таблица
 	{"name": "Рыжик-кузнец", "look": [2, 4, 3, 1], "role": "кузнец",   # i18n: таблица
-		"hello": "Клац-клац! В кузне кончилась руда.",
+		"hello": "Клац-клац! В кузне кончилась руда.",   # i18n: таблица
 		"quests": [[IDs.I.COPPER_ORE, 8], [IDs.I.COAL, 10], [IDs.I.IRON_ORE, 8], [IDs.I.COPPER_INGOT, 5]],
 		"rewards": [[IDs.I.IRON_INGOT, 4], [IDs.I.STEEL_WALL, 8], [IDs.I.MIRROR, 2], [IDs.I.CHEST, 2]],
-		"thanks": "Отличная руда! Вот, сковал тебе."},
+		"thanks": "Отличная руда! Вот, сковал тебе."},   # i18n: таблица
 	{"name": "Уголёк-разведчик", "look": [3, 4, 0, 0], "role": "разведчик",   # i18n: таблица
-		"hello": "Тс-с! Я хожу в пещеры, где светятся кристаллы.",
+		"hello": "Тс-с! Я хожу в пещеры, где светятся кристаллы.",   # i18n: таблица
 		# Чёрный ящик вскрывается сам, едва попав в рюкзак (2 кристалла и обрывок) — его не
 		# принести. Последнее задание разведчика — железо с глубины, за него — его элитры.
 		"quests": [[IDs.I.CRYSTAL, 3], [IDs.I.SCRAP, 10], [IDs.I.CRYSTAL, 4], [IDs.I.IRON_ORE, 12]],
 		"rewards": [[IDs.I.LAMP, 3], [IDs.I.COAL, 12], [IDs.I.SIREN, 1], [IDs.I.ELYTRA, 1]],
-		"thanks": "Ты настоящий разведчик! Держи находку."},
+		"thanks": "Ты настоящий разведчик! Держи находку."},   # i18n: таблица
 	{"name": "Мятка-садовница", "look": [10, 4, 1, 1], "role": "садовница",   # i18n: таблица
-		"hello": "Мяу! Собери мне цветов с кустов — сплету венок.",
+		"hello": "Мяу! Собери мне цветов с кустов — сплету венок.",   # i18n: таблица
 		"quests": [[IDs.I.FLOWER, 5], [IDs.I.APPLE, 4], [IDs.I.LOG, 10], [IDs.I.SPORE_FIBER, 6]],
 		"rewards": [[IDs.I.SPORE_FIBER, 8], [IDs.I.SPORE_BED, 1], [IDs.I.PANEL, 24], [IDs.I.DOOR, 4]],
-		"thanks": "Мур-мур, какая ты умница! Вот тебе из сада."},
+		"thanks": "Мур-мур, какая ты умница! Вот тебе из сада."},   # i18n: таблица
 	{"name": "Звёздочка-звездочёт", "look": [12, 6, 2, 2], "role": "звездочёт",   # i18n: таблица
-		"hello": "Мур! В мой телескоп видно миры, куда летает котолёт. Загляни ко мне в обсерваторию!",
+		"hello": "Мур! В мой телескоп видно миры, куда летает котолёт. Загляни ко мне в обсерваторию!",   # i18n: таблица
 		"quests": [[IDs.I.GLASS, 5], [IDs.I.CRYSTAL, 4], [IDs.I.IRON_INGOT, 4], [IDs.I.COPPER_ORE, 12]],
 		"rewards": [[IDs.I.PRISM, 2], [IDs.I.MIRROR, 3], [IDs.I.LENS, 2], [IDs.I.ACCUMULATOR, 2]],
-		"thanks": "Звёзды говорят: ты молодец! Держи."},
+		"thanks": "Звёзды говорят: ты молодец! Держи."},   # i18n: таблица
 	{"name": "Зелёнчик", "look": [1, 5, 2, 0], "role": "гость со звёзд",   # i18n: таблица
-		"hello": "Бип-мяу! Я прилетел со звезды. Хочу послать сигнал домой — через Радужное ядро.",
+		"hello": "Бип-мяу! Я прилетел со звезды. Хочу послать сигнал домой — через Радужное ядро.",   # i18n: таблица
 		"quests": [[IDs.I.CRYSTAL, 2], [IDs.I.COPPER_INGOT, 4], [IDs.I.GLASS, 10], [IDs.I.IRON_INGOT, 6]],
 		"rewards": [[IDs.I.BURNER, 2], [IDs.I.PHAROS, 1], [IDs.I.ACCUMULATOR, 1], [IDs.I.RAINBOW_CORE, 1]],
-		"thanks": "Бип! Спасибо, друг! Это поможет моему маяку."},
+		"thanks": "Бип! Спасибо, друг! Это поможет моему маяку."},   # i18n: таблица
 ]
 ## Биом мира деревни (котолёт): World.generate ставит. В снежном мире котики в шарфиках,
 ## а у Бабушки Мурлыки первое задание — дрова к печке; в грибном лесу все в грибных
 ## шляпках, а Бабушка варит грибной суп.
 static var biome: String = "meadow"
-const SNOW_HELLO: String = "Брр, внучек! Печка остывает — принеси дров, согреемся!"
-const MUSH_HELLO: String = "Ох, внучек, сварим грибной суп! Грибочки растут у ножек больших грибов — потряси их."
+const SNOW_HELLO: String = "Брр, внучек! Печка остывает — принеси дров, согреемся!"   # i18n: таблица — переводит talk
+const MUSH_HELLO: String = "Ох, внучек, сварим грибной суп! Грибочки растут у ножек больших грибов — потряси их."   # i18n: таблица
 ## Первое задание Бабушки Мурлыки (житель 0) в биоме: [предмет, сколько], приветствие и
 ## своя награда "r" (иначе — обычная): за фонари — не фонари (ревизия баланса, § 7).
 const BIOME_FIRST: Dictionary = {
@@ -64,9 +65,9 @@ const BIOME_FIRST: Dictionary = {
 	"mountains": {"q": [IDs.I.IRON_ORE, 12], "hello": MOUNT_HELLO, "r": [IDs.I.CHEST, 3]},
 	"hell": {"q": [IDs.I.LAMP, 6], "hello": HELL_HELLO, "r": [IDs.I.GLASS, 16]},
 }
-const CITY_HELLO: String = "Мур, внучек! В Городе праздник — испеки вишнёвые пироги! Мука — из колосков, яйца — в гнёздах пыхтунов, вишни — на сакурах, печку топят углём."
-const MOUNT_HELLO: String = "Ох, внучек, в горах руды — хоть отбавляй! Кузне нужно железо."
-const HELL_HELLO: String = "Кхе-кхе, внучек! Тут от дыма темно — принеси фонарей, развесим по улице."
+const CITY_HELLO: String = "Мур, внучек! В Городе праздник — испеки вишнёвые пироги! Мука — из колосков, яйца — в гнёздах пыхтунов, вишни — на сакурах, печку топят углём."   # i18n: таблица
+const MOUNT_HELLO: String = "Ох, внучек, в горах руды — хоть отбавляй! Кузне нужно железо."   # i18n: таблица
+const HELL_HELLO: String = "Кхе-кхе, внучек! Тут от дыма темно — принеси фонарей, развесим по улице."   # i18n: таблица
 ## Одёжка жителей в биоме (индекс аксессуара котика): шарфики в снегу, шляпки в грибах.
 const BIOME_ACC: Dictionary = {"snow": 0, "mushroom": 4}
 
@@ -242,8 +243,8 @@ static func ask_line(i: int, lvl: int, got: int) -> String:
 	var q: Dictionary = quest(i, lvl)
 	var left: int = maxi(0, int(q["need"]) - got)
 	if got > 0:
-		return "Принеси ещё: %s × %d (из %d)" % [DB.item_name(int(q["item"])), left, int(q["need"])]
-	return "Принеси: %s × %d" % [DB.item_name(int(q["item"])), int(q["need"])]
+		return Tr.s("Принеси ещё: %s × %d (из %d)") % [Tr.s(DB.item_name(int(q["item"]))), left, int(q["need"])]
+	return Tr.s("Принеси: %s × %d") % [Tr.s(DB.item_name(int(q["item"]))), int(q["need"])]
 
 
 ## Разговор с жителем i: забрать из инвентаря inv нужное (сколько есть), при
@@ -259,26 +260,29 @@ static func talk(state: Array, i: int, inv: Inventory) -> Dictionary:
 	var left: int = int(q["need"]) - got
 	var have: int = inv.count_of(item) if inv != null else 0
 	if have <= 0:
-		var hello: String = String(npc(i)["hello"]) if lvl == 0 and got == 0 else "Мяу!"
+		# Реплику собирает хост на своём языке: герою клиента она придёт готовой (Л3 — потом).
+		var hello: String = Tr.s(String(npc(i)["hello"])) if lvl == 0 and got == 0 else Tr.s("Мяу!")
 		if lvl >= 1 and got == 0:
 			# Знакомы — житель напоминает, чему учит за рыбки (Skills, пауза → «Навыки котика»).
-			var sk: String = Skills.taught_by(i)
-			if sk != "":
-				hello = "Мяу! А ещё я учу %s «%s» — загляни в «Навыки котика»." % [
-						"навыкам" if sk.contains("»") else "навыку", sk]
+			var n_sk: int = Skills.taught_count(i)
+			if n_sk > 0:
+				# TRANSLATORS: %s — «навыку» или «навыкам», потом название навыка (или двух) в кавычках
+				hello = Tr.s("Мяу! А ещё я учу %s «%s» — загляни в «Навыки котика».") % [
+						Tr.s("навыкам") if n_sk > 1 else Tr.s("навыку"), Skills.taught_by(i)]
 		if BIOME_FIRST.has(biome) and i == 0 and lvl == 0 and got == 0 \
 				and not (overrides.has(i) and (overrides[i] as Dictionary).has("hello")):
-			hello = String(BIOME_FIRST[biome]["hello"])
+			hello = Tr.s(String(BIOME_FIRST[biome]["hello"]))
 		return {"say": "%s %s" % [hello, ask_line(i, lvl, got)], "done": false, "gave": 0, "reward": [], "gift": []}
 	var give: int = mini(have, left)
 	inv.remove_id(item, give)
 	got += give
 	if got < int(q["need"]):
 		state[i] = [lvl, got]
-		return {"say": "Спасибо! %s" % ask_line(i, lvl, got), "done": false, "gave": give, "reward": [], "gift": []}
+		return {"say": Tr.s("Спасибо! %s") % ask_line(i, lvl, got), "done": false, "gave": give, "reward": [], "gift": []}
 	var r: Dictionary = reward(i, lvl)
 	state[i] = [lvl + 1, 0]
-	return {"say": "%s %s × %d. Новое задание — %s" % [String(npc(i)["thanks"]), DB.item_name(int(r["item"])),
+	# TRANSLATORS: спасибо жителя, награда («Фонарь × 4») и следующее задание («Принеси: …»)
+	return {"say": Tr.s("%s %s × %d. Новое задание — %s") % [Tr.s(String(npc(i)["thanks"])), Tr.s(DB.item_name(int(r["item"]))),
 			int(r["count"]), ask_line(i, lvl + 1, 0)],
 			"done": true, "gave": give, "reward": [int(r["item"]), int(r["count"])], "gift": gift(i, lvl)}
 

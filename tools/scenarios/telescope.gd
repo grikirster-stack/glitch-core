@@ -67,7 +67,7 @@ func run() -> void:
 	if Game.village.size() > 0 and Game.village[0] is Array:
 		Game.village[0][0] = Biomes.TASKS_TO_OPEN
 	v._recount()
-	ok("Грибной лес открылся (задания котиков)", v.can_fly_to(Biomes.MUSHROOM), v.locked_reason(Biomes.MUSHROOM))
+	ok("Грибной лес открылся (задания котиков)", v.can_fly_to(Biomes.MUSHROOM), Tr.shown(v.locked_reason(Biomes.MUSHROOM)))
 	view.sel = Biomes.ORDER.find(Biomes.SNOW)
 	ok("Снег — уже были: «Летим туда» видна", view._fly_shown() and view.status_line(Biomes.SNOW).contains("Уже были"))
 	view.click(view.fly_rect().get_center())

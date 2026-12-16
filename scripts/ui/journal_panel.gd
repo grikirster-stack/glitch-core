@@ -69,6 +69,7 @@ const PAGE_FARM: String = "farm"
 ## рейсы и рекорды. Её же открывает E у таблички соседа.
 const PAGE_WORLD: String = "world"
 const PAGES: Array[String] = [PAGE_DIARY, PAGE_FINDS, PAGE_FARM, PAGE_WORLD]
+# i18n: таблица — подпись вкладки переводит шапка (_draw_header)
 const PAGE_TABS: Dictionary = {PAGE_DIARY: "Дневник", PAGE_FINDS: "Находки", PAGE_FARM: "Хозяйство", PAGE_WORLD: "Мир"}
 ## Страница «Мир»: в окне лёжа карточка мира стоит колонкой слева такой ширины.
 const WORLD_SIDE_W: float = 292.0
@@ -660,45 +661,84 @@ func _draw() -> void:
 	draw_rect(_pr, Color(0.06, 0.07, 0.09, 1.0))
 	draw_rect(_pr, C_FRAME, false, 2.0)
 	_draw_header(font)
-	var foot: String = ""
 	match page:
 		PAGE_FINDS:
 			_draw_finds(font)
-			foot = "Тап по предмету — что это и где взять   палец — листать" if UI.touch_on \
-					else "ЛКМ по предмету — что это и где взять   колесо — листать   J/ESC — закрыть"
 		PAGE_FARM:
 			_draw_farm(font)
-			foot = "Тап по строке «?» — покажу дорогу   палец — листать   × — закрыть" if UI.touch_on \
-					else "ЛКМ по строке «?» — покажу дорогу   колесо — листать   J/ESC — закрыть"
 		PAGE_WORLD:
 			_draw_world(font)
-			foot = "Новые записи — сверху   палец — листать   × — закрыть" if UI.touch_on \
-					else "Новые записи — сверху   колесо — листать   J/ESC — закрыть"
 		_:
 			_draw_crew(font)
 			_draw_chapters(font)
 			_draw_text(font)
 			_draw_blueprints(font)
 			_draw_fragments(font)
-			foot = "Тап по главе — читать   палец — листать записки   × — закрыть" if UI.touch_on \
-					else "ЛКМ по главе — читать   колесо — листать записки   J/ESC — закрыть"
-	draw_string(font, o + Vector2(16, _pr.size.y - 10), foot, HORIZONTAL_ALIGNMENT_LEFT, _pr.size.x - 32.0,
-			UI.FONT["small"], Color(0.7, 0.72, 0.78, 0.9))
+	draw_string(font, o + Vector2(16, _pr.size.y - 10), footer_text(page, UI.touch_on), HORIZONTAL_ALIGNMENT_LEFT,
+			_pr.size.x - 32.0, UI.FONT["small"], Color(0.7, 0.72, 0.78, 0.9))
+
+
+## Подвал страницы p_page: что делает клик или тап, как листать и закрыть. touch — экран телефона.
+static func footer_text(p_page: String, touch: bool) -> String:
+	match p_page:
+		PAGE_FINDS:
+			return Tr.s("Тап по предмету — что это и где взять   палец — листать") if touch \
+					else Tr.s("ЛКМ по предмету — что это и где взять   колесо — листать   J/ESC — закрыть")
+		PAGE_FARM:
+			return Tr.s("Тап по строке «?» — покажу дорогу   палец — листать   × — закрыть") if touch \
+					else Tr.s("ЛКМ по строке «?» — покажу дорогу   колесо — листать   J/ESC — закрыть")
+		PAGE_WORLD:
+			return Tr.s("Новые записи — сверху   палец — листать   × — закрыть") if touch \
+					else Tr.s("Новые записи — сверху   колесо — листать   J/ESC — закрыть")
+	return Tr.s("Тап по главе — читать   палец — листать записки   × — закрыть") if touch \
+			else Tr.s("ЛКМ по главе — читать   колесо — листать записки   J/ESC — закрыть")
+
+
+## Подпись вкладки страницы p_page на языке игрока.
+static func tab_label(p_page: String) -> String:
+	return Tr.s(String(PAGE_TABS.get(p_page, "")))
+
+
+## Кнопка тетради схем в шапке: в узком окне — короткая.
+static func schemes_label(short: bool) -> String:
+	return Tr.s("Схемы ›") if short else Tr.s("Тетрадь схем ›")
+
+
+## Шапка дневника: «ДНЕВНИК ПЕРВОЙ СЕМЁРКИ».
+static func diary_title() -> String:
+	# TRANSLATORS: шапка дневника; %s — «Первой семёрки» (родительный падеж) заглавными: «ДНЕВНИК ПЕРВОЙ СЕМЁРКИ»
+	return Tr.s("ДНЕВНИК %s") % Tr.s(Lore.CREW_NAME_GEN).to_upper()
+
+
+## Строка под списком, что не влез: «▼ ещё N — листай», а долистали до конца — «▲ листай вверх».
+static func scroll_note(hidden: int) -> String:
+	return Tr.s("▼ ещё %d — листай") % hidden if hidden > 0 else Tr.s("▲ листай вверх")
+
+
+## Легенда значков доски «Хозяйства»: [значок, подпись].
+static func legend_marks() -> Array:
+	# i18n: таблица — подпись значка переводит строка ниже
+	var marks: Array = [[FarmBoard.Mark.OK, "работает"], [FarmBoard.Mark.IDLE, "ждёт своего часа"],
+			[FarmBoard.Mark.SLEEP, "спит"], [FarmBoard.Mark.ASK, "нужна твоя лапа"]]
+	var out: Array = []
+	for m in marks:
+		out.append([m[0], Tr.s(String(m[1]))])
+	return out
 
 
 ## Счёт страницы для шапки: главы и записки, находки, заторы хозяйства.
 func header_stats() -> String:
 	match page:
 		PAGE_FINDS:
-			return "найдено %d из %d" % [finds_count(), ItemNotes.collection().size()]
+			return tr("найдено %d из %d") % [finds_count(), ItemNotes.collection().size()]
 		PAGE_FARM:
 			if bool(board.get("empty", true)):
 				return ""
 			var asks: int = int(board.get("asks", 0))
-			return "нужна лапа: %d" % asks if asks > 0 else "заторов нет"
+			return tr("нужна лапа: %d") % asks if asks > 0 else tr("заторов нет")
 		PAGE_WORLD:
-			return "смена %d" % Game.day_number
-	return "глав %d/%d · записок %d" % [Tech.read_chapters.size(), Lore.chapter_count(), Tech.fragments.size()]
+			return tr("смена %d") % Game.day_number
+	return tr("глав %d/%d · записок %d") % [Tech.read_chapters.size(), Lore.chapter_count(), Tech.fragments.size()]
 
 
 ## Шапка: вкладки страниц, название дневника и счёт (если есть место), «Тетрадь схем», «✕».
@@ -711,7 +751,7 @@ func _draw_header(font: Font) -> void:
 		var on: bool = p_page == page
 		draw_rect(t, Color(0.24, 0.21, 0.12) if on else (Color(0.16, 0.16, 0.13) if t.has_point(mp) else Color(0.12, 0.12, 0.10)))
 		draw_rect(t, C_GOLD if on else C_FRAME, false, 2.0 if on else 1.0)
-		draw_string(font, t.position + Vector2(0, floorf(t.size.y * 0.5) + 6.0), String(PAGE_TABS[p_page]),
+		draw_string(font, t.position + Vector2(0, floorf(t.size.y * 0.5) + 6.0), tab_label(p_page),
 				HORIZONTAL_ALIGNMENT_CENTER, t.size.x, UI.FONT["small"], C_GOLD if on else Color(0.8, 0.76, 0.6))
 		# На вкладке хозяйства — точка, пока где-то нужна лапа хозяина.
 		if p_page == PAGE_FARM and not on and int(board.get("asks", 0)) > 0:
@@ -723,7 +763,7 @@ func _draw_header(font: Font) -> void:
 	var base_y: float = last.position.y + floorf(last.size.y * 0.5) + 6.0
 	var stats: String = header_stats()
 	var stats_w: float = font.get_string_size(stats, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"]).x
-	var title: String = "ДНЕВНИК %s" % Lore.CREW_NAME_GEN.to_upper() if page == PAGE_DIARY else ""
+	var title: String = diary_title() if page == PAGE_DIARY else ""
 	var title_w: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["body"]).x
 	if stats != "" and stats_w <= room:
 		draw_string(font, Vector2(x0, base_y), stats, HORIZONTAL_ALIGNMENT_RIGHT, room, UI.FONT["small"],
@@ -733,7 +773,7 @@ func _draw_header(font: Font) -> void:
 		draw_string(font, Vector2(x0, base_y), title, HORIZONTAL_ALIGNMENT_LEFT, room, UI.FONT["body"], C_GOLD)
 	draw_rect(sr, Color(0.12, 0.12, 0.10))
 	draw_rect(sr, C_FRAME, false, 1.0)
-	draw_string(font, sr.position + Vector2(0, floorf(sr.size.y * 0.5) + 6.0), "Схемы ›" if _schemes_short() else "Тетрадь схем ›",
+	draw_string(font, sr.position + Vector2(0, floorf(sr.size.y * 0.5) + 6.0), schemes_label(_schemes_short()),
 			HORIZONTAL_ALIGNMENT_CENTER, sr.size.x, UI.FONT["small"], C_GOLD)
 	var cr: Rect2 = _close_rect()
 	draw_rect(cr, Color(0.12, 0.12, 0.10))
@@ -967,8 +1007,7 @@ func _draw_farm(font: Font) -> void:
 	if legend:
 		var ly: float = sum.end.y - legend_h + 4.0
 		draw_line(Vector2(sx, ly - 4.0), Vector2(sx + sw, ly - 4.0), Color(1, 1, 1, 0.1), 1.0)
-		var marks: Array = [[FarmBoard.Mark.OK, "работает"], [FarmBoard.Mark.IDLE, "ждёт своего часа"],
-				[FarmBoard.Mark.SLEEP, "спит"], [FarmBoard.Mark.ASK, "нужна твоя лапа"]]
+		var marks: Array = legend_marks()
 		for k in marks.size():
 			var at: Vector2 = Vector2(sx + (0.0 if k % 2 == 0 else floorf(sw * 0.42)), ly + float(k / 2) * (lh + 2.0))
 			_draw_farm_mark(font, at + Vector2(9.0, lh * 0.5), int(marks[k][0]))
@@ -1000,7 +1039,7 @@ func _draw_farm(font: Font) -> void:
 		if String(_farm_lines[i]["kind"]) != "head":
 			hidden += 1
 	if farm_max_scroll() > 0:
-		var note: String = "▼ ещё %d — листай" % hidden if hidden > 0 else "▲ листай вверх"
+		var note: String = scroll_note(hidden)
 		draw_string(font, Vector2(area.position.x, area.end.y - 4.0), note, HORIZONTAL_ALIGNMENT_LEFT, area.size.x, fs,
 				Color(0.6, 0.62, 0.68))
 
@@ -1074,7 +1113,7 @@ func world_title() -> String:
 	var net_name: String = String(Net.session.get("session_name", "")) if Net.is_online() else ""
 	if net_name != "":
 		return net_name
-	return Save.title if Save.title != "" else Biomes.name_of(World.biome)
+	return Save.title if Save.title != "" else tr(Biomes.name_of(World.biome))
 
 
 ## Номер мира, по которому он открывается заново в «Свободной игре» (ADR-023), или −1 — такого
@@ -1092,7 +1131,7 @@ func world_number() -> int:
 ## сейчас в мире, чего соседу не хватает (или как ему помочь) и что такое хроника. Тон — как у
 ## итога хозяйства (_tone).
 func world_card() -> Array:
-	var out: Array = [["МИР «%s»" % world_title().to_upper(), "gold"], ["Смена %d" % Game.day_number, "dim"]]
+	var out: Array = [[tr("МИР «%s»") % world_title().to_upper(), "gold"], [tr("Смена %d") % Game.day_number, "dim"]]
 	var number: int = world_number()
 	if number >= 0:
 		out.append([tr("Номер мира: %d. Назови его другу — у него будет такой же мир.") % number, "dim"])
@@ -1115,7 +1154,7 @@ func world_card() -> Array:
 		post = null
 	if not keeper.is_empty():
 		var busy: String = " — %s" % post.now_line() if post != null else ""
-		out.append(["Сосед: %s%s" % [String(keeper.get("name", "Котик")), busy], ""])
+		out.append([tr("Сосед: %s%s") % [String(keeper.get("name", tr("Котик"))), busy], ""])
 	var here: Array = []
 	if Net.is_online():
 		for h in Game.players:
@@ -1124,17 +1163,17 @@ func world_card() -> Array:
 				if nick != "":
 					here.append(nick)
 	if not here.is_empty():
-		out.append(["Сейчас в мире: %s" % Chronicle.names(here, Chronicle.WHO_MAX), ""])
+		out.append([tr("Сейчас в мире: %s") % Chronicle.names(here, Chronicle.WHO_MAX), ""])
 	if post != null and not post.asks.is_empty():
 		# Чего ему самому не добыть: вот что принести, чтобы имя осталось в хронике.
-		out.append(["Соседу не хватает: %s" % post.asks_text(), "ask"])
-		out.append(["Положи это в сундук у таблички — имя помощника останется в хронике.", "dim"])
+		out.append([tr("Соседу не хватает: %s") % post.asks_text(), "ask"])
+		out.append([tr("Положи это в сундук у таблички — имя помощника останется в хронике."), "dim"])
 	elif not keeper.is_empty():
-		out.append(["Помочь соседу — положить блоки в сундук у таблички. Имя помощника останется в хронике.", "dim"])
+		out.append([tr("Помочь соседу — положить блоки в сундук у таблички. Имя помощника останется в хронике."), "dim"])
 	elif Net.is_online():
-		out.append(["Хроника — что было в этом мире: кто играл, рейсы котолёта, рекорды и налёты.", "dim"])
+		out.append([tr("Хроника — что было в этом мире: кто играл, рейсы котолёта, рекорды и налёты."), "dim"])
 	else:
-		out.append(["Хроника — что было в этом мире: рекорды, налёты и сигналы.", "dim"])
+		out.append([tr("Хроника — что было в этом мире: рекорды, налёты и сигналы."), "dim"])
 	# Книга миров (ADR-009 § 7): чего ждут соседи других миров созвездия. Это отправляют
 	# почтовой ракетой — заказ мира появится на её доске.
 	var book: Array = Game.voyage.book_rows() if Game.voyage != null else []
@@ -1268,11 +1307,11 @@ func _draw_world(font: Font) -> void:
 				_tone(String(s[1])))
 		cy += float(n) * lh + 3.0
 	# Записи хроники.
-	_head(font, area, "ХРОНИКА")
+	_head(font, area, tr("ХРОНИКА"))
 	draw_line(Vector2(area.position.x, area.position.y + HEAD - 3.0), Vector2(area.end.x, area.position.y + HEAD - 3.0),
 			Color(0.75, 0.68, 0.45, 0.25), 1.0)
 	if _world_recs.is_empty():
-		draw_multiline_string(font, area.position + Vector2(0.0, HEAD + lh), "Записей пока нет. Первая появится, когда в мире что-нибудь случится.",
+		draw_multiline_string(font, area.position + Vector2(0.0, HEAD + lh), tr("Записей пока нет. Первая появится, когда в мире что-нибудь случится."),
 				HORIZONTAL_ALIGNMENT_LEFT, area.size.x, fs, 3, Color(0.55, 0.58, 0.64))
 		return
 	var placed: Array = world_placed()
@@ -1292,7 +1331,7 @@ func _draw_world(font: Font) -> void:
 			y += float(int(row[1])) * lh
 	if world_max_scroll() > 0:
 		var hidden: int = _world_recs.size() - world_scroll - placed.size()
-		var note: String = "▼ ещё %d — листай" % hidden if hidden > 0 else "▲ листай вверх"
+		var note: String = scroll_note(hidden)
 		draw_string(font, Vector2(area.position.x, area.end.y - 4.0), note, HORIZONTAL_ALIGNMENT_LEFT, area.size.x, fs,
 				Color(0.6, 0.62, 0.68))
 
@@ -1528,12 +1567,12 @@ func _draw_finds(font: Font) -> void:
 	var g: Rect2 = _blk["grid"]
 	if _finds_max_scroll() > 0:
 		var left: int = all.size() - (finds_scroll + _grid_rows) * _cols
-		var note: String = "▼ ещё %d — листай" % left if left > 0 else "▲ листай вверх"
+		var note: String = scroll_note(left)
 		draw_string(font, Vector2(g.position.x, g.end.y + 14.0), note, HORIZONTAL_ALIGNMENT_LEFT, g.size.x,
 				UI.FONT["small"], Color(0.6, 0.62, 0.68))
 	if _tall:
 		# Экран стоя: в шапке счёту места нет — он под сеткой, справа.
-		draw_string(font, Vector2(g.position.x, g.end.y + 14.0), "найдено %d из %d" % [finds_count(), all.size()],
+		draw_string(font, Vector2(g.position.x, g.end.y + 14.0), tr("найдено %d из %d") % [finds_count(), all.size()],
 				HORIZONTAL_ALIGNMENT_RIGHT, _pr.size.x - 32.0, UI.FONT["small"], Color(0.65, 0.65, 0.58))
 	# Карточка: крупная иконка и строки.
 	var c: Rect2 = _blk["card"]
@@ -1578,8 +1617,8 @@ func _draw_finds(font: Font) -> void:
 ## Строка под карточкой, что не влезла: куда листать.
 func card_scroll_note(card: Dictionary) -> String:
 	if bool(card["down"]):
-		return "▼ дальше — листай" + (" · ▲ назад" if bool(card["up"]) else "")
-	return "▲ листай вверх"
+		return tr("▼ дальше — листай") + (tr(" · ▲ назад") if bool(card["up"]) else "")
+	return tr("▲ листай вверх")
 
 
 ## Раскладка карточки предмета: строки под иконкой — {y, text, rows, color, head}. Карточка,
@@ -1667,20 +1706,20 @@ func _draw_crew(font: Font) -> void:
 	if not _blk.has("crew"):
 		return   # экран стоя: список не поместился под остальным
 	var r: Rect2 = _blk["crew"]
-	_head(font, r, "КТО ЕСТЬ КТО")
+	_head(font, r, tr("КТО ЕСТЬ КТО"))
 	var y: float = r.position.y + HEAD
 	for c in Lore.crew:
 		# Слева кличка и позывной, справа роль: в колонку влезают без наезда (полное имя с
 		# фамилией и роль с позывным не влезали). Фамилия — в подписи главы.
 		draw_string(font, Vector2(r.position.x, y + 15), "%s «%s»" % [String(c["name"]), String(c["callsign"])],
 				HORIZONTAL_ALIGNMENT_LEFT, CREW_NAME_W, UI.FONT["small"], Color(0.9, 0.92, 0.95))
-		draw_string(font, Vector2(r.position.x, y + 15), String(c["role"]),
+		draw_string(font, Vector2(r.position.x, y + 15), tr(String(c["role"])),   # роль — ключ (Lore), переводит показ
 				HORIZONTAL_ALIGNMENT_RIGHT, minf(r.size.x, 260.0), UI.FONT["small"], Color(0.6, 0.63, 0.7))
 		y += CREW_ROW
 
 
 func _draw_chapters(font: Font) -> void:
-	_head(font, _blk["chapters"], "ГЛАВЫ")
+	_head(font, _blk["chapters"], tr("ГЛАВЫ"))
 	var mp: Vector2 = get_local_mouse_position()
 	for i in Lore.chapter_count():
 		var r: Rect2 = _chapter_rect(i)
@@ -1699,17 +1738,17 @@ func _draw_text(font: Font) -> void:
 	var x: float = r.position.x
 	var y: float = r.position.y
 	if selected < 0:
-		draw_string(font, Vector2(x, y + 14), "СТРАНИЦ ПОКА НЕТ", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], C_HEAD)
+		draw_string(font, Vector2(x, y + 14), tr("СТРАНИЦ ПОКА НЕТ"), HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], C_HEAD)
 		draw_multiline_string(font, Vector2(x, y + 38),
-				"Семеро котиков первыми пришли на этот луг и оставили тебе дневник. Его главы хранят терминалы: два у лагеря и семь в старых мастерских под землёй. Держи E у терминала — прочитаешь главу.",
+				tr("Семеро котиков первыми пришли на этот луг и оставили тебе дневник. Его главы хранят терминалы: два у лагеря и семь в старых мастерских под землёй. Держи E у терминала — прочитаешь главу."),
 				HORIZONTAL_ALIGNMENT_LEFT, r.size.x, UI.FONT["small"], 5, Color(0.62, 0.65, 0.72))
 		return
-	draw_string(font, Vector2(x, y + 16), "Глава %d. %s" % [selected + 1, Lore.chapter_title(selected)],
+	draw_string(font, Vector2(x, y + 16), tr("Глава %d. %s") % [selected + 1, Lore.chapter_title(selected)],
 			HORIZONTAL_ALIGNMENT_LEFT, r.size.x, UI.FONT["body"], C_GOLD)
 	var author: Dictionary = Lore.chapter_author(selected)
 	var meta: String = Lore.chapter_place(selected)
 	if not author.is_empty():
-		meta = "%s, %s · %s" % [String(author["full"]), String(author["role"]), meta]
+		meta = "%s, %s · %s" % [String(author["full"]), tr(String(author["role"])), meta]
 	draw_string(font, Vector2(x, y + 34), meta, HORIZONTAL_ALIGNMENT_LEFT, r.size.x, UI.FONT["small"], Color(0.6, 0.62, 0.68))
 	# Строк — сколько помещается в блок: он посчитан под эту главу и эту ширину.
 	var lines: int = maxi(1, int(floor((r.size.y - 46.0) / _line_h() + 0.05)))
@@ -1726,9 +1765,9 @@ func blueprint_caption(i: int) -> String:
 
 func _draw_blueprints(font: Font) -> void:
 	var b: Rect2 = _blk["bp"]
-	_head(font, b, "ЧЕРТЕЖИ")
+	_head(font, b, tr("ЧЕРТЕЖИ"))
 	if Game.blueprints.is_empty():
-		draw_multiline_string(font, b.position + Vector2(0, HEAD + 14), "Читай терминалы (держи E) — они дают чертежи.",
+		draw_multiline_string(font, b.position + Vector2(0, HEAD + 14), tr("Читай терминалы (держи E) — они дают чертежи."),
 				HORIZONTAL_ALIGNMENT_LEFT, b.size.x, UI.FONT["small"], 3, Color(0.5, 0.52, 0.56))
 		return
 	var icon: float = minf(BP_ICON, _bp_row - 8.0)
@@ -1752,7 +1791,7 @@ func _draw_blueprints(font: Font) -> void:
 				HORIZONTAL_ALIGNMENT_LEFT, room, fs, Color(0.95, 0.93, 0.82))
 	var hidden: int = Game.blueprints.size() - (bp_scroll + _bp_rows) * _bp_cols
 	if _bp_max_scroll() > 0:
-		var note: String = "▼ ещё %d — листай" % hidden if hidden > 0 else "▲ листай вверх"
+		var note: String = scroll_note(hidden)
 		draw_string(font, Vector2(b.position.x, b.position.y + HEAD + _bp_rows * _bp_row + 12.0), note,
 				HORIZONTAL_ALIGNMENT_LEFT, b.size.x, UI.FONT["small"], Color(0.6, 0.62, 0.68))
 
@@ -1763,9 +1802,9 @@ func _draw_fragments(font: Font) -> void:
 		return   # глава заняла всю колонку: записки — под следующей, покороче
 	var x: float = r.position.x
 	draw_line(Vector2(x, r.position.y - 6.0), Vector2(r.end.x, r.position.y - 6.0), Color(1, 1, 1, 0.1), 1.0)
-	_head(font, r, "ЗАПИСКИ")
+	_head(font, r, tr("ЗАПИСКИ"))
 	if Tech.fragments.is_empty():
-		draw_multiline_string(font, Vector2(x, r.position.y + HEAD + 14), "Записок пока нет: они лежат в шкатулках теней.",
+		draw_multiline_string(font, Vector2(x, r.position.y + HEAD + 14), tr("Записок пока нет: они лежат в шкатулках теней."),
 				HORIZONTAL_ALIGNMENT_LEFT, r.size.x, UI.FONT["small"], 2, Color(0.5, 0.52, 0.56))
 		return
 	# Свежие — сверху; колесо и палец листают вглубь. Записка занимает столько строк,

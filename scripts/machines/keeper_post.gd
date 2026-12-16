@@ -256,6 +256,9 @@ var _trip_mine: int = 0
 ## незачем чаще, чем раз в WORLD_ORDERS_EVERY.
 var _world_orders: Array = []
 var _world_orders_ms: int = -1000000
+## Хост, обмен между мирами (#1078): чего у него в избытке (world_gives) и когда это считано.
+var _world_gives: Array = []
+var _world_gives_ms: int = -1000000
 ## Хост, гель (ADR-009 § 21): клетки шахт, которые он выкопал сам, и что в них было (клетка →
 ## тайл) — их пустоту он засевает гелем; где гель уже посеян — когда он прорастёт (клетка →
 ## отметка своих часов _clock); до следующей ходки с гелем и до следующей проверки всходов, с.
@@ -705,6 +708,68 @@ func world_orders() -> Array:
 		out.resize(Mail.WORLD_ASKS)
 	_world_orders = out
 	return out
+
+
+## Чего у него в избытке (карточка созвездия, Links.card; ADR-009 § 7, «Обмен излишками»,
+## #1078): то, что можно прислать почтой (Mail.WORLD_GOODS), когда в сундуке сверх стартового
+## запаса и того, чего он ждёт сейчас, лежит хотя бы партия заказа (WORLD_GOODS — сколько). Этим
+## он расплачивается за посылки из других миров (send_back). [[предмет, сколько сверх запаса], …],
+## самое обильное первым, не больше Mail.WORLD_GIVES строк.
+func world_gives() -> Array:
+	var now: int = Time.get_ticks_msec()
+	if now - _world_gives_ms < WORLD_ORDERS_EVERY:
+		return _world_gives
+	_world_gives_ms = now
+	var out: Array = []
+	for item in Mail.WORLD_GOODS:
+		var spare: int = spare_of(int(item))
+		if spare >= int(Mail.WORLD_GOODS[item][0]):
+			out.append([int(item), clampi(spare, 1, 255)])
+	out.sort_custom(func(a: Array, b: Array) -> bool:
+		return int(a[1]) > int(b[1]) if int(a[1]) != int(b[1]) else int(a[0]) < int(b[0]))
+	if out.size() > Mail.WORLD_GIVES:
+		out.resize(Mail.WORLD_GIVES)
+	_world_gives = out
+	return out
+
+
+## Сколько предмета item у него сверх запаса: стартового (keeper.stock) и того, что он ждёт сейчас
+## (asks). Свой запас он не раздаёт.
+func spare_of(item: int) -> int:
+	var keep: int = 0
+	for e in rules().get("stock", []):
+		if int(e[0]) == item:
+			keep += int(e[1])
+	for a in asks:
+		if int(a[0]) == item:
+			keep += int(a[1])
+	return int(own_stock().get(item, 0)) - keep
+
+
+## Расплатиться за посылку из мира from_id (Links.deliver_parcels; #1078): там заказ был с
+## обменом — back = {uid, item, n, fish}. Излишек ещё есть — n предметов item уходят из сундука
+## посылкой игроку uid того мира; нет (излишек забрали, пока посылка летела) — уходят рыбки fish,
+## тот мир положит их в почтовый ящик. Заказ оплачен в любом случае. true — что-то ушло.
+func send_back(from_id: String, world_name: String, back: Dictionary) -> bool:
+	if not Net.is_authority():
+		return false
+	var uid: int = int(back.get("uid", -1))
+	var item: int = int(back.get("item", IDs.I.NONE))
+	var n: int = int(back.get("n", 0))
+	var fish: int = clampi(int(back.get("fish", 0)), 0, Balance.MAIL_TILL)
+	if uid < 0 or from_id == "":
+		return false
+	var box: Chest = chest()
+	if n > 0 and box != null and not Mail.world_good(item).is_empty() and spare_of(item) >= n:
+		_take_from(box, item, n)
+		InvOps.chest_changed(box)
+		_world_gives_ms = -1000000
+		if Links.send_back(from_id, uid, [[item, n]], 0):
+			print("СОЗВЕЗДИЕ: %s отправил в мир «%s»: %s × %d" % [keeper_name(), world_name, DB.item_name(item), n])
+			return true
+		_stow(box, item, n)   # папка того мира не приняла — излишек остаётся у него
+		InvOps.chest_changed(box)
+	return Links.send_back(from_id, uid, [], fish)
 
 
 ## Посылка почтой из мира world_name от игрока nick (Links.deliver_parcels): items — [[предмет,

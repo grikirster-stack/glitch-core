@@ -229,7 +229,7 @@ func _far_spot() -> void:
 func _no_links() -> void:
 	ok("без созвездия порт — готовый котолёт: бак пуст, цель — «Снег», груз обычный", not v.links_mode() and not v.port_mode()
 			and v.target_biome() == Biomes.SNOW and v.cargo_need == Biomes.cargo(Biomes.SNOW, false) and v.fuel < 1.0
-			and v.launch_block().contains("Трюм пуст"), "%s · %s" % [v.target_biome(), v.launch_block()])
+			and Tr.shown(v.launch_block()).contains("Трюм пуст"), "%s · %s" % [v.target_biome(), Tr.shown(v.launch_block())])
 
 
 # ------------------------------------------------------------------ ПАПКА СОЗВЕЗДИЯ
@@ -282,20 +282,20 @@ func _neighbors() -> void:
 			"%s %s" % [v.target_biome(), str(v.links)])
 	ok("груз — билет порта, считает доска порта; в биомы Мурры отсюда рейсов нет", v.cargo_need == {IDs.I.LOG: 6, IDs.I.APPLE: 2}
 			and v.board_cell == World.port_board and not v.can_fly_to(Biomes.SNOW)
-			and v.locked_reason(Biomes.SNOW).contains("соседние миры") and v.cycle_target(1) == Voyage.LINK + NEAR,
-			"%s · %s" % [str(v.cargo_need), v.locked_reason(Biomes.SNOW)])
-	var said: String = v.pick_target(player, Voyage.LINK + NEAR)
+			and Tr.shown(v.locked_reason(Biomes.SNOW)).contains("соседние миры") and v.cycle_target(1) == Voyage.LINK + NEAR,
+			"%s · %s" % [str(v.cargo_need), Tr.shown(v.locked_reason(Biomes.SNOW))])
+	var said: String = Tr.shown(v.pick_target(player, Voyage.LINK + NEAR))
 	ok("выбор цели называет мир и билет", said.contains("Космосклон") and said.contains("Билет: бревно 0/6, яблоко 0/2"), said)
 	await wait(0.4)
 	ok("котолёт порта заправлен без ядра и «последней ночи»; без билета кнопка просит билет", is_equal_approx(v.fuel, 1.0)
-			and not v.fueling and v.launch_block().contains("Нужен билет") and v.card(true).get("text", "") == "Неси билет в сундук порта",
-			"%s · %s" % [v.launch_block(), str(v.card(true).get("text", ""))])
+			and not v.fueling and Tr.shown(v.launch_block()).contains("Нужен билет") and v.card(true).get("text", "") == "Неси билет в сундук порта",
+			"%s · %s" % [Tr.shown(v.launch_block()), str(v.card(true).get("text", ""))])
 	_neighbor(Links.ALIVE_STALE + 5.0)
-	var asleep: String = v.launch_block()
+	var asleep: String = Tr.shown(v.launch_block())
 	_neighbor(-600.0, {"proto": Net.PROTO + 1})
-	var updating: String = v.launch_block()
+	var updating: String = Tr.shown(v.launch_block())
 	_neighbor(-600.0, {"players": 8})
-	var full: String = v.launch_block()
+	var full: String = Tr.shown(v.launch_block())
 	ok("сосед уснул, обновляется или полон — рейса нет, и кнопка говорит почему", asleep.contains("спит")
 			and updating.contains("обновляется") and full.contains("мест нет") and v.link_block(v.target_biome()) == "мест нет",
 			"%s | %s | %s" % [asleep, updating, full])
@@ -351,7 +351,7 @@ func _ticket_flight() -> void:
 	box.receive_item(IDs.I.LOG, 6)
 	box.receive_item(IDs.I.APPLE, 1)
 	v._recount()
-	ok("билет собран не весь — загрузить нельзя", not v.cargo_ready and v.build_rocket(player).contains("не хватает"))
+	ok("билет собран не весь — загрузить нельзя", not v.cargo_ready and Tr.shown(v.build_rocket(player)).contains("не хватает"))
 	box.receive_item(IDs.I.APPLE, 3)
 	v._recount()
 	ok("билет в сундуке порта — «отдать билет»", v.cargo_ready and v.build_rocket(player) == "" and v.is_loaded()
@@ -458,4 +458,4 @@ func _no_port_world() -> void:
 	await wait(0.3)
 	ok("рейс без «обратно» (сам был обратным): котолёт сел с полным баком, но билет нужен", v.rocket_cell.x >= 0
 			and is_equal_approx(v.fuel, 1.0) and v.loaded_for == "" and not v.free_leg and not v.is_loaded()
-			and v.target == Voyage.LINK + NEAR and v.launch_block().contains("Нужен билет"), v.launch_block())
+			and v.target == Voyage.LINK + NEAR and Tr.shown(v.launch_block()).contains("Нужен билет"), Tr.shown(v.launch_block()))
