@@ -1,7 +1,8 @@
 extends ScenarioBase
 ## Задание дня (docs/adr/0023-daily-world.md, § 7; DailyWorld.TASKS, DailyTask).
 ##  * у каждого дня одно задание из списка, по кругу: назавтра оно всегда другое, за одиннадцать
-##    дней проходят все; круг не рвётся на конце месяца, в високосный день и под Новый год;
+##    дней круг проходит весь; круг не рвётся на конце месяца, в високосный день и под Новый год;
+##    в субботу края (§ 9) задание про Мурград заменено выполнимым в любом краю;
 ##  * задание есть только у мира дня в его слоте: в обычном мире, в мире с номером-датой в
 ##    другом слоте и в мастерской его нет;
 ##  * каждое задание засчитывается своим делом — ночь, руда, тени, задание жителя, семечки,
@@ -109,7 +110,8 @@ func _next(date: Dictionary) -> Dictionary:
 ## Ближайший день, начиная с сегодняшнего, у которого задание key.
 func _day_of(key: String) -> Dictionary:
 	var d: Dictionary = TODAY
-	for _i in DailyWorld.TASKS.size() + 1:
+	# Три круга: в субботу края (§ 9) задание про Мурград заменено — оно найдётся в другой день.
+	for _i in DailyWorld.TASKS.size() * 3:
 		if String(DailyWorld.task_of(DailyWorld.number(d)).get("key", "")) == key:
 			return d
 		d = _next(d)
@@ -162,16 +164,29 @@ func _calendar() -> void:
 		if village_keys.has(here) and village_keys.has(after):
 			in_row += 1
 	ok("задания про Мурград в круге не идут два дня подряд", in_row == 0, "подряд %d" % in_row)
-	# Четыре года подряд: назавтра задание другое, за любые десять дней проходят все.
+	# Четыре года подряд: назавтра задание другое; круг за любые одиннадцать дней проходит весь,
+	# а в субботу края (§ 9) задание из круга заменено выполнимым в любом краю, если оно про
+	# Мурград, — в другие дни задание то, что по кругу.
 	var d: Dictionary = TODAY
 	var same: int = 0
 	var short_week: int = 0
+	var off_circle: int = 0
+	var last: String = ""
 	var window: Array = []
 	for _i in 1500:
-		var key: String = String(DailyWorld.task_of(DailyWorld.number(d))["key"])
-		if not window.is_empty() and String(window.back()) == key:
+		var n: int = DailyWorld.number(d)
+		var key: String = String(DailyWorld.task_of(n)["key"])
+		var circle: String = String(DailyWorld.TASKS[posmod(DailyWorld.day_index(d) - DailyWorld.day_index(DailyWorld.CYCLE_FROM),
+				DailyWorld.TASKS.size())]["key"])
+		if last == key:
 			same += 1
-		window.append(key)
+		last = key
+		if DailyWorld.krai_of(n) != "":
+			if not DailyWorld.KRAI_KEYS.has(key) or (DailyWorld.KRAI_KEYS.has(circle) and key != circle):
+				off_circle += 1
+		elif key != circle:
+			off_circle += 1
+		window.append(circle)
 		if window.size() > DailyWorld.TASKS.size():
 			window.pop_front()
 		if window.size() == DailyWorld.TASKS.size():
@@ -181,8 +196,9 @@ func _calendar() -> void:
 			if seen.size() != DailyWorld.TASKS.size():
 				short_week += 1
 		d = _next(d)
-	ok("назавтра задание всегда другое, за одиннадцать дней проходят все — и через конец месяца, 29 февраля и Новый год",
-			same == 0 and short_week == 0 and DailyWorld.number(d) > 20300000, "повторов %d, неполных кругов %d" % [same, short_week])
+	ok("назавтра задание всегда другое, круг за одиннадцать дней проходит весь, в субботу края — выполнимое в краю, — и через конец месяца, 29 февраля и Новый год",
+			same == 0 and short_week == 0 and off_circle == 0 and DailyWorld.number(d) > 20300000,
+			"повторов %d, неполных кругов %d, мимо круга %d" % [same, short_week, off_circle])
 	ok("вчера считается и через начало месяца и года; 1 марта високосного года — после 29 февраля",
 			DailyWorld.day_before({"year": 2027, "month": 1, "day": 1}) == {"year": 2026, "month": 12, "day": 31}
 			and DailyWorld.day_before({"year": 2024, "month": 3, "day": 1}) == {"year": 2024, "month": 2, "day": 29}

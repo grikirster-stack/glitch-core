@@ -85,6 +85,10 @@ func _start() -> void:
 	World.biome = String(Net.session.get("biome", Biomes.MEADOW)) if Net.is_client() else Biomes.MEADOW
 	if WorldPack.active() and not Net.is_client():
 		World.biome = WorldPack.biome()   # базовый биом своего мира
+	# Край дня (ADR-023, § 9): меню начало новый мир с номером-субботой — он в краю недели.
+	var krai: String = _krai_of_session(mission_id, workshop)
+	if krai != "":
+		World.biome = krai
 	for a in _args:
 		if a.begins_with("--biome=") and Biomes.is_known(a.substr(8)):   # для кадров и сценариев
 			World.biome = a.substr(8)
@@ -115,6 +119,9 @@ func _start() -> void:
 	World.village_force = village_force
 	Game.tasks_total = World.terminals.size()
 	Game.voyage.reset()   # сид дома и биом — от только что построенного мира
+	if krai != "":
+		# Номер мира края — дата: по нему меню, журнал и задание дня узнают мир дня (§ 9).
+		Game.voyage.home_seed = int(Net.session.get("home", World.world_seed))
 	# Проверка файла мира (для автора и ЛЛМ): сводка, предупреждения, картинка — и выход.
 	# godot --headless --path . -- --pack-check=worlds/x.json [--pack-preview=x.png] [--seed=N]
 	for a in _args:
@@ -279,6 +286,17 @@ func _yard_intro() -> void:
 	player.view_zoom.intro(look - player.global_position)
 
 
+## Край дня (ADR-023, § 9): край нового мира, который начало меню (DailyWorld.krai_session), или
+## "" — Мурград. Клиент берёт биом хоста из приветствия; глава, мастерская, свой мир сервера и
+## мир из файла края дня не знают.
+func _krai_of_session(mission_id: String, workshop: int) -> String:
+	var krai: String = String(Net.session.get("krai", ""))
+	if Net.is_client() or krai == Biomes.MEADOW or not Biomes.is_known(krai) or mission_id != "" or workshop > 0 \
+			or WorldPack.active() or Net.session.has("load"):
+		return ""
+	return krai
+
+
 ## Мир дня (ADR-023): сессия меню начинает новый мир дня — он пишется в свой названный слот
 ## («Мир дня 13.12.2026»), основной мир цел. Итог — номер мира дня, 0 — это не он. Мир дня,
 ## который продолжают, — обычное названное сохранение: слот и название придут из файла.
@@ -310,9 +328,16 @@ func _intro_notify() -> void:
 	var daily: int = DailyWorld.new_in(Net.session)
 	if daily <= 0 and Net.is_host() and not Net.session.has("load"):
 		daily = int(Net.session.get("daily", 0))
+	# Край дня (§ 9): мир начался не в Мурграде — сказать где.
+	var krai_start: bool = not Net.session.has("load") and World.biome != Biomes.MEADOW \
+			and String(Net.session.get("krai", "")) == World.biome
 	if daily > 0 and not DailyWorld.date_of(daily).is_empty():
 		Game.notify(DailyWorld.greeting(daily), Color(1.0, 0.9, 0.55))
+		if krai_start:
+			Game.notify(DailyWorld.krai_line(World.biome), Color(1.0, 0.9, 0.55))
 		DailyTask.announce()   # и какое у этого дня задание (§ 7)
+	elif krai_start:
+		Game.notify(DailyWorld.krai_line(World.biome), Color(1.0, 0.9, 0.55))
 	Game.notify("Мурра, планета котиков. Ядро глючит — по ночам из трещин лезут тени.", Color(0.8, 0.9, 1.0))
 	Game.notify("Котолёт возит котиков в другие миры. Груз для него собирают в сундуках у доски склада.",
 			Color(0.5, 0.95, 0.8))
