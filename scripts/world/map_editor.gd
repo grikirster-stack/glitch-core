@@ -138,6 +138,8 @@ var strokes: int = 0
 var painted: int = 0
 var erased: int = 0
 var seeded: int = 0
+## Про ателье (кисть «с твоей ДНК» без нашивки) сказано: раз за сеанс редактора.
+var _dna_told: bool = false
 ## Последняя строка-отказ редактора (сценарии).
 var last_deny: String = ""
 
@@ -1196,7 +1198,7 @@ func paint_at(c: Vector2i, fresh: bool = true) -> int:
 			if _set_sheath(cc, EditorPalette.sheath_code(b)):
 				n += 1
 	elif EditorPalette.is_seed(b):
-		if plant(c, int(b["id"]), fresh):
+		if plant(c, int(b["id"]), fresh, EditorPalette.is_dna_seed(b)):
 			n += 1
 	elif EditorPalette.is_start(b):
 		# Блок «старт» ставит одно нажатие: за мазком он не тянется.
@@ -1274,8 +1276,10 @@ func place_item(c: Vector2i, item: int, fresh: bool = true) -> bool:
 	return false
 
 
-## Посадить семечко item в клетку c: растение встаёт уже взрослым.
-func plant(c: Vector2i, item: int, fresh: bool = true) -> bool:
+## Посадить семечко item в клетку c: растение встаёт уже взрослым. with_dna — кисть «с твоей
+## ДНК» (#955): дерево берёт ДНК строителя — нашивку и окрас — и подпись с его ником; без неё
+## дерево обычное, как у генератора: карта — заготовка мира, деревья на ней предсказуемые.
+func plant(c: Vector2i, item: int, fresh: bool = true, with_dna: bool = false) -> bool:
 	var kind: String = World.seed_kind(item)
 	if kind == "" or World.machines.has(c):
 		return false
@@ -1285,8 +1289,18 @@ func plant(c: Vector2i, item: int, fresh: bool = true) -> bool:
 			_deny(why)
 		return false
 	_begin_stroke()
+	var dna: int = Dna.NONE
+	var by: String = ""
+	var p: Player = _player()
+	if with_dna and p != null:
+		dna = Dna.with_coat(int(p.dna), Avatar.resolve(int(p.look), Profile.Look.COLOR))
+		by = String(p.nick)
+		if dna == Dna.NONE and fresh and not _dna_told:
+			# Нашивки нет — ДНК взять неоткуда: дерево встаёт обычным, но с подписью строителя.
+			_dna_told = true
+			Game.notify(tr("Вышей нашивку в ателье — тогда дерево возьмёт твою ДНК."), C_NOTE)
 	# Сразу взрослое дерево, с плодами: ждать четыре минуты, пока вырастет, редактору незачем.
-	var pl: Plant = World.add_planted(kind, c.x, c.y + 1, Plant.BORN_GROWN)
+	var pl: Plant = World.add_planted(kind, c.x, c.y + 1, Plant.BORN_GROWN, dna, by)
 	Game.note_planted()
 	var i: int = World.plants.size() - 1
 	if i < Game.flora.size():
@@ -1501,7 +1515,8 @@ func sow(c: Vector2i, remove: bool = false) -> int:
 		var kind: String = World.seed_kind(int(b["id"]))
 		for cc in sow_cells(c):
 			# Растения стоят не ближе трёх клеток друг к другу: «густо» тут — почти вплотную.
-			if _rng.randf() < chance * 2.0 and World.plant_denial(kind, cc, PLANT_TIER) == "" and plant(cc, int(b["id"]), false):
+			if _rng.randf() < chance * 2.0 and World.plant_denial(kind, cc, PLANT_TIER) == "" \
+					and plant(cc, int(b["id"]), false, EditorPalette.is_dna_seed(b)):
 				n += 1
 		seeded += n
 		return n
