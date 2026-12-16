@@ -1870,7 +1870,10 @@ func plant_fellable(i: int) -> bool:
 ## лишнее семечко. Первое семечко лесоруб тут же сажает на месте дерева: растение i снова
 ## росток. Узел тот же — номера растений не съезжают, а список растений мира не растёт с
 ## каждым срубленным деревом. [] — рубить нечего.
-func plant_fell(i: int) -> Array:
+## Лесоруб игрока сажает росток с той же ДНК, что у срубленного дерева. Хранитель мира сажает
+## своё (#955): dna ≥ 0 — ДНК посадившего (его нашивка, 0 — нашивки нет), by — его имя на
+## табличке.
+func plant_fell(i: int, dna: int = -1, by: String = "") -> Array:
 	_ensure_flora()
 	if not Net.is_authority() or not plant_fellable(i):
 		return []
@@ -1887,6 +1890,10 @@ func plant_fell(i: int) -> Array:
 	if ripe > 0:
 		out.append([int(info["item"]), ripe])
 	plant.born = game_time
+	if dna >= 0 and Plant.takes_dna(String(plant.kind)):
+		plant.dna = Dna.clean(dna)
+		plant.by = Plant.clean_by(by)
+		plant.queue_redraw()
 	if not on_paper:
 		plant.call("shake")
 	flora[i] = 0

@@ -269,10 +269,15 @@ func _gather() -> void:
 			and World.get_tile_v(at) == IDs.T.AIR and DB.tile_solid(World.get_tile(_post.cell.x, _post.cell.y + 1))
 			and _chest_count(IDs.I.STONE) == 0 and _post.job == KeeperPost.Job.FIX,
 			"выкопано %d, камня в шахте %d" % [_post.dug - dug0, KeeperRules.mine_count(_post.cell, IDs.I.STONE, _post.blueprint())])
-	# Брёвна — с дерева: срубит ближнее взрослое (оно вырастет снова) и принесёт, что с него упало.
+	# Брёвна — с дерева: срубит ближнее взрослое дикое (оно вырастет снова — уже его деревом) и
+	# принесёт, что с него упало. Дерево, которое посадил игрок, — ещё ближе, но его он не рубит.
 	var l: Vector2i = _rect(0).position + Vector2i(0, 3)
 	_empty(IDs.I.LOG)
-	World.add_planted("apple", _post.cell.x - 2, _post.cell.y + 1, -1.0)
+	var wild: Plant = World.add_planted("apple", _post.cell.x - 2, _post.cell.y + 1, -1.0)
+	var kids: Plant = World.add_planted("apple", _post.cell.x - 1, _post.cell.y + 1, -1.0, 0, "Аня")
+	# Нашивка хранителя вышита целиком: его ДНК — с неё.
+	_post.patch_done = Atelier.used(_post.patch_drawing())
+	var own: int = _post.own_dna()
 	var grown0: int = _grown_trees()
 	var chopped0: int = _post.chopped
 	World.set_tile(l.x, l.y, IDs.T.AIR)
@@ -284,6 +289,14 @@ func _gather() -> void:
 			went and chop_line.contains("рубит дерево") and fixed and home and _post.chopped == chopped0 + 1
 			and _grown_trees() == grown0 - 1 and _chest_count(IDs.I.LOG) >= 1,
 			"срублено %d, взрослых деревьев %d → %d, брёвен в сундуке %d" % [_post.chopped - chopped0, grown0, _grown_trees(), _chest_count(IDs.I.LOG)])
+	ok("на месте срубленного он посадил своё дерево: росток с ДНК его нашивки и табличкой «посадил котик Попрыгун»; дерево, которое посадила Аня, цело",
+			own != Dna.NONE and own == Dna.from_patch(_post.patch_drawing()) and not bool(wild.call("grown")) and wild.born >= 0.0
+			and wild.dna == own and wild.by == _post.keeper_name() and wild.by_text() == "посадил котик Попрыгун"
+			and bool(kids.call("grown")) and kids.by == "Аня" and kids.alive,
+			"ДНК %d (его %d), табличка «%s», у Ани выросло %s" % [wild.dna, own, wild.by_text(), str(bool(kids.call("grown")))])
+	var spec: Array = World.plant_specs()[World.plants.find(wild)]
+	ok("его дерево — в записи растения: ДНК шестым полем, имя седьмым (сеть и сохранение)",
+			spec.size() == 7 and int(spec[5]) == own and String(spec[6]) == _post.keeper_name(), str(spec))
 	# Дальше сценарию снова нужен полный сундук: как в начале.
 	for e in [[IDs.I.LOG, 16], [IDs.I.STONE, 24], [IDs.I.RUBBER, 16]]:
 		_empty(int(e[0]))
