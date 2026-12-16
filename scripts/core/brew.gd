@@ -71,6 +71,28 @@ static func is_potion(id: int) -> bool:
 	return id == IDs.I.MOUSE_POTION or POTIONS.values().has(id)
 
 
+## Склянки зелий для розыгрыша (ADR-029 § 19): зелье края, перелитое в пустую склянку, — по
+## порядку краёв. Номер в этом списке плюс один — байт склянки в строке Msg.MOBS (0 — вода).
+const FLASK_POTIONS: Array = [IDs.I.MOUSE_POTION, IDs.I.FIRE_POTION, IDs.I.ICE_POTION, IDs.I.MOUNTAIN_POTION,
+		IDs.I.MUSHROOM_POTION, IDs.I.CITY_POTION]
+const FLASKS: Dictionary = {IDs.I.MOUSE_POTION: IDs.I.FLASK_MOUSE, IDs.I.FIRE_POTION: IDs.I.FLASK_FIRE,
+		IDs.I.ICE_POTION: IDs.I.FLASK_ICE, IDs.I.MOUNTAIN_POTION: IDs.I.FLASK_MOUNTAIN,
+		IDs.I.MUSHROOM_POTION: IDs.I.FLASK_MUSHROOM, IDs.I.CITY_POTION: IDs.I.FLASK_CITY}
+
+
+## Склянка с зельем potion (0 — у этого зелья склянки нет).
+static func flask_of(potion: int) -> int:
+	return int(FLASKS.get(potion, 0))
+
+
+## Какое зелье в склянке flask (0 — это не склянка зелья: пустая или с водой).
+static func flask_potion(flask: int) -> int:
+	for potion in FLASKS:
+		if int(FLASKS[potion]) == flask:
+			return int(potion)
+	return 0
+
+
 ## Кладовая края biome. own_kinds — растения своего мира сервера (WorldPack.plant_kinds()),
 ## пусто — обычный мир.
 static func larder(biome: String, own_kinds: Array = []) -> Array:

@@ -240,6 +240,7 @@ func _physics_process(delta: float) -> void:
 		_mole_tick(delta)
 		_snail_tick(delta)
 		_ball_tick(delta)
+		_prank_tick()
 		_net_puppet_tick(delta)
 		_tick_firework_trail(delta)
 		_tick_sleep_anim(delta)
@@ -258,6 +259,7 @@ func _physics_process(delta: float) -> void:
 	_mole_tick(dt)   # горное зелье: сколько герой ещё крот и какую руду он чует (§ 16)
 	_snail_tick(dt)   # грибное зелье: сколько герой ещё улитка (§ 17)
 	_ball_tick(dt)   # городское зелье: сколько герой ещё мячик (§ 18)
+	_prank_tick()   # брызги склянки (§ 19): кончилось превращение — кончился и короткий срок
 	invuln = maxf(0.0, invuln - dt)
 	slash_cd = maxf(0.0, slash_cd - dt)
 	emp_cd = maxf(0.0, emp_cd - dt)
@@ -995,25 +997,27 @@ func unseen() -> bool:
 	return mouse_t > 0.0
 
 
-## Форма героя для пакетов сети.
+## Форма героя для пакетов сети. Превращение со сроком от брызг склянки (§ 19) — ещё и с битом
+## NetCodec.FORM_SHORT: срок у него короткий.
 func net_form() -> int:
+	var short: int = NetCodec.FORM_SHORT if prank_short else 0
 	if mouse_t > 0.0:
-		return FORM_MOUSE
+		return FORM_MOUSE | short
 	if mouse_tight:
 		return FORM_TIGHT
 	if salamander_t > 0.0:
-		return FORM_SALAMANDER
+		return FORM_SALAMANDER | short
 	if salamander_hot:
 		return FORM_HOT
 	if penguin_t > 0.0:
-		return FORM_PENGUIN
+		return FORM_PENGUIN | short
 	if penguin_wet:
 		return FORM_WET
 	if mole_t > 0.0:
-		return FORM_MOLE
+		return FORM_MOLE | short
 	if snail_t > 0.0:
-		return FORM_SNAIL
-	return FORM_BALL if ball_t > 0.0 else 0
+		return FORM_SNAIL | short
+	return FORM_BALL | short if ball_t > 0.0 else 0
 
 
 ## Тело героя сейчас малое (мышиное): владелец говорит это хосту битом ввода.
@@ -1185,6 +1189,11 @@ func _mouse_tick(dt: float) -> void:
 ## Владелец входит в «мышку без срока» по слову хоста, а растёт сам: пока хост не узнал об
 ## этом из его ввода, форма в пакетах ещё прежняя — её не слушаем.
 func _net_apply_form(form: int) -> void:
+	# Бит FORM_SHORT (§ 19): превращение от брызг склянки — срок короткий, его и считаем.
+	var short: bool = (form & NetCodec.FORM_SHORT) != 0
+	form = form & NetCodec.FORM_MASK
+	var t: float = Balance.PRANK_TIME if short else Balance.POTION_TIME
+	prank_short = short and form != 0
 	var was: int = _net_form
 	_net_form = form
 	# Зелья краёв (ADR-029 § 14–15): срок и выход из лавы или воды решает хост — форма из пакета
@@ -1207,27 +1216,27 @@ func _net_apply_form(form: int) -> void:
 	if (fire or ice or mole or snail or ball) and is_mouse():
 		mouse_reset()
 	if form == FORM_SALAMANDER and salamander_t <= 0.0:
-		salamander_begin()
+		salamander_begin(t)
 	elif form == FORM_HOT and not salamander_hot:
 		salamander_t = 0.0
 		salamander_hot = true
 		queue_redraw()
 	if form == FORM_PENGUIN and penguin_t <= 0.0:
-		penguin_begin()
+		penguin_begin(t)
 	elif form == FORM_WET and not penguin_wet:
 		penguin_t = 0.0
 		penguin_wet = true
 		queue_redraw()
 	if mole and mole_t <= 0.0:
-		mole_begin()
+		mole_begin(t)
 	if snail and snail_t <= 0.0:
-		snail_begin()
+		snail_begin(t)
 	if ball and ball_t <= 0.0:
-		ball_begin()
+		ball_begin(t)
 	if net_role == NetRole.PUPPET:
 		if form == FORM_MOUSE:
 			if mouse_t <= 0.0:
-				mouse_begin()
+				mouse_begin(t)
 		elif form == FORM_TIGHT:
 			mouse_t = 0.0
 			mouse_tight = true
@@ -1241,7 +1250,7 @@ func _net_apply_form(form: int) -> void:
 		FORM_MOUSE:
 			if mouse_t <= 0.0:
 				_small_as_placed()
-				mouse_begin()
+				mouse_begin(t)
 		FORM_TIGHT:
 			if was != FORM_TIGHT:
 				if mouse_t <= 0.0 and not mouse_tight:
@@ -2082,6 +2091,60 @@ func _ball_kicked(impulse: Vector2) -> void:
 ## Рисунок мигает между мячиком и котиком: последние Balance.POTION_WARN секунд срока.
 func ball_blinks() -> bool:
 	return ball_t > 0.0 and ball_t <= Balance.POTION_WARN and fmod(ball_t, 0.3) < 0.15
+
+
+# --- Розыгрыш: склянка зелья (ADR-029 § 19, этап К4) ------------------------------------
+## Сколько раз этого героя облили зельем из склянки (сценарии).
+var pranks_got: int = 0
+## Превращён брызгами склянки: срок короткий (Balance.PRANK_TIME). Владельцу и марионеткам он
+## идёт битом NetCodec.FORM_SHORT байта формы — их плашка и мигание считают тот же срок.
+var prank_short: bool = false
+## Кем становится облитый зельем края — словом для строки «ты …» (переводит получатель).
+# i18n: таблица
+const PRANK_FORMS: Dictionary = {IDs.I.MOUSE_POTION: "мышка", IDs.I.FIRE_POTION: "саламандра",
+		IDs.I.ICE_POTION: "пингвин", IDs.I.MOUNTAIN_POTION: "крот", IDs.I.MUSHROOM_POTION: "улитка",
+		IDs.I.CITY_POTION: "мячик"}
+const PRANK_GOT: String = "Розыгрыш от {nick}: брызги зелья — и ты {form} на {s} секунд!"   # i18n: таблица
+const PRANK_GOT_ANON: String = "Розыгрыш: брызги зелья — и ты {form} на {s} секунд!"   # i18n: таблица
+
+
+## Брызги склянки с зельем potion задели героя: он превращается на Balance.PRANK_TIME секунд, как от
+## выпитого зелья, и слышит, кто его разыграл (by — кто бросил). Зовёт тот, кто считает мир
+## (склянка у хоста). Уже превращённого, спящего, едущего и героя в гостях брызги не берут —
+## два превращения разом не бывает. Возвращает, превратился ли.
+func splashed(potion: int, by: Node2D) -> bool:
+	if dead or sleeping or editing or indoors() or transformed() or riding >= 0 or net_ride:
+		return false
+	var t: float = Balance.PRANK_TIME
+	match potion:
+		IDs.I.MOUSE_POTION:
+			mouse_begin(t)
+		IDs.I.FIRE_POTION:
+			salamander_begin(t)
+		IDs.I.ICE_POTION:
+			penguin_begin(t)
+		IDs.I.MOUNTAIN_POTION:
+			mole_begin(t)
+		IDs.I.MUSHROOM_POTION:
+			snail_begin(t)
+		IDs.I.CITY_POTION:
+			ball_begin(t)
+	if not transformed():
+		return false
+	prank_short = true
+	pranks_got += 1
+	var who: String = String(by.get("nick")) if by != null and is_instance_valid(by) else ""
+	var args: Dictionary = {"nick": who, "form": Tr.word(String(PRANK_FORMS.get(potion, ""))), "s": int(t)}
+	_notify(Tr.pack(PRANK_GOT if who != "" else PRANK_GOT_ANON, args), DB.item_color(potion), Brew.flask_of(potion))
+	return true
+
+
+## Превращение от брызг кончилось (или стало «без срока» — мышка в тесноте): короткого срока
+## больше нет, следующее выпитое зелье — на полный.
+func _prank_tick() -> void:
+	if prank_short and not (mouse_t > 0.0 or salamander_t > 0.0 or penguin_t > 0.0 or mole_t > 0.0 \
+			or snail_t > 0.0 or ball_t > 0.0):
+		prank_short = false
 
 
 # --- Редактор карты (docs/adr/0011-workshop.md, этап М5).
@@ -5576,8 +5639,10 @@ func _throw_flask(mouse: Vector2) -> void:
 	if not mouse.is_finite() or (mouse - hand).length() < 2.0:
 		to = hand + Vector2(float(facing) * 64.0, 0.0)
 	_throw_cd = Balance.STAR_THROW_CD
+	var held: int = inv.selected_stack().id
 	inv.remove_at(inv.selected, 1)
 	var flask: WaterFlask = WaterFlask.thrown_by(self, hand, to)
+	flask.potion = Brew.flask_potion(held)   # склянка зелья для розыгрыша (ADR-029 § 19)
 	World.add_world_node(flask)
 	flask.global_position = hand
 	flasks_thrown += 1

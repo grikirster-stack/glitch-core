@@ -883,6 +883,8 @@ def main():
         # Зелья краёв варит только герой: котёл не берёт даров у работников (ADR-029). Это сила на
         # полминуты, а не сырьё цепочек — в счёт «хозяйство делает само» они не идут, как лепестки.
         trophies |= set(e.get("potion", {}).get("items", []))
+        # Склянки зелий для розыгрыша (ADR-029 § 19) — то же зелье, перелитое в склянку.
+        trophies |= set(e.get("potion", {}).get("flasks", []))
         live = [k for k, v in items.items() if not v.get("legacy") and k not in trophies]
         logs_shift, pays, mail_rows, auto = {}, {}, {}, {}
         left_home = []
@@ -1103,17 +1105,18 @@ def main():
             if len(gifts) >= po["parts"]:
                 costs.append((sum(gifts[:po["parts"]]), sum(gifts[-po["parts"]:]), BIOME_RU.get(b, b)))
         potions = po.get("items") or [po["item"]]
+        flasks = po.get("flasks", [])   # склянки зелий для розыгрыша (§ 19): их тоже никто не покупает
         buyers = set()
         for rows in (st["goods"].values() if st else []):
             for row in rows:
-                if row[0] in potions:
+                if row[0] in potions or row[0] in flasks:
                     buyers.add("прилавок")
         for rows in (ml["goods"].values() if ml else []):
             for row in rows:
-                if row[1] in potions:
+                if row[1] in potions or row[1] in flasks:
                     buyers.add("почта краёв")
         for row in (ml.get("world_goods", []) if ml else []):
-            if row[0] in potions:
+            if row[0] in potions or row[0] in flasks:
                 buyers.add("заказы миров")
         if costs:
             lo = min(c[0] for c in costs)

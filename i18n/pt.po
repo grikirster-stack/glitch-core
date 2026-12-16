@@ -585,6 +585,30 @@ msgid "Склянка воды"
 msgstr "Frasco de água"
 
 #: scripts/autoload/db.gd
+msgid "Склянка горного зелья"
+msgstr "Frasco da montanha"
+
+#: scripts/autoload/db.gd
+msgid "Склянка городского зелья"
+msgstr "Frasco da cidade"
+
+#: scripts/autoload/db.gd
+msgid "Склянка грибного зелья"
+msgstr "Frasco de cogumelo"
+
+#: scripts/autoload/db.gd
+msgid "Склянка ледяного зелья"
+msgstr "Frasco de gelo"
+
+#: scripts/autoload/db.gd
+msgid "Склянка мышиного зелья"
+msgstr "Frasco de rato"
+
+#: scripts/autoload/db.gd
+msgid "Склянка огненного зелья"
+msgstr "Frasco de fogo"
+
+#: scripts/autoload/db.gd
 msgid "Смеситель"
 msgstr "Misturador"
 
@@ -6705,12 +6729,40 @@ msgid "Бревенчатая стена. Дерево для дверей, ле
 msgstr "Parede de troncos. Madeira para portas, caminha, armazém e teleférico"
 
 #: scripts/core/item_notes.gd
+msgid "Брось в друга — брызги ненадолго превратят его в крота"
+msgstr "Jogue num amigo: quem levar o respingo vira uma toupeira por um tempo"
+
+#: scripts/core/item_notes.gd
+msgid "Брось в друга — брызги ненадолго превратят его в мышку"
+msgstr "Jogue num amigo: quem levar o respingo vira um ratinho por um tempo"
+
+#: scripts/core/item_notes.gd
+msgid "Брось в друга — брызги ненадолго превратят его в мячик"
+msgstr "Jogue num amigo: quem levar o respingo vira uma bola por um tempo"
+
+#: scripts/core/item_notes.gd
+msgid "Брось в друга — брызги ненадолго превратят его в пингвина"
+msgstr "Jogue num amigo: quem levar o respingo vira um pinguim por um tempo"
+
+#: scripts/core/item_notes.gd
+msgid "Брось в друга — брызги ненадолго превратят его в саламандру"
+msgstr "Jogue num amigo: quem levar o respingo vira uma salamandra por um tempo"
+
+#: scripts/core/item_notes.gd
+msgid "Брось в друга — брызги ненадолго превратят его в улитку"
+msgstr "Jogue num amigo: quem levar o respingo vira um caracol por um tempo"
+
+#: scripts/core/item_notes.gd
 msgid "Брось и пинай: набеги, подпрыгни под него или махни лапой. E рядом — забрать"
 msgstr "Jogue e chute: corra até ela, pule embaixo ou dê uma patada. E perto — pegar"
 
 #: scripts/core/item_notes.gd
 msgid "Брось на лаву издалека: склянка разобьётся, а лава застынет камнем"
 msgstr "Jogue na lava de longe: o frasco quebra, e a lava vira pedra"
+
+#: scripts/core/item_notes.gd
+msgid "Брось склянку в друга: брызги превратят того, кого заденут, на {prank_s} секунд"
+msgstr "Jogue o frasco num amigo: o respingo transforma quem acertar por {prank_s} segundos"
 
 #: scripts/core/item_notes.gd
 msgid "Бур впору червю 3-го уровня: это {trips_lv3} рейсов"
@@ -7079,6 +7131,10 @@ msgstr "A estrelinha ninja se crava no chão e nas paredes por {star_stuck} segu
 #: scripts/core/item_notes.gd
 msgid "Зелье кончается — мышка мигает. Кончилось в лазе — выберись на простор и станешь котиком"
 msgstr "O efeito acaba — o ratinho pisca. Acabou num buraco? Saia para o aberto e vira gatinho"
+
+#: scripts/core/item_notes.gd
+msgid "Зелье края и пустая склянка в рюкзаке — откроется рецепт: перелей зелье в склянку"
+msgstr "Com uma poção da terra e um frasco vazio na mochila, abre a receita: despeje nele"
 
 #: scripts/core/item_notes.gd
 msgid "Зона копилки — {pail_reach} шагов по клеткам от неё: стены её не пускают, двери — пускают"
@@ -7663,6 +7719,10 @@ msgstr "Brilha sozinha, sem combustível. Ponha perto da mina e leve para baixo 
 #: scripts/core/item_notes.gd
 msgid "Сделай лапками: {what}{made}"
 msgstr "Faça com as patas: {what}{made}"
+
+#: scripts/core/item_notes.gd
+msgid "Себя брызги не берут, уже превращённого — тоже: тогда зелье пропадёт зря"
+msgstr "O respingo não pega em você nem em quem já mudou de forma: a poção se perde"
 
 #: scripts/core/item_notes.gd
 msgid "Сзади тележки — сундук, откуда брать. Впереди по прямой (до {cart_reach} клеток) — куда везти"
@@ -9762,6 +9822,14 @@ msgid "Решётку ставят на вентиляцию."
 msgstr "A grade se põe sobre a ventilação."
 
 #: scripts/entities/player.gd
+msgid "Розыгрыш от {nick}: брызги зелья — и ты {form} на {s} секунд!"
+msgstr "Pegadinha de {nick}: um respingo de poção — e você é {form} por {s} segundos!"
+
+#: scripts/entities/player.gd
+msgid "Розыгрыш: брызги зелья — и ты {form} на {s} секунд!"
+msgstr "Pegadinha: um respingo de poção — e você é {form} por {s} segundos!"
+
+#: scripts/entities/player.gd
 msgid "Рыбка выпущена: %s. Двух хватит, чтобы пруд ожил."
 msgstr "Peixe solto: %s. Dois bastam para o laguinho ganhar vida."
 
@@ -10022,6 +10090,22 @@ msgid "кнопка «Ракета»"
 msgstr "o botão “Foguete”"
 
 #: scripts/entities/player.gd
+msgid "крот"
+msgstr "uma toupeira"
+
+#: scripts/entities/player.gd
+msgid "мышка"
+msgstr "um ratinho"
+
+#: scripts/entities/player.gd
+msgid "мячик"
+msgstr "uma bola"
+
+#: scripts/entities/player.gd
+msgid "пингвин"
+msgstr "um pinguim"
+
+#: scripts/entities/player.gd
 #: scripts/ui/hud.gd
 msgid "пробел"
 msgstr "espaço"
@@ -10037,12 +10121,20 @@ msgid "рыбки ×%d"
 msgstr "peixes ×%d"
 
 #: scripts/entities/player.gd
+msgid "саламандра"
+msgstr "uma salamandra"
+
+#: scripts/entities/player.gd
 msgid "терминал"
 msgstr "o terminal"
 
 #: scripts/entities/player.gd
 msgid "терминал «%s»"
 msgstr "o terminal “%s”"
+
+#: scripts/entities/player.gd
+msgid "улитка"
+msgstr "um caracol"
 
 #: scripts/entities/player.gd
 msgid "−%d усталости"
@@ -15307,6 +15399,10 @@ msgid "ПКМ — бросить мячик"
 msgstr "Clique direito — jogar a bolinha"
 
 #: scripts/ui/hud.gd
+msgid "ПКМ — бросить склянку: облить друга зельем"
+msgstr "Clique direito — jogar o frasco: molhe um amigo com a poção"
+
+#: scripts/ui/hud.gd
 msgid "ПКМ — бросить склянку: разобьётся, вода остудит лаву"
 msgstr "Clique direito — jogar o frasco: quebra, e a água esfria a lava"
 
@@ -15625,6 +15721,10 @@ msgstr "Toque na neve — mudar a forma: rampa, meio-bloco"
 #: scripts/ui/hud.gd
 msgid "Тапни — бросить мячик"
 msgstr "Toque — jogar a bolinha"
+
+#: scripts/ui/hud.gd
+msgid "Тапни — бросить склянку: облить друга зельем"
+msgstr "Toque — jogar o frasco: molhe um amigo com a poção"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — бросить склянку: разобьётся, вода остудит лаву"
