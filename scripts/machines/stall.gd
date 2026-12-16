@@ -359,12 +359,12 @@ func _tell_wait(st: Dictionary) -> void:
 	if boss == null or not boss.has_method("tell"):
 		return
 	_wait_told = key
-	var asks: String = Farm.rest_text(owner_uid)
+	var asks: String = Farm.rest_word(owner_uid)
 	if boss.has_meta("stall_wait_taught"):
-		boss.tell(tr(NOTE_WAIT) % asks, Color(0.85, 0.9, 1.0))
+		boss.tell(Tr.pack(NOTE_WAIT, [asks]), Color(0.85, 0.9, 1.0))
 		return
 	boss.set_meta("stall_wait_taught", true)
-	boss.tell(tr(NOTE_WAIT_FIRST) % asks, Color(0.85, 0.9, 1.0))
+	boss.tell(Tr.pack(NOTE_WAIT_FIRST, [asks]), Color(0.85, 0.9, 1.0))
 
 
 ## Терпение покупателя стоит: его заказа в сундуках рядом нет, а хозяин далеко — или
@@ -418,7 +418,7 @@ func _arrive(id: int, n: int, price: int) -> Dictionary:
 	_sound("cat_meow", -13.0, _rng.randf_range(1.15, 1.45))
 	c["goods"] = _chest_with(id, n) != null
 	if not bool(c["goods"]):
-		_tell_owner(tr("У прилавка %s: просит %s.") % [Farm.customer_name(who), Farm.order_text(id, n)])
+		_tell_owner(Tr.pack("У прилавка %s: просит %s.", [Farm.customer_word(who), Farm.order_word(id, n)]))
 	queue_redraw()
 	return c
 

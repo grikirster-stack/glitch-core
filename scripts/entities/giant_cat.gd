@@ -280,7 +280,7 @@ func _smash() -> void:
 	if broke > 0 and state == St.ANGRY and offender != null and is_instance_valid(offender) \
 			and offender.has_method("tell") and not _told_smash:
 		_told_smash = true
-		offender.tell(tr("БАМ! %s ломает стену — от него не спрячешься. Угости его фруктом!") % tr(NAME),
+		offender.tell(Tr.pack("БАМ! %s ломает стену — от него не спрячешься. Угости его фруктом!", [Tr.word(NAME)]),
 				Color(1.0, 0.6, 0.5))
 
 
@@ -395,7 +395,7 @@ func _tell_scare() -> void:
 	if _scare_told.size() > 64:
 		_scare_told.clear()
 	_scare_told[key] = Game.game_time
-	hero.tell(Tr.s("Большой Мур шипит на тени: рядом с ним они не подойдут."), Color(0.75, 1.0, 0.85))
+	hero.tell("Большой Мур шипит на тени: рядом с ним они не подойдут.", Color(0.75, 1.0, 0.85))
 
 
 # ------------------------------------------------------------------ МЯЧИК (ADR-022, § 9)
@@ -530,7 +530,7 @@ func _tell_ball(hero: Node2D) -> void:
 	if _ball_told.size() > 64:
 		_ball_told.clear()
 	_ball_told[key] = Game.game_time
-	hero.tell(Tr.s("Большой Мур отбил мячик лапой: он играет с тобой в пас!"), Color(1.0, 0.86, 0.5))
+	hero.tell("Большой Мур отбил мячик лапой: он играет с тобой в пас!", Color(1.0, 0.86, 0.5))
 
 
 func _calm(fed: bool) -> void:
@@ -564,7 +564,7 @@ func provoke(by: Node2D) -> void:
 		_hiss_t = 1.6
 		_sound("cat_meow", 0.0, 0.55)
 		if by.has_method("tell"):
-			by.tell(tr("ШШШ! %s обиделся! Убегай — или угости его фруктом (E с вишней, яблоком, кокосом).") % tr(NAME),
+			by.tell(Tr.pack("ШШШ! %s обиделся! Убегай — или угости его фруктом (E с вишней, яблоком, кокосом).", [Tr.word(NAME)]),
 					Color(1.0, 0.6, 0.5))
 
 

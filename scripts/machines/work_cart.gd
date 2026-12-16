@@ -255,8 +255,8 @@ func interact(p) -> void:
 		p.tell("Тележка снова возит всё подряд.", Color(0.75, 1.0, 0.7))
 	else:
 		only = shown
-		p.tell(tr("Тележка возит только: %s. Покажи ту же вещь ещё раз — и она снова повезёт всё подряд.")
-				% Tr.s(DB.item_name(only)).to_lower(), Color(0.75, 1.0, 0.7))
+		p.tell(Tr.pack("Тележка возит только: %s. Покажи ту же вещь ещё раз — и она снова повезёт всё подряд.",
+				[Tr.word(DB.item_name(only), true)]), Color(0.75, 1.0, 0.7))
 	_sound("pickup", -10.0, 1.2)
 	if state == St.IDLE:
 		_timer = minf(_timer, 0.2)

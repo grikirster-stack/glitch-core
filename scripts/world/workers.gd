@@ -55,6 +55,11 @@ static func worker_name(i: int) -> String:
 	return Tr.s(NAMES[posmod(i, NAMES.size())])
 
 
+## Имя словом для Tr.pack: его переведёт тот, кому строку покажут.
+static func worker_word(i: int) -> String:
+	return Tr.word(NAMES[posmod(i, NAMES.size())])
+
+
 ## Вид работника для Avatar (Profile.Look).
 static func look() -> int:
 	return Profile.Look.pack(PackedInt32Array(LOOK_PARTS))
@@ -408,7 +413,7 @@ static func reassign(from: Workplace, min_wait: float) -> bool:
 			best = w
 	if best == null:
 		return false
-	var who: String = from.worker_name()
+	var who: String = from.worker_word()
 	from.send_worker(best)
 	_teach_switch(best, who)
 	return true
@@ -452,7 +457,7 @@ static func answer_call(from: Workplace) -> bool:
 			best = w
 	if best == null:
 		return false
-	var who: String = from.worker_name()
+	var who: String = from.worker_word()
 	from.send_worker(best)
 	_teach_switch(best, who)
 	return true
@@ -479,13 +484,14 @@ static func _closer_hand(place: Workplace, me: Workplace, my_walk: float) -> boo
 
 
 ## Первый переход работника — слово хозяину, раз за игру: работники ходят за делом сами.
+## who — имя словом (Workplace.worker_word): строку переводит тот, кому её покажут.
 static func _teach_switch(to: Workplace, who: String) -> void:
 	var hero: Node2D = to._owner_hero()
 	if hero == null or hero.has_meta("jobs_taught") or not hero.has_method("tell"):
 		return
 	hero.set_meta("jobs_taught", true)
-	hero.tell(Tr.s("%s пошёл туда, где есть дело: теперь %s. Работники сами меняют место, когда на своём делать нечего.")
-			% [who, to.job_text()], Color(0.75, 1.0, 0.7))
+	hero.tell(Tr.pack("%s пошёл туда, где есть дело: теперь %s. Работники сами меняют место, когда на своём делать нечего.",
+			[who, to.job_text()]), Color(0.75, 1.0, 0.7))
 
 
 ## Куда перейти работнику места from, которое снимают: свободное место хозяина рядом —

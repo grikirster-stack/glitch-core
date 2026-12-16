@@ -1928,6 +1928,9 @@ func plant_seed(p, seed_id: int, cell: Vector2i) -> String:
 	if not Net.is_authority():
 		return ""
 	var dna: int = int(p.get("dna")) if p != null and is_instance_valid(p) and p.get("dna") != null else 0
+	# ДНК не только с нашивки (#955): окрас посадившего — ген коры (Dna.with_coat).
+	if dna != Dna.NONE and p.get("look") != null:
+		dna = Dna.with_coat(dna, Avatar.resolve(int(p.get("look")), Profile.Look.COLOR))
 	var by: String = String(p.get("nick")) if p != null and is_instance_valid(p) and p.get("nick") != null else ""
 	World.add_planted(kind, cell.x, cell.y + 1, game_time, dna, by)
 	DailyTask.note("seeds")   # задание дня «посади три семечка» (ADR-023, § 7)

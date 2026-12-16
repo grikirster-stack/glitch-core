@@ -148,10 +148,10 @@ func interact(p) -> void:
 		return
 	_look()
 	if water == Vector2i.ZERO:
-		p.tell(tr("Удочке нужна вода не дальше %d клеток: поставь её на берегу.") % Balance.ROD_REACH, Color(1.0, 0.85, 0.6))
+		p.tell(Tr.pack("Удочке нужна вода не дальше %d клеток: поставь её на берегу.", [Balance.ROD_REACH]), Color(1.0, 0.85, 0.6))
 		return
 	if fish_cap <= 0:
-		p.tell(tr("Тут мелко: рыбе нужно хотя бы %d клеток воды.") % Balance.POND_MIN_CELLS, Color(1.0, 0.85, 0.6))
+		p.tell(Tr.pack("Тут мелко: рыбе нужно хотя бы %d клеток воды.", [Balance.POND_MIN_CELLS]), Color(1.0, 0.85, 0.6))
 		return
 	if cast != Cast.IDLE and p != _angler:
 		p.tell("Удочка занята: рыбачит другой котик.", Color(1.0, 0.85, 0.6))
@@ -164,8 +164,8 @@ func interact(p) -> void:
 						Color(1.0, 0.85, 0.6))
 				return
 			if not Fishery.bites(b):
-				p.tell(tr("Не клюёт: %s. Дай ей подрасти — рыба размножается сама, а в пустом озере некому.") % Fishery.stock_text(
-						fish_n, fish_cap), Color(1.0, 0.85, 0.6))
+				p.tell(Tr.pack("Не клюёт: %s. Дай ей подрасти — рыба размножается сама, а в пустом озере некому.", [Fishery.stock_word(
+						fish_n, fish_cap)]), Color(1.0, 0.85, 0.6))
 				return
 			cast = Cast.CAST
 			_angler = p
@@ -196,7 +196,7 @@ func interact(p) -> void:
 			else:
 				Game.give_fish(p, 1)
 				Farm.note(WormPets.uid_of(p), "fish", 1)
-				p.tell(tr("Поймал рыбку! В воде осталось: %s.") % Fishery.stock_text(fish_n, fish_cap), Color(0.75, 1.0, 0.7))
+				p.tell(Tr.pack("Поймал рыбку! В воде осталось: %s.", [Fishery.stock_word(fish_n, fish_cap)]), Color(0.75, 1.0, 0.7))
 	queue_redraw()
 
 
@@ -208,14 +208,14 @@ func _feed(p) -> void:
 		p.tell("Кормить некого: в воде у удочки рыбы нет.", Color(1.0, 0.85, 0.6))
 		return
 	if float(b["fed"]) > 0.0:
-		p.tell(tr("Рыба сыта: корма хватит ещё на %d с.") % int(ceil(float(b["fed"]))), Color(1.0, 0.85, 0.6))
+		p.tell(Tr.pack("Рыба сыта: корма хватит ещё на %d с.", [int(ceil(float(b["fed"])))]), Color(1.0, 0.85, 0.6))
 		return
 	var id: int = int(p.inv.selected_stack().id)
 	p.inv.remove_at(p.inv.selected, 1)
 	b["fed"] = Balance.POND_FEED_TIME
 	_look()
 	_sound("pickup", -10.0, 1.1)
-	p.tell(tr("%s — рыбе: смену она растёт вдвое быстрее.") % Tr.s(DB.item_name(id)), Color(0.75, 1.0, 0.7))
+	p.tell(Tr.pack("%s — рыбе: смену она растёт вдвое быстрее.", [Tr.word(DB.item_name(id))]), Color(0.75, 1.0, 0.7))
 
 
 # ------------------------------------------------------------------ РАБОТНИК

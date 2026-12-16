@@ -183,7 +183,7 @@ func build() -> void:
 func _say(s: String) -> void:
 	if s == "":
 		return
-	note = s
+	note = tr(s)   # ответ котолёта — ключ: окно переводит его само
 	_note_t = 4.0
 	queue_redraw()
 
@@ -191,7 +191,7 @@ func _say(s: String) -> void:
 ## Счёт в строке груза: «3 / 4», собрано — «✓ 4 / 4», отдано — «✓ в трюме».
 static func count_text(have: int, need: int, loaded: bool) -> String:
 	if loaded:
-		return "✓ в трюме"
+		return Tr.s("✓ в трюме")
 	return ("✓ " if have >= need else "") + "%d / %d" % [have, need]
 
 
@@ -210,7 +210,7 @@ func _draw() -> void:
 	draw_rect(_pr, C_EDGE, false, 2.0)
 	var cr: Rect2 = close_rect()
 	var in_port: bool = bool(v.port_mode())
-	draw_string(font, o + Vector2(16, 36), "ПОРТ — билет на котолёт" if in_port else "СКЛАД — груз для котолёта",
+	draw_string(font, o + Vector2(16, 36), title_text(in_port),
 			HORIZONTAL_ALIGNMENT_LEFT, cr.position.x - o.x - 28.0, UI.FONT["title"] - 6, C_TEXT)
 	draw_rect(cr, Color(0.16, 0.14, 0.12))
 	draw_rect(cr, C_EDGE, false, 1.0)
@@ -225,33 +225,24 @@ func _draw() -> void:
 	_arrow(prev_rect(), -1)
 	_arrow(next_rect(), 1)
 	var mid: Rect2 = Rect2(prev_rect().end.x + 10.0, prev_rect().position.y, next_rect().position.x - prev_rect().end.x - 20.0, 44.0)
+	var dest: Array = dest_texts(v, tb)
 	if tb != "":
-		var lap: bool = v.planet_locked()
-		var world: bool = Voyage.is_link(tb)   # созвездие: цель — мир соседней службы
 		var tbiome: String = String(v.dest_biome(tb))
 		draw_rect(Rect2(mid.position + Vector2(0, 10), Vector2(24, 24)), Biomes.COLORS.get(tbiome, Color.WHITE))
-		var head: String = "Облёт планеты" if lap else "Летим в «%s»" % v.dest_name(tb)
+		var head: String = String(dest[0])
 		var head_size: int = fb
-		if world:
+		if Voyage.is_link(tb):
 			# Название чужого мира длиннее имён биомов: «Летим в» уходит в строку ниже, а шрифт
 			# ужимается, пока название не влезет между стрелками («Космосклон» обрезался).
-			head = "«%s»" % v.dest_name(tb)
 			while head_size > fs and font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, head_size).x > mid.size.x - 32.0:
 				head_size -= 1
 		draw_string(font, mid.position + Vector2(32, 28), head, HORIZONTAL_ALIGNMENT_LEFT, mid.size.x - 32, head_size, C_TEXT)
 		# Что там — под стрелками, во всю ширину блока и с переносом: в строке между
 		# стрелками длинное описание обрезалось.
-		var blurb: String = "Там: %s." % String(Biomes.BLURBS.get(tbiome, ""))
-		if lap:
-			blurb = "Этот сервер живёт в одном краю: котолёт взлетит, облетит «%s» и сядет на место. Летят те, кто в кабине." % Biomes.name_of(tb)
-		elif world:
-			blurb = world_blurb(v, tb, blurb)
-		elif v.visited.has(tb):
-			blurb = "Маршрут открыт. " + blurb
-		draw_multiline_string(font, Vector2(_side.position.x, mid.end.y + 22.0), blurb, HORIZONTAL_ALIGNMENT_LEFT,
+		draw_multiline_string(font, Vector2(_side.position.x, mid.end.y + 22.0), String(dest[1]), HORIZONTAL_ALIGNMENT_LEFT,
 				_side.size.x, fs, 3, C_DIM)
 	else:
-		draw_string(font, mid.position + Vector2(0, 28), "Лететь пока некуда", HORIZONTAL_ALIGNMENT_LEFT, mid.size.x, fb, C_DIM)
+		draw_string(font, mid.position + Vector2(0, 28), String(dest[0]), HORIZONTAL_ALIGNMENT_LEFT, mid.size.x, fb, C_DIM)
 	# Груз: строки делят высоту блока, но не выше ROW_MAX.
 	var ids: Array = v.cargo_need.keys()
 	var row: float = clampf(floorf(_cargo.size.y / float(maxi(ids.size(), 1))), ROW_MIN, ROW_MAX)
@@ -265,12 +256,12 @@ func _draw() -> void:
 	# при равных долях «Железная руда» обрезалась на узком экране.
 	var name_w: float = 0.0
 	for id in ids:
-		name_w = maxf(name_w, font.get_string_size(DB.item_name(int(id)), HORIZONTAL_ALIGNMENT_LEFT, -1, fb).x + 6.0)
+		name_w = maxf(name_w, font.get_string_size(tr(DB.item_name(int(id))), HORIZONTAL_ALIGNMENT_LEFT, -1, fb).x + 6.0)
 	name_w = minf(name_w, floorf((cw - icon - 12.0 - count_w - 16.0) * 0.7))
 	var y: float = _cargo.position.y
 	if ids.is_empty() and in_port and bool(v.ticket_free()):
 		# Порт с рейсами даром: список пуст не по ошибке — так записано в файле мира.
-		draw_multiline_string(font, Vector2(x, y + 28.0), "Билет не нужен: из этого порта котолёт возит даром.",
+		draw_multiline_string(font, Vector2(x, y + 28.0), tr("Билет не нужен: из этого порта котолёт возит даром."),
 				HORIZONTAL_ALIGNMENT_LEFT, cw, fb, 3, C_DIM)
 	for id in ids:
 		var need: int = int(v.cargo_need[id])
@@ -280,7 +271,7 @@ func _draw() -> void:
 		var tex: ImageTexture = DB.item_texture(int(id))
 		if tex:
 			draw_texture_rect(tex, Rect2(Vector2(x + 2.0, mid_y - floorf(icon * 0.5)), Vector2(icon, icon)), false)
-		draw_string(font, Vector2(x + icon + 12.0, mid_y + 7.0), DB.item_name(int(id)), HORIZONTAL_ALIGNMENT_LEFT, name_w, fb,
+		draw_string(font, Vector2(x + icon + 12.0, mid_y + 7.0), tr(DB.item_name(int(id))), HORIZONTAL_ALIGNMENT_LEFT, name_w, fb,
 				C_OK if done else C_TEXT)
 		var bar: Rect2 = Rect2(x + icon + 12.0 + name_w + 8.0, mid_y - 7.0, cw - icon - 12.0 - name_w - 8.0 - count_w - 8.0, 14.0)
 		draw_rect(bar, Color(0.18, 0.17, 0.16))
@@ -291,25 +282,10 @@ func _draw() -> void:
 		y += row
 	# Кнопка и подсказка над ней.
 	var br: Rect2 = build_rect()
-	var can: bool = bool(v.cargo_ready) and not v.is_loaded()
-	var caption: String = "ЗАГРУЗИТЬ КОТОЛЁТ!" if v.rocket_cell.x >= 0 else "ПОСТРОИТЬ КОТОЛЁТ!"
-	var hint: String = "Клади груз в сундуки рядом с доской (до %d клеток). Носите вместе!" % Voyage.STORE_RADIUS
-	if in_port:
-		caption = "ОТДАТЬ БИЛЕТ!"
-		hint = "Билет — то, что в списке. Клади в сундук у доски: кто принёс, тот и везёт всех, кто в кабине."
-	if v.is_loaded():
-		caption = "ГРУЗ В ТРЮМЕ"
-		hint = "Заправь котолёт (Радужное ядро рядом), потом все на борт — и красная кнопка."
-		if in_port:
-			caption = "БИЛЕТ НЕ НУЖЕН" if bool(v.ticket_free()) else "БИЛЕТ В ТРЮМЕ"
-			hint = "Котолёт порта заправлен. Садись в кабину — и красная кнопка."
-		elif float(v.fuel) >= 1.0:
-			hint = "Бак полон. Все, кто летит, — в кабину, и красная кнопка."
-		can = false
-	elif v.store_chests().is_empty() and Net.is_authority():
-		hint = "Поставь сундуки рядом с доской — это и есть склад."
-	if UI.touch_on:
-		hint = hint.replace("[E]", "кнопка E")
+	var button: Array = button_texts(v, UI.touch_on)
+	var caption: String = String(button[0])
+	var hint: String = String(button[1])
+	var can: bool = bool(button[2])
 	draw_rect(br, C_BTN if can else C_BTN_OFF)
 	draw_rect(br, Color(1, 1, 1, 0.5) if can else Color(1, 1, 1, 0.15), false, 2.0)
 	draw_string(font, br.position + Vector2(0, floorf(br.size.y * 0.5) + 7.0), caption, HORIZONTAL_ALIGNMENT_CENTER, br.size.x,
@@ -320,8 +296,66 @@ func _draw() -> void:
 			/ font.get_height(fs) - 0.05)), 1, 4)
 	draw_multiline_string(font, Vector2(br.position.x, br.position.y - 12.0 - float(lines - 1) * font.get_height(fs)), said,
 			HORIZONTAL_ALIGNMENT_LEFT, br.size.x, fs, lines, Color(1.0, 0.85, 0.55) if note != "" else C_DIM)
-	draw_string(font, o + Vector2(16, _pr.size.y - 9), "Тап по стрелкам — куда летим   × — закрыть" if UI.touch_on
-			else "ЛКМ по стрелкам — куда летим   E/ESC — закрыть", HORIZONTAL_ALIGNMENT_LEFT, _pr.size.x - 32.0, fs, C_DIM)
+	draw_string(font, o + Vector2(16, _pr.size.y - 9), footer_text(UI.touch_on), HORIZONTAL_ALIGNMENT_LEFT,
+			_pr.size.x - 32.0, fs, C_DIM)
+
+
+## Заголовок окна: доска склада или доска порта.
+static func title_text(in_port: bool) -> String:
+	return Tr.s("ПОРТ — билет на котолёт") if in_port else Tr.s("СКЛАД — груз для котолёта")
+
+
+## Куда летим: [заголовок между стрелками, что там — под ними]. Цели нет — [«лететь некуда», ""].
+## Цель — соседний мир: в заголовке только его название (оно длинное), остальное — ниже.
+static func dest_texts(v, tb: String) -> Array:
+	if tb == "":
+		return [Tr.s("Лететь пока некуда"), ""]
+	var lap: bool = bool(v.planet_locked())
+	var world: bool = Voyage.is_link(tb)   # созвездие: цель — мир соседней службы
+	var head: String = Tr.s("Облёт планеты") if lap else Tr.s("Летим в «%s»") % Tr.s(String(v.dest_name(tb)))
+	if world:
+		head = "«%s»" % String(v.dest_name(tb))
+	var blurb: String = Tr.s("Там: %s.") % Tr.s(String(Biomes.BLURBS.get(String(v.dest_biome(tb)), "")))
+	if lap:
+		blurb = Tr.s("Этот сервер живёт в одном краю: котолёт взлетит, облетит «%s» и сядет на место. Летят те, кто в кабине.") \
+				% Tr.s(Biomes.name_of(tb))
+	elif world:
+		blurb = world_blurb(v, tb, blurb)
+	elif v.visited.has(tb):
+		blurb = Tr.s("Маршрут открыт. %s") % blurb
+	return [head, blurb]
+
+
+## Большая кнопка и подсказка над ней: [надпись, подсказка, можно ли нажать]. touch — экран
+## телефона: «[E]» в подсказке становится «кнопка E».
+static func button_texts(v, touch: bool) -> Array:
+	var in_port: bool = bool(v.port_mode())
+	var can: bool = bool(v.cargo_ready) and not v.is_loaded()
+	var caption: String = Tr.s("ЗАГРУЗИТЬ КОТОЛЁТ!") if v.rocket_cell.x >= 0 else Tr.s("ПОСТРОИТЬ КОТОЛЁТ!")
+	var hint: String = Tr.s("Клади груз в сундуки рядом с доской (до %d клеток). Носите вместе!") % Voyage.STORE_RADIUS
+	if in_port:
+		caption = Tr.s("ОТДАТЬ БИЛЕТ!")
+		hint = Tr.s("Билет — то, что в списке. Клади в сундук у доски: кто принёс, тот и везёт всех, кто в кабине.")
+	if v.is_loaded():
+		caption = Tr.s("ГРУЗ В ТРЮМЕ")
+		hint = Tr.s("Заправь котолёт (Радужное ядро рядом), потом все на борт — и красная кнопка.")
+		if in_port:
+			caption = Tr.s("БИЛЕТ НЕ НУЖЕН") if bool(v.ticket_free()) else Tr.s("БИЛЕТ В ТРЮМЕ")
+			hint = Tr.s("Котолёт порта заправлен. Садись в кабину — и красная кнопка.")
+		elif float(v.fuel) >= 1.0:
+			hint = Tr.s("Бак полон. Все, кто летит, — в кабину, и красная кнопка.")
+		can = false
+	elif v.store_chests().is_empty() and Net.is_authority():
+		hint = Tr.s("Поставь сундуки рядом с доской — это и есть склад.")
+	if touch:
+		hint = hint.replace("[E]", Tr.s("кнопка E"))
+	return [caption, hint, can]
+
+
+## Подвал окна: как выбрать цель и как закрыть.
+static func footer_text(touch: bool) -> String:
+	return Tr.s("Тап по стрелкам — куда летим   × — закрыть") if touch \
+			else Tr.s("ЛКМ по стрелкам — куда летим   E/ESC — закрыть")
 
 
 ## Что написано под стрелками, когда цель — соседний мир: рейса нет — почему; есть — что там и
@@ -330,11 +364,11 @@ func _draw() -> void:
 static func world_blurb(v, tb: String, place: String) -> String:
 	var why: String = String(v.link_block(tb))
 	if why != "":
-		return "Соседний мир сейчас %s — рейса пока нет. Выбери другой стрелками или загляни позже." % why
+		return Tr.s("Соседний мир сейчас %s — рейса пока нет. Выбери другой стрелками или загляни позже.") % Tr.s(why)
 	var wants: String = Voyage.orders_text(v.link_of(tb).get("orders", []))
 	if wants != "":
 		return Tr.s("Летим в соседний мир. Там ждут: %s — это отправляют почтовой ракетой. Летят те, кто в кабине; рюкзак там свой.") % wants
-	return "Летим в соседний мир. %s Летят те, кто в кабине; рюкзак там свой." % place
+	return Tr.s("Летим в соседний мир. %s Летят те, кто в кабине; рюкзак там свой.") % place
 
 
 func _arrow(r: Rect2, dir: int) -> void:

@@ -281,7 +281,7 @@ func _end_juggle() -> void:
 	if n < Balance.BALL_JUGGLE_SAY or last_toucher == null or not is_instance_valid(last_toucher):
 		return
 	if last_toucher.has_method("tell"):
-		last_toucher.tell(Tr.f("Набил мячик {n} {times} подряд!", {"n": n, "times": Tr.n(n, ["раз", "раза", "раз"])}),
+		last_toucher.tell(Tr.pack("Набил мячик {n} {times} подряд!", {"n": n, "times": Tr.plural(n, ["раз", "раза", "раз"])}),
 				Color(1.0, 0.86, 0.5))
 
 

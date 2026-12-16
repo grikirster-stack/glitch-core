@@ -5,12 +5,14 @@ extends SceneTree
 ##   godot --path . --audio-driver Dummy --windowed --position -10000,-10000 \
 ##     --resolution 1280x720 --script res://tools/tree_dna_shot.gd -- --seed=31337
 ##     [--out=res://…png] [--biome=snow] [--zoom=2] [--set=1] [--shift=50]
-##     [--by] [--stand=11] [--look=14] [--phone]
+##     [--by] [--stand=11] [--look=14] [--phone] [--coats]
 ## --set=1 — другой набор нашивок (проверка глазами: деревья разных котиков разные);
 ## --biome=snow — ёлочки, --biome=mushroom — гигантские грибы;
 ## --by — деревья и ростки посажены котиками с никами (#1067): у растения рядом с героем —
 ## табличка «посадил котик …»; --stand — в какой клетке полянки стоит герой, --look — на
-## какую клетку смотрит камера; --phone — подписи мира как на телефоне (в полтора раза крупнее).
+## какую клетку смотрит камера; --phone — подписи мира как на телефоне (в полтора раза крупнее);
+## --coats — ген окраса (#955): пять яблонь с одной нашивкой (сердечко), посаженные котиками
+## разного окраса — без гена, Снежок, Уголёк, Рыжик, Лаванда: кора — от шерсти.
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
 
@@ -32,6 +34,10 @@ var _stand: int = 6
 var _look: int = 20
 ## Подписи мира — как на телефоне.
 var _phone: bool = false
+## Ген окраса: одна нашивка, разные окрасы посадивших.
+var _coats: bool = false
+## Окрасы посадивших в режиме --coats (номера Avatar.CAT_COATS; −1 — ДНК без гена окраса).
+const COATS: Array = [-1, 5, 3, 2, 9]
 ## Кто сажал: по нику на нашивку.
 const NICKS: Array = ["Аня", "Борис", "Вера", "Гоша", "Даша"]
 
@@ -56,6 +62,8 @@ func _initialize() -> void:
 			_look = int(a.substr(7))
 		elif a == "--phone":
 			_phone = true
+		elif a == "--coats":
+			_coats = true
 	if DisplayServer.get_name() == "headless":
 		print("tree_dna_shot: headless не рендерит — нужен прогон с окном за экраном")
 		quit(1)
@@ -145,11 +153,16 @@ func _run() -> void:
 		kinds = ["spruce", "spruce", "spruce", "spruce", "spruce"]
 	elif _biome == "mushroom":
 		kinds = ["mushroom", "mushroom", "mushroom", "mushroom", "mushroom"]
+	if _coats:
+		kinds = ["apple", "apple", "apple", "apple", "apple"]
+		patches = [patches[0], patches[0], patches[0], patches[0], patches[0]]
 	var made: Array = []
 	# Слева — обычное дерево, для сравнения.
 	made.append(world.add_planted(String(kinds[0]), x0 + 3, g, -2.0, 0))
 	for k in kinds.size():
 		var dna: int = Dna.from_patch(patches[k])
+		if _coats:
+			dna = Dna.with_coat(dna, int(COATS[k]))
 		made.append(world.add_planted(String(kinds[k]), x0 + 9 + k * 6, g, -2.0, dna, _nick(k)))
 	# Между деревьями и справа — ростки двух котиков (треть и две трети роста) и куст.
 	var d0: int = Dna.from_patch(patches[0])
