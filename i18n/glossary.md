@@ -250,7 +250,9 @@ flowers at the entrance, фонарик — lantern, флажок — flag, та
 Заводной котик (gatito de cuerda): команды — paso, gira, sube, baja, espera, toma, deja, pinta, pon,
 cava, patea; блоки — repite, mientras, si, si no, fin. Пульт — consola, лента — cinta, перфокарта —
 tarjeta perforada, кнопки — ARRANCAR, PARAR, A SU SITIO, «БЕРЁТ» — LLEVA. «За один пуск» — «en un
-solo arranque».
+solo arranque». В кнопки «tarjetas» и «cualquiera» не входят: кнопка «карты» — «fichas», образец
+«любое» — «todo» («LLEVA: TODO»). Причины отказа в плашке — короткие, без глагола: «consola lejos»,
+«cofre vacío», «sin sitio». На табло курорта скорость — «VEL.».
 
 ## Как пишем по-португальски (Бразилия)
 
@@ -312,4 +314,6 @@ solo arranque».
 Заводной котик (gatinho de corda): команды — passo, vire, suba, desça, espere, pegue, solte, pinte,
 ponha, cave, chute; блоки — repita, enquanto, se, senão, fim. Пульт — console, лента — fita,
 перфокарта — cartão, кнопки — INICIAR, PARAR, AO INÍCIO, «БЕРЁТ» — LEVA. «За один пуск» — «de uma
-vez só».
+vez só». В кнопки «cartões» и «qualquer um» не входят: кнопка «карты» — «fichas», образец «любое» —
+«tudo» («LEVA: TUDO»), «В МИР» — «AO MUNDO». Причины отказа в плашке — короткие, без глагола:
+«console longe», «baú vazio», «sem lugar», «nada à frente». На табло курорта скорость — «VEL.».

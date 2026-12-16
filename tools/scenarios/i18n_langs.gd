@@ -9,6 +9,10 @@ extends ScenarioBase
 ##    кроме имён подстановок вроде {имя};
 ##  * заметки о предметах — в тех же пределах длины, что русские (шапка item_notes.gd):
 ##    «что это», «где взять», жилы, шаги «как пользоваться» и «как добыть» под входом рецепта;
+##  * длинное встаёт на своё место, как английское в сценариях Л1–Л3: название вещи в клетке
+##    образца пульта — не больше ClockworkPanel.PICK_LABEL_LINES строк в трёх раскладках;
+##    «Брошено: … ×64» и «За дверь: … ×64» — в строку рюкзака на телефоне стоя; глава дневника
+##    на сорока сидах — от 120 до 420 знаков (влезает в журнал);
 ##  * «Назад», слово по числу (по правилу языка: по-португальски 0 и 1 — одна форма), дробь с
 ##    запятой, кавычки языка вокруг имени, строка с подстановками по именам;
 ##  * клички, позывные и фамилии в каждом списке не повторяются, строка журнала «Кто есть кто»
@@ -39,6 +43,12 @@ const LANGS: Dictionary = {
 const ROW_NAME_W: float = 174.0
 const ROW_W: float = 260.0
 const ROW_GAP: float = 8.0
+## Строка рюкзака на телефоне стоя (InvOps.drop_text, как в i18n_items): окно 520 px без полей.
+const FEEDBACK_W: float = 488.0
+## Главы дневника: на скольких сидах и в каких пределах длины (как в i18n_lore и lore_test).
+const LENGTH_SEEDS: int = 40
+const MIN_CHAPTER_LEN: int = 120
+const MAX_CHAPTER_LEN: int = 420
 
 var hud: HUD = null
 var _bad: PackedStringArray = PackedStringArray()
@@ -63,6 +73,7 @@ func run() -> void:
 		_names()
 		_catalog()
 		_notes()
+		_fit()
 		_touch(actions)
 		Tr.set_language(Tr.SOURCE, false)
 	ok("снова по-русски — строки прежние", Tr.language() == Tr.SOURCE and tr("Назад") == "Назад"
@@ -201,6 +212,57 @@ func _notes() -> void:
 	ok("%s: заметки о предметах (%d) — не длиннее русских пределов: «что это» %d, «где взять» и «как добыть» %d, шаг %d знаков" % [
 			_name, count, ItemNotes.ABOUT_MAX, ItemNotes.SOURCE_MAX, ItemNotes.HOWTO_MAX], _bad.is_empty() and count > 300,
 			"%d: %s" % [_bad.size(), " | ".join(_bad.slice(0, 6))])
+
+
+## Длинные переводы — на своих местах: название в клетке образца, строка «брошено» и глава.
+func _fit() -> void:
+	var font: Font = ThemeDB.fallback_font
+	var small: int = int(UI.FONT["small"])
+	var widths: Array = []
+	for lay in [[ClockworkPanel.MIN_DESK, false], [ClockworkPanel.MIN_WIDE, false], [ClockworkPanel.MIN_TALL, true]]:
+		var cell: Rect2 = ClockworkPanel.pick_layout(Rect2(Vector2.ZERO, lay[0]), bool(lay[1]), [{"name": "pick:any"}])["pick:any"]
+		widths.append(cell.size.x - 6.0)
+	var tall: PackedStringArray = PackedStringArray()
+	var count: int = 0
+	var widest: Array = [0.0, ""]
+	for id in DB.item_defs:
+		var item: int = int(id)
+		if item == IDs.I.NONE or DB.item_legacy(item) or (item >= IDs.I.CUSTOM_0 and item < IDs.I.CUSTOM_0 + DB.CUSTOM_SLOTS):
+			continue
+		for door in [false, true]:
+			var said: String = InvOps.drop_text(item, 64, bool(door))
+			var w: float = font.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x
+			if w > float(widest[0]):
+				widest = [w, said]
+		if not ClockworkConsole.can_want(item):
+			continue
+		count += 1
+		var label: String = Tr.s(DB.item_name(item)).to_lower()
+		for width in widths:
+			var lines: int = text_lines(font, label, float(width), small)
+			if lines > ClockworkPanel.PICK_LABEL_LINES:
+				tall.append("«%s» — строк %d при ширине %d" % [label, lines, roundi(float(width))])
+	ok("%s: название каждой вещи (%d) встаёт в клетку образца пульта — не больше %d строк в трёх раскладках" % [_name, count,
+			ClockworkPanel.PICK_LABEL_LINES], tall.is_empty() and count > 100, " | ".join(tall.slice(0, 6)))
+	ok("%s: «Брошено: … ×64» и «За дверь: … ×64» с любым названием входят в строку рюкзака на телефоне стоя" % _name,
+			float(widest[0]) <= FEEDBACK_W, "%.0f из %.0f px: «%s»" % [float(widest[0]), FEEDBACK_W, widest[1]])
+	var quiet0: bool = Lore.quiet
+	Lore.quiet = true
+	var short_n: int = 100000
+	var long_n: int = 0
+	var bad_seed: int = -1
+	for k in LENGTH_SEEDS:
+		Lore.generate(1000 + k * 7919)
+		for i in Lore.chapter_count():
+			var n: int = Lore.chapter(i).length()
+			short_n = mini(short_n, n)
+			long_n = maxi(long_n, n)
+			if (n < MIN_CHAPTER_LEN or n > MAX_CHAPTER_LEN) and bad_seed < 0:
+				bad_seed = 1000 + k * 7919
+	Lore.generate(World.world_seed)
+	Lore.quiet = quiet0
+	ok("%s: глава дневника от %d до %d знаков на %d сидах (в журнал влезает %d)" % [_name, short_n, long_n, LENGTH_SEEDS,
+			MAX_CHAPTER_LEN], bad_seed < 0, "" if bad_seed < 0 else "сид %d" % bad_seed)
 
 
 func _note_fits(what: String, id: int, shown: String, source: String, limit: int) -> void:

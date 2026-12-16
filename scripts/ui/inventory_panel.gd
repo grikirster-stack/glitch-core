@@ -1566,8 +1566,17 @@ func _draw_cats() -> void:
 		if c == CraftCats.ALL:
 			var word: String = CraftCats.name_of(c)
 			var ww: float = _w(word, UI.FONT["small"])
-			_text(Vector2(r.get_center().x - ww * 0.5, r.get_center().y + 5.0), word, r.size.x - 4.0, UI.FONT["small"],
-					Color(1, 1, 1) if on else Color(0.7, 0.75, 0.85), HORIZONTAL_ALIGNMENT_LEFT, r)
+			var tint: Color = Color(1, 1, 1) if on else Color(0.7, 0.75, 0.85)
+			if ww <= r.size.x - 4.0:
+				_text(Vector2(r.get_center().x - ww * 0.5, r.get_center().y + 5.0), word, r.size.x - 4.0, UI.FONT["small"],
+						tint, HORIZONTAL_ALIGNMENT_LEFT, r)
+			else:
+				# Слово шире значка (португальское «Tudo» в полосе по 36 точек) — четыре клетки:
+				# «всё сразу». Имя раздела есть справа от значков и в шапке списка.
+				var cell: float = floorf((minf(r.size.x, r.size.y) - 12.0) * 0.5)
+				var at: Vector2 = (r.get_center() - Vector2(cell + 1.0, cell + 1.0)).floor()
+				for q in 4:
+					draw_rect(Rect2(at + Vector2(float(q % 2), float(q / 2)) * (cell + 2.0), Vector2(cell, cell)), tint)
 		else:
 			var side: float = minf(r.size.x, r.size.y) - 8.0
 			_icon(CraftCats.icon_of(c), Rect2(r.get_center() - Vector2(side, side) * 0.5, Vector2(side, side)),
