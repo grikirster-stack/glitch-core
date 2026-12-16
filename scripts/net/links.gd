@@ -662,7 +662,10 @@ static func send_cargo(dest: String, uid: int, nick: String, items: Array) -> bo
 	var keys: Array = IDs.I.keys()
 	for e in items:
 		if int(e[0]) > IDs.I.NONE and int(e[0]) < keys.size() and int(e[1]) > 0:
-			rows.append([String(keys[int(e[0])]), clampi(int(e[1]), 1, CARGO_COUNT_MAX)])
+			var row: Array = [String(keys[int(e[0])]), clampi(int(e[1]), 1, CARGO_COUNT_MAX)]
+			if (e as Array).size() > 2 and int(e[2]) > 0:
+				row.append(int(e[2]))   # семечко помнит дерево (#955) — память летит с ним
+			rows.append(row)
 	if rows.is_empty():
 		return false
 	# «+» в имени мира не бывает (slug): по нему возврат узнаёт свой груз, не читая файл.
@@ -685,11 +688,13 @@ static func read_cargo(path: String) -> Dictionary:
 	var keys: Array = IDs.I.keys()
 	if v.get("items") is Array:
 		for row in v["items"]:
-			if not (row is Array) or (row as Array).size() != 2:
+			if not (row is Array) or (row as Array).size() < 2 or (row as Array).size() > 3:
 				continue
 			var item: int = keys.find(String(row[0]))
 			if WorldHold.why_alien(item) == "":
-				items.append([item, clampi(int(row[1]), 1, CARGO_COUNT_MAX)])
+				var memory: int = Plant.seed_memory(item, int(row[2])) if (row as Array).size() == 3 else 0
+				items.append([item, clampi(int(row[1]), 1, CARGO_COUNT_MAX)] if memory == 0
+						else [item, clampi(int(row[1]), 1, CARGO_COUNT_MAX), memory])
 	var from: String = slug(String(v.get("from", "")))
 	var nm: String = String(v.get("name", "")).strip_edges().left(40)
 	return {"uid": int(v["uid"]), "from": from, "name": nm if nm != "" else from,

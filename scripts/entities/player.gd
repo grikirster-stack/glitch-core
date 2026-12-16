@@ -4174,7 +4174,7 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 	# Семечко: ПКМ — посадить в клетку над землёй.
 	if World.seed_kind(stack.id) != "":
 		if fresh:
-			var why_seed: String = Game.plant_seed(self, stack.id, cell)
+			var why_seed: String = Game.plant_seed(self, stack.id, cell, stack.dna)
 			if why_seed != "":
 				_notify(why_seed, Color(1.0, 0.75, 0.55))
 			else:
@@ -6395,9 +6395,9 @@ func _repair(best: MachineBase) -> void:
 			int(best.hp), int(best.max_hp)]), Color(0.7, 0.95, 0.7))
 
 
-func collect(item_id: int, count: int) -> int:
+func collect(item_id: int, count: int, memory: int = 0) -> int:
 	var feathers: int = inv.count_of(IDs.I.FEATHER) if item_id == IDs.I.FEATHER else 0
-	var left: int = inv.add(item_id, count)
+	var left: int = inv.add(item_id, count, memory)
 	if left < count:
 		_sfx_here("pickup", -16.0, randf_range(0.95, 1.15))
 	if left > 0:
@@ -6493,7 +6493,7 @@ func drop_hotbar_bag() -> ItemEntity:
 		var s: ItemStack = inv.slots[i]
 		if s.is_empty():
 			continue
-		bag.append([s.id, s.count])
+		bag.append([s.id, s.count] if s.dna == 0 else [s.id, s.count, s.dna])
 		inv.slots[i] = ItemStack.new()
 	if bag.is_empty():
 		return null
@@ -7085,7 +7085,7 @@ func apply_hotbar_size(n: int) -> void:
 		return
 	var spilled: Array[ItemStack] = inv.set_hotbar_size(n)
 	for s in spilled:
-		ItemEntity.drop(s.id, s.count, global_position)
+		ItemEntity.drop(s.id, s.count, global_position, s.dna)
 
 
 # ------------------------------------------------- СОХРАНЕНИЕ (#37)
@@ -7094,7 +7094,7 @@ func apply_hotbar_size(n: int) -> void:
 func save_state() -> Dictionary:
 	var slots_out: Array = []
 	for s in inv.slots:
-		slots_out.append([s.id, s.count])
+		slots_out.append([s.id, s.count] if s.dna == 0 else [s.id, s.count, s.dna])
 	return {
 		# В редакторе карты котик висит над миром: в файл идёт место, где он стоял. В гостях —
 		# место у двери на улице (street_pos).
@@ -7142,7 +7142,7 @@ func load_state(d: Dictionary) -> void:
 	for i in inv.size:
 		var e = src[i] if i < src.size() else null
 		if e is Array and e.size() >= 2 and int(e[1]) > 0:
-			inv.slots[i] = ItemStack.new(int(e[0]), int(e[1]))
+			inv.slots[i] = ItemStack.new(int(e[0]), int(e[1]), Plant.seed_memory(int(e[0]), int(e[2]) if e.size() > 2 else 0))
 		else:
 			inv.slots[i] = ItemStack.new()
 	inv.selected = clampi(int(d.get("selected", 0)), 0, inv.hotbar_size - 1)

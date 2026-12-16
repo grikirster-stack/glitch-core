@@ -63,7 +63,8 @@ static func key_of(hero) -> int:
 	return int(hero.get("net_uid")) if hero != null and is_instance_valid(hero) else 0
 
 
-## Отсек героя: [[предмет, сколько], …]. Клиент знает только свой — из кадра ROCKET.
+## Отсек героя: [[предмет, сколько], …] (у семечка с памятью — третьим полем ДНК, #955). Клиент
+## знает только свой — из кадра ROCKET.
 func of(hero) -> Array:
 	if Net.is_client():
 		return mine
@@ -74,7 +75,7 @@ func list_of(uid: int) -> Array:
 	var out: Array = []
 	for s in rows.get(uid, []):
 		if not (s as ItemStack).is_empty():
-			out.append([s.id, s.count])
+			out.append([s.id, s.count] if s.dna == 0 else [s.id, s.count, s.dna])
 	return out
 
 
@@ -93,7 +94,7 @@ func put(hero, slot: int) -> String:
 		return "Груз в другой мир возят только игроки с профилем."   # i18n: таблица
 	var room: Array[ItemStack] = _room(uid, Balance.HOLD_SLOTS)
 	var item: int = st.id
-	var left: int = Inventory.stack_into(room, item, st.count)
+	var left: int = Inventory.stack_into(room, item, st.count, 0, -1, st.dna)
 	var moved: int = st.count - left
 	if moved <= 0:
 		return Tr.pack("Трюм полон: {n} {stacks}. Забери что-нибудь — E с пустой лапой.",
@@ -114,11 +115,12 @@ func take(hero) -> String:
 	var room: Array[ItemStack] = []
 	var got: int = 0
 	for e in have:
-		var left: int = hero.inv.add(int(e[0]), int(e[1]))
+		var memory: int = int(e[2]) if (e as Array).size() > 2 else 0
+		var left: int = hero.inv.add(int(e[0]), int(e[1]), memory)
 		if left < int(e[1]):
 			got += 1
 		if left > 0:
-			room.append(ItemStack.new(int(e[0]), left))
+			room.append(ItemStack.new(int(e[0]), left, memory))
 	_store(uid, room)
 	if room.is_empty():
 		return Tr.pack("Забрал из трюма всё: {n} {stacks}.", {"n": got, "stacks": Tr.plural(got, ["стопка", "стопки", "стопок"])})
@@ -129,7 +131,7 @@ func take(hero) -> String:
 func _room(uid: int, n: int) -> Array[ItemStack]:
 	var out: Array[ItemStack] = []
 	for s in rows.get(uid, []):
-		out.append(ItemStack.new((s as ItemStack).id, (s as ItemStack).count))
+		out.append(ItemStack.new((s as ItemStack).id, (s as ItemStack).count, (s as ItemStack).dna))
 	while out.size() < n:
 		out.append(ItemStack.new())
 	return out
@@ -174,16 +176,18 @@ func receive(uid: int, items: Array) -> int:
 	var room: Array[ItemStack] = _room(uid, 0)
 	var n: int = 0
 	for e in items:
-		if not (e is Array) or (e as Array).size() != 2:
+		if not (e is Array) or (e as Array).size() < 2 or (e as Array).size() > 3:
 			continue
 		var item: int = int(e[0])
 		var count: int = int(e[1])
 		if count <= 0 or why_alien(item) != "":
 			continue
+		# Семечко, которое помнит дерево (#955), помнит его и в другом мире.
+		var memory: int = Plant.seed_memory(item, int(e[2])) if (e as Array).size() == 3 else 0
 		var cap: int = room.size() + ceili(float(count) / float(maxi(1, DB.item_max_stack(item))))
 		while room.size() < cap:
 			room.append(ItemStack.new())
-		Inventory.stack_into(room, item, count)
+		Inventory.stack_into(room, item, count, 0, -1, memory)
 		n += count
 	_store(uid, room)
 	if n > 0:

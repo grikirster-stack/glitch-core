@@ -1025,9 +1025,11 @@ static func decode_event(b: PackedByteArray) -> Dictionary:
 
 
 # ------------------------------------------------------------------ ИНВЕНТАРЬ
-## u8 n + n × (u8 id, u16 count) + u8 selected + u8 seen_n + seen_n × u8 id.
-## 36 слотов без seen — 111 Б (раньше 110: счётчика seen не было). Хвост
-## (#171, PROTO 13) везёт уже виденное, даже если предмет потрачен. seen — массив id.
+## u8 n + n × (u8 id, u16 count) + u8 selected + u8 seen_n + seen_n × u8 id
+## [+ u8 k + k × (u8 слот, u32 и u8 — ДНК)]. 36 слотов без seen — 111 Б (раньше 110:
+## счётчика seen не было). Хвост seen (#171, PROTO 13) везёт уже виденное, даже если
+## предмет потрачен. Хвост памяти (ADR-019 § 4.6, PROTO 126) — только если в слотах есть
+## семечко, которое помнит дерево (ItemStack.dna). slots — [id, count] или [id, count, dna].
 
 static func encode_inv(slots: Array, selected: int, seen: Array = []) -> PackedByteArray:
 	var n: int = mini(slots.size(), 255)
@@ -1050,6 +1052,7 @@ static func encode_inv(slots: Array, selected: int, seen: Array = []) -> PackedB
 	out.encode_u8(at + 1, ids.size())
 	for i in ids.size():
 		out.encode_u8(at + 2 + i, ids[i])
+	out.append_array(_dna_tail(slots, n))
 	return out
 
 
@@ -1061,7 +1064,8 @@ static func decode_inv(b: PackedByteArray) -> Dictionary:
 	if b.size() < at + 2:
 		return {}
 	var seen_n: int = b.decode_u8(at + 1)
-	if b.size() != at + 2 + seen_n:
+	var tail: int = at + 2 + seen_n
+	if b.size() < tail:
 		return {}
 	var slots: Array = []
 	for i in n:
@@ -1069,7 +1073,52 @@ static func decode_inv(b: PackedByteArray) -> Dictionary:
 	var seen: Array = []
 	for i in seen_n:
 		seen.append(b.decode_u8(at + 2 + i))
+	if b.size() > tail and _read_dna_tail(b, tail, slots) != b.size():
+		return {}
 	return {"slots": slots, "selected": b.decode_u8(at), "seen": seen}
+
+
+## Хвост памяти слотов (ItemStack.dna, PROTO 126): u8 k · k × (u8 слот · u32 младшие биты ДНК ·
+## u8 старшие). Пусто — памяти ни у одного из первых n слотов нет.
+const DNA_ROW: int = 6
+
+
+static func _dna_tail(slots: Array, n: int) -> PackedByteArray:
+	var rows: Array = []
+	for i in mini(n, 255):
+		var e: Array = slots[i]
+		if e.size() > 2 and int(e[2]) > 0 and int(e[1]) > 0:
+			rows.append([i, int(e[2])])
+	if rows.is_empty():
+		return PackedByteArray()
+	var out: PackedByteArray = PackedByteArray()
+	out.resize(1 + DNA_ROW * rows.size())
+	out.encode_u8(0, rows.size())
+	for k in rows.size():
+		var dna: int = int(rows[k][1])
+		out.encode_u8(1 + DNA_ROW * k, int(rows[k][0]))
+		out.encode_u32(2 + DNA_ROW * k, dna & 0xFFFFFFFF)
+		out.encode_u8(6 + DNA_ROW * k, (dna >> 32) & 0xFF)
+	return out
+
+
+## Прочесть хвост памяти с позиции at и дописать ДНК третьим полем слотов. Итог — позиция за
+## хвостом; −1 — хвост битый (слот за пределами списка, не влезает).
+static func _read_dna_tail(b: PackedByteArray, at: int, slots: Array) -> int:
+	if b.size() < at + 1:
+		return -1
+	var k: int = b.decode_u8(at)
+	var end: int = at + 1 + DNA_ROW * k
+	if b.size() < end:
+		return -1
+	for r in k:
+		var p: int = at + 1 + DNA_ROW * r
+		var slot: int = b.decode_u8(p)
+		if slot >= slots.size():
+			return -1
+		var dna: int = int(b.decode_u32(p + 1)) | (int(b.decode_u8(p + 5)) << 32)
+		(slots[slot] as Array).append(dna)
+	return end
 
 
 # ------------------------------------------------------------------ КОМАНДЫ
@@ -1642,9 +1691,11 @@ const SLOT_AUTO: int = 0xFF
 const CELL_NONE: int = 0xFFFFFFFF
 ## Флаг MOVE: в «куда» другой предмет — обмен стопками (только если берётся вся стопка).
 const MOVE_SWAP: int = 1
-## Флаги CHEST: открыть окно сундука; окно закрыть (сундука больше нет).
+## Флаги CHEST: открыть окно сундука; окно закрыть (сундука больше нет); за слотами — хвост
+## памяти семечек (ItemStack.dna, PROTO 126) — флаг ставит encode_chest сам.
 const CHEST_OPEN: int = 1
 const CHEST_CLOSED: int = 2
+const CHEST_DNA: int = 4
 
 
 ## Клетка → u32 (y · WORLD_W_CELLS + x); клетка с минусом → CELL_NONE.
@@ -1862,31 +1913,36 @@ static func decode_travel(b: PackedByteArray) -> Dictionary:
 	return v
 
 
-## CHEST: клетка u32 · флаги u8 (CHEST_OPEN, CHEST_CLOSED) · u8 n · n × (u8 id, u16 count) ·
-## [u8 m · m × (u8 id, u16 count)] — хвост есть только у сундука соседа (ADR-009 § 21): что в
-## нём числится за героем того, кому кадр (KeeperPost.mine_of). 24 слота — 78 Б. slots —
-## массив [id, count], mine — {id: count} (пусто — хвоста нет).
+## CHEST: клетка u32 · флаги u8 (CHEST_OPEN, CHEST_CLOSED, CHEST_DNA) · u8 n · n × (u8 id, u16
+## count) · [хвост памяти, если CHEST_DNA: как у INV — u8 k · k × (u8 слот · u32 · u8)] ·
+## [u8 m · m × (u8 id, u16 count)] — последний хвост есть только у сундука соседа (ADR-009 § 21):
+## что в нём числится за героем того, кому кадр (KeeperPost.mine_of). 24 слота — 78 Б. slots —
+## массив [id, count] или [id, count, dna], mine — {id: count} (пусто — хвоста нет).
 static func encode_chest(cell: int, flags: int, slots: Array, mine: Dictionary = {}, with_mine: bool = false) -> PackedByteArray:
 	var n: int = mini(slots.size(), 255)
 	var m: int = mini(mine.size(), 255) if with_mine else 0
+	var memory: PackedByteArray = _dna_tail(slots, n)
 	var out: PackedByteArray = PackedByteArray()
-	out.resize(6 + 3 * n + (1 + 3 * m if with_mine else 0))
+	out.resize(6 + 3 * n)
 	out.encode_u32(0, cell & 0xFFFFFFFF)
-	out.encode_u8(4, flags & 0xFF)
+	out.encode_u8(4, (flags & ~CHEST_DNA & 0xFF) | (CHEST_DNA if not memory.is_empty() else 0))
 	out.encode_u8(5, n)
 	for i in n:
 		out.encode_u8(6 + 3 * i, int(slots[i][0]) & 0xFF)
 		out.encode_u16(7 + 3 * i, clampi(int(slots[i][1]), 0, 0xFFFF))
+	out.append_array(memory)
 	if with_mine:
-		var o: int = 6 + 3 * n
-		out.encode_u8(o, m)
+		var tail: PackedByteArray = PackedByteArray()
+		tail.resize(1 + 3 * m)
+		tail.encode_u8(0, m)
 		var k: int = 0
 		for id in mine:
 			if k >= m:
 				break
-			out.encode_u8(o + 1 + 3 * k, int(id) & 0xFF)
-			out.encode_u16(o + 2 + 3 * k, clampi(int(mine[id]), 0, 0xFFFF))
+			tail.encode_u8(1 + 3 * k, int(id) & 0xFF)
+			tail.encode_u16(2 + 3 * k, clampi(int(mine[id]), 0, 0xFFFF))
 			k += 1
+		out.append_array(tail)
 	return out
 
 
@@ -1902,6 +1958,10 @@ static func decode_chest(b: PackedByteArray) -> Dictionary:
 	var slots: Array = []
 	for i in n:
 		slots.append([b.decode_u8(6 + 3 * i), b.decode_u16(7 + 3 * i)])
+	if (b.decode_u8(4) & CHEST_DNA) != 0:
+		o = _read_dna_tail(b, o, slots)
+		if o < 0:
+			return {}
 	var mine = null
 	if b.size() > o:
 		var m: int = b.decode_u8(o)
@@ -1962,6 +2022,7 @@ static func inv_schema_sample() -> PackedByteArray:
 		encode_inv_args(InvOp.TALK, {"npc": 3}),
 		encode_inv_args(InvOp.NAP, {"npc": 0xFF}),
 		encode_chest(cell_idx(Vector2i(320, 90)), CHEST_OPEN, [[9, 99], [0, 0], [255, 65535]]),
+		encode_chest(cell_idx(Vector2i(21, 34)), CHEST_OPEN, [[60, 2, 0x2A12345678], [0, 0]]),   # семечко с памятью (PROTO 126)
 		encode_tech(TechEv.UNLOCK, 12, 1),
 		encode_tech(TechEv.FRAGMENT, 0, 0, "…сигнал с глубины 40…"),   # i18n: нет — образец кадра для хэша схемы
 	]

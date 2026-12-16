@@ -6304,6 +6304,8 @@ func _draw_hotbar(font: Font) -> void:
 				var isz: float = roundf(r.size.x * 0.66)
 				draw_texture_rect(tex, Rect2(r.position + (r.size - Vector2(isz, isz)) * 0.5
 						- Vector2(0.0, Motion.px(SLOT_POP_PX * pop)), Vector2(isz, isz)), false)
+			if st.dna != 0:   # семечко помнит дерево (#955): значок в углу, номер ячейки — слева
+				Dna.draw_mark(self, r, st.dna, maxf(1.0, roundf(r.size.x / 24.0)))
 			if st.count > 1:
 				_text_outlined(font, Vector2(r.end.x - _tw(str(st.count), fs) - 3.0, r.end.y - 4.0), str(st.count), fs,
 						Color(C_LINE, 0.95))

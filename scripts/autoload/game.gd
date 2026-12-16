@@ -1842,7 +1842,8 @@ func chop_plant(p, i: int) -> String:
 		for ex in (info.get("extra", []) if grown_up else []):
 			ItemEntity.drop(int(ex[0]), int(ex[1]), at + Vector2(0.0, -4.0))
 			tail_extra += tr(" и %s: %d") % [tr(DB.item_name(int(ex[0]))).to_lower(), int(ex[1])]
-	ItemEntity.drop(int(info.get("seed", IDs.I.SEED_BUSH)), seeds, at + Vector2(6.0, 0.0))
+	# Семечко помнит дерево, с которого упало (ADR-019 § 4.6, #955): посадишь — вырастет помесь.
+	ItemEntity.drop(int(info.get("seed", IDs.I.SEED_BUSH)), seeds, at + Vector2(6.0, 0.0), int(plant.get("dna")))
 	var ripe: int = int(flora[i]) if grown_up else 0
 	if ripe > 0:
 		ItemEntity.drop(int(info["item"]), ripe, at + Vector2(0.0, -6.0))
@@ -1917,8 +1918,9 @@ func plant_fell(i: int, dna: int = -1, by: String = "") -> Array:
 
 ## Посадить семечко seed_id в клетку cell (хост). "" — посажено, иначе — почему нет.
 ## Дерево берёт ДНК посадившего p (Player.dna — пока это нашивка из ателье) и растёт по ней;
-## растение помнит его ник (Plant.by).
-func plant_seed(p, seed_id: int, cell: Vector2i) -> String:
+## растение помнит его ник (Plant.by). memory — ДНК дерева, которую помнит семечко (ItemStack.dna,
+## ADR-019 § 4.6): тогда росток — помесь дерева и посадившего (Dna.cross).
+func plant_seed(p, seed_id: int, cell: Vector2i, memory: int = 0) -> String:
 	var kind: String = World.seed_kind(seed_id)
 	if kind == "":
 		return "Это не семечко"   # i18n: таблица — причину переводит сток героя
@@ -1932,6 +1934,9 @@ func plant_seed(p, seed_id: int, cell: Vector2i) -> String:
 	if dna != Dna.NONE and p.get("look") != null:
 		dna = Dna.with_coat(dna, Avatar.resolve(int(p.get("look")), Profile.Look.COLOR))
 	var by: String = String(p.get("nick")) if p != null and is_instance_valid(p) and p.get("nick") != null else ""
+	var parent: int = Plant.seed_memory(seed_id, memory)
+	if parent != Dna.NONE:
+		dna = Dna.cross(parent, dna, hash([cell.x, cell.y]))
 	World.add_planted(kind, cell.x, cell.y + 1, game_time, dna, by)
 	DailyTask.note("seeds")   # задание дня «посади три семечка» (ADR-023, § 7)
 	_flora_added()

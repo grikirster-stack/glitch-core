@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 125
-const SCHEMA_HASH: String = "3c63779b2ea1bdf55bca7783749bba96"
+const SCHEMA_PROTO: int = 126
+const SCHEMA_HASH: String = "64edb88da2e8090df17b7fa1371d3386"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -585,6 +585,27 @@ func _codec() -> bool:
 	ok("INV хвост seen: id без нуля и повторов", NetCodec.encode_inv(slots, 2, seen).size() == 113
 			and invs.get("seen") == [3, 9] and invs.get("selected") == 2)
 	ok("INV: count обрезается до u16", NetCodec.decode_inv(NetCodec.encode_inv([[1, 99999]], 0))["slots"][0][1] == 65535)
+	# Семечко помнит дерево (ADR-019 § 4.6, PROTO 126): хвост памяти — только у слотов с ДНК.
+	var mem_dna: int = (1 << 37) | 0x0123456789
+	var mem_slots: Array = [[60, 2, mem_dna], [0, 0], [60, 5], [61, 1, 0]]
+	var mem: Dictionary = NetCodec.decode_inv(NetCodec.encode_inv(mem_slots, 1, [60]))
+	ok("INV хвост памяти: ДНК в 38 бит у своего слота, у остальных — две графы, пустой слот и ноль — без памяти",
+			NetCodec.encode_inv(mem_slots, 1, [60]).size() == 1 + 3 * 4 + 2 + 1 + 1 + NetCodec.DNA_ROW
+			and mem.get("slots") == [[60, 2, mem_dna], [0, 0], [60, 5], [61, 1]] and mem.get("seen") == [60],
+			str(mem.get("slots")))
+	var bad_mem: PackedByteArray = NetCodec.encode_inv(mem_slots, 1)
+	bad_mem[bad_mem.size() - NetCodec.DNA_ROW] = 9   # слот 9 при четырёх слотах
+	var short_mem: PackedByteArray = NetCodec.encode_inv(mem_slots, 1).slice(0, -2)
+	ok("INV: хвост памяти со слотом за списком и обрезанный — битый кадр", NetCodec.decode_inv(bad_mem).is_empty()
+			and NetCodec.decode_inv(short_mem).is_empty())
+	var chest_mem: Dictionary = NetCodec.decode_chest(NetCodec.encode_chest(77, NetCodec.CHEST_OPEN,
+			[[60, 2, mem_dna], [3, 9]], {3: 4}, true))
+	var chest_plain: PackedByteArray = NetCodec.encode_chest(77, NetCodec.CHEST_OPEN, [[3, 9]])
+	ok("CHEST: память — флагом CHEST_DNA и хвостом перед хвостом соседа; без памяти флага нет",
+			chest_mem.get("slots") == [[60, 2, mem_dna], [3, 9]] and chest_mem.get("mine") == {3: 4}
+			and (int(chest_mem.get("flags", 0)) & NetCodec.CHEST_DNA) != 0
+			and (NetCodec.decode_chest(chest_plain).get("flags", 0) & NetCodec.CHEST_DNA) == 0
+			and chest_plain.size() == 9, str(chest_mem))
 
 	# Команды
 	var cmd: Dictionary = NetCodec.decode_cmd(NetCodec.encode_cmd(7, 65535, PackedByteArray([9, 8])))

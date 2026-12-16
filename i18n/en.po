@@ -15868,6 +15868,10 @@ msgid "Положи в ячейку вещь из рюкзака"
 msgstr "Put an item from your backpack in the slot"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Помнит дерево, с которого упало, — цвета: {colors}. Посадишь — вырастет помесь этого дерева и тебя."
+msgstr "Remembers the tree it fell from — colours: {colors}. Plant it and it grows into a cross between that tree and you."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Пустая ячейка заказа"
 msgstr "Empty order slot"
 

@@ -1742,6 +1742,8 @@ func _draw_slot(r: Rect2, stack: ItemStack, hotbar: bool) -> void:
 	# Иконка по центру ячейки: 24 px в ячейке ПК (34 или 32 px), 32 px — в крупной (44 px).
 	var isz: Vector2 = Vector2(32, 32) if r.size.x >= 40.0 else Vector2(SLOT - 14, SLOT - 14)
 	_icon(stack.id, Rect2((r.position + (r.size - isz) * 0.5).floor(), isz))
+	if stack.dna != 0:
+		Dna.draw_mark(self, r, stack.dna, 2.0 if r.size.x >= 40.0 else 1.0)   # семечко помнит дерево (#955)
 	if stack.count > 1:
 		var s: String = str(stack.count)
 		var w: float = _w(s, UI.FONT["small"])
@@ -1883,6 +1885,10 @@ func _tooltip_for(t: Dictionary) -> Array:
 			# Что за вещь — на языке игрока, как и заметка о ней (ItemNotes, ADR-013, этап Л2б).
 			# Строки управления ниже зовут кнопки окна («осмотр») — они переводятся вместе с окном.
 			out.append(_line("%s ×%d" % [Tr.s(DB.item_name(s.id)), s.count], C_TEXT, s.id))
+			if s.dna != 0:
+				# Семечко помнит дерево (ADR-019 § 4.6): что вырастет, если его посадить.
+				out.append(_line(Tr.f("Помнит дерево, с которого упало, — цвета: {colors}. Посадишь — вырастет помесь этого дерева и тебя.",
+						{"colors": Dna.words(s.dna)}), C_OK))
 			out.append_array(_about_lines(s.id))
 			var mine_here: int = int(chest_mine_marks()[int(t["i"])]) if from_chest else 0
 			if from_chest and mine_here > 0:
@@ -2765,7 +2771,7 @@ func _click_chest(index: int, right: bool) -> void:
 		var there: ItemStack = chest.slots[index]
 		if held.is_empty() and there.is_empty():
 			return
-		if held.is_empty() or (not there.is_empty() and there.id != held.id):
+		if held.is_empty() or (not there.is_empty() and not there.same(held.id, held.dna)):
 			_refuse_locked()
 			return
 	if Net.is_client():   # СЕТЬ (ADR-002): рука — окно, перекладывает хост
@@ -2786,7 +2792,7 @@ func _click_slot(arr: Array, index: int, right: bool, swap: bool) -> void:
 			return
 		InvOps.xfer(arr, index, _hand, 0, int(ceil(float(slot.count) * 0.5)) if right else slot.count)
 		return
-	var one: bool = right and (slot.is_empty() or slot.id == held.id)
+	var one: bool = right and (slot.is_empty() or slot.same(held.id, held.dna))
 	InvOps.xfer(_hand, 0, arr, index, 1 if one else held.count, swap)
 
 
@@ -2856,7 +2862,7 @@ func _shown(arr: Array, box: int, i: int) -> ItemStack:
 	var s: ItemStack = arr[i]
 	if _hand_from.is_empty() or int(_hand_from[0]) != box or int(_hand_from[1]) != i:
 		return s
-	return ItemStack.new(s.id, s.count - held.count) if s.count > held.count else ItemStack.new()
+	return ItemStack.new(s.id, s.count - held.count, s.dna) if s.count > held.count else ItemStack.new()
 
 
 ## Рука клиента указывает на ячейку, которую мог изменить хост (другой игрок забрал
@@ -2866,7 +2872,7 @@ func _net_check_hand() -> void:
 		return
 	var arr = _box_slots(int(_hand_from[0]))
 	var s: ItemStack = arr[int(_hand_from[1])] if arr != null else null
-	if s == null or s.is_empty() or s.id != held.id:
+	if s == null or s.is_empty() or not s.same(held.id, held.dna):
 		_net_drop_hand()
 	elif s.count < held.count:
 		held.count = s.count
@@ -2880,7 +2886,7 @@ func _net_click(box: int, index: int, right: bool) -> void:
 	if held.is_empty():
 		if slot.is_empty():
 			return
-		held = ItemStack.new(slot.id, int(ceil(float(slot.count) * 0.5)) if right else slot.count)
+		held = ItemStack.new(slot.id, int(ceil(float(slot.count) * 0.5)) if right else slot.count, slot.dna)
 		_hand_from = [box, index]
 		return
 	var fbox: int = int(_hand_from[0])
@@ -2898,7 +2904,7 @@ func _net_click(box: int, index: int, right: bool) -> void:
 	if src == null:
 		_net_drop_hand()
 		return
-	var same: bool = slot.is_empty() or slot.id == held.id
+	var same: bool = slot.is_empty() or slot.same(held.id, held.dna)
 	var swap: bool = box == NetCodec.Box.CHEST or not right
 	if not same:
 		if not swap:
@@ -2917,7 +2923,7 @@ func _net_click(box: int, index: int, right: bool) -> void:
 	if not same:
 		# Обмен: в руке теперь стопка, что лежала в «куда» — она уже в ячейке руки.
 		var now_src: ItemStack = src[fi]
-		held = ItemStack.new(now_src.id, now_src.count)
+		held = ItemStack.new(now_src.id, now_src.count, now_src.dna)
 	else:
 		held.take(k)
 		if held.is_empty():

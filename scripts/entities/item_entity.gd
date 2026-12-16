@@ -49,6 +49,9 @@ static var _ground: Dictionary = {}
 
 var item_id: int = IDs.I.NONE
 var count: int = 1
+## Память вещи (ItemStack.dna, ADR-019 § 4.6): семечко, упавшее с дерева с ДНК, помнит её.
+## Такая вещь лежит сама по себе — с обычными и чужими не сливается (_land).
+var dna: int = 0
 var vel: Vector2 = Vector2.ZERO
 var grounded: bool = false
 ## Текущий пиксель покачивания (0 или ±1): чтобы не копить дробь в позиции.
@@ -116,10 +119,11 @@ static var keep_drops: int = 0
 
 ## Положить в мир стопку: n штук предмета id в точке pos (мировые px). Предмет сам
 ## подпрыгнет (случайный подброс в _ready): свою скорость задают после вызова.
-static func drop(id: int, n: int, pos: Vector2) -> ItemEntity:
+static func drop(id: int, n: int, pos: Vector2, memory: int = 0) -> ItemEntity:
 	var e: ItemEntity = ItemEntity.new()
 	e.item_id = id
 	e.count = n
+	e.dna = Plant.seed_memory(id, memory)
 	e.global_position = pos
 	if keep_drops > 0:
 		e.keep()
@@ -424,7 +428,7 @@ func _physics_process(delta: float) -> void:
 		if d < PICKUP_DIST and not bag.is_empty():
 			_collect_bag(player)
 		elif d < PICKUP_DIST:
-			var left: int = player.collect(item_id, count)
+			var left: int = player.collect(item_id, count, dna)
 			if left <= 0:
 				queue_free()
 			else:
@@ -453,9 +457,10 @@ func _physics_process(delta: float) -> void:
 func _collect_bag(player: Node2D) -> void:
 	var rest: Array = []
 	for e in bag:
-		var left: int = player.collect(int(e[0]), int(e[1]))
+		var memory: int = int(e[2]) if (e as Array).size() > 2 else 0   # семечко с памятью (#955)
+		var left: int = player.collect(int(e[0]), int(e[1]), Plant.seed_memory(int(e[0]), memory))
 		if left > 0:
-			rest.append([int(e[0]), left])
+			rest.append([int(e[0]), left] if memory == 0 else [int(e[0]), left, memory])
 	bag = rest
 	if bag.is_empty():
 		queue_free()
@@ -539,8 +544,8 @@ static func lying(c: Vector2i, id: int) -> Array:
 
 ## Приземлились: влиться в такой же предмет рядом или занять свою клетку.
 func _land() -> void:
-	if not bag.is_empty():
-		return
+	if not bag.is_empty() or dna != 0:
+		return   # мешок и семечко с памятью ни с чем не сливаются
 	var c: Vector2i = World.world_to_cell(global_position)
 	var waits: bool = kept_for != 0
 	for dy in range(-MERGE_CELLS, MERGE_CELLS + 1):

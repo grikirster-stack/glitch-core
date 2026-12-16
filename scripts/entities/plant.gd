@@ -258,6 +258,15 @@ static func takes_dna(k: String) -> bool:
 	return DNA_KINDS.has(k)
 
 
+## Какую память может держать предмет item_id (ItemStack.dna, ADR-019 § 4.6): семечко дерева,
+## которое берёт ДНК, помнит ДНК дерева, с которого упало; всё остальное — ничего (0). Чужое
+## число из записи или сети — через Dna.clean.
+static func seed_memory(item_id: int, dna: int) -> int:
+	if dna == Dna.NONE or not takes_dna(String(SEED_KIND.get(item_id, ""))):
+		return Dna.NONE
+	return Dna.clean(dna)
+
+
 ## Картинки дерева: по виду и по ДНК посадившего.
 func _tree() -> Dictionary:
 	return PixelFlora.tree(variant(), dna)
