@@ -658,7 +658,7 @@ func _frontier() -> String:
 func links_text() -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for l in links:
-		parts.append("«%s»" % String(l.get("name", l.get("id", "?"))))
+		parts.append(Tr.quote(Tr.s(String(l.get("name", l.get("id", "?"))))))
 	return ", ".join(parts)
 
 

@@ -20,8 +20,9 @@ extends RefCounted
 ## собирает tools/i18n/extract.py; он же в CI следит, чтобы новые строки не шли мимо перевода.
 ##
 ## Языки перечислены в i18n/languages.json: код → {name — как язык называет себя сам, ready —
-## перевод закончен, decimal — знак дроби в числах: «.» или «,»}. Незаконченный язык можно
-## выбрать в настройках, но сам он не включается.
+## перевод закончен, decimal — знак дроби в числах: «.» или «,», quotes — кавычки языка:
+## открывающая и закрывающая}. Незаконченный язык можно выбрать в настройках, но сам он не
+## включается.
 ## От автозагрузок класс не зависит: его зовёт Boot в _init и инструменты под --script.
 ##
 ## Запасной язык проекта — русский (project.godot, internationalization/locale/fallback):
@@ -30,6 +31,9 @@ extends RefCounted
 
 ## Исходный язык: его строки и есть ключи каталога.
 const SOURCE: String = "ru"
+## Кавычки исходного языка и языка, у которого в languages.json нет поля quotes.
+const QUOTES_SOURCE: String = "«»"
+const QUOTES_OTHER: String = "“”"
 const SOURCE_NAME: String = "Русский"   # i18n: нет — язык называет себя сам
 const DIR: String = "res://i18n/"
 const LANGUAGES_FILE: String = "res://i18n/languages.json"
@@ -63,7 +67,7 @@ static func boot() -> void:
 			if po is Translation:
 				TranslationServer.add_translation(po)
 				_known[String(code)] = {"name": String(info.get("name", code)), "ready": bool(info.get("ready", false)),
-						"decimal": String(info.get("decimal", "."))}
+						"decimal": String(info.get("decimal", ".")), "quotes": String(info.get("quotes", QUOTES_OTHER))}
 	set_language(_start_language(), false)
 
 
@@ -181,6 +185,16 @@ static func cap(text: String) -> String:
 static func decimal(text: String) -> String:
 	var mark: String = "," if _language == SOURCE else String(_known.get(_language, {}).get("decimal", "."))
 	return text.replace(".", mark)
+
+
+## Имя в кавычках языка игрока: «Ветерок» по-русски, “Breeze” по-английски. Для того, что
+## в каталоге не лежит: имена, названия миров и сохранений. В строке каталога кавычки ставит
+## переводчик сам.
+static func quote(text: String) -> String:
+	var pair: String = QUOTES_SOURCE if _language == SOURCE else String(_known.get(_language, {}).get("quotes", QUOTES_OTHER))
+	if pair.length() != 2:
+		pair = QUOTES_OTHER
+	return pair.left(1) + text + pair.right(1)
 
 
 # ------------------------------------------------------------------ СТРОКА ДЛЯ ДРУГОГО (Л3б)

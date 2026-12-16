@@ -1107,9 +1107,11 @@ func _draw_farm_mark(font: Font, at: Vector2, mark: int) -> void:
 # ---------------------------------------------------------------- МИР
 
 ## Как зовётся этот мир: название из файла мира, имя сетевой игры, название сохранения, биом.
+## Название мира сервера из списка «Наши миры» есть в каталоге — оно на языке игрока; своё
+## название автора мира остаётся как есть.
 func world_title() -> String:
 	if WorldPack.active() and WorldPack.title() != "":
-		return WorldPack.title()
+		return Tr.s(WorldPack.title())
 	var net_name: String = String(Net.session.get("session_name", "")) if Net.is_online() else ""
 	if net_name != "":
 		return net_name
@@ -1180,7 +1182,7 @@ func world_card() -> Array:
 	if not book.is_empty():
 		out.append([Tr.s("Ждут в других мирах:"), "gold"])
 		for b in book:
-			out.append([Tr.s("«%s» — %s") % [String(b["name"]), String(b["text"])], "ask"])
+			out.append(["%s — %s" % [Tr.quote(Tr.s(String(b["name"]))), String(b["text"])], "ask"])
 		out.append([Tr.s("Это отправляют почтовой ракетой: заказ мира появится на её доске."), "dim"])
 	return out
 
@@ -1698,6 +1700,21 @@ func _find_place(id: int) -> String:
 	return ""
 
 
+## Строка, обрезанная с «…» до ширины max_w (влезает — как есть).
+static func fit_line(font: Font, text: String, fs: int, max_w: float) -> String:
+	if max_w <= 0.0 or font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= max_w:
+		return text
+	var lo: int = 0
+	var hi: int = text.length()
+	while lo < hi:
+		var mid: int = (lo + hi + 1) / 2
+		if font.get_string_size(text.left(mid).strip_edges(false, true) + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= max_w:
+			lo = mid
+		else:
+			hi = mid - 1
+	return text.left(lo).strip_edges(false, true) + "…"
+
+
 func _head(font: Font, r: Rect2, text: String) -> void:
 	draw_string(font, r.position + Vector2(0, 14), text, HORIZONTAL_ALIGNMENT_LEFT, r.size.x, UI.FONT["small"], C_HEAD)
 
@@ -1711,7 +1728,7 @@ func _draw_crew(font: Font) -> void:
 	for c in Lore.crew:
 		# Слева кличка и позывной, справа роль: в колонку влезают без наезда (полное имя с
 		# фамилией и роль с позывным не влезали). Фамилия — в подписи главы.
-		draw_string(font, Vector2(r.position.x, y + 15), "%s «%s»" % [String(c["name"]), String(c["callsign"])],
+		draw_string(font, Vector2(r.position.x, y + 15), "%s %s" % [String(c["name"]), Tr.quote(String(c["callsign"]))],
 				HORIZONTAL_ALIGNMENT_LEFT, CREW_NAME_W, UI.FONT["small"], Color(0.9, 0.92, 0.95))
 		draw_string(font, Vector2(r.position.x, y + 15), tr(String(c["role"])),   # роль — ключ (Lore), переводит показ
 				HORIZONTAL_ALIGNMENT_RIGHT, minf(r.size.x, 260.0), UI.FONT["small"], Color(0.6, 0.63, 0.7))
@@ -1729,8 +1746,11 @@ func _draw_chapters(font: Font) -> void:
 		elif read and r.has_point(mp):
 			draw_rect(r, Color(0.14, 0.14, 0.11, 0.9))
 		var col: Color = Color(0.92, 0.88, 0.7) if read else Color(0.4, 0.4, 0.42)
-		draw_string(font, r.position + Vector2(6, floorf(r.size.y * 0.5) + 5.0), chapter_label(i), HORIZONTAL_ALIGNMENT_LEFT,
-				r.size.x - 8, UI.FONT["small"], col)
+		# Длинное название (по-английски «Where the Shadows Come From») — с «…», а не обрубком:
+		# целиком оно стоит над текстом главы.
+		var fs: int = UI.FONT["small"]
+		draw_string(font, r.position + Vector2(6, floorf(r.size.y * 0.5) + 5.0),
+				fit_line(font, chapter_label(i), fs, r.size.x - 8.0), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 
 func _draw_text(font: Font) -> void:
@@ -1743,8 +1763,13 @@ func _draw_text(font: Font) -> void:
 				tr("Семеро котиков первыми пришли на этот луг и оставили тебе дневник. Его главы хранят терминалы: два у лагеря и семь в старых мастерских под землёй. Держи E у терминала — прочитаешь главу."),
 				HORIZONTAL_ALIGNMENT_LEFT, r.size.x, UI.FONT["small"], 5, Color(0.62, 0.65, 0.72))
 		return
-	draw_string(font, Vector2(x, y + 16), tr("Глава %d. %s") % [selected + 1, Lore.chapter_title(selected)],
-			HORIZONTAL_ALIGNMENT_LEFT, r.size.x, UI.FONT["body"], C_GOLD)
+	# Заголовок главы — основным кеглем; длинный (на другом языке) — мелким, и только потом с «…».
+	var head: String = tr("Глава %d. %s") % [selected + 1, Lore.chapter_title(selected)]
+	var head_fs: int = UI.FONT["body"]
+	if font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, head_fs).x > r.size.x:
+		head_fs = UI.FONT["small"]
+	draw_string(font, Vector2(x, y + 16), fit_line(font, head, head_fs, r.size.x), HORIZONTAL_ALIGNMENT_LEFT, -1,
+			head_fs, C_GOLD)
 	var author: Dictionary = Lore.chapter_author(selected)
 	var meta: String = Lore.chapter_place(selected)
 	if not author.is_empty():
@@ -1756,11 +1781,11 @@ func _draw_text(font: Font) -> void:
 			r.size.x, UI.FONT["small"], lines, Color(0.85, 0.87, 0.9))
 
 
-## Подпись чертежа: короткое имя предмета, без «чертёж» и без «…».
+## Подпись чертежа: короткое имя предмета на языке игрока, без «чертёж» и без «…».
 func blueprint_caption(i: int) -> String:
 	if i < 0 or i >= Game.blueprints.size():
 		return ""
-	return Game.blueprint_label(Game.blueprints[i])
+	return Tr.s(Game.blueprint_label(Game.blueprints[i]))
 
 
 func _draw_blueprints(font: Font) -> void:

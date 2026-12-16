@@ -40,6 +40,8 @@ const C_NO: Color = Color(0.62, 0.22, 0.2)
 const R_BODY: float = 46.0
 const R_WEIGHT: float = 84.0
 const R_LAMP: float = 128.0
+## Зазор между подписью бокового входа и кнопками его веса (px).
+const NAME_GAP: float = 6.0
 
 var player = null
 var neuron: Neuron = null
@@ -297,9 +299,20 @@ func _draw_diagram(font: Font, fb: int, fs: int, bs: Dictionary) -> void:
 		var lamp: Vector2 = c + n * R_LAMP
 		draw_circle(lamp, 13.0, Color(0.1, 0.1, 0.12))
 		draw_circle(lamp, 10.0, C_LIT if lit else Color(0.24, 0.24, 0.28))
-		# Подпись грани: у верхнего входа — над лампой, у остальных — под ней.
+		# Подпись грани: у верхнего входа — над лампой, у остальных — под ней, по центру лампы.
+		# У бокового входа длинная подпись (по-английски «on the left») уходит наружу, от кнопок
+		# веса: под кнопку «+» она не заезжает.
+		var side_name: String = tr(Neuron.SIDE_NAME[side])
+		var name_w: float = font.get_string_size(side_name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var name_at: Vector2 = lamp + (Vector2(0.0, -20.0) if n.y < 0.0 else Vector2(0.0, 32.0))
-		draw_string(font, name_at + Vector2(-40.0, 0.0), tr(Neuron.SIDE_NAME[side]), HORIZONTAL_ALIGNMENT_CENTER, 80, fs,
+		var name_x: float = name_at.x - name_w * 0.5
+		var minus: Rect2 = bs["w-:%d" % side]
+		var plus: Rect2 = bs["w+:%d" % side]
+		if n.x < 0.0:
+			name_x = minf(name_x, minf(minus.position.x, plus.position.x) - NAME_GAP - name_w)
+		elif n.x > 0.0:
+			name_x = maxf(name_x, maxf(minus.end.x, plus.end.x) + NAME_GAP)
+		draw_string(font, Vector2(name_x, name_at.y), side_name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
 				C_LIT if lit else C_DIM)
 		# Вес: число в рамке, кнопки − и +.
 		var wc: Vector2 = c + n * R_WEIGHT

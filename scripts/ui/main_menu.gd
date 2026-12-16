@@ -2344,7 +2344,7 @@ func _on_world_card(i: int) -> void:
 		var why: String = tr(String(r.get("why", "")))   # причина пробы — ключ (ServerProbe)
 		if not bool(r.get("online", false)):
 			why = tr("мир спит: сервер выключен или обновляется. Загляни через пять минут")
-		_worlds_say("«%s»: %s." % [tr(String(w["title"])), why], true)
+		_worlds_say("%s: %s." % [Tr.quote(tr(String(w["title"]))), why], true)
 		refresh_worlds()
 		return
 	ip_edit.text = "%s:%d" % [String(w["host"]), int(w["port"])]
@@ -3047,7 +3047,7 @@ func refresh_saves() -> void:
 		save_buttons[selected_save].set_pressed_no_signal(true)
 	if copies:
 		var named: String = String(copies_world.get("title", ""))
-		load_title.text = "%s «%s»" % [tr(T_COPIES), named] if named != "" else tr(T_COPIES)
+		load_title.text = "%s %s" % [tr(T_COPIES), Tr.quote(named)] if named != "" else tr(T_COPIES)
 	else:
 		load_title.text = tr("Загрузить") if load_for == LOAD_SINGLE else tr("Сохранение для сетевой игры")
 	load_go_button.text = tr("Выбрать") if load_for == LOAD_HOST else tr("Загрузить")
@@ -3295,7 +3295,7 @@ static func save_row_text(info: Dictionary) -> String:
 	if bool(info.get("net", false)):
 		kind = Tr.s("Сетевая «%s»") % String(info["name"]) if String(info.get("name", "")) != "" else Tr.s("Сетевая")
 	if String(info.get("title", "")) != "":
-		kind = "«%s»" % String(info["title"])   # названное сохранение («Сохранить как…»)
+		kind = Tr.quote(String(info["title"]))   # названное сохранение («Сохранить как…»)
 	if bool(info.get("creative", false)):
 		kind += Tr.s(" · мастерская")   # режим «креатив» (ADR-011): только одиночная игра
 	var head: String = "%s · %s" % [kind, format_time(int(info.get("time", 0)))]
