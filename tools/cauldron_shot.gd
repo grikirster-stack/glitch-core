@@ -14,6 +14,8 @@ extends SceneTree
 ##   лавовой ванне, на дне — серная жила, плашка считает секунды (--lava; запуск с --biome=hell).
 ##   docs/img/shots/penguin.png — ледяное зелье Снега (§ 15): пингвин плывёт подо льдом у
 ##   проруби, плашка считает секунды (--ice; запуск с --biome=snow).
+##   docs/img/shots/mole.png — горное зелье Гор (§ 16): крот в забое глубоко под землёй, вокруг
+##   туман, а в нём проступают жилы руды (--ore; запуск с --biome=mountains).
 ## Ключи: --out=путь — куда записать.
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
@@ -23,6 +25,7 @@ const OUT: String = "res://docs/img/shots/cauldron.png"
 const OUT_HOLE: String = "res://docs/img/shots/mouse_hole.png"
 const OUT_LAVA: String = "res://docs/img/shots/salamander.png"
 const OUT_ICE: String = "res://docs/img/shots/penguin.png"
+const OUT_ORE: String = "res://docs/img/shots/mole.png"
 ## На сколько клеток правее места высадки стоит сцена; лаз — за краем площадки лагеря, где
 ## нет ни ящиков, ни фонарей.
 const SIDE: int = 8
@@ -69,6 +72,7 @@ func _run() -> void:
 	var hole: bool = false
 	var lava: bool = false
 	var ice: bool = false
+	var ore: bool = false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
@@ -78,8 +82,10 @@ func _run() -> void:
 			lava = true
 		elif a == "--ice":
 			ice = true
+		elif a == "--ore":
+			ore = true
 	if out == "":
-		out = OUT_LAVA if lava else (OUT_ICE if ice else (OUT_HOLE if hole else OUT))
+		out = OUT_LAVA if lava else (OUT_ICE if ice else (OUT_ORE if ore else (OUT_HOLE if hole else OUT)))
 	var player: Node2D = current_scene.get("player")
 	var zoom: Node = player.get("view_zoom")
 	zoom.call("skip_intro")
@@ -106,7 +112,9 @@ func _run() -> void:
 	player.set("vel", Vector2.ZERO)
 	await _frames(6)
 	var here: Vector2i = world.call("world_to_cell", player.global_position)
-	if lava:
+	if ore:
+		await _ore_scene(world, player, here, zoom)
+	elif lava:
 		await _lava_scene(world, player, here)
 	elif ice:
 		await _ice_scene(world, player, here)
@@ -212,6 +220,46 @@ func _ice_scene(world: Node, player: Node2D, here: Vector2i) -> void:
 	player.queue_redraw()
 	root.get_node("UI").get("hud").call("clear_notes")
 	await _frames(30)
+
+
+## Забой глубоко под землёй: пещерка в сплошном камне, жилы в 10–14 клетках, всё вокруг —
+## неразведанный туман. Крот (горное зелье, § 16) чует руду: жилы проступают в темноте за
+## кругом обзора. Зум — пошире, чтобы жилы влезли в кадр.
+func _ore_scene(world: Node, player: Node2D, here: Vector2i, zoom: Node) -> void:
+	zoom.set("target", 2.6)
+	zoom.set("current", 2.6)
+	zoom.call("_apply")
+	var cy: int = here.y + 28
+	for dx in range(-22, 23):
+		for dy in range(-13, 10):
+			world.call("set_tile", here.x + dx, cy + dy, IDs.T.STONE)
+	for dx in range(-4, 5):
+		for dy in range(-3, 1):
+			world.call("set_tile", here.x + dx, cy + dy, IDs.T.AIR)
+	var veins: Array = [
+		[Vector2i(11, -6), IDs.T.IRON_ORE], [Vector2i(12, -6), IDs.T.IRON_ORE], [Vector2i(12, -5), IDs.T.IRON_ORE],
+		[Vector2i(-12, -2), IDs.T.COPPER_ORE], [Vector2i(-13, -2), IDs.T.COPPER_ORE], [Vector2i(-12, -1), IDs.T.COPPER_ORE],
+		[Vector2i(9, 5), IDs.T.COAL_ORE], [Vector2i(10, 5), IDs.T.COAL_ORE], [Vector2i(10, 6), IDs.T.COAL_ORE],
+		[Vector2i(-8, -10), IDs.T.CRYSTAL_ORE], [Vector2i(-7, -10), IDs.T.CRYSTAL_ORE],
+		[Vector2i(4, -11), IDs.T.IRON_ORE], [Vector2i(-6, 7), IDs.T.COAL_ORE], [Vector2i(-5, 7), IDs.T.COAL_ORE],
+	]
+	for v in veins:
+		var vc: Vector2i = v[0]
+		world.call("set_tile", here.x + vc.x, cy + vc.y, int(v[1]))
+	# Туман: вокруг забоя всё неразведано — как в глубине шахты.
+	var w: int = int(world.get("W"))
+	for dx in range(-40, 41):
+		for dy in range(-24, 18):
+			world.explored[(cy + dy) * w + here.x + dx] = 0
+	world.emit_signal("explored_reset")
+	player.global_position = Vector2(float(here.x * 16) + 8.0, float((cy + 1) * 16) - 11.5)
+	player.set("vel", Vector2.ZERO)
+	player.set("facing", 1)
+	player.call("mole_begin", 23.6)
+	root.get_node("UI").get("hud").call("clear_notes")
+	await _frames(45)
+	root.get_node("UI").get("hud").call("clear_notes")
+	await _frames(20)
 
 
 func _frames(n: int) -> void:

@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 129
-const SCHEMA_HASH: String = "77d14eaec591698b01eca6449740dbe8"
+const SCHEMA_PROTO: int = 130
+const SCHEMA_HASH: String = "c24c6dcd24378d771dc4942e161f4e74"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -426,6 +426,13 @@ func _codec() -> bool:
 				and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": f}], [], []))["players"][0]["form"]) == f
 	ok("формы «пингвин» (5) и «пингвин под водой без срока» (6) — туда-обратно в OWN и в строке игрока",
 			ice_ok and 6 <= NetCodec.FORM_MASK)
+	# Этап К3 (PROTO 130): форма 7 — крот по горному зелью (последнее место в FORM_MASK).
+	var mole_own: Dictionary = own.duplicate()
+	mole_own["form"] = 7
+	ok("форма «крот» (7) — туда-обратно в OWN и в строке игрока",
+			int(NetCodec.decode_own(NetCodec.encode_own(mole_own))["form"]) == 7
+			and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": 7}], [], []))["players"][0]["form"]) == 7
+			and 7 <= NetCodec.FORM_MASK)
 	var word: int = ob.decode_u16(2)
 	ok("OWN: подарки рассвета — в байтах 2–3 (маска и «ждёт»), восьмой подарок на месте",
 			word == gifts and Perks.pending_of(word) and Perks.count(Perks.mask_of(word)) == 3
