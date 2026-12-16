@@ -26,11 +26,15 @@
   * в переводе не те подстановки (%s, %d, {имя}), что в исходной строке, или потерян пробел
     с краю («Сеть: » склеивают с причиной);
   * у языка, помеченного готовым в i18n/languages.json, есть непереведённые строки — или
-    в игре ещё остались строки мимо перевода: такой язык готовым не назвать.
+    в игре ещё остались строки мимо перевода: такой язык готовым не назвать;
+  * регистр переведённого текста меняют String.to_upper() или to_lower() — tr(…).to_lower(),
+    «первая буква заглавная» через substr(0, 1).to_upper(): по-турецки так выходит «işık»
+    вместо «ışık» и «ISTEK» вместо «İSTEK». Нужно Tr.lower(), Tr.upper(), Tr.cap().
 
 Пометки в коде (комментарий в той же строке или строкой выше оператора):
     # i18n: нет        строка не для игрока
     # i18n: таблица    константа, которую переводит отдающая её функция
+    # i18n: регистр    to_upper()/to_lower() здесь нарочно (не показанный текст)
     # TRANSLATORS: …   пояснение переводчику — уходит в каталог
 Пометки файла (в любом его комментарии; имя функции и место аргумента с нуля):
     # i18n: надписи _button _field_row:1     функция кладёт аргумент в надпись узла — переведёт движок
@@ -501,6 +505,74 @@ def scan_project(root: Path) -> list[Found]:
     return found
 
 
+# ------------------------------------------------------------------ РЕГИСТР БУКВ
+
+# Регистр показанного текста меняют Tr.upper, Tr.lower и Tr.cap — по правилам языка игрока:
+# у турецкого две пары «i» (i — İ, ı — I), а String.to_upper() и to_lower() знают одну (ADR-013, Л4г).
+CASE_CALL = re.compile(r"\.to_(lower|upper)\(\)")
+# Выражение перед to_lower() — переведённая строка: так начинается вызов перевода.
+CASE_HEADS = ("tr(", "atr(", "Tr.s(", "Tr.f(", "Tr.n(", "Tr.shown(")
+FIRST_LETTER = re.compile(r"\.(?:substr\(0,\s*1\)|left\(1\))\.to_upper\(\)")
+CASE_MARK = "# i18n: регистр"
+# Сам Tr: в нём to_upper() и to_lower() и живут.
+CASE_OWNER = "scripts/core/tr.gd"
+
+
+def _expression_start(line: str, end: int) -> int:
+    """Начало выражения, которое кончается перед line[end]: имена через точку, вызовы
+    со скобками и индексы — «Tr.s(DB.item_name(int(r[0])))»."""
+    at = end - 1
+    while at >= 0:
+        if line[at] in ")]":
+            close = line[at]
+            opening = "(" if close == ")" else "["
+            depth = 0
+            while at >= 0:
+                if line[at] == close:
+                    depth += 1
+                elif line[at] == opening:
+                    depth -= 1
+                    if depth == 0:
+                        break
+                at -= 1
+            at -= 1
+            continue
+        if line[at].isalnum() or line[at] == "_":
+            while at >= 0 and (line[at].isalnum() or line[at] == "_"):
+                at -= 1
+            if at >= 0 and line[at] == ".":
+                at -= 1
+                continue
+        break
+    return at + 1
+
+
+def case_problems_in(path: str, source: str) -> list[str]:
+    """Где файл меняет регистр переведённого текста мимо Tr.upper, Tr.lower, Tr.cap."""
+    if path == CASE_OWNER:
+        return []
+    problems: list[str] = []
+    for number, line in enumerate(source.split("\n"), 1):
+        if CASE_MARK in line or line.lstrip().startswith("#"):
+            continue
+        if FIRST_LETTER.search(line):
+            problems.append(f"{path}:{number}: первая буква заглавная — Tr.cap(…), не substr(0, 1).to_upper()")
+        for match in CASE_CALL.finditer(line):
+            expression = line[_expression_start(line, match.start()):match.start()]
+            if expression.startswith(CASE_HEADS):
+                kind = match.group(1)
+                problems.append(f"{path}:{number}: {expression}.to_{kind}() — регистр по правилам языка: Tr.{kind}(…)")
+    return problems
+
+
+def case_problems(root: Path) -> list[str]:
+    problems: list[str] = []
+    for path in sorted((root / SCRIPTS).rglob("*.gd")):
+        relative = path.relative_to(root).as_posix()
+        problems.extend(case_problems_in(relative, path.read_text(encoding="utf-8").replace("\r\n", "\n")))
+    return problems
+
+
 # ------------------------------------------------------------------ КАТАЛОГ И PO
 
 @dataclass
@@ -850,6 +922,9 @@ def main(argv: list[str]) -> int:
         return 0
 
     problems = check_baseline(counts, load_json(root / BASELINE, {}))
+    case = case_problems(root)
+    print(f"i18n: регистр показанного текста мимо Tr.upper, Tr.lower, Tr.cap — {len(case)}")
+    problems.extend(case)
     for code in sorted(languages):
         path = root / I18N / f"{code}.po"
         if not path.exists():

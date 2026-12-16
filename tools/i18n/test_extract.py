@@ -263,5 +263,42 @@ class LabelsTest(unittest.TestCase):
         self.assertEqual(statuses('func f():\n\tvar a = "Ник: " + err\n'), [("bare", "Ник: ")])
 
 
+
+class CaseTest(unittest.TestCase):
+    """Регистр переведённого текста — Tr.upper, Tr.lower, Tr.cap (турецкие İ и ı)."""
+
+    def problems(self, source: str, path: str = "scripts/x.gd") -> list[str]:
+        return extract.case_problems_in(path, source)
+
+    def test_lower_of_translation_is_flagged(self):
+        found = self.problems('\tvar a = tr(DB.item_name(int(r[0]))).to_lower()\n')
+        self.assertEqual(len(found), 1)
+        self.assertIn("Tr.lower", found[0])
+        self.assertIn("scripts/x.gd:1", found[0])
+
+    def test_upper_of_static_translation_is_flagged(self):
+        found = self.problems('\treturn Tr.s("ДНЕВНИК %s") % Tr.s(Lore.CREW_NAME_GEN).to_upper()\n')
+        self.assertEqual(len(found), 1)
+        self.assertIn("Tr.upper", found[0])
+
+    def test_first_letter_is_flagged(self):
+        self.assertEqual(len(self.problems("\treturn s.substr(0, 1).to_upper() + s.substr(1)\n")), 1)
+        self.assertEqual(len(self.problems("\treturn s.left(1).to_upper() + s.substr(1)\n")), 1)
+
+    def test_keys_and_variables_pass(self):
+        source = ('\tvar h: String = host.strip_edges().to_lower()\n'
+                  '\tvar i: int = IDs.I.keys().find(k.to_upper())\n'
+                  '\tvar name: String = Tr.lower(Tr.s(DB.item_name(id)))\n'
+                  '\t# tr(x).to_lower() в комментарии\n'
+                  '\tvar t: String = tr("Ключ").to_lower()   # i18n: регистр\n')
+        self.assertEqual(self.problems(source), [])
+
+    def test_tr_itself_is_the_owner(self):
+        self.assertEqual(self.problems("\treturn text.left(1).to_upper() + text.substr(1)\n", extract.CASE_OWNER), [])
+
+    def test_project_has_no_case_problems(self):
+        self.assertEqual(extract.case_problems(extract.ROOT), [])
+
+
 if __name__ == "__main__":
     unittest.main()
