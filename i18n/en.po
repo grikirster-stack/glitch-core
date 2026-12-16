@@ -2023,6 +2023,15 @@ msgstr "The First Night"
 msgid "Первая ночь. Как стемнело, из трещин в земле вышли тени и стали на нас смотреть."
 msgstr "The first night. When it got dark, shadows came out of cracks in the ground and started watching us."
 
+#: scripts/autoload/lore.gd
+msgid "Первая семёрка"
+msgstr "the First Seven"
+
+#. родительный падеж — после названия места и в шапке дневника: «Дневник Первой семёрки»; по-английски «of the First Seven»
+#: scripts/autoload/lore.gd
+msgid "Первой семёрки"
+msgstr "of the First Seven"
+
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
 msgid "Первый вечер на новом месте. Я {поставил|поставила} фонарь у входа, и сразу стало уютно."
@@ -4771,6 +4780,7 @@ msgid "ГЛАВА ПРОВАЛЕНА"
 msgstr "CHAPTER FAILED"
 
 #: scripts/campaign/mission.gd
+#: scripts/ui/journal_panel.gd
 msgid "Глава %d. %s"
 msgstr "Chapter %d. %s"
 
@@ -5762,6 +5772,7 @@ msgid "Сырьё"
 msgstr "Raw"
 
 #: scripts/core/craft_cats.gd
+#: scripts/ui/journal_panel.gd
 msgid "Хозяйство"
 msgstr "Farm"
 
@@ -10399,6 +10410,7 @@ msgstr "No rental stands in this game: the host decided so"
 
 #: scripts/machines/ski_rental.gd
 #: scripts/net/links.gd
+#: scripts/ui/journal_panel.gd
 msgid "Котик"
 msgstr "Kitty"
 
@@ -10812,6 +10824,7 @@ msgstr "no supplies"
 
 #: scripts/machines/work_bench.gd
 #: scripts/machines/workplace.gd
+#: scripts/ui/journal_panel.gd
 msgid "работает"
 msgstr "working"
 
@@ -12080,6 +12093,7 @@ msgstr "snow, ice and little fir trees"
 
 #: scripts/net/world_list.gd
 #: scripts/ui/hud.gd
+#: scripts/ui/journal_panel.gd
 msgid "спит"
 msgstr "asleep"
 
@@ -14981,6 +14995,10 @@ msgid "тап — стопка твоя"
 msgstr "tap — the stack is yours"
 
 #: scripts/ui/journal_panel.gd
+msgid " · ▲ назад"
+msgstr " · ▲ back"
+
+#: scripts/ui/journal_panel.gd
 msgid "{name} — решена"
 msgstr "{name} — solved"
 
@@ -15001,6 +15019,19 @@ msgid "ГДЕ ВЗЯТЬ"
 msgstr "WHERE TO GET IT"
 
 #: scripts/ui/journal_panel.gd
+msgid "ГЛАВЫ"
+msgstr "CHAPTERS"
+
+#. шапка дневника; %s — «Первой семёрки» (родительный падеж) заглавными: «ДНЕВНИК ПЕРВОЙ СЕМЁРКИ»
+#: scripts/ui/journal_panel.gd
+msgid "ДНЕВНИК %s"
+msgstr "DIARY %s"
+
+#: scripts/ui/journal_panel.gd
+msgid "Дневник"
+msgstr "Diary"
+
+#: scripts/ui/journal_panel.gd
 msgid "Ещё не выросли — и каким лучом их вырастить:"
 msgstr "Not grown yet — and which beam grows them:"
 
@@ -15017,32 +15048,182 @@ msgid "Ждут в других мирах:"
 msgstr "Wanted in other worlds:"
 
 #: scripts/ui/journal_panel.gd
+msgid "ЗАПИСКИ"
+msgstr "NOTES"
+
+#: scripts/ui/journal_panel.gd
+msgid "Записей пока нет. Первая появится, когда в мире что-нибудь случится."
+msgstr "No entries yet. The first one will appear when something happens in the world."
+
+#: scripts/ui/journal_panel.gd
+msgid "Записок пока нет: они лежат в шкатулках теней."
+msgstr "No notes yet: they are in the shadows' caskets."
+
+#: scripts/ui/journal_panel.gd
 msgid "КАК ПОЛЬЗОВАТЬСЯ"
 msgstr "HOW TO USE IT"
+
+#: scripts/ui/journal_panel.gd
+msgid "КТО ЕСТЬ КТО"
+msgstr "WHO IS WHO"
 
 #: scripts/ui/journal_panel.gd
 msgid "Котят спасено: {n}"
 msgstr "Kittens rescued: {n}"
 
 #: scripts/ui/journal_panel.gd
+msgid "ЛКМ по главе — читать   колесо — листать записки   J/ESC — закрыть"
+msgstr "Click a chapter — read   wheel — scroll notes   J/ESC — close"
+
+#: scripts/ui/journal_panel.gd
+msgid "ЛКМ по предмету — что это и где взять   колесо — листать   J/ESC — закрыть"
+msgstr "Click an item — what it is and where to get it   wheel — scroll   J/ESC — close"
+
+#: scripts/ui/journal_panel.gd
+msgid "ЛКМ по строке «?» — покажу дорогу   колесо — листать   J/ESC — закрыть"
+msgstr "Click a “?” line — I'll show the way   wheel — scroll   J/ESC — close"
+
+#: scripts/ui/journal_panel.gd
+msgid "МИР «%s»"
+msgstr "WORLD “%s”"
+
+#: scripts/ui/journal_panel.gd
+#: scripts/ui/main_menu.gd
+msgid "Мир"
+msgstr "World"
+
+#: scripts/ui/journal_panel.gd
 msgid "НУЖЕН ДЛЯ"
 msgstr "USED FOR"
+
+#: scripts/ui/journal_panel.gd
+msgid "Находки"
+msgstr "Finds"
+
+#: scripts/ui/journal_panel.gd
+msgid "Новые записи — сверху   колесо — листать   J/ESC — закрыть"
+msgstr "Newest entries on top   wheel — scroll   J/ESC — close"
+
+#: scripts/ui/journal_panel.gd
+msgid "Новые записи — сверху   палец — листать   × — закрыть"
+msgstr "Newest entries on top   swipe — scroll   × — close"
 
 #: scripts/ui/journal_panel.gd
 msgid "Номер мира: %d. Назови его другу — у него будет такой же мир."
 msgstr "World number: %d. Tell it to a friend — they will get the same world."
 
 #: scripts/ui/journal_panel.gd
+msgid "Положи это в сундук у таблички — имя помощника останется в хронике."
+msgstr "Put it in the chest by the sign — the helper's name will stay in the chronicle."
+
+#: scripts/ui/journal_panel.gd
+msgid "Помочь соседу — положить блоки в сундук у таблички. Имя помощника останется в хронике."
+msgstr "To help the neighbour, put blocks in the chest by the sign. The helper's name will stay in the chronicle."
+
+#: scripts/ui/journal_panel.gd
+msgid "СТРАНИЦ ПОКА НЕТ"
+msgstr "NO PAGES YET"
+
+#: scripts/ui/journal_panel.gd
+msgid "Сейчас в мире: %s"
+msgstr "In the world now: %s"
+
+#: scripts/ui/journal_panel.gd
+msgid "Семеро котиков первыми пришли на этот луг и оставили тебе дневник. Его главы хранят терминалы: два у лагеря и семь в старых мастерских под землёй. Держи E у терминала — прочитаешь главу."
+msgstr "Seven kitties came to this meadow first and left you a diary. Its chapters are kept in terminals: two by the camp and seven in old workshops underground. Hold E at a terminal to read a chapter."
+
+#: scripts/ui/journal_panel.gd
+msgid "Смена %d"
+msgstr "Day %d"
+
+#: scripts/ui/journal_panel.gd
+msgid "Сосед: %s%s"
+msgstr "Neighbour: %s%s"
+
+#: scripts/ui/journal_panel.gd
+msgid "Соседу не хватает: %s"
+msgstr "The neighbour is short of: %s"
+
+#: scripts/ui/journal_panel.gd
+msgid "Схемы ›"
+msgstr "Blueprints ›"
+
+#: scripts/ui/journal_panel.gd
+msgid "Тап по главе — читать   палец — листать записки   × — закрыть"
+msgstr "Tap a chapter — read   swipe — scroll notes   × — close"
+
+#: scripts/ui/journal_panel.gd
+msgid "Тап по предмету — что это и где взять   палец — листать"
+msgstr "Tap an item — what it is and where to get it   swipe — scroll"
+
+#: scripts/ui/journal_panel.gd
+msgid "Тап по строке «?» — покажу дорогу   палец — листать   × — закрыть"
+msgstr "Tap a “?” line — I'll show the way   swipe — scroll   × — close"
+
+#: scripts/ui/journal_panel.gd
+msgid "Тетрадь схем ›"
+msgstr "Blueprint notebook ›"
+
+#: scripts/ui/journal_panel.gd
 msgid "У каждого края рецепт свой. Ещё не варил: %s"
 msgstr "Every land has its own recipe. Not brewed yet: %s"
+
+#: scripts/ui/journal_panel.gd
+msgid "ХРОНИКА"
+msgstr "CHRONICLE"
+
+#: scripts/ui/journal_panel.gd
+msgid "Хроника — что было в этом мире: кто играл, рейсы котолёта, рекорды и налёты."
+msgstr "The chronicle is what happened in this world: who played, catcopter trips, records and raids."
+
+#: scripts/ui/journal_panel.gd
+msgid "Хроника — что было в этом мире: рекорды, налёты и сигналы."
+msgstr "The chronicle is what happened in this world: records, raids and signals."
+
+#: scripts/ui/journal_panel.gd
+msgid "ЧЕРТЕЖИ"
+msgstr "BLUEPRINTS"
+
+#: scripts/ui/journal_panel.gd
+msgid "Читай терминалы (держи E) — они дают чертежи."
+msgstr "Read terminals (hold E) — they give blueprints."
 
 #: scripts/ui/journal_panel.gd
 msgid "Это отправляют почтовой ракетой: заказ мира появится на её доске."
 msgstr "Send it with the mail rocket: the world's order will appear on its board."
 
 #: scripts/ui/journal_panel.gd
+msgid "глав %d/%d · записок %d"
+msgstr "chapters %d/%d · notes %d"
+
+#: scripts/ui/journal_panel.gd
 msgid "еда"
 msgstr "food"
+
+#: scripts/ui/journal_panel.gd
+msgid "ждёт своего часа"
+msgstr "waiting for its time"
+
+#: scripts/ui/journal_panel.gd
+msgid "заторов нет"
+msgstr "nothing stuck"
+
+#: scripts/ui/journal_panel.gd
+msgid "найдено %d из %d"
+msgstr "found %d of %d"
+
+#: scripts/ui/journal_panel.gd
+msgid "нужна лапа: %d"
+msgstr "paw needed: %d"
+
+#: scripts/ui/journal_panel.gd
+msgid "нужна твоя лапа"
+msgstr "your paw is needed"
+
+#: scripts/ui/journal_panel.gd
+#: scripts/ui/server_browser.gd
+msgid "смена %d"
+msgstr "day %d"
 
 #: scripts/ui/journal_panel.gd
 msgid "ставится блоком"
@@ -15055,6 +15236,18 @@ msgstr "placed as a building"
 #: scripts/ui/journal_panel.gd
 msgid "ставится фоном за блоками"
 msgstr "placed as a back wall"
+
+#: scripts/ui/journal_panel.gd
+msgid "▲ листай вверх"
+msgstr "▲ scroll up"
+
+#: scripts/ui/journal_panel.gd
+msgid "▼ дальше — листай"
+msgstr "▼ more — scroll"
+
+#: scripts/ui/journal_panel.gd
+msgid "▼ ещё %d — листай"
+msgstr "▼ %d more — scroll"
 
 #: scripts/ui/main_menu.gd
 msgid ""
@@ -15477,10 +15670,6 @@ msgstr "Players"
 #: scripts/ui/main_menu.gd
 msgid "Мест: от 2 до %d"
 msgstr "Players: from 2 to %d"
-
-#: scripts/ui/main_menu.gd
-msgid "Мир"
-msgstr "World"
 
 #: scripts/ui/main_menu.gd
 msgid "Мир «%s»"
@@ -16908,10 +17097,6 @@ msgstr "Search is not running"
 #: scripts/ui/server_browser.gd
 msgid "лобби"
 msgstr "lobby"
-
-#: scripts/ui/server_browser.gd
-msgid "смена %d"
-msgstr "day %d"
 
 #: scripts/ui/storage_panel.gd
 msgid "Летим в соседний мир. Там ждут: %s — это отправляют почтовой ракетой. Летят те, кто в кабине; рюкзак там свой."
