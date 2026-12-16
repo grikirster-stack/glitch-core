@@ -107,6 +107,11 @@ const R_BANNED: String = "вход в этот мир для тебя пока �
 ## сервер про пробу не знает и отвечает «версии разные» — по этому ответу видно, что он жив.
 const PROBE_PROTO: int = 0
 const R_PROBE: String = "проба"   # i18n: нет
+## Версии разные. Причину хост шлёт русской строкой с числами, как и раньше: её должна понять
+## и игра другой версии — разные версии как раз тут и встречаются. Переводит её получатель:
+## reason_shown узнаёт шаблон и ставит те же числа в свой перевод (этап Л3б).
+const R_VERSION_PROTO: String = "версии разные: протокол хоста {host}, у вас {mine}"   # i18n: таблица
+const R_VERSION_BUILD: String = "версии разные: хост {host}, у вас {mine}"   # i18n: таблица
 
 ## Канал каждого типа сообщения (у EVENT — 0, личное событие — send_on(2, ...)).
 const CHANNEL_OF: Dictionary = {
@@ -417,11 +422,11 @@ static func check_hello(hello: Dictionary, host_state: Dictionary) -> Dictionary
 		return res
 	var hp: int = int(host_state.get("proto", PROTO))
 	if int(hello["proto"]) != hp:
-		res["reason"] = "версии разные: протокол хоста %d, у вас %d" % [hp, int(hello["proto"])]
+		res["reason"] = R_VERSION_PROTO.format({"host": hp, "mine": int(hello["proto"])})
 		return res
 	var hb: String = String(host_state.get("build", "dev"))
 	if String(hello["build"]) != hb:
-		res["reason"] = "версии разные: хост %s, у вас %s" % [hb, String(hello["build"])]
+		res["reason"] = R_VERSION_BUILD.format({"host": hb, "mine": String(hello["build"])})
 		return res
 	var closed: Dictionary = host_state.get("bans", {})
 	if not closed.is_empty() and BanList.banned(closed, PlayerTag.of(String(host_state.get("secret", "")),
@@ -436,9 +441,11 @@ static func check_hello(hello: Dictionary, host_state: Dictionary) -> Dictionary
 		res["reason"] = R_FULL
 		return res
 	var nick: String = String(hello["nick"]).strip_edges()
-	var nerr: String = nick_error(nick)
+	var nerr: String = nick_problem(nick)
 	if nerr != "":
-		res["reason"] = "недопустимый ник: " + nerr
+		# До ника доходит только та же версия игры (протокол и сборка уже сверены): причину
+		# можно слать упакованной — переведёт получатель (Tr.pack, этап Л3б).
+		res["reason"] = Tr.pack("недопустимый ник: %s", [nerr])
 		return res
 	res["ok"] = true
 	res["slot"] = slot
@@ -446,27 +453,51 @@ static func check_hello(hello: Dictionary, host_state: Dictionary) -> Dictionary
 	return res
 
 
-## Ошибка ника словами или "" (§ 4.6): после strip_edges 2–16 символов; буквы A–Z a–z
-## А–Я а–я Ё ё, цифры, пробел, _ - .; первый и последний — буква или цифра; без двух
+## Ошибка ника словами на языке игрока или "" (§ 4.6): после strip_edges 2–16 символов; буквы
+## A–Z a–z А–Я а–я Ё ё, цифры, пробел, _ - .; первый и последний — буква или цифра; без двух
 ## пробелов подряд.
 static func nick_error(nick: String) -> String:
+	var problem: String = nick_problem(nick)
+	return Tr.shown(problem) if problem != "" else ""
+
+
+## Та же ошибка упакованной (Tr.pack) или "": её хост шлёт клиенту, а переводит получатель.
+static func nick_problem(nick: String) -> String:
 	var n: String = nick.strip_edges()
 	if n.length() < NICK_MIN:
-		return Tr.s("короче %d символов") % NICK_MIN
+		return Tr.pack("короче %d символов", [NICK_MIN])
 	if n.length() > NICK_MAX:
-		return Tr.s("длиннее %d символов") % NICK_MAX
+		return Tr.pack("длиннее %d символов", [NICK_MAX])
 	if n.contains("  "):
-		return Tr.s("два пробела подряд")
+		return Tr.pack("два пробела подряд")
 	for i in n.length():
 		var c: String = n[i]
 		if not (_nick_alnum(c) or c == " " or c == "_" or c == "-" or c == "."):
-			return Tr.s("недопустимый символ «%s»") % c
+			return Tr.pack("недопустимый символ «%s»", [c])
 	if not _nick_alnum(n[0]) or not _nick_alnum(n[n.length() - 1]):
-		return Tr.s("начинаться и кончаться должен буквой или цифрой")
+		return Tr.pack("начинаться и кончаться должен буквой или цифрой")
 	# Ник видят все игроки: грубое слово, телефон или «тг» в нём не пройдут (ChatFilter).
 	if not ChatFilter.name_ok(n):
-		return Tr.s("такое имя не подойдёт — придумай другое")
+		return Tr.pack("такое имя не подойдёт — придумай другое")
 	return ""
+
+
+## Причина отказа или конца сессии на языке игрока (меню, список игр): коды R_*, упакованные
+## причины (Tr.pack) и строки хоста «версии разные…» — по шаблону, с теми же числами.
+static func reason_shown(reason: String) -> String:
+	for i in _VERSION_RE.size():
+		var m: RegExMatch = (_VERSION_RE[i] as RegEx).search(reason)
+		if m != null:
+			return Tr.f([R_VERSION_PROTO, R_VERSION_BUILD][i], {"host": m.get_string(1), "mine": m.get_string(2)})
+	return Tr.shown(reason)
+
+
+## Строки хоста R_VERSION_PROTO и R_VERSION_BUILD — по порядку (их же разбирает
+## MainMenu.version_hint: кому обновляться).
+static var _VERSION_RE: Array = [
+	RegEx.create_from_string("^версии разные: протокол хоста (-?[0-9]+), у вас (-?[0-9]+)$"),   # i18n: нет — разбирает строку хоста
+	RegEx.create_from_string("^версии разные: хост (\\S+), у вас (\\S+)$"),   # i18n: нет — разбирает строку хоста
+]
 
 
 ## Чужое название (игры, игрока), как его можно показать: без грубых слов и телефонов.

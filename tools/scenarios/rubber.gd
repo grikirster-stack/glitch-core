@@ -210,8 +210,10 @@ func _world() -> void:
 	for i in World.plants.size():
 		if String(World.plants[i].kind) == "rubber":
 			first_rubber = mini(first_rubber, i)
-		elif not Plant.LATE_KINDS.has(String(World.plants[i].kind)):
-			last_other = i   # колоски и гнёзда пыхтунов пришли в игру позже каучука и стоят за ним
+		elif not Plant.LATE_KINDS.has(String(World.plants[i].kind)) and not bool(World.plants[i].late):
+			# Колоски и гнёзда пыхтунов пришли в игру позже каучука и стоят за ним; досаженные
+			# деревья (World._fill_trees, флаг late) — тоже: на части сидов они идут после каучука.
+			last_other = i
 	for p in trees:
 		var d: int = absi(World.world_to_cell(p.global_position).x - mid)
 		if d >= World.RUBBER_NEAR.x and d <= World.RUBBER_NEAR.y:
