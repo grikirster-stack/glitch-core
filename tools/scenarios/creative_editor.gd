@@ -407,6 +407,41 @@ func _every_brush() -> void:
 	ok("семечко кистью — сразу взрослое дерево с плодами; вплотную второе не сажается", planted == 1 and again == 0
 			and tree != null and tree.kind == "apple" and tree.grown() and Game.flora_at(tree.index) > 0
 			and World.plants.size() == plants0 + 1, "посажено %d и %d; «%s»" % [planted, again, ed.last_deny])
+	# Семечко «с твоей ДНК» (#955): дерево берёт ДНК строителя — нашивку и окрас — и подпись;
+	# обычное семечко сажает дерево без ДНК и без подписи: карта — заготовка мира.
+	var tab: Array = EditorPalette.brushes(EditorPalette.TAB_PLANTS)
+	var twins: int = 0
+	var trees: int = 0
+	var wrong: PackedStringArray = PackedStringArray()
+	for x in tab:
+		var kind: String = World.seed_kind(int(x["id"]))
+		if EditorPalette.is_item(x) and Plant.takes_dna(kind):
+			trees += 1
+		if EditorPalette.is_dna_seed(x):
+			twins += 1
+			if not Plant.takes_dna(kind):
+				wrong.append(kind)
+	var dna_brush: Dictionary = EditorPalette.seed_dna(IDs.I.SEED_APPLE)
+	ok("в палитре за семечком дерева — оно же «с твоей ДНК», у колосков и гнезда такого нет; кисть живёт в быстром ряду",
+			twins == trees and twins > 0 and wrong.is_empty() and EditorPalette.valid(dna_brush)
+			and EditorPalette.same(EditorPalette.from_pair(EditorPalette.to_pair(dna_brush)), dna_brush)
+			and EditorPalette.name_of(dna_brush) == Tr.s(DB.item_name(IDs.I.SEED_APPLE)) + " — с твоей ДНК",
+			"%d из %d, %s, «%s»" % [twins, trees, str(wrong), EditorPalette.name_of(dna_brush)])
+	var worn: PackedByteArray = player.chest.duplicate()
+	player.set_chest(Atelier.guide_cells(0))
+	var mine: int = Dna.with_coat(int(player.dna), Avatar.resolve(int(player.look), Profile.Look.COLOR))
+	ed.pick(dna_brush)
+	var with_dna: int = ed.paint_at(soil + Vector2i(4, -1))
+	ed._finish_stroke()
+	var own: Plant = World.plants[World.plants.size() - 1] if World.plants.size() > plants0 + 1 else null
+	ok("кисть «с твоей ДНК»: взрослое дерево с ДНК строителя — нашивка и окрас — и табличкой с его ником; у обычного ни того, ни другого",
+			with_dna == 1 and own != null and own.grown() and mine != Dna.NONE and own.dna == mine and Dna.coat(own.dna) >= 0
+			and own.by == String(player.nick) and tree != null and tree.dna == Dna.NONE and tree.by == "",
+			"посажено %d, ДНК %d (строителя %d), «%s»" % [with_dna, own.dna if own != null else -1, mine, own.by if own != null else ""])
+	var spec: Array = World.plant_specs()[own.index] if own != null else []
+	ok("ДНК и подпись дерева из редактора — в записи растения: карта их помнит", spec.size() == 7 and int(spec[5]) == mine
+			and String(spec[6]) == String(player.nick), str(spec))
+	player.set_chest(worn)
 
 
 # ------------------------------------------------------------------ ЛАСТИК

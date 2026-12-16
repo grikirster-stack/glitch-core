@@ -673,6 +673,8 @@ func _draw_palette(font: Font, fs: int) -> void:
 		var tex: Texture2D = EditorPalette.icon_of(b)
 		if tex != null:
 			draw_texture_rect(tex, r.grow(-4.0), false)
+		if EditorPalette.is_dna_seed(b):
+			_dna_badge(r)
 		if sel:
 			draw_rect(r, C_ON, false, 2.0)
 	# Полоса прокрутки и имя: что под курсором, иначе — название вкладки.
@@ -703,6 +705,8 @@ func _draw_quick(font: Font, fs: int) -> void:
 			var tex: Texture2D = EditorPalette.icon_of(b)
 			if tex != null:
 				draw_texture_rect(tex, r.grow(-4.0), false)
+			if EditorPalette.is_dna_seed(b):
+				_dna_badge(r)
 		if not UI.touch_on:
 			draw_string(font, r.position + Vector2(3.0, 13.0), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(C_LINE, 0.7))
 		draw_rect(r, C_ON if sel else Color(C_LINE, 0.18), false, 2.0 if sel else 1.0)
@@ -712,6 +716,20 @@ func _draw_quick(font: Font, fs: int) -> void:
 	var at: Vector2 = Vector2(floorf((size.x - w) * 0.5), _quick_plate.position.y - 8.0)
 	draw_rect(Rect2(at + Vector2(-6.0, -15.0), Vector2(w + 12.0, 20.0)), C_PLATE)
 	draw_string(font, at, line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C_LINE)
+
+
+## Значок кисти «с твоей ДНК» (#955): квадратик главного цвета нашивки строителя в углу ячейки;
+## нашивки нет — белый: дерево встанет обычным, но с подписью.
+func _dna_badge(r: Rect2) -> void:
+	var p = Game.player
+	var dna: int = int(p.get("dna")) if p != null and is_instance_valid(p) else Dna.NONE
+	var fill: Color = Dna.color(dna, 0) if dna != Dna.NONE else Color.WHITE
+	var side: float = maxf(6.0, roundf(r.size.x * 0.3))
+	var box: Rect2 = Rect2(r.end - Vector2(side + 3.0, side + 3.0), Vector2(side, side))
+	draw_rect(box.grow(1.0), Color(0.08, 0.08, 0.1, 0.95))
+	draw_rect(box, fill)
+	if dna != Dna.NONE:
+		draw_rect(Rect2(box.position + Vector2(side * 0.5, 0.0), Vector2(side * 0.5, side * 0.5)), Dna.color(dna, 1))
 
 
 ## «Кисть 3×3 · Камень · клетка 312, 47: Уголь».

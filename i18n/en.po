@@ -763,12 +763,28 @@ msgid "Ящик запроса"
 msgstr "Request box"
 
 #: scripts/autoload/game.gd
+msgid " Зажжённая дуга не гаснет."
+msgstr " A lit arc never goes out."
+
+#: scripts/autoload/game.gd
+msgid " И ловушка для чужих — хитро!"
+msgstr " And a trap for strangers — clever!"
+
+#: scripts/autoload/game.gd
+msgid " Чертёж смесителя даст терминал: подержи у него E."
+msgstr " A terminal will give you the mixer blueprint: hold E at it."
+
+#: scripts/autoload/game.gd
 msgid " и %s: %d"
 msgstr " and %s: %d"
 
 #: scripts/autoload/game.gd
 msgid " и брёвна: %d"
 msgstr " and logs: %d"
+
+#: scripts/autoload/game.gd
+msgid " — %d с"
+msgstr " — %d s"
 
 #: scripts/autoload/game.gd
 msgid "%s Шуршит слева."
@@ -796,6 +812,14 @@ msgid "%s: сок ещё набегает в плошку"
 msgstr "%s: sap is still dripping into the bowl"
 
 #: scripts/autoload/game.gd
+msgid "+%d %s — всего %d (лавка героя в меню)"
+msgstr "+%d %s — %d in total (hero shop in the menu)"
+
+#: scripts/autoload/game.gd
+msgid "[K] — навыки котика"
+msgstr "[K] — kitty skills"
+
+#: scripts/autoload/game.gd
 msgid "{arc} дуга: {how}"
 msgstr "{arc} arc: {how}"
 
@@ -812,12 +836,28 @@ msgid "Белая"
 msgstr "White"
 
 #: scripts/autoload/game.gd
+msgid "В ядро сдано: %s"
+msgstr "Given to the core: %s"
+
+#: scripts/autoload/game.gd
 msgid "ВЕЧЕР"
 msgstr "EVENING"
 
 #: scripts/autoload/game.gd
+msgid "ВТОРОЙ СИГНАЛ. Он снова ушёл к звёздам."
+msgstr "SECOND SIGNAL. It flew to the stars again."
+
+#: scripts/autoload/game.gd
 msgid "Возьми ядро из сундука"
 msgstr "Take the core from the chest"
+
+#: scripts/autoload/game.gd
+msgid "Время: %s, часы стоят."
+msgstr "Time: %s, the clock is stopped."
+
+#: scripts/autoload/game.gd
+msgid "Время: пошло само. Сейчас %s."
+msgstr "Time: running by itself. It's %s now."
 
 #: scripts/autoload/game.gd
 msgid "Голубая"
@@ -833,20 +873,90 @@ msgid "ДЕНЬ"
 msgstr "DAY"
 
 #: scripts/autoload/game.gd
+msgid "ДОБУДЬ РУДУ"
+msgstr "MINE ORE"
+
+#. сколько дуг горит, какая следующая (со строчной) и как её зажечь; в конце — совет с пробелом или пусто
+#: scripts/autoload/game.gd
+msgid "Дуг %d из %d. Дальше %s: %s.%s"
+msgstr "Arcs: %d of %d. Next — %s: %s.%s"
+
+#: scripts/autoload/game.gd
+msgid "Дуга «%s» зажглась (%d/%d)"
+msgstr "The %s arc is lit (%d/%d)"
+
+#: scripts/autoload/game.gd
+msgid "Жители теперь знают тебя! В рюкзаке появился рецепт прилавка: поставь его у дома — и горожане придут за покупками."
+msgstr "The villagers know you now! A stall recipe appeared in your backpack: place a stall by your house — and townscats will come to shop."
+
+#: scripts/autoload/game.gd
 msgid "Жёлтая"
 msgstr "Yellow"
+
+#: scripts/autoload/game.gd
+msgid "ЗАЖГИ ДУГИ"
+msgstr "LIGHT THE ARCS"
+
+#: scripts/autoload/game.gd
+msgid "ЗАПУСТИ ЯДРО"
+msgstr "LAUNCH THE CORE"
 
 #: scripts/autoload/game.gd
 msgid "За смену: %s."
 msgstr "This shift: %s."
 
 #: scripts/autoload/game.gd
+msgid "Задание выполнено! (%d/%d)"
+msgstr "Task complete! (%d/%d)"
+
+#. %d — сколько рычагов держат дверь (два и больше), %s — «И ловушка…» с пробелом или пусто
+#: scripts/autoload/game.gd
+msgid "Замок работает: %d рычага держат дверь, без кода не войти!%s Держи мигалку и четыре задержки — собери мелодию, что играет сама (в тетради — «Мелодия»). А это чип «Нейрон»: перцептрон в одной клетке, он сам учится на примерах!"
+msgstr "The lock works: %d levers hold the door, no one gets in without the code!%s Here's a blinker and four delays — build a melody that plays by itself (in the notebook — “Melody”). And this is the “Neuron” chip: a perceptron in a single square, it learns from examples by itself!"
+
+#: scripts/autoload/game.gd
 msgid "Зелёная"
 msgstr "Green"
 
 #: scripts/autoload/game.gd
+msgid "Кот в ядре. Ему нужен луч — %d с."
+msgstr "The cat is in the core. It needs a beam — %d s."
+
+#: scripts/autoload/game.gd
+msgid "Кот заряжен. Ждёт ночь."
+msgstr "The cat is charged. Waiting for the night."
+
+#: scripts/autoload/game.gd
+msgid "Котики Мурграда ждут тебя: иди %s по табличкам"
+msgstr "The kitties of Murgrad are waiting for you: go %s along the signs"
+
+#: scripts/autoload/game.gd
+msgid "Котики Мурграда живут глубоко под землёй: иди %s по табличкам, у последней копай вниз ↓"
+msgstr "The kitties of Murgrad live deep underground: go %s along the signs, and at the last one dig down ↓"
+
+#: scripts/autoload/game.gd
+msgid "Котики Мурграда живут глубоко под землёй: иди %s по табличкам, у последней лезь вниз по лиане ↓"
+msgstr "The kitties of Murgrad live deep underground: go %s along the signs, and at the last one climb down the vine ↓"
+
+#: scripts/autoload/game.gd
+msgid "Котики Мурграда живут на острове в небе: иди %s по табличкам и смотри вверх ↑"
+msgstr "The kitties of Murgrad live on an island in the sky: go %s along the signs and look up ↑"
+
+#: scripts/autoload/game.gd
+msgid "Котики Мурграда живут на острове в небе: иди %s по табличкам, у последней лезь вверх по лиане ↑"
+msgstr "The kitties of Murgrad live on an island in the sky: go %s along the signs, and at the last one climb up the vine ↑"
+
+#: scripts/autoload/game.gd
+msgid "Котиков на связи: %d — ядру нужно деталей ×%.2f."
+msgstr "Kitties online: %d — the core needs ×%.2f parts."
+
+#: scripts/autoload/game.gd
 msgid "Красная"
 msgstr "Red"
+
+#: scripts/autoload/game.gd
+msgid "Мур! По ночам к телескопу лезут тени. Собери у входа в обсерваторию кодовый замок: дверь на луче, которая открывается, только когда включены два рычага. Схема — в тетради схем (J → «Тетрадь схем»). Будет готово — открой дверь своим кодом и позови меня!"
+msgstr "Purr! At night, shadows creep up to the telescope. Build a code lock at the observatory entrance: a beam door that opens only when two levers are on. The blueprint is in the blueprint notebook (J → “Blueprint notebook”). When it's ready, open the door with your code and call me!"
 
 #: scripts/autoload/game.gd
 msgid "Мяу! Варишь зелье? Один дар рецепта нашего края я знаю точно: %s. Остальные подскажет сам котёл: считай искорки над ним!"
@@ -900,6 +1010,22 @@ msgid "Направь синий луч в ядро"
 msgstr "Aim a blue beam at core"
 
 #: scripts/autoload/game.gd
+msgid "Остаёмся. Смена %d · сигнал отправлен."
+msgstr "We're staying. Day %d · signal sent."
+
+#: scripts/autoload/game.gd
+msgid "ПЕРЕЖИВИ НОЧЬ"
+msgstr "SURVIVE THE NIGHT"
+
+#: scripts/autoload/game.gd
+msgid "ПОСТАВЬ ГОРЕЛКУ"
+msgstr "PLACE A BURNER"
+
+#: scripts/autoload/game.gd
+msgid "Пауза → «Навыки котика»"
+msgstr "Pause → “Kitty skills”"
+
+#: scripts/autoload/game.gd
 msgid "Положи уголь в горелку"
 msgstr "Put coal in the burner"
 
@@ -928,8 +1054,20 @@ msgid "Пурпурная"
 msgstr "Magenta"
 
 #: scripts/autoload/game.gd
+msgid "Радужный кот вышел из ядра."
+msgstr "The Rainbow Cat came out of the core."
+
+#: scripts/autoload/game.gd
 msgid "Рекорд хозяйства: +%s за смену!"
 msgstr "Farm record: +%s in one shift!"
+
+#: scripts/autoload/game.gd
+msgid "Рыбок хватает на навык котика! %s"
+msgstr "You have enough fish for a kitty skill! %s"
+
+#: scripts/autoload/game.gd
+msgid "СИГНАЛ УШЁЛ. База остаётся."
+msgstr "THE SIGNAL IS SENT. The base stays."
 
 #: scripts/autoload/game.gd
 msgid "СУМЕРКИ"
@@ -948,8 +1086,32 @@ msgid "Сделай смеситель"
 msgstr "Craft a mixer"
 
 #: scripts/autoload/game.gd
+msgid "Сигнал без присмотра: у ядра никого — отсчёт стоит."
+msgstr "The signal is unattended: nobody at the core — the countdown is paused."
+
+#: scripts/autoload/game.gd
+msgid "Сигнал снова под присмотром — отсчёт идёт."
+msgstr "The signal is attended again — the countdown is running."
+
+#: scripts/autoload/game.gd
+msgid "Сигнал: осталось %d с."
+msgstr "Signal: %d s left."
+
+#: scripts/autoload/game.gd
 msgid "Синяя"
 msgstr "Blue"
+
+#: scripts/autoload/game.gd
+msgid "Слышно мурчание! Мурград где-то %s"
+msgstr "You can hear purring! Murgrad is somewhere %s"
+
+#: scripts/autoload/game.gd
+msgid "Смена %d. Доброе утро!"
+msgstr "Day %d. Good morning!"
+
+#: scripts/autoload/game.gd
+msgid "Смена %d. Тени стали хитрее."
+msgstr "Day %d. The shadows got sneakier."
 
 #: scripts/autoload/game.gd
 msgid "Смешай зелёный и синий"
@@ -976,6 +1138,10 @@ msgid "Собрано: %s × %d. С серой из него выйдет рез
 msgstr "Picked: %s × %d. With sulfur it makes rubber"
 
 #: scripts/autoload/game.gd
+msgid "Совсем рядом! Мурград %s"
+msgstr "Very close! Murgrad is %s"
+
+#: scripts/autoload/game.gd
 msgid "Срублено: %s — семечек %d%s. Посади семечко (ПКМ) — вырастет новое!"
 msgstr "Chopped: %s — seeds: %d%s. Plant a seed (right click) and a new one will grow!"
 
@@ -986,20 +1152,117 @@ msgid "Тени"
 msgstr "Shadow"
 
 #: scripts/autoload/game.gd
+msgid "УДЕРЖИ СИГНАЛ"
+msgstr "HOLD THE SIGNAL"
+
+#: scripts/autoload/game.gd
 msgid "УТРО"
 msgstr "MORNING"
+
+#: scripts/autoload/game.gd
+msgid "Утро в мастерской."
+msgstr "Morning in the workshop."
+
+#: scripts/autoload/game.gd
+msgid "ЦЕЛЬ %d/%d: %s"
+msgstr "GOAL %d/%d: %s"
+
+#: scripts/autoload/game.gd
+msgid "Цель 2/6: накопай %d руды. Камень и глина не считаются."
+msgstr "Goal 2/6: mine %d ore. Stone and clay don't count."
+
+#: scripts/autoload/game.gd
+msgid "Цель 3/6: переживи ночь. Дождись рассвета."
+msgstr "Goal 3/6: survive the night. Wait for dawn."
+
+#: scripts/autoload/game.gd
+msgid "Цель 4/6: зажги шесть дуг. Белый луч не считается."
+msgstr "Goal 4/6: light six arcs. The white beam doesn't count."
+
+#: scripts/autoload/game.gd
+msgid "Цель 6/6: удержать сигнал %d с. Тени идут — держись у ядра!"
+msgstr "Goal 6/6: hold the signal for %d s. Shadows are coming — stay by the core!"
+
+#: scripts/autoload/game.gd
+msgid "Шесть дуг горят. Цель 5/6: удерживай E у ядра 3 с."
+msgstr "Six arcs are lit. Goal 5/6: hold E at the core for 3 s."
+
+#: scripts/autoload/game.gd
+msgid "Это не семечко"
+msgstr "That's not a seed"
+
+#: scripts/autoload/game.gd
+msgid "ЯДРО ЗАПУЩЕНО! Держитесь %d секунд."
+msgstr "THE CORE IS LAUNCHED! Hold on for %d seconds."
+
+#: scripts/autoload/game.gd
+msgid "Ядру не хватает: %s"
+msgstr "The core is missing: %s"
+
+#: scripts/autoload/game.gd
+#: scripts/core/light_threads.gd
+msgid "белую"
+msgstr "white"
 
 #: scripts/autoload/game.gd
 msgid "белый луч коллектора"
 msgstr "white beam from a collector"
 
 #: scripts/autoload/game.gd
+msgid "внизу ↓"
+msgstr "below ↓"
+
+#: scripts/autoload/game.gd
+msgid "впереди"
+msgstr "ahead"
+
+#: scripts/autoload/game.gd
 msgid "выкопано %d"
 msgstr "dug %d"
 
 #: scripts/autoload/game.gd
+#: scripts/core/light_threads.gd
+msgid "голубую"
+msgstr "sky blue"
+
+#: scripts/autoload/game.gd
 msgid "ещё не готово"
 msgstr "not ready yet"
+
+#: scripts/autoload/game.gd
+#: scripts/core/light_threads.gd
+msgid "жёлтую"
+msgstr "yellow"
+
+#: scripts/autoload/game.gd
+msgid "загрузи в горелку кристалл и направь луч в ядро. Кристаллы копают в глубине"
+msgstr "load a crystal into a burner and aim the beam at the core. Crystals are mined deep down"
+
+#: scripts/autoload/game.gd
+msgid "загрузи в горелку медную руду и направь луч в ядро"
+msgstr "load copper ore into a burner and aim the beam at the core"
+
+#: scripts/autoload/game.gd
+#: scripts/core/light_threads.gd
+msgid "зелёную"
+msgstr "green"
+
+#: scripts/autoload/game.gd
+msgid "зелёный и синий лучи сведи в смеситель, его выход — в ядро"
+msgstr "bring the green and blue beams into a mixer, and its output into the core"
+
+#: scripts/autoload/game.gd
+#: scripts/core/light_threads.gd
+msgid "красную"
+msgstr "red"
+
+#: scripts/autoload/game.gd
+msgid "красный и зелёный лучи сведи в смеситель, его выход — в ядро"
+msgstr "bring the red and green beams into a mixer, and its output into the core"
+
+#: scripts/autoload/game.gd
+msgid "красный и синий лучи сведи в смеситель, его выход — в ядро"
+msgstr "bring the red and blue beams into a mixer, and its output into the core"
 
 #: scripts/autoload/game.gd
 msgid "луч горелки с кристаллом"
@@ -1012,6 +1275,27 @@ msgstr "burner beam with copper ore"
 #: scripts/autoload/game.gd
 msgid "луч горелки с углём"
 msgstr "burner beam with coal"
+
+#: scripts/autoload/game.gd
+msgid "наверху ↑"
+msgstr "above ↑"
+
+#: scripts/autoload/game.gd
+msgid "направо →"
+msgstr "right →"
+
+#: scripts/autoload/game.gd
+msgid "направь в ядро белый луч коллектора"
+msgstr "aim the collector's white beam at the core"
+
+#: scripts/autoload/game.gd
+msgid "поставь рядом горелку, загрузи уголь и направь луч в ядро"
+msgstr "place a burner nearby, load coal and aim the beam at the core"
+
+#: scripts/autoload/game.gd
+#: scripts/core/light_threads.gd
+msgid "пурпурную"
+msgstr "purple"
 
 #: scripts/autoload/game.gd
 msgid "руды %d"
@@ -1038,6 +1322,11 @@ msgid "сделано %d"
 msgstr "crafted %d"
 
 #: scripts/autoload/game.gd
+#: scripts/core/light_threads.gd
+msgid "синюю"
+msgstr "blue"
+
+#: scripts/autoload/game.gd
 msgid "смешай зелёный и синий"
 msgstr "mix green and blue"
 
@@ -1050,8 +1339,20 @@ msgid "смешай красный и синий"
 msgstr "mix red and blue"
 
 #: scripts/autoload/game.gd
+msgid "справа →"
+msgstr "to the right →"
+
+#: scripts/autoload/game.gd
 msgid "теней %d"
 msgstr "shadows %d"
+
+#: scripts/autoload/game.gd
+msgid "← налево"
+msgstr "← left"
+
+#: scripts/autoload/game.gd
+msgid "← слева"
+msgstr "← to the left"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -6014,6 +6315,10 @@ msgid "{a}, {b} и {c}"
 msgstr "{a}, {b} and {c}"
 
 #: scripts/core/editor_palette.gd
+msgid "%s — с твоей ДНК"
+msgstr "%s — with your DNA"
+
+#: scripts/core/editor_palette.gd
 msgid "Блоки"
 msgstr "Blocks"
 
@@ -7519,48 +7824,24 @@ msgid "Режим «строить» и тап — вшить {which} нитку
 msgstr "“build” mode and tap — sew in the {which} light thread"
 
 #: scripts/core/light_threads.gd
-msgid "белую"
-msgstr "white"
-
-#: scripts/core/light_threads.gd
 msgid "белых"
 msgstr "white"
-
-#: scripts/core/light_threads.gd
-msgid "голубую"
-msgstr "sky blue"
 
 #: scripts/core/light_threads.gd
 msgid "голубых"
 msgstr "sky blue"
 
 #: scripts/core/light_threads.gd
-msgid "жёлтую"
-msgstr "yellow"
-
-#: scripts/core/light_threads.gd
 msgid "жёлтых"
 msgstr "yellow"
-
-#: scripts/core/light_threads.gd
-msgid "зелёную"
-msgstr "green"
 
 #: scripts/core/light_threads.gd
 msgid "зелёных"
 msgstr "green"
 
 #: scripts/core/light_threads.gd
-msgid "красную"
-msgstr "red"
-
-#: scripts/core/light_threads.gd
 msgid "красных"
 msgstr "red"
-
-#: scripts/core/light_threads.gd
-msgid "пурпурную"
-msgstr "purple"
 
 #: scripts/core/light_threads.gd
 msgid "пурпурных"
@@ -7576,10 +7857,6 @@ msgstr "rainbow"
 
 #: scripts/core/light_threads.gd
 msgid "синих"
-msgstr "blue"
-
-#: scripts/core/light_threads.gd
-msgid "синюю"
 msgstr "blue"
 
 #: scripts/core/perks.gd
@@ -10088,6 +10365,22 @@ msgid "Фонарик-цветок светит: %s. Возьми в лапу д
 msgstr "The flower lamp glows: %s. Hold another petal and press E to change the color."
 
 #: scripts/machines/keeper_post.gd
+msgid "%s добывает блоки сам: копает в своей шахте. Выкопано блоков: %d"
+msgstr "%s gets blocks on their own: digging in their mine. Blocks dug: %d"
+
+#: scripts/machines/keeper_post.gd
+msgid "%s добывает блоки сам: рубит дерево. Срублено деревьев: %d"
+msgstr "%s gets blocks on their own: chopping a tree. Trees chopped: %d"
+
+#: scripts/machines/keeper_post.gd
+msgid "%s ждёт: %s — в сундук рядом"
+msgstr "%s is waiting for: %s — into the chest nearby"
+
+#: scripts/machines/keeper_post.gd
+msgid "%s ждёт: нужных блоков в сундуке нет, а добыть их негде. Положи в сундук — починит"
+msgstr "%s is waiting: the needed blocks aren't in the chest, and there's nowhere to get them. Put them in the chest — and the repair will happen"
+
+#: scripts/machines/keeper_post.gd
 msgid "%s засевает гелем пустоты своей шахты: в геле прорастает порода. Посеяно: %d, проросло: %d"
 msgstr "%s is sowing gel into the empty spots of the mine: rock grows back in the gel. Sown: %d, grown: %d"
 
@@ -10098,6 +10391,26 @@ msgstr "%s and %d more"
 #: scripts/machines/keeper_post.gd
 msgid "%s из сундука соседа не берёт: это его запас."
 msgstr "%s takes nothing from the neighbor's chest: that is the neighbor's stock."
+
+#: scripts/machines/keeper_post.gd
+msgid "%s несёт находки в сундук. Починено блоков: %d, убрано чужих: %d"
+msgstr "%s is carrying finds to the chest. Blocks fixed: %d, strangers' blocks cleared: %d"
+
+#: scripts/machines/keeper_post.gd
+msgid "%s следит за порядком. Починено блоков: %d, убрано чужих: %d"
+msgstr "%s keeps things in order. Blocks fixed: %d, strangers' blocks cleared: %d"
+
+#: scripts/machines/keeper_post.gd
+msgid "%s строит кое-что новое. Поставлено блоков: %d, убрано чужих: %d"
+msgstr "%s is building something new. Blocks placed: %d, strangers' blocks cleared: %d"
+
+#: scripts/machines/keeper_post.gd
+msgid "%s чинит постройки. Починено блоков: %d, убрано чужих: %d"
+msgstr "%s is fixing the buildings. Blocks fixed: %d, strangers' blocks cleared: %d"
+
+#: scripts/machines/keeper_post.gd
+msgid "%s. [E] — хроника мира. Блоки — в сундук рядом"
+msgstr "%s. [E] — world chronicle. Blocks — into the chest nearby"
 
 #: scripts/machines/keeper_post.gd
 msgid "В сундуке соседа лежит твоё: %s. Вернёт кнопка «Забрать своё»."
@@ -10125,6 +10438,10 @@ msgid "Сундук соседа: положить можно, взять — т
 msgstr "Neighbor's chest: you can put things in, and take only what is yours."
 
 #: scripts/machines/keeper_post.gd
+msgid "Табличка: тут пока никто не живёт"
+msgstr "Sign: nobody lives here yet"
+
+#: scripts/machines/keeper_post.gd
 msgid "Твоего тут нет: это запас соседа. Положить можно, взять — только своё."
 msgstr "Nothing here is yours: this is the neighbor's stock. You can put things in, and take only what is yours."
 
@@ -10141,8 +10458,41 @@ msgid "Твоё из сундука соседа: %s."
 msgstr "Yours from the neighbor's chest: %s."
 
 #: scripts/machines/keeper_post.gd
+msgid "Это табличка: тут живёт %s"
+msgstr "This is a sign: %s lives here"
+
+#: scripts/machines/keeper_post.gd
+msgid "Эту табличку не забрать"
+msgstr "You can't take this sign"
+
+#: scripts/machines/keeper_post.gd
+msgid "ждёт блоки: нужных в сундуке нет"
+msgstr "waiting for blocks: the needed ones aren't in the chest"
+
+#: scripts/machines/keeper_post.gd
 msgid "засевает гелем пустоты своей шахты"
 msgstr "sowing gel into the empty spots of the mine"
+
+#: scripts/machines/keeper_post.gd
+msgid "копает в своей шахте"
+msgstr "digging in their mine"
+
+#: scripts/machines/keeper_post.gd
+msgid "несёт находки в сундук"
+msgstr "carrying finds to the chest"
+
+#: scripts/machines/keeper_post.gd
+#: scripts/machines/work_lumber.gd
+msgid "рубит дерево"
+msgstr "chopping a tree"
+
+#: scripts/machines/keeper_post.gd
+msgid "следит за порядком"
+msgstr "keeping things in order"
+
+#: scripts/machines/keeper_post.gd
+msgid "чинит и строит"
+msgstr "fixing and building"
 
 #: scripts/machines/lever.gd
 msgid "[E] — рычаг: %s"
@@ -11294,10 +11644,6 @@ msgstr "waiting: the trees are still growing"
 #: scripts/machines/work_lumber.gd
 msgid "пенёк"
 msgstr "stump"
-
-#: scripts/machines/work_lumber.gd
-msgid "рубит дерево"
-msgstr "chopping a tree"
 
 #: scripts/machines/work_lumber.gd
 msgid "рубит деревья у пенька"
@@ -18964,6 +19310,10 @@ msgstr " Now — %s; tap “seeder” again for the next density."
 #: scripts/world/map_editor.gd
 msgid "%s редактор не стирает."
 msgstr "The editor doesn't erase %s."
+
+#: scripts/world/map_editor.gd
+msgid "Вышей нашивку в ателье — тогда дерево возьмёт твою ДНК."
+msgstr "Stitch a patch in the Sewing Room — then the tree will take your DNA."
 
 #: scripts/world/map_editor.gd
 msgid "Играть не вышло: %s."
