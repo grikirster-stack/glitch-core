@@ -310,13 +310,15 @@ func keeper_name() -> String:
 	return String(rules().get("name", "Котик"))
 
 
-## ДНК хранителя (Dna, ADR-019): с нашивки, которую он вышил к этому часу, — её вышитая часть.
-## Не вышил ни клетки — ДНК нет (0): его дерево растёт обычным.
+## ДНК хранителя (Dna, ADR-019): с нашивки, которую он вышил к этому часу, — её вышитая часть,
+## и с его окраса из устава (ген коры). Не вышил ни клетки — ДНК нет (0): его дерево растёт
+## обычным.
 func own_dna() -> int:
 	var drawing: PackedByteArray = patch_drawing()
 	if drawing.is_empty() or patch_done <= 0:
 		return Dna.NONE
-	return Dna.from_patch(KeeperRules.patch_cells(drawing, patch_done))
+	return Dna.with_coat(Dna.from_patch(KeeperRules.patch_cells(drawing, patch_done)),
+			Avatar.resolve(KeeperRules.look(rules()), Profile.Look.COLOR))
 
 
 ## Сундук хранителя: стоит вплотную к посту, справа, — его ставит мир вместе с постом

@@ -290,7 +290,9 @@ func _gather() -> void:
 			and _grown_trees() == grown0 - 1 and _chest_count(IDs.I.LOG) >= 1,
 			"срублено %d, взрослых деревьев %d → %d, брёвен в сундуке %d" % [_post.chopped - chopped0, grown0, _grown_trees(), _chest_count(IDs.I.LOG)])
 	ok("на месте срубленного он посадил своё дерево: росток с ДНК его нашивки и табличкой «посадил котик Попрыгун»; дерево, которое посадила Аня, цело",
-			own != Dna.NONE and own == Dna.from_patch(_post.patch_drawing()) and not bool(wild.call("grown")) and wild.born >= 0.0
+			own != Dna.NONE and own == Dna.with_coat(Dna.from_patch(_post.patch_drawing()),
+					Avatar.resolve(KeeperRules.look(_post.rules()), Profile.Look.COLOR)) and Dna.coat(own) >= 0
+			and not bool(wild.call("grown")) and wild.born >= 0.0
 			and wild.dna == own and wild.by == _post.keeper_name() and wild.by_text() == "посадил котик Попрыгун"
 			and bool(kids.call("grown")) and kids.by == "Аня" and kids.alive,
 			"ДНК %d (его %d), табличка «%s», у Ани выросло %s" % [wild.dna, own, wild.by_text(), str(bool(kids.call("grown")))])
