@@ -205,7 +205,9 @@ const WORD: String = "\u0002"
 const PLURAL: String = "\u0003"
 const LOWER: String = "\u0004"
 ## Сколько вложенных строк разбирает shown: дальше — шаблон как есть (страховка от кривой записи).
-const PACK_DEPTH: int = 4
+## Самая глубокая строка игры — итог рассвета почты: строки через пробел (Tr.join) → «Ракета
+## улетела: …» → заказы через запятую → «кому — что» → «Миру «…»» и «Бревно × 30» — шесть уровней.
+const PACK_DEPTH: int = 8
 
 
 static func pack(template: String, args = [], context: String = "") -> String:
