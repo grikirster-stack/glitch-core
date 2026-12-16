@@ -198,7 +198,7 @@ func _pail() -> void:
 	_english("подпись зоны, уровень 2", pail.zone_label())
 	_english("казна", pail.lasts_line(5))
 	_english("копилка полна", FishPail.full_text(pail.owner_uid))
-	_english("чужая копилка", pail.pickup_denied_for(player))
+	_english("чужая копилка", Tr.shown(pail.pickup_denied_for(player)))
 	pail.owner_uid = WormPets.uid_of(player)
 	pail.level = 1
 	var said: String = pail.grow(player)

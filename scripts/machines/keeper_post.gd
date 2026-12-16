@@ -336,14 +336,10 @@ func chest() -> Chest:
 	return Workplace.chest_near(cell)
 
 
-func pickup_denied() -> String:
-	if rules().is_empty():
-		return tr("Эту табличку не забрать")
-	return tr("Это табличка: тут живёт %s") % keeper_name()
-
-
 func pickup_denied_for(_hero) -> String:
-	return pickup_denied()
+	if rules().is_empty():
+		return "Эту табличку не забрать"   # i18n: таблица
+	return Tr.pack("Это табличка: тут живёт %s", [keeper_name()])
 
 
 ## Хранителя и его пост тени и налёты не берут.
@@ -1802,14 +1798,14 @@ func take_mine(hero) -> Dictionary:
 	# Взятое назад — уже не помощь.
 	_note_help(_nick_of(hero), -help_back)
 	if total > 0:
-		var line: String = Tr.s("Твоё из сундука соседа: %s.") % list_text(got)
+		var line: String = Tr.pack("Твоё из сундука соседа: %s.", [list_pack(got)])
 		if waits:
-			line += " " + Tr.s("Рюкзак полон — остальное подождёт.")
-		return {"n": total, "text": line, "tone": InvOps.Tone.WARN if waits else InvOps.Tone.OK}
+			line = Tr.join([line, Tr.word("Рюкзак полон — остальное подождёт.")], " ")
+		return InvOps.op_said(total, line, InvOps.Tone.WARN if waits else InvOps.Tone.OK)
 	if waits:
-		return {"n": 0, "text": Tr.s("Рюкзак полон: твоё подождёт в сундуке соседа."), "tone": InvOps.Tone.WARN}
-	return {"n": 0, "text": Tr.s("Твоего тут нет: это запас соседа. Положить можно, взять — только своё."),
-			"tone": InvOps.Tone.DIM}
+		return InvOps.op_said(0, "Рюкзак полон: твоё подождёт в сундуке соседа.", InvOps.Tone.WARN)   # i18n: таблица
+	# i18n: таблица
+	return InvOps.op_said(0, "Твоего тут нет: это запас соседа. Положить можно, взять — только своё.", InvOps.Tone.DIM)
 
 
 ## «Камень ×5, Доски ×3» — не больше MINE_SHOWN видов, сначала те, которых больше; остальное —

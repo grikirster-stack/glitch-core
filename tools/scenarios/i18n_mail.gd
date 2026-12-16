@@ -94,7 +94,7 @@ func _texts() -> Array:
 	_pad.till = 0
 	var other: int = _pad.owner_uid
 	_pad.owner_uid = WormPets.uid_of(player) + 1000
-	out.append(["denied", _pad.pickup_denied_for(player)])
+	out.append(["denied", Tr.shown(_pad.pickup_denied_for(player))])
 	_pad.owner_uid = other
 	var res: Dictionary = {"back": 4, "letter": Mail.letter(Biomes.SNOW, 1), "letter_word": Tr.word(Mail.letter(Biomes.SNOW, 1)),
 			"from": Biomes.SNOW, "sent": [[Biomes.SNOW, IDs.I.LOG, 30, 4, 0], [Biomes.MOUNTAINS, IDs.I.COAL, 20, 3, 0]],

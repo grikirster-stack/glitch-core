@@ -531,14 +531,10 @@ func logic_hint() -> String:
 	return tr("[E] — положить рыбки: %d из %d, %s") % [fish, Balance.PAIL_CAP, lasts(fish)]
 
 
-func pickup_denied() -> String:
-	return pickup_denied_for(Game.player)
-
-
-## То же для героя hero: у хоста копилку снимает и прокси клиента, а не только свой герой.
+## Чужую копилку не забрать: у хоста её снимает и прокси клиента, а не только свой герой.
 func pickup_denied_for(hero) -> String:
 	if owner_uid >= 0 and hero != null and is_instance_valid(hero) and not mine(hero):
-		return tr("Это копилка котика %s") % (owner_nick if owner_nick != "" else tr("другого игрока"))
+		return Tr.pack("Это копилка котика %s", [owner_nick if owner_nick != "" else Tr.word("другого игрока")])
 	return ""
 
 

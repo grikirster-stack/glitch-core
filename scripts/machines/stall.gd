@@ -745,14 +745,10 @@ func logic_hint() -> String:
 	return tr("[E] — прилавок открыт, ждём покупателя")
 
 
-func pickup_denied() -> String:
-	return pickup_denied_for(Game.player)
-
-
 ## Чужой прилавок не забрать (у хоста спрашивают про героя, который снимает, — и про прокси).
 func pickup_denied_for(hero) -> String:
 	if owner_uid >= 0 and hero != null and is_instance_valid(hero) and not mine(hero):
-		return tr("Это прилавок котика %s") % (owner_nick if owner_nick != "" else tr("другого игрока"))
+		return Tr.pack("Это прилавок котика %s", [owner_nick if owner_nick != "" else Tr.word("другого игрока")])
 	return ""
 
 

@@ -1123,7 +1123,10 @@ static func _read_dna_tail(b: PackedByteArray, at: int, slots: Array) -> int:
 
 # ------------------------------------------------------------------ КОМАНДЫ
 ## CMD — u8 команда · u16 номер запроса · аргументы;
-## CMD_RESULT — u16 номер запроса · u8 ok · u8 длина + причина UTF-8.
+## CMD_RESULT — u16 номер запроса · u8 ok · u16 длина + причина UTF-8 (не длиннее REASON_BYTES).
+## Причина — ключ каталога или Tr.pack: на язык игрока её переводит клиент (ADR-013, Л3), а
+## упакованная строка с шаблоном и подстановками бывает длиннее 255 байт прежней длины u8.
+const REASON_BYTES: int = 2048
 
 static func encode_cmd(op: int, req: int, args: PackedByteArray) -> PackedByteArray:
 	var out: PackedByteArray = PackedByteArray()
@@ -1144,17 +1147,17 @@ static func encode_cmd_result(req: int, ok: bool, reason: String) -> PackedByteA
 	var s: StreamPeerBuffer = StreamPeerBuffer.new()
 	s.put_u16(req & 0xFFFF)
 	s.put_u8(1 if ok else 0)
-	_put_str8(s, reason)
+	_put_str16(s, reason, REASON_BYTES)
 	return s.data_array
 
 
 static func decode_cmd_result(b: PackedByteArray) -> Dictionary:
 	var s: StreamPeerBuffer = _reader(b)
-	if s.get_available_bytes() < 4:
+	if s.get_available_bytes() < 5:
 		return {}
 	var req: int = s.get_u16()
 	var ok: bool = s.get_u8() != 0
-	var reason = _get_str8(s)
+	var reason = _get_str16(s, REASON_BYTES)
 	if reason == null or s.get_available_bytes() != 0:
 		return {}
 	return {"req": req, "ok": ok, "reason": reason}
@@ -1217,6 +1220,26 @@ static func _get_str8(s: StreamPeerBuffer):
 		return null
 	var n: int = s.get_u8()
 	if s.get_available_bytes() < n:
+		return null
+	var r: Array = s.get_data(n)
+	return (r[1] as PackedByteArray).get_string_from_utf8()
+
+
+## u16 длина + UTF-8, не длиннее limit байт (обрезается по границе символа).
+static func _put_str16(s: StreamPeerBuffer, text: String, limit: int) -> void:
+	var t: PackedByteArray = text.to_utf8_buffer()
+	while t.size() > limit:
+		text = text.substr(0, text.length() - 1)
+		t = text.to_utf8_buffer()
+	s.put_u16(t.size())
+	s.put_data(t)
+
+
+static func _get_str16(s: StreamPeerBuffer, limit: int):
+	if s.get_available_bytes() < 2:
+		return null
+	var n: int = s.get_u16()
+	if n > limit or s.get_available_bytes() < n:
 		return null
 	var r: Array = s.get_data(n)
 	return (r[1] as PackedByteArray).get_string_from_utf8()

@@ -890,16 +890,12 @@ func why_short() -> String:
 	return ""
 
 
-## Чужое место с работником не забрать; своё — можно: работник переедет.
-func pickup_denied() -> String:
-	return pickup_denied_for(Game.player)
-
-
-## То же для героя hero: у хоста постройку снимает и прокси клиента, а не только свой герой
-## (раньше хост спрашивал про своего — и клиент не мог снять собственную тележку).
+## Чужое место с работником не забрать; своё — можно: работник переедет. У хоста постройку
+## снимает и прокси клиента, а не только свой герой (раньше хост спрашивал про своего — и
+## клиент не мог снять собственную тележку).
 func pickup_denied_for(hero) -> String:
 	if worker > 0 and owner_uid >= 0 and hero != null and is_instance_valid(hero) and not mine(hero):
-		return tr("Это рабочее место котика %s") % (owner_nick if owner_nick != "" else tr("другого игрока"))
+		return Tr.pack("Это рабочее место котика %s", [owner_nick if owner_nick != "" else Tr.word("другого игрока")])
 	return ""
 
 

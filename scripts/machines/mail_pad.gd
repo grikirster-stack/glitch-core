@@ -446,14 +446,10 @@ func logic_hint() -> String:
 	return tr("[E] — почта: что просят другие края")
 
 
-func pickup_denied() -> String:
-	return pickup_denied_for(Game.player)
-
-
 ## Чужую площадку не забрать (у хоста спрашивают про героя, который снимает).
 func pickup_denied_for(hero) -> String:
 	if owner_uid >= 0 and hero != null and is_instance_valid(hero) and not mine(hero):
-		return tr("Это почтовая площадка котика %s") % (owner_nick if owner_nick != "" else tr("другого игрока"))
+		return Tr.pack("Это почтовая площадка котика %s", [owner_nick if owner_nick != "" else Tr.word("другого игрока")])
 	return ""
 
 

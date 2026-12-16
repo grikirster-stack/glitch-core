@@ -256,9 +256,14 @@ static func days_left(m) -> int:
 ## «Через 3 дня он станет общим.» — про запертый сундук, которому до общего хозяйства осталось
 ## left дней ("" — не скоро: days_left вернула 0).
 static func soon_text(left: int) -> String:
+	return Tr.shown(soon_pack(left))
+
+
+## То же для Tr.pack: строку клиенту переведёт он сам ("" — не скоро).
+static func soon_pack(left: int) -> String:
 	if left <= 0:
 		return ""
-	return Tr.f("Через {n} {days} он станет общим.", {"n": left, "days": Tr.n(left, ["день", "дня", "дней"])})
+	return Tr.pack("Через {n} {days} он станет общим.", {"n": left, "days": Tr.plural(left, ["день", "дня", "дней"])})
 
 
 ## То же коротко — для окна сундука и плашки: «через 3 дня станет общим» ("" — не скоро).
@@ -369,10 +374,15 @@ static func nick_of(uid: int) -> String:
 ## Что сказать герою о запертом сундуке хозяина uid: pickup — он хотел забрать сам сундук,
 ## иначе — взять из него.
 static func locked_text(uid: int, pickup: bool = false) -> String:
+	return Tr.shown(locked_pack(uid, pickup))
+
+
+## То же для Tr.pack: хост говорит это и герою клиента — переведёт тот, кто прочтёт.
+static func locked_pack(uid: int, pickup: bool = false) -> String:
 	var who: String = nick_of(uid)
-	var whose: String = Tr.s("Это сундук котика %s, а его сейчас нет в мире") % who if who != "" \
-			else Tr.s("Хозяина этого сундука сейчас нет в мире")
-	return whose + (Tr.s(": забрать его нельзя.") if pickup else Tr.s(": положить можно, взять — нет."))
+	var whose: String = Tr.pack("Это сундук котика %s, а его сейчас нет в мире", [who]) if who != "" \
+			else Tr.word("Хозяина этого сундука сейчас нет в мире")
+	return Tr.join([whose, Tr.word(": забрать его нельзя.") if pickup else Tr.word(": положить можно, взять — нет.")], "")
 
 
 ## Что сказать герою, который хотел поменять настройки запертого ящика хозяина uid (что носить

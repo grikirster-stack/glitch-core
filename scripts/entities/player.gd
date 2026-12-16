@@ -7530,7 +7530,7 @@ func _refuse_foreign_chest(c: Chest) -> void:
 	elif NetLapse.locked(c, self):
 		# Хозяина нет в мире выделенного сервера: сундук открывается, но взять из него нельзя.
 		# Срок близко — строка говорит, через сколько дней сундук станет общим.
-		_notify(c.locked_line(), Color(1.0, 0.75, 0.55), IDs.I.CHEST)
+		_notify(c.locked_pack(), Color(1.0, 0.75, 0.55), IDs.I.CHEST)
 	elif owner >= 0 and owner != uid:
 		_notify("Чужой сундук. Метку базы ставит только хозяин.", Color(1.0, 0.55, 0.4))
 
