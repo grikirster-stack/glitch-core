@@ -1000,8 +1000,11 @@ func hold_hint(hero) -> String:
 		if no != "":
 			return Tr.s(no)
 		return Tr.s("[E] — положить в трюм: %s ×%d") % [Tr.s(DB.item_name(st.id)), st.count]
-	if not have.is_empty():
+	# Подсказка в одну строку: стопок больше одной — числом (что именно — на табло над ящиком).
+	if have.size() == 1:
 		return Tr.s("[E] — забрать из трюма: %s") % WorldHold.list_text(have)
+	if not have.is_empty():
+		return Tr.s("[E] — забрать из трюма всё: %d %s") % [have.size(), Tr.n(have.size(), ["стопка", "стопки", "стопок"])]
 	return Tr.s("Трюм пуст. Возьми в лапу то, что повезёшь в другой мир, — и E")
 
 

@@ -18510,6 +18510,10 @@ msgid "старейшина"
 msgstr "elder"
 
 #: scripts/world/voyage.gd
+msgid "[E] — забрать из трюма всё: %d %s"
+msgstr "[E] — take everything from the hold: %d %s"
+
+#: scripts/world/voyage.gd
 msgid "[E] — забрать из трюма: %s"
 msgstr "[E] — take from the hold: %s"
 
@@ -18540,6 +18544,13 @@ msgstr "The hold is empty. Hold what you'll take to another world — and press 
 #: scripts/world/voyage.gd
 msgid "Трюм — в кабине котолёта: зайди внутрь."
 msgstr "The hold is in the catcopter cabin: go inside."
+
+#: scripts/world/voyage.gd
+#: scripts/world/world_hold.gd
+msgid "стопка"
+msgid_plural "стопок"
+msgstr[0] "stack"
+msgstr[1] "stacks"
 
 #: scripts/world/workers.gd
 msgid " Ещё одного откроет %s звезда прилавка."
@@ -18675,12 +18686,6 @@ msgstr "This can't be taken to another world."
 #: scripts/world/world_hold.gd
 msgid "Это мир дарит новичкам — отсюда его не вывозят."
 msgstr "This world gives it to newcomers — it can't be taken out of here."
-
-#: scripts/world/world_hold.gd
-msgid "стопка"
-msgid_plural "стопок"
-msgstr[0] "stack"
-msgstr[1] "stacks"
 
 #: scripts/world/worm_pets.gd
 msgid " Любимое — %s: два сердечка сразу."

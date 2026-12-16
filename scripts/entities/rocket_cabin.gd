@@ -277,8 +277,8 @@ func _draw_live() -> void:
 				cv.draw_rect(Rect2((at + Vector2(0.0, -(1.0 - k) * 16.0)).round(), Vector2(3.0, 3.0)), Color("#FFF200"))
 
 
-## Ящик «Трюм» у дверцы: деревянный короб с жёлтой полосой; сверху — значки того, что лежит в
-## своём отсеке (у клиента — из кадра ROCKET).
+## Ящик «Трюм» у дверцы: деревянный короб с жёлтой полосой; над ним на стене — табло со значками
+## того, что лежит в своём отсеке (у клиента — из кадра ROCKET): герой у ящика его не заслоняет.
 func _draw_hold(v) -> void:
 	var it: Dictionary = {}
 	for e in items:
@@ -291,11 +291,17 @@ func _draw_hold(v) -> void:
 	cv.draw_rect(Rect2(b.x + 2.0, b.y - 13.0, 12.0, 12.0), WOOD)
 	cv.draw_rect(Rect2(b.x + 2.0, b.y - 9.0, 12.0, 2.0), HAZARD_Y)
 	cv.draw_rect(Rect2(b.x + 2.0, b.y - 13.0, 12.0, 1.0), WOOD.lightened(0.25))
+	# Табло над ящиком: тёмный экран, значки — два ряда по два. Значки — текстурами прямо на
+	# кабине: холст PixelCanvas текстур не рисует.
+	cv.draw_rect(Rect2(b.x - 1.0, b.y - 53.0, 18.0, 20.0), OUT)
+	cv.draw_rect(Rect2(b.x, b.y - 52.0, 16.0, 18.0), SCREEN)
 	var have: Array = v.hold.of(Game.player) if Game.player != null else []
+	if have.is_empty():
+		cv.draw_rect(Rect2(b.x + 5.0, b.y - 46.0, 6.0, 6.0), METAL_DD, false, 1.0)
 	for i in mini(have.size(), 4):
 		var tex: Texture2D = DB.item_texture(int(have[i][0]))
 		if tex != null:
-			cv.draw_texture_rect(tex, Rect2(b.x - 2.0 + float(i % 2) * 10.0, b.y - 34.0 + float(i / 2) * 10.0, 10.0, 10.0), false)
+			draw_texture_rect(tex, Rect2(b.x + float(i % 2) * 8.0, b.y - 51.0 + float(i / 2) * 8.0, 8.0, 8.0), false)
 
 
 ## Карта биомов на экране: кружки по цепочке, текущий — с котиком, цель — мигает.

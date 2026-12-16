@@ -213,8 +213,8 @@ func _cabin() -> void:
 	player.inv.remove_id(IDs.I.LOG, 8)
 	select_empty_slot()
 	await wait(0.2)
-	ok("с пустой лапой — «забрать из трюма: …»", String(UI.hud.hint_text).begins_with("[E] — забрать из трюма: Резиновый блок ×9"),
-			"«%s»" % UI.hud.hint_text)
+	ok("с пустой лапой — «забрать из трюма всё: 4 стопки» (что именно — на табло над ящиком)",
+			String(UI.hud.hint_text) == "[E] — забрать из трюма всё: 4 стопки", "«%s»" % UI.hud.hint_text)
 	UI.hud.clear_notes()
 	await _tap_e()
 	ok("E с пустой лапой — всё назад в рюкзак, отсек пуст, сказано", v.hold.list_of(_uid).is_empty()
