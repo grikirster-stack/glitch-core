@@ -173,6 +173,10 @@ const HINT_PENGUIN_WET: String = "Зелье кончилось — всплыв
 const HINT_MOUNTAIN_POTION: String = "ПКМ — выпить зелье: почуешь руду сквозь камень"   # i18n: таблица
 const TOUCH_MOUNTAIN_POTION: String = "Тапни — выпить зелье: почуешь руду сквозь камень"   # i18n: таблица
 const HINT_MOLE: String = "Ты крот — руда видна сквозь камень! Ещё %d с"   # i18n: таблица
+## Грибное зелье в лапе и улитка (ADR-029 § 17): как пить и сколько ещё ползать.
+const HINT_MUSHROOM_POTION: String = "ПКМ — выпить зелье: поползёшь по стенам и потолку"   # i18n: таблица
+const TOUCH_MUSHROOM_POTION: String = "Тапни — выпить зелье: поползёшь по стенам и потолку"   # i18n: таблица
+const HINT_SNAIL: String = "Ты улитка — ползи в стену и по потолку! Ещё %d с"   # i18n: таблица
 ## Зелье кончилось, а котику тут тесно (ADR-029, этап К2): мышка ждёт простора.
 const HINT_MOUSE_TIGHT: String = "Котику тут тесно: выберись на простор"   # i18n: таблица
 ## Ближе этого котик-ниндзя «рядом», px: чуть дальше, чем он держится от героя.
@@ -1153,6 +1157,9 @@ func _hint_for(_pos: Vector2) -> String:
 		if player.mouse_tight:
 			return tr(HINT_MOUSE_TIGHT)
 		return tr(HINT_MOUSE) % ceili(player.mouse_t)
+	# Улитка (грибное зелье, ADR-029 § 17): лапок нет — плашка считает секунды.
+	if player.is_snail():
+		return tr(HINT_SNAIL) % ceili(player.snail_t)
 	# В гостях — своя карта домика: дверь, вещи, лесенка, хозяин.
 	if player.house != null and is_instance_valid(player.house) and player.house.interior != null:
 		var ih: String = player.house.interior.hint_at(player.global_position)
@@ -1560,6 +1567,8 @@ func _place_hint() -> String:
 		return tr(TOUCH_ICE_POTION) if UI.touch_on else tr(HINT_ICE_POTION)
 	if not st.is_empty() and DB.item_place(st.id) == "wave:mole":
 		return tr(TOUCH_MOUNTAIN_POTION) if UI.touch_on else tr(HINT_MOUNTAIN_POTION)
+	if not st.is_empty() and DB.item_place(st.id) == "wave:snail":
+		return tr(TOUCH_MUSHROOM_POTION) if UI.touch_on else tr(HINT_MUSHROOM_POTION)
 	if not st.is_empty() and DB.item_place(st.id).begins_with("wave:"):
 		return tr(TOUCH_FEATHER) if UI.touch_on else tr(HINT_FEATHER)
 	# Горнолыжный курорт (docs/ski.md): санки, лыжи, доска в руке; шейпер — по снегу.
