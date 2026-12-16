@@ -86,6 +86,11 @@ static func worm_name(i: int) -> String:
 	return Tr.s(String(NAMES[posmod(i, NAMES.size())]))
 
 
+## Кличка словом для Tr.pack: её переведёт тот, кому строку покажут.
+static func worm_word(i: int) -> String:
+	return Tr.word(String(NAMES[posmod(i, NAMES.size())]))
+
+
 ## Уровень червя по числу рейсов: 1, 2 (PET_LEVEL_TRIPS[0]) или 3 (PET_LEVEL_TRIPS[1]).
 static func level_of(trips: int) -> int:
 	var lv: int = 1
@@ -134,6 +139,11 @@ static func gear_item(layer: int) -> int:
 
 static func gear_name(layer: int) -> String:
 	return Tr.s(DB.item_name(gear_item(layer))) if layer > 0 else ""
+
+
+## Снаряжение слоя словом для Tr.pack (lower — со строчной буквы посреди фразы).
+static func gear_word(layer: int, lower: bool = false) -> String:
+	return Tr.word(DB.item_name(gear_item(layer)), lower) if layer > 0 else ""
 
 
 ## Слой, который открывает предмет снаряжения (0 — это не снаряжение).
@@ -241,8 +251,10 @@ static func introduce(hero) -> void:
 	if hero.has_method("tell"):
 		var st: Dictionary = BiomeStyle.worm(World.biome)
 		var fav: int = favorite(st)
-		var love: String = (Tr.s(" Любимое — %s: два сердечка сразу.") % Tr.s(DB.item_name(fav)).to_lower()) if fav != IDs.I.NONE else ""
-		hero.tell(Tr.s(TIP_TAME) + love, Color(1.0, 0.85, 0.9))
+		var tame: String = TIP_TAME
+		if fav != IDs.I.NONE:
+			tame = Tr.join([Tr.word(TIP_TAME), Tr.pack(" Любимое — %s: два сердечка сразу.", [Tr.word(DB.item_name(fav), true)])], "")
+		hero.tell(tame, Color(1.0, 0.85, 0.9))
 		hero.tell(TIP_RECIPES, Color(0.75, 1.0, 0.7))
 
 

@@ -449,27 +449,28 @@ static func _mail(pad: MailPad) -> Dictionary:
 	var rows: Array = []
 	if pad == null:
 		rows.append(_hint(HINT_MAIL))
-		return {"title": "ПОЧТА", "note": "", "rows": rows}
+		return {"title": Tr.s("ПОЧТА"), "note": "", "rows": rows}
 	var ready: int = 0
 	for o in pad.orders:
 		if (int(o[4]) & MailPad.OF_READY) != 0:
 			ready += 1
-	var text: String = "ждёт посылок: положи заказанное в сундук рядом"
+	var text: String = Tr.s("ждёт посылок: положи заказанное в сундук рядом")
 	var mark: int = Mark.IDLE
 	if pad.why == MailPad.Why.SPARE or pad.why == MailPad.Why.NOBODY:
-		text = "закрыта: работает только первая твоя площадка"
+		text = Tr.s("закрыта: работает только первая твоя площадка")
 	elif pad.why == MailPad.Why.NO_CHEST:
-		text = "поставь рядом сундук для посылок"
+		text = Tr.s("поставь рядом сундук для посылок")
 		mark = Mark.ASK
 	elif pad.away:
-		text = "в пути: вернётся на рассвете с рыбками и письмом"
+		text = Tr.s("в пути: вернётся на рассвете с рыбками и письмом")
 		mark = Mark.OK
 	elif ready > 0:
-		text = "улетит на рассвете: готово заказов %d из %d" % [ready, pad.orders.size()]
+		text = Tr.s("улетит на рассвете: готово заказов %d из %d") % [ready, pad.orders.size()]
 		mark = Mark.OK
-	rows.append(_row(IDs.I.MAIL_PAD, "Ракета", text, mark, "", pad.cell))
+	rows.append(_row(IDs.I.MAIL_PAD, Tr.s("Ракета"), text, mark, "", pad.cell))
 	if pad.till > 0:
-		var till: Dictionary = _row(IDs.I.FISH_PAIL, "Почтовый ящик", "%s: забери или поставь копилку рядом" % FishPail.fishes(pad.till),
+		var till: Dictionary = _row(IDs.I.FISH_PAIL, Tr.s("Почтовый ящик"),
+				Tr.s("%s: забери или поставь копилку рядом") % FishPail.fishes(pad.till),
 				Mark.ASK, "", pad.cell)
 		till["why"] = "рыбки ждут"   # i18n: нет — ключ зова
 		rows.append(till)
@@ -481,19 +482,23 @@ static func _mail(pad: MailPad) -> Dictionary:
 			pay += " ▲"
 		elif (flags & MailPad.OF_DOWN) != 0:
 			pay += " ▼"
-		var where: String = "положи в сундук"
+		var where: String = Tr.s("положи в сундук")
 		if is_ready:
-			where = "уже в сундуке"
+			where = Tr.s("уже в сундуке")
 		elif (flags & MailPad.OF_STOCK) != 0:
 			# Без «?»: запас можно держать подальше от ракеты нарочно, чтобы она его не продала.
-			where = "есть в сундуках хозяйства: донеси к ракете"
+			where = Tr.s("есть в сундуках хозяйства: донеси к ракете")
 		# Кому: край — по имени; мир созвездия — по названию (у клиента имени мира нет — «другому миру»).
 		var to: String = Mail.to_text(String(o[0]))
 		if to == "":
-			to = Tr.s("Другому миру") if String(o[0]) == Mail.WORLD else "Другому краю"
-		rows.append(_row(int(o[1]), to, "%s × %d — %s" % [DB.item_name(int(o[1])),
+			to = Tr.s("Другому миру") if String(o[0]) == Mail.WORLD else Tr.s("Другому краю")
+		else:
+			to = Tr.s(to)   # имя края в дательном падеже — таблица Mail.TO, переводит доска
+		# Подпись строки — с заглавной: по-английски имя края идёт без предлога («the Mountains»).
+		to = Tr.cap(to)
+		rows.append(_row(int(o[1]), to, "%s × %d — %s" % [Tr.s(DB.item_name(int(o[1]))),
 				int(o[2]), where], Mark.OK if is_ready else Mark.IDLE, pay, pad.cell))
-	return {"title": "ПОЧТА", "note": "", "rows": rows}
+	return {"title": Tr.s("ПОЧТА"), "note": "", "rows": rows}
 
 
 ## Вода у удочек героя: запас рыбы. Две удочки на одном берегу — одна строка.

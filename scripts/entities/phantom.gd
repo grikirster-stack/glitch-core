@@ -1527,7 +1527,7 @@ func drop_fish() -> void:
 				Game.give_fish(h, n)
 				Farm.note(_loot_uid, "lost", -n)
 				if h.has_method("tell"):
-					h.tell(tr("Тень бросила рыбки: %s — тебе в кошелёк.") % FishPail.fishes(n), Color(0.75, 1.0, 0.7))
+					h.tell(Tr.pack("Тень бросила рыбки: %s — тебе в кошелёк.", [FishPail.fishes_word(n)]), Color(0.75, 1.0, 0.7))
 				break
 	queue_redraw()
 

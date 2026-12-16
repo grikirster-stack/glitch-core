@@ -2791,6 +2791,7 @@ msgid "короче %d символов"
 msgstr "shorter than %d characters"
 
 #: scripts/autoload/net.gd
+#: scripts/net/links.gd
 msgid "мест нет"
 msgstr "the game is full"
 
@@ -2934,6 +2935,7 @@ msgid "юга"
 msgstr "south"
 
 #: scripts/autoload/ui.gd
+#: scripts/main.gd
 msgid "Забег загружен: смена %d."
 msgstr "Game loaded: day %d."
 
@@ -11072,6 +11074,11 @@ msgstr " Order: %d more."
 msgid "%s делает: %s (нужно: %s).%s За смену: %d."
 msgstr "%s is making: %s (needs: %s).%s Today: %d."
 
+#. перечисление: «песок × 2, глина и стекло» — последнее через «и»
+#: scripts/machines/work_bench.gd
+msgid "%s и %s"
+msgstr "%s and %s"
+
 #: scripts/machines/work_bench.gd
 msgid "%s на верстаке не сделать: образец — вещь, которую ты умеешь делать лапками."
 msgstr "%s can't be made at the workbench: the sample must be something you can make by paw."
@@ -11878,12 +11885,42 @@ msgid " · дальше — «%s»"
 msgstr " · next — “%s”"
 
 #: scripts/main.gd
+msgid "Время в игре: %d:%02d"
+msgstr "Time played: %d:%02d"
+
+#: scripts/main.gd
+msgid "Время главы: %d:%02d"
+msgstr "Chapter time: %d:%02d"
+
+#: scripts/main.gd
+msgid "Выполнено заданий: %d из %d"
+msgstr "Tasks done: %d of %d"
+
+#: scripts/main.gd
 msgid "Глава %d «%s»"
 msgstr "Chapter %d “%s”"
 
 #: scripts/main.gd
+msgid "Добыто блоков: %d"
+msgstr "Blocks mined: %d"
+
+#: scripts/main.gd
 msgid "Играть не вышло: %s. Открыт редактор."
 msgstr "Couldn't play: %s. The editor is open."
+
+#: scripts/main.gd
+msgid "Изготовлено предметов: %d"
+msgstr "Items crafted: %d"
+
+#: scripts/main.gd
+#: scripts/net/net_coop.gd
+msgid "Котик проснулся в лагере. Мешок с вещами ждёт там, где он прилёг."
+msgstr "The kitty woke up at camp. The bag of things is waiting where it lay down."
+
+#: scripts/main.gd
+#: scripts/net/net_coop.gd
+msgid "Котик проснулся у ядра. Мешок с вещами ждёт там, где он прилёг."
+msgstr "The kitty woke up by the core. The bag of things is waiting where it lay down."
 
 #: scripts/main.gd
 msgid "Котолёт возит котиков в другие миры. Груз для него собирают в сундуках у доски склада."
@@ -11894,8 +11931,21 @@ msgid "Мастерская загружена: всё есть и ничего 
 msgstr "Workshop loaded: you have everything and nothing can hurt you."
 
 #: scripts/main.gd
+#: scripts/ui/main_menu.gd
+msgid "Мир «%s»"
+msgstr "The world “%s”"
+
+#: scripts/main.gd
 msgid "Мурра, планета котиков. Ядро глючит — по ночам из трещин лезут тени."
 msgstr "Murra, the planet of kitties. The core is glitching — at night, shadows crawl out of the cracks."
+
+#: scripts/main.gd
+msgid "Передышек: %d"
+msgstr "Rests: %d"
+
+#: scripts/main.gd
+msgid "Рассеяно теней: %d"
+msgstr "Shadows scattered: %d"
 
 #: scripts/net/chat_watch.gd
 msgid "Кот-цензор отдыхает. Пока говори готовыми фразами"
@@ -12109,6 +12159,16 @@ msgstr "the game has a password — a newer version is needed"
 msgid "{who} прилетел из мира «{world}»!"
 msgstr "{who} flew in from the world “{world}”!"
 
+#: scripts/net/links.gd
+msgid "обновляется"
+msgstr "updating"
+
+#: scripts/net/links.gd
+#: scripts/net/world_list.gd
+#: scripts/ui/hud.gd
+msgid "спит"
+msgstr "asleep"
+
 #: scripts/net/net_away.gd
 msgid "%d дн"
 msgstr "%d d"
@@ -12189,14 +12249,6 @@ msgstr "%s: rests %d"
 #: scripts/net/net_coop.gd
 msgid "Все котики выбились из сил."
 msgstr "All the kitties are worn out."
-
-#: scripts/net/net_coop.gd
-msgid "Котик проснулся в лагере. Мешок с вещами ждёт там, где он прилёг."
-msgstr "The kitty woke up at camp. The bag of things is waiting where it lay down."
-
-#: scripts/net/net_coop.gd
-msgid "Котик проснулся у ядра. Мешок с вещами ждёт там, где он прилёг."
-msgstr "The kitty woke up by the core. The bag of things is waiting where it lay down."
 
 #: scripts/net/net_coop.gd
 msgid "Котики проснулись в лагере. Мешки с вещами ждут там, где они прилегли."
@@ -12439,11 +12491,6 @@ msgstr "meadows, cherry blossoms and Murgrad"
 #: scripts/net/world_list.gd
 msgid "снег, лёд и ёлочки"
 msgstr "snow, ice and little fir trees"
-
-#: scripts/net/world_list.gd
-#: scripts/ui/hud.gd
-msgid "спит"
-msgstr "asleep"
 
 #: scripts/net/world_list.gd
 msgid "спрашиваю…"
@@ -15836,10 +15883,6 @@ msgid "Мир"
 msgstr "World"
 
 #: scripts/ui/main_menu.gd
-msgid "Мир «%s»"
-msgstr "The world “%s”"
-
-#: scripts/ui/main_menu.gd
 msgid "Мир «%s» принят: он в списке. «Загрузить» — играть в нём."
 msgstr "The world “%s” is imported: it's in the list. “Load” lets you play it."
 
@@ -17267,8 +17310,116 @@ msgid "смена %d"
 msgstr "day %d"
 
 #: scripts/ui/storage_panel.gd
+msgid "БИЛЕТ В ТРЮМЕ"
+msgstr "TICKET IN THE HOLD"
+
+#: scripts/ui/storage_panel.gd
+msgid "БИЛЕТ НЕ НУЖЕН"
+msgstr "NO TICKET NEEDED"
+
+#: scripts/ui/storage_panel.gd
+msgid "Бак полон. Все, кто летит, — в кабину, и красная кнопка."
+msgstr "The tank is full. Everyone who's flying — into the cabin, and the red button."
+
+#: scripts/ui/storage_panel.gd
+msgid "Билет не нужен: из этого порта котолёт возит даром."
+msgstr "No ticket needed: the catcopter flies from this port for free."
+
+#: scripts/ui/storage_panel.gd
+msgid "Билет — то, что в списке. Клади в сундук у доски: кто принёс, тот и везёт всех, кто в кабине."
+msgstr "The ticket is what's on the list. Put it in the chest by the board: whoever brings it takes everyone in the cabin."
+
+#: scripts/ui/storage_panel.gd
+msgid "ГРУЗ В ТРЮМЕ"
+msgstr "CARGO IN THE HOLD"
+
+#: scripts/ui/storage_panel.gd
+msgid "ЗАГРУЗИТЬ КОТОЛЁТ!"
+msgstr "LOAD THE CATCOPTER!"
+
+#: scripts/ui/storage_panel.gd
+msgid "Заправь котолёт (Радужное ядро рядом), потом все на борт — и красная кнопка."
+msgstr "Fuel the catcopter (the Rainbow Core is nearby), then all aboard — and the red button."
+
+#: scripts/ui/storage_panel.gd
+msgid "Клади груз в сундуки рядом с доской (до %d клеток). Носите вместе!"
+msgstr "Put the cargo in chests near the board (up to %d squares away). Carry it together!"
+
+#: scripts/ui/storage_panel.gd
+msgid "Котолёт порта заправлен. Садись в кабину — и красная кнопка."
+msgstr "The port's catcopter is fuelled. Get in the cabin — and the red button."
+
+#: scripts/ui/storage_panel.gd
+msgid "ЛКМ по стрелкам — куда летим   E/ESC — закрыть"
+msgstr "Click the arrows — where to fly   E/ESC — close"
+
+#: scripts/ui/storage_panel.gd
+msgid "Лететь пока некуда"
+msgstr "Nowhere to fly yet"
+
+#: scripts/ui/storage_panel.gd
+msgid "Летим в «%s»"
+msgstr "Flying to “%s”"
+
+#: scripts/ui/storage_panel.gd
+msgid "Летим в соседний мир. %s Летят те, кто в кабине; рюкзак там свой."
+msgstr "Flying to a neighbouring world. %s Whoever is in the cabin flies; the backpack there is your own."
+
+#: scripts/ui/storage_panel.gd
 msgid "Летим в соседний мир. Там ждут: %s — это отправляют почтовой ракетой. Летят те, кто в кабине; рюкзак там свой."
 msgstr "Flying to a neighbouring world. They are waiting for: %s — send it with the mail rocket. Whoever is in the cabin flies; the backpack there is your own."
+
+#: scripts/ui/storage_panel.gd
+msgid "Маршрут открыт. %s"
+msgstr "Route open. %s"
+
+#: scripts/ui/storage_panel.gd
+msgid "ОТДАТЬ БИЛЕТ!"
+msgstr "HAND OVER THE TICKET!"
+
+#: scripts/ui/storage_panel.gd
+msgid "Облёт планеты"
+msgstr "Flight around the planet"
+
+#: scripts/ui/storage_panel.gd
+msgid "ПОРТ — билет на котолёт"
+msgstr "PORT — catcopter ticket"
+
+#: scripts/ui/storage_panel.gd
+msgid "ПОСТРОИТЬ КОТОЛЁТ!"
+msgstr "BUILD THE CATCOPTER!"
+
+#: scripts/ui/storage_panel.gd
+msgid "Поставь сундуки рядом с доской — это и есть склад."
+msgstr "Place chests next to the board — that is the storehouse."
+
+#: scripts/ui/storage_panel.gd
+msgid "СКЛАД — груз для котолёта"
+msgstr "STORAGE — cargo for the catcopter"
+
+#: scripts/ui/storage_panel.gd
+msgid "Соседний мир сейчас %s — рейса пока нет. Выбери другой стрелками или загляни позже."
+msgstr "No flight to the neighbouring world right now (%s). Pick another one with the arrows or check back later."
+
+#: scripts/ui/storage_panel.gd
+msgid "Там: %s."
+msgstr "There: %s."
+
+#: scripts/ui/storage_panel.gd
+msgid "Тап по стрелкам — куда летим   × — закрыть"
+msgstr "Tap the arrows — where to fly   × — close"
+
+#: scripts/ui/storage_panel.gd
+msgid "Этот сервер живёт в одном краю: котолёт взлетит, облетит «%s» и сядет на место. Летят те, кто в кабине."
+msgstr "This server lives in one land: the catcopter will take off, fly around “%s” and land back in place. Whoever is in the cabin flies."
+
+#: scripts/ui/storage_panel.gd
+msgid "кнопка E"
+msgstr "the E button"
+
+#: scripts/ui/storage_panel.gd
+msgid "✓ в трюме"
+msgstr "✓ in the hold"
 
 #: scripts/ui/telescope_view.gd
 msgid "A/D или ◀ ▶ — смотреть миры   Пробел — летим туда   E — закрыть"
@@ -18040,6 +18191,10 @@ msgid "%s просит: %s"
 msgstr "%s wants: %s"
 
 #: scripts/world/farm_board.gd
+msgid "%s: забери или поставь копилку рядом"
+msgstr "%s: take them or place a fish bank nearby"
+
+#: scripts/world/farm_board.gd
 msgid "%s: поставь копилку ближе или открой к ней проход"
 msgstr "%s: put a fish bank closer or open a way to it"
 
@@ -18068,8 +18223,12 @@ msgid "Выполни задание жителя Мурграда — откр�
 msgstr "Do a task for a kitty of Murgrad — the stall recipe will open, and townsfolk will come shopping."
 
 #: scripts/world/farm_board.gd
+msgid "Другому краю"
+msgstr "another land"
+
+#: scripts/world/farm_board.gd
 msgid "Другому миру"
-msgstr "To another world"
+msgstr "another world"
 
 #: scripts/world/farm_board.gd
 msgid "ЗАВОДНЫЕ КОТИКИ"
@@ -18120,6 +18279,10 @@ msgid "Поставь корзину, тележку, удочку или вер
 msgstr "Place a basket, cart, fishing rod or workbench and free a ninja kitty at night — he'll stay to work."
 
 #: scripts/world/farm_board.gd
+msgid "Почтовый ящик"
+msgstr "Mailbox"
+
+#: scripts/world/farm_board.gd
 msgid "Приручи червя лакомством и поставь ему нору — он будет носить руду из-под земли в ящик запроса."
 msgstr "Tame a worm with a treat and give him a burrow — he'll bring ore from underground to the request box."
 
@@ -18134,6 +18297,10 @@ msgstr "WORKERS"
 #: scripts/world/farm_board.gd
 msgid "РЫБА"
 msgstr "FISH"
+
+#: scripts/world/farm_board.gd
+msgid "Ракета"
+msgstr "Rocket"
 
 #: scripts/world/farm_board.gd
 msgid "Рекорд смены: +%s"
@@ -18168,6 +18335,10 @@ msgid "Эта смена: %s"
 msgstr "Today: %s"
 
 #: scripts/world/farm_board.gd
+msgid "в пути: вернётся на рассвете с рыбками и письмом"
+msgstr "on the way: back at dawn with fish and a letter"
+
+#: scripts/world/farm_board.gd
 msgid "в рейсе под землёй"
 msgstr "on a trip underground"
 
@@ -18192,6 +18363,10 @@ msgid "дома, доволен"
 msgstr "at home, happy"
 
 #: scripts/world/farm_board.gd
+msgid "есть в сундуках хозяйства: донеси к ракете"
+msgstr "in the farm's chests: carry it to the rocket"
+
+#: scripts/world/farm_board.gd
 msgid "ещё %d %s"
 msgstr "%d more %s"
 
@@ -18212,6 +18387,10 @@ msgid "ждёт котика-ниндзя"
 msgstr "waiting for a ninja kitty"
 
 #: scripts/world/farm_board.gd
+msgid "ждёт посылок: положи заказанное в сундук рядом"
+msgstr "waiting for parcels: put the ordered things in the chest nearby"
+
+#: scripts/world/farm_board.gd
 msgid "ждёт пуска: %s"
 msgstr "waiting for start: %s"
 
@@ -18226,6 +18405,10 @@ msgstr "no orders: open the box and choose what to keep"
 #: scripts/world/farm_board.gd
 msgid "закрыт: работает только первый твой прилавок"
 msgstr "closed: only your first stall works"
+
+#: scripts/world/farm_board.gd
+msgid "закрыта: работает только первая твоя площадка"
+msgstr "closed: only your first pad works"
 
 #: scripts/world/farm_board.gd
 msgid "идут: %d"
@@ -18266,6 +18449,14 @@ msgstr "sample — %s; %s"
 #: scripts/world/farm_board.gd
 msgid "общая казна: %s"
 msgstr "shared bank: %s"
+
+#: scripts/world/farm_board.gd
+msgid "положи в сундук"
+msgstr "put it in the chest"
+
+#: scripts/world/farm_board.gd
+msgid "поставь рядом сундук для посылок"
+msgstr "place a chest for parcels nearby"
 
 #: scripts/world/farm_board.gd
 msgid "поставь рядом сундук с товаром — будут брать сами"
@@ -18342,6 +18533,14 @@ msgstr "free"
 #: scripts/world/farm_board.gd
 msgid "серия %d, рыбок %s"
 msgstr "streak %d, fish %s"
+
+#: scripts/world/farm_board.gd
+msgid "уже в сундуке"
+msgstr "already in the chest"
+
+#: scripts/world/farm_board.gd
+msgid "улетит на рассвете: готово заказов %d из %d"
+msgstr "flies off at dawn: %d of %d orders ready"
 
 #: scripts/world/fishery.gd
 msgid "В озере осталось: %s."
@@ -18716,8 +18915,32 @@ msgid "{keeper}: спасибо! Посылка уже в деле."
 msgstr "{keeper}: thank you! The parcel is already in use."
 
 #: scripts/world/mail.gd
+msgid "Адскому краю"
+msgstr "Lava Land"
+
+#: scripts/world/mail.gd
+msgid "Горам"
+msgstr "the Mountains"
+
+#: scripts/world/mail.gd
+msgid "Городу котиков"
+msgstr "Cat City"
+
+#: scripts/world/mail.gd
+msgid "Грибному лесу"
+msgstr "the Mushroom forest"
+
+#: scripts/world/mail.gd
 msgid "Миру «%s»"
-msgstr "To the world “%s”"
+msgstr "the world “%s”"
+
+#: scripts/world/mail.gd
+msgid "Мурграду"
+msgstr "Murgrad"
+
+#: scripts/world/mail.gd
+msgid "Снегу"
+msgstr "Snow"
 
 #: scripts/world/mail.gd
 msgid "Твоя посылка уже на месте — прилетай посмотреть!"
