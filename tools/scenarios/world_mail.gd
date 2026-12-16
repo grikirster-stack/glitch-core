@@ -244,6 +244,10 @@ func _flight() -> void:
 func _receive() -> void:
 	ok("файл мира получателя применён", WorldPack.apply_text(FileAccess.get_file_as_string(FILE)) == "")
 	_make()
+	# Почту мир забирает раз в секунду (Links.INTAKE_EVERY): отсчёт — заново, иначе посылка могла
+	# лечь в сундук раньше замера запаса (после `port` в том же прогоне так и выходило: 22 → 22).
+	if Game.voyage != null and Game.voyage.links_node != null:
+		Game.voyage.links_node._intake_t = Links.INTAKE_EVERY
 	await wait(0.4)
 	var post: KeeperPost = World.keeper_post()
 	if post == null:
@@ -320,7 +324,7 @@ func _make() -> void:
 	if World.tilemap:
 		World.tilemap.clear()
 	World.biome = WorldPack.biome() if WorldPack.active() else Biomes.MEADOW
-	World.generate(_seed0)
+	World.generate(pack_seed(_seed0))
 	Game.reset_run()
 	Threat.reset()
 	Game.tasks_total = World.terminals.size()
