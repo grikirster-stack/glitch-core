@@ -360,12 +360,18 @@ jobs:
           echo "Шаблон сборки: $(cat android/.build_version)"
           # Модуль уведомлений просит точные будильники и снятие экономии батареи. Нам не нужно ни
           # то ни другое — зов идёт назавтра, минута в минуту не важна, — а в Google Play на них
-          # нужны отдельные объяснения. Главный манифест сборки их убирает (tools:node="remove");
-          # без них модуль ставит обычный будильник (setAndAllowWhileIdle).
+          # нужны отдельные объяснения. Главный манифест сборки (в шаблоне 4.7 — src/main) их
+          # убирает (tools:node="remove"); без них модуль ставит обычный будильник
+          # (setAndAllowWhileIdle).
           python3 - <<'PY'
           import pathlib
           import re
-          path = pathlib.Path("android/build/AndroidManifest.xml")
+          found = [p for p in (pathlib.Path("android/build/src/main/AndroidManifest.xml"),
+                               pathlib.Path("android/build/AndroidManifest.xml")) if p.is_file()]
+          if not found:
+              raise SystemExit("::error::в шаблоне сборки нет главного манифеста")
+          path = found[0]
+          print("Главный манифест:", path)
           text = path.read_text(encoding="utf-8")
           if "xmlns:tools=" not in text:
               text = text.replace("<manifest ", '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
@@ -374,8 +380,10 @@ jobs:
               '\n    <uses-permission android:name="android.permission.%s" tools:node="remove" />' % name
               for name in ("SCHEDULE_EXACT_ALARM", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"))
           path.write_text(text[:head.end()] + drop + text[head.end():], encoding="utf-8")
+          for line in path.read_text(encoding="utf-8").splitlines():
+              if 'tools:node="remove"' in line:
+                  print(line.strip())
           PY
-          grep -n 'tools:node="remove"' android/build/AndroidManifest.xml
 
       - name: Экспорт Android (APK, Gradle)
         timeout-minutes: 20
