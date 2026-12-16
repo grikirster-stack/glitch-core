@@ -119,6 +119,8 @@ static func possible(key: String) -> bool:
 			return World.house_of(Village.STARGAZER) != null
 		"secret":
 			return not World.village_houses.is_empty()
+		"errand":
+			return CityBoard.active()   # поручения бывают у ратуши Города (ADR-028)
 	return true
 
 
@@ -160,7 +162,8 @@ static func wants(key: String) -> bool:
 ## В мире случилось то, что считают заданием дня: житель принял задание ("quest"), посажено
 ## семечко ("seeds"), Большого Мура погладили ("mur"), котик встал на трубу своего дома
 ## ("roof"), заглянул в телескоп Звездочёта ("scope") или в тайник домика ("secret"), донёс
-## котёнка с крыши домой ("kitten"). В счёт идёт, только если задание этого мира — как раз оно.
+## котёнка с крыши домой ("kitten"), сдал поручение города у стола с печатью ("errand"). В счёт
+## идёт, только если задание этого мира — как раз оно.
 ## У клиента счёта нет: о том, что случилось у него, он говорит хосту (_tell_host).
 static func note(key: String, n: int = 1) -> void:
 	if Game.daily_done:

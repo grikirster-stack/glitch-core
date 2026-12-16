@@ -171,6 +171,7 @@ static func hand_in(p, seen: int = -1) -> Dictionary:
 	var left: int = inv.add(give_id, int(ord["give"][1]))
 	Game.city_board_key = key()
 	Game.city_board_done += 1
+	DailyTask.note("errand")   # мир дня в субботу Города: это и есть задание дня (ADR-023, § 9)
 	var said: String = Tr.f("Шлёп! Печать ратуши: поручение выполнено. Тебе — {give}. Вечером над ратушей будет салют!",
 			{"give": give_text(ord)})
 	if left > 0:

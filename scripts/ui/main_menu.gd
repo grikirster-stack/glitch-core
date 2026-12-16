@@ -195,7 +195,8 @@ func start_single() -> void:
 		return
 	profile.save_to(profile_path)
 	_publish_profile()
-	Net.session = session_for(seed_edit.text, hardcore_box.button_pressed)
+	# Номер — суббота края дня (ADR-023, § 9): мир начнётся в краю недели, как мир дня того дня.
+	Net.session = DailyWorld.krai_session(session_for(seed_edit.text, hardcore_box.button_pressed))
 	_leave()
 	get_tree().change_scene_to_file(GAME_SCENE)
 
@@ -1181,6 +1182,8 @@ static func daily_note_text(date: Dictionary, info: Dictionary, hardcore: bool) 
 	if hardcore:
 		return Tr.s("Одна жизнь: мир дня начнётся с начала и не сохранится.")
 	if info.is_empty():
+		if DailyWorld.krai_of(DailyWorld.number(date)) != "":
+			return DailyWorld.krai_note(DailyWorld.number(date))   # суббота: край дня (§ 9)
 		return Tr.f("Сегодня у всех котиков один и тот же мир — номер {n}. Завтра будет другой, а этот останется в «Загрузить».",
 				{"n": DailyWorld.number(date)})
 	return Tr.f("Сегодняшний мир уже начат — продолжишь со смены {day}. Завтра будет другой, а этот останется в «Загрузить».",
@@ -1217,7 +1220,7 @@ static func daily_session(date: Dictionary, info: Dictionary, hardcore: bool) ->
 	if not info.is_empty() and not hardcore:
 		return load_session(info)
 	var n: int = DailyWorld.number(date)
-	return {"mode": "single", "seed": n, "hardcore": hardcore, "daily": n}
+	return DailyWorld.krai_session({"mode": "single", "seed": n, "hardcore": hardcore, "daily": n})
 
 
 ## «Мир дня»: день берём в миг нажатия — меню могло простоять открытым через полночь.
@@ -2208,6 +2211,12 @@ func create_game() -> void:
 	if host_mission != "":
 		sd = Campaign.SEED   # ADR-004: глава — на мире кампании
 	var daily: int = host_daily_of(sd, host_daily_filled, host_mission, host_load_slot)
+	# Номер — суббота края дня (ADR-023, § 9): мир хоста начнётся в краю недели. Сид и биом
+	# идут клиентам в приветствии; номер мира (дата) — в сессии, его помнит котолёт.
+	var krai: Dictionary = DailyWorld.krai_session({"mode": "host", "seed": sd}) \
+			if host_mission == "" and host_load_slot == "" and int(f["seed"]) >= 0 else {}
+	if krai.has("krai"):
+		sd = int(krai["seed"])
 	profile.port = int(f["port"])
 	profile.save_to(profile_path)
 	_publish_profile()
@@ -2231,6 +2240,10 @@ func create_game() -> void:
 		Net.session["load"] = host_load_slot
 	elif daily > 0:   # ADR-023, § 8: мир дня с заданием — общим, его считает хост
 		Net.session["daily"] = daily
+	if krai.has("krai"):
+		Net.session["krai"] = String(krai["krai"])
+		Net.session["home"] = int(krai["home"])
+		Net.session["biome"] = String(krai["krai"])
 	show_screen("lobby")
 	_refresh_lobby()
 

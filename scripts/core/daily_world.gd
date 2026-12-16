@@ -12,6 +12,9 @@ extends RefCounted
 ##   * У мира каждого дня — задание дня (§ 7): одна цель из короткого списка, одна на всех.
 ##     Список идёт по кругу, поэтому назавтра задание всегда другое. Засчитывает его
 ##     DailyTask; наград за него нет.
+##   * Край дня (§ 9): раз в неделю, в субботу, мир дня начинается не в Мурграде, а в другом
+##     краю — по кругу, в порядке перелётов котолёта. У мира края свой сид (Biomes.world_seed
+##     от номера дня), а номер мира — та же дата: по ней его узнают меню, журнал и задание.
 ##
 ## Это не событие «успей до конца дня» (ADR-016, § 3): серий, наград за вход и отсчёта нет,
 ## а мир любого прошедшего дня открывается по его номеру.
@@ -38,7 +41,8 @@ const YEAR_MAX: int = 9999
 ## сценарий daily_task. Задания про Мурград — задание жителя, труба, котёнок, телескоп,
 ## секретик — стоят в круге не подряд. «Сними котёнка с крыши» (#1048, #1010) — в мире дня с
 ## этим заданием котёнок на крыше бывает в каждую смену со второй, пока задание не выполнено
-## (Game._tick_kitten).
+## (Game._tick_kitten). В круге — первые CIRCLE заданий; дальше — задания края дня (§ 9):
+## «выполни поручение города» — в субботу Города, где у ратуши бывают поручения (CityBoard).
 # i18n: таблица
 const TASKS: Array = [
 	{"key": "night", "need": 1, "text": "переживи ночь"},
@@ -52,7 +56,10 @@ const TASKS: Array = [
 	{"key": "scope", "need": 1, "text": "загляни в телескоп Звездочёта"},
 	{"key": "mur", "need": 1, "text": "найди Большого Мура и погладь его"},
 	{"key": "secret", "need": 1, "text": "найди секретик в домике Мурграда"},
+	{"key": "errand", "need": 1, "text": "выполни поручение города"},
 ]
+## Сколько заданий идёт по кругу (первые в TASKS).
+const CIRCLE: int = 11
 
 ## «Сегодня» для сценариев и кадров: {year, month, day}. Пусто — часы устройства.
 static var fake_today: Dictionary = {}
@@ -117,12 +124,87 @@ static func day_index(date: Dictionary) -> int:
 const CYCLE_FROM: Dictionary = {"year": 2026, "month": 12, "day": 15}
 
 
-## Задание мира дня с номером n: {key, need, text} или {} — номер не дата.
+## Задание мира дня с номером n: {key, need, text} или {} — номер не дата. В краю дня (§ 9):
+## в субботу Города — его поручение (KRAI_TASK); в другом краю — из выполнимых в любом краю
+## (KRAI_KEYS): своё по кругу, а если оно про Мурград — ближайшее такое дальше по кругу, но не
+## завтрашнее: и назавтра задание другое.
 static func task_of(n: int) -> Dictionary:
 	var date: Dictionary = date_of(n)
 	if date.is_empty():
 		return {}
-	return TASKS[posmod(day_index(date) - day_index(CYCLE_FROM), TASKS.size())]
+	var i: int = posmod(day_index(date) - day_index(CYCLE_FROM), CIRCLE)
+	var krai: String = krai_of(n)
+	if krai == "" or (not KRAI_TASK.has(krai) and KRAI_KEYS.has(String(TASKS[i]["key"]))):
+		return TASKS[i]
+	if KRAI_TASK.has(krai):
+		return task_by_key(String(KRAI_TASK[krai]))
+	for step in range(2, CIRCLE - 1):
+		var t: Dictionary = TASKS[posmod(i + step, CIRCLE)]
+		if KRAI_KEYS.has(String(t["key"])):
+			return t
+	return TASKS[0]
+
+
+# ------------------------------------------------------------------ КРАЙ ДНЯ (§ 9, #1048)
+
+## В какой день недели мир дня начинается в другом краю: 6 — суббота (0 — воскресенье).
+## Выходной: в новом краю есть время осмотреться.
+const KRAI_WEEKDAY: int = 6
+## Первая суббота края: с неё идёт круг. Миры прошлых суббот остаются, какими были, — номер
+## мира открывает тот же мир, что был в тот день.
+const KRAI_FROM: Dictionary = {"year": 2026, "month": 12, "day": 19}
+## Края по кругу — в порядке перелётов котолёта (Biomes.ORDER без Мурграда).
+const KRAI_ORDER: Array[String] = [Biomes.SNOW, Biomes.MUSHROOM, Biomes.CITY, Biomes.MOUNTAINS, Biomes.HELL]
+## Задания, которые выполнимы в любом краю: без Мурграда, Большого Мура, телескопа и котёнка.
+const KRAI_KEYS: Array = ["night", "ore", "shades", "deep"]
+## Своё задание края: в Городе у ратуши каждую смену поручение (ADR-028) — его и выполнить.
+const KRAI_TASK: Dictionary = {Biomes.CITY: "errand"}
+
+
+## День недели даты: 0 — воскресенье, 6 — суббота.
+static func weekday(date: Dictionary) -> int:
+	return posmod(day_index(date) + 1, 7)
+
+
+## Край, в котором начинается мир с номером n, или "" — Мурград: номер не дата, не суббота или
+## суббота раньше KRAI_FROM.
+static func krai_of(n: int) -> String:
+	var date: Dictionary = date_of(n)
+	if date.is_empty() or weekday(date) != KRAI_WEEKDAY:
+		return ""
+	var days: int = day_index(date) - day_index(KRAI_FROM)
+	if days < 0:
+		return ""
+	return KRAI_ORDER[(days / 7) % KRAI_ORDER.size()]
+
+
+## Сессия меню (Net.session) для нового мира: номер мира — суббота края — мир начинается в
+## краю. seed — сид мира края, krai — край, home — номер мира (дата). Мир из файла, глава,
+## мастерская и случайный номер — как есть.
+static func krai_session(session: Dictionary) -> Dictionary:
+	if session.has("load") or session.has("mission") or int(session.get("creative", 0)) > 0:
+		return session
+	var n: int = int(session.get("seed", -1))
+	var krai: String = krai_of(n)
+	if krai == "":
+		return session
+	var out: Dictionary = session.duplicate()
+	out["seed"] = Biomes.world_seed(n, krai)
+	out["krai"] = krai
+	out["home"] = n
+	return out
+
+
+## Строка в начале мира края: где он начинается.
+static func krai_line(krai: String) -> String:
+	return Tr.f("Суббота — край дня: мир начинается не в Мурграде, а в краю «{krai}».",
+			{"krai": Tr.s(Biomes.name_of(krai))})
+
+
+## Строка под кнопкой «Мир дня» в субботу края: где сегодня мир и его номер.
+static func krai_note(n: int) -> String:
+	return Tr.f("Суббота — край дня: у всех котиков мир в краю «{krai}», номер {n}. Завтра будет другой, а этот останется в «Загрузить».",
+			{"krai": Tr.s(Biomes.name_of(krai_of(n))), "n": n})
 
 
 ## Задание по ключу или {} — такого нет (файл из будущей версии).

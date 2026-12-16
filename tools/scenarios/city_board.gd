@@ -215,9 +215,25 @@ func _hand_in(hall: VillageHouse) -> void:
 	player.inv.add(ask_id, int(o["ask"][1]) + 2)
 	var give0: int = player.inv.count_of(give_id)
 	var fish0: int = Profile.read_fish()
+	# Мир дня в субботу Города (ADR-023, § 9): задание дня — «выполни поручение города».
+	var sat: Dictionary = {"year": 2027, "month": 1, "day": 2}
+	var daily0: Array = [Game.voyage.home_seed, Save.title, Game.daily_key, Game.daily_have, Game.daily_done]
+	Game.voyage.home_seed = DailyWorld.number(sat)
+	Save.title = DailyWorld.title(sat)
+	Game.daily_key = ""
+	Game.daily_have = 0
+	Game.daily_done = false
+	var errand_day: bool = String(DailyTask.task().get("key", "")) == "errand" and not Game.daily_done
 	UI.hud.clear_notes()
 	await _stand_at(it, "desk")
 	await _press_e()
+	ok("мир дня в субботу Города: задание — «выполни поручение города»; печать — и оно выполнено", errand_day
+			and Game.daily_done and note_has("Задание дня выполнено: выполни поручение города"), _notes())
+	Game.voyage.home_seed = int(daily0[0])
+	Save.title = String(daily0[1])
+	Game.daily_key = String(daily0[2])
+	Game.daily_have = int(daily0[3])
+	Game.daily_done = bool(daily0[4])
 	ok("принёс, что просили: вещи ушли, лишнее осталось, награда в рюкзаке", player.inv.count_of(ask_id) == 2
 			and player.inv.count_of(give_id) == give0 + int(o["give"][1]) and Profile.read_fish() == fish0,
 			"осталось %d, награды %d → %d" % [player.inv.count_of(ask_id), give0, player.inv.count_of(give_id)])

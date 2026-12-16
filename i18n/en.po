@@ -6376,6 +6376,14 @@ msgid "Мир дня {date}. У всех котиков сегодня тако�
 msgstr "Daily world, {date}. Every kitty has the same one today!"
 
 #: scripts/core/daily_world.gd
+msgid "Суббота — край дня: мир начинается не в Мурграде, а в краю «{krai}»."
+msgstr "Saturday is land day: this world starts not in Murgrad but in “{krai}”."
+
+#: scripts/core/daily_world.gd
+msgid "Суббота — край дня: у всех котиков мир в краю «{krai}», номер {n}. Завтра будет другой, а этот останется в «Загрузить»."
+msgstr "Saturday is land day: every kitty has a world in “{krai}”, number {n}. Tomorrow there will be a new one, and this one stays in “Load”."
+
+#: scripts/core/daily_world.gd
 msgid "августа"
 msgstr "August"
 
@@ -6386,6 +6394,10 @@ msgstr "April"
 #: scripts/core/daily_world.gd
 msgid "выполни задание жителя Мурграда"
 msgstr "complete a task for a Murgrad villager"
+
+#: scripts/core/daily_world.gd
+msgid "выполни поручение города"
+msgstr "do a city errand"
 
 #: scripts/core/daily_world.gd
 msgid "декабря"
