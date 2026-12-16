@@ -85,6 +85,13 @@ const WORLD_GOODS: Dictionary = {
 }
 ## Чего ждёт сосед мира — в его карточке не больше стольких строк.
 const WORLD_ASKS: int = 3
+## Чего у соседа мира в избытке (обмен, #1078) — в карточке не больше стольких строк.
+const WORLD_GIVES: int = 2
+## Обмен: какую долю рыбок заказа мира сосед того мира платит своим излишком.
+const BARTER_SHARE: float = 0.5
+## Обмен: с какой точностью излишек набирает цену своей части рыбок. Целым числом вещей точнее
+## не набрать — этим излишком не платят: заводной котик за рыбку стоил бы вдвое дороже почты.
+const BARTER_SLACK: float = 0.25
 ## Письма из мира созвездия: «{keeper}» — имя его соседа. Род имени неизвестен — без «он».
 # i18n: таблица
 const WORLD_LETTERS: Array = ["{keeper}: спасибо! Посылка уже в деле.", "{keeper} передаёт привет: всё пригодилось.",
@@ -93,7 +100,7 @@ const WORLD_LETTERS: Array = ["{keeper}: спасибо! Посылка уже �
 
 static func fresh() -> Dictionary:
 	return {"day": -1, "orders": [], "away": false, "due": 0, "from": [], "till": 0, "demand": {}, "trust": {},
-			"cell": Vector2i(-1, -1), "sent": 0}
+			"cell": Vector2i(-1, -1), "sent": 0, "inbox": [], "news": []}
 
 
 ## Почтовое состояние игрока uid (внутри его хозяйства).
@@ -123,7 +130,11 @@ static func clean(v) -> Dictionary:
 				continue
 			var who: String = String(e[0])
 			if GOODS.has(who) or (is_world(who) and WORLD_GOODS.has(int(e[1]))):
-				out["orders"].append([who, int(e[1]), clampi(int(e[2]), 1, 99), clampi(int(e[3]), 1, 99)])
+				var row: Array = [who, int(e[1]), clampi(int(e[2]), 1, 99), clampi(int(e[3]), 0, 99)]
+				# Заказ мира с обменом: чем расплатится его сосед — предмет, сколько, на сколько рыбок.
+				if is_world(who) and (e as Array).size() >= 7 and WORLD_GOODS.has(int(e[4])):
+					row.append_array([int(e[4]), clampi(int(e[5]), 1, 255), clampi(int(e[6]), 1, 99)])
+				out["orders"].append(row)
 	if v.get("from") is Array:
 		for b in v["from"]:
 			if GOODS.has(String(b)) or is_world(String(b)):
@@ -135,6 +146,15 @@ static func clean(v) -> Dictionary:
 		for b in v["trust"]:
 			if GOODS.has(String(b)) or is_world(String(b)):
 				out["trust"][String(b)] = clampi(int(v["trust"][b]), 0, 9999)
+	if v.get("inbox") is Array:
+		for e in v["inbox"]:
+			if e is Array and (e as Array).size() == 2 and DB.item_defs.has(int(e[0])) and int(e[1]) > 0:
+				out["inbox"].append([int(e[0]), clampi(int(e[1]), 1, 999)])
+	if v.get("news") is Array:
+		for s in v["news"]:
+			out["news"].append(String(s).left(200))
+		while (out["news"] as Array).size() > 4:
+			out["news"].remove_at(0)   # как в receive_back: свежие новости — последние
 	return out
 
 
@@ -235,7 +255,100 @@ static func world_order(seed: int, trust: Dictionary, taken: Array) -> Array:
 	var full_n: int = int(ceil(float(int(g[0])) * k_trust))
 	var full_fish: int = int(floor(float(int(g[1])) * k_trust))
 	var n: int = clampi(int(pick["n"]), 1, full_n)
-	return [key, int(pick["item"]), n, maxi(1, roundi(float(full_fish) * float(n) / float(full_n)))]
+	var fish: int = maxi(1, roundi(float(full_fish) * float(n) / float(full_n)))
+	# Обмен: часть рыбок сосед того мира платит излишком — в строке заказа остаются рыбки без неё.
+	var tail: Array = barter(String(pick["id"]), int(pick["item"]), fish)
+	if not tail.is_empty():
+		return [key, int(pick["item"]), n, fish - int(tail[2])] + tail
+	return [key, int(pick["item"]), n, fish]
+
+
+## Обмен (ADR-009 § 7, «Обмен излишками», #1078): у соседа мира wid есть излишек — часть рыбок
+## заказа (BARTER_SHARE) он платит им. Итог — хвост строки заказа [предмет, сколько, на сколько
+## рыбок]; рыбки самого заказа (четвёртое поле) — уже без этой части; [] — обмена нет: излишка
+## нет, он тот же, что заказан, или рыбок слишком мало, чтобы делить. Сколько излишка — по цене
+## почты (WORLD_GOODS: партия за столько-то рыбок, barter_n), но не больше, чем у соседа лишнего.
+static func barter(wid: String, item: int, fish: int) -> Array:
+	var part: int = int(floor(float(fish) * BARTER_SHARE))
+	if part < 1:
+		return []
+	for g in Links.gives_of(wid):
+		var give: int = int(g[0])
+		var lot: Array = world_good(give)
+		if give == item or lot.is_empty():
+			continue
+		var n: int = barter_n(lot, part)
+		if n < 1 or n > int(g[1]):
+			continue
+		return [give, n, part]
+	return []
+
+
+## Сколько вещей партии lot ([сколько, рыбок], WORLD_GOODS) стоят part рыбок по цене почты; 0 —
+## целым числом вещей цену не набрать точнее BARTER_SLACK (сверяет tools/economy_audit.py).
+static func barter_n(lot: Array, part: int) -> int:
+	var exact: float = float(int(lot[0])) * float(part) / float(int(lot[1]))
+	var n: int = roundi(exact)
+	if n < 1 or absf(float(n) - exact) > exact * BARTER_SLACK:
+		return 0
+	return n
+
+
+## Обмен в заказе: {item, n, fish} — чем и на сколько рыбок расплатится сосед мира; {} — обмена нет.
+static func barter_of(order: Array) -> Dictionary:
+	if order.size() < 7:
+		return {}
+	return {"item": int(order[4]), "n": int(order[5]), "fish": int(order[6])}
+
+
+## Расплата соседа мира world_name пришла игроку uid (Links.deliver_parcels; обмен, #1078): items —
+## его излишек, fish — рыбки вместо него. Вещи ждут в почтовом ящике, пока почтовая площадка
+## хозяина не разложит их по сундукам (MailPad); рыбки — сразу в ящик. Что сказать хозяину — в
+## news: скажет площадка.
+static func receive_back(uid: int, world_name: String, items: Array, fish: int) -> void:
+	if uid < 0:
+		return
+	var st: Dictionary = state(uid)
+	var inbox: Array = st["inbox"]
+	for e in items:
+		var item: int = int(e[0])
+		var n: int = int(e[1])
+		if not DB.item_defs.has(item) or n <= 0:
+			continue
+		var merged: bool = false
+		for row in inbox:
+			if int(row[0]) == item:
+				row[1] = mini(999, int(row[1]) + n)
+				merged = true
+		if not merged:
+			inbox.append([item, mini(999, n)])
+	var news: Array = st["news"]
+	if not items.is_empty():
+		news.append(Tr.pack("Мир «%s» доплатил за посылку: %s. Ищи у почтовой площадки.", [world_name, items_word(items)]))
+	if fish > 0:
+		st["till"] = mini(Balance.MAIL_TILL, int(st["till"]) + fish)
+		news.append(Tr.pack("Мир «{world}» доплатил за посылку рыбками: {n} {fish} — излишка у соседа не нашлось.",
+				{"world": world_name, "n": fish, "fish": Tr.plural(fish, ["рыбка", "рыбки", "рыбок"])}))
+	while news.size() > 4:
+		news.remove_at(0)
+
+
+## Заказ мира с обменом улетел, а посылка в тот мир не ушла (папка созвездия не приняла):
+## расплатиться излишком соседу не за что — его часть рыбок привезёт ракета вместе с остальными.
+static func barter_unsent(uid: int, order: Array) -> void:
+	var deal: Dictionary = barter_of(order)
+	if uid < 0 or deal.is_empty():
+		return
+	var st: Dictionary = state(uid)
+	st["due"] = mini(999, int(st["due"]) + int(deal["fish"]))
+
+
+## «Камень × 15, Уголь × 6» для Tr.pack: названия вещей переведёт тот, кому строку покажут.
+static func items_word(items: Array) -> String:
+	var parts: Array = []
+	for e in items:
+		parts.append(Farm.order_word(int(e[0]), int(e[1])))
+	return String(parts[0]) if parts.size() == 1 else Tr.join(parts)
 
 
 # ------------------------------------------------------------------ ДОВЕРИЕ И СПРОС

@@ -12,7 +12,9 @@ extends MachineBase
 enum Why { READY, NO_CHEST, SPARE, NOBODY }
 
 const NET_HEAD: int = 4
-const NET_ORDER: int = 6
+## Заказ по сети: край u8 · предмет u16 · сколько u8 · рыбок u8 · флаги u8 · обмен (#1078):
+## излишек соседа мира u16 (0 — обмена нет) · сколько его u8.
+const NET_ORDER: int = 9
 const NET_TAIL: int = NET_HEAD + NET_ORDER * Balance.MAIL_ORDERS
 ## Флаги заказа по сети: товар уже лежит в сундуке, цена выше или ниже обычной; товара хватает
 ## в сундуках хозяйства, но они дальше WORK_CHEST_CELLS клеток — его нужно только донести.
@@ -201,6 +203,13 @@ func _refresh() -> void:
 		if _pail_t <= 0:
 			_pail_t = 4
 			_to_pail(st)
+		# Расплата соседа другого мира (обмен, #1078): вещи — в сундуки у площадки, новости — хозяину.
+		if not (st["inbox"] as Array).is_empty():
+			_unload(st, chests)
+		if not (st["news"] as Array).is_empty() and _owner_hero() != null:
+			for s in st["news"]:
+				_tell_owner(String(s), Color(0.75, 0.95, 1.0))
+			st["news"] = []
 	away = bool(st["away"])
 	till = int(st["till"])
 	orders = []
@@ -225,9 +234,33 @@ func _refresh() -> void:
 				spent[id] = int(spent.get(id, 0)) + int(o[2])
 				if not bool(ok[i]):
 					flags |= OF_STOCK
-			orders.append([String(o[0]), id, int(o[2]), Mail.payout(int(o[3]), m), flags, Mail.biome_of(String(o[0]))])
+			var row: Array = [String(o[0]), id, int(o[2]), Mail.payout(int(o[3]), m), flags, Mail.biome_of(String(o[0]))]
+			# Обмен: чем ещё расплатится сосед мира — предмет и сколько (7-е и 8-е поля зеркала).
+			var deal: Dictionary = Mail.barter_of(o)
+			if not deal.is_empty():
+				row.append_array([int(deal["item"]), int(deal["n"])])
+			orders.append(row)
 	if was != [why, away, till, orders.hash()]:
 		queue_redraw()
+
+
+## Посылка соседа другого мира (Mail.receive_back) — в сундуки у площадки, ближние первыми; что
+## не влезло (или сундука рядом нет) — на площадку, рядом с ракетой. Ящик пустеет.
+func _unload(st: Dictionary, chests: Array) -> void:
+	for e in st["inbox"]:
+		var left: int = int(e[1])
+		for m in chests:
+			if left <= 0:
+				break
+			var was: int = left
+			left = Inventory.stack_into((m as Chest).slots, int(e[0]), left)
+			if left != was:
+				(m as Chest).queue_redraw()
+				InvOps.chest_changed(m)
+		if left > 0:
+			ItemEntity.drop(int(e[0]), left, global_position + Vector2(0.0, -8.0))
+	st["inbox"] = []
+	_sound("coin", -8.0, 1.2)
 
 
 ## Сколько заказанного лежит в сундуках хозяйства вокруг площадки: {предмет: сколько}. Свои и
@@ -260,9 +293,11 @@ func _dawn(res: Dictionary) -> void:
 		var parcels: int = 0
 		for o in sent:
 			# Заказ настоящего мира: посылка улетает туда по-настоящему — в папку созвездия.
-			if Mail.is_world(String(o[0])) and Links.send_parcel(Mail.world_id(String(o[0])), owner_nick,
-					[[int(o[1]), int(o[2])]]):
-				parcels += 1
+			if Mail.is_world(String(o[0])):
+				if Links.send_parcel(Mail.world_id(String(o[0])), owner_nick, [[int(o[1]), int(o[2])]], _back_of(o)):
+					parcels += 1
+				else:
+					Mail.barter_unsent(owner_uid, o)   # обмен: не ушла — часть соседа платит ракета
 		# Посылка ушла — мир записывается сразу: на рассвете он записан раньше, чем улетела почта.
 		if parcels > 0:
 			Links.save_world("посылка почтой ушла")   # i18n: нет — повод для журнала сервера
@@ -295,6 +330,15 @@ static func dawn_text(res: Dictionary) -> String:
 	if String(res["why"]) == "fuel":
 		said.append(Tr.pack("Ракета не улетела: на старт нужно %d угля в сундуке у площадки.", [Balance.MAIL_FUEL]))
 	return Tr.join(said, " ") if not said.is_empty() else ""
+
+
+## Заказ мира с обменом (#1078): чем сосед того мира расплатится с хозяином — для посылки.
+func _back_of(o: Array) -> Dictionary:
+	var deal: Dictionary = Mail.barter_of(o)
+	if deal.is_empty() or owner_uid < 0:
+		return {}
+	deal["uid"] = owner_uid
+	return deal
 
 
 func _fly(up: bool) -> void:
@@ -363,6 +407,10 @@ func info_lines() -> PackedStringArray:
 			var keeper: String = Mail.world_keeper(Mail.world_id(String(o[0])))
 			line = Tr.join([line, Tr.pack("Это настоящий мир: посылку получит его сосед — %s.", [keeper]) if keeper != ""
 					else Tr.word("Это настоящий мир: посылку получит его сосед.")], " ")
+		# Обмен: ещё часть платы — излишком соседа того мира.
+		if o.size() >= 8:
+			line = Tr.join([line, Tr.pack("И ещё пришлют из его излишков: %s × %d.", [Tr.word(DB.item_name(int(o[6]))), int(o[7])])],
+					" ")
 		out.append(line)
 	if why == Why.NO_CHEST:
 		out.append("Поставь рядом с площадкой сундук: ракета берёт посылки из него.")   # i18n: таблица — переводит сток p.tell у получателя
@@ -527,6 +575,12 @@ func _draw_board() -> void:
 			draw_texture_rect(tex, Rect2(x0 + 11.0, y, 16.0, 16.0), false)
 		var count: String = "%d" % int(o[2])
 		PixelCanvas.draw_glyphs(self, Vector2(x0 + 29.0, y + 3.0), count, C_OUT, 2.0)
+		# Обмен (#1078): ещё часть платы — излишком соседа того мира: его значок перед рыбками.
+		if o.size() >= 8:
+			var give_tex: Texture2D = DB.item_texture(int(o[6]))
+			if give_tex != null:
+				draw_rect(Rect2(x0 + 44.0, y + 2.0, 12.0, 12.0), Color(C_GOLD, 0.5))
+				draw_texture_rect(give_tex, Rect2(x0 + 45.0, y + 3.0, 10.0, 10.0), false)
 		# Рыбка и цена — у правого края.
 		var price: String = "%d" % int(o[3])
 		var pw: float = PixelCanvas.glyphs_width(price, 2.0)
@@ -563,7 +617,7 @@ static func _row_biome(o: Array) -> String:
 ## Хвост после базы: метка хозяина u16 · флаги u8 (причина — биты 0–1, ракета в пути — 4) ·
 ## рыбок в ящике u8 · MAIL_ORDERS заказов по NET_ORDER: край u8 (номер в Biomes.ORDER, 0xFF —
 ## нет; старший бит — заказ мира созвездия, тогда номер — биом того мира) · предмет u16 ·
-## сколько u8 · рыбок u8 · флаги u8 (OF_*).
+## сколько u8 · рыбок u8 · флаги u8 (OF_*) · излишек соседа мира u16 и сколько u8 (обмен, 0 — нет).
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	var o: int = b.size()
@@ -585,6 +639,9 @@ func net_state() -> PackedByteArray:
 		b[p + 3] = clampi(int(row[2]), 0, 255)
 		b[p + 4] = clampi(int(row[3]), 0, 255)
 		b[p + 5] = int(row[4]) & 15
+		if row.size() >= 8:
+			b.encode_u16(p + 6, int(row[6]))
+			b[p + 8] = clampi(int(row[7]), 0, 255)
 	return b
 
 
@@ -608,7 +665,11 @@ func apply_net_state(b: PackedByteArray) -> int:
 		if bi == 0xFF or (bi & ~WORLD_BIT) >= Biomes.ORDER.size():
 			continue
 		var biome: String = Biomes.ORDER[bi & ~WORLD_BIT]
-		orders.append([Mail.WORLD if (bi & WORLD_BIT) != 0 else biome, b.decode_u16(p + 1), int(b[p + 3]), int(b[p + 4]),
-				int(b[p + 5]), biome])
+		var row: Array = [Mail.WORLD if (bi & WORLD_BIT) != 0 else biome, b.decode_u16(p + 1), int(b[p + 3]), int(b[p + 4]),
+				int(b[p + 5]), biome]
+		var give: int = b.decode_u16(p + 6)
+		if give != 0 and DB.item_defs.has(give) and int(b[p + 8]) > 0:
+			row.append_array([give, int(b[p + 8])])
+		orders.append(row)
 	queue_redraw()
 	return o + NET_TAIL
