@@ -238,6 +238,7 @@ func _physics_process(delta: float) -> void:
 		_salamander_tick(delta)
 		_penguin_tick(delta)
 		_mole_tick(delta)
+		_snail_tick(delta)
 		_net_puppet_tick(delta)
 		_tick_firework_trail(delta)
 		_tick_sleep_anim(delta)
@@ -254,6 +255,7 @@ func _physics_process(delta: float) -> void:
 	_salamander_tick(dt)   # огненное зелье: сколько герой ещё саламандра (ADR-029 § 14)
 	_penguin_tick(dt)   # ледяное зелье: сколько герой ещё пингвин (ADR-029 § 15)
 	_mole_tick(dt)   # горное зелье: сколько герой ещё крот и какую руду он чует (§ 16)
+	_snail_tick(dt)   # грибное зелье: сколько герой ещё улитка (§ 17)
 	invuln = maxf(0.0, invuln - dt)
 	slash_cd = maxf(0.0, slash_cd - dt)
 	emp_cd = maxf(0.0, emp_cd - dt)
@@ -431,7 +433,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 	# Двойного прыжка нет: после прыжка _coyote обнуляется, а наземлиться
 	# можно только на твёрдом.
 	var jumped: bool = false
-	if _stun <= 0.0 and (_jump_buffer > 0.0 or hop > 0.0) and (on_ground or _coyote > 0.0):
+	if _stun <= 0.0 and (_jump_buffer > 0.0 or hop > 0.0) and (on_ground or _coyote > 0.0) and not is_snail():
 		crouch = CROUCH_TIME
 		# С прыгучей шляпки гриба и с резины прыжок выше.
 		var spring: float = _jump_boost()
@@ -509,6 +511,9 @@ func _integrate(dt: float, sprint: bool) -> void:
 	climbing = on_liana or wall_climb
 	if wall_climb:
 		vel.y = minf(vel.y, -CLIMB_SPEED)
+	# Улитка (грибное зелье, ADR-029 § 17) липнет к полу, стенам и потолку: своё движение.
+	if is_snail() and not on_liana and not swimming and not lava_here:
+		_snail_crawl(move_dir, jump_held)
 	if climbing and not was_climbing:
 		_sfx_self("step", -16.0, 1.35)
 
@@ -944,7 +949,7 @@ static func box_of(h: Node2D) -> Rect2:
 
 ## Котик превращён (птичка, мышка): лапы не работают — ни копать, ни строить, ни открывать.
 func is_shaped() -> bool:
-	return is_bird() or is_mouse()
+	return is_bird() or is_mouse() or is_snail()
 
 
 ## Тени, ниндзя и дикий червь героя не замечают: он мышка и зелье ещё действует. Ночные
@@ -967,7 +972,9 @@ func net_form() -> int:
 		return FORM_PENGUIN
 	if penguin_wet:
 		return FORM_WET
-	return FORM_MOLE if mole_t > 0.0 else 0
+	if mole_t > 0.0:
+		return FORM_MOLE
+	return FORM_SNAIL if snail_t > 0.0 else 0
 
 
 ## Тело героя сейчас малое (мышиное): владелец говорит это хосту битом ввода.
@@ -993,6 +1000,8 @@ func wave_kind() -> String:
 			return "penguin"
 		"wave:mole":
 			return "mole"
+		"wave:snail":
+			return "snail"
 	return ""
 
 
@@ -1009,6 +1018,8 @@ func _wave_hand() -> void:
 			_drink_ice()
 		"mole":
 			_drink_mole()
+		"snail":
+			_drink_snail()
 
 
 ## Зелье, которое пьют (мышиное, зелья краёв), а не перо: на телефоне кнопка — «выпить».
@@ -1138,13 +1149,16 @@ func _net_apply_form(form: int) -> void:
 	var fire: bool = form == FORM_SALAMANDER or form == FORM_HOT
 	var ice: bool = form == FORM_PENGUIN or form == FORM_WET
 	var mole: bool = form == FORM_MOLE
+	var snail: bool = form == FORM_SNAIL
 	if not fire and is_salamander():
 		salamander_reset()
 	if not ice and is_penguin():
 		penguin_reset()
 	if not mole and is_mole():
 		mole_reset()
-	if (fire or ice or mole) and is_mouse():
+	if not snail and is_snail():
+		snail_reset()
+	if (fire or ice or mole or snail) and is_mouse():
 		mouse_reset()
 	if form == FORM_SALAMANDER and salamander_t <= 0.0:
 		salamander_begin()
@@ -1160,6 +1174,8 @@ func _net_apply_form(form: int) -> void:
 		queue_redraw()
 	if mole and mole_t <= 0.0:
 		mole_begin()
+	if snail and snail_t <= 0.0:
+		snail_begin()
 	if net_role == NetRole.PUPPET:
 		if form == FORM_MOUSE:
 			if mouse_t <= 0.0:
@@ -1171,7 +1187,7 @@ func _net_apply_form(form: int) -> void:
 		elif is_mouse():
 			mouse_reset()
 		return
-	if fire or ice or mole:
+	if fire or ice or mole or snail:
 		return
 	match form:
 		FORM_MOUSE:
@@ -1627,6 +1643,159 @@ func mole_blinks() -> bool:
 	return mole_t > 0.0 and mole_t <= Balance.POTION_WARN and fmod(mole_t, 0.3) < 0.15
 
 
+# --- Грибное зелье Грибного леса (ADR-029 § 17, этап К3): выпил — и полминуты улитка.
+## Сколько секунд герой ещё улитка; 0 — котик. Считает тот, кто считает героя; владельцу и
+## марионеткам — байт формы, остаток для мигания они ведут сами.
+var snail_t: float = 0.0
+## Сколько раз герой становился улиткой (сценарии).
+var snail_turns: int = 0
+## За какую стену держится улитка (−1 — слева, 1 — справа, 0 — ни за какую) и держится ли за
+## потолок. Своему герою и прокси — из движения (_snail_crawl).
+var _snail_wall: int = 0
+var _snail_ceil: bool = false
+## Зелье кончилось, когда улитка висела на стене или потолке: котик сядет мягко (_land).
+var _snail_soft: bool = false
+const SNAIL_COLOR: Color = Color(0.62, 0.86, 0.42)
+const SNAIL_GO: String = "Ты улитка! Ползи в стену — поползёшь по ней и по потолку. S — отцепиться. Полминуты."   # i18n: таблица
+## Форма героя в пакетах сети: улитка. Особого конца у неё нет — срок вышел, и она котик.
+const FORM_SNAIL: int = 8
+
+
+## Герой сейчас улитка.
+func is_snail() -> bool:
+	return snail_t > 0.0
+
+
+## Выпить грибное зелье из лапы: зелье потрачено, герой — улитка. Зовёт тот, кто считает героя.
+func _drink_snail() -> void:
+	if is_shaped() or dead or editing:
+		return
+	if land_formed():
+		_two_forms()
+		return
+	_spend_hand()
+	snail_begin()
+	_sfx_here("place", -8.0, 1.6)
+	_notify(SNAIL_GO, SNAIL_COLOR, IDs.I.MUSHROOM_POTION)
+
+
+## Стать улиткой на seconds секунд. Птичка, мышка и герой с зельем края ею не становятся.
+func snail_begin(seconds: float = Balance.POTION_TIME) -> void:
+	if seconds <= 0.0 or is_bird() or is_mouse() or land_formed():
+		return
+	if not is_snail():
+		snail_turns += 1
+	snail_t = seconds
+	_snail_wall = 0
+	_snail_ceil = false
+	_snail_soft = false
+	if gliding:
+		_close_wings()
+	queue_redraw()
+
+
+## Срок вышел (или улитка кончилась раньше: уснула, вошла в дом, села в гондолу) — сразу котик.
+## Висела на стене или потолке — котик отпустится и сядет мягко.
+func snail_over() -> void:
+	if not is_snail():
+		return
+	snail_t = 0.0
+	_snail_soft = not dead and not on_ground
+	_snail_wall = 0
+	_snail_ceil = false
+	climbing = false
+	queue_redraw()
+	if dead:
+		return
+	_sfx_here("place", -12.0, 0.8)
+	_notify(POTION_OVER, SNAIL_COLOR, IDs.I.MUSHROOM_POTION)
+
+
+## Сразу котик: погиб, ушёл в редактор карты, сценарий ставит героя заново.
+func snail_reset() -> void:
+	snail_t = 0.0
+	_snail_wall = 0
+	_snail_ceil = false
+	_snail_soft = false
+	queue_redraw()
+
+
+## Кадр грибного зелья. Срок ведёт тот, кто считает героя; владелец и марионетка только убавляют
+## остаток для рисунка — конец придёт байтом формы.
+func _snail_tick(dt: float) -> void:
+	if not is_snail():
+		if _snail_soft and on_ground:
+			_snail_soft = false   # сел без падения — мягкость больше не нужна
+		return
+	if net_role == NetRole.OWNER or net_role == NetRole.PUPPET:
+		snail_t = maxf(0.05, snail_t - dt)
+		return
+	snail_t -= dt
+	# Уснула, погибла, села в гондолу, вошла в дом — улитка кончилась раньше срока. Остаток —
+	# чуть больше нуля: snail_over зовут, пока герой ещё улитка.
+	if snail_t <= 0.0 or dead or sleeping or riding >= 0 or net_ride or house != null or net_inside:
+		snail_t = maxf(snail_t, 0.01)
+		snail_over()
+
+
+## Улитка ползёт со скоростью Balance.SNAIL_SPEED_K шага: по полу; в стену — вверх по ней (и
+## «вверх» у стены), S — вниз; от стены — отцепиться. Под потолком с «вверх» или со стены —
+## держится за потолок и ползёт по нему; S — отцепиться. Пока держится, вниз не тянет.
+func _snail_crawl(move_dir: float, up_held: bool) -> void:
+	var sp: float = SPEED * Balance.SNAIL_SPEED_K
+	var down: bool = _key(KEY_S) or _key(KEY_DOWN)
+	var wall: int = 0
+	if touching_wall(1) and (move_dir > 0.01 or (_snail_wall == 1 and move_dir > -0.01)):
+		wall = 1
+	elif touching_wall(-1) and (move_dir < -0.01 or (_snail_wall == -1 and move_dir < 0.01)):
+		wall = -1
+	_snail_ceil = touching_ceiling() and not down and (_snail_ceil or up_held or wall != 0)
+	_snail_wall = wall
+	vel.x = move_dir * sp
+	climbing = false
+	if wall != 0:
+		if up_held or move_dir * float(wall) > 0.01:
+			vel.y = -sp
+		elif down:
+			vel.y = sp
+		else:
+			vel.y = 0.0
+		if absf(move_dir) < 0.01:
+			vel.x = float(wall) * 30.0   # прижаться к стене
+		climbing = not on_ground
+	elif _snail_ceil:
+		vel.y = -30.0   # прижаться к потолку
+		climbing = true
+
+
+## Над головой твёрдо, вплотную: улитка может держаться за потолок.
+func touching_ceiling() -> bool:
+	var y: float = global_position.y - body.y * 0.5 - 1.0
+	for dx in [-body.x * 0.45, body.x * 0.45]:
+		if World.is_solid_cell(World.world_to_cell(Vector2(global_position.x + dx, y))):
+			return true
+	return false
+
+
+## К чему улитка прижата: 0 — пол или воздух, 1 и −1 — стена справа и слева, 2 — потолок.
+## Считается по клеткам вокруг — так её видит и марионетка.
+func _snail_side() -> int:
+	if on_ground:
+		return 0
+	if touching_ceiling():
+		return 2
+	if touching_wall(1):
+		return 1
+	if touching_wall(-1):
+		return -1
+	return 0
+
+
+## Рисунок мигает между улиткой и котиком: последние Balance.POTION_WARN секунд срока.
+func snail_blinks() -> bool:
+	return snail_t > 0.0 and snail_t <= Balance.POTION_WARN and fmod(snail_t, 0.3) < 0.15
+
+
 # --- Редактор карты (docs/adr/0011-workshop.md, этап М5).
 ## В редакторе котика на карте нет: он невидим, не падает, клавиш и мыши не слышит и висит
 ## над миром (GHOST_Y) — как «сервер» выделенного сервера. Мир его не замечает: плитка не
@@ -1648,6 +1817,7 @@ func set_editing(on: bool, at: Vector2 = Vector2.INF) -> void:
 		salamander_reset()
 		penguin_reset()
 		mole_reset()
+		snail_reset()
 		set_flying(false)
 		if gliding:
 			_close_wings()
@@ -2073,7 +2243,7 @@ const SKI_LIP_TIME: float = 0.12
 ## Предмет для катания в руке (IDs.I.SLED / SKIS / SNOWBOARD) или 0. Марионетка — по
 ## предмету в руке из сети.
 func ski_gear() -> int:
-	if is_mouse():   # мышке санки и лыжи не по лапам (ADR-029)
+	if is_mouse() or is_snail():   # мышке и улитке санки и лыжи не по лапам (ADR-029)
 		return 0
 	if is_penguin():   # пингвин едет по снегу на пузе, как на санках (ADR-029 § 15)
 		return IDs.I.SLED
@@ -2494,6 +2664,11 @@ func _land(fall_px: float, reach: float = 2.0) -> void:
 	var tiles: float = fall_px / float(World.TILE)
 	last_fall_tiles = tiles
 	last_fall_damage = 0.0
+	# Улитка падает на домик (ADR-029 § 17) — и котик, у которого зелье кончилось на стене или
+	# потолке, садится так же мягко.
+	if is_snail() or _snail_soft:
+		_snail_soft = false
+		return
 	# Целые клетки — как видит игрок: «12 клеток: −36» сходится в уме.
 	var whole: int = roundi(tiles)
 	# «Мягкие подушечки» (Perks): не ушибает падение с высоты побольше.
@@ -2864,7 +3039,7 @@ func dig_k() -> float:
 
 ## Можно ли держать крылья открытыми: не оглушён, не в воде и лаве.
 func _can_glide() -> bool:
-	if _stun > 0.0 or dead or is_mouse():
+	if _stun > 0.0 or dead or is_mouse() or is_snail():
 		return false
 	return not DB.is_liquid(World.get_tile_v(World.world_to_cell(global_position)))
 
@@ -6953,6 +7128,7 @@ func _die() -> void:
 	salamander_reset()   # и саламандрой (ADR-029 § 14)
 	penguin_reset()   # и пингвином (§ 15)
 	mole_reset()   # и кротом (§ 16)
+	snail_reset()   # и улиткой (§ 17)
 	sleeping = false
 	sleep_bed = false
 	vel = Vector2.ZERO
@@ -7080,6 +7256,10 @@ func _draw() -> void:
 	# Крот (горное зелье, § 16): стоит на задних лапах; перед концом мигает.
 	if is_mole() and not mole_blinks():
 		_draw_mole()
+		return
+	# Улитка (грибное зелье, § 17): на полу, на стене или на потолке; перед концом мигает.
+	if is_snail() and not snail_blinks():
+		_draw_snail()
 		return
 	# Рисунок героя — шов Avatar (ADR-002 § 4.6): тот же для превью меню,
 	# товарищей по сети и двойника. Фигура уже отзеркалена по facing (body_layout).
@@ -7357,6 +7537,62 @@ func _draw_mole() -> void:
 	# Бубенчик на шее — как у котика.
 	_mouse_px(0.0, y0 + 5.0, 2.0, 2.0, bell)
 	_draw_mining_fx(Vector2(float(facing) * 6.0, y0 + 10.0))
+
+
+## Улитка (грибное зелье, ADR-029 § 17): мягкое тельце, рожки с глазками, домик-спиралька в окрасе
+## котика, на шее — бубенчик. Рисунок поворачивается брюшком к тому, за что она держится: к полу,
+## стене или потолку; вперёд — куда ползёт. Зеркалит _mouse_px.
+func _draw_snail() -> void:
+	var side: int = _snail_side()
+	var half: float = body.y * 0.5 if side == 0 or side == 2 else body.x * 0.5
+	var rot: float = 0.0
+	var dir: int = facing
+	match side:
+		1:
+			rot = -PI * 0.5
+			dir = 1 if vel.y <= 0.0 else -1
+		-1:
+			rot = PI * 0.5
+			dir = -1 if vel.y <= 0.0 else 1
+		2:
+			rot = PI
+			dir = -facing
+	if side == 0:
+		GroundShadow.draw(self, foot_point(), on_ground, 10.0)
+	var coat: Color = Avatar.cat_coat(look)["base"] if Avatar.is_cat(look) else Color("#B07040")
+	var shell: Color = Color("#A8683A").lerp(coat, 0.45)
+	var shell_dk: Color = shell.darkened(0.35)
+	var skin: Color = Color("#DCD27E")
+	var skin_dk: Color = Color("#A89A50")
+	var dark: Color = Color("#2A1E24")
+	if _hit_flash > 0.0:
+		skin = skin.lerp(Color(1.0, 0.45, 0.45), 0.6)
+	var keep: int = facing
+	facing = dir
+	draw_set_transform(Vector2.ZERO, rot, Vector2.ONE)
+	var y: float = half
+	# Тельце вдоль того, за что держится.
+	_mouse_px(-9.0, y - 4.0, 19.0, 4.0, dark)
+	_mouse_px(-8.0, y - 3.0, 17.0, 2.0, skin)
+	# Шейка и голова впереди, рожки с глазками.
+	_mouse_px(6.0, y - 8.0, 5.0, 5.0, dark)
+	_mouse_px(7.0, y - 7.0, 3.0, 4.0, skin)
+	_mouse_px(7.0, y - 12.0, 1.0, 5.0, skin_dk)
+	_mouse_px(9.0, y - 11.0, 1.0, 4.0, skin_dk)
+	_mouse_px(7.0, y - 13.0, 1.0, 1.0, dark)
+	_mouse_px(9.0, y - 12.0, 1.0, 1.0, dark)
+	# Домик-спиралька.
+	_mouse_px(-6.0, y - 14.0, 9.0, 11.0, dark)
+	_mouse_px(-7.0, y - 13.0, 11.0, 9.0, dark)
+	_mouse_px(-5.0, y - 13.0, 7.0, 9.0, shell)
+	_mouse_px(-6.0, y - 12.0, 9.0, 7.0, shell)
+	_mouse_px(-4.0, y - 11.0, 5.0, 5.0, shell_dk)
+	_mouse_px(-3.0, y - 10.0, 3.0, 3.0, shell)
+	_mouse_px(-2.0, y - 9.0, 1.0, 1.0, shell_dk)
+	# Бубенчик на шее — как у котика.
+	_mouse_px(5.0, y - 5.0, 2.0, 2.0, Color("#F2C230"))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	facing = keep
 
 
 ## Перо погасло в воздухе: котик держит над головой пёрышко и опускается на нём. Рисунок
@@ -7774,6 +8010,8 @@ func save_state() -> Dictionary:
 		"ice": penguin_t, "ice_wet": penguin_wet,
 		# Горное зелье (§ 16): сколько секунд герой ещё крот.
 		"mole": mole_t,
+		# Грибное зелье (§ 17): сколько секунд герой ещё улитка.
+		"snail": snail_t,
 	}
 
 
@@ -7889,6 +8127,12 @@ func load_state(d: Dictionary) -> void:
 	if mole_left > 0.0 and not is_shaped() and not is_salamander() and not is_penguin():
 		mole_t = mole_left
 		mole_turns += 1
+	# Грибное зелье (§ 17): записался улиткой — улиткой и загрузился.
+	snail_t = 0.0
+	var snail_left: float = clampf(float(d.get("snail", 0.0)), 0.0, Balance.POTION_TIME)
+	if snail_left > 0.0 and not is_shaped() and not land_formed():
+		snail_t = snail_left
+		snail_turns += 1
 	sleeping = false   # загрузка — котик проснулся
 	sleep_bed = false
 	sleep_anim = 0.0

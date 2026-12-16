@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 130
-const SCHEMA_HASH: String = "c24c6dcd24378d771dc4942e161f4e74"
+const SCHEMA_PROTO: int = 131
+const SCHEMA_HASH: String = "afb14cf84d552525f703cd0c0b4b13dc"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -356,7 +356,7 @@ func _codec() -> bool:
 		var cat_row: Dictionary = pl.duplicate()
 		cat_row.erase("form")
 		ok("STATE: форма героя — предпоследний байт строки игрока; строка без формы — котик",
-				sb[3 + NetCodec.PLAYER_BYTES - 2] == 1 and NetCodec.FORM_MASK == 7
+				sb[3 + NetCodec.PLAYER_BYTES - 2] == 1 and NetCodec.FORM_MASK == 15
 				and int(NetCodec.decode_state(NetCodec.encode_state(0, [cat_row], [], []))["players"][0]["form"]) == 0)
 		# Дом героя (#1044): последний байт строки — каюта, номер дома, а без поля — «ни в каком».
 		var house_row: Dictionary = pl.duplicate()
@@ -433,6 +433,13 @@ func _codec() -> bool:
 			int(NetCodec.decode_own(NetCodec.encode_own(mole_own))["form"]) == 7
 			and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": 7}], [], []))["players"][0]["form"]) == 7
 			and 7 <= NetCodec.FORM_MASK)
+	# Этап К3 (PROTO 131): форма 8 — улитка по грибному зелью; байт формы — четыре бита.
+	var snail_own: Dictionary = own.duplicate()
+	snail_own["form"] = 8
+	ok("форма «улитка» (8) — туда-обратно в OWN и в строке игрока; маска формы — четыре бита",
+			int(NetCodec.decode_own(NetCodec.encode_own(snail_own))["form"]) == 8
+			and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": 8}], [], []))["players"][0]["form"]) == 8
+			and NetCodec.FORM_MASK == 15)
 	var word: int = ob.decode_u16(2)
 	ok("OWN: подарки рассвета — в байтах 2–3 (маска и «ждёт»), восьмой подарок на месте",
 			word == gifts and Perks.pending_of(word) and Perks.count(Perks.mask_of(word)) == 3
