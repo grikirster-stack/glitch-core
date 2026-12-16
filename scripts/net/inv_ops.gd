@@ -103,10 +103,10 @@ static func xfer(src: Array, si: int, dst: Array, di: int, n: int, swap: bool = 
 		return 0
 	if d.is_empty():
 		var k: int = mini(n, s.count)
-		dst[di] = ItemStack.new(s.id, k)
+		dst[di] = ItemStack.new(s.id, k, s.dna)
 		s.take(k)
 		return k
-	if d.id == s.id:
+	if d.same(s.id, s.dna):   # семечко с памятью (ItemStack.dna) — только к такой же памяти
 		var k2: int = mini(mini(DB.item_max_stack(d.id) - d.count, n), s.count)
 		if k2 <= 0:
 			return 0
@@ -129,7 +129,7 @@ static func quick_from_chest(inv: Inventory, chest: Chest, index: int) -> Dictio
 	if s.is_empty():
 		return {"n": 0, "text": "", "tone": Tone.DIM}
 	var id: int = s.id
-	var moved: int = s.count - inv.add(id, s.count)
+	var moved: int = s.count - inv.add(id, s.count, s.dna)
 	s.take(moved)
 	chest.queue_redraw()
 	if moved > 0:
@@ -151,14 +151,14 @@ static func quick_from_inv(inv: Inventory, chest: Chest, index: int) -> Dictiona
 	if chest and Balance.rented(id):
 		return {"n": 0, "text": Tr.s(RENT_STAYS), "tone": Tone.WARN}
 	if chest:
-		left = Inventory.stack_into(chest.slots, id, s.count)
+		left = Inventory.stack_into(chest.slots, id, s.count, 0, -1, s.dna)
 		where = Tr.s("в сундук")
 		chest.queue_redraw()
 	elif index < inv.hotbar_size:
-		left = Inventory.stack_into(inv.slots, id, s.count, inv.hotbar_size, mini(inv.open, inv.size))
+		left = Inventory.stack_into(inv.slots, id, s.count, inv.hotbar_size, mini(inv.open, inv.size), s.dna)
 		where = Tr.s("в рюкзак")
 	else:
-		left = Inventory.stack_into(inv.slots, id, s.count, 0, inv.hotbar_size)
+		left = Inventory.stack_into(inv.slots, id, s.count, 0, inv.hotbar_size, s.dna)
 		where = Tr.s("в хотбар")
 	var moved: int = s.count - left
 	s.take(moved)
@@ -177,7 +177,7 @@ static func take_all(inv: Inventory, chest: Chest) -> Dictionary:
 	for s in chest.slots:
 		if s.is_empty():
 			continue
-		var m: int = s.count - inv.add(s.id, s.count)
+		var m: int = s.count - inv.add(s.id, s.count, s.dna)
 		s.take(m)
 		moved += m
 		left_total += s.count
@@ -200,7 +200,7 @@ static func put_all(inv: Inventory, chest: Chest) -> Dictionary:
 		var s: ItemStack = inv.slots[i]
 		if s.is_empty() or Balance.rented(s.id):   # прокатное остаётся в рюкзаке
 			continue
-		var m: int = s.count - Inventory.stack_into(chest.slots, s.id, s.count)
+		var m: int = s.count - Inventory.stack_into(chest.slots, s.id, s.count, 0, -1, s.dna)
 		s.take(m)
 		moved += m
 		left_total += s.count
@@ -222,11 +222,11 @@ static func return_hand(p: Player, chest, hand: Array) -> void:
 		return
 	var left: int = held.count
 	if p:
-		left = p.inv.add(held.id, left)
+		left = p.inv.add(held.id, left, held.dna)
 		if left > 0 and chest and is_instance_valid(chest) and not Balance.rented(held.id):
-			left = Inventory.stack_into(chest.slots, held.id, left)
+			left = Inventory.stack_into(chest.slots, held.id, left, 0, -1, held.dna)
 		if left > 0:
-			ItemEntity.drop(held.id, left, p.global_position)
+			ItemEntity.drop(held.id, left, p.global_position, held.dna)
 	hand[0] = ItemStack.new()
 
 
@@ -260,12 +260,13 @@ static func drop(p: Player, arr: Array, index: int, n: int) -> Dictionary:
 		p.inv.changed.emit()
 		return {"n": 1, "text": Tr.s("Прокат забрал %s: прокатное не выбрасывают") % Tr.s(DB.item_name(gear)).to_lower(),
 				"tone": Tone.INFO}
+	var memory: int = s.dna   # опустевшая стопка память забудет — семечко её уносит
 	var k: int = s.take(n)
 	# В гостях (домик, каюта котолёта) герой ходит по своей карте поверх мира: место, где он
 	# стоит, в мире — воздух над улицей или стена соседнего дома. Вещь ложится за дверь.
 	var host: Node2D = p.guest_house()
 	var at: Vector2 = host.door_pos() + Vector2(0.0, 4.0) if host != null else p.global_position
-	var e: ItemEntity = ItemEntity.drop(id, k, at + Vector2(0.0, -4.0))
+	var e: ItemEntity = ItemEntity.drop(id, k, at + Vector2(0.0, -4.0), memory)
 	e.vel = Vector2.ZERO if host != null else Vector2(float(p.facing) * Balance.DROP_THROW.x, Balance.DROP_THROW.y)
 	e.pickup_delay = Balance.DROP_PICKUP_DELAY
 	e.mark_dropped(p)
@@ -420,7 +421,8 @@ func _on_chest(sender: int, payload: PackedByteArray) -> void:
 	var slots: Array = d["slots"]
 	for i in mini(slots.size(), c.slots.size()):
 		var e: Array = slots[i]
-		c.slots[i] = ItemStack.new(int(e[0]), int(e[1])) if int(e[1]) > 0 else ItemStack.new()
+		c.slots[i] = ItemStack.new(int(e[0]), int(e[1]), Plant.seed_memory(int(e[0]), int(e[2]) if e.size() > 2 else 0)) \
+				if int(e[1]) > 0 else ItemStack.new()
 	# Сундук соседа: что в нём числится за этим героем — окно отмечает это лапкой.
 	c.client_mine = d["mine"] if d.get("mine") is Dictionary else {}
 	c.queue_redraw()
@@ -783,14 +785,14 @@ func _push_inv(peer: int, p: Player) -> void:
 		return
 	var slots: Array = []
 	for s in p.inv.slots:
-		slots.append([s.id, s.count])
+		slots.append([s.id, s.count, s.dna])
 	Net.send(NetCodec.Msg.INV, NetCodec.encode_inv(slots, p.inv.selected, p.inv.seen_items.keys()), peer)
 
 
 static func _chest_slots(c: Chest) -> Array:
 	var slots: Array = []
 	for s in c.slots:
-		slots.append([s.id, s.count])
+		slots.append([s.id, s.count, s.dna])
 	return slots
 
 

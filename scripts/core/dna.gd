@@ -271,3 +271,48 @@ static func words(dna: int) -> String:
 	if names.size() == 2:
 		return Tr.f("{a} и {b}", {"a": names[0], "b": names[1]})
 	return Tr.f("{a}, {b} и {c}", {"a": names[0], "b": names[1], "c": names[2]})
+
+
+# ------------------------------------------------------------------ СКРЕЩИВАНИЕ (§ 4.6, #955)
+
+## Гены одним списком для скрещивания: [сдвиг, маска] — в порядке таблицы § 2.
+const GENES: Array = [[0, COLOR_MASK], [4, COLOR_MASK], [8, COLOR_MASK], [MASS_SHIFT, 63], [WIDE_SHIFT, 7],
+		[TALL_SHIFT, 7], [LEAN_SHIFT, 7], [AIR_SHIFT, 7], [VARY_SHIFT, 7], [COAT_SHIFT, COAT_MASK]]
+
+
+## Росток из семечка, которое помнит дерево (ItemStack.dna), — помесь дерева tree и посадившего
+## planter. Листва (главный цвет) — от одного из них, цветки (второй цвет) — от другого: помесь
+## видна сразу. Остальные гены — каждый от кого выпадет. Жребий — salt (клетка посадки): одно
+## семечко в одной клетке — то же дерево у хоста и в записи. Одной ДНК нет — вся от другой.
+static func cross(tree: int, planter: int, salt: int) -> int:
+	tree = clean(tree)
+	planter = clean(planter)
+	if tree == NONE or planter == NONE or tree == planter:
+		return tree if tree != NONE else planter
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = hash([tree, planter, salt])
+	var leaf_from_tree: bool = rng.randi() % 2 == 0
+	var out: int = 0
+	for k in GENES.size():
+		var shift: int = int(GENES[k][0])
+		var mask: int = int(GENES[k][1])
+		var from_tree: bool = rng.randi() % 2 == 0
+		if k == 0:
+			from_tree = leaf_from_tree
+		elif k == 1:
+			from_tree = not leaf_from_tree
+		out |= (((tree if from_tree else planter) >> shift) & mask) << shift
+	var child: int = clean(out)
+	return child if child != NONE else tree
+
+
+## Значок памяти семечка в правом верхнем углу ячейки r (ItemStack.dna, § 4.6): квадратик цвета
+## листвы дерева и квадратик цвета его цветков в тёмной рамке — видно, что это семечко «того
+## самого» дерева и что оно не сложится с обычными. k — размер пикселя значка.
+static func draw_mark(canvas: CanvasItem, r: Rect2, dna: int, k: float = 2.0) -> void:
+	if clean(dna) == NONE:
+		return
+	var at: Vector2 = Vector2(r.end.x - 6.0 * k - 2.0, r.position.y + 2.0).floor()
+	canvas.draw_rect(Rect2(at, Vector2(6.0 * k, 4.0 * k)), Color(0.05, 0.06, 0.08, 0.9))
+	canvas.draw_rect(Rect2(at + Vector2(k, k * 0.5), Vector2(2.0 * k, 3.0 * k)), color(dna, 0))
+	canvas.draw_rect(Rect2(at + Vector2(3.0 * k, k), Vector2(2.0 * k, 2.0 * k)), color(dna, 1))

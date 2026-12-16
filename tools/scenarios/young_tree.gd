@@ -190,6 +190,13 @@ func _build_glade() -> Vector2i:
 	clear_box(Vector2i(x0 - 1, fy - 9), GLADE + 2, 9)
 	for x in range(x0, x0 + GLADE):
 		World.set_tile(x, fy, IDs.T.GRASS)
+	# Растения прежних сценариев в полосе полянки (tree_dna и seed_memory сажают на том же месте)
+	# снимаются: иначе места под посадки не хватало — на сиде 2 оставалось два столбца из четырёх.
+	for p in World.plants:
+		if is_instance_valid(p) and (p as Plant).alive:
+			var px: int = World.world_to_cell((p as Plant).global_position).x
+			if px >= x0 - 5 and px < x0 + GLADE + 5:
+				(p as Plant).alive = false
 	var busy: Array[int] = []
 	for p in World.plants:
 		if is_instance_valid(p) and (p as Plant).alive:

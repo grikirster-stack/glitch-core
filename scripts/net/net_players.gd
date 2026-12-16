@@ -556,7 +556,7 @@ func _send_inv(id: int) -> void:
 	st["inv_sum"] = sum
 	var slots: Array = []
 	for s in p.inv.slots:
-		slots.append([s.id, s.count])
+		slots.append([s.id, s.count, s.dna])
 	Net.send(NetCodec.Msg.INV, NetCodec.encode_inv(slots, p.inv.selected, p.inv.seen_items.keys()), id)
 
 
@@ -567,7 +567,7 @@ func _send_inv(id: int) -> void:
 static func inv_signature(inv: Inventory) -> int:
 	var sum: int = inv.seen_items.size()
 	for s: ItemStack in inv.slots:
-		sum = (sum * 31 + s.id * 257 + s.count) & 0x3FFFFFFFFFFF
+		sum = (sum * 31 + s.id * 257 + s.count + (s.dna & 0xFFFFFF) * 7) & 0x3FFFFFFFFFFF
 	return sum
 
 
@@ -768,7 +768,8 @@ func _on_inv(sender: int, payload: PackedByteArray) -> void:
 	var slots: Array = d["slots"]
 	for i in mini(slots.size(), own.inv.size):
 		var e: Array = slots[i]
-		own.inv.slots[i] = ItemStack.new(int(e[0]), int(e[1])) if int(e[1]) > 0 else ItemStack.new()
+		own.inv.slots[i] = ItemStack.new(int(e[0]), int(e[1]), Plant.seed_memory(int(e[0]), int(e[2]) if e.size() > 2 else 0)) \
+				if int(e[1]) > 0 else ItemStack.new()
 	# Хвост seen (#171): потраченное тоже открывает рецепт. Слоты не помечаем
 	# сами — иначе пустой подбор на клиенте открыл бы строку без сигнала хоста.
 	for id in d.get("seen", []):

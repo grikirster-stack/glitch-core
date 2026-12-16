@@ -237,12 +237,13 @@ func _on_destroyed() -> void:
 
 
 # ------------------------------------------------------------- СОХРАНЕНИЕ (#37)
-## Слоты по порядку: [[id, число], ...] — и сундуки игрока, и тайники руин.
+## Слоты по порядку: [[id, число], ...] — и сундуки игрока, и тайники руин; у семечка с
+## памятью (ItemStack.dna, #955) третье поле — ДНК дерева.
 func save_state() -> Dictionary:
 	var d: Dictionary = super()
 	var out: Array = []
 	for s in slots:
-		out.append([s.id, s.count])
+		out.append([s.id, s.count] if s.dna == 0 else [s.id, s.count, s.dna])
 	d["slots"] = out
 	# -1 не пишем: старый файл без ключа читается как ничей.
 	if owner_uid >= 0:
@@ -258,7 +259,7 @@ func load_state(d: Dictionary) -> void:
 	for i in CAP:
 		var e = src[i] if i < src.size() else null
 		if e is Array and e.size() >= 2 and int(e[1]) > 0:
-			slots[i] = ItemStack.new(int(e[0]), int(e[1]))
+			slots[i] = ItemStack.new(int(e[0]), int(e[1]), Plant.seed_memory(int(e[0]), int(e[2]) if e.size() > 2 else 0))
 		else:
 			slots[i] = ItemStack.new()
 	# Ключа нет — сундук ничей, как до штампа.

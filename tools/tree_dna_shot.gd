@@ -13,6 +13,9 @@ extends SceneTree
 ## какую клетку смотрит камера; --phone — подписи мира как на телефоне (в полтора раза крупнее);
 ## --coats — ген окраса (#955): пять яблонь с одной нашивкой (сердечко), посаженные котиками
 ## разного окраса — без гена, Снежок, Уголёк, Рыжик, Лаванда: кора — от шерсти.
+## --cross — семечко помнит дерево (#955, ADR-019 § 4.6): яблоня-сердечко и яблоня-рыбка, между
+## ними три помеси (семечко сердечка посадил котик с рыбкой — у каждой клетки своя помесь); в
+## хотбаре — семечко с памятью, со значком в углу ячейки. HUD виден, кадр — целиком.
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
 
@@ -36,6 +39,8 @@ var _look: int = 20
 var _phone: bool = false
 ## Ген окраса: одна нашивка, разные окрасы посадивших.
 var _coats: bool = false
+## Помеси: родители и их дети, семечко с памятью в хотбаре.
+var _cross: bool = false
 ## Окрасы посадивших в режиме --coats (номера Avatar.CAT_COATS; −1 — ДНК без гена окраса).
 const COATS: Array = [-1, 5, 3, 2, 9]
 ## Кто сажал: по нику на нашивку.
@@ -64,6 +69,8 @@ func _initialize() -> void:
 			_phone = true
 		elif a == "--coats":
 			_coats = true
+		elif a == "--cross":
+			_cross = true
 	if DisplayServer.get_name() == "headless":
 		print("tree_dna_shot: headless не рендерит — нужен прогон с окном за экраном")
 		quit(1)
@@ -159,7 +166,16 @@ func _run() -> void:
 	var made: Array = []
 	# Слева — обычное дерево, для сравнения.
 	made.append(world.add_planted(String(kinds[0]), x0 + 3, g, -2.0, 0))
-	for k in kinds.size():
+	if _cross:
+		# Родители по краям, помеси между ними: семечко сердечка посадил котик с рыбкой.
+		var mom: int = Dna.from_patch(patches[0])
+		var dad: int = Dna.from_patch(patches[1])
+		made.append(world.add_planted("apple", x0 + 9, g, -2.0, mom))
+		for k in 3:
+			var x: int = x0 + 15 + k * 6
+			made.append(world.add_planted("apple", x, g, -2.0, Dna.cross(mom, dad, hash([x, g - 1]))))
+		made.append(world.add_planted("apple", x0 + 33, g, -2.0, dad))
+	for k in (0 if _cross else kinds.size()):
 		var dna: int = Dna.from_patch(patches[k])
 		if _coats:
 			dna = Dna.with_coat(dna, int(COATS[k]))
@@ -167,11 +183,11 @@ func _run() -> void:
 	# Между деревьями и справа — ростки двух котиков (треть и две трети роста) и куст.
 	var d0: int = Dna.from_patch(patches[0])
 	var d1: int = Dna.from_patch(patches[1])
-	var young: Array = [
+	var young: Array = [] if _cross else [
 		world.add_planted("apple", x0 + 12, g, float(game.game_time) - 0.3 * float(grow["apple"]), d0, _nick(0)),
 		world.add_planted("sakura", x0 + 18, g, float(game.game_time) - 0.7 * float(grow["sakura"]), d1, _nick(1)),
 	]
-	var bush = world.add_planted("bush", x0 + 37, g, -2.0, d0, _nick(0))
+	var bush = world.add_planted("bush", x0 + 39 if _cross else x0 + 37, g, -2.0, d0, _nick(0))
 	game._ensure_flora()
 	for p in made:
 		game.flora[p.index] = int(p.call("info", String(p.kind))["max"])
@@ -184,6 +200,11 @@ func _run() -> void:
 		player.call("set_chest", patches[0])
 		# Лапа пустая, курсор — за кадром: рамки прицела в кадре нет.
 		var inv: Object = player.get("inv")
+		if _cross:
+			# В хотбаре — семечко сердечка с памятью и обычное семечко яблони рядом.
+			var stack_script: Script = load("res://scripts/core/item_stack.gd")
+			inv.slots[2] = stack_script.new(int(IDs.I.SEED_APPLE), 3, Dna.from_patch(patches[0]))
+			inv.slots[3] = stack_script.new(int(IDs.I.SEED_APPLE), 5)
 		for k in int(inv.get("hotbar_size")):
 			if inv.slots[k].is_empty():
 				inv.set("selected", k)
@@ -210,14 +231,15 @@ func _run() -> void:
 	var ui: Node = root.get_node_or_null("UI")
 	var hud: Node = ui.get("hud") if ui != null else null
 	if hud != null:
-		hud.visible = false
+		hud.visible = _cross   # помеси: в кадре и хотбар — семечко со значком памяти
+		hud.set("notes", [])
 	if _phone and ui != null:
 		ui.set("touch_on", true)
 	await _frames(120)
 	var img: Image = root.get_texture().get_image()
 	# В кадр — полоса полянки: от макушек деревьев до травы (землю под ней не показываем).
 	var cam2: Camera2D = player.get("camera") if player != null else null
-	if cam2 != null:
+	if cam2 != null and not _cross:
 		var ground: int = roundi((float(g * 16) - cam2.get_screen_center_position().y) * _zoom + float(img.get_height()) * 0.5)
 		var y0: int = clampi(ground - int(125.0 * _zoom), 0, img.get_height() - 8)
 		var y1: int = clampi(ground + int(12.0 * _zoom), y0 + 8, img.get_height())

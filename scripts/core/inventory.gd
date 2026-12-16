@@ -69,11 +69,12 @@ func set_open(n: int) -> void:
 	changed.emit()
 
 
-## Возвращает количество, которое НЕ удалось положить.
-func add(id: int, amount: int = 1) -> int:
+## Возвращает количество, которое НЕ удалось положить. dna — память вещи (ItemStack.dna):
+## семечко с памятью ложится только к таким же.
+func add(id: int, amount: int = 1, dna: int = 0) -> int:
 	if id == IDs.I.NONE or amount <= 0:
 		return amount
-	var left: int = stack_into(slots, id, amount, 0, mini(open, size))
+	var left: int = stack_into(slots, id, amount, 0, mini(open, size), dna)
 	if left != amount:
 		mark_seen(id)
 		changed.emit()
@@ -107,8 +108,9 @@ func held_ids() -> Array:
 ## в неполные стопки, потом — в пустые слоты; только слоты [from, to)
 ## (to < 0 — до конца). Годится и для инвентаря, и для сундука (Chest.slots):
 ## так панель перекладывает Shift+кликом и «Забрать всё» (#69).
-## Возвращает количество, которое НЕ поместилось.
-static func stack_into(arr: Array[ItemStack], id: int, amount: int, from: int = 0, to: int = -1) -> int:
+## Возвращает количество, которое НЕ поместилось. dna — память вещи (ItemStack.dna): стопки
+## с другой памятью не докладываются, новая стопка её помнит.
+static func stack_into(arr: Array[ItemStack], id: int, amount: int, from: int = 0, to: int = -1, dna: int = 0) -> int:
 	if id == IDs.I.NONE or amount <= 0:
 		return amount
 	var end: int = arr.size() if to < 0 else mini(to, arr.size())
@@ -118,7 +120,7 @@ static func stack_into(arr: Array[ItemStack], id: int, amount: int, from: int = 
 		if left <= 0:
 			break
 		var s: ItemStack = arr[i]
-		if s.id == id and s.count < maxst:
+		if s.same(id, dna) and s.count < maxst:
 			var take: int = mini(maxst - s.count, left)
 			s.count += take
 			left -= take
@@ -127,7 +129,7 @@ static func stack_into(arr: Array[ItemStack], id: int, amount: int, from: int = 
 			break
 		if arr[i].is_empty():
 			var take2: int = mini(maxst, left)
-			arr[i] = ItemStack.new(id, take2)
+			arr[i] = ItemStack.new(id, take2, dna)
 			left -= take2
 	return left
 
@@ -146,17 +148,20 @@ func in_hotbar(id: int) -> bool:
 			return true
 	return false
 
+## Потратить amount предметов id (крафт, задания): сначала стопки без памяти — семечко,
+## которое помнит дерево (ItemStack.dna), уходит последним.
 func remove_id(id: int, amount: int = 1) -> bool:
 	if count_of(id) < amount:
 		return false
 	var left: int = amount
-	for i in size:
-		if left <= 0:
-			break
-		var s: ItemStack = slots[i]
-		if s.id == id:
-			var taken: int = s.take(left)
-			left -= taken
+	for plain in [true, false]:
+		for i in size:
+			if left <= 0:
+				break
+			var s: ItemStack = slots[i]
+			if s.id == id and (s.dna == 0) == plain:
+				var taken: int = s.take(left)
+				left -= taken
 	changed.emit()
 	return true
 
@@ -208,9 +213,9 @@ func set_hotbar_size(n: int) -> Array[ItemStack]:
 			var s: ItemStack = slots[i]
 			if s.is_empty():
 				continue
-			var left: int = stack_into(slots, s.id, s.count, hotbar_size, mini(open, size))
+			var left: int = stack_into(slots, s.id, s.count, hotbar_size, mini(open, size), s.dna)
 			if left > 0:
-				spilled.append(ItemStack.new(s.id, left))
+				spilled.append(ItemStack.new(s.id, left, s.dna))
 			slots[i] = ItemStack.new()
 	hotbar_size = next
 	if selected >= hotbar_size:

@@ -152,6 +152,8 @@ static func _items_state() -> Array:
 			"grounded": e.grounded and not e.pinned, "age": e.age, "despawn": e.despawn,
 			"pickup_delay": e.pickup_delay, "bag": e.bag.duplicate(true),
 		}
+		if e.dna != 0:   # семечко помнит дерево (ADR-019 § 4.6)
+			rec["dna"] = e.dna
 		if e.bag_owner != 0:   # мешок погибшего в сети — чей (MP-I, #94)
 			rec["bag_owner"] = e.bag_owner
 		if e.dropped_by != 0:   # выброшена и ждёт, пока бросивший отойдёт (#948)
@@ -492,6 +494,7 @@ static func _place_items(list: Array) -> void:
 			more.global_position = it.get("pos", Vector2.ZERO) + Vector2(4.0 * extra, 0.0)
 			World.add_world_node(more)
 		e.despawn = bool(it.get("despawn", true))
+		e.dna = Plant.seed_memory(e.item_id, int(it.get("dna", 0)))
 		e.bag = _convert_stack_list(Array(it.get("bag", [])))
 		e.bag_owner = int(it.get("bag_owner", 0))
 		# Выброшенная вещь: кто бросил, файл не помнит — она ждёт, пока рядом не останется никого.
@@ -662,7 +665,12 @@ static func _convert_stack_list(list: Array) -> Array:
 	var out: Array = []
 	for e in list:
 		if e is Array and e.size() >= 2:
-			for pair in convert_legacy(int(e[0]), int(e[1])):
+			var conv: Array = convert_legacy(int(e[0]), int(e[1]))
+			# Семечко с памятью (третье поле, #955) — не устаревший предмет: память остаётся.
+			if e.size() > 2 and conv.size() == 1 and int(conv[0][0]) == int(e[0]):
+				out.append([int(e[0]), int(conv[0][1]), int(e[2])])
+				continue
+			for pair in conv:
 				out.append(pair)
 		elif e is Dictionary:
 			var d: Dictionary = e.duplicate()
