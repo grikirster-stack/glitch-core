@@ -709,6 +709,11 @@ const SALAMANDER_LAVA_K: float = 0.8
 const PENGUIN_SWIM_K: float = 1.0
 const PENGUIN_DIVE_K: float = 1.6
 const PENGUIN_WALK_K: float = 0.8
+## Горное зелье Гор (ADR-029 § 16): POTION_TIME секунд котик — крот. Раз в MOLE_SENSE_PERIOD
+## секунд неразведанная руда в круге MOLE_SENSE_RADIUS клеток проступает в тумане (вдвое дальше
+## обзора под землёй, FOG_RADIUS). Камень не открывается; копает крот как котик.
+const MOLE_SENSE_RADIUS: int = 16
+const MOLE_SENSE_PERIOD: float = 0.5
 
 # ---------------------------------------- Котёнок на крыше (docs/adr/0027-roof-kitten.md)
 ## Событие дня в Мурграде: малыш жителя сидит на крыше своего дома и боится слезть. Наград

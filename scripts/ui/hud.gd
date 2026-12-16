@@ -169,6 +169,10 @@ const HINT_ICE_POTION: String = "ПКМ — выпить зелье: нырнё�
 const TOUCH_ICE_POTION: String = "Тапни — выпить зелье: нырнёшь подо лёд"   # i18n: таблица
 const HINT_PENGUIN: String = "Ты пингвин — под водой воздух не кончается! Ещё %d с"   # i18n: таблица
 const HINT_PENGUIN_WET: String = "Зелье кончилось — всплывай, воздуха хватит"   # i18n: таблица
+## Горное зелье в лапе и крот (ADR-029 § 16): как пить и сколько ещё чуять руду.
+const HINT_MOUNTAIN_POTION: String = "ПКМ — выпить зелье: почуешь руду сквозь камень"   # i18n: таблица
+const TOUCH_MOUNTAIN_POTION: String = "Тапни — выпить зелье: почуешь руду сквозь камень"   # i18n: таблица
+const HINT_MOLE: String = "Ты крот — руда видна сквозь камень! Ещё %d с"   # i18n: таблица
 ## Зелье кончилось, а котику тут тесно (ADR-029, этап К2): мышка ждёт простора.
 const HINT_MOUSE_TIGHT: String = "Котику тут тесно: выберись на простор"   # i18n: таблица
 ## Ближе этого котик-ниндзя «рядом», px: чуть дальше, чем он держится от героя.
@@ -1254,6 +1258,9 @@ func _hint_for(_pos: Vector2) -> String:
 			return tr(TOUCH_LEDGE) if UI.touch_on else tr(HINT_LEDGE)
 		if place == "" and not player.on_ledge and player.ledge_lands < HINT_LEDGE_TIMES and player.under_ledge():
 			return tr(TOUCH_LEDGE_UP) if UI.touch_on else tr(HINT_LEDGE_UP)
+		# Крот (ADR-029 § 16): когда сказать больше нечего — сколько ещё он чует руду.
+		if place == "" and player.is_mole():
+			return tr(HINT_MOLE) % ceili(player.mole_t)
 		if place == "" and player.tired():
 			return tr(HINT_TIRED)
 		return place
@@ -1551,6 +1558,8 @@ func _place_hint() -> String:
 		return tr(TOUCH_FIRE_POTION) if UI.touch_on else tr(HINT_FIRE_POTION)
 	if not st.is_empty() and DB.item_place(st.id) == "wave:penguin":
 		return tr(TOUCH_ICE_POTION) if UI.touch_on else tr(HINT_ICE_POTION)
+	if not st.is_empty() and DB.item_place(st.id) == "wave:mole":
+		return tr(TOUCH_MOUNTAIN_POTION) if UI.touch_on else tr(HINT_MOUNTAIN_POTION)
 	if not st.is_empty() and DB.item_place(st.id).begins_with("wave:"):
 		return tr(TOUCH_FEATHER) if UI.touch_on else tr(HINT_FEATHER)
 	# Горнолыжный курорт (docs/ski.md): санки, лыжи, доска в руке; шейпер — по снегу.

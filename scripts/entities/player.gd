@@ -237,6 +237,7 @@ func _physics_process(delta: float) -> void:
 		_mouse_tick(delta)
 		_salamander_tick(delta)
 		_penguin_tick(delta)
+		_mole_tick(delta)
 		_net_puppet_tick(delta)
 		_tick_firework_trail(delta)
 		_tick_sleep_anim(delta)
@@ -252,6 +253,7 @@ func _physics_process(delta: float) -> void:
 	_mouse_tick(dt)   # мышиное зелье: сколько герой ещё мышка (ADR-029)
 	_salamander_tick(dt)   # огненное зелье: сколько герой ещё саламандра (ADR-029 § 14)
 	_penguin_tick(dt)   # ледяное зелье: сколько герой ещё пингвин (ADR-029 § 15)
+	_mole_tick(dt)   # горное зелье: сколько герой ещё крот и какую руду он чует (§ 16)
 	invuln = maxf(0.0, invuln - dt)
 	slash_cd = maxf(0.0, slash_cd - dt)
 	emp_cd = maxf(0.0, emp_cd - dt)
@@ -963,7 +965,9 @@ func net_form() -> int:
 		return FORM_HOT
 	if penguin_t > 0.0:
 		return FORM_PENGUIN
-	return FORM_WET if penguin_wet else 0
+	if penguin_wet:
+		return FORM_WET
+	return FORM_MOLE if mole_t > 0.0 else 0
 
 
 ## Тело героя сейчас малое (мышиное): владелец говорит это хосту битом ввода.
@@ -987,6 +991,8 @@ func wave_kind() -> String:
 			return "salamander"
 		"wave:penguin":
 			return "penguin"
+		"wave:mole":
+			return "mole"
 	return ""
 
 
@@ -1001,6 +1007,8 @@ func _wave_hand() -> void:
 			_drink_fire()
 		"penguin":
 			_drink_ice()
+		"mole":
+			_drink_mole()
 
 
 ## Зелье, которое пьют (мышиное, зелья краёв), а не перо: на телефоне кнопка — «выпить».
@@ -1129,11 +1137,14 @@ func _net_apply_form(form: int) -> void:
 	# как есть.
 	var fire: bool = form == FORM_SALAMANDER or form == FORM_HOT
 	var ice: bool = form == FORM_PENGUIN or form == FORM_WET
+	var mole: bool = form == FORM_MOLE
 	if not fire and is_salamander():
 		salamander_reset()
 	if not ice and is_penguin():
 		penguin_reset()
-	if (fire or ice) and is_mouse():
+	if not mole and is_mole():
+		mole_reset()
+	if (fire or ice or mole) and is_mouse():
 		mouse_reset()
 	if form == FORM_SALAMANDER and salamander_t <= 0.0:
 		salamander_begin()
@@ -1147,6 +1158,8 @@ func _net_apply_form(form: int) -> void:
 		penguin_t = 0.0
 		penguin_wet = true
 		queue_redraw()
+	if mole and mole_t <= 0.0:
+		mole_begin()
 	if net_role == NetRole.PUPPET:
 		if form == FORM_MOUSE:
 			if mouse_t <= 0.0:
@@ -1158,7 +1171,7 @@ func _net_apply_form(form: int) -> void:
 		elif is_mouse():
 			mouse_reset()
 		return
-	if fire or ice:
+	if fire or ice or mole:
 		return
 	match form:
 		FORM_MOUSE:
@@ -1251,15 +1264,15 @@ func is_salamander() -> bool:
 	return salamander_t > 0.0 or salamander_hot
 
 
-## Котик хоть как-то превращён — птичка, мышка, саламандра или пингвин: второе превращение не
-## начнётся. Лапы у саламандры и пингвина работают (is_shaped — нет): копать — их дело.
+## Котик хоть как-то превращён — птичка, мышка или зельем края: второе превращение не начнётся.
+## Лапы у саламандры, пингвина и крота работают (is_shaped — нет): копать — их дело.
 func transformed() -> bool:
 	return is_shaped() or land_formed()
 
 
-## Превращён зельем края (саламандра, пингвин): лапы работают, но второе зелье и перо не идут.
+## Превращён зельем края (саламандра, пингвин, крот): лапы работают, но второе зелье и перо не идут.
 func land_formed() -> bool:
-	return is_salamander() or is_penguin()
+	return is_salamander() or is_penguin() or is_mole()
 
 
 ## Второе превращение не начнётся, пока не кончилось первое: сказать почему — значком того
@@ -1267,6 +1280,8 @@ func land_formed() -> bool:
 func _two_forms() -> void:
 	if is_penguin():
 		_notify(TWO_FORMS, ICE_COLOR, IDs.I.ICE_POTION)
+	elif is_mole():
+		_notify(TWO_FORMS, MOLE_COLOR, IDs.I.MOUNTAIN_POTION)
 	else:
 		_notify(TWO_FORMS, FIRE_COLOR, IDs.I.FIRE_POTION)
 
@@ -1490,6 +1505,128 @@ func penguin_blinks() -> bool:
 	return penguin_t > 0.0 and penguin_t <= Balance.POTION_WARN and fmod(penguin_t, 0.3) < 0.15
 
 
+# --- Горное зелье Гор (ADR-029 § 16, этап К3): выпил — и полминуты крот-рудознатец.
+## Сколько секунд герой ещё крот; 0 — котик. Считает тот, кто считает героя; владельцу и
+## марионеткам — байт формы, остаток для мигания они ведут сами.
+var mole_t: float = 0.0
+## Сколько клеток руды крот открыл в тумане: за это зелье (слова в конце) и за всё время.
+var mole_found: int = 0
+var mole_found_all: int = 0
+## Сколько раз герой становился кротом (сценарии).
+var mole_turns: int = 0
+var _mole_sense_t: float = 0.0
+const MOLE_COLOR: Color = Color(0.86, 0.7, 0.45)
+const MOLE_GO: String = "Ты крот! Руда вокруг видна сквозь камень и темноту — копай к ней. Полминуты."   # i18n: таблица
+const MOLE_FOUND: String = "Крот почуял руду — клеток с рудой на карте: %d."   # i18n: таблица
+## Форма героя в пакетах сети: крот. Особого конца у него нет — срок вышел, и он котик.
+const FORM_MOLE: int = 7
+
+
+## Герой сейчас крот.
+func is_mole() -> bool:
+	return mole_t > 0.0
+
+
+## Выпить горное зелье из лапы: зелье потрачено, герой — крот. Зовёт тот, кто считает героя.
+func _drink_mole() -> void:
+	if dead or editing:
+		return
+	if transformed():
+		_two_forms()
+		return
+	_spend_hand()
+	mole_begin()
+	_sfx_here("mine", -6.0, 0.7)
+	_notify(MOLE_GO, MOLE_COLOR, IDs.I.MOUNTAIN_POTION)
+
+
+## Стать кротом на seconds секунд. Птичка и мышка им не становятся. Чуять руду — сразу.
+func mole_begin(seconds: float = Balance.POTION_TIME) -> void:
+	if seconds <= 0.0 or is_shaped():
+		return
+	if not is_mole():
+		mole_turns += 1
+		mole_found = 0
+	mole_t = seconds
+	_mole_sense_t = 0.0
+	queue_redraw()
+
+
+## Срок вышел (или крот кончился раньше: уснул, вошёл в дом, сел в гондолу) — сразу котик.
+## Сколько руды почуял — словами: она осталась на карте.
+func mole_over() -> void:
+	if not is_mole():
+		return
+	mole_t = 0.0
+	queue_redraw()
+	if dead:
+		return
+	_sfx_here("place", -12.0, 0.8)
+	_notify(POTION_OVER, MOLE_COLOR, IDs.I.MOUNTAIN_POTION)
+	if mole_found > 0:
+		_notify(Tr.pack(MOLE_FOUND, [mole_found]), MOLE_COLOR, IDs.I.MOUNTAIN_POTION)
+
+
+## Сразу котик: погиб, ушёл в редактор карты, сценарий ставит героя заново.
+func mole_reset() -> void:
+	mole_t = 0.0
+	queue_redraw()
+
+
+## Кадр горного зелья. Руду у любого героя-крота чует любой процесс — туман у всех общий, как
+## круг обзора (World._explore_tick, NetWorld._explore_others). Срок ведёт тот, кто считает героя;
+## владелец и марионетка только убавляют остаток для рисунка — конец придёт байтом формы.
+func _mole_tick(dt: float) -> void:
+	if not is_mole():
+		return
+	_mole_sense_t -= dt
+	if _mole_sense_t <= 0.0:
+		_mole_sense_t = Balance.MOLE_SENSE_PERIOD
+		_mole_sense()
+	if net_role == NetRole.OWNER or net_role == NetRole.PUPPET:
+		mole_t = maxf(0.05, mole_t - dt)
+		return
+	mole_t -= dt
+	# Уснул, погиб, сел в гондолу, вошёл в дом — крот кончился раньше срока. Остаток — чуть
+	# больше нуля: mole_over зовут, пока герой ещё крот.
+	if mole_t <= 0.0 or dead or sleeping or riding >= 0 or net_ride or house != null or net_inside:
+		mole_t = maxf(mole_t, 0.01)
+		mole_over()
+
+
+## Неразведанная руда (Pharos.ORES) в круге Balance.MOLE_SENSE_RADIUS проступает в тумане.
+## Камень и землю не открывает. Возвращает, сколько клеток открылось.
+func _mole_sense() -> int:
+	if World.explored.is_empty() or indoors():
+		return 0
+	var c: Vector2i = World.world_to_cell(global_position)
+	var r: int = Balance.MOLE_SENSE_RADIUS
+	var rr: int = r * r + r
+	var cells: Array = []
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			if dx * dx + dy * dy > rr:
+				continue
+			var cc: Vector2i = c + Vector2i(dx, dy)
+			if Pharos.ORES.has(World.get_tile_v(cc)) and not World.is_explored(cc):
+				cells.append(cc)
+	var n: int = World.reveal_cells(cells)
+	if n <= 0:
+		return 0
+	mole_found += n
+	mole_found_all += n
+	if _net_view():
+		_sfx_self("pickup", -14.0, 1.6)
+	for k in mini(n, 4):
+		_chip_self(cells[k], MOLE_COLOR)   # искорки над первыми найденными жилами
+	return n
+
+
+## Рисунок мигает между кротом и котиком: последние Balance.POTION_WARN секунд срока.
+func mole_blinks() -> bool:
+	return mole_t > 0.0 and mole_t <= Balance.POTION_WARN and fmod(mole_t, 0.3) < 0.15
+
+
 # --- Редактор карты (docs/adr/0011-workshop.md, этап М5).
 ## В редакторе котика на карте нет: он невидим, не падает, клавиш и мыши не слышит и висит
 ## над миром (GHOST_Y) — как «сервер» выделенного сервера. Мир его не замечает: плитка не
@@ -1510,6 +1647,7 @@ func set_editing(on: bool, at: Vector2 = Vector2.INF) -> void:
 		mouse_reset()
 		salamander_reset()
 		penguin_reset()
+		mole_reset()
 		set_flying(false)
 		if gliding:
 			_close_wings()
@@ -6814,6 +6952,7 @@ func _die() -> void:
 	mouse_reset()   # и мышкой тоже: зелье кончается вместе с героем (ADR-029)
 	salamander_reset()   # и саламандрой (ADR-029 § 14)
 	penguin_reset()   # и пингвином (§ 15)
+	mole_reset()   # и кротом (§ 16)
 	sleeping = false
 	sleep_bed = false
 	vel = Vector2.ZERO
@@ -6937,6 +7076,10 @@ func _draw() -> void:
 	# Пингвин (ледяное зелье, § 15): стоит или едет на пузе; перед концом мигает.
 	if is_penguin() and not penguin_blinks():
 		_draw_penguin()
+		return
+	# Крот (горное зелье, § 16): стоит на задних лапах; перед концом мигает.
+	if is_mole() and not mole_blinks():
+		_draw_mole()
 		return
 	# Рисунок героя — шов Avatar (ADR-002 § 4.6): тот же для превью меню,
 	# товарищей по сети и двойника. Фигура уже отзеркалена по facing (body_layout).
@@ -7174,6 +7317,46 @@ func _draw_penguin() -> void:
 	# Бубенчик на шее — как у котика.
 	_mouse_px(0.0 + sway, y0 + 6.0, 2.0, 2.0, bell)
 	_draw_mining_fx(Vector2(float(facing) * 6.0, y0 + 11.0))
+
+
+## Крот (горное зелье, ADR-029 § 16): ростом с котика стоит на задних лапах; бархатная шубка в
+## тон окраса котика, розовые нос и большие лапы-лопатки, глазки-бусинки, на шее — бубенчик.
+## Рисунок зеркалит _mouse_px.
+func _draw_mole() -> void:
+	GroundShadow.draw(self, foot_point(), on_ground, 11.0)
+	var coat: Color = Avatar.cat_coat(look)["base"] if Avatar.is_cat(look) else Color("#6A5A50")
+	var fur: Color = Color("#3A3036").lerp(coat, 0.18)
+	var fur_hi: Color = fur.lightened(0.18)
+	var pink: Color = Color("#F4A3B4")
+	var dark: Color = Color("#1E181C")
+	var bell: Color = Color("#F2C230")
+	if _hit_flash > 0.0:
+		fur = fur.lerp(Color(1.0, 0.45, 0.45), 0.6)
+	var foot: float = body.y * 0.5
+	var running: bool = absf(vel.x) > MOVE_EPS
+	var step: float = float((int(walk_anim / (PI * 0.5)) % 2) if running else 0)
+	var y0: float = foot - 19.0
+	# Задние лапки.
+	_mouse_px(-4.0 - step, foot - 2.0, 3.0, 2.0, pink)
+	_mouse_px(1.0 + step, foot - 2.0, 3.0, 2.0, pink)
+	# Тельце-бочонок: кромка, шубка, светлое брюшко.
+	_mouse_px(-5.0, y0 + 4.0, 10.0, 14.0, dark)
+	_mouse_px(-4.0, y0 + 5.0, 8.0, 12.0, fur)
+	_mouse_px(-1.0, y0 + 8.0, 4.0, 8.0, fur_hi)
+	# Голова: кромка, шубка, нос-хоботок, глазок.
+	_mouse_px(-4.0, y0, 8.0, 6.0, dark)
+	_mouse_px(-3.0, y0 + 1.0, 6.0, 4.0, fur)
+	_mouse_px(4.0, y0 + 2.0, 3.0, 2.0, dark)
+	_mouse_px(4.0, y0 + 2.0, 3.0, 1.0, pink)
+	_mouse_px(7.0, y0 + 2.0, 1.0, 2.0, pink)
+	_mouse_px(2.0, y0 + 2.0, 1.0, 1.0, dark)
+	# Лапы-лопатки вперёд, с коготками: копать — его дело.
+	_mouse_px(3.0, y0 + 8.0, 5.0, 3.0, dark)
+	_mouse_px(4.0, y0 + 8.0, 4.0, 2.0, pink)
+	_mouse_px(7.0, y0 + 8.0, 1.0, 1.0, Color.WHITE)
+	# Бубенчик на шее — как у котика.
+	_mouse_px(0.0, y0 + 5.0, 2.0, 2.0, bell)
+	_draw_mining_fx(Vector2(float(facing) * 6.0, y0 + 10.0))
 
 
 ## Перо погасло в воздухе: котик держит над головой пёрышко и опускается на нём. Рисунок
@@ -7589,6 +7772,8 @@ func save_state() -> Dictionary:
 		"fire": salamander_t, "fire_hot": salamander_hot,
 		# Ледяное зелье (§ 15): сколько секунд герой ещё пингвин и всплывает ли он без срока.
 		"ice": penguin_t, "ice_wet": penguin_wet,
+		# Горное зелье (§ 16): сколько секунд герой ещё крот.
+		"mole": mole_t,
 	}
 
 
@@ -7698,6 +7883,12 @@ func load_state(d: Dictionary) -> void:
 		penguin_t = ice_left
 		penguin_wet = ice_left <= 0.0
 		penguin_turns += 1
+	# Горное зелье (§ 16): записался кротом — кротом и загрузился.
+	mole_t = 0.0
+	var mole_left: float = clampf(float(d.get("mole", 0.0)), 0.0, Balance.POTION_TIME)
+	if mole_left > 0.0 and not is_shaped() and not is_salamander() and not is_penguin():
+		mole_t = mole_left
+		mole_turns += 1
 	sleeping = false   # загрузка — котик проснулся
 	sleep_bed = false
 	sleep_anim = 0.0
@@ -7947,6 +8138,14 @@ func _sfx_self(id: String, v: float = 0.0, p: float = 1.0) -> void:
 		Sfx.play(id, v, p)
 	else:
 		Sfx.play_at(id, global_position, v, p)
+
+
+## Искорки у клетки, которые каждый процесс рисует сам и по сети не шлёт: чутьё крота (ADR-029
+## § 16) открывает руду в тумане у всех, и искорки над ней — тоже у всех.
+func _chip_self(cell: Vector2i, color: Color) -> void:
+	if _indoor_hidden:
+		return
+	UI.spawn_chip(cell, color)
 
 
 ## Уведомление этому герою снаружи (птица, событие мира): своему — тостом, прокси — владельцу.
