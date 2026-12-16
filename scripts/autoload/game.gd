@@ -1,5 +1,7 @@
 extends Node
 ## Глобальное состояние: время суток, волны фантомов, задания, прогресс, цель игры.
+## Строку целиком переводит notify (Tr.shown) у того, кто её видит; с подстановкой — Tr.pack.
+# i18n: таблицы notify:0
 
 signal notification(text: String, color: Color)
 signal task_completed(total: int, done: int)
@@ -112,8 +114,8 @@ func cycle_clock() -> String:
 		return ""
 	set_clock((clock_mode + 1) % Creative.CLOCK_TIMES.size())
 	if clock_mode == Creative.CLOCK_RUN:
-		return "Время: пошло само. Сейчас %s." % phase_name().to_lower()
-	return "Время: %s, часы стоят." % Creative.CLOCK_NAMES[clock_mode]
+		return Tr.pack("Время: пошло само. Сейчас %s.", [Tr.word(phase_name(), true)])
+	return Tr.pack("Время: %s, часы стоят.", [Tr.word(Creative.CLOCK_NAMES[clock_mode])])
 
 
 ## Поставить кнопку времени в положение mode. Часы переводятся без рассвета: смены в
@@ -426,10 +428,10 @@ func _farm_records() -> void:
 ## (файл мира: rules.phantoms или rules.night_danger) пугать нечем.
 func dawn_line(day: int) -> String:
 	if creative:
-		return "Утро в мастерской."
+		return "Утро в мастерской."   # i18n: таблица — строку переводит notify
 	if WorldPack.night_danger() <= 0.0:
-		return "Смена %d. Доброе утро!" % day
-	return "Смена %d. Тени стали хитрее." % day
+		return Tr.pack("Смена %d. Доброе утро!", [day])
+	return Tr.pack("Смена %d. Тени стали хитрее.", [day])
 
 
 func is_night() -> bool:
@@ -477,7 +479,7 @@ func notify(text: String, color: Color = Color(0.85, 0.9, 1.0), icon: int = 0) -
 func complete_task() -> void:
 	tasks_done += 1
 	task_completed.emit(tasks_total, tasks_done)
-	notify("Задание выполнено! (%d/%d)" % [tasks_done, tasks_total], Color(0.4, 0.95, 0.6))
+	notify(Tr.pack("Задание выполнено! (%d/%d)", [tasks_done, tasks_total]), Color(0.4, 0.95, 0.6))
 
 
 # ---------------------------------------------------------- ЧЕРТЕЖИ (#169)
@@ -621,6 +623,7 @@ func phase_name() -> String:
 const OBJECTIVE_STAGES: int = 6
 const OBJECTIVE_CHECK_INTERVAL: float = 0.25
 ## Названия этапов для HUD и инвентаря (индекс — номер этапа).
+# i18n: таблица — переводит показ (HUD, objective_text)
 const OBJECTIVE_TITLES: Array = [
 	"", "ПОСТАВЬ ГОРЕЛКУ", "ДОБУДЬ РУДУ", "ПЕРЕЖИВИ НОЧЬ",
 	"ЗАЖГИ ДУГИ", "ЗАПУСТИ ЯДРО", "УДЕРЖИ СИГНАЛ",
@@ -953,6 +956,7 @@ func arc_need() -> int:
 ## Имя дуги по её биту (CORE_ARC_COLOR): «Зелёная дуга».
 const ARC_TITLE: Array[String] = ["Красная", "Зелёная", "Синяя", "Жёлтая", "Голубая", "Пурпурная", "Белая"]   # i18n: таблица
 ## «Зажги … дугу» — карточка заправки котолёта (Voyage.card).
+# i18n: таблица — переводит карточка котолёта
 const ARC_TITLE_ACC: Array[String] = ["красную", "зелёную", "синюю", "жёлтую", "голубую", "пурпурную", "белую"]
 ## Как зажечь дугу — коротко, для плашки над хотбаром (вместе с «· [X] — забрать» влезает).
 # i18n: таблица
@@ -960,6 +964,7 @@ const ARC_HOW_SHORT: Array[String] = ["луч горелки с углём", "л
 		"луч горелки с кристаллом", "смешай красный и зелёный", "смешай зелёный и синий",
 		"смешай красный и синий", "белый луч коллектора"]
 ## То же целой фразой — её говорит E у ядра.
+# i18n: таблица — переводит получатель (core_arc_help, Tr.word)
 const ARC_HOW: Array[String] = [
 	"поставь рядом горелку, загрузи уголь и направь луч в ядро",
 	"загрузи в горелку медную руду и направь луч в ядро",
@@ -997,13 +1002,15 @@ func core_arc_help() -> String:
 	var i: int = core_next_arc()
 	if i < 0:
 		return ""
-	var text: String = "Дуг %d из %d. Дальше %s: %s." % [core_arc_count(), arc_need_count(),
-			ARC_TITLE[i].to_lower(), ARC_HOW[i]]
+	# Строку слышит и герой клиента (Player._notify): шаблон и слова переводит он сам (Tr.pack).
+	var tail: String = ""
 	if i >= 3 and i <= 5 and not has_blueprint("MIXER"):
-		text += " Чертёж смесителя даст терминал: подержи у него E."
+		tail = Tr.word(" Чертёж смесителя даст терминал: подержи у него E.")
 	elif core_arc_count() == 0:
-		text += " Зажжённая дуга не гаснет."
-	return text
+		tail = Tr.word(" Зажжённая дуга не гаснет.")
+	# TRANSLATORS: сколько дуг горит, какая следующая (со строчной) и как её зажечь; в конце — совет с пробелом или пусто
+	return Tr.pack("Дуг %d из %d. Дальше %s: %s.%s", [core_arc_count(), arc_need_count(),
+			Tr.word(ARC_TITLE[i], true), Tr.word(ARC_HOW[i]), tail])
 
 
 ## Сколько дуг нужно зажечь: 7 в главе, 6 в свободной игре.
@@ -1060,9 +1067,9 @@ func _shaft_mouth() -> Vector2i:
 ## Строка этапа для HUD/инвентаря: «ЦЕЛЬ 2/3: СОБРАТЬ РЕЛЕЙ», на удержании — с отсчётом.
 func objective_text() -> String:
 	var s: int = clampi(objective_stage, 1, OBJECTIVE_STAGES)
-	var head: String = "ЦЕЛЬ %d/%d: %s" % [s, OBJECTIVE_STAGES, OBJECTIVE_TITLES[s]]
+	var head: String = Tr.s("ЦЕЛЬ %d/%d: %s") % [s, OBJECTIVE_STAGES, Tr.s(OBJECTIVE_TITLES[s])]
 	if relay_active:
-		head += " — %d с" % ceili(relay_timer)
+		head += Tr.s(" — %d с") % ceili(relay_timer)
 	return head
 
 
@@ -1094,7 +1101,7 @@ func _enter_stage(s: int) -> void:
 	var bp: Vector2 = _core_pos()
 	match s:
 		2:
-			notify("Цель 2/6: накопай %d руды. Камень и глина не считаются." % Balance.FREE_ORE_NEED,
+			notify(Tr.pack("Цель 2/6: накопай %d руды. Камень и глина не считаются.", [Balance.FREE_ORE_NEED]),
 					Color(0.95, 0.85, 0.45))
 		3:
 			notify("Цель 3/6: переживи ночь. Дождись рассвета.", Color(0.7, 0.75, 1.0))
@@ -1106,7 +1113,7 @@ func _enter_stage(s: int) -> void:
 			UI.flash_ring(bp, RELAY_COLOR)
 			Sfx.play("power", -8.0)
 		6:
-			notify("Цель 6/6: удержать сигнал %d с. Тени идут — держись у ядра!" % int(RELAY_TIME), RELAY_COLOR)
+			notify(Tr.pack("Цель 6/6: удержать сигнал %d с. Тени идут — держись у ядра!", [int(RELAY_TIME)]), RELAY_COLOR)
 			UI.flash_ring(bp, RELAY_COLOR)
 
 
@@ -1222,7 +1229,7 @@ func _tick_relay(dt: float) -> void:
 	relay_timer -= dt
 	for r in RELAY_REMINDERS:
 		if before > float(r) and relay_timer <= float(r) and relay_timer > 0.0:
-			notify("Сигнал: осталось %d с." % int(r), Color(0.6, 0.95, 1.0))
+			notify(Tr.pack("Сигнал: осталось %d с.", [int(r)]), Color(0.6, 0.95, 1.0))
 	if relay_timer <= 0.0:
 		_signal_finish()
 
@@ -1262,7 +1269,7 @@ func cat_returned() -> void:
 		return
 	cat_state = CatState.RECHARGE
 	cat_charge = 0.0
-	notify("Кот в ядре. Ему нужен луч — %d с." % int(Balance.CAT_RECHARGE), Color(0.7, 0.85, 1.0))
+	notify(Tr.pack("Кот в ядре. Ему нужен луч — %d с.", [int(Balance.CAT_RECHARGE)]), Color(0.7, 0.85, 1.0))
 
 
 ## Маска луча, упёршегося в ядро. В клетке приёмника color_at пуст: луч обрывается перед ней.
@@ -1317,7 +1324,7 @@ var village: Array = Village.fresh_state()
 ## Разговор героя p с жителем i (хост): принять принесённое, выдать награду.
 ## Возвращает реплику жителя (её показывает облачко и уведомление тому, кто говорил).
 ## Строка героям, когда жители выполненным заданием «узнали» их (docs/workers.md § 8).
-const STALL_OPENED: String = "Жители теперь знают тебя! В рюкзаке появился рецепт прилавка: поставь его у дома — и горожане придут за покупками."
+const STALL_OPENED: String = "Жители теперь знают тебя! В рюкзаке появился рецепт прилавка: поставь его у дома — и горожане придут за покупками."   # i18n: таблица — переводит сток tell
 
 
 func village_talk(p, i: int) -> String:
@@ -1410,6 +1417,7 @@ const LOCK_QUEST_FISH: int = 12
 ## Награда: мигалка и задержки — собрать мелодию, что играет сама; и чип «Нейрон» —
 ## перцептрон в одной клетке (рецепт нейрона открывается, когда чип побывал в руках).
 const LOCK_QUEST_REWARD: Array = [[IDs.I.BLINKER, 1], [IDs.I.DELAY, 4], [IDs.I.NEURON, 1]]
+# i18n: таблица — реплику переводит _lock_quest_talk
 const LOCK_QUEST_OFFER: String = "Мур! По ночам к телескопу лезут тени. Собери у входа в обсерваторию кодовый замок: дверь на луче, которая открывается, только когда включены два рычага. Схема — в тетради схем (J → «Тетрадь схем»). Будет готово — открой дверь своим кодом и позови меня!"
 
 
@@ -1423,7 +1431,8 @@ func _lock_quest_talk(p) -> String:
 		if not logic_open or can_hand_in:
 			return ""
 		lock_quest = 1
-		return LOCK_QUEST_OFFER
+		# Реплику жителя собирает хост на своём языке (как Village.talk): герою клиента — его словами.
+		return Tr.s(LOCK_QUEST_OFFER)
 	var npc = World.village_npcs[Village.STARGAZER]
 	if npc == null or not is_instance_valid(npc):
 		return ""
@@ -1438,10 +1447,10 @@ func _lock_quest_talk(p) -> String:
 		if left > 0:
 			ItemEntity.drop(int(r[0]), left, p.global_position)
 	give_fish(p, LOCK_QUEST_FISH)
-	var trap: String = " И ловушка для чужих — хитро!" if int(res["traps"]) > 0 else ""
-	return ("Замок работает: %d рычага держат дверь, без кода не войти!%s Держи мигалку и четыре задержки — " +
-			"собери мелодию, что играет сама (в тетради — «Мелодия»). А это чип «Нейрон»: перцептрон в одной " +
-			"клетке, он сам учится на примерах!") % [int(res["keys"]), trap]
+	var trap: String = Tr.s(" И ловушка для чужих — хитро!") if int(res["traps"]) > 0 else ""
+	# TRANSLATORS: %d — сколько рычагов держат дверь (два и больше), %s — «И ловушка…» с пробелом или пусто
+	return Tr.s("Замок работает: %d рычага держат дверь, без кода не войти!%s Держи мигалку и четыре задержки — собери мелодию, что играет сама (в тетради — «Мелодия»). А это чип «Нейрон»: перцептрон в одной клетке, он сам учится на примерах!") \
+			% [int(res["keys"]), trap]
 
 
 ## Тетрадь этого мира (SchemeBook «Схемы этого мира»): схемы, которые котики
@@ -1501,7 +1510,7 @@ func add_world_scheme(s: Dictionary) -> void:
 	var by: String = String(c["by"])
 	# Название дала тетрадь по числу блоков («Схема на 7 блоков»): у двух разных схем одного
 	# автора оно совпадает — вторая получает номер, а не затирает первую.
-	if String(c["title"]).begins_with("Схема на "):
+	if String(c["title"]).begins_with("Схема на "):   # i18n: нет — сверка с ключом названия схемы (SchemeBook пишет ключ)
 		var base: String = String(c["title"])
 		var n: int = 1
 		var taken: bool = true
@@ -1599,19 +1608,19 @@ func village_hint_text(from: Vector2) -> String:
 	if World.village_cell.x < 0:
 		return ""
 	var dx: float = World.cell_to_world(World.village_cell).x - from.x
-	var side: String = "направо →" if dx > 0.0 else "← налево"
+	var side: String = Tr.word("направо →") if dx > 0.0 else Tr.word("← налево")
 	match World.village_mode:
 		World.V_SKY:
 			if not World.village_way_trees.is_empty():
-				return "Котики Мурграда живут на острове в небе: иди %s по табличкам, у последней лезь вверх по лиане ↑" % side
-			return "Котики Мурграда живут на острове в небе: иди %s по табличкам и смотри вверх ↑" % side
+				return Tr.pack("Котики Мурграда живут на острове в небе: иди %s по табличкам, у последней лезь вверх по лиане ↑", [side])
+			return Tr.pack("Котики Мурграда живут на острове в небе: иди %s по табличкам и смотри вверх ↑", [side])
 		World.V_DEEP:
 			if World.village_well.x >= 0:
-				return "Котики Мурграда живут глубоко под землёй: иди %s по табличкам, у последней лезь вниз по лиане ↓" % side
-			return "Котики Мурграда живут глубоко под землёй: иди %s по табличкам, у последней копай вниз ↓" % side
+				return Tr.pack("Котики Мурграда живут глубоко под землёй: иди %s по табличкам, у последней лезь вниз по лиане ↓", [side])
+			return Tr.pack("Котики Мурграда живут глубоко под землёй: иди %s по табличкам, у последней копай вниз ↓", [side])
 	if absf(dx) < 30.0 * World.TILE:
 		return ""
-	return "Котики Мурграда ждут тебя: иди %s по табличкам" % side
+	return Tr.pack("Котики Мурграда ждут тебя: иди %s по табличкам", [side])
 
 
 ## «Горячо-холодно»: ближе VILLAGE_WARM клеток — «Слышно мурчание!», ближе VILLAGE_HOT —
@@ -1641,21 +1650,21 @@ func _tick_village_warmth() -> void:
 	if dist < 12.0 or World.is_explored(World.village_cell + Vector2i(0, -2)):
 		village_warmth = 3
 		return
-	var where: String = "впереди"
+	var where: String = Tr.word("впереди")
 	if d.y < -6.0:
-		where = "наверху ↑"
+		where = Tr.word("наверху ↑")
 	elif d.y > 6.0:
-		where = "внизу ↓"
+		where = Tr.word("внизу ↓")
 	elif d.x > 0.0:
-		where = "справа →"
+		where = Tr.word("справа →")
 	else:
-		where = "← слева"
+		where = Tr.word("← слева")
 	if dist < VILLAGE_HOT and village_warmth < 2:
 		village_warmth = 2
-		notify("Совсем рядом! Мурград %s" % where, Color(1.0, 0.8, 0.95))
+		notify(Tr.pack("Совсем рядом! Мурград %s", [where]), Color(1.0, 0.8, 0.95))
 	elif dist < VILLAGE_WARM and village_warmth < 1:
 		village_warmth = 1
-		notify("Слышно мурчание! Мурград где-то %s" % where, Color(1.0, 0.85, 0.9))
+		notify(Tr.pack("Слышно мурчание! Мурград где-то %s", [where]), Color(1.0, 0.85, 0.9))
 
 
 # ------------------------------------------------------------ ПЛОДЫ (Plant, docs/cats.md)
@@ -1912,7 +1921,7 @@ func plant_fell(i: int, dna: int = -1, by: String = "") -> Array:
 func plant_seed(p, seed_id: int, cell: Vector2i) -> String:
 	var kind: String = World.seed_kind(seed_id)
 	if kind == "":
-		return "Это не семечко"
+		return "Это не семечко"   # i18n: таблица — причину переводит сток героя
 	var why: String = World.plant_denial(kind, cell)
 	if why != "":
 		return why
@@ -2006,14 +2015,14 @@ func fish_local(n: int) -> void:
 		return   # мастерская профиль не трогает: рыбок там не зарабатывают
 	shift_fish += n
 	var total: int = Profile.add_fish(n)
-	notify("+%d %s — всего %d (лавка героя в меню)" % [n, Lore._plural(n, PackedStringArray(["рыбка", "рыбки", "рыбок"])),
-			total], Color(1.0, 0.82, 0.5))
+	notify(Tr.pack("+%d %s — всего %d (лавка героя в меню)", [n, Tr.plural(n, ["рыбка", "рыбки", "рыбок"]), total]),
+			Color(1.0, 0.82, 0.5))
 	# Хватает на навык котика — подсказать, где учиться (раз за смену).
 	var cheap: int = Skills.cheapest_next(Skills.load_profile(), WormPets.trips_of(local_player))
 	if cheap > 0 and total >= cheap and _skill_hint_day != day_number:
 		_skill_hint_day = day_number
-		notify("Рыбок хватает на навык котика! %s" % ("Пауза → «Навыки котика»" if UI.touch_on
-				else "[K] — навыки котика"), Color(1.0, 0.9, 0.55))
+		notify(Tr.pack("Рыбок хватает на навык котика! %s", [Tr.word("Пауза → «Навыки котика»") if UI.touch_on
+				else Tr.word("[K] — навыки котика")]), Color(1.0, 0.9, 0.55))
 
 
 ## Сценарии кошелёк не трогают, пока сценарий сам не разрешит.
@@ -2657,7 +2666,7 @@ func continue_run() -> void:
 		return
 	signal_sent = true
 	set_state(State.PLAYING)
-	notify("Остаёмся. Смена %d · сигнал отправлен." % day_number, Color(0.4, 1.0, 0.8))
+	notify(Tr.pack("Остаёмся. Смена %d · сигнал отправлен.", [day_number]), Color(0.4, 1.0, 0.8))
 
 
 ## Попытка запустить ядро (E 3 с). Свободная игра — этапы 1–3 и семь дуг.
@@ -2683,18 +2692,18 @@ func _try_finish_parts(hero = null) -> bool:
 	for id in relay_req.keys():
 		var have: int = relay_count(id)
 		if have < int(relay_req[id]):
-			missing.append("%s (%d/%d)" % [DB.item_name(id), have, int(relay_req[id])])
+			missing.append(Tr.pack("%s (%d/%d)", [Tr.word(DB.item_name(id)), have, int(relay_req[id])]))
 	if not missing.is_empty():
 		if not given.is_empty():
-			_relay_say(hero, "В ядро сдано: " + ", ".join(given), RELAY_COLOR, true)
-		_relay_say(hero, "Ядру не хватает: " + ", ".join(missing), Color(1.0, 0.6, 0.4), false)
+			_relay_say(hero, Tr.pack("В ядро сдано: %s", [Tr.join(given)]), RELAY_COLOR, true)
+		_relay_say(hero, Tr.pack("Ядру не хватает: %s", [Tr.join(missing)]), Color(1.0, 0.6, 0.4), false)
 		return false
 	relay_have = {}
 	_net_relay_changed()
 	relay_active = true
 	relay_timer = RELAY_TIME
 	_core_cat_hatched = false
-	notify("ЯДРО ЗАПУЩЕНО! Держитесь %d секунд." % int(RELAY_TIME), RELAY_COLOR)
+	notify(Tr.pack("ЯДРО ЗАПУЩЕНО! Держитесь %d секунд.", [int(RELAY_TIME)]), RELAY_COLOR)
 	Sfx.play("power", -2.0)
 	update_objective()
 	return true
@@ -2716,7 +2725,7 @@ func relay_deposit(hero) -> Array:
 			continue
 		hero.inv.remove_id(id, n)
 		relay_have[id] = relay_count(id) + n
-		given.append("%s ×%d" % [DB.item_name(id), n])
+		given.append(Tr.pack("%s ×%d", [Tr.word(DB.item_name(id)), n]))   # слово для Tr.pack: переведёт тот, кому скажут
 	if not given.is_empty():
 		_net_relay_changed()
 	return given
@@ -2727,7 +2736,7 @@ func _relay_say(hero, text: String, color: Color, team: bool) -> void:
 	if not Net.is_online():
 		notify(text, color)
 	elif team:
-		NetCoop.team_notify("%s: %s" % [String(hero.nick), text], color)
+		NetCoop.team_notify(Tr.pack("%s: %s", [String(hero.nick), text]), color)
 	else:
 		hero._notify(text, color)
 
@@ -2750,7 +2759,7 @@ func core_launch() -> bool:
 	relay_active = true
 	relay_timer = RELAY_TIME
 	_core_cat_hatched = false
-	notify("ЯДРО ЗАПУЩЕНО! Держитесь %d секунд." % int(RELAY_TIME), RELAY_COLOR)
+	notify(Tr.pack("ЯДРО ЗАПУЩЕНО! Держитесь %d секунд.", [int(RELAY_TIME)]), RELAY_COLOR)
 	Sfx.play("power", -2.0)
 	UI.flash_ring(_core_pos(), Color.WHITE)
 	_net_core_changed()
@@ -2759,12 +2768,14 @@ func core_launch() -> bool:
 
 
 ## Почему ядро сейчас не запускается. Пусто — ворота открыты (или это не наш случай).
-## Белый луч в перечень не входит: свободной игре нужны шесть цветных дуг.
+## Белый луч в перечень не входит: свободной игре нужны шесть цветных дуг. Строка — для сверки
+## (HUD._beacon_hint смотрит, пусто ли и начинается ли с «Не хватает дуг») и журнала проверок:
+## на экран она не идёт.
 func core_block_text() -> String:
 	if relay_active:
-		return "Отсчёт уже идёт"
+		return "Отсчёт уже идёт"   # i18n: нет — сверка и журнал проверок
 	if not core_placed():
-		return "Ядро не стоит"
+		return "Ядро не стоит"   # i18n: нет
 	if in_mission():
 		var missing: Array = []
 		for id in relay_req.keys():
@@ -2772,25 +2783,26 @@ func core_block_text() -> String:
 			if have < int(relay_req[id]):
 				missing.append("%s (%d/%d)" % [DB.item_name(id), have, int(relay_req[id])])
 		if not missing.is_empty():
-			return "Ядру не хватает: " + ", ".join(missing)
+			return "Ядру не хватает: " + ", ".join(missing)   # i18n: нет
 		return ""
 	if (core_arcs & arc_need()) != arc_need():
-		return "Не хватает дуг: " + ", ".join(core_missing_names())
+		return "Не хватает дуг: " + ", ".join(core_missing_names())   # i18n: нет
 	return ""
 
 
-## Чего не хватает до запуска: горелка, руда или ночь. Пусто — этапы 1–3 сданы.
+## Чего не хватает до запуска: горелка, руда или ночь. Пусто — этапы 1–3 сданы. Строка — для
+## журнала проверок (cheap_win): на экран она не идёт.
 func free_block_text() -> String:
 	var parts: Array = []
 	if not free_powered():
-		parts.append("поставь горелку")
+		parts.append("поставь горелку")   # i18n: нет — журнал проверок
 	if not free_mined():
-		parts.append("руда %d/%d" % [stats_ore, Balance.FREE_ORE_NEED])
+		parts.append("руда %d/%d" % [stats_ore, Balance.FREE_ORE_NEED])   # i18n: нет
 	if not free_night_done():
-		parts.append("переживи ночь")
+		parts.append("переживи ночь")   # i18n: нет
 	if parts.is_empty():
 		return ""
-	return "Рано запускать: " + ", ".join(parts)
+	return "Рано запускать: " + ", ".join(parts)   # i18n: нет
 
 
 ## Луч чистого цвета попал в ядро. Бит ставится один раз, дуга не гаснет.
@@ -2803,7 +2815,7 @@ func core_feed(color: int) -> void:
 		return
 	core_arcs |= bit
 	var n: int = core_arc_count()
-	notify("Дуга «%s» зажглась (%d/%d)" % [core_color_name(color), n, arc_need_count()],
+	notify(Tr.pack("Дуга «%s» зажглась (%d/%d)", [Tr.word(core_color_name(color)), n, arc_need_count()]),
 			Beams.COLOR[color])
 	UI.flash_ring(_core_pos(), Beams.COLOR[color])
 	_net_core_changed()
@@ -3245,7 +3257,7 @@ func net_apply_global(d: Dictionary) -> void:
 ## HUD и уведомление — «Сигнал без присмотра». Только в сети (решение #99): одиночный
 ## баланс откалиброван. Каждый процесс считает сам по позициям всех героев (у клиента —
 ## свой и марионетки), поэтому и его отсчёт между глобальными пакетами стоит вместе с хостом.
-const RELAY_UNATTENDED_TEXT: String = "Сигнал без присмотра: у ядра никого — отсчёт стоит."
+const RELAY_UNATTENDED_TEXT: String = "Сигнал без присмотра: у ядра никого — отсчёт стоит."   # i18n: таблица — переводит notify
 
 
 ## true — отсчёт релея сейчас идёт (в одиночной — всегда).
@@ -3366,8 +3378,8 @@ func relay_req_update() -> bool:
 	relay_req = req
 	_net_relay_changed()
 	if Net.is_online() and not relay_active and state == State.PLAYING:
-		NetCoop.team_notify("Котиков на связи: %d — ядру нужно деталей ×%.2f." % [hero_count(),
-				relay_req_scale(hero_count())], RELAY_COLOR)
+		NetCoop.team_notify(Tr.pack("Котиков на связи: %d — ядру нужно деталей ×%.2f.", [hero_count(),
+				relay_req_scale(hero_count())]), RELAY_COLOR)
 	return true
 
 
