@@ -247,6 +247,12 @@ static func card() -> Dictionary:
 		for o in post.world_orders():
 			rows.append([String(IDs.I.keys()[int(o[0])]), int(o[1])])
 		c["orders"] = rows
+		# Чего у соседа в избытке — им он расплачивается за посылки (обмен, #1078).
+		var gives: Array = []
+		for g in post.world_gives():
+			gives.append([String(IDs.I.keys()[int(g[0])]), int(g[1])])
+		if not gives.is_empty():
+			c["gives"] = gives
 	return c
 
 
@@ -315,7 +321,8 @@ static func parse_card(text: String, file_id: String) -> Dictionary:
 			"port": clampi(int(v.get("port", 0)), 0, 65535), "addrs": hosts, "t": float(v.get("t", 0.0)),
 			"players": maxi(0, int(v.get("players", 0))), "max": maxi(1, int(v.get("max", 1))),
 			"proto": int(v.get("proto", 0)), "dock": bool(v.get("dock", false)),
-			"keeper": String(v.get("keeper", "")).strip_edges().left(KEEPER_NAME_MAX), "orders": parse_items(v.get("orders"))}
+			"keeper": String(v.get("keeper", "")).strip_edges().left(KEEPER_NAME_MAX), "orders": parse_items(v.get("orders")),
+			"gives": parse_items(v.get("gives"))}
 
 
 ## Строки «предмет — сколько» из карточки или посылки: [[номер предмета, сколько], …]. Ключ
@@ -418,6 +425,15 @@ static func offers() -> Array:
 	return out
 
 
+## Чего в избытке у соседа живого мира world_id той же версии (обмен, #1078): [[предмет,
+## сколько сверх его запаса], …]; [] — ничего или мир спит.
+static func gives_of(world_id: String) -> Array:
+	var c: Dictionary = neighbor(world_id)
+	if c.is_empty() or Time.get_unix_time_from_system() - float(c["t"]) >= ALIVE_STALE or int(c["proto"]) != Net.PROTO:
+		return []
+	return (c.get("gives", []) as Array).duplicate(true)
+
+
 ## Соседи для доски склада и кадра ROCKET: [{id, name, biome, why, keeper, orders}] (why "" —
 ## летать можно; keeper и orders — сосед того мира и чего он ждёт: книга миров, ADR-009 § 7).
 static func brief() -> Array:
@@ -473,9 +489,10 @@ static func take_flights() -> Array:
 # ------------------------------------------------------------------ ПОСЫЛКИ ПОЧТЫ
 
 ## Почтовая ракета этого мира увезла в мир dest посылку: items — [[предмет, сколько], …], nick —
-## чья ракета. false — не вышло: созвездия нет, папка получателя переполнена (его служба давно
-## не забирает посылки) или нет прав на папку.
-static func send_parcel(dest: String, nick: String, items: Array) -> bool:
+## чья ракета. back — заказ с обменом (#1078): {uid, item, n, fish} — чем сосед того мира
+## расплатится с хозяином ракеты (send_back). false — не вышло: созвездия нет, папка получателя
+## переполнена (его служба давно не забирает посылки) или нет прав на папку.
+static func send_parcel(dest: String, nick: String, items: Array, back: Dictionary = {}) -> bool:
 	var to: String = slug(dest)
 	if dir == "" or id == "" or to == "" or to == id or items.is_empty():
 		return false
@@ -495,8 +512,40 @@ static func send_parcel(dest: String, nick: String, items: Array) -> bool:
 	var f: FileAccess = FileAccess.open(folder + fn, FileAccess.WRITE)
 	if f == null:
 		return false
-	f.store_string(JSON.stringify({"from": id, "name": title(), "nick": nick.strip_edges().left(Chronicle.NICK_MAX),
-			"items": rows, "t": Time.get_unix_time_from_system()}))
+	var body: Dictionary = {"from": id, "name": title(), "nick": nick.strip_edges().left(Chronicle.NICK_MAX),
+			"items": rows, "t": Time.get_unix_time_from_system()}
+	var bitem: int = int(back.get("item", IDs.I.NONE))
+	if int(back.get("uid", -1)) >= 0 and bitem > IDs.I.NONE and bitem < keys.size():
+		body["back"] = {"uid": int(back["uid"]), "item": String(keys[bitem]), "n": clampi(int(back.get("n", 0)), 0, 255),
+				"fish": clampi(int(back.get("fish", 0)), 0, Balance.MAIL_TILL)}
+	f.store_string(JSON.stringify(body))
+	f.close()
+	return true
+
+
+## Сосед этого мира расплатился за посылку из мира dest (обмен, #1078): items — его излишек
+## ([[предмет, сколько]] или пусто), fish — рыбки вместо него. Посылка адресована игроку uid того
+## мира: там она ляжет в его почтовый ящик (Mail.receive_back). false — не вышло.
+static func send_back(dest: String, uid: int, items: Array, fish: int) -> bool:
+	var to: String = slug(dest)
+	if dir == "" or id == "" or to == "" or to == id or uid < 0 or (items.is_empty() and fish <= 0):
+		return false
+	var folder: String = dir + "parcels/%s/" % to
+	DirAccess.make_dir_recursive_absolute(_os(folder))
+	var d: DirAccess = DirAccess.open(folder)
+	if d == null or d.get_files().size() >= PARCELS_MAX:
+		return false
+	var rows: Array = []
+	var keys: Array = IDs.I.keys()
+	for e in items:
+		if int(e[0]) > IDs.I.NONE and int(e[0]) < keys.size() and int(e[1]) > 0:
+			rows.append([String(keys[int(e[0])]), clampi(int(e[1]), 1, 255)])
+	var fn: String = "%s-back-%d-%d.json" % [id, Time.get_ticks_usec(), randi() % 1000000]
+	var f: FileAccess = FileAccess.open(folder + fn, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify({"from": id, "name": title(), "to_uid": uid, "items": rows,
+			"fish": clampi(fish, 0, Balance.MAIL_TILL), "t": Time.get_unix_time_from_system()}))
 	f.close()
 	return true
 
@@ -524,28 +573,55 @@ static func take_parcels() -> Array:
 		if now - float(v.get("t", 0.0)) > PARCEL_STALE:
 			continue
 		var items: Array = parse_items(v.get("items"), true)
-		if items.is_empty():
-			continue
 		var from: String = slug(String(v.get("from", "")))
 		var nm: String = String(v.get("name", "")).strip_edges().left(40)
-		out.append({"from": from, "name": nm if nm != "" else from, "nick": String(v.get("nick", "")).strip_edges(),
-				"items": items})
+		var p: Dictionary = {"from": from, "name": nm if nm != "" else from, "nick": String(v.get("nick", "")).strip_edges(),
+				"items": items}
+		# Расплата соседа другого мира хозяину почты (обмен, #1078): излишек или рыбки.
+		if v.has("to_uid"):
+			p["to_uid"] = int(v["to_uid"])
+			p["fish"] = clampi(int(v.get("fish", 0)), 0, Balance.MAIL_TILL)
+			if items.is_empty() and int(p["fish"]) <= 0:
+				continue
+			out.append(p)
+			continue
+		if items.is_empty():
+			continue
+		var back = v.get("back")
+		if back is Dictionary:
+			var bitem: Array = parse_items([[back.get("item", ""), maxi(1, int(back.get("n", 0)))]])
+			if int(back.get("uid", -1)) >= 0 and not bitem.is_empty():
+				p["back"] = {"uid": int(back["uid"]), "item": int(bitem[0][0]), "n": int(bitem[0][1]),
+						"fish": clampi(int(back.get("fish", 0)), 0, Balance.MAIL_TILL)}
+		out.append(p)
 	return out
 
 
 ## Посылки, пришедшие в этот мир, — соседу (KeeperPost.receive_parcel). Соседа в мире нет — их
 ## некому принять: в журнал, и всё (заказов от такого мира и не бывает). Принял — мир сразу
 ## записывается: файл посылки уже стёрт, и упади служба до рассвета, посылка пропала бы.
+## Заказ был с обменом (#1078) — сосед тут же расплачивается (KeeperPost.send_back). Расплата
+## соседа другого мира (to_uid) — в почтовый ящик игрока этого мира (Mail.receive_back).
 static func deliver_parcels() -> void:
 	var got: int = 0
 	for p in take_parcels():
+		if p.has("to_uid"):
+			Mail.receive_back(int(p["to_uid"]), String(p["name"]), p["items"], int(p["fish"]))
+			got += 1
+			print("СОЗВЕЗДИЕ: расплата из мира «%s» — в почтовый ящик игрока %d" % [String(p["name"]), int(p["to_uid"])])
+			continue
 		var post: KeeperPost = World.keeper_post()
 		if post != null and is_instance_valid(post) and not post.rules().is_empty():
 			post.receive_parcel(String(p["name"]), String(p["nick"]), p["items"])
+			if p.has("back"):
+				post.send_back(String(p["from"]), String(p["name"]), p["back"])
 			got += 1
 			print("СОЗВЕЗДИЕ: посылка почтой из мира «%s» — соседу" % String(p["name"]))
 		else:
 			print("СОЗВЕЗДИЕ: посылка почтой из мира «%s» — принять некому" % String(p["name"]))
+			# Заказ был с обменом, а расплатиться излишком некому — хозяину той почты уходят рыбки.
+			if p.has("back"):
+				send_back(String(p["from"]), int(p["back"]["uid"]), [], int(p["back"]["fish"]))
 	if got > 0:
 		save_world("посылка почтой пришла")   # i18n: нет — повод для журнала сервера
 
