@@ -188,6 +188,7 @@ func _cabin() -> void:
 	ok("E — стопка ушла в отсек героя, из рюкзака её нет, сказано", v.hold.list_of(_uid) == [[IDs.I.RUBBER, 6]]
 			and player.inv.count_of(IDs.I.RUBBER) == 0 and note_has("Положил в трюм: Резиновый блок ×6"),
 			"%s, в рюкзаке %d" % [str(v.hold.list_of(_uid)), player.inv.count_of(IDs.I.RUBBER)])
+	_english()
 	for e in [[IDs.I.GLASS, 20], [IDs.I.COAL, 10], [IDs.I.IRON_INGOT, 5]]:
 		_give(int(e[0]), int(e[1]))
 		await _tap_e()
@@ -229,6 +230,27 @@ func _cabin() -> void:
 	_give(IDs.I.COAL, 3)
 	ok("не в кабине — в трюм не положить", v._hold_do(player, true, player.inv.selected).contains("зайди внутрь")
 			and player.inv.count_of(IDs.I.COAL) == 3 and v.hold.list_of(_uid).size() == 2)
+
+
+## По-английски подсказки и ответы трюма — без кириллицы (строки с подстановкой — Tr.pack).
+func _english() -> void:
+	Tr.set_language("en", false)
+	var lines: PackedStringArray = PackedStringArray()
+	_give(IDs.I.GLASS, 20)
+	lines.append(v.hold_hint(player))
+	select_empty_slot()
+	lines.append(v.hold_hint(player))
+	lines.append(Tr.s(WorldHold.why(IDs.I.CUSTOM_0)))
+	lines.append(Tr.shown(Tr.pack("Положил в трюм: {item} ×{n}. Полетишь в другой мир — груз полетит с тобой.",
+			{"item": Tr.word(DB.item_name(IDs.I.RUBBER)), "n": 6})))
+	lines.append(Tr.shown(Tr.pack("В трюме котолёта твой груз: {n} {stacks}. Зайди в кабину — E у ящика «Трюм».",
+			{"n": 2, "stacks": Tr.plural(2, ["стопка", "стопки", "стопок"])})))
+	Tr.set_language(Tr.SOURCE, false)
+	var bad: PackedStringArray = PackedStringArray()
+	for s in lines:
+		if s == "" or has_cyrillic(s):
+			bad.append(s)
+	ok("по-английски подсказки и ответы трюма — без кириллицы", bad.is_empty(), " | ".join(bad) if not bad.is_empty() else lines[4])
 
 
 # ------------------------------------------------------------------ СОХРАНЕНИЕ

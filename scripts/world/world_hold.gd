@@ -32,11 +32,11 @@ func clear() -> void:
 ## Почему вещь id не возят в другой мир ("" — возят).
 static func why(id: int) -> String:
 	if id >= IDs.I.CUSTOM_0 and id <= IDs.I.CUSTOM_7:
-		return "Блоки этого мира в других мирах — другие: их в трюм не берут."
+		return "Блоки этого мира в других мирах — другие: их в трюм не берут."   # i18n: таблица
 	if id <= IDs.I.NONE or not DB.item_defs.has(id) or DB.item_legacy(id):
-		return "Это в другой мир не возят."
+		return "Это в другой мир не возят."   # i18n: таблица
 	if gifts().has(id):
-		return "Это мир дарит новичкам — отсюда его не вывозят."
+		return "Это мир дарит новичкам — отсюда его не вывозят."   # i18n: таблица
 	return ""
 
 
@@ -83,14 +83,14 @@ func list_of(uid: int) -> Array:
 func put(hero, slot: int) -> String:
 	var inv = hero.inv
 	if slot < 0 or slot >= inv.slots.size() or (inv.slots[slot] as ItemStack).is_empty():
-		return "Возьми в лапу то, что повезёшь в другой мир, — и E у трюма."
+		return "Возьми в лапу то, что повезёшь в другой мир, — и E у трюма."   # i18n: таблица
 	var st: ItemStack = inv.slots[slot]
 	var no: String = why(st.id)
 	if no != "":
 		return no
 	var uid: int = key_of(hero)
 	if uid == 0:
-		return "Груз в другой мир возят только игроки с профилем."
+		return "Груз в другой мир возят только игроки с профилем."   # i18n: таблица
 	var room: Array[ItemStack] = _room(uid, Balance.HOLD_SLOTS)
 	var item: int = st.id
 	var left: int = Inventory.stack_into(room, item, st.count)
@@ -110,7 +110,7 @@ func take(hero) -> String:
 	var uid: int = key_of(hero)
 	var have: Array = list_of(uid)
 	if have.is_empty():
-		return "Трюм пуст. Возьми в лапу то, что повезёшь в другой мир, — и E у трюма."
+		return "Трюм пуст. Возьми в лапу то, что повезёшь в другой мир, — и E у трюма."   # i18n: таблица
 	var room: Array[ItemStack] = []
 	var got: int = 0
 	for e in have:
@@ -122,7 +122,7 @@ func take(hero) -> String:
 	_store(uid, room)
 	if room.is_empty():
 		return Tr.pack("Забрал из трюма всё: {n} {stacks}.", {"n": got, "stacks": Tr.plural(got, ["стопка", "стопки", "стопок"])})
-	return "Рюкзак полон — часть груза осталась в трюме."
+	return "Рюкзак полон — часть груза осталась в трюме."   # i18n: таблица
 
 
 ## Отсек uid стопками для раскладки: не меньше n ячеек (пустые — в конце).
@@ -195,9 +195,9 @@ func receive(uid: int, items: Array) -> int:
 ## их сюда возить можно, нельзя только вывозить.
 static func why_alien(id: int) -> String:
 	if id <= IDs.I.NONE or not DB.item_defs.has(id) or DB.item_legacy(id):
-		return "нет такого"
+		return "нет такого"   # i18n: нет
 	if id >= IDs.I.CUSTOM_0 and id <= IDs.I.CUSTOM_7:
-		return "свой блок мира"
+		return "свой блок мира"   # i18n: нет
 	return ""
 
 

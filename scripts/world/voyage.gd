@@ -969,7 +969,7 @@ func hold_use(hero) -> String:
 	if hero == null or not is_instance_valid(hero):
 		return ""
 	if not hold_on():
-		return "Трюм возит груз в другие миры — рейсов туда отсюда нет."
+		return "Трюм возит груз в другие миры — рейсов туда отсюда нет."   # i18n: таблица
 	var put: bool = not hero.inv.selected_stack().is_empty()
 	if not Net.is_authority():
 		_send_cmd(Act.HOLD_PUT if put else Act.HOLD_TAKE, int(hero.inv.selected))
@@ -980,10 +980,10 @@ func hold_use(hero) -> String:
 ## Хост: положить стопку из ячейки slot или забрать всё — только герою в кабине.
 func _hold_do(hero, put: bool, slot: int) -> String:
 	if not hold_on():
-		return "Трюм возит груз в другие миры — рейсов туда отсюда нет."
+		return "Трюм возит груз в другие миры — рейсов туда отсюда нет."   # i18n: таблица
 	var id: int = int(hero.peer_id) if int(hero.peer_id) > 0 else 1
 	if not aboard.has(id):
-		return "Трюм — в кабине котолёта: зайди внутрь."
+		return "Трюм — в кабине котолёта: зайди внутрь."   # i18n: таблица
 	var said: String = hold.put(hero, slot) if put else hold.take(hero)
 	changed.emit()
 	return said
