@@ -239,6 +239,7 @@ func _physics_process(delta: float) -> void:
 		_penguin_tick(delta)
 		_mole_tick(delta)
 		_snail_tick(delta)
+		_ball_tick(delta)
 		_net_puppet_tick(delta)
 		_tick_firework_trail(delta)
 		_tick_sleep_anim(delta)
@@ -256,6 +257,7 @@ func _physics_process(delta: float) -> void:
 	_penguin_tick(dt)   # ледяное зелье: сколько герой ещё пингвин (ADR-029 § 15)
 	_mole_tick(dt)   # горное зелье: сколько герой ещё крот и какую руду он чует (§ 16)
 	_snail_tick(dt)   # грибное зелье: сколько герой ещё улитка (§ 17)
+	_ball_tick(dt)   # городское зелье: сколько герой ещё мячик (§ 18)
 	invuln = maxf(0.0, invuln - dt)
 	slash_cd = maxf(0.0, slash_cd - dt)
 	emp_cd = maxf(0.0, emp_cd - dt)
@@ -393,6 +395,9 @@ func _integrate(dt: float, sprint: bool) -> void:
 	# Пингвин по земле ковыляет; по снегу он едет на пузе (ski_gear — санки), в воде плывёт.
 	if is_penguin() and not swimming and not lava_here:
 		target_speed *= Balance.PENGUIN_WALK_K
+	# Мячик (городское зелье, ADR-029 § 18) катится и скачет быстрее шага котика.
+	if is_ball():
+		target_speed *= Balance.BALL_CAT_SPEED_K
 
 	# Санки, лыжи, сноуборд в руке (docs/ski.md): по снегу едем — свой разгон и трение;
 	# в полёте с трамплина разгон сохраняется.
@@ -419,8 +424,12 @@ func _integrate(dt: float, sprint: bool) -> void:
 		if _wall_fly > 0.0 and (absf(move_dir) < 0.01 or move_dir * float(_wall_dir) > 0.0):
 			pass   # отскочил от резиновой стены: летит сам — ни трения, ни руля обратно к ней
 		elif absf(move_dir) > 0.01:
-			vel.x = move_toward(vel.x, move_dir * target_speed, ACCEL * dt * maxf(grip, 0.35))
+			# Мячик в воздухе (§ 18): пинок друга и отскок руль не гасит — только добавляет.
+			if not (is_ball() and not on_ground and vel.x * move_dir > target_speed):
+				vel.x = move_toward(vel.x, move_dir * target_speed, ACCEL * dt * maxf(grip, 0.35))
 			facing = 1 if move_dir > 0.0 else -1
+		elif is_ball() and not on_ground:
+			pass   # мячик в воздухе летит сам: трения нет
 		else:
 			vel.x = move_toward(vel.x, 0.0, FRICTION * dt * grip)
 
@@ -433,7 +442,8 @@ func _integrate(dt: float, sprint: bool) -> void:
 	# Двойного прыжка нет: после прыжка _coyote обнуляется, а наземлиться
 	# можно только на твёрдом.
 	var jumped: bool = false
-	if _stun <= 0.0 and (_jump_buffer > 0.0 or hop > 0.0) and (on_ground or _coyote > 0.0) and not is_snail():
+	if _stun <= 0.0 and (_jump_buffer > 0.0 or hop > 0.0) and (on_ground or _coyote > 0.0) and not is_snail() \
+			and not is_ball():
 		crouch = CROUCH_TIME
 		# С прыгучей шляпки гриба и с резины прыжок выше.
 		var spring: float = _jump_boost()
@@ -453,6 +463,11 @@ func _integrate(dt: float, sprint: bool) -> void:
 		_coyote = 0.0
 		_jump_buffer = 0.0
 		noise = maxf(noise, 20.0)
+		jumped = true
+	# Мячик (§ 18) на земле сам подпрыгивает: прыжок зажат — выше; S — катится по земле.
+	if is_ball() and on_ground and not jumped and _stun <= 0.0 and not swimming and not lava_here \
+			and not (_key(KEY_S) or _key(KEY_DOWN)):
+		_ball_up(Balance.BALL_CAT_HOP * (Balance.BALL_CAT_HELD_K if jump_held else 1.0))
 		jumped = true
 
 	# Элитры: новое нажатие прыжка в воздухе раскрывает крылья (как в Minecraft).
@@ -507,7 +522,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 	# Присоски: в воздухе, к стене, прыжок зажат — лезем вверх, не медленнее CLIMB_SPEED.
 	var was_climbing: bool = climbing
 	var wall_climb: bool = not on_liana and not swimming and not on_ground and jump_held \
-			and absf(move_dir) > 0.01 and _stun <= 0.0 and touching_wall(1 if move_dir > 0.0 else -1)
+			and absf(move_dir) > 0.01 and _stun <= 0.0 and touching_wall(1 if move_dir > 0.0 else -1) and not is_ball()
 	climbing = on_liana or wall_climb
 	if wall_climb:
 		vel.y = minf(vel.y, -CLIMB_SPEED)
@@ -526,13 +541,23 @@ func _integrate(dt: float, sprint: bool) -> void:
 	_down_prev = down_held
 	_ledge_drop_t = maxf(0.0, _ledge_drop_t - dt)
 	_roof_greet_cd = maxf(0.0, _roof_greet_cd - dt)
+	# Мячик (§ 18) на уступе не стоит — скачет: S, нажатое в прыжке, роняет его сквозь уступ, на
+	# который он сядет, — на один ниже за нажатие. S, зажатое дальше, — просто лечь.
+	if is_ball():
+		if down_fresh and not on_ground:
+			_ball_drop = true
+		elif not down_held:
+			_ball_drop = false
 	# На санках по снежному скату S — тормоз, как на горке (#1010): с крыши съезжают со свеса.
-	if on_ledge and on_ground and down_fresh and not jumped and _stun <= 0.0 and not skiing:
+	if on_ledge and on_ground and (down_fresh or (_ball_drop and is_ball())) and not jumped and _stun <= 0.0 \
+			and not skiing:
 		_ledge_drop_t = LEDGE_DROP_TIME
 		_ledge_drop_at = global_position + Vector2(0.0, body.y * 0.5 + 1.0)
 		on_ground = false
 		ledge_drops += 1
-	var ledge_from: float = -INF if (_key(KEY_W) or _key(KEY_UP)) and _stun <= 0.0 else _ledge_from
+		_ball_drop = false
+	# Мячик (§ 18) садится на любой уступ, на который падает: скачет по крышам и подоконникам.
+	var ledge_from: float = -INF if ((_key(KEY_W) or _key(KEY_UP)) and _stun <= 0.0) or is_ball() else _ledge_from
 	var ledge_skip: Vector2 = _ledge_drop_at if _ledge_drop_t > 0.0 else World.LEDGE_NO_SKIP
 	var res: Dictionary = World.move_hero(global_position, vel * dt, body, on_ground and not jumped, ledge_from, ledge_skip,
 			on_slope and on_ground and not jumped)
@@ -547,17 +572,27 @@ func _integrate(dt: float, sprint: bool) -> void:
 			vel.y = -impact * Balance.RUBBER_CEIL_K
 			last_ceil_bounce = vel.y
 			_rubber_fx(global_position + Vector2(0.0, -body.y * 0.5), 0.3, Vector2.DOWN)
+		# Мячик (§ 18) отскакивает от любого потолка.
+		elif is_ball() and impact <= -Balance.BALL_CAT_WALL_MIN and not res["on_ground"]:
+			vel.y = -impact * Balance.BALL_CAT_WALL_K
+			ball_ceils += 1
+			_ball_hit()
 	if res["hit_x"]:
 		# Резиновая стена отбрасывает; любая другая — останавливает.
 		var wall: int = 1 if vel.x > 0.0 else -1
 		if absf(vel.x) >= Balance.RUBBER_WALL_MIN and _wall_cd <= 0.0 and _rubber_wall(wall):
 			_wall_bounce(wall, jump_held)
+		elif is_ball() and absf(vel.x) >= Balance.BALL_CAT_WALL_MIN:
+			_ball_wall(wall)   # мячик (§ 18) отскакивает от любой стены
 		else:
 			vel.x = 0.0
 	if not res["hit_y"]:
 		on_ground = false
 	elif impact > 0.0 and on_ground:
-		_cap_bounce(impact, jump_held)
+		if is_ball():
+			_ball_bounce(impact, jump_held)
+		else:
+			_cap_bounce(impact, jump_held)
 	# Трамплин: ехал на горку вверх и слетел с её края — подбрасывает (docs/ski.md).
 	if was_ground and not on_ground and not jumped and uphill >= Balance.SKI_LAUNCH_MIN:
 		vel.y = minf(vel.y, -uphill * float(Balance.SKI_GEAR[gear]["launch"]))
@@ -578,6 +613,8 @@ func _integrate(dt: float, sprint: bool) -> void:
 	else:
 		_coyote = maxf(0.0, _coyote - dt)
 	_ledge_stand(res)
+	if on_ground and not on_ledge:
+		_ball_drop = false   # мячик лёг на землю: уступа ниже нет — ронять некуда
 	in_hole = on_ground and _wall_height(-1) >= 3 and _wall_height(1) >= 3
 
 
@@ -949,7 +986,7 @@ static func box_of(h: Node2D) -> Rect2:
 
 ## Котик превращён (птичка, мышка): лапы не работают — ни копать, ни строить, ни открывать.
 func is_shaped() -> bool:
-	return is_bird() or is_mouse() or is_snail()
+	return is_bird() or is_mouse() or is_snail() or is_ball()
 
 
 ## Тени, ниндзя и дикий червь героя не замечают: он мышка и зелье ещё действует. Ночные
@@ -974,7 +1011,9 @@ func net_form() -> int:
 		return FORM_WET
 	if mole_t > 0.0:
 		return FORM_MOLE
-	return FORM_SNAIL if snail_t > 0.0 else 0
+	if snail_t > 0.0:
+		return FORM_SNAIL
+	return FORM_BALL if ball_t > 0.0 else 0
 
 
 ## Тело героя сейчас малое (мышиное): владелец говорит это хосту битом ввода.
@@ -1002,6 +1041,8 @@ func wave_kind() -> String:
 			return "mole"
 		"wave:snail":
 			return "snail"
+		"wave:ball":
+			return "ball"
 	return ""
 
 
@@ -1020,6 +1061,8 @@ func _wave_hand() -> void:
 			_drink_mole()
 		"snail":
 			_drink_snail()
+		"ball":
+			_drink_ball()
 
 
 ## Зелье, которое пьют (мышиное, зелья краёв), а не перо: на телефоне кнопка — «выпить».
@@ -1150,6 +1193,7 @@ func _net_apply_form(form: int) -> void:
 	var ice: bool = form == FORM_PENGUIN or form == FORM_WET
 	var mole: bool = form == FORM_MOLE
 	var snail: bool = form == FORM_SNAIL
+	var ball: bool = form == FORM_BALL
 	if not fire and is_salamander():
 		salamander_reset()
 	if not ice and is_penguin():
@@ -1158,7 +1202,9 @@ func _net_apply_form(form: int) -> void:
 		mole_reset()
 	if not snail and is_snail():
 		snail_reset()
-	if (fire or ice or mole or snail) and is_mouse():
+	if not ball and is_ball():
+		ball_reset()
+	if (fire or ice or mole or snail or ball) and is_mouse():
 		mouse_reset()
 	if form == FORM_SALAMANDER and salamander_t <= 0.0:
 		salamander_begin()
@@ -1176,6 +1222,8 @@ func _net_apply_form(form: int) -> void:
 		mole_begin()
 	if snail and snail_t <= 0.0:
 		snail_begin()
+	if ball and ball_t <= 0.0:
+		ball_begin()
 	if net_role == NetRole.PUPPET:
 		if form == FORM_MOUSE:
 			if mouse_t <= 0.0:
@@ -1187,7 +1235,7 @@ func _net_apply_form(form: int) -> void:
 		elif is_mouse():
 			mouse_reset()
 		return
-	if fire or ice or mole or snail:
+	if fire or ice or mole or snail or ball:
 		return
 	match form:
 		FORM_MOUSE:
@@ -1653,8 +1701,9 @@ var snail_turns: int = 0
 ## потолок. Своему герою и прокси — из движения (_snail_crawl).
 var _snail_wall: int = 0
 var _snail_ceil: bool = false
-## Зелье кончилось, когда улитка висела на стене или потолке: котик сядет мягко (_land).
-var _snail_soft: bool = false
+## Зелье кончилось, когда герой был не на земле (улитка — на стене или потолке, мячик — в
+## прыжке, § 18): котик сядет мягко (_land); сел без падения — мягкость гаснет (_tick_fall).
+var _soft_fall: bool = false
 const SNAIL_COLOR: Color = Color(0.62, 0.86, 0.42)
 const SNAIL_GO: String = "Ты улитка! Ползи в стену — поползёшь по ней и по потолку. S — отцепиться. Полминуты."   # i18n: таблица
 ## Форма героя в пакетах сети: улитка. Особого конца у неё нет — срок вышел, и она котик.
@@ -1681,14 +1730,14 @@ func _drink_snail() -> void:
 
 ## Стать улиткой на seconds секунд. Птичка, мышка и герой с зельем края ею не становятся.
 func snail_begin(seconds: float = Balance.POTION_TIME) -> void:
-	if seconds <= 0.0 or is_bird() or is_mouse() or land_formed():
+	if seconds <= 0.0 or is_bird() or is_mouse() or is_ball() or land_formed():
 		return
 	if not is_snail():
 		snail_turns += 1
 	snail_t = seconds
 	_snail_wall = 0
 	_snail_ceil = false
-	_snail_soft = false
+	_soft_fall = false
 	if gliding:
 		_close_wings()
 	queue_redraw()
@@ -1700,7 +1749,7 @@ func snail_over() -> void:
 	if not is_snail():
 		return
 	snail_t = 0.0
-	_snail_soft = not dead and not on_ground
+	_soft_fall = not dead and not on_ground
 	_snail_wall = 0
 	_snail_ceil = false
 	climbing = false
@@ -1716,7 +1765,7 @@ func snail_reset() -> void:
 	snail_t = 0.0
 	_snail_wall = 0
 	_snail_ceil = false
-	_snail_soft = false
+	_soft_fall = false
 	queue_redraw()
 
 
@@ -1724,8 +1773,6 @@ func snail_reset() -> void:
 ## остаток для рисунка — конец придёт байтом формы.
 func _snail_tick(dt: float) -> void:
 	if not is_snail():
-		if _snail_soft and on_ground:
-			_snail_soft = false   # сел без падения — мягкость больше не нужна
 		return
 	if net_role == NetRole.OWNER or net_role == NetRole.PUPPET:
 		snail_t = maxf(0.05, snail_t - dt)
@@ -1796,6 +1843,247 @@ func snail_blinks() -> bool:
 	return snail_t > 0.0 and snail_t <= Balance.POTION_WARN and fmod(snail_t, 0.3) < 0.15
 
 
+# --- Городское зелье Города котиков (ADR-029 § 18, этап К3): выпил — и полминуты мячик.
+## Сколько секунд герой ещё мячик; 0 — котик. Считает тот, кто считает героя; владельцу и
+## марионеткам — байт формы, остаток для мигания они ведут сами.
+var ball_t: float = 0.0
+## Сколько раз герой становился мячиком, сколько раз отскочил от пола (и подпрыгнул сам), от
+## стены и потолка; сколько пинков засчитал ему тот, кто считает мир, сколько из них долетело
+## здесь (свой герой, владелец); сколько раз он пнул друга-мячика и сколько отскоков товарища
+## этот процесс услышал по скорости из сети (сценарии).
+var ball_turns: int = 0
+var ball_bounces: int = 0
+var ball_walls: int = 0
+var ball_ceils: int = 0
+var ball_kicks: int = 0
+var ball_flights: int = 0
+var ball_kicks_given: int = 0
+var ball_echoes: int = 0
+## Скорость последнего отскока вверх, px/с (сценарии, HUD).
+var last_ball_up: float = 0.0
+## Сколько ещё рисунок сплющен после отскока, с; на сколько мордочка обежала круг, катясь (рад);
+## вертикальная скорость прошлого кадра — по ней марионетка узнаёт отскок товарища.
+var _ball_squash: float = 0.0
+var _ball_roll: float = 0.0
+var _ball_vy: float = 0.0
+## S нажато в прыжке: на уступ, на который мячик сядет, он не ляжет, а провалится сквозь него.
+var _ball_drop: bool = false
+const BALL_COLOR: Color = Color(1.0, 0.62, 0.8)
+const BALL_GO: String = "Ты мячик! Скачешь сам: держи пробел — выше, S — катиться. Друзья могут пнуть. Полминуты."   # i18n: таблица
+const BALL_GO_TOUCH: String = "Ты мячик! Скачешь сам: держи «прыжок» — выше, вниз — катиться. Друзья могут пнуть. Полминуты."   # i18n: таблица
+## Форма героя в пакетах сети: мячик. Особого конца у него нет — срок вышел, и он котик.
+const FORM_BALL: int = 9
+## Мячик рисуется кругом такого радиуса, px; после отскока он сплющен столько секунд.
+const BALL_R: float = 8.0
+const BALL_SQUASH_TIME: float = 0.12
+
+
+## Герой сейчас мячик.
+func is_ball() -> bool:
+	return ball_t > 0.0
+
+
+## Выпить городское зелье из лапы: зелье потрачено, герой — мячик. Зовёт тот, кто считает героя.
+func _drink_ball() -> void:
+	if is_shaped() or dead or editing:
+		return
+	if land_formed():
+		_two_forms()
+		return
+	_spend_hand()
+	ball_begin()
+	_sfx_here("boing", -6.0, 1.3)
+	_notify(BALL_GO_TOUCH if uses_touch() else BALL_GO, BALL_COLOR, IDs.I.CITY_POTION)
+
+
+## Стать мячиком на seconds секунд. Птичка, мышка, улитка и герой с зельем края им не становятся.
+## Коробка тела — котика: зелье может кончиться где угодно, тесно не будет.
+func ball_begin(seconds: float = Balance.POTION_TIME) -> void:
+	if seconds <= 0.0 or is_bird() or is_mouse() or is_snail() or land_formed():
+		return
+	if not is_ball():
+		ball_turns += 1
+	ball_t = seconds
+	_soft_fall = false
+	_ball_drop = false
+	_ball_squash = 0.0
+	_ball_roll = 0.0
+	_ball_vy = vel.y
+	climbing = false
+	skiing = false
+	_ski_air = false
+	if gliding:
+		_close_wings()
+	queue_redraw()
+
+
+## Срок вышел (или мячик кончился раньше: уснул, вошёл в дом, сел в гондолу) — сразу котик.
+## Был в прыжке — котик сядет мягко.
+func ball_over() -> void:
+	if not is_ball():
+		return
+	ball_t = 0.0
+	_soft_fall = not dead and not on_ground
+	queue_redraw()
+	if dead:
+		return
+	_sfx_here("place", -12.0, 0.8)
+	_notify(POTION_OVER, BALL_COLOR, IDs.I.CITY_POTION)
+
+
+## Сразу котик: погиб, ушёл в редактор карты, сценарий ставит героя заново.
+func ball_reset() -> void:
+	ball_t = 0.0
+	_soft_fall = false
+	_ball_drop = false
+	_ball_squash = 0.0
+	_ball_roll = 0.0
+	queue_redraw()
+
+
+## Кадр городского зелья. Срок ведёт тот, кто считает героя; владелец и марионетка только убавляют
+## остаток для рисунка — конец придёт байтом формы. Кто героя не двигает (марионетка, прокси
+## хоста), узнаёт об отскоке по скорости из сети.
+func _ball_tick(dt: float) -> void:
+	if not is_ball():
+		return
+	_ball_squash = maxf(0.0, _ball_squash - dt)
+	if on_ground:
+		_ball_roll = fposmod(_ball_roll + vel.x * float(facing) * dt / BALL_R, TAU)
+	else:
+		_ball_roll = lerp_angle(_ball_roll, 0.0, minf(1.0, dt * 6.0))
+	if net_role == NetRole.PUPPET or net_role == NetRole.PROXY:
+		_ball_echo()
+	if net_role == NetRole.OWNER or net_role == NetRole.PUPPET:
+		ball_t = maxf(0.05, ball_t - dt)
+		return
+	ball_t -= dt
+	# Уснул, погиб, сел в гондолу, вошёл в дом — мячик кончился раньше срока. Остаток — чуть
+	# больше нуля: ball_over зовут, пока герой ещё мячик.
+	if ball_t <= 0.0 or dead or sleeping or riding >= 0 or net_ride or house != null or net_inside:
+		ball_t = maxf(ball_t, 0.01)
+		ball_over()
+
+
+## Мячик товарища: падал — и вдруг летит вверх. Это отскок: «бойнг» и сплющивание здесь же —
+## по сети их не шлют, скорость у марионетки из состояния, у прокси — из пакета ввода.
+func _ball_echo() -> void:
+	var gap: float = Balance.FALL_FREE_SPEED * 0.5
+	if _ball_vy > gap and vel.y < -gap:
+		ball_echoes += 1
+		_ball_squash = BALL_SQUASH_TIME
+		_sfx_self("boing", -14.0, 1.2)
+	_ball_vy = vel.y
+
+
+## Мячик отрывается от земли со скоростью up вверх: сплющился, «бойнг» — чем выше, тем ниже тон.
+func _ball_up(up: float) -> void:
+	vel.y = -up
+	on_ground = false
+	_coyote = 0.0
+	_jump_buffer = 0.0
+	_fall_from = INF
+	ball_bounces += 1
+	last_ball_up = up
+	noise = maxf(noise, 20.0)
+	var p: float = clampf(up / Balance.BALL_CAT_BOUNCE_MAX, 0.0, 1.0)
+	_ball_squash = BALL_SQUASH_TIME
+	_sfx_self("boing", -15.0 + 6.0 * p, lerpf(1.35, 0.9, p))
+
+
+## Мячик сел на твёрдое со скоростью impact — пол, крышу, уступ: отскок вверх. Сам — с долей
+## Balance.BALL_CAT_BOUNCE_K удара, но не ниже прыжка на месте; прыжок зажат — раскачка до
+## BALL_CAT_BOUNCE_MAX. S — не отскакивает: мячик катится по земле.
+func _ball_bounce(impact: float, jump_held: bool) -> void:
+	if _key(KEY_S) or _key(KEY_DOWN) or _stun > 0.0:
+		return
+	var up: float = maxf(impact * Balance.BALL_CAT_BOUNCE_K, Balance.BALL_CAT_HOP)
+	if jump_held:
+		up = maxf(impact * Balance.BALL_CAT_PUMP_K, Balance.BALL_CAT_HOP * Balance.BALL_CAT_HELD_K)
+	_ball_up(minf(up, Balance.BALL_CAT_BOUNCE_MAX))
+
+
+## Мячик влетел боком в стену со стороны wall (−1 / 1): отлетает назад с долей BALL_CAT_WALL_K
+## скорости; RUBBER_WALL_FLY секунд летит сам — руль к этой стене его не возвращает.
+func _ball_wall(wall: int) -> void:
+	vel.x = -float(wall) * absf(vel.x) * Balance.BALL_CAT_WALL_K
+	facing = -wall
+	_wall_fly = Balance.RUBBER_WALL_FLY
+	_wall_dir = wall
+	ball_walls += 1
+	_ball_hit()
+
+
+## Мячик ударился о стену или потолок и отлетел: сплющился, «бойнг».
+func _ball_hit() -> void:
+	_ball_squash = BALL_SQUASH_TIME
+	_sfx_self("boing", -13.0, 1.2)
+
+
+## Друг-мячик под курсором и не дальше лапы: курсор у его коробки, не дальше Balance.BALL_CAT_AIM;
+## взмаху героя клиента (прокси на хосте) — с запасом на пинг: мячик скачет быстро.
+func _hero_ball_aimed(mouse: Vector2) -> Player:
+	var aim: float = Balance.BALL_CAT_AIM * (2.5 if net_role == NetRole.PROXY else 1.0)
+	for h in Game.players:
+		if h == self or not is_instance_valid(h) or not (h is Player):
+			continue
+		var p: Player = h as Player
+		if not p.is_ball() or p.dead or p.indoors():
+			continue
+		if p.global_position.distance_to(global_position) > REACH:
+			continue
+		if Player.box_of(p).grow(aim).has_point(mouse):
+			return p
+	return null
+
+
+## Взмах лапой по другу-мячику: летит от котика в сторону курсора и хоть немного вверх.
+func _kick_hero_ball(h: Player, mouse: Vector2) -> void:
+	slash_cd = 0.3
+	ball_kicks_given += 1
+	var dir: Vector2 = mouse - global_position
+	if dir.length() < 6.0:
+		dir = Vector2(float(facing), -1.0)   # курсор на самом котике — вперёд и вверх
+	var d: Vector2 = dir.normalized()
+	var up_k: float = Balance.BALL_CAT_KICK_UP
+	if d.y > -up_k:
+		var side: float = signf(d.x) if absf(d.x) > 0.01 else float(facing)
+		d = Vector2(side * sqrt(1.0 - up_k * up_k), -up_k)
+	h.ball_kick(d * Balance.BALL_CAT_KICK)
+	_make_slash_fx(h.global_position)
+
+
+## Друг пнул мячик со скоростью impulse. Пинок считает тот, кто считает мир: свой герой хоста и
+## одиночной игры летит сразу; герою клиента прокси шлёт удар без оглушения — полетит он у
+## владельца (net_on_hit). У клиента пинок только виден: считает хост.
+func ball_kick(impulse: Vector2) -> void:
+	if not is_ball() or dead or not Net.is_authority():
+		return
+	ball_kicks += 1
+	if net_role == NetRole.PROXY:
+		_feedback_kick(impulse)
+	else:
+		_ball_kicked(impulse)
+
+
+## Пинок долетел: мячик летит со скоростью impulse. Не больно и без вспышки.
+func _ball_kicked(impulse: Vector2) -> void:
+	ball_flights += 1
+	vel = impulse
+	if absf(impulse.x) > 0.01:
+		facing = 1 if impulse.x > 0.0 else -1
+	on_ground = false
+	_coyote = 0.0
+	_fall_from = INF
+	_ball_squash = BALL_SQUASH_TIME
+	_sfx_here("boing", -6.0, 1.0)
+
+
+## Рисунок мигает между мячиком и котиком: последние Balance.POTION_WARN секунд срока.
+func ball_blinks() -> bool:
+	return ball_t > 0.0 and ball_t <= Balance.POTION_WARN and fmod(ball_t, 0.3) < 0.15
+
+
 # --- Редактор карты (docs/adr/0011-workshop.md, этап М5).
 ## В редакторе котика на карте нет: он невидим, не падает, клавиш и мыши не слышит и висит
 ## над миром (GHOST_Y) — как «сервер» выделенного сервера. Мир его не замечает: плитка не
@@ -1818,6 +2106,7 @@ func set_editing(on: bool, at: Vector2 = Vector2.INF) -> void:
 		penguin_reset()
 		mole_reset()
 		snail_reset()
+		ball_reset()
 		set_flying(false)
 		if gliding:
 			_close_wings()
@@ -2243,7 +2532,7 @@ const SKI_LIP_TIME: float = 0.12
 ## Предмет для катания в руке (IDs.I.SLED / SKIS / SNOWBOARD) или 0. Марионетка — по
 ## предмету в руке из сети.
 func ski_gear() -> int:
-	if is_mouse() or is_snail():   # мышке и улитке санки и лыжи не по лапам (ADR-029)
+	if is_mouse() or is_snail() or is_ball():   # мышке, улитке и мячику санки и лыжи не по лапам (ADR-029)
 		return 0
 	if is_penguin():   # пингвин едет по снегу на пузе, как на санках (ADR-029 § 15)
 		return IDs.I.SLED
@@ -2629,6 +2918,7 @@ func _tick_fall() -> void:
 		if on_ground:
 			_bounce_air = false
 			bounce_chain = 0
+			_soft_fall = false
 		return
 	if on_ground:
 		if _fall_from < INF:
@@ -2636,6 +2926,7 @@ func _tick_fall() -> void:
 		_fall_from = INF
 		_bounce_air = false
 		bounce_chain = 0
+		_soft_fall = false   # сел без падения «камнем» — мягкость после зелья больше не нужна
 		return
 	if vel.y > Balance.FALL_FREE_SPEED:
 		if _fall_from == INF:
@@ -2664,10 +2955,10 @@ func _land(fall_px: float, reach: float = 2.0) -> void:
 	var tiles: float = fall_px / float(World.TILE)
 	last_fall_tiles = tiles
 	last_fall_damage = 0.0
-	# Улитка падает на домик (ADR-029 § 17) — и котик, у которого зелье кончилось на стене или
-	# потолке, садится так же мягко.
-	if is_snail() or _snail_soft:
-		_snail_soft = false
+	# Улитка падает на домик (ADR-029 § 17), мячик отскакивает (§ 18) — и котик, у которого
+	# зелье кончилось на стене, на потолке или в прыжке, садится так же мягко.
+	if is_snail() or is_ball() or _soft_fall:
+		_soft_fall = false
 		return
 	# Целые клетки — как видит игрок: «12 клеток: −36» сходится в уме.
 	var whole: int = roundi(tiles)
@@ -2962,7 +3253,7 @@ func liana_here() -> bool:
 
 
 func _liana_grab(space_fresh: bool) -> bool:
-	if not liana_here() or _stun > 0.0 or gliding:
+	if not liana_here() or _stun > 0.0 or gliding or is_ball():   # у мячика лапок нет (§ 18)
 		_liana_hold = false
 		return false
 	if space_fresh and _liana_hold:
@@ -3039,7 +3330,7 @@ func dig_k() -> float:
 
 ## Можно ли держать крылья открытыми: не оглушён, не в воде и лаве.
 func _can_glide() -> bool:
-	if _stun > 0.0 or dead or is_mouse() or is_snail():
+	if _stun > 0.0 or dead or is_mouse() or is_snail() or is_ball():
 		return false
 	return not DB.is_liquid(World.get_tile_v(World.world_to_cell(global_position)))
 
@@ -3754,7 +4045,7 @@ func _update_shake(dt: float) -> void:
 ## Звук шага: фаза шага — каждый переход через PI в walk_anim.
 ## Минимальный интервал гасит «пулемёт» на бегу.
 func _update_step(prev_phase: float, phase: float, sprint: bool) -> void:
-	if absf(vel.x) <= MOVE_EPS:
+	if absf(vel.x) <= MOVE_EPS or is_ball():   # мячик не шагает — скачет (§ 18)
 		return
 	if int(prev_phase / PI) == int(phase / PI):
 		return
@@ -4532,6 +4823,13 @@ func _slash_at(mouse: Vector2) -> bool:
 			if foe != null:
 				break
 	if foe == null:
+		# Друг-мячик под курсором (городское зелье, ADR-029 § 18): взмах пинает его. Нажатие
+		# занято им до отпускания — клетку за ним оно не копает.
+		var friend: Player = _hero_ball_aimed(mouse)
+		if friend != null:
+			if slash_cd <= 0.0:
+				_kick_hero_ball(friend, mouse)
+			return true
 		# Врагов под курсором нет, а мячик есть (ADR-022): взмах бьёт по нему. Нажатие
 		# занято им до отпускания — клетку за мячиком оно не копает.
 		var ball: ToyBall = _ball_aimed(mouse)
@@ -7129,6 +7427,7 @@ func _die() -> void:
 	penguin_reset()   # и пингвином (§ 15)
 	mole_reset()   # и кротом (§ 16)
 	snail_reset()   # и улиткой (§ 17)
+	ball_reset()   # и мячиком (§ 18)
 	sleeping = false
 	sleep_bed = false
 	vel = Vector2.ZERO
@@ -7260,6 +7559,10 @@ func _draw() -> void:
 	# Улитка (грибное зелье, § 17): на полу, на стене или на потолке; перед концом мигает.
 	if is_snail() and not snail_blinks():
 		_draw_snail()
+		return
+	# Мячик (городское зелье, § 18): круглый котик скачет; перед концом мигает.
+	if is_ball() and not ball_blinks():
+		_draw_ball()
 		return
 	# Рисунок героя — шов Avatar (ADR-002 § 4.6): тот же для превью меню,
 	# товарищей по сети и двойника. Фигура уже отзеркалена по facing (body_layout).
@@ -7593,6 +7896,70 @@ func _draw_snail() -> void:
 	_mouse_px(5.0, y - 5.0, 2.0, 2.0, Color("#F2C230"))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	facing = keep
+
+
+## Мячик (городское зелье, ADR-029 § 18): круглый котик в своём окрасе — ушки, глазки, пятнышко,
+## носик и бубенчик. Отскочил — сплющился; летит быстро — вытянут; катится по земле — мордочка
+## обегает круг (_ball_roll). Низ мячика — на ступнях котика: коробка тела та же.
+func _draw_ball() -> void:
+	var coat_set: Dictionary = Avatar.cat_coat(look) if Avatar.is_cat(look) else {}
+	var coat: Color = coat_set.get("base", BALL_COLOR)
+	var spot: Color = coat_set.get("p1", coat.darkened(0.3))
+	var iris: Color = coat_set.get("iris", Color("#4A90E8"))
+	var dark: Color = Color("#2A1E24")
+	if _hit_flash > 0.0:
+		coat = coat.lerp(Color(1.0, 0.45, 0.45), 0.6)
+	var squash: float = clampf(_ball_squash / BALL_SQUASH_TIME, 0.0, 1.0)
+	var stretch: float = 0.0 if on_ground else clampf(absf(vel.y) / Balance.BALL_CAT_BOUNCE_MAX, 0.0, 1.0)
+	var a: float = BALL_R * (1.0 + 0.3 * squash - 0.12 * stretch)
+	var b: float = BALL_R * (1.0 - 0.3 * squash + 0.15 * stretch)
+	var c: Vector2 = Vector2(0.0, roundf(body.y * 0.5 - b - 1.0))
+	GroundShadow.draw(self, foot_point(), on_ground, a * 2.0)
+	# Ушки торчат над кругом: тёмная кромка, внутри розовое.
+	for ear in [Vector2(-4.0, -8.5), Vector2(3.5, -8.5)]:
+		var e: Vector2 = _ball_pt(c, a, b, ear)
+		_ball_rect(e, Vector2(4.0, 4.0), dark)
+		_ball_rect(e + Vector2(0.0, 0.5), Vector2(2.0, 2.0), Avatar.CAT_PINK)
+	_ball_rows(c, a + 1.0, b + 1.0, dark)
+	_ball_rows(c, a, b, coat)
+	_ball_rect(_ball_pt(c, a, b, Vector2(-4.0, -3.0)), Vector2(3.0, 3.0), spot)
+	_ball_rect(_ball_pt(c, a, b, Vector2(-1.0, 4.0)), Vector2(2.0, 2.0), spot)
+	# Глазки и носик — к тому краю, куда мячик смотрит.
+	for eye in [Vector2(0.5, -2.0), Vector2(4.5, -2.0)]:
+		var p: Vector2 = _ball_pt(c, a, b, eye)
+		_ball_rect(p, Vector2(2.0, 2.0), dark)
+		_ball_rect(p + Vector2(0.0, -0.5), Vector2(1.0, 1.0), iris)
+	_ball_rect(_ball_pt(c, a, b, Vector2(6.0, 0.5)), Vector2(1.0, 1.0), Avatar.CAT_PINK)
+	# Бубенчик на шее — как у котика.
+	var bell: Vector2 = _ball_pt(c, a, b, Vector2(2.5, 4.5))
+	_ball_rect(bell, Vector2(2.0, 2.0), Color("#F2C230"))
+	_ball_rect(bell + Vector2(0.0, 1.0), Vector2(1.0, 1.0), Color("#B8861A"))
+
+
+## Точка рисунка мячика: local — от середины круга, «лицом вправо», без сплющивания. Поворот на
+## _ball_roll, сплющивание до полуосей a и b, зеркало по facing.
+func _ball_pt(c: Vector2, a: float, b: float, local: Vector2) -> Vector2:
+	var r: Vector2 = local.rotated(_ball_roll)
+	return c + Vector2(r.x * a / BALL_R * float(facing), r.y * b / BALL_R)
+
+
+## Квадратик рисунка мячика размером size с серединой в точке at: пиксели — целые.
+func _ball_rect(at: Vector2, size: Vector2, col: Color) -> void:
+	draw_rect(Rect2((at - size * 0.5).round(), size), col)
+
+
+## Круг мячика — овал с полуосями a и b и серединой c, строками пикселей.
+func _ball_rows(c: Vector2, a: float, b: float, col: Color) -> void:
+	var rows: int = ceili(b)
+	for k in range(-rows, rows):
+		var y: float = float(k) + 0.5
+		var t: float = 1.0 - y * y / (b * b)
+		if t <= 0.0:
+			continue
+		var half: float = roundf(a * sqrt(t))
+		if half <= 0.0:
+			continue
+		draw_rect(Rect2(roundf(c.x) - half, roundf(c.y) + float(k), half * 2.0, 1.0), col)
 
 
 ## Перо погасло в воздухе: котик держит над головой пёрышко и опускается на нём. Рисунок
@@ -8012,6 +8379,8 @@ func save_state() -> Dictionary:
 		"mole": mole_t,
 		# Грибное зелье (§ 17): сколько секунд герой ещё улитка.
 		"snail": snail_t,
+		# Городское зелье (§ 18): сколько секунд герой ещё мячик.
+		"ball": ball_t,
 	}
 
 
@@ -8133,6 +8502,12 @@ func load_state(d: Dictionary) -> void:
 	if snail_left > 0.0 and not is_shaped() and not land_formed():
 		snail_t = snail_left
 		snail_turns += 1
+	# Городское зелье (§ 18): записался мячиком — мячиком и загрузился.
+	ball_t = 0.0
+	var ball_left: float = clampf(float(d.get("ball", 0.0)), 0.0, Balance.POTION_TIME)
+	if ball_left > 0.0 and not is_shaped() and not land_formed():
+		ball_t = ball_left
+		ball_turns += 1
 	sleeping = false   # загрузка — котик проснулся
 	sleep_bed = false
 	sleep_anim = 0.0
@@ -8427,6 +8802,13 @@ func _rubber_echo(at: Vector2, power: float) -> void:
 	NetPlayers.send_fx(NetCodec.Fx.RUBBER, at, 0, peer_id)
 
 
+## Пинок друга по мячику (ADR-029 § 18): прокси шлёт владельцу удар без оглушения — у владельца
+## мячик полетит (net_on_hit), не больно и без вспышки.
+func _feedback_kick(impulse: Vector2) -> void:
+	if net_role == NetRole.PROXY:
+		NetPlayers.send_hit(peer_id, global_position, impulse, 0.0)
+
+
 ## Удар по герою: вспышка экрана и тряска — своему; прокси шлёт владельцу удар
 ## с отбрасыванием и длительностью заморозки ввода (движение у владельца, § 4.2.3).
 func _feedback_hit(knock: Vector2, stun: float) -> void:
@@ -8513,6 +8895,10 @@ func _stamp_placed(kind: String, cell: Vector2i) -> void:
 ## Владелец: удар с хоста (событие HIT) — отбрасывание, заморозка ввода, вспышка, тряска.
 func net_on_hit(knock: Vector2, stun: float) -> void:
 	if net_role != NetRole.OWNER or dead:
+		return
+	# Удар без оглушения по мячику — пинок друга (ADR-029 § 18): мячик летит, не больно.
+	if stun <= 0.0 and is_ball() and knock != Vector2.ZERO:
+		_ball_kicked(knock)
 		return
 	vel += knock
 	_hit_flash = HIT_FLASH
