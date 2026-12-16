@@ -4,5 +4,11 @@
   "ready": false,
   "decimal": ".",
   "quotes": "“”"
+ },
+ "es": {
+  "name": "Español",
+  "ready": false,
+  "decimal": ",",
+  "quotes": "«»"
  }
 }
