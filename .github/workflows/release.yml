@@ -28,6 +28,11 @@ name: Релиз
 # gradle_build/use_gradle_build и compress_native_libraries включаются там же. Gradle нужен
 # модулям Android (уведомления) и AAB для Google Play; подпись, имя пакета и версия — те же,
 # APK ставится поверх прежнего и весит столько же.
+#
+# Модуль уведомлений (зов закрытой игры, ADR-018 § 2.6) — godot-notification-scheduler (MIT):
+# архив релиза сверяется по SHA-256 и раскладывается в addons/ тоже только в раннере, там же
+# его плагин экспорта включается в project.godot. Значок уведомления лежит в репозитории
+# (assets/NotificationSchedulerPlugin/android) — плагин сам кладёт его в ресурсы сборки.
 
 on:
   workflow_dispatch:
@@ -52,6 +57,7 @@ on:
       - project.godot
       - .github/workflows/release.yml
       - tools/release/**
+      - assets/NotificationSchedulerPlugin/**
 
 # Настоящие релизы идут строго по одному (версия считается от последнего тега).
 # Проверки PR и dry run — в своей группе на ветку, их можно отменять.
@@ -68,6 +74,9 @@ env:
   GODOT_TEMPLATES_DIR: 4.7.2.stable
   ANDROID_BUILD_TOOLS: 35.0.0
   ANDROID_PLATFORM: android-35
+  # Модуль уведомлений Android (ADR-018 § 2.6): версия релиза и SHA-256 его архива.
+  NOTIFY_PLUGIN_VERSION: "6.0"
+  NOTIFY_PLUGIN_SHA256: 806c85eafe8f4c8aa4ee37e0ed1ab551e85db8755f8aeb1c6302092f809725a3
 
 jobs:
   plan:
@@ -199,6 +208,18 @@ jobs:
           path: ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATES_DIR }}
           key: godot-templates-${{ env.GODOT_VERSION }}-android-linux-windows-v2
 
+      # Зависимости Gradle (плагин Android, androidx модуля уведомлений) — из кэша: Maven Central
+      # отвечает раннерам «429 Too Many Requests», и сборка падала, не начав компилировать.
+      - name: Кэш Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ env.GODOT_VERSION }}-notify-${{ env.NOTIFY_PLUGIN_VERSION }}-v1
+          restore-keys: |
+            gradle-${{ env.GODOT_VERSION }}-
+
       # Полный .tpz (~1 ГБ) — только при промахе кэша; берём из него лишь нужные шаблоны.
       - name: Скачать шаблоны экспорта ${{ env.GODOT_VERSION }}
         if: steps.tpl-cache.outputs.cache-hit != 'true'
@@ -302,6 +323,31 @@ jobs:
           grep -n '^config/version=' project.godot
           grep -n '^version/\|_version=\|^gradle_build/use_gradle_build=\|^gradle_build/compress_native_libraries=' export_presets.cfg
 
+      # Модуль уведомлений (ADR-018 § 2.6): сам модуль и два общих скрипта GMPShared, которые
+      # зовёт его плагин экспорта (меню GMP редактору в раннере не нужно). Плагин включается до
+      # импорта: без него экспорт не положит в APK ни библиотеку, ни приёмники будильника.
+      - name: Модуль уведомлений Android (godot-notification-scheduler ${{ env.NOTIFY_PLUGIN_VERSION }})
+        run: |
+          set -euo pipefail
+          zip="$RUNNER_TEMP/notify.zip"
+          curl -fsSL --retry 3 -o "$zip" \
+            "https://github.com/godot-mobile-plugins/godot-notification-scheduler/releases/download/v$NOTIFY_PLUGIN_VERSION/NotificationSchedulerPlugin-Android-v$NOTIFY_PLUGIN_VERSION.zip"
+          echo "$NOTIFY_PLUGIN_SHA256  $zip" | sha256sum -c -
+          rm -rf "$RUNNER_TEMP/notify" && mkdir -p "$RUNNER_TEMP/notify" addons/GMPShared
+          unzip -q "$zip" -d "$RUNNER_TEMP/notify"
+          cp -r "$RUNNER_TEMP/notify/res/addons/NotificationSchedulerPlugin" addons/
+          cp "$RUNNER_TEMP/notify/res/addons/GMPShared/GmpLogger.gd" \
+             "$RUNNER_TEMP/notify/res/addons/GMPShared/SpmDependency.gd" addons/GMPShared/
+          test -s addons/NotificationSchedulerPlugin/bin/release/NotificationSchedulerPlugin-release.aar \
+            || { echo "::error::в архиве модуля нет release-библиотеки"; exit 1; }
+          if grep -q '^\[editor_plugins\]' project.godot; then
+            echo "::error::в project.godot уже есть [editor_plugins]: модуль надо дописать туда"; exit 1
+          fi
+          printf '\n[editor_plugins]\n\nenabled=PackedStringArray("res://addons/NotificationSchedulerPlugin/plugin.cfg")\n' >> project.godot
+          grep -n -A2 '^\[editor_plugins\]' project.godot
+          test -s assets/NotificationSchedulerPlugin/android/drawable-mdpi/ic_default_notification.png \
+            || { echo "::error::нет значка уведомления в assets/NotificationSchedulerPlugin/android"; exit 1; }
+
       # build/ — каталог сборки; .gdignore, чтобы Godot не сканировал APK и zip как ресурсы.
       - name: Импорт проекта
         timeout-minutes: 5
@@ -324,13 +370,52 @@ jobs:
           echo "$GODOT_TEMPLATES_DIR" > android/.build_version
           test -f android/build/build.gradle || { echo "::error::шаблон сборки не встал"; ls -la android/build; exit 1; }
           echo "Шаблон сборки: $(cat android/.build_version)"
+          # Модуль уведомлений просит точные будильники и снятие экономии батареи. Нам не нужно ни
+          # то ни другое — зов идёт назавтра, минута в минуту не важна, — а в Google Play на них
+          # нужны отдельные объяснения. Главный манифест сборки (в шаблоне 4.7 — src/main) их
+          # убирает (tools:node="remove"); без них модуль ставит обычный будильник
+          # (setAndAllowWhileIdle).
+          python3 - <<'PY'
+          import pathlib
+          import re
+          found = [p for p in (pathlib.Path("android/build/src/main/AndroidManifest.xml"),
+                               pathlib.Path("android/build/AndroidManifest.xml")) if p.is_file()]
+          if not found:
+              raise SystemExit("::error::в шаблоне сборки нет главного манифеста")
+          path = found[0]
+          print("Главный манифест:", path)
+          text = path.read_text(encoding="utf-8")
+          if "xmlns:tools=" not in text:
+              text = text.replace("<manifest ", '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
+          head = re.search(r"<manifest\b[^>]*>", text)
+          drop = "".join(
+              '\n    <uses-permission android:name="android.permission.%s" tools:node="remove" />' % name
+              for name in ("SCHEDULE_EXACT_ALARM", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"))
+          path.write_text(text[:head.end()] + drop + text[head.end():], encoding="utf-8")
+          for line in path.read_text(encoding="utf-8").splitlines():
+              if 'tools:node="remove"' in line:
+                  print(line.strip())
+          PY
 
       - name: Экспорт Android (APK, Gradle)
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: |
           set -euo pipefail
           apk="build/out/glitch-core-$TAG-android.apk"
-          godot --headless --path . --export-release "Android" "$apk" 2>&1 | tee "$RUNNER_TEMP/export-android.log"
+          # Maven Central бывает отвечает раннерам «429 Too Many Requests» — тогда Gradle не
+          # скачал зависимости, и сборку стоит повторить через минуту (до трёх раз).
+          for attempt in 1 2 3; do
+            if godot --headless --path . --export-release "Android" "$apk" 2>&1 | tee "$RUNNER_TEMP/export-android.log"; then
+              :
+            fi
+            test -s "$apk" && break
+            if [ "$attempt" -lt 3 ] && grep -q "status code 429\|Could not resolve" "$RUNNER_TEMP/export-android.log"; then
+              echo "::warning::Gradle не скачал зависимости (попытка $attempt) — ещё раз через минуту"
+              sleep 60
+              continue
+            fi
+            break
+          done
           test -s "$apk" || { echo "::error::APK не собран"; exit 1; }
           # Журнал Gradle Godot в консоль не выводит — сборку через Gradle видно по её выходу.
           find android/build/build/outputs -name '*.apk' | grep -q . \
@@ -373,6 +458,24 @@ jobs:
           "$bt/aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/manifest.txt"
           grep -q '"android.intent.category.LAUNCHER"' "$RUNNER_TEMP/manifest.txt" \
             || { echo "::error::в манифесте нет категории LAUNCHER"; fail=1; }
+          # Зов закрытой игры (ADR-018 § 2.6): модуль уведомлений в APK — сам модуль, приёмник
+          # будильника, значок и разрешения; точных будильников и снятия экономии батареи нет.
+          grep -q 'org.godotengine.plugin.v2.NotificationSchedulerPlugin' "$RUNNER_TEMP/manifest.txt" \
+            || { echo "::error::в манифесте нет модуля уведомлений"; fail=1; }
+          grep -q 'org.godotengine.plugin.notification.NotificationReceiver' "$RUNNER_TEMP/manifest.txt" \
+            || { echo "::error::в манифесте нет приёмника уведомлений"; fail=1; }
+          for perm in POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED; do
+            grep -q "^uses-permission: name='android.permission.$perm'" "$RUNNER_TEMP/badging.txt" \
+              || { echo "::error::нет разрешения $perm (модуль уведомлений)"; fail=1; }
+          done
+          for perm in SCHEDULE_EXACT_ALARM REQUEST_IGNORE_BATTERY_OPTIMIZATIONS; do
+            if grep -q "^uses-permission: name='android.permission.$perm'" "$RUNNER_TEMP/badging.txt"; then
+              echo "::error::лишнее разрешение $perm: его должен убирать манифест сборки"; fail=1
+            fi
+          done
+          "$bt/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
+          grep -q 'drawable/ic_default_notification' "$RUNNER_TEMP/resources.txt" \
+            || { echo "::error::в APK нет значка уведомления"; fail=1; }
           grep -E "screenOrientation|android:icon" "$RUNNER_TEMP/manifest.txt" | sort -u | tee -a "$RUNNER_TEMP/badging-short.txt" || true
           # .idsig (подпись v4 для adb install --incremental) в релиз не нужен.
           rm -f "$apk.idsig"

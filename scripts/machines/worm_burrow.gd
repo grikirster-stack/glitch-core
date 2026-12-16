@@ -360,6 +360,31 @@ func _put(id: int, n: int) -> void:
 		put_out(id, left, global_position + Vector2(0.0, -6.0))
 
 
+## Репетиция зова закрытой игры (CallDeeds.worms): всё, что меняют рейсы, — взять и вернуть как
+## было. Новое поле, которое меняют _try_leave и _come_back, — сюда же.
+func paper_take() -> Array:
+	return [state, why, _timer, _trip, trips, boost, cargo_id, _rich, _load_cap, trip_layer, progress,
+			_hungry_said, _gear_said, _pet_t]
+
+
+func paper_put(a: Array) -> void:
+	state = int(a[0])
+	why = int(a[1])
+	_timer = float(a[2])
+	_trip = float(a[3])
+	trips = int(a[4])
+	boost = int(a[5])
+	cargo_id = int(a[6])
+	_rich = bool(a[7])
+	_load_cap = int(a[8])
+	trip_layer = int(a[9])
+	progress = float(a[10])
+	_hungry_said = bool(a[11])
+	_gear_said = int(a[12])
+	_pet_t = float(a[13])
+	queue_redraw()
+
+
 ## Ближайшая кормушка не дальше PET_LINK_CELLS клеток.
 func linked_feeder() -> WormFeeder:
 	return _linked(true) as WormFeeder

@@ -246,6 +246,7 @@ class Runner extends Node:
 		_check_compact()       # телефон: экран «Твой герой», меню под экран
 		_check_saves()         # «Загрузить» (#132)
 		_check_workshop()      # «Мастерская» (ADR-011)
+		_check_phone_calls()   # «Звать на телефон» (ADR-018 § 2.6)
 		_check_atelier()       # «Ателье» (ADR-010)
 		_check_net_forms()     # MP-H (#93)
 		_check_discovery()     # MP-H (#93)
@@ -1656,6 +1657,46 @@ class Runner extends Node:
 				"масштаб %.2f" % float(phone.menu_scale))
 		phone.queue_free()
 		get_tree().root.get_node("Net").local_profile = net_profile0
+		DirAccess.remove_absolute(path)
+
+	# --- «Звать на телефон» (ADR-018 § 2.6): выключатель в нижнем ряду настроек рядом с «Язык» —
+	# только там, где есть модуль уведомлений Android; вместо модуля — сухой режим PhoneCalls.
+	func _check_phone_calls() -> void:
+		print("== Меню: «Звать на телефон» (ADR-018 § 2.6) ==")
+		var calls: GDScript = load("res://scripts/core/phone_calls.gd")
+		var path: String = TestEnv.file("user://menu_test/calls.cfg")
+		DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+		DirAccess.remove_absolute(path)
+		calls.set("path", path)
+		var plain = load(MENU_SCENE).instantiate()
+		plain.set("profile_path", TestEnv.file(TMP_PROFILE))
+		add_child(plain)
+		plain.show_screen("settings")
+		_ok("модуля нет (ПК) — в настройках выключателя нет", plain.calls_button == null)
+		plain.queue_free()
+		calls.set("dry", true)
+		for compact in [0, 1]:
+			var menu = load(MENU_SCENE).instantiate()
+			menu.set("profile_path", TestEnv.file(TMP_PROFILE))
+			menu.set("compact", compact)
+			add_child(menu)
+			menu.show_screen("settings")
+			var b: Button = menu.calls_button
+			var row: Control = b.get_parent() if b != null else null
+			var row_w: float = row.get_combined_minimum_size().x if row != null else 0.0
+			_ok("%s: «Звать на телефон: нет» — в нижнем ряду с «Назад» и «Язык», ряд не шире страницы" % ["ПК", "телефон"][compact],
+					b != null and b.text == "Звать на телефон: нет" and row == menu.language_button.get_parent()
+					and row_w <= float(menu.NET_W) + 1.0 and not bool(calls.call("is_on")),
+					"«%s», ряд %.0f px" % [b.text if b != null else "", row_w])
+			if compact == 0:
+				b.pressed.emit()
+				var on: bool = b.text == "Звать на телефон: да" and bool(calls.call("is_on")) and not bool(calls.call("should_ask"))
+				b.pressed.emit()
+				_ok("нажали — «да»: зов включён, больше не спрашиваем; ещё раз — «нет»", on
+						and b.text == "Звать на телефон: нет" and not bool(calls.call("is_on")), b.text)
+			menu.queue_free()
+		calls.set("dry", false)
+		calls.set("path", "")
 		DirAccess.remove_absolute(path)
 
 	# --- «Мастерская» (ADR-011): экран с тремя слотами режима «креатив». Слоты — названные

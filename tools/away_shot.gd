@@ -12,7 +12,10 @@ extends SceneTree
 ## время печатается строкой «away_shot: счёт … мс»); --worm — у каждого хозяйства ещё нора с
 ## червём, кормушка с восемью яблоками и ящик запроса (docs/img/shots/come_back_worm.png);
 ## --light — слева от лагеря два ростка света под горелками: одной угля хватит на цветок, другой —
-## нет (карточка говорит про цветок и про росток без луча; docs/img/shots/come_back_light.png).
+## нет (карточка говорит про цветок и про росток без луча; docs/img/shots/come_back_light.png);
+## --calls — зов на телефон ещё не включали (PhoneCalls в сухом режиме, свой файл профиля): червь
+## встал без игрока — на карточке вопрос «Позвать тебя…?» и две одинаковые кнопки
+## (docs/img/shots/phone_calls_offer.png; вместе с --worm).
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
 
@@ -71,6 +74,11 @@ func _run() -> void:
 			farms = maxi(farms, 1)
 		elif a == "--light":
 			light = true
+		elif a == "--calls":
+			var calls: GDScript = load("res://scripts/core/phone_calls.gd")
+			calls.set("dry", true)
+			calls.set("path", "user://calls_shot.cfg")
+			DirAccess.remove_absolute("user://calls_shot.cfg")
 	var player: Node2D = current_scene.get("player")
 	player.get("view_zoom").call("skip_intro")
 	player.set("look", Profile.DEFAULT_LOOK)
