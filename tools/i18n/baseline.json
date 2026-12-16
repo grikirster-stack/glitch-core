@@ -1,7 +1,3 @@
 {
- "scripts/autoload/world.gd": 52,
- "scripts/core/skills.gd": 1,
- "scripts/entities/house_interior.gd": 41,
- "scripts/world/village.gd": 25,
  "scripts/world/voyage.gd": 128
 }

@@ -85,13 +85,24 @@ static func info(id: String) -> Dictionary:
 	return {}
 
 
-## Навык, которому учит житель i (Village.NPCS), — название или "".
+## Навык, которому учит житель i (Village.NPCS), — название на языке игрока или "". Два и
+## больше — через «» и «»: внешние кавычки ставит фраза жителя.
 static func taught_by(i: int) -> String:
 	var names: PackedStringArray = PackedStringArray()
 	for s in LIST:
 		if int(s["teacher"]) == i:
-			names.append(String(s["name"]))
-	return "» и «".join(names)
+			names.append(Tr.s(String(s["name"])))
+	# TRANSLATORS: между названиями навыков внутри кавычек: «Быстрые лапки» и «Крепкий котик»
+	return Tr.s("» и «").join(names)
+
+
+## Скольким навыкам учит житель i.
+static func taught_count(i: int) -> int:
+	var n: int = 0
+	for s in LIST:
+		if int(s["teacher"]) == i:
+			n += 1
+	return n
 
 
 ## Название навыка на языке игрока: «Острые коготки».

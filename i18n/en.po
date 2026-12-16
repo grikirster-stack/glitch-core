@@ -300,6 +300,7 @@ msgid "Лёд"
 msgstr "Ice"
 
 #: scripts/autoload/db.gd
+#: scripts/autoload/world.gd
 msgid "Маяк"
 msgstr "Lighthouse"
 
@@ -550,6 +551,7 @@ msgid "Синий лепесток"
 msgstr "Blue petal"
 
 #: scripts/autoload/db.gd
+#: scripts/autoload/world.gd
 msgid "Сирена"
 msgstr "Siren"
 
@@ -3309,6 +3311,18 @@ msgid "в сетевой игре мир хранит хост"
 msgstr "in an online game the host keeps the world"
 
 #: scripts/autoload/world.gd
+msgid "Воздушная почта"
+msgstr "Air mail station"
+
+#: scripts/autoload/world.gd
+msgid "Горнолыжный курорт"
+msgstr "Ski resort"
+
+#: scripts/autoload/world.gd
+msgid "Горнолыжный курорт — в %d шагах: склон, трамплин и канатка"
+msgstr "The ski resort is %d steps away: slope, ski jump and cable car"
+
+#: scripts/autoload/world.gd
 msgid "Городская канатка: гондола ходит сама над крышами — %s. Сесть — E у гондолы, позвать — E у опоры"
 msgstr "City cable car: the gondola runs by itself above the rooftops — %s. Board — E at the gondola, call it — E at a pylon"
 
@@ -3317,16 +3331,135 @@ msgid "Городская канатка: над крышами — до пло�
 msgstr "City cable car: above the rooftops — to the catcopter square. Board — E at the gondola, call it — E at a pylon"
 
 #: scripts/autoload/world.gd
+msgid "Деревня котиков «Мурград»"
+msgstr "The kitty village of Murgrad"
+
+#: scripts/autoload/world.gd
+msgid "До Мурграда ещё %d %s — по табличкам"
+msgstr "Murgrad is %d more %s away — follow the signs"
+
+#: scripts/autoload/world.gd
 msgid "Канатка"
 msgstr "Cable car"
+
+#: scripts/autoload/world.gd
+msgid "Курорт котиков! Прокат — санки, лыжи, доска за рыбок. Гондола наверх — E у опоры. Садись на склон по ходу — мягко"
+msgstr "Kitty resort! Rental stand: sled, skis, board for fish. Gondola up: E at the pylon. Land on the slope facing downhill — it's soft"
+
+#: scripts/autoload/world.gd
+msgid "Курорт →"
+msgstr "Resort →"
+
+#: scripts/autoload/world.gd
+msgid "Луч упёрся в стену"
+msgstr "The beam hit a wall"
+
+#: scripts/autoload/world.gd
+msgid "Луч упёрся в стену. %s теряет свет"
+msgstr "The beam hit a wall. The %s is losing light"
+
+#: scripts/autoload/world.gd
+#: scripts/campaign/flight_scope.gd
+#: scripts/net/world_list.gd
+#: scripts/world/biomes.gd
+msgid "Мурград"
+msgstr "Murgrad"
+
+#: scripts/autoload/world.gd
+msgid "Мурград — глубоко под землёй. Копай вниз прямо здесь!"
+msgstr "Murgrad is deep underground. Dig down right here!"
+
+#: scripts/autoload/world.gd
+msgid "Мурград — глубоко под землёй. Лезь вниз по лиане!"
+msgstr "Murgrad is deep underground. Climb down the vine!"
+
+#: scripts/autoload/world.gd
+msgid "Мурград — на острове в небе! Ищи дорогу наверх"
+msgstr "Murgrad is on an island in the sky! Find a way up"
+
+#: scripts/autoload/world.gd
+msgid "Мурград — на острове в небе! Лезь вверх по лиане"
+msgstr "Murgrad is on an island in the sky! Climb up the vine"
+
+#: scripts/autoload/world.gd
+msgid "Мурград →"
+msgstr "Murgrad →"
+
+#: scripts/autoload/world.gd
+msgid "Над ростком нужно место"
+msgstr "The sprout needs room above it"
+
+#: scripts/autoload/world.gd
+msgid "Небесный тайник: %s"
+msgstr "Sky stash: %s"
+
+#: scripts/autoload/world.gd
+msgid "Небесный чердак"
+msgstr "Sky attic"
+
+#: scripts/autoload/world.gd
+msgid "Облачная кладовая"
+msgstr "Cloud pantry"
+
+#: scripts/autoload/world.gd
+msgid "Пальма растёт только на песке"
+msgstr "Palms grow only on sand"
+
+#: scripts/autoload/world.gd
+msgid "Пекарня"
+msgstr "Bakery"
+
+#: scripts/autoload/world.gd
+msgid "Пекарня: печь внутри — мука, яйцо, вишни и уголь в пирог"
+msgstr "Bakery: the oven is inside — flour, an egg, cherries and coal make a pie"
+
+#: scripts/autoload/world.gd
+msgid "Приёмник"
+msgstr "receiver"
+
+#: scripts/autoload/world.gd
+msgid "Руина: «%s»"
+msgstr "Ruin: “%s”"
 
 #: scripts/autoload/world.gd
 msgid "С макушки видно далеко — карта открылась!"
 msgstr "You can see far from the treetop — the map opened up!"
 
 #: scripts/autoload/world.gd
+msgid "Сажают в пустую клетку над землёй"
+msgstr "Plant in an empty square above the ground"
+
+#: scripts/autoload/world.gd
+msgid "Сажают на траву или землю"
+msgstr "Plant on grass or dirt"
+
+#: scripts/autoload/world.gd
+msgid "Свет не дотянулся"
+msgstr "The light didn't reach"
+
+#: scripts/autoload/world.gd
+msgid "Свет не дотянулся. %s теряет свет"
+msgstr "The light didn't reach. The %s is losing light"
+
+#: scripts/autoload/world.gd
+msgid "Слишком близко к другому растению"
+msgstr "Too close to another plant"
+
+#: scripts/autoload/world.gd
+msgid "Смотровая вышка"
+msgstr "Lookout tower"
+
+#: scripts/autoload/world.gd
+msgid "Тут фонтан — посади в стороне"
+msgstr "There's a fountain here — plant it off to the side"
+
+#: scripts/autoload/world.gd
 msgid "Шкатулка: внутри записка для дневника (J)."
 msgstr "A little box: inside is a note for your journal (J)."
+
+#: scripts/autoload/world.gd
+msgid "Ядро"
+msgstr "core"
 
 #: scripts/autoload/world.gd
 msgid "до Мурграда"
@@ -3344,6 +3477,22 @@ msgid "шаг"
 msgid_plural "шагов"
 msgstr[0] "step"
 msgstr[1] "steps"
+
+#: scripts/autoload/world.gd
+msgid "← Курорт"
+msgstr "← Resort"
+
+#: scripts/autoload/world.gd
+msgid "← Мурград"
+msgstr "← Murgrad"
+
+#: scripts/autoload/world.gd
+msgid "↑ Мурград в небе!"
+msgstr "↑ Murgrad is in the sky!"
+
+#: scripts/autoload/world.gd
+msgid "↓ Мурград глубоко!"
+msgstr "↓ Murgrad is deep below!"
 
 #: scripts/campaign/first_flight.gd
 msgid " (E пустой лапой)"
@@ -4143,12 +4292,6 @@ msgstr "Other world"
 #: scripts/campaign/flight_scope.gd
 msgid "Мир: %s   ·   %s   ·   Ищи дом с двумя трубами"
 msgstr "World: %s   ·   %s   ·   Look for the house with two chimneys"
-
-#: scripts/campaign/flight_scope.gd
-#: scripts/net/world_list.gd
-#: scripts/world/biomes.gd
-msgid "Мурград"
-msgstr "Murgrad"
 
 #: scripts/campaign/flight_scope.gd
 msgid "Слишком мелко — не разглядеть. Наведи кружок на дом и нажимай «Ближе / дальше»."
@@ -5816,6 +5959,7 @@ msgstr "Well done!"
 
 #. готовая фраза чата детской игры — коротко, как на кнопке
 #: scripts/core/chat_rules.gd
+#: scripts/world/village.gd
 msgid "Мяу!"
 msgstr "Meow!"
 
@@ -8079,6 +8223,11 @@ msgstr "this isn't a save file"
 msgid "записи нет"
 msgstr "there is no entry"
 
+#. между названиями навыков внутри кавычек: «Быстрые лапки» и «Крепкий котик»
+#: scripts/core/skills.gd
+msgid "» и «"
+msgstr "” and “"
+
 #: scripts/core/skills.gd
 msgid "Бодрый котик"
 msgstr "Peppy Kitty"
@@ -8381,6 +8530,16 @@ msgstr[0] "worm"
 msgstr[1] "worms"
 
 #: scripts/entities/house_interior.gd
+#: scripts/ui/hud.gd
+msgid "W / S — лезть по лесенке"
+msgstr "W / S — climb the ladder"
+
+#: scripts/entities/house_interior.gd
+#: scripts/ui/hud.gd
+msgid "[E] — выйти из домика"
+msgstr "[E] — leave the house"
+
+#: scripts/entities/house_interior.gd
 msgid "[E] — купить: {what} за {price}"
 msgstr "[E] — buy: {what} for {price}"
 
@@ -8397,6 +8556,14 @@ msgid "Банк Города котиков. Кассир пересчитал: 
 msgstr "Cat City Bank. The teller counted: you have {n} {fish}. It all adds up!"
 
 #: scripts/entities/house_interior.gd
+msgid "Бип! Пульт показывает: скоро откроются другие миры — горы, снег и грибы!"
+msgstr "Beep! The console shows: other worlds will open soon — mountains, snow and mushrooms!"
+
+#: scripts/entities/house_interior.gd
+msgid "Бип-буп! Связь с родной планетой… Там всё зелёное, даже облака."
+msgstr "Beep-boop! Connecting to my home planet… Everything there is green, even the clouds."
+
+#: scripts/entities/house_interior.gd
 msgid "Бом! Ты внутри часов ратуши: шестерёнки крутят стрелки, маятник считает секунды."
 msgstr "Bong! You are inside the town hall clock: gears turn the hands, the pendulum counts the seconds."
 
@@ -8409,8 +8576,76 @@ msgid "Буль-буль! Рыбки пускают пузыри. Эти не н
 msgstr "Blub-blub! The fish blow bubbles. These are not for sale — they are friends."
 
 #: scripts/entities/house_interior.gd
+msgid "Буп-бип-бип! Зелёнчик просит не трогать красную кнопку. Ой."
+msgstr "Boop-beep-beep! Greenie asks you not to touch the red button. Oops."
+
+#: scripts/entities/house_interior.gd
+msgid "Вжжж! Вентилятор гонит прохладу — в Адском краю без него жарко."
+msgstr "Whirr! The fan blows cool air — Lava Land is hot without it."
+
+#: scripts/entities/house_interior.gd
+msgid "Глобус Мурры крутится: вот горы, вот снег, вот грибной лес…"
+msgstr "Murra's globe spins: here are the mountains, here's the snow, here's the mushroom forest…"
+
+#: scripts/entities/house_interior.gd
+msgid "Говорят, глитч-ночи боятся света. Ставь фонари — и спи спокойно."
+msgstr "They say glitch nights are afraid of light. Put up lamps and sleep tight."
+
+#: scripts/entities/house_interior.gd
+msgid "Грибочки-ночники светятся мягко. Тсс, они спят."
+msgstr "The mushroom night-lights glow softly. Shh, they're asleep."
+
+#: scripts/entities/house_interior.gd
+msgid "Давным-давно Мурград был одной лежанкой под звёздами. Потом пришёл второй котик…"
+msgstr "Long ago, Murgrad was a single cat bed under the stars. Then a second kitty came…"
+
+#: scripts/entities/house_interior.gd
+msgid "Дзынь! Кирку не роняй в лаву — не вернётся."
+msgstr "Clang! Don't drop your pickaxe in the lava — it won't come back."
+
+#: scripts/entities/house_interior.gd
+msgid "Дзынь! Машину забирают обратно клавишей X — смело переставляй."
+msgstr "Clang! You can pick a machine back up with X — move it around freely."
+
+#: scripts/entities/house_interior.gd
+msgid "Дзынь! Ночью стены из стали держат теней лучше камня."
+msgstr "Clang! At night, steel walls hold off shadows better than stone."
+
+#: scripts/entities/house_interior.gd
+msgid "Дзынь-дзынь! Медь — в кузню, камень — на стены, стекло — на окна."
+msgstr "Clang-clang! Copper goes to the forge, stone to the walls, glass to the windows."
+
+#: scripts/entities/house_interior.gd
+msgid "Каждый домик в Мурграде свой. Двух одинаковых не бывает — как котиков."
+msgstr "Every house in Murgrad is different. No two are alike — just like kitties."
+
+#: scripts/entities/house_interior.gd
+msgid "Картина: фонтан Мурграда с крылатой кошкой и радугой."
+msgstr "A painting: Murgrad's fountain with the Winged Cat and a rainbow."
+
+#: scripts/entities/house_interior.gd
+msgid "Кирки горняков: эта — для меди, эта — для железа. В Горах руды больше!"
+msgstr "Miners' pickaxes: this one's for copper, this one's for iron. There's more ore in the Mountains!"
+
+#: scripts/entities/house_interior.gd
+msgid "Клубок покатился — котик за ним! Мяу!"
+msgstr "The ball of yarn rolled away — and the kitty went after it! Meow!"
+
+#: scripts/entities/house_interior.gd
+msgid "Книжка: «%s»"
+msgstr "A book: “%s”"
+
+#: scripts/entities/house_interior.gd
+msgid "Лавовая лампа: пузыри всплывают и тонут. Красиво — и совсем не обжигает!"
+msgstr "A lava lamp: bubbles rise and sink. Pretty — and it doesn't burn at all!"
+
+#: scripts/entities/house_interior.gd
 msgid "Мешки с мукой. Мука — из колосков: из {n} колосков — мешочек. Апчхи!"
 msgstr "Sacks of flour. Flour comes from wheat: {n} wheat make one bag. Achoo!"
+
+#: scripts/entities/house_interior.gd
+msgid "Миска: %s. Пахнет рыбкой, но чужое не едим!"
+msgstr "Bowl: %s. Smells like fish, but we don't eat what isn't ours!"
 
 #: scripts/entities/house_interior.gd
 msgid "На полке кубики, мишка и маленький котолёт. Вжух — полетел!"
@@ -8437,12 +8672,56 @@ msgid "Объявление: «Часы на башне идут верно. Н�
 msgstr "Notice: “The tower clock keeps perfect time. Don't believe it? Climb up and see.”"
 
 #: scripts/entities/house_interior.gd
+msgid "Пирог готов! Вишнёвый, с хрустящей корочкой. Ешь (ПКМ) или неси на праздник."
+msgstr "The pie is ready! Cherry, with a crispy crust. Eat it (right click) or take it to the festival."
+
+#: scripts/entities/house_interior.gd
 msgid "Раз монетка, два монетка… Мяу, сбился! Монетки тут — золотые рыбки."
 msgstr "One coin, two coins… Meow, lost count! The coins here are golden fish."
 
 #: scripts/entities/house_interior.gd
+msgid "Рыбки — котячьи монетки. За них в лавке героя новые окрасы и одёжка."
+msgstr "Fish are kitty coins. At the hero shop they buy new colors and outfits."
+
+#: scripts/entities/house_interior.gd
+msgid "Рюкзак разведчика: верёвка, фонарик и сухарик в форме рыбки."
+msgstr "The scout's backpack: a rope, a flashlight and a fish-shaped cracker."
+
+#: scripts/entities/house_interior.gd
+msgid "Секретик! Под подушкой спрятаны рыбки: +2"
+msgstr "A secret! Fish hidden under the pillow: +2"
+
+#: scripts/entities/house_interior.gd
 msgid "Старая книжка с рецептами: «Мышиное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл»."
 msgstr "An old recipe book: “Mouse potion of our land. One of the three gifts is {gift}. The gardener and the cauldron know the rest.”"
+
+#: scripts/entities/house_interior.gd
+msgid "Твой сундучок: камушки, фантики и рисунки. Всё на месте!"
+msgstr "Your little chest: pebbles, candy wrappers and drawings. All in place!"
+
+#: scripts/entities/house_interior.gd
+msgid "Тик-так! На часах смена %d, сейчас %s."
+msgstr "Tick-tock! The clock says day %d, it's %s."
+
+#: scripts/entities/house_interior.gd
+msgid "Тут пусто — этот секретик ты уже нашёл."
+msgstr "Nothing here — you've already found this secret."
+
+#: scripts/entities/house_interior.gd
+msgid "Ты полил цветы — они расцвели!"
+msgstr "You watered the flowers — they bloomed!"
+
+#: scripts/entities/house_interior.gd
+msgid "У горна тепло-тепло. Лапки согрелись!"
+msgstr "It's toasty by the forge. Paws are warm!"
+
+#: scripts/entities/house_interior.gd
+msgid "У печки тепло-тепло! Лапки отогрелись — на морозе без печки никуда."
+msgstr "It's toasty by the stove! Paws are warm again — in the frost, a stove is a must."
+
+#: scripts/entities/house_interior.gd
+msgid "Уголёк показал тебе карту: окрестности Мурграда открыты на миникарте!"
+msgstr "Sooty showed you a map: the area around Murgrad is now on the minimap!"
 
 #: scripts/entities/house_interior.gd
 msgid "Флаг Города котиков: золотая рыбка на синем. Мяу-ура!"
@@ -8458,12 +8737,34 @@ msgid "Щёлк-щёлк… Не открывается: сейф закрыт �
 msgstr "Click-click… It won't open: the safe has a paw lock. All the city's fish are in here!"
 
 #: scripts/entities/house_interior.gd
+msgid "Элитры носили древние котики-летуны. Ищи их в тайниках руин!"
+msgstr "Ancient flying kitties wore elytra. Look for them in the ruins' stashes!"
+
+#: scripts/entities/house_interior.gd
+msgid "Это твой рисунок: розовый домик с трубой, окошком и кустом!"
+msgstr "This is your drawing: a pink house with a chimney, a window and a bush!"
+
+#: scripts/entities/house_interior.gd
 msgid "вздремнуть на лежанке"
 msgstr "nap on the cat bed"
 
 #: scripts/entities/house_interior.gd
 msgid "включить вентилятор"
 msgstr "turn on the fan"
+
+#. чья миска: «Миска: пекарни.», «Миска: горожанина.», «Миска: героя.»
+#: scripts/entities/house_interior.gd
+msgid "героя"
+msgstr "the hero"
+
+#. чья миска: «Миска: пекарни.», «Миска: горожанина.», «Миска: героя.»
+#: scripts/entities/house_interior.gd
+msgid "горожанина"
+msgstr "a townscat"
+
+#: scripts/entities/house_interior.gd
+msgid "день — пора строить"
+msgstr "daytime — time to build"
 
 #: scripts/entities/house_interior.gd
 msgid "заглянуть в бочку"
@@ -8486,8 +8787,17 @@ msgid "нажать кнопки пульта"
 msgstr "press the console buttons"
 
 #: scripts/entities/house_interior.gd
+msgid "ночь — пора спать"
+msgstr "night — time to sleep"
+
+#: scripts/entities/house_interior.gd
 msgid "открыть сундучок"
 msgstr "open the little chest"
+
+#. чья миска: «Миска: пекарни.», «Миска: горожанина.», «Миска: героя.»
+#: scripts/entities/house_interior.gd
+msgid "пекарни"
+msgstr "the bakery"
 
 #: scripts/entities/house_interior.gd
 msgid "пересчитать монетки"
@@ -8528,6 +8838,11 @@ msgstr "wave the city flag"
 #: scripts/entities/house_interior.gd
 msgid "послушать историю"
 msgstr "listen to a story"
+
+#: scripts/entities/house_interior.gd
+#: scripts/entities/rocket_cabin.gd
+msgid "посмотреть"
+msgstr "look"
 
 #: scripts/entities/house_interior.gd
 msgid "посмотреть в телескоп: куда летит котолёт"
@@ -9570,10 +9885,6 @@ msgstr "choose where we fly"
 #: scripts/entities/rocket_cabin.gd
 msgid "груз для «%s»"
 msgstr "cargo for “%s”"
-
-#: scripts/entities/rocket_cabin.gd
-msgid "посмотреть"
-msgstr "look"
 
 #. что сделать у вещи в кабине котолёта, после «[E] — »
 #: scripts/entities/rocket_cabin.gd
@@ -13949,10 +14260,6 @@ msgid "S — спрыгнуть ниже · держи W — выше"
 msgstr "S — hop down · hold W — climb higher"
 
 #: scripts/ui/hud.gd
-msgid "W / S — лезть по лесенке"
-msgstr "W / S — climb the ladder"
-
-#: scripts/ui/hud.gd
 msgid "W / S — лезть по лиане · пробел — спрыгнуть"
 msgstr "W / S — climb the vine · space — jump off"
 
@@ -14031,10 +14338,6 @@ msgstr "[E] — get off · space — jump out"
 #: scripts/ui/hud.gd
 msgid "[E] — выйти · прыжок — выпрыгнуть"
 msgstr "[E] — get off · jump — jump out"
-
-#: scripts/ui/hud.gd
-msgid "[E] — выйти из домика"
-msgstr "[E] — leave the house"
 
 #: scripts/ui/hud.gd
 msgid "[E] — домой"
@@ -19889,6 +20192,11 @@ msgstr "the code is too long"
 msgid "это не код схемы — он начинается с «%s»"
 msgstr "this isn't a blueprint code — it starts with “%s”"
 
+#. спасибо жителя, награда («Фонарь × 4») и следующее задание («Принеси: …»)
+#: scripts/world/village.gd
+msgid "%s %s × %d. Новое задание — %s"
+msgstr "%s %s × %d. New task — %s"
+
 #: scripts/world/village.gd
 msgid "Бабушка Мурлыка"
 msgstr "Granny Purr"
@@ -19896,6 +20204,10 @@ msgstr "Granny Purr"
 #: scripts/world/village.gd
 msgid "Бип! Купол скользкий — я проверял."
 msgstr "Beep! The dome is slippery — I checked."
+
+#: scripts/world/village.gd
+msgid "Бип! Спасибо, друг! Это поможет моему маяку."
+msgstr "Beep! Thank you, friend! This will help my beacon."
 
 #: scripts/world/village.gd
 msgid "Бип-бип! Бипик дома! Спасибо, друг!"
@@ -19910,16 +20222,32 @@ msgid "Бип-мяу! Оттуда видно мою звезду?"
 msgstr "Beep-meow! Can you see my star from up there?"
 
 #: scripts/world/village.gd
+msgid "Бип-мяу! Я прилетел со звезды. Хочу послать сигнал домой — через Радужное ядро."
+msgstr "Beep-meow! I flew here from a star. I want to send a signal home — through the Rainbow Core."
+
+#: scripts/world/village.gd
 msgid "Бипик"
 msgstr "Beepy"
+
+#: scripts/world/village.gd
+msgid "Брр, внучек! Печка остывает — принеси дров, согреемся!"
+msgstr "Brr, little one! The stove is cooling down — bring firewood, let's warm up!"
 
 #: scripts/world/village.gd
 msgid "Вот он, Гвоздик! Спасибо. Крепкие у тебя лапы!"
 msgstr "There he is, Rivet! Thanks. You've got strong paws!"
 
 #: scripts/world/village.gd
+msgid "Вот это котёнок! Держи гостинец."
+msgstr "What a kitten! Here's a treat for you."
+
+#: scripts/world/village.gd
 msgid "Звёздочка-звездочёт"
 msgstr "Starry the Stargazer"
+
+#: scripts/world/village.gd
+msgid "Звёзды говорят: ты молодец! Держи."
+msgstr "The stars say you did great! Here you go."
 
 #: scripts/world/village.gd
 msgid "Искорка дома! Мур-спасибо: звёзды говорят, что ты герой."
@@ -19930,8 +20258,16 @@ msgid "Клац! Гвоздик опять на крыше — и ни туда 
 msgstr "Clang! Rivet is up on the roof again and can't get down. Will you fetch him?"
 
 #: scripts/world/village.gd
+msgid "Клац-клац! В кузне кончилась руда."
+msgstr "Clank-clank! The forge has run out of ore."
+
+#: scripts/world/village.gd
 msgid "Крыша крепкая: гвозди ковал сам."
 msgstr "The roof is sturdy: I forged the nails myself."
+
+#: scripts/world/village.gd
+msgid "Кхе-кхе, внучек! Тут от дыма темно — принеси фонарей, развесим по улице."
+msgstr "Cough-cough, little one! It's dark from the smoke here — bring lamps, we'll hang them along the street."
 
 #: scripts/world/village.gd
 msgid "Лютик"
@@ -19942,12 +20278,28 @@ msgid "Лютик! Спасибо тебе. Больше за бабочками
 msgstr "Buttercup! Thank you. No more chasing butterflies!"
 
 #: scripts/world/village.gd
+msgid "Мур! В мой телескоп видно миры, куда летает котолёт. Загляни ко мне в обсерваторию!"
+msgstr "Purr! Through my telescope you can see the worlds the catcopter flies to. Come visit my observatory!"
+
+#: scripts/world/village.gd
 msgid "Мур! Искорка залезла на обсерваторию к звёздам и боится слезть. У стены лестница — снимешь её?"
 msgstr "Purr! Sparkle climbed onto the observatory to see the stars and is too scared to come down. There's a ladder by the wall — will you get her?"
 
 #: scripts/world/village.gd
 msgid "Мур! С крыши звёзды ближе."
 msgstr "Purr! The stars are closer from the roof."
+
+#: scripts/world/village.gd
+msgid "Мур, внучек! В Городе праздник — испеки вишнёвые пироги! Мука — из колосков, яйца — в гнёздах пыхтунов, вишни — на сакурах, печку топят углём."
+msgstr "Purr, little one! There's a festival in the City — bake cherry pies! Flour comes from wheat, eggs from puffer nests, cherries from sakuras, and the oven burns coal."
+
+#: scripts/world/village.gd
+msgid "Мур-мур, какая ты умница! Вот тебе из сада."
+msgstr "Purr-purr, how clever you are! Here's something from the garden."
+
+#: scripts/world/village.gd
+msgid "Мур-р, внучек! Ядро опять глючит — тени лезут по ночам."
+msgstr "Purr, little one! The Core is glitching again — shadows creep out at night."
 
 #: scripts/world/village.gd
 msgid "Мышь! Лови её!"
@@ -19961,9 +20313,18 @@ msgstr "Minty gives you a light sprout! Plant it and shine a beam on it: the flo
 msgid "Мятка-садовница"
 msgstr "Minty the Gardener"
 
+#. %s — «навыку» или «навыкам», потом название навыка (или двух) в кавычках
+#: scripts/world/village.gd
+msgid "Мяу! А ещё я учу %s «%s» — загляни в «Навыки котика»."
+msgstr "Meow! I also teach %s “%s” — take a look at “Kitty skills”."
+
 #: scripts/world/village.gd
 msgid "Мяу! Лютик полез за бабочкой и сидит на крыше. Помоги ему слезть!"
 msgstr "Meow! Buttercup chased a butterfly and now he's stuck on the roof. Help him get down!"
+
+#: scripts/world/village.gd
+msgid "Мяу! Собери мне цветов с кустов — сплету венок."
+msgstr "Meow! Pick me some flowers from the bushes — I'll weave a wreath."
 
 #: scripts/world/village.gd
 msgid "Мяу! Только цветы под окном не помни."
@@ -19978,16 +20339,36 @@ msgid "Ой, мышка!"
 msgstr "Oh, a mouse!"
 
 #: scripts/world/village.gd
+msgid "Отличная руда! Вот, сковал тебе."
+msgstr "Great ore! Here, I forged this for you."
+
+#: scripts/world/village.gd
 msgid "Ох, внучек! Пушок залез на крышу и боится слезть. Сними его, а?"
 msgstr "Oh, dearie! Fluffy climbed up on the roof and is too scared to come down. Will you get him?"
+
+#: scripts/world/village.gd
+msgid "Ох, внучек, в горах руды — хоть отбавляй! Кузне нужно железо."
+msgstr "Oh, little one, the mountains are full of ore! The forge needs iron."
 
 #: scripts/world/village.gd
 msgid "Ох, внучек, осторожнее там, на крыше!"
 msgstr "Oh, dearie, do be careful up there on the roof!"
 
 #: scripts/world/village.gd
+msgid "Ох, внучек, сварим грибной суп! Грибочки растут у ножек больших грибов — потряси их."
+msgstr "Oh, little one, let's make mushroom soup! Little mushrooms grow at the feet of the big ones — give them a shake."
+
+#: scripts/world/village.gd
 msgid "Попалась! Ой… да это же ты!"
 msgstr "Gotcha! Oh… it is you!"
+
+#: scripts/world/village.gd
+msgid "Принеси ещё: %s × %d (из %d)"
+msgstr "Bring more: %s × %d (of %d)"
+
+#: scripts/world/village.gd
+msgid "Принеси: %s × %d"
+msgstr "Bring: %s × %d"
 
 #: scripts/world/village.gd
 msgid "Пушок дома! Спасибо, внучек, ты настоящий верхолаз."
@@ -20006,8 +20387,20 @@ msgid "Слезай к чаю, верхолаз! Только черепицу �
 msgstr "Come down for tea, little climber! Just don't knock the tiles off."
 
 #: scripts/world/village.gd
+msgid "Спасибо! %s"
+msgstr "Thank you! %s"
+
+#: scripts/world/village.gd
 msgid "Телескоп лапами не трогай — собьёшь наводку!"
 msgstr "Paws off the telescope — you'll knock it off target!"
+
+#: scripts/world/village.gd
+msgid "Тс-с! Я хожу в пещеры, где светятся кристаллы."
+msgstr "Shh! I go to caves where crystals glow."
+
+#: scripts/world/village.gd
+msgid "Ты настоящий разведчик! Держи находку."
+msgstr "You're a real scout! Here's a find for you."
 
 #: scripts/world/village.gd
 msgid "Уголёк-разведчик"
@@ -20032,6 +20425,16 @@ msgstr "stargazer"
 #: scripts/world/village.gd
 msgid "кузнец"
 msgstr "blacksmith"
+
+#. %s — «навыку» или «навыкам», потом название навыка (или двух) в кавычках
+#: scripts/world/village.gd
+msgid "навыкам"
+msgstr "the skills"
+
+#. %s — «навыку» или «навыкам», потом название навыка (или двух) в кавычках
+#: scripts/world/village.gd
+msgid "навыку"
+msgstr "the skill"
 
 #: scripts/world/village.gd
 msgid "разведчик"

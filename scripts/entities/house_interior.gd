@@ -167,6 +167,7 @@ const HALL_NOTES: Array = [
 	"Объявление: «Часы на башне идут верно. Не веришь — поднимись и посмотри сам».",
 	"Объявление: «Колоски для муки растут в сквере у площади, там же гнездо пыхтунов».",
 ]
+# i18n: таблица — сказку переводит interact
 const ELDER_TALES: Array = [
 	"Давным-давно Мурград был одной лежанкой под звёздами. Потом пришёл второй котик…",
 	"Говорят, глитч-ночи боятся света. Ставь фонари — и спи спокойно.",
@@ -174,12 +175,14 @@ const ELDER_TALES: Array = [
 	"Рыбки — котячьи монетки. За них в лавке героя новые окрасы и одёжка.",
 	"Каждый домик в Мурграде свой. Двух одинаковых не бывает — как котиков.",
 ]
+# i18n: таблица
 const SMITH_TIPS: Array = [
 	"Дзынь! Кирку не роняй в лаву — не вернётся.",
 	"Дзынь-дзынь! Медь — в кузню, камень — на стены, стекло — на окна.",
 	"Дзынь! Машину забирают обратно клавишей X — смело переставляй.",
 	"Дзынь! Ночью стены из стали держат теней лучше камня.",
 ]
+# i18n: таблица
 const ALIEN_LINES: Array = [
 	"Бип-буп! Связь с родной планетой… Там всё зелёное, даже облака.",
 	"Бип! Пульт показывает: скоро откроются другие миры — горы, снег и грибы!",
@@ -710,10 +713,10 @@ func item_near(gpos: Vector2) -> Dictionary:
 ## Подсказка внизу экрана: дверь, вещь, лесенка ("" — ничего).
 func hint_at(gpos: Vector2) -> String:
 	if door_first(gpos):
-		return "[E] — выйти из домика"
+		return Tr.s("[E] — выйти из домика")
 	# Стоишь прямо у лесенки — сначала про неё (вещь рядом подождёт).
 	if ladder_c >= 0 and absf(gpos.x - ladder_x()) < 6.0 and ladder_at(gpos, Vector2(12.0, 22.0)):
-		return "W / S — лезть по лесенке"
+		return Tr.s("W / S — лезть по лесенке")
 	var it: Dictionary = item_near(gpos)
 	if not it.is_empty():
 		# Прилавок лавки: подсказка говорит, что сегодня продают и почём (CityShop).
@@ -725,9 +728,9 @@ func hint_at(gpos: Vector2) -> String:
 		var errand: String = errand_hint(String(it["kind"]))
 		if errand != "":
 			return errand
-		return "[E] — %s" % Tr.s(String(ACTIONS.get(String(it["kind"]), "посмотреть")))
+		return "[E] — %s" % Tr.s(String(ACTIONS.get(String(it["kind"]), "посмотреть")))   # i18n: таблица — «посмотреть» переводит Tr.s
 	if ladder_c >= 0 and ladder_at(gpos, Vector2(12.0, 22.0)):
-		return "W / S — лезть по лесенке"
+		return Tr.s("W / S — лезть по лесенке")
 	return ""
 
 
@@ -759,8 +762,9 @@ func interact(it: Dictionary, p) -> String:
 	var kind: String = String(it["kind"])
 	var at: Vector2 = item_pos(it) - global_position
 	var oi: int = house.owner_index()
-	var host: String = Village.npc_name(oi) if oi >= 0 else ("пекарни" if oi == VillageHouse.BAKERY else
-			("горожанина" if oi == VillageHouse.TOWN else "героя"))
+	# TRANSLATORS: чья миска: «Миска: пекарни.», «Миска: горожанина.», «Миска: героя.»
+	var host: String = Village.shown_name(oi) if oi >= 0 else (Tr.s("пекарни") if oi == VillageHouse.BAKERY else
+			(Tr.s("горожанина") if oi == VillageHouse.TOWN else Tr.s("героя")))
 	# Прилавок лавки Города котиков: E — купить товар дня за рыбки (строку о покупке пишет герой).
 	if CityShop.sells(kind) and p != null:
 		_fx.append(["mouse" if kind == "counter_toys" else "sparkle", at + (Vector2.ZERO if kind == "counter_toys"
@@ -782,51 +786,51 @@ func interact(it: Dictionary, p) -> String:
 			DailyTask.note("secret")
 			if bool(it["done"]) or Profile.read_flag("secrets", key):
 				it["done"] = true
-				return "Тут пусто — этот секретик ты уже нашёл."
+				return Tr.s("Тут пусто — этот секретик ты уже нашёл.")
 			it["done"] = true
 			Profile.write_flag("secrets", key)
 			Game.fish_local(2)
 			_fx.append(["sparkle", at + Vector2(0.0, -10.0), 1.4])
-			return "Секретик! Под подушкой спрятаны рыбки: +2"
+			return Tr.s("Секретик! Под подушкой спрятаны рыбки: +2")
 		"bowl":
-			return "Миска: %s. Пахнет рыбкой, но чужое не едим!" % host
+			return Tr.s("Миска: %s. Пахнет рыбкой, но чужое не едим!") % host
 		"shelf":
 			_fx.append(["page", at + Vector2(0.0, -30.0), 1.2])
 			var book: String = recipe_book(p)
 			if book != "":
 				return book
-			return "Книжка: «%s»" % Lore.fragment(_rng)
+			return Tr.s("Книжка: «%s»") % Lore.fragment(_rng)
 		"chair":
 			_talk_i = (_talk_i + 1) % ELDER_TALES.size()
-			return String(ELDER_TALES[_talk_i])
+			return Tr.s(String(ELDER_TALES[_talk_i]))
 		"yarn":
 			_fx.append(["yarn", at, 1.6])
-			return "Клубок покатился — котик за ним! Мяу!"
+			return Tr.s("Клубок покатился — котик за ним! Мяу!")
 		"anvil":
 			_fx.append(["sparks", at + Vector2(0.0, -12.0), 0.7])
 			_talk_i = (_talk_i + 1) % SMITH_TIPS.size()
-			return String(SMITH_TIPS[_talk_i])
+			return Tr.s(String(SMITH_TIPS[_talk_i]))
 		"forge":
 			_fx.append(["sparks", at + Vector2(0.0, -16.0), 0.5])
-			return "У горна тепло-тепло. Лапки согрелись!"
+			return Tr.s("У горна тепло-тепло. Лапки согрелись!")
 		"chest":
-			return "Твой сундучок: камушки, фантики и рисунки. Всё на месте!"
+			return Tr.s("Твой сундучок: камушки, фантики и рисунки. Всё на месте!")
 		"easel":
-			return "Это твой рисунок: розовый домик с трубой, окошком и кустом!"
+			return Tr.s("Это твой рисунок: розовый домик с трубой, окошком и кустом!")
 		"pots":
 			_bloom = true
 			_fx.append(["drops", at + Vector2(0.0, -20.0), 1.0])
-			return "Ты полил цветы — они расцвели!"
+			return Tr.s("Ты полил цветы — они расцвели!")
 		"console":
 			_fx.append(["beep", at + Vector2(0.0, -18.0), 1.0])
 			_talk_i = (_talk_i + 1) % ALIEN_LINES.size()
-			return String(ALIEN_LINES[_talk_i])
+			return Tr.s(String(ALIEN_LINES[_talk_i]))
 		"map":
 			if World.village_cell.x >= 0:
 				World.reveal_around(World.village_cell, 70)
-			return "Уголёк показал тебе карту: окрестности Мурграда открыты на миникарте!"
+			return Tr.s("Уголёк показал тебе карту: окрестности Мурграда открыты на миникарте!")
 		"backpack":
-			return "Рюкзак разведчика: верёвка, фонарик и сухарик в форме рыбки."
+			return Tr.s("Рюкзак разведчика: верёвка, фонарик и сухарик в форме рыбки.")
 		"telescope":
 			# Телескоп звездочёта — миры котолёта (TelescopeView): куда летим, что там, груз.
 			if UI.open_telescope(p):
@@ -835,26 +839,26 @@ func interact(it: Dictionary, p) -> String:
 			return ""
 		"globe":
 			_fx.append(["spin", at + Vector2(0.0, -16.0), 1.2])
-			return "Глобус Мурры крутится: вот горы, вот снег, вот грибной лес…"
+			return Tr.s("Глобус Мурры крутится: вот горы, вот снег, вот грибной лес…")
 		"stove":
 			_fx.append(["sparks", at + Vector2(0.0, -14.0), 0.5])
-			return "У печки тепло-тепло! Лапки отогрелись — на морозе без печки никуда."
+			return Tr.s("У печки тепло-тепло! Лапки отогрелись — на морозе без печки никуда.")
 		"picks":
-			return "Кирки горняков: эта — для меди, эта — для железа. В Горах руды больше!"
+			return Tr.s("Кирки горняков: эта — для меди, эта — для железа. В Горах руды больше!")
 		"fan":
 			_fx.append(["fan", at, 3.0])
-			return "Вжжж! Вентилятор гонит прохладу — в Адском краю без него жарко."
+			return Tr.s("Вжжж! Вентилятор гонит прохладу — в Адском краю без него жарко.")
 		"lava_lamp":
-			return "Лавовая лампа: пузыри всплывают и тонут. Красиво — и совсем не обжигает!"
+			return Tr.s("Лавовая лампа: пузыри всплывают и тонут. Красиво — и совсем не обжигает!")
 		"glowcaps":
 			_fx.append(["sparkle", at + Vector2(0.0, -8.0), 1.0])
-			return "Грибочки-ночники светятся мягко. Тсс, они спят."
+			return Tr.s("Грибочки-ночники светятся мягко. Тсс, они спят.")
 		"clock":
 			var night_now: bool = Game.time_of_day > 0.7 or Game.time_of_day < 0.05
-			return "Тик-так! На часах смена %d, сейчас %s." % [Game.day_number,
-					"ночь — пора спать" if night_now else "день — пора строить"]
+			return Tr.s("Тик-так! На часах смена %d, сейчас %s.") % [Game.day_number,
+					Tr.s("ночь — пора спать") if night_now else Tr.s("день — пора строить")]
 		"picture":
-			return "Картина: фонтан Мурграда с крылатой кошкой и радугой."
+			return Tr.s("Картина: фонтан Мурграда с крылатой кошкой и радугой.")
 		# --- Город котиков: что на вывеске, то и внутри.
 		"aquarium":
 			_fx.append(["bubbles", at + Vector2(0.0, -14.0), 1.6])
@@ -935,7 +939,7 @@ static func bake(p) -> String:
 	var left: int = inv.add(IDs.I.PIE, 1)
 	if left > 0:
 		ItemEntity.drop(IDs.I.PIE, left, p.global_position)
-	return "Пирог готов! Вишнёвый, с хрустящей корочкой. Ешь (ПКМ) или неси на праздник."
+	return Tr.s("Пирог готов! Вишнёвый, с хрустящей корочкой. Ешь (ПКМ) или неси на праздник.")
 
 
 ## Ключ секретика: мир и дом (в профиле — один раз на мир). У домов Города котиков — мир и
