@@ -503,8 +503,11 @@ static func release(uid: int, own: Array = []) -> int:
 	freed[uid] = {"at": Away.now(), "seen": int(seen.get(uid, 0)), "n": n}
 	Chronicle.note("free", who, "", n)
 	# Тем, кто сейчас в мире, — строка в ленту: ферму можно разобрать. Остальные прочтут в хронике.
-	NetCoop.team_notify((Tr.s("Хозяйство котика %s стало общим: его можно разобрать и построить своё.") % who) if who != ""
-			else Tr.s("Давно оставленное хозяйство стало общим: его можно разобрать и построить своё."), NOTE_COLOR)
+	# Строку слышит вся команда, и каждый — на своём языке (NetCoop.team_notify → Game.notify).
+	var line: String = "Давно оставленное хозяйство стало общим: его можно разобрать и построить своё."   # i18n: таблица
+	if who != "":
+		line = Tr.pack("Хозяйство котика %s стало общим: его можно разобрать и построить своё.", [who])
+	NetCoop.team_notify(line, NOTE_COLOR)
 	print("СЕРВЕР: хозяина %s нет больше %d дней — его хозяйство стало общим: построек %d" % [
 			"«%s»" % who if who != "" else "без имени", days, n])
 	return n

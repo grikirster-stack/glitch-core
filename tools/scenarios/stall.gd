@@ -361,10 +361,10 @@ func _owners() -> void:
 		limits.append(Workers.limit_of(player))
 	ok("каждая звезда со второй — ещё один работник: на третьей — плюс два, на пятой — плюс четыре",
 			limits == [Balance.WORKERS_PER_HERO, Balance.WORKERS_PER_HERO + 2, Balance.WORKERS_PER_HERO + 4]
-			and Workers._note_limit(player).contains("%d работников" % (Balance.WORKERS_PER_HERO + 4)), str(limits))
+			and Tr.shown(Workers._note_limit(player)).contains("%d работников" % (Balance.WORKERS_PER_HERO + 4)), str(limits))
 	_farm()["hearts"] = 2
-	ok("предел работников говорит, какая звезда откроет следующего", Workers._note_limit(player).contains("вторая звезда"),
-			Workers._note_limit(player))
+	ok("предел работников говорит, какая звезда откроет следующего", Tr.shown(Workers._note_limit(player)).contains("вторая звезда"),
+			Tr.shown(Workers._note_limit(player)))
 	await _queue_empty(stall)
 	# Чужой прилавок: не забрать; хозяина нет в игре — закрыт.
 	stall.owner_uid = _uid + 7

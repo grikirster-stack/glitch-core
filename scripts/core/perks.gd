@@ -137,6 +137,16 @@ static func line_of(i: int) -> String:
 	return Tr.s(String(LIST[i]["line"])) if valid(i) else ""
 
 
+## Имя и строка подарка для строки другому (Tr.pack): переведёт тот, кто её прочтёт, — хост
+## говорит о подарке и герою клиента.
+static func name_word(i: int) -> String:
+	return Tr.word(String(LIST[i]["name"])) if valid(i) else ""
+
+
+static func line_word(i: int) -> String:
+	return Tr.word(String(LIST[i]["line"])) if valid(i) else ""
+
+
 static func icon_of(i: int) -> int:
 	return int(LIST[i]["icon"]) if valid(i) else IDs.I.NONE
 

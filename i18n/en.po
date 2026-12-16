@@ -20983,9 +20983,10 @@ msgstr "this server lives in one land — the catcopter flies around its own pla
 msgid " Ещё одного откроет %s звезда прилавка."
 msgstr " The stall's %s star will unlock one more."
 
+#. имя работника, чем он занят («собирает плоды у корзины»); в конце — совет с пробелом или пусто
 #: scripts/world/workers.gd
-msgid "%s остался работать: %s. Первая смена — даром, дальше — рыбка за смену из копилки."
-msgstr "%s stayed to work: he %s. First day free, then a fish a day from the fish bank."
+msgid "%s остался работать: %s. Первая смена — даром, дальше — рыбка за смену из копилки.%s"
+msgstr "%s stayed to work: he %s. First day free, then a fish a day from the fish bank.%s"
 
 #: scripts/world/workers.gd
 msgid "%s пошёл туда, где есть дело: теперь %s. Работники сами меняют место, когда на своём делать нечего."
@@ -21046,6 +21047,7 @@ msgstr "Tishka"
 msgid "Топтыжка"
 msgstr "Stompy"
 
+#. сколько работников, слово «работник» по числу; в конце — совет со звездой или пусто
 #: scripts/world/workers.gd
 msgid "У тебя уже %d %s — больше котиков хозяйству не прокормить.%s"
 msgstr "You already have %d %s — the farm can't feed any more kitties.%s"
@@ -21060,6 +21062,7 @@ msgstr "Blackie"
 msgid "Шорох"
 msgstr "Rustle"
 
+#. сколько работников, слово «работник» по числу; в конце — совет со звездой или пусто
 #: scripts/world/workers.gd
 msgid "работник"
 msgid_plural "работников"

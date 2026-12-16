@@ -459,7 +459,7 @@ func _hire_and_pickup() -> void:
 	fresh.seller.state = Workplace.St.EMPTY
 	var res: Dictionary = Workers.hire(player, fresh.global_position)
 	ok("расколдованный котик остаётся работать у прилавка", res["place"] == fresh.seller and fresh.seller.worker > 0
-			and String(res["text"]).contains("стоит за прилавком"), String(res["text"]))
+			and Tr.shown(String(res["text"])).contains("стоит за прилавком"), Tr.shown(String(res["text"])))
 	# Запасной прилавок работников не берёт.
 	var spare: Stall = _place("Stall", 9) as Stall
 	await wait(0.8)

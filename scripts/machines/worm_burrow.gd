@@ -264,7 +264,7 @@ func _try_leave() -> void:
 		# над норой появлялся только «?», а про зуб говорила подсказка, если подойти.
 		if _gear_said != no_gear:
 			_gear_said = no_gear
-			for line in gear_help_lines(no_gear):
+			for line in gear_help_packs(no_gear):
 				_tell_owner(line, Color(1.0, 0.8, 0.6))
 		return
 	_gear_said = -1
@@ -465,10 +465,10 @@ func interact(p) -> void:
 	if state == St.WAIT and why == Why.NO_GEAR:
 		var box: RequestBox = linked_box()
 		var layer: int = box.missing_gear() if box != null else 1
-		for line in gear_help_lines(maxi(1, layer)):
+		for line in gear_help_packs(maxi(1, layer)):
 			p.tell(line, Color(1.0, 0.85, 0.9))
 		return
-	p.tell(status_line(), Color(1.0, 0.85, 0.9))
+	p.tell(status_pack(), Color(1.0, 0.85, 0.9))
 
 
 ## E по своей пустой норе: позвать ближайшего своего червя, который сейчас дома. Если у
@@ -536,16 +536,8 @@ func _equip(p) -> bool:
 	return true
 
 
-## Что открывает снаряжение слоя layer — словами.
-static func _unlocked(layer: int) -> String:
-	var names: PackedStringArray = PackedStringArray()
-	for c in WormPets.CARGO:
-		if int(c[1]) == layer:
-			names.append(Tr.s(DB.item_name(int(c[0]))).to_lower())
-	return ", ".join(names)
-
-
-## То же для Tr.pack: названия переведёт тот, кому строку покажут.
+## Что открывает снаряжение слоя layer — словами для Tr.pack: названия переведёт тот, кому
+## строку покажут.
 static func _unlocked_word(layer: int) -> String:
 	var names: Array = []
 	for c in WormPets.CARGO:
@@ -556,25 +548,34 @@ static func _unlocked_word(layer: int) -> String:
 
 ## Образец червю не по зубам: почему и что делать — двумя короткими строками (длинная одна
 ## не влезает в оповещение). Первая — про груз и что делать сейчас, вторая — про снаряжение:
-## сколько червю расти или из чего его сделать.
+## сколько червю расти или из чего его сделать. На языке игрока.
 func gear_help_lines(layer: int) -> PackedStringArray:
-	var tool_name: String = WormPets.gear_name(layer)
 	var out: PackedStringArray = PackedStringArray()
-	out.append(tr("Груз «%s» — для червя, у которого есть %s. Пока выбери в ящике запроса другой груз.")
-			% [_unlocked(layer), tool_name.to_lower()])
+	for line in gear_help_packs(layer):
+		out.append(Tr.shown(line))
+	return out
+
+
+## То же строками хозяину (Tr.pack): хост говорит их и герою клиента — переведёт он сам.
+func gear_help_packs(layer: int) -> PackedStringArray:
+	var tool_word: String = WormPets.gear_word(layer)
+	var out: PackedStringArray = PackedStringArray()
+	out.append(Tr.pack("Груз «%s» — для червя, у которого есть %s. Пока выбери в ящике запроса другой груз.",
+			[_unlocked_word(layer), WormPets.gear_word(layer, true)]))
 	var need: int = int(Balance.PET_GEAR_LEVEL[clampi(layer, 0, Balance.PET_GEAR_LEVEL.size() - 1)])
 	if level() < need:
 		var left: int = _trips_to_level(need)
-		out.append(tr("%s впору червю %d-го уровня: %s подрастёт через %d %s.") % [tool_name, need, worm_name(), left,
-				Lore._plural(left, PackedStringArray(["рейс", "рейса", "рейсов"]))])
+		out.append(Tr.pack("%s впору червю %d-го уровня: %s подрастёт через %d %s.", [tool_word, need, worm_word(), left,
+				Tr.plural(left, ["рейс", "рейса", "рейсов"])]))
 		return out
 	var recipe: Dictionary = ItemNotes.recipe_of(WormPets.gear_item(layer))
-	var parts: PackedStringArray = PackedStringArray()
+	var parts: Array = []
 	for k in recipe.get("in", {}).keys():
 		var n: int = int(recipe["in"][k])
-		parts.append(Tr.s(DB.item_name(int(k))).to_lower() + (" ×%d" % n if n > 1 else ""))
-	out.append(tr("%s уже дорос. %s делают лапками: %s. Чешуйку червь приносит каждый %d-й рейс. Надеть — E у норы.")
-			% [worm_name(), tool_name, ", ".join(parts), Balance.PET_SCALE_EVERY])
+		var word: String = Tr.word(DB.item_name(int(k)), true)
+		parts.append(Tr.pack("%s ×%d", [word, n]) if n > 1 else word)
+	out.append(Tr.pack("%s уже дорос. %s делают лапками: %s. Чешуйку червь приносит каждый %d-й рейс. Надеть — E у норы.",
+			[worm_word(), tool_word, Tr.join(parts), Balance.PET_SCALE_EVERY]))
 	return out
 
 
@@ -592,19 +593,24 @@ func gear_told(layer: int) -> void:
 
 ## Чего норе не хватает, чтобы червь пошёл в рейс, — одной фразой (её говорят новому
 ## хозяину). Раньше после приручения всегда звучало «поставь рядом кормушку и ящик
-## запроса» — и когда они уже стояли.
+## запроса» — и когда они уже стояли. На языке игрока.
 func setup_hint() -> String:
+	return Tr.shown(setup_pack())
+
+
+## То же для строки хозяину (Tr.pack): приручает и герой клиента — переведёт он сам.
+func setup_pack() -> String:
 	var feeder: WormFeeder = linked_feeder()
 	var box: RequestBox = linked_box()
 	if feeder == null and box == null:
-		return tr("Поставь рядом кормушку и ящик запроса.")
+		return Tr.word("Поставь рядом кормушку и ящик запроса.")
 	if feeder == null:
-		return tr("Поставь рядом кормушку — не дальше %d клеток от норы.") % Balance.PET_LINK_CELLS
+		return Tr.pack("Поставь рядом кормушку — не дальше %d клеток от норы.", [Balance.PET_LINK_CELLS])
 	if box == null:
-		return tr("Поставь рядом ящик запроса — не дальше %d клеток от норы.") % Balance.PET_LINK_CELLS
+		return Tr.pack("Поставь рядом ящик запроса — не дальше %d клеток от норы.", [Balance.PET_LINK_CELLS])
 	if feeder.food() <= 0:
-		return tr("Положи лакомство в кормушку — и он пойдёт в рейс.")
-	return tr("Кормушка и ящик запроса рядом — он уже собирается в рейс.")
+		return Tr.word("Положи лакомство в кормушку — и он пойдёт в рейс.")
+	return Tr.word("Кормушка и ящик запроса рядом — он уже собирается в рейс.")
 
 
 ## Чешуйка в лапе у своей норы — следующее украшение. true — E занято этим.
@@ -626,36 +632,47 @@ func _decorate(p) -> bool:
 	return true
 
 
-## Что сейчас делает червь — одной фразой хозяину.
+## Что сейчас делает червь — одной фразой хозяину, на языке игрока.
 func status_line() -> String:
-	var who: String = worm_name()
+	return Tr.shown(status_pack())
+
+
+## То же для строки хозяину (Tr.pack): E жмёт и герой клиента — переведёт он сам.
+func status_pack() -> String:
+	var who: String = worm_word()
 	match state:
 		St.AWAY:
-			return tr("%s в рейсе: несёт %s. Вернётся через %d с.") % [who, Tr.s(DB.item_name(cargo_id)).to_lower(),
-					int(ceil(maxf(0.0, _timer)))]
+			return Tr.pack("%s в рейсе: несёт %s. Вернётся через %d с.", [who, Tr.word(DB.item_name(cargo_id), true),
+					int(ceil(maxf(0.0, _timer)))])
 		St.SLEEP:
-			return tr("%s голоден и спит. Положи лакомство в кормушку у норы.") % who
+			return Tr.pack("%s голоден и спит. Положи лакомство в кормушку у норы.", [who])
 		St.WAIT:
-			return tr("%s ждёт: %s.") % [who, _why_text()]
+			return Tr.pack("%s ждёт: %s.", [who, _why_word()])
 	var grow: int = WormPets.trips_to_grow(trips)
-	return tr("Мур! %s доволен. Рейсов: %d%s.") % [who, trips, (tr(", до роста: %d") % grow) if grow > 0 else ""]
+	return Tr.pack("Мур! %s доволен. Рейсов: %d%s.", [who, trips, Tr.pack(", до роста: %d", [grow]) if grow > 0 else ""])
 
 
+## Почему червь ждёт — на языке игрока (доска «Хозяйства»).
 func _why_text() -> String:
+	return Tr.shown(_why_word())
+
+
+## То же словом для Tr.pack.
+func _why_word() -> String:
 	match why:
 		Why.NO_FEEDER:
-			return tr("рядом нет кормушки")
+			return Tr.word("рядом нет кормушки")
 		Why.NO_BOX:
-			return tr("рядом нет ящика запроса")
+			return Tr.word("рядом нет ящика запроса")
 		Why.BOX_FULL:
-			return tr("ящик запроса полон")
+			return Tr.word("ящик запроса полон")
 		Why.ENOUGH:
-			return tr("груза в ящике хватает")
+			return Tr.word("груза в ящике хватает")
 		Why.NO_GEAR:
 			var box: RequestBox = linked_box()
 			var layer: int = box.missing_gear() if box != null else 1
-			return tr("для этого образца нужен %s") % WormPets.gear_name(layer).to_lower()
-	return tr("кормушка пуста")
+			return Tr.pack("для этого образца нужен %s", [WormPets.gear_word(layer, true)])
+	return Tr.word("кормушка пуста")
 
 
 ## Подсказка HUD (ET_LOGIC): читает и клиент — только то, что ходит по сети.

@@ -38,8 +38,8 @@ func has_time_animation() -> bool:
 	return worker > 0 or _ring_t > 0.0
 
 
-func job_text() -> String:
-	return tr("сторожит по ночам у поста")
+func job_key() -> String:
+	return "сторожит по ночам у поста"   # i18n: таблица
 
 
 func place_name() -> String:

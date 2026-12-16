@@ -460,7 +460,7 @@ func _eat_tick(delta: float) -> void:
 	Game.worm_defeated()   # до рассвета новый дикий червь не придёт
 	if _friend.has_method("tell"):
 		_friend.tell(Tr.pack("%s уполз в твою нору. Теперь его зовут %s! %s",
-				[worm_word(), home.worm_word(), home.setup_hint()]), Color(0.75, 1.0, 0.7))
+				[worm_word(), home.worm_word(), home.setup_pack()]), Color(0.75, 1.0, 0.7))
 
 
 ## Набег: жуёт ящик запроса. Ящик сняли или он опустел — уползает; у ящика появился

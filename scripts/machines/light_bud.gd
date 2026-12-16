@@ -293,7 +293,7 @@ func interact(p) -> void:
 	if not Net.is_authority() or p == null or not is_instance_valid(p) or not p.has_method("tell"):
 		return
 	if bloom == 0:
-		p.tell(status_line(), _tone())
+		p.tell(status_pack(), _tone())
 		return
 	var id: int = petal_of(bloom)
 	var n: int = Balance.LIGHT_BUD_PETALS
@@ -340,23 +340,26 @@ func _tone() -> Color:
 	return tone_of(bloom if bloom != 0 else (lit if lit != 0 else lead()))
 
 
-## Что с ростком — полной строкой (E по нему).
+## Что с ростком — полной строкой (E по нему) на языке игрока.
 func status_line() -> String:
+	return Tr.shown(status_pack())
+
+
+## То же для строки герою: ключ или Tr.pack — E жмёт и герой клиента, переведёт он сам.
+func status_pack() -> String:
 	if raid_stopped:
-		return Tr.s("Росток помят после налёта. Почини камнем или хламом.")
+		return "Росток помят после налёта. Почини камнем или хламом."   # i18n: таблица
 	if lit != 0:
+		var args: Dictionary = {"beam": Tr.word(UNDER[lit]), "pct": percent()}
 		# Радужный цветок: сколько цветов уже в бутоне — тут, подсказке над хотбаром на это места нет.
 		if rainbow_ready():
-			return Tr.f("Росток света растёт {beam}: {pct} %. В бутоне три цвета — раскроется радужным!",
-					{"beam": Tr.s(UNDER[lit]), "pct": percent()})
+			return Tr.pack("Росток света растёт {beam}: {pct} %. В бутоне три цвета — раскроется радужным!", args)
 		if colors_grown() == Balance.LIGHT_BUD_RAINBOW_COLORS - 1:
-			return Tr.f("Росток света растёт {beam}: {pct} %. В бутоне уже два цвета — третий сделает цветок радужным.",
-					{"beam": Tr.s(UNDER[lit]), "pct": percent()})
-		return Tr.f("Росток света растёт {beam}: {pct} %. Луч погаснет — росток подождёт. Раскроется — позовёт.",
-				{"beam": Tr.s(UNDER[lit]), "pct": percent()})
+			return Tr.pack("Росток света растёт {beam}: {pct} %. В бутоне уже два цвета — третий сделает цветок радужным.", args)
+		return Tr.pack("Росток света растёт {beam}: {pct} %. Луч погаснет — росток подождёт. Раскроется — позовёт.", args)
 	if grow > 0.0:
-		return Tr.s("Темно: росток света ждёт луч и не вянет. Выросло %d %%.") % percent()
-	return Tr.s("Росток света растёт только под лучом. Направь на него горелку или коллектор: какого цвета луч — такого будет цветок.")
+		return Tr.pack("Темно: росток света ждёт луч и не вянет. Выросло %d %%.", [percent()])
+	return "Росток света растёт только под лучом. Направь на него горелку или коллектор: какого цвета луч — такого будет цветок."   # i18n: таблица
 
 
 ## Подсказка над хотбаром (вместе с хвостом про «забрать» — не длиннее плашки).

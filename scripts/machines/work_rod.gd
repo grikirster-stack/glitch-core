@@ -50,8 +50,8 @@ func has_time_animation() -> bool:
 	return worker > 0 or cast != Cast.IDLE or _splash_t > 0.0
 
 
-func job_text() -> String:
-	return tr("ловит рыбу у удочки")
+func job_key() -> String:
+	return "ловит рыбу у удочки"   # i18n: таблица
 
 
 func place_name() -> String:

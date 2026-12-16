@@ -43,8 +43,8 @@ func _init() -> void:
 	z_index = 3
 
 
-func job_text() -> String:
-	return tr("мастерит у верстака")
+func job_key() -> String:
+	return "мастерит у верстака"   # i18n: таблица
 
 
 func place_name() -> String:
