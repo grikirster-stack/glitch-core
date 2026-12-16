@@ -6312,6 +6312,10 @@ msgid "{a}, {b} и {c}"
 msgstr "{a}, {b} and {c}"
 
 #: scripts/core/editor_palette.gd
+msgid "%s — с твоей ДНК"
+msgstr "%s — with your DNA"
+
+#: scripts/core/editor_palette.gd
 msgid "Блоки"
 msgstr "Blocks"
 
@@ -19299,6 +19303,10 @@ msgstr " Now — %s; tap “seeder” again for the next density."
 #: scripts/world/map_editor.gd
 msgid "%s редактор не стирает."
 msgstr "The editor doesn't erase %s."
+
+#: scripts/world/map_editor.gd
+msgid "Вышей нашивку в ателье — тогда дерево возьмёт твою ДНК."
+msgstr "Stitch a patch in the Sewing Room — then the tree will take your DNA."
 
 #: scripts/world/map_editor.gd
 msgid "Играть не вышло: %s."

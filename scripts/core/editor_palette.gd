@@ -9,6 +9,10 @@ extends RefCounted
 
 const TILE: String = "tile"
 const ITEM: String = "item"
+## Семечко дерева с ДНК строителя (#955): дерево из редактора карты берёт ДНК того, кто рисует
+## карту, — его нашивку и окрас, и подпись «посадил котик …». Обычное семечко (ITEM) сажает
+## дерево без ДНК: карта — заготовка мира, и выбирает строитель.
+const SEED_DNA: String = "seed_dna"
 ## Метка карты — не блок и не вещь: её видит только редактор. START — блок «старт»: где он
 ## стоит, там котик начинает игру на этой карте (World.start_cell). На карте он один.
 const MARK: String = "mark"
@@ -59,6 +63,15 @@ static func item(id: int) -> Dictionary:
 	return {"kind": ITEM, "id": id}
 
 
+## Кисть «семечко id — с ДНК строителя».
+static func seed_dna(id: int) -> Dictionary:
+	return {"kind": SEED_DNA, "id": id}
+
+
+static func is_dna_seed(b: Dictionary) -> bool:
+	return String(b.get("kind", "")) == SEED_DNA
+
+
 ## Кисть «Старт».
 static func start() -> Dictionary:
 	return {"kind": MARK, "id": START}
@@ -99,6 +112,9 @@ static func valid(b: Dictionary) -> bool:
 		return t != IDs.T.AIR and DB.tile_defs.has(t)
 	if is_item(b):
 		return placeable(int(b["id"]))
+	if is_dna_seed(b):
+		var kind: String = World.seed_kind(int(b["id"]))
+		return placeable(int(b["id"])) and kind != "" and Plant.takes_dna(kind)
 	return is_start(b)
 
 
@@ -113,7 +129,7 @@ static func placeable(id: int) -> bool:
 
 
 static func is_seed(b: Dictionary) -> bool:
-	return is_item(b) and World.seed_kind(int(b["id"])) != ""
+	return (is_item(b) or is_dna_seed(b)) and World.seed_kind(int(b["id"])) != ""
 
 
 static func is_sheath(b: Dictionary) -> bool:
@@ -134,6 +150,8 @@ static func name_of(b: Dictionary) -> String:
 		return Tr.s(DB.tile_name(int(b["id"])))
 	if is_item(b):
 		return Tr.s(DB.item_name(int(b["id"])))
+	if is_dna_seed(b):
+		return Tr.s("%s — с твоей ДНК") % Tr.s(DB.item_name(int(b["id"])))
 	if is_start(b):
 		return Tr.s("Старт")
 	return "—"
@@ -141,7 +159,7 @@ static func name_of(b: Dictionary) -> String:
 
 ## Картинка кисти: блок — как он выглядит в мире, вещь — её иконка из рюкзака.
 static func icon_of(b: Dictionary) -> Texture2D:
-	if is_item(b):
+	if is_item(b) or is_dna_seed(b):
 		return DB.item_texture(int(b["id"]))
 	if is_start(b):
 		return start_icon()
@@ -229,9 +247,13 @@ static func brushes(tab: String) -> Array:
 				if DB.item_place(int(row["out"])).begins_with("sheath:"):
 					out.append(item(int(row["out"])))
 		TAB_PLANTS:
+			# За семечком дерева — оно же с ДНК строителя (у колосков и гнезда ДНК нет).
 			for row in Creative.catalog():
-				if World.seed_kind(int(row["out"])) != "":
+				var kind: String = World.seed_kind(int(row["out"]))
+				if kind != "":
 					out.append(item(int(row["out"])))
+					if Plant.takes_dna(kind):
+						out.append(seed_dna(int(row["out"])))
 		_:
 			if not tab.begins_with(TAB_CAT):
 				return out
