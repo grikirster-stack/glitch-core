@@ -1748,31 +1748,38 @@ func take_mine(hero) -> Dictionary:
 
 
 ## «Камень ×5, Доски ×3» — не больше MINE_SHOWN видов, сначала те, которых больше; остальное —
-## «и ещё N шт.».
+## «и ещё N шт.». На языке игрока.
 static func list_text(items: Dictionary) -> String:
+	return Tr.shown(list_pack(items))
+
+
+## То же для строки другому (Tr.pack): хост говорит её и герою клиента — названия вещей
+## переведёт тот, кто прочтёт.
+static func list_pack(items: Dictionary) -> String:
 	var rows: Array = []
 	for item in items:
 		if int(items[item]) > 0:
 			rows.append([int(item), int(items[item])])
 	rows.sort_custom(func(a: Array, b: Array) -> bool:
 		return int(a[1]) > int(b[1]) if int(a[1]) != int(b[1]) else int(a[0]) < int(b[0]))
-	var parts: PackedStringArray = PackedStringArray()
+	var parts: Array = []
 	var rest: int = 0
 	for i in rows.size():
 		if i < MINE_SHOWN:
-			parts.append("%s ×%d" % [DB.item_name(int(rows[i][0])), int(rows[i][1])])
+			parts.append(Tr.pack("%s ×%d", [Tr.word(DB.item_name(int(rows[i][0]))), int(rows[i][1])]))
 		else:
 			rest += int(rows[i][1])
-	var line: String = ", ".join(parts)
-	return line if rest <= 0 else Tr.s("%s и ещё %d шт.") % [line, rest]
+	var line: String = Tr.join(parts)
+	return line if rest <= 0 else Tr.pack("%s и ещё %d шт.", [line, rest])
 
 
-## Что сказать герою, который открыл его сундук: взять нельзя — или что тут лежит его.
+## Что сказать герою, который открыл его сундук: взять нельзя — или что тут лежит его. Ключ или
+## Tr.pack: строку слышит и герой клиента (Player._notify), переведёт он сам.
 func chest_note(hero) -> String:
 	var mine: Dictionary = mine_of(hero)
 	if mine.is_empty():
-		return Tr.s("Сундук соседа: положить можно, взять — только своё.")
-	return Tr.s("В сундуке соседа лежит твоё: %s. Вернёт кнопка «Забрать своё».") % list_text(mine)
+		return "Сундук соседа: положить можно, взять — только своё."   # i18n: таблица
+	return Tr.pack("В сундуке соседа лежит твоё: %s. Вернёт кнопка «Забрать своё».", [list_pack(mine)])
 
 
 ## Блоки героя uid сняты с построек соседа: kept легли в его сундук, laid — у таблички.
@@ -1782,10 +1789,10 @@ func _tell_back(uid: int, kept: Dictionary, laid: Dictionary = {}) -> void:
 	if hero == null:
 		return
 	if not kept.is_empty():
-		hero.tell(Tr.s("Твои блоки с постройки соседа — в его сундуке: %s. Вернёт кнопка «Забрать своё».")
-				% list_text(kept), C_MINE)
+		hero.tell(Tr.pack("Твои блоки с постройки соседа — в его сундуке: %s. Вернёт кнопка «Забрать своё».",
+				[list_pack(kept)]), C_MINE)
 	if not laid.is_empty():
-		hero.tell(Tr.s("Твои блоки с постройки соседа лежат у его таблички: %s.") % list_text(laid), C_MINE)
+		hero.tell(Tr.pack("Твои блоки с постройки соседа лежат у его таблички: %s.", [list_pack(laid)]), C_MINE)
 
 
 ## Живой герой с таким uid, который может услышать строку (null — его нет в мире).
@@ -1837,7 +1844,7 @@ func _junk_out() -> void:
 		changed = true
 		var hero: Node = _hero_by(int(who))
 		if hero != null:
-			hero.tell(Tr.s("Соседу это не пригодится — лежит у его таблички: %s.") % list_text(laid), C_MINE)
+			hero.tell(Tr.pack("Соседу это не пригодится — лежит у его таблички: %s.", [list_pack(laid)]), C_MINE)
 	if changed:
 		InvOps.chest_changed(box)
 
@@ -1851,8 +1858,8 @@ func tell_no_take(taker) -> void:
 	if not NetLapse._tell_once("neighbour:%d" % taker.get_instance_id(), hero):   # i18n: нет — ключ памяти
 		return
 	var item: int = MachineBase.machine_item_id(String(taker.get("kind")))
-	var what: String = DB.item_name(item) if item != IDs.I.NONE else Tr.s("Постройка")
-	hero.tell(Tr.s("%s из сундука соседа не берёт: это его запас.") % what, C_MINE)
+	var what: String = Tr.word(DB.item_name(item) if item != IDs.I.NONE else "Постройка")   # i18n: таблица
+	hero.tell(Tr.pack("%s из сундука соседа не берёт: это его запас.", [what]), C_MINE)
 
 
 ## Название своей постройки для хроники мира ("" — она будет там без названия). Название

@@ -491,7 +491,7 @@ static func _teach_switch(to: Workplace, who: String) -> void:
 		return
 	hero.set_meta("jobs_taught", true)
 	hero.tell(Tr.pack("%s пошёл туда, где есть дело: теперь %s. Работники сами меняют место, когда на своём делать нечего.",
-			[who, to.job_text()]), Color(0.75, 1.0, 0.7))
+			[who, to.job_word()]), Color(0.75, 1.0, 0.7))
 
 
 ## Куда перейти работнику места from, которое снимают: свободное место хозяина рядом —
@@ -563,7 +563,8 @@ static func free_place(hero, at: Vector2) -> Workplace:
 
 ## Котика расколдовал hero в точке at (хост): есть свободное место — остаётся работать.
 ## Итог: {"place": рабочее место, куда он нанялся (null — не остался), "text": строка
-## герою — кто остался и чем занят или почему не остался ("" — сказать нечего)}.
+## герою — кто остался и чем занят или почему не остался ("" — сказать нечего)}. Строка — ключ
+## или Tr.pack: хост говорит её и герою клиента, переведёт тот, кто прочтёт (Tr.shown).
 static func hire(hero, at: Vector2) -> Dictionary:
 	var res: Dictionary = {"place": null, "text": ""}
 	if not Net.is_authority() or hero == null or not is_instance_valid(hero):
@@ -577,16 +578,16 @@ static func hire(hero, at: Vector2) -> Dictionary:
 		res["text"] = _note_limit(hero)
 		return res
 	if count_world() >= Balance.WORKERS_PER_WORLD:
-		res["text"] = Tr.s("В этом мире уже работают %d котиков — новым места нет.") % Balance.WORKERS_PER_WORLD
+		res["text"] = Tr.pack("В этом мире уже работают %d котиков — новым места нет.", [Balance.WORKERS_PER_WORLD])
 		return res
 	var c: Vector2i = World.world_to_cell(at)
 	place.hire(hero, free_name(hero, c.x * 31 + c.y * 17 + Game.ninjas_freed))
 	res["place"] = place
-	res["text"] = Tr.s("%s остался работать: %s. Первая смена — даром, дальше — рыбка за смену из копилки.") % [
-			place.worker_name(), place.job_text()]
-	# Первый работник: где смотреть за хозяйством.
-	if count_of(hero) == 1:
-		res["text"] += " " + Tr.s(NOTE_BOARD)
+	# Первый работник — ещё и где смотреть за хозяйством.
+	var board: String = Tr.word(NOTE_BOARD) if count_of(hero) == 1 else ""
+	# TRANSLATORS: имя работника, чем он занят («собирает плоды у корзины»); в конце — совет с пробелом или пусто
+	res["text"] = Tr.pack("%s остался работать: %s. Первая смена — даром, дальше — рыбка за смену из копилки.%s",
+			[place.worker_word(), place.job_word(), Tr.pack(" %s", [board]) if board != "" else ""])
 	return res
 
 
@@ -609,9 +610,9 @@ static func free_name(hero, seed: int) -> int:
 	return posmod(seed, n)
 
 
-## То же одной строкой — что сказать герою.
+## То же одной строкой — как её прочтёт герой.
 static func try_hire(hero, at: Vector2) -> String:
-	return String(hire(hero, at)["text"])
+	return Tr.shown(String(hire(hero, at)["text"]))
 
 
 ## Сколько работников может держать hero: WORKERS_PER_HERO и ещё по одному за каждую звезду
@@ -626,10 +627,11 @@ static func _note_limit(hero) -> String:
 	var more: String = ""
 	for need in Farm.WORKER_STARS:
 		if stars < int(need):
-			more = Tr.s(" Ещё одного откроет %s звезда прилавка.") % Tr.s(Farm.STAR_WORDS[int(need)])
+			more = Tr.pack(" Ещё одного откроет %s звезда прилавка.", [Tr.word(Farm.STAR_WORDS[int(need)])])
 			break
-	return Tr.s("У тебя уже %d %s — больше котиков хозяйству не прокормить.%s") % [n,
-			Lore._plural(n, PackedStringArray(["работник", "работника", "работников"])), more]
+	# TRANSLATORS: сколько работников, слово «работник» по числу; в конце — совет со звездой или пусто
+	return Tr.pack("У тебя уже %d %s — больше котиков хозяйству не прокормить.%s", [n,
+			Tr.plural(n, ["работник", "работника", "работников"]), more])
 
 
 ## Свободного места в досягаемости нет: своих мест нет вовсе, все заняты или свободное
@@ -644,8 +646,9 @@ static func _why_no_place(hero) -> String:
 		own += 1
 		if w.worker <= 0:
 			free += 1
+	# Слово каталога, а не ключ как есть: строку вставляют и в «Котик-ниндзя расколдован! %s».
 	if own == 0:
-		return Tr.s(NOTE_NO_PLACE)
+		return Tr.word(NOTE_NO_PLACE)
 	if free > 0:
-		return Tr.s(NOTE_FAR)
-	return _note_limit(hero) if own - free >= limit_of(hero) else Tr.s(NOTE_BUSY)
+		return Tr.word(NOTE_FAR)
+	return _note_limit(hero) if own - free >= limit_of(hero) else Tr.word(NOTE_BUSY)

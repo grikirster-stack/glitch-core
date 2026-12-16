@@ -250,7 +250,7 @@ func _replies() -> void:
 	var cart: WorkCart = _place("Cart", 12) as WorkCart
 	_notes_after("тележка без сундука", func() -> void: cart.interact(player))
 	var far: Vector2 = basket.global_position + Vector2(float((Balance.WORKER_HIRE_CELLS + 20) * World.TILE), 0.0)
-	_english("найм: свободное место далеко", String(Workers.hire(player, far)["text"]))
+	_english("найм: свободное место далеко", Tr.shown(String(Workers.hire(player, far)["text"])))
 	ok("ответы мест и найма — по-английски", _bad.is_empty(), " | ".join(_bad.slice(0, 6)))
 	for m in [basket, rod, bench, cart]:
 		(m as Workplace).worker = 0

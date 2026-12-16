@@ -214,10 +214,10 @@ func _limits() -> void:
 	ok("работников — %d, и ещё по одному за каждую звезду прилавка со второй" % base,
 			limits == [base, base + 1, base + 2, base + 3, base + 4] and base == 4, str(limits))
 	_farm()["hearts"] = 0
-	ok("строка о пределе называет звезду, которая откроет следующего", Workers._note_limit(player).contains("вторая звезда")
-			and Workers._note_limit(player).contains("%d работника" % base), Workers._note_limit(player))
+	ok("строка о пределе называет звезду, которая откроет следующего", Tr.shown(Workers._note_limit(player)).contains("вторая звезда")
+			and Tr.shown(Workers._note_limit(player)).contains("%d работника" % base), Tr.shown(Workers._note_limit(player)))
 	_farm()["hearts"] = int(Farm.STAR_HEARTS[Farm.STARS_MAX - 1])
-	ok("на пятой звезде больше открывать нечего", not Workers._note_limit(player).contains("звезда"), Workers._note_limit(player))
+	ok("на пятой звезде больше открывать нечего", not Tr.shown(Workers._note_limit(player)).contains("звезда"), Tr.shown(Workers._note_limit(player)))
 	var gifts: int = 0
 	for star in range(2, Farm.STARS_MAX + 1):
 		if String(Farm.STAR_GIFTS[star - 1]).contains("ещё один работник"):

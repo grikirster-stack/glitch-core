@@ -40,8 +40,8 @@ func _init() -> void:
 	z_index = 3
 
 
-func job_text() -> String:
-	return tr("рубит деревья у пенька")
+func job_key() -> String:
+	return "рубит деревья у пенька"   # i18n: таблица
 
 
 func place_name() -> String:

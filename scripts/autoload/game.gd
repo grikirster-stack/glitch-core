@@ -2233,8 +2233,8 @@ func spawn_ninja_squad(seed: int = -1) -> Array:
 		var clan: String = String(BiomeStyle.ninja(World.biome).get("clan", "Тени"))   # i18n: таблица
 		for h in heroes:
 			if h.has_method("tell"):
-				h.tell(tr("Пришли котики-ниндзя клана %s — они заколдованы! Нажми на летящую звёздочку: она полетит обратно и расколдует котика.")
-						% tr(clan), Color(0.85, 0.78, 1.0))
+				h.tell(Tr.pack("Пришли котики-ниндзя клана %s — они заколдованы! Нажми на летящую звёздочку: она полетит обратно и расколдует котика.",
+						[Tr.word(clan)]), Color(0.85, 0.78, 1.0))
 	return out
 
 
@@ -2348,15 +2348,15 @@ func kitten_seat(spot: Vector2) -> Vector2:
 ## Герой подошёл к Мурграду и слышит малыша: говорим, кто зовёт на помощь.
 func kitten_heard(k: Kitten, hero: Node2D) -> void:
 	if hero != null and is_instance_valid(hero) and hero.has_method("tell"):
-		hero.tell(Tr.f("Мяу-мяу! {kitten} залез на крышу и боится слезть. {owner} зовёт на помощь!",
-				{"kitten": k.pet_name(), "owner": k.owner_name()}), KITTEN_COLOR)
+		hero.tell(Tr.pack("Мяу-мяу! {kitten} залез на крышу и боится слезть. {owner} зовёт на помощь!",
+				{"kitten": k.pet_word(), "owner": k.owner_word()}), KITTEN_COLOR)
 
 
 ## Малыш прыгнул герою на спину: говорим, куда его нести.
 func kitten_picked(k: Kitten, hero: Node2D) -> void:
 	if hero != null and is_instance_valid(hero) and hero.has_method("tell"):
-		hero.tell(Tr.f("{kitten} прыгнул к тебе на спину! Отнеси его домой: {owner} ждёт внизу.",
-				{"kitten": k.pet_name(), "owner": k.owner_name()}), KITTEN_COLOR)
+		hero.tell(Tr.pack("{kitten} прыгнул к тебе на спину! Отнеси его домой: {owner} ждёт внизу.",
+				{"kitten": k.pet_word(), "owner": k.owner_word()}), KITTEN_COLOR)
 
 
 ## Малыша донесли до хозяина: счёт и слово герою. Наград нет — ни рыбок, ни вещей. «Спасибо»
@@ -2368,7 +2368,7 @@ func kitten_saved(k: Kitten, hero: Node2D) -> void:
 	# Хроника мира помнит, кто снял малыша: «Котёнок Пушок снят с крыши — герой дня: Кира».
 	Chronicle.note("kitten", Chronicle.nick_of(hero) if hero != null and is_instance_valid(hero) else "", k.pet_name())
 	if hero != null and is_instance_valid(hero) and hero.has_method("tell"):
-		hero.tell(Tr.f("{kitten} дома! Котят спасено: {n}.", {"kitten": k.pet_name(), "n": kittens_saved}), KITTEN_COLOR)
+		hero.tell(Tr.pack("{kitten} дома! Котят спасено: {n}.", {"kitten": k.pet_word(), "n": kittens_saved}), KITTEN_COLOR)
 
 
 ## Малыш слез сам (пришла ночь): событие этой смены разыграно. Упрёков нет.
@@ -2409,7 +2409,7 @@ func _tick_city_salute(delta: float) -> void:
 	_salute_t = 0.0
 	for h in (players if not players.is_empty() else [local_player]):
 		if h != null and is_instance_valid(h) and h.has_method("tell") and not bool(h.get("server_ghost")):
-			h.tell(Tr.s("Салют над ратушей! Город благодарит за выполненное поручение."), CityBoard.COLOR)
+			h.tell("Салют над ратушей! Город благодарит за выполненное поручение.", CityBoard.COLOR)
 
 
 ## Одна ракета салюта: рисунок и шипение — у всех в сети.
@@ -2581,8 +2581,9 @@ func spawn_worm_near(hero: Node2D, seed: int = -1) -> Node2D:
 	World.add_world_node(w)
 	_worm = w
 	if hero.has_method("tell"):
-		hero.tell((tr("%s Шуршит справа.") if at.x > hc.x else tr("%s Шуршит слева.")) % tr(String(st.get("tip", ""))),
-				Color(0.95, 0.85, 1.0))
+		# Строку слышит и герой клиента: шаблон и подсказку края переведёт он сам (Tr.pack).
+		var side: String = "%s Шуршит справа." if at.x > hc.x else "%s Шуршит слева."   # i18n: таблица
+		hero.tell(Tr.pack(side, [Tr.word(String(st.get("tip", "")))]), Color(0.95, 0.85, 1.0))
 	WormPets.introduce(hero)   # первый червь — слово о приручении и рецепты норы
 	return w
 

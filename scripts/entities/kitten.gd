@@ -98,7 +98,21 @@ func pet_name() -> String:
 
 ## Как зовут хозяина — на языке игрока.
 func owner_name() -> String:
-	return Tr.s(String(Village.KITTEN_OWNERS.get(owner_i, Village.npc_name(owner_i))))
+	return Tr.s(_owner_key())
+
+
+## Имена малыша и хозяина для строки другому (Tr.pack): хост говорит о малыше и герою
+## клиента — имена переведёт он сам.
+func pet_word() -> String:
+	return Tr.word(String(Village.KITTENS[owner_i])) if Village.KITTENS.has(owner_i) else Tr.word("Котёнок")
+
+
+func owner_word() -> String:
+	return Tr.word(_owner_key())
+
+
+func _owner_key() -> String:
+	return String(Village.KITTEN_OWNERS.get(owner_i, Village.npc_name(owner_i)))
 
 
 ## Строка журнала о малыше, пока он ждёт помощи.

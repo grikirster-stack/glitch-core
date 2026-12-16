@@ -97,6 +97,22 @@ static func names(ids: Array) -> String:
 	return ", ".join(parts)
 
 
+## То же для строки другому (Tr.pack): котёл говорит и с героем клиента — названия даров
+## переведёт тот, кто прочтёт.
+static func names_pack(ids: Array) -> String:
+	var parts: Array = []
+	for id in ids:
+		parts.append(Tr.word(DB.item_name(int(id)), true))
+	return Tr.join(parts)
+
+
+## Кто хранит книжку со вторым даром — словом для Tr.pack ("" — книжки в мире нет).
+static func book_keeper_word() -> String:
+	if book_house() == null:
+		return ""
+	return Tr.word(Village.npc_name(Brew.book_owner(int(World.world_seed), World.biome)))
+
+
 ## Рецепт края найден: мир его помнит.
 func known() -> bool:
 	if Net.is_authority():
@@ -121,25 +137,26 @@ func interact(p) -> void:
 	_interact_frame = f
 	if not fresh or not Net.is_authority() or p == null or not is_instance_valid(p) or not p.has_method("tell"):
 		return
+	# Строки герою — ключ или Tr.pack: E жмёт и герой клиента, переведёт он сам.
 	if raid_stopped:
-		p.tell(Tr.s("Котёл помят после налёта. Почини камнем или хламом."), TONE_WARN)
+		p.tell("Котёл помят после налёта. Почини камнем или хламом.", TONE_WARN)
 		return
 	if brewing:
-		p.tell(Tr.s("Котёл варит. Ещё %d с.") % ceili(Balance.BREW_TIME - job), TONE)
+		p.tell(Tr.pack("Котёл варит. Ещё %d с.", [ceili(Balance.BREW_TIME - job)]), TONE)
 		return
 	var st: ItemStack = p.inv.selected_stack()
 	if st.is_empty():
 		if pot.is_empty():
-			p.tell(status_line(), TONE)
+			p.tell(status_pack(), TONE)
 		else:
 			_take_back(p)
 		return
 	var id: int = st.id
 	if not larder().has(id):
-		p.tell(Tr.s("Это в котёл не кладут. Дары этого края: %s.") % names(larder()), TONE_WARN)
+		p.tell(Tr.pack("Это в котёл не кладут. Дары этого края: %s.", [names_pack(larder())]), TONE_WARN)
 		return
 	if pot.has(id):
-		p.tell(Tr.s("В котле уже есть %s. Нужны три разных дара.") % names([id]), TONE_WARN)
+		p.tell(Tr.pack("В котле уже есть %s. Нужны три разных дара.", [names_pack([id])]), TONE_WARN)
 		return
 	p.inv.remove_at(p.inv.selected, 1)
 	pot.append(id)
@@ -147,9 +164,9 @@ func interact(p) -> void:
 	_sound("place", -8.0, 0.75)
 	if pot.size() >= Brew.PARTS:
 		_start(p)
-		p.tell(Tr.s("Котёл закипел! Через %d секунд узнаем, что вышло.") % int(Balance.BREW_TIME), TONE_GOOD)
+		p.tell(Tr.pack("Котёл закипел! Через %d секунд узнаем, что вышло.", [int(Balance.BREW_TIME)]), TONE_GOOD)
 	else:
-		p.tell(Tr.s("В котле: %s. Нужно три разных дара — клади ещё.") % names(pot), TONE)
+		p.tell(Tr.pack("В котле: %s. Нужно три разных дара — клади ещё.", [names_pack(pot)]), TONE)
 	queue_redraw()
 
 
@@ -160,25 +177,30 @@ func _take_back(p) -> void:
 	if left > 0:
 		ItemEntity.drop(id, left, p.global_position)
 	_sound("pickup", -10.0, 1.1)
-	p.tell(Tr.s("Из котла снова в рюкзаке: %s.") % names([id]), TONE)
+	p.tell(Tr.pack("Из котла снова в рюкзаке: %s.", [names_pack([id])]), TONE)
 	queue_redraw()
 
 
-## Что с котлом — полной строкой (E пустой лапой по пустому котлу).
+## Что с котлом — полной строкой (E пустой лапой по пустому котлу), на языке игрока.
 func status_line() -> String:
+	return Tr.shown(status_pack())
+
+
+## То же для строки герою — Tr.pack: хост говорит её и герою клиента, переведёт тот, кто прочтёт.
+func status_pack() -> String:
 	if known():
-		return Tr.s("Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Мышиное зелье».") \
-				% names(world_recipe())
-	var out: String = Tr.s("Котёл варит из трёх разных даров этого края: %s. Какие три дают зелье — секрет этого мира.") \
-			% names(larder())
+		return Tr.pack("Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Мышиное зелье».",
+				[names_pack(world_recipe())])
+	var parts: Array = [Tr.pack("Котёл варит из трёх разных даров этого края: %s. Какие три дают зелье — секрет этого мира.",
+			[names_pack(larder())])]
 	if last_hits >= 0:
-		out = Tr.f("Прошлая варка: {pot} — верных даров {hits} из трёх. Замени дар и свари снова.",
-				{"pot": names(last), "hits": last_hits})
+		parts = [Tr.pack("Прошлая варка: {pot} — верных даров {hits} из трёх. Замени дар и свари снова.",
+				{"pot": names_pack(last), "hits": last_hits})]
 	if hinted():
-		out += " " + Tr.s("Садовница назвала один дар рецепта: %s.") % names([world_recipe()[0]])
-		if book_keeper() != "":
-			out += " " + Tr.f("Второй записан в старой книжке — на полке в доме, где живёт {who}.", {"who": book_keeper()})
-	return out
+		parts.append(Tr.pack("Садовница назвала один дар рецепта: %s.", [names_pack([world_recipe()[0]])]))
+		if book_keeper_word() != "":
+			parts.append(Tr.pack("Второй записан в старой книжке — на полке в доме, где живёт {who}.", {"who": book_keeper_word()}))
+	return Tr.join(parts, " ")
 
 
 ## Подсказка над хотбаром (ET_LOGIC): читает и клиент — только то, что ходит по сети. Вместе
@@ -275,10 +297,10 @@ func _finish() -> void:
 		Chronicle.note("brew", Chronicle.nick_of(cook))
 	if cook != null and cook.has_method("brew_done"):
 		cook.brew_done()   # край — в книгу рецептов того, кто варил (RecipeAlbum)
-	var line: String = Tr.s("Готово: «Мышиное зелье»! Возьми в лапу и выпей — побегаешь мышкой.")
+	var line: String = "Готово: «Мышиное зелье»! Возьми в лапу и выпей — побегаешь мышкой."   # i18n: таблица
 	if first:
-		line = Tr.s("Секретный рецепт края найден: %s! Вышло «Мышиное зелье» — выпей и побегай мышкой.") \
-				% names(last)
+		line = Tr.pack("Секретный рецепт края найден: %s! Вышло «Мышиное зелье» — выпей и побегай мышкой.",
+				[names_pack(last)])
 	if cook != null:
 		cook.tell(line, TONE_FOUND)
 	if first:
@@ -286,18 +308,19 @@ func _finish() -> void:
 		for h in Game.players:
 			if h != cook and h != null and is_instance_valid(h) and h.has_method("tell") \
 					and not bool(h.get("server_ghost")):
-				h.tell(Tr.s("Секретный рецепт края найден: %s. Его покажет любой котёл.") % names(last), TONE_FOUND)
+				h.tell(Tr.pack("Секретный рецепт края найден: %s. Его покажет любой котёл.", [names_pack(last)]), TONE_FOUND)
 	queue_redraw()
 
 
-## Строка о неудачной варке: сколько даров из трёх были верными.
+## Строка о неудачной варке: сколько даров из трёх были верными. Ключ каталога: её слышит и
+## герой клиента — переведёт сток (Player.tell).
 static func miss_line(hits: int) -> String:
 	match hits:
 		0:
-			return Tr.s("Пуф! Вышла бурда: ни одного верного дара. Попробуй три других.")
+			return "Пуф! Вышла бурда: ни одного верного дара. Попробуй три других."   # i18n: таблица
 		1:
-			return Tr.s("Пуф! Не то: из трёх даров верный один. Искорка над котлом — за него.")
-	return Tr.s("Пуф! Почти: из трёх даров верных два. Замени один — и получится.")
+			return "Пуф! Не то: из трёх даров верный один. Искорка над котлом — за него."   # i18n: таблица
+	return "Пуф! Почти: из трёх даров верных два. Замени один — и получится."   # i18n: таблица
 
 
 func _sound(id: String, db: float, pitch: float) -> void:

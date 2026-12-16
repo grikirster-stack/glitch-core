@@ -34,8 +34,8 @@ func _init() -> void:
 	show_behind_parent = true
 
 
-func job_text() -> String:
-	return tr("стоит за прилавком")
+func job_key() -> String:
+	return "стоит за прилавком"   # i18n: таблица
 
 
 func place_name() -> String:

@@ -26,8 +26,8 @@ func _init() -> void:
 	z_index = 3
 
 
-func job_text() -> String:
-	return tr("собирает плоды у корзины")
+func job_key() -> String:
+	return "собирает плоды у корзины"   # i18n: таблица
 
 
 func place_name() -> String:

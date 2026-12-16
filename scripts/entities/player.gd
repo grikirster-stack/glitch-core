@@ -639,7 +639,7 @@ func _ledge_landed() -> void:
 	if _ledge_told:
 		return
 	_ledge_told = true
-	_notify(tr(LEDGE_NOTE_TOUCH if uses_touch() else LEDGE_NOTE), Color(0.85, 0.92, 1.0))
+	_notify(LEDGE_NOTE_TOUCH if uses_touch() else LEDGE_NOTE, Color(0.85, 0.92, 1.0))
 
 
 ## Хозяин замечает котика на своей крыше не чаще раза в столько секунд.
@@ -702,7 +702,7 @@ func _spire_secret() -> void:
 	hall.spire_found()
 	Game.fish_local(SPIRE_FISH)
 	_sfx_self("pickup", -6.0, 1.6)
-	_notify(tr(SPIRE_NOTE), Color(1.0, 0.9, 0.55))
+	_notify(SPIRE_NOTE, Color(1.0, 0.9, 0.55))
 
 
 ## Над героем, не выше прыжка, есть уступ, на который можно запрыгнуть: по этому подсказка
@@ -773,7 +773,7 @@ func _wave_feather() -> void:
 	_spend_hand()
 	bird_begin()
 	_sfx_here("pickup", -6.0, 1.9)
-	_notify(tr(FEATHER_GO_TOUCH if uses_touch() else FEATHER_GO), FEATHER_COLOR, IDs.I.FEATHER)
+	_notify(FEATHER_GO_TOUCH if uses_touch() else FEATHER_GO, FEATHER_COLOR, IDs.I.FEATHER)
 
 
 ## Стать птичкой на seconds секунд: крылья, лыжи и лиана отпущены, герой висит в воздухе.
@@ -810,7 +810,7 @@ func _album_note() -> void:
 		return
 	_notify(news, FEATHER_COLOR, IDs.I.FEATHER)
 	if BirdAlbum.full():
-		_notify(tr(ALBUM_FULL), GIFT_COLOR, IDs.I.FEATHER)
+		_notify(ALBUM_FULL, GIFT_COLOR, IDs.I.FEATHER)
 		_fx(NetCodec.Fx.FIREWORK, global_position + Vector2(0.0, -body.y), randi() & 0xFF)
 
 
@@ -827,7 +827,7 @@ func bird_end(said: bool = false) -> void:
 	feather_fall = not dead and not on_ground and not _ground_under()
 	if said and not dead:
 		_sfx_here("place", -12.0, 0.8)
-		_notify(tr(FEATHER_OVER_AIR if feather_fall else FEATHER_OVER), FEATHER_COLOR, IDs.I.FEATHER)
+		_notify(FEATHER_OVER_AIR if feather_fall else FEATHER_OVER, FEATHER_COLOR, IDs.I.FEATHER)
 	queue_redraw()
 
 
@@ -979,7 +979,7 @@ func _drink_potion() -> void:
 	_spend_hand()
 	mouse_begin()
 	_sfx_here("cat_meow", -8.0, 2.4)
-	_notify(tr(POTION_GO), POTION_COLOR, IDs.I.MOUSE_POTION)
+	_notify(POTION_GO, POTION_COLOR, IDs.I.MOUSE_POTION)
 
 
 ## Сменить коробку тела. Кто сам ведёт героя (свой герой, владелец), оставляет ступни на
@@ -1045,9 +1045,9 @@ func _grow(first: bool) -> void:
 		_shape(SIZE)
 		if not dead:
 			_sfx_here("place", -12.0, 0.8)
-			_notify(tr(POTION_OVER), POTION_COLOR, IDs.I.MOUSE_POTION)
+			_notify(POTION_OVER, POTION_COLOR, IDs.I.MOUSE_POTION)
 	elif first:
-		_notify(tr(POTION_TIGHT), POTION_COLOR, IDs.I.MOUSE_POTION)
+		_notify(POTION_TIGHT, POTION_COLOR, IDs.I.MOUSE_POTION)
 
 
 ## Хост: владелец прокси сказал битом ввода, малое ли у него тело. Мышка без срока, которая у
@@ -1145,7 +1145,7 @@ func album_granted(album: int, value: int) -> void:
 		return
 	_notify(news, POTION_COLOR, IDs.I.MOUSE_POTION)
 	if RecipeAlbum.full():
-		_notify(tr(RECIPES_FULL), GIFT_COLOR, IDs.I.MOUSE_POTION)
+		_notify(RECIPES_FULL, GIFT_COLOR, IDs.I.MOUSE_POTION)
 		_fx(NetCodec.Fx.FIREWORK, global_position + Vector2(0.0, -SIZE.y), randi() & 0xFF)
 
 
@@ -1680,7 +1680,7 @@ func _roof_ski_tip() -> void:
 	if _roof_ski_told or not _net_view():
 		return
 	_roof_ski_told = true
-	_notify(tr(ROOF_SKI_NOTE_TOUCH if uses_touch() else ROOF_SKI_NOTE), Color(0.75, 0.95, 1.0))
+	_notify(ROOF_SKI_NOTE_TOUCH if uses_touch() else ROOF_SKI_NOTE, Color(0.75, 0.95, 1.0))
 
 
 ## С предметом для катания в руке последней опорой под ногами был снег: в прыжке и в
@@ -1945,10 +1945,10 @@ func _tick_lava(dt: float) -> void:
 		_lava_said = Game.game_time
 		# Подарок, который работает незаметно, называет себя (ADR-021): «Огнеупорные усы».
 		if (perks & Perks.B_FIREPROOF) != 0:
-			_notify(tr("Огнеупорные усы: лава жжёт вдвое слабее. Но всё равно выпрыгивай!"), GIFT_COLOR,
+			_notify("Огнеупорные усы: лава жжёт вдвое слабее. Но всё равно выпрыгивай!", GIFT_COLOR,
 					Perks.icon_of(Perks.index_of(Perks.FIREPROOF)))
 		else:
-			_notify(tr("Горячо! Выпрыгивай из лавы!"), Color(1.0, 0.62, 0.3))
+			_notify("Горячо! Выпрыгивай из лавы!", Color(1.0, 0.62, 0.3))
 	_lava_t = minf(_lava_t + dt, Balance.LAVA_BITE_GAP)
 	# Неуязвимость (после удара, после возвращения в капсулу) ожог не съедает: он её ждёт.
 	if _lava_t < Balance.LAVA_BITE_GAP or invuln > 0.0:
@@ -2021,7 +2021,7 @@ func _land(fall_px: float, reach: float = 2.0) -> void:
 	if float(whole) <= safe or invuln > 0.0:
 		# Подарок сработал: без него с такой высоты котик ушибся бы.
 		if float(whole) > Balance.FALL_SAFE_TILES and invuln <= 0.0:
-			_notify(tr("Мягкие подушечки: упал с %d клеток и не ушибся!") % whole, GIFT_COLOR,
+			_notify(Tr.pack("Мягкие подушечки: упал с %d клеток и не ушибся!", [whole]), GIFT_COLOR,
 					Perks.icon_of(Perks.index_of(Perks.PADS)))
 		return
 	# Резина смягчает: безопасная высота больше, урон за клетку меньше — по толщине слоя.
@@ -2051,7 +2051,7 @@ func _land(fall_px: float, reach: float = 2.0) -> void:
 	# Двор у Большого дерева (ADR-012): под кроной — опавшая листва. С домика, крыши и
 	# макушки падают все, а у дома новичок в первую минуту гибнуть не должен.
 	if World.yard_soft(World.world_to_cell(global_position + Vector2(0.0, body.y * 0.5 + 2.0))):
-		_notify(tr("Под Большим деревом мягко: листва — упал и не ушибся!"), Color(0.8, 1.0, 0.85))
+		_notify("Под Большим деревом мягко: листва — упал и не ушибся!", Color(0.8, 1.0, 0.85))
 		return
 	if _soft_ski_landing():
 		ski_soft_landings += 1
@@ -2854,7 +2854,7 @@ func _gift_expire() -> void:
 func _gift_last_say() -> void:
 	for i in Perks.taken(perks):
 		if gift_left(i) == 1 and perk_until[i] - gift_dawns == 1:
-			_notify(Tr.f("Подарок «{name}» с котиком до следующего рассвета.", {"name": Perks.name_of(i)}),
+			_notify(Tr.pack("Подарок «{name}» с котиком до следующего рассвета.", {"name": Perks.name_word(i)}),
 					Color(0.8, 0.86, 0.95), Perks.icon_of(i))
 
 
@@ -2934,7 +2934,7 @@ func gift_choose(i: int) -> String:
 
 ## Сказать хозяину героя, что подарок номер i теперь с ним (зовут у того, чей это герой).
 func _gift_say(i: int) -> void:
-	_notify(Tr.f("Подарок рассвета: «{name}» — {line}.", {"name": Perks.name_of(i), "line": Perks.line_of(i)}),
+	_notify(Tr.pack("Подарок рассвета: «{name}» — {line}.", {"name": Perks.name_word(i), "line": Perks.line_word(i)}),
 			GIFT_COLOR, Perks.icon_of(i))
 	_sfx_self("craft", -6.0, 1.25)
 
@@ -2975,7 +2975,7 @@ func _spare_life() -> bool:
 	life_day = Game.day_number
 	hp = minf(max_hp(), Perks.LIFE_HP)
 	invuln = Perks.LIFE_INVULN
-	_notify(tr("Девять жизней! Котик устоял. До рассвета подарок отдыхает."), GIFT_COLOR,
+	_notify("Девять жизней! Котик устоял. До рассвета подарок отдыхает.", GIFT_COLOR,
 			Perks.icon_of(Perks.index_of(Perks.LIVES)))
 	_sfx_here("pickup", -4.0, 0.7)
 	return true
@@ -4258,7 +4258,7 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			return
 		if kind == "Goal" and not ToyGoal.room_ok(cell):
 			if fresh:
-				_notify(tr("Воротам нужно место: клетка и ещё две над ней — пустые"), Color(1.0, 0.6, 0.5))
+				_notify("Воротам нужно место: клетка и ещё две над ней — пустые", Color(1.0, 0.6, 0.5))
 			return
 		if kind == "SkiRental" and SkiRental.limit_denial() != "":
 			if fresh:
@@ -4281,7 +4281,7 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			if kind == "Pylon":
 				_pylon_placed(cell)
 			elif kind == "LightBud":
-				_notify(Tr.s("Посажено! Направь на росток луч: какого цвета луч — такого будет цветок."),
+				_notify("Посажено! Направь на росток луч: какого цвета луч — такого будет цветок.",
 						Color(0.7, 1.0, 0.7), IDs.I.LIGHT_BUD)
 		else:
 			_notify("Сюда нельзя поставить.", Color(1.0, 0.6, 0.5))
@@ -4365,7 +4365,7 @@ func _use_bucket(cell: Vector2i, id: int) -> void:
 	if id == IDs.I.BUCKET:
 		if World.get_tile_v(cell) == IDs.T.LAVA:
 			# Лаву попробуют зачерпнуть — заодно скажем, что с ней делает вода (#1035).
-			_notify(Tr.s("Лаву ведром не зачерпнуть: горячо! Её остужает вода — вылей на лаву полное ведро."),
+			_notify("Лаву ведром не зачерпнуть: горячо! Её остужает вода — вылей на лаву полное ведро.",
 					Color(1.0, 0.75, 0.55), IDs.I.BUCKET)
 			return
 		if World.get_tile_v(cell) != IDs.T.WATER:
@@ -4395,8 +4395,8 @@ func _use_bucket(cell: Vector2i, id: int) -> void:
 		if onto_lava and not has_meta("quench_taught"):
 			set_meta("quench_taught", true)
 			var n: int = World.FLUID_MAX / Balance.LAVA_QUENCH_WATER
-			_notify(Tr.f("Пш-ш! Вода остужает лаву в камень и уходит паром: ведра хватает на {n} {cells}.",
-					{"n": n, "cells": Tr.n(n, ["клетку", "клетки", "клеток"])}), Color(0.75, 0.95, 1.0), IDs.I.BUCKET_WATER)
+			_notify(Tr.pack("Пш-ш! Вода остужает лаву в камень и уходит паром: ведра хватает на {n} {cells}.",
+					{"n": n, "cells": Tr.plural(n, ["клетку", "клетки", "клеток"])}), Color(0.75, 0.95, 1.0), IDs.I.BUCKET_WATER)
 		return
 	# Ведро с рыбкой: в пруд — малёк, мимо пруда — рыбка в кошелёк.
 	var wc: Vector2i = _water_near(cell)
@@ -5253,7 +5253,7 @@ func shop_buy(kind: String) -> void:
 	var cost: int = int(deal[2])
 	var free: bool = (Game.scenario_mode and not Game.fish_in_scenario) or Game.creative
 	if not free and not Profile.spend_fish(cost):
-		_notify(Tr.f("Не хватает рыбок: нужно {need}, а у тебя {have}. Рыбки дают котики за задания, рыбалка и рассветы",
+		_notify(Tr.pack("Не хватает рыбок: нужно {need}, а у тебя {have}. Рыбки дают котики за задания, рыбалка и рассветы",
 				{"need": cost, "have": Profile.read_fish()}), Color(1.0, 0.75, 0.55))
 		return
 	var what: String = CityShop.ware_text(id, int(deal[1]))
@@ -5265,7 +5265,7 @@ func shop_buy(kind: String) -> void:
 			if not ok:
 				if not free:
 					Profile.add_fish(cost)
-				_notify(text if text != "" else Tr.s("Лавка не выдала покупку — рыбки вернулись"), Color(1.0, 0.75, 0.55))
+				_notify(text if text != "" else "Лавка не выдала покупку — рыбки вернулись", Color(1.0, 0.75, 0.55))   # i18n: таблица
 				return
 			_shop_bought(said, text, id))
 		return
@@ -6415,7 +6415,7 @@ func _feather_dozen(before: int) -> void:
 	var need: int = Balance.ELYTRA_FEATHERS
 	if before >= need or inv.count_of(IDs.I.FEATHER) < need or has_elytra() or Game.creative:
 		return
-	_notify(tr(FEATHER_DOZEN), FEATHER_COLOR, IDs.I.ELYTRA)
+	_notify(FEATHER_DOZEN, FEATHER_COLOR, IDs.I.ELYTRA)
 
 
 ## Рюкзак полон, а предмет рядом лежит: подсказать, что делать (не чаще раза в 20 с).

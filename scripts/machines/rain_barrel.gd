@@ -85,7 +85,7 @@ func interact(p) -> void:
 	if not Net.is_authority() or p == null or not is_instance_valid(p) or not p.has_method("tell"):
 		return
 	if buckets() <= 0:
-		p.tell(status_line(), Color(0.85, 0.9, 1.0))
+		p.tell(status_pack(), Color(0.85, 0.9, 1.0))
 		return
 	if int(p.inv.count_of(IDs.I.BUCKET)) <= 0:
 		p.tell("Нужно пустое ведро: два медных слитка — и оно в рюкзаке.", Color(1.0, 0.85, 0.6))
@@ -100,16 +100,22 @@ func interact(p) -> void:
 	queue_redraw()
 
 
-## Что с бочкой — полной строкой.
+## Что с бочкой — полной строкой на языке игрока.
 func status_line() -> String:
+	return Tr.shown(status_pack())
+
+
+## То же для строки герою (E у бочки): ключ или Tr.pack — переведёт тот, кто прочтёт; E жмёт и
+## герой клиента.
+func status_pack() -> String:
 	if not sky:
-		return tr("Бочке нужно открытое небо: над ней %d пустых клеток — тогда в неё попадёт дождь.") % Balance.BARREL_SKY_CELLS
+		return Tr.pack("Бочке нужно открытое небо: над ней %d пустых клеток — тогда в неё попадёт дождь.", [Balance.BARREL_SKY_CELLS])
 	if rate(World.biome) <= 0.0:
-		return tr("В этом краю дождя не бывает: бочка останется пустой. Воду сюда привозят вёдрами.")
+		return "В этом краю дождя не бывает: бочка останется пустой. Воду сюда привозят вёдрами."   # i18n: таблица
 	if buckets() <= 0:
-		return tr("Бочка копит дождь: ведро воды — раз в %s. Загляни позже с пустым ведром.") % (
-				tr("полсмены") if rate(World.biome) > Balance.BARREL_PER_SHIFT else tr("смену"))
-	return tr("В бочке воды на %d из %d вёдер. Подойди с пустым ведром — наберёшь.") % [buckets(), Balance.BARREL_CAP]
+		var often: String = Tr.word("полсмены") if rate(World.biome) > Balance.BARREL_PER_SHIFT else Tr.word("смену")
+		return Tr.pack("Бочка копит дождь: ведро воды — раз в %s. Загляни позже с пустым ведром.", [often])
+	return Tr.pack("В бочке воды на %d из %d вёдер. Подойди с пустым ведром — наберёшь.", [buckets(), Balance.BARREL_CAP])
 
 
 ## Подсказка над хотбаром (вместе с хвостом про разбор — не длиннее плашки).

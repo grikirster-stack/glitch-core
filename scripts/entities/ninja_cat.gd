@@ -328,12 +328,12 @@ func _free_cat(by: Node2D) -> void:
 			inv.mark_seen(IDs.I.WORK_BASKET)
 		if by.has_method("tell"):
 			if place != null:
-				by.tell(tr("Котик-ниндзя расколдован! %s") % why, Color(0.75, 1.0, 0.7))
+				by.tell(Tr.pack("Котик-ниндзя расколдован! %s", [why]), Color(0.75, 1.0, 0.7))
 			elif first:
 				by.tell("Котик-ниндзя расколдован: «Мяу, спасибо!» В рецептах появились корзина и тележка: поставь — и следующий котик останется работать.",
 						Color(1.0, 0.92, 0.75))
 			elif why != "":
-				by.tell(tr("Котик-ниндзя расколдован: «Мяу, спасибо!» %s") % why, Color(1.0, 0.92, 0.75))
+				by.tell(Tr.pack("Котик-ниндзя расколдован: «Мяу, спасибо!» %s", [why]), Color(1.0, 0.92, 0.75))
 			else:
 				by.tell("Котик-ниндзя расколдован: «Мяу, спасибо!»", Color(1.0, 0.92, 0.75))
 		Game.give_fish(by, Balance.NINJA_FISH)

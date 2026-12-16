@@ -99,9 +99,20 @@ static func doing(who: String, what: String) -> String:
 	return Tr.f("{кто} {что}", args)
 
 
-## Что делает работник на этом месте (для строки «остался работать: …»).
-func job_text() -> String:
+## Что делает работник на этом месте — ключ каталога (наследник: «собирает плоды у корзины»);
+## "" — ничего. Строка «остался работать: …» и «переехал: теперь …».
+func job_key() -> String:
 	return ""
+
+
+## То же на языке игрока.
+func job_text() -> String:
+	return tr(job_key()) if job_key() != "" else ""
+
+
+## То же словом для Tr.pack: строку хозяину переведёт он сам (хост шлёт её и герою клиента).
+func job_word() -> String:
+	return Tr.word(job_key()) if job_key() != "" else ""
 
 
 ## Название места с маленькой буквы («корзина», «тележка»).
@@ -191,7 +202,7 @@ func stamp(hero) -> void:
 			worker = int(was[0]) + 1
 			paid_day = int(was[1])
 			_settle()
-			_tell_owner(Tr.pack("%s переехал: теперь %s.", [worker_word(), job_text()]), Color(0.75, 1.0, 0.7))
+			_tell_owner(Tr.pack("%s переехал: теперь %s.", [worker_word(), job_word()]), Color(0.75, 1.0, 0.7))
 	queue_redraw()
 
 
@@ -417,7 +428,7 @@ func _leave_zoneless() -> bool:
 	var who: String = worker_word()
 	var was: String = place_name()
 	send_worker(to)
-	to._tell_owner(Tr.pack("%s ушёл: %s стоит вне зон копилок. Теперь %s.", [who, was, to.job_text()]), Color(1.0, 0.8, 0.6))
+	to._tell_owner(Tr.pack("%s ушёл: %s стоит вне зон копилок. Теперь %s.", [who, was, to.job_word()]), Color(1.0, 0.8, 0.6))
 	return true
 
 
@@ -851,7 +862,7 @@ func rehome_worker() -> void:
 		var to: Workplace = Workers.spare_place(self)
 		if to != null:
 			to.take_worker(worker - 1, paid_day, cell)
-			_tell_owner(Tr.pack("%s перешёл: теперь %s.", [who, to.job_text()]), Color(0.75, 1.0, 0.7))
+			_tell_owner(Tr.pack("%s перешёл: теперь %s.", [who, to.job_word()]), Color(0.75, 1.0, 0.7))
 		else:
 			Workers.push_waiting(owner_uid, worker - 1, paid_day)
 			_tell_owner(Tr.pack("%s подождёт: поставь корзину, тележку, удочку или верстак — он переедет.", [who]), Color(1.0, 0.85, 0.6))

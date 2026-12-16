@@ -77,7 +77,7 @@ func interact(p) -> void:
 	var st: ItemStack = p.inv.selected_stack()
 	var mask: int = mask_of(st.id) if not st.is_empty() else 0
 	if mask == 0:
-		p.tell(status_line(), _tone())
+		p.tell(status_pack(), _tone())
 		return
 	if mask == petal:
 		p.tell("Такой лепесток в фонарике уже есть: он и светит этим цветом.", _tone())
@@ -101,13 +101,19 @@ func _tone() -> Color:
 	return LightBud.tone_of(petal)
 
 
-## Что с фонариком — полной строкой (E по нему).
+## Что с фонариком — полной строкой (E по нему) на языке игрока.
 func status_line() -> String:
+	return Tr.shown(status_pack())
+
+
+## То же для строки герою: ключ или Tr.pack — E жмёт и герой клиента, переведёт он сам.
+func status_pack() -> String:
 	if raid_stopped:
-		return Tr.s("Фонарик помят после налёта. Почини камнем или хламом.")
+		return "Фонарик помят после налёта. Почини камнем или хламом."   # i18n: таблица
 	if petal != 0:
-		return Tr.s("Фонарик-цветок светит: %s. Возьми в лапу другой лепесток и нажми E — сменишь цвет.") % Tr.s(LightBud.BLOOM[petal])
-	return Tr.s("Фонарик-цветок пуст. Возьми в лапу лепесток цветка света и нажми E — засветится его цветом.")
+		return Tr.pack("Фонарик-цветок светит: %s. Возьми в лапу другой лепесток и нажми E — сменишь цвет.",
+				[Tr.word(LightBud.BLOOM[petal])])
+	return "Фонарик-цветок пуст. Возьми в лапу лепесток цветка света и нажми E — засветится его цветом."   # i18n: таблица
 
 
 ## Подсказка над хотбаром (вместе с хвостом про «забрать» — не длиннее плашки).
