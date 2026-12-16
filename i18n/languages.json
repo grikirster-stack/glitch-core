@@ -10,5 +10,11 @@
   "ready": false,
   "decimal": ",",
   "quotes": "«»"
+ },
+ "pt": {
+  "name": "Português (Brasil)",
+  "ready": false,
+  "decimal": ",",
+  "quotes": "“”"
  }
 }

@@ -72,6 +72,9 @@ const PICK_H: float = 96.0
 ## (экран стоя, перевод длиннее) — он встаёт мелким кеглем, не больше чем в столько строк.
 const PICK_HEAD: float = 56.0
 const PICK_TITLE_LINES: int = 2
+## Подпись клетки образца — не больше стольких строк: «медный слиток» встаёт в две, а
+## «semente de seringueira» (португальский, испанский) — и в три; значок над ней тогда мельче.
+const PICK_LABEL_LINES: int = 3
 ## Ответ окна — строка над подвалом; в узком окне (экран стоя) длинный ответ встаёт не больше
 ## чем в столько строк: нижняя — там же, где стоит одна, верхняя — над ней.
 const NOTE_LINES: int = 2
@@ -875,11 +878,13 @@ func _draw_picker(bs: Dictionary, font: Font, fb: int, fs: int) -> void:
 		var now: bool = id == console.want_id
 		draw_rect(r, C_BTN)
 		draw_rect(r, C_ON if now else C_EDGE, false, 2.0 if now else 1.0)
-		# Под значком — две строки подписи: «медный слиток» в одну не входит.
+		# Под значком — подпись: место под две строки есть всегда («медный слиток» в одну не
+		# входит), третья строка длинного названия съедает часть значка.
+		var label: String = tr("любое") if id == IDs.I.NONE else tr(DB.item_name(id)).to_lower()
 		var line: float = font.get_height(fs)
-		var icon: float = minf(40.0, r.size.y - 2.0 * line - 14.0)
+		var lines: int = pick_label_lines(font, label, r.size.x - 6.0, fs)
+		var icon: float = minf(40.0, r.size.y - float(maxi(2, lines)) * line - 14.0)
 		var at: Vector2 = Vector2(floorf(r.get_center().x - icon * 0.5), r.position.y + 7.0)
-		var label: String = tr("любое")
 		if id == IDs.I.NONE:
 			# «Любое»: три разные вещи разом — что лежит первым, то и возьмёт.
 			var third: float = floorf(icon / 3.0)
@@ -887,14 +892,18 @@ func _draw_picker(bs: Dictionary, font: Font, fb: int, fs: int) -> void:
 			draw_rect(Rect2(at.x + third + 1.0, at.y + third, third, third), Color("#C89260"))
 			draw_rect(Rect2(at.x + 2.0 * third + 2.0, at.y + icon - third, third, third), Color("#E0483E"))
 		else:
-			label = tr(DB.item_name(id)).to_lower()
 			var tex: Texture2D = DB.item_texture(id)
 			if tex != null:
 				draw_texture_rect(tex, Rect2(at, Vector2(icon, icon)), false)
-		var one: bool = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= r.size.x - 6.0
-		var top: float = at.y + icon + 3.0 + (line * 0.5 if one else 0.0)
+		var top: float = at.y + icon + 3.0 + (line * 0.5 if lines == 1 else 0.0)
 		draw_multiline_string(font, Vector2(r.position.x + 3.0, top + font.get_ascent(fs)), label, HORIZONTAL_ALIGNMENT_CENTER,
-				r.size.x - 6.0, fs, 2, C_TEXT)
+				r.size.x - 6.0, fs, PICK_LABEL_LINES, C_TEXT)
+
+
+## Во сколько строк встаёт подпись клетки образца шириной width (не больше PICK_LABEL_LINES).
+static func pick_label_lines(font: Font, label: String, width: float, fs: int) -> int:
+	var lines: int = int(round(font.get_multiline_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, width, fs).y / font.get_height(fs)))
+	return clampi(lines, 1, PICK_LABEL_LINES)
 
 
 ## Перфокарты поверх окна: вкладки «мои» и «этого мира», «записать ленту» и «вставить код»,
