@@ -3292,8 +3292,11 @@ func _pointer_actions(dt: float, mouse: Vector2, cell: Vector2i, grab: Vector2i,
 		var first_throw: bool = _place_cd == 0.0
 		_place_cd = 0.16
 		if first_throw:
-			if DB.item_place(inv.selected_stack().id) == "throw:ball":
+			var how: String = DB.item_place(inv.selected_stack().id)
+			if how == "throw:ball":
 				_throw_ball(mouse)
+			elif how == "throw:flask":
+				_throw_flask(mouse)
 			else:
 				_throw_star(mouse)
 	elif rmb:
@@ -3532,6 +3535,8 @@ func _hand_takes_rmb(cell: Vector2i, node) -> bool:
 	if place.begins_with("gondola:"):
 		return node is Pylon
 	if place.begins_with("bucket:"):
+		return World.get_tile_v(cell) == IDs.T.WATER
+	if place.begins_with("flask:"):
 		return World.get_tile_v(cell) == IDs.T.WATER
 	return false
 
@@ -4202,6 +4207,11 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 		if fresh:
 			_use_bucket(cell, stack.id)
 		return
+	# Пустая склянка (#1058): по воде — набрать воды.
+	if place.begins_with("flask:"):
+		if fresh:
+			_fill_flask(cell)
+		return
 	# Перо ночной птицы (ADR-025): взмах, клетка ни при чём (обычно его ловит _pointer_actions).
 	if place.begins_with("wave:"):
 		if fresh:
@@ -4462,11 +4472,12 @@ func _water_near(cell: Vector2i) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
-## Ведро достаёт до клетки: пустое — до воды, полное — до клетки, куда можно вылить.
+## Ведро достаёт до клетки: пустое ведро и пустая склянка — до воды, полное ведро — до клетки,
+## куда можно вылить.
 func can_bucket_at(cell: Vector2i) -> bool:
 	if not World.in_bounds(cell.x, cell.y) or World.cell_to_world(cell).distance_to(global_position) > REACH + float(World.TILE) * 0.5:
 		return false
-	if inv.selected_stack().id == IDs.I.BUCKET:
+	if inv.selected_stack().id == IDs.I.BUCKET or inv.selected_stack().id == IDs.I.FLASK:
 		return World.get_tile_v(cell) == IDs.T.WATER
 	return _pour_cell(cell).x >= 0
 
@@ -4587,6 +4598,55 @@ func _throw_ball(mouse: Vector2) -> void:
 	ball.global_position = hand
 	balls_thrown += 1
 	_sfx_here("place", -10.0, 1.6)
+
+
+# --- Склянка воды (#1058): набрать у воды, бросить на лаву ------------------------------
+## Сколько склянок бросил этот герой (сценарии).
+var flasks_thrown: int = 0
+
+
+## Бросить склянку воды из лапы в точку mouse (туда, куда показали): летит дугой и разбивается о
+## первое, что встретит (WaterFlask.lob); не чаще раза в Balance.STAR_THROW_CD.
+func _throw_flask(mouse: Vector2) -> void:
+	if _throw_cd > 0.0:
+		return
+	var hand: Vector2 = global_position + Vector2(0.0, -6.0)
+	var to: Vector2 = mouse
+	if not mouse.is_finite() or (mouse - hand).length() < 2.0:
+		to = hand + Vector2(float(facing) * 64.0, 0.0)
+	_throw_cd = Balance.STAR_THROW_CD
+	inv.remove_at(inv.selected, 1)
+	var flask: WaterFlask = WaterFlask.thrown_by(self, hand, to)
+	World.add_world_node(flask)
+	flask.global_position = hand
+	flasks_thrown += 1
+	_sfx_here("place", -10.0, 1.9)
+
+
+## Пустая склянка в лапе, наведена на воду: набрать Balance.FLASK_WATER порций — одна склянка
+## воды вместо одной пустой. Воду считает хост; первый раз — подсказка, на что она.
+func _fill_flask(cell: Vector2i) -> void:
+	if inv.selected_stack().id != IDs.I.FLASK:
+		return
+	if World.cell_to_world(cell).distance_to(global_position) > REACH + float(World.TILE) * 0.5:
+		_notify(DENY_FAR, Color(1.0, 0.6, 0.5))
+		return
+	if World.get_tile_v(cell) == IDs.T.LAVA:
+		_notify("Лаву в склянку не набрать: горячо! Набери воды — и брось склянку на лаву.", Color(1.0, 0.75, 0.55), IDs.I.FLASK)
+		return
+	if World.get_tile_v(cell) != IDs.T.WATER:
+		_notify("Склянку наполняют водой: наведи на воду.", Color(1.0, 0.75, 0.55), IDs.I.FLASK)
+		return
+	if World.scoop_fluid(cell, Balance.FLASK_WATER) <= 0:
+		_notify("Воды тут на донышке — склянку не набрать.", Color(1.0, 0.75, 0.55), IDs.I.FLASK)
+		return
+	_swap_bucket(IDs.I.FLASK_WATER)
+	_sfx_here("pickup", -10.0, 1.3)
+	if not has_meta("flask_taught"):
+		set_meta("flask_taught", true)
+		var n: int = Balance.FLASK_WATER / Balance.LAVA_QUENCH_WATER
+		_notify(Tr.pack("Склянка воды! Брось её на лаву издалека — {n} {cells} застынут камнем.",
+				{"n": n, "cells": Tr.plural(n, ["клетка", "клетки", "клеток"])}), Color(0.75, 0.95, 1.0), IDs.I.FLASK_WATER)
 
 
 ## Мячик, по которому придётся взмах: под курсором и не дальше лапы. Герою клиента — с

@@ -54,6 +54,10 @@ var mob_puppets: Dictionary = {}
 var star_puppets: Dictionary = {}
 ## Мячики (ToyBall, ADR-022): идут строками звёздочек с флагом «мячик», номера у них свои.
 var ball_puppets: Dictionary = {}
+## Склянки воды (WaterFlask, #1058): строки звёздочек с флагом «склянка», номера свои.
+var flask_puppets: Dictionary = {}
+## Сколько склянок разбилось на глазах у клиента (сценарии).
+var flasks_seen_broken: int = 0
 var _mobs_sent: bool = false
 
 
@@ -165,6 +169,10 @@ func _host_mobs() -> void:
 		var ball: ToyBall = n as ToyBall
 		if ball != null and not ball.net_puppet and ball.is_inside_tree() and not ball.is_queued_for_deletion():
 			stars.append(ball.net_row())
+	for n in get_tree().get_nodes_in_group(WaterFlask.GROUP):
+		var flask: WaterFlask = n as WaterFlask
+		if flask != null and not flask.net_puppet and flask.is_inside_tree() and not flask.is_queued_for_deletion():
+			stars.append(flask.net_row())
 	if mobs.is_empty() and stars.is_empty() and not _mobs_sent:
 		return
 	_mobs_sent = not (mobs.is_empty() and stars.is_empty())
@@ -471,8 +479,19 @@ func on_mobs(d: Dictionary) -> void:
 		mob_puppets.erase(id)
 	var seen_s: Dictionary = {}
 	var seen_b: Dictionary = {}
+	var seen_f: Dictionary = {}
 	for r in d["stars"]:
 		var sid: int = int(r["id"])
+		if bool(r.get("flask", false)):
+			seen_f[sid] = true
+			var flask: WaterFlask = flask_puppets[sid] if is_instance_valid(flask_puppets.get(sid)) else null
+			if flask == null:
+				flask = WaterFlask.puppet(r["pos"], sid)
+				host.add_child(flask)
+				flask.global_position = r["pos"]
+				flask_puppets[sid] = flask
+			flask.net_apply(r)
+			continue
 		if bool(r.get("ball", false)):
 			seen_b[sid] = true
 			var ball: ToyBall = ball_puppets[sid] if is_instance_valid(ball_puppets.get(sid)) else null
@@ -505,6 +524,16 @@ func on_mobs(d: Dictionary) -> void:
 		if is_instance_valid(ball_puppets[bid]):
 			(ball_puppets[bid] as Node).queue_free()
 		ball_puppets.erase(bid)
+	# Склянки, которых больше нет в кадре, разбились у хоста: звон и брызги — там, где её видно.
+	for fid in flask_puppets.keys():
+		if seen_f.has(fid):
+			continue
+		if is_instance_valid(flask_puppets[fid]):
+			var gone_f: WaterFlask = flask_puppets[fid]
+			WaterFlask.burst(gone_f.global_position)
+			flasks_seen_broken += 1
+			gone_f.queue_free()
+		flask_puppets.erase(fid)
 
 
 func _free_mobs() -> void:
@@ -520,6 +549,10 @@ func _free_mobs() -> void:
 		if is_instance_valid(ball_puppets[id]):
 			(ball_puppets[id] as Node).queue_free()
 	ball_puppets.clear()
+	for id in flask_puppets.keys():
+		if is_instance_valid(flask_puppets[id]):
+			(flask_puppets[id] as Node).queue_free()
+	flask_puppets.clear()
 
 
 func _free_birds() -> void:
