@@ -54,8 +54,8 @@ func job_key() -> String:
 	return "ловит рыбу у удочки"   # i18n: таблица
 
 
-func place_name() -> String:
-	return tr("удочка")
+func place_key() -> String:
+	return "удочка"   # i18n: таблица
 
 
 # ------------------------------------------------------------------ ВОДА
@@ -223,12 +223,12 @@ func _feed(p) -> void:
 ## Работнику у удочки нужны вода, где рыбе есть где жить, и копилка рядом: туда он носит
 ## улов. (Герой рыбачит и без копилки — рыбка идёт ему в кошелёк.) Вода — как её видит сама
 ## удочка (_look, у клиента — из записи сети).
-func setup_problem() -> String:
+func setup_word() -> String:
 	if water == Vector2i.ZERO:
-		return tr("нужна вода рядом")
+		return Tr.word("нужна вода рядом")
 	if fish_cap <= 0:
-		return tr("тут мелко для рыбы")
-	return tr("поставь копилку рядом") if linked_pail() == null else ""
+		return Tr.word("тут мелко для рыбы")
+	return Tr.word("поставь копилку рядом") if linked_pail() == null else ""
 
 
 ## Дело есть, когда у удочки вода, в ней клюёт, а в казне есть место: удочка стоит в зоне
@@ -280,16 +280,16 @@ func _finish_trip() -> void:
 	_carry = 0
 
 
-func _why_text() -> String:
+func _why_word() -> String:
 	match why:
 		Why.NO_SOURCE:
-			return tr("ждёт: рядом нет воды")
+			return Tr.word("ждёт: рядом нет воды")
 		Why.NOTHING:
-			return tr("ждёт: рыбы мало")
+			return Tr.word("ждёт: рыбы мало")
 		Why.NO_CHEST:
-			return tr("ждёт: поставь копилку рядом")
+			return Tr.word("ждёт: поставь копилку рядом")
 		Why.CHEST_FULL:
-			return tr("ждёт: %s") % FishPail.full_text(owner_uid)
+			return Tr.pack("ждёт: %s", [FishPail.full_word(owner_uid)])
 	return super()
 
 
@@ -347,14 +347,14 @@ func touch_busy() -> bool:
 
 
 ## Что с удочкой — полной строкой: свободной E рыбачит, а нанять можно и на неё.
-func status_line() -> String:
+func status_pack() -> String:
 	if worker > 0:
 		return super()
-	var miss: String = lacks()
-	var tail: String = (tr(" А пока: %s.") % miss) if miss != "" else ""
+	var miss: String = lacks_word()
+	var tail: String = Tr.pack(" А пока: %s.", [miss]) if miss != "" else ""
 	if Workers.pool_size(self) > 0:
-		return tr("Удочка: рыбачь сам (E) — или подожди: свободный работник придёт рыбачить сам и будет носить рыбки в копилку.%s") % tail
-	return tr("Удочка: рыбачь сам (E) или расколдуй ночью котика-ниндзя — он останется рыбаком и будет носить рыбки в копилку.%s") % tail
+		return Tr.pack("Удочка: рыбачь сам (E) — или подожди: свободный работник придёт рыбачить сам и будет носить рыбки в копилку.%s", [tail])
+	return Tr.pack("Удочка: рыбачь сам (E) или расколдуй ночью котика-ниндзя — он останется рыбаком и будет носить рыбки в копилку.%s", [tail])
 
 
 func _on_destroyed() -> void:

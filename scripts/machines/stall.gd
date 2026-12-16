@@ -650,56 +650,72 @@ func interact(p) -> void:
 			return
 	if mine(p):
 		seller.pet()
-	p.tell(status_line(), Color(0.85, 0.9, 1.0))
+	p.tell(status_pack(), Color(0.85, 0.9, 1.0))
 
 
-## Что сейчас с прилавком — полной строкой (её говорит E).
+## Что сейчас с прилавком — полной строкой на языке игрока.
 func status_line() -> String:
+	return Tr.shown(status_pack())
+
+
+## То же для строки герою (E у прилавка): ключ или Tr.pack — переведёт тот, кто прочтёт. E жмёт и
+## герой клиента, а хост говорит на своём языке (ADR-013, Л3).
+func status_pack() -> String:
 	match why:
 		Why.NOBODY:
-			return tr("Прилавок ничей. Сними его и поставь сам — тогда к тебе придут покупатели.")
+			return "Прилавок ничей. Сними его и поставь сам — тогда к тебе придут покупатели."   # i18n: таблица — переводит сток p.tell
 		Why.SPARE:
-			return tr("Работает только один твой прилавок — тот, что поставлен первым. Этот закрыт.")
+			return "Работает только один твой прилавок — тот, что поставлен первым. Этот закрыт."   # i18n: таблица
 	var c: Dictionary = waiting()
 	if not c.is_empty():
 		if seller.worker > 0:
-			return tr("%s просит %s. Положи товар в сундук рядом — %s отдаст, или принеси в рюкзаке и отдай здесь.") % [
-					Farm.customer_name(int(c["who"])), Farm.order_text(int(c["id"]), int(c["n"])), seller.worker_name()]
-		return tr("%s просит %s. Положи товар в сундук рядом — возьмёт сам, или принеси в рюкзаке и отдай здесь.") % [
-				Farm.customer_name(int(c["who"])), Farm.order_text(int(c["id"]), int(c["n"]))]
-	var tail: String = stars_line()
+			return Tr.pack("%s просит %s. Положи товар в сундук рядом — %s отдаст, или принеси в рюкзаке и отдай здесь.", [
+					Farm.customer_word(int(c["who"])), Farm.order_word(int(c["id"]), int(c["n"])), seller.worker_word()])
+		return Tr.pack("%s просит %s. Положи товар в сундук рядом — возьмёт сам, или принеси в рюкзаке и отдай здесь.", [
+				Farm.customer_word(int(c["who"])), Farm.order_word(int(c["id"]), int(c["n"]))])
+	var tail: String = stars_pack()
 	match why:
 		Why.FAR:
-			return tr("Прилавок закрыт: хозяин далеко. Покупатели приходят, пока он рядом — или пока за прилавок может встать работник.")
+			return "Прилавок закрыт: хозяин далеко. Покупатели приходят, пока он рядом — или пока за прилавок может встать работник."   # i18n: таблица
 		Why.NIGHT:
-			return tr("Прилавок спит до утра. %s %s") % [forecast_line(), tail]
+			return Tr.pack("Прилавок спит до утра. %s %s", [forecast_pack(), tail])
 		Why.DONE:
-			return tr("На сегодня покупатели кончились. %s %s") % [forecast_line(), tail]
+			return Tr.pack("На сегодня покупатели кончились. %s %s", [forecast_pack(), tail])
 	if waits_owner:
-		return tr("Покупатели ждут хозяина у прилавка: их товара в сундуках рядом нет. Товар в сундуке — придут и без хозяина. %s") % tail
+		return Tr.pack("Покупатели ждут хозяина у прилавка: их товара в сундуках рядом нет. Товар в сундуке — придут и без хозяина. %s", [tail])
 	if not has_chest:
-		return tr("Прилавок открыт. Поставь рядом сундук с товаром — покупатели будут брать сами. %s") % tail
+		return Tr.pack("Прилавок открыт. Поставь рядом сундук с товаром — покупатели будут брать сами. %s", [tail])
 	if seller.worker > 0:
-		return tr("Прилавок открыт, за ним %s: %s. %s") % [seller.worker_name(), seller.state_text(), tail]
-	return tr("Прилавок открыт: покупатель скоро придёт. Свободный работник сам встанет за прилавок. %s") % tail
+		return Tr.pack("Прилавок открыт, за ним %s: %s. %s", [seller.worker_word(), seller.state_word(), tail])
+	return Tr.pack("Прилавок открыт: покупатель скоро придёт. Свободный работник сам встанет за прилавок. %s", [tail])
 
 
 ## «Завтра спросят: Яблоко, Уголь и Стекло.»
 func forecast_line() -> String:
-	return tr("Завтра спросят: %s.") % Farm.names_text(forecast) if not forecast.is_empty() else ""
+	return Tr.shown(forecast_pack())
+
+
+## То же для Tr.pack ("" — прогноза нет).
+func forecast_pack() -> String:
+	return Tr.pack("Завтра спросят: %s.", [Farm.names_word(forecast)]) if not forecast.is_empty() else ""
 
 
 ## «Звёзд 2 из 5, до следующей — 3 сердечка.» и серия, если она есть.
 func stars_line() -> String:
-	var s: int = Farm.stars(hearts)
-	var out: String = tr("Звёзд %d из %d") % [s, Farm.STARS_MAX]
+	return Tr.shown(stars_pack())
+
+
+## То же для Tr.pack: куски строки через Tr.join без разделителя.
+func stars_pack() -> String:
+	var parts: Array = [Tr.pack("Звёзд %d из %d", [Farm.stars(hearts), Farm.STARS_MAX])]
 	var need: int = Farm.hearts_to_next(hearts)
 	if need > 0:
-		out += tr(", до следующей — %d %s") % [need, Lore._plural(need, PackedStringArray(["сердечко", "сердечка", "сердечек"]))]
-	out += "."
+		parts.append(Tr.pack(", до следующей — %d %s", [need, Tr.plural(need, ["сердечко", "сердечка", "сердечек"])]))
+	parts.append(".")
 	if Farm.mult_text(streak) != "":
-		out += tr(" Серия %d: рыбок %s.") % [streak, tr("вдвое больше") if Farm.mult_halves(streak) == 4 else tr("в полтора раза больше")]
-	return out
+		var more: String = Tr.word("вдвое больше") if Farm.mult_halves(streak) == 4 else Tr.word("в полтора раза больше")
+		parts.append(Tr.pack(" Серия %d: рыбок %s.", [streak, more]))
+	return Tr.join(parts, "")
 
 
 ## Подсказка над хотбаром (плашка ПК вмещает около 60 знаков вместе с « · [X] — забрать»).

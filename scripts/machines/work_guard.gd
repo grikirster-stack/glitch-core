@@ -42,8 +42,8 @@ func job_key() -> String:
 	return "сторожит по ночам у поста"   # i18n: таблица
 
 
-func place_name() -> String:
-	return tr("пост")
+func place_key() -> String:
+	return "пост"   # i18n: таблица
 
 
 func _sleeps_now() -> bool:
@@ -55,12 +55,12 @@ func joins_pool() -> bool:
 	return false
 
 
-func _sleep_text() -> String:
-	return tr("спит до заката")
+func _sleep_word() -> String:
+	return Tr.word("спит до заката")
 
 
-func _work_text() -> String:
-	return tr("сторожит")
+func _work_word() -> String:
+	return Tr.word("сторожит")
 
 
 func count_text() -> String:
@@ -139,12 +139,12 @@ func scare() -> int:
 
 # ------------------------------------------------------------------ СТРОКИ
 
-func status_line() -> String:
+func status_pack() -> String:
 	if worker <= 0:
-		return tr("Пост сторожа: место свободно. Расколдуй ночью котика-ниндзя — он будет ходить тут с фонарём и звоном прогонять теней.")
+		return "Пост сторожа: место свободно. Расколдуй ночью котика-ниндзя — он будет ходить тут с фонарём и звоном прогонять теней."   # i18n: таблица
 	if state == St.WORK or (state == St.IDLE and why == Why.NONE):
-		return tr("%s сторожит: раз в %d секунд звонит в колокольчик — тени ближе %d клеток убегают. За ночь прогнал: %d.") % [
-				worker_name(), int(Balance.GUARD_EVERY) + 1, Balance.GUARD_RADIUS, moved]
+		return Tr.pack("%s сторожит: раз в %d секунд звонит в колокольчик — тени ближе %d клеток убегают. За ночь прогнал: %d.", [
+				worker_word(), int(Balance.GUARD_EVERY) + 1, Balance.GUARD_RADIUS, moved])
 	return super()
 
 

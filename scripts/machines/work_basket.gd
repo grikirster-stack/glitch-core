@@ -30,21 +30,21 @@ func job_key() -> String:
 	return "собирает плоды у корзины"   # i18n: таблица
 
 
-func place_name() -> String:
-	return tr("корзина")
+func place_key() -> String:
+	return "корзина"   # i18n: таблица
 
 
 ## Корзине нужен сундук рядом и дерево или куст в досягаемости (плоды на нём могут ещё зреть).
-func setup_problem() -> String:
+func setup_word() -> String:
 	if linked_chest() == null:
-		return tr("поставь сундук рядом")
+		return Tr.word("поставь сундук рядом")
 	for pl in World.plants:
 		if not is_instance_valid(pl):
 			continue
 		var dc: Vector2i = World.world_to_cell(pl.global_position) - cell
 		if absi(dc.x) <= Balance.BASKET_REACH and absi(dc.y) <= Balance.BASKET_REACH:
 			return ""
-	return tr("рядом нет деревьев и кустов")
+	return Tr.word("рядом нет деревьев и кустов")
 
 
 ## Ближайшее растение с плодами не дальше BASKET_REACH клеток (номер в World.plants; −1 — нет).
@@ -153,12 +153,12 @@ func _finish_trip() -> void:
 	_carry_n = 0
 
 
-func _why_text() -> String:
+func _why_word() -> String:
 	if why == Why.NOTHING:
-		return tr("ждёт: плоды ещё зреют")
+		return Tr.word("ждёт: плоды ещё зреют")
 	# Рядом только ящик заказа, а этот плод в нём не заказан (или ящик забит): сундука нет.
 	if why == Why.CHEST_FULL and only_order_boxes():
-		return tr("ждёт: ящик это не берёт")
+		return Tr.word("ждёт: ящик это не берёт")
 	return super()
 
 
