@@ -7,7 +7,10 @@ extends HouseInterior
 ##   * карта биомов — куда летим: E открывает вид телескопа (TelescopeView) в режиме
 ##     бортового компьютера — миры, маршрут, груз и «Летим туда!»;
 ##   * красная кнопка — старт: когда на борту все живые герои, отсчёт 10 с
-##     (ещё раз — стоп). Вышел из кабины во время отсчёта — отсчёт отменён.
+##     (ещё раз — стоп). Вышел из кабины во время отсчёта — отсчёт отменён;
+##   * ящик «Трюм» у дверцы — груз в соседний мир созвездия (WorldHold, ADR-009 § 7): E с
+##     вещью в лапе — положить стопку, с пустой лапой — забрать всё. Есть только там, где котолёт
+##     летает в соседние миры (Voyage.hold_on).
 ## Ходьба, стены и дверь — от HouseInterior (move_body, door_near, item_near).
 
 const METAL: Color = Color("#E9E2D0")
@@ -55,6 +58,8 @@ func build_cabin(r: Rocket) -> void:
 	items.append({"kind": "starmap", "c": 8, "w": 1, "f": 0, "done": false})
 	items.append({"kind": "gauge", "c": 9, "w": 1, "f": 0, "done": false})
 	items.append({"kind": "button", "c": 10, "w": 1, "f": 0, "done": false})
+	# Трюм — слева от дверцы: в углу кабины он не мешает ни креслам, ни выходу.
+	items.append({"kind": "hold", "c": 1, "w": 1, "f": 0, "done": false})
 	windows.clear()
 	for c in [4, 6]:
 		windows.append(Rect2(float(c) * C + 6.0, floor_y(0) - float(ROOM) * C + 12.0, 20.0, 20.0))
@@ -63,6 +68,19 @@ func build_cabin(r: Rocket) -> void:
 
 func secret_key() -> String:
 	return ""
+
+
+## Ящик «Трюм» есть только там, где котолёт летает в соседние миры: в остальных мирах угол у
+## дверцы пуст — ни подсказки, ни E.
+func item_near(gpos: Vector2) -> Dictionary:
+	var it: Dictionary = super(gpos)
+	if not it.is_empty() and String(it["kind"]) == "hold" and not _hold_on():
+		return {}
+	return it
+
+
+func _hold_on() -> bool:
+	return Game.voyage != null and bool(Game.voyage.hold_on())
 
 
 func hint_at(gpos: Vector2) -> String:
@@ -76,6 +94,8 @@ func hint_at(gpos: Vector2) -> String:
 		return ""
 	var k: String = String(it["kind"])
 	var v2 = Game.voyage
+	if k == "hold" and v2 != null:
+		return String(v2.hold_hint(Game.player))
 	if k == "button" and v2 != null:
 		if float(v2.countdown) >= 0.0:
 			return tr("[E] — стоп! Отсчёт: %d") % int(ceil(float(v2.countdown)))
@@ -125,6 +145,9 @@ func interact(it: Dictionary, p) -> String:
 		"button":
 			_fx.append(["beep", item_pos(it) - global_position + Vector2(0.0, -20.0), 0.6])
 			return v.request_launch(p)
+		"hold":
+			_fx.append(["sparkle", item_pos(it) - global_position + Vector2(0.0, -14.0), 0.8])
+			return v.hold_use(p)
 		"gauge":
 			var hold: String = tr("груз для «%s»") % tr(v.dest_name(v.loaded_for)) if v.loaded_for != "" else tr("пусто")
 			return tr("Бак: %d%%. Трюм: %s. Крепость: %d — %s.") % [int(float(v.fuel) * 100.0), hold, int(v.fort),
@@ -239,6 +262,8 @@ func _draw_live() -> void:
 					var s: String = str(int(ceil(float(v.countdown))))
 					cv.draw_rect(Rect2(b.x - 2.0, b.y - 40.0, 20.0, 14.0), SCREEN)
 					_digits(s, Vector2(b.x + 8.0, b.y - 37.0))
+	if _hold_on():
+		_draw_hold(v)
 	for f in _fx:
 		var at: Vector2 = f[1]
 		var k: float = float(f[2])
@@ -250,6 +275,27 @@ func _draw_live() -> void:
 					cv.draw_rect(Rect2((at + Vector2(cos(a2), sin(a2)) * d2).round(), Vector2(2.0, 2.0)), Color("#FFE7A0"))
 			"beep":
 				cv.draw_rect(Rect2((at + Vector2(0.0, -(1.0 - k) * 16.0)).round(), Vector2(3.0, 3.0)), Color("#FFF200"))
+
+
+## Ящик «Трюм» у дверцы: деревянный короб с жёлтой полосой; сверху — значки того, что лежит в
+## своём отсеке (у клиента — из кадра ROCKET).
+func _draw_hold(v) -> void:
+	var it: Dictionary = {}
+	for e in items:
+		if String(e["kind"]) == "hold":
+			it = e
+	if it.is_empty():
+		return
+	var b: Vector2 = Vector2(float(it["c"]) * C, floor_y(int(it["f"])))
+	cv.draw_rect(Rect2(b.x + 1.0, b.y - 14.0, 14.0, 14.0), OUT)
+	cv.draw_rect(Rect2(b.x + 2.0, b.y - 13.0, 12.0, 12.0), WOOD)
+	cv.draw_rect(Rect2(b.x + 2.0, b.y - 9.0, 12.0, 2.0), HAZARD_Y)
+	cv.draw_rect(Rect2(b.x + 2.0, b.y - 13.0, 12.0, 1.0), WOOD.lightened(0.25))
+	var have: Array = v.hold.of(Game.player) if Game.player != null else []
+	for i in mini(have.size(), 4):
+		var tex: Texture2D = DB.item_texture(int(have[i][0]))
+		if tex != null:
+			cv.draw_texture_rect(tex, Rect2(b.x - 2.0 + float(i % 2) * 10.0, b.y - 34.0 + float(i / 2) * 10.0, 10.0, 10.0), false)
 
 
 ## Карта биомов на экране: кружки по цепочке, текущий — с котиком, цель — мигает.
