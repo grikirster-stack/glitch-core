@@ -24,9 +24,10 @@ name: Релиз
 # релизов godotengine, без сторонних actions для Godot.
 #
 # Android собирается через Gradle (ADR-018 § 2.3, #915): шаблон сборки android_source.zip
-# раскладывается в android/build только в раннере (в репозитории его нет), флаг
-# gradle_build/use_gradle_build включается там же. Gradle нужен модулям Android (уведомления)
-# и AAB для Google Play; подпись, имя пакета и версия — те же, APK ставится поверх прежнего.
+# раскладывается в android/build только в раннере (в репозитории его нет), флаги
+# gradle_build/use_gradle_build и compress_native_libraries включаются там же. Gradle нужен
+# модулям Android (уведомления) и AAB для Google Play; подпись, имя пакета и версия — те же,
+# APK ставится поверх прежнего и весит столько же.
 
 on:
   workflow_dispatch:
@@ -292,13 +293,14 @@ jobs:
           grep -n 'import_etc2_astc' project.godot
           sed -i \
             -e "s|^gradle_build/use_gradle_build=.*|gradle_build/use_gradle_build=true|" \
+            -e "s|^gradle_build/compress_native_libraries=.*|gradle_build/compress_native_libraries=true|" \
             -e "s|^version/code=.*|version/code=$CODE|" \
             -e "s|^version/name=.*|version/name=\"$VERSION\"|" \
             -e "s|^application/file_version=.*|application/file_version=\"$VERSION.0\"|" \
             -e "s|^application/product_version=.*|application/product_version=\"$VERSION.0\"|" \
             export_presets.cfg
           grep -n '^config/version=' project.godot
-          grep -n '^version/\|_version=\|^gradle_build/use_gradle_build=' export_presets.cfg
+          grep -n '^version/\|_version=\|^gradle_build/use_gradle_build=\|^gradle_build/compress_native_libraries=' export_presets.cfg
 
       # build/ — каталог сборки; .gdignore, чтобы Godot не сканировал APK и zip как ресурсы.
       - name: Импорт проекта
@@ -335,6 +337,10 @@ jobs:
             || { echo "::error::APK собран не через Gradle: в android/build/build/outputs пусто"; exit 1; }
           find android/build/build/outputs -name '*.apk' -exec ls -la {} +
           ls -la "$apk"
+          # Нативные библиотеки сжаты (compress_native_libraries): без этого APK втрое тяжелее
+          # прежнего — 235 МБ вместо 87.
+          size=$(stat -c %s "$apk")
+          [ "$size" -lt 150000000 ] || { echo "::error::APK $((size / 1000000)) МБ — библиотеки не сжаты?"; exit 1; }
 
       - name: Проверка APK (apksigner, aapt)
         env:
