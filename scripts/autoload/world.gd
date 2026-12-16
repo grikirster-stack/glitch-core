@@ -2257,7 +2257,9 @@ func _port_spot(p: Dictionary, fresh: bool) -> Vector2i:
 		want = keeper_cell.x + PORT_LEFT + 8
 	var keep: Array = _pack_keepout()
 	var span: int = PORT_LEFT + PORT_RIGHT + 1
-	for d in 80:
+	# Ищем по всему миру, как постройки файла: деревня стоит по сиду и бывает шире сотни
+	# колонок — вместе с лагерем и постройками она закрывала всё вокруг keeper.port.x (#1143).
+	for d in W:
 		for cx in [want + d, want - d]:
 			var x0: int = cx - PORT_LEFT
 			if x0 < 4 or x0 + span > W - 4 or not _pack_free(keep, x0, span):
@@ -5759,7 +5761,11 @@ func refit_ruin_signs() -> int:
 		for dx in range(1, 14):
 			var c: Vector2i = Vector2i(term.x - dx, term.y)
 			if is_solid_cell(c):
-				break   # стена комнаты
+				# Обломок на полу (над ним воздух) — табличка встаёт на него; порода в две клетки
+				# высотой — стена комнаты. Обломок у самого терминала прятал табличку (#1143).
+				c += Vector2i(0, -1)
+				if is_solid_cell(c):
+					break   # стена комнаты
 			if is_solid_cell(c + Vector2i(0, 1)) and not machines.has(c):
 				spot = c
 		if spot.x < 0:

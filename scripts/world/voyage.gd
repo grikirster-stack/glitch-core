@@ -84,7 +84,7 @@ const LINK_PAD_SEARCH: int = 60
 ## прилетевший котолёт садится за её краем.
 const LINK_PAD_CAMP: int = 14
 ## Действия InvOp.VOYAGE.
-enum Act { NONE, BOARD_ON, BOARD_OFF, LAUNCH, BUILD, TARGET, STOP }
+enum Act { NONE, BOARD_ON, BOARD_OFF, LAUNCH, BUILD, TARGET, STOP, HOLD_PUT, HOLD_TAKE }
 
 signal changed
 ## Перелёт закончен: мир биома готов (сценарии и HUD).
@@ -158,6 +158,8 @@ var port: bool = false
 ## этот рейс нового «обратно» не даёт.
 var free_leg: bool = false
 var links_node: Links = null
+## Трюм котолёта для груза в соседний мир (ADR-009 § 7, этап К5б): отсеки игроков (WorldHold).
+var hold: WorldHold = WorldHold.new()
 ## Название мира, куда идёт рейс созвездия: для экрана полёта и «Посадка!».
 var _link_title: String = ""
 ## Клиент: прилетел в соседний мир — на посадке сказать, что это за мир.
@@ -266,6 +268,7 @@ func reset_world() -> void:
 	links = []
 	port = false
 	free_leg = false
+	hold.clear()
 	_link_title = ""
 	_swapped = false
 	_await_snapshot = false
@@ -952,6 +955,57 @@ func launch_block() -> String:
 	if aboard_n < alive_n:
 		return "На борту %d из %d — ждём: %s." % [aboard_n, alive_n, waiting_for]
 	return ""
+
+
+## Трюм котолёта работает (ящик «Трюм» в кабине, WorldHold): котолёт летает в соседние миры
+## созвездия. Клиент знает это из кадра ROCKET (соседи).
+func hold_on() -> bool:
+	return links_mode()
+
+
+## Ящик «Трюм» в кабине (RocketCabin): с вещью в лапе — положить её стопку, с пустой лапой —
+## забрать всё. Итог — строка герою ("" — команда ушла хосту, ответ придёт уведомлением).
+func hold_use(hero) -> String:
+	if hero == null or not is_instance_valid(hero):
+		return ""
+	if not hold_on():
+		return "Трюм возит груз в другие миры — рейсов туда отсюда нет."   # i18n: таблица
+	var put: bool = not hero.inv.selected_stack().is_empty()
+	if not Net.is_authority():
+		_send_cmd(Act.HOLD_PUT if put else Act.HOLD_TAKE, int(hero.inv.selected))
+		return ""
+	return _hold_do(hero, put, int(hero.inv.selected))
+
+
+## Хост: положить стопку из ячейки slot или забрать всё — только герою в кабине.
+func _hold_do(hero, put: bool, slot: int) -> String:
+	if not hold_on():
+		return "Трюм возит груз в другие миры — рейсов туда отсюда нет."   # i18n: таблица
+	var id: int = int(hero.peer_id) if int(hero.peer_id) > 0 else 1
+	if not aboard.has(id):
+		return "Трюм — в кабине котолёта: зайди внутрь."   # i18n: таблица
+	var said: String = hold.put(hero, slot) if put else hold.take(hero)
+	changed.emit()
+	return said
+
+
+## Подсказка у ящика «Трюм» для героя hero (на его языке): что сделает E.
+func hold_hint(hero) -> String:
+	if hero == null or not is_instance_valid(hero):
+		return ""
+	var st: ItemStack = hero.inv.selected_stack()
+	var have: Array = hold.of(hero)
+	if not st.is_empty():
+		var no: String = WorldHold.why(st.id)
+		if no != "":
+			return Tr.s(no)
+		return Tr.s("[E] — положить в трюм: %s ×%d") % [Tr.s(DB.item_name(st.id)), st.count]
+	# Подсказка в одну строку: стопок больше одной — числом (что именно — на табло над ящиком).
+	if have.size() == 1:
+		return Tr.s("[E] — забрать из трюма: %s") % WorldHold.list_text(have)
+	if not have.is_empty():
+		return Tr.s("[E] — забрать из трюма всё: %d %s") % [have.size(), Tr.n(have.size(), ["стопка", "стопки", "стопок"])]
+	return Tr.s("Трюм пуст. Возьми в лапу то, что повезёшь в другой мир, — и E")
 
 
 ## Красная кнопка в кабине. Итог — строка герою ("" — пошёл отсчёт или команда ушла).
@@ -1740,6 +1794,7 @@ func _hop_links(to: String) -> void:
 		return
 	var gives_return: bool = not free_leg
 	var n: int = 0
+	var shipped: int = 0
 	for p in Game.players:
 		if p == null or not is_instance_valid(p) or bool(p.get("server_ghost")):
 			continue
@@ -1750,11 +1805,18 @@ func _hop_links(to: String) -> void:
 		if rocket != null and is_instance_valid(rocket):
 			_door_riders[id] = [rocket.door_pos() + Vector2(0.0, 4.0), Time.get_ticks_msec()]
 		Links.write_flight(int(p.net_uid), String(card["id"]), gives_return)
+		# Трюм: отсек улетающего — грузом в мир прилёта (WorldHold.ship).
+		if hold.ship(p, card):
+			shipped += 1
 		Net.send(NetCodec.Msg.TRAVEL, NetCodec.encode_travel(0, String(card["biome"]), int(card["port"]),
 				card["addrs"], String(card["name"])), id)
 		Chronicle.note("out", Chronicle.nick_of(p), String(card["name"]))   # хроника мира: рейс отсюда
 		n += 1
 	print("СОЗВЕЗДИЕ: котолёт унёс %d в мир «%s»" % [n, String(card["name"])])
+	# Груз ушёл в папку созвездия — мир сразу записывается: упади служба до рассвета, груз
+	# лежал бы и там, и в трюме этого мира.
+	if shipped > 0:
+		Links.save_world("груз котолёта улетел")   # i18n: нет — повод для журнала сервера
 	aboard.clear()
 	loaded_for = ""
 	free_leg = false
@@ -2003,7 +2065,7 @@ func state_dict() -> Dictionary:
 			"ab": aboard_n, "al": alive_n, "wait": waiting_for, "vd": village_done, "fn": flights,
 			"fu": snappedf(fuel, 0.01), "fg": fueling, "fp": fuel_paused, "hp": roundf(rocket_hp),
 			"fo": fort, "fl2": fort_level, "ah": arcs_have, "an": arcs_need, "cn": core_near, "rn": raiders_near, "lf": loaded_for, "lk": planet_locked(),
-			"ln": _links_wire(), "pt": port_mode()}
+			"ln": _links_wire(), "pt": port_mode(), "hd": hold.wire()}
 
 
 ## Соседние миры для кадра ROCKET: [[имя, название, биом, почему нельзя, сосед, чего он ждёт], …];
@@ -2101,6 +2163,7 @@ func apply_state(d: Dictionary) -> void:
 	# Созвездие: соседи и порт — раньше цели и полёта (от них зависит, как их читать).
 	links = links_from_wire(d.get("ln", []))
 	port = bool(d.get("pt", false))
+	hold.mine_from(d.get("hd", {}))
 	var fl: bool = bool(d.get("fl", false))
 	if fl and flight < 0.0:
 		flight = 0.0
@@ -2212,6 +2275,13 @@ func net_cmd(hero, act: int, arg: int) -> String:
 				return pick_target(hero, LINK + String(links[arg - LINK_ARG].get("id", "")))
 			if arg >= 0 and arg < Biomes.ORDER.size():
 				return pick_target(hero, Biomes.ORDER[arg])
+		Act.HOLD_PUT, Act.HOLD_TAKE:
+			# Ответ трюма — уведомлением герою, а не строкой ответа команды: в ней не больше
+			# 255 байт, а строка с подстановкой (Tr.pack) едет вместе с шаблоном.
+			var said: String = _hold_do(hero, act == Act.HOLD_PUT, arg)
+			if said != "":
+				hero.tell(said, Color(1.0, 0.92, 0.75))
+			return ""
 	return ""
 
 
@@ -2240,6 +2310,10 @@ func save_state() -> Dictionary:
 	# Ключ есть только у котолёта с оплаченным «обратно» (созвездие): обычные файлы не растут.
 	if free_leg:
 		d["free_leg"] = true
+	# Трюм созвездия — тоже только если в нём что-то лежит.
+	var held: Array = hold.save()
+	if not held.is_empty():
+		d["holds"] = held
 	return d
 
 
@@ -2265,6 +2339,7 @@ func load_state(d: Dictionary) -> void:
 	rocket_hp = float(d.get("rocket_hp", ROCKET_HP))
 	loaded_for = String(d.get("loaded_for", ""))
 	free_leg = bool(d.get("free_leg", false))
+	hold.load_rows(d.get("holds", []))
 	_sync_rocket_node()
 	_tick_t = 0.0
 	changed.emit()
