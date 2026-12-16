@@ -1017,11 +1017,13 @@ msgstr "burner beam with coal"
 msgid "руды %d"
 msgstr "ore %d"
 
+#. кто был на борту (ники через запятую), сколько рыбок каждому и слово «рыбка» по числу
 #: scripts/autoload/game.gd
 #: scripts/core/atelier.gd
 #: scripts/entities/house_interior.gd
 #: scripts/machines/fish_pail.gd
 #: scripts/machines/ski_rental.gd
+#: scripts/world/voyage.gd
 msgid "рыбка"
 msgid_plural "рыбок"
 msgstr[0] "fish"
@@ -4870,6 +4872,7 @@ msgstr "brown"
 #: scripts/ui/clockwork_panel.gd
 #: scripts/ui/scheme_book.gd
 #: scripts/world/graves.gd
+#: scripts/world/voyage.gd
 msgid "котик"
 msgstr "kitty"
 
@@ -12166,6 +12169,7 @@ msgstr "updating"
 #: scripts/net/links.gd
 #: scripts/net/world_list.gd
 #: scripts/ui/hud.gd
+#: scripts/world/voyage.gd
 msgid "спит"
 msgstr "asleep"
 
@@ -14064,6 +14068,7 @@ msgid "Котику тут тесно: выберись на простор"
 msgstr "Too tight for a kitty: get out into the open"
 
 #: scripts/ui/hud.gd
+#: scripts/world/voyage.gd
 msgid "Котолёт"
 msgstr "Catcopter"
 
@@ -14169,6 +14174,7 @@ msgid "Открой небо над коллектором"
 msgstr "Open the sky above the collector"
 
 #: scripts/ui/hud.gd
+#: scripts/world/voyage.gd
 msgid "Открой рецепт на карточке"
 msgstr "Open the recipe on the card"
 
@@ -17530,6 +17536,7 @@ msgid "Тап по планете или ◀ ▶ — смотреть миры  
 msgstr "Tap a planet or ◀ ▶ — look at worlds   × — close"
 
 #: scripts/ui/telescope_view.gd
+#: scripts/world/voyage.gd
 msgid "Туда пока нельзя: %s."
 msgstr "Can't go there yet: %s."
 
@@ -19286,6 +19293,15 @@ msgstr "gardener"
 msgid "старейшина"
 msgstr "elder"
 
+#. в конце строки «Летим в мир…» — почему рейса нет: «спит», «обновляется», «мест нет»
+#: scripts/world/voyage.gd
+msgid " Сейчас он %s — рейса пока нет."
+msgstr " No flight right now (%s)."
+
+#: scripts/world/voyage.gd
+msgid "%s · потом последняя ночь"
+msgstr "%s · then the last night"
+
 #: scripts/world/voyage.gd
 msgid "[E] — забрать из трюма всё: %d %s"
 msgstr "[E] — take everything from the hold: %d %s"
@@ -19299,12 +19315,404 @@ msgid "[E] — положить в трюм: %s ×%d"
 msgstr "[E] — put in the hold: %s ×%d"
 
 #: scripts/world/voyage.gd
+msgid "«Копать» — держи палец на грибе"
+msgstr "“Dig” — hold finger on mushroom"
+
+#: scripts/world/voyage.gd
+msgid "«Копать» — держи палец на стволе"
+msgstr "“Dig” — hold finger on trunk"
+
+#: scripts/world/voyage.gd
+msgid "Бак заправляется: %d%%. Защищай котолёт!"
+msgstr "The tank is filling: %d%%. Defend the catcopter!"
+
+#: scripts/world/voyage.gd
+msgid "Бак полон! Все на борт — и красная кнопка!"
+msgstr "The tank is full! All aboard — and the red button!"
+
+#: scripts/world/voyage.gd
+msgid "Бак пуст! Поставь Радужное ядро рядом с котолётом и зажги дуг: %d/%d."
+msgstr "The tank is empty! Place the Rainbow Core next to the catcopter and light arcs: %d/%d."
+
+#: scripts/world/voyage.gd
+msgid "Билет"
+msgstr "Ticket"
+
+#: scripts/world/voyage.gd
+msgid "Билет в трюме! Котолёт летит в мир «%s»: садитесь в кабину — и красная кнопка."
+msgstr "The ticket is in the hold! The catcopter is flying to world “%s”: get in the cabin — and the red button."
+
+#: scripts/world/voyage.gd
+msgid "В сундук · %s %d/%d"
+msgstr "Into the chest · %s %d/%d"
+
+#: scripts/world/voyage.gd
+msgid "Возвращаемся домой…"
+msgstr "Heading back home…"
+
+#: scripts/world/voyage.gd
+msgid "Войди через дверцу котолёта"
+msgstr "Go in through the catcopter door"
+
+#: scripts/world/voyage.gd
+msgid "Груз"
+msgstr "Cargo"
+
+#: scripts/world/voyage.gd
+msgid "Груз в трюме котолёта! Впереди облёт планеты."
+msgstr "The cargo is in the catcopter's hold! A flight around the planet is next."
+
+#: scripts/world/voyage.gd
+msgid "Груз в трюме котолёта! Летим в «%s»."
+msgstr "The cargo is in the catcopter's hold! Flying to “%s”."
+
+#: scripts/world/voyage.gd
+msgid "Груз готов! Подойди к доске склада — [E] и «Загрузить котолёт»."
+msgstr "The cargo is ready! Go to the storage board — [E] and “Load the catcopter”."
+
+#: scripts/world/voyage.gd
+msgid "Груз готов! Подойди к доске склада — [E] и «Построить котолёт»."
+msgstr "The cargo is ready! Go to the storage board — [E] and “Build the catcopter”."
+
+#: scripts/world/voyage.gd
+msgid "Груз собран · открой доску склада"
+msgstr "Cargo gathered · open the storage board"
+
+#: scripts/world/voyage.gd
+msgid "Груза не хватает: %s."
+msgstr "Not enough cargo: %s."
+
+#: scripts/world/voyage.gd
+msgid "Деревянный форт"
+msgstr "Wooden Fort"
+
+#: scripts/world/voyage.gd
+msgid "Добудь медную руду"
+msgstr "Mine copper ore"
+
+#: scripts/world/voyage.gd
+msgid "Дождись посадки"
+msgstr "Wait for the landing"
+
+#: scripts/world/voyage.gd
+msgid "Доска и сундук — в пределах %d клеток"
+msgstr "Board and chest — within %d squares"
+
+#: scripts/world/voyage.gd
+msgid "Ждём всех на борт"
+msgstr "Waiting for everyone aboard"
+
+#: scripts/world/voyage.gd
+msgid "Жми красную кнопку!"
+msgstr "Press the red button!"
+
+#: scripts/world/voyage.gd
+msgid "Загрузи котолёт у доски"
+msgstr "Load the catcopter at the board"
+
+#: scripts/world/voyage.gd
+msgid "Зажги %s дугу"
+msgstr "Light the %s arc"
+
+#: scripts/world/voyage.gd
+msgid "Зажги дуги — заправка"
+msgstr "Light arcs to refuel"
+
+#: scripts/world/voyage.gd
+msgid "Зажми левую кнопку мыши на грибе"
+msgstr "Hold left mouse on the mushroom"
+
+#: scripts/world/voyage.gd
+msgid "Зажми левую кнопку мыши на стволе"
+msgstr "Hold left mouse on the trunk"
+
+#: scripts/world/voyage.gd
+msgid "Заправка на паузе: тени точат котолёт — прогони их!"
+msgstr "Refuelling paused: shadows are gnawing at the catcopter — chase them off!"
+
+#: scripts/world/voyage.gd
+msgid "Заправка на паузе: у ядра погасли дуги!"
+msgstr "Refuelling paused: the core's arcs went out!"
+
+#: scripts/world/voyage.gd
+msgid "Заправка началась: %d секунд. Тени идут к котолёту — прогони их от корпуса!"
+msgstr "Refuelling has started: %d seconds. Shadows are heading for the catcopter — chase them away from the hull!"
+
+#: scripts/world/voyage.gd
+msgid "Заправка снова идёт!"
+msgstr "Refuelling is back on!"
+
+#: scripts/world/voyage.gd
+msgid "Защищай котолёт!"
+msgstr "Defend the catcopter!"
+
+#: scripts/world/voyage.gd
+msgid "Из руды сделай слитки для склада"
+msgstr "Make ingots from the ore for the storage board"
+
+#: scripts/world/voyage.gd
+msgid "Каменный замок"
+msgstr "Stone Castle"
+
+#: scripts/world/voyage.gd
+msgid "Котолёт в полёте"
+msgstr "Catcopter in flight"
+
+#: scripts/world/voyage.gd
+msgid "Котолёт ещё собирается…"
+msgstr "The catcopter is still being built…"
+
+#: scripts/world/voyage.gd
+msgid "Котолёт загружен — садись в него!"
+msgstr "The catcopter is loaded — get in!"
+
+#: scripts/world/voyage.gd
+msgid "Котолёт собран! Для заправки зажги дуги Радужного ядра рядом с ним."
+msgstr "The catcopter is built! To fuel it, light the arcs of the Rainbow Core next to it."
+
+#: scripts/world/voyage.gd
+msgid "Котолёт → «%s»"
+msgstr "Catcopter → “%s”"
+
+#: scripts/world/voyage.gd
+msgid "Котолёт: облёт планеты"
+msgstr "Catcopter: flight around the planet"
+
+#: scripts/world/voyage.gd
+msgid "Куда летит котолёт, покажет Звёздочка: телескоп в обсерватории на небесном островке"
+msgstr "Starry will show where the catcopter flies: the telescope is in the observatory on the little sky island"
+
+#: scripts/world/voyage.gd
+msgid "Лететь пока некуда."
+msgstr "Nowhere to fly yet."
+
+#: scripts/world/voyage.gd
+msgid "Летим в «%s»! 10… 9… 8…"
+msgstr "Flying to “%s”! 10… 9… 8…"
+
+#: scripts/world/voyage.gd
+msgid "Летим в «%s»! Груз: %s."
+msgstr "Flying to “%s”! Cargo: %s."
+
+#: scripts/world/voyage.gd
+msgid "Летим в «%s»…"
+msgstr "Flying to “%s”…"
+
+#: scripts/world/voyage.gd
+msgid "Летим в мир «%s»! Билет не нужен.%s"
+msgstr "Flying to world “%s”! No ticket needed.%s"
+
+#: scripts/world/voyage.gd
+msgid "Летим в мир «%s»! Билет: %s.%s"
+msgstr "Flying to world “%s”! Ticket: %s.%s"
+
+#: scripts/world/voyage.gd
+msgid "Летим в мир «%s»…"
+msgstr "Flying to world “%s”…"
+
+#: scripts/world/voyage.gd
+msgid "Летим!"
+msgstr "We're flying!"
+
+#: scripts/world/voyage.gd
+msgid "Маршрут в «%s»"
+msgstr "Route to “%s”"
+
+#. мир соседа и почему рейса нет: «спит», «обновляется», «мест нет»
+#: scripts/world/voyage.gd
+msgid "Мир «%s» сейчас %s — котолёт вернулся. Билет остался в трюме."
+msgstr "No flight to world “%s” right now (%s) — the catcopter came back. The ticket stayed in the hold."
+
+#. мир соседа и почему рейса нет: «спит», «обновляется», «мест нет»
+#: scripts/world/voyage.gd
+msgid "Мир «%s» сейчас %s — рейса пока нет."
+msgstr "No flight to world “%s” right now (%s)."
+
+#: scripts/world/voyage.gd
+msgid "На борту %d из %d — ждём: %s."
+msgstr "%d of %d aboard — waiting for: %s."
+
+#: scripts/world/voyage.gd
+msgid "Над котолётом нужно небо! Убери блоки над носом."
+msgstr "The catcopter needs open sky! Remove the blocks above its nose."
+
+#: scripts/world/voyage.gd
+msgid "Неси билет в сундук порта"
+msgstr "Bring the ticket to the port"
+
+#: scripts/world/voyage.gd
+msgid "Неси груз на склад"
+msgstr "Bring the cargo to the storehouse"
+
+#: scripts/world/voyage.gd
+msgid "Нужен билет до мира «%s»: положи его в сундук у доски склада и загрузи котолёт."
+msgstr "You need a ticket to world “%s”: put it in the chest by the storage board and load the catcopter."
+
+#: scripts/world/voyage.gd
+msgid "Нужна доска склада."
+msgstr "You need a storage board."
+
+#: scripts/world/voyage.gd
+msgid "Нужна ровная площадка рядом со складом: 3 клетки земли и небо над ними."
+msgstr "You need a flat spot next to the storehouse: 3 squares of ground with open sky above them."
+
+#: scripts/world/voyage.gd
+msgid "Облетаем «%s»…"
+msgstr "Flying around “%s”…"
+
+#. кто был на борту (ники через запятую), сколько рыбок каждому и слово «рыбка» по числу
+#: scripts/world/voyage.gd
+msgid "Облёт закончен! На борту были: %s. Каждому — %d %s."
+msgstr "The flight around the planet is over! Aboard were: %s. Each gets %d %s."
+
+#: scripts/world/voyage.gd
+msgid "Облёт планеты! Груз: %s."
+msgstr "Flight around the planet! Cargo: %s."
+
+#: scripts/world/voyage.gd
+msgid "Облёт планеты! Кто в кабине — летит. 10… 9… 8…"
+msgstr "Flight around the planet! Whoever is in the cabin flies. 10… 9… 8…"
+
+#: scripts/world/voyage.gd
+msgid "Освободи небо над котолётом"
+msgstr "Clear the sky above the catcopter"
+
+#: scripts/world/voyage.gd
+msgid "Отнеси жителям"
+msgstr "Deliver"
+
+#: scripts/world/voyage.gd
+msgid "Отсчёт остановлен."
+msgstr "Countdown stopped."
+
+#: scripts/world/voyage.gd
+msgid "Отсчёт отменён: кто-то выскочил из котолёта."
+msgstr "Countdown cancelled: someone jumped out of the catcopter."
+
+#: scripts/world/voyage.gd
+msgid "Отсчёт уже идёт!"
+msgstr "The countdown is already on!"
+
+#: scripts/world/voyage.gd
+msgid "Отсчёт: %d…"
+msgstr "Countdown: %d…"
+
+#: scripts/world/voyage.gd
+msgid "Палатка"
+msgstr "Tent"
+
+#: scripts/world/voyage.gd
+msgid "Поручение · %s"
+msgstr "Errand · %s"
+
+#: scripts/world/voyage.gd
+msgid "Поручения"
+msgstr "Errands"
+
+#: scripts/world/voyage.gd
+msgid "Посадка! Облетели «%s» — и снова дома."
+msgstr "Landing! We flew around “%s” — and we're home again."
+
+#: scripts/world/voyage.gd
+msgid "Посадка! Это «%s»: %s."
+msgstr "Landing! This is “%s”: %s."
+
+#: scripts/world/voyage.gd
+msgid "Посадка! Это мир «%s»."
+msgstr "Landing! This is world “%s”."
+
+#: scripts/world/voyage.gd
+msgid "Посадка! Это мир «%s»: %s."
+msgstr "Landing! This is world “%s”: %s."
+
+#. секунды заправки и имя уровня крепости («Палатка», «Каменный замок»…)
+#: scripts/world/voyage.gd
+msgid "Последняя ночь! Котолёт заправляется %d с — Глюк шлёт отряд. Крепость «%s» держит их!"
+msgstr "The last night! The catcopter refuels for %d s — Glitch is sending a squad. The “%s” fortress holds them off!"
+
+#: scripts/world/voyage.gd
+msgid "Поставь доску склада"
+msgstr "Place the storage board"
+
+#: scripts/world/voyage.gd
+msgid "Поставь сундук у доски"
+msgstr "Place a chest by the board"
+
+#: scripts/world/voyage.gd
+msgid "Поставь ядро у котолёта"
+msgstr "Place the core by the catcopter"
+
+#: scripts/world/voyage.gd
+msgid "Построй котолёт у доски"
+msgstr "Build the catcopter at the board"
+
+#: scripts/world/voyage.gd
+msgid "Радужное ядро — не дальше %d клеток · %s"
+msgstr "Rainbow Core — no farther than %d squares · %s"
+
+#: scripts/world/voyage.gd
+msgid "Рейс в мир «%s»! Кто в кабине — летит. 10… 9… 8…"
+msgstr "Flight to world “%s”! Whoever is in the cabin flies. 10… 9… 8…"
+
+#: scripts/world/voyage.gd
+msgid "Рейса пока нет"
+msgstr "No flight yet"
+
+#: scripts/world/voyage.gd
 msgid "Рюкзак тут свой: у каждого мира — свои вещи. Рыбки, навыки и наряд — с тобой."
 msgstr "Your backpack here is separate: each world has its own items. Your fish, skills and outfit stay with you."
 
 #: scripts/world/voyage.gd
+msgid "Садимся…"
+msgstr "Landing…"
+
+#: scripts/world/voyage.gd
+msgid "Садись в котолёт"
+msgstr "Get in the catcopter"
+
+#: scripts/world/voyage.gd
+msgid "Садитесь в кабину — полетят те, кто на борту."
+msgstr "Get in the cabin — those aboard will fly."
+
+#: scripts/world/voyage.gd
+msgid "Садитесь в кабину — улетят те, кто на борту."
+msgstr "Get in the cabin — those aboard will fly away."
+
+#: scripts/world/voyage.gd
+msgid "Сделай доску склада"
+msgstr "Craft a storage board"
+
+#: scripts/world/voyage.gd
+msgid "Сделай медный слиток"
+msgstr "Craft a copper ingot"
+
+#: scripts/world/voyage.gd
+msgid "Сделай сундук"
+msgstr "Craft a chest"
+
+#: scripts/world/voyage.gd
+msgid "Сначала открой маршрут в другой биом."
+msgstr "First open a route to another land."
+
+#: scripts/world/voyage.gd
+msgid "Собери брёвна для склада"
+msgstr "Gather logs for the storehouse"
+
+#: scripts/world/voyage.gd
+msgid "Собери припасы"
+msgstr "Gather supplies"
+
+#: scripts/world/voyage.gd
 msgid "Соседний мир не ответил — котолёт вернулся."
 msgstr "The neighboring world did not answer — the catcopter came back."
+
+#: scripts/world/voyage.gd
+msgid "Сруби гигантский гриб и подбери брёвна"
+msgstr "Chop a giant mushroom and pick up the logs"
+
+#: scripts/world/voyage.gd
+msgid "Сруби дерево и подбери брёвна"
+msgstr "Chop a tree and pick up the logs"
 
 #: scripts/world/voyage.gd
 msgid "Твой котик в мире «%s» — летим к нему…"
@@ -19315,6 +19723,14 @@ msgid "Трюм возит груз в другие миры — рейсов т
 msgstr "The hold carries cargo to other worlds — there are no flights there from here."
 
 #: scripts/world/voyage.gd
+msgid "Трюм пуст! Собери груз для «%s» на складе и загрузи котолёт у доски."
+msgstr "The hold is empty! Gather cargo for “%s” at the storehouse and load the catcopter at the board."
+
+#: scripts/world/voyage.gd
+msgid "Трюм пуст! Собери груз для облёта на складе и загрузи котолёт у доски."
+msgstr "The hold is empty! Gather cargo for the flight around the planet at the storehouse and load the catcopter at the board."
+
+#: scripts/world/voyage.gd
 msgid "Трюм пуст. Возьми в лапу то, что повезёшь в другой мир, — и E"
 msgstr "The hold is empty. Hold what you'll take to another world — and press E"
 
@@ -19323,11 +19739,83 @@ msgid "Трюм — в кабине котолёта: зайди внутрь."
 msgstr "The hold is in the catcopter cabin: go inside."
 
 #: scripts/world/voyage.gd
+msgid "Убери блоки над носом котолёта"
+msgstr "Remove the blocks above the catcopter's nose"
+
+#: scripts/world/voyage.gd
+msgid "Хрустальная цитадель"
+msgstr "Crystal Citadel"
+
+#: scripts/world/voyage.gd
+msgid "Экипаж готовит площадку к рейсу."
+msgstr "The crew is preparing the pad for the flight."
+
+#: scripts/world/voyage.gd
+msgid "все на борту"
+msgstr "everyone is aboard"
+
+#: scripts/world/voyage.gd
+msgid "выскочить — отсчёт остановится"
+msgstr "jump out — the countdown stops"
+
+#: scripts/world/voyage.gd
+msgid "друга"
+msgstr "a friend"
+
+#: scripts/world/voyage.gd
+msgid "дуг %d/%d · потом последняя ночь · %s"
+msgstr "arcs %d/%d · then the last night · %s"
+
+#: scripts/world/voyage.gd
+msgid "ждём: %s"
+msgstr "waiting for: %s"
+
+#: scripts/world/voyage.gd
+msgid "заправка %d%% · %s"
+msgstr "refuelling %d%% · %s"
+
+#: scripts/world/voyage.gd
+msgid "заправка %d%% — пауза! · %s"
+msgstr "refuelling %d%% — paused! · %s"
+
+#: scripts/world/voyage.gd
+msgid "крепость %d — %s"
+msgstr "fortress %d — %s"
+
+#: scripts/world/voyage.gd
+msgid "мир «%s» сейчас %s · выбери другой на доске склада"
+msgstr "no flight to world “%s” now (%s) · pick another on the storage board"
+
+#: scripts/world/voyage.gd
+msgid "мы здесь"
+msgstr "we're here"
+
+#: scripts/world/voyage.gd
+msgid "отсюда котолёт летает в соседние миры: %s"
+msgstr "from here the catcopter flies to neighbouring worlds: %s"
+
+#: scripts/world/voyage.gd
+msgid "перелёт котолёта"
+msgstr "catcopter flight"
+
+#: scripts/world/voyage.gd
+msgid "помоги котикам этого мира: заданий %d/%d"
+msgstr "help the kitties of this world: tasks %d/%d"
+
+#: scripts/world/voyage.gd
+msgid "сначала открой биомы по порядку"
+msgstr "open the lands in order first"
+
+#: scripts/world/voyage.gd
 #: scripts/world/world_hold.gd
 msgid "стопка"
 msgid_plural "стопок"
 msgstr[0] "stack"
 msgstr[1] "stacks"
+
+#: scripts/world/voyage.gd
+msgid "этот сервер живёт в одном краю — котолёт летает над своей планетой"
+msgstr "this server lives in one land — the catcopter flies around its own planet"
 
 #: scripts/world/workers.gd
 msgid " Ещё одного откроет %s звезда прилавка."

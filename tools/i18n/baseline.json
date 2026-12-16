@@ -8,6 +8,5 @@
  "scripts/machines/mail_pad.gd": 24,
  "scripts/ui/journal_panel.gd": 57,
  "scripts/world/mail.gd": 30,
- "scripts/world/village.gd": 25,
- "scripts/world/voyage.gd": 128
+ "scripts/world/village.gd": 25
 }

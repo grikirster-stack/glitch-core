@@ -37,7 +37,7 @@ func run_host() -> void:
 	await wait(0.4)
 	ok("хост: на борту 1 из 2 — ждём клиента", v.aboard_n == 1 and v.alive_n == 2, "%d/%d «%s»" % [
 			v.aboard_n, v.alive_n, v.waiting_for])
-	ok("хост: без клиента кнопка не стартует", v.request_launch(me).begins_with("На борту 1 из 2"))
+	ok("хост: без клиента кнопка не стартует", Tr.shown(v.request_launch(me)).begins_with("На борту 1 из 2"))
 	share_put("rocket_door", v.rocket.door_pos())
 	# Героя клиента ставит хост (поправка владельцу) — к дверце котолёта.
 	ok("хост: клиент у дверцы", await teleport_proxy(hero_of(0), v.rocket.door_pos() + Vector2(0.0, 4.0), 6.0))
@@ -87,6 +87,11 @@ func run_client(i: int) -> void:
 	ok("c%d: котолёт стоит и у клиента (ROCKET)" % i, await wait_until(func() -> bool:
 		return v.rocket_cell.x >= 0 and v.rocket != null, 5.0))
 	ok("c%d: на борту 1 из 2" % i, v.aboard_n == 1 and v.alive_n == 2, "%d/%d" % [v.aboard_n, v.alive_n])
+	# Красная кнопка у клиента — командой хосту. Ответ «ждём…» хост шлёт уведомлением герою:
+	# строка с подстановкой (Tr.pack) едет с шаблоном и в строку ответа команды не влезла бы.
+	v.request_launch(player)
+	ok("c%d: ответ кнопки — уведомлением «На борту 1 из 2…»" % i, await wait_until(func() -> bool:
+		return note_has("На борту 1 из 2 — ждём: "), 4.0))
 	await wait(0.3)
 	hold(KEY_E)
 	await wait(0.15)

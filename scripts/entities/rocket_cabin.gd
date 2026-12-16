@@ -101,7 +101,7 @@ func hint_at(gpos: Vector2) -> String:
 			return tr("[E] — стоп! Отсчёт: %d") % int(ceil(float(v2.countdown)))
 		var why: String = v2.launch_block()
 		if why != "":
-			return why
+			return Tr.shown(why)   # ключ или Tr.pack (Voyage.launch_block)
 		if bool(v2.planet_locked()):
 			return tr("[E] — красная кнопка: облёт планеты!")
 		return tr("[E] — красная кнопка: летим в «%s»!") % tr(v2.dest_name(v2.target_biome()))
@@ -126,7 +126,7 @@ func interact(it: Dictionary, p) -> String:
 			_fx.append(["sparkle", item_pos(it) - global_position + Vector2(0.0, -12.0), 0.8])
 			if int(v.aboard_n) < int(v.alive_n):
 				return tr("Пристегнулся! На борту %d из %d — ждём: %s.") % [int(v.aboard_n), int(v.alive_n),
-						String(v.waiting_for)]
+						String(v.waiting_shown())]
 			return tr("Пристегнулся! Все на борту — жми красную кнопку!")
 		"starmap":
 			# Карта — тот же вид миров, что телескоп звездочёта: планеты, маршрут, груз,

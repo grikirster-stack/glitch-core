@@ -133,10 +133,11 @@ func _on_shooting_star() -> void:
 	Sfx.play("pickup", -8.0, 1.6)
 
 
+## Строка звездочёта или ответ котолёта (pick_target) — ключ, Tr.pack или уже на языке игрока.
 func _say(s: String) -> void:
 	if s == "":
 		return
-	note = s
+	note = Tr.shown(s)
 	_note_t = 4.0
 
 
@@ -171,7 +172,7 @@ func fly_here() -> void:
 		return
 	var b: String = Biomes.ORDER[sel]
 	if not v.can_fly_to(b):
-		_say(tr("Туда пока нельзя: %s.") % v.locked_reason(b))
+		_say(tr("Туда пока нельзя: %s.") % Tr.shown(v.locked_reason(b)))
 		return
 	var said: String = v.pick_target(player, b)
 	if said == "" and not Net.is_authority():
@@ -538,7 +539,7 @@ func status_line(b: String) -> String:
 		return tr("Уже были: %s. Обратно — за четверть груза") % blurb
 	if v.can_fly_to(b):
 		return tr("Открыт! Там %s") % blurb
-	return tr("Там %s. Закрыт: %s") % [blurb, v.locked_reason(b)]
+	return tr("Там %s. Закрыт: %s") % [blurb, Tr.shown(v.locked_reason(b))]
 
 
 ## Груз для полёта в мир b (если туда можно): «брёвна 30, камень 80…».
@@ -589,8 +590,8 @@ func cabin_line() -> String:
 		return tr("Бип! Выбери мир.")
 	var tb: String = String(v.target_biome())
 	if tb == "":
-		return tr("Бип! Лететь пока некуда: %s") % v.locked_reason(Biomes.next_of(v.biome))
-	var why: String = String(v.launch_block())
+		return tr("Бип! Лететь пока некуда: %s") % Tr.shown(v.locked_reason(Biomes.next_of(v.biome)))
+	var why: String = Tr.shown(String(v.launch_block()))
 	if bool(v.planet_locked()):
 		return tr("Курс — вокруг «%s»! %s") % [tr(Biomes.name_of(tb)), why if why != "" else tr("Кто на борту — летит. Красная кнопка!")]
 	if why == "":

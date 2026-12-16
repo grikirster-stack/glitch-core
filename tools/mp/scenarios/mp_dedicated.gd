@@ -92,7 +92,7 @@ func _host_lap() -> void:
 	var v: Voyage = Game.voyage
 	ok("сервер одного края: цель — своя планета, другой край не выбрать", v.planet_locked()
 			and v.target_biome() == v.biome and not v.can_fly_to(Biomes.SNOW)
-			and v.pick_target(null, Biomes.SNOW).contains("одном краю"), v.pick_target(null, Biomes.SNOW))
+			and Tr.shown(v.pick_target(null, Biomes.SNOW)).contains("одном краю"), Tr.shown(v.pick_target(null, Biomes.SNOW)))
 	var spot: Vector2i = flat_cell()
 	ok("хост: доска склада и сундук", spot.x >= 0 and MachineBase.place_machine("Storage", spot)
 			and MachineBase.place_machine("Chest", spot + Vector2i(1, 0)))
@@ -117,7 +117,7 @@ func _host_lap() -> void:
 			"%d/%d" % [v.aboard_n, v.alive_n])
 	await barrier("lap_aboard")
 	ok("хост: кнопка стартует без того, кто остался на земле", v.request_launch(null) == "" and v.countdown > 0.0,
-			v.launch_block())
+			Tr.shown(v.launch_block()))
 	v.countdown = 1.0   # короче для теста
 	ok("хост: облёт начался", await wait_until(func() -> bool: return v.flight >= 0.0, 6.0))
 	ok("хост: облёт закончился", await wait_until(func() -> bool: return v.flight < 0.0, 12.0))

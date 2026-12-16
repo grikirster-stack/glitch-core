@@ -2861,8 +2861,9 @@ func _setup(s: Dictionary) -> void:
 		elif not bool(s["aboard"]) and player.get("house") != null:
 			player.call("_leave_house")
 	if s.has("launch") and game.voyage != null:
-		# Красная кнопка кабины (как E по ней): ответ — ack.launch ("" — пошёл отсчёт).
-		_launch_reply = String(game.voyage.request_launch(player))
+		# Красная кнопка кабины (как E по ней): ответ — ack.launch ("" — пошёл отсчёт) строкой, как
+		# её видит игрок (ответ котолёта — ключ или Tr.pack).
+		_launch_reply = Tr.shown(String(game.voyage.request_launch(player)))
 	# Пробы — только чтение: у клиента мир тот же (снимок хоста), их можно и на чужом сервере.
 	if s.has("mprobe"):
 		# Постройки в прямоугольнике [x0, y0, x1, y1]: вид, направление, включена (ack.mprobe).
