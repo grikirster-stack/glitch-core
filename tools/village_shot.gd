@@ -15,7 +15,8 @@ var _cam_cell: Vector2i = Vector2i(0, -5)
 var _zoom: float = 3.0
 ## Навести камеру на первую пальму или лиану: --find=palm | --find=liana; на приставную
 ## лестницу у домика жителя: --find=ladder; котик на санках на снежной крыше своего сруба:
-## --find=ski_roof (с --biome=snow); росток, юное дерево и взрослое: --find=young_tree.
+## --find=ski_roof (с --biome=snow); росток, юное дерево и взрослое: --find=young_tree; ящик
+## «Трюм» в кабине котолёта с грузом в отсеке (созвездие с соседом): --find=cabin_hold.
 var _find: String = ""
 ## Мир другого биома (--biome=snow): одёжка котиков и враги края (BiomeStyle).
 var _biome: String = ""
@@ -431,7 +432,7 @@ func _run() -> void:
 					target = player.global_position + Vector2(60.0, -10.0)
 				else:
 					g.set("state", 0)
-		elif _find in ["rocket", "rocket_cd", "cabin", "cabin_map", "storage", "flight", "build"]:
+		elif _find in ["rocket", "rocket_cd", "cabin", "cabin_map", "cabin_hold", "storage", "flight", "build"]:
 			# Котолёт (docs/rocket.md): площадка у места высадки, доска склада и сундуки.
 			var v = game.get("voyage")
 			var sp: Vector2i = world.world_to_cell(world.get("spawn_point"))
@@ -463,11 +464,38 @@ func _run() -> void:
 				target = world.cell_to_world(bc) + Vector2(-40.0, -20.0)
 				player.global_position = target + Vector2(30.0, 0.0)
 				root.get_node("UI").call("open_storage")
-			if _find == "cabin" or _find == "cabin_map":
+			if _find == "cabin_hold":
+				# Созвездие с соседом (ADR-009 § 7): папка с карточкой «Космосклона» — ящик «Трюм»
+				# в кабине открыт; в отсеке героя три стопки груза.
+				var links = load("res://scripts/net/links.gd")
+				links.set("forced", true)
+				links.configure("user://links_shot_%d/" % OS.get_process_id(), "home")
+				var wdir: String = String(links.get("dir")) + "worlds"
+				DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(wdir))
+				var fcard: FileAccess = FileAccess.open(wdir + "/kosmo.json", FileAccess.WRITE)
+				fcard.store_string(JSON.stringify({"id": "kosmo", "name": "Космосклон", "biome": "snow", "port": 24652,
+						"addrs": [], "t": Time.get_unix_time_from_system() + 600.0, "players": 0, "max": 8,
+						"proto": int(root.get_node("Net").get("PROTO"))}))
+				fcard.close()
+				links.neighbors(true)
+				v._recount()
+				player.set("net_uid", 4242)
+				v.hold.receive(4242, [[IDs.I.RUBBER, 6], [IDs.I.GLASS, 20], [IDs.I.COAL, 10]])
+			if _find == "cabin" or _find == "cabin_map" or _find == "cabin_hold":
 				player.global_position = v.rocket.door_pos() + Vector2(0.0, 4.0)
 				player.call("_enter_house", v.rocket)
 				var it2 = v.rocket.interior
 				player.global_position = it2.door_spawn() + Vector2(70.0, 0.0)
+				if _find == "cabin_hold":
+					# У ящика «Трюм» с пустой лапой: подсказка «забрать из трюма».
+					for it3 in it2.items:
+						if String(it3["kind"]) == "hold":
+							player.global_position = it2.item_pos(it3)
+					var pinv = player.get("inv")
+					for k in pinv.hotbar_size:
+						if pinv.slots[k].is_empty():
+							pinv.selected = k
+							break
 				target = it2.global_position + Vector2(it2.cols * 8.0, -40.0)
 				var cam4: Camera2D = player.get("camera")
 				if cam4 != null:

@@ -20,6 +20,7 @@
   },
   "world": {
     "biome": "meadow",
+    "seed": 31337,
     "hills": 0.4,
     "caves": 0.6,
     "lakes": 0.5,

@@ -10362,6 +10362,7 @@ msgstr "below"
 
 #: scripts/machines/order_box.gd
 #: scripts/machines/request_box.gd
+#: scripts/world/chronicle.gd
 msgid " и ещё %d"
 msgstr " and %d more"
 
@@ -17604,9 +17605,65 @@ msgstr "Mountains"
 msgid "снег, лёд и ёлочки, котики в ушанках и варежках"
 msgstr "snow, ice and fir trees, kitties in fur hats and mittens"
 
+#: scripts/world/cableway.gd
+msgid "Гондола едет к этой опоре"
+msgstr "The gondola is coming to this pylon"
+
+#: scripts/world/cableway.gd
+msgid "Гондола уже здесь — подойди к кабинке и нажми E"
+msgstr "The gondola is already here — walk up to the cabin and press E"
+
+#: scripts/world/cableway.gd
+msgid "Гондоле не пройти: под канатом земля или стена"
+msgstr "The gondola can't pass: there's ground or a wall under the cable"
+
+#: scripts/world/cableway.gd
+msgid "Гондолу вешают у опоры с канатом: две опоры и трос"
+msgstr "Hang the gondola at a pylon with a cable: two pylons and a cable"
+
+#: scripts/world/cableway.gd
+msgid "Далеко: канат — до %d клеток"
+msgstr "Too far: a cable reaches up to %d blocks"
+
+#: scripts/world/cableway.gd
+msgid "К опоре уже идут два каната"
+msgstr "Two cables already go to this pylon"
+
+#: scripts/world/cableway.gd
+msgid "Канат натягивают между двумя опорами"
+msgstr "A cable is stretched between two pylons"
+
+#: scripts/world/cableway.gd
+msgid "На этом канате нет гондолы — повесь её: ПКМ гондолой у опоры"
+msgstr "There's no gondola on this cable — hang one: right-click a pylon with the gondola"
+
+#: scripts/world/cableway.gd
+msgid "На этом канате уже есть гондола"
+msgstr "This cable already has a gondola"
+
+#: scripts/world/cableway.gd
+msgid "Опоры уже на одном канате"
+msgstr "These pylons are already on one cable"
+
+#: scripts/world/cableway.gd
+msgid "Рекорд курорта: прыжок %d м!"
+msgstr "Resort record: a %d m jump!"
+
+#: scripts/world/cableway.gd
+msgid "Рекорд курорта: скорость %d км/ч!"
+msgstr "Resort record: %d km/h!"
+
+#: scripts/world/cableway.gd
+msgid "Эти опоры уже связаны"
+msgstr "These pylons are already connected"
+
 #: scripts/world/chronicle.gd
 msgid "Давно оставленное хозяйство стало общим — построек: %d"
 msgstr "A long-abandoned farm became shared — buildings: %d"
+
+#: scripts/world/chronicle.gd
+msgid "К звёздам ушёл сигнал №%d"
+msgstr "Signal no. %d went to the stars"
 
 #: scripts/world/chronicle.gd
 msgid "Котёнок %s снят с крыши"
@@ -17625,6 +17682,26 @@ msgid "Найден секретный рецепт края — %s"
 msgstr "The land's secret recipe was found — %s"
 
 #: scripts/world/chronicle.gd
+msgid "Налётов с поломками: %d"
+msgstr "Raids with damage: %d"
+
+#: scripts/world/chronicle.gd
+msgid "Новая постройка"
+msgstr "New building"
+
+#: scripts/world/chronicle.gd
+msgid "Новые постройки"
+msgstr "New buildings"
+
+#: scripts/world/chronicle.gd
+msgid "Отбито налётов теней: %d"
+msgstr "Shadow raids fought off: %d"
+
+#: scripts/world/chronicle.gd
+msgid "Помощь соседу блоками: %s"
+msgstr "Blocks given to the neighbour: %s"
+
+#: scripts/world/chronicle.gd
 msgid "Порода в шахте соседа кончилась — открыта новая рядом, уже %d-я"
 msgstr "The neighbour's mine ran out of rock — a new one was opened nearby, mine no. %d"
 
@@ -17633,12 +17710,57 @@ msgid "Посылки почтой из мира «%s»: %s"
 msgstr "Parcels by mail from the world “%s”: %s"
 
 #: scripts/world/chronicle.gd
+msgid "Придумано и построено своих построек: %d"
+msgstr "Own buildings designed and built: %d"
+
+#: scripts/world/chronicle.gd
+msgid "Придумано и построено: %s%s"
+msgstr "Designed and built: %s%s"
+
+#: scripts/world/chronicle.gd
+msgid "Рейс в мир «%s»: %s"
+msgstr "Flight to the world “%s”: %s"
+
+#: scripts/world/chronicle.gd
+msgid "Рейс из мира «%s»: %s"
+msgstr "Flight from the world “%s”: %s"
+
+#: scripts/world/chronicle.gd
+msgid "Рекорд прыжка: %d м — %s"
+msgstr "Jump record: %d m — %s"
+
+#: scripts/world/chronicle.gd
+msgid "Рекорд скорости: %d км/ч — %s"
+msgstr "Speed record: %d km/h — %s"
+
+#: scripts/world/chronicle.gd
+msgid "Смена %d"
+msgstr "Day %d"
+
+#: scripts/world/chronicle.gd
+msgid "Смены %d–%d"
+msgstr "Days %d–%d"
+
+#: scripts/world/chronicle.gd
+#: scripts/world/mail.gd
+msgid "Сосед"
+msgstr "The neighbour"
+
+#: scripts/world/chronicle.gd
 msgid "Хозяйство котика %s стало общим — построек: %d"
 msgstr "%s's farm became shared — buildings: %d"
 
 #: scripts/world/chronicle.gd
+msgid "в гостях"
+msgstr "visiting"
+
+#: scripts/world/chronicle.gd
 msgid "выкопано в шахте"
 msgstr "dug in the mine"
+
+#: scripts/world/chronicle.gd
+msgid "играли"
+msgstr "played"
 
 #: scripts/world/chronicle.gd
 msgid "подкинуто угля"
@@ -18487,6 +18609,26 @@ msgid "Это была девятая жизнь — котики считают
 msgstr "That was the ninth life — kitties start counting again!"
 
 #: scripts/world/keeper_rules.gd
+msgid "{nick}, смотри — строю «{thing}»."
+msgstr "{nick}, look — I'm building «{thing}»."
+
+#: scripts/world/keeper_rules.gd
+msgid "{nick}, смотри, что я придумал! Строю."
+msgstr "{nick}, look what I've thought up! Building it."
+
+#: scripts/world/keeper_rules.gd
+msgid "А это тут откуда? Уберу в сундук."
+msgstr "Where did this come from? I'll put it in the chest."
+
+#: scripts/world/keeper_rules.gd
+msgid "Блоки кончились. Схожу добуду сам."
+msgstr "Out of blocks. I'll go get some myself."
+
+#: scripts/world/keeper_rules.gd
+msgid "Блоков не хватает, а таких мне самому не добыть."
+msgstr "Not enough blocks, and I can't get these myself."
+
+#: scripts/world/keeper_rules.gd
 msgid "В старой шахте такой породы больше нет. Копаю новую рядом."
 msgstr "No more of that rock in the old mine. Digging a new one next to it."
 
@@ -18495,12 +18637,76 @@ msgid "В шахте пусто — открываю соседнюю."
 msgstr "The mine is empty — opening the next one."
 
 #: scripts/world/keeper_rules.gd
+msgid "Вот, как новое."
+msgstr "There, good as new."
+
+#: scripts/world/keeper_rules.gd
+msgid "Заходи. Сломаешь что-нибудь — не беда, починю."
+msgstr "Come on in. If you break something — no problem, I'll fix it."
+
+#: scripts/world/keeper_rules.gd
+msgid "Лишнее сложу в свой сундук — заберёшь, если твоё."
+msgstr "I'll put the extra things in my chest — take them if they're yours."
+
+#: scripts/world/keeper_rules.gd
+msgid "Нашивка готова! Свою можно вышить в ателье — оно в главном меню."
+msgstr "The patch is ready! You can sew your own in the atelier — it's in the main menu."
+
+#: scripts/world/keeper_rules.gd
+msgid "Нужны блоки — пойду копать."
+msgstr "I need blocks — off to dig."
+
+#: scripts/world/keeper_rules.gd
+msgid "Огоньку нужен уголь — несу."
+msgstr "The fire light needs coal — bringing some."
+
+#: scripts/world/keeper_rules.gd
+msgid "Опять разобрали. Чиню."
+msgstr "Taken apart again. Fixing it."
+
+#: scripts/world/keeper_rules.gd
+msgid "Подкину уголька в огоньки: ночью без угля они гаснут."
+msgstr "I'll add some coal to the fire lights: at night they go out without it."
+
+#: scripts/world/keeper_rules.gd
+msgid "Положишь блоков в мой сундук — починю."
+msgstr "Put some blocks in my chest and I'll fix it."
+
+#: scripts/world/keeper_rules.gd
+msgid "Порядок."
+msgstr "All tidy."
+
+#: scripts/world/keeper_rules.gd
 msgid "Посею гель там, где копал: в нём снова прорастёт порода."
 msgstr "I'll sow gel where I dug: rock will grow back in it."
 
 #: scripts/world/keeper_rules.gd
+msgid "Привет, {nick}! Я тут живу."
+msgstr "Hi, {nick}! I live here."
+
+#: scripts/world/keeper_rules.gd
+msgid "Придумал кое-что новое. Сейчас соберу!"
+msgstr "I've thought up something new. Building it now!"
+
+#: scripts/world/keeper_rules.gd
+msgid "Придумал новую штуку: «{thing}». Сейчас соберу!"
+msgstr "I've thought up a new thing: «{thing}». Building it now!"
+
+#: scripts/world/keeper_rules.gd
 msgid "Пустая шахта зарастает гелем — будет камень на потом."
 msgstr "The empty mine is filling up with gel — stone for later."
+
+#: scripts/world/keeper_rules.gd
+msgid "Сейчас верну, как было."
+msgstr "I'll put it back the way it was."
+
+#: scripts/world/keeper_rules.gd
+msgid "Смотри, {nick}, какую нашивку я вышил!"
+msgstr "Look, {nick}, what a patch I've sewn!"
+
+#: scripts/world/keeper_rules.gd
+msgid "новую штуку"
+msgstr "a new thing"
 
 #: scripts/world/mail.gd
 msgid "{keeper} говорит «Мяу!» — это значит «спасибо»."
@@ -18517,10 +18723,6 @@ msgstr "{keeper}: thank you! The parcel is already in use."
 #: scripts/world/mail.gd
 msgid "Миру «%s»"
 msgstr "To the world “%s”"
-
-#: scripts/world/mail.gd
-msgid "Сосед"
-msgstr "The neighbour"
 
 #: scripts/world/mail.gd
 msgid "Твоя посылка уже на месте — прилетай посмотреть!"
@@ -18867,6 +19069,18 @@ msgid "старейшина"
 msgstr "elder"
 
 #: scripts/world/voyage.gd
+msgid "[E] — забрать из трюма всё: %d %s"
+msgstr "[E] — take everything from the hold: %d %s"
+
+#: scripts/world/voyage.gd
+msgid "[E] — забрать из трюма: %s"
+msgstr "[E] — take from the hold: %s"
+
+#: scripts/world/voyage.gd
+msgid "[E] — положить в трюм: %s ×%d"
+msgstr "[E] — put in the hold: %s ×%d"
+
+#: scripts/world/voyage.gd
 msgid "Рюкзак тут свой: у каждого мира — свои вещи. Рыбки, навыки и наряд — с тобой."
 msgstr "Your backpack here is separate: each world has its own items. Your fish, skills and outfit stay with you."
 
@@ -18877,6 +19091,25 @@ msgstr "The neighboring world did not answer — the catcopter came back."
 #: scripts/world/voyage.gd
 msgid "Твой котик в мире «%s» — летим к нему…"
 msgstr "Your kitty is in the world “%s” — flying there…"
+
+#: scripts/world/voyage.gd
+msgid "Трюм возит груз в другие миры — рейсов туда отсюда нет."
+msgstr "The hold carries cargo to other worlds — there are no flights there from here."
+
+#: scripts/world/voyage.gd
+msgid "Трюм пуст. Возьми в лапу то, что повезёшь в другой мир, — и E"
+msgstr "The hold is empty. Hold what you'll take to another world — and press E"
+
+#: scripts/world/voyage.gd
+msgid "Трюм — в кабине котолёта: зайди внутрь."
+msgstr "The hold is in the catcopter cabin: go inside."
+
+#: scripts/world/voyage.gd
+#: scripts/world/world_hold.gd
+msgid "стопка"
+msgid_plural "стопок"
+msgstr[0] "stack"
+msgstr[1] "stacks"
 
 #: scripts/world/workers.gd
 msgid " Ещё одного откроет %s звезда прилавка."
@@ -18964,6 +19197,54 @@ msgid "работник"
 msgid_plural "работников"
 msgstr[0] "worker"
 msgstr[1] "workers"
+
+#: scripts/world/world_hold.gd
+msgid "Блоки этого мира в других мирах — другие: их в трюм не берут."
+msgstr "This world's blocks are different in other worlds: the hold won't take them."
+
+#: scripts/world/world_hold.gd
+msgid "В трюме котолёта твой груз: {n} {stacks}. Зайди в кабину — E у ящика «Трюм»."
+msgstr "Your cargo is in the catcopter hold: {n} {stacks}. Go into the cabin — E at the “Hold” crate."
+
+#: scripts/world/world_hold.gd
+msgid "Возьми в лапу то, что повезёшь в другой мир, — и E у трюма."
+msgstr "Hold what you'll take to another world — and press E at the hold."
+
+#: scripts/world/world_hold.gd
+msgid "Груз в другой мир возят только игроки с профилем."
+msgstr "Only players with a profile can send cargo to another world."
+
+#: scripts/world/world_hold.gd
+msgid "Груз не полетел — он остался в трюме мира «{world}»."
+msgstr "The cargo didn't fly — it stayed in the hold of the world “{world}”."
+
+#: scripts/world/world_hold.gd
+msgid "Забрал из трюма всё: {n} {stacks}."
+msgstr "Took everything from the hold: {n} {stacks}."
+
+#: scripts/world/world_hold.gd
+msgid "Положил в трюм: {item} ×{n}. Полетишь в другой мир — груз полетит с тобой."
+msgstr "Put in the hold: {item} ×{n}. Fly to another world, and the cargo flies with you."
+
+#: scripts/world/world_hold.gd
+msgid "Рюкзак полон — часть груза осталась в трюме."
+msgstr "Your backpack is full — some of the cargo stayed in the hold."
+
+#: scripts/world/world_hold.gd
+msgid "Трюм полон: {n} {stacks}. Забери что-нибудь — E с пустой лапой."
+msgstr "The hold is full: {n} {stacks}. Take something out — E with an empty paw."
+
+#: scripts/world/world_hold.gd
+msgid "Трюм пуст. Возьми в лапу то, что повезёшь в другой мир, — и E у трюма."
+msgstr "The hold is empty. Hold what you'll take to another world — and press E at the hold."
+
+#: scripts/world/world_hold.gd
+msgid "Это в другой мир не возят."
+msgstr "This can't be taken to another world."
+
+#: scripts/world/world_hold.gd
+msgid "Это мир дарит новичкам — отсюда его не вывозят."
+msgstr "This world gives it to newcomers — it can't be taken out of here."
 
 #: scripts/world/worm_pets.gd
 msgid " Любимое — %s: два сердечка сразу."

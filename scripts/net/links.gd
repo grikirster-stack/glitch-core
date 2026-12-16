@@ -20,6 +20,9 @@ extends Node
 ## Почтовая ракета другого мира берёт такой заказ и, улетая, кладёт посылку в
 ## parcels/<мир-получатель>/; получатель забирает её и кладёт в сундук своего соседа.
 ##
+## Трюм котолёта (ADR-009 § 7, этап К5б): груз игрока летит своей записью в cargo/<мир прилёта>/
+## и ложится в его отсек трюма там (WorldHold); не забрали — возвращается (reclaim_cargo).
+##
 ## Рюкзак не летит. В каждом мире у игрока свой герой: он ждёт там, где игрок его оставил
 ## (парковка NetCoop), а новичку мир выдаёт свой стартовый набор. С игроком летит то, что
 ## лежит в его профиле: вид, навыки, рисунок из ателье и рыбки. Почему так — ADR-009 § 8.
@@ -547,6 +550,187 @@ static func deliver_parcels() -> void:
 		save_world("посылка почтой пришла")   # i18n: нет — повод для журнала сервера
 
 
+# ------------------------------------------------------------------ ТРЮМ КОТОЛЁТА (этап К5б)
+# Груз игрока летит своей записью: cargo/<мир прилёта>/<uid>+<мир отлёта>+<время>.json —
+# {uid, from, name, nick, items, t}. Пишется через «.part» и переименование: читатель не застанет
+# файл недописанным. Забирает запись тот, кто первым её «застолбил» — переименовал в
+# «….json.<мир>.take» (мир прилёта) или «….json.<мир>.back» (возврат в мир отлёта): одну запись
+# двоим не взять. Застолбленная стирается, когда груз лёг в трюм и мир записан; упала служба
+# раньше — своя застолбленная запись подберётся при следующем запуске.
+
+## Груз ждёт мир прилёта не дольше стольких секунд: мира нет в созвездии или его карточка не
+## обновлялась столько же — груз возвращается в трюм мира отлёта.
+const CARGO_RETURN: float = 12.0 * 3600.0
+## Возвраты проверяются не чаще раза в столько секунд: чужие папки читать часто незачем.
+const RECLAIM_EVERY: float = 60.0
+## Записей в папке одного мира не больше: служба давно не забирает — груз не шлём.
+const CARGO_MAX: int = 64
+## Стопка груза: не больше стольких штук в строке записи.
+const CARGO_COUNT_MAX: int = 999
+
+var _reclaim_t: float = 0.0
+
+
+## Груз игрока uid улетел в мир dest: items — [[предмет, сколько], …]. false — не вышло: созвездия
+## нет, папка получателя переполнена, нет прав на папку.
+static func send_cargo(dest: String, uid: int, nick: String, items: Array) -> bool:
+	var to: String = slug(dest)
+	if dir == "" or id == "" or to == "" or to == id or uid == 0 or items.is_empty():
+		return false
+	var folder: String = dir + "cargo/%s/" % to
+	DirAccess.make_dir_recursive_absolute(_os(folder))
+	var d: DirAccess = DirAccess.open(folder)
+	if d == null or d.get_files().size() >= CARGO_MAX:
+		return false
+	var rows: Array = []
+	var keys: Array = IDs.I.keys()
+	for e in items:
+		if int(e[0]) > IDs.I.NONE and int(e[0]) < keys.size() and int(e[1]) > 0:
+			rows.append([String(keys[int(e[0])]), clampi(int(e[1]), 1, CARGO_COUNT_MAX)])
+	if rows.is_empty():
+		return false
+	# «+» в имени мира не бывает (slug): по нему возврат узнаёт свой груз, не читая файл.
+	var fn: String = "%d+%s+%d.json" % [uid, id, Time.get_ticks_usec()]
+	var f: FileAccess = FileAccess.open(folder + fn + ".part", FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify({"uid": uid, "from": id, "name": title(), "nick": nick.strip_edges().left(Chronicle.NICK_MAX),
+			"items": rows, "t": Time.get_unix_time_from_system()}))
+	f.close()
+	return d.rename(fn + ".part", fn) == OK
+
+
+## Груз из файла path: {uid, from, name, nick, items, t, path} или {} — не груз (кривой текст).
+static func read_cargo(path: String) -> Dictionary:
+	var v = _json(FileAccess.get_file_as_string(path))
+	if not (v is Dictionary) or int(v.get("uid", 0)) == 0:
+		return {}
+	var items: Array = []
+	var keys: Array = IDs.I.keys()
+	if v.get("items") is Array:
+		for row in v["items"]:
+			if not (row is Array) or (row as Array).size() != 2:
+				continue
+			var item: int = keys.find(String(row[0]))
+			if WorldHold.why_alien(item) == "":
+				items.append([item, clampi(int(row[1]), 1, CARGO_COUNT_MAX)])
+	var from: String = slug(String(v.get("from", "")))
+	var nm: String = String(v.get("name", "")).strip_edges().left(40)
+	return {"uid": int(v["uid"]), "from": from, "name": nm if nm != "" else from,
+			"nick": String(v.get("nick", "")).strip_edges().left(Chronicle.NICK_MAX), "items": items,
+			"t": float(v.get("t", 0.0)), "path": path}
+
+
+## Застолбить запись: переименовать fn в папке folder с хвостом tail. "" — не вышло (её уже взял
+## другой), иначе — путь застолбленной записи.
+static func _claim(folder: String, fn: String, tail: String) -> String:
+	var d: DirAccess = DirAccess.open(folder)
+	if d == null or d.rename(fn, fn + tail) != OK:
+		return ""
+	return folder + fn + tail
+
+
+## Забрать грузы, прилетевшие в этот мир: [{uid, from, name, nick, items, t, path}]. Записи
+## застолблены; стереть их — done_cargo, когда груз лёг в трюм и мир записан.
+static func take_cargo() -> Array:
+	var out: Array = []
+	if dir == "" or id == "":
+		return out
+	var folder: String = dir + "cargo/%s/" % id
+	var d: DirAccess = DirAccess.open(folder)
+	if d == null:
+		return out
+	var tail: String = ".%s.take" % id
+	var now: float = Time.get_unix_time_from_system()
+	for fn in d.get_files():
+		var path: String = ""
+		if fn.ends_with(".json"):
+			path = _claim(folder, fn, tail)
+		elif fn.ends_with(tail):
+			path = folder + fn   # своя запись, не дописанная до сбоя службы
+		if path == "":
+			continue
+		var c: Dictionary = read_cargo(path)
+		if c.is_empty():
+			# Кривая запись: подождёт (её могли дописывать), совсем старая — прочь.
+			if now - float(FileAccess.get_modified_time(path)) > CARGO_RETURN:
+				DirAccess.remove_absolute(_os(path))
+			continue
+		out.append(c)
+	return out
+
+
+## Грузы этого мира, которые не забрал мир прилёта: его нет в созвездии или его карточка не
+## обновлялась CARGO_RETURN секунд, а груз лежит дольше CARGO_RETURN, — вернуть в трюм мира
+## отлёта. Возвращает то же, что take_cargo.
+static func reclaim_cargo() -> Array:
+	var out: Array = []
+	if dir == "" or id == "":
+		return out
+	var root: DirAccess = DirAccess.open(dir + "cargo")
+	if root == null:
+		return out
+	var now: float = Time.get_unix_time_from_system()
+	var tail: String = ".%s.back" % id
+	for sub in root.get_directories():
+		if sub == id:
+			continue
+		var folder: String = dir + "cargo/%s/" % sub
+		var card_path: String = dir + "worlds/%s.json" % sub
+		var card: Dictionary = parse_card(FileAccess.get_file_as_string(card_path), sub) if FileAccess.file_exists(card_path) else {}
+		var alive: bool = not card.is_empty() and now - float(card["t"]) < CARGO_RETURN
+		var d: DirAccess = DirAccess.open(folder)
+		if d == null:
+			continue
+		for fn in d.get_files():
+			var path: String = ""
+			if fn.ends_with(tail):
+				path = folder + fn   # свой возврат, не дописанный до сбоя службы
+			elif fn.ends_with(".json") and not alive and fn.get_slice("+", 1) == id:
+				var c0: Dictionary = read_cargo(folder + fn)
+				if c0.is_empty() or String(c0["from"]) != id or now - float(c0["t"]) < CARGO_RETURN:
+					continue
+				path = _claim(folder, fn, tail)
+			if path == "":
+				continue
+			var c: Dictionary = read_cargo(path)
+			if not c.is_empty():
+				out.append(c)
+	return out
+
+
+## Груз лёг в трюм и мир записан — стереть застолблённые записи.
+static func done_cargo(list: Array) -> void:
+	for c in list:
+		DirAccess.remove_absolute(_os(String(c["path"])))
+
+
+## Грузы, прилетевшие в этот мир или вернувшиеся в него, — в трюм их хозяев (WorldHold.receive);
+## мир сразу записывается, потом записи стираются. Хозяин в мире — ему сразу сказано.
+static func deliver_cargo(with_returns: bool) -> int:
+	var v = Game.voyage
+	if v == null:
+		return 0
+	var got: Array = take_cargo()
+	var back: Array = reclaim_cargo() if with_returns else []
+	if got.is_empty() and back.is_empty():
+		return 0
+	for c in got:
+		v.hold.receive(int(c["uid"]), c["items"])
+		print("СОЗВЕЗДИЕ: груз из мира «%s» — в трюм игрока %d" % [String(c["name"]), int(c["uid"])])
+	for c2 in back:
+		v.hold.receive(int(c2["uid"]), c2["items"])
+		print("СОЗВЕЗДИЕ: груз не забрали — вернулся в трюм игрока %d" % int(c2["uid"]))
+	save_world("груз котолёта пришёл")   # i18n: нет — повод для журнала сервера
+	done_cargo(got)
+	done_cargo(back)
+	for p in Game.players:
+		if p != null and is_instance_valid(p) and not bool(p.get("server_ghost")):
+			v.hold.tell_news(p)
+	v.changed.emit()
+	return got.size() + back.size()
+
+
 ## Записать мир сейчас (автосохранение выделенного сервера, NetCoop.save_now): вещи между
 ## мирами ушли или пришли. Мир пишется на рассвете, а почта улетает чуть позже — упади служба
 ## до следующего рассвета, посылка ушла бы, а вещи вернулись бы в сундук: дубль. Вне сервера
@@ -562,21 +746,22 @@ static func save_world(why: String) -> bool:
 static func wipe() -> void:
 	if dir == "":
 		return
-	var parcels: DirAccess = DirAccess.open(dir + "parcels")
-	if parcels != null:
-		for sub in parcels.get_directories():
-			var pd: DirAccess = DirAccess.open(dir + "parcels/" + sub)
-			if pd != null:
-				for fn in pd.get_files():
-					pd.remove(fn)
-			DirAccess.remove_absolute(_os(dir + "parcels/" + sub))
+	for box in ["parcels", "cargo"]:
+		var parcels: DirAccess = DirAccess.open(dir + box)
+		if parcels != null:
+			for sub in parcels.get_directories():
+				var pd: DirAccess = DirAccess.open(dir + box + "/" + sub)
+				if pd != null:
+					for fn in pd.get_files():
+						pd.remove(fn)
+				DirAccess.remove_absolute(_os(dir + box + "/" + sub))
 	for sub in ["worlds/", "flights/", ""]:
 		var d: DirAccess = DirAccess.open(dir + sub)
 		if d == null:
 			continue
 		for fn in d.get_files():
 			d.remove(fn)
-	for sub in ["worlds", "flights", "parcels"]:
+	for sub in ["worlds", "flights", "parcels", "cargo"]:
 		DirAccess.remove_absolute(_os(dir + sub))
 	DirAccess.remove_absolute(_os(dir).trim_suffix("/"))
 	_cache = []
@@ -597,6 +782,10 @@ func _process(delta: float) -> void:
 		_intake_t = INTAKE_EVERY
 		intake()
 		deliver_parcels()
+		_reclaim_t -= INTAKE_EVERY
+		deliver_cargo(_reclaim_t <= 0.0)
+		if _reclaim_t <= 0.0:
+			_reclaim_t = RECLAIM_EVERY
 
 
 ## Рейсы, летящие сюда: запомнить, кого ждём; если котолёта здесь нет — прилетевший садится
@@ -627,6 +816,7 @@ static func greet(p) -> void:
 	if not arrivals.has(uid):
 		intake()
 	if not arrivals.has(uid):
+		_hold_news(p)
 		return
 	var from: String = String(arrivals[uid]["from"])
 	arrivals.erase(uid)
@@ -643,3 +833,10 @@ static func greet(p) -> void:
 	NetCoop.team_notify(Tr.pack("{who} прилетел из мира «{world}»!", {"who": who, "world": String(c.get("name", from))}),
 			Color(0.7, 0.95, 1.0))
 	Chronicle.note("in", nick, String(c.get("name", from)))   # хроника мира: рейс сюда
+	_hold_news(p)
+
+
+## Вошедшему: груз в трюме ждёт его (прилетел или вернулся, пока игрока не было).
+static func _hold_news(p) -> void:
+	if Game.voyage != null:
+		Game.voyage.hold.tell_news(p)

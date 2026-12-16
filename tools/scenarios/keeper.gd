@@ -729,7 +729,7 @@ func _make() -> void:
 	if World.tilemap:
 		World.tilemap.clear()
 	World.biome = WorldPack.biome() if WorldPack.active() else Biomes.MEADOW
-	World.generate(_seed0)
+	World.generate(pack_seed(_seed0))
 	Game.reset_run()
 	Threat.reset()
 	Game.tasks_total = World.terminals.size()
