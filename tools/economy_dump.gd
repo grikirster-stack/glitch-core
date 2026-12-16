@@ -169,7 +169,7 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			# варится; зелье как товар между мирами (этап К3) — его цена труда. items — все зелья
 			# краёв: «Мышиное» и своё зелье Адского края — «Огненное» (Brew.potion_of, ADR-029 § 14).
 			"potion": {"larders": _larders(ik), "parts": Brew.PARTS, "brew": Balance.BREW_TIME,
-				"item": String(ik[IDs.I.MOUSE_POTION]), "items": _potions(ik)},
+				"item": String(ik[IDs.I.MOUSE_POTION]), "items": _potions(ik), "flasks": _potion_flasks(ik)},
 			# Верстак (docs/workers.md § 3): одна вещь за BENCH_EVERY секунд и секунду передышки.
 			"bench": {"every": Balance.BENCH_EVERY, "rest": 1.0},
 			# Пенёк лесоруба (docs/workers.md § 3): дерево за LUMBER_EVERY секунд и секунду передышки,
@@ -312,6 +312,14 @@ static func _potions(ik: Array) -> Array:
 		var item: String = String(ik[Brew.potion_of(String(b))])
 		if not out.has(item):
 			out.append(item)
+	return out
+
+
+## Склянки зелий для розыгрыша (ADR-029 § 19): зелье края, перелитое в склянку.
+static func _potion_flasks(ik: Array) -> Array:
+	var out: Array = []
+	for potion in Brew.FLASK_POTIONS:
+		out.append(String(ik[Brew.flask_of(int(potion))]))
 	return out
 
 

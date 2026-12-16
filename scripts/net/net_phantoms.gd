@@ -530,7 +530,7 @@ func on_mobs(d: Dictionary) -> void:
 			continue
 		if is_instance_valid(flask_puppets[fid]):
 			var gone_f: WaterFlask = flask_puppets[fid]
-			WaterFlask.burst(gone_f.global_position)
+			WaterFlask.burst(gone_f.global_position, gone_f.liquid())
 			flasks_seen_broken += 1
 			gone_f.queue_free()
 		flask_puppets.erase(fid)

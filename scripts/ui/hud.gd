@@ -139,6 +139,9 @@ const HINT_THROW_BALL: String = "ПКМ — бросить мячик"   # i18n:
 const TOUCH_THROW_BALL: String = "Тапни — бросить мячик"   # i18n: таблица
 const HINT_THROW_FLASK: String = "ПКМ — бросить склянку: разобьётся, вода остудит лаву"   # i18n: таблица
 const TOUCH_THROW_FLASK: String = "Тапни — бросить склянку: разобьётся, вода остудит лаву"   # i18n: таблица
+## Склянка зелья для розыгрыша в лапе (ADR-029 § 19).
+const HINT_THROW_PRANK: String = "ПКМ — бросить склянку: облить друга зельем"   # i18n: таблица
+const TOUCH_THROW_PRANK: String = "Тапни — бросить склянку: облить друга зельем"   # i18n: таблица
 const HINT_FLASK_FILL: String = "ПКМ по воде — набрать склянку"   # i18n: таблица
 const TOUCH_FLASK_FILL: String = "Тапни воду — набрать склянку"   # i18n: таблица
 const TOUCH_THROW: String = "Тапни в сторону врага — бросить звёздочку"   # i18n: таблица
@@ -1568,6 +1571,8 @@ func _place_hint() -> String:
 	# Звёздочка ниндзя в лапе: бросают в сторону курсора, досягаемость ни при чём.
 	if not st.is_empty() and DB.item_place(st.id) == "throw:ball":
 		return tr(TOUCH_THROW_BALL) if UI.touch_on else tr(HINT_THROW_BALL)
+	if not st.is_empty() and DB.item_place(st.id) == "throw:flask" and Brew.flask_potion(st.id) != 0:
+		return tr(TOUCH_THROW_PRANK) if UI.touch_on else tr(HINT_THROW_PRANK)
 	if not st.is_empty() and DB.item_place(st.id) == "throw:flask":
 		return tr(TOUCH_THROW_FLASK) if UI.touch_on else tr(HINT_THROW_FLASK)
 	if not st.is_empty() and DB.item_place(st.id).begins_with("throw:"):

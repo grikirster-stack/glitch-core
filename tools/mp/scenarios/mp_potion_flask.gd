@@ -1,0 +1,175 @@
+extends "res://tools/mp/scenarios/mp_players_base.gd"
+## mp_potion_flask: розыгрыш склянкой зелья по сети (docs/adr/0029-cauldron.md § 19).
+##
+## Считает хост: склянку героя клиента бросает его прокси, полёт и брызги — у хоста. Клиенту
+## склянка идёт строкой звёздочки Msg.MOBS с флагом «склянка» и байтом «что в ней»; превращение —
+## байтом формы с битом короткого срока (NetCodec.FORM_SHORT): владельцу в OWN, всем — в STATE.
+##
+##  * клиент бросает склянку мышиного зелья в хоста: у хоста склянка ушла из рюкзака героя
+##    клиента, его герой — мышка на срок розыгрыша, хосту сказано, кто его разыграл; клиент видит
+##    мышкой марионетку хоста, срок у неё короткий;
+##  * хост бросает склянку городского зелья в героя клиента: у хоста прокси — мячик, в его OWN
+##    форма с битом короткого срока; клиент — мячик на короткий срок, плашка считает его, клиенту
+##    сказано, кто его разыграл; бросивший не превратился.
+
+const WAIT: float = 8.0
+const LONG: float = 40.0
+const BARS: Array[String] = ["placed", "thrown", "host_throw", "done"]
+const LANE_LEFT: int = 12
+const LANE_RIGHT: int = 20
+
+
+func _skip(bars: Array) -> void:
+	for b in bars:
+		await barrier(String(b))
+
+
+## Где начать дорожку: в стороне от лагеря и без домиков Мурграда рядом.
+func _lane_start() -> int:
+	for dx in [-110, 40, -200, 130]:
+		var bx: int = World.beacon_cell.x + int(dx)
+		if bx - LANE_LEFT < 4 or bx + LANE_RIGHT > World.W - 4:
+			continue
+		var clear: bool = true
+		for h in World.village_houses:
+			var hx: float = (h as VillageHouse).door_pos().x / float(World.TILE)
+			if hx > float(bx - LANE_LEFT - 6) and hx < float(bx + LANE_RIGHT + 6):
+				clear = false
+				break
+		if clear:
+			return bx
+	return World.beacon_cell.x - 110
+
+
+# ------------------------------------------------------------------ ХОСТ
+
+func run_host() -> void:
+	ok("хост + клиент вошли", await wait_players(2, 45.0))
+	ok("прокси клиента с вводом", await wait_proxies(1, 10.0))
+	await barrier("in")
+	var p0: Player = hero_of(0)
+	if p0 == null:
+		ok("прокси клиента есть", false)
+		await _skip(BARS)
+		finish()
+		return
+	var bx: int = _lane_start()
+	var ground: int = World.surface[bx]
+	for x in range(bx - LANE_LEFT, bx + LANE_RIGHT):
+		for y in range(ground - 10, ground):
+			World.set_tile(x, y, IDs.T.AIR)
+		World.set_tile(x, ground, IDs.T.STONE)
+	var stand: Vector2 = Vector2(float(bx * World.TILE) + 8.0, float(ground * World.TILE) - 11.0)
+	var host_at: Vector2 = Vector2(stand.x - float(5 * World.TILE), stand.y)
+	player.global_position = host_at
+	player.vel = Vector2.ZERO
+	player.invuln = 1.0e9
+	await wait(0.8)
+	ok("герой клиента на дорожке, в пяти клетках от хоста", await teleport_proxy(p0, stand, 6.0))
+	while p0.inv.count_of(IDs.I.FLASK_MOUSE) > 0:
+		p0.inv.remove_id(IDs.I.FLASK_MOUSE, 1)
+	p0.inv.add(IDs.I.FLASK_MOUSE, 1)
+	p0.invuln = 1.0e9
+	share_put("host_at", [host_at.x, host_at.y])
+	UI.hud.clear_notes()
+	await barrier("placed")
+
+	# --- 1. Клиент обливает хоста.
+	await barrier("thrown", -1, LONG)
+	ok("хост: склянка героя клиента разбилась о хоста — хост мышка на срок розыгрыша, склянка ушла из рюкзака клиента",
+			await wait_until(func() -> bool: return player.is_mouse(), WAIT) and player.mouse_t <= Balance.PRANK_TIME
+			and p0.inv.count_of(IDs.I.FLASK_MOUSE) == 0 and not p0.transformed(),
+			"мышка %s, срок %.1f, склянок %d" % [player.is_mouse(), player.mouse_t, p0.inv.count_of(IDs.I.FLASK_MOUSE)])
+	ok("хост: ему сказано, кто его разыграл", note_has("Розыгрыш от %s" % p0.nick) and note_has("ты мышка"), _notes())
+	ok("хост: в строке состояния хоста форма «мышка» с битом короткого срока",
+			int(player.net_state_row(0)["form"]) == (Player.FORM_MOUSE | NetCodec.FORM_SHORT))
+
+	# --- 2. Хост обливает героя клиента.
+	player.mouse_reset()
+	player.prank_short = false
+	player.global_position = host_at
+	player.vel = Vector2.ZERO
+	await wait(0.6)
+	var slot: int = -1
+	for k in player.inv.hotbar_size:
+		if player.inv.slots[k].is_empty():
+			slot = k
+			break
+	player.inv.slots[slot] = ItemStack.new(IDs.I.FLASK_CITY, 1)
+	player.inv.selected = slot
+	await wait(0.3)
+	aim(p0.global_position)
+	await wait(0.2)
+	press_mouse(MOUSE_BUTTON_RIGHT)
+	await wait(0.15)
+	release_mouse(MOUSE_BUTTON_RIGHT)
+	ok("хост: склянка разбилась о героя клиента — прокси мячик на срок розыгрыша, хост не превратился",
+			await wait_until(func() -> bool: return p0.is_ball(), WAIT) and p0.ball_t <= Balance.PRANK_TIME
+			and not player.transformed() and player.inv.count_of(IDs.I.FLASK_CITY) == 0,
+			"мячик %s, срок %.1f" % [p0.is_ball(), p0.ball_t])
+	ok("хост: в OWN героя клиента — форма «мячик» с битом короткого срока",
+			int(p0.net_own(0, 0, false)["form"]) == (Player.FORM_BALL | NetCodec.FORM_SHORT))
+	await barrier("host_throw", -1, LONG)
+	await barrier("done")
+	p0.ball_reset()
+	share_clear(["host_at"])
+	finish()
+
+
+# ------------------------------------------------------------------ КЛИЕНТ
+
+func run_client(i: int) -> void:
+	await barrier("in")
+	await barrier("placed")
+	ok("c%d: склянка мышиного зелья от хоста — в хотбаре" % i, await wait_until(func() -> bool:
+		return player.inv.count_of(IDs.I.FLASK_MOUSE) == 1, WAIT))
+	var slot: int = slot_of(IDs.I.FLASK_MOUSE)
+	var host_hero: Player = np().heroes.get(1) as Player
+	if slot < 0 or slot >= player.inv.hotbar_size or host_hero == null:
+		ok("c%d: склянка в хотбаре, марионетка хоста есть" % i, false, "ячейка %d" % slot)
+		await _skip(BARS.slice(1))
+		finish()
+		return
+
+	# --- 1. Облить хоста.
+	player.inv.selected = slot
+	await wait(0.4)
+	aim(host_hero.global_position)
+	await wait(0.2)
+	press_mouse(MOUSE_BUTTON_RIGHT)
+	await wait(0.15)
+	release_mouse(MOUSE_BUTTON_RIGHT)
+	ok("c%d: марионетка хоста — мышка, и срок у неё короткий" % i, await wait_until(func() -> bool:
+		return host_hero.is_mouse(), WAIT) and host_hero.mouse_t <= Balance.PRANK_TIME + 0.5 and host_hero.prank_short,
+			"мышка %s, срок %.1f" % [host_hero.is_mouse(), host_hero.mouse_t])
+	ok("c%d: склянка ушла из рюкзака, сам котик" % i, await wait_until(func() -> bool:
+		return player.inv.count_of(IDs.I.FLASK_MOUSE) == 0, WAIT) and not player.transformed())
+	await barrier("thrown", -1, LONG)
+
+	# --- 2. Хост обливает клиента.
+	UI.hud.clear_notes()
+	ok("c%d: облили — мячик на короткий срок" % i, await wait_until(func() -> bool: return player.is_ball(), LONG)
+			and player.ball_t <= Balance.PRANK_TIME + 0.5 and player.prank_short,
+			"мячик %s, срок %.1f" % [player.is_ball(), player.ball_t])
+	ok("c%d: ему сказано, кто его разыграл" % i, await wait_until(func() -> bool:
+		return note_has("Розыгрыш от %s" % host_hero.nick) and note_has("ты мячик"), WAIT), _notes())
+	select_empty_slot()
+	await wait(0.5)
+	ok("c%d: плашка мячика считает короткий срок" % i, _hint_seconds() >= 1 and _hint_seconds() <= int(Balance.PRANK_TIME),
+			UI.hud.hint_text)
+	await barrier("host_throw", -1, LONG)
+	await barrier("done")
+	finish()
+
+
+func _hint_seconds() -> int:
+	var re: RegEx = RegEx.create_from_string("(\\d+) с")
+	var m: RegExMatch = re.search(UI.hud.hint_text)
+	return int(m.get_string(1)) if m != null else -100
+
+
+func _notes() -> String:
+	var out: PackedStringArray = PackedStringArray()
+	for n in UI.hud.notes:
+		out.append(String(n.get("text", "")))
+	return " | ".join(out)
