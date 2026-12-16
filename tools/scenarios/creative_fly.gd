@@ -317,7 +317,7 @@ func _clock() -> void:
 	Game.set_clock(Creative.CLOCK_RUN)
 	Game.time_of_day = 0.3
 	var day0: int = Game.day_number
-	var said: String = Game.cycle_clock()
+	var said: String = Tr.shown(Game.cycle_clock())
 	ok("кнопка времени: утро — часы встали", Game.clock_mode == Creative.CLOCK_MORNING and Game.clock_stopped()
 			and Game.phase_name() == "УТРО" and said.contains("утро") and said.contains("стоят"), said)
 	var t0: float = Game.time_of_day
@@ -326,7 +326,7 @@ func _clock() -> void:
 			and _hud.day_label() == "Мастерская — УТРО · стоит", "%s; %.4f → %.4f" % [_hud.day_label(), t0, Game.time_of_day])
 	Game.cycle_clock()
 	var day_ok: bool = Game.clock_mode == Creative.CLOCK_DAY and Game.phase_name() == "ДЕНЬ"
-	said = Game.cycle_clock()
+	said = Tr.shown(Game.cycle_clock())
 	ok("дальше день и ночь; смена при этом не считается", day_ok and Game.clock_mode == Creative.CLOCK_NIGHT
 			and Game.is_night() and Game.phase_name() == "НОЧЬ" and Game.day_number == day0 and said.contains("ночь"),
 			"смена %d → %d" % [day0, Game.day_number])
@@ -381,7 +381,7 @@ func _clock() -> void:
 	ok("в обычной игре та же горелка объявляет цель и открывает цвет", in_game,
 			"этап %d, цвета %d" % [Game.objective_stage, _hud.colors_seen])
 	remove_machine(burner_cell)
-	said = Game.cycle_clock()
+	said = Tr.shown(Game.cycle_clock())
 	var t1: float = Game.time_of_day
 	await wait(1.0)
 	ok("ещё раз — время пошло само", Game.clock_mode == Creative.CLOCK_RUN and not Game.clock_stopped()
@@ -403,7 +403,7 @@ func _clock() -> void:
 	Game.creative = false
 	var reset: bool = Game.clock_mode == Creative.CLOCK_RUN
 	Game.time_of_day = 0.3
-	var none: String = Game.cycle_clock()
+	var none: String = Tr.shown(Game.cycle_clock())
 	key_event(KEY_T)
 	await wait(0.2)
 	var untouched: bool = none == "" and Game.clock_mode == Creative.CLOCK_RUN and Game.time_of_day > 0.29 and Game.time_of_day < 0.32

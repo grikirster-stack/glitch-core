@@ -129,7 +129,7 @@ func _check(mode: int) -> void:
 			on_ground = on_ground and World.is_solid_cell(c)
 		ok("%s: таблички стоят на земле" % name, on_ground)
 	# Подсказка «вверх/вниз».
-	var hint: String = Game.village_hint_text(World.spawn_point)
+	var hint: String = Tr.shown(Game.village_hint_text(World.spawn_point))
 	if mode == World.V_SKY:
 		ok("подсказка: остров — «вверх ↑»", hint.contains("вверх"), hint)
 	elif mode == World.V_DEEP:

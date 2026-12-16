@@ -1659,7 +1659,7 @@ func _compute_tracker() -> void:
 	if Game.relay_active:
 		st = Game.OBJECTIVE_STAGES
 	tracker_stage = st
-	tracker_title = String(Game.OBJECTIVE_TITLES[st])
+	tracker_title = tr(String(Game.OBJECTIVE_TITLES[st]))
 	var have: int = 0
 	var need: int = 1
 	var words: String = ""
