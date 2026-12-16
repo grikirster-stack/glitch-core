@@ -17,6 +17,8 @@ extends SceneTree
 ##   * docs/img/shots/clockwork_deeds.png — дела: котик ставит забор блоками из сундука у пульта
 ##     (перелезает третий столб), второй докрасил коридор до стены, третий копает тоннель в
 ##     стене. Ленты идут по-настоящему: кадр снят, когда у каждого выполнено нужное число команд.
+##   * docs/img/shots/clockwork_kick.png — мячик (этап 7): котик лентой «шаг, пни» пнул мячик в
+##     ворота — над ними «ГОЛ!», мячик в сетке, над пультом лента с «пни».
 ##   * docs/img/shots/clockwork_cards.png — перфокарты поверх окна пульта: вкладка «этого
 ##     мира» с картами хозяина мира и игроков, выбрана «Лестница». Отдельный запуск — с ключом
 ##     --cards и миром «Заводной двор»: `-- --seed=31337 --cards --world=res://worlds/clockwork_yard.json`.
@@ -47,6 +49,11 @@ const OUT_LOOPS: String = "res://docs/img/shots/clockwork_loops.png"
 const OUT_CARDS: String = "res://docs/img/shots/clockwork_cards.png"
 const OUT_DEEDS: String = "res://docs/img/shots/clockwork_deeds.png"
 const OUT_TASKS: String = "res://docs/img/shots/clockwork_tasks.png"
+const OUT_KICK: String = "res://docs/img/shots/clockwork_kick.png"
+## Кадр мячика: полоса с воротами и пультом; гола ждать не дольше стольких кадров.
+const KICK_ZOOM: float = 4.4
+const KICK_CROP: Rect2i = Rect2i(0, 130, 1280, 460)
+const KICK_FRAMES: int = 600
 ## Кадр дел: три дорожки, как в первом кадре; ждать его не дольше стольких кадров.
 const DEEDS_ZOOM: float = 3.4
 const DEEDS_FRAMES: int = 900
@@ -171,6 +178,8 @@ func _run() -> void:
 	print("clockwork_shot: %s (%d)" % [_path(OUT_LOOPS), e5])
 	var e6: int = await _deeds(o + Vector2i(-88, 2), player.get("camera") if player != null else null)
 	print("clockwork_shot: %s (%d)" % [_path(OUT_DEEDS), e6])
+	var e8: int = await _kick(o + Vector2i(80, 2), player.get("camera") if player != null else null)
+	print("clockwork_shot: %s (%d)" % [_path(OUT_KICK), e8])
 	if player != null and player.get("camera") != null:
 		(player.get("camera") as Camera2D).global_position = world.cell_to_world(o + Vector2i(8, 4))
 		(player.get("camera") as Camera2D).reset_smoothing()
@@ -216,7 +225,7 @@ func _run() -> void:
 		else:
 			e7 = await _tasks_page(ui, player)
 			print("clockwork_shot: %s (%d)" % [_path(OUT_TASKS), e7])
-	quit(0 if e1 == OK and e2 == OK and e3 == OK and e4 == OK and e5 == OK and e6 == OK and e7 == OK else 1)
+	quit(0 if e1 == OK and e2 == OK and e3 == OK and e4 == OK and e5 == OK and e6 == OK and e7 == OK and e8 == OK else 1)
 
 
 ## Задачки: журнал на «Находках», карточка пульта долистана до задачек; три задачки решены.
@@ -408,6 +417,57 @@ func _deeds(at: Vector2i, cam: Camera2D) -> int:
 		n.visible = true
 	if cam != null:
 		cam.zoom = zoom
+	return err
+
+
+## Мячик (этап 7): ворота открыты вправо, правее — мячик и пульт, котик у пульта слева и
+## смотрит на ворота. Лента «шаг, пни» идёт по-настоящему: котик подходит к мячику и бьёт, мячик
+## влетает в ворота. Кадр — через треть секунды после гола: над воротами «ГОЛ!», мячик в сетке.
+func _kick(at: Vector2i, cam: Camera2D) -> int:
+	for x in range(at.x - 6, at.x + 16):
+		for y in range(at.y - 8, at.y + 4):
+			world.set_tile(x, y, IDs.T.AIR)
+		world.set_tile(x, at.y + 1, IDs.T.STONE)
+	var goal = _machine("Goal", at + Vector2i(1, 0), 0)
+	var con = _put(at + Vector2i(8, 0), 2, [])
+	if goal == null or con == null:
+		return FAILED
+	# Мячик — во второй клетке перед котиком: «шаг» подводит котика вплотную, «пни» бьёт.
+	var balls: GDScript = load("res://scripts/entities/toy_ball.gd")
+	var radius: float = float(balls.get_script_constant_map()["RADIUS"])
+	var spot: Vector2 = Vector2(float((at.x + 5) * world.TILE) + 8.0, float((at.y + 1) * world.TILE) - radius - 0.5)
+	var ball = balls.call("create", spot, Vector2.ZERO)
+	world.call("add_world_node", ball)
+	ball.global_position = spot
+	ball.set("vel", Vector2.ZERO)
+	var zoom: Vector2 = cam.zoom if cam != null else Vector2.ONE
+	if cam != null:
+		cam.zoom = Vector2(KICK_ZOOM, KICK_ZOOM)
+		cam.global_position = world.cell_to_world(at + Vector2i(5, -2))
+		cam.reset_smoothing()
+	var fogs: Array = []
+	for n in current_scene.get_children():
+		if n.get_script() != null and n.get_script().get_global_name() == "FogLayer" and n.visible:
+			n.visible = false
+			fogs.append(n)
+	await _frames(20)
+	con.call("set_tape", "шаг пни")
+	con.call("run")
+	var scored: bool = false
+	for i in KICK_FRAMES:
+		if int(goal.get("score")) >= 1:
+			scored = true
+			break
+		await process_frame
+	if not scored:
+		push_error("clockwork_shot: гола нет — мячик в %s" % str(ball.global_position))
+	await _frames(20)
+	var err: int = _save(OUT_KICK, KICK_CROP) if scored else FAILED
+	for n in fogs:
+		n.visible = true
+	if cam != null:
+		cam.zoom = zoom
+	ball.queue_free()
 	return err
 
 

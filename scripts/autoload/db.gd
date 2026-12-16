@@ -684,6 +684,10 @@ func _build_item_defs() -> void:
 	# "wave:", ПКМ где угодно — выпить; герой на полминуты мышка.
 	_add_item_def(IDs.I.CAULDRON, "Котёл", Color("#C8743A"), "cauldron", 5, "machine:Cauldron")   # i18n: таблица
 	_add_item_def(IDs.I.MOUSE_POTION, "Мышиное зелье", Color("#B985F2"), "potion", 10, "wave:mouse")   # i18n: таблица
+	# Склянка воды (#1058, #967 п. 4): пустую наполняют у воды (место "flask:" — ПКМ по воде), полную
+	# бросают (место "throw:"): летит дугой, разбивается и выливает воду — на лаву, издалека.
+	_add_item_def(IDs.I.FLASK, "Склянка", Color("#BFE3EC"), "flask", 20, "flask:empty")   # i18n: таблица
+	_add_item_def(IDs.I.FLASK_WATER, "Склянка воды", Color("#BFE3EC"), "flask_water", 20, "throw:flask")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -873,6 +877,8 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.WORK_ROD, 1, {IDs.I.LOG: 3, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "copper")
 	# Ведро — два медных слитка; бочка — клёпки из брёвен и железный обруч.
 	_recipe(IDs.I.BUCKET, 1, {IDs.I.COPPER_INGOT: 2}, "hand", 0.0, "", "copper")
+	# Склянки (#1058): из стекла лапками, две на кусок. Строка — со стеклом в рюкзаке.
+	_recipe(IDs.I.FLASK, Balance.FLASK_OUT, {IDs.I.GLASS: 1}, "hand", 0.0, "", "seen")
 	_recipe(IDs.I.RAIN_BARREL, 1, {IDs.I.LOG: 6, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "iron")
 	# Почтовая площадка: строка появляется, когда в руках побывал прилавок — кто торгует с
 	# соседями, тому пора торговать с другими краями.
@@ -3790,6 +3796,26 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 					_px(img, x, y, c if (x + y) % 2 == 0 else c.darkened(0.3))
 			_px(img, 8, 2, Color("#4E7A3A"))
 			_px(img, 9, 1, Color("#4E7A3A"))
+		"flask", "flask_water":
+			# Склянка: круглое донце, узкое горлышко с пробкой; с водой — голубая вода до плечиков.
+			var glass: Color = c
+			var rim: Color = c.darkened(0.45)
+			for y in range(7, 15):
+				var hw: int = [3, 4, 5, 5, 5, 5, 4, 3][y - 7]
+				for x in range(8 - hw, 8 + hw):
+					var edge: bool = x == 8 - hw or x == 8 + hw - 1 or y == 14
+					var water: bool = shape == "flask_water" and y >= 9 and not edge
+					_px(img, x, y, rim if edge else (Color("#4FA3D9") if water else glass.lightened(0.35)))
+			for y in range(3, 7):
+				_px(img, 6, y, rim)
+				_px(img, 9, y, rim)
+				_px(img, 7, y, glass.lightened(0.35))
+				_px(img, 8, y, glass.lightened(0.35))
+			for x in range(6, 10):
+				_px(img, x, 2, Color("#B07A4A"))   # пробка
+				_px(img, x, 1, Color("#8A5A34"))
+			_px(img, 6, 9, Color.WHITE)   # блик на стекле
+			_px(img, 6, 10, Color.WHITE)
 		"bucket", "bucket_water", "bucket_fish":
 			# Жестяное ведро с дужкой; с водой — голубая гладь, с рыбкой — из воды торчит хвост.
 			for y in range(6, 14):
