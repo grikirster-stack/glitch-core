@@ -101,6 +101,10 @@ msgid "Горное зелье"
 msgstr "Mountain potion"
 
 #: scripts/autoload/db.gd
+msgid "Городское зелье"
+msgstr "City potion"
+
+#: scripts/autoload/db.gd
 msgid "Гриб"
 msgstr "Mushroom"
 
@@ -6777,6 +6781,10 @@ msgid "Возьми в лапу и выпей: полминуты ты мышк�
 msgstr "Hold and drink: half a minute as a mouse — fit through gaps, unseen by shadows"
 
 #: scripts/core/item_notes.gd
+msgid "Возьми в лапу и выпей: полминуты ты мячик — скачешь и отскакиваешь от стен"
+msgstr "Hold and drink: half a minute as a ball — you bounce off walls"
+
+#: scripts/core/item_notes.gd
 msgid "Возьми в лапу и выпей: полминуты ты пингвин — подо льдом воздух не кончается"
 msgstr "Hold and drink: half a minute as a penguin — air lasts under the ice"
 
@@ -6819,6 +6827,10 @@ msgstr "Hold the potion and drink it: for {potion_s} seconds your kitty turns in
 #: scripts/core/item_notes.gd
 msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет мышкой"
 msgstr "Hold the potion and drink it: for {potion_s} seconds your kitty turns into a mouse"
+
+#: scripts/core/item_notes.gd
+msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет мячиком"
+msgstr "Hold the potion and drink it: for {potion_s} seconds your kitty turns into a ball"
 
 #: scripts/core/item_notes.gd
 msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет пингвином"
@@ -6981,6 +6993,10 @@ msgid "Доски: пол, стены и мостки домика. Из одн�
 msgstr "Planks for a house's floor, walls and decks. One plank makes four plank walls"
 
 #: scripts/core/item_notes.gd
+msgid "Друг взмахнёт лапой — пнёт мячик. Лапок нет: не копает. Падать не больно"
+msgstr "A friend's paw swing kicks the ball. No paws: no digging. Falls don't hurt"
+
+#: scripts/core/item_notes.gd
 msgid "Другой лепесток — другой цвет, прежний вернётся в рюкзак. Топлива фонарик не просит"
 msgstr "Another petal, another color: the old one goes back to your backpack. It needs no fuel"
 
@@ -6991,6 +7007,10 @@ msgstr "It is brewed only in a cauldron in Lava Land: the cauldron there has its
 #: scripts/core/item_notes.gd
 msgid "Его варят только в котле Гор: там у котла свой секретный рецепт"
 msgstr "It is brewed only in a cauldron in the Mountains, by its own secret recipe"
+
+#: scripts/core/item_notes.gd
+msgid "Его варят только в котле Города котиков: там у котла свой секретный рецепт"
+msgstr "It is brewed only in a Cat City cauldron, by its own secret recipe"
 
 #: scripts/core/item_notes.gd
 msgid "Его варят только в котле Грибного леса: там у котла свой секретный рецепт"
@@ -7275,6 +7295,10 @@ msgstr "A soft metal: a pickaxe, a chest, mirrors, circuit blocks"
 #: scripts/core/item_notes.gd
 msgid "Мячик влетел спереди — гол: счёт растёт, ворота сами выкатят мячик обратно на поле"
 msgstr "Ball in from the front — goal! The score goes up and the goal rolls the ball back out"
+
+#: scripts/core/item_notes.gd
+msgid "Мячик скачет сам: держи пробел — выше, S — катится. От стен отскакивает"
+msgstr "The ball bounces by itself: hold Space — higher, S — roll. It bounces off walls"
 
 #: scripts/core/item_notes.gd
 msgid "На дне шахты не больно падать с {rubber_safe1}, {rubber_safe2} и {rubber_safe3} клеток — по толщине. Выше — урон вдвое меньше"
@@ -7947,6 +7971,10 @@ msgstr "brew it in a Lava Land cauldron by the world's secret recipe"
 #: scripts/core/item_notes.gd
 msgid "свари в котле Гор по секретному рецепту этого мира"
 msgstr "brew it in a Mountains cauldron by the world's secret recipe"
+
+#: scripts/core/item_notes.gd
+msgid "свари в котле Города котиков по секретному рецепту мира"
+msgstr "brew it in a Cat City cauldron by the world's secret recipe"
 
 #: scripts/core/item_notes.gd
 msgid "свари в котле Грибного леса по секретному рецепту этого мира"
@@ -8838,6 +8866,10 @@ msgstr "A secret! Fish hidden under the pillow: +2"
 #: scripts/entities/house_interior.gd
 msgid "Старая книжка с рецептами: «Горное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл»."
 msgstr "An old recipe book: “Mountain potion of our land. One of the three gifts is {gift}. The gardener and the cauldron know the rest.”"
+
+#: scripts/entities/house_interior.gd
+msgid "Старая книжка с рецептами: «Городское зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл»."
+msgstr "An old recipe book: “City potion of our land. One of the three gifts is {gift}. The gardener and the cauldron know the rest.”"
 
 #: scripts/entities/house_interior.gd
 msgid "Старая книжка с рецептами: «Грибное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл»."
@@ -9834,6 +9866,14 @@ msgid "Ты мышка! Беги: тени тебя не замечают. Ла�
 msgstr "You are a mouse! Run: shadows do not notice you. Tiny paws — no digging, no building."
 
 #: scripts/entities/player.gd
+msgid "Ты мячик! Скачешь сам: держи «прыжок» — выше, вниз — катиться. Друзья могут пнуть. Полминуты."
+msgstr "You are a ball! You bounce by yourself: hold “jump” — higher, down — roll. Friends can kick you. Half a minute."
+
+#: scripts/entities/player.gd
+msgid "Ты мячик! Скачешь сам: держи пробел — выше, S — катиться. Друзья могут пнуть. Полминуты."
+msgstr "You are a ball! You bounce by yourself: hold Space — higher, S — roll. Friends can kick you. Half a minute."
+
+#: scripts/entities/player.gd
 msgid "Ты пингвин! Под водой воздух не кончается, по снегу едешь на пузе. Полминуты."
 msgstr "You are a penguin! Air lasts under water, and you slide on your belly over snow. Half a minute."
 
@@ -10260,6 +10300,10 @@ msgid "Готово: «Горное зелье»! Возьми в лапу и в
 msgstr "Done: a Mountain potion! Hold it and drink — you will sense ore through stone."
 
 #: scripts/machines/cauldron.gd
+msgid "Готово: «Городское зелье»! Возьми в лапу и выпей — поскачешь мячиком."
+msgstr "Done: a City potion! Hold it and drink — you will bounce as a ball."
+
+#: scripts/machines/cauldron.gd
 msgid "Готово: «Грибное зелье»! Возьми в лапу и выпей — поползёшь по стенам и потолку."
 msgstr "Done: a Mushroom potion! Hold it and drink — you will crawl on walls and ceilings."
 
@@ -10336,6 +10380,10 @@ msgid "Секретный рецепт края найден: %s! Вышло «�
 msgstr "You found the land's secret recipe: %s! Out came a Mountain potion — drink it and look for ore."
 
 #: scripts/machines/cauldron.gd
+msgid "Секретный рецепт края найден: %s! Вышло «Городское зелье» — выпей и скачи по крышам."
+msgstr "You found the land's secret recipe: %s! Out came a City potion — drink it and bounce over the roofs."
+
+#: scripts/machines/cauldron.gd
 msgid "Секретный рецепт края найден: %s! Вышло «Грибное зелье» — выпей и ползи по потолку."
 msgstr "You found the land's secret recipe: %s! Out came a Mushroom potion — drink it and crawl on the ceiling."
 
@@ -10358,6 +10406,10 @@ msgstr "The land's secret recipe is found: %s. Any cauldron will show it."
 #: scripts/machines/cauldron.gd
 msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Горное зелье»."
 msgstr "This land's secret recipe: %s. Add the gifts one by one — the cauldron brews a Mountain potion."
+
+#: scripts/machines/cauldron.gd
+msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Городское зелье»."
+msgstr "This land's secret recipe: %s. Add the gifts one by one — the cauldron brews a City potion."
 
 #: scripts/machines/cauldron.gd
 msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Грибное зелье»."
@@ -15283,6 +15335,10 @@ msgid "ПКМ — выпить зелье: поползёшь по стенам 
 msgstr "Right click — drink the potion: crawl on walls and ceilings"
 
 #: scripts/ui/hud.gd
+msgid "ПКМ — выпить зелье: поскачешь мячиком"
+msgstr "Right click — drink the potion: bounce as a ball"
+
+#: scripts/ui/hud.gd
 msgid "ПКМ — выпить зелье: почуешь руду сквозь камень"
 msgstr "Right click — drink the potion: sense ore through stone"
 
@@ -15595,6 +15651,10 @@ msgid "Тапни — выпить зелье: поползёшь по стен�
 msgstr "Tap — drink the potion: crawl on walls and ceilings"
 
 #: scripts/ui/hud.gd
+msgid "Тапни — выпить зелье: поскачешь мячиком"
+msgstr "Tap — drink the potion: bounce as a ball"
+
+#: scripts/ui/hud.gd
 msgid "Тапни — выпить зелье: почуешь руду сквозь камень"
 msgstr "Tap — drink the potion: sense ore through stone"
 
@@ -15613,6 +15673,14 @@ msgstr "You are a mole — ore shows through stone! %d s left"
 #: scripts/ui/hud.gd
 msgid "Ты мышка — беги! Ещё %d с"
 msgstr "You are a mouse — run! %d s left"
+
+#: scripts/ui/hud.gd
+msgid "Ты мячик — скачи! «Прыжок» — выше, вниз — катиться. Ещё %d с"
+msgstr "You are a ball — bounce! “Jump” — higher, down — roll. %d s left"
+
+#: scripts/ui/hud.gd
+msgid "Ты мячик — скачи! Пробел — выше, S — катиться. Ещё %d с"
+msgstr "You are a ball — bounce! Space — higher, S — roll. %d s left"
 
 #: scripts/ui/hud.gd
 msgid "Ты пингвин — под водой воздух не кончается! Ещё %d с"

@@ -717,6 +717,25 @@ const MOLE_SENSE_PERIOD: float = 0.5
 ## Грибное зелье Грибного леса (ADR-029 § 17): POTION_TIME секунд котик — улитка. Ползёт по полу,
 ## стенам и потолку со скоростью SNAIL_SPEED_K шага котика; прыгать и копать не может.
 const SNAIL_SPEED_K: float = 0.5
+## Городское зелье Города котиков (ADR-029 § 18): POTION_TIME секунд котик — мячик. На земле сам
+## подпрыгивает на BALL_CAT_HOP px/с (почти две клетки, v² / 2g); упал — отскакивает с долей
+## удара BALL_CAT_BOUNCE_K, но не ниже прыжка на месте. Прыжок зажат — раскачка: доля удара
+## BALL_CAT_PUMP_K, не меньше BALL_CAT_HOP · BALL_CAT_HELD_K (почти пять клеток), до
+## BALL_CAT_BOUNCE_MAX px/с (девять клеток). От стен и потолка — с долей BALL_CAT_WALL_K, если
+## влетел быстрее BALL_CAT_WALL_MIN px/с. Катится в BALL_CAT_SPEED_K раз быстрее шага котика.
+## Друг пинает мячик взмахом лапы: BALL_CAT_KICK px/с от себя в сторону курсора, вверх — не
+## меньше доли BALL_CAT_KICK_UP. Курсор — не дальше BALL_CAT_AIM px от коробки мячика.
+const BALL_CAT_HOP: float = 230.0
+const BALL_CAT_BOUNCE_K: float = 0.8
+const BALL_CAT_PUMP_K: float = 1.15
+const BALL_CAT_HELD_K: float = 1.6
+const BALL_CAT_BOUNCE_MAX: float = 520.0
+const BALL_CAT_WALL_K: float = 0.8
+const BALL_CAT_WALL_MIN: float = 60.0
+const BALL_CAT_SPEED_K: float = 1.15
+const BALL_CAT_KICK: float = 420.0
+const BALL_CAT_KICK_UP: float = 0.35
+const BALL_CAT_AIM: float = 12.0
 
 # ---------------------------------------- Котёнок на крыше (docs/adr/0027-roof-kitten.md)
 ## Событие дня в Мурграде: малыш жителя сидит на крыше своего дома и боится слезть. Наград

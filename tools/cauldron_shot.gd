@@ -18,6 +18,8 @@ extends SceneTree
 ##   туман, а в нём проступают жилы руды (--ore; запуск с --biome=mountains).
 ##   docs/img/shots/snail.png — грибное зелье Грибного леса (§ 17): улитка ползёт вниз головой
 ##   под каменной плитой над ямой (--snail; запуск с --biome=mushroom).
+##   docs/img/shots/city_ball.png — городское зелье Города котиков (§ 18): мячик скачет по
+##   карнизу дома — только что отскочил (--ball; запуск с --biome=city).
 ## Ключи: --out=путь — куда записать.
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
@@ -29,6 +31,7 @@ const OUT_LAVA: String = "res://docs/img/shots/salamander.png"
 const OUT_ICE: String = "res://docs/img/shots/penguin.png"
 const OUT_ORE: String = "res://docs/img/shots/mole.png"
 const OUT_SNAIL: String = "res://docs/img/shots/snail.png"
+const OUT_BALL: String = "res://docs/img/shots/city_ball.png"
 ## На сколько клеток правее места высадки стоит сцена; лаз — за краем площадки лагеря, где
 ## нет ни ящиков, ни фонарей.
 const SIDE: int = 8
@@ -77,6 +80,7 @@ func _run() -> void:
 	var ice: bool = false
 	var ore: bool = false
 	var snail: bool = false
+	var ball: bool = false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
@@ -90,8 +94,12 @@ func _run() -> void:
 			ore = true
 		elif a == "--snail":
 			snail = true
+		elif a == "--ball":
+			ball = true
 	if out == "":
 		out = OUT_LAVA if lava else (OUT_ICE if ice else (OUT_ORE if ore else (OUT_SNAIL if snail else (OUT_HOLE if hole else OUT))))
+		if ball:
+			out = OUT_BALL
 	var player: Node2D = current_scene.get("player")
 	var zoom: Node = player.get("view_zoom")
 	zoom.call("skip_intro")
@@ -113,7 +121,7 @@ func _run() -> void:
 	hud.call("clear_notes")
 	var tile: float = 16.0
 	# Правее Большого дерева: на светлом небе видны и кромки котлов, и ушки мышки.
-	var side: int = SIDE_LAVA if lava or snail else (SIDE_ICE if ice else (SIDE_HOLE if hole else SIDE))
+	var side: int = SIDE_LAVA if lava or snail or ball else (SIDE_ICE if ice else (SIDE_HOLE if hole else SIDE))
 	player.global_position += Vector2(tile * float(side), 0.0)
 	player.set("vel", Vector2.ZERO)
 	await _frames(6)
@@ -122,6 +130,8 @@ func _run() -> void:
 		await _ore_scene(world, player, here, zoom)
 	elif snail:
 		await _snail_scene(world, player, here)
+	elif ball:
+		await _ball_scene(world, player, here)
 	elif lava:
 		await _lava_scene(world, player, here)
 	elif ice:
@@ -296,6 +306,63 @@ func _snail_scene(world: Node, player: Node2D, here: Vector2i) -> void:
 	player.set("_snail_ceil", true)
 	root.get_node("UI").get("hud").call("clear_notes")
 	await _frames(30)
+
+
+## Мячик (городское зелье, § 18) скачет по карнизу ближнего дома: сел на карниз и только что
+## отскочил — ещё сплющенный; плашка говорит, как скакать. Кадр — на лету: физика героя стоит.
+## Домов с карнизами рядом нет — мостовая и дощатая стенка, от которой мячик отлетает.
+func _ball_scene(world: Node, player: Node2D, here: Vector2i) -> void:
+	var cornice: PackedVector2Array = _cornice(world, player.global_position.x)
+	player.call("ball_begin", 23.6)
+	if cornice.size() == 2:
+		player.global_position = Vector2((cornice[0].x + cornice[1].x) * 0.5 - 56.0, cornice[0].y - 11.0 - 24.0)
+		player.set("vel", Vector2(40.0, 0.0))
+		player.set("facing", 1)
+		player.set("on_ground", false)
+		var b0: int = int(player.get("ball_bounces"))
+		for i in 180:
+			await process_frame
+			if int(player.get("ball_bounces")) > b0:
+				break
+		await _frames(4)
+	else:
+		for dx in range(-3, 14):
+			world.call("set_tile", here.x + dx, here.y + 1, IDs.T.STONE)
+			for up in range(0, 9):
+				world.call("set_tile", here.x + dx, here.y - up, IDs.T.AIR)
+		for up in range(0, 6):
+			world.call("set_tile", here.x + 10, here.y - up, IDs.T.PLANKS)
+		player.global_position = Vector2(float((here.x + 9) * 16) + 5.0, float((here.y + 1) * 16) - 11.0 - 38.0)
+		player.set("vel", Vector2(-160.0, -150.0))
+		player.set("facing", -1)
+		player.set("on_ground", false)
+		player.set("_ball_squash", 0.09)
+	player.set_physics_process(false)
+	player.queue_redraw()
+	root.get_node("UI").get("hud").call("clear_notes")
+	await _frames(30)
+
+
+## Ровный карниз ближнего к x дома, не ниже второго этажа и шириной от четырёх клеток: две точки
+## [левая, правая] в мире. Нет такого — пусто.
+func _cornice(world: Node, x: float) -> PackedVector2Array:
+	var best: PackedVector2Array = PackedVector2Array()
+	var best_d: float = INF
+	for h in world.get("village_houses"):
+		if not is_instance_valid(h):
+			continue
+		var floor_y: float = (h.get("floor_left") as Vector2).y
+		for l in h.call("ledges"):
+			var line: PackedVector2Array = l
+			if line.size() != 2 or absf(line[0].y - line[1].y) > 0.5 or line[1].x - line[0].x < 64.0:
+				continue
+			if floor_y - line[0].y < 80.0:
+				continue
+			var d: float = absf((line[0].x + line[1].x) * 0.5 - x) + (floor_y - line[0].y) * 0.5
+			if d < best_d:
+				best_d = d
+				best = line
+	return best
 
 
 func _frames(n: int) -> void:
