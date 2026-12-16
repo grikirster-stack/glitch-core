@@ -56,7 +56,7 @@ const PICK_TITLES: Array = ["Что брать из сундука? Покажи
 		"В рюкзаке пусто: показать нечего. Положи туда вещь — и покажи её котику"]
 ## Слова команд по-английски — по номерам команд (ClockworkConsole.Cmd).
 const WORDS: Array = ["", "step", "turn", "wait", "up", "down", "take", "put", "repeat", "while", "if", "else", "end",
-		"paint", "place", "dig"]
+		"paint", "place", "dig", "kick"]
 
 
 ## Герой клиента сетевого мира: у него свой пир и рюкзак.
@@ -189,7 +189,7 @@ func _words() -> void:
 	for reason in range(1, ClockworkConsole.WHY_TEXT.size()):
 		if has_cyrillic(ClockworkConsole.why_word(reason)):
 			left.append(ClockworkConsole.why_word(reason))
-	ok("по-английски: пятнадцать команд зовутся step, turn, wait … dig; русских слов нет ни у команд, ни у причин отказа",
+	ok("по-английски: шестнадцать команд зовутся step, turn, wait … dig, kick; русских слов нет ни у команд, ни у причин отказа",
 			words == WORDS and left.is_empty(), "%s | %s" % [str(words), " | ".join(left)])
 	var off: PackedStringArray = _words_off()
 	ok("по-английски: слова команд и причин не совпадают, объяснение команды начинается со слова на её кнопке",
@@ -439,7 +439,7 @@ func _cards() -> void:
 	var code: String = _w.last_code
 	var code_note: String = _w.note
 	var bad: PackedStringArray = PackedStringArray()
-	for source in ["привет", ClockworkCards.PREFIX, ClockworkCards.PREFIX + "EBAQ"]:
+	for source in ["привет", ClockworkCards.PREFIX, ClockworkCards.PREFIX + "ICAg"]:
 		if _w.paste_code(String(source)) or has_cyrillic(_w.note) or not _w.note.begins_with("The card was not pasted: ") \
 				or not _w.note.ends_with(ClockworkCards.last_error + "."):
 			bad.append("«%s» → «%s»" % [source, _w.note])

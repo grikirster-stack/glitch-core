@@ -75,7 +75,7 @@ func _collect() -> void:
 	if place == "" or World.machines.has(hover):
 		return
 	# Ведро не ставится: под курсором — рамка клетки, зелёная там, где оно сработает.
-	if place.begins_with("bucket:"):
+	if place.begins_with("bucket:") or place.begins_with("flask:"):   # и пустая склянка (#1058)
 		_ghost = {"cell": hover, "item": 0, "ok": bool(player.call("can_bucket_at", hover)), "shape": -1}
 		return
 	# Шейпер (docs/ski.md): под курсором — контур формы, в которую превратится снег.

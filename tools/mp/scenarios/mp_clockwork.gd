@@ -124,7 +124,7 @@ func run_host() -> void:
 			m.where() if m != null else Vector2i.ZERO, pl != null and pl.on])
 	ok("хост: пуск лучом — задачка хозяина мира: «По сигналу» решена у хоста, котик говорит об этом ему",
 			ClockworkTasks.has("beam") and ClockworkTasks.count() == 1
-			and note_has("Задачка котика решена: «По сигналу». Решено 1 из 12."), "решено %d" % ClockworkTasks.count())
+			and note_has("Задачка котика решена: «По сигналу». Решено 1 из 13."), "решено %d" % ClockworkTasks.count())
 	await barrier("beamed")
 	# Этап 3а: второй пульт, перед котиком сундук с яблоками, за сундуком — ступенька.
 	var hc: Vector2i = cc + Vector2i(7, 0)
@@ -307,7 +307,7 @@ func run_client(_i: int) -> void:
 			await wait_until(func() -> bool: return ClockworkTasks.has("first"), 5.0) and ClockworkTasks.count() == 1
 			and _task_events() == [ClockworkTasks.mask_of(["first"])], "решено %d, события %s" % [ClockworkTasks.count(), str(_task_events())])
 	ok("c0: о задачке клиенту говорит его устройство: строка со своим счётом и где лежат остальные",
-			note_has("Задачка котика решена: «Первая программа». Решено 1 из 12.")
+			note_has("Задачка котика решена: «Первая программа». Решено 1 из 13.")
 			and note_has("Остальные задачки — в журнале: «Находки», карточка пульта."))
 	await barrier("ran")
 	m.command(player, ClockworkConsole.ACT_HOME, 0)
@@ -329,6 +329,14 @@ func run_client(_i: int) -> void:
 	ok("c0: «на место» — котик у пульта и у клиента", await wait_until(func() -> bool:
 		return m.at_home and m.state == ClockworkConsole.St.IDLE and m.where() == Vector2i(1, 0), 6.0),
 			"котик %s" % m.where())
+	# «Пни» (этап 7) — команда второго ряда: окно клиента ставит её своим действием ACT_INSERT_X.
+	m.command(player, ClockworkConsole.ACT_CLEAR, 0)
+	var kick: Array = ClockworkConsole.insert_op(0, ClockworkConsole.Cmd.KICK)
+	m.command(player, int(kick[0]), int(kick[1]))
+	ok("c0: «пни» из окна клиента (ACT_INSERT_X) встала на ленту хоста и вернулась клиенту", await wait_until(func() -> bool:
+		return m.tape_text() == "пни", 5.0), m.tape_text())
+	m.command(player, ClockworkConsole.ACT_CLEAR, 0)
+	await wait_until(func() -> bool: return m.tape_len() == 0, 5.0)
 	await barrier("homed")
 	await barrier("wired")
 	var wired = share_get("clockwork_beam")
@@ -451,7 +459,7 @@ func run_client(_i: int) -> void:
 	ok("c0: «повтори 3, шаг» — «Три круга» клиента: в маске хоста и решённая раньше «Первая программа», о ней котик молчит",
 			await wait_until(func() -> bool: return ClockworkTasks.has("repeat"), 5.0) and ClockworkTasks.count() == 2
 			and not _task_events().is_empty() and int(_task_events().back()) == ClockworkTasks.mask_of(["first", "repeat"])
-			and note_has("Задачка котика решена: «Три круга». Решено 2 из 12."),
+			and note_has("Задачка котика решена: «Три круга». Решено 2 из 13."),
 			"решено %d, события %s" % [ClockworkTasks.count(), str(_task_events())])
 	await barrier("repeated")
 	UI.open_clockwork(lm)
@@ -488,7 +496,7 @@ func run_client(_i: int) -> void:
 			and ClockworkCards.mine().size() == 1 and ClockworkCards.text(Game.world_cards[0]) == "пока, шаг, конец",
 			"%s | своих %d" % [str(Game.world_cards), ClockworkCards.mine().size()])
 	ok("c0: «Перфокарту» клиент решает сам: карту он записывает у себя, хост тут ни при чём", ClockworkTasks.has("card")
-			and ClockworkTasks.count() == 3 and note_has("Задачка котика решена: «Перфокарта». Решено 3 из 12."),
+			and ClockworkTasks.count() == 3 and note_has("Задачка котика решена: «Перфокарта». Решено 3 из 13."),
 			"решено %d" % ClockworkTasks.count())
 	await barrier("carded")
 	ok("c0: карта хоста доехала до клиента; название от игрока к другим не идёт", await wait_until(func() -> bool:

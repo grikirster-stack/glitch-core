@@ -86,9 +86,12 @@ func _flat_world() -> void:
 	regen_world(sd)
 	await wait(0.2)
 	var flat: Dictionary = _census()
+	# Леса почти нет: на холсте остаются деревья у лагеря и в Мурграде (около пяти). В обычном
+	# мире деревьев не меньше World.TREES_MIN (22): на сиде, где их ровно столько, «впятеро
+	# меньше» не выходило бы — сравниваем вчетверо.
 	ok("ровная площадка: поверхность ровная, пещер и руды нет, леса почти нет — а лагерь и Мурград на месте",
 			err == "" and int(flat["heights"]) <= 3 and int(flat["ore"]) == 0 and int(flat["air"]) * 10 < int(normal["air"])
-			and int(flat["trees"]) * 5 < int(normal["trees"]) and World.beacon_cell.x > 0 and World.village_cell.x >= 0,
+			and int(flat["trees"]) * 4 <= int(normal["trees"]) and World.beacon_cell.x > 0 and World.village_cell.x >= 0,
 			"обычный %s, ровный %s" % [str(normal), str(flat)])
 	WorldPack.clear()
 	regen_world(sd)
