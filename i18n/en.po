@@ -648,6 +648,7 @@ msgid "Тележка"
 msgstr "Cart"
 
 #: scripts/autoload/db.gd
+#: scripts/entities/player.gd
 msgid "Терминал"
 msgstr "Terminal"
 
@@ -8444,12 +8445,73 @@ msgid "срезать колоски"
 msgstr "cut the wheat"
 
 #: scripts/entities/player.gd
+msgid " или выучи «Большой рюкзак» (пауза → «Навыки котика»)"
+msgstr " or learn “Big Backpack” (pause → “Kitty skills”)"
+
+#: scripts/entities/player.gd
+msgid "%s и линза"
+msgstr "%s and the lens"
+
+#: scripts/entities/player.gd
+msgid "%s не пуст: открой [E] и вынь всё — над хотбаром появится кнопка «Забрать»"
+msgstr "%s is not empty: open it with [E] and take everything out — a “Pick up” button will appear above the hotbar"
+
+#: scripts/entities/player.gd
+msgid "%s не пуст: открой [E] и вынь всё, потом наведи и нажми X"
+msgstr "%s is not empty: open it with [E], take everything out, then point at it and press X"
+
+#: scripts/entities/player.gd
+msgid "%s погиб — его прокат теперь ничей. Кто первый нажмёт E у проката, тот и хозяин"
+msgstr "%s is gone — their rental stand belongs to no one now. Whoever presses E at it first becomes the owner"
+
+#: scripts/entities/player.gd
+msgid "%s — подойди к призраку ближе"
+msgstr "%s — come closer to the ghost"
+
+#: scripts/entities/player.gd
+msgid "%s: %s прочитан — %s."
+msgstr "%s: %s read — %s."
+
+#: scripts/entities/player.gd
+msgid "%s: глава журнала и подарок."
+msgstr "%s: a journal chapter and a gift."
+
+#: scripts/entities/player.gd
+msgid "%s: глава журнала, чертёж и подарок."
+msgstr "%s: a journal chapter, a blueprint and a gift."
+
+#: scripts/entities/player.gd
+msgid "+%d здоровья"
+msgstr "+%d health"
+
+#: scripts/entities/player.gd
+msgid "«%s» из рюкзака — в лапе. Нажми на призрак ещё раз"
+msgstr "“%s” from your backpack is in your paw. Tap the ghost again"
+
+#: scripts/entities/player.gd
+msgid "«%s» уже стоит как на схеме — крутить не нужно"
+msgstr "“%s” is already set like the blueprint — no need to turn it"
+
+#: scripts/entities/player.gd
 msgid "Ай! Котика разбудили"
 msgstr "Ouch! Someone woke the kitty up"
 
 #: scripts/entities/player.gd
 msgid "В гондоле кто-то едет"
 msgstr "Someone is riding in the gondola"
+
+#: scripts/entities/player.gd
+msgid "В копилку: %s. %s"
+msgstr "Into the fish bank: %s. %s"
+
+#: scripts/entities/player.gd
+#: scripts/machines/ski_rental.gd
+msgid "В прокате такого нет"
+msgstr "The rental stand doesn't have that"
+
+#: scripts/entities/player.gd
+msgid "В этом водоёме рыбе уже тесно: %s."
+msgstr "The fish are already crowded in this water: %s."
 
 #: scripts/entities/player.gd
 msgid "Ведро полное! Вылей воду в яму: шесть клеток воды — уже пруд, в нём можно разводить рыбу."
@@ -8488,12 +8550,20 @@ msgid "Гондола на канате! E у кабинки — сесть и �
 msgstr "The gondola is on the cable! E at the cabin — get in and ride"
 
 #: scripts/entities/player.gd
+msgid "Гондола на канате! Она возит и груз — в ящик заказа у опоры"
+msgstr "The gondola is on the cable! It carries cargo too — into the order box at the pylon"
+
+#: scripts/entities/player.gd
 msgid "Гондолу вешают у опоры с канатом: наведи на опору"
 msgstr "Hang the gondola at a pylon with a cable: point at the pylon"
 
 #: scripts/entities/player.gd
 msgid "Горячо! Выпрыгивай из лавы!"
 msgstr "Hot! Jump out of the lava!"
+
+#: scripts/entities/player.gd
+msgid "Далеко"
+msgstr "Too far"
 
 #: scripts/entities/player.gd
 msgid "Девять жизней! Котик устоял. До рассвета подарок отдыхает."
@@ -8504,8 +8574,40 @@ msgid "Дюжина перьев! Из них можно сшить элитры
 msgstr "A dozen feathers! You can sew them into elytra — open your backpack, the recipe is already there."
 
 #: scripts/entities/player.gd
+msgid "Забрано: %s"
+msgstr "Taken: %s"
+
+#: scripts/entities/player.gd
 msgid "Забрано: гондола"
 msgstr "Taken: gondola"
+
+#: scripts/entities/player.gd
+msgid "Забрать «%s»: кнопка «Забрать» над хотбаром"
+msgstr "Pick up “%s”: the “Pick up” button above the hotbar"
+
+#: scripts/entities/player.gd
+msgid "Забрать «%s»: наведи и нажми X"
+msgstr "Pick up “%s”: point at it and press X"
+
+#: scripts/entities/player.gd
+msgid "Забрать «%s»: открой [E] и вынь всё — над хотбаром появится кнопка «Забрать»"
+msgstr "Pick up “%s”: open it with [E] and take everything out — a “Pick up” button will appear above the hotbar"
+
+#: scripts/entities/player.gd
+msgid "Забрать «%s»: открой [E] и вынь всё, потом наведи и нажми X"
+msgstr "Pick up “%s”: open it with [E], take everything out, then point at it and press X"
+
+#: scripts/entities/player.gd
+msgid "Загадал? Только никому не говори!"
+msgstr "Made a wish? Don't tell anyone!"
+
+#: scripts/entities/player.gd
+msgid "Загружено: %s"
+msgstr "Loaded: %s"
+
+#: scripts/entities/player.gd
+msgid "Занято"
+msgstr "Occupied"
 
 #: scripts/entities/player.gd
 msgid "Запуск считает хост"
@@ -8520,8 +8622,39 @@ msgid "Зелье кончилось, но котику тут тесно. Вы�
 msgstr "The potion wore off, but it is too tight here for a kitty. Get out into the open — and you will be a kitty again."
 
 #: scripts/entities/player.gd
+msgid "Канат натянут сам: %s (трос из рюкзака)"
+msgstr "The cable stretched by itself: %s (cable from your backpack)"
+
+#: scripts/entities/player.gd
+msgid "Клетка занята: выкопай её — по схеме здесь «%s»"
+msgstr "The square is taken: dig it out — the blueprint has “%s” here"
+
+#: scripts/entities/player.gd
+msgid "Клетка занята: убери «%s» — по схеме здесь «%s»"
+msgstr "The square is taken: remove the “%s” — the blueprint has “%s” here"
+
+#: scripts/entities/player.gd
 msgid "Книга рецептов собрана: ты сварил зелье в каждом краю Мурры! Салют!"
 msgstr "Recipe book complete: you brewed the potion in every land of Murra! Fireworks!"
+
+#: scripts/entities/player.gd
+msgid "Кнопка «Ракета»"
+msgstr "The “Rocket” button"
+
+#: scripts/entities/player.gd
+msgid "Копилка полна: %s"
+msgstr "The fish bank is full: %s"
+
+#: scripts/entities/player.gd
+#: scripts/machines/fish_pail.gd
+msgid "Копилка уже самая большая: зона — %s."
+msgstr "This fish bank is already the biggest: zone — %s."
+
+#: scripts/entities/player.gd
+#: scripts/machines/ski_rental.gd
+#: scripts/net/links.gd
+msgid "Котик"
+msgstr "Kitty"
 
 #: scripts/entities/player.gd
 msgid "Котик выспался — бодрый и весёлый!"
@@ -8546,6 +8679,10 @@ msgstr "Your kitty is on a ledge! Up — hold W. Down — S."
 #: scripts/entities/player.gd
 msgid "Котик на уступе! Выше — джойстик вверх. Ниже — джойстик вниз."
 msgstr "Your kitty is on a ledge! Up — joystick up. Down — joystick down."
+
+#: scripts/entities/player.gd
+msgid "Котик попил из фонтана — свежо! Бодрость и +%d здоровья. С цветком в руке — загадай желание"
+msgstr "Your kitty drank from the fountain — refreshing! Pep and +%d health. With a flower in your paw, make a wish"
 
 #: scripts/entities/player.gd
 msgid "Котик проснулся раньше времени"
@@ -8574,6 +8711,10 @@ msgstr "The kitty is tired and yawning. Time to sleep: a cat bed (E) or a house 
 #: scripts/entities/player.gd
 msgid "Котику нужен воздух — всплывай!"
 msgstr "The kitty needs air — swim up!"
+
+#: scripts/entities/player.gd
+msgid "Котячья удача! Ещё %s"
+msgstr "Kitty luck! One more %s"
 
 #: scripts/entities/player.gd
 msgid "Куплено: {what} за {price}"
@@ -8605,8 +8746,24 @@ msgid "Мох Мурграда мягкий — упал и не ушибся!"
 msgstr "Murgrad moss is soft — you fell and didn't get hurt!"
 
 #: scripts/entities/player.gd
+msgid "Мур! Желание обязательно сбудется!"
+msgstr "Mur! Your wish will surely come true!"
+
+#: scripts/entities/player.gd
+msgid "Мур-р… Котик уснул на лежанке. Проснуться — %s"
+msgstr "Purr… Your kitty fell asleep on the cat bed. To wake up — %s"
+
+#: scripts/entities/player.gd
 msgid "Мягкие подушечки: упал с %d клеток и не ушибся!"
 msgstr "Soft paw pads: fell %d blocks and did not get hurt!"
+
+#: scripts/entities/player.gd
+msgid "Мягко сел на склон с %d клеток — как настоящий прыгун!"
+msgstr "A soft landing on the slope from %d blocks — like a real jumper!"
+
+#: scripts/entities/player.gd
+msgid "На могилке %s уже полно цветов."
+msgstr "%s's grave already has plenty of flowers."
 
 #: scripts/entities/player.gd
 msgid "Не хватает рыбок: нужно {need}, а у тебя {have}. Рыбки дают котики за задания, рыбалка и рассветы"
@@ -8617,12 +8774,36 @@ msgid "Новый рецепт: фейерверк (уголь + цветок) �
 msgstr "New recipe: firework (coal + flower) — it lifts you into the sky"
 
 #: scripts/entities/player.gd
+msgid "Ночь не проспать: время идёт как шло. Лежанка снимает усталость и лечит"
+msgstr "You can't sleep through the night: time goes on as usual. A cat bed takes away tiredness and heals"
+
+#: scripts/entities/player.gd
+msgid "Нужно %s, а у тебя %d. Рыбки дают котики за задания, рыбалка и рассветы"
+msgstr "You need %s, and you have %d. Fish come from kitties' quests, fishing and dawns"
+
+#: scripts/entities/player.gd
+msgid "Ням! %s: %s"
+msgstr "Yum! %s: %s"
+
+#: scripts/entities/player.gd
 msgid "Огнеупорные усы: лава жжёт вдвое слабее. Но всё равно выпрыгивай!"
 msgstr "Fireproof whiskers: lava burns half as much. Jump out anyway!"
 
 #: scripts/entities/player.gd
+msgid "Ой! Упал с высоты %d клеток: −%d здоровья"
+msgstr "Ouch! Fell %d blocks: −%d health"
+
+#: scripts/entities/player.gd
+msgid "Ой, радуга! Крылатая кошка тебя любит!"
+msgstr "Oh, a rainbow! The Winged Cat loves you!"
+
+#: scripts/entities/player.gd
 msgid "Опора рядом есть! Нужен трос (медный и железный слитки) — с ним E по опоре натянет канат"
 msgstr "There's a pylon nearby! You need a cable (copper and iron ingots) — with it, E on the pylon stretches the cable"
+
+#: scripts/entities/player.gd
+msgid "Опора стоит. Поставь вторую не дальше %d клеток — и натяни между ними трос"
+msgstr "The pylon is up. Place a second one no more than %d blocks away — and stretch a cable between them"
 
 #: scripts/entities/player.gd
 msgid "Опоре нужно место: клетка и ещё две над ней — пустые"
@@ -8631,6 +8812,10 @@ msgstr "A pylon needs room: a square and two more above it — empty"
 #: scripts/entities/player.gd
 msgid "Отсчёт уже идёт"
 msgstr "The countdown is already on"
+
+#: scripts/entities/player.gd
+msgid "Пересекается с героем"
+msgstr "Your kitty is in the way"
 
 #: scripts/entities/player.gd
 msgid "Перо погасло — ты снова котик."
@@ -8665,6 +8850,22 @@ msgid "Подарок рассвета: «{name}» — {line}."
 msgstr "Dawn gift: “{name}” — {line}."
 
 #: scripts/entities/player.gd
+msgid "Подарок: %s"
+msgstr "Gift: %s"
+
+#: scripts/entities/player.gd
+msgid "Подойди ближе"
+msgstr "Come closer"
+
+#: scripts/entities/player.gd
+msgid "Подойди ближе: %s"
+msgstr "Come closer: %s"
+
+#: scripts/entities/player.gd
+msgid "Подойди к двери — и войдёшь"
+msgstr "Walk up to the door and you'll go in"
+
+#: scripts/entities/player.gd
 msgid "Полёт! Вверх и вниз — W и S. Прыжок дважды — на землю."
 msgstr "Flying! Up and down — W and S. Jump twice — back to the ground."
 
@@ -8689,12 +8890,48 @@ msgid "Посажено! Росток вырастет в дерево."
 msgstr "Planted! The sprout will grow into a tree."
 
 #: scripts/entities/player.gd
+msgid "Прокат забрал %s: срок не оплачен"
+msgstr "The rental stand took back the %s: the time wasn't paid for"
+
+#: scripts/entities/player.gd
+msgid "Прокат не выдал — рыбки вернулись"
+msgstr "The rental stand didn't hand it out — your fish came back"
+
+#: scripts/entities/player.gd
+msgid "Прокат: %s ещё на %s. Продлить можно, когда останется меньше %s"
+msgstr "Rental: %s for %s more. You can extend it when less than %s is left"
+
+#: scripts/entities/player.gd
+msgid "Прокат: %s на %d мин %s — катись с горки!"
+msgstr "Rental: %s for %d min %s — ride down the hill!"
+
+#: scripts/entities/player.gd
+msgid "Прокат: %s — осталась минута. Продлить можно у проката"
+msgstr "Rental: %s — one minute left. You can extend it at the rental stand"
+
+#: scripts/entities/player.gd
+msgid "Пруда тут нет: рыбке нужно хотя бы %d клеток воды. Рыбка — в кошелёк."
+msgstr "There's no pond here: a fish needs at least %d squares of water. The fish goes to your purse."
+
+#: scripts/entities/player.gd
 msgid "Птичий альбом собран: ты летал птицей каждого края Мурры! Салют!"
 msgstr "Bird album complete: you flew as the bird of every land of Murra! Fireworks!"
 
 #: scripts/entities/player.gd
 msgid "Пш-ш! Вода остужает лаву в камень и уходит паром: ведра хватает на {n} {cells}."
 msgstr "Hiss! Water cools lava into stone and goes up as steam: one bucket is enough for {n} {cells}."
+
+#: scripts/entities/player.gd
+msgid "Радуга! Крылатая кошка расправила крылья — желание сбылось: %s!"
+msgstr "A rainbow! The Winged Cat spread her wings — your wish came true: %s!"
+
+#: scripts/entities/player.gd
+msgid "Резина мягкая — упал с %d клеток и не ушибся!"
+msgstr "Rubber is soft — fell %d blocks and didn't get hurt!"
+
+#: scripts/entities/player.gd
+msgid "Резина смягчила: с %d клеток −%d здоровья вместо −%d"
+msgstr "The rubber softened it: from %d blocks −%d health instead of −%d"
 
 #: scripts/entities/player.gd
 msgid "Резина — батут! Держи прыжок — выше, S — сесть"
@@ -8705,13 +8942,33 @@ msgid "Резина — батут! Держи прыжок, вниз — сес
 msgstr "Rubber is a trampoline! Hold jump; down — sit"
 
 #: scripts/entities/player.gd
+msgid "Ремонт: %s %d/%d"
+msgstr "Repair: %s %d/%d"
+
+#: scripts/entities/player.gd
 #: scripts/world/map_editor.gd
 msgid "Решётку ставят на вентиляцию."
 msgstr "A grate goes on a vent."
 
 #: scripts/entities/player.gd
+msgid "Рыбка выпущена: %s. Двух хватит, чтобы пруд ожил."
+msgstr "Fish released: %s. Two are enough to bring the pond to life."
+
+#: scripts/entities/player.gd
 msgid "Рыбок нет. Их дают котики за задания, рыбалка, рассветы и расколдованные ниндзя"
 msgstr "No fish. You get them from kitties for tasks, from fishing, dawns and freed ninjas"
+
+#: scripts/entities/player.gd
+msgid "Рюкзак полон — %s у ног"
+msgstr "Backpack full — %s at your feet"
+
+#: scripts/entities/player.gd
+msgid "Рюкзак полон — прокатное некуда положить"
+msgstr "Backpack full — no room for the rental gear"
+
+#: scripts/entities/player.gd
+msgid "Рюкзак полон: что не влезло, подождёт на земле. Сложи лишнее в сундук%s."
+msgstr "Backpack full: what doesn't fit will wait on the ground. Put extra things in a chest%s."
 
 #: scripts/entities/player.gd
 msgid "Санки едут и по снежной крыше! S — тормоз, а со свеса — полёт."
@@ -8738,6 +8995,18 @@ msgid "Склянку наполняют водой: наведи на воду.
 msgstr "A flask is filled with water: point at the water."
 
 #: scripts/entities/player.gd
+msgid "Сноуборд крутит сальто! "
+msgstr "The snowboard does a flip! "
+
+#: scripts/entities/player.gd
+msgid "Срок проката вышел. Докатись — и прокат заберёт %s"
+msgstr "The rental time is up. Finish your ride and the rental stand will take back the %s"
+
+#: scripts/entities/player.gd
+msgid "Срок проката вышел: прокат забрал %s"
+msgstr "The rental time is up: the rental stand took back the %s"
+
+#: scripts/entities/player.gd
 msgid "Сюда воду не вылить: клетка занята."
 msgstr "You can't pour water here: the square is taken."
 
@@ -8746,8 +9015,24 @@ msgid "Сюда нельзя поставить."
 msgstr "You can't place it here."
 
 #: scripts/entities/player.gd
+msgid "Сюда нужен блок «%s» — в рюкзаке его нет"
+msgstr "This spot needs “%s” — there's none in your backpack"
+
+#: scripts/entities/player.gd
 msgid "Такой карточки в этом подарке нет."
 msgstr "That card is not in this gift."
+
+#: scripts/entities/player.gd
+msgid "Терминал «%s»"
+msgstr "Terminal “%s”"
+
+#: scripts/entities/player.gd
+msgid "Трамплин! %sПробел в воздухе — раскрыть элитры"
+msgstr "A jump! %sSpace in the air opens the elytra"
+
+#: scripts/entities/player.gd
+msgid "Трамплин! %sСадись на склон по ходу — по ровному больно"
+msgstr "A jump! %sLand on the slope going downhill — flat ground hurts"
 
 #: scripts/entities/player.gd
 msgid "Тут тесно: нужна клетка и пустое место над ней"
@@ -8762,6 +9047,10 @@ msgid "Ты мышка! Беги: тени тебя не замечают. Ла�
 msgstr "You are a mouse! Run: shadows do not notice you. Tiny paws — no digging, no building."
 
 #: scripts/entities/player.gd
+msgid "Ты положил цветок на могилку %s. Мур!"
+msgstr "You laid a flower on %s's grave. Mur!"
+
+#: scripts/entities/player.gd
 msgid "Ты птичка! Лети джойстиком, пока перо светится."
 msgstr "You are a bird! Fly with the joystick while the feather glows."
 
@@ -8770,8 +9059,24 @@ msgid "Ты птичка! Лети, пока перо светится: W, A, S,
 msgstr "You are a bird! Fly while the feather glows: W, A, S, D."
 
 #: scripts/entities/player.gd
+msgid "Фейерверк! %s — салют. С элитрами он поднимет в небо"
+msgstr "Firework! %s — a salute. With elytra it lifts you into the sky"
+
+#: scripts/entities/player.gd
+msgid "Фейерверк! В полёте на элитрах — %s: рывок вверх. С земли — взлёт"
+msgstr "Firework! While flying with elytra — %s: a boost up. From the ground — takeoff"
+
+#: scripts/entities/player.gd
 msgid "Фейерверков нет. Уголь + цветок — два фейерверка"
 msgstr "No fireworks. Coal + flower — two fireworks"
+
+#: scripts/entities/player.gd
+msgid "Цветок поплыл по воде… Крылатая кошка подмигнула: %s. Желание сбудется!"
+msgstr "The flower floated on the water… The Winged Cat winked: %s. Your wish will come true!"
+
+#: scripts/entities/player.gd
+msgid "Чертёж: %s"
+msgstr "Blueprint: %s"
 
 #: scripts/entities/player.gd
 #: scripts/net/inv_ops.gd
@@ -8795,6 +9100,18 @@ msgid "Элитры! В прыжке нажми прыжок ещё раз — �
 msgstr "Elytra! Press jump again mid-jump to fly"
 
 #: scripts/entities/player.gd
+msgid "Это копилка котика %s — вырастить можно только свою"
+msgstr "This is %s's fish bank — you can only grow your own"
+
+#: scripts/entities/player.gd
+msgid "Это копилка котика %s — свою поставь рядом со своими работниками"
+msgstr "This is %s's fish bank — place your own near your workers"
+
+#: scripts/entities/player.gd
+msgid "Это постройка базы — её нельзя забрать"
+msgstr "This is part of the base — it can't be picked up"
+
+#: scripts/entities/player.gd
 msgid "Это фундамент Мурграда — копать нельзя, а то домики и котики повиснут!"
 msgstr "This is Murgrad's foundation — no digging, or the houses and kitties will be left hanging!"
 
@@ -8803,12 +9120,49 @@ msgid "Это часть базы — её не поворачивают."
 msgstr "This is part of the base — it doesn't turn."
 
 #: scripts/entities/player.gd
+msgid "Это штука соседа: забрать нельзя, а покрутить и настроить — можно"
+msgstr "This belongs to the neighbor: you can't take it, but you can turn it and set it up"
+
+#: scripts/entities/player.gd
 msgid "Этот свечник держит лиану к островку звездочёта — его не рубят!"
 msgstr "This candleshroom holds the vine to the stargazer's little island — don't chop it!"
 
 #: scripts/entities/player.gd
 msgid "Ядро не стоит"
 msgstr "The core isn't placed"
+
+#: scripts/entities/player.gd
+msgid "Ящик заказа у опоры: гондола привезёт заказанное с других станций"
+msgstr "An order box at the pylon: the gondola will bring your order from other stations"
+
+#: scripts/entities/player.gd
+msgid "бесплатно, прокат твой"
+msgstr "free, the rental stand is yours"
+
+#: scripts/entities/player.gd
+msgid "бесплатно: это мастерская"
+msgstr "free: this is the Workshop"
+
+#: scripts/entities/player.gd
+msgid "глава журнала и подарок"
+msgstr "a journal chapter and a gift"
+
+#: scripts/entities/player.gd
+msgid "глава журнала, чертёж и подарок"
+msgstr "a journal chapter, a blueprint and a gift"
+
+#: scripts/entities/player.gd
+#: scripts/machines/fish_pail.gd
+#: scripts/machines/ski_rental.gd
+#: scripts/machines/stall.gd
+#: scripts/machines/workplace.gd
+msgid "другого игрока"
+msgstr "another player"
+
+#: scripts/entities/player.gd
+#: scripts/machines/ski_rental.gd
+msgid "за %s"
+msgstr "for %s"
 
 #: scripts/entities/player.gd
 #: scripts/world/graves.gd
@@ -8822,6 +9176,37 @@ msgid "клетку"
 msgid_plural "клеток"
 msgstr[0] "block"
 msgstr[1] "blocks"
+
+#: scripts/entities/player.gd
+msgid "кнопка «Ракета»"
+msgstr "the “Rocket” button"
+
+#: scripts/entities/player.gd
+#: scripts/ui/hud.gd
+msgid "пробел"
+msgstr "space"
+
+#: scripts/entities/player.gd
+#: scripts/ui/hud.gd
+#: scripts/ui/touch_controls.gd
+msgid "прыжок"
+msgstr "jump"
+
+#: scripts/entities/player.gd
+msgid "рыбки ×%d"
+msgstr "fish ×%d"
+
+#: scripts/entities/player.gd
+msgid "терминал"
+msgstr "the terminal"
+
+#: scripts/entities/player.gd
+msgid "терминал «%s»"
+msgstr "the terminal “%s”"
+
+#: scripts/entities/player.gd
+msgid "−%d усталости"
+msgstr "−%d tiredness"
 
 #: scripts/entities/rocket_cabin.gd
 msgid "[E] — выйти из котолёта"
@@ -9603,10 +9988,6 @@ msgid "Копилка самая большая: зона — %s"
 msgstr "Biggest fish bank: zone — %s"
 
 #: scripts/machines/fish_pail.gd
-msgid "Копилка уже самая большая: зона — %s."
-msgstr "This fish bank is already the biggest: zone — %s."
-
-#: scripts/machines/fish_pail.gd
 msgid "Ночью тени унесли из копилки %s. Поставь рядом пост сторожа — он прогонит их звоном."
 msgstr "Last night shadows took %s from the fish bank. Put a guard post nearby — its bell will chase them off."
 
@@ -9637,13 +10018,6 @@ msgstr "To grow the fish bank, add another one to it: hold a fish bank and press
 #: scripts/machines/fish_pail.gd
 msgid "Это копилка котика %s"
 msgstr "This is %s's fish bank"
-
-#: scripts/machines/fish_pail.gd
-#: scripts/machines/ski_rental.gd
-#: scripts/machines/stall.gd
-#: scripts/machines/workplace.gd
-msgid "другого игрока"
-msgstr "another player"
 
 #: scripts/machines/fish_pail.gd
 msgid "зона: %s"
@@ -10391,17 +10765,8 @@ msgid "[E] — занять прокат: он ничей"
 msgstr "[E] — take the rental stand: it's nobody's"
 
 #: scripts/machines/ski_rental.gd
-msgid "В прокате такого нет"
-msgstr "The rental stand doesn't have that"
-
-#: scripts/machines/ski_rental.gd
 msgid "В этой игре прокаты не ставят: так решил хозяин игры"
 msgstr "No rental stands in this game: the host decided so"
-
-#: scripts/machines/ski_rental.gd
-#: scripts/net/links.gd
-msgid "Котик"
-msgstr "Kitty"
 
 #: scripts/machines/ski_rental.gd
 msgid "На карте уже %d прокатов — это предел. Ничей прокат можно занять — подойди и нажми E"
@@ -10450,10 +10815,6 @@ msgstr "for free"
 #: scripts/machines/ski_rental.gd
 msgid "другой котик"
 msgstr "another kitty"
-
-#: scripts/machines/ski_rental.gd
-msgid "за %s"
-msgstr "for %s"
 
 #: scripts/machines/spore_bed.gd
 msgid "Нет белого луча"
@@ -14321,17 +14682,8 @@ msgid "поставить"
 msgstr "place"
 
 #: scripts/ui/hud.gd
-msgid "пробел"
-msgstr "space"
-
-#: scripts/ui/hud.gd
 msgid "пробел — выпрыгнуть"
 msgstr "Space — jump out"
-
-#: scripts/ui/hud.gd
-#: scripts/ui/touch_controls.gd
-msgid "прыжок"
-msgstr "jump"
 
 #: scripts/ui/hud.gd
 #: scripts/ui/touch_controls.gd
