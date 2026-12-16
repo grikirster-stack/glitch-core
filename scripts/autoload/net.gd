@@ -458,8 +458,8 @@ static func check_hello(hello: Dictionary, host_state: Dictionary) -> Dictionary
 
 
 ## Ошибка ника словами на языке игрока или "" (§ 4.6): после strip_edges 2–16 символов; буквы
-## A–Z a–z А–Я а–я Ё ё, цифры, пробел, _ - .; первый и последний — буква или цифра; без двух
-## пробелов подряд.
+## A–Z a–z А–Я а–я Ё ё и латиница с надстрочными знаками (ChatFilter.LAT_FOLD: «Íñigo», «Şule»,
+## «João»), цифры, пробел, _ - .; первый и последний — буква или цифра; без двух пробелов подряд.
 static func nick_error(nick: String) -> String:
 	var problem: String = nick_problem(nick)
 	return Tr.shown(problem) if problem != "" else ""
@@ -512,8 +512,9 @@ static func shown_name(raw: String) -> String:
 
 static func _nick_alnum(c: String) -> bool:
 	var u: int = c.unicode_at(0)
+	# Буква с надстрочным знаком — только та, что фильтр читает простой латиницей (ADR-013, Л3).
 	return (u >= 0x30 and u <= 0x39) or (u >= 0x41 and u <= 0x5A) or (u >= 0x61 and u <= 0x7A) \
-			or (u >= 0x410 and u <= 0x44F) or u == 0x401 or u == 0x451
+			or (u >= 0x410 and u <= 0x44F) or u == 0x401 or u == 0x451 or ChatFilter.LAT_FOLD.has(u)
 
 
 ## Повтор ника в сессии: «Аня» → «Аня 2», «Аня 3»… (сравнение без регистра; длина ≤ NICK_MAX).

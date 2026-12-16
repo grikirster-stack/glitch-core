@@ -762,9 +762,11 @@ func _handshake_table() -> bool:
 				and (not bool(c[3]) or (String(r["nick"]) == String(c[5]) and int(r["slot"]) == int(st["free_slot"])))
 		ok(String(c[0]), good_r, "→ %s «%s» %s" % ["вход" if r["ok"] else "отказ", shown, r["nick"]])
 
-	var valid: Array = ["Аня", "Ab", "Ёжик_42", "Bob-1.2", "А Б", "ёлка", "Abcdefghij123456"]
+	var valid: Array = ["Аня", "Ab", "Ёжик_42", "Bob-1.2", "А Б", "ёлка", "Abcdefghij123456", "Íñigo", "Şule",
+			"João", "Ömer-2"]
 	var invalid: Array = ["A", "   ", "12345678901234567", "a  b", "_ab", "ab_", "ab!", "😀ab", "ab\tc", "-x-",
-			"1234567890123456"]   # шестнадцать цифр — телефон в нике (ChatFilter)
+			"1234567890123456",   # шестнадцать цифр — телефон в нике (ChatFilter)
+			"Fück", "Ølaf", "ßa"]   # надстрочный знак фильтр снимает; Ø и ß в нике — не наши буквы
 	var bad_v: Array = []
 	for n in valid:
 		if NetS.nick_error(n) != "":
@@ -1724,6 +1726,7 @@ func _chat_filter() -> bool:
 		["pidor", "pidor"], ["huy", "huy"], ["xuy", "xuy"], ["govno", "govn"], ["zhopa", "zhop"],
 		["jopa", "jopa"], ["debil", "debil"],
 		["fuck you", "fuck"], ["fuuuck", "fuu"], ["f*ck", "f*ck"], ["shit", "shit"], ["bitch", "bitch"],
+		["fück you", "fück"], ["Fuçk", "fuçk"], ["bítch", "bítch"], ["şhit", "şhit"], ["pídor", "pídor"],
 		["asshole", "asshole"], ["sh1t", "sh1t"], ["motherfucker", "fuck"], ["dick", "dick"], ["nigger", "nigg"],
 		["ты дебил", "дебил"], ["идиот", "идиот"], ["придурок", "придур"], ["урод", "урод"],
 		["тварь", "твар"], ["мразь", "мраз"], ["ты чмо", "чмо"], ["лох", "лох"], ["ты тупой", "тупой"],
@@ -1768,6 +1771,7 @@ func _chat_filter() -> bool:
 		"заштрихуй", "не сплохуй", "paddle", "here we go", "good job", "scale", "ниссан",
 		"блин, опять умер", "капец я упал", "ну ты и нуб лол", "хз где ты", "спс, ты лучший",
 		"чёрт, тени сломали стену", "Тени идут!", "сходи за лупой",
+		"¡Hola! ¿Qué tal?", "João é legal", "Merhaba Şule", "Çağla, gel buraya", "Íñigo", "Zoë",
 	]
 	var rude_left: Array = []
 	var twice: Array = []
@@ -1831,9 +1835,10 @@ func _chat_filter() -> bool:
 
 	var nick_good: Array = ["Аня", "Борис", "Себастьян", "Хлебушек", "Лохматик", "Мандаринка", "Серёжа",
 			"Котик2015", "Ёжик_42", "Bob-1.2", "А Б", "Игрок", "Сервер", "Мурзик", "Рыжик", "Пушок", "Тёма",
-			"Лёха", "Глеб", "Небесный", "Страж", "Ninja_Cat", "Master", "Shadow", "Hello Kitty"]
+			"Лёха", "Глеб", "Небесный", "Страж", "Ninja_Cat", "Master", "Shadow", "Hello Kitty",
+			"Íñigo", "Şule", "João", "Çağla Öz", "Zoë"]
 	var nick_bad: Array = ["Сука", "Су_ка", "Х.У.Й", "xyu", "Pidor", "89161234567", "мой тг", "Пиздюк",
-			"Mudak", "Дебил", "Пи_зда", "vk com"]
+			"Mudak", "Дебил", "Пи_зда", "vk com", "Pídor", "Fück", "Bítch"]
 	var nick_good_hit: Array = nick_good.filter(func(n: String) -> bool: return NetS.nick_error(n) != "")
 	var nick_bad_pass: Array = nick_bad.filter(func(n: String) -> bool: return NetS.nick_error(n) == "")
 	ok("ники: %d обычных проходят фильтр" % nick_good.size(), nick_good_hit.is_empty(), str(nick_good_hit))
