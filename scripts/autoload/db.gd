@@ -703,6 +703,15 @@ func _build_item_defs() -> void:
 	# Городское зелье (ADR-029 § 18): своё зелье Города котиков. Выпил — полминуты мячик: сам
 	# скачет, от стен и потолка отскакивает, друг взмахом лапы его пинает; лапок нет.
 	_add_item_def(IDs.I.CITY_POTION, "Городское зелье", Color("#FF7FB0"), "potion", 10, "wave:ball")   # i18n: таблица
+	# Склянки зелий для розыгрыша (ADR-029 § 19): зелье края, перелитое в пустую склянку. Бросают,
+	# как склянку воды (ПКМ — дугой в точку курсора); брызги превращают героя, которого задели,
+	# на Balance.PRANK_TIME секунд. Цвет — цвет зелья.
+	_add_item_def(IDs.I.FLASK_MOUSE, "Мышиная склянка", Color("#B985F2"), "flask_potion", 20, "throw:flask")   # i18n: таблица
+	_add_item_def(IDs.I.FLASK_FIRE, "Огненная склянка", Color("#FF7A3A"), "flask_potion", 20, "throw:flask")   # i18n: таблица
+	_add_item_def(IDs.I.FLASK_ICE, "Ледяная склянка", Color("#8FD8FF"), "flask_potion", 20, "throw:flask")   # i18n: таблица
+	_add_item_def(IDs.I.FLASK_MOUNTAIN, "Горная склянка", Color("#C8A060"), "flask_potion", 20, "throw:flask")   # i18n: таблица
+	_add_item_def(IDs.I.FLASK_MUSHROOM, "Грибная склянка", Color("#86CC5A"), "flask_potion", 20, "throw:flask")   # i18n: таблица
+	_add_item_def(IDs.I.FLASK_CITY, "Городская склянка", Color("#FF7FB0"), "flask_potion", 20, "throw:flask")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -954,6 +963,11 @@ func _build_recipes() -> void:
 	# лапками. Строка появляется с первым пером: копить перья или летать на них, герой решает
 	# сам. В конец списка: номера прежних рецептов не съезжают.
 	_recipe(IDs.I.ELYTRA, 1, {IDs.I.FEATHER: Balance.ELYTRA_FEATHERS}, "hand", 0.0, "", "seen")
+	# Склянки зелий для розыгрыша (ADR-029 § 19): зелье края перелить в пустую склянку, лапками.
+	# Строка появляется с самим зельем в рюкзаке ("potion"), а не с пустой склянкой: зелья, которого
+	# герой ещё не варил, список не выдаёт. В конец списка: номера прежних рецептов не съезжают.
+	for potion in Brew.FLASK_POTIONS:
+		_recipe(Brew.flask_of(int(potion)), 1, {int(potion): 1, IDs.I.FLASK: 1}, "hand", 0.0, "", "potion")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
 	# панели, буры, ленты, шлюз и блоки больше не крафтятся. Id остаются.
 
@@ -977,6 +991,10 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	if Game.blueprint_name(out_id) != "" and not Game.has_blueprint(out_id):
 		return false
 	if String(r.get("reveal", "")) == "seen" and not _ingredient_seen(r, who):
+		return false
+	# Склянка зелья (ADR-029 § 19): строка появляется, когда в лапах побывало само зелье.
+	if String(r.get("reveal", "")) == "potion" and not _seen_now(Brew.flask_potion(out_id), who) \
+			and not _seen_now(out_id, who):
 		return false
 	# Логика на лучах: строка появляется, когда в руках побывала горелка или зеркало
 	# (или уже сам блок логики).
@@ -3831,6 +3849,26 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 				_px(img, x, 1, Color("#8A5A34"))
 			_px(img, 6, 9, Color.WHITE)   # блик на стекле
 			_px(img, 6, 10, Color.WHITE)
+		"flask_potion":
+			# Склянка зелья (ADR-029 § 19): та же склянка, внутри до плечиков — зелье своего цвета.
+			var fglass: Color = Color("#BFE3EC")
+			var frim: Color = fglass.darkened(0.45)
+			for y in range(7, 15):
+				var fhw: int = [3, 4, 5, 5, 5, 5, 4, 3][y - 7]
+				for x in range(8 - fhw, 8 + fhw):
+					var fedge: bool = x == 8 - fhw or x == 8 + fhw - 1 or y == 14
+					var fill: bool = y >= 9 and not fedge
+					_px(img, x, y, frim if fedge else (c if fill else fglass.lightened(0.35)))
+			for y in range(3, 7):
+				_px(img, 6, y, frim)
+				_px(img, 9, y, frim)
+				_px(img, 7, y, fglass.lightened(0.35))
+				_px(img, 8, y, fglass.lightened(0.35))
+			for x in range(6, 10):
+				_px(img, x, 2, Color("#B07A4A"))   # пробка
+				_px(img, x, 1, Color("#8A5A34"))
+			_px(img, 6, 9, c.lightened(0.5))   # блик на зелье
+			_px(img, 7, 11, Color.WHITE)   # пузырёк
 		"bucket", "bucket_water", "bucket_fish":
 			# Жестяное ведро с дужкой; с водой — голубая гладь, с рыбкой — из воды торчит хвост.
 			for y in range(6, 14):

@@ -141,6 +141,10 @@ const PF2_PICK_MASK: int = 96
 ## (ADR-029 § 14–18): 3 и 4 — саламандра, 5 и 6 — пингвин, 7 — крот, 8 — улитка, 9 — мячик; с
 ## улиткой маска выросла до четырёх бит (PROTO 131).
 const FORM_MASK: int = 15
+## Бит над формой (PROTO 133): превращение от брызг склянки зелья (ADR-029 § 19) — срок
+## короткий, Balance.PRANK_TIME, а не срок выпитого зелья. Форма с ним в байте — FORM_WIRE.
+const FORM_SHORT: int = 16
+const FORM_WIRE: int = FORM_MASK | FORM_SHORT
 ## Байт дома — последний в строке игрока STATE (PROTO 119, #1044): в каком доме герой в гостях.
 ## HOUSE_NONE — ни в каком (на улице или хост не знает), 1…254 — номер дома в World.village_houses
 ## плюс один, HOUSE_CABIN — каюта котолёта. Клиент, вошедший в мир, когда товарищ уже стоял в доме
@@ -553,7 +557,7 @@ static func _put_player(out: PackedByteArray, o: int, p: Dictionary) -> void:
 	out.encode_u8(o + 16, frac_u8(float(p.get("anim", 0.0))))
 	out.encode_u8(o + 17, clampi(roundi(float(p.get("noise", 0.0))), 0, 255))
 	out.encode_u8(o + 18, int(p.get("flags2", 0)) & 0xFF)
-	out.encode_u8(o + 19, int(p.get("form", 0)) & FORM_MASK)
+	out.encode_u8(o + 19, int(p.get("form", 0)) & FORM_WIRE)
 	out.encode_u8(o + 20, int(p.get("house", HOUSE_NONE)) & 0xFF)
 
 
@@ -570,7 +574,7 @@ static func _get_player(b: PackedByteArray, o: int) -> Dictionary:
 		"anim": u8_frac(b.decode_u8(o + 16)),
 		"noise": float(b.decode_u8(o + 17)),
 		"flags2": b.decode_u8(o + 18),
-		"form": b.decode_u8(o + 19) & FORM_MASK,
+		"form": b.decode_u8(o + 19) & FORM_WIRE,
 		"house": b.decode_u8(o + 20),
 	}
 
@@ -656,7 +660,7 @@ static func encode_own(d: Dictionary) -> PackedByteArray:
 	if bool(d.get("bed", false)):
 		rest |= REST_BED
 	out.encode_u8(7, rest)
-	out.encode_u8(8, int(d.get("form", 0)) & FORM_MASK)
+	out.encode_u8(8, int(d.get("form", 0)) & FORM_WIRE)
 	if has_corr:
 		var c: Vector2 = d["correction"]
 		out.encode_u16(9, pos_u16(c.x))
@@ -679,7 +683,7 @@ static func decode_own(b: PackedByteArray) -> Dictionary:
 		"seq_ack": b.decode_u16(5),
 		"fatigue": float(b.decode_u8(7) & 0x7F),
 		"bed": (b.decode_u8(7) & REST_BED) != 0,
-		"form": b.decode_u8(8) & FORM_MASK,
+		"form": b.decode_u8(8) & FORM_WIRE,
 	}
 	if has_corr:
 		d["correction"] = Vector2(u16_pos(b.decode_u16(9)), u16_pos(b.decode_u16(11)))
@@ -1320,6 +1324,7 @@ static func schema_sample() -> PackedByteArray:
 	out.append_array(var_to_bytes([OF_SLEEP, REST_BED, PF2_SLEEP, PF2_TIRED, OWN_BYTES]))   # усталость и сон
 	out.append_array(var_to_bytes([PF_BIRD, OF_BIRD]))   # перо ночной птицы: герой птичка (ADR-025)
 	out.append_array(var_to_bytes([FORM_MASK, PLAYER_BYTES]))   # мышиное зелье: байт формы (ADR-029)
+	out.append_array(var_to_bytes([FORM_SHORT, FORM_WIRE]))   # брызги склянки зелья: короткий срок (§ 19)
 	out.append_array(var_to_bytes([BIT_INSIDE, BIT_SMALL]))   # верхние биты маски ввода: в гостях, малое тело
 	out.append_array(var_to_bytes([PF2_PICK_SHIFT, PF2_PICK_MASK]))   # кирка-коготь
 	out.append_array(var_to_bytes([HOUSE_NONE, HOUSE_CABIN]))   # байт дома в строке игрока (#1044)

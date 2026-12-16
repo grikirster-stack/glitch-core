@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 132
-const SCHEMA_HASH: String = "cbc5fe63764c0cc3b002b8c46d350d6a"
+const SCHEMA_PROTO: int = 133
+const SCHEMA_HASH: String = "b73e2ab41227cb6a8e9987eb08d29a4a"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -447,6 +447,14 @@ func _codec() -> bool:
 			int(NetCodec.decode_own(NetCodec.encode_own(ball_own))["form"]) == 9
 			and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": 9}], [], []))["players"][0]["form"]) == 9
 			and 9 <= NetCodec.FORM_MASK)
+	# Этап К4 (PROTO 133): бит короткого срока — превращение от брызг склянки зелья.
+	var short_form: int = 1 | NetCodec.FORM_SHORT
+	var short_own: Dictionary = own.duplicate()
+	short_own["form"] = short_form
+	ok("бит «короткий срок» над формой — туда-обратно в OWN и в строке игрока; форма под ним та же",
+			int(NetCodec.decode_own(NetCodec.encode_own(short_own))["form"]) == short_form
+			and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": short_form}], [], []))["players"][0]["form"]) == short_form
+			and (short_form & NetCodec.FORM_MASK) == 1 and NetCodec.FORM_SHORT > NetCodec.FORM_MASK)
 	var word: int = ob.decode_u16(2)
 	ok("OWN: подарки рассвета — в байтах 2–3 (маска и «ждёт»), восьмой подарок на месте",
 			word == gifts and Perks.pending_of(word) and Perks.count(Perks.mask_of(word)) == 3
