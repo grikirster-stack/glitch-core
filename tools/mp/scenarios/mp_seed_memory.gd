@@ -12,7 +12,7 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 const ART: String = "00066000000660006666666606666660006666000660066066000066"
 const HEART: int = 0
 const WAIT: float = 8.0
-const BARS: Array[String] = ["plan", "got", "sown", "seen", "plain", "done"]
+const BARS: Array[String] = ["plan", "got", "sown", "seen", "moved", "plain", "done"]
 const AHEAD: int = 2
 
 
@@ -121,7 +121,9 @@ func run_host() -> void:
 			and p0.inv.slots[1].dna == Dna.NONE)
 	share_put("want", want)
 	await barrier("seen", -1, 40.0)
-	# Обычное семечко клиента — по его нашивке.
+	# Обычное семечко клиента — по его нашивке. Героя клиента на новое место ставит хост.
+	ok("клиент на втором месте", await teleport_proxy(p0, World.cell_to_world(spot + Vector2i(4, 0)), 6.0))
+	await barrier("moved", -1, 40.0)
 	await barrier("plain", -1, 40.0)
 	var x1: int = x0 + 4
 	ok("хост: обычное семечко клиента — дерево по его нашивке, как раньше",
@@ -147,9 +149,9 @@ func run_client(_i: int) -> void:
 	var want = share_get("want")
 	ok("c0: в списке растений — та же помесь, что у хоста", want is int
 			and await wait_until(_grown_as.bind(x0, int(want) if want is int else -1), WAIT))
-	# Шаг в сторону — и обычное семечко.
-	player.global_position += Vector2(float(4 * World.TILE), 0.0)
-	await wait(0.4)
+	# Хост переставил героя на четыре клетки правее — обычное семечко там.
+	await barrier("moved", -1, 40.0)
+	await wait(0.3)
 	await _sow(1)
 	await barrier("plain", -1, 40.0)
 	await barrier("done", -1, 40.0)
