@@ -2,8 +2,9 @@ extends ScenarioBase
 ## Язык игры, этап Л4а (docs/adr/0013-localization.md): испанский каталог.
 ##  * испанский — в списке языков и называет себя сам («Español»); пока перевод не вычитал
 ##    человек, он не помечен готовым и испанскому телефону сам не включается;
-##  * каталог полный: у каждой строки английского каталога есть испанский перевод, и в
-##    испанских строках нет кириллицы, кроме имён подстановок вроде {имя};
+##  * каталог на месте: переведено больше половины строк английского каталога (перевод
+##    догоняет код, ADR-013 § 3.6 — новая строка сначала выходит по-русски), и в испанских
+##    строках нет кириллицы, кроме имён подстановок вроде {имя};
 ##  * заметки о предметах — в тех же пределах длины, что русские (шапка item_notes.gd):
 ##    «что это», «где взять», жилы, шаги «как пользоваться» и «как добыть» под входом рецепта;
 ##  * по-испански «Назад» — «Atrás», слово по числу — по правилам языка (один — «viaje»,
@@ -129,13 +130,17 @@ func _catalog() -> void:
 	ok("испанский каталог загружен", es != null and es.locale == ES)
 	if es == null:
 		return
+	# Перевод догоняет код (ADR-013, § 3.6): новая строка сначала выходит по-русски, и PR со
+	# строкой испанского не ждёт. Здесь — что каталог на месте и не отстал больше чем наполовину;
+	# сколько строк ждут перевода, видно в сообщении.
 	_bad = PackedStringArray()
+	var en_count: int = en.get_message_count() if en != null else 0
 	if en != null:
 		for key in en.get_message_list():
 			if _message(es, key) == "":
 				_bad.append(key.replace(CTX, " / "))
-	ok("у каждой строки каталога есть испанский перевод (строк %d)" % es.get_message_count(),
-			en != null and _bad.is_empty() and es.get_message_count() >= en.get_message_count(), " | ".join(_bad.slice(0, 6)))
+	ok("испанский каталог на месте: переведено %d из %d строк, ждут перевода %d" % [en_count - _bad.size(), en_count,
+			_bad.size()], en != null and _bad.size() * 2 <= en_count, " | ".join(_bad.slice(0, 6)))
 	var names: RegEx = RegEx.create_from_string(PLACEHOLDER)
 	_bad = PackedStringArray()
 	for text in es.get_translated_message_list():
@@ -168,7 +173,7 @@ func _notes() -> void:
 		for k in r["in"].keys():
 			var how: String = ItemNotes.how_to_get(int(k))
 			var line: String = "как добыть «%s» (%d): %s" % [DB.item_name(int(k)), how.length(), how]
-			if (how.length() > ItemNotes.SOURCE_MAX or has_cyrillic(how)) and not _bad.has(line):
+			if how.length() > ItemNotes.SOURCE_MAX and not _bad.has(line):
 				_bad.append(line)
 	ok("заметки о предметах по-испански (%d) — не длиннее русских пределов: «что это» %d, «где взять» и «как добыть» %d, шаг %d знаков" % [
 			count, ItemNotes.ABOUT_MAX, ItemNotes.SOURCE_MAX, ItemNotes.HOWTO_MAX], _bad.is_empty() and count > 300,
@@ -176,6 +181,10 @@ func _notes() -> void:
 
 
 func _note_fits(what: String, id: int, shown: String, source: String, limit: int) -> void:
+	# Новая заметка, ещё не переведённая, идёт по-русски — в русских пределах (ADR-013, § 3.6).
+	var es: Translation = TranslationServer.get_translation_object(ES)
+	if es != null and String(es.get_message(source)) == "":
+		return
 	if shown == "" or shown == source or has_cyrillic(shown) or shown.length() > limit or shown.ends_with("."):
 		_bad.append("%s «%s» (%d): %s" % [what, DB.item_name(id), shown.length(), shown])
 

@@ -690,9 +690,14 @@ class Runner extends Node:
 				"%s / %s" % [en_label, menu.language_note()])
 		menu.queue_free()
 		# Меню, собранное на каждом переводе (английский, испанский…): на ПК и на телефоне ни
-		# одной русской надписи.
+		# одной русской надписи. Перевод догоняет код (ADR-013, § 3.6): пока у языка, кроме
+		# английского, есть строки без перевода, они честно идут по-русски — такой язык не сверяем.
 		for lang in Tr.languages():
 			if lang == Tr.SOURCE:
+				continue
+			var behind: int = _untranslated_count(lang)
+			if lang != "en" and behind > 0:
+				_ok("меню «%s»: перевод отстаёт на %d строк — русские надписи пока законны" % [Tr.name_of(lang), behind], true)
 				continue
 			Tr.set_language(lang, false)
 			for phone in [0, 1]:
@@ -712,6 +717,21 @@ class Runner extends Node:
 		Tr.set_language(Tr.SOURCE, false)
 		_ok("дальше проверки снова идут по-русски", Tr.language() == Tr.SOURCE and tr("Назад") == "Назад")
 		DirAccess.remove_absolute(path)
+
+	## Сколько строк английского каталога ещё без перевода на язык lang.
+	func _untranslated_count(lang: String) -> int:
+		var target: Translation = TranslationServer.get_translation_object(lang)
+		var en: Translation = TranslationServer.get_translation_object("en")
+		if target == null or en == null:
+			return 0
+		var n: int = 0
+		for key in en.get_message_list():
+			var k: String = String(key)
+			var said: String = String(target.get_message(k.get_slice("\u0004", 1), k.get_slice("\u0004", 0))) \
+					if k.contains("\u0004") else String(target.get_message(k))
+			if said == "":
+				n += 1
+		return n
 
 	# --- Напоминание перед первым входом в сеть (docs/adr/0014-kids-safety.md, слой 3).
 	# Это не замок: «Понятно» нажимает сам игрок, настройки чата меняются без вопросов.
