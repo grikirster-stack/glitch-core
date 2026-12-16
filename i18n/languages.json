@@ -2,6 +2,7 @@
  "en": {
   "name": "English",
   "ready": false,
-  "decimal": "."
+  "decimal": ".",
+  "quotes": "“”"
  }
 }

@@ -10,6 +10,8 @@ extends SceneTree
 ## Save и SaveHistory берём через load(), меню — через call().
 
 const TITLE: String = "Мой замок"
+## Он же на кадре другого языка (--lang=en): название вводит игрок, игра его не переводит.
+const TITLE_OTHER: String = "My castle"
 
 var _out: String = "res://docs/img/shots"
 var _frames: int = 0
@@ -37,7 +39,7 @@ func _process(_delta: float) -> bool:
 		_menu.call("show_load", "single")
 	elif _frames == 45:
 		_shot("save_load.png")
-		_menu.call("select_slot", _save.call("title_slot", TITLE))
+		_menu.call("select_slot", _save.call("title_slot", _title()))
 		_menu.call("show_copies")
 	elif _frames == 75:
 		_shot("save_history.png")
@@ -46,21 +48,27 @@ func _process(_delta: float) -> bool:
 	return false
 
 
+## Название «Моего замка» на языке кадра.
+func _title() -> String:
+	return TITLE if Tr.language() == Tr.SOURCE else TITLE_OTHER
+
+
 ## Три мира: «Мой замок» со звёздочкой и историей, безымянный и «Прежний мир».
 func _make_saves() -> void:
 	_save = load("res://scripts/core/save.gd")
 	_hist = load("res://scripts/core/save_history.gd")
-	var named: String = _save.call("title_slot", TITLE)
-	var kept: String = _save.call("title_slot", _save.get("KEPT_TITLE"))
+	var named: String = _save.call("title_slot", _title())
+	# «Прежний мир» игра называет на языке игрока в миг переезда (Save.keep_previous).
+	var kept: String = _save.call("title_slot", Tr.s(String(_save.get("KEPT_TITLE"))))
 	_slots = [named, kept, String(_save.get("DEFAULT_SLOT"))]
 	_cleanup()
 	_write(kept, 777, 9, "")
 	_write(String(_save.get("DEFAULT_SLOT")), 4242, 12, "")
 	# История «Моего замка»: вход в игру на смене 44, рассветы постарше и три последних.
 	for e in [[35, "d"], [40, "d"], [44, "e"], [45, "d"], [46, "d"], [47, "d"]]:
-		_write(named, 31337, int(e[0]), TITLE)
+		_write(named, 31337, int(e[0]), _title())
 		_hist.call("keep", named, String(e[1]), int(e[0]))
-	_write(named, 31337, 47, TITLE)
+	_write(named, 31337, 47, _title())
 	_save.call("set_fav", named, true)
 
 

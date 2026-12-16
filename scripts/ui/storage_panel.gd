@@ -314,7 +314,7 @@ static func dest_texts(v, tb: String) -> Array:
 	var world: bool = Voyage.is_link(tb)   # созвездие: цель — мир соседней службы
 	var head: String = Tr.s("Облёт планеты") if lap else Tr.s("Летим в «%s»") % Tr.s(String(v.dest_name(tb)))
 	if world:
-		head = "«%s»" % String(v.dest_name(tb))
+		head = Tr.quote(Tr.s(String(v.dest_name(tb))))   # мир сервера из «Наших миров» — на языке игрока
 	var blurb: String = Tr.s("Там: %s.") % Tr.s(String(Biomes.BLURBS.get(String(v.dest_biome(tb)), "")))
 	if lap:
 		blurb = Tr.s("Этот сервер живёт в одном краю: котолёт взлетит, облетит «%s» и сядет на место. Летят те, кто в кабине.") \

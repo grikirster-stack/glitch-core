@@ -173,6 +173,10 @@ func _rocket_steps(v: Voyage, out: Dictionary) -> void:
 	v.fuel = 0.0
 	v.fueling = false
 	v.core_near = false
+	# Сколько дуг нужно, бак считает на своём такте (_tick_fuel): до него здесь лежало бы
+	# число прошлого сценария того же прогона. Цель — «Снег», он ещё не открыт.
+	v.arcs_need = Game.arc_need_count()
+	v.arcs_have = 0
 	_card_lines(out, "карточка/ядро", v.card(true))
 	out["кнопка/бак пуст"] = Tr.shown(v.launch_block())
 	v.core_near = true

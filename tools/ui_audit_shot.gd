@@ -109,8 +109,10 @@ func _run() -> void:
 	game.set("game_time", 90.0)
 	p.set("hp", 62.0)
 	p.set("fatigue", 55.0)
-	hud.call("notify", "Подобран уголь × 3", Color(0.85, 0.9, 1.0))
-	hud.call("notify", LONG_NOTE, Color(0.6, 0.95, 0.8))
+	# Через Game.notify, как в игре: строку переводит Tr.shown — с --lang=en кадр по-английски.
+	var coal: String = String(root.get_node("DB").call("item_name", int(IDs.I.COAL)))
+	game.call("notify", Tr.pack("Забрано: %s ×%d", [Tr.word(coal), 3]), Color(0.85, 0.9, 1.0))
+	game.call("notify", LONG_NOTE, Color(0.6, 0.95, 0.8))
 	await _shot("hud_play", hud)
 
 	# 3. Ночь: те же подписи на тёмном мире.
@@ -433,10 +435,12 @@ func _run() -> void:
 			pause.call("show_controls")
 			await _shot("controls", hud)
 			pause.call("_show_items")
-		# «Сохранить как…»: страница с полем названия (самое длинное название).
+		# «Сохранить как…»: страница с полем названия (самое длинное название, Save.TITLE_MAX
+		# знаков) — на языке кадра.
 		pause.call("show_save_as")
-		(pause.get("name_edit") as LineEdit).text = "Замок на горе у озера 24"
-		pause.call("_on_name_changed", "Замок на горе у озера 24")
+		var title: String = "Замок на горе у озера 24" if Tr.language() == "ru" else "Castle by the lake no 24"
+		(pause.get("name_edit") as LineEdit).text = title
+		pause.call("_on_name_changed", title)
 		await _shot("save_as", hud)
 		pause.call("_show_items")
 		# Самые длинные строки навыков: почти у каждого есть уровень («сейчас → дальше»),
@@ -459,9 +463,11 @@ func _run() -> void:
 		await _shot("rest", hud)
 		es.call("hide_end")
 	if _want("victory"):
+		# Итоги — теми же шаблонами, что main.gd (_base_stats): на языке кадра.
 		es.call("show_victory", String(lore.epilogue({"days": 5, "kills": 21, "deaths": 2, "time": 2700.0})), [
-			"Добыто блоков: 412", "Изготовлено предметов: 57", "Рассеяно теней: 21",
-			"Выполнено заданий: 9 из 9", "Передышек: 2", "Время в игре: 45:00"])
+			Tr.s("Добыто блоков: %d") % 412, Tr.s("Изготовлено предметов: %d") % 57,
+			Tr.s("Рассеяно теней: %d") % 21, Tr.s("Выполнено заданий: %d из %d") % [9, 9],
+			Tr.s("Передышек: %d") % 2, Tr.s("Время в игре: %d:%02d") % [45, 0]])
 		await _frames(90)
 		await _shot("victory", hud)
 		es.call("hide_end")

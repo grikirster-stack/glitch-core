@@ -97,10 +97,11 @@ func _run() -> void:
 ## Зафиксировать карточку кадра и погасить всё, что рисуется строками под ней.
 func _pin_card(hud: Node, world: Node, bx: int, base: int) -> void:
 	var ids: GDScript = load("res://scripts/core/ids.gd")
-	hud.set("card_text", "Накопай хлама")
+	# Ключ карточки из игры: HUD переводит его так же (_set_card) — с --lang=en кадр по-английски.
+	hud.set("card_text", Tr.s("Накопай руды"))
 	hud.set("card_have", 0)
 	hud.set("card_need", 6)
-	hud.set("card_icon", int(ids.I.SCRAP))
+	hud.set("card_icon", int(ids.I.COPPER_ORE))
 	hud.set("card_at", world.cell_to_world(Vector2i(bx + 28, base)))
 	hud.set("tutorial_text", "")
 	hud.set("hint_text", "")

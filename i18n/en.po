@@ -19745,7 +19745,7 @@ msgstr "That was the ninth life — kitties start counting again!"
 
 #: scripts/world/keeper_rules.gd
 msgid "{nick}, смотри — строю «{thing}»."
-msgstr "{nick}, look — I'm building «{thing}»."
+msgstr "{nick}, look — I'm building “{thing}”."
 
 #: scripts/world/keeper_rules.gd
 msgid "{nick}, смотри, что я придумал! Строю."
@@ -19825,7 +19825,7 @@ msgstr "I've thought up something new. Building it now!"
 
 #: scripts/world/keeper_rules.gd
 msgid "Придумал новую штуку: «{thing}». Сейчас соберу!"
-msgstr "I've thought up a new thing: «{thing}». Building it now!"
+msgstr "I've thought up a new thing: “{thing}”. Building it now!"
 
 #: scripts/world/keeper_rules.gd
 msgid "Пустая шахта зарастает гелем — будет камень на потом."

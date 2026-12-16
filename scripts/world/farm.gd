@@ -307,13 +307,14 @@ static func mult_halves(streak: int) -> int:
 	return 3 if streak >= int(Balance.STALL_STREAK[0]) else 2
 
 
-## «×1,5», «×2» или "" — для флажка над прилавком.
+## «×1,5», «×2» или "" — для флажка над прилавком; дробь — знаком языка игрока
+## (по-английски «×1.5»).
 static func mult_text(streak: int) -> String:
 	match mult_halves(streak):
 		4:
 			return "×2"
 		3:
-			return "×1,5"
+			return Tr.decimal("×1.5")
 	return ""
 
 

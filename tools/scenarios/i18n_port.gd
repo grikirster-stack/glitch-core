@@ -250,7 +250,7 @@ func _check_panel(en: Array) -> void:
 		if b.contains("(asleep)") or b.contains("(updating)") or b.contains("(the game is full)"):
 			reasons += 1
 	ok("куда летим: «%s»" % " / ".join(heads.slice(0, 4)), heads[0] == "Nowhere to fly yet"
-			and heads[1] == "Flying to “Snow”" and heads.has("Flight around the planet") and heads.has("«Glade»")
+			and heads[1] == "Flying to “Snow”" and heads.has("Flight around the planet") and heads.has("“Glade”")
 			and blurbs[0].begins_with("There: ") and blurbs[1].begins_with("Route open. There: ")
 			and blurbs[2].contains("fly around “Murgrad”"), " | ".join(blurbs.slice(0, 3)))
 	ok("соседний мир спит, обновляется, полон — рейса нет, причина по-английски (%d из 3)" % reasons, reasons == 3

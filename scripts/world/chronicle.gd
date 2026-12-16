@@ -446,10 +446,10 @@ static func sentences(rec: Dictionary, keeper_name: String = "", own_names: bool
 	for e in ev:
 		match String(e[0]):
 			"lib":
-				built.append("«%s»" % String(e[1]))
+				built.append(Tr.quote(String(e[1])))
 			"own":
 				if String(e[1]) != "" and own_names:
-					own.append("«%s»" % String(e[1]))
+					own.append(Tr.quote(String(e[1])))
 				else:
 					own_more += maxi(1, int(e[3]))
 			"gift":
@@ -527,7 +527,8 @@ static func _flights(parts: PackedStringArray, ev: Array, kind: String, pattern:
 		if not (by_world[world] as Array).has(String(e[1])):
 			(by_world[world] as Array).append(String(e[1]))
 	for world in order:
-		parts.append(Tr.s(pattern) % [world, names(by_world[world], WHO_SHOWN)])
+		# Мир сервера из списка «Наши миры» — на языке игрока (каталог), чужое название — как есть.
+		parts.append(Tr.s(pattern) % [Tr.s(String(world)), names(by_world[world], WHO_SHOWN)])
 
 
 ## Посылки почтой по мирам: «Посылки почтой из мира «Мурград»: Кира — 12, Тим — 6».
@@ -544,7 +545,7 @@ static func _posts(parts: PackedStringArray, ev: Array) -> void:
 		var who: String = String(e[1])
 		(by_world[world] as Array).append("%s — %d" % [who, int(e[3])] if who != "" else "%d" % int(e[3]))
 	for world in order:
-		parts.append(Tr.s("Посылки почтой из мира «%s»: %s") % [world, ", ".join(PackedStringArray(by_world[world]))])
+		parts.append(Tr.s("Посылки почтой из мира «%s»: %s") % [Tr.s(String(world)), ", ".join(PackedStringArray(by_world[world]))])
 
 
 ## Имена через запятую: «Кира, Тим и ещё 2».
