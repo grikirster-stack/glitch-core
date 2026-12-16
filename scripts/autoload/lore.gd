@@ -1060,7 +1060,7 @@ func _q(s: String) -> String:
 func _cap(s: String) -> String:
 	if s.is_empty():
 		return s
-	return s.substr(0, 1).to_upper() + s.substr(1)
+	return Tr.cap(s)
 
 
 ## Перемешивание Фишера — Йетса на переданном rng (Array.shuffle берёт глобальный).

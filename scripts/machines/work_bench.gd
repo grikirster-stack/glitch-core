@@ -104,7 +104,7 @@ static func needs_text(r: Dictionary) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for k in r.get("in", {}).keys():
 		var n: int = int(r["in"][k])
-		parts.append(Tr.s(DB.item_name(int(k))).to_lower() + (" × %d" % n if n > 1 else ""))
+		parts.append(Tr.lower(Tr.s(DB.item_name(int(k)))) + (" × %d" % n if n > 1 else ""))
 	if parts.size() <= 1:
 		return "".join(parts)
 	return ", ".join(parts.slice(0, parts.size() - 1)) + Tr.s(" и ") + parts[parts.size() - 1]
@@ -358,7 +358,7 @@ func logic_hint() -> String:
 	var me = Game.player
 	var shown: int = _shown_by(me)
 	if shown != IDs.I.NONE and shown != sample and (owner_uid < 0 or mine(me)) and not recipe_for(shown, me).is_empty():
-		return tr("[E] — образец: %s") % Tr.s(DB.item_name(shown)).to_lower()
+		return tr("[E] — образец: %s") % Tr.lower(Tr.s(DB.item_name(shown)))
 	if worker <= 0:
 		if sample == IDs.I.NONE:
 			return tr("[E] с вещью в лапе — показать образец")
@@ -372,15 +372,15 @@ func logic_hint() -> String:
 		if Net.is_authority():
 			work_why()
 		if missing != IDs.I.NONE:
-			return tr("Верстаку не хватает: %s") % Tr.s(DB.item_name(missing)).to_lower()
+			return tr("Верстаку не хватает: %s") % Tr.lower(Tr.s(DB.item_name(missing)))
 		return tr("Верстак ждёт работника") if Workers.pool_size(self) > 0 else tr("Верстак ждёт котика-ниндзя")
 	if state == St.IDLE and why == Why.NO_TARGET:
 		return tr("[E] с вещью в лапе — показать образец")
 	# Имя мастера в плашку с названием вещи не влезает: его видно на табличке над котиком.
 	if state == St.IDLE and why == Why.NOTHING and missing != IDs.I.NONE:
-		return tr("Мастеру не хватает: %s") % Tr.s(DB.item_name(missing)).to_lower()
+		return tr("Мастеру не хватает: %s") % Tr.lower(Tr.s(DB.item_name(missing)))
 	if (state == St.WORK or (state == St.IDLE and why == Why.NONE)) and sample != IDs.I.NONE:
-		return tr("[E] — делает: %s, за смену %d") % [Tr.s(DB.item_name(sample)).to_lower(), moved]
+		return tr("[E] — делает: %s, за смену %d") % [Tr.lower(Tr.s(DB.item_name(sample))), moved]
 	return super()
 
 

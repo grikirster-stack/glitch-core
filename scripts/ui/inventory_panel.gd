@@ -1976,7 +1976,7 @@ func _ask_tooltip(k: int) -> Array:
 	var need: int = box.gear_missing_for(k)
 	var home: WormBurrow = WormPets.burrow_of(box)
 	if need > 0:
-		out.append(_line(tr("Нужен %s: надень на червя (E у норы)") % Tr.s(WormPets.gear_name(need)).to_lower(), C_WARN))
+		out.append(_line(tr("Нужен %s: надень на червя (E у норы)") % Tr.lower(Tr.s(WormPets.gear_name(need))), C_WARN))
 	elif home != null and home.has_worm:
 		out.append(_line(tr("%s принесёт за рейс %d") % [home.worm_name(), home.load_of(id, false)], C_ABOUT))
 	else:
@@ -2006,7 +2006,7 @@ func _order_tooltip(k: int) -> Array:
 	if held.is_empty():
 		out.append(_line(tr("%s — выбрать; «−» и «+» меняют число") % act, C_HEAD))
 	elif held.id != id:
-		out.append(_line(tr("%s — заказать вместо этого: %s") % [act, Tr.s(DB.item_name(held.id)).to_lower()], C_HEAD))
+		out.append(_line(tr("%s — заказать вместо этого: %s") % [act, Tr.lower(Tr.s(DB.item_name(held.id)))], C_HEAD))
 	return out
 
 

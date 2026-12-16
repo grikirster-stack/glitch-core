@@ -168,7 +168,7 @@ func shown_row() -> int:
 func row_text(k: int) -> String:
 	if k < 0 or k >= ROWS or want_id[k] == IDs.I.NONE:
 		return ""
-	return "%s %d/%d" % [tr(DB.item_name(want_id[k])).to_lower(), have(want_id[k]), want_n[k]]
+	return "%s %d/%d" % [Tr.lower(tr(DB.item_name(want_id[k]))), have(want_id[k]), want_n[k]]
 
 
 ## Положить заказанное: не больше, чем не хватает до числа. Возвращает, сколько не взяли.

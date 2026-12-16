@@ -22,5 +22,11 @@
   "ready": false,
   "decimal": ",",
   "quotes": "“”"
+ },
+ "tr": {
+  "name": "Türkçe",
+  "ready": false,
+  "decimal": ",",
+  "quotes": "“”"
  }
 }

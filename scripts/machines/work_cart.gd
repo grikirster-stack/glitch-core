@@ -270,7 +270,7 @@ func logic_hint() -> String:
 	var me = Game.player
 	var shown: int = _shown_by(me)
 	if _can_sample(shown) and (owner_uid < 0 or mine(me)):
-		return tr("[E] — возить всё подряд") if shown == only else tr("[E] — возить только: %s") % Tr.s(DB.item_name(shown)).to_lower()
+		return tr("[E] — возить всё подряд") if shown == only else tr("[E] — возить только: %s") % Tr.lower(Tr.s(DB.item_name(shown)))
 	if worker > 0:
 		return super()
 	return super() + tr(" · ПКМ — повернуть")

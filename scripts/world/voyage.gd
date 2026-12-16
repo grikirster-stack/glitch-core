@@ -735,7 +735,7 @@ func cycle_target(step: int) -> String:
 func cargo_text() -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for id in cargo_need:
-		parts.append("%s %d/%d" % [Tr.s(DB.item_name(int(id))).to_lower(), mini(int(cargo_have.get(id, 0)),
+		parts.append("%s %d/%d" % [Tr.lower(Tr.s(DB.item_name(int(id)))), mini(int(cargo_have.get(id, 0)),
 				int(cargo_need[id])), int(cargo_need[id])])
 	return ", ".join(parts)
 

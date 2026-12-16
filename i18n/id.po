@@ -101,6 +101,10 @@ msgid "Горное зелье"
 msgstr "Ramuan gunung"
 
 #: scripts/autoload/db.gd
+msgid "Городское зелье"
+msgstr "Ramuan kota"
+
+#: scripts/autoload/db.gd
 msgid "Гриб"
 msgstr "Jamur"
 
@@ -6770,6 +6774,10 @@ msgid "Возьми в лапу и выпей: полминуты ты мышк�
 msgstr "Pegang dan minum: setengah menit jadi tikus — lewat celah, tak terlihat bayangan"
 
 #: scripts/core/item_notes.gd
+msgid "Возьми в лапу и выпей: полминуты ты мячик — скачешь и отскакиваешь от стен"
+msgstr "Pegang dan minum: setengah menit jadi bola — memantul dari dinding"
+
+#: scripts/core/item_notes.gd
 msgid "Возьми в лапу и выпей: полминуты ты пингвин — подо льдом воздух не кончается"
 msgstr "Pegang dan minum: setengah menit jadi penguin — di bawah es udara tak habis"
 
@@ -6812,6 +6820,10 @@ msgstr "Pegang ramuan dan minum: selama {potion_s} detik kucing jadi tikus tanah
 #: scripts/core/item_notes.gd
 msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет мышкой"
 msgstr "Pegang ramuan dan minum: selama {potion_s} detik kucing jadi tikus"
+
+#: scripts/core/item_notes.gd
+msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет мячиком"
+msgstr "Pegang ramuan dan minum: selama {potion_s} detik kucing jadi bola"
 
 #: scripts/core/item_notes.gd
 msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет пингвином"
@@ -6974,6 +6986,10 @@ msgid "Доски: пол, стены и мостки домика. Из одн�
 msgstr "Papan untuk lantai, dinding, dan geladak rumah. Satu papan jadi empat dinding"
 
 #: scripts/core/item_notes.gd
+msgid "Друг взмахнёт лапой — пнёт мячик. Лапок нет: не копает. Падать не больно"
+msgstr "Ayunan kaki teman menendang bola. Tanpa kaki: tak bisa menggali. Jatuh tak sakit"
+
+#: scripts/core/item_notes.gd
 msgid "Другой лепесток — другой цвет, прежний вернётся в рюкзак. Топлива фонарик не просит"
 msgstr "Kelopak lain — warna lain, yang lama kembali ke ransel. Lampu tak butuh bahan bakar"
 
@@ -6984,6 +7000,10 @@ msgstr "Hanya diracik di kuali Negeri Lava: kualinya punya resep rahasia sendiri
 #: scripts/core/item_notes.gd
 msgid "Его варят только в котле Гор: там у котла свой секретный рецепт"
 msgstr "Hanya diracik di kuali Pegunungan: kualinya punya resep rahasia sendiri"
+
+#: scripts/core/item_notes.gd
+msgid "Его варят только в котле Города котиков: там у котла свой секретный рецепт"
+msgstr "Hanya diracik di kuali Kota Kucing: kualinya punya resep rahasia sendiri"
 
 #: scripts/core/item_notes.gd
 msgid "Его варят только в котле Грибного леса: там у котла свой секретный рецепт"
@@ -7268,6 +7288,10 @@ msgstr "Logam lunak: beliung, peti, cermin, balok rangkaian"
 #: scripts/core/item_notes.gd
 msgid "Мячик влетел спереди — гол: счёт растёт, ворота сами выкатят мячик обратно на поле"
 msgstr "Bola masuk dari depan — gol: skor naik, gawang menggulirkan bola kembali ke lapangan"
+
+#: scripts/core/item_notes.gd
+msgid "Мячик скачет сам: держи пробел — выше, S — катится. От стен отскакивает"
+msgstr "Bola memantul sendiri: tahan Spasi — naik, S — menggelinding. Memantul dari dinding"
 
 #: scripts/core/item_notes.gd
 msgid "На дне шахты не больно падать с {rubber_safe1}, {rubber_safe2} и {rubber_safe3} клеток — по толщине. Выше — урон вдвое меньше"
@@ -7940,6 +7964,10 @@ msgstr "racik di kuali Negeri Lava dengan resep rahasia dunia ini"
 #: scripts/core/item_notes.gd
 msgid "свари в котле Гор по секретному рецепту этого мира"
 msgstr "racik di kuali Pegunungan dengan resep rahasia dunia ini"
+
+#: scripts/core/item_notes.gd
+msgid "свари в котле Города котиков по секретному рецепту мира"
+msgstr "racik di kuali Kota Kucing dengan resep rahasia dunia ini"
 
 #: scripts/core/item_notes.gd
 msgid "свари в котле Грибного леса по секретному рецепту этого мира"
@@ -8830,6 +8858,10 @@ msgstr "Rahasia! Ikan tersembunyi di bawah bantal: +2"
 #: scripts/entities/house_interior.gd
 msgid "Старая книжка с рецептами: «Горное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл»."
 msgstr "Buku resep tua: “Ramuan gunung negeri kami. Salah satu dari tiga hadiah — {gift}. Sisanya diketahui tukang kebun dan kuali.”"
+
+#: scripts/entities/house_interior.gd
+msgid "Старая книжка с рецептами: «Городское зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл»."
+msgstr "Buku resep tua: “Ramuan kota negeri kami. Salah satu dari tiga hadiah — {gift}. Sisanya diketahui tukang kebun dan kuali.”"
 
 #: scripts/entities/house_interior.gd
 msgid "Старая книжка с рецептами: «Грибное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл»."
@@ -9826,6 +9858,14 @@ msgid "Ты мышка! Беги: тени тебя не замечают. Ла�
 msgstr "Kamu tikus! Lari: bayangan tak melihatmu. Kaki kecil — tak bisa menggali atau membangun."
 
 #: scripts/entities/player.gd
+msgid "Ты мячик! Скачешь сам: держи «прыжок» — выше, вниз — катиться. Друзья могут пнуть. Полминуты."
+msgstr "Kamu bola! Memantul sendiri: tahan “lompat” — lebih tinggi, bawah — menggelinding. Teman bisa menendangmu. Setengah menit."
+
+#: scripts/entities/player.gd
+msgid "Ты мячик! Скачешь сам: держи пробел — выше, S — катиться. Друзья могут пнуть. Полминуты."
+msgstr "Kamu bola! Memantul sendiri: tahan Spasi — lebih tinggi, S — menggelinding. Teman bisa menendangmu. Setengah menit."
+
+#: scripts/entities/player.gd
 msgid "Ты пингвин! Под водой воздух не кончается, по снегу едешь на пузе. Полминуты."
 msgstr "Kamu penguin! Di bawah air udara tak habis, di salju meluncur dengan perut. Setengah menit."
 
@@ -10248,6 +10288,10 @@ msgid "Готово: «Горное зелье»! Возьми в лапу и в
 msgstr "Jadi: “Ramuan gunung”! Pegang dan minum — kamu bisa mencium bijih menembus batu."
 
 #: scripts/machines/cauldron.gd
+msgid "Готово: «Городское зелье»! Возьми в лапу и выпей — поскачешь мячиком."
+msgstr "Jadi: “Ramuan kota”! Pegang dan minum — kamu memantul seperti bola."
+
+#: scripts/machines/cauldron.gd
 msgid "Готово: «Грибное зелье»! Возьми в лапу и выпей — поползёшь по стенам и потолку."
 msgstr "Jadi: “Ramuan jamur”! Pegang dan minum — kamu merayap di dinding dan plafon."
 
@@ -10324,6 +10368,10 @@ msgid "Секретный рецепт края найден: %s! Вышло «�
 msgstr "Resep rahasia negeri ditemukan: %s! Jadilah “Ramuan gunung” — minum dan cari bijih."
 
 #: scripts/machines/cauldron.gd
+msgid "Секретный рецепт края найден: %s! Вышло «Городское зелье» — выпей и скачи по крышам."
+msgstr "Resep rahasia negeri ditemukan: %s! Jadilah “Ramuan kota” — minum dan memantul di atap-atap."
+
+#: scripts/machines/cauldron.gd
 msgid "Секретный рецепт края найден: %s! Вышло «Грибное зелье» — выпей и ползи по потолку."
 msgstr "Resep rahasia negeri ditemukan: %s! Jadilah “Ramuan jamur” — minum dan merayap di plafon."
 
@@ -10346,6 +10394,10 @@ msgstr "Resep rahasia negeri ditemukan: %s. Semua kuali akan menunjukkannya."
 #: scripts/machines/cauldron.gd
 msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Горное зелье»."
 msgstr "Resep rahasia negeri ini: %s. Masukkan hadiahnya satu per satu — kuali meracik “Ramuan gunung”."
+
+#: scripts/machines/cauldron.gd
+msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Городское зелье»."
+msgstr "Resep rahasia negeri ini: %s. Masukkan hadiahnya satu per satu — kuali meracik “Ramuan kota”."
 
 #: scripts/machines/cauldron.gd
 msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Грибное зелье»."
@@ -15269,6 +15321,10 @@ msgid "ПКМ — выпить зелье: поползёшь по стенам 
 msgstr "Klik kanan — minum ramuan: merayap di dinding dan plafon"
 
 #: scripts/ui/hud.gd
+msgid "ПКМ — выпить зелье: поскачешь мячиком"
+msgstr "Klik kanan — minum ramuan: memantul seperti bola"
+
+#: scripts/ui/hud.gd
 msgid "ПКМ — выпить зелье: почуешь руду сквозь камень"
 msgstr "Klik kanan — minum ramuan: cium bijih menembus batu"
 
@@ -15581,6 +15637,10 @@ msgid "Тапни — выпить зелье: поползёшь по стен�
 msgstr "Ketuk — minum ramuan: merayap di dinding dan plafon"
 
 #: scripts/ui/hud.gd
+msgid "Тапни — выпить зелье: поскачешь мячиком"
+msgstr "Ketuk — minum ramuan: memantul seperti bola"
+
+#: scripts/ui/hud.gd
 msgid "Тапни — выпить зелье: почуешь руду сквозь камень"
 msgstr "Ketuk — minum ramuan: cium bijih menembus batu"
 
@@ -15599,6 +15659,14 @@ msgstr "Kamu tikus tanah — bijih terlihat menembus batu! Sisa %d dtk"
 #: scripts/ui/hud.gd
 msgid "Ты мышка — беги! Ещё %d с"
 msgstr "Kamu tikus — lari! Sisa %d dtk"
+
+#: scripts/ui/hud.gd
+msgid "Ты мячик — скачи! «Прыжок» — выше, вниз — катиться. Ещё %d с"
+msgstr "Kamu bola — memantul! “Lompat” — lebih tinggi, bawah — menggelinding. Sisa %d dtk"
+
+#: scripts/ui/hud.gd
+msgid "Ты мячик — скачи! Пробел — выше, S — катиться. Ещё %d с"
+msgstr "Kamu bola — memantul! Spasi — lebih tinggi, S — menggelinding. Sisa %d dtk"
 
 #: scripts/ui/hud.gd
 msgid "Ты пингвин — под водой воздух не кончается! Ещё %d с"

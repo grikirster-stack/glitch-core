@@ -740,7 +740,7 @@ func status_line() -> String:
 	if console == null or not is_instance_valid(console):
 		return ""
 	var s: String = console.status_text()
-	s = s.substr(0, 1).to_upper() + s.substr(1)
+	s = Tr.cap(s)
 	# Что берёт «возьми» (образец груза) и что у котика в лапах: «на место» вернёт это в сундук.
 	var wants: String = console.want_text()
 	var held: String = console.hold_text()
@@ -880,7 +880,7 @@ func _draw_picker(bs: Dictionary, font: Font, fb: int, fs: int) -> void:
 		draw_rect(r, C_ON if now else C_EDGE, false, 2.0 if now else 1.0)
 		# Под значком — подпись: место под две строки есть всегда («медный слиток» в одну не
 		# входит), третья строка длинного названия съедает часть значка.
-		var label: String = tr("любое") if id == IDs.I.NONE else tr(DB.item_name(id)).to_lower()
+		var label: String = tr("любое") if id == IDs.I.NONE else Tr.lower(tr(DB.item_name(id)))
 		var line: float = font.get_height(fs)
 		var lines: int = pick_label_lines(font, label, r.size.x - 6.0, fs)
 		var icon: float = minf(40.0, r.size.y - float(maxi(2, lines)) * line - 14.0)

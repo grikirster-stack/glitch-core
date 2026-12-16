@@ -12,6 +12,8 @@ extends RefCounted
 ##                                                    переставит их сам
 ##   Tr.n(n, ["блок", "блока", "блоков"])             слово по числу — по правилам языка
 ##   Tr.cap(tr("удочка"))                             первая буква заглавная (не capitalize())
+##   Tr.lower(tr("Удочка")), Tr.upper(…)              строчными и заглавными по правилам языка:
+##                                                    не to_lower() и to_upper() (турецкое İ/ı)
 ##   p.tell(Tr.pack("Упал с высоты %d клеток", [h]))  строку с подстановкой покажет другой — сток
 ##                                                    (Game.notify), герой клиента: переводит
 ##                                                    получатель (Tr.shown), этап Л3б
@@ -40,6 +42,10 @@ const LANGUAGES_FILE: String = "res://i18n/languages.json"
 ## Языки телефона, для которых исходный русский — свой: остальным при первом запуске
 ## предлагается готовый перевод.
 const SOURCE_LOCALES: PackedStringArray = ["ru", "be", "kk", "uk"]
+## Языки с двумя парами i: i — İ и ı — I (турецкий, азербайджанский). String.to_upper и
+## to_lower их не знают: «istek» → «ISTEK», «Işık» → «işık» вместо «İSTEK» и «ışık». Регистр
+## показанного текста меняют Tr.upper, Tr.lower и Tr.cap.
+const DOTTED_I: PackedStringArray = ["tr", "az"]
 
 ## Переводы, найденные при запуске: код → {name, ready}.
 static var _known: Dictionary = {}
@@ -173,10 +179,25 @@ static func n_source(count: int, forms) -> String:
 	return String(forms[2])
 
 
+## Заглавными по правилам языка игрока: «НОВЫЙ ЦВЕТ», по-турецки «istek» → «İSTEK».
+static func upper(text: String) -> String:
+	if DOTTED_I.has(_language):
+		text = text.replace("i", "İ")
+	return text.to_upper()
+
+
+## Строчными по правилам языка игрока: название вещи посреди фразы. По-турецки «Işık» →
+## «ışık», «İstek» → «istek».
+static func lower(text: String) -> String:
+	if DOTTED_I.has(_language):
+		text = text.replace("I", "ı").replace("İ", "i")
+	return text.to_lower()
+
+
 ## Первая буква — заглавная, остальное как есть: «удочка» → «Удочка», «fishing rod» →
 ## «Fishing rod». String.capitalize() делает заглавным каждое слово («Fishing Rod»).
 static func cap(text: String) -> String:
-	return text.left(1).to_upper() + text.substr(1)
+	return upper(text.left(1)) + text.substr(1)
 
 
 ## Число с дробью так, как его пишут на языке игрока: «1,25» по-русски, «1.25» по-английски.
@@ -290,7 +311,7 @@ static func _shown(text: String, depth: int) -> String:
 	if text.begins_with(WORD):
 		var rest: String = text.substr(WORD.length())
 		if rest.begins_with(LOWER):
-			return s(rest.substr(LOWER.length())).to_lower()
+			return lower(s(rest.substr(LOWER.length())))
 		if rest.begins_with(CAPITAL):
 			return cap(s(rest.substr(CAPITAL.length())))
 		return s(rest)
@@ -369,7 +390,7 @@ static func _unpack_arg(a, depth: int):
 		"w":
 			return s(str(a[1]))
 		"l":
-			return s(str(a[1])).to_lower()
+			return lower(s(str(a[1])))
 		"u":
 			return cap(s(str(a[1])))
 		"n":

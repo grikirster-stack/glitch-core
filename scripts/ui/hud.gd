@@ -1042,9 +1042,9 @@ const MOUSE_WORDS: Array = ["ЛКМ", "ПКМ"]
 static func _desktop_only(s: String) -> bool:
 	if s.contains("[X]"):
 		return true
-	var low: String = s.to_lower()
+	var low: String = Tr.lower(s)
 	for word in MOUSE_WORDS:
-		if low.contains(String(word).to_lower()) or low.contains(Tr.s(String(word)).to_lower()):
+		if low.contains(Tr.lower(String(word))) or low.contains(Tr.lower(Tr.s(String(word)))):
 			return true
 	return false
 
@@ -1131,7 +1131,7 @@ func probe_hint() -> String:
 	# Клетка с постройкой говорит о себе сама (её подсказка E), щуп — про луч в воздухе.
 	if color == 0 or World.machines.has(cell):
 		return ""
-	var name: String = tr(String(Beams.NAME[color])).to_lower()
+	var name: String = Tr.lower(tr(String(Beams.NAME[color])))
 	return tr(HINT_PROBE_STRONG if World.beams.strong_cells.has(cell) else HINT_PROBE_THIN) % name
 
 
@@ -1660,7 +1660,7 @@ func _burner_fuel_line(b) -> String:
 ## Цвет луча топлива на языке игрока, строчными: «красный» — «red».
 static func _fuel_beam(item: int) -> String:
 	var c: int = Burner.color_of(item)
-	return Tr.s(String(Beams.NAME[c])).to_lower() if c > 0 and c < Beams.NAME.size() else ""
+	return Tr.lower(Tr.s(String(Beams.NAME[c]))) if c > 0 and c < Beams.NAME.size() else ""
 
 
 # ------------------------------------------------ ТРЕКЕР ЦЕЛИ, ОБУЧЕНИЕ, МОЩНОСТЬ
@@ -3938,9 +3938,9 @@ func _pick_word() -> String:
 ## Есть ли в строке действие, а не только описание предмета. Строка — на языке игрока или
 ## ещё русская (подсказки построек): ищем и слово, и его перевод.
 func _touch_has_action(text: String) -> bool:
-	var low: String = text.to_lower()
+	var low: String = Tr.lower(text)
 	for verb in ACTION_WORDS:
-		if low.contains(String(verb)) or low.contains(tr(String(verb)).to_lower()):
+		if low.contains(String(verb)) or low.contains(Tr.lower(tr(String(verb)))):
 			return true
 	return false
 
@@ -5961,7 +5961,7 @@ func _draw_discovery(font: Font, w: float) -> void:
 	var ft: int = UI.FONT["title"]
 	var fb: int = UI.FONT["body"]
 	var fs: int = UI.FONT["small"]
-	var title: String = tr("НОВЫЙ ЦВЕТ: ") + tr(String(Beams.NAME[disc_color])).to_upper()
+	var title: String = tr("НОВЫЙ ЦВЕТ: ") + Tr.upper(tr(String(Beams.NAME[disc_color])))
 	var line: String = tr(String(DISC_TEXT.get(disc_color, "")))
 	var count: String = tr("Цветов найдено: %d из 7") % colors_found()
 	var tw: float = maxf(_tw(title, ft), maxf(_tw(line, fb), _tw(count, fs)))

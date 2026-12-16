@@ -357,7 +357,7 @@ func _build() -> void:
 
 	if compact < 0:
 		compact = 1 if detect_compact() else 0
-	var title: Label = make_label(tr(GAME_TITLE).to_upper(), 48, ACCENT)
+	var title: Label = make_label(Tr.upper(tr(GAME_TITLE)), 48, ACCENT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(title)
 	if compact == 0:

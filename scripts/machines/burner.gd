@@ -176,7 +176,7 @@ static func color_of(item: int) -> int:
 ## «красный», «зелёный», «синий» — имя луча от топлива ("" — не топливо).
 static func beam_name(item: int) -> String:
 	var c: int = color_of(item)
-	return Tr.s(Beams.NAME[c]).to_lower() if c > 0 and c < Beams.NAME.size() else ""
+	return Tr.lower(Tr.s(Beams.NAME[c])) if c > 0 and c < Beams.NAME.size() else ""
 
 
 ## Лежит или горит ли в горелке другое топливо, не item: E с item его заменит.
@@ -279,7 +279,7 @@ func _swap_fuel(p, st: ItemStack) -> void:
 			var left: int = int(p.inv.add(id, n))
 			if left > 0:
 				ItemEntity.drop(id, left, global_position + Vector2(0.0, -4.0))
-			back.append("%s × %d" % [tr(DB.item_name(id)).to_lower(), n])
+			back.append("%s × %d" % [Tr.lower(tr(DB.item_name(id))), n])
 	fuel = keep
 	burn_left = 0.0
 	color = 0
@@ -289,7 +289,7 @@ func _swap_fuel(p, st: ItemStack) -> void:
 	p.inv.changed.emit()
 	_mark_beam()
 	Sfx.play("craft", -12.0, 1.15)
-	var text: String = tr("Горелка: теперь %s — %s луч.") % [tr(DB.item_name(item)).to_lower(), beam_name(item)]
+	var text: String = tr("Горелка: теперь %s — %s луч.") % [Tr.lower(tr(DB.item_name(item))), beam_name(item)]
 	if not back.is_empty():
 		text += tr(" В рюкзак вернулось: %s.") % ", ".join(back)
 	if not enabled:

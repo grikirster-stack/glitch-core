@@ -493,7 +493,7 @@ static func cargo_count(cab: Dictionary) -> int:
 static func cargo_text(cab: Dictionary) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for row in cab.get("cargo", []):
-		parts.append("%s × %d" % [DB.item_name(int(row[0])).to_lower(), int(row[1])])
+		parts.append("%s × %d" % [Tr.lower(Tr.s(DB.item_name(int(row[0])))), int(row[1])])
 	return ", ".join(parts)
 
 
@@ -502,7 +502,7 @@ static func cargo_brief(cab: Dictionary) -> String:
 	var rows: Array = cab.get("cargo", [])
 	if rows.is_empty():
 		return ""
-	var first: String = "%s ×%d" % [DB.item_name(int(rows[0][0])).to_lower(), int(rows[0][1])]
+	var first: String = "%s ×%d" % [Tr.lower(Tr.s(DB.item_name(int(rows[0][0])))), int(rows[0][1])]
 	var rest: int = cargo_count(cab) - int(rows[0][1])
 	return first if rest <= 0 else "%s +%d" % [first, rest]
 
