@@ -706,12 +706,12 @@ func _build_item_defs() -> void:
 	# Склянки зелий для розыгрыша (ADR-029 § 19): зелье края, перелитое в пустую склянку. Бросают,
 	# как склянку воды (ПКМ — дугой в точку курсора); брызги превращают героя, которого задели,
 	# на Balance.PRANK_TIME секунд. Цвет — цвет зелья.
-	_add_item_def(IDs.I.FLASK_MOUSE, "Склянка мышиного зелья", Color("#B985F2"), "flask_potion", 20, "throw:flask")   # i18n: таблица
-	_add_item_def(IDs.I.FLASK_FIRE, "Склянка огненного зелья", Color("#FF7A3A"), "flask_potion", 20, "throw:flask")   # i18n: таблица
-	_add_item_def(IDs.I.FLASK_ICE, "Склянка ледяного зелья", Color("#8FD8FF"), "flask_potion", 20, "throw:flask")   # i18n: таблица
-	_add_item_def(IDs.I.FLASK_MOUNTAIN, "Склянка горного зелья", Color("#C8A060"), "flask_potion", 20, "throw:flask")   # i18n: таблица
-	_add_item_def(IDs.I.FLASK_MUSHROOM, "Склянка грибного зелья", Color("#86CC5A"), "flask_potion", 20, "throw:flask")   # i18n: таблица
-	_add_item_def(IDs.I.FLASK_CITY, "Склянка городского зелья", Color("#FF7FB0"), "flask_potion", 20, "throw:flask")   # i18n: таблица
+	_add_item_def(IDs.I.FLASK_MOUSE, "Мышиная склянка", Color("#B985F2"), "flask_potion", 20, "throw:flask")   # i18n: таблица
+	_add_item_def(IDs.I.FLASK_FIRE, "Огненная склянка", Color("#FF7A3A"), "flask_potion", 20, "throw:flask")   # i18n: таблица
+	_add_item_def(IDs.I.FLASK_ICE, "Ледяная склянка", Color("#8FD8FF"), "flask_potion", 20, "throw:flask")   # i18n: таблица
+	_add_item_def(IDs.I.FLASK_MOUNTAIN, "Горная склянка", Color("#C8A060"), "flask_potion", 20, "throw:flask")   # i18n: таблица
+	_add_item_def(IDs.I.FLASK_MUSHROOM, "Грибная склянка", Color("#86CC5A"), "flask_potion", 20, "throw:flask")   # i18n: таблица
+	_add_item_def(IDs.I.FLASK_CITY, "Городская склянка", Color("#FF7FB0"), "flask_potion", 20, "throw:flask")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()

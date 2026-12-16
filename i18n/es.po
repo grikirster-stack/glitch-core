@@ -97,8 +97,16 @@ msgid "Горелка"
 msgstr "Quemador"
 
 #: scripts/autoload/db.gd
+msgid "Горная склянка"
+msgstr "Frasco de montaña"
+
+#: scripts/autoload/db.gd
 msgid "Горное зелье"
 msgstr "Poción de montaña"
+
+#: scripts/autoload/db.gd
+msgid "Городская склянка"
+msgstr "Frasco de ciudad"
 
 #: scripts/autoload/db.gd
 msgid "Городское зелье"
@@ -107,6 +115,10 @@ msgstr "Poción de ciudad"
 #: scripts/autoload/db.gd
 msgid "Гриб"
 msgstr "Seta"
+
+#: scripts/autoload/db.gd
+msgid "Грибная склянка"
+msgstr "Frasco de setas"
 
 #: scripts/autoload/db.gd
 msgid "Грибное зелье"
@@ -284,6 +296,10 @@ msgid "Лава"
 msgstr "Lava"
 
 #: scripts/autoload/db.gd
+msgid "Ледяная склянка"
+msgstr "Frasco de hielo"
+
+#: scripts/autoload/db.gd
 msgid "Ледяное зелье"
 msgstr "Poción de hielo"
 
@@ -363,6 +379,10 @@ msgid "Мука"
 msgstr "Harina"
 
 #: scripts/autoload/db.gd
+msgid "Мышиная склянка"
+msgstr "Frasco de ratón"
+
+#: scripts/autoload/db.gd
 msgid "Мышиное зелье"
 msgstr "Poción de ratón"
 
@@ -399,6 +419,10 @@ msgstr "Madriguera del gusano"
 #: scripts/autoload/db.gd
 msgid "Обшивка"
 msgstr "Revestimiento"
+
+#: scripts/autoload/db.gd
+msgid "Огненная склянка"
+msgstr "Frasco de fuego"
 
 #: scripts/autoload/db.gd
 msgid "Огненное зелье"
@@ -583,30 +607,6 @@ msgstr "Frasco"
 #: scripts/autoload/db.gd
 msgid "Склянка воды"
 msgstr "Frasco de agua"
-
-#: scripts/autoload/db.gd
-msgid "Склянка горного зелья"
-msgstr "Frasco de montaña"
-
-#: scripts/autoload/db.gd
-msgid "Склянка городского зелья"
-msgstr "Frasco de ciudad"
-
-#: scripts/autoload/db.gd
-msgid "Склянка грибного зелья"
-msgstr "Frasco de setas"
-
-#: scripts/autoload/db.gd
-msgid "Склянка ледяного зелья"
-msgstr "Frasco de hielo"
-
-#: scripts/autoload/db.gd
-msgid "Склянка мышиного зелья"
-msgstr "Frasco de ratón"
-
-#: scripts/autoload/db.gd
-msgid "Склянка огненного зелья"
-msgstr "Frasco de fuego"
 
 #: scripts/autoload/db.gd
 msgid "Смеситель"

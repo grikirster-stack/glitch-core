@@ -97,8 +97,16 @@ msgid "Горелка"
 msgstr "Burner"
 
 #: scripts/autoload/db.gd
+msgid "Горная склянка"
+msgstr "Mountain flask"
+
+#: scripts/autoload/db.gd
 msgid "Горное зелье"
 msgstr "Mountain potion"
+
+#: scripts/autoload/db.gd
+msgid "Городская склянка"
+msgstr "City flask"
 
 #: scripts/autoload/db.gd
 msgid "Городское зелье"
@@ -107,6 +115,10 @@ msgstr "City potion"
 #: scripts/autoload/db.gd
 msgid "Гриб"
 msgstr "Mushroom"
+
+#: scripts/autoload/db.gd
+msgid "Грибная склянка"
+msgstr "Mushroom flask"
 
 #: scripts/autoload/db.gd
 msgid "Грибное зелье"
@@ -284,6 +296,10 @@ msgid "Лава"
 msgstr "Lava"
 
 #: scripts/autoload/db.gd
+msgid "Ледяная склянка"
+msgstr "Ice flask"
+
+#: scripts/autoload/db.gd
 msgid "Ледяное зелье"
 msgstr "Ice potion"
 
@@ -363,6 +379,10 @@ msgid "Мука"
 msgstr "Flour"
 
 #: scripts/autoload/db.gd
+msgid "Мышиная склянка"
+msgstr "Mouse flask"
+
+#: scripts/autoload/db.gd
 msgid "Мышиное зелье"
 msgstr "Mouse potion"
 
@@ -399,6 +419,10 @@ msgstr "Worm burrow"
 #: scripts/autoload/db.gd
 msgid "Обшивка"
 msgstr "Back wall"
+
+#: scripts/autoload/db.gd
+msgid "Огненная склянка"
+msgstr "Fire flask"
 
 #: scripts/autoload/db.gd
 msgid "Огненное зелье"
@@ -583,30 +607,6 @@ msgstr "Flask"
 #: scripts/autoload/db.gd
 msgid "Склянка воды"
 msgstr "Water flask"
-
-#: scripts/autoload/db.gd
-msgid "Склянка горного зелья"
-msgstr "Mountain potion flask"
-
-#: scripts/autoload/db.gd
-msgid "Склянка городского зелья"
-msgstr "City potion flask"
-
-#: scripts/autoload/db.gd
-msgid "Склянка грибного зелья"
-msgstr "Mushroom potion flask"
-
-#: scripts/autoload/db.gd
-msgid "Склянка ледяного зелья"
-msgstr "Ice potion flask"
-
-#: scripts/autoload/db.gd
-msgid "Склянка мышиного зелья"
-msgstr "Mouse potion flask"
-
-#: scripts/autoload/db.gd
-msgid "Склянка огненного зелья"
-msgstr "Fire potion flask"
 
 #: scripts/autoload/db.gd
 msgid "Смеситель"
