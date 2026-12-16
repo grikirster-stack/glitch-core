@@ -172,7 +172,17 @@ func begin() -> void:
 		_pails.append(w.linked_pail())
 		if w is WorkBasket or w is WorkLumber:
 			Workplace.paper_reach[w.get_instance_id()] = PackedInt32Array()
-	pets = pets_of_world()
+	begin_pets(pets_of_world())
+	_chests0 = chest_totals() if n + pets.size() > 0 else {}
+	plants = PackedInt32Array()
+	planted(0)
+
+
+## Начало счёта червей list (pets_of_world): рейс, начатый до выхода из игры, доходит — червю
+## осталось столько, сколько осталось. Без работников этот счёт ведёт репетиция зова закрытой
+## игры (CallDeeds.worms): те же рейсы, что пойдут на бумаге, только заранее.
+func begin_pets(list: Array) -> void:
+	pets = list
 	var m: int = pets.size()
 	_pet_ready.resize(m)
 	_pet_waited.resize(m)
@@ -180,15 +190,11 @@ func begin() -> void:
 	_pet_was = []
 	for j in m:
 		var home: WormBurrow = pets[j]
-		# Рейс, начатый до выхода из игры, доходит: червю осталось столько, сколько осталось.
 		_pet_ready[j] = maxf(0.0, home._timer) if home.state == WormBurrow.St.AWAY else 0.0
 		_pet_waited[j] = 0
 		_pet_stuck[j] = -1
 		_pet_was.append([home.trips, home.level()])
 	_clock = 0.0
-	_chests0 = chest_totals() if n + m > 0 else {}
-	plants = PackedInt32Array()
-	planted(0)
 
 
 ## Растения с номера from и дальше, до которых дотянутся корзины и пеньки, — под счёт по шагам

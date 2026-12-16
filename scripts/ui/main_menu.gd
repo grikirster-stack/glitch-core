@@ -1497,7 +1497,15 @@ func _build_settings_screen() -> void:
 	language_button = _button("")
 	language_button.pressed.connect(_on_language_pressed)
 	_refresh_language_button()
-	_buttons_row(page, [_back_button(), language_button])
+	var bottom: Array = [_back_button(), language_button]
+	# «Звать на телефон» — там же, и только там, где есть модуль уведомлений (Android, PhoneCalls).
+	if PhoneCalls.available():
+		calls_button = _button("")
+		calls_button.tooltip_text = tr(CALLS_TIP)
+		calls_button.pressed.connect(_on_calls_pressed)
+		_refresh_calls_button()
+		bottom.append(calls_button)
+	_buttons_row(page, bottom)
 
 
 ## Зазор между колонками настроек на телефоне, px.
@@ -1628,6 +1636,23 @@ func _on_rentals_pressed() -> void:
 	var at: int = choices.find(Profile.read_rentals(profile_path))
 	Profile.write_rentals(int(choices[(at + 1) % choices.size()]), profile_path)
 	_refresh_rentals_button()
+
+
+## «Звать на телефон» (ADR-018 § 2.6): да/нет, память — в профиле (PhoneCalls). Выключено,
+## пока не включили; включили — Android спросит разрешение на уведомления.
+var calls_button: Button = null
+const CALLS_TIP: String = "Игра позовёт уведомлением, когда хозяйство встанет без тебя: раз в день, после школы и до вечера."   # i18n: таблица
+
+
+func _refresh_calls_button() -> void:
+	if calls_button == null:
+		return
+	calls_button.text = tr("Звать на телефон: %s") % (tr("да") if PhoneCalls.is_on() else tr("нет"))
+
+
+func _on_calls_pressed() -> void:
+	PhoneCalls.set_on(not PhoneCalls.is_on())
+	_refresh_calls_button()
 
 
 ## «Запись прогона» (#318): да/нет, пишется в профиль. Путь к папке — в подписи кнопки.

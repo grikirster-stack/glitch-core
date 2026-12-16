@@ -501,6 +501,7 @@ msgid "Росток пальмы"
 msgstr "Palm sprout"
 
 #: scripts/autoload/db.gd
+#: scripts/core/call_deeds.gd
 #: scripts/world/farm_board.gd
 msgid "Росток света"
 msgstr "Light sprout"
@@ -8078,6 +8079,22 @@ msgstr "jumps one block higher"
 #: scripts/core/perks.gd
 msgid "раз в смену встаёт на лапы после удара, который свалил бы"
 msgstr "once a day, lands on its paws after a hit that would knock it out"
+
+#: scripts/core/phone_calls.gd
+msgid "Зов хозяйства"
+msgstr "Farm calls"
+
+#: scripts/core/phone_calls.gd
+msgid "Когда дело, которое ты запустил, ждёт тебя"
+msgstr "When a job you started is waiting for you"
+
+#: scripts/core/phone_calls.gd
+msgid "Позвать тебя, когда %s вернётся из рейсов?"
+msgstr "Shall we call you when %s is back from the trips?"
+
+#: scripts/core/phone_calls.gd
+msgid "Позвать тебя, когда раскроется следующий цветок света?"
+msgstr "Shall we call you when the next light flower opens?"
 
 #: scripts/core/profile.gd
 msgid "Голова котика"
@@ -16711,6 +16728,10 @@ msgid "Запись удалена."
 msgstr "Entry deleted."
 
 #: scripts/ui/main_menu.gd
+msgid "Звать на телефон: %s"
+msgstr "Phone calls: %s"
+
+#: scripts/ui/main_menu.gd
 msgid "Звук: %s"
 msgstr "Sound: %s"
 
@@ -16721,6 +16742,10 @@ msgstr "Star removed."
 #: scripts/ui/main_menu.gd
 msgid "Игра не спрашивает настоящее имя, почту и телефон. Рекламы и покупок за деньги в ней нет."
 msgstr "The game never asks for a real name, email or phone number. It has no ads and no purchases for real money."
+
+#: scripts/ui/main_menu.gd
+msgid "Игра позовёт уведомлением, когда хозяйство встанет без тебя: раз в день, после школы и до вечера."
+msgstr "The game sends a notification when your farm stops without you: once a day, after school and before evening."
 
 #: scripts/ui/main_menu.gd
 msgid "Игроков %s. %s"
@@ -17554,6 +17579,10 @@ msgid "Забег сохранён."
 msgstr "Game saved."
 
 #: scripts/ui/pause_menu.gd
+msgid "Звать"
+msgstr "Call me"
+
+#: scripts/ui/pause_menu.gd
 msgid "Игра осталась в «Загрузить»: «%s»."
 msgstr "The game stays in “Load”: “%s”."
 
@@ -17624,6 +17653,10 @@ msgstr "Restart chapter"
 #: scripts/ui/pause_menu.gd
 msgid "Не вышло: %s."
 msgstr "It didn't work: %s."
+
+#: scripts/ui/pause_menu.gd
+msgid "Не звать"
+msgstr "Don't call"
 
 #: scripts/ui/pause_menu.gd
 msgid "Не сохранено: %s"
@@ -17748,6 +17781,10 @@ msgstr "Steps: auto"
 #: scripts/ui/pause_menu.gd
 msgid "Такое сохранение уже есть — оно заменится этим миром."
 msgstr "A save with this name already exists — this world will replace it."
+
+#: scripts/ui/pause_menu.gd
+msgid "Только о деле, которое ты запустил: раз в день, после школы и до вечера. Выключить можно в «Настройках»."
+msgstr "Only about a job you started: once a day, after school and before evening. You can turn it off in Settings."
 
 #: scripts/ui/pause_menu.gd
 msgid "УПРАВЛЕНИЕ"

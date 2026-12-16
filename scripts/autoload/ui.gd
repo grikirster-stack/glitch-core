@@ -349,6 +349,7 @@ func _ready() -> void:
 	_ready_dawn_save()
 	get_viewport().size_changed.connect(_apply_scale)
 	_apply_scale()
+	PhoneCalls.returned()   # игру открыли: поставленный зов снимается (ADR-018 § 2.6)
 
 
 func _notification(what: int) -> void:
@@ -356,6 +357,8 @@ func _notification(what: int) -> void:
 		go_back()
 	elif what == NOTIFICATION_APPLICATION_PAUSED:
 		app_paused()
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		PhoneCalls.returned()   # развернули: поставленный зов снимается (ADR-018 § 2.6)
 
 
 ## «Назад» Android в забеге (#149) — как ESC: открытое окно закрыть, иначе пауза; в паузе —
@@ -386,8 +389,8 @@ func app_paused() -> void:
 	if not pause.can_pause():
 		return
 	pause.open()
-	if pause.save_blocked() == "":
-		pause.save_run()
+	if pause.save_blocked() == "" and pause.save_run():
+		PhoneCalls.leaving()   # зов закрытой игры: о делах, что кончатся без игрока (ADR-018 § 2.6)
 
 
 ## Автосохранение одиночной игры на рассвете (отчёт, пункт 8). Одна сессия —

@@ -133,6 +133,12 @@ var _ctrl_text_w: float = CTRL_TEXT_W
 var away_box: VBoxContainer
 var away_rows: VBoxContainer
 var away_button: Button
+## Вопрос о зове на телефон (PhoneCalls.offer, ADR-018 § 2.2): один раз, две одинаковые кнопки —
+## обе ведут в игру.
+var calls_box: VBoxContainer
+var calls_label: Label
+var calls_yes: Button
+var calls_no: Button
 ## Подарок рассвета (Perks, ADR-021): кнопка в пунктах и своя страница — три карточки на
 ## выбор, пока подарок ждёт, а потом список взятых подарков.
 var gift_button: Button
@@ -434,6 +440,7 @@ func exit_pressed() -> void:
 	match exit_mode:
 		Exit.SAVE:
 			if save_run():
+				PhoneCalls.leaving()   # мир ещё здесь: какие дела кончатся без игрока (ADR-018 § 2.6)
 				exit_to_menu()
 		Exit.CONFIRM:
 			_show_confirm()
@@ -1070,6 +1077,30 @@ func _build_away(page: VBoxContainer) -> void:
 	away_button = _button(tr("Играть"))
 	away_button.pressed.connect(close.bind(true))
 	away_box.add_child(away_button)
+	calls_box = VBoxContainer.new()
+	calls_box.add_theme_constant_override("separation", 6)
+	calls_box.visible = false
+	away_box.add_child(calls_box)
+	calls_label = MainMenu.make_label("", UI.FONT["body"], Color(1.0, 0.92, 0.7))
+	calls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	calls_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	calls_label.custom_minimum_size = Vector2(COL_W, 0)
+	calls_box.add_child(calls_label)
+	var note: Label = MainMenu.make_label(tr(CALLS_NOTE), UI.FONT["small"], DIM)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(COL_W, 0)
+	calls_box.add_child(note)
+	var answers: HBoxContainer = HBoxContainer.new()
+	answers.add_theme_constant_override("separation", 10)
+	calls_box.add_child(answers)
+	calls_yes = _button("Звать")
+	calls_no = _button("Не звать")
+	for b in [calls_yes, calls_no]:
+		(b as Button).custom_minimum_size = Vector2((COL_W - 10.0) * 0.5, BUTTON_H)
+		answers.add_child(b)
+	calls_yes.pressed.connect(answer_calls.bind(true))
+	calls_no.pressed.connect(answer_calls.bind(false))
 
 
 ## Показать карточку: rows — строки Away.report, [текст, предмет-значок]; первая — приветствие.
@@ -1103,6 +1134,12 @@ func show_away(rows: Array) -> bool:
 	title_label.text = tr(AWAY_TITLE)
 	# Приветствие уже в заголовке — под ним остаётся суть первой строки.
 	hint_label.text = String(rows[0][0]).trim_prefix(tr(AWAY_HELLO)).strip_edges()
+	# Хозяйство впервые позвало, пока игрока не было, — один раз спросить, звать ли на телефон.
+	# Ответ — любая из двух кнопок, и обе ведут в игру; «Назад» — без ответа, спросим потом.
+	var ask: String = PhoneCalls.offer(Away.got)
+	calls_label.text = ask
+	calls_box.visible = ask != ""
+	away_button.visible = ask == ""
 	hint_label.visible = true
 	status_label.visible = false
 	_items.visible = false
@@ -1112,8 +1149,19 @@ func show_away(rows: Array) -> bool:
 	name_box.visible = false
 	gift_box.visible = false
 	away_box.visible = true
-	away_button.grab_focus()
+	# Не звать — пока не включили (ADR-018 § 2.2): в фокусе для клавиатуры — «Не звать».
+	(calls_no if calls_box.visible else away_button).grab_focus()
 	return true
+
+
+## Пояснение под вопросом о зове: когда и о чём зовут, где выключить.
+const CALLS_NOTE: String = "Только о деле, которое ты запустил: раз в день, после школы и до вечера. Выключить можно в «Настройках»."   # i18n: таблица
+
+
+## Ответ на карточке «С возвращением!»: звать ли на телефон (PhoneCalls.set_on). Дальше — игра.
+func answer_calls(yes: bool) -> void:
+	PhoneCalls.set_on(yes)
+	close(true)
 
 # ------------------------------------------------------------------ ПОДАРОК РАССВЕТА
 ## Пережил ночь — на рассвете три карточки, взять можно одну (Perks, ADR-021). Пока подарок

@@ -253,6 +253,10 @@ func _start() -> void:
 	_net_start()   # СЕТЬ (ADR-002): --mp-host, сетевые сценарии --mp-scenario
 	_menu_load()   # МЕНЮ «Загрузить» (#132): одиночная игра из сохранения
 	_editor_start()   # МАСТЕРСКАЯ (ADR-011, этап М5): редактор карты
+	# Зов закрытой игры (ADR-018 § 2.6): час этой игры — привычный час зова; что звало с прошлого
+	# раза, снимается — игрок уже здесь.
+	if scenarios.is_empty() and not _args.has("--test"):
+		PhoneCalls.game_started()
 	# ДВОР (ADR-012): первый кадр своей новой игры — дерево с домиком и лагерь целиком.
 	if scenarios.is_empty() and mission_id == "" and not _args.has("--test") and not _net.has("scenario"):
 		_yard_intro()
