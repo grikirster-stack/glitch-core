@@ -150,9 +150,9 @@ func _lock() -> void:
 	var box: Chest = World.machines.get(_at(5)) as Chest
 	ok("хозяйки нет в мире — её сундук, пустой сундук и ящик запроса заперты для Бориса", NetLapse.locked(chest, player)
 			and NetLapse.locked(empty, player) and NetLapse.locked(box, player))
-	ok("запертый пустой сундук не забрать: отказ называет хозяйку", empty.pickup_denied_for(player)
+	ok("запертый пустой сундук не забрать: отказ называет хозяйку", Tr.shown(empty.pickup_denied_for(player))
 			== "Это сундук котика Аня, а его сейчас нет в мире: забрать его нельзя." and not player._can_dismantle(empty),
-			empty.pickup_denied_for(player))
+			Tr.shown(empty.pickup_denied_for(player)))
 	ok("у сундука — слова: положить можно, взять — нет", NetLapse.locked_text(ANNA)
 			== "Это сундук котика Аня, а его сейчас нет в мире: положить можно, взять — нет.", NetLapse.locked_text(ANNA))
 	# Команды сундука клиента решает хост (InvOps): взять, переложить внутри, обменять — нельзя.

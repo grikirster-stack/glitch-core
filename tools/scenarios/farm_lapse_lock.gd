@@ -537,10 +537,10 @@ func _soon() -> void:
 			and lines[2] == LOCKED + " Через 3 дня он станет общим." and lines[3] == LOCKED + " Через 1 день он станет общим.",
 			"%s | %s" % [str(left), str(lines)])
 	Away.now_override = T0 + 97 * DAY
-	ok("о сроке говорят и отказ забрать сундук, и плашка", chest.pickup_denied_for(player)
+	ok("о сроке говорят и отказ забрать сундук, и плашка", Tr.shown(chest.pickup_denied_for(player))
 			== "Это сундук котика Аня, а его сейчас нет в мире: забрать его нельзя. Через 3 дня он станет общим."
 			and chest.locked_hint() == "Заперт, через 3 дня станет общим · [E] — открыть", "%s | %s" % [
-			chest.pickup_denied_for(player), chest.locked_hint()])
+			Tr.shown(chest.pickup_denied_for(player)), chest.locked_hint()])
 	# Самый длинный срок входит в плашку ПК целиком; на телефоне от плашки остаётся состояние.
 	Away.now_override = T0 + 91 * DAY
 	var longest: String = chest.locked_hint()

@@ -311,7 +311,7 @@ func _owners() -> void:
 			and int(_mail()["trust"].get(Biomes.SNOW, 0)) >= 2 and again.orders.size() == Balance.MAIL_ORDERS, str(_mail()["orders"]))
 	again.owner_uid = _uid + 7
 	again.owner_nick = "Мурзик"
-	ok("чужую площадку не забрать", again.pickup_denied_for(player).contains("Мурзик") and not again.mine(player))
+	ok("чужую площадку не забрать", Tr.shown(again.pickup_denied_for(player)).contains("Мурзик") and not again.mine(player))
 	again.owner_uid = _uid
 	var nobody: MailPad = MachineBase.create("Mail") as MailPad
 	ok("ничья площадка так и говорит", nobody.why == MailPad.Why.NOBODY and nobody.logic_hint().contains("ничья"))

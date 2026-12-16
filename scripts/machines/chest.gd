@@ -151,12 +151,18 @@ func days_to_free() -> int:
 ## Что сказать о запертом сундуке: чей он, что с ним можно (pickup — хотели забрать его самого)
 ## и — когда срок близко — через сколько дней он станет общим. Ник хозяина знает только хост.
 func locked_line(pickup: bool = false) -> String:
+	return Tr.shown(locked_pack(pickup))
+
+
+## То же для Tr.pack: хост отвечает так и герою клиента (команда в окне сундука) — переведёт он сам.
+func locked_pack(pickup: bool = false) -> String:
 	if neighbour() != null:
-		return Tr.s("Это сундук соседа: забрать его нельзя.") if pickup \
-				else Tr.s("Это запас соседа: положить можно, взять — нет. Своё вернёт кнопка «Забрать своё».")
-	var line: String = NetLapse.locked_text(0 if Net.is_client() else owner_uid, pickup)
-	var soon: String = NetLapse.soon_text(days_to_free())
-	return line if soon == "" else line + " " + soon
+		# i18n: таблица
+		return "Это сундук соседа: забрать его нельзя." if pickup \
+				else "Это запас соседа: положить можно, взять — нет. Своё вернёт кнопка «Забрать своё»."
+	var line: String = NetLapse.locked_pack(0 if Net.is_client() else owner_uid, pickup)
+	var soon: String = NetLapse.soon_pack(days_to_free())
+	return line if soon == "" else Tr.join([line, soon], " ")
 
 
 ## Подсказка у запертого сундука (плашка над хотбаром): взять нельзя, открыть и положить —
@@ -207,14 +213,8 @@ func gives_to(taker) -> bool:
 ## о замке из записи сети — плашка «Забрать» у такого сундука молчит.
 func pickup_denied_for(hero) -> String:
 	if locked_to(hero):
-		return locked_line(true)
+		return locked_pack(true)
 	return super(hero)
-
-
-## То же для героя этого экрана: по этому вопросу подсказка и окно сундука решают, показывать ли
-## кнопку «Забрать».
-func pickup_denied() -> String:
-	return locked_line(true) if locked_to(Game.player) else super()
 
 
 ## Сундук соседа по миру тени и налёты не берут, как и его табличку: иначе запас высыпался бы

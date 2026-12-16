@@ -202,13 +202,9 @@ func touch_hint() -> String:
 
 
 ## Чужой прокат не забрать, пока его хозяин в игре; ничей — можно.
-func pickup_denied() -> String:
-	return pickup_denied_for(Game.player)
-
-
 func pickup_denied_for(hero) -> String:
 	if not vacant() and not mine(hero):
-		return tr("Это прокат котика %s") % (owner_nick if owner_nick != "" else tr("другого игрока"))
+		return Tr.pack("Это прокат котика %s", [owner_nick if owner_nick != "" else Tr.word("другого игрока")])
 	return ""
 
 

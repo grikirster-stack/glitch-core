@@ -370,7 +370,7 @@ func _owners() -> void:
 	stall.owner_uid = _uid + 7
 	stall.owner_nick = "Мурзик"
 	await wait(0.7)
-	ok("чужой прилавок не забрать; хозяина нет рядом — закрыт", stall.pickup_denied_for(player).contains("Мурзик")
+	ok("чужой прилавок не забрать; хозяина нет рядом — закрыт", Tr.shown(stall.pickup_denied_for(player)).contains("Мурзик")
 			and not stall.mine(player) and stall.why == Stall.Why.FAR and stall.logic_hint().contains("хозяин далеко"),
 			stall.logic_hint())
 	stall.owner_uid = _uid

@@ -90,6 +90,16 @@ static func reset_stats() -> void:
 const LOCKED_SLOT: String = "Ячейка заперта: рюкзак шире с навыком «Большой рюкзак» (пауза → «Навыки котика»)."   # i18n: таблица
 ## Прокатное снаряжение (Balance.rented) живёт только в рюкзаке: срок проката ведёт герой.
 const RENT_STAYS: String = "Прокатное в сундук не кладут: срок идёт, пока оно у тебя"   # i18n: таблица
+## Ответы хоста на команду клиента без подстановки — ключи: переводит клиент (Tr.shown в
+## _on_result), а не хост на своём языке (ADR-013, Л3).
+# i18n: таблица
+const FAR_CHEST: String = "Сундук далеко."
+# i18n: таблица
+const FAR_MACHINE: String = "Постройка далеко."
+# i18n: таблица
+const LATE: String = "Опоздали: в ячейке уже другое."
+# i18n: таблица
+const NO_SLOT: String = "Нет такой ячейки."
 
 
 static func xfer(src: Array, si: int, dst: Array, di: int, n: int, swap: bool = false) -> int:
@@ -120,8 +130,19 @@ static func xfer(src: Array, si: int, dst: Array, di: int, n: int, swap: bool = 
 	return 0
 
 
+## Итог команды: n, строка для показа на языке игрока (text), та же строка для другого — ключ
+## или Tr.pack (pack: её хост шлёт клиенту, и переводит тот, кто прочтёт) и тон.
+static func op_said(n: int, pack: String, tone: int) -> Dictionary:
+	return {"n": n, "text": Tr.shown(pack), "pack": pack, "tone": tone}
+
+
+## Строка итога для ответа клиенту: упакованная, если она есть, иначе — какая есть.
+static func _pack_of(r: Dictionary) -> String:
+	return String(r.get("pack", r.get("text", "")))
+
+
 ## Shift+ЛКМ по ячейке сундука: вся стопка — в инвентарь (что влезет).
-## Итог: {n, text, tone}.
+## Итог: {n, text, pack, tone}.
 static func quick_from_chest(inv: Inventory, chest: Chest, index: int) -> Dictionary:
 	if chest == null or index < 0 or index >= chest.slots.size():
 		return {"n": 0, "text": "", "tone": Tone.DIM}
@@ -133,12 +154,12 @@ static func quick_from_chest(inv: Inventory, chest: Chest, index: int) -> Dictio
 	s.take(moved)
 	chest.queue_redraw()
 	if moved > 0:
-		return {"n": moved, "text": Tr.s("Забрано в инвентарь: %s ×%d") % [Tr.s(DB.item_name(id)), moved], "tone": Tone.OK}
-	return {"n": 0, "text": Tr.s("Инвентарь полон — некуда забрать %s.") % Tr.s(DB.item_name(id)), "tone": Tone.BAD}
+		return op_said(moved, Tr.pack("Забрано в инвентарь: %s ×%d", [Tr.word(DB.item_name(id)), moved]), Tone.OK)
+	return op_said(0, Tr.pack("Инвентарь полон — некуда забрать %s.", [Tr.word(DB.item_name(id))]), Tone.BAD)
 
 
 ## Shift+ЛКМ по ячейке инвентаря: с открытым сундуком — стопку в сундук, без
-## сундука — из хотбара в рюкзак и обратно. Итог: {n, text, tone}.
+## сундука — из хотбара в рюкзак и обратно. Итог: {n, text, pack, tone}.
 static func quick_from_inv(inv: Inventory, chest: Chest, index: int) -> Dictionary:
 	if index < 0 or index >= inv.size:
 		return {"n": 0, "text": "", "tone": Tone.DIM}
@@ -149,26 +170,26 @@ static func quick_from_inv(inv: Inventory, chest: Chest, index: int) -> Dictiona
 	var left: int = 0
 	var where: String = ""
 	if chest and Balance.rented(id):
-		return {"n": 0, "text": Tr.s(RENT_STAYS), "tone": Tone.WARN}
+		return op_said(0, RENT_STAYS, Tone.WARN)
 	if chest:
 		left = Inventory.stack_into(chest.slots, id, s.count, 0, -1, s.dna)
-		where = Tr.s("в сундук")
+		where = Tr.word("в сундук")
 		chest.queue_redraw()
 	elif index < inv.hotbar_size:
 		left = Inventory.stack_into(inv.slots, id, s.count, inv.hotbar_size, mini(inv.open, inv.size), s.dna)
-		where = Tr.s("в рюкзак")
+		where = Tr.word("в рюкзак")
 	else:
 		left = Inventory.stack_into(inv.slots, id, s.count, 0, inv.hotbar_size, s.dna)
-		where = Tr.s("в хотбар")
+		where = Tr.word("в хотбар")
 	var moved: int = s.count - left
 	s.take(moved)
 	inv.changed.emit()
 	if moved > 0:
-		return {"n": moved, "text": Tr.s("Переложено %s: %s ×%d") % [where, Tr.s(DB.item_name(id)), moved], "tone": Tone.OK}
-	return {"n": 0, "text": Tr.s("Места нет — %s не переложить %s.") % [Tr.s(DB.item_name(id)), where], "tone": Tone.BAD}
+		return op_said(moved, Tr.pack("Переложено %s: %s ×%d", [where, Tr.word(DB.item_name(id)), moved]), Tone.OK)
+	return op_said(0, Tr.pack("Места нет — %s не переложить %s.", [Tr.word(DB.item_name(id)), where]), Tone.BAD)
 
 
-## «Забрать всё»: всё из сундука — в инвентарь, что влезет. Итог: {n, text, tone}.
+## «Забрать всё»: всё из сундука — в инвентарь, что влезет. Итог: {n, text, pack, tone}.
 static func take_all(inv: Inventory, chest: Chest) -> Dictionary:
 	if chest == null:
 		return {"n": 0, "text": "", "tone": Tone.DIM}
@@ -183,14 +204,13 @@ static func take_all(inv: Inventory, chest: Chest) -> Dictionary:
 		left_total += s.count
 	chest.queue_redraw()
 	if left_total > 0:
-		return {"n": moved, "text": Tr.s("Инвентарь полон: забрано %d, в сундуке осталось %d.") % [moved, left_total],
-				"tone": Tone.WARN}
+		return op_said(moved, Tr.pack("Инвентарь полон: забрано %d, в сундуке осталось %d.", [moved, left_total]), Tone.WARN)
 	if moved > 0:
-		return {"n": moved, "text": Tr.s("Забрано из сундука: %d шт.") % moved, "tone": Tone.OK}
-	return {"n": 0, "text": Tr.s("Сундук пуст."), "tone": Tone.DIM}
+		return op_said(moved, Tr.pack("Забрано из сундука: %d шт.", [moved]), Tone.OK)
+	return op_said(0, "Сундук пуст.", Tone.DIM)   # i18n: таблица — ключ, переводит op_said (и клиент)
 
 
-## «Сложить всё»: рюкзак (всё, кроме хотбара) — в сундук. Итог: {n, text, tone}.
+## «Сложить всё»: рюкзак (всё, кроме хотбара) — в сундук. Итог: {n, text, pack, tone}.
 static func put_all(inv: Inventory, chest: Chest) -> Dictionary:
 	if chest == null:
 		return {"n": 0, "text": "", "tone": Tone.DIM}
@@ -207,10 +227,10 @@ static func put_all(inv: Inventory, chest: Chest) -> Dictionary:
 	inv.changed.emit()
 	chest.queue_redraw()
 	if left_total > 0:
-		return {"n": moved, "text": Tr.s("Сундук полон: сложено %d, осталось %d.") % [moved, left_total], "tone": Tone.WARN}
+		return op_said(moved, Tr.pack("Сундук полон: сложено %d, осталось %d.", [moved, left_total]), Tone.WARN)
 	if moved > 0:
-		return {"n": moved, "text": Tr.s("Сложено в сундук: %d шт. Хотбар не тронут.") % moved, "tone": Tone.OK}
-	return {"n": 0, "text": Tr.s("Рюкзак пуст (хотбар «Сложить всё» не трогает)."), "tone": Tone.DIM}
+		return op_said(moved, Tr.pack("Сложено в сундук: %d шт. Хотбар не тронут.", [moved]), Tone.OK)
+	return op_said(0, "Рюкзак пуст (хотбар «Сложить всё» не трогает).", Tone.DIM)   # i18n: таблица
 
 
 ## Предмет «в руке» (hand[0]) не пропадает: обратно в инвентарь, не влез — в открытый
@@ -234,10 +254,15 @@ static func return_hand(p: Player, chest, hand: Array) -> void:
 ## рюкзака: на телефоне стоя там 488 px (замер: самое длинное имя и «×64» — 486 px). В гостях
 ## (at_door) — в домике и в каюте котолёта — вещь летит за дверь, на улицу.
 static func drop_text(id: int, n: int, at_door: bool = false) -> String:
-	var args: Dictionary = {"item": Tr.s(DB.item_name(id)), "n": n}
+	return Tr.shown(drop_pack(id, n, at_door))
+
+
+## То же для Tr.pack: строку бросившему клиенту переведёт он сам.
+static func drop_pack(id: int, n: int, at_door: bool = false) -> String:
+	var args: Dictionary = {"item": Tr.word(DB.item_name(id)), "n": n}
 	if at_door:
-		return Tr.f("За дверь: {item} ×{n}. Отойди и вернись — возьмёшь.", args)
-	return Tr.f("Брошено: {item} ×{n}. Отойди и вернись — возьмёшь.", args)
+		return Tr.pack("За дверь: {item} ×{n}. Отойди и вернись — возьмёшь.", args)
+	return Tr.pack("Брошено: {item} ×{n}. Отойди и вернись — возьмёшь.", args)
 
 
 ## Бросить n предметов из ячейки: вещь летит вперёд от героя, дальше радиуса притяжения —
@@ -258,8 +283,7 @@ static func drop(p: Player, arr: Array, index: int, n: int) -> Dictionary:
 		s.take(s.count)
 		p._rent_return(gear, "")
 		p.inv.changed.emit()
-		return {"n": 1, "text": Tr.s("Прокат забрал %s: прокатное не выбрасывают") % Tr.s(DB.item_name(gear)).to_lower(),
-				"tone": Tone.INFO}
+		return op_said(1, Tr.pack("Прокат забрал %s: прокатное не выбрасывают", [Tr.word(DB.item_name(gear), true)]), Tone.INFO)
 	var memory: int = s.dna   # опустевшая стопка память забудет — семечко её уносит
 	var k: int = s.take(n)
 	# В гостях (домик, каюта котолёта) герой ходит по своей карте поверх мира: место, где он
@@ -271,7 +295,7 @@ static func drop(p: Player, arr: Array, index: int, n: int) -> Dictionary:
 	e.pickup_delay = Balance.DROP_PICKUP_DELAY
 	e.mark_dropped(p)
 	p.inv.changed.emit()
-	return {"n": k, "text": drop_text(id, k, host != null), "tone": Tone.INFO}
+	return op_said(k, drop_pack(id, k, host != null), Tone.INFO)
 
 
 ## Хотбар: выбрать ячейку i.
@@ -287,39 +311,50 @@ static func select(p: Player, i: int) -> void:
 # ------------------------------------------------------------------ КРАФТ
 
 
-## Хост: можно ли сделать рецепт этому герою. {code: ok|locked|far|missing, near, reason}.
+## Хост: можно ли сделать рецепт этому герою. {code: ok|locked|far|missing, near, reason, pack} —
+## reason на языке игрока, pack — та же причина для клиента (ключ или Tr.pack).
 ## Панель считает то же со своими кэшами и подписями; здесь — проверка команды клиента.
 static func craft_check(p: Player, rec: Dictionary) -> Dictionary:
 	var station: String = String(rec["station"])
 	# who = прокси клиента: подбор (#171) смотрит его рюкзак, не героя хоста.
 	if not DB.recipe_unlocked(rec, p):
-		var why: String = Tr.s("Нет чертежа: «%s» — в терминале.") % Tr.s(DB.item_name(int(rec.get("out", 0))))
+		var why: String = Tr.pack("Нет чертежа: «%s» — в терминале.", [Tr.word(DB.item_name(int(rec.get("out", 0))))])
 		if String(rec.get("reveal", "")) == "seen" and Game.blueprint_name(int(rec.get("out", 0))) == "":
-			why = Tr.s("Рецепт ещё закрыт: сначала подбери ингредиент.")
-		return {"code": "locked", "near": null, "reason": why}
+			why = "Рецепт ещё закрыт: сначала подбери ингредиент."   # i18n: таблица
+		return _check("locked", null, why)
 	var near: MachineBase = null
 	if station != "hand":
-		return {"code": "far", "near": null, "reason": Tr.s("Станков больше нет: крафт только руками.")}
+		return _check("far", null, "Станков больше нет: крафт только руками.")   # i18n: таблица
 	for id in rec["in"].keys():
 		if p.inv.count_of(id) < int(rec["in"][id]):
-			return {"code": "missing", "near": near, "reason": Tr.s("Не хватает материалов.")}
-	return {"code": "ok", "near": near, "reason": ""}
+			return _check("missing", near, "Не хватает материалов.")   # i18n: таблица
+	return _check("ok", near, "")
+
+
+static func _check(code: String, near: MachineBase, pack: String) -> Dictionary:
+	return {"code": code, "near": near, "reason": Tr.shown(pack), "pack": pack}
 
 
 ## Строка «Скрафчено»: куда легла вещь. Хотбар бывает занят (на телефоне в нём шесть ячеек,
 ## и набор новичка занимает все) — тогда готовая постройка ложится в рюкзак, а ищут её внизу
 ## экрана. Тому, что ставят или едят из лапы, строка говорит, что делать.
 static func craft_text(p: Player, out_id: int, amount: int) -> String:
-	var head: String = Tr.s("Скрафчено: %s ×%d") % [Tr.s(DB.item_name(out_id)), amount]
+	return Tr.shown(craft_pack(p, out_id, amount))
+
+
+## То же для Tr.pack: строку клиенту переведёт он сам.
+static func craft_pack(p: Player, out_id: int, amount: int) -> String:
+	var head: String = Tr.pack("Скрафчено: %s ×%d", [Tr.word(DB.item_name(out_id)), amount])
+	var tail: String = Tr.word(" — в рюкзаке.")
 	if p.inv.in_hotbar(out_id):
-		return head + Tr.s(" — в хотбаре.")
-	if DB.item_place(out_id) != "" or DB.item_food(out_id) > 0.0:
-		return head + Tr.s(" — в рюкзаке. Переложи в хотбар — возьмёшь в лапу.")
-	return head + Tr.s(" — в рюкзаке.")
+		tail = Tr.word(" — в хотбаре.")
+	elif DB.item_place(out_id) != "" or DB.item_food(out_id) > 0.0:
+		tail = Tr.word(" — в рюкзаке. Переложи в хотбар — возьмёшь в лапу.")
+	return Tr.join([head, tail], "")
 
 
 ## Сделать рецепт (проверка уже пройдена): руками — в инвентарь (полон — под ноги),
-## станком near — сырьё в станок. Итог: {text, tone} для обратной связи.
+## станком near — сырьё в станок. Итог: {text, pack, tone} для обратной связи.
 static func do_craft(p: Player, rec: Dictionary, _near: MachineBase) -> Dictionary:
 	var station: String = String(rec["station"])
 	var out: Dictionary = {}
@@ -327,27 +362,27 @@ static func do_craft(p: Player, rec: Dictionary, _near: MachineBase) -> Dictiona
 		p.inv.remove_id(id, int(rec["in"][id]))
 	var out_id: int = int(rec["out"])
 	var amount: int = int(rec["amount"])
+	var item: String = Tr.word(DB.item_name(out_id))
 	if station == "hand":
 		var left: int = p.inv.add(out_id, amount)
 		if left > 0 and bool(rec.get("free", false)):
 			# Каталог мастерской: что не влезло, под ноги не сыплем — вещей там сколько угодно.
-			out = {"text": Tr.s("Рюкзак полон: освободи ячейку — и бери.") if left >= amount
-					else Tr.s("В рюкзаке: %s ×%d — больше не влезло.") % [Tr.s(DB.item_name(out_id)), amount - left], "tone": Tone.WARN}
+			out = op_said(0, "Рюкзак полон: освободи ячейку — и бери." if left >= amount   # i18n: таблица
+					else Tr.pack("В рюкзаке: %s ×%d — больше не влезло.", [item, amount - left]), Tone.WARN)
 		elif left > 0:
 			# Инвентарь полон — результат не пропадает, падает под ноги.
 			ItemEntity.drop(out_id, left, p.global_position)
-			out = {"text": Tr.s("Скрафчено: %s ×%d — инвентарь полон, лежит под ногами.") % [Tr.s(DB.item_name(out_id)), amount],
-					"tone": Tone.WARN}
+			out = op_said(0, Tr.pack("Скрафчено: %s ×%d — инвентарь полон, лежит под ногами.", [item, amount]), Tone.WARN)
 		elif bool(rec.get("free", false)):
 			# Каталог мастерской (Creative): вещь не сделана, а взята.
-			out = {"text": Tr.s("В рюкзаке: %s ×%d.") % [Tr.s(DB.item_name(out_id)), amount], "tone": Tone.OK}
+			out = op_said(0, Tr.pack("В рюкзаке: %s ×%d.", [item, amount]), Tone.OK)
 		else:
-			out = {"text": craft_text(p, out_id, amount), "tone": Tone.OK}
+			out = op_said(0, craft_pack(p, out_id, amount), Tone.OK)
 	else:
 		# Станков нет (#170): сырьё возвращаем, крафт не уходит «в никуда».
 		for id in rec["in"].keys():
 			p.inv.add(int(id), int(rec["in"][id]))
-		out = {"text": Tr.s("Станков больше нет: крафт только руками."), "tone": Tone.WARN}
+		out = op_said(0, "Станков больше нет: крафт только руками.", Tone.WARN)   # i18n: таблица
 	if not bool(rec.get("free", false)):
 		Game.stats_crafted += 1
 	return out
@@ -400,7 +435,8 @@ func _on_result(sender: int, payload: PackedByteArray) -> void:
 	stats["rtt_ms"] = rtt     # PackedFloat32Array — значение: кладём обратно
 	var cb: Callable = e["cb"]
 	if cb.is_valid():
-		cb.call(bool(d["ok"]), String(d["reason"]))
+		# Ответ хоста — ключ или Tr.pack: на язык игрока его переводит клиент (ADR-013, Л3).
+		cb.call(bool(d["ok"]), Tr.shown(String(d["reason"])))
 
 
 ## Клиент: содержимое сундука с хоста (открыть окно, обновить, закрыть).
@@ -468,9 +504,9 @@ func _on_cmd(sender: int, payload: PackedByteArray) -> void:
 	var op: int = int(c["op"])
 	var a: Dictionary = NetCodec.decode_inv_args(op, c["args"])
 	var p: Player = _proxy(sender)
-	var res: Dictionary = {"ok": false, "text": tr("Команда не распознана."), "chest": null}
+	var res: Dictionary = {"ok": false, "text": "Команда не распознана.", "chest": null}   # i18n: таблица — переводит клиент
 	if p == null:
-		res["text"] = tr("Героя нет.")
+		res["text"] = "Героя нет."   # i18n: таблица
 	elif not a.is_empty():
 		# Сундук соседа по миру: что герой положил в него этой командой, числится за ним
 		# (KeeperPost.note_put) — он сможет забрать это назад кнопкой «Забрать своё».
@@ -490,8 +526,14 @@ func _on_cmd(sender: int, payload: PackedByteArray) -> void:
 	var ch: Chest = res.get("chest") as Chest
 	if ch != null:
 		_push_chest(ch, sender)
-	Net.send(NetCodec.Msg.CMD_RESULT, NetCodec.encode_cmd_result(int(c["req"]), bool(res["ok"]),
-			String(res["text"])), sender)
+	# Ответ — ключ или Tr.pack (переводит клиент). Строка длиннее, чем везёт ответ команды
+	# (NetCodec.REASON_BYTES), ушла бы обрезанной посреди записи — её хост говорит герою
+	# уведомлением, а ответ — пустой. Таких строк в игре нет: это страховка.
+	var said: String = String(res["text"])
+	if said.to_utf8_buffer().size() > NetCodec.REASON_BYTES and p != null:
+		p.tell(said, Color(0.85, 0.9, 1.0))
+		said = ""
+	Net.send(NetCodec.Msg.CMD_RESULT, NetCodec.encode_cmd_result(int(c["req"]), bool(res["ok"]), said), sender)
 
 
 ## Хост: выполнить команду героя p. Итог: {ok, text, chest} — chest, если команда его трогала
@@ -504,57 +546,57 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 		Op.TAKE_ALL, Op.PUT_ALL:
 			var ch: Chest = _chest_near(p, int(a["cell"]))
 			if ch == null:
-				res["text"] = tr("Сундук далеко.")
+				res["text"] = FAR_CHEST
 				res["chest"] = _chest_at(int(a["cell"]))
 				return res
 			# Сундук соседа по миру: «Забрать всё» в его окне — «Забрать своё» (KeeperPost.take_mine).
 			if op == Op.TAKE_ALL and ch.neighbour() != null:
 				var mine: Dictionary = ch.neighbour().take_mine(p)
-				return {"ok": int(mine["n"]) > 0, "text": String(mine["text"]), "chest": ch}
+				return {"ok": int(mine["n"]) > 0, "text": _pack_of(mine), "chest": ch}
 			if op == Op.TAKE_ALL and ch.locked_to(p):
-				return {"ok": false, "text": ch.locked_line(), "chest": ch}
+				return {"ok": false, "text": ch.locked_pack(), "chest": ch}
 			var r: Dictionary = take_all(p.inv, ch) if op == Op.TAKE_ALL else put_all(p.inv, ch)
-			return {"ok": int(r["n"]) > 0, "text": String(r["text"]), "chest": ch}
+			return {"ok": int(r["n"]) > 0, "text": _pack_of(r), "chest": ch}
 		Op.MARK:
 			return _exec_mark(p, int(a["cell"]))
 		Op.CRAFT:
 			var idx: int = int(a["recipe"])
 			if idx < 0 or idx >= DB.recipes.size():
-				res["text"] = tr("Нет такого рецепта.")
+				res["text"] = "Нет такого рецепта."   # i18n: таблица — ответ клиенту, переводит он сам
 				return res
 			var rec: Dictionary = DB.recipes[idx]
 			for k in maxi(1, int(a["times"])):
 				var chk: Dictionary = craft_check(p, rec)
 				if String(chk["code"]) != "ok":
 					if k == 0:
-						res["text"] = String(chk["reason"])
+						res["text"] = String(chk["pack"])
 						return res
 					break
 				var r2: Dictionary = do_craft(p, rec, chk["near"])
-				res = {"ok": true, "text": String(r2["text"]), "chest": null}
+				res = {"ok": true, "text": _pack_of(r2), "chest": null}
 			return res
 		Op.DROP:
 			var chd: Chest = null
 			if int(a["from"]) == Box.CHEST:
 				chd = _chest_near(p, int(a["cell"]))
 				if chd == null:
-					res["text"] = tr("Сундук далеко.")
+					res["text"] = FAR_CHEST
 					return res
 				if chd.locked_to(p):
-					return {"ok": false, "text": chd.locked_line(), "chest": chd}
+					return {"ok": false, "text": chd.locked_pack(), "chest": chd}
 			var arr = _arr(p, chd, int(a["from"]))
 			if arr == null or not _expect(arr, int(a["fslot"]), int(a["id"]), int(a["n"])):
-				res["text"] = tr("Опоздали: в ячейке уже другое.")
+				res["text"] = LATE
 				res["chest"] = chd
 				return res
 			var r3: Dictionary = drop(p, arr, int(a["fslot"]), int(a["n"]))
 			if chd != null:
 				chd.queue_redraw()
-			return {"ok": int(r3["n"]) > 0, "text": String(r3["text"]), "chest": chd}
+			return {"ok": int(r3["n"]) > 0, "text": _pack_of(r3), "chest": chd}
 		Op.SELECT:
 			var s: int = int(a["slot"])
 			if s < 0 or s >= p.inv.hotbar_size:
-				res["text"] = tr("Нет такой ячейки.")
+				res["text"] = NO_SLOT
 				return res
 			p.inv.selected = s
 			return {"ok": true, "text": "", "chest": null}
@@ -598,7 +640,7 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 			var sc: Vector2i = NetCodec.idx_cell(int(a["cell"]))
 			var sm = World.machines.get(sc)
 			if sm == null or not is_instance_valid(sm) or World.cell_to_world(sc).distance_to(p.global_position) > 24.0 * World.TILE:
-				res["text"] = tr("Постройка далеко.")
+				res["text"] = FAR_MACHINE
 				return res
 			GhostPlan.configure(sm, int(a["dir"]), int(a["mode"]))
 			return {"ok": true, "text": "", "chest": null}
@@ -612,7 +654,7 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 			if not (nm is Neuron or nm is FishPail or nm is SkiRental or nm is RequestBox or nm is OrderBox
 					or nm is ClockworkConsole) \
 					or World.cell_to_world(nc).distance_to(p.global_position) > 24.0 * World.TILE:
-				res["text"] = tr("Постройка далеко.")
+				res["text"] = FAR_MACHINE
 				return res
 			var said: String = String(nm.net_cmd(p, int(a["act"]), int(a["arg"])))
 			return {"ok": true, "text": said, "chest": null}
@@ -650,35 +692,35 @@ func _exec_move(p: Player, op: int, a: Dictionary) -> Dictionary:
 	if from == Box.CHEST or to == Box.CHEST or (tslot == NetCodec.SLOT_AUTO and int(a["cell"]) != NetCodec.CELL_NONE):
 		ch = _chest_near(p, int(a["cell"]))
 		if ch == null:
-			res["text"] = tr("Сундук далеко.")
+			res["text"] = FAR_CHEST
 			res["chest"] = _chest_at(int(a["cell"]))
 			return res
 	res["chest"] = ch
 	if ch != null and _takes_from_locked(p, ch, from, to, tslot, a):
-		res["text"] = ch.locked_line()
+		res["text"] = ch.locked_pack()
 		return res
 	var src = _arr(p, ch, from)
 	if src == null:
-		res["text"] = tr("Нет такой ячейки.")
+		res["text"] = NO_SLOT
 		return res
 	var need: int = 1 if tslot == NetCodec.SLOT_AUTO or op == Op.SPLIT else int(a["n"])
 	if not _expect(src, fslot, int(a["id"]), need):
-		res["text"] = tr("Опоздали: в ячейке уже другое.")
+		res["text"] = LATE
 		return res
 	# Прокатное в сундук не идёт — ни прямо, ни обменом стопок из сундука.
 	if to == Box.CHEST and from != Box.CHEST and Balance.rented((src[fslot] as ItemStack).id):
-		res["text"] = Tr.s(RENT_STAYS)
+		res["text"] = RENT_STAYS
 		return res
 	if from == Box.CHEST and to == Box.INV and tslot >= 0 and tslot < p.inv.slots.size() \
 			and (int(a["flags"]) & NetCodec.MOVE_SWAP) != 0 and Balance.rented(p.inv.slots[tslot].id):
-		res["text"] = Tr.s(RENT_STAYS)
+		res["text"] = RENT_STAYS
 		return res
 	if tslot == NetCodec.SLOT_AUTO and op == Op.MOVE:
 		var r: Dictionary = quick_from_chest(p.inv, ch, fslot) if from == Box.CHEST else quick_from_inv(p.inv, ch, fslot)
-		return {"ok": int(r["n"]) > 0, "text": String(r["text"]), "chest": ch}
+		return {"ok": int(r["n"]) > 0, "text": _pack_of(r), "chest": ch}
 	var dst = _arr(p, ch, to)
 	if dst == null:
-		res["text"] = tr("Нет такой ячейки.")
+		res["text"] = NO_SLOT
 		return res
 	var n: int = int(a["n"])
 	if op == Op.SPLIT:
@@ -690,16 +732,16 @@ func _exec_move(p: Player, op: int, a: Dictionary) -> Dictionary:
 					tslot = i
 					break
 	if tslot < 0 or tslot >= dst.size():
-		res["text"] = tr("Места нет.")
+		res["text"] = "Места нет."   # i18n: таблица
 		return res
 	if to == Box.INV and not p.inv.is_open(tslot):
-		res["text"] = Tr.s(LOCKED_SLOT)
+		res["text"] = LOCKED_SLOT
 		return res
 	var k: int = xfer(src, fslot, dst, tslot, n, (int(a["flags"]) & NetCodec.MOVE_SWAP) != 0)
 	if ch != null:
 		ch.queue_redraw()
 	if k <= 0:
-		res["text"] = tr("Не переложить: ячейка занята.")
+		res["text"] = "Не переложить: ячейка занята."   # i18n: таблица
 		return res
 	return {"ok": true, "text": "", "chest": ch}
 
@@ -741,17 +783,17 @@ static func _arr(p: Player, ch: Chest, box: int):
 func _exec_mark(p: Player, cell: int) -> Dictionary:
 	var ch: Chest = _chest_near(p, cell)
 	if ch == null:
-		return {"ok": false, "text": tr("Сундук далеко."), "chest": _chest_at(cell)}
+		return {"ok": false, "text": FAR_CHEST, "chest": _chest_at(cell)}
 	if Game.base_mark_move(ch.cell, p):
 		p._notify("Метка базы перенесена на этот сундук.", Color(0.45, 0.95, 0.7))
-		return {"ok": true, "text": tr("Метка базы перенесена на этот сундук."), "chest": null}
+		return {"ok": true, "text": "Метка базы перенесена на этот сундук.", "chest": null}   # i18n: таблица
 	if ch.cell == World.camp_chest_cell:
-		return {"ok": false, "text": tr("Сундук лагеря меткой базы не становится."), "chest": null}
+		return {"ok": false, "text": "Сундук лагеря меткой базы не становится.", "chest": null}   # i18n: таблица
 	var owner: int = int(ch.owner_uid)
 	if owner >= 0 and owner != int(p.net_uid):
 		p._notify("Чужой сундук. Метку базы ставит только хозяин.", Color(1.0, 0.55, 0.4))
-		return {"ok": false, "text": tr("Чужой сундук. Метку базы ставит только хозяин."), "chest": null}
-	return {"ok": false, "text": tr("Этот сундук меткой базы не становится."), "chest": null}
+		return {"ok": false, "text": "Чужой сундук. Метку базы ставит только хозяин.", "chest": null}   # i18n: таблица
+	return {"ok": false, "text": "Этот сундук меткой базы не становится.", "chest": null}   # i18n: таблица
 
 
 func _proxy(peer: int) -> Player:
