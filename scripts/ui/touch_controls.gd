@@ -1544,7 +1544,7 @@ func _fill_key() -> void:
 	_key[5] = 1 if run_latched else 0
 	_key[6] = (1 if build_mode else 0) | (2 if p != null and p.throws_in_hand() else 0) \
 			| (4 if p != null and p.waves_in_hand() else 0) \
-			| (8 if p != null and p.wave_kind() == "mouse" else 0)
+			| (8 if p != null and p.drinks_in_hand() else 0)
 	_key[7] = int(_layout_size.x)
 	_key[8] = int(_layout_size.y)
 	if p == null:
@@ -1608,7 +1608,7 @@ func _draw_pad() -> void:
 			cap = tr("бросить") if p != null and p.throws_in_hand() else tr("строить")
 			if p != null and p.waves_in_hand():
 				# С мышиным зельем (ADR-029) тап его выпивает.
-				cap = tr("выпить") if p.wave_kind() == "mouse" else tr("лететь")
+				cap = tr("выпить") if p.drinks_in_hand() else tr("лететь")
 		elif id == "e" and _e_hold():
 			cap = tr("держи")
 		_draw_button(font, id, String(b["glyph"]), cap, on, p)

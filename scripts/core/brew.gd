@@ -10,6 +10,9 @@ extends RefCounted
 ## Котёл судит варку счётом: сколько из положенных даров входят в рецепт (hits). Все три —
 ## рецепт найден. Порядок не важен; один и тот же дар дважды в котёл не кладут.
 ##
+## Какое зелье выходит, решает край (этап К3, ADR-029 § 14): у Адского края своё —
+## «Огненное», в остальных — «Мышиное» (potion_of).
+##
 ## От автозагрузок класс не зависит: сид, край и свои растения мира сервера передаёт тот, кто
 ## зовёт.
 
@@ -50,6 +53,14 @@ static func larder_of(kinds: Array, own: bool = false) -> Array:
 		if not out.has(int(id)):
 			out.append(int(id))
 	return out
+
+
+## Своё зелье края: что варит котёл по рецепту мира в краю biome.
+const POTIONS: Dictionary = {Biomes.HELL: IDs.I.FIRE_POTION}
+
+
+static func potion_of(biome: String) -> int:
+	return int(POTIONS.get(biome, IDs.I.MOUSE_POTION))
 
 
 ## Кладовая края biome. own_kinds — растения своего мира сервера (WorldPack.plant_kinds()),

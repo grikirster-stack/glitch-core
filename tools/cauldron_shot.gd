@@ -10,6 +10,8 @@ extends SceneTree
 ##     --script res://tools/cauldron_shot.gd -- --seed=31337
 ##   docs/img/shots/mouse_hole.png — мышка в лазе в одну клетку: зелье кончилось, котику тут
 ##   тесно, плашка велит выбраться на простор (--hole).
+##   docs/img/shots/salamander.png — огненное зелье Адского края (§ 14): саламандра плывёт в
+##   лавовой ванне, на дне — серная жила, плашка считает секунды (--lava; запуск с --biome=hell).
 ## Ключи: --out=путь — куда записать.
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
@@ -17,10 +19,13 @@ extends SceneTree
 const HARD_LIMIT: float = 90.0
 const OUT: String = "res://docs/img/shots/cauldron.png"
 const OUT_HOLE: String = "res://docs/img/shots/mouse_hole.png"
+const OUT_LAVA: String = "res://docs/img/shots/salamander.png"
 ## На сколько клеток правее места высадки стоит сцена; лаз — за краем площадки лагеря, где
 ## нет ни ящиков, ни фонарей.
 const SIDE: int = 8
 const SIDE_HOLE: int = 21
+## Лавовая ванна — за краем площадки лагеря Адского края (настил — 13 клеток в обе стороны).
+const SIDE_LAVA: int = 18
 
 var _elapsed: float = 0.0
 
@@ -57,13 +62,16 @@ func _run() -> void:
 	var world: Node = root.get_node("World")
 	var out: String = ""
 	var hole: bool = false
+	var lava: bool = false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
 		elif a == "--hole":
 			hole = true
+		elif a == "--lava":
+			lava = true
 	if out == "":
-		out = OUT_HOLE if hole else OUT
+		out = OUT_LAVA if lava else (OUT_HOLE if hole else OUT)
 	var player: Node2D = current_scene.get("player")
 	var zoom: Node = player.get("view_zoom")
 	zoom.call("skip_intro")
@@ -85,11 +93,14 @@ func _run() -> void:
 	hud.call("clear_notes")
 	var tile: float = 16.0
 	# Правее Большого дерева: на светлом небе видны и кромки котлов, и ушки мышки.
-	player.global_position += Vector2(tile * float(SIDE_HOLE if hole else SIDE), 0.0)
+	var side: int = SIDE_LAVA if lava else (SIDE_HOLE if hole else SIDE)
+	player.global_position += Vector2(tile * float(side), 0.0)
 	player.set("vel", Vector2.ZERO)
 	await _frames(6)
 	var here: Vector2i = world.call("world_to_cell", player.global_position)
-	if hole:
+	if lava:
+		await _lava_scene(world, player, here)
+	elif hole:
 		await _hole_scene(world, player, here)
 	else:
 		_pots_scene(world, player, here)
@@ -145,6 +156,28 @@ func _hole_scene(world: Node, player: Node2D, here: Vector2i) -> void:
 	player.call("mouse_over")
 	root.get_node("UI").get("hud").call("clear_notes")
 	# Плашка обновляется раз в четверть секунды: ждём, пока она скажет про тесноту.
+	await _frames(30)
+
+
+## Лавовая ванна вровень с каменным полом, на дне — серная жила; в лаве у поверхности —
+## саламандра (огненное зелье, § 14), плашка считает её секунды.
+func _lava_scene(world: Node, player: Node2D, here: Vector2i) -> void:
+	for dx in range(0, 13):
+		world.call("set_tile", here.x + dx, here.y + 1, IDs.T.STONE)
+		for up in range(0, 6):
+			world.call("set_tile", here.x + dx, here.y - up, IDs.T.AIR)
+	for dx in range(2, 11):
+		for dy in range(1, 4):
+			var edge: bool = dx == 2 or dx == 10 or dy == 3
+			world.call("set_tile", here.x + dx, here.y + dy, IDs.T.STONE if edge else IDs.T.LAVA)
+	for dx in [6, 7]:
+		world.call("set_tile", here.x + dx, here.y + 3, IDs.T.SULFUR_ORE)
+	player.call("salamander_begin", 23.6)
+	player.global_position = Vector2(float((here.x + 5) * 16) + 8.0, float((here.y + 1) * 16) + 3.0)
+	player.set("vel", Vector2.ZERO)
+	player.set("facing", 1)
+	root.get_node("UI").get("hud").call("clear_notes")
+	# Плашка обновляется раз в четверть секунды: ждём, пока она начнёт считать секунды.
 	await _frames(30)
 
 

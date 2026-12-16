@@ -7,7 +7,8 @@ extends MachineBase
 ##     берёт и говорит, что в него кладут. Один и тот же дар дважды не кладут.
 ##   * E пустой лапой — забрать последний дар обратно; у пустого котла — что с ним делать.
 ##   * Третий дар — котёл закипает и варит BREW_TIME секунд. Все три из секретного рецепта мира
-##     (Brew.recipe) — «Мышиное зелье» тому, кто варил; мир запоминает, что рецепт найден, и
+##     (Brew.recipe) — зелье края тому, кто варил (Brew.potion_of: в Адском краю — «Огненное»,
+##     в остальных — «Мышиное»); мир запоминает, что рецепт найден, и
 ##     котлы показывают его всем. Иначе дары пропали, а над котлом столько искорок, сколько
 ##     даров было верных; столько же заклёпок на его боку горит до следующей варки.
 ##   * Сняли котёл — дары, что в нём лежали, падают рядом.
@@ -189,6 +190,9 @@ func status_line() -> String:
 ## То же для строки герою — Tr.pack: хост говорит её и герою клиента, переведёт тот, кто прочтёт.
 func status_pack() -> String:
 	if known():
+		if Brew.potion_of(World.biome) == IDs.I.FIRE_POTION:
+			return Tr.pack("Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Огненное зелье».",
+					[names_pack(world_recipe())])
 		return Tr.pack("Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Мышиное зелье».",
 				[names_pack(world_recipe())])
 	var parts: Array = [Tr.pack("Котёл варит из трёх разных даров этого края: %s. Какие три дают зелье — секрет этого мира.",
@@ -287,18 +291,23 @@ func _finish() -> void:
 	NetPlayers.play_fx(NetCodec.Fx.FIREWORK, global_position + Vector2(0.0, -10.0), spark)
 	if Net.is_host():
 		NetPlayers.send_fx(NetCodec.Fx.FIREWORK, global_position + Vector2(0.0, -10.0), spark)
+	var potion: int = Brew.potion_of(World.biome)   # своё зелье края (этап К3)
 	var left: int = 1
 	if cook != null and cook.get("inv") != null:
-		left = cook.inv.add(IDs.I.MOUSE_POTION, 1)
+		left = cook.inv.add(potion, 1)
 	if left > 0:
-		ItemEntity.drop(IDs.I.MOUSE_POTION, left, global_position + Vector2(0.0, -8.0))
+		ItemEntity.drop(potion, left, global_position + Vector2(0.0, -8.0))
 	if first:
 		# Хроника мира (страница «Мир» журнала): кто нашёл секретный рецепт края.
 		Chronicle.note("brew", Chronicle.nick_of(cook))
 	if cook != null and cook.has_method("brew_done"):
 		cook.brew_done()   # край — в книгу рецептов того, кто варил (RecipeAlbum)
-	var line: String = "Готово: «Мышиное зелье»! Возьми в лапу и выпей — побегаешь мышкой."   # i18n: таблица
-	if first:
+	var fire: bool = potion == IDs.I.FIRE_POTION
+	var line: String = DONE_FIRE if fire else DONE_MOUSE
+	if first and fire:
+		line = Tr.pack("Секретный рецепт края найден: %s! Вышло «Огненное зелье» — выпей и ныряй в лаву.",
+				[names_pack(last)])
+	elif first:
 		line = Tr.pack("Секретный рецепт края найден: %s! Вышло «Мышиное зелье» — выпей и побегай мышкой.",
 				[names_pack(last)])
 	if cook != null:
@@ -310,6 +319,11 @@ func _finish() -> void:
 					and not bool(h.get("server_ghost")):
 				h.tell(Tr.pack("Секретный рецепт края найден: %s. Его покажет любой котёл.", [names_pack(last)]), TONE_FOUND)
 	queue_redraw()
+
+
+## Что сказать тому, кто сварил зелье: своё у каждого зелья края.
+const DONE_MOUSE: String = "Готово: «Мышиное зелье»! Возьми в лапу и выпей — побегаешь мышкой."   # i18n: таблица
+const DONE_FIRE: String = "Готово: «Огненное зелье»! Возьми в лапу и выпей — лава не будет жечься."   # i18n: таблица
 
 
 ## Строка о неудачной варке: сколько даров из трёх были верными. Ключ каталога: её слышит и
