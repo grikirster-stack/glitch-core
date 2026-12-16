@@ -84,6 +84,7 @@ const CHAT_MEMORY: int = 64
 ## Слышит готовые фразы чата от героев не дальше стольких px и отвечает, как ответил бы игрок:
 ## что сказали → чем ответить (готовая фраза; "" — приветствием из устава, по имени).
 const HEAR_DIST: float = 480.0
+# i18n: нет — ключи готовых фраз чата (ChatRules.PHRASES): сверка и номер фразы, показ переводит чат
 const REPLIES: Dictionary = {"Привет!": "", "Пока!": "Пока!", "Спасибо!": "Мяу!", "Где ты?": "Я тут!",
 		"Давай строить!": "Да", "Молодец!": "Спасибо!", "Мяу!": "Мяу!"}
 ## Отвечает не сразу — через столько секунд, как тот, кто набирает ответ, — и не чаще раза в REPLY_GAP.
@@ -307,7 +308,7 @@ func rules() -> Dictionary:
 
 
 func keeper_name() -> String:
-	return String(rules().get("name", "Котик"))
+	return String(rules().get("name", "Котик"))   # i18n: нет — имя соседа: из устава, как ник
 
 
 ## ДНК хранителя (Dna, ADR-019): с нашивки, которую он вышил к этому часу, — её вышитая часть.
@@ -332,8 +333,8 @@ func chest() -> Chest:
 
 func pickup_denied() -> String:
 	if rules().is_empty():
-		return "Эту табличку не забрать"
-	return "Это табличка: тут живёт %s" % keeper_name()
+		return tr("Эту табличку не забрать")
+	return tr("Это табличка: тут живёт %s") % keeper_name()
 
 
 func pickup_denied_for(_hero) -> String:
@@ -577,7 +578,7 @@ func _asks_now() -> Array:
 func asks_text() -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for a in asks:
-		parts.append("%s ×%d" % [DB.item_name(int(a[0])), int(a[1])])
+		parts.append("%s ×%d" % [Tr.s(DB.item_name(int(a[0]))), int(a[1])])
 	return ", ".join(parts)
 
 
@@ -1239,7 +1240,7 @@ func _head_take(plan: Dictionary) -> void:
 	var res: Dictionary = KeeperHead.check(plan, rules(), head_have(head_site))
 	var why: String = String(res["error"])
 	if why == "" and head_rect.size.x <= 0:
-		why = "площадке не нашлось места"
+		why = "площадке не нашлось места"   # i18n: нет — журнал головы соседа (KeeperHead.journal)
 	if why != "":
 		KeeperHead.journal({"event": "rejected", "seq": head_seq, "site": head_site, "why": why})
 		head_tries += 1
@@ -2076,11 +2077,11 @@ func interact(_p) -> void:
 ## он — сосед с ником. Род имени неизвестен — фразы без «он» и «его».
 func logic_hint() -> String:
 	if rules().is_empty():
-		return "Табличка: тут пока никто не живёт"
+		return tr("Табличка: тут пока никто не живёт")
 	# Плашка подсказки короткая: длинная строка обрезается, поэтому главное — в начале.
 	if not asks.is_empty():
-		return "%s ждёт: %s — в сундук рядом" % [keeper_name(), asks_text()]
-	return "%s. [E] — хроника мира. Блоки — в сундук рядом" % keeper_name()
+		return tr("%s ждёт: %s — в сундук рядом") % [keeper_name(), asks_text()]
+	return tr("%s. [E] — хроника мира. Блоки — в сундук рядом") % keeper_name()
 
 
 ## Чем он занят сейчас — коротко и без счёта: строка страницы «Мир» журнала. Считают и хост,
@@ -2089,40 +2090,40 @@ func now_line() -> String:
 	match state:
 		St.GO, St.FIX:
 			if job == Job.DIG:
-				return "копает в своей шахте"
+				return tr("копает в своей шахте")
 			if job == Job.CHOP:
-				return "рубит дерево"
+				return tr("рубит дерево")
 			if job == Job.SOW:
 				return Tr.s("засевает гелем пустоты своей шахты")
-			return "чинит и строит"
+			return tr("чинит и строит")
 		St.BACK:
-			return "несёт находки в сундук"
+			return tr("несёт находки в сундук")
 		St.WAIT:
-			return "ждёт блоки: нужных в сундуке нет"
-	return "следит за порядком"
+			return tr("ждёт блоки: нужных в сундуке нет")
+	return tr("следит за порядком")
 
 
 func status_line() -> String:
 	if rules().is_empty():
-		return "Табличка: тут пока никто не живёт"
+		return tr("Табличка: тут пока никто не живёт")
 	var nm: String = keeper_name()
 	match state:
 		St.GO, St.FIX:
 			if job == Job.DIG:
-				return "%s добывает блоки сам: копает в своей шахте. Выкопано блоков: %d" % [nm, dug]
+				return tr("%s добывает блоки сам: копает в своей шахте. Выкопано блоков: %d") % [nm, dug]
 			if job == Job.CHOP:
-				return "%s добывает блоки сам: рубит дерево. Срублено деревьев: %d" % [nm, chopped]
+				return tr("%s добывает блоки сам: рубит дерево. Срублено деревьев: %d") % [nm, chopped]
 			if job == Job.SOW:
 				return Tr.s("%s засевает гелем пустоты своей шахты: в геле прорастает порода. Посеяно: %d, проросло: %d") \
 						% [nm, sown, grown]
 			if head_busy():
-				return "%s строит кое-что новое. Поставлено блоков: %d, убрано чужих: %d" % [nm, fixed, tidied]
-			return "%s чинит постройки. Починено блоков: %d, убрано чужих: %d" % [nm, fixed, tidied]
+				return tr("%s строит кое-что новое. Поставлено блоков: %d, убрано чужих: %d") % [nm, fixed, tidied]
+			return tr("%s чинит постройки. Починено блоков: %d, убрано чужих: %d") % [nm, fixed, tidied]
 		St.BACK:
-			return "%s несёт находки в сундук. Починено блоков: %d, убрано чужих: %d" % [nm, fixed, tidied]
+			return tr("%s несёт находки в сундук. Починено блоков: %d, убрано чужих: %d") % [nm, fixed, tidied]
 		St.WAIT:
-			return "%s ждёт: нужных блоков в сундуке нет, а добыть их негде. Положи в сундук — починит" % nm
-	return "%s следит за порядком. Починено блоков: %d, убрано чужих: %d" % [nm, fixed, tidied]
+			return tr("%s ждёт: нужных блоков в сундуке нет, а добыть их негде. Положи в сундук — починит") % nm
+	return tr("%s следит за порядком. Починено блоков: %d, убрано чужих: %d") % [nm, fixed, tidied]
 
 
 # ------------------------------------------------------------------ РИСУНОК
