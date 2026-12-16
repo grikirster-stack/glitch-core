@@ -2231,7 +2231,8 @@ func net_talk(npc_i: int) -> String:
 		return ""
 	var line: String = Game.village_talk(self, npc_i)
 	if line != "":
-		_notify("%s: %s" % [Village.shown_name(npc_i), line], Color(1.0, 0.92, 0.75))
+		# Реплика — ключ или Tr.pack: имя и слова переведёт тот, кто прочтёт.
+		_notify(Tr.pack("%s: %s", [Village.name_word(npc_i), line]), Color(1.0, 0.92, 0.75))
 		# Житель отвечает облачком и у хоста: стоящий рядом товарищ видит разговор.
 		npc.say(line)
 	return line
@@ -5781,7 +5782,7 @@ func _talk_to(tg: Dictionary) -> void:
 		return
 	if _net_view():
 		npc.say(line)
-	_notify("%s: %s" % [Village.shown_name(int(tg["npc"])), line], Color(1.0, 0.92, 0.75))
+	_notify(Tr.pack("%s: %s", [Village.name_word(int(tg["npc"])), line]), Color(1.0, 0.92, 0.75))
 	_sfx_here("cat_meow", -10.0, randf_range(1.1, 1.35))
 
 

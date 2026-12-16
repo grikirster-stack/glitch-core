@@ -36,11 +36,11 @@ func run() -> void:
 	for id in [IDs.I.BURNER, IDs.I.MIRROR, IDs.I.LEVER]:
 		seen[id] = player.inv.seen_items.has(id)
 		player.inv.seen_items.erase(id)
-	var say: String = Game.village_talk(player, SG)
+	var say: String = Tr.shown(Game.village_talk(player, SG))
 	ok("логика не открыта — Звёздочка про замок молчит", Game.lock_quest == 0 and not say.contains("кодовый замок"), say)
 	player.inv.mark_seen(IDs.I.BURNER)
 	# 2. Задание.
-	say = Game.village_talk(player, SG)
+	say = Tr.shown(Game.village_talk(player, SG))
 	ok("логика открыта — задание «кодовый замок»", Game.lock_quest == 1 and say == Game.LOCK_QUEST_OFFER, say)
 	UI.toggle_schemes()
 	await wait(0.1)
@@ -49,7 +49,7 @@ func run() -> void:
 	UI.toggle_schemes()
 	ok("N ещё раз — закрыта", not UI.schemes.visible)
 	# 3. Нет двери.
-	say = Game.village_talk(player, SG)
+	say = Tr.shown(Game.village_talk(player, SG))
 	ok("нет двери — подсказка про дверь на луче", say == CodeLock.hint(CodeLock.NO_DOOR), say)
 	# 4. Дверь, открытая огоньком без рычагов.
 	var door: Vector2i = _b + Vector2i(6, 0)
@@ -58,13 +58,13 @@ func run() -> void:
 	var e0: Ember = put_machine("Ember", _b, 0) as Ember
 	e0.add_coal(4)
 	var opened: bool = await wait_until(func() -> bool: return World.get_tile(door.x, door.y) == IDs.T.LIGHT_DOOR_OPEN, 1.5)
-	say = Game.village_talk(player, SG)
+	say = Tr.shown(Game.village_talk(player, SG))
 	ok("дверь открыта, рычагов нет — «рычаги ни при чём»", opened and say == CodeLock.hint(CodeLock.NO_KEYS), say)
 	# 5. Один рычаг.
 	var l0: Lever = put_machine("Lever", _b + Vector2i(2, 0), 0) as Lever
 	l0.set_on(true)
 	await _settle()
-	say = Game.village_talk(player, SG)
+	say = Tr.shown(Game.village_talk(player, SG))
 	ok("держит один рычаг — «выключатель, а не замок»", say == CodeLock.hint(CodeLock.ONE_KEY), say)
 	remove_machine(_b + Vector2i(2, 0))
 	# 6. Настоящий замок: две заслонки «ДА», над каждой огонёк и рычаг.
@@ -85,7 +85,7 @@ func run() -> void:
 	await _settle()
 	await _settle()
 	ok("один рычаг из двух — всё ещё заперт", World.get_tile(door.x, door.y) == IDs.T.LIGHT_DOOR)
-	say = Game.village_talk(player, SG)
+	say = Tr.shown(Game.village_talk(player, SG))
 	ok("дверь закрыта — «набери свой код»", say == CodeLock.hint(CodeLock.CLOSED) and Game.lock_quest == 1, say)
 	(levers[1] as Lever).set_on(true)
 	opened = await wait_until(func() -> bool: return World.get_tile(door.x, door.y) == IDs.T.LIGHT_DOOR_OPEN, 1.5)
@@ -97,7 +97,7 @@ func run() -> void:
 	ok("рецепт чипа «Нейрон» до награды не виден", not chip_recipe.is_empty() and not DB.recipe_unlocked(chip_recipe, player))
 	var res: Dictionary = CodeLock.check(hc)
 	ok("проверка: два рычага-ключа", bool(res["ok"]) and int(res["keys"]) == 2, str(res))
-	say = Game.village_talk(player, SG)
+	say = Tr.shown(Game.village_talk(player, SG))
 	ok("Звёздочка приняла замок", Game.lock_quest == 2 and say.begins_with("Замок работает"), say)
 	ok("награда — мигалка, четыре задержки и чип «Нейрон»", player.inv.count_of(IDs.I.BLINKER) == bl0 + 1
 			and player.inv.count_of(IDs.I.DELAY) == dl0 + 4 and player.inv.count_of(IDs.I.NEURON) == nr0 + 1)
@@ -105,7 +105,7 @@ func run() -> void:
 	await _settle()
 	ok("проверка вернула рычаги и дверь как были", (levers[0] as Lever).on and (levers[1] as Lever).on
 			and World.get_tile(door.x, door.y) == IDs.T.LIGHT_DOOR_OPEN)
-	say = Game.village_talk(player, SG)
+	say = Tr.shown(Game.village_talk(player, SG))
 	ok("задание сдано — дальше обычный разговор", not say.begins_with("Замок работает") and Game.lock_quest == 2, say)
 	# Уборка.
 	for id in seen.keys():

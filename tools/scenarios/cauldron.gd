@@ -266,13 +266,13 @@ func _gardener() -> void:
 	ok("кто котла в лапах не держал, тому садовница про зелье не говорит", plain == "" and Game.brew_state == 0)
 	player.inv.add(IDs.I.CAULDRON, 1)
 	player.inv.remove_id(IDs.I.CAULDRON, 1)
-	var say: String = Game.village_talk(player, Village.GARDENER)
+	var say: String = Tr.shown(Game.village_talk(player, Village.GARDENER))
 	var first: String = Cauldron.names([Cauldron.world_recipe()[0]])
 	ok("садовница называет один дар рецепта этого края", say.contains(first) and say.contains("зелье")
 			and (Game.brew_state & Game.BREW_HINT) != 0, say)
 	ok("и говорит, в чьём доме старая книжка с рецептом", Cauldron.book_keeper() != ""
 			and say.contains("книжке") and say.contains(Cauldron.book_keeper()), say)
-	var again: String = Game.village_talk(player, Village.GARDENER)
+	var again: String = Tr.shown(Game.village_talk(player, Village.GARDENER))
 	ok("второй раз — обычный разговор: подсказка одна", not again.contains("зелье"), again)
 	select_empty_slot()
 	UI.hud.clear_notes()
@@ -369,7 +369,7 @@ func _found() -> void:
 			and note_has("Готово: «Мышиное зелье»") and not note_has("найден"), _notes())
 	_book_again = note_has("В книге рецептов")
 	_book()
-	var hinted: String = Game.village_talk(player, Village.GARDENER) if World.village_npcs.size() > Village.GARDENER else ""
+	var hinted: String = Tr.shown(Game.village_talk(player, Village.GARDENER)) if World.village_npcs.size() > Village.GARDENER else ""
 	ok("рецепт найден — садовница про зелье больше не говорит", not hinted.contains("зелье"), hinted)
 
 
