@@ -4645,8 +4645,8 @@ func _fill_flask(cell: Vector2i) -> void:
 	if not has_meta("flask_taught"):
 		set_meta("flask_taught", true)
 		var n: int = Balance.FLASK_WATER / Balance.LAVA_QUENCH_WATER
-		_notify(Tr.f("Склянка воды! Брось её на лаву издалека — {n} {cells} застынут камнем.",
-				{"n": n, "cells": Tr.n(n, ["клетка", "клетки", "клеток"])}), Color(0.75, 0.95, 1.0), IDs.I.FLASK_WATER)
+		_notify(Tr.pack("Склянка воды! Брось её на лаву издалека — {n} {cells} застынут камнем.",
+				{"n": n, "cells": Tr.plural(n, ["клетка", "клетки", "клеток"])}), Color(0.75, 0.95, 1.0), IDs.I.FLASK_WATER)
 
 
 ## Мячик, по которому придётся взмах: под курсором и не дальше лапы. Герою клиента — с
