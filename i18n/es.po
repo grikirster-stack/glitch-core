@@ -1717,7 +1717,7 @@ msgstr "D"
 #: scripts/world/farm.gd
 #: scripts/world/village.gd
 msgid "Гвоздик"
-msgstr "Remache"
+msgstr "Clavito"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -1862,7 +1862,7 @@ msgstr "Sonora"
 #. котячья фамилия (в мужской форме); в языке без рода — одна на кота и кошку
 #: scripts/autoload/lore.gd
 msgid "Звонков"
-msgstr "Campanero"
+msgstr "Repique"
 
 #. старая мастерская котика: «Кузница Барсика», «Почта 3-Б»
 #: scripts/autoload/lore.gd
@@ -2978,7 +2978,7 @@ msgstr "el hierro"
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
 msgid "звонарь"
-msgstr "tocacampanas"
+msgstr "campanero"
 
 #. руда в тексте лора — именительный и родительный падеж («немного угля»); со строчной
 #: scripts/autoload/lore.gd
@@ -19210,12 +19210,12 @@ msgstr "Barón"
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/farm.gd
 msgid "Васька"
-msgstr "Bigotes"
+msgstr "Michi"
 
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/farm.gd
 msgid "Зефирка"
-msgstr "Nubecita"
+msgstr "Malvavisco"
 
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/farm.gd
@@ -21343,7 +21343,7 @@ msgstr "Tranquilo"
 #. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/world/worm_pets.gd
 msgid "Крендель"
-msgstr "Rosquilla"
+msgstr "Pretzel"
 
 #. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/world/worm_pets.gd

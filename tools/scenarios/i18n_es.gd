@@ -19,6 +19,11 @@ const PLACEHOLDER: String = "\\{[^{}]*\\}"
 ## Ключ строки с контекстом в списке каталога: «контекст␄строка».
 const CTX: String = "\u0004"
 
+## Строка «Кто есть кто» в журнале (как в i18n_lore): кличка с позывным, промежуток, роль.
+const ROW_NAME_W: float = 174.0
+const ROW_W: float = 260.0
+const ROW_GAP: float = 8.0
+
 var hud: HUD = null
 var _bad: PackedStringArray = PackedStringArray()
 
@@ -33,6 +38,7 @@ func run() -> void:
 	var actions: PackedStringArray = _action_lines()
 	Tr.set_language(ES, false)
 	_basics()
+	_names()
 	_catalog()
 	_touch(actions)
 	Tr.set_language(Tr.SOURCE, false)
@@ -73,6 +79,44 @@ func _basics() -> void:
 			"%s / %s" % [Tr.decimal("1.5"), Tr.quote("Murgrad")])
 	var pair: String = Tr.f("{a} и {b}", {"a": "Canelo", "b": "Menta"})
 	ok("строка с подстановками по именам переведена и собрана", pair == "Canelo y Menta", pair)
+
+
+## Клички, позывные и фамилии в каждом списке не повторяются (по-русски они разные — разными
+## остаются и в переводе); строка журнала с самой широкой кличкой, позывным и ролью влезает.
+func _names() -> void:
+	_bad = PackedStringArray()
+	var lists: Dictionary = {"клички лора": Lore.NAMES_M + Lore.NAMES_F, "фамилии": Lore.SURNAMES,
+			"позывные": Lore.CALLSIGNS, "покупатели": Farm.NAMES, "работники": Workers.NAMES,
+			"черви": WormPets.NAMES}
+	for title in lists:
+		var seen: Dictionary = {}
+		for ru in lists[title]:
+			var shown: String = Tr.s(String(ru))
+			if seen.has(shown):
+				_bad.append("%s: «%s» и «%s» → «%s»" % [title, seen[shown], ru, shown])
+			seen[shown] = String(ru)
+	ok("клички, позывные и фамилии по-испански в каждом списке не повторяются", _bad.is_empty(), " | ".join(_bad))
+	var font: Font = ThemeDB.fallback_font
+	var font_size: int = int(UI.FONT["small"])
+	var widest: String = ""
+	var name_w: float = 0.0
+	for nm in Lore.NAMES_M + Lore.NAMES_F:
+		for call_sign in Lore.CALLSIGNS:
+			var row: String = Tr.s(String(nm)) + " " + Tr.quote(Tr.s(String(call_sign)))
+			var w: float = font.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+			if w > name_w:
+				name_w = w
+				widest = row
+	var role_w: float = 0.0
+	var role: String = ""
+	for r in Lore.ROLES:
+		var w: float = font.get_string_size(Tr.s(String(r)), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		if w > role_w:
+			role_w = w
+			role = Tr.s(String(r))
+	ok("строка журнала по-испански влезает: «%s» — %d точек из %d, с ролью «%s» — %d из %d" % [widest,
+			roundi(name_w), roundi(ROW_NAME_W), role, roundi(name_w + ROW_GAP + role_w), roundi(ROW_W)],
+			name_w <= ROW_NAME_W and name_w + ROW_GAP + role_w <= ROW_W)
 
 
 ## Весь каталог: перевод есть у каждой строки, кириллицы в переводах нет (кроме имён подстановок).
