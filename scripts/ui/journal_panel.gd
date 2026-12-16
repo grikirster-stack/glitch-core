@@ -1440,7 +1440,7 @@ func bird_album_lines(id: int) -> Array:
 ## нет. Пусто — это другая вещь или герой её ещё не находил.
 func recipe_album_lines(id: int) -> Array:
 	var out: Array = []
-	if (id != IDs.I.CAULDRON and id != IDs.I.MOUSE_POTION and id != IDs.I.FIRE_POTION) or not find_seen(id):
+	if (id != IDs.I.CAULDRON and not Brew.is_potion(id)) or not find_seen(id):
 		return out
 	out.append([RecipeAlbum.title(), C_HEAD, true])
 	out.append(["", Color.WHITE, false, ROW_RECIPES])

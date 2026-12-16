@@ -102,11 +102,9 @@ func _fill_pit() -> void:
 # ------------------------------------------------------------------ ПРЕДМЕТ
 
 func _items() -> void:
-	var own: bool = true
-	for b in Biomes.ORDER:
-		var want: int = IDs.I.FIRE_POTION if String(b) == Biomes.HELL else IDs.I.MOUSE_POTION
-		own = own and Brew.potion_of(String(b)) == want
-	ok("своё зелье края: в Адском краю — «Огненное», в остальных пяти — «Мышиное»", own)
+	ok("своё зелье края: в Адском краю — «Огненное»; на лугу и там, где своего зелья нет, — «Мышиное»",
+			Brew.potion_of(Biomes.HELL) == IDs.I.FIRE_POTION and Brew.potion_of(Biomes.MEADOW) == IDs.I.MOUSE_POTION
+			and Brew.potion_of("nowhere") == IDs.I.MOUSE_POTION and Brew.is_potion(IDs.I.FIRE_POTION))
 	var made: bool = false
 	for r in DB.recipes:
 		if int(r["out"]) == IDs.I.FIRE_POTION:

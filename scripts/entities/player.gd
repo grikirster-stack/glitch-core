@@ -236,6 +236,7 @@ func _physics_process(delta: float) -> void:
 		_bird_tick(delta)
 		_mouse_tick(delta)
 		_salamander_tick(delta)
+		_penguin_tick(delta)
 		_net_puppet_tick(delta)
 		_tick_firework_trail(delta)
 		_tick_sleep_anim(delta)
@@ -250,6 +251,7 @@ func _physics_process(delta: float) -> void:
 	_bird_tick(dt)   # перо ночной птицы: сколько герой ещё птичка (ADR-025)
 	_mouse_tick(dt)   # мышиное зелье: сколько герой ещё мышка (ADR-029)
 	_salamander_tick(dt)   # огненное зелье: сколько герой ещё саламандра (ADR-029 § 14)
+	_penguin_tick(dt)   # ледяное зелье: сколько герой ещё пингвин (ADR-029 § 15)
 	invuln = maxf(0.0, invuln - dt)
 	slash_cd = maxf(0.0, slash_cd - dt)
 	emp_cd = maxf(0.0, emp_cd - dt)
@@ -376,13 +378,17 @@ func _integrate(dt: float, sprint: bool) -> void:
 		target_speed *= Balance.POTION_SPEED_K
 	var swimming: bool = in_water()
 	if swimming:
-		target_speed *= minf(1.0, SWIM_SPEED_K * Perks.swim_k(perks))
+		# Пингвин (ADR-029 § 15) в воде плывёт со скоростью шага по земле.
+		target_speed *= Balance.PENGUIN_SWIM_K if is_penguin() else minf(1.0, SWIM_SPEED_K * Perks.swim_k(perks))
 	# Лава вязкая: в ней еле идёшь и медленно тонешь (и она жжётся — выбирайся прыжком).
 	# Саламандра (ADR-029 § 14) в лаве плывёт, как котик в воде, и почти не теряет шага.
 	var lava_here: bool = in_lava()
 	var lava_swim: bool = lava_here and is_salamander()
 	if lava_here:
 		target_speed *= Balance.SALAMANDER_LAVA_K if lava_swim else 0.35
+	# Пингвин по земле ковыляет; по снегу он едет на пузе (ski_gear — санки), в воде плывёт.
+	if is_penguin() and not swimming and not lava_here:
+		target_speed *= Balance.PENGUIN_WALK_K
 
 	# Санки, лыжи, сноуборд в руке (docs/ski.md): по снегу едем — свой разгон и трение;
 	# в полёте с трамплина разгон сохраняется.
@@ -776,8 +782,8 @@ func waves_in_hand() -> bool:
 func _wave_feather() -> void:
 	if is_bird() or dead or editing:
 		return
-	if is_salamander():   # два превращения разом не бывает (ADR-029 § 14)
-		_notify(TWO_FORMS, FIRE_COLOR, IDs.I.FIRE_POTION)
+	if land_formed():   # два превращения разом не бывает (ADR-029 § 14)
+		_two_forms()
 		return
 	_spend_hand()
 	bird_begin()
@@ -953,7 +959,11 @@ func net_form() -> int:
 		return FORM_TIGHT
 	if salamander_t > 0.0:
 		return FORM_SALAMANDER
-	return FORM_HOT if salamander_hot else 0
+	if salamander_hot:
+		return FORM_HOT
+	if penguin_t > 0.0:
+		return FORM_PENGUIN
+	return FORM_WET if penguin_wet else 0
 
 
 ## Тело героя сейчас малое (мышиное): владелец говорит это хосту битом ввода.
@@ -975,6 +985,8 @@ func wave_kind() -> String:
 			return "mouse"
 		"wave:salamander":
 			return "salamander"
+		"wave:penguin":
+			return "penguin"
 	return ""
 
 
@@ -987,20 +999,22 @@ func _wave_hand() -> void:
 			_drink_potion()
 		"salamander":
 			_drink_fire()
+		"penguin":
+			_drink_ice()
 
 
-## Зелье, которое пьют (мышиное, огненное), а не перо: на телефоне кнопка — «выпить».
+## Зелье, которое пьют (мышиное, зелья краёв), а не перо: на телефоне кнопка — «выпить».
 func drinks_in_hand() -> bool:
 	var k: String = wave_kind()
-	return k == "mouse" or k == "salamander"
+	return k != "" and k != "bird"
 
 
 ## Выпить зелье из лапы: зелье потрачено, герой — мышка. Зовёт тот, кто считает героя.
 func _drink_potion() -> void:
 	if is_shaped() or dead or editing:
 		return
-	if is_salamander():   # два превращения разом не бывает (ADR-029 § 14)
-		_notify(TWO_FORMS, FIRE_COLOR, IDs.I.FIRE_POTION)
+	if land_formed():   # два превращения разом не бывает (ADR-029 § 14)
+		_two_forms()
 		return
 	_spend_hand()
 	mouse_begin()
@@ -1111,17 +1125,27 @@ func _mouse_tick(dt: float) -> void:
 func _net_apply_form(form: int) -> void:
 	var was: int = _net_form
 	_net_form = form
-	# Саламандра (ADR-029 § 14): её срок и берег решает хост — форма из пакета как есть.
+	# Зелья краёв (ADR-029 § 14–15): срок и выход из лавы или воды решает хост — форма из пакета
+	# как есть.
 	var fire: bool = form == FORM_SALAMANDER or form == FORM_HOT
+	var ice: bool = form == FORM_PENGUIN or form == FORM_WET
 	if not fire and is_salamander():
 		salamander_reset()
-	if fire and is_mouse():
+	if not ice and is_penguin():
+		penguin_reset()
+	if (fire or ice) and is_mouse():
 		mouse_reset()
 	if form == FORM_SALAMANDER and salamander_t <= 0.0:
 		salamander_begin()
 	elif form == FORM_HOT and not salamander_hot:
 		salamander_t = 0.0
 		salamander_hot = true
+		queue_redraw()
+	if form == FORM_PENGUIN and penguin_t <= 0.0:
+		penguin_begin()
+	elif form == FORM_WET and not penguin_wet:
+		penguin_t = 0.0
+		penguin_wet = true
 		queue_redraw()
 	if net_role == NetRole.PUPPET:
 		if form == FORM_MOUSE:
@@ -1134,7 +1158,7 @@ func _net_apply_form(form: int) -> void:
 		elif is_mouse():
 			mouse_reset()
 		return
-	if fire:
+	if fire or ice:
 		return
 	match form:
 		FORM_MOUSE:
@@ -1227,10 +1251,24 @@ func is_salamander() -> bool:
 	return salamander_t > 0.0 or salamander_hot
 
 
-## Котик хоть как-то превращён — птичка, мышка или саламандра: второе превращение не начнётся.
-## Лапы у саламандры работают (is_shaped — нет): копать под лавой — её дело.
+## Котик хоть как-то превращён — птичка, мышка, саламандра или пингвин: второе превращение не
+## начнётся. Лапы у саламандры и пингвина работают (is_shaped — нет): копать — их дело.
 func transformed() -> bool:
-	return is_shaped() or is_salamander()
+	return is_shaped() or land_formed()
+
+
+## Превращён зельем края (саламандра, пингвин): лапы работают, но второе зелье и перо не идут.
+func land_formed() -> bool:
+	return is_salamander() or is_penguin()
+
+
+## Второе превращение не начнётся, пока не кончилось первое: сказать почему — значком того
+## зелья, что действует.
+func _two_forms() -> void:
+	if is_penguin():
+		_notify(TWO_FORMS, ICE_COLOR, IDs.I.ICE_POTION)
+	else:
+		_notify(TWO_FORMS, FIRE_COLOR, IDs.I.FIRE_POTION)
 
 
 ## Середина героя — в лаве.
@@ -1254,7 +1292,7 @@ func _drink_fire() -> void:
 	if dead or editing:
 		return
 	if transformed():
-		_notify(TWO_FORMS, FIRE_COLOR, IDs.I.FIRE_POTION)
+		_two_forms()
 		return
 	_spend_hand()
 	salamander_begin()
@@ -1348,6 +1386,110 @@ func _lava_swim(dt: float, up_held: bool, jump_fresh: bool) -> void:
 	vel.y = move_toward(vel.y, target, 520.0 * dt)
 
 
+# --- Ледяное зелье Снега (ADR-029 § 15, этап К3): выпил — и полминуты пингвин.
+## Сколько секунд герой ещё пингвин по зелью; 0 — срок вышел. Считает тот, кто считает героя;
+## владельцу и марионеткам — байт формы, остаток для мигания они ведут сами.
+var penguin_t: float = 0.0
+## Срок вышел, а голова под водой: герой остаётся пингвином и всплывает — котиком станет над
+## водой, а пока он под водой, воздух не кончается. Ловушки подо льдом нет.
+var penguin_wet: bool = false
+## Сколько раз герой становился пингвином (сценарии).
+var penguin_turns: int = 0
+const ICE_COLOR: Color = Color(0.62, 0.86, 1.0)
+const ICE_GO: String = "Ты пингвин! Под водой воздух не кончается, по снегу едешь на пузе. Полминуты."   # i18n: таблица
+const ICE_WET: String = "Зелье кончилось под водой — всплывай! Пока ты под водой, воздух не кончится."   # i18n: таблица
+## Форма героя в пакетах сети: FORM_PENGUIN — пингвин по зелью, FORM_WET — без срока, под водой.
+const FORM_PENGUIN: int = 5
+const FORM_WET: int = 6
+
+
+## Герой сейчас пингвин: по зелью или потому, что срок вышел под водой.
+func is_penguin() -> bool:
+	return penguin_t > 0.0 or penguin_wet
+
+
+## Выпить ледяное зелье из лапы: зелье потрачено, герой — пингвин. Зовёт тот, кто считает героя.
+func _drink_ice() -> void:
+	if dead or editing:
+		return
+	if transformed():
+		_two_forms()
+		return
+	_spend_hand()
+	penguin_begin()
+	_sfx_here("ski_swish", -6.0, 0.8)
+	_notify(ICE_GO, ICE_COLOR, IDs.I.ICE_POTION)
+
+
+## Стать пингвином на seconds секунд. Птичка и мышка им не становятся. Воздух — полный.
+func penguin_begin(seconds: float = Balance.POTION_TIME) -> void:
+	if seconds <= 0.0 or is_shaped():
+		return
+	if not is_penguin():
+		penguin_turns += 1
+	penguin_t = seconds
+	penguin_wet = false
+	air = max_air()
+	queue_redraw()
+
+
+## Срок вышел (или пингвин кончился раньше: уснул, вошёл в дом, сел в гондолу). Голова под
+## водой — всплывать пингвином, иначе — сразу котик. Воздух котику — полный.
+func penguin_over() -> void:
+	if not is_penguin():
+		return
+	penguin_t = 0.0
+	penguin_wet = not dead and head_in_water() and not indoors()
+	air = max_air()
+	queue_redraw()
+	if dead:
+		return
+	if penguin_wet:
+		_notify(ICE_WET, ICE_COLOR, IDs.I.ICE_POTION)
+	else:
+		_sfx_here("place", -12.0, 0.8)
+		_notify(POTION_OVER, ICE_COLOR, IDs.I.ICE_POTION)
+
+
+## Сразу котик: погиб, ушёл в редактор карты, сценарий ставит героя заново.
+func penguin_reset() -> void:
+	penguin_t = 0.0
+	penguin_wet = false
+	queue_redraw()
+
+
+## Кадр ледяного зелья. Срок ведёт тот, кто считает героя; владелец и марионетка только убавляют
+## остаток для рисунка — конец придёт байтом формы. Без срока пингвин ждёт, пока голова выйдет из
+## воды: тогда — котик с полным воздухом.
+func _penguin_tick(dt: float) -> void:
+	if not is_penguin():
+		return
+	if net_role == NetRole.OWNER or net_role == NetRole.PUPPET:
+		if penguin_t > 0.0:
+			penguin_t = maxf(0.05, penguin_t - dt)
+		return
+	if penguin_wet:
+		if dead or not head_in_water():
+			penguin_wet = false
+			air = max_air()
+			queue_redraw()
+			if not dead:
+				_sfx_here("place", -12.0, 0.8)
+				_notify(POTION_OVER, ICE_COLOR, IDs.I.ICE_POTION)
+		return
+	penguin_t -= dt
+	# Уснул, погиб, сел в гондолу, вошёл в дом — пингвин кончился раньше срока. Остаток — чуть
+	# больше нуля: penguin_over зовут, пока герой ещё пингвин.
+	if penguin_t <= 0.0 or dead or sleeping or riding >= 0 or net_ride or house != null or net_inside:
+		penguin_t = maxf(penguin_t, 0.01)
+		penguin_over()
+
+
+## Рисунок мигает между пингвином и котиком: последние Balance.POTION_WARN секунд срока.
+func penguin_blinks() -> bool:
+	return penguin_t > 0.0 and penguin_t <= Balance.POTION_WARN and fmod(penguin_t, 0.3) < 0.15
+
+
 # --- Редактор карты (docs/adr/0011-workshop.md, этап М5).
 ## В редакторе котика на карте нет: он невидим, не падает, клавиш и мыши не слышит и висит
 ## над миром (GHOST_Y) — как «сервер» выделенного сервера. Мир его не замечает: плитка не
@@ -1367,6 +1509,7 @@ func set_editing(on: bool, at: Vector2 = Vector2.INF) -> void:
 		bird_end()
 		mouse_reset()
 		salamander_reset()
+		penguin_reset()
 		set_flying(false)
 		if gliding:
 			_close_wings()
@@ -1794,6 +1937,8 @@ const SKI_LIP_TIME: float = 0.12
 func ski_gear() -> int:
 	if is_mouse():   # мышке санки и лыжи не по лапам (ADR-029)
 		return 0
+	if is_penguin():   # пингвин едет по снегу на пузе, как на санках (ADR-029 § 15)
+		return IDs.I.SLED
 	var id: int = 0
 	if net_role == NetRole.PUPPET:
 		id = net_held
@@ -2080,13 +2225,17 @@ func _swim(dt: float, up_held: bool, jump_fresh: bool) -> void:
 		# У поверхности — выпрыгнуть на берег.
 		vel.y = JUMP_VELOCITY * 0.85
 		return
+	# Пингвин (ADR-029 § 15) ныряет и всплывает быстрее; срок вышел под водой — всплывает сам.
+	var k: float = Balance.PENGUIN_DIVE_K if is_penguin() else Perks.swim_k(perks)
 	var target: float = SWIM_SINK
-	if not head_in_water() and not down:
+	if penguin_wet:
+		target = -SWIM_UP * k if head_in_water() else 0.0
+	elif not head_in_water() and not down:
 		target = 0.0   # голова над водой — держимся на плаву (выпрыгнуть — прыжком)
 	elif up_held:
-		target = -SWIM_UP * Perks.swim_k(perks)
+		target = -SWIM_UP * k
 	elif down:
-		target = SWIM_DOWN * Perks.swim_k(perks)
+		target = SWIM_DOWN * k
 	vel.y = move_toward(vel.y, target, 520.0 * dt)
 
 
@@ -2094,6 +2243,11 @@ func _swim(dt: float, up_held: bool, jump_fresh: bool) -> void:
 ## только там, где его считают (у клиента — на хосте).
 func _tick_air(dt: float) -> void:
 	if dead:
+		return
+	if is_penguin():   # пингвину под водой воздуха хватает (ADR-029 § 15)
+		air = max_air()
+		_drown_t = 0.0
+		_air_warned = false
 		return
 	if head_in_water() and not indoors():   # карта домика лежит и над прудом — там не тонут
 		air = maxf(0.0, air - dt)
@@ -6659,6 +6813,7 @@ func _die() -> void:
 	bird_end()   # птичкой не погибают: перо гаснет вместе с героем (ADR-025)
 	mouse_reset()   # и мышкой тоже: зелье кончается вместе с героем (ADR-029)
 	salamander_reset()   # и саламандрой (ADR-029 § 14)
+	penguin_reset()   # и пингвином (§ 15)
 	sleeping = false
 	sleep_bed = false
 	vel = Vector2.ZERO
@@ -6778,6 +6933,10 @@ func _draw() -> void:
 	# Саламандра (огненное зелье, ADR-029 § 14): огненная ящерка с бубенчиком; перед концом мигает.
 	if is_salamander() and not salamander_blinks():
 		_draw_salamander()
+		return
+	# Пингвин (ледяное зелье, § 15): стоит или едет на пузе; перед концом мигает.
+	if is_penguin() and not penguin_blinks():
+		_draw_penguin()
 		return
 	# Рисунок героя — шов Avatar (ADR-002 § 4.6): тот же для превью меню,
 	# товарищей по сети и двойника. Фигура уже отзеркалена по facing (body_layout).
@@ -6961,6 +7120,59 @@ func _draw_salamander() -> void:
 	_mouse_px(3.0, y0 - 1.0, 1.0, 1.0, belly)
 	# Бубенчик на шее — как у котика.
 	_mouse_px(1.0, y0 + 7.0, 2.0, 2.0, Color("#F2C230"))
+	_draw_mining_fx(Vector2(float(facing) * 6.0, y0 + 11.0))
+
+
+## Пингвин (ледяное зелье, ADR-029 § 15): ростом с котика, спинка — окрас котика в тёмном, белое
+## брюшко, оранжевые клюв и лапки, на шее — бубенчик. На снегу (едет, как на санках) и в воде на
+## ходу — лежит на пузе. Рисунок зеркалит _mouse_px.
+func _draw_penguin() -> void:
+	GroundShadow.draw(self, foot_point(), on_ground, 11.0)
+	var coat: Color = Avatar.cat_coat(look)["base"] if Avatar.is_cat(look) else Color("#5A6070")
+	var back: Color = Color("#2A2F3C").lerp(coat, 0.35)
+	var belly: Color = Color("#F4F8FF")
+	var beak: Color = Color("#FFA23A")
+	var dark: Color = Color("#1B1F2A")
+	var bell: Color = Color("#F2C230")
+	if _hit_flash > 0.0:
+		back = back.lerp(Color(1.0, 0.45, 0.45), 0.6)
+	var foot: float = body.y * 0.5
+	if ride_gear() != 0 or (in_water() and absf(vel.x) > 30.0):
+		# На пузе: голова вперёд, лапки сзади.
+		var y1: float = foot - 9.0
+		_mouse_px(-12.0, y1 + 5.0, 3.0, 2.0, beak)
+		_mouse_px(-10.0, y1 + 1.0, 18.0, 8.0, dark)
+		_mouse_px(-9.0, y1 + 2.0, 16.0, 6.0, back)
+		_mouse_px(-8.0, y1 + 6.0, 14.0, 2.0, belly)
+		_mouse_px(-3.0, y1 + 2.0, 5.0, 2.0, dark)
+		_mouse_px(6.0, y1, 6.0, 7.0, dark)
+		_mouse_px(7.0, y1 + 1.0, 4.0, 5.0, back)
+		_mouse_px(9.0, y1 + 2.0, 2.0, 2.0, belly)
+		_mouse_px(10.0, y1 + 2.0, 1.0, 1.0, dark)
+		_mouse_px(12.0, y1 + 3.0, 3.0, 2.0, beak)
+		_mouse_px(5.0, y1 + 6.0, 2.0, 2.0, bell)
+		return
+	var running: bool = absf(vel.x) > MOVE_EPS
+	var step: int = (int(walk_anim / (PI * 0.5)) % 2) if running else 0
+	var sway: float = 1.0 if step == 1 else 0.0   # ковыляет: тельце переваливается
+	var y0: float = foot - 20.0
+	# Лапки.
+	_mouse_px(-4.0, foot - 2.0, 3.0, 2.0, beak)
+	_mouse_px(1.0, foot - 2.0 - sway, 3.0, 2.0, beak)
+	# Тельце: кромка, спинка, брюшко.
+	_mouse_px(-5.0 + sway, y0 + 4.0, 10.0, 15.0, dark)
+	_mouse_px(-4.0 + sway, y0 + 5.0, 8.0, 13.0, back)
+	_mouse_px(-1.0 + sway, y0 + 8.0, 4.0, 10.0, belly)
+	# Крылышко.
+	_mouse_px(-5.0 + sway, y0 + 9.0, 2.0, 6.0, dark)
+	# Голова: щёчка, глаз, клюв.
+	_mouse_px(-4.0 + sway, y0, 8.0, 7.0, dark)
+	_mouse_px(-3.0 + sway, y0 + 1.0, 6.0, 5.0, back)
+	_mouse_px(1.0 + sway, y0 + 2.0, 2.0, 3.0, belly)
+	_mouse_px(2.0 + sway, y0 + 2.0, 1.0, 1.0, dark)
+	_mouse_px(4.0 + sway, y0 + 3.0, 3.0, 2.0, beak)
+	# Бубенчик на шее — как у котика.
+	_mouse_px(0.0 + sway, y0 + 6.0, 2.0, 2.0, bell)
 	_draw_mining_fx(Vector2(float(facing) * 6.0, y0 + 11.0))
 
 
@@ -7375,6 +7587,8 @@ func save_state() -> Dictionary:
 		# Огненное зелье (ADR-029 § 14): сколько секунд герой ещё саламандра и всплывает ли он
 		# из лавы без срока.
 		"fire": salamander_t, "fire_hot": salamander_hot,
+		# Ледяное зелье (§ 15): сколько секунд герой ещё пингвин и всплывает ли он без срока.
+		"ice": penguin_t, "ice_wet": penguin_wet,
 	}
 
 
@@ -7476,6 +7690,14 @@ func load_state(d: Dictionary) -> void:
 		salamander_t = fire_left
 		salamander_hot = fire_left <= 0.0
 		salamander_turns += 1
+	# Ледяное зелье (§ 15): записался пингвином — пингвином и загрузился.
+	penguin_t = 0.0
+	penguin_wet = false
+	var ice_left: float = clampf(float(d.get("ice", 0.0)), 0.0, Balance.POTION_TIME)
+	if (ice_left > 0.0 or bool(d.get("ice_wet", false))) and not is_shaped() and not is_salamander():
+		penguin_t = ice_left
+		penguin_wet = ice_left <= 0.0
+		penguin_turns += 1
 	sleeping = false   # загрузка — котик проснулся
 	sleep_bed = false
 	sleep_anim = 0.0

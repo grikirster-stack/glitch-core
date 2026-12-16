@@ -8,7 +8,7 @@ extends MachineBase
 ##   * E пустой лапой — забрать последний дар обратно; у пустого котла — что с ним делать.
 ##   * Третий дар — котёл закипает и варит BREW_TIME секунд. Все три из секретного рецепта мира
 ##     (Brew.recipe) — зелье края тому, кто варил (Brew.potion_of: в Адском краю — «Огненное»,
-##     в остальных — «Мышиное»); мир запоминает, что рецепт найден, и
+##     в Снегу — «Ледяное», в остальных — «Мышиное»); мир запоминает, что рецепт найден, и
 ##     котлы показывают его всем. Иначе дары пропали, а над котлом столько искорок, сколько
 ##     даров было верных; столько же заклёпок на его боку горит до следующей варки.
 ##   * Сняли котёл — дары, что в нём лежали, падают рядом.
@@ -190,11 +190,7 @@ func status_line() -> String:
 ## То же для строки герою — Tr.pack: хост говорит её и герою клиента, переведёт тот, кто прочтёт.
 func status_pack() -> String:
 	if known():
-		if Brew.potion_of(World.biome) == IDs.I.FIRE_POTION:
-			return Tr.pack("Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Огненное зелье».",
-					[names_pack(world_recipe())])
-		return Tr.pack("Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Мышиное зелье».",
-				[names_pack(world_recipe())])
+		return Tr.pack(potion_lines(Brew.potion_of(World.biome))[2], [names_pack(world_recipe())])
 	var parts: Array = [Tr.pack("Котёл варит из трёх разных даров этого края: %s. Какие три дают зелье — секрет этого мира.",
 			[names_pack(larder())])]
 	if last_hits >= 0:
@@ -302,14 +298,10 @@ func _finish() -> void:
 		Chronicle.note("brew", Chronicle.nick_of(cook))
 	if cook != null and cook.has_method("brew_done"):
 		cook.brew_done()   # край — в книгу рецептов того, кто варил (RecipeAlbum)
-	var fire: bool = potion == IDs.I.FIRE_POTION
-	var line: String = DONE_FIRE if fire else DONE_MOUSE
-	if first and fire:
-		line = Tr.pack("Секретный рецепт края найден: %s! Вышло «Огненное зелье» — выпей и ныряй в лаву.",
-				[names_pack(last)])
-	elif first:
-		line = Tr.pack("Секретный рецепт края найден: %s! Вышло «Мышиное зелье» — выпей и побегай мышкой.",
-				[names_pack(last)])
+	var words: Array = potion_lines(potion)
+	var line: String = String(words[0])
+	if first:
+		line = Tr.pack(words[1], [names_pack(last)])
 	if cook != null:
 		cook.tell(line, TONE_FOUND)
 	if first:
@@ -321,9 +313,27 @@ func _finish() -> void:
 	queue_redraw()
 
 
-## Что сказать тому, кто сварил зелье: своё у каждого зелья края.
+## Слова котла о зелье края (этап К3, ADR-029 § 14–15) — у каждого зелья свои: «готово»; «рецепт
+## найден» (Tr.pack, %s — дары); «рецепт этого края известен» (Tr.pack, %s — дары).
 const DONE_MOUSE: String = "Готово: «Мышиное зелье»! Возьми в лапу и выпей — побегаешь мышкой."   # i18n: таблица
 const DONE_FIRE: String = "Готово: «Огненное зелье»! Возьми в лапу и выпей — лава не будет жечься."   # i18n: таблица
+const DONE_ICE: String = "Готово: «Ледяное зелье»! Возьми в лапу и выпей — под водой воздух не кончится."   # i18n: таблица
+const FOUND_MOUSE: String = "Секретный рецепт края найден: %s! Вышло «Мышиное зелье» — выпей и побегай мышкой."   # i18n: таблица
+const FOUND_FIRE: String = "Секретный рецепт края найден: %s! Вышло «Огненное зелье» — выпей и ныряй в лаву."   # i18n: таблица
+const FOUND_ICE: String = "Секретный рецепт края найден: %s! Вышло «Ледяное зелье» — выпей и ныряй подо лёд."   # i18n: таблица
+const KNOWN_MOUSE: String = "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Мышиное зелье»."   # i18n: таблица
+const KNOWN_FIRE: String = "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Огненное зелье»."   # i18n: таблица
+const KNOWN_ICE: String = "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Ледяное зелье»."   # i18n: таблица
+const POTION_LINES: Dictionary = {
+	IDs.I.MOUSE_POTION: [DONE_MOUSE, FOUND_MOUSE, KNOWN_MOUSE],
+	IDs.I.FIRE_POTION: [DONE_FIRE, FOUND_FIRE, KNOWN_FIRE],
+	IDs.I.ICE_POTION: [DONE_ICE, FOUND_ICE, KNOWN_ICE],
+}
+
+
+## Слова котла о зелье potion: [готово, рецепт найден, рецепт известен].
+static func potion_lines(potion: int) -> Array:
+	return POTION_LINES.get(potion, POTION_LINES[IDs.I.MOUSE_POTION])
 
 
 ## Строка о неудачной варке: сколько даров из трёх были верными. Ключ каталога: её слышит и

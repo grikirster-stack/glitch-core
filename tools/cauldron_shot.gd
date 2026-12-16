@@ -12,6 +12,8 @@ extends SceneTree
 ##   тесно, плашка велит выбраться на простор (--hole).
 ##   docs/img/shots/salamander.png — огненное зелье Адского края (§ 14): саламандра плывёт в
 ##   лавовой ванне, на дне — серная жила, плашка считает секунды (--lava; запуск с --biome=hell).
+##   docs/img/shots/penguin.png — ледяное зелье Снега (§ 15): пингвин плывёт подо льдом у
+##   проруби, плашка считает секунды (--ice; запуск с --biome=snow).
 ## Ключи: --out=путь — куда записать.
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
@@ -20,12 +22,15 @@ const HARD_LIMIT: float = 90.0
 const OUT: String = "res://docs/img/shots/cauldron.png"
 const OUT_HOLE: String = "res://docs/img/shots/mouse_hole.png"
 const OUT_LAVA: String = "res://docs/img/shots/salamander.png"
+const OUT_ICE: String = "res://docs/img/shots/penguin.png"
 ## На сколько клеток правее места высадки стоит сцена; лаз — за краем площадки лагеря, где
 ## нет ни ящиков, ни фонарей.
 const SIDE: int = 8
 const SIDE_HOLE: int = 21
 ## Лавовая ванна — за краем площадки лагеря Адского края (настил — 13 клеток в обе стороны).
 const SIDE_LAVA: int = 18
+## Озеро подо льдом — тоже за краем площадки лагеря (в Снегу).
+const SIDE_ICE: int = 18
 
 var _elapsed: float = 0.0
 
@@ -63,6 +68,7 @@ func _run() -> void:
 	var out: String = ""
 	var hole: bool = false
 	var lava: bool = false
+	var ice: bool = false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
@@ -70,8 +76,10 @@ func _run() -> void:
 			hole = true
 		elif a == "--lava":
 			lava = true
+		elif a == "--ice":
+			ice = true
 	if out == "":
-		out = OUT_LAVA if lava else (OUT_HOLE if hole else OUT)
+		out = OUT_LAVA if lava else (OUT_ICE if ice else (OUT_HOLE if hole else OUT))
 	var player: Node2D = current_scene.get("player")
 	var zoom: Node = player.get("view_zoom")
 	zoom.call("skip_intro")
@@ -93,13 +101,15 @@ func _run() -> void:
 	hud.call("clear_notes")
 	var tile: float = 16.0
 	# Правее Большого дерева: на светлом небе видны и кромки котлов, и ушки мышки.
-	var side: int = SIDE_LAVA if lava else (SIDE_HOLE if hole else SIDE)
+	var side: int = SIDE_LAVA if lava else (SIDE_ICE if ice else (SIDE_HOLE if hole else SIDE))
 	player.global_position += Vector2(tile * float(side), 0.0)
 	player.set("vel", Vector2.ZERO)
 	await _frames(6)
 	var here: Vector2i = world.call("world_to_cell", player.global_position)
 	if lava:
 		await _lava_scene(world, player, here)
+	elif ice:
+		await _ice_scene(world, player, here)
 	elif hole:
 		await _hole_scene(world, player, here)
 	else:
@@ -178,6 +188,29 @@ func _lava_scene(world: Node, player: Node2D, here: Vector2i) -> void:
 	player.set("facing", 1)
 	root.get_node("UI").get("hud").call("clear_notes")
 	# Плашка обновляется раз в четверть секунды: ждём, пока она начнёт считать секунды.
+	await _frames(30)
+
+
+## Озеро подо льдом вровень со снежным полом, во льду прорубь; подо льдом плывёт пингвин
+## (ледяное зелье, § 15), плашка считает его секунды. Кадр — на ходу: физика героя стоит.
+func _ice_scene(world: Node, player: Node2D, here: Vector2i) -> void:
+	for dx in range(0, 13):
+		world.call("set_tile", here.x + dx, here.y + 1, IDs.T.SNOW)
+		for up in range(0, 6):
+			world.call("set_tile", here.x + dx, here.y - up, IDs.T.AIR)
+	for dx in range(2, 11):
+		for dy in range(1, 5):
+			var edge: bool = dx == 2 or dx == 10 or dy == 4
+			var t: int = IDs.T.STONE if edge else (IDs.T.ICE if dy == 1 else IDs.T.WATER)
+			world.call("set_tile", here.x + dx, here.y + dy, t)
+	world.call("set_tile", here.x + 4, here.y + 1, IDs.T.AIR)
+	player.call("penguin_begin", 23.6)
+	player.global_position = Vector2(float((here.x + 7) * 16) + 8.0, float((here.y + 2) * 16) + 10.0)
+	player.set("vel", Vector2(90.0, 0.0))
+	player.set("facing", 1)
+	player.set_physics_process(false)
+	player.queue_redraw()
+	root.get_node("UI").get("hud").call("clear_notes")
 	await _frames(30)
 
 

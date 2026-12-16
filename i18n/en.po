@@ -272,6 +272,10 @@ msgid "Лава"
 msgstr "Lava"
 
 #: scripts/autoload/db.gd
+msgid "Ледяное зелье"
+msgstr "Ice potion"
+
+#: scripts/autoload/db.gd
 msgid "Лежанка"
 msgstr "Cat bed"
 
@@ -6761,6 +6765,10 @@ msgid "Возьми в лапу и выпей: полминуты ты мышк�
 msgstr "Hold and drink: half a minute as a mouse — fit through gaps, unseen by shadows"
 
 #: scripts/core/item_notes.gd
+msgid "Возьми в лапу и выпей: полминуты ты пингвин — подо льдом воздух не кончается"
+msgstr "Hold and drink: half a minute as a penguin — air lasts under the ice"
+
+#: scripts/core/item_notes.gd
 msgid "Возьми в лапу и выпей: полминуты ты саламандра — лава не жжётся, в ней плавают"
 msgstr "Hold and drink: half a minute as a salamander — lava won't burn, swim in it"
 
@@ -6791,6 +6799,10 @@ msgstr "Hold it and throw it at a foe: it flies straight, hurts shadows, knocks 
 #: scripts/core/item_notes.gd
 msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет мышкой"
 msgstr "Hold the potion and drink it: for {potion_s} seconds your kitty turns into a mouse"
+
+#: scripts/core/item_notes.gd
+msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет пингвином"
+msgstr "Hold the potion and drink it: for {potion_s} seconds your kitty turns into a penguin"
 
 #: scripts/core/item_notes.gd
 msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет саламандрой"
@@ -6951,6 +6963,10 @@ msgstr "Another petal, another color: the old one goes back to your backpack. It
 #: scripts/core/item_notes.gd
 msgid "Его варят только в котле Адского края: там у котла свой секретный рецепт"
 msgstr "It is brewed only in a cauldron in Lava Land: the cauldron there has its own secret recipe"
+
+#: scripts/core/item_notes.gd
+msgid "Его варят только в котле Снега: там у котла свой секретный рецепт"
+msgstr "It is brewed only in a cauldron in Snow: the cauldron there has its own secret recipe"
 
 #: scripts/core/item_notes.gd
 msgid "Её уронила тень. Открывается сама: внутри кристаллы и записка в дневник"
@@ -7347,6 +7363,14 @@ msgstr "Turns a beam around a corner. Turn the mirror to send the beam elsewhere
 #: scripts/core/item_notes.gd
 msgid "Под белым лучом растит споровое волокно для панелей"
 msgstr "Under a white beam it grows spore fiber for panels"
+
+#: scripts/core/item_notes.gd
+msgid "Под водой воздух не кончается, плывёшь быстро. По снегу — на пузе, как на санках"
+msgstr "Air lasts under water and you swim fast. On snow you slide on your belly like a sled"
+
+#: scripts/core/item_notes.gd
+msgid "Под конец пингвин мигает. Кончилось под водой — всплывёт сам и станет котиком"
+msgstr "Near the end it blinks. Ended under water? It swims up and turns into a kitty"
 
 #: scripts/core/item_notes.gd
 msgid "Под конец саламандра мигает. Кончилось в лаве — всплывёт сама, а на берегу станет котиком"
@@ -7871,6 +7895,10 @@ msgstr "knock down a night bird: each one drops a feather"
 #: scripts/core/item_notes.gd
 msgid "свари в котле Адского края по секретному рецепту этого мира"
 msgstr "brew it in a Lava Land cauldron by the world's secret recipe"
+
+#: scripts/core/item_notes.gd
+msgid "свари в котле Снега по секретному рецепту этого мира"
+msgstr "brew it in a Snow cauldron by the world's secret recipe"
 
 #: scripts/core/item_notes.gd
 msgid "свари в котле по секретному рецепту этого мира"
@@ -8752,6 +8780,10 @@ msgid "Секретик! Под подушкой спрятаны рыбки: +2
 msgstr "A secret! Fish hidden under the pillow: +2"
 
 #: scripts/entities/house_interior.gd
+msgid "Старая книжка с рецептами: «Ледяное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл»."
+msgstr "An old recipe book: “Ice potion of our land. One of the three gifts is {gift}. The gardener and the cauldron know the rest.”"
+
+#: scripts/entities/house_interior.gd
 msgid "Старая книжка с рецептами: «Мышиное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл»."
 msgstr "An old recipe book: “Mouse potion of our land. One of the three gifts is {gift}. The gardener and the cauldron know the rest.”"
 
@@ -9288,6 +9320,10 @@ msgid "Зелье кончилось в лаве — всплывай! Пока 
 msgstr "The potion wore off in the lava — swim up! While you are in it, it does not burn."
 
 #: scripts/entities/player.gd
+msgid "Зелье кончилось под водой — всплывай! Пока ты под водой, воздух не кончится."
+msgstr "The potion wore off under water — swim up! While you are under water, your air will last."
+
+#: scripts/entities/player.gd
 msgid "Зелье кончилось — ты снова котик."
 msgstr "The potion wore off — you are a kitty again."
 
@@ -9726,6 +9762,10 @@ msgid "Ты мышка! Беги: тени тебя не замечают. Ла�
 msgstr "You are a mouse! Run: shadows do not notice you. Tiny paws — no digging, no building."
 
 #: scripts/entities/player.gd
+msgid "Ты пингвин! Под водой воздух не кончается, по снегу едешь на пузе. Полминуты."
+msgstr "You are a penguin! Air lasts under water, and you slide on your belly over snow. Half a minute."
+
+#: scripts/entities/player.gd
 msgid "Ты положил цветок на могилку %s. Мур!"
 msgstr "You laid a flower on %s's grave. Mur!"
 
@@ -10140,6 +10180,10 @@ msgid "Второй записан в старой книжке — на пол�
 msgstr "The second is written in an old book on a shelf in the house where {who} lives."
 
 #: scripts/machines/cauldron.gd
+msgid "Готово: «Ледяное зелье»! Возьми в лапу и выпей — под водой воздух не кончится."
+msgstr "Done: an Ice potion! Hold it and drink — your air will last under water."
+
+#: scripts/machines/cauldron.gd
 msgid "Готово: «Мышиное зелье»! Возьми в лапу и выпей — побегаешь мышкой."
 msgstr "Done: a Mouse potion! Hold it and drink — you will run as a mouse."
 
@@ -10204,6 +10248,10 @@ msgid "Садовница назвала один дар рецепта: %s."
 msgstr "The gardener named one gift of the recipe: %s."
 
 #: scripts/machines/cauldron.gd
+msgid "Секретный рецепт края найден: %s! Вышло «Ледяное зелье» — выпей и ныряй подо лёд."
+msgstr "You found the land's secret recipe: %s! Out came an Ice potion — drink it and dive under the ice."
+
+#: scripts/machines/cauldron.gd
 msgid "Секретный рецепт края найден: %s! Вышло «Мышиное зелье» — выпей и побегай мышкой."
 msgstr "You found the land's secret recipe: %s! Out came a Mouse potion — drink it and run as a mouse."
 
@@ -10214,6 +10262,10 @@ msgstr "You found the land's secret recipe: %s! Out came a Fire potion — drink
 #: scripts/machines/cauldron.gd
 msgid "Секретный рецепт края найден: %s. Его покажет любой котёл."
 msgstr "The land's secret recipe is found: %s. Any cauldron will show it."
+
+#: scripts/machines/cauldron.gd
+msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Ледяное зелье»."
+msgstr "This land's secret recipe: %s. Add the gifts one by one — the cauldron brews an Ice potion."
 
 #: scripts/machines/cauldron.gd
 msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Мышиное зелье»."
@@ -14863,6 +14915,10 @@ msgid "Зелье кончилось — всплывай из лавы"
 msgstr "The potion wore off — swim up out of the lava"
 
 #: scripts/ui/hud.gd
+msgid "Зелье кончилось — всплывай, воздуха хватит"
+msgstr "The potion wore off — swim up, your air will last"
+
+#: scripts/ui/hud.gd
 msgid "Зовёт: %s"
 msgstr "Calling: %s"
 
@@ -15113,6 +15169,10 @@ msgstr "Right click — pour the water out"
 #: scripts/ui/hud.gd
 msgid "ПКМ — выпить зелье: лава не будет жечься"
 msgstr "Right click — drink the potion: lava will not burn you"
+
+#: scripts/ui/hud.gd
+msgid "ПКМ — выпить зелье: нырнёшь подо лёд"
+msgstr "Right click — drink the potion: dive under the ice"
 
 #: scripts/ui/hud.gd
 msgid "ПКМ — выпить зелье: побегаешь мышкой"
@@ -15415,6 +15475,10 @@ msgid "Тапни — выпить зелье: лава не будет жечь
 msgstr "Tap — drink the potion: lava will not burn you"
 
 #: scripts/ui/hud.gd
+msgid "Тапни — выпить зелье: нырнёшь подо лёд"
+msgstr "Tap — drink the potion: dive under the ice"
+
+#: scripts/ui/hud.gd
 msgid "Тапни — выпить зелье: побегаешь мышкой"
 msgstr "Tap — drink the potion: you run as a mouse"
 
@@ -15429,6 +15493,10 @@ msgstr "Cable: [E] at a pylon — string the cable"
 #: scripts/ui/hud.gd
 msgid "Ты мышка — беги! Ещё %d с"
 msgstr "You are a mouse — run! %d s left"
+
+#: scripts/ui/hud.gd
+msgid "Ты пингвин — под водой воздух не кончается! Ещё %d с"
+msgstr "You are a penguin — air lasts under water! %d s left"
 
 #: scripts/ui/hud.gd
 msgid "Ты птичка — лети! Ещё %d с"
