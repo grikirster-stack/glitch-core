@@ -10,8 +10,9 @@ extends RefCounted
 ## Котёл судит варку счётом: сколько из положенных даров входят в рецепт (hits). Все три —
 ## рецепт найден. Порядок не важен; один и тот же дар дважды в котёл не кладут.
 ##
-## Какое зелье выходит, решает край (этап К3, ADR-029 § 14–16): у Адского края своё —
-## «Огненное», у Снега — «Ледяное», у Гор — «Горное», в остальных — «Мышиное» (potion_of).
+## Какое зелье выходит, решает край (этап К3, ADR-029 § 14–17): у Адского края своё —
+## «Огненное», у Снега — «Ледяное», у Гор — «Горное», у Грибного леса — «Грибное», в остальных —
+## «Мышиное» (potion_of).
 ##
 ## От автозагрузок класс не зависит: сид, край и свои растения мира сервера передаёт тот, кто
 ## зовёт.
@@ -57,7 +58,7 @@ static func larder_of(kinds: Array, own: bool = false) -> Array:
 
 ## Своё зелье края: что варит котёл по рецепту мира в краю biome.
 const POTIONS: Dictionary = {Biomes.HELL: IDs.I.FIRE_POTION, Biomes.SNOW: IDs.I.ICE_POTION,
-		Biomes.MOUNTAINS: IDs.I.MOUNTAIN_POTION}
+		Biomes.MOUNTAINS: IDs.I.MOUNTAIN_POTION, Biomes.MUSHROOM: IDs.I.MUSHROOM_POTION}
 
 
 static func potion_of(biome: String) -> int:

@@ -105,6 +105,10 @@ msgid "Гриб"
 msgstr "Mushroom"
 
 #: scripts/autoload/db.gd
+msgid "Грибное зелье"
+msgstr "Mushroom potion"
+
+#: scripts/autoload/db.gd
 msgid "Датчик"
 msgstr "Sensor"
 
@@ -6781,6 +6785,10 @@ msgid "Возьми в лапу и выпей: полминуты ты сала�
 msgstr "Hold and drink: half a minute as a salamander — lava won't burn, swim in it"
 
 #: scripts/core/item_notes.gd
+msgid "Возьми в лапу и выпей: полминуты ты улитка — ползаешь по стенам и потолку"
+msgstr "Hold and drink: half a minute as a snail — crawl on walls and ceilings"
+
+#: scripts/core/item_notes.gd
 msgid "Возьми в лапу и катись по снегу. Лыжи — самые быстрые"
 msgstr "Hold them and ride on snow. Skis are the fastest"
 
@@ -6819,6 +6827,10 @@ msgstr "Hold the potion and drink it: for {potion_s} seconds your kitty turns in
 #: scripts/core/item_notes.gd
 msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет саламандрой"
 msgstr "Hold the potion and drink it: for {potion_s} seconds your kitty turns into a salamander"
+
+#: scripts/core/item_notes.gd
+msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет улиткой"
+msgstr "Hold the potion and drink it: for {potion_s} seconds your kitty turns into a snail"
 
 #: scripts/core/item_notes.gd
 msgid "Возьми мячик в лапу и брось: летит по дуге, скачет от земли и стен, потом катится"
@@ -6979,6 +6991,10 @@ msgstr "It is brewed only in a cauldron in Lava Land: the cauldron there has its
 #: scripts/core/item_notes.gd
 msgid "Его варят только в котле Гор: там у котла свой секретный рецепт"
 msgstr "It is brewed only in a cauldron in the Mountains, by its own secret recipe"
+
+#: scripts/core/item_notes.gd
+msgid "Его варят только в котле Грибного леса: там у котла свой секретный рецепт"
+msgstr "It is brewed only in a Mushroom forest cauldron, by its own secret recipe"
 
 #: scripts/core/item_notes.gd
 msgid "Его варят только в котле Снега: там у котла свой секретный рецепт"
@@ -7421,6 +7437,10 @@ msgid "Показывает рекорды курорта: самый дальн
 msgstr "Shows the resort records: the longest jump and the top speed"
 
 #: scripts/core/item_notes.gd
+msgid "Ползи в стену — улитка ползёт по ней вверх и по потолку. S — отцепиться"
+msgstr "Crawl into a wall — the snail goes up it and along the ceiling. S — let go"
+
+#: scripts/core/item_notes.gd
 msgid "Посади в песок — вырастет пальма с кокосами"
 msgstr "Plant it in sand to grow a palm with coconuts"
 
@@ -7749,6 +7769,10 @@ msgid "Тёмная кора изнутри — стенка для дупла �
 msgstr "Dark inner bark: a back wall for a hollow or arch. Walk and build in front of it"
 
 #: scripts/core/item_notes.gd
+msgid "Улитка медленная, лапок нет: не копает и не строит. Падает мягко — на домик"
+msgstr "A snail is slow and has no paws: no digging or building. It lands softly on its shell"
+
+#: scripts/core/item_notes.gd
 msgid "Улучшай по цепочке: медная и 3 железных слитка — железная; она и 3 кристалла — кристальная"
 msgstr "Upgrade step by step: copper + 3 iron ingots = iron; iron + 3 crystals = crystal"
 
@@ -7923,6 +7947,10 @@ msgstr "brew it in a Lava Land cauldron by the world's secret recipe"
 #: scripts/core/item_notes.gd
 msgid "свари в котле Гор по секретному рецепту этого мира"
 msgstr "brew it in a Mountains cauldron by the world's secret recipe"
+
+#: scripts/core/item_notes.gd
+msgid "свари в котле Грибного леса по секретному рецепту этого мира"
+msgstr "brew it in a Mushroom forest cauldron by the secret recipe"
 
 #: scripts/core/item_notes.gd
 msgid "свари в котле Снега по секретному рецепту этого мира"
@@ -8810,6 +8838,10 @@ msgstr "A secret! Fish hidden under the pillow: +2"
 #: scripts/entities/house_interior.gd
 msgid "Старая книжка с рецептами: «Горное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл»."
 msgstr "An old recipe book: “Mountain potion of our land. One of the three gifts is {gift}. The gardener and the cauldron know the rest.”"
+
+#: scripts/entities/house_interior.gd
+msgid "Старая книжка с рецептами: «Грибное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл»."
+msgstr "An old recipe book: “Mushroom potion of our land. One of the three gifts is {gift}. The gardener and the cauldron know the rest.”"
 
 #: scripts/entities/house_interior.gd
 msgid "Старая книжка с рецептами: «Ледяное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл»."
@@ -9822,6 +9854,10 @@ msgid "Ты саламандра! Лава не жжётся: ныряй, пла
 msgstr "You are a salamander! Lava does not burn: dive, swim and dig under it. Half a minute."
 
 #: scripts/entities/player.gd
+msgid "Ты улитка! Ползи в стену — поползёшь по ней и по потолку. S — отцепиться. Полминуты."
+msgstr "You are a snail! Crawl into a wall — you will climb it and the ceiling. S — let go. Half a minute."
+
+#: scripts/entities/player.gd
 msgid "Фейерверк! %s — салют. С элитрами он поднимет в небо"
 msgstr "Firework! %s — a salute. With elytra it lifts you into the sky"
 
@@ -10224,6 +10260,10 @@ msgid "Готово: «Горное зелье»! Возьми в лапу и в
 msgstr "Done: a Mountain potion! Hold it and drink — you will sense ore through stone."
 
 #: scripts/machines/cauldron.gd
+msgid "Готово: «Грибное зелье»! Возьми в лапу и выпей — поползёшь по стенам и потолку."
+msgstr "Done: a Mushroom potion! Hold it and drink — you will crawl on walls and ceilings."
+
+#: scripts/machines/cauldron.gd
 msgid "Готово: «Ледяное зелье»! Возьми в лапу и выпей — под водой воздух не кончится."
 msgstr "Done: an Ice potion! Hold it and drink — your air will last under water."
 
@@ -10296,6 +10336,10 @@ msgid "Секретный рецепт края найден: %s! Вышло «�
 msgstr "You found the land's secret recipe: %s! Out came a Mountain potion — drink it and look for ore."
 
 #: scripts/machines/cauldron.gd
+msgid "Секретный рецепт края найден: %s! Вышло «Грибное зелье» — выпей и ползи по потолку."
+msgstr "You found the land's secret recipe: %s! Out came a Mushroom potion — drink it and crawl on the ceiling."
+
+#: scripts/machines/cauldron.gd
 msgid "Секретный рецепт края найден: %s! Вышло «Ледяное зелье» — выпей и ныряй подо лёд."
 msgstr "You found the land's secret recipe: %s! Out came an Ice potion — drink it and dive under the ice."
 
@@ -10314,6 +10358,10 @@ msgstr "The land's secret recipe is found: %s. Any cauldron will show it."
 #: scripts/machines/cauldron.gd
 msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Горное зелье»."
 msgstr "This land's secret recipe: %s. Add the gifts one by one — the cauldron brews a Mountain potion."
+
+#: scripts/machines/cauldron.gd
+msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Грибное зелье»."
+msgstr "This land's secret recipe: %s. Add the gifts one by one — the cauldron brews a Mushroom potion."
 
 #: scripts/machines/cauldron.gd
 msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Ледяное зелье»."
@@ -15231,6 +15279,10 @@ msgid "ПКМ — выпить зелье: побегаешь мышкой"
 msgstr "Right click — drink the potion: you run as a mouse"
 
 #: scripts/ui/hud.gd
+msgid "ПКМ — выпить зелье: поползёшь по стенам и потолку"
+msgstr "Right click — drink the potion: crawl on walls and ceilings"
+
+#: scripts/ui/hud.gd
 msgid "ПКМ — выпить зелье: почуешь руду сквозь камень"
 msgstr "Right click — drink the potion: sense ore through stone"
 
@@ -15539,6 +15591,10 @@ msgid "Тапни — выпить зелье: побегаешь мышкой"
 msgstr "Tap — drink the potion: you run as a mouse"
 
 #: scripts/ui/hud.gd
+msgid "Тапни — выпить зелье: поползёшь по стенам и потолку"
+msgstr "Tap — drink the potion: crawl on walls and ceilings"
+
+#: scripts/ui/hud.gd
 msgid "Тапни — выпить зелье: почуешь руду сквозь камень"
 msgstr "Tap — drink the potion: sense ore through stone"
 
@@ -15569,6 +15625,10 @@ msgstr "You are a bird — fly! %d s left"
 #: scripts/ui/hud.gd
 msgid "Ты саламандра — лава не жжётся! Ещё %d с"
 msgstr "You are a salamander — lava does not burn! %d s left"
+
+#: scripts/ui/hud.gd
+msgid "Ты улитка — ползи в стену и по потолку! Ещё %d с"
+msgstr "You are a snail — crawl up walls and ceilings! %d s left"
 
 #: scripts/ui/hud.gd
 msgid "УСТАЛОСТЬ"

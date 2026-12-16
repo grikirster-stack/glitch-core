@@ -16,6 +16,8 @@ extends SceneTree
 ##   проруби, плашка считает секунды (--ice; запуск с --biome=snow).
 ##   docs/img/shots/mole.png — горное зелье Гор (§ 16): крот в забое глубоко под землёй, вокруг
 ##   туман, а в нём проступают жилы руды (--ore; запуск с --biome=mountains).
+##   docs/img/shots/snail.png — грибное зелье Грибного леса (§ 17): улитка ползёт вниз головой
+##   под каменной плитой над ямой (--snail; запуск с --biome=mushroom).
 ## Ключи: --out=путь — куда записать.
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
@@ -26,6 +28,7 @@ const OUT_HOLE: String = "res://docs/img/shots/mouse_hole.png"
 const OUT_LAVA: String = "res://docs/img/shots/salamander.png"
 const OUT_ICE: String = "res://docs/img/shots/penguin.png"
 const OUT_ORE: String = "res://docs/img/shots/mole.png"
+const OUT_SNAIL: String = "res://docs/img/shots/snail.png"
 ## На сколько клеток правее места высадки стоит сцена; лаз — за краем площадки лагеря, где
 ## нет ни ящиков, ни фонарей.
 const SIDE: int = 8
@@ -73,6 +76,7 @@ func _run() -> void:
 	var lava: bool = false
 	var ice: bool = false
 	var ore: bool = false
+	var snail: bool = false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
@@ -84,8 +88,10 @@ func _run() -> void:
 			ice = true
 		elif a == "--ore":
 			ore = true
+		elif a == "--snail":
+			snail = true
 	if out == "":
-		out = OUT_LAVA if lava else (OUT_ICE if ice else (OUT_ORE if ore else (OUT_HOLE if hole else OUT)))
+		out = OUT_LAVA if lava else (OUT_ICE if ice else (OUT_ORE if ore else (OUT_SNAIL if snail else (OUT_HOLE if hole else OUT))))
 	var player: Node2D = current_scene.get("player")
 	var zoom: Node = player.get("view_zoom")
 	zoom.call("skip_intro")
@@ -107,13 +113,15 @@ func _run() -> void:
 	hud.call("clear_notes")
 	var tile: float = 16.0
 	# Правее Большого дерева: на светлом небе видны и кромки котлов, и ушки мышки.
-	var side: int = SIDE_LAVA if lava else (SIDE_ICE if ice else (SIDE_HOLE if hole else SIDE))
+	var side: int = SIDE_LAVA if lava or snail else (SIDE_ICE if ice else (SIDE_HOLE if hole else SIDE))
 	player.global_position += Vector2(tile * float(side), 0.0)
 	player.set("vel", Vector2.ZERO)
 	await _frames(6)
 	var here: Vector2i = world.call("world_to_cell", player.global_position)
 	if ore:
 		await _ore_scene(world, player, here, zoom)
+	elif snail:
+		await _snail_scene(world, player, here)
 	elif lava:
 		await _lava_scene(world, player, here)
 	elif ice:
@@ -260,6 +268,34 @@ func _ore_scene(world: Node, player: Node2D, here: Vector2i, zoom: Node) -> void
 	await _frames(45)
 	root.get_node("UI").get("hud").call("clear_notes")
 	await _frames(20)
+
+
+## Каменная плита на двух столбах над ямой; под плитой вниз головой ползёт улитка (грибное
+## зелье, § 17), плашка считает её секунды.
+func _snail_scene(world: Node, player: Node2D, here: Vector2i) -> void:
+	var slab: int = here.y - 4
+	for dx in range(-2, 15):
+		for up in range(-1, 8):
+			world.call("set_tile", here.x + dx, here.y - up, IDs.T.AIR)
+		world.call("set_tile", here.x + dx, here.y + 1, IDs.T.STONE)
+	# Яма под плитой, плита и столбы.
+	for dx in range(3, 10):
+		for dy in range(1, 4):
+			world.call("set_tile", here.x + dx, here.y + dy, IDs.T.AIR)
+		world.call("set_tile", here.x + dx, here.y + 4, IDs.T.STONE)
+	for dx in range(0, 13):
+		world.call("set_tile", here.x + dx, slab, IDs.T.STONE)
+	for dy in range(slab + 1, here.y + 1):
+		world.call("set_tile", here.x, dy, IDs.T.STONE)
+		world.call("set_tile", here.x + 12, dy, IDs.T.STONE)
+	player.call("snail_begin", 23.6)
+	player.global_position = Vector2(float((here.x + 6) * 16) + 8.0, float((slab + 1) * 16) + 11.0)
+	player.set("vel", Vector2.ZERO)
+	player.set("facing", -1)
+	player.set("on_ground", false)
+	player.set("_snail_ceil", true)
+	root.get_node("UI").get("hud").call("clear_notes")
+	await _frames(30)
 
 
 func _frames(n: int) -> void:
