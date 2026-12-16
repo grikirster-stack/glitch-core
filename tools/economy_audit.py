@@ -1084,6 +1084,46 @@ def main():
         metric("Лавка: покупка — мелочь", "самый дорогой товар / доход за смену", "≤ 50 %",
                f"{top_price} рыбок, {top_price / income_1 * 100:.0f} %", top_price / income_1 <= 0.5,
                "цели на несколько смен — лавка героя, навыки и ателье")
+    # 7.19б Котёл и «Мышиное зелье» (ADR-029, § 4; этап К3 — зелья как товар между мирами): зелье
+    # не даёт ни вещей, ни рыбок. Меряем его цену труда — три дара края из кладовой — и что его
+    # некому продать: трюм котолёта возит его в другой мир (#1078), но ни прилавок, ни почта, ни
+    # заказы миров его не берут, — перевозка зелья не заработок.
+    po = e.get("potion")
+    if po and cs:
+        fish_s = cs["fish_seconds"]
+        costs = []
+        for b, larder in po["larders"].items():
+            v = vals.get(b, {})
+            gifts = sorted(v[g] for g in larder if g in v)
+            if len(gifts) >= po["parts"]:
+                costs.append((sum(gifts[:po["parts"]]), sum(gifts[-po["parts"]:]), BIOME_RU.get(b, b)))
+        buyers = set()
+        for rows in (st["goods"].values() if st else []):
+            for row in rows:
+                if row[0] == po["item"]:
+                    buyers.add("прилавок")
+        for rows in (ml["goods"].values() if ml else []):
+            for row in rows:
+                if row[1] == po["item"]:
+                    buyers.add("почта краёв")
+        for row in (ml.get("world_goods", []) if ml else []):
+            if row[0] == po["item"]:
+                buyers.add("заказы миров")
+        if costs:
+            lo = min(c[0] for c in costs)
+            hi = max(c[1] for c in costs)
+            cheap = min(costs)
+            dear = max(costs, key=lambda c: c[1])
+            w(f"\nКотёл: «{name(po['item'])}» — {po['parts']} разных дара из кладовой края, варка {po['brew']:g} с ожидания. "
+              f"Рыбка — {fish_s:g} с труда.\n")
+            w("| Метрика | Формула | Цель | Факт | |")
+            w("|---|---|---|---|---|")
+            metric("Зелье по цене труда", "три дара края: самые дешёвые — самые дорогие из кладовой, по краям", "≤ 1 рыбки",
+                   f"{fmt(lo)}–{fmt(hi)} труда, {lo / fish_s:.1f}–{hi / fish_s:.1f} рыбки ({cheap[2]} — {dear[2]})",
+                   hi / fish_s <= 1.0, "дороже — зелье стало бы ценностью, которую возят ради выгоды")
+            metric("Зелье в рыбки не превращается", "кто покупает зелье: прилавок, почта краёв, заказы миров", "никто",
+                   "никто" if not buyers else ", ".join(sorted(buyers)), not buyers,
+                   "трюм возит зелье в другой мир, но продать его там некому")
     # 7.20 Поручение города (docs/city.md, «Доска ратуши»; ADR-028): раз в смену ратуша меняет
     # то, что растёт и копается в Городе, на то, что в городе делают. Поручение повторяется
     # каждую смену, поэтому оно не должно быть заработком: награда стоит меньше труда, чем то,

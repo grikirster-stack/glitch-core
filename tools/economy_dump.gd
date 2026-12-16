@@ -165,6 +165,10 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			# Поручения города (docs/city.md, «Доска ратуши»; ADR-028): что ратуша просит и что
 			# даёт взамен — [предмет, сколько, предмет, сколько] по кругу, одно на смену.
 			"city_board": {"orders": _board_orders(ik)},
+			# Котёл (ADR-029): кладовые краёв — из чего варят «Мышиное зелье», сколько даров в
+			# рецепте, сколько варится; зелье как товар между мирами (этап К3) — его цена труда.
+			"potion": {"larders": _larders(ik), "parts": Brew.PARTS, "brew": Balance.BREW_TIME,
+				"item": String(ik[IDs.I.MOUSE_POTION])},
 			# Верстак (docs/workers.md § 3): одна вещь за BENCH_EVERY секунд и секунду передышки.
 			"bench": {"every": Balance.BENCH_EVERY, "rest": 1.0},
 			# Пенёк лесоруба (docs/workers.md § 3): дерево за LUMBER_EVERY секунд и секунду передышки,
@@ -286,6 +290,17 @@ static func _mail_goods(ik: Array) -> Dictionary:
 			for g in Mail.GOODS[to]:
 				rows.append([to, String(ik[Biomes.local_item(here, int(g[0]))]), int(g[1]), int(g[2])])
 		out[here] = rows
+	return out
+
+
+## Кладовые котла по краям (Brew.larder): край → [дар, …].
+static func _larders(ik: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for b in Biomes.ORDER:
+		var row: Array = []
+		for id in Brew.larder(String(b)):
+			row.append(String(ik[int(id)]))
+		out[String(b)] = row
 	return out
 
 
