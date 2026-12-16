@@ -880,6 +880,9 @@ def main():
         trophies = {p for _m, p in e.get("light_bud", {}).get("petal_items", [])}
         if e.get("light_bud", {}).get("rainbow_petal"):
             trophies.add(e["light_bud"]["rainbow_petal"])
+        # Зелья краёв варит только герой: котёл не берёт даров у работников (ADR-029). Это сила на
+        # полминуты, а не сырьё цепочек — в счёт «хозяйство делает само» они не идут, как лепестки.
+        trophies |= set(e.get("potion", {}).get("items", []))
         live = [k for k, v in items.items() if not v.get("legacy") and k not in trophies]
         logs_shift, pays, mail_rows, auto = {}, {}, {}, {}
         left_home = []
