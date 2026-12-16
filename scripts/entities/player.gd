@@ -1618,7 +1618,7 @@ func _mole_sense() -> int:
 	if _net_view():
 		_sfx_self("pickup", -14.0, 1.6)
 	for k in mini(n, 4):
-		UI.spawn_chip(cells[k], MOLE_COLOR)   # искорки над первыми найденными жилами
+		_chip_self(cells[k], MOLE_COLOR)   # искорки над первыми найденными жилами
 	return n
 
 
@@ -8138,6 +8138,14 @@ func _sfx_self(id: String, v: float = 0.0, p: float = 1.0) -> void:
 		Sfx.play(id, v, p)
 	else:
 		Sfx.play_at(id, global_position, v, p)
+
+
+## Искорки у клетки, которые каждый процесс рисует сам и по сети не шлёт: чутьё крота (ADR-029
+## § 16) открывает руду в тумане у всех, и искорки над ней — тоже у всех.
+func _chip_self(cell: Vector2i, color: Color) -> void:
+	if _indoor_hidden:
+		return
+	UI.spawn_chip(cell, color)
 
 
 ## Уведомление этому герою снаружи (птица, событие мира): своему — тостом, прокси — владельцу.
