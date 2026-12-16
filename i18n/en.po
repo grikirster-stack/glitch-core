@@ -9433,6 +9433,7 @@ msgstr "a journal chapter, a blueprint and a gift"
 
 #: scripts/entities/player.gd
 #: scripts/machines/fish_pail.gd
+#: scripts/machines/mail_pad.gd
 #: scripts/machines/ski_rental.gd
 #: scripts/machines/stall.gd
 #: scripts/machines/workplace.gd
@@ -10621,8 +10622,85 @@ msgid "Почини камнем или хламом"
 msgstr "Fix it with stone or scrap"
 
 #: scripts/machines/mail_pad.gd
+msgid " Возили недавно — платят меньше."
+msgstr " Shipped recently — they pay less."
+
+#: scripts/machines/mail_pad.gd
+msgid " Давно не возили — платят больше."
+msgstr " Not shipped for a while — they pay more."
+
+#. заказ почты: кому (край или мир), что, сколько рыбок, куда класть и как менялась цена (с пробелом в начале или пусто)
+#: scripts/machines/mail_pad.gd
+msgid "%s нужно: %s — заплатят %s, %s.%s"
+msgstr "Order for %s: %s — they pay %s, %s.%s"
+
+#: scripts/machines/mail_pad.gd
+msgid "[E] — забрать рыбки из ящика: %d"
+msgstr "[E] — take the fish from the mailbox: %d"
+
+#: scripts/machines/mail_pad.gd
+msgid "[E] — почта: что просят другие края"
+msgstr "[E] — mail: what other lands ask for"
+
+#: scripts/machines/mail_pad.gd
+msgid "[E] — ракета в пути, вернётся на рассвете"
+msgstr "[E] — the rocket is on the way, back at dawn"
+
+#: scripts/machines/mail_pad.gd
+msgid "Забрал из почтового ящика: %s."
+msgstr "Took from the mailbox: %s."
+
+#: scripts/machines/mail_pad.gd
 msgid "И ещё пришлют из его излишков: %s × %d."
 msgstr "The neighbour will also send some spare goods: %s × %d."
+
+#: scripts/machines/mail_pad.gd
+msgid "Письмо из %s: «%s»"
+msgstr "Letter from %s: “%s”"
+
+#: scripts/machines/mail_pad.gd
+msgid "Площадка закрыта: работает другая твоя"
+msgstr "Pad closed: another one of yours works"
+
+#: scripts/machines/mail_pad.gd
+msgid "Площадка ничья. Сними её и поставь сам — тогда почта будет твоей."
+msgstr "This pad is nobody's. Take it down and place it yourself — then the mail will be yours."
+
+#: scripts/machines/mail_pad.gd
+msgid "Площадка ничья: сними и поставь сам"
+msgstr "Nobody's pad: take it down, place it yourself"
+
+#: scripts/machines/mail_pad.gd
+msgid "Поставь рядом с площадкой сундук: ракета берёт посылки из него."
+msgstr "Place a chest next to the pad: the rocket takes parcels from it."
+
+#: scripts/machines/mail_pad.gd
+msgid "Поставь рядом сундук для посылок"
+msgstr "Place a chest for parcels nearby"
+
+#: scripts/machines/mail_pad.gd
+msgid "Почтовая ракета вернулась: %s."
+msgstr "The mail rocket is back: %s."
+
+#: scripts/machines/mail_pad.gd
+msgid "Работает только одна твоя почтовая площадка — та, что поставлена первой. Эта закрыта."
+msgstr "Only one of your mail pads works — the one placed first. This one is closed."
+
+#: scripts/machines/mail_pad.gd
+msgid "Ракета в пути — вернётся на рассвете с рыбками и письмом. Ракета улетает на рассвете и берёт из сундуков рядом заказанное и %d угля на старт."
+msgstr "The rocket is on the way — it will be back at dawn with fish and a letter. The rocket leaves at dawn and takes the ordered things and %d coal for launch from the chests nearby."
+
+#: scripts/machines/mail_pad.gd
+msgid "Ракета не улетела: на старт нужно %d угля в сундуке у площадки."
+msgstr "The rocket didn't take off: launch needs %d coal in the chest by the pad."
+
+#: scripts/machines/mail_pad.gd
+msgid "Ракета улетает на рассвете и берёт из сундуков рядом заказанное и %d угля на старт."
+msgstr "The rocket leaves at dawn and takes the ordered things and %d coal for launch from the chests nearby."
+
+#: scripts/machines/mail_pad.gd
+msgid "Ракета улетела: %s. Вернётся на рассвете с рыбками."
+msgstr "The rocket took off: %s. It will be back at dawn with fish."
 
 #: scripts/machines/mail_pad.gd
 msgid "Это настоящий мир: посылку получит его сосед — %s."
@@ -10631,6 +10709,22 @@ msgstr "This is a real world: the parcel goes to its neighbour, %s."
 #: scripts/machines/mail_pad.gd
 msgid "Это настоящий мир: посылку получит его сосед."
 msgstr "This is a real world: the parcel goes to its neighbour."
+
+#: scripts/machines/mail_pad.gd
+msgid "Это почтовая площадка котика %s"
+msgstr "This is %s's mail pad"
+
+#: scripts/machines/mail_pad.gd
+msgid "есть в твоих сундуках, но дальше %d клеток от площадки: донеси"
+msgstr "it's in your chests, but more than %d squares from the pad: carry it over"
+
+#: scripts/machines/mail_pad.gd
+msgid "положи в сундук рядом"
+msgstr "put it in the chest nearby"
+
+#: scripts/machines/mail_pad.gd
+msgid "уже лежит в сундуке рядом"
+msgstr "already in the chest nearby"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/machines/meow_piano.gd
@@ -19266,20 +19360,68 @@ msgid "{keeper}: спасибо! Посылка уже в деле."
 msgstr "{keeper}: thank you! The parcel is already in use."
 
 #: scripts/world/mail.gd
+msgid "Адского края"
+msgstr "Lava Land"
+
+#: scripts/world/mail.gd
 msgid "Адскому краю"
 msgstr "Lava Land"
+
+#: scripts/world/mail.gd
+msgid "Бабушка Мурлыка читает твои письма вслух у фонтана."
+msgstr "Granny Purr reads your letters aloud by the fountain."
+
+#: scripts/world/mail.gd
+msgid "Бабушка сварила суп на всех и велела кланяться."
+msgstr "Granny made soup for everyone and sends her regards."
+
+#: scripts/world/mail.gd
+msgid "Всё разошлось за утро: у пекарни очередь до самого фонтана!"
+msgstr "Everything was gone by morning: the bakery line reached all the way to the fountain!"
+
+#: scripts/world/mail.gd
+msgid "Гор"
+msgstr "the Mountains"
 
 #: scripts/world/mail.gd
 msgid "Горам"
 msgstr "the Mountains"
 
 #: scripts/world/mail.gd
+msgid "Города котиков"
+msgstr "Cat City"
+
+#: scripts/world/mail.gd
 msgid "Городу котиков"
 msgstr "Cat City"
 
 #: scripts/world/mail.gd
+msgid "Грибного леса"
+msgstr "the Mushroom forest"
+
+#: scripts/world/mail.gd
 msgid "Грибному лесу"
 msgstr "the Mushroom forest"
+
+#: scripts/world/mail.gd
+msgid "Грибы светятся ярче, когда мы поём. Проверено!"
+msgstr "The mushrooms glow brighter when we sing. We checked!"
+
+#: scripts/world/mail.gd
+msgid "Звёздочка видела твою ракету в телескоп и загадала желание."
+msgstr "Starry saw your rocket through the telescope and made a wish."
+
+#: scripts/world/mail.gd
+msgid "Из твоей посылки вышел мостик через ручей — приходи гулять!"
+msgstr "Your parcel became a little bridge over the stream — come for a walk!"
+
+#: scripts/world/mail.gd
+msgid "Котята слепили снежного кота и назвали его в твою честь."
+msgstr "The kittens made a snow cat and named it after you."
+
+#: scripts/world/mail.gd
+msgid "Кузня гудит: спасибо за припасы."
+msgstr "The forge is roaring: thanks for the supplies."
 
 #: scripts/world/mail.gd
 msgid "Мир «%s» доплатил за посылку: %s. Ищи у почтовой площадки."
@@ -19294,16 +19436,88 @@ msgid "Миру «%s»"
 msgstr "the world “%s”"
 
 #: scripts/world/mail.gd
+msgid "Мурграда"
+msgstr "Murgrad"
+
+#: scripts/world/mail.gd
 msgid "Мурграду"
 msgstr "Murgrad"
+
+#: scripts/world/mail.gd
+msgid "Мятка сплела венок и повесила его на почтовый ящик."
+msgstr "Minty wove a wreath and hung it on the mailbox."
+
+#: scripts/world/mail.gd
+msgid "На празднике твоё имя читали с трамвая."
+msgstr "At the festival, they read your name out from the tram."
+
+#: scripts/world/mail.gd
+msgid "Наверху растут одни ёлочки — твоя посылка спасла ужин!"
+msgstr "Only fir trees grow up here — your parcel saved dinner!"
+
+#: scripts/world/mail.gd
+msgid "Огненные котики говорят спасибо. Они, оказывается, вежливые."
+msgstr "The fire kitties say thank you. Turns out they're polite."
+
+#: scripts/world/mail.gd
+msgid "Пирог удался. Кусочек летит к тебе… ой, уже съели."
+msgstr "The pie turned out great. A slice is flying to you… oops, it's already eaten."
+
+#: scripts/world/mail.gd
+msgid "Развесили всё вдоль улицы — дым больше не страшен."
+msgstr "We hung everything along the street — the smoke isn't scary anymore."
+
+#: scripts/world/mail.gd
+msgid "Рыжик сковал подкову на удачу — пусть ракета летает ровно."
+msgstr "Ginger forged a lucky horseshoe — may the rocket fly straight."
+
+#: scripts/world/mail.gd
+msgid "С вершины видно твою ракету — машем ей лапой."
+msgstr "We can see your rocket from the peak — we're waving a paw at it."
+
+#: scripts/world/mail.gd
+msgid "Сделали колокольчик: теперь слышно, когда суп готов."
+msgstr "We made a little bell: now everyone can hear when the soup is ready."
+
+#: scripts/world/mail.gd
+msgid "Снега"
+msgstr "Snow"
 
 #: scripts/world/mail.gd
 msgid "Снегу"
 msgstr "Snow"
 
 #: scripts/world/mail.gd
+msgid "Спасибо! Печка тёплая, мурчим всей избушкой."
+msgstr "Thank you! The stove is warm, and the whole hut is purring."
+
+#: scripts/world/mail.gd
 msgid "Твоя посылка уже на месте — прилетай посмотреть!"
 msgstr "Your parcel is already in place — fly over and see!"
+
+#: scripts/world/mail.gd
+msgid "Теперь видно лаву из окна и не жарко."
+msgstr "Now we can see the lava from the window, and it's not hot."
+
+#: scripts/world/mail.gd
+msgid "Теперь на каждом подоконнике что-то от тебя."
+msgstr "Now every windowsill has something from you."
+
+#: scripts/world/mail.gd
+msgid "У нас метель, а с твоей посылкой в домиках светло."
+msgstr "There's a blizzard here, but your parcel keeps the houses bright."
+
+#: scripts/world/mail.gd
+msgid "У нас тепло. Даже слишком. Присылай ещё!"
+msgstr "It's warm here. Even too warm. Send more!"
+
+#: scripts/world/mail.gd
+msgid "Уголёк передаёт привет: он катается на санках с горки у курорта."
+msgstr "Sooty says hi: he's sledding down the hill by the resort."
+
+#: scripts/world/mail.gd
+msgid "Эхо в ущелье теперь мурлычет."
+msgstr "The echo in the gorge purrs now."
 
 #: scripts/world/mail.gd
 msgid "мира «%s»"

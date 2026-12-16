@@ -288,17 +288,10 @@ func _farm_stock(list: Array) -> Dictionary:
 
 ## Что случилось на рассвете — анимация, звук и строка хозяину.
 func _dawn(res: Dictionary) -> void:
-	var said: PackedStringArray = PackedStringArray()
-	if int(res["back"]) >= 0:
-		said.append("Почтовая ракета вернулась: %s." % FishPail.fishes(int(res["back"])))
-		if String(res["letter"]) != "":
-			said.append("Письмо из %s: «%s»" % [Mail.from_text(String(res["from"])), String(res["letter"])])
 	var sent: Array = res["sent"]
 	if not sent.is_empty():
-		var parts: PackedStringArray = PackedStringArray()
 		var parcels: int = 0
 		for o in sent:
-			parts.append("%s — %s" % [Mail.to_text(String(o[0])), Mail.order_text(o)])
 			# Заказ настоящего мира: посылка улетает туда по-настоящему — в папку созвездия.
 			if Mail.is_world(String(o[0])):
 				if Links.send_parcel(Mail.world_id(String(o[0])), owner_nick, [[int(o[1]), int(o[2])]], _back_of(o)):
@@ -308,18 +301,35 @@ func _dawn(res: Dictionary) -> void:
 		# Посылка ушла — мир записывается сразу: на рассвете он записан раньше, чем улетела почта.
 		if parcels > 0:
 			Links.save_world("посылка почтой ушла")   # i18n: нет — повод для журнала сервера
-		said.append("Ракета улетела: %s. Вернётся на рассвете с рыбками." % ", ".join(parts))
 		_fly(true)
 		_sound("firework_whoosh", -8.0, 0.8)
 	elif int(res["back"]) >= 0:
 		_fly(false)
 		_sound("coin", -8.0, 0.9)
-	match String(res["why"]):
-		"fuel":
-			said.append("Ракета не улетела: на старт нужно %d угля в сундуке у площадки." % Balance.MAIL_FUEL)
-	if not said.is_empty():
-		_tell_owner(" ".join(said), Color(0.75, 0.95, 1.0))
+	var said: String = dawn_text(res)
+	if said != "":
+		_tell_owner(said, Color(0.75, 0.95, 1.0))
 	queue_redraw()
+
+
+## Строка хозяину о рассвете ("" — сказать нечего): ракета вернулась с рыбками и письмом,
+## улетела с заказами, не улетела без угля. Tr.pack: хозяин площадки бывает героем клиента,
+## и переводит строку он сам.
+static func dawn_text(res: Dictionary) -> String:
+	var said: Array = []
+	if int(res["back"]) >= 0:
+		said.append(Tr.pack("Почтовая ракета вернулась: %s.", [FishPail.fishes_word(int(res["back"]))]))
+		if String(res["letter"]) != "":
+			said.append(Tr.pack("Письмо из %s: «%s»", [Mail.from_word(String(res["from"])), String(res.get("letter_word", ""))]))
+	var sent: Array = res["sent"]
+	if not sent.is_empty():
+		var parts: Array = []
+		for o in sent:
+			parts.append(Tr.pack("%s — %s", [Mail.to_word(String(o[0])), Mail.order_word(o)]))
+		said.append(Tr.pack("Ракета улетела: %s. Вернётся на рассвете с рыбками.", [Tr.join(parts)]))
+	if String(res["why"]) == "fuel":
+		said.append(Tr.pack("Ракета не улетела: на старт нужно %d угля в сундуке у площадки.", [Balance.MAIL_FUEL]))
+	return Tr.join(said, " ") if not said.is_empty() else ""
 
 
 ## Заказ мира с обменом (#1078): чем сосед того мира расплатится с хозяином — для посылки.
@@ -361,7 +371,7 @@ func interact(p) -> void:
 		till = 0
 		Game.give_fish(p, n)
 		_sound("coin", -8.0, 1.1)
-		p.tell("Забрал из почтового ящика: %s." % FishPail.fishes(n), Color(0.75, 1.0, 0.7))
+		p.tell(Tr.pack("Забрал из почтового ящика: %s.", [FishPail.fishes_word(n)]), Color(0.75, 1.0, 0.7))
 		queue_redraw()
 		return
 	var lines: PackedStringArray = info_lines()
@@ -375,57 +385,65 @@ func touch_busy() -> bool:
 	return till > 0 and why != Why.NOBODY and why != Why.SPARE and mine(Game.player)
 
 
-## Строки по E: по одной на заказ и одна — как устроена почта.
+## Строки по E: по одной на заказ и одна — как устроена почта. Их говорит хост герою, который
+## нажал E (бывает героем клиента), — поэтому Tr.pack: переведёт тот, кому строку покажут.
 func info_lines() -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
 	for o in orders:
-		var where: String = "положи в сундук рядом"
+		var where: String = Tr.word("положи в сундук рядом")
 		if (int(o[4]) & OF_READY) != 0:
-			where = "уже лежит в сундуке рядом"
+			where = Tr.word("уже лежит в сундуке рядом")
 		elif (int(o[4]) & OF_STOCK) != 0:
-			where = "есть в твоих сундуках, но дальше %d клеток от площадки: донеси" % Balance.WORK_CHEST_CELLS
+			where = Tr.pack("есть в твоих сундуках, но дальше %d клеток от площадки: донеси", [Balance.WORK_CHEST_CELLS])
 		var trend: String = ""
 		if (int(o[4]) & OF_UP) != 0:
-			trend = " Давно не возили — платят больше."
+			trend = Tr.word(" Давно не возили — платят больше.")
 		elif (int(o[4]) & OF_DOWN) != 0:
-			trend = " Возили недавно — платят меньше."
-		var line: String = "%s нужно: %s — заплатят %s, %s.%s" % [Mail.to_text(String(o[0])),
-				"%s × %d" % [DB.item_name(int(o[1])), int(o[2])], FishPail.fishes(int(o[3])), where, trend]
+			trend = Tr.word(" Возили недавно — платят меньше.")
+		# TRANSLATORS: заказ почты: кому (край или мир), что, сколько рыбок, куда класть и как менялась цена (с пробелом в начале или пусто)
+		var line: String = Tr.pack("%s нужно: %s — заплатят %s, %s.%s", [Mail.to_word(String(o[0])), Mail.order_word(o),
+				FishPail.fishes_word(int(o[3])), where, trend])
 		if Mail.is_world(String(o[0])):
 			var keeper: String = Mail.world_keeper(Mail.world_id(String(o[0])))
-			line += " " + (Tr.s("Это настоящий мир: посылку получит его сосед — %s.") % keeper if keeper != ""
-					else Tr.s("Это настоящий мир: посылку получит его сосед."))
+			line = Tr.join([line, Tr.pack("Это настоящий мир: посылку получит его сосед — %s.", [keeper]) if keeper != ""
+					else Tr.word("Это настоящий мир: посылку получит его сосед.")], " ")
 		# Обмен: ещё часть платы — излишком соседа того мира.
 		if o.size() >= 8:
-			line += " " + Tr.s("И ещё пришлют из его излишков: %s × %d.") % [Tr.s(DB.item_name(int(o[6]))), int(o[7])]
+			line = Tr.join([line, Tr.pack("И ещё пришлют из его излишков: %s × %d.", [Tr.word(DB.item_name(int(o[6]))), int(o[7])])],
+					" ")
 		out.append(line)
 	if why == Why.NO_CHEST:
-		out.append("Поставь рядом с площадкой сундук: ракета берёт посылки из него.")
-	out.append(("Ракета в пути — вернётся на рассвете с рыбками и письмом. " if away else "")
-			+ "Ракета улетает на рассвете и берёт из сундуков рядом заказанное и %d угля на старт." % Balance.MAIL_FUEL)
+		out.append("Поставь рядом с площадкой сундук: ракета берёт посылки из него.")   # i18n: таблица — переводит сток p.tell у получателя
+	if away:
+		out.append(Tr.pack("Ракета в пути — вернётся на рассвете с рыбками и письмом. Ракета улетает на рассвете и берёт из сундуков рядом заказанное и %d угля на старт.",
+				[Balance.MAIL_FUEL]))
+	else:
+		out.append(Tr.pack("Ракета улетает на рассвете и берёт из сундуков рядом заказанное и %d угля на старт.", [Balance.MAIL_FUEL]))
 	return out
 
 
+## Почему площадка не работает — её говорит E (p.tell): строку целиком переводит сток у того,
+## кому её показали.
 func status_line() -> String:
 	if why == Why.NOBODY:
-		return "Площадка ничья. Сними её и поставь сам — тогда почта будет твоей."
-	return "Работает только одна твоя почтовая площадка — та, что поставлена первой. Эта закрыта."
+		return "Площадка ничья. Сними её и поставь сам — тогда почта будет твоей."   # i18n: таблица — переводит сток p.tell
+	return "Работает только одна твоя почтовая площадка — та, что поставлена первой. Эта закрыта."   # i18n: таблица
 
 
 ## Подсказка над хотбаром (плашка ПК вмещает около 60 знаков вместе с « · [X] — забрать»).
 func logic_hint() -> String:
 	match why:
 		Why.NOBODY:
-			return "Площадка ничья: сними и поставь сам"
+			return tr("Площадка ничья: сними и поставь сам")
 		Why.SPARE:
-			return "Площадка закрыта: работает другая твоя"
+			return tr("Площадка закрыта: работает другая твоя")
 	if till > 0 and mine(Game.player):
-		return "[E] — забрать рыбки из ящика: %d" % till
+		return tr("[E] — забрать рыбки из ящика: %d") % till
 	if why == Why.NO_CHEST:
-		return "Поставь рядом сундук для посылок"
+		return tr("Поставь рядом сундук для посылок")
 	if away:
-		return "[E] — ракета в пути, вернётся на рассвете"
-	return "[E] — почта: что просят другие края"
+		return tr("[E] — ракета в пути, вернётся на рассвете")
+	return tr("[E] — почта: что просят другие края")
 
 
 func pickup_denied() -> String:
@@ -435,7 +453,7 @@ func pickup_denied() -> String:
 ## Чужую площадку не забрать (у хоста спрашивают про героя, который снимает).
 func pickup_denied_for(hero) -> String:
 	if owner_uid >= 0 and hero != null and is_instance_valid(hero) and not mine(hero):
-		return "Это почтовая площадка котика %s" % (owner_nick if owner_nick != "" else "другого игрока")
+		return tr("Это почтовая площадка котика %s") % (owner_nick if owner_nick != "" else tr("другого игрока"))
 	return ""
 
 

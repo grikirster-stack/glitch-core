@@ -161,7 +161,9 @@ func _orders() -> void:
 	ok("последний заказ дня — от мира, с обменом: резина за рыбку и камень соседа",
 			last == [Mail.WORLD + GLADE, IDs.I.RUBBER, 6, 1, IDs.I.STONE, 8, 1], str(orders))
 	var row: Array = pad.orders[pad.orders.size() - 1] if not pad.orders.is_empty() else []
-	var lines: PackedStringArray = pad.info_lines()
+	var lines: PackedStringArray = PackedStringArray()
+	for raw in pad.info_lines():
+		lines.append(Tr.shown(raw))   # строки E — Tr.pack: их переводит тот, кому их говорят
 	var stone: String = DB.item_name(IDs.I.STONE)
 	ok("на доске площадки — что ещё пришлют; по E — из чьих излишков", row.size() == 8 and int(row[6]) == IDs.I.STONE
 			and int(row[7]) == 8 and lines.size() > 2 and lines[2].contains("И ещё пришлют из его излишков: %s × 8." % stone),

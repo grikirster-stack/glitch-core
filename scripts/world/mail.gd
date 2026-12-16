@@ -38,11 +38,13 @@ const TO: Dictionary = {
 	Biomes.MEADOW: "Мурграду", Biomes.SNOW: "Снегу", Biomes.MUSHROOM: "Грибному лесу",
 	Biomes.CITY: "Городу котиков", Biomes.MOUNTAINS: "Горам", Biomes.HELL: "Адскому краю",
 }
+# i18n: таблица — имя переводит получатель строки хозяину (from_word)
 ## Откуда письмо (родительный падеж): «Письмо из…».
 const FROM: Dictionary = {
 	Biomes.MEADOW: "Мурграда", Biomes.SNOW: "Снега", Biomes.MUSHROOM: "Грибного леса",
 	Biomes.CITY: "Города котиков", Biomes.MOUNTAINS: "Гор", Biomes.HELL: "Адского края",
 }
+# i18n: таблица — письмо переводит получатель строки хозяину (MailPad._dawn)
 ## Письма края: по одному за рейс, по кругу. В них — жизнь края и что стало с посылкой.
 const LETTERS: Dictionary = {
 	Biomes.MEADOW: ["Бабушка Мурлыка читает твои письма вслух у фонтана.",
@@ -197,6 +199,21 @@ static func from_text(from: String) -> String:
 	return String(FROM.get(from, ""))
 
 
+## Кому везут — для Tr.pack: имя края переведёт тот, кому строку покажут; мир созвездия — со
+## своим названием как есть.
+static func to_word(from: String) -> String:
+	if is_world(from):
+		return Tr.pack("Миру «%s»", [world_name(world_id(from))])
+	return Tr.word(String(TO.get(from, "")))
+
+
+## Откуда письмо — для Tr.pack (from_text).
+static func from_word(from: String) -> String:
+	if is_world(from):
+		return Tr.pack("мира «%s»", [world_name(world_id(from))])
+	return Tr.word(String(FROM.get(from, "")))
+
+
 ## Каким краем отмечен заказ на доске: край — он сам, мир — биом из его карточки.
 static func biome_of(from: String) -> String:
 	if is_world(from):
@@ -209,6 +226,13 @@ static func world_letter(wid: String, n: int) -> String:
 	var keeper: String = world_keeper(wid)
 	var line: String = Tr.s(String(WORLD_LETTERS[posmod(n, WORLD_LETTERS.size())]))
 	return line.replace("{keeper}", keeper if keeper != "" else Tr.s("Сосед"))
+
+
+## То же для Tr.pack: письмо переведёт тот, кому строку покажут, имя соседа — как есть.
+static func world_letter_word(wid: String, n: int) -> String:
+	var keeper: String = world_keeper(wid)
+	return Tr.pack(String(WORLD_LETTERS[posmod(n, WORLD_LETTERS.size())]),
+			{"keeper": keeper if keeper != "" else Tr.word("Сосед")})
 
 
 ## Заказ дня от мира созвездия ([] — сегодня такого нет): из того, чего ждут соседи живых миров
@@ -421,6 +445,11 @@ static func order_text(order: Array) -> String:
 	return "%s × %d" % [DB.item_name(int(order[1])), int(order[2])]
 
 
+## То же для Tr.pack: название вещи переведёт тот, кому строку покажут.
+static func order_word(order: Array) -> String:
+	return Farm.order_word(int(order[1]), int(order[2]))
+
+
 ## Письмо края b номер n (по кругу).
 static func letter(b: String, n: int) -> String:
 	var list: Array = LETTERS.get(b, [])
@@ -489,13 +518,14 @@ static func fuel_ok(chests) -> bool:
 ## Рассвет на почтовой площадке игрока uid (хост): ракета возвращается с рыбой и письмом,
 ## забирает из сундуков chests (сундук или список) вчерашние заказы и улетает, на доске —
 ## новые заказы.
-## Итог: {"back": рыбок привезла (−1 — не летала), "letter": текст письма, "from": край письма,
+## Итог: {"back": рыбок привезла (−1 — не летала), "letter": текст письма (в "letter_word" — оно
+## же для Tr.pack: переведёт хозяин площадки), "from": край письма,
 ## "sent": [заказы, что улетели], "why": "" | "fuel" (нет угля на старт) | "empty" (нечего везти),
 ## "chests": [сундуки, из которых ракета что-то взяла]}.
 static func dawn(uid: int, day: int, chests) -> Dictionary:
 	var st: Dictionary = state(uid)
 	var list: Array = chest_list(chests)
-	var res: Dictionary = {"back": -1, "letter": "", "from": "", "sent": [], "why": "", "chests": []}
+	var res: Dictionary = {"back": -1, "letter": "", "letter_word": "", "from": "", "sent": [], "why": "", "chests": []}
 	if int(st["day"]) == day:
 		return res
 	var first: bool = int(st["day"]) < 0
@@ -510,6 +540,7 @@ static func dawn(uid: int, day: int, chests) -> Dictionary:
 			res["from"] = b
 			var nth: int = int((st["trust"] as Dictionary).get(b, 1)) - 1
 			res["letter"] = world_letter(world_id(b), nth) if is_world(b) else letter(b, nth)
+			res["letter_word"] = world_letter_word(world_id(b), nth) if is_world(b) else Tr.word(letter(b, nth))
 		st["away"] = false
 		st["due"] = 0
 		st["from"] = []
