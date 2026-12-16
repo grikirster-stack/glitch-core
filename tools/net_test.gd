@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 127
-const SCHEMA_HASH: String = "47754ed8f5b176ae2a1ae6c48ab46b6a"
+const SCHEMA_PROTO: int = 128
+const SCHEMA_HASH: String = "7d980edc82150485f431e948c67641ef"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -408,6 +408,15 @@ func _codec() -> bool:
 	ok("форма «мышка без срока» (2) — туда-обратно в OWN и в строке игрока",
 			int(NetCodec.decode_own(NetCodec.encode_own(tight_own))["form"]) == 2
 			and int(NetCodec.decode_state(NetCodec.encode_state(0, [tight_row], [], []))["players"][0]["form"]) == 2)
+	# Этап К3 (PROTO 127): формы 3 и 4 — саламандра по огненному зелью и саламандра в лаве без срока.
+	var fire_ok: bool = true
+	for f in [3, 4]:
+		var fire_own: Dictionary = own.duplicate()
+		fire_own["form"] = f
+		fire_ok = fire_ok and int(NetCodec.decode_own(NetCodec.encode_own(fire_own))["form"]) == f \
+				and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": f}], [], []))["players"][0]["form"]) == f
+	ok("формы «саламандра» (3) и «саламандра в лаве без срока» (4) — туда-обратно в OWN и в строке игрока",
+			fire_ok and 4 <= NetCodec.FORM_MASK)
 	var word: int = ob.decode_u16(2)
 	ok("OWN: подарки рассвета — в байтах 2–3 (маска и «ждёт»), восьмой подарок на месте",
 			word == gifts and Perks.pending_of(word) and Perks.count(Perks.mask_of(word)) == 3

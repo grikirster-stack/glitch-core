@@ -159,6 +159,11 @@ const HINT_LEDGE_TIMES: int = 3
 const HINT_BIRD: String = "Ты птичка — лети! Ещё %d с"   # i18n: таблица
 ## Герой — мышка: сколько секунд ещё бегать. Одна строка и клавиатуре, и телефону.
 const HINT_MOUSE: String = "Ты мышка — беги! Ещё %d с"   # i18n: таблица
+## Огненное зелье в лапе и саламандра в лаве (ADR-029 § 14): как пить, сколько ещё, куда плыть.
+const HINT_FIRE_POTION: String = "ПКМ — выпить зелье: лава не будет жечься"   # i18n: таблица
+const TOUCH_FIRE_POTION: String = "Тапни — выпить зелье: лава не будет жечься"   # i18n: таблица
+const HINT_SALAMANDER: String = "Ты саламандра — лава не жжётся! Ещё %d с"   # i18n: таблица
+const HINT_SALAMANDER_HOT: String = "Зелье кончилось — всплывай из лавы"   # i18n: таблица
 ## Зелье кончилось, а котику тут тесно (ADR-029, этап К2): мышка ждёт простора.
 const HINT_MOUSE_TIGHT: String = "Котику тут тесно: выберись на простор"   # i18n: таблица
 ## Ближе этого котик-ниндзя «рядом», px: чуть дальше, чем он держится от героя.
@@ -1179,6 +1184,12 @@ func _hint_for(_pos: Vector2) -> String:
 	# Под водой — как плыть.
 	if aimed_m == null and player.head_in_water():
 		return tr(HINT_SWIM)
+	# Саламандра в лаве: сколько ещё; срок вышел — всплывать (на берегу — обычные подсказки:
+	# лапы у неё работают).
+	if aimed_m == null and player.is_salamander() and player.touches_lava():
+		if player.salamander_hot:
+			return tr(HINT_SALAMANDER_HOT)
+		return tr(HINT_SALAMANDER) % ceili(player.salamander_t)
 	# Лиана рядом в воздухе — как по ней лазить. Стоя на земле — ниже, если руке нечего
 	# ставить и E некуда (лиана к небесному островку свисает до самой площади).
 	if not player.on_ground and World.liana_at(player.global_position):
@@ -1525,6 +1536,8 @@ func _place_hint() -> String:
 	# Мышиное зелье в лапе: пьют где угодно.
 	if not st.is_empty() and DB.item_place(st.id) == "wave:mouse":
 		return tr(TOUCH_POTION) if UI.touch_on else tr(HINT_POTION)
+	if not st.is_empty() and DB.item_place(st.id) == "wave:salamander":
+		return tr(TOUCH_FIRE_POTION) if UI.touch_on else tr(HINT_FIRE_POTION)
 	if not st.is_empty() and DB.item_place(st.id).begins_with("wave:"):
 		return tr(TOUCH_FEATHER) if UI.touch_on else tr(HINT_FEATHER)
 	# Горнолыжный курорт (docs/ski.md): санки, лыжи, доска в руке; шейпер — по снегу.

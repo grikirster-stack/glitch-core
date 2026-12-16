@@ -688,6 +688,9 @@ func _build_item_defs() -> void:
 	# бросают (место "throw:"): летит дугой, разбивается и выливает воду — на лаву, издалека.
 	_add_item_def(IDs.I.FLASK, "Склянка", Color("#BFE3EC"), "flask", 20, "flask:empty")   # i18n: таблица
 	_add_item_def(IDs.I.FLASK_WATER, "Склянка воды", Color("#BFE3EC"), "flask_water", 20, "throw:flask")   # i18n: таблица
+	# Огненное зелье (ADR-029 § 14, этап К3): своё зелье Адского края — котёл там варит его вместо
+	# мышиного (Brew.potion_of). Выпил (ПКМ где угодно) — полминуты саламандра: лава не жжётся.
+	_add_item_def(IDs.I.FIRE_POTION, "Огненное зелье", Color("#FF7A3A"), "potion", 10, "wave:salamander")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()

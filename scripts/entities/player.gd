@@ -235,6 +235,7 @@ func _physics_process(delta: float) -> void:
 		_net_indoor_view()
 		_bird_tick(delta)
 		_mouse_tick(delta)
+		_salamander_tick(delta)
 		_net_puppet_tick(delta)
 		_tick_firework_trail(delta)
 		_tick_sleep_anim(delta)
@@ -248,6 +249,7 @@ func _physics_process(delta: float) -> void:
 	_gift_tick(dt)   # подарок рассвета: часы игры героя — пауза между подарками (ADR-021, § 8)
 	_bird_tick(dt)   # перо ночной птицы: сколько герой ещё птичка (ADR-025)
 	_mouse_tick(dt)   # мышиное зелье: сколько герой ещё мышка (ADR-029)
+	_salamander_tick(dt)   # огненное зелье: сколько герой ещё саламандра (ADR-029 § 14)
 	invuln = maxf(0.0, invuln - dt)
 	slash_cd = maxf(0.0, slash_cd - dt)
 	emp_cd = maxf(0.0, emp_cd - dt)
@@ -376,9 +378,11 @@ func _integrate(dt: float, sprint: bool) -> void:
 	if swimming:
 		target_speed *= minf(1.0, SWIM_SPEED_K * Perks.swim_k(perks))
 	# Лава вязкая: в ней еле идёшь и медленно тонешь (и она жжётся — выбирайся прыжком).
-	var in_lava: bool = World.get_tile_v(World.world_to_cell(global_position)) == IDs.T.LAVA
-	if in_lava:
-		target_speed *= 0.35
+	# Саламандра (ADR-029 § 14) в лаве плывёт, как котик в воде, и почти не теряет шага.
+	var lava_here: bool = in_lava()
+	var lava_swim: bool = lava_here and is_salamander()
+	if lava_here:
+		target_speed *= Balance.SALAMANDER_LAVA_K if lava_swim else 0.35
 
 	# Санки, лыжи, сноуборд в руке (docs/ski.md): по снегу едем — свой разгон и трение;
 	# в полёте с трамплина разгон сохраняется.
@@ -386,7 +390,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 	var was_ground: bool = on_ground
 	var uphill: float = 0.0
 	_ski_up_t = maxf(0.0, _ski_up_t - dt)
-	skiing = gear != 0 and not swimming and not in_lava and _stun <= 0.0 \
+	skiing = gear != 0 and not swimming and not lava_here and _stun <= 0.0 \
 			and ((on_ground and on_snow()) or (not on_ground and _ski_air))
 	if skiing:
 		if on_slope and _slope_snow:
@@ -413,7 +417,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 	# Телефон: упёрся в ступеньку — котик запрыгивает сам (hop — скорость низкого прыжка).
 	# Свой прыжок (кнопка, джойстик вверх) важнее: он уже лежит в буфере и будет высоким.
 	var hop: float = 0.0
-	if _jump_buffer <= 0.0 and not skiing and not swimming and not in_lava and _step_ahead(move_dir):
+	if _jump_buffer <= 0.0 and not skiing and not swimming and not lava_here and _step_ahead(move_dir):
 		hop = _hop_speed()
 	# Прыжок: койот-тайм (0.1 с после края) + буфер нажатия (0.12 с).
 	# Двойного прыжка нет: после прыжка _coyote обнуляется, а наземлиться
@@ -476,7 +480,9 @@ func _integrate(dt: float, sprint: bool) -> void:
 			vel.x = 0.0
 	elif swimming:
 		_swim(dt, jump_held, jump_fresh)
-	elif in_lava:
+	elif lava_swim:
+		_lava_swim(dt, jump_held, jump_fresh)
+	elif lava_here:
 		if jump_fresh:
 			vel.y = JUMP_VELOCITY * 0.55
 		vel.y = minf(vel.y + GRAVITY * 0.3 * dt, 45.0)
@@ -770,6 +776,9 @@ func waves_in_hand() -> bool:
 func _wave_feather() -> void:
 	if is_bird() or dead or editing:
 		return
+	if is_salamander():   # два превращения разом не бывает (ADR-029 § 14)
+		_notify(TWO_FORMS, FIRE_COLOR, IDs.I.FIRE_POTION)
+		return
 	_spend_hand()
 	bird_begin()
 	_sfx_here("pickup", -6.0, 1.9)
@@ -940,7 +949,11 @@ func unseen() -> bool:
 func net_form() -> int:
 	if mouse_t > 0.0:
 		return FORM_MOUSE
-	return FORM_TIGHT if mouse_tight else 0
+	if mouse_tight:
+		return FORM_TIGHT
+	if salamander_t > 0.0:
+		return FORM_SALAMANDER
+	return FORM_HOT if salamander_hot else 0
 
 
 ## Тело героя сейчас малое (мышиное): владелец говорит это хосту битом ввода.
@@ -960,6 +973,8 @@ func wave_kind() -> String:
 			return "bird"
 		"wave:mouse":
 			return "mouse"
+		"wave:salamander":
+			return "salamander"
 	return ""
 
 
@@ -970,11 +985,22 @@ func _wave_hand() -> void:
 			_wave_feather()
 		"mouse":
 			_drink_potion()
+		"salamander":
+			_drink_fire()
+
+
+## Зелье, которое пьют (мышиное, огненное), а не перо: на телефоне кнопка — «выпить».
+func drinks_in_hand() -> bool:
+	var k: String = wave_kind()
+	return k == "mouse" or k == "salamander"
 
 
 ## Выпить зелье из лапы: зелье потрачено, герой — мышка. Зовёт тот, кто считает героя.
 func _drink_potion() -> void:
 	if is_shaped() or dead or editing:
+		return
+	if is_salamander():   # два превращения разом не бывает (ADR-029 § 14)
+		_notify(TWO_FORMS, FIRE_COLOR, IDs.I.FIRE_POTION)
 		return
 	_spend_hand()
 	mouse_begin()
@@ -1085,6 +1111,18 @@ func _mouse_tick(dt: float) -> void:
 func _net_apply_form(form: int) -> void:
 	var was: int = _net_form
 	_net_form = form
+	# Саламандра (ADR-029 § 14): её срок и берег решает хост — форма из пакета как есть.
+	var fire: bool = form == FORM_SALAMANDER or form == FORM_HOT
+	if not fire and is_salamander():
+		salamander_reset()
+	if fire and is_mouse():
+		mouse_reset()
+	if form == FORM_SALAMANDER and salamander_t <= 0.0:
+		salamander_begin()
+	elif form == FORM_HOT and not salamander_hot:
+		salamander_t = 0.0
+		salamander_hot = true
+		queue_redraw()
 	if net_role == NetRole.PUPPET:
 		if form == FORM_MOUSE:
 			if mouse_t <= 0.0:
@@ -1095,6 +1133,8 @@ func _net_apply_form(form: int) -> void:
 			_shape(MOUSE_SIZE)
 		elif is_mouse():
 			mouse_reset()
+		return
+	if fire:
 		return
 	match form:
 		FORM_MOUSE:
@@ -1140,10 +1180,11 @@ func album_granted(album: int, value: int) -> void:
 		return
 	if value < 0 or value >= Biomes.ORDER.size():
 		return
-	var news: String = RecipeAlbum.note(String(Biomes.ORDER[value]))
+	var land: String = String(Biomes.ORDER[value])
+	var news: String = RecipeAlbum.note(land)
 	if news == "":
 		return
-	_notify(news, POTION_COLOR, IDs.I.MOUSE_POTION)
+	_notify(news, POTION_COLOR, Brew.potion_of(land))   # значок — зелье этого края
 	if RecipeAlbum.full():
 		_notify(RECIPES_FULL, GIFT_COLOR, IDs.I.MOUSE_POTION)
 		_fx(NetCodec.Fx.FIREWORK, global_position + Vector2(0.0, -SIZE.y), randi() & 0xFF)
@@ -1160,6 +1201,151 @@ func _small_as_placed() -> void:
 ## Рисунок мигает между мышкой и котиком: последние Balance.POTION_WARN секунд срока.
 func mouse_blinks() -> bool:
 	return mouse_t > 0.0 and mouse_t <= Balance.POTION_WARN and fmod(mouse_t, 0.3) < 0.15
+
+
+# --- Огненное зелье Адского края (ADR-029 § 14, этап К3): выпил — и полминуты саламандра.
+## Сколько секунд герой ещё саламандра по зелью; 0 — срок вышел. Считает тот, кто считает героя
+## (одиночная, хост: свой герой и прокси); владельцу и марионеткам — байт формы, остаток для
+## мигания они ведут сами.
+var salamander_t: float = 0.0
+## Срок вышел, а герой в лаве: он остаётся саламандрой и всплывает — котиком станет на берегу,
+## а пока он в лаве, она не жжёт. Кончилось в глубине — выплывет сам: ловушки нет.
+var salamander_hot: bool = false
+## Сколько раз герой становился саламандрой (сценарии).
+var salamander_turns: int = 0
+const FIRE_COLOR: Color = Color(1.0, 0.66, 0.4)
+const FIRE_GO: String = "Ты саламандра! Лава не жжётся: ныряй, плавай и копай под ней. Полминуты."   # i18n: таблица
+const FIRE_HOT: String = "Зелье кончилось в лаве — всплывай! Пока ты в ней, она не жжётся."   # i18n: таблица
+const TWO_FORMS: String = "Сначала пусть кончится зелье: два превращения разом не бывает."   # i18n: таблица
+## Форма героя в пакетах сети: FORM_SALAMANDER — саламандра по зелью, FORM_HOT — без срока, в лаве.
+const FORM_SALAMANDER: int = 3
+const FORM_HOT: int = 4
+
+
+## Герой сейчас саламандра: по зелью или потому, что срок вышел в лаве.
+func is_salamander() -> bool:
+	return salamander_t > 0.0 or salamander_hot
+
+
+## Котик хоть как-то превращён — птичка, мышка или саламандра: второе превращение не начнётся.
+## Лапы у саламандры работают (is_shaped — нет): копать под лавой — её дело.
+func transformed() -> bool:
+	return is_shaped() or is_salamander()
+
+
+## Середина героя — в лаве.
+func in_lava() -> bool:
+	return World.get_tile_v(World.world_to_cell(global_position)) == IDs.T.LAVA
+
+
+## Тело касается лавы: середина или ступни в ней. Пока касается, саламандра без срока не
+## становится котиком — иначе котик у самой поверхности соскользнул бы в лаву.
+func touches_lava() -> bool:
+	return in_lava() or World.get_tile_v(World.world_to_cell(global_position + Vector2(0.0, body.y * 0.5 - 1.0))) == IDs.T.LAVA
+
+
+## Макушка в лаве: саламандра нырнула.
+func head_in_lava() -> bool:
+	return World.get_tile_v(World.world_to_cell(global_position + Vector2(0.0, -body.y * 0.4))) == IDs.T.LAVA
+
+
+## Выпить огненное зелье из лапы: зелье потрачено, герой — саламандра. Зовёт тот, кто считает героя.
+func _drink_fire() -> void:
+	if dead or editing:
+		return
+	if transformed():
+		_notify(TWO_FORMS, FIRE_COLOR, IDs.I.FIRE_POTION)
+		return
+	_spend_hand()
+	salamander_begin()
+	_sfx_here("firework_whoosh", -8.0, 0.7)
+	_notify(FIRE_GO, FIRE_COLOR, IDs.I.FIRE_POTION)
+
+
+## Стать саламандрой на seconds секунд. Птичка и мышка ею не становятся.
+func salamander_begin(seconds: float = Balance.POTION_TIME) -> void:
+	if seconds <= 0.0 or is_shaped():
+		return
+	if not is_salamander():
+		salamander_turns += 1
+	salamander_t = seconds
+	salamander_hot = false
+	_lava_t = Balance.LAVA_BITE_GAP
+	queue_redraw()
+
+
+## Срок вышел (или саламандра кончилась раньше: уснул, вошёл в дом, сел в гондолу). В лаве —
+## всплывать саламандрой, на берегу — сразу котик.
+func salamander_over() -> void:
+	if not is_salamander():
+		return
+	salamander_t = 0.0
+	salamander_hot = not dead and touches_lava() and not indoors()
+	queue_redraw()
+	if dead:
+		return
+	if salamander_hot:
+		_notify(FIRE_HOT, FIRE_COLOR, IDs.I.FIRE_POTION)
+	else:
+		_sfx_here("place", -12.0, 0.8)
+		_notify(POTION_OVER, FIRE_COLOR, IDs.I.FIRE_POTION)
+
+
+## Сразу котик: погиб, ушёл в редактор карты, сценарий ставит героя заново.
+func salamander_reset() -> void:
+	salamander_t = 0.0
+	salamander_hot = false
+	queue_redraw()
+
+
+## Кадр огненного зелья. Срок ведёт тот, кто считает героя; владелец и марионетка только убавляют
+## остаток для рисунка — конец придёт байтом формы (_net_apply_form). Без срока саламандра ждёт
+## берега: выбралась из лавы — котик.
+func _salamander_tick(dt: float) -> void:
+	if not is_salamander():
+		return
+	if net_role == NetRole.OWNER or net_role == NetRole.PUPPET:
+		if salamander_t > 0.0:
+			salamander_t = maxf(0.05, salamander_t - dt)
+		return
+	if salamander_hot:
+		if dead or not touches_lava():
+			salamander_hot = false
+			queue_redraw()
+			if not dead:
+				_sfx_here("place", -12.0, 0.8)
+				_notify(POTION_OVER, FIRE_COLOR, IDs.I.FIRE_POTION)
+		return
+	salamander_t -= dt
+	# Уснул, погиб, сел в гондолу, вошёл в дом — саламандра кончилась раньше срока. Остаток —
+	# чуть больше нуля: salamander_over зовут, пока герой ещё саламандра (как у мышки).
+	if salamander_t <= 0.0 or dead or sleeping or riding >= 0 or net_ride or house != null or net_inside:
+		salamander_t = maxf(salamander_t, 0.01)
+		salamander_over()
+
+
+## Рисунок мигает между саламандрой и котиком: последние Balance.POTION_WARN секунд срока.
+func salamander_blinks() -> bool:
+	return salamander_t > 0.0 and salamander_t <= Balance.POTION_WARN and fmod(salamander_t, 0.3) < 0.15
+
+
+## Саламандра в лаве плывёт, как котик в воде (_swim): прыжок — вверх, S — вниз, у поверхности
+## прыжком — на берег. Срок вышел (salamander_hot) — всплывает сама.
+func _lava_swim(dt: float, up_held: bool, jump_fresh: bool) -> void:
+	var down: bool = _key(KEY_S) or _key(KEY_DOWN)
+	if up_held and not head_in_lava() and jump_fresh:
+		vel.y = JUMP_VELOCITY * 0.85
+		return
+	var target: float = SWIM_SINK
+	if salamander_hot:
+		target = -SWIM_UP if head_in_lava() else 0.0   # срок вышел — всплывает сама и держится на поверхности
+	elif not head_in_lava() and not down:
+		target = 0.0
+	elif up_held:
+		target = -SWIM_UP
+	elif down:
+		target = SWIM_DOWN
+	vel.y = move_toward(vel.y, target, 520.0 * dt)
 
 
 # --- Редактор карты (docs/adr/0011-workshop.md, этап М5).
@@ -1180,6 +1366,7 @@ func set_editing(on: bool, at: Vector2 = Vector2.INF) -> void:
 	if on:
 		bird_end()
 		mouse_reset()
+		salamander_reset()
 		set_flying(false)
 		if gliding:
 			_close_wings()
@@ -1938,7 +2125,8 @@ var _lava_said: float = -1.0e9
 ## только там, где его считают (у клиента — на хосте); «Горячо!» видит свой герой.
 func _tick_lava(dt: float) -> void:
 	var here: int = World.get_tile_v(World.world_to_cell(global_position))
-	if dead or here != IDs.T.LAVA or indoors():   # карта домика лежит и над лавой — там не жжёт
+	# Карта домика лежит и над лавой — там не жжёт; саламандру лава не жжёт совсем (ADR-029 § 14).
+	if dead or here != IDs.T.LAVA or indoors() or is_salamander():
 		_lava_t = Balance.LAVA_BITE_GAP           # новая лава обожжёт сразу
 		return
 	if _net_view() and not Game.creative and absf(Game.game_time - _lava_said) >= Balance.LAVA_WARN_GAP:
@@ -6467,6 +6655,7 @@ func _die() -> void:
 	gliding = false
 	bird_end()   # птичкой не погибают: перо гаснет вместе с героем (ADR-025)
 	mouse_reset()   # и мышкой тоже: зелье кончается вместе с героем (ADR-029)
+	salamander_reset()   # и саламандрой (ADR-029 § 14)
 	sleeping = false
 	sleep_bed = false
 	vel = Vector2.ZERO
@@ -6582,6 +6771,10 @@ func _draw() -> void:
 	# Мышка (мышиное зелье, ADR-029): вместо котика — мышка в его окрасе; перед концом мигает.
 	if is_mouse() and not mouse_blinks():
 		_draw_mouse()
+		return
+	# Саламандра (огненное зелье, ADR-029 § 14): огненная ящерка с бубенчиком; перед концом мигает.
+	if is_salamander() and not salamander_blinks():
+		_draw_salamander()
 		return
 	# Рисунок героя — шов Avatar (ADR-002 § 4.6): тот же для превью меню,
 	# товарищей по сети и двойника. Фигура уже отзеркалена по facing (body_layout).
@@ -6704,6 +6897,68 @@ func _draw_mouse() -> void:
 ## Прямоугольник рисунка мышки: x — вперёд по взгляду, зеркалится по facing.
 func _mouse_px(x: float, y: float, w: float, h: float, col: Color) -> void:
 	draw_rect(Rect2(x if facing >= 0 else -(x + w), y, w, h), col)
+
+
+## Саламандра (огненное зелье, ADR-029 § 14): огненная ящерка ростом с котика стоит на задних
+## лапах; пятнышки на спине — в окрасе котика, на шее — его бубенчик. Гребешок над головой
+## дрожит, как пламя. Рисунок — от хвоста к носу; зеркалит _mouse_px.
+func _draw_salamander() -> void:
+	GroundShadow.draw(self, foot_point(), on_ground, 12.0)
+	var skin: Color = Color("#FF8A3D")
+	var shade: Color = Color("#D9531E")
+	var belly: Color = Color("#FFD27A")
+	var dark: Color = Color("#2A1E24")
+	var spot: Color = Avatar.cat_coat(look)["base"] if Avatar.is_cat(look) else Color("#7A3A2A")
+	if _hit_flash > 0.0:
+		skin = skin.lerp(Color(1.0, 0.45, 0.45), 0.6)
+	var running: bool = absf(vel.x) > MOVE_EPS
+	var step: int = (int(walk_anim / (PI * 0.5)) % 2) if running else 0
+	var flick: float = roundf(sin(_breath * 6.0))
+	var foot: float = body.y * 0.5
+	var y0: float = foot - 23.0
+	# Хвост: дугой за спиной к земле, кончик — язычок пламени.
+	for p in [Vector2(-5.0, 15.0), Vector2(-7.0, 17.0), Vector2(-8.0, 19.0)]:
+		_mouse_px(p.x - 1.0, y0 + p.y - 1.0, 4.0, 4.0, dark)
+	for p in [Vector2(-5.0, 15.0), Vector2(-7.0, 17.0), Vector2(-8.0, 19.0)]:
+		_mouse_px(p.x, y0 + p.y, 2.0, 2.0, shade)
+	_mouse_px(-10.0, y0 + 20.0 + flick, 2.0, 1.0, belly)
+	# Задние лапы: шаг — одна вперёд, другая назад.
+	var shift: float = 1.0 if step == 1 else 0.0
+	_mouse_px(-4.0 - shift, y0 + 16.0, 4.0, 7.0, dark)
+	_mouse_px(0.0 + shift, y0 + 16.0, 4.0, 7.0, dark)
+	_mouse_px(-3.0 - shift, y0 + 17.0, 2.0, 5.0, shade)
+	_mouse_px(1.0 + shift, y0 + 17.0, 2.0, 5.0, skin)
+	_mouse_px(-4.0 - shift, y0 + 22.0, 3.0, 1.0, skin)
+	_mouse_px(1.0 + shift, y0 + 22.0, 3.0, 1.0, skin)
+	# Тело: кромка, огненная кожа, жёлтое брюшко, пятнышки окраса котика.
+	_mouse_px(-4.0, y0 + 7.0, 8.0, 11.0, dark)
+	_mouse_px(-3.0, y0 + 8.0, 6.0, 9.0, skin)
+	_mouse_px(-3.0, y0 + 8.0, 1.0, 9.0, shade)
+	_mouse_px(0.0, y0 + 9.0, 2.0, 7.0, belly)
+	_mouse_px(-2.0, y0 + 10.0, 1.0, 1.0, spot)
+	_mouse_px(-3.0, y0 + 13.0, 1.0, 1.0, spot)
+	_mouse_px(-2.0, y0 + 15.0, 1.0, 1.0, spot)
+	# Передняя лапка вперёд, с коготками: копать под лавой — её дело.
+	_mouse_px(2.0, y0 + 10.0, 5.0, 3.0, dark)
+	_mouse_px(3.0, y0 + 11.0, 3.0, 1.0, skin)
+	_mouse_px(6.0, y0 + 11.0, 1.0, 1.0, belly)
+	# Голова: круглая, с мордочкой вперёд; большой глаз и улыбка.
+	_mouse_px(-3.0, y0 + 0.0, 10.0, 8.0, dark)
+	_mouse_px(7.0, y0 + 3.0, 2.0, 4.0, dark)
+	_mouse_px(-2.0, y0 + 1.0, 8.0, 6.0, skin)
+	_mouse_px(6.0, y0 + 4.0, 2.0, 2.0, skin)
+	_mouse_px(-2.0, y0 + 1.0, 2.0, 2.0, shade)
+	_mouse_px(3.0, y0 + 2.0, 2.0, 2.0, Color.WHITE)
+	_mouse_px(4.0, y0 + 2.0, 1.0, 2.0, dark)
+	_mouse_px(4.0, y0 + 5.0, 3.0, 1.0, dark)
+	_mouse_px(-1.0, y0 + 4.0, 1.0, 1.0, spot)
+	# Гребешок над головой — три язычка пламени, дрожат.
+	_mouse_px(-1.0, y0 - 1.0, 1.0, 1.0, belly)
+	_mouse_px(1.0, y0 - 2.0 + flick, 1.0, 2.0, Color("#FFB347"))
+	_mouse_px(3.0, y0 - 1.0, 1.0, 1.0, belly)
+	# Бубенчик на шее — как у котика.
+	_mouse_px(1.0, y0 + 7.0, 2.0, 2.0, Color("#F2C230"))
+	_draw_mining_fx(Vector2(float(facing) * 6.0, y0 + 11.0))
 
 
 ## Перо погасло в воздухе: котик держит над головой пёрышко и опускается на нём. Рисунок
@@ -7114,6 +7369,9 @@ func save_state() -> Dictionary:
 		# Мышиное зелье (ADR-029): сколько секунд герой ещё мышка и ждёт ли он простора, чтобы
 		# вырасти (срок вышел в тесноте). Место в записи — середина его нынешней коробки.
 		"mouse": mouse_t, "mouse_tight": mouse_tight,
+		# Огненное зелье (ADR-029 § 14): сколько секунд герой ещё саламандра и всплывает ли он
+		# из лавы без срока.
+		"fire": salamander_t, "fire_hot": salamander_hot,
 	}
 
 
@@ -7206,6 +7464,15 @@ func load_state(d: Dictionary) -> void:
 		mouse_t = mouse_left
 		mouse_tight = mouse_left <= 0.0
 		mouse_turns += 1
+	# Огненное зелье (ADR-029 § 14): записался саламандрой — саламандрой и загрузился; всплывал
+	# из лавы без срока — всплывает дальше.
+	salamander_t = 0.0
+	salamander_hot = false
+	var fire_left: float = clampf(float(d.get("fire", 0.0)), 0.0, Balance.POTION_TIME)
+	if (fire_left > 0.0 or bool(d.get("fire_hot", false))) and not is_shaped():
+		salamander_t = fire_left
+		salamander_hot = fire_left <= 0.0
+		salamander_turns += 1
 	sleeping = false   # загрузка — котик проснулся
 	sleep_bed = false
 	sleep_anim = 0.0

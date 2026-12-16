@@ -1435,12 +1435,12 @@ func bird_album_lines(id: int) -> Array:
 	return out
 
 
-## Книга рецептов в карточках котла и мышиного зелья (RecipeAlbum, ADR-029 § 11): заголовок со
+## Книга рецептов в карточках котла и зелий краёв (RecipeAlbum, ADR-029 § 11 и § 14): заголовок со
 ## счётом, полоска из шести краёв — где котик уже сварил зелье по рецепту мира — и где ещё
 ## нет. Пусто — это другая вещь или герой её ещё не находил.
 func recipe_album_lines(id: int) -> Array:
 	var out: Array = []
-	if (id != IDs.I.CAULDRON and id != IDs.I.MOUSE_POTION) or not find_seen(id):
+	if (id != IDs.I.CAULDRON and id != IDs.I.MOUSE_POTION and id != IDs.I.FIRE_POTION) or not find_seen(id):
 		return out
 	out.append([RecipeAlbum.title(), C_HEAD, true])
 	out.append(["", Color.WHITE, false, ROW_RECIPES])
@@ -1456,13 +1456,13 @@ func recipe_album_cell(at: Vector2, k: int, w: float) -> Rect2:
 	return bird_album_cell(at, k, w)
 
 
-## Полоска книги рецептов: край, где зелье сварено, — склянка в рамке цвета края; остальные —
-## тёмным силуэтом.
+## Полоска книги рецептов: край, где зелье сварено, — склянка его зелья (Brew.potion_of) в рамке
+## цвета края; остальные — тёмным силуэтом.
 func _draw_recipe_album(at: Vector2, w: float) -> void:
 	var lands: Array = RecipeAlbum.lands()
-	var tex: ImageTexture = DB.item_texture(IDs.I.MOUSE_POTION)
 	for k in lands.size():
 		var biome: String = String(lands[k])
+		var tex: ImageTexture = DB.item_texture(Brew.potion_of(biome))
 		var got: bool = RecipeAlbum.has(biome)
 		var r: Rect2 = recipe_album_cell(at, k, w)
 		var tone: Color = Biomes.COLORS.get(biome, Color.WHITE)
