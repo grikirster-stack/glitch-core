@@ -283,16 +283,20 @@ func _over_on_ceiling() -> void:
 	# Срок вышел на потолке: котик отпускается и садится мягко.
 	await _snail_at(HALL_W - 1)
 	hold(KEY_D)
-	await wait_until(func() -> bool: return player.touching_ceiling(), 4.0)
+	var up: bool = await wait_until(func() -> bool: return player.touching_ceiling(), 4.0)
 	release(KEY_D)
+	await wait(0.3)
 	hold(KEY_A)
 	await wait(0.6)
 	release(KEY_A)
-	await wait(0.2)
+	var held: bool = await wait_until(func() -> bool: return player._snail_side() == 2, 1.0)
 	player.hp = Player.MAX_HP
 	player.invuln = 0.0
 	var hp0: float = player.hp
-	ok("пока до конца далеко, рисунок не мигает", not player.snail_blinks() and player._snail_side() == 2)
+	ok("улитка снова под потолком — ждёт конца зелья там", up and held,
+			"сторона %d, на земле %s, у потолка %s, осталось %.1f с" % [player._snail_side(), player.on_ground,
+			player.touching_ceiling(), player.snail_t])
+	ok("пока до конца далеко, рисунок не мигает", not player.snail_blinks())
 	UI.hud.clear_notes()
 	player.snail_t = Balance.POTION_WARN + 0.2
 	var blinked: bool = false
