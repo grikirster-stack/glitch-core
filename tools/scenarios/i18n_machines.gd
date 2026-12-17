@@ -88,7 +88,7 @@ func _states() -> void:
 	_bad = PackedStringArray()
 	var count: int = 0
 	var sensor: MachineBase = _put("Sensor")
-	for d in 3:
+	for d in BeamSensor.MODES.size():
 		sensor.dir = d
 		_english("датчик %d" % d, sensor.logic_hint())
 		count += 1

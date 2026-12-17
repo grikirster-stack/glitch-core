@@ -7725,8 +7725,8 @@ msgid "Пропускает луч дальше с опозданием: от 0,
 msgstr "Deixa o raio passar com atraso: de 0,1 a 2 segundos"
 
 #: scripts/core/item_notes.gd
-msgid "Пропускает луч днём, ночью или когда рядом враг. E — что замечать"
-msgstr "Deixa o raio passar de dia, à noite ou com inimigo perto. E — o que vigiar"
+msgid "Пропускает луч днём, ночью, при враге или у полного ящика. E — что замечать"
+msgstr "Passa o raio de dia, à noite, com inimigo perto ou caixa cheia. E — o que vigiar"
 
 #: scripts/core/item_notes.gd
 msgid "Пропускает луч только своего цвета. E — сменить цвет"
@@ -10565,6 +10565,12 @@ msgstr "INIMIGO"
 msgid "Датчик «%s»: %s · [E] — режим"
 msgstr "Sensor “%s”: %s · [E] — modo"
 
+#. подпись клетки в тетради схем: режим заслонки «ДА»/«НЕ», режим датчика — заглавными, коротко
+#: scripts/machines/beam_sensor.gd
+#: scripts/world/ghost_plan.gd
+msgid "ЯЩИК"
+msgstr "CAIXA"
+
 #: scripts/machines/beam_sensor.gd
 msgid "луч идёт днём"
 msgstr "o raio passa de dia"
@@ -10576,6 +10582,10 @@ msgstr "o raio passa à noite"
 #: scripts/machines/beam_sensor.gd
 msgid "луч идёт при враге"
 msgstr "o raio passa com inimigo"
+
+#: scripts/machines/beam_sensor.gd
+msgid "полон — луч идёт"
+msgstr "cheia — o raio passa"
 
 #: scripts/machines/burner.gd
 msgid " В рюкзак вернулось: %s."
