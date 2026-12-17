@@ -214,8 +214,9 @@ func _squirrels() -> void:
 	for p in _plants_of("spruce"):
 		if bool(p.has_squirrel()):
 			homes.append(p)
-	ok("белки живут на каждой %d-й ели" % Plant.SQUIRREL_EVERY, homes.size() >= 8
-			and homes.size() <= _plants_of("spruce").size() / Plant.SQUIRREL_EVERY + 1, "белок %d" % homes.size())
+	var firs_n: int = _plants_of("spruce").size()
+	ok("белки живут на каждой %d-й ели (по номеру растения)" % Plant.SQUIRREL_EVERY, homes.size() >= 8
+			and absi(homes.size() - firs_n / Plant.SQUIRREL_EVERY) <= 4, "белок %d на %d елей" % [homes.size(), firs_n])
 	if homes.is_empty():
 		return
 	var home: Plant = homes[0]
