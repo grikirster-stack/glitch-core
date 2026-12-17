@@ -20232,8 +20232,20 @@ msgid "в рейсе под землёй"
 msgstr "de viaje bajo tierra"
 
 #: scripts/world/farm_board.gd
+msgid "везёт гондола"
+msgstr "lo trae la góndola"
+
+#: scripts/world/farm_board.gd
+msgid "везёт тележка"
+msgstr "lo trae el carrito"
+
+#: scripts/world/farm_board.gd
 msgid "везёт: %s"
 msgstr "lleva: %s"
+
+#: scripts/world/farm_board.gd
+msgid "верстаку нужен работник"
+msgstr "la mesa de trabajo necesita un trabajador"
 
 #: scripts/world/farm_board.gd
 msgid "все звёзды твои"
@@ -20250,6 +20262,10 @@ msgstr "parado en la orden %d — %s: arregla la cinta"
 #: scripts/world/farm_board.gd
 msgid "голоден и спит: положи лакомство в кормушку"
 msgstr "tiene hambre y duerme: pon una golosina en el comedero"
+
+#: scripts/world/farm_board.gd
+msgid "делает мастер"
+msgstr "lo hace el manitas"
 
 #: scripts/world/farm_board.gd
 msgid "дома, доволен"
@@ -20312,8 +20328,20 @@ msgid "идут: %d"
 msgstr "en marcha: %d"
 
 #: scripts/world/farm_board.gd
+msgid "корзине нужен работник"
+msgstr "la cesta necesita un trabajador"
+
+#: scripts/world/farm_board.gd
 msgid "лента пройдена: ждёт пуска"
 msgstr "cinta terminada: espera el arranque"
+
+#: scripts/world/farm_board.gd
+msgid "лесорубу нужен работник"
+msgstr "el leñador necesita un trabajador"
+
+#: scripts/world/farm_board.gd
+msgid "мастеру не хватает: %s"
+msgstr "al manitas le falta: %s"
 
 #: scripts/world/farm_board.gd
 msgid "мелко, рыбе негде жить: нужен водоём побольше"
@@ -20332,8 +20360,8 @@ msgid "набрано %d из %d"
 msgstr "completo: %d de %d"
 
 #: scripts/world/farm_board.gd
-msgid "не хватает %d: несут и делают работники рядом"
-msgstr "faltan %d: los traen y hacen los trabajadores cercanos"
+msgid "не хватает %d — %s"
+msgstr "faltan %d — %s"
 
 #: scripts/world/farm_board.gd
 msgid "образец — %s: не хватает — %s"
@@ -20400,6 +20428,10 @@ msgid "рейсов %d"
 msgstr "viajes: %d"
 
 #: scripts/world/farm_board.gd
+msgid "рубит лесоруб"
+msgstr "el leñador está talando"
+
+#: scripts/world/farm_board.gd
 msgid "рыбалка"
 msgstr "pesca"
 
@@ -20420,6 +20452,10 @@ msgid "рядом нет воды: переставь удочку к берег
 msgstr "no hay agua cerca: lleva la caña a la orilla"
 
 #: scripts/world/farm_board.gd
+msgid "рядом никто не делает и не везёт"
+msgstr "nadie cerca lo hace ni lo trae"
+
+#: scripts/world/farm_board.gd
 msgid "свободна: рыбачь сам — или %s"
 msgstr "libre: pesca tú, o %s"
 
@@ -20432,12 +20468,20 @@ msgid "серия %d, рыбок %s"
 msgstr "racha %d, peces %s"
 
 #: scripts/world/farm_board.gd
+msgid "собирает корзина"
+msgstr "la cesta está recogiendo"
+
+#: scripts/world/farm_board.gd
 msgid "стоит без луча: позови её к опоре или включи автоматику лучом"
 msgstr "parada y sin rayo: llámala a un poste o activa el modo automático con un rayo"
 
 #: scripts/world/farm_board.gd
 msgid "стоит с грузом без луча: позови её к опоре или включи автоматику лучом"
 msgstr "parada con carga y sin rayo: llámala a un poste o activa el modo automático con un rayo"
+
+#: scripts/world/farm_board.gd
+msgid "тележке нужен работник"
+msgstr "el carrito necesita un trabajador"
 
 #: scripts/world/farm_board.gd
 msgid "уже в сундуке"

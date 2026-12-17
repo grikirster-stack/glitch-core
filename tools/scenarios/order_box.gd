@@ -537,6 +537,7 @@ func _board_and_hints() -> void:
 	ok("не хватает — серая рамка без «?»: это дело работников рядом", String(ingot.get("text", "")).begins_with("не хватает 3")
 			and int(ingot.get("mark", -1)) == FarmBoard.Mark.IDLE and String(_section("ЗАКАЗЫ").get("note", "")) == "набрано 1 из 2",
 			str(ingot))
+	await _bottleneck(box, smelter)
 	box.want_n[0] = 2
 	# Копилки в этой проверке нет — её доска просит; набранный заказ и стоящие мастера — нет.
 	var asks: PackedStringArray = PackedStringArray()
@@ -561,6 +562,41 @@ func _board_and_hints() -> void:
 			and tg.get("node") == box and hinted, "%s «%s»" % [String(tg.get("kind", "")), UI.hud.hint_text])
 	aim(player.global_position + Vector2(0.0, -60.0))
 	_empty(box)
+
+
+## Звено цепочки заказа, на котором встало (#1295, ADR-007, этап 4): строка заказа называет его —
+## нехватку припаса у мастера, место без работника, «делает мастер», «никто рядом».
+func _bottleneck(box: OrderBox, smelter: WorkBench) -> void:
+	smelter.set_process(false)
+	var keep: Array = [smelter.worker, smelter.state, smelter.why, smelter.missing]
+	smelter.missing = IDs.I.COPPER_ORE
+	ok("мастеру не хватает руды — строка заказа так и говорит", String(_row_in(_section("ЗАКАЗЫ"), "Медный слиток").get("text", ""))
+			== "не хватает 3 — мастеру не хватает: медная руда", str(_row_in(_section("ЗАКАЗЫ"), "Медный слиток")))
+	smelter.missing = IDs.I.NONE
+	ok("припасы есть, мастер на месте — «делает мастер»", String(_row_in(_section("ЗАКАЗЫ"), "Медный слиток").get("text", ""))
+			== "не хватает 3 — делает мастер")
+	smelter.worker = 0
+	smelter.state = Workplace.St.EMPTY
+	ok("у верстака с образцом нет работника — так и сказано", String(_row_in(_section("ЗАКАЗЫ"), "Медный слиток").get("text", ""))
+			== "не хватает 3 — верстаку нужен работник")
+	smelter.missing = IDs.I.COPPER_ORE
+	ok("нехватка припаса важнее работника: сначала самое узкое место", String(_row_in(_section("ЗАКАЗЫ"), "Медный слиток").get("text", ""))
+			== "не хватает 3 — мастеру не хватает: медная руда")
+	smelter.worker = int(keep[0])
+	smelter.state = int(keep[1])
+	smelter.why = int(keep[2])
+	smelter.missing = int(keep[3])
+	smelter.set_process(true)
+	# Цветок заказан, а рядом его никто не делает и не везёт.
+	var k: int = OrderBox.ROWS - 1
+	var was: Array = [box.want_id[k], box.want_n[k]]
+	box.want_id[k] = IDs.I.FLOWER
+	box.want_n[k] = 4
+	ok("цветок рядом никто не делает и не везёт — так и сказано", String(_row_in(_section("ЗАКАЗЫ"), "Цветок").get("text", ""))
+			== "не хватает 4 — рядом никто не делает и не везёт", str(_row_in(_section("ЗАКАЗЫ"), "Цветок")))
+	box.want_id[k] = int(was[0])
+	box.want_n[k] = int(was[1])
+	await wait(0.05)
 
 
 # ------------------------------------------------------------------ КОРЗИНА

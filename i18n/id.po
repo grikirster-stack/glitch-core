@@ -20212,8 +20212,20 @@ msgid "в рейсе под землёй"
 msgstr "sedang perjalanan di bawah tanah"
 
 #: scripts/world/farm_board.gd
+msgid "везёт гондола"
+msgstr "gondola sedang membawa"
+
+#: scripts/world/farm_board.gd
+msgid "везёт тележка"
+msgstr "gerobak sedang membawa"
+
+#: scripts/world/farm_board.gd
 msgid "везёт: %s"
 msgstr "membawa: %s"
+
+#: scripts/world/farm_board.gd
+msgid "верстаку нужен работник"
+msgstr "meja kerja butuh pekerja"
 
 #: scripts/world/farm_board.gd
 msgid "все звёзды твои"
@@ -20230,6 +20242,10 @@ msgstr "berhenti di perintah %d — %s: perbaiki pitanya"
 #: scripts/world/farm_board.gd
 msgid "голоден и спит: положи лакомство в кормушку"
 msgstr "lapar dan tidur: taruh camilan di tempat makan"
+
+#: scripts/world/farm_board.gd
+msgid "делает мастер"
+msgstr "perajin sedang membuat"
 
 #: scripts/world/farm_board.gd
 msgid "дома, доволен"
@@ -20292,8 +20308,20 @@ msgid "идут: %d"
 msgstr "berjalan: %d"
 
 #: scripts/world/farm_board.gd
+msgid "корзине нужен работник"
+msgstr "keranjang butuh pekerja"
+
+#: scripts/world/farm_board.gd
 msgid "лента пройдена: ждёт пуска"
 msgstr "pita selesai: menunggu dijalankan"
+
+#: scripts/world/farm_board.gd
+msgid "лесорубу нужен работник"
+msgstr "penebang butuh pekerja"
+
+#: scripts/world/farm_board.gd
+msgid "мастеру не хватает: %s"
+msgstr "perajin kekurangan: %s"
 
 #: scripts/world/farm_board.gd
 msgid "мелко, рыбе негде жить: нужен водоём побольше"
@@ -20312,8 +20340,8 @@ msgid "набрано %d из %d"
 msgstr "terkumpul %d dari %d"
 
 #: scripts/world/farm_board.gd
-msgid "не хватает %d: несут и делают работники рядом"
-msgstr "kurang %d: pekerja di dekatnya membawa dan membuatnya"
+msgid "не хватает %d — %s"
+msgstr "kurang %d — %s"
 
 #: scripts/world/farm_board.gd
 msgid "образец — %s: не хватает — %s"
@@ -20380,6 +20408,10 @@ msgid "рейсов %d"
 msgstr "perjalanan: %d"
 
 #: scripts/world/farm_board.gd
+msgid "рубит лесоруб"
+msgstr "penebang sedang menebang"
+
+#: scripts/world/farm_board.gd
 msgid "рыбалка"
 msgstr "memancing"
 
@@ -20400,6 +20432,10 @@ msgid "рядом нет воды: переставь удочку к берег
 msgstr "tak ada air di dekatnya: pindahkan joran ke tepi"
 
 #: scripts/world/farm_board.gd
+msgid "рядом никто не делает и не везёт"
+msgstr "tak ada yang membuat atau membawa"
+
+#: scripts/world/farm_board.gd
 msgid "свободна: рыбачь сам — или %s"
 msgstr "kosong: memancinglah sendiri — atau %s"
 
@@ -20412,12 +20448,20 @@ msgid "серия %d, рыбок %s"
 msgstr "beruntun %d, ikan %s"
 
 #: scripts/world/farm_board.gd
+msgid "собирает корзина"
+msgstr "keranjang sedang memetik"
+
+#: scripts/world/farm_board.gd
 msgid "стоит без луча: позови её к опоре или включи автоматику лучом"
 msgstr "berhenti, tanpa sinar: panggil ke tiang atau nyalakan otomatis dengan sinar"
 
 #: scripts/world/farm_board.gd
 msgid "стоит с грузом без луча: позови её к опоре или включи автоматику лучом"
 msgstr "berhenti membawa muatan, tanpa sinar: panggil ke tiang atau nyalakan otomatis dengan sinar"
+
+#: scripts/world/farm_board.gd
+msgid "тележке нужен работник"
+msgstr "gerobak butuh pekerja"
 
 #: scripts/world/farm_board.gd
 msgid "уже в сундуке"
