@@ -744,6 +744,9 @@ func _ready() -> void:
 	# Колокольчик фармилки (ADR-016, § 5.2, В9а): хозяйство зовёт — значок рисуем сами.
 	_bell_btn = _guide_button("", _on_bell)
 	_bell_btn.draw.connect(_draw_bell_btn)
+	# Значки подарков рассвета (ADR-021, #1267): ряд справа от импульса — рисуем сами.
+	_gift_btn = _guide_button("", _on_gift_btn)
+	_gift_btn.draw.connect(_draw_gift_btn)
 	_map_img = Image.create(MAP_SIZE.x, MAP_SIZE.y, false, Image.FORMAT_RGBA8)
 	_map_tex = ImageTexture.create_from_image(_map_img)
 	_fog_img = Image.create(MAP_SIZE.x, MAP_SIZE.y, false, Image.FORMAT_RGBA8)
@@ -3444,7 +3447,7 @@ const TOUCH_BAND: float = 2.0 / 3.0
 ## миникарта и сутки. Низ полосы — не ниже TOUCH_TOP высоты; центр с героем свободен.
 const TOUCH_TOP: float = 0.42
 ## Блоки, которым на телефоне место в верхней полосе (остальные — в нижней трети).
-const TOUCH_TOP_IDS: Array = ["hp", "emp", "rest", "map", "day", "notes"]
+const TOUCH_TOP_IDS: Array = ["hp", "emp", "rest", "gifts", "map", "day", "notes"]
 const HP_W_TOP: float = 120.0
 const REST_W_TOP: float = 112.0
 const MAP_SIZE_TOP: Vector2 = Vector2(150, 42)
@@ -3553,14 +3556,14 @@ func covers_screen(pos: Vector2) -> bool:
 	_ensure_layout()
 	var point := pos / UI.ui_scale
 	for key in ["card", "hp", "emp", "rest", "day", "countdown", "map", "team", "hint", "notes", "status", "clock", "edit",
-			"bell"]:
+			"bell", "gifts"]:
 		var r: Rect2 = _lay.get(key, Rect2())
 		if r.has_point(point):
 			return true
 	return false
 
 
-const LAYOUT_RECTS: Array = ["hp", "emp", "rest", "card", "status", "day", "countdown", "map", "team", "hotbar",
+const LAYOUT_RECTS: Array = ["hp", "emp", "rest", "gifts", "card", "status", "day", "countdown", "map", "team", "hotbar",
 		"hint", "notes"]
 
 
@@ -3598,7 +3601,7 @@ func _layout_sig() -> int:
 			player != null, _hotbar_count(), card_text, card_have, card_need, Game.signal_sent,
 			1 if UI.touch_on else 0, 1 if _intro_done else 0, _intro_index(),
 			1 if _player_acting() else 0, rest_shown(), Game.creative, Game.clock_mode, MapEditor.waiting(),
-			calls])
+			calls, _gift_sig()])
 
 
 ## Узел TouchControls, если сенсорное управление включено (иначе null).
@@ -4064,7 +4067,7 @@ var _clock_btn: Button = null
 
 
 func _place_clock(L: Dictionary) -> void:
-	for pair in [[_clock_btn, "clock"], [_edit_btn, "edit"], [_bell_btn, "bell"]]:
+	for pair in [[_clock_btn, "clock"], [_edit_btn, "edit"], [_bell_btn, "bell"], [_gift_btn, "gifts"]]:
 		var btn: Button = pair[0]
 		if btn == null:
 			continue
@@ -4076,6 +4079,106 @@ func _place_clock(L: Dictionary) -> void:
 			btn.position = r.position
 			btn.size = r.size
 			btn.queue_redraw()
+	if _gift_btn != null and _gift_btn.visible:
+		_gift_btn.tooltip_text = gift_tooltip()
+
+
+# ------------------------------------------------------------ ПОДАРКИ РАССВЕТА (ADR-021, #1267)
+## Значки подарков героя (Perks) справа от импульса: что с котиком и сколько рассветов каждому
+## осталось — раньше это было видно только на странице паузы. Подарок ждёт выбора — золотая
+## коробочка с «!». Монитор: подсказка мыши — что даёт каждый, клик — страница подарков (как
+## P); телефон: тот же ряд в верхней полосе, тап — та же страница. Подарков нет и ничего не
+## ждёт, мастерская, глава, мир без подарков (PauseMenu.gift_hero) — ряда нет.
+var _gift_btn: Button = null
+const GIFT_ICON: float = 16.0
+## Значок, цифра срока и зазор до следующего значка.
+const GIFT_STEP: float = 28.0
+const GIFT_PAD: float = 3.0
+## Ряд на 4 px выше полосы импульса и стоит по её середине: значку 16 px нужна рамка.
+const GIFT_H: float = 20.0
+const GIFT_TIP: String = "Клик или [P] — подарки рассвета"   # i18n: таблица
+
+
+## Сколько значков в ряду: подарки героя и коробочка, если подарок ждёт (0 — ряда нет).
+func _gift_count() -> int:
+	if player == null or not is_instance_valid(player) or UI.pause == null or UI.pause.gift_hero() == null:
+		return 0
+	return Perks.count(int(player.perks)) + (1 if bool(player.gift_pending) else 0)
+
+
+## Ширина ряда подарков, лог. px (0 — ряда нет).
+func _gift_w() -> float:
+	var n: int = _gift_count()
+	return 0.0 if n == 0 else GIFT_PAD * 2.0 + GIFT_STEP * float(n) - 3.0
+
+
+## Ряд подарков у полосы импульса emp — по её середине, справа через зазор gap.
+func _gift_rect(emp: Rect2, gap: float) -> Rect2:
+	var gw: float = _gift_w()
+	if gw <= 0.0:
+		return Rect2()
+	return Rect2(emp.end.x + gap, emp.position.y + (emp.size.y - GIFT_H) * 0.5, gw, GIFT_H)
+
+
+## Подпись ряда для раскладки: подарки, «ждёт» и рассветы героя (по ним считаются сроки).
+func _gift_sig() -> int:
+	if _gift_count() == 0:
+		return 0
+	return Perks.pack(int(player.perks), bool(player.gift_pending)) | (int(player.gift_dawns) << 16)
+
+
+## Подсказка мыши у ряда: строки страницы паузы — что даёт подарок и сколько ему осталось.
+func gift_tooltip() -> String:
+	if _gift_count() == 0:
+		return ""
+	var lines: PackedStringArray = PackedStringArray()
+	for i in Perks.taken(int(player.perks)):
+		lines.append(PauseMenu.gift_row_text(i, int(player.gift_left(i))))
+	if bool(player.gift_pending):
+		lines.append(UI.gift_line())
+	else:
+		lines.append(tr(GIFT_TIP))
+	return "\n".join(lines)
+
+
+func _on_gift_btn() -> void:
+	if UI.pause != null:
+		UI.pause.show_gift(true)
+
+
+## Значки: картинка подарка и рассветы до его ухода (последний — цветом предупреждения),
+## в конце — коробочка, если подарок ждёт выбора.
+func _draw_gift_btn() -> void:
+	var b: Button = _gift_btn
+	if _gift_count() == 0:
+		return
+	var font: Font = get_theme_default_font()
+	var fs: int = UI.FONT["small"]
+	var top: float = floorf((b.size.y - GIFT_ICON) * 0.5)
+	var base: float = b.size.y - 5.0
+	var x: float = GIFT_PAD
+	for i in Perks.taken(int(player.perks)):
+		var tex: Texture2D = DB.item_texture(Perks.icon_of(i))
+		if tex != null:
+			b.draw_texture_rect(tex, Rect2(x, top, GIFT_ICON, GIFT_ICON), false)
+		var left: int = int(player.gift_left(i))
+		if left > 0:
+			_text_outlined_on(b, font, Vector2(x + GIFT_ICON + 1.0, base), str(left), fs, C_HAZARD if left == 1 else C_LINE)
+		x += GIFT_STEP
+	if bool(player.gift_pending):
+		_draw_gift_box(b, Vector2(x, top))
+		_text_outlined_on(b, font, Vector2(x + GIFT_ICON + 1.0, base), "!", fs, Player.GIFT_COLOR)
+
+
+## Коробочка подарка 16 × 16 пикселями, как значки хотбара: крышка, лента и бант.
+func _draw_gift_box(c: CanvasItem, at: Vector2) -> void:
+	var gold: Color = Player.GIFT_COLOR
+	var ribbon: Color = Color("#E0503C")
+	c.draw_rect(Rect2(at + Vector2(2.0, 7.0), Vector2(12.0, 8.0)), gold.darkened(0.15))
+	c.draw_rect(Rect2(at + Vector2(1.0, 4.0), Vector2(14.0, 4.0)), gold)
+	c.draw_rect(Rect2(at + Vector2(7.0, 4.0), Vector2(2.0, 11.0)), ribbon)
+	c.draw_rect(Rect2(at + Vector2(4.0, 1.0), Vector2(3.0, 3.0)), ribbon)
+	c.draw_rect(Rect2(at + Vector2(9.0, 1.0), Vector2(3.0, 3.0)), ribbon)
 
 
 # ------------------------------------------------------------ ЗОВ ФАРМИЛКИ (ADR-016, В9а)
@@ -4288,6 +4391,10 @@ func _layout_blocks() -> Dictionary:
 			L["emp"] = Rect2(PAD, 8.0 + HP_H + 4.0, HP_W, EMP_H)
 			if rest_shown():
 				L["rest"] = Rect2(PAD + HP_W + 6.0, 8.0, REST_W, HP_H)
+			# Подарки рассвета — справа от импульса, под усталостью (#1267).
+			var gifts: Rect2 = _gift_rect(L["emp"], 6.0)
+			if gifts.has_area():
+				L["gifts"] = gifts
 		var dw: float = maxf(_tw(day_label(), fs), STRIP_W)
 		L["day"] = Rect2(w - PAD - dw, 6.0, dw, 34.0)
 		if Game.creative:
@@ -5226,6 +5333,12 @@ func _place_touch_strip(L: Dictionary, tb: Dictionary) -> void:
 			if free.call(rest):
 				L["rest"] = rest
 				taken.append(rest)
+		# Подарки рассвета — справа от импульса, под усталостью (#1267); не влезли — их
+		# видно на странице подарка (меню).
+		var gifts: Rect2 = _gift_rect(emp, 4.0)
+		if gifts.has_area() and free.call(gifts):
+			L["gifts"] = gifts
+			taken.append(gifts)
 	var map_r: Rect2 = Rect2(w - PAD - MAP_SIZE_TOP.x, y, MAP_SIZE_TOP.x, MAP_SIZE_TOP.y)
 	if free.call(map_r):
 		L["map"] = map_r
@@ -6310,9 +6423,14 @@ func _text_on_plate(font: Font, pos: Vector2, text: String, fsize: int, col: Col
 
 ## Текст без плашки, с тёмным контуром (на светлом небе и тёмной шахте одинаково читается).
 func _text_outlined(font: Font, pos: Vector2, text: String, fsize: int, col: Color) -> void:
-	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, 3,
+	_text_outlined_on(self, font, pos, text, fsize, col)
+
+
+## То же на другом узле (кнопки HUD рисуют себя сами).
+func _text_outlined_on(c: CanvasItem, font: Font, pos: Vector2, text: String, fsize: int, col: Color) -> void:
+	c.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, 3,
 			Color(0.0, 0.0, 0.0, 0.85 * col.a))
-	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
+	c.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
 
 
 ## Ячейка хотбара i в логических px слоя UI (то, что рисует HUD).

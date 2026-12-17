@@ -15484,6 +15484,10 @@ msgid "Катись с горки! Джойстик вниз — тормоз"
 msgstr "Meluncur turun! Joystick bawah — rem"
 
 #: scripts/ui/hud.gd
+msgid "Клик или [P] — подарки рассвета"
+msgstr "Klik atau [P] — hadiah fajar"
+
+#: scripts/ui/hud.gd
 msgid "Кнопка «импульс»"
 msgstr "Tombol “denyut”"
 

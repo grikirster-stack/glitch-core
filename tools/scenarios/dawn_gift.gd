@@ -15,7 +15,10 @@ extends ScenarioBase
 ##  * подарки переживают сохранение и загрузку;
 ##  * свой мир с правилом «подарки выключены» (rules.gifts, #1265): рассвет подарков не
 ##    приносит, взятые раньше не действуют и уходят, страницы и кнопки подарка нет; без ключа и
-##    после снятия файла — как было.
+##    после снятия файла — как было;
+##  * значки на экране (#1267): ряд справа от импульса — подарки со сроками и коробочка, если
+##    подарок ждёт; подсказка мыши, клик — страница подарка; телефон — тот же ряд в верхней
+##    полосе, тап по нему не копает; подарков нет, мастерская, мир без подарков — ряда нет.
 ## Замеры идут в коробах, вырезанных в камне под землёй: ни рельефа, ни деревьев.
 
 var _cx: int = 0
@@ -48,6 +51,7 @@ func run() -> void:
 	await _lava()
 	await _saved()
 	_world_rule()
+	await _hud_row()
 	_pm.close()
 	Game.gifts_in_scenario = false
 	UI.gift_popup_in_tests = false
@@ -873,6 +877,74 @@ func _world_rule() -> void:
 	player.call("_set_perks", mask)
 	ok("файл снят — подарки снова есть", WorldPack.gifts() and Game.gifts_on() and player.perks == mask)
 	_perks(0)
+
+
+# ------------------------------------------------------------------ ЗНАЧКИ НА ЭКРАНЕ
+
+## Значки подарков на HUD (#1267).
+func _hud_row() -> void:
+	_reset_hero()
+	_pm.close()
+	var hud: HUD = UI.hud
+	_perks(0)
+	player.gift_pending = false
+	hud._lay_sig = -1
+	ok("подарков нет и ничего не ждёт — ряда значков нет", not hud.layout_rect("gifts").has_area()
+			and not hud._gift_btn.visible)
+	var spring: int = Perks.index_of(Perks.SPRING)
+	var magnet: int = Perks.index_of(Perks.MAGNET)
+	_perks((1 << spring) | (1 << magnet))
+	player.perk_until[magnet] = player.gift_dawns + 1   # последний рассвет с котиком
+	player.gift_pending = true
+	var row: Rect2 = hud.layout_rect("gifts")
+	var emp: Rect2 = hud.layout_rect("emp")
+	ok("два подарка и третий ждёт — ряд из трёх значков справа от импульса, по его середине, мимо усталости и карточки",
+			hud._gift_count() == 3 and row.has_area() and is_equal_approx(row.size.x, hud._gift_w())
+			and row.position.x > emp.end.x and absf(row.get_center().y - emp.get_center().y) < 0.5
+			and not row.intersects(hud.layout_rect("rest")) and not row.intersects(hud.layout_rect("card")),
+			"ряд %s, импульс %s, карточка %s" % [str(row), str(emp), str(hud.layout_rect("card"))])
+	ok("кнопка ряда стоит на нём и ловит мышь", hud._gift_btn.visible and hud._gift_btn.position == row.position
+			and hud._gift_btn.size == row.size and hud._gift_btn.mouse_filter == Control.MOUSE_FILTER_STOP,
+			"кнопка %s %s" % [str(hud._gift_btn.position), str(hud._gift_btn.size)])
+	var tip: String = hud._gift_btn.tooltip_text
+	ok("подсказка мыши: что даёт каждый подарок и сколько ему осталось, и что подарок ждёт — клавиша P",
+			tip.contains(Perks.name_of(spring)) and tip.contains(Perks.line_of(magnet)) and tip.contains("ещё 1 рассвет")
+			and tip.contains("[P]"), tip)
+	hud._gift_btn.pressed.emit()
+	await _frames(2)
+	ok("клик по ряду открывает страницу подарка", _pm.visible and _pm.gift_box.visible)
+	_pm.close()
+	await _frames(2)
+	# Телефон: тот же ряд в верхней полосе, справа от импульса; тап по нему — не по миру.
+	var tc: TouchControls = get_tree().get_first_node_in_group("touch_controls")
+	if tc != null:
+		var touch0: bool = UI.touch_on
+		tc.set_enabled(true)
+		UI.touch_on = true
+		hud._lay_sig = -1
+		var trow: Rect2 = hud.layout_rect("gifts")
+		var temp: Rect2 = hud.layout_rect("emp")
+		var on_top: bool = trow.has_area() and trow.position.x > temp.end.x and trow.end.y <= hud.size.y * HUD.TOUCH_TOP
+		var covered: bool = on_top and hud.covers_screen(trow.get_center() * UI.ui_scale)
+		tc.set_enabled(touch0)
+		UI.touch_on = touch0
+		hud._lay_sig = -1
+		ok("телефон: ряд в верхней полосе справа от импульса, тап по нему не копает мир", on_top and covered,
+				"ряд %s, импульс %s" % [str(trow), str(temp)])
+	Game.creative = true
+	hud._lay_sig = -1
+	var workshop: bool = hud.layout_rect("gifts").has_area()
+	Game.creative = false
+	var off_src: String = '{"format": "glitch-world/1", "title": "Без подарков", "rules": {"gifts": false}}'
+	WorldPack.apply_text(off_src)
+	hud._lay_sig = -1
+	var no_gifts_world: bool = hud.layout_rect("gifts").has_area()
+	WorldPack.clear()
+	ok("в мастерской и в мире без подарков ряда нет", not workshop and not no_gifts_world)
+	_perks(0)
+	player.gift_pending = false
+	hud._lay_sig = -1
+	ok("подарки ушли — ряд пропал", not hud.layout_rect("gifts").has_area() and not hud._gift_btn.visible)
 
 
 # ------------------------------------------------------------------ ПОМОЩНИКИ

@@ -116,6 +116,21 @@ func _run() -> void:
 	game.call("notify", LONG_NOTE, Color(0.6, 0.95, 0.8))
 	await _shot("hud_play", hud)
 
+	# 2б. Подарки рассвета на экране (#1267): два подарка (у одного — последний рассвет) и
+	# третий ждёт выбора.
+	if _want("hud_gifts"):
+		var spring: int = Perks.index_of(Perks.SPRING)
+		var magnet: int = Perks.index_of(Perks.MAGNET)
+		p.call("_set_perks", (1 << spring) | (1 << magnet))
+		var until: PackedInt32Array = p.get("perk_until")
+		until[spring] = int(p.get("gift_dawns")) + 6
+		until[magnet] = int(p.get("gift_dawns")) + 1
+		p.set("perk_until", until)
+		p.set("gift_pending", true)
+		await _shot("hud_gifts", hud)
+		p.call("_set_perks", 0)
+		p.set("gift_pending", false)
+
 	# 3. Ночь: те же подписи на тёмном мире.
 	game.set("time_of_day", 0.92)
 	await _frames(20)

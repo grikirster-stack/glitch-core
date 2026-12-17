@@ -217,7 +217,7 @@ func _t_layout(scene: Node) -> void:
 	if tc != null:
 		tc.force_k = 0.0
 		tc.set_enabled(touch0)
-	_ok("HUD: при 100/150/200/250 % блоки (hp, импульс, статус, сутки, отсчёт, миникарта, хотбар, подсказка, "
+	_ok("HUD: при 100/150/200/250 % блоки (hp, импульс, подарки рассвета, статус, сутки, отсчёт, миникарта, хотбар, подсказка, "
 			+ "уведомления) не пересекаются и не выходят за экран; кнопки тач-раскладки их не накрывают",
 			bad.is_empty(), "\n       ".join(bad.slice(0, 8)))
 	_ok("телефон: хотбар и цель в нижней трети, плашка без «…», хотбар у нижнего края, карточка компактна если есть",
@@ -529,6 +529,13 @@ func _worst_state(hud: HUD) -> Dictionary:
 		{"text": "Ночь наступила: держитесь у света", "color": Color.WHITE, "ttl": 5.0},
 	]
 	hud._note_serial += 1
+	# Самый длинный ряд подарков рассвета (#1267): три подарка с котиком и четвёртый ждёт.
+	if hud.player != null and is_instance_valid(hud.player):
+		saved["perks"] = int(hud.player.perks)
+		saved["gift"] = bool(hud.player.gift_pending)
+		hud.player.call("_set_perks", (1 << Perks.index_of(Perks.SPRING)) | (1 << Perks.index_of(Perks.MAGNET))
+				| (1 << Perks.index_of(Perks.LIVES)))
+		hud.player.gift_pending = true
 	return saved
 
 
@@ -546,6 +553,9 @@ func _restore_state(hud: HUD, saved: Dictionary) -> void:
 	hud._hint_hash = saved["hh"]
 	hud.notes = saved["notes"]
 	hud.night_countdown = saved["cd"]
+	if saved.has("perks") and hud.player != null and is_instance_valid(hud.player):
+		hud.player.call("_set_perks", int(saved["perks"]))
+		hud.player.gift_pending = bool(saved["gift"])
 	hud._note_serial += 1
 	hud._lay_sig = -1
 
