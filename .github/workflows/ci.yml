@@ -89,6 +89,12 @@ jobs:
           python3 -B -m unittest discover -s tools/i18n
           python3 -B tools/i18n/extract.py --check
 
+      # Лист иконок docs/img/items_sheet.png (аудит 2026-12, § 17): предметы в нём — те же, что
+      # в справочнике docs/blocks.md. Новый предмет — лист пересобрать: python tools/item_sheet.py.
+      # Сверка без Pillow: список листа лежит текстом в самой картинке.
+      - name: Лист иконок предметов
+        run: python3 -B tools/item_sheet.py --check
+
       - uses: ./.github/actions/godot
         with:
           version: ${{ env.GODOT_VERSION }}
