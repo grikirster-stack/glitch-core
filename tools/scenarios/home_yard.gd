@@ -119,28 +119,35 @@ func _same_world() -> void:
 	World.yard_skip = false
 	_make(_seed0)
 	var camp: Vector2i = World.beacon_cell
+	# Занятия первой минуты (этап Д3а, сценарий yard_play): батут и лужа — свои клетки лагеря.
+	var toys: Dictionary = HomeYard.toy_cells(camp)
 	var diff: int = 0
 	var first: String = ""
 	for x in World.W:
 		for y in World.H:
 			if World.tiles[y * World.W + x] == bare[y * World.W + x]:
 				continue
-			# Отличаться может только клетка-тайл рисунка, и только там, где было пусто.
+			# Отличаться может только клетка-тайл рисунка, и только там, где было пусто, — и
+			# клетки батута и лужи.
 			var ch: String = HomeYard.char_at(camp, Vector2i(x, y))
 			if HomeYard.tile_of(ch) >= 0 and bare[y * World.W + x] == IDs.T.AIR:
+				continue
+			if int(toys.get(Vector2i(x, y), -1)) == World.tiles[y * World.W + x]:
 				continue
 			diff += 1
 			if first == "":
 				first = str(Vector2i(x - camp.x, camp.y - y))
-	ok("с двором: мир прежний — отличаются только клетки дерева над лагерем, рельеф не тронут", diff == 0
-			and Array(World.surface) == bare_surface, "отличий %d, первое %s" % [diff, first])
+	ok("с двором: мир прежний — отличаются только клетки дерева над лагерем, батута и лужи, рельеф не тронут",
+			diff == 0 and Array(World.surface) == bare_surface, "отличий %d, первое %s" % [diff, first])
 	var extra: Array = []
 	for c in World.machines.keys():
 		if not bare_machines.has(c):
 			extra.append(c - camp)
-	ok("с двором: растения, лианы и постройки — те же и в том же порядке, прибавился только сундук домика",
-			_plant_keys() == bare_plants and World.lianas == bare_lianas and extra == [Vector2i(-11, -10)]
-			and World.machines.size() == bare_machines.size() + 1,
+	var plants: Array = _plant_keys()
+	ok("с двором: растения, лианы и постройки — те же и в том же порядке; прибавились сундук домика и яблоня двора в конце списка",
+			plants.slice(0, bare_plants.size()) == bare_plants and plants.size() == bare_plants.size() + 1
+			and World.plants.back() == World.yard_apple and World.lianas == bare_lianas
+			and extra == [Vector2i(-11, -10)] and World.machines.size() == bare_machines.size() + 1,
 			"растений %d/%d, лиан %d/%d, новые постройки %s" % [World.plants.size(), bare_plants.size(),
 			World.lianas.size(), bare_lianas.size(), str(extra)])
 

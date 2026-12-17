@@ -24,7 +24,8 @@ static func _key() -> String:
 	return "%d:%s" % [World.world_seed, World.biome]
 
 
-## Заселить дикие озёра нового мира (хост): в каждом — FISH_LAKE_START от предела.
+## Заселить дикие озёра нового мира (хост): в каждом — FISH_LAKE_START от предела. Лужа двора
+## у Большого дерева (ADR-012, этап Д3а) заселена целиком: первую рыбку ловят в первую минуту.
 static func ensure() -> void:
 	if Game.waters_key == _key():
 		return
@@ -32,9 +33,24 @@ static func ensure() -> void:
 	Game.waters = []
 	for i in World.lakes.size():
 		var l: Array = World.lakes[i]
+		var cap: int = lake_cap(i)
+		var puddle: bool = is_puddle(i)
 		Game.waters.append({"cell": Vector2i(int(l[0]) + int(l[1]) / 2, int(l[2])), "wild": i,
-				"fish": float(Balance.FISH_LAKE_CAP) * Balance.FISH_LAKE_START, "cap": Balance.FISH_LAKE_CAP,
-				"cells": FILL_MAX, "fed": 0.0})
+				"fish": float(cap) if puddle else float(cap) * Balance.FISH_LAKE_START, "cap": cap,
+				"cells": int(l[1]) * int(l[3]) if puddle else FILL_MAX, "fed": 0.0})
+
+
+## Дикий водоём номер i в World.lakes — лужа двора, а не озеро: у её записи пятое поле — свой
+## предел рыбы (HomeYard.pond_lake).
+static func is_puddle(i: int) -> bool:
+	return i >= 0 and i < World.lakes.size() and (World.lakes[i] as Array).size() > 4
+
+
+## Сколько рыбы держит дикий водоём номер i: озеро — FISH_LAKE_CAP, лужа двора — свой предел.
+static func lake_cap(i: int) -> int:
+	if i < 0 or i >= World.lakes.size():
+		return 0
+	return int(World.lakes[i][4]) if is_puddle(i) else Balance.FISH_LAKE_CAP
 
 
 ## Записи из файла: только известные поля и разумные числа.
@@ -164,9 +180,17 @@ static func _body_at(c: Vector2i) -> Dictionary:
 		if not sea:
 			found["cell"] = c if not seen.has(found["cell"]) else found["cell"]
 	found["cells"] = cells
-	found["cap"] = capacity(cells, int(found["wild"]) >= 0 or sea_size)
+	found["cap"] = _cap_of(int(found["wild"]), cells, sea_size)
 	found["fish"] = minf(float(found["fish"]), float(found["cap"]))
 	return found
+
+
+## Предел рыбы водоёма из cells клеток воды: wild — номер дикого водоёма (−1 — свой пруд), sea —
+## «море». Лужа двора мельче POND_MIN_CELLS, но рыбу держит — свою, пока в ней есть вода.
+static func _cap_of(wild: int, cells: int, sea: bool) -> int:
+	if is_puddle(wild):
+		return lake_cap(wild) if cells > 0 else 0
+	return capacity(cells, wild >= 0 or sea)
 
 
 ## Сколько рыбы держит водоём из cells клеток воды: дикое озеро и море — FISH_LAKE_CAP,
@@ -268,13 +292,22 @@ static func catch_by_hand(hero) -> Dictionary:
 	var body: Dictionary = wild(li)
 	if body.is_empty():
 		return {"ok": false, "text": ""}
+	var puddle: bool = is_puddle(li)
 	if not take(body):
+		if puddle:
+			return {"ok": false, "text": PUDDLE_WAIT}
 		return {"ok": false, "text": "Рыбы в озере почти не осталось — дай ей подрасти."}   # i18n: таблица — ключ, переводит показ
 	Game.give_fish(hero, 1)
-	return {"ok": true, "text": left_pack(count(body), int(body["cap"]))}
+	return {"ok": true, "text": left_pack(count(body), int(body["cap"]), puddle)}
 
 
-## «В озере осталось: рыбы 8 из 12.» — Tr.pack: рыбку лапами ловит и герой клиента (InvOp.FISH),
-## строку переведёт он сам.
-static func left_pack(fish: int, cap: int) -> String:
+## Лужа двора (ADR-012, этап Д3а): последние две рыбки ловить нельзя — им надо подрасти.
+const PUDDLE_WAIT: String = "Последняя рыбка в луже ещё маленькая — пусть подрастёт. Загляни попозже!"   # i18n: таблица — ключ, переводит показ
+
+
+## «В озере осталось: рыбы 8 из 12.» (у лужи двора — «В луже осталось…») — Tr.pack: рыбку
+## лапами ловит и герой клиента (InvOp.FISH), строку переведёт он сам.
+static func left_pack(fish: int, cap: int, puddle: bool = false) -> String:
+	if puddle:
+		return Tr.pack("В луже осталось: %s.", [stock_word(fish, cap)])
 	return Tr.pack("В озере осталось: %s.", [stock_word(fish, cap)])

@@ -20608,8 +20608,16 @@ msgid "ходит по линии: на станциях нет заказанн
 msgstr "running the line: the stations have none of the ordered things"
 
 #: scripts/world/fishery.gd
+msgid "В луже осталось: %s."
+msgstr "Left in the puddle: %s."
+
+#: scripts/world/fishery.gd
 msgid "В озере осталось: %s."
 msgstr "Left in the lake: %s."
+
+#: scripts/world/fishery.gd
+msgid "Последняя рыбка в луже ещё маленькая — пусть подрастёт. Загляни попозже!"
+msgstr "The last fish in the puddle is still tiny — let it grow. Come back later!"
 
 #: scripts/world/fishery.gd
 msgid "Рыбы в озере почти не осталось — дай ей подрасти."

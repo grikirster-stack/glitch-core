@@ -101,6 +101,29 @@ const VIEW_GROUND: int = 3
 const BACK_PLANK: int = 2
 const BACK_HOLLOW: int = 3
 
+## --- Занятия первой минуты (этап Д3а): батут, яблоня и лужа с рыбкой — без рецептов, лапами.
+## Всё слева от ядра и на площадке, которую выровнял лагерь (World._flatten, ±17 столбцов):
+## землю за ней двор не трогает, коридор справа от ядра пуст, как был (ADR-012 § 3), а вещи
+## лагеря стоят, где стояли. Ставит World._place_yard_toys; яблоню — World._place_plants.
+## Батут: резина вместо травы и земли слева от лагеря — столбцы от и до и сколько слоёв (чем
+## толще резина, тем выше подбрасывает: два слоя — до пятнадцати клеток, Balance.RUBBER_*).
+## Над ним открытое небо: домик правее, а листва кроны проходная.
+const TRAMPOLINE_X: Vector2i = Vector2i(-17, -15)
+const TRAMPOLINE_LAYERS: int = 2
+## Яблоня со спелыми яблоками: столбец ствола — между батутом и вентиляцией лагеря (−13).
+const APPLE_X: int = -14
+## Лужа с рыбкой — на настиле лагеря, между панелью (−9) и терминалом (−6): они держат воду, как
+## стенки корытца, дно — плита. Столбцы от и до; вода — в ряду над настилом (высота 0). Не яма:
+## через лужу идут, как шли, только шлёпают по воде, а выпрыгнуть из неё — на клетку, как на
+## панель рядом.
+const POND_X: Vector2i = Vector2i(-8, -7)
+## Сколько рыбы держит лужа (Fishery, пятое поле её записи в World.lakes). Новый мир начинается с
+## полной лужей; рыба не клюёт, когда её меньше двух (Balance.FISH_MIN): две рыбки ловятся сразу,
+## а дальше лужа ждёт, пока рыба подрастёт, — ферму из неё не сделать.
+const POND_FISH: int = 3
+## Рыбок в луже видно столько (WaterLife): лужа маленькая.
+const POND_CRITTERS: int = 1
+
 
 static func width() -> int:
 	return ROWS[0].length()
@@ -166,3 +189,21 @@ static func rect(camp: Vector2i) -> Rect2i:
 ## Макушка: клетки, где стоит герой на верху ствола (и клетка над ними — прыгнул).
 static func top_rect(camp: Vector2i) -> Rect2i:
 	return Rect2i(camp.x + TOP_X.x, camp.y - TRUNK_TOP - 2, TOP_X.y - TOP_X.x + 1, 2)
+
+
+## Клетки занятий первой минуты, которые меняют землю лагеря: батут (резина) и лужа (вода), в
+## том порядке, в каком их ставит генератор. camp — как у cell.
+static func toy_cells(camp: Vector2i) -> Dictionary:
+	var out: Dictionary = {}
+	var ground: int = camp.y + 1
+	for x in range(TRAMPOLINE_X.x, TRAMPOLINE_X.y + 1):
+		for k in TRAMPOLINE_LAYERS:
+			out[Vector2i(camp.x + x, ground + k)] = IDs.T.RUBBER
+	for x in range(POND_X.x, POND_X.y + 1):
+		out[Vector2i(camp.x + x, camp.y)] = IDs.T.WATER
+	return out
+
+
+## Запись лужи для World.lakes: [левый край, ширина, уровень воды, глубина, сколько рыбы держит].
+static func pond_lake(camp: Vector2i) -> Array:
+	return [camp.x + POND_X.x, POND_X.y - POND_X.x + 1, camp.y, 1, POND_FISH]

@@ -135,12 +135,15 @@ func _law() -> void:
 func _waters() -> void:
 	Fishery.ensure()
 	var seeded: bool = Game.waters.size() == World.lakes.size()
-	# Рыба растёт каждую секунду игры: к проверке её чуть больше, чем при заселении.
+	# Рыба растёт каждую секунду игры: к проверке её чуть больше, чем при заселении. Лужа двора
+	# у Большого дерева (ADR-012, этап Д3а) — последняя запись: она заселена целиком.
 	var start: float = float(Balance.FISH_LAKE_CAP) * Balance.FISH_LAKE_START
 	for e in Game.waters:
-		if int(e["wild"]) < 0 or float(e["fish"]) < start - 0.01 or float(e["fish"]) > start + 0.5:
+		var want: float = float(Fishery.lake_cap(int(e["wild"]))) if Fishery.is_puddle(int(e["wild"])) else start
+		if int(e["wild"]) < 0 or float(e["fish"]) < want - 0.01 or float(e["fish"]) > want + 0.5:
 			seeded = false
-	ok("дикие озёра мира заселены на две трети (озёр %d)" % World.lakes.size(), seeded, str(Game.waters.size()))
+	ok("дикие озёра мира заселены на две трети, лужа двора — целиком (водоёмов %d)" % World.lakes.size(), seeded,
+			str(Game.waters.size()))
 	if not World.lakes.is_empty():
 		var l: Array = World.lakes[0]
 		var wc: Vector2i = Vector2i(int(l[0]) + int(l[1]) / 2, int(l[2]))

@@ -51,13 +51,20 @@ func run() -> void:
 	finish()
 
 
-## Досаженные деревья мира по порядку списка растений.
+## Досаженные деревья мира по порядку списка растений. Яблоня двора у Большого дерева (ADR-012,
+## этап Д3а) тоже пришла в генератор позже и стоит последней, но она не из досаженных.
 func _late() -> Array:
 	var out: Array = []
 	for p in World.plants:
-		if is_instance_valid(p) and (p as Plant).late:
+		if is_instance_valid(p) and (p as Plant).late and p != World.yard_apple:
 			out.append(p)
 	return out
+
+
+## Сколько растений в списке до яблони двора (она — последняя, если есть).
+func _before_yard() -> int:
+	var n: int = World.plants.size()
+	return n - 1 if n > 0 and World.yard_apple != null and World.plants.back() == World.yard_apple else n
 
 
 func _cells(trees: Array) -> Array:
@@ -72,10 +79,10 @@ func _late_are_last(late: Array) -> bool:
 	if late.is_empty():
 		return true
 	var from: int = World.plants.find(late[0])
-	for i in range(from, World.plants.size()):
+	for i in range(from, _before_yard()):
 		if not (World.plants[i] as Plant).late:
 			return false
-	return from == World.plants.size() - late.size()
+	return from == _before_yard() - late.size()
 
 
 ## Что не так с местами досаженных деревьев (пусто — всё так).
@@ -113,7 +120,7 @@ func _old_save() -> void:
 	if late.size() < 2:
 		ok("для проверки старого сохранения в мире есть хотя бы два досаженных дерева", false, "досажено %d" % late.size())
 		return
-	var old: Array = World.plant_specs().slice(0, World.plants.size() - late.size())
+	var old: Array = World.plant_specs().slice(0, World.plants.find(late[0]))
 	var built: Vector2i = World.world_to_cell((late[0] as Plant).global_position)
 	World.set_tile(built.x, built.y - 1, IDs.T.STONE)
 	World.apply_plant_specs(old)
