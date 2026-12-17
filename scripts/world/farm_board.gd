@@ -25,6 +25,8 @@ const HINT_WORKERS: String = "Поставь корзину, тележку, у�
 const HINT_STALL: String = "Выполни задание жителя Мурграда — откроется рецепт прилавка, и горожане придут за покупками."   # i18n: таблица
 const HINT_MAIL: String = "С прилавком откроется почтовая площадка: ракета возит товары другим краям и привозит рыбки."   # i18n: таблица
 const HINT_ORDERS: String = "заказов нет: открой ящик и выбери, что держать"   # i18n: таблица
+## Строка итога у клиента, когда на доске есть постройки вдали (out_of_sight).
+const NOTE_FAR: String = "Бледные строки — как было, когда ты был рядом: подойди, и увидишь, что там сейчас."   # i18n: таблица
 const KIND_ITEMS: Dictionary = {"Basket": IDs.I.WORK_BASKET, "Cart": IDs.I.WORK_CART, "Rod": IDs.I.WORK_ROD,
 		"Bench": IDs.I.WORKBENCH, "Guard": IDs.I.GUARD_POST, "Seller": IDs.I.STALL, "Lumber": IDs.I.WORK_LUMBER}
 
@@ -80,6 +82,8 @@ static func _by_cell(a, b) -> bool:
 	return ca.x < cb.x or (ca.x == cb.x and ca.y < cb.y)
 
 
+## Строка доски. cell — где постройка (-1, -1 — места нет). Строка о вещи, а не о самой
+## постройке (заказ в ящике, «Завтра спросят», посылка), ещё и называет постройку: "place".
 static func _row(icon: int, name: String, text: String, mark: int, num: String = "", cell: Vector2i = Vector2i(-1, -1)) -> Dictionary:
 	return {"icon": icon, "name": name, "text": text, "mark": mark, "num": num, "cell": cell, "hint": false}
 
@@ -151,8 +155,38 @@ static func build(hero) -> Dictionary:
 			r["where"] = where_text(hero, c)
 			called.append({"key": call_key(r), "name": String(r["name"]), "text": String(r["text"]),
 					"where": String(r["where"]), "icon": int(r["icon"]), "cell": c})
-	return {"empty": empty, "asks": asks, "stars": stars, "sections": sections, "calls": called,
+	var out: Dictionary = {"empty": empty, "asks": asks, "stars": stars, "sections": sections, "calls": called,
 			"summary": _summary(hero, empty, sections, stall, pails, hired)}
+	mark_far(out, hero, Net.is_client())
+	return out
+
+
+## У клиента постройки вдали от героя — такие, какими он их видел: хост шлёт их состояние только
+## в зоне интереса (Net.AOI_HALF вокруг героя). Раньше на доске это не было помечено (аудит
+## декабря 2026, § 16): «корзина стоит без рыбки» у дальнего склада могла быть вчерашней. Теперь
+## у таких строк "far" — журнал рисует их бледнее, — а в итоге доски строка NOTE_FAR. Сколько
+## их — "far" доски. client — считать ли как у клиента (у хоста и в своей игре всё свежее).
+static func mark_far(board: Dictionary, hero, client: bool) -> void:
+	var n: int = 0
+	for s in board.get("sections", []):
+		for r in s["rows"]:
+			r["far"] = client and out_of_sight(hero, r["cell"])
+			if bool(r["far"]):
+				n += 1
+	board["far"] = n
+	if n > 0:
+		(board["summary"] as Array).append([Tr.s(NOTE_FAR), "dim"])
+
+
+## Вне зоны интереса героя клетка cell: её постройку клиент видит такой, какой она была рядом с
+## ним. Запас — шаг центра зоны у хоста (NetMachines.ZONE_SNAP): у края зоны строка скорее
+## бледная, чем устаревшая без пометки. Строка без места (cell.x < 0) — всегда свежая.
+static func out_of_sight(hero, cell: Vector2i) -> bool:
+	if hero == null or not is_instance_valid(hero) or cell.x < 0:
+		return false
+	var half: Vector2 = Net.AOI_HALF - Vector2.ONE * NetMachines.ZONE_SNAP
+	var d: Vector2 = World.cell_to_world(cell) - (hero as Node2D).global_position
+	return absf(d.x) > half.x or absf(d.y) > half.y
 
 
 ## Ключ зова строки «?» — кто зовёт и почему. От места героя он не зависит, а у строк, где в
@@ -161,6 +195,13 @@ static func build(hero) -> Dictionary:
 static func call_key(row: Dictionary) -> String:
 	var c: Vector2i = row["cell"]
 	return "%d,%d|%s|%s" % [c.x, c.y, String(row["name"]), String(row.get("why", row["text"]))]
+
+
+## Кого назвать в дороге к строке (HUD: «Дорога: …»): постройку, к которой ведёт стрелка.
+## Строка о самой постройке — её подпись (у работника — имя: «Уголёк · корзина» → «Уголёк»);
+## строка о вещи — постройка на её месте («Горам» на почте → «Ракета»).
+static func place_title(row: Dictionary) -> String:
+	return String(row.get("place", String(row.get("name", "")).get_slice(" · ", 0)))
 
 
 ## Текст строки доски, как его показывает журнал: у строки «?» в конце — где зовущий.
@@ -342,9 +383,11 @@ static func _orders(boxes: Array) -> Dictionary:
 			total += 1
 			if lying >= want:
 				met += 1
-			rows.append(_row(id, Tr.s(DB.item_name(id)), Tr.s("заказ набран") if lying >= want
+			var item_row: Dictionary = _row(id, Tr.s(DB.item_name(id)), Tr.s("заказ набран") if lying >= want
 					else Tr.s("не хватает %d: несут и делают работники рядом") % (want - lying),
-					Mark.OK if lying >= want else Mark.IDLE, Tr.s("%d из %d") % [lying, want], box.cell))
+					Mark.OK if lying >= want else Mark.IDLE, Tr.s("%d из %d") % [lying, want], box.cell)
+			item_row["place"] = Tr.s("Ящик заказа")
+			rows.append(item_row)
 	return {"title": Tr.s("ЗАКАЗЫ"), "note": (Tr.s("набрано %d из %d") % [met, total]) if total > 0 else "", "rows": rows}
 
 
@@ -437,10 +480,15 @@ static func _stall(s: Stall) -> Dictionary:
 	elif not s.has_chest:
 		text = Tr.s("поставь рядом сундук с товаром — будут брать сами")
 		mark = Mark.ASK
-	rows.append(_row(IDs.I.STALL, Tr.s("Покупатели"), text, mark,
-			Tr.s("%d из %d") % [s.came, s.plan_size] if s.plan_size > 0 else "", s.cell))
+	var place: String = Tr.s(DB.item_name(IDs.I.STALL))
+	var buyers: Dictionary = _row(IDs.I.STALL, Tr.s("Покупатели"), text, mark,
+			Tr.s("%d из %d") % [s.came, s.plan_size] if s.plan_size > 0 else "", s.cell)
+	buyers["place"] = place
+	rows.append(buyers)
 	if not s.forecast.is_empty():
-		rows.append(_row(int(s.forecast[0]), Tr.s("Завтра спросят"), Farm.names_text(s.forecast), Mark.INFO, "", s.cell))
+		var next: Dictionary = _row(int(s.forecast[0]), Tr.s("Завтра спросят"), Farm.names_text(s.forecast), Mark.INFO, "", s.cell)
+		next["place"] = place
+		rows.append(next)
 	var series: String = Farm.mult_text(s.streak)
 	return {"title": Tr.s("ПРИЛАВОК"), "note": (Tr.s("серия %d, рыбок %s") % [s.streak, series]) if series != "" else "", "rows": rows}
 
@@ -499,8 +547,10 @@ static func _mail(pad: MailPad) -> Dictionary:
 			to = Tr.s(to)   # имя края в дательном падеже — таблица Mail.TO, переводит доска
 		# Подпись строки — с заглавной: по-английски имя края идёт без предлога («the Mountains»).
 		to = Tr.cap(to)
-		rows.append(_row(int(o[1]), to, "%s × %d — %s" % [Tr.s(DB.item_name(int(o[1]))),
-				int(o[2]), where], Mark.OK if is_ready else Mark.IDLE, pay, pad.cell))
+		var parcel: Dictionary = _row(int(o[1]), to, "%s × %d — %s" % [Tr.s(DB.item_name(int(o[1]))),
+				int(o[2]), where], Mark.OK if is_ready else Mark.IDLE, pay, pad.cell)
+		parcel["place"] = Tr.s("Ракета")
+		rows.append(parcel)
 	return {"title": Tr.s("ПОЧТА"), "note": "", "rows": rows}
 
 

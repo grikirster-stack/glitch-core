@@ -1747,6 +1747,9 @@ func _compute_tracker() -> void:
 	# Хозяйство только что позвало: карточка ненадолго ведёт к зовущему (_note_calls).
 	if _call_card_t > 0.0 and _set_call_card(_call_card_key):
 		return
+	# Игрок выбрал на доске постройку без «?»: карточка ненадолго ведёт к ней (lead_to_row).
+	if _lead_t > 0.0 and _set_lead_card():
+		return
 	# У старых миров без стартовых чертежей сохраняем начатый проект сигнала.
 	# Построенный склад и в таком мире ведёт к перелёту. Правило — Game.voyage_card_always:
 	# его же спрашивает лента, прежде чем объявить «Цель N/6» (Game.signal_leads).
@@ -4121,6 +4124,11 @@ var _call_card_key: String = ""
 ## под заголовком — что сделать (_call_caption).
 var _call_card_active: bool = false
 var _call_caption: String = ""
+## Дорога к постройке, которую игрок выбрал на доске хозяйства (lead_to_row): строка без «?»
+## тоже ведёт — CALL_CARD_SEC секунд. {"name", "cell"} — по ним карточка каждый раз находит
+## строку на свежей доске: что с постройкой сейчас, а не на момент тапа.
+var _lead_t: float = 0.0
+var _lead_row: Dictionary = {}
 
 
 ## Показывать ли зов: в мастерской хозяйства нет, в главе кампании и в первом полёте — не до него.
@@ -4141,6 +4149,7 @@ func call_list() -> Array:
 func _note_calls() -> void:
 	_ring_t = maxf(0.0, _ring_t - STATE_RECHECK_SEC)
 	_call_card_t = maxf(0.0, _call_card_t - STATE_RECHECK_SEC)
+	_lead_t = maxf(0.0, _lead_t - STATE_RECHECK_SEC)
 	var quiet: bool = _call_mute > 0.0
 	_call_mute = maxf(0.0, _call_mute - STATE_RECHECK_SEC)
 	var list: Array = call_list()
@@ -4192,9 +4201,60 @@ func lead_to_call(key: String) -> bool:
 		if String(c["key"]) == key:
 			_call_card_t = CALL_CARD_SEC
 			_call_card_key = key
+			_lead_t = 0.0
 			_state_t = 0.0
 			return true
 	return false
+
+
+## Игрок тапнул по строке доски без «?» (работает, ждёт своего часа, спит): карточка «Сейчас»
+## CALL_CARD_SEC секунд ведёт к этой постройке — «Дорога: …», что с ней сейчас и стрелка с
+## шагами (раньше дорогу показывали только строки «?»: «работает» искали по карте сами).
+## false — у строки нет места или карточка занята подсказками световой мастерской.
+func lead_to_row(row: Dictionary) -> bool:
+	var cell: Vector2i = row.get("cell", Vector2i(-1, -1))
+	if _guide_owns_card() or cell.x < 0:
+		return false
+	_lead_row = {"name": String(row.get("name", "")), "cell": cell}
+	_lead_t = CALL_CARD_SEC
+	_call_card_t = 0.0
+	_state_t = 0.0
+	return true
+
+
+## Строка доски хозяйства, к которой ведёт дорога (_lead_row), — свежая: что с постройкой
+## сейчас. Подпись строки могла смениться (работник ушёл на другое место, заказ набран, росток
+## раскрылся) — тогда первая строка той же постройки. {} — постройки на доске больше нет (сняли).
+func _lead_board_row() -> Dictionary:
+	var journal = UI.journal
+	if journal == null or not is_instance_valid(journal) or not bell_wanted():
+		return {}
+	var same_place: Dictionary = {}
+	for s in journal.board.get("sections", []):
+		for r in s["rows"]:
+			if r.get("cell") != _lead_row.get("cell"):
+				continue
+			if String(r["name"]) == String(_lead_row.get("name", "")):
+				return r
+			if same_place.is_empty():
+				same_place = r
+	return same_place
+
+
+## Карточка «Сейчас» ведёт к постройке, выбранной на доске (lead_to_row): имя, значок, что с ней
+## и стрелка у края экрана с числом шагов. false — постройки на доске уже нет: карточка — цели.
+func _set_lead_card() -> bool:
+	var row: Dictionary = _lead_board_row()
+	if row.is_empty():
+		_lead_t = 0.0
+		return false
+	var at: Vector2i = row["cell"]
+	_call_card_active = true
+	_call_caption = String(row["text"])
+	tracker_title = "Смена %d · Хозяйство: дорога" % Game.day_number   # i18n: нет — строка замера, на экран не идёт
+	tracker_detail = "%s: %s" % [String(row["name"]), String(row["text"])]
+	_set_card(tr("Дорога: %s") % FarmBoard.place_title(row), 0, 1, int(row["icon"]), World.cell_to_world(at))
+	return true
 
 
 ## Мир сменился (загрузка, новый забег): счёт зовов — заново и первые секунды молча.
@@ -4205,6 +4265,8 @@ func reset_calls() -> void:
 	_ring_t = 0.0
 	_call_card_t = 0.0
 	_call_card_key = ""
+	_lead_t = 0.0
+	_lead_row = {}
 
 
 func _on_bell() -> void:

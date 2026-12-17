@@ -15507,6 +15507,10 @@ msgid "Зовёт: %s"
 msgstr "Te llama: %s"
 
 #: scripts/ui/hud.gd
+msgid "Дорога: %s"
+msgstr "Camino a: %s"
+
+#: scripts/ui/hud.gd
 msgid "ИМПУЛЬС"
 msgstr "PULSO"
 
@@ -17059,8 +17063,8 @@ msgid "ЛКМ по предмету — что это и где взять   к�
 msgstr "Clic en una cosa: qué es y dónde conseguirla   rueda: desplazar   J/ESC: cerrar"
 
 #: scripts/ui/journal_panel.gd
-msgid "ЛКМ по строке «?» — покажу дорогу   колесо — листать   J/ESC — закрыть"
-msgstr "Clic en una línea «?»: te enseño el camino   rueda: desplazar   J/ESC: cerrar"
+msgid "ЛКМ по строке — покажу дорогу   колесо — листать   J/ESC — закрыть"
+msgstr "Clic en una línea: te enseño el camino   rueda: desplazar   J/ESC: cerrar"
 
 #: scripts/ui/journal_panel.gd
 msgid "МИР «%s»"
@@ -17137,8 +17141,8 @@ msgid "Тап по предмету — что это и где взять   п�
 msgstr "Toca una cosa: qué es y dónde conseguirla   desliza: desplazar"
 
 #: scripts/ui/journal_panel.gd
-msgid "Тап по строке «?» — покажу дорогу   палец — листать   × — закрыть"
-msgstr "Toca una línea «?»: te enseño el camino   desliza: desplazar   ×: cerrar"
+msgid "Тап по строке — покажу дорогу   палец — листать   × — закрыть"
+msgstr "Toca una línea: te enseño el camino   desliza: desplazar   ×: cerrar"
 
 #: scripts/ui/journal_panel.gd
 msgid "Тетрадь схем ›"
@@ -20217,6 +20221,10 @@ msgstr "pedido completo"
 #: scripts/world/farm_board.gd
 msgid "заказов нет: открой ящик и выбери, что держать"
 msgstr "no hay pedidos: abre la caja y elige qué guardar"
+
+#: scripts/world/farm_board.gd
+msgid "Бледные строки — как было, когда ты был рядом: подойди, и увидишь, что там сейчас."
+msgstr "Las filas pálidas muestran cómo estaba todo cuando estabas cerca: acércate y verás cómo está ahora."
 
 #: scripts/world/farm_board.gd
 msgid "закрыт: работает только первый твой прилавок"

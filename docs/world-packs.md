@@ -463,7 +463,7 @@ python tools/worldsmith/worldsmith.py --check worlds/clouds.json     # пров�
 | `world.weather` | `auto` (по биому), `none`, `snow`, `spores` |
 | `world.sky` | небо: `day`, `dusk`, `night` — по паре цветов (верх, горизонт), `far` — дали |
 | `world.seed` | сид генератора, 0…2147483647: автор подбирает его под свои постройки (деревня встаёт по сиду и может занять их место). Нет ключа — сид случайный; флаг `--seed=` главнее |
-| `rules` | `day_length` (1 = 240 с), `night_danger` (0 — теней нет), `phantoms`, `mobs` (`ninja`, `worm`, `birds`, `giant`), `fall_damage`, `gravity` (0.3..2), `jump`, `regrow`, `fatigue` (0 — без усталости и сна, 2 — вдвое быстрее), `starter_kit` (вместо обычного), `starter_extra` (в добавку) |
+| `rules` | `day_length` (1 = 240 с), `night_danger` (0 — теней нет), `phantoms`, `mobs` (`ninja`, `worm`, `birds`, `giant`), `fall_damage`, `gravity` (0.3..2), `jump`, `regrow`, `fatigue` (0 — без усталости и сна, 2 — вдвое быстрее), `gifts` (`false` — подарков рассвета нет, [ADR-021](adr/0021-dawn-gift.md); взятые раньше уходят), `starter_kit` (вместо обычного), `starter_extra` (в добавку) |
 | `blocks` | до 8 своих блоков: `key`, `name`, `colors` (основа, тень, блик), `pattern` (`plain`, `bricks`, `stone`, `planks`, `crystal`, `metal`, `glow`, `dots`, `stripes`, `tiles`), `hard`, `light`, `solid`, `bouncy`, `slippery`, `gen` {`where`: `surface`/`ground`/`cave`/`deep`, `chance`} |
 | `recipes` | до 16 рецептов руками: `{out, count, in: [["КЛЮЧ", n], …]}` |
 | `npcs` | жители по номеру `i` 0..5: `name`, `role`, `hello`, `thanks`, `quests`, `rewards`, `look` [окрас 0..15, голова 4..7, одёжка 0..4, за спиной 0..3] |

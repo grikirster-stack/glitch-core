@@ -559,9 +559,9 @@ var _press_dragged: bool = false
 const TAP_SLOP: float = 12.0
 
 
-## Отпустили там же, где нажали, и не листали — тап. На странице «Хозяйство» тап по строке «?»
-## показывает дорогу; нажатием его не сделать: палец, который листает доску, тоже начинает с
-## нажатия на строку.
+## Отпустили там же, где нажали, и не листали — тап. На странице «Хозяйство» тап по строке
+## постройки показывает дорогу; нажатием его не сделать: палец, который листает доску, тоже
+## начинает с нажатия на строку.
 func _release(pos: Vector2) -> void:
 	var tapped: bool = _press_at != Vector2.INF and not _press_dragged and pos.distance_to(_press_at) <= TAP_SLOP
 	_press_at = Vector2.INF
@@ -569,15 +569,20 @@ func _release(pos: Vector2) -> void:
 		_farm_tap(pos)
 
 
-## Тап по строке «?»: журнал закрывается, а карточка «Сейчас» ведёт к этой постройке — что с
-## ней и стрелка у края экрана с числом шагов (HUD.lead_to_call). Остальные строки, подсказки
-## и зов без места (копилки ещё нет) дороги не показывают.
+## Тап по строке постройки: журнал закрывается, а карточка «Сейчас» ведёт к этой постройке —
+## что с ней и стрелка у края экрана с числом шагов. Строка «?» — как зов (HUD.lead_to_call,
+## «Зовёт: …»), остальные — «Дорога: …» (HUD.lead_to_row): раньше дорогу показывали только
+## строки «?». Заголовки, подсказки и строка без места (копилки ещё нет) дороги не показывают.
 func _farm_tap(pos: Vector2) -> void:
 	var row: Dictionary = farm_row_at(pos)
-	if row.is_empty() or int(row["mark"]) != FarmBoard.Mark.ASK or (row["cell"] as Vector2i).x < 0:
+	if row.is_empty() or (row["cell"] as Vector2i).x < 0:
 		return
 	var hud = UI.hud
-	if hud != null and is_instance_valid(hud) and hud.lead_to_call(FarmBoard.call_key(row)):
+	if hud == null or not is_instance_valid(hud):
+		return
+	var led: bool = hud.lead_to_call(FarmBoard.call_key(row)) if int(row["mark"]) == FarmBoard.Mark.ASK \
+			else hud.lead_to_row(row)
+	if led:
 		close()
 
 
@@ -685,8 +690,8 @@ static func footer_text(p_page: String, touch: bool) -> String:
 			return Tr.s("Тап по предмету — что это и где взять   палец — листать") if touch \
 					else Tr.s("ЛКМ по предмету — что это и где взять   колесо — листать   J/ESC — закрыть")
 		PAGE_FARM:
-			return Tr.s("Тап по строке «?» — покажу дорогу   палец — листать   × — закрыть") if touch \
-					else Tr.s("ЛКМ по строке «?» — покажу дорогу   колесо — листать   J/ESC — закрыть")
+			return Tr.s("Тап по строке — покажу дорогу   палец — листать   × — закрыть") if touch \
+					else Tr.s("ЛКМ по строке — покажу дорогу   колесо — листать   J/ESC — закрыть")
 		PAGE_WORLD:
 			return Tr.s("Новые записи — сверху   палец — листать   × — закрыть") if touch \
 					else Tr.s("Новые записи — сверху   колесо — листать   J/ESC — закрыть")
@@ -1044,30 +1049,41 @@ func _draw_farm(font: Font) -> void:
 				Color(0.6, 0.62, 0.68))
 
 
-## Строка постройки: значок, иконка, имя, состояние и число справа.
+## Бледность строки постройки вдали от героя клиента (FarmBoard.mark_far): её состояние — каким
+## оно было, когда герой стоял рядом.
+const FARM_FAR_ALPHA: float = 0.5
+
+
+## Строка постройки: значок, иконка, имя, состояние и число справа. Строка вдали («far») —
+## бледнее: у клиента это вести с прошлого раза.
 func _draw_farm_row(font: Font, r: Rect2, line: Dictionary) -> void:
 	var fs: int = UI.FONT["small"]
 	var row: Dictionary = line["row"]
 	var mark: int = int(row["mark"])
+	var fade: float = FARM_FAR_ALPHA if bool(row.get("far", false)) else 1.0
 	var first_h: float = FARM_ROW
 	var mid: float = r.position.y + floorf(first_h * 0.5)
+	# Строка с местом — ещё и кнопка «покажи дорогу» (_farm_tap): под курсором она ярче.
+	var hot: bool = not UI.touch_on and (row["cell"] as Vector2i).x >= 0 and r.has_point(get_local_mouse_position())
 	if mark == FarmBoard.Mark.ASK:
-		# Строка «?» — ещё и кнопка «покажи дорогу» (_farm_tap): под курсором она ярче.
-		var hot: bool = not UI.touch_on and (row["cell"] as Vector2i).x >= 0 and r.has_point(get_local_mouse_position())
-		draw_rect(Rect2(r.position.x, r.position.y + 1.0, r.size.x, r.size.y - 2.0), Color(1.0, 0.7, 0.3, 0.14 if hot else 0.07))
-	_draw_farm_mark(font, Vector2(r.position.x + 9.0, mid), mark)
+		draw_rect(Rect2(r.position.x, r.position.y + 1.0, r.size.x, r.size.y - 2.0),
+				Color(1.0, 0.7, 0.3, (0.14 if hot else 0.07) * fade))
+	elif hot:
+		draw_rect(Rect2(r.position.x, r.position.y + 1.0, r.size.x, r.size.y - 2.0), Color(1.0, 1.0, 1.0, 0.06))
+	_draw_farm_mark(font, Vector2(r.position.x + 9.0, mid), mark, fade)
 	var tex: ImageTexture = DB.item_texture(int(row["icon"])) if int(row["icon"]) >= 0 else null
 	if tex != null:
-		draw_texture_rect(tex, Rect2(r.position.x + 22.0, mid - 8.0, 16.0, 16.0), false)
+		draw_texture_rect(tex, Rect2(r.position.x + 22.0, mid - 8.0, 16.0, 16.0), false, Color(1.0, 1.0, 1.0, fade))
 	var base: float = mid + 5.0
 	var x: float = r.position.x + FARM_TEXT_X
 	var num: String = String(row["num"])
 	var num_w: float = font.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	if num != "":
-		draw_string(font, Vector2(r.end.x - 4.0 - num_w, base), num, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.78, 0.74, 0.6))
+		draw_string(font, Vector2(r.end.x - 4.0 - num_w, base), num, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
+				Color(0.78, 0.74, 0.6, fade))
 	var name: String = String(row["name"])
 	var name_w: float = font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	draw_string(font, Vector2(x, base), name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.93, 0.94, 0.96))
+	draw_string(font, Vector2(x, base), name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.93, 0.94, 0.96, fade))
 	var col: Color = Color(0.74, 0.86, 0.78)
 	match mark:
 		FarmBoard.Mark.ASK:
@@ -1078,6 +1094,7 @@ func _draw_farm_row(font: Font, r: Rect2, line: Dictionary) -> void:
 			col = Color(0.62, 0.65, 0.72)
 		FarmBoard.Mark.INFO:
 			col = Color(0.8, 0.84, 0.9)
+	col.a *= fade
 	if int(line["lines"]) <= 0:
 		draw_string(font, Vector2(x + name_w + 12.0, base), FarmBoard.row_text(row), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 	else:
@@ -1086,22 +1103,23 @@ func _draw_farm_row(font: Font, r: Rect2, line: Dictionary) -> void:
 
 
 ## Значок строки: зелёный огонёк — работает, серый — ждёт своего часа, «z» — спит, «?» в
-## рамке — нужна лапа хозяина.
-func _draw_farm_mark(font: Font, at: Vector2, mark: int) -> void:
+## рамке — нужна лапа хозяина. fade — прозрачность (строка вдали от героя клиента — бледнее).
+func _draw_farm_mark(font: Font, at: Vector2, mark: int, fade: float = 1.0) -> void:
 	match mark:
 		FarmBoard.Mark.OK:
-			draw_rect(Rect2(at.x - 4.0, at.y - 4.0, 8.0, 8.0), C_FARM_OK)
-			draw_rect(Rect2(at.x - 4.0, at.y - 4.0, 8.0, 2.0), Color(0.75, 1.0, 0.8))
+			draw_rect(Rect2(at.x - 4.0, at.y - 4.0, 8.0, 8.0), Color(C_FARM_OK, C_FARM_OK.a * fade))
+			draw_rect(Rect2(at.x - 4.0, at.y - 4.0, 8.0, 2.0), Color(0.75, 1.0, 0.8, fade))
 		FarmBoard.Mark.IDLE:
-			draw_rect(Rect2(at.x - 4.0, at.y - 4.0, 8.0, 8.0), C_FARM_IDLE, false, 2.0)
+			draw_rect(Rect2(at.x - 4.0, at.y - 4.0, 8.0, 8.0), Color(C_FARM_IDLE, C_FARM_IDLE.a * fade), false, 2.0)
 		FarmBoard.Mark.SLEEP:
-			draw_string(font, at + Vector2(-6.0, 5.0), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], C_FARM_SLEEP)
-			draw_string(font, at + Vector2(0.0, 0.0), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(8, int(UI.FONT["small"]) - 4), C_FARM_SLEEP)
+			var zc: Color = Color(C_FARM_SLEEP, C_FARM_SLEEP.a * fade)
+			draw_string(font, at + Vector2(-6.0, 5.0), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"], zc)
+			draw_string(font, at + Vector2(0.0, 0.0), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(8, int(UI.FONT["small"]) - 4), zc)
 		FarmBoard.Mark.ASK:
-			draw_rect(Rect2(at.x - 8.0, at.y - 8.0, 16.0, 16.0), C_FARM_ASK)
-			draw_rect(Rect2(at.x - 8.0, at.y - 8.0, 16.0, 16.0), Color(0.3, 0.18, 0.05), false, 1.0)
+			draw_rect(Rect2(at.x - 8.0, at.y - 8.0, 16.0, 16.0), Color(C_FARM_ASK, C_FARM_ASK.a * fade))
+			draw_rect(Rect2(at.x - 8.0, at.y - 8.0, 16.0, 16.0), Color(0.3, 0.18, 0.05, fade), false, 1.0)
 			draw_string(font, Vector2(at.x - 8.0, at.y + 5.0), "?", HORIZONTAL_ALIGNMENT_CENTER, 16.0, UI.FONT["small"],
-					Color(0.2, 0.12, 0.04))
+					Color(0.2, 0.12, 0.04, fade))
 
 
 # ---------------------------------------------------------------- МИР

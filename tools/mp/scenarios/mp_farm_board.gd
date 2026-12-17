@@ -105,6 +105,9 @@ func run_client(_i: int) -> void:
 	var rows: Array = _rows(board, "РАБОТНИКИ")
 	ok("c0: на доске — свой работник, корзины хоста нет", rows.size() == 1 and String(rows[0]["name"]) == "%s · корзина" % who
 			and not bool(board["empty"]), str(rows))
+	# Свои постройки рядом с героем — в зоне интереса: строки свежие, пояснения про бледные нет.
+	ok("c0: свои постройки рядом — строки не бледные (аудит § 16)", int(board.get("far", -1)) == 0
+			and not rows.is_empty() and not bool(rows[0].get("far", true)), "вдали %d" % int(board.get("far", -1)))
 	var pails: Array = _rows(board, "КОПИЛКИ")
 	ok("c0: своя копилка — сколько рыбок и на сколько смен", pails.size() == 1
 			and String(pails[0]["text"]) == "4 рыбки, на 4 смены", str(pails))

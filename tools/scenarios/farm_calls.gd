@@ -20,7 +20,9 @@ extends ScenarioBase
 ##    к сундуку; блок положили — зов пропал;
 ##  * колокольчик и кнопка журнала со счётчиком (телефон) открывают журнал сразу на странице
 ##    «Хозяйство»; строка «?» там говорит, где зовущий; тап по ней закрывает журнал и ведёт
-##    карточку к зовущему, а палец, который листает доску, дороги не просит;
+##    карточку к зовущему, а палец, который листает доску, дороги не просит; тап по строке без
+##    «?» — тоже дорога («Дорога: …»): подпись строки сменилась — к той же постройке, постройку
+##    сняли — карточка возвращается к цели;
 ##  * целей поважнее нет — карточка «Сейчас» ведёт к тому, кто зовёт;
 ##  * в мастерской колокольчика нет; мир, загруженный с зовом, считает его молча.
 
@@ -515,7 +517,7 @@ func _open_list() -> void:
 		var at: Vector2 = (p["rect"] as Rect2).get_center()
 		if String(line["kind"]) == "row" and int(line["row"]["mark"]) == FarmBoard.Mark.ASK:
 			asked = at
-		elif other == Vector2.INF:
+		elif String(line["kind"]) != "row" and other == Vector2.INF:
 			other = at
 	_hud._call_card_t = 0.0
 	_tap(other)
@@ -530,6 +532,43 @@ func _open_list() -> void:
 			"мимо: %s, листал: %s, журнал открыт: %s, карточка «%s»" % [str(idle), str(scrolled), str(_journal.visible),
 			_hud.card_text])
 	_hud._call_card_t = 0.0
+	_hud._state_t = 0.0
+	# Строка без «?» с местом (раньше дороги не было) — тоже дорога: «Дорога: …», что с постройкой
+	# сейчас и стрелка. Копилка с рыбками ни о чём не просит — её строка без «?».
+	var pail: FishPail = _place("Pail", PAIL_DX) as FishPail
+	pail.fish = 12
+	_journal.refresh_board()
+	_hud._on_bell()
+	var plain: Vector2 = Vector2.INF
+	var plain_row: Dictionary = {}
+	for p in _journal.farm_placed():
+		var line: Dictionary = _journal._farm_lines[int(p["i"])]
+		if String(line["kind"]) == "row" and line["row"]["cell"] == pail.cell:
+			plain = (p["rect"] as Rect2).get_center()
+			plain_row = line["row"]
+	_tap(plain)
+	_hud._compute_tracker()
+	var led_plain: bool = not _journal.visible and _hud._lead_t > 0.0 and _hud.card_text == "Дорога: Копилка" \
+			and _hud.card_at == World.cell_to_world(pail.cell) and _hud._call_caption == String(plain_row.get("text", "?"))
+	ok("тап по строке без «?» (раньше — ничего) тоже показывает дорогу: «Дорога: …», что с постройкой и стрелка",
+			plain != Vector2.INF and int(plain_row.get("mark", -1)) != FarmBoard.Mark.ASK and led_plain,
+			"карточка «%s» · «%s», строка %s" % [_hud.card_text, _hud._call_caption, str(plain_row)])
+	# Подпись строки сменилась (работник ушёл на другое место, заказ набран) — дорога ведёт к той
+	# же постройке; строка о вещи называет постройку («Горам» на почте → «Ракета»).
+	_hud._lead_row["name"] = "Другая подпись"
+	_hud._compute_tracker()
+	var renamed: bool = _hud._lead_t > 0.0 and _hud.card_text == "Дорога: Копилка"
+	var titles: bool = FarmBoard.place_title({"name": "Горам", "place": "Ракета"}) == "Ракета" \
+			and FarmBoard.place_title({"name": "Уголёк · корзина"}) == "Уголёк"
+	ok("подпись строки сменилась — дорога к той же постройке; строка о вещи называет постройку", renamed and titles,
+			"карточка «%s»" % _hud.card_text)
+	# Постройку сняли, пока шёл: на свежей доске её нет — карточка возвращается к цели.
+	remove_machine(pail.cell)
+	_journal.refresh_board()
+	_hud._compute_tracker()
+	ok("постройку сняли, пока шёл, — карточка возвращается к цели", _hud._lead_t <= 0.0
+			and not _hud.card_text.begins_with("Дорога: "), "карточка «%s»" % _hud.card_text)
+	_hud._lead_t = 0.0
 	_hud._state_t = 0.0
 	_journal.show_page(JournalPanel.PAGE_DIARY)
 	_journal.close()

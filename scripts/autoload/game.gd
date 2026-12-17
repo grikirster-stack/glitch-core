@@ -2099,9 +2099,10 @@ var gifts_in_scenario: bool = false
 var _skill_hint_day: int = -1
 
 
-## Дарит ли этот мир подарки рассвета: в мастерской всё есть и так, у главы свои правила.
+## Дарит ли этот мир подарки рассвета: в мастерской всё есть и так, у главы свои правила,
+## а автор своего мира может их выключить (правило файла "gifts", WorldPack.gifts).
 func gifts_on() -> bool:
-	return not creative and not in_mission() and (not scenario_mode or gifts_in_scenario)
+	return not creative and not in_mission() and (not scenario_mode or gifts_in_scenario) and WorldPack.gifts()
 
 
 ## Клиент: состояние деревни с хоста.

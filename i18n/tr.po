@@ -15507,6 +15507,10 @@ msgid "Зовёт: %s"
 msgstr "Çağırıyor: %s"
 
 #: scripts/ui/hud.gd
+msgid "Дорога: %s"
+msgstr "Yol: %s"
+
+#: scripts/ui/hud.gd
 msgid "ИМПУЛЬС"
 msgstr "DARBE"
 
@@ -17059,8 +17063,8 @@ msgid "ЛКМ по предмету — что это и где взять   к�
 msgstr "Eşyaya tıkla — ne bu ve nereden bulunur   tekerlek — kaydır   J/ESC — kapat"
 
 #: scripts/ui/journal_panel.gd
-msgid "ЛКМ по строке «?» — покажу дорогу   колесо — листать   J/ESC — закрыть"
-msgstr "“?” satırına tıkla — yolu gösteririm   tekerlek — kaydır   J/ESC — kapat"
+msgid "ЛКМ по строке — покажу дорогу   колесо — листать   J/ESC — закрыть"
+msgstr "Satıra tıkla — yolu gösteririm   tekerlek — kaydır   J/ESC — kapat"
 
 #: scripts/ui/journal_panel.gd
 msgid "МИР «%s»"
@@ -17137,8 +17141,8 @@ msgid "Тап по предмету — что это и где взять   п�
 msgstr "Eşyaya dokun — ne bu ve nereden bulunur   parmak — kaydır"
 
 #: scripts/ui/journal_panel.gd
-msgid "Тап по строке «?» — покажу дорогу   палец — листать   × — закрыть"
-msgstr "“?” satırına dokun — yolu gösteririm   parmak — kaydır   × — kapat"
+msgid "Тап по строке — покажу дорогу   палец — листать   × — закрыть"
+msgstr "Satıra dokun — yolu gösteririm   parmak — kaydır   × — kapat"
 
 #: scripts/ui/journal_panel.gd
 msgid "Тетрадь схем ›"
@@ -20217,6 +20221,10 @@ msgstr "sipariş tamam"
 #: scripts/world/farm_board.gd
 msgid "заказов нет: открой ящик и выбери, что держать"
 msgstr "sipariş yok: kutuyu aç ve ne tutulacağını seç"
+
+#: scripts/world/farm_board.gd
+msgid "Бледные строки — как было, когда ты был рядом: подойди, и увидишь, что там сейчас."
+msgstr "Soluk satırlar, sen yakındayken nasıl olduğunu gösterir: şimdi ne olduğunu görmek için yaklaş."
 
 #: scripts/world/farm_board.gd
 msgid "закрыт: работает только первый твой прилавок"
