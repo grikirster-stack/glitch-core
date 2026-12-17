@@ -109,7 +109,7 @@ const ACTIONS: Dictionary = {
 ## Ширина вещи в клетках.
 const WIDTH: Dictionary = {"bed": 2, "forge": 2, "pots": 2, "console": 2, "map": 2, "oven": 2,
 		"counter_fish": 2, "aquarium": 2, "counter_green": 2, "teller": 2, "counter_toys": 2,
-		"counter_pie": 2, "desk": 2, "board": 2, "gears": 3}
+		"counter_pie": 2, "desk": 2, "board": 2, "gears": 3, "counter_snow": 2}
 ## Вещи края (Village.biome, как VillageHouse.BIOME_LOOK снаружи): в Снегу печка, в
 ## Горах кирки горняков и печка, в Адском краю вентилятор и лавовая лампа, в Грибном
 ## лесу грибочки-ночники, в Городе часы и картина, в Ёлочном лесу — печка в срубе, в Костяном
@@ -155,16 +155,26 @@ const TRADE_ITEMS: Dictionary = {
 	"hall": ["desk", "board", "flagpole"],
 	"home": ["yarn", "pots", "bowl"],
 }
-## Продавцы за прилавками лавок (#1269, ADR-020 § 6): [шерсть, фартук, колпак пекаря, глаза]. Раньше
-## за прилавками было пусто — кассир сидел только в банке (teller). Продавец стоит у правого
-## края прилавка, голова над товаром; ценник товара дня висит над левым краем (ware_card).
+## Продавцы за прилавками лавок (#1269, ADR-020 § 6): [шерсть, фартук, шапка, глаза]; шапка — ""
+## (видны уши), "baker" — колпак пекаря, "ushanka" — ушанка. Раньше за прилавками было пусто —
+## кассир сидел только в банке (teller). Продавец стоит у правого края прилавка, голова над
+## товаром; ценник товара дня висит над левым краем (ware_card).
 const SELLERS: Dictionary = {
-	"counter_fish": [Color("#E8A15A"), Color("#4A8EC8"), false, OUT],
-	"counter_green": [Color("#F2E6CC"), Color("#3E9E6A"), false, OUT],
+	"counter_fish": [Color("#E8A15A"), Color("#4A8EC8"), "", OUT],
+	"counter_green": [Color("#F2E6CC"), Color("#3E9E6A"), "", OUT],
 	# Чёрный кот с жёлтыми глазами: тёмные глаза на тёмной шерсти не видно.
-	"counter_toys": [Color("#3A3238"), Color("#9A6AC8"), false, Color("#F2C84A")],
-	"counter_pie": [Color("#D8B890"), Color("#FFF8EA"), true, OUT],
+	"counter_toys": [Color("#3A3238"), Color("#9A6AC8"), "", Color("#F2C84A")],
+	"counter_pie": [Color("#D8B890"), Color("#FFF8EA"), "baker", OUT],
+	# Лавка курорта в Снегу (#1328): подмастерье кузнеца — серый, в ушанке и кожаном фартуке.
+	"counter_snow": [Color("#B8B4BE"), Color("#7A5038"), "ushanka", OUT],
 }
+## Насколько шапка продавца выше головы, px: уши, колпак пекаря, ушанка.
+const SELLER_HAT: Dictionary = {"": 3.0, "baker": 6.0, "ushanka": 5.0}
+## Лавка курорта (ADR-020 § 6, #1328): в Снегу прилавок стоит в срубе кузнеца — вид дома
+## (VillageHouse.STYLES, "kind") и край (Village.biome).
+const SNOW_SHOP_HOUSE: String = "smith"
+const SNOW_SHOP_BIOME: String = "snow"
+const SNOW_COUNTER: String = "counter_snow"
 ## Голова продавца с рамкой — квадрат стольких px; верх головы — на столько выше пола: глаза
 ## (на 4 px ниже верха) над самым высоким товаром прилавка (верх товара — 22 px над полом).
 const SELLER_W: float = 10.0
@@ -404,6 +414,24 @@ func cell(c: int, r: int) -> int:
 	return grid[r * cols + c]
 
 
+## В срубе кузнеца в Снегу — лавка курорта (ADR-020 § 6, #1328): лавки других краёв стоят в
+## домах жителей, а не в городских домах.
+static func snow_shop(h) -> bool:
+	return h != null and Village.biome == SNOW_SHOP_BIOME and String(h.s()["kind"]) == SNOW_SHOP_HOUSE
+
+
+## Вещи-прилавки дома h, где продают за рыбки (CityShop): в Городе — по делу дома (TRADE_ITEMS),
+## в Снегу у кузнеца — прилавок лавки курорта. Хост сверяет по ним покупку героя клиента: карты
+## чужого дома у него нет, а вид дома и край — есть.
+static func counters_of(h: VillageHouse) -> Array:
+	if h == null:
+		return []
+	var out: Array = (TRADE_ITEMS.get(h.trade(), []) as Array).filter(func(k) -> bool: return CityShop.sells(String(k)))
+	if snow_shop(h):
+		out.append(SNOW_COUNTER)
+	return out
+
+
 func _place_items() -> void:
 	items.clear()
 	var kind: String = String(house.s()["kind"])
@@ -419,6 +447,10 @@ func _place_items() -> void:
 	if trade != "":
 		_place_trade(trade, taken)
 		return
+	# Лавка курорта у кузнеца Снега — первой: прилавку нужны две клетки подряд, а вещей у кузнеца
+	# много (наковальня, горн, печка).
+	if snow_shop(house):
+		_add(SNOW_COUNTER, 0, taken, Vector2i(-1, -1), true)
 	# Секретик — в кладовке, наверху или где найдётся; лежанка — в спальне наверху.
 	if store.x >= 0 and floors == 1:
 		_add("secret", 0, taken, store)
@@ -1632,6 +1664,22 @@ func _item(it: Dictionary, st: Dictionary) -> void:
 			cv.draw_rect(Rect2(b.x + 3.0, b.y - 28.0, 1.0, 13.0), Color("#C8D0DC"))
 			cv.draw_rect(Rect2(b.x + w - 3.0, b.y - 28.0, 1.0, 13.0), Color("#C8D0DC"))
 			cv.draw_rect(Rect2(b.x + 6.0, b.y - 26.0, 4.0, 1.0), Color("#FFFFFF"))
+		"counter_snow":
+			# Лавка курорта у кузнеца Снега (#1328): прилавок под голубой скатертью, на нём —
+			# игрушечная гондола на крючке и моток троса; за прилавком подмастерье в ушанке.
+			_seller(String(it["kind"]), b, w)
+			_counter(b, w, Color("#6FA8DC"))
+			cv.draw_rect(Rect2(b.x + 8.0, b.y - 26.0, 1.0, 4.0), OUT)
+			cv.draw_rect(Rect2(b.x + 6.0, b.y - 27.0, 5.0, 1.0), OUT)
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 23.0, 11.0, 8.0), OUT)
+			cv.draw_rect(Rect2(b.x + 4.0, b.y - 22.0, 9.0, 6.0), Color("#D8483E"))
+			cv.draw_rect(Rect2(b.x + 5.0, b.y - 21.0, 3.0, 2.0), Color("#BFE3F8"))
+			cv.draw_rect(Rect2(b.x + 9.0, b.y - 21.0, 3.0, 2.0), Color("#BFE3F8"))
+			cv.draw_rect(Rect2(b.x + 4.0, b.y - 17.0, 9.0, 1.0), Color("#A8302A"))
+			cv.draw_rect(Rect2(b.x + 15.0, b.y - 20.0, 6.0, 5.0), OUT)
+			cv.draw_rect(Rect2(b.x + 16.0, b.y - 19.0, 4.0, 3.0), Color("#8E9AA8"))
+			cv.draw_rect(Rect2(b.x + 17.0, b.y - 18.0, 2.0, 1.0), Color("#3A4250"))
+			cv.draw_rect(Rect2(b.x + 16.0, b.y - 19.0, 2.0, 1.0), Color("#C8D0DC"))
 		"flour":
 			# Мешки с мукой: нижний с колоском, верхний лежит на нём.
 			cv.draw_rect(Rect2(b.x + 1.0, b.y - 11.0, 14.0, 11.0), OUT)
@@ -1703,15 +1751,24 @@ func _seller(kind: String, b: Vector2, w: float) -> void:
 	# Голова с рамкой, уши, глаза и розовый нос — как у кассира банка; глаза над товаром.
 	cv.draw_rect(Rect2(x, top, SELLER_W, SELLER_W), OUT)
 	cv.draw_rect(Rect2(x + 1.0, top + 1.0, SELLER_W - 2.0, SELLER_W - 2.0), fur)
-	if bool(look[2]):
-		# Колпак пекаря: белый, с полосой у края.
-		cv.draw_rect(Rect2(x, top - 6.0, SELLER_W, 7.0), OUT)
-		cv.draw_rect(Rect2(x + 1.0, top - 5.0, SELLER_W - 2.0, 5.0), Color("#FFFCF6"))
-		cv.draw_rect(Rect2(x + 1.0, top - 1.0, SELLER_W - 2.0, 1.0), Color("#E0D6C4"))
-	else:
-		for ex: float in [1.0, 6.0]:
-			cv.draw_rect(Rect2(x + ex, top - 3.0, 3.0, 4.0), OUT)
-			cv.draw_rect(Rect2(x + ex + 1.0, top - 2.0, 1.0, 3.0), fur)
+	match String(look[2]):
+		"baker":
+			# Колпак пекаря: белый, с полосой у края.
+			cv.draw_rect(Rect2(x, top - 6.0, SELLER_W, 7.0), OUT)
+			cv.draw_rect(Rect2(x + 1.0, top - 5.0, SELLER_W - 2.0, 5.0), Color("#FFFCF6"))
+			cv.draw_rect(Rect2(x + 1.0, top - 1.0, SELLER_W - 2.0, 1.0), Color("#E0D6C4"))
+		"ushanka":
+			# Ушанка, как у котиков Снега (Avatar): бурый верх, светлый мех отворота, уши-клапаны
+			# по щекам.
+			cv.draw_rect(Rect2(x, top - 5.0, SELLER_W, 7.0), OUT)
+			cv.draw_rect(Rect2(x + 1.0, top - 4.0, SELLER_W - 2.0, 3.0), Avatar.FUR_HAT)
+			cv.draw_rect(Rect2(x + 1.0, top - 1.0, SELLER_W - 2.0, 2.0), Avatar.FUR_TRIM)
+			cv.draw_rect(Rect2(x + 1.0, top + 1.0, 1.0, 4.0), Avatar.FUR_TRIM)
+			cv.draw_rect(Rect2(x + SELLER_W - 2.0, top + 1.0, 1.0, 4.0), Avatar.FUR_TRIM)
+		_:
+			for ex: float in [1.0, 6.0]:
+				cv.draw_rect(Rect2(x + ex, top - 3.0, 3.0, 4.0), OUT)
+				cv.draw_rect(Rect2(x + ex + 1.0, top - 2.0, 1.0, 3.0), fur)
 	cv.draw_rect(Rect2(x + 3.0, top + 4.0, 1.0, 2.0), look[3])
 	cv.draw_rect(Rect2(x + 6.0, top + 4.0, 1.0, 2.0), look[3])
 	cv.draw_rect(Rect2(x + 4.0, top + 7.0, 2.0, 1.0), Color("#FFAEC9"))
@@ -1735,7 +1792,7 @@ func seller_rect(it: Dictionary) -> Rect2:
 	if look.is_empty():
 		return Rect2()
 	var x: float = float(it["c"]) * C + float(it["w"]) * C - SELLER_W
-	var top: float = floor_y(int(it["f"])) - SELLER_TOP - (6.0 if bool(look[2]) else 3.0)
+	var top: float = floor_y(int(it["f"])) - SELLER_TOP - float(SELLER_HAT.get(String(look[2]), 3.0))
 	return Rect2(x, top, SELLER_W, floor_y(int(it["f"])) - 15.0 - top)
 
 

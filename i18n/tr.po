@@ -15183,6 +15183,10 @@ msgid "[E] — в гости: %s"
 msgstr "[E] — misafirliğe: %s"
 
 #: scripts/ui/hud.gd
+msgid "[E] — в гости: %s, у него лавка"
+msgstr "[E] — misafirliğe: %s, dükkânı var"
+
+#: scripts/ui/hud.gd
 msgid "[E] — в зелёную лавку"
 msgstr "[E] — manava"
 

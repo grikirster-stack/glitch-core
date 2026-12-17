@@ -1055,14 +1055,17 @@ def main():
             for _to, item, count, price in rows:
                 best_buyer[item] = max(best_buyer.get(item, 0.0), price * ml["max"] / count)
         top_price = 0
-        # Редкости (ADR-020 § 6) — те же правила цены, что у товара дня.
-        rows_all = [(item, count, price, False) for goods in cs["goods"].values() for item, count, price in goods]
-        rows_all += [(item, count, price, True) for item, count, price in cs.get("rare", {}).values()]
-        for item, count, price, rare in rows_all:
+        # Редкости (ADR-020 § 6) — те же правила цены, что у товара дня. Лавка курорта у кузнеца
+        # Снега (#1328) — тоже, только труд её товара — по Снегу (where).
+        where = cs.get("where", {})
+        rows_all = [(item, count, price, False, where.get(kind, "city")) for kind, goods in cs["goods"].items()
+                    for item, count, price in goods]
+        rows_all += [(item, count, price, True, where.get(kind, "city")) for kind, (item, count, price) in cs.get("rare", {}).items()]
+        for item, count, price, rare, shop_biome in rows_all:
             top_price = max(top_price, price)
-            # Труд — по Городу; чего в Городе не добыть (шишка, спора) — по самому дешёвому краю.
+            # Труд — по краю лавки; чего там не добыть (шишка, спора в Городе) — по самому дешёвому краю.
             known = [vals[b][item] for b in vals if item in vals[b]]
-            labor = vals["city"].get(item, min(known) if known else None)
+            labor = vals.get(shop_biome, vals["city"]).get(item, min(known) if known else None)
             if labor is None:
                 unknown.append(name(item))
                 continue
@@ -1070,11 +1073,14 @@ def main():
             sell = best_buyer.get(item, 0.0)
             if sell and price / count < sell * cs["resale_markup"]:
                 resale.append(f"{name(item)}: {price / count:.1f} в лавке, {sell:.1f} у покупателя")
-            table.append((name(item) + (" (редкость)" if rare else ""), count, price, labor * count))
+            mark = " (редкость)" if rare else (f" ({BIOME_RU.get(shop_biome, shop_biome)})" if shop_biome != "city" else "")
+            table.append((name(item) + mark, count, price, labor * count))
         per_fish.sort()
         limit = cs["fish_seconds"] / cs["labor_markup"]
         rare_note = (f" Раз в {cs['rare_every']} смены одна лавка вместо товара дня кладёт редкость — по кругу лавок."
                      if cs.get("rare") else "")
+        if any(b != "city" for b in where.values()):
+            rare_note += " Лавка курорта у кузнеца Снега — так же, только труд её товара — по Снегу."
         w(f"\nЛавки Города котиков продают за рыбки товар дня — по кругу, смена за сменой.{rare_note} Рыбки в лавках только уходят. "
           f"Правило цены: не меньше {cs['labor_markup']:g} цен труда (рыбка — {cs['fish_seconds']:g} с труда, то есть не больше "
           f"{limit:g} с труда за рыбку) и не меньше {cs['resale_markup']} цен, которые дают покупатели у прилавка игрока и почта.\n")
