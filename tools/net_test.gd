@@ -102,6 +102,7 @@ func _run() -> void:
 	_reached("размеры сообщений", _sizes())
 	_reached("рукопожатие", _handshake_table())
 	_reached("правила сервера", _server_rules())
+	_reached("частота кадров", _rate_rules())   # аудит 2026-12, § 11: запас кадров от игрока
 	_reached("наши миры", _worlds())   # список миров игры и разбор ответа на пробу
 	_reached("петля", await _loop())
 	_reached("схема", _schema())
@@ -1022,6 +1023,43 @@ func _server_rules() -> bool:
 	return true
 
 
+## Частота кадров от игрока (аудит 2026-12, § 11): у ввода и у команд — свой запас. Поток команд
+## срезается до запаса и частоты, обычный ввод 30 раз в секунду не теряет ни кадра, а ввод,
+## накопленный за заминку хоста в 20 с, проходит целиком.
+func _rate_rules() -> bool:
+	print("== Частота кадров от игрока ==")
+	var b: Dictionary = NetS.rate_bucket(0)
+	var passed: int = 0
+	for i in 1000:
+		if NetS.rate_take(b, false, 0):
+			passed += 1
+	ok("поток команд в одну секунду: проходит запас, остальное отброшено", passed == int(NetS.BURST_CMD),
+			"прошло %d из 1000" % passed)
+	var later: int = 0
+	for i in 200:
+		if NetS.rate_take(b, false, 1000000):
+			later += 1
+	ok("через секунду — ещё столько, сколько набежало за неё", later == int(NetS.RATE_CMD), "прошло %d" % later)
+	ok("ввод от потока команд не пустеет", NetS.rate_take(b, true, 1000000))
+	var steady: Dictionary = NetS.rate_bucket(0)
+	var lost: int = 0
+	for i in 1800:   # минута ввода 30 раз в секунду
+		if not NetS.rate_take(steady, true, i * 33334):
+			lost += 1
+	ok("ввод 30 раз в секунду минуту подряд — ни кадра не потеряно", lost == 0, "потеряно %d" % lost)
+	var stall: Dictionary = NetS.rate_bucket(0)
+	for i in 30:
+		NetS.rate_take(stall, true, i * 33334)
+	var backlog: int = 0
+	for i in 600:   # 20 с заминки хоста: всё накопленное — одним кадром
+		if NetS.rate_take(stall, true, 21000000):
+			backlog += 1
+	ok("ввод за 20 с заминки хоста приходит одним кадром и проходит целиком", backlog == 600, "прошло %d из 600" % backlog)
+	print("  ЗАМЕР: запас команд %d, %d в секунду; запас ввода %d, %d в секунду" % [int(NetS.BURST_CMD),
+			int(NetS.RATE_CMD), int(NetS.BURST_INPUT), int(NetS.RATE_INPUT)])
+	return true
+
+
 # ------------------------------------------------------------------ 3. ПЕТЛЯ
 
 var _got: Dictionary = {}      ## узел → {тип: число}
@@ -1441,6 +1479,22 @@ func _loop() -> bool:
 			and _got[host].has("from_%d" % cl[0].my_id()) and _got[host].has("from_%d" % cl[2].my_id()))
 	ok("канал 2: команда клиента у хоста", int(_got[host].get(NetCodec.Msg.CMD, 0)) == 1)
 	ok("клиент не шлёт по каналам хоста (0–1)", int(_got[host].get(NetCodec.Msg.EVENT, 0)) == 0)
+
+	# Поток команд от одного клиента (аудит 2026-12, § 11): хост берёт запас и частоту, лишнее
+	# отбрасывает; команда соседа проходит.
+	var cmd0: int = int(_got[host].get(NetCodec.Msg.CMD, 0))
+	var flood_t0: int = Time.get_ticks_usec()
+	for i in 1000:
+		cl[1].send(NetCodec.Msg.CMD, NetCodec.encode_cmd(2, 1, PackedByteArray()))
+	await _until(func() -> bool: return int(_got[host].get(NetCodec.Msg.CMD, 0)) - cmd0 >= int(NetS.BURST_CMD), 4.0)
+	await _frames(30)
+	var flood_s: float = float(Time.get_ticks_usec() - flood_t0) / 1000000.0
+	var took: int = int(_got[host].get(NetCodec.Msg.CMD, 0)) - cmd0
+	ok("поток 1000 команд: хост принял запас и то, что набежало за %.1f с, остальное отбросил" % flood_s,
+			took >= int(NetS.BURST_CMD) and took <= int(NetS.BURST_CMD + NetS.RATE_CMD * flood_s) + 2, "принято %d" % took)
+	cl[2].send(NetCodec.Msg.CMD, NetCodec.encode_cmd(3, 1, PackedByteArray()))
+	await _until(func() -> bool: return int(_got[host].get(NetCodec.Msg.CMD, 0)) - cmd0 > took, 2.0)
+	ok("команда другого клиента после потока проходит", int(_got[host].get(NetCodec.Msg.CMD, 0)) - cmd0 == took + 1)
 
 	await _synthetic(host, cl)
 
