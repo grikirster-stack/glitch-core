@@ -18902,8 +18902,8 @@ msgid "Добавь датчик «ДЕНЬ» — ночью не откроет
 msgstr "Acrescente um sensor “DIA” — à noite ela não abre."
 
 #: scripts/ui/scheme_book.gd
-msgid "Запомнила «%s»: %s. «Код» на её странице — отправить другу, «В мир» — всем на сервере."
-msgstr "“%s” guardado: %s. “Código” na página dele — mandar para um amigo; “Ao mundo” — para todos no servidor."
+msgid "Запомнила «%s»: %s. Нажми на название — дай ей имя. «Код» — отправить другу, «В мир» — всем на сервере."
+msgstr "“%s” guardado: %s. Pressione o título para dar um nome. “Código” — mandar para um amigo; “Ao mundo” — para todos no servidor."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -18914,6 +18914,14 @@ msgstr "Em rede, toca para todos no mesmo compasso."
 #: scripts/ui/scheme_book.gd
 msgid "Импульс кнопки включает защёлку — она светит дальше сама."
 msgstr "O pulso do botão liga a trava — ela continua brilhando sozinha."
+
+#: scripts/ui/scheme_book.gd
+msgid "Имя схемы"
+msgstr "Nome do projeto"
+
+#: scripts/ui/scheme_book.gd
+msgid "Имя схемы осталось прежним."
+msgstr "O nome do projeto continua o mesmo."
 
 #: scripts/ui/scheme_book.gd
 msgctxt "кнопка схемы"
@@ -19144,6 +19152,10 @@ msgstr "Projeto do gatinho %s — do caderno deste mundo."
 #: scripts/ui/scheme_book.gd
 msgid "Схема не вставилась: %s."
 msgstr "O projeto não foi colado: %s."
+
+#: scripts/ui/scheme_book.gd
+msgid "Схема теперь называется «%s». Так её увидит и друг по коду, и мир по кнопке «В мир»."
+msgstr "O projeto agora se chama “%s”. É assim que um amigo vê pelo código e o mundo vê pelo “Ao mundo”."
 
 #: scripts/ui/scheme_book.gd
 msgid "Схема удалена."
