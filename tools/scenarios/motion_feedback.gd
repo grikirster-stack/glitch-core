@@ -11,8 +11,8 @@ extends ScenarioBase
 ##  * звёзды итога главы звенят по одной, на пике подскока;
 ##  * вес удара: взмах попал — игра на HITSTOP_SEC замирает и идёт дальше сама; ускоренные
 ##    сценарием часы удар не трогает;
-##  * упреждение камеры: на бегу камера смотрит вперёд, встал — возвращается на героя; при «Меньше
-##    глитча и мерцания» упреждения нет.
+##  * камера держит котика: на бегу она не уезжает вперёд (упреждение снято по просьбе
+##    владельца, #1313: от него укачивало, на телефоне подтормаживало).
 
 
 func run() -> void:
@@ -25,7 +25,7 @@ func run() -> void:
 	await _bubble()
 	await _stars()
 	await _hitstop()
-	await _lead()
+	await _steady_camera()
 	finish()
 
 
@@ -252,50 +252,35 @@ func _hitstop() -> void:
 	await wait(0.1)
 
 
-## Упреждение камеры (аудит 2026-12, § 4): на бегу камера смотрит вперёд на LEAD_PX, быстрее —
-## дальше, но не больше LEAD_MAX; медленно — на героя. Настоящий бег по коридору базы: камера
-## уезжает вперёд по ходу и возвращается, когда герой встал. «Меньше глитча и мерцания» и
-## сценарий без разрешения — без упреждения.
-func _lead() -> void:
+## Камера держит котика (#1313): упреждение по ходу движения (#1232) снято — от него укачивало,
+## на телефоне в тяжёлых сценах подтормаживало, а у края карты кадр уезжал за край мира.
+## Настоящий бег по коридору базы — с разрешением «живых» эффектов, как у игрока: смещения у
+## камеры нет ни на бегу, ни после остановки (трясучки тут нет — героя никто не бьёт).
+func _steady_camera() -> void:
 	var cam: Camera2D = player.camera
 	if cam == null:
 		ok("у героя есть камера", false)
 		return
 	Game.feel_in_scenario = true
-	var v0: Vector2 = player.vel
-	player.vel = Vector2(Player.SPEED, 0.0)
-	var run: float = player.lead_target()
-	player.vel = Vector2(-Player.SPRINT_SPEED * 1.5, 0.0)
-	var fast: float = player.lead_target()
-	player.vel = Vector2(Player.SPEED * Player.LEAD_FROM * 0.9, 0.0)
-	var slow: float = player.lead_target()
-	ok("бег — вперёд на %d px, быстрее — дальше, но не больше %d, медленно — на героя" % [int(Player.LEAD_PX),
-			int(Player.LEAD_MAX)], is_equal_approx(run, Player.LEAD_PX) and is_equal_approx(fast, -Player.LEAD_MAX)
-			and is_zero_approx(slow), "%.1f / %.1f / %.1f" % [run, fast, slow])
-	var calm0: bool = GlitchFx.calm
-	GlitchFx.calm = true
-	player.vel = Vector2(Player.SPEED, 0.0)
-	var calm: float = player.lead_target()
-	GlitchFx.calm = calm0
-	Game.feel_in_scenario = false
-	var off: float = player.lead_target()
-	Game.feel_in_scenario = true
-	ok("«Меньше глитча и мерцания» и сценарий без разрешения — без упреждения", is_zero_approx(calm)
-			and is_zero_approx(off))
-	player.vel = v0
-	# Настоящий бег: коридор базы ровный, постройки с него убираем.
+	Game.time_of_day = 0.3   # день: тени не нападают, трясучки от удара нет
 	var base: int = stand_in_corridor(0)
 	for x in range(World.beacon_cell.x + 1, World.beacon_cell.x + 18):
 		remove_machine(Vector2i(x, base - 1))
 	await wait(0.3)
 	clear_input()
+	var x0: float = player.global_position.x
+	var most: Dictionary = {"px": 0.0}
 	hold(KEY_D)
-	await wait(1.0)
-	var ahead: float = cam.offset.x
+	hold(KEY_SHIFT)
+	await wait_until(func() -> bool:
+		most["px"] = maxf(float(most["px"]), cam.offset.length())
+		return false, 1.0)
+	var ran: float = player.global_position.x - x0
+	release(KEY_SHIFT)
 	release(KEY_D)
-	await wait(1.2)
-	var back: float = cam.offset.x
-	ok("на бегу камера уехала вперёд по ходу, встал — вернулась на героя", ahead >= Player.LEAD_PX * 0.75
-			and absf(back) < 1.0, "на бегу %.1f px, стоя %.1f px" % [ahead, back])
-	print("  ЗАМЕР: упреждение на бегу через 1 с — %.0f px, через 1,2 с после остановки — %.0f px" % [ahead, back])
+	await wait_until(func() -> bool:
+		most["px"] = maxf(float(most["px"]), cam.offset.length())
+		return false, 0.8)
+	ok("на бегу камера не уезжает вперёд: котик по центру, смещения нет", ran > 64.0
+			and float(most["px"]) < 0.01, "пробежал %.0f px, смещение камеры до %.1f px" % [ran, float(most["px"])])
 	Game.feel_in_scenario = false
