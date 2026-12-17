@@ -40,13 +40,6 @@ const HIT_FLASH: float = 0.30
 const HIT_SHAKE: float = 0.22
 ## Вес удара (аудит 2026-12, § 4): попал взмахом — игра на столько секунд замирает (Game.hit_stop).
 const HITSTOP_SEC: float = 0.035
-## Упреждение камеры (аудит 2026-12, § 4): на бегу камера смотрит вперёд на LEAD_PX, быстрее —
-## дальше, но не больше LEAD_MAX; медленнее LEAD_FROM скорости бега — на героя. Смещение
-## догоняет цель со скоростью LEAD_RATE px/с: разворот — плавный проезд, а не рывок.
-const LEAD_PX: float = 40.0
-const LEAD_MAX: float = 64.0
-const LEAD_FROM: float = 0.4
-const LEAD_RATE: float = 80.0
 ## Размах трясучки в первый миг, пикселей мира; дальше гаснет по квадрату.
 const SHAKE_PX: float = 4.0
 ## Минимальный интервал между шагами, с. Отсекает «пулемёт» на бегу.
@@ -193,8 +186,6 @@ var auto_steps: int = 0
 var _stun: float = 0.0
 var _hit_flash: float = 0.0
 var _shake: float = 0.0
-## Упреждение камеры сейчас, px по x (lead_target).
-var _lead: float = 0.0
 var _noise_level: float = 0.0
 var _step_gap: float = 0.0
 ## Клавиша прошлого кадра: E срабатывает по фронту нажатия.
@@ -4112,41 +4103,21 @@ func _wall_height(dir: int) -> int:
 
 ## Короткая трясучка камеры после урона — читается, но не мешает играть. Смещение — две
 ## волны под затухающей силой: случайная точка каждый кадр «зудит», как помехи, а волна
-## читается как толчок. Под ней — упреждение по ходу движения (lead_target). В режиме «Меньше
-## глитча и мерцания» камера стоит на герое: ни трясучки, ни упреждения.
+## читается как толчок. В режиме «Меньше глитча и мерцания» камера стоит на месте.
 func _update_shake(dt: float) -> void:
-	if camera == null:   # СЕТЬ (ADR-002): у чужого героя камеры нет
+	if camera == null or GlitchFx.calm:   # СЕТЬ (ADR-002): у чужого героя камеры нет
 		_shake = 0.0
+		if camera != null and camera.offset != Vector2.ZERO:
+			camera.offset = Vector2.ZERO
 		return
-	var shake: Vector2 = Vector2.ZERO
-	if GlitchFx.calm:
-		_shake = 0.0
-	elif _shake > 0.0:
+	if _shake > 0.0:
 		_shake = maxf(0.0, _shake - dt)
 		var k: float = _shake / HIT_SHAKE
 		var t: float = HIT_SHAKE - _shake
 		var wave: Vector2 = Vector2(sin(t * 83.0) + 0.5 * sin(t * 131.0), cos(t * 71.0) + 0.5 * sin(t * 157.0))
-		shake = wave * (SHAKE_PX * k * k / 1.5)
-	_lead = move_toward(_lead, lead_target(), LEAD_RATE * dt)
-	var want: Vector2 = shake + Vector2(_lead, 0.0)
-	if camera.offset != want:
-		camera.offset = want
-
-
-## Куда смотрит камера по ходу движения (аудит 2026-12, § 4: на бегу и на лыжах котик стоял в
-## центре, а смотреть нужно вперёд): на бегу — на LEAD_PX вперёд, на рывке и лыжах — дальше, до
-## LEAD_MAX; стоим, лезем, идём медленно — на героя. Без упреждения: «Меньше глитча и
-## мерцания», редактор карты, показ цели по карточке, герой без сил и сценарии без разрешения
-## (Game.feel_in_scenario: они переводят клетки мира в точки экрана).
-func lead_target() -> float:
-	if GlitchFx.calm or dead or Game.editing or (Game.scenario_mode and not Game.feel_in_scenario):
-		return 0.0
-	if UI.hud != null and bool(UI.hud.get("_card_looking")):
-		return 0.0
-	var k: float = absf(vel.x) / SPEED
-	if k <= LEAD_FROM:
-		return 0.0
-	return signf(vel.x) * minf(LEAD_MAX, LEAD_PX * (k - LEAD_FROM) / (1.0 - LEAD_FROM))
+		camera.offset = wave * (SHAKE_PX * k * k / 1.5)
+	elif camera.offset != Vector2.ZERO:
+		camera.offset = Vector2.ZERO
 
 
 ## Звук шага: фаза шага — каждый переход через PI в walk_anim.
