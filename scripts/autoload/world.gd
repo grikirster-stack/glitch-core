@@ -454,7 +454,9 @@ func generate(p_seed: int) -> void:
 		if get_tile(x, top - 1) != IDs.T.AIR:
 			continue
 		var r: float = rng.randf()
-		if r < 0.045 and biome != Biomes.SNOW and biome != Biomes.HELL:
+		# В Ёлочном лесу (#1245) кочек мха вдвое больше: подстилка под елями.
+		var moss_k: float = 0.09 if biome == Biomes.FOREST else 0.045
+		if r < moss_k and biome != Biomes.SNOW and biome != Biomes.HELL:
 			set_tile_raw(x, top - 1, IDs.T.MOSS)
 		# r < 0.060 — раньше светокристалл на лугу. Теперь светильник один — фонарь, а
 		# фонари в поле не растут: бросок оставлен, чтобы мир на том же сиде не сдвинулся.
@@ -5750,6 +5752,7 @@ const VILLAGE_MODE_SALT: int = 0x48494445   # «HIDE»
 const VILLAGE_MODE_ODDS: Dictionary = {
 	"meadow": [0.4, 0.3, 0.3], "snow": [0.25, 0.25, 0.5], "mushroom": [0.3, 0.3, 0.4],
 	"mountains": [0.2, 0.5, 0.3], "hell": [0.2, 0.5, 0.3], "city": [1.0, 0.0, 0.0],
+	"forest": [0.5, 0.2, 0.3],   # Ёлочный лес: деревня чаще в чаще, на траве
 }
 ## Спрятанная деревня — подальше от лагеря: с лагеря не видно.
 const VILLAGE_HIDE_OFFSETS: Array[int] = [110, -110, 125, -125, 140, -140, 155, -155, 170, -170,
@@ -7457,7 +7460,10 @@ func _place_plants() -> void:
 				break
 		if not ok_spot:
 			continue
-		_add_plant(String(kinds[r.randi_range(0, kinds.size() - 1)]), x, ground)
+		var wild_kind: String = String(kinds[r.randi_range(0, kinds.size() - 1)])
+		if Plant.is_low(wild_kind) and get_tile(x, ground - 1) != IDs.T.AIR:
+			continue   # низкое растение (боровики) кочка мха накрыла бы целиком
+		_add_plant(wild_kind, x, ground)
 		taken.append(x)
 	var own_kinds: Array = WorldPack.plant_kinds()
 	if Biomes.native_trees(biome) and (own_kinds.is_empty() or own_kinds.has("palm")):
@@ -7488,6 +7494,14 @@ func _place_plants() -> void:
 	# если он их называет. Досаженные деревья встают после них — в самом конце и не вплотную.
 	if own_kinds.is_empty() or own_kinds.has("cow"):
 		_place_pie_plants("cow", taken, COW_PLANTS)
+	# Ёлочный лес (#1245, docs/forest.md): боровики и частокол елей по всему краю. За коровками:
+	# номера всех прежних растений остаются теми же. Боровики — раньше елей: ели встают через
+	# 4–6 столбцов, и грибу (не ближе трёх к стволу) между ними места бы не осталось; так ели
+	# обступают грибные места.
+	if (biome == Biomes.FOREST and own_kinds.is_empty()) or own_kinds.has("boletus"):
+		_place_pie_plants("boletus", taken, FOREST_MUSHROOMS)
+	if biome == Biomes.FOREST and own_kinds.is_empty():
+		_place_forest(taken)
 	# Досадить деревья до нижней границы (#925) — самыми последними: номера всех прежних
 	# растений остаются теми же. В свой мир сервера с собственным списком растений не идут.
 	if Biomes.native_trees(biome) and own_kinds.is_empty():
@@ -7567,6 +7581,51 @@ const PIE_PLANT_GAP: int = 3
 const PIE_PLANT_SNUG: int = 5
 ## Коровки-котики (#1216): три на мир, первые две — по одной с каждой стороны от лагеря.
 const COW_PLANTS: Dictionary = {"count": 3, "salt": 0x434F5753, "near": Vector2i(32, 110)}   # «COWS»
+## Боровики Ёлочного леса (#1245): грибные места под елями, первые два — недалеко от лагеря, по
+## одному с каждой стороны (ближе 27 клеток низкие растения не встают: _pie_plant_spot).
+const FOREST_MUSHROOMS: Dictionary = {"count": 14, "salt": 0x424F4C45, "near": Vector2i(27, 60)}   # «BOLE»
+## Частокол елей (#1245): шаг между стволами — от и до столбцов; у лагеря — площадка базы
+## (±13 клеток), ели встают сразу за ней и видны с посадки.
+const FOREST_STEP: Vector2i = Vector2i(4, 6)
+const FOREST_CAMP: int = 15
+const FOREST_SALT: int = 0x46525354   # «FRST»
+
+
+## Ёлочный лес: ели по всей ровной траве края через FOREST_STEP столбцов — мимо двора, Мурграда,
+## мостовой и воды, не ближе трёх столбцов к другому стволу. Свой ГСЧ: остальной мир на том
+## же сиде не сдвигается. Ель встаёт и на склоне в клетку — лес не только на ровном.
+func _place_forest(taken: Array[int]) -> void:
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = int(world_seed) ^ FOREST_SALT
+	var x: int = 6 + r.randi_range(0, FOREST_STEP.y)
+	while x < W - 7:
+		if _forest_spot(x, taken):
+			# late — как деревья, досаженные до нижней границы: стоят в конце списка растений.
+			var fir: Plant = _add_plant("spruce", x, surface[x])
+			fir.late = true
+			taken.append(x)
+			x += r.randi_range(FOREST_STEP.x, FOREST_STEP.y)
+		else:
+			x += 1
+
+
+## Годится ли столбец x под ель частокола: трава не у двора, не в Мурграде и не на мостовой,
+## не ниже моря, соседние столбцы — не круче клетки, над землёй есть место стволу.
+func _forest_spot(x: int, taken: Array[int]) -> bool:
+	if x < 6 or x > W - 7 or absi(x - W / 2) <= FOREST_CAMP or is_paved(x):
+		return false
+	if village_cell.x >= 0 and absi(x - village_cell.x) <= VILLAGE_HALF + 4:
+		return false
+	var ground: int = surface[x]
+	if get_tile(x, ground) != IDs.T.GRASS or ground > SEA_LEVEL:
+		return false
+	for t in taken:
+		if absi(t - x) < 3:
+			return false
+	for c in range(x - 1, x + 2):
+		if absi(surface[c] - ground) > 1 or get_tile(c, surface[c] - 1) != IDs.T.AIR:
+			return false
+	return _plant_room(Vector2i(x, ground))
 
 
 ## Низкие растения вида kind по правилам колосков и гнёзд; spec — их число, соль и где первые

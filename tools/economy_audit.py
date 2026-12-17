@@ -29,7 +29,8 @@ ORE_TILE = {"COAL": "COAL_ORE", "COPPER_ORE": "COPPER_ORE", "IRON_ORE": "IRON_OR
             "SCRAP": "SCRAP_ORE", "SAND": "SAND", "LAMP": "LIGHT_CRYSTAL", "ICE": "ICE", "SULFUR": "SULFUR_ORE"}
 PLANT_RU = {"sakura": "сакура", "apple": "яблоня", "bush": "куст", "palm": "пальма", "spruce": "ёлочка", "mushroom": "гигантский гриб",
             "rubber": "каучуковое дерево", "wheat": "колоски", "nest": "гнездо пыхтунов", "cow": "коровка-котик"}
-BIOME_RU = {"meadow": "Мурград", "snow": "Снег", "mushroom": "Грибной лес", "city": "Город", "mountains": "Горы", "hell": "Адский край"}
+BIOME_RU = {"meadow": "Мурград", "snow": "Снег", "mushroom": "Грибной лес", "city": "Город", "mountains": "Горы", "hell": "Адский край",
+            "forest": "Ёлочный лес"}
 
 
 def dig(hard):

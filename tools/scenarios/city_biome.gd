@@ -244,7 +244,7 @@ func _ground() -> void:
 			and (World.get_tile(out, World.surface[out]) != IDs.T.GRASS
 			or World.cell_atlas(out, World.surface[out]) == _grass_cell(out, 0)), "колонка %d" % out)
 	ok("мостовая в атласе — не трава луга", _grass_cell(span.x + 2, DB.BIO_PAVED) != _grass_cell(span.x + 2, 0)
-			and DB.BIOMES == DB.BIO_PAVED + 1)
+			and DB.BIOMES > DB.BIO_PAVED)
 	# Камень мостовой — сиреневато-серый, не горчичный лишайник: первый ряд клетки.
 	var tile: Image = DB.variant_image(IDs.T.GRASS, DB.BIO_PAVED, 0, 1)
 	var grass: Image = DB.variant_image(IDs.T.GRASS, 0, 0, 1)

@@ -249,8 +249,11 @@ func planet_pos(i: int) -> Vector2:
 	return lens_center() + Vector2(k * r * 0.72, r * (0.2 * sin(float(i) * 1.7 + 0.4) + 0.02)).round()
 
 
+## Миров больше шести (Ёлочный лес, #1245) — планеты чуть мельче: цепочка влезает в линзу и
+## планеты не налезают друг на друга.
 func planet_r(i: int) -> float:
-	return roundf(lens_r() * [0.13, 0.105, 0.115, 0.125, 0.11, 0.125][i % 6])
+	var k: float = minf(1.0, 6.0 / float(maxi(1, Biomes.ORDER.size())))
+	return roundf(lens_r() * [0.13, 0.105, 0.115, 0.125, 0.11, 0.125, 0.12][i % 7] * k)
 
 
 func close_rect() -> Rect2:
@@ -406,6 +409,13 @@ func _draw_planet(i: int, v) -> void:
 					draw_colored_polygon(PackedVector2Array([Vector2(bx, by), Vector2(bx + r * 0.22, by - r * 0.5),
 							Vector2(bx + r * 0.44, by)]), Color("#5E6878"))
 					draw_rect(Rect2(Vector2(bx + r * 0.2, by - r * 0.5).round(), Vector2(2, 2)), Color.WHITE)
+			Biomes.FOREST:
+				# Ёлочный лес: тёмные ёлочки по всей планете.
+				for k in 6:
+					var o6: Vector2 = Vector2(rng.randf_range(-0.6, 0.5), rng.randf_range(-0.5, 0.5)) * r
+					var tp: Vector2 = (p + o6).round()
+					draw_colored_polygon(PackedVector2Array([tp + Vector2(-3, 3), tp + Vector2(0, -4), tp + Vector2(3, 3)]),
+							Color("#1E5A3A"))
 			Biomes.HELL:
 				for k in 4:
 					var o5: Vector2 = Vector2(rng.randf_range(-0.6, 0.3), rng.randf_range(-0.6, 0.5)) * r

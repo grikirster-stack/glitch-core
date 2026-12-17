@@ -100,7 +100,7 @@ func _catch() -> void:
 	ok("строка: «В сачке — %s!», с первым пером — как им взмахнуть" % name, note_has("В сачке — %s!" % name)
 			and note_has("взмахни правой кнопкой мыши") and player.feather_told, _notes())
 	ok("птица — в птичьем альбоме, строка со счётом", BirdAlbum.has(World.biome) and BirdAlbum.count() == 1
-			and note_has("В птичьем альбоме новая птичка: %s. Собрано 1 из 6." % name), _notes())
+			and note_has("В птичьем альбоме новая птичка: %s. Собрано 1 из %d." % [name, BirdAlbum.lands().size()]), _notes())
 	# Отпущенную не поймать и не сбить: взмах мимо, пера больше нет.
 	await wait(0.5)
 	await _slash(bird.global_position if is_instance_valid(bird) else player.global_position + Vector2(30.0, -14.0))

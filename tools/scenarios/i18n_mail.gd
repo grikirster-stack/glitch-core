@@ -57,7 +57,8 @@ func run() -> void:
 			and dawn.ends_with("The rocket didn't take off: launch needs %d coal in the chest by the pad." % Balance.MAIL_FUEL))
 	ok("письмо мира созвездия — с именем соседа: «%s»" % _first(en, "world_letter"),
 			_first(en, "world_letter") == "Letter from the world “nowhere”: “The neighbour: thank you! The parcel is already in use.”")
-	ok("письма краёв переведены: %d" % letters.size(), letters.size() == 24 and not has_cyrillic("".join(letters)), " | ".join(letters.slice(0, 3)))
+	ok("письма краёв переведены: %d" % letters.size(), letters.size() == Mail.LETTERS.size() * 4
+			and not has_cyrillic("".join(letters)), " | ".join(letters.slice(0, 3)))
 	ok("снова по-русски — те же строки", back == ru, "%d → %d строк" % [ru.size(), back.size()])
 	remove_machine(_pad.cell)
 	finish()

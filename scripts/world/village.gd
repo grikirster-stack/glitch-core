@@ -64,10 +64,12 @@ const BIOME_FIRST: Dictionary = {
 	"city": {"q": [IDs.I.PIE, 3], "hello": CITY_HELLO, "r": [IDs.I.LAMP, 6]},
 	"mountains": {"q": [IDs.I.IRON_ORE, 12], "hello": MOUNT_HELLO, "r": [IDs.I.CHEST, 3]},
 	"hell": {"q": [IDs.I.LAMP, 6], "hello": HELL_HELLO, "r": [IDs.I.GLASS, 16]},
+	"forest": {"q": [IDs.I.MUSHROOM, 8], "hello": FOREST_HELLO},
 }
 const CITY_HELLO: String = "Мур, внучек! В Городе праздник — испеки вишнёвые пироги! Мука — из колосков, яйца — в гнёздах пыхтунов, вишни — на сакурах, печку топят углём."   # i18n: таблица
 const MOUNT_HELLO: String = "Ох, внучек, в горах руды — хоть отбавляй! Кузне нужно железо."   # i18n: таблица
 const HELL_HELLO: String = "Кхе-кхе, внучек! Тут от дыма темно — принеси фонарей, развесим по улице."   # i18n: таблица
+const FOREST_HELLO: String = "Ох, внучек, в лесу грибная пора! Принеси боровиков — они прячутся под ёлками."   # i18n: таблица
 ## Одёжка жителей в биоме (индекс аксессуара котика): шарфики в снегу, шляпки в грибах.
 const BIOME_ACC: Dictionary = {"snow": 0, "mushroom": 4}
 

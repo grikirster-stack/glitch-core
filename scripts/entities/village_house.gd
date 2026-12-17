@@ -114,7 +114,7 @@ const BIOME_LOOK: Dictionary = {
 ## Летом с крыши и над дверью свисает плющ, зимой — снег шапкой, сосульки, снег на арках
 ## окон и снеговик у дома; в Горах — каменный цоколь и снег на крыше. Капсула Зелёнчика,
 ## нора разведчика и Город котиков — своей архитектуры.
-const CABIN_BIOMES: Array = ["meadow", "snow", "mountains"]
+const CABIN_BIOMES: Array = ["meadow", "snow", "mountains", "forest"]
 const CABIN_KINDS: Array = ["elder", "smith", "hero", "garden", "stars"]
 ## Дверь и рамы сруба с рисунка детей — тёмное дерево (брёвна и крыша — CABIN_LOOKS).
 const CABIN_DOOR: Color = Color("#56331F")
@@ -364,11 +364,14 @@ func floors() -> int:
 	return maxi(1, n)
 
 
-## Летний сруб (плющ) или зимний (снег, сосульки, снеговик).
+## Летний сруб (плющ) или зимний (снег, сосульки, снеговик). Сруб Ёлочного леса (#1245) —
+## летний: плющ, а у стены поленница.
 func season() -> String:
 	if not cabin():
 		return ""
-	return "summer" if Village.biome == "meadow" else ("winter" if Village.biome == "snow" else "alpine")
+	if Village.biome == "meadow" or Village.biome == "forest":
+		return "summer"
+	return "winter" if Village.biome == "snow" else "alpine"
 
 
 ## На скатах дома лежит снег (рисунок — _snow_heavy, _snow_cap и снег на навесе крыльца): у
@@ -1873,6 +1876,10 @@ func _draw_biome_outside() -> void:
 			_ivy_eaves()
 			if not bool(deco.get("porch", false)):
 				_ivy_door()   # у крыльца плющ вьётся по навесу (_porch)
+			if Village.biome == "forest":
+				var wood_side: int = _free_side()
+				if wood_side != 0:
+					_woodpile(Vector2(-24.0 if wood_side < 0 else wall_w() + 3.0, 0.0))
 			return
 		"winter":
 			_snowdrifts()

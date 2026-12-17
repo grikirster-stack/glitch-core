@@ -78,6 +78,8 @@ static func color_of(st: String) -> Color:
 			return Color("#FF8A2A")
 		"sand":
 			return Color("#E0B868")
+		"cone":
+			return Color("#9A6A3E")
 	return STEEL
 
 
@@ -345,6 +347,14 @@ func _draw_style(c: Color) -> void:
 			draw_rect(Rect2(-1, -1, 3, 2), c)
 			draw_rect(Rect2(-1, -2, 2, 1), c.lightened(0.25))
 			draw_rect(Rect2(1, 0, 1, 1), c.darkened(0.3))
+		"cone":
+			# Шишка клана Хвои (Ёлочный лес, #1245): бурый овал с чешуйками, вращаясь — то стоя,
+			# то лёжа.
+			var sz: Vector2 = Vector2(3, 5) if not turn else Vector2(5, 3)
+			draw_rect(Rect2(-sz * 0.5 - Vector2(1, 1), sz + Vector2(2, 2)).abs(), OUT)
+			draw_rect(Rect2(-sz * 0.5, sz).abs(), c)
+			for p in ([Vector2(-1, -1), Vector2(0, 1)] if not turn else [Vector2(-1, -1), Vector2(1, 0)]):
+				draw_rect(Rect2(p, Vector2(1, 1)), c.lightened(0.35))
 		"fire":
 			var lick: float = -1.0 if turn else 0.0
 			draw_rect(Rect2(-2, -2, 5, 5), Color("#7A2418"))

@@ -5931,6 +5931,14 @@ msgstr "coruja-das-neves"
 msgid "снежная сова — в Снегу"
 msgstr "coruja-das-neves — em Neve"
 
+#: scripts/core/bird_album.gd
+msgid "филин"
+msgstr "bufo-real"
+
+#: scripts/core/bird_album.gd
+msgid "филин — в Ёлочном лесу"
+msgstr "bufo-real — na Floresta de Pinheiros"
+
 #: scripts/core/call_plan.gd
 msgid "{who} вернулся из рейсов и проголодался."
 msgstr "{who} voltou das viagens e está com fome."
@@ -9348,6 +9356,11 @@ msgstr "Pinheirinho"
 
 #. название растения (как предмет — с заглавной только первое слово) и строки у него
 #: scripts/entities/plant.gd
+msgid "Боровики"
+msgstr "Porcini"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
 msgid "Гигантский гриб"
 msgstr "Cogumelo gigante"
 
@@ -9355,6 +9368,16 @@ msgstr "Cogumelo gigante"
 #: scripts/entities/plant.gd
 msgid "Гнездо пыхтунов"
 msgstr "Ninho de bufadores"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "Грибницу не рубят: собери боровики [E] — вырастут новые."
+msgstr "Não corte o micélio: colha os porcini [E] — nascem outros."
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "Грибы просят в деревне, а Корневой червь их любит"
+msgstr "Na vila pedem cogumelos, e a minhoca das raízes adora"
 
 #. название растения (как предмет — с заглавной только первое слово) и строки у него
 #: scripts/entities/plant.gd
@@ -9428,6 +9451,11 @@ msgstr "pegar os ovos"
 
 #. название растения (как предмет — с заглавной только первое слово) и строки у него
 #: scripts/entities/plant.gd
+msgid "грибы ещё не выросли"
+msgstr "os cogumelos ainda não cresceram"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
 msgid "колоски ещё зреют"
 msgstr "as espigas ainda estão amadurecendo"
 
@@ -9449,6 +9477,11 @@ msgstr "plantado pelo gatinho %s"
 #: scripts/entities/plant.gd
 msgid "пыхтуны ещё не снесли яйцо"
 msgstr "os bufadores ainda não botaram ovo"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "собрать грибы"
+msgstr "colher cogumelos"
 
 #. название растения (как предмет — с заглавной только первое слово) и строки у него
 #: scripts/entities/plant.gd
@@ -13867,6 +13900,12 @@ msgstr "cogumelos mais altos que as casinhas e vaga-lumes"
 #. что есть в краю — после «Там …» и «Мы здесь — …»: «луга, сакуры и Мурград»
 #: scripts/net/world_list.gd
 #: scripts/world/biomes.gd
+msgid "густой ельник, мох и грибы под ёлками"
+msgstr "pinheiral denso, musgo e cogumelos sob os pinheiros"
+
+#. что есть в краю — после «Там …» и «Мы здесь — …»: «луга, сакуры и Мурград»
+#: scripts/net/world_list.gd
+#: scripts/world/biomes.gd
 msgid "кварталы в четыре этажа, ратуша с часами и пекарня"
 msgstr "prédios de quatro andares, uma prefeitura com relógio e uma padaria"
 
@@ -16893,12 +16932,12 @@ msgid "Все восемь цветков выросли у тебя: герба
 msgstr "Você cultivou as oito flores: o herbário está completo!"
 
 #: scripts/ui/journal_panel.gd
-msgid "Все шесть краёв в книге: ты сварил зелье в каждом краю Мурры!"
-msgstr "As seis terras estão no livro: você fez a poção em cada terra de Murra!"
+msgid "Все края в книге: ты сварил зелье в каждом краю Мурры!"
+msgstr "Todas as terras estão no livro: você fez a poção em cada terra de Murra!"
 
 #: scripts/ui/journal_panel.gd
-msgid "Все шесть птиц в альбоме — со всех краёв Мурры!"
-msgstr "Os seis pássaros estão no álbum — de cada terra de Murra!"
+msgid "Все птицы в альбоме — со всех краёв Мурры!"
+msgstr "Todos os pássaros estão no álbum — de cada terra de Murra!"
 
 #: scripts/ui/journal_panel.gd
 msgid "ГДЕ ВЗЯТЬ"
@@ -19310,6 +19349,11 @@ msgstr "das Dunas"
 
 #. зачем котики края так одеты — уведомление при посадке котолёта
 #: scripts/world/biome_style.gd
+msgid "В Ёлочном лесу котики в колпачках-ёлочках — среди елей их и не заметишь!"
+msgstr "Na Floresta de Pinheiros os gatinhos usam gorrinhos-pinheiro — no meio dos pinheiros nem dá para ver!"
+
+#. зачем котики края так одеты — уведомление при посадке котолёта
+#: scripts/world/biome_style.gd
 msgid "В Адском краю жарко и дымно — огнеупорный шлем и респиратор!"
 msgstr "Na Terra da Lava é quente e cheio de fumaça — capacete à prova de fogo e respirador!"
 
@@ -19357,6 +19401,16 @@ msgstr "A terra está tremendo… uma minhoca grande está perto! Ela é cega e 
 #: scripts/world/biome_style.gd
 msgid "Каменный червь"
 msgstr "Minhoca de pedra"
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Корневой червь"
+msgstr "Minhoca das raízes"
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Корни шевелятся… рядом Корневой червь! Слепой, идёт на шум, боится света; камень не прогрызёт."
+msgstr "As raízes estão se mexendo… uma minhoca das raízes está perto! Ela é cega, vai atrás do barulho e tem medo de luz; não atravessa pedra."
 
 #. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
 #: scripts/world/biome_style.gd
@@ -19427,6 +19481,15 @@ msgstr "Minhoca dos canos"
 #: scripts/world/biome_style.gd
 msgid "Трубы гудят… рядом Трубный червь! Слепой, идёт на шум, боится света; камень не прогрызёт."
 msgstr "Os canos estão zumbindo… uma minhoca dos canos está perto! Ela é cega, vai atrás do barulho e tem medo de luz; não atravessa pedra."
+
+#. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
+#: scripts/world/biome_style.gd
+msgid "Хвои"
+msgstr "das Agulhas"
+
+#: scripts/world/biomes.gd
+msgid "Ёлочный лес"
+msgstr "Floresta de Pinheiros"
 
 #: scripts/world/biomes.gd
 msgid "Адский край"
@@ -20333,6 +20396,10 @@ msgid "%s. Смена %d."
 msgstr "%s. Dia %d."
 
 #: scripts/world/graves.gd
+msgid "В Ёлочном лесу"
+msgstr "Na floresta de pinheiros"
+
+#: scripts/world/graves.gd
 msgid "В Адском краю"
 msgstr "Na Terra da Lava"
 
@@ -20605,6 +20672,14 @@ msgid "{keeper}: спасибо! Посылка уже в деле."
 msgstr "{keeper}: obrigado! O pacote já está sendo usado."
 
 #: scripts/world/mail.gd
+msgid "Ёлочного леса"
+msgstr "da Floresta de Pinheiros"
+
+#: scripts/world/mail.gd
+msgid "Ёлочному лесу"
+msgstr "a Floresta de Pinheiros"
+
+#: scripts/world/mail.gd
 msgid "Адского края"
 msgstr "da Terra da Lava"
 
@@ -20653,12 +20728,20 @@ msgid "Грибы светятся ярче, когда мы поём. Пров�
 msgstr "Os cogumelos brilham mais quando a gente canta. Comprovado!"
 
 #: scripts/world/mail.gd
+msgid "Ели шумят тебе «спасибо» — мы проверили, так и шумят."
+msgstr "Os pinheiros sussurram “obrigado” para você — conferimos, é isso mesmo."
+
+#: scripts/world/mail.gd
 msgid "Звёздочка видела твою ракету в телескоп и загадала желание."
 msgstr "A Estrelinha viu o seu foguete pelo telescópio e fez um pedido."
 
 #: scripts/world/mail.gd
 msgid "Из твоей посылки вышел мостик через ручей — приходи гулять!"
 msgstr "O seu pacote virou uma pontezinha sobre o riacho — venha passear!"
+
+#: scripts/world/mail.gd
+msgid "Из твоей посылки вышли новые топоры — поленница до крыши!"
+msgstr "Do seu pacote saíram machados novos — a pilha de lenha chega ao telhado!"
 
 #: scripts/world/mail.gd
 msgid "Котята слепили снежного кота и назвали его в твою честь."
@@ -20713,6 +20796,10 @@ msgid "Развесили всё вдоль улицы — дым больше �
 msgstr "Penduramos tudo ao longo da rua — a fumaça não dá mais medo."
 
 #: scripts/world/mail.gd
+msgid "Развесили фонари по тропинкам — под ёлками больше не страшно."
+msgstr "Penduramos lanternas pelas trilhas — sob os pinheiros não dá mais medo."
+
+#: scripts/world/mail.gd
 msgid "Рыжик сковал подкову на удачу — пусть ракета летает ровно."
 msgstr "O Canela forjou uma ferradura da sorte — que o foguete voe reto."
 
@@ -20731,6 +20818,10 @@ msgstr "de Neve"
 #: scripts/world/mail.gd
 msgid "Снегу"
 msgstr "Neve"
+
+#: scripts/world/mail.gd
+msgid "Собрали корзину боровиков и сварили суп за твоё здоровье."
+msgstr "Enchemos uma cesta de porcini e fizemos sopa à sua saúde."
 
 #: scripts/world/mail.gd
 msgid "Спасибо! Печка тёплая, мурчим всей избушкой."
@@ -21109,6 +21200,10 @@ msgstr "Ai, meu bem! O Fofinho subiu no telhado e tem medo de descer. Vai buscá
 #: scripts/world/village.gd
 msgid "Ох, внучек, в горах руды — хоть отбавляй! Кузне нужно железо."
 msgstr "Ai, meu bem, nas montanhas tem minério de sobra! A forja precisa de ferro."
+
+#: scripts/world/village.gd
+msgid "Ох, внучек, в лесу грибная пора! Принеси боровиков — они прячутся под ёлками."
+msgstr "Ai, meu bem, é época de cogumelos na floresta! Traga porcini — eles se escondem sob os pinheiros."
 
 #: scripts/world/village.gd
 msgid "Ох, внучек, осторожнее там, на крыше!"

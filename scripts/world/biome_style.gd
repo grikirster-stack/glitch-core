@@ -17,7 +17,8 @@ const DESERT: String = "desert"
 
 ## Одёжка котиков биома: герой и товарищи, жители Мурграда, Большой Мур, двойник.
 ##   hat   — "ushanka" ушанка, "miner" каска с фонариком, "fire" огнеупорный шлем,
-##           "mushroom" грибная шляпка, "cap" кепка горожанина, "" — своя одёжка героя;
+##           "mushroom" грибная шляпка, "cap" кепка горожанина, "fir" колпачок-ёлочка,
+##           "" — своя одёжка героя;
 ##   paws  — "mittens" варежки;
 ##   feet  — "valenki" валенки;
 ##   face  — "respirator" респиратор;
@@ -36,13 +37,15 @@ const OUTFITS: Dictionary = {
 		"why": "В Горах тёмные пещеры — у котиков каски с фонариком."},
 	"hell": {"hat": "fire", "face": "respirator",
 		"why": "В Адском краю жарко и дымно — огнеупорный шлем и респиратор!"},
+	"forest": {"hat": "fir",
+		"why": "В Ёлочном лесу котики в колпачках-ёлочках — среди елей их и не заметишь!"},
 	DESERT: {"face": "respirator", "eyes": "goggles",
 		"why": "В Дюнах песок летит в нос — котики в респираторах и очках."},
 }
 
 ## Клан котиков-ниндзя: окрас (Avatar.CAT_COATS), повязка, звёздочка, одёжка.
 ##   star — "star" стальная, "snowflake" снежинка, "spore" спора, "rock" камешек,
-##          "fire" огонёк, "sand" песчаная (Shuriken рисует).
+##          "fire" огонёк, "sand" песчаная, "cone" шишка (Shuriken рисует).
 ##   roofs — клан знает уступы домов: стоит на карнизах и скатах и лезет за героем на крышу
 ##          (CatMob.ledge_walker, ADR-026, § 9). Это клан Крыш Города котиков.
 ##   clan — имя клана после слова «клана» (родительный падеж) — ключ: переводит строка, где он стоит.
@@ -57,6 +60,7 @@ const NINJA: Dictionary = {
 	"mountains": {"clan": "Скал", "coat": 4, "band": Color("#6E9A3A"), "star": "rock"},
 	"hell": {"clan": "Пепла", "coat": 3, "band": Color("#FF8A2A"), "star": "fire",
 		"outfit": {"face": "respirator"}},
+	"forest": {"clan": "Хвои", "coat": 7, "band": Color("#2F744C"), "star": "cone"},
 	DESERT: {"clan": "Барханов", "coat": 14, "band": Color("#2FA39A"), "star": "sand",
 		"outfit": {"face": "respirator"}},
 }
@@ -66,7 +70,8 @@ const NINJA: Dictionary = {
 ## ли в лаве (lava) и что дрожит, когда он рядом (tip — уведомление); treat — любимое
 ## лакомство: при приручении даёт сразу два сердечка (docs/worms.md).
 ##   deco — "" нет, "icicles" сосульки, "caps" грибочки, "plates" каменные пластины,
-##          "embers" тлеющие трещинки, "bolts" заклёпки, "sand" песчаный гребень.
+##          "embers" тлеющие трещинки, "bolts" заклёпки, "sand" песчаный гребень,
+##          "moss" мох и корешки.
 # i18n: таблица
 # TRANSLATORS: имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
 const WORMS: Dictionary = {
@@ -85,6 +90,9 @@ const WORMS: Dictionary = {
 	"mountains": {"name": "Каменный червь", "treat": IDs.I.COCONUT, "body": Color("#8E929C"), "dark": Color("#5C6068"),
 		"belly": Color("#B8BCC4"), "spot": Color("#7FE6D2"), "deco": "plates", "digs": [IDs.T.STONE, IDs.T.SANDSTONE],
 		"tip": "Скалы гудят… рядом Каменный червь! Грызёт даже камень — спасают стальная стена, руда и свет фонаря."},
+	"forest": {"name": "Корневой червь", "treat": IDs.I.MUSHROOM, "body": Color("#9A7650"), "dark": Color("#6A4E34"),
+		"belly": Color("#C8A880"), "spot": Color("#86B65A"), "deco": "moss",
+		"tip": "Корни шевелятся… рядом Корневой червь! Слепой, идёт на шум, боится света; камень не прогрызёт."},
 	"hell": {"name": "Огненный червь", "treat": IDs.I.COAL, "body": Color("#C4482E"), "dark": Color("#7A2418"),
 		"belly": Color("#FF9A5C"), "spot": Color("#FFE27A"), "deco": "embers", "lava": true,
 		"tip": "Лава булькает… рядом Огненный червь! Плавает в лаве, идёт на шум, боится света; камень не прогрызёт."},
@@ -109,13 +117,15 @@ const BIRDS: Dictionary = {
 		"tip": Color("#F4EEE6"), "eye": Color("#FFE27A"), "beak": Color("#E0C040")},
 	"hell": {"kind": "огнептица", "body": Color("#FF7A2A"), "edge": Color("#5A1A10"),
 		"tip": Color("#FFE27A"), "eye": Color("#FFFFFF"), "beak": Color("#FFE27A"), "horns": true},
+	"forest": {"kind": "филин", "body": Color("#8A6A4A"), "edge": Color("#2A1E16"),
+		"tip": Color("#D8B888"), "eye": Color("#FF9A2A"), "beak": Color("#3A2E28"), "tufts": true},
 	DESERT: {"kind": "гриф", "body": Color("#9A7A5A"), "edge": Color("#2E2218"),
 		"tip": Color("#E8D2B0"), "eye": Color("#F2B84A"), "beak": Color("#E8C8A0")},
 }
 
 ## Тени ядра перенимают кусочек края, где бродят: шапочку на макушку и цвет спор.
 ##   hat — "" нет, "snow" снежная шапка, "mushroom" грибочек, "tophat" цилиндр,
-##         "rock" камешек, "horns" рожки, "sand" песчаная чалма.
+##         "rock" камешек, "horns" рожки, "sand" песчаная чалма, "cone" шишка.
 const PHANTOMS: Dictionary = {
 	"meadow": {"hat": "", "spore": Color(0, 0, 0, 0)},   # прозрачный — свои споры (Phantom.BIO_TIP)
 	"snow": {"hat": "snow", "spore": Color("#E6FAFF")},
@@ -123,18 +133,22 @@ const PHANTOMS: Dictionary = {
 	"city": {"hat": "tophat", "spore": Color("#FFE27A")},
 	"mountains": {"hat": "rock", "spore": Color("#B8C8D8")},
 	"hell": {"hat": "horns", "spore": Color("#FF9A5C")},
+	"forest": {"hat": "cone", "spore": Color("#86B65A")},
 	DESERT: {"hat": "sand", "spore": Color("#F2B84A")},
 }
 
 
 ## Цветочный куст края (Plant «bush»): tint — оттенок кроны (умножается на рисунок),
 ## petal и mid — лепестки и серединка цветка, deco — мелочь поверх:
-##   "snow" снежные шапочки, "embers" тлеющие угольки, "box" клумба-ящик, "" — нет.
+##   "snow" снежные шапочки, "embers" тлеющие угольки, "box" клумба-ящик, "berries"
+##   черника, "" — нет.
 ## Без записи — зелёный куст Мурграда с розовыми цветами.
 const BUSHES: Dictionary = {
 	"city": {"tint": Color("#E6F2D0"), "petal": Color("#FFD84A"), "mid": Color("#FF8A5C"), "deco": "box"},
 	"mountains": {"tint": Color("#8FB8A8"), "petal": Color("#8FB0FF"), "mid": Color("#FFFFFF"), "deco": "snow"},
 	"hell": {"tint": Color("#6E4A44"), "petal": Color("#FF8A2A"), "mid": Color("#FFE27A"), "deco": "embers"},
+	# Ёлочный лес: тёмный черничник, белые лесные цветочки.
+	"forest": {"tint": Color("#7FA488"), "petal": Color("#F4F2FF"), "mid": Color("#FFE27A"), "deco": "berries"},
 }
 
 

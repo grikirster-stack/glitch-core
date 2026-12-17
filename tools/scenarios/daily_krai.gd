@@ -75,13 +75,14 @@ func _calendar() -> void:
 			DailyWorld.weekday({"year": 2026, "month": 12, "day": 13}) == 0 and DailyWorld.weekday(SAT) == 6
 			and DailyWorld.weekday({"year": 2027, "month": 1, "day": 1}) == 5)
 	var round_trip: Array = []
-	for k in 6:
+	for k in 7:
 		var date: Dictionary = DailyWorld.date_of(N)
 		for d in 7 * k:
 			date = _next_day(date)
 		round_trip.append(DailyWorld.krai_of(DailyWorld.number(date)))
-	ok("субботы с 19 декабря — края по кругу котолёта: Снег, Грибной лес, Город котиков, Горы, Адский край, снова Снег",
-			round_trip == [Biomes.SNOW, Biomes.MUSHROOM, Biomes.CITY, Biomes.MOUNTAINS, Biomes.HELL, Biomes.SNOW], str(round_trip))
+	ok("субботы с 19 декабря — края по кругу котолёта: Снег, Грибной лес, Город котиков, Горы, Адский край, Ёлочный лес, снова Снег",
+			round_trip == [Biomes.SNOW, Biomes.MUSHROOM, Biomes.CITY, Biomes.MOUNTAINS, Biomes.HELL, Biomes.FOREST, Biomes.SNOW],
+			str(round_trip))
 	ok("суббота раньше круга, воскресенье, пятница и обычный номер мира — Мурград",
 			DailyWorld.krai_of(20261212) == "" and DailyWorld.krai_of(20261220) == "" and DailyWorld.krai_of(20261218) == ""
 			and DailyWorld.krai_of(31337) == "" and DailyWorld.krai_of(4242) == "" and DailyWorld.krai_of(0) == "")

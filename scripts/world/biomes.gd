@@ -15,9 +15,13 @@ const MUSHROOM: String = "mushroom"
 const CITY: String = "city"
 const MOUNTAINS: String = "mountains"
 const HELL: String = "hell"
+## Ёлочный лес (#1245, docs/forest.md): густой ельник, грибы под ёлками. Последним в цепочке:
+## край, вставленный в середину, оказался бы закрыт у тех, кто уже улетел дальше
+## (Voyage.can_fly_to открывает следующий за самым дальним, где был игрок).
+const FOREST: String = "forest"
 
 ## Цепочка перелётов: стартовый мир Мурграда первым.
-const ORDER: Array[String] = [MEADOW, SNOW, MUSHROOM, CITY, MOUNTAINS, HELL]
+const ORDER: Array[String] = [MEADOW, SNOW, MUSHROOM, CITY, MOUNTAINS, HELL, FOREST]
 ## Заданий деревни в текущем биоме, чтобы открылся следующий по цепочке.
 const TASKS_TO_OPEN: int = 5
 ## Обратный (повторный) рейс в открытый биом: доля полного груза.
@@ -32,6 +36,7 @@ const NAMES: Dictionary = {
 	CITY: "Город котиков",
 	MOUNTAINS: "Горы",
 	HELL: "Адский край",
+	FOREST: "Ёлочный лес",
 }
 ## Одной строкой — что там (подсказка на карте); переводит показ.
 # i18n: таблица
@@ -43,6 +48,7 @@ const BLURBS: Dictionary = {
 	CITY: "кварталы в четыре этажа, ратуша с часами и пекарня",
 	MOUNTAINS: "высокие горы и пещеры с рудой",
 	HELL: "лава, жар и огненные котики",
+	FOREST: "густой ельник, мох и грибы под ёлками",
 }
 ## Цвет кружка на карте биомов.
 const COLORS: Dictionary = {
@@ -52,9 +58,10 @@ const COLORS: Dictionary = {
 	CITY: Color("#F2B866"),
 	MOUNTAINS: Color("#9AA4B4"),
 	HELL: Color("#F0603A"),
+	FOREST: Color("#3E8A5A"),
 }
 ## Значок края 7×7 пикселей (с тёмным контуром — 9×9): дерево Мурграда, снежинка, гриб, домик,
-## горы со снежными шапками, пламя. На доске почты значок заменил цветной квадратик: по цвету
+## горы со снежными шапками, пламя, ель Ёлочного леса. На доске почты значок заменил цветной квадратик: по цвету
 ## край не узнать, название было слышно только по E (аудит декабря 2026, § 15). «#» — цвет края
 ## (COLORS), «+» — он же темнее, «*» — белый блик, «.» — пусто.
 const MARKS: Dictionary = {
@@ -64,14 +71,16 @@ const MARKS: Dictionary = {
 	CITY: ["...#...", "..###..", ".#####.", "#######", ".#+#+#.", ".#####.", ".##+##."],
 	MOUNTAINS: [".......", "..*....", ".*#*...", ".###.*.", "#####*#", "#######", "#######"],
 	HELL: ["...#...", "..##...", "..###.#", ".#####.", "##*####", "#**###.", ".#####."],
+	FOREST: ["...#...", "..###..", ".#*###.", "..###..", ".#*###.", "#######", "...+..."],
 }
 ## Сторона значка края с контуром, px.
 const MARK_SIDE: int = 9
 const MARK_OUT: Color = Color("#2A1E24")
 
 ## Груз склада для полёта в биом: id предмета → сколько. Список — «что пригодится
-## там»: в Снег — дрова, уголь и еда, в Грибной — семечки и свет, в Адский — камень.
-## Цена растёт по цепочке (docs/economy.md): ~7,4 → 8 → 8,8 → 9,6 → 10,5 мин копки.
+## там»: в Снег — дрова, уголь и еда, в Грибной — семечки и свет, в Адский — камень, в
+## Ёлочный лес — фонари (под ёлками темно), железо и стекло.
+## Цена растёт по цепочке (docs/economy.md): ~7,4 → 7,7 → 8,7 → 9,9 → 10,8 → 12,2 мин копки.
 static func cargo_full(b: String) -> Dictionary:
 	match b:
 		SNOW:
@@ -89,6 +98,9 @@ static func cargo_full(b: String) -> Dictionary:
 		HELL:
 			return {IDs.I.STONE: 140, IDs.I.CRYSTAL: 16, IDs.I.IRON_INGOT: 14,
 					IDs.I.GLASS: 14, IDs.I.COCONUT: 6}
+		FOREST:
+			return {IDs.I.STONE: 100, IDs.I.LAMP: 12, IDs.I.IRON_INGOT: 18, IDs.I.GLASS: 14,
+					IDs.I.COAL: 24, IDs.I.CRYSTAL: 10}
 		MEADOW:
 			return {IDs.I.LOG: 30, IDs.I.STONE: 60, IDs.I.COAL: 20, IDs.I.APPLE: 8}
 	return {}
@@ -115,7 +127,7 @@ static func cargo(b: String, route_open: bool, from: String = "") -> Dictionary:
 ## и груз просят то, что там растёт: шишки в снегу, грибы в грибном лесу. Свой мир
 ## сервера, где эти деревья есть (WorldPack plants.kinds), — без замены.
 const LOCAL_FRUIT: Dictionary = {SNOW: IDs.I.SEED_SPRUCE, MUSHROOM: IDs.I.MUSHROOM,
-		MOUNTAINS: IDs.I.SEED_SPRUCE, HELL: IDs.I.MUSHROOM}
+		MOUNTAINS: IDs.I.SEED_SPRUCE, HELL: IDs.I.MUSHROOM, FOREST: IDs.I.SEED_SPRUCE}
 const FRUIT_PLANT: Dictionary = {IDs.I.CHERRY: "sakura", IDs.I.APPLE: "apple", IDs.I.COCONUT: "palm"}
 
 
@@ -127,13 +139,16 @@ static func local_item(b: String, id: int) -> int:
 	return int(LOCAL_FRUIT[b])
 
 
-## Атласный «биом» поверхности (DB.BIOMES): 0 — луг, 3 — снег, 4 — мицелий грибного леса.
+## Атласный «биом» поверхности (DB.BIOMES): 0 — луг, 3 — снег, 4 — мицелий грибного леса,
+## 6 — лесная подстилка Ёлочного леса (мох и хвоя).
 static func atlas_surface(b: String) -> int:
 	match b:
 		SNOW:
 			return 3
 		MUSHROOM:
 			return 4
+		FOREST:
+			return 6
 		HELL:
 			return 2   # красная порода глубин — и на поверхности: выжженная земля
 	return 0
@@ -152,15 +167,17 @@ static func plant_kinds(b: String) -> Array:
 			return ["mushroom", "bush"]
 		CITY:
 			return ["sakura", "apple", "bush", "bush"]
+		FOREST:
+			return ["spruce", "spruce", "boletus", "bush"]   # частокол ёлок — World._place_forest
 	return ["bush", "bush", "apple", "apple", "sakura"]
 
 
 ## Дерево деревни и садиков в этом биоме: сакуры, яблони и пальмы заменяются
-## ёлочкой в снегу и горах, гигантским грибом в грибном лесу и в Адском краю
+## ёлочкой в снегу, горах и Ёлочном лесу, гигантским грибом в грибном лесу и в Адском краю
 ## («огненные грибы»; "" — без замены).
 static func tree_swap(b: String) -> String:
 	match b:
-		SNOW, MOUNTAINS:
+		SNOW, MOUNTAINS, FOREST:
 			return "spruce"
 		MUSHROOM, HELL:
 			return "mushroom"
@@ -180,6 +197,9 @@ const GEN: Dictionary = {
 		"ores": {"coal": 1.6, "crystal": 1.5, "iron": 1.2, "sulfur": 2.2}},   # сера — у лавы, а её тут море
 	CITY: {"height": 44.0, "hills": 0.25, "caves": 0.7, "trees": 0.3, "houses": 21,
 		"ores": {"copper": 1.2, "scrap": 1.6}},
+	# Ёлочный лес: мягкие холмы под ельником, руды как на лугу, угля чуть больше (торф под мхом).
+	FOREST: {"height": 42.0, "hills": 1.5, "caves": 0.9, "trees": 0.0,
+		"ores": {"coal": 1.2}},
 }
 
 

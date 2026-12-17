@@ -1244,15 +1244,21 @@ const PAL: Dictionary = {
 	# Город котиков: брусчатка мостовой (сиреневато-серый камень) и плотная земля под ней.
 	"pave": Color("#B9B2C8"), "pave_d": Color("#8A8399"), "pave_hi": Color("#DDD8E8"), "pave_gap": Color("#5F586E"),
 	"c_base": Color("#A7867C"), "c_dark": Color("#84655F"), "c_hi": Color("#C2A093"),
+	# Ёлочный лес (#1245): тёмная лесная земля, поверху — мох с опавшей хвоей.
+	"f_base": Color("#6A4E3A"), "f_dark": Color("#46322A"), "f_hi": Color("#8A6A4C"),
+	"f_moss": Color("#4E8A3E"), "f_moss2": Color("#86B65A"), "f_moss_d": Color("#2E5A30"),
+	"f_needle": Color("#A8743E"), "f_needle2": Color("#D09A58"),
 }
 
 enum VK { ONE, TOP, NAT, FLORA }
 ## 0 поверхность, 1 средние пещеры, 2 глубина у лавы, 3 — поверхность снежного мира (котолёт):
 ## снег вместо лишайника, мёрзлая глина, на открытом верху — снежная шапка; 4 — поверхность
 ## грибного леса: сиреневая земля и мицелий с бирюзовыми огоньками; 5 — улицы Города котиков:
-## брусчатка вместо лишайника, под ней плотная земля (World.city_span — где город вымощен).
-const BIOMES: int = 6
+## брусчатка вместо лишайника, под ней плотная земля (World.city_span — где город вымощен);
+## 6 — поверхность Ёлочного леса: тёмная лесная земля, поверху мох с опавшей хвоей.
+const BIOMES: int = 7
 const BIO_PAVED: int = 5
+const BIO_FOREST: int = 6
 const TEX_ALTS: int = 4     ## фактур на биом: World выбирает по хэшу клетки — меньше повторов
 const MASKS: int = 16
 const VARIANTS: int = BIOMES * TEX_ALTS * MASKS
@@ -1491,6 +1497,8 @@ func _bio_cols(bio: int) -> Array:
 			return [pal("myc"), pal("myc_d"), pal("myc_hi"), pal("myc_top")]
 		BIO_PAVED:
 			return [pal("c_base"), pal("c_dark"), pal("c_hi"), pal("pave")]
+		BIO_FOREST:
+			return [pal("f_base"), pal("f_dark"), pal("f_hi"), pal("f_moss")]
 	return [pal("s_base"), pal("s_dark"), pal("s_hi"), pal("s_top")]
 
 
@@ -1542,6 +1550,8 @@ func _tile_base(id: int, bio: int, alt: int) -> Image:
 				_paint_mycelium(t, rng)
 			elif bio == BIO_PAVED:
 				_paint_paving(t, rng)
+			elif bio == BIO_FOREST:
+				_paint_forest_floor(t, rng)
 			else:
 				_paint_lichen(t, bio, rng)
 		IDs.T.SAND, IDs.T.SANDSTONE:
@@ -1901,7 +1911,7 @@ func _paint_rock(t: Image, bio: int, alt: int, rng: RandomNumberGenerator) -> vo
 	var hi: Color = rc[2]
 	_felt(t, base, dark, hi, rng, 0.7)
 	match bio:
-		0, 3, 4, BIO_PAVED:
+		0, 3, 4, BIO_PAVED, BIO_FOREST:
 			# Пласт: горизонтальный шов с разрывами — камень «слоится», глина нет.
 			var sy: int = rng.randi_range(5, 11)
 			for x in TILE_SIZE:
@@ -1976,6 +1986,33 @@ func _paint_paving(t: Image, rng: RandomNumberGenerator) -> void:
 			t.set_pixel(x, y0 + 3, gap if course == 0 else gap.darkened(0.2))
 
 
+## Лесная подстилка Ёлочного леса (#1245): мох полосой 3–5 px (по парам столбцов) с тёмным
+## исподом, светлые кончики мха поверху и опавшая хвоя — рыжие чёрточки по мху.
+func _paint_forest_floor(t: Image, rng: RandomNumberGenerator) -> void:
+	var moss: Color = pal("f_moss")
+	var tip: Color = pal("f_moss2")
+	var under: Color = pal("f_moss_d")
+	var d: int = 4
+	for x in TILE_SIZE:
+		if x % 2 == 0:
+			d = 3 + rng.randi_range(0, 2)
+		for y in d:
+			t.set_pixel(x, y, moss if rng.randf() > 0.12 else under)
+		t.set_pixel(x, d, under)
+		if rng.randf() < 0.2:
+			t.set_pixel(x, d + 1, under)      # мох уходит в землю
+		t.set_pixel(x, 0, tip if rng.randf() < 0.5 else moss)
+	# Хвоинки: короткие чёрточки по 2–3 px, наискось и вдоль.
+	for k in 4:
+		var nx: int = rng.randi_range(0, TILE_SIZE - 3)
+		var ny: int = rng.randi_range(0, 3)
+		var col: Color = pal("f_needle") if k % 2 == 0 else pal("f_needle2")
+		t.set_pixel(nx, ny, col)
+		t.set_pixel(nx + 1, ny + (1 if k % 3 == 0 else 0), col)
+		if k == 1:
+			t.set_pixel(nx + 2, ny + 1, col)
+
+
 ## Лишайник травы: горчичная полоса 2–4 px (по парам столбцов), кончики светлее.
 func _paint_lichen(t: Image, bio: int, rng: RandomNumberGenerator) -> void:
 	var top: Color = pal("s_top")
@@ -2027,6 +2064,9 @@ func _paint_moss(t: Image, bio: int, rng: RandomNumberGenerator) -> void:
 	elif bio == 4:
 		base = pal("myc_top")
 		hi = pal("myc_top2")
+	elif bio == BIO_FOREST:
+		base = pal("f_moss")
+		hi = pal("f_moss2")
 	elif bio == 1:
 		base = pal("m_hi")
 		hi = pal("m_glow")
@@ -2077,7 +2117,7 @@ func _edge_overlays(id: int, bio: int) -> Array:
 		bottom.set_pixel(x, yb, dark)
 		var h: float = rng.randf()
 		match bio:
-			0, 3, 4, BIO_PAVED:
+			0, 3, 4, BIO_PAVED, BIO_FOREST:
 				if h < 0.25:
 					bottom.set_pixel(x, yb - 1, dark)
 			1:
@@ -2129,6 +2169,20 @@ func _edge_overlays(id: int, bio: int) -> Array:
 							top.set_pixel(x, 1, pal("myc_top"))
 				if h1 > 0.95:
 					top.set_pixel(x, 0, pal("m_glow"))
+			BIO_FOREST:
+				# Ёлочный лес: светлые кончики мха по открытому верху; у земли и камня — светлая
+				# кромка, по ней мох пятнами и редкая хвоинка.
+				if id == IDs.T.GRASS or id == IDs.T.MOSS:
+					if h1 < 0.4:
+						top.set_pixel(x, 0, pal("f_moss2"))
+				else:
+					top.set_pixel(x, 0, bc[2] if id != IDs.T.SAND else pal("sand_hi"))
+					if h1 < (0.45 if id == IDs.T.DIRT else 0.25):
+						top.set_pixel(x, 0, pal("f_moss"))
+						if rng.randf() < 0.5:
+							top.set_pixel(x, 1, pal("f_moss"))
+					elif h1 > 0.93:
+						top.set_pixel(x, 0, pal("f_needle"))
 			BIO_PAVED:
 				# Город: открытый верх земли и камня — светлая кромка без лишайника; у самой
 				# мостовой и кочки кромка своя.

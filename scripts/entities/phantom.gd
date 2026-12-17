@@ -257,6 +257,12 @@ func _draw_land_hat(cx: float, top: float) -> void:
 			draw_rect(Rect2(cx - 5.0, top - 3.0, 1.0, 1.0), Color("#FFE27A"))
 			draw_rect(Rect2(cx + 3.0, top - 2.0, 1.0, 2.0), Color("#FF8A2A"))
 			draw_rect(Rect2(cx + 4.0, top - 3.0, 1.0, 1.0), Color("#FFE27A"))
+		"cone":
+			# Ёлочный лес (#1245): на макушке — еловая шишка торчком.
+			draw_rect(Rect2(cx - 2.0, top - 4.0, 4.0, 4.0), Color("#9A6A3E"))
+			draw_rect(Rect2(cx - 1.0, top - 5.0, 2.0, 1.0), Color("#9A6A3E"))
+			draw_rect(Rect2(cx - 1.0, top - 3.0, 1.0, 1.0), Color("#C8965E"))
+			draw_rect(Rect2(cx + 1.0, top - 2.0, 1.0, 1.0), Color("#C8965E"))
 		"sand":
 			draw_rect(Rect2(cx - 4.0, top - 2.0, 8.0, 2.0), Color("#E8D2B0"))
 			draw_rect(Rect2(cx - 3.0, top - 3.0, 5.0, 1.0), Color("#D4B07A"))

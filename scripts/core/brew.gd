@@ -31,7 +31,7 @@ const LARDER_MIN: int = 5
 const COMMON: Array = [["bush", IDs.I.FLOWER], ["wheat", IDs.I.WHEAT], ["nest", IDs.I.EGG]]
 ## Плоды деревьев: в кладовую идут те, что растут в этом краю.
 const FRUITS: Array = [["apple", IDs.I.APPLE], ["sakura", IDs.I.CHERRY], ["spruce", IDs.I.SEED_SPRUCE],
-		["mushroom", IDs.I.MUSHROOM], ["palm", IDs.I.COCONUT]]
+		["mushroom", IDs.I.MUSHROOM], ["palm", IDs.I.COCONUT], ["boletus", IDs.I.MUSHROOM]]
 ## Что лежит в земле любого края. Уголь — в кладовой всегда; остальным она добирается до
 ## LARDER_MIN в своём мире сервера, где растений мало.
 const SPARE: Array = [IDs.I.COAL, IDs.I.CLAY, IDs.I.SAND, IDs.I.STONE]
