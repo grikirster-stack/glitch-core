@@ -7301,6 +7301,10 @@ msgid "Кость древнего зверя. Жители Костяного �
 msgstr "A bone of an ancient beast. Bone Land kitties build a skeleton from them"
 
 #: scripts/core/item_notes.gd
+msgid "Костяной червь грызёт кости, как лакомство: угостишь — подружитесь быстрее"
+msgstr "The Bone worm gnaws bones like a treat: give it some and you'll be friends sooner"
+
+#: scripts/core/item_notes.gd
 msgid "Красный жжёт теней, синий морозит, жёлтый светит ярко, зелёный чинит постройки"
 msgstr "Red burns shadows, blue freezes, yellow shines bright, green fixes buildings"
 
@@ -7543,10 +7547,6 @@ msgstr "First day free, then one fish a day from the fish bank. E at the basket:
 #: scripts/core/item_notes.gd
 msgid "Первую береги: она нужна для каменного зуба. Три — для кристального бура"
 msgstr "Keep the first one: it is for a stone tooth. Three make a crystal drill"
-
-#: scripts/core/item_notes.gd
-msgid "Песчаный червь грызёт кости, как лакомство: угостишь — подружитесь быстрее"
-msgstr "The Sand worm gnaws bones like a treat: give it some and you'll be friends sooner"
 
 #: scripts/core/item_notes.gd
 msgid "Печёт пироги, хлеб, печенье и блинчики — что в лапе, то и печёт. E — в печку"
@@ -15405,6 +15405,10 @@ msgid "Дождись первого волокна"
 msgstr "Wait for the first fiber"
 
 #: scripts/ui/hud.gd
+msgid "Дорога: %s"
+msgstr "Way to: %s"
+
+#: scripts/ui/hud.gd
 msgid "Ешь (ПКМ)"
 msgstr "Eat (right click)"
 
@@ -15505,10 +15509,6 @@ msgstr "The potion wore off — swim up, your air will last"
 #: scripts/ui/hud.gd
 msgid "Зовёт: %s"
 msgstr "Calling: %s"
-
-#: scripts/ui/hud.gd
-msgid "Дорога: %s"
-msgstr "Way to: %s"
 
 #: scripts/ui/hud.gd
 msgid "ИМПУЛЬС"
@@ -19445,6 +19445,11 @@ msgstr "In Bone Land the wind carries sand — kitties wear respirators and gogg
 msgid "В Снегу холодно — котики в ушанках, варежках и валенках!"
 msgstr "It's cold in the Snow — kitties wear fur hats, mittens and felt boots!"
 
+#. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
+#: scripts/world/biome_style.gd
+msgid "Ветра"
+msgstr "Wind"
+
 #. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
 #: scripts/world/biome_style.gd
 msgid "Грибница шевелится… рядом Грибной червь! Слепой, идёт на шум, боится света; камень не прогрызёт."
@@ -19474,6 +19479,16 @@ msgstr "Root worm"
 #: scripts/world/biome_style.gd
 msgid "Корни шевелятся… рядом Корневой червь! Слепой, идёт на шум, боится света; камень не прогрызёт."
 msgstr "The roots stir… a Root worm is near! It's blind, follows noise and fears light; it can't chew through stone."
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Кости стучат… рядом Костяной червь! Грызёт песчаник, идёт на шум; свет фонаря его отпугивает."
+msgstr "Bones rattle… a Bone worm is near! It chews sandstone and follows noise; lamplight scares it off."
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Костяной червь"
+msgstr "Bone worm"
 
 #. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
 #: scripts/world/biome_style.gd
@@ -20031,6 +20046,10 @@ msgid ": не клюёт — дай подрасти или покорми пл�
 msgstr ": not biting — let them grow or feed them fruit"
 
 #: scripts/world/farm_board.gd
+msgid "Бледные строки — как было, когда ты был рядом: подойди, и увидишь, что там сейчас."
+msgstr "Faded rows show how things were when you were nearby: come closer to see what's there now."
+
+#: scripts/world/farm_board.gd
 msgid "В копилках %s%s"
 msgstr "In the fish banks: %s%s"
 
@@ -20221,10 +20240,6 @@ msgstr "order complete"
 #: scripts/world/farm_board.gd
 msgid "заказов нет: открой ящик и выбери, что держать"
 msgstr "no orders: open the box and choose what to keep"
-
-#: scripts/world/farm_board.gd
-msgid "Бледные строки — как было, когда ты был рядом: подойди, и увидишь, что там сейчас."
-msgstr "Faded rows show how things were when you were nearby: come closer to see what's there now."
 
 #: scripts/world/farm_board.gd
 msgid "закрыт: работает только первый твой прилавок"

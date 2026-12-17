@@ -7301,6 +7301,10 @@ msgid "Кость древнего зверя. Жители Костяного �
 msgstr "Hueso de una bestia antigua. En la Tierra de Huesos arman un esqueleto con ellos"
 
 #: scripts/core/item_notes.gd
+msgid "Костяной червь грызёт кости, как лакомство: угостишь — подружитесь быстрее"
+msgstr "Al gusano de hueso le encantan los huesos: dale alguno y seréis amigos antes"
+
+#: scripts/core/item_notes.gd
 msgid "Красный жжёт теней, синий морозит, жёлтый светит ярко, зелёный чинит постройки"
 msgstr "El rojo quema sombras, el azul congela, el amarillo brilla, el verde repara construcciones"
 
@@ -7543,10 +7547,6 @@ msgstr "El primer día gratis; luego, un pez al día de la alcancía. E en la ce
 #: scripts/core/item_notes.gd
 msgid "Первую береги: она нужна для каменного зуба. Три — для кристального бура"
 msgstr "Guarda la primera: es para un diente de piedra. Con tres, un taladro de cristal"
-
-#: scripts/core/item_notes.gd
-msgid "Песчаный червь грызёт кости, как лакомство: угостишь — подружитесь быстрее"
-msgstr "Al gusano de arena le encantan los huesos: dale alguno y seréis amigos antes"
 
 #: scripts/core/item_notes.gd
 msgid "Печёт пироги, хлеб, печенье и блинчики — что в лапе, то и печёт. E — в печку"
@@ -15405,6 +15405,10 @@ msgid "Дождись первого волокна"
 msgstr "Espera la primera fibra"
 
 #: scripts/ui/hud.gd
+msgid "Дорога: %s"
+msgstr "Camino a: %s"
+
+#: scripts/ui/hud.gd
 msgid "Ешь (ПКМ)"
 msgstr "Come (clic derecho)"
 
@@ -15505,10 +15509,6 @@ msgstr "La poción se acabó: sube, te llegará el aire"
 #: scripts/ui/hud.gd
 msgid "Зовёт: %s"
 msgstr "Te llama: %s"
-
-#: scripts/ui/hud.gd
-msgid "Дорога: %s"
-msgstr "Camino a: %s"
 
 #: scripts/ui/hud.gd
 msgid "ИМПУЛЬС"
@@ -19445,6 +19445,11 @@ msgstr "En la Tierra de Huesos el viento trae arena: los gatitos llevan respirad
 msgid "В Снегу холодно — котики в ушанках, варежках и валенках!"
 msgstr "En Nieve hace frío: ¡los gatitos llevan gorro de piel, manoplas y botas de fieltro!"
 
+#. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
+#: scripts/world/biome_style.gd
+msgid "Ветра"
+msgstr "del Viento"
+
 #. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
 #: scripts/world/biome_style.gd
 msgid "Грибница шевелится… рядом Грибной червь! Слепой, идёт на шум, боится света; камень не прогрызёт."
@@ -19474,6 +19479,16 @@ msgstr "Gusano de raíces"
 #: scripts/world/biome_style.gd
 msgid "Корни шевелятся… рядом Корневой червь! Слепой, идёт на шум, боится света; камень не прогрызёт."
 msgstr "Las raíces se agitan… ¡hay un gusano de raíces cerca! Es ciego, sigue el ruido y teme la luz; no puede atravesar la piedra."
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Кости стучат… рядом Костяной червь! Грызёт песчаник, идёт на шум; свет фонаря его отпугивает."
+msgstr "Los huesos traquetean… ¡hay un gusano de hueso cerca! Mastica la arenisca y sigue el ruido; la luz de un farol lo espanta."
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Костяной червь"
+msgstr "Gusano de hueso"
 
 #. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
 #: scripts/world/biome_style.gd
@@ -20031,6 +20046,10 @@ msgid ": не клюёт — дай подрасти или покорми пл�
 msgstr ": no pican; deja que crezcan o dales fruta"
 
 #: scripts/world/farm_board.gd
+msgid "Бледные строки — как было, когда ты был рядом: подойди, и увидишь, что там сейчас."
+msgstr "Las filas pálidas muestran cómo estaba todo cuando estabas cerca: acércate y verás cómo está ahora."
+
+#: scripts/world/farm_board.gd
 msgid "В копилках %s%s"
 msgstr "En las alcancías: %s%s"
 
@@ -20221,10 +20240,6 @@ msgstr "pedido completo"
 #: scripts/world/farm_board.gd
 msgid "заказов нет: открой ящик и выбери, что держать"
 msgstr "no hay pedidos: abre la caja y elige qué guardar"
-
-#: scripts/world/farm_board.gd
-msgid "Бледные строки — как было, когда ты был рядом: подойди, и увидишь, что там сейчас."
-msgstr "Las filas pálidas muestran cómo estaba todo cuando estabas cerca: acércate y verás cómo está ahora."
 
 #: scripts/world/farm_board.gd
 msgid "закрыт: работает только первый твой прилавок"

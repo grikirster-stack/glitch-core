@@ -64,7 +64,8 @@ const NINJA: Dictionary = {
 	"hell": {"clan": "Пепла", "coat": 3, "band": Color("#FF8A2A"), "star": "fire",
 		"outfit": {"face": "respirator"}},
 	"forest": {"clan": "Хвои", "coat": 7, "band": Color("#2F744C"), "star": "cone"},
-	"bones": {"clan": "Барханов", "coat": 14, "band": Color("#2FA39A"), "star": "sand",
+	# Костяной край (#1263): клан Ветра — ветер с уступов несёт песок; ржавая повязка.
+	"bones": {"clan": "Ветра", "coat": 14, "band": Color("#C0502E"), "star": "sand",
 		"outfit": {"face": "respirator"}},
 	DESERT: {"clan": "Барханов", "coat": 14, "band": Color("#2FA39A"), "star": "sand",
 		"outfit": {"face": "respirator"}},
@@ -95,9 +96,10 @@ const WORMS: Dictionary = {
 	"mountains": {"name": "Каменный червь", "treat": IDs.I.COCONUT, "body": Color("#8E929C"), "dark": Color("#5C6068"),
 		"belly": Color("#B8BCC4"), "spot": Color("#7FE6D2"), "deco": "plates", "digs": [IDs.T.STONE, IDs.T.SANDSTONE],
 		"tip": "Скалы гудят… рядом Каменный червь! Грызёт даже камень — спасают стальная стена, руда и свет фонаря."},
-	"bones": {"name": "Песчаный червь", "treat": IDs.I.BONE, "body": Color("#D4B07A"), "dark": Color("#A07A48"),
-		"belly": Color("#F0DCB0"), "spot": Color("#F2B84A"), "deco": "sand", "digs": [IDs.T.SANDSTONE],
-		"tip": "Песок шуршит… рядом Песчаный червь! Ныряет в песок и песчаник, идёт на шум; свет фонаря его отпугивает."},
+	# Костяной край (#1263): червь цвета слоновой кости, колечки в пластинах-позвонках.
+	"bones": {"name": "Костяной червь", "treat": IDs.I.BONE, "body": Color("#E2D2AE"), "dark": Color("#A8906A"),
+		"belly": Color("#F4EAD2"), "spot": Color("#F2B84A"), "deco": "plates", "digs": [IDs.T.SANDSTONE],
+		"tip": "Кости стучат… рядом Костяной червь! Грызёт песчаник, идёт на шум; свет фонаря его отпугивает."},
 	"forest": {"name": "Корневой червь", "treat": IDs.I.MUSHROOM, "body": Color("#9A7650"), "dark": Color("#6A4E34"),
 		"belly": Color("#C8A880"), "spot": Color("#86B65A"), "deco": "moss",
 		"tip": "Корни шевелятся… рядом Корневой червь! Слепой, идёт на шум, боится света; камень не прогрызёт."},

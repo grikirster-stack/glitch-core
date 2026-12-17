@@ -7301,6 +7301,10 @@ msgid "Кость древнего зверя. Жители Костяного �
 msgstr "Eski bir canavarın kemiği. Kemik Diyarı'nın kedileri bunlardan iskelet kurar"
 
 #: scripts/core/item_notes.gd
+msgid "Костяной червь грызёт кости, как лакомство: угостишь — подружитесь быстрее"
+msgstr "Kemik solucanı kemikleri ödül gibi kemirir: biraz ver, daha çabuk dost olursunuz"
+
+#: scripts/core/item_notes.gd
 msgid "Красный жжёт теней, синий морозит, жёлтый светит ярко, зелёный чинит постройки"
 msgstr "Kırmızı gölgeleri yakar, mavi dondurur, sarı parlak yanar, yeşil yapıları onarır"
 
@@ -7543,10 +7547,6 @@ msgstr "İlk gün bedava, sonra kumbaradan günde bir balık. Sepette E — iş�
 #: scripts/core/item_notes.gd
 msgid "Первую береги: она нужна для каменного зуба. Три — для кристального бура"
 msgstr "İlkini sakla: taş diş için gerekli. Üçü — kristal matkap için"
-
-#: scripts/core/item_notes.gd
-msgid "Песчаный червь грызёт кости, как лакомство: угостишь — подружитесь быстрее"
-msgstr "Kum solucanı kemikleri ödül gibi kemirir: biraz ver, daha çabuk dost olursunuz"
 
 #: scripts/core/item_notes.gd
 msgid "Печёт пироги, хлеб, печенье и блинчики — что в лапе, то и печёт. E — в печку"
@@ -15405,6 +15405,10 @@ msgid "Дождись первого волокна"
 msgstr "İlk lifi bekle"
 
 #: scripts/ui/hud.gd
+msgid "Дорога: %s"
+msgstr "Yol: %s"
+
+#: scripts/ui/hud.gd
 msgid "Ешь (ПКМ)"
 msgstr "Ye (sağ tık)"
 
@@ -15505,10 +15509,6 @@ msgstr "İksir bitti — yüzeye çık, hava yeter"
 #: scripts/ui/hud.gd
 msgid "Зовёт: %s"
 msgstr "Çağırıyor: %s"
-
-#: scripts/ui/hud.gd
-msgid "Дорога: %s"
-msgstr "Yol: %s"
 
 #: scripts/ui/hud.gd
 msgid "ИМПУЛЬС"
@@ -19445,6 +19445,11 @@ msgstr "Kemik Diyarı'nda rüzgâr kum getirir — kediler gerçek kazıcılar g
 msgid "В Снегу холодно — котики в ушанках, варежках и валенках!"
 msgstr "Kar'da soğuk — kedilerde kulaklı şapka, eldiven ve keçe çizme var!"
 
+#. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
+#: scripts/world/biome_style.gd
+msgid "Ветра"
+msgstr "Rüzgâr"
+
 #. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
 #: scripts/world/biome_style.gd
 msgid "Грибница шевелится… рядом Грибной червь! Слепой, идёт на шум, боится света; камень не прогрызёт."
@@ -19474,6 +19479,16 @@ msgstr "Kök solucanı"
 #: scripts/world/biome_style.gd
 msgid "Корни шевелятся… рядом Корневой червь! Слепой, идёт на шум, боится света; камень не прогрызёт."
 msgstr "Kökler kıpırdıyor… yakında bir Kök solucanı var! Kördür, sese gider, ışıktan korkar; taşı kemiremez."
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Кости стучат… рядом Костяной червь! Грызёт песчаник, идёт на шум; свет фонаря его отпугивает."
+msgstr "Kemikler takırdıyor… yakında bir Kemik solucanı var! Kumtaşını kemirir, sese gider; fener ışığı onu kaçırır."
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Костяной червь"
+msgstr "Kemik solucanı"
 
 #. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
 #: scripts/world/biome_style.gd
@@ -20031,6 +20046,10 @@ msgid ": не клюёт — дай подрасти или покорми пл�
 msgstr ": balık vurmuyor — büyümesini bekle ya da meyveyle besle"
 
 #: scripts/world/farm_board.gd
+msgid "Бледные строки — как было, когда ты был рядом: подойди, и увидишь, что там сейчас."
+msgstr "Soluk satırlar, sen yakındayken nasıl olduğunu gösterir: şimdi ne olduğunu görmek için yaklaş."
+
+#: scripts/world/farm_board.gd
 msgid "В копилках %s%s"
 msgstr "Kumbaralarda %s%s"
 
@@ -20221,10 +20240,6 @@ msgstr "sipariş tamam"
 #: scripts/world/farm_board.gd
 msgid "заказов нет: открой ящик и выбери, что держать"
 msgstr "sipariş yok: kutuyu aç ve ne tutulacağını seç"
-
-#: scripts/world/farm_board.gd
-msgid "Бледные строки — как было, когда ты был рядом: подойди, и увидишь, что там сейчас."
-msgstr "Soluk satırlar, sen yakındayken nasıl olduğunu gösterir: şimdi ne olduğunu görmek için yaklaş."
 
 #: scripts/world/farm_board.gd
 msgid "закрыт: работает только первый твой прилавок"

@@ -133,9 +133,10 @@ static func uses(id: int) -> Array:
 			asks.append("%s (%s)" % [String(Village.NPCS[0]["name"]), Biomes.name_of(String(b))])
 	if not asks.is_empty():
 		out.append("просят: %s" % ", ".join(asks))
+	# Лакомство червя края — только краёв котолёта: червь задуманных Дюн в игре ещё не живёт.
 	var treats: PackedStringArray = []
-	for b in BiomeStyle.WORMS.keys():
-		var worm: Dictionary = BiomeStyle.WORMS[b]
+	for b in Biomes.ORDER:
+		var worm: Dictionary = BiomeStyle.worm(String(b))
 		if int(worm.get("treat", IDs.I.NONE)) == id and not treats.has(String(worm["name"])):
 			treats.append(String(worm["name"]))
 	if not treats.is_empty():

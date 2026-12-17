@@ -6,7 +6,7 @@ extends ScenarioBase
 ##    песчаник, кочек мха нет; окаменелые кости в обрывах и пещерах, часть видна прямо в обрывах
 ##    уступов; копнул окаменелость — выпала кость;
 ##  * деревня: Бабушка просит шесть костей; плоды — кокосы пальм;
-##  * облик: респираторы и очки, клан Барханов, Песчаный червь любит кости, гриф в птичьем
+##  * облик: респираторы и очки, клан Ветра, Костяной червь любит кости, гриф в птичьем
 ##    альбоме, песок по ветру, могилка; груз и почта.
 
 var _seed0: int = 0
@@ -148,10 +148,12 @@ func _looks() -> void:
 	var o: Dictionary = BiomeStyle.outfit(Biomes.BONES)
 	ok("котики в респираторах и очках от песка", String(o.get("face", "")) == "respirator"
 			and String(o.get("eyes", "")) == "goggles")
-	ok("клан ниндзя Барханов с песчаными звёздочками", String(BiomeStyle.ninja(Biomes.BONES)["clan"]) == "Барханов"
-			and String(BiomeStyle.ninja(Biomes.BONES)["star"]) == "sand")
+	ok("клан ниндзя Ветра с песчаными звёздочками — не клан Барханов задуманных Дюн",
+			String(BiomeStyle.ninja(Biomes.BONES)["clan"]) == "Ветра"
+			and String(BiomeStyle.ninja(Biomes.BONES)["star"]) == "sand"
+			and BiomeStyle.ninja(Biomes.BONES)["clan"] != BiomeStyle.ninja(BiomeStyle.DESERT)["clan"])
 	var worm: Dictionary = BiomeStyle.worm(Biomes.BONES)
-	ok("Песчаный червь грызёт песчаник и любит кости", String(worm["name"]) == "Песчаный червь"
+	ok("Костяной червь грызёт песчаник и любит кости", String(worm["name"]) == "Костяной червь"
 			and int(worm["treat"]) == IDs.I.BONE and (worm.get("digs", []) as Array).has(IDs.T.SANDSTONE))
 	ok("гриф — в птичьем альбоме", String(BiomeStyle.bird(Biomes.BONES)["kind"]) == "гриф"
 			and BirdAlbum.lands().has(Biomes.BONES))

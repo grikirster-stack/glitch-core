@@ -7294,6 +7294,10 @@ msgid "Кость древнего зверя. Жители Костяного �
 msgstr "Tulang hewan purba. Kucing Negeri Tulang menyusun kerangka dari tulang ini"
 
 #: scripts/core/item_notes.gd
+msgid "Костяной червь грызёт кости, как лакомство: угостишь — подружитесь быстрее"
+msgstr "Cacing tulang suka menggerogoti tulang: beri dia dan kalian cepat berteman"
+
+#: scripts/core/item_notes.gd
 msgid "Красный жжёт теней, синий морозит, жёлтый светит ярко, зелёный чинит постройки"
 msgstr "Merah membakar bayangan, biru membekukan, kuning terang, hijau memperbaiki bangunan"
 
@@ -7536,10 +7540,6 @@ msgstr "Hari pertama gratis, lalu satu ikan per hari dari celengan. E di keranja
 #: scripts/core/item_notes.gd
 msgid "Первую береги: она нужна для каменного зуба. Три — для кристального бура"
 msgstr "Simpan yang pertama: untuk gigi batu. Tiga untuk bor kristal"
-
-#: scripts/core/item_notes.gd
-msgid "Песчаный червь грызёт кости, как лакомство: угостишь — подружитесь быстрее"
-msgstr "Cacing pasir suka menggerogoti tulang: beri dia dan kalian cepat berteman"
 
 #: scripts/core/item_notes.gd
 msgid "Печёт пироги, хлеб, печенье и блинчики — что в лапе, то и печёт. E — в печку"
@@ -15388,6 +15388,10 @@ msgid "Дождись первого волокна"
 msgstr "Tunggu serat pertama"
 
 #: scripts/ui/hud.gd
+msgid "Дорога: %s"
+msgstr "Jalan ke: %s"
+
+#: scripts/ui/hud.gd
 msgid "Ешь (ПКМ)"
 msgstr "Makan (klik kanan)"
 
@@ -15488,10 +15492,6 @@ msgstr "Ramuan habis — berenang ke atas, udara cukup"
 #: scripts/ui/hud.gd
 msgid "Зовёт: %s"
 msgstr "Memanggil: %s"
-
-#: scripts/ui/hud.gd
-msgid "Дорога: %s"
-msgstr "Jalan ke: %s"
 
 #: scripts/ui/hud.gd
 msgid "ИМПУЛЬС"
@@ -19425,6 +19425,11 @@ msgstr "Di Negeri Tulang angin membawa pasir — kucing memakai respirator dan k
 msgid "В Снегу холодно — котики в ушанках, варежках и валенках!"
 msgstr "Di Salju dingin — kucing memakai topi bulu, sarung tangan, dan sepatu bot hangat!"
 
+#. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
+#: scripts/world/biome_style.gd
+msgid "Ветра"
+msgstr "Angin"
+
 #. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
 #: scripts/world/biome_style.gd
 msgid "Грибница шевелится… рядом Грибной червь! Слепой, идёт на шум, боится света; камень не прогрызёт."
@@ -19454,6 +19459,16 @@ msgstr "Cacing akar"
 #: scripts/world/biome_style.gd
 msgid "Корни шевелятся… рядом Корневой червь! Слепой, идёт на шум, боится света; камень не прогрызёт."
 msgstr "Akar bergerak… Cacing akar di dekat sini! Buta, mengikuti suara, takut cahaya; tak bisa menggerogoti batu."
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Кости стучат… рядом Костяной червь! Грызёт песчаник, идёт на шум; свет фонаря его отпугивает."
+msgstr "Tulang berderak… Cacing tulang di dekat sini! Menggerogoti batu pasir, mengikuti suara; cahaya lentera mengusirnya."
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Костяной червь"
+msgstr "Cacing tulang"
 
 #. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
 #: scripts/world/biome_style.gd
@@ -20011,6 +20026,10 @@ msgid ": не клюёт — дай подрасти или покорми пл�
 msgstr ": sepi ikan — biarkan tumbuh atau beri buah"
 
 #: scripts/world/farm_board.gd
+msgid "Бледные строки — как было, когда ты был рядом: подойди, и увидишь, что там сейчас."
+msgstr "Baris pucat menunjukkan keadaan saat kamu terakhir di dekatnya: mendekatlah untuk melihat keadaannya sekarang."
+
+#: scripts/world/farm_board.gd
 msgid "В копилках %s%s"
 msgstr "Di celengan: %s%s"
 
@@ -20201,10 +20220,6 @@ msgstr "pesanan lengkap"
 #: scripts/world/farm_board.gd
 msgid "заказов нет: открой ящик и выбери, что держать"
 msgstr "tak ada pesanan: buka kotak dan pilih yang disimpan"
-
-#: scripts/world/farm_board.gd
-msgid "Бледные строки — как было, когда ты был рядом: подойди, и увидишь, что там сейчас."
-msgstr "Baris pucat menunjukkan keadaan saat kamu terakhir di dekatnya: mendekatlah untuk melihat keadaannya sekarang."
 
 #: scripts/world/farm_board.gd
 msgid "закрыт: работает только первый твой прилавок"
