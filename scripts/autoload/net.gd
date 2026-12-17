@@ -80,6 +80,18 @@ const JOIN_TIMEOUT_MS: int = 5000    ## клиент: хост не ответи
 const SPARE_CONNECTIONS: int = 2
 ## Отказанный пир отключается через столько мс — чтобы ответ с причиной успел уйти.
 const REJECT_LINGER_MS: int = 500
+## Сколько кадров в секунду хост принимает от одного игрока и с каким запасом (аудит 2026-12,
+## § 11: команды клиента не были ограничены по частоте). Ввод идёт 30 раз в секунду, команды —
+## единицы: по сетевым сценариям ввод до 64 за секунду и до 196 за кадр, команды до 8 в секунду.
+## Ввод сверх 30 в секунду и сотни кадров разом — это то, что клиент прислал, пока хост стоял
+## (сборка мира, большой снимок): всё накопленное приходит одним кадром. Запас покрывает
+## заминку в 20 с; лишнее сверх запаса и частоты хост отбрасывает (_within_rate).
+const RATE_INPUT: float = 90.0
+const BURST_INPUT: float = 600.0
+const RATE_CMD: float = 60.0
+const BURST_CMD: float = 300.0
+## О том, что игрок шлёт слишком часто, журнал говорит не чаще раза в столько мс.
+const RATE_NOTE_MS: int = 10000
 ## Выделенный сервер (--server): у хоста нет своего героя — запись в списке игроков
 ## с этим видом клиенты не рисуют и не считают (мир живёт, играют только клиенты).
 const SERVER_LOOK: int = 0xFFFF
@@ -939,12 +951,66 @@ func _dispatch(data: PackedByteArray) -> void:
 	if is_host() and not peers.has(sender):
 		return
 	var msg: int = NetCodec.frame_type(data)
+	if is_host() and not _within_rate(sender, msg):
+		return
 	if msg == NetCodec.Msg.ROSTER:
 		_on_roster(sender, NetCodec.frame_payload(data))
 		return
 	var fn: Callable = _handlers.get(msg, Callable())
 	if fn.is_valid():
 		fn.call(sender, NetCodec.frame_payload(data))
+
+
+## Частота кадров от игроков (хост): peer -> {in, cmd — запас кадров ввода и команд, t — когда
+## запас пересчитан, мкс; drop — отброшено с последней строки журнала, said — когда она была, мс}.
+var _rate: Dictionary = {}
+
+
+## Принять ли кадр типа msg от игрока sender: у ввода и у команд — свой запас (RATE_*, BURST_*).
+## Отброшенное считается, и раз в RATE_NOTE_MS журнал сервера говорит, кто и сколько прислал.
+func _within_rate(sender: int, msg: int) -> bool:
+	var now: int = Time.get_ticks_usec()
+	var b: Dictionary = _rate.get(sender, {})
+	if b.is_empty():
+		# Записи ушедших игроков: новый игрок — повод их убрать.
+		for id in _rate.keys():
+			if not peers.has(id):
+				_rate.erase(id)
+		b = rate_bucket(now)
+		_rate[sender] = b
+	if rate_take(b, msg == NetCodec.Msg.INPUT, now):
+		return true
+	b["drop"] = int(b["drop"]) + 1
+	var now_ms: int = now / 1000
+	if now_ms - int(b["said"]) >= RATE_NOTE_MS:
+		var who: String = "%s (пир %d)" % [String(peers.get(sender, {}).get("nick", "?")), sender]
+		if int(b["said"]) < 0:
+			print("СЕТЬ: %s шлёт слишком часто — лишние кадры отбрасываются" % who)
+		else:
+			print("СЕТЬ: %s шлёт слишком часто — отброшено кадров за %d с: %d" % [who,
+					(now_ms - int(b["said"])) / 1000, int(b["drop"])])
+		b["said"] = now_ms
+		b["drop"] = 0
+	return false
+
+
+## Полный запас нового игрока на момент now (мкс).
+static func rate_bucket(now: int) -> Dictionary:
+	return {"in": BURST_INPUT, "cmd": BURST_CMD, "t": now, "drop": 0, "said": -RATE_NOTE_MS}
+
+
+## Взять из запаса b один кадр ввода (input) или команды на момент now (мкс): запас сначала
+## пополняется за прошедшее время по своей частоте, не выше своего потолка. false — запас пуст.
+static func rate_take(b: Dictionary, input: bool, now: int) -> bool:
+	var dt: float = maxf(0.0, float(now - int(b["t"])) / 1000000.0)
+	b["t"] = now
+	b["in"] = minf(BURST_INPUT, float(b["in"]) + dt * RATE_INPUT)
+	b["cmd"] = minf(BURST_CMD, float(b["cmd"]) + dt * RATE_CMD)
+	var lane: String = "in" if input else "cmd"
+	if float(b[lane]) < 1.0:
+		return false
+	b[lane] = float(b[lane]) - 1.0
+	return true
 
 
 # ------------------------------------------------------------------ МАРИОНЕТКИ
