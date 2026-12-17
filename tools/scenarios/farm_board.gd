@@ -10,6 +10,8 @@ extends ScenarioBase
 ##  * книга рыбок: зарплата, продажа, почта и рыбалка — каждая в свою графу; новая смена —
 ##    «сегодня» становится «вчера»; запись в файл и по сети;
 ##  * чужие и ничьи постройки на доске не видны;
+##  * у клиента постройка вдали от героя (вне зоны интереса) — бледная строка и пояснение в
+##    итоге: её состояние — каким оно было, когда герой был рядом (аудит декабря 2026, § 16);
 ##  * открытая доска обновляется сама; закрытый журнал тоже следит за хозяйством — на кнопке
 ##    журнала (телефон) значок с числом заторов;
 ##  * четыре экрана: вкладки, итог и строки — в окне и врозь, строки долистываются.
@@ -38,6 +40,7 @@ func run() -> void:
 	_buildings()
 	_ledger()
 	_strangers()
+	_far()
 	await _live()
 	await _screens()
 	journal.show_page(JournalPanel.PAGE_DIARY)   # журнал помнит страницу: следующему сценарию — дневник
@@ -384,6 +387,44 @@ func _strangers() -> void:
 	var stray: FishPail = _place("Pail", 17, false) as FishPail
 	ok("чужая корзина с работником и ничья копилка на доске не видны", (_section("РАБОТНИКИ")["rows"] as Array).size() == rows0
 			and (_section("КОПИЛКИ")["rows"] as Array).size() == pails0 and stray.owner_uid < 0 and int(_board()["asks"]) == 0)
+
+
+# ------------------------------------------------------------------ ВДАЛИ ОТ ГЕРОЯ КЛИЕНТА
+
+## Копилка героя в 70 клетках: у клиента такой постройки нет в зоне интереса (±Net.AOI_HALF),
+## её состояние — с прошлого раза. Ближняя копилка (3 клетки) свежая. В своей игре и у хоста
+## бледных строк нет.
+func _far() -> void:
+	var far_c: Vector2i = Vector2i(_bx + 70, _row)
+	var was: int = World.get_tile_v(far_c)
+	var far: FishPail = put_machine("Pail", far_c, 0) as FishPail
+	far.stamp(player)
+	far.fish = 9
+	var host: Dictionary = FarmBoard.build(player)
+	var host_far: int = int(host["far"])
+	var client: Dictionary = FarmBoard.build(player)
+	FarmBoard.mark_far(client, player, true)
+	var near_row: Dictionary = {}
+	var far_row: Dictionary = {}
+	for s in client["sections"]:
+		for r in s["rows"]:
+			if r["cell"] == far_c:
+				far_row = r
+			elif r["cell"] == Vector2i(_bx + 3, _row):
+				near_row = r
+	var note: bool = false
+	for line in client["summary"]:
+		note = note or String(line[0]) == FarmBoard.NOTE_FAR
+	ok("в своей игре и у хоста строки доски свежие", host_far == 0 and not bool(_board().get("far", 1)), "вдали %d" % host_far)
+	ok("у клиента копилка за 70 клеток — бледная строка, ближняя (3 клетки) — свежая, в итоге пояснение",
+			bool(far_row.get("far", false)) and not near_row.is_empty() and not bool(near_row.get("far", true))
+			and int(client["far"]) == 1 and note, "%s / %s, вдали %d" % [str(far_row.get("far")), str(near_row.get("far")),
+			int(client["far"])])
+	var edge: Vector2i = World.world_to_cell(player.global_position) + Vector2i(int(Net.AOI_HALF.x / float(World.TILE)) - 3, 0)
+	ok("у края зоны интереса — ещё свежая, за краем — бледная", not FarmBoard.out_of_sight(player, edge)
+			and FarmBoard.out_of_sight(player, edge + Vector2i(6, 0)))
+	remove_machine(far_c)
+	World.set_tile(far_c.x, far_c.y, was)
 
 
 # ------------------------------------------------------------------ ОТКРЫТАЯ ДОСКА ЖИВЁТ

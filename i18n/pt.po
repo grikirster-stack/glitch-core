@@ -20156,6 +20156,10 @@ msgid "заказов нет: открой ящик и выбери, что де
 msgstr "sem pedidos: abra a caixa e escolha o que guardar"
 
 #: scripts/world/farm_board.gd
+msgid "Бледные строки — как было, когда ты был рядом: подойди, и увидишь, что там сейчас."
+msgstr "As linhas claras mostram como estava quando você estava por perto: chegue mais perto para ver como está agora."
+
+#: scripts/world/farm_board.gd
 msgid "закрыт: работает только первый твой прилавок"
 msgstr "fechada: só funciona a sua primeira barraca"
 
