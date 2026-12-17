@@ -45,13 +45,21 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 VERSION = 1
-DEFAULT_MODEL = "MiniMax-M3"
+# Модель головы — решение владельца 11.12.2026 (#817, #908; ADR-009, § 12 и § 20): MiniMax-M4 с
+# reasoning_effort=low рисует не хуже M3 (10 годных рисунков из 10), тратит вдвое меньше токенов
+# и за ход дешевле: 0,40 ₽ против 0,58 ₽.
+DEFAULT_MODEL = "MiniMax-M4"
+DEFAULT_EFFORT = "low"
+# Модели, которые понимают reasoning_effort: только им глубина по умолчанию и уходит. MiniMax-M3
+# думает сама, сколько хочет, — KEEPER_MODEL=MiniMax-M3 идёт без этого поля.
+EFFORT_MODELS = ("MiniMax-M4", "MiniMax-M3.1-Flash")
 DEFAULT_BASE_URL = "https://api.minimax.io/v1"
 # Пределы на один мир. Считаются обращения к модели, вместе с повторами.
 DEFAULT_PER_DAY = 60
 DEFAULT_PER_HOUR = 8
 # Размышление модели идёт в тот же счёт токенов, что и ответ: M3 думает от полутора до шести
 # тысяч токенов на рисунок, при меньшем потолке половина ответов обрывалась (замер 10.12.2026).
+# M4 с low укладывается в 0,6–2,1 тысячи; потолок оставлен с запасом — для KEEPER_MODEL=MiniMax-M3.
 DEFAULT_MAX_TOKENS = 16000
 DEFAULT_TIMEOUT = 300
 # API ответил ошибкой — столько секунд модель не зовём: постройки идут жребием.
@@ -107,7 +115,7 @@ class Settings:
     per_hour: int = DEFAULT_PER_HOUR
     max_tokens: int = DEFAULT_MAX_TOKENS
     timeout: int = DEFAULT_TIMEOUT
-    effort: str = ""
+    effort: str = DEFAULT_EFFORT
     dry: bool = False
 
 
@@ -909,6 +917,12 @@ def run_forever(settings: Settings, rng: random.Random) -> None:
             time.sleep(POLL_SEC)
 
 
+def default_effort(model: str) -> str:
+    """Глубина размышления, когда её не назвали: low — моделям, которые её понимают
+    (EFFORT_MODELS), остальным — ничего: поле в запрос не идёт."""
+    return DEFAULT_EFFORT if model in EFFORT_MODELS else ""
+
+
 def settings_from(argv=None, env=None) -> tuple[Settings, bool]:
     env = os.environ if env is None else env
     parser = argparse.ArgumentParser(description="Голова соседей: придумывает им новые постройки (ADR-009, этап К3г)")
@@ -921,8 +935,9 @@ def settings_from(argv=None, env=None) -> tuple[Settings, bool]:
                         help="обращений к модели в час на мир")
     parser.add_argument("--max-tokens", type=int, default=int(env.get("KEEPER_MAX_TOKENS", DEFAULT_MAX_TOKENS)))
     parser.add_argument("--timeout", type=int, default=int(env.get("KEEPER_TIMEOUT", DEFAULT_TIMEOUT)))
-    parser.add_argument("--effort", default=env.get("KEEPER_EFFORT", ""),
-                        help="reasoning_effort для моделей, которые его понимают (M4, M3.1-Flash); M3 думает сам")
+    parser.add_argument("--effort", default=env.get("KEEPER_EFFORT"),
+                        help="reasoning_effort для моделей, которые его понимают (M4, M3.1-Flash): по умолчанию "
+                             "low, пустая строка — не передавать; M3 думает сама, ей поле не идёт")
     parser.add_argument("--dry", action="store_true", help="модель не звать: постройки только жребием")
     parser.add_argument("--once", action="store_true", help="один обход и выход")
     args = parser.parse_args(argv)
@@ -935,7 +950,7 @@ def settings_from(argv=None, env=None) -> tuple[Settings, bool]:
         per_hour=max(0, args.per_hour),
         max_tokens=max(256, args.max_tokens),
         timeout=max(5, args.timeout),
-        effort=args.effort.strip(),
+        effort=default_effort(args.model) if args.effort is None else args.effort.strip(),
         dry=args.dry,
     )
     return settings, args.once
@@ -945,7 +960,8 @@ def main(argv=None) -> int:
     settings, once = settings_from(argv)
     rng = random.Random()
     mode = "без модели (--dry)" if settings.dry else (
-        f"модель {settings.model}, до {settings.per_day} обращений в сутки и {settings.per_hour} в час на мир"
+        f"модель {settings.model}" + (f" ({settings.effort})" if settings.effort else "")
+        + f", до {settings.per_day} обращений в сутки и {settings.per_hour} в час на мир"
         if settings.key else "ключа MINIMAX_API_KEY нет — постройки жребием"
     )
     print(f"ГОЛОВА: папка {settings.links}, {mode}", flush=True)

@@ -273,7 +273,7 @@ class AnswerTests(unittest.TestCase):
     def test_model_drawing_goes_to_the_world(self):
         model = Scripted(GOOD)
         outcome, state = self.answer(model)
-        self.assertEqual(outcome.plan, {"v": 1, "seq": 1, "kind": "build", "by": "MiniMax-M3", "name": "Башенка",
+        self.assertEqual(outcome.plan, {"v": 1, "seq": 1, "kind": "build", "by": "MiniMax-M4", "name": "Башенка",
                                         "note": "Сложил башенку.", "rows": GOOD["rows"], "legend": GOOD["legend"]})
         self.assertEqual(len(model.asked), 1)
         self.assertEqual((state["calls"], state["tokens"], len(state["hour"])), (1, 2700, 1))
@@ -505,12 +505,17 @@ class ApiTests(unittest.TestCase):
         sent = FakeApi.seen[0]
         self.assertEqual(sent["path"], "/v1/chat/completions")
         self.assertEqual(sent["auth"], "Bearer secret-123")
-        self.assertEqual(sent["body"], {"model": "MiniMax-M3", "messages": [{"role": "user", "content": "нарисуй"}],
+        self.assertEqual(sent["body"], {"model": "MiniMax-M4", "messages": [{"role": "user", "content": "нарисуй"}],
                                         "max_completion_tokens": keeper_head.DEFAULT_MAX_TOKENS, "reasoning_split": True,
                                         "reasoning_effort": "high"})
 
-    def test_no_effort_by_default(self):
+    def test_m4_low_by_default(self):
         self.call()
+        body = FakeApi.seen[0]["body"]
+        self.assertEqual((body["model"], body["reasoning_effort"]), ("MiniMax-M4", "low"))
+
+    def test_no_effort_when_empty(self):
+        self.call(model="MiniMax-M3", effort="")
         self.assertNotIn("reasoning_effort", FakeApi.seen[0]["body"])
 
     def test_failures_are_model_errors(self):
@@ -618,9 +623,10 @@ class ApiTests(unittest.TestCase):
 
 class SettingsTests(unittest.TestCase):
     def test_defaults(self):
+        # Решение владельца 11.12.2026 (#908, ADR-009 § 12): MiniMax-M4 с reasoning_effort=low.
         got, once = keeper_head.settings_from(["--links", "~/links"], env={})
-        self.assertEqual((got.model, got.per_day, got.per_hour, got.max_tokens, got.key, got.dry, once),
-                         ("MiniMax-M3", 60, 8, 16000, "", False, False))
+        self.assertEqual((got.model, got.effort, got.per_day, got.per_hour, got.max_tokens, got.key, got.dry, once),
+                         ("MiniMax-M4", "low", 60, 8, 16000, "", False, False))
         self.assertEqual(got.links, Path("~/links").expanduser())
         self.assertEqual(got.base_url, "https://api.minimax.io/v1")
 
@@ -630,6 +636,19 @@ class SettingsTests(unittest.TestCase):
         got, once = keeper_head.settings_from(["--links", "x", "--per-hour", "5", "--once", "--dry"], env=env)
         self.assertEqual((got.key, got.model, got.per_day, got.per_hour, got.effort, got.dry, once),
                          ("ключ", "MiniMax-M4", 100, 5, "medium", True, True))
+
+    def test_effort_follows_the_model(self):
+        # M3 думает сама: без KEEPER_EFFORT поле ей не идёт; M3.1-Flash понимает его — ей low.
+        got, _ = keeper_head.settings_from(["--links", "x"], env={"KEEPER_MODEL": "MiniMax-M3"})
+        self.assertEqual((got.model, got.effort), ("MiniMax-M3", ""))
+        got, _ = keeper_head.settings_from(["--links", "x", "--model", "MiniMax-M3.1-Flash"], env={})
+        self.assertEqual((got.model, got.effort), ("MiniMax-M3.1-Flash", "low"))
+
+    def test_empty_effort_turns_it_off(self):
+        got, _ = keeper_head.settings_from(["--links", "x"], env={"KEEPER_EFFORT": ""})
+        self.assertEqual((got.model, got.effort), ("MiniMax-M4", ""))
+        got, _ = keeper_head.settings_from(["--links", "x", "--effort", " medium "], env={"KEEPER_EFFORT": "low"})
+        self.assertEqual(got.effort, "medium")
 
 
 if __name__ == "__main__":

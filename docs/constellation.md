@@ -279,10 +279,10 @@ python3 constellation.py apply
 | Строка | Что это | Нет строки |
 |---|---|---|
 | `MINIMAX_API_KEY=…` | ключ MiniMax | модель не зовётся: постройки жребием из заготовок |
-| `KEEPER_MODEL=MiniMax-M3` | модель | `MiniMax-M3` |
+| `KEEPER_MODEL=MiniMax-M4` | модель — решение владельца 11.12.2026 ([ADR-009, § 12](adr/0009-living-universe.md#12-решения-владельца)) | `MiniMax-M4` |
 | `KEEPER_PER_DAY=60` | обращений к модели в сутки на мир, вместе с повторами | 60 |
 | `KEEPER_PER_HOUR=8` | обращений к модели в час на мир | 8 |
-| `KEEPER_EFFORT=medium` | глубина размышления для `MiniMax-M4` и `MiniMax-M3.1-Flash`; `MiniMax-M3` думает сам, ему строка не нужна | не передаётся |
+| `KEEPER_EFFORT=low` | глубина размышления для `MiniMax-M4` и `MiniMax-M3.1-Flash`: `low`, `medium`, `high`; пустая строка (`KEEPER_EFFORT=`) — не передавать. `MiniMax-M3` думает сама: с `KEEPER_MODEL=MiniMax-M3` поле не идёт | `low` у M4 и M3.1-Flash, у остальных не передаётся |
 
 После правки файла — `systemctl --user restart glitch-keeper.service`. Значение ключа остаётся в
 закрытом файле: в журналах, в папке созвездия и в репозитории его нет.
@@ -312,6 +312,10 @@ tail -n 5 ~/.local/share/glitch-links/keepers/rubber_forest/log.jsonl
 `MINIMAX_API_KEY` из `keeper.env` и перезапустить службу.
 
 **Обновить.** Скрипт головы приходит не с автообновлением игры, а с набором: шаг 2 и `apply`.
+С набора после #1201 голова без строки `KEEPER_MODEL` зовёт `MiniMax-M4` с `reasoning_effort=low`;
+если в `keeper.env` осталась строка `KEEPER_MODEL=MiniMax-M3`, она держит прежнюю модель — уберите
+её и перезапустите службу. Какая модель стоит, служба пишет первой строкой журнала:
+`ГОЛОВА: папка …, модель MiniMax-M4 (low), до 60 обращений в сутки и 8 в час на мир`.
 
 ## Модератор чата
 
