@@ -2137,6 +2137,9 @@ func _reset_world() -> void:
 	# такого тапал мимо мира; падал он или нет, решал порядок сценариев в части.
 	if p.camera != null:
 		p.camera.reset_smoothing()
+		# Упреждение камеры (motion_feedback) — тоже с нуля: прошлый сценарий мог бежать.
+		p._lead = 0.0
+		p.camera.offset = Vector2.ZERO
 	# Экран финала мог остаться от прошлого сценария.
 	var es: Node = scene.get("end_screen")
 	if es != null:
