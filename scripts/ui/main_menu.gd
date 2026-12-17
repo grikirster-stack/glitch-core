@@ -1031,9 +1031,9 @@ func _build_net_adults_screen() -> void:
 	]:
 		_page_line(page, line)
 	var rules_full: Button = _button("Правила целиком")
-	rules_full.pressed.connect(open_page.bind(RULES_URL))
+	rules_full.pressed.connect(func() -> void: open_page(rules_url()))
 	var privacy: Button = _button("Политика данных")
-	privacy.pressed.connect(open_page.bind(PRIVACY_URL))
+	privacy.pressed.connect(func() -> void: open_page(privacy_url()))
 	# Три кнопки одним рядом: на телефоне 16:9 страница выше упиралась бы в строку версии.
 	_buttons_row(page, [_back_button("net_rules"), rules_full, privacy])
 
@@ -1060,14 +1060,28 @@ func _on_net_rules_back() -> void:
 ## Страницы для взрослых — в браузере: их же адрес идёт в карточку магазина. Это не файлы
 ## репозитория (docs/rules.md, docs/privacy.md — заготовки без имени издателя), а сайт, который
 ## из них собирает tools/store/pages.py (docs/adr/0017-store-card-and-money.md, § 3.4). Адреса
-## сверяет с tools/store/site.json проверка меню — tools/menu_test.gd.
+## сверяет с tools/store/site.json проверка меню — tools/menu_test.gd. Страницы есть по-русски и
+## по-английски (docs/en/): игроку на другом языке — английские.
 const RULES_URL: String = "https://grikirster-stack.github.io/glitch-core/rules/"
 const PRIVACY_URL: String = "https://grikirster-stack.github.io/glitch-core/privacy/"
+const RULES_URL_EN: String = "https://grikirster-stack.github.io/glitch-core/en/rules/"
+const PRIVACY_URL_EN: String = "https://grikirster-stack.github.io/glitch-core/en/privacy/"
 ## Какую страницу открыли последней (проверки смотрят сюда: браузера в них нет).
 var page_opened: String = ""
 ## Открывать ли страницы в браузере. Проверки ставят false — и без окна, и в окне: адрес
 ## запоминается, браузер не трогается.
 var pages_in_browser: bool = true
+
+
+## «Правила целиком» на языке игрока: русские страницы — по-русски, на любом другом языке —
+## английские.
+static func rules_url() -> String:
+	return RULES_URL if Tr.language() == Tr.SOURCE else RULES_URL_EN
+
+
+## «Политика данных» на языке игрока — так же.
+static func privacy_url() -> String:
+	return PRIVACY_URL if Tr.language() == Tr.SOURCE else PRIVACY_URL_EN
 
 
 func open_page(url: String) -> void:
