@@ -75,6 +75,13 @@ const FOREST_HELLO: String = "Ох, внучек, в лесу грибная п�
 const BONES_HELLO: String = "Ох, внучек, в обрывах кости древних зверей! Принеси шесть — сложим из них скелет на площади."   # i18n: таблица
 ## Спасибо за первое задание в Костяном краю — и подсказка, где искать мурозавра (#1263, этап 2).
 const BONES_THANKS: String = "Ну и кости! А самый большой скелет — мурозавра, древнего кота-великана, — спит в пещере под уступами. Ищи, где из земли торчат огромные рёбра!"   # i18n: таблица
+## Своё приветствие жителя (не Бабушки) при первом задании в краю: край → {номер жителя: слова}.
+## Горы (#1297, хотелка детей «добыть кристаллы на вершине»): у Уголька-разведчика первое задание —
+## кристаллы, а в Горах они растут друзами на вершинах (World.peak_cells).
+const BIOME_HELLO: Dictionary = {
+	"mountains": {2: MOUNT_SCOUT_HELLO},   # 2 — Уголёк-разведчик (SCOUT)
+}
+const MOUNT_SCOUT_HELLO: String = "Мур! На самых высоких вершинах растут кристаллы глитча — ночью они светятся. Залезешь за ними?"   # i18n: таблица
 ## Одёжка жителей в биоме (индекс аксессуара котика): шарфики в снегу, шляпки в грибах.
 const BIOME_ACC: Dictionary = {"snow": 0, "mushroom": 4}
 
@@ -310,6 +317,10 @@ static func talk(state: Array, i: int, inv: Inventory) -> Dictionary:
 		if BIOME_FIRST.has(biome) and i == 0 and lvl == 0 and got == 0 \
 				and not (overrides.has(i) and (overrides[i] as Dictionary).has("hello")):
 			hello = Tr.word(String(BIOME_FIRST[biome]["hello"]))
+		# Своё приветствие жителя в краю (BIOME_HELLO): в Горах разведчик зовёт за кристаллами на вершины.
+		if BIOME_HELLO.has(biome) and (BIOME_HELLO[biome] as Dictionary).has(i) and lvl == 0 and got == 0 \
+				and not (overrides.has(i) and (overrides[i] as Dictionary).has("hello")):
+			hello = Tr.word(String(BIOME_HELLO[biome][i]))
 		return {"say": Tr.pack("%s %s", [hello, ask_pack(i, lvl, got)]), "done": false, "gave": 0, "reward": [], "gift": []}
 	var give: int = mini(have, left)
 	inv.remove_id(item, give)

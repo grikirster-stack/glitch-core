@@ -9392,6 +9392,10 @@ msgstr "Kitten"
 msgid "мяу!"
 msgstr "meow!"
 
+#: scripts/entities/mountain_goats.gd
+msgid "Мее-у!"
+msgstr "Maa-ow!"
+
 #: scripts/entities/ninja_cat.gd
 msgid "Котик-ниндзя расколдован! %s"
 msgstr "Ninja kitty freed! %s"
@@ -21339,6 +21343,10 @@ msgstr "Purr! Through my telescope you can see the worlds the catcopter flies to
 #: scripts/world/village.gd
 msgid "Мур! Искорка залезла на обсерваторию к звёздам и боится слезть. У стены лестница — снимешь её?"
 msgstr "Purr! Sparkle climbed onto the observatory to see the stars and is too scared to come down. There's a ladder by the wall — will you get her?"
+
+#: scripts/world/village.gd
+msgid "Мур! На самых высоких вершинах растут кристаллы глитча — ночью они светятся. Залезешь за ними?"
+msgstr "Mrr! Glitch crystals grow on the highest peaks — they glow at night. Will you climb up for them?"
 
 #: scripts/world/village.gd
 msgid "Мур! С крыши звёзды ближе."

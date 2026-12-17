@@ -536,12 +536,17 @@ func generate(p_seed: int) -> void:
 	# деревни, до растений (на обсидиане они не растут).
 	if float(Biomes.gen(biome, "obsidian", 0.0)) > 0.0:
 		_place_obsidian_flows()
+	# --- 10a'''''''. Горы (#1297): друзы кристаллов на самых высоких вершинах — мимо лагеря и
+	# деревни, до растений. Без ГСЧ: вершины — по готовой земле.
+	_place_peak_crystals(int(Biomes.gen(biome, "peak_crystals", 0)))
 	# --- 10b. Сакуры, яблони и цветочные кусты — свой ГСЧ, тайлы не трогают.
 	_place_plants()
 	# --- 10c. Лианы — с потолков пещер и из-под крон; по ним лазают.
 	_place_lianas()
 	# --- 10d. Таблички «Мурград →» от лагеря — по готовой траве (озёра уже вырыты).
 	_place_village_signs()
+	# --- 10e. Горы (#1297): козы-котики-альпинисты у вершин — рисунок у каждого игрока свой.
+	_place_goats(int(Biomes.gen(biome, "goats", 0)))
 
 	# --- 11. Страховка: ничего не должно висеть в воздухе --------------------
 	_fix_floating_trees()
@@ -746,6 +751,72 @@ func _place_obsidian_flows() -> void:
 				if t == IDs.T.GRASS or t == IDs.T.DIRT or t == IDs.T.STONE:
 					tiles[y * W + x] = IDs.T.OBSIDIAN
 		placed += 1
+
+
+## Друзы кристаллов на вершинах Гор (#1297, хотелка детей «добыть кристаллы на вершине»): на n
+## самых высоких вершинах (столбец не ниже соседей в ±PEAK_SPAN, вершины не ближе PEAK_GAP друг к
+## другу) — кристаллы глитча в макушке скалы и шпилем над ней: видно издалека, ночью светятся.
+## Мимо лагеря и деревни. Вершины — по готовой земле, без ГСЧ: мир не сдвигается.
+const PEAK_SPAN: int = 8
+const PEAK_GAP: int = 30
+## Вершины с друзами (клетка макушки скалы) — у них живут козы-котики.
+var peak_cells: Array[Vector2i] = []
+
+
+func _place_peak_crystals(n: int) -> void:
+	peak_cells.clear()
+	if n <= 0 or WorldPack.active():
+		return
+	var cands: Array = []
+	for x in range(PEAK_SPAN + 4, W - PEAK_SPAN - 4):
+		if absi(x - W / 2) < 30:
+			continue
+		if village_cell.x >= 0 and absi(x - village_cell.x) < VILLAGE_HALF + 8:
+			continue
+		var s: int = surface[x]
+		var top: bool = true
+		for k in range(x - PEAK_SPAN, x + PEAK_SPAN + 1):
+			if surface[k] < s:
+				top = false
+				break
+		if top and DB.tile_solid(get_tile(x, s)):
+			cands.append(x)
+	cands.sort_custom(func(a: int, b: int) -> bool:
+		return surface[a] < surface[b] or (surface[a] == surface[b] and a < b))
+	for x in cands:
+		if peak_cells.size() >= n:
+			break
+		var far: bool = true
+		for p in peak_cells:
+			far = far and absi(p.x - x) >= PEAK_GAP
+		if not far:
+			continue
+		var s: int = surface[x]
+		peak_cells.append(Vector2i(x, s))
+		# Макушка скалы — друза кристаллов в два ряда, над ней — шпиль в клетку.
+		var side: int = 1 if posmod(x, 2) == 0 else -1
+		for c in [Vector2i(x, s), Vector2i(x - 1, s), Vector2i(x + 1, s), Vector2i(x, s + 1), Vector2i(x + side, s + 1)]:
+			if _well_rock(get_tile(c.x, c.y)):
+				set_tile_raw(c.x, c.y, IDs.T.CRYSTAL_ORE)
+		if get_tile(x, s - 1) == IDs.T.AIR:
+			set_tile_raw(x, s - 1, IDs.T.CRYSTAL_ORE)
+
+
+## Козы-котики-альпинисты у вершин Гор (#1297): по одной-две у каждой вершины с друзой. Узел
+## живности (MountainGoats) — у каждого игрока свой, как рыбки озёр.
+var mountain_goats: MountainGoats = null
+
+
+func _place_goats(n: int) -> void:
+	if is_instance_valid(mountain_goats):
+		mountain_goats.queue_free()
+	mountain_goats = null
+	if n <= 0 or peak_cells.is_empty():
+		return
+	var goats: MountainGoats = MountainGoats.new()
+	add_world_node(goats)
+	mountain_goats = goats
+	goats.populate(n, int(world_seed))
 
 
 ## Окаменелые кости Костяного края (#1263, docs/bones.md): FOSSIL_COUNT × k костей — косточки
