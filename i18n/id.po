@@ -272,6 +272,10 @@ msgid "Кормушка"
 msgstr "Tempat makan"
 
 #: scripts/autoload/db.gd
+msgid "Кость"
+msgstr "Tulang"
+
+#: scripts/autoload/db.gd
 msgid "Котёл"
 msgstr "Kuali"
 
@@ -443,6 +447,10 @@ msgstr "Ramuan api"
 #: scripts/autoload/db.gd
 msgid "Огонёк"
 msgstr "Bara"
+
+#: scripts/autoload/db.gd
+msgid "Окаменелая кость"
+msgstr "Fosil tulang"
 
 #: scripts/autoload/db.gd
 msgid "Опора канатки"
@@ -5913,6 +5921,14 @@ msgid "грибной мотылёк — в Грибном лесу"
 msgstr "ngengat jamur — di Hutan jamur"
 
 #: scripts/core/bird_album.gd
+msgid "гриф"
+msgstr "burung nasar"
+
+#: scripts/core/bird_album.gd
+msgid "гриф — в Костяном краю"
+msgstr "burung nasar — di Negeri Tulang"
+
+#: scripts/core/bird_album.gd
 msgid "ночная птица"
 msgstr "burung malam"
 
@@ -7270,6 +7286,14 @@ msgid "Копит луч, пока он светит, и отдаёт, когд�
 msgstr "Menyimpan sinar selama menyala dan melepasnya saat padam. E — saklar"
 
 #: scripts/core/item_notes.gd
+msgid "Кости — в обрывах уступов и в стенах пещер Костяного края: копни окаменелость"
+msgstr "Tulang ada di tebing undakan dan dinding gua Negeri Tulang: gali fosilnya"
+
+#: scripts/core/item_notes.gd
+msgid "Кость древнего зверя. Жители Костяного края собирают из костей скелет"
+msgstr "Tulang hewan purba. Kucing Negeri Tulang menyusun kerangka dari tulang ini"
+
+#: scripts/core/item_notes.gd
 msgid "Красный жжёт теней, синий морозит, жёлтый светит ярко, зелёный чинит постройки"
 msgstr "Merah membakar bayangan, biru membekukan, kuning terang, hijau memperbaiki bangunan"
 
@@ -7512,6 +7536,10 @@ msgstr "Hari pertama gratis, lalu satu ikan per hari dari celengan. E di keranja
 #: scripts/core/item_notes.gd
 msgid "Первую береги: она нужна для каменного зуба. Три — для кристального бура"
 msgstr "Simpan yang pertama: untuk gigi batu. Tiga untuk bor kristal"
+
+#: scripts/core/item_notes.gd
+msgid "Песчаный червь грызёт кости, как лакомство: угостишь — подружитесь быстрее"
+msgstr "Cacing pasir suka menggerogoti tulang: beri dia dan kalian cepat berteman"
 
 #: scripts/core/item_notes.gd
 msgid "Печёт пироги, хлеб, печенье и блинчики — что в лапе, то и печёт. E — в печку"
@@ -13924,6 +13952,12 @@ msgstr "salju, es, dan cemara kecil"
 msgid "спрашиваю…"
 msgstr "bertanya…"
 
+#. что есть в краю — после «Там …» и «Мы здесь — …»: «луга, сакуры и Мурград»
+#: scripts/net/world_list.gd
+#: scripts/world/biomes.gd
+msgid "столовые горы уступами и древние кости в обрывах"
+msgstr "bukit meja berundak dan tulang purba di tebing"
+
 #: scripts/ui/atelier_editor.gd
 msgid " · светится"
 msgstr " · bersinar"
@@ -19379,6 +19413,11 @@ msgstr "Di Bukit Pasir pasir masuk ke hidung — kucing memakai respirator dan k
 
 #. зачем котики края так одеты — уведомление при посадке котолёта
 #: scripts/world/biome_style.gd
+msgid "В Костяном краю ветер несёт песок — котики в респираторах и очках, как настоящие раскопщики."
+msgstr "Di Negeri Tulang angin membawa pasir — kucing memakai respirator dan kacamata, seperti penggali sungguhan."
+
+#. зачем котики края так одеты — уведомление при посадке котолёта
+#: scripts/world/biome_style.gd
 msgid "В Снегу холодно — котики в ушанках, варежках и валенках!"
 msgstr "Di Salju dingin — kucing memakai topi bulu, sarung tangan, dan sepatu bot hangat!"
 
@@ -19502,6 +19541,10 @@ msgstr "Kota Kucing"
 #: scripts/world/biomes.gd
 msgid "Горы"
 msgstr "Pegunungan"
+
+#: scripts/world/biomes.gd
+msgid "Костяной край"
+msgstr "Negeri Tulang"
 
 #. что есть в краю — после «Там …» и «Мы здесь — …»: «луга, сакуры и Мурград»
 #: scripts/world/biomes.gd
@@ -20407,6 +20450,10 @@ msgid "В Городе котиков"
 msgstr "Di Kota Kucing"
 
 #: scripts/world/graves.gd
+msgid "В Костяном краю"
+msgstr "Di Negeri Tulang"
+
+#: scripts/world/graves.gd
 msgid "В Мурграде"
 msgstr "Di Murgrad"
 
@@ -20695,6 +20742,10 @@ msgid "Бабушка сварила суп на всех и велела кла
 msgstr "Nenek memasak sup untuk semua dan titip salam."
 
 #: scripts/world/mail.gd
+msgid "Ветер принёс песок прямо в почтовый ящик. Письмо, кажется, тоже чуть-чуть песочное."
+msgstr "Angin meniup pasir ke kotak surat. Suratnya pun sepertinya agak berpasir."
+
+#: scripts/world/mail.gd
 msgid "Всё разошлось за утро: у пекарни очередь до самого фонтана!"
 msgstr "Semuanya habis pagi itu: antrean toko roti sampai ke air mancur!"
 
@@ -20741,6 +20792,22 @@ msgstr "Paketmu jadi jembatan kecil di atas sungai — ayo jalan-jalan!"
 #: scripts/world/mail.gd
 msgid "Из твоей посылки вышли новые топоры — поленница до крыши!"
 msgstr "Kirimanmu jadi kapak baru — tumpukan kayu sampai ke atap!"
+
+#: scripts/world/mail.gd
+msgid "Из твоих брёвен вышли подпорки — раскоп в обрыве больше не осыпается."
+msgstr "Kayu darimu jadi penyangga — galian di tebing tak runtuh lagi."
+
+#: scripts/world/mail.gd
+msgid "Костяного края"
+msgstr "Negeri Tulang"
+
+#: scripts/world/mail.gd
+msgid "Костяному краю"
+msgstr "Negeri Tulang"
+
+#: scripts/world/mail.gd
+msgid "Котята построили из костей горку. Взрослые велели разобрать — это же находка!"
+msgstr "Anak kucing membuat perosotan dari tulang. Orang dewasa menyuruh membongkarnya — itu temuan!"
 
 #: scripts/world/mail.gd
 msgid "Котята слепили снежного кота и назвали его в твою честь."
@@ -20805,6 +20872,10 @@ msgstr "Oren menempa tapal kuda pembawa untung — semoga roketnya terbang lurus
 #: scripts/world/mail.gd
 msgid "С вершины видно твою ракету — машем ей лапой."
 msgstr "Dari puncak terlihat roketmu — kami melambaikan kaki."
+
+#: scripts/world/mail.gd
+msgid "С фонарями в пещере нашли ещё один позвонок. Скелет растёт!"
+msgstr "Dengan lentera di gua kami menemukan satu ruas tulang lagi. Kerangkanya bertambah!"
 
 #: scripts/world/mail.gd
 msgid "Сделали колокольчик: теперь слышно, когда суп готов."
@@ -21203,6 +21274,10 @@ msgstr "Aduh, Nak, di pegunungan bijihnya melimpah! Bengkel tempa butuh besi."
 #: scripts/world/village.gd
 msgid "Ох, внучек, в лесу грибная пора! Принеси боровиков — они прячутся под ёлками."
 msgstr "Aduh, Nak, di hutan sedang musim jamur! Bawakan porcini — mereka bersembunyi di bawah cemara."
+
+#: scripts/world/village.gd
+msgid "Ох, внучек, в обрывах кости древних зверей! Принеси шесть — сложим из них скелет на площади."
+msgstr "Aduh, Nak, tebing penuh tulang hewan purba! Bawakan enam — kita susun kerangka di alun-alun."
 
 #: scripts/world/village.gd
 msgid "Ох, внучек, осторожнее там, на крыше!"

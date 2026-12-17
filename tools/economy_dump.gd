@@ -402,7 +402,7 @@ static func _census(b: String, ik: Array, tk: Array) -> Dictionary:
 	# до неё — цена спуска).
 	var near20: Dictionary = {}
 	for ore in ["COAL_ORE", "COPPER_ORE", "IRON_ORE", "CRYSTAL_ORE", "SCRAP_ORE", "SAND", "LIGHT_CRYSTAL", "ICE",
-			"SULFUR_ORE"]:
+			"SULFUR_ORE", "FOSSIL"]:
 		var ds: Array = []
 		for x2 in range(cx - 80, cx + 80):
 			var top2: int = World.surface[x2]

@@ -112,7 +112,8 @@ const WIDTH: Dictionary = {"bed": 2, "forge": 2, "pots": 2, "console": 2, "map":
 		"counter_pie": 2, "desk": 2, "board": 2, "gears": 3}
 ## Вещи края (Village.biome, как VillageHouse.BIOME_LOOK снаружи): в Снегу печка, в
 ## Горах кирки горняков и печка, в Адском краю вентилятор и лавовая лампа, в Грибном
-## лесу грибочки-ночники, в Городе часы и картина, в Ёлочном лесу — печка в срубе.
+## лесу грибочки-ночники, в Городе часы и картина, в Ёлочном лесу — печка в срубе, в Костяном
+## краю — кирки раскопщиков.
 const BIOME_PROPS: Dictionary = {
 	"snow": ["stove"],
 	"mountains": ["picks", "stove"],
@@ -120,6 +121,7 @@ const BIOME_PROPS: Dictionary = {
 	"mushroom": ["glowcaps"],
 	"city": ["clock", "picture"],
 	"forest": ["stove"],
+	"bones": ["picks"],
 }
 ## Стены комнаты по краю: основа и линии (брёвна, камень, базальт, грибные обои).
 const BIOME_ROOM: Dictionary = {
@@ -128,6 +130,7 @@ const BIOME_ROOM: Dictionary = {
 	"hell": [Color("#5A3A40"), Color("#3A2228")],
 	"mushroom": [Color("#E6D6F2"), Color("#C8B0E0")],
 	"forest": [Color("#B48A5E"), Color("#82603E")],
+	"bones": [Color("#D8B88A"), Color("#AE8A5C")],
 }
 ## Вещи по профессии хозяина (первый этаж) — домики Мурграда. У домов Города котиков
 ## обстановка по делу дома: TRADE_ITEMS.
@@ -1159,7 +1162,7 @@ func _room_wall(y0: float, room: Vector2i) -> void:
 				cv.draw_rect(Rect2(x0, y, w, 1.0), line)
 				cv.draw_rect(Rect2(x0, y - 6.0, w, 1.0), base.lightened(0.12))
 				y += 8.0
-		"mountains", "hell":
+		"mountains", "hell", "bones":
 			var row: int = 0
 			var yy: float = y0
 			while yy < y0 + h:
@@ -1919,6 +1922,7 @@ const WINDOW_VIEW: Dictionary = {
 	"mushroom": [Color("#D8C0F0"), Color("#2E2048")],
 	"city": [Color("#F8D8A8"), Color("#2A2850")],
 	"forest": [Color("#CFE6D0"), Color("#14261E")],
+	"bones": [Color("#F0D8A8"), Color("#2A1C1C")],
 }
 
 
@@ -1943,6 +1947,10 @@ func _window_view(r: Rect2) -> void:
 		"mushroom":
 			cv.draw_rect(Rect2(r.position.x + 4.0, bot - 9.0, 2.0, 9.0), Color("#F4EBCF"))
 			cv.draw_rect(Rect2(r.position.x + 1.0, bot - 12.0, 8.0, 3.0), Color("#E0483E"))
+		"bones":
+			# Костяной край: за окном — столовая гора с плоской вершиной.
+			cv.draw_colored_polygon(PackedVector2Array([Vector2(r.position.x, bot), Vector2(r.position.x + 4.0, bot - 10.0),
+					Vector2(r.end.x - 6.0, bot - 10.0), Vector2(r.end.x - 2.0, bot)]), Color("#B07A4A"))
 		"forest":
 			# Ёлочный лес: за окном две ели.
 			for k in 2:

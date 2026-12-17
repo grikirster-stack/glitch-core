@@ -107,6 +107,9 @@ const BIOME_LOOK: Dictionary = {
 	"hell": {"wall_mat": "stone", "wall_tint": Color("#4E3038"), "tint": 0.65, "roof_mat": "panel",
 		"roofs": [Color("#6A5A5E"), Color("#7A5040"), Color("#4E4A56")], "window": Color("#FFB060")},
 	"mushroom": {"wall_mat": "stalk", "wall_tint": Color("#F4EBCF"), "tint": 0.5},
+	# Костяной край (#1263): дома из песчаника, крыши выгоревшие на солнце.
+	"bones": {"wall_mat": "stone", "wall_tint": Color("#D8B88A"), "tint": 0.6,
+		"roofs": [Color("#B0704A"), Color("#9A6040"), Color("#C08A5A")]},
 }
 
 ## Сруб по рисунку детей (лето и зима): стены из брёвен с торцами по углам, тонкая тёмная
@@ -1894,6 +1897,15 @@ func _draw_biome_outside() -> void:
 			var side: int = _free_side()
 			if side != 0:
 				_woodpile(Vector2(-24.0 if side < 0 else wall_w() + 3.0, 0.0))
+		"bones":
+			# Костяной край: у стены — найденная кость, жители их собирают.
+			var bone_side: int = _free_side()
+			if bone_side != 0:
+				var bx: float = -14.0 if bone_side < 0 else wall_w() + 4.0
+				cv.draw_rect(Rect2(bx - 1.0, -4.0, 12.0, 4.0), Color("#4A3424"))
+				cv.draw_rect(Rect2(bx + 1.0, -3.0, 8.0, 2.0), Color("#EDE2C8"))
+				cv.draw_rect(Rect2(bx, -4.0, 2.0, 1.0), Color("#EDE2C8"))
+				cv.draw_rect(Rect2(bx + 8.0, -1.0, 2.0, 1.0), Color("#EDE2C8"))
 		"mushroom":
 			for x in [6.0, wall_w() - 12.0]:
 				if absf(x - door_left - DOOR_W * 0.5) > 18.0:

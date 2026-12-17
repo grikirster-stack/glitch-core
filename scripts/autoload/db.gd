@@ -130,6 +130,9 @@ func _build_tile_defs() -> void:
 		# сам, — и через срок в геле прорастает прежняя порода. Мягкий, чуть светится; с него
 		# ничего не падает, и игроку его не поставить: копать его незачем.
 		IDs.T.GEL: {"solid": true, "hard": 0.4, "drop": 0, "light": 0.3, "name": "Гель"},   # i18n: таблица
+		# Костяной край (#1263, docs/bones.md): кости древних зверей в песчанике и камне — в обрывах
+		# столовых гор и в пещерах. Копается, как камень; падает кость.
+		IDs.T.FOSSIL: {"solid": true, "hard": 1.8, "drop": IDs.I.BONE, "light": 0.0, "name": "Окаменелая кость"},   # i18n: таблица
 	}
 	tile_defs[IDs.T.ICE]["slippery"] = true
 	custom_style.clear()
@@ -384,6 +387,8 @@ func tile_color(id: int) -> Color:
 			return PAL["rubber_hi"]
 		IDs.T.SULFUR_ORE:
 			return PAL["sulfur"]
+		IDs.T.FOSSIL:
+			return PAL["bone"]
 		IDs.T.BARK:
 			return YARD_BARK[0]
 		IDs.T.FOLIAGE:
@@ -727,6 +732,9 @@ func _build_item_defs() -> void:
 	# Фонарик-светлячок (#1229, docs/cats.md): в лапе светит вперёд (Player.holds_flashlight) —
 	# под землёй луч открывает карту дальше круга обзора. В рюкзаке — один, как кирка.
 	_add_item_def(IDs.I.FLASHLIGHT, "Фонарик-светлячок", Color("#FFE27A"), "flashlight", 1, "")   # i18n: таблица
+	# Костяной край (#1263, docs/bones.md): кость из окаменелости. Жители края собирают из костей
+	# скелет на площади (задание Бабушки), Песчаный червь грызёт их, как лакомство.
+	_add_item_def(IDs.I.BONE, "Кость", Color("#EDE2C8"), "bone", 99, "")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -1248,6 +1256,11 @@ const PAL: Dictionary = {
 	"f_base": Color("#6A4E3A"), "f_dark": Color("#46322A"), "f_hi": Color("#8A6A4C"),
 	"f_moss": Color("#4E8A3E"), "f_moss2": Color("#86B65A"), "f_moss_d": Color("#2E5A30"),
 	"f_needle": Color("#A8743E"), "f_needle2": Color("#D09A58"),
+	# Костяной край (#1263): сухая охристая земля в трещинах, поверху — выгоревшая трава; кости —
+	# слоновая кость с тёмным контуром (узор кости, а не самородок: с железом не спутать).
+	"b_base": Color("#C08A58"), "b_dark": Color("#8E5E3A"), "b_hi": Color("#DCAA72"),
+	"b_grass": Color("#C8B060"), "b_grass2": Color("#E8D48A"), "b_crack": Color("#6E4428"),
+	"bone": Color("#EDE2C8"), "bone_d": Color("#B8A47E"), "bone_hi": Color("#FFFCF0"), "bone_out": Color("#4A3424"),
 }
 
 enum VK { ONE, TOP, NAT, FLORA }
@@ -1255,10 +1268,12 @@ enum VK { ONE, TOP, NAT, FLORA }
 ## снег вместо лишайника, мёрзлая глина, на открытом верху — снежная шапка; 4 — поверхность
 ## грибного леса: сиреневая земля и мицелий с бирюзовыми огоньками; 5 — улицы Города котиков:
 ## брусчатка вместо лишайника, под ней плотная земля (World.city_span — где город вымощен);
-## 6 — поверхность Ёлочного леса: тёмная лесная земля, поверху мох с опавшей хвоей.
-const BIOMES: int = 7
+## 6 — поверхность Ёлочного леса: тёмная лесная земля, поверху мох с опавшей хвоей; 7 — поверхность
+## Костяного края: сухая охристая земля в трещинах, поверху выгоревшая трава.
+const BIOMES: int = 8
 const BIO_PAVED: int = 5
 const BIO_FOREST: int = 6
+const BIO_BONES: int = 7
 const TEX_ALTS: int = 4     ## фактур на биом: World выбирает по хэшу клетки — меньше повторов
 const MASKS: int = 16
 const VARIANTS: int = BIOMES * TEX_ALTS * MASKS
@@ -1282,7 +1297,7 @@ func _tile_vkind(id: int) -> int:
 	match id:
 		IDs.T.STONE, IDs.T.DIRT, IDs.T.GRASS, IDs.T.SAND, IDs.T.SANDSTONE, IDs.T.MOSS, \
 				IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.CRYSTAL_ORE, IDs.T.COAL_ORE, IDs.T.SCRAP_ORE, \
-				IDs.T.SULFUR_ORE:
+				IDs.T.SULFUR_ORE, IDs.T.FOSSIL:
 			return VK.NAT
 		IDs.T.STEEL, IDs.T.PANEL, IDs.T.STEEL_WALL, IDs.T.WATER, IDs.T.LAVA, IDs.T.ICE, IDs.T.MUSH_CAP, \
 				IDs.T.RUBBER:
@@ -1300,6 +1315,8 @@ func _home_bio(id: int) -> int:
 			return 1
 		IDs.T.CRYSTAL_ORE, IDs.T.SULFUR_ORE:
 			return 2
+		IDs.T.FOSSIL:
+			return BIO_BONES
 	return 0
 
 
@@ -1499,6 +1516,8 @@ func _bio_cols(bio: int) -> Array:
 			return [pal("c_base"), pal("c_dark"), pal("c_hi"), pal("pave")]
 		BIO_FOREST:
 			return [pal("f_base"), pal("f_dark"), pal("f_hi"), pal("f_moss")]
+		BIO_BONES:
+			return [pal("b_base"), pal("b_dark"), pal("b_hi"), pal("b_grass")]
 	return [pal("s_base"), pal("s_dark"), pal("s_hi"), pal("s_top")]
 
 
@@ -1535,7 +1554,8 @@ func _tile_base(id: int, bio: int, alt: int) -> Image:
 	match id:
 		IDs.T.STONE:
 			t = _rock_base(bio, alt)
-		IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.CRYSTAL_ORE, IDs.T.COAL_ORE, IDs.T.SCRAP_ORE, IDs.T.SULFUR_ORE:
+		IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.CRYSTAL_ORE, IDs.T.COAL_ORE, IDs.T.SCRAP_ORE, IDs.T.SULFUR_ORE, \
+				IDs.T.FOSSIL:
 			# Порода под рудой — та же, что у камня этого биома и фактуры;
 			# узор руды от биома не зависит (нечётные фактуры — зеркально).
 			t = _rock_base(bio, alt)
@@ -1552,6 +1572,8 @@ func _tile_base(id: int, bio: int, alt: int) -> Image:
 				_paint_paving(t, rng)
 			elif bio == BIO_FOREST:
 				_paint_forest_floor(t, rng)
+			elif bio == BIO_BONES:
+				_paint_dry_ground(t, rng)
 			else:
 				_paint_lichen(t, bio, rng)
 		IDs.T.SAND, IDs.T.SANDSTONE:
@@ -1911,7 +1933,7 @@ func _paint_rock(t: Image, bio: int, alt: int, rng: RandomNumberGenerator) -> vo
 	var hi: Color = rc[2]
 	_felt(t, base, dark, hi, rng, 0.7)
 	match bio:
-		0, 3, 4, BIO_PAVED, BIO_FOREST:
+		0, 3, 4, BIO_PAVED, BIO_FOREST, BIO_BONES:
 			# Пласт: горизонтальный шов с разрывами — камень «слоится», глина нет.
 			var sy: int = rng.randi_range(5, 11)
 			for x in TILE_SIZE:
@@ -2013,6 +2035,29 @@ func _paint_forest_floor(t: Image, rng: RandomNumberGenerator) -> void:
 			t.set_pixel(nx + 2, ny + 1, col)
 
 
+## Сухая земля Костяного края (#1263): тонкая полоса выгоревшей травы (1–2 px) пучками, под ней —
+## охристая глина в трещинах-паутинках.
+func _paint_dry_ground(t: Image, rng: RandomNumberGenerator) -> void:
+	var grass: Color = pal("b_grass")
+	var tip: Color = pal("b_grass2")
+	for x in TILE_SIZE:
+		var d: int = 1 + (1 if rng.randf() < 0.45 else 0)
+		for y in d:
+			t.set_pixel(x, y, grass)
+		if rng.randf() < 0.35:
+			t.set_pixel(x, 0, tip)
+	# Трещины: две ломаные чёрточки по глине.
+	var crack: Color = pal("b_crack")
+	for k in 2:
+		var cx: int = rng.randi_range(1, 13)
+		var cy: int = rng.randi_range(5, 12)
+		for s in 4:
+			if cx >= 0 and cx < TILE_SIZE and cy >= 3 and cy < TILE_SIZE:
+				t.set_pixel(cx, cy, crack)
+			cx += 1
+			cy += rng.randi_range(-1, 1)
+
+
 ## Лишайник травы: горчичная полоса 2–4 px (по парам столбцов), кончики светлее.
 func _paint_lichen(t: Image, bio: int, rng: RandomNumberGenerator) -> void:
 	var top: Color = pal("s_top")
@@ -2067,6 +2112,9 @@ func _paint_moss(t: Image, bio: int, rng: RandomNumberGenerator) -> void:
 	elif bio == BIO_FOREST:
 		base = pal("f_moss")
 		hi = pal("f_moss2")
+	elif bio == BIO_BONES:
+		base = pal("b_grass")
+		hi = pal("b_grass2")
 	elif bio == 1:
 		base = pal("m_hi")
 		hi = pal("m_glow")
@@ -2117,7 +2165,7 @@ func _edge_overlays(id: int, bio: int) -> Array:
 		bottom.set_pixel(x, yb, dark)
 		var h: float = rng.randf()
 		match bio:
-			0, 3, 4, BIO_PAVED, BIO_FOREST:
+			0, 3, 4, BIO_PAVED, BIO_FOREST, BIO_BONES:
 				if h < 0.25:
 					bottom.set_pixel(x, yb - 1, dark)
 			1:
@@ -2183,6 +2231,15 @@ func _edge_overlays(id: int, bio: int) -> Array:
 							top.set_pixel(x, 1, pal("f_moss"))
 					elif h1 > 0.93:
 						top.set_pixel(x, 0, pal("f_needle"))
+			BIO_BONES:
+				# Костяной край: выгоревшая трава пучками; у земли и камня — светлая пыльная кромка.
+				if id == IDs.T.GRASS or id == IDs.T.MOSS:
+					if h1 < 0.3:
+						top.set_pixel(x, 0, pal("b_grass2"))
+				else:
+					top.set_pixel(x, 0, bc[2] if id != IDs.T.SAND else pal("sand_hi"))
+					if h1 < 0.2:
+						top.set_pixel(x, 0, pal("b_grass"))
 			BIO_PAVED:
 				# Город: открытый верх земли и камня — светлая кромка без лишайника; у самой
 				# мостовой и кочки кромка своя.
@@ -2317,6 +2374,62 @@ const SULFUR_ORE_MASK: Array = [
 	"................",
 	"................",
 ]
+## Окаменелая кость в породе (#1263): косточка наискось с шишками на концах и позвонок рядом —
+## узор кости, с самородками железа не спутать.
+const FOSSIL_MASK: Array = [
+	"................",
+	"..##............",
+	".####...........",
+	".#####..........",
+	"..#####.........",
+	"...#####........",
+	"....#####.......",
+	".....#####......",
+	"......#####.....",
+	".......#####....",
+	"........#####...",
+	".........#####..",
+	"..##.......####.",
+	".####.......##..",
+	"..##............",
+	"................",
+]
+## Кость-предмет: косточка наискось во всю иконку, на каждом конце — две шишки с выемкой
+## между ними (как рисуют кость в мультиках), с полем в клетку под контур.
+const BONE_ICON_MASK: Array = [
+	"................",
+	"...##...........",
+	"...##...........",
+	".####...........",
+	".#####..........",
+	"....###.........",
+	".....###........",
+	"......###.......",
+	".......###......",
+	"........###.....",
+	".........###....",
+	"..........#####.",
+	"...........####.",
+	"...........##...",
+	"...........##...",
+	"................",
+]
+
+
+## Кость: слоновая кость, верхний левый край светлый, нижний правый в тени, тёмный контур.
+func _paint_bone(t: Image, rows: Array, mirror: bool, outline: bool) -> void:
+	var m: Dictionary = _mask_cells(rows, mirror, false)
+	if outline:
+		_outline_mask(t, m, pal("bone_out"))
+	for c in m.keys():
+		var cc: Color = pal("bone")
+		if not m.has(c + Vector2i(0, 1)) or not m.has(c + Vector2i(1, 0)):
+			cc = pal("bone_d")
+		elif not m.has(c + Vector2i(0, -1)) or not m.has(c + Vector2i(-1, 0)):
+			cc = pal("bone_hi")
+		t.set_pixel(c.x, c.y, cc)
+
+
 ## Сера-предмет: горка крупных кристаллов во всю иконку.
 const SULFUR_ICON_MASK: Array = [
 	"................",
@@ -2507,6 +2620,9 @@ func _paint_ore(t: Image, id: int, mirror: bool, rng: RandomNumberGenerator) -> 
 		return
 	if id == IDs.T.SULFUR_ORE:
 		_paint_sulfur(t, SULFUR_ORE_MASK, mirror, true)
+		return
+	if id == IDs.T.FOSSIL:
+		_paint_bone(t, FOSSIL_MASK, mirror, true)
 		return
 	var p: Image = _new_tile()
 	var dk: Color = Color.BLACK
@@ -3321,6 +3437,9 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 		"sulfur":
 			# Сера — горка лимонных кристаллов, как в жиле.
 			_paint_sulfur(img, SULFUR_ICON_MASK, false, false)
+		"bone":
+			# Кость (#1263) — косточка наискось во всю иконку, как в окаменелости.
+			_paint_bone(img, BONE_ICON_MASK, false, false)
 		"latex":
 			# Сок каучука: белая капля над деревянной плошкой, в плошке — молочный сок.
 			for p in [Vector2i(8, 1), Vector2i(7, 2), Vector2i(8, 2), Vector2i(7, 3), Vector2i(8, 3), Vector2i(9, 3),

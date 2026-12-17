@@ -272,6 +272,10 @@ msgid "Кормушка"
 msgstr "Feeder"
 
 #: scripts/autoload/db.gd
+msgid "Кость"
+msgstr "Bone"
+
+#: scripts/autoload/db.gd
 msgid "Котёл"
 msgstr "Cauldron"
 
@@ -443,6 +447,10 @@ msgstr "Fire potion"
 #: scripts/autoload/db.gd
 msgid "Огонёк"
 msgstr "Ember"
+
+#: scripts/autoload/db.gd
+msgid "Окаменелая кость"
+msgstr "Fossil bone"
 
 #: scripts/autoload/db.gd
 msgid "Опора канатки"
@@ -5916,6 +5924,14 @@ msgid "грибной мотылёк — в Грибном лесу"
 msgstr "mushroom moth — in the Mushroom forest"
 
 #: scripts/core/bird_album.gd
+msgid "гриф"
+msgstr "vulture"
+
+#: scripts/core/bird_album.gd
+msgid "гриф — в Костяном краю"
+msgstr "vulture — in Bone Land"
+
+#: scripts/core/bird_album.gd
 msgid "ночная птица"
 msgstr "night bird"
 
@@ -7277,6 +7293,14 @@ msgid "Копит луч, пока он светит, и отдаёт, когд�
 msgstr "Stores a beam while it shines and gives it out when it stops. E: on/off"
 
 #: scripts/core/item_notes.gd
+msgid "Кости — в обрывах уступов и в стенах пещер Костяного края: копни окаменелость"
+msgstr "Bones are in terrace cliffs and cave walls of Bone Land: dig a fossil"
+
+#: scripts/core/item_notes.gd
+msgid "Кость древнего зверя. Жители Костяного края собирают из костей скелет"
+msgstr "A bone of an ancient beast. Bone Land kitties build a skeleton from them"
+
+#: scripts/core/item_notes.gd
 msgid "Красный жжёт теней, синий морозит, жёлтый светит ярко, зелёный чинит постройки"
 msgstr "Red burns shadows, blue freezes, yellow shines bright, green fixes buildings"
 
@@ -7519,6 +7543,10 @@ msgstr "First day free, then one fish a day from the fish bank. E at the basket:
 #: scripts/core/item_notes.gd
 msgid "Первую береги: она нужна для каменного зуба. Три — для кристального бура"
 msgstr "Keep the first one: it is for a stone tooth. Three make a crystal drill"
+
+#: scripts/core/item_notes.gd
+msgid "Песчаный червь грызёт кости, как лакомство: угостишь — подружитесь быстрее"
+msgstr "The Sand worm gnaws bones like a treat: give it some and you'll be friends sooner"
 
 #: scripts/core/item_notes.gd
 msgid "Печёт пироги, хлеб, печенье и блинчики — что в лапе, то и печёт. E — в печку"
@@ -13941,6 +13969,12 @@ msgstr "snow, ice and little fir trees"
 msgid "спрашиваю…"
 msgstr "asking…"
 
+#. что есть в краю — после «Там …» и «Мы здесь — …»: «луга, сакуры и Мурград»
+#: scripts/net/world_list.gd
+#: scripts/world/biomes.gd
+msgid "столовые горы уступами и древние кости в обрывах"
+msgstr "stepped mesas and ancient bones in the cliffs"
+
 #: scripts/ui/atelier_editor.gd
 msgid " · светится"
 msgstr " · glows"
@@ -19399,6 +19433,11 @@ msgstr "In the Dunes sand gets up your nose — kitties wear respirators and gog
 
 #. зачем котики края так одеты — уведомление при посадке котолёта
 #: scripts/world/biome_style.gd
+msgid "В Костяном краю ветер несёт песок — котики в респираторах и очках, как настоящие раскопщики."
+msgstr "In Bone Land the wind carries sand — kitties wear respirators and goggles, like real diggers."
+
+#. зачем котики края так одеты — уведомление при посадке котолёта
+#: scripts/world/biome_style.gd
 msgid "В Снегу холодно — котики в ушанках, варежках и валенках!"
 msgstr "It's cold in the Snow — kitties wear fur hats, mittens and felt boots!"
 
@@ -19522,6 +19561,10 @@ msgstr "Cat City"
 #: scripts/world/biomes.gd
 msgid "Горы"
 msgstr "Mountains"
+
+#: scripts/world/biomes.gd
+msgid "Костяной край"
+msgstr "Bone Land"
 
 #. что есть в краю — после «Там …» и «Мы здесь — …»: «луга, сакуры и Мурград»
 #: scripts/world/biomes.gd
@@ -20428,6 +20471,10 @@ msgid "В Городе котиков"
 msgstr "In Cat City"
 
 #: scripts/world/graves.gd
+msgid "В Костяном краю"
+msgstr "In Bone Land"
+
+#: scripts/world/graves.gd
 msgid "В Мурграде"
 msgstr "In Murgrad"
 
@@ -20716,6 +20763,10 @@ msgid "Бабушка сварила суп на всех и велела кла
 msgstr "Granny made soup for everyone and sends her regards."
 
 #: scripts/world/mail.gd
+msgid "Ветер принёс песок прямо в почтовый ящик. Письмо, кажется, тоже чуть-чуть песочное."
+msgstr "The wind blew sand right into the mailbox. The letter seems a little sandy too."
+
+#: scripts/world/mail.gd
 msgid "Всё разошлось за утро: у пекарни очередь до самого фонтана!"
 msgstr "Everything was gone by morning: the bakery line reached all the way to the fountain!"
 
@@ -20762,6 +20813,22 @@ msgstr "Your parcel became a little bridge over the stream — come for a walk!"
 #: scripts/world/mail.gd
 msgid "Из твоей посылки вышли новые топоры — поленница до крыши!"
 msgstr "Your parcel became new axes — the woodpile reaches the roof!"
+
+#: scripts/world/mail.gd
+msgid "Из твоих брёвен вышли подпорки — раскоп в обрыве больше не осыпается."
+msgstr "Your logs became props — the dig in the cliff doesn't crumble anymore."
+
+#: scripts/world/mail.gd
+msgid "Костяного края"
+msgstr "Bone Land"
+
+#: scripts/world/mail.gd
+msgid "Костяному краю"
+msgstr "Bone Land"
+
+#: scripts/world/mail.gd
+msgid "Котята построили из костей горку. Взрослые велели разобрать — это же находка!"
+msgstr "The kittens built a slide out of bones. The grown-ups made them take it apart — it's a find!"
 
 #: scripts/world/mail.gd
 msgid "Котята слепили снежного кота и назвали его в твою честь."
@@ -20826,6 +20893,10 @@ msgstr "Ginger forged a lucky horseshoe — may the rocket fly straight."
 #: scripts/world/mail.gd
 msgid "С вершины видно твою ракету — машем ей лапой."
 msgstr "We can see your rocket from the peak — we're waving a paw at it."
+
+#: scripts/world/mail.gd
+msgid "С фонарями в пещере нашли ещё один позвонок. Скелет растёт!"
+msgstr "With lamps in the cave we found another vertebra. The skeleton is growing!"
 
 #: scripts/world/mail.gd
 msgid "Сделали колокольчик: теперь слышно, когда суп готов."
@@ -21224,6 +21295,10 @@ msgstr "Oh, little one, the mountains are full of ore! The forge needs iron."
 #: scripts/world/village.gd
 msgid "Ох, внучек, в лесу грибная пора! Принеси боровиков — они прячутся под ёлками."
 msgstr "Oh, little one, it's mushroom season in the woods! Bring me porcini — they hide under the firs."
+
+#: scripts/world/village.gd
+msgid "Ох, внучек, в обрывах кости древних зверей! Принеси шесть — сложим из них скелет на площади."
+msgstr "Oh, little one, the cliffs are full of ancient bones! Bring me six — we'll build a skeleton on the square."
 
 #: scripts/world/village.gd
 msgid "Ох, внучек, осторожнее там, на крыше!"

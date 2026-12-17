@@ -15,7 +15,7 @@ var _spores: Array = []
 var _flies: Array = []
 var _t: float = 0.0
 var _fade: float = 0.0
-## Погода сейчас: "snow", "flurry" (редкий снежок), "spores", "embers", "needles" или ""
+## Погода сейчас: "snow", "flurry" (редкий снежок), "spores", "embers", "needles", "dust" или ""
 ## (по биому мира).
 var mode: String = ""
 
@@ -48,6 +48,8 @@ static func mode_of(b: String) -> String:
 			return "flurry"   # Горы: редкий снежок с вершин, втрое реже снегопада
 		Biomes.FOREST:
 			return "needles"   # Ёлочный лес: хвоя падает, пылинки в лучах
+		Biomes.BONES:
+			return "dust"   # Костяной край: ветер несёт песок с уступов
 	return ""
 
 
@@ -80,7 +82,13 @@ func _process(delta: float) -> void:
 	visible = _fade > 0.0
 	if not visible:
 		return
-	if mode == "needles":
+	if mode == "dust":
+		# Песок летит вбок с ветром, чуть оседая; порывы — то сильнее, то тише.
+		var gust: float = 0.6 + 0.4 * sin(_t * 0.7)
+		for f in _flakes:
+			f[0] = fposmod(float(f[0]) + float(f[2]) * 2.2 * gust * delta, 1.0)
+			f[1] = fposmod(float(f[1]) + (0.01 + sin(_t * 1.1 + float(f[4])) * 0.01) * delta, 1.0)
+	elif mode == "needles":
 		# Хвоя падает вчетверо медленнее снега и кружится; пылинки плывут вверх, как споры.
 		for f in _flakes:
 			f[1] = fmod(float(f[1]) + float(f[2]) * 0.25 * delta, 1.0)
@@ -126,6 +134,14 @@ func _draw() -> void:
 	var sz: Vector2 = size
 	if mode == "needles":
 		_draw_needles(sz)
+		return
+	if mode == "dust":
+		# Костяной край (#1263): песчинки — короткие охристые чёрточки по ветру, через одну бледнее.
+		for i in range(0, _flakes.size(), 2):
+			var f: Array = _flakes[i]
+			var c: Color = Color("#E8C890") if i % 4 == 0 else Color("#C8A070")
+			c.a = (0.35 + 0.15 * float(f[3])) * _fade
+			draw_rect(Rect2(Vector2(float(f[0]) * sz.x, float(f[1]) * sz.y).round(), Vector2(2.0 + float(f[3]), 1.0)), c)
 		return
 	if mode == "snow" or mode == "flurry":
 		for i in range(0, _flakes.size(), 3 if mode == "flurry" else 1):

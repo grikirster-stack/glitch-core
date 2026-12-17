@@ -26,11 +26,12 @@ SPECIAL = {"ELYTRA": 600.0, "LOOT_BAG": 0.0}   # шкатулка теней о�
 # Редкие награды-вехи: дороже задания нарочно (элитры — за последнее задание разведчика).
 RARE_REWARD = {"ELYTRA"}
 ORE_TILE = {"COAL": "COAL_ORE", "COPPER_ORE": "COPPER_ORE", "IRON_ORE": "IRON_ORE", "CRYSTAL": "CRYSTAL_ORE",
-            "SCRAP": "SCRAP_ORE", "SAND": "SAND", "LAMP": "LIGHT_CRYSTAL", "ICE": "ICE", "SULFUR": "SULFUR_ORE"}
+            "SCRAP": "SCRAP_ORE", "SAND": "SAND", "LAMP": "LIGHT_CRYSTAL", "ICE": "ICE", "SULFUR": "SULFUR_ORE",
+            "BONE": "FOSSIL"}
 PLANT_RU = {"sakura": "сакура", "apple": "яблоня", "bush": "куст", "palm": "пальма", "spruce": "ёлочка", "mushroom": "гигантский гриб",
             "rubber": "каучуковое дерево", "wheat": "колоски", "nest": "гнездо пыхтунов", "cow": "коровка-котик"}
 BIOME_RU = {"meadow": "Мурград", "snow": "Снег", "mushroom": "Грибной лес", "city": "Город", "mountains": "Горы", "hell": "Адский край",
-            "forest": "Ёлочный лес"}
+            "forest": "Ёлочный лес", "bones": "Костяной край"}
 
 
 def dig(hard):

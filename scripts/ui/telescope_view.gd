@@ -409,6 +409,11 @@ func _draw_planet(i: int, v) -> void:
 					draw_colored_polygon(PackedVector2Array([Vector2(bx, by), Vector2(bx + r * 0.22, by - r * 0.5),
 							Vector2(bx + r * 0.44, by)]), Color("#5E6878"))
 					draw_rect(Rect2(Vector2(bx + r * 0.2, by - r * 0.5).round(), Vector2(2, 2)), Color.WHITE)
+			Biomes.BONES:
+				# Костяной край: светлые косточки по охристой планете.
+				for k in 4:
+					var o7: Vector2 = Vector2(rng.randf_range(-0.6, 0.4), rng.randf_range(-0.5, 0.5)) * r
+					draw_line((p + o7).round(), (p + o7 + Vector2(r * 0.3, r * 0.12)).round(), Color("#FFF6E0"), 2.0)
 			Biomes.FOREST:
 				# Ёлочный лес: тёмные ёлочки по всей планете.
 				for k in 6:

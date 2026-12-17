@@ -272,6 +272,10 @@ msgid "Кормушка"
 msgstr "Yemlik"
 
 #: scripts/autoload/db.gd
+msgid "Кость"
+msgstr "Kemik"
+
+#: scripts/autoload/db.gd
 msgid "Котёл"
 msgstr "Kazan"
 
@@ -443,6 +447,10 @@ msgstr "Ateş iksiri"
 #: scripts/autoload/db.gd
 msgid "Огонёк"
 msgstr "Kor"
+
+#: scripts/autoload/db.gd
+msgid "Окаменелая кость"
+msgstr "Fosil kemik"
 
 #: scripts/autoload/db.gd
 msgid "Опора канатки"
@@ -5916,6 +5924,14 @@ msgid "грибной мотылёк — в Грибном лесу"
 msgstr "mantar güvesi — Mantar ormanında"
 
 #: scripts/core/bird_album.gd
+msgid "гриф"
+msgstr "akbaba"
+
+#: scripts/core/bird_album.gd
+msgid "гриф — в Костяном краю"
+msgstr "akbaba — Kemik Diyarı'nda"
+
+#: scripts/core/bird_album.gd
 msgid "ночная птица"
 msgstr "gece kuşu"
 
@@ -7277,6 +7293,14 @@ msgid "Копит луч, пока он светит, и отдаёт, когд�
 msgstr "Işın yanarken biriktirir, sönünce verir. E — aç/kapat"
 
 #: scripts/core/item_notes.gd
+msgid "Кости — в обрывах уступов и в стенах пещер Костяного края: копни окаменелость"
+msgstr "Kemikler Kemik Diyarı'nın basamaklı yarlarında ve mağara duvarlarında: fosili kaz"
+
+#: scripts/core/item_notes.gd
+msgid "Кость древнего зверя. Жители Костяного края собирают из костей скелет"
+msgstr "Eski bir canavarın kemiği. Kemik Diyarı'nın kedileri bunlardan iskelet kurar"
+
+#: scripts/core/item_notes.gd
 msgid "Красный жжёт теней, синий морозит, жёлтый светит ярко, зелёный чинит постройки"
 msgstr "Kırmızı gölgeleri yakar, mavi dondurur, sarı parlak yanar, yeşil yapıları onarır"
 
@@ -7519,6 +7543,10 @@ msgstr "İlk gün bedava, sonra kumbaradan günde bir balık. Sepette E — iş�
 #: scripts/core/item_notes.gd
 msgid "Первую береги: она нужна для каменного зуба. Три — для кристального бура"
 msgstr "İlkini sakla: taş diş için gerekli. Üçü — kristal matkap için"
+
+#: scripts/core/item_notes.gd
+msgid "Песчаный червь грызёт кости, как лакомство: угостишь — подружитесь быстрее"
+msgstr "Kum solucanı kemikleri ödül gibi kemirir: biraz ver, daha çabuk dost olursunuz"
 
 #: scripts/core/item_notes.gd
 msgid "Печёт пироги, хлеб, печенье и блинчики — что в лапе, то и печёт. E — в печку"
@@ -13941,6 +13969,12 @@ msgstr "kar, buz ve köknarlar"
 msgid "спрашиваю…"
 msgstr "soruluyor…"
 
+#. что есть в краю — после «Там …» и «Мы здесь — …»: «луга, сакуры и Мурград»
+#: scripts/net/world_list.gd
+#: scripts/world/biomes.gd
+msgid "столовые горы уступами и древние кости в обрывах"
+msgstr "basamaklı masa dağları ve yarlarda eski kemikler"
+
 #: scripts/ui/atelier_editor.gd
 msgid " · светится"
 msgstr " · parlıyor"
@@ -19399,6 +19433,11 @@ msgstr "Kumullar'da kum burna kaçar — kedilerde solunum maskesi ve gözlük v
 
 #. зачем котики края так одеты — уведомление при посадке котолёта
 #: scripts/world/biome_style.gd
+msgid "В Костяном краю ветер несёт песок — котики в респираторах и очках, как настоящие раскопщики."
+msgstr "Kemik Diyarı'nda rüzgâr kum getirir — kediler gerçek kazıcılar gibi solunum maskesi ve gözlük takar."
+
+#. зачем котики края так одеты — уведомление при посадке котолёта
+#: scripts/world/biome_style.gd
 msgid "В Снегу холодно — котики в ушанках, варежках и валенках!"
 msgstr "Kar'da soğuk — kedilerde kulaklı şapka, eldiven ve keçe çizme var!"
 
@@ -19522,6 +19561,10 @@ msgstr "Kedi Şehri"
 #: scripts/world/biomes.gd
 msgid "Горы"
 msgstr "Dağlar"
+
+#: scripts/world/biomes.gd
+msgid "Костяной край"
+msgstr "Kemik Diyarı"
 
 #. что есть в краю — после «Там …» и «Мы здесь — …»: «луга, сакуры и Мурград»
 #: scripts/world/biomes.gd
@@ -20428,6 +20471,10 @@ msgid "В Городе котиков"
 msgstr "Kedi Şehri'nde"
 
 #: scripts/world/graves.gd
+msgid "В Костяном краю"
+msgstr "Kemik Diyarı'nda"
+
+#: scripts/world/graves.gd
 msgid "В Мурграде"
 msgstr "Murgrad'da"
 
@@ -20716,6 +20763,10 @@ msgid "Бабушка сварила суп на всех и велела кла
 msgstr "Nine herkese çorba pişirdi, selam söyledi."
 
 #: scripts/world/mail.gd
+msgid "Ветер принёс песок прямо в почтовый ящик. Письмо, кажется, тоже чуть-чуть песочное."
+msgstr "Rüzgâr kumu doğrudan posta kutusuna üfledi. Mektup da biraz kumlu gibi."
+
+#: scripts/world/mail.gd
 msgid "Всё разошлось за утро: у пекарни очередь до самого фонтана!"
 msgstr "Sabaha her şey bitti: fırının önündeki kuyruk çeşmeye kadar uzadı!"
 
@@ -20762,6 +20813,22 @@ msgstr "Paketinden derenin üstüne küçük bir köprü çıktı — gezmeye ge
 #: scripts/world/mail.gd
 msgid "Из твоей посылки вышли новые топоры — поленница до крыши!"
 msgstr "Paketinden yeni baltalar çıktı — odun yığını çatıya ulaştı!"
+
+#: scripts/world/mail.gd
+msgid "Из твоих брёвен вышли подпорки — раскоп в обрыве больше не осыпается."
+msgstr "Kütüklerinden destekler çıktı — yardaki kazı artık çökmüyor."
+
+#: scripts/world/mail.gd
+msgid "Костяного края"
+msgstr "Kemik Diyarı"
+
+#: scripts/world/mail.gd
+msgid "Костяному краю"
+msgstr "Kemik Diyarı"
+
+#: scripts/world/mail.gd
+msgid "Котята построили из костей горку. Взрослые велели разобрать — это же находка!"
+msgstr "Yavrular kemiklerden kaydırak yaptı. Büyükler söktürdü — bu bir buluntu!"
 
 #: scripts/world/mail.gd
 msgid "Котята слепили снежного кота и назвали его в твою честь."
@@ -20826,6 +20893,10 @@ msgstr "Sarman uğur getirsin diye bir nal dövdü — roket dümdüz uçsun."
 #: scripts/world/mail.gd
 msgid "С вершины видно твою ракету — машем ей лапой."
 msgstr "Zirveden roketin görünüyor — ona pati sallıyoruz."
+
+#: scripts/world/mail.gd
+msgid "С фонарями в пещере нашли ещё один позвонок. Скелет растёт!"
+msgstr "Mağarada fenerlerle bir omur daha bulduk. İskelet büyüyor!"
 
 #: scripts/world/mail.gd
 msgid "Сделали колокольчик: теперь слышно, когда суп готов."
@@ -21224,6 +21295,10 @@ msgstr "Ah yavrum, dağlarda cevher bol bol! Demirhaneye demir lazım."
 #: scripts/world/village.gd
 msgid "Ох, внучек, в лесу грибная пора! Принеси боровиков — они прячутся под ёлками."
 msgstr "Ah yavrum, ormanda mantar mevsimi! Bana çörek mantarı getir — köknarların altında saklanırlar."
+
+#: scripts/world/village.gd
+msgid "Ох, внучек, в обрывах кости древних зверей! Принеси шесть — сложим из них скелет на площади."
+msgstr "Ah yavrum, yarlar eski hayvan kemikleriyle dolu! Bana altı tane getir — meydanda bir iskelet kuralım."
 
 #: scripts/world/village.gd
 msgid "Ох, внучек, осторожнее там, на крыше!"

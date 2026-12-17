@@ -23,6 +23,7 @@ const SKIES: Dictionary = {
 	"mountains": [Color("#6FA8DC"), Color("#D9E6F2")],
 	"hell": [Color("#3A0F12"), Color("#B5482A")],
 	"forest": [Color("#0E2A1E"), Color("#4E8A6A")],
+	"bones": [Color("#3A2418"), Color("#C88A50")],
 }
 
 ## Запись мира (WorldList.clean) и итог пробы ({} — ещё спрашиваем).

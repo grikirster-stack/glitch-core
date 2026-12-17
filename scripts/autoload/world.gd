@@ -296,8 +296,16 @@ func generate(p_seed: int) -> void:
 		var h: float = base_h + n_height.get_noise_1d(float(x)) * 15.0 * hills
 		h += n_hill.get_noise_1d(float(x)) * 5.0 * hills
 		surface[x] = clampi(int(round(h)), 16, H - 20)
+	# Костяной край (#1263): поверхность уступами — столовые горы ступенями по terraces клеток
+	# (уступ в три клетки котик берёт прыжком).
+	var terr: int = int(Biomes.gen(biome, "terraces", 0))
+	if terr > 1:
+		for x in range(W):
+			surface[x] = clampi(int(round(float(surface[x]) / float(terr))) * terr, 16, H - 20)
 
 	# --- 2. Заливка породы -----------------------------------------------------
+	# Костяной край: под травой — песчаник пластами (видно в обрывах уступов), а не глина.
+	var band: int = int(Biomes.gen(biome, "sandstone", 0))
 	for x in range(W):
 		var top: int = surface[x]
 		var crystal_biome: bool = n_crystal.get_noise_1d(float(x)) > 0.34
@@ -308,6 +316,8 @@ func generate(p_seed: int) -> void:
 				t = IDs.T.STONE
 			elif y == top:
 				t = IDs.T.GRASS
+			elif band > 0 and y <= top + band:
+				t = IDs.T.SANDSTONE
 			elif y <= top + 3:
 				t = IDs.T.DIRT
 			elif y >= H - 3:
@@ -405,6 +415,9 @@ func generate(p_seed: int) -> void:
 	_place_sand_pockets()
 	# --- 5c. Глиняные пласты на глубине — дорожки Большого червя (#418).
 	_place_worm_clay()
+	# --- 5d. Костяной край (#1263): окаменелые кости в обрывах и пещерах. Своё ГСЧ.
+	if float(Biomes.gen(biome, "fossils", 0.0)) > 0.0:
+		_place_fossils(float(Biomes.gen(biome, "fossils", 0.0)))
 
 	# --- 6. Вода и лава -------------------------------------------------------
 	# Адский край: моря — лавовые.
@@ -456,7 +469,7 @@ func generate(p_seed: int) -> void:
 		var r: float = rng.randf()
 		# В Ёлочном лесу (#1245) кочек мха вдвое больше: подстилка под елями.
 		var moss_k: float = 0.09 if biome == Biomes.FOREST else 0.045
-		if r < moss_k and biome != Biomes.SNOW and biome != Biomes.HELL:
+		if r < moss_k and biome != Biomes.SNOW and biome != Biomes.HELL and biome != Biomes.BONES:
 			set_tile_raw(x, top - 1, IDs.T.MOSS)
 		# r < 0.060 — раньше светокристалл на лугу. Теперь светильник один — фонарь, а
 		# фонари в поле не растут: бросок оставлен, чтобы мир на том же сиде не сдвинулся.
@@ -654,8 +667,75 @@ func _place_sand_pockets() -> void:
 				if fx * fx + fy * fy > 1.0 or y <= surface[x] + 2:
 					continue
 				var idx: int = y * W + x
-				if tiles[idx] == IDs.T.STONE or tiles[idx] == IDs.T.DIRT:
+				# Песчаник — только в Костяном краю (Biomes.GEN sandstone): там песок и лежит в нём.
+				if tiles[idx] == IDs.T.STONE or tiles[idx] == IDs.T.DIRT or tiles[idx] == IDs.T.SANDSTONE:
 					tiles[idx] = IDs.T.SAND
+
+
+## Окаменелые кости Костяного края (#1263, docs/bones.md): FOSSIL_COUNT × k костей — косточки
+## вдоль и наискось, с шишками на концах, и рёбра дугой — в песчанике, камне и глине от трёх
+## клеток под травой и глубже (FOSSIL_DEPTH). Мелкие видны в обрывах уступов, глубокие — в
+## пещерах. Лагерь не трогаем. Свой ГСЧ — остальной мир не сдвигается.
+const FOSSIL_SALT: int = 0x464F5353   # «FOSS»
+const FOSSIL_COUNT: int = 70
+const FOSSIL_DEPTH: Vector2i = Vector2i(2, 34)
+## Доля уступов, из стенки которых торчит кость.
+const FOSSIL_CLIFF: float = 0.5
+
+
+func _place_fossils(k: float) -> void:
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = int(world_seed) ^ FOSSIL_SALT
+	var want: int = int(round(float(FOSSIL_COUNT) * k))
+	for n in want:
+		var x: int = r.randi_range(8, W - 14)
+		if absi(x - W / 2) <= 18:
+			continue
+		var y: int = surface[x] + r.randi_range(FOSSIL_DEPTH.x, FOSSIL_DEPTH.y)
+		var cells: Array = []
+		if r.randf() < 0.65:
+			# Косточка: стержень 3–5 клеток вдоль или наискось, на концах — шишки.
+			var len_b: int = r.randi_range(3, 5)
+			var dy: int = r.randi_range(-1, 1)
+			for s in len_b:
+				cells.append(Vector2i(x + s, y + (s * dy) / 2))
+			cells.append(Vector2i(x, y - 1))
+			cells.append(Vector2i(x + len_b - 1, y + ((len_b - 1) * dy) / 2 + 1))
+		else:
+			# Рёбра: три дуги рядом — от позвоночника вниз.
+			for rib in 3:
+				var rx: int = x + rib * 2
+				cells.append(Vector2i(rx, y))
+				cells.append(Vector2i(rx + 1, y + 1))
+				cells.append(Vector2i(rx + 1, y + 2))
+			for s in 6:
+				cells.append(Vector2i(x + s, y - 1))
+		_fossil_cells(cells)
+	# Кости в обрывах уступов: у каждого второго уступа кость торчит прямо из стенки — видно с
+	# тропы, копать не надо искать.
+	for x in range(8, W - 9):
+		if absi(x - W / 2) <= 18:
+			continue
+		var d: int = surface[x + 1] - surface[x]
+		if absi(d) < 3 or r.randf() > FOSSIL_CLIFF * k:
+			continue
+		# Стенка — у верхнего столбца: справа ниже — стенка в x, слева ниже — в x + 1.
+		var wall_x: int = x if d > 0 else x + 1
+		var into: int = -1 if d > 0 else 1
+		var wy: int = surface[wall_x] + r.randi_range(1, 2)
+		_fossil_cells([Vector2i(wall_x, wy), Vector2i(wall_x + into, wy), Vector2i(wall_x + 2 * into, wy),
+				Vector2i(wall_x + 2 * into, wy - 1)])
+
+
+## Окаменелость в клетках cells — только в песчанике, камне и глине (пещеры и руда не трогаются).
+func _fossil_cells(cells: Array) -> void:
+	for c in cells:
+		if not in_bounds(c.x, c.y) or c.y >= H - 4:
+			continue
+		var idx: int = c.y * W + c.x
+		var t: int = tiles[idx]
+		if t == IDs.T.SANDSTONE or t == IDs.T.STONE or t == IDs.T.DIRT:
+			tiles[idx] = IDs.T.FOSSIL
 
 
 ## Глиняные пласты на глубине (#418): мягкая «червивая» глина, по которой ползает
@@ -5753,6 +5833,7 @@ const VILLAGE_MODE_ODDS: Dictionary = {
 	"meadow": [0.4, 0.3, 0.3], "snow": [0.25, 0.25, 0.5], "mushroom": [0.3, 0.3, 0.4],
 	"mountains": [0.2, 0.5, 0.3], "hell": [0.2, 0.5, 0.3], "city": [1.0, 0.0, 0.0],
 	"forest": [0.5, 0.2, 0.3],   # Ёлочный лес: деревня чаще в чаще, на траве
+	"bones": [0.3, 0.2, 0.5],   # Костяной край: чаще в пещере — с древними костями
 }
 ## Спрятанная деревня — подальше от лагеря: с лагеря не видно.
 const VILLAGE_HIDE_OFFSETS: Array[int] = [110, -110, 125, -125, 140, -140, 155, -155, 170, -170,
@@ -5813,7 +5894,7 @@ func _wild_tile(t: int) -> bool:
 	match t:
 		IDs.T.AIR, IDs.T.STONE, IDs.T.DIRT, IDs.T.GRASS, IDs.T.SAND, IDs.T.SANDSTONE, IDs.T.MOSS, \
 				IDs.T.TREE, IDs.T.LEAVES, IDs.T.WATER, IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.COAL_ORE, \
-				IDs.T.CRYSTAL_ORE, IDs.T.SCRAP_ORE, IDs.T.SULFUR_ORE, IDs.T.GEL:
+				IDs.T.CRYSTAL_ORE, IDs.T.SCRAP_ORE, IDs.T.SULFUR_ORE, IDs.T.GEL, IDs.T.FOSSIL:
 			return true
 	return false
 
@@ -6322,7 +6403,7 @@ func _village_deep_well(cx: int, floor_y: int) -> void:
 func _well_rock(t: int) -> bool:
 	return t == IDs.T.STONE or t == IDs.T.DIRT or t == IDs.T.GRASS or t == IDs.T.SAND or t == IDs.T.SANDSTONE \
 			or t == IDs.T.MOSS or t == IDs.T.COPPER_ORE or t == IDs.T.IRON_ORE or t == IDs.T.CRYSTAL_ORE \
-			or t == IDs.T.COAL_ORE or t == IDs.T.SCRAP_ORE or t == IDs.T.SULFUR_ORE
+			or t == IDs.T.COAL_ORE or t == IDs.T.SCRAP_ORE or t == IDs.T.SULFUR_ORE or t == IDs.T.FOSSIL
 
 
 ## Годится ли столбец x под колодец: сверху земля под открытым небом, до улицы — порода мира

@@ -19,9 +19,12 @@ const HELL: String = "hell"
 ## край, вставленный в середину, оказался бы закрыт у тех, кто уже улетел дальше
 ## (Voyage.can_fly_to открывает следующий за самым дальним, где был игрок).
 const FOREST: String = "forest"
+## Костяной край (#1263, docs/bones.md): столовые горы уступами, в обрывах и пещерах — кости древних
+## зверей. Последним в цепочке, за Ёлочным лесом (почему последним — у FOREST).
+const BONES: String = "bones"
 
 ## Цепочка перелётов: стартовый мир Мурграда первым.
-const ORDER: Array[String] = [MEADOW, SNOW, MUSHROOM, CITY, MOUNTAINS, HELL, FOREST]
+const ORDER: Array[String] = [MEADOW, SNOW, MUSHROOM, CITY, MOUNTAINS, HELL, FOREST, BONES]
 ## Заданий деревни в текущем биоме, чтобы открылся следующий по цепочке.
 const TASKS_TO_OPEN: int = 5
 ## Обратный (повторный) рейс в открытый биом: доля полного груза.
@@ -37,6 +40,7 @@ const NAMES: Dictionary = {
 	MOUNTAINS: "Горы",
 	HELL: "Адский край",
 	FOREST: "Ёлочный лес",
+	BONES: "Костяной край",
 }
 ## Одной строкой — что там (подсказка на карте); переводит показ.
 # i18n: таблица
@@ -49,6 +53,7 @@ const BLURBS: Dictionary = {
 	MOUNTAINS: "высокие горы и пещеры с рудой",
 	HELL: "лава, жар и огненные котики",
 	FOREST: "густой ельник, мох и грибы под ёлками",
+	BONES: "столовые горы уступами и древние кости в обрывах",
 }
 ## Цвет кружка на карте биомов.
 const COLORS: Dictionary = {
@@ -59,6 +64,7 @@ const COLORS: Dictionary = {
 	MOUNTAINS: Color("#9AA4B4"),
 	HELL: Color("#F0603A"),
 	FOREST: Color("#3E8A5A"),
+	BONES: Color("#E2B878"),
 }
 ## Значок края 7×7 пикселей (с тёмным контуром — 9×9): дерево Мурграда, снежинка, гриб, домик,
 ## горы со снежными шапками, пламя, ель Ёлочного леса. На доске почты значок заменил цветной квадратик: по цвету
@@ -72,6 +78,7 @@ const MARKS: Dictionary = {
 	MOUNTAINS: [".......", "..*....", ".*#*...", ".###.*.", "#####*#", "#######", "#######"],
 	HELL: ["...#...", "..##...", "..###.#", ".#####.", "##*####", "#**###.", ".#####."],
 	FOREST: ["...#...", "..###..", ".#*###.", "..###..", ".#*###.", "#######", "...+..."],
+	BONES: ["##.....", "#*#....", ".###...", "..###..", "...###.", "....#*#", ".....##"],
 }
 ## Сторона значка края с контуром, px.
 const MARK_SIDE: int = 9
@@ -101,6 +108,12 @@ static func cargo_full(b: String) -> Dictionary:
 		FOREST:
 			return {IDs.I.STONE: 100, IDs.I.LAMP: 12, IDs.I.IRON_INGOT: 18, IDs.I.GLASS: 14,
 					IDs.I.COAL: 24, IDs.I.CRYSTAL: 10}
+		BONES:
+			# Брёвна — в краю без деревьев; фонари — в пещеры за костями; железо — на кирки и
+			# подпорки раскопа; кристаллы — на лампы раскопщиков; еда в дорогу. Последний край
+			# цепочки — груз дороже прошлого (docs/economy.md § 3).
+			return {IDs.I.LOG: 60, IDs.I.LAMP: 16, IDs.I.IRON_INGOT: 28, IDs.I.GLASS: 16,
+					IDs.I.COAL: 36, IDs.I.CRYSTAL: 10, IDs.I.APPLE: 10}
 		MEADOW:
 			return {IDs.I.LOG: 30, IDs.I.STONE: 60, IDs.I.COAL: 20, IDs.I.APPLE: 8}
 	return {}
@@ -127,7 +140,7 @@ static func cargo(b: String, route_open: bool, from: String = "") -> Dictionary:
 ## и груз просят то, что там растёт: шишки в снегу, грибы в грибном лесу. Свой мир
 ## сервера, где эти деревья есть (WorldPack plants.kinds), — без замены.
 const LOCAL_FRUIT: Dictionary = {SNOW: IDs.I.SEED_SPRUCE, MUSHROOM: IDs.I.MUSHROOM,
-		MOUNTAINS: IDs.I.SEED_SPRUCE, HELL: IDs.I.MUSHROOM, FOREST: IDs.I.SEED_SPRUCE}
+		MOUNTAINS: IDs.I.SEED_SPRUCE, HELL: IDs.I.MUSHROOM, FOREST: IDs.I.SEED_SPRUCE, BONES: IDs.I.COCONUT}
 const FRUIT_PLANT: Dictionary = {IDs.I.CHERRY: "sakura", IDs.I.APPLE: "apple", IDs.I.COCONUT: "palm"}
 
 
@@ -140,7 +153,7 @@ static func local_item(b: String, id: int) -> int:
 
 
 ## Атласный «биом» поверхности (DB.BIOMES): 0 — луг, 3 — снег, 4 — мицелий грибного леса,
-## 6 — лесная подстилка Ёлочного леса (мох и хвоя).
+## 6 — лесная подстилка Ёлочного леса (мох и хвоя), 7 — сухая земля Костяного края.
 static func atlas_surface(b: String) -> int:
 	match b:
 		SNOW:
@@ -149,6 +162,8 @@ static func atlas_surface(b: String) -> int:
 			return 4
 		FOREST:
 			return 6
+		BONES:
+			return 7
 		HELL:
 			return 2   # красная порода глубин — и на поверхности: выжженная земля
 	return 0
@@ -169,11 +184,14 @@ static func plant_kinds(b: String) -> Array:
 			return ["sakura", "apple", "bush", "bush"]
 		FOREST:
 			return ["spruce", "spruce", "boletus", "bush"]   # частокол ёлок — World._place_forest
+		BONES:
+			return ["bush", "bush", "bush", "palm"]   # сухие кусты, редкие пальмы
 	return ["bush", "bush", "apple", "apple", "sakura"]
 
 
 ## Дерево деревни и садиков в этом биоме: сакуры, яблони и пальмы заменяются
-## ёлочкой в снегу, горах и Ёлочном лесу, гигантским грибом в грибном лесу и в Адском краю
+## ёлочкой в снегу, горах и Ёлочном лесу, пальмой в Костяном краю, гигантским грибом в грибном лесу
+## и в Адском краю
 ## («огненные грибы»; "" — без замены).
 static func tree_swap(b: String) -> String:
 	match b:
@@ -181,6 +199,8 @@ static func tree_swap(b: String) -> String:
 			return "spruce"
 		MUSHROOM, HELL:
 			return "mushroom"
+		BONES:
+			return "palm"
 	return ""
 
 
@@ -189,7 +209,9 @@ static func tree_swap(b: String) -> String:
 ##   caves — пещеры, lava — лава в глубине, trees — свечники, ores — богатство руд,
 ##   peaks — выше этой строки поверхность — голая скала (горы), lava_sea — моря и озёра
 ##   лавы вместо воды (Адский край), houses — сколько домов в кварталах города самое
-##   меньшее (Город котиков: World._place_city, docs/city.md).
+##   меньшее (Город котиков: World._place_city, docs/city.md), terraces — поверхность уступами по
+##   столько клеток (Костяной край: столовые горы), sandstone — столько клеток песчаника под
+##   травой вместо глины, fossils — окаменелых костей в обрывах и пещерах (1 — как задумано).
 const GEN: Dictionary = {
 	MOUNTAINS: {"height": 40.0, "hills": 2.6, "caves": 1.25, "trees": 0.5, "peaks": 30,
 		"ores": {"coal": 1.4, "copper": 1.4, "iron": 1.7, "crystal": 1.3}},
@@ -200,6 +222,9 @@ const GEN: Dictionary = {
 	# Ёлочный лес: мягкие холмы под ельником, руды как на лугу, угля чуть больше (торф под мхом).
 	FOREST: {"height": 42.0, "hills": 1.5, "caves": 0.9, "trees": 0.0,
 		"ores": {"coal": 1.2}},
+	# Костяной край: уступы по три клетки (запрыгнуть можно), песчаник в обрывах, пещер больше.
+	BONES: {"height": 44.0, "hills": 1.8, "caves": 1.3, "trees": 0.0, "terraces": 3, "sandstone": 6,
+		"fossils": 1.0, "ores": {"coal": 0.8, "iron": 1.2, "copper": 1.1}},
 }
 
 
