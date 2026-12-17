@@ -641,7 +641,7 @@ const SLEEP_MIN: float = 8.0
 const FOUNTAIN_DRINK_FATIGUE: float = 30.0
 const FOUNTAIN_DRINK_HEAL: float = 15.0
 const FATIGUE_FOOD: Dictionary = {IDs.I.CHERRY: 12.0, IDs.I.COCONUT: 8.0, IDs.I.APPLE: 5.0, IDs.I.MUSHROOM: 5.0,
-		IDs.I.PIE: 35.0}
+		IDs.I.PIE: 35.0, IDs.I.APPLE_PIE: 35.0, IDs.I.BREAD: 20.0, IDs.I.COOKIE: 10.0}
 ## Пирог своими лапами (хотелка детей, docs/cats.md): три колоска — мука; в печку (своя
 ## или печь пекарни Города котиков) идут мука, яйцо из гнезда, вишни и уголь — и через
 ## OVEN_BAKE_TIME секунд выходит пирог. Раньше пирог был только в пекарне: три вишни и уголь.
@@ -655,6 +655,15 @@ const PIE_COAL: int = 1
 const OVEN_BAKE_TIME: float = 6.0
 ## Припасов в печке — не больше чем на столько пирогов (тележка возит их из сундука).
 const OVEN_SETS: int = 4
+## Пекарня (#1203, хотелка детей): что ещё печёт печка — по тому, что у героя в лапе
+## (Oven.BAKES). Яблочный пирог — как вишнёвый, только с яблоками (PIE_* выше, яблок
+## столько же, сколько вишен). Хлеб — одна мука; печенье — мука и кокос, за раз — три штучки.
+const BREAD_FLOUR: int = 2
+const BREAD_COAL: int = 1
+const COOKIE_FLOUR: int = 1
+const COOKIE_COCONUT: int = 1
+const COOKIE_COAL: int = 1
+const COOKIE_OUT: int = 3
 ## Где взять: тайник подземной руины (шанс на каждый тайник) и ночные птицы.
 const ELYTRA_RUIN_CHANCE: float = 0.05
 const BIRD_NIGHT_CHANCE: float = 0.30   ## шанс, что этой ночью прилетит стая

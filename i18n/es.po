@@ -231,6 +231,10 @@ msgid "Кокос"
 msgstr "Coco"
 
 #: scripts/autoload/db.gd
+msgid "Кокосовое печенье"
+msgstr "Galletas de coco"
+
+#: scripts/autoload/db.gd
 msgid "Коллектор"
 msgstr "Colector"
 
@@ -737,6 +741,10 @@ msgid "Хлам"
 msgstr "Chatarra"
 
 #: scripts/autoload/db.gd
+msgid "Хлеб"
+msgstr "Pan"
+
+#: scripts/autoload/db.gd
 msgid "Цветная лампа"
 msgstr "Lámpara de color"
 
@@ -795,6 +803,10 @@ msgstr "Pila de energía"
 #: scripts/autoload/db.gd
 msgid "Яблоко"
 msgstr "Manzana"
+
+#: scripts/autoload/db.gd
+msgid "Яблочный пирог"
+msgstr "Pastel de manzana"
 
 #: scripts/autoload/db.gd
 msgid "Яйцо"
@@ -6989,8 +7001,8 @@ msgid "Гондолу вешают у опоры с канатом. E у опо�
 msgstr "Cuelga una góndola de un poste con cable. E en el poste: sube, o llámala si está lejos"
 
 #: scripts/core/item_notes.gd
-msgid "Готовый пирог падает рядом, а если у печки стоит сундук — ложится в него"
-msgstr "El pastel horneado cae cerca, o en un cofre si hay uno junto al horno"
+msgid "Готовое ложится в сундук у печки или падает рядом. Тележка возит припасы сама"
+msgstr "Lo horneado va a un cofre junto al horno o cae cerca. El carrito trae ingredientes solo"
 
 #: scripts/core/item_notes.gd
 msgid "Две опоры не дальше {cable_range} клеток соединяет трос: E у опоры с тросом в лапе"
@@ -7337,8 +7349,8 @@ msgid "Миска для лакомств. Червь съедает одно п
 msgstr "Un cuenco para golosinas. El gusano se come una antes de cada viaje"
 
 #: scripts/core/item_notes.gd
-msgid "Мука для пирога: в печку вместе с яйцом, вишнями и углём"
-msgstr "Harina para un pastel: al horno con un huevo, cerezas y carbón"
+msgid "Мука для выпечки: пирогов, хлеба и печенья. С мукой в лапе печка печёт хлеб"
+msgstr "Harina para pasteles, pan y galletas. Con harina en la pata, el horno hace pan"
 
 #: scripts/core/item_notes.gd
 msgid "Мышка пролезает в лаз высотой в клетку и бежит быстрее; тени, ниндзя и черви её не видят"
@@ -7457,8 +7469,8 @@ msgid "Первую береги: она нужна для каменного з
 msgstr "Guarda la primera: es para un diente de piedra. Con tres, un taladro de cristal"
 
 #: scripts/core/item_notes.gd
-msgid "Печёт пироги: E — заложить муку, яйцо, вишни и уголь. Пирог выпадет сам"
-msgstr "Hornea pasteles: E mete harina, un huevo, cerezas y carbón. El pastel sale solo"
+msgid "Печёт пироги, хлеб и печенье — что в лапе, то и печёт. E — заложить припасы"
+msgstr "Hornea pasteles, pan y galletas: lo que tengas en la pata. E mete ingredientes"
 
 #: scripts/core/item_notes.gd
 msgid "Плодовый сад держи подальше от пенька: срубленное дерево даёт плоды, только когда вырастет"
@@ -7813,20 +7825,28 @@ msgid "Съешь — вернёт 15 здоровья"
 msgstr "Se come: devuelve 15 de salud"
 
 #: scripts/core/item_notes.gd
+msgid "Съешь — вернёт 15 здоровья. Из печки их выходит целая горсть — угости друзей"
+msgstr "Se come: devuelve 15 de salud. Del horno sale un puñado: invita a tus amigos"
+
+#: scripts/core/item_notes.gd
 msgid "Съешь — вернёт 20 здоровья. Червь и жители тоже любят яблоки"
 msgstr "Se come: devuelve 20 de salud. Los gusanos y los vecinos también las adoran"
 
 #: scripts/core/item_notes.gd
-msgid "Съешь — вернёт 25 здоровья"
-msgstr "Se come: devuelve 25 de salud"
+msgid "Съешь — вернёт 25 здоровья. С кокосом в лапе печка испечёт печенье"
+msgstr "Se come: devuelve 25 de salud. Con un coco en la pata, el horno hace galletas"
+
+#: scripts/core/item_notes.gd
+msgid "Съешь — вернёт 30 здоровья и прогонит усталость. Печётся из одной муки"
+msgstr "Se come: devuelve 30 de salud y quita cansancio. Se hornea solo con harina"
+
+#: scripts/core/item_notes.gd
+msgid "Съешь — вернёт 50 здоровья и взбодрит. Пекут там, где растут яблони"
+msgstr "Se come: devuelve 50 de salud y anima. Se hornea donde crecen manzanos"
 
 #: scripts/core/item_notes.gd
 msgid "Съешь — вернёт 50 здоровья. Червь после пирога носит больше"
 msgstr "Se come: devuelve 50 de salud. Tras un pastel, el gusano carga más"
-
-#: scripts/core/item_notes.gd
-msgid "Тележка возит припасы из сундука в печку: с работниками пекарня печёт сама"
-msgstr "Un carrito lleva suministros de un cofre al horno: con trabajadores, la panadería va sola"
 
 #: scripts/core/item_notes.gd
 msgid "Товар клади в сундук рядом — возьмут сами или отдаст твой работник. E — отдать из рюкзака"
@@ -7909,6 +7929,10 @@ msgid "Чинит постройки: держи E с хламом в лапе. 
 msgstr "Repara construcciones: mantén E con chatarra en la pata. Con ella: una rejilla"
 
 #: scripts/core/item_notes.gd
+msgid "Что в лапе — то и печёт: яблоко — яблочный пирог, кокос — печенье, мука — хлеб"
+msgstr "Hornea lo que tengas en la pata: manzana — pastel, coco — galletas, harina — pan"
+
+#: scripts/core/item_notes.gd
 msgid "Шахта внизу, завод наверху — тот же канат лифтом: руда поднимается сама"
 msgstr "Mina abajo, fábrica arriba: el mismo cable que un ascensor; el mineral sube solo"
 
@@ -7935,6 +7959,18 @@ msgstr "un puesto de alquiler: E a su lado"
 #: scripts/core/item_notes.gd
 msgid "зачерпни ведром воду или набери из дождевой бочки"
 msgstr "saca agua con un cubo o llénalo en un barril de lluvia"
+
+#: scripts/core/item_notes.gd
+msgid "испеки в печке с кокосом в лапе: мука, кокос и уголь"
+msgstr "hornéalo con un coco en la pata: harina, coco y carbón"
+
+#: scripts/core/item_notes.gd
+msgid "испеки в печке с мукой в лапе: мука и уголь"
+msgstr "hornéalo con harina en la pata: harina y carbón"
+
+#: scripts/core/item_notes.gd
+msgid "испеки в печке с яблоком в лапе: мука, яйцо, яблоки, уголь"
+msgstr "al horno con una manzana en la pata: harina, huevo, carbón"
 
 #: scripts/core/item_notes.gd
 msgid "испеки в печке: мука, яйцо, вишни и уголь"
@@ -8904,8 +8940,16 @@ msgid "Объявление: «Часы на башне идут верно. Н�
 msgstr "Anuncio: «El reloj de la torre va en hora. ¿No te lo crees? Sube y compruébalo»."
 
 #: scripts/entities/house_interior.gd
+msgid "Печенье готово! Целая горсть, с кокосовой стружкой. Ешь (ПКМ) или угости друзей."
+msgstr "¡Las galletas están listas! Un puñado, con coco rallado. Come (clic derecho) o invita a tus amigos."
+
+#: scripts/entities/house_interior.gd
 msgid "Пирог готов! Вишнёвый, с хрустящей корочкой. Ешь (ПКМ) или неси на праздник."
 msgstr "¡El pastel está listo! De cereza, con corteza crujiente. Come (clic derecho) o llévalo a la fiesta."
+
+#: scripts/entities/house_interior.gd
+msgid "Пирог готов! Яблочный, румяный. Ешь (ПКМ) или неси на праздник."
+msgstr "¡El pastel está listo! De manzana, bien dorado. Come (clic derecho) o llévalo a la fiesta."
 
 #: scripts/entities/house_interior.gd
 msgid "Раз монетка, два монетка… Мяу, сбился! Монетки тут — золотые рыбки."
@@ -8978,6 +9022,10 @@ msgstr "Carboncito te enseñó un mapa: ¡los alrededores de Murgrad ya están e
 #: scripts/entities/house_interior.gd
 msgid "Флаг Города котиков: золотая рыбка на синем. Мяу-ура!"
 msgstr "La bandera de la Ciudad Gatuna: un pez dorado sobre azul. ¡Miau-hurra!"
+
+#: scripts/entities/house_interior.gd
+msgid "Хлеб готов! Тёплый, с хрустящей корочкой. Ешь (ПКМ) или угости друзей."
+msgstr "¡El pan está listo! Calentito, con corteza crujiente. Come (clic derecho) o invita a tus amigos."
 
 #: scripts/entities/house_interior.gd
 #: scripts/world/city_board.gd
@@ -11583,24 +11631,52 @@ msgid "[E] — в печку: %s"
 msgstr "[E] — al horno: %s"
 
 #: scripts/machines/oven.gd
+msgid "[E] — заложить ещё. Печенье печётся: %d %%"
+msgstr "[E] — echar más. Galletas horneándose: %d %%"
+
+#: scripts/machines/oven.gd
 msgid "[E] — заложить ещё. Пирог печётся: %d %%"
 msgstr "[E] — echar más. Pastel horneándose: %d %%"
+
+#: scripts/machines/oven.gd
+msgid "[E] — заложить ещё. Хлеб печётся: %d %%"
+msgstr "[E] — echar más. Pan horneándose: %d %%"
+
+#: scripts/machines/oven.gd
+msgid "[E] — печенье: %s"
+msgstr "[E] — galletas: %s"
+
+#: scripts/machines/oven.gd
+msgid "[E] — хлеб: %s"
+msgstr "[E] — pan: %s"
+
+#: scripts/machines/oven.gd
+msgid "Для печенья нужно: %s. Не хватает: %s.%s"
+msgstr "Para galletas hace falta: %s. Falta: %s.%s"
 
 #: scripts/machines/oven.gd
 msgid "Для пирога нужно: %s. Не хватает: %s.%s"
 msgstr "Para un pastel hace falta: %s. Falta: %s.%s"
 
 #: scripts/machines/oven.gd
+msgid "Для хлеба нужно: %s. Не хватает: %s.%s"
+msgstr "Para pan hace falta: %s. Falta: %s.%s"
+
+#: scripts/machines/oven.gd
+msgid "Заложено! %s испечётся через %d секунд — и выпадет у печки."
+msgstr "¡Cargado! %s: listo en %d segundos, junto al horno."
+
+#: scripts/machines/oven.gd
 msgid "Заложено! В печке припасов ещё на %s — испекутся следом."
 msgstr "¡Cargado! El horno tiene ingredientes para %s más: se hornean después."
 
 #: scripts/machines/oven.gd
-msgid "Заложено! Пирог испечётся через %d секунд — и выпадет у печки."
-msgstr "¡Cargado! El pastel se hornea en %d segundos y cae junto al horno."
+msgid "Печенье печётся: %d %%. Печка полна"
+msgstr "Galletas horneándose: %d %%. Horno lleno"
 
 #: scripts/machines/oven.gd
-msgid "Печка полна: припасов на %s. Пироги испекутся один за другим."
-msgstr "El horno está lleno: ingredientes para %s. Los pasteles se hornean uno tras otro."
+msgid "Печка полна: припасов на %s — всё испечётся по очереди."
+msgstr "El horno está lleno: ingredientes para %s; todo se hornea por turnos."
 
 #: scripts/machines/oven.gd
 msgid "Печка стоит после налёта. %s."
@@ -11615,8 +11691,26 @@ msgid "Пирог печётся: %d %%. Печка полна"
 msgstr "Pastel horneándose: %d %%. Horno lleno"
 
 #: scripts/machines/oven.gd
+msgid "Припасы прошлой выпечки — снова в рюкзаке."
+msgstr "Los ingredientes de la hornada anterior vuelven a tu mochila."
+
+#: scripts/machines/oven.gd
+msgid "Хлеб печётся: %d %%. Печка полна"
+msgstr "Pan horneándose: %d %%. Horno lleno"
+
+#: scripts/machines/oven.gd
+msgid "буханку"
+msgid_plural "буханок"
+msgstr[0] "pan"
+msgstr[1] "panes"
+
+#: scripts/machines/oven.gd
 msgid "вишни — на сакурах"
 msgstr "cerezas: en los sakuras"
+
+#: scripts/machines/oven.gd
+msgid "кокосы — на пальмах"
+msgstr "cocos: en las palmeras"
 
 #: scripts/machines/oven.gd
 msgid "мука — из колосков, лапками"
@@ -11629,8 +11723,18 @@ msgstr[0] "pastel"
 msgstr[1] "pasteles"
 
 #: scripts/machines/oven.gd
+msgid "противень"
+msgid_plural "противней"
+msgstr[0] "bandeja"
+msgstr[1] "bandejas"
+
+#: scripts/machines/oven.gd
 msgid "уголь — в земле"
 msgstr "carbón: en la tierra"
+
+#: scripts/machines/oven.gd
+msgid "яблоки — на яблонях"
+msgstr "manzanas: en los manzanos"
 
 #: scripts/machines/oven.gd
 msgid "яйца — в гнёздах пыхтунов"

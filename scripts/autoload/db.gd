@@ -712,6 +712,11 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.FLASK_MOUNTAIN, "Горная склянка", Color("#C8A060"), "flask_potion", 20, "throw:flask")   # i18n: таблица
 	_add_item_def(IDs.I.FLASK_MUSHROOM, "Грибная склянка", Color("#86CC5A"), "flask_potion", 20, "throw:flask")   # i18n: таблица
 	_add_item_def(IDs.I.FLASK_CITY, "Городская склянка", Color("#FF7FB0"), "flask_potion", 20, "throw:flask")   # i18n: таблица
+	# Пекарня (#1203, docs/cats.md): выпечка своей печки (Oven.BAKES) и печи пекарни Города
+	# котиков. Что печь — решает то, что у героя в лапе. Всё это еда (FOOD).
+	_add_item_def(IDs.I.BREAD, "Хлеб", Color("#C98B47"), "bread", 20, "")   # i18n: таблица
+	_add_item_def(IDs.I.APPLE_PIE, "Яблочный пирог", Color("#DDA65A"), "apple_pie", 20, "")   # i18n: таблица
+	_add_item_def(IDs.I.COOKIE, "Кокосовое печенье", Color("#B9824E"), "cookie", 30, "")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -746,7 +751,7 @@ func item_legacy(id: int) -> bool:
 
 ## Еда (docs/cats.md): сколько здоровья даёт, 0 — не ест. ПКМ с ней в руке — съесть.
 const FOOD: Dictionary = {IDs.I.APPLE: 20.0, IDs.I.CHERRY: 10.0, IDs.I.COCONUT: 25.0, IDs.I.MUSHROOM: 15.0,
-		IDs.I.PIE: 50.0, IDs.I.EGG: 8.0}
+		IDs.I.PIE: 50.0, IDs.I.EGG: 8.0, IDs.I.BREAD: 30.0, IDs.I.APPLE_PIE: 50.0, IDs.I.COOKIE: 15.0}
 
 
 func item_food(id: int) -> float:
@@ -1064,8 +1069,8 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	return true
 
 
-## Что открывает строку печки в списке рецептов (reveal "bake").
-const BAKE_SIGNS: Array = [IDs.I.WHEAT, IDs.I.FLOUR, IDs.I.EGG, IDs.I.PIE]
+## Что открывает строку печки в списке рецептов (reveal "bake"): припасы и любая выпечка.
+const BAKE_SIGNS: Array = [IDs.I.WHEAT, IDs.I.FLOUR, IDs.I.EGG, IDs.I.PIE, IDs.I.BREAD, IDs.I.APPLE_PIE, IDs.I.COOKIE]
 
 
 ## Выполнено ли хоть одно задание жителя Мурграда (Game.village: [[уровень, принесено], …]).
@@ -3477,6 +3482,66 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 				_px(img, x + 1, 10, berry)
 			for x in range(3, 13, 3):
 				_px(img, x, 9, Color("#FFE0A0"))
+		"bread":
+			# Хлеб (#1203): румяная буханка, сверху три косых надреза, низ потемнее.
+			var cut: Color = Color("#F6DDA8")
+			for y in range(5, 13):
+				for x in range(1, 15):
+					var ex: float = (float(x) - 7.5) / 6.6
+					var ey: float = (float(y) - 8.8) / 3.9
+					if ex * ex + ey * ey > 1.0:
+						continue
+					var bc: Color = c
+					if ey < -0.45:
+						bc = c.lightened(0.25)
+					elif ey > 0.55:
+						bc = c.darkened(0.25)
+					_px(img, x, y, bc)
+			for k in 3:
+				var x0: int = 4 + k * 3
+				_px(img, x0, 8, cut)
+				_px(img, x0 + 1, 7, cut)
+				_px(img, x0 + 2, 6, cut)
+		"apple_pie":
+			# Яблочный пирог (#1203): сплошная золотая крышка с надрезами, бортик потемнее, рядом
+			# яблочко с листиком — чтобы не спутать с вишнёвым (у того решётка и вишенки).
+			var slit: Color = Color("#8A5A2A")
+			for y in range(6, 13):
+				var inset: int = 2 if y == 6 else (1 if y == 7 or y == 12 else 0)
+				for x in range(2 + inset, 14 - inset):
+					var pc: Color = c
+					if y >= 11:
+						pc = c.darkened(0.3)
+					elif y <= 7 or x <= 3:
+						pc = c.lightened(0.3)
+					_px(img, x, y, pc)
+			for p in [Vector2i(6, 8), Vector2i(7, 9), Vector2i(9, 8), Vector2i(10, 9)]:
+				_px(img, p.x, p.y, slit)
+			var apple: Color = Color("#E03A3A")
+			for p in [Vector2i(11, 2), Vector2i(12, 2), Vector2i(10, 3), Vector2i(11, 3), Vector2i(12, 3), Vector2i(13, 3),
+					Vector2i(10, 4), Vector2i(11, 4), Vector2i(12, 4), Vector2i(13, 4), Vector2i(11, 5), Vector2i(12, 5)]:
+				_px(img, p.x, p.y, apple)
+			_px(img, 11, 3, apple.lightened(0.45))
+			_px(img, 12, 1, Color("#6A4A2A"))
+			_px(img, 13, 1, Color("#58B848"))
+		"cookie":
+			# Кокосовое печенье (#1203): три кругляша горкой, у каждого тёмная кромка и белая
+			# кокосовая стружка сверху.
+			for cc in [Vector2(10.0, 5.5), Vector2(5.0, 10.0), Vector2(10.5, 11.0)]:
+				for y in TILE_SIZE:
+					for x in TILE_SIZE:
+						var d: Vector2 = Vector2(float(x) + 0.5, float(y) + 0.5) - (cc as Vector2)
+						var r: float = d.length()
+						if r > 3.7:
+							continue
+						var kc: Color = c
+						if r > 2.9:
+							kc = c.darkened(0.4)
+						elif d.x + d.y < -1.6:
+							kc = c.lightened(0.25)
+						_px(img, x, y, kc)
+				for o in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(0, 1)]:
+					_px(img, int((cc as Vector2).x) + o.x, int((cc as Vector2).y) + o.y, Color("#FFF6E8"))
 		# --- ADR-001 (#24): иконки новых предметов ---
 		"inserter":
 			# Стойка и рука с захватом.

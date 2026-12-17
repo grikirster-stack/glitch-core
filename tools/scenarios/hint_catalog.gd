@@ -194,6 +194,17 @@ static func hints(kind: String, m: MachineBase, hero_uid: int) -> Array:
 			oven.stock = {IDs.I.FLOUR: 99, IDs.I.EGG: 99, IDs.I.CHERRY: 99, IDs.I.COAL: 99}
 			oven._net_sets = Balance.OVEN_SETS
 			out.append(oven.logic_hint())
+			# Остальная выпечка (#1203): что заложит E, печётся и печка полна.
+			for b in range(1, Oven.BAKES.size()):
+				out.append(Oven.idle_hint(b))
+				oven.bake = b
+				oven.in_oven = b
+				oven.stock = {IDs.I.FLOUR: 1}
+				out.append(oven.logic_hint())
+				oven.stock = {IDs.I.FLOUR: 99, IDs.I.EGG: 99, IDs.I.APPLE: 99, IDs.I.COCONUT: 99, IDs.I.COAL: 99}
+				out.append(oven.logic_hint())
+			oven.bake = Oven.PIE
+			oven.in_oven = Oven.PIE
 			oven.raid_stopped = true
 			out.append(oven.logic_hint())
 		"Cauldron":

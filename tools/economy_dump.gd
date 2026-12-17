@@ -42,6 +42,14 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 		recipes.append({"out": "PIE", "amount": 1, "in": {"FLOUR": Balance.PIE_FLOUR, "EGG": Balance.PIE_EGGS,
 				ik[int(fruit)]: Balance.PIE_CHERRIES, "COAL": Balance.PIE_COAL},
 				"blueprint": false, "reveal": "", "station": "oven"})
+	# Остальная выпечка (#1203, Oven.BAKES): яблочный пирог, хлеб, печенье — их плоды местными
+	# не заменить, рецепт у каждой один.
+	for b in range(1, Oven.BAKES.size()):
+		var ins: Dictionary = {}
+		for part in Oven.recipe(b):
+			ins[ik[int(part[0][0])]] = int(part[1])
+		recipes.append({"out": ik[Oven.item_of(b)], "amount": Oven.out_of(b), "in": ins,
+				"blueprint": false, "reveal": "", "station": "oven"})
 	var plant_script: GDScript = load("res://scripts/entities/plant.gd")
 	var plants: Dictionary = {}
 	for k2 in plant_script.KINDS.keys():

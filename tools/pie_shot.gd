@@ -4,16 +4,19 @@ extends SceneTree
 ## за экраном:
 ##   godot --path . --audio-driver Dummy --windowed --position -10000,-10000 \
 ##     --resolution 1280x720 --script res://tools/pie_shot.gd -- --seed=31337 [--out=res://…png]
-##     [--biome=snow] [--zoom=4]
+##     [--biome=snow] [--zoom=4] [--bakery]
+## --bakery — кадр «Пекарня» (#1203): три печки пекут хлеб, яблочный пирог и печенье, перед
+## каждой на траве — её выпечка; герой с мукой в лапе (docs/img/shots/bakery.png).
 
 const HARD_LIMIT: float = 25.0
 ## Ровная полянка под кадр: столько клеток в ширину.
 const GLADE: int = 22
 
 var _elapsed: float = 0.0
-var _out: String = "res://docs/img/shots/pie.png"
+var _out: String = ""
 var _biome: String = ""
 var _zoom: float = 4.0
+var _bakery: bool = false
 
 
 func _initialize() -> void:
@@ -24,6 +27,10 @@ func _initialize() -> void:
 			_biome = a.substr(8)
 		elif a.begins_with("--zoom="):
 			_zoom = float(a.substr(7))
+		elif a == "--bakery":
+			_bakery = true
+	if _out == "":
+		_out = "res://docs/img/shots/bakery.png" if _bakery else "res://docs/img/shots/pie.png"
 	if DisplayServer.get_name() == "headless":
 		print("pie_shot: headless не рендерит — нужен прогон с окном за экраном")
 		quit(1)
@@ -79,6 +86,9 @@ func _run() -> void:
 		var px: int = world.world_to_cell(p.global_position).x
 		if px >= x0 - 6 and px <= x0 + GLADE + 6:
 			p.alive = false
+	if _bakery:
+		await _bakery_shot(world, game, x0, g)
+		return
 	# Слева направо: спелые колоски, срезанные (один колос), росток, гнездо со сторожем,
 	# герой, печка с сундуком.
 	var ripe = world._add_plant("wheat", x0 + 2, g)
@@ -110,12 +120,7 @@ func _run() -> void:
 		player.set("facing", 1)
 		player.set("look", Profile.DEFAULT_LOOK)   # герой-котик (меню здесь не грузит профиль)
 		world.reveal_around(Vector2i(x0 + GLADE / 2, g), 40)
-		var cam: Camera2D = player.get("camera")
-		if cam != null:
-			cam.position_smoothing_enabled = false
-			cam.zoom = Vector2(_zoom, _zoom)
-			cam.global_position = world.cell_to_world(Vector2i(x0 + 11, g - 3))
-			cam.reset_smoothing()
+		_frame(player, world.cell_to_world(Vector2i(x0 + 11, g - 3)))
 	var ui: Node = root.get_node_or_null("UI")
 	var hud: Node = ui.get("hud") if ui != null else null
 	if hud != null:
@@ -137,6 +142,77 @@ func _run() -> void:
 			img.get_height(), "снаружи" if sitter != null and float(sitter.out) >= 1.0 else "нет", str(oven.baking),
 			int(oven.sets())])
 	quit(0 if err == OK and sitter != null and bool(oven.baking) else 1)
+
+
+## Кадр «Пекарня» (#1203): спелые колоски, герой с мукой в лапе и три печки — хлеб, яблочный
+## пирог и печенье печётся каждый своё; перед каждой печкой лежит её выпечка.
+func _bakery_shot(world: Node, game: Node, x0: int, g: int) -> void:
+	var ripe = world._add_plant("wheat", x0 + 2, g)
+	game._ensure_flora()
+	game.flora[ripe.index] = 3
+	var mb: GDScript = load("res://scripts/machines/machine_base.gd")
+	var oven_script: GDScript = load("res://scripts/machines/oven.gd")
+	var item_script: GDScript = load("res://scripts/entities/item_entity.gd")
+	var bakes: Array = [oven_script.BREAD, oven_script.APPLE_PIE, oven_script.COOKIE]
+	var hot: int = 0
+	for k in bakes.size():
+		var c: Vector2i = Vector2i(x0 + 9 + k * 3, g - 1)
+		if not mb.place_machine("Oven", c):
+			push_error("pie_shot: печка не встала")
+			quit(1)
+			return
+		var oven = world.machines[c]
+		oven.bake = int(bakes[k])
+		oven.stock = {IDs.I.FLOUR: 4, IDs.I.EGG: 2, IDs.I.APPLE: 4, IDs.I.COCONUT: 2, IDs.I.COAL: 4}
+		oven._start()
+		oven.job = Balance.OVEN_BAKE_TIME * (0.3 + 0.2 * float(k))
+		oven.progress = oven.job / Balance.OVEN_BAKE_TIME
+		oven.set_process(false)   # в кадре так и печётся
+		if bool(oven.baking) and int(oven.in_oven) == int(bakes[k]):
+			hot += 1
+		item_script.drop(oven_script.item_of(int(bakes[k])), oven_script.out_of(int(bakes[k])),
+				world.cell_to_world(Vector2i(c.x + 1, g - 1)) + Vector2(0.0, -2.0))
+	var player: Node2D = current_scene.get("player")
+	if player != null:
+		# Не ближе пяти клеток к выпечке: ближе её притянет к герою (ItemEntity, магнит).
+		player.global_position = world.cell_to_world(Vector2i(x0 + 5, g - 1))
+		player.set("facing", 1)
+		player.set("look", Profile.DEFAULT_LOOK)
+		player.inv.add(IDs.I.FLOUR, 3)
+		for i in player.inv.hotbar_size:
+			if not player.inv.slots[i].is_empty() and int(player.inv.slots[i].id) == IDs.I.FLOUR:
+				player.inv.selected = i
+		world.reveal_around(Vector2i(x0 + GLADE / 2, g), 40)
+		_frame(player, world.cell_to_world(Vector2i(x0 + 11, g - 3)))
+	var ui: Node = root.get_node_or_null("UI")
+	var hud: Node = ui.get("hud") if ui != null else null
+	if hud != null:
+		hud.visible = false
+	await _frames(90)
+	var img: Image = root.get_texture().get_image()
+	var path: String = ProjectSettings.globalize_path(_out)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var err: int = img.save_png(path)
+	print("pie_shot: %s (%d) %dx%d, печётся %d из 3" % [path, err, img.get_width(), img.get_height(), hot])
+	quit(0 if err == OK and hot == bakes.size() else 1)
+
+
+## Камера героя смотрит на at с зумом _zoom. Показ двора новой игры (ViewZoom.intro) держит
+## общий план и сам ведёт камеру первые секунды — его пропускаем, а зум ставим полями ViewZoom:
+## zoom_to записал бы его в профиль игрока.
+func _frame(player: Node2D, at: Vector2) -> void:
+	var vz: Node = player.get("view_zoom")
+	if vz != null:
+		vz.call("skip_intro")
+		vz.set("target", _zoom)
+		vz.set("current", _zoom)
+		vz.call("_apply")
+	var cam: Camera2D = player.get("camera")
+	if cam != null:
+		cam.position_smoothing_enabled = false
+		cam.zoom = Vector2(_zoom, _zoom)
+		cam.global_position = at
+		cam.reset_smoothing()
 
 
 func _frames(n: int) -> void:
