@@ -685,6 +685,11 @@ const FLASHLIGHT_LAMPS: int = 1
 const FLASHLIGHT_COPPER: int = 1
 const FLASHLIGHT_REACH: int = 14
 const FLASHLIGHT_HALF_ANGLE: float = 28.0
+## Белки Ёлочного леса (#1245, этап 2, docs/forest.md): шишка из лапы — гриб из запасов белки
+## (SQUIRREL_GIFT); одна белка угощается не чаще раза в SQUIRREL_REST секунд. Боровик отдаёт два
+## гриба раз в 120 с, белка — один раз в 45 с за шишку: грибы и там, и тут, но белка — за плату.
+const SQUIRREL_REST: float = 45.0
+const SQUIRREL_GIFT: int = 1
 ## Где взять: тайник подземной руины (шанс на каждый тайник) и ночные птицы.
 const ELYTRA_RUIN_CHANCE: float = 0.05
 const BIRD_NIGHT_CHANCE: float = 0.30   ## шанс, что этой ночью прилетит стая

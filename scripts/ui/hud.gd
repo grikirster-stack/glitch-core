@@ -442,6 +442,9 @@ const HINT_LIANA: String = "W / S — лезть по лиане · пробел
 const HINT_SHAKE: String = "[E] — потрясти: %s"   # i18n: таблица
 const HINT_PICK: String = "[E] — сорвать цветы"   # i18n: таблица
 const HINT_RIPENING: String = "%s: плоды ещё зреют"   # i18n: таблица
+## Белка на ели Ёлочного леса (#1245): шишка в лапе — угостить; без шишки — потрясти, и кто живёт.
+const HINT_SQUIRREL: String = "[E] — угостить белку шишкой"   # i18n: таблица
+const HINT_SQUIRREL_SHAKE: String = "[E] — потрясти ель · белка ждёт шишку"   # i18n: таблица
 ## Каучуковое дерево (docs/rubber.md): сок из плошки собирают, а не трясут.
 const HINT_TAP: String = "[E] — собрать сок: %s"   # i18n: таблица
 const HINT_SAP: String = "%s: сок ещё набегает"   # i18n: таблица
@@ -1309,8 +1312,12 @@ func _hint_for(_pos: Vector2) -> String:
 	# единственная кнопка «Забрать», и подсказка «съесть» её не занимает.
 	var near_own = tg.get("node")
 	var eat_by_own: bool = UI.touch_on and place == tr(HINT_EAT) and near_own is MachineBase and _can_show_pickup(near_own)
-	if place != "" and not eat_by_own and tg.get("cell") != player.building_cell and String(tg["kind"]) != player.ET_GIANT \
-			and String(tg["kind"]) != player.ET_GONDOLA and String(tg["kind"]) != player.ET_WORM:
+	# Белка на ели (#1245): шишка в лапе — это угощение, а не семечко: важнее «посадить».
+	var treat_squirrel: bool = String(tg["kind"]) == player.ET_PLANT and tg.get("node") != null \
+			and bool(tg["node"].call("has_squirrel")) and not held.is_empty() and held.id == IDs.I.SEED_SPRUCE
+	if place != "" and not eat_by_own and not treat_squirrel and tg.get("cell") != player.building_cell \
+			and String(tg["kind"]) != player.ET_GIANT and String(tg["kind"]) != player.ET_GONDOLA \
+			and String(tg["kind"]) != player.ET_WORM:
 		_hint_target = Rect2()
 		return place
 	# Виды цели — константы Player.ET_*, через экземпляр (класс Player здесь не
@@ -1436,6 +1443,12 @@ func _hint_for(_pos: Vector2) -> String:
 		if not bool(pl.call("grown")):
 			return tr(HINT_GROWING) % [tr(pl.plant_name()), int(round(float(pl.call("growth")) * 100.0))]
 		var tap: bool = bool(Plant.info(String(pl.kind)).get("tap", false))
+		if bool(pl.call("has_squirrel")):
+			var ssel: ItemStack = player.inv.selected_stack()
+			if not ssel.is_empty() and ssel.id == IDs.I.SEED_SPRUCE:
+				return tr(HINT_SQUIRREL)
+			if Game.flora_at(int(tg.get("plant", 0))) > 0:
+				return tr(HINT_SQUIRREL_SHAKE) + tr(HINT_CHOP_TAIL)
 		# Колоски и гнездо пыхтунов (docs/cats.md): свои слова; гнездо к тому же не рубят.
 		var own: Dictionary = Plant.info(String(pl.kind))
 		if own.has("hint"):

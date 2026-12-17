@@ -5,13 +5,16 @@ extends SceneTree
 ##     -- --seed=31337 --view=camp|grove [--out=res://…png] [--zoom=…] [--time=0.3]
 ## camp  — посадка: площадка базы, а сразу за ней встаёт ельник (как видно в игре,
 ##         docs/img/shots/forest_camp.png);
-## grove — котик в колпачке-ёлочке среди елей у боровиков (docs/img/shots/forest_grove.png).
+## grove — котик в колпачке-ёлочке среди елей у боровиков (docs/img/shots/forest_grove.png);
+## squirrel — котик с шишкой в лапе у ели с белкой: белка сидит на нижней лапе и смотрит на него,
+##         на ветках — сушёные грибы (docs/img/shots/forest_squirrel.png).
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
 
 const HARD_LIMIT: float = 40.0
 const VIEWS: Dictionary = {
 	"camp": {"out": "res://docs/img/shots/forest_camp.png", "zoom": 2.0, "time": 0.32},
 	"grove": {"out": "res://docs/img/shots/forest_grove.png", "zoom": 3.0, "time": 0.3},
+	"squirrel": {"out": "res://docs/img/shots/forest_squirrel.png", "zoom": 4.0, "time": 0.3},
 }
 
 var _elapsed: float = 0.0
@@ -108,6 +111,26 @@ func _run() -> void:
 		player.global_position = best.global_position + Vector2(-40.0, -12.0)
 		player.set("facing", 1)
 		at = best.global_position + Vector2(10.0, -50.0)
+	if _view == "squirrel":
+		# Ближайшая к лагерю ель с белкой: котик с шишкой в лапе стоит сбоку.
+		var home: Node2D = null
+		for p in world.get("plants"):
+			if is_instance_valid(p) and bool(p.call("has_squirrel")):
+				if home == null or absf((p as Node2D).global_position.x - player.global_position.x) \
+						< absf(home.global_position.x - player.global_position.x):
+					home = p
+		if home == null:
+			push_error("forest_shot: белок нет")
+			quit(1)
+			return
+		var side: float = -1.0 if int(home.get("index")) % 2 == 0 else 1.0
+		player.global_position = home.global_position + Vector2(side * 44.0, -12.0)
+		player.set("facing", -int(side))
+		player.inv.add(IDs.I.SEED_SPRUCE, 3)
+		for k in player.inv.hotbar_size:
+			if not player.inv.slots[k].is_empty() and int(player.inv.slots[k].id) == IDs.I.SEED_SPRUCE:
+				player.inv.selected = k
+		at = home.global_position + Vector2(side * 18.0, -44.0)
 	world.call("reveal_around", world.world_to_cell(at), 60)
 	_frame(player, at)
 	var ui: Node = root.get_node_or_null("UI")

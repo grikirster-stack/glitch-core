@@ -167,7 +167,21 @@ static func info(k: String) -> Dictionary:
 
 
 func plant_name() -> String:
+	# Ёлочный лес (#1245): большая ель — не «ёлочка».
+	if kind == "spruce" and PixelFlora.FIR_SHAPES.has(variant()):
+		return "Ель"   # i18n: таблица — переводит тот, кто показывает
 	return String(info(kind)["name"])
+
+
+## Белка Ёлочного леса (#1245, этап 2, docs/forest.md): живёт на каждой SQUIRREL_EVERY-й ели края.
+## Номер растения у всех в сети один — и белки у всех на тех же елях. Белка своя у каждого:
+## по ели она бегает сама (рисунок, без сети), угощение шишкой и гриб в ответ считает хост
+## (Game.squirrel_feed).
+const SQUIRREL_EVERY: int = 4
+
+
+func has_squirrel() -> bool:
+	return kind == "spruce" and alive and grown() and World.biome == Biomes.FOREST and index % SQUIRREL_EVERY == 1
 
 
 ## E забирает с растения вида k всё разом и прямо в рюкзак: цветы с куста, сок из плошки
@@ -536,6 +550,8 @@ func _draw() -> void:
 		_sakura_fruit(c)
 	elif kind == "spruce":
 		_cone_fruit(c)
+		if has_squirrel():
+			_draw_squirrel(sway)
 	elif kind == "mushroom":
 		_mush_fruit()
 	elif kind == "rubber":
@@ -913,6 +929,105 @@ func _draw_boletus() -> void:
 		draw_rect(Rect2(at + Vector2(-cw * 0.5 + 1.0, cy - 1.0), Vector2(cw - 2.0, 1.0)), BOLETUS_CAP)
 		draw_rect(Rect2(at + Vector2(-cw * 0.5 + 1.0, cy), Vector2(3.0, 1.0)), BOLETUS_CAP_HI)
 		draw_rect(Rect2(at + Vector2(-cw * 0.5, cy + 2.0), Vector2(cw, 1.0)), BOLETUS_CAP.darkened(0.25))
+
+
+## Белка на ели (#1245): сидит на нижней лапе, спускается к корням погрызть шишку и снова
+## лезет вверх — по своему расписанию (номер ели сдвигает его, белки не ходят в ногу). Свой
+## котик рядом без шишки — белка удирает на макушку; с шишкой в лапе — сидит на нижней лапе и
+## смотрит на него. На ветках белки — сушёные грибы (белки и правда сушат грибы на ветках), у
+## корней — шелуха шишек. Всё — рисунок: у каждого в сети своё, по сети не идёт.
+const SQ_FUR: Color = Color("#C8682E")
+const SQ_FUR_D: Color = Color("#8E4420")
+const SQ_BELLY: Color = Color("#F2D8B0")
+const SQ_SPEED: float = 70.0
+var _sq_at: Vector2 = Vector2(9999.0, 0.0)
+var _sq_face: float = 1.0
+
+
+## Куда белке сейчас: на нижнюю лапу, на макушку или к корням.
+func _squirrel_goal(shape: Array) -> Vector2:
+	var trunk: float = float(shape[0])
+	var step: float = float(shape[2])
+	var half1: float = float(shape[4]) - float(shape[5])
+	var side: float = -1.0 if index % 2 == 0 else 1.0
+	var branch: Vector2 = Vector2(side * roundf(half1 * 0.5), -(trunk + step) - 1.0)
+	var top_y: float = -float(PixelFlora.fir_box(variant()).size.y) + 16.0
+	var top: Vector2 = Vector2(side * 2.0, top_y)
+	var me = Game.local_player
+	if me != null and is_instance_valid(me):
+		var d: float = (me as Node2D).global_position.distance_to(global_position)
+		if d < 80.0:
+			var sel = me.inv.selected_stack() if me.get("inv") != null else null
+			if sel != null and not sel.is_empty() and sel.id == IDs.I.SEED_SPRUCE:
+				_sq_face = signf((me as Node2D).global_position.x - global_position.x)
+				return branch
+			return top
+	var phase: float = fmod(_t + float(index) * 3.7, 18.0)
+	if phase < 7.0:
+		return branch
+	if phase < 13.0:
+		return Vector2(side * 9.0, 0.0)
+	return top if phase < 15.0 else branch
+
+
+func _draw_squirrel(sway: float) -> void:
+	var shape: Array = PixelFlora.FIR_SHAPES.get(variant(), [])
+	if shape.is_empty():
+		return
+	# Сушёные грибы на ветках и шелуха у корней — знак, что на ели живёт белка.
+	var half2: float = float(shape[4]) - 2.0 * float(shape[5])
+	var y2: float = -(float(shape[0]) + 2.0 * float(shape[2])) - 1.0
+	for m in [Vector2(roundf(half2 * 0.8) + sway, y2), Vector2(-roundf(half2 * 0.6) + sway, y2 - float(shape[2]))]:
+		draw_rect(Rect2((m as Vector2) + Vector2(-2.0, -3.0), Vector2(5.0, 3.0)), OUT)
+		draw_rect(Rect2((m as Vector2) + Vector2(-1.0, -2.0), Vector2(3.0, 1.0)), Color("#9A6A42"))
+		draw_rect(Rect2((m as Vector2) + Vector2(0.0, 0.0), Vector2(1.0, 1.0)), Color("#E8DCC0"))
+	for s in [Vector2(-7.0, -1.0), Vector2(5.0, -1.0), Vector2(9.0, -2.0)]:
+		draw_rect(Rect2(s, Vector2(2.0, 1.0)), Color("#8E623E"))
+	var goal: Vector2 = _squirrel_goal(shape)
+	if _sq_at.x > 9000.0:
+		_sq_at = goal
+	var dt: float = get_process_delta_time()
+	var was: Vector2 = _sq_at
+	# По стволу: сначала к середине, потом вверх или вниз, потом вбок — белка лезет по коре.
+	if absf(_sq_at.y - goal.y) > 0.5 and absf(_sq_at.x) > 0.5:
+		_sq_at.x = move_toward(_sq_at.x, 0.0, SQ_SPEED * dt)
+	elif absf(_sq_at.y - goal.y) > 0.5:
+		_sq_at.y = move_toward(_sq_at.y, goal.y, SQ_SPEED * dt)
+	else:
+		_sq_at.x = move_toward(_sq_at.x, goal.x, SQ_SPEED * dt)
+	var moving: bool = was.distance_to(_sq_at) > 0.01
+	if moving and absf(_sq_at.x - was.x) > 0.01:
+		_sq_face = signf(_sq_at.x - was.x)
+	var at: Vector2 = (_sq_at + Vector2(sway if _sq_at.y < -4.0 else 0.0, 0.0)).round()
+	var f: float = _sq_face if _sq_face != 0.0 else 1.0
+	var flick: float = 1.0 if fmod(_t * 2.0 + float(index), 3.0) < 0.2 else 0.0
+	var climbing: bool = moving and absf(_sq_at.x) < 0.5
+	if climbing:
+		# На стволе — вертикально, хвост вниз.
+		draw_rect(Rect2(at + Vector2(-2.0, -8.0), Vector2(5.0, 9.0)), OUT)
+		draw_rect(Rect2(at + Vector2(-1.0, -7.0), Vector2(3.0, 7.0)), SQ_FUR)
+		draw_rect(Rect2(at + Vector2(-1.0, -9.0), Vector2(1.0, 1.0)), SQ_FUR_D)
+		draw_rect(Rect2(at + Vector2(1.0, -9.0), Vector2(1.0, 1.0)), SQ_FUR_D)
+		draw_rect(Rect2(at + Vector2(-1.0, 1.0), Vector2(3.0, 4.0)), SQ_FUR_D)
+		return
+	# Хвост пушистой дугой за спиной, тело, светлое брюшко, голова с кисточками на ушах.
+	var tx: float = -f * 5.0
+	draw_rect(Rect2(at + Vector2(tx - 3.0, -12.0 - flick), Vector2(6.0, 11.0)), OUT)
+	draw_rect(Rect2(at + Vector2(tx - 2.0, -11.0 - flick), Vector2(4.0, 9.0)), SQ_FUR_D)
+	draw_rect(Rect2(at + Vector2(tx - 2.0 + (1.0 if f > 0.0 else 0.0), -11.0 - flick), Vector2(3.0, 2.0)), SQ_FUR)
+	draw_rect(Rect2(at + Vector2(-3.0, -7.0), Vector2(7.0, 7.0)), OUT)
+	draw_rect(Rect2(at + Vector2(-2.0, -6.0), Vector2(5.0, 6.0)), SQ_FUR)
+	draw_rect(Rect2(at + Vector2(0.0 if f > 0.0 else -2.0, -4.0), Vector2(2.0, 4.0)), SQ_BELLY)
+	var hx: float = f * 2.0
+	draw_rect(Rect2(at + Vector2(hx - 2.0, -11.0), Vector2(5.0, 5.0)), OUT)
+	draw_rect(Rect2(at + Vector2(hx - 1.0, -10.0), Vector2(3.0, 3.0)), SQ_FUR)
+	draw_rect(Rect2(at + Vector2(hx - 1.0, -12.0), Vector2(1.0, 2.0)), SQ_FUR_D)
+	draw_rect(Rect2(at + Vector2(hx + 1.0, -12.0), Vector2(1.0, 2.0)), SQ_FUR_D)
+	draw_rect(Rect2(at + Vector2(hx + (1.0 if f > 0.0 else -1.0), -9.0), Vector2(1.0, 1.0)), OUT)
+	# У корней — грызёт шишку в лапках.
+	if _sq_at.y > -2.0 and not moving:
+		var nib: float = 1.0 if fmod(_t * 6.0, 1.0) < 0.5 else 0.0
+		draw_rect(Rect2(at + Vector2(f * 4.0 - 1.0, -6.0 + nib), Vector2(2.0, 3.0)), Color("#8E623E"))
 
 
 ## Шишки висят под нижними лапами ёлочки.

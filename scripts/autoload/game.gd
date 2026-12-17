@@ -157,6 +157,7 @@ func reset_run() -> void:
 	brew_state = 0
 	light_blooms = 0
 	rest_used = 0.0
+	squirrel_fed.clear()   # отдых белок — у каждого мира свой (#1245)
 	world_schemes = []
 	world_cards = []
 	Chronicle.reset()               # хроника — у каждого мира своя (страница «Мир» журнала)
@@ -1764,6 +1765,11 @@ func plant_pick(p, i: int) -> String:
 	var plant = World.plants[i]
 	if not is_instance_valid(plant):
 		return ""
+	# Белка на ели Ёлочного леса (#1245): шишка в лапе — угостить её; без шишки ель трясут.
+	if bool(plant.call("has_squirrel")):
+		var sel: ItemStack = p.inv.selected_stack()
+		if not sel.is_empty() and sel.id == IDs.I.SEED_SPRUCE:
+			return squirrel_feed(p, i)
 	var info: Dictionary = _plant_info(i)
 	var n: int = int(flora[i])
 	var tap: bool = bool(info.get("tap", false))
@@ -1803,6 +1809,26 @@ func plant_pick(p, i: int) -> String:
 		_send_flora()
 		_flora_dirty = false
 	return tr("Собрано: %s") % tr(DB.item_name(item))
+
+
+## Белки Ёлочного леса (#1245): когда белку на ели i угощали в последний раз (время игры). Только
+## у хоста и только на время: это отдых белки, а не её память — в сохранение не идёт.
+var squirrel_fed: Dictionary = {}
+
+
+## Угостить белку на ели i шишкой из лапы героя p (хост): белка берёт шишку и сбрасывает гриб из
+## своих запасов — белки сушат грибы на ветках. Раз в Balance.SQUIRREL_REST секунд. Строка — герою.
+func squirrel_feed(p, i: int) -> String:
+	var last: float = float(squirrel_fed.get(i, -1.0e9))
+	if game_time - last < Balance.SQUIRREL_REST:
+		return tr("Белка ещё грызёт прошлую шишку — загляни попозже")
+	if not p.inv.remove_id(IDs.I.SEED_SPRUCE, 1):
+		return ""
+	squirrel_fed[i] = game_time
+	var left: int = p.inv.add(IDs.I.MUSHROOM, Balance.SQUIRREL_GIFT)
+	if left > 0:
+		ItemEntity.drop(IDs.I.MUSHROOM, left, p.global_position)
+	return tr("Белка взяла шишку и сбросила тебе гриб из своих запасов — белки сушат грибы на ветках!")
 
 
 ## Работник корзины снял плоды с растения i (хост): [предмет, сколько]. Куст отдаёт всё,
