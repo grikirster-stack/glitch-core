@@ -128,6 +128,9 @@ static func build(hero) -> Dictionary:
 		sections.append(_workers(places, hired, limit))
 		if not orders.is_empty():
 			sections.append(_orders(orders))
+		var cabins: Array = _cabins_of(orders)
+		if not cabins.is_empty():
+			sections.append(_gondolas(cabins))
 		var pay: Dictionary = _pails(pails, hired)
 		if not (pay["rows"] as Array).is_empty():
 			sections.append(pay)
@@ -389,6 +392,79 @@ static func _orders(boxes: Array) -> Dictionary:
 			item_row["place"] = Tr.s("Ящик заказа")
 			rows.append(item_row)
 	return {"title": Tr.s("ЗАКАЗЫ"), "note": (Tr.s("набрано %d из %d") % [met, total]) if total > 0 else "", "rows": rows}
+
+
+## Гондолы линий канатки, у станций которых стоит ящик заказа героя (orders): они возят ему
+## груз (docs/workers.md, «Грузовая гондола»). Каждая — один раз, по порядку канатки.
+static func _cabins_of(orders: Array) -> Array:
+	var out: Array = []
+	var cw: Cableway = World.cableway
+	if cw == null or orders.is_empty():
+		return out
+	for c in cw.cabins:
+		var cab: Dictionary = c
+		var serves: bool = false
+		for s in cw.line_of(cab["a"]):
+			for b in Cableway.order_boxes_at(s):
+				if orders.has(b):
+					serves = true
+					break
+			if serves:
+				break
+		if serves:
+			out.append(cab)
+	return out
+
+
+## Ждёт ли хоть один ящик заказа на линии гондолы cab ещё вещей (чей угодно: гондола возит всем).
+static func _line_wants(cw: Cableway, cab: Dictionary) -> bool:
+	for s in cw.line_of(cab["a"]):
+		for b in Cableway.order_boxes_at(s):
+			var box: OrderBox = b
+			for k in OrderBox.ROWS:
+				var id: int = box.want_id[k]
+				if id != IDs.I.NONE and box.wants(id) > 0:
+					return true
+	return false
+
+
+## Гондолы, что возят герою заказанное (#1276): везёт — что и сколько, зелёный огонёк; стоит
+## без луча, а груз или заказ ждёт, — что сделать; ходит пустой — на станциях нет заказанного;
+## заказы набраны — возить нечего. Зовов раздел не даёт: чего не хватает, говорит раздел
+## «ЗАКАЗЫ», а гондолу без луча зовут к опоре нарочно. Место строки — опора, у которой гондола
+## стоит или к которой едет: дорога по тапу (HUD.lead_to_row).
+static func _gondolas(cabins: Array) -> Dictionary:
+	var rows: Array = []
+	var cw: Cableway = World.cableway
+	for c in cabins:
+		var cab: Dictionary = c
+		var n: int = Cableway.cargo_count(cab)
+		var stop: Vector2i = cw.cabin_stop(cab)
+		var moving: bool = int(cab["st"]) != Cableway.ST_STOP
+		var powered: bool = cw.powered(cab)
+		# Едет — к какой опоре, стоит — у какой: туда и дорога по тапу.
+		var at: Vector2i = (cab.get("goal", cab["b"]) as Vector2i) if moving else stop
+		if at.x < 0:
+			at = cab["a"]
+		var text: String = ""
+		var mark: int = Mark.OK
+		if n > 0 and (moving or powered):
+			text = Tr.s("везёт: %s") % Cableway.cargo_text(cab)
+		elif n > 0:
+			text = Tr.s("стоит с грузом без луча: позови её к опоре или включи автоматику лучом")
+			mark = Mark.IDLE
+		elif not _line_wants(cw, cab):
+			text = Tr.s("заказы набраны — возить нечего")
+			mark = Mark.IDLE
+		elif moving or powered:
+			text = Tr.s("ходит по линии: на станциях нет заказанного")
+			mark = Mark.IDLE
+		else:
+			text = Tr.s("стоит без луча: позови её к опоре или включи автоматику лучом")
+			mark = Mark.IDLE
+		rows.append(_row(IDs.I.GONDOLA, Tr.s(DB.item_name(IDs.I.GONDOLA)), text, mark,
+				Tr.s("%d из %d") % [n, Balance.CABIN_CARGO] if n > 0 else "", at))
+	return {"title": Tr.s("ГОНДОЛЫ"), "note": "", "rows": rows}
 
 
 ## Значок работника: спит, ждёт зарплату или сундук («?»), нечего нести (ждёт своего часа).

@@ -20066,6 +20066,10 @@ msgid "Выполни задание жителя Мурграда — откр�
 msgstr "Do a task for a kitty of Murgrad — the stall recipe will open, and townsfolk will come shopping."
 
 #: scripts/world/farm_board.gd
+msgid "ГОНДОЛЫ"
+msgstr "GONDOLAS"
+
+#: scripts/world/farm_board.gd
 msgid "Другому краю"
 msgstr "another land"
 
@@ -20186,6 +20190,10 @@ msgid "в рейсе под землёй"
 msgstr "on a trip underground"
 
 #: scripts/world/farm_board.gd
+msgid "везёт: %s"
+msgstr "carrying: %s"
+
+#: scripts/world/farm_board.gd
 msgid "все звёзды твои"
 msgstr "all stars are yours"
 
@@ -20244,6 +20252,10 @@ msgstr "order complete"
 #: scripts/world/farm_board.gd
 msgid "заказов нет: открой ящик и выбери, что держать"
 msgstr "no orders: open the box and choose what to keep"
+
+#: scripts/world/farm_board.gd
+msgid "заказы набраны — возить нечего"
+msgstr "orders complete — nothing to carry"
 
 #: scripts/world/farm_board.gd
 msgid "закрыт: работает только первый твой прилавок"
@@ -20378,12 +20390,24 @@ msgid "серия %d, рыбок %s"
 msgstr "streak %d, fish %s"
 
 #: scripts/world/farm_board.gd
+msgid "стоит без луча: позови её к опоре или включи автоматику лучом"
+msgstr "stopped, no beam: call it to a pylon or turn on the automation with a beam"
+
+#: scripts/world/farm_board.gd
+msgid "стоит с грузом без луча: позови её к опоре или включи автоматику лучом"
+msgstr "stopped with cargo, no beam: call it to a pylon or turn on the automation with a beam"
+
+#: scripts/world/farm_board.gd
 msgid "уже в сундуке"
 msgstr "already in the chest"
 
 #: scripts/world/farm_board.gd
 msgid "улетит на рассвете: готово заказов %d из %d"
 msgstr "flies off at dawn: %d of %d orders ready"
+
+#: scripts/world/farm_board.gd
+msgid "ходит по линии: на станциях нет заказанного"
+msgstr "running the line: the stations have none of the ordered things"
 
 #: scripts/world/fishery.gd
 msgid "В озере осталось: %s."

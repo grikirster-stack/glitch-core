@@ -20066,6 +20066,10 @@ msgid "Выполни задание жителя Мурграда — откр�
 msgstr "Haz una tarea para un gatito de Murgrad: se abrirá la receta del puesto y los vecinos de la ciudad vendrán a comprar."
 
 #: scripts/world/farm_board.gd
+msgid "ГОНДОЛЫ"
+msgstr "GÓNDOLAS"
+
+#: scripts/world/farm_board.gd
 msgid "Другому краю"
 msgstr "otra tierra"
 
@@ -20186,6 +20190,10 @@ msgid "в рейсе под землёй"
 msgstr "de viaje bajo tierra"
 
 #: scripts/world/farm_board.gd
+msgid "везёт: %s"
+msgstr "lleva: %s"
+
+#: scripts/world/farm_board.gd
 msgid "все звёзды твои"
 msgstr "todas las estrellas son tuyas"
 
@@ -20244,6 +20252,10 @@ msgstr "pedido completo"
 #: scripts/world/farm_board.gd
 msgid "заказов нет: открой ящик и выбери, что держать"
 msgstr "no hay pedidos: abre la caja y elige qué guardar"
+
+#: scripts/world/farm_board.gd
+msgid "заказы набраны — возить нечего"
+msgstr "pedidos completos: no hay nada que llevar"
 
 #: scripts/world/farm_board.gd
 msgid "закрыт: работает только первый твой прилавок"
@@ -20378,12 +20390,24 @@ msgid "серия %d, рыбок %s"
 msgstr "racha %d, peces %s"
 
 #: scripts/world/farm_board.gd
+msgid "стоит без луча: позови её к опоре или включи автоматику лучом"
+msgstr "parada y sin rayo: llámala a un poste o activa el modo automático con un rayo"
+
+#: scripts/world/farm_board.gd
+msgid "стоит с грузом без луча: позови её к опоре или включи автоматику лучом"
+msgstr "parada con carga y sin rayo: llámala a un poste o activa el modo automático con un rayo"
+
+#: scripts/world/farm_board.gd
 msgid "уже в сундуке"
 msgstr "ya está en el cofre"
 
 #: scripts/world/farm_board.gd
 msgid "улетит на рассвете: готово заказов %d из %d"
 msgstr "despega al amanecer: pedidos listos %d de %d"
+
+#: scripts/world/farm_board.gd
+msgid "ходит по линии: на станциях нет заказанного"
+msgstr "recorre la línea: en las estaciones no hay nada de lo pedido"
 
 #: scripts/world/fishery.gd
 msgid "В озере осталось: %s."

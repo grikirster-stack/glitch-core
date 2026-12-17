@@ -13,7 +13,9 @@ extends ScenarioBase
 ##  * берёт и из ящика запроса червя, а лишнее кладёт в обычный сундук;
 ##  * сохранение: груз в кабинке цел; мусор в записи груза отброшен; клиенту — метка вместо uid;
 ##  * кабинку с грузом сняли — груз упал предметами;
-##  * игра сама говорит про груз: ящик заказа встал у опоры, гондолу повесили на линию с ящиком.
+##  * игра сама говорит про груз: ящик заказа встал у опоры, гондолу повесили на линию с ящиком;
+##  * доска хозяйства (#1276): раздел «ГОНДОЛЫ» у хозяина ящика заказа — заказы набраны, стоит
+##    без луча, ходит пустой, стоит с грузом, везёт; у строки — опора, где гондола стоит или куда едет.
 
 const COAL0: int = 80
 const LOG0: int = 40
@@ -44,6 +46,7 @@ func run() -> void:
 	await _lift_auto()
 	_owners()
 	_worm_box()
+	await _board()
 	await _save_load()
 	_remove_cabin()
 	await _tips()
@@ -238,6 +241,56 @@ func _worm_box() -> void:
 			and chest_count(_chest(), IDs.I.CRYSTAL) == 5 and chest_count(worm, IDs.I.CRYSTAL) == 0,
 			"груз %s, в сундуке %d, у червя %d" % [Cableway.cargo_text(cab), chest_count(_chest(), IDs.I.CRYSTAL), chest_count(worm, IDs.I.CRYSTAL)])
 	remove_machine(worm.cell)
+
+
+## Строка гондолы на доске хозяйства героя ({} — раздела «ГОНДОЛЫ» нет).
+func _gondola_row() -> Dictionary:
+	for s in FarmBoard.build(player).get("sections", []):
+		if String(s["title"]) == "ГОНДОЛЫ" and not (s["rows"] as Array).is_empty():
+			return s["rows"][0]
+	return {}
+
+
+## Доска хозяйства (#1276): гондола, что возит хозяину ящика заказа, — раздел «ГОНДОЛЫ».
+func _board() -> void:
+	var cw: Cableway = World.cableway
+	ok("ящик заказа ничей — раздела «ГОНДОЛЫ» на доске героя нет", _gondola_row().is_empty())
+	_box_b().owner_uid = WormPets.uid_of(player)
+	var row: Dictionary = _gondola_row()
+	ok("ящик заказа героя у станции — гондола линии на доске; заказы набраны — возить нечего",
+			String(row.get("text", "")) == "заказы набраны — возить нечего" and int(row.get("mark", -1)) == FarmBoard.Mark.IDLE
+			and String(row.get("name", "")) == "Гондола" and int(row.get("icon", -1)) == IDs.I.GONDOLA, str(row))
+	_order(_box_b(), 0, IDs.I.COAL, 46)
+	row = _gondola_row()
+	ok("заказ ждёт, гондола стоит без луча — строка говорит, что сделать; у строки — опора, где она стоит",
+			String(row.get("text", "")).begins_with("стоит без луча:") and row.get("cell") == cw.cabin_stop(_cab())
+			and not cw.powered(_cab()), str(row))
+	# Позвали к B из пустой станции: едет порожняком.
+	var from: Vector2i = cw.cabin_stop(_cab())
+	if from == _a():
+		ok("гондола уехала от A к B", await _send(_b()))
+	cw.call_to(_a())
+	row = _gondola_row()
+	var empty_run: bool = Cableway.cargo_count(_cab()) == 0 and String(row.get("text", "")) == "ходит по линии: на станциях нет заказанного" \
+			and row.get("cell") == _a()
+	ok("едет пустой — «ходит по линии: на станциях нет заказанного», у строки — опора, куда едет", empty_run, str(row))
+	ok("доехала до A и взяла 6 угля", await _arrive(_a()) and _cargo_of(IDs.I.COAL) == 6, "груз %s" % Cableway.cargo_text(_cab()))
+	row = _gondola_row()
+	ok("стоит с грузом без луча — что сделать, и сколько груза: «6 из 24»",
+			String(row.get("text", "")).begins_with("стоит с грузом без луча:") and String(row.get("num", "")) == "6 из %d" % Balance.CABIN_CARGO,
+			str(row))
+	cw.call_to(_b())
+	row = _gondola_row()
+	ok("везёт — что и сколько, зелёный огонёк", String(row.get("text", "")) == "везёт: уголь × 6"
+			and int(row.get("mark", -1)) == FarmBoard.Mark.OK and row.get("cell") == _b(), str(row))
+	ok("довезла", await _arrive(_b()) and _box_b().have(IDs.I.COAL) == 46)
+	row = _gondola_row()
+	ok("заказ набран — снова «возить нечего»", String(row.get("text", "")) == "заказы набраны — возить нечего", str(row))
+	# Как было: 40 угля в ящике у B, остальное — в сундуке у A, ящик ничей.
+	Stall.chest_take(_box_b(), IDs.I.COAL, 6)
+	Inventory.stack_into(_chest().slots, IDs.I.COAL, 6)
+	_order(_box_b(), 0, IDs.I.COAL, 40)
+	_box_b().owner_uid = -1
 
 
 func _save_load() -> void:
