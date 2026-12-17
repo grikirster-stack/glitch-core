@@ -21,7 +21,7 @@ extends ScenarioBase
 ##    выбрался на простор — снова котик, стоит на полу;
 ##  * книга рецептов (RecipeAlbum): первое зелье в краю — запись в профиле и строка со
 ##    счётом, второе — без строки; карточки зелья и котла в журнале; мастерская книгу не
-##    трогает; шесть краёв — книга собрана; хроника мира помнит, что рецепт найден;
+##    трогает; все края — книга собрана; хроника мира помнит, что рецепт найден;
 ##  * жители и мышка: котика садовница встречает стоя, мышку замечает, подбегает и узнаёт.
 ## Зал вырезан в камне под землёй: ни рельефа, ни деревьев.
 
@@ -592,14 +592,15 @@ func _fade() -> void:
 
 func _book() -> void:
 	var land: String = World.biome
+	var n: int = Biomes.ORDER.size()
 	ok("первое зелье в краю — запись в книге рецептов: строка со счётом и флажок в профиле", RecipeAlbum.has(land)
 			and RecipeAlbum.count() == 1 and Profile.read_flag(RecipeAlbum.SECTION, land)
-			and _book_line.contains("В книге рецептов новый край: %s. Собрано 1 из 6." % RecipeAlbum.land_name(land)), _book_line)
+			and _book_line.contains("В книге рецептов новый край: %s. Собрано 1 из %d." % [RecipeAlbum.land_name(land), n]), _book_line)
 	ok("второе зелье в том же краю — без новой строки", not _book_again)
 	var journal: JournalPanel = UI.journal
 	var lines: Array = journal.recipe_album_lines(IDs.I.MOUSE_POTION)
 	ok("карточка зелья в журнале: счёт, полоска краёв и где зелье ещё не варил", lines.size() == 3
-			and String(lines[0][0]) == "КНИГА РЕЦЕПТОВ: 1 ИЗ 6" and String(lines[1][3]) == JournalPanel.ROW_RECIPES
+			and String(lines[0][0]) == "КНИГА РЕЦЕПТОВ: 1 ИЗ %d" % n and String(lines[1][3]) == JournalPanel.ROW_RECIPES
 			and String(lines[2][0]).contains("Снег") and String(lines[2][0]).contains("Адский край")
 			and not String(lines[2][0]).contains(RecipeAlbum.land_name(land)), str(lines))
 	ok("у котла книга тоже есть, у других вещей — нет", journal.recipe_album_lines(IDs.I.CAULDRON).size() == 3
@@ -616,13 +617,13 @@ func _book() -> void:
 	UI.hud.clear_notes()
 	for k in Biomes.ORDER.size():
 		player.album_granted(NetCodec.ALBUM_RECIPES, k)
-	ok("шестой край — книга собрана, герою сказано", RecipeAlbum.full() and RecipeAlbum.count() == 6
+	ok("последний край — книга собрана, герою сказано", RecipeAlbum.full() and RecipeAlbum.count() == n
 			and note_has("Книга рецептов собрана") and RecipeAlbum.missing() == "", _notes())
 	lines = journal.recipe_album_lines(IDs.I.MOUSE_POTION)
-	ok("карточка полной книги: «6 из 6» и строка о том, что она собрана", lines.size() == 3
-			and String(lines[0][0]) == "КНИГА РЕЦЕПТОВ: 6 ИЗ 6" and String(lines[2][0]).contains("Все шесть краёв"))
+	ok("карточка полной книги: «%d из %d» и строка о том, что она собрана" % [n, n], lines.size() == 3
+			and String(lines[0][0]) == "КНИГА РЕЦЕПТОВ: %d ИЗ %d" % [n, n] and String(lines[2][0]).contains("Все края"))
 	RecipeAlbum.forget()
-	ok("книга читается из профиля заново", RecipeAlbum.count() == 6)
+	ok("книга читается из профиля заново", RecipeAlbum.count() == n)
 	_clear_book()
 	# Хроника мира: кто нашёл рецепт.
 	var told: bool = false

@@ -112,13 +112,14 @@ const WIDTH: Dictionary = {"bed": 2, "forge": 2, "pots": 2, "console": 2, "map":
 		"counter_pie": 2, "desk": 2, "board": 2, "gears": 3}
 ## Вещи края (Village.biome, как VillageHouse.BIOME_LOOK снаружи): в Снегу печка, в
 ## Горах кирки горняков и печка, в Адском краю вентилятор и лавовая лампа, в Грибном
-## лесу грибочки-ночники, в Городе часы и картина.
+## лесу грибочки-ночники, в Городе часы и картина, в Ёлочном лесу — печка в срубе.
 const BIOME_PROPS: Dictionary = {
 	"snow": ["stove"],
 	"mountains": ["picks", "stove"],
 	"hell": ["fan", "lava_lamp"],
 	"mushroom": ["glowcaps"],
 	"city": ["clock", "picture"],
+	"forest": ["stove"],
 }
 ## Стены комнаты по краю: основа и линии (брёвна, камень, базальт, грибные обои).
 const BIOME_ROOM: Dictionary = {
@@ -126,6 +127,7 @@ const BIOME_ROOM: Dictionary = {
 	"mountains": [Color("#A8A6B0"), Color("#7E7C88")],
 	"hell": [Color("#5A3A40"), Color("#3A2228")],
 	"mushroom": [Color("#E6D6F2"), Color("#C8B0E0")],
+	"forest": [Color("#B48A5E"), Color("#82603E")],
 }
 ## Вещи по профессии хозяина (первый этаж) — домики Мурграда. У домов Города котиков
 ## обстановка по делу дома: TRADE_ITEMS.
@@ -1151,7 +1153,7 @@ func _room_wall(y0: float, room: Vector2i) -> void:
 	var h: float = float(ROOM) * C
 	cv.draw_rect(Rect2(x0, y0, w, h), base)
 	match Village.biome:
-		"snow":
+		"snow", "forest":
 			var y: float = y0 + 7.0
 			while y < y0 + h:
 				cv.draw_rect(Rect2(x0, y, w, 1.0), line)
@@ -1908,13 +1910,15 @@ func _draw_live() -> void:
 
 
 ## Вид из окна по краю: небо днём и ночью (Снег — морозное с снежинками, Горы —
-## вершины, Адский край — рыжее зарево с искрами, Грибной — сиреневое, Город — крыши).
+## вершины, Адский край — рыжее зарево с искрами, Грибной — сиреневое, Город — крыши,
+## Ёлочный лес — ели).
 const WINDOW_VIEW: Dictionary = {
 	"snow": [Color("#CFE6F5"), Color("#1E2A48")],
 	"mountains": [Color("#A8C8E8"), Color("#222A48")],
 	"hell": [Color("#F08048"), Color("#5A1E1E")],
 	"mushroom": [Color("#D8C0F0"), Color("#2E2048")],
 	"city": [Color("#F8D8A8"), Color("#2A2850")],
+	"forest": [Color("#CFE6D0"), Color("#14261E")],
 }
 
 
@@ -1939,6 +1943,13 @@ func _window_view(r: Rect2) -> void:
 		"mushroom":
 			cv.draw_rect(Rect2(r.position.x + 4.0, bot - 9.0, 2.0, 9.0), Color("#F4EBCF"))
 			cv.draw_rect(Rect2(r.position.x + 1.0, bot - 12.0, 8.0, 3.0), Color("#E0483E"))
+		"forest":
+			# Ёлочный лес: за окном две ели.
+			for k in 2:
+				var ex: float = r.position.x + 5.0 + float(k) * 12.0
+				var eh: float = 12.0 + float(k) * 3.0
+				cv.draw_colored_polygon(PackedVector2Array([Vector2(ex - 5.0, bot), Vector2(ex, bot - eh),
+						Vector2(ex + 5.0, bot)]), Color("#2F744C"))
 		"city":
 			cv.draw_rect(Rect2(r.position.x, bot - 7.0, 9.0, 7.0), Color("#8E5A7A"))
 			cv.draw_rect(Rect2(r.position.x + 12.0, bot - 10.0, 12.0, 10.0), Color("#5E8EC8"))

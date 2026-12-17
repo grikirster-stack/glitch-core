@@ -63,6 +63,13 @@ const KINDS: Dictionary = {
 		"pick": true, "fixed": true, "low": true, "hint": "подоить коровку", "wait": "коровка ещё не нагуляла молока",
 		"got": "С мукой и яйцом — в печку: выйдут блинчики",
 		"keep": "Коровку-котика не обижают: подои её [E] — молоко снова нагуляется."},
+	# Боровики Ёлочного леса (#1245, docs/forest.md): грибное место под ёлками. pick — E берёт
+	# грибы в рюкзак; fixed — грибницу не рубят и не сажают. Грибы отрастают раз в regrow секунд.
+	"boletus": {"name": "Боровики", "item": IDs.I.MUSHROOM, "max": 2, "regrow": 120.0, "w": 2, "h": 1,
+		"seed": IDs.I.NONE, "seed2": 0.0, "logs": 0, "chop": 0.5, "grow": 1.0, "soil": "grass",
+		"pick": true, "fixed": true, "low": true, "hint": "собрать грибы", "wait": "грибы ещё не выросли",
+		"got": "Грибы просят в деревне, а Корневой червь их любит",
+		"keep": "Грибницу не рубят: собери боровики [E] — вырастут новые."},
 }
 ## Семечко → вид растения.
 const SEED_KIND: Dictionary = {
@@ -72,7 +79,7 @@ const SEED_KIND: Dictionary = {
 ## Виды, что пришли в игру позже остальных (каучук, колоски, гнёзда): генератор ставит их в
 ## конец списка растений, а в мире из сохранения старше них они встают, только если место
 ## свободно (World.apply_plant_specs).
-const LATE_KINDS: Array = ["rubber", "wheat", "nest", "cow"]
+const LATE_KINDS: Array = ["rubber", "wheat", "nest", "cow", "boletus"]
 ## Дерево, которое генератор досадил в конец списка позже остальных (World._fill_trees): как и
 ## поздние виды, в мире из сохранения старше него встаёт, только если место свободно.
 var late: bool = false
@@ -342,6 +349,7 @@ const HIT: Dictionary = {
 	"wheat": Rect2(-13.0, -24.0, 26.0, 24.0),
 	"nest": Rect2(-11.0, -12.0, 22.0, 12.0),
 	"cow": Rect2(-17.0, -20.0, 34.0, 20.0),
+	"boletus": Rect2(-11.0, -12.0, 22.0, 12.0),
 	"bush": Rect2(-16.0, -24.0, 32.0, 24.0),
 	"palm": Rect2(-22.0, -122.0, 64.0, 122.0),
 }
@@ -352,7 +360,9 @@ func hit_rect() -> Rect2:
 	if not grown() and young <= 0.0:
 		var h: float = 10.0 + 22.0 * growth()
 		return Rect2(global_position.x - 7.0, global_position.y - h, 14.0, h)
-	var r: Rect2 = HIT.get(variant(), HIT.get(kind, Rect2(-30.0, -90.0, 60.0, 90.0)))
+	var v: String = variant()
+	var r: Rect2 = PixelFlora.fir_box(v) if PixelFlora.FIR_SHAPES.has(v) \
+			else HIT.get(v, HIT.get(kind, Rect2(-30.0, -90.0, 60.0, 90.0)))
 	if young > 0.0:
 		r = Rect2(r.position * young, r.size * young)   # юное дерево — та же картинка, меньше
 	return Rect2(global_position + r.position, r.size)
@@ -423,6 +433,10 @@ func variant() -> String:
 			return "apple_autumn" if index % 2 == 1 else "apple"
 		"mushroom":
 			return ["mushroom_red", "mushroom_violet", "mushroom_amber"][index % 3]
+		"spruce":
+			# Ёлочный лес (#1245): ели без снега трёх статей, а не снежная ёлочка.
+			if World.biome == Biomes.FOREST:
+				return ["fir", "fir_tall", "fir_low"][index % 3]
 	return kind
 
 
@@ -482,6 +496,12 @@ func _draw() -> void:
 			for e in [Vector2(-12.0, -10.0), Vector2(7.0, -14.0), Vector2(-3.0, -20.0), Vector2(13.0, -6.0)]:
 				draw_rect(Rect2((e as Vector2) + bs, Vector2(2.0, 2.0)), Color("#FF7A2A"))
 				draw_rect(Rect2((e as Vector2) + bs, Vector2(1.0, 1.0)), Color("#FFE27A"))
+		elif deco == "berries":
+			# Ёлочный лес (#1245): куст — черничник, по нему ягодки с бликом.
+			for e in [Vector2(-11.0, -9.0), Vector2(-4.0, -15.0), Vector2(5.0, -11.0), Vector2(11.0, -7.0),
+					Vector2(0.0, -6.0), Vector2(-8.0, -19.0)]:
+				draw_rect(Rect2((e as Vector2) + bs, Vector2(2.0, 2.0)), Color("#3A3E8C"))
+				draw_rect(Rect2((e as Vector2) + bs, Vector2(1.0, 1.0)), Color("#8A92E0"))
 		elif deco == "box":
 			# Городская клумба: кирпичный ящик, куст растёт из него.
 			draw_rect(Rect2(-14.0, -6.0, 28.0, 6.0), Color("#5A3428"))
@@ -501,6 +521,9 @@ func _draw() -> void:
 	if kind == "cow":
 		_shadow_live(34.0)
 		_draw_cow()
+		return
+	if kind == "boletus":
+		_draw_boletus()
 		return
 	# Сакура и яблоня — по референсам детей (PixelFlora): ствол с ковром лепестков,
 	# крона-облако с ветками; плоды и падающие лепестки — поверх.
@@ -663,6 +686,8 @@ static func _crown_y_of(k: String) -> float:
 			return -5.0
 		"cow":
 			return -14.0
+		"boletus":
+			return -6.0
 	return -56.0
 
 
@@ -848,6 +873,46 @@ func _draw_cow() -> void:
 		draw_rect(Rect2(d + Vector2(-1.0, 1.0), Vector2(3.0, 3.0)), COW_WHITE)
 		draw_rect(Rect2(d + Vector2(0.0, 0.0), Vector2(1.0, 1.0)), COW_WHITE)
 		draw_rect(Rect2(d + Vector2(-1.0, 1.0), Vector2(1.0, 1.0)), Color.WHITE)
+
+
+## Боровики (#1245): кочка мха с хвоинками и папоротничком; выросли (fruit) — из мха стоят
+## грибы: толстая светлая ножка, бурая шляпка с бликом. Собрали — остаётся мох: место видно.
+const BOLETUS_CAP: Color = Color("#8A5232")
+const BOLETUS_CAP_HI: Color = Color("#B8784A")
+const BOLETUS_STEM: Color = Color("#F2E6CC")
+const BOLETUS_STEM_D: Color = Color("#CDBB98")
+const BOLETUS_MOSS: Color = Color("#4E8A3E")
+const BOLETUS_MOSS_HI: Color = Color("#86B65A")
+
+
+func _draw_boletus() -> void:
+	# Кочка мха и хвоинки.
+	draw_rect(Rect2(-10.0, -3.0, 20.0, 3.0), OUT)
+	draw_rect(Rect2(-9.0, -2.0, 18.0, 2.0), BOLETUS_MOSS)
+	for x in [-8.0, -4.0, 1.0, 5.0]:
+		draw_rect(Rect2(x, -2.0, 2.0, 1.0), BOLETUS_MOSS_HI)
+	draw_rect(Rect2(-6.0, -1.0, 2.0, 1.0), Color("#A8743E"))
+	draw_rect(Rect2(3.0, -1.0, 3.0, 1.0), Color("#A8743E"))
+	# Папоротничек сбоку: три листика лесенкой.
+	for k in 3:
+		draw_rect(Rect2(7.0 + float(k), -4.0 - float(k) * 2.0, 3.0, 1.0), BOLETUS_MOSS)
+	# Грибы: первый — крупный посередине, второй — поменьше слева.
+	for k in fruit:
+		var at: Vector2 = Vector2(0.0, 0.0) if k == 0 else Vector2(-6.0, 0.0)
+		var big: bool = k == 0
+		var sw: float = 4.0 if big else 3.0
+		var sh: float = 5.0 if big else 4.0
+		var cw: float = 9.0 if big else 7.0
+		draw_rect(Rect2(at + Vector2(-sw * 0.5 - 1.0, -sh - 2.0), Vector2(sw + 2.0, sh + 1.0)), OUT)
+		draw_rect(Rect2(at + Vector2(-sw * 0.5, -sh - 1.0), Vector2(sw, sh)), BOLETUS_STEM)
+		draw_rect(Rect2(at + Vector2(sw * 0.5 - 1.0, -sh - 1.0), Vector2(1.0, sh)), BOLETUS_STEM_D)
+		var cy: float = -sh - 5.0
+		draw_rect(Rect2(at + Vector2(-cw * 0.5 - 1.0, cy - 1.0), Vector2(cw + 2.0, 5.0)), OUT)
+		draw_rect(Rect2(at + Vector2(-cw * 0.5 + 1.0, cy - 2.0), Vector2(cw - 2.0, 1.0)), OUT)
+		draw_rect(Rect2(at + Vector2(-cw * 0.5, cy), Vector2(cw, 3.0)), BOLETUS_CAP)
+		draw_rect(Rect2(at + Vector2(-cw * 0.5 + 1.0, cy - 1.0), Vector2(cw - 2.0, 1.0)), BOLETUS_CAP)
+		draw_rect(Rect2(at + Vector2(-cw * 0.5 + 1.0, cy), Vector2(3.0, 1.0)), BOLETUS_CAP_HI)
+		draw_rect(Rect2(at + Vector2(-cw * 0.5, cy + 2.0), Vector2(cw, 1.0)), BOLETUS_CAP.darkened(0.25))
 
 
 ## Шишки висят под нижними лапами ёлочки.

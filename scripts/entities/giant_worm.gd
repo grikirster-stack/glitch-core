@@ -874,6 +874,12 @@ func _draw_deco(cv: PixelCanvas, deco: String, p: Vector2, r: float, k: int, las
 				draw_rect(Rect2(top + Vector2(-2.0, -2.0), Vector2(1.0, 1.0)), Color("#FFF4EA"))
 				draw_rect(Rect2(top + Vector2(1.0, -3.0), Vector2(1.0, 1.0)), Color("#FFF4EA"))
 				draw_rect(Rect2(top + Vector2(-1.0, 0.0), Vector2(2.0, 1.0)), Color("#F4E6D0"))
+		"moss":
+			# Корневой червь Ёлочного леса (#1245): мох клоками на спине, через колечко — корешок.
+			draw_rect(Rect2(p + Vector2(-r + 2.0, -r), Vector2(r * 2.0 - 4.0, 1.0)), Color("#4E8A3E"))
+			draw_rect(Rect2(p + Vector2(-1.0, -r - 1.0), Vector2(3.0, 1.0)), Color("#86B65A"))
+			if k % 2 == 1:
+				draw_rect(Rect2(p + Vector2(1.0, r - 1.0), Vector2(1.0, 3.0)), Color("#6A4E34"))
 		"plates":
 			draw_rect(Rect2(p + Vector2(-r + 1.0, -r), Vector2(r * 2.0 - 2.0, 2.0)), Color("#6E727C"))
 			draw_rect(Rect2(p + Vector2(-r + 2.0, -r), Vector2(2.0, 1.0)), Color("#B8BCC4"))

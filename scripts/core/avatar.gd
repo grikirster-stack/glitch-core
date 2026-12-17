@@ -153,6 +153,9 @@ const SAND_LENS: Color = Color("#F2B84A")    ## очки от песка
 const SAND_STRAP: Color = Color("#5E4430")
 const CAP: Color = Color("#3E6FB0")          ## кепка горожанина
 const CAP_D: Color = Color("#2B4E80")
+const FIR_HAT: Color = Color("#3E8A4E")      ## колпачок-ёлочка Ёлочного леса (#1245)
+const FIR_HAT_D: Color = Color("#2A6438")
+const FIR_CONE: Color = Color("#9A6A3E")
 const APRON: Color = Color("#E8954A")        ## фартук работника (свой цвет — outfit["apron"])
 ## Шапки, под которыми ушек не видно.
 const HATS_OVER_EARS: Array = ["ushanka", "miner", "fire"]
@@ -985,6 +988,15 @@ static func _draw_outfit(canvas: CanvasItem, outfit: Dictionary, f: int, hy: flo
 					mirror(Rect2(3.0, hy, 6.0, 1.0), f)],
 					[CAP, CAP, CAP_D], out)
 			_fill(canvas, [mirror(Rect2(-1.0, hy - 5.0, 2.0, 1.0), f)], CAP_D)
+		"fir":
+			# Колпачок-ёлочка Ёлочного леса (#1245): острый зелёный колпак между ушками, ярусы —
+			# тёмными полосками, на макушке — шишечка.
+			_parts(canvas, [mirror(Rect2(-4.0, hy - 3.0, 8.0, 2.0), f), mirror(Rect2(-3.0, hy - 5.0, 6.0, 2.0), f),
+					mirror(Rect2(-2.0, hy - 7.0, 4.0, 2.0), f), mirror(Rect2(-1.0, hy - 9.0, 2.0, 2.0), f)],
+					[FIR_HAT, FIR_HAT, FIR_HAT, FIR_HAT], out)
+			_fill(canvas, [mirror(Rect2(-4.0, hy - 2.0, 8.0, 1.0), f), mirror(Rect2(-3.0, hy - 4.0, 6.0, 1.0), f),
+					mirror(Rect2(-2.0, hy - 6.0, 4.0, 1.0), f)], FIR_HAT_D)
+			_fill(canvas, [mirror(Rect2(-1.0, hy - 10.0, 2.0, 1.0), f)], FIR_CONE)
 	if String(outfit.get("eyes", "")) == "goggles":
 		# Очки от песка подняты на лоб: ремешок и два янтарных стекла.
 		_part(canvas, [mirror(Rect2(-6.0, hy + 1.0, 12.0, 1.0), f)], SAND_STRAP, out)

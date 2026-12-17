@@ -117,10 +117,10 @@ const CARD_NOTE_GAP: float = 4.0
 const HERB_ICON: float = 32.0
 const HERB_GAP: float = 6.0
 const ROW_HERBARIUM: String = "herbarium"
-## Птичий альбом (BirdAlbum) в карточке пера ночной птицы: полоска из шести птиц — в клетках
+## Птичий альбом (BirdAlbum) в карточке пера ночной птицы: полоска птиц всех краёв — в клетках
 ## того же размера, что у гербария.
 const ROW_BIRDS: String = "birds"
-## Книга рецептов (RecipeAlbum) в карточках котла и мышиного зелья: полоска из шести краёв —
+## Книга рецептов (RecipeAlbum) в карточках котла и мышиного зелья: полоска всех краёв —
 ## в клетках того же размера.
 const ROW_RECIPES: String = "recipes"
 
@@ -1419,7 +1419,7 @@ func herbarium_lines(id: int) -> Array:
 
 
 ## Птичий альбом в карточках пера ночной птицы и сачка (BirdAlbum, ADR-025 § 9 и § 11): заголовок
-## со счётом, полоска из шести птиц — в кого котик уже превращался или кого поймал — и кого ещё
+## со счётом, полоска птиц всех краёв — в кого котик уже превращался или кого поймал — и кого ещё
 ## нет: в каком краю эта птица летает. Пусто — это другая вещь или герой её ещё не находил.
 func bird_album_lines(id: int) -> Array:
 	var out: Array = []
@@ -1428,7 +1428,7 @@ func bird_album_lines(id: int) -> Array:
 	out.append([BirdAlbum.title(), C_HEAD, true])
 	out.append(["", Color.WHITE, false, ROW_BIRDS])
 	if BirdAlbum.full():
-		out.append([Tr.s("Все шесть птиц в альбоме — со всех краёв Мурры!"), C_GOLD, false])
+		out.append([Tr.s("Все птицы в альбоме — со всех краёв Мурры!"), C_GOLD, false])
 		return out
 	out.append([Tr.s("Ещё нет в альбоме — и где эти птицы водятся:"), Color(0.8, 0.84, 0.9), false])
 	for e in BirdAlbum.missing():
@@ -1437,7 +1437,7 @@ func bird_album_lines(id: int) -> Array:
 
 
 ## Книга рецептов в карточках котла и зелий краёв (RecipeAlbum, ADR-029 § 11 и § 14): заголовок со
-## счётом, полоска из шести краёв — где котик уже сварил зелье по рецепту мира — и где ещё
+## счётом, полоска всех краёв — где котик уже сварил зелье по рецепту мира — и где ещё
 ## нет. Пусто — это другая вещь или герой её ещё не находил.
 func recipe_album_lines(id: int) -> Array:
 	var out: Array = []
@@ -1446,7 +1446,7 @@ func recipe_album_lines(id: int) -> Array:
 	out.append([RecipeAlbum.title(), C_HEAD, true])
 	out.append(["", Color.WHITE, false, ROW_RECIPES])
 	if RecipeAlbum.full():
-		out.append([Tr.s("Все шесть краёв в книге: ты сварил зелье в каждом краю Мурры!"), C_GOLD, false])
+		out.append([Tr.s("Все края в книге: ты сварил зелье в каждом краю Мурры!"), C_GOLD, false])
 		return out
 	out.append([Tr.s("У каждого края рецепт свой. Ещё не варил: %s") % RecipeAlbum.missing(), Color(0.8, 0.84, 0.9), false])
 	return out
@@ -1474,7 +1474,7 @@ func _draw_recipe_album(at: Vector2, w: float) -> void:
 
 
 ## Сторона клетки в полоске альбома при ширине карточки w: как у гербария — 32 px, а в узкой
-## карточке, куда шесть таких не встают, — 16 px (птица в ней обычного размера).
+## карточке, куда все такие не встают, — 16 px (птица в ней обычного размера).
 func bird_album_icon(w: float) -> float:
 	var big: float = float(BirdAlbum.lands().size()) * (HERB_ICON + HERB_GAP) - HERB_GAP
 	return HERB_ICON if w >= big else HERB_ICON * 0.5

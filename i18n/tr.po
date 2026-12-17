@@ -5931,6 +5931,14 @@ msgstr "kar baykuşu"
 msgid "снежная сова — в Снегу"
 msgstr "kar baykuşu — Kar'da"
 
+#: scripts/core/bird_album.gd
+msgid "филин"
+msgstr "puhu"
+
+#: scripts/core/bird_album.gd
+msgid "филин — в Ёлочном лесу"
+msgstr "puhu — Köknar ormanında"
+
 #: scripts/core/call_plan.gd
 msgid "{who} вернулся из рейсов и проголодался."
 msgstr "{who} seferlerden döndü ve acıktı."
@@ -9348,6 +9356,11 @@ msgstr "Küçük köknar"
 
 #. название растения (как предмет — с заглавной только первое слово) и строки у него
 #: scripts/entities/plant.gd
+msgid "Боровики"
+msgstr "Çörek mantarı"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
 msgid "Гигантский гриб"
 msgstr "Dev mantar"
 
@@ -9355,6 +9368,16 @@ msgstr "Dev mantar"
 #: scripts/entities/plant.gd
 msgid "Гнездо пыхтунов"
 msgstr "Püf yuvası"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "Грибницу не рубят: собери боровики [E] — вырастут новые."
+msgstr "Miselyum kesilmez: çörek mantarlarını topla [E] — yenileri çıkar."
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "Грибы просят в деревне, а Корневой червь их любит"
+msgstr "Köy mantar istiyor, Kök solucanı da onlara bayılır"
 
 #. название растения (как предмет — с заглавной только первое слово) и строки у него
 #: scripts/entities/plant.gd
@@ -9428,6 +9451,11 @@ msgstr "yumurtaları al"
 
 #. название растения (как предмет — с заглавной только первое слово) и строки у него
 #: scripts/entities/plant.gd
+msgid "грибы ещё не выросли"
+msgstr "mantarlar henüz büyümedi"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
 msgid "колоски ещё зреют"
 msgstr "buğday hâlâ olgunlaşıyor"
 
@@ -9449,6 +9477,11 @@ msgstr "diken kedi: %s"
 #: scripts/entities/plant.gd
 msgid "пыхтуны ещё не снесли яйцо"
 msgstr "püfler henüz yumurtlamadı"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "собрать грибы"
+msgstr "mantar topla"
 
 #. название растения (как предмет — с заглавной только первое слово) и строки у него
 #: scripts/entities/plant.gd
@@ -13867,6 +13900,12 @@ msgstr "evlerden yüksek mantarlar ve ateş böcekleri"
 #. что есть в краю — после «Там …» и «Мы здесь — …»: «луга, сакуры и Мурград»
 #: scripts/net/world_list.gd
 #: scripts/world/biomes.gd
+msgid "густой ельник, мох и грибы под ёлками"
+msgstr "sık köknarlık, yosun ve ağaç altında mantarlar"
+
+#. что есть в краю — после «Там …» и «Мы здесь — …»: «луга, сакуры и Мурград»
+#: scripts/net/world_list.gd
+#: scripts/world/biomes.gd
 msgid "кварталы в четыре этажа, ратуша с часами и пекарня"
 msgstr "dört katlı mahalleler, saatli belediye binası ve pastane"
 
@@ -16893,12 +16932,12 @@ msgid "Все восемь цветков выросли у тебя: герба
 msgstr "Sekiz çiçeğin hepsini yetiştirdin: herbaryum tamam!"
 
 #: scripts/ui/journal_panel.gd
-msgid "Все шесть краёв в книге: ты сварил зелье в каждом краю Мурры!"
-msgstr "Altı diyarın hepsi kitapta: Murra'nın her diyarında iksir pişirdin!"
+msgid "Все края в книге: ты сварил зелье в каждом краю Мурры!"
+msgstr "Bütün diyarlar kitapta: Murra'nın her diyarında iksir pişirdin!"
 
 #: scripts/ui/journal_panel.gd
-msgid "Все шесть птиц в альбоме — со всех краёв Мурры!"
-msgstr "Altı kuşun hepsi albümde — Murra'nın her diyarından!"
+msgid "Все птицы в альбоме — со всех краёв Мурры!"
+msgstr "Bütün kuşlar albümde — Murra'nın her diyarından!"
 
 #: scripts/ui/journal_panel.gd
 msgid "ГДЕ ВЗЯТЬ"
@@ -19310,6 +19349,11 @@ msgstr "Kumul"
 
 #. зачем котики края так одеты — уведомление при посадке котолёта
 #: scripts/world/biome_style.gd
+msgid "В Ёлочном лесу котики в колпачках-ёлочках — среди елей их и не заметишь!"
+msgstr "Köknar ormanında kediler küçük köknar külahları takar — köknarların arasında hiç görünmezler!"
+
+#. зачем котики края так одеты — уведомление при посадке котолёта
+#: scripts/world/biome_style.gd
 msgid "В Адском краю жарко и дымно — огнеупорный шлем и респиратор!"
 msgstr "Lav Diyarı'nda sıcak ve duman var — ateşe dayanıklı kask ve solunum maskesi!"
 
@@ -19357,6 +19401,16 @@ msgstr "Yer sarsılıyor… yakında Büyük solucan var! Kördür ve sese gider
 #: scripts/world/biome_style.gd
 msgid "Каменный червь"
 msgstr "Taş solucanı"
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Корневой червь"
+msgstr "Kök solucanı"
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Корни шевелятся… рядом Корневой червь! Слепой, идёт на шум, боится света; камень не прогрызёт."
+msgstr "Kökler kıpırdıyor… yakında bir Kök solucanı var! Kördür, sese gider, ışıktan korkar; taşı kemiremez."
 
 #. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
 #: scripts/world/biome_style.gd
@@ -19427,6 +19481,15 @@ msgstr "Boru solucanı"
 #: scripts/world/biome_style.gd
 msgid "Трубы гудят… рядом Трубный червь! Слепой, идёт на шум, боится света; камень не прогрызёт."
 msgstr "Borular uğulduyor… yakında bir Boru solucanı var! Kördür, sese gider, ışıktan korkar; taşı kemiremez."
+
+#. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
+#: scripts/world/biome_style.gd
+msgid "Хвои"
+msgstr "İğne"
+
+#: scripts/world/biomes.gd
+msgid "Ёлочный лес"
+msgstr "Köknar ormanı"
 
 #: scripts/world/biomes.gd
 msgid "Адский край"
@@ -20333,6 +20396,10 @@ msgid "%s. Смена %d."
 msgstr "%s. Gün %d."
 
 #: scripts/world/graves.gd
+msgid "В Ёлочном лесу"
+msgstr "Köknar ormanında"
+
+#: scripts/world/graves.gd
 msgid "В Адском краю"
 msgstr "Lav Diyarı'nda"
 
@@ -20605,6 +20672,14 @@ msgid "{keeper}: спасибо! Посылка уже в деле."
 msgstr "{keeper}: teşekkürler! Paket şimdiden iş başında."
 
 #: scripts/world/mail.gd
+msgid "Ёлочного леса"
+msgstr "Köknar ormanı"
+
+#: scripts/world/mail.gd
+msgid "Ёлочному лесу"
+msgstr "Köknar ormanı"
+
+#: scripts/world/mail.gd
 msgid "Адского края"
 msgstr "Lav Diyarı"
 
@@ -20653,12 +20728,20 @@ msgid "Грибы светятся ярче, когда мы поём. Пров�
 msgstr "Biz şarkı söyleyince mantarlar daha parlak ışıldıyor. Denendi!"
 
 #: scripts/world/mail.gd
+msgid "Ели шумят тебе «спасибо» — мы проверили, так и шумят."
+msgstr "Köknarlar sana “teşekkürler” diye hışırdıyor — kontrol ettik, aynen öyle."
+
+#: scripts/world/mail.gd
 msgid "Звёздочка видела твою ракету в телескоп и загадала желание."
 msgstr "Yıldızcık roketini teleskopla gördü ve bir dilek tuttu."
 
 #: scripts/world/mail.gd
 msgid "Из твоей посылки вышел мостик через ручей — приходи гулять!"
 msgstr "Paketinden derenin üstüne küçük bir köprü çıktı — gezmeye gel!"
+
+#: scripts/world/mail.gd
+msgid "Из твоей посылки вышли новые топоры — поленница до крыши!"
+msgstr "Paketinden yeni baltalar çıktı — odun yığını çatıya ulaştı!"
 
 #: scripts/world/mail.gd
 msgid "Котята слепили снежного кота и назвали его в твою честь."
@@ -20713,6 +20796,10 @@ msgid "Развесили всё вдоль улицы — дым больше �
 msgstr "Hepsini sokak boyunca astık — duman artık korkutucu değil."
 
 #: scripts/world/mail.gd
+msgid "Развесили фонари по тропинкам — под ёлками больше не страшно."
+msgstr "Patikalara fener astık — köknarların altı artık korkutucu değil."
+
+#: scripts/world/mail.gd
 msgid "Рыжик сковал подкову на удачу — пусть ракета летает ровно."
 msgstr "Sarman uğur getirsin diye bir nal dövdü — roket dümdüz uçsun."
 
@@ -20731,6 +20818,10 @@ msgstr "Kar"
 #: scripts/world/mail.gd
 msgid "Снегу"
 msgstr "Kar"
+
+#: scripts/world/mail.gd
+msgid "Собрали корзину боровиков и сварили суп за твоё здоровье."
+msgstr "Bir sepet çörek mantarı topladık, senin sağlığına çorba pişirdik."
 
 #: scripts/world/mail.gd
 msgid "Спасибо! Печка тёплая, мурчим всей избушкой."
@@ -21109,6 +21200,10 @@ msgstr "Ah, yavrum! Ponpon çatıya çıktı, inmeye korkuyor. İndirir misin, h
 #: scripts/world/village.gd
 msgid "Ох, внучек, в горах руды — хоть отбавляй! Кузне нужно железо."
 msgstr "Ah yavrum, dağlarda cevher bol bol! Demirhaneye demir lazım."
+
+#: scripts/world/village.gd
+msgid "Ох, внучек, в лесу грибная пора! Принеси боровиков — они прячутся под ёлками."
+msgstr "Ah yavrum, ormanda mantar mevsimi! Bana çörek mantarı getir — köknarların altında saklanırlar."
 
 #: scripts/world/village.gd
 msgid "Ох, внучек, осторожнее там, на крыше!"

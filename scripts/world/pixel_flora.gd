@@ -22,6 +22,8 @@ const PAL: Dictionary = {
 	# Биом «Снег»: ёлочка (хвоя) и снег на лапах — его тона и для падающих снежинок.
 	"spruce": ["#7FBF8A", "#4E9E6A", "#2F8058", "#226A4C", "#18553E", "#103E2E"],
 	"snowcap": ["#FFFFFF", "#F2F6FB", "#E2ECF6", "#C9D6E6", "#A9C6E8", "#8EAFD6"],
+	# Ёлочный лес (#1245): ели темнее снежной ёлочки и без снега — густая хвоя в тени.
+	"fir": ["#6FAE7E", "#46905E", "#2F744C", "#225E40", "#174A34", "#0E3426"],
 	# Биом «Грибной лес»: шляпки гигантских грибов — мухомор, сиреневый и янтарный.
 	"mush_red": ["#FFB09A", "#F47A62", "#E0483E", "#C23A36", "#A8302E", "#7E2228"],
 	"mush_violet": ["#E6C8FF", "#C6A8F0", "#A880E0", "#8C62C8", "#6E48A8", "#523486"],
@@ -44,6 +46,8 @@ const BARK: Dictionary = {
 	"wind": ["#6A4A44", "#4E3430", "#3A2622", "#261816"],
 	# Каучуковое дерево: светлая гладкая кора.
 	"rubber": ["#DDD5C6", "#B9AF9E", "#93897A", "#5E574E"],
+	# Ель Ёлочного леса: серо-бурая кора.
+	"fir": ["#8A6A56", "#664C3E", "#4A362E", "#2E2220"],
 }
 const W: int = 104
 const H: int = 116
@@ -130,6 +134,17 @@ static func tree(v: String, dna: int = 0) -> Dictionary:
 			if with_dna:
 				_ornaments(crown, bloom)   # у ёлочки с ДНК вместо цветков — шарики
 			d = {"crown_c": Vector2(0, -58), "pal": "snowcap", "fruit_y": 22.0}
+		"fir", "fir_tall", "fir_low":
+			# Ель Ёлочного леса (#1245): ярусы хвои без снега, лапы свисают по краям, макушка —
+			# острый шпиль. Три стати, чтобы частокол не был забором из одинаковых ёлок.
+			var shape: Array = FIR_SHAPES[v]
+			var bark7: PackedColorArray = _bark(dna, "fir")
+			_trunk(body, int(shape[0]) + 10, 6.0, 4.0, bark7, 0.0, 2)
+			var top: int = _fir(crown, _leaf(dna, "fir"), shape)
+			if with_dna:
+				_ornaments(crown, bloom)
+			var crown_h: int = GY - top
+			d = {"crown_c": Vector2(0, -crown_h * 0.55), "pal": "fir", "fruit_y": float(crown_h) * 0.55 - float(shape[0]) - 18.0}
 		"mushroom_red", "mushroom_violet", "mushroom_amber":
 			# Гигантский гриб грибного леса: ножка с юбочкой, шляпка-купол с пятнами.
 			var key2: String = "mush_" + v.get_slice("_", 1)
@@ -191,7 +206,7 @@ static func tree(v: String, dna: int = 0) -> Dictionary:
 	if with_dna:
 		var fall: PackedColorArray = Dna.petals(dna)
 		d["petals"] = fall
-		if v != "spruce" and not v.begins_with("mushroom"):
+		if v != "spruce" and not v.begins_with("fir") and not v.begins_with("mushroom"):
 			_blossoms(crown, bloom, dna, Dna.bloom_density(dna))
 			# Ковёр у корней — то, чем дерево осыпается: _carpet берёт тона с первого по четвёртый.
 			_carpet(body, 38, PackedColorArray([fall[0], fall[0], fall[3], fall[4], fall[5]]), 5, 0.6)
@@ -356,6 +371,72 @@ static func _spruce(img: Image, pal: PackedColorArray, snow: PackedColorArray) -
 	var top_y: int = GY - 16 - (tiers - 1) * 17 - 24
 	for p in [Vector2i(0, -2), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(0, 0)]:
 		img.set_pixel(CX + p.x, top_y + p.y, Color("#FFD84A"))
+
+
+## Стать елей Ёлочного леса: [видно ствола, px; ярусов; шаг ярусов; высота яруса;
+## полуширина нижнего; на сколько уже каждый следующий]. Рамку нажатия (Plant.HIT) считает
+## fir_box из тех же чисел.
+const FIR_SHAPES: Dictionary = {
+	"fir": [12, 5, 17, 24, 30.0, 5.0],
+	"fir_tall": [10, 6, 15, 22, 26.0, 3.6],
+	"fir_low": [14, 4, 17, 24, 34.0, 7.0],
+}
+
+
+## Рамка ели вида v от земли под стволом: ширина по самому широкому ярусу с зубцами и
+## лапами, высота — до кончика шпиля (+1 px запаса).
+static func fir_box(v: String) -> Rect2:
+	var s: Array = FIR_SHAPES[v]
+	var half: float = float(s[4]) + 4.0
+	var top: int = int(s[0]) + (int(s[1]) - 1) * int(s[2]) + int(s[3]) + FIR_SPIRE + 1
+	return Rect2(-half, -float(top), half * 2.0 + 1.0, float(top))
+
+
+## Шпиль ели над верхним ярусом, px.
+const FIR_SPIRE: int = 4
+
+
+## Ярусы ели: каждый — треугольник хвои, свет слева сверху, низ яруса в тени следующего;
+## край зубцами через две строки, концы нижней строки свисают на пиксель (лапы). Возвращает
+## строку кончика шпиля.
+static func _fir(img: Image, pal: PackedColorArray, s: Array) -> int:
+	var trunk: int = int(s[0])
+	var tiers: int = int(s[1])
+	var step: int = int(s[2])
+	var hgt: int = int(s[3])
+	for k in tiers:
+		var base_y: int = GY - trunk - k * step
+		var half: float = float(s[4]) - float(k) * float(s[5])
+		for yy in hgt:
+			var y: int = base_y - yy
+			var t: float = float(yy) / float(hgt - 1)
+			var w: float = half * (1.0 - t)
+			if (yy / 2) % 2 == 0:
+				w += 1.5
+			var x0: int = int(round(float(CX) - w))
+			var x1: int = int(round(float(CX) + w))
+			for x in range(x0, x1 + 1):
+				if x < 0 or x >= W or y < 0 or y >= H:
+					continue
+				var u: float = (float(x) - float(CX - w)) / maxf(1.0, 2.0 * w)
+				var tone: int = clampi(int(u * 3.4) + (2 if yy < 3 else 0), 0, 5)
+				if h(x, y, 40 + k) < 0.1:
+					tone = mini(tone + 1, 5)
+				elif h(x, y, 50 + k) < 0.05:
+					tone = maxi(tone - 1, 0)
+				img.set_pixel(x, y, pal[5] if x == x0 or x == x1 else pal[tone])
+			# Лапы: концы нижней строки яруса свисают на пиксель.
+			if yy == 0:
+				for x in [x0, x0 + 1, x0 + 2, x1 - 2, x1 - 1, x1]:
+					if x >= 0 and x < W and y + 1 < H:
+						img.set_pixel(x, y + 1, pal[5] if x == x0 or x == x1 else pal[4])
+	var top_y: int = GY - trunk - (tiers - 1) * step - hgt
+	for k in FIR_SPIRE:
+		img.set_pixel(CX, top_y - k, pal[4] if k < FIR_SPIRE - 1 else pal[2])
+		if k < 2:
+			img.set_pixel(CX - 1, top_y - k, pal[5])
+			img.set_pixel(CX + 1, top_y - k, pal[5])
+	return top_y - FIR_SPIRE + 1
 
 
 ## Ножка гигантского гриба: снизу шире (12 px), к шляпке уже (8 px), свет слева;

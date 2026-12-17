@@ -63,6 +63,14 @@ const SKY_DUSK_CITY: Array[Color] = [Color("#6A4A7A"), Color("#F8B070")]
 const SKY_NIGHT_CITY: Array[Color] = [Color("#141024"), Color("#30244A")]
 const FAR_CITY: Color = Color("#C8A8B8")
 const FAR2_CITY: Color = Color("#A888A0")
+## Ёлочный лес (#1245): небо в зелень над ельником, дали — синие ели одна за другой.
+const SKY_DAY_FOREST: Array[Color] = [Color("#86B8A8"), Color("#DCEED4")]
+const SKY_DUSK_FOREST: Array[Color] = [Color("#2E4650"), Color("#E2A878")]
+const SKY_NIGHT_FOREST: Array[Color] = [Color("#08140F"), Color("#1C3026")]
+const FAR_FOREST: Color = Color("#6E9A84")
+const FAR2_FOREST: Color = Color("#4A7662")
+## Под кронами Ёлочного леса днём чуть темнее и зеленее (множитель амбиента): полумрак ельника.
+const AMB_FOREST: Color = Color(0.86, 0.94, 0.86)
 
 ## Ширина периода силуэтов, px мира: дальний план (даль края) и средний (деревья).
 const FAR_W: int = 640
@@ -375,10 +383,14 @@ static func night_progress(t: float) -> float:
 	return clampf(into / span, 0.0, 1.0) if span > 0.0 and into < span else 0.0
 
 
-## Амбиент мира (цвет CanvasModulate) по Game.daylight().
+## Амбиент мира (цвет CanvasModulate) по Game.daylight(); в Ёлочном лесу — с зеленцой и чуть
+## темнее (AMB_FOREST).
 static func ambient(dl: float) -> Color:
 	var w: Vector3 = phase_weights(dl)
-	return AMB_DAY * w.x + AMB_DUSK * w.y + AMB_NIGHT * w.z
+	var amb: Color = AMB_DAY * w.x + AMB_DUSK * w.y + AMB_NIGHT * w.z
+	if World.biome == Biomes.FOREST:
+		amb *= AMB_FOREST
+	return amb
 
 
 func _update_phase() -> void:
@@ -409,7 +421,7 @@ func _set_walls() -> void:
 	if _mat == null:
 		return
 	var top: Array = {Biomes.SNOW: ["frost", "frost_d"], Biomes.MUSHROOM: ["myc", "myc_d"],
-			Biomes.HELL: ["d_base", "d_dark"]}.get(World.biome, ["s_base", "s_dark"])
+			Biomes.HELL: ["d_base", "d_dark"], Biomes.FOREST: ["f_base", "f_dark"]}.get(World.biome, ["s_base", "s_dark"])
 	var bios: Array = [top, ["m_base", "m_dark"], ["d_base", "d_dark"]]
 	for i in 3:
 		_mat.set_shader_parameter("wall%d" % i, _v3(DB.pal(bios[i][0]).darkened(0.42)))
@@ -453,6 +465,11 @@ func _build_palettes() -> void:
 			far = FAR_CITY
 			far2 = FAR2_CITY
 			skies = [SKY_DAY_CITY, SKY_DUSK_CITY, SKY_NIGHT_CITY]
+		Biomes.FOREST:
+			s_dark = DB.pal("f_dark")
+			far = FAR_FOREST
+			far2 = FAR2_FOREST
+			skies = [SKY_DAY_FOREST, SKY_DUSK_FOREST, SKY_NIGHT_FOREST]
 	# Свой мир сервера: небо и дали из файла.
 	_pal_pack = WorldPack.text.hash()
 	var own: Dictionary = WorldPack.sky()
@@ -509,6 +526,15 @@ func _bake_far(b: String = "") -> Image:
 					for k in steps:
 						var half: int = int(float(cw) * 0.5 * (1.0 - float(k) / float(steps)))
 						img.fill_rect(Rect2i(x0 - half, by - mh * (k + 1) / steps - 4, half * 2, mh / steps + 4), v)
+				Biomes.FOREST:
+					# Ельник вдали: три узкие ели подряд — острые макушки частоколом.
+					for j in 3:
+						var fx: int = x0 + (j - 1) * (sw + 4)
+						var fh: int = mh + int(_h(i, 5 + j, 61) * 18.0)
+						var fw: int = sw / 2 + 5
+						for r in fh:
+							var w2: int = maxi(1, int(float(fw) * float(r) / float(fh)))
+							img.fill_rect(Rect2i(fx - w2, by - fh + r, w2 * 2, 1), v)
 				Biomes.MUSHROOM:
 					img.fill_rect(Rect2i(x0, by - mh, sw / 2 + 2, mh), v)
 					_dome(img, x0 + sw / 4 + 1, by - mh, cw / 2, 10, v)
@@ -609,6 +635,20 @@ func _bake_mid(b: String = "") -> Image:
 						var w: int = int(float(half) * float(r) / 14.0) + 2
 						img.fill_rect(Rect2i(mx - w, ty - 14 + r, w * 2, 1), c1)
 					img.fill_rect(Rect2i(mx - half / 2, ty - 15 + 7, half, 1), c2)
+			Biomes.FOREST:
+				# Ели Ёлочного леса: по две на место, без снега; светлый край — лапы на свету слева.
+				for j in 2:
+					var ex: int = mx + (j * 2 - 1) * 34
+					var eh: int = mh + 16 + int(_h(i, 4 + j, 71) * 30.0)
+					img.fill_rect(Rect2i(ex - 2, by - 10, 4, 10), c1)
+					var tiers: int = 5
+					for k in tiers:
+						var half: int = 26 - k * 4
+						var ty: int = by - 10 - k * (eh / (tiers + 1))
+						for r in 16:
+							var w: int = int(float(half) * float(r) / 16.0) + 1
+							img.fill_rect(Rect2i(ex - w, ty - 16 + r, w * 2, 1), c1)
+						img.fill_rect(Rect2i(ex - half + 2, ty - 1, half / 2, 1), c2)
 			Biomes.MUSHROOM, Biomes.HELL:
 				# Гигантский гриб: толстая ножка, купол-шляпка, пятнышки светятся ночью.
 				img.fill_rect(Rect2i(mx - 5, by - mh, 10, mh), c1)

@@ -5928,6 +5928,14 @@ msgstr "burung hantu salju"
 msgid "снежная сова — в Снегу"
 msgstr "burung hantu salju — di Salju"
 
+#: scripts/core/bird_album.gd
+msgid "филин"
+msgstr "burung hantu elang"
+
+#: scripts/core/bird_album.gd
+msgid "филин — в Ёлочном лесу"
+msgstr "burung hantu elang — di Hutan cemara"
+
 #: scripts/core/call_plan.gd
 msgid "{who} вернулся из рейсов и проголодался."
 msgstr "{who} pulang dari perjalanan dan lapar."
@@ -9340,6 +9348,11 @@ msgstr "Cemara kecil"
 
 #. название растения (как предмет — с заглавной только первое слово) и строки у него
 #: scripts/entities/plant.gd
+msgid "Боровики"
+msgstr "Jamur porcini"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
 msgid "Гигантский гриб"
 msgstr "Jamur raksasa"
 
@@ -9347,6 +9360,16 @@ msgstr "Jamur raksasa"
 #: scripts/entities/plant.gd
 msgid "Гнездо пыхтунов"
 msgstr "Sarang pendengus"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "Грибницу не рубят: собери боровики [E] — вырастут новые."
+msgstr "Miselium jangan ditebang: petik porcini [E] — nanti tumbuh lagi."
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "Грибы просят в деревне, а Корневой червь их любит"
+msgstr "Desa butuh jamur, dan Cacing akar menyukainya"
 
 #. название растения (как предмет — с заглавной только первое слово) и строки у него
 #: scripts/entities/plant.gd
@@ -9420,6 +9443,11 @@ msgstr "ambil telur"
 
 #. название растения (как предмет — с заглавной только первое слово) и строки у него
 #: scripts/entities/plant.gd
+msgid "грибы ещё не выросли"
+msgstr "jamurnya belum tumbuh"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
 msgid "колоски ещё зреют"
 msgstr "masih matang"
 
@@ -9441,6 +9469,11 @@ msgstr "ditanam %s"
 #: scripts/entities/plant.gd
 msgid "пыхтуны ещё не снесли яйцо"
 msgstr "pendengus belum bertelur"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "собрать грибы"
+msgstr "petik jamur"
 
 #. название растения (как предмет — с заглавной только первое слово) и строки у него
 #: scripts/entities/plant.gd
@@ -13850,6 +13883,12 @@ msgstr "jamur lebih tinggi dari rumah, dan kunang-kunang"
 #. что есть в краю — после «Там …» и «Мы здесь — …»: «луга, сакуры и Мурград»
 #: scripts/net/world_list.gd
 #: scripts/world/biomes.gd
+msgid "густой ельник, мох и грибы под ёлками"
+msgstr "hutan cemara lebat, lumut, dan jamur di bawah pohon"
+
+#. что есть в краю — после «Там …» и «Мы здесь — …»: «луга, сакуры и Мурград»
+#: scripts/net/world_list.gd
+#: scripts/world/biomes.gd
 msgid "кварталы в четыре этажа, ратуша с часами и пекарня"
 msgstr "blok empat lantai, balai kota berjam, dan toko roti"
 
@@ -16874,12 +16913,12 @@ msgid "Все восемь цветков выросли у тебя: герба
 msgstr "Kedelapan bunga tumbuh di tempatmu: herbarium lengkap!"
 
 #: scripts/ui/journal_panel.gd
-msgid "Все шесть краёв в книге: ты сварил зелье в каждом краю Мурры!"
-msgstr "Keenam negeri ada di buku: kamu meracik ramuan di setiap negeri Murra!"
+msgid "Все края в книге: ты сварил зелье в каждом краю Мурры!"
+msgstr "Semua negeri ada di buku: kamu meracik ramuan di setiap negeri Murra!"
 
 #: scripts/ui/journal_panel.gd
-msgid "Все шесть птиц в альбоме — со всех краёв Мурры!"
-msgstr "Keenam burung ada di album — dari setiap negeri Murra!"
+msgid "Все птицы в альбоме — со всех краёв Мурры!"
+msgstr "Semua burung ada di album — dari setiap negeri Murra!"
 
 #: scripts/ui/journal_panel.gd
 msgid "ГДЕ ВЗЯТЬ"
@@ -19290,6 +19329,11 @@ msgstr "Gumuk Pasir"
 
 #. зачем котики края так одеты — уведомление при посадке котолёта
 #: scripts/world/biome_style.gd
+msgid "В Ёлочном лесу котики в колпачках-ёлочках — среди елей их и не заметишь!"
+msgstr "Di Hutan cemara kucing memakai topi-cemara — di antara pohon cemara mereka tak kelihatan!"
+
+#. зачем котики края так одеты — уведомление при посадке котолёта
+#: scripts/world/biome_style.gd
 msgid "В Адском краю жарко и дымно — огнеупорный шлем и респиратор!"
 msgstr "Di Negeri Lava panas dan berasap — helm tahan api dan respirator!"
 
@@ -19337,6 +19381,16 @@ msgstr "Tanah bergetar… Cacing besar di dekat sini! Ia buta dan mengikuti suar
 #: scripts/world/biome_style.gd
 msgid "Каменный червь"
 msgstr "Cacing batu"
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Корневой червь"
+msgstr "Cacing akar"
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Корни шевелятся… рядом Корневой червь! Слепой, идёт на шум, боится света; камень не прогрызёт."
+msgstr "Akar bergerak… Cacing akar di dekat sini! Buta, mengikuti suara, takut cahaya; tak bisa menggerogoti batu."
 
 #. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
 #: scripts/world/biome_style.gd
@@ -19407,6 +19461,15 @@ msgstr "Cacing pipa"
 #: scripts/world/biome_style.gd
 msgid "Трубы гудят… рядом Трубный червь! Слепой, идёт на шум, боится света; камень не прогрызёт."
 msgstr "Pipa berdengung… Cacing pipa di dekat sini! Buta, mengikuti suara, takut cahaya; tak bisa menggerogoti batu."
+
+#. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
+#: scripts/world/biome_style.gd
+msgid "Хвои"
+msgstr "Jarum Cemara"
+
+#: scripts/world/biomes.gd
+msgid "Ёлочный лес"
+msgstr "Hutan cemara"
 
 #: scripts/world/biomes.gd
 msgid "Адский край"
@@ -20312,6 +20375,10 @@ msgid "%s. Смена %d."
 msgstr "%s. Hari %d."
 
 #: scripts/world/graves.gd
+msgid "В Ёлочном лесу"
+msgstr "Di Hutan cemara"
+
+#: scripts/world/graves.gd
 msgid "В Адском краю"
 msgstr "Di Negeri Lava"
 
@@ -20584,6 +20651,14 @@ msgid "{keeper}: спасибо! Посылка уже в деле."
 msgstr "{keeper}: terima kasih! Paketnya sudah dipakai."
 
 #: scripts/world/mail.gd
+msgid "Ёлочного леса"
+msgstr "Hutan cemara"
+
+#: scripts/world/mail.gd
+msgid "Ёлочному лесу"
+msgstr "Hutan cemara"
+
+#: scripts/world/mail.gd
 msgid "Адского края"
 msgstr "Negeri Lava"
 
@@ -20632,12 +20707,20 @@ msgid "Грибы светятся ярче, когда мы поём. Пров�
 msgstr "Jamur bersinar lebih terang saat kami bernyanyi. Sudah dicoba!"
 
 #: scripts/world/mail.gd
+msgid "Ели шумят тебе «спасибо» — мы проверили, так и шумят."
+msgstr "Pohon cemara berdesir “terima kasih” untukmu — sudah kami cek, memang begitu."
+
+#: scripts/world/mail.gd
 msgid "Звёздочка видела твою ракету в телескоп и загадала желание."
 msgstr "Bintang Kecil melihat roketmu lewat teleskop dan membuat permohonan."
 
 #: scripts/world/mail.gd
 msgid "Из твоей посылки вышел мостик через ручей — приходи гулять!"
 msgstr "Paketmu jadi jembatan kecil di atas sungai — ayo jalan-jalan!"
+
+#: scripts/world/mail.gd
+msgid "Из твоей посылки вышли новые топоры — поленница до крыши!"
+msgstr "Kirimanmu jadi kapak baru — tumpukan kayu sampai ke atap!"
 
 #: scripts/world/mail.gd
 msgid "Котята слепили снежного кота и назвали его в твою честь."
@@ -20692,6 +20775,10 @@ msgid "Развесили всё вдоль улицы — дым больше �
 msgstr "Semua kami gantung di sepanjang jalan — asap tak menakutkan lagi."
 
 #: scripts/world/mail.gd
+msgid "Развесили фонари по тропинкам — под ёлками больше не страшно."
+msgstr "Lentera kami gantung di sepanjang jalan setapak — di bawah cemara tak seram lagi."
+
+#: scripts/world/mail.gd
 msgid "Рыжик сковал подкову на удачу — пусть ракета летает ровно."
 msgstr "Oren menempa tapal kuda pembawa untung — semoga roketnya terbang lurus."
 
@@ -20710,6 +20797,10 @@ msgstr "Salju"
 #: scripts/world/mail.gd
 msgid "Снегу"
 msgstr "Salju"
+
+#: scripts/world/mail.gd
+msgid "Собрали корзину боровиков и сварили суп за твоё здоровье."
+msgstr "Kami memetik sekeranjang porcini dan memasak sup untuk kesehatanmu."
 
 #: scripts/world/mail.gd
 msgid "Спасибо! Печка тёплая, мурчим всей избушкой."
@@ -21088,6 +21179,10 @@ msgstr "Aduh, Nak! Kapuk memanjat atap dan takut turun. Bisa turunkan dia?"
 #: scripts/world/village.gd
 msgid "Ох, внучек, в горах руды — хоть отбавляй! Кузне нужно железо."
 msgstr "Aduh, Nak, di pegunungan bijihnya melimpah! Bengkel tempa butuh besi."
+
+#: scripts/world/village.gd
+msgid "Ох, внучек, в лесу грибная пора! Принеси боровиков — они прячутся под ёлками."
+msgstr "Aduh, Nak, di hutan sedang musim jamur! Bawakan porcini — mereka bersembunyi di bawah cemara."
 
 #: scripts/world/village.gd
 msgid "Ох, внучек, осторожнее там, на крыше!"

@@ -318,11 +318,12 @@ func _album() -> void:
 	for b in lands:
 		if String(BirdAlbum.NAMES[b]) != String(BiomeStyle.bird(String(b))["kind"]) or not BirdAlbum.WHERE.has(b):
 			same = false
-	ok("в альбоме — по птице на край котолёта, имена те же, что у птиц краёв", same and lands.size() == 6, str(lands))
+	var n: int = Biomes.ORDER.size()
+	ok("в альбоме — по птице на край котолёта, имена те же, что у птиц краёв", same and lands.size() == n, str(lands))
 	# Профиль у прогона свой; что записали шаги выше — стираем.
 	_clear_album()
-	ok("альбом пуст", BirdAlbum.count() == 0 and not BirdAlbum.full() and BirdAlbum.title() == "ПТИЧИЙ АЛЬБОМ: 0 ИЗ 6"
-			and BirdAlbum.missing().size() == 6, BirdAlbum.title())
+	ok("альбом пуст", BirdAlbum.count() == 0 and not BirdAlbum.full() and BirdAlbum.title() == "ПТИЧИЙ АЛЬБОМ: 0 ИЗ %d" % n
+			and BirdAlbum.missing().size() == n, BirdAlbum.title())
 	var biome0: String = World.biome
 	await _stand(6)
 	# В мастерской альбом не пополняется: профиль она не трогает.
@@ -337,7 +338,7 @@ func _album() -> void:
 	await wait(0.2)
 	ok("первая птица — строка со счётом и флажок в профиле", BirdAlbum.has(biome0) and BirdAlbum.count() == 1
 			and Profile.read_flag(BirdAlbum.SECTION, biome0)
-			and note_has("В птичьем альбоме новая птичка: %s. Собрано 1 из 6." % BirdAlbum.bird_name(biome0)), _notes())
+			and note_has("В птичьем альбоме новая птичка: %s. Собрано 1 из %d." % [BirdAlbum.bird_name(biome0), n]), _notes())
 	player.bird_end()
 	UI.hud.clear_notes()
 	player.bird_begin()
@@ -351,8 +352,9 @@ func _album() -> void:
 	var texts: PackedStringArray = PackedStringArray()
 	for line in lines:
 		texts.append(String(line[0]))
-	ok("карточка пера: счёт, полоска птиц и пять строк «где водятся»", lines.size() == 3 + 5
-			and String(lines[0][0]) == "ПТИЧИЙ АЛЬБОМ: 1 ИЗ 6" and String(lines[1][3]) == JournalPanel.ROW_BIRDS
+	ok("карточка пера: счёт, полоска птиц и строки «где водятся» — по одной на каждую птицу, которой нет",
+			lines.size() == 3 + n - 1
+			and String(lines[0][0]) == "ПТИЧИЙ АЛЬБОМ: 1 ИЗ %d" % n and String(lines[1][3]) == JournalPanel.ROW_BIRDS
 			and texts.has("снежная сова — в Снегу") and texts.has("огнептица — в Адском краю")
 			and not texts.has(String(BirdAlbum.WHERE[biome0])), " | ".join(texts))
 	ok("у других вещей альбома в карточке нет", journal.bird_album_lines(IDs.I.STONE).is_empty())
@@ -369,14 +371,14 @@ func _album() -> void:
 	ok("в каждом краю котик — другая птица: кончики крыльев своего цвета, у огнептицы хохолок",
 			looks["snow"][0] != looks["meadow"][0] and looks["hell"][0] != looks["city"][0] and bool(looks["hell"][1])
 			and not bool(looks["snow"][1]))
-	ok("шестая птица — альбом собран, герою сказано", BirdAlbum.full() and BirdAlbum.count() == 6
+	ok("последняя птица — альбом собран, герою сказано", BirdAlbum.full() and BirdAlbum.count() == n
 			and note_has("Птичий альбом собран") and BirdAlbum.missing().is_empty(), _notes())
 	lines = journal.bird_album_lines(IDs.I.FEATHER)
-	ok("карточка полного альбома: «6 из 6» и строка о том, что он собран", lines.size() == 3
-			and String(lines[0][0]) == "ПТИЧИЙ АЛЬБОМ: 6 ИЗ 6" and String(lines[2][0]).contains("Все шесть птиц"))
+	ok("карточка полного альбома: «%d из %d» и строка о том, что он собран" % [n, n], lines.size() == 3
+			and String(lines[0][0]) == "ПТИЧИЙ АЛЬБОМ: %d ИЗ %d" % [n, n] and String(lines[2][0]).contains("Все птицы"))
 	# Альбом — в профиле: забыли прочитанное — прочитали снова.
 	BirdAlbum.forget()
-	ok("альбом читается из профиля заново", BirdAlbum.count() == 6)
+	ok("альбом читается из профиля заново", BirdAlbum.count() == n)
 	_clear_album()
 
 

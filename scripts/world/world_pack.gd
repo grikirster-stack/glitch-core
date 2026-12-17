@@ -33,10 +33,11 @@ const MACHINES_OK: Array = ["Ember", "ColorGlass", "Shutter", "Lever", "Button",
 const MAX_RECIPES: int = 16
 const MAX_INTRO: int = 6
 ## Все края игры (Biomes.ORDER): у каждого мира сервера может быть свой.
-const BIOMES_OK: Array = ["meadow", "snow", "mushroom", "city", "mountains", "hell"]
+const BIOMES_OK: Array = ["meadow", "snow", "mushroom", "city", "mountains", "hell", "forest"]
 const WEATHER_OK: Array = ["auto", "none", "snow", "spores"]
 const WHERE_OK: Array = ["none", "surface", "ground", "cave", "deep"]
-const PLANT_KINDS: Array = ["sakura", "apple", "bush", "palm", "spruce", "mushroom", "rubber", "wheat", "nest", "cow"]
+const PLANT_KINDS: Array = ["sakura", "apple", "bush", "palm", "spruce", "mushroom", "rubber", "wheat", "nest", "cow",
+		"boletus"]
 const MOBS: Array = ["ninja", "worm", "birds", "giant"]
 ## Хранитель (раздел keeper): сколько фраз на случай, областей и клеток в них он держит.
 const KEEPER_PHRASES: int = 6
