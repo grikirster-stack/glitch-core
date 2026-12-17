@@ -794,6 +794,7 @@ static func presses_bump(presses: int, i: int) -> int:
 ## 56 Б (#316, PROTO 27). Хвост налёта — 14 Б после 42 Б #315:
 ## фаза u8, номер u16, цель 2×u16, награда u16, pad u8, остаток f32.
 ## Задание дня u16 (DailyTask.net_bits: номер задания + 1, «выполнено», счёт) — 58 Б, PROTO 121.
+## Пушок-сосед u8 на месте pad после награды налёта (Game.neighbour_state: 0–2) — PROTO 151.
 
 const GLOBAL_BYTES: int = 58
 
@@ -835,7 +836,8 @@ static func encode_global(d: Dictionary) -> PackedByteArray:
 	out.encode_u16(45, clampi(rt.x, 0, 0xFFFF) if has_t else 0xFFFF)
 	out.encode_u16(47, clampi(rt.y, 0, 0xFFFF) if has_t else 0xFFFF)
 	out.encode_u16(49, clampi(int(d.get("raid_reward_id", 0)), 0, 0xFFFF))
-	out.encode_u8(51, 0)
+	# Пушок-сосед (ADR-012, этап Д3б): первое задание мира — байт, что был пустым.
+	out.encode_u8(51, clampi(int(d.get("neighbour", 0)), 0, 0xFF))
 	out.encode_float(52, float(d.get("raid_remain", 0.0)))
 	# Задание дня (ADR-023, § 8): общее, считает хост.
 	out.encode_u16(56, clampi(int(d.get("daily", 0)), 0, 0xFFFF))
@@ -860,6 +862,7 @@ static func decode_global(b: PackedByteArray) -> Dictionary:
 		"raid_number": b.decode_u16(43),
 		"raid_target": _mark_cell(b.decode_u16(45), b.decode_u16(47)),
 		"raid_reward_id": b.decode_u16(49),
+		"neighbour": b.decode_u8(51),
 		"raid_remain": b.decode_float(52),
 		"daily": b.decode_u16(56),
 	}
@@ -1298,7 +1301,7 @@ static func schema_sample() -> PackedByteArray:
 				"relay_active": true, "relay_timer": 90.5, "tasks_done": 2, "tasks_total": 5,
 				"threat": 1, "threat_budget": 7.5, "brownout": true, "hash": 0xDEADBEEF, "game_time": 1234.5,
 				"signal_sends": 2, "base_mark": Vector2i(12, 34), "base_mark_set": true, "raid_phase": 1, "raid_number": 2, "raid_target": Vector2i(8, 9), "raid_reward_id": 2, "raid_remain": 12.5,
-				"daily": 0x0C45}),
+				"daily": 0x0C45, "neighbour": 2}),
 		encode_sound(Vector2(100, 200), 5, -6.0, 1.2),
 		encode_notify(Vector2(0, 0), "Рядом нет вентиляции", Color(1.0, 0.5, 0.25), 0),
 		encode_fx(Vector2(1, 2), 3, 4),

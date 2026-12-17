@@ -10528,6 +10528,66 @@ msgid_plural "рыбок"
 msgstr[0] "fish"
 msgstr[1] "fish"
 
+#: scripts/entities/yard_neighbour.gd
+msgid "В домике сундук с гостинцами — бери, это тебе!"
+msgstr "There's a chest of treats in the little house — take them, they're for you!"
+
+#: scripts/entities/yard_neighbour.gd
+msgid "В луже у лагеря плавает рыбка — подойди и лови лапкой [E]!"
+msgstr "A fish swims in the puddle by the camp — come and catch it with your paw [E]!"
+
+#: scripts/entities/yard_neighbour.gd
+msgid "Видал батут слева от лагеря? Держи прыжок — улетишь выше домика!"
+msgstr "Seen the trampoline left of the camp? Hold jump — you'll fly higher than the house!"
+
+#: scripts/entities/yard_neighbour.gd
+msgid "Залезь на макушку дерева — оттуда видно далеко, карта откроется сама."
+msgstr "Climb to the treetop — you can see far from there, and the map opens by itself."
+
+#: scripts/entities/yard_neighbour.gd
+msgid "Мур-р… Ой, проснулся! Я Пушок, твой сосед. Угостишь яблочком? Яблоня — внизу у лагеря, слева: потряси её [E]."
+msgstr "Purr… Oh, you're awake! I'm Fluffy, your neighbour. Will you treat me to an apple? The apple tree is down by the camp, on the left: shake it [E]."
+
+#: scripts/entities/yard_neighbour.gd
+msgid "Мур? Кто звонит? А, это ты! Залезай ко мне на крыльцо по лиане!"
+msgstr "Purr? Who's ringing? Oh, it's you! Climb the vine up to my porch!"
+
+#: scripts/entities/yard_neighbour.gd
+msgid "Мурград — %s"
+msgstr "Murgrad is %s"
+
+#: scripts/entities/yard_neighbour.gd
+msgid "Ням! Вкуснотища! Держи рыбки за угощение. А теперь — в Мурград: %s Там Бабушка Мурлыка ждёт помощников!"
+msgstr "Yum! Delicious! Here are some fish for the treat. Now off to Murgrad: %s Granny Purr is waiting for helpers there!"
+
+#: scripts/entities/yard_neighbour.gd
+msgid "Яблочко! Потряси яблоню у лагеря [E] — или загляни в сундук у меня в домике."
+msgstr "An apple! Shake the apple tree by the camp [E] — or look in the chest in my little house."
+
+#: scripts/entities/yard_neighbour.gd
+msgid "налево по табличкам, а там — глубоко под землю."
+msgstr "left along the signs, and then deep underground."
+
+#: scripts/entities/yard_neighbour.gd
+msgid "налево по табличкам, а там — на остров в небе, по лиане."
+msgstr "left along the signs, and then up the vine to an island in the sky."
+
+#: scripts/entities/yard_neighbour.gd
+msgid "налево, по табличкам «← Мурград»."
+msgstr "to the left, follow the “← Murgrad” signs."
+
+#: scripts/entities/yard_neighbour.gd
+msgid "направо по табличкам, а там — глубоко под землю."
+msgstr "right along the signs, and then deep underground."
+
+#: scripts/entities/yard_neighbour.gd
+msgid "направо по табличкам, а там — на остров в небе, по лиане."
+msgstr "right along the signs, and then up the vine to an island in the sky."
+
+#: scripts/entities/yard_neighbour.gd
+msgid "направо, по табличкам «Мурград →»."
+msgstr "to the right, follow the “Murgrad →” signs."
+
 #: scripts/machines/accumulator.gd
 msgid "Накопитель: %s"
 msgstr "Battery: %s"
@@ -15240,6 +15300,10 @@ msgstr "[E] — pet Big Mur"
 #: scripts/ui/hud.gd
 msgid "[E] — поговорить: %s"
 msgstr "[E] — talk: %s"
+
+#: scripts/ui/hud.gd
+msgid "[E] — позвонить в колокольчик"
+msgstr "[E] — ring the bell"
 
 #: scripts/ui/hud.gd
 msgid "[E] — поймать %s"
@@ -21687,6 +21751,10 @@ msgid "Пушок дома! Спасибо, внучек, ты настоящи�
 msgstr "Fluffy is home! Thank you, dearie, you're a real little climber."
 
 #: scripts/world/village.gd
+msgid "Пушок-сосед"
+msgstr "Fluffy the Neighbour"
+
+#: scripts/world/village.gd
 msgid "Рыжик-кузнец"
 msgstr "Ginger the Blacksmith"
 
@@ -21759,6 +21827,10 @@ msgstr "scout"
 #: scripts/world/village.gd
 msgid "садовница"
 msgstr "gardener"
+
+#: scripts/world/village.gd
+msgid "сосед"
+msgstr "neighbour"
 
 #: scripts/world/village.gd
 msgid "старейшина"

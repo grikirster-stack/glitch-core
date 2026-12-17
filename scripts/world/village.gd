@@ -97,6 +97,11 @@ const BIOME_ACC: Dictionary = {"snow": 0, "mushroom": 4}
 
 ## Звёздочка-звездочёт (номер в NPCS): телескоп, задание «кодовый замок» (Game.lock_quest).
 const STARGAZER: int = 4
+## Пушок-сосед — не житель Мурграда: дремлет на крыльце домика у Большого дерева (ADR-012, этап
+## Д3б, YardNeighbour). Номер — вне списка жителей (в команде InvOp.TALK — байт), его задание
+## не входит в Game.village: оно одно на мир (Game.neighbour_state). Имя и вид — как у жителей.
+const NEIGHBOUR: int = 200
+const NEIGHBOUR_NPC: Dictionary = {"name": "Пушок-сосед", "look": [11, 4, 0, 3], "role": "сосед"}   # i18n: таблица
 ## Жители, которые играют в кампании «Первый рейс» (FirstFlight.look_of, flight_markers):
 ## Бабушка и Рыжик встречают героя у станций, Мятка стережёт линзу, а Уголёк улетел в Снег.
 const ELDER: int = 0
@@ -163,6 +168,8 @@ static func count() -> int:
 
 
 static func npc(i: int) -> Dictionary:
+	if i == NEIGHBOUR:
+		return NEIGHBOUR_NPC
 	var base: Dictionary = NPCS[clampi(i, 0, NPCS.size() - 1)]
 	if overrides.is_empty() or not overrides.has(i):
 		return base

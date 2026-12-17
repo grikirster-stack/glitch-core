@@ -3114,6 +3114,15 @@ var _e_took: bool = false
 var _talk_e_prev: bool = false
 
 
+## Позвонить в колокольчик двора (ADR-012, этап Д3б): «динь-дон» слышат все рядом, колокольчик
+## качается, Пушок-сосед на крыльце просыпается и зовёт к себе.
+func _ring_bell(b) -> void:
+	if b == null or not is_instance_valid(b):
+		return
+	(b as YardBell).ring()
+	_sfx_here("gondola_bell", -6.0, randf_range(1.05, 1.2))
+
+
 ## Фонтан желаний: смена, в которую герой уже пил и загадывал желание (раз за смену).
 var fountain_drink_day: int = -1
 var fountain_wish_day: int = -1
@@ -3225,6 +3234,13 @@ func _talk_input() -> void:
 	if not fresh or _e_took or dead or _ui_blocking():
 		return
 	var tg: Dictionary = interact_target()
+	# Колокольчик двора: качается и будит Пушка у клиента сам, звон пришлёт хост (его прокси
+	# звонит тем же нажатием E).
+	if String(tg.get("kind", "")) == ET_BELL:
+		var b = tg.get("node")
+		if b != null and is_instance_valid(b):
+			(b as YardBell).ring()
+		return
 	if String(tg.get("kind", "")) != ET_CAT:
 		return
 	var npc_i: int = int(tg.get("npc", -1))
@@ -3245,6 +3261,8 @@ const NET_HOUSE_REACH: float = 400.0
 
 
 func net_talk(npc_i: int) -> String:
+	if npc_i == Village.NEIGHBOUR:
+		return _net_neighbour_talk()
 	if dead or npc_i < 0 or npc_i >= World.village_npcs.size():
 		return ""
 	var npc = World.village_npcs[npc_i]
@@ -3256,6 +3274,20 @@ func net_talk(npc_i: int) -> String:
 		_notify(Village.note_pack(npc_i, line), Color(1.0, 0.92, 0.75))
 		# Житель отвечает облачком и у хоста: стоящий рядом товарищ видит разговор.
 		npc.say(line)
+	return line
+
+
+## Хост: разговор героя клиента с Пушком-соседом (ADR-012, этап Д3б). Сосед один, на крыльце
+## домика у Большого дерева: хост проверяет, что герой рядом с ним.
+func _net_neighbour_talk() -> String:
+	var nb = World.yard_neighbour
+	if dead or nb == null or not is_instance_valid(nb) or not (nb as Node2D).visible \
+			or global_position.distance_to((nb as Node2D).global_position) > NET_TALK_REACH:
+		return ""
+	var line: String = Game.village_talk(self, Village.NEIGHBOUR)
+	if line != "":
+		_notify(Village.note_pack(Village.NEIGHBOUR, line), Color(1.0, 0.92, 0.75))
+		nb.say(line)
 	return line
 
 
@@ -4443,7 +4475,7 @@ func _mouse_raw(btn: int) -> bool:
 const USE_TAP: Array[String] = [ET_CHEST, ET_STORAGE, ET_BED, ET_DOOR, ET_CAT, ET_GIANT, ET_WORM,
 		ET_FOUNTAIN, ET_GRAVE, ET_LOGIC, ET_BURNER, ET_ACCUMULATOR, ET_SIREN, ET_LENS, ET_PHAROS,
 		ET_SPORE_BED, ET_PRESS, ET_WORKPLACE, ET_STALL, ET_RENTAL, ET_NEURON, ET_CONSOLE, ET_PAIL, ET_LOAD,
-		ET_GONDOLA, ET_ENTRY]
+		ET_GONDOLA, ET_ENTRY, ET_BELL]
 ## Цели удержания: терминал читают, ядро запускают — E держится, пока держат ПКМ или палец.
 const USE_HOLD: Array[String] = [ET_TERMINAL, ET_BEACON]
 ## Житель, Большой Мур, червь, фонтан, могилка и гондола стоят не по клеткам: курсор или
@@ -5831,6 +5863,7 @@ const ET_WORKPLACE: String = "workplace"        ## корзина, тележк�
 const ET_STALL: String = "stall"                ## прилавок: E — отдать покупателю товар из рюкзака, узнать прогноз
 const ET_WORM: String = "worm"                  ## дикий червь рядом, лакомство в лапе: E — угостить (docs/worms.md)
 const ET_ENTRY: String = "entry"                ## дверь домика Мурграда, дверца котолёта: E — войти (ПКМ и тап — Player.use_target)
+const ET_BELL: String = "bell"                  ## колокольчик двора у Большого дерева: E — позвонить (ADR-012, Д3б)
 ## Жителя слышно ближе стольких px (герой подошёл вплотную или почти).
 const E_TALK: float = 46.0
 
@@ -5924,6 +5957,12 @@ func interact_target() -> Dictionary:
 	if ball != null:
 		return {"kind": ET_BALL, "cell": World.world_to_cell(ball.global_position), "node": ball,
 				"pos": ball.global_position}
+	# Колокольчик двора (ADR-012, этап Д3б) — позвонить. После построек и дверей: ядро посреди
+	# арки стоит рядом с ним, и E у ядра — ядру.
+	var bell: YardBell = YardBell.near(pos)
+	if bell != null:
+		return {"kind": ET_BELL, "cell": World.world_to_cell(bell.bell_center()), "node": bell,
+				"pos": bell.bell_center()}
 	# Яблоня, сакура, цветочный куст — потрясти или сорвать. После машин и дверей:
 	# сирена или горелка рядом с деревом важнее (дерево растёт где попало).
 	var pl = World.plant_near(pos, Plant.REACH)
@@ -6837,6 +6876,12 @@ func _village_target(pos: Vector2) -> Dictionary:
 		if d < best_d:
 			best_d = d
 			best = n
+	# Пушок-сосед на крыльце домика у Большого дерева (ADR-012, этап Д3б): говорят с ним, как с
+	# жителем, — номер Village.NEIGHBOUR.
+	var nb = World.yard_neighbour
+	if nb != null and is_instance_valid(nb) and (nb as Node2D).visible \
+			and (nb as Node2D).global_position.distance_to(pos) < best_d:
+		best = nb
 	if best == null:
 		return {}
 	return {"kind": ET_CAT, "cell": World.world_to_cell(best.global_position), "node": best,
@@ -7115,6 +7160,13 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 				var fed: String = wm.feed(self)
 				if fed != "":
 					_notify(fed, Color(1.0, 0.85, 0.9), IDs.I.WORM_BURROW)
+			_e_used = true
+			return
+		ET_BELL:
+			# Звон слышат все рядом (хост рассылает звук героя); качается колокольчик и просыпается
+			# Пушок у того, кто считает героя. Свой вид клиента — _talk_input.
+			if fresh:
+				_ring_bell(tg.get("node"))
 			_e_used = true
 			return
 		ET_BALL:
