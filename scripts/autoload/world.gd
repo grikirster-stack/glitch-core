@@ -436,6 +436,10 @@ func generate(p_seed: int) -> void:
 			if tiles[idx] == IDs.T.AIR and n_lava.get_noise_2d(float(x), float(y)) > t_lava:
 				tiles[idx] = IDs.T.LAVA
 
+	# --- 6b. Адский край (#1286): у лавы — корка обсидиана. Без ГСЧ мира.
+	if float(Biomes.gen(biome, "obsidian", 0.0)) > 0.0:
+		_place_obsidian(float(Biomes.gen(biome, "obsidian", 0.0)))
+
 	# --- 7. Деревья, трава, камни --------------------------------------------
 	# Сначала деревья: крона занимает место над поверхностью, иначе мох и кристаллы
 	# выросли бы сквозь неё.
@@ -528,6 +532,10 @@ func generate(p_seed: int) -> void:
 	# --- 10a'''''. Костяной край (#1263, этап 2): пещера со скелетом мурозавра — подальше от
 	# лагеря, деревни, руин и озёр, до растений и лиан. Своё ГСЧ.
 	_place_murosaur()
+	# --- 10a''''''. Адский край (#1286): застывшие потоки лавы — по готовой земле, мимо лагеря и
+	# деревни, до растений (на обсидиане они не растут).
+	if float(Biomes.gen(biome, "obsidian", 0.0)) > 0.0:
+		_place_obsidian_flows()
 	# --- 10b. Сакуры, яблони и цветочные кусты — свой ГСЧ, тайлы не трогают.
 	_place_plants()
 	# --- 10c. Лианы — с потолков пещер и из-под крон; по ним лазают.
@@ -673,6 +681,71 @@ func _place_sand_pockets() -> void:
 				# Песчаник — только в Костяном краю (Biomes.GEN sandstone): там песок и лежит в нём.
 				if tiles[idx] == IDs.T.STONE or tiles[idx] == IDs.T.DIRT or tiles[idx] == IDs.T.SANDSTONE:
 					tiles[idx] = IDs.T.SAND
+
+
+## Обсидиан Адского края (#1286): порода, которой касается лава (сбоку, сверху или снизу), с долей
+## share застыла чёрной коркой — берега и дно лавовых морей, стенки лавовых озёр в глубине.
+## Какая клетка застыла — решает хэш клетки и сида, а не ГСЧ: остальной мир не сдвигается и
+## порядок обхода не важен. Ещё OBSIDIAN_FLOWS застывших потоков (_place_obsidian_flows) — полос
+## чёрного стекла по земле и чуть под ней: за обсидианом для Бабушки не надо лезть к самой лаве.
+const OBSIDIAN_SALT: int = 0x4F425349   # «OBSI»
+const OBSIDIAN_FLOWS: int = 10
+## Потоки — в стольких столбцах от лагеря (от и до); первые два — не дальше OBSIDIAN_NEAR.
+const OBSIDIAN_FROM: int = 26
+const OBSIDIAN_NEAR: int = 90
+const OBSIDIAN_TO: int = 220
+
+
+func _place_obsidian(share: float) -> void:
+	var cut: int = int(round(clampf(share, 0.0, 1.0) * 1000.0))
+	var marks: Dictionary = {}
+	for y in range(1, H - 4):
+		for x in range(1, W - 1):
+			if tiles[y * W + x] != IDs.T.LAVA:
+				continue
+			for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+				var c: Vector2i = Vector2i(x + d.x, y + d.y)
+				if marks.has(c):
+					continue
+				var t: int = tiles[c.y * W + c.x]
+				if t != IDs.T.STONE and t != IDs.T.DIRT and t != IDs.T.GRASS and t != IDs.T.SAND:
+					continue
+				marks[c] = true
+				if posmod(hash(Vector3i(c.x, c.y, int(world_seed) ^ OBSIDIAN_SALT)), 1000) < cut:
+					tiles[c.y * W + c.x] = IDs.T.OBSIDIAN
+
+
+## Застывшие потоки лавы: полоса 6–12 столбцов вдоль земли, в 1–2 клетки толщиной, от самой травы
+## (видно сверху) до трёх клеток под ней. Только вместо земли, травы и камня; мимо площадки лагеря
+## и деревни. Первые два — в OBSIDIAN_FROM–OBSIDIAN_NEAR столбцах от лагеря. Своё ГСЧ.
+func _place_obsidian_flows() -> void:
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = int(world_seed) ^ OBSIDIAN_SALT
+	var placed: int = 0
+	var tries: int = 0
+	while placed < OBSIDIAN_FLOWS and tries < OBSIDIAN_FLOWS * 8:
+		tries += 1
+		var side: int = 1 if r.randi() % 2 == 0 else -1
+		var dist: int = r.randi_range(OBSIDIAN_FROM, OBSIDIAN_NEAR if placed < 2 else OBSIDIAN_TO)
+		var length: int = r.randi_range(6, 12)
+		var dy: int = r.randi_range(0, 3)
+		var thick: int = r.randi_range(1, 2)
+		var x0: int = W / 2 + side * dist
+		var lo: int = mini(x0, x0 + side * (length - 1))
+		var hi: int = maxi(x0, x0 + side * (length - 1))
+		if lo < 2 or hi >= W - 2:
+			continue
+		if village_cell.x >= 0 and hi > village_cell.x - VILLAGE_HALF - 4 and lo < village_cell.x + VILLAGE_HALF + 4:
+			continue
+		for x in range(lo, hi + 1):
+			for j in thick:
+				var y: int = surface[x] + dy + j
+				if y >= H - 4:
+					continue
+				var t: int = tiles[y * W + x]
+				if t == IDs.T.GRASS or t == IDs.T.DIRT or t == IDs.T.STONE:
+					tiles[y * W + x] = IDs.T.OBSIDIAN
+		placed += 1
 
 
 ## Окаменелые кости Костяного края (#1263, docs/bones.md): FOSSIL_COUNT × k костей — косточки
@@ -6043,7 +6116,7 @@ func _wild_tile(t: int) -> bool:
 	match t:
 		IDs.T.AIR, IDs.T.STONE, IDs.T.DIRT, IDs.T.GRASS, IDs.T.SAND, IDs.T.SANDSTONE, IDs.T.MOSS, \
 				IDs.T.TREE, IDs.T.LEAVES, IDs.T.WATER, IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.COAL_ORE, \
-				IDs.T.CRYSTAL_ORE, IDs.T.SCRAP_ORE, IDs.T.SULFUR_ORE, IDs.T.GEL, IDs.T.FOSSIL:
+				IDs.T.CRYSTAL_ORE, IDs.T.SCRAP_ORE, IDs.T.SULFUR_ORE, IDs.T.GEL, IDs.T.FOSSIL, IDs.T.OBSIDIAN:
 			return true
 	return false
 
@@ -6552,7 +6625,8 @@ func _village_deep_well(cx: int, floor_y: int) -> void:
 func _well_rock(t: int) -> bool:
 	return t == IDs.T.STONE or t == IDs.T.DIRT or t == IDs.T.GRASS or t == IDs.T.SAND or t == IDs.T.SANDSTONE \
 			or t == IDs.T.MOSS or t == IDs.T.COPPER_ORE or t == IDs.T.IRON_ORE or t == IDs.T.CRYSTAL_ORE \
-			or t == IDs.T.COAL_ORE or t == IDs.T.SCRAP_ORE or t == IDs.T.SULFUR_ORE or t == IDs.T.FOSSIL
+			or t == IDs.T.COAL_ORE or t == IDs.T.SCRAP_ORE or t == IDs.T.SULFUR_ORE or t == IDs.T.FOSSIL \
+			or t == IDs.T.OBSIDIAN
 
 
 ## Годится ли столбец x под колодец: сверху земля под открытым небом, до улицы — порода мира

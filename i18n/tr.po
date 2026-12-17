@@ -433,6 +433,10 @@ msgid "Нора червя"
 msgstr "Solucan yuvası"
 
 #: scripts/autoload/db.gd
+msgid "Обсидиан"
+msgstr "Obsidyen"
+
+#: scripts/autoload/db.gd
 msgid "Обшивка"
 msgstr "Arka duvar"
 
@@ -7029,6 +7033,10 @@ msgid "Выключатель для луча: E — пропустить или
 msgstr "Işın anahtarı: E — geçir ya da kes"
 
 #: scripts/core/item_notes.gd
+msgid "Выкопал клетку рядом с лавой — лава может натечь в ямку: отойди"
+msgstr "Lavın yanını mı kazdın? Lav çukura akabilir: geri çekil"
+
+#: scripts/core/item_notes.gd
 msgid "Вылей в яму — будет пруд. В лапах у удочки: пойманная рыбка попадёт в ведро"
 msgstr "Çukura dök — gölet olur. Oltada tut: tutulan balık kovaya girer"
 
@@ -7221,6 +7229,10 @@ msgid "Заряжается от луча. E — и тени вокруг раз
 msgstr "Işınla dolar. E — çevredeki gölgeler 10 saniye kaçışır"
 
 #: scripts/core/item_notes.gd
+msgid "Застывшая лава: чёрное стекло крепче стали. Стену из него не прогрызут"
+msgstr "Donmuş lav: çelikten sağlam kara cam. Hiçbir şey onu kemiremez"
+
+#: scripts/core/item_notes.gd
 msgid "Зачерпни воду из озера и вылей в яму — получится свой пруд"
 msgstr "Gölden su al ve çukura dök — kendi göletin olur"
 
@@ -7303,6 +7315,10 @@ msgstr "Köstebek kedi gibi kazar. Sona doğru yanıp söner, bulunan cevher har
 #: scripts/core/item_notes.gd
 msgid "Копай: %s"
 msgstr "Kaz: %s"
+
+#: scripts/core/item_notes.gd
+msgid "Копать его долго. Зато стену из обсидиана не возьмут ни червь, ни тень-копатель"
+msgstr "Kazması uzun sürer. Ama obsidyen duvarı ne solucan ne kazıcı gölge yıkabilir"
 
 #: scripts/core/item_notes.gd
 msgid "Копилки — общая казна: рыбку за смену берут из любой. Места работников ставь в зонах"
@@ -7547,6 +7563,10 @@ msgstr "Fener, lamba ve çekirdek için. Yakıcıda mavi ışın verir ve en uzu
 #: scripts/core/item_notes.gd
 msgid "Нужен работник-котик, за ходку — до {cart_load} вещей. Поверни тележку — повезёт в другую сторону"
 msgstr "İşçi kedi gerek, seferde {cart_load} eşyaya kadar. Arabayı çevir — öbür yöne taşır"
+
+#: scripts/core/item_notes.gd
+msgid "Обсидиан — у лавы Адского края: на берегах лавовых морей и у лавы в глубине"
+msgstr "Obsidyen Lav Diyarı'nın lavı yanında: lav denizi kıyılarında ve derindeki lavda"
 
 #: scripts/core/item_notes.gd
 msgid "Открыта, пока в неё светит луч. Для автодверей и замков"
@@ -21301,8 +21321,8 @@ msgid "Крыша крепкая: гвозди ковал сам."
 msgstr "Çatı sağlam: çivilerini kendim dövdüm."
 
 #: scripts/world/village.gd
-msgid "Кхе-кхе, внучек! Тут от дыма темно — принеси фонарей, развесим по улице."
-msgstr "Öhö-öhö, yavrum! Burası dumandan karanlık — fener getir, sokak boyunca asalım."
+msgid "Кхе-кхе, внучек! У лавы застывает обсидиан — чёрный, как ночь, и крепче стали. Принеси четыре — выложим очаг, что не прогорит!"
+msgstr "Öhö öhö, yavrum! Lavın yanında obsidyen donar — gece gibi kara, çelikten sağlam. Bana dört tane getir — hiç yanmayan bir ocak yapalım!"
 
 #: scripts/world/village.gd
 msgid "Лютик"

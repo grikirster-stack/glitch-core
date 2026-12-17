@@ -433,6 +433,10 @@ msgid "Нора червя"
 msgstr "Worm burrow"
 
 #: scripts/autoload/db.gd
+msgid "Обсидиан"
+msgstr "Obsidian"
+
+#: scripts/autoload/db.gd
 msgid "Обшивка"
 msgstr "Back wall"
 
@@ -7029,6 +7033,10 @@ msgid "Выключатель для луча: E — пропустить или
 msgstr "A beam switch: E lets the beam through or stops it"
 
 #: scripts/core/item_notes.gd
+msgid "Выкопал клетку рядом с лавой — лава может натечь в ямку: отойди"
+msgstr "Dug a cell next to lava? Lava may flow into the hole: step back"
+
+#: scripts/core/item_notes.gd
 msgid "Вылей в яму — будет пруд. В лапах у удочки: пойманная рыбка попадёт в ведро"
 msgstr "Pour it into a pit for a pond. Hold it at a fishing rod: the catch lands in it"
 
@@ -7221,6 +7229,10 @@ msgid "Заряжается от луча. E — и тени вокруг раз
 msgstr "Charges from a beam. E: the shadows around run away for 10 seconds"
 
 #: scripts/core/item_notes.gd
+msgid "Застывшая лава: чёрное стекло крепче стали. Стену из него не прогрызут"
+msgstr "Frozen lava: black glass stronger than steel. Nothing chews through it"
+
+#: scripts/core/item_notes.gd
 msgid "Зачерпни воду из озера и вылей в яму — получится свой пруд"
 msgstr "Scoop water from a lake and pour it into a pit to make your own pond"
 
@@ -7303,6 +7315,10 @@ msgstr "A mole digs like a kitty. It blinks near the end; the ore it found stays
 #: scripts/core/item_notes.gd
 msgid "Копай: %s"
 msgstr "Dig: %s"
+
+#: scripts/core/item_notes.gd
+msgid "Копать его долго. Зато стену из обсидиана не возьмут ни червь, ни тень-копатель"
+msgstr "Slow to dig. But no worm or digging shade can break an obsidian wall"
 
 #: scripts/core/item_notes.gd
 msgid "Копилки — общая казна: рыбку за смену берут из любой. Места работников ставь в зонах"
@@ -7547,6 +7563,10 @@ msgstr "For lighthouses, lamps and the core. In a burner: a blue beam that lasts
 #: scripts/core/item_notes.gd
 msgid "Нужен работник-котик, за ходку — до {cart_load} вещей. Поверни тележку — повезёт в другую сторону"
 msgstr "Needs a worker kitty; up to {cart_load} things a run. Turn the cart to haul the other way"
+
+#: scripts/core/item_notes.gd
+msgid "Обсидиан — у лавы Адского края: на берегах лавовых морей и у лавы в глубине"
+msgstr "Obsidian forms by Lava Land lava: on lava sea shores and by lava deep down"
 
 #: scripts/core/item_notes.gd
 msgid "Открыта, пока в неё светит луч. Для автодверей и замков"
@@ -21301,8 +21321,8 @@ msgid "Крыша крепкая: гвозди ковал сам."
 msgstr "The roof is sturdy: I forged the nails myself."
 
 #: scripts/world/village.gd
-msgid "Кхе-кхе, внучек! Тут от дыма темно — принеси фонарей, развесим по улице."
-msgstr "Cough-cough, little one! It's dark from the smoke here — bring lamps, we'll hang them along the street."
+msgid "Кхе-кхе, внучек! У лавы застывает обсидиан — чёрный, как ночь, и крепче стали. Принеси четыре — выложим очаг, что не прогорит!"
+msgstr "Ahem, little one! By the lava, obsidian sets — black as night and stronger than steel. Bring me four — we'll build a hearth that never burns through!"
 
 #: scripts/world/village.gd
 msgid "Лютик"

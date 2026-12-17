@@ -133,6 +133,9 @@ func _build_tile_defs() -> void:
 		# Костяной край (#1263, docs/bones.md): кости древних зверей в песчанике и камне — в обрывах
 		# столовых гор и в пещерах. Копается, как камень; падает кость.
 		IDs.T.FOSSIL: {"solid": true, "hard": 1.8, "drop": IDs.I.BONE, "light": 0.0, "name": "Окаменелая кость"},   # i18n: таблица
+		# Адский край (#1286, docs/rocket.md): застывшая лава — корка у лавовых морей и озёр. Чёрное
+		# стекло крепче стали: копать долго, а Большой червь и тень-копатель его не берут (нет «dig»).
+		IDs.T.OBSIDIAN: {"solid": true, "hard": Balance.OBSIDIAN_HARD, "drop": IDs.I.OBSIDIAN, "light": 0.0, "name": "Обсидиан"},   # i18n: таблица
 	}
 	tile_defs[IDs.T.ICE]["slippery"] = true
 	custom_style.clear()
@@ -389,6 +392,8 @@ func tile_color(id: int) -> Color:
 			return PAL["sulfur"]
 		IDs.T.FOSSIL:
 			return PAL["bone"]
+		IDs.T.OBSIDIAN:
+			return PAL["obs_facet"]
 		IDs.T.BARK:
 			return YARD_BARK[0]
 		IDs.T.FOLIAGE:
@@ -735,6 +740,8 @@ func _build_item_defs() -> void:
 	# Костяной край (#1263, docs/bones.md): кость из окаменелости. Жители края собирают из костей
 	# скелет на площади (задание Бабушки), Костяной червь грызёт их, как лакомство.
 	_add_item_def(IDs.I.BONE, "Кость", Color("#EDE2C8"), "bone", 99, "")   # i18n: таблица
+	# Адский край (#1286): обсидиан из корки у лавы; ставится блоком — самая крепкая стена.
+	_add_item_def(IDs.I.OBSIDIAN, "Обсидиан", Color("#2E2140"), "block", 99, "tile:%d" % IDs.T.OBSIDIAN)   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -1261,6 +1268,9 @@ const PAL: Dictionary = {
 	"b_base": Color("#C08A58"), "b_dark": Color("#8E5E3A"), "b_hi": Color("#DCAA72"),
 	"b_grass": Color("#C8B060"), "b_grass2": Color("#E8D48A"), "b_crack": Color("#6E4428"),
 	"bone": Color("#EDE2C8"), "bone_d": Color("#B8A47E"), "bone_hi": Color("#FFFCF0"), "bone_out": Color("#4A3424"),
+	# Обсидиан (#1286): чёрное вулканическое стекло с фиолетовым отблеском — грани, излом, блик.
+	"obs": Color("#22182E"), "obs_d": Color("#130D1B"), "obs_deep": Color("#0B0710"), "obs_facet": Color("#2E2140"),
+	"obs_hi": Color("#4A3868"), "obs_glint": Color("#9C84D8"), "obs_spark": Color("#E4D8FF"),
 }
 
 enum VK { ONE, TOP, NAT, FLORA }
@@ -1602,6 +1612,8 @@ func _tile_base(id: int, bio: int, alt: int) -> Image:
 			_paint_shingles(t)
 		IDs.T.GEL:
 			_paint_gel(t, rng)
+		IDs.T.OBSIDIAN:
+			_paint_obsidian(t, rng)
 		_:
 			if id >= IDs.T.CUSTOM_0 and id <= IDs.T.CUSTOM_7:
 				_paint_custom(t, custom_style[id - IDs.T.CUSTOM_0], rng)
@@ -2056,6 +2068,43 @@ func _paint_dry_ground(t: Image, rng: RandomNumberGenerator) -> void:
 				t.set_pixel(cx, cy, crack)
 			cx += 1
 			cy += rng.randi_range(-1, 1)
+
+
+## Обсидиан (#1286): чёрное стекло гранями — слева сверху грань светлее, справа и снизу темнее,
+## два тёмных излома-дуги, диагональный фиолетовый блик с искрой; кромка блока: верх и лево
+## светлее, низ и право — в тени.
+func _paint_obsidian(t: Image, rng: RandomNumberGenerator) -> void:
+	for y in TILE_SIZE:
+		for x in TILE_SIZE:
+			var c: Color = pal("obs")
+			if x + y < 11:
+				c = pal("obs_facet")
+			elif x - y > 6 or y - x > 7:
+				c = pal("obs_d")
+			if rng.randf() < 0.04:
+				c = pal("obs_hi")
+			t.set_pixel(x, y, c)
+	for arc in [[2, 12, 1], [9, 3, -1]]:
+		var ax: int = int(arc[0])
+		var ay: int = int(arc[1])
+		var dx: int = int(arc[2])
+		for k in 5:
+			if ax >= 0 and ax < TILE_SIZE and ay >= 0 and ay < TILE_SIZE:
+				t.set_pixel(ax, ay, pal("obs_deep"))
+			ax += dx
+			if k % 2 == 0:
+				ay += -1 if dx > 0 else 1
+	for k in 4:
+		t.set_pixel(4 + k, 6 - k, pal("obs_glint"))
+	t.set_pixel(7, 3, pal("obs_spark"))
+	t.set_pixel(12, 10, pal("obs_glint"))
+	t.set_pixel(11, 11, pal("obs_hi"))
+	for i in TILE_SIZE:
+		t.set_pixel(i, 0, pal("obs_hi"))
+		if i < TILE_SIZE - 1:
+			t.set_pixel(0, i, pal("obs_hi"))
+		t.set_pixel(i, TILE_SIZE - 1, pal("obs_deep"))
+		t.set_pixel(TILE_SIZE - 1, i, pal("obs_deep"))
 
 
 ## Лишайник травы: горчичная полоса 2–4 px (по парам столбцов), кончики светлее.

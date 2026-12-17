@@ -63,13 +63,14 @@ const BIOME_FIRST: Dictionary = {
 	"mushroom": {"q": [IDs.I.MUSHROOM, 10], "hello": MUSH_HELLO},
 	"city": {"q": [IDs.I.PIE, 3], "hello": CITY_HELLO, "r": [IDs.I.LAMP, 6]},
 	"mountains": {"q": [IDs.I.IRON_ORE, 12], "hello": MOUNT_HELLO, "r": [IDs.I.CHEST, 3]},
-	"hell": {"q": [IDs.I.LAMP, 6], "hello": HELL_HELLO, "r": [IDs.I.GLASS, 16]},
+	"hell": {"q": [IDs.I.OBSIDIAN, 4], "hello": HELL_HELLO, "r": [IDs.I.GLASS, 16]},
 	"forest": {"q": [IDs.I.MUSHROOM, 8], "hello": FOREST_HELLO},
 	"bones": {"q": [IDs.I.BONE, 6], "hello": BONES_HELLO, "r": [IDs.I.LAMP, 5], "thanks": BONES_THANKS},
 }
 const CITY_HELLO: String = "Мур, внучек! В Городе праздник — испеки вишнёвые пироги! Мука — из колосков, яйца — в гнёздах пыхтунов, вишни — на сакурах, печку топят углём."   # i18n: таблица
 const MOUNT_HELLO: String = "Ох, внучек, в горах руды — хоть отбавляй! Кузне нужно железо."   # i18n: таблица
-const HELL_HELLO: String = "Кхе-кхе, внучек! Тут от дыма темно — принеси фонарей, развесим по улице."   # i18n: таблица
+## Адский край (#1286, хотелка детей «принести обсидиан»): обсидиан — корка у лавы.
+const HELL_HELLO: String = "Кхе-кхе, внучек! У лавы застывает обсидиан — чёрный, как ночь, и крепче стали. Принеси четыре — выложим очаг, что не прогорит!"   # i18n: таблица
 const FOREST_HELLO: String = "Ох, внучек, в лесу грибная пора! Принеси боровиков — они прячутся под ёлками."   # i18n: таблица
 const BONES_HELLO: String = "Ох, внучек, в обрывах кости древних зверей! Принеси шесть — сложим из них скелет на площади."   # i18n: таблица
 ## Спасибо за первое задание в Костяном краю — и подсказка, где искать мурозавра (#1263, этап 2).
