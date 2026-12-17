@@ -53,8 +53,9 @@ func _kinds() -> void:
 			others.append(k)
 	trees.sort()
 	others.sort()
-	ok("юное дерево — у деревьев, у куста, колосков, гнезда и коровки его нет",
-			trees == ["apple", "mushroom", "palm", "rubber", "sakura", "spruce"] and others == ["bush", "cow", "nest", "wheat"],
+	ok("юное дерево — у деревьев, у куста, колосков, гнезда, коровки и боровиков его нет",
+			trees == ["apple", "mushroom", "palm", "rubber", "sakura", "spruce"]
+			and others == ["boletus", "bush", "cow", "nest", "wheat"],
 			"деревья %s, прочие %s" % [str(trees), str(others)])
 
 
