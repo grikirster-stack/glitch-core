@@ -14641,6 +14641,10 @@ msgid "J — путевой журнал"
 msgstr "J — seyir defteri"
 
 #: scripts/ui/hud.gd
+msgid "S — отцепиться"
+msgstr "S — bırak"
+
+#: scripts/ui/hud.gd
 msgid "S — спрыгнуть ниже · держи W — выше"
 msgstr "S — aşağı atla · W'yi basılı tut — yukarı"
 
@@ -15051,6 +15055,10 @@ msgstr "Joystick yukarı — çıkıntıya çık"
 #: scripts/ui/hud.gd
 msgid "Джойстик вверх/вниз — высота · прыжок — сложить"
 msgstr "Joystick yukarı/aşağı — yükseklik · zıpla — katla"
+
+#: scripts/ui/hud.gd
+msgid "Джойстик вниз — отцепиться"
+msgstr "Joystick aşağı — bırak"
 
 #: scripts/ui/hud.gd
 msgid "Джойстик вниз — спрыгнуть ниже"
@@ -15876,6 +15884,14 @@ msgstr "tut"
 #: scripts/ui/hud.gd
 msgid "держи W"
 msgstr "W'yi basılı tut"
+
+#: scripts/ui/hud.gd
+msgid "держи «прыжок» — выше, джойстик вниз — катится"
+msgstr "“zıpla” tuşunu basılı tut — daha yükseğe, joystick aşağı — yuvarlanır"
+
+#: scripts/ui/hud.gd
+msgid "держи пробел — выше, S — катится"
+msgstr "boşluğu basılı tut — daha yükseğe, S — yuvarlanır"
 
 #: scripts/ui/hud.gd
 msgid "другая вещь"
