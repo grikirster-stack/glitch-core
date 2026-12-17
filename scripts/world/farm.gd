@@ -264,6 +264,9 @@ static func publish() -> void:
 		var uid: int = WormPets.uid_of(h)
 		alive[peer] = true
 		var bytes: PackedByteArray = led_bytes(ledger(uid, Game.day_number) if Game.farm.has(uid) else led_fresh())
+		# Следом — склад хозяйства (#1292): содержимое закрытых сундуков клиенту не идёт, а сумму
+		# по своим сундукам он видит на доске.
+		bytes.append_array(stock_bytes(stock_of(uid)))
 		var was: Array = _led_sent.get(peer, [])
 		if was.is_empty() or was[0] != bytes or float(now - int(was[1])) >= LED_RESEND_SEC * 1000.0:
 			_led_sent[peer] = [bytes, now]
@@ -276,6 +279,107 @@ static func publish() -> void:
 ## Новый мир — книги отправлять заново.
 static func reset_net() -> void:
 	_led_sent.clear()
+
+
+## Длина книги рыбок в Msg.FARM (led_bytes): за ней — склад (stock_bytes).
+static func led_size() -> int:
+	return 2 + LED_KEYS.size() * 4
+
+
+# ------------------------------------------------------------------ СКЛАД (ADR-007, этап 4)
+
+## Сколько строк склада: самые большие запасы.
+const STOCK_ROWS: int = 8
+## Строка склада по сети: предмет u16 · сколько u16 · в скольких сундуках u8 · клетка x, y u16.
+const STOCK_ROW_BYTES: int = 9
+
+
+## Пустой склад.
+static func stock_fresh() -> Dictionary:
+	return {"rows": [], "chests": 0}
+
+
+## Склад хозяина uid (хост; #1292): что лежит во всех его сундуках — свои сундуки, ящики заказа и
+## ящики запроса; лагерь, тайники руин, ничьи и чужие — мимо. {"rows": [[предмет, сколько, в
+## скольких сундуках, клетка сундука, где этого больше всего], …] — больше выше, не длиннее
+## STOCK_ROWS; "chests": сколько у хозяина сундуков}. Раньше доска показывала места, а не вещи:
+## «сколько у меня стекла» — ответа не было (ADR-007, § 1).
+static func stock_of(uid: int) -> Dictionary:
+	var total: Dictionary = {}
+	var chests: int = 0
+	for m in World.machines.values():
+		if not (m is Chest) or not is_instance_valid(m) or (m as Chest).is_queued_for_deletion():
+			continue
+		var chest: Chest = m
+		if chest.permanent or chest.owner_uid < 0 or chest.owner_uid != uid:
+			continue
+		chests += 1
+		var here: Dictionary = {}
+		for s in chest.slots:
+			if not s.is_empty():
+				here[int(s.id)] = int(here.get(int(s.id), 0)) + int(s.count)
+		for id in here:
+			var e: Array = total.get(id, [0, 0, chest.cell, 0])
+			e[0] = int(e[0]) + int(here[id])
+			e[1] = int(e[1]) + 1
+			if int(here[id]) > int(e[3]):
+				e[2] = chest.cell
+				e[3] = int(here[id])
+			total[id] = e
+	var rows: Array = []
+	for id in total:
+		var e: Array = total[id]
+		rows.append([int(id), int(e[0]), int(e[1]), e[2]])
+	rows.sort_custom(func(a, b) -> bool:
+		return int(a[1]) > int(b[1]) or (int(a[1]) == int(b[1]) and int(a[0]) < int(b[0])))
+	return {"rows": rows.slice(0, STOCK_ROWS), "chests": chests}
+
+
+## Склад героя для доски: у хоста и в своей игре — счёт по сундукам, у клиента — что прислал хост
+## (Msg.FARM, Game.farm_stock).
+static func stock_view(hero) -> Dictionary:
+	if not Net.is_authority():
+		return Game.farm_stock
+	return stock_of(WormPets.uid_of(hero))
+
+
+## Склад по сети: сундуков u16 · строк u8 · строки по STOCK_ROW_BYTES.
+static func stock_bytes(stock: Dictionary) -> PackedByteArray:
+	var rows: Array = stock.get("rows", [])
+	var n: int = mini(rows.size(), STOCK_ROWS)
+	var b: PackedByteArray = PackedByteArray()
+	b.resize(3 + n * STOCK_ROW_BYTES)
+	b.encode_u16(0, clampi(int(stock.get("chests", 0)), 0, 0xFFFF))
+	b[2] = n
+	for i in n:
+		var r: Array = rows[i]
+		var o: int = 3 + i * STOCK_ROW_BYTES
+		var c: Vector2i = r[3]
+		b.encode_u16(o, clampi(int(r[0]), 0, 0xFFFF))
+		b.encode_u16(o + 2, clampi(int(r[1]), 0, 0xFFFF))
+		b[o + 4] = clampi(int(r[2]), 0, 255)
+		b.encode_u16(o + 5, clampi(c.x, 0, 0xFFFF))
+		b.encode_u16(o + 7, clampi(c.y, 0, 0xFFFF))
+	return b
+
+
+## Склад из байтов с места at (stock_bytes). Битое или короткое — пустой склад; неизвестный
+## предмет — мимо.
+static func stock_from(b: PackedByteArray, at: int = 0) -> Dictionary:
+	var out: Dictionary = stock_fresh()
+	if b.size() < at + 3:
+		return out
+	var n: int = mini(int(b[at + 2]), STOCK_ROWS)
+	if b.size() < at + 3 + n * STOCK_ROW_BYTES:
+		return out
+	out["chests"] = b.decode_u16(at)
+	for i in n:
+		var o: int = at + 3 + i * STOCK_ROW_BYTES
+		var id: int = b.decode_u16(o)
+		if not DB.item_defs.has(id):
+			continue
+		(out["rows"] as Array).append([id, b.decode_u16(o + 2), int(b[o + 4]), Vector2i(b.decode_u16(o + 5), b.decode_u16(o + 7))])
+	return out
 
 
 # ------------------------------------------------------------------ ЗВЁЗДЫ И СЕРИЯ

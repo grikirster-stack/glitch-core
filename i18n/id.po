@@ -20258,6 +20258,10 @@ msgid "С прилавком откроется почтовая площадк�
 msgstr "Bersama lapak, landasan pos terbuka: roket membawa barang ke negeri lain dan pulang membawa ikan."
 
 #: scripts/world/farm_board.gd
+msgid "СКЛАД"
+msgstr "GUDANG"
+
+#: scripts/world/farm_board.gd
 msgid "Удочка у воды ловит рыбки. Рыба в озере растёт сама, но выловишь всю — ждать придётся долго."
 msgstr "Joran di tepi air menangkap ikan. Ikan di danau tumbuh sendiri, tapi kalau habis ditangkap — lama menunggunya."
 
@@ -20284,6 +20288,10 @@ msgstr "Hari ini: %s"
 #: scripts/world/farm_board.gd
 msgid "без дела %d %%"
 msgstr "menganggur %d %%"
+
+#: scripts/world/farm_board.gd
+msgid "в %d %s"
+msgstr "di %d %s"
 
 #: scripts/world/farm_board.gd
 msgid "в пути: вернётся на рассвете с рыбками и письмом"
@@ -20540,6 +20548,15 @@ msgstr "berhenti, tanpa sinar: panggil ke tiang atau nyalakan otomatis dengan si
 #: scripts/world/farm_board.gd
 msgid "стоит с грузом без луча: позови её к опоре или включи автоматику лучом"
 msgstr "berhenti membawa muatan, tanpa sinar: panggil ke tiang atau nyalakan otomatis dengan sinar"
+
+#: scripts/world/farm_board.gd
+msgid "сундуке"
+msgid_plural "сундуках"
+msgstr[0] "peti"
+
+#: scripts/world/farm_board.gd
+msgid "сундуков: %d"
+msgstr "peti: %d"
 
 #: scripts/world/farm_board.gd
 msgid "тележке нужен работник"
