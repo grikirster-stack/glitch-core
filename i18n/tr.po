@@ -17569,9 +17569,10 @@ msgstr "Haritadaki kiralama: %d"
 msgid "Размер интерфейса игры: 100–250 %. Подпись и кнопки в забеге крупнее"
 msgstr "Oyun arayüzü boyutu: %100–250. Oyunda yazılar ve düğmeler büyür"
 
+#. проценты — как пишут на языке: «100 %», «100%», по-турецки «%100»
 #: scripts/ui/main_menu.gd
-msgid "Размер надписей: "
-msgstr "Yazı boyutu: "
+msgid "Размер надписей: %d %%"
+msgstr "Yazı boyutu: %%%d"
 
 #: scripts/ui/main_menu.gd
 msgid "Распорото: все нитки снова свободны."

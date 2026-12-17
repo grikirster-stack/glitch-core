@@ -17569,9 +17569,10 @@ msgstr "Casinhas de aluguel no mapa: %d"
 msgid "Размер интерфейса игры: 100–250 %. Подпись и кнопки в забеге крупнее"
 msgstr "Tamanho da interface: 100–250 %. Os textos e botões no jogo ficam maiores"
 
+#. проценты — как пишут на языке: «100 %», «100%», по-турецки «%100»
 #: scripts/ui/main_menu.gd
-msgid "Размер надписей: "
-msgstr "Tamanho dos textos: "
+msgid "Размер надписей: %d %%"
+msgstr "Tamanho dos textos: %d%%"
 
 #: scripts/ui/main_menu.gd
 msgid "Распорото: все нитки снова свободны."

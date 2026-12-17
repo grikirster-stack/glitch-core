@@ -17553,9 +17553,10 @@ msgstr "Penyewaan di peta: %d"
 msgid "Размер интерфейса игры: 100–250 %. Подпись и кнопки в забеге крупнее"
 msgstr "Ukuran antarmuka: 100–250 %. Tulisan dan tombol di permainan jadi lebih besar"
 
+#. проценты — как пишут на языке: «100 %», «100%», по-турецки «%100»
 #: scripts/ui/main_menu.gd
-msgid "Размер надписей: "
-msgstr "Ukuran tulisan: "
+msgid "Размер надписей: %d %%"
+msgstr "Ukuran tulisan: %d%%"
 
 #: scripts/ui/main_menu.gd
 msgid "Распорото: все нитки снова свободны."
