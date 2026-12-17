@@ -1095,12 +1095,18 @@ func worker_spot() -> Dictionary:
 
 ## «Дымовой шаг»: три клубка дыма там, где котик идёт сквозь стену.
 func _draw_smoke(at: Vector2) -> void:
-	var rise: float = fmod(_t * 2.5, 1.0)
+	draw_smoke(self, at, _t)
+
+
+## Три клубка дыма над точкой at холста ci (t — часы рисунка, с): работник идёт сквозь
+## стену, покупатель прилавка скрылся за концом дорожки очереди (Stall).
+static func draw_smoke(ci: CanvasItem, at: Vector2, t: float) -> void:
+	var rise: float = fmod(t * 2.5, 1.0)
 	for i in 3:
 		var o: Vector2 = Vector2(float(i - 1) * 4.0, -5.0 - float(i) * 4.0 - rise * 3.0)
 		var a: float = (0.6 - 0.15 * float(i)) * (1.0 - rise * 0.5)
-		draw_rect(Rect2((at + o - Vector2(3.0, 3.0)).round(), Vector2(6.0, 6.0)), Color(0.82, 0.84, 0.92, a))
-		draw_rect(Rect2((at + o - Vector2(2.0, 4.0)).round(), Vector2(4.0, 1.0)), Color(0.95, 0.96, 1.0, a))
+		ci.draw_rect(Rect2((at + o - Vector2(3.0, 3.0)).round(), Vector2(6.0, 6.0)), Color(0.82, 0.84, 0.92, a))
+		ci.draw_rect(Rect2((at + o - Vector2(2.0, 4.0)).round(), Vector2(4.0, 1.0)), Color(0.95, 0.96, 1.0, a))
 
 
 ## Котик-работник в точке at (ноги): стоит, идёт, спит. cargo — цвет ноши в лапках
