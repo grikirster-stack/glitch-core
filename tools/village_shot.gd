@@ -17,7 +17,8 @@ var _zoom: float = 3.0
 ## лестницу у домика жителя: --find=ladder; котик на санках на снежной крыше своего сруба:
 ## --find=ski_roof (с --biome=snow); росток, юное дерево и взрослое: --find=young_tree; ящик
 ## «Трюм» в кабине котолёта с грузом в отсеке (созвездие с соседом): --find=cabin_hold; доска
-## почты с заказом мира созвездия и обменом излишками: --find=mail_barter.
+## почты с заказом мира созвездия и обменом излишками: --find=mail_barter; очередь прилавка у
+## стены и ступеньки (покупатели идут по полу): --find=stall_lane.
 var _find: String = ""
 ## Строки уведомлений, которые кадр показывает уже после того, как убрал строки загрузки.
 var _notes_after: Array = []
@@ -98,6 +99,10 @@ func _run() -> void:
 		player.set("facing", -1)
 		player.set("look", Profile.DEFAULT_LOOK)   # герой-котик (меню здесь не грузит профиль)
 		world.reveal_around(vc, 60 if _biome == "" else 130)
+		# Показ двора в начале новой игры (ViewZoom.intro) двигает родителя камеры: камера,
+		# поставленная поверх него, после показа съезжала на его сдвиг (кадр прилавка с 11.12 —
+		# земля на весь кадр, прилавок у верхнего края). Как в остальных инструментах съёмки.
+		player.get("view_zoom").call("skip_intro")
 		var cam: Camera2D = player.get("camera")
 		if cam != null:
 			cam.position_smoothing_enabled = false
@@ -864,9 +869,11 @@ func _run() -> void:
 			player.global_position = world.cell_to_world(Vector2i(bx15 + 5, by15)) + Vector2(0.0, -3.0)
 			player.set("facing", -1)
 			target = world.cell_to_world(Vector2i(bx15 + 4, by15 - 2))
-		elif _find == "stall" or _find == "stall_evening":
+		elif _find == "stall" or _find == "stall_evening" or _find == "stall_lane":
 			# Хозяйство, этап 2 (docs/workers.md § 8): прилавок с очередью — двое ждут (зелёная и
-			# жёлтая полоска), третий уходит с покупкой; вечером — прогноз на завтра.
+			# жёлтая полоска), третий уходит с покупкой; вечером — прогноз на завтра. stall_lane —
+			# очередь у ступеньки и стены (аудит § 13): двое ждут на полу, третий выходит из-за
+			# стены дымком, его облачко — выше соседнего.
 			var sp9: Vector2i = world.world_to_cell(world.get("spawn_point"))
 			var bx9: int = sp9.x + 8
 			var by9: int = int(world.surface[bx9]) - 1
@@ -874,6 +881,14 @@ func _run() -> void:
 				for dy9 in range(0, 6):
 					world.set_tile(bx9 + dx9, by9 - dy9, 0)
 				world.set_tile(bx9 + dx9, by9 + 1, int(IDs.T.GRASS))
+			if _find == "stall_lane":
+				# Слева с третьей клетки пол на ступеньку выше, на шестой — каменная стена.
+				for dx9 in range(-10, -2):
+					world.set_tile(bx9 + dx9, by9, int(IDs.T.GRASS))
+					world.set_tile(bx9 + dx9, by9 + 1, int(IDs.T.DIRT))
+				for dx9 in range(-10, -5):
+					for dy9 in range(1, 5):
+						world.set_tile(bx9 + dx9, by9 - dy9, int(IDs.T.STONE))
 			for p9 in world.get("plants"):
 				var wpx9: float = (p9 as Node2D).global_position.x
 				if wpx9 > float((bx9 - 11) * 16) and wpx9 < float((bx9 + 13) * 16):
@@ -893,6 +908,16 @@ func _run() -> void:
 			stall9.set("side", -1)
 			if evening9:
 				stall9.set("forecast", [int(IDs.I.APPLE), int(IDs.I.COPPER_INGOT), int(IDs.I.LAMP)])
+			elif _find == "stall_lane":
+				# Дорожка — пять клеток: места теснее (24, 53, 82 px), третий ещё за стеной.
+				var lane9: Array = [[2, 0, int(IDs.I.APPLE), 5, 0.85, 24.0], [2, 5, int(IDs.I.COPPER_INGOT), 4, 0.35, 53.0],
+						[1, 9, int(IDs.I.COAL), 3, 1.0, 96.0]]
+				var queue_l9: Array = []
+				for r9 in lane9:
+					queue_l9.append({"st": int(r9[0]), "who": int(r9[1]), "id": int(r9[2]), "n": int(r9[3]), "price": 1,
+							"left": float(r9[4]) * 70.0, "full": 70.0, "t": 1.0, "pay": 0, "x": float(r9[5])})
+				stall9.set("queue", queue_l9)
+				stall9.call("_lane_update", 1.0)
 			else:
 				# Состояние (2 ждёт, 3 уходит довольным), кто, предмет, сколько, терпение, рыбок, место.
 				var rows9: Array = [[2, 0, int(IDs.I.APPLE), 5, 0.85, 0, 24.0], [2, 5, int(IDs.I.COPPER_INGOT), 4, 0.35, 0, 56.0],
@@ -1155,8 +1180,8 @@ func _run() -> void:
 	await _frames(10)
 	if _find in ["sleep", "collapse", "tired"]:
 		await _frames(20)   # упал на пол, свалился с ног, рисунок лёг до конца
-	if _find in ["worm_pet", "workers", "stall", "stall_evening", "fishing", "mail", "mail_launch", "mail_barter", "order_box",
-			"order_window", "order_worm"]:
+	if _find in ["worm_pet", "workers", "stall", "stall_evening", "stall_lane", "fishing", "mail", "mail_launch", "mail_barter",
+			"order_box", "order_window", "order_worm"]:
 		await _frames(140)   # иконки построек в хотбаре запекаются по одной за кадр
 	if _find == "fireworks":
 		# Салют над героем: хлопки разлетаются шаром, ещё одна ракета летит.
