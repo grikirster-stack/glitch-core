@@ -983,7 +983,7 @@ func _within_rate(sender: int, msg: int) -> bool:
 	b["drop"] = int(b["drop"]) + 1
 	var now_ms: int = now / 1000
 	if now_ms - int(b["said"]) >= RATE_NOTE_MS:
-		var who: String = "%s (пир %d)" % [String(peers.get(sender, {}).get("nick", "?")), sender]
+		var who: String = "%s (пир %d)" % [String(peers.get(sender, {}).get("nick", "?")), sender]   # i18n: нет — журнал сервера
 		if int(b["said"]) < 0:
 			print("СЕТЬ: %s шлёт слишком часто — лишние кадры отбрасываются" % who)
 		else:
