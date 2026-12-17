@@ -8,7 +8,11 @@ extends ScenarioBase
 ##  * удар по постройке — короткая дрожь рисунка; в спокойном режиме дрожи нет;
 ##  * подобранный предмет разгоняется к герою, ячейка хотбара подпрыгивает и успокаивается;
 ##  * облачко реплики вырастает за GROW и дальше не меняется;
-##  * звёзды итога главы звенят по одной, на пике подскока.
+##  * звёзды итога главы звенят по одной, на пике подскока;
+##  * вес удара: взмах попал — игра на HITSTOP_SEC замирает и идёт дальше сама; ускоренные
+##    сценарием часы удар не трогает;
+##  * упреждение камеры: на бегу камера смотрит вперёд, встал — возвращается на героя; при «Меньше
+##    глитча и мерцания» упреждения нет.
 
 
 func run() -> void:
@@ -20,6 +24,8 @@ func run() -> void:
 	await _pickup()
 	await _bubble()
 	await _stars()
+	await _hitstop()
+	await _lead()
 	finish()
 
 
@@ -202,3 +208,94 @@ func _stars() -> void:
 	ok("все три звезды пройдены по очереди", es.stars_rung == 3
 			and es.t >= EndScreen.STAR_FIRST + EndScreen.STAR_STEP * 2.0, "t = %.2f" % es.t)
 	es.hide_end()
+
+
+## Вес удара (аудит 2026-12, § 4): взмах попал — Game.hit_stop останавливает часы на
+## Player.HITSTOP_SEC, и они идут дальше сами (таймер дерева по часам стены). Часы, ускоренные
+## сценарием, удар не трогает; без разрешения сценария — тоже.
+func _hitstop() -> void:
+	Game.feel_in_scenario = true
+	var foe: Node = spawn_phantom_at(player.global_position + Vector2(24.0, -8.0))
+	await wait(0.1)
+	if foe == null:
+		ok("тень для удара есть", false)
+		Game.feel_in_scenario = false
+		return
+	player.slash_cd = 0.0
+	var t0: int = Time.get_ticks_usec()
+	player._hit_phantom(foe, (foe as Node2D).global_position)
+	ok("удар взмахом: игра замерла", Engine.time_scale == 0.0, "часы ×%.1f" % Engine.time_scale)
+	var frames: int = 0
+	while Engine.time_scale == 0.0 and Time.get_ticks_usec() - t0 < 500000:
+		await get_tree().process_frame
+		frames += 1
+	var held_ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
+	# Таймер идёт по времени кадров без масштаба: сколько это кадров, решает их частота (в
+	# headless кадры короче, чем в окне).
+	print("  ЗАМЕР: удар держит игру %d кадр(а), %.0f мс по часам стены (задано %.0f мс)" % [
+			frames, held_ms, Player.HITSTOP_SEC * 1000.0])
+	ok("часы пошли сами, не позже чем через четверть секунды", Engine.time_scale == 1.0 and frames >= 1
+			and held_ms < 250.0, "кадров %d, %.0f мс" % [frames, held_ms])
+	Engine.time_scale = 2.0
+	player.slash_cd = 0.0
+	if is_instance_valid(foe):
+		player._hit_phantom(foe, (foe as Node2D).global_position)
+	ok("ускоренные сценарием часы удар не трогает", Engine.time_scale == 2.0)
+	Engine.time_scale = 1.0
+	Game.feel_in_scenario = false
+	player.slash_cd = 0.0
+	if is_instance_valid(foe):
+		player._hit_phantom(foe, (foe as Node2D).global_position)
+	ok("без разрешения сценария часы не замирают", Engine.time_scale == 1.0)
+	if is_instance_valid(foe):
+		foe.queue_free()
+	await wait(0.1)
+
+
+## Упреждение камеры (аудит 2026-12, § 4): на бегу камера смотрит вперёд на LEAD_PX, быстрее —
+## дальше, но не больше LEAD_MAX; медленно — на героя. Настоящий бег по коридору базы: камера
+## уезжает вперёд по ходу и возвращается, когда герой встал. «Меньше глитча и мерцания» и
+## сценарий без разрешения — без упреждения.
+func _lead() -> void:
+	var cam: Camera2D = player.camera
+	if cam == null:
+		ok("у героя есть камера", false)
+		return
+	Game.feel_in_scenario = true
+	var v0: Vector2 = player.vel
+	player.vel = Vector2(Player.SPEED, 0.0)
+	var run: float = player.lead_target()
+	player.vel = Vector2(-Player.SPRINT_SPEED * 1.5, 0.0)
+	var fast: float = player.lead_target()
+	player.vel = Vector2(Player.SPEED * Player.LEAD_FROM * 0.9, 0.0)
+	var slow: float = player.lead_target()
+	ok("бег — вперёд на %d px, быстрее — дальше, но не больше %d, медленно — на героя" % [int(Player.LEAD_PX),
+			int(Player.LEAD_MAX)], is_equal_approx(run, Player.LEAD_PX) and is_equal_approx(fast, -Player.LEAD_MAX)
+			and is_zero_approx(slow), "%.1f / %.1f / %.1f" % [run, fast, slow])
+	var calm0: bool = GlitchFx.calm
+	GlitchFx.calm = true
+	player.vel = Vector2(Player.SPEED, 0.0)
+	var calm: float = player.lead_target()
+	GlitchFx.calm = calm0
+	Game.feel_in_scenario = false
+	var off: float = player.lead_target()
+	Game.feel_in_scenario = true
+	ok("«Меньше глитча и мерцания» и сценарий без разрешения — без упреждения", is_zero_approx(calm)
+			and is_zero_approx(off))
+	player.vel = v0
+	# Настоящий бег: коридор базы ровный, постройки с него убираем.
+	var base: int = stand_in_corridor(0)
+	for x in range(World.beacon_cell.x + 1, World.beacon_cell.x + 18):
+		remove_machine(Vector2i(x, base - 1))
+	await wait(0.3)
+	clear_input()
+	hold(KEY_D)
+	await wait(1.0)
+	var ahead: float = cam.offset.x
+	release(KEY_D)
+	await wait(1.2)
+	var back: float = cam.offset.x
+	ok("на бегу камера уехала вперёд по ходу, встал — вернулась на героя", ahead >= Player.LEAD_PX * 0.75
+			and absf(back) < 1.0, "на бегу %.1f px, стоя %.1f px" % [ahead, back])
+	print("  ЗАМЕР: упреждение на бегу через 1 с — %.0f px, через 1,2 с после остановки — %.0f px" % [ahead, back])
+	Game.feel_in_scenario = false

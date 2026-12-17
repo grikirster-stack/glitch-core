@@ -467,6 +467,22 @@ func daylight() -> float:
 var last_note_icon: int = 0
 
 
+## Вес удара (аудит 2026-12, § 4): игра на sec секунд замирает. Только в одиночной игре и при
+## обычном ходе часов: в сети мир идёт у всех сразу, а сценарии ускоряют время сами. Часы
+## возвращает таймер дерева, а не тот, кто ударил: его могли уже снять со сцены. true — замерла.
+func hit_stop(sec: float) -> bool:
+	if Net.is_online() or Engine.time_scale != 1.0 or (scenario_mode and not feel_in_scenario):
+		return false
+	Engine.time_scale = 0.0
+	get_tree().create_timer(sec, true, false, true).timeout.connect(_hit_stop_end)
+	return true
+
+
+func _hit_stop_end() -> void:
+	if Engine.time_scale == 0.0:
+		Engine.time_scale = 1.0
+
+
 ## Строку, отданную целиком, уведомление переводит само (docs/adr/0013-localization.md):
 ## Game.notify("Кот заряжен. Ждёт ночь.") в английской игре выйдет по-английски. Строку с
 ## подстановкой собирает Tr.pack — шаблон и подстановки переводит Tr.shown здесь, у того, кто
@@ -2083,6 +2099,9 @@ var regrow_in_scenario: bool = false
 ## Сценарии: усталость и сон молчат, пока сценарий сам не разрешит (длинные прогоны
 ## бота валились бы с ног посреди проверки). Автотест --test — тоже без усталости.
 var fatigue_in_scenario: bool = false
+## Сценарии: вес удара (hit_stop) молчит, пока сценарий сам не разрешит, — сценарии считают
+## кадры и игровое время вокруг ударов.
+var feel_in_scenario: bool = false
 ## Рюкзак конечен (Skills «Большой рюкзак»): в настоящей игре — да (main.gd), в сценариях
 ## и автотесте — нет, у героя все 36 ячеек (наборы сценариев не помещались бы).
 var bag_limit: bool = false

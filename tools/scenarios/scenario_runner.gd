@@ -498,6 +498,8 @@ const REGISTRY: Dictionary = {
 		"title": "ПКМ ставит постройку",
 		"desc": "горелка в руке + ПКМ по свободной клетке — постройка на месте",
 	},
+	"team_nearest": {"file": "team_nearest.gd", "title": "плашка команды: ближайшие товарищи",
+		"desc": "пятеро товарищей — в плашке трое ближайших в порядке списка игроков, шапка «+2», маячки у всех; подошёл дальний — он в плашке; трое — все, без «+N»"},
 	"motion_feedback": {"file": "motion_feedback.gd", "title": "отклик на действие",
 		"desc": "постройка садится с отскоком и крошкой, удар — дрожь, предмет разгоняется к герою, ячейка хотбара подпрыгивает, облачко вырастает, звёзды звенят по одной; спокойный режим — без перелётов"},
 	"machine_pickup": {
@@ -1996,6 +1998,8 @@ func _reset_world() -> void:
 	Game.mobs_in_scenario = false
 	Game.birds_in_scenario = false
 	Game.fatigue_in_scenario = false
+	# Вес удара (motion_feedback) — тоже только своему сценарию.
+	Game.feel_in_scenario = false
 	# Подарки рассвета (dawn_gift): герой с лишним прыжком и обзором — не всем.
 	Game.gifts_in_scenario = false
 	# Задачки заводного котика (clockwork_tasks): счёт пишет в профиль и говорит герою строкой —
@@ -2147,6 +2151,9 @@ func _reset_world() -> void:
 	# такого тапал мимо мира; падал он или нет, решал порядок сценариев в части.
 	if p.camera != null:
 		p.camera.reset_smoothing()
+		# Упреждение камеры (motion_feedback) — тоже с нуля: прошлый сценарий мог бежать.
+		p._lead = 0.0
+		p.camera.offset = Vector2.ZERO
 	# Экран финала мог остаться от прошлого сценария.
 	var es: Node = scene.get("end_screen")
 	if es != null:
