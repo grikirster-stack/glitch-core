@@ -15,6 +15,9 @@ extends MachineBase
 ## PET_SCALE_EVERY-й рейс — чешуйка в ящик. Пирог из кормушки: PET_PIE_TRIPS рейсов груз
 ## больше и червь сторожит ящик от диких. Чешуйка в лапе у своей норы — украшение.
 ##
+## Копатель (ADR-024, «Тени и червь»): они делят одни тоннели и не дружат. Червь дома (не в
+## рейсе) шипит на копателя ближе PET_SCARE_R — «ШШ!», и тот бежит от норы, как от Мура.
+##
 ## Червя, его рейсы и снаряжение хранит нора: сохранение и сеть — общим путём машин.
 ## Нору с червём не разобрать и не сломать; переезд — E по своей пустой норе («позвать»).
 ## Считает хост; клиент рисует по состоянию из net_state.
@@ -31,7 +34,12 @@ const C_HOLE: Color = Color("#2A1E24")
 const C_OUT: Color = Color("#2A1E24")
 const C_HEART: Color = Color("#FF6A8A")
 const C_STAR: Color = Color("#FFD84A")
-const NET_TAIL: int = 8
+const NET_TAIL: int = 9
+## Флаги в девятом байте хвоста: червь шипит на копателя («ШШ!» у клиента).
+const NF_HISS: int = 1
+## Герою рядом с норой о копателе говорят раз в смену (как о Муре и тенях).
+const SCARE_TELL_DIST: float = 240.0
+const SCARE_TELL_GAP: float = 240.0
 
 ## Хозяин: uid профиля героя (одиночная игра — 0); -1 — ничья (поставлена не игроком).
 ## У клиента здесь метка хоста (Chest.owner_tag), как у сундука.
@@ -69,6 +77,14 @@ var _pet_t: float = 0.0
 var _hungry_said: bool = false
 ## Хост: о каком снаряжении (слой) хозяину уже сказано, пока червь ждёт. −1 — не говорили.
 var _gear_said: int = -1
+## Копатель у норы: до следующего взгляда на теней и до следующего «ШШ!», с; сколько копателей
+## червь отогнал (проверки); «ШШ!» над норой ещё столько секунд (у клиента — по флагу сети).
+var _scare_scan: float = 0.0
+var _scare_cd: float = 0.0
+var burrowers_scared: int = 0
+var _hiss_t: float = 0.0
+## Кому из героев уже сказано о копателе: id героя → время забега (раз в SCARE_TELL_GAP).
+static var _scare_told: Dictionary = {}
 
 
 func _init() -> void:
@@ -77,7 +93,7 @@ func _init() -> void:
 
 
 func has_time_animation() -> bool:
-	return has_worm or _pet_t > 0.0
+	return has_worm or _pet_t > 0.0 or _hiss_t > 0.0
 
 
 func worm_name() -> String:
@@ -206,8 +222,15 @@ func _process(delta: float) -> void:
 	_t += delta
 	_pet_t = maxf(0.0, _pet_t - delta)
 	_call_t = maxf(0.0, _call_t - delta)
+	_hiss_t = maxf(0.0, _hiss_t - delta)
 	if not has_worm or not Net.is_authority():
 		return
+	_scare_cd = maxf(0.0, _scare_cd - delta)
+	_scare_scan -= delta
+	if _scare_scan <= 0.0:
+		_scare_scan = 0.33
+		if state != St.AWAY:
+			_scare_burrowers()
 	_timer -= delta
 	if state == St.AWAY:
 		progress = clampf(1.0 - _timer / maxf(1.0, _trip), 0.0, 1.0)
@@ -216,6 +239,45 @@ func _process(delta: float) -> void:
 	elif _timer <= 0.0:
 		_timer = 1.0
 		_try_leave()
+
+
+## Копатели ближе PET_SCARE_R бегут от норы PET_SCARE_TIME секунд (Phantom.force_flee, как от Мура
+## и сирены); пока копатель в круге, гон продлевается. «ШШ!» — не чаще раза в PET_SCARE_CD. Спящий
+## червь шипит тоже. Других теней и копателей налёта и осады червь не трогает: у них своя игра.
+func _scare_burrowers() -> void:
+	var scared: int = 0
+	for p in get_tree().get_nodes_in_group("phantom"):
+		if String(p.get("kind")) != "burrower" or not bool(p.get("alive")) or bool(p.get("net_puppet")) \
+				or bool(p.get("raid")) or p._on_siege():
+			continue
+		if (p as Node2D).global_position.distance_to(global_position) > Balance.PET_SCARE_R:
+			continue
+		p.force_flee(Balance.PET_SCARE_TIME, global_position)
+		scared += 1
+	if scared == 0 or _scare_cd > 0.0:
+		return
+	_scare_cd = Balance.PET_SCARE_CD
+	burrowers_scared += scared
+	_hiss_t = 1.6
+	_sound("cat_meow", -6.0, 0.6)
+	queue_redraw()
+	_tell_scare()
+
+
+## Герою рядом — одна строка, что случилось: раз в смену, не на каждое «ШШ!».
+func _tell_scare() -> void:
+	var hero: Node2D = CatMob.nearest_hero(global_position, SCARE_TELL_DIST)
+	if hero == null or not hero.has_method("tell"):
+		return
+	var key: int = hero.get_instance_id()
+	# Отметка из будущего — часы забега начались заново (новый мир): она не в счёт.
+	var since: float = Game.game_time - float(_scare_told.get(key, -1.0e9))
+	if since >= 0.0 and since < SCARE_TELL_GAP:
+		return
+	if _scare_told.size() > 64:
+		_scare_told.clear()
+	_scare_told[key] = Game.game_time
+	hero.tell(Tr.pack("Червь %s шипит на копателя: к норе он не подойдёт.", [worm_word()]), Color(0.75, 1.0, 0.85))
 
 
 ## Уйти в рейс, если есть куда нести, что есть и образец червю по зубам.
@@ -798,11 +860,13 @@ func _draw() -> void:
 			_draw_progress(-9.0)   # в рейсе: полоска «скоро вернётся»
 		return
 	var style: Dictionary = BiomeStyle.worm(World.biome)
-	var asleep: bool = state == St.SLEEP
+	# Шипит на копателя — проснулся и высунулся повыше.
+	var hiss: bool = _hiss_t > 0.0
+	var asleep: bool = state == St.SLEEP and not hiss
 	var bob: float = 3.0 if asleep else roundf(sin(_t * 2.4) * 1.0)
 	var lv: int = level()
 	# Подросший червь высовывается выше: видно ещё колечко.
-	var rise: float = float(lv - 1) * 2.0 if not asleep else 0.0
+	var rise: float = (float(lv - 1) * 2.0 if not asleep else 0.0) + (3.0 if hiss else 0.0)
 	if rise > 0.0:
 		_draw_ring(Vector2(0.0, -1.0 + bob), style)
 	_draw_head(Vector2(0.0, -3.0 + bob - rise), style, bow, asleep, lv, gear)
@@ -833,6 +897,12 @@ func _draw() -> void:
 	if _pet_t > 0.0:
 		var up: float = roundf((1.0 - _pet_t / 1.6) * 8.0)
 		_heart(Vector2(-3.0, top - 9.0 - up))
+	if hiss:
+		# «ШШ!» над плашкой с именем — как у Мура, только поменьше.
+		var hs: String = tr("ШШ!")
+		var hw: float = ceilf(font.get_string_size(hs, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
+		draw_rect(Rect2(-roundf(hw * 0.5) - 3.0, top - 13.0, hw + 6.0, 11.0), Color(1.0, 0.97, 0.9))
+		draw_string(font, Vector2(-roundf(hw * 0.5), top - 4.0), hs, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#C8323C"))
 
 
 ## Холмик земли у входа: закрывает низ головы — червь выглядывает из норы.
@@ -986,8 +1056,8 @@ func load_state(d: Dictionary) -> void:
 ## Хвост после базы (NET_TAIL): состояние u8 (биты 0–2 — St, бит 3 — червь есть, биты
 ## 4–6 — Why, бит 7 — сердечко: погладили, надели, подрос) · имя u8 · окрас хозяина u8 ·
 ## метка хозяина u16 (0xFFFF — ничья) · рейсы u16 · снаряжение и украшения u8 (биты 0–1 —
-## снаряжение, 2–4 — украшения, 5 — сыт пирогом, 6–7 — слой рейса). Доля рейса идёт в
-## progress базы.
+## снаряжение, 2–4 — украшения, 5 — сыт пирогом, 6–7 — слой рейса) · флаги u8 (NF_HISS — шипит
+## на копателя). Доля рейса идёт в progress базы.
 
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
@@ -999,6 +1069,7 @@ func net_state() -> PackedByteArray:
 	b.encode_u16(o + 3, 0xFFFF if owner_uid < 0 else Chest.owner_tag(owner_uid))
 	b.encode_u16(o + 5, clampi(trips, 0, 0xFFFF))
 	b[o + 7] = (gear & 3) | ((decor & 7) << 2) | (0x20 if boost > 0 else 0) | ((trip_layer & 3) << 6)
+	b[o + 8] = NF_HISS if _hiss_t > 0.4 else 0
 	return b
 
 
@@ -1020,5 +1091,7 @@ func apply_net_state(b: PackedByteArray) -> int:
 	trip_layer = clampi((int(b[o + 7]) >> 6) & 3, 0, Balance.PET_TRIPS.size() - 1)
 	if (b[o] & 0x80) != 0 and _pet_t <= 0.0:
 		_pet_t = 1.2
+	if (int(b[o + 8]) & NF_HISS) != 0 and _hiss_t <= 0.0:
+		_hiss_t = 1.2
 	queue_redraw()
 	return o + NET_TAIL

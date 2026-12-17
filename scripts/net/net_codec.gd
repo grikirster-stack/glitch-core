@@ -794,7 +794,7 @@ static func presses_bump(presses: int, i: int) -> int:
 ## 56 Б (#316, PROTO 27). Хвост налёта — 14 Б после 42 Б #315:
 ## фаза u8, номер u16, цель 2×u16, награда u16, pad u8, остаток f32.
 ## Задание дня u16 (DailyTask.net_bits: номер задания + 1, «выполнено», счёт) — 58 Б, PROTO 121.
-## Пушок-сосед u8 на месте pad после награды налёта (Game.neighbour_state: 0–2) — PROTO 149.
+## Пушок-сосед u8 на месте pad после награды налёта (Game.neighbour_state: 0–2) — PROTO 151.
 
 const GLOBAL_BYTES: int = 58
 

@@ -19,6 +19,8 @@ var pause: PauseMenu
 ## Котолёт (docs/rocket.md): окно склада и отсчёт с полётом поверх игры.
 var storage: StoragePanel
 var neuron: NeuronPanel
+## Окно образца верстака и тележки (E у своего места; ADR-007, этап 0).
+var sample: SamplePanel
 var clockwork: ClockworkPanel
 ## Телескоп звездочёта: миры котолёта (TelescopeView).
 var telescope: TelescopeView
@@ -252,6 +254,7 @@ func _apply_scale() -> void:
 	place_window(schemes, SchemeBook.min_size(room, touch_on))
 	place_window(storage, StoragePanel.min_size(room, touch_on))
 	place_window(neuron, NeuronPanel.min_size(room, touch_on))
+	place_window(sample, SamplePanel.min_size(room, touch_on))
 	place_window(clockwork, ClockworkPanel.min_size(room, touch_on))
 	place_full(chat, panel_scale(chat.design_size()) / ui_scale)
 	place_full(telescope)
@@ -335,6 +338,8 @@ func _ready() -> void:
 	add_child(storage)
 	neuron = NeuronPanel.new()
 	add_child(neuron)
+	sample = SamplePanel.new()
+	add_child(sample)
 	clockwork = ClockworkPanel.new()
 	add_child(clockwork)
 	telescope = TelescopeView.new()
@@ -370,12 +375,13 @@ func go_back() -> void:
 	if pause.visible:
 		pause.back()
 	elif panel.visible or journal.visible or schemes.visible or storage.visible or telescope.visible \
-			or neuron.visible or clockwork.visible or chat.visible:
+			or neuron.visible or sample.visible or clockwork.visible or chat.visible:
 		panel.close()
 		journal.close()
 		schemes.close()
 		storage.close()
 		neuron.close()
+		sample.close()
 		clockwork.close()
 		telescope.close()
 		chat.close()
@@ -594,13 +600,16 @@ func _input(event: InputEvent) -> void:
 			if k.keycode == KEY_E:
 				_mute_e()
 			get_viewport().set_input_as_handled()
-		elif (k.keycode == KEY_ESCAPE or k.keycode == KEY_E) and (neuron.visible or clockwork.visible):
+		elif sample.visible and sample.key(k.keycode):
+			get_viewport().set_input_as_handled()
+		elif (k.keycode == KEY_ESCAPE or k.keycode == KEY_E) and (neuron.visible or clockwork.visible or sample.visible):
 			if clockwork.visible and clockwork.picking:
 				# Открыт выбор образца груза: клавиша закрывает его, окно пульта остаётся.
 				clockwork.picking = false
 				clockwork.queue_redraw()
 			else:
 				neuron.close()
+				sample.close()
 				clockwork.close()
 			if k.keycode == KEY_E:
 				_mute_e()
@@ -752,6 +761,7 @@ func toggle_inventory() -> void:
 			schemes.close()
 			storage.close()
 			neuron.close()
+			sample.close()
 			clockwork.close()
 			panel.open(player)
 
@@ -778,6 +788,7 @@ func open_world_page() -> void:
 	schemes.close()
 	storage.close()
 	neuron.close()
+	sample.close()
 	clockwork.close()
 	if not journal.visible:
 		journal.open()
@@ -793,6 +804,7 @@ func open_farm_page() -> void:
 	schemes.close()
 	storage.close()
 	neuron.close()
+	sample.close()
 	clockwork.close()
 	if not journal.visible:
 		journal.open()
@@ -808,6 +820,7 @@ func toggle_schemes(page: int = -1) -> void:
 	journal.close()
 	storage.close()
 	neuron.close()
+	sample.close()
 	clockwork.close()
 	schemes.open(page)
 
@@ -826,6 +839,7 @@ func open_storage() -> void:
 		journal.close()
 		schemes.close()
 		neuron.close()
+		sample.close()
 		clockwork.close()
 		storage.open(player)
 
@@ -838,7 +852,20 @@ func open_neuron(n) -> void:
 		schemes.close()
 		storage.close()
 		clockwork.close()
+		sample.close()
 		neuron.open(player, n)
+
+
+## Окно образца (E у своего верстака или тележки): что делать мастеру, что возить тележке.
+func open_sample(m) -> void:
+	if player and m is Workplace and (m as Workplace).takes_sample():
+		panel.close()
+		journal.close()
+		schemes.close()
+		storage.close()
+		neuron.close()
+		clockwork.close()
+		sample.open(player, m)
 
 
 ## Окно пульта (E у пульта заводного котика): лента команд, пуск, стоп, на место.
@@ -849,6 +876,7 @@ func open_clockwork(c) -> void:
 		schemes.close()
 		storage.close()
 		neuron.close()
+		sample.close()
 		clockwork.open(player, c)
 
 
@@ -862,6 +890,7 @@ func open_telescope(p, cabin: bool = false) -> bool:
 	schemes.close()
 	storage.close()
 	neuron.close()
+	sample.close()
 	clockwork.close()
 	return telescope.open(p, cabin)
 
@@ -871,7 +900,7 @@ func blocking() -> bool:
 	if Game.first_flight() and Game.mission.opened != "": return true
 	return panel.visible or journal.visible or pause.visible or (storage != null and storage.visible) \
 			or (neuron != null and neuron.visible) or (clockwork != null and clockwork.visible) \
-			or (chat != null and chat.visible) \
+			or (sample != null and sample.visible) or (chat != null and chat.visible) \
 			or (telescope != null and telescope.visible) or (schemes != null and schemes.visible)
 
 
@@ -896,6 +925,7 @@ func toggle_chat() -> void:
 	schemes.close()
 	storage.close()
 	neuron.close()
+	sample.close()
 	clockwork.close()
 	chat.open()
 

@@ -861,6 +861,12 @@ const NINJA_SHADE_SHY: float = 44.0
 const GIANT_SCARE_R: float = 96.0
 const GIANT_SCARE_TIME: float = 6.0
 const GIANT_SCARE_CD: float = 3.0
+## Ручной червь и копатель (ADR-024, «Тени и червь»): червь дома шипит на копателя ближе
+## PET_SCARE_R px от норы (шесть клеток, как Мур), тот бежит PET_SCARE_TIME секунд;
+## «ШШ!» — не чаще раза в PET_SCARE_CD секунд. Других теней червь не трогает.
+const PET_SCARE_R: float = 96.0
+const PET_SCARE_TIME: float = 6.0
+const PET_SCARE_CD: float = 3.0
 ## Мячик (ADR-022, docs/rubber.md): резиновый, с ним играют. Бросок — BALL_THROW px/с в сторону
 ## курсора и чуть вверх (BALL_THROW_UP): по ровному улетает клеток на пятнадцать вместе с
 ## отскоками. От пола отскакивает с долей скорости BALL_BOUNCE (от резины —

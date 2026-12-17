@@ -6709,10 +6709,6 @@ msgid "E пустой лапой — рубильник. В топке до {fue
 msgstr "Boş patiyle E: aç/kapat. Ocağa {fuel_max} adet; kömür {coal_s} sn, kristal {crystal_s} sn yanar"
 
 #: scripts/core/item_notes.gd
-msgid "E с вещью из её сундука в лапе — возит только такие. Та же вещь ещё раз — всё подряд"
-msgstr "Sandığındaki bir eşyayla E: yalnızca onu taşır. Aynı eşya bir daha: her şeyi taşır"
-
-#: scripts/core/item_notes.gd
 msgid "E с другим топливом — сменить его: прежний запас вернётся в рюкзак"
 msgstr "Başka yakıtla E — değiştir: eski yakıt çantaya döner"
 
@@ -6723,6 +6719,10 @@ msgstr "Patide atıştırmalıkla E — koy. {feeder_cap} alır: meyve, kozalak 
 #: scripts/core/item_notes.gd
 msgid "E с топливом — зарядить. Уголь — красный луч, медная руда — зелёный, кристалл — синий"
 msgstr "Yakıtla E — doldur. Kömür kırmızı ışın, bakır cevheri yeşil, kristal mavi"
+
+#: scripts/core/item_notes.gd
+msgid "E у верстака — выбери образец из списка. Котик-мастер будет делать такие же"
+msgstr "Çalışma masasında E — listeden örnek seç. Usta kedi aynısından yapar"
 
 #: scripts/core/item_notes.gd
 msgid "E у ворот — обнулить счёт. Пока висит «ГОЛ!», сквозь ворота идёт луч: подключи счётчик"
@@ -6751,6 +6751,10 @@ msgstr "Patide halatla direkte E — halat yandaki direğe gerilir"
 #: scripts/core/item_notes.gd
 msgid "E у печки — всё нужное само уйдёт из рюкзака. Пирог печётся {oven_s} секунд"
 msgstr "Fırında E — gerekenler çantadan kendi gider. Turta {oven_s} saniyede pişer"
+
+#: scripts/core/item_notes.gd
+msgid "E у тележки — выбери груз из списка: возит только его. «Всё подряд» — снова всё"
+msgstr "El arabasında E — listeden yük seç: yalnızca onu taşır. “Her şey” — yine hepsi"
 
 #: scripts/core/item_notes.gd
 msgid "E — котик спит: усталость уходит быстро, здоровье возвращается"
@@ -7651,10 +7655,6 @@ msgstr "Yakalanan kuşa bakılır ve bırakılır: bir tüy bırakır ve kuş al
 #: scripts/core/item_notes.gd
 msgid "Пока зуба нет, пусть червь носит уголь, медную руду, камень, глину или песок"
 msgstr "Diş olana dek solucan kömür, bakır cevheri, taş, kil ya da kum taşısın"
-
-#: scripts/core/item_notes.gd
-msgid "Покажи образец: E с вещью в лапе. Котик-мастер будет делать такие же"
-msgstr "Örnek göster: patide bir eşyayla E. Usta kedi aynısını yapar"
 
 #: scripts/core/item_notes.gd
 msgid "Показывает рекорды курорта: самый дальний прыжок и скорость"
@@ -12676,8 +12676,8 @@ msgid "%s на верстаке не сделать: образец — вещь
 msgstr "%s çalışma masasında yapılmaz: örnek, patiyle yapabildiğin bir eşya olmalı."
 
 #: scripts/machines/work_bench.gd
-msgid "[E] с вещью в лапе — показать образец"
-msgstr "Patide eşyayla [E] — örnek göster"
+msgid "[E] — выбрать образец"
+msgstr "[E] — örnek seç"
 
 #: scripts/machines/work_bench.gd
 msgid "[E] — делает: %s, за смену %d"
@@ -12724,8 +12724,16 @@ msgid "Ночью расколдуй котика-ниндзя — он оста
 msgstr "Gece bir ninja kedinin büyüsünü boz — usta olarak kalır."
 
 #: scripts/machines/work_bench.gd
-msgid "Образец покажи заранее: E с вещью в лапе."
-msgstr "Örneği önceden göster: patide eşyayla E."
+msgid "Образец выбери заранее: E у верстака."
+msgstr "Örneği önceden seç: çalışma masasında E."
+
+#: scripts/machines/work_bench.gd
+msgid "Образец выбирает хозяин верстака — %s."
+msgstr "Örneği çalışma masasının sahibi seçer — %s."
+
+#: scripts/machines/work_bench.gd
+msgid "Образец снят: мастер ждёт, пока не выберешь новый."
+msgstr "Örnek kaldırıldı: usta yenisini seçene kadar bekler."
 
 #: scripts/machines/work_bench.gd
 msgid "Образец — %s."
@@ -12734,6 +12742,10 @@ msgstr "Örnek — %s."
 #: scripts/machines/work_bench.gd
 msgid "Образец — %s. Мастеру нужно: %s — клади в сундук рядом, готовое появится там же."
 msgstr "Örnek — %s. Ustaya gereken: %s — yandaki sandığa koy, ürün de orada çıkar."
+
+#: scripts/machines/work_bench.gd
+msgid "Образца и так нет: мастер ждёт."
+msgstr "Zaten örnek yok: usta bekliyor."
 
 #: scripts/machines/work_bench.gd
 msgid "Работник придёт сам, когда в сундуках рядом будут припасы."
@@ -12748,16 +12760,21 @@ msgid "делает: %s"
 msgstr "yapıyor: %s"
 
 #: scripts/machines/work_bench.gd
+#: scripts/machines/work_cart.gd
+msgid "другой игрок"
+msgstr "başka bir oyuncu"
+
+#: scripts/machines/work_bench.gd
 msgid "ждёт: в сундуке не хватает припасов"
 msgstr "bekliyor: sandıkta malzeme yetmiyor"
 
 #: scripts/machines/work_bench.gd
-msgid "ждёт: не хватает — %s"
-msgstr "bekliyor: eksik — %s"
+msgid "ждёт: выбери образец — E у верстака"
+msgstr "bekliyor: örnek seç — çalışma masasında E"
 
 #: scripts/machines/work_bench.gd
-msgid "ждёт: покажи образец — E с вещью в лапе"
-msgstr "bekliyor: örnek göster — patide eşyayla E"
+msgid "ждёт: не хватает — %s"
+msgstr "bekliyor: eksik — %s"
 
 #: scripts/machines/work_bench.gd
 msgid "мастерит у верстака"
@@ -12794,8 +12811,8 @@ msgid " Хозяина сундука за тележкой нет в мире: 
 msgstr " Arabanın arkasındaki sandığın sahibi dünyada değil: ondan alınmaz. Arkasına kendi sandığını koy."
 
 #: scripts/machines/work_cart.gd
-msgid " Чтобы возила одно — возьми такую вещь из сундука за ней и нажми E."
-msgstr " Tek bir şey taşısın diye arkasındaki sandıktan o eşyayı al ve E'ye bas."
+msgid " Чтобы возила одно — нажми E у тележки и выбери груз."
+msgstr " Tek bir şey taşısın diye el arabasında E'ye bas ve yükü seç."
 
 #: scripts/machines/work_cart.gd
 msgid "[E] — возить всё подряд"
@@ -12806,8 +12823,24 @@ msgid "[E] — возить только: %s"
 msgstr "[E] — yalnızca şunu taşı: %s"
 
 #: scripts/machines/work_cart.gd
+msgid "Груз выбирает хозяин тележки — %s."
+msgstr "Yükü el arabasının sahibi seçer — %s."
+
+#: scripts/machines/work_cart.gd
+msgid "Тележка возит только: %s."
+msgstr "El arabası yalnızca şunu taşıyor: %s."
+
+#: scripts/machines/work_cart.gd
 msgid "Тележка возит только: %s. Покажи ту же вещь ещё раз — и она снова повезёт всё подряд."
 msgstr "El arabası yalnızca şunu taşıyor: %s. Aynı eşyayı bir daha göster — yine her şeyi taşır."
+
+#: scripts/machines/work_cart.gd
+msgid "Тележка и так возит всё подряд."
+msgstr "El arabası zaten her şeyi taşıyor."
+
+#: scripts/machines/work_cart.gd
+msgid "Тележка и так возит только: %s."
+msgstr "El arabası zaten yalnızca şunu taşıyor: %s."
 
 #: scripts/machines/work_cart.gd
 msgid "Тележка снова возит всё подряд."
@@ -13420,6 +13453,14 @@ msgstr "Yanına istek kutusu koy — yuvadan en fazla %d kare."
 #: scripts/machines/worm_burrow.gd
 msgid "У %s уже есть %s."
 msgstr "%s adlı solucanda zaten %s var."
+
+#: scripts/machines/worm_burrow.gd
+msgid "Червь %s шипит на копателя: к норе он не подойдёт."
+msgstr "Solucan %s kazıcı gölgeye tıslıyor: yuvaya yaklaşmayacak."
+
+#: scripts/machines/worm_burrow.gd
+msgid "ШШ!"
+msgstr "TISS!"
 
 #: scripts/machines/worm_burrow.gd
 msgid "Это нора другого котика%s."
@@ -18804,6 +18845,50 @@ msgstr[1] "şafak"
 #: scripts/ui/pause_menu.gd
 msgid "хардкор — сохранений нет"
 msgstr "hardcore — kayıt yok"
+
+#: scripts/ui/sample_panel.gd
+msgid "ВЕРСТАК — что делать мастеру"
+msgstr "ÇALIŞMA MASASI — usta ne yapsın"
+
+#: scripts/ui/sample_panel.gd
+msgid "ЛКМ — выбрать   колесо, ↑ ↓ — листать   E/ESC — закрыть"
+msgstr "Tıkla — seç   tekerlek, ↑ ↓ — kaydır   E/ESC — kapat"
+
+#: scripts/ui/sample_panel.gd
+msgid "Образца нет: мастер ждёт. Выбери, что ему делать."
+msgstr "Örnek yok: usta bekliyor. Ne yapacağını seç."
+
+#: scripts/ui/sample_panel.gd
+msgid "Сейчас тележка возит всё подряд."
+msgstr "El arabası şimdi her şeyi taşıyor."
+
+#: scripts/ui/sample_panel.gd
+msgid "Сейчас тележка возит только: %s."
+msgstr "El arabası şimdi yalnızca şunu taşıyor: %s."
+
+#: scripts/ui/sample_panel.gd
+msgid "Сейчас: %s"
+msgstr "Şimdi: %s"
+
+#: scripts/ui/sample_panel.gd
+msgid "Сейчас: %s — из: %s"
+msgstr "Şimdi: %s — malzeme: %s"
+
+#: scripts/ui/sample_panel.gd
+msgid "ТЕЛЕЖКА — что возить"
+msgstr "EL ARABASI — ne taşınsın"
+
+#: scripts/ui/sample_panel.gd
+msgid "Тап — выбрать   веди пальцем — листать   × — закрыть"
+msgstr "Dokun — seç   sürükle — kaydır   × — kapat"
+
+#: scripts/ui/sample_panel.gd
+msgid "без образца"
+msgstr "örneksiz"
+
+#: scripts/ui/sample_panel.gd
+msgid "всё подряд"
+msgstr "her şey"
 
 #: scripts/ui/scheme_book.gd
 msgid "+ Вставить схему по коду"

@@ -17,9 +17,10 @@ const C_WHEEL: Color = Color("#3A3340")
 const NET_CART: int = 2
 const C_PLATE: Color = Color(0.13, 0.10, 0.13, 0.88)
 
-## Образец груза: тележка возит только этот предмет (IDs.I.NONE — всё подряд). Показывают его
-## как верстаку: E с вещью в лапе; та же вещь ещё раз — снова всё подряд. Без образца в молл
-## наверху ехало всё вперемешку (плейтест, декабрь 2026).
+## Образец груза: тележка возит только этот предмет (IDs.I.NONE — всё подряд). Выбирают его
+## как верстаку: E у тележки — окно со «всё подряд», вещами из сундука за ней и из рюкзака
+## (SamplePanel, ADR-007, этап 0); E с вещью из сундука в лапе — сразу, та же вещь ещё раз —
+## снова всё подряд. Без образца в молл наверху ехало всё вперемешку (плейтест, декабрь 2026).
 var only: int = IDs.I.NONE
 var _dest: Vector2i = Vector2i.ZERO
 var _carry_id: int = IDs.I.NONE
@@ -257,16 +258,69 @@ func interact(p) -> void:
 		super(p)
 		return
 	if shown == only:
-		only = IDs.I.NONE
+		_set_only(IDs.I.NONE)
 		p.tell("Тележка снова возит всё подряд.", Color(0.75, 1.0, 0.7))
 	else:
-		only = shown
+		_set_only(shown)
 		p.tell(Tr.pack("Тележка возит только: %s. Покажи ту же вещь ещё раз — и она снова повезёт всё подряд.",
 				[Tr.word(DB.item_name(only), true)]), Color(0.75, 1.0, 0.7))
+
+
+func _set_only(id: int) -> void:
+	only = id
 	_sound("pickup", -10.0, 1.2)
 	if state == St.IDLE:
 		_timer = minf(_timer, 0.2)
 	queue_redraw()
+
+
+func takes_sample() -> bool:
+	return true
+
+
+func sample_now() -> int:
+	return only
+
+
+## Окно образца: «всё подряд», вещи из сундука за тележкой, нынешний образец и вещи из рюкзака
+## hero — без повторов, по порядку ячеек.
+func sample_choices(hero) -> Array:
+	var out: Array = [IDs.I.NONE]
+	var from: Chest = source()
+	if from != null:
+		for s in from.slots:
+			if not s.is_empty() and not out.has(int(s.id)):
+				out.append(int(s.id))
+	if only != IDs.I.NONE and not out.has(only):
+		out.append(only)
+	if hero != null and is_instance_valid(hero) and hero.get("inv") != null:
+		for s in hero.inv.slots:
+			if s != null and not s.is_empty() and not out.has(int(s.id)):
+				out.append(int(s.id))
+	return out
+
+
+## E с вещью из сундука за тележкой (или с нынешним образцом) в лапе меняет образец сразу.
+func quick_sample(hero) -> bool:
+	return _can_sample(_shown_by(hero))
+
+
+## Хост и одиночная: образец груза id из окна (IDs.I.NONE — всё подряд). Груз выбирает хозяин
+## тележки. Ответ — ключ или Tr.pack.
+func set_sample_by(p, id: int) -> String:
+	if owner_uid >= 0 and not mine(p):
+		return Tr.pack("Груз выбирает хозяин тележки — %s.", [owner_nick if owner_nick != "" else Tr.word("другой игрок")])
+	if id == IDs.I.NONE:
+		if only == IDs.I.NONE:
+			return Tr.word("Тележка и так возит всё подряд.")
+		_set_only(IDs.I.NONE)
+		return Tr.word("Тележка снова возит всё подряд.")
+	if not DB.item_defs.has(id):
+		return ""
+	if id == only:
+		return Tr.pack("Тележка и так возит только: %s.", [Tr.word(DB.item_name(only), true)])
+	_set_only(id)
+	return Tr.pack("Тележка возит только: %s.", [Tr.word(DB.item_name(only), true)])
 
 
 ## Свободную тележку зовём повернуть в подсказке (на телефоне хвост после « · » плашка
@@ -284,7 +338,7 @@ func logic_hint() -> String:
 
 func status_pack() -> String:
 	var tail: String = Tr.pack(" Возит только: %s.", [Tr.word(DB.item_name(only), true)]) if only != IDs.I.NONE \
-			else Tr.word(" Чтобы возила одно — возьми такую вещь из сундука за ней и нажми E.")
+			else Tr.word(" Чтобы возила одно — нажми E у тележки и выбери груз.")
 	if worker > 0 and state == St.IDLE and (why == Why.NO_TARGET or why == Why.NO_SOURCE):
 		return Tr.join([super(), Tr.word(" Тележку можно повернуть: стрелка на столбике — куда везти."), tail], "")
 	# Сундук за спиной заперт (NetLapse): поворот и образец не помогут — нужен свой сундук.

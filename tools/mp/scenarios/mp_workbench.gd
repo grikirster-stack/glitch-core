@@ -3,12 +3,14 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##
 ## Верстак считает хост. Хост ставит клиенту верстак с сундуком и даёт ему стекло. Клиент
 ## показывает образец — E со стеклом в лапе: у хоста образец меняется, клиент видит его по
-## записи сети. Хост нанимает мастера: в сундуке пусто — клиент видит, какого припаса не
+## записи сети. Окно образца (ADR-007, этап 0): E с пустой лапой открывает его у клиента,
+## «без образца» и стекло из списка ставит хост (InvOp.NEURON), ответ — в окне клиента.
+## Хост нанимает мастера: в сундуке пусто — клиент видит, какого припаса не
 ## хватает (подсказка и доска хозяйства); хост кладёт песок — мастер делает стекло, клиент
 ## видит счёт за смену.
 
 const WAIT: float = 10.0
-const BARS: Array[String] = ["plan", "sampled", "short", "seen_short", "made", "done"]
+const BARS: Array[String] = ["plan", "sampled", "unsampled", "window", "short", "seen_short", "made", "done"]
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -47,6 +49,12 @@ func run_host() -> void:
 	await barrier("sampled", -1, 40.0)
 	ok("хост: E клиента со стеклом в лапе — образец стекло, стекло осталось у него", bench.sample == IDs.I.GLASS
 			and p0.inv.count_of(IDs.I.GLASS) == 1, DB.item_name(bench.sample))
+
+	# --- Окно образца у клиента: выбор ставит хост.
+	await barrier("unsampled", -1, 40.0)
+	ok("хост: «без образца» из окна клиента — образец снят", bench.sample == IDs.I.NONE, DB.item_name(bench.sample))
+	await barrier("window", -1, 40.0)
+	ok("хост: стекло из окна клиента — образец снова стекло", bench.sample == IDs.I.GLASS, DB.item_name(bench.sample))
 
 	# --- Мастер без припасов.
 	bench.hire(p0, 0)
@@ -104,6 +112,38 @@ func run_client(_i: int) -> void:
 	ok("c0: образец пришёл с хоста, хозяину сказано, что нужно", sampled and note_has("Образец — Стекло")
 			and note_has("песок × 2"))
 	await barrier("sampled")
+
+	# --- Окно образца: E с пустой лапой, «без образца», потом стекло из списка.
+	select_empty_slot()
+	aim(World.cell_to_world(bench_c))
+	await wait(0.3)
+	var panel: SamplePanel = UI.sample
+	await _press_e()
+	ok("c0: E с пустой лапой у своего верстака — окно образца", await wait_until(func() -> bool:
+		return panel.visible and panel.place == bench, WAIT))
+	panel.click(panel.cell_rect(0).get_center())
+	var cleared: bool = await wait_until(func() -> bool:
+		return bench.sample == IDs.I.NONE and panel.note.contains("Образец снят"), WAIT)
+	ok("c0: «без образца» — хост снял образец, ответ в окне клиента", cleared, panel.note)
+	await barrier("unsampled")
+	var gi: int = panel.choices().find(IDs.I.GLASS)
+	panel.scroll = 0
+	while gi >= 0 and not panel.cell_rect(gi).has_area() and panel.scroll < panel.max_scroll():
+		panel.scroll_by(1)
+	if gi >= 0:
+		panel.click(panel.cell_rect(gi).get_center())
+	var back: bool = await wait_until(func() -> bool:
+		return bench.sample == IDs.I.GLASS and panel.note.contains("песок × 2"), WAIT)
+	ok("c0: стекло из списка — образец снова стекло, сказано, что нужно мастеру", gi > 0 and back, panel.note)
+	key_event(KEY_ESCAPE)
+	await wait(0.15)
+	var esc_up: InputEventKey = InputEventKey.new()
+	esc_up.keycode = KEY_ESCAPE
+	esc_up.pressed = false
+	Input.parse_input_event(esc_up)
+	await wait(0.1)
+	ok("c0: Esc закрывает окно", not panel.visible)
+	await barrier("window")
 
 	# --- Мастеру не хватает песка.
 	await barrier("short", -1, 40.0)
