@@ -1984,6 +1984,8 @@ func _reset_world() -> void:
 	Game.mobs_in_scenario = false
 	Game.birds_in_scenario = false
 	Game.fatigue_in_scenario = false
+	# Вес удара (motion_feedback) — тоже только своему сценарию.
+	Game.feel_in_scenario = false
 	# Подарки рассвета (dawn_gift): герой с лишним прыжком и обзором — не всем.
 	Game.gifts_in_scenario = false
 	# Задачки заводного котика (clockwork_tasks): счёт пишет в профиль и говорит герою строкой —
