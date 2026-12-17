@@ -10,7 +10,9 @@ extends ScenarioBase
 ##  * не носит из сундука с замочком, из чужого сундука, из другого ящика заказа и из сундука за
 ##    краем зоны;
 ##  * ночь посреди ходки и снятый ящик вещь не съедают — она на земле у ящика;
-##  * доска хозяйства: строка носильщика; сохранение и запись сети.
+##  * доска хозяйства: строка носильщика; сохранение и запись сети;
+##  * «мастер ходит за припасами и относит заказ» — составом: ящик «песок» у верстака со своим
+##    носильщиком и дальний ящик «стекло» с носильщиком.
 
 var _row: int = 0
 var _bx: int = 0
@@ -32,6 +34,7 @@ func run() -> void:
 	await _sources()
 	await _interrupted()
 	await _board_save_net()
+	await _composition()
 	_cleanup()
 	player.invuln = 0.0
 	clear_input()
@@ -223,6 +226,44 @@ func _board_save_net() -> void:
 			and _ground_count(IDs.I.GLASS) >= ground0 + held, "в лапах было %d, на земле %d → %d (котик %d)" % [held,
 			ground0, _ground_count(IDs.I.GLASS), name_i])
 	_clear_ground()
+
+
+## «Мастер сам ходит за припасами и относит заказ» (ADR-007, этап 2) — составом: у верстака ящик
+## заказа «песок» со своим носильщиком приносит припасы из сундука зоны, а носильщик дальнего ящика
+## «стекло» уносит готовое из сундука у верстака.
+func _composition() -> void:
+	_cleanup()
+	_clear_ground()
+	await wait(0.2)
+	# Копилка посередине: и песок, и дальний ящик — в её зоне, но дальше шести клеток от верстака.
+	_place("Pail", 8)
+	var bench: WorkBench = _place("Bench", 9) as WorkBench
+	var supply: OrderBox = _place("OrderBox", 10) as OrderBox
+	var shelf: Chest = _place("Chest", 11) as Chest
+	var sand_far: Chest = _place("Chest", 16) as Chest
+	var want: OrderBox = _place("OrderBox", 2) as OrderBox
+	_fill(sand_far, IDs.I.SAND, 8)
+	bench.sample = IDs.I.GLASS
+	_order(supply, 0, IDs.I.SAND, 4)
+	_order(want, 0, IDs.I.GLASS, 1)
+	ok("песок и ящик «стекло» дальше шести клеток от верстака: сам мастер их не видит", not bench.stores().has(sand_far)
+			and bench.stores().has(supply) and bench.order_boxes(IDs.I.GLASS).is_empty())
+	supply.carrier.hire(player, 2)
+	var fetched: bool = await wait_until(func() -> bool: return supply.carrier.state == Workplace.St.WORK, 4.0)
+	await _finish(supply.carrier)
+	ok("носильщик ящика у верстака принёс песок из сундука зоны", fetched and supply.have(IDs.I.SAND) == 4
+			and chest_count(sand_far, IDs.I.SAND) == 4, "в ящике %d" % supply.have(IDs.I.SAND))
+	bench.hire(player, 3)
+	var made: bool = await wait_until(func() -> bool: return bench.state == Workplace.St.WORK, 4.0)
+	await _finish(bench)
+	ok("мастер сделал стекло из принесённого песка — оно в сундуке у верстака", made and chest_count(shelf, IDs.I.GLASS) >= 1,
+			"стекла у верстака %d" % chest_count(shelf, IDs.I.GLASS))
+	want.carrier.hire(player, 5)
+	var took: bool = await wait_until(func() -> bool: return want.carrier.state == Workplace.St.WORK, 4.0)
+	ok("носильщик дальнего ящика идёт за стеклом к сундуку у верстака", took and want.carrier.trip_cells == shelf.cell - want.cell,
+			str(want.carrier.trip_cells))
+	await _finish(want.carrier)
+	ok("заказ отнесён: стекло в дальнем ящике", want.have(IDs.I.GLASS) == 1, "в ящике %d" % want.have(IDs.I.GLASS))
 
 
 func _ground_count(id: int) -> int:
