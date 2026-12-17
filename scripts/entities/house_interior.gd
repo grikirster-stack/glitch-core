@@ -935,27 +935,41 @@ func interact(it: Dictionary, p) -> String:
 	return ""
 
 
-## Печь пекарни (Город котиков): мука, яйцо, вишни и уголь — вишнёвый пирог. Рецепт тот же,
-## что у своей печки (Oven.recipe), только пирог готов сразу: печь пекарни всегда горячая.
-## Считает тот, у кого инвентарь героя (одиночная, хост; клиенту — команда InvOp.BAKE).
-## Строка — что сказать: ключ или Tr.pack (переведёт тот, кто покажет; пирог готов — PIE_READY).
+## Печь пекарни (Город котиков): печёт то же, что своя печка (Oven.recipe), и выбирает так же —
+## по лапе героя (Oven.bake_for): вишня — вишнёвый пирог, яблоко — яблочный, кокос — печенье,
+## мука — хлеб; другое в лапе — вишнёвый пирог. Только готово сразу: печь пекарни всегда горячая.
+## Считает тот, у кого инвентарь героя (одиночная, хост; клиенту — команда InvOp.BAKE: лапу
+## прокси хост знает из ввода). Строка — что сказать: ключ или Tr.pack (переведёт тот, кто
+## покажет; выпечка готова — строка из BAKE_READY).
 static func bake(p) -> String:
 	if p == null or not is_instance_valid(p):
 		return ""
 	var inv: Inventory = p.get("inv")
-	var todo: Dictionary = Oven.plan(inv)
+	var b: int = Oven.bake_for(Oven.paw_id(p))
+	if b < 0:
+		b = Oven.PIE
+	var todo: Dictionary = Oven.plan(inv, {}, 1, b)
 	if not (todo["lack"] as Array).is_empty():
-		return Oven.lack_pack(todo["lack"])
+		return Oven.lack_pack(todo["lack"], b)
 	for row in todo["take"]:
 		inv.remove_id(int(row[0]), int(row[1]))
-	var left: int = inv.add(IDs.I.PIE, 1)
+	var item: int = Oven.item_of(b)
+	var left: int = inv.add(item, Oven.out_of(b))
 	if left > 0:
-		ItemEntity.drop(IDs.I.PIE, left, p.global_position)
-	return PIE_READY
+		ItemEntity.drop(item, left, p.global_position)
+	return String(BAKE_READY[Oven.bake_index(b)])
 
 
 ## Ответ печи пекарни, когда пирог вышел: по нему InvOps отличает «испекла» от «не хватает».
 const PIE_READY: String = "Пирог готов! Вишнёвый, с хрустящей корочкой. Ешь (ПКМ) или неси на праздник."   # i18n: таблица
+## Ответы печи пекарни по выпечке (номер — Oven.BAKES): вишнёвый пирог, яблочный, хлеб, печенье.
+# i18n: таблица
+const BAKE_READY: Array = [
+	PIE_READY,
+	"Пирог готов! Яблочный, румяный. Ешь (ПКМ) или неси на праздник.",
+	"Хлеб готов! Тёплый, с хрустящей корочкой. Ешь (ПКМ) или угости друзей.",
+	"Печенье готово! Целая горсть, с кокосовой стружкой. Ешь (ПКМ) или угости друзей.",
+]
 
 
 ## Ключ секретика: мир и дом (в профиле — один раз на мир). У домов Города котиков — мир и

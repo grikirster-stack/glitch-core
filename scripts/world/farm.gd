@@ -20,8 +20,12 @@ const NAMES: Array[String] = ["Сметанка", "Пушок", "Ириска", 
 ## Товары: [предмет, сколько, цена в рыбках, с какой звезды спрашивают, где продают].
 ## Цена — рыбка примерно за 15 секунд труда в товаре (docs/economy.md § 1; сверяет
 ## tools/economy_audit.py на всех краях). Плод — местный: в снегу вместо яблок шишки.
-## Где продают: "" — везде, название края — только в нём, ONLY_RUBBER — где растёт каучук.
+## Где продают: "" — везде, название края — только в нём, ONLY_RUBBER — где растёт каучук,
+## ONLY_APPLE и ONLY_PALM — где растут яблони и пальмы (яблочный пирог и кокосовое печенье:
+## их плоды местными не заменить, Oven.recipe).
 const ONLY_RUBBER: String = "plant:rubber"
+const ONLY_APPLE: String = "plant:apple"
+const ONLY_PALM: String = "plant:palm"
 const GOODS: Array = [
 	[IDs.I.APPLE, 5, 1, 1, ""], [IDs.I.CHERRY, 5, 1, 1, ""], [IDs.I.FLOWER, 6, 1, 1, ""],
 	[IDs.I.LOG, 8, 1, 1, ""], [IDs.I.COAL, 5, 1, 1, ""], [IDs.I.STONE, 8, 1, 1, ""],
@@ -31,6 +35,9 @@ const GOODS: Array = [
 	# Пирог (docs/cats.md, «Пирог своими лапами»): своя печка печёт его в любом краю. В Городе
 	# котиков пекарня — там пирог спрашивают всегда, в остальных краях — «с полки» (SHELF_FREE).
 	[IDs.I.PIE, 2, 2, 3, ""],
+	# Пекарня (#1203): хлеб, яблочный пирог и печенье своей печки — тоже «с полки»; хлеб — везде,
+	# яблочный пирог и печенье — где растут яблони и пальмы.
+	[IDs.I.BREAD, 2, 2, 3, ""], [IDs.I.APPLE_PIE, 2, 2, 3, ONLY_APPLE], [IDs.I.COOKIE, 6, 2, 3, ONLY_PALM],
 	# Резина (docs/rubber.md): сок — как плод, сера — как кристалл, блок — товар мастера.
 	[IDs.I.LATEX, 5, 1, 1, ONLY_RUBBER], [IDs.I.SULFUR, 4, 2, 3, ""],
 	[IDs.I.RUBBER, 4, 2, 4, ONLY_RUBBER],
@@ -40,7 +47,8 @@ const GOODS: Array = [
 ## требует их с того, кто ими не торгует (ушёл без товара — серия сгорела, каждый третий
 ## ушедший уносит сердечко). Положил в сундук — придут и за ними. Пирог пекут не все: он тоже
 ## «с полки» — кроме Города котиков, где пекарня и пирог спрашивают, как обычный товар.
-const SHELF_ONLY: Array = [IDs.I.LATEX, IDs.I.SULFUR, IDs.I.RUBBER, IDs.I.PIE]
+const SHELF_ONLY: Array = [IDs.I.LATEX, IDs.I.SULFUR, IDs.I.RUBBER, IDs.I.PIE, IDs.I.BREAD, IDs.I.APPLE_PIE,
+		IDs.I.COOKIE]
 ## Край, где товар «с полки» спрашивают и без запаса: предмет → край.
 const SHELF_FREE: Dictionary = {IDs.I.PIE: Biomes.CITY}
 ## Заказы дня по звёздам: цены четырёх покупателей. Сумма — доход за смену без серии.
@@ -342,6 +350,10 @@ static func sold_in(only: String, biome: String) -> bool:
 		return true
 	if only == ONLY_RUBBER:
 		return Biomes.rubber_grows(biome)
+	if only == ONLY_APPLE:
+		return Biomes.local_item(biome, IDs.I.APPLE) == IDs.I.APPLE
+	if only == ONLY_PALM:
+		return Biomes.local_item(biome, IDs.I.COCONUT) == IDs.I.COCONUT
 	return only == biome
 
 

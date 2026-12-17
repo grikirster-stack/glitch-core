@@ -231,6 +231,10 @@ msgid "Кокос"
 msgstr "Hindistan cevizi"
 
 #: scripts/autoload/db.gd
+msgid "Кокосовое печенье"
+msgstr "Kurabiye"
+
+#: scripts/autoload/db.gd
 msgid "Коллектор"
 msgstr "Toplayıcı"
 
@@ -737,6 +741,10 @@ msgid "Хлам"
 msgstr "Hurda"
 
 #: scripts/autoload/db.gd
+msgid "Хлеб"
+msgstr "Ekmek"
+
+#: scripts/autoload/db.gd
 msgid "Цветная лампа"
 msgstr "Renkli lamba"
 
@@ -795,6 +803,10 @@ msgstr "Enerji hücresi"
 #: scripts/autoload/db.gd
 msgid "Яблоко"
 msgstr "Elma"
+
+#: scripts/autoload/db.gd
+msgid "Яблочный пирог"
+msgstr "Elmalı turta"
 
 #: scripts/autoload/db.gd
 msgid "Яйцо"
@@ -6989,8 +7001,8 @@ msgid "Гондолу вешают у опоры с канатом. E у опо�
 msgstr "Gondol halatlı direğe asılır. Direkte E — bin; gondol uzaktaysa onu çağır"
 
 #: scripts/core/item_notes.gd
-msgid "Готовый пирог падает рядом, а если у печки стоит сундук — ложится в него"
-msgstr "Pişen turta yanına düşer; fırının yanında sandık varsa içine girer"
+msgid "Готовое ложится в сундук у печки или падает рядом. Тележка возит припасы сама"
+msgstr "Pişen, fırının yanındaki sandığa girer ya da yanına düşer. El arabası malzemeyi taşır"
 
 #: scripts/core/item_notes.gd
 msgid "Две опоры не дальше {cable_range} клеток соединяет трос: E у опоры с тросом в лапе"
@@ -7337,8 +7349,8 @@ msgid "Миска для лакомств. Червь съедает одно п
 msgstr "Atıştırmalık kâsesi. Solucan her seferden önce bir tane yer"
 
 #: scripts/core/item_notes.gd
-msgid "Мука для пирога: в печку вместе с яйцом, вишнями и углём"
-msgstr "Turta unu: yumurta, kiraz ve kömürle fırına"
+msgid "Мука для выпечки: пирогов, хлеба и печенья. С мукой в лапе печка печёт хлеб"
+msgstr "Turta, ekmek ve kurabiye unu. Patide un varken fırın ekmek pişirir"
 
 #: scripts/core/item_notes.gd
 msgid "Мышка пролезает в лаз высотой в клетку и бежит быстрее; тени, ниндзя и черви её не видят"
@@ -7457,8 +7469,8 @@ msgid "Первую береги: она нужна для каменного з
 msgstr "İlkini sakla: taş diş için gerekli. Üçü — kristal matkap için"
 
 #: scripts/core/item_notes.gd
-msgid "Печёт пироги: E — заложить муку, яйцо, вишни и уголь. Пирог выпадет сам"
-msgstr "Turta pişirir: E — un, yumurta, kiraz ve kömür koy. Turta kendi çıkar"
+msgid "Печёт пироги, хлеб и печенье — что в лапе, то и печёт. E — заложить припасы"
+msgstr "Turta, ekmek ve kurabiye pişirir — patide ne varsa onu. E — malzeme koy"
 
 #: scripts/core/item_notes.gd
 msgid "Плодовый сад держи подальше от пенька: срубленное дерево даёт плоды, только когда вырастет"
@@ -7813,20 +7825,28 @@ msgid "Съешь — вернёт 15 здоровья"
 msgstr "Ye — 15 sağlık verir"
 
 #: scripts/core/item_notes.gd
+msgid "Съешь — вернёт 15 здоровья. Из печки их выходит целая горсть — угости друзей"
+msgstr "Ye — 15 sağlık verir. Fırından bir avuç çıkar — arkadaşlarına ikram et"
+
+#: scripts/core/item_notes.gd
 msgid "Съешь — вернёт 20 здоровья. Червь и жители тоже любят яблоки"
 msgstr "Ye — 20 sağlık verir. Solucan ve sakinler de elma sever"
 
 #: scripts/core/item_notes.gd
-msgid "Съешь — вернёт 25 здоровья"
-msgstr "Ye — 25 sağlık verir"
+msgid "Съешь — вернёт 25 здоровья. С кокосом в лапе печка испечёт печенье"
+msgstr "Ye — 25 sağlık verir. Patide hindistan cevizi varken fırın kurabiye pişirir"
+
+#: scripts/core/item_notes.gd
+msgid "Съешь — вернёт 30 здоровья и прогонит усталость. Печётся из одной муки"
+msgstr "Ye — 30 sağlık verir, yorgunluğu alır. Yalnızca undan pişer"
+
+#: scripts/core/item_notes.gd
+msgid "Съешь — вернёт 50 здоровья и взбодрит. Пекут там, где растут яблони"
+msgstr "Ye — 50 sağlık verir, canlandırır. Elma ağacı olan yerde pişer"
 
 #: scripts/core/item_notes.gd
 msgid "Съешь — вернёт 50 здоровья. Червь после пирога носит больше"
 msgstr "Ye — 50 sağlık verir. Turtadan sonra solucan daha çok taşır"
-
-#: scripts/core/item_notes.gd
-msgid "Тележка возит припасы из сундука в печку: с работниками пекарня печёт сама"
-msgstr "El arabası sandıktan fırına malzeme taşır: işçilerle pastane kendi pişirir"
 
 #: scripts/core/item_notes.gd
 msgid "Товар клади в сундук рядом — возьмут сами или отдаст твой работник. E — отдать из рюкзака"
@@ -7909,6 +7929,10 @@ msgid "Чинит постройки: держи E с хламом в лапе. 
 msgstr "Yapıları onarır: patide hurdayla E'yi tut. Izgara da bundan yapılır"
 
 #: scripts/core/item_notes.gd
+msgid "Что в лапе — то и печёт: яблоко — яблочный пирог, кокос — печенье, мука — хлеб"
+msgstr "Patide ne varsa onu pişirir: elma — elmalı turta, hindistan cevizi — kurabiye, un — ekmek"
+
+#: scripts/core/item_notes.gd
 msgid "Шахта внизу, завод наверху — тот же канат лифтом: руда поднимается сама"
 msgstr "Aşağıda maden, yukarıda fabrika — aynı halat asansör olur: cevher kendi çıkar"
 
@@ -7935,6 +7959,18 @@ msgstr "kiralama kulübesi: yanında E"
 #: scripts/core/item_notes.gd
 msgid "зачерпни ведром воду или набери из дождевой бочки"
 msgstr "kovayla su al ya da yağmur fıçısından doldur"
+
+#: scripts/core/item_notes.gd
+msgid "испеки в печке с кокосом в лапе: мука, кокос и уголь"
+msgstr "patide hindistan cevizi, fırında: un ve kömür"
+
+#: scripts/core/item_notes.gd
+msgid "испеки в печке с мукой в лапе: мука и уголь"
+msgstr "patide un varken fırında pişir: un ve kömür"
+
+#: scripts/core/item_notes.gd
+msgid "испеки в печке с яблоком в лапе: мука, яйцо, яблоки, уголь"
+msgstr "patide elma varken fırında pişir: un, yumurta, elma, kömür"
 
 #: scripts/core/item_notes.gd
 msgid "испеки в печке: мука, яйцо, вишни и уголь"
@@ -8904,8 +8940,16 @@ msgid "Объявление: «Часы на башне идут верно. Н�
 msgstr "İlan: “Kule saati doğru çalışıyor. İnanmıyorsan çık da kendin bak.”"
 
 #: scripts/entities/house_interior.gd
+msgid "Печенье готово! Целая горсть, с кокосовой стружкой. Ешь (ПКМ) или угости друзей."
+msgstr "Kurabiyeler hazır! Bir avuç, hindistan cevizi rendeli. Ye (sağ tık) ya da arkadaşlarına ikram et."
+
+#: scripts/entities/house_interior.gd
 msgid "Пирог готов! Вишнёвый, с хрустящей корочкой. Ешь (ПКМ) или неси на праздник."
 msgstr "Turta hazır! Kirazlı, çıtır kabuklu. Ye (sağ tık) ya da bayrama götür."
+
+#: scripts/entities/house_interior.gd
+msgid "Пирог готов! Яблочный, румяный. Ешь (ПКМ) или неси на праздник."
+msgstr "Turta hazır! Elmalı, kızarmış. Ye (sağ tık) ya da bayrama götür."
 
 #: scripts/entities/house_interior.gd
 msgid "Раз монетка, два монетка… Мяу, сбился! Монетки тут — золотые рыбки."
@@ -8978,6 +9022,10 @@ msgstr "Karabaş sana harita gösterdi: Murgrad'ın çevresi mini haritada açı
 #: scripts/entities/house_interior.gd
 msgid "Флаг Города котиков: золотая рыбка на синем. Мяу-ура!"
 msgstr "Kedi Şehri'nin bayrağı: mavi üstünde altın balık. Miyav-yaşasın!"
+
+#: scripts/entities/house_interior.gd
+msgid "Хлеб готов! Тёплый, с хрустящей корочкой. Ешь (ПКМ) или угости друзей."
+msgstr "Ekmek hazır! Sıcacık, çıtır kabuklu. Ye (sağ tık) ya da arkadaşlarına ikram et."
 
 #: scripts/entities/house_interior.gd
 #: scripts/world/city_board.gd
@@ -11583,24 +11631,52 @@ msgid "[E] — в печку: %s"
 msgstr "[E] — fırına: %s"
 
 #: scripts/machines/oven.gd
+msgid "[E] — заложить ещё. Печенье печётся: %d %%"
+msgstr "[E] — daha koy. Kurabiye pişiyor: %%%d"
+
+#: scripts/machines/oven.gd
 msgid "[E] — заложить ещё. Пирог печётся: %d %%"
 msgstr "[E] — daha koy. Turta pişiyor: %%%d"
+
+#: scripts/machines/oven.gd
+msgid "[E] — заложить ещё. Хлеб печётся: %d %%"
+msgstr "[E] — daha koy. Ekmek pişiyor: %%%d"
+
+#: scripts/machines/oven.gd
+msgid "[E] — печенье: %s"
+msgstr "[E] — kurabiye: %s"
+
+#: scripts/machines/oven.gd
+msgid "[E] — хлеб: %s"
+msgstr "[E] — ekmek: %s"
+
+#: scripts/machines/oven.gd
+msgid "Для печенья нужно: %s. Не хватает: %s.%s"
+msgstr "Kurabiye için gerekenler: %s. Eksik: %s.%s"
 
 #: scripts/machines/oven.gd
 msgid "Для пирога нужно: %s. Не хватает: %s.%s"
 msgstr "Turta için gerekenler: %s. Eksik: %s.%s"
 
 #: scripts/machines/oven.gd
+msgid "Для хлеба нужно: %s. Не хватает: %s.%s"
+msgstr "Ekmek için gerekenler: %s. Eksik: %s.%s"
+
+#: scripts/machines/oven.gd
+msgid "Заложено! %s испечётся через %d секунд — и выпадет у печки."
+msgstr "Konuldu! %s %d saniyede pişer — ve fırının yanına düşer."
+
+#: scripts/machines/oven.gd
 msgid "Заложено! В печке припасов ещё на %s — испекутся следом."
 msgstr "Konuldu! Fırında %s daha malzeme var — sırayla pişer."
 
 #: scripts/machines/oven.gd
-msgid "Заложено! Пирог испечётся через %d секунд — и выпадет у печки."
-msgstr "Konuldu! Turta %d saniyede pişer — ve fırının yanına düşer."
+msgid "Печенье печётся: %d %%. Печка полна"
+msgstr "Kurabiye pişiyor: %%%d. Fırın dolu"
 
 #: scripts/machines/oven.gd
-msgid "Печка полна: припасов на %s. Пироги испекутся один за другим."
-msgstr "Fırın dolu: %s yetecek malzeme. Turtalar birbiri ardına pişer."
+msgid "Печка полна: припасов на %s — всё испечётся по очереди."
+msgstr "Fırın dolu: %s yetecek malzeme — hepsi sırayla pişer."
 
 #: scripts/machines/oven.gd
 msgid "Печка стоит после налёта. %s."
@@ -11615,8 +11691,26 @@ msgid "Пирог печётся: %d %%. Печка полна"
 msgstr "Turta pişiyor: %%%d. Fırın dolu"
 
 #: scripts/machines/oven.gd
+msgid "Припасы прошлой выпечки — снова в рюкзаке."
+msgstr "Önceki pişirmenin malzemeleri çantaya geri döndü."
+
+#: scripts/machines/oven.gd
+msgid "Хлеб печётся: %d %%. Печка полна"
+msgstr "Ekmek pişiyor: %%%d. Fırın dolu"
+
+#: scripts/machines/oven.gd
+msgid "буханку"
+msgid_plural "буханок"
+msgstr[0] "somun"
+msgstr[1] "somun"
+
+#: scripts/machines/oven.gd
 msgid "вишни — на сакурах"
 msgstr "kiraz — sakuralarda"
+
+#: scripts/machines/oven.gd
+msgid "кокосы — на пальмах"
+msgstr "hindistan cevizi — palmiyelerde"
 
 #: scripts/machines/oven.gd
 msgid "мука — из колосков, лапками"
@@ -11629,8 +11723,18 @@ msgstr[0] "turta"
 msgstr[1] "turta"
 
 #: scripts/machines/oven.gd
+msgid "противень"
+msgid_plural "противней"
+msgstr[0] "tepsi"
+msgstr[1] "tepsi"
+
+#: scripts/machines/oven.gd
 msgid "уголь — в земле"
 msgstr "kömür — toprakta"
+
+#: scripts/machines/oven.gd
+msgid "яблоки — на яблонях"
+msgstr "elma — elma ağaçlarında"
 
 #: scripts/machines/oven.gd
 msgid "яйца — в гнёздах пыхтунов"

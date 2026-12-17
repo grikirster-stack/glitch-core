@@ -616,10 +616,11 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 			var said: String = p.net_nap(int(a["npc"]))
 			return {"ok": said != "", "text": said, "chest": null}
 		Op.BAKE:
-			# Печь пекарни Города котиков: вишни и уголь — из инвентаря героя клиента (хост).
-			# Ответ — ключ или Tr.pack: переведёт клиент; испекла — ключ PIE_READY.
+			# Печь пекарни Города котиков: припасы — из инвентаря героя клиента (хост), выпечку
+			# выбирает его лапа (выбранную ячейку прокси хост знает из ввода). Ответ — ключ или
+			# Tr.pack: переведёт клиент; испекла — ключ из HouseInterior.BAKE_READY.
 			var baked: String = HouseInterior.bake(p)
-			return {"ok": baked == HouseInterior.PIE_READY, "text": baked, "chest": null}
+			return {"ok": HouseInterior.BAKE_READY.has(baked), "text": baked, "chest": null}
 		Op.RENT:
 			# Вещь за рыбки: рыбки клиент отдал из своего кошелька — хост кладёт предмет.
 			# Лавка Города котиков (CityShop): герой стоит в лавке, где такое продают.

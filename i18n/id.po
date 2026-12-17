@@ -231,6 +231,10 @@ msgid "Кокос"
 msgstr "Kelapa"
 
 #: scripts/autoload/db.gd
+msgid "Кокосовое печенье"
+msgstr "Kue kelapa"
+
+#: scripts/autoload/db.gd
 msgid "Коллектор"
 msgstr "Pengumpul"
 
@@ -737,6 +741,10 @@ msgid "Хлам"
 msgstr "Rongsokan"
 
 #: scripts/autoload/db.gd
+msgid "Хлеб"
+msgstr "Roti"
+
+#: scripts/autoload/db.gd
 msgid "Цветная лампа"
 msgstr "Lampu warna"
 
@@ -795,6 +803,10 @@ msgstr "Sel energi"
 #: scripts/autoload/db.gd
 msgid "Яблоко"
 msgstr "Apel"
+
+#: scripts/autoload/db.gd
+msgid "Яблочный пирог"
+msgstr "Pai apel"
 
 #: scripts/autoload/db.gd
 msgid "Яйцо"
@@ -6982,8 +6994,8 @@ msgid "Гондолу вешают у опоры с канатом. E у опо�
 msgstr "Gondola digantung di tiang berkabel. E di tiang — naik, atau panggil kalau jauh"
 
 #: scripts/core/item_notes.gd
-msgid "Готовый пирог падает рядом, а если у печки стоит сундук — ложится в него"
-msgstr "Pai matang jatuh di dekatnya, atau masuk ke peti kalau ada peti di samping oven"
+msgid "Готовое ложится в сундук у печки или падает рядом. Тележка возит припасы сама"
+msgstr "Hasilnya masuk peti di samping oven atau jatuh di dekatnya. Gerobak membawa bahan sendiri"
 
 #: scripts/core/item_notes.gd
 msgid "Две опоры не дальше {cable_range} клеток соединяет трос: E у опоры с тросом в лапе"
@@ -7330,8 +7342,8 @@ msgid "Миска для лакомств. Червь съедает одно п
 msgstr "Mangkuk camilan. Cacing makan satu sebelum tiap perjalanan"
 
 #: scripts/core/item_notes.gd
-msgid "Мука для пирога: в печку вместе с яйцом, вишнями и углём"
-msgstr "Tepung untuk pai: ke oven bersama telur, ceri, dan batu bara"
+msgid "Мука для выпечки: пирогов, хлеба и печенья. С мукой в лапе печка печёт хлеб"
+msgstr "Tepung untuk pai, roti, dan kue. Pegang tepung di oven — jadi roti"
 
 #: scripts/core/item_notes.gd
 msgid "Мышка пролезает в лаз высотой в клетку и бежит быстрее; тени, ниндзя и черви её не видят"
@@ -7450,8 +7462,8 @@ msgid "Первую береги: она нужна для каменного з
 msgstr "Simpan yang pertama: untuk gigi batu. Tiga untuk bor kristal"
 
 #: scripts/core/item_notes.gd
-msgid "Печёт пироги: E — заложить муку, яйцо, вишни и уголь. Пирог выпадет сам"
-msgstr "Memanggang pai: E — masukkan tepung, telur, ceri, batu bara. Pai keluar sendiri"
+msgid "Печёт пироги, хлеб и печенье — что в лапе, то и печёт. E — заложить припасы"
+msgstr "Memanggang pai, roti, dan kue — sesuai yang kamu pegang. E — masukkan bahan"
 
 #: scripts/core/item_notes.gd
 msgid "Плодовый сад держи подальше от пенька: срубленное дерево даёт плоды, только когда вырастет"
@@ -7806,20 +7818,28 @@ msgid "Съешь — вернёт 15 здоровья"
 msgstr "Makan — pulih 15 kesehatan"
 
 #: scripts/core/item_notes.gd
+msgid "Съешь — вернёт 15 здоровья. Из печки их выходит целая горсть — угости друзей"
+msgstr "Makan — pulih 15 kesehatan. Dari oven keluar segenggam — bagi ke teman"
+
+#: scripts/core/item_notes.gd
 msgid "Съешь — вернёт 20 здоровья. Червь и жители тоже любят яблоки"
 msgstr "Makan — pulih 20 kesehatan. Cacing dan warga juga suka apel"
 
 #: scripts/core/item_notes.gd
-msgid "Съешь — вернёт 25 здоровья"
-msgstr "Makan — pulih 25 kesehatan"
+msgid "Съешь — вернёт 25 здоровья. С кокосом в лапе печка испечёт печенье"
+msgstr "Makan — pulih 25 kesehatan. Pegang kelapa di oven — jadi kue"
+
+#: scripts/core/item_notes.gd
+msgid "Съешь — вернёт 30 здоровья и прогонит усталость. Печётся из одной муки"
+msgstr "Makan — pulih 30 kesehatan dan hilang lelah. Dipanggang dari tepung saja"
+
+#: scripts/core/item_notes.gd
+msgid "Съешь — вернёт 50 здоровья и взбодрит. Пекут там, где растут яблони"
+msgstr "Makan — pulih 50 kesehatan dan segar. Dipanggang di tempat pohon apel tumbuh"
 
 #: scripts/core/item_notes.gd
 msgid "Съешь — вернёт 50 здоровья. Червь после пирога носит больше"
 msgstr "Makan — pulih 50 kesehatan. Setelah pai cacing membawa lebih banyak"
-
-#: scripts/core/item_notes.gd
-msgid "Тележка возит припасы из сундука в печку: с работниками пекарня печёт сама"
-msgstr "Gerobak membawa bahan dari peti ke oven: dengan pekerja, toko roti jalan sendiri"
 
 #: scripts/core/item_notes.gd
 msgid "Товар клади в сундук рядом — возьмут сами или отдаст твой работник. E — отдать из рюкзака"
@@ -7902,6 +7922,10 @@ msgid "Чинит постройки: держи E с хламом в лапе. 
 msgstr "Memperbaiki bangunan: tahan E sambil pegang rongsokan. Juga bahan jeruji"
 
 #: scripts/core/item_notes.gd
+msgid "Что в лапе — то и печёт: яблоко — яблочный пирог, кокос — печенье, мука — хлеб"
+msgstr "Oven memanggang yang kamu pegang: apel — pai apel, kelapa — kue, tepung — roti"
+
+#: scripts/core/item_notes.gd
 msgid "Шахта внизу, завод наверху — тот же канат лифтом: руда поднимается сама"
 msgstr "Tambang di bawah, pabrik di atas — kabel yang sama jadi lift: bijih naik sendiri"
 
@@ -7928,6 +7952,18 @@ msgstr "pondok sewa: E di dekatnya"
 #: scripts/core/item_notes.gd
 msgid "зачерпни ведром воду или набери из дождевой бочки"
 msgstr "ciduk air dengan ember atau isi dari tong hujan"
+
+#: scripts/core/item_notes.gd
+msgid "испеки в печке с кокосом в лапе: мука, кокос и уголь"
+msgstr "panggang sambil pegang kelapa: tepung, kelapa, batu bara"
+
+#: scripts/core/item_notes.gd
+msgid "испеки в печке с мукой в лапе: мука и уголь"
+msgstr "panggang di oven sambil pegang tepung: tepung dan batu bara"
+
+#: scripts/core/item_notes.gd
+msgid "испеки в печке с яблоком в лапе: мука, яйцо, яблоки, уголь"
+msgstr "panggang sambil pegang apel: tepung, telur, apel, batu bara"
 
 #: scripts/core/item_notes.gd
 msgid "испеки в печке: мука, яйцо, вишни и уголь"
@@ -8896,8 +8932,16 @@ msgid "Объявление: «Часы на башне идут верно. Н�
 msgstr "Pengumuman: “Jam menara selalu tepat. Tak percaya? Naik dan lihat sendiri.”"
 
 #: scripts/entities/house_interior.gd
+msgid "Печенье готово! Целая горсть, с кокосовой стружкой. Ешь (ПКМ) или угости друзей."
+msgstr "Kue sudah matang! Segenggam, dengan parutan kelapa. Makan (klik kanan) atau traktir teman."
+
+#: scripts/entities/house_interior.gd
 msgid "Пирог готов! Вишнёвый, с хрустящей корочкой. Ешь (ПКМ) или неси на праздник."
 msgstr "Pai sudah matang! Ceri, kulitnya renyah. Makan (klik kanan) atau bawa ke pesta."
+
+#: scripts/entities/house_interior.gd
+msgid "Пирог готов! Яблочный, румяный. Ешь (ПКМ) или неси на праздник."
+msgstr "Pai sudah matang! Apel, kecokelatan. Makan (klik kanan) atau bawa ke pesta."
 
 #: scripts/entities/house_interior.gd
 msgid "Раз монетка, два монетка… Мяу, сбился! Монетки тут — золотые рыбки."
@@ -8970,6 +9014,10 @@ msgstr "Arang menunjukkan peta: sekitar Murgrad kini terbuka di peta mini!"
 #: scripts/entities/house_interior.gd
 msgid "Флаг Города котиков: золотая рыбка на синем. Мяу-ура!"
 msgstr "Bendera Kota Kucing: ikan emas di atas biru. Meong-hore!"
+
+#: scripts/entities/house_interior.gd
+msgid "Хлеб готов! Тёплый, с хрустящей корочкой. Ешь (ПКМ) или угости друзей."
+msgstr "Roti sudah matang! Hangat, kulitnya renyah. Makan (klik kanan) atau traktir teman."
 
 #: scripts/entities/house_interior.gd
 #: scripts/world/city_board.gd
@@ -11570,24 +11618,52 @@ msgid "[E] — в печку: %s"
 msgstr "[E] — ke oven: %s"
 
 #: scripts/machines/oven.gd
+msgid "[E] — заложить ещё. Печенье печётся: %d %%"
+msgstr "[E] — tambah lagi. Kue dipanggang: %d %%"
+
+#: scripts/machines/oven.gd
 msgid "[E] — заложить ещё. Пирог печётся: %d %%"
 msgstr "[E] — tambah lagi. Pai dipanggang: %d %%"
+
+#: scripts/machines/oven.gd
+msgid "[E] — заложить ещё. Хлеб печётся: %d %%"
+msgstr "[E] — tambah lagi. Roti dipanggang: %d %%"
+
+#: scripts/machines/oven.gd
+msgid "[E] — печенье: %s"
+msgstr "[E] — kue: %s"
+
+#: scripts/machines/oven.gd
+msgid "[E] — хлеб: %s"
+msgstr "[E] — roti: %s"
+
+#: scripts/machines/oven.gd
+msgid "Для печенья нужно: %s. Не хватает: %s.%s"
+msgstr "Untuk kue butuh: %s. Kurang: %s.%s"
 
 #: scripts/machines/oven.gd
 msgid "Для пирога нужно: %s. Не хватает: %s.%s"
 msgstr "Untuk pai butuh: %s. Kurang: %s.%s"
 
 #: scripts/machines/oven.gd
+msgid "Для хлеба нужно: %s. Не хватает: %s.%s"
+msgstr "Untuk roti butuh: %s. Kurang: %s.%s"
+
+#: scripts/machines/oven.gd
+msgid "Заложено! %s испечётся через %d секунд — и выпадет у печки."
+msgstr "Dimasukkan! %s matang dalam %d detik — dan jatuh di dekat oven."
+
+#: scripts/machines/oven.gd
 msgid "Заложено! В печке припасов ещё на %s — испекутся следом."
 msgstr "Dimasukkan! Di oven masih ada bahan untuk %s — dipanggang berikutnya."
 
 #: scripts/machines/oven.gd
-msgid "Заложено! Пирог испечётся через %d секунд — и выпадет у печки."
-msgstr "Dimasukkan! Pai matang dalam %d detik — dan jatuh di dekat oven."
+msgid "Печенье печётся: %d %%. Печка полна"
+msgstr "Kue dipanggang: %d %%. Oven penuh"
 
 #: scripts/machines/oven.gd
-msgid "Печка полна: припасов на %s. Пироги испекутся один за другим."
-msgstr "Oven penuh: bahan untuk %s. Pai dipanggang satu per satu."
+msgid "Печка полна: припасов на %s — всё испечётся по очереди."
+msgstr "Oven penuh: bahan untuk %s — semua dipanggang bergiliran."
 
 #: scripts/machines/oven.gd
 msgid "Печка стоит после налёта. %s."
@@ -11602,8 +11678,25 @@ msgid "Пирог печётся: %d %%. Печка полна"
 msgstr "Pai dipanggang: %d %%. Oven penuh"
 
 #: scripts/machines/oven.gd
+msgid "Припасы прошлой выпечки — снова в рюкзаке."
+msgstr "Bahan panggangan sebelumnya kembali ke ransel."
+
+#: scripts/machines/oven.gd
+msgid "Хлеб печётся: %d %%. Печка полна"
+msgstr "Roti dipanggang: %d %%. Oven penuh"
+
+#: scripts/machines/oven.gd
+msgid "буханку"
+msgid_plural "буханок"
+msgstr[0] "roti"
+
+#: scripts/machines/oven.gd
 msgid "вишни — на сакурах"
 msgstr "ceri — di pohon sakura"
+
+#: scripts/machines/oven.gd
+msgid "кокосы — на пальмах"
+msgstr "kelapa — di pohon kelapa"
 
 #: scripts/machines/oven.gd
 msgid "мука — из колосков, лапками"
@@ -11615,8 +11708,17 @@ msgid_plural "пирогов"
 msgstr[0] "pai"
 
 #: scripts/machines/oven.gd
+msgid "противень"
+msgid_plural "противней"
+msgstr[0] "loyang"
+
+#: scripts/machines/oven.gd
 msgid "уголь — в земле"
 msgstr "batu bara — di dalam tanah"
+
+#: scripts/machines/oven.gd
+msgid "яблоки — на яблонях"
+msgstr "apel — di pohon apel"
 
 #: scripts/machines/oven.gd
 msgid "яйца — в гнёздах пыхтунов"
