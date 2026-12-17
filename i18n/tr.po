@@ -7745,8 +7745,8 @@ msgid "Пропускает луч дальше с опозданием: от 0,
 msgstr "Işını gecikmeyle geçirir: 0,1 ile 2 saniye arası"
 
 #: scripts/core/item_notes.gd
-msgid "Пропускает луч днём, ночью или когда рядом враг. E — что замечать"
-msgstr "Işını gündüz, gece ya da düşman yakınken geçirir. E — neye baksın"
+msgid "Пропускает луч днём, ночью, при враге или у полного ящика. E — что замечать"
+msgstr "Işını gündüz, gece, düşman varken ya da sandık doluyken geçirir. E — neye baksın"
 
 #: scripts/core/item_notes.gd
 msgid "Пропускает луч только своего цвета. E — сменить цвет"
@@ -10585,6 +10585,12 @@ msgstr "DÜŞMAN"
 msgid "Датчик «%s»: %s · [E] — режим"
 msgstr "Sensör “%s”: %s · [E] — mod"
 
+#. подпись клетки в тетради схем: режим заслонки «ДА»/«НЕ», режим датчика — заглавными, коротко
+#: scripts/machines/beam_sensor.gd
+#: scripts/world/ghost_plan.gd
+msgid "ЯЩИК"
+msgstr "SANDIK"
+
 #: scripts/machines/beam_sensor.gd
 msgid "луч идёт днём"
 msgstr "ışın gündüz geçer"
@@ -10596,6 +10602,10 @@ msgstr "ışın gece geçer"
 #: scripts/machines/beam_sensor.gd
 msgid "луч идёт при враге"
 msgstr "ışın düşman varken geçer"
+
+#: scripts/machines/beam_sensor.gd
+msgid "полон — луч идёт"
+msgstr "dolu — ışın geçer"
 
 #: scripts/machines/burner.gd
 msgid " В рюкзак вернулось: %s."
