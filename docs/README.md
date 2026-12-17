@@ -92,6 +92,7 @@
 | Документ | О чём |
 |---|---|
 | [video_publishing.md](video_publishing.md) | Как публикуются ролики |
+| [video_instagram_shorts.md](video_instagram_shorts.md) | Шесть игровых сцен для Reels и YouTube Shorts, реплики, тайминг и проверка монтажа |
 | [video_physics/README.md](video_physics/README.md) | «Физика с котиками Мурры»: план серии из 62 коротких роликов · [карточки серий](video_physics/episodes.md) |
 | [video_informatics/README.md](video_informatics/README.md) | «Информатика с котиками Мурры»: план на 51 серию и 12 длинных выпусков · [карточки серий](video_informatics/episodes.md) |
 | [video_robotics/README.md](video_robotics/README.md) | «Робототехника с котиками»: план на 24 серии, сверка со снятым и пилот R01 |
