@@ -559,9 +559,9 @@ var _press_dragged: bool = false
 const TAP_SLOP: float = 12.0
 
 
-## Отпустили там же, где нажали, и не листали — тап. На странице «Хозяйство» тап по строке «?»
-## показывает дорогу; нажатием его не сделать: палец, который листает доску, тоже начинает с
-## нажатия на строку.
+## Отпустили там же, где нажали, и не листали — тап. На странице «Хозяйство» тап по строке
+## постройки показывает дорогу; нажатием его не сделать: палец, который листает доску, тоже
+## начинает с нажатия на строку.
 func _release(pos: Vector2) -> void:
 	var tapped: bool = _press_at != Vector2.INF and not _press_dragged and pos.distance_to(_press_at) <= TAP_SLOP
 	_press_at = Vector2.INF
@@ -569,15 +569,20 @@ func _release(pos: Vector2) -> void:
 		_farm_tap(pos)
 
 
-## Тап по строке «?»: журнал закрывается, а карточка «Сейчас» ведёт к этой постройке — что с
-## ней и стрелка у края экрана с числом шагов (HUD.lead_to_call). Остальные строки, подсказки
-## и зов без места (копилки ещё нет) дороги не показывают.
+## Тап по строке постройки: журнал закрывается, а карточка «Сейчас» ведёт к этой постройке —
+## что с ней и стрелка у края экрана с числом шагов. Строка «?» — как зов (HUD.lead_to_call,
+## «Зовёт: …»), остальные — «Дорога: …» (HUD.lead_to_row): раньше дорогу показывали только
+## строки «?». Заголовки, подсказки и строка без места (копилки ещё нет) дороги не показывают.
 func _farm_tap(pos: Vector2) -> void:
 	var row: Dictionary = farm_row_at(pos)
-	if row.is_empty() or int(row["mark"]) != FarmBoard.Mark.ASK or (row["cell"] as Vector2i).x < 0:
+	if row.is_empty() or (row["cell"] as Vector2i).x < 0:
 		return
 	var hud = UI.hud
-	if hud != null and is_instance_valid(hud) and hud.lead_to_call(FarmBoard.call_key(row)):
+	if hud == null or not is_instance_valid(hud):
+		return
+	var led: bool = hud.lead_to_call(FarmBoard.call_key(row)) if int(row["mark"]) == FarmBoard.Mark.ASK \
+			else hud.lead_to_row(row)
+	if led:
 		close()
 
 
@@ -685,8 +690,8 @@ static func footer_text(p_page: String, touch: bool) -> String:
 			return Tr.s("Тап по предмету — что это и где взять   палец — листать") if touch \
 					else Tr.s("ЛКМ по предмету — что это и где взять   колесо — листать   J/ESC — закрыть")
 		PAGE_FARM:
-			return Tr.s("Тап по строке «?» — покажу дорогу   палец — листать   × — закрыть") if touch \
-					else Tr.s("ЛКМ по строке «?» — покажу дорогу   колесо — листать   J/ESC — закрыть")
+			return Tr.s("Тап по строке — покажу дорогу   палец — листать   × — закрыть") if touch \
+					else Tr.s("ЛКМ по строке — покажу дорогу   колесо — листать   J/ESC — закрыть")
 		PAGE_WORLD:
 			return Tr.s("Новые записи — сверху   палец — листать   × — закрыть") if touch \
 					else Tr.s("Новые записи — сверху   колесо — листать   J/ESC — закрыть")
@@ -1058,11 +1063,13 @@ func _draw_farm_row(font: Font, r: Rect2, line: Dictionary) -> void:
 	var fade: float = FARM_FAR_ALPHA if bool(row.get("far", false)) else 1.0
 	var first_h: float = FARM_ROW
 	var mid: float = r.position.y + floorf(first_h * 0.5)
+	# Строка с местом — ещё и кнопка «покажи дорогу» (_farm_tap): под курсором она ярче.
+	var hot: bool = not UI.touch_on and (row["cell"] as Vector2i).x >= 0 and r.has_point(get_local_mouse_position())
 	if mark == FarmBoard.Mark.ASK:
-		# Строка «?» — ещё и кнопка «покажи дорогу» (_farm_tap): под курсором она ярче.
-		var hot: bool = not UI.touch_on and (row["cell"] as Vector2i).x >= 0 and r.has_point(get_local_mouse_position())
 		draw_rect(Rect2(r.position.x, r.position.y + 1.0, r.size.x, r.size.y - 2.0),
 				Color(1.0, 0.7, 0.3, (0.14 if hot else 0.07) * fade))
+	elif hot:
+		draw_rect(Rect2(r.position.x, r.position.y + 1.0, r.size.x, r.size.y - 2.0), Color(1.0, 1.0, 1.0, 0.06))
 	_draw_farm_mark(font, Vector2(r.position.x + 9.0, mid), mark, fade)
 	var tex: ImageTexture = DB.item_texture(int(row["icon"])) if int(row["icon"]) >= 0 else null
 	if tex != null:

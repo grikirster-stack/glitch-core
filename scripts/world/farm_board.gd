@@ -82,6 +82,8 @@ static func _by_cell(a, b) -> bool:
 	return ca.x < cb.x or (ca.x == cb.x and ca.y < cb.y)
 
 
+## Строка доски. cell — где постройка (-1, -1 — места нет). Строка о вещи, а не о самой
+## постройке (заказ в ящике, «Завтра спросят», посылка), ещё и называет постройку: "place".
 static func _row(icon: int, name: String, text: String, mark: int, num: String = "", cell: Vector2i = Vector2i(-1, -1)) -> Dictionary:
 	return {"icon": icon, "name": name, "text": text, "mark": mark, "num": num, "cell": cell, "hint": false}
 
@@ -193,6 +195,13 @@ static func out_of_sight(hero, cell: Vector2i) -> bool:
 static func call_key(row: Dictionary) -> String:
 	var c: Vector2i = row["cell"]
 	return "%d,%d|%s|%s" % [c.x, c.y, String(row["name"]), String(row.get("why", row["text"]))]
+
+
+## Кого назвать в дороге к строке (HUD: «Дорога: …»): постройку, к которой ведёт стрелка.
+## Строка о самой постройке — её подпись (у работника — имя: «Уголёк · корзина» → «Уголёк»);
+## строка о вещи — постройка на её месте («Горам» на почте → «Ракета»).
+static func place_title(row: Dictionary) -> String:
+	return String(row.get("place", String(row.get("name", "")).get_slice(" · ", 0)))
 
 
 ## Текст строки доски, как его показывает журнал: у строки «?» в конце — где зовущий.
@@ -374,9 +383,11 @@ static func _orders(boxes: Array) -> Dictionary:
 			total += 1
 			if lying >= want:
 				met += 1
-			rows.append(_row(id, Tr.s(DB.item_name(id)), Tr.s("заказ набран") if lying >= want
+			var item_row: Dictionary = _row(id, Tr.s(DB.item_name(id)), Tr.s("заказ набран") if lying >= want
 					else Tr.s("не хватает %d: несут и делают работники рядом") % (want - lying),
-					Mark.OK if lying >= want else Mark.IDLE, Tr.s("%d из %d") % [lying, want], box.cell))
+					Mark.OK if lying >= want else Mark.IDLE, Tr.s("%d из %d") % [lying, want], box.cell)
+			item_row["place"] = Tr.s("Ящик заказа")
+			rows.append(item_row)
 	return {"title": Tr.s("ЗАКАЗЫ"), "note": (Tr.s("набрано %d из %d") % [met, total]) if total > 0 else "", "rows": rows}
 
 
@@ -469,10 +480,15 @@ static func _stall(s: Stall) -> Dictionary:
 	elif not s.has_chest:
 		text = Tr.s("поставь рядом сундук с товаром — будут брать сами")
 		mark = Mark.ASK
-	rows.append(_row(IDs.I.STALL, Tr.s("Покупатели"), text, mark,
-			Tr.s("%d из %d") % [s.came, s.plan_size] if s.plan_size > 0 else "", s.cell))
+	var place: String = Tr.s(DB.item_name(IDs.I.STALL))
+	var buyers: Dictionary = _row(IDs.I.STALL, Tr.s("Покупатели"), text, mark,
+			Tr.s("%d из %d") % [s.came, s.plan_size] if s.plan_size > 0 else "", s.cell)
+	buyers["place"] = place
+	rows.append(buyers)
 	if not s.forecast.is_empty():
-		rows.append(_row(int(s.forecast[0]), Tr.s("Завтра спросят"), Farm.names_text(s.forecast), Mark.INFO, "", s.cell))
+		var next: Dictionary = _row(int(s.forecast[0]), Tr.s("Завтра спросят"), Farm.names_text(s.forecast), Mark.INFO, "", s.cell)
+		next["place"] = place
+		rows.append(next)
 	var series: String = Farm.mult_text(s.streak)
 	return {"title": Tr.s("ПРИЛАВОК"), "note": (Tr.s("серия %d, рыбок %s") % [s.streak, series]) if series != "" else "", "rows": rows}
 
@@ -531,8 +547,10 @@ static func _mail(pad: MailPad) -> Dictionary:
 			to = Tr.s(to)   # имя края в дательном падеже — таблица Mail.TO, переводит доска
 		# Подпись строки — с заглавной: по-английски имя края идёт без предлога («the Mountains»).
 		to = Tr.cap(to)
-		rows.append(_row(int(o[1]), to, "%s × %d — %s" % [Tr.s(DB.item_name(int(o[1]))),
-				int(o[2]), where], Mark.OK if is_ready else Mark.IDLE, pay, pad.cell))
+		var parcel: Dictionary = _row(int(o[1]), to, "%s × %d — %s" % [Tr.s(DB.item_name(int(o[1]))),
+				int(o[2]), where], Mark.OK if is_ready else Mark.IDLE, pay, pad.cell)
+		parcel["place"] = Tr.s("Ракета")
+		rows.append(parcel)
 	return {"title": Tr.s("ПОЧТА"), "note": "", "rows": rows}
 
 
