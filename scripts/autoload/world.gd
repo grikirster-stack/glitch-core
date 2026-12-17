@@ -2109,6 +2109,28 @@ func _place_yard(bx: int) -> void:
 			if DB.tile_solid(get_tile(c.x, c.y)):
 				continue   # клетку лагеря дерево не закрашивает
 			set_tile_raw(c.x, c.y, HomeYard.tile_of(ch))
+	_place_yard_toys(camp)
+
+
+## Яблоня двора (этап Д3а): последняя в списке растений, стоит, пока стоит двор (null — её нет).
+var yard_apple: Plant = null
+
+
+## Занятия первой минуты (ADR-012, этап Д3а): батут и лужа с рыбкой — клетки площадки лагеря
+## слева от ядра (HomeYard.toy_cells); землю за площадкой двор не трогает. Лужа — последняя
+## запись World.lakes, со своим пределом рыбы: рыбок в ней видно (WaterLife), ловятся лапкой из
+## её запаса (Fishery). Озёра мира к этому шагу уже вырыты, живность в них заселена — заселяем
+## заново тем же ГСЧ: у озёр она прежняя, а в луже прибавилась рыбка. Яблоню ставит
+## _place_plants — последней в списке растений.
+func _place_yard_toys(camp: Vector2i) -> void:
+	var toys: Dictionary = HomeYard.toy_cells(camp)
+	for c in toys:
+		set_tile_raw(c.x, c.y, int(toys[c]))
+	lakes.append(HomeYard.pond_lake(camp))
+	if not is_instance_valid(water_life):
+		water_life = WaterLife.new()
+		add_world_node(water_life)
+	water_life.populate(int(world_seed) ^ LAKE_SALT)
 
 
 ## Герой в клетке c: с макушки Большого дерева карта открывается далеко — полосой над
@@ -7881,6 +7903,14 @@ func _place_plants() -> void:
 	# растений остаются теми же. В свой мир сервера с собственным списком растений не идут.
 	if Biomes.native_trees(biome) and own_kinds.is_empty():
 		_fill_trees(taken)
+	# Яблоня двора у Большого дерева (ADR-012, этап Д3а) — после всех: номера прежних растений
+	# остаются теми же. Встаёт на ровной траве площадки лагеря, со спелыми яблоками; в мире без
+	# двора (глава, другой край, свой мир сервера) её нет, а в файле, записанном до двора, она
+	# не встаёт (apply_plant_specs).
+	yard_apple = null
+	if yard_stands():
+		yard_apple = _add_plant("apple", beacon_cell.x + HomeYard.APPLE_X, beacon_cell.y + 1)
+		yard_apple.late = true
 
 
 ## Сколько сакур, яблонь и пальм в мире самое меньшее. Обычно их 21–30, но на части сидов рельеф
@@ -8812,6 +8842,10 @@ func apply_plant_specs(specs: Array) -> void:
 			continue
 		var at: Vector2i = world_to_cell((q as Plant).global_position)
 		var room: bool = _plant_room(at) if (q as Plant).kind == "rubber" or (q as Plant).late else _small_plant_room(at)
+		# Яблоня двора у Большого дерева (ADR-012, этап Д3а) — только при дворе: в файле,
+		# записанном до него, клеток дерева нет.
+		if q == yard_apple and not yard_stands():
+			room = false
 		if not room:
 			(q as Plant).alive = false
 

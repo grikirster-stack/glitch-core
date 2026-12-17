@@ -33,15 +33,17 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
-## Заселить озёра мира (World.lakes).
+## Заселить озёра мира (World.lakes). Лужа двора у Большого дерева (ADR-012, этап Д3а) —
+## последняя запись, в ней одна рыбка и без рачков (HomeYard.POND_CRITTERS).
 func populate(seed_v: int) -> void:
 	_rng.seed = seed_v
 	critters.clear()
 	_lakes = World.lakes.duplicate(true)
 	for li in _lakes.size():
-		for k in FISH_PER_LAKE:
+		var puddle: bool = (_lakes[li] as Array).size() > 4
+		for k in (HomeYard.POND_CRITTERS if puddle else FISH_PER_LAKE):
 			critters.append(_spawn("fish", li))
-		for k in CRABS_PER_LAKE:
+		for k in (0 if puddle else CRABS_PER_LAKE):
 			critters.append(_spawn("crab", li))
 
 
@@ -51,7 +53,8 @@ func _spawn(kind: String, li: int) -> Dictionary:
 	var w: int = int(l[1])
 	var level: int = int(l[2])
 	var depth: int = int(l[3])
-	var cx: int = x0 + _rng.randi_range(w / 4, w - w / 4)
+	# Лужа узкая — рыбка в любой её клетке; в озере — подальше от берегов.
+	var cx: int = x0 + (_rng.randi_range(0, w - 1) if l.size() > 4 else _rng.randi_range(w / 4, w - w / 4))
 	var pos: Vector2 = World.cell_to_world(Vector2i(cx, level + maxi(0, depth / 2)))
 	if kind == "crab":
 		pos = Vector2(pos.x, _bottom_y(pos.x, level))
@@ -86,10 +89,24 @@ func _process(delta: float) -> void:
 		if float(c["gone"]) > 0.0:
 			c["gone"] = float(c["gone"]) - delta
 			if float(c["gone"]) <= 0.0:
+				# Лужа двора: новая рыбка показывается, когда её можно поймать, — пока в луже
+				# не подросла рыба, пусто (запас знает тот, кто его считает; у клиента — по часам).
+				if _puddle_waits(int(c["lake"])):
+					c["gone"] = PUDDLE_LOOK
+					continue
 				var fresh: Dictionary = _spawn(String(c["kind"]), int(c["lake"]))
 				c["pos"] = fresh["pos"]
 			continue
 		var pos: Vector2 = c["pos"]
+		# Рыбка не живёт в камне: в озеро поставили блок — прячется и появится снова в воде.
+		if World.is_solid_at(pos):
+			c["gone"] = RESPAWN
+			continue
+		# Лужа двора без воды — вычерпали или засыпали, а в файле, записанном до двора, её нет
+		# вовсе: рыбки не видно (по настилу она не прыгает), пока там снова не будет воды.
+		if _is_puddle(int(c["lake"])) and not _water_at(pos):
+			c["gone"] = PUDDLE_LOOK
+			continue
 		var dir: int = int(c["dir"])
 		var speed: float = float(c["speed"])
 		# Воды нет (озеро слили) — падаем на землю; рыбка на суше шлёпается на месте.
@@ -127,6 +144,23 @@ func _process(delta: float) -> void:
 		c["pos"] = pos
 		c["dir"] = dir
 	queue_redraw()
+
+
+## Через сколько секунд лужа двора снова смотрит, подросла ли в ней рыба.
+const PUDDLE_LOOK: float = 4.0
+
+
+## Водоём li — лужа двора у Большого дерева (у её записи пятое поле — свой предел рыбы).
+func _is_puddle(li: int) -> bool:
+	return li >= 0 and li < _lakes.size() and (_lakes[li] as Array).size() > 4
+
+
+## Лужа двора li ждёт, пока подрастёт рыба: ловить в ней сейчас нечего (Fishery.bites). Знает
+## это тот, кто считает запас (одиночная игра, хост); у клиента рыбка возвращается по часам.
+func _puddle_waits(li: int) -> bool:
+	if not _is_puddle(li) or not Net.is_authority():
+		return false
+	return not Fishery.bites(Fishery.wild(li))
 
 
 ## Ближайшая живность в радиусе r от точки p (−1 — нет).

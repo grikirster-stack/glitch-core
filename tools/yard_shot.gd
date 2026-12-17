@@ -3,12 +3,14 @@ extends SceneTree
 ##   docs/img/shots/yard_day.png     — дерево с домиком и лагерь днём;
 ##   docs/img/shots/yard_evening.png — вечер: гирлянды в кроне светят;
 ##   docs/img/shots/yard_top.png     — котик на макушке, карта открылась;
-##   docs/img/shots/yard_intro.png   — первый кадр новой игры: общий план двора.
+##   docs/img/shots/yard_intro.png   — первый кадр новой игры: общий план двора;
+##   docs/img/shots/yard_play.png    — занятия первой минуты (этап Д3а): котик взлетел с батута,
+##                                     рядом яблоня со спелыми яблоками и лужа с рыбкой.
 ## Headless не рисует: окно за экраном, без звука, скрипт сам выходит.
 ##   godot --path . --audio-driver Dummy --disable-vsync --fixed-fps 60 \
 ##     --windowed --position -10000,-10000 --resolution 1280x720 \
 ##     --script res://tools/yard_shot.gd -- --seed=4242 --view=day
-## Ключи: --view=day|evening|top|intro — какой кадр; --out=путь — куда записать; --zoom=1.5 и
+## Ключи: --view=day|evening|top|intro|play — какой кадр; --out=путь — куда записать; --zoom=1.5 и
 ## --cam=x,h — камера (столбец от лагеря и высота над настилом); --time=0.3 — время суток;
 ## --village=surface|sky|deep — где Мурград (по умолчанию — по сиду); --hud — оставить HUD;
 ## --at=секунды — кадр intro через столько секунд после старта (по умолчанию 0.8: общий план).
@@ -23,6 +25,9 @@ const VIEWS: Dictionary = {
 			"hero": Vector2i(-8, 10), "hud": false},
 	"top": {"out": "res://docs/img/shots/yard_top.png", "time": 0.30, "zoom": 2.0, "cam": Vector2i(0, 13),
 			"hero": Vector2i(-1, 15), "hud": true},
+	# Занятия первой минуты: котик в прыжке над батутом — к кадру он у верхней точки (fly).
+	"play": {"out": "res://docs/img/shots/yard_play.png", "time": 0.30, "zoom": 2.2, "cam": Vector2i(-9, 5),
+			"hero": Vector2i(-16, 9), "hud": false, "fly": true},
 	# Новая игра как есть: камеру и героя не трогаем — показ двора идёт сам (ViewZoom.intro).
 	"intro": {"out": "res://docs/img/shots/yard_intro.png", "time": -1.0, "zoom": 0.0, "cam": Vector2i.ZERO,
 			"hero": Vector2i.ZERO, "hud": true},
@@ -140,6 +145,10 @@ func _run() -> void:
 		hud.set("hint_text", "")
 		if not hud_on:
 			hud.set("visible", false)
+	if bool(view.get("fly", false)):
+		# Взлетел с батута: за десять кадров до снимка летит вверх — к кадру он у верхней точки.
+		player.global_position = world.cell_to_world(Vector2i(camp.x + hero.x, camp.y - hero.y))
+		player.set("vel", Vector2(0.0, -150.0))
 	await _frames(10)
 	_save(out)
 
