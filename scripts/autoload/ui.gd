@@ -564,6 +564,8 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif schemes.visible and schemes.key(k.keycode):
 			get_viewport().set_input_as_handled()
+		elif panel.visible and panel.key(k.keycode):   # стрелки: разделы и список рецептов
+			get_viewport().set_input_as_handled()
 		elif k.keycode == KEY_K and pause.can_pause():   # навыки котика (Skills)
 			pause.show_skills(true)
 			get_viewport().set_input_as_handled()

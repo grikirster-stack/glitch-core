@@ -740,6 +740,10 @@ msgid "Фейерверк"
 msgstr "Fuego artificial"
 
 #: scripts/autoload/db.gd
+msgid "Фонарик-светлячок"
+msgstr "Linterna de mano"
+
+#: scripts/autoload/db.gd
 msgid "Фонарик-цветок"
 msgstr "Farolillo flor"
 
@@ -6901,6 +6905,10 @@ msgid "Возьми в лапу лепесток цветка света и на
 msgstr "Sostén un pétalo de flor de luz y pulsa E en el farolillo: brillará del color del pétalo"
 
 #: scripts/core/item_notes.gd
+msgid "Возьми в лапу — светит вперёд лучом: в пещере видно дальше, куда смотришь"
+msgstr "Tenla en la pata: su rayo alumbra al frente y en las cuevas ves más lejos"
+
+#: scripts/core/item_notes.gd
 msgid "Возьми её в лапу и брось в сторону врага: летит прямо, ранит тень, сбивает птицу"
 msgstr "Sostenla y lánzala a un enemigo: vuela recta, hiere a las sombras, derriba pájaros"
 
@@ -7517,6 +7525,10 @@ msgid "Поверни счётчик — сменится основание: 10
 msgstr "Gira el contador para cambiar la base: 10, 2, 8 o 16 cifras. Tras el 9 van las letras A–F"
 
 #: scripts/core/item_notes.gd
+msgid "Повернулся — повернул и луч. Что луч осветил, так и останется открытым на карте"
+msgstr "Si te giras, el rayo gira contigo. Lo que alumbra queda descubierto en el mapa"
+
+#: scripts/core/item_notes.gd
 msgid "Поворачивает луч за угол. Поверни зеркало — луч уйдёт в другую сторону"
 msgstr "Desvía un rayo en una esquina. Gira el espejo para mandar el rayo a otro sitio"
 
@@ -7527,6 +7539,10 @@ msgstr "Bajo un rayo blanco da fibra de esporas para paneles"
 #: scripts/core/item_notes.gd
 msgid "Под водой воздух не кончается, плывёшь быстро. По снегу — на пузе, как на санках"
 msgstr "Bajo el agua no se acaba el aire y nadas rápido. Por la nieve, de barriga, como en trineo"
+
+#: scripts/core/item_notes.gd
+msgid "Под землёй фонарик в лапе светит вперёд на {flash_reach} клеток, а обзор там — {fog_r}"
+msgstr "Bajo tierra alumbra {flash_reach} bloques al frente; tu vista allí es de {fog_r}"
 
 #: scripts/core/item_notes.gd
 msgid "Под конец пингвин мигает. Кончилось под водой — всплывёт сам и станет котиком"
@@ -7887,6 +7903,10 @@ msgstr "Se come: devuelve 50 de salud y anima. Se hornea donde crecen manzanos"
 #: scripts/core/item_notes.gd
 msgid "Съешь — вернёт 50 здоровья. Червь после пирога носит больше"
 msgstr "Se come: devuelve 50 de salud. Tras un pastel, el gusano carga más"
+
+#: scripts/core/item_notes.gd
+msgid "Тени фонарика не боятся: от них по-прежнему спасают поставленные фонари"
+msgstr "Las sombras no temen a la linterna: te siguen protegiendo los faroles puestos"
 
 #: scripts/core/item_notes.gd
 msgid "Товар клади в сундук рядом — возьмут сами или отдаст твой работник. E — отдать из рюкзака"
@@ -16044,6 +16064,10 @@ msgstr "Quita el tejado de encima del colector"
 #: scripts/ui/hud.gd
 msgid "Удерживай [E] с камнем или хламом"
 msgstr "Mantén [E] con piedra o chatarra"
+
+#: scripts/ui/hud.gd
+msgid "Фонарик светит вперёд: под землёй видно дальше"
+msgstr "La linterna alumbra al frente: bajo tierra ves más lejos"
 
 #: scripts/ui/hud.gd
 msgid "Хозяйство зовёт: %d. Клик или [J] — журнал, страница «Хозяйство»"

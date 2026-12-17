@@ -891,6 +891,29 @@ func set_cat(c: int) -> void:
 	queue_redraw()
 
 
+## Клавиши открытого окна (UI._input): ← → — соседний раздел рецептов (по кругу), ↑ ↓ — список
+## на строку, как колесо. Разделы переключались только кликом и тапом по значку (плейтест
+## хозяйства, декабрь 2026). true — клавиша окна, дальше её не отдавать.
+func key(code: int) -> bool:
+	match code:
+		KEY_LEFT, KEY_RIGHT:
+			var cats: Array = cat_list()
+			if cats.size() < 2:
+				return false
+			var i: int = maxi(0, cats.find(cat))
+			set_cat(int(cats[posmod(i + (1 if code == KEY_RIGHT else -1), cats.size())]))
+			return true
+		KEY_UP:
+			scroll = maxi(0, scroll - 1)
+			queue_redraw()
+			return true
+		KEY_DOWN:
+			scroll = mini(scroll + 1, _max_scroll())
+			queue_redraw()
+			return true
+	return false
+
+
 ## Телефон лёжа без сундука: разделы стоят в шапке окна, слева от «осмотр», и строк у списка
 ## не отнимают. Иначе — полосой над списком.
 func _cats_in_head() -> bool:
