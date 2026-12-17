@@ -53,13 +53,16 @@ static func near(p: Vector2, reach: float = REACH) -> YardBell:
 	return b if (b as YardBell).bell_center().distance_to(p) <= reach else null
 
 
-## Звон у этого игрока: колокольчик качается, Пушок просыпается и зовёт к себе.
-func ring() -> void:
+## Звон у этого игрока: колокольчик качается, Пушок просыпается и зовёт к себе. true — Пушок
+## ответил: облачка над ним сейчас не было (звонят подряд — он не повторяет одно и то же).
+func ring() -> bool:
 	rings += 1
 	_swing_t = SWING_TIME
 	var n = World.yard_neighbour
-	if n != null and is_instance_valid(n) and (n as YardNeighbour).visible:
-		(n as YardNeighbour).say(YardNeighbour.BELL_WAKE)
+	if n == null or not is_instance_valid(n) or not (n as YardNeighbour).visible or (n as YardNeighbour).say_t > 0.0:
+		return false
+	(n as YardNeighbour).say(YardNeighbour.BELL_WAKE)
+	return true
 
 
 func _process(delta: float) -> void:
