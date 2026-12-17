@@ -677,6 +677,14 @@ const PANCAKE_OUT: int = 3
 const NET_LOGS: int = 2
 const NET_WHEAT: int = 4
 const NET_REACH: float = 28.0
+## Фонарик-светлячок (#1229, docs/cats.md): лапками из фонаря и медного слитка. В лапе под землёй
+## светит конусом вперёд — на FLASHLIGHT_REACH клеток, в полуугле FLASHLIGHT_HALF_ANGLE градусов
+## (круг обзора под землёй — FOG_RADIUS). На поверхности видно дальше и без него. Тени его не
+## боятся: ночной баланс прежний.
+const FLASHLIGHT_LAMPS: int = 1
+const FLASHLIGHT_COPPER: int = 1
+const FLASHLIGHT_REACH: int = 14
+const FLASHLIGHT_HALF_ANGLE: float = 28.0
 ## Где взять: тайник подземной руины (шанс на каждый тайник) и ночные птицы.
 const ELYTRA_RUIN_CHANCE: float = 0.05
 const BIRD_NIGHT_CHANCE: float = 0.30   ## шанс, что этой ночью прилетит стая

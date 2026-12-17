@@ -724,6 +724,9 @@ func _build_item_defs() -> void:
 	# E рядом); пьют его, как еду, и пекут из него блинчики (Oven.BAKES).
 	_add_item_def(IDs.I.MILK, "Молоко", Color("#F6F3EA"), "milk", 20, "")   # i18n: таблица
 	_add_item_def(IDs.I.PANCAKE, "Блинчики", Color("#E8B868"), "pancake", 30, "")   # i18n: таблица
+	# Фонарик-светлячок (#1229, docs/cats.md): в лапе светит вперёд (Player.holds_flashlight) —
+	# под землёй луч открывает карту дальше круга обзора. В рюкзаке — один, как кирка.
+	_add_item_def(IDs.I.FLASHLIGHT, "Фонарик-светлячок", Color("#FFE27A"), "flashlight", 1, "")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -985,6 +988,10 @@ func _build_recipes() -> void:
 	# появляется с колоском или пером в рюкзаке ("net"). В конец списка: номера прежних
 	# рецептов не съезжают.
 	_recipe(IDs.I.NET, 1, {IDs.I.LOG: Balance.NET_LOGS, IDs.I.WHEAT: Balance.NET_WHEAT}, "hand", 0.0, "", "net")
+	# Фонарик-светлячок (#1229): фонарь (светокристалл) в медном корпусе. Строка появляется, когда в
+	# рюкзаке побывал фонарь (или сам фонарик). В конец списка: номера прежних рецептов не съезжают.
+	_recipe(IDs.I.FLASHLIGHT, 1, {IDs.I.LAMP: Balance.FLASHLIGHT_LAMPS, IDs.I.COPPER_INGOT: Balance.FLASHLIGHT_COPPER},
+			"hand", 0.0, "", "lamp")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
 	# панели, буры, ленты, шлюз и блоки больше не крафтятся. Id остаются.
 
@@ -1012,6 +1019,9 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	# Склянка зелья (ADR-029 § 19): строка появляется, когда в лапах побывало само зелье.
 	if String(r.get("reveal", "")) == "potion" and not _seen_now(Brew.flask_potion(out_id), who) \
 			and not _seen_now(out_id, who):
+		return false
+	# Фонарик-светлячок: строка появляется, когда в рюкзаке побывал фонарь (или сам фонарик).
+	if String(r.get("reveal", "")) == "lamp" and not _seen_now(IDs.I.LAMP, who) and not _seen_now(out_id, who):
 		return false
 	# Сачок: строка появляется, когда в рюкзаке побывал колосок (из колосьев плетут сетку) или
 	# перо ночной птицы (или уже сам сачок).
@@ -3542,6 +3552,33 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			_px(img, 11, 3, apple.lightened(0.45))
 			_px(img, 12, 1, Color("#6A4A2A"))
 			_px(img, 13, 1, Color("#58B848"))
+		"flashlight":
+			# Фонарик-светлячок (#1229): медный корпус с ручкой сверху, стеклянное окошко, в нём —
+			# светлячок (тёплое жёлтое ядро); от окошка вправо — лучик.
+			var case: Color = Color("#C87533")
+			for y in range(5, 14):
+				for x in range(3, 10):
+					var cc: Color = case
+					if x == 3:
+						cc = case.lightened(0.3)
+					elif x == 9 or y == 13:
+						cc = case.darkened(0.3)
+					_px(img, x, y, cc)
+			for x in range(4, 9):
+				_px(img, x, 2, case.darkened(0.2))
+			_px(img, 4, 3, case.darkened(0.2))
+			_px(img, 8, 3, case.darkened(0.2))
+			_px(img, 4, 4, case.darkened(0.2))
+			_px(img, 8, 4, case.darkened(0.2))
+			for y in range(7, 12):
+				for x in range(4, 9):
+					_px(img, x, y, Color("#FFF4C0"))
+			for p in [Vector2i(6, 9), Vector2i(5, 9), Vector2i(6, 8), Vector2i(7, 9), Vector2i(6, 10)]:
+				_px(img, p.x, p.y, c)
+			_px(img, 6, 9, Color("#FFFFFF"))
+			for k in 3:
+				_px(img, 10 + k, 8 - k, Color(1.0, 0.95, 0.6, 0.9 - 0.25 * float(k)))
+				_px(img, 10 + k, 10 + k, Color(1.0, 0.95, 0.6, 0.9 - 0.25 * float(k)))
 		"milk":
 			# Молоко (#1216): глиняный кувшинчик с белым молоком у горлышка и ручкой справа.
 			var jug: Color = Color("#C98B5A")

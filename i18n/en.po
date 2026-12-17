@@ -740,6 +740,10 @@ msgid "Фейерверк"
 msgstr "Firework"
 
 #: scripts/autoload/db.gd
+msgid "Фонарик-светлячок"
+msgstr "Flashlight"
+
+#: scripts/autoload/db.gd
 msgid "Фонарик-цветок"
 msgstr "Flower lamp"
 
@@ -6901,6 +6905,10 @@ msgid "Возьми в лапу лепесток цветка света и на
 msgstr "Hold a light flower petal and press E at the lamp: it will glow the color of the petal"
 
 #: scripts/core/item_notes.gd
+msgid "Возьми в лапу — светит вперёд лучом: в пещере видно дальше, куда смотришь"
+msgstr "Hold it in your paw: its beam shines ahead, so in caves you see farther"
+
+#: scripts/core/item_notes.gd
 msgid "Возьми её в лапу и брось в сторону врага: летит прямо, ранит тень, сбивает птицу"
 msgstr "Hold it and throw it at a foe: it flies straight, hurts shadows, knocks down birds"
 
@@ -7517,6 +7525,10 @@ msgid "Поверни счётчик — сменится основание: 10
 msgstr "Turn the counter to change its base: 10, 2, 8 or 16 digits. After 9 come the letters A–F"
 
 #: scripts/core/item_notes.gd
+msgid "Повернулся — повернул и луч. Что луч осветил, так и останется открытым на карте"
+msgstr "Turn around and the beam turns too. Whatever it lights up stays open on the map"
+
+#: scripts/core/item_notes.gd
 msgid "Поворачивает луч за угол. Поверни зеркало — луч уйдёт в другую сторону"
 msgstr "Turns a beam around a corner. Turn the mirror to send the beam elsewhere"
 
@@ -7527,6 +7539,10 @@ msgstr "Under a white beam it grows spore fiber for panels"
 #: scripts/core/item_notes.gd
 msgid "Под водой воздух не кончается, плывёшь быстро. По снегу — на пузе, как на санках"
 msgstr "Air lasts under water and you swim fast. On snow you slide on your belly like a sled"
+
+#: scripts/core/item_notes.gd
+msgid "Под землёй фонарик в лапе светит вперёд на {flash_reach} клеток, а обзор там — {fog_r}"
+msgstr "Underground it shines {flash_reach} blocks ahead, while your sight there is {fog_r}"
 
 #: scripts/core/item_notes.gd
 msgid "Под конец пингвин мигает. Кончилось под водой — всплывёт сам и станет котиком"
@@ -7887,6 +7903,10 @@ msgstr "Eat it for 50 health and a boost. Baked where apple trees grow"
 #: scripts/core/item_notes.gd
 msgid "Съешь — вернёт 50 здоровья. Червь после пирога носит больше"
 msgstr "Eat it for 50 health. After a pie, a worm carries more"
+
+#: scripts/core/item_notes.gd
+msgid "Тени фонарика не боятся: от них по-прежнему спасают поставленные фонари"
+msgstr "Shadows aren't afraid of the flashlight: placed lamps still keep them away"
 
 #: scripts/core/item_notes.gd
 msgid "Товар клади в сундук рядом — возьмут сами или отдаст твой работник. E — отдать из рюкзака"
@@ -16044,6 +16064,10 @@ msgstr "Remove the roof above the collector"
 #: scripts/ui/hud.gd
 msgid "Удерживай [E] с камнем или хламом"
 msgstr "Hold [E] with stone or scrap"
+
+#: scripts/ui/hud.gd
+msgid "Фонарик светит вперёд: под землёй видно дальше"
+msgstr "The flashlight shines ahead: underground you see farther"
 
 #: scripts/ui/hud.gd
 msgid "Хозяйство зовёт: %d. Клик или [J] — журнал, страница «Хозяйство»"
