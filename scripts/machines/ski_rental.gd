@@ -151,7 +151,7 @@ func pay_owner(p, id: int) -> void:
 	if boss == null or boss == p:
 		return
 	var who: String = String(p.get("nick")) if p.get("nick") != null and String(p.get("nick")) != "" else tr("Котик")
-	boss.call("_notify", tr("Твой прокат: %s берёт %s") % [who, Tr.s(DB.item_name(id)).to_lower()], Color(1.0, 0.86, 0.5), id)
+	boss.call("_notify", tr("Твой прокат: %s берёт %s") % [who, Tr.lower(Tr.s(DB.item_name(id)))], Color(1.0, 0.86, 0.5), id)
 	Game.give_fish(boss, price(id))
 
 
@@ -190,7 +190,7 @@ func hint() -> String:
 		return tr("[E] — занять прокат: он ничей")
 	var id: int = gear()
 	var cost: String = tr("бесплатно") if mine(Game.player) else tr("за %s") % fish(price(id), true)
-	return tr("[E] — %s %s · ПКМ — выбрать") % [Tr.s(DB.item_name(id)).to_lower(), cost]
+	return tr("[E] — %s %s · ПКМ — выбрать") % [Tr.lower(Tr.s(DB.item_name(id))), cost]
 
 
 ## Телефон: выбрать — тап по прокату в режиме стройки (как поворот), взять — кнопка [E].
@@ -199,7 +199,7 @@ func touch_hint() -> String:
 		return tr("[E] — занять прокат")
 	var id: int = gear()
 	var cost: String = tr("бесплатно") if mine(Game.player) else tr("за %s") % fish(price(id), true)
-	return tr("[E] — %s %s") % [Tr.s(DB.item_name(id)).to_lower(), cost]
+	return tr("[E] — %s %s") % [Tr.lower(Tr.s(DB.item_name(id))), cost]
 
 
 ## Чужой прокат не забрать, пока его хозяин в игре; ничей — можно.

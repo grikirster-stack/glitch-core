@@ -553,7 +553,7 @@ func cargo_line(b: String) -> String:
 	var need: Dictionary = Biomes.cargo(b, v.visited.has(b), String(v.biome))
 	var parts: PackedStringArray = PackedStringArray()
 	for id in need:
-		parts.append("%s %d" % [Tr.s(DB.item_name(int(id))).to_lower(), int(need[id])])
+		parts.append("%s %d" % [Tr.lower(Tr.s(DB.item_name(int(id)))), int(need[id])])
 	return tr("Груз для котолёта: ") + ", ".join(parts)
 
 

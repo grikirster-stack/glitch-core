@@ -138,7 +138,7 @@ func interact(p) -> void:
 		return
 	set_color(COLORS[(COLORS.find(color) + 1) % COLORS.size()])
 	Sfx.play_at("power", global_position, -12.0, 1.3)
-	Game.notify(tr("Огонёк: %s луч") % tr(Beams.NAME[color]).to_lower(), Beams.COLOR[color])
+	Game.notify(tr("Огонёк: %s луч") % Tr.lower(tr(Beams.NAME[color])), Beams.COLOR[color])
 
 
 func set_color(c: int) -> void:
@@ -163,7 +163,7 @@ func logic_hint() -> String:
 static func hint_for(beam: int, coal_n: int, sun: bool, coal_in_paw: bool) -> String:
 	if coal_in_paw:
 		return Tr.s("[E] — подкинуть уголь: в топке %d из %d") % [coal_n, Balance.EMBER_FUEL_MAX]
-	return Tr.s("[E] — цвет: %s · ПКМ — повернуть · %s") % [Tr.s(Beams.NAME[beam]).to_lower(), Tr.s("солнце") if sun else Tr.s("угля %d") % coal_n]
+	return Tr.s("[E] — цвет: %s · ПКМ — повернуть · %s") % [Tr.lower(Tr.s(Beams.NAME[beam])), Tr.s("солнце") if sun else Tr.s("угля %d") % coal_n]
 
 
 func _check_sky() -> void:

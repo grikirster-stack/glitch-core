@@ -213,7 +213,7 @@ static func hint_for(empty: bool, waits: bool, wait_id: int, locked: bool = fals
 		return Tr.s("Сундук рядом пуст · [E] — повернуть носик")
 	if waits:
 		# Не «забери»: следом в плашке идёт «[X] — забрать» — это уже про сам раздатчик.
-		return Tr.s("Раздатчик ждёт: %s у носика") % (Tr.s("выданное") if wait_id == IDs.I.NONE else Tr.s(DB.item_name(wait_id)).to_lower())
+		return Tr.s("Раздатчик ждёт: %s у носика") % (Tr.s("выданное") if wait_id == IDs.I.NONE else Tr.lower(Tr.s(DB.item_name(wait_id))))
 	return Tr.s("Бросает вещь по лучу · [E] — повернуть носик")
 
 

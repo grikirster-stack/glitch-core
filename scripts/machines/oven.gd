@@ -94,7 +94,7 @@ static func list_text(rows: Array, last: String = "") -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for row in rows:
 		var n: int = int(row[1])
-		parts.append(Tr.s(DB.item_name(int(row[0]))).to_lower() + (" × %d" % n if n > 1 else ""))
+		parts.append(Tr.lower(Tr.s(DB.item_name(int(row[0])))) + (" × %d" % n if n > 1 else ""))
 	if parts.size() <= 1:
 		return "".join(parts)
 	return ", ".join(parts.slice(0, parts.size() - 1)) + last + parts[parts.size() - 1]

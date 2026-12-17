@@ -1774,8 +1774,8 @@ func plant_pick(p, i: int) -> String:
 				_send_flora()
 				_flora_dirty = false
 			if pick:
-				return tr("Собрано: %s × %d. %s") % [tr(DB.item_name(item)).to_lower(), n, tr(String(info.get("got", "")))]
-			return tr("Собрано: %s × %d. С серой из него выйдет резина") % [tr(DB.item_name(item)).to_lower(), n]
+				return tr("Собрано: %s × %d. %s") % [Tr.lower(tr(DB.item_name(item))), n, tr(String(info.get("got", "")))]
+			return tr("Собрано: %s × %d. С серой из него выйдет резина") % [Tr.lower(tr(DB.item_name(item))), n]
 	else:
 		var take: int = mini(2, n)
 		flora[i] = n - take
@@ -1854,7 +1854,7 @@ func chop_plant(p, i: int) -> String:
 		# И что ещё даёт взрослое растение (ножка гигантского гриба — брёвна).
 		for ex in (info.get("extra", []) if grown_up else []):
 			ItemEntity.drop(int(ex[0]), int(ex[1]), at + Vector2(0.0, -4.0))
-			tail_extra += tr(" и %s: %d") % [tr(DB.item_name(int(ex[0]))).to_lower(), int(ex[1])]
+			tail_extra += tr(" и %s: %d") % [Tr.lower(tr(DB.item_name(int(ex[0])))), int(ex[1])]
 	# Семечко помнит дерево, с которого упало (ADR-019 § 4.6, #955): посадишь — вырастет помесь.
 	ItemEntity.drop(int(info.get("seed", IDs.I.SEED_BUSH)), seeds, at + Vector2(6.0, 0.0), int(plant.get("dna")))
 	var ripe: int = int(flora[i]) if grown_up else 0
@@ -1869,7 +1869,7 @@ func chop_plant(p, i: int) -> String:
 		_flora_dirty = false
 	var tail: String = ""
 	if logs > 0:
-		tail = (tr(" и брёвна: %d") % logs) if log_item == IDs.I.LOG else (tr(" и %s: %d") % [tr(DB.item_name(log_item)).to_lower(), logs])
+		tail = (tr(" и брёвна: %d") % logs) if log_item == IDs.I.LOG else (tr(" и %s: %d") % [Tr.lower(tr(DB.item_name(log_item))), logs])
 	tail += tail_extra
 	if info.has("chopped"):
 		# Колоски: срезали под корень — и семечки, и урожай тут одно и то же.

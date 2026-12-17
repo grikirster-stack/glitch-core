@@ -80,7 +80,7 @@ static func fill(text: String, nick: String, thing: String = "") -> String:
 	for cut in [", " + mark, mark + ", ", " " + mark, mark + " ", mark]:
 		out = out.replace(cut, "")
 	out = out.strip_edges()
-	return out.substr(0, 1).to_upper() + out.substr(1)
+	return Tr.cap(out)
 
 
 ## Нашивки хранителя (keeper.patches): холсты Atelier.CELLS клеток по порядку устава.

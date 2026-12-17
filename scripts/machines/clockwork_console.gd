@@ -1403,14 +1403,14 @@ func set_want(id: int) -> bool:
 
 ## Что берёт «возьми» — словами на языке игрока («уголь»; "" — образец не показан).
 func want_text() -> String:
-	return Tr.s(DB.item_name(want_id)).to_lower() if want_id != IDs.I.NONE else ""
+	return Tr.lower(Tr.s(DB.item_name(want_id))) if want_id != IDs.I.NONE else ""
 
 
 ## Что котик несёт — словами («уголь × 4»; "" — лапы пусты).
 func hold_text() -> String:
 	if hold_n <= 0 or hold_id == IDs.I.NONE:
 		return ""
-	return "%s × %d" % [Tr.s(DB.item_name(hold_id)).to_lower(), hold_n]
+	return "%s × %d" % [Tr.lower(Tr.s(DB.item_name(hold_id))), hold_n]
 
 
 func _on_destroyed() -> void:
@@ -1712,7 +1712,7 @@ func _draw_paint() -> void:
 ## Что котик говорит, когда встал: «Не могу: стена», «Не понимаю: нет «конец»».
 func refusal_text() -> String:
 	var word: String = refusal_word()
-	return "%s%s: %s" % [word.substr(0, 1).to_upper(), word.substr(1), why_word(why)]
+	return "%s: %s" % [Tr.cap(word), why_word(why)]
 
 
 ## Где встаёт его облачко (px от середины пульта; середина нижней кромки букв): над головой

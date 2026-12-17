@@ -43,7 +43,7 @@ static func price_all() -> int:
 
 
 static func _cap(s: String) -> String:
-	return s.left(1).to_upper() + s.substr(1)
+	return Tr.cap(s)
 
 
 static func _which(kind: int) -> String:

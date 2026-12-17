@@ -762,8 +762,8 @@ static func first_line(id: int) -> String:
 	# После тире — со строчной, но «E — открыть» остаётся клавишей. Слово в одну букву — не
 	# клавиша: «В полёте…», «С серой…», а по-английски «A soft metal…».
 	var second: String = text.substr(1, 1)
-	if not text.begins_with("E ") and second == second.to_lower():
-		text = text.substr(0, 1).to_lower() + text.substr(1)
+	if not text.begins_with("E ") and second == Tr.lower(second):
+		text = Tr.lower(text.substr(0, 1)) + text.substr(1)
 	return "%s — %s" % [Tr.s(DB.item_name(id)), text]
 
 
@@ -801,7 +801,7 @@ static func _inputs(r: Dictionary) -> String:
 	var ins: PackedStringArray = []
 	for k in r["in"].keys():
 		var n: int = int(r["in"][k])
-		ins.append(Tr.s(DB.item_name(int(k))).to_lower() + (" ×%d" % n if n > 1 else ""))
+		ins.append(Tr.lower(Tr.s(DB.item_name(int(k)))) + (" ×%d" % n if n > 1 else ""))
 	return ", ".join(ins)
 
 
@@ -810,7 +810,7 @@ static func _inputs(r: Dictionary) -> String:
 static func _dug_words(id: int) -> String:
 	var names: PackedStringArray = []
 	for name in dug_from(id):
-		names.append(Tr.s(String(name)).to_lower())
+		names.append(Tr.lower(Tr.s(String(name))))
 	return ", ".join(names)
 
 
@@ -840,7 +840,7 @@ static func where_lines(id: int, who = null) -> Array:
 		out.append(Tr.s("Копай: %s") % dug)
 	var note: String = source(id)
 	if note != "":
-		out.append(note.substr(0, 1).to_upper() + note.substr(1))
+		out.append(Tr.cap(note))
 	return out
 
 
@@ -868,7 +868,7 @@ static func how_to_get(id: int) -> String:
 static func used_for(id: int) -> String:
 	var made: PackedStringArray = []
 	for r in DB.recipes:
-		var name: String = Tr.s(DB.item_name(int(r["out"]))).to_lower()
+		var name: String = Tr.lower(Tr.s(DB.item_name(int(r["out"]))))
 		if r["in"].has(id) and not made.has(name):
 			made.append(name)
 	if made.is_empty():

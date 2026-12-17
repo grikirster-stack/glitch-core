@@ -63,7 +63,7 @@ static func deal_of(id: int) -> Array:
 
 ## «шишка», «колосок ×3» — товар словами для подсказки и строки о покупке.
 static func ware_text(id: int, n: int) -> String:
-	var name: String = Tr.s(DB.item_name(id)).to_lower()
+	var name: String = Tr.lower(Tr.s(DB.item_name(id)))
 	return name if n <= 1 else "%s ×%d" % [name, n]
 
 

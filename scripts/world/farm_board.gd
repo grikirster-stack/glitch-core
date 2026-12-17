@@ -302,14 +302,14 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 				free = Tr.s("%s; а пока — %s") % [Tr.s("свободно") if pooled else Tr.s("ждёт котика-ниндзя"), miss]
 			elif w is WorkBench and (w as WorkBench).sample != IDs.I.NONE:
 				var bench: WorkBench = w
-				var made: String = Tr.s(DB.item_name(bench.sample)).to_lower()
+				var made: String = Tr.lower(Tr.s(DB.item_name(bench.sample)))
 				if pooled and bench.missing != IDs.I.NONE:
 					# Мастер ушёл туда, где есть дело, а верстак стоит: припасов нет. Это затор, и
 					# снять его может хозяин — «?» остаётся, стоит кто-то у верстака или нет.
 					# Раньше значок гас, едва работник уходил, и доска то звала хозяина, то
 					# писала «заторов нет» (плейтест башни, декабрь 2026).
 					rows.append(_row(icon, Tr.cap(w.place_name()), Tr.s("образец — %s: не хватает — %s") % [made,
-							Tr.s(DB.item_name(bench.missing)).to_lower()], Mark.ASK, "", w.cell))
+							Tr.lower(Tr.s(DB.item_name(bench.missing)))], Mark.ASK, "", w.cell))
 					continue
 				free = Tr.s("образец — %s; %s") % [made, Tr.s("заказ выполнен") if bench.order_done() else who]
 			rows.append(_row(icon, Tr.cap(w.place_name()), free, Mark.IDLE, "", w.cell))

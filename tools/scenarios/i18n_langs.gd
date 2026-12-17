@@ -1,7 +1,7 @@
 extends ScenarioBase
 ## Язык игры, этап Л4 (docs/adr/0013-localization.md): переводы, кроме английского, — испанский
-## (Л4а), португальский (Бразилия, Л4б), индонезийский (Л4в). Английский проверяют свои сценарии
-## Л1–Л3. У каждого языка из LANGS:
+## (Л4а), португальский (Бразилия, Л4б), индонезийский (Л4в), турецкий (Л4г). Английский
+## проверяют свои сценарии Л1–Л3. У каждого языка из LANGS:
 ##  * он в списке языков и называет себя сам («Español», «Bahasa Indonesia»); пока перевод не
 ##    вычитал человек, он не помечен готовым и телефону с этим языком сам не включается;
 ##  * каталог на месте: переведено больше половины строк английского каталога (перевод догоняет
@@ -16,6 +16,9 @@ extends ScenarioBase
 ##  * «Назад», слово по числу (по правилу языка: по-португальски 0 и 1 — одна форма,
 ##    по-индонезийски форма одна на все числа), дробь с запятой, кавычки языка вокруг имени,
 ##    строка с подстановками по именам;
+##  * регистр букв — по правилам языка (Tr.upper, Tr.lower, Tr.cap): по-турецки «i» — «İ»,
+##    «ı» — «I», и название вещи посреди строки игры («ışık zinciri» в подсказке опоры) строчными
+##    без чужой «i»;
 ##  * клички, позывные и фамилии в каждом списке не повторяются, строка журнала «Кто есть кто»
 ##    с самой широкой кличкой, позывным и ролью влезает;
 ##  * слова клавиатуры телефон меняет так же, как в русских строках: каждая пара замен, левая
@@ -41,7 +44,14 @@ const LANGS: Dictionary = {
 	"id": {"name": "Bahasa Indonesia", "back": "Kembali",
 			"forms": ["perjalanan", "perjalanan", "perjalanan", "perjalanan", "perjalanan", "perjalanan"],
 			"quoted": "“Murgrad”", "pair": ["Oren", "Mint", "Oren dan Mint"]},
+	"tr": {"name": "Türkçe", "back": "Geri", "forms": ["sefer", "sefer", "sefer", "sefer", "sefer", "sefer"],
+			"quoted": "“Murgrad”", "pair": ["Sarman", "Nane", "Sarman ve Nane"]},
 }
+## Регистр букв: слово с обеими «i» и что из него делают Tr.upper, Tr.lower и Tr.cap — у
+## языков Tr.DOTTED_I (турецкий) и у остальных.
+const CASE_WORD: String = "istek ışık"
+const CASE_DOTTED: Array = ["İSTEK IŞIK", "istek ışık", "İstek ışık"]
+const CASE_PLAIN: Array = ["ISTEK IŞIK", "istek işik", "Istek ışık"]
 
 ## Строка «Кто есть кто» в журнале (как в i18n_lore): кличка с позывным, промежуток, роль.
 const ROW_NAME_W: float = 174.0
@@ -81,7 +91,8 @@ func run() -> void:
 		_touch(actions)
 		Tr.set_language(Tr.SOURCE, false)
 	ok("снова по-русски — строки прежние", Tr.language() == Tr.SOURCE and tr("Назад") == "Назад"
-			and Tr.n(5, FORMS) == "рейсов" and Tr.decimal("1.5") == "1,5", tr("Назад"))
+			and Tr.n(5, FORMS) == "рейсов" and Tr.decimal("1.5") == "1,5" and Tr.upper("ёлка") == "ЁЛКА"
+			and Tr.lower("ЁЛКА") == "ёлка" and Tr.cap("ёлка") == "Ёлка", tr("Назад"))
 	finish()
 
 
@@ -121,6 +132,21 @@ func _basics() -> void:
 	var pair: Array = want["pair"]
 	var said: String = Tr.f("{a} и {b}", {"a": pair[0], "b": pair[1]})
 	ok("%s: строка с подстановками по именам переведена и собрана" % _name, said == String(pair[2]), said)
+	_case()
+
+
+## Регистр букв по правилам языка: Tr.upper, Tr.lower, Tr.cap — и название вещи в подсказке
+## опоры канатки (Cableway.cargo_brief) строчными так же, как Tr.lower.
+func _case() -> void:
+	var dotted: bool = Tr.DOTTED_I.has(_lang)
+	var want: Array = CASE_DOTTED if dotted else CASE_PLAIN
+	var got: Array = [Tr.upper(CASE_WORD), Tr.lower(Tr.upper(CASE_WORD)), Tr.cap(CASE_WORD)]
+	ok("%s: регистр букв по правилам языка — %s" % [_name, " / ".join(want)], got == want, " / ".join(got))
+	var item: String = Tr.s(DB.item_name(IDs.I.GARLAND))
+	var hint: String = Pylon.hint_cargo(Cableway.cargo_brief({"cargo": [[IDs.I.GARLAND, 3, -1]]}))
+	ok("%s: название вещи посреди строки — строчными по правилам языка: «%s»" % [_name, hint],
+			hint.contains(Tr.lower(item) + " ×3") and not has_cyrillic(hint)
+			and (not dotted or not (hint.contains("i̇") or hint.contains("işık"))), hint)
 
 
 ## Клички, позывные и фамилии в каждом списке не повторяются (по-русски они разные — разными
@@ -241,7 +267,7 @@ func _fit() -> void:
 		if not ClockworkConsole.can_want(item):
 			continue
 		count += 1
-		var label: String = Tr.s(DB.item_name(item)).to_lower()
+		var label: String = Tr.lower(Tr.s(DB.item_name(item)))
 		for width in widths:
 			var lines: int = text_lines(font, label, float(width), small)
 			if lines > ClockworkPanel.PICK_LABEL_LINES:

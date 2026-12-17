@@ -733,7 +733,7 @@ func logic_hint() -> String:
 ## длину сторожит сценарий hint_fit (плашка ПК вмещает около 45 знаков с « · [X] — забрать»;
 ## «ждёт: для этого образца нужен кристальный бур» обрывалось на самом снаряжении).
 static func gear_hint(item_id: int) -> String:
-	return Tr.s("[E] — надеть на червя: %s") % Tr.s(DB.item_name(item_id)).to_lower()
+	return Tr.s("[E] — надеть на червя: %s") % Tr.lower(Tr.s(DB.item_name(item_id)))
 
 
 static func decor_hint(i: int) -> String:
@@ -752,7 +752,7 @@ static func wait_hint(who: String, reason: int, gear_layer: int) -> String:
 		Why.ENOUGH:
 			what = Tr.s("груза хватает")
 		Why.NO_GEAR:
-			what = Tr.s("нужен %s") % WormPets.gear_name(gear_layer).to_lower()
+			what = Tr.s("нужен %s") % Tr.lower(WormPets.gear_name(gear_layer))
 	return Tr.s("[E] — %s ждёт: %s") % [who, what]
 
 

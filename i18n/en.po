@@ -17585,9 +17585,10 @@ msgstr "Rental stands on the map: %d"
 msgid "Размер интерфейса игры: 100–250 %. Подпись и кнопки в забеге крупнее"
 msgstr "Game interface size: 100–250 %. Labels and buttons in the game get bigger"
 
+#. проценты — как пишут на языке: «100 %», «100%», по-турецки «%100»
 #: scripts/ui/main_menu.gd
-msgid "Размер надписей: "
-msgstr "Text size: "
+msgid "Размер надписей: %d %%"
+msgstr "Text size: %d%%"
 
 #: scripts/ui/main_menu.gd
 msgid "Распорото: все нитки снова свободны."

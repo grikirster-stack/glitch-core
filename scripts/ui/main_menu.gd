@@ -357,7 +357,7 @@ func _build() -> void:
 
 	if compact < 0:
 		compact = 1 if detect_compact() else 0
-	var title: Label = make_label(tr(GAME_TITLE).to_upper(), 48, ACCENT)
+	var title: Label = make_label(tr(GAME_TITLE).to_upper(), 48, ACCENT)   # i18n: регистр — название латиницей одно на все языки: «MUR-GLITCH»
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(title)
 	if compact == 0:
@@ -650,7 +650,8 @@ func _launch_update() -> void:
 
 
 func _refresh_ui_scale_button() -> void:
-	ui_scale_button.text = tr("Размер надписей: ") + UI.scale_text(UI.ui_scale)
+	# TRANSLATORS: проценты — как пишут на языке: «100 %», «100%», по-турецки «%100»
+	ui_scale_button.text = tr("Размер надписей: %d %%") % roundi(UI.ui_scale * 100.0)
 
 
 func _refresh_hotbar_button() -> void:

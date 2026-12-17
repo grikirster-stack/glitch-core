@@ -378,3 +378,69 @@ pasang, gali, tendang; блоки — ulangi, selama, jika, jika tidak, selesai.
 перфокарта — kartu, кнопки — JALAN, BERHENTI, KE AWAL, «БЕРЁТ» — BAWA, «В МИР» — KE DUNIA. «За один
 пуск» — «sekali jalan». Причины отказа в плашке — короткие: «tak bisa digali», «depan kosong», «jauh
 dari konsol», «peti kosong». Хвост плашки ПК — « · [X] — ambil», кнопка телефона — «Ambil».
+
+## Как пишем по-турецки
+
+Перевод — `i18n/tr.po` (этап Л4г, [#830](https://github.com/grikirster-stack/glitch-core/issues/830)).
+Пока его не вычитал носитель языка, в `i18n/languages.json` у турецкого `ready: false`:
+выбрать его можно в «Настройках», сам он не включается.
+
+- Обращение — «sen» (Çantan dolu), повелительное — основой глагола: Koy, Al, Bas, Dokun, Tut, Kaz. Ко
+  всем — без местоимения: «Herkes içeri».
+- Рода нет: «o» — и кот, и кошка, поэтому формы {~|а} лора сходятся в одну.
+- После числа существительное не меняется: «1 sefer», «5 sefer», «3 kalp». В каталоге две формы
+  (`nplurals=2; plural=(n != 1)`, как в CLDR), и обе одинаковые.
+- Падеж приклеивается к слову: «Kar'a», «Murgrad'da». К тому, что подставляет игра (ник, место,
+  тоннель, мир), окончание не клеим — строим фразу вокруг: «{имя_р} adlı kedinin …», «{место}
+  noktasında», «{тоннель} tarafına», «“%s” dünyasına», «{имя_т} ile». К названию из каталога —
+  можно, через апостроф: «Lav Diyarı'nda», «Kedi Şehri'nin».
+- Две пары «i»: i — İ и ı — I. Регистр показанного текста код меняет через `Tr.upper`, `Tr.lower`
+  и `Tr.cap`, не через `to_upper()` и `to_lower()`: «istek kutusu» — «İSTEK KUTUSU», «Işık zinciri»
+  посреди фразы — «ışık zinciri».
+- Кавычки — “…”; дробь — с запятой: «1,5»; процент — знаком перед числом: «%35» (в строке с
+  подстановкой — «%%%d»: «Yazı boyutu: %%%d» на кнопке «Размер надписей»); секунды — «sn», минуты —
+  «dk», часы — «sa», скорость — «km/sa».
+- Названия предметов — с заглавной только первое слово: «Bakır külçe», «Turkuaz taç yaprağı».
+  Голубой — «turkuaz»: одно слово, и это смесь зелёного с синим, как в игре; синий — «mavi».
+- Строки, из которых игра делает имя файла (название сохранения «Прежний мир», файл для друга), —
+  латиницей без надстрочных знаков: «Eski oyun», «dunya_%d_gun_%d» (`Save._file_name` пропускает
+  только латиницу, кириллицу и цифры).
+- Строки телефона. Слова действия (`HUD.ACTION_WORDS`): kaz, dokun, tut, dur, bekle, yap, ışın, git,
+  menü. Левая часть пары замен (`HUD.TOUCH_NOTE_WORDS`) стоит в подсказке слово в слово: «Tohum ek
+  (sağ tık)», «Ye (sağ tık)», «boşluğa bir daha bas — uçarsın. W — yukarı, S — dalış», «Havada
+  Boşluk», «boşluk — dışarı atla», «gondolla direğe sağ tık», «Darbe (Q)», «X tuşuyla», «W'yi basılı
+  tut», «(sağ tık çevirir)», «Flaşöre sağ tık», «(sağ tık — yön)», «kapıya doğru (sağ tık)». Кнопки
+  телефона — одно слово: zıpla, uç, zaman, defter, al, darbe, roket, inşa, koş, sohbet, çanta.
+- Заметки о предметах — в русских пределах длины (80, 60 и 90 знаков): их меряет `i18n_langs`.
+
+| По-русски | Türkçe | Заметка |
+|---|---|---|
+| Мур-Глитч, Мурград | Mur-Glitch, Murgrad | |
+| Снег; Грибной лес, Горы, Адский край, Город котиков; Дюны | Kar; Mantar ormanı, Dağlar, Lav Diyarı, Kedi Şehri; Kumullar | край — diyar |
+| котик; котёнок | kedi; yavru kedi | |
+| котолёт; трюм; склад | kedikopter; ambar; depo | доска склада — depo panosu |
+| рыбки | balık | монеты игры |
+| тени; налёт; двойник | gölgeler; baskın; ikiz | |
+| Радужное ядро; дуга; луч | Gökkuşağı Çekirdeği; yay; ışın | «{arc} yay: {how}» |
+| горелка, смеситель, коллектор, огонёк | yakıcı, karıştırıcı, toplayıcı, kor | маяк — deniz feneri |
+| чертёж, схема; тетрадь схем; схема на лучах | plan; plan defteri; devre | призрак схемы — hayalet |
+| журнал; вкладки «Дневник», «Находки», «Хозяйство» | defter; «Sayfalar», «Bulunanlar», «Çiftlik» | дневник лора — günlük |
+| смена; забег; хост | gün; oyun; ev sahibi | |
+| жители; горожане; ратуша; поручение | sakinler; kasabalılar; belediye binası; görev | |
+| копилка, прилавок, прокат, канатка | kumbara, tezgâh, kiralama, teleferik | опора — direk, трос — halat |
+| ящик заказа; ящик запроса | sipariş kutusu; istek kutusu | |
+| нора, кормушка, лакомство, рейс | yuva, yemlik, atıştırmalık, sefer | червь — solucan |
+| хотбар; рюкзак; сундук; клетка | hızlı sıra; çanta; sandık; kare | |
+| ателье; нашивка; нитка света | Terzihane; arma; ışık ipliği | |
+| мастерская; верстак; работник; мастер | atölye; çalışma masası; işçi; usta | |
+| котёл; зелье; дар | kazan; iksir; armağan | |
+| Бабушка Мурлыка, Рыжик, Мятка, Зелёнчик, Уголёк | Mırmır Nine, Sarman, Nane, Yeşilcik, Karabaş | «внучек» — «yavrum» |
+| Ива, Тиша; Звездочёт, Звёздочка; Бипик | Söğüt, Sus; Astronom, Yıldızcık; Bipçik | |
+| Большой Мур, Радужный кот, Крылатая кошка | Koca Mır, Gökkuşağı Kedisi, Kanatlı Kedi | |
+| пыхтуны; Первая семёрка; позывной | püfler; İlk Yedi; çağrı adı | |
+| «Мур!»; Глюк | «Mır!»; Glitch | |
+
+Заводной котик (kurmalı kedi): команды — adım, dön, bekle, yukarı, aşağı, al, koy, boya, kur, kaz,
+tekmele; блоки — tekrarla, sürece, eğer, değilse, son. Пульт — konsol, лента — şerit, перфокарта —
+kart, кнопки — BAŞLAT, DUR, BAŞA, «БЕРЁТ» — ALIR, «В МИР» — DÜNYAYA. «Не могу» — «yapamam», «не понимаю» —
+«anlamadım», «за один пуск» — «tek çalıştırmada». Хвост плашки ПК — « · [X] — al», кнопка телефона — «Al».

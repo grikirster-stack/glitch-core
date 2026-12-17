@@ -707,7 +707,7 @@ static func schemes_label(short: bool) -> String:
 ## Шапка дневника: «ДНЕВНИК ПЕРВОЙ СЕМЁРКИ».
 static func diary_title() -> String:
 	# TRANSLATORS: шапка дневника; %s — «Первой семёрки» (родительный падеж) заглавными: «ДНЕВНИК ПЕРВОЙ СЕМЁРКИ»
-	return Tr.s("ДНЕВНИК %s") % Tr.s(Lore.CREW_NAME_GEN).to_upper()
+	return Tr.s("ДНЕВНИК %s") % Tr.upper(Tr.s(Lore.CREW_NAME_GEN))
 
 
 ## Строка под списком, что не влез: «▼ ещё N — листай», а долистали до конца — «▲ листай вверх».
@@ -1133,7 +1133,7 @@ func world_number() -> int:
 ## сейчас в мире, чего соседу не хватает (или как ему помочь) и что такое хроника. Тон — как у
 ## итога хозяйства (_tone).
 func world_card() -> Array:
-	var out: Array = [[tr("МИР «%s»") % world_title().to_upper(), "gold"], [tr("Смена %d") % Game.day_number, "dim"]]
+	var out: Array = [[tr("МИР «%s»") % Tr.upper(world_title()), "gold"], [tr("Смена %d") % Game.day_number, "dim"]]
 	var number: int = world_number()
 	if number >= 0:
 		out.append([tr("Номер мира: %d. Назови его другу — у него будет такой же мир.") % number, "dim"])
@@ -1369,7 +1369,7 @@ func find_lines(id: int) -> Array:
 	var uses: String = ItemNotes.used_for(id) if seen else ""
 	if uses != "":
 		out.append([Tr.s("НУЖЕН ДЛЯ"), C_HEAD, true])
-		out.append([uses.substr(0, 1).to_upper() + uses.substr(1), Color(0.8, 0.84, 0.9), false])
+		out.append([Tr.cap(uses), Color(0.8, 0.84, 0.9), false])
 	out.append_array(clockwork_task_lines(id))
 	out.append_array(herbarium_lines(id))
 	out.append_array(bird_album_lines(id))

@@ -322,7 +322,7 @@ static func skipped_text(uid: int, kind: String, other: String) -> String:
 	var item: int = MachineBase.machine_item_id(kind)
 	var what: String = Tr.s(DB.item_name(item)) if item != IDs.I.NONE else Tr.s("Постройка")
 	var into: int = MachineBase.machine_item_id(other)
-	var where: String = Tr.s(DB.item_name(into)).to_lower() if into != IDs.I.NONE else Tr.s("постройка")
+	var where: String = Tr.lower(Tr.s(DB.item_name(into))) if into != IDs.I.NONE else Tr.s("постройка")
 	var who: String = nick_of(uid)
 	if who != "":
 		return Tr.f("{what} котика {who} работает только с его постройками, пока его нет в мире. Твоя постройка рядом ({where}) не в счёт.",

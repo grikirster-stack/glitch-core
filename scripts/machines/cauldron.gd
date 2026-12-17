@@ -95,7 +95,7 @@ static func book_keeper() -> String:
 static func names(ids: Array) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for id in ids:
-		parts.append(Tr.s(DB.item_name(int(id))).to_lower())
+		parts.append(Tr.lower(Tr.s(DB.item_name(int(id)))))
 	return ", ".join(parts)
 
 
