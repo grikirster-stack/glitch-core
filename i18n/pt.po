@@ -3475,6 +3475,7 @@ msgstr "O raio bateu numa parede: %s perde luz"
 
 #: scripts/autoload/world.gd
 #: scripts/campaign/flight_scope.gd
+#: scripts/entities/yard_signpost.gd
 #: scripts/net/world_list.gd
 #: scripts/world/biomes.gd
 msgid "Мурград"
@@ -10587,6 +10588,10 @@ msgstr "à direita pelas placas e depois pelo cipó até uma ilha no céu."
 #: scripts/entities/yard_neighbour.gd
 msgid "направо, по табличкам «Мурград →»."
 msgstr "para a direita, seguindo as placas «Murgrad →»."
+
+#: scripts/entities/yard_signpost.gd
+msgid "Озеро"
+msgstr "Lago"
 
 #: scripts/machines/accumulator.gd
 msgid "Накопитель: %s"

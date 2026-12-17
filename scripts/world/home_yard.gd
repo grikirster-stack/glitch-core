@@ -135,6 +135,10 @@ const NEIGHBOUR_H: int = 10
 const BELL_X: int = -1
 const BELL_H: int = 0
 
+## --- Указатель (этап Д4): столбик с дощечками «Мурград» и «Озеро» — направление без карты.
+## Справа на ровной траве площадки, за настилом: виден с первой секунды. Узел, не тайл.
+const SIGN_X: int = 14
+
 
 static func width() -> int:
 	return ROWS[0].length()
@@ -223,6 +227,12 @@ static func neighbour_pos(camp: Vector2i) -> Vector2:
 ## Где стоит колокольчик: низ столбика — на настиле, px мира.
 static func bell_pos(camp: Vector2i) -> Vector2:
 	var c: Vector2i = at(camp, BELL_X, BELL_H)
+	return Vector2(float(c.x * World.TILE) + World.TILE * 0.5, float((c.y + 1) * World.TILE))
+
+
+## Где стоит указатель: низ столбика — на траве площадки, px мира.
+static func signpost_pos(camp: Vector2i) -> Vector2:
+	var c: Vector2i = at(camp, SIGN_X, 0)
 	return Vector2(float(c.x * World.TILE) + World.TILE * 0.5, float((c.y + 1) * World.TILE))
 
 
