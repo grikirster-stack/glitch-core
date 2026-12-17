@@ -10804,12 +10804,28 @@ msgid "Это в котёл не кладут. Дары этого края: %s.
 msgstr "That does not go in the cauldron. Gifts of this land: %s."
 
 #: scripts/machines/chest.gd
+msgid "Замочек вешает хозяин сундука"
+msgstr "Only the chest's owner can put a padlock on it"
+
+#: scripts/machines/chest.gd
+msgid "Замочек повешен: работники, прилавок и ракета этот сундук не трогают"
+msgstr "Padlock on: workers, the stall and the rocket leave this chest alone"
+
+#: scripts/machines/chest.gd
+msgid "Замочек снят: хозяйство снова берёт из сундука и кладёт в него"
+msgstr "Padlock off: the farm takes from this chest and puts into it again"
+
+#: scripts/machines/chest.gd
 msgid "Заперт, {soon} · [E] — открыть"
 msgstr "Locked, {soon} · [E] — open"
 
 #: scripts/machines/chest.gd
 msgid "Заперт: хозяина нет в мире · [E] — открыть"
 msgstr "Locked: the owner is away · [E] — open"
+
+#: scripts/machines/chest.gd
+msgid "На этот сундук замочек не вешают"
+msgstr "This chest can't take a padlock"
 
 #: scripts/machines/chest.gd
 msgid "Сундук соседа: взять — только своё · [E] — открыть"
@@ -12563,12 +12579,6 @@ msgid "плоды зреют"
 msgstr "fruit ripening"
 
 #: scripts/machines/work_basket.gd
-#: scripts/machines/work_bench.gd
-#: scripts/machines/work_lumber.gd
-msgid "поставь сундук рядом"
-msgstr "put a chest nearby"
-
-#: scripts/machines/work_basket.gd
 msgid "рядом нет деревьев и кустов"
 msgstr "no trees or bushes nearby"
 
@@ -13123,6 +13133,10 @@ msgid "ждёт: сундук полон"
 msgstr "waiting: the chest is full"
 
 #: scripts/machines/workplace.gd
+msgid "ждёт: сундук рядом с замочком"
+msgstr "waiting: the chest nearby is padlocked"
+
+#: scripts/machines/workplace.gd
 msgid "за смену %d"
 msgstr "today: %d"
 
@@ -13168,12 +13182,24 @@ msgid "поставь рядом копилку и положи в неё рыб
 msgstr "put a fish bank nearby and fill it with fish"
 
 #: scripts/machines/workplace.gd
+msgid "поставь сундук рядом"
+msgstr "put a chest nearby"
+
+#: scripts/machines/workplace.gd
 msgid "спит до рассвета"
 msgstr "sleeping till dawn"
 
 #: scripts/machines/workplace.gd
 msgid "сундук заперт"
 msgstr "chest is locked"
+
+#: scripts/machines/workplace.gd
+msgid "сундук рядом с замочком"
+msgstr "the chest nearby is padlocked"
+
+#: scripts/machines/workplace.gd
+msgid "сундук с замочком"
+msgstr "padlocked chest"
 
 #: scripts/machines/worm_burrow.gd
 msgid " и ему впору %s"
@@ -16037,6 +16063,10 @@ msgid "Стой у ядра, держи сигнал"
 msgstr "Stand by the core, hold the signal"
 
 #: scripts/ui/hud.gd
+msgid "Сундук с замочком · [E] — открыть"
+msgstr "Padlocked chest · [E] — open"
+
+#: scripts/ui/hud.gd
 msgid "Тап E — бросить цветок: желание"
 msgstr "Tap E — toss a flower: a wish"
 
@@ -16447,6 +16477,14 @@ msgid " · пустой можно забрать с собой"
 msgstr " · take it along when empty"
 
 #: scripts/ui/inventory_panel.gd
+msgid " · с замочком"
+msgstr " · padlocked"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · с замочком: хозяйство его не трогает"
+msgstr " · padlocked: the farm leaves it alone"
+
+#: scripts/ui/inventory_panel.gd
 msgid " — все вещи игры, даром"
 msgstr " — every item in the game, free"
 
@@ -16647,12 +16685,24 @@ msgid "Закрыть инвентарь. Предмет в руке вернё�
 msgstr "Close the backpack. The held item goes back to its slot."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Замочек"
+msgstr "Padlock"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Замочек висит: работники, прилавок и ракета этот сундук не трогают — ни берут, ни кладут."
+msgstr "The padlock is on: workers, the stall and the rocket leave this chest alone — they neither take nor put."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Как пользоваться — в журнале, вкладка «Находки»"
 msgstr "How to use it — in the journal, “Finds” tab"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик"
 msgstr "Click"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Клик — снять замочек"
+msgstr "Click to take the padlock off"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Крафт"
@@ -16739,6 +16789,10 @@ msgid "Переложить всё из сундука в инвентарь (ч
 msgstr "Move everything from the chest to your backpack (what fits)."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Повесить замочек: работники, прилавок и ракета перестанут брать из этого сундука и класть в него. Запас останется твоим."
+msgstr "Put a padlock on: workers, the stall and the rocket will stop taking from this chest and putting into it. Your stock stays yours."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Подойди к сундуку или тайнику руины и нажми E — его ячейки появятся здесь. "
 msgstr "Walk up to a chest or a ruin stash and press E — its slots show up here. "
 
@@ -16765,6 +16819,10 @@ msgstr "RECIPES"
 #: scripts/ui/inventory_panel.gd
 msgid "РЮКЗАК И КРАФТ"
 msgstr "BACKPACK AND CRAFTING"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Раздатчик, тележка и горелка вплотную берут, как раньше."
+msgstr "A dispenser, cart or burner right next to it still takes, as before."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Руками сразу и без станка. Слиток — две руды."

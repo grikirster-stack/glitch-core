@@ -54,7 +54,7 @@ func place_key() -> String:
 ## Верстаку нужен сундук рядом: мастер берёт припасы из всех сундуков и ящиков запроса не
 ## дальше WORK_CHEST_CELLS клеток, а готовое кладёт в ближний сундук, где есть место.
 func setup_word() -> String:
-	return Tr.word("поставь сундук рядом") if linked_chest() == null else ""
+	return no_chest_word() if linked_chest() == null else ""
 
 
 ## Откуда мастер берёт припасы: сундуки рядом и ящики запроса (в них — груз червя).
