@@ -131,6 +131,9 @@ static func build(hero) -> Dictionary:
 		var cabins: Array = _cabins_of(orders)
 		if not cabins.is_empty():
 			sections.append(_gondolas(cabins))
+		var stock: Dictionary = _stock(hero)
+		if not (stock["rows"] as Array).is_empty():
+			sections.append(stock)
 		var pay: Dictionary = _pails(pails, hired)
 		if not (pay["rows"] as Array).is_empty():
 			sections.append(pay)
@@ -173,7 +176,8 @@ static func mark_far(board: Dictionary, hero, client: bool) -> void:
 	var n: int = 0
 	for s in board.get("sections", []):
 		for r in s["rows"]:
-			r["far"] = client and out_of_sight(hero, r["cell"])
+			# Склад хост шлёт сам (Farm.stock_view): это его слово сейчас, а не «как было».
+			r["far"] = client and not bool(r.get("fresh", false)) and out_of_sight(hero, r["cell"])
 			if bool(r["far"]):
 				n += 1
 	board["far"] = n
@@ -377,6 +381,35 @@ static func work_num(w: Workplace) -> String:
 	if idle >= 0:
 		parts.append(Tr.s("без дела %d %%") % idle)
 	return " · ".join(parts)
+
+
+## Склад (#1292, ADR-007, этап 4: «сколько чего во всей сети»): что лежит во всех сундуках
+## хозяина, больше — выше (Farm.stock_of). Строка — вещь, сколько всего и в скольких сундуках;
+## тап ведёт к сундуку, где её больше всего. Клиенту склад шлёт хост вместе с книгой рыбок:
+## строки свежие (fresh) и не бледнеют.
+static func _stock(hero) -> Dictionary:
+	var stock: Dictionary = Farm.stock_view(hero)
+	var rows: Array = []
+	for r in stock.get("rows", []):
+		var id: int = int(r[0])
+		var n: int = int(r[2])
+		var c: Vector2i = r[3]
+		var row: Dictionary = _row(id, Tr.s(DB.item_name(id)), Tr.s("в %d %s") % [n, Tr.n(n, ["сундуке", "сундуках", "сундуках"])],
+				Mark.INFO, str(int(r[1])), c)
+		row["place"] = _chest_place(c)
+		row["fresh"] = true
+		rows.append(row)
+	return {"title": Tr.s("СКЛАД"), "note": Tr.s("сундуков: %d") % int(stock.get("chests", 0)), "rows": rows}
+
+
+## Как назвать сундук в клетке c для дороги к нему: ящик заказа, ящик запроса или сундук.
+static func _chest_place(c: Vector2i) -> String:
+	var m = World.machines.get(c)
+	if m is OrderBox:
+		return Tr.s(DB.item_name(IDs.I.ORDER_BOX))
+	if m is RequestBox:
+		return Tr.s(DB.item_name(IDs.I.REQUEST_BOX))
+	return Tr.s(DB.item_name(IDs.I.CHEST))
 
 
 ## Ящики заказа героя (OrderBox): строка на каждую заказанную вещь — сколько лежит из скольких.

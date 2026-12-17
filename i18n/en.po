@@ -20220,6 +20220,10 @@ msgid "С прилавком откроется почтовая площадк�
 msgstr "With the stall, the mail pad opens: a rocket takes goods to other lands and brings back fish."
 
 #: scripts/world/farm_board.gd
+msgid "СКЛАД"
+msgstr "STORAGE"
+
+#: scripts/world/farm_board.gd
 msgid "Удочка у воды ловит рыбки. Рыба в озере растёт сама, но выловишь всю — ждать придётся долго."
 msgstr "A fishing rod by the water catches fish. Fish in a lake grow by themselves, but catch them all and you'll wait a long time."
 
@@ -20246,6 +20250,10 @@ msgstr "Today: %s"
 #: scripts/world/farm_board.gd
 msgid "без дела %d %%"
 msgstr "idle %d%%"
+
+#: scripts/world/farm_board.gd
+msgid "в %d %s"
+msgstr "in %d %s"
 
 #: scripts/world/farm_board.gd
 msgid "в пути: вернётся на рассвете с рыбками и письмом"
@@ -20502,6 +20510,16 @@ msgstr "stopped, no beam: call it to a pylon or turn on the automation with a be
 #: scripts/world/farm_board.gd
 msgid "стоит с грузом без луча: позови её к опоре или включи автоматику лучом"
 msgstr "stopped with cargo, no beam: call it to a pylon or turn on the automation with a beam"
+
+#: scripts/world/farm_board.gd
+msgid "сундуке"
+msgid_plural "сундуках"
+msgstr[0] "chest"
+msgstr[1] "chests"
+
+#: scripts/world/farm_board.gd
+msgid "сундуков: %d"
+msgstr "chests: %d"
 
 #: scripts/world/farm_board.gd
 msgid "тележке нужен работник"

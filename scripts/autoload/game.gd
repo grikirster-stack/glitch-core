@@ -186,6 +186,7 @@ func reset_run() -> void:
 	workers_waiting = {}
 	farm = {}
 	farm_led = Farm.led_fresh()
+	farm_stock = Farm.stock_fresh()
 	Farm.reset_net()
 	waters = []
 	waters_key = ""
@@ -2116,9 +2117,10 @@ func net_village(payload: PackedByteArray) -> void:
 	village = Village.clean_state(v)
 
 
-## Клиент: хост прислал книгу рыбок своего хозяйства (Farm.publish).
+## Клиент: хост прислал книгу рыбок своего хозяйства и его склад (Farm.publish).
 func net_farm(payload: PackedByteArray) -> void:
 	farm_led = Farm.led_from(payload)
+	farm_stock = Farm.stock_from(payload, Farm.led_size())
 
 
 # ------------------------------------------------------------ НОЧНЫЕ ПТИЦЫ
@@ -2227,6 +2229,8 @@ var workers_waiting: Dictionary = {}
 var farm: Dictionary = {}
 ## Клиент: книга рыбок своего хозяйства, как её прислал хост (Msg.FARM; Farm.ledger_of).
 var farm_led: Dictionary = Farm.led_fresh()
+## Клиент: склад своего хозяйства, как его прислал хост вместе с книгой (Farm.stock_view, #1292).
+var farm_stock: Dictionary = Farm.stock_fresh()
 ## Хозяйство, этап 3 (docs/workers.md § 4): рыба в озёрах и прудах. Записи водоёмов
 ## (Fishery): клетка-якорь, сколько рыбы, предел. waters_key — для какого мира они заселены.
 var waters: Array = []
