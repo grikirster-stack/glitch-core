@@ -6,13 +6,19 @@ extends SceneTree
 ## camp  — посадка: площадка базы среди уступов столовых гор, пыльное небо, в далях — столовые
 ##         горы и рёбра великана (docs/img/shots/bones_camp.png);
 ## cliff — обрыв уступа рядом с лагерем: в песчанике — окаменелые кости, котик в очках от песка
-##         рядом (docs/img/shots/bones_cliff.png).
+##         рядом (docs/img/shots/bones_cliff.png);
+## murosaur — пещера мурозавра (#1263, этап 2): котик у черепа скелета, у стен — старые фонари
+##         (docs/img/shots/bones_murosaur.png);
+## ribs  — рёбра-примета над пещерой мурозавра торчат из земли, котик рядом
+##         (docs/img/shots/bones_ribs.png).
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
 
 const HARD_LIMIT: float = 40.0
 const VIEWS: Dictionary = {
 	"camp": {"out": "res://docs/img/shots/bones_camp.png", "zoom": 2.0, "time": 0.32},
 	"cliff": {"out": "res://docs/img/shots/bones_cliff.png", "zoom": 3.0, "time": 0.3},
+	"murosaur": {"out": "res://docs/img/shots/bones_murosaur.png", "zoom": 2.6, "time": 0.3},
+	"ribs": {"out": "res://docs/img/shots/bones_ribs.png", "zoom": 2.6, "time": 0.32},
 }
 
 var _elapsed: float = 0.0
@@ -110,6 +116,23 @@ func _run() -> void:
 		player.global_position = Vector2(float(stand_x * 16) + 8.0, float(int(surf[stand_x]) * 16) - 12.0)
 		player.set("facing", -side)
 		at = world.cell_to_world(best) + Vector2(float(side) * 24.0, -24.0)
+	elif _view == "murosaur" or _view == "ribs":
+		var rect: Rect2i = world.get("murosaur_rect")
+		if rect.size.x <= 0:
+			push_error("bones_shot: пещеры мурозавра в этом мире нет")
+			quit(1)
+			return
+		if _view == "murosaur":
+			var spot: Vector2 = world.call("murosaur_spot")
+			player.global_position = spot + Vector2(-190.0, -12.0)
+			player.set("facing", 1)
+			at = spot + Vector2(-20.0, -60.0)
+		else:
+			var mark: Vector2 = world.get("murosaur_mark_at")
+			var sx: int = int(mark.x / 16.0) - 7
+			player.global_position = Vector2(float(sx * 16) + 8.0, float(int(surf[sx]) * 16) - 12.0)
+			player.set("facing", 1)
+			at = mark + Vector2(-30.0, -50.0)
 	world.call("reveal_around", world.world_to_cell(at), 60)
 	_frame(player, at)
 	var ui: Node = root.get_node_or_null("UI")

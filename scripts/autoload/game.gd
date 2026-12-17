@@ -175,6 +175,10 @@ func reset_run() -> void:
 	kittens_saved = 0
 	kitten_key = ""
 	_kitten = null
+	muro_found = false      # скелет мурозавра — у каждого мира свой (#1263, этап 2)
+	muro_by = ""
+	muro_seen = []
+	_muro_t = 0.0
 	city_board_key = ""
 	city_board_done = 0
 	city_salute_key = ""
@@ -278,6 +282,7 @@ func _process(delta: float) -> void:
 	_tick_birds()
 	_tick_mobs()
 	_tick_kitten()
+	_tick_murosaur(delta)
 	_tick_city_salute(delta)
 	_tick_village_hint()
 	_tick_flora(delta)
@@ -2443,6 +2448,96 @@ func kitten_gone(_k: Kitten) -> void:
 	kitten_key = kitten_event_key()
 
 
+# ------------------------------------------------- СКЕЛЕТ МУРОЗАВРА (#1263, этап 2)
+## Найден ли скелет мурозавра в этом мире, кем (ник; "" — ник неизвестен) и кто из героев (uid
+## профиля, WormPets.uid_of) уже получил за него рыбок: награда — одна на героя в мире. Считает хост.
+var muro_found: bool = false
+var muro_by: String = ""
+var muro_seen: Array = []
+## Сценарии: находка считается, только когда сценарий сам разрешит.
+var muro_in_scenario: bool = false
+var _muro_t: float = 0.0
+const MURO_COLOR: Color = Color(1.0, 0.9, 0.62)
+## Сколько героев мир помнит (файл чужого сервера длиннее не бывает).
+const MURO_SEEN_MAX: int = 256
+
+
+## Раз в полсекунды: кто из героев в пещере мурозавра (World.murosaur_rect). В главе и в
+## мастерской мурозавра не ищут.
+func _tick_murosaur(delta: float) -> void:
+	_muro_t += delta
+	if _muro_t < 0.5:
+		return
+	_muro_t = 0.0
+	if World.murosaur_rect.size.x <= 0 or mission != null or creative:
+		return
+	if scenario_mode and not muro_in_scenario:
+		return
+	var room: Rect2i = World.murosaur_rect.grow(1)
+	for h in (players if not players.is_empty() else [local_player]):
+		if h == null or not is_instance_valid(h) or bool(h.get("dead")) or bool(h.get("server_ghost")):
+			continue
+		if room.has_point(World.world_to_cell((h as Node2D).global_position)):
+			murosaur_seen(h)
+
+
+## Герой hero дошёл до скелета мурозавра. Первый в мире — находка: запись в хронике, весть всем
+## в мире и салют над рёбрами-приметой. Каждому герою — рыбки (Balance.MURO_FISH), один раз за
+## мир. true — герой здесь впервые.
+func murosaur_seen(hero) -> bool:
+	if hero == null or not is_instance_valid(hero) or not Net.is_authority():
+		return false
+	var uid: int = WormPets.uid_of(hero)
+	if muro_seen.has(uid):
+		return false
+	if muro_seen.size() < MURO_SEEN_MAX:
+		muro_seen.append(uid)
+	var nick: String = Chronicle.clean_text(Chronicle.nick_of(hero), Chronicle.NICK_MAX)
+	var first: bool = not muro_found
+	if first:
+		muro_found = true
+		muro_by = nick
+		Chronicle.note("muro", nick)
+		_muro_salute()
+		for h in players:
+			if h == hero or h == null or not is_instance_valid(h) or not h.has_method("tell") or bool(h.get("server_ghost")):
+				continue
+			if nick != "":
+				h.tell(Tr.pack("Котик %s нашёл скелет мурозавра — древнего кота-великана! Пещера — под огромными рёбрами, что торчат из земли.",
+						[nick]), MURO_COLOR)
+			else:
+				h.tell("Найден скелет мурозавра — древнего кота-великана! Пещера — под огромными рёбрами, что торчат из земли.",
+						MURO_COLOR)
+	if hero.has_method("tell"):
+		if first:
+			hero.tell("Это же скелет мурозавра — древнего кота-великана! Находка твоя: о ней теперь пишет хроника мира.",
+					MURO_COLOR)
+		elif muro_by != "":
+			hero.tell(Tr.pack("Скелет мурозавра — древнего кота-великана! Первым его нашёл котик %s.", [muro_by]), MURO_COLOR)
+		else:
+			hero.tell("Скелет мурозавра — древнего кота-великана! Его уже находили до тебя.", MURO_COLOR)
+	give_fish(hero, Balance.MURO_FISH)
+	return true
+
+
+## Салют находки: три ракеты над рёбрами-приметой (их видно с поверхности) и фанфары у скелета —
+## у всех в сети.
+func _muro_salute() -> void:
+	var spot: Vector2 = World.murosaur_spot()
+	if not spot.is_finite() or not World.murosaur_mark_at.is_finite():
+		return
+	var ground: Vector2 = World.murosaur_mark_at + Vector2(0.0, -24.0)
+	for k in 3:
+		var at: Vector2 = ground + Vector2(float(k - 1) * 40.0, 0.0)
+		var look: int = (int(World.world_seed) + k * 5) & 0xFF
+		NetPlayers.play_fx(NetCodec.Fx.FIREWORK, at, look)
+		if Net.is_host():
+			NetPlayers.send_fx(NetCodec.Fx.FIREWORK, at, look)
+	Sfx.play_at("fanfare", spot, -6.0, 1.0)
+	if Net.is_host():
+		NetPlayers.send_sound(spot, "fanfare", -6.0, 1.0)
+
+
 # ------------------------------------------------- ПОРУЧЕНИЕ ГОРОДА (ADR-028)
 ## Какое поручение города уже выполнено — «номер мира:смена» (CityBoard.key) — и сколько их
 ## выполнено в этом мире. Считает хост; клиенту приходят в пакете GLOBAL (CityBoard.net_bits).
@@ -2997,6 +3092,7 @@ const SAVE_FIELDS: Array[String] = [
 	"handmade",                          # мир нарисован в мастерской (ADR-023): номер его не повторит
 	"daily_key", "daily_have", "daily_done",   # задание дня (ADR-023, § 7)
 	"kittens_saved", "kitten_key",       # котёнок на крыше (ADR-027)
+	"muro_found", "muro_by", "muro_seen",   # скелет мурозавра: найден ли, кем, кому уже дали рыбок (#1263)
 	"city_board_key", "city_board_done", "city_salute_key",   # поручение города (ADR-028)
 ]
 
@@ -3024,6 +3120,7 @@ func save_state() -> Dictionary:
 	d["world_schemes"] = world_schemes.duplicate(true)
 	d["world_cards"] = world_cards.duplicate(true)
 	d["chronicle"] = Chronicle.to_save()   # хроника мира: в файле и в снимке входа
+	d["muro_seen"] = muro_seen.duplicate()
 	d["workers_waiting"] = workers_waiting.duplicate(true)
 	d["farm"] = farm.duplicate(true)
 	d["waters"] = waters.duplicate(true)
@@ -3050,6 +3147,15 @@ func load_state(d: Dictionary) -> void:
 	# Файл до котят на крышах: никого ещё не спасали, событие этой смены не разыграно.
 	kittens_saved = maxi(0, int(d.get("kittens_saved", 0)))
 	kitten_key = String(d.get("kitten_key", ""))
+	# Файл до мурозавра: его ещё никто не нашёл, рыбок за него никому не давали.
+	muro_found = bool(d.get("muro_found", false))
+	muro_by = Chronicle.clean_text(d.get("muro_by", ""), Chronicle.NICK_MAX) if muro_found else ""
+	muro_seen = []
+	var seen = d.get("muro_seen", [])
+	if seen is Array:
+		for uid in seen:
+			if (uid is int or uid is float) and not muro_seen.has(int(uid)) and muro_seen.size() < MURO_SEEN_MAX:
+				muro_seen.append(int(uid))
 	# Файл до поручений города: ни одного не выполняли. Салют, прерванный загрузкой, не доигрываем.
 	city_board_key = String(d.get("city_board_key", ""))
 	city_board_done = maxi(0, int(d.get("city_board_done", 0)))

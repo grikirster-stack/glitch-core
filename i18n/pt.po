@@ -1018,6 +1018,10 @@ msgid "Кот заряжен. Ждёт ночь."
 msgstr "O gato está carregado. Espera a noite."
 
 #: scripts/autoload/game.gd
+msgid "Котик %s нашёл скелет мурозавра — древнего кота-великана! Пещера — под огромными рёбрами, что торчат из земли."
+msgstr "O gatinho %s encontrou o esqueleto do murossauro — um antigo gato gigante! A caverna fica sob as costelas enormes que saem do chão."
+
+#: scripts/autoload/game.gd
 msgid "Котики Мурграда ждут тебя: иди %s по табличкам"
 msgstr "Os gatinhos de Murgrad esperam você: vá %s seguindo as placas"
 
@@ -1067,6 +1071,10 @@ msgstr "Miau-miau! {kitten} subiu num telhado e tem medo de descer. {owner} pede
 #: scripts/world/ghost_plan.gd
 msgid "НОЧЬ"
 msgstr "NOITE"
+
+#: scripts/autoload/game.gd
+msgid "Найден скелет мурозавра — древнего кота-великана! Пещера — под огромными рёбрами, что торчат из земли."
+msgstr "O esqueleto do murossauro foi encontrado — um antigo gato gigante! A caverna fica sob as costelas enormes que saem do chão."
 
 #: scripts/autoload/game.gd
 msgid "Найди чертёж смесителя"
@@ -1193,6 +1201,14 @@ msgid "Синяя"
 msgstr "Azul"
 
 #: scripts/autoload/game.gd
+msgid "Скелет мурозавра — древнего кота-великана! Его уже находили до тебя."
+msgstr "O esqueleto do murossauro — um antigo gato gigante! Alguém já o encontrou antes de você."
+
+#: scripts/autoload/game.gd
+msgid "Скелет мурозавра — древнего кота-великана! Первым его нашёл котик %s."
+msgstr "O esqueleto do murossauro — um antigo gato gigante! Quem o encontrou primeiro foi o gatinho %s."
+
+#: scripts/autoload/game.gd
 msgid "Слышно мурчание! Мурград где-то %s"
 msgstr "Dá para ouvir um ronrom! Murgrad está em algum lugar %s"
 
@@ -1277,6 +1293,10 @@ msgstr "Meta 6/6: mantenha o sinal por %d s. As sombras estão vindo — fique p
 #: scripts/autoload/game.gd
 msgid "Шесть дуг горят. Цель 5/6: удерживай E у ядра 3 с."
 msgstr "Seis arcos acesos. Meta 5/6: segure E no núcleo por 3 s."
+
+#: scripts/autoload/game.gd
+msgid "Это же скелет мурозавра — древнего кота-великана! Находка твоя: о ней теперь пишет хроника мира."
+msgstr "É o esqueleto de um murossauro — um antigo gato gigante! A descoberta é sua: agora a crônica do mundo fala dela."
 
 #: scripts/autoload/game.gd
 msgid "Это не семечко"
@@ -19671,6 +19691,14 @@ msgid "Найден секретный рецепт края — %s"
 msgstr "Receita secreta da terra encontrada — %s"
 
 #: scripts/world/chronicle.gd
+msgid "Найден скелет мурозавра"
+msgstr "Esqueleto do murossauro encontrado"
+
+#: scripts/world/chronicle.gd
+msgid "Найден скелет мурозавра — %s"
+msgstr "Esqueleto do murossauro encontrado — %s"
+
+#: scripts/world/chronicle.gd
 msgid "Налётов с поломками: %d"
 msgstr "Ataques com danos: %d"
 
@@ -21302,6 +21330,10 @@ msgstr "Miau! Só não pise nas flores embaixo da janela."
 #: scripts/world/village.gd
 msgid "Мяу?! Кто это тут бегает?"
 msgstr "Miau?! Quem está correndo por aqui?"
+
+#: scripts/world/village.gd
+msgid "Ну и кости! А самый большой скелет — мурозавра, древнего кота-великана, — спит в пещере под уступами. Ищи, где из земли торчат огромные рёбра!"
+msgstr "Que ossos! Mas o maior esqueleto — o do murossauro, um antigo gato gigante — dorme numa caverna sob os degraus. Procure onde costelas enormes saem do chão!"
 
 #: scripts/world/village.gd
 msgid "Ой, мышка!"
