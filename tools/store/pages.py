@@ -15,6 +15,9 @@
     <!--заготовка-->…<!--/заготовка-->     кусок только для того, кто читает файл в репозитории
 На GitHub пометки не видны: это комментарии HTML.
 
+У страницы свой язык (поле lang в site.json, по умолчанию ru): на нём заголовок окна, подвал и
+запасные слова. Английские страницы — перевод русских (docs/en/), подстановки у них те же.
+
 Markdown в HTML переводит GitHub (тот же, что рисует файлы в репозитории), поэтому сборке нужна
 сеть; проверка заготовок — `--check` — идёт без неё.
 """
@@ -47,14 +50,15 @@ MARKDOWN_PAUSE = 3.0
 @dataclass(frozen=True)
 class Page:
     source: str     # файл заготовки от корня репозитория
-    slug: str       # папка страницы на сайте
+    slug: str       # папка страницы на сайте: rules, en/rules
+    lang: str = "ru"
 
 
 # Адрес сайта и его страницы — в site.json: тот же файл читает проверка меню игры
 # (tools/menu_test.gd), чтобы кнопки «Правила целиком» и «Политика данных» вели туда же.
 SITE = json.loads(Path(__file__).with_name("site.json").read_text(encoding="utf-8"))
 ADDRESS = str(SITE["address"])
-PAGES = tuple(Page(str(item["source"]), str(item["slug"])) for item in SITE["pages"])
+PAGES = tuple(Page(str(item["source"]), str(item["slug"]), str(item.get("lang", "ru"))) for item in SITE["pages"])
 
 
 def address_of(page: Page) -> str:
@@ -67,6 +71,15 @@ KEYS = {"ИЗДАТЕЛЬ": "STORE_PUBLISHER", "ПОЧТА": "STORE_EMAIL"}
 FALLBACK = {
     "ИЗДАТЕЛЬ": "автор игры",
     "ПОЧТА": f"[раздел обращений](https://github.com/{REPO}/issues/new)",
+}
+# Слова сайта на языке страницы: название игры (латиницей — Mur-Glitch, решение владельца по #830),
+# подвал, запасные слова на месте издателя и почты, имя языка — подпись ссылки на ту же страницу
+# на другом языке.
+WORDS = {
+    "ru": {"game": GAME, "built": "Страница собрана из", "rev": "правка", "self": "Русский", "fallback": FALLBACK},
+    "en": {"game": "Mur-Glitch", "built": "Built from", "rev": "revision", "self": "English",
+           "fallback": {"ИЗДАТЕЛЬ": "the game's author",
+                        "ПОЧТА": f"[the issues page](https://github.com/{REPO}/issues/new)"}},
 }
 # Значение идёт в текст страницы как есть, поэтому в нём — только то, что не станет разметкой.
 VALID = {
@@ -95,15 +108,17 @@ def values_from(env) -> dict[str, str]:
     return values
 
 
-def fill(text: str, values: dict[str, str]) -> str:
-    """Заготовка → текст страницы: куски «только для репозитория» убраны, подстановки заменены."""
+def fill(text: str, values: dict[str, str], lang: str = "ru") -> str:
+    """Заготовка → текст страницы: куски «только для репозитория» убраны, подстановки заменены
+    (значения нет — запасные слова на языке страницы)."""
     text = DRAFT.sub("", text)
+    fallback = WORDS[lang]["fallback"] if lang in WORDS else FALLBACK
 
     def put(found: re.Match) -> str:
         key = found.group(1)
         if key not in KEYS:
             raise PageError(f"неизвестная подстановка {{{{{key}}}}}: есть {', '.join(sorted(KEYS))}")
-        return values.get(key) or FALLBACK[key]
+        return values.get(key) or fallback[key]
 
     text = PLACEHOLDER.sub(put, text)
     for mark in ("{{", "}}", "<!--заготовка", "<!--/заготовка"):
@@ -112,10 +127,17 @@ def fill(text: str, values: dict[str, str]) -> str:
     return text
 
 
+def link_between(here: str, there: str) -> str:
+    """Относительная ссылка со страницы-папки here на страницу-папку there: «rules» → «../privacy/»,
+    «en/rules» → «../../rules/»."""
+    return posixpath.relpath(there, here) + "/"
+
+
 def relink(text: str, source: str) -> str:
     """Ссылки на соседние файлы репозитория: между страницами сайта — внутри сайта, на всё
     остальное — в репозиторий. Полные адреса и якоря не трогаем."""
     slugs = {page.source: page.slug for page in PAGES}
+    here = slugs.get(source, "")
     folder = posixpath.dirname(source)
 
     def turn(found: re.Match) -> str:
@@ -127,7 +149,7 @@ def relink(text: str, source: str) -> str:
         if resolved.startswith(".."):
             raise PageError(f"{source}: ссылка {target} ведёт за пределы репозитория")
         if resolved in slugs:
-            return f"[{label}](../{slugs[resolved]}/)"
+            return f"[{label}]({link_between(here, slugs[resolved]) if here else f'../{slugs[resolved]}/'})"
         address = f"https://github.com/{REPO}/blob/{BRANCH}/{resolved}"
         return f"[{label}]({address}{'#' + anchor if anchor else ''})"
 
@@ -206,12 +228,13 @@ footer { color: #59636e; font-size: .9rem; border-top: 1px solid #d0d7de; margin
 """.strip()
 
 
-def shell(title: str, body: str, footer: str) -> str:
+def shell(title: str, body: str, footer: str, lang: str = "ru") -> str:
     """Страница целиком: её открывают с телефона из игры, поэтому ширина — по экрану."""
+    game = WORDS[lang]["game"] if lang in WORDS else GAME
     return (
-        '<!doctype html>\n<html lang="ru">\n<head>\n<meta charset="utf-8">\n'
+        f'<!doctype html>\n<html lang="{html.escape(lang)}">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        f"<title>{html.escape(title)} — {html.escape(GAME)}</title>\n<style>\n{STYLE}\n</style>\n</head>\n"
+        f"<title>{html.escape(title)} — {html.escape(game)}</title>\n<style>\n{STYLE}\n</style>\n</head>\n"
         f"<body>\n<main>\n{body.strip()}\n</main>\n<footer>\n{footer.strip()}\n</footer>\n</body>\n</html>\n"
     )
 
@@ -219,31 +242,47 @@ def shell(title: str, body: str, footer: str) -> str:
 def page_markdown(root: Path, page: Page, values: dict[str, str]) -> str:
     """Текст страницы, каким он уйдёт на перевод в HTML."""
     template = (root / page.source).read_text(encoding="utf-8")
-    return relink(fill(template, values), page.source)
+    return relink(fill(template, values, page.lang), page.source)
 
 
 def build(root: Path, out: Path, values: dict[str, str], render=github_markdown, rev: str = "") -> list[Path]:
     """Собрать сайт в папку out: главная и по странице в своей папке. Вернуть написанные файлы."""
     # Сначала тексты всех страниц: ошибка в любой заготовке — и на диск не пишется ничего.
+    unknown = sorted({page.lang for page in PAGES if page.lang not in WORDS})
+    if unknown:
+        raise PageError(f"язык страниц без слов сайта: {', '.join(unknown)} (pages.py, WORDS)")
     texts = {page.slug: page_markdown(root, page, values) for page in PAGES}
     titles = {page.slug: title_of(texts[page.slug], page.source) for page in PAGES}
-    stamp = f", правка {html.escape(rev[:7])}" if rev else ""
     made = []
     for page in PAGES:
+        words = WORDS[page.lang]
+        stamp = f", {words['rev']} {html.escape(rev[:7])}" if rev else ""
         body = tidy(render(texts[page.slug]))
         if "{{" in body or "}}" in body:
             raise PageError(f"{page.source}: в HTML осталась подстановка")
-        others = " · ".join(f'<a href="../{other.slug}/">{html.escape(titles[other.slug])}</a>'
-                            for other in PAGES if other.slug != page.slug)
-        footer = (f'<p><a href="../">{html.escape(GAME)}</a> · {others}</p>\n'
-                  f'<p>Страница собрана из <a href="https://github.com/{REPO}/blob/{BRANCH}/{page.source}">'
+        # Подвал: главная, соседние страницы того же языка и эта же страница на другом языке.
+        links = [f'<a href="{link_between(page.slug, other.slug)}">{html.escape(titles[other.slug])}</a>'
+                 for other in PAGES if other.lang == page.lang and other.slug != page.slug]
+        links += [f'<a href="{link_between(page.slug, twin.slug)}" lang="{twin.lang}">{html.escape(WORDS[twin.lang]["self"])}</a>'
+                  for twin in PAGES if twin.lang != page.lang and posixpath.basename(twin.slug) == posixpath.basename(page.slug)]
+        home = posixpath.relpath(".", page.slug) + "/"
+        footer = (f'<p><a href="{home}">{html.escape(words["game"])}</a> · {" · ".join(links)}</p>\n'
+                  f'<p>{words["built"]} <a href="https://github.com/{REPO}/blob/{BRANCH}/{page.source}">'
                   f"{html.escape(page.source)}</a>{stamp}.</p>")
         target = out / page.slug / "index.html"
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(shell(titles[page.slug], body, footer), encoding="utf-8", newline="\n")
+        target.write_text(shell(titles[page.slug], body, footer, page.lang), encoding="utf-8", newline="\n")
         made.append(target)
-    links = "\n".join(f'<li><a href="{page.slug}/">{html.escape(titles[page.slug])}</a></li>' for page in PAGES)
+    stamp = f", правка {html.escape(rev[:7])}" if rev else ""
+    links = "\n".join(f'<li><a href="{page.slug}/">{html.escape(titles[page.slug])}</a></li>'
+                      for page in PAGES if page.lang == "ru")
     body = f"<h1>{html.escape(GAME)}</h1>\n<p>Страницы для игроков и взрослых.</p>\n<ul>\n{links}\n</ul>"
+    # Страницы на других языках — своим списком, со своим lang: экранный диктор прочтёт их верно.
+    for lang, words in WORDS.items():
+        own = [page for page in PAGES if page.lang == lang and lang != "ru"]
+        if own:
+            items = "\n".join(f'<li><a href="{page.slug}/">{html.escape(titles[page.slug])}</a></li>' for page in own)
+            body += f'\n<div lang="{lang}">\n<h2>{html.escape(words["game"])} · {html.escape(words["self"])}</h2>\n<ul>\n{items}\n</ul>\n</div>'
     footer = f'<p><a href="https://github.com/{REPO}">Игра и её исходный код</a>{stamp}.</p>'
     index = out / "index.html"
     index.write_text(shell("Страницы игры", body, footer), encoding="utf-8", newline="\n")
@@ -265,9 +304,12 @@ def template_problems(root: Path) -> list[str]:
         template = path.read_text(encoding="utf-8")
         for address in EMAIL.findall(template):
             problems.append(f"{page.source}: в заготовке адрес почты ({address.split('@')[0][:2]}…@…) — его место в secrets")
+        if page.lang not in WORDS:
+            problems.append(f"{page.source}: язык {page.lang} без слов сайта (pages.py, WORDS)")
+            continue
         for values, mode in ((sample, "с издателем"), ({}, "без издателя")):
             try:
-                text = relink(fill(template, values), page.source)
+                text = relink(fill(template, values, page.lang), page.source)
                 title_of(text, page.source)
             except PageError as failure:
                 problems.append(f"{page.source} ({mode}): {failure}")

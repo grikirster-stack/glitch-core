@@ -25,7 +25,8 @@ def note(slug: str) -> str:
 
 
 class Site:
-    """Маленький репозиторий во временной папке: две заготовки, как в настоящем."""
+    """Маленький репозиторий во временной папке: заготовки, как в настоящем, — две русские и
+    их английский перевод (docs/en/)."""
 
     def __init__(self, rules: str = "", privacy: str = ""):
         self.folder = tempfile.TemporaryDirectory()
@@ -33,6 +34,9 @@ class Site:
         (self.root / "docs").mkdir()
         self.write("docs/rules.md", rules or "# Правила\n\n" + note("rules") + "Пишите: **{{ПОЧТА}}**. И [политика](privacy.md).\n")
         self.write("docs/privacy.md", privacy or "# Политика\n\n" + note("privacy") + "Издатель — **{{ИЗДАТЕЛЬ}}**, почта — {{ПОЧТА}}.\n")
+        self.write("docs/en/rules.md", "# Rules\n\n" + note("en/rules")
+                   + "Write: **{{ПОЧТА}}**. And the [policy](privacy.md), the [chat](../chat.md).\n")
+        self.write("docs/en/privacy.md", "# Policy\n\n" + note("en/privacy") + "Publisher — **{{ИЗДАТЕЛЬ}}**, mail — {{ПОЧТА}}.\n")
 
     def write(self, name: str, text: str) -> None:
         path = self.root / name
@@ -54,6 +58,12 @@ class FillTests(unittest.TestCase):
         self.assertIn("[раздел обращений](https://github.com/grikirster-stack/glitch-core/issues/new)", text)
         # Пустое значение — то же, что его нет.
         self.assertEqual(pages.fill("{{ИЗДАТЕЛЬ}}", {"ИЗДАТЕЛЬ": ""}), "автор игры")
+
+    def test_fallback_words_speak_the_language_of_the_page(self):
+        text = pages.fill("Publisher — **{{ИЗДАТЕЛЬ}}**, write: {{ПОЧТА}}.", {}, "en")
+        self.assertEqual(text, "Publisher — **the game's author**, write: "
+                               "[the issues page](https://github.com/grikirster-stack/glitch-core/issues/new).")
+        self.assertEqual(pages.fill("{{ИЗДАТЕЛЬ}}", FULL, "en"), "Имя Фамилия")     # значение — как есть
 
     def test_note_for_repository_readers_is_cut(self):
         text = "# Страница\n\n<!--заготовка-->\n> Вместо `{{ПОЧТА}}` встанет адрес.\n\n<!--/заготовка-->\nТекст.\n"
@@ -104,6 +114,14 @@ class RelinkTests(unittest.TestCase):
                      "![кадр](img/shot.png)"):
             self.assertEqual(pages.relink(text, "docs/rules.md"), text)
 
+    def test_pages_of_one_language_link_inside_their_folder(self):
+        """Английские страницы лежат в en/: соседняя — «../privacy/», русская — «../../rules/»."""
+        self.assertEqual(pages.relink("the [policy](privacy.md)", "docs/en/rules.md"), "the [policy](../privacy/)")
+        self.assertEqual(pages.relink("[по-русски](../rules.md)", "docs/en/privacy.md"), "[по-русски](../../rules/)")
+        self.assertEqual(pages.link_between("rules", "en/rules"), "../en/rules/")
+        base = "https://github.com/grikirster-stack/glitch-core/blob/main/"
+        self.assertEqual(pages.relink("[chat](../chat.md)", "docs/en/rules.md"), f"[chat]({base}docs/chat.md)")
+
     def test_link_out_of_the_repository_stops_the_build(self):
         with self.assertRaises(PageError):
             pages.relink("[чужое](../../etc/passwd)", "docs/rules.md")
@@ -133,12 +151,41 @@ class BuildTests(unittest.TestCase):
     def test_site_has_a_front_page_and_a_folder_per_page(self):
         made = pages.build(self.site.root, self.out, FULL, render=plain, rev="0123456789abcdef")
         self.assertEqual([path.relative_to(self.out).as_posix() for path in made],
-                         ["rules/index.html", "privacy/index.html", "index.html"])
+                         ["rules/index.html", "privacy/index.html", "en/rules/index.html", "en/privacy/index.html",
+                          "index.html"])
         self.assertTrue((self.out / ".nojekyll").is_file())
         front = self.read("index.html")
         self.assertIn('<a href="rules/">Правила</a>', front)
         self.assertIn('<a href="privacy/">Политика</a>', front)
+        self.assertIn('<div lang="en">', front)
+        self.assertIn('<a href="en/rules/">Rules</a>', front)
         self.assertIn("правка 0123456", front)
+
+    def test_english_page_speaks_english_and_leads_to_its_russian_twin(self):
+        pages.build(self.site.root, self.out, pages.values_from({}), render=plain, rev="0123456789abcdef")
+        rules = self.read("en/rules/index.html")
+        self.assertIn('<html lang="en">', rules)
+        self.assertIn("<title>Rules — Mur-Glitch</title>", rules)
+        self.assertIn("[the issues page](https://github.com/grikirster-stack/glitch-core/issues/new)", rules)
+        self.assertIn("**the game's author**", self.read("en/privacy/index.html"))
+        self.assertIn('<a href="../../">Mur-Glitch</a>', rules)                       # подвал: главная
+        self.assertIn('<a href="../privacy/">Policy</a>', rules)                       # соседняя английская
+        self.assertIn('<a href="../../rules/" lang="ru">Русский</a>', rules)           # она же по-русски
+        self.assertIn("Built from", rules)
+        self.assertIn("revision 0123456", rules)
+        self.assertIn("[policy](../privacy/)", rules)
+        self.assertIn('<a href="../en/rules/" lang="en">English</a>', self.read("rules/index.html"))
+        self.assertIn('<html lang="ru">', self.read("rules/index.html"))
+
+    def test_page_in_a_language_without_words_is_refused(self):
+        odd = pages.PAGES + (pages.Page("docs/rules.md", "xx/rules", "xx"),)
+        with unittest.mock.patch.object(pages, "PAGES", odd):
+            with self.assertRaises(PageError) as failure:
+                pages.build(self.site.root, self.out, FULL, render=plain)
+            self.assertIn("xx", str(failure.exception))
+            self.assertIn("docs/rules.md: язык xx без слов сайта (pages.py, WORDS)",
+                          pages.template_problems(self.site.root))
+        self.assertFalse(self.out.exists())
 
     def test_publisher_and_mail_stand_on_the_page(self):
         pages.build(self.site.root, self.out, FULL, render=plain)
@@ -207,7 +254,8 @@ class CheckTests(unittest.TestCase):
     def test_site_address_and_pages_come_from_the_shared_file(self):
         """site.json читает и проверка меню игры: адрес — https, страницы — файлы репозитория."""
         self.assertTrue(pages.ADDRESS.startswith("https://") and pages.ADDRESS.endswith("/"))
-        self.assertEqual([page.slug for page in pages.PAGES], ["rules", "privacy"])
+        self.assertEqual([(page.slug, page.lang) for page in pages.PAGES],
+                         [("rules", "ru"), ("privacy", "ru"), ("en/rules", "en"), ("en/privacy", "en")])
         for page in pages.PAGES:
             self.assertTrue((pages.ROOT / page.source).is_file(), page.source)
             self.assertEqual(pages.address_of(page), f"{pages.ADDRESS}{page.slug}/")
@@ -216,9 +264,10 @@ class CheckTests(unittest.TestCase):
         """Кнопки «Правила целиком» и «Политика данных» (scripts/ui/main_menu.gd) ведут на страницы
         этого сайта. То же с другой стороны сверяет проверка меню игры."""
         menu = (pages.ROOT / "scripts" / "ui" / "main_menu.gd").read_text(encoding="utf-8")
-        in_game = dict(re.findall(r'^const (RULES_URL|PRIVACY_URL): String = "([^"]+)"', menu, re.M))
+        in_game = dict(re.findall(r'^const ((?:RULES|PRIVACY)_URL(?:_EN)?): String = "([^"]+)"', menu, re.M))
         built = {page.slug: pages.address_of(page) for page in pages.PAGES}
-        self.assertEqual(in_game, {"RULES_URL": built["rules"], "PRIVACY_URL": built["privacy"]})
+        self.assertEqual(in_game, {"RULES_URL": built["rules"], "PRIVACY_URL": built["privacy"],
+                                   "RULES_URL_EN": built["en/rules"], "PRIVACY_URL_EN": built["en/privacy"]})
 
     def test_missing_template_is_a_problem(self):
         site = Site()

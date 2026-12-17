@@ -777,6 +777,22 @@ class Runner extends Node:
 				String(menu.RULES_URL).begins_with("https://")
 				and built.get("docs/rules.md", "") == menu.RULES_URL
 				and built.get("docs/privacy.md", "") == menu.PRIVACY_URL, str(built))
+		# На другом языке — английские страницы (docs/en/): по-английски и, например, по-турецки.
+		var en_pages: Array = []
+		for code in ["en", "tr"]:
+			if Tr.languages().has(code):
+				Tr.set_language(code, false)
+				_press(adults, "Правила целиком")
+				en_pages.append(menu.page_opened)
+				_press(adults, "Политика данных")
+				en_pages.append(menu.page_opened)
+		Tr.set_language(Tr.SOURCE, false)
+		_press(adults, "Правила целиком")
+		_ok("не по-русски «Правила целиком» и «Политика данных» открывают английские страницы из docs/en/, по-русски — снова русские",
+				en_pages == [menu.RULES_URL_EN, menu.PRIVACY_URL_EN, menu.RULES_URL_EN, menu.PRIVACY_URL_EN]
+				and built.get("docs/en/rules.md", "") == menu.RULES_URL_EN
+				and built.get("docs/en/privacy.md", "") == menu.PRIVACY_URL_EN
+				and menu.page_opened == menu.RULES_URL, "%s | %s" % [str(en_pages), menu.page_opened])
 		menu.go_back()
 		_ok("«Назад» со страницы взрослых — к правилам; правила этим не приняты",
 				menu.current_screen == "net_rules" and not Profile.read_flag("net", "rules_seen", path))

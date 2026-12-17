@@ -2,6 +2,8 @@
 	"address": "https://grikirster-stack.github.io/glitch-core/",
 	"pages": [
 		{"source": "docs/rules.md", "slug": "rules"},
-		{"source": "docs/privacy.md", "slug": "privacy"}
+		{"source": "docs/privacy.md", "slug": "privacy"},
+		{"source": "docs/en/rules.md", "slug": "en/rules", "lang": "en"},
+		{"source": "docs/en/privacy.md", "slug": "en/privacy", "lang": "en"}
 	]
 }

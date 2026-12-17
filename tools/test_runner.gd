@@ -458,6 +458,13 @@ func _check_data() -> void:
 			"## Сверено с кодом", privacy_refs)
 	_ok("политика данных ссылается на код, который есть", privacy_refs.size() >= 8 and privacy_stale.is_empty(),
 			"ссылок %d, пропало: %s" % [privacy_refs.size(), str(privacy_stale)])
+	# Английская политика (docs/en/privacy.md) — перевод русской: та же таблица, те же ссылки на код.
+	var privacy_en_refs: Array = []
+	var privacy_en_stale: Array = _stale_code_refs(FileAccess.get_file_as_string("res://docs/en/privacy.md"),
+			"## Checked against the code", privacy_en_refs)
+	_ok("английская политика данных ссылается на тот же код, что русская", privacy_en_stale.is_empty()
+			and privacy_en_refs == privacy_refs, "пропало: %s; по-английски %s, по-русски %s" % [str(privacy_en_stale),
+			str(privacy_en_refs), str(privacy_refs)])
 	# Земля и трава дают глину, а не хлам (хлам — жилы хлама и руины).
 	_ok("земля, трава и кочки дают глину", DB.tile_drop(IDs.T.DIRT) == IDs.I.CLAY
 			and DB.tile_drop(IDs.T.GRASS) == IDs.I.CLAY and DB.tile_drop(IDs.T.MOSS) == IDs.I.CLAY
