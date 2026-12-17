@@ -197,6 +197,44 @@ func _on_desk() -> void:
 	await _frame()
 	ok("окно помнит выбранный раздел", panel.cat == CraftCats.LOGIC and panel.listed().size() == int(_per[CraftCats.LOGIC]))
 	panel.set_cat(CraftCats.ALL)
+	await _arrow_keys(cats)
+
+
+## Клавиши окна (плейтест хозяйства, декабрь 2026: разделы переключались только кликом): ← →
+## — соседний раздел по кругу, ↓ ↑ — список на строку; героя стрелки в открытом рюкзаке не
+## двигают.
+func _arrow_keys(cats: Array) -> void:
+	var at: Vector2 = player.global_position
+	await _tap(KEY_RIGHT)
+	var right: int = panel.cat
+	await _tap(KEY_LEFT)
+	var back: int = panel.cat
+	await _tap(KEY_LEFT)
+	var wrapped: int = panel.cat
+	ok("← → в рюкзаке — соседний раздел, по кругу", right == int(cats[1]) and back == CraftCats.ALL
+			and wrapped == int(cats.back()), "%d → %d → %d" % [right, back, wrapped])
+	panel.set_cat(CraftCats.ALL)
+	await _tap(KEY_DOWN)
+	var down: int = panel.scroll
+	await _tap(KEY_UP)
+	ok("↓ ↑ — список рецептов на строку", down == 1 and panel.scroll == 0, "прокрутка %d → %d" % [down, panel.scroll])
+	await wait(0.2)
+	# Шаг героя от одного нажатия — около 6 px (168 px/с за два кадра); проверяем по ходу, не по
+	# высоте: герой на полу оседает на долю пикселя.
+	ok("стрелки в открытом рюкзаке героя не двигают", absf(player.global_position.x - at.x) < 2.0,
+			str(player.global_position - at))
+
+
+## Нажать и отпустить клавишу — настоящими событиями: так их слышит UI, а клавиша не остаётся
+## зажатой для героя.
+func _tap(code: int) -> void:
+	for pressed in [true, false]:
+		var ev: InputEventKey = InputEventKey.new()
+		ev.keycode = code
+		ev.physical_keycode = code
+		ev.pressed = pressed
+		Input.parse_input_event(ev)
+		await _frame()
 
 
 # ------------------------------------------------------------------ ЭКРАНЫ
