@@ -433,6 +433,10 @@ msgid "Нора червя"
 msgstr "Liang cacing"
 
 #: scripts/autoload/db.gd
+msgid "Обсидиан"
+msgstr "Obsidian"
+
+#: scripts/autoload/db.gd
 msgid "Обшивка"
 msgstr "Dinding belakang"
 
@@ -7022,6 +7026,10 @@ msgid "Выключатель для луча: E — пропустить или
 msgstr "Saklar sinar: E — loloskan atau hentikan"
 
 #: scripts/core/item_notes.gd
+msgid "Выкопал клетку рядом с лавой — лава может натечь в ямку: отойди"
+msgstr "Menggali di samping lava? Lava bisa mengalir ke lubang: mundur"
+
+#: scripts/core/item_notes.gd
 msgid "Вылей в яму — будет пруд. В лапах у удочки: пойманная рыбка попадёт в ведро"
 msgstr "Tuang ke lubang — jadi kolam. Pegang di joran: ikan tangkapan masuk ke ember"
 
@@ -7214,6 +7222,10 @@ msgid "Заряжается от луча. E — и тени вокруг раз
 msgstr "Diisi oleh sinar. E — bayangan di sekitar kabur selama 10 detik"
 
 #: scripts/core/item_notes.gd
+msgid "Застывшая лава: чёрное стекло крепче стали. Стену из него не прогрызут"
+msgstr "Lava membeku: kaca hitam lebih kuat dari baja. Tak bisa digerogoti"
+
+#: scripts/core/item_notes.gd
 msgid "Зачерпни воду из озера и вылей в яму — получится свой пруд"
 msgstr "Ciduk air dari danau dan tuang ke lubang — jadilah kolammu sendiri"
 
@@ -7296,6 +7308,10 @@ msgstr "Tikus tanah menggali seperti kucing. Berkedip di akhir; bijih yang ditem
 #: scripts/core/item_notes.gd
 msgid "Копай: %s"
 msgstr "Gali: %s"
+
+#: scripts/core/item_notes.gd
+msgid "Копать его долго. Зато стену из обсидиана не возьмут ни червь, ни тень-копатель"
+msgstr "Lama digali. Tapi tembok obsidian tak bisa ditembus cacing atau bayangan penggali"
 
 #: scripts/core/item_notes.gd
 msgid "Копилки — общая казна: рыбку за смену берут из любой. Места работников ставь в зонах"
@@ -7540,6 +7556,10 @@ msgstr "Untuk mercusuar, lentera, dan inti. Di pembakar: sinar biru paling lama 
 #: scripts/core/item_notes.gd
 msgid "Нужен работник-котик, за ходку — до {cart_load} вещей. Поверни тележку — повезёт в другую сторону"
 msgstr "Butuh kucing pekerja; sampai {cart_load} barang sekali jalan. Putar gerobak untuk arah lain"
+
+#: scripts/core/item_notes.gd
+msgid "Обсидиан — у лавы Адского края: на берегах лавовых морей и у лавы в глубине"
+msgstr "Obsidian ada di dekat lava Negeri Lava: di tepi lautan lava dan lava di dalam"
 
 #: scripts/core/item_notes.gd
 msgid "Открыта, пока в неё светит луч. Для автодверей и замков"
@@ -21266,8 +21286,8 @@ msgid "Крыша крепкая: гвозди ковал сам."
 msgstr "Atapnya kokoh: pakunya kutempa sendiri."
 
 #: scripts/world/village.gd
-msgid "Кхе-кхе, внучек! Тут от дыма темно — принеси фонарей, развесим по улице."
-msgstr "Uhuk-uhuk, Nak! Di sini gelap karena asap — bawakan lentera, kita gantung di sepanjang jalan."
+msgid "Кхе-кхе, внучек! У лавы застывает обсидиан — чёрный, как ночь, и крепче стали. Принеси четыре — выложим очаг, что не прогорит!"
+msgstr "Uhuk-uhuk, Nak! Di dekat lava membeku obsidian — hitam seperti malam dan lebih kuat dari baja. Bawakan empat — kita buat tungku yang tak akan terbakar!"
 
 #: scripts/world/village.gd
 msgid "Лютик"
