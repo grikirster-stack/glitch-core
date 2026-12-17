@@ -15505,6 +15505,10 @@ msgid "Катись с горки! Джойстик вниз — тормоз"
 msgstr "Desça o morro! Joystick para baixo — frear"
 
 #: scripts/ui/hud.gd
+msgid "Клик или [P] — подарки рассвета"
+msgstr "Clique ou [P] — presentes do amanhecer"
+
+#: scripts/ui/hud.gd
 msgid "Кнопка «импульс»"
 msgstr "O botão “pulso”"
 
