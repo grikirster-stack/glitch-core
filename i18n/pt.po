@@ -10804,12 +10804,28 @@ msgid "Это в котёл не кладут. Дары этого края: %s.
 msgstr "Isso não vai no caldeirão. Presentes desta terra: %s."
 
 #: scripts/machines/chest.gd
+msgid "Замочек вешает хозяин сундука"
+msgstr "Quem põe o cadeado é o dono do baú"
+
+#: scripts/machines/chest.gd
+msgid "Замочек повешен: работники, прилавок и ракета этот сундук не трогают"
+msgstr "Cadeado posto: trabalhadores, a barraca e o foguete não mexem neste baú"
+
+#: scripts/machines/chest.gd
+msgid "Замочек снят: хозяйство снова берёт из сундука и кладёт в него"
+msgstr "Cadeado tirado: a fazenda volta a pegar deste baú e a guardar nele"
+
+#: scripts/machines/chest.gd
 msgid "Заперт, {soon} · [E] — открыть"
 msgstr "Trancado, {soon} · [E] — abrir"
 
 #: scripts/machines/chest.gd
 msgid "Заперт: хозяина нет в мире · [E] — открыть"
 msgstr "Trancado: o dono não está no mundo · [E] — abrir"
+
+#: scripts/machines/chest.gd
+msgid "На этот сундук замочек не вешают"
+msgstr "Neste baú não se põe cadeado"
 
 #: scripts/machines/chest.gd
 msgid "Сундук соседа: взять — только своё · [E] — открыть"
@@ -12563,12 +12579,6 @@ msgid "плоды зреют"
 msgstr "as frutas amadurecem"
 
 #: scripts/machines/work_basket.gd
-#: scripts/machines/work_bench.gd
-#: scripts/machines/work_lumber.gd
-msgid "поставь сундук рядом"
-msgstr "ponha um baú ao lado"
-
-#: scripts/machines/work_basket.gd
 msgid "рядом нет деревьев и кустов"
 msgstr "não há árvores nem arbustos perto"
 
@@ -13123,6 +13133,10 @@ msgid "ждёт: сундук полон"
 msgstr "espera: o baú está cheio"
 
 #: scripts/machines/workplace.gd
+msgid "ждёт: сундук рядом с замочком"
+msgstr "espera: o baú ao lado tem cadeado"
+
+#: scripts/machines/workplace.gd
 msgid "за смену %d"
 msgstr "hoje: %d"
 
@@ -13168,12 +13182,24 @@ msgid "поставь рядом копилку и положи в неё рыб
 msgstr "ponha um cofrinho perto e coloque peixes nele"
 
 #: scripts/machines/workplace.gd
+msgid "поставь сундук рядом"
+msgstr "ponha um baú ao lado"
+
+#: scripts/machines/workplace.gd
 msgid "спит до рассвета"
 msgstr "dorme até o amanhecer"
 
 #: scripts/machines/workplace.gd
 msgid "сундук заперт"
 msgstr "o baú está trancado"
+
+#: scripts/machines/workplace.gd
+msgid "сундук рядом с замочком"
+msgstr "o baú ao lado tem cadeado"
+
+#: scripts/machines/workplace.gd
+msgid "сундук с замочком"
+msgstr "baú com cadeado"
 
 #: scripts/machines/worm_burrow.gd
 msgid " и ему впору %s"
@@ -16037,6 +16063,10 @@ msgid "Стой у ядра, держи сигнал"
 msgstr "Fique perto do núcleo, segure o sinal"
 
 #: scripts/ui/hud.gd
+msgid "Сундук с замочком · [E] — открыть"
+msgstr "Baú com cadeado · [E] — abrir"
+
+#: scripts/ui/hud.gd
 msgid "Тап E — бросить цветок: желание"
 msgstr "Toque E — jogar uma flor: um pedido"
 
@@ -16447,6 +16477,14 @@ msgid " · пустой можно забрать с собой"
 msgstr " · vazio, dá para levar junto"
 
 #: scripts/ui/inventory_panel.gd
+msgid " · с замочком"
+msgstr " · com cadeado"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · с замочком: хозяйство его не трогает"
+msgstr " · com cadeado: a fazenda não mexe nele"
+
+#: scripts/ui/inventory_panel.gd
 msgid " — все вещи игры, даром"
 msgstr " — todas as coisas do jogo, de graça"
 
@@ -16647,12 +16685,24 @@ msgid "Закрыть инвентарь. Предмет в руке вернё�
 msgstr "Fechar a mochila. A coisa na pata volta para o espaço dela."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Замочек"
+msgstr "Cadeado"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Замочек висит: работники, прилавок и ракета этот сундук не трогают — ни берут, ни кладут."
+msgstr "O cadeado está posto: trabalhadores, a barraca e o foguete não mexem neste baú — nem pegam, nem guardam."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Как пользоваться — в журнале, вкладка «Находки»"
 msgstr "Como usar — no diário, aba “Achados”"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик"
 msgstr "Clique"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Клик — снять замочек"
+msgstr "Clique: tirar o cadeado"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Крафт"
@@ -16739,6 +16789,10 @@ msgid "Переложить всё из сундука в инвентарь (ч
 msgstr "Passar tudo do baú para a mochila (o que couber)."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Повесить замочек: работники, прилавок и ракета перестанут брать из этого сундука и класть в него. Запас останется твоим."
+msgstr "Pôr cadeado: trabalhadores, a barraca e o foguete vão parar de pegar deste baú e de guardar nele. O estoque continua seu."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Подойди к сундуку или тайнику руины и нажми E — его ячейки появятся здесь. "
 msgstr "Chegue perto de um baú ou de um esconderijo de ruína e aperte E — os espaços dele aparecem aqui. "
 
@@ -16765,6 +16819,10 @@ msgstr "RECEITAS"
 #: scripts/ui/inventory_panel.gd
 msgid "РЮКЗАК И КРАФТ"
 msgstr "MOCHILA E FABRICAÇÃO"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Раздатчик, тележка и горелка вплотную берут, как раньше."
+msgstr "Um dispensador, carrinho ou queimador encostado continua pegando como antes."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Руками сразу и без станка. Слиток — две руды."

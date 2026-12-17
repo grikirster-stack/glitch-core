@@ -577,6 +577,24 @@ func chests(boxes: bool = false) -> Array:
 	return out
 
 
+## Есть ли не дальше WORK_CHEST_CELLS клеток от клетки c сундук с замочком (Chest.stash): в
+## chests_near его нет, и место без других сундуков говорит не «поставь сундук рядом», а
+## «сундук рядом с замочком».
+static func stash_near(c: Vector2i) -> bool:
+	var r: int = Balance.WORK_CHEST_CELLS
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			var m = World.machines.get(c + Vector2i(dx, dy))
+			if m != null and is_instance_valid(m) and m is Chest and (m as Chest).stash:
+				return true
+	return false
+
+
+## Чего не хватает месту без сундука рядом — словом для Tr.pack (setup_word наследника).
+func no_chest_word() -> String:
+	return Tr.word("сундук рядом с замочком") if stash_near(cell) else Tr.word("поставь сундук рядом")
+
+
 ## Ближайший к клетке c сундук не дальше WORK_CHEST_CELLS клеток (и для прилавка).
 static func chest_near(c: Vector2i) -> Chest:
 	var all: Array = chests_near(c)
@@ -585,7 +603,9 @@ static func chest_near(c: Vector2i) -> Chest:
 
 ## Все сундуки не дальше WORK_CHEST_CELLS клеток от клетки c, ближние первыми (равные — слева
 ## направо, сверху вниз: порядок один у хоста и клиента). Ящики запроса — только с boxes:
-## в них лежит груз червя, брать из них можно, а класть в них — нет.
+## в них лежит груз червя, брать из них можно, а класть в них — нет. Сундуков с замочком
+## (Chest.stash) здесь нет: это запас хозяина, хозяйство его не трогает — ни работники, ни
+## прилавок, ни ракета, ни гондола, ни печка.
 static func chests_near(c: Vector2i, boxes: bool = false) -> Array:
 	# Счёт на бумаге (AwayFarm): постройки в это время не ставят и не снимают, а спрашивают о
 	# сундуках по нескольку раз на ходку — ответ помнится на весь счёт.
@@ -628,6 +648,8 @@ static func _chests_near(c: Vector2i, boxes: bool) -> Array:
 			if m == null or not is_instance_valid(m) or m.is_queued_for_deletion() or not (m is Chest):
 				continue
 			if m is RequestBox and not boxes:
+				continue
+			if (m as Chest).stash:
 				continue
 			found.append([dx * dx + dy * dy, m])
 	found.sort_custom(func(a, b) -> bool:
@@ -878,6 +900,10 @@ func _why_text() -> String:
 func _why_word() -> String:
 	match why:
 		Why.NO_CHEST:
+			# Сундук рядом есть, но с замочком (Chest.stash): так и сказать — иначе «поставь сундук»
+			# у стоящего рядом сундука выглядит поломкой.
+			if stash_near(cell):
+				return Tr.word("ждёт: сундук рядом с замочком")
 			return Tr.word("ждёт: поставь сундук рядом")
 		Why.CHEST_FULL:
 			return Tr.word("ждёт: сундук полон")
@@ -923,7 +949,7 @@ func why_short() -> String:
 		return ""
 	match why:
 		Why.NO_CHEST:
-			return tr("нет сундука")
+			return tr("сундук с замочком") if stash_near(cell) else tr("нет сундука")
 		Why.CHEST_FULL:
 			return tr("сундук полон")
 		Why.NO_TARGET:
