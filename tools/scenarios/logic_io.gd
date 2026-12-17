@@ -3,7 +3,9 @@ extends ScenarioBase
 ## лагерем, блоки ставит код, переключает герой и мир:
 ##  * нажимная плитка: пусто — луч гаснет; встал котик — проходит; ушёл — снова гаснет;
 ##  * датчик: «ДЕНЬ» днём пропускает, ночью нет; E — «НОЧЬ» (наоборот), ещё E — «ВРАГ»
-##    (фантом ближе SENSOR_RANGE клеток);
+##    (фантом ближе SENSOR_RANGE клеток), ещё E — «ЯЩИК» (#1290): полный сундук вплотную —
+##    пропускает; ящик заказа — когда заказ набран, ящик запроса — когда груза сколько держать;
+##    сундук через клетку — не сосед;
 ##  * цветная лампа: горит цветом луча (красный, зелёный), без луча тёмная, светит слабо;
 ##  * мяу-пианино: луч зажёгся — одна нота, держится — тишина; E — сыграть самому;
 ##  * салютница: импульс кнопки — один салют;
@@ -94,9 +96,61 @@ func _sensor() -> void:
 		ph.queue_free()
 	var gone: bool = await wait_until(func() -> bool: return not s.on, 1.5)
 	ok("фантома нет — снова гаснет", gone)
+	await _box_mode(s, c)
 	for x in [0, 3]:
 		remove_machine(c + Vector2i(x, 0))
 	await _settle()
+
+
+## Режим «ЯЩИК» (#1290, ADR-007, этап 4): полный ящик вплотную к датчику — луч идёт.
+func _box_mode(s: BeamSensor, c: Vector2i) -> void:
+	var e: Ember = World.machines.get(c) as Ember
+	if e != null:
+		e.add_coal(2)   # огонёк светит дальше: луч сквозь датчик проверяем и здесь
+	s.interact(player)
+	var top: Vector2i = c + Vector2i(3, -1)
+	var box: Chest = put_machine("Chest", top, 0) as Chest
+	await wait(0.4)
+	await _settle()
+	ok("E — режим «ЯЩИК»: в сундуке рядом есть пустые ячейки — луч гаснет", s.dir == BeamSensor.MODE_BOX
+			and not s.on and s.logic_hint().contains("«ЯЩИК»"), s.logic_hint())
+	for i in box.slots.size():
+		box.slots[i] = ItemStack.new(IDs.I.STONE, 1)
+	var full: bool = await wait_until(func() -> bool: return s.on, 1.0)
+	await _settle()
+	ok("в сундуке не осталось пустой ячейки — луч проходит", full and _col(c + Vector2i(5, 0)) == Beams.R)
+	box.slots[0] = ItemStack.new()
+	var freed: bool = await wait_until(func() -> bool: return not s.on, 1.0)
+	ok("ячейка освободилась — гаснет", freed)
+	remove_machine(top)
+	# Ящик заказа: полон, когда заказ набран.
+	var ob: OrderBox = put_machine("OrderBox", top, 0) as OrderBox
+	ob.set_order(0, IDs.I.GLASS)
+	var want: int = ob.target(IDs.I.GLASS)
+	ob.put(IDs.I.GLASS, want - 1)
+	await wait(0.4)
+	ok("ящик заказа не набран — не полон", want > 1 and not BeamSensor.full_box(ob) and not s.on, "заказ %d" % want)
+	ob.put(IDs.I.GLASS, 1)
+	var met: bool = await wait_until(func() -> bool: return s.on, 1.0)
+	ok("заказ набран — луч проходит", ob.done() and met)
+	remove_machine(top)
+	# Ящик запроса с числом «сколько держать»: полон, когда груза столько.
+	var rb: RequestBox = put_machine("RequestBox", top, 0) as RequestBox
+	rb.keep = 10
+	var cargo: int = int(rb.ask_ids()[0])
+	rb.receive_item(cargo, 9)
+	ok("ящик запроса: груза меньше, чем держать, — не полон", not BeamSensor.full_box(rb))
+	rb.receive_item(cargo, 1)
+	ok("груза столько, сколько держать, — полон", BeamSensor.full_box(rb))
+	remove_machine(top)
+	# Полный сундук через клетку — датчику не сосед.
+	var far_c: Vector2i = c + Vector2i(3, -2)
+	var far: Chest = put_machine("Chest", far_c, 0) as Chest
+	for i in far.slots.size():
+		far.slots[i] = ItemStack.new(IDs.I.STONE, 1)
+	await wait(0.4)
+	ok("полный сундук через клетку от датчика не считается", not s.box_full() and not s.on)
+	remove_machine(far_c)
 
 
 func _lamp() -> void:
