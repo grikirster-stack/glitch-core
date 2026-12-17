@@ -167,9 +167,11 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 				"trust_k": Balance.MAIL_TRUST_K, "world_goods": _world_goods(ik),
 				"barter_share": Mail.BARTER_SHARE, "barter_slack": Mail.BARTER_SLACK},
 			# Лавки Города котиков (docs/city.md, ADR-020): товары прилавков ([предмет, сколько,
-			# рыбок]), во сколько раз лавка дороже труда и дороже перепродажи.
-			"city_shop": {"goods": _shop_goods(ik), "fish_seconds": CityShop.FISH_SECONDS,
-				"labor_markup": CityShop.LABOR_MARKUP, "resale_markup": CityShop.RESALE_MARKUP},
+			# рыбок]), редкости раз в rare_every смен (§ 6), во сколько раз лавка дороже труда и
+			# дороже перепродажи.
+			"city_shop": {"goods": _shop_goods(ik), "rare": _shop_rare(ik), "rare_every": CityShop.RARE_EVERY,
+				"fish_seconds": CityShop.FISH_SECONDS, "labor_markup": CityShop.LABOR_MARKUP,
+				"resale_markup": CityShop.RESALE_MARKUP},
 			# Поручения города (docs/city.md, «Доска ратуши»; ADR-028): что ратуша просит и что
 			# даёт взамен — [предмет, сколько, предмет, сколько] по кругу, одно на смену.
 			"city_board": {"orders": _board_orders(ik)},
@@ -347,6 +349,15 @@ static func _shop_goods(ik: Array) -> Dictionary:
 		for g in CityShop.GOODS[kind]:
 			rows.append([String(ik[int(g[0])]), int(g[1]), int(g[2])])
 		out[String(kind)] = rows
+	return out
+
+
+## Редкости лавок: вещь-прилавок → [предмет, сколько, цена в рыбках] (CityShop.RARE).
+static func _shop_rare(ik: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for kind in CityShop.RARE:
+		var r: Array = CityShop.RARE[kind]
+		out[String(kind)] = [String(ik[int(r[0])]), int(r[1]), int(r[2])]
 	return out
 
 

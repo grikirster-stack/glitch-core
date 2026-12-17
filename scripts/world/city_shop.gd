@@ -9,6 +9,10 @@ extends RefCounted
 ##
 ## Лавки рыбки только берут: это сток (ADR-016, этап В5), новых рыбок они не создают.
 ##
+## Раз в RARE_EVERY смен одна лавка выкладывает вместо товара дня редкость (RARE, #1323) — повод
+## заглянуть в город; из других краёв о ней говорят телескоп Звёздочки и карта в кабине котолёта
+## (rare_line), в самом Городе — строка рассвета (dawn_line).
+##
 ## Цена (ADR-020): не меньше трёх цен труда в товаре (рыбка — около 15 секунд труда,
 ## docs/economy.md, § 1) и не меньше двух цен, которые за тот же товар дают покупатели у
 ## прилавка игрока с полной серией (Farm.GOODS, множитель ×2). Купить в лавке и перепродать
@@ -38,9 +42,39 @@ const GOODS: Dictionary = {
 	"counter_pie": [[IDs.I.PIE, 1, 5], [IDs.I.BREAD, 1, 4], [IDs.I.APPLE_PIE, 1, 5], [IDs.I.COOKIE, 3, 5]],
 }
 
+## Редкий товар (ADR-020 § 6, #1323): в смены 4, 8, 12… одна лавка — по кругу RARE_ORDER —
+## кладёт на прилавок вместо товара дня свою редкость: [предмет, сколько, цена в рыбках]. Того, что
+## в её очереди, среди редкостей нет. Цена — по тем же правилам, что у товара дня: труд и
+## перепродажу сверяют сценарий city_shops и ревизия экономики.
+const RARE_EVERY: int = 4
+const RARE_ORDER: Array = ["counter_toys", "counter_pie", "counter_green", "counter_fish"]
+const RARE: Dictionary = {
+	# Салютница: луч зажёгся — в небо летит салют, фейерверки не тратит.
+	"counter_toys": [IDs.I.LAUNCHER, 1, 6],
+	# Блинчики — стопка из трёх, как из печки с молоком.
+	"counter_pie": [IDs.I.PANCAKE, 3, 5],
+	# Росток света: растёт только под лучом и берёт его цвет.
+	"counter_green": [IDs.I.LIGHT_BUD, 1, 5],
+	# Сачок: ночную птицу — живой в птичий альбом.
+	"counter_fish": [IDs.I.NET, 1, 4],
+}
+## Где редкость — для строк «Сегодня в лавке игрушек редкость…».
+# i18n: таблица
+const RARE_WHERE: Dictionary = {
+	"counter_toys": "в лавке игрушек",
+	"counter_pie": "в пекарне",
+	"counter_green": "в зелёной лавке",
+	"counter_fish": "в рыбной лавке",
+}
+## Цвет строк о редкости и рамки её ценника.
+const RARE_COLOR: Color = Color(1.0, 0.84, 0.36)
 
-## Товар дня у вещи kind в смену day: [предмет, сколько, цена]. [] — вещь не торгует.
+
+## Товар дня у вещи kind в смену day: [предмет, сколько, цена]. [] — вещь не торгует. В её
+## редкую смену — редкость (RARE).
 static func offer(kind: String, day: int) -> Array:
+	if is_rare(kind, day):
+		return RARE[kind]
 	var list: Array = GOODS.get(kind, [])
 	if list.is_empty():
 		return []
@@ -52,6 +86,54 @@ static func sells(kind: String) -> bool:
 	return GOODS.has(kind)
 
 
+## Чья редкость в смену day: вещь-прилавок из RARE_ORDER ("" — в эту смену редкости нет).
+static func rare_kind(day: int) -> String:
+	if day < RARE_EVERY or posmod(day, RARE_EVERY) != 0:
+		return ""
+	return String(RARE_ORDER[posmod(day / RARE_EVERY - 1, RARE_ORDER.size())])
+
+
+## В смену day на прилавке kind лежит редкость.
+static func is_rare(kind: String, day: int) -> bool:
+	return kind != "" and rare_kind(day) == kind
+
+
+## Ближайшая смена с редкостью — day или позже.
+static func next_rare_day(day: int) -> int:
+	var d: int = maxi(day, RARE_EVERY)
+	return d + posmod(-d, RARE_EVERY)
+
+
+## Что и где редкость смены day: {"what": «салютница», «блинчики ×3», "where": «в лавке игрушек»}.
+static func _rare_words(day: int) -> Dictionary:
+	var kind: String = rare_kind(day)
+	var g: Array = RARE[kind]
+	return {"what": ware_text(int(g[0]), int(g[1])), "where": Tr.s(String(RARE_WHERE[kind]))}
+
+
+## Строка о редкости для телескопа Звёздочки и карты в кабине котолёта — у планеты Города:
+## сегодня, завтра или через сколько смен, что и в какой лавке. Это повод прилететь из другого
+## края: смена у всех краёв одна, она летит с героями (Voyage).
+static func rare_line(day: int) -> String:
+	var at: int = next_rare_day(day)
+	var args: Dictionary = _rare_words(at)
+	if at == day:
+		return Tr.f("Сегодня в Городе редкость: {what} — {where}!", args)
+	if at == day + 1:
+		return Tr.f("Завтра в Городе редкость: {what} — {where}.", args)
+	args["n"] = at - day
+	args["days"] = Tr.n(at - day, ["смену", "смены", "смен"])
+	return Tr.f("Через {n} {days} в Городе редкость: {what} — {where}.", args)
+
+
+## Строка рассвета в Городе котиков, когда смена редкая: «Сегодня в лавке игрушек редкость:
+## салютница!». "" — смена обычная или это не Город (глава, свой мир сервера).
+static func dawn_line(day: int) -> String:
+	if rare_kind(day) == "" or World.biome != Biomes.CITY or Game.mission != null or WorldPack.active():
+		return ""
+	return Tr.f("Сегодня {where} редкость: {what}!", _rare_words(day))
+
+
 ## Сделка по предмету id — в любой день: [предмет, сколько, цена, вещь]. [] — лавки такого
 ## не продают. Хост сверяет покупку клиента по ней: какой сегодня товар дня, клиент решил сам.
 static func deal_of(id: int) -> Array:
@@ -59,7 +141,23 @@ static func deal_of(id: int) -> Array:
 		for g in GOODS[kind]:
 			if int(g[0]) == id:
 				return [id, int(g[1]), int(g[2]), String(kind)]
+	for kind in RARE:
+		var r: Array = RARE[kind]
+		if int(r[0]) == id:
+			return [id, int(r[1]), int(r[2]), String(kind)]
 	return []
+
+
+## Подсказка у прилавка kind в смену day: «[E] — купить: шишка за 2 рыбки», в редкую смену —
+## «[E] — купить редкость: салютница за 6 рыбок». "" — вещь не торгует.
+static func hint(kind: String, day: int) -> String:
+	var deal: Array = offer(kind, day)
+	if deal.is_empty():
+		return ""
+	var ware: Dictionary = {"what": ware_text(int(deal[0]), int(deal[1])), "price": price_text(int(deal[2]))}
+	if is_rare(kind, day):
+		return Tr.f("[E] — купить редкость: {what} за {price}", ware)
+	return Tr.f("[E] — купить: {what} за {price}", ware)
 
 
 ## «шишка», «колосок ×3» — товар словами для подсказки и строки о покупке.

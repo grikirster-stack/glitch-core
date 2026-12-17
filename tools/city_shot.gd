@@ -2,8 +2,11 @@ extends SceneTree
 ## Кадры Города котиков (docs/city.md). Headless не рисует — окно за экраном:
 ##   godot --path . --audio-driver Dummy --windowed --position -10000,-10000 --resolution 1280x720 \
 ##     --script res://tools/city_shot.gd -- --seed=31337 [--view=square|street|night|land|cable|inside|shop|roofs|ninjas|salute|balcony] \
-##     [--trade=bank|fish|green|toys|hall|bakery|home|attic] [--at=вещь] [--errand=done] [--time=0…1] [--out=res://…png]
+##     [--trade=bank|fish|green|toys|hall|bakery|home|attic] [--at=вещь] [--errand=done] [--time=0…1] [--day=N]
+##     [--out=res://…png]
 ##
+## --day — номер смены: какой в лавках товар дня; в смены 4, 8, 12… одна лавка кладёт редкость
+##   (CityShop.RARE, #1323): --trade=toys --day=4 — салютница в золотом ценнике.
 ## --seed — сид стартового мира: сид города считается от него, как при перелёте котолётом.
 ##   square — площадь: ратуша с часами, площадка лагеря и пекарня (масштаб — чтобы влезли обе);
 ##   street — улица кварталов с прохожими, как её видит игрок;
@@ -36,6 +39,8 @@ var _at: String = ""
 var _errand_done: bool = false
 ## Время суток кадра (Game.time_of_day); меньше нуля — как положено виду.
 var _time: float = -1.0
+## Номер смены кадра (Game.day_number); 0 — как после начала забега.
+var _day: int = 0
 ## Какую часть окна сохранить (пусто — всё окно).
 var _crop: Rect2i = Rect2i()
 ## Сколько кадров дать сцене перед снимком.
@@ -56,6 +61,8 @@ func _initialize() -> void:
 			_errand_done = true
 		elif a.begins_with("--time="):
 			_time = clampf(a.substr(7).to_float(), 0.0, 0.999)
+		elif a.begins_with("--day="):
+			_day = maxi(1, a.substr(6).to_int())
 	if DisplayServer.get_name() == "headless":
 		print("city_shot: headless не рендерит — нужен прогон с окном за экраном")
 		quit(1)
@@ -94,6 +101,8 @@ func _run() -> void:
 	game.set("time_of_day", 0.80 if _view == "night" else (0.68 if _view == "ninjas" or _view == "salute" else 0.30))
 	if _time >= 0.0:
 		game.set("time_of_day", _time)
+	if _day > 0:
+		game.set("day_number", _day)
 	game.set("game_time", 30.0)
 	if _errand_done:
 		game.set("city_board_key", "%d:%d" % [int(world.get("world_seed")), int(game.get("day_number"))])

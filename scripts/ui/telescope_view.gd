@@ -523,7 +523,8 @@ func _draw_info(font: Font, v) -> void:
 		draw_string(font, Vector2(24, float(lay["cargo"]) + fs), cargo, HORIZONTAL_ALIGNMENT_CENTER, size.x - 48.0,
 				fs, C_DIM)
 	# Звёздочка в углу и её реплика (в кабине котолёта — бортовой компьютер).
-	var say: String = note if note != "" else (cabin_line() if cabin else stargazer_line())
+	var say: String = plate_line()
+	var rare: bool = note == "" and say == city_rare_line() and say != ""
 	var plate: Rect2 = lay["plate"]
 	draw_rect(plate, Color(0.1, 0.09, 0.14, 0.92))
 	draw_rect(plate, C_BRASS, false, 1.0)
@@ -534,7 +535,7 @@ func _draw_info(font: Font, v) -> void:
 	draw_string(font, plate.position + Vector2(64, 24), tr("Бортовой компьютер:") if cabin else tr("Звёздочка:"),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C_BRASS_HI)
 	draw_string(font, plate.position + Vector2(64, 46), say, HORIZONTAL_ALIGNMENT_LEFT, plate.size.x - 76.0, fs,
-			C_WARN if note != "" else C_TEXT)
+			C_WARN if note != "" else (CityShop.RARE_COLOR if rare else C_TEXT))
 	var keys: String = tr("Тап по планете или ◀ ▶ — смотреть миры   × — закрыть") if UI.touch_on \
 			else tr("A/D или ◀ ▶ — смотреть миры   Пробел — летим туда   E — закрыть")
 	draw_string(font, Vector2(0, float(lay["keys"]) + fs), keys, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, C_DIM)
@@ -570,6 +571,31 @@ func cargo_line(b: String) -> String:
 	for id in need:
 		parts.append("%s %d" % [Tr.lower(Tr.s(DB.item_name(int(id)))), int(need[id])])
 	return tr("Груз для котолёта: ") + ", ".join(parts)
+
+
+## Строка на плашке внизу: свежая реплика (note); у планеты Города — редкость в его лавках
+## (city_rare_line); иначе — Звёздочка или бортовой компьютер.
+func plate_line() -> String:
+	if note != "":
+		return note
+	var rare: String = city_rare_line()
+	if rare != "":
+		return rare
+	return cabin_line() if cabin else stargazer_line()
+
+
+## Редкость в лавках Города (CityShop.rare_line, ADR-020 § 6): когда, что и в какой лавке — пока
+## разглядываем планету Города и она видна (были или она следующая по цепочке). Смена у краёв
+## одна, поэтому это повод прилететь в Город из другого края. В созвездии и на сервере одного
+## края котолёт в Город не летает — строки нет; в кабине, когда курс уже на Город, компьютер
+## говорит о старте. "" — нет строки.
+func city_rare_line() -> String:
+	var v = Game.voyage
+	if v == null or Biomes.ORDER[sel] != Biomes.CITY or not known(sel):
+		return ""
+	if bool(v.links_mode()) or bool(v.planet_locked()) or (cabin and v.target_biome() == Biomes.CITY):
+		return ""
+	return CityShop.rare_line(Game.day_number)
 
 
 ## Подсказка звездочёта: что делать дальше по пути котолёта.

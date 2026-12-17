@@ -345,12 +345,21 @@ func advance_clock(dt: float) -> void:
 	# закрытой.
 	Chronicle.on_day(day_number)
 	day_started.emit(day_number)
-	notify(dawn_line(day_number), DAWN_COLOR)
+	_dawn_notes(day_number)
 	shift_summary()
 	update_objective()
 
 
 const DAWN_COLOR: Color = Color(0.9, 0.9, 0.7)
+
+
+## Строки рассвета: смена, а в Городе котиков в редкую смену — какая сегодня в лавках редкость
+## (CityShop.dawn_line, #1323). Одинаково у хоста и у клиента (net_apply_global).
+func _dawn_notes(day: int) -> void:
+	notify(dawn_line(day), DAWN_COLOR)
+	var rare: String = CityShop.dawn_line(day)
+	if rare != "":
+		notify(rare, CityShop.RARE_COLOR)
 
 
 # ------------------------------------------------------------ ИТОГ СМЕНЫ (ADR-016, В2)
@@ -3488,7 +3497,7 @@ func net_apply_global(d: Dictionary) -> void:
 	day_number = day
 	if new_day:
 		day_started.emit(day)
-		notify(dawn_line(day), DAWN_COLOR)
+		_dawn_notes(day)
 		shift_summary()
 	# Поручение города (ADR-028): счёт выполненных и «сегодняшнее выполнено» — после смены.
 	CityBoard.net_apply(int(d.get("city", 0)))

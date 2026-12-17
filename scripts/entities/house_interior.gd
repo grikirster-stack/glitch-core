@@ -172,6 +172,11 @@ const SELLER_TOP: float = 31.0
 ## Верх ценника товара дня над полом: ценник с рамкой кончается на 34 px над полом — там, где
 ## начинаются уши продавца; шнурок — до потолка (комната — 64 px).
 const WARE_TOP: float = 61.0
+## Ценник редкости (CityShop.RARE, #1323): золотая рамка, бумага потеплее; звёздочка в углу
+## вспыхивает раз в RARE_BLINK секунд.
+const RARE_GOLD: Color = Color("#E3B341")
+const RARE_PAPER: Color = Color("#FFF1C2")
+const RARE_BLINK: float = 1.0
 ## Продавец моргает раз в столько секунд и на столько секунд.
 const SELLER_BLINK: float = 4.0
 const SELLER_BLINK_LEN: float = 0.15
@@ -744,11 +749,11 @@ func hint_at(gpos: Vector2) -> String:
 		return Tr.s("W / S — лезть по лесенке")
 	var it: Dictionary = item_near(gpos)
 	if not it.is_empty():
-		# Прилавок лавки: подсказка говорит, что сегодня продают и почём (CityShop).
-		var deal: Array = CityShop.offer(String(it["kind"]), Game.day_number)
-		if not deal.is_empty():
-			return Tr.f("[E] — купить: {what} за {price}", {"what": CityShop.ware_text(int(deal[0]), int(deal[1])),
-					"price": CityShop.price_text(int(deal[2]))})
+		# Прилавок лавки: подсказка говорит, что сегодня продают и почём (CityShop); в редкую
+		# смену — что это редкость.
+		var deal: String = CityShop.hint(String(it["kind"]), Game.day_number)
+		if deal != "":
+			return deal
 		# Ратуша: на доске — поручение города, у стола с печатью его сдают (CityBoard).
 		var errand: String = errand_hint(String(it["kind"]))
 		if errand != "":
@@ -1028,24 +1033,32 @@ func _draw() -> void:
 
 ## Товар дня лавок (CityShop): над прилавком висит ценник — значок товара, сколько штук и
 ## цена в рыбках (над прилавком — у левого края, справа продавец: ware_card). Рисуется каждый
-## кадр: со сменой товар другой.
+## кадр: со сменой товар другой. Ценник редкости — в золотой рамке, в углу мигает звёздочка.
 func _draw_wares() -> void:
 	for it in items:
 		var deal: Array = CityShop.offer(String(it["kind"]), Game.day_number)
 		if deal.is_empty():
 			continue
 		var card: Rect2 = ware_card(it)
+		var rare: bool = CityShop.is_rare(String(it["kind"]), Game.day_number)
 		draw_rect(Rect2(card.position.x + 9.0, card.position.y - 3.0, 2.0, 2.0), OUT)
 		draw_rect(card.grow(1.0), OUT)
-		draw_rect(card, Color("#FFF8EA"))
+		var paper: Color = RARE_PAPER if rare else Color("#FFF8EA")
+		if rare:
+			draw_rect(card, RARE_GOLD)
+			draw_rect(card.grow(-1.0), paper)
+		else:
+			draw_rect(card, paper)
 		var tex: Texture2D = DB.item_texture(int(deal[0]))
 		if tex != null:
 			draw_texture_rect(tex, Rect2(card.position + Vector2(2.0, 1.0), Vector2(16.0, 16.0)), false)
 		if int(deal[1]) > 1:
 			var many: String = "×%d" % int(deal[1])
 			var mw: float = PixelCanvas.glyphs_width(many)
-			draw_rect(Rect2(card.end.x - mw - 2.0, card.position.y + 11.0, mw + 2.0, 7.0), Color("#FFF8EA"))
-			PixelCanvas.draw_glyphs(self, Vector2(card.end.x - mw - 1.0, card.position.y + 12.0), many, OUT)
+			# У ценника редкости число — внутри золотой рамки.
+			var right: float = card.end.x - (1.0 if rare else 0.0)
+			draw_rect(Rect2(right - mw - 2.0, card.position.y + 11.0, mw + 2.0, 7.0), paper)
+			PixelCanvas.draw_glyphs(self, Vector2(right - mw - 1.0, card.position.y + 12.0), many, OUT)
 		# Цена: число и рыбка — посередине нижней строки.
 		var label: String = str(int(deal[2]))
 		var lw: float = PixelCanvas.glyphs_width(label)
@@ -1057,6 +1070,20 @@ func _draw_wares() -> void:
 		draw_rect(Rect2(lx + lw + 3.0, ly, 2.0, 5.0), fish)
 		draw_rect(Rect2(lx + lw + 6.0, ly, 1.0, 5.0), fish.darkened(0.2))
 		draw_rect(Rect2(lx + lw + 3.0, ly + 2.0, 1.0, 1.0), OUT)
+		if rare:
+			_rare_star(card)
+
+
+## Звёздочка редкости в правом верхнем углу ценника: крестик из пикселей, раз в секунду вспыхивает.
+func _rare_star(card: Rect2) -> void:
+	var c: Vector2 = Vector2(card.end.x - 3.0, card.position.y + 2.0)
+	var glow: bool = fmod(_t, RARE_BLINK) < RARE_BLINK * 0.5
+	var col: Color = Color.WHITE if glow else RARE_GOLD
+	draw_rect(Rect2(c.x - 1.0, c.y, 3.0, 1.0), col)
+	draw_rect(Rect2(c.x, c.y - 1.0, 1.0, 3.0), col)
+	if glow:
+		draw_rect(Rect2(c.x - 2.0, c.y, 1.0, 1.0), RARE_GOLD)
+		draw_rect(Rect2(c.x + 2.0, c.y, 1.0, 1.0), RARE_GOLD)
 
 
 ## Поручение города (CityBoard): на доске ратуши — листок «что принести», над столом с
