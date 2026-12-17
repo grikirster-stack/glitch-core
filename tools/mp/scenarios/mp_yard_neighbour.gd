@@ -156,6 +156,8 @@ func run_client(i: int) -> void:
 	var at_bell: bool = await wait_until(func() -> bool:
 		return YardBell.near(player.global_position) == bell, WAIT)
 	var rings0: int = bell.rings
+	# Облачко «спасибо» ещё висит — звон его не перебивает; ждать его восемь секунд незачем.
+	nb.say_t = 0.0
 	aim(bell.bell_center())
 	await _press_e()
 	ok("c%d: E у колокольчика — он качается у клиента, Пушок зовёт к себе" % i, at_bell

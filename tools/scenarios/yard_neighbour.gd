@@ -131,12 +131,20 @@ func _bell() -> void:
 		return (String(player.interact_target().get("kind", "")) == Player.ET_BELL
 				and UI.hud.hint_text == tr(HUD.HINT_BELL)), 2.0)
 	var rings0: int = bell.rings
+	UI.hud.clear_notes()
 	await _press_e()
 	ok("от лианы — к колокольчику: подсказка «позвонить»; E — колокольчик звенит и качается", there and hinted
 			and bell.rings == rings0 + 1 and bell._swing_t > 0.0,
 			"дошёл %s (столбец %d), подсказка «%s», звонков %d" % [there, _col(), UI.hud.hint_text, bell.rings])
-	ok("от звона Пушок просыпается и зовёт к себе на крыльцо", nb.awake and nb.say_t > 0.0
-			and nb.say_text == HUD.device_words(Tr.shown(YardNeighbour.BELL_WAKE)), "«%s»" % nb.say_text)
+	ok("от звона Пушок просыпается и зовёт к себе на крыльцо — облачком и строкой: крыльцо высоко, облачко с земли не видно",
+			nb.awake and nb.say_t > 0.0 and nb.say_text == HUD.device_words(Tr.shown(YardNeighbour.BELL_WAKE))
+			and note_has("Пушок") and note_has("Кто звонит"), "«%s»" % nb.say_text)
+	# Звонят подряд — Пушок не повторяет то же самое, пока облачко ещё висит.
+	UI.hud.clear_notes()
+	bell.rings = rings0 + 1
+	player._ring_bell(bell)
+	ok("второй звон подряд — колокольчик звенит, а строка не повторяется", bell.rings == rings0 + 2
+			and not note_has("Кто звонит"))
 
 
 # ---------------------------------------------------------------- ЗНАКОМСТВО

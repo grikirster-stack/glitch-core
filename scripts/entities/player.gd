@@ -3115,11 +3115,13 @@ var _talk_e_prev: bool = false
 
 
 ## Позвонить в колокольчик двора (ADR-012, этап Д3б): «динь-дон» слышат все рядом, колокольчик
-## качается, Пушок-сосед на крыльце просыпается и зовёт к себе.
+## качается, Пушок-сосед на крыльце просыпается и зовёт к себе. Крыльцо — на десять клеток выше:
+## облачко над ним с земли не видно, поэтому его слова приходят и строкой — тому, кто звонил.
 func _ring_bell(b) -> void:
 	if b == null or not is_instance_valid(b):
 		return
-	(b as YardBell).ring()
+	if (b as YardBell).ring():
+		_notify(Village.note_pack(Village.NEIGHBOUR, YardNeighbour.BELL_WAKE), Color(1.0, 0.92, 0.75))
 	_sfx_here("gondola_bell", -6.0, randf_range(1.05, 1.2))
 
 
