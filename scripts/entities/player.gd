@@ -7115,10 +7115,14 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 			return
 		ET_PLANT:
 			if fresh:
-				var said: String = Game.plant_pick(self, int(tg.get("plant", -1)))
+				var plant_i: int = int(tg.get("plant", -1))
+				var said: String = Game.plant_pick(self, plant_i)
 				if said != "":
 					_notify(said, Color(0.75, 1.0, 0.7))
-					_sfx_here("pickup", -8.0, 1.2)
+					# Коровка-котик (#1216) отвечает низким «му-мяу», остальное — шорох в лапах.
+					var moo: bool = plant_i >= 0 and plant_i < World.plants.size() and is_instance_valid(World.plants[plant_i]) \
+							and String((World.plants[plant_i] as Plant).kind) == "cow"
+					_sfx_here("cat_meow" if moo else "pickup", -8.0, 0.55 if moo else 1.2)
 			_e_used = true
 			return
 		ET_LENS:

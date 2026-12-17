@@ -20,6 +20,10 @@ msgid "Белый лепесток"
 msgstr "Kelopak putih"
 
 #: scripts/autoload/db.gd
+msgid "Блинчики"
+msgstr "Panekuk"
+
+#: scripts/autoload/db.gd
 msgid "Бревно"
 msgstr "Batang kayu"
 
@@ -377,6 +381,10 @@ msgstr "Sirkuit"
 #: scripts/autoload/db.gd
 msgid "Мицелий"
 msgstr "Miselium"
+
+#: scripts/autoload/db.gd
+msgid "Молоко"
+msgstr "Susu"
 
 #: scripts/autoload/db.gd
 msgid "Мука"
@@ -6786,6 +6794,10 @@ msgid "В лапах у удочки: пойманная рыбка попадё
 msgstr "Pegang di joran: ikan tangkapan masuk ke ember — lepaskan di kolammu"
 
 #: scripts/core/item_notes.gd
+msgid "В лапе яблоко — яблочный пирог, кокос — печенье, мука — хлеб, молоко — блинчики"
+msgstr "Pegang apel — pai apel, kelapa — kue, tepung — roti, susu — panekuk"
+
+#: scripts/core/item_notes.gd
 msgid "В полёте на элитрах подбрасывает вверх. Без крыльев — просто салют"
 msgstr "Saat terbang dengan elitra, melontarkanmu ke atas. Tanpa sayap — kembang api"
 
@@ -6960,6 +6972,10 @@ msgstr "Tuang ke lubang — jadi kolam: {pond_cells} petak air cukup untuk ikan 
 #: scripts/core/item_notes.gd
 msgid "Вылей на лаву — «пш-ш»: лава застынет камнем, а вода уйдёт паром"
 msgstr "Tuang ke lava — “sss”: lava membeku jadi batu, air menguap"
+
+#: scripts/core/item_notes.gd
+msgid "Выпей — взбодрит и вернёт 10 здоровья. С молоком в лапе печка печёт блинчики"
+msgstr "Minum — segar dan pulih 10 kesehatan. Pegang susu di oven — jadi panekuk"
 
 #: scripts/core/item_notes.gd
 msgid "Выпусти рыбку в свой пруд: двух хватит, чтобы он ожил"
@@ -7474,8 +7490,8 @@ msgid "Первую береги: она нужна для каменного з
 msgstr "Simpan yang pertama: untuk gigi batu. Tiga untuk bor kristal"
 
 #: scripts/core/item_notes.gd
-msgid "Печёт пироги, хлеб и печенье — что в лапе, то и печёт. E — заложить припасы"
-msgstr "Memanggang pai, roti, dan kue — sesuai yang kamu pegang. E — masukkan bahan"
+msgid "Печёт пироги, хлеб, печенье и блинчики — что в лапе, то и печёт. E — в печку"
+msgstr "Memanggang pai, roti, kue, dan panekuk — sesuai yang kamu pegang. E — ke oven"
 
 #: scripts/core/item_notes.gd
 msgid "Плодовый сад держи подальше от пенька: срубленное дерево даёт плоды, только когда вырастет"
@@ -7842,6 +7858,10 @@ msgid "Съешь — вернёт 15 здоровья. Из печки их в�
 msgstr "Makan — pulih 15 kesehatan. Dari oven keluar segenggam — bagi ke teman"
 
 #: scripts/core/item_notes.gd
+msgid "Съешь — вернёт 20 здоровья. Из печки выходит стопка из трёх — угости друзей"
+msgstr "Makan — pulih 20 kesehatan. Dari oven keluar tumpukan tiga — bagi ke teman"
+
+#: scripts/core/item_notes.gd
 msgid "Съешь — вернёт 20 здоровья. Червь и жители тоже любят яблоки"
 msgstr "Makan — pulih 20 kesehatan. Cacing dan warga juga suka apel"
 
@@ -7942,10 +7962,6 @@ msgid "Чинит постройки: держи E с хламом в лапе. 
 msgstr "Memperbaiki bangunan: tahan E sambil pegang rongsokan. Juga bahan jeruji"
 
 #: scripts/core/item_notes.gd
-msgid "Что в лапе — то и печёт: яблоко — яблочный пирог, кокос — печенье, мука — хлеб"
-msgstr "Oven memanggang yang kamu pegang: apel — pai apel, kelapa — kue, tepung — roti"
-
-#: scripts/core/item_notes.gd
 msgid "Шахта внизу, завод наверху — тот же канат лифтом: руда поднимается сама"
 msgstr "Tambang di bawah, pabrik di atas — kabel yang sama jadi lift: bijih naik sendiri"
 
@@ -7976,6 +7992,10 @@ msgstr "ciduk air dengan ember atau isi dari tong hujan"
 #: scripts/core/item_notes.gd
 msgid "испеки в печке с кокосом в лапе: мука, кокос и уголь"
 msgstr "panggang sambil pegang kelapa: tepung, kelapa, batu bara"
+
+#: scripts/core/item_notes.gd
+msgid "испеки в печке с молоком в лапе: мука, яйцо, молоко, уголь"
+msgstr "panggang sambil pegang susu: tepung, telur, susu, batu bara"
 
 #: scripts/core/item_notes.gd
 msgid "испеки в печке с мукой в лапе: мука и уголь"
@@ -8036,6 +8056,10 @@ msgstr "tetap di tempat kucing jatuh"
 #: scripts/core/item_notes.gd
 msgid "подбери звёздочку ниндзя, что воткнулась в стену"
 msgstr "pungut bintang ninja yang menancap di dinding"
+
+#: scripts/core/item_notes.gd
+msgid "подои коровку-котика на лугу: E рядом с ней"
+msgstr "perah sapi-kucing di padang: E di dekatnya"
 
 #: scripts/core/item_notes.gd
 msgid "поймай рыбку удочкой, держа в лапах ведро воды"
@@ -8856,6 +8880,10 @@ msgid "Бип-буп! Связь с родной планетой… Там вс
 msgstr "Bip-bup! Menghubungi planet asalku… Di sana semua hijau, bahkan awan."
 
 #: scripts/entities/house_interior.gd
+msgid "Блинчики готовы! Горячие, прямо со сковородки. Ешь (ПКМ) или угости друзей."
+msgstr "Panekuk sudah matang! Hangat, langsung dari wajan. Makan (klik kanan) atau traktir teman."
+
+#: scripts/entities/house_interior.gd
 msgid "Бом! Ты внутри часов ратуши: шестерёнки крутят стрелки, маятник считает секунды."
 msgstr "Dong! Kamu di dalam jam balai kota: roda gigi memutar jarum, bandul menghitung detik."
 
@@ -9322,6 +9350,16 @@ msgstr "Gandum dipotong sampai akar — gandum: %d. Tanam lagi, dan tumbuh yang 
 
 #. название растения (как предмет — с заглавной только первое слово) и строки у него
 #: scripts/entities/plant.gd
+msgid "Коровка-котик"
+msgstr "Sapi-kucing"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "Коровку-котика не обижают: подои её [E] — молоко снова нагуляется."
+msgstr "Jangan sakiti sapi-kucing: perah dia [E] — susunya akan ada lagi."
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
 msgid "Пальма"
 msgstr "Palem"
 
@@ -9329,6 +9367,11 @@ msgstr "Palem"
 #: scripts/entities/plant.gd
 msgid "Посажено! Скоро тут вырастут колоски."
 msgstr "Sudah ditanam! Sebentar lagi gandum tumbuh di sini."
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "С мукой и яйцом — в печку: выйдут блинчики"
+msgstr "Dengan tepung dan telur — ke oven: jadi panekuk"
 
 #. название растения (как предмет — с заглавной только первое слово) и строки у него
 #: scripts/entities/plant.gd
@@ -9359,6 +9402,16 @@ msgstr "ambil telur"
 #: scripts/entities/plant.gd
 msgid "колоски ещё зреют"
 msgstr "masih matang"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "коровка ещё не нагуляла молока"
+msgstr "sapi belum punya susu"
+
+#. название растения (как предмет — с заглавной только первое слово) и строки у него
+#: scripts/entities/plant.gd
+msgid "подоить коровку"
+msgstr "perah sapi"
 
 #: scripts/entities/plant.gd
 msgid "посадил котик %s"
@@ -11646,8 +11699,16 @@ msgid " и "
 msgstr " dan "
 
 #: scripts/machines/oven.gd
+msgid "[E] — блинчики: %s"
+msgstr "[E] — panekuk: %s"
+
+#: scripts/machines/oven.gd
 msgid "[E] — в печку: %s"
 msgstr "[E] — ke oven: %s"
+
+#: scripts/machines/oven.gd
+msgid "[E] — заложить ещё. Блинчики пекутся: %d %%"
+msgstr "[E] — tambah lagi. Panekuk dipanggang: %d %%"
 
 #: scripts/machines/oven.gd
 msgid "[E] — заложить ещё. Печенье печётся: %d %%"
@@ -11670,6 +11731,14 @@ msgid "[E] — хлеб: %s"
 msgstr "[E] — roti: %s"
 
 #: scripts/machines/oven.gd
+msgid "Блинчики пекутся: %d %%. Печка полна"
+msgstr "Panekuk dipanggang: %d %%. Oven penuh"
+
+#: scripts/machines/oven.gd
+msgid "Для блинчиков нужно: %s. Не хватает: %s.%s"
+msgstr "Untuk panekuk butuh: %s. Kurang: %s.%s"
+
+#: scripts/machines/oven.gd
 msgid "Для печенья нужно: %s. Не хватает: %s.%s"
 msgstr "Untuk kue butuh: %s. Kurang: %s.%s"
 
@@ -11684,6 +11753,10 @@ msgstr "Untuk roti butuh: %s. Kurang: %s.%s"
 #: scripts/machines/oven.gd
 msgid "Заложено! %s испечётся через %d секунд — и выпадет у печки."
 msgstr "Dimasukkan! %s matang dalam %d detik — dan jatuh di dekat oven."
+
+#: scripts/machines/oven.gd
+msgid "Заложено! Блинчики испекутся через %d секунд — и выпадут у печки."
+msgstr "Dimasukkan! Panekuk matang dalam %d detik — dan jatuh di dekat oven."
 
 #: scripts/machines/oven.gd
 msgid "Заложено! В печке припасов ещё на %s — испекутся следом."
@@ -11731,6 +11804,10 @@ msgid "кокосы — на пальмах"
 msgstr "kelapa — di pohon kelapa"
 
 #: scripts/machines/oven.gd
+msgid "молоко — у коровки-котика на лугу"
+msgstr "susu — dari sapi-kucing di padang"
+
+#: scripts/machines/oven.gd
 msgid "мука — из колосков, лапками"
 msgstr "tepung — dari gandum, buat sendiri"
 
@@ -11743,6 +11820,11 @@ msgstr[0] "pai"
 msgid "противень"
 msgid_plural "противней"
 msgstr[0] "loyang"
+
+#: scripts/machines/oven.gd
+msgid "сковородку"
+msgid_plural "сковородок"
+msgstr[0] "wajan"
 
 #: scripts/machines/oven.gd
 msgid "уголь — в земле"

@@ -201,7 +201,8 @@ static func hints(kind: String, m: MachineBase, hero_uid: int) -> Array:
 				oven.in_oven = b
 				oven.stock = {IDs.I.FLOUR: 1}
 				out.append(oven.logic_hint())
-				oven.stock = {IDs.I.FLOUR: 99, IDs.I.EGG: 99, IDs.I.APPLE: 99, IDs.I.COCONUT: 99, IDs.I.COAL: 99}
+				oven.stock = {IDs.I.FLOUR: 99, IDs.I.EGG: 99, IDs.I.APPLE: 99, IDs.I.COCONUT: 99, IDs.I.MILK: 99,
+						IDs.I.COAL: 99}
 				out.append(oven.logic_hint())
 			oven.bake = Oven.PIE
 			oven.in_oven = Oven.PIE

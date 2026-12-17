@@ -1,12 +1,13 @@
 class_name Oven
 extends MachineBase
 ## Печка (docs/cats.md, «Пирог своими лапами» и «Пекарня»; хотелки детей): печёт вишнёвый пирог
-## из муки, яйца, плодов и угля, а ещё яблочный пирог, хлеб и кокосовое печенье (BAKES, #1203).
+## из муки, яйца, плодов и угля, а ещё яблочный пирог, хлеб, кокосовое печенье (BAKES, #1203) и
+## блинчики с молоком коровки-котика (#1216).
 ## Что печь, решает лапа героя: вишня — вишнёвый пирог, яблоко — яблочный, кокос — печенье,
-## мука — хлеб, сама выпечка — она же (bake_for); пустая лапа или другое — то, что печка пекла
-## до этого. E у печки закладывает из рюкзака припасы на одну закладку — ровно то, чего в печке
-## недостаёт; если в рюкзаке чего-то нет, печка ничего не берёт и говорит, чего не хватает и где
-## это взять. Выпечка печётся OVEN_BAKE_TIME секунд; готовая ложится в сундук рядом (как у
+## мука — хлеб, молоко — блинчики, сама выпечка — она же (bake_for); пустая лапа или другое —
+## то, что печка пекла до этого. E у печки закладывает из рюкзака припасы на одну закладку — ровно
+## то, чего в печке недостаёт; если в рюкзаке чего-то нет, печка ничего не берёт и говорит, чего не
+## хватает и где это взять. Выпечка печётся OVEN_BAKE_TIME секунд; готовая ложится в сундук рядом (как у
 ## верстака: не дальше WORK_CHEST_CELLS клеток), а без сундука падает у печки.
 ##
 ## Другая выпечка: печка переходит на неё, только когда на неё хватает припасов (в печке и в
@@ -35,14 +36,16 @@ const C_SMOKE: Color = Color("#DAD4CC")
 const C_LOAF: Color = Color("#C98B47")
 const C_APPLE: Color = Color("#E03A3A")
 const C_COOKIE: Color = Color("#B9824E")
+const C_PANCAKE: Color = Color("#F2D28A")
 
 ## Выпечка по номерам: номер ходит в сохранении и по сети — только дописывать в конец.
 const PIE: int = 0
 const APPLE_PIE: int = 1
 const BREAD: int = 2
 const COOKIE: int = 3
+const PANCAKES: int = 4
 ## Что выходит из печки: номер выпечки → предмет.
-const BAKES: Array = [IDs.I.PIE, IDs.I.APPLE_PIE, IDs.I.BREAD, IDs.I.COOKIE]
+const BAKES: Array = [IDs.I.PIE, IDs.I.APPLE_PIE, IDs.I.BREAD, IDs.I.COOKIE, IDs.I.PANCAKE]
 
 ## Где взять то, чего не хватило на выпечку.
 # i18n: таблица
@@ -52,6 +55,7 @@ const WHERE: Dictionary = {
 	IDs.I.CHERRY: "вишни — на сакурах",
 	IDs.I.APPLE: "яблоки — на яблонях",
 	IDs.I.COCONUT: "кокосы — на пальмах",
+	IDs.I.MILK: "молоко — у коровки-котика на лугу",
 	IDs.I.COAL: "уголь — в земле",
 }
 
@@ -95,9 +99,14 @@ static func item_of(b: int) -> int:
 	return int(BAKES[bake_index(b)])
 
 
-## Сколько штук выходит за одну закладку: печенья — горсть, остального — одна.
+## Сколько штук выходит за одну закладку: печенья — горсть, блинчиков — стопка, остального — одна.
 static func out_of(b: int) -> int:
-	return Balance.COOKIE_OUT if bake_index(b) == COOKIE else 1
+	match bake_index(b):
+		COOKIE:
+			return Balance.COOKIE_OUT
+		PANCAKES:
+			return Balance.PANCAKE_OUT
+	return 1
 
 
 ## Плоды, что годятся в вишнёвый пирог в этом краю: местный (вишня; без сакур — шишка или гриб)
@@ -127,6 +136,13 @@ static func recipe(b: int = PIE) -> Array:
 				[[IDs.I.FLOUR], Balance.COOKIE_FLOUR],
 				[[IDs.I.COCONUT], Balance.COOKIE_COCONUT],
 				[[IDs.I.COAL], Balance.COOKIE_COAL],
+			]
+		PANCAKES:
+			return [
+				[[IDs.I.FLOUR], Balance.PANCAKE_FLOUR],
+				[[IDs.I.EGG], Balance.PANCAKE_EGGS],
+				[[IDs.I.MILK], Balance.PANCAKE_MILK],
+				[[IDs.I.COAL], Balance.PANCAKE_COAL],
 			]
 	return [
 		[[IDs.I.FLOUR], Balance.PIE_FLOUR],
@@ -173,6 +189,8 @@ static func bake_for(id: int) -> int:
 			return COOKIE
 		IDs.I.FLOUR:
 			return BREAD
+		IDs.I.MILK:
+			return PANCAKES
 	return -1
 
 
@@ -249,6 +267,8 @@ static func sets_word(n: int, b: int = PIE) -> String:
 			return Tr.join([n, Tr.plural(n, ["буханку", "буханки", "буханок"])], " ")
 		COOKIE:
 			return Tr.join([n, Tr.plural(n, ["противень", "противня", "противней"])], " ")
+		PANCAKES:
+			return Tr.join([n, Tr.plural(n, ["сковородку", "сковородки", "сковородок"])], " ")
 	return pies_word(n)
 
 
@@ -259,6 +279,8 @@ static func sets_text(n: int, b: int = PIE) -> String:
 			return "%d %s" % [n, Tr.n(n, ["буханку", "буханки", "буханок"])]
 		COOKIE:
 			return "%d %s" % [n, Tr.n(n, ["противень", "противня", "противней"])]
+		PANCAKES:
+			return "%d %s" % [n, Tr.n(n, ["сковородку", "сковородки", "сковородок"])]
 	return pies_text(n)
 
 
@@ -315,6 +337,8 @@ static func lack_pack(lack: Array, b: int = PIE) -> String:
 			return Tr.pack("Для хлеба нужно: %s. Не хватает: %s.%s", args)
 		COOKIE:
 			return Tr.pack("Для печенья нужно: %s. Не хватает: %s.%s", args)
+		PANCAKES:
+			return Tr.pack("Для блинчиков нужно: %s. Не хватает: %s.%s", args)
 	return Tr.pack("Для пирога нужно: %s. Не хватает: %s.%s", args)
 
 
@@ -435,6 +459,9 @@ func _take(inv: Inventory, rows: Array) -> bool:
 ## Что сказать, когда заложили: печка сразу поставила заложенное в печь (started) — «испечётся
 ## через N секунд»; в печи другое — на сколько закладок ещё припасов.
 func _loaded_pack(started: bool) -> String:
+	if started and bake_index(in_oven) == PANCAKES:
+		# Блинчики — их много: «испекутся» и «выпадут».
+		return Tr.pack("Заложено! Блинчики испекутся через %d секунд — и выпадут у печки.", [int(Balance.OVEN_BAKE_TIME)])
 	if started:
 		return Tr.pack("Заложено! %s испечётся через %d секунд — и выпадет у печки.",
 				[Tr.word(DB.item_name(item_of(in_oven)), false, true), int(Balance.OVEN_BAKE_TIME)])
@@ -560,6 +587,9 @@ func logic_hint() -> String:
 		COOKIE:
 			return tr("Печенье печётся: %d %%. Печка полна") % pct if full \
 					else tr("[E] — заложить ещё. Печенье печётся: %d %%") % pct
+		PANCAKES:
+			return tr("Блинчики пекутся: %d %%. Печка полна") % pct if full \
+					else tr("[E] — заложить ещё. Блинчики пекутся: %d %%") % pct
 	return tr("Пирог печётся: %d %%. Печка полна") % pct if full else tr("[E] — заложить ещё. Пирог печётся: %d %%") % pct
 
 
@@ -570,6 +600,8 @@ static func idle_hint(b: int) -> String:
 			return Tr.s("[E] — хлеб: %s") % needs_text(", ", b)
 		COOKIE:
 			return Tr.s("[E] — печенье: %s") % needs_text(", ", b)
+		PANCAKES:
+			return Tr.s("[E] — блинчики: %s") % needs_text(", ", b)
 	return Tr.s("[E] — в печку: %s") % needs_text(", ", b)
 
 
@@ -641,6 +673,10 @@ func _draw_bake(b: int) -> void:
 			draw_rect(Rect2(-3.0, 2.0, 6.0, 1.0), C_OUT)
 			for x in [-3.0, -0.5, 2.0]:
 				draw_rect(Rect2(x, 1.0, 1.5, 1.0), C_COOKIE)
+		PANCAKES:
+			draw_rect(Rect2(-3.0, 0.0, 6.0, 3.0), C_OUT)
+			draw_rect(Rect2(-2.0, 0.0, 4.0, 1.0), C_PANCAKE)
+			draw_rect(Rect2(-2.0, 1.0, 4.0, 1.0), C_CRUST)
 		_:
 			draw_rect(Rect2(-3.0, 1.0, 6.0, 2.0), C_OUT)
 			draw_rect(Rect2(-2.0, 1.0, 4.0, 1.0), C_CRUST)

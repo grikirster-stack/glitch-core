@@ -641,7 +641,8 @@ const SLEEP_MIN: float = 8.0
 const FOUNTAIN_DRINK_FATIGUE: float = 30.0
 const FOUNTAIN_DRINK_HEAL: float = 15.0
 const FATIGUE_FOOD: Dictionary = {IDs.I.CHERRY: 12.0, IDs.I.COCONUT: 8.0, IDs.I.APPLE: 5.0, IDs.I.MUSHROOM: 5.0,
-		IDs.I.PIE: 35.0, IDs.I.APPLE_PIE: 35.0, IDs.I.BREAD: 20.0, IDs.I.COOKIE: 10.0}
+		IDs.I.PIE: 35.0, IDs.I.APPLE_PIE: 35.0, IDs.I.BREAD: 20.0, IDs.I.COOKIE: 10.0,
+		IDs.I.MILK: 20.0, IDs.I.PANCAKE: 15.0}
 ## Пирог своими лапами (хотелка детей, docs/cats.md): три колоска — мука; в печку (своя
 ## или печь пекарни Города котиков) идут мука, яйцо из гнезда, вишни и уголь — и через
 ## OVEN_BAKE_TIME секунд выходит пирог. Раньше пирог был только в пекарне: три вишни и уголь.
@@ -664,6 +665,13 @@ const COOKIE_FLOUR: int = 1
 const COOKIE_COCONUT: int = 1
 const COOKIE_COAL: int = 1
 const COOKIE_OUT: int = 3
+## Блинчики (#1216): мука, яйцо, молоко и уголь — стопка из PANCAKE_OUT. Молоко — у коровки-котика
+## (Plant "cow"): одна порция, новая раз в Plant.KINDS["cow"].regrow секунд.
+const PANCAKE_FLOUR: int = 1
+const PANCAKE_EGGS: int = 1
+const PANCAKE_MILK: int = 1
+const PANCAKE_COAL: int = 1
+const PANCAKE_OUT: int = 3
 ## Сачок (#1210, ADR-025 § 11): лапками из брёвен и колосков. Птицу ловит, когда она ближе
 ## NET_REACH px к точке взмаха (когтям хватает 20 px: сачок длиннее лапы).
 const NET_LOGS: int = 2

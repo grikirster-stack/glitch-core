@@ -55,6 +55,14 @@ const KINDS: Dictionary = {
 		"seed": IDs.I.NONE, "seed2": 0.0, "logs": 0, "chop": 0.5, "grow": 1.0, "soil": "grass",
 		"pick": true, "fixed": true, "low": true, "hint": "взять яйца", "wait": "пыхтуны ещё не снесли яйцо",
 		"got": "С мукой, вишнями и углём — в печку: выйдет пирог"},
+	# Коровка-котик на лугу (#1216, хотелка детей: «молоко у коровки-котика»): белая в чёрных
+	# пятнах, с рожками и колокольчиком, лежит в траве и жуёт. pick — E берёт молоко в рюкзак;
+	# fixed — её не рубят и не сажают. Молоко — одна порция, новая раз в regrow секунд.
+	"cow": {"name": "Коровка-котик", "item": IDs.I.MILK, "max": 1, "regrow": 240.0, "w": 3, "h": 2,
+		"seed": IDs.I.NONE, "seed2": 0.0, "logs": 0, "chop": 0.5, "grow": 1.0, "soil": "grass",
+		"pick": true, "fixed": true, "low": true, "hint": "подоить коровку", "wait": "коровка ещё не нагуляла молока",
+		"got": "С мукой и яйцом — в печку: выйдут блинчики",
+		"keep": "Коровку-котика не обижают: подои её [E] — молоко снова нагуляется."},
 }
 ## Семечко → вид растения.
 const SEED_KIND: Dictionary = {
@@ -64,7 +72,7 @@ const SEED_KIND: Dictionary = {
 ## Виды, что пришли в игру позже остальных (каучук, колоски, гнёзда): генератор ставит их в
 ## конец списка растений, а в мире из сохранения старше них они встают, только если место
 ## свободно (World.apply_plant_specs).
-const LATE_KINDS: Array = ["rubber", "wheat", "nest"]
+const LATE_KINDS: Array = ["rubber", "wheat", "nest", "cow"]
 ## Дерево, которое генератор досадил в конец списка позже остальных (World._fill_trees): как и
 ## поздние виды, в мире из сохранения старше него встаёт, только если место свободно.
 var late: bool = false
@@ -333,6 +341,7 @@ const HIT: Dictionary = {
 	"rubber": Rect2(-38.0, -104.0, 76.0, 104.0),
 	"wheat": Rect2(-13.0, -24.0, 26.0, 24.0),
 	"nest": Rect2(-11.0, -12.0, 22.0, 12.0),
+	"cow": Rect2(-17.0, -20.0, 34.0, 20.0),
 	"bush": Rect2(-16.0, -24.0, 32.0, 24.0),
 	"palm": Rect2(-22.0, -122.0, 64.0, 122.0),
 }
@@ -488,6 +497,10 @@ func _draw() -> void:
 	if kind == "nest":
 		_shadow_live(22.0)
 		_draw_nest()
+		return
+	if kind == "cow":
+		_shadow_live(34.0)
+		_draw_cow()
 		return
 	# Сакура и яблоня — по референсам детей (PixelFlora): ствол с ковром лепестков,
 	# крона-облако с ветками; плоды и падающие лепестки — поверх.
@@ -648,6 +661,8 @@ static func _crown_y_of(k: String) -> float:
 			return -14.0
 		"nest":
 			return -5.0
+		"cow":
+			return -14.0
 	return -56.0
 
 
@@ -773,6 +788,66 @@ func _draw_nest() -> void:
 	draw_rect(Rect2(-11.0, -8.0, 3.0, 1.0), NEST_TWIG_D)
 	draw_rect(Rect2(8.0, -9.0, 3.0, 1.0), NEST_TWIG_D)
 	draw_rect(Rect2(-10.0, -1.0, 20.0, 1.0), NEST_TWIG_D)
+
+
+## Коровка-котик (#1216): котик в коровьих пятнах лежит в траве боком к зрителю, голова справа.
+## Жуёт (нижняя челюсть ходит), машет хвостом, изредка моргает; на шее колокольчик. Молоко
+## нагулялось (fruit) — над спиной покачивается белая капелька: издалека видно, что пора доить.
+const COW_WHITE: Color = Color("#F6F3EA")
+const COW_SHADE: Color = Color("#D8D2C4")
+const COW_SPOT: Color = Color("#2E2A30")
+const COW_PINK: Color = Color("#F2A6B4")
+const COW_HORN: Color = Color("#E8D6A0")
+const COW_BELL: Color = Color("#F2C440")
+
+
+func _draw_cow() -> void:
+	var chew: float = 1.0 if fmod(_t * 3.0, 1.0) < 0.5 else 0.0
+	var wag: float = roundf(sin(_t * 2.4) * 2.0)
+	var blink: bool = fmod(_t + float(index) * 0.7, 4.0) < 0.15
+	# Хвост: тянется влево от крупа, кисточка машет.
+	draw_rect(Rect2(-17.0, -10.0 + wag, 5.0, 3.0), OUT)
+	draw_rect(Rect2(-16.0, -9.0 + wag, 3.0, 1.0), COW_WHITE)
+	draw_rect(Rect2(-18.0, -12.0 + wag * 1.5, 3.0, 4.0), OUT)
+	draw_rect(Rect2(-17.0, -11.0 + wag * 1.5, 1.0, 2.0), COW_SPOT)
+	# Тело: лежит, ноги поджаты; низ в тени.
+	draw_rect(Rect2(-13.0, -12.0, 22.0, 12.0), OUT)
+	draw_rect(Rect2(-12.0, -11.0, 20.0, 10.0), COW_WHITE)
+	draw_rect(Rect2(-12.0, -3.0, 20.0, 2.0), COW_SHADE)
+	for s in [Rect2(-10.0, -10.0, 5.0, 3.0), Rect2(-3.0, -7.0, 4.0, 3.0), Rect2(3.0, -11.0, 4.0, 2.0),
+			Rect2(-8.0, -5.0, 3.0, 2.0)]:
+		draw_rect(s, COW_SPOT)
+	# Лапки спереди — белые носочки.
+	draw_rect(Rect2(5.0, -2.0, 6.0, 2.0), OUT)
+	draw_rect(Rect2(6.0, -2.0, 4.0, 1.0), COW_WHITE)
+	# Голова: кошачья, с пятном у уха; рожки над ушами, розовый нос; челюсть жуёт.
+	draw_rect(Rect2(7.0, -19.0, 11.0, 10.0 + chew), OUT)
+	draw_rect(Rect2(8.0, -18.0, 9.0, 8.0 + chew), COW_WHITE)
+	draw_rect(Rect2(8.0, -18.0, 3.0, 3.0), COW_SPOT)
+	draw_rect(Rect2(8.0, -21.0, 3.0, 3.0), OUT)
+	draw_rect(Rect2(14.0, -21.0, 3.0, 3.0), OUT)
+	draw_rect(Rect2(9.0, -20.0, 1.0, 2.0), COW_PINK)
+	draw_rect(Rect2(15.0, -20.0, 1.0, 2.0), COW_PINK)
+	draw_rect(Rect2(7.0, -22.0, 2.0, 2.0), COW_HORN)
+	draw_rect(Rect2(16.0, -22.0, 2.0, 2.0), COW_HORN)
+	if blink:
+		draw_rect(Rect2(10.0, -15.0, 2.0, 1.0), COW_SPOT)
+		draw_rect(Rect2(14.0, -15.0, 2.0, 1.0), COW_SPOT)
+	else:
+		draw_rect(Rect2(10.0, -16.0, 2.0, 2.0), COW_SPOT)
+		draw_rect(Rect2(14.0, -16.0, 2.0, 2.0), COW_SPOT)
+	draw_rect(Rect2(12.0, -13.0, 2.0, 1.0), COW_PINK)
+	# Колокольчик на шее.
+	draw_rect(Rect2(10.0, -9.0 + chew, 3.0, 3.0), OUT)
+	draw_rect(Rect2(11.0, -8.0 + chew, 1.0, 1.0), COW_BELL)
+	# Молоко нагулялось — капелька над спиной.
+	if fruit > 0:
+		var bob: float = roundf(sin(_t * 3.0) * 1.5)
+		var d: Vector2 = Vector2(-2.0, -20.0 + bob)
+		draw_rect(Rect2(d + Vector2(-2.0, -1.0), Vector2(5.0, 6.0)), OUT)
+		draw_rect(Rect2(d + Vector2(-1.0, 1.0), Vector2(3.0, 3.0)), COW_WHITE)
+		draw_rect(Rect2(d + Vector2(0.0, 0.0), Vector2(1.0, 1.0)), COW_WHITE)
+		draw_rect(Rect2(d + Vector2(-1.0, 1.0), Vector2(1.0, 1.0)), Color.WHITE)
 
 
 ## Шишки висят под нижними лапами ёлочки.
