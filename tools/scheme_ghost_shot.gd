@@ -1,7 +1,8 @@
 extends SceneTree
 ## Кадры тетради схем (docs/logic.md): призрак «Мелодии» наполовину построен —
 ## docs/img/shots/scheme_ghost.png; тетрадь на «Моей схеме» с кнопками —
-## docs/img/shots/scheme_mine.png.
+## docs/img/shots/scheme_mine.png; та же страница, пока пишут своё имя схемы, —
+## docs/img/shots/scheme_rename.png.
 ##
 ## Классы с автозагрузками (GhostPlan, SchemeBook) в --script заранее не компилируются —
 ## скрипты берутся через load(), цвета луча числами (R = 1, G = 2, B = 4).
@@ -11,6 +12,7 @@ extends SceneTree
 
 const OUT: String = "res://docs/img/shots/scheme_ghost.png"
 const OUT_BOOK: String = "res://docs/img/shots/scheme_mine.png"
+const OUT_RENAME: String = "res://docs/img/shots/scheme_rename.png"
 const HARD_LIMIT: float = 40.0
 
 var _elapsed: float = 0.0
@@ -96,9 +98,16 @@ func _run() -> void:
 	book.open(book.PAGES.size())
 	await _frames(6)
 	var e2: int = _save(OUT_BOOK)
+	# Своё имя: нажали на название — строка ввода, имя набрано, Enter ещё не нажат.
+	book.start_rename()
+	book.name_edit.text = "Дверь для мамы"
+	book.name_edit.caret_column = book.name_edit.text.length()
+	await _frames(6)
+	var e3: int = _save(OUT_RENAME)
+	book.cancel_rename()
 	profile.write_schemes(keep)
-	print("scheme_ghost_shot: %s (%d), %s (%d)" % [OUT, e1, OUT_BOOK, e2])
-	quit(0 if e1 == OK and e2 == OK else 1)
+	print("scheme_ghost_shot: %s (%d), %s (%d), %s (%d)" % [OUT, e1, OUT_BOOK, e2, OUT_RENAME, e3])
+	quit(0 if e1 == OK and e2 == OK and e3 == OK else 1)
 
 
 func _save(out: String) -> int:

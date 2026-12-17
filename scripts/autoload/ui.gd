@@ -540,6 +540,14 @@ func _input(event: InputEvent) -> void:
 			chat.close()
 			get_viewport().set_input_as_handled()
 		return
+	if schemes != null and schemes.visible and schemes.renaming():
+		# Пишут имя схемы: буквы — строке ввода (N не закрывает тетрадь, цифры не листают
+		# хотбар), Esc — передумать. Enter строка ловит сама.
+		if event is InputEventKey and event.pressed and not event.echo \
+				and (event as InputEventKey).keycode == KEY_ESCAPE:
+			schemes.cancel_rename()
+			get_viewport().set_input_as_handled()
+		return
 	if _hotbar_click(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -867,9 +875,10 @@ func blocking() -> bool:
 			or (telescope != null and telescope.visible) or (schemes != null and schemes.visible)
 
 
-## Игрок пишет в чат: буквы и пробел — строке чата, герой их не слышит (Player._key).
+## Игрок пишет в чат или имя своей схемы: буквы и пробел — строке ввода, герой их не слышит
+## (Player._key).
 func typing() -> bool:
-	return chat != null and chat.visible
+	return (chat != null and chat.visible) or (schemes != null and schemes.visible and schemes.renaming())
 
 
 ## Чат по сети: T, Enter, кнопка «чат» на телефоне. Окно одно за раз. Чата нет (одиночная

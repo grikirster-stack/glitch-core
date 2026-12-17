@@ -18882,8 +18882,8 @@ msgid "Добавь датчик «ДЕНЬ» — ночью не откроет
 msgstr "Tambah sensor “SIANG” — malam hari pintu tak terbuka."
 
 #: scripts/ui/scheme_book.gd
-msgid "Запомнила «%s»: %s. «Код» на её странице — отправить другу, «В мир» — всем на сервере."
-msgstr "“%s” tersimpan: %s. “Kode” di halamannya — kirim ke teman, “Ke dunia” — untuk semua di server."
+msgid "Запомнила «%s»: %s. Нажми на название — дай ей имя. «Код» — отправить другу, «В мир» — всем на сервере."
+msgstr "“%s” tersimpan: %s. Tekan judulnya untuk memberi nama. “Kode” — kirim ke teman, “Ke dunia” — untuk semua di server."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -18894,6 +18894,14 @@ msgstr "Di jaringan, semua mendengarnya dalam ketukan yang sama."
 #: scripts/ui/scheme_book.gd
 msgid "Импульс кнопки включает защёлку — она светит дальше сама."
 msgstr "Denyut tombol menyalakan kait — ia terus bersinar sendiri."
+
+#: scripts/ui/scheme_book.gd
+msgid "Имя схемы"
+msgstr "Nama rancangan"
+
+#: scripts/ui/scheme_book.gd
+msgid "Имя схемы осталось прежним."
+msgstr "Nama rancangan tetap sama."
 
 #: scripts/ui/scheme_book.gd
 msgctxt "кнопка схемы"
@@ -19124,6 +19132,10 @@ msgstr "Rancangan %s — dari buku dunia ini."
 #: scripts/ui/scheme_book.gd
 msgid "Схема не вставилась: %s."
 msgstr "Rancangan gagal ditempel: %s."
+
+#: scripts/ui/scheme_book.gd
+msgid "Схема теперь называется «%s». Так её увидит и друг по коду, и мир по кнопке «В мир»."
+msgstr "Rancangan ini sekarang bernama “%s”. Begitulah teman melihatnya lewat kode dan dunia lewat “Ke dunia”."
 
 #: scripts/ui/scheme_book.gd
 msgid "Схема удалена."

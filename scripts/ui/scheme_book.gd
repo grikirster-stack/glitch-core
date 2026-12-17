@@ -148,12 +148,17 @@ func open(p: int = -1) -> void:
 		page = quest_page()
 	page = clampi(page, 0, pages().size() - 1)
 	_opened_frame = Engine.get_physics_frames()
+	cancel_rename()
 	visible = true
 	_reveal()
 	queue_redraw()
 
 
+## Закрыть тетрадь. Имя схемы, которое как раз писали, — записать: закрыть окно не значит
+## передумать.
 func close() -> void:
+	if renaming():
+		finish_rename(name_edit.text)
 	visible = false
 
 
@@ -442,6 +447,11 @@ func _gui_input(event: InputEvent) -> void:
 		if not mb.pressed:
 			return
 		_layout()
+		# Пишут имя схемы, а нажали мимо строки ввода — имя записано; щелчок только для этого.
+		if renaming():
+			finish_rename(name_edit.text)
+			if mb.button_index == MOUSE_BUTTON_LEFT:
+				return
 		var over_list: bool = _list.grow(8.0).has_point(mb.position)
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 			if over_list:
@@ -472,8 +482,14 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func click(pos: Vector2) -> void:
+	if renaming():
+		finish_rename(name_edit.text)
+		return
 	if _close_rect().has_point(pos):
 		close()
+		return
+	if _title_rect().has_point(pos):
+		start_rename()
 		return
 	if _tab_rect().has_point(pos):
 		close()
@@ -597,7 +613,7 @@ func capture() -> void:
 	Profile.write_schemes(mine)
 	page = PAGES.size() + mine.size() - 1
 	_reveal()
-	_say(tr("Запомнила «%s»: %s. «Код» на её странице — отправить другу, «В мир» — всем на сервере.") % [
+	_say(tr("Запомнила «%s»: %s. Нажми на название — дай ей имя. «Код» — отправить другу, «В мир» — всем на сервере.") % [
 			GhostPlan.title_shown(String(s["title"])), GhostPlan.blocks((s["cells"] as Array).size())])
 
 
@@ -690,6 +706,125 @@ func _mine_page(i: int) -> int:
 func _say(text: String) -> void:
 	last_note = text
 	Game.notify(text, Color(0.75, 0.95, 1.0))
+
+
+# ------------------------------------------------------------------ ИМЯ СВОЕЙ СХЕМЫ
+## Имя своей схемы с клавиатуры (docs/logic.md, «Мои схемы»): нажал на название своей схемы —
+## на его месте строка ввода (на телефоне выезжает клавиатура). Enter, нажатие мимо или
+## закрытая тетрадь — имя записано; Esc — как было. Имя — свой текст игрока: оно уходит другу
+## в коде и всем на сервере («В мир»), поэтому сразу проходит фильтр чата (ChatFilter), как
+## название схемы из кода друга и из тетради мира (tame).
+
+## Самое длинное имя — как у названия схемы в clean.
+const NAME_MAX: int = 40
+## Ширина строки ввода, не шире страницы.
+const NAME_W: float = 420.0
+## Ответы тетради на новое имя (ключи: показ переводит).
+const NAME_SET: String = "Схема теперь называется «%s». Так её увидит и друг по коду, и мир по кнопке «В мир»."   # i18n: таблица
+const NAME_KEPT: String = "Имя схемы осталось прежним."   # i18n: таблица
+## Строка ввода имени; null — ещё не открывали.
+var name_edit: LineEdit = null
+## Какую свою схему переименовывают — номер в Profile.read_schemes; −1 — никакую.
+var _rename_i: int = -1
+
+
+## Пишут ли сейчас имя схемы: буквы идут строке ввода, а не клавишам тетради (N закрыла бы
+## её) и не герою (UI.typing).
+func renaming() -> bool:
+	return _rename_i >= 0 and name_edit != null and name_edit.visible
+
+
+## Строка названия своей схемы на странице: нажатие по ней — переименовать. У пальца — выше.
+## Пусто — страница не своя (встроенная или из тетради мира).
+func _title_rect() -> Rect2:
+	_layout()
+	if not visible or String(current()["src"]) != "mine":
+		return Rect2()
+	var h: float = 44.0 if UI.touch_on else 28.0
+	return Rect2(Vector2(_pg.position.x - 4.0, _pg.position.y - 6.0), Vector2(minf(_pg.size.x, NAME_W) + 8.0, h))
+
+
+## Открыть строку ввода имени открытой своей схемы.
+func start_rename() -> void:
+	var cur: Dictionary = current()
+	if String(cur["src"]) != "mine":
+		return
+	if name_edit == null:
+		name_edit = LineEdit.new()
+		name_edit.max_length = NAME_MAX
+		name_edit.context_menu_enabled = false
+		# Строка — в цветах тетради: тёмная, с золотистой рамкой, как кнопки страницы.
+		for state in ["normal", "focus"]:
+			var box: StyleBoxFlat = StyleBoxFlat.new()
+			box.bg_color = Color(0.08, 0.09, 0.12, 0.98)
+			box.border_color = C_EDGE if state == "focus" else Color(C_EDGE, 0.5)
+			box.set_border_width_all(2 if state == "focus" else 1)
+			box.set_content_margin_all(6.0)
+			name_edit.add_theme_stylebox_override(state, box)
+		name_edit.add_theme_color_override("font_color", C_TEXT)
+		name_edit.add_theme_color_override("font_placeholder_color", C_DIM)
+		name_edit.text_submitted.connect(func(t: String) -> void: finish_rename(t))
+		# На телефоне клавиатуру прячут, а не жмут Enter: строка теряет фокус — имя записано.
+		name_edit.focus_exited.connect(func() -> void:
+			if renaming():
+				finish_rename(name_edit.text))
+		add_child(name_edit)
+	_rename_i = int(cur["i"])
+	var r: Rect2 = _title_rect()
+	name_edit.position = r.position
+	name_edit.size = r.size
+	name_edit.add_theme_font_size_override("font_size", UI.FONT["body"])
+	name_edit.placeholder_text = tr("Имя схемы")
+	name_edit.text = GhostPlan.title_shown(String(cur["s"]["title"]))
+	name_edit.visible = true
+	name_edit.grab_focus()
+	name_edit.select_all()
+	queue_redraw()
+
+
+## Записать имя: пустое и прежнее — как было; грубое и личное фильтр меняет на «мяу» и «мур».
+func finish_rename(text: String) -> void:
+	if _rename_i < 0:
+		return
+	var i: int = _rename_i
+	_rename_i = -1
+	if name_edit != null:
+		name_edit.visible = false
+		name_edit.release_focus()
+	var mine: Array = Profile.read_schemes()
+	if i >= mine.size() or not (mine[i] is Dictionary):
+		queue_redraw()
+		return
+	var s: Dictionary = mine[i]
+	var old: String = String(s.get("title", ""))
+	var name: String = String(ChatFilter.clean(text, NAME_MAX)["text"]).strip_edges()
+	if name == "" or name == old or name == GhostPlan.title_shown(old):
+		_say(tr(NAME_KEPT))
+		queue_redraw()
+		return
+	s["title"] = name
+	Profile.write_schemes(mine)
+	_say(tr(NAME_SET) % name)
+	queue_redraw()
+
+
+## Передумали (Esc): имя как было.
+func cancel_rename() -> void:
+	if _rename_i < 0:
+		return
+	_rename_i = -1
+	if name_edit != null:
+		name_edit.visible = false
+		name_edit.release_focus()
+	queue_redraw()
+
+
+## Карандаш у названия своей схемы — знак «нажми, чтобы переименовать». at — левый нижний угол.
+func _draw_pencil(at: Vector2, col: Color) -> void:
+	for k in 7:
+		draw_rect(Rect2(at + Vector2(2.0 + float(k), -3.0 - float(k)), Vector2(2.0, 2.0)), col)
+	draw_rect(Rect2(at + Vector2(0.0, -2.0), Vector2(2.0, 2.0)), Color(1.0, 0.86, 0.45))
+	draw_rect(Rect2(at + Vector2(9.0, -11.0), Vector2(2.0, 2.0)), Color(1.0, 0.6, 0.6))
 
 
 ## Стрелки ↑↓ листают (UI передаёт клавиши, пока тетрадь открыта).
@@ -809,10 +944,24 @@ func _draw_page(font: Font) -> void:
 	var fs: int = UI.FONT["small"]
 	if not _tall:
 		draw_line(Vector2(x - 9, r.position.y), Vector2(x - 9, r.end.y), Color(1, 1, 1, 0.1), 1.0)
-	draw_string(font, Vector2(x, r.position.y + 16), GhostPlan.title_shown(String(p["title"])), HORIZONTAL_ALIGNMENT_LEFT, w,
-			UI.FONT["body"], C_TEXT)
+	# Свою схему переименовывают нажатием на название: у него карандаш, под курсором — рамка.
+	# Пока пишут имя, на месте названия строка ввода.
+	var title: String = GhostPlan.title_shown(String(p["title"]))
+	var tr_rect: Rect2 = _title_rect()
+	if tr_rect.has_area() and not renaming():
+		var tw: float = minf(font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["body"]).x, w - 24.0)
+		if tr_rect.has_point(get_local_mouse_position()):
+			draw_rect(tr_rect, Color(1, 1, 1, 0.06))
+			draw_rect(tr_rect, Color(C_EDGE, 0.6), false, 1.0)
+		_draw_pencil(Vector2(x + tw + 10.0, r.position.y + 15.0), C_TEXT)
+		draw_string(font, Vector2(x, r.position.y + 16), title, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, UI.FONT["body"], C_TEXT)
+	elif not renaming():
+		draw_string(font, Vector2(x, r.position.y + 16), title, HORIZONTAL_ALIGNMENT_LEFT, w, UI.FONT["body"], C_TEXT)
 	var line: String = page_line(cur)
-	draw_string(font, Vector2(x, r.position.y + 34), line, HORIZONTAL_ALIGNMENT_LEFT, w, fs, C_DIM)
+	# Строка ввода имени выше строки названия: подпись под ней, пока пишут, не рисуем — иначе
+	# из-под строки торчали бы её обрезки.
+	if not renaming():
+		draw_string(font, Vector2(x, r.position.y + 34), line, HORIZONTAL_ALIGNMENT_LEFT, w, fs, C_DIM)
 	var side: bool = not _tall and r.size.y < 360.0
 	var bh: float = _btn_h()
 	var btns: Array = _buttons()

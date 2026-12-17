@@ -18902,8 +18902,8 @@ msgid "Добавь датчик «ДЕНЬ» — ночью не откроет
 msgstr "“GÜNDÜZ” sensörü ekle — gece açılmaz."
 
 #: scripts/ui/scheme_book.gd
-msgid "Запомнила «%s»: %s. «Код» на её странице — отправить другу, «В мир» — всем на сервере."
-msgstr "“%s” kaydedildi: %s. Sayfasındaki “Kod” — arkadaşa gönder, “Dünyaya” — sunucudaki herkese."
+msgid "Запомнила «%s»: %s. Нажми на название — дай ей имя. «Код» — отправить другу, «В мир» — всем на сервере."
+msgstr "“%s” kaydedildi: %s. Ad vermek için başlığa bas. “Kod” — arkadaşa gönder, “Dünyaya” — sunucudaki herkese."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -18914,6 +18914,14 @@ msgstr "Ağda herkes aynı tempoda duyar."
 #: scripts/ui/scheme_book.gd
 msgid "Импульс кнопки включает защёлку — она светит дальше сама."
 msgstr "Düğmenin darbesi mandalı açar — o kendi yanmaya devam eder."
+
+#: scripts/ui/scheme_book.gd
+msgid "Имя схемы"
+msgstr "Plan adı"
+
+#: scripts/ui/scheme_book.gd
+msgid "Имя схемы осталось прежним."
+msgstr "Plan adı değişmedi."
 
 #: scripts/ui/scheme_book.gd
 msgctxt "кнопка схемы"
@@ -19144,6 +19152,10 @@ msgstr "%s adlı kedinin planı — bu dünyanın defterinden."
 #: scripts/ui/scheme_book.gd
 msgid "Схема не вставилась: %s."
 msgstr "Plan yapıştırılamadı: %s."
+
+#: scripts/ui/scheme_book.gd
+msgid "Схема теперь называется «%s». Так её увидит и друг по коду, и мир по кнопке «В мир»."
+msgstr "Planın adı artık “%s”. Arkadaşın kodda, dünya da “Dünyaya” ile böyle görür."
 
 #: scripts/ui/scheme_book.gd
 msgid "Схема удалена."
