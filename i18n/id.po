@@ -13378,6 +13378,14 @@ msgid "У %s уже есть %s."
 msgstr "%s sudah punya %s."
 
 #: scripts/machines/worm_burrow.gd
+msgid "Червь %s шипит на копателя: к норе он не подойдёт."
+msgstr "Cacing %s mendesis pada bayangan penggali: ia tak akan mendekati liang."
+
+#: scripts/machines/worm_burrow.gd
+msgid "ШШ!"
+msgstr "SSH!"
+
+#: scripts/machines/worm_burrow.gd
 msgid "Это нора другого котика%s."
 msgstr "Ini liang kucing lain%s."
 

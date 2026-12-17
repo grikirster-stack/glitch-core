@@ -13395,6 +13395,14 @@ msgid "У %s уже есть %s."
 msgstr "%s ya tiene %s."
 
 #: scripts/machines/worm_burrow.gd
+msgid "Червь %s шипит на копателя: к норе он не подойдёт."
+msgstr "El gusano %s bufa a la sombra excavadora: no se acercará a la madriguera."
+
+#: scripts/machines/worm_burrow.gd
+msgid "ШШ!"
+msgstr "¡FSS!"
+
+#: scripts/machines/worm_burrow.gd
 msgid "Это нора другого котика%s."
 msgstr "Esta es la madriguera de otro gatito%s."
 
