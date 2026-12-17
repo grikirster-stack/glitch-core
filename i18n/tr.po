@@ -20093,6 +20093,10 @@ msgid "заказов нет: открой ящик и выбери, что де
 msgstr "sipariş yok: kutuyu aç ve ne tutulacağını seç"
 
 #: scripts/world/farm_board.gd
+msgid "Бледные строки — как было, когда ты был рядом: подойди, и увидишь, что там сейчас."
+msgstr "Soluk satırlar, sen yakındayken nasıl olduğunu gösterir: şimdi ne olduğunu görmek için yaklaş."
+
+#: scripts/world/farm_board.gd
 msgid "закрыт: работает только первый твой прилавок"
 msgstr "kapalı: yalnızca ilk tezgâhın çalışır"
 

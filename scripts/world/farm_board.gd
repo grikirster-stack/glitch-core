@@ -25,6 +25,8 @@ const HINT_WORKERS: String = "Поставь корзину, тележку, у�
 const HINT_STALL: String = "Выполни задание жителя Мурграда — откроется рецепт прилавка, и горожане придут за покупками."   # i18n: таблица
 const HINT_MAIL: String = "С прилавком откроется почтовая площадка: ракета возит товары другим краям и привозит рыбки."   # i18n: таблица
 const HINT_ORDERS: String = "заказов нет: открой ящик и выбери, что держать"   # i18n: таблица
+## Строка итога у клиента, когда на доске есть постройки вдали (out_of_sight).
+const NOTE_FAR: String = "Бледные строки — как было, когда ты был рядом: подойди, и увидишь, что там сейчас."   # i18n: таблица
 const KIND_ITEMS: Dictionary = {"Basket": IDs.I.WORK_BASKET, "Cart": IDs.I.WORK_CART, "Rod": IDs.I.WORK_ROD,
 		"Bench": IDs.I.WORKBENCH, "Guard": IDs.I.GUARD_POST, "Seller": IDs.I.STALL, "Lumber": IDs.I.WORK_LUMBER}
 
@@ -151,8 +153,38 @@ static func build(hero) -> Dictionary:
 			r["where"] = where_text(hero, c)
 			called.append({"key": call_key(r), "name": String(r["name"]), "text": String(r["text"]),
 					"where": String(r["where"]), "icon": int(r["icon"]), "cell": c})
-	return {"empty": empty, "asks": asks, "stars": stars, "sections": sections, "calls": called,
+	var out: Dictionary = {"empty": empty, "asks": asks, "stars": stars, "sections": sections, "calls": called,
 			"summary": _summary(hero, empty, sections, stall, pails, hired)}
+	mark_far(out, hero, Net.is_client())
+	return out
+
+
+## У клиента постройки вдали от героя — такие, какими он их видел: хост шлёт их состояние только
+## в зоне интереса (Net.AOI_HALF вокруг героя). Раньше на доске это не было помечено (аудит
+## декабря 2026, § 16): «корзина стоит без рыбки» у дальнего склада могла быть вчерашней. Теперь
+## у таких строк "far" — журнал рисует их бледнее, — а в итоге доски строка NOTE_FAR. Сколько
+## их — "far" доски. client — считать ли как у клиента (у хоста и в своей игре всё свежее).
+static func mark_far(board: Dictionary, hero, client: bool) -> void:
+	var n: int = 0
+	for s in board.get("sections", []):
+		for r in s["rows"]:
+			r["far"] = client and out_of_sight(hero, r["cell"])
+			if bool(r["far"]):
+				n += 1
+	board["far"] = n
+	if n > 0:
+		(board["summary"] as Array).append([Tr.s(NOTE_FAR), "dim"])
+
+
+## Вне зоны интереса героя клетка cell: её постройку клиент видит такой, какой она была рядом с
+## ним. Запас — шаг центра зоны у хоста (NetMachines.ZONE_SNAP): у края зоны строка скорее
+## бледная, чем устаревшая без пометки. Строка без места (cell.x < 0) — всегда свежая.
+static func out_of_sight(hero, cell: Vector2i) -> bool:
+	if hero == null or not is_instance_valid(hero) or cell.x < 0:
+		return false
+	var half: Vector2 = Net.AOI_HALF - Vector2.ONE * NetMachines.ZONE_SNAP
+	var d: Vector2 = World.cell_to_world(cell) - (hero as Node2D).global_position
+	return absf(d.x) > half.x or absf(d.y) > half.y
 
 
 ## Ключ зова строки «?» — кто зовёт и почему. От места героя он не зависит, а у строк, где в

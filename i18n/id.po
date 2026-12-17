@@ -20073,6 +20073,10 @@ msgid "заказов нет: открой ящик и выбери, что де
 msgstr "tak ada pesanan: buka kotak dan pilih yang disimpan"
 
 #: scripts/world/farm_board.gd
+msgid "Бледные строки — как было, когда ты был рядом: подойди, и увидишь, что там сейчас."
+msgstr "Baris pucat menunjukkan keadaan saat kamu terakhir di dekatnya: mendekatlah untuk melihat keadaannya sekarang."
+
+#: scripts/world/farm_board.gd
 msgid "закрыт: работает только первый твой прилавок"
 msgstr "tutup: hanya lapak pertamamu yang bekerja"
 
