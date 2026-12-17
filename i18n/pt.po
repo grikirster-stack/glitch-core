@@ -272,6 +272,10 @@ msgid "Кормушка"
 msgstr "Comedouro"
 
 #: scripts/autoload/db.gd
+msgid "Кость"
+msgstr "Osso"
+
+#: scripts/autoload/db.gd
 msgid "Котёл"
 msgstr "Caldeirão"
 
@@ -443,6 +447,10 @@ msgstr "Poção de fogo"
 #: scripts/autoload/db.gd
 msgid "Огонёк"
 msgstr "Brasa"
+
+#: scripts/autoload/db.gd
+msgid "Окаменелая кость"
+msgstr "Osso fóssil"
 
 #: scripts/autoload/db.gd
 msgid "Опора канатки"
@@ -5916,6 +5924,14 @@ msgid "грибной мотылёк — в Грибном лесу"
 msgstr "mariposa-dos-cogumelos — na Floresta de Cogumelos"
 
 #: scripts/core/bird_album.gd
+msgid "гриф"
+msgstr "abutre"
+
+#: scripts/core/bird_album.gd
+msgid "гриф — в Костяном краю"
+msgstr "abutre — na Terra dos Ossos"
+
+#: scripts/core/bird_album.gd
 msgid "ночная птица"
 msgstr "pássaro noturno"
 
@@ -7275,6 +7291,18 @@ msgstr "Os cofrinhos são um caixa só: o peixe do dia sai de qualquer um. Traba
 #: scripts/core/item_notes.gd
 msgid "Копит луч, пока он светит, и отдаёт, когда погас. E — рубильник"
 msgstr "Guarda o raio enquanto brilha e solta quando apaga. E — liga/desliga"
+
+#: scripts/core/item_notes.gd
+msgid "Кости — в обрывах уступов и в стенах пещер Костяного края: копни окаменелость"
+msgstr "Os ossos estão nos barrancos e nas cavernas da Terra dos Ossos: cave um fóssil"
+
+#: scripts/core/item_notes.gd
+msgid "Кость древнего зверя. Жители Костяного края собирают из костей скелет"
+msgstr "Osso de uma fera antiga. Na Terra dos Ossos montam um esqueleto com eles"
+
+#: scripts/core/item_notes.gd
+msgid "Костяной червь грызёт кости, как лакомство: угостишь — подружитесь быстрее"
+msgstr "A minhoca de osso rói ossos como petisco: dê alguns e vocês ficam amigos mais rápido"
 
 #: scripts/core/item_notes.gd
 msgid "Красный жжёт теней, синий морозит, жёлтый светит ярко, зелёный чинит постройки"
@@ -13941,6 +13969,12 @@ msgstr "neve, gelo e pinheirinhos"
 msgid "спрашиваю…"
 msgstr "perguntando…"
 
+#. что есть в краю — после «Там …» и «Мы здесь — …»: «луга, сакуры и Мурград»
+#: scripts/net/world_list.gd
+#: scripts/world/biomes.gd
+msgid "столовые горы уступами и древние кости в обрывах"
+msgstr "mesas em degraus e ossos antigos nos barrancos"
+
 #: scripts/ui/atelier_editor.gd
 msgid " · светится"
 msgstr " · brilha"
@@ -15371,6 +15405,10 @@ msgid "Дождись первого волокна"
 msgstr "Espere a primeira fibra"
 
 #: scripts/ui/hud.gd
+msgid "Дорога: %s"
+msgstr "Caminho até: %s"
+
+#: scripts/ui/hud.gd
 msgid "Ешь (ПКМ)"
 msgstr "Coma (clique direito)"
 
@@ -15471,10 +15509,6 @@ msgstr "A poção acabou — suba, o ar vai dar"
 #: scripts/ui/hud.gd
 msgid "Зовёт: %s"
 msgstr "Chamando: %s"
-
-#: scripts/ui/hud.gd
-msgid "Дорога: %s"
-msgstr "Caminho até: %s"
 
 #: scripts/ui/hud.gd
 msgid "ИМПУЛЬС"
@@ -19407,8 +19441,18 @@ msgstr "Nas Dunas a areia entra no nariz — os gatinhos usam respirador e ócul
 
 #. зачем котики края так одеты — уведомление при посадке котолёта
 #: scripts/world/biome_style.gd
+msgid "В Костяном краю ветер несёт песок — котики в респираторах и очках, как настоящие раскопщики."
+msgstr "Na Terra dos Ossos o vento traz areia — os gatinhos usam respirador e óculos, como escavadores de verdade."
+
+#. зачем котики края так одеты — уведомление при посадке котолёта
+#: scripts/world/biome_style.gd
 msgid "В Снегу холодно — котики в ушанках, варежках и валенках!"
 msgstr "Em Neve faz frio — os gatinhos usam gorro de pele, luvas e botas de feltro!"
+
+#. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
+#: scripts/world/biome_style.gd
+msgid "Ветра"
+msgstr "do Vento"
 
 #. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
 #: scripts/world/biome_style.gd
@@ -19439,6 +19483,16 @@ msgstr "Minhoca das raízes"
 #: scripts/world/biome_style.gd
 msgid "Корни шевелятся… рядом Корневой червь! Слепой, идёт на шум, боится света; камень не прогрызёт."
 msgstr "As raízes estão se mexendo… uma minhoca das raízes está perto! Ela é cega, vai atrás do barulho e tem medo de luz; não atravessa pedra."
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Кости стучат… рядом Костяной червь! Грызёт песчаник, идёт на шум; свет фонаря его отпугивает."
+msgstr "Os ossos estão chacoalhando… uma minhoca de osso está perto! Ela rói o arenito e vai atrás do barulho; a luz de uma lanterna a espanta."
+
+#. имя дикого червя края и его подсказка, когда он рядом: «Ледяной червь» — «Ice worm»
+#: scripts/world/biome_style.gd
+msgid "Костяной червь"
+msgstr "Minhoca de osso"
 
 #. имя клана котиков-ниндзя, стоит в строке «Пришли котики-ниндзя клана %s»: «Тени» — «Shadow» (the Shadow clan)
 #: scripts/world/biome_style.gd
@@ -19530,6 +19584,10 @@ msgstr "Cidade dos Gatos"
 #: scripts/world/biomes.gd
 msgid "Горы"
 msgstr "Montanhas"
+
+#: scripts/world/biomes.gd
+msgid "Костяной край"
+msgstr "Terra dos Ossos"
 
 #. что есть в краю — после «Там …» и «Мы здесь — …»: «луга, сакуры и Мурград»
 #: scripts/world/biomes.gd
@@ -19992,6 +20050,10 @@ msgid ": не клюёт — дай подрасти или покорми пл�
 msgstr ": não morde — deixe crescer ou dê uma fruta"
 
 #: scripts/world/farm_board.gd
+msgid "Бледные строки — как было, когда ты был рядом: подойди, и увидишь, что там сейчас."
+msgstr "As linhas claras mostram como estava quando você estava por perto: chegue mais perto para ver como está agora."
+
+#: scripts/world/farm_board.gd
 msgid "В копилках %s%s"
 msgstr "Nos cofrinhos: %s%s"
 
@@ -20182,10 +20244,6 @@ msgstr "pedido completo"
 #: scripts/world/farm_board.gd
 msgid "заказов нет: открой ящик и выбери, что держать"
 msgstr "sem pedidos: abra a caixa e escolha o que guardar"
-
-#: scripts/world/farm_board.gd
-msgid "Бледные строки — как было, когда ты был рядом: подойди, и увидишь, что там сейчас."
-msgstr "As linhas claras mostram como estava quando você estava por perto: chegue mais perto para ver como está agora."
 
 #: scripts/world/farm_board.gd
 msgid "закрыт: работает только первый твой прилавок"
@@ -20438,6 +20496,10 @@ msgstr "Na Terra da Lava"
 #: scripts/world/graves.gd
 msgid "В Городе котиков"
 msgstr "Na Cidade dos Gatos"
+
+#: scripts/world/graves.gd
+msgid "В Костяном краю"
+msgstr "Na Terra dos Ossos"
 
 #: scripts/world/graves.gd
 msgid "В Мурграде"
@@ -20728,6 +20790,10 @@ msgid "Бабушка сварила суп на всех и велела кла
 msgstr "A Vovó fez sopa para todos e mandou lembranças."
 
 #: scripts/world/mail.gd
+msgid "Ветер принёс песок прямо в почтовый ящик. Письмо, кажется, тоже чуть-чуть песочное."
+msgstr "O vento soprou areia direto na caixa de correio. A carta também parece um pouco arenosa."
+
+#: scripts/world/mail.gd
 msgid "Всё разошлось за утро: у пекарни очередь до самого фонтана!"
 msgstr "Tudo acabou de manhã: a fila da padaria ia até a fonte!"
 
@@ -20774,6 +20840,22 @@ msgstr "O seu pacote virou uma pontezinha sobre o riacho — venha passear!"
 #: scripts/world/mail.gd
 msgid "Из твоей посылки вышли новые топоры — поленница до крыши!"
 msgstr "Do seu pacote saíram machados novos — a pilha de lenha chega ao telhado!"
+
+#: scripts/world/mail.gd
+msgid "Из твоих брёвен вышли подпорки — раскоп в обрыве больше не осыпается."
+msgstr "Dos seus troncos saíram escoras — a escavação no barranco não desmorona mais."
+
+#: scripts/world/mail.gd
+msgid "Костяного края"
+msgstr "da Terra dos Ossos"
+
+#: scripts/world/mail.gd
+msgid "Костяному краю"
+msgstr "a Terra dos Ossos"
+
+#: scripts/world/mail.gd
+msgid "Котята построили из костей горку. Взрослые велели разобрать — это же находка!"
+msgstr "Os gatinhos fizeram um escorregador de ossos. Os adultos mandaram desmontar — é um achado!"
 
 #: scripts/world/mail.gd
 msgid "Котята слепили снежного кота и назвали его в твою честь."
@@ -20838,6 +20920,10 @@ msgstr "O Canela forjou uma ferradura da sorte — que o foguete voe reto."
 #: scripts/world/mail.gd
 msgid "С вершины видно твою ракету — машем ей лапой."
 msgstr "Do topo dá para ver o seu foguete — acenamos com a pata."
+
+#: scripts/world/mail.gd
+msgid "С фонарями в пещере нашли ещё один позвонок. Скелет растёт!"
+msgstr "Com lanternas na caverna achamos mais uma vértebra. O esqueleto está crescendo!"
 
 #: scripts/world/mail.gd
 msgid "Сделали колокольчик: теперь слышно, когда суп готов."
@@ -21236,6 +21322,10 @@ msgstr "Ai, meu bem, nas montanhas tem minério de sobra! A forja precisa de fer
 #: scripts/world/village.gd
 msgid "Ох, внучек, в лесу грибная пора! Принеси боровиков — они прячутся под ёлками."
 msgstr "Ai, meu bem, é época de cogumelos na floresta! Traga porcini — eles se escondem sob os pinheiros."
+
+#: scripts/world/village.gd
+msgid "Ох, внучек, в обрывах кости древних зверей! Принеси шесть — сложим из них скелет на площади."
+msgstr "Ai, meu bem, os barrancos estão cheios de ossos antigos! Traga seis — vamos montar um esqueleto na praça."
 
 #: scripts/world/village.gd
 msgid "Ох, внучек, осторожнее там, на крыше!"

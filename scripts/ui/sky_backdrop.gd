@@ -69,6 +69,12 @@ const SKY_DUSK_FOREST: Array[Color] = [Color("#2E4650"), Color("#E2A878")]
 const SKY_NIGHT_FOREST: Array[Color] = [Color("#08140F"), Color("#1C3026")]
 const FAR_FOREST: Color = Color("#6E9A84")
 const FAR2_FOREST: Color = Color("#4A7662")
+## Костяной край (#1263): небо пыльное, охристое; вдали — столовые горы с плоскими вершинами.
+const SKY_DAY_BONES: Array[Color] = [Color("#D8A868"), Color("#F6E0B8")]
+const SKY_DUSK_BONES: Array[Color] = [Color("#6A3040"), Color("#F0985A")]
+const SKY_NIGHT_BONES: Array[Color] = [Color("#160C14"), Color("#3A2422")]
+const FAR_BONES: Color = Color("#C89468")
+const FAR2_BONES: Color = Color("#A47250")
 ## Под кронами Ёлочного леса днём чуть темнее и зеленее (множитель амбиента): полумрак ельника.
 const AMB_FOREST: Color = Color(0.86, 0.94, 0.86)
 
@@ -421,7 +427,8 @@ func _set_walls() -> void:
 	if _mat == null:
 		return
 	var top: Array = {Biomes.SNOW: ["frost", "frost_d"], Biomes.MUSHROOM: ["myc", "myc_d"],
-			Biomes.HELL: ["d_base", "d_dark"], Biomes.FOREST: ["f_base", "f_dark"]}.get(World.biome, ["s_base", "s_dark"])
+			Biomes.HELL: ["d_base", "d_dark"], Biomes.FOREST: ["f_base", "f_dark"],
+			Biomes.BONES: ["b_base", "b_dark"]}.get(World.biome, ["s_base", "s_dark"])
 	var bios: Array = [top, ["m_base", "m_dark"], ["d_base", "d_dark"]]
 	for i in 3:
 		_mat.set_shader_parameter("wall%d" % i, _v3(DB.pal(bios[i][0]).darkened(0.42)))
@@ -470,6 +477,11 @@ func _build_palettes() -> void:
 			far = FAR_FOREST
 			far2 = FAR2_FOREST
 			skies = [SKY_DAY_FOREST, SKY_DUSK_FOREST, SKY_NIGHT_FOREST]
+		Biomes.BONES:
+			s_dark = DB.pal("b_dark")
+			far = FAR_BONES
+			far2 = FAR2_BONES
+			skies = [SKY_DAY_BONES, SKY_DUSK_BONES, SKY_NIGHT_BONES]
 	# Свой мир сервера: небо и дали из файла.
 	_pal_pack = WorldPack.text.hash()
 	var own: Dictionary = WorldPack.sky()
@@ -526,6 +538,12 @@ func _bake_far(b: String = "") -> Image:
 					for k in steps:
 						var half: int = int(float(cw) * 0.5 * (1.0 - float(k) / float(steps)))
 						img.fill_rect(Rect2i(x0 - half, by - mh * (k + 1) / steps - 4, half * 2, mh / steps + 4), v)
+				Biomes.BONES:
+					# Столовая гора: крутые бока ступеньками и плоская вершина.
+					var mw: int = cw + 10
+					for k in 4:
+						var w4: int = mw - k * 6
+						img.fill_rect(Rect2i(x0 - w4 / 2, by - mh + k * (mh / 4), w4, mh / 4 + 2), v)
 				Biomes.FOREST:
 					# Ельник вдали: три узкие ели подряд — острые макушки частоколом.
 					for j in 3:
@@ -635,6 +653,16 @@ func _bake_mid(b: String = "") -> Image:
 						var w: int = int(float(half) * float(r) / 14.0) + 2
 						img.fill_rect(Rect2i(mx - w, ty - 14 + r, w * 2, 1), c1)
 					img.fill_rect(Rect2i(mx - half / 2, ty - 15 + 7, half, 1), c2)
+			Biomes.BONES:
+				# Костяной край: торчат из земли рёбра древнего великана — дуги, светлый край слева.
+				for rib in 4:
+					var rx: int = mx - 36 + rib * 22
+					var rh: int = mh - absi(rib - 1) * 10
+					for r in rh:
+						var t2: float = float(r) / float(rh)
+						var bx: int = rx + int(sin(t2 * PI * 0.5) * 16.0)
+						img.fill_rect(Rect2i(bx, by - r, 5, 1), c1)
+						img.fill_rect(Rect2i(bx, by - r, 1, 1), c2)
 			Biomes.FOREST:
 				# Ели Ёлочного леса: по две на место, без снега; светлый край — лапы на свету слева.
 				for j in 2:

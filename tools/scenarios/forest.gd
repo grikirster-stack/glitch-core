@@ -44,9 +44,8 @@ func run() -> void:
 # ------------------------------------------------------------------ ЦЕПОЧКА
 
 func _chain() -> void:
-	ok("Ёлочный лес — седьмой и последний край котолёта", Biomes.ORDER.size() == 7
-			and Biomes.ORDER[6] == Biomes.FOREST and Biomes.next_of(Biomes.HELL) == Biomes.FOREST
-			and Biomes.next_of(Biomes.FOREST) == "" and Biomes.name_of(Biomes.FOREST) == "Ёлочный лес")
+	ok("Ёлочный лес — седьмой край котолёта, за Адским краем", Biomes.ORDER.find(Biomes.FOREST) == 6
+			and Biomes.next_of(Biomes.HELL) == Biomes.FOREST and Biomes.name_of(Biomes.FOREST) == "Ёлочный лес")
 	var v := Game.voyage
 	var keep_visited: Array = v.visited.duplicate()
 	var keep_done: int = v.village_done
@@ -59,8 +58,7 @@ func _chain() -> void:
 	ok("за Адским краем лес открывается, как все: пять поручений деревни", locked and v.can_fly_to(Biomes.FOREST))
 	v.visited = keep_visited
 	v.village_done = keep_done
-	ok("мир дня по субботам доходит и до леса", DailyWorld.KRAI_ORDER.has(Biomes.FOREST)
-			and DailyWorld.KRAI_ORDER[-1] == Biomes.FOREST)
+	ok("мир дня по субботам доходит и до леса", DailyWorld.KRAI_ORDER.has(Biomes.FOREST))
 	ok("свой мир сервера может быть лесом и сажать боровики", WorldPack.BIOMES_OK.has(Biomes.FOREST)
 			and WorldPack.PLANT_KINDS.has("boletus"))
 
@@ -282,7 +280,7 @@ func _looks() -> void:
 	var worm: Dictionary = BiomeStyle.worm(Biomes.FOREST)
 	ok("Корневой червь любит грибы", String(worm["name"]) == "Корневой червь" and int(worm["treat"]) == IDs.I.MUSHROOM)
 	ok("ночная птица леса — филин, и он в птичьем альбоме", String(BiomeStyle.bird(Biomes.FOREST)["kind"]) == "филин"
-			and BirdAlbum.lands().size() == 7 and BirdAlbum.lands().has(Biomes.FOREST))
+			and BirdAlbum.lands().has(Biomes.FOREST))
 	ok("в воздухе хвоя", SnowFx.mode_of(Biomes.FOREST) == "needles")
 	var day: Color = SkyBackdrop.ambient(1.0)
 	ok("под ёлками полумрак с зеленцой", day.g > day.r and day.r < SkyBackdrop.AMB_DAY.r, str(day))

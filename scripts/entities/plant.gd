@@ -24,8 +24,10 @@ const KINDS: Dictionary = {
 		"seed": IDs.I.SEED_APPLE, "seed2": 0.4, "logs": 3, "chop": 1.4, "grow": 200.0, "soil": "grass"},
 	"bush": {"name": "Цветочный куст", "item": IDs.I.FLOWER, "max": 3, "regrow": 40.0, "w": 2, "h": 2,
 		"seed": IDs.I.SEED_BUSH, "seed2": 0.5, "logs": 0, "chop": 0.5, "grow": 90.0, "soil": "grass"},
+	# Пальма высокая — три бревна, как яблоня: в Костяном краю других деревьев нет, и роща пальм
+	# должна прокормить лесоруба и заказ почты на брёвна (docs/economy.md § 7).
 	"palm": {"name": "Пальма", "item": IDs.I.COCONUT, "max": 3, "regrow": 70.0, "w": 5, "h": 7,
-		"seed": IDs.I.SEED_PALM, "seed2": 0.3, "logs": 2, "chop": 1.4, "grow": 260.0, "soil": "sand"},
+		"seed": IDs.I.SEED_PALM, "seed2": 0.3, "logs": 3, "chop": 1.4, "grow": 260.0, "soil": "sand"},
 	# Биом «Снег»: ёлочка — потрясёшь, падают шишки (они же семечки), срубишь — брёвна.
 	"spruce": {"name": "Ёлочка", "item": IDs.I.SEED_SPRUCE, "max": 3, "regrow": 60.0, "w": 4, "h": 7,
 		"seed": IDs.I.SEED_SPRUCE, "seed2": 0.4, "logs": 4, "chop": 1.5, "grow": 240.0, "soil": "grass"},

@@ -39,6 +39,9 @@ const OUTFITS: Dictionary = {
 		"why": "В Адском краю жарко и дымно — огнеупорный шлем и респиратор!"},
 	"forest": {"hat": "fir",
 		"why": "В Ёлочном лесу котики в колпачках-ёлочках — среди елей их и не заметишь!"},
+	# Костяной край (#1263) одет, как задуманные Дюны: ветер с уступов несёт песок.
+	"bones": {"face": "respirator", "eyes": "goggles",
+		"why": "В Костяном краю ветер несёт песок — котики в респираторах и очках, как настоящие раскопщики."},
 	DESERT: {"face": "respirator", "eyes": "goggles",
 		"why": "В Дюнах песок летит в нос — котики в респираторах и очках."},
 }
@@ -61,6 +64,9 @@ const NINJA: Dictionary = {
 	"hell": {"clan": "Пепла", "coat": 3, "band": Color("#FF8A2A"), "star": "fire",
 		"outfit": {"face": "respirator"}},
 	"forest": {"clan": "Хвои", "coat": 7, "band": Color("#2F744C"), "star": "cone"},
+	# Костяной край (#1263): клан Ветра — ветер с уступов несёт песок; ржавая повязка.
+	"bones": {"clan": "Ветра", "coat": 14, "band": Color("#C0502E"), "star": "sand",
+		"outfit": {"face": "respirator"}},
 	DESERT: {"clan": "Барханов", "coat": 14, "band": Color("#2FA39A"), "star": "sand",
 		"outfit": {"face": "respirator"}},
 }
@@ -90,6 +96,10 @@ const WORMS: Dictionary = {
 	"mountains": {"name": "Каменный червь", "treat": IDs.I.COCONUT, "body": Color("#8E929C"), "dark": Color("#5C6068"),
 		"belly": Color("#B8BCC4"), "spot": Color("#7FE6D2"), "deco": "plates", "digs": [IDs.T.STONE, IDs.T.SANDSTONE],
 		"tip": "Скалы гудят… рядом Каменный червь! Грызёт даже камень — спасают стальная стена, руда и свет фонаря."},
+	# Костяной край (#1263): червь цвета слоновой кости, колечки в пластинах-позвонках.
+	"bones": {"name": "Костяной червь", "treat": IDs.I.BONE, "body": Color("#E2D2AE"), "dark": Color("#A8906A"),
+		"belly": Color("#F4EAD2"), "spot": Color("#F2B84A"), "deco": "plates", "digs": [IDs.T.SANDSTONE],
+		"tip": "Кости стучат… рядом Костяной червь! Грызёт песчаник, идёт на шум; свет фонаря его отпугивает."},
 	"forest": {"name": "Корневой червь", "treat": IDs.I.MUSHROOM, "body": Color("#9A7650"), "dark": Color("#6A4E34"),
 		"belly": Color("#C8A880"), "spot": Color("#86B65A"), "deco": "moss",
 		"tip": "Корни шевелятся… рядом Корневой червь! Слепой, идёт на шум, боится света; камень не прогрызёт."},
@@ -117,6 +127,8 @@ const BIRDS: Dictionary = {
 		"tip": Color("#F4EEE6"), "eye": Color("#FFE27A"), "beak": Color("#E0C040")},
 	"hell": {"kind": "огнептица", "body": Color("#FF7A2A"), "edge": Color("#5A1A10"),
 		"tip": Color("#FFE27A"), "eye": Color("#FFFFFF"), "beak": Color("#FFE27A"), "horns": true},
+	"bones": {"kind": "гриф", "body": Color("#9A7A5A"), "edge": Color("#2E2218"),
+		"tip": Color("#E8D2B0"), "eye": Color("#F2B84A"), "beak": Color("#E8C8A0")},
 	"forest": {"kind": "филин", "body": Color("#8A6A4A"), "edge": Color("#2A1E16"),
 		"tip": Color("#D8B888"), "eye": Color("#FF9A2A"), "beak": Color("#3A2E28"), "tufts": true},
 	DESERT: {"kind": "гриф", "body": Color("#9A7A5A"), "edge": Color("#2E2218"),
@@ -134,6 +146,7 @@ const PHANTOMS: Dictionary = {
 	"mountains": {"hat": "rock", "spore": Color("#B8C8D8")},
 	"hell": {"hat": "horns", "spore": Color("#FF9A5C")},
 	"forest": {"hat": "cone", "spore": Color("#86B65A")},
+	"bones": {"hat": "sand", "spore": Color("#F2B84A")},
 	DESERT: {"hat": "sand", "spore": Color("#F2B84A")},
 }
 
@@ -149,6 +162,8 @@ const BUSHES: Dictionary = {
 	"hell": {"tint": Color("#6E4A44"), "petal": Color("#FF8A2A"), "mid": Color("#FFE27A"), "deco": "embers"},
 	# Ёлочный лес: тёмный черничник, белые лесные цветочки.
 	"forest": {"tint": Color("#7FA488"), "petal": Color("#F4F2FF"), "mid": Color("#FFE27A"), "deco": "berries"},
+	# Костяной край: куст пустыни (как креозотовый) — оливковая листва, мелкие жёлтые цветочки.
+	"bones": {"tint": Color("#E0B858"), "petal": Color("#FFD84A"), "mid": Color("#E87A3A")},
 }
 
 

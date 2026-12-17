@@ -22,7 +22,7 @@ const SHAPES: Array = ["round", "cross", "obelisk", "paw", "heart", "fish"]
 const ENGRAVE: Array = ["paw", "fish", "heart", "nine", "star", "moon"]
 const DECOR: Array = ["candle", "fishbone", "yarn", "mouse", "milk", "bell", "none"]
 const KINDS: Array = ["meadow", "snow", "mushroom", "cave", "deep", "water", "lava", "village", "camp",
-		"peak", "ash", "city", "forest"]
+		"peak", "ash", "city", "forest", "bones"]
 
 ## Заголовок и причина надписи — ключи: в записи могилки лежит только вид и причина, текст
 ## собирает показ на языке игрока (epitaph).
@@ -101,6 +101,8 @@ static func kind_at(c: Vector2i, water: bool, cause: String) -> String:
 			return "city"
 		Biomes.FOREST:
 			return "forest"
+		Biomes.BONES:
+			return "bones"
 	return "meadow"
 
 
@@ -136,6 +138,8 @@ static func place_name(rec: Dictionary) -> String:
 			return Tr.s("В Городе котиков")
 		"forest":
 			return Tr.s("В Ёлочном лесу")
+		"bones":
+			return Tr.s("В Костяном краю")
 	return Tr.s("На лугу")
 
 

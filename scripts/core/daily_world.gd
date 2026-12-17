@@ -155,7 +155,7 @@ const KRAI_WEEKDAY: int = 6
 const KRAI_FROM: Dictionary = {"year": 2026, "month": 12, "day": 19}
 ## Края по кругу — в порядке перелётов котолёта (Biomes.ORDER без Мурграда).
 const KRAI_ORDER: Array[String] = [Biomes.SNOW, Biomes.MUSHROOM, Biomes.CITY, Biomes.MOUNTAINS, Biomes.HELL,
-		Biomes.FOREST]
+		Biomes.FOREST, Biomes.BONES]
 ## Задания, которые выполнимы в любом краю: без Мурграда, Большого Мура, телескопа и котёнка.
 const KRAI_KEYS: Array = ["night", "ore", "shades", "deep"]
 ## Своё задание края: в Городе у ратуши каждую смену поручение (ADR-028) — его и выполнить.

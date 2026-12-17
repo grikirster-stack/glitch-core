@@ -22,6 +22,7 @@ const TONES: Dictionary = {
 	"ash": ["#4A3A38", "#241A1A", "#6A5450", "#FF7A30"],
 	"city": ["#BDB6C6", "#8A8496", "#E4DEEC", "#FFD84A"],
 	"forest": ["#8A9A8A", "#5E6E60", "#B4C4B4", "#4E8A3E"],   # Ёлочный лес: камень во мху
+	"bones": ["#D8B88A", "#A88A60", "#F0D8B0", "#EDE2C8"],   # Костяной край: песчаник, косточка
 }
 
 var rec: Dictionary = {}
@@ -177,6 +178,10 @@ func _stone(shape: String) -> void:
 			cv.draw_rect(Rect2(-3.0, -9.0, 1.0, 3.0), crack)
 			cv.draw_rect(Rect2(-2.0, -11.0, 1.0, 2.0), crack)
 			cv.draw_rect(Rect2(2.0, -6.0, 1.0, 3.0), crack)
+		"bones":
+			# Косточка у подножия.
+			cv.draw_rect(Rect2(8.0, -3.0, 8.0, 3.0), OUT)
+			cv.draw_rect(Rect2(9.0, -2.0, 6.0, 1.0), _tone(3))
 		"forest":
 			# Мох у подножия и шишка рядом.
 			cv.draw_rect(Rect2(-8.0, -3.0, 17.0, 2.0), _tone(3))

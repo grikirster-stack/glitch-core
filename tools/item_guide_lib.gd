@@ -47,6 +47,8 @@ const BLOCK_WHERE: Dictionary = {
 	IDs.T.ROOF: "крыша домика на Большом дереве; ставит игрок",
 	IDs.T.GARLAND: "фонарики в кроне Большого дерева; ставит игрок",
 	IDs.T.GEL: "шахта соседа: он сеет гель там, где копал, — в нём прорастает прежняя порода",
+	IDs.T.SANDSTONE: "Костяной край: слои столовых гор под травой; дома деревни там же",
+	IDs.T.FOSSIL: "Костяной край: в обрывах уступов и в пещерах",
 }
 
 ## Действующие предметы по порядку id: без снятых (legacy) и «своих блоков» мира.
@@ -124,8 +126,21 @@ static func uses(id: int) -> Array:
 		for q in npc.get("quests", []):
 			if int(q[0]) == id and not asks.has(String(npc["name"])):
 				asks.append(String(npc["name"]))
+	# Первое задание бабушки в своём краю (Village.BIOME_FIRST): кости — только в Костяном краю.
+	for b in Village.BIOME_FIRST.keys():
+		var first: Dictionary = Village.BIOME_FIRST[b]
+		if first.has("q") and int(first["q"][0]) == id:
+			asks.append("%s (%s)" % [String(Village.NPCS[0]["name"]), Biomes.name_of(String(b))])
 	if not asks.is_empty():
 		out.append("просят: %s" % ", ".join(asks))
+	# Лакомство червя края — только краёв котолёта: червь задуманных Дюн в игре ещё не живёт.
+	var treats: PackedStringArray = []
+	for b in Biomes.ORDER:
+		var worm: Dictionary = BiomeStyle.worm(String(b))
+		if int(worm.get("treat", IDs.I.NONE)) == id and not treats.has(String(worm["name"])):
+			treats.append(String(worm["name"]))
+	if not treats.is_empty():
+		out.append("лакомство: %s" % ", ".join(treats))
 	var cargo: PackedStringArray = []
 	for b in Biomes.ORDER:
 		var need: Dictionary = Biomes.cargo_full(b)
