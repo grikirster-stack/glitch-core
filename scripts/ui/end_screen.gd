@@ -28,6 +28,10 @@ const DESIGN: Vector2 = Vector2(960, 540)
 const DESIGN_SHORT: Vector2 = Vector2(720, 360)
 ## Поля подзаголовка по краям, px: длинные добрые слова переносятся, а не уходят за экран.
 const SUBTITLE_PAD: float = 32.0
+## Блок победы (victory_top): сколько над строкой заголовка занимают его буквы и сколько снизу
+## — полоса подсказки клавиш, px.
+const VICTORY_TITLE_UP: float = 40.0
+const VICTORY_BOTTOM: float = 60.0
 ## Передышка — бывший экран «ТЕБЯ НАШЛИ» старой страшилки. Котик выбился из сил и скоро
 ## проснётся: заголовок спокойный, цвет тёплый, а не тревожный красный.
 const REST_TITLE: String = "ПЕРЕДЫШКА"   # i18n: таблица — заголовок-ключ: переводит рисование (tr(title))
@@ -274,11 +278,14 @@ func _draw() -> void:
 
 
 ## Победа: заголовок выше, эпилог абзацами по ширине, итоги в две колонки.
-## Раскладка от высоты экрана — влезает и в 960×540.
+## Раскладка от высоты экрана — влезает и в 960×540, а на высоком холсте (монитор при 100 %)
+## весь блок стоит посередине над подсказкой клавиш, а не прижат к верху (аудит, § 9).
 func _draw_victory(font: Font, a: float) -> void:
 	var w: float = size.x
 	var bob: float = sin(t * 2.0) * 3.0
-	var y: float = maxf(56.0, size.y * 0.13)
+	var y: float = victory_top(font)
+	# Блок посередине высокого холста держит кнопку «Остаться» при себе, сразу под итогами.
+	var centered: bool = y > victory_low()
 	draw_string(font, Vector2(0, y + bob), tr(title), HORIZONTAL_ALIGNMENT_CENTER, w, 44, Color(color.r, color.g, color.b, a))
 	y += 34
 	draw_string(font, Vector2(0, y), subtitle, HORIZONTAL_ALIGNMENT_CENTER, w, 18, Color(0.85, 0.9, 1.0, a))
@@ -288,7 +295,7 @@ func _draw_victory(font: Font, a: float) -> void:
 	# Эпилог: абзацы — по «\n», перенос по словам внутри колонки.
 	var ew: float = minf(EPILOGUE_MAX_W, w - 64.0)
 	var ex: float = (w - ew) * 0.5
-	if Game.first_flight() and Game.mission.id == "post_snow" and Game.mission.result == Mission.Result.WON and ew >= 500:
+	if _with_postcard(ew):
 		_draw_postcard(Vector2(ex,y-12),Game.mission.cargo == "light")
 		ex += 124.0
 		ew -= 124.0
@@ -311,13 +318,57 @@ func _draw_victory(font: Font, a: float) -> void:
 	var prompt_y: float = maxf(y + 8.0, size.y - 34.0)
 	if can_stay:
 		# Кнопка — над хотбаром (он кончается за 32 px от низа) и над подсказкой
-		# клавиш. На 960×540 остаётся под итогами, на 720 — не тонет в них.
-		var by: float = minf(maxf(y + 6.0, size.y - 168.0), prompt_y - 52.0)
+		# клавиш. На 960×540 остаётся под итогами, на 720 — не тонет в них. Блок посередине
+		# кончается выше хотбара: victory_top оставляет под ним не меньше VICTORY_BOTTOM.
+		var by: float = y + 6.0
+		if not centered:
+			by = minf(maxf(y + 6.0, size.y - 168.0), prompt_y - 52.0)
 		_draw_stay(font, a, by)
 	# Подсказка клавиш стоит на уровне хотбара, а он просвечивает сквозь затемнение:
 	# под строкой — своя тёмная полоса.
 	draw_rect(Rect2(0.0, prompt_y - 26.0, size.x, 38.0), Color(0.02, 0.02, 0.05, 0.92 * a))
 	_draw_prompt(font, a, prompt_y)
+
+
+## Открытка «Почты Снега» слева от эпилога главы (кампания «Первый рейс»).
+func _with_postcard(ew: float) -> bool:
+	return Game.first_flight() and Game.mission.id == "post_snow" and Game.mission.result == Mission.Result.WON and ew >= 500
+
+
+## Строка заголовка победы: блок (заголовок, звёзды, эпилог, итоги и кнопка «Остаться») —
+## посередине между верхом и полосой подсказки клавиш, но не выше прежних 56 px и
+## 13 % высоты на низком холсте, где ему и так тесно.
+func victory_top(font: Font) -> float:
+	# Над строкой заголовка — его буквы (кегль 44), под блоком — полоса подсказки (60 px).
+	var room: float = size.y - VICTORY_BOTTOM - VICTORY_TITLE_UP
+	var centered: float = VICTORY_TITLE_UP + (room - victory_height(font)) * 0.5
+	return maxf(victory_low(), centered)
+
+
+## Прежняя строка заголовка победы — у верха: 56 px, на высоком холсте 13 % высоты.
+func victory_low() -> float:
+	return maxf(56.0, size.y * 0.13)
+
+
+## Высота блока победы от строки заголовка до кнопки «Остаться» — та же раскладка, что
+## рисует _draw_victory. Строка «Новый рекорд звёзд!» считается сразу: блок не прыгает, когда
+## она появляется.
+func victory_height(font: Font) -> float:
+	var w: float = size.x
+	var h: float = 34.0 + 30.0
+	if stars >= 0:
+		h += 22.0 * 2.0 + 44.0 + (22.0 if star_record else 0.0) + 6.0
+	var ew: float = minf(EPILOGUE_MAX_W, w - 64.0)
+	if _with_postcard(ew):
+		ew -= 124.0
+	var line_h: float = font.get_height(EPILOGUE_FONT) + 2.0
+	for para in epilogue.split("\n", false):
+		var ps: Vector2 = font.get_multiline_string_size(para, HORIZONTAL_ALIGNMENT_CENTER, ew, EPILOGUE_FONT)
+		h += maxf(ps.y, line_h) + 6.0
+	h += 22.0 + float(ceili(float(stats.size()) / 2.0)) * STATS_ROW + 14.0
+	if can_stay:
+		h += 6.0 + maxf(40.0, STAY_MIN_HIT) + 8.0
+	return h
 
 
 ## Три звезды главы: выпадают по одной (0,35 с), под ними — за что каждая.
@@ -335,7 +386,9 @@ func _draw_stars(font: Font, a: float, y: float) -> float:
 		var c: Vector2 = Vector2(cx + (float(i) - 1.0) * gap, y + size_px)
 		var pts: PackedVector2Array = _star_points(c, size_px * pop * (appear if got else 1.0),
 				size_px * 0.45 * pop * (appear if got else 1.0))
-		if got and appear > 0.0:
+		# Звезда в первый миг роста — точка: меньше 2 px заливку не триангулировать
+		# («Invalid polygon data» в логе), её и так не видно.
+		if got and size_px * pop * appear >= 2.0:
 			draw_colored_polygon(pts, Color(1.0, 0.84, 0.25, a))
 		var outline: PackedVector2Array = pts.duplicate()
 		outline.append(pts[0])

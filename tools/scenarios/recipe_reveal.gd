@@ -49,6 +49,14 @@ func run() -> void:
 	for r in hand2:
 		names2.append(DB.item_name(int(r["out"])))
 	ok("песок открыл стекло", names2.has("Стекло"), ", ".join(names2))
+	# Аудит 2026-12, § 10: окно открыто — прежние строки на местах, стекло в конце списка. В
+	# DB.recipes стекло третье: раньше оно вставало выше и сдвигало строку под пальцем.
+	var glass_at: int = -1
+	for i in hand2.size():
+		if int(hand2[i]["out"]) == IDs.I.GLASS:
+			glass_at = i
+	ok("окно открыто — прежние строки на местах, стекло встало в конец", hand2.slice(0, hand.size()) == hand
+			and glass_at >= hand.size(), "стекло %d из %d: %s" % [glass_at, hand2.size(), ", ".join(names2)])
 	ok("уведомление про стекло пришло один раз", _count_notes("Теперь можно сделать: Стекло") == notes0 + 1,
 			str(UI.hud.notes))
 	var icon_ok: bool = false
@@ -99,6 +107,20 @@ func run() -> void:
 			wall = r
 	ok("стальная стена без чертежа не в панели",
 			wall.is_empty() or not panel._recipes("hand").has(wall))
+
+	# Окно закрыли и открыли — порядок снова как в DB.recipes: стекло на своём месте.
+	key_event(KEY_I)
+	await wait(0.2)
+	key_event(KEY_I)
+	await wait(0.2)
+	var db_order: Array = []
+	for r in DB.recipes_for("hand"):
+		if DB.recipe_unlocked(r, player):
+			db_order.append(r)
+	var hand3: Array = panel._recipes("hand")
+	ok("окно открыли заново — строки в порядке рецептов, стекло не в конце", panel.visible
+			and hand3 == db_order and hand3.find(glass) >= 0 and hand3.find(glass) < hand3.size() - 1,
+			"стекло %d из %d" % [hand3.find(glass), hand3.size()])
 
 	var banned: PackedStringArray = _banned_in_scripts()
 	ok("в scripts/ нет слов словаря-запрета", banned.is_empty(), ", ".join(banned))

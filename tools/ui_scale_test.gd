@@ -28,6 +28,7 @@ func start(scene: Node) -> void:
 	_t_status_fit(UI.hud)
 	_t_long_note(UI.hud)
 	_t_panels()
+	_t_victory()
 	_t_fonts_grep()
 	done = true
 
@@ -889,6 +890,61 @@ func _windows() -> Array:
 		["пульт", UI.clockwork, ClockworkPanel.min_size(place, touch),
 				ClockworkPanel.MAX_TALL if tall else ClockworkPanel.MAX_COLS],
 	]
+
+# --------------------------------------------------------------------------- экран победы
+
+## Экран победы (аудит 2026-12, § 9): на мониторе блок — заголовок, звёзды, эпилог, итоги и
+## кнопка «Остаться» — стоит посередине над полосой подсказки клавиш, а не у верха с пустой
+## нижней половиной. Выше прежнего места (56 px, 13 % высоты) он не поднимается нигде, а на
+## 960×540, где ему и так тесно, стоит там же, где стоял.
+func _t_victory() -> void:
+	var font: Font = ThemeDB.fallback_font
+	var es: EndScreen = EndScreen.new()
+	# Те же экраны, что снимает tools/ui_audit_shot.gd: победа — эпилог в четыре абзаца и шесть
+	# итогов; итог главы — звёзды, абзац и две строки; финал — ещё рекорд звёзд и «Остаться».
+	var looks: Array = [
+		["победа", -1, false, false, 6,
+				"Ядро Мурры больше не глючит: 7 радужных дуг горят, ночи снова тихие.\n"
+				+ "Бабушка Мурлыка записала эту ночь в книгу легенд — рядом с первой лежанкой под звёздами.\n"
+				+ "Фонари в точке «Старый лагерь» горят до сих пор. Теперь понятно, кому они светят: тебе.\n"
+				+ "Вы продержались 5 смен. Рассеяно: 21 тень. Котик выбивался из сил 2 раза. На всё ушло 45 минут."],
+		["итог главы", 2, false, false, 2,
+				"В котолёте три ящика. Мятка завязала на последнем оранжевую ленту. На носу написано: "
+				+ "«Почта Мурграда». Можно лететь! Твой третий ящик — складной мост."],
+		["финал", 3, true, true, 2,
+				"«Почта Снега, вижу все три окна!» Уголёк греет лапы. Ива рисует твой путь на карте, "
+				+ "а Тиша вешает табличку «Открыто». Твой третий ящик — складной мост."],
+	]
+	var bad: Array = []
+	for look in looks:
+		es.stars = int(look[1])
+		es.star_record = bool(look[2])
+		es.can_stay = bool(look[3])
+		es.stats = []
+		for i in int(look[4]):
+			es.stats.append("Итог %d: 412" % i)
+		es.epilogue = String(look[5])
+		# Монитор 16:9 и 21:9 при 100 %, телефон 20:9 при 250 % (холст экрана 1170×540), наименьший.
+		for canvas in [Vector2(1280, 720), Vector2(1707, 720), Vector2(1170, 540), Vector2(960, 540)]:
+			es.size = canvas
+			var top: float = es.victory_top(font)
+			var h: float = es.victory_height(font)
+			var above: float = top - EndScreen.VICTORY_TITLE_UP
+			var below: float = canvas.y - EndScreen.VICTORY_BOTTOM - (top + h)
+			var low: float = es.victory_low()
+			if canvas == Vector2(1280, 720):
+				print("  ЗАМЕР: %s, холст %s: заголовок на %.0f px (был %.0f), пусто над блоком %.0f px, под ним %.0f (было %.0f и %.0f)"
+						% [look[0], str(canvas), top, low, above, below, low - EndScreen.VICTORY_TITLE_UP,
+						canvas.y - EndScreen.VICTORY_BOTTOM - (low + h)])
+			if top < low - 0.01:
+				bad.append("%s, %s: заголовок %.0f выше прежнего %.0f" % [look[0], str(canvas), top, low])
+			if top > low + 0.01 and (absf(above - below) > 1.0 or below < 0.0):
+				bad.append("%s, %s: блок не посередине — над ним %.0f, под ним %.0f" % [look[0], str(canvas), above, below])
+			if canvas.y >= 720.0 and top <= low + 0.01:
+				bad.append("%s, %s: на мониторе блок остался у верха (%.0f px)" % [look[0], str(canvas), top])
+	es.free()
+	_ok("экран победы, итог главы и финал: на мониторе блок посередине над подсказкой клавиш, нигде не выше прежнего",
+			bad.is_empty(), "\n       ".join(bad.slice(0, 6)))
 
 # --------------------------------------------------------------------------- шрифты
 

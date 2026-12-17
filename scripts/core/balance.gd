@@ -664,6 +664,11 @@ const COOKIE_FLOUR: int = 1
 const COOKIE_COCONUT: int = 1
 const COOKIE_COAL: int = 1
 const COOKIE_OUT: int = 3
+## Сачок (#1210, ADR-025 § 11): лапками из брёвен и колосков. Птицу ловит, когда она ближе
+## NET_REACH px к точке взмаха (когтям хватает 20 px: сачок длиннее лапы).
+const NET_LOGS: int = 2
+const NET_WHEAT: int = 4
+const NET_REACH: float = 28.0
 ## Где взять: тайник подземной руины (шанс на каждый тайник) и ночные птицы.
 const ELYTRA_RUIN_CHANCE: float = 0.05
 const BIRD_NIGHT_CHANCE: float = 0.30   ## шанс, что этой ночью прилетит стая
