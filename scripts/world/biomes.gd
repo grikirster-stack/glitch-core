@@ -213,10 +213,11 @@ static func tree_swap(b: String) -> String:
 ##   столько клеток (Костяной край: столовые горы), sandstone — столько клеток песчаника под
 ##   травой вместо глины, fossils — окаменелых костей в обрывах и пещерах (1 — как задумано),
 ##   murosaur — пещера со скелетом мурозавра (World._place_murosaur), obsidian — доля породы у лавы,
-##   застывшей обсидиановой коркой (Адский край, World._place_obsidian).
+##   застывшей обсидиановой коркой (Адский край, World._place_obsidian), peak_crystals — на скольких
+##   вершинах друзы кристаллов, goats — сколько коз-котиков-альпинистов (Горы, #1297).
 const GEN: Dictionary = {
 	MOUNTAINS: {"height": 40.0, "hills": 2.6, "caves": 1.25, "trees": 0.5, "peaks": 30,
-		"ores": {"coal": 1.4, "copper": 1.4, "iron": 1.7, "crystal": 1.3}},
+		"peak_crystals": 4, "goats": 5, "ores": {"coal": 1.4, "copper": 1.4, "iron": 1.7, "crystal": 1.3}},
 	HELL: {"height": 46.0, "hills": 1.3, "caves": 1.15, "lava": 2.6, "trees": 0.0, "lava_sea": true,
 		"obsidian": 0.6, "ores": {"coal": 1.6, "crystal": 1.5, "iron": 1.2, "sulfur": 2.2}},   # сера — у лавы, а её тут море
 	CITY: {"height": 44.0, "hills": 0.25, "caves": 0.7, "trees": 0.3, "houses": 21,

@@ -9392,6 +9392,10 @@ msgstr "Yavru kedi"
 msgid "мяу!"
 msgstr "miyav!"
 
+#: scripts/entities/mountain_goats.gd
+msgid "Мее-у!"
+msgstr "Mee-yav!"
+
 #: scripts/entities/ninja_cat.gd
 msgid "Котик-ниндзя расколдован! %s"
 msgstr "Ninja kedinin büyüsü bozuldu! %s"
@@ -21339,6 +21343,10 @@ msgstr "Mır! Teleskobumda kedikopterin uçtuğu dünyalar görünüyor. Gözlem
 #: scripts/world/village.gd
 msgid "Мур! Искорка залезла на обсерваторию к звёздам и боится слезть. У стены лестница — снимешь её?"
 msgstr "Mır! Kıvılcım yıldızlara bakmak için gözlemevine tırmandı, inmeye korkuyor. Duvarda merdiven var — indirir misin?"
+
+#: scripts/world/village.gd
+msgid "Мур! На самых высоких вершинах растут кристаллы глитча — ночью они светятся. Залезешь за ними?"
+msgstr "Mırr! En yüksek zirvelerde glitch kristalleri büyür — geceleri parlarlar. Onlar için tırmanır mısın?"
 
 #: scripts/world/village.gd
 msgid "Мур! С крыши звёзды ближе."
