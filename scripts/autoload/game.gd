@@ -1377,6 +1377,11 @@ func village_talk(p, i: int) -> String:
 			var gift_say: String = Village.gift_line(int(gift[0]))
 			if gift_say != "" and p.has_method("tell"):
 				p.tell(gift_say, Color(0.75, 1.0, 0.7))
+		# Своё задание края с садом (Village.garden_of): у дома жителя прорастают ростки — в
+		# Грибном лесу садовница сажает споры, и у её дома растёт грибной сад (#1300).
+		var garden: String = Village.garden_of(i, int(village[i][0]) - 1)
+		if garden != "":
+			plant_garden(i, garden)
 		# Рыбки за задание: на каждом новом круге заданий жителя — больше.
 		var lap: int = (int(village[i][0]) - 1) / maxi(1, (Village.npc(i)["quests"] as Array).size())
 		give_fish(p, FISH_QUEST + FISH_QUEST_LAP * lap)
@@ -2009,6 +2014,65 @@ func plant_seed(p, seed_id: int, cell: Vector2i, memory: int = 0) -> String:
 		_send_flora()
 		_flora_dirty = false
 	return ""
+
+
+## Сад у дома жителя i (Village.garden_of, #1300): до GARDEN_PLANTS ростков вида kind по обе
+## стороны от дома, ближе — раньше, не дальше GARDEN_REACH столбцов: где растению есть место
+## (World.plant_denial) и не под другим домом (дома деревни стоят тесно — сад вырастает в ближнем
+## просвете или за околицей). Ростки — растения мира: клиентам — новый список растений
+## (Msg.FLORA), как с посаженным семечком. Сколько посажено (0 — места больше нет).
+const GARDEN_PLANTS: int = 3
+const GARDEN_REACH: int = 40
+
+
+func plant_garden(i: int, kind: String) -> int:
+	if not Net.is_authority():
+		return 0
+	var house: VillageHouse = World.house_of(i)
+	if house == null:
+		return 0
+	var left: int = World.world_to_cell(house.floor_left).x
+	var right: int = World.world_to_cell(house.floor_left + Vector2(house.wall_w() - 1.0, 0.0)).x
+	var floor_row: int = World.world_to_cell(house.floor_left + Vector2(0.0, 1.0)).y
+	var planted: int = 0
+	var steps: Array = []
+	for d in range(2, GARDEN_REACH + 1):
+		steps.append(-d)
+		steps.append(d)
+	for step in steps:
+		if planted >= GARDEN_PLANTS:
+			break
+		var x: int = (left if int(step) < 0 else right) + int(step)
+		if x < 2 or x >= World.W - 2 or _under_house(x):
+			continue
+		for dy in range(-4, 5):
+			var g: int = floor_row + dy
+			if not World.is_solid_cell(Vector2i(x, g)) or World.is_solid_cell(Vector2i(x, g - 1)):
+				continue
+			if World.plant_denial(kind, Vector2i(x, g - 1)) == "":
+				World.add_planted(kind, x, g, game_time)
+				_flora_added()
+				planted += 1
+			break
+	if planted > 0:
+		_flora_dirty = true
+		_flora_send_t = 0.0
+		if Net.is_host():
+			_send_flora()
+			_flora_dirty = false
+	return planted
+
+
+## Столбец x — под домом деревни (дома — рисунок, не тайлы: росток туда не сажаем).
+func _under_house(x: int) -> bool:
+	for h in World.village_houses:
+		if not is_instance_valid(h):
+			continue
+		var l: int = World.world_to_cell((h as VillageHouse).floor_left).x
+		var r: int = World.world_to_cell((h as VillageHouse).floor_left + Vector2((h as VillageHouse).wall_w() - 1.0, 0.0)).x
+		if x >= l - 1 and x <= r + 1:
+			return true
+	return false
 
 
 ## Мир сам посадил росток (рассвет, World.regrow_trees): плоды — пусто, клиентам —

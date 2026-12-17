@@ -21384,6 +21384,10 @@ msgid "Мур-мур, какая ты умница! Вот тебе из сад�
 msgstr "Mrr-mrr, pintarnya kamu! Ini dari tamanku."
 
 #: scripts/world/village.gd
+msgid "Мур-мяу! Давай вырастим грибной сад у моего дома! Споры падают, когда рубишь гигантский гриб."
+msgstr "Mrr-meong! Ayo tanam kebun jamur di dekat rumahku! Spora jatuh saat kamu menebang jamur raksasa."
+
+#: scripts/world/village.gd
 msgid "Мур-р, внучек! Ядро опять глючит — тени лезут по ночам."
 msgstr "Mrr, Nak! Inti kacau lagi — bayangan merayap tiap malam."
 
@@ -21503,6 +21507,10 @@ msgstr "Kamu penjelajah sejati! Ini temuan untukmu."
 #: scripts/world/village.gd
 msgid "Уголёк-разведчик"
 msgstr "Arang si penjelajah"
+
+#: scripts/world/village.gd
+msgid "Ура, споры! Сажаю их рядом с домом — скоро тут вырастет грибной сад."
+msgstr "Hore, spora! Kutanam di dekat rumah — sebentar lagi di sini tumbuh kebun jamur."
 
 #: scripts/world/village.gd
 msgid "Хвать! Постой, а бубенчик-то котика!"

@@ -82,6 +82,16 @@ const BIOME_HELLO: Dictionary = {
 	"mountains": {2: MOUNT_SCOUT_HELLO},   # 2 — Уголёк-разведчик (SCOUT)
 }
 const MOUNT_SCOUT_HELLO: String = "Мур! На самых высоких вершинах растут кристаллы глитча — ночью они светятся. Залезешь за ними?"   # i18n: таблица
+## Своё задание жителя (не Бабушки) первым на круге в краю: край → {житель: {"q": [предмет,
+## сколько], "hello", "thanks", "garden" — что сажать за него (Game.plant_garden)}}.
+## Грибной лес (#1300, хотелка детей «вырастить грибной сад»): Мятка-садовница просит споры, и у
+## её дома прорастают гигантские грибы. На каждом новом круге сад прирастает, пока есть место.
+const BIOME_QUESTS: Dictionary = {
+	"mushroom": {3: {"q": [IDs.I.SPORE, 6], "hello": MUSH_GARDEN_HELLO, "thanks": MUSH_GARDEN_THANKS,
+			"garden": "mushroom"}},   # 3 — Мятка-садовница (GARDENER)
+}
+const MUSH_GARDEN_HELLO: String = "Мур-мяу! Давай вырастим грибной сад у моего дома! Споры падают, когда рубишь гигантский гриб."   # i18n: таблица
+const MUSH_GARDEN_THANKS: String = "Ура, споры! Сажаю их рядом с домом — скоро тут вырастет грибной сад."   # i18n: таблица
 ## Одёжка жителей в биоме (индекс аксессуара котика): шарфики в снегу, шляпки в грибах.
 const BIOME_ACC: Dictionary = {"snow": 0, "mushroom": 4}
 
@@ -207,6 +217,9 @@ static func quest(i: int, lvl: int) -> Dictionary:
 	var own_q: bool = overrides.has(i) and (overrides[i] as Dictionary).has("quests")
 	if BIOME_FIRST.has(biome) and i == 0 and posmod(lvl, qs.size()) == 0 and not own_q:
 		q = BIOME_FIRST[biome]["q"]   # дрова к печке, грибы на суп
+	var own: Dictionary = biome_quest(i)
+	if not own.is_empty() and posmod(lvl, qs.size()) == 0 and not own_q:
+		q = own["q"]   # споры на грибной сад (Грибной лес)
 	var lap: int = lvl / qs.size()
 	var need: int = mini(MAX_NEED, int(ceil(float(q[1]) * (1.0 + STEP * float(lap)))))
 	# Вишни и яблоки в снегу и грибах не растут — просят местный плод (Biomes.local_item).
@@ -232,7 +245,28 @@ static func thanks_of(i: int, lvl: int) -> String:
 	if i == 0 and posmod(lvl, qs.size()) == 0 and not own_q and BIOME_FIRST.has(biome) \
 			and (BIOME_FIRST[biome] as Dictionary).has("thanks"):
 		return String(BIOME_FIRST[biome]["thanks"])
+	var own: Dictionary = biome_quest(i)
+	if not own.is_empty() and posmod(lvl, qs.size()) == 0 and not own_q and own.has("thanks"):
+		return String(own["thanks"])
 	return String(npc(i)["thanks"])
+
+
+## Своё задание жителя i в краю (BIOME_QUESTS) или {} — нет такого. В своём мире сервера, где у
+## жителя свои задания, — нет.
+static func biome_quest(i: int) -> Dictionary:
+	if not BIOME_QUESTS.has(biome) or not (BIOME_QUESTS[biome] as Dictionary).has(i):
+		return {}
+	if overrides.has(i) and (overrides[i] as Dictionary).has("quests"):
+		return {}
+	return BIOME_QUESTS[biome][i]
+
+
+## Что сажать за задание жителя i уровня lvl: вид растения («mushroom» — грибной сад) или "".
+static func garden_of(i: int, lvl: int) -> String:
+	var own: Dictionary = biome_quest(i)
+	if own.is_empty() or posmod(lvl, (npc(i)["quests"] as Array).size()) != 0:
+		return ""
+	return String(own.get("garden", ""))
 
 
 ## Подарок сверх награды за задание уровня lvl: [предмет, число] или []. Мятка-садовница за
@@ -321,6 +355,10 @@ static func talk(state: Array, i: int, inv: Inventory) -> Dictionary:
 		if BIOME_HELLO.has(biome) and (BIOME_HELLO[biome] as Dictionary).has(i) and lvl == 0 and got == 0 \
 				and not (overrides.has(i) and (overrides[i] as Dictionary).has("hello")):
 			hello = Tr.word(String(BIOME_HELLO[biome][i]))
+		# Своё задание жителя в краю (BIOME_QUESTS): в Грибном лесу садовница зовёт сажать грибной сад.
+		if lvl == 0 and got == 0 and biome_quest(i).has("hello") \
+				and not (overrides.has(i) and (overrides[i] as Dictionary).has("hello")):
+			hello = Tr.word(String(biome_quest(i)["hello"]))
 		return {"say": Tr.pack("%s %s", [hello, ask_pack(i, lvl, got)]), "done": false, "gave": 0, "reward": [], "gift": []}
 	var give: int = mini(have, left)
 	inv.remove_id(item, give)
