@@ -12,7 +12,10 @@ extends ScenarioBase
 ##    открывается сама и первые мгновения нажатий не слушает;
 ##  * каждый подарок делает то, что обещает: прыжок, падение, подбор вещей, вода, еда,
 ##    обзор в пещере, «Девять жизней»;
-##  * подарки переживают сохранение и загрузку.
+##  * подарки переживают сохранение и загрузку;
+##  * свой мир с правилом «подарки выключены» (rules.gifts, #1265): рассвет подарков не
+##    приносит, взятые раньше не действуют и уходят, страницы и кнопки подарка нет; без ключа и
+##    после снятия файла — как было.
 ## Замеры идут в коробах, вырезанных в камне под землёй: ни рельефа, ни деревьев.
 
 var _cx: int = 0
@@ -44,6 +47,7 @@ func run() -> void:
 	await _eyes()
 	await _lava()
 	await _saved()
+	_world_rule()
 	_pm.close()
 	Game.gifts_in_scenario = false
 	UI.gift_popup_in_tests = false
@@ -831,6 +835,44 @@ func _saved() -> void:
 	player.load_state({"pos": player.global_position})
 	ok("сохранение прежней версии — без подарков: герой как был до них; первый подарок ему придёт на ближайшем рассвете",
 			player.perks == 0 and not player.gift_pending and player.gift_wait() == 0.0 and player.gift_dawns == 0)
+
+
+# ------------------------------------------------------------------ ПРАВИЛО МИРА
+
+## Свой мир с правилом «подарки выключены» (docs/world-packs.md, rules.gifts; #1265).
+func _world_rule() -> void:
+	_reset_hero()
+	_pm.close()
+	Game.gifts_in_scenario = true
+	var plain: Dictionary = WorldPack.parse('{"format": "glitch-world/1", "title": "С подарками"}')
+	var off_src: String = '{"format": "glitch-world/1", "title": "Без подарков", "rules": {"gifts": false}}'
+	var off: Dictionary = WorldPack.parse(off_src)
+	ok("правило файла «gifts»: без ключа — подарки есть, false — нет", bool(plain["ok"]) and bool(off["ok"])
+			and bool(plain["pack"]["rules"]["gifts"]) and not bool(off["pack"]["rules"]["gifts"]), str(off["errors"]))
+	# Котик с двумя подарками и третьим, который ждёт выбора, — а автор выключил подарки и
+	# перезапустил мир: запись героя читается уже по новым правилам.
+	var mask: int = (1 << Perks.index_of(Perks.SPRING)) | (1 << Perks.index_of(Perks.PADS))
+	_perks(mask)
+	player.gift_pending = true
+	var record: Dictionary = player.save_state()
+	ok("файл мира без подарков применён", WorldPack.apply_text(off_src) == "" and not WorldPack.gifts() and not Game.gifts_on())
+	player.load_state(record)
+	ok("взятые до правила подарки не действуют и уходят, ждавший — тоже: сроки без подарков не идут",
+			player.perks == 0 and not player.gift_pending and is_equal_approx(Perks.jump_k(player.perks), 1.0)
+			and player.gift_left(Perks.index_of(Perks.SPRING)) == -1, "маска %d, ждёт %s" % [player.perks, str(player.gift_pending)])
+	player.gift_at = player.gift_clock - Perks.GAP
+	Game.day_number = 4
+	_dawn_now()
+	ok("рассвет в мире без подарков подарка не приносит", not player.gift_pending and Game.day_number == 5)
+	player.call("_set_perks", mask)
+	ok("и подарок к котику не прилипнет, откуда бы ни пришёл", player.perks == 0)
+	_pm._refresh_gift_button()
+	ok("кнопки подарка в паузе нет, клавиша P страницу не открывает", not _pm.gift_button.visible
+			and not _pm.show_gift(true) and not _pm.visible)
+	WorldPack.clear()
+	player.call("_set_perks", mask)
+	ok("файл снят — подарки снова есть", WorldPack.gifts() and Game.gifts_on() and player.perks == mask)
+	_perks(0)
 
 
 # ------------------------------------------------------------------ ПОМОЩНИКИ

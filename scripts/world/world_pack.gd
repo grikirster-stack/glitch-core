@@ -97,7 +97,7 @@ static func defaults() -> Dictionary:
 		"rules": {"day_length": 1.0, "night_danger": 1.0, "phantoms": true,
 				"mobs": {"ninja": true, "worm": true, "birds": true, "giant": true},
 				"fall_damage": 1.0, "gravity": 1.0, "jump": 1.0, "regrow": 1.0, "fatigue": 1.0,
-				"starter_kit": null, "starter_extra": []},
+				"gifts": true, "starter_kit": null, "starter_extra": []},
 		"blocks": [], "recipes": [], "npcs": [], "structures": [],
 		# Хранитель мира (docs/adr/0009-living-universe.md): {} — хранителя нет.
 		"keeper": {},
@@ -144,6 +144,12 @@ static func night_danger() -> float:
 
 static func regrow() -> float:
 	return _num("rules", "regrow", 1.0)
+
+
+## Подарки рассвета (Perks, docs/adr/0021-dawn-gift.md): false — в этом мире их нет
+## (паркур, головоломка, «честный» сервер). Без файла и без ключа — есть.
+static func gifts() -> bool:
+	return data.is_empty() or bool((data.get("rules", {}) as Dictionary).get("gifts", true))
 
 
 static func mob_on(kind: String) -> bool:
@@ -482,6 +488,7 @@ static func _parse_rules(v, p: Dictionary, slots: Dictionary, errors: Array, war
 			["gravity", 0.3, 2.0], ["jump", 0.5, 2.0], ["regrow", 0.25, 4.0], ["fatigue", 0.0, 3.0]]:
 		r[k[0]] = _clamp(v, k[0], 1.0, k[1], k[2], warns, "rules")
 	r["phantoms"] = bool(v.get("phantoms", true))
+	r["gifts"] = bool(v.get("gifts", true))
 	var mobs = v.get("mobs", {})
 	if mobs is Dictionary:
 		for m in MOBS:
