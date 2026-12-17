@@ -58,6 +58,10 @@ func _seat() -> void:
 	player.inv.add(IDs.I.BURNER, 1)
 	player.inv.selected = slot_of(IDs.I.BURNER)
 	var fx: WorldFX = UI.world_fx
+	# Крошки прошлых сценариев прогона гаснут, пока ставим горелку, и сбивают счёт (5 → 4):
+	# считаем с пустого.
+	if fx != null:
+		fx.chips.clear()
 	var chips0: int = fx.chips.size() if fx != null else 0
 	aim(World.cell_to_world(cell))
 	await wait(0.15)
