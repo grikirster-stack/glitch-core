@@ -14,7 +14,9 @@ extends ScenarioBase
 ##  * обучение «1/4 … 4/4» и короткая подсказка этапа на телефоне не называют клавишу I
 ##    (раньше «Крафт: I — „Горелка“»), на компьютере — Tab, как карточка начала игры;
 ##  * подсказки главы «Первый полёт» (их собирает хост, читают с любого устройства), реплика
-##    кузнеца облачком, шаги тетради схем и строки навыков — без клавиш и мыши.
+##    кузнеца облачком, шаги тетради схем и строки навыков — без клавиш и мыши;
+##  * шаги «как пользоваться» в карточках журнала (улитка, мячик) на телефоне — без клавиш, на
+##    компьютере — прежние.
 
 ## Сообщения ленты, в которых игра называет клавиши и мышь (как они написаны в коде).
 const FEED: Array = [
@@ -24,6 +26,7 @@ const FEED: Array = [
 	"Гондола едет — выйти можно на опоре. Пробел — выпрыгнуть",
 	"Элитры! В прыжке нажми пробел ещё раз — полетишь. W — вверх, S — пике",
 	"Канат натянут: 24 клетки. Теперь гондола — ПКМ ею у опоры",
+	"Ты улитка! Ползи в стену — поползёшь по ней и по потолку. S — отцепиться. Полминуты.",
 	"На этом канате нет гондолы — повесь её: ПКМ гондолой у опоры",
 ]
 ## Строки с клавишами в скобках и в репликах: [как написано в коде, что должно быть на телефоне].
@@ -183,6 +186,36 @@ func _voices() -> void:
 				steps.append(String(st))
 	ok("тетрадь схем на телефоне: в шагах нет «ПКМ»", keyed >= 4 and steps.is_empty(),
 			"шагов с мышью %d; %s" % [keyed, "; ".join(steps)])
+	_journal_steps()
+
+
+## Шаги «как пользоваться» в карточках «Находок»: на телефоне — без клавиш (улитка: «S —
+## отцепиться», мячик: «держи пробел — выше, S — катится»), на компьютере — как написано.
+func _journal_steps() -> void:
+	var keyed: Array = []
+	var left: Array = []
+	for id in ItemNotes.HOWTO:
+		for step in ItemNotes.howto(int(id)):
+			if _desktop_in(String(step)) != "":
+				keyed.append(int(id))
+			if _desktop_in(HUD.device_words(String(step))) != "":
+				left.append(String(step))
+	ok("шаги «как пользоваться» на телефоне — без клавиш", keyed.has(IDs.I.MUSHROOM_POTION)
+			and keyed.has(IDs.I.CITY_POTION) and left.is_empty(), "; ".join(left))
+	var card: Array = []
+	for id in [IDs.I.MUSHROOM_POTION, IDs.I.CITY_POTION]:
+		var seen: bool = player.inv.has_seen(int(id))
+		player.inv.mark_seen(int(id))
+		for row in UI.journal.find_lines(int(id)):
+			if _desktop_in(String(row[0])) != "":
+				card.append(String(row[0]))
+		if not seen:
+			player.inv.seen_items.erase(int(id))
+	UI.touch_on = false
+	var desk_ok: bool = HUD.device_words("Ползи в стену. S — отцепиться") == "Ползи в стену. S — отцепиться"
+	UI.touch_on = true
+	ok("карточки улитки и мячика в журнале на телефоне — без клавиш; на компьютере шаги прежние",
+			card.is_empty() and desk_ok, "; ".join(card))
 
 
 ## Срубить настоящее дерево и прочитать, что сказала лента — на компьютере и на телефоне.
