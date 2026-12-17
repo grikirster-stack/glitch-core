@@ -392,14 +392,14 @@ func _farm() -> void:
 	var pad: MailPad = _place("Mail", _c(73), BORIS) as MailPad
 	pad.set_process(false)
 	ok("прилавок Бориса товар из запертого сундука Ани не продаёт", stall.stock().is_empty()
-			and stall._chest_with(IDs.I.APPLE, 1) == null and Workplace.chests_near(stall.cell).has(chest))
+			and stall.goods(IDs.I.APPLE) == 0 and not stall._stores().has(chest) and Workplace.chests_near(stall.cell).has(chest))
 	ok("верстак Бориса припасы из него не берёт", not bench.stores().has(chest) and bench._count_near(IDs.I.APPLE) == 0)
 	ok("почтовая ракета Бориса заказанное из него не увозит", not pad.stores().has(chest))
 	# Те же постройки — самой Ани.
 	for m in [stall, bench, pad]:
 		m.set("owner_uid", ANNA)
 	ok("прилавок, верстак и почта самой Ани работают с её сундуком и без неё", int(stall.stock().get(IDs.I.APPLE, 0)) == 5
-			and stall._chest_with(IDs.I.APPLE, 1) == chest and bench.stores().has(chest) and bench._count_near(IDs.I.APPLE) == 5
+			and stall.goods(IDs.I.APPLE) == 5 and stall._stores().has(chest) and bench.stores().has(chest) and bench._count_near(IDs.I.APPLE) == 5
 			and pad.stores().has(chest))
 	for m in [stall, bench, pad]:
 		m.set("owner_uid", BORIS)

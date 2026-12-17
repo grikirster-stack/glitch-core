@@ -3,7 +3,8 @@ extends MachineBase
 ## Прилавок (docs/workers.md § 8, этап 2 хозяйства): днём к нему приходят покупатели — по
 ## одному, до STALL_QUEUE в очереди. Над котиком — что он просит и полоска терпения.
 ##
-##   * Товар лежит в сундуке рядом — покупатель берёт сам и платит. Нет — ждёт: герой
+##   * Товар лежит в сундуках рядом — покупатель берёт сам и платит. Сундуки считаются
+##     вместе, как у ракеты: три яблока в одном и два в другом — это пять. Нет — ждёт: герой
 ##     успевает принести (E у прилавка отдаёт из рюкзака).
 ##   * Полоска зелёная — рыбки, сердечко и серия; жёлтая — только рыбки; ушёл — серия
 ##     обрывается. Три довольных подряд — рыбок в полтора раза больше, шесть — вдвое.
@@ -241,7 +242,7 @@ func _stocked_from(plan: Array, k: int) -> int:
 			promised[int(c["id"])] = int(promised.get(int(c["id"]), 0)) + int(c["n"])
 	for j in range(k, plan.size()):
 		var id: int = int(plan[j][0])
-		if _chest_with(id, int(plan[j][1]) + int(promised.get(id, 0))) != null:
+		if goods(id) >= int(plan[j][1]) + int(promised.get(id, 0)):
 			return j
 	return -1
 
@@ -337,7 +338,7 @@ func _refresh() -> void:
 	# без обид (_tick_queue), а клиенту это уходит записью сети.
 	for c in queue:
 		var st_c: int = int(c["st"])
-		c["goods"] = (st_c != Cs.WAIT and st_c != Cs.ARRIVE) or _chest_with(int(c["id"]), int(c["n"])) != null
+		c["goods"] = (st_c != Cs.WAIT and st_c != Cs.ARRIVE) or goods(int(c["id"])) >= int(c["n"])
 	if was != [why, hearts, streak, forecast.size(), has_chest]:
 		queue_redraw()
 
@@ -443,7 +444,7 @@ func _arrive(id: int, n: int, price: int) -> Dictionary:
 			"t": Balance.STALL_ARRIVE, "pay": 0, "x": -1.0, "solo": owner_away}
 	queue.append(c)
 	_sound("cat_meow", -13.0, _rng.randf_range(1.15, 1.45))
-	c["goods"] = _chest_with(id, n) != null
+	c["goods"] = goods(id) >= n
 	if not bool(c["goods"]):
 		_tell_owner(Tr.pack("У прилавка %s: просит %s.", [Farm.customer_word(who), Farm.order_word(id, n)]))
 	queue_redraw()
@@ -461,13 +462,38 @@ func stock() -> Dictionary:
 	return out
 
 
-## Сундук рядом (не дальше WORK_CHEST_CELLS клеток, ближний первым), где товара id хватает
-## на покупку. null — такого нет. Раньше прилавок смотрел только в один ближайший сундук.
-func _chest_with(id: int, n: int) -> Chest:
+## Сколько товара id во всех сундуках рядом (не дальше WORK_CHEST_CELLS клеток) — вместе, как
+## у ракеты (Mail.ready) и в плане дня (stock). Раньше заказ брался из одного сундука, где
+## товара хватало целиком: три яблока в одном и два в другом план считал пятью, покупатель
+## «Яблоко × 5» приходил — и взять их не мог (#1281). А ещё раньше прилавок смотрел только в
+## один ближайший сундук.
+func goods(id: int) -> int:
+	var n: int = 0
 	for m in _stores():
-		if chest_count(m, id) >= n:
-			return m
-	return null
+		n += chest_count(m, id)
+	return n
+
+
+## Забрать n товара id из сундуков рядом, ближние первыми (хост). По сети едет новое содержимое
+## каждого сундука, из которого что-то взято. false — товара не хватает: не взято ничего.
+func _take_goods(id: int, n: int) -> bool:
+	var stores: Array = _stores()
+	var have: int = 0
+	for m in stores:
+		have += chest_count(m, id)
+	if have < n:
+		return false
+	var left: int = n
+	for m in stores:
+		if left <= 0:
+			break
+		var here: int = mini(left, chest_count(m, id))
+		if here <= 0:
+			continue
+		chest_take(m, id, here)
+		InvOps.chest_changed(m)
+		left -= here
+	return true
 
 
 ## Сундуки рядом, из которых прилавок берёт товар, ближние первыми. Сундук ушедшего хозяина
@@ -527,7 +553,7 @@ static func chest_take(chest: Chest, id: int, n: int) -> void:
 func servable(arriving: bool) -> Dictionary:
 	for c in queue:
 		var st: int = int(c["st"])
-		if (st == Cs.WAIT or (arriving and st == Cs.ARRIVE)) and _chest_with(int(c["id"]), int(c["n"])) != null:
+		if (st == Cs.WAIT or (arriving and st == Cs.ARRIVE)) and goods(int(c["id"])) >= int(c["n"]):
 			return c
 	return {}
 
@@ -537,11 +563,8 @@ func servable(arriving: bool) -> Dictionary:
 func seller_sell(c: Dictionary) -> bool:
 	if c.is_empty() or int(c["st"]) != Cs.WAIT or not queue.has(c):
 		return false
-	var chest: Chest = _chest_with(int(c["id"]), int(c["n"]))
-	if chest == null:
+	if not _take_goods(int(c["id"]), int(c["n"])):
 		return false
-	chest_take(chest, int(c["id"]), int(c["n"]))
-	InvOps.chest_changed(chest)
 	_sell(c, _owner_hero(), false, true)
 	return true
 
@@ -554,11 +577,8 @@ func _serve_from_chest() -> void:
 	for c in queue:
 		if int(c["st"]) != Cs.WAIT or float(c["t"]) < Balance.STALL_SERVE:
 			continue
-		var chest: Chest = _chest_with(int(c["id"]), int(c["n"]))
-		if chest == null:
+		if not _take_goods(int(c["id"]), int(c["n"])):
 			continue
-		chest_take(chest, int(c["id"]), int(c["n"]))
-		InvOps.chest_changed(chest)
 		_sell(c, _owner_hero(), false)
 		return
 
