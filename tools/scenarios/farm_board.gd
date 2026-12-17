@@ -6,6 +6,7 @@ extends ScenarioBase
 ##  * строки: работник (ждёт сундук — «?», нечего нести — ждёт своего часа, спит, ждёт рыбку —
 ##    «?»), свободное место, копилка (мало — «?», хватит на N смен), прилавок (покупатель
 ##    ждёт — «?», прогноз), почта (ракета, ящик, заказы), вода у удочки, червь;
+##  * доля простоя работника за смену (#1285): «за смену 7 · без дела 40 %», по сети — байтом;
 ##  * итог: звёзды, книга рыбок, заторы по именам; счёт заторов — в шапке;
 ##  * книга рыбок: зарплата, продажа, почта и рыбалка — каждая в свою графу; новая смена —
 ##    «сегодня» становится «вчера»; запись в файл и по сети;
@@ -168,6 +169,58 @@ func _workers() -> void:
 	var work: Dictionary = _line("РАБОТНИКИ", who)
 	ok("работает — зелёный огонёк и счёт за смену", int(work["mark"]) == FarmBoard.Mark.OK and String(work["text"]) == "работает"
 			and String(work["num"]) == "за смену 7", str(work))
+	await _idle_share(basket, who)
+
+
+## Доля простоя за смену (ADR-007, этап 0, #1285): место считает, сколько смены работник стоял
+## без дела; на доске — в числе строки, клиенту — байтом записи сети.
+func _idle_share(basket: WorkBasket, who: String) -> void:
+	ok("первые секунды смены доли простоя нет — мало данных", basket.idle_share() == -1
+			and basket._awake_s < Workplace.IDLE_SHARE_MIN, "%.1f с" % basket._awake_s)
+	ok("без сундука и без плодов работник стоял без дела — счёт шёл", basket._shift_day == Game.day_number
+			and basket._awake_s > 3.0 and basket._idle_s > 0.5 * basket._awake_s and basket._idle_s <= basket._awake_s,
+			"%.1f с, из них без дела %.1f" % [basket._awake_s, basket._idle_s])
+	# Ходка — дело: пока работник несёт, простой не растёт.
+	var idle0: float = basket._idle_s
+	basket._note_shift(0.5)
+	ok("работает — простой не растёт, смена идёт", is_equal_approx(basket._idle_s, idle0), "%.2f → %.2f" % [idle0, basket._idle_s])
+	basket._awake_s = 50.0
+	basket._idle_s = 20.0
+	var share: Dictionary = _line("РАБОТНИКИ", who)
+	ok("доля простоя — в числе строки, рядом со счётом смены", basket.idle_share() == 40
+			and String(share["num"]) == "за смену 7 · без дела 40 %", str(share))
+	var twin: WorkBasket = MachineBase.create("Basket") as WorkBasket
+	var used: int = twin.apply_net_state(basket.net_state())
+	ok("доля простоя доходит до клиента записью сети", used == basket.net_state().size() and twin._idle_net == 40
+			and twin.moved == 7, "прочитано %d из %d, доля %d" % [used, basket.net_state().size(), twin._idle_net])
+	basket._awake_s = 5.0
+	var none: PackedByteArray = basket.net_state()
+	twin.apply_net_state(none)
+	ok("доли нет — клиенту так и приходит", twin._idle_net == -1 and int(none[none.size() - 1]) == Workplace.NET_IDLE_NONE)
+	twin.free()
+	# Новая смена — счёт заново.
+	basket._awake_s = 50.0
+	basket._shift_day = Game.day_number - 1
+	ok("счёт вчерашней смены — не доля сегодняшней", basket.idle_share() == -1)
+	basket._note_shift(1.0)
+	ok("новая смена — счёт заново", basket._shift_day == Game.day_number and is_equal_approx(basket._awake_s, 1.0)
+			and is_equal_approx(basket._idle_s, 0.0), "%.1f с, из них без дела %.1f" % [basket._awake_s, basket._idle_s])
+	# Сторож работает ночью, продавец ждёт покупателей по должности: доли у них нет.
+	var guard: WorkGuard = MachineBase.create("Guard") as WorkGuard
+	var seller: WorkSeller = WorkSeller.new()
+	for m in [guard, seller]:
+		m.worker = 1
+		m._note_shift(60.0)
+		m._shift_day = Game.day_number
+		m._awake_s = 60.0
+		m._idle_s = 60.0
+	ok("у сторожа и продавца доли простоя нет", guard.idle_share() == -1 and seller.idle_share() == -1
+			and FarmBoard.work_num(guard) == guard.count_text())
+	guard.free()
+	seller.free()
+	basket._awake_s = 0.0
+	basket._idle_s = 0.0
+	await wait(0.1)
 
 
 # ------------------------------------------------------------------ ПРИЛАВОК, ПОЧТА, РЫБА, ЧЕРВЬ

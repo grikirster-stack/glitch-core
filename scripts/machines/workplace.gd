@@ -28,7 +28,12 @@ enum St { EMPTY, IDLE, WORK, REST, SLEEP, COME }
 ## выделенного сервера, а место — другого игрока (NetLapse.locked_for).
 enum Why { NONE, NO_PAY, NO_CHEST, CHEST_FULL, NO_TARGET, NO_SOURCE, NOTHING, DONE, LOCKED }
 
-const NET_TAIL: int = 7
+const NET_TAIL: int = 8
+## Доля простоя (idle_share): раньше стольких секунд смены у места с работником её нет — мало
+## данных, первые секунды после рассвета дают 0 % или 100 %.
+const IDLE_SHARE_MIN: float = 20.0
+## Байт «доли простоя нет» в записи сети.
+const NET_IDLE_NONE: int = 255
 const C_OUT: Color = Color("#2A1E24")
 const C_HEART: Color = Color("#FF6A8A")
 ## Запас вокруг экрана, px мира: дальше него котика не рисуем (он ростом 30 px с табличкой).
@@ -79,6 +84,13 @@ var _want_tick: float = 0.0
 ## Хост: сколько секунд работник стоит на этом месте — «вахта» (Balance.WORKER_WATCH). Дорога
 ## сюда не в счёт.
 var _watch_t: float = 0.0
+## Хост: доля простоя за смену (ADR-007, этап 0, #1285) — в какую смену считаем, сколько
+## секунд у места был работник не во сне и сколько из них он стоял без дела (idle_share).
+var _shift_day: int = -1
+var _awake_s: float = 0.0
+var _idle_s: float = 0.0
+## Клиент: доля простоя из записи сети (−1 — её нет).
+var _idle_net: int = -1
 ## Дорога текущей ходки (WorkerPath) в px от середины места и для какой цели она считана.
 var _path: PackedVector2Array = PackedVector2Array()
 var _path_len: float = 0.0
@@ -352,6 +364,7 @@ func _process(delta: float) -> void:
 			trip_cells = Vector2i.ZERO
 			_go(St.SLEEP, Why.NONE)
 		return
+	_note_shift(delta)
 	if paid_day != Game.day_number:
 		_pay_t -= delta
 		if _pay_t <= 0.0:
@@ -399,6 +412,34 @@ func _process(delta: float) -> void:
 				_idle_t = 0.0
 		else:
 			_idle_t = 0.0
+
+
+## Хост: время смены у места с работником (не во сне) — в счёт доли простоя; стоит без дела —
+## и в простой. Без дела — это нечего делать, сундук полон, нет припаса или цели, заказ
+## выполнен, ждёт рыбку за смену; ходка и дорога сюда — дело. Счёт на бумаге (AwayFarm) —
+## мимо: доля — про смену, которую видно сейчас.
+func _note_shift(delta: float) -> void:
+	if Game.on_paper or not joins_pool():
+		return
+	if _shift_day != Game.day_number:
+		_shift_day = Game.day_number
+		_awake_s = 0.0
+		_idle_s = 0.0
+	_awake_s += delta
+	if state == St.REST or (state == St.IDLE and why != Why.NONE):
+		_idle_s += delta
+
+
+## Доля простоя этой смены, проценты: сколько времени работник у этого места стоял без дела
+## (ADR-007, § 1: «„Заторов нет“ горело, когда работник стоял 79 % смены»). −1 — доли нет:
+## смена только началась (меньше IDLE_SHARE_MIN с), работника нет или место не из общих —
+## сторож работает ночью, продавец ждёт покупателей по должности. Клиенту — из записи сети.
+func idle_share() -> int:
+	if not Net.is_authority():
+		return _idle_net
+	if worker <= 0 or not joins_pool() or _shift_day != Game.day_number or _awake_s < IDLE_SHARE_MIN:
+		return -1
+	return clampi(roundi(100.0 * _idle_s / _awake_s), 0, 100)
 
 
 ## Свободное место (хост): раз в секунду — ждёт ли тут дело работника. По этому счёту место,
@@ -1251,8 +1292,9 @@ func load_state(d: Dictionary) -> void:
 
 ## Хвост после базы (NET_TAIL): состояние u8 (биты 0–2 — St, включая COME; 3–6 — Why, 7 — сердечко) ·
 ## работник u8 (0 — свободно) · метка хозяина u16 (0xFFFF — ничьё) · цель ходки dx, dy i8 ·
-## перенесено за смену u8 (не больше 255). Доля ходки — в progress базы. Бит 6 раньше был
-## свободен: сборка, которая читает Why тремя битами, причину LOCKED видит как «работает».
+## перенесено за смену u8 (не больше 255) · доля простоя u8 (проценты, NET_IDLE_NONE — нет).
+## Доля ходки — в progress базы. Бит 6 раньше был свободен: сборка, которая читает Why тремя
+## битами, причину LOCKED видит как «работает».
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	var o: int = b.size()
@@ -1263,6 +1305,8 @@ func net_state() -> PackedByteArray:
 	b.encode_s8(o + 4, clampi(trip_cells.x, -127, 127))
 	b.encode_s8(o + 5, clampi(trip_cells.y, -127, 127))
 	b[o + 6] = mini(moved, 255)
+	var idle: int = idle_share()
+	b[o + 7] = NET_IDLE_NONE if idle < 0 else idle
 	return b
 
 
@@ -1280,6 +1324,7 @@ func apply_net_state(b: PackedByteArray) -> int:
 	owner_uid = -1 if u == 0xFFFF else u
 	trip_cells = Vector2i(b.decode_s8(o + 4), b.decode_s8(o + 5))
 	moved = int(b[o + 6])
+	_idle_net = -1 if int(b[o + 7]) == NET_IDLE_NONE else mini(int(b[o + 7]), 100)
 	if (b[o] & 0x80) != 0 and _pet_t <= 0.0:
 		_pet_t = 1.2
 	queue_redraw()
