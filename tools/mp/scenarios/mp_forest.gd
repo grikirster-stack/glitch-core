@@ -5,10 +5,11 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## сиду и краю из приветствия: список растений у него тот же, что у хоста, — с частоколом елей
 ## и боровиками; ели у него без снега (вид по краю), в воздухе хвоя. Грибы считает хост: E
 ## клиента у боровиков — у хоста грибы в рюкзаке героя клиента, грибное место пустое и у клиента
-## (Msg.FLORA), строка о грибах — у клиента.
+## (Msg.FLORA), строка о грибах — у клиента. Белку тоже угощает хост: шишка в лапе героя клиента —
+## подсказка «угостить белку» у клиента, E — у хоста шишка ушла, гриб из запасов белки пришёл.
 
 const WAIT: float = 10.0
-const BARS: Array[String] = ["plan", "picked", "done"]
+const BARS: Array[String] = ["plan", "picked", "sq_plan", "fed", "done"]
 
 
 func _init() -> void:
@@ -72,8 +73,30 @@ func run_host() -> void:
 	var max_n: int = int(Plant.info("boletus")["max"])
 	ok("хост: E клиента собрал грибы — они в рюкзаке героя клиента, место пустое", Game.flora_at(spot.index) == 0
 			and p0.inv.count_of(IDs.I.MUSHROOM) == max_n, "грибов у клиента %d" % p0.inv.count_of(IDs.I.MUSHROOM))
+	# Белка: ближайшая к грибному месту ель с белкой, у героя клиента — шишка.
+	var home: Plant = null
+	for p in World.plants:
+		if is_instance_valid(p) and bool(p.has_squirrel()):
+			if home == null or absf(p.global_position.x - spot.global_position.x) < absf(home.global_position.x - spot.global_position.x):
+				home = p
+	if home == null:
+		ok("ель с белкой есть", false)
+		await _skip(["sq_plan", "fed", "done"])
+		await _home(seed0)
+		return
+	Game.squirrel_fed.clear()
+	var sq_stand: Vector2 = surface_stand(World.world_to_cell(home.global_position).x - 2)
+	ok("клиент у ели с белкой", await teleport_proxy(p0, sq_stand, 6.0))
+	p0.inv.add(IDs.I.SEED_SPRUCE, 1)
+	share_put("squirrel", {"i": home.index})
+	await barrier("sq_plan")
+	await barrier("fed", -1, 40.0)
+	ok("хост: клиент угостил белку — шишка ушла, гриб из запасов белки у героя клиента",
+			p0.inv.count_of(IDs.I.SEED_SPRUCE) == 0 and p0.inv.count_of(IDs.I.MUSHROOM) == max_n + Balance.SQUIRREL_GIFT
+			and Game.squirrel_fed.has(home.index), "шишек %d, грибов %d" % [p0.inv.count_of(IDs.I.SEED_SPRUCE),
+			p0.inv.count_of(IDs.I.MUSHROOM)])
 	await barrier("done", -1, 40.0)
-	share_clear(["plan"])
+	share_clear(["plan", "squirrel"])
 	await wait_exit([0], 20.0)
 	await _home(seed0)
 
@@ -148,6 +171,29 @@ func run_client(i: int) -> void:
 			and note_has("просят в деревне"), "грибов %d, на месте %d" % [player.inv.count_of(IDs.I.MUSHROOM),
 			Game.flora_at(idx)])
 	await barrier("picked")
+	await barrier("sq_plan")
+	var sq = share_get("squirrel")
+	var home: Plant = null
+	if sq is Dictionary and int(sq.get("i", -1)) >= 0 and int(sq["i"]) < World.plants.size():
+		home = World.plants[int(sq["i"])]
+	var cone: bool = await wait_until(func() -> bool: return player.inv.count_of(IDs.I.SEED_SPRUCE) == 1, WAIT)
+	var near_fir: bool = home != null and await wait_until(func() -> bool:
+		return player.global_position.distance_to(home.global_position) < 48.0, WAIT)
+	for k in player.inv.hotbar_size:
+		if not player.inv.slots[k].is_empty() and int(player.inv.slots[k].id) == IDs.I.SEED_SPRUCE:
+			player.inv.selected = k
+	if home != null:
+		aim(home.reach_point())
+	var sq_hint: bool = await wait_until(func() -> bool: return String(UI.hud.hint_text) == "[E] — угостить белку шишкой", 4.0)
+	ok("c%d: у ели белка, у клиента её видно; шишка в лапе — подсказка «угостить белку»" % i, home != null
+			and bool(home.has_squirrel()) and cone and near_fir and sq_hint, "«%s»" % UI.hud.hint_text)
+	UI.hud.clear_notes()
+	await _press_e()
+	var fed: bool = await wait_until(func() -> bool:
+		return player.inv.count_of(IDs.I.MUSHROOM) == max_n + Balance.SQUIRREL_GIFT and player.inv.count_of(IDs.I.SEED_SPRUCE) == 0, WAIT)
+	ok("c%d: белка взяла шишку — гриб у клиента, строка о белке у него" % i, fed and note_has("Белка взяла шишку"),
+			"грибов %d" % player.inv.count_of(IDs.I.MUSHROOM))
+	await barrier("fed")
 	clear_input()
 	await barrier("done")
 	finish()

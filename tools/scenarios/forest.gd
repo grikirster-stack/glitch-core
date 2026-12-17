@@ -9,7 +9,10 @@ extends ScenarioBase
 ##  * деревня: Бабушка просит боровики, плоды в заданиях — шишки;
 ##  * облик края: колпачки-ёлочки, клан Хвои, Корневой червь, филин в птичьем альбоме, хвоя в
 ##    воздухе, зеленоватый полумрак, могилка во мху; почта и груз котолёта;
-##  * котёл: в кладовой края грибы и шишки, зелье — пока мышиное.
+##  * котёл: в кладовой края грибы и шишки, зелье — пока мышиное;
+##  * белки (этап 2): на каждой четвёртой ели; шишка в лапе — подсказка «угостить», E — шишка ушла,
+##    гриб из запасов белки в рюкзаке; сразу второй раз — «ещё грызёт»; отдохнула — снова; без
+##    шишки ель трясут, как обычно; большая ель зовётся «Ель».
 
 var _seed0: int = 0
 
@@ -28,6 +31,7 @@ func run() -> void:
 	_firs()
 	_specs()
 	await _boletus()
+	await _squirrels()
 	_village()
 	_looks()
 	_trade()
@@ -201,6 +205,54 @@ func _boletus() -> void:
 	ok("грибы отрастают", Game.flora_at(b.index) >= 1)
 	var said: String = Game.chop_plant(player, b.index)
 	ok("грибницу не рубят: место на месте", b.alive and said.contains("не рубят"), "«%s»" % said)
+
+
+# ------------------------------------------------------------------ БЕЛКИ
+
+func _squirrels() -> void:
+	var homes: Array = []
+	for p in _plants_of("spruce"):
+		if bool(p.has_squirrel()):
+			homes.append(p)
+	ok("белки живут на каждой %d-й ели" % Plant.SQUIRREL_EVERY, homes.size() >= 8
+			and homes.size() <= _plants_of("spruce").size() / Plant.SQUIRREL_EVERY + 1, "белок %d" % homes.size())
+	if homes.is_empty():
+		return
+	var home: Plant = homes[0]
+	ok("большая ель в лесу — «Ель», а не «Ёлочка»", home.plant_name() == "Ель")
+	Game.squirrel_fed.clear()
+	await _come_to(home, -30.0)
+	ok("без шишки — потрясти ель, белка ждёт шишку", UI.hud.hint_text.begins_with("[E] — потрясти ель · белка ждёт шишку"),
+			"«%s»" % UI.hud.hint_text)
+	player.inv.remove_id(IDs.I.SEED_SPRUCE, player.inv.count_of(IDs.I.SEED_SPRUCE))
+	player.inv.add(IDs.I.SEED_SPRUCE, 2)
+	var slot: int = slot_of(IDs.I.SEED_SPRUCE)
+	if slot >= 0 and slot < player.inv.hotbar_size:
+		player.inv.selected = slot
+	await wait(0.3)
+	ok("шишка в лапе — угостить белку", UI.hud.hint_text == "[E] — угостить белку шишкой", "«%s»" % UI.hud.hint_text)
+	var m0: int = player.inv.count_of(IDs.I.MUSHROOM)
+	var cones0: int = Game.flora_at(home.index)
+	UI.hud.clear_notes()
+	await _press_e()
+	ok("E — белка взяла шишку и сбросила гриб из запасов", player.inv.count_of(IDs.I.SEED_SPRUCE) == 1
+			and player.inv.count_of(IDs.I.MUSHROOM) == m0 + Balance.SQUIRREL_GIFT and Game.flora_at(home.index) == cones0
+			and note_has("Белка взяла шишку"), "шишек %d, грибов %d" % [player.inv.count_of(IDs.I.SEED_SPRUCE),
+			player.inv.count_of(IDs.I.MUSHROOM)])
+	UI.hud.clear_notes()
+	await _press_e()
+	ok("сразу второй раз — белка ещё грызёт, шишка цела", player.inv.count_of(IDs.I.SEED_SPRUCE) == 1
+			and player.inv.count_of(IDs.I.MUSHROOM) == m0 + Balance.SQUIRREL_GIFT and note_has("ещё грызёт"))
+	Game.squirrel_fed[home.index] = Game.game_time - Balance.SQUIRREL_REST - 1.0
+	await _press_e()
+	ok("отдохнула — угощается снова", player.inv.count_of(IDs.I.SEED_SPRUCE) == 0
+			and player.inv.count_of(IDs.I.MUSHROOM) == m0 + 2 * Balance.SQUIRREL_GIFT)
+	select_empty_slot()
+	await wait(0.2)
+	var before: int = Game.flora_at(home.index)
+	var said: String = Game.plant_pick(player, home.index)
+	ok("без шишки ель трясут, как обычно — шишки падают", before == 0 or Game.flora_at(home.index) < before, "«%s»" % said)
+	ok("в других краях белок на ёлочках нет", Biomes.FOREST != Biomes.SNOW and Plant.SQUIRREL_EVERY > 0)
 
 
 # ------------------------------------------------------------------ ДЕРЕВНЯ

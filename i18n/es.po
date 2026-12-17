@@ -911,6 +911,14 @@ msgid "Белая"
 msgstr "Blanco"
 
 #: scripts/autoload/game.gd
+msgid "Белка взяла шишку и сбросила тебе гриб из своих запасов — белки сушат грибы на ветках!"
+msgstr "La ardilla tomó la piña y te soltó una seta de su despensa: ¡las ardillas secan setas en las ramas!"
+
+#: scripts/autoload/game.gd
+msgid "Белка ещё грызёт прошлую шишку — загляни попозже"
+msgstr "La ardilla aún roe la piña anterior: vuelve más tarde"
+
+#: scripts/autoload/game.gd
 msgid "В ядро сдано: %s"
 msgstr "Entregado al núcleo: %s"
 
@@ -9379,6 +9387,10 @@ msgstr "El micelio no se corta: recoge los boletus [E] y saldrán nuevos."
 msgid "Грибы просят в деревне, а Корневой червь их любит"
 msgstr "En la aldea piden setas, y al gusano de raíces le encantan"
 
+#: scripts/entities/plant.gd
+msgid "Ель"
+msgstr "Abeto"
+
 #. название растения (как предмет — с заглавной только первое слово) и строки у него
 #: scripts/entities/plant.gd
 msgid "Из трёх колосков выйдет мука"
@@ -15103,6 +15115,10 @@ msgid "[E] — поспать на лежанке · [X] — забрать"
 msgstr "[E] — dormir en la camita · [X] — recoger"
 
 #: scripts/ui/hud.gd
+msgid "[E] — потрясти ель · белка ждёт шишку"
+msgstr "[E] — sacudir el abeto · la ardilla quiere una piña"
+
+#: scripts/ui/hud.gd
 msgid "[E] — потрясти: %s"
 msgstr "[E] — sacudir: %s"
 
@@ -15169,6 +15185,10 @@ msgstr "[E] — combustible al quemador · [X] — recoger"
 #: scripts/ui/hud.gd
 msgid "[E] — угостить Большого Мура: помириться"
 msgstr "[E] — invitar al Gran Mur: hacer las paces"
+
+#: scripts/ui/hud.gd
+msgid "[E] — угостить белку шишкой"
+msgstr "[E] — darle una piña a la ardilla"
 
 #: scripts/ui/hud.gd
 msgid "[E] — угостить червя: сердечек %d из %d"

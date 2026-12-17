@@ -911,6 +911,14 @@ msgid "Белая"
 msgstr "Putih"
 
 #: scripts/autoload/game.gd
+msgid "Белка взяла шишку и сбросила тебе гриб из своих запасов — белки сушат грибы на ветках!"
+msgstr "Tupai mengambil buah pinus dan menjatuhkan jamur dari simpanannya — tupai mengeringkan jamur di dahan!"
+
+#: scripts/autoload/game.gd
+msgid "Белка ещё грызёт прошлую шишку — загляни попозже"
+msgstr "Tupai masih menggerogoti buah pinus tadi — datang lagi nanti"
+
+#: scripts/autoload/game.gd
 msgid "В ядро сдано: %s"
 msgstr "Diserahkan ke inti: %s"
 
@@ -9371,6 +9379,10 @@ msgstr "Miselium jangan ditebang: petik porcini [E] — nanti tumbuh lagi."
 msgid "Грибы просят в деревне, а Корневой червь их любит"
 msgstr "Desa butuh jamur, dan Cacing akar menyukainya"
 
+#: scripts/entities/plant.gd
+msgid "Ель"
+msgstr "Cemara"
+
 #. название растения (как предмет — с заглавной только первое слово) и строки у него
 #: scripts/entities/plant.gd
 msgid "Из трёх колосков выйдет мука"
@@ -15086,6 +15098,10 @@ msgid "[E] — поспать на лежанке · [X] — забрать"
 msgstr "[E] — tidur di kasur · [X] — ambil"
 
 #: scripts/ui/hud.gd
+msgid "[E] — потрясти ель · белка ждёт шишку"
+msgstr "[E] — goyang cemara · tupai menunggu buah pinus"
+
+#: scripts/ui/hud.gd
 msgid "[E] — потрясти: %s"
 msgstr "[E] — goyang: %s"
 
@@ -15152,6 +15168,10 @@ msgstr "[E] — bahan bakar ke pembakar · [X] — ambil"
 #: scripts/ui/hud.gd
 msgid "[E] — угостить Большого Мура: помириться"
 msgstr "[E] — beri camilan Mur Besar: berbaikan"
+
+#: scripts/ui/hud.gd
+msgid "[E] — угостить белку шишкой"
+msgstr "[E] — beri tupai buah pinus"
 
 #: scripts/ui/hud.gd
 msgid "[E] — угостить червя: сердечек %d из %d"

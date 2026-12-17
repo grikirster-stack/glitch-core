@@ -911,6 +911,14 @@ msgid "Белая"
 msgstr "Beyaz"
 
 #: scripts/autoload/game.gd
+msgid "Белка взяла шишку и сбросила тебе гриб из своих запасов — белки сушат грибы на ветках!"
+msgstr "Sincap kozalağı aldı ve sana zulasından bir mantar attı — sincaplar mantarları dallarda kurutur!"
+
+#: scripts/autoload/game.gd
+msgid "Белка ещё грызёт прошлую шишку — загляни попозже"
+msgstr "Sincap hâlâ önceki kozalağı kemiriyor — sonra yine gel"
+
+#: scripts/autoload/game.gd
 msgid "В ядро сдано: %s"
 msgstr "Çekirdeğe verilen: %s"
 
@@ -9379,6 +9387,10 @@ msgstr "Miselyum kesilmez: çörek mantarlarını topla [E] — yenileri çıkar
 msgid "Грибы просят в деревне, а Корневой червь их любит"
 msgstr "Köy mantar istiyor, Kök solucanı da onlara bayılır"
 
+#: scripts/entities/plant.gd
+msgid "Ель"
+msgstr "Köknar"
+
 #. название растения (как предмет — с заглавной только первое слово) и строки у него
 #: scripts/entities/plant.gd
 msgid "Из трёх колосков выйдет мука"
@@ -15103,6 +15115,10 @@ msgid "[E] — поспать на лежанке · [X] — забрать"
 msgstr "[E] — kedi yatağında uyu · [X] — al"
 
 #: scripts/ui/hud.gd
+msgid "[E] — потрясти ель · белка ждёт шишку"
+msgstr "[E] — köknarı silkele · sincap kozalak bekliyor"
+
+#: scripts/ui/hud.gd
 msgid "[E] — потрясти: %s"
 msgstr "[E] — silkele: %s"
 
@@ -15169,6 +15185,10 @@ msgstr "[E] — yakıcıya yakıt · [X] — al"
 #: scripts/ui/hud.gd
 msgid "[E] — угостить Большого Мура: помириться"
 msgstr "[E] — Koca Mır'a ikram et: barış"
+
+#: scripts/ui/hud.gd
+msgid "[E] — угостить белку шишкой"
+msgstr "[E] — sincaba kozalak ver"
 
 #: scripts/ui/hud.gd
 msgid "[E] — угостить червя: сердечек %d из %d"
