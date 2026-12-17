@@ -7706,6 +7706,8 @@ func _draw() -> void:
 		_draw_ski_gear(ride, slope_angle() - ride_lean(ride), ride == IDs.I.SKIS and tricking())
 	elif lie <= 0.0 and _held_id() == IDs.I.NET:
 		_draw_net_hold(lay)
+	elif lie <= 0.0 and holds_flashlight():
+		_draw_flashlight(lay)
 	if lie > 0.0 or tired():
 		_draw_sleepy_eyes(lay, lie > 0.5)
 	if feather_fall:
@@ -8074,6 +8076,38 @@ func _ball_rows(c: Vector2, a: float, b: float, col: Color) -> void:
 ## Перо погасло в воздухе: котик держит над головой пёрышко и опускается на нём. Рисунок
 ## котика выше его коробки (ушки): пёрышко — над ушками, очином к макушке.
 const FEATHER_ROWS: Array = [0.0, 1.0, 2.0, 2.0, 2.0, 1.0, 1.0, 0.0]
+
+
+## Фонарик-светлячок в лапе (#1229): светит вперёд (World.flashlight_beam). Птичке, улитке и
+## мячику держать его нечем, спящему — незачем.
+func holds_flashlight() -> bool:
+	return _held_id() == IDs.I.FLASHLIGHT and not is_bird() and not is_snail() and not is_ball() and not sleeping
+
+
+## Фонарик в лапе (#1229): медный корпус со светлячком у перчатки и тёплый луч вперёд. Луч ярче там,
+## где темно: под землёй и ночью; днём наверху его почти не видно. Цвет луча поделён на затемнение
+## мира (CanvasModulate, как у ниток света): ночью он не гаснет вместе с миром.
+const FLASH_CASE: Color = Color("#C87533")
+const FLASH_CORE: Color = Color("#FFE27A")
+
+
+func _draw_flashlight(lay: Dictionary) -> void:
+	var glove: Vector2 = (lay["glove"] as Rect2).get_center().round()
+	var f: float = float(facing)
+	var under: bool = World.explore_radius_at(World.world_to_cell(global_position)) == Balance.FOG_RADIUS
+	var dark: float = 1.0 if under else clampf(1.0 - Game.daylight(), 0.12, 1.0)
+	var amb: Color = SkyBackdrop.ambient(Game.daylight())
+	var glow: Color = Color(1.0 / maxf(amb.r, 0.25), 0.92 / maxf(amb.g, 0.25), 0.55 / maxf(amb.b, 0.25), 0.32 * dark)
+	var far: float = 88.0
+	var spread: float = far * tan(deg_to_rad(Balance.FLASHLIGHT_HALF_ANGLE))
+	var tip: Vector2 = glove + Vector2(f * 4.0, 0.0)
+	draw_polygon(PackedVector2Array([tip, tip + Vector2(f * far, -spread), tip + Vector2(f * far, spread)]),
+			PackedColorArray([glow, Color(glow, 0.0), Color(glow, 0.0)]))
+	var edge: Color = Color(0.20, 0.16, 0.30)
+	draw_rect(Rect2(glove + Vector2(-2.0, -3.0), Vector2(6.0, 6.0)), edge)
+	draw_rect(Rect2(glove + Vector2(-1.0, -2.0), Vector2(4.0, 4.0)), FLASH_CASE)
+	draw_rect(Rect2(glove + Vector2(0.0 if f > 0.0 else -1.0, -1.0) + Vector2(f, 0.0), Vector2(2.0, 2.0)), FLASH_CORE)
+	draw_rect(Rect2(glove + Vector2(-1.0, -5.0), Vector2(4.0, 2.0)), edge)
 
 
 ## Что у героя в лапе: свой и прокси — выбранная ячейка, марионетка — предмет из сети.

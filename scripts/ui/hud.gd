@@ -151,6 +151,9 @@ const TOUCH_FEATHER: String = "Тапни — взмахнуть пером: п�
 ## Сачок в лапе (#1210, ADR-025 § 11): ночную птицу ловят взмахом по ней.
 const HINT_NET: String = "ЛКМ по ночной птице — поймать её сачком"   # i18n: таблица
 const TOUCH_NET: String = "Тапни по ночной птице — поймать её сачком"   # i18n: таблица
+## Фонарик-светлячок в лапе (#1229): светит вперёд, под землёй видно дальше. Клавиш нет —
+## одна строка на ПК и телефон.
+const HINT_FLASHLIGHT: String = "Фонарик светит вперёд: под землёй видно дальше"   # i18n: таблица
 ## Мышиное зелье в лапе (ADR-029): выпил — и герой мышка. Клетка под курсором ни при чём.
 const HINT_POTION: String = "ПКМ — выпить зелье: побегаешь мышкой"   # i18n: таблица
 const TOUCH_POTION: String = "Тапни — выпить зелье: побегаешь мышкой"   # i18n: таблица
@@ -1602,6 +1605,9 @@ func _place_hint() -> String:
 	# Сачок в лапе: ночную птицу ловят взмахом по ней (ЛКМ, на телефоне — тап).
 	if not st.is_empty() and st.id == IDs.I.NET:
 		return tr(TOUCH_NET) if UI.touch_on else tr(HINT_NET)
+	# Фонарик в лапе: светит сам, делать ничего не надо — подсказка говорит, что он даёт.
+	if not st.is_empty() and st.id == IDs.I.FLASHLIGHT:
+		return tr(HINT_FLASHLIGHT)
 	# Горнолыжный курорт (docs/ski.md): санки, лыжи, доска в руке; шейпер — по снегу.
 	if not st.is_empty() and st.id == IDs.I.CABLE:
 		return tr(HINT_CABLE)

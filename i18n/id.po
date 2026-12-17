@@ -740,6 +740,10 @@ msgid "Фейерверк"
 msgstr "Kembang api"
 
 #: scripts/autoload/db.gd
+msgid "Фонарик-светлячок"
+msgstr "Senter"
+
+#: scripts/autoload/db.gd
 msgid "Фонарик-цветок"
 msgstr "Lampu bunga"
 
@@ -6894,6 +6898,10 @@ msgid "Возьми в лапу лепесток цветка света и на
 msgstr "Pegang kelopak bunga cahaya dan tekan E di lampu: menyala dengan warna kelopak"
 
 #: scripts/core/item_notes.gd
+msgid "Возьми в лапу — светит вперёд лучом: в пещере видно дальше, куда смотришь"
+msgstr "Pegang di cakar: sinarnya menyorot ke depan, di gua kamu melihat lebih jauh"
+
+#: scripts/core/item_notes.gd
 msgid "Возьми её в лапу и брось в сторону врага: летит прямо, ранит тень, сбивает птицу"
 msgstr "Pegang dan lempar ke musuh: terbang lurus, melukai bayangan, menjatuhkan burung"
 
@@ -7510,6 +7518,10 @@ msgid "Поверни счётчик — сменится основание: 10
 msgstr "Putar penghitung untuk ganti basis: 10, 2, 8, atau 16 digit. Setelah 9 ada huruf A–F"
 
 #: scripts/core/item_notes.gd
+msgid "Повернулся — повернул и луч. Что луч осветил, так и останется открытым на карте"
+msgstr "Berbalik — sinarnya ikut berbalik. Yang tersorot tetap terbuka di peta"
+
+#: scripts/core/item_notes.gd
 msgid "Поворачивает луч за угол. Поверни зеркало — луч уйдёт в другую сторону"
 msgstr "Membelokkan sinar di sudut. Putar cermin — sinar ke arah lain"
 
@@ -7520,6 +7532,10 @@ msgstr "Di bawah sinar putih menumbuhkan serat spora untuk panel"
 #: scripts/core/item_notes.gd
 msgid "Под водой воздух не кончается, плывёшь быстро. По снегу — на пузе, как на санках"
 msgstr "Di bawah air udara tak habis, renang cepat. Di salju meluncur dengan perut seperti kereta"
+
+#: scripts/core/item_notes.gd
+msgid "Под землёй фонарик в лапе светит вперёд на {flash_reach} клеток, а обзор там — {fog_r}"
+msgstr "Di bawah tanah senter menyorot {flash_reach} petak ke depan; pandanganmu di sana {fog_r}"
 
 #: scripts/core/item_notes.gd
 msgid "Под конец пингвин мигает. Кончилось под водой — всплывёт сам и станет котиком"
@@ -7880,6 +7896,10 @@ msgstr "Makan — pulih 50 kesehatan dan segar. Dipanggang di tempat pohon apel 
 #: scripts/core/item_notes.gd
 msgid "Съешь — вернёт 50 здоровья. Червь после пирога носит больше"
 msgstr "Makan — pulih 50 kesehatan. Setelah pai cacing membawa lebih banyak"
+
+#: scripts/core/item_notes.gd
+msgid "Тени фонарика не боятся: от них по-прежнему спасают поставленные фонари"
+msgstr "Bayangan tak takut senter: yang tetap melindungi adalah lentera yang dipasang"
 
 #: scripts/core/item_notes.gd
 msgid "Товар клади в сундук рядом — возьмут сами или отдаст твой работник. E — отдать из рюкзака"
@@ -16027,6 +16047,10 @@ msgstr "Bongkar atap di atas pengumpul"
 #: scripts/ui/hud.gd
 msgid "Удерживай [E] с камнем или хламом"
 msgstr "Tahan [E] dengan batu atau rongsokan"
+
+#: scripts/ui/hud.gd
+msgid "Фонарик светит вперёд: под землёй видно дальше"
+msgstr "Senter menyorot ke depan: di bawah tanah terlihat lebih jauh"
 
 #: scripts/ui/hud.gd
 msgid "Хозяйство зовёт: %d. Клик или [J] — журнал, страница «Хозяйство»"

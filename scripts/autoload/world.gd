@@ -5251,6 +5251,71 @@ func reveal_around(c: Vector2i, r: int) -> int:
 	return opened
 
 
+# --- Фонарик-светлячок (#1229, docs/cats.md): луч из лапы героя вперёд.
+## Клетка, взгляд и «есть луч» своего героя на прошлом открытии луча (beam_tick).
+var _beam_key: Vector3i = Vector3i(-9999, -9999, 0)
+
+
+## Луч фонарика героя p: {"cell": клетка героя, "dir": куда светит}. Пусто — луча нет: в лапе не
+## фонарик или герой наверху (там обзор и так шире луча).
+func flashlight_beam(p) -> Dictionary:
+	if p == null or not is_instance_valid(p) or not p.has_method("holds_flashlight") or not bool(p.call("holds_flashlight")):
+		return {}
+	var c: Vector2i = world_to_cell(p.global_position)
+	if explore_radius_at(c) != Balance.FOG_RADIUS:
+		return {}
+	return {"cell": c, "dir": Vector2(1.0 if int(p.get("facing")) >= 0 else -1.0, 0.0)}
+
+
+## Открыть луч героя p, если с прошлого раза (key) сменились клетка или взгляд. Возвращает новый
+## ключ: его хранит тот, кто зовёт (свой герой — World, товарищи — NetWorld).
+func beam_tick(p, c: Vector2i, key: Vector3i) -> Vector3i:
+	var beam: Dictionary = flashlight_beam(p)
+	if beam.is_empty():
+		return Vector3i(-9999, -9999, 0)
+	var now: Vector3i = Vector3i(c.x, c.y, int((beam["dir"] as Vector2).x))
+	if now != key:
+		reveal_cone(c, beam["dir"])
+	return now
+
+
+## Открывает конус от клетки c в сторону dir: не дальше Balance.FLASHLIGHT_REACH клеток, в полуугле
+## FLASHLIGHT_HALF_ANGLE. Как и круг (reveal_around), сквозь камень. Возвращает число новых клеток.
+func reveal_cone(c: Vector2i, dir: Vector2) -> int:
+	if explored.is_empty():
+		return 0
+	var t0: int = Time.get_ticks_usec()
+	explore_new.clear()
+	var r: int = Balance.FLASHLIGHT_REACH
+	var rr: float = (float(r) + 0.5) * (float(r) + 0.5)
+	var cos_h: float = cos(deg_to_rad(Balance.FLASHLIGHT_HALF_ANGLE))
+	var along: Vector2 = dir.normalized()
+	var lo: Vector2i = Vector2i(W, H)
+	var hi: Vector2i = Vector2i(-1, -1)
+	for y in range(maxi(0, c.y - r), mini(H - 1, c.y + r) + 1):
+		for x in range(maxi(0, c.x - r), mini(W - 1, c.x + r) + 1):
+			var d: Vector2 = Vector2(float(x - c.x), float(y - c.y))
+			var d2: float = d.length_squared()
+			if d2 > rr or (d2 > 0.0 and d.dot(along) / sqrt(d2) < cos_h):
+				continue
+			var i: int = y * W + x
+			if explored[i] != 0:
+				continue
+			explored[i] = 1
+			explore_new.append(i)
+			lo = Vector2i(mini(lo.x, x), mini(lo.y, y))
+			hi = Vector2i(maxi(hi.x, x), maxi(hi.y, y))
+	var opened: int = explore_new.size()
+	explore_calls += 1
+	if opened > 0:
+		explore_cells += opened
+		explored_changed.emit(Rect2i(lo, hi - lo + Vector2i.ONE))
+	var us: int = Time.get_ticks_usec() - t0
+	explore_us += us
+	explore_us_max = maxi(explore_us_max, us)
+	return opened
+
+
 ## Открывает готовый список клеток (белый маяк, #168). Не круг: только те,
 ## что передал маяк. Возвращает число новых. Сигнал и explore_new — как у круга,
 ## чтобы туман и миникарта пересчитали только открытый прямоугольник.
@@ -5348,6 +5413,7 @@ func _explore_tick() -> void:
 	if p == null or not is_instance_valid(p) or explored.is_empty():
 		return
 	var c: Vector2i = world_to_cell(p.global_position)
+	_beam_key = beam_tick(p, c, _beam_key)
 	if c == _explore_cell:
 		return
 	_explore_cell = c

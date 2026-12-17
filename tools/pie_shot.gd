@@ -9,6 +9,9 @@ extends SceneTree
 ## каждой на траве — её выпечка; герой с мукой в лапе (docs/img/shots/bakery.png).
 ## --milk — кадр «Молоко и блинчики» (#1216): коровка-котик с молоком на лугу, герой с молоком в
 ## лапе, печка печёт блинчики, рядом стопка (docs/img/shots/milk.png).
+## --flashlight — кадр «Фонарик-светлячок» (#1229): пещера глубоко под полянкой, герой с
+## фонариком в лапе смотрит вправо — луч открывает туман и руду впереди
+## (docs/img/shots/flashlight.png; снят с --zoom=2.5: при 4 луч длиннее кадра).
 
 const HARD_LIMIT: float = 25.0
 ## Ровная полянка под кадр: столько клеток в ширину.
@@ -20,6 +23,7 @@ var _biome: String = ""
 var _zoom: float = 4.0
 var _bakery: bool = false
 var _milk: bool = false
+var _flashlight: bool = false
 
 
 func _initialize() -> void:
@@ -34,6 +38,10 @@ func _initialize() -> void:
 			_bakery = true
 		elif a == "--milk":
 			_milk = true
+		elif a == "--flashlight":
+			_flashlight = true
+	if _out == "" and _flashlight:
+		_out = "res://docs/img/shots/flashlight.png"
 	if _out == "":
 		_out = "res://docs/img/shots/milk.png" if _milk else ("res://docs/img/shots/bakery.png" if _bakery else "res://docs/img/shots/pie.png")
 	if DisplayServer.get_name() == "headless":
@@ -96,6 +104,9 @@ func _run() -> void:
 		return
 	if _milk:
 		await _milk_shot(world, game, x0, g)
+		return
+	if _flashlight:
+		await _flashlight_shot(world, game, x0, g)
 		return
 	# Слева направо: спелые колоски, срезанные (один колос), росток, гнездо со сторожем,
 	# герой, печка с сундуком.
@@ -253,6 +264,62 @@ func _milk_shot(world: Node, game: Node, x0: int, g: int) -> void:
 	print("pie_shot: %s (%d) %dx%d, коровка с молоком %s, печётся %s" % [path, err, img.get_width(), img.get_height(),
 			str(int(game.flora[cow.index]) > 0), str(oven.baking)])
 	quit(0 if err == OK and bool(oven.baking) else 1)
+
+
+## Кадр «Фонарик-светлячок» (#1229): пещера глубоко под полянкой — неровный свод, в дальней
+## стене руда. Карту пещеры закрываем заново: что видно, откроют круг обзора и луч. Время —
+## глубокая ночь: при тёмном амбиенте луч виден лучше всего.
+func _flashlight_shot(world: Node, game: Node, x0: int, g: int) -> void:
+	game.set("time_of_day", 0.03)
+	var floor_y: int = g + 28
+	var left: int = x0 - 2
+	var right: int = x0 + 30
+	for x in range(left - 1, right + 2):
+		var h: int = 5 + int(round(1.5 * sin(float(x - left) * 0.55) + sin(float(x - left) * 0.21)))
+		for y in range(floor_y - 12, floor_y + 2):
+			var inside: bool = x >= left and x <= right and y < floor_y and y >= floor_y - h
+			world.set_tile(x, y, IDs.T.AIR if inside else IDs.T.STONE)
+	var ores: Array = [[IDs.T.COPPER_ORE, Vector2i(14, -7)], [IDs.T.COPPER_ORE, Vector2i(15, -7)],
+			[IDs.T.CRYSTAL_ORE, Vector2i(11, 0)], [IDs.T.CRYSTAL_ORE, Vector2i(12, 0)], [IDs.T.COAL_ORE, Vector2i(9, -6)],
+			[IDs.T.IRON_ORE, Vector2i(18, 0)], [IDs.T.IRON_ORE, Vector2i(19, 0)], [IDs.T.COPPER_ORE, Vector2i(31, -3)]]
+	for o in ores:
+		var oc: Vector2i = Vector2i(x0, floor_y) + (o[1] as Vector2i)
+		if world.get_tile(oc.x, oc.y) == IDs.T.STONE:
+			world.set_tile(oc.x, oc.y, int(o[0]))
+	for y in range(floor_y - 30, floor_y + 20):
+		for x in range(left - 30, right + 30):
+			if world.in_bounds(x, y):
+				world.explored[y * int(world.W) + x] = 0
+	world.set("_explore_cell", Vector2i(-9999, -9999))
+	world.set("_beam_key", Vector3i(-9999, -9999, 0))
+	var player: Node2D = current_scene.get("player")
+	if player == null:
+		quit(1)
+		return
+	player.global_position = world.cell_to_world(Vector2i(x0 + 1, floor_y - 1))
+	player.set("vel", Vector2.ZERO)
+	player.set("facing", 1)
+	player.set("look", Profile.DEFAULT_LOOK)
+	player.inv.add(IDs.I.FLASHLIGHT, 1)
+	for i in player.inv.hotbar_size:
+		if not player.inv.slots[i].is_empty() and int(player.inv.slots[i].id) == IDs.I.FLASHLIGHT:
+			player.inv.selected = i
+	_frame(player, world.cell_to_world(Vector2i(x0 + 9, floor_y - 3)))
+	var ui: Node = root.get_node_or_null("UI")
+	var hud: Node = ui.get("hud") if ui != null else null
+	if hud != null:
+		hud.visible = false
+	await _frames(90)
+	var beam: Dictionary = world.call("flashlight_beam", player)
+	var ahead: Vector2i = world.world_to_cell(player.global_position) + Vector2i(Balance.FLASHLIGHT_REACH - 1, 0)
+	var lit: bool = not beam.is_empty() and bool(world.call("is_explored", ahead))
+	var img: Image = root.get_texture().get_image()
+	var path: String = ProjectSettings.globalize_path(_out)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var err: int = img.save_png(path)
+	print("pie_shot: %s (%d) %dx%d, луч %s, впереди открыто %s" % [path, err, img.get_width(), img.get_height(),
+			str(not beam.is_empty()), str(lit)])
+	quit(0 if err == OK and lit else 1)
 
 
 ## Камера героя смотрит на at с зумом _zoom. Показ двора новой игры (ViewZoom.intro) держит

@@ -740,6 +740,10 @@ msgid "Фейерверк"
 msgstr "Havai fişek"
 
 #: scripts/autoload/db.gd
+msgid "Фонарик-светлячок"
+msgstr "El feneri"
+
+#: scripts/autoload/db.gd
 msgid "Фонарик-цветок"
 msgstr "Çiçek lamba"
 
@@ -6901,6 +6905,10 @@ msgid "Возьми в лапу лепесток цветка света и на
 msgstr "Işık çiçeğinin taç yaprağını al ve lambada E'ye bas: yaprağın renginde yanar"
 
 #: scripts/core/item_notes.gd
+msgid "Возьми в лапу — светит вперёд лучом: в пещере видно дальше, куда смотришь"
+msgstr "Patine al: ışını öne vurur, mağarada baktığın yönde daha uzağı görürsün"
+
+#: scripts/core/item_notes.gd
 msgid "Возьми её в лапу и брось в сторону врага: летит прямо, ранит тень, сбивает птицу"
 msgstr "Eline al ve düşmana fırlat: dümdüz uçar, gölgeyi yaralar, kuşu düşürür"
 
@@ -7517,6 +7525,10 @@ msgid "Поверни счётчик — сменится основание: 10
 msgstr "Sayacı çevir — taban değişir: 10, 2, 8 ya da 16 rakam. 9'dan sonra A–F harfleri gelir"
 
 #: scripts/core/item_notes.gd
+msgid "Повернулся — повернул и луч. Что луч осветил, так и останется открытым на карте"
+msgstr "Dönünce ışın da döner. Işığın aydınlattığı yer haritada açık kalır"
+
+#: scripts/core/item_notes.gd
 msgid "Поворачивает луч за угол. Поверни зеркало — луч уйдёт в другую сторону"
 msgstr "Işını köşeden çevirir. Aynayı çevir — ışın başka yöne gider"
 
@@ -7527,6 +7539,10 @@ msgstr "Beyaz ışın altında paneller için spor lifi yetiştirir"
 #: scripts/core/item_notes.gd
 msgid "Под водой воздух не кончается, плывёшь быстро. По снегу — на пузе, как на санках"
 msgstr "Su altında hava bitmez, hızlı yüzersin. Karda karnının üstünde kızak gibi kayarsın"
+
+#: scripts/core/item_notes.gd
+msgid "Под землёй фонарик в лапе светит вперёд на {flash_reach} клеток, а обзор там — {fog_r}"
+msgstr "Yer altında el feneri {flash_reach} kare öne vurur; oradaki görüşün {fog_r} kare"
 
 #: scripts/core/item_notes.gd
 msgid "Под конец пингвин мигает. Кончилось под водой — всплывёт сам и станет котиком"
@@ -7887,6 +7903,10 @@ msgstr "Ye — 50 sağlık verir, canlandırır. Elma ağacı olan yerde pişer"
 #: scripts/core/item_notes.gd
 msgid "Съешь — вернёт 50 здоровья. Червь после пирога носит больше"
 msgstr "Ye — 50 sağlık verir. Turtadan sonra solucan daha çok taşır"
+
+#: scripts/core/item_notes.gd
+msgid "Тени фонарика не боятся: от них по-прежнему спасают поставленные фонари"
+msgstr "Gölgeler el fenerinden korkmaz: onlardan yine yerleştirilen fenerler korur"
 
 #: scripts/core/item_notes.gd
 msgid "Товар клади в сундук рядом — возьмут сами или отдаст твой работник. E — отдать из рюкзака"
@@ -16044,6 +16064,10 @@ msgstr "Toplayıcının üstündeki çatıyı kaldır"
 #: scripts/ui/hud.gd
 msgid "Удерживай [E] с камнем или хламом"
 msgstr "Taş ya da hurdayla [E]'yi basılı tut"
+
+#: scripts/ui/hud.gd
+msgid "Фонарик светит вперёд: под землёй видно дальше"
+msgstr "El feneri öne vurur: yer altında daha uzağı görürsün"
 
 #: scripts/ui/hud.gd
 msgid "Хозяйство зовёт: %d. Клик или [J] — журнал, страница «Хозяйство»"

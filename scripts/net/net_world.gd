@@ -115,6 +115,8 @@ var _tick_bytes: int = 0
 var _want_snapshot: bool = false
 var _req_ms: int = 0
 var _hero_cells: Dictionary = {}
+## Луч фонарика товарищей (#1229): ключ прошлого открытия по герою (World.beam_tick).
+var _beam_keys: Dictionary = {}
 
 
 func _ready() -> void:
@@ -151,6 +153,7 @@ func _on_session_started() -> void:
 	_global_t = 0.0
 	_hash_t = 0.0
 	_hero_cells.clear()
+	_beam_keys.clear()
 	if Net.is_host():
 		synced.clear()
 		_snap_budget.clear()
@@ -274,6 +277,8 @@ func _explore_others() -> void:
 			continue
 		var c: Vector2i = World.world_to_cell(p.global_position)
 		var k: int = p.get_instance_id()
+		# Луч фонарика товарища (#1229) открывает карту и нам: при смене клетки и взгляда.
+		_beam_keys[k] = World.beam_tick(p, c, _beam_keys.get(k, Vector3i(-9999, -9999, 0)))
 		if _hero_cells.get(k, Vector2i(-9999, -9999)) == c:
 			continue
 		_hero_cells[k] = c
