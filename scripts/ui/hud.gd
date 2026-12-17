@@ -22,8 +22,8 @@ extends Control
 ##  * прицел — отдельный слой из четырёх линий, перерисовывается при движении мыши;
 ##  * подсказки не перебирают постройки мира: смотрим только клетки вокруг
 ##    игрока в World.machines (словарь по клетке) — стоимость не зависит от
-##    размера фабрики. Пересчёт — когда игрок сдвинулся или изменилось число
-##    построек, и не реже HINT_RECHECK_SEC.
+##    размера фабрики. Пересчёт — когда игрок сдвинулся, взял в лапу другую вещь
+##    или изменилось число построек, и не реже HINT_RECHECK_SEC.
 ##
 ## Карточка «Сейчас» и обучение (ADR-001 § 4.1, § 4.3; #34, #160):
 ##  * карточка этапа цели (Game.objective_stage, #32): одна невыполненная цель —
@@ -674,6 +674,9 @@ var _hint_t: float = 0.0
 var _hint_pos: Vector2 = Vector2(INF, INF)
 var _hint_machines: int = -1
 var _hint_cell: Vector2i = Vector2i(-1, -1)   ## клетка под курсором (подсказка зависит от неё)
+## Что в лапе (ячейка и вещь): взял другую вещь — подсказка о ней сразу, а не через
+## HINT_RECHECK_SEC. Раньше плашка «ПКМ — выпить зелье» появлялась с запаздыванием до 0,25 с.
+var _hint_held: int = -1
 ## Клетка рамки интерактива в мировых px (то, что рисует _world_mark).
 var _mark_world: Rect2 = Rect2()
 ## На сколько px мира клавиша «E» поднята над рамкой: у прилавка над клеткой звёзды, серия
@@ -940,14 +943,17 @@ func _update_hint(delta: float) -> void:
 		_hint_target = Rect2()
 		return
 	var pos: Vector2 = player.global_position
+	var st: ItemStack = player.inv.selected_stack()
+	var held: int = player.inv.selected * 65536 + (0 if st.is_empty() else st.id)
 	if _hint_t > 0.0 and pos.distance_squared_to(_hint_pos) < 0.25 \
-			and World.machines.size() == _hint_machines \
+			and World.machines.size() == _hint_machines and held == _hint_held \
 			and player.building_cell == _hint_cell and not bool(player.get("in_hole")):
 		return
 	_hint_t = HINT_RECHECK_SEC
 	_hint_pos = pos
 	_hint_machines = World.machines.size()
 	_hint_cell = player.building_cell
+	_hint_held = held
 	_set_hint(_compute_hint(pos))
 
 
