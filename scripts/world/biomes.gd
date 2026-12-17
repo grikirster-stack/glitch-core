@@ -53,6 +53,21 @@ const COLORS: Dictionary = {
 	MOUNTAINS: Color("#9AA4B4"),
 	HELL: Color("#F0603A"),
 }
+## Значок края 7×7 пикселей (с тёмным контуром — 9×9): дерево Мурграда, снежинка, гриб, домик,
+## горы со снежными шапками, пламя. На доске почты значок заменил цветной квадратик: по цвету
+## край не узнать, название было слышно только по E (аудит декабря 2026, § 15). «#» — цвет края
+## (COLORS), «+» — он же темнее, «*» — белый блик, «.» — пусто.
+const MARKS: Dictionary = {
+	MEADOW: ["..###..", ".#####.", "#######", ".#####.", "..###..", "...+...", "..+++.."],
+	SNOW: ["...#...", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "...#..."],
+	MUSHROOM: ["..###..", ".#*###.", "#*#####", "#######", "..+++..", "..+++..", "..+++.."],
+	CITY: ["...#...", "..###..", ".#####.", "#######", ".#+#+#.", ".#####.", ".##+##."],
+	MOUNTAINS: [".......", "..*....", ".*#*...", ".###.*.", "#####*#", "#######", "#######"],
+	HELL: ["...#...", "..##...", "..###.#", ".#####.", "##*####", "#**###.", ".#####."],
+}
+## Сторона значка края с контуром, px.
+const MARK_SIDE: int = 9
+const MARK_OUT: Color = Color("#2A1E24")
 
 ## Груз склада для полёта в биом: id предмета → сколько. Список — «что пригодится
 ## там»: в Снег — дрова, уголь и еда, в Грибной — семечки и свет, в Адский — камень.
@@ -188,6 +203,36 @@ static func native_trees(b: String) -> bool:
 static func rubber_grows(b: String) -> bool:
 	var own: Array = WorldPack.plant_kinds()
 	return native_trees(b) and (own.is_empty() or own.has("rubber"))
+
+
+## Нарисовать значок края b (MARKS) на холсте ci: at — левый верхний угол квадрата
+## MARK_SIDE × MARK_SIDE px. У края без значка — прежний квадратик его цвета в контуре.
+static func draw_mark(ci: CanvasItem, at: Vector2, b: String) -> void:
+	var col: Color = COLORS.get(b, Color.WHITE)
+	var pat: Array = MARKS.get(b, [])
+	if pat.is_empty():
+		ci.draw_rect(Rect2(at + Vector2(1.0, 1.0), Vector2(7.0, 7.0)), MARK_OUT)
+		ci.draw_rect(Rect2(at + Vector2(2.0, 2.0), Vector2(5.0, 5.0)), col)
+		return
+	# Контур: пустые соседи закрашенных пикселей по сторонам — значок читается на любой доске.
+	for y in pat.size():
+		var row: String = pat[y]
+		for x in row.length():
+			if row[x] == ".":
+				continue
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var q: Vector2i = Vector2i(x, y) + d
+				if q.y < 0 or q.y >= pat.size() or q.x < 0 or q.x >= row.length() or String(pat[q.y])[q.x] == ".":
+					ci.draw_rect(Rect2(at + Vector2(float(q.x + 1), float(q.y + 1)), Vector2.ONE), MARK_OUT)
+	var dark: Color = col.darkened(0.38)
+	for y in pat.size():
+		var row: String = pat[y]
+		for x in row.length():
+			var ch: String = row[x]
+			if ch == ".":
+				continue
+			var c: Color = col if ch == "#" else (dark if ch == "+" else Color.WHITE)
+			ci.draw_rect(Rect2(at + Vector2(float(x + 1), float(y + 1)), Vector2.ONE), c)
 
 
 static func name_of(b: String) -> String:
