@@ -1018,6 +1018,10 @@ msgid "Кот заряжен. Ждёт ночь."
 msgstr "Kucing sudah terisi. Menunggu malam."
 
 #: scripts/autoload/game.gd
+msgid "Котик %s нашёл скелет мурозавра — древнего кота-великана! Пещера — под огромными рёбрами, что торчат из земли."
+msgstr "Kucing %s menemukan kerangka murosaurus — kucing raksasa purba! Guanya ada di bawah tulang rusuk raksasa yang mencuat dari tanah."
+
+#: scripts/autoload/game.gd
 msgid "Котики Мурграда ждут тебя: иди %s по табличкам"
 msgstr "Kucing-kucing Murgrad menunggumu: pergi %s mengikuti papan petunjuk"
 
@@ -1067,6 +1071,10 @@ msgstr "Meong-meong! {kitten} memanjat atap dan takut turun. {owner} minta tolon
 #: scripts/world/ghost_plan.gd
 msgid "НОЧЬ"
 msgstr "MALAM"
+
+#: scripts/autoload/game.gd
+msgid "Найден скелет мурозавра — древнего кота-великана! Пещера — под огромными рёбрами, что торчат из земли."
+msgstr "Kerangka murosaurus ditemukan — kucing raksasa purba! Guanya ada di bawah tulang rusuk raksasa yang mencuat dari tanah."
 
 #: scripts/autoload/game.gd
 msgid "Найди чертёж смесителя"
@@ -1193,6 +1201,14 @@ msgid "Синяя"
 msgstr "Biru"
 
 #: scripts/autoload/game.gd
+msgid "Скелет мурозавра — древнего кота-великана! Его уже находили до тебя."
+msgstr "Kerangka murosaurus — kucing raksasa purba! Sudah ada yang menemukannya sebelum kamu."
+
+#: scripts/autoload/game.gd
+msgid "Скелет мурозавра — древнего кота-великана! Первым его нашёл котик %s."
+msgstr "Kerangka murosaurus — kucing raksasa purba! Yang pertama menemukannya adalah kucing %s."
+
+#: scripts/autoload/game.gd
 msgid "Слышно мурчание! Мурград где-то %s"
 msgstr "Terdengar dengkuran! Murgrad ada di suatu tempat %s"
 
@@ -1277,6 +1293,10 @@ msgstr "Tujuan 6/6: jaga sinyal %d dtk. Bayangan datang — tetap di dekat inti!
 #: scripts/autoload/game.gd
 msgid "Шесть дуг горят. Цель 5/6: удерживай E у ядра 3 с."
 msgstr "Enam busur menyala. Tujuan 5/6: tahan E di inti 3 dtk."
+
+#: scripts/autoload/game.gd
+msgid "Это же скелет мурозавра — древнего кота-великана! Находка твоя: о ней теперь пишет хроника мира."
+msgstr "Ini kerangka murosaurus — kucing raksasa purba! Temuan ini milikmu: kini kronik dunia menceritakannya."
 
 #: scripts/autoload/game.gd
 msgid "Это не семечко"
@@ -19651,6 +19671,14 @@ msgid "Найден секретный рецепт края — %s"
 msgstr "Resep rahasia negeri ditemukan — %s"
 
 #: scripts/world/chronicle.gd
+msgid "Найден скелет мурозавра"
+msgstr "Kerangka murosaurus ditemukan"
+
+#: scripts/world/chronicle.gd
+msgid "Найден скелет мурозавра — %s"
+msgstr "Kerangka murosaurus ditemukan — %s"
+
+#: scripts/world/chronicle.gd
 msgid "Налётов с поломками: %d"
 msgstr "Serbuan dengan kerusakan: %d"
 
@@ -21305,6 +21333,10 @@ msgstr "Meong! Jangan injak bunga di bawah jendela, ya."
 #: scripts/world/village.gd
 msgid "Мяу?! Кто это тут бегает?"
 msgstr "Meong?! Siapa yang berlarian di sini?"
+
+#: scripts/world/village.gd
+msgid "Ну и кости! А самый большой скелет — мурозавра, древнего кота-великана, — спит в пещере под уступами. Ищи, где из земли торчат огромные рёбра!"
+msgstr "Banyak sekali tulangnya! Tapi kerangka terbesar — murosaurus, kucing raksasa purba — tidur di gua di bawah undakan. Carilah tempat tulang rusuk raksasa mencuat dari tanah!"
 
 #: scripts/world/village.gd
 msgid "Ой, мышка!"

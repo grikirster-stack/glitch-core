@@ -1018,6 +1018,10 @@ msgid "Кот заряжен. Ждёт ночь."
 msgstr "Kedi şarj oldu. Geceyi bekliyor."
 
 #: scripts/autoload/game.gd
+msgid "Котик %s нашёл скелет мурозавра — древнего кота-великана! Пещера — под огромными рёбрами, что торчат из земли."
+msgstr "Kedicik %s, murozorun iskeletini buldu — kadim dev bir kedi! Mağara, yerden fırlayan kocaman kaburgaların altında."
+
+#: scripts/autoload/game.gd
 msgid "Котики Мурграда ждут тебя: иди %s по табличкам"
 msgstr "Murgrad kedileri seni bekliyor: tabelaları izleyerek %s git"
 
@@ -1067,6 +1071,10 @@ msgstr "Miyav-miyav! {kitten} bir çatıya tırmandı ve inmekten korkuyor. {own
 #: scripts/world/ghost_plan.gd
 msgid "НОЧЬ"
 msgstr "GECE"
+
+#: scripts/autoload/game.gd
+msgid "Найден скелет мурозавра — древнего кота-великана! Пещера — под огромными рёбрами, что торчат из земли."
+msgstr "Murozorun iskeleti bulundu — kadim dev bir kedi! Mağara, yerden fırlayan kocaman kaburgaların altında."
 
 #: scripts/autoload/game.gd
 msgid "Найди чертёж смесителя"
@@ -1193,6 +1201,14 @@ msgid "Синяя"
 msgstr "Mavi"
 
 #: scripts/autoload/game.gd
+msgid "Скелет мурозавра — древнего кота-великана! Его уже находили до тебя."
+msgstr "Murozorun iskeleti — kadim dev bir kedi! Onu senden önce bulan oldu."
+
+#: scripts/autoload/game.gd
+msgid "Скелет мурозавра — древнего кота-великана! Первым его нашёл котик %s."
+msgstr "Murozorun iskeleti — kadim dev bir kedi! Onu ilk bulan kedicik %s oldu."
+
+#: scripts/autoload/game.gd
 msgid "Слышно мурчание! Мурград где-то %s"
 msgstr "Mırlama duyuluyor! Murgrad %s bir yerde"
 
@@ -1277,6 +1293,10 @@ msgstr "Hedef 6/6: sinyali %d sn tut. Gölgeler geliyor — çekirdeğin yanınd
 #: scripts/autoload/game.gd
 msgid "Шесть дуг горят. Цель 5/6: удерживай E у ядра 3 с."
 msgstr "Altı yay yanıyor. Hedef 5/6: çekirdekte E'yi 3 sn basılı tut."
+
+#: scripts/autoload/game.gd
+msgid "Это же скелет мурозавра — древнего кота-великана! Находка твоя: о ней теперь пишет хроника мира."
+msgstr "Bu bir murozor iskeleti — kadim dev bir kedi! Bu buluş senin: artık dünya tarihçesi ondan söz ediyor."
 
 #: scripts/autoload/game.gd
 msgid "Это не семечко"
@@ -19671,6 +19691,14 @@ msgid "Найден секретный рецепт края — %s"
 msgstr "Diyarın gizli tarifi bulundu — %s"
 
 #: scripts/world/chronicle.gd
+msgid "Найден скелет мурозавра"
+msgstr "Murozor iskeleti bulundu"
+
+#: scripts/world/chronicle.gd
+msgid "Найден скелет мурозавра — %s"
+msgstr "Murozor iskeleti bulundu — %s"
+
+#: scripts/world/chronicle.gd
 msgid "Налётов с поломками: %d"
 msgstr "Hasarlı baskın: %d"
 
@@ -21326,6 +21354,10 @@ msgstr "Miyav! Yalnız pencerenin altındaki çiçekleri ezme."
 #: scripts/world/village.gd
 msgid "Мяу?! Кто это тут бегает?"
 msgstr "Miyav?! Burada koşturan kim?"
+
+#: scripts/world/village.gd
+msgid "Ну и кости! А самый большой скелет — мурозавра, древнего кота-великана, — спит в пещере под уступами. Ищи, где из земли торчат огромные рёбра!"
+msgstr "Ne kemikler! Ama en büyük iskelet — kadim dev kedi murozorunki — basamakların altındaki bir mağarada uyuyor. Yerden kocaman kaburgaların fırladığı yeri ara!"
 
 #: scripts/world/village.gd
 msgid "Ой, мышка!"

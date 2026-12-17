@@ -1018,6 +1018,10 @@ msgid "Кот заряжен. Ждёт ночь."
 msgstr "The cat is charged. Waiting for the night."
 
 #: scripts/autoload/game.gd
+msgid "Котик %s нашёл скелет мурозавра — древнего кота-великана! Пещера — под огромными рёбрами, что торчат из земли."
+msgstr "Kitty %s found the murosaur skeleton — an ancient giant cat! The cave lies under the huge ribs sticking out of the ground."
+
+#: scripts/autoload/game.gd
 msgid "Котики Мурграда ждут тебя: иди %s по табличкам"
 msgstr "The kitties of Murgrad are waiting for you: go %s along the signs"
 
@@ -1067,6 +1071,10 @@ msgstr "Meow-meow! {kitten} climbed up on a roof and is too scared to come down.
 #: scripts/world/ghost_plan.gd
 msgid "НОЧЬ"
 msgstr "NIGHT"
+
+#: scripts/autoload/game.gd
+msgid "Найден скелет мурозавра — древнего кота-великана! Пещера — под огромными рёбрами, что торчат из земли."
+msgstr "The murosaur skeleton has been found — an ancient giant cat! The cave lies under the huge ribs sticking out of the ground."
 
 #: scripts/autoload/game.gd
 msgid "Найди чертёж смесителя"
@@ -1193,6 +1201,14 @@ msgid "Синяя"
 msgstr "Blue"
 
 #: scripts/autoload/game.gd
+msgid "Скелет мурозавра — древнего кота-великана! Его уже находили до тебя."
+msgstr "The murosaur skeleton — an ancient giant cat! Someone found it before you."
+
+#: scripts/autoload/game.gd
+msgid "Скелет мурозавра — древнего кота-великана! Первым его нашёл котик %s."
+msgstr "The murosaur skeleton — an ancient giant cat! Kitty %s found it first."
+
+#: scripts/autoload/game.gd
 msgid "Слышно мурчание! Мурград где-то %s"
 msgstr "You can hear purring! Murgrad is somewhere %s"
 
@@ -1277,6 +1293,10 @@ msgstr "Goal 6/6: hold the signal for %d s. Shadows are coming — stay by the c
 #: scripts/autoload/game.gd
 msgid "Шесть дуг горят. Цель 5/6: удерживай E у ядра 3 с."
 msgstr "Six arcs are lit. Goal 5/6: hold E at the core for 3 s."
+
+#: scripts/autoload/game.gd
+msgid "Это же скелет мурозавра — древнего кота-великана! Находка твоя: о ней теперь пишет хроника мира."
+msgstr "It's a murosaur skeleton — an ancient giant cat! The find is yours: the world chronicle now tells about it."
 
 #: scripts/autoload/game.gd
 msgid "Это не семечко"
@@ -19671,6 +19691,14 @@ msgid "Найден секретный рецепт края — %s"
 msgstr "The land's secret recipe was found — %s"
 
 #: scripts/world/chronicle.gd
+msgid "Найден скелет мурозавра"
+msgstr "The murosaur skeleton was found"
+
+#: scripts/world/chronicle.gd
+msgid "Найден скелет мурозавра — %s"
+msgstr "The murosaur skeleton was found — %s"
+
+#: scripts/world/chronicle.gd
 msgid "Налётов с поломками: %d"
 msgstr "Raids with damage: %d"
 
@@ -21326,6 +21354,10 @@ msgstr "Meow! Just don't crush the flowers under the window."
 #: scripts/world/village.gd
 msgid "Мяу?! Кто это тут бегает?"
 msgstr "Meow?! Who is running around here?"
+
+#: scripts/world/village.gd
+msgid "Ну и кости! А самый большой скелет — мурозавра, древнего кота-великана, — спит в пещере под уступами. Ищи, где из земли торчат огромные рёбра!"
+msgstr "What bones! But the biggest skeleton — the murosaur, an ancient giant cat — sleeps in a cave under the ledges. Look where huge ribs stick out of the ground!"
 
 #: scripts/world/village.gd
 msgid "Ой, мышка!"

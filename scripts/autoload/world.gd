@@ -525,6 +525,9 @@ func generate(p_seed: int) -> void:
 	# --- 10a''''. Дорога в спрятанный Мурград: лианы на остров и колодец в пещеру — по
 	# готовой земле (озёра и постройки мира уже стоят), до растений и лиан.
 	_place_village_way()
+	# --- 10a'''''. Костяной край (#1263, этап 2): пещера со скелетом мурозавра — подальше от
+	# лагеря, деревни, руин и озёр, до растений и лиан. Своё ГСЧ.
+	_place_murosaur()
 	# --- 10b. Сакуры, яблони и цветочные кусты — свой ГСЧ, тайлы не трогают.
 	_place_plants()
 	# --- 10c. Лианы — с потолков пещер и из-под крон; по ним лазают.
@@ -725,6 +728,152 @@ func _place_fossils(k: float) -> void:
 		var wy: int = surface[wall_x] + r.randi_range(1, 2)
 		_fossil_cells([Vector2i(wall_x, wy), Vector2i(wall_x + into, wy), Vector2i(wall_x + 2 * into, wy),
 				Vector2i(wall_x + 2 * into, wy - 1)])
+
+
+## Скелет мурозавра (#1263, этап 2, docs/bones.md): пещера под уступами Костяного края, в ней —
+## скелет древнего кота-великана (Murosaur), над ней из земли торчат его рёбра-примета. От рёбер
+## вниз до потолка пещеры — цепочка окаменелых позвонков: копай вдоль костей. У стен — два
+## старых фонаря раскопщиков. Пол пещеры не копается (protected_rects): скелет не повиснет в
+## воздухе, и Большой червь его не подроет. Пещера — подальше от лагеря, деревни, руин, озёр и
+## вентиляций, без воды и лавы рядом. Своё ГСЧ — остальной мир не сдвигается. В своём мире
+## сервера (WorldPack) мурозавра нет: там свои постройки.
+const MURO_SALT: int = 0x4D55524F   # «MURO»
+const MURO_W: int = 28
+const MURO_H: int = 9
+## Потолок пещеры — на столько клеток ниже самой низкой земли над ней (от и до).
+const MURO_DEPTH: Vector2i = Vector2i(7, 11)
+## От лагеря до середины пещеры, колонок (от и до).
+const MURO_FROM: int = 64
+const MURO_TO: int = 250
+## Пещера мурозавра в клетках (пусто — в этом мире её нет), рисунки (скелет, рёбра) и где на
+## земле стоят рёбра-примета (px мира; Vector2.INF — нигде).
+var murosaur_rect: Rect2i = Rect2i()
+var murosaur_nodes: Array = []
+var murosaur_mark_at: Vector2 = Vector2.INF
+
+
+func _place_murosaur() -> void:
+	for n in murosaur_nodes:
+		if is_instance_valid(n):
+			(n as Node).queue_free()
+	murosaur_nodes.clear()
+	murosaur_rect = Rect2i()
+	murosaur_mark_at = Vector2.INF
+	if not bool(Biomes.gen(biome, "murosaur", false)) or WorldPack.active():
+		return
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = int(world_seed) ^ MURO_SALT
+	for attempt in 80:
+		var side: int = 1 if r.randi() % 2 == 0 else -1
+		var cx: int = W / 2 + side * r.randi_range(MURO_FROM, MURO_TO)
+		var ceil_dy: int = r.randi_range(MURO_DEPTH.x, MURO_DEPTH.y)
+		var x0: int = cx - MURO_W / 2
+		var x1: int = x0 + MURO_W - 1
+		if x0 < 10 or x1 > W - 11:
+			continue
+		if village_cell.x >= 0 and absi(cx - village_cell.x) < VILLAGE_HALF + MURO_W / 2 + 12:
+			continue
+		var low: int = 0   # самая низкая земля над пещерой (наибольший y)
+		for x in range(x0 - 2, x1 + 3):
+			low = maxi(low, surface[x])
+		var ceil_y: int = low + ceil_dy
+		var floor_y: int = ceil_y + MURO_H - 1
+		if floor_y > H - 14:
+			continue
+		if not _murosaur_spot_free(x0, x1, ceil_y, floor_y):
+			continue
+		_carve_murosaur(x0, cx, ceil_y, floor_y)
+		return
+
+
+## Свободно ли место под пещеру: ни руин, ни озёр, ни вентиляций, ни воды и лавы рядом.
+func _murosaur_spot_free(x0: int, x1: int, ceil_y: int, floor_y: int) -> bool:
+	var cx: int = (x0 + x1) / 2
+	# Руина — комната в несколько рядов над полом: мешает, только если стоит рядом и на той же
+	# глубине (глубокие руины лежат под пещерой, мелкие — над ней).
+	for rc in ruin_caches:
+		var near: bool = absi(int(rc.get("cx", -9999)) - cx) < int(rc.get("half", 6)) + MURO_W / 2 + 6
+		var ruin_floor: int = int(rc.get("floor", -9999))
+		if near and ruin_floor > ceil_y - 12 and ruin_floor - 8 < floor_y + 6:
+			return false
+	for l in lakes:
+		if x1 + 8 > int(l[0]) and x0 - 8 < int(l[0]) + int(l[1]):
+			return false
+	for v in vents:
+		if v.x > x0 - 6 and v.x < x1 + 6 and v.y > ceil_y - 8 and v.y < floor_y + 8:
+			return false
+	for x in range(x0 - 3, x1 + 4):
+		for y in range(ceil_y - 3, floor_y + 4):
+			var t: int = get_tile(x, y)
+			if t == IDs.T.WATER or t == IDs.T.LAVA:
+				return false
+	return true
+
+
+func _carve_murosaur(x0: int, cx: int, ceil_y: int, floor_y: int) -> void:
+	murosaur_rect = Rect2i(x0, ceil_y, MURO_W, MURO_H)
+	# Свод пещеры к краям ниже, пол ровный; под полом — песчаник.
+	for i in MURO_W:
+		var x: int = x0 + i
+		for y in range(_murosaur_top(x0, x, floor_y), floor_y + 1):
+			set_tile_raw(x, y, IDs.T.AIR)
+		for y in range(floor_y + 1, floor_y + 3):
+			if not DB.tile_solid(get_tile(x, y)):
+				set_tile_raw(x, y, IDs.T.SANDSTONE)
+	protected_rects.append(Rect2i(x0, floor_y + 1, MURO_W, 2))
+	# Старые фонари раскопщиков у стен.
+	set_tile_raw(x0 + 1, floor_y, IDs.T.LIGHT_CRYSTAL)
+	set_tile_raw(x0 + MURO_W - 2, floor_y, IDs.T.LIGHT_CRYSTAL)
+	# Рёбра-примета — над пещерой, где земля ровнее всего (уступы по три клетки: на ступеньке
+	# рёбра ушли бы в землю по макушку); стоят на самой низкой земле под ними.
+	var mx: int = murosaur_mark_x(x0)
+	var ground: int = 0
+	for x in range(mx - 4, mx + 5):
+		ground = maxi(ground, surface[x])
+	# Позвонки от рёбер до свода — столбиком: копай вдоль костей, придёшь в пещеру.
+	for y in range(surface[mx] + 2, _murosaur_top(x0, mx, floor_y)):
+		var t: int = get_tile(mx, y)
+		if _well_rock(t) and t != IDs.T.GRASS and t != IDs.T.MOSS:
+			set_tile_raw(mx, y, IDs.T.FOSSIL)
+	var bones: Murosaur = Murosaur.create(Vector2(float(cx * TILE), float((floor_y + 1) * TILE)), Murosaur.Part.SKELETON)
+	var mark: Murosaur = Murosaur.create(Vector2(float(mx * TILE), float(ground * TILE)), Murosaur.Part.MARK)
+	add_world_node(bones)
+	add_world_node(mark)
+	murosaur_nodes = [bones, mark]
+	murosaur_mark_at = mark.position
+
+
+## Столбец рёбер-приметы над пещерой, что начинается в x0: где земля ровнее всего (меньше всего
+## разница высот в ±4 столбцах), из равных — ближе к середине.
+func murosaur_mark_x(x0: int) -> int:
+	var cx: int = x0 + MURO_W / 2
+	var best: int = cx
+	var best_cost: int = 1 << 30
+	for x in range(x0 + 5, x0 + MURO_W - 5):
+		var lo: int = H
+		var hi: int = 0
+		for k in range(x - 4, x + 5):
+			lo = mini(lo, surface[k])
+			hi = maxi(hi, surface[k])
+		var cost: int = (hi - lo) * 100 + absi(x - cx)
+		if cost < best_cost:
+			best_cost = cost
+			best = x
+	return best
+
+
+## Верхний ряд воздуха пещеры над столбцом x (свод к краям ниже).
+func _murosaur_top(x0: int, x: int, floor_y: int) -> int:
+	var t: float = (float(x - x0) + 0.5) / float(MURO_W)
+	return floor_y - clampi(int(round(float(MURO_H) * (0.7 + 0.3 * sin(PI * t)))), 3, MURO_H) + 1
+
+
+## Середина пола пещеры мурозавра в px мира (Vector2.INF — пещеры нет): куда смотрит кадр и
+## откуда летит салют находки.
+func murosaur_spot() -> Vector2:
+	if murosaur_rect.size.x <= 0:
+		return Vector2.INF
+	return Vector2(float((murosaur_rect.position.x + MURO_W / 2) * TILE), float(murosaur_rect.end.y * TILE))
 
 
 ## Окаменелость в клетках cells — только в песчанике, камне и глине (пещеры и руда не трогаются).

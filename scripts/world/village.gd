@@ -65,13 +65,15 @@ const BIOME_FIRST: Dictionary = {
 	"mountains": {"q": [IDs.I.IRON_ORE, 12], "hello": MOUNT_HELLO, "r": [IDs.I.CHEST, 3]},
 	"hell": {"q": [IDs.I.LAMP, 6], "hello": HELL_HELLO, "r": [IDs.I.GLASS, 16]},
 	"forest": {"q": [IDs.I.MUSHROOM, 8], "hello": FOREST_HELLO},
-	"bones": {"q": [IDs.I.BONE, 6], "hello": BONES_HELLO, "r": [IDs.I.LAMP, 5]},
+	"bones": {"q": [IDs.I.BONE, 6], "hello": BONES_HELLO, "r": [IDs.I.LAMP, 5], "thanks": BONES_THANKS},
 }
 const CITY_HELLO: String = "Мур, внучек! В Городе праздник — испеки вишнёвые пироги! Мука — из колосков, яйца — в гнёздах пыхтунов, вишни — на сакурах, печку топят углём."   # i18n: таблица
 const MOUNT_HELLO: String = "Ох, внучек, в горах руды — хоть отбавляй! Кузне нужно железо."   # i18n: таблица
 const HELL_HELLO: String = "Кхе-кхе, внучек! Тут от дыма темно — принеси фонарей, развесим по улице."   # i18n: таблица
 const FOREST_HELLO: String = "Ох, внучек, в лесу грибная пора! Принеси боровиков — они прячутся под ёлками."   # i18n: таблица
 const BONES_HELLO: String = "Ох, внучек, в обрывах кости древних зверей! Принеси шесть — сложим из них скелет на площади."   # i18n: таблица
+## Спасибо за первое задание в Костяном краю — и подсказка, где искать мурозавра (#1263, этап 2).
+const BONES_THANKS: String = "Ну и кости! А самый большой скелет — мурозавра, древнего кота-великана, — спит в пещере под уступами. Ищи, где из земли торчат огромные рёбра!"   # i18n: таблица
 ## Одёжка жителей в биоме (индекс аксессуара котика): шарфики в снегу, шляпки в грибах.
 const BIOME_ACC: Dictionary = {"snow": 0, "mushroom": 4}
 
@@ -214,6 +216,17 @@ static func reward(i: int, lvl: int) -> Dictionary:
 	return {"item": int(r[0]), "count": int(r[1])}
 
 
+## Спасибо жителя i за задание уровня lvl: своё у Бабушки за первое задание края, где оно есть
+## (BIOME_FIRST "thanks": в Костяном краю — подсказка, где искать мурозавра), иначе — обычное.
+static func thanks_of(i: int, lvl: int) -> String:
+	var qs: Array = npc(i)["quests"]
+	var own_q: bool = overrides.has(i) and (overrides[i] as Dictionary).has("quests")
+	if i == 0 and posmod(lvl, qs.size()) == 0 and not own_q and BIOME_FIRST.has(biome) \
+			and (BIOME_FIRST[biome] as Dictionary).has("thanks"):
+		return String(BIOME_FIRST[biome]["thanks"])
+	return String(npc(i)["thanks"])
+
+
 ## Подарок сверх награды за задание уровня lvl: [предмет, число] или []. Мятка-садовница за
 ## первое задание дарит росток света (docs/light-flower.md, ADR-018 § 4, этап Ц2а): до подарка
 ## о ростке узнавали только из списка рецептов. Один раз на мир — уровень задания назад не
@@ -306,7 +319,7 @@ static func talk(state: Array, i: int, inv: Inventory) -> Dictionary:
 	var r: Dictionary = reward(i, lvl)
 	state[i] = [lvl + 1, 0]
 	# TRANSLATORS: спасибо жителя, награда («Фонарь × 4») и следующее задание («Принеси: …»)
-	return {"say": Tr.pack("%s %s × %d. Новое задание — %s", [Tr.word(String(npc(i)["thanks"])), Tr.word(DB.item_name(int(r["item"]))),
+	return {"say": Tr.pack("%s %s × %d. Новое задание — %s", [Tr.word(thanks_of(i, lvl)), Tr.word(DB.item_name(int(r["item"]))),
 			int(r["count"]), ask_pack(i, lvl + 1, 0)]),
 			"done": true, "gave": give, "reward": [int(r["item"]), int(r["count"])], "gift": gift(i, lvl)}
 
