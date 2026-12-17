@@ -155,6 +155,26 @@ const TRADE_ITEMS: Dictionary = {
 	"hall": ["desk", "board", "flagpole"],
 	"home": ["yarn", "pots", "bowl"],
 }
+## Продавцы за прилавками лавок (#1269, ADR-020 § 6): [шерсть, фартук, колпак пекаря, глаза]. Раньше
+## за прилавками было пусто — кассир сидел только в банке (teller). Продавец стоит у правого
+## края прилавка, голова над товаром; ценник товара дня висит над левым краем (ware_card).
+const SELLERS: Dictionary = {
+	"counter_fish": [Color("#E8A15A"), Color("#4A8EC8"), false, OUT],
+	"counter_green": [Color("#F2E6CC"), Color("#3E9E6A"), false, OUT],
+	# Чёрный кот с жёлтыми глазами: тёмные глаза на тёмной шерсти не видно.
+	"counter_toys": [Color("#3A3238"), Color("#9A6AC8"), false, Color("#F2C84A")],
+	"counter_pie": [Color("#D8B890"), Color("#FFF8EA"), true, OUT],
+}
+## Голова продавца с рамкой — квадрат стольких px; верх головы — на столько выше пола: глаза
+## (на 4 px ниже верха) над самым высоким товаром прилавка (верх товара — 22 px над полом).
+const SELLER_W: float = 10.0
+const SELLER_TOP: float = 31.0
+## Верх ценника товара дня над полом: ценник с рамкой кончается на 34 px над полом — там, где
+## начинаются уши продавца; шнурок — до потолка (комната — 64 px).
+const WARE_TOP: float = 61.0
+## Продавец моргает раз в столько секунд и на столько секунд.
+const SELLER_BLINK: float = 4.0
+const SELLER_BLINK_LEN: float = 0.15
 ## Жилые этажи между первым и верхним (по кругу): кухня и детская.
 const MIDDLE_ROOMS: Array = [["bowl", "clock", "pots"], ["yarn", "picture", "globe"]]
 ## Верхний этаж жилого дома и лавки — спальня: лежанка, секретик и полка.
@@ -1007,15 +1027,15 @@ func _draw() -> void:
 
 
 ## Товар дня лавок (CityShop): над прилавком висит ценник — значок товара, сколько штук и
-## цена в рыбках. Рисуется каждый кадр: со сменой товар другой.
+## цена в рыбках (над прилавком — у левого края, справа продавец: ware_card). Рисуется каждый
+## кадр: со сменой товар другой.
 func _draw_wares() -> void:
 	for it in items:
 		var deal: Array = CityShop.offer(String(it["kind"]), Game.day_number)
 		if deal.is_empty():
 			continue
-		var cx: float = roundf((float(it["c"]) + float(it["w"]) * 0.5) * C)
-		var card: Rect2 = Rect2(cx - 10.0, floor_y(int(it["f"])) - 55.0, 20.0, 26.0)
-		draw_rect(Rect2(cx - 1.0, card.position.y - 4.0, 2.0, 3.0), OUT)
+		var card: Rect2 = ware_card(it)
+		draw_rect(Rect2(card.position.x + 9.0, card.position.y - 3.0, 2.0, 2.0), OUT)
 		draw_rect(card.grow(1.0), OUT)
 		draw_rect(card, Color("#FFF8EA"))
 		var tex: Texture2D = DB.item_texture(int(deal[0]))
@@ -1446,6 +1466,7 @@ func _item(it: Dictionary, st: Dictionary) -> void:
 		# --- Город котиков: лавки, банк, пекарня, ратуша.
 		"counter_fish":
 			# Прилавок под синей скатертью: лёд и три рыбки.
+			_seller(String(it["kind"]), b, w)
 			_counter(b, w, Color("#4A8EC8"))
 			cv.draw_rect(Rect2(b.x + 4.0, b.y - 18.0, w - 8.0, 3.0), Color("#DDF2FF"))
 			cv.draw_rect(Rect2(b.x + 4.0, b.y - 18.0, w - 8.0, 1.0), Color("#FFFFFF"))
@@ -1474,6 +1495,7 @@ func _item(it: Dictionary, st: Dictionary) -> void:
 			cv.draw_rect(Rect2(b.x + 5.0, b.y - 21.0, 6.0, 2.0), Color("#8EA8C0"))
 		"counter_green":
 			# Прилавок под зелёной скатертью: горка яблок, вишни и кокос.
+			_seller(String(it["kind"]), b, w)
 			_counter(b, w, Color("#3E9E6A"))
 			for ap: Vector2 in [Vector2(4.0, -19.0), Vector2(9.0, -19.0), Vector2(6.0, -23.0)]:
 				cv.draw_rect(Rect2(b.x + ap.x, b.y + ap.y, 4.0, 4.0), Color("#D8383E"))
@@ -1542,6 +1564,7 @@ func _item(it: Dictionary, st: Dictionary) -> void:
 					ly -= 2.0
 		"counter_toys":
 			# Прилавок под сиреневой скатертью: мячик и пирамидка (мышка бегает в _draw_live).
+			_seller(String(it["kind"]), b, w)
 			_counter(b, w, Color("#9A6AC8"))
 			cv.draw_circle(Vector2(b.x + 18.0, b.y - 18.0), 3.0, Color("#E8483A"))
 			cv.draw_rect(Rect2(b.x + 15.0, b.y - 19.0, 6.0, 1.0), Color("#FFFFFF"))
@@ -1569,6 +1592,7 @@ func _item(it: Dictionary, st: Dictionary) -> void:
 			cv.draw_rect(Rect2(b.x + 8.0, b.y - 8.0, 4.0, 4.0), Color("#FFD84A"))
 		"counter_pie":
 			# Витрина пекарни: под стеклом два вишнёвых пирога.
+			_seller(String(it["kind"]), b, w)
 			_counter(b, w, Color("#D8483E"))
 			for k in 2:
 				var px: float = b.x + 6.0 + float(k) * 11.0
@@ -1576,9 +1600,10 @@ func _item(it: Dictionary, st: Dictionary) -> void:
 				cv.draw_rect(Rect2(px + 1.0, b.y - 21.0, 7.0, 2.0), Color("#F2C888"))
 				cv.draw_rect(Rect2(px + 2.0, b.y - 22.0, 2.0, 1.0), Color("#D81E50"))
 				cv.draw_rect(Rect2(px + 5.0, b.y - 22.0, 2.0, 1.0), Color("#D81E50"))
-			cv.draw_rect(Rect2(b.x + 3.0, b.y - 28.0, w - 6.0, 1.0), Color("#C8D0DC"))
+			# Правая стойка стекла — на пиксель правее глаза пекаря (_seller), а не поперёк него.
+			cv.draw_rect(Rect2(b.x + 3.0, b.y - 28.0, w - 5.0, 1.0), Color("#C8D0DC"))
 			cv.draw_rect(Rect2(b.x + 3.0, b.y - 28.0, 1.0, 13.0), Color("#C8D0DC"))
-			cv.draw_rect(Rect2(b.x + w - 4.0, b.y - 28.0, 1.0, 13.0), Color("#C8D0DC"))
+			cv.draw_rect(Rect2(b.x + w - 3.0, b.y - 28.0, 1.0, 13.0), Color("#C8D0DC"))
 			cv.draw_rect(Rect2(b.x + 6.0, b.y - 26.0, 4.0, 1.0), Color("#FFFFFF"))
 		"flour":
 			# Мешки с мукой: нижний с колоском, верхний лежит на нём.
@@ -1633,6 +1658,69 @@ func _item(it: Dictionary, st: Dictionary) -> void:
 			cv.draw_rect(Rect2(b.x + 1.0, b.y - 5.0, w - 2.0, 5.0), OUT)
 			cv.draw_rect(Rect2(b.x + 2.0, b.y - 4.0, w - 4.0, 3.0), WOOD_D)
 			cv.draw_rect(Rect2(b.x + 38.0, b.y - 33.0, 3.0, 3.0), OUT)
+
+
+## Продавец за прилавком (#1269): голова над товаром у правого края прилавка, плечи в фартуке
+## цвета лавки, у пекаря — белый колпак. Рисуется до прилавка: прилавок и товар закрывают его
+## снизу, как будто он стоит за ними. Моргает в _draw_live (_seller_blink).
+func _seller(kind: String, b: Vector2, w: float) -> void:
+	var look: Array = SELLERS.get(kind, [])
+	if look.is_empty():
+		return
+	var fur: Color = look[0]
+	var x: float = b.x + w - SELLER_W
+	var top: float = b.y - SELLER_TOP
+	# Плечи в фартуке — за товаром.
+	cv.draw_rect(Rect2(x - 1.0, top + SELLER_W - 1.0, SELLER_W + 2.0, 9.0), OUT)
+	cv.draw_rect(Rect2(x, top + SELLER_W, SELLER_W, 8.0), look[1])
+	# Голова с рамкой, уши, глаза и розовый нос — как у кассира банка; глаза над товаром.
+	cv.draw_rect(Rect2(x, top, SELLER_W, SELLER_W), OUT)
+	cv.draw_rect(Rect2(x + 1.0, top + 1.0, SELLER_W - 2.0, SELLER_W - 2.0), fur)
+	if bool(look[2]):
+		# Колпак пекаря: белый, с полосой у края.
+		cv.draw_rect(Rect2(x, top - 6.0, SELLER_W, 7.0), OUT)
+		cv.draw_rect(Rect2(x + 1.0, top - 5.0, SELLER_W - 2.0, 5.0), Color("#FFFCF6"))
+		cv.draw_rect(Rect2(x + 1.0, top - 1.0, SELLER_W - 2.0, 1.0), Color("#E0D6C4"))
+	else:
+		for ex: float in [1.0, 6.0]:
+			cv.draw_rect(Rect2(x + ex, top - 3.0, 3.0, 4.0), OUT)
+			cv.draw_rect(Rect2(x + ex + 1.0, top - 2.0, 1.0, 3.0), fur)
+	cv.draw_rect(Rect2(x + 3.0, top + 4.0, 1.0, 2.0), look[3])
+	cv.draw_rect(Rect2(x + 6.0, top + 4.0, 1.0, 2.0), look[3])
+	cv.draw_rect(Rect2(x + 4.0, top + 7.0, 2.0, 1.0), Color("#FFAEC9"))
+
+
+## Продавец за прилавком it моргает: раз в SELLER_BLINK секунд верх глаз — цвета шерсти. У
+## каждого прилавка свой такт (по колонке), чтобы продавцы двух лавок не моргали хором.
+func _seller_blink(it: Dictionary, b: Vector2) -> void:
+	var look: Array = SELLERS.get(String(it["kind"]), [])
+	if look.is_empty() or fmod(_t + float(it["c"]) * 0.7, SELLER_BLINK) >= SELLER_BLINK_LEN:
+		return
+	var x: float = b.x + float(it["w"]) * C - SELLER_W
+	cv.draw_rect(Rect2(x + 3.0, b.y - SELLER_TOP + 4.0, 1.0, 1.0), look[0])
+	cv.draw_rect(Rect2(x + 6.0, b.y - SELLER_TOP + 4.0, 1.0, 1.0), look[0])
+
+
+## Где продавец за прилавком it (с рамкой, ушами или колпаком; низ — верх прилавка). Пустой
+## Rect2 — у вещи продавца нет.
+func seller_rect(it: Dictionary) -> Rect2:
+	var look: Array = SELLERS.get(String(it["kind"]), [])
+	if look.is_empty():
+		return Rect2()
+	var x: float = float(it["c"]) * C + float(it["w"]) * C - SELLER_W
+	var top: float = floor_y(int(it["f"])) - SELLER_TOP - (6.0 if bool(look[2]) else 3.0)
+	return Rect2(x, top, SELLER_W, floor_y(int(it["f"])) - 15.0 - top)
+
+
+## Ценник товара дня над вещью it — без рамки (рамка на 1 px шире). Висит под самым потолком,
+## над головами продавцов (раньше — на 6 px ниже). Над прилавком лавки — у левого края: справа
+## стоит продавец, а колпак пекаря выше головы. Над ящиками — посередине.
+func ware_card(it: Dictionary) -> Rect2:
+	var y: float = floor_y(int(it["f"])) - WARE_TOP
+	if SELLERS.has(String(it["kind"])):
+		return Rect2(float(it["c"]) * C + 1.0, y, 20.0, 26.0)
+	var cx: float = roundf((float(it["c"]) + float(it["w"]) * 0.5) * C)
+	return Rect2(cx - 10.0, y, 20.0, 26.0)
 
 
 ## Прилавок лавки: дощатый, сверху скатерть цвета навеса (как у лавки снаружи).
@@ -1746,6 +1834,7 @@ func _draw_live() -> void:
 			cv.draw_rect(Rect2(r.end.x - 1.0, r.position.y, 1.0, 3.0), frost)
 	for it in items:
 		var b: Vector2 = Vector2(float(it["c"]) * C, floor_y(int(it["f"])))
+		_seller_blink(it, b)
 		match String(it["kind"]):
 			"stove":
 				var fl2: float = 0.5 + 0.5 * sin(_t * 8.0)
