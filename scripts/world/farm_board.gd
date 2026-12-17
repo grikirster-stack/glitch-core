@@ -71,6 +71,9 @@ static func own(hero) -> Dictionary:
 			# прилавок работает и без него).
 			if m is Stall and (m as Stall).seller.worker > 0:
 				(out["places"] as Array).append((m as Stall).seller)
+			# Носильщик при ящике заказа — тоже (ADR-007, этап 2).
+			if m is OrderBox and (m as OrderBox).carrier.worker > 0:
+				(out["places"] as Array).append((m as OrderBox).carrier)
 	for key in out:
 		(out[key] as Array).sort_custom(_by_cell)
 	return out

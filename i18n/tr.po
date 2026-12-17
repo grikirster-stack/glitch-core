@@ -12794,6 +12794,35 @@ msgstr "malzeme yok"
 msgid "работает"
 msgstr "çalışıyor"
 
+#: scripts/machines/work_carrier.gd
+msgid "ждёт: в зоне копилки этого нет"
+msgstr "bekliyor: kumbara bölgesinde yok"
+
+#: scripts/machines/work_carrier.gd
+#: scripts/machines/workplace.gd
+msgid "нечего нести"
+msgstr "taşınacak şey yok"
+
+#: scripts/machines/work_carrier.gd
+msgid "носит заказ"
+msgstr "siparişi taşıyor"
+
+#: scripts/machines/work_carrier.gd
+msgid "носит заказ в ящик"
+msgstr "siparişleri kutuya taşıyor"
+
+#: scripts/machines/work_carrier.gd
+msgid "носит: %s"
+msgstr "taşıyor: %s"
+
+#: scripts/machines/work_carrier.gd
+msgid "принёс за смену %d"
+msgstr "bugün getirilen: %d"
+
+#: scripts/machines/work_carrier.gd
+msgid "ящик заказа"
+msgstr "sipariş kutusu"
+
 #: scripts/machines/work_cart.gd
 msgid " · ПКМ — повернуть"
 msgstr " · sağ tık — çevir"
@@ -13261,10 +13290,6 @@ msgstr "taşıyacak yer yok"
 #: scripts/machines/workplace.gd
 msgid "нет сундука сзади"
 msgstr "arkada sandık yok"
-
-#: scripts/machines/workplace.gd
-msgid "нечего нести"
-msgstr "taşınacak şey yok"
 
 #: scripts/machines/workplace.gd
 msgid "положи рыбки в копилку"

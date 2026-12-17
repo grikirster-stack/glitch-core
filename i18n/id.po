@@ -12777,6 +12777,35 @@ msgstr "tanpa bahan"
 msgid "работает"
 msgstr "bekerja"
 
+#: scripts/machines/work_carrier.gd
+msgid "ждёт: в зоне копилки этого нет"
+msgstr "menunggu: tak ada di zona celengan"
+
+#: scripts/machines/work_carrier.gd
+#: scripts/machines/workplace.gd
+msgid "нечего нести"
+msgstr "tak ada yang dibawa"
+
+#: scripts/machines/work_carrier.gd
+msgid "носит заказ"
+msgstr "membawa pesanan"
+
+#: scripts/machines/work_carrier.gd
+msgid "носит заказ в ящик"
+msgstr "membawa pesanan ke kotak"
+
+#: scripts/machines/work_carrier.gd
+msgid "носит: %s"
+msgstr "membawa: %s"
+
+#: scripts/machines/work_carrier.gd
+msgid "принёс за смену %d"
+msgstr "dibawa hari ini: %d"
+
+#: scripts/machines/work_carrier.gd
+msgid "ящик заказа"
+msgstr "kotak pesanan"
+
 #: scripts/machines/work_cart.gd
 msgid " · ПКМ — повернуть"
 msgstr " · klik kanan — putar"
@@ -13244,10 +13273,6 @@ msgstr "tak ada tujuan"
 #: scripts/machines/workplace.gd
 msgid "нет сундука сзади"
 msgstr "tanpa peti di belakang"
-
-#: scripts/machines/workplace.gd
-msgid "нечего нести"
-msgstr "tak ada yang dibawa"
 
 #: scripts/machines/workplace.gd
 msgid "положи рыбки в копилку"

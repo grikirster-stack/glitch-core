@@ -12794,6 +12794,35 @@ msgstr "no supplies"
 msgid "работает"
 msgstr "working"
 
+#: scripts/machines/work_carrier.gd
+msgid "ждёт: в зоне копилки этого нет"
+msgstr "waiting: none in the fish bank zone"
+
+#: scripts/machines/work_carrier.gd
+#: scripts/machines/workplace.gd
+msgid "нечего нести"
+msgstr "nothing to carry"
+
+#: scripts/machines/work_carrier.gd
+msgid "носит заказ"
+msgstr "carrying the order"
+
+#: scripts/machines/work_carrier.gd
+msgid "носит заказ в ящик"
+msgstr "carries orders to the box"
+
+#: scripts/machines/work_carrier.gd
+msgid "носит: %s"
+msgstr "carrying: %s"
+
+#: scripts/machines/work_carrier.gd
+msgid "принёс за смену %d"
+msgstr "brought today: %d"
+
+#: scripts/machines/work_carrier.gd
+msgid "ящик заказа"
+msgstr "order box"
+
 #: scripts/machines/work_cart.gd
 msgid " · ПКМ — повернуть"
 msgstr " · Right click — turn"
@@ -13261,10 +13290,6 @@ msgstr "nowhere to haul"
 #: scripts/machines/workplace.gd
 msgid "нет сундука сзади"
 msgstr "no chest behind"
-
-#: scripts/machines/workplace.gd
-msgid "нечего нести"
-msgstr "nothing to carry"
 
 #: scripts/machines/workplace.gd
 msgid "положи рыбки в копилку"

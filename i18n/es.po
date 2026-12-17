@@ -12794,6 +12794,35 @@ msgstr "no hay suministros"
 msgid "работает"
 msgstr "trabajando"
 
+#: scripts/machines/work_carrier.gd
+msgid "ждёт: в зоне копилки этого нет"
+msgstr "espera: no hay en la zona de la alcancía"
+
+#: scripts/machines/work_carrier.gd
+#: scripts/machines/workplace.gd
+msgid "нечего нести"
+msgstr "no hay nada que llevar"
+
+#: scripts/machines/work_carrier.gd
+msgid "носит заказ"
+msgstr "lleva el pedido"
+
+#: scripts/machines/work_carrier.gd
+msgid "носит заказ в ящик"
+msgstr "lleva pedidos a la caja"
+
+#: scripts/machines/work_carrier.gd
+msgid "носит: %s"
+msgstr "lleva: %s"
+
+#: scripts/machines/work_carrier.gd
+msgid "принёс за смену %d"
+msgstr "traído hoy: %d"
+
+#: scripts/machines/work_carrier.gd
+msgid "ящик заказа"
+msgstr "caja de pedidos"
+
 #: scripts/machines/work_cart.gd
 msgid " · ПКМ — повернуть"
 msgstr " · Clic derecho — girar"
@@ -13261,10 +13290,6 @@ msgstr "no hay adónde llevar"
 #: scripts/machines/workplace.gd
 msgid "нет сундука сзади"
 msgstr "no hay cofre detrás"
-
-#: scripts/machines/workplace.gd
-msgid "нечего нести"
-msgstr "no hay nada que llevar"
 
 #: scripts/machines/workplace.gd
 msgid "положи рыбки в копилку"

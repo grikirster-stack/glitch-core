@@ -82,11 +82,12 @@ var _period: PackedFloat32Array = PackedFloat32Array()
 var _grow: PackedFloat32Array = PackedFloat32Array()
 
 
-## Работает ли место на бумаге: есть работник, и это не сторож и не продавец.
+## Работает ли место на бумаге: есть работник, и это не сторож, не продавец и не носильщик
+## (его ходки по всей зоне копилки на бумаге не считаются: пока хозяина нет, он отдыхает).
 static func works(m) -> bool:
 	var w: Workplace = m as Workplace
 	return w != null and is_instance_valid(w) and not w.is_queued_for_deletion() and w.worker > 0 \
-			and not (w is WorkGuard) and not (w is WorkSeller)
+			and not (w is WorkGuard) and not (w is WorkSeller) and not (w is WorkCarrier)
 
 
 static func crew_of_world() -> Array:

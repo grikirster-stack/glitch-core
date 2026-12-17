@@ -7,10 +7,12 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## убавляет число. Хост нанимает мастера: тот делает стекло под заказ и встаёт. Клиент видит
 ## над ящиком, сколько лежит (ячейки закрытого сундука ему не идут — только запись сети),
 ## «заказ выполнен» у мастера и раздел «Заказы» на доске хозяйства. Потом клиент кнопкой «+»
-## в окне ящика запроса ставит число «сколько держать».
+## в окне ящика запроса ставит число «сколько держать». Носильщик (ADR-007, этап 2): заказ
+## вырос — хост нанимает носильщика ящика, тот идёт к сундуку зоны копилки; клиент видит его в
+## пути и принесённое — записью сети ящика.
 
 const WAIT: float = 10.0
-const BARS: Array[String] = ["plan", "ordered", "stepped", "made", "seen", "kept", "done"]
+const BARS: Array[String] = ["plan", "ordered", "stepped", "made", "seen", "kept", "walking", "walk_seen", "carried", "done"]
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -77,6 +79,33 @@ func run_host() -> void:
 	# --- Число у ящика запроса.
 	await barrier("kept", -1, 40.0)
 	ok("хост: клиент нажал «+» в окне ящика запроса — держать до 10 каждого", worm_box.keep == 10, "%d" % worm_box.keep)
+
+	# --- Носильщик: заказ вырос до 10, нехватку несёт из сундука зоны копилки.
+	var pail_c: Vector2i = spot + Vector2i(-1, 0)
+	var far_c: Vector2i = spot + Vector2i(6, 0)
+	MachineBase.place_machine("Pail", pail_c)
+	MachineBase.place_machine("Chest", far_c)
+	var pail = World.machines.get(pail_c)
+	var far: Chest = World.machines.get(far_c) as Chest
+	if pail != null and pail.has_method("stamp"):
+		pail.stamp(p0)
+	far.owner_uid = WormPets.uid_of(p0)
+	Inventory.stack_into(far.slots, IDs.I.GLASS, 8)
+	bench.sample = IDs.I.NONE   # стекло под заказ теперь несут, а не делают
+	box.want_n[box.row_of(IDs.I.GLASS)] = 10
+	var carrier: WorkCarrier = box.carrier
+	carrier.hire(p0, 3)
+	var went: bool = await wait_until(func() -> bool: return carrier.state == Workplace.St.WORK, WAIT)
+	ok("хост: носильщик ящика клиента пошёл к сундуку зоны копилки", went and carrier.trip_cells == far_c - box_c,
+			str(carrier.trip_cells))
+	share_put("carry", {"far": [far_c.x, far_c.y]})
+	await barrier("walking")
+	await barrier("walk_seen", -1, 40.0)
+	carrier._timer = 0.05
+	var brought: bool = await wait_until(func() -> bool: return box.have(IDs.I.GLASS) == 10, WAIT)
+	ok("хост: носильщик принёс четыре стекла — в ящике десять", brought and carrier.moved == 4
+			and WorkBench._count_in(far, IDs.I.GLASS) == 4, "в ящике %d" % box.have(IDs.I.GLASS))
+	await barrier("carried")
 	await barrier("done", -1, 40.0)
 	Game.farm.clear()
 	share_clear(["plan"])
@@ -172,6 +201,19 @@ func run_client(_i: int) -> void:
 	panel.close()
 	clear_input()
 	await barrier("kept")
+
+	# --- Носильщик: в пути и принесённое — записью сети ящика.
+	await barrier("walking")
+	var carry = share_get("carry")
+	var far_c: Vector2i = Vector2i(int(carry["far"][0]), int(carry["far"][1])) if carry is Dictionary else Vector2i.ZERO
+	var carrier: WorkCarrier = box.carrier
+	ok("c0: у ящика — носильщик, идёт к сундуку зоны копилки", await wait_until(func() -> bool:
+		return carrier.worker > 0 and carrier.state == Workplace.St.WORK and carrier.trip_cells == far_c - box_c, WAIT),
+			"работник %d, состояние %d, цель %s" % [carrier.worker, carrier.state, str(carrier.trip_cells)])
+	await barrier("walk_seen")
+	await barrier("carried")
+	ok("c0: носильщик принёс — в ящике десять, у него счёт за смену", await wait_until(func() -> bool:
+		return box.have(IDs.I.GLASS) == 10 and carrier.moved == 4, WAIT), "в ящике %d, принёс %d" % [box.have(IDs.I.GLASS), carrier.moved])
 	await barrier("done")
 	finish()
 

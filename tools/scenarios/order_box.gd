@@ -757,8 +757,8 @@ func _net_and_save() -> void:
 	var far: OrderBox = OrderBox.new()
 	var wire: PackedByteArray = box.net_state()
 	var used: int = far.apply_net_state(wire)
-	ok("заказы и «сколько лежит» доходят до клиента записью сети (%d Б)" % wire.size(), used == wire.size()
-			and wire.size() == MachineBase.NET_BASE_BYTES + 2 + OrderBox.ROWS * OrderBox.NET_ROW
+	ok("заказы, «сколько лежит» и носильщик доходят до клиента записью сети (%d Б)" % wire.size(), used == wire.size()
+			and wire.size() == MachineBase.NET_BASE_BYTES + 2 + OrderBox.ROWS * OrderBox.NET_ROW + WorkCarrier.NET_CARRIER
 			and far.target(IDs.I.GLASS) == 8 and far.row_of(IDs.I.MIRROR) == 2 and far._net_have[0] == 5 and far._net_have[2] == 0,
 			"%d из %d" % [used, wire.size()])
 	# Команды окна от героя клиента: образец — вещь из его ячейки рюкзака или из самого ящика.

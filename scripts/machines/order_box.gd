@@ -17,6 +17,9 @@ extends Chest
 ##   * Над ящиком — значок первой ненабранной вещи и «6/10».
 ## Считает хост; клиенту — хвост net_state: заказы и сколько каждой вещи уже лежит (ячейки
 ## закрытого сундука клиенту не идут).
+##
+## При ящике — место носильщика (WorkCarrier, ADR-007, этап 2): не постройка, его держит сам
+## ящик, как прилавок — продавца. Носильщик несёт нехватку из сундуков всей зоны копилки.
 
 ## Сколько вещей можно заказать в одном ящике.
 const ROWS: int = 4
@@ -58,11 +61,17 @@ var _promised: Dictionary = {}
 var _net_have: PackedInt32Array = PackedInt32Array()
 var _look_t: float = 0.0
 var _look_sig: int = -1
+## Место носильщика при ящике (WorkCarrier): в World.machines его нет, в рабочие места мира его
+## добавляет Workers.places().
+var carrier: WorkCarrier = null
 
 
 func _init() -> void:
 	super()   # слоты сундука: свой _init базовый сам не зовёт
 	kind = "OrderBox"
+	carrier = WorkCarrier.new()
+	carrier.box = self
+	add_child(carrier)
 	want_id.resize(ROWS)
 	want_n.resize(ROWS)
 	_net_have.resize(ROWS)
@@ -352,6 +361,22 @@ func _draw() -> void:
 	PixelCanvas.draw_glyphs(self, Vector2(x0 + 12.0, -20.0), text, C_DONE if done() else C_GOLD, 2.0)
 
 
+# ------------------------------------------------------------------ НОСИЛЬЩИК
+
+## Хозяин не вернулся в срок (NetLapse): ящик станет ничьим, носильщик уходит ждать хозяина.
+func lapse() -> void:
+	carrier.follow_box()
+	carrier.lapse()
+
+
+## Сняли ящик — носильщик идёт на свободное место хозяина или ждёт новое; то, что нёс, — на землю.
+func _on_destroyed() -> void:
+	carrier.follow_box()
+	carrier._drop_carry()
+	carrier.rehome_worker()
+	super()
+
+
 # ------------------------------------------------------------------ СОХРАНЕНИЕ И СЕТЬ
 
 func save_state() -> Dictionary:
@@ -362,6 +387,9 @@ func save_state() -> Dictionary:
 			rows.append([k, want_id[k], want_n[k]])
 	if not rows.is_empty():
 		d["orders"] = rows
+	var who: Dictionary = carrier.carrier_save()
+	if not who.is_empty():
+		d["carrier"] = who
 	return d
 
 
@@ -383,26 +411,30 @@ func load_state(d: Dictionary) -> void:
 			want_n[k] = clampi(int(e[2]), 1, MAX_COUNT)
 	_promised.clear()
 	_look_sig = -1
+	carrier.follow_box()
+	carrier.carrier_load(d.get("carrier"))
 	queue_redraw()
 
 
-## После хвоста сундука — ROWS записей по NET_ROW байт: вещь u16 · число u8 · лежит u8.
+## После хвоста сундука — ROWS записей по NET_ROW байт: вещь u16 · число u8 · лежит u8; за ними —
+## носильщик (WorkCarrier.NET_CARRIER байт).
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	var o: int = b.size()
-	b.resize(o + ROWS * NET_ROW)
+	b.resize(o + ROWS * NET_ROW + WorkCarrier.NET_CARRIER)
 	for k in ROWS:
 		var id: int = want_id[k]
 		b.encode_u16(o + k * NET_ROW, clampi(id, 0, 0xFFFF))
 		b[o + k * NET_ROW + 2] = clampi(want_n[k], 0, 255)
 		b[o + k * NET_ROW + 3] = clampi(have(id), 0, 255) if id != IDs.I.NONE else 0
+	carrier.carrier_net(b, o + ROWS * NET_ROW)
 	return b
 
 
 func apply_net_state(b: PackedByteArray) -> int:
 	var o: int = super(b)
-	if o < 0 or b.size() < o + ROWS * NET_ROW:
-		return o
+	if o < 0 or b.size() < o + ROWS * NET_ROW + WorkCarrier.NET_CARRIER:
+		return -1 if o >= 0 else o
 	var changed: bool = false
 	for k in ROWS:
 		var id: int = b.decode_u16(o + k * NET_ROW)
@@ -416,4 +448,5 @@ func apply_net_state(b: PackedByteArray) -> int:
 			changed = true
 	if changed:
 		queue_redraw()
-	return o + ROWS * NET_ROW
+	carrier.carrier_apply(b, o + ROWS * NET_ROW)
+	return o + ROWS * NET_ROW + WorkCarrier.NET_CARRIER
