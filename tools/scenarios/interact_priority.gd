@@ -29,7 +29,12 @@ func run() -> void:
 		finish()
 		return
 
-	# Слева от терминала у базы пусто: герой — в соседней клетке, сундук — через одну.
+	# Слева от терминала у базы пусто: герой — в соседней клетке, сундук — через одну. На лугу
+	# там лужа двора у Большого дерева (ADR-012, этап Д3а) — для проверки её снимаем.
+	var toys: Dictionary = HomeYard.toy_cells(World.beacon_cell)
+	for c in toys:
+		if int(toys[c]) == IDs.T.WATER and World.get_tile_v(c) == IDs.T.WATER:
+			World.set_tile(c.x, c.y, IDs.T.AIR)
 	var stand: Vector2i = t + Vector2i(-1, 0)
 	var chest_cell: Vector2i = t + Vector2i(-2, 0)
 	if World.get_tile_v(chest_cell) != IDs.T.AIR:

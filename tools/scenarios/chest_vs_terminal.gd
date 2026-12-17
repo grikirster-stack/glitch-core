@@ -22,6 +22,9 @@ func run() -> void:
 		finish()
 		return
 
+	# Двор у Большого дерева (ADR-012, этап Д3а): слева от терминала лужа с рыбкой — проверке нужна
+	# пустая клетка, лужу снимаем.
+	_drain_yard_pond()
 	# Сундук вплотную к терминалу — ровно как тайник руины.
 	var side: int = 0
 	for s in [-1, 1]:
@@ -86,3 +89,11 @@ func _no_power() -> int:
 
 func _on_note(text: String, _color: Color) -> void:
 	_notices.append(text)
+
+
+## Снять лужу двора (HomeYard.toy_cells): вода — в воздух.
+func _drain_yard_pond() -> void:
+	var toys: Dictionary = HomeYard.toy_cells(World.beacon_cell)
+	for c in toys:
+		if int(toys[c]) == IDs.T.WATER and World.get_tile_v(c) == IDs.T.WATER:
+			World.set_tile(c.x, c.y, IDs.T.AIR)
