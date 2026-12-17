@@ -32,6 +32,26 @@ var net_days: int = 0
 ## Клиент, сундук соседа (ADR-009 § 21): что в нём числится за героем этого экрана — предмет →
 ## штук. Приходит хвостом кадра CHEST (InvOps); у хоста и в одиночной игре — KeeperPost.mine_of.
 var client_mine: Dictionary = {}
+## «Замочек» (ADR-007, этап 2): личный запас хозяина — хозяйство сундук не трогает. Работники не
+## берут из него и не кладут в него, прилавок не продаёт, ракета не грузит, гондола и печка
+## пропускают (Workplace.chests_near). Постройки вплотную — раздатчик, тележка, горелка, огонёк,
+## пресс, кормушка, заводной котик — берут, как раньше: их ставят к сундуку нарочно. Вешает и
+## снимает хозяин кнопкой в окне сундука (set_stash); только у обычного сундука: у ящиков запроса
+## и заказа свой смысл. Клиенту — бит NF_STASH в байте записи сети.
+var stash: bool = false
+## Бит замочка в байте записи сети (№ 2): младшие семь заняты наполнением, замком и сроком.
+const NF_STASH: int = 128
+## Команда окна (InvOp.NEURON: клетка, действие, аргумент): повесить замочек (arg 1) или снять (0).
+## Аргумент — нужное состояние, а не «переключить»: повторная команда из-за задержки сети не
+## снимет только что повешенный замочек.
+const ACT_STASH: int = 1
+## Ответы на кнопку замочка (Tr.pack не нужен: строки целиком, переводит тот, кто показывает).
+const STASH_ON: String = "Замочек повешен: работники, прилавок и ракета этот сундук не трогают"   # i18n: таблица
+const STASH_OFF: String = "Замочек снят: хозяйство снова берёт из сундука и кладёт в него"   # i18n: таблица
+const STASH_FOREIGN: String = "Замочек вешает хозяин сундука"   # i18n: таблица
+const STASH_FIXED: String = "На этот сундук замочек не вешают"   # i18n: таблица
+## Цвет своего замочка — латунь, как засов на крышке; чужой замок (хозяина нет в мире) — сталь.
+const C_STASH: Color = Color("#FFC94A")
 
 
 func _init() -> void:
@@ -102,17 +122,21 @@ func _draw() -> void:
 		# Хозяина нет в мире: замок стальной и с дужкой — издали видно, что взять нельзя.
 		_draw_padlock(Vector2(0.0, -2.0))
 		return
+	if stash:
+		# Замочек хозяина: тот же замок с дужкой, но латунный — «моё, хозяйство не трогает».
+		_draw_padlock(Vector2(0.0, -2.0), C_STASH)
+		return
 	draw_rect(Rect2(-2.0, -3.0, 4.0, 4.0), C_HAZARD)
 	draw_rect(Rect2(-1.0, -2.0, 2.0, 1.0), C_FRAME)
 
 
-## Стальной замок с дужкой — знак «хозяина нет в мире: взять нельзя» на сундуке и на ящиках
-## запроса и заказа (у них свой рисунок). at — середина замка.
-func _draw_padlock(at: Vector2) -> void:
-	draw_rect(Rect2(at.x - 2.0, at.y - 4.0, 4.0, 1.0), C_LOCKED)
-	draw_rect(Rect2(at.x - 2.0, at.y - 3.0, 1.0, 2.0), C_LOCKED)
-	draw_rect(Rect2(at.x + 1.0, at.y - 3.0, 1.0, 2.0), C_LOCKED)
-	draw_rect(Rect2(at.x - 3.0, at.y - 1.0, 6.0, 5.0), C_LOCKED)
+## Замок с дужкой — знак «хозяина нет в мире: взять нельзя» (сталь) на сундуке и на ящиках
+## запроса и заказа (у них свой рисунок) и замочек хозяина (латунь, stash). at — середина замка.
+func _draw_padlock(at: Vector2, col: Color = C_LOCKED) -> void:
+	draw_rect(Rect2(at.x - 2.0, at.y - 4.0, 4.0, 1.0), col)
+	draw_rect(Rect2(at.x - 2.0, at.y - 3.0, 1.0, 2.0), col)
+	draw_rect(Rect2(at.x + 1.0, at.y - 3.0, 1.0, 2.0), col)
+	draw_rect(Rect2(at.x - 3.0, at.y - 1.0, 6.0, 5.0), col)
 	draw_rect(Rect2(at.x - 1.0, at.y + 1.0, 2.0, 2.0), C_FRAME)
 
 
@@ -191,6 +215,42 @@ func settings_pack(hero) -> String:
 	return NetLapse.settings_pack(0 if Net.is_client() else owner_uid, days_to_free())
 
 
+## Можно ли герою hero повесить или снять замочек: "" — можно, иначе ключ отказа (переводит тот,
+## кто показывает: хост шлёт его и герою клиента). Замочек — только у обычного сундука хозяина:
+## не у ящиков запроса и заказа, не у сундука лагеря, тайника руины и сундука соседа; чужому —
+## нет; пока хозяина нет в мире выделенного сервера — тоже нет (settings_pack): хозяйство без
+## него работает так, как он его оставил.
+func stash_pack(hero) -> String:
+	if kind != "Chest" or permanent or cell == World.camp_chest_cell or neighbour() != null:
+		return STASH_FIXED
+	var denied: String = settings_pack(hero)
+	if denied != "":
+		return denied
+	if not owned_by(WormPets.uid_of(hero)):
+		return STASH_FOREIGN
+	return ""
+
+
+## Повесить (on) или снять замочек по просьбе героя hero (хост и одиночная игра; клиент шлёт
+## команду окна ACT_STASH). Ответ — ключ строки для окна: что теперь с сундуком или почему нельзя.
+func set_stash(hero, on: bool) -> String:
+	var denied: String = stash_pack(hero)
+	if denied != "":
+		return denied
+	if stash != on:
+		stash = on
+		queue_redraw()
+	return STASH_ON if on else STASH_OFF
+
+
+## Команда окна сундука от героя клиента (InvOps, InvOp.NEURON): у обычного сундука — замочек.
+## Ящики запроса и заказа отвечают своими командами (их net_cmd).
+func net_cmd(p, act: int, arg: int) -> String:
+	if act == ACT_STASH:
+		return set_stash(p, arg != 0)
+	return ""
+
+
 ## Отдаёт ли сундук вещи постройке taker (раздатчик, горелка, огонёк, пресс, тележка, верстак,
 ## прилавок, почтовая площадка, кормушка, заводной котик). Нет — когда хозяина сундука нет в
 ## мире выделенного сервера, а постройка чужая (NetLapse.locked_for): замок закрывает сундук и
@@ -251,6 +311,9 @@ func save_state() -> Dictionary:
 	# -1 не пишем: старый файл без ключа читается как ничей.
 	if owner_uid >= 0:
 		d["owner_uid"] = owner_uid
+	# Замочек — только когда висит: старый файл без ключа читается как сундук без него.
+	if stash:
+		d["stash"] = true
 	return d
 
 
@@ -267,6 +330,7 @@ func load_state(d: Dictionary) -> void:
 			slots[i] = ItemStack.new()
 	# Ключа нет — сундук ничей, как до штампа.
 	owner_uid = int(d.get("owner_uid", -1))
+	stash = bool(d.get("stash", false))
 	queue_redraw()
 
 
@@ -297,6 +361,8 @@ func net_state() -> PackedByteArray:
 	b[2] = FILL_EMPTY if is_empty() else FILL_SOME
 	if NetLapse.away(self):
 		b[2] |= NF_AWAY | ((NetLapse.days_left(self) & NF_DAYS_MASK) << NF_DAYS_SHIFT)
+	if stash:
+		b[2] |= NF_STASH
 	b.resize(b.size() + 2)
 	b.encode_u16(MachineBase.NET_BASE_BYTES, u)
 	return b
@@ -313,6 +379,10 @@ func apply_net_state(b: PackedByteArray) -> int:
 		net_locked = locked
 		net_days = days
 		queue_redraw()   # замок на сундуке — другого цвета
+	var hung: bool = (int(b[2]) & NF_STASH) != 0
+	if hung != stash:
+		stash = hung
+		queue_redraw()   # латунный замочек на сундуке
 	var u: int = b.decode_u16(n)
 	owner_uid = -1 if u == 0xFFFF else u
 	return n + 2

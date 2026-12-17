@@ -37,7 +37,7 @@ func place_key() -> String:
 ## Корзине нужен сундук рядом и дерево или куст в досягаемости (плоды на нём могут ещё зреть).
 func setup_word() -> String:
 	if linked_chest() == null:
-		return Tr.word("поставь сундук рядом")
+		return no_chest_word()
 	for pl in World.plants:
 		if not is_instance_valid(pl):
 			continue

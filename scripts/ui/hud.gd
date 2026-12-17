@@ -128,6 +128,8 @@ const TOUCH_CHEST_PICKUP: String = "Забрать сундук · [E] — от�
 ## Телефон, свой сундук с вещами: кнопки «Забрать» нет, пока он не пуст, — так и говорим
 ## (отзыв: «на телефоне непонятно, как забрать сундук обратно»).
 const TOUCH_CHEST_FULL: String = "[E] — открыть. Пустой можно забрать"   # i18n: таблица
+## Сундук с замочком (Chest.stash, ADR-007, этап 2): хозяйство его не трогает — первым словом.
+const HINT_STASH: String = "Сундук с замочком · [E] — открыть"   # i18n: таблица
 ## Котик-ниндзя рядом, а цели E нет: чем его расколдовать. На телефоне тап куда угодно
 ## отбивает звёздочку, пока она летит рядом (TouchControls.star_target).
 const HINT_NINJA: String = "Ниндзя заколдован: ЛКМ по звёздочке отобьёт её в него"   # i18n: таблица
@@ -1389,6 +1391,11 @@ func _hint_for(_pos: Vector2) -> String:
 		# забрать сам сундук — нет. Игрок узнаёт об этом до того, как откроет сундук.
 		if tg["node"] is Chest and (tg["node"] as Chest).locked_to(player):
 			return (tg["node"] as Chest).locked_hint()
+		# Сундук с замочком: что работники его не трогают — раньше, чем его открыли.
+		if tg["node"] is Chest and (tg["node"] as Chest).stash:
+			if UI.touch_on:
+				return _pickup_with(tr(HINT_STASH), tg["node"])
+			return tr(HINT_STASH) + (tr(HINT_PICKUP_TAIL) if _can_show_pickup(tg["node"]) else "")
 		# Ящик запроса — сундук с образцом: говорит, что носит червь и как это сменить.
 		# Телефон: пустой ящик забирает плашка, открывает кнопка [E] — как у сундука.
 		if tg["node"].has_method("chest_hint"):

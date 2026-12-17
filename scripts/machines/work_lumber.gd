@@ -63,7 +63,7 @@ func _reach(i: int) -> Vector2i:
 ## Пеньку нужен сундук рядом и дерево в досягаемости (оно может ещё расти).
 func setup_word() -> String:
 	if linked_chest() == null:
-		return Tr.word("поставь сундук рядом")
+		return no_chest_word()
 	for i in World.plants.size():
 		if _reach(i).x != 9999:
 			return ""
