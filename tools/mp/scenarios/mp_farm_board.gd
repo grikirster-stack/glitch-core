@@ -5,8 +5,9 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## хвостом net_state), а книгу рыбок ему шлёт хост (Msg.FARM). Хост ставит клиенту корзину с
 ## работником и копилку, себе — корзину; пишет в книгу клиента продажу, улов и зарплату.
 ## Клиент видит на доске своего работника и копилку (корзины хоста нет), долю простоя работника
-## (#1285) и книгу смены; на новой смене сегодняшнее у него становится вчерашним, а доля
-## простоя считается заново. У хоста на доске — только своя корзина.
+## (#1285), книгу смены и склад своих сундуков (#1292: сумму шлёт хост вслед за книгой); на
+## новой смене сегодняшнее у него становится вчерашним, а доля простоя считается заново. У хоста
+## на доске — только своя корзина.
 
 const WAIT: float = 10.0
 const BARS: Array[String] = ["plan", "seen", "next", "rolled", "done"]
@@ -33,8 +34,14 @@ func run_host() -> void:
 	var basket_c: Vector2i = spot + Vector2i(1, 0)
 	var pail_c: Vector2i = spot + Vector2i(2, 0)
 	var host_c: Vector2i = spot + Vector2i(4, 0)
-	for pair in [["Basket", basket_c], ["Pail", pail_c], ["Basket", host_c]]:
+	var chest_c: Vector2i = spot + Vector2i(-2, 0)
+	for pair in [["Basket", basket_c], ["Pail", pail_c], ["Basket", host_c], ["Chest", chest_c]]:
 		MachineBase.place_machine(String(pair[0]), pair[1])
+	# Склад клиента (#1292): его сундук с углём — что внутри, клиенту не идёт, а сумму шлёт хост.
+	var store: Chest = World.machines.get(chest_c) as Chest
+	if store != null:
+		store.owner_uid = WormPets.uid_of(p0)
+		store.receive_item(IDs.I.COAL, 30)
 	var basket: WorkBasket = World.machines.get(basket_c) as WorkBasket
 	var pail: FishPail = World.machines.get(pail_c) as FishPail
 	var mine: WorkBasket = World.machines.get(host_c) as WorkBasket
@@ -128,6 +135,13 @@ func run_client(_i: int) -> void:
 	var want: Array = plan["now"]
 	var got: bool = await wait_until(func() -> bool: return _same(Game.farm_led["now"], want), WAIT)
 	ok("c0: книга рыбок пришла от хоста", got and int(Game.farm_led["day"]) == Game.day_number, str(Game.farm_led))
+	# Склад (#1292): содержимое сундука клиенту не идёт, а сумму по своим сундукам шлёт хост.
+	var stocked: bool = await wait_until(func() -> bool:
+		var stock_rows: Array = Game.farm_stock.get("rows", [])
+		return not stock_rows.is_empty() and int(stock_rows[0][0]) == IDs.I.COAL and int(stock_rows[0][1]) == 30, WAIT)
+	var store_rows: Array = _rows(FarmBoard.build(player), "СКЛАД")
+	ok("c0: склад пришёл от хоста — на доске «Уголь», 30, строка не бледная", stocked and store_rows.size() == 1
+			and String(store_rows[0]["num"]) == "30" and not bool(store_rows[0].get("far", true)), str(store_rows))
 	UI.journal.open()
 	UI.journal.show_page(JournalPanel.PAGE_FARM)
 	var text: String = ""

@@ -7,6 +7,9 @@ extends ScenarioBase
 ##    «?»), свободное место, копилка (мало — «?», хватит на N смен), прилавок (покупатель
 ##    ждёт — «?», прогноз), почта (ракета, ящик, заказы), вода у удочки, червь;
 ##  * доля простоя работника за смену (#1285): «за смену 7 · без дела 40 %», по сети — байтом;
+##  * склад (#1292): что лежит во всех своих сундуках — больше выше, не больше восьми строк;
+##    чужой, ничей и лагерный сундук — мимо; строка ведёт к сундуку, где вещи больше всего;
+##    склад едет по сети вслед за книгой рыбок;
 ##  * итог: звёзды, книга рыбок, заторы по именам; счёт заторов — в шапке;
 ##  * книга рыбок: зарплата, продажа, почта и рыбалка — каждая в свою графу; новая смена —
 ##    «сегодня» становится «вчера»; запись в файл и по сети;
@@ -40,6 +43,7 @@ func run() -> void:
 	await _workers()
 	_buildings()
 	_ledger()
+	_stock()
 	_strangers()
 	_far()
 	await _live()
@@ -222,6 +226,67 @@ func _idle_share(basket: WorkBasket, who: String) -> void:
 	basket._idle_s = 0.0
 	await wait(0.1)
 
+
+
+# ------------------------------------------------------------------ СКЛАД
+
+## Склад (#1292, ADR-007, этап 4): что лежит во всех своих сундуках. Сундуки — в стороне от
+## коридора базы, в воздухе: там им никто не мешает.
+func _stock() -> void:
+	var o: Vector2i = Vector2i(_bx + 30, _row - 8)
+	clear_box(o - Vector2i(1, 1), 14, 3)
+	var a: Chest = put_machine("Chest", o, 0) as Chest
+	var b: Chest = put_machine("Chest", o + Vector2i(2, 0), 0) as Chest
+	var foreign: Chest = put_machine("Chest", o + Vector2i(4, 0), 0) as Chest
+	var nobody: Chest = put_machine("Chest", o + Vector2i(6, 0), 0) as Chest
+	if a == null or b == null or foreign == null or nobody == null:
+		ok("сундуки склада встали", false)
+		return
+	a.owner_uid = _uid
+	b.owner_uid = _uid
+	foreign.owner_uid = _uid + 77
+	a.receive_item(IDs.I.COAL, 30)
+	a.receive_item(IDs.I.GLASS, 2)
+	b.receive_item(IDs.I.COAL, 12)
+	b.receive_item(IDs.I.GLASS, 5)
+	foreign.receive_item(IDs.I.COAL, 99)
+	nobody.receive_item(IDs.I.IRON_INGOT, 50)
+	var st: Dictionary = Farm.stock_of(_uid)
+	var rows: Array = st["rows"]
+	ok("склад: свои два сундука — уголь 42 в двух, стекло 7 в двух; больше — выше; чужой и ничей — мимо",
+			int(st["chests"]) >= 2 and rows.size() >= 2 and rows[0] == [IDs.I.COAL, 42, 2, a.cell]
+			and rows[1] == [IDs.I.GLASS, 7, 2, b.cell] and not _stock_has(rows, IDs.I.IRON_INGOT), str(st))
+	var sec: Dictionary = _section("СКЛАД")
+	var coal: Dictionary = _line("СКЛАД", "Уголь")
+	ok("на доске раздел «СКЛАД»: строка «Уголь — в 2 сундуках», 42, дорога — к сундуку, где угля больше",
+			not sec.is_empty() and String(coal.get("num", "")) == "42" and String(coal.get("text", "")) == "в 2 сундуках"
+			and coal.get("cell") == a.cell and FarmBoard.place_title(coal) == "Сундук" and int(coal["mark"]) == FarmBoard.Mark.INFO,
+			str(coal))
+	var glass: Dictionary = _line("СКЛАД", "Стекло")
+	ok("стекло ведёт к сундуку, где его пять", glass.get("cell") == b.cell and String(glass.get("num", "")) == "7", str(glass))
+	# По сети склад едет вслед за книгой рыбок.
+	var bytes: PackedByteArray = Farm.led_bytes(Farm.led_fresh())
+	bytes.append_array(Farm.stock_bytes(st))
+	var back: Dictionary = Farm.stock_from(bytes, Farm.led_size())
+	ok("склад по сети — туда и обратно, книга рыбок перед ним читается как раньше", back["rows"] == st["rows"]
+			and int(back["chests"]) == int(st["chests"]) and Farm.led_from(bytes)["now"] == Farm.led_fresh()["now"], str(back))
+	ok("битый хвост — пустой склад", (Farm.stock_from(bytes.slice(0, bytes.size() - 1), Farm.led_size())["rows"] as Array).is_empty())
+	# Больше восьми вещей — восемь самых больших.
+	for id in [IDs.I.APPLE, IDs.I.CHERRY, IDs.I.FLOWER, IDs.I.LOG, IDs.I.STONE, IDs.I.SAND, IDs.I.COPPER_INGOT, IDs.I.LAMP]:
+		b.receive_item(id, 3)
+	var many: Dictionary = Farm.stock_of(_uid)
+	ok("вещей десять — на складе восемь строк, самые большие", (many["rows"] as Array).size() == Farm.STOCK_ROWS
+			and many["rows"][0][0] == IDs.I.COAL and many["rows"][1][0] == IDs.I.GLASS, str(many["rows"]))
+	for c in [a.cell, b.cell, foreign.cell, nobody.cell]:
+		remove_machine(c)
+	ok("сундуков нет — раздела нет", _section("СКЛАД").is_empty())
+
+
+func _stock_has(rows: Array, id: int) -> bool:
+	for r in rows:
+		if int(r[0]) == id:
+			return true
+	return false
 
 # ------------------------------------------------------------------ ПРИЛАВОК, ПОЧТА, РЫБА, ЧЕРВЬ
 

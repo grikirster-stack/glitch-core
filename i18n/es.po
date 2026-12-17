@@ -20278,6 +20278,10 @@ msgid "С прилавком откроется почтовая площадк�
 msgstr "Con el puesto se abre la plataforma de correo: un cohete lleva mercancía a otras tierras y trae peces."
 
 #: scripts/world/farm_board.gd
+msgid "СКЛАД"
+msgstr "ALMACÉN"
+
+#: scripts/world/farm_board.gd
 msgid "Удочка у воды ловит рыбки. Рыба в озере растёт сама, но выловишь всю — ждать придётся долго."
 msgstr "Una caña junto al agua pesca peces. Los peces de un lago crecen solos, pero si los pescas todos, esperarás mucho."
 
@@ -20304,6 +20308,10 @@ msgstr "Hoy: %s"
 #: scripts/world/farm_board.gd
 msgid "без дела %d %%"
 msgstr "inactivo %d %%"
+
+#: scripts/world/farm_board.gd
+msgid "в %d %s"
+msgstr "en %d %s"
 
 #: scripts/world/farm_board.gd
 msgid "в пути: вернётся на рассвете с рыбками и письмом"
@@ -20560,6 +20568,16 @@ msgstr "parada y sin rayo: llámala a un poste o activa el modo automático con 
 #: scripts/world/farm_board.gd
 msgid "стоит с грузом без луча: позови её к опоре или включи автоматику лучом"
 msgstr "parada con carga y sin rayo: llámala a un poste o activa el modo automático con un rayo"
+
+#: scripts/world/farm_board.gd
+msgid "сундуке"
+msgid_plural "сундуках"
+msgstr[0] "cofre"
+msgstr[1] "cofres"
+
+#: scripts/world/farm_board.gd
+msgid "сундуков: %d"
+msgstr "cofres: %d"
 
 #: scripts/world/farm_board.gd
 msgid "тележке нужен работник"
