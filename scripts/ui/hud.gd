@@ -6455,6 +6455,9 @@ const TEAM_HEAD_H: float = 20.0
 ## Товарищи на HUD и чьи маячки сейчас на миникарте (Player без типа). Читают сценарии.
 var team_mates: Array = []
 var team_beacons: Array = []
+## Сколько товарищей не влезло в плашку: на сервере игроков бывает сорок (аудит 2026-12, § 11).
+## Шапка плашки говорит «+N».
+var team_more: int = 0
 ## false — раздел выключен (замер «до» в mp_doppel).
 var team_on: bool = true
 var _team: Node = null              ## NetTeam (без типа — цикл зависимостей)
@@ -6462,6 +6465,19 @@ var _team_t: float = 0.0
 var _team_nick_sig: int = 0
 var _team_dots: PackedInt32Array = PackedInt32Array()       ## x, y (px миникарты), look
 var _team_dots_new: PackedInt32Array = PackedInt32Array()
+
+
+## Товарищи для плашки: n ближайших к точке here (на сервере игроков бывает сорок, а нужны
+## те, кто рядом), в том порядке, в каком они в списке игроков: строки не прыгают, пока
+## товарищи ходят рядом. Меньше n — все.
+static func nearest_mates(mates: Array, here: Vector2, n: int) -> Array:
+	if mates.size() <= n:
+		return mates.duplicate()
+	var by_dist: Array = mates.duplicate()
+	by_dist.sort_custom(func(a, b) -> bool:
+		return (a as Node2D).global_position.distance_squared_to(here) < (b as Node2D).global_position.distance_squared_to(here))
+	var keep: Array = by_dist.slice(0, n)
+	return mates.filter(func(h) -> bool: return keep.has(h))
 
 
 ## Есть ли маячок этого товарища на миникарте: живой товарищ — есть (для сценариев).
@@ -6476,6 +6492,7 @@ func _update_team(delta: float) -> void:
 	var resident: bool = post != null and is_instance_valid(post) and not post.rules().is_empty()
 	var alone: bool = Game.players.size() <= 1
 	if (alone and not resident) or not team_on:
+		team_more = 0
 		if not team_mates.is_empty() or not _team_dots.is_empty():
 			team_mates.clear()
 			team_beacons.clear()
@@ -6497,12 +6514,11 @@ func _update_team(delta: float) -> void:
 		_team_dots_new.append(int(float(kc.x * MAP_SIZE.x) / float(World.W)))
 		_team_dots_new.append(int(float(kc.y * MAP_SIZE.y) / float(World.H)))
 		_team_dots_new.append(KeeperRules.look(post.rules()))
+	var mates: Array = []
 	for h in Game.players:
 		if alone or h == player or not is_instance_valid(h):
 			continue
-		if team_mates.size() < TEAM_MAX:
-			team_mates.append(h)
-			_team_nick_sig = (_team_nick_sig * 31 + String(h.nick).hash()) & 0x7fffffff
+		mates.append(h)
 		if not team_beacon_rule(h):
 			continue
 		team_beacons.append(h)
@@ -6510,6 +6526,12 @@ func _update_team(delta: float) -> void:
 		_team_dots_new.append(int(float(c.x * MAP_SIZE.x) / float(World.W)))
 		_team_dots_new.append(int(float(c.y * MAP_SIZE.y) / float(World.H)))
 		_team_dots_new.append(int(h.look))
+	var here: Vector2 = player.global_position if player != null and is_instance_valid(player) else Vector2.ZERO
+	for h in nearest_mates(mates, here, TEAM_MAX):
+		team_mates.append(h)
+		_team_nick_sig = (_team_nick_sig * 31 + String(h.nick).hash()) & 0x7fffffff
+	team_more = mates.size() - team_mates.size()
+	_team_nick_sig = (_team_nick_sig * 31 + team_more) & 0x7fffffff
 	if _team_dots_new != _team_dots:
 		_team_dots = _team_dots_new.duplicate()
 		_map.queue_redraw()
@@ -6557,7 +6579,11 @@ func _draw_team(font: Font, w: float) -> void:
 	var win: int = _key[48]
 	draw_rect(plate, C_PLATE)
 	var fs: int = UI.FONT["small"]
-	var head: String = _fit_text(tr("КОМАНДА") if win <= 0 else tr("ПЕРЕКЛИЧКА %d с · [G] — ответить") % win, fs, plate.size.x - 8.0)
+	var head: String = tr("КОМАНДА") if win <= 0 else tr("ПЕРЕКЛИЧКА %d с · [G] — ответить") % win
+	# Товарищей больше, чем строк: «+N» — столько ещё в игре (плашка показывает ближайших).
+	if team_more > 0:
+		head = "%s +%d" % [head, team_more]
+	head = _fit_text(head, fs, plate.size.x - 8.0)
 	draw_string(font, Vector2(x + 4, y + 15), head, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
 			C_BIO if win > 0 else Color(C_LINE, 0.6))
 	y += TEAM_HEAD_H
