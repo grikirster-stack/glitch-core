@@ -54,8 +54,9 @@ func _data() -> void:
 	ok("яблочный пирог сытный, как вишнёвый; хлеб сытнее яйца и плодов; горсть печенья сытнее кокоса",
 			DB.item_food(IDs.I.APPLE_PIE) == DB.item_food(IDs.I.PIE) and DB.item_food(IDs.I.BREAD) > DB.item_food(IDs.I.COCONUT)
 			and DB.item_food(IDs.I.COOKIE) * float(Balance.COOKIE_OUT) > DB.item_food(IDs.I.COCONUT))
-	ok("выпечка печки по номерам: вишнёвый пирог, яблочный, хлеб, печенье", Oven.BAKES == [IDs.I.PIE, IDs.I.APPLE_PIE,
-			IDs.I.BREAD, IDs.I.COOKIE] and Oven.item_of(Oven.BREAD) == IDs.I.BREAD and Oven.out_of(Oven.COOKIE) == Balance.COOKIE_OUT
+	ok("выпечка печки по номерам: вишнёвый пирог, яблочный, хлеб, печенье, блинчики", Oven.BAKES == [IDs.I.PIE,
+			IDs.I.APPLE_PIE, IDs.I.BREAD, IDs.I.COOKIE, IDs.I.PANCAKE] and Oven.item_of(Oven.BREAD) == IDs.I.BREAD
+			and Oven.out_of(Oven.COOKIE) == Balance.COOKIE_OUT
 			and Oven.out_of(Oven.BREAD) == 1 and Oven.out_of(Oven.PIE) == 1)
 	var apple: String = Oven.needs_text("", Oven.APPLE_PIE)
 	var bread: String = Oven.needs_text("", Oven.BREAD)
@@ -68,7 +69,7 @@ func _data() -> void:
 		noted = noted and ItemNotes.about(int(id)) != "" and ItemNotes.how_to_get(int(id)).contains("печке")
 	var paw_step: bool = false
 	for step in ItemNotes.howto(IDs.I.OVEN):
-		paw_step = paw_step or String(step).begins_with("Что в лапе — то и печёт")
+		paw_step = paw_step or String(step).contains("кокос — печенье")
 	ok("у выпечки — «что это» и «где взять», у печки — шаг про лапу", noted and paw_step
 			and ItemNotes.how_to_get(IDs.I.BREAD).contains("мукой в лапе"), ItemNotes.how_to_get(IDs.I.BREAD))
 	var signs: bool = true

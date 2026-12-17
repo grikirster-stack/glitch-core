@@ -36,7 +36,7 @@ const MAX_INTRO: int = 6
 const BIOMES_OK: Array = ["meadow", "snow", "mushroom", "city", "mountains", "hell"]
 const WEATHER_OK: Array = ["auto", "none", "snow", "spores"]
 const WHERE_OK: Array = ["none", "surface", "ground", "cave", "deep"]
-const PLANT_KINDS: Array = ["sakura", "apple", "bush", "palm", "spruce", "mushroom", "rubber", "wheat", "nest"]
+const PLANT_KINDS: Array = ["sakura", "apple", "bush", "palm", "spruce", "mushroom", "rubber", "wheat", "nest", "cow"]
 const MOBS: Array = ["ninja", "worm", "birds", "giant"]
 ## Хранитель (раздел keeper): сколько фраз на случай, областей и клеток в них он держит.
 const KEEPER_PHRASES: int = 6
