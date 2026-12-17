@@ -15453,6 +15453,10 @@ msgid "Зовёт: %s"
 msgstr "Calling: %s"
 
 #: scripts/ui/hud.gd
+msgid "Дорога: %s"
+msgstr "Way to: %s"
+
+#: scripts/ui/hud.gd
 msgid "ИМПУЛЬС"
 msgstr "PULSE"
 
@@ -17005,8 +17009,8 @@ msgid "ЛКМ по предмету — что это и где взять   к�
 msgstr "Click an item — what it is and where to get it   wheel — scroll   J/ESC — close"
 
 #: scripts/ui/journal_panel.gd
-msgid "ЛКМ по строке «?» — покажу дорогу   колесо — листать   J/ESC — закрыть"
-msgstr "Click a “?” line — I'll show the way   wheel — scroll   J/ESC — close"
+msgid "ЛКМ по строке — покажу дорогу   колесо — листать   J/ESC — закрыть"
+msgstr "Click a line — I'll show the way   wheel — scroll   J/ESC — close"
 
 #: scripts/ui/journal_panel.gd
 msgid "МИР «%s»"
@@ -17083,8 +17087,8 @@ msgid "Тап по предмету — что это и где взять   п�
 msgstr "Tap an item — what it is and where to get it   swipe — scroll"
 
 #: scripts/ui/journal_panel.gd
-msgid "Тап по строке «?» — покажу дорогу   палец — листать   × — закрыть"
-msgstr "Tap a “?” line — I'll show the way   swipe — scroll   × — close"
+msgid "Тап по строке — покажу дорогу   палец — листать   × — закрыть"
+msgstr "Tap a line — I'll show the way   swipe — scroll   × — close"
 
 #: scripts/ui/journal_panel.gd
 msgid "Тетрадь схем ›"

@@ -15436,6 +15436,10 @@ msgid "Зовёт: %s"
 msgstr "Memanggil: %s"
 
 #: scripts/ui/hud.gd
+msgid "Дорога: %s"
+msgstr "Jalan ke: %s"
+
+#: scripts/ui/hud.gd
 msgid "ИМПУЛЬС"
 msgstr "DENYUT"
 
@@ -16986,8 +16990,8 @@ msgid "ЛКМ по предмету — что это и где взять   к�
 msgstr "Klik barang — apa itu dan didapat dari mana   roda — gulir   J/ESC — tutup"
 
 #: scripts/ui/journal_panel.gd
-msgid "ЛКМ по строке «?» — покажу дорогу   колесо — листать   J/ESC — закрыть"
-msgstr "Klik baris “?” — kutunjukkan jalannya   roda — gulir   J/ESC — tutup"
+msgid "ЛКМ по строке — покажу дорогу   колесо — листать   J/ESC — закрыть"
+msgstr "Klik baris — kutunjukkan jalannya   roda — gulir   J/ESC — tutup"
 
 #: scripts/ui/journal_panel.gd
 msgid "МИР «%s»"
@@ -17064,8 +17068,8 @@ msgid "Тап по предмету — что это и где взять   п�
 msgstr "Ketuk barang — apa itu dan didapat dari mana   geser — gulir"
 
 #: scripts/ui/journal_panel.gd
-msgid "Тап по строке «?» — покажу дорогу   палец — листать   × — закрыть"
-msgstr "Ketuk baris “?” — kutunjukkan jalannya   geser — gulir   × — tutup"
+msgid "Тап по строке — покажу дорогу   палец — листать   × — закрыть"
+msgstr "Ketuk baris — kutunjukkan jalannya   geser — gulir   × — tutup"
 
 #: scripts/ui/journal_panel.gd
 msgid "Тетрадь схем ›"
