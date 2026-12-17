@@ -20210,6 +20210,10 @@ msgid "Эта смена: %s"
 msgstr "Hoy: %s"
 
 #: scripts/world/farm_board.gd
+msgid "без дела %d %%"
+msgstr "inactivo %d %%"
+
+#: scripts/world/farm_board.gd
 msgid "в пути: вернётся на рассвете с рыбками и письмом"
 msgstr "en camino: vuelve al amanecer con peces y una carta"
 
