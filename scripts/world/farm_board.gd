@@ -401,11 +401,65 @@ static func _orders(boxes: Array) -> Dictionary:
 			if lying >= want:
 				met += 1
 			var item_row: Dictionary = _row(id, Tr.s(DB.item_name(id)), Tr.s("заказ набран") if lying >= want
-					else Tr.s("не хватает %d: несут и делают работники рядом") % (want - lying),
+					else Tr.s("не хватает %d — %s") % [want - lying, order_chain(box, id)],
 					Mark.OK if lying >= want else Mark.IDLE, Tr.s("%d из %d") % [lying, want], box.cell)
 			item_row["place"] = Tr.s("Ящик заказа")
 			rows.append(item_row)
 	return {"title": Tr.s("ЗАКАЗЫ"), "note": (Tr.s("набрано %d из %d") % [met, total]) if total > 0 else "", "rows": rows}
+
+
+## Звено цепочки заказа, на котором встало (#1295, ADR-007, этап 4: «цепочка заказа с узким
+## местом»): кто рядом с ящиком box принесёт вещь id и что ему мешает. Раньше строка говорила
+## одно: «несут и делают работники рядом». Сначала — самое узкое место: нехватка припаса у
+## мастера, потом место без работника, потом «никто не делает», потом — «делает». Читает только
+## то, что клиент знает из записей сети построек (образец и нехватка верстака, работник места).
+static func order_chain(box: OrderBox, id: int) -> String:
+	var best: Array = [99, ""]
+	var near: int = Balance.WORK_CHEST_CELLS
+	var reach: int = Balance.CART_REACH
+	for dy in range(-reach, reach + 1):
+		for dx in range(-reach, reach + 1):
+			var m = World.machines.get(box.cell + Vector2i(dx, dy))
+			if m == null or not is_instance_valid(m) or not (m is Workplace):
+				continue
+			var close: bool = absi(dx) <= near and absi(dy) <= near
+			var w: Workplace = m
+			var step: Array = []
+			if m is WorkBench and close and (m as WorkBench).sample == id:
+				var bench: WorkBench = m
+				if bench.missing != IDs.I.NONE:
+					step = [0, Tr.s("мастеру не хватает: %s") % Tr.lower(Tr.s(DB.item_name(bench.missing)))]
+				else:
+					step = [1, Tr.s("верстаку нужен работник")] if w.worker <= 0 else [3, Tr.s("делает мастер")]
+			elif m is WorkCart and (m as WorkCart).target() == box and (m as WorkCart).source() != null \
+					and ((m as WorkCart).only == IDs.I.NONE or (m as WorkCart).only == id):
+				step = [1, Tr.s("тележке нужен работник")] if w.worker <= 0 else [3, Tr.s("везёт тележка")]
+			elif m is WorkLumber and close and id == IDs.I.LOG:
+				step = [1, Tr.s("лесорубу нужен работник")] if w.worker <= 0 else [3, Tr.s("рубит лесоруб")]
+			elif m is WorkBasket and close and _basket_bears(w, id):
+				step = [1, Tr.s("корзине нужен работник")] if w.worker <= 0 else [3, Tr.s("собирает корзина")]
+			if not step.is_empty() and int(step[0]) < int(best[0]):
+				best = step
+	if int(best[0]) > 2 and World.cableway != null:
+		var s: Vector2i = World.cableway.station_near(box.cell)
+		if s.x >= 0 and Cableway.order_boxes_at(s).has(box):
+			best = [3, Tr.s("везёт гондола")]
+	if int(best[0]) == 99:
+		return Tr.s("рядом никто не делает и не везёт")
+	return String(best[1])
+
+
+## Растёт ли в досягаемости корзины w (BASKET_REACH) растение, чей плод — вещь id.
+static func _basket_bears(w: Workplace, id: int) -> bool:
+	for i in World.plants.size():
+		var pl = World.plants[i]
+		if not is_instance_valid(pl):
+			continue
+		var dc: Vector2i = World.world_to_cell(pl.global_position) - w.cell
+		if absi(dc.x) <= Balance.BASKET_REACH and absi(dc.y) <= Balance.BASKET_REACH \
+				and int(Game._plant_info(i)["item"]) == id:
+			return true
+	return false
 
 
 ## Гондолы линий канатки, у станций которых стоит ящик заказа героя (orders): они возят ему
