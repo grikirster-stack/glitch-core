@@ -220,7 +220,8 @@ static var _places_frame: int = -1000000
 static var places_scans: int = 0
 
 
-## Все рабочие места мира. Место продавца — не постройка: его держит прилавок (Stall.seller).
+## Все рабочие места мира. Место продавца — не постройка: его держит прилавок (Stall.seller); так
+## же место носильщика держит ящик заказа (OrderBox.carrier).
 ##
 ## Список помнится: работа сама находит работника, и спрашивают о местах часто — каждый
 ## простаивающий работник раз в секунду, подсказка свободного места каждый кадр. Перебор всех
@@ -277,6 +278,9 @@ static func _stands(m) -> bool:
 	if m is WorkSeller:
 		var stall = (m as WorkSeller).stall
 		return stall != null and is_instance_valid(stall) and World.machines.get(stall.cell) == stall
+	if m is WorkCarrier:
+		var box = (m as WorkCarrier).box
+		return box != null and is_instance_valid(box) and World.machines.get(box.cell) == box
 	return World.machines.get((m as Workplace).cell) == m
 
 
@@ -292,6 +296,8 @@ static func _scan_places() -> Array:
 			out.append(m)
 		elif m is Stall and (m as Stall).seller != null:
 			out.append((m as Stall).seller)
+		elif m is OrderBox and (m as OrderBox).carrier != null:
+			out.append((m as OrderBox).carrier)
 		elif m is FishPail:
 			_pails.append(m)
 	return out
@@ -325,8 +331,14 @@ static func place_by_worker(at: Vector2) -> Workplace:
 			var m = World.machines.get(c + Vector2i(dx, dy))
 			if m == null or not is_instance_valid(m) or m.is_queued_for_deletion():
 				continue
-			# У прилавка под точкой может стоять его продавец.
-			var w: Workplace = (m as Stall).seller if m is Stall else (m as Workplace)
+			# У прилавка под точкой может стоять его продавец, у ящика заказа — носильщик.
+			var w: Workplace = null
+			if m is Stall:
+				w = (m as Stall).seller
+			elif m is OrderBox:
+				w = (m as OrderBox).carrier
+			else:
+				w = m as Workplace
 			if w != null and w.worker_box().has_point(at):
 				return w
 	return null

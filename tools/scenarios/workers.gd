@@ -332,6 +332,20 @@ func _hints() -> void:
 	twin.why = Workplace.Why.NOTHING
 	worst.append(twin.logic_hint())
 	twin.free()
+	# Носильщик у ящика заказа (ADR-007, этап 2): самое длинное имя, все причины.
+	var crate: OrderBox = MachineBase.create("OrderBox") as OrderBox
+	var carrier: WorkCarrier = crate.carrier
+	worst.append(carrier.logic_hint())
+	carrier.worker = longest + 1
+	carrier.moved = 9999
+	for st in [Workplace.St.WORK, Workplace.St.REST, Workplace.St.SLEEP]:
+		carrier.state = int(st)
+		worst.append(carrier.logic_hint())
+	carrier.state = Workplace.St.IDLE
+	for w in [Workplace.Why.NOTHING, Workplace.Why.DONE]:
+		carrier.why = int(w)
+		worst.append(carrier.logic_hint())
+	crate.free()
 	var pail: FishPail = World.machines.get(Vector2i(_bx + 2, _row)) as FishPail
 	var fish0: int = pail.fish
 	for n in [Balance.PAIL_CAP - 1, Balance.PAIL_CAP]:
