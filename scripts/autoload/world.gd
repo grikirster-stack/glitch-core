@@ -519,6 +519,7 @@ func generate(p_seed: int) -> void:
 
 	# --- 11. Страховка: ничего не должно висеть в воздухе --------------------
 	_fix_floating_trees()
+	_settle_vents()
 
 	# --- 11. Небесный тайник (#60): после деревьев, на своём ГСЧ -----------
 	_place_sky_cache()
@@ -4360,6 +4361,28 @@ func _place_vents(rng: RandomNumberGenerator) -> void:
 			continue
 		vents.append(c)
 		placed += 1
+
+
+## Вентиляции после всех шагов генерации. Озёра-оазисы, деревня, двор и дорога в Мурград
+## строятся поверх готовых пещер, без ГСЧ мира, и могли засыпать вентиляцию или вынуть пол
+## из-под неё: на сиде 68512905 озеро легло на пещеру, и вентиляция осталась в песке под водой
+## (тени из неё выходили в песок; `--test` на таком сиде падал — один мир из 150). Висящую
+## опускаем на пол, как при расстановке; засыпанную или залитую убираем. ГСЧ мира не трогаем:
+## остальные миры на тех же сидах не сдвигаются.
+func _settle_vents() -> void:
+	var kept: Array[Vector2i] = []
+	for v in vents:
+		var c: Vector2i = v
+		if get_tile_v(c) != IDs.T.AIR:
+			continue
+		while c.y < H - 5 and get_tile(c.x, c.y + 1) == IDs.T.AIR:
+			c.y += 1
+		if not DB.tile_solid(get_tile(c.x, c.y + 1)) or kept.has(c):
+			continue
+		kept.append(c)
+	# Тот же массив, а не новый: снимок сохранения держит его по ссылке (Array(vents)).
+	vents.clear()
+	vents.append_array(kept)
 
 
 ## Крюк set_tile: реестры шлюзов и решёток.
