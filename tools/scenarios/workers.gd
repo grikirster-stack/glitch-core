@@ -10,6 +10,7 @@ extends ScenarioBase
 ##    E у копилки кладёт рыбки; чужую копилку не открыть;
 ##  * тележка: из сундука за спиной — в первую постройку впереди; кормушка берёт только
 ##    лакомства; нет сундука за спиной — ждёт;
+##  * табличка работника — своим слоем над котиками (Workplace.TAG_Z);
 ##  * ночью работники спят; снял своё место — работник переезжает на новое;
 ##  * сохранение и записи сети читаются обратно.
 
@@ -65,6 +66,13 @@ func _hire() -> void:
 	ninja._free_cat(player)
 	ok("расколдованный котик остался работать у корзины", basket.worker > 0 and basket.worker_name() != ""
 			and note_has("остался работать"), basket.worker_name())
+	# Табличка (имя и подпись) — своим слоем над котиками: котик соседнего места, что идёт мимо,
+	# её не закрывает (плейтест хозяйства, декабрь 2026).
+	await wait(0.1)
+	var tags: Node2D = basket.get_node_or_null("Tags") as Node2D
+	ok("табличка работника — своим слоем над котиками и героем", tags != null and tags.z_as_relative
+			and tags.z_index == Workplace.TAG_Z and basket.z_index + tags.z_index > player.z_index,
+			"z слоя %d" % (basket.z_index + tags.z_index if tags != null else -1))
 	ninja._update_flags()
 	ok("нанятый не убегает: идёт к корзине уже работником (клиенту — флагом)", ninja.hired == basket.worker - 1
 			and (ninja.flags & NinjaCat.F_HIRED) != 0, "%d" % ninja.hired)

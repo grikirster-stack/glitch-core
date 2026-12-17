@@ -41,6 +41,10 @@ const LABEL_STEP: float = 22.0
 const LABEL_STACK: int = 3
 ## Низ букв имени над спящим работником, px над его лапками.
 const SLEEP_RISE: float = 17.0
+## Таблички (имя и подпись) — своим слоем над котиками: z места + TAG_Z. Котик, что идёт мимо,
+## рисует чужое место, и в одном слое с ним табличка пряталась под ним (плейтест хозяйства,
+## декабрь 2026, «Что не сделано»). Над героем (z 5), под эффектами мира (20) и туманом (30).
+const TAG_Z: int = 3
 
 ## Чьё место: uid профиля (−1 — ничьё, 0 — из одиночной игры), ник для подписи.
 var owner_uid: int = -1
@@ -58,6 +62,10 @@ var moved_day: int = -1
 var trip_cells: Vector2i = Vector2i.ZERO
 var _timer: float = 0.0
 var _trip: float = 1.0
+## Слой табличек работника (TAG_Z) и что он рисует в этот кадр: [[точка имени, имя, точка
+## подписи, подпись], …] — их записывает _draw_worker, слой рисует после места.
+var _tag_layer: Node2D = null
+var _tags: Array = []
 var _pay_t: float = 0.0
 var _mid: bool = false
 var _t: float = 0.0
@@ -996,9 +1004,31 @@ func claim_label() -> Rect2:
 
 ## Перед каждой перерисовкой табличка снимается с учёта: нарисуется — встанет заново
 ## (_draw_worker). Так место без работника, за кадром или в стене чужим табличкам не мешает.
+## Слой табличек рисует то, что записала перерисовка места, — он перерисовывается следом.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_DRAW or what == NOTIFICATION_EXIT_TREE:
 		Workers.label_drop(get_instance_id())
+	if what == NOTIFICATION_DRAW:
+		_tags.clear()
+		if _tag_layer != null:
+			_tag_layer.queue_redraw()
+	elif what == NOTIFICATION_ENTER_TREE and _tag_layer == null:
+		_tag_layer = Node2D.new()
+		_tag_layer.name = "Tags"
+		_tag_layer.z_index = TAG_Z
+		_tag_layer.draw.connect(_draw_tags)
+		add_child.call_deferred(_tag_layer)
+
+
+## Таблички работника слоем над котиками: то, что записал _draw_worker в этот кадр.
+func _draw_tags() -> void:
+	if _tags.is_empty():
+		return
+	_tag_layer.draw_set_transform(draw_offset(), 0.0, Vector2.ONE)
+	for t in _tags:
+		Workers.draw_name(_tag_layer, t[0], String(t[1]))
+		if String(t[3]) != "":
+			Workers.draw_note(_tag_layer, t[2], String(t[3]))
 
 
 ## Рамка работника, что стоит у своего места (ждёт, отдыхает, спит), в px мира; пустая —
@@ -1133,7 +1163,7 @@ func _draw_worker(at: Vector2, face: int, cargo: Color = Color(0, 0, 0, 0), push
 		draw_rect(Rect2(at.x + 5.0, zy, 3.0, 1.0), Color(0.8, 0.9, 1.0, 0.8))
 		draw_rect(Rect2(at.x + 6.0, zy + 1.0, 1.0, 1.0), Color(0.8, 0.9, 1.0, 0.8))
 		draw_rect(Rect2(at.x + 5.0, zy + 2.0, 3.0, 1.0), Color(0.8, 0.9, 1.0, 0.8))
-		Workers.draw_name(self, Vector2(at.x, at.y - SLEEP_RISE - label_lift(at, SLEEP_RISE, "", false)), worker_name())
+		_tags.append([Vector2(at.x, at.y - SLEEP_RISE - label_lift(at, SLEEP_RISE, "", false)), worker_name(), Vector2.ZERO, ""])
 		return
 	var walking: bool = (state == St.WORK or state == St.COME) and not still
 	var carry: bool = cargo.a > 0.0
@@ -1158,9 +1188,9 @@ func _draw_worker(at: Vector2, face: int, cargo: Color = Color(0, 0, 0, 0), push
 	# Чего ждёт — словами над именем: видно без E и без плашки.
 	var note: String = why_short()
 	var lift: float = label_lift(at, 30.0 + roundf(5.0 * k), note, walking)
-	Workers.draw_name(self, Vector2(at.x, at.y - 30.0 - roundf(5.0 * k) - lift), worker_name())
-	if note != "":
-		Workers.draw_note(self, Vector2(at.x, at.y - 30.0 - roundf(16.0 * k) - lift), note)
+	# Рисует слой табличек (_draw_tags): поверх котиков соседних мест.
+	_tags.append([Vector2(at.x, at.y - 30.0 - roundf(5.0 * k) - lift), worker_name(),
+			Vector2(at.x, at.y - 30.0 - roundf(16.0 * k) - lift), note])
 	# Значки состояния — перед мордочкой, за краем головы (она шириной 14).
 	var ix: float = at.x + (13.0 if f > 0.0 else -19.0)
 	if state == St.REST:
