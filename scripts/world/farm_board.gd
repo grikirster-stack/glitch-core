@@ -359,10 +359,24 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 			rows.append(_row(icon, Tr.cap(w.place_name()), free, Mark.IDLE, "", w.cell))
 			continue
 		rows.append(_row(icon, "%s · %s" % [w.worker_name(), w.place_name()], w.state_text(), work_mark(w),
-				w.count_text(), w.cell))
+				work_num(w), w.cell))
 	if rows.is_empty():
 		rows.append(_hint(HINT_WORKERS))
 	return {"title": Tr.s("РАБОТНИКИ"), "note": Tr.s("%d из %d") % [hired, limit], "rows": rows}
+
+
+## Число строки работника: сколько сделал за смену и доля простоя (Workplace.idle_share,
+## ADR-007, этап 0, #1285) — «за смену 12 · без дела 40 %». Раньше доска писала «заторов
+## нет», а работник стоял без дела 79 % смены (ADR-007, § 1).
+static func work_num(w: Workplace) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	var count: String = w.count_text()
+	if count != "":
+		parts.append(count)
+	var idle: int = w.idle_share()
+	if idle >= 0:
+		parts.append(Tr.s("без дела %d %%") % idle)
+	return " · ".join(parts)
 
 
 ## Ящики заказа героя (OrderBox): строка на каждую заказанную вещь — сколько лежит из скольких.

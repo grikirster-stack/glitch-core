@@ -50,13 +50,19 @@ func setup_word() -> String:
 ## Есть ли впереди (не дальше CART_REACH клеток) постройка, куда возят: сундук или то, что
 ## принимает предметы. Рабочие места и копилки тележка проезжает.
 func _has_target() -> bool:
+	return target() != null
+
+
+## Первая постройка впереди (не дальше CART_REACH клеток), куда возят груз (takes_cargo); null —
+## такой нет. По ней же рисуется линия тележки, когда курсор на ней (FarmLinks).
+func target() -> MachineBase:
 	for k in range(1, Balance.CART_REACH + 1):
 		var m = World.machines.get(cell + _ahead() * k)
 		if m == null or not is_instance_valid(m) or m.is_queued_for_deletion() or m is Workplace or m is FishPail:
 			continue
 		if takes_cargo(m):
-			return true
-	return false
+			return m
+	return null
 
 
 ## Постройка, в которую возят груз: сундук или то, что принимает предметы (кормушка, горелка,

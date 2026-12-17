@@ -590,10 +590,16 @@ func _evening_snapshot() -> Dictionary:
 	for tag in _order:
 		if (_m[tag] as Workplace).worker > 0:
 			workers += 1
+	# Доля простоя, как её к вечеру показывает доска хозяйства (Workplace.idle_share, #1285).
+	var idle: Dictionary = {}
+	for tag in _order:
+		var share: int = (_m[tag] as Workplace).idle_share()
+		if share >= 0:
+			idle[tag] = share
 	return {"came": int(st["came"]), "plan": plan, "left": int(st["left"]), "sold": int(st["sold"]),
 			"hearts": int(st["hearts"]), "streak": int(st["streak"]), "stars": Farm.stars(int(st["hearts"])),
 			"mail_orders": orders, "mail_ready": ready.count(true), "moved": moved, "workers": workers,
-			"treasury": FishPail.treasury(_uid), "fish_pond": (_m["удочка"] as WorkRod).fish_n}
+			"treasury": FishPail.treasury(_uid), "fish_pond": (_m["удочка"] as WorkRod).fish_n, "idle": idle}
 
 
 func _close_shift() -> void:
@@ -612,6 +618,11 @@ func _close_shift() -> void:
 			int(row.get("treasury", 0)), int(row.get("fish_pond", 0))])
 	print("  [хоз]   план прилавка: %s | заказы краёв: %s" % [", ".join(PackedStringArray(row.get("plan", []))),
 			", ".join(PackedStringArray(row.get("mail_orders", [])))])
+	var idle: Dictionary = row.get("idle", {})
+	var idle_parts: PackedStringArray = PackedStringArray()
+	for tag in idle.keys():
+		idle_parts.append("%s %d%%" % [String(tag), int(idle[tag])])
+	print("  [хоз]   доска к вечеру, «без дела»: %s" % (", ".join(idle_parts) if not idle_parts.is_empty() else "—"))
 
 
 ## Хозяин раз в смену забирает рыбки из копилок: оставляет зарплату на смену вперёд.

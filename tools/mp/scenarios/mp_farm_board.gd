@@ -4,8 +4,9 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## Хозяйство считает хост. Доску клиент собирает из своих построек (их состояние приходит
 ## хвостом net_state), а книгу рыбок ему шлёт хост (Msg.FARM). Хост ставит клиенту корзину с
 ## работником и копилку, себе — корзину; пишет в книгу клиента продажу, улов и зарплату.
-## Клиент видит на доске своего работника и копилку (корзины хоста нет) и книгу смены; на
-## новой смене сегодняшнее у него становится вчерашним. У хоста на доске — только своя корзина.
+## Клиент видит на доске своего работника и копилку (корзины хоста нет), долю простоя работника
+## (#1285) и книгу смены; на новой смене сегодняшнее у него становится вчерашним, а доля
+## простоя считается заново. У хоста на доске — только своя корзина.
 
 const WAIT: float = 10.0
 const BARS: Array[String] = ["plan", "seen", "next", "rolled", "done"]
@@ -41,6 +42,11 @@ func run_host() -> void:
 	pail.stamp(p0)
 	mine.stamp(Game.local_player)
 	basket.hire(p0, 0)
+	# Доля простоя (#1285): смена давно идёт, без дела — 40 %. Счёт растёт и дальше, но на
+	# десятках секунд доля не сдвинется.
+	basket._shift_day = Game.day_number
+	basket._awake_s = 10000.0
+	basket._idle_s = 4000.0
 	pail.put(5)
 	# Книга клиента: продажа, улов и зарплата (работник берёт рыбку из копилки).
 	Farm.note(uid, "stall", 3)
@@ -105,6 +111,13 @@ func run_client(_i: int) -> void:
 	var rows: Array = _rows(board, "РАБОТНИКИ")
 	ok("c0: на доске — свой работник, корзины хоста нет", rows.size() == 1 and String(rows[0]["name"]) == "%s · корзина" % who
 			and not bool(board["empty"]), str(rows))
+	# Доля простоя (#1285) считается у хоста и приходит байтом записи сети места.
+	var idle_seen: bool = await wait_until(func() -> bool:
+		var b = World.machines.get(basket_c)
+		return b is WorkBasket and (b as WorkBasket).idle_share() == 40, WAIT)
+	var idle_rows: Array = _rows(FarmBoard.build(player), "РАБОТНИКИ")
+	ok("c0: доля простоя пришла от хоста — в числе строки работника", idle_seen and idle_rows.size() == 1
+			and String(idle_rows[0]["num"]).ends_with("без дела 40 %"), str(idle_rows))
 	# Свои постройки рядом с героем — в зоне интереса: строки свежие, пояснения про бледные нет.
 	ok("c0: свои постройки рядом — строки не бледные (аудит § 16)", int(board.get("far", -1)) == 0
 			and not rows.is_empty() and not bool(rows[0].get("far", true)), "вдали %d" % int(board.get("far", -1)))
@@ -129,6 +142,10 @@ func run_client(_i: int) -> void:
 	var rolled: bool = await wait_until(func() -> bool:
 		return _same(Game.farm_led["was"], want) and int(Game.farm_led["now"][Farm.LED_MAIL]) == 4, WAIT)
 	ok("c0: новая смена — сегодняшнее стало вчерашним, почта привезла рыбки", rolled, str(Game.farm_led))
+	var fresh: bool = await wait_until(func() -> bool:
+		var b = World.machines.get(basket_c)
+		return b is WorkBasket and (b as WorkBasket).idle_share() == -1, WAIT)
+	ok("c0: новая смена — доля простоя считается заново, первые секунды её нет", fresh)
 	UI.journal.close()
 	await barrier("rolled")
 	await barrier("done")

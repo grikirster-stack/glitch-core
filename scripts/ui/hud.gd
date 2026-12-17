@@ -626,6 +626,9 @@ var _mark_progress: float = -1.0
 ## Предпросмотр стройки: призрак блока и пунктир луча (BuildFx, в мире).
 const BUILD_FX: Script = preload("res://scripts/ui/build_fx.gd")
 var _build_fx: Node2D = null
+## Рамки и линии хозяйства по наведению (FarmLinks, в мире; ADR-007, этап 0).
+const FARM_LINKS: Script = preload("res://scripts/ui/farm_links.gd")
+var _farm_links: Node2D = null
 ## «Новый цвет!»: найденные цвета (бит 1 << маска), что показываем и сколько ещё.
 var colors_seen: int = 0
 var disc_color: int = 0
@@ -723,6 +726,8 @@ func _ready() -> void:
 	tree_exiting.connect(_drop_world_mark)
 	_build_fx = BUILD_FX.new()
 	get_tree().root.add_child.call_deferred(_build_fx)
+	_farm_links = FARM_LINKS.new()
+	get_tree().root.add_child.call_deferred(_farm_links)
 	colors_seen = Profile.read_colors_seen()
 	_cross = _make_layer(_draw_cross_layer)
 	_card_hit = Control.new()
@@ -831,6 +836,8 @@ func _process(delta: float) -> void:
 	# иначе — только при смене ключа.
 	if _build_fx != null:
 		_build_fx.set("player", player)
+	if _farm_links != null:
+		_farm_links.set("player", player)
 	_update_discovery(delta)
 	var wave_on: bool = _wave_banner_on()
 	if _wave_arrow_on() and _mark != null:
@@ -3209,6 +3216,9 @@ func _drop_world_mark() -> void:
 	if _build_fx != null and is_instance_valid(_build_fx):
 		_build_fx.queue_free()
 	_build_fx = null
+	if _farm_links != null and is_instance_valid(_farm_links):
+		_farm_links.queue_free()
+	_farm_links = null
 
 
 func _redraw_world_mark() -> void:
