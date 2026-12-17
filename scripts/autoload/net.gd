@@ -178,6 +178,9 @@ var join_ms: int = -1
 var sent_bytes: Dictionary = {}
 
 var _peer: ENetMultiplayerPeer = null
+## Пир, чей уход сейчас отыгрывает _on_peer_disconnected (0 — никто): ENet выписывает его из
+## своего списка только после сигнала, и рассылка «всем» из обработчиков ухода шла бы и ему.
+var _leaving: int = 0
 ## Выделенный сервер (--server): хост — только мир, без своего героя-игрока.
 var dedicated: bool = false
 ## Что хост добавляет к ответу на пробу (server_info): {day, st, title, biome}. Ставит тот,
@@ -686,9 +689,13 @@ func _on_peer_disconnected(id: int) -> void:
 		return
 	var info: Dictionary = peers[id]
 	peers.erase(id)
+	# Рассылки отсюда (список игроков, снятый герой, строка товарищам) — без ушедшего: см.
+	# _live_peers.
+	_leaving = id
 	_broadcast_roster()
 	peer_left.emit(id, info)
 	roster_changed.emit()
+	_leaving = 0
 
 
 func _on_connected_to_server() -> void:
@@ -887,6 +894,15 @@ func send_on(channel: int, msg: int, payload: PackedByteArray, peer: int = 0) ->
 			return           # каналы 0–1 — только от хоста
 	var data: PackedByteArray = NetCodec.frame(msg, payload)
 	sent_bytes[msg] = int(sent_bytes.get(msg, 0)) + data.size()
+	if peer == 0 and _leaving != 0 and is_host():
+		# Уход отыгрывается: «всем» — поштучно тем, кто на связи (_live_peers).
+		for target in _live_peers():
+			_rx_send(channel, target, data)
+		return
+	_rx_send(channel, peer, data)
+
+
+func _rx_send(channel: int, peer: int, data: PackedByteArray) -> void:
 	match channel:
 		0:
 			if peer == 0:
@@ -908,6 +924,23 @@ func send_on(channel: int, msg: int, payload: PackedByteArray, peer: int = 0) ->
 				_rx3.rpc(data)
 			else:
 				_rx3.rpc_id(peer, data)
+
+
+## Кто на связи из вошедших. Рассылка «всем» идёт через ENet каждому пиру его списка, а
+## ушедшего он выписывает только после сигнала ухода. Когда выходят многие сразу, выход всех
+## принят за один опрос сети, и каналов нет уже у каждого из них: рассылка из обработчиков
+## ухода сыпала в журнал «Unable to send packet on channel 0, max channels: 0» со стеком на
+## каждого (аудит 2026-12, § 11). Поэтому, пока уход отыгрывается, send_on шлёт «всем»
+## поштучно — этим. В остальное время ушедших в списке ENet нет: их сигналы идут в том же опросе.
+func _live_peers() -> Array[int]:
+	var live: Array[int] = []
+	if _peer == null:
+		return live
+	for id in multiplayer.get_peers():
+		var p: ENetPacketPeer = _peer.get_peer(id)
+		if p != null and p.get_state() == ENetPacketPeer.STATE_CONNECTED:
+			live.append(id)
+	return live
 
 
 @rpc("authority", "call_remote", "reliable", 0)
