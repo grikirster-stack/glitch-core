@@ -18,8 +18,9 @@ extends MachineBase
 ##     и отдаёт заказ из сундука рядом. С ним прилавок работает и без хозяина поблизости: тогда
 ##     приходят только те, чей заказ уже лежит в сундуке, — никто не уходит обиженным.
 ##
-## Покупателей рисует сам прилавок (как нора рисует червя): ни поиска пути, ни мобов.
-## Считает хост; клиенту — хвост net_state. Сердечки, серия и план дня — в Game.farm (Farm).
+## Покупателей рисует сам прилавок (как нора рисует червя): мобов нет, а идут они по полу
+## сбоку от прилавка — по дорожке очереди (lane_of). Считает хост; клиенту — хвост net_state.
+## Сердечки, серия и план дня — в Game.farm (Farm).
 
 ## Покупатель в очереди: подходит, ждёт, уходит довольным (сердечко), просто с покупкой
 ## или ни с чем.
@@ -46,6 +47,25 @@ const BUBBLE_SHIFT: float = 8.0
 const WALK_PX: float = 44.0          ## скорость шага покупателя, px/с
 const ENTER_PX: float = 56.0         ## подходит с такого расстояния за своим местом
 const VIEW_MARGIN: float = 72.0
+## Дорожка очереди (аудит декабря 2026, § 13). Раньше покупатели шли по прямой на высоте
+## прилавка: стена в пятой клетке от него — третий стоял в камне, ступенька — шёл по воздуху
+## или по пояс в земле, яма — шагал над ней. Теперь они идут по полу сбоку от прилавка:
+## ступенька на клетку вверх или вниз — шагом; стена, обрыв, вода, лава — конец дорожки. Дальше
+## конца покупателя не видно: оттуда он выходит и туда уходит дымком, как работник без дороги.
+## Дальше стольких клеток дорожку не ищут: дальше покупатели не ходят (третий подходит со
+## 144 px, уходит до 168 px; 11 клеток — 184 px).
+const LANE_CELLS: int = 11
+## Клеток дорожки хватает на всю очередь: третье место в 88 px, котик шириной 12 px.
+const LANE_NEED: int = 6
+## На короткой дорожке очередь теснее, но не теснее стольких px: котик шириной 12 px.
+const GAP_MIN_PX: float = 14.0
+## Тесная очередь: облачко каждого второго выше на столько px — заказы не закрывают друг друга.
+const BUBBLE_LIFT: float = 22.0
+## Покупатель скрылся за концом дорожки: дымок виден, пока он не отошёл на столько px.
+const SMOKE_PX: float = 24.0
+## На ступеньку вверх котик поднимается за столько px до того, как упрётся в неё носом, и
+## на столько же px отходит от неё, сходя вниз: шагом, а не сквозь угол.
+const STEP_PX: float = 8.0
 
 const C_WOOD: Color = Color("#B07A48")
 const C_WOOD_D: Color = Color("#7A5230")
@@ -96,6 +116,13 @@ var owner_away: bool = false
 var waits_owner: bool = false
 ## О каком покупателе дня хозяину уже сказано «ждут тебя» (день × 16 + номер; _tell_wait).
 var _wait_told: int = -1
+## Пол дорожки очереди: px от середины прилавка вниз до ног в клетках 0…n по стороне side
+## (0 — клетка самого прилавка). Пересчёт — раз в полсекунды, пока есть очередь.
+var _lane: PackedFloat32Array = PackedFloat32Array([8.0])
+## Дорожка упёрлась в стену, обрыв, воду или лаву раньше LANE_CELLS клеток.
+var _lane_cut: bool = false
+var _lane_side: int = 0
+var _lane_t: float = 0.0
 var _next_t: float = 0.0
 var _slow_t: float = 0.0
 var _serve_t: float = 0.0
@@ -460,17 +487,20 @@ func _in_queue(who: int) -> bool:
 	return false
 
 
-## Где встать очереди: с той стороны, где свободнее три клетки у прилавка.
+## Где встать очереди: где дорожка длиннее (хватает на всю очередь — дальше не важно), а при
+## равной — где у прилавка нет построек: котик не стоит перед сундуком. Раньше сторону решали
+## три клетки у прилавка, и очередь уходила в стену в четырёх клетках от него.
 func _free_side() -> int:
 	var score: Array = [0, 0]
 	for i in 2:
 		var s: int = -1 if i == 0 else 1
-		for k in range(1, 4):
-			var c: Vector2i = cell + Vector2i(s * k, 0)
-			if World.get_tile_v(c) == IDs.T.AIR and not World.machines.has(c):
-				score[i] += 1
-			else:
+		var room: int = lane_cells(lane_of(cell, s))
+		var free: int = 0
+		for k in range(1, mini(room, 3) + 1):
+			if World.machines.has(cell + Vector2i(s * k, 0)):
 				break
+			free += 1
+		score[i] = mini(room, LANE_NEED) * 4 + free
 	return 1 if int(score[1]) > int(score[0]) else -1
 
 
@@ -776,27 +806,137 @@ func _on_destroyed() -> void:
 
 # ------------------------------------------------------------------ РИСУНОК
 
-## Место покупателя номер rank в очереди, px от прилавка.
+## Место покупателя номер rank в очереди на просторе, px от прилавка.
 static func place_px(rank: int) -> float:
 	return FIRST_PX + GAP_PX * float(rank)
 
 
+## Шаг очереди, px: на короткой дорожке теснее (не теснее GAP_MIN_PX), чтобы последний
+## стоял на полу, а не в стене.
+func queue_gap() -> float:
+	var room: float = lane_room()
+	if place_px(SLOTS - 1) <= room:
+		return GAP_PX
+	return clampf((room - FIRST_PX) / float(SLOTS - 1), GAP_MIN_PX, GAP_PX)
+
+
+## Место покупателя номер rank в очереди, px от прилавка вдоль дорожки.
+func place_at(rank: int) -> float:
+	return FIRST_PX + queue_gap() * float(rank)
+
+
+## Дорожка очереди от клетки at в сторону s: {"feet": высота ног, px от середины клетки at
+## вниз, в клетках 0…n (0 — сама at); "cut": упёрлась раньше LANE_CELLS клеток}. Покупатель
+## идёт по полу: прямо, на ступеньку вверх (над головой свободно) или вниз на клетку. Стена,
+## обрыв глубже клетки, вода, лава, потолок ниже котика — конец. Постройки не мешают: котик
+## проходит перед сундуком. Считают и хост, и клиент — мир у них один.
+static func lane_of(at: Vector2i, s: int) -> Dictionary:
+	var half: float = float(World.TILE) * 0.5
+	var feet: PackedFloat32Array = PackedFloat32Array([half])
+	var row: int = at.y
+	for k in range(1, LANE_CELLS + 1):
+		var x: int = at.x + s * k
+		if _lane_stands(Vector2i(x, row)):
+			pass
+		elif _lane_stands(Vector2i(x, row - 1)) and _lane_free(Vector2i(x - s, row - 2)):
+			row -= 1
+		elif _lane_free(Vector2i(x, row - 1)) and _lane_stands(Vector2i(x, row + 1)):
+			row += 1
+		else:
+			return {"feet": feet, "cut": true}
+		feet.append(float((row - at.y) * World.TILE) + half)
+	return {"feet": feet, "cut": false}
+
+
+## Сколько клеток дорожки за прилавком (LANE_CELLS — не упёрлась).
+static func lane_cells(lane: Dictionary) -> int:
+	return LANE_CELLS if not bool(lane["cut"]) else (lane["feet"] as PackedFloat32Array).size() - 1
+
+
+## Клетка, где покупатель проходит: не твёрдая, не вода и не лава (дверь домика — можно).
+static func _lane_free(c: Vector2i) -> bool:
+	return WorkerPath.passable(c) and not DB.is_liquid(World.get_tile_v(c))
+
+
+## Покупатель стоит в клетке c: она и клетка над ней свободны (котик выше клетки), под ней пол.
+static func _lane_stands(c: Vector2i) -> bool:
+	return _lane_free(c) and _lane_free(c + Vector2i(0, -1)) and DB.tile_solid(World.get_tile(c.x, c.y + 1))
+
+
+## Пересчитать дорожку очереди: сменилась сторона или прошло полсекунды (герой копает рядом).
+func _lane_update(delta: float) -> void:
+	_lane_t -= delta
+	if _lane_t > 0.0 and _lane_side == side:
+		return
+	_lane_t = 0.5
+	_lane_side = side
+	var lane: Dictionary = lane_of(cell, side)
+	_lane = lane["feet"]
+	_lane_cut = bool(lane["cut"])
+
+
+## Докуда (px от прилавка) покупатель на дорожке виден целиком; дорожка не упёрлась — INF.
+func lane_room() -> float:
+	if not _lane_cut:
+		return INF
+	return float(_lane.size() - 1) * float(World.TILE) + float(World.TILE) * 0.5 - Avatar.SIZE.x * 0.5
+
+
+## Ноги покупателя в x px от прилавка вдоль дорожки (локально). Котик стоит на самом высоком
+## полу под собой (шириной он почти в клетку): к ступеньке вверх он поднимается за STEP_PX до
+## неё, со ступеньки вниз сходит, когда весь над нижним полом. За концом дорожки — её
+## последний пол.
+func lane_point(x: float) -> Vector2:
+	var t: float = float(World.TILE)
+	var u: float = maxf(0.0, x)
+	var n: int = _lane.size() - 1
+	var y: float = _lane[mini(int(u / t + 0.5), n)]
+	var w: float = Avatar.SIZE.x * 0.5
+	for j in n:
+		var a: float = _lane[j]
+		var b: float = _lane[j + 1]
+		if a == b:
+			continue
+		# Сколько px от границы клеток j и j + 1 до середины котика в сторону нижнего пола.
+		# Над верхним полом или дальше подъёма от ступеньки — она котика не держит.
+		var into: float = (float(j) + 0.5) * t - u if a > b else u - (float(j) + 0.5) * t
+		if into < 0.0 or into >= w + STEP_PX:
+			continue
+		y = minf(y, lerpf(minf(a, b), maxf(a, b), smoothstep(w, w + STEP_PX, into)))
+	return Vector2(float(side) * u, y)
+
+
+## Где покупатель c: {"at": ноги (локально); "shown": стоит на дорожке и виден; "smoke":
+## идёт и только что скрылся за её концом (или выходит оттуда) — там дымок; "edge": ноги у
+## конца дорожки — там дымок и заказ того, кто ждёт за концом}.
+func customer_spot(c: Dictionary) -> Dictionary:
+	var x: float = maxf(0.0, float(c["x"]))
+	var room: float = lane_room()
+	var at: Vector2 = lane_point(x)
+	if x <= room:
+		return {"at": at, "shown": true, "smoke": false, "edge": at}
+	return {"at": at, "shown": false, "smoke": x <= room + SMOKE_PX and int(c["st"]) != Cs.WAIT,
+			"edge": lane_point(room)}
+
+
 ## Шаги покупателей (и у хоста, и у клиента): к своему месту в очереди, уходящие — прочь.
+## Подходят по дорожке очереди; короткая дорожка — встают теснее, лишние ждут за её концом.
 func _walk(delta: float) -> void:
 	if queue.is_empty():
 		return
+	_lane_update(delta)
 	var rank: int = 0
 	for c in queue:
 		var st: int = int(c["st"])
 		if st == Cs.ARRIVE or st == Cs.WAIT:
-			var goal: float = place_px(rank)
+			var goal: float = place_at(rank)
 			rank += 1
 			if float(c["x"]) < 0.0:
 				c["x"] = goal + (ENTER_PX if st == Cs.ARRIVE else 0.0)
 			c["x"] = move_toward(float(c["x"]), goal, WALK_PX * delta)
 		else:
 			if float(c["x"]) < 0.0:
-				c["x"] = place_px(rank)
+				c["x"] = place_at(rank)
 			c["x"] = float(c["x"]) + WALK_PX * delta
 
 
@@ -815,10 +955,31 @@ func _draw() -> void:
 		return
 	_draw_stars(s)
 	var shown: bool = false
+	# Тесная очередь (короткая дорожка): облачко каждого второго выше — заказы видны все.
+	var tight: bool = queue_gap() < GAP_PX
+	var rank: int = 0
 	for c in queue:
-		var at: Vector2 = Vector2(float(side) * maxf(0.0, float(c["x"])), 8.0)
-		if _in_view(at):
-			_draw_customer(c, at)
+		var st: int = int(c["st"])
+		var mine: int = rank
+		if st == Cs.ARRIVE or st == Cs.WAIT:
+			rank += 1
+		var spot: Dictionary = customer_spot(c)
+		if bool(spot["shown"]):
+			if _in_view(spot["at"]):
+				_draw_customer(c, spot["at"], BUBBLE_LIFT if tight and mine % 2 == 1 else 0.0)
+				shown = true
+			continue
+		# За концом дорожки (за стеной, за обрывом) котика не видно. Только что скрылся или
+		# выходит оттуда — дымок у края; ждёт там своей очереди (дорожка коротка на всех) —
+		# его заказ над краем, выше заказов тех, кто стоит на дорожке.
+		var edge: Vector2 = spot["edge"]
+		if not _in_view(edge):
+			continue
+		if bool(spot["smoke"]):
+			Workplace.draw_smoke(self, edge, _t)
+			shown = true
+		if st == Cs.WAIT:
+			_draw_bubble(c, edge, BUBBLE_LIFT * float(mine))
 			shown = true
 	if not shown and not forecast.is_empty():
 		_draw_forecast()
@@ -928,9 +1089,9 @@ func _draw_forecast() -> void:
 			draw_texture_rect(tex, Rect2(x0 + 15.0 + float(k) * 18.0, y + 2.0, 16.0, 16.0), false)
 
 
-## Покупатель: котик лицом к прилавку, над ним — облачко с товаром и полоска терпения;
-## уходящий — с рыбкой и сердечком или ни с чем.
-func _draw_customer(c: Dictionary, at: Vector2) -> void:
+## Покупатель: котик лицом к прилавку, над ним — облачко с товаром и полоска терпения
+## (lift — на сколько px облачко выше обычного); уходящий — с рыбкой и сердечком или ни с чем.
+func _draw_customer(c: Dictionary, at: Vector2, lift: float = 0.0) -> void:
 	var st: int = int(c["st"])
 	var leaving: bool = st == Cs.HAPPY or st == Cs.OK or st == Cs.SAD
 	var walking: bool = leaving or st == Cs.ARRIVE
@@ -966,16 +1127,21 @@ func _draw_customer(c: Dictionary, at: Vector2) -> void:
 			draw_rect(Rect2(hx + 1.0, hy + 3.0, 4.0, 1.0), C_HEART)
 			draw_rect(Rect2(hx + 2.0, hy + 4.0, 2.0, 1.0), C_HEART)
 		return
-	# Облачко заказа: значок товара и число; над ним — полоска терпения. Облачко сдвинуто
-	# от прилавка, чтобы не закрывать его звёзды и флажок серии.
+	_draw_bubble(c, at, lift)
+
+
+## Облачко заказа над ногами at: значок товара и число; над ним — полоска терпения. Облачко
+## сдвинуто от прилавка, чтобы не закрывать его звёзды и флажок серии; lift — ещё выше на
+## столько px (тесная очередь), хвостик тогда длиннее и всё так же смотрит на котика.
+func _draw_bubble(c: Dictionary, at: Vector2, lift: float) -> void:
 	var num: String = "%d" % int(c["n"])
 	var bw: float = 16.0 + 2.0 + PixelCanvas.glyphs_width(num, 2.0) + 3.0
 	var bx: float = roundf(at.x + float(side) * BUBBLE_SHIFT - bw * 0.5)
-	var by: float = top - 20.0
+	var by: float = roundf(at.y - 31.0 - 20.0 - lift)
 	draw_rect(Rect2(bx - 1.0, by - 1.0, bw + 2.0, 20.0), C_OUT)
 	draw_rect(Rect2(bx, by, bw, 18.0), C_CLOTH)
 	draw_rect(Rect2(at.x - 1.0, by + 19.0, 3.0, 1.0), C_OUT)
-	draw_rect(Rect2(at.x, by + 20.0, 1.0, 1.0), C_OUT)
+	draw_rect(Rect2(at.x, by + 20.0, 1.0, 1.0 + lift), C_OUT)
 	var tex: Texture2D = DB.item_texture(int(c["id"]))
 	if tex != null:
 		draw_texture_rect(tex, Rect2(bx + 1.0, by + 1.0, 16.0, 16.0), false)

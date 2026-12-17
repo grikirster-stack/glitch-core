@@ -33,6 +33,7 @@ func run() -> void:
 	await wait(0.3)
 	_recipe()
 	_rules()
+	_marks()
 	await _first_day()
 	await _flight()
 	await _fuel_and_till()
@@ -49,6 +50,25 @@ func _place(kind: String, dx: int) -> MachineBase:
 	if m != null and m.has_method("stamp"):
 		m.call("stamp", player)
 	return m
+
+
+## Значок края на доске (аудит декабря 2026, § 15): у шести краёв свои, 7×7 и все разные.
+## Край без значка (новый) рисуется прежним квадратиком — о нём строка в журнале прогона.
+func _marks() -> void:
+	var six: Array = [Biomes.MEADOW, Biomes.SNOW, Biomes.MUSHROOM, Biomes.CITY, Biomes.MOUNTAINS, Biomes.HELL]
+	var seen: Dictionary = {}
+	var shaped: bool = true
+	for b in six:
+		var pat: Array = Biomes.MARKS.get(b, [])
+		shaped = shaped and pat.size() == 7 and "".join(pat).replace(".", "") != ""
+		for row in pat:
+			shaped = shaped and String(row).length() == 7
+		seen["/".join(pat)] = true
+	ok("у каждого края свой значок 7×7 на доске почты: дерево, снежинка, гриб, домик, горы, пламя",
+			shaped and seen.size() == six.size(), "разных значков %d из %d" % [seen.size(), six.size()])
+	for b in Biomes.ORDER:
+		if not Biomes.MARKS.has(b):
+			print("  [почта] у края «%s» значка нет — на доске квадратик его цвета" % b)
 
 
 func _pad() -> MailPad:
