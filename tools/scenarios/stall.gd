@@ -5,8 +5,8 @@ extends ScenarioBase
 ##    «половинки»), план дня по звёздам, местные плоды; пирог без запаса спрашивают только
 ##    в Городе, в остальных краях он — товар «с полки»;
 ##    доход за смену — не больше 75 % обычного;
-##  * покупатель приходит, ждёт с полоской терпения; товар из рюкзака отдаёт E, из сундука
-##    рядом покупатель берёт сам;
+##  * покупатель приходит, ждёт с полоской терпения; товар из рюкзака отдаёт E, из сундуков
+##    рядом покупатель берёт сам — сундуки считаются вместе, ближние пустеют первыми (#1281);
 ##  * зелёная полоска — сердечко и серия, жёлтая — только рыбки, ушёл — серия обрывается,
 ##    третий ушедший за день уносит сердечко;
 ##  * все покупатели дня пришли — прогноз на завтра, и завтра спрашивают именно это;
@@ -213,19 +213,30 @@ func _by_hand() -> void:
 func _from_chest() -> void:
 	var stall: Stall = _stall()
 	var chest: Chest = _place("Chest", 7) as Chest
+	# Второй сундук — на клетку дальше от прилавка. Заказ разложен по двум так, что ни в одном
+	# его не хватает: прилавок считает товар во всех сундуках рядом вместе, как ракета (#1281).
+	var far: Chest = _place("Chest", 8) as Chest
 	var next: Array = (_farm()["plan"] as Array)[int(_farm()["came"])]
-	chest.receive_item(int(next[0]), int(next[1]) + 2)
+	var id: int = int(next[0])
+	var n: int = int(next[1])
+	chest.receive_item(id, n - 2)
+	far.receive_item(id, 4)
+	ok("заказ разложен по двум сундукам: ни в одном не хватает, вместе — с запасом", n > 4
+			and int(stall.stock().get(id, 0)) == n + 2, "просят %d, в сундуках %d" % [n, int(stall.stock().get(id, 0))])
 	var notes0: int = UI.hud.notes.size()
 	var c: Dictionary = await _next_customer(stall)
 	var sold: bool = await wait_until(func() -> bool: return int(c["st"]) == Stall.Cs.HAPPY, Balance.STALL_SERVE + 2.0)
-	ok("товар в сундуке рядом — покупатель берёт сам и платит", sold and chest_count(chest, int(next[0])) == 2
-			and int(_farm()["hearts"]) == 2 and int(_farm()["streak"]) == 2, "в сундуке %d" % chest_count(chest, int(next[0])))
+	ok("товар в сундуках рядом — покупатель берёт сам из обоих, ближний пустеет первым, и платит", sold
+			and chest_count(chest, id) == 0 and chest_count(far, id) == 2
+			and int(_farm()["hearts"]) == 2 and int(_farm()["streak"]) == 2,
+			"в ближнем %d, в дальнем %d" % [chest_count(chest, id), chest_count(far, id)])
 	var told: bool = false
 	for i in range(notes0, UI.hud.notes.size()):
 		if String(UI.hud.notes[i].get("text", "")).contains("У прилавка"):
 			told = true
-	ok("товар был в сундуке — хозяина не дёргают строкой «у прилавка»", not told)
+	ok("товар был в сундуках — хозяина не дёргают строкой «у прилавка»", not told)
 	chest_take_all(chest)
+	remove_machine(far.cell)
 	await _queue_empty(stall)
 
 
@@ -427,6 +438,8 @@ func _aside() -> void:
 	var flowers: Array = [IDs.I.FLOWER, 6, 1]
 	var coal: Array = [IDs.I.COAL, 5, 1]
 	var logs: Array = [IDs.I.LOG, 8, 1]
+	# Уголь — в двух сундуках, три и два: без хозяина за ним приходят, как за пятью в одном (#1281).
+	var side: Chest = _place("Chest", 8) as Chest
 	chest_take_all(chest)
 	stall.queue.clear()
 	stall._next_t = 999.0
@@ -439,7 +452,8 @@ func _aside() -> void:
 	st["hearts"] = 0
 	st["streak"] = 0
 	st["half"] = 0
-	chest.receive_item(IDs.I.COAL, 5)
+	chest.receive_item(IDs.I.COAL, 3)
+	side.receive_item(IDs.I.COAL, 2)
 	await _stand(away)
 	ok("хозяин в %d клетках от прилавка: открыто, но встречать покупателей некому" % (Balance.STALL_AT_CELLS + 1),
 			stall.why == Stall.Why.OPEN and stall.owner_away and not stall.remote and not stall.waits_owner,
@@ -448,9 +462,11 @@ func _aside() -> void:
 	var c: Dictionary = await _next_customer(stall)
 	var sold: bool = await wait_until(func() -> bool: return int(c.get("st", 0)) == Stall.Cs.HAPPY,
 			Balance.STALL_SERVE + 2.0)
-	ok("без хозяина приходит тот, чей заказ в сундуке, — хоть по плану он второй; берёт сам, сердечко есть",
+	ok("без хозяина приходит тот, чей заказ в сундуках, — хоть по плану он второй; берёт сам из обоих, сердечко есть",
 			sold and int(c.get("id", 0)) == IDs.I.COAL and bool(c.get("solo", false))
-			and chest_count(chest, IDs.I.COAL) == 0 and int(st["hearts"]) == 1 and int(st["came"]) == 1, str(c))
+			and chest_count(chest, IDs.I.COAL) == 0 and chest_count(side, IDs.I.COAL) == 0
+			and int(st["hearts"]) == 1 and int(st["came"]) == 1, str(c))
+	remove_machine(side.cell)
 	ok("план дня никого не потерял: цветы, уголь и брёвна — впереди, в прежнем порядке",
 			st["plan"] == [coal, flowers, coal, logs], str(st["plan"]))
 	await _queue_empty(stall)

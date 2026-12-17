@@ -740,7 +740,7 @@ func _net_and_save() -> void:
 	# Соседи берут из ящика заказа, как из сундука: покупатель у прилавка и ракета.
 	var stall: Stall = _place("Stall", 7) as Stall
 	ok("прилавок рядом видит товар в ящике заказа: покупатель возьмёт его сам", stall != null
-			and stall._chest_with(IDs.I.GLASS, 5) == box and int(stall.stock().get(IDs.I.GLASS, 0)) == 5
+			and stall.goods(IDs.I.GLASS) == 5 and stall._stores().has(box) and int(stall.stock().get(IDs.I.GLASS, 0)) == 5
 			and Workplace.chests_near(stall.cell, true).has(box))
 	remove_machine(stall.cell)
 	Game.farm.clear()
