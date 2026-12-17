@@ -21481,6 +21481,10 @@ msgid "Мур-мур, какая ты умница! Вот тебе из сад�
 msgstr "Mrr-mrr, que esperteza! Tome algo da horta."
 
 #: scripts/world/village.gd
+msgid "Мур-мяу! Давай вырастим грибной сад у моего дома! Споры падают, когда рубишь гигантский гриб."
+msgstr "Rrr-miau! Vamos cultivar um jardim de cogumelos perto da minha casa! Os esporos caem quando você corta um cogumelo gigante."
+
+#: scripts/world/village.gd
 msgid "Мур-р, внучек! Ядро опять глючит — тени лезут по ночам."
 msgstr "Mrrr, meu bem! O Núcleo está falhando de novo — as sombras saem à noite."
 
@@ -21600,6 +21604,10 @@ msgstr "Você é um explorador de verdade! Tome um achado."
 #: scripts/world/village.gd
 msgid "Уголёк-разведчик"
 msgstr "Carvãozinho, o explorador"
+
+#: scripts/world/village.gd
+msgid "Ура, споры! Сажаю их рядом с домом — скоро тут вырастет грибной сад."
+msgstr "Oba, esporos! Vou plantá-los perto de casa — logo vai crescer aqui um jardim de cogumelos."
 
 #: scripts/world/village.gd
 msgid "Хвать! Постой, а бубенчик-то котика!"

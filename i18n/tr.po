@@ -21481,6 +21481,10 @@ msgid "Мур-мур, какая ты умница! Вот тебе из сад�
 msgstr "Mır-mır, ne akıllısın sen! Al, bahçemden."
 
 #: scripts/world/village.gd
+msgid "Мур-мяу! Давай вырастим грибной сад у моего дома! Споры падают, когда рубишь гигантский гриб."
+msgstr "Mırr-miyav! Evimin yanında bir mantar bahçesi yetiştirelim! Dev mantarı kesince sporlar düşer."
+
+#: scripts/world/village.gd
 msgid "Мур-р, внучек! Ядро опять глючит — тени лезут по ночам."
 msgstr "Mırr, yavrum! Çekirdek yine tekliyor — gölgeler geceleri sokuluyor."
 
@@ -21600,6 +21604,10 @@ msgstr "Sen gerçek bir kâşifsin! Al, bir buluntu."
 #: scripts/world/village.gd
 msgid "Уголёк-разведчик"
 msgstr "Kâşif Karabaş"
+
+#: scripts/world/village.gd
+msgid "Ура, споры! Сажаю их рядом с домом — скоро тут вырастет грибной сад."
+msgstr "Yaşasın, sporlar! Onları evin yanına ekiyorum — yakında burada bir mantar bahçesi büyüyecek."
 
 #: scripts/world/village.gd
 msgid "Хвать! Постой, а бубенчик-то котика!"

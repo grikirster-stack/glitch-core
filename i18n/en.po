@@ -21481,6 +21481,10 @@ msgid "Мур-мур, какая ты умница! Вот тебе из сад�
 msgstr "Purr-purr, how clever you are! Here's something from the garden."
 
 #: scripts/world/village.gd
+msgid "Мур-мяу! Давай вырастим грибной сад у моего дома! Споры падают, когда рубишь гигантский гриб."
+msgstr "Purr-meow! Let's grow a mushroom garden by my house! Spores drop when you chop a giant mushroom."
+
+#: scripts/world/village.gd
 msgid "Мур-р, внучек! Ядро опять глючит — тени лезут по ночам."
 msgstr "Purr, little one! The Core is glitching again — shadows creep out at night."
 
@@ -21600,6 +21604,10 @@ msgstr "You're a real scout! Here's a find for you."
 #: scripts/world/village.gd
 msgid "Уголёк-разведчик"
 msgstr "Sooty the Scout"
+
+#: scripts/world/village.gd
+msgid "Ура, споры! Сажаю их рядом с домом — скоро тут вырастет грибной сад."
+msgstr "Hooray, spores! I'm planting them by the house — a mushroom garden will grow here soon."
 
 #: scripts/world/village.gd
 msgid "Хвать! Постой, а бубенчик-то котика!"
