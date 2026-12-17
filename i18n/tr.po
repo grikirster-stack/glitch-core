@@ -20256,8 +20256,20 @@ msgid "в рейсе под землёй"
 msgstr "yer altında seferde"
 
 #: scripts/world/farm_board.gd
+msgid "везёт гондола"
+msgstr "gondol getiriyor"
+
+#: scripts/world/farm_board.gd
+msgid "везёт тележка"
+msgstr "el arabası getiriyor"
+
+#: scripts/world/farm_board.gd
 msgid "везёт: %s"
 msgstr "taşıyor: %s"
+
+#: scripts/world/farm_board.gd
+msgid "верстаку нужен работник"
+msgstr "çalışma masasına işçi lazım"
 
 #: scripts/world/farm_board.gd
 msgid "все звёзды твои"
@@ -20274,6 +20286,10 @@ msgstr "%d. komutta durdu — %s: şeridi düzelt"
 #: scripts/world/farm_board.gd
 msgid "голоден и спит: положи лакомство в кормушку"
 msgstr "aç ve uyuyor: yemliğe atıştırmalık koy"
+
+#: scripts/world/farm_board.gd
+msgid "делает мастер"
+msgstr "usta yapıyor"
 
 #: scripts/world/farm_board.gd
 msgid "дома, доволен"
@@ -20336,8 +20352,20 @@ msgid "идут: %d"
 msgstr "çalışan: %d"
 
 #: scripts/world/farm_board.gd
+msgid "корзине нужен работник"
+msgstr "sepete işçi lazım"
+
+#: scripts/world/farm_board.gd
 msgid "лента пройдена: ждёт пуска"
 msgstr "şerit bitti: başlatılmayı bekliyor"
+
+#: scripts/world/farm_board.gd
+msgid "лесорубу нужен работник"
+msgstr "oduncuya işçi lazım"
+
+#: scripts/world/farm_board.gd
+msgid "мастеру не хватает: %s"
+msgstr "ustanın eksiği: %s"
 
 #: scripts/world/farm_board.gd
 msgid "мелко, рыбе негде жить: нужен водоём побольше"
@@ -20356,8 +20384,8 @@ msgid "набрано %d из %d"
 msgstr "toplanan: %d / %d"
 
 #: scripts/world/farm_board.gd
-msgid "не хватает %d: несут и делают работники рядом"
-msgstr "%d eksik: yakındaki işçiler getirir ve yapar"
+msgid "не хватает %d — %s"
+msgstr "%d eksik — %s"
 
 #: scripts/world/farm_board.gd
 msgid "образец — %s: не хватает — %s"
@@ -20424,6 +20452,10 @@ msgid "рейсов %d"
 msgstr "sefer: %d"
 
 #: scripts/world/farm_board.gd
+msgid "рубит лесоруб"
+msgstr "oduncu kesiyor"
+
+#: scripts/world/farm_board.gd
 msgid "рыбалка"
 msgstr "balıkçılık"
 
@@ -20444,6 +20476,10 @@ msgid "рядом нет воды: переставь удочку к берег
 msgstr "yakında su yok: oltayı kıyıya taşı"
 
 #: scripts/world/farm_board.gd
+msgid "рядом никто не делает и не везёт"
+msgstr "yakında kimse yapmıyor, getirmiyor"
+
+#: scripts/world/farm_board.gd
 msgid "свободна: рыбачь сам — или %s"
 msgstr "boş: kendin balık tut — ya da %s"
 
@@ -20456,12 +20492,20 @@ msgid "серия %d, рыбок %s"
 msgstr "seri %d, balık %s"
 
 #: scripts/world/farm_board.gd
+msgid "собирает корзина"
+msgstr "sepet topluyor"
+
+#: scripts/world/farm_board.gd
 msgid "стоит без луча: позови её к опоре или включи автоматику лучом"
 msgstr "duruyor, ışın yok: onu bir direğe çağır ya da ışınla otomatiği aç"
 
 #: scripts/world/farm_board.gd
 msgid "стоит с грузом без луча: позови её к опоре или включи автоматику лучом"
 msgstr "yükle duruyor, ışın yok: onu bir direğe çağır ya da ışınla otomatiği aç"
+
+#: scripts/world/farm_board.gd
+msgid "тележке нужен работник"
+msgstr "el arabasına işçi lazım"
 
 #: scripts/world/farm_board.gd
 msgid "уже в сундуке"

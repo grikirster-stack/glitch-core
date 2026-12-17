@@ -20256,8 +20256,20 @@ msgid "в рейсе под землёй"
 msgstr "on a trip underground"
 
 #: scripts/world/farm_board.gd
+msgid "везёт гондола"
+msgstr "the gondola is bringing it"
+
+#: scripts/world/farm_board.gd
+msgid "везёт тележка"
+msgstr "the cart is bringing it"
+
+#: scripts/world/farm_board.gd
 msgid "везёт: %s"
 msgstr "carrying: %s"
+
+#: scripts/world/farm_board.gd
+msgid "верстаку нужен работник"
+msgstr "the workbench needs a worker"
 
 #: scripts/world/farm_board.gd
 msgid "все звёзды твои"
@@ -20274,6 +20286,10 @@ msgstr "stopped at command %d — %s: fix the tape"
 #: scripts/world/farm_board.gd
 msgid "голоден и спит: положи лакомство в кормушку"
 msgstr "hungry and asleep: put a treat in the feeder"
+
+#: scripts/world/farm_board.gd
+msgid "делает мастер"
+msgstr "the crafter is making it"
 
 #: scripts/world/farm_board.gd
 msgid "дома, доволен"
@@ -20336,8 +20352,20 @@ msgid "идут: %d"
 msgstr "running: %d"
 
 #: scripts/world/farm_board.gd
+msgid "корзине нужен работник"
+msgstr "the basket needs a worker"
+
+#: scripts/world/farm_board.gd
 msgid "лента пройдена: ждёт пуска"
 msgstr "tape finished: waiting for start"
+
+#: scripts/world/farm_board.gd
+msgid "лесорубу нужен работник"
+msgstr "the lumberjack needs a worker"
+
+#: scripts/world/farm_board.gd
+msgid "мастеру не хватает: %s"
+msgstr "the crafter lacks: %s"
 
 #: scripts/world/farm_board.gd
 msgid "мелко, рыбе негде жить: нужен водоём побольше"
@@ -20356,8 +20384,8 @@ msgid "набрано %d из %d"
 msgstr "complete: %d of %d"
 
 #: scripts/world/farm_board.gd
-msgid "не хватает %d: несут и делают работники рядом"
-msgstr "%d missing: workers nearby bring and make it"
+msgid "не хватает %d — %s"
+msgstr "missing %d — %s"
 
 #: scripts/world/farm_board.gd
 msgid "образец — %s: не хватает — %s"
@@ -20424,6 +20452,10 @@ msgid "рейсов %d"
 msgstr "trips: %d"
 
 #: scripts/world/farm_board.gd
+msgid "рубит лесоруб"
+msgstr "the lumberjack is chopping"
+
+#: scripts/world/farm_board.gd
 msgid "рыбалка"
 msgstr "fishing"
 
@@ -20444,6 +20476,10 @@ msgid "рядом нет воды: переставь удочку к берег
 msgstr "no water nearby: move the rod to the shore"
 
 #: scripts/world/farm_board.gd
+msgid "рядом никто не делает и не везёт"
+msgstr "nobody nearby makes or brings it"
+
+#: scripts/world/farm_board.gd
 msgid "свободна: рыбачь сам — или %s"
 msgstr "free: fish yourself — or %s"
 
@@ -20456,12 +20492,20 @@ msgid "серия %d, рыбок %s"
 msgstr "streak %d, fish %s"
 
 #: scripts/world/farm_board.gd
+msgid "собирает корзина"
+msgstr "the basket is picking"
+
+#: scripts/world/farm_board.gd
 msgid "стоит без луча: позови её к опоре или включи автоматику лучом"
 msgstr "stopped, no beam: call it to a pylon or turn on the automation with a beam"
 
 #: scripts/world/farm_board.gd
 msgid "стоит с грузом без луча: позови её к опоре или включи автоматику лучом"
 msgstr "stopped with cargo, no beam: call it to a pylon or turn on the automation with a beam"
+
+#: scripts/world/farm_board.gd
+msgid "тележке нужен работник"
+msgstr "the cart needs a worker"
 
 #: scripts/world/farm_board.gd
 msgid "уже в сундуке"
