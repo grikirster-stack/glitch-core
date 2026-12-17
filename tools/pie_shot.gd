@@ -7,6 +7,8 @@ extends SceneTree
 ##     [--biome=snow] [--zoom=4] [--bakery]
 ## --bakery — кадр «Пекарня» (#1203): три печки пекут хлеб, яблочный пирог и печенье, перед
 ## каждой на траве — её выпечка; герой с мукой в лапе (docs/img/shots/bakery.png).
+## --milk — кадр «Молоко и блинчики» (#1216): коровка-котик с молоком на лугу, герой с молоком в
+## лапе, печка печёт блинчики, рядом стопка (docs/img/shots/milk.png).
 
 const HARD_LIMIT: float = 25.0
 ## Ровная полянка под кадр: столько клеток в ширину.
@@ -17,6 +19,7 @@ var _out: String = ""
 var _biome: String = ""
 var _zoom: float = 4.0
 var _bakery: bool = false
+var _milk: bool = false
 
 
 func _initialize() -> void:
@@ -29,8 +32,10 @@ func _initialize() -> void:
 			_zoom = float(a.substr(7))
 		elif a == "--bakery":
 			_bakery = true
+		elif a == "--milk":
+			_milk = true
 	if _out == "":
-		_out = "res://docs/img/shots/bakery.png" if _bakery else "res://docs/img/shots/pie.png"
+		_out = "res://docs/img/shots/milk.png" if _milk else ("res://docs/img/shots/bakery.png" if _bakery else "res://docs/img/shots/pie.png")
 	if DisplayServer.get_name() == "headless":
 		print("pie_shot: headless не рендерит — нужен прогон с окном за экраном")
 		quit(1)
@@ -88,6 +93,9 @@ func _run() -> void:
 			p.alive = false
 	if _bakery:
 		await _bakery_shot(world, game, x0, g)
+		return
+	if _milk:
+		await _milk_shot(world, game, x0, g)
 		return
 	# Слева направо: спелые колоски, срезанные (один колос), росток, гнездо со сторожем,
 	# герой, печка с сундуком.
@@ -195,6 +203,56 @@ func _bakery_shot(world: Node, game: Node, x0: int, g: int) -> void:
 	var err: int = img.save_png(path)
 	print("pie_shot: %s (%d) %dx%d, печётся %d из 3" % [path, err, img.get_width(), img.get_height(), hot])
 	quit(0 if err == OK and hot == bakes.size() else 1)
+
+
+## Кадр «Молоко и блинчики» (#1216): коровка-котик с молоком (над спиной капелька), герой с
+## молоком в лапе, печка печёт блинчики, у печки — стопка блинчиков.
+func _milk_shot(world: Node, game: Node, x0: int, g: int) -> void:
+	var cow = world._add_plant("cow", x0 + 4, g)
+	var ripe = world._add_plant("wheat", x0 + 1, g)
+	game._ensure_flora()
+	game.flora[cow.index] = 1
+	game.flora[ripe.index] = 3
+	var mb: GDScript = load("res://scripts/machines/machine_base.gd")
+	var oven_script: GDScript = load("res://scripts/machines/oven.gd")
+	var item_script: GDScript = load("res://scripts/entities/item_entity.gd")
+	var c: Vector2i = Vector2i(x0 + 14, g - 1)
+	if not mb.place_machine("Oven", c):
+		push_error("pie_shot: печка не встала")
+		quit(1)
+		return
+	var oven = world.machines[c]
+	oven.bake = int(oven_script.PANCAKES)
+	oven.stock = {IDs.I.FLOUR: 2, IDs.I.EGG: 2, IDs.I.MILK: 2, IDs.I.COAL: 2}
+	oven._start()
+	oven.job = Balance.OVEN_BAKE_TIME * 0.5
+	oven.progress = 0.5
+	oven.set_process(false)   # в кадре так и печётся
+	item_script.drop(IDs.I.PANCAKE, Balance.PANCAKE_OUT, world.cell_to_world(Vector2i(c.x + 1, g - 1)) + Vector2(0.0, -2.0))
+	var player: Node2D = current_scene.get("player")
+	if player != null:
+		# Не ближе пяти клеток к блинчикам: ближе их притянет к герою (ItemEntity, магнит).
+		player.global_position = world.cell_to_world(Vector2i(x0 + 9, g - 1))
+		player.set("facing", -1)
+		player.set("look", Profile.DEFAULT_LOOK)
+		player.inv.add(IDs.I.MILK, 1)
+		for i in player.inv.hotbar_size:
+			if not player.inv.slots[i].is_empty() and int(player.inv.slots[i].id) == IDs.I.MILK:
+				player.inv.selected = i
+		world.reveal_around(Vector2i(x0 + GLADE / 2, g), 40)
+		_frame(player, world.cell_to_world(Vector2i(x0 + 9, g - 3)))
+	var ui: Node = root.get_node_or_null("UI")
+	var hud: Node = ui.get("hud") if ui != null else null
+	if hud != null:
+		hud.visible = false
+	await _frames(90)
+	var img: Image = root.get_texture().get_image()
+	var path: String = ProjectSettings.globalize_path(_out)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var err: int = img.save_png(path)
+	print("pie_shot: %s (%d) %dx%d, коровка с молоком %s, печётся %s" % [path, err, img.get_width(), img.get_height(),
+			str(int(game.flora[cow.index]) > 0), str(oven.baking)])
+	quit(0 if err == OK and bool(oven.baking) else 1)
 
 
 ## Камера героя смотрит на at с зумом _zoom. Показ двора новой игры (ViewZoom.intro) держит

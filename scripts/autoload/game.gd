@@ -1836,7 +1836,10 @@ func chop_plant(p, i: int) -> String:
 		return tr("%s держит лиану — рубить нельзя.") % tr(String(plant.call("plant_name")))
 	var info: Dictionary = _plant_info(i)
 	if bool(info.get("fixed", false)):
-		# Гнездо пыхтунов: его не разоряют — яйца берут E, и пыхтуны снесут новые.
+		# Гнездо пыхтунов: его не разоряют — яйца берут E, и пыхтуны снесут новые. У коровки-котика
+		# (#1216) слова свои (keep).
+		if info.has("keep"):
+			return tr(String(info["keep"]))
 		return tr("%s не трогают: возьми яйца [E] — пыхтуны снесут новые.") % tr(String(info["name"]))
 	var at: Vector2 = plant.global_position + Vector2(0.0, -10.0)
 	var grown_up: bool = bool(plant.call("grown"))

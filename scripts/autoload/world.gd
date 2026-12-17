@@ -7394,6 +7394,11 @@ func _place_plants() -> void:
 	for kind in PIE_PLANTS:
 		if own_kinds.is_empty() or own_kinds.has(String(kind)):
 			_place_pie_plants(String(kind), taken)
+	# Коровки-котики (#1216, docs/cats.md) — за колосками и гнёздами, по тем же правилам места:
+	# пасутся на лугах каждого края; в свой мир сервера со своим списком растений идут, только
+	# если он их называет. Досаженные деревья встают после них — в самом конце и не вплотную.
+	if own_kinds.is_empty() or own_kinds.has("cow"):
+		_place_pie_plants("cow", taken, COW_PLANTS)
 	# Досадить деревья до нижней границы (#925) — самыми последними: номера всех прежних
 	# растений остаются теми же. В свой мир сервера с собственным списком растений не идут.
 	if Biomes.native_trees(biome) and own_kinds.is_empty():
@@ -7471,16 +7476,21 @@ const PIE_PLANTS: Dictionary = {
 ## растения почти не отнимают места у ростков, которые сажает рассвет (regrow_trees).
 const PIE_PLANT_GAP: int = 3
 const PIE_PLANT_SNUG: int = 5
+## Коровки-котики (#1216): три на мир, первые две — по одной с каждой стороны от лагеря.
+const COW_PLANTS: Dictionary = {"count": 3, "salt": 0x434F5753, "near": Vector2i(32, 110)}   # «COWS»
 
 
-func _place_pie_plants(kind: String, taken: Array[int]) -> void:
-	var spec: Dictionary = PIE_PLANTS[kind]
+## Низкие растения вида kind по правилам колосков и гнёзд; spec — их число, соль и где первые
+## (пусто — из PIE_PLANTS).
+func _place_pie_plants(kind: String, taken: Array[int], spec: Dictionary = {}) -> void:
+	if spec.is_empty():
+		spec = PIE_PLANTS[kind]
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
 	r.seed = int(world_seed) ^ int(spec["salt"])
 	var near: Vector2i = spec["near"]
 	var n: int = 0
 	# Город котиков: у лагеря — улицы, и первые колоски и гнёзда растут в скверах у площади.
-	for c in city_spots[kind]:
+	for c in city_spots.get(kind, []):
 		_add_plant(kind, (c as Vector2i).x, (c as Vector2i).y)
 		taken.append((c as Vector2i).x)
 		n += 1

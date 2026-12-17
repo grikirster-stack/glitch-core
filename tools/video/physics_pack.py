@@ -9,8 +9,13 @@
 Крючок, заставка, концовка, субтитры и превью — функции youtube_pack.py и yt_art.py; здесь только
 настройки серии (PACK в physics_episodes.py) и вертикальная сборка без уменьшения кадра.
 Перед запуском: physics_edit.py <серия> <дубль> и physics_edit.py <серия> --portrait.
+
+В конце оба ролика открываются заново и проверяются прибором (verify_export.py): кодек и диапазон
+яркости, размер и частота кадров, звук, громкость и истинный пик, чёрные экраны и стоп-кадры.
+Итог — в консоли и в youtube.md; провал — код выхода 1 (файлы остаются для разбора).
 """
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -20,6 +25,7 @@ import physics_env as ENV  # noqa: E402
 import physics_cards as CARDS  # noqa: E402
 import physics_episodes as EP  # noqa: E402
 import physics_tts as TTS  # noqa: E402
+import verify_export as VE  # noqa: E402
 import youtube_pack as YP  # noqa: E402
 import yt_art as YA  # noqa: E402
 
@@ -27,6 +33,11 @@ from PIL import Image  # noqa: E402
 
 ROOT = ENV.ROOT
 YP.FF, YP.FFPROBE = str(ENV.FFMPEG), str(ENV.FFPROBE)
+# Прибор ищет ffmpeg по переменным окружения — тот же, что нашёл physics_env.
+os.environ.setdefault("FFMPEG", str(ENV.FFMPEG))
+os.environ.setdefault("FFPROBE", str(ENV.FFPROBE))
+# Размер и частота кадров готовых роликов: основной и Shorts.
+MAIN_SIZE, SHORTS_SIZE, FPS = "1280x720", "1080x1920", 30
 if not Path(YA.FONT_BLACK).is_file():
     YA.FONT_BLACK, YA.FONT_BOLD = str(ENV.FONT_BLACK), str(ENV.FONT_BOLD)
 _OUTRO_CARD = YA.outro_card
@@ -62,7 +73,22 @@ def build(cfg, vid, tmp, main_mp4, size, intro=True):
     return parts, dh, di, do
 
 
-def youtube_md(ep, key, yt, tl, dm, shorts_len):
+def checked_md(checks):
+    """Строки памятки о проверке файлов прибором (verify_export): итог и замечания по каждому ролику."""
+    rows = []
+    for result in checks:
+        name = Path(result["file"]).name
+        facts = result["facts"]
+        loud = ""
+        if facts.get("lufs") is not None:
+            loud = f", громкость {facts['lufs']:.1f} LUFS, истинный пик {facts.get('true_peak', 0.0):+.1f} dBTP"
+        verdict = "провалов нет" if not result["fails"] else "ПРОВАЛ: " + "; ".join(result["fails"])
+        rows.append(f"- `{name}` — {facts.get('size', '?')}, {facts.get('fps', '?')} к/с{loud}: {verdict}.")
+        rows += [f"  - посмотреть: {note}" for note in result["notes"]]
+    return "\n".join(rows)
+
+
+def youtube_md(ep, key, yt, tl, dm, shorts_len, checks=()):
     p = ep.PACK
     series = ENV.SERIES[ENV.series(key)]      # плейлист по умолчанию и обещание в конце описания
     title = p["yt_title"]
@@ -150,6 +176,10 @@ def youtube_md(ep, key, yt, tl, dm, shorts_len):
 - В описании — ссылка на полное видео.
 
 ## Проверить перед публикацией
+
+Прибор (`tools/video/verify_export.py`) открыл готовые файлы заново:
+
+{checked_md(checks) if checks else "- файлы прибором не проверялись"}
 
 - [ ] Просмотреть оба файла целиком со звуком: голоса, музыка и звук вставок при сборке не прослушивались, проверены только уровни.
 - [ ] Название, описание, превью и теги не содержат слов «урок», «класс», «учебник», «школа».
@@ -248,8 +278,14 @@ def main(key):
         YA.thumbnail(other, (cx, cy), zb, p["thumbs"]["b"], str(yt / "thumb_b.jpg"), cats=cats_b,
                      sticker_text=p["thumbs"]["sticker"], sticker_at=p["thumbs"].get("sticker_b", (0.79, 0.60)),
                      lines_y=p["thumbs"].get("lines_y_b", 0.17))
-    youtube_md(ep, key, yt, tl, dm, shorts_len)
+    # 4. Готовые файлы — прибором: то, что вышло, а не то, что задумано (аудит 2026-12, § 7).
+    checks = [VE.verify(final, MAIN_SIZE, FPS), VE.verify(shorts, SHORTS_SIZE, FPS)]
+    for result in checks:
+        VE.report(result)
+    youtube_md(ep, key, yt, tl, dm, shorts_len, checks)
     print(json.dumps(tl, ensure_ascii=False, indent=1))
+    if any(result["fails"] for result in checks):
+        sys.exit(1)
 
 
 if __name__ == "__main__":

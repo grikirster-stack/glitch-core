@@ -720,6 +720,10 @@ func _build_item_defs() -> void:
 	# Сачок (#1210, ADR-025 § 11): в лапе взмах по ночной птице ловит её живой — птица уходит в
 	# птичий альбом и улетает. Не ставится, не еда; в рюкзаке — один, как кирка.
 	_add_item_def(IDs.I.NET, "Сачок", Color("#E8D9A8"), "net", 1, "")   # i18n: таблица
+	# Молоко и блинчики (#1216, docs/cats.md): молоко — у коровки-котика на лугу (Plant "cow",
+	# E рядом); пьют его, как еду, и пекут из него блинчики (Oven.BAKES).
+	_add_item_def(IDs.I.MILK, "Молоко", Color("#F6F3EA"), "milk", 20, "")   # i18n: таблица
+	_add_item_def(IDs.I.PANCAKE, "Блинчики", Color("#E8B868"), "pancake", 30, "")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -754,7 +758,8 @@ func item_legacy(id: int) -> bool:
 
 ## Еда (docs/cats.md): сколько здоровья даёт, 0 — не ест. ПКМ с ней в руке — съесть.
 const FOOD: Dictionary = {IDs.I.APPLE: 20.0, IDs.I.CHERRY: 10.0, IDs.I.COCONUT: 25.0, IDs.I.MUSHROOM: 15.0,
-		IDs.I.PIE: 50.0, IDs.I.EGG: 8.0, IDs.I.BREAD: 30.0, IDs.I.APPLE_PIE: 50.0, IDs.I.COOKIE: 15.0}
+		IDs.I.PIE: 50.0, IDs.I.EGG: 8.0, IDs.I.BREAD: 30.0, IDs.I.APPLE_PIE: 50.0, IDs.I.COOKIE: 15.0,
+		IDs.I.MILK: 10.0, IDs.I.PANCAKE: 20.0}
 
 
 func item_food(id: int) -> float:
@@ -1082,7 +1087,8 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 
 
 ## Что открывает строку печки в списке рецептов (reveal "bake"): припасы и любая выпечка.
-const BAKE_SIGNS: Array = [IDs.I.WHEAT, IDs.I.FLOUR, IDs.I.EGG, IDs.I.PIE, IDs.I.BREAD, IDs.I.APPLE_PIE, IDs.I.COOKIE]
+const BAKE_SIGNS: Array = [IDs.I.WHEAT, IDs.I.FLOUR, IDs.I.EGG, IDs.I.PIE, IDs.I.BREAD, IDs.I.APPLE_PIE, IDs.I.COOKIE,
+		IDs.I.MILK, IDs.I.PANCAKE]
 
 
 ## Выполнено ли хоть одно задание жителя Мурграда (Game.village: [[уровень, принесено], …]).
@@ -3536,6 +3542,42 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			_px(img, 11, 3, apple.lightened(0.45))
 			_px(img, 12, 1, Color("#6A4A2A"))
 			_px(img, 13, 1, Color("#58B848"))
+		"milk":
+			# Молоко (#1216): глиняный кувшинчик с белым молоком у горлышка и ручкой справа.
+			var jug: Color = Color("#C98B5A")
+			for y in range(5, 15):
+				var half: int = 3 if y <= 6 else (5 if y <= 12 else 4)
+				for x in range(7 - half, 7 + half):
+					var jc: Color = jug
+					if x <= 7 - half:
+						jc = jug.lightened(0.3)
+					elif x >= 7 + half - 1 or y == 14:
+						jc = jug.darkened(0.25)
+					_px(img, x, y, jc)
+			for x in range(4, 10):
+				_px(img, x, 4, c)
+				_px(img, x, 5, c.darkened(0.08))
+			_px(img, 4, 3, c)
+			for y in range(7, 12):
+				_px(img, 13, y, jug.darkened(0.25))
+			_px(img, 12, 7, jug.darkened(0.25))
+			_px(img, 12, 11, jug.darkened(0.25))
+			for x in range(4, 9):
+				_px(img, x, 9, Color("#FFFFFF"))
+		"pancake":
+			# Блинчики (#1216): стопка из трёх румяных блинов, сверху капля мёда.
+			for k in 3:
+				var y0: int = 12 - k * 3
+				for y in range(y0, y0 + 3):
+					for x in range(2 + k % 2, 14 - (k + 1) % 2):
+						var pc: Color = c
+						if y == y0 + 2:
+							pc = c.darkened(0.3)
+						elif y == y0:
+							pc = c.lightened(0.25)
+						_px(img, x, y, pc)
+			for p in [Vector2i(7, 5), Vector2i(8, 5), Vector2i(9, 6), Vector2i(8, 6), Vector2i(9, 7)]:
+				_px(img, p.x, p.y, Color("#F2A622"))
 		"net":
 			# Сачок (#1210): палка наискось из левого нижнего угла, сверху — обруч, внутри сетка
 			# ромбиками, мешок сетки свисает вправо вниз.
