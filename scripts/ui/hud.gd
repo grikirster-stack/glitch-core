@@ -425,6 +425,7 @@ const HINT_GRAVE_FLOWER: String = "[E] — положить цветок: %s"   
 const HINT_GIANT_PET: String = "[E] — погладить Большого Мура"   # i18n: таблица
 ## Мячик (ADR-022): рядом с ним E — забрать. Пинают его без клавиш: набежал — пнул.
 const HINT_BALL: String = "[E] — забрать мячик"   # i18n: таблица
+const HINT_BELL: String = "[E] — позвонить в колокольчик"   # i18n: таблица
 const HINT_GIANT_FEED: String = "[E] — угостить Большого Мура: помириться"   # i18n: таблица
 ## Коротко: прежняя строка («…Возьми в руку вишню, яблоко или кокос — и E») в плашку не входила.
 const HINT_GIANT_ANGRY: String = "Мур сердится! Возьми вишню, яблоко или кокос — и [E]"   # i18n: таблица
@@ -1445,6 +1446,8 @@ func _hint_for(_pos: Vector2) -> String:
 		return tr(HINT_GRAVE_FLOWER if not gsel.is_empty() and gsel.id == IDs.I.FLOWER else HINT_GRAVE) % gnick
 	if kind == player.ET_BALL:
 		return tr(HINT_BALL)
+	if kind == player.ET_BELL:
+		return tr(HINT_BELL)
 	if kind == player.ET_GIANT:
 		var g = tg["node"]
 		if not bool(g.call("angry")):

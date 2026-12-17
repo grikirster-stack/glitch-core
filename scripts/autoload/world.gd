@@ -2082,6 +2082,10 @@ func yard_soft(c: Vector2i) -> bool:
 ## ним — арка с тёмной корой фоном.
 func _place_yard(bx: int) -> void:
 	_yard_viewed = false
+	# Пушок-сосед и колокольчик (этап Д3б) — узлы прошлого мира уходят сами (они сверяются с
+	# World.yard_neighbour и yard_bell), новые встают только при дворе.
+	yard_neighbour = null
+	yard_bell = null
 	if not yard_wanted():
 		return
 	var camp: Vector2i = Vector2i(bx, surface[bx] - 1)
@@ -2110,10 +2114,19 @@ func _place_yard(bx: int) -> void:
 				continue   # клетку лагеря дерево не закрашивает
 			set_tile_raw(c.x, c.y, HomeYard.tile_of(ch))
 	_place_yard_toys(camp)
+	# Пушок-сосед на крыльце домика и колокольчик в арке (этап Д3б): узлы, не клетки — мир
+	# на том же сиде прежний.
+	yard_neighbour = YardNeighbour.create(HomeYard.neighbour_pos(camp))
+	add_world_node(yard_neighbour)
+	yard_bell = YardBell.create(HomeYard.bell_pos(camp))
+	add_world_node(yard_bell)
 
 
 ## Яблоня двора (этап Д3а): последняя в списке растений, стоит, пока стоит двор (null — её нет).
 var yard_apple: Plant = null
+## Пушок-сосед на крыльце и колокольчик в арке (этап Д3б); null — двора в этом мире нет.
+var yard_neighbour: YardNeighbour = null
+var yard_bell: YardBell = null
 
 
 ## Занятия первой минуты (ADR-012, этап Д3а): батут и лужа с рыбкой — клетки площадки лагеря

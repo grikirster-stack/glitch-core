@@ -154,6 +154,8 @@ func reset_run() -> void:
 	relay_active = false
 	relay_timer = 0.0
 	lock_quest = 0
+	neighbour_state = 0
+	_neighbour_tip = 0
 	brew_state = 0
 	light_blooms = 0
 	rest_used = 0.0
@@ -1352,6 +1354,8 @@ const STALL_OPENED: String = "Жители теперь знают тебя! В 
 
 
 func village_talk(p, i: int) -> String:
+	if i == Village.NEIGHBOUR:
+		return neighbour_talk(p)
 	if not Net.is_authority() or i < 0 or i >= village.size() or p == null:
 		return ""
 	if i == Village.STARGAZER:
@@ -1405,6 +1409,37 @@ func village_talk(p, i: int) -> String:
 		if Net.is_host():
 			Net.send(NetCodec.Msg.VILLAGE, var_to_bytes(village))
 	return String(res["say"])
+
+
+## Пушок-сосед (ADR-012, этап Д3б, YardNeighbour): первое задание в мире — одно на всех.
+## YardNeighbour.St: ещё не знакомы, попросил яблочко, угостили. Считает хост; клиенту — в пакете
+## GLOBAL. Подсказки после задания идут по кругу — счёт свой у хоста, в файл не пишется.
+var neighbour_state: int = 0
+var _neighbour_tip: int = 0
+
+
+## Разговор героя p с Пушком (хост): знакомство — «угости яблочком»; принёс — яблоко уходит,
+## рыбки Balance.NEIGHBOUR_FISH и дорога в Мурград; дальше — подсказки занятий двора. Реплика —
+## ключ или Tr.pack: переведёт тот, кто прочтёт.
+func neighbour_talk(p) -> String:
+	if not Net.is_authority() or p == null or not World.yard_stands():
+		return ""
+	match neighbour_state:
+		YardNeighbour.St.ASLEEP:
+			neighbour_state = YardNeighbour.St.ASKED
+			return YardNeighbour.HELLO
+		YardNeighbour.St.ASKED:
+			if not p.inv.remove_id(IDs.I.APPLE, 1):
+				return YardNeighbour.WAIT
+			neighbour_state = YardNeighbour.St.DONE
+			give_fish(p, Balance.NEIGHBOUR_FISH)
+			return Tr.pack(YardNeighbour.THANKS, [YardNeighbour.way_pack()])
+	var tips: Array = YardNeighbour.TIPS
+	var i: int = _neighbour_tip % (tips.size() + 1)
+	_neighbour_tip += 1
+	if i == tips.size():
+		return Tr.pack(YardNeighbour.TIP_VILLAGE, [YardNeighbour.way_pack()])
+	return String(tips[i])
 
 
 ## Котёл и секретный рецепт мира (ADR-029): что этот мир уже знает. BREW_KNOWN — рецепт
@@ -3161,6 +3196,7 @@ const SAVE_FIELDS: Array[String] = [
 	"daily_key", "daily_have", "daily_done",   # задание дня (ADR-023, § 7)
 	"kittens_saved", "kitten_key",       # котёнок на крыше (ADR-027)
 	"muro_found", "muro_by", "muro_seen",   # скелет мурозавра: найден ли, кем, кому уже дали рыбок (#1263)
+	"neighbour_state",                   # Пушок-сосед: первое задание (ADR-012, этап Д3б)
 	"city_board_key", "city_board_done", "city_salute_key",   # поручение города (ADR-028)
 ]
 
@@ -3224,6 +3260,8 @@ func load_state(d: Dictionary) -> void:
 		for uid in seen:
 			if (uid is int or uid is float) and not muro_seen.has(int(uid)) and muro_seen.size() < MURO_SEEN_MAX:
 				muro_seen.append(int(uid))
+	# Файл до Пушка-соседа: с ним ещё не знакомы.
+	neighbour_state = clampi(int(d.get("neighbour_state", 0)), YardNeighbour.St.ASLEEP, YardNeighbour.St.DONE)
 	# Файл до поручений города: ни одного не выполняли. Салют, прерванный загрузкой, не доигрываем.
 	city_board_key = String(d.get("city_board_key", ""))
 	city_board_done = maxi(0, int(d.get("city_board_done", 0)))
@@ -3429,7 +3467,8 @@ func net_global() -> Dictionary:
 			"raid_phase": raid_phase, "raid_number": raid_number,
 			"raid_target": raid_target, "raid_reward_id": raid_reward_id,
 			"raid_remain": raid_remain,
-			"daily": DailyTask.net_bits()}   # задание дня — общее, считает хост (ADR-023, § 8)
+			"daily": DailyTask.net_bits(),   # задание дня — общее, считает хост (ADR-023, § 8)
+			"neighbour": neighbour_state}   # Пушок-сосед: первое задание мира (ADR-012, Д3б)
 
 
 ## Клиент: глобальный пакет хоста. Рассвет и этап цели — с теми же уведомлениями,
@@ -3455,6 +3494,8 @@ func net_apply_global(d: Dictionary) -> void:
 	CityBoard.net_apply(int(d.get("city", 0)))
 	# Задание дня (ADR-023, § 8): номер, общий счёт и «выполнено» — от хоста.
 	DailyTask.net_apply(int(d.get("daily", 0)))
+	# Пушок-сосед (ADR-012, Д3б): метка над ним у клиента — по заданию мира у хоста.
+	neighbour_state = clampi(int(d.get("neighbour", 0)), YardNeighbour.St.ASLEEP, YardNeighbour.St.DONE)
 	tasks_total = int(d["tasks_total"])
 	if int(d["tasks_done"]) != tasks_done:
 		tasks_done = int(d["tasks_done"])

@@ -124,6 +124,17 @@ const POND_FISH: int = 3
 ## Рыбок в луже видно столько (WaterLife): лужа маленькая.
 const POND_CRITTERS: int = 1
 
+## --- Пушок-сосед и колокольчик (этап Д3б): первое задание — от котика, а не от экрана.
+## Пушок дремлет на крыльце домика: открытый край пола домика у лианы (столбцы −6…−5, высота 10 —
+## над полом на высоте 9). С лианы до него шаг. Где он стоит: столбец и высота клетки.
+const NEIGHBOUR_X: int = -5
+const NEIGHBOUR_H: int = 10
+## Колокольчик на столбике — в арке под стволом, у самой лианы: до него дотягиваются с первой
+## секунды. Позвонил — Пушок наверху просыпается и зовёт к себе. Клетка ряда над настилом
+## между панелью лагеря (−2) и местом ядра (0); это узел, не тайл: проходу он не мешает.
+const BELL_X: int = -1
+const BELL_H: int = 0
+
 
 static func width() -> int:
 	return ROWS[0].length()
@@ -202,6 +213,22 @@ static func toy_cells(camp: Vector2i) -> Dictionary:
 	for x in range(POND_X.x, POND_X.y + 1):
 		out[Vector2i(camp.x + x, camp.y)] = IDs.T.WATER
 	return out
+
+
+## Где стоит Пушок-сосед: середина тела над полом крыльца, px мира.
+static func neighbour_pos(camp: Vector2i) -> Vector2:
+	return _stand_pos(at(camp, NEIGHBOUR_X, NEIGHBOUR_H))
+
+
+## Где стоит колокольчик: низ столбика — на настиле, px мира.
+static func bell_pos(camp: Vector2i) -> Vector2:
+	var c: Vector2i = at(camp, BELL_X, BELL_H)
+	return Vector2(float(c.x * World.TILE) + World.TILE * 0.5, float((c.y + 1) * World.TILE))
+
+
+## Середина тела котика, стоящего в клетке c на полу под ней (рост котика — 22 px).
+static func _stand_pos(c: Vector2i) -> Vector2:
+	return Vector2(float(c.x * World.TILE) + World.TILE * 0.5, float((c.y + 1) * World.TILE) - 11.0)
 
 
 ## Запись лужи для World.lakes: [левый край, ширина, уровень воды, глубина, сколько рыбы держит].

@@ -10528,6 +10528,66 @@ msgid_plural "рыбок"
 msgstr[0] "balık"
 msgstr[1] "balık"
 
+#: scripts/entities/yard_neighbour.gd
+msgid "В домике сундук с гостинцами — бери, это тебе!"
+msgstr "Evde ikramlarla dolu bir sandık var — al, hepsi senin!"
+
+#: scripts/entities/yard_neighbour.gd
+msgid "В луже у лагеря плавает рыбка — подойди и лови лапкой [E]!"
+msgstr "Kamptaki su birikintisinde bir balık yüzüyor — yaklaş ve patinle yakala [E]!"
+
+#: scripts/entities/yard_neighbour.gd
+msgid "Видал батут слева от лагеря? Держи прыжок — улетишь выше домика!"
+msgstr "Kampın solundaki trambolini gördün mü? Zıplamayı tut — evden de yükseğe uçarsın!"
+
+#: scripts/entities/yard_neighbour.gd
+msgid "Залезь на макушку дерева — оттуда видно далеко, карта откроется сама."
+msgstr "Ağacın tepesine tırman — oradan uzaklar görünür, harita kendiliğinden açılır."
+
+#: scripts/entities/yard_neighbour.gd
+msgid "Мур-р… Ой, проснулся! Я Пушок, твой сосед. Угостишь яблочком? Яблоня — внизу у лагеря, слева: потряси её [E]."
+msgstr "Mırr… Aa, uyandın! Ben Pamuk, komşunum. Bana bir elma ikram eder misin? Elma ağacı aşağıda, kampın solunda: salla onu [E]."
+
+#: scripts/entities/yard_neighbour.gd
+msgid "Мур? Кто звонит? А, это ты! Залезай ко мне на крыльцо по лиане!"
+msgstr "Mır? Kim çalıyor? A, sensin! Sarmaşıktan verandama tırman!"
+
+#: scripts/entities/yard_neighbour.gd
+msgid "Мурград — %s"
+msgstr "Murgrad: %s"
+
+#: scripts/entities/yard_neighbour.gd
+msgid "Ням! Вкуснотища! Держи рыбки за угощение. А теперь — в Мурград: %s Там Бабушка Мурлыка ждёт помощников!"
+msgstr "Hım! Çok lezzetli! İkramın için al sana balıklar. Şimdi Murgrad'a: %s Orada Mırmır Nine yardımcı bekliyor!"
+
+#: scripts/entities/yard_neighbour.gd
+msgid "Яблочко! Потряси яблоню у лагеря [E] — или загляни в сундук у меня в домике."
+msgstr "Bir elma! Kamptaki elma ağacını salla [E] — ya da evimdeki sandığa bak."
+
+#: scripts/entities/yard_neighbour.gd
+msgid "налево по табличкам, а там — глубоко под землю."
+msgstr "tabelalarla sola, sonra yerin derinliklerine."
+
+#: scripts/entities/yard_neighbour.gd
+msgid "налево по табличкам, а там — на остров в небе, по лиане."
+msgstr "tabelalarla sola, sonra sarmaşıktan gökteki adaya."
+
+#: scripts/entities/yard_neighbour.gd
+msgid "налево, по табличкам «← Мурград»."
+msgstr "sola, «← Murgrad» tabelalarını izle."
+
+#: scripts/entities/yard_neighbour.gd
+msgid "направо по табличкам, а там — глубоко под землю."
+msgstr "tabelalarla sağa, sonra yerin derinliklerine."
+
+#: scripts/entities/yard_neighbour.gd
+msgid "направо по табличкам, а там — на остров в небе, по лиане."
+msgstr "tabelalarla sağa, sonra sarmaşıktan gökteki adaya."
+
+#: scripts/entities/yard_neighbour.gd
+msgid "направо, по табличкам «Мурград →»."
+msgstr "sağa, «Murgrad →» tabelalarını izle."
+
 #: scripts/machines/accumulator.gd
 msgid "Накопитель: %s"
 msgstr "Batarya: %s"
@@ -15199,6 +15259,10 @@ msgstr "[E] — Koca Mır'ı sev"
 #: scripts/ui/hud.gd
 msgid "[E] — поговорить: %s"
 msgstr "[E] — konuş: %s"
+
+#: scripts/ui/hud.gd
+msgid "[E] — позвонить в колокольчик"
+msgstr "[E] — zili çal"
 
 #: scripts/ui/hud.gd
 msgid "[E] — поймать %s"
@@ -21602,6 +21666,10 @@ msgid "Пушок дома! Спасибо, внучек, ты настоящи�
 msgstr "Ponpon evde! Teşekkürler yavrum, sen tam bir tırmanıcısın."
 
 #: scripts/world/village.gd
+msgid "Пушок-сосед"
+msgstr "Komşu Pamuk"
+
+#: scripts/world/village.gd
 msgid "Рыжик-кузнец"
 msgstr "Demirci Sarman"
 
@@ -21674,6 +21742,10 @@ msgstr "kâşif"
 #: scripts/world/village.gd
 msgid "садовница"
 msgstr "bahçıvan"
+
+#: scripts/world/village.gd
+msgid "сосед"
+msgstr "komşu"
 
 #: scripts/world/village.gd
 msgid "старейшина"
