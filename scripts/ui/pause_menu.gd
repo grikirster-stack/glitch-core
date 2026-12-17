@@ -1250,10 +1250,10 @@ func _gift_icon(side: float) -> TextureRect:
 
 
 ## Герой, чьи подарки показывает страница: свой. null — подарков в этой игре нет (мастерская,
-## глава кампании) или героя ещё нет.
+## глава кампании, свой мир с правилом «подарки выключены» — WorldPack.gifts) или героя ещё нет.
 func gift_hero() -> Player:
 	var p: Player = UI.player
-	if p == null or not is_instance_valid(p) or Game.creative or Game.in_mission():
+	if p == null or not is_instance_valid(p) or Game.creative or Game.in_mission() or not WorldPack.gifts():
 		return null
 	return p
 

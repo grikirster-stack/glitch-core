@@ -3945,9 +3945,12 @@ func gift_take(i: int) -> String:
 
 
 ## Сменить маску подарков. Воздух был полон — полон и остаётся: с «Рыбьим хвостом» его больше.
+## В мире, где автор выключил подарки (WorldPack.gifts), их нет вовсе: и взятые раньше — файл
+## поправили, сервер перезапустили — не действуют и уходят (сроки без подарков не идут, и
+## котик носил бы их вечно).
 func _set_perks(mask: int) -> void:
 	var full: bool = air >= max_air() - 0.01
-	perks = mask & Perks.MASK
+	perks = (mask & Perks.MASK) if WorldPack.gifts() else 0
 	air = max_air() if full else minf(air, max_air())
 
 
@@ -8654,7 +8657,7 @@ func load_state(d: Dictionary) -> void:
 	_rent_warned = {}
 	_rent_over = {}
 	_set_perks(int(d.get("perks", 0)))
-	gift_pending = bool(d.get("gift", false))
+	gift_pending = bool(d.get("gift", false)) and WorldPack.gifts()
 	gift_fresh = false
 	_gift_synced = false   # владелец у клиента: герой другой (соседний мир) — маска придёт заново
 	life_day = int(d.get("life_day", -1))
