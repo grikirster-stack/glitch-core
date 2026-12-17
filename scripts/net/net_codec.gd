@@ -58,6 +58,8 @@ enum Msg {
 	CHRONICLE,     ## 0: хроника мира — var_to_bytes([запись Chronicle, …]) при изменении (хост → все).
 	CARDS,         ## 0: перфокарты этого мира — var_to_bytes([карта ClockworkCards, …]) при изменении (хост → все).
 	CARD_UP,       ## 2: клиент → хост: своя перфокарта «В мир» — var_to_bytes(карта).
+	GHOSTS,        ## 0: призраки схем команды — var_to_bytes([{peer, nick, title, anchor, cells}, …]) при изменении (хост → все).
+	GHOST_UP,      ## 2: клиент → хост: свой призрак схемы — var_to_bytes({title, anchor, cells}); {} — убран.
 }
 
 ## Типы событий EVENT. Только дописывать в конец.

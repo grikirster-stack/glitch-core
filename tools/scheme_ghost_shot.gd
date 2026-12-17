@@ -72,6 +72,11 @@ func _run() -> void:
 	var player: Node2D = current_scene.get("player")
 	if player != null:
 		player.global_position = world.cell_to_world(o + Vector2i(-3, 0)) + Vector2(0.0, -4.0)
+		# Новая игра начинается показом двора (ViewZoom.intro): четыре секунды общий план
+		# сам пишет зум камеры — для кадра его обрываем.
+		var vz = player.get("view_zoom")
+		if vz != null:
+			vz.skip_intro()
 		var cam: Camera2D = player.get("camera")
 		if cam != null:
 			cam.position_smoothing_enabled = false

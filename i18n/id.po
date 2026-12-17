@@ -20615,6 +20615,10 @@ msgid "%s · осталось %d"
 msgstr "%s · sisa %d"
 
 #: scripts/world/ghost_plan.gd
+msgid "%s строит «%s» · осталось %d"
+msgstr "%s membangun “%s” · sisa %d"
+
+#: scripts/world/ghost_plan.gd
 msgid "Моя схема %d"
 msgstr "Rancanganku %d"
 
@@ -20646,6 +20650,10 @@ msgstr "Bara padam — rangkaian menunggu. Pegang batu bara dan tekan E di bara"
 #: scripts/world/ghost_plan.gd
 msgid "Схема"
 msgstr "Rancangan"
+
+#: scripts/world/ghost_plan.gd
+msgid "Схема «%s» котика %s собрана! Включай и пробуй."
+msgstr "“%s” milik %s sudah dirakit! Nyalakan dan coba."
 
 #: scripts/world/ghost_plan.gd
 msgid "Схема «%s» собрана! Включай и пробуй."

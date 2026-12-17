@@ -136,6 +136,8 @@ func _ready() -> void:
 	Net.on(NetCodec.Msg.CARD_UP, _on_card_up)
 	Net.on(NetCodec.Msg.CABLE, _on_cable)       # канатка: канаты и гондолы (Cableway)
 	Net.on(NetCodec.Msg.CHRONICLE, _on_chronicle)   # хроника мира (Chronicle)
+	Net.on(NetCodec.Msg.GHOSTS, _on_ghosts)   # призраки схем команды (GhostPlan.team)
+	Net.on(NetCodec.Msg.GHOST_UP, _on_ghost_up)
 	# События глобального состояния — в ближайший такт, а не через секунду.
 	Game.day_started.connect(_mark_global.unbind(1))
 	Game.objective_changed.connect(_mark_global.unbind(1))
@@ -154,7 +156,9 @@ func _on_session_started() -> void:
 	_hash_t = 0.0
 	_hero_cells.clear()
 	_beam_keys.clear()
+	GhostPlan.team_reset()
 	if Net.is_host():
+		GhostPlan.announce_again()   # мир открыт посреди стройки — свой призрак в список команды
 		synced.clear()
 		_snap_budget.clear()
 		snapshots_refused = 0
@@ -182,6 +186,7 @@ func _on_session_started() -> void:
 
 
 func _on_session_ended(_reason: String) -> void:
+	GhostPlan.team_reset()
 	World.net_track(false)
 	synced.clear()
 	is_joined = false
@@ -193,6 +198,8 @@ func _on_session_ended(_reason: String) -> void:
 func _on_peer_left(id: int, _info: Dictionary) -> void:
 	synced.erase(id)
 	_snap_budget.erase(id)
+	if Net.is_host():
+		GhostPlan.peer_gone(id)   # ушёл — его призрак схемы тоже
 
 
 func _mark_global() -> void:
@@ -493,6 +500,8 @@ func send_snapshot(peer: int) -> void:
 	# до десяти секунд видел чужую цель («Котолёт → Снег» на сервере, который летает к соседям).
 	if Game.voyage != null:
 		Game.voyage.net_state_to(peer)
+	# Призраки схем товарищей — после снимка: вошедший сразу видит, что строят вместе.
+	GhostPlan.net_team_to(peer)
 	print("СЕТЬ: снимок пиру %d: %d Б (сырые %d Б), сборка %.1f мс" % [peer, bytes.size(),
 			Save.last_raw_size, last_gather_ms])
 
@@ -543,6 +552,20 @@ func _on_chronicle(sender: int, payload: PackedByteArray) -> void:
 	if v is Array:
 		Chronicle.from_net(v)
 		chronicle_rx += 1
+
+
+## Клиент: призраки схем команды с хоста — весь список (GhostPlan.set_team).
+func _on_ghosts(sender: int, payload: PackedByteArray) -> void:
+	if not Net.is_client() or sender != 1 or payload.size() > 262144:
+		return
+	var v = bytes_to_var(payload)
+	if v is Array:
+		GhostPlan.set_team(v)
+
+
+## Хост: свой призрак клиента (или {} — убрал) — в список команды и всем.
+func _on_ghost_up(sender: int, payload: PackedByteArray) -> void:
+	GhostPlan.on_up(sender, payload)
 
 
 ## Клиент: тетрадь этого мира с хоста — весь список схем.
