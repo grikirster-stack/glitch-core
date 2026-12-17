@@ -6,9 +6,15 @@ extends Node2D
 ## режим заслонки, цвет огонька, задержка…), и призрак в этой клетке гаснет. Все клетки
 ## готовы — «Схема собрана!» и салют.
 ##
-## Призрак — свой у каждого игрока (рисуется только у него). Настройку блока делает тот,
-## кто считает машины: в одиночной и у хоста — сразу, клиент просит хоста командой
-## InvOp.SETUP (клетка, направление, режим).
+## Призрак — свой у каждого игрока. Настройку блока делает тот, кто считает машины: в
+## одиночной и у хоста — сразу, клиент просит хоста командой InvOp.SETUP (клетка,
+## направление, режим).
+##
+## Призрак для всей команды (docs/logic.md, «Что дальше», п. 2): в сетевой игре свой призрак
+## видят все — и ставят в него блоки, как в свой. Хост держит призраки игроков (shared) и шлёт
+## список всем (Msg.GHOSTS); клиент сообщает хосту о своём (Msg.GHOST_UP: схема и угол, {} —
+## убран). У каждого процесса — свой призрак (active) и копии чужих (team): копия подписана
+## ником хозяина, блок в её клетке настраивает хост.
 ##
 ## Схема — словарь тетради (SchemeBook): cells — [x, y, предмет, подпись, направление,
 ## режим]; y вниз, нижний ряд — пол, на котором стоит котик. У нейрона режим — его веса
@@ -38,6 +44,20 @@ const FIT_UP: int = 3
 static var active: GhostPlan = null
 ## Сколько схем собрано по призраку (проверки).
 static var completed: int = 0
+## Копии призраков других игроков: пир хозяина → GhostPlan (рисуются здесь, блоки в них ставят все).
+static var team: Dictionary = {}
+## Хост: призраки игроков сессии — пир → {peer, nick, title, anchor, cells}; их список шлёт всем.
+static var shared: Dictionary = {}
+## Сколько чужих схем собрано у этого игрока на глазах (проверки).
+static var team_completed: int = 0
+## Хост: пир → время его последнего GHOST_UP, с (не чаще GHOST_UP_EVERY).
+static var _up_at: Dictionary = {}
+const GHOST_UP_EVERY: float = 0.25
+## Самый большой кадр GHOST_UP (схема из 64 клеток с подписями — около 4,3 КБ).
+const GHOST_UP_MAX: int = 16384
+## Свой призрак игрок ставит рядом с собой (anchor_for — до FIT_AHEAD клеток): дальше этого
+## от его героя хост призрак не принимает — чужой не перегородит стройку на другом конце мира.
+const SHARE_REACH: int = 48
 
 var title: String = ""
 ## Клетки: {c, item, kind, tiles, dir, mode, done}.
@@ -48,12 +68,31 @@ var _check_t: float = 0.0
 var _pulse: float = 0.0
 var _done_t: float = -1.0
 var _tipped: bool = false
+## Копия чужого призрака: пир и ник хозяина (0 и "" — свой призрак этого игрока).
+var owner_peer: int = 0
+var owner_nick: String = ""
+## Подпись копии: схема и угол — пришла та же, копию не пересоздаём.
+var _sig: String = ""
+## Идёт первая проверка копии: собранная уже тогда схема гаснет молча, без салюта.
+var _quiet: bool = false
+## Свой призрак: запись для команды — схема и угол (announce_again повторяет её).
+var _entry: Dictionary = {}
 
 
 ## Поставить призрак схемы s так, чтобы её левый нижний угол был в клетке anchor
 ## (нижний ряд схемы — ряд anchor). Старый призрак убирается.
 static func start(s: Dictionary, anchor: Vector2i) -> GhostPlan:
-	stop()
+	_drop_active()
+	var g: GhostPlan = _build(s, anchor)
+	active = g
+	g._entry = _entry_of(s, anchor)
+	g._check()
+	_announce(g._entry)
+	return g
+
+
+## Призрак схемы s с углом в anchor — узел в мире, ещё ничей.
+static func _build(s: Dictionary, anchor: Vector2i) -> GhostPlan:
 	var g: GhostPlan = GhostPlan.new()
 	g.title = String(s.get("title", UNTITLED))
 	var rows: int = 1
@@ -70,8 +109,6 @@ static func start(s: Dictionary, anchor: Vector2i) -> GhostPlan:
 		g._by_cell[e["c"]] = e
 	g.z_index = 40
 	World.add_world_node(g)
-	active = g
-	g._check()
 	return g
 
 
@@ -140,9 +177,190 @@ static func fit(s: Dictionary, anchor: Vector2i) -> Vector2i:
 
 
 static func stop() -> void:
-	if active != null and is_instance_valid(active):
+	if _drop_active():
+		_announce({})
+
+
+## Убрать свой призрак без слов команде (его тут же сменит новый). true — он был.
+static func _drop_active() -> bool:
+	var had: bool = active != null and is_instance_valid(active)
+	if had:
 		active.queue_free()
 	active = null
+	return had
+
+
+## Есть ли живой призрак — свой или чужой: рука героя спрашивает клетки только тогда.
+static func any() -> bool:
+	if active != null and is_instance_valid(active):
+		return true
+	for g in team.values():
+		if g != null and is_instance_valid(g):
+			return true
+	return false
+
+
+## Призрак, которому принадлежит клетка c: свой — первым, потом копии чужих. null — ничей.
+static func ghost_at(c: Vector2i) -> GhostPlan:
+	if active != null and is_instance_valid(active) and active._by_cell.has(c):
+		return active
+	for g in team.values():
+		if g != null and is_instance_valid(g) and (g as GhostPlan)._by_cell.has(c):
+			return g
+	return null
+
+
+# ------------------------------------------------------------------ КОМАНДА (СЕТЬ)
+
+## Запись своего призрака для команды: схема s с углом anchor.
+static func _entry_of(s: Dictionary, anchor: Vector2i) -> Dictionary:
+	return {"title": String(s.get("title", UNTITLED)).left(40), "anchor": [anchor.x, anchor.y],
+			"cells": (s.get("cells", []) as Array).duplicate(true)}
+
+
+## Сказать команде о своём призраке: entry — схема и угол (_entry_of); {} — призрак убран.
+## Хост кладёт его в список сам, клиент шлёт хосту GHOST_UP.
+static func _announce(entry: Dictionary) -> void:
+	if not Net.is_online():
+		return
+	if Net.is_host():
+		share(1, entry)
+	else:
+		Net.send(NetCodec.Msg.GHOST_UP, var_to_bytes(entry))
+
+
+## Хост открыл мир для сети, а свой призрак уже стоит (стройка посреди игры): команде — о нём.
+static func announce_again() -> void:
+	if active != null and is_instance_valid(active) and active._done_t < 0.0 and not active._entry.is_empty():
+		_announce(active._entry)
+
+
+## Хост: призрак игрока peer (entry — схема и угол; {} — убран) — в список и всем. Название —
+## свой текст игрока: фильтр чата, а где своего текста нет — слова тетради (SchemeBook.tame).
+static func share(peer: int, entry: Dictionary) -> void:
+	if not Net.is_host():
+		return
+	var anchor: Vector2i = Vector2i(-1, -1)
+	var a = entry.get("anchor", [])
+	if a is Array and (a as Array).size() >= 2:
+		anchor = Vector2i(int(a[0]), int(a[1]))
+	var c: Dictionary = {}
+	if not entry.is_empty() and anchor.x >= 0 and anchor.y >= 0 and anchor.x < World.W and anchor.y < World.H:
+		c = SchemeBook.tame({"title": entry.get("title", UNTITLED), "cells": entry.get("cells", [])}, NetChat.free_text())
+	if c.is_empty():
+		if not shared.has(peer):
+			return
+		shared.erase(peer)
+	else:
+		var nick: String = String(Net.peers.get(peer, {}).get("nick", ""))
+		shared[peer] = {"peer": peer, "nick": nick, "title": c["title"], "anchor": [anchor.x, anchor.y], "cells": c["cells"]}
+	Net.send(NetCodec.Msg.GHOSTS, var_to_bytes(shared.values()))
+	set_team(shared.values())
+
+
+## Хост: GHOST_UP от клиента sender. Призрак ставят рядом с собой: дальше SHARE_REACH клеток от
+## героя хост его не принимает; чаще GHOST_UP_EVERY — тоже.
+static func on_up(sender: int, payload: PackedByteArray) -> void:
+	if not Net.is_host() or sender == 1 or payload.size() > GHOST_UP_MAX:
+		return
+	var now: float = float(Time.get_ticks_msec()) / 1000.0
+	if now - float(_up_at.get(sender, -1.0e9)) < GHOST_UP_EVERY:
+		return
+	if _up_at.size() > 256:
+		_up_at.clear()
+	_up_at[sender] = now
+	var v = bytes_to_var(payload)
+	if not (v is Dictionary):
+		return
+	var entry: Dictionary = v
+	if not entry.is_empty():
+		var hero: Player = null
+		for p in Game.players:
+			if is_instance_valid(p) and p.peer_id == sender and p.net_role == Player.NetRole.PROXY:
+				hero = p
+		var a = entry.get("anchor", [])
+		if hero == null or not (a is Array) or (a as Array).size() < 2:
+			return
+		var at: Vector2i = World.world_to_cell(hero.global_position)
+		if absi(int(a[0]) - at.x) > SHARE_REACH or absi(int(a[1]) - at.y) > SHARE_REACH:
+			return
+	share(sender, entry)
+
+
+## Хост: список призраков — новому игроку после снимка мира.
+static func net_team_to(peer: int) -> void:
+	if Net.is_host() and not shared.is_empty():
+		Net.send(NetCodec.Msg.GHOSTS, var_to_bytes(shared.values()), peer)
+
+
+## Хост: игрок ушёл — его призрак тоже.
+static func peer_gone(peer: int) -> void:
+	_up_at.erase(peer)
+	share(peer, {})
+
+
+## Список призраков команды (с хоста или свой у хоста): копии чужих — по нему. Свой призрак
+## этого игрока в списке тоже есть — его пропускаем. Пришла та же схема на том же месте —
+## копия остаётся как была (с погашенными клетками).
+static func set_team(list) -> void:
+	var me: int = Net.my_id()
+	var seen: Dictionary = {}
+	if list is Array:
+		for v in list:
+			if not (v is Dictionary):
+				continue
+			var peer: int = int((v as Dictionary).get("peer", 0))
+			if peer <= 0 or peer == me or seen.has(peer):
+				continue
+			seen[peer] = true
+			var sig: String = str([v.get("title", ""), v.get("anchor", []), v.get("cells", [])]).md5_text()
+			var have = team.get(peer)
+			if have != null and is_instance_valid(have) and (have as GhostPlan)._sig == sig:
+				continue
+			if have != null and is_instance_valid(have):
+				(have as GhostPlan).queue_free()
+			team.erase(peer)
+			var g: GhostPlan = _copy(v, peer, sig)
+			if g != null:
+				team[peer] = g
+	for peer in team.keys():
+		if not seen.has(peer):
+			var g = team[peer]
+			if g != null and is_instance_valid(g):
+				(g as GhostPlan).queue_free()
+			team.erase(peer)
+
+
+## Копия чужого призрака по записи списка. Хост мог быть чужим или старым: схему проверяем сами
+## (SchemeBook.tame). Уже собранная схема — копии нет (null): салют был у её хозяина.
+static func _copy(v: Dictionary, peer: int, sig: String) -> GhostPlan:
+	var a = v.get("anchor", [])
+	if not (a is Array) or (a as Array).size() < 2:
+		return null
+	var c: Dictionary = SchemeBook.tame({"title": v.get("title", UNTITLED), "cells": v.get("cells", [])}, NetChat.free_text())
+	if c.is_empty():
+		return null
+	var g: GhostPlan = _build(c, Vector2i(int(a[0]), int(a[1])))
+	g.owner_peer = peer
+	g.owner_nick = String(v.get("nick", "")).left(24)
+	g._sig = sig
+	g._quiet = true
+	g._check()
+	g._quiet = false
+	if g.pending() == 0:
+		g.queue_free()
+		return null
+	return g
+
+
+## Конец сессии: копии чужих призраков и список хоста — прочь, свой призрак остаётся.
+static func team_reset() -> void:
+	for g in team.values():
+		if g != null and is_instance_valid(g):
+			(g as GhostPlan).queue_free()
+	team.clear()
+	shared.clear()
+	_up_at.clear()
 
 
 ## «1 блок», «3 блока», «12 блоков» — на языке игрока («3 blocks»): для ленты и окна.
@@ -184,13 +402,14 @@ func _blocked(e: Dictionary) -> bool:
 ## {} — призрака нет или клетка не его. Спрашивают рука героя (Player._ghost_input) и
 ## палец (TouchControls): какой блок сюда нужен и можно ли его ставить.
 static func cell_entry(c: Vector2i) -> Dictionary:
-	if active == null or not is_instance_valid(active):
+	var g: GhostPlan = ghost_at(c)
+	if g == null:
 		return {}
-	var e = active._by_cell.get(c)
+	var e = g._by_cell.get(c)
 	if e == null:
 		return {}
 	return {"item": int(e["item"]), "kind": String(e["kind"]), "done": bool(e["done"]),
-			"busy": not bool(e["done"]) and active._blocked(e)}
+			"busy": not bool(e["done"]) and g._blocked(e), "by": g.owner_nick}
 
 
 ## Каких блоков схемы s не хватает в рюкзаке inv: предмет → сколько (с учётом того, что
@@ -264,6 +483,9 @@ func _process(delta: float) -> void:
 		if _done_t > DONE_LINGER:
 			if active == self:
 				active = null
+				_announce({})   # собрана — команде её больше не показывать
+			if owner_peer != 0 and team.get(owner_peer) == self:
+				team.erase(owner_peer)
 			queue_free()
 		queue_redraw()
 		return
@@ -287,12 +509,27 @@ func _check() -> void:
 			var m = World.machines.get(c)
 			ok = m != null and is_instance_valid(m) and String(m.kind) == String(e["kind"])
 			if ok and (int(e["dir"]) >= 0 or int(e["mode"]) >= 0):
-				setup_cell(c, int(e["dir"]), int(e["mode"]))
+				if owner_peer == 0:
+					setup_cell(c, int(e["dir"]), int(e["mode"]))
+				elif Net.is_authority():
+					# Блок в чужом призраке настраивает хост — сам, без команды: клиент, чей это
+					# призрак, попросит о том же (SETUP), но настроено будет уже.
+					configure(m, int(e["dir"]), int(e["mode"]))
 		if ok:
 			e["done"] = true
-			UI.flash_ring(World.cell_to_world(c), Color(0.6, 1.0, 0.7))
+			if not _quiet:
+				UI.flash_ring(World.cell_to_world(c), Color(0.6, 1.0, 0.7))
 	if pending() == 0 and not cells.is_empty() and _done_t < 0.0:
 		_done_t = 0.0
+		if _quiet:
+			_done_t = DONE_LINGER   # копия уже собранной схемы — молча прочь
+			return
+		if owner_peer != 0:
+			team_completed += 1
+			_tipped = true   # про уголь огонькам скажут хозяину схемы
+			Game.notify(tr("Схема «%s» котика %s собрана! Включай и пробуй.") % [title_shown(title), owner_nick], Color(0.6, 1.0, 0.7))
+			Sfx.play("fanfare", -10.0)
+			return
 		completed += 1
 		Game.notify(tr("Схема «%s» собрана! Включай и пробуй.") % title_shown(title), Color(0.6, 1.0, 0.7))
 		Sfx.play("fanfare", -6.0)
@@ -582,7 +819,9 @@ func _draw() -> void:
 		var blocked: bool = _blocked(e)
 		if blocked:
 			busy_n += 1
-		var edge: Color = Color(1.0, 0.45, 0.4, 0.95) if blocked else Color(0.7, 0.95, 1.0, a + 0.2)
+		# Свой призрак — в голубой рамке, чужой (копия призрака товарища) — в золотистой.
+		var tint: Color = Color(0.7, 0.95, 1.0) if owner_peer == 0 else Color(1.0, 0.86, 0.5)
+		var edge: Color = Color(1.0, 0.45, 0.4, 0.95) if blocked else Color(tint, a + 0.2)
 		# Тёмная подложка: на светлом небе полупрозрачная иконка без неё терялась.
 		draw_rect(r, (Color(0.35, 0.05, 0.05, 0.4) if blocked else Color(0.04, 0.1, 0.18, 0.42)) * Color(1, 1, 1, fade))
 		var tex: Texture2D = DB.item_texture(int(e["item"]))
@@ -606,6 +845,9 @@ func _draw() -> void:
 			var w: Vector2 = World.cell_to_world(e["c"])
 			top = Vector2(minf(top.x, w.x), minf(top.y, w.y))
 		var line: String = tr("%s · осталось %d") % [title_shown(title), pending()]
+		if owner_peer != 0:
+			# Чей призрак — над ним: ставить в него можно всем, но строит его товарищ.
+			line = tr("%s строит «%s» · осталось %d") % [owner_nick, title_shown(title), pending()]
 		if busy_n > 0:
 			line += tr(" · занято %d") % busy_n
 		# Обводка: надпись читается и на светлом небе, и на тёмной породе.

@@ -20628,6 +20628,10 @@ msgid "%s · осталось %d"
 msgstr "%s · %d left"
 
 #: scripts/world/ghost_plan.gd
+msgid "%s строит «%s» · осталось %d"
+msgstr "%s is building “%s” · %d left"
+
+#: scripts/world/ghost_plan.gd
 msgid "Моя схема %d"
 msgstr "My blueprint %d"
 
@@ -20659,6 +20663,10 @@ msgstr "The ember is out — the circuit is waiting. Hold coal in your paw and p
 #: scripts/world/ghost_plan.gd
 msgid "Схема"
 msgstr "Blueprint"
+
+#: scripts/world/ghost_plan.gd
+msgid "Схема «%s» котика %s собрана! Включай и пробуй."
+msgstr "“%s” by %s is built! Switch it on and try it."
 
 #: scripts/world/ghost_plan.gd
 msgid "Схема «%s» собрана! Включай и пробуй."
