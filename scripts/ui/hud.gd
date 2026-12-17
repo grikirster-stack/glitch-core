@@ -148,6 +148,9 @@ const TOUCH_THROW: String = "Тапни в сторону врага — бро�
 ## Перо ночной птицы в лапе (ADR-025): взмах — и герой птичка. Клетка под курсором ни при чём.
 const HINT_FEATHER: String = "ПКМ — взмахнуть пером: полетишь птичкой"   # i18n: таблица
 const TOUCH_FEATHER: String = "Тапни — взмахнуть пером: полетишь птичкой"   # i18n: таблица
+## Сачок в лапе (#1210, ADR-025 § 11): ночную птицу ловят взмахом по ней.
+const HINT_NET: String = "ЛКМ по ночной птице — поймать её сачком"   # i18n: таблица
+const TOUCH_NET: String = "Тапни по ночной птице — поймать её сачком"   # i18n: таблица
 ## Мышиное зелье в лапе (ADR-029): выпил — и герой мышка. Клетка под курсором ни при чём.
 const HINT_POTION: String = "ПКМ — выпить зелье: побегаешь мышкой"   # i18n: таблица
 const TOUCH_POTION: String = "Тапни — выпить зелье: побегаешь мышкой"   # i18n: таблица
@@ -1596,6 +1599,9 @@ func _place_hint() -> String:
 		return tr(TOUCH_CITY_POTION) if UI.touch_on else tr(HINT_CITY_POTION)
 	if not st.is_empty() and DB.item_place(st.id).begins_with("wave:"):
 		return tr(TOUCH_FEATHER) if UI.touch_on else tr(HINT_FEATHER)
+	# Сачок в лапе: ночную птицу ловят взмахом по ней (ЛКМ, на телефоне — тап).
+	if not st.is_empty() and st.id == IDs.I.NET:
+		return tr(TOUCH_NET) if UI.touch_on else tr(HINT_NET)
 	# Горнолыжный курорт (docs/ski.md): санки, лыжи, доска в руке; шейпер — по снегу.
 	if not st.is_empty() and st.id == IDs.I.CABLE:
 		return tr(HINT_CABLE)

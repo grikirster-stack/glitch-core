@@ -31,6 +31,11 @@ const FEATHER_DROP_TOUCH: String = "С птицы упало перо! Возь�
 ## Второе и следующие перья: как взмахнуть, герой уже слышал (Player.feather_told).
 const FEATHER_DROP_SHORT: String = "С птицы упало перо!"   # i18n: таблица
 const ELYTRA_DROP: String = "С птицы упали элитры!"   # i18n: таблица
+## Поймал сачком (#1210, ADR-025 § 11): птицу рассмотрели и отпустили — она оставила перо.
+const NET_CAUGHT: String = "В сачке — %s! Посмотрели и отпустили: на память осталось перо."   # i18n: таблица
+## Первое перо из сачка: как им взмахнуть — словами устройства того, кто поймал.
+const NET_FEATHER_HOW: String = "Возьми перо в лапу и взмахни правой кнопкой мыши — полетишь."   # i18n: таблица
+const NET_FEATHER_HOW_TOUCH: String = "Возьми перо в лапу и тапни в режиме «строить» — полетишь."   # i18n: таблица
 
 enum St { CIRCLE, SWOOP, CLIMB, FLEE, LEAVE }
 
@@ -39,6 +44,9 @@ static var _next_id: int = 1
 
 var state: int = St.CIRCLE
 var alive: bool = true
+## Поймана сачком и отпущена (catch): улетает вверх, как на рассвете; ни поймать, ни сбить её
+## больше нельзя. В строках сети она есть, пока не улетела, — клиент видит, как она уходит.
+var freed: bool = false
 var hp: float = Balance.BIRD_HP
 var vel: Vector2 = Vector2.ZERO
 var facing: int = 1
@@ -259,6 +267,8 @@ func _nearest_hero_pos() -> Vector2:
 ## Попал ли взмах в точку p: ближе r к птице. lagged — взмах героя клиента: годится и
 ## точка пути за последние TRAIL_N кадров (он видел птицу там).
 func hit_test(p: Vector2, r: float, lagged: bool = false) -> bool:
+	if freed:
+		return false
 	if global_position.distance_to(p) < r:
 		return true
 	if lagged:
@@ -270,7 +280,7 @@ func hit_test(p: Vector2, r: float, lagged: bool = false) -> bool:
 
 ## Удар героя. Со сбитой птицы падает перо, а с шансом — ещё и элитры (свой ГСЧ птицы).
 func take_damage(amount: float, from: Vector2) -> void:
-	if not alive or net_puppet:
+	if not alive or net_puppet or freed:
 		return
 	hp -= amount
 	hurt_t = HURT_TIME
@@ -303,6 +313,38 @@ func take_damage(amount: float, from: Vector2) -> void:
 		else:
 			Game.notify(said, Color(0.85, 0.78, 1.0))
 	queue_free()
+
+
+## Поймана сачком героя hero (#1210, ADR-025 § 11): её рассмотрели и отпустили. Награда — как
+## у сбитой (рыбка и перо, Balance.BIRD_FEATHERS), только без элитр: их приносит удача сбитой
+## птицы или рецепт из перьев. Птица улетает вверх (St.LEAVE) и больше не ловится. Запись в
+## птичий альбом — у героя (Player.bird_caught): альбом лежит в профиле того, кто поймал.
+## true — поймана (считает хост).
+func catch(hero: Node2D) -> bool:
+	if not alive or net_puppet or freed:
+		return false
+	freed = true
+	hurt_t = 0.0
+	_set_state(St.LEAVE)
+	_leave_block = LEAVE_STUCK   # летит сквозь навес: отпущенная не застревает
+	Sfx.play_at("pickup", global_position, -4.0, 1.5)
+	Game.give_fish(hero, Game.FISH_BIRD)
+	if Balance.BIRD_FEATHERS > 0:
+		ItemEntity.drop(IDs.I.FEATHER, Balance.BIRD_FEATHERS, global_position)
+	var name: String = String(BirdAlbum.NAMES.get(World.biome, BirdAlbum.NAMES["meadow"]))
+	var said: String = Tr.pack(NET_CAUGHT, [Tr.word(name)])
+	var player: Player = hero as Player
+	if player != null and not player.feather_told and Balance.BIRD_FEATHERS > 0:
+		# Первое перо: как им взмахнуть — словами устройства того, кто поймал.
+		said = Tr.join([said, Tr.word(NET_FEATHER_HOW_TOUCH if player.uses_touch() else NET_FEATHER_HOW)], " ")
+		player.feather_told = true
+	if hero != null and is_instance_valid(hero) and hero.has_method("tell"):
+		hero.tell(said, Color(0.85, 0.78, 1.0))
+	else:
+		Game.notify(said, Color(0.85, 0.78, 1.0))
+	if player != null:
+		player.bird_caught()
+	return true
 
 
 # ------------------------------------------------------------------ СЕТЬ

@@ -952,8 +952,10 @@ static func encode_thread(pos: Vector2, kind: int) -> PackedByteArray:
 ## Запись в альбом профиля — владельцу героя (канал 2): какой альбом и что в него записать.
 ## Альбомы лежат в профиле клиента, хост их не видит: записывает сам владелец. Первый такой
 ## альбом — книга рецептов (RecipeAlbum, ADR-029): value — номер края в Biomes.ORDER, где
-## герой сварил зелье по рецепту мира.
+## герой сварил зелье по рецепту мира. Второй — птичий альбом (BirdAlbum, ADR-025 § 11): value —
+## номер края, чью птицу герой поймал сачком (превращение пером владелец пишет сам).
 const ALBUM_RECIPES: int = 1
+const ALBUM_BIRDS: int = 2
 
 
 static func encode_album(pos: Vector2, album: int, value: int) -> PackedByteArray:

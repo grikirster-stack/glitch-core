@@ -572,6 +572,10 @@ msgid "Санки"
 msgstr "Sled"
 
 #: scripts/autoload/db.gd
+msgid "Сачок"
+msgstr "Bird net"
+
+#: scripts/autoload/db.gd
 msgid "Семечко каучука"
 msgstr "Rubber seed"
 
@@ -6809,6 +6813,10 @@ msgid "Вещи котика, который упал в бою. Подойди 
 msgstr "The things of a kitty who fell in a fight. Walk up to get them back"
 
 #: scripts/core/item_notes.gd
+msgid "Взмахни им по ночной птице — поймаешь её живой, и она попадёт в птичий альбом"
+msgstr "Swing it at a night bird to catch it alive — it goes into the bird album"
+
+#: scripts/core/item_notes.gd
 msgid "Вложи в фонарик-цветок: E у фонарика с лепестком в лапе — засветит его цветом"
 msgstr "Put it in a flower lamp: press E at the lamp while holding a petal — it glows that color"
 
@@ -6915,6 +6923,10 @@ msgstr "Hold the ball and throw: it flies in an arc, bounces off ground and wall
 #: scripts/core/item_notes.gd
 msgid "Возьми перо в лапу и взмахни им: на {feather_s} секунд котик станет птицей этого края"
 msgstr "Hold the feather and wave it: for {feather_s} seconds your kitty turns into a bird of this land"
+
+#: scripts/core/item_notes.gd
+msgid "Возьми сачок в лапу и взмахни по ночной птице: сачок достаёт дальше лапы"
+msgstr "Hold the net and swing it at a night bird: the net reaches farther than a paw"
 
 #: scripts/core/item_notes.gd
 msgid "Все три верные — выйдет зелье края, а рецепт котёл запомнит и покажет всем"
@@ -7517,6 +7529,10 @@ msgid "Подарок ручного червя. Нужна для каменн�
 msgstr "A gift from a pet worm. Needed for a stone tooth and a crystal drill"
 
 #: scripts/core/item_notes.gd
+msgid "Пойманную птицу рассмотрят и отпустят: она оставит перо и попадёт в птичий альбом"
+msgstr "A caught bird is looked at and let go: it leaves a feather and joins the bird album"
+
+#: scripts/core/item_notes.gd
 msgid "Пока зуба нет, пусть червь носит уголь, медную руду, камень, глину или песок"
 msgstr "Until then, let the worm bring coal, copper ore, stone, clay or sand"
 
@@ -7631,6 +7647,10 @@ msgstr "Bouncy and soft to land on. Hold jump to go higher; three layers — eve
 #: scripts/core/item_notes.gd
 msgid "Прыгучий блок: упал на шляпку — подбросило вверх"
 msgstr "A bouncy block: land on the cap and it throws you up"
+
+#: scripts/core/item_notes.gd
+msgid "Птицы прилетают не каждую ночь. Элитры падают только со сбитой птицы, не из сачка"
+msgstr "Birds don't come every night. Elytra drop only from a knocked-down bird, not the net"
 
 #: scripts/core/item_notes.gd
 msgid "Птичка только летает: лапы — крылья. Перо погаснет в воздухе — опустит котика мягко"
@@ -8057,8 +8077,8 @@ msgid "приносит ручной червь"
 msgstr "a pet worm brings it"
 
 #: scripts/core/item_notes.gd
-msgid "сбей ночную птицу: с каждой падает перо"
-msgstr "knock down a night bird: each one drops a feather"
+msgid "сбей ночную птицу или поймай сачком: с каждой — перо"
+msgstr "knock down a night bird or net one: a feather each"
 
 #: scripts/core/item_notes.gd
 msgid "свари в котле Адского края по секретному рецепту этого мира"
@@ -8595,6 +8615,18 @@ msgstr "Catch!"
 #: scripts/entities/ball_chaser.gd
 msgid "Пас!"
 msgstr "Pass!"
+
+#: scripts/entities/bird.gd
+msgid "В сачке — %s! Посмотрели и отпустили: на память осталось перо."
+msgstr "In the net — a %s! Had a look and let it go: it left a feather to remember it by."
+
+#: scripts/entities/bird.gd
+msgid "Возьми перо в лапу и взмахни правой кнопкой мыши — полетишь."
+msgstr "Hold the feather and right click to wave it — you will fly."
+
+#: scripts/entities/bird.gd
+msgid "Возьми перо в лапу и тапни в режиме «строить» — полетишь."
+msgstr "Hold the feather and tap in “build” mode — you will fly."
 
 #: scripts/entities/bird.gd
 msgid "С птицы упали элитры!"
@@ -9833,8 +9865,8 @@ msgid "Пруда тут нет: рыбке нужно хотя бы %d клет
 msgstr "There's no pond here: a fish needs at least %d squares of water. The fish goes to your purse."
 
 #: scripts/entities/player.gd
-msgid "Птичий альбом собран: ты летал птицей каждого края Мурры! Салют!"
-msgstr "Bird album complete: you flew as the bird of every land of Murra! Fireworks!"
+msgid "Птичий альбом собран: в нём птицы всех краёв Мурры! Салют!"
+msgstr "Bird album complete: it has the birds of every land of Murra! Fireworks!"
 
 #: scripts/entities/player.gd
 msgid "Пш-ш! Вода остужает лаву в камень и уходит паром: ведра хватает на {n} {cells}."
@@ -15345,6 +15377,10 @@ msgid "ЛКМ"
 msgstr "click"
 
 #: scripts/ui/hud.gd
+msgid "ЛКМ по ночной птице — поймать её сачком"
+msgstr "Click a night bird — catch it with the net"
+
+#: scripts/ui/hud.gd
 msgid "Луч в ядро — не белый"
 msgstr "Beam into the core — not white"
 
@@ -15817,6 +15853,10 @@ msgstr "Tap a square — place"
 #: scripts/ui/hud.gd
 msgid "Тапни опору с канатом — повесить гондолу"
 msgstr "Tap a cabled pylon — hang the gondola"
+
+#: scripts/ui/hud.gd
+msgid "Тапни по ночной птице — поймать её сачком"
+msgstr "Tap a night bird — catch it with the net"
 
 #: scripts/ui/hud.gd
 msgid "Тапни призрак: "
@@ -16750,8 +16790,8 @@ msgid "Все шесть краёв в книге: ты сварил зелье 
 msgstr "All six lands are in the book: you brewed the potion in every land of Murra!"
 
 #: scripts/ui/journal_panel.gd
-msgid "Все шесть птиц в альбоме: ты летал в каждом краю Мурры!"
-msgstr "All six birds are in the album: you flew in every land of Murra!"
+msgid "Все шесть птиц в альбоме — со всех краёв Мурры!"
+msgstr "All six birds are in the album — from every land of Murra!"
 
 #: scripts/ui/journal_panel.gd
 msgid "ГДЕ ВЗЯТЬ"
@@ -16775,12 +16815,12 @@ msgid "Ещё не выросли — и каким лучом их выраст
 msgstr "Not grown yet — and which beam grows them:"
 
 #: scripts/ui/journal_panel.gd
-msgid "Ещё не летал — и где эти птицы водятся:"
-msgstr "Not flown yet — and where these birds live:"
-
-#: scripts/ui/journal_panel.gd
 msgid "Ещё не найдено. Подсказка — ниже."
 msgstr "Not found yet. A hint is below."
+
+#: scripts/ui/journal_panel.gd
+msgid "Ещё нет в альбоме — и где эти птицы водятся:"
+msgstr "Not in the album yet — and where these birds live:"
 
 #: scripts/ui/journal_panel.gd
 msgid "Ждут в других мирах:"

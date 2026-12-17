@@ -572,6 +572,10 @@ msgid "Санки"
 msgstr "Trenó"
 
 #: scripts/autoload/db.gd
+msgid "Сачок"
+msgstr "Redinha"
+
+#: scripts/autoload/db.gd
 msgid "Семечко каучука"
 msgstr "Semente de seringueira"
 
@@ -6809,6 +6813,10 @@ msgid "Вещи котика, который упал в бою. Подойди 
 msgstr "Coisas de um gatinho que caiu na luta. Chegue perto e elas voltam para a mochila"
 
 #: scripts/core/item_notes.gd
+msgid "Взмахни им по ночной птице — поймаешь её живой, и она попадёт в птичий альбом"
+msgstr "Balance perto de um pássaro noturno: pega ele vivo e ele vai para o álbum"
+
+#: scripts/core/item_notes.gd
 msgid "Вложи в фонарик-цветок: E у фонарика с лепестком в лапе — засветит его цветом"
 msgstr "Coloque numa luminária-flor: E nela com a pétala na pata, e ela brilha nessa cor"
 
@@ -6915,6 +6923,10 @@ msgstr "Pegue a bolinha e jogue: voa em arco, quica no chão e nas paredes, depo
 #: scripts/core/item_notes.gd
 msgid "Возьми перо в лапу и взмахни им: на {feather_s} секунд котик станет птицей этого края"
 msgstr "Pegue a pena e balance: por {feather_s} segundos o gatinho vira um pássaro desta terra"
+
+#: scripts/core/item_notes.gd
+msgid "Возьми сачок в лапу и взмахни по ночной птице: сачок достаёт дальше лапы"
+msgstr "Pegue a rede na pata e balance perto de um pássaro noturno: ela alcança mais longe"
 
 #: scripts/core/item_notes.gd
 msgid "Все три верные — выйдет зелье края, а рецепт котёл запомнит и покажет всем"
@@ -7517,6 +7529,10 @@ msgid "Подарок ручного червя. Нужна для каменн�
 msgstr "Presente da minhoca de estimação. Para o dente de pedra e a broca de cristal"
 
 #: scripts/core/item_notes.gd
+msgid "Пойманную птицу рассмотрят и отпустят: она оставит перо и попадёт в птичий альбом"
+msgstr "O pássaro pego é olhado e solto: ele deixa uma pena e entra no álbum de pássaros"
+
+#: scripts/core/item_notes.gd
 msgid "Пока зуба нет, пусть червь носит уголь, медную руду, камень, глину или песок"
 msgstr "Sem o dente, deixe a minhoca trazer carvão, minério de cobre, pedra, argila ou areia"
 
@@ -7631,6 +7647,10 @@ msgstr "Quica e protege de tombos. Segure pular — sobe mais; três camadas —
 #: scripts/core/item_notes.gd
 msgid "Прыгучий блок: упал на шляпку — подбросило вверх"
 msgstr "Bloco saltitante: caiu no chapéu — foi jogado para cima"
+
+#: scripts/core/item_notes.gd
+msgid "Птицы прилетают не каждую ночь. Элитры падают только со сбитой птицы, не из сачка"
+msgstr "Pássaros não vêm toda noite. Élitros só caem de um pássaro derrubado, não da rede"
 
 #: scripts/core/item_notes.gd
 msgid "Птичка только летает: лапы — крылья. Перо погаснет в воздухе — опустит котика мягко"
@@ -8057,8 +8077,8 @@ msgid "приносит ручной червь"
 msgstr "a minhoca de estimação traz"
 
 #: scripts/core/item_notes.gd
-msgid "сбей ночную птицу: с каждой падает перо"
-msgstr "derrube um pássaro noturno: cada um solta uma pena"
+msgid "сбей ночную птицу или поймай сачком: с каждой — перо"
+msgstr "derrube um pássaro noturno ou pegue com a rede: uma pena"
 
 #: scripts/core/item_notes.gd
 msgid "свари в котле Адского края по секретному рецепту этого мира"
@@ -8595,6 +8615,18 @@ msgstr "Pega!"
 #: scripts/entities/ball_chaser.gd
 msgid "Пас!"
 msgstr "Passa!"
+
+#: scripts/entities/bird.gd
+msgid "В сачке — %s! Посмотрели и отпустили: на память осталось перо."
+msgstr "Na rede — %s! Olhamos e soltamos: ficou uma pena de lembrança."
+
+#: scripts/entities/bird.gd
+msgid "Возьми перо в лапу и взмахни правой кнопкой мыши — полетишь."
+msgstr "Pegue a pena na pata e balance com o botão direito do mouse — você vai voar."
+
+#: scripts/entities/bird.gd
+msgid "Возьми перо в лапу и тапни в режиме «строить» — полетишь."
+msgstr "Pegue a pena na pata e toque no modo “construir” — você vai voar."
 
 #: scripts/entities/bird.gd
 msgid "С птицы упали элитры!"
@@ -9833,8 +9865,8 @@ msgid "Пруда тут нет: рыбке нужно хотя бы %d клет
 msgstr "Aqui não tem laguinho: um peixe precisa de pelo menos %d quadrados de água. O peixe vai para a carteira."
 
 #: scripts/entities/player.gd
-msgid "Птичий альбом собран: ты летал птицей каждого края Мурры! Салют!"
-msgstr "Álbum de pássaros completo: você voou como o pássaro de cada terra de Murra! Fogos!"
+msgid "Птичий альбом собран: в нём птицы всех краёв Мурры! Салют!"
+msgstr "Álbum de pássaros completo: tem os pássaros de cada terra de Murra! Fogos!"
 
 #: scripts/entities/player.gd
 msgid "Пш-ш! Вода остужает лаву в камень и уходит паром: ведра хватает на {n} {cells}."
@@ -15345,6 +15377,10 @@ msgid "ЛКМ"
 msgstr "clique"
 
 #: scripts/ui/hud.gd
+msgid "ЛКМ по ночной птице — поймать её сачком"
+msgstr "Clique num pássaro noturno — pegar com a rede"
+
+#: scripts/ui/hud.gd
 msgid "Луч в ядро — не белый"
 msgstr "Raio no núcleo — não é branco"
 
@@ -15817,6 +15853,10 @@ msgstr "Toque num quadrado — pôr"
 #: scripts/ui/hud.gd
 msgid "Тапни опору с канатом — повесить гондолу"
 msgstr "Toque num poste com cabo — pendurar a gôndola"
+
+#: scripts/ui/hud.gd
+msgid "Тапни по ночной птице — поймать её сачком"
+msgstr "Toque num pássaro noturno — pegar com a rede"
 
 #: scripts/ui/hud.gd
 msgid "Тапни призрак: "
@@ -16750,8 +16790,8 @@ msgid "Все шесть краёв в книге: ты сварил зелье 
 msgstr "As seis terras estão no livro: você fez a poção em cada terra de Murra!"
 
 #: scripts/ui/journal_panel.gd
-msgid "Все шесть птиц в альбоме: ты летал в каждом краю Мурры!"
-msgstr "Os seis pássaros estão no álbum: você voou em cada terra de Murra!"
+msgid "Все шесть птиц в альбоме — со всех краёв Мурры!"
+msgstr "Os seis pássaros estão no álbum — de cada terra de Murra!"
 
 #: scripts/ui/journal_panel.gd
 msgid "ГДЕ ВЗЯТЬ"
@@ -16775,12 +16815,12 @@ msgid "Ещё не выросли — и каким лучом их выраст
 msgstr "Ainda não cresceram — e com que raio fazê-las crescer:"
 
 #: scripts/ui/journal_panel.gd
-msgid "Ещё не летал — и где эти птицы водятся:"
-msgstr "Ainda não voou — e onde esses pássaros vivem:"
-
-#: scripts/ui/journal_panel.gd
 msgid "Ещё не найдено. Подсказка — ниже."
 msgstr "Ainda não encontrado. A dica está abaixo."
+
+#: scripts/ui/journal_panel.gd
+msgid "Ещё нет в альбоме — и где эти птицы водятся:"
+msgstr "Ainda não estão no álbum — e onde esses pássaros vivem:"
 
 #: scripts/ui/journal_panel.gd
 msgid "Ждут в других мирах:"

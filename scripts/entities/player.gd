@@ -858,7 +858,7 @@ func bird_begin(seconds: float = Balance.FEATHER_TIME) -> void:
 	queue_redraw()
 
 
-const ALBUM_FULL: String = "Птичий альбом собран: ты летал птицей каждого края Мурры! Салют!"   # i18n: таблица
+const ALBUM_FULL: String = "Птичий альбом собран: в нём птицы всех краёв Мурры! Салют!"   # i18n: таблица
 
 
 ## Птичий альбом (BirdAlbum): свой герой впервые стал птицей этого края — строка со счётом,
@@ -1284,13 +1284,23 @@ func brew_done() -> void:
 
 
 ## Запись в альбом профиля своего героя. Книга рецептов (RecipeAlbum): новый край — строка со
-## счётом, шестой — салют. Мастерская профиль не трогает.
+## счётом, шестой — салют. Птичий альбом (BirdAlbum): птица края, пойманная сачком, — как
+## превращение пером (_album_note). Мастерская профиль не трогает.
 func album_granted(album: int, value: int) -> void:
-	if album != NetCodec.ALBUM_RECIPES or not _net_view() or Game.creative:
+	if (album != NetCodec.ALBUM_RECIPES and album != NetCodec.ALBUM_BIRDS) or not _net_view() or Game.creative:
 		return
 	if value < 0 or value >= Biomes.ORDER.size():
 		return
 	var land: String = String(Biomes.ORDER[value])
+	if album == NetCodec.ALBUM_BIRDS:
+		var bird_news: String = BirdAlbum.note(land)
+		if bird_news == "":
+			return
+		_notify(bird_news, FEATHER_COLOR, IDs.I.FEATHER)
+		if BirdAlbum.full():
+			_notify(ALBUM_FULL, GIFT_COLOR, IDs.I.FEATHER)
+			_fx(NetCodec.Fx.FIREWORK, global_position + Vector2(0.0, -body.y), randi() & 0xFF)
+		return
 	var news: String = RecipeAlbum.note(land)
 	if news == "":
 		return
@@ -4856,12 +4866,15 @@ func _slash_at(mouse: Vector2) -> bool:
 			if p.global_position.distance_to(mouse) < 20.0:
 				foe = p
 				break
-	# Ночная птица (элитры) — тот же взмах, после фантомов: бой важнее охоты.
+	# Ночная птица (элитры) — тот же взмах, после фантомов: бой важнее охоты. С сачком в лапе
+	# (#1210, ADR-025 § 11) птицу ловят живой, и сачок достаёт дальше когтей (Balance.NET_REACH).
+	var net: bool = inv.selected_stack().id == IDs.I.NET
 	if foe == null:
 		# Взмах героя клиента приходит с опозданием (пинг + сглаживание марионетки):
 		# хост сверяет и с тем, где птица была долю секунды назад.
+		var reach: float = Balance.NET_REACH if net else 20.0
 		for b in get_tree().get_nodes_in_group("bird"):
-			if bool(b.get("alive")) and b.hit_test(mouse, 20.0, net_role == NetRole.PROXY):
+			if bool(b.get("alive")) and b.hit_test(mouse, reach, net_role == NetRole.PROXY):
 				foe = b
 				break
 	# Котики-ниндзя, червь и Большой Мур (его взмах только обижает). У клиента это
@@ -4904,6 +4917,9 @@ func _slash_at(mouse: Vector2) -> bool:
 	# Цель выбрана — нажатие принадлежит удару до отпускания, даже на кулдауне.
 	if slash_cd > 0.0:
 		return true
+	var prey: Node = aimed if aimed != null else foe
+	if net and prey is Bird:
+		return _net_catch(prey as Bird, (prey as Node2D).global_position if aimed != null else mouse)
 	# Сенсорный прицел берёт фантома в PHANTOM_GRAB (26 px), а взмах мыши — только
 	# ближе 20. Палец на 21–26 px от фантома прицел уже выбрал, но точка пальца
 	# до тела не достаёт. Бьём того, кого прицел взял, не ближайшего. Мышь и
@@ -4929,6 +4945,28 @@ func _touch_aimed_phantom() -> Node2D:
 				best_d = d
 				best = p
 	return best
+
+
+## Взмах сачком по ночной птице (#1210, ADR-025 § 11): ловит её живой. Ловит тот, кто считает
+## птицу (хост, одиночная; у клиента птица — марионетка, его взмах ловит прокси у хоста).
+func _net_catch(b: Bird, at: Vector2) -> bool:
+	slash_cd = 0.45
+	_sfx_here("pickup", -8.0, 1.6)
+	b.catch(self)
+	_make_slash_fx(at)
+	return true
+
+
+## Сачок поймал птицу этого края (Bird.catch): она идёт в птичий альбом того, кто поймал.
+## Альбом — в профиле игрока: герою клиента его пишет его устройство, по личному событию.
+func bird_caught() -> void:
+	var land: int = Biomes.ORDER.find(World.biome)
+	if land < 0:
+		return
+	if net_role == NetRole.PROXY:
+		Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_album(global_position, NetCodec.ALBUM_BIRDS, land), peer_id)
+	else:
+		album_granted(NetCodec.ALBUM_BIRDS, land)
 
 
 func _hit_phantom(p: Node, at: Vector2) -> bool:
@@ -7662,6 +7700,8 @@ func _draw() -> void:
 	if ride != 0:
 		# Предмет лежит на склоне; рисунок уже наклонён на ride_lean — доворачиваем остаток.
 		_draw_ski_gear(ride, slope_angle() - ride_lean(ride), ride == IDs.I.SKIS and tricking())
+	elif lie <= 0.0 and _held_id() == IDs.I.NET:
+		_draw_net_hold(lay)
 	if lie > 0.0 or tired():
 		_draw_sleepy_eyes(lay, lie > 0.5)
 	if feather_fall:
@@ -8030,6 +8070,45 @@ func _ball_rows(c: Vector2, a: float, b: float, col: Color) -> void:
 ## Перо погасло в воздухе: котик держит над головой пёрышко и опускается на нём. Рисунок
 ## котика выше его коробки (ушки): пёрышко — над ушками, очином к макушке.
 const FEATHER_ROWS: Array = [0.0, 1.0, 2.0, 2.0, 2.0, 1.0, 1.0, 0.0]
+
+
+## Что у героя в лапе: свой и прокси — выбранная ячейка, марионетка — предмет из сети.
+func _held_id() -> int:
+	if net_role == NetRole.PUPPET:
+		return net_held
+	return inv.selected_stack().id if inv != null else 0
+
+
+## Сачок в лапе (#1210, ADR-025 § 11): палка из перчатки вперёд и вверх, на конце — обруч с
+## сеткой. Только что взмахнул — сачок опущен вперёд, к птице.
+const NET_RING: Array = [Vector2i(-1, -4), Vector2i(0, -4), Vector2i(1, -4), Vector2i(2, -3), Vector2i(3, -2),
+		Vector2i(3, -1), Vector2i(3, 0), Vector2i(3, 1), Vector2i(2, 2), Vector2i(1, 3), Vector2i(0, 3), Vector2i(-1, 3),
+		Vector2i(-2, 2), Vector2i(-3, 1), Vector2i(-3, 0), Vector2i(-3, -1), Vector2i(-3, -2), Vector2i(-2, -3)]
+
+
+func _draw_net_hold(lay: Dictionary) -> void:
+	var glove: Vector2 = (lay["glove"] as Rect2).get_center().round()
+	var f: float = float(facing)
+	var swing: bool = slash_cd > 0.2
+	var step: Vector2 = Vector2(f, 0.0) if swing else Vector2(f, -1.0)
+	var edge: Color = Color(0.20, 0.16, 0.30)
+	var stick: Color = Color("#9A6A3A")
+	var rim: Color = Color("#C08A4A")
+	var mesh: Color = Color("#E8D9A8")
+	var tip: Vector2 = glove + step * 6.0
+	for k in 7:
+		draw_rect(Rect2(glove + step * float(k) - Vector2(1.0, 1.0), Vector2(3.0, 3.0)), edge)
+	for k in 7:
+		draw_rect(Rect2(glove + step * float(k), Vector2(1.0, 1.0)), stick)
+	var hoop: Vector2 = tip + (Vector2(f * 4.0, 0.0) if swing else Vector2(f * 3.0, -3.0))
+	for p in NET_RING:
+		draw_rect(Rect2(hoop + Vector2(p) - Vector2(1.0, 1.0), Vector2(3.0, 3.0)), edge)
+	for y in range(-3, 3):
+		for x in range(-2, 3):
+			if (x + y) % 2 == 0:
+				draw_rect(Rect2(hoop + Vector2(float(x), float(y)), Vector2(1.0, 1.0)), mesh)
+	for p in NET_RING:
+		draw_rect(Rect2(hoop + Vector2(p), Vector2(1.0, 1.0)), rim)
 
 
 func _draw_feather_hold() -> void:
