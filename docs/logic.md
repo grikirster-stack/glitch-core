@@ -405,6 +405,7 @@ docs/video_dawn_guard.md). У каждой есть картинка, шаги �
   схемы и двадцать схем каталога: каждая собирается по призраку из своего кода и
   работает), сетевой `mp_logic` (и защёлка с задержкой, и призрак с тетрадью мира, и окно
   нейрона у клиента, и выученный нейрон из схемы, и счётчики с переносом). Кадры —
+  `tools/logic_shot.gd` (кодовый замок и входы-выходы: `--scene=lock`, `--scene=io`),
   `tools/logic_time_shot.gd`, `tools/logic_count_shot.gd`, `tools/scheme_ghost_shot.gd` и
   `tools/neuron_shot.gd`.
 
