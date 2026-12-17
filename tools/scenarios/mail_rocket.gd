@@ -52,10 +52,10 @@ func _place(kind: String, dx: int) -> MachineBase:
 	return m
 
 
-## Значок края на доске (аудит декабря 2026, § 15): у шести краёв свои, 7×7 и все разные.
-## Край без значка (новый) рисуется прежним квадратиком — о нём строка в журнале прогона.
+## Значок края на доске (аудит декабря 2026, § 15): у каждого края котолёта свой, 7×7 и все
+## разные. Край без значка (новый) рисуется прежним квадратиком — о нём строка в журнале прогона.
 func _marks() -> void:
-	var six: Array = [Biomes.MEADOW, Biomes.SNOW, Biomes.MUSHROOM, Biomes.CITY, Biomes.MOUNTAINS, Biomes.HELL]
+	var six: Array = Array(Biomes.ORDER)
 	var seen: Dictionary = {}
 	var shaped: bool = true
 	for b in six:
@@ -64,7 +64,7 @@ func _marks() -> void:
 		for row in pat:
 			shaped = shaped and String(row).length() == 7
 		seen["/".join(pat)] = true
-	ok("у каждого края свой значок 7×7 на доске почты: дерево, снежинка, гриб, домик, горы, пламя",
+	ok("у каждого края свой значок 7×7 на доске почты: дерево, снежинка, гриб, домик, горы, пламя, ель",
 			shaped and seen.size() == six.size(), "разных значков %d из %d" % [seen.size(), six.size()])
 	for b in Biomes.ORDER:
 		if not Biomes.MARKS.has(b):
