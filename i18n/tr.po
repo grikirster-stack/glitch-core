@@ -10800,12 +10800,28 @@ msgid "Это в котёл не кладут. Дары этого края: %s.
 msgstr "Bu kazana konmaz. Bu diyarın armağanları: %s."
 
 #: scripts/machines/chest.gd
+msgid "Замочек вешает хозяин сундука"
+msgstr "Asma kilidi sandığın sahibi takar"
+
+#: scripts/machines/chest.gd
+msgid "Замочек повешен: работники, прилавок и ракета этот сундук не трогают"
+msgstr "Asma kilit takıldı: işçiler, tezgâh ve roket bu sandığa dokunmaz"
+
+#: scripts/machines/chest.gd
+msgid "Замочек снят: хозяйство снова берёт из сундука и кладёт в него"
+msgstr "Asma kilit çıkarıldı: çiftlik yine bu sandıktan alır ve içine koyar"
+
+#: scripts/machines/chest.gd
 msgid "Заперт, {soon} · [E] — открыть"
 msgstr "Kilitli, {soon} · [E] — aç"
 
 #: scripts/machines/chest.gd
 msgid "Заперт: хозяина нет в мире · [E] — открыть"
 msgstr "Kilitli: sahibi dünyada değil · [E] — aç"
+
+#: scripts/machines/chest.gd
+msgid "На этот сундук замочек не вешают"
+msgstr "Bu sandığa asma kilit takılmaz"
 
 #: scripts/machines/chest.gd
 msgid "Сундук соседа: взять — только своё · [E] — открыть"
@@ -12559,12 +12575,6 @@ msgid "плоды зреют"
 msgstr "meyveler olgunlaşıyor"
 
 #: scripts/machines/work_basket.gd
-#: scripts/machines/work_bench.gd
-#: scripts/machines/work_lumber.gd
-msgid "поставь сундук рядом"
-msgstr "yanına sandık koy"
-
-#: scripts/machines/work_basket.gd
 msgid "рядом нет деревьев и кустов"
 msgstr "yakında ağaç ve çalı yok"
 
@@ -13119,6 +13129,10 @@ msgid "ждёт: сундук полон"
 msgstr "bekliyor: sandık dolu"
 
 #: scripts/machines/workplace.gd
+msgid "ждёт: сундук рядом с замочком"
+msgstr "bekliyor: yandaki sandıkta asma kilit var"
+
+#: scripts/machines/workplace.gd
 msgid "за смену %d"
 msgstr "bugün: %d"
 
@@ -13164,12 +13178,24 @@ msgid "поставь рядом копилку и положи в неё рыб
 msgstr "yanına kumbara koy ve içine balık koy"
 
 #: scripts/machines/workplace.gd
+msgid "поставь сундук рядом"
+msgstr "yanına sandık koy"
+
+#: scripts/machines/workplace.gd
 msgid "спит до рассвета"
 msgstr "şafağa kadar uyuyor"
 
 #: scripts/machines/workplace.gd
 msgid "сундук заперт"
 msgstr "sandık kilitli"
+
+#: scripts/machines/workplace.gd
+msgid "сундук рядом с замочком"
+msgstr "yandaki sandıkta asma kilit var"
+
+#: scripts/machines/workplace.gd
+msgid "сундук с замочком"
+msgstr "asma kilitli sandık"
 
 #: scripts/machines/worm_burrow.gd
 msgid " и ему впору %s"
@@ -16033,6 +16059,10 @@ msgid "Стой у ядра, держи сигнал"
 msgstr "Çekirdeğin yanında dur, sinyali tut"
 
 #: scripts/ui/hud.gd
+msgid "Сундук с замочком · [E] — открыть"
+msgstr "Asma kilitli sandık · [E] — aç"
+
+#: scripts/ui/hud.gd
 msgid "Тап E — бросить цветок: желание"
 msgstr "E'ye dokun — çiçek at: dilek"
 
@@ -16443,6 +16473,14 @@ msgid " · пустой можно забрать с собой"
 msgstr " · boşken yanına alınabilir"
 
 #: scripts/ui/inventory_panel.gd
+msgid " · с замочком"
+msgstr " · asma kilitli"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · с замочком: хозяйство его не трогает"
+msgstr " · asma kilitli: çiftlik ona dokunmaz"
+
+#: scripts/ui/inventory_panel.gd
 msgid " — все вещи игры, даром"
 msgstr " — oyundaki her eşya, bedava"
 
@@ -16643,12 +16681,24 @@ msgid "Закрыть инвентарь. Предмет в руке вернё�
 msgstr "Çantayı kapat. Eldeki eşya yuvasına döner."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Замочек"
+msgstr "Kilit"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Замочек висит: работники, прилавок и ракета этот сундук не трогают — ни берут, ни кладут."
+msgstr "Asma kilit takılı: işçiler, tezgâh ve roket bu sandığa dokunmaz — ne alır ne koyar."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Как пользоваться — в журнале, вкладка «Находки»"
 msgstr "Nasıl kullanılır — defterde, “Bulunanlar” sekmesi"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик"
 msgstr "Tık"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Клик — снять замочек"
+msgstr "Tıkla — asma kilidi çıkar"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Крафт"
@@ -16735,6 +16785,10 @@ msgid "Переложить всё из сундука в инвентарь (ч
 msgstr "Sandıktaki her şeyi çantaya taşı (sığdığı kadar)."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Повесить замочек: работники, прилавок и ракета перестанут брать из этого сундука и класть в него. Запас останется твоим."
+msgstr "Asma kilit tak: işçiler, tezgâh ve roket bu sandıktan almayı ve içine koymayı bırakır. Stok senin kalır."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Подойди к сундуку или тайнику руины и нажми E — его ячейки появятся здесь. "
 msgstr "Bir sandığa ya da harabe zulasına git ve E'ye bas — yuvaları burada görünür. "
 
@@ -16761,6 +16815,10 @@ msgstr "TARİFLER"
 #: scripts/ui/inventory_panel.gd
 msgid "РЮКЗАК И КРАФТ"
 msgstr "ÇANTA VE YAPIM"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Раздатчик, тележка и горелка вплотную берут, как раньше."
+msgstr "Yanına bitişik dağıtıcı, el arabası ya da yakıcı eskisi gibi alır."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Руками сразу и без станка. Слиток — две руды."

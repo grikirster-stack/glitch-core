@@ -10800,12 +10800,28 @@ msgid "Это в котёл не кладут. Дары этого края: %s.
 msgstr "Eso no se echa al caldero. Regalos de esta tierra: %s."
 
 #: scripts/machines/chest.gd
+msgid "Замочек вешает хозяин сундука"
+msgstr "El candado lo pone el dueño del cofre"
+
+#: scripts/machines/chest.gd
+msgid "Замочек повешен: работники, прилавок и ракета этот сундук не трогают"
+msgstr "Candado puesto: los trabajadores, el puesto y el cohete no tocan este cofre"
+
+#: scripts/machines/chest.gd
+msgid "Замочек снят: хозяйство снова берёт из сундука и кладёт в него"
+msgstr "Candado quitado: la granja vuelve a sacar de este cofre y a guardar en él"
+
+#: scripts/machines/chest.gd
 msgid "Заперт, {soon} · [E] — открыть"
 msgstr "Cerrado, {soon} · [E] — abrir"
 
 #: scripts/machines/chest.gd
 msgid "Заперт: хозяина нет в мире · [E] — открыть"
 msgstr "Cerrado: el dueño no está en el mundo · [E] — abrir"
+
+#: scripts/machines/chest.gd
+msgid "На этот сундук замочек не вешают"
+msgstr "A este cofre no se le pone candado"
 
 #: scripts/machines/chest.gd
 msgid "Сундук соседа: взять — только своё · [E] — открыть"
@@ -12559,12 +12575,6 @@ msgid "плоды зреют"
 msgstr "la fruta madura"
 
 #: scripts/machines/work_basket.gd
-#: scripts/machines/work_bench.gd
-#: scripts/machines/work_lumber.gd
-msgid "поставь сундук рядом"
-msgstr "pon un cofre al lado"
-
-#: scripts/machines/work_basket.gd
 msgid "рядом нет деревьев и кустов"
 msgstr "no hay árboles ni arbustos cerca"
 
@@ -13119,6 +13129,10 @@ msgid "ждёт: сундук полон"
 msgstr "espera: el cofre está lleno"
 
 #: scripts/machines/workplace.gd
+msgid "ждёт: сундук рядом с замочком"
+msgstr "espera: el cofre de al lado tiene candado"
+
+#: scripts/machines/workplace.gd
 msgid "за смену %d"
 msgstr "hoy: %d"
 
@@ -13164,12 +13178,24 @@ msgid "поставь рядом копилку и положи в неё рыб
 msgstr "pon una alcancía cerca y mete peces en ella"
 
 #: scripts/machines/workplace.gd
+msgid "поставь сундук рядом"
+msgstr "pon un cofre al lado"
+
+#: scripts/machines/workplace.gd
 msgid "спит до рассвета"
 msgstr "duerme hasta el amanecer"
 
 #: scripts/machines/workplace.gd
 msgid "сундук заперт"
 msgstr "el cofre está cerrado"
+
+#: scripts/machines/workplace.gd
+msgid "сундук рядом с замочком"
+msgstr "el cofre de al lado tiene candado"
+
+#: scripts/machines/workplace.gd
+msgid "сундук с замочком"
+msgstr "cofre con candado"
 
 #: scripts/machines/worm_burrow.gd
 msgid " и ему впору %s"
@@ -16033,6 +16059,10 @@ msgid "Стой у ядра, держи сигнал"
 msgstr "Quédate junto al núcleo, mantén la señal"
 
 #: scripts/ui/hud.gd
+msgid "Сундук с замочком · [E] — открыть"
+msgstr "Cofre con candado · [E] — abrir"
+
+#: scripts/ui/hud.gd
 msgid "Тап E — бросить цветок: желание"
 msgstr "Toca E — echar una flor: un deseo"
 
@@ -16443,6 +16473,14 @@ msgid " · пустой можно забрать с собой"
 msgstr " · vacío te lo puedes llevar"
 
 #: scripts/ui/inventory_panel.gd
+msgid " · с замочком"
+msgstr " · con candado"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · с замочком: хозяйство его не трогает"
+msgstr " · con candado: la granja no lo toca"
+
+#: scripts/ui/inventory_panel.gd
 msgid " — все вещи игры, даром"
 msgstr " — todas las cosas del juego, gratis"
 
@@ -16643,12 +16681,24 @@ msgid "Закрыть инвентарь. Предмет в руке вернё�
 msgstr "Cerrar la mochila. La cosa que sostienes vuelve a su hueco."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Замочек"
+msgstr "Candado"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Замочек висит: работники, прилавок и ракета этот сундук не трогают — ни берут, ни кладут."
+msgstr "El candado está puesto: los trabajadores, el puesto y el cohete no tocan este cofre: ni sacan ni guardan."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Как пользоваться — в журнале, вкладка «Находки»"
 msgstr "Cómo usarlo: en el diario, pestaña «Hallazgos»"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик"
 msgstr "Clic"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Клик — снять замочек"
+msgstr "Clic: quitar el candado"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Крафт"
@@ -16735,6 +16785,10 @@ msgid "Переложить всё из сундука в инвентарь (ч
 msgstr "Pasar todo del cofre a tu mochila (lo que quepa)."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Повесить замочек: работники, прилавок и ракета перестанут брать из этого сундука и класть в него. Запас останется твоим."
+msgstr "Poner candado: los trabajadores, el puesto y el cohete dejarán de sacar de este cofre y de guardar en él. Tus reservas seguirán siendo tuyas."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Подойди к сундуку или тайнику руины и нажми E — его ячейки появятся здесь. "
 msgstr "Acércate a un cofre o a un escondite de ruinas y pulsa E: sus huecos aparecerán aquí. "
 
@@ -16761,6 +16815,10 @@ msgstr "RECETAS"
 #: scripts/ui/inventory_panel.gd
 msgid "РЮКЗАК И КРАФТ"
 msgstr "MOCHILA Y FABRICACIÓN"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Раздатчик, тележка и горелка вплотную берут, как раньше."
+msgstr "Un dispensador, carrito o quemador pegado al cofre sigue sacando como antes."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Руками сразу и без станка. Слиток — две руды."

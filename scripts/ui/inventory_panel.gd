@@ -463,8 +463,17 @@ func _put_all_rect() -> Rect2:
 
 ## «Сделать меткой базы». ПК: под «Забрать/Сложить», 22 px, мышь попадает в центр.
 ## Телефон лёжа — в шапке окна, левее «осмотра»: под сундуком остаётся место рецептам.
-## Стоя — отдельной строкой под сеткой. Пустой прямоугольник — клик не ловит.
+## Стоя — отдельной строкой под сеткой. Пустой прямоугольник — клик не ловит. У своего
+## сундука на ПК и стоя правый конец строки отдан кнопке замочка (_stash_rect).
 func _mark_rect() -> Rect2:
+	var r: Rect2 = _mark_full()
+	if not r.has_area() or lay() == Lay.WIDE or not _stash_shown():
+		return r
+	return Rect2(r.position, Vector2(r.size.x - _stash_w() - STASH_GAP, r.size.y))
+
+
+## Строка метки базы целиком — до того, как от неё отрезана кнопка замочка.
+func _mark_full() -> Rect2:
 	if chest == null:
 		return Rect2()
 	var o: Vector2 = _panel_pos()
@@ -484,6 +493,44 @@ func _mark_rect() -> Rect2:
 
 ## Ширина кнопки метки базы в шапке окна телефона.
 const MARK_W: float = 230.0
+
+
+# ---- Замочек своего сундука (Chest.stash, ADR-007, этап 2)
+
+## Ширина кнопки замочка: на ПК и стоя — с подписью, в шапке телефона лёжа — квадрат со значком.
+const STASH_W_DESK: float = 104.0
+const STASH_W_TALL: float = 150.0
+const STASH_W_WIDE: float = 44.0
+const STASH_GAP: float = 6.0
+
+
+## Кнопка замочка есть: открыт обычный свой сундук, на который замочек вешают (Chest.stash_pack).
+## У чужого, у ящиков, у сундука лагеря и тайника кнопки нет — на её месте строка метки целиком.
+func _stash_shown() -> bool:
+	return chest != null and chest is Chest and (chest as Chest).stash_pack(player) == ""
+
+
+func _stash_w() -> float:
+	match lay():
+		Lay.WIDE:
+			return STASH_W_WIDE
+		Lay.TALL:
+			return STASH_W_TALL
+	return STASH_W_DESK
+
+
+## Кнопка замочка: на ПК и стоя — правый конец строки метки базы, на телефоне лёжа — квадрат в
+## шапке левее метки. Пустой прямоугольник — кнопки нет.
+func _stash_rect() -> Rect2:
+	if not _stash_shown():
+		return Rect2()
+	var r: Rect2 = _mark_full()
+	if not r.has_area():
+		return Rect2()
+	if lay() == Lay.WIDE:
+		return Rect2(r.position - Vector2(STASH_GAP + STASH_W_WIDE, 0.0), Vector2(STASH_W_WIDE, r.size.y))
+	var w: float = _stash_w()
+	return Rect2(Vector2(r.end.x - w, r.position.y), Vector2(w, r.size.y))
 
 
 # ---- Ящик запроса: что носить червю
@@ -1152,6 +1199,9 @@ func _mark_foreign() -> bool:
 ## Хвосты заголовка своего сундука: как забрать его с собой. На телефоне иначе не узнать,
 ## почему у сундука с вещами нет кнопки «Забрать» (отзыв владельца, декабрь 2026).
 const CHEST_TAILS: PackedStringArray = [" · пустой можно забрать с собой", " · пустой можно забрать"]   # i18n: таблица
+## Хвосты заголовка сундука с замочком (Chest.stash): что замочек значит — первым, раньше хвоста
+## про забор.
+const STASH_TAILS: PackedStringArray = [" · с замочком: хозяйство его не трогает", " · с замочком"]   # i18n: таблица
 
 
 ## Заголовок над сеткой сундука. Своему сундуку и ящику запроса (не тайнику руины, не
@@ -1166,6 +1216,14 @@ func _chest_caption() -> String:
 		for tail in tails:
 			if _w(_chest_title + String(tail), UI.FONT["small"]) <= maxf(300.0, _chest_w()):
 				return _chest_title + String(tail)
+		return _chest_title
+	if chest is Chest and (chest as Chest).stash:
+		if _font == null:
+			_font = ThemeDB.fallback_font
+		for tail in STASH_TAILS:
+			var hung: String = tr(String(tail))
+			if _w(_chest_title + hung, UI.FONT["small"]) <= maxf(300.0, _chest_w()):
+				return _chest_title + hung
 		return _chest_title
 	if chest == null or not (chest is Chest) or bool(chest.permanent) or _mark_camp() or _mark_foreign() \
 			or String((chest as Chest).pickup_denied()) != "":
@@ -1235,12 +1293,54 @@ func _draw_chest(origin: Vector2) -> void:
 	_button(_put_all_rect(), tr("Сложить") if short else tr("Сложить всё"), has_pack)
 	if _mark_rect().has_area():
 		_button(_mark_rect(), _mark_label(), _mark_enabled())
+	if _stash_rect().has_area():
+		_draw_stash(_stash_rect())
 	if UI.touch_on:
 		_button(_move_rect(), tr("переложить"), _quick_latch)
 	if _asks_on():
 		_draw_asks(origin)
 	elif _orders_on():
 		_draw_orders(origin)
+
+
+## Кнопка замочка: значок замка — закрытый латунный, когда замочек висит, открытый серый — когда
+## нет; на ПК и стоя рядом подпись. Висит — кнопка и рамка тёплые, как выбранная ячейка ряда.
+func _draw_stash(r: Rect2) -> void:
+	var on: bool = (chest as Chest).stash
+	var hot: bool = r.has_point(mouse_pos)
+	var fill: Color = C_ASK_ON if on else (Color(0.14, 0.26, 0.34) if hot else Color(0.11, 0.18, 0.24))
+	draw_rect(r, fill)
+	draw_rect(r, Color(Chest.C_STASH, 0.95) if on else Color(0.45, 0.8, 1.0, 0.7), false, 1.0)
+	var col: Color = Chest.C_STASH if on else Color(0.72, 0.77, 0.86)
+	var label: String = tr("Замочек") if r.size.x > STASH_W_WIDE + 1.0 else ""
+	var fs: int = UI.FONT["small"]
+	var gap: float = 6.0 if label != "" else 0.0
+	var text_w: float = minf(_w(label, fs), r.size.x - STASH_ICON.x - gap - 12.0) if label != "" else 0.0
+	var x0: float = r.position.x + floorf((r.size.x - STASH_ICON.x - gap - text_w) * 0.5)
+	var top: float = r.position.y + floorf((r.size.y - STASH_ICON.y) * 0.5) + 1.0
+	_draw_stash_icon(Vector2(x0, top), on, col)
+	if label != "":
+		var base_y: float = 16.0 if r.size.y < 30.0 else floorf(r.size.y * 0.5 + float(fs) * 0.35)
+		_text(Vector2(x0 + STASH_ICON.x + gap, r.position.y + base_y), label, text_w + 1.0, fs, C_TEXT, HORIZONTAL_ALIGNMENT_LEFT, r)
+
+
+## Значок замка на кнопке (STASH_ICON, at — левый верхний угол): корпус с замочной скважиной и
+## дужка — закрытая (on) или поднятая, с отпущенным левым концом.
+const STASH_ICON: Vector2 = Vector2(12, 14)
+
+
+func _draw_stash_icon(at: Vector2, on: bool, col: Color) -> void:
+	var c: Vector2 = at.round()
+	draw_rect(Rect2(c + Vector2(0, 6), Vector2(12, 8)), col)
+	draw_rect(Rect2(c + Vector2(5, 8), Vector2(2, 3)), Color(0.08, 0.08, 0.1))
+	if on:
+		draw_rect(Rect2(c + Vector2(2, 0), Vector2(8, 2)), col)
+		draw_rect(Rect2(c + Vector2(2, 2), Vector2(2, 4)), col)
+		draw_rect(Rect2(c + Vector2(8, 2), Vector2(2, 4)), col)
+	else:
+		draw_rect(Rect2(c + Vector2(2, -3), Vector2(8, 2)), col)
+		draw_rect(Rect2(c + Vector2(2, -1), Vector2(2, 3)), col)
+		draw_rect(Rect2(c + Vector2(8, -1), Vector2(2, 7)), col)
 
 
 ## Начало ответа ящика, когда всё получилось (_row_said): ящик запроса — «Червь носит…»,
@@ -1868,6 +1968,8 @@ func _hover_target() -> Dictionary:
 			return {"kind": "put_all"}
 		if _mark_rect().has_point(p):
 			return {"kind": "mark"}
+		if _stash_rect().has_point(p):
+			return {"kind": "stash"}
 		if _move_rect().has_point(p):
 			return {"kind": "move"}
 		if _asks_on():
@@ -1965,6 +2067,13 @@ func _tooltip_for(t: Dictionary) -> Array:
 				out.append(_line(tr("Переложить всё из сундука в инвентарь (что влезет)."), C_TEXT))
 		"put_all":
 			out.append(_line(tr("Переложить весь рюкзак в сундук. Хотбар (верхний ряд) остаётся при тебе."), C_TEXT))
+		"stash":
+			if chest is Chest and (chest as Chest).stash:
+				out.append(_line(tr("Замочек висит: работники, прилавок и ракета этот сундук не трогают — ни берут, ни кладут."), C_TEXT))
+				out.append(_line(tr("Клик — снять замочек"), C_HEAD))
+			else:
+				out.append(_line(tr("Повесить замочек: работники, прилавок и ракета перестанут брать из этого сундука и класть в него. Запас останется твоим."), C_TEXT))
+				out.append(_line(tr("Раздатчик, тележка и горелка вплотную берут, как раньше."), C_DIM))
 		"move":
 			out.append(_line(tr("Тап по ячейке переложит стопку: из сундука в рюкзак или обратно. Ещё раз — отмена."), C_TEXT))
 		"inspect":
@@ -2428,6 +2537,11 @@ func _click(pos: Vector2, right: bool, shift: bool = false) -> void:
 			mark_base()
 			queue_redraw()
 			return
+		if _stash_rect().has_point(pos) and not right:
+			_quick_latch = false
+			toggle_stash()
+			queue_redraw()
+			return
 		if _asks_on() and not right:
 			for k in WormPets.CARGO.size():
 				if _ask_rect(k).has_point(pos):
@@ -2592,6 +2706,20 @@ func mark_base() -> bool:
 	if player.has_method("request_base_mark"):
 		return player.request_base_mark(chest)
 	return false
+
+
+## Кнопка «Замочек»: повесить или снять. Хост и одиночная игра меняют сами, клиент шлёт команду
+## окна (InvOp.NEURON, Chest.ACT_STASH) с нужным состоянием. Что вышло — строкой обратной связи.
+func toggle_stash() -> void:
+	if not _stash_shown():
+		return
+	var box: Chest = chest
+	var want: bool = not box.stash
+	var fine: String = Chest.STASH_ON if want else Chest.STASH_OFF
+	if Net.is_client():
+		_row_send(Chest.ACT_STASH, 1 if want else 0, fine)
+		return
+	_row_said(box.set_stash(player, want), fine)
 
 
 ## Ряд «что носить»: выбрать или снять вид груза k. Хост меняет сам, клиент шлёт команду

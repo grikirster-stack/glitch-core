@@ -10788,12 +10788,28 @@ msgid "Это в котёл не кладут. Дары этого края: %s.
 msgstr "Itu tak dimasukkan ke kuali. Hadiah negeri ini: %s."
 
 #: scripts/machines/chest.gd
+msgid "Замочек вешает хозяин сундука"
+msgstr "Gembok dipasang oleh pemilik peti"
+
+#: scripts/machines/chest.gd
+msgid "Замочек повешен: работники, прилавок и ракета этот сундук не трогают"
+msgstr "Gembok terpasang: pekerja, lapak, dan roket tak menyentuh peti ini"
+
+#: scripts/machines/chest.gd
+msgid "Замочек снят: хозяйство снова берёт из сундука и кладёт в него"
+msgstr "Gembok dilepas: kebun kembali mengambil dari peti ini dan menaruh ke dalamnya"
+
+#: scripts/machines/chest.gd
 msgid "Заперт, {soon} · [E] — открыть"
 msgstr "Terkunci, {soon} · [E] — buka"
 
 #: scripts/machines/chest.gd
 msgid "Заперт: хозяина нет в мире · [E] — открыть"
 msgstr "Terkunci: pemiliknya tak ada di dunia · [E] — buka"
+
+#: scripts/machines/chest.gd
+msgid "На этот сундук замочек не вешают"
+msgstr "Peti ini tak bisa diberi gembok"
 
 #: scripts/machines/chest.gd
 msgid "Сундук соседа: взять — только своё · [E] — открыть"
@@ -12542,12 +12558,6 @@ msgid "плоды зреют"
 msgstr "buah sedang matang"
 
 #: scripts/machines/work_basket.gd
-#: scripts/machines/work_bench.gd
-#: scripts/machines/work_lumber.gd
-msgid "поставь сундук рядом"
-msgstr "pasang peti di dekatnya"
-
-#: scripts/machines/work_basket.gd
 msgid "рядом нет деревьев и кустов"
 msgstr "tak ada pohon atau semak di dekatnya"
 
@@ -13102,6 +13112,10 @@ msgid "ждёт: сундук полон"
 msgstr "menunggu: peti penuh"
 
 #: scripts/machines/workplace.gd
+msgid "ждёт: сундук рядом с замочком"
+msgstr "menunggu: peti di dekatnya digembok"
+
+#: scripts/machines/workplace.gd
 msgid "за смену %d"
 msgstr "hari ini: %d"
 
@@ -13147,12 +13161,24 @@ msgid "поставь рядом копилку и положи в неё рыб
 msgstr "pasang celengan di dekatnya dan isi ikan"
 
 #: scripts/machines/workplace.gd
+msgid "поставь сундук рядом"
+msgstr "pasang peti di dekatnya"
+
+#: scripts/machines/workplace.gd
 msgid "спит до рассвета"
 msgstr "tidur sampai fajar"
 
 #: scripts/machines/workplace.gd
 msgid "сундук заперт"
 msgstr "peti terkunci"
+
+#: scripts/machines/workplace.gd
+msgid "сундук рядом с замочком"
+msgstr "peti di dekatnya digembok"
+
+#: scripts/machines/workplace.gd
+msgid "сундук с замочком"
+msgstr "peti bergembok"
 
 #: scripts/machines/worm_burrow.gd
 msgid " и ему впору %s"
@@ -16016,6 +16042,10 @@ msgid "Стой у ядра, держи сигнал"
 msgstr "Tetap di inti, jaga sinyal"
 
 #: scripts/ui/hud.gd
+msgid "Сундук с замочком · [E] — открыть"
+msgstr "Peti bergembok · [E] — buka"
+
+#: scripts/ui/hud.gd
 msgid "Тап E — бросить цветок: желание"
 msgstr "Ketuk E — lempar bunga: permohonan"
 
@@ -16426,6 +16456,14 @@ msgid " · пустой можно забрать с собой"
 msgstr " · bawa saat kosong"
 
 #: scripts/ui/inventory_panel.gd
+msgid " · с замочком"
+msgstr " · bergembok"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · с замочком: хозяйство его не трогает"
+msgstr " · bergembok: kebun tak menyentuhnya"
+
+#: scripts/ui/inventory_panel.gd
 msgid " — все вещи игры, даром"
 msgstr " — semua barang permainan, gratis"
 
@@ -16626,12 +16664,24 @@ msgid "Закрыть инвентарь. Предмет в руке вернё�
 msgstr "Tutup ransel. Barang di tangan kembali ke slotnya."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Замочек"
+msgstr "Gembok"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Замочек висит: работники, прилавок и ракета этот сундук не трогают — ни берут, ни кладут."
+msgstr "Gembok terpasang: pekerja, lapak, dan roket tak menyentuh peti ini — tak mengambil, tak menaruh."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Как пользоваться — в журнале, вкладка «Находки»"
 msgstr "Cara pakai — di jurnal, tab “Temuan”"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Клик"
 msgstr "Klik"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Клик — снять замочек"
+msgstr "Klik — lepas gembok"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Крафт"
@@ -16718,6 +16768,10 @@ msgid "Переложить всё из сундука в инвентарь (ч
 msgstr "Pindahkan semua dari peti ke ransel (yang muat)."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Повесить замочек: работники, прилавок и ракета перестанут брать из этого сундука и класть в него. Запас останется твоим."
+msgstr "Pasang gembok: pekerja, lapak, dan roket berhenti mengambil dari peti ini dan menaruh ke dalamnya. Persediaanmu tetap milikmu."
+
+#: scripts/ui/inventory_panel.gd
 msgid "Подойди к сундуку или тайнику руины и нажми E — его ячейки появятся здесь. "
 msgstr "Hampiri peti atau simpanan reruntuhan dan tekan E — slotnya muncul di sini. "
 
@@ -16744,6 +16798,10 @@ msgstr "RESEP"
 #: scripts/ui/inventory_panel.gd
 msgid "РЮКЗАК И КРАФТ"
 msgstr "RANSEL & KERAJINAN"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Раздатчик, тележка и горелка вплотную берут, как раньше."
+msgstr "Dispenser, gerobak, atau pembakar yang menempel tetap mengambil seperti biasa."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Руками сразу и без станка. Слиток — две руды."
