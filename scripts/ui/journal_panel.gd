@@ -1358,8 +1358,9 @@ func find_lines(id: int) -> Array:
 	var steps: PackedStringArray = ItemNotes.howto(id) if seen else PackedStringArray()
 	if not steps.is_empty():
 		out.append([Tr.s(HOWTO_HEAD), C_HEAD, true])
+		# На телефоне — без клавиш: «S — отцепиться» читается «Джойстик вниз — отцепиться».
 		for i in steps.size():
-			out.append(["%d. %s" % [i + 1, steps[i]], C_HOWTO, false])
+			out.append(["%d. %s" % [i + 1, HUD.device_words(steps[i])], C_HOWTO, false])
 	var where: Array = ItemNotes.where_lines(id, UI.player)
 	if not where.is_empty():
 		out.append([Tr.s("ГДЕ ВЗЯТЬ"), C_HEAD, true])

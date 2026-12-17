@@ -14627,6 +14627,10 @@ msgid "J — путевой журнал"
 msgstr "J — jurnal perjalanan"
 
 #: scripts/ui/hud.gd
+msgid "S — отцепиться"
+msgstr "S — lepas"
+
+#: scripts/ui/hud.gd
 msgid "S — спрыгнуть ниже · держи W — выше"
 msgstr "S — lompat turun · tahan W — naik"
 
@@ -15037,6 +15041,10 @@ msgstr "Joystick atas — naik ke tebing"
 #: scripts/ui/hud.gd
 msgid "Джойстик вверх/вниз — высота · прыжок — сложить"
 msgstr "Joystick atas/bawah — ketinggian · lompat — lipat"
+
+#: scripts/ui/hud.gd
+msgid "Джойстик вниз — отцепиться"
+msgstr "Joystick bawah — lepas"
 
 #: scripts/ui/hud.gd
 msgid "Джойстик вниз — спрыгнуть ниже"
@@ -15862,6 +15870,14 @@ msgstr "tahan"
 #: scripts/ui/hud.gd
 msgid "держи W"
 msgstr "tahan W"
+
+#: scripts/ui/hud.gd
+msgid "держи «прыжок» — выше, джойстик вниз — катится"
+msgstr "tahan “lompat” — naik, joystick bawah — menggelinding"
+
+#: scripts/ui/hud.gd
+msgid "держи пробел — выше, S — катится"
+msgstr "tahan Spasi — naik, S — menggelinding"
 
 #: scripts/ui/hud.gd
 msgid "другая вещь"

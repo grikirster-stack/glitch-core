@@ -14641,6 +14641,10 @@ msgid "J — путевой журнал"
 msgstr "J — diario de viaje"
 
 #: scripts/ui/hud.gd
+msgid "S — отцепиться"
+msgstr "S — soltarse"
+
+#: scripts/ui/hud.gd
 msgid "S — спрыгнуть ниже · держи W — выше"
 msgstr "S — bajar de un salto · mantén W — más alto"
 
@@ -15051,6 +15055,10 @@ msgstr "Joystick arriba — subir al saliente"
 #: scripts/ui/hud.gd
 msgid "Джойстик вверх/вниз — высота · прыжок — сложить"
 msgstr "Joystick arriba/abajo — altura · salto — plegar"
+
+#: scripts/ui/hud.gd
+msgid "Джойстик вниз — отцепиться"
+msgstr "Joystick abajo — soltarse"
 
 #: scripts/ui/hud.gd
 msgid "Джойстик вниз — спрыгнуть ниже"
@@ -15876,6 +15884,14 @@ msgstr "mantén"
 #: scripts/ui/hud.gd
 msgid "держи W"
 msgstr "mantén W"
+
+#: scripts/ui/hud.gd
+msgid "держи «прыжок» — выше, джойстик вниз — катится"
+msgstr "mantén «saltar» — más alto, joystick abajo — rodar"
+
+#: scripts/ui/hud.gd
+msgid "держи пробел — выше, S — катится"
+msgstr "mantén Espacio — más alto, S — rodar"
 
 #: scripts/ui/hud.gd
 msgid "другая вещь"
