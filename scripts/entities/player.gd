@@ -4733,7 +4733,8 @@ func _use_tick() -> void:
 ## нота, у задержки время, и схема молча ломалась (отзыв: «чертежи работают странно»).
 ## Теперь ПКМ или тап по клетке призрака сам берёт нужный блок; нет его — говорит, чего
 ## не хватает; настроенный блок не крутит, пока призрак на месте. Решает свой герой, до
-## отправки ввода хосту: хост о призраке клиента не знает.
+## отправки ввода хосту. В сетевой игре так же ведут и призраки товарищей (GhostPlan.team):
+## схему строят вместе.
 const C_GHOST_NOTE: Color = Color(0.75, 0.95, 1.0)
 const C_GHOST_DENY: Color = Color(1.0, 0.75, 0.55)
 ## Итог _take_in_hand: предмет уже в лапе; команда ушла хосту — нажать ещё раз; предмета нет.
@@ -4760,7 +4761,7 @@ func _ghost_step(down: bool) -> void:
 		_ghost_mute = false
 		_ghost_cell = Vector2i(-1, -1)
 		return
-	if GhostPlan.active == null or not is_instance_valid(GhostPlan.active) or house != null or riding >= 0 \
+	if not GhostPlan.any() or house != null or riding >= 0 \
 			or dead or sleeping or _ui_blocking():
 		_ghost_mute = false
 		return

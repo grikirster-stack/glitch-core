@@ -20628,6 +20628,10 @@ msgid "%s · осталось %d"
 msgstr "%s · quedan %d"
 
 #: scripts/world/ghost_plan.gd
+msgid "%s строит «%s» · осталось %d"
+msgstr "%s construye «%s» · quedan %d"
+
+#: scripts/world/ghost_plan.gd
 msgid "Моя схема %d"
 msgstr "Mi plano %d"
 
@@ -20659,6 +20663,10 @@ msgstr "La brasa está apagada: el circuito espera. Sostén carbón en la pata y
 #: scripts/world/ghost_plan.gd
 msgid "Схема"
 msgstr "Plano"
+
+#: scripts/world/ghost_plan.gd
+msgid "Схема «%s» котика %s собрана! Включай и пробуй."
+msgstr "¡«%s» de %s está montado! Enciéndelo y pruébalo."
 
 #: scripts/world/ghost_plan.gd
 msgid "Схема «%s» собрана! Включай и пробуй."
