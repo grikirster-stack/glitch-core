@@ -539,7 +539,7 @@ func _draw_rocket(base: Vector2, flame: bool) -> void:
 		draw_rect(Rect2(x - 1.0, y, 2.0, f + 2.0), C_HAZARD_Y)
 
 
-## Доска заказов над ракетой: кружок края, товар и сколько, рыбка и цена; зелёная строка —
+## Доска заказов над ракетой: значок края, товар и сколько, рыбка и цена; зелёная строка —
 ## товар уже в сундуке, жёлтая — он есть в хозяйстве, но далеко от площадки; цена зелёная —
 ## платят больше обычного, красная — меньше.
 func _draw_board() -> void:
@@ -560,12 +560,15 @@ func _draw_board() -> void:
 		elif (int(o[4]) & OF_STOCK) != 0:
 			# Товар в хозяйстве есть, осталось донести: строка жёлтая.
 			draw_rect(Rect2(x0 + 1.0, y, BOARD_W - 2.0, ROW_H - 1.0), Color(C_GOLD, 0.3))
-		draw_rect(Rect2(x0 + 3.0, y + 5.0, 6.0, 6.0), C_OUT)
-		draw_rect(Rect2(x0 + 4.0, y + 6.0, 4.0, 4.0), Biomes.COLORS.get(_row_biome(o), Color.WHITE))
+		# Значок края — снежинка, пламя, домик, гриб, горы, дерево: по цветному квадратику
+		# край не узнать, название было слышно только по E (аудит декабря 2026, § 15).
+		Biomes.draw_mark(self, Vector2(x0 + 2.0, y + 4.0), _row_biome(o))
 		if Mail.is_world(String(o[0])) or String(o[0]) == Mail.WORLD:
-			# Заказ настоящего мира: над кружком края — золотая звёздочка.
-			draw_rect(Rect2(x0 + 5.0, y + 2.0, 2.0, 2.0), C_GOLD)
-			draw_rect(Rect2(x0 + 4.0, y + 3.0, 4.0, 1.0), C_GOLD)
+			# Заказ настоящего мира: над значком края — золотая звёздочка.
+			draw_rect(Rect2(x0 + 6.0, y, 1.0, 1.0), C_GOLD)
+			draw_rect(Rect2(x0 + 5.0, y + 1.0, 3.0, 1.0), C_GOLD)
+			draw_rect(Rect2(x0 + 5.0, y + 2.0, 1.0, 1.0), C_GOLD)
+			draw_rect(Rect2(x0 + 7.0, y + 2.0, 1.0, 1.0), C_GOLD)
 		var tex: Texture2D = DB.item_texture(int(o[1]))
 		if tex != null:
 			draw_texture_rect(tex, Rect2(x0 + 11.0, y, 16.0, 16.0), false)
