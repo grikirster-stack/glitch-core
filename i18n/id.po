@@ -10530,6 +10530,11 @@ msgid "ВРАГ"
 msgstr "MUSUH"
 
 #: scripts/machines/beam_sensor.gd
+#: scripts/world/ghost_plan.gd
+msgid "МЯЧ"
+msgstr "BOLA"
+
+#: scripts/machines/beam_sensor.gd
 msgid "Датчик «%s»: %s · [E] — режим"
 msgstr "Sensor “%s”: %s · [E] — mode"
 
@@ -10544,6 +10549,10 @@ msgstr "sinar lewat malam hari"
 #: scripts/machines/beam_sensor.gd
 msgid "луч идёт при враге"
 msgstr "sinar lewat saat musuh dekat"
+
+#: scripts/machines/beam_sensor.gd
+msgid "луч идёт при мяче"
+msgstr "sinar lewat saat bola dekat"
 
 #: scripts/machines/burner.gd
 msgid " В рюкзак вернулось: %s."

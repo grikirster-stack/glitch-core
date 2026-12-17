@@ -72,6 +72,7 @@ const BEAM_LEN_EMBER: int = 16
 const BUTTON_SECONDS: float = 2.0
 ## Логика, пакет 2 (docs/logic.md): датчик врага, цветная лампа, салютница.
 const SENSOR_RANGE: float = 8.0          ## датчик «ВРАГ»: враг ближе стольких клеток
+const SENSOR_BALL_RANGE: float = 3.0     ## датчик «МЯЧ» (#1278): мячик ближе стольких клеток
 const SIGNAL_LAMP_RADIUS: float = 2.5    ## свет цветной лампы, клеток (слабый, как терминал)
 const SIGNAL_LAMP_LIGHT: float = 0.25    ## сила света: фантомов не гонит, ночь не заменяет
 const LAUNCHER_COOLDOWN: float = 0.6     ## салютница: не чаще раза в столько с

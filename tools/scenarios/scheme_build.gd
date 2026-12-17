@@ -294,7 +294,7 @@ func _foreign_text() -> void:
 			spoiled.is_empty() and codes == 20, "кодов %d; %s" % [codes, "; ".join(spoiled.slice(0, 3))])
 	# 5. Подписи, которые игра ставит сама, — все известны проверке.
 	var unknown: PackedStringArray = PackedStringArray()
-	for label in ["ДА", "НЕ", "ДЕНЬ", "НОЧЬ", "ВРАГ", "→", "0,1 с", "0,5 с", "1 с", "2,0 с", "12,5 с", "≥1", "≥12", "осн. 2", "осн. 1", ""]:
+	for label in ["ДА", "НЕ", "ДЕНЬ", "НОЧЬ", "ВРАГ", "МЯЧ", "→", "0,1 с", "0,5 с", "1 с", "2,0 с", "12,5 с", "≥1", "≥12", "осн. 2", "осн. 1", ""]:
 		if not GhostPlan.label_ok(label):
 			unknown.append(label)
 	for note in MeowPiano.NOTES:

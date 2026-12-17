@@ -3,11 +3,12 @@ extends ScenarioBase
 ## лагерем, блоки ставит код, переключает герой и мир:
 ##  * нажимная плитка: пусто — луч гаснет; встал котик — проходит; ушёл — снова гаснет;
 ##  * датчик: «ДЕНЬ» днём пропускает, ночью нет; E — «НОЧЬ» (наоборот), ещё E — «ВРАГ»
-##    (фантом ближе SENSOR_RANGE клеток);
+##    (фантом ближе SENSOR_RANGE клеток), ещё E — «МЯЧ» (мячик ближе SENSOR_BALL_RANGE клеток,
+##    #1278), ещё E — снова «ДЕНЬ»;
 ##  * цветная лампа: горит цветом луча (красный, зелёный), без луча тёмная, светит слабо;
 ##  * мяу-пианино: луч зажёгся — одна нота, держится — тишина; E — сыграть самому;
 ##  * салютница: импульс кнопки — один салют;
-##  * сохранение: режим датчика и нота пианино те же.
+##  * сохранение: режим датчика (и «МЯЧ») и нота пианино те же; режим «МЯЧ» идёт по сети.
 
 var _o: Vector2i = Vector2i.ZERO
 
@@ -94,6 +95,25 @@ func _sensor() -> void:
 		ph.queue_free()
 	var gone: bool = await wait_until(func() -> bool: return not s.on, 1.5)
 	ok("фантома нет — снова гаснет", gone)
+	# Режим «МЯЧ» (#1278): мячик ближе трёх клеток — луч проходит.
+	s.interact(player)
+	await wait(0.4)
+	await _settle()
+	ok("E — режим «МЯЧ»: мячика нет — гаснет", s.dir == 3 and not s.on and _col(c + Vector2i(5, 0)) == 0)
+	World.set_tile(c.x + 4, c.y + 1, IDs.T.STONE)
+	var ball: ToyBall = ToyBall.create(World.cell_to_world(c + Vector2i(4, 0)), Vector2.ZERO)
+	World.add_world_node(ball)
+	var ball_on: bool = await wait_until(func() -> bool: return s.on, 1.5)
+	await _settle()
+	ok("мячик рядом — датчик пропускает луч", ball_on and _col(c + Vector2i(5, 0)) == Beams.R,
+			"мячик в %.0f px от датчика" % ball.global_position.distance_to(s.global_position))
+	ball.global_position = World.cell_to_world(c + Vector2i(3 + int(Balance.SENSOR_BALL_RANGE) + 3, -2))
+	var ball_off: bool = await wait_until(func() -> bool: return not s.on, 1.5)
+	ok("мячик укатился дальше трёх клеток — гаснет", ball_off)
+	ball.queue_free()
+	World.set_tile(c.x + 4, c.y + 1, IDs.T.AIR)
+	s.interact(player)
+	ok("ещё E — по кругу снова «ДЕНЬ»", s.dir == 0, "режим %d" % s.dir)
 	for x in [0, 3]:
 		remove_machine(c + Vector2i(x, 0))
 	await _settle()
@@ -177,19 +197,29 @@ func _launcher() -> void:
 func _save_load() -> void:
 	var cs: Vector2i = _o + Vector2i(10, 22)
 	var cp: Vector2i = _o + Vector2i(13, 22)
+	var cb: Vector2i = _o + Vector2i(16, 22)
 	put_machine("Sensor", cs, 1)
 	put_machine("Piano", cp, 5)
+	var ball_sensor: BeamSensor = put_machine("Sensor", cb, 3) as BeamSensor
+	# Режим по сети — два бита направления: «МЯЧ» (3) в них помещается, протокол прежний.
+	var probe: BeamSensor = MachineBase.create("Sensor") as BeamSensor
+	probe.apply_net_state(ball_sensor.net_state())
+	ok("режим «МЯЧ» идёт по сети в двух битах направления", probe.dir == 3, "режим у клиента %d" % probe.dir)
+	probe.free()
 	ok("сохранение", Save.save_game("logic_io_test"))
 	remove_machine(cs)
 	remove_machine(cp)
+	remove_machine(cb)
 	ok("загрузка", Save.load_game("logic_io_test"))
 	var s = World.machines.get(cs)
 	var p = World.machines.get(cp)
-	ok("после загрузки — датчик «НОЧЬ» и нота «ЛЯ»", s is BeamSensor and int(s.dir) == 1 and p is MeowPiano
-			and int(p.dir) == 5, "%s %s" % [str(s), str(p)])
+	var b = World.machines.get(cb)
+	ok("после загрузки — датчик «НОЧЬ», нота «ЛЯ» и датчик «МЯЧ»", s is BeamSensor and int(s.dir) == 1 and p is MeowPiano
+			and int(p.dir) == 5 and b is BeamSensor and int(b.dir) == 3, "%s %s %s" % [str(s), str(p), str(b)])
 	Save.remove("logic_io_test")
 	remove_machine(cs)
 	remove_machine(cp)
+	remove_machine(cb)
 
 
 # ------------------------------------------------------------------ ПОМОЩНИКИ

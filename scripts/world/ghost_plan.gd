@@ -510,7 +510,7 @@ static func label_shown(tag: String) -> String:
 ## Подписи клеток, которые ставит сама игра (label_of и встроенные страницы тетради).
 # i18n: таблица
 # TRANSLATORS: подпись клетки в тетради схем: режим заслонки «ДА»/«НЕ», режим датчика — заглавными, коротко
-const LABELS: Array[String] = ["ДА", "НЕ", "ДЕНЬ", "НОЧЬ", "ВРАГ", "→"]
+const LABELS: Array[String] = ["ДА", "НЕ", "ДЕНЬ", "НОЧЬ", "ВРАГ", "МЯЧ", "→"]
 static var _label_re: RegEx = null
 
 
@@ -542,7 +542,7 @@ static func label_of(m) -> String:
 	if m is BeamBlinker:
 		return seconds_key(float((m as BeamBlinker).half_ticks()) / float(Balance.LOGIC_HZ))
 	if m is BeamSensor:
-		return ["ДЕНЬ", "НОЧЬ", "ВРАГ"][posmod(int(m.dir), 3)]   # i18n: нет — ключ подписи
+		return BeamSensor.MODES[posmod(int(m.dir), BeamSensor.MODES.size())]   # ключ подписи: режим датчика
 	if m is Neuron:
 		return "≥%d" % (m as Neuron).threshold   # порог: сколько «за» нужно, чтобы загореться
 	if m is BeamCounter:

@@ -10542,6 +10542,11 @@ msgid "ВРАГ"
 msgstr "INIMIGO"
 
 #: scripts/machines/beam_sensor.gd
+#: scripts/world/ghost_plan.gd
+msgid "МЯЧ"
+msgstr "BOLA"
+
+#: scripts/machines/beam_sensor.gd
 msgid "Датчик «%s»: %s · [E] — режим"
 msgstr "Sensor “%s”: %s · [E] — modo"
 
@@ -10556,6 +10561,10 @@ msgstr "o raio passa à noite"
 #: scripts/machines/beam_sensor.gd
 msgid "луч идёт при враге"
 msgstr "o raio passa com inimigo"
+
+#: scripts/machines/beam_sensor.gd
+msgid "луч идёт при мяче"
+msgstr "o raio passa com bola"
 
 #: scripts/machines/burner.gd
 msgid " В рюкзак вернулось: %s."

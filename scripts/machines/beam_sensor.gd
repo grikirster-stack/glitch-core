@@ -1,10 +1,12 @@
 class_name BeamSensor
 extends Lever
 ## Датчик (docs/logic.md, пакет 2): луч проходит сквозь него, когда выполнено условие.
-## Три режима — ПКМ или E по кругу: ДЕНЬ, НОЧЬ, ВРАГ (враг ближе SENSOR_RANGE клеток).
-## Считает хост раз в SENSOR_CHECK с; клиент видит «сработал» битом net_state, режим — dir.
+## Четыре режима — ПКМ или E по кругу: ДЕНЬ, НОЧЬ, ВРАГ (враг ближе SENSOR_RANGE клеток),
+## МЯЧ (мячик ближе SENSOR_BALL_RANGE клеток, #1278; ADR-022 — мячик и схемы).
+## Считает хост раз в SENSOR_CHECK с; клиент видит «сработал» битом net_state, режим — dir
+## (два бита направления: четыре режима помещаются, протокол прежний).
 
-const MODES: Array[String] = ["ДЕНЬ", "НОЧЬ", "ВРАГ"]   # i18n: таблица
+const MODES: Array[String] = ["ДЕНЬ", "НОЧЬ", "ВРАГ", "МЯЧ"]   # i18n: таблица
 const SENSOR_CHECK: float = 0.25
 var _check_t: float = 0.0
 
@@ -28,12 +30,20 @@ func _process(delta: float) -> void:
 
 
 func triggered_now() -> bool:
-	match dir:
+	match dir % MODES.size():
 		0:
 			return not Game.is_night()
 		1:
 			return Game.is_night()
+		3:
+			return ball_near()
 	return enemy_near()
+
+
+## Мячик ближе Balance.SENSOR_BALL_RANGE клеток — любой: свой, брошенный товарищем, отбитый
+## Муром или пнутый заводным котиком.
+func ball_near() -> bool:
+	return ToyBall.near(get_tree(), global_position, Balance.SENSOR_BALL_RANGE * float(World.TILE)) != null
 
 
 ## Враг ближе Balance.SENSOR_RANGE клеток: фантом, ниндзя, червь, рассерженный Большой Мур.
@@ -61,7 +71,8 @@ func _on_turned() -> void:
 
 
 func logic_hint() -> String:
-	var what: String = [tr("луч идёт днём"), tr("луч идёт ночью"), tr("луч идёт при враге")][dir % MODES.size()]
+	var what: String = [tr("луч идёт днём"), tr("луч идёт ночью"), tr("луч идёт при враге"),
+			tr("луч идёт при мяче")][dir % MODES.size()]
 	return tr("Датчик «%s»: %s · [E] — режим") % [tr(MODES[dir % MODES.size()]), what]
 
 
@@ -82,7 +93,13 @@ func _draw() -> void:
 			var moon: Color = Color("#BFD3FF")
 			draw_rect(Rect2(-2.0, -10.0, 4.0, 7.0), moon)
 			draw_rect(Rect2(0.0, -9.0, 2.0, 5.0), Color("#1B2330"))
-		_:
+		2:
 			draw_rect(Rect2(-4.0, -8.0, 8.0, 3.0), Color("#F2F6FB"))
 			draw_rect(Rect2(-1.0, -9.0, 2.0, 5.0), Color("#E0503C"))
+		_:
+			# Мячик: красный круг с белой полосой и синим боком, как ToyBall без нашивки.
+			draw_rect(Rect2(-2.0, -10.0, 4.0, 7.0), ToyBall.C_RED)
+			draw_rect(Rect2(-3.0, -9.0, 6.0, 5.0), ToyBall.C_RED)
+			draw_rect(Rect2(1.0, -9.0, 2.0, 5.0), ToyBall.C_BLUE)
+			draw_rect(Rect2(-3.0, -7.0, 6.0, 1.0), ToyBall.C_WHITE)
 	_draw_lamp(Vector2(4.0, 1.0), C_BIO if on else C_SCREEN)
