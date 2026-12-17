@@ -116,6 +116,10 @@ var text_audit = null
 ## не меняется, а панель перерисовывается на каждое движение мыши. Ключ сверки —
 ## размер DB.recipes (вдруг кто-то допишет рецепт на ходу).
 var _recipes_cache: Dictionary = {}     ## station -> Array
+## Строки списка с тех пор, как окно открыли (аудит 2026-12, § 10): station -> рецепты в
+## показанном порядке. Рецепт, который открыла новая находка, встаёт в конец, а не в середину,
+## где ребёнок кликает. Открыли окно заново — порядок снова как в DB.recipes.
+var _rows_open: Dictionary = {}
 ## Разделы, что сейчас стоят над списком (пусто — разделов нет), сколько открытых рецептов в
 ## каждом и рецепты выбранного раздела. Собраны по списку _cats_src для раздела _cats_cat
 ## (_cats_shot — список был подставлен кадром): сменилось что-то из трёх — собираем заново.
@@ -183,6 +187,7 @@ func open(p: Player) -> void:
 	player = p
 	chest = null
 	_bind_seen(p)
+	_rows_fresh()
 	visible = true
 	queue_redraw()
 
@@ -196,6 +201,7 @@ func open_chest(p: Player, c: Chest) -> void:
 	player = p
 	chest = c
 	_bind_seen(p)
+	_rows_fresh()
 	visible = true
 	_chest_title = tr("ЯЩИК ЗАПРОСА") if c is RequestBox else (tr("ЯЩИК ЗАКАЗА") if c is OrderBox else tr("СУНДУК"))
 	if c != null and c.neighbour() != null:
@@ -2327,8 +2333,35 @@ func _recipes(station: String) -> Array:
 			for r in DB.recipes_for(station):
 				if DB.recipe_unlocked(r, player):
 					shown.append(r)
+			shown = _keep_rows(station, shown)
 		_recipes_cache[station] = shown
 	return _recipes_cache[station]
+
+
+## Строки на местах, пока окно открыто (аудит 2026-12, § 10: «список рецептов прыгает»).
+## Прежние рецепты идут в том же порядке, открытые за это время — в конце: строка, по которой
+## ребёнок кликает второй раз, не уезжает. fresh — открытые рецепты в порядке DB.recipes.
+func _keep_rows(station: String, fresh: Array) -> Array:
+	var now: Dictionary = {}
+	for r in fresh:
+		now[r] = true
+	var rows: Array = []
+	var kept: Dictionary = {}
+	for r in _rows_open.get(station, []):
+		if now.has(r):
+			rows.append(r)
+			kept[r] = true
+	for r in fresh:
+		if not kept.has(r):
+			rows.append(r)
+	_rows_open[station] = rows
+	return rows
+
+
+## Окно открывают заново: список — в порядке DB.recipes, с открытыми в прошлый раз на своих местах.
+func _rows_fresh() -> void:
+	_rows_open.clear()
+	_cache_size = -1
 
 
 func _max_scroll() -> int:
