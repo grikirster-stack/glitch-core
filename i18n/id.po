@@ -572,6 +572,10 @@ msgid "Санки"
 msgstr "Kereta luncur"
 
 #: scripts/autoload/db.gd
+msgid "Сачок"
+msgstr "Jaring"
+
+#: scripts/autoload/db.gd
 msgid "Семечко каучука"
 msgstr "Biji karet"
 
@@ -6802,6 +6806,10 @@ msgid "Вещи котика, который упал в бою. Подойди 
 msgstr "Barang kucing yang jatuh dalam pertarungan. Hampiri — semuanya kembali ke ransel"
 
 #: scripts/core/item_notes.gd
+msgid "Взмахни им по ночной птице — поймаешь её живой, и она попадёт в птичий альбом"
+msgstr "Kibaskan ke burung malam — kamu menangkapnya hidup, dan ia masuk album burung"
+
+#: scripts/core/item_notes.gd
 msgid "Вложи в фонарик-цветок: E у фонарика с лепестком в лапе — засветит его цветом"
 msgstr "Masukkan ke lampu bunga: E di lampu sambil pegang kelopak — menyala dengan warnanya"
 
@@ -6908,6 +6916,10 @@ msgstr "Pegang bola dan lempar: terbang melengkung, memantul dari tanah dan dind
 #: scripts/core/item_notes.gd
 msgid "Возьми перо в лапу и взмахни им: на {feather_s} секунд котик станет птицей этого края"
 msgstr "Pegang bulu dan kibaskan: selama {feather_s} detik kucing jadi burung negeri ini"
+
+#: scripts/core/item_notes.gd
+msgid "Возьми сачок в лапу и взмахни по ночной птице: сачок достаёт дальше лапы"
+msgstr "Pegang jaring dan kibaskan ke burung malam: jaring menjangkau lebih jauh dari kaki"
 
 #: scripts/core/item_notes.gd
 msgid "Все три верные — выйдет зелье края, а рецепт котёл запомнит и покажет всем"
@@ -7510,6 +7522,10 @@ msgid "Подарок ручного червя. Нужна для каменн�
 msgstr "Hadiah dari cacing peliharaan. Untuk gigi batu dan bor kristal"
 
 #: scripts/core/item_notes.gd
+msgid "Пойманную птицу рассмотрят и отпустят: она оставит перо и попадёт в птичий альбом"
+msgstr "Burung yang tertangkap dilihat lalu dilepas: ia meninggalkan bulu dan masuk album"
+
+#: scripts/core/item_notes.gd
 msgid "Пока зуба нет, пусть червь носит уголь, медную руду, камень, глину или песок"
 msgstr "Sebelum ada gigi, biar cacing bawa batu bara, bijih tembaga, batu, tanah liat, atau pasir"
 
@@ -7624,6 +7640,10 @@ msgstr "Memantul, empuk untuk mendarat. Tahan lompat — lebih tinggi; tiga lapi
 #: scripts/core/item_notes.gd
 msgid "Прыгучий блок: упал на шляпку — подбросило вверх"
 msgstr "Balok pantul: mendarat di tudungnya — terlontar ke atas"
+
+#: scripts/core/item_notes.gd
+msgid "Птицы прилетают не каждую ночь. Элитры падают только со сбитой птицы, не из сачка"
+msgstr "Burung tak datang tiap malam. Elitra hanya jatuh dari burung yang dijatuhkan"
 
 #: scripts/core/item_notes.gd
 msgid "Птичка только летает: лапы — крылья. Перо погаснет в воздухе — опустит котика мягко"
@@ -8050,8 +8070,8 @@ msgid "приносит ручной червь"
 msgstr "dibawa cacing peliharaan"
 
 #: scripts/core/item_notes.gd
-msgid "сбей ночную птицу: с каждой падает перо"
-msgstr "jatuhkan burung malam: tiap ekor menjatuhkan bulu"
+msgid "сбей ночную птицу или поймай сачком: с каждой — перо"
+msgstr "jatuhkan burung malam atau tangkap dengan jaring: satu bulu"
 
 #: scripts/core/item_notes.gd
 msgid "свари в котле Адского края по секретному рецепту этого мира"
@@ -8588,6 +8608,18 @@ msgstr "Tangkap!"
 #: scripts/entities/ball_chaser.gd
 msgid "Пас!"
 msgstr "Oper!"
+
+#: scripts/entities/bird.gd
+msgid "В сачке — %s! Посмотрели и отпустили: на память осталось перо."
+msgstr "Di jaring — %s! Dilihat lalu dilepas: ia meninggalkan bulu untuk kenangan."
+
+#: scripts/entities/bird.gd
+msgid "Возьми перо в лапу и взмахни правой кнопкой мыши — полетишь."
+msgstr "Pegang bulu dan kibaskan dengan klik kanan — kamu akan terbang."
+
+#: scripts/entities/bird.gd
+msgid "Возьми перо в лапу и тапни в режиме «строить» — полетишь."
+msgstr "Pegang bulu dan ketuk dalam mode “bangun” — kamu akan terbang."
 
 #: scripts/entities/bird.gd
 msgid "С птицы упали элитры!"
@@ -9825,8 +9857,8 @@ msgid "Пруда тут нет: рыбке нужно хотя бы %d клет
 msgstr "Di sini tak ada kolam: ikan butuh paling sedikit %d petak air. Ikannya masuk dompet."
 
 #: scripts/entities/player.gd
-msgid "Птичий альбом собран: ты летал птицей каждого края Мурры! Салют!"
-msgstr "Album burung lengkap: kamu sudah terbang sebagai burung tiap negeri Murra! Kembang api!"
+msgid "Птичий альбом собран: в нём птицы всех краёв Мурры! Салют!"
+msgstr "Album burung lengkap: ada burung dari tiap negeri Murra! Kembang api!"
 
 #: scripts/entities/player.gd
 msgid "Пш-ш! Вода остужает лаву в камень и уходит паром: ведра хватает на {n} {cells}."
@@ -15329,6 +15361,10 @@ msgid "ЛКМ"
 msgstr "klik"
 
 #: scripts/ui/hud.gd
+msgid "ЛКМ по ночной птице — поймать её сачком"
+msgstr "Klik burung malam — tangkap dengan jaring"
+
+#: scripts/ui/hud.gd
 msgid "Луч в ядро — не белый"
 msgstr "Sinar ke inti — bukan putih"
 
@@ -15801,6 +15837,10 @@ msgstr "Ketuk petak — pasang"
 #: scripts/ui/hud.gd
 msgid "Тапни опору с канатом — повесить гондолу"
 msgstr "Ketuk tiang berkabel — gantung gondola"
+
+#: scripts/ui/hud.gd
+msgid "Тапни по ночной птице — поймать её сачком"
+msgstr "Ketuk burung malam — tangkap dengan jaring"
 
 #: scripts/ui/hud.gd
 msgid "Тапни призрак: "
@@ -16732,8 +16772,8 @@ msgid "Все шесть краёв в книге: ты сварил зелье 
 msgstr "Keenam negeri ada di buku: kamu meracik ramuan di setiap negeri Murra!"
 
 #: scripts/ui/journal_panel.gd
-msgid "Все шесть птиц в альбоме: ты летал в каждом краю Мурры!"
-msgstr "Keenam burung ada di album: kamu terbang di setiap negeri Murra!"
+msgid "Все шесть птиц в альбоме — со всех краёв Мурры!"
+msgstr "Keenam burung ada di album — dari setiap negeri Murra!"
 
 #: scripts/ui/journal_panel.gd
 msgid "ГДЕ ВЗЯТЬ"
@@ -16757,12 +16797,12 @@ msgid "Ещё не выросли — и каким лучом их выраст
 msgstr "Belum tumbuh — dan sinar apa yang menumbuhkannya:"
 
 #: scripts/ui/journal_panel.gd
-msgid "Ещё не летал — и где эти птицы водятся:"
-msgstr "Belum pernah terbang — dan di mana burung ini tinggal:"
-
-#: scripts/ui/journal_panel.gd
 msgid "Ещё не найдено. Подсказка — ниже."
 msgstr "Belum ditemukan. Petunjuknya di bawah."
+
+#: scripts/ui/journal_panel.gd
+msgid "Ещё нет в альбоме — и где эти птицы водятся:"
+msgstr "Belum ada di album — dan di mana burung ini tinggal:"
 
 #: scripts/ui/journal_panel.gd
 msgid "Ждут в других мирах:"

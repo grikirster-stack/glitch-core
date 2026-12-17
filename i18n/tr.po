@@ -572,6 +572,10 @@ msgid "Санки"
 msgstr "Kızak"
 
 #: scripts/autoload/db.gd
+msgid "Сачок"
+msgstr "Kelebek ağı"
+
+#: scripts/autoload/db.gd
 msgid "Семечко каучука"
 msgstr "Kauçuk tohumu"
 
@@ -6809,6 +6813,10 @@ msgid "Вещи котика, который упал в бою. Подойди 
 msgstr "Savaşta düşen kedinin eşyaları. Yanına git — çantaya geri dönerler"
 
 #: scripts/core/item_notes.gd
+msgid "Взмахни им по ночной птице — поймаешь её живой, и она попадёт в птичий альбом"
+msgstr "Gece kuşuna doğru salla — onu canlı yakalarsın, kuş albümüne girer"
+
+#: scripts/core/item_notes.gd
 msgid "Вложи в фонарик-цветок: E у фонарика с лепестком в лапе — засветит его цветом"
 msgstr "Çiçek lambaya koy: patide taç yaprağıyla lambada E — o renkte yanar"
 
@@ -6915,6 +6923,10 @@ msgstr "Topu al ve fırlat: kavis çizer, yerden ve duvarlardan seker, sonra yuv
 #: scripts/core/item_notes.gd
 msgid "Возьми перо в лапу и взмахни им: на {feather_s} секунд котик станет птицей этого края"
 msgstr "Tüyü al ve salla: {feather_s} saniye boyunca kedin bu diyarın kuşu olur"
+
+#: scripts/core/item_notes.gd
+msgid "Возьми сачок в лапу и взмахни по ночной птице: сачок достаёт дальше лапы"
+msgstr "Ağı eline al ve gece kuşuna doğru salla: ağ patiden daha uzağa yetişir"
 
 #: scripts/core/item_notes.gd
 msgid "Все три верные — выйдет зелье края, а рецепт котёл запомнит и покажет всем"
@@ -7517,6 +7529,10 @@ msgid "Подарок ручного червя. Нужна для каменн�
 msgstr "Evcil solucanın hediyesi. Taş diş ve kristal matkap için gerekli"
 
 #: scripts/core/item_notes.gd
+msgid "Пойманную птицу рассмотрят и отпустят: она оставит перо и попадёт в птичий альбом"
+msgstr "Yakalanan kuşa bakılır ve bırakılır: bir tüy bırakır ve kuş albümüne girer"
+
+#: scripts/core/item_notes.gd
 msgid "Пока зуба нет, пусть червь носит уголь, медную руду, камень, глину или песок"
 msgstr "Diş olana dek solucan kömür, bakır cevheri, taş, kil ya da kum taşısın"
 
@@ -7631,6 +7647,10 @@ msgstr "Yaylanır, düşmeyi yumuşatır. Zıplamayı tut — daha yükseğe; ü
 #: scripts/core/item_notes.gd
 msgid "Прыгучий блок: упал на шляпку — подбросило вверх"
 msgstr "Zıplatan blok: şapkaya düştün mü yukarı fırlatır"
+
+#: scripts/core/item_notes.gd
+msgid "Птицы прилетают не каждую ночь. Элитры падают только со сбитой птицы, не из сачка"
+msgstr "Kuşlar her gece gelmez. Elytra yalnızca düşürülen kuştan düşer, ağdan değil"
 
 #: scripts/core/item_notes.gd
 msgid "Птичка только летает: лапы — крылья. Перо погаснет в воздухе — опустит котика мягко"
@@ -8057,8 +8077,8 @@ msgid "приносит ручной червь"
 msgstr "evcil solucan getirir"
 
 #: scripts/core/item_notes.gd
-msgid "сбей ночную птицу: с каждой падает перо"
-msgstr "gece kuşunu düşür: her biri bir tüy bırakır"
+msgid "сбей ночную птицу или поймай сачком: с каждой — перо"
+msgstr "gece kuşunu düşür ya da ağla yakala: her birinden bir tüy"
 
 #: scripts/core/item_notes.gd
 msgid "свари в котле Адского края по секретному рецепту этого мира"
@@ -8595,6 +8615,18 @@ msgstr "Yakala!"
 #: scripts/entities/ball_chaser.gd
 msgid "Пас!"
 msgstr "Pas!"
+
+#: scripts/entities/bird.gd
+msgid "В сачке — %s! Посмотрели и отпустили: на память осталось перо."
+msgstr "Ağda — %s! Bakıp bıraktık: hatıra olarak bir tüy bıraktı."
+
+#: scripts/entities/bird.gd
+msgid "Возьми перо в лапу и взмахни правой кнопкой мыши — полетишь."
+msgstr "Tüyü eline al ve sağ tıkla salla — uçarsın."
+
+#: scripts/entities/bird.gd
+msgid "Возьми перо в лапу и тапни в режиме «строить» — полетишь."
+msgstr "Tüyü eline al ve “inşa” modunda dokun — uçarsın."
 
 #: scripts/entities/bird.gd
 msgid "С птицы упали элитры!"
@@ -9833,8 +9865,8 @@ msgid "Пруда тут нет: рыбке нужно хотя бы %d клет
 msgstr "Burada gölet yok: balığa en az %d kare su gerek. Balık kesene."
 
 #: scripts/entities/player.gd
-msgid "Птичий альбом собран: ты летал птицей каждого края Мурры! Салют!"
-msgstr "Kuş albümü tamam: Murra'nın her diyarının kuşu olup uçtun! Havai fişek!"
+msgid "Птичий альбом собран: в нём птицы всех краёв Мурры! Салют!"
+msgstr "Kuş albümü tamam: içinde Murra'nın her diyarının kuşu var! Havai fişek!"
 
 #: scripts/entities/player.gd
 msgid "Пш-ш! Вода остужает лаву в камень и уходит паром: ведра хватает на {n} {cells}."
@@ -15345,6 +15377,10 @@ msgid "ЛКМ"
 msgstr "tık"
 
 #: scripts/ui/hud.gd
+msgid "ЛКМ по ночной птице — поймать её сачком"
+msgstr "Gece kuşuna tıkla — ağla yakala"
+
+#: scripts/ui/hud.gd
 msgid "Луч в ядро — не белый"
 msgstr "Çekirdeğe giden ışın — beyaz değil"
 
@@ -15817,6 +15853,10 @@ msgstr "Kareye dokun — koy"
 #: scripts/ui/hud.gd
 msgid "Тапни опору с канатом — повесить гондолу"
 msgstr "Halatlı direğe dokun — gondolu as"
+
+#: scripts/ui/hud.gd
+msgid "Тапни по ночной птице — поймать её сачком"
+msgstr "Gece kuşuna dokun — ağla yakala"
 
 #: scripts/ui/hud.gd
 msgid "Тапни призрак: "
@@ -16750,8 +16790,8 @@ msgid "Все шесть краёв в книге: ты сварил зелье 
 msgstr "Altı diyarın hepsi kitapta: Murra'nın her diyarında iksir pişirdin!"
 
 #: scripts/ui/journal_panel.gd
-msgid "Все шесть птиц в альбоме: ты летал в каждом краю Мурры!"
-msgstr "Altı kuşun hepsi albümde: Murra'nın her diyarında uçtun!"
+msgid "Все шесть птиц в альбоме — со всех краёв Мурры!"
+msgstr "Altı kuşun hepsi albümde — Murra'nın her diyarından!"
 
 #: scripts/ui/journal_panel.gd
 msgid "ГДЕ ВЗЯТЬ"
@@ -16775,12 +16815,12 @@ msgid "Ещё не выросли — и каким лучом их выраст
 msgstr "Henüz büyümedi — ve hangi ışınla büyür:"
 
 #: scripts/ui/journal_panel.gd
-msgid "Ещё не летал — и где эти птицы водятся:"
-msgstr "Henüz uçulmadı — ve bu kuşlar nerede yaşar:"
-
-#: scripts/ui/journal_panel.gd
 msgid "Ещё не найдено. Подсказка — ниже."
 msgstr "Henüz bulunmadı. İpucu aşağıda."
+
+#: scripts/ui/journal_panel.gd
+msgid "Ещё нет в альбоме — и где эти птицы водятся:"
+msgstr "Henüz albümde yok — ve bu kuşlar nerede yaşar:"
 
 #: scripts/ui/journal_panel.gd
 msgid "Ждут в других мирах:"

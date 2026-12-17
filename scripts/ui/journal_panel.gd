@@ -1418,19 +1418,19 @@ func herbarium_lines(id: int) -> Array:
 	return out
 
 
-## Птичий альбом в карточке пера ночной птицы (BirdAlbum, ADR-025 § 9): заголовок со счётом,
-## полоска из шести птиц — в кого котик уже превращался — и кого ещё нет: в каком краю эта
-## птица летает. Пусто — это не перо или герой его ещё не находил.
+## Птичий альбом в карточках пера ночной птицы и сачка (BirdAlbum, ADR-025 § 9 и § 11): заголовок
+## со счётом, полоска из шести птиц — в кого котик уже превращался или кого поймал — и кого ещё
+## нет: в каком краю эта птица летает. Пусто — это другая вещь или герой её ещё не находил.
 func bird_album_lines(id: int) -> Array:
 	var out: Array = []
-	if id != IDs.I.FEATHER or not find_seen(id):
+	if (id != IDs.I.FEATHER and id != IDs.I.NET) or not find_seen(id):
 		return out
 	out.append([BirdAlbum.title(), C_HEAD, true])
 	out.append(["", Color.WHITE, false, ROW_BIRDS])
 	if BirdAlbum.full():
-		out.append([Tr.s("Все шесть птиц в альбоме: ты летал в каждом краю Мурры!"), C_GOLD, false])
+		out.append([Tr.s("Все шесть птиц в альбоме — со всех краёв Мурры!"), C_GOLD, false])
 		return out
-	out.append([Tr.s("Ещё не летал — и где эти птицы водятся:"), Color(0.8, 0.84, 0.9), false])
+	out.append([Tr.s("Ещё нет в альбоме — и где эти птицы водятся:"), Color(0.8, 0.84, 0.9), false])
 	for e in BirdAlbum.missing():
 		out.append([String(e[1]), Color(0.8, 0.84, 0.9), false])
 	return out

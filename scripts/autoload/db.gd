@@ -717,6 +717,9 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.BREAD, "Хлеб", Color("#C98B47"), "bread", 20, "")   # i18n: таблица
 	_add_item_def(IDs.I.APPLE_PIE, "Яблочный пирог", Color("#DDA65A"), "apple_pie", 20, "")   # i18n: таблица
 	_add_item_def(IDs.I.COOKIE, "Кокосовое печенье", Color("#B9824E"), "cookie", 30, "")   # i18n: таблица
+	# Сачок (#1210, ADR-025 § 11): в лапе взмах по ночной птице ловит её живой — птица уходит в
+	# птичий альбом и улетает. Не ставится, не еда; в рюкзаке — один, как кирка.
+	_add_item_def(IDs.I.NET, "Сачок", Color("#E8D9A8"), "net", 1, "")   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -973,6 +976,10 @@ func _build_recipes() -> void:
 	# герой ещё не варил, список не выдаёт. В конец списка: номера прежних рецептов не съезжают.
 	for potion in Brew.FLASK_POTIONS:
 		_recipe(Brew.flask_of(int(potion)), 1, {int(potion): 1, IDs.I.FLASK: 1}, "hand", 0.0, "", "potion")
+	# Сачок (#1210, ADR-025 § 11): палка из брёвен и сетка, сплетённая из колосьев. Строка
+	# появляется с колоском или пером в рюкзаке ("net"). В конец списка: номера прежних
+	# рецептов не съезжают.
+	_recipe(IDs.I.NET, 1, {IDs.I.LOG: Balance.NET_LOGS, IDs.I.WHEAT: Balance.NET_WHEAT}, "hand", 0.0, "", "net")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
 	# панели, буры, ленты, шлюз и блоки больше не крафтятся. Id остаются.
 
@@ -1000,6 +1007,11 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	# Склянка зелья (ADR-029 § 19): строка появляется, когда в лапах побывало само зелье.
 	if String(r.get("reveal", "")) == "potion" and not _seen_now(Brew.flask_potion(out_id), who) \
 			and not _seen_now(out_id, who):
+		return false
+	# Сачок: строка появляется, когда в рюкзаке побывал колосок (из колосьев плетут сетку) или
+	# перо ночной птицы (или уже сам сачок).
+	if String(r.get("reveal", "")) == "net" and not _seen_now(IDs.I.WHEAT, who) \
+			and not _seen_now(IDs.I.FEATHER, who) and not _seen_now(out_id, who):
 		return false
 	# Логика на лучах: строка появляется, когда в руках побывала горелка или зеркало
 	# (или уже сам блок логики).
@@ -3524,6 +3536,29 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 			_px(img, 11, 3, apple.lightened(0.45))
 			_px(img, 12, 1, Color("#6A4A2A"))
 			_px(img, 13, 1, Color("#58B848"))
+		"net":
+			# Сачок (#1210): палка наискось из левого нижнего угла, сверху — обруч, внутри сетка
+			# ромбиками, мешок сетки свисает вправо вниз.
+			var stick: Color = Color("#9A6A3A")
+			for k in 7:
+				_px(img, 2 + k, 14 - k, stick)
+				_px(img, 3 + k, 14 - k, stick.darkened(0.25))
+			var hoop: Vector2 = Vector2(10.5, 5.5)
+			for y in TILE_SIZE:
+				for x in TILE_SIZE:
+					var d: Vector2 = Vector2(float(x) + 0.5, float(y) + 0.5) - hoop
+					var r: float = d.length()
+					if r > 4.6:
+						continue
+					if r > 3.6:
+						_px(img, x, y, Color("#C08A4A"))
+					elif (x + y) % 2 == 0:
+						_px(img, x, y, c)
+			for p in [Vector2i(12, 10), Vector2i(13, 10), Vector2i(12, 11), Vector2i(13, 11), Vector2i(13, 12)]:
+				if (p.x + p.y) % 2 == 0:
+					_px(img, p.x, p.y, c.darkened(0.15))
+				else:
+					_px(img, p.x, p.y, c.darkened(0.35))
 		"cookie":
 			# Кокосовое печенье (#1203): три кругляша горкой, у каждого тёмная кромка и белая
 			# кокосовая стружка сверху.

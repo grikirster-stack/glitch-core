@@ -2,11 +2,12 @@ extends SceneTree
 ## Кадры пера ночной птицы (docs/adr/0025-bird-feather.md):
 ##   docs/img/shots/bird_feather.png       — ночь, котик-птичка летит над лугом, рядом ночные птицы;
 ##   docs/img/shots/bird_feather_fall.png  — перо погасло: котик опускается на пёрышке (--fall);
-##   docs/img/shots/feather_elytra.png     — рюкзак с дюжиной перьев и строкой рецепта элитр (--sew).
+##   docs/img/shots/feather_elytra.png     — рюкзак с дюжиной перьев и строкой рецепта элитр (--sew);
+##   docs/img/shots/bird_net.png           — ночь, котик с сачком ловит ночную птицу (--net, #1210).
 ## Headless не рисует: окно за экраном, без звука, скрипт сам выходит.
 ##   godot --path . --audio-driver Dummy --disable-vsync --fixed-fps 60 \
 ##     --windowed --position -10000,-10000 --resolution 1280x720 \
-##     --script res://tools/feather_shot.gd -- --seed=4242 [--fall | --sew]
+##     --script res://tools/feather_shot.gd -- --seed=4242 [--fall | --sew | --net]
 ## Ключи: --out=путь — куда записать.
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
@@ -15,6 +16,7 @@ const HARD_LIMIT: float = 90.0
 const OUT: String = "res://docs/img/shots/bird_feather.png"
 const OUT_FALL: String = "res://docs/img/shots/bird_feather_fall.png"
 const OUT_SEW: String = "res://docs/img/shots/feather_elytra.png"
+const OUT_NET: String = "res://docs/img/shots/bird_net.png"
 
 var _elapsed: float = 0.0
 
@@ -51,16 +53,19 @@ func _run() -> void:
 	var world: Node = root.get_node("World")
 	var fall: bool = false
 	var sew: bool = false
+	var net: bool = false
 	var out: String = ""
 	for a in OS.get_cmdline_user_args():
 		if a == "--fall":
 			fall = true
 		elif a == "--sew":
 			sew = true
+		elif a == "--net":
+			net = true
 		elif a.begins_with("--out="):
 			out = a.substr(6)
 	if out == "":
-		out = OUT_SEW if sew else (OUT_FALL if fall else OUT)
+		out = OUT_NET if net else (OUT_SEW if sew else (OUT_FALL if fall else OUT))
 	var player: Node2D = current_scene.get("player")
 	player.get("view_zoom").call("skip_intro")
 	player.set("look", Profile.DEFAULT_LOOK)
@@ -78,6 +83,8 @@ func _run() -> void:
 	var at: Vector2 = player.global_position
 	if sew:
 		await _sew(ui, player)
+	elif net:
+		await _net(world, player, at)
 	elif fall:
 		player.global_position = _free_spot(world, at + Vector2(-120.0, -72.0))
 		player.set("vel", Vector2.ZERO)
@@ -138,6 +145,40 @@ func _sew(ui: Node, player: Node2D) -> void:
 	panel.set("mouse_pos", row.position + Vector2(row.size.x * 0.2, row.size.y * 0.5))
 	panel.queue_redraw()
 	await _frames(8)
+
+
+## Котик с сачком на земле взмахнул по ночной птице: сачок опущен к ней (#1210). Вторая птица
+## кружит выше. Птицы стоят на месте, чтобы кадр не зависел от их полёта.
+func _net(world: Node, player: Node2D, at: Vector2) -> void:
+	var ids: GDScript = load("res://scripts/core/ids.gd")
+	var inv = player.get("inv")
+	player.set("quiet_finds", true)
+	inv.call("add", int(ids.I.NET), 1)
+	for i in int(inv.get("hotbar_size")):
+		var st = inv.call("get_slot", i)
+		if not st.call("is_empty") and int(st.get("id")) == int(ids.I.NET):
+			inv.set("selected", i)
+	player.set("facing", 1)
+	player.set("vel", Vector2.ZERO)
+	# Крупнее обычного: сачок в лапе — несколько пикселей. Поля ViewZoom ставим сами — zoom_to
+	# записал бы зум в профиль игрока.
+	var zoom: Node = player.get("view_zoom")
+	zoom.set("target", 3.6)
+	zoom.set("current", 3.6)
+	zoom.call("_apply")
+	await _frames(6)
+	var bird_class: GDScript = load("res://scripts/entities/bird.gd")
+	var spots: Array = [Vector2(24.0, -10.0), Vector2(-56.0, -52.0)]
+	for k in spots.size():
+		var where: Vector2 = player.global_position + (spots[k] as Vector2)
+		var bird: Node2D = bird_class.call("create", where, 11 + k)
+		world.call("add_world_node", bird)
+		bird.global_position = where
+		bird.set_physics_process(false)
+		bird.set("facing", -1 if k == 0 else 1)
+	player.set("slash_cd", 0.45)
+	player.set_physics_process(false)   # поза взмаха держится: slash_cd не убывает
+	await _frames(20)
 
 
 ## Свободное место у точки around: вокруг героя две клетки воздуха во все стороны. Ствол
