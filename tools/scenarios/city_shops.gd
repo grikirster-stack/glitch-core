@@ -7,6 +7,7 @@ extends ScenarioBase
 ##    не меньше двух таких цен с полной серией — перепродажа всегда в убыток;
 ##  * подсказка у прилавка говорит, что сегодня продают и почём; со сменой товар другой;
 ##  * покупка списывает рыбки и кладёт вещь в рюкзак, над прилавком висит ценник;
+##  * за каждым прилавком стоит продавец (#1269), ценники под потолком его не закрывают;
 ##  * не хватает рыбок — ничего не выдано и сказано, сколько нужно;
 ##  * рюкзак полон — покупка лежит за дверью лавки, и об этом сказано;
 ##  * вещь выдаёт тот, у кого инвентарь героя: на улице и в жилом доме лавка не выдаёт, герою
@@ -180,6 +181,7 @@ func _no_free_fish() -> void:
 
 func _hints_and_days() -> void:
 	var wrong: Array = []
+	var sellers_bad: Array = []
 	for trade in COUNTERS:
 		var h: VillageHouse = World.bakery if trade == "bakery" else _house_of(String(trade))
 		if h == null:
@@ -190,6 +192,7 @@ func _hints_and_days() -> void:
 			wrong.append("не вошёл в «%s»" % trade)
 			continue
 		var kind: String = String(COUNTERS[trade])
+		sellers_bad.append_array(_seller_check(it, kind, String(trade)))
 		var list: Array = CityShop.GOODS[kind]
 		for day in [1, 2, list.size() + 1]:
 			Game.day_number = int(day)
@@ -201,12 +204,41 @@ func _hints_and_days() -> void:
 				wrong.append("%s, смена %d: «%s», ждали «%s»" % [trade, int(day), hint, want])
 		await _leave(it)
 	ok("у прилавка подсказка — товар дня и цена; со сменой товар другой, по кругу", wrong.is_empty(), "; ".join(wrong))
+	ok("за каждым прилавком стоит продавец; ценники под потолком его не закрывают, ценник прилавка — над прилавком",
+			sellers_bad.is_empty(), "; ".join(sellers_bad))
 	var green: Array = CityShop.GOODS["counter_green"]
 	ok("в зелёной лавке шесть семян по очереди, в первую смену — шишка: в Городе ёлочки не растут", green.size() == 6
 			and CityShop.offer("counter_green", 1)[0] == IDs.I.SEED_SPRUCE and CityShop.offer("counter_green", 7)[0] == IDs.I.SEED_SPRUCE
 			and CityShop.offer("counter_green", 2)[0] != IDs.I.SEED_SPRUCE)
 	ok("подсказка склоняет рыбок: за 1 рыбку, за 2 рыбки, за 5 рыбок", CityShop.price_text(1) == "1 рыбку"
 			and CityShop.price_text(2) == "2 рыбки" and CityShop.price_text(5) == "5 рыбок", CityShop.price_text(1))
+
+
+## Продавец за прилавком kind лавки trade (#1269): стоит над прилавком, в комнате; ни один
+## ценник товара дня (прилавка и ящиков рядом) его не закрывает, ценник прилавка висит над ним
+## и не уходит в потолок. Пустой список — всё так.
+func _seller_check(it: HouseInterior, kind: String, trade: String) -> Array:
+	var bad: Array = []
+	var counter: Dictionary = _item_of(it, kind)
+	var seller: Rect2 = it.seller_rect(counter) if not counter.is_empty() else Rect2()
+	if not seller.has_area():
+		return ["%s: за прилавком никого" % trade]
+	var floor_px: float = it.floor_y(int(counter["f"]))
+	var span: Rect2 = Rect2(float(counter["c"]) * HouseInterior.C, floor_px - float(HouseInterior.ROOM) * HouseInterior.C,
+			float(counter["w"]) * HouseInterior.C, float(HouseInterior.ROOM) * HouseInterior.C)
+	if not span.encloses(seller):
+		bad.append("%s: продавец %s мимо прилавка %s" % [trade, str(seller), str(span)])
+	for x in it.items:
+		if CityShop.offer(String(x["kind"]), Game.day_number).is_empty() or int(x["f"]) != int(counter["f"]):
+			continue
+		var card: Rect2 = it.ware_card(x).grow(1.0)
+		if card.intersects(seller):
+			bad.append("%s: ценник «%s» %s на продавце %s" % [trade, x["kind"], str(card), str(seller)])
+		if card.position.y < span.position.y:
+			bad.append("%s: ценник «%s» в потолке" % [trade, x["kind"]])
+		if x == counter and (card.position.x < span.position.x or card.end.x > span.end.x):
+			bad.append("%s: ценник прилавка %s не над прилавком %s" % [trade, str(card), str(span)])
+	return bad
 
 
 # ------------------------------------------------------------------ ПОКУПКА
