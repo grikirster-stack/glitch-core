@@ -38,6 +38,8 @@ const HIT_STUN: float = 0.12
 const HIT_FLASH: float = 0.30
 ## Длительность трясучки камеры после урона, с.
 const HIT_SHAKE: float = 0.22
+## Вес удара (аудит 2026-12, § 4): попал взмахом — игра на столько секунд замирает (Game.hit_stop).
+const HITSTOP_SEC: float = 0.035
 ## Размах трясучки в первый миг, пикселей мира; дальше гаснет по квадрату.
 const SHAKE_PX: float = 4.0
 ## Минимальный интервал между шагами, с. Отсекает «пулемёт» на бегу.
@@ -4977,6 +4979,8 @@ func _hit_phantom(p: Node, at: Vector2) -> bool:
 	else:
 		p.take_damage(38.0, global_position)
 	_make_slash_fx(at)
+	if net_role == NetRole.LOCAL:
+		Game.hit_stop(HITSTOP_SEC)
 	return true
 
 
