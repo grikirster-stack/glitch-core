@@ -5827,7 +5827,7 @@ const ET_NEURON: String = "neuron"              ## нейрон: E — окно 
 const ET_CONSOLE: String = "console"            ## пульт заводного котика: E — окно ленты (решает свой герой)
 const ET_PAIL: String = "pail"                  ## копилка: E — положить рыбки (платит свой герой)
 const ET_BALL: String = "ball"                  ## мячик: E — забрать в рюкзак (ADR-022)
-const ET_WORKPLACE: String = "workplace"        ## корзина, тележка: E — погладить работника, узнать, чем занят
+const ET_WORKPLACE: String = "workplace"        ## корзина, тележка, верстак: E — погладить работника, узнать, чем занят; у своего верстака и тележки — окно образца (SamplePanel)
 const ET_STALL: String = "stall"                ## прилавок: E — отдать покупателю товар из рюкзака, узнать прогноз
 const ET_WORM: String = "worm"                  ## дикий червь рядом, лакомство в лапе: E — угостить (docs/worms.md)
 const ET_ENTRY: String = "entry"                ## дверь домика Мурграда, дверца котолёта: E — войти (ПКМ и тап — Player.use_target)
@@ -6187,6 +6187,12 @@ func _local_interaction_input() -> void:
 		_e_took = true
 		_sfx_self("pickup", -12.0, 1.25)
 		UI.open_clockwork(tgk["node"])
+	elif tgk.get("kind") == ET_WORKPLACE and SamplePanel.wants(tgk.get("node"), self):
+		# Свой верстак или тележка, а в лапе не годный образец: окно со списком (ADR-007, этап 0).
+		# С годной вещью E доходит до места и ставит образец сразу (Workplace.interact).
+		_e_took = true
+		_sfx_self("pickup", -12.0, 1.2)
+		UI.open_sample(tgk["node"])
 	elif tgk.get("kind") == ET_RENTAL:
 		_e_took = true
 		_e_used = true

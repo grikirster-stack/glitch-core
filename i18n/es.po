@@ -6709,10 +6709,6 @@ msgid "E пустой лапой — рубильник. В топке до {fue
 msgstr "E con la pata vacía: encender/apagar. Caben {fuel_max}; carbón {coal_s} s, cristal {crystal_s} s"
 
 #: scripts/core/item_notes.gd
-msgid "E с вещью из её сундука в лапе — возит только такие. Та же вещь ещё раз — всё подряд"
-msgstr "E con una cosa de su cofre: solo lleva esas. La misma otra vez: lo lleva todo"
-
-#: scripts/core/item_notes.gd
 msgid "E с другим топливом — сменить его: прежний запас вернётся в рюкзак"
 msgstr "E con otro combustible lo cambia: el anterior vuelve a tu mochila"
 
@@ -6723,6 +6719,10 @@ msgstr "E con una golosina en la pata la mete. Caben {feeder_cap}: frutas, piña
 #: scripts/core/item_notes.gd
 msgid "E с топливом — зарядить. Уголь — красный луч, медная руда — зелёный, кристалл — синий"
 msgstr "E con combustible lo carga. Carbón: rayo rojo; mineral de cobre: verde; cristal: azul"
+
+#: scripts/core/item_notes.gd
+msgid "E у верстака — выбери образец из списка. Котик-мастер будет делать такие же"
+msgstr "E en la mesa de trabajo: elige muestra en la lista. El gatito artesano hará igual"
 
 #: scripts/core/item_notes.gd
 msgid "E у ворот — обнулить счёт. Пока висит «ГОЛ!», сквозь ворота идёт луч: подключи счётчик"
@@ -6751,6 +6751,10 @@ msgstr "E en un poste con el cable en la pata lo tiende hasta el siguiente poste
 #: scripts/core/item_notes.gd
 msgid "E у печки — всё нужное само уйдёт из рюкзака. Пирог печётся {oven_s} секунд"
 msgstr "E en el horno toma de tu mochila lo necesario. Un pastel se hornea en {oven_s} segundos"
+
+#: scripts/core/item_notes.gd
+msgid "E у тележки — выбери груз из списка: возит только его. «Всё подряд» — снова всё"
+msgstr "E en el carrito: elige una carga de la lista. «Todo»: vuelve a llevarlo todo"
 
 #: scripts/core/item_notes.gd
 msgid "E — котик спит: усталость уходит быстро, здоровье возвращается"
@@ -7651,10 +7655,6 @@ msgstr "Al pájaro atrapado lo miran y lo sueltan: deja una pluma y entra en el 
 #: scripts/core/item_notes.gd
 msgid "Пока зуба нет, пусть червь носит уголь, медную руду, камень, глину или песок"
 msgstr "Hasta entonces, que el gusano traiga carbón, mineral de cobre, piedra, arcilla o arena"
-
-#: scripts/core/item_notes.gd
-msgid "Покажи образец: E с вещью в лапе. Котик-мастер будет делать такие же"
-msgstr "Enseña una muestra: E con una cosa en la pata. El gatito artesano hace lo mismo"
 
 #: scripts/core/item_notes.gd
 msgid "Показывает рекорды курорта: самый дальний прыжок и скорость"
@@ -12616,8 +12616,8 @@ msgid "%s на верстаке не сделать: образец — вещь
 msgstr "%s no se puede hacer en la mesa de trabajo: la muestra tiene que ser algo que puedas hacer con la pata."
 
 #: scripts/machines/work_bench.gd
-msgid "[E] с вещью в лапе — показать образец"
-msgstr "[E] con una cosa en la pata — enseñar una muestra"
+msgid "[E] — выбрать образец"
+msgstr "[E] — elegir muestra"
 
 #: scripts/machines/work_bench.gd
 msgid "[E] — делает: %s, за смену %d"
@@ -12664,8 +12664,16 @@ msgid "Ночью расколдуй котика-ниндзя — он оста
 msgstr "Libera un gatito ninja de noche: se quedará como artesano."
 
 #: scripts/machines/work_bench.gd
-msgid "Образец покажи заранее: E с вещью в лапе."
-msgstr "Enseña la muestra de antemano: E con una cosa en la pata."
+msgid "Образец выбери заранее: E у верстака."
+msgstr "Elige la muestra antes: E en la mesa de trabajo."
+
+#: scripts/machines/work_bench.gd
+msgid "Образец выбирает хозяин верстака — %s."
+msgstr "La muestra la elige quien tiene la mesa de trabajo: %s."
+
+#: scripts/machines/work_bench.gd
+msgid "Образец снят: мастер ждёт, пока не выберешь новый."
+msgstr "Muestra quitada: el artesano espera hasta que elijas otra."
 
 #: scripts/machines/work_bench.gd
 msgid "Образец — %s."
@@ -12674,6 +12682,10 @@ msgstr "Muestra: %s."
 #: scripts/machines/work_bench.gd
 msgid "Образец — %s. Мастеру нужно: %s — клади в сундук рядом, готовое появится там же."
 msgstr "Muestra: %s. El artesano necesita: %s; ponlo en el cofre de al lado, el resultado también aparecerá ahí."
+
+#: scripts/machines/work_bench.gd
+msgid "Образца и так нет: мастер ждёт."
+msgstr "Ya no hay muestra: el artesano espera."
 
 #: scripts/machines/work_bench.gd
 msgid "Работник придёт сам, когда в сундуках рядом будут припасы."
@@ -12688,16 +12700,21 @@ msgid "делает: %s"
 msgstr "hace: %s"
 
 #: scripts/machines/work_bench.gd
+#: scripts/machines/work_cart.gd
+msgid "другой игрок"
+msgstr "otro jugador"
+
+#: scripts/machines/work_bench.gd
 msgid "ждёт: в сундуке не хватает припасов"
 msgstr "espera: faltan suministros"
 
 #: scripts/machines/work_bench.gd
-msgid "ждёт: не хватает — %s"
-msgstr "espera: falta %s"
+msgid "ждёт: выбери образец — E у верстака"
+msgstr "espera: elige una muestra — E en la mesa de trabajo"
 
 #: scripts/machines/work_bench.gd
-msgid "ждёт: покажи образец — E с вещью в лапе"
-msgstr "espera: enseña una muestra, E con una cosa en la pata"
+msgid "ждёт: не хватает — %s"
+msgstr "espera: falta %s"
 
 #: scripts/machines/work_bench.gd
 msgid "мастерит у верстака"
@@ -12734,8 +12751,8 @@ msgid " Хозяина сундука за тележкой нет в мире: 
 msgstr " El dueño del cofre detrás del carrito no está en el mundo: no se puede tomar nada de él. Pon tu propio cofre detrás del carrito."
 
 #: scripts/machines/work_cart.gd
-msgid " Чтобы возила одно — возьми такую вещь из сундука за ней и нажми E."
-msgstr " Para llevar una sola cosa, toma esa cosa del cofre de detrás y pulsa E."
+msgid " Чтобы возила одно — нажми E у тележки и выбери груз."
+msgstr " Para que lleve una sola cosa, pulsa E en el carrito y elige la carga."
 
 #: scripts/machines/work_cart.gd
 msgid "[E] — возить всё подряд"
@@ -12746,8 +12763,24 @@ msgid "[E] — возить только: %s"
 msgstr "[E] — llevar solo: %s"
 
 #: scripts/machines/work_cart.gd
+msgid "Груз выбирает хозяин тележки — %s."
+msgstr "La carga la elige quien tiene el carrito: %s."
+
+#: scripts/machines/work_cart.gd
+msgid "Тележка возит только: %s."
+msgstr "El carrito solo lleva: %s."
+
+#: scripts/machines/work_cart.gd
 msgid "Тележка возит только: %s. Покажи ту же вещь ещё раз — и она снова повезёт всё подряд."
 msgstr "El carrito solo lleva: %s. Enseña la misma cosa otra vez y volverá a llevarlo todo."
+
+#: scripts/machines/work_cart.gd
+msgid "Тележка и так возит всё подряд."
+msgstr "El carrito ya lo lleva todo."
+
+#: scripts/machines/work_cart.gd
+msgid "Тележка и так возит только: %s."
+msgstr "El carrito ya solo lleva: %s."
 
 #: scripts/machines/work_cart.gd
 msgid "Тележка снова возит всё подряд."
@@ -18740,6 +18773,50 @@ msgstr[1] "amaneceres"
 #: scripts/ui/pause_menu.gd
 msgid "хардкор — сохранений нет"
 msgstr "hardcore: sin guardado"
+
+#: scripts/ui/sample_panel.gd
+msgid "ВЕРСТАК — что делать мастеру"
+msgstr "MESA DE TRABAJO — qué hace el artesano"
+
+#: scripts/ui/sample_panel.gd
+msgid "ЛКМ — выбрать   колесо, ↑ ↓ — листать   E/ESC — закрыть"
+msgstr "Clic — elegir   rueda, ↑ ↓ — desplazar   E/ESC — cerrar"
+
+#: scripts/ui/sample_panel.gd
+msgid "Образца нет: мастер ждёт. Выбери, что ему делать."
+msgstr "No hay muestra: el artesano espera. Elige qué hará."
+
+#: scripts/ui/sample_panel.gd
+msgid "Сейчас тележка возит всё подряд."
+msgstr "Ahora el carrito lo lleva todo."
+
+#: scripts/ui/sample_panel.gd
+msgid "Сейчас тележка возит только: %s."
+msgstr "Ahora el carrito solo lleva: %s."
+
+#: scripts/ui/sample_panel.gd
+msgid "Сейчас: %s"
+msgstr "Ahora: %s"
+
+#: scripts/ui/sample_panel.gd
+msgid "Сейчас: %s — из: %s"
+msgstr "Ahora: %s — de: %s"
+
+#: scripts/ui/sample_panel.gd
+msgid "ТЕЛЕЖКА — что возить"
+msgstr "CARRITO — qué llevar"
+
+#: scripts/ui/sample_panel.gd
+msgid "Тап — выбрать   веди пальцем — листать   × — закрыть"
+msgstr "Toca — elegir   arrastra — desplazar   × — cerrar"
+
+#: scripts/ui/sample_panel.gd
+msgid "без образца"
+msgstr "sin muestra"
+
+#: scripts/ui/sample_panel.gd
+msgid "всё подряд"
+msgstr "todo"
 
 #: scripts/ui/scheme_book.gd
 msgid "+ Вставить схему по коду"

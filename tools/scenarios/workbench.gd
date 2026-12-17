@@ -1,8 +1,8 @@
 extends ScenarioBase
 ## Хозяйство, этап 6 (docs/workers.md § 3): верстак — котик-мастер делает вещь по образцу.
 ##  * рецепт верстака — с рецептами остальных рабочих мест, после первого расколдованного;
-##  * образец: E с вещью в лапе; годится только то, что хозяин умеет делать лапками (закрытый
-##    чертёж и сырьё — нет); чужому образец не сменить;
+##  * образец: E с вещью в лапе (из списка в окне — сценарий sample_list); годится только то,
+##    что хозяин умеет делать лапками (закрытый чертёж и сырьё — нет); чужому образец не сменить;
 ##  * мастер берёт припасы из сундука рядом, через BENCH_EVERY секунд кладёт туда же готовое;
 ##    счёт за смену растёт на число вещей;
 ##  * ждёт и говорит почему: нет образца, нет сундука, не хватает припаса (какого именно),
@@ -101,7 +101,7 @@ func _sample() -> void:
 	ok("верстак поставлен: хозяин — герой, образца нет", bench != null and bench.is_owner(player)
 			and bench.sample == IDs.I.NONE and bench.worker == 0)
 	_hold(IDs.I.NONE)
-	ok("пустая лапа: подсказка зовёт показать образец", bench.logic_hint() == "[E] с вещью в лапе — показать образец",
+	ok("пустая лапа: подсказка зовёт выбрать образец", bench.logic_hint() == "[E] — выбрать образец",
 			bench.logic_hint())
 	# Сырьё лапками не делается — не образец.
 	for id in [IDs.I.COPPER_ORE, IDs.I.COPPER_INGOT, IDs.I.MIRROR]:
@@ -203,7 +203,7 @@ func _waits() -> void:
 	bench.sample = IDs.I.NONE
 	var no_sample: bool = await wait_until(func() -> bool: return bench.why == Workplace.Why.NO_TARGET, 4.0)
 	ok("образца нет — мастер ждёт, подсказка зовёт показать", no_sample
-			and bench.logic_hint() == "[E] с вещью в лапе — показать образец" and bench.status_line().contains("образец"),
+			and bench.logic_hint() == "[E] — выбрать образец" and bench.status_line().contains("образец"),
 			bench.status_line())
 	bench.sample = IDs.I.GLASS
 
