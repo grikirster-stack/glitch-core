@@ -785,15 +785,105 @@ func _count(n: int) -> void:
 	moved = mini(moved + n, 9999)
 
 
+# ------------------------------------------------------------------ ОБРАЗЕЦ ИЗ ОКНА
+## Окно образца (SamplePanel, ADR-007, этап 0): у верстака и тележки образец выбирают из
+## списка, без вещи в лапе. Герой клиента шлёт хосту InvOp.NEURON, а номер вещи байтом не
+## влезает: act = ACT_SAMPLE + старшие биты номера, arg — младшие (вещей до
+## ACT_SAMPLE_SPAN × 256).
+const ACT_SAMPLE: int = 1
+const ACT_SAMPLE_SPAN: int = 4
+## Окно образца открылось — погладить своего работника, как это делала E у места.
+const ACT_PET: int = 0
+
+
+## Команда «образец id» для InvOp.NEURON: {act, arg}.
+static func sample_cmd(id: int) -> Dictionary:
+	var v: int = clampi(id, 0, ACT_SAMPLE_SPAN * 256 - 1)
+	return {"act": ACT_SAMPLE + (v >> 8), "arg": v & 0xFF}
+
+
+## Вещь из команды окна образца (−1 — команда не про образец).
+static func sample_from(act: int, arg: int) -> int:
+	if act < ACT_SAMPLE or act >= ACT_SAMPLE + ACT_SAMPLE_SPAN:
+		return -1
+	return ((act - ACT_SAMPLE) << 8) | (arg & 0xFF)
+
+
+## Выбирают ли месту образец в окне (верстак, тележка).
+func takes_sample() -> bool:
+	return false
+
+
+## Нынешний образец (IDs.I.NONE — нет: мастер ждёт, тележка возит всё подряд).
+func sample_now() -> int:
+	return IDs.I.NONE
+
+
+## Что показать в окне образца: номера вещей, IDs.I.NONE — первым («без образца», «всё подряд»).
+func sample_choices(_hero) -> Array:
+	return []
+
+
+## Ставит ли E с вещью в лапе образец сразу (тогда окно по E не открывается).
+func quick_sample(_hero) -> bool:
+	return false
+
+
+## Хост и одиночная: поставить образец id (IDs.I.NONE — снять). Ответ — ключ или Tr.pack:
+## переведёт тот, кто прочтёт.
+func set_sample_by(_p, _id: int) -> String:
+	return ""
+
+
+## Выбор в окне образца: хост и одиночная — сразу, клиент — командой хосту. cb(строка на
+## языке игрока).
+func pick_sample(p, id: int, cb: Callable = Callable()) -> void:
+	if Net.is_authority():
+		var said: String = Tr.shown(set_sample_by(p, id))
+		if cb.is_valid():
+			cb.call(said)
+		return
+	var c: Dictionary = sample_cmd(id)
+	InvOps.send(NetCodec.InvOp.NEURON, {"cell": NetCodec.cell_idx(cell), "act": int(c["act"]), "arg": int(c["arg"])},
+			func(_ok: bool, reason: String) -> void:
+				if cb.is_valid():
+					cb.call(reason))
+
+
+## Хост: команда окна образца героя клиента (InvOp.NEURON). Ответ — ключ или Tr.pack.
+func net_cmd(p, act: int, arg: int) -> String:
+	if act == ACT_PET:
+		pet_by(p)
+		return ""
+	var id: int = sample_from(act, arg)
+	if id < 0 or not takes_sample():
+		return ""
+	return set_sample_by(p, id)
+
+
+## Хост и одиночная: погладить своего работника — сердечко над ним (бит в net_state) и «мяу».
+func pet_by(p) -> void:
+	if worker > 0 and mine(p):
+		_pet_t = 1.4
+		_sound("cat_meow", -12.0, 1.4)
+
+
+## Окно образца открылось у своего героя: E у места гладила работника — гладит и теперь.
+## Клиент просит хоста (ACT_PET); строка «чем занят» стоит наверху окна.
+func greet(p) -> void:
+	if Net.is_authority():
+		pet_by(p)
+		return
+	InvOps.send(NetCodec.InvOp.NEURON, {"cell": NetCodec.cell_idx(cell), "act": ACT_PET, "arg": 0})
+
+
 # ------------------------------------------------------------------ ИГРОК
 
 ## E у места (хост и одиночная): что тут происходит; своего работника — погладить.
 func interact(p) -> void:
 	if p == null or not is_instance_valid(p) or not p.has_method("tell"):
 		return
-	if worker > 0 and mine(p):
-		_pet_t = 1.4
-		_sound("cat_meow", -12.0, 1.4)
+	pet_by(p)
 	p.tell(status_pack(), Color(0.85, 0.9, 1.0))
 
 

@@ -6702,10 +6702,6 @@ msgid "E пустой лапой — рубильник. В топке до {fue
 msgstr "E tangan kosong: nyala/mati. Muat {fuel_max}; batu bara {coal_s} dtk, kristal {crystal_s} dtk"
 
 #: scripts/core/item_notes.gd
-msgid "E с вещью из её сундука в лапе — возит только такие. Та же вещь ещё раз — всё подряд"
-msgstr "E dengan barang dari petinya: angkut itu saja. Barang sama lagi: angkut semuanya"
-
-#: scripts/core/item_notes.gd
 msgid "E с другим топливом — сменить его: прежний запас вернётся в рюкзак"
 msgstr "E dengan bahan bakar lain menggantinya: yang lama kembali ke ransel"
 
@@ -6716,6 +6712,10 @@ msgstr "E dengan camilan: taruh. Muat {feeder_cap}: buah, buah pinus, dan pai"
 #: scripts/core/item_notes.gd
 msgid "E с топливом — зарядить. Уголь — красный луч, медная руда — зелёный, кристалл — синий"
 msgstr "E dengan bahan bakar: isi. Batu bara — sinar merah, bijih tembaga — hijau, kristal — biru"
+
+#: scripts/core/item_notes.gd
+msgid "E у верстака — выбери образец из списка. Котик-мастер будет делать такие же"
+msgstr "E di meja kerja — pilih contoh dari daftar. Kucing perajin akan membuat yang sama"
 
 #: scripts/core/item_notes.gd
 msgid "E у ворот — обнулить счёт. Пока висит «ГОЛ!», сквозь ворота идёт луч: подключи счётчик"
@@ -6744,6 +6744,10 @@ msgstr "E di tiang sambil pegang kabel: kabel terentang ke tiang berikutnya"
 #: scripts/core/item_notes.gd
 msgid "E у печки — всё нужное само уйдёт из рюкзака. Пирог печётся {oven_s} секунд"
 msgstr "E di oven: bahan diambil sendiri dari ransel. Pai matang dalam {oven_s} detik"
+
+#: scripts/core/item_notes.gd
+msgid "E у тележки — выбери груз из списка: возит только его. «Всё подряд» — снова всё"
+msgstr "E di gerobak — pilih satu muatan dari daftar. “Semuanya” — angkut semua lagi"
 
 #: scripts/core/item_notes.gd
 msgid "E — котик спит: усталость уходит быстро, здоровье возвращается"
@@ -7644,10 +7648,6 @@ msgstr "Burung yang tertangkap dilihat lalu dilepas: ia meninggalkan bulu dan ma
 #: scripts/core/item_notes.gd
 msgid "Пока зуба нет, пусть червь носит уголь, медную руду, камень, глину или песок"
 msgstr "Sebelum ada gigi, biar cacing bawa batu bara, bijih tembaga, batu, tanah liat, atau pasir"
-
-#: scripts/core/item_notes.gd
-msgid "Покажи образец: E с вещью в лапе. Котик-мастер будет делать такие же"
-msgstr "Tunjukkan contoh: E sambil pegang barang. Kucing perajin akan membuat yang sama"
 
 #: scripts/core/item_notes.gd
 msgid "Показывает рекорды курорта: самый дальний прыжок и скорость"
@@ -12599,8 +12599,8 @@ msgid "%s на верстаке не сделать: образец — вещь
 msgstr "%s tak bisa dibuat di meja kerja: contohnya harus barang yang bisa kamu buat sendiri."
 
 #: scripts/machines/work_bench.gd
-msgid "[E] с вещью в лапе — показать образец"
-msgstr "[E] sambil pegang barang — tunjukkan contoh"
+msgid "[E] — выбрать образец"
+msgstr "[E] — pilih contoh"
 
 #: scripts/machines/work_bench.gd
 msgid "[E] — делает: %s, за смену %d"
@@ -12647,8 +12647,16 @@ msgid "Ночью расколдуй котика-ниндзя — он оста
 msgstr "Bebaskan kucing ninja di malam hari — ia akan tinggal sebagai perajin."
 
 #: scripts/machines/work_bench.gd
-msgid "Образец покажи заранее: E с вещью в лапе."
-msgstr "Tunjukkan contoh lebih dulu: E sambil pegang barang."
+msgid "Образец выбери заранее: E у верстака."
+msgstr "Pilih contoh lebih dulu: E di meja kerja."
+
+#: scripts/machines/work_bench.gd
+msgid "Образец выбирает хозяин верстака — %s."
+msgstr "Contoh dipilih pemilik meja kerja — %s."
+
+#: scripts/machines/work_bench.gd
+msgid "Образец снят: мастер ждёт, пока не выберешь новый."
+msgstr "Contoh dilepas: perajin menunggu sampai kamu pilih yang baru."
 
 #: scripts/machines/work_bench.gd
 msgid "Образец — %s."
@@ -12657,6 +12665,10 @@ msgstr "Contoh — %s."
 #: scripts/machines/work_bench.gd
 msgid "Образец — %s. Мастеру нужно: %s — клади в сундук рядом, готовое появится там же."
 msgstr "Contoh — %s. Perajin butuh: %s — taruh di peti dekat sini, hasilnya muncul di sana juga."
+
+#: scripts/machines/work_bench.gd
+msgid "Образца и так нет: мастер ждёт."
+msgstr "Memang tidak ada contoh: perajin menunggu."
 
 #: scripts/machines/work_bench.gd
 msgid "Работник придёт сам, когда в сундуках рядом будут припасы."
@@ -12671,16 +12683,21 @@ msgid "делает: %s"
 msgstr "membuat: %s"
 
 #: scripts/machines/work_bench.gd
+#: scripts/machines/work_cart.gd
+msgid "другой игрок"
+msgstr "pemain lain"
+
+#: scripts/machines/work_bench.gd
 msgid "ждёт: в сундуке не хватает припасов"
 msgstr "menunggu: bahan kurang"
 
 #: scripts/machines/work_bench.gd
-msgid "ждёт: не хватает — %s"
-msgstr "menunggu: kurang — %s"
+msgid "ждёт: выбери образец — E у верстака"
+msgstr "menunggu: pilih contoh — E di meja kerja"
 
 #: scripts/machines/work_bench.gd
-msgid "ждёт: покажи образец — E с вещью в лапе"
-msgstr "menunggu: tunjukkan contoh — E sambil pegang barang"
+msgid "ждёт: не хватает — %s"
+msgstr "menunggu: kurang — %s"
 
 #: scripts/machines/work_bench.gd
 msgid "мастерит у верстака"
@@ -12717,8 +12734,8 @@ msgid " Хозяина сундука за тележкой нет в мире: 
 msgstr " Pemilik peti di belakang gerobak tak ada di dunia: tak bisa diambil. Pasang petimu sendiri di belakangnya."
 
 #: scripts/machines/work_cart.gd
-msgid " Чтобы возила одно — возьми такую вещь из сундука за ней и нажми E."
-msgstr " Untuk mengangkut satu jenis — ambil barang itu dari peti di belakangnya dan tekan E."
+msgid " Чтобы возила одно — нажми E у тележки и выбери груз."
+msgstr " Agar mengangkut satu barang saja, tekan E di gerobak dan pilih muatannya."
 
 #: scripts/machines/work_cart.gd
 msgid "[E] — возить всё подряд"
@@ -12729,8 +12746,24 @@ msgid "[E] — возить только: %s"
 msgstr "[E] — angkut hanya: %s"
 
 #: scripts/machines/work_cart.gd
+msgid "Груз выбирает хозяин тележки — %s."
+msgstr "Muatan dipilih pemilik gerobak — %s."
+
+#: scripts/machines/work_cart.gd
+msgid "Тележка возит только: %s."
+msgstr "Gerobak hanya mengangkut: %s."
+
+#: scripts/machines/work_cart.gd
 msgid "Тележка возит только: %s. Покажи ту же вещь ещё раз — и она снова повезёт всё подряд."
 msgstr "Gerobak hanya mengangkut: %s. Tunjukkan barang yang sama lagi — ia mengangkut semuanya lagi."
+
+#: scripts/machines/work_cart.gd
+msgid "Тележка и так возит всё подряд."
+msgstr "Gerobak memang sudah mengangkut semuanya."
+
+#: scripts/machines/work_cart.gd
+msgid "Тележка и так возит только: %s."
+msgstr "Gerobak memang hanya mengangkut: %s."
 
 #: scripts/machines/work_cart.gd
 msgid "Тележка снова возит всё подряд."
@@ -18720,6 +18753,50 @@ msgstr[0] "fajar"
 #: scripts/ui/pause_menu.gd
 msgid "хардкор — сохранений нет"
 msgstr "hardcore — tanpa simpanan"
+
+#: scripts/ui/sample_panel.gd
+msgid "ВЕРСТАК — что делать мастеру"
+msgstr "MEJA KERJA — apa yang dibuat perajin"
+
+#: scripts/ui/sample_panel.gd
+msgid "ЛКМ — выбрать   колесо, ↑ ↓ — листать   E/ESC — закрыть"
+msgstr "Klik — pilih   roda, ↑ ↓ — gulir   E/ESC — tutup"
+
+#: scripts/ui/sample_panel.gd
+msgid "Образца нет: мастер ждёт. Выбери, что ему делать."
+msgstr "Belum ada contoh: perajin menunggu. Pilih apa yang dibuatnya."
+
+#: scripts/ui/sample_panel.gd
+msgid "Сейчас тележка возит всё подряд."
+msgstr "Sekarang gerobak mengangkut semuanya."
+
+#: scripts/ui/sample_panel.gd
+msgid "Сейчас тележка возит только: %s."
+msgstr "Sekarang gerobak hanya mengangkut: %s."
+
+#: scripts/ui/sample_panel.gd
+msgid "Сейчас: %s"
+msgstr "Sekarang: %s"
+
+#: scripts/ui/sample_panel.gd
+msgid "Сейчас: %s — из: %s"
+msgstr "Sekarang: %s — dari: %s"
+
+#: scripts/ui/sample_panel.gd
+msgid "ТЕЛЕЖКА — что возить"
+msgstr "GEROBAK — apa yang diangkut"
+
+#: scripts/ui/sample_panel.gd
+msgid "Тап — выбрать   веди пальцем — листать   × — закрыть"
+msgstr "Ketuk — pilih   geser — gulir   × — tutup"
+
+#: scripts/ui/sample_panel.gd
+msgid "без образца"
+msgstr "tanpa contoh"
+
+#: scripts/ui/sample_panel.gd
+msgid "всё подряд"
+msgstr "semuanya"
 
 #: scripts/ui/scheme_book.gd
 msgid "+ Вставить схему по коду"

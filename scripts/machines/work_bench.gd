@@ -1,8 +1,9 @@
 class_name WorkBench
 extends Workplace
-## Верстак (docs/workers.md § 3, этап 6 хозяйства): рабочее место мастера. Хозяин показывает
-## образец — E с вещью в лапе, — и котик делает такие же из того, что лежит в сундуке рядом;
-## готовое кладёт туда же. Образец — любая вещь, которую хозяин умеет делать лапками.
+## Верстак (docs/workers.md § 3, этап 6 хозяйства): рабочее место мастера. Хозяин выбирает
+## образец — E у верстака открывает окно со всем, что он умеет делать лапками (SamplePanel,
+## ADR-007, этап 0), а E с такой вещью в лапе ставит её сразу, — и котик делает такие же из
+## того, что лежит в сундуке рядом; готовое кладёт туда же. «Без образца» в окне — мастер ждёт.
 ##
 ##   * Нет образца, нет сундука, в сундуке чего-то не хватает или готовое некуда положить —
 ##     мастер ждёт и говорит почему; чего не хватает — видно в подсказке и на доске хозяйства.
@@ -132,7 +133,8 @@ func _shown_by(p) -> int:
 
 
 ## E у верстака (хост и одиночная): вещь в лапе хозяина — новый образец; иначе — что тут
-## происходит (и погладить мастера).
+## происходит (и погладить мастера). Свой герой хозяина без годной вещи в лапе по E видит окно
+## образца (SamplePanel) — сюда это нажатие не доходит.
 func interact(p) -> void:
 	if not Net.is_authority() or p == null or not is_instance_valid(p) or not p.has_method("tell"):
 		return
@@ -140,8 +142,7 @@ func interact(p) -> void:
 	if shown == IDs.I.NONE or shown == sample or (owner_uid >= 0 and not mine(p)):
 		super(p)
 		return
-	var r: Dictionary = recipe_for(shown, p)
-	if r.is_empty():
+	if recipe_for(shown, p).is_empty():
 		# Не образец: пока его нет — объяснить, каким он бывает; иначе E — как с пустой лапой.
 		if sample == IDs.I.NONE:
 			p.tell(Tr.pack("%s на верстаке не сделать: образец — вещь, которую ты умеешь делать лапками.", [Tr.word(DB.item_name(shown))]),
@@ -149,14 +150,60 @@ func interact(p) -> void:
 		else:
 			super(p)
 		return
-	sample = shown
+	p.tell(set_sample_by(p, shown), Color(0.75, 1.0, 0.7))
+
+
+func takes_sample() -> bool:
+	return true
+
+
+func sample_now() -> int:
+	return sample
+
+
+## Окно образца: «без образца» и всё, что hero умеет делать лапками, — по порядку рецептов.
+## Образец, рецепт которого герою закрыт (поставил другой хозяин мира), — тоже в списке.
+func sample_choices(hero) -> Array:
+	var out: Array = [IDs.I.NONE]
+	for r in DB.recipes:
+		var id: int = int(r["out"])
+		if String(r.get("station", "hand")) == "hand" and not out.has(id) and DB.recipe_unlocked(r, hero):
+			out.append(id)
+	if sample != IDs.I.NONE and not out.has(sample):
+		out.insert(1, sample)
+	return out
+
+
+## E с вещью в лапе ставит её образцом сразу: вещь делается лапками и ещё не образец.
+func quick_sample(hero) -> bool:
+	var shown: int = _shown_by(hero)
+	return shown != IDs.I.NONE and shown != sample and not recipe_for(shown, hero).is_empty()
+
+
+## Хост и одиночная: образец id — из окна или из лапы (IDs.I.NONE — снять). Образец ставит
+## хозяин; годится вещь, которую он умеет делать лапками. Ответ — ключ или Tr.pack.
+func set_sample_by(p, id: int) -> String:
+	if owner_uid >= 0 and not mine(p):
+		return Tr.pack("Образец выбирает хозяин верстака — %s.", [owner_nick if owner_nick != "" else Tr.word("другой игрок")])
+	if id == IDs.I.NONE:
+		if sample == IDs.I.NONE:
+			return Tr.word("Образца и так нет: мастер ждёт.")
+		sample = IDs.I.NONE
+		missing = IDs.I.NONE
+		_sound("pickup", -12.0, 0.9)
+		queue_redraw()
+		return Tr.word("Образец снят: мастер ждёт, пока не выберешь новый.")
+	var r: Dictionary = recipe_for(id, p)
+	if r.is_empty():
+		return Tr.pack("%s на верстаке не сделать: образец — вещь, которую ты умеешь делать лапками.", [Tr.word(DB.item_name(id))])
+	sample = id
 	missing = IDs.I.NONE
 	_sound("pickup", -10.0, 1.2)
-	p.tell(Tr.pack("Образец — %s. Мастеру нужно: %s — клади в сундук рядом, готовое появится там же.", [
-			Tr.word(DB.item_name(sample)), needs_word(r)]), Color(0.75, 1.0, 0.7))
 	if state == St.IDLE:
 		_timer = minf(_timer, 0.2)
 	queue_redraw()
+	return Tr.pack("Образец — %s. Мастеру нужно: %s — клади в сундук рядом, готовое появится там же.", [
+			Tr.word(DB.item_name(sample)), needs_word(r)])
 
 
 # ------------------------------------------------------------------ РАБОТА
@@ -297,7 +344,7 @@ func _on_destroyed() -> void:
 func _why_word() -> String:
 	match why:
 		Why.NO_TARGET:
-			return Tr.word("ждёт: покажи образец — E с вещью в лапе")
+			return Tr.word("ждёт: выбери образец — E у верстака")
 		Why.NOTHING:
 			return Tr.pack("ждёт: не хватает — %s", [Tr.word(DB.item_name(missing), true)]) if missing != IDs.I.NONE \
 					else Tr.word("ждёт: в сундуке не хватает припасов")
@@ -333,7 +380,7 @@ func why_short() -> String:
 func status_pack() -> String:
 	if worker <= 0:
 		var tail: String = Tr.pack("Образец — %s.", [Tr.word(DB.item_name(sample))]) if sample != IDs.I.NONE \
-				else Tr.word("Образец покажи заранее: E с вещью в лапе.")
+				else Tr.word("Образец выбери заранее: E у верстака.")
 		var miss: String = lacks_word()
 		var who: String = Tr.word("Работник придёт сам, когда в сундуках рядом будут припасы.") if Workers.pool_size(self) > 0 \
 				else Tr.word("Ночью расколдуй котика-ниндзя — он останется мастером.")
@@ -361,7 +408,7 @@ func logic_hint() -> String:
 		return tr("[E] — образец: %s") % Tr.lower(Tr.s(DB.item_name(shown)))
 	if worker <= 0:
 		if sample == IDs.I.NONE:
-			return tr("[E] с вещью в лапе — показать образец")
+			return tr("[E] — выбрать образец")
 		var miss: String = lacks()
 		if miss != "":
 			return tr("Верстак: %s") % miss
@@ -375,7 +422,7 @@ func logic_hint() -> String:
 			return tr("Верстаку не хватает: %s") % Tr.lower(Tr.s(DB.item_name(missing)))
 		return tr("Верстак ждёт работника") if Workers.pool_size(self) > 0 else tr("Верстак ждёт котика-ниндзя")
 	if state == St.IDLE and why == Why.NO_TARGET:
-		return tr("[E] с вещью в лапе — показать образец")
+		return tr("[E] — выбрать образец")
 	# Имя мастера в плашку с названием вещи не влезает: его видно на табличке над котиком.
 	if state == St.IDLE and why == Why.NOTHING and missing != IDs.I.NONE:
 		return tr("Мастеру не хватает: %s") % Tr.lower(Tr.s(DB.item_name(missing)))
