@@ -20066,6 +20066,10 @@ msgid "Выполни задание жителя Мурграда — откр�
 msgstr "Bir Murgrad sakininin görevini yap — tezgâh tarifi açılır ve kasabalılar alışverişe gelir."
 
 #: scripts/world/farm_board.gd
+msgid "ГОНДОЛЫ"
+msgstr "GONDOLLAR"
+
+#: scripts/world/farm_board.gd
 msgid "Другому краю"
 msgstr "Başka diyar"
 
@@ -20186,6 +20190,10 @@ msgid "в рейсе под землёй"
 msgstr "yer altında seferde"
 
 #: scripts/world/farm_board.gd
+msgid "везёт: %s"
+msgstr "taşıyor: %s"
+
+#: scripts/world/farm_board.gd
 msgid "все звёзды твои"
 msgstr "bütün yıldızlar senin"
 
@@ -20244,6 +20252,10 @@ msgstr "sipariş tamam"
 #: scripts/world/farm_board.gd
 msgid "заказов нет: открой ящик и выбери, что держать"
 msgstr "sipariş yok: kutuyu aç ve ne tutulacağını seç"
+
+#: scripts/world/farm_board.gd
+msgid "заказы набраны — возить нечего"
+msgstr "siparişler tamam — taşınacak bir şey yok"
 
 #: scripts/world/farm_board.gd
 msgid "закрыт: работает только первый твой прилавок"
@@ -20378,12 +20390,24 @@ msgid "серия %d, рыбок %s"
 msgstr "seri %d, balık %s"
 
 #: scripts/world/farm_board.gd
+msgid "стоит без луча: позови её к опоре или включи автоматику лучом"
+msgstr "duruyor, ışın yok: onu bir direğe çağır ya da ışınla otomatiği aç"
+
+#: scripts/world/farm_board.gd
+msgid "стоит с грузом без луча: позови её к опоре или включи автоматику лучом"
+msgstr "yükle duruyor, ışın yok: onu bir direğe çağır ya da ışınla otomatiği aç"
+
+#: scripts/world/farm_board.gd
 msgid "уже в сундуке"
 msgstr "zaten sandıkta"
 
 #: scripts/world/farm_board.gd
 msgid "улетит на рассвете: готово заказов %d из %d"
 msgstr "şafakta uçar: hazır sipariş %d / %d"
+
+#: scripts/world/farm_board.gd
+msgid "ходит по линии: на станциях нет заказанного"
+msgstr "hatta gidip geliyor: istasyonlarda sipariş edilen şey yok"
 
 #: scripts/world/fishery.gd
 msgid "В озере осталось: %s."

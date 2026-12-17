@@ -20046,6 +20046,10 @@ msgid "Выполни задание жителя Мурграда — откр�
 msgstr "Selesaikan tugas warga Murgrad — resep lapak terbuka, dan warga kota datang berbelanja."
 
 #: scripts/world/farm_board.gd
+msgid "ГОНДОЛЫ"
+msgstr "GONDOLA"
+
+#: scripts/world/farm_board.gd
 msgid "Другому краю"
 msgstr "Untuk negeri lain"
 
@@ -20166,6 +20170,10 @@ msgid "в рейсе под землёй"
 msgstr "sedang perjalanan di bawah tanah"
 
 #: scripts/world/farm_board.gd
+msgid "везёт: %s"
+msgstr "membawa: %s"
+
+#: scripts/world/farm_board.gd
 msgid "все звёзды твои"
 msgstr "semua bintang milikmu"
 
@@ -20224,6 +20232,10 @@ msgstr "pesanan lengkap"
 #: scripts/world/farm_board.gd
 msgid "заказов нет: открой ящик и выбери, что держать"
 msgstr "tak ada pesanan: buka kotak dan pilih yang disimpan"
+
+#: scripts/world/farm_board.gd
+msgid "заказы набраны — возить нечего"
+msgstr "pesanan lengkap — tak ada yang perlu dibawa"
 
 #: scripts/world/farm_board.gd
 msgid "закрыт: работает только первый твой прилавок"
@@ -20358,12 +20370,24 @@ msgid "серия %d, рыбок %s"
 msgstr "beruntun %d, ikan %s"
 
 #: scripts/world/farm_board.gd
+msgid "стоит без луча: позови её к опоре или включи автоматику лучом"
+msgstr "berhenti, tanpa sinar: panggil ke tiang atau nyalakan otomatis dengan sinar"
+
+#: scripts/world/farm_board.gd
+msgid "стоит с грузом без луча: позови её к опоре или включи автоматику лучом"
+msgstr "berhenti membawa muatan, tanpa sinar: panggil ke tiang atau nyalakan otomatis dengan sinar"
+
+#: scripts/world/farm_board.gd
 msgid "уже в сундуке"
 msgstr "sudah di peti"
 
 #: scripts/world/farm_board.gd
 msgid "улетит на рассвете: готово заказов %d из %d"
 msgstr "terbang saat fajar: pesanan siap %d dari %d"
+
+#: scripts/world/farm_board.gd
+msgid "ходит по линии: на станциях нет заказанного"
+msgstr "berjalan di jalur: di stasiun tidak ada barang pesanan"
 
 #: scripts/world/fishery.gd
 msgid "В озере осталось: %s."
