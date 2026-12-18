@@ -4052,21 +4052,66 @@ func _touch_plate_fit(text: String, fs: int, max_w: float) -> String:
 	var stage: String = _touch_goal_help()
 	if stage != "" and stage != line and _tw(stage, fs) <= max_w + 0.5:
 		return stage
-	var parts: PackedStringArray = line.split(" ", false)
-	while parts.size() > 1:
-		parts.resize(parts.size() - 1)
-		var joined: String = " ".join(parts)
-		if _touch_has_action(joined) and _tw(joined, fs) <= max_w + 0.5:
-			return joined
+	var cut: String = _plate_cut(line, fs, max_w)
+	if cut != "":
+		return cut
 	if stage != "":
 		return stage
 	return line
 
 
+## Начало строки плашки, которое влезает в max_w и зовёт к действию. Сначала — целые
+## предложения. Нет таких — кусок до границы части фразы: запятая, точка с запятой, двоеточие,
+## тире или перед союзом («или», «и»…), если он не короче двух третей куска по словам: «Иди к
+## почте и нажми E» лучше, чем «Иди к почте». Иначе — по словам. Кусок не кончается союзом или
+## предлогом. Раньше резали только по словам, и на крупном интерфейсе вышло «Залезь на вышку
+## слева от площади или иди» — без «куда» и без второго пути (#1385). Пусто — не нашлось.
+func _plate_cut(line: String, fs: int, max_w: float) -> String:
+	var words: PackedStringArray = line.split(" ", false)
+	var joints: PackedStringArray = _plate_words(PLATE_JOINTS)
+	var loose: PackedStringArray = _plate_words(PLATE_LOOSE)
+	var clause: String = ""
+	var word: String = ""
+	for n in range(words.size() - 1, 0, -1):
+		var head: String = " ".join(words.slice(0, n))
+		var shown: String = head.rstrip(",;:—–- ").strip_edges()
+		if shown == "" or _tw(shown, fs) > max_w + 0.5 or not _touch_has_action(shown):
+			continue
+		var last: String = Tr.lower(words[n - 1]).rstrip(",;:.!?…»)\"")
+		if loose.has(last) or joints.has(last):
+			continue
+		if head.ends_with(".") or head.ends_with("!") or head.ends_with("?"):
+			return shown
+		var next: String = Tr.lower(words[n]).rstrip(",;:.!?…»)\"")
+		var joint: bool = head.ends_with(",") or head.ends_with(";") or head.ends_with(":") \
+				or words[n] == "—" or words[n] == "–" or joints.has(next)
+		if joint and clause == "":
+			clause = shown
+		if word == "":
+			word = shown
+	if clause != "" and _tw(clause, fs) * 3.0 >= _tw(word, fs) * 2.0:
+		return clause
+	return word
+
+
+## Союзы, перед которыми кончается часть фразы, и служебные слова, которыми строка плашки не
+## кончается: союзы, предлоги, частицы. Строкой через пробел — у каждого языка свой список.
+# TRANSLATORS: союзы, которые начинают новую часть фразы в подсказке телефона, — через пробел, строчными, на вашем языке (по-английски: «or and but»)
+# i18n: таблица
+const PLATE_JOINTS: String = "или и а но"
+# TRANSLATORS: короткие служебные слова, которыми строка подсказки телефона не может кончаться (союзы, предлоги, артикли, частицы), — через пробел, строчными, на вашем языке (по-английски: «or and but to at in on of from by with for the a an not»)
+# i18n: таблица
+const PLATE_LOOSE: String = "или и а но к ко в во на от у с со по за до из для о об про под над при через не ни"
+
+
+func _plate_words(list: String) -> PackedStringArray:
+	return Tr.lower(tr(list)).split(" ", false)
+
+
 ## Слова действия: по ним плашка телефона отличает строку «что нажать» от описания предмета.
 # TRANSLATORS: корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
 # i18n: таблица
-const ACTION_WORDS: Array = ["копай", "тап", "держи", "стой", "пережди", "крафт", "луч", "иди", "меню"]
+const ACTION_WORDS: Array = ["копай", "тап", "держи", "стой", "пережди", "крафт", "луч", "иди", "меню", "лезь"]
 
 
 ## Слово кнопки «Забрать» на плашке телефона. Все строки этой кнопки начинаются с него — и в

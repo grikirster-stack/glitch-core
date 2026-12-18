@@ -371,11 +371,42 @@ func _fit_rules() -> void:
 	ok("плашка без хвоста и готовые строки не меняются", hud._touch_plate_fit(head, fs, 2000.0) == head
 			and hud._touch_plate_fit(HUD.TOUCH_CHEST_PICKUP, fs, 2000.0) == HUD.TOUCH_CHEST_PICKUP
 			and hud._touch_plate_fit(HUD.TOUCH_CHEST_PICKUP, fs, hud._tw("Забрать сундук", fs) + 2.0) == "Забрать сундук")
+	_cut_rules(fs)
 	ok("хвост — до двух кусков подсказки, слова мыши выпадают",
 			HUD.touch_tail("Мигалка: такт 1 с · [E] или ПКМ — другой") == "Мигалка: такт 1 с · [E] — другой"
 			and HUD.touch_tail("[E] — выбрать груз · камень · ПКМ — повернуть · ещё") == "[E] — выбрать груз · камень"
 			and HUD.touch_tail("ПКМ — повернуть") == "" and HUD.touch_tail("") == "",
 			HUD.touch_tail("Мигалка: такт 1 с · [E] или ПКМ — другой"))
+
+
+## Длинная подсказка на крупном интерфейсе (#1385): целые предложения, если влезают; нет —
+## часть фразы до запятой или союза; никогда — обрывок на союзе или предлоге. Раньше плашка
+## главы 1 показывала «Залезь на вышку слева от площади или иди» — без «куда».
+const ROOF: String = "Залезь на вышку слева от площади или иди направо, к заводи. Хватит одного места."
+const ROOF_EN: String = "Climb the tower left of the square, or go right to the creek. One place is enough."
+
+
+func _cut_rules(fs: int) -> void:
+	var first: String = "Залезь на вышку слева от площади или иди направо, к заводи."
+	var part: String = "Залезь на вышку слева от площади"
+	var old_cut: String = "Залезь на вышку слева от площади или иди"
+	ok("длинная подсказка: влезает первое предложение — оно целиком",
+			hud._plate_cut(ROOF, fs, hud._tw(first, fs) + 1.0) == first, "«%s»" % hud._plate_cut(ROOF, fs, hud._tw(first, fs) + 1.0))
+	var narrow: String = hud._plate_cut(ROOF, fs, hud._tw(old_cut, fs) + 1.0)
+	ok("щель уже предложения — часть фразы до «или», а не «…или иди» без «куда»", narrow == part, "«%s»" % narrow)
+	var crack: String = "Иди за стрелкой к трещине, к первой ленточке. Нажми E."
+	var at_comma: String = hud._plate_cut(crack, fs, hud._tw("Иди за стрелкой к трещине, к первой", fs) + 1.0)
+	ok("часть фразы — до запятой, без запятой на конце", at_comma == "Иди за стрелкой к трещине", "«%s»" % at_comma)
+	var loose: String = hud._plate_cut("Иди к почте и нажми E у двери", fs, hud._tw("Иди к почте и нажми E у", fs) + 1.0)
+	ok("по словам — не кончая предлогом: «Иди к почте и нажми E», а не «…E у» и не «Иди к почте»",
+			loose == "Иди к почте и нажми E", "«%s»" % loose)
+	Tr.set_language("en", false)
+	var en_cut: String = hud._plate_cut(ROOF_EN, fs, hud._tw("Climb the tower left of the square, or go", fs) + 1.0)
+	var en_full: String = hud._plate_cut(ROOF_EN, fs, hud._tw("Climb the tower left of the square, or go right to the creek.", fs) + 1.0)
+	Tr.set_language(Tr.SOURCE, false)
+	ok("по-английски так же: «Climb the tower left of the square» и первое предложение целиком",
+			en_cut == "Climb the tower left of the square" and en_full == "Climb the tower left of the square, or go right to the creek.",
+			"«%s» / «%s»" % [en_cut, en_full])
 
 
 func _cleanup() -> void:

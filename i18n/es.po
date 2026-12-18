@@ -16748,6 +16748,16 @@ msgstr "otra cosa"
 msgid "иди"
 msgstr "ve a"
 
+#. союзы, которые начинают новую часть фразы в подсказке телефона, — через пробел, строчными, на вашем языке (по-английски: «or and but»)
+#: scripts/ui/hud.gd
+msgid "или и а но"
+msgstr "o y e u pero"
+
+#. короткие служебные слова, которыми строка подсказки телефона не может кончаться (союзы, предлоги, артикли, частицы), — через пробел, строчными, на вашем языке (по-английски: «or and but to at in on of from by with for the a an not»)
+#: scripts/ui/hud.gd
+msgid "или и а но к ко в во на от у с со по за до из для о об про под над при через не ни"
+msgstr "o y e u pero a al en de del con por para el la los las un una no sin"
+
 #: scripts/ui/hud.gd
 msgid "к двери (ПКМ)"
 msgstr "a la puerta (clic derecho)"
@@ -16773,6 +16783,11 @@ msgstr "cavar"
 #: scripts/ui/hud.gd
 msgid "крафт"
 msgstr "fabric"
+
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "лезь"
+msgstr "sube"
 
 #. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
 #: scripts/ui/hud.gd
