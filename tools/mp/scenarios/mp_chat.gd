@@ -17,8 +17,12 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##  * пересказ по-кошачьи (ADR-014, § 3.11): грубая реплика Бориса, в которой есть дело, по
 ##    ответу цензора сначала звучит мурчанием, как всё плохое; следом цензор присылает пересказ —
 ##    и мурчание у всех сменяется им: «отойди от моего дома, мяу». Борису сказано почему;
-##  * цензор замолчал (ADR-014, § 3.12): свой текст Ани хост не рассылает и в окно разговора не
-##    кладёт — ей одной строка «кот-цензор отдыхает»; её готовая фраза доходит до всех словами;
+##  * цензор замолчал (ADR-014, § 3.12): хост говорит игрокам кадром CHAT.REST, что свой текст
+##    закрыт, — открытое окно чата Ани на ходу прячет строку ввода и пишет почему; свой текст не
+##    уходит с её устройства, а кадр с ним, который всё же пришёл (старая сборка), хост не
+##    рассылает и в окно разговора не кладёт — ей одной строка «кот-цензор отдыхает»; её готовая
+##    фраза доходит до всех словами. Вера входит, пока цензор отдыхает, — строки ввода у неё нет
+##    с самого входа. Цензор вернулся — строка ввода снова на месте;
 ##  * Борис перестал слушать Аню — её фразу он не видит, остальные видят; запомнена её метка
 ##    (PlayerTag), а не ник, и лежит она в профиле Бориса;
 ##  * жалоба (ADR-014, § 3.7): Аня жалуется на реплику Бориса из окна чата — у хоста запись в
@@ -32,11 +36,13 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##    кнопка «чат» в ряду с G;
 ##  * мусор вместо сообщения хост пропускает молча;
 ##  * запрет входа (ADR-014, § 3.9): владелец сервера вписал метку Бориса в список — Борису
-##    сказано почему, и мир его отключает; Ане и хозяину игры об этом не говорится.
+##    сказано почему, и мир его отключает; причина конца игры у Бориса — та же строка, а не «хост
+##    завершил игру» (её покажет меню); Ане и хозяину игры об этом не говорится.
 ##
 ## Таблицы фильтра и решение хоста (частота, повтор, штрафы) без сети — tools/net_test.gd.
 
-const NICKS: Array = ["Аня", "Борис"]
+## Вера входит позже всех — пока кот-цензор отдыхает (ADR-014, § 3.12), смотрит окно чата и выходит.
+const NICKS: Array = ["Аня", "Борис", "Вера"]
 const WAIT: float = 8.0
 ## После барьера: чужое сообщение, если бы ушло не туда, успело бы дойти.
 const GRACE: float = 0.5
@@ -238,8 +244,10 @@ func run_host() -> void:
 	await barrier("junk")
 	await wait(1.0)
 	# Правок у хоста по-прежнему две — запоздалый ответ цензора и пересказ: «правка» клиента не в счёт.
-	ok("хост: битые кадры чата и «правка» от клиента пропущены молча", int(c.stats["sent"]) == sent0
-			and int(c.stats["refused"]) <= refused0 + 1 and int(c.stats.get("fixed", 0)) == 2, str(c.stats))
+	# «Свой текст закрыт» от клиента — тоже мусор: закрывает текст только кот-цензор хоста.
+	ok("хост: битые кадры чата, «правка» и «свой текст закрыт» от клиента пропущены молча", int(c.stats["sent"]) == sent0
+			and int(c.stats["refused"]) <= refused0 + 1 and int(c.stats.get("fixed", 0)) == 2
+			and not c.text_rest and NetChat.text_closed_reason() == "", str(c.stats))
 	await barrier("done")
 
 	# --- Запрет входа (ADR-014, § 3.9): владелец сервера вписал метку Бориса в список — мир
@@ -385,26 +393,39 @@ func _host_censor(c: NetChat, watch: ChatWatch) -> void:
 	await barrier("retell_done")
 	# Цензор замолчал — кончился предел подписки, модель не отвечает: свой текст закрыт, говорят
 	# готовыми фразами (ADR-014, § 3.12). Службу опять играет сценарий: «меня нет» и почему.
+	# У Ани в это время открыто окно чата: строка ввода уходит из него на ходу.
 	var rest_phrase: String = ChatRules.PHRASES[REST_PHRASE]
+	await barrier("rest_open")
 	var f: FileAccess = FileAccess.open(ChatWatch.dir() + "lines.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify({"version": 1, "alive": 0, "hold": false, "verdicts": [], "why": "предел в час (900)"}))
 	f.close()
 	watch.poll_lines()
 	ok("хост: цензор замолчал — свой текст закрыт", ChatWatch.text_closed() and not ChatWatch.acting()
 			and watch.censor_why == "предел в час (900)")
+	ok("хост: игрокам ушло «свой текст закрыт» (CHAT.REST); строки ввода нет и у хозяина игры",
+			await wait_until(func() -> bool: return c.text_rest, WAIT) and NetChat.text_closed_reason() == ChatWatch.NOTE_REST)
 	await barrier("rest")
-	ok("хост: готовая фраза Ани пришла словами, а её текст никуда не ушёл — ни игрокам, ни в окно разговора",
+	# Свой текст Аня отправить не смогла — его не выпустило её устройство; кадр с ним она шлёт
+	# сама, как старая сборка: хост его не рассылает. Будь отказ устройства сломан, таких было бы два.
+	ok("хост: готовая фраза Ани пришла словами; кадр с её текстом пришёл один, и хост его не разослал — ни игрокам, ни в окно разговора",
 			await wait_until(func() -> bool: return _said(NICKS[0], rest_phrase) == 1, WAIT) and _said(NICKS[0], REST_TEXT) == 0
 			and int(c.stats.get("rested", 0)) == 1 and not str(watch.lines).contains(REST_TEXT)
 			and String(watch.lines[-1]["text"]) == rest_phrase and _noted(ChatWatch.NOTE_REST) == 0,
 			"%s %s" % [str(c.stats), str(c.history.slice(-2))])
+	# Вера входит, пока цензор отдыхает: строки ввода у неё нет с самого входа. Она смотрит окно
+	# чата и выходит — дальше в игре снова двое.
+	launch([2])
+	ok("хост: Вера вошла, пока кот-цензор отдыхает", await wait_players(2 + clients, 60.0), str(Net.peers.size()))
+	ok("хост: Вера посмотрела окно чата и вышла", await wait_exit([2], 60.0)
+			and await wait_until(func() -> bool: return Net.peers.size() == 1 + clients, 10.0), str(Net.peers.size()))
 	await barrier("rest_done")
 	# Службу убрали вместе с её файлом: цензора не ждут, дальше чат идёт без ожидания.
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(ChatWatch.dir() + "lines.json"))
 	watch.poll_lines()
 	watch.hold_sec = ChatHold.HOLD_SEC
-	ok("хост: службы нет — реплики больше не ждут, свой текст открыт", not ChatWatch.acting() and watch.line_wait.is_empty()
-			and not ChatWatch.text_closed())
+	ok("хост: службы нет — реплики больше не ждут, свой текст открыт — и игрокам сказано",
+			not ChatWatch.acting() and watch.line_wait.is_empty() and not ChatWatch.text_closed()
+			and await wait_until(func() -> bool: return not c.text_rest, WAIT) and NetChat.text_closed_reason() == "")
 
 
 ## Файл службы: «я жива», придерживать, ответы про реплики.
@@ -443,8 +464,10 @@ func run_client(i: int) -> void:
 	Game.notification.connect(_on_note)
 	if i == 0:
 		await _run_anya()
-	else:
+	elif i == 1:
 		await _run_boris()
+	else:
+		await _run_vera()
 	Game.notification.disconnect(_on_note)
 	finish()
 
@@ -542,18 +565,40 @@ func _run_anya() -> void:
 			and _noted(ChatWatch.NOTE_RETOLD) == 0 and int(c.stats.get("fixed", 0)) == 3, str(c.history.slice(-2)))
 	await barrier("retell_done")
 
-	# --- Цензор замолчал: свой текст закрыт, готовые фразы — как обычно.
+	# --- Цензор замолчал: свой текст закрыт, готовые фразы — как обычно. Окно чата открыто —
+	# строка ввода уходит из него на ходу.
 	var rest_phrase: String = ChatRules.PHRASES[REST_PHRASE]
+	UI.toggle_chat()
+	ok("c0: окно чата открыто, строка ввода на месте", UI.chat.visible and UI.chat.text_row.visible
+			and not UI.chat.text_note.visible and NetChat.text_closed_reason() == "")
+	await barrier("rest_open")
 	await barrier("rest")
+	ok("c0: кот-цензор отдыхает — открытое окно чата спрятало строку ввода и сказало почему",
+			await wait_until(func() -> bool: return not UI.chat.text_row.visible, WAIT) and UI.chat.visible
+			and UI.chat.text_note.visible and String(UI.chat.text_note.text).begins_with(tr(ChatWatch.NOTE_REST))
+			and NetChat.text_closed_reason() == ChatWatch.NOTE_REST and c.text_rest, String(UI.chat.text_note.text))
+	UI.chat.close()
 	await wait(ChatRules.REFILL_SEC + 0.3)
 	c.say_text(REST_TEXT)
-	ok("c0: цензор молчит — текст Ани не ушёл, ей сказано почему",
-			await wait_until(func() -> bool: return _noted(ChatWatch.NOTE_REST) == 1, WAIT) and _said(me, REST_TEXT) == 0,
+	ok("c0: свой текст не ушёл с устройства — ей сказано почему", _noted(ChatWatch.NOTE_REST) == 1,
+			str(_notes.slice(-2)))
+	# Кадр со своим текстом всё же дошёл до хоста (старая сборка, кадр был в пути): хост его не
+	# рассылает и отвечает той же строкой.
+	Net.send(NetCodec.Msg.CHAT, NetCodec.encode_chat(NetCodec.ChatEv.TEXT, 0, 0, REST_TEXT))
+	ok("c0: кадр со своим текстом хост не разослал — ответил той же строкой",
+			await wait_until(func() -> bool: return _noted(ChatWatch.NOTE_REST) == 2, WAIT) and _said(me, REST_TEXT) == 0,
 			"%s %s" % [str(c.history.slice(-2)), str(_notes.slice(-2))])
 	c.say_phrase(REST_PHRASE)
 	ok("c0: готовая фраза ушла и вернулась словами", await wait_until(func() -> bool: return _said(me, rest_phrase) == 1, WAIT),
 			str(c.history.slice(-2)))
-	await barrier("rest_done")
+	# Пока Вера входит и смотрит окно чата, остальные ждут.
+	await barrier("rest_done", -1, 120.0)
+	ok("c0: кот-цензора больше не ждут — свой текст снова открыт",
+			await wait_until(func() -> bool: return NetChat.text_closed_reason() == "" and not c.text_rest, WAIT))
+	UI.toggle_chat()
+	ok("c0: в окне чата строка ввода снова на месте", UI.chat.visible and UI.chat.text_row.visible
+			and not UI.chat.text_note.visible)
+	UI.chat.close()
 
 	await barrier("mute")
 	c.say_phrase(0)
@@ -808,11 +853,14 @@ func _run_boris() -> void:
 			"%s %s" % [str(c.history.slice(-2)), str(_notes.slice(-2))])
 	await barrier("retell_done")
 
+	await barrier("rest_open")
 	await barrier("rest")
+	ok("c1: кот-цензор отдыхает — свой текст закрыт и у него",
+			await wait_until(func() -> bool: return NetChat.text_closed_reason() == ChatWatch.NOTE_REST, WAIT) and c.text_rest)
 	ok("c1: цензор молчит — фраза Ани пришла словами, её текста у Бориса нет, замечание — не ему",
 			await wait_until(func() -> bool: return _said(NICKS[0], ChatRules.PHRASES[REST_PHRASE]) == 1, WAIT)
 			and not str(c.history).contains(REST_TEXT) and _noted(ChatWatch.NOTE_REST) == 0, str(c.history.slice(-2)))
-	await barrier("rest_done")
+	await barrier("rest_done", -1, 120.0)
 
 	ok("c1: перестал слушать Аню — запомнена её метка, а не ник", c.toggle_mute(NICKS[0]) and c.is_muted(NICKS[0])
 			and NetChat.muted_tags.size() == 1 and not NetChat.muted.has(NICKS[0])
@@ -876,7 +924,33 @@ func _run_boris() -> void:
 	# Править чужую реплику может только хост: такой кадр от клиента — мусор.
 	Net.send(NetCodec.Msg.CHAT, NetCodec.encode_chat(NetCodec.ChatEv.FIX, 1, 0, "мур", 1))
 	Net.send(NetCodec.Msg.CHAT, NetCodec.encode_chat(NetCodec.ChatEv.PHRASE, 0, 200))
+	# Закрыть свой текст может только хост.
+	Net.send(NetCodec.Msg.CHAT, NetCodec.encode_chat_rest(true))
+	var ended: Array = []
+	var on_ended: Callable = func(reason: String) -> void: ended.append(reason)
+	Net.session_ended.connect(on_ended)
 	await barrier("done")
 	# Запрет входа: владелец сервера закрыл ему вход — перед отключением сказано почему.
 	ok("c1: вход закрыт — строка со словами для ребёнка пришла до отключения",
 			await wait_until(func() -> bool: return _noted(Net.R_BANNED) >= 1, 12.0) and Net.is_online(), str(_notes.slice(-3)))
+	# Не успел прочитать — прочтёт в меню: игра кончилась с той же причиной (NetLobby.last_reason).
+	ok("c1: мир его отключил — причина конца игры та же строка, а не «хост завершил игру»",
+			await wait_until(func() -> bool: return not Net.is_online(), 10.0)
+			and ended == [Net.R_BANNED] and Net.last_error == Net.R_BANNED, "%s, %s" % [str(ended), Net.last_error])
+	Net.session_ended.disconnect(on_ended)
+
+
+## Вера входит, пока кот-цензор отдыхает (ADR-014, § 3.12): хост сказал ей это сразу за снимком
+## мира, и строки ввода в окне чата у неё нет с самого входа.
+func _run_vera() -> void:
+	var c: NetChat = chat()
+	ok("c2: вошла в мир хоста", await wait_until(func() -> bool:
+			return Game.net_world != null and Game.net_world.is_joined, 45.0))
+	ok("c2: кот-цензор отдыхает — свой текст закрыт сразу после входа",
+			await wait_until(func() -> bool: return NetChat.text_closed_reason() == ChatWatch.NOTE_REST, WAIT)
+			and c != null and c.text_rest, NetChat.text_closed_reason())
+	UI.toggle_chat()
+	ok("c2: в окне чата нет строки ввода — вместо неё сказано почему", UI.chat.visible and not UI.chat.text_row.visible
+			and UI.chat.text_note.visible and String(UI.chat.text_note.text).begins_with(tr(ChatWatch.NOTE_REST)),
+			String(UI.chat.text_note.text))
+	UI.chat.close()

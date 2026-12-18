@@ -3,7 +3,8 @@ extends Control
 ## Окно чата по сети (docs/chat.md): T или Enter на клавиатуре, кнопка «чат» на телефоне.
 ##
 ##   * сверху — строка своего текста и «Отправить» (если текст разрешён и игрой, и
-##     настройкой устройства; иначе — строка, почему его нет). Строка наверху не случайно:
+##     настройкой устройства, а кот-цензор не отдыхает; иначе — строка, почему его нет; цензор
+##     замолчал или вернулся — окно меняется на ходу). Строка наверху не случайно:
 ##     на телефоне нижнюю половину экрана закрывает клавиатура;
 ##   * ниже — готовые фразы (ChatRules.PHRASES) кнопками: тап — сказать;
 ##   * внизу — последние сообщения; у чужих — «не слушать» (NetChat.toggle_mute) и «жалоба»
@@ -104,10 +105,15 @@ func _process(_delta: float) -> void:
 func refresh() -> void:
 	var chat: NetChat = NetChat.instance
 	var why: String = NetChat.text_closed_reason()
+	# Свой текст закрылся на ходу (кот-цензор отдыхает, NetChat.resting): строка ввода уходит,
+	# клавиатура — к фразам.
+	var typing_was: bool = text_edit.has_focus()
 	text_row.visible = why == ""
 	text_note.visible = why != ""
 	text_note.text = tr(why) + tr(". Выбери фразу:") if why != "" else ""
 	title_hint.text = "" if UI.touch_on else (tr("Enter — отправить   Esc — закрыть") if why == "" else tr("Esc — закрыть"))
+	if typing_was and not text_row.visible and visible and not phrase_buttons.is_empty():
+		(phrase_buttons[0] as Button).grab_focus()
 	if chat == null:
 		return
 	_serial = chat.serial

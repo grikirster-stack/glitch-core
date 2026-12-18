@@ -47,6 +47,10 @@ extends Node
 ## окно чата, облачко и строка HUD меняют её слова на мурчание. Готовые фразы не ждут.
 ## Цензор, который здесь работал, замолчал — свой текст закрыт до его возвращения
 ## (ChatWatch.text_closed): хост его не рассылает, а пишущему отвечает строкой NOTE_REST.
+## Игрокам хост говорит об этом кадром CHAT.REST — при смене, а вошедшему, пока цензор
+## отдыхает, — сразу за снимком мира (state_to): окно чата прячет строку ввода и пишет почему,
+## а свой текст не уходит с устройства (text_closed_reason). Цензор вернулся — строка ввода
+## снова на месте.
 
 const C_CHAT: Color = Color(0.82, 0.93, 1.0)
 const C_OWN: Color = Color(0.75, 1.0, 0.82)
@@ -89,6 +93,10 @@ var stats: Dictionary = {}
 ## Игроков не больше — сообщение слышат все (HEAR_ALL; сценарий ставит 0 — «большой сервер»).
 var hear_all: int = HEAR_ALL
 
+## Свой текст закрыт: кот-цензор отдыхает (ADR-014, § 3.12). У клиента — из кадра CHAT.REST, у
+## хоста — то, что он последним разослал (ChatWatch.text_closed).
+var text_rest: bool = false
+
 var _active: bool = false
 var _senders: Dictionary = {}     ## хост: ключ игрока → память ChatRules.new_sender()
 var _hinted: bool = false         ## подсказка «как открыть чат» уже была в этой сессии
@@ -130,6 +138,7 @@ func _begin() -> void:
 	serial = 0
 	_line_n = 0
 	_said.clear()
+	text_rest = false
 	hold = ChatHold.new()
 	stats = {"sent": 0, "refused": 0, "shown": 0, "hidden": 0, "muted": 0, "filtered": 0, "near": 0,
 			"held": 0, "censored": 0, "fixed": 0, "reports": 0, "reports_refused": 0}
@@ -198,7 +207,17 @@ static func text_closed_reason() -> String:
 		return "В этой игре говорят готовыми фразами"   # i18n: таблица
 	if instance.own_setting < ChatRules.Mode.TEXT:
 		return "Свой текст выключен в настройках игры"   # i18n: таблица
+	if resting():
+		return ChatWatch.NOTE_REST
 	return ""
+
+
+## Свой текст закрыт, пока кот-цензор отдыхает (ADR-014, § 3.12): хост знает это сам
+## (ChatWatch.text_closed), клиент — из кадра CHAT.REST.
+static func resting() -> bool:
+	if instance == null or not instance._active or not Net.is_online():
+		return false
+	return ChatWatch.text_closed() if Net.is_host() else instance.text_rest
 
 
 ## Метка игрока в слоте ("" — нет: хост её не дал, у профиля нет uid, слот пуст).
@@ -341,6 +360,11 @@ func _on_chat(sender: int, payload: PackedByteArray) -> void:
 		if Net.is_host() and sender != 1:
 			_host_report(sender, int(d["slot"]), int(d["phrase"]), int(d["n"]))
 		return
+	if int(d["kind"]) == NetCodec.ChatEv.REST:
+		# Открыт ли свой текст, решает только хост: от клиента такой кадр — мусор.
+		if not Net.is_host() and sender == 1:
+			_set_rest(int(d["phrase"]) != 0)
+		return
 	var text_kind: bool = int(d["kind"]) == NetCodec.ChatEv.TEXT
 	if Net.is_host():
 		if sender != 1:
@@ -470,8 +494,33 @@ func _host_report(sender: int, slot: int, reason: int, n: int) -> void:
 # ------------------------------------------------------------------ ХОСТ: ЦЕНЗОР
 
 func _process(_delta: float) -> void:
-	if _active and not hold.lines.is_empty() and Net.is_host():
+	if not _active or not Net.is_host():
+		return
+	if not hold.lines.is_empty():
 		_run_hold()
+	# Кот-цензор замолчал или вернулся: игрокам — кадр CHAT.REST, окну чата хоста — новый вид.
+	var resting_now: bool = ChatWatch.text_closed()
+	if resting_now != text_rest:
+		_set_rest(resting_now)
+		Net.send(NetCodec.Msg.CHAT, NetCodec.encode_chat_rest(resting_now))
+
+
+## Свой текст закрыт или открыт: окно чата перерисуется (serial).
+func _set_rest(closed: bool) -> void:
+	if text_rest == closed:
+		return
+	text_rest = closed
+	serial += 1
+
+
+## Хост: вошедшему игроку — что свой текст закрыт, если кот-цензор сейчас отдыхает. Зовёт
+## NetWorld.send_snapshot сразу за снимком мира: к этому времени сцена игры у клиента построена
+## и его чат слушает кадры (из лобби меню он входит раньше, чем строит мир). Открытый текст —
+## как у новенького и так, кадр не нужен.
+static func state_to(peer: int) -> void:
+	if instance == null or not instance._active or not Net.is_host() or not instance.text_rest:
+		return
+	Net.send(NetCodec.Msg.CHAT, NetCodec.encode_chat_rest(true), peer)
 
 
 ## Цензор ответил про реплику с номером окна wn (ChatWatch): bad — её надо замурлыкать или,

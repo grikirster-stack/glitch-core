@@ -14,7 +14,8 @@ extends SceneTree
 ##
 ## --view=world — мир с облачками; --view=panel — открыто окно чата; --muted — в окне есть
 ## строка «Не слушаешь» (Борис); --report — в окне нажата «жалоба» у сообщения Бориса: на
-## месте фраз стоят причины.
+## месте фраз стоят причины; --rest — кот-цензор отдыхает (ADR-014, § 3.12): строки ввода в окне
+## нет, вместо неё сказано почему.
 ## Телефон: добавить --touch, размер окна --size=ШxВ (соотношение сторон телефона) и
 ## --ui-scale=2 (--size меньше экрана стенда: холст всё равно считает растяжка проекта).
 
@@ -34,6 +35,11 @@ var window_size: Vector2i = Vector2i.ZERO
 var ui_scale: float = 0.0
 var with_muted: bool = false
 var with_report: bool = false
+var with_rest: bool = false
+## Окно разговора для кота-цензора (--rest) — в своей папке, после кадра убирается. Классы игры —
+## через load: скрипт SceneTree разбирается раньше, чем появляются автозагрузки (Net и др.).
+var _watch: Node = null
+var _cw: GDScript = null
 
 
 func _initialize() -> void:
@@ -52,6 +58,8 @@ func _initialize() -> void:
 			with_muted = true
 		elif a == "--report":
 			with_report = true
+		elif a == "--rest":
+			with_rest = true
 		elif a.begins_with("--size="):
 			var parts: PackedStringArray = a.substr(7).split("x")
 			if parts.size() == 2:
@@ -119,6 +127,9 @@ func _run() -> void:
 	await _frames(6)
 	if with_muted:
 		chat.call("toggle_mute", _nick(1))
+	if with_rest:
+		_censor_rests()
+		await _frames(4)
 	if view == "panel":
 		ui.call("toggle_chat")
 		var panel: Control = ui.get("chat")
@@ -140,12 +151,49 @@ func _run() -> void:
 	print("chat_shot: окно %s, холст %s, кадр %dx%d → %s (код %d)" % [str(root.size),
 			str(root.get_viewport().get_visible_rect().size), img.get_width(), img.get_height(), out_path, err])
 	net.call("leave")
+	_censor_gone()
 	quit(0 if err == OK else 1)
 
 
 func _frames(n: int) -> void:
 	for i in n:
 		await process_frame
+
+
+## Кот-цензор был и замолчал: окно разговора в своей папке, а файл службы говорит «меня нет» и
+## почему — как в сценарии mp_chat. Хост закрывает свой текст (ChatWatch.text_closed).
+func _censor_rests() -> void:
+	_cw = load("res://scripts/net/chat_watch.gd") as GDScript
+	var nc: GDScript = load("res://scripts/net/net_chat.gd") as GDScript
+	_cw.set("test_dir", "user://chat_shot_watch/")
+	_cw.set("test_id", "shot")
+	_watch = _cw.call("boot", PackedStringArray(), nc.call("server_mode"))
+	if _watch == null:
+		push_error("chat_shot: окна разговора нет — нужен --chat=text")
+		return
+	current_scene.add_child(_watch)
+	var folder: String = String(_cw.call("dir"))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
+	var f: FileAccess = FileAccess.open(folder + "lines.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify({"version": 1, "alive": 0, "hold": false, "verdicts": [], "why": "кадр для docs/chat.md"}))
+	f.close()
+	_watch.call("poll_lines")
+
+
+## Убрать окно разговора кадра и его папку.
+func _censor_gone() -> void:
+	if _watch == null:
+		return
+	var folder: String = ProjectSettings.globalize_path(String(_cw.call("dir")))
+	var top: String = ProjectSettings.globalize_path(String(_cw.get("test_dir")))
+	_watch.free()
+	_watch = null
+	for leaf in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder + leaf)
+	for path in [folder, top + "moderation/", top]:
+		DirAccess.remove_absolute(path)
+	_cw.set("test_dir", "")
+	_cw.set("test_id", "")
 
 
 ## Ник товарища i на языке кадра.

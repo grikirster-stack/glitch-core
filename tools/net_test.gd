@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 154
-const SCHEMA_HASH: String = "1e035160d1cfdbceac039a9f03df272d"
+const SCHEMA_PROTO: int = 155
+const SCHEMA_HASH: String = "57e078db9006e74ae5dff6bc857c5660"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -1801,6 +1801,15 @@ func _codec_chat() -> bool:
 			and int(NetCodec.decode_chat(NetCodec.encode_chat_npc(NetCodec.TEAM_NO_SLOT, 0, 0))["slot"]) == NetCodec.TEAM_NO_SLOT)
 	ok("CHAT.NPC битый (короче, длиннее) → {}", NetCodec.decode_chat(PackedByteArray([ev.NPC, 1, 2, 3])).is_empty()
 			and NetCodec.decode_chat(PackedByteArray([ev.NPC, 1, 2, 3, 4, 5])).is_empty())
+	# Кот-цензор отдыхает (ADR-014 § 3.12): свой текст закрыт (1) или снова открыт (0) — три байта.
+	ok("CHAT.REST туда-обратно: закрыт и открыт — три байта",
+			NetCodec.encode_chat_rest(true).size() == 3
+			and NetCodec.decode_chat(NetCodec.encode_chat_rest(true))
+			== {"kind": ev.REST, "slot": 0, "phrase": 1, "text": "", "n": 0}
+			and int(NetCodec.decode_chat(NetCodec.encode_chat_rest(false)).get("phrase", -1)) == 0)
+	ok("CHAT.REST битый (короче, длиннее, флаг не 0 и не 1) → {}", NetCodec.decode_chat(PackedByteArray([ev.REST, 0])).is_empty()
+			and NetCodec.decode_chat(PackedByteArray([ev.REST, 0, 1, 0])).is_empty()
+			and NetCodec.decode_chat(PackedByteArray([ev.REST, 0, 2])).is_empty())
 	return true
 
 
