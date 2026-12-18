@@ -63,8 +63,10 @@ const CTRL_ROW_SEP: float = 4.0
 ## на странице (заголовок, зачин, ряд кнопок, поля подложки) — CTRL_CHROME_H.
 const CTRL_ROWS_MIN: float = 200.0
 const CTRL_CHROME_H: float = 190.0
-## Ширина кнопок под таблицей («Колесо мыши» и «Назад» стоят в один ряд), px.
+## Ширина кнопок под таблицей («Колесо мыши» и «Назад» стоят в один ряд), px; три в ряд
+## («Колесо мыши», «Клавиши», «Назад») — уже.
 const CTRL_BTN_W: float = 250.0
+const CTRL_BTN_W3: float = 172.0
 const BUTTON_H: float = MainMenu.BUTTON_H
 const ACCENT: Color = MainMenu.ACCENT
 const DIM: Color = Color(0.72, 0.78, 0.88)
@@ -122,6 +124,8 @@ var controls_wheel: Button
 ## Телефон: «Ступеньки: сам / кнопкой» (Player.auto_step).
 var controls_step: Button
 var controls_back: Button
+## «Клавиши» (KeyMap, ADR-031): кнопка на странице «Управление».
+var controls_keys: Button
 var controls_scroll: ScrollContainer
 var controls_grid: GridContainer
 var control_rows: Array = []
@@ -399,6 +403,7 @@ func show_save_as() -> void:
 	skills_box.visible = false
 	gift_box.visible = false
 	cats_box.visible = false
+	keys_box.visible = false
 	hint_label.visible = false
 	name_box.visible = true
 	status_label.text = ""
@@ -468,6 +473,11 @@ func quit_game() -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
+	if keys_box.visible and _rebind >= 0 and event is InputEventKey and event.pressed and not event.echo:
+		# Ждём новую клавишу действия: она — для переназначения, Esc — передумать.
+		take_key((event as InputEventKey).keycode)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo \
 			and (event as InputEventKey).keycode == KEY_ESCAPE:
 		back()
@@ -478,6 +488,8 @@ func _input(event: InputEvent) -> void:
 func back() -> void:
 	if away_box.visible:
 		close()   # карточка возвращения: любое «назад» — играть дальше
+	elif keys_box.visible:
+		show_controls()
 	elif confirm_box.visible or name_box.visible or controls_box.visible or cats_box.visible:
 		_show_items()
 	elif skills_box.visible and not _skills_direct:
@@ -641,6 +653,7 @@ func _build() -> void:
 	_build_away(page)
 	_build_gift(page)
 	_build_cats(page)
+	_build_keys(page)
 
 	# Страница «Сохранить как»: название, подсказка, «Сохранить» и «Назад».
 	name_box = VBoxContainer.new()
@@ -676,6 +689,7 @@ func _show_items() -> void:
 	_items.visible = true
 	away_box.visible = false
 	cats_box.visible = false
+	keys_box.visible = false
 	gift_box.visible = false
 	confirm_box.visible = false
 	skills_box.visible = false
@@ -782,6 +796,12 @@ func _build_controls(page: VBoxContainer) -> void:
 	controls_step.tooltip_text = "Котик сам запрыгивает на ступеньку в одну клетку — или только по кнопке «прыжок»"
 	controls_step.pressed.connect(_on_step_pressed)
 	buttons.add_child(controls_step)
+	# «Клавиши» (ADR-031): переназначить клавиши — только там, где есть клавиатура.
+	controls_keys = _button(KEYS_BUTTON)
+	controls_keys.custom_minimum_size = Vector2(CTRL_BTN_W, BUTTON_H)
+	controls_keys.tooltip_text = "Повесить действие на другую клавишу"
+	controls_keys.pressed.connect(func() -> void: show_keys())
+	buttons.add_child(controls_keys)
 	controls_back = _button("Назад")
 	controls_back.custom_minimum_size = Vector2(CTRL_BTN_W, BUTTON_H)
 	controls_back.pressed.connect(back)
@@ -819,10 +839,17 @@ func _refresh_controls() -> void:
 	var auto_step: bool = Profile.read_auto_step()
 	controls_step.visible = UI.touch_on
 	controls_step.text = tr("Ступеньки: сам") if auto_step else tr("Ступеньки: кнопкой")
-	# В редакторе карты ни колеса вещей, ни ступенек нет: кнопки настроек котика прячутся.
+	controls_keys.visible = not UI.touch_on
+	# В редакторе карты ни колеса вещей, ни ступенек нет: кнопки настроек котика прячутся. Клавиши
+	# у редактора свои — и «Клавиш» нет.
 	if Game.editing:
 		controls_wheel.visible = false
 		controls_step.visible = false
+		controls_keys.visible = false
+	# Три кнопки в ряд — уже: ряд не шире страницы в одну колонку.
+	var three: bool = controls_keys.visible and controls_wheel.visible
+	for b in [controls_wheel, controls_step, controls_keys, controls_back]:
+		(b as Button).custom_minimum_size = Vector2(CTRL_BTN_W3 if three else CTRL_BTN_W, BUTTON_H)
 	_fill_controls(ControlsHelp.rows(UI.touch_on, wheel_zoom, auto_step, Game.creative, Game.editing))
 
 
@@ -849,6 +876,7 @@ func show_controls() -> void:
 	skills_box.visible = false
 	gift_box.visible = false
 	cats_box.visible = false
+	keys_box.visible = false
 	hint_label.visible = false
 	status_label.visible = false
 	title_label.text = "УПРАВЛЕНИЕ"
@@ -946,6 +974,7 @@ func show_skills(direct: bool = false) -> void:
 	controls_box.visible = false
 	gift_box.visible = false
 	cats_box.visible = false
+	keys_box.visible = false
 	hint_label.visible = false
 	_fit_skills()
 	skills_box.visible = true
@@ -1051,6 +1080,7 @@ func _show_confirm() -> void:
 	name_box.visible = false
 	gift_box.visible = false
 	cats_box.visible = false
+	keys_box.visible = false
 	status_label.visible = true
 	var why: String = save_blocked()
 	if in_chapter():
@@ -1162,6 +1192,7 @@ func show_away(rows: Array) -> bool:
 	name_box.visible = false
 	gift_box.visible = false
 	cats_box.visible = false
+	keys_box.visible = false
 	away_box.visible = true
 	# Не звать — пока не включили (ADR-018 § 2.2): в фокусе для клавиатуры — «Не звать».
 	(calls_no if calls_box.visible else away_button).grab_focus()
@@ -1309,6 +1340,7 @@ func show_gift(direct: bool = false, auto: bool = false) -> bool:
 	controls_box.visible = false
 	away_box.visible = false
 	cats_box.visible = false
+	keys_box.visible = false
 	status_label.visible = false
 	hint_label.visible = true
 	gift_box.visible = true
@@ -1513,6 +1545,7 @@ func show_cats() -> bool:
 	controls_box.visible = false
 	gift_box.visible = false
 	away_box.visible = false
+	keys_box.visible = false
 	hint_label.visible = false
 	status_label.visible = false
 	cats_box.visible = true
@@ -1609,3 +1642,187 @@ func toggle_cat_art(peer: int) -> bool:
 func _net_players() -> NetPlayers:
 	var sc: Node = get_tree().current_scene
 	return sc.get("net_players") as NetPlayers if sc != null else null
+
+
+# ------------------------------------------------------------------ КЛАВИШИ
+## «Клавиши» (доступность, docs/adr/0031-key-remap.md): пауза → «Управление» → «Клавиши». Строка —
+## действие и его клавиша; нажал на клавишу — страница ждёт новую (Esc — передумать). Занятая
+## клавиша меняется местами с другим действием, все действия остаются на клавишах. «Как было» —
+## все клавиши по умолчанию. Пишется в профиль устройства (KeyMap.save_to); игра слушается сразу.
+## Только на ПК: телефон клавиш не видит.
+
+const KEYS_BUTTON: String = "Клавиши"   # i18n: таблица
+const KEYS_TITLE: String = "КЛАВИШИ"   # i18n: таблица
+const KEYS_LEAD: String = "Нажми на клавишу действия, потом — новую. Esc — передумать."   # i18n: таблица
+const KEYS_WAIT: String = "Нажми новую клавишу для «%s». Esc — передумать."   # i18n: таблица
+const KEYS_SET: String = "«%s» — %s."   # i18n: таблица
+const KEYS_SWAPPED: String = "«%s» — %s, а «%s» теперь — %s."   # i18n: таблица
+const KEYS_RESET: String = "Все клавиши — как было."   # i18n: таблица
+const KEYS_DEFAULT: String = "Как было"   # i18n: таблица
+## Строк без прокрутки, высота строки и ширина кнопки клавиши, px.
+const KEYS_ROWS: int = 6
+const KEY_ROW_H: float = 40.0
+const KEY_BUTTON_W: float = 130.0
+
+var keys_box: VBoxContainer
+var keys_scroll: ScrollContainer
+var keys_list: VBoxContainer
+var keys_note: Label
+var keys_reset: Button
+var keys_back: Button
+## Кнопки клавиш по строкам действий (KeyMap.CODES).
+var key_buttons: Array = []
+## Действие, для которого ждём новую клавишу (−1 — не ждём).
+var _rebind: int = -1
+
+
+func _build_keys(page: VBoxContainer) -> void:
+	keys_box = VBoxContainer.new()
+	keys_box.add_theme_constant_override("separation", 8)
+	keys_box.visible = false
+	page.add_child(keys_box)
+	var lead: Label = MainMenu.make_label(KEYS_LEAD, UI.FONT["small"], DIM)
+	lead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lead.custom_minimum_size = Vector2(COL_W, 0)
+	keys_box.add_child(lead)
+	keys_scroll = ScrollContainer.new()
+	keys_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	keys_scroll.custom_minimum_size = Vector2(COL_W, (KEY_ROW_H + 4.0) * KEYS_ROWS)
+	keys_box.add_child(keys_scroll)
+	keys_list = VBoxContainer.new()
+	keys_list.add_theme_constant_override("separation", 4)
+	keys_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	keys_scroll.add_child(keys_list)
+	for i in KeyMap.CODES.size():
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		row.custom_minimum_size = Vector2(0, KEY_ROW_H)
+		var name_label: Label = MainMenu.make_label(KeyMap.NAMES[i], UI.FONT["body"], Color(0.92, 0.95, 1.0))
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(name_label)
+		var b: Button = _button("")
+		b.custom_minimum_size = Vector2(KEY_BUTTON_W, KEY_ROW_H)
+		# Подпись — клавиша, а не слово каталога: переводить её надписи нечего.
+		b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		b.pressed.connect(wait_key.bind(i))
+		row.add_child(b)
+		key_buttons.append(b)
+		keys_list.add_child(row)
+	keys_note = MainMenu.make_label("", UI.FONT["small"], OK_COLOR)
+	keys_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	keys_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	keys_note.custom_minimum_size = Vector2(COL_W, 0)
+	keys_box.add_child(keys_note)
+	var buttons: HBoxContainer = HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 10)
+	keys_box.add_child(buttons)
+	keys_reset = _button(KEYS_DEFAULT)
+	keys_reset.custom_minimum_size = Vector2((COL_W - 10.0) * 0.5, BUTTON_H)
+	keys_reset.pressed.connect(reset_keys)
+	buttons.add_child(keys_reset)
+	keys_back = _button("Назад")
+	keys_back.custom_minimum_size = Vector2((COL_W - 10.0) * 0.5, BUTTON_H)
+	keys_back.pressed.connect(back)
+	buttons.add_child(keys_back)
+
+
+## Открыть «Клавиши». false — телефон (клавиш нет) или паузу сейчас не открыть.
+func show_keys() -> bool:
+	if UI.touch_on:
+		return false
+	if not visible:
+		open()
+		if not visible:
+			return false
+	_items.visible = false
+	confirm_box.visible = false
+	name_box.visible = false
+	skills_box.visible = false
+	controls_box.visible = false
+	gift_box.visible = false
+	away_box.visible = false
+	cats_box.visible = false
+	hint_label.visible = false
+	status_label.visible = false
+	keys_box.visible = true
+	title_label.text = KEYS_TITLE
+	_rebind = -1
+	keys_note.text = ""
+	keys_note.visible = false
+	refresh_keys()
+	(key_buttons[0] as Button).grab_focus()
+	return true
+
+
+## Подписи кнопок — клавиши, на которых действия сейчас.
+func refresh_keys() -> void:
+	for i in key_buttons.size():
+		var b: Button = key_buttons[i]
+		b.text = "…" if i == _rebind else KeyMap.key_name(KeyMap.key_of(i))   # i18n: нет
+
+
+## Нажата кнопка клавиши действия i: ждём новую клавишу. Строка — в окне прокрутки.
+func wait_key(i: int) -> void:
+	_rebind = i
+	keys_note.text = tr(KEYS_WAIT) % tr(KeyMap.NAMES[i])
+	keys_note.visible = true
+	keys_note.add_theme_color_override("font_color", OK_COLOR)
+	refresh_keys()
+	_scroll_to_key(i)
+
+
+## Строка действия i — в окне прокрутки: считаем по высоте строки, а не по раскладке — она могла
+## ещё не посчитаться (страницу только что открыли).
+func _scroll_to_key(i: int) -> void:
+	var pitch: int = int(KEY_ROW_H + 4.0)
+	var first: int = int(keys_scroll.scroll_vertical / pitch)
+	if i < first:
+		keys_scroll.scroll_vertical = i * pitch
+	elif i >= first + KEYS_ROWS:
+		keys_scroll.scroll_vertical = (i - KEYS_ROWS + 1) * pitch
+
+
+## Новая клавиша для действия, которое ждёт (Esc — передумать). true — клавиша встала.
+func take_key(code: int) -> bool:
+	var i: int = _rebind
+	_rebind = -1
+	if i < 0:
+		return false
+	if code == KEY_ESCAPE:
+		keys_note.text = ""
+		keys_note.visible = false
+		refresh_keys()
+		(key_buttons[i] as Button).grab_focus()
+		return false
+	var r: Dictionary = KeyMap.assign(i, code)
+	keys_note.visible = true
+	if not bool(r["ok"]):
+		keys_note.text = tr(String(r["why"]))
+		keys_note.add_theme_color_override("font_color", WARN)
+		refresh_keys()
+		return false
+	KeyMap.save_to()
+	keys_note.add_theme_color_override("font_color", OK_COLOR)
+	var j: int = int(r["swapped"])
+	if j >= 0:
+		keys_note.text = tr(KEYS_SWAPPED) % [tr(KeyMap.NAMES[i]), KeyMap.key_name(KeyMap.key_of(i)),
+				tr(KeyMap.NAMES[j]), KeyMap.key_name(KeyMap.key_of(j))]
+	else:
+		keys_note.text = tr(KEYS_SET) % [tr(KeyMap.NAMES[i]), KeyMap.key_name(KeyMap.key_of(i))]
+	refresh_keys()
+	(key_buttons[i] as Button).grab_focus()
+	return true
+
+
+## «Как было»: все действия — на своих клавишах.
+func reset_keys() -> void:
+	_rebind = -1
+	KeyMap.reset()
+	KeyMap.save_to()
+	keys_note.text = tr(KEYS_RESET)
+	keys_note.add_theme_color_override("font_color", OK_COLOR)
+	keys_note.visible = true
+	refresh_keys()

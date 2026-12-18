@@ -8435,6 +8435,88 @@ msgstr "chop down an apple tree"
 msgid "тайники старых мастерских и ночные птицы"
 msgstr "old workshop stashes and night birds"
 
+#: scripts/core/key_map.gd
+msgid "Бежать"
+msgstr "Run"
+
+#: scripts/core/key_map.gd
+msgid "Вверх: прыжок, лиана"
+msgstr "Up: jump, vine"
+
+#: scripts/core/key_map.gd
+msgid "Вниз: слезть, сесть"
+msgstr "Down: get off, sit"
+
+#: scripts/core/key_map.gd
+msgid "Действие рядом"
+msgstr "Use what is near"
+
+#: scripts/core/key_map.gd
+msgid "Журнал"
+msgstr "Journal"
+
+#: scripts/core/key_map.gd
+msgid "Забрать постройку"
+msgstr "Pick up building"
+
+#: scripts/core/key_map.gd
+msgid "Идти влево"
+msgstr "Walk left"
+
+#: scripts/core/key_map.gd
+msgid "Идти вправо"
+msgstr "Walk right"
+
+#: scripts/core/key_map.gd
+msgid "Импульс"
+msgstr "Pulse"
+
+#: scripts/core/key_map.gd
+#: scripts/ui/pause_menu.gd
+msgid "Навыки котика"
+msgstr "Kitty skills"
+
+#: scripts/core/key_map.gd
+msgid "Нет такого действия"
+msgstr "No such action"
+
+#: scripts/core/key_map.gd
+msgid "Перекличка"
+msgstr "Roll call"
+
+#: scripts/core/key_map.gd
+msgid "Подарок рассвета"
+msgstr "Dawn gift"
+
+#: scripts/core/key_map.gd
+msgid "Пробел"
+msgstr "Space"
+
+#: scripts/core/key_map.gd
+msgid "Прыжок"
+msgstr "Jump"
+
+#: scripts/core/key_map.gd
+#: scripts/world/farm_board.gd
+msgid "Ракета"
+msgstr "Rocket"
+
+#: scripts/core/key_map.gd
+msgid "Рюкзак"
+msgstr "Backpack"
+
+#: scripts/core/key_map.gd
+msgid "Тетрадь схем"
+msgstr "Blueprint notebook"
+
+#: scripts/core/key_map.gd
+msgid "Чат по сети"
+msgstr "Online chat"
+
+#: scripts/core/key_map.gd
+msgid "Эту клавишу занять нельзя: на ней пауза, окна или хотбар"
+msgstr "This key can't be used: it opens the pause, windows or the hotbar"
+
 #: scripts/core/light_threads.gd
 msgid "{name} нитка света у тебя уже есть — лепестки целы. Вложи их в фонарик-цветок."
 msgstr "{name} light thread: you already have it — your petals are safe. Put them in a flower lamp."
@@ -19065,12 +19147,20 @@ msgid "%d рыбок"
 msgstr "%d fish"
 
 #: scripts/ui/pause_menu.gd
+msgid "«%s» — %s, а «%s» теперь — %s."
+msgstr "“%s” — %s, and “%s” is now %s."
+
+#: scripts/ui/pause_menu.gd
 msgid "В редактор"
 msgstr "To editor"
 
 #: scripts/ui/pause_menu.gd
 msgid "Вернуться в редактор карты: мастерская такая, какой была перед «Играть»"
 msgstr "Back to the map editor: the workshop is as it was before “Play”"
+
+#: scripts/ui/pause_menu.gd
+msgid "Все клавиши — как было."
+msgstr "All keys are back to default."
 
 #: scripts/ui/pause_menu.gd
 msgid "Выйти без сохранения"
@@ -19145,8 +19235,20 @@ msgid "Идёт запись прогона: %s"
 msgstr "Recording this playtest: %s"
 
 #: scripts/ui/pause_menu.gd
+msgid "КЛАВИШИ"
+msgstr "KEYS"
+
+#: scripts/ui/pause_menu.gd
 msgid "КОТИКИ В ИГРЕ"
 msgstr "KITTIES IN THE GAME"
+
+#: scripts/ui/pause_menu.gd
+msgid "Как было"
+msgstr "Default"
+
+#: scripts/ui/pause_menu.gd
+msgid "Клавиши"
+msgstr "Keys"
 
 #: scripts/ui/pause_menu.gd
 msgid "Колесо мыши: вещи"
@@ -19185,12 +19287,16 @@ msgid "НАВЫКИ КОТИКА"
 msgstr "KITTY SKILLS"
 
 #: scripts/ui/pause_menu.gd
-msgid "Навыки котика"
-msgstr "Kitty skills"
-
-#: scripts/ui/pause_menu.gd
 msgid "Навыки котика (рыбок: %d)"
 msgstr "Kitty skills (fish: %d)"
+
+#: scripts/ui/pause_menu.gd
+msgid "Нажми на клавишу действия, потом — новую. Esc — передумать."
+msgstr "Click an action's key, then press a new one. Esc — cancel."
+
+#: scripts/ui/pause_menu.gd
+msgid "Нажми новую клавишу для «%s». Esc — передумать."
+msgstr "Press a new key for “%s”. Esc — cancel."
 
 #: scripts/ui/pause_menu.gd
 msgid "Название: до %d букв"
@@ -19239,6 +19345,10 @@ msgstr "DAWN GIFT"
 #: scripts/ui/pause_menu.gd
 msgid "Пережил ночь — на рассвете три карточки, взять можно одну."
 msgstr "Make it through the night — at dawn you get three cards and keep one."
+
+#: scripts/ui/pause_menu.gd
+msgid "Повесить действие на другую клавишу"
+msgstr "Put an action on another key"
 
 #: scripts/ui/pause_menu.gd
 msgid "Подарки"
@@ -21025,10 +21135,6 @@ msgstr "WORKERS"
 #: scripts/world/farm_board.gd
 msgid "РЫБА"
 msgstr "FISH"
-
-#: scripts/world/farm_board.gd
-msgid "Ракета"
-msgstr "Rocket"
 
 #: scripts/world/farm_board.gd
 msgid "Рекорд смены: +%s"
