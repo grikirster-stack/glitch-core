@@ -380,6 +380,14 @@ func _button_rects() -> Array:
 		if not button.is_queued_for_deletion(): rects.append(button.get_global_rect())
 	return rects
 
+## Какие площадки станций на высоте главы 5 уже стоят (пол из брёвен под станцией).
+func _decks_built() -> Array:
+	var built := []
+	for key in ["stair","ridge","beacon","reply"]:
+		var c: Vector2i = m.positions[key]
+		if World.get_tile(c.x, c.y+1) == IDs.T.LOG: built.append(key)
+	return built
+
 func _launch() -> void:
 	_start("post_launch")
 	# Замена ящика — по желанию: стрелка одна, над шагом (#1458).
@@ -452,6 +460,8 @@ func _trial_gentle() -> void:
 func _rescue(selected: String) -> void:
 	_start("post_snow")
 	m.cargo = selected
+	# Лестницы к маяку растут, когда станция открылась (#1468): со старта главы их нет.
+	ok("в начале главы 5 лестниц к маяку нет", _decks_built() == [], str(_decks_built()))
 	_tap("crate",("02" if selected == "bridge" else "12") if m.replay_loadout else "0")
 	_tap("pipe","0013")
 	_tap("tisha")
@@ -469,7 +479,13 @@ func _rescue(selected: String) -> void:
 			if m.found.has("home"): break
 	m.evaluate()
 	_tap("stove")
+	m.on_tick(0)
+	ok("печка разожжена — выросли оба пути наверх", _decks_built() == ["stair","ridge"], str(_decks_built()))
 	_tap("ridge")
+	m.on_tick(0)
+	ok("на уступах — выросла лестница маяка", _decks_built() == ["stair","ridge","beacon"], str(_decks_built()))
 	_path("beacon")
+	m.on_tick(0)
+	ok("маяк горит — выросла лестница поста сигнала", _decks_built() == ["stair","ridge","beacon","reply"], str(_decks_built()))
 	_tap("reply","0013")
 	ok("трое согрелись, Мурград ответил — "+selected,m.result==Mission.Result.WON,str(m.found))

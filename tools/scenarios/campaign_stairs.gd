@@ -37,6 +37,8 @@ func run() -> void:
 			var o: Vector2i = c
 			if id == "post_radio" and s.key in YARD:
 				o = Vector2i(c.x + (4 if side > 0 else -2), c.y)
+			# Лестницы к маяку главы 5 растут, когда станция открылась (#1468): здесь — сразу.
+			if m._late_stairs(s.key): m._stairs(c, side)
 			var drops: Array = _gaps(o, side)
 			if drops.is_empty():
 				continue
