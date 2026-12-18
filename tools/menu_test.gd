@@ -1311,6 +1311,44 @@ class Runner extends Node:
 		var settings_h: float = (menu.screens["settings"] as Control).get_combined_minimum_size().y
 		_ok("настройки помещаются по высоте экрана 720: «Назад» не уезжает за край", settings_h <= 700.0,
 				"%.0f px" % settings_h)
+		# Кнопка к записям прогона (#1473): подпись звала файл «в папку игры», а он в данных
+		# пользователя. На ПК — открыть папку (путь в подсказке), на телефоне — свежая запись
+		# в буфер обмена. PlaytestLog здесь по имени не зовём: инструмент собирается раньше
+		# автозагрузок, а запись ссылается на Game и World (README_TESTS, «Секции под стражей»).
+		var files_b: Button = menu.playtest_files_button
+		var files_cell: bool = files_b != null and menu.playtest_button != null \
+				and files_b.get_parent() == menu.playtest_button.get_parent()
+		var old_note: bool = false
+		for l in menu.screens["settings"].find_children("*", "Label", true, false):
+			old_note = old_note or (l as Label).text.contains("в папке игры")
+		_ok("под «Записью прогона» — «Открыть папку записей», путь к папке — в подсказке; «в папке игры» нигде нет",
+				files_cell and files_b.text == "Открыть папку записей"
+				and files_b.tooltip_text == ProjectSettings.globalize_path("user://playtest/") and not old_note,
+				"«%s», %s" % [files_b.text if files_b != null else "", files_b.tooltip_text if files_b != null else ""])
+		var rec_dir: String = "user://playtest_menu_test~%d/" % OS.get_process_id()
+		DirAccess.make_dir_recursive_absolute(rec_dir)
+		menu.playtest_dir = rec_dir
+		menu.playtest_copy = true
+		menu._refresh_playtest_files_button()
+		var copy_text: String = files_b.text
+		files_b.pressed.emit()
+		var none_text: String = files_b.text
+		for rec in [["2026-12-18_10-00-00.md", "# Прогон старый"], ["2026-12-18_11-00-00.md", "# Прогон свежий"]]:
+			var rf: FileAccess = FileAccess.open(rec_dir + String(rec[0]), FileAccess.WRITE)
+			rf.store_string(String(rec[1]))
+			rf.close()
+		files_b.pressed.emit()
+		_ok("телефон: «Скопировать последнюю запись»; записей нет — так и сказано; есть — свежая в буфере обмена",
+				copy_text == "Скопировать последнюю запись" and none_text == "Записей пока нет"
+				and files_b.text == "Скопировано — вставьте в письмо или чат"
+				and (DisplayServer.get_name() == "headless" or DisplayServer.clipboard_get() == "# Прогон свежий"),
+				"«%s» / «%s» / «%s»" % [copy_text, none_text, files_b.text])
+		for f_name in DirAccess.get_files_at(rec_dir):
+			DirAccess.remove_absolute(rec_dir + f_name)
+		DirAccess.remove_absolute(rec_dir)
+		menu.playtest_dir = "user://playtest/"
+		menu.playtest_copy = false
+		menu._refresh_playtest_files_button()
 		menu.show_screen("ip")
 		menu.go_back()
 		_ok("«Назад» Android с «По IP» — экран «Вместе по сети»", menu.current_screen == "together")

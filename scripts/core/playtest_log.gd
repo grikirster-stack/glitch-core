@@ -22,6 +22,17 @@ const DIR: String = "user://playtest/"
 const IDLE_SEC: float = 20.0
 ## Протокол #318: после второго налёта помощь скрыта две минуты.
 const HIDE_SEC: float = 120.0
+## Время игры за кадр прыгнуло больше чем на столько секунд (или назад) — загрузили
+## сохранение со своим временем или начали заново: протокол считает от этого места. Запись
+## ребёнка (#1473) начиналась с «28:02» и «снова играет после 1684 с простоя», а итог звал
+## одиннадцать минут игры сорока: время пришло из файла.
+const JUMP_SEC: float = 5.0
+## Что сделал налёт (Game.raid_damage) — словами для взрослого, а не ключом сохранения.
+const DAMAGE_WORDS: Dictionary = {
+	"": "цело",
+	"device": "тени сломали постройку — чинить камнем или хламом",
+	"section": "тени снесли участок стены — встанет за сутки",
+}
 
 var path: String = ""
 var _f: FileAccess = null
@@ -39,6 +50,12 @@ var _hide_until: float = -1.0
 var _hid_help: bool = false
 var _machines: Dictionary = {}
 var _fiber: bool = false
+var _last_time: float = 0.0
+## Карточки, о которых уже писали: текст → «сколько есть» в той строке. Карточка ходит по
+## кругу между целью и подсказкой «как» (у дерева — «Зажми левую кнопку мыши на стволе»): в
+## записи ребёнка пятьдесят «целей» за одиннадцать минут были двумя (#1473). Строка — когда
+## карточка новая или у неё сменился счёт.
+var _cards: Dictionary = {}
 ## Сводка.
 var goals: int = 0
 var idles: int = 0
@@ -60,6 +77,7 @@ func _ready() -> void:
 	path = DIR + Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_") + ".md"
 	_f = FileAccess.open(path, FileAccess.WRITE)
 	_t0 = Game.game_time
+	_last_time = Game.game_time
 	_last_input = _now()
 	var m = Game.mission
 	var mode: String = "глава «%s»" % String(m.title) if m != null and is_instance_valid(m) else "свободная игра"
@@ -88,13 +106,12 @@ func _input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if _f == null:
 		return
+	_watch_clock()
 	var hud = UI.hud
 	if hud != null:
 		var c: String = String(hud.get("card_text"))
 		if c != _card and c != "":
-			_card = c
-			goals += 1
-			_event("цель: «%s» %d/%d" % [c, int(hud.get("card_have")), int(hud.get("card_need"))])
+			note_card(c, int(hud.get("card_have")), int(hud.get("card_need")))
 		var tut: String = String(hud.get("tutorial_text"))
 		if tut != _tut and tut != "":
 			_tut = tut
@@ -103,6 +120,28 @@ func _process(_delta: float) -> void:
 	_watch_player()
 	_watch_mission()
 	_watch_free()
+
+
+## Карточка сменилась на c: строка — если такой ещё не было или у неё другой счёт.
+func note_card(c: String, have: int, need: int) -> void:
+	_card = c
+	if _cards.has(c) and int(_cards[c]) == have:
+		return
+	if not _cards.has(c):
+		goals += 1
+	_cards[c] = have
+	_event("цель: «%s» %d/%d" % [c, have, need])
+
+
+## Время игры прыгнуло (JUMP_SEC): прыжок не время игры и не простой.
+func _watch_clock() -> void:
+	var t: float = Game.game_time
+	var step: float = t - _last_time
+	_last_time = t
+	if step > JUMP_SEC or step < 0.0:
+		_t0 += step
+		_last_input = _now()
+		_idle_logged = false
 
 
 func _watch_idle() -> void:
@@ -164,8 +203,7 @@ func _watch_free() -> void:
 			2:
 				_event("налёт %d: идёт" % _raid_seen)
 			3:
-				var dmg: String = String(Game.raid_damage)
-				_event("налёт %d: итог — %s" % [_raid_seen, "цело" if dmg == "" else dmg])
+				_event("налёт %d: итог — %s" % [_raid_seen, damage_words(String(Game.raid_damage))])
 				if _raid_seen == 2 and _hide_until < 0.0:
 					_hide_until = _now() + HIDE_SEC
 					_hid_help = not bool(Game.help_hidden)
@@ -194,7 +232,30 @@ func _note_builds() -> void:
 		_machines[c] = true
 		var m = World.machines[c]
 		if is_instance_valid(m):
-			_event("— сам поставил: %s" % String(m.get("kind")))
+			_event("— сам поставил: %s" % machine_words(String(m.get("kind"))))
+
+
+## Итог налёта словами (DAMAGE_WORDS); незнакомый ключ — как есть.
+static func damage_words(dmg: String) -> String:
+	return String(DAMAGE_WORDS.get(dmg, dmg))
+
+
+## Постройка словами: имя её предмета («Нора червя»), а не имя класса («WormBurrow»).
+static func machine_words(kind: String) -> String:
+	var item: int = MachineBase.machine_item_id(kind)
+	return kind if item == IDs.I.NONE else DB.item_name(item)
+
+
+## Самая свежая запись в папке dir ("" — записей нет): имена файлов — дата и время, по
+## алфавиту они идут по времени.
+static func latest_path(dir: String = DIR) -> String:
+	var best: String = ""
+	if not DirAccess.dir_exists_absolute(dir):
+		return ""
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(".md") and f > best:
+			best = f
+	return "" if best == "" else dir.path_join(best)
 
 
 func _summary() -> void:

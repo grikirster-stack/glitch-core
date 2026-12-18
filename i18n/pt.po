@@ -18425,8 +18425,8 @@ msgid "Движок Godot"
 msgstr "Motor Godot"
 
 #: scripts/ui/main_menu.gd
-msgid "Для взрослого: игра запишет, где ребёнок застрял и что делал. Файл — в папке игры, «playtest»."
-msgstr "Para um adulto: o jogo anota onde a criança empacou e o que fez. O arquivo fica na pasta do jogo, “playtest”."
+msgid "Для взрослого: игра запишет, где ребёнок застрял и что делал."
+msgstr "Para um adulto: o jogo anota onde a criança empacou e o que fez."
 
 #: scripts/ui/main_menu.gd
 msgid "Для взрослого: показывать ли рисунки, которые другие игроки вышили на своих котиках. Скрыты — и своя игра их никому не раздаёт."
@@ -18489,6 +18489,10 @@ msgstr "Fechar o jogo"
 #: scripts/ui/main_menu.gd
 msgid "Заново"
 msgstr "Começar de novo"
+
+#: scripts/ui/main_menu.gd
+msgid "Записей пока нет"
+msgstr "Ainda não há gravações"
 
 #: scripts/ui/main_menu.gd
 msgid "Запись «%s» удалится насовсем. Нажми ещё раз."
@@ -18836,6 +18840,10 @@ msgid "Одна жизнь: нет"
 msgstr "Uma vida: não"
 
 #: scripts/ui/main_menu.gd
+msgid "Открыть папку записей"
+msgstr "Abrir a pasta de gravações"
+
+#: scripts/ui/main_menu.gd
 msgid "Отмена"
 msgstr "Cancelar"
 
@@ -19036,6 +19044,14 @@ msgstr "Quantas casinhas de aluguel da estação dá para pôr no seu próprio j
 #: scripts/ui/main_menu.gd
 msgid "Сколько ячеек в хотбаре: 6 крупнее на телефоне, 10 — на клавиатуре. Лишние вещи уходят в рюкзак"
 msgstr "Quantos espaços tem a barra rápida: 6 são maiores no telefone, 10 são para teclado. O que sobrar vai para a mochila"
+
+#: scripts/ui/main_menu.gd
+msgid "Скопировано — вставьте в письмо или чат"
+msgstr "Copiado — cole num e-mail ou num chat"
+
+#: scripts/ui/main_menu.gd
+msgid "Скопировать последнюю запись"
+msgstr "Copiar a última gravação"
 
 #: scripts/ui/main_menu.gd
 msgid "Случайно"

@@ -18425,8 +18425,8 @@ msgid "Движок Godot"
 msgstr "Godot engine"
 
 #: scripts/ui/main_menu.gd
-msgid "Для взрослого: игра запишет, где ребёнок застрял и что делал. Файл — в папке игры, «playtest»."
-msgstr "For a grown-up: the game will record where the child got stuck and what they did. The file is in the game folder, “playtest”."
+msgid "Для взрослого: игра запишет, где ребёнок застрял и что делал."
+msgstr "For a grown-up: the game will record where the child got stuck and what they did."
 
 #: scripts/ui/main_menu.gd
 msgid "Для взрослого: показывать ли рисунки, которые другие игроки вышили на своих котиках. Скрыты — и своя игра их никому не раздаёт."
@@ -18489,6 +18489,10 @@ msgstr "Close the game"
 #: scripts/ui/main_menu.gd
 msgid "Заново"
 msgstr "Start over"
+
+#: scripts/ui/main_menu.gd
+msgid "Записей пока нет"
+msgstr "No recordings yet"
 
 #: scripts/ui/main_menu.gd
 msgid "Запись «%s» удалится насовсем. Нажми ещё раз."
@@ -18836,6 +18840,10 @@ msgid "Одна жизнь: нет"
 msgstr "One life: no"
 
 #: scripts/ui/main_menu.gd
+msgid "Открыть папку записей"
+msgstr "Open the recordings folder"
+
+#: scripts/ui/main_menu.gd
 msgid "Отмена"
 msgstr "Cancel"
 
@@ -19036,6 +19044,14 @@ msgstr "How many resort rental stands can be placed in your own game. A stand ha
 #: scripts/ui/main_menu.gd
 msgid "Сколько ячеек в хотбаре: 6 крупнее на телефоне, 10 — на клавиатуре. Лишние вещи уходят в рюкзак"
 msgstr "How many hotbar slots: 6 is bigger on a phone, 10 is for a keyboard. Extra items go to the backpack"
+
+#: scripts/ui/main_menu.gd
+msgid "Скопировано — вставьте в письмо или чат"
+msgstr "Copied — paste it into an email or a chat"
+
+#: scripts/ui/main_menu.gd
+msgid "Скопировать последнюю запись"
+msgstr "Copy the latest recording"
 
 #: scripts/ui/main_menu.gd
 msgid "Случайно"

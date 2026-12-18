@@ -18406,8 +18406,8 @@ msgid "Движок Godot"
 msgstr "Mesin Godot"
 
 #: scripts/ui/main_menu.gd
-msgid "Для взрослого: игра запишет, где ребёнок застрял и что делал. Файл — в папке игры, «playtest»."
-msgstr "Untuk orang dewasa: permainan mencatat di mana anak terjebak dan apa yang dilakukannya. Filenya di folder permainan, “playtest”."
+msgid "Для взрослого: игра запишет, где ребёнок застрял и что делал."
+msgstr "Untuk orang dewasa: permainan mencatat di mana anak terjebak dan apa yang dilakukannya."
 
 #: scripts/ui/main_menu.gd
 msgid "Для взрослого: показывать ли рисунки, которые другие игроки вышили на своих котиках. Скрыты — и своя игра их никому не раздаёт."
@@ -18470,6 +18470,10 @@ msgstr "Tutup permainan"
 #: scripts/ui/main_menu.gd
 msgid "Заново"
 msgstr "Mulai lagi"
+
+#: scripts/ui/main_menu.gd
+msgid "Записей пока нет"
+msgstr "Belum ada rekaman"
 
 #: scripts/ui/main_menu.gd
 msgid "Запись «%s» удалится насовсем. Нажми ещё раз."
@@ -18817,6 +18821,10 @@ msgid "Одна жизнь: нет"
 msgstr "Satu nyawa: tidak"
 
 #: scripts/ui/main_menu.gd
+msgid "Открыть папку записей"
+msgstr "Buka folder rekaman"
+
+#: scripts/ui/main_menu.gd
 msgid "Отмена"
 msgstr "Batal"
 
@@ -19017,6 +19025,14 @@ msgstr "Berapa penyewaan resor yang boleh dipasang di permainanmu. Satu penyewaa
 #: scripts/ui/main_menu.gd
 msgid "Сколько ячеек в хотбаре: 6 крупнее на телефоне, 10 — на клавиатуре. Лишние вещи уходят в рюкзак"
 msgstr "Jumlah slot bilah cepat: 6 lebih besar di telepon, 10 untuk keyboard. Barang lebih masuk ransel"
+
+#: scripts/ui/main_menu.gd
+msgid "Скопировано — вставьте в письмо или чат"
+msgstr "Tersalin — tempel di email atau obrolan"
+
+#: scripts/ui/main_menu.gd
+msgid "Скопировать последнюю запись"
+msgstr "Salin rekaman terakhir"
 
 #: scripts/ui/main_menu.gd
 msgid "Случайно"
