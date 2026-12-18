@@ -13388,8 +13388,8 @@ msgid "ждёт: поставь копилку рядом"
 msgstr "bekliyor: yanına kumbara koy"
 
 #: scripts/machines/work_rod.gd
-msgid "ждёт: пруд чужой, а его хозяина нет в мире"
-msgstr "bekliyor: gölet başkasının, sahibi burada değil"
+msgid "ждёт: пруд чужой"
+msgstr "bekliyor: başkasının göleti"
 
 #: scripts/machines/work_rod.gd
 msgid "ждёт: рыбы мало"

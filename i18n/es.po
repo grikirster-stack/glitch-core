@@ -13388,8 +13388,8 @@ msgid "ждёт: поставь копилку рядом"
 msgstr "espera: pon una alcancía cerca"
 
 #: scripts/machines/work_rod.gd
-msgid "ждёт: пруд чужой, а его хозяина нет в мире"
-msgstr "espera: el estanque es de otro y su dueño no está"
+msgid "ждёт: пруд чужой"
+msgstr "espera: estanque ajeno"
 
 #: scripts/machines/work_rod.gd
 msgid "ждёт: рыбы мало"

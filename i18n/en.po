@@ -13388,8 +13388,8 @@ msgid "ждёт: поставь копилку рядом"
 msgstr "waiting: put a fish bank nearby"
 
 #: scripts/machines/work_rod.gd
-msgid "ждёт: пруд чужой, а его хозяина нет в мире"
-msgstr "waiting: someone else's pond, and its owner is away"
+msgid "ждёт: пруд чужой"
+msgstr "waiting: someone else's pond"
 
 #: scripts/machines/work_rod.gd
 msgid "ждёт: рыбы мало"

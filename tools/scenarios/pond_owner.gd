@@ -145,7 +145,7 @@ func _locked() -> void:
 	rod.why = Workplace.Why.LOCKED
 	rod.state = Workplace.St.IDLE
 	ok("подпись над работником и строка — что пруд чужой", rod.why_short() == "пруд чужой"
-			and Tr.shown(rod._why_word()) == "ждёт: пруд чужой, а его хозяина нет в мире", rod.why_short())
+			and Tr.shown(rod._why_word()) == "ждёт: пруд чужой", rod.why_short())
 	rod.why = Workplace.Why.NONE
 	rod.owner_uid = ANNA
 	ok("удочка самой Ани в её пруду ловит и без неё", rod.work_why() != Workplace.Why.LOCKED, "why %d" % rod.work_why())

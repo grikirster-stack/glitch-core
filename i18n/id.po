@@ -13371,8 +13371,8 @@ msgid "ждёт: поставь копилку рядом"
 msgstr "menunggu celengan di dekatnya"
 
 #: scripts/machines/work_rod.gd
-msgid "ждёт: пруд чужой, а его хозяина нет в мире"
-msgstr "menunggu: kolam milik orang lain, pemiliknya sedang pergi"
+msgid "ждёт: пруд чужой"
+msgstr "menunggu: kolam orang lain"
 
 #: scripts/machines/work_rod.gd
 msgid "ждёт: рыбы мало"

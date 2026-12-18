@@ -298,7 +298,7 @@ func _why_word() -> String:
 		Why.CHEST_FULL:
 			return Tr.pack("ждёт: %s", [FishPail.full_word(owner_uid)])
 		Why.LOCKED:
-			return Tr.word("ждёт: пруд чужой, а его хозяина нет в мире")
+			return Tr.word("ждёт: пруд чужой")
 	return super()
 
 
