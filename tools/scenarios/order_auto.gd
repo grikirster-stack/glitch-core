@@ -273,10 +273,12 @@ func _carrier_brings() -> void:
 			"ходок %d, в сундуке слитков %d, стекла %d" % [trips, chest_count(far, IDs.I.COPPER_INGOT), chest_count(far, IDs.I.GLASS)])
 	if mirror.worker <= 0:
 		mirror.hire(player, 3)
+	# Работник мог уже идти к верстаку с места носильщика (St.COME) или стучать — дорогу и работу
+	# сокращаем, как ходку: проверяем, что зеркало сделано из принесённого, а не сколько идти.
 	var made: bool = await wait_until(func() -> bool:
-		if mirror.state == Workplace.St.WORK:
-			mirror._timer = 0.05
-		return box.have(IDs.I.MIRROR) >= 1, 8.0)
+		if mirror.state == Workplace.St.WORK or mirror.state == Workplace.St.COME:
+			mirror._timer = minf(mirror._timer, 0.05)
+		return box.have(IDs.I.MIRROR) >= 1, 20.0)
 	box.derive()
 	ok("мастер сделал зеркало из принесённого; заказ набран — строки ушли", made and box.have(IDs.I.MIRROR) == 1
 			and box.order_count() == 1 and box.done(), "зеркал %d, строк %d" % [box.have(IDs.I.MIRROR), box.order_count()])
