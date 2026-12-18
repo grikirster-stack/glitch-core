@@ -8,7 +8,7 @@ var max_packet := 0
 
 func run() -> void:
 	await get_tree().process_frame
-	_postcard()
+	await _postcard()
 	_radio()
 	_freight(false)
 	_freight(true)
@@ -66,6 +66,41 @@ func _pin_over_name() -> void:
 			"метка «%s», высота %.1f" % [elder.marker,height])
 
 
+## Окно пульта не прыгает под пальцем (#1392). Вышка — лабиринт с флажками: после «Посмотреть
+## отсюда» на флажке А ответ пульта на строку длиннее, после шага — короче. Раньше кнопки под
+## ответом уезжали вверх, и второе «Вниз» на телефоне попадало в щель или на «Влево».
+func _desk_holds() -> void:
+	player.global_position = m.action_point("roof")
+	m.open_station("roof")
+	for digit in "0000100100111":
+		m.press(int(digit))
+	m.press(4)
+	await _settle()
+	var down: Control = m.desk.choices.get_child(2)
+	var before: Rect2 = down.get_global_rect()
+	var said: String = m.desk.status.text
+	m.press(2)
+	await _settle()
+	var after: Rect2 = down.get_global_rect()
+	ok("окно пульта не прыгает: ответ после шага короче, а «Вниз» на том же месте",
+			m.desk.visible and m.desk.status.text.length() < said.length() and before == after,
+			"было %s «%s», стало %s «%s»" % [before, said, after, m.desk.status.text])
+	m.press(1)
+	await _settle()
+	ok("и дальше на месте", down.get_global_rect() == before, str(down.get_global_rect()))
+	m.close_station()
+	m.open_station("roof")
+	await _settle()
+	ok("новая станция меряет окно заново", m.desk.held_status == 0.0 and m.desk.held_height == 0.0,
+			"%.1f / %.1f" % [m.desk.held_status, m.desk.held_height])
+	m.close_station()
+
+
+func _settle() -> void:
+	for i in 3:
+		await get_tree().process_frame
+
+
 func _path(key: String) -> void:
 	var kind: String = m.mechanism(key)
 	if Tool.Crossing.handles(kind):
@@ -103,6 +138,7 @@ func _postcard() -> void:
 	_tap("puddle","0013")
 	UI.hud._compute_tracker()
 	ok("карточка предлагает обе точки наблюдения", UI.hud.card_text.contains("вышка") and UI.hud.card_text.contains("заводь"), UI.hud.card_text)
+	await _desk_holds()
 	_tap("creek","00001001001114222332200433111333314")
 	_path("loft")
 	_tap("card","01")
