@@ -1774,6 +1774,28 @@ class Runner extends Node:
 		_ok("ещё раз — снова «видны»: чужой котик в лобби в своём рисунке", pb.text == "Рисунки других котиков: видны"
 				and atelier.read_show(path) and menu._lobby_stitch({"peer": net.my_id() + 7, "chest": sent}) == mine
 				and menu._lobby_stitch({"peer": net.my_id() + 7, "chest": "мусор"}).is_empty())
+		# «Скрыть рисунок» у одного игрока (ADR-010, § 7е; #1388): кнопка в его строке лобби.
+		var anya: Dictionary = {"peer": net.my_id() + 7, "nick": "Аня", "tag": "0123456789ab", "chest": sent}
+		var boris: Dictionary = {"peer": net.my_id() + 8, "nick": "Борис", "tag": "fedcba987654", "chest": sent}
+		var hide_b: Button = menu._lobby_hide_button(anya)
+		var own_b: Button = menu._lobby_hide_button({"peer": net.my_id(), "chest": sent})
+		var bare_b: Button = menu._lobby_hide_button({"peer": net.my_id() + 9, "nick": "Гость", "tag": "", "chest": ""})
+		_ok("лобби: у чужого котика с рисунком — «Скрыть рисунок»; у своего и у котика без рисунка кнопки нет",
+				hide_b != null and hide_b.text == atelier.T_HIDE_ART and own_b == null and bare_b == null,
+				hide_b.text if hide_b != null else "нет")
+		var peers_before: Dictionary = net.peers
+		net.peers = {int(anya["peer"]): anya, int(boris["peer"]): boris}
+		hide_b.pressed.emit()
+		var hidden_b: Button = menu._lobby_hide_button(anya)
+		_ok("нажали — котик Ани в лобби без рисунка, у Бориса рисунок, кнопка «Показать рисунок», в профиле метка Ани",
+				menu._lobby_stitch(anya).is_empty() and menu._lobby_stitch(boris) == mine and hidden_b.text == atelier.T_SHOW_ART
+				and String(atelier.read_hidden(path).get("0123456789ab", "")) == "Аня", str(atelier.read_hidden(path)))
+		hidden_b.pressed.emit()
+		_ok("ещё раз — котик Ани снова в рисунке, в профиле пусто", menu._lobby_stitch(anya) == mine
+				and atelier.read_hidden(path).is_empty())
+		net.peers = peers_before
+		for b in [hide_b, hidden_b]:
+			(b as Button).free()
 		menu.show_screen("main")
 		menu.queue_free()
 		# Телефон: кнопка «Свой рисунок» — на экране «Твой герой», «Готово» возвращает туда.

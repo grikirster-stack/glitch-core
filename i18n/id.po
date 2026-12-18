@@ -5398,8 +5398,16 @@ msgid "Нужно %d рыбок, а у тебя %d"
 msgstr "Butuh %d ikan, kamu punya %d"
 
 #: scripts/core/atelier.gd
+msgid "Показать рисунок"
+msgstr "Tampilkan gambar"
+
+#: scripts/core/atelier.gd
 msgid "Рыбки не списались — попробуй ещё раз"
 msgstr "Ikan tidak terpakai — coba lagi"
+
+#: scripts/core/atelier.gd
+msgid "Скрыть рисунок"
+msgstr "Sembunyikan gambar"
 
 #: scripts/core/atelier.gd
 msgid "Такой блестящей нитки нет"
@@ -19038,6 +19046,10 @@ msgid "Глава короткая — сохранять её не нужно."
 msgstr "Babnya pendek — tak perlu disimpan."
 
 #: scripts/ui/pause_menu.gd
+msgid "Других котиков в игре пока нет."
+msgstr "Belum ada kucing lain di permainan."
+
+#: scripts/ui/pause_menu.gd
 msgid "Забег не сохранён (%s). Выйти в меню?"
 msgstr "Permainan belum disimpan (%s). Keluar ke menu?"
 
@@ -19070,6 +19082,10 @@ msgid "Идёт запись прогона: %s"
 msgstr "Merekam uji permainan: %s"
 
 #: scripts/ui/pause_menu.gd
+msgid "КОТИКИ В ИГРЕ"
+msgstr "KUCING DI PERMAINAN"
+
+#: scripts/ui/pause_menu.gd
 msgid "Колесо мыши: вещи"
 msgstr "Roda mouse: barang"
 
@@ -19084,6 +19100,10 @@ msgstr "Kucing bertahan semalam! Pilih satu dari tiga."
 #: scripts/ui/pause_menu.gd
 msgid "Котик сам запрыгивает на ступеньку в одну клетку — или только по кнопке «прыжок»"
 msgstr "Kucingmu naik sendiri ke anak tangga setinggi satu balok — atau hanya dengan tombol “lompat”"
+
+#: scripts/ui/pause_menu.gd
+msgid "Котики в игре"
+msgstr "Kucing di permainan"
 
 #: scripts/ui/pause_menu.gd
 msgid "МЕНЮ"
@@ -19190,6 +19210,22 @@ msgid "Пробу карты не записывали — её не остал�
 msgstr "Uji peta tidak disimpan — tak ada yang tersisa."
 
 #: scripts/ui/pause_menu.gd
+msgid "Рисунки других котиков скрыты в настройках — не видно ни одного."
+msgstr "Gambar kucing lain disembunyikan di pengaturan — tidak ada yang tampil."
+
+#: scripts/ui/pause_menu.gd
+msgid "Рисунок котика %s скрыт — только у тебя на экране."
+msgstr "Gambar %s disembunyikan — hanya di layarmu."
+
+#: scripts/ui/pause_menu.gd
+msgid "Рисунок котика %s снова виден."
+msgstr "Gambar %s tampil lagi."
+
+#: scripts/ui/pause_menu.gd
+msgid "Рисунок котика можно скрыть — только у тебя на экране. Котик и его ник останутся."
+msgstr "Kamu bisa menyembunyikan gambar kucing — hanya di layarmu. Kucing dan namanya tetap ada."
+
+#: scripts/ui/pause_menu.gd
 msgid "Рыбок: %d — учи навыки у жителей Мурграда"
 msgstr "Ikan: %d — belajar keahlian dari warga Murgrad"
 
@@ -19272,6 +19308,10 @@ msgstr "Kontrol"
 #: scripts/ui/pause_menu.gd
 msgid "Что делает колесо мыши: листает вещи внизу экрана или приближает и отдаляет"
 msgstr "Fungsi roda mouse: menggulir barang di bawah layar, atau mendekatkan dan menjauhkan"
+
+#: scripts/ui/pause_menu.gd
+msgid "без рисунка"
+msgstr "tanpa gambar"
 
 #: scripts/ui/pause_menu.gd
 msgid "ещё {n} {dawns}"

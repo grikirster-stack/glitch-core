@@ -254,6 +254,8 @@ func refresh() -> void:
 	save_as_button.visible = not chapter and not Net.is_online()
 	save_as_button.disabled = why != ""
 	save_as_button.tooltip_text = why
+	# Котики товарищей и их рисунки — в сетевой игре, где рисунки раздают.
+	cats_button.visible = Net.is_online() and Net.patterns_on()
 	restart_button.visible = chapter
 	if Net.is_client():
 		exit_mode = Exit.LEAVE
@@ -396,6 +398,7 @@ func show_save_as() -> void:
 	confirm_box.visible = false
 	skills_box.visible = false
 	gift_box.visible = false
+	cats_box.visible = false
 	hint_label.visible = false
 	name_box.visible = true
 	status_label.text = ""
@@ -475,7 +478,7 @@ func _input(event: InputEvent) -> void:
 func back() -> void:
 	if away_box.visible:
 		close()   # карточка возвращения: любое «назад» — играть дальше
-	elif confirm_box.visible or name_box.visible or controls_box.visible:
+	elif confirm_box.visible or name_box.visible or controls_box.visible or cats_box.visible:
 		_show_items()
 	elif skills_box.visible and not _skills_direct:
 		_show_items()
@@ -577,7 +580,12 @@ func _build() -> void:
 	save_as_button = _button("Сохранить как…")
 	save_as_button.pressed.connect(show_save_as)
 	save_row.add_child(save_as_button)
-	for b in [save_button, save_as_button]:
+	# «Котики в игре» (ADR-010, § 7е) — в сетевой игре, где «Сохранить как…» нет: колонка не растёт.
+	cats_button = _button(CATS_BUTTON)
+	cats_button.pressed.connect(func() -> void: show_cats())
+	cats_button.visible = false
+	save_row.add_child(cats_button)
+	for b in [save_button, save_as_button, cats_button]:
 		# Ширину делят поровну: кнопка паузы сама по себе шириной в колонку.
 		(b as Button).custom_minimum_size = Vector2(0, BUTTON_H)
 		(b as Button).size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -632,6 +640,7 @@ func _build() -> void:
 	_build_controls(page)
 	_build_away(page)
 	_build_gift(page)
+	_build_cats(page)
 
 	# Страница «Сохранить как»: название, подсказка, «Сохранить» и «Назад».
 	name_box = VBoxContainer.new()
@@ -666,6 +675,7 @@ func _build() -> void:
 func _show_items() -> void:
 	_items.visible = true
 	away_box.visible = false
+	cats_box.visible = false
 	gift_box.visible = false
 	confirm_box.visible = false
 	skills_box.visible = false
@@ -838,6 +848,7 @@ func show_controls() -> void:
 	name_box.visible = false
 	skills_box.visible = false
 	gift_box.visible = false
+	cats_box.visible = false
 	hint_label.visible = false
 	status_label.visible = false
 	title_label.text = "УПРАВЛЕНИЕ"
@@ -934,6 +945,7 @@ func show_skills(direct: bool = false) -> void:
 	name_box.visible = false
 	controls_box.visible = false
 	gift_box.visible = false
+	cats_box.visible = false
 	hint_label.visible = false
 	_fit_skills()
 	skills_box.visible = true
@@ -1038,6 +1050,7 @@ func _show_confirm() -> void:
 	skills_box.visible = false
 	name_box.visible = false
 	gift_box.visible = false
+	cats_box.visible = false
 	status_label.visible = true
 	var why: String = save_blocked()
 	if in_chapter():
@@ -1148,6 +1161,7 @@ func show_away(rows: Array) -> bool:
 	controls_box.visible = false
 	name_box.visible = false
 	gift_box.visible = false
+	cats_box.visible = false
 	away_box.visible = true
 	# Не звать — пока не включили (ADR-018 § 2.2): в фокусе для клавиатуры — «Не звать».
 	(calls_no if calls_box.visible else away_button).grab_focus()
@@ -1294,6 +1308,7 @@ func show_gift(direct: bool = false, auto: bool = false) -> bool:
 	skills_box.visible = false
 	controls_box.visible = false
 	away_box.visible = false
+	cats_box.visible = false
 	status_label.visible = false
 	hint_label.visible = true
 	gift_box.visible = true
@@ -1414,3 +1429,183 @@ func choose_gift(k: int) -> bool:
 	else:
 		_show_items()
 	return true
+
+
+# ------------------------------------------------------------------ КОТИКИ В ИГРЕ
+## «Котики в игре» (docs/adr/0010-atelier.md, § 7е): в сетевой игре — котики товарищей, у
+## каждого с рисунком кнопка «Скрыть рисунок» / «Показать рисунок». Скрыт он только на этом
+## экране: рисунок на грудке, шапка и наряд на фартуках его работников; котик и ник остаются.
+## Помнится по метке игрока в профиле устройства (NetPlayers.toggle_hidden, Atelier.toggle_hidden):
+## новый ник и перезаход его не возвращают. Чужие рисунки скрыты настройкой — кнопок нет.
+
+const CATS_BUTTON: String = "Котики в игре"   # i18n: таблица
+const CATS_TITLE: String = "КОТИКИ В ИГРЕ"   # i18n: таблица
+const CATS_LEAD: String = "Рисунок котика можно скрыть — только у тебя на экране. Котик и его ник останутся."   # i18n: таблица
+const CATS_NONE: String = "Других котиков в игре пока нет."   # i18n: таблица
+const CATS_ALL_HIDDEN: String = "Рисунки других котиков скрыты в настройках — не видно ни одного."   # i18n: таблица
+const CAT_NO_ART: String = "без рисунка"   # i18n: таблица
+const CAT_HIDDEN: String = "Рисунок котика %s скрыт — только у тебя на экране."   # i18n: таблица
+const CAT_SHOWN: String = "Рисунок котика %s снова виден."   # i18n: таблица
+## Строк котиков без прокрутки, высота строки, масштаб котика и ширина кнопки, px.
+const CATS_ROWS: int = 3
+const CAT_ROW_H: float = 64.0
+const CAT_PREVIEW: float = 2.0
+const CAT_BUTTON_W: float = 176.0
+
+var cats_button: Button
+var cats_box: VBoxContainer
+var cats_lead: Label
+var cats_scroll: ScrollContainer
+var cats_list: VBoxContainer
+var cats_note: Label
+var cats_back: Button
+## Строки котиков: {peer, nick, button (null — кнопки нет), preview}.
+var cat_rows: Array = []
+
+
+func _build_cats(page: VBoxContainer) -> void:
+	cats_box = VBoxContainer.new()
+	cats_box.add_theme_constant_override("separation", 8)
+	cats_box.visible = false
+	page.add_child(cats_box)
+	cats_lead = MainMenu.make_label(CATS_LEAD, UI.FONT["small"], DIM)
+	cats_lead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cats_lead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cats_lead.custom_minimum_size = Vector2(COL_W, 0)
+	cats_box.add_child(cats_lead)
+	cats_scroll = ScrollContainer.new()
+	cats_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	cats_scroll.custom_minimum_size = Vector2(COL_W, CAT_ROW_H)
+	cats_box.add_child(cats_scroll)
+	cats_list = VBoxContainer.new()
+	cats_list.add_theme_constant_override("separation", 4)
+	cats_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cats_scroll.add_child(cats_list)
+	cats_note = MainMenu.make_label("", UI.FONT["small"], WARN)
+	cats_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cats_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cats_note.custom_minimum_size = Vector2(COL_W, 0)
+	cats_box.add_child(cats_note)
+	cats_back = _button("Назад")
+	cats_back.pressed.connect(_show_items)
+	cats_box.add_child(cats_back)
+	# Кто-то вошёл, вышел или переоделся, пока страница открыта, — строки заново.
+	Net.roster_changed.connect(_on_cats_roster)
+
+
+func _on_cats_roster() -> void:
+	if cats_box != null and cats_box.visible:
+		refresh_cats()
+
+
+## Открыть «Котики в игре». false — не сетевая игра или паузу сейчас не открыть.
+func show_cats() -> bool:
+	if not Net.is_online():
+		return false
+	if not visible:
+		open()
+		if not visible:
+			return false
+	_items.visible = false
+	confirm_box.visible = false
+	name_box.visible = false
+	skills_box.visible = false
+	controls_box.visible = false
+	gift_box.visible = false
+	away_box.visible = false
+	hint_label.visible = false
+	status_label.visible = false
+	cats_box.visible = true
+	title_label.text = CATS_TITLE
+	cats_note.text = ""
+	cats_note.visible = false
+	refresh_cats()
+	var first: Button = null
+	for r in cat_rows:
+		if r["button"] != null:
+			first = r["button"]
+			break
+	(first if first != null else cats_back).grab_focus()
+	return true
+
+
+## Строки котиков по списку игроков: свой и выделенный сервер — не котики товарищей.
+func refresh_cats() -> void:
+	for c in cats_list.get_children():
+		cats_list.remove_child(c)
+		c.queue_free()
+	cat_rows.clear()
+	var np: NetPlayers = _net_players()
+	for e in Net.roster():
+		if int(e.get("peer", 0)) == Net.my_id() or (int(e.get("look", 0)) & 0xFFFF) == Net.SERVER_LOOK:
+			continue
+		cats_list.add_child(_cat_row(e, np))
+	cats_scroll.custom_minimum_size = Vector2(COL_W, (CAT_ROW_H + 4.0) * clampi(cat_rows.size(), 1, CATS_ROWS))
+	if cat_rows.is_empty():
+		cats_note.text = tr(CATS_NONE)
+	elif np != null and not np.show_patterns:
+		cats_note.text = tr(CATS_ALL_HIDDEN)
+	cats_note.visible = cats_note.text != ""
+
+
+## Строка котика: он сам — в рисунке, как его видно на этом экране, ник и кнопка рисунка.
+func _cat_row(e: Dictionary, np: NetPlayers) -> HBoxContainer:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.custom_minimum_size = Vector2(0, CAT_ROW_H)
+	var stage: Control = Control.new()
+	stage.custom_minimum_size = Vector2(48, CAT_ROW_H)
+	var pv: MainMenu.AvatarPreview = MainMenu.AvatarPreview.new()
+	pv.look = int(e.get("look", 0)) & 0xFFFF
+	if np != null and np.shows(e):
+		pv.chest = Atelier.runs(np.chest_of(e), np.light_of(e), np.shine_of(e))
+		pv.hat = Atelier.hat_runs(np.hat_of(e), np.light_of(e), np.shine_of(e))
+	pv.scale = Vector2.ONE * CAT_PREVIEW
+	pv.position = Vector2(24, CAT_ROW_H - Avatar.SIZE.y * 0.5 * CAT_PREVIEW - 4.0)
+	stage.add_child(pv)
+	row.add_child(stage)
+	var nick: String = String(e.get("nick", ""))
+	var name_label: Label = MainMenu.make_label(nick, UI.FONT["body"], Color(0.92, 0.95, 1.0))
+	# Ник — чужой текст: надпись его не переводит, даже если он совпал со строкой каталога.
+	name_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(name_label)
+	var peer: int = int(e.get("peer", 0))
+	var b: Button = null
+	if not Atelier.has_art(e):
+		var bare: Label = MainMenu.make_label(CAT_NO_ART, UI.FONT["small"], DIM)
+		bare.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(bare)
+	elif np != null and np.show_patterns:
+		# Подпись — ключ: надпись переводит сама кнопка.
+		b = _button(Atelier.T_SHOW_ART if np.is_hidden(peer) else Atelier.T_HIDE_ART)
+		b.custom_minimum_size = Vector2(CAT_BUTTON_W, 44)
+		b.add_theme_font_size_override("font_size", UI.FONT["small"] + 2)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.pressed.connect(toggle_cat_art.bind(peer))
+		row.add_child(b)
+	cat_rows.append({"peer": peer, "nick": nick, "button": b, "preview": pv})
+	return row
+
+
+## «Скрыть рисунок» / «Показать рисунок» у котика peer — только на этом экране. true — теперь скрыт.
+func toggle_cat_art(peer: int) -> bool:
+	var np: NetPlayers = _net_players()
+	if np == null or not Net.peers.has(peer):
+		return false
+	var now: bool = np.toggle_hidden(peer)
+	var nick: String = String(Net.peers[peer].get("nick", ""))
+	refresh_cats()
+	cats_note.text = (tr(CAT_HIDDEN) if now else tr(CAT_SHOWN)) % nick
+	cats_note.visible = true
+	for r in cat_rows:
+		if int(r["peer"]) == peer and r["button"] != null:
+			(r["button"] as Button).grab_focus()
+	return now
+
+
+func _net_players() -> NetPlayers:
+	var sc: Node = get_tree().current_scene
+	return sc.get("net_players") as NetPlayers if sc != null else null

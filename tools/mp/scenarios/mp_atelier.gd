@@ -18,7 +18,12 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##  * «Рисунки других котиков: скрыты» у хоста и у клиента 1 прячет чужие рисунки только на
 ##    их экранах, свой рисунок на месте; вернули — рисунки вернулись без перезахода;
 ##  * двойник в маске товарища носит его рисунок — и у хоста (маска — сам герой), и у
-##    клиента (товарища находят по нику); со скрытыми рисунками и на двойнике пусто.
+##    клиента (товарища находят по нику); со скрытыми рисунками и на двойнике пусто;
+##  * «Скрыть рисунок этого котика» (ADR-010, § 7е; #1388): хост скрывает рисунок одной Ани —
+##    у неё ни рисунка, ни шапки, ни наряда на фартуках, у Бориса и у себя всё на месте; метка
+##    Ани — в профиле; новый ник рисунка не возвращает; пауза → «Котики в игре»: Аня и Борис,
+##    кнопки скрывают и возвращают; со скрытыми настройкой рисунками кнопок нет. Клиент 1 скрывает
+##    рисунок одного хоста — Аня у него в наряде; вернул — без перезахода.
 ##
 ## mp_atelier_off — хозяин игры рисунки выключил (реестр "patterns": false; у сервера это
 ## флаг --patterns=off). Клиент узнаёт об этом из приветствия; рисунков нет ни в списке
@@ -197,7 +202,88 @@ func _host_on() -> void:
 			and _hatted(p0, String(HATS[0])))
 	if doppel != null:
 		doppel.queue_free()
+	_host_hide_one(p0, p1)
 	await barrier("seen", -1, 20.0)
+
+
+## «Скрыть рисунок этого котика» (ADR-010, § 7е; #1388): по одному игроку, только на этом экране.
+func _host_hide_one(p0: Player, p1: Player) -> void:
+	var anya: int = peer_of_uid(client_uid(0))
+	var boris: int = peer_of_uid(client_uid(1))
+	if not Net.peers.has(anya) or not Net.peers.has(boris):
+		ok("хост: Аня и Борис в игре — есть чей рисунок скрывать", false)
+		return
+	var tag: String = String(Net.peers[anya].get("tag", ""))
+	var hid: bool = np().toggle_hidden(anya)
+	ok("хост скрыл рисунок одной Ани: у неё ни рисунка, ни шапки; у Бориса и у себя — на месте",
+			hid and _bare(p0) and _hatted(p0, "") and _wears(p1, String(ARTS[1])) and _wears(player, HOST_ART)
+			and _hatted(player, HOST_HAT))
+	ok("хост скрыл Аню — фартуки её работников простые, у своих наряд на месте",
+			Workers.crew_of({"owner_uid": client_uid(0)}).is_empty()
+			and Workers.crew_of({"owner_uid": int(Net.local_profile.get("uid", 0))}) == _crew_runs_of(HOST_ART))
+	ok("хост: скрытое помнится по метке Ани в профиле устройства", PlayerTag.valid(tag)
+			and String(Atelier.read_hidden().get(tag, "")) == "Аня", str(Atelier.read_hidden()))
+	ok("хост скрыл у себя — список игроков прежний: рисунок Ани клиентам идёт", _listed(client_uid(0)) == String(ARTS[0]))
+	# Новый ник — та же метка: рисунок всё ещё скрыт.
+	Net.peers[anya]["nick"] = "Анечка"
+	np()._on_roster_changed()
+	ok("хост: у Ани новый ник — рисунок всё равно скрыт, метка та же", _bare(p0) and np().is_hidden(anya))
+	Net.peers[anya]["nick"] = "Аня"
+	np()._on_roster_changed()
+	# Пауза → «Котики в игре»: строки товарищей и кнопки рисунков.
+	var pm: PauseMenu = UI.pause
+	pm.open()
+	ok("хост: в паузе сетевой игры есть «Котики в игре»", pm.cats_button.visible and pm.show_cats())
+	var plate: Control = pm.title_label.get_parent().get_parent() as Control
+	var tall: float = plate.get_combined_minimum_size().y
+	ok("хост: страница «Котики в игре» не выше колонки паузы (%.0f px)" % PauseMenu.DESIGN_H, tall <= PauseMenu.DESIGN_H,
+			"%.0f px" % tall)
+	var anya_row: Dictionary = _cat_of(pm, "Аня")
+	var boris_row: Dictionary = _cat_of(pm, "Борис")
+	ok("хост: на странице — Аня и Борис, себя нет; у Ани «Показать рисунок» и котик без рисунка, у Бориса «Скрыть рисунок»",
+			pm.cat_rows.size() == 2 and _cat_text(pm, "Аня") == Atelier.T_SHOW_ART and _cat_text(pm, "Борис") == Atelier.T_HIDE_ART
+			and (anya_row["preview"].chest as Array).is_empty() and not (boris_row["preview"].chest as Array).is_empty(),
+			"строк %d" % pm.cat_rows.size())
+	_press_cat(pm, "Борис")
+	ok("хост нажал «Скрыть рисунок» у Бориса — его котик без рисунка, кнопка «Показать рисунок», сказано словами",
+			_bare(p1) and np().is_hidden(boris) and _cat_text(pm, "Борис") == Atelier.T_SHOW_ART
+			and pm.cats_note.text.contains("Борис"), pm.cats_note.text)
+	_press_cat(pm, "Борис")
+	_press_cat(pm, "Аня")
+	ok("хост вернул обоих — рисунки, шапка и фартуки на месте без перезахода, в профиле пусто",
+			_wears(p0, String(ARTS[0])) and _hatted(p0, String(HATS[0])) and _wears(p1, String(ARTS[1]))
+			and Workers.crew_of({"owner_uid": client_uid(0)}) == _crew_runs_of(String(ARTS[0]))
+			and Atelier.read_hidden().is_empty())
+	np().set_show_patterns(false)
+	pm.refresh_cats()
+	var no_buttons: bool = true
+	for r in pm.cat_rows:
+		no_buttons = no_buttons and r["button"] == null
+	ok("хост: чужие рисунки скрыты настройкой — на странице кнопок нет, сказано почему",
+			no_buttons and pm.cats_note.text == tr(PauseMenu.CATS_ALL_HIDDEN), pm.cats_note.text)
+	np().set_show_patterns(true)
+	pm.close()
+
+
+## Строка котика с этим ником на странице «Котики в игре» ({} — нет такой).
+func _cat_of(pm: PauseMenu, nick: String) -> Dictionary:
+	for r in pm.cat_rows:
+		if String(r["nick"]) == nick:
+			return r
+	return {}
+
+
+## Подпись кнопки рисунка в строке котика ("" — кнопки нет).
+func _cat_text(pm: PauseMenu, nick: String) -> String:
+	var r: Dictionary = _cat_of(pm, nick)
+	return (r["button"] as Button).text if not r.is_empty() and r["button"] != null else ""
+
+
+## Нажать кнопку рисунка в строке котика — как палец.
+func _press_cat(pm: PauseMenu, nick: String) -> void:
+	var r: Dictionary = _cat_of(pm, nick)
+	if not r.is_empty() and r["button"] != null:
+		(r["button"] as Button).pressed.emit()
 
 
 func _host_off() -> void:
@@ -278,6 +364,17 @@ func _client_on(i: int) -> void:
 		np().set_show_patterns(true)
 		ok("c1 вернул — рисунки на марионетках без перезахода", _wears(host_puppet, HOST_ART)
 				and _wears(mate, String(ARTS[0])))
+		# «Скрыть рисунок этого котика» (§ 7е): у одного хоста, Аня — в своём наряде.
+		var hid: bool = np().toggle_hidden(1)
+		ok("c1 скрыл рисунок одного хоста: у хоста ни рисунка, ни шапки, у Ани — на месте; список игроков прежний",
+				hid and _bare(host_puppet) and _hatted(host_puppet, "") and _wears(mate, String(ARTS[0]))
+				and _hatted(mate, String(HATS[0])) and String(Net.peers[1].get("chest", "")) == HOST_ART)
+		ok("c1 скрыл хоста — фартуки работников хоста простые, Ани — в звезде",
+				Workers.crew_of({"owner_uid": host_tag}).is_empty()
+				and Workers.crew_of({"owner_uid": Net.owner_tag(client_uid(0))}) == _crew_runs_of(String(ARTS[0])))
+		np().toggle_hidden(1)
+		ok("c1 вернул рисунок хоста — без перезахода", _wears(host_puppet, HOST_ART) and _hatted(host_puppet, HOST_HAT)
+				and Workers.crew_of({"owner_uid": host_tag}) == _crew_runs_of(HOST_ART))
 	else:
 		ok("c0: у товарища рисунки скрыты, а у меня всё на месте", _wears(host_puppet, HOST_ART)
 				and _wears(mate, String(ARTS[1])))

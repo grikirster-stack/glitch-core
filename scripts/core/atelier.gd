@@ -25,6 +25,7 @@ extends RefCounted
 ## профиле, хост раздаёт его всем в списке игроков. Хозяин игры может рисунки выключить
 ## (флаг --patterns=off или настройка «Рисунки других котиков» на его устройстве): тогда их
 ## не видит никто. Та же настройка у игрока прячет чужие рисунки только на его экране.
+## Скрыть можно и рисунок одного игрока (hides, toggle_hidden): по его метке, в профиле устройства.
 ##
 ## Avatar грузят и меню, и тесты в режиме --script — без автозагрузок. Этот класс к
 ## автозагрузкам не обращается.
@@ -850,6 +851,86 @@ static func write_show(on: bool, path: String = "") -> void:
 	Profile.fetch(cfg, _path(path))
 	cfg.set_value("access", "patterns", on)
 	Profile.store(cfg, _path(path))
+
+
+## «Скрыть рисунок этого котика» (docs/adr/0010-atelier.md, § 3 и § 7е): рисунок одного игрока
+## не виден на этом экране — грудка, шапка и наряд на фартуках его работников; котик и ник
+## остаются. Настройка устройства, как «не слушать» в чате: метка игрока (PlayerTag) → ник, под
+## которым рисунок скрыли, — раздел [access] hidden. Метка та же после нового ника и перезахода, у
+## миров одного созвездия — общая; на другом сервере у того же игрока она другая. Не больше
+## HIDDEN_MAX — самые давние забываются.
+const HIDDEN_MAX: int = 200
+## Ник в записи — не длиннее этого (как у «не слушать», Profile.write_muted).
+const HIDDEN_NICK: int = 24
+## Рисунки игроков без метки, скрытые по нику: ник → true. Помнятся, пока игра запущена.
+static var hidden_nicks: Dictionary = {}
+## Подписи кнопки у чужого котика (лобби, пауза «Котики в игре») — ключи: надпись переводит кнопка.
+const T_HIDE_ART: String = "Скрыть рисунок"   # i18n: таблица
+const T_SHOW_ART: String = "Показать рисунок"   # i18n: таблица
+
+
+## Метки игроков, чьи рисунки скрыты на этом устройстве: метка → ник. Мусор в файле — мимо.
+static func read_hidden(path: String = "") -> Dictionary:
+	var out: Dictionary = {}
+	var cfg: ConfigFile = ConfigFile.new()
+	if Profile.fetch(cfg, _path(path)) != OK:
+		return out
+	var saved: Variant = cfg.get_value("access", "hidden", {})
+	if saved is Dictionary:
+		for tag in saved:
+			if tag is String and PlayerTag.valid(tag) and saved[tag] is String:
+				out[tag] = String(saved[tag]).left(HIDDEN_NICK)
+	return out
+
+
+static func write_hidden(tags: Dictionary, path: String = "") -> void:
+	var kept: Dictionary = {}
+	var keys: Array = tags.keys()
+	for tag in keys.slice(maxi(0, keys.size() - HIDDEN_MAX)):
+		if tag is String and PlayerTag.valid(tag):
+			kept[tag] = String(tags[tag]).left(HIDDEN_NICK)
+	var cfg: ConfigFile = ConfigFile.new()
+	Profile.fetch(cfg, _path(path))
+	cfg.set_value("access", "hidden", kept)
+	Profile.store(cfg, _path(path))
+
+
+## Скрыт ли рисунок игрока из списка игроков (запись Net.peers: tag, nick) по меткам tags
+## (read_hidden). Без метки — по нику, если его скрыли в этой игре.
+static func hides(tags: Dictionary, entry: Dictionary) -> bool:
+	var tag: String = String(entry.get("tag", ""))
+	if tag != "":
+		return tags.has(tag)
+	var nick: String = String(entry.get("nick", ""))
+	return nick != "" and hidden_nicks.has(nick)
+
+
+## Скрыть рисунок игрока entry или вернуть его. tags меняется на месте; с меткой — запись в
+## профиле path, без метки — по нику до выхода из игры. true — теперь скрыт.
+static func toggle_hidden(tags: Dictionary, entry: Dictionary, path: String = "") -> bool:
+	var tag: String = String(entry.get("tag", ""))
+	var nick: String = String(entry.get("nick", ""))
+	var now: bool = not hides(tags, entry)
+	if tag != "" and PlayerTag.valid(tag):
+		if now:
+			tags[tag] = nick
+		else:
+			tags.erase(tag)
+		write_hidden(tags, path)
+	elif tag == "" and nick != "":
+		if now:
+			hidden_nicks[nick] = true
+		else:
+			hidden_nicks.erase(nick)
+	else:
+		return false   # метка кривая: чужому хосту верим не на слово
+	return now
+
+
+## Есть ли у игрока из списка что скрывать: рисунок, шапка или наряд работникам.
+static func has_art(entry: Dictionary) -> bool:
+	return used(decode(String(entry.get("chest", "")))) > 0 or used(decode_hat(String(entry.get("hat", "")))) > 0 \
+			or used(decode(String(entry.get("crew", "")))) > 0
 
 
 ## Раздаёт ли рисунки игра, которую поднимает этот процесс: флаг --patterns=off|on важнее
