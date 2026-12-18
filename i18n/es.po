@@ -5400,8 +5400,16 @@ msgid "Нужно %d рыбок, а у тебя %d"
 msgstr "Hacen falta %d peces, pero tienes %d"
 
 #: scripts/core/atelier.gd
+msgid "Показать рисунок"
+msgstr "Mostrar dibujo"
+
+#: scripts/core/atelier.gd
 msgid "Рыбки не списались — попробуй ещё раз"
 msgstr "No se descontaron los peces: inténtalo otra vez"
+
+#: scripts/core/atelier.gd
+msgid "Скрыть рисунок"
+msgstr "Ocultar dibujo"
 
 #: scripts/core/atelier.gd
 msgid "Такой блестящей нитки нет"
@@ -19057,6 +19065,10 @@ msgid "Глава короткая — сохранять её не нужно."
 msgstr "El capítulo es corto: no hace falta guardarlo."
 
 #: scripts/ui/pause_menu.gd
+msgid "Других котиков в игре пока нет."
+msgstr "Todavía no hay otros gatitos en la partida."
+
+#: scripts/ui/pause_menu.gd
 msgid "Забег не сохранён (%s). Выйти в меню?"
 msgstr "La partida no está guardada (%s). ¿Salir al menú?"
 
@@ -19089,6 +19101,10 @@ msgid "Идёт запись прогона: %s"
 msgstr "Grabando esta sesión de prueba: %s"
 
 #: scripts/ui/pause_menu.gd
+msgid "КОТИКИ В ИГРЕ"
+msgstr "GATITOS EN LA PARTIDA"
+
+#: scripts/ui/pause_menu.gd
 msgid "Колесо мыши: вещи"
 msgstr "Rueda del ratón: cosas"
 
@@ -19103,6 +19119,10 @@ msgstr "¡Tu gatito sobrevivió a la noche! Elige uno de tres."
 #: scripts/ui/pause_menu.gd
 msgid "Котик сам запрыгивает на ступеньку в одну клетку — или только по кнопке «прыжок»"
 msgstr "Tu gatito sube solo a un escalón de un bloque, o solo cuando pulsas «saltar»"
+
+#: scripts/ui/pause_menu.gd
+msgid "Котики в игре"
+msgstr "Gatitos en la partida"
 
 #: scripts/ui/pause_menu.gd
 msgid "МЕНЮ"
@@ -19209,6 +19229,22 @@ msgid "Пробу карты не записывали — её не остал�
 msgstr "La prueba del mapa no se guardó: no queda nada de ella."
 
 #: scripts/ui/pause_menu.gd
+msgid "Рисунки других котиков скрыты в настройках — не видно ни одного."
+msgstr "Los dibujos de otros gatitos están ocultos en los ajustes: no se ve ninguno."
+
+#: scripts/ui/pause_menu.gd
+msgid "Рисунок котика %s скрыт — только у тебя на экране."
+msgstr "El dibujo de %s está oculto, solo en tu pantalla."
+
+#: scripts/ui/pause_menu.gd
+msgid "Рисунок котика %s снова виден."
+msgstr "El dibujo de %s vuelve a verse."
+
+#: scripts/ui/pause_menu.gd
+msgid "Рисунок котика можно скрыть — только у тебя на экране. Котик и его ник останутся."
+msgstr "Puedes ocultar el dibujo de un gatito, solo en tu pantalla. El gatito y su nombre se quedan."
+
+#: scripts/ui/pause_menu.gd
 msgid "Рыбок: %d — учи навыки у жителей Мурграда"
 msgstr "Peces: %d — aprende con los vecinos de Murgrad"
 
@@ -19291,6 +19327,10 @@ msgstr "Controles"
 #: scripts/ui/pause_menu.gd
 msgid "Что делает колесо мыши: листает вещи внизу экрана или приближает и отдаляет"
 msgstr "Qué hace la rueda del ratón: pasa las cosas de abajo de la pantalla, o acerca y aleja"
+
+#: scripts/ui/pause_menu.gd
+msgid "без рисунка"
+msgstr "sin dibujo"
 
 #: scripts/ui/pause_menu.gd
 msgid "ещё {n} {dawns}"

@@ -1747,6 +1747,7 @@ func _build_together_screen() -> void:
 		page.add_child(b)
 	# Рисунки из ателье (ADR-010): видит ли это устройство то, что вышили другие игроки.
 	show_patterns = Atelier.read_show(profile_path)
+	hidden_patterns = Atelier.read_hidden(profile_path)
 	patterns_button = _button("")
 	patterns_button.pressed.connect(_on_patterns_pressed)
 	_refresh_patterns_button()
@@ -1762,6 +1763,9 @@ func _build_together_screen() -> void:
 ## «Рисунки других котиков»: видны или скрыты на этом устройстве (Atelier.read_show).
 var patterns_button: Button = null
 var show_patterns: bool = true
+## «Скрыть рисунок» у одного игрока (ADR-010, § 7е): метки игроков, чьи рисунки скрыты на этом
+## устройстве (Atelier.read_hidden); кнопка — в его строке лобби.
+var hidden_patterns: Dictionary = {}
 
 
 func _refresh_patterns_button() -> void:
@@ -3284,11 +3288,11 @@ func _refresh_lobby() -> void:
 
 
 ## Рисунок из ателье на котике игрока в лобби: полоски Atelier.runs. Свой — пока игра
-## рисунки раздаёт; чужой — если на этом устройстве их не скрыли.
+## рисунки раздаёт; чужой — если на этом устройстве их не скрыли, все или именно его.
 func _lobby_stitch(e: Dictionary) -> Array:
 	if not Net.patterns_on():
 		return []
-	if int(e.get("peer", 0)) != Net.my_id() and not show_patterns:
+	if int(e.get("peer", 0)) != Net.my_id() and not _lobby_shows(e):
 		return []
 	return Atelier.runs(Atelier.decode(String(e.get("chest", ""))), int(e.get("light", 0)), int(e.get("shine", 0)))
 
@@ -3297,9 +3301,38 @@ func _lobby_stitch(e: Dictionary) -> Array:
 func _lobby_hat(e: Dictionary) -> Array:
 	if not Net.patterns_on():
 		return []
-	if int(e.get("peer", 0)) != Net.my_id() and not show_patterns:
+	if int(e.get("peer", 0)) != Net.my_id() and not _lobby_shows(e):
 		return []
 	return Atelier.hat_runs(Atelier.decode_hat(String(e.get("hat", ""))), int(e.get("light", 0)), int(e.get("shine", 0)))
+
+
+## Видны ли на этом устройстве рисунки чужого игрока e: не скрыты все и не скрыт именно его.
+func _lobby_shows(e: Dictionary) -> bool:
+	return show_patterns and not Atelier.hides(hidden_patterns, e)
+
+
+## Кнопка «скрыть рисунок» / «показать рисунок» в строке чужого игрока, у которого есть что
+## скрывать (ADR-010, § 7е). Игра рисунки не раздаёт или все чужие скрыты — кнопки нет.
+func _lobby_hide_button(e: Dictionary) -> Button:
+	if int(e.get("peer", 0)) == Net.my_id() or not Net.patterns_on() or not show_patterns or not Atelier.has_art(e):
+		return null
+	# Подпись — ключ: надпись переводит сама кнопка.
+	var b: Button = _button(Atelier.T_SHOW_ART if Atelier.hides(hidden_patterns, e) else Atelier.T_HIDE_ART)
+	b.add_theme_font_size_override("font_size", 16)
+	b.custom_minimum_size = Vector2(0, 40)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(toggle_lobby_art.bind(int(e.get("peer", 0))))
+	return b
+
+
+## Скрыть или вернуть рисунок игрока peer в лобби — только на этом экране. true — теперь скрыт.
+func toggle_lobby_art(peer: int) -> bool:
+	if not Net.peers.has(peer) or peer == Net.my_id():
+		return false
+	var e: Dictionary = Net.peers[peer]
+	var now: bool = Atelier.toggle_hidden(hidden_patterns, e, profile_path)
+	_refresh_lobby()
+	return now
 
 
 func _lobby_row(e: Dictionary, rdy: bool) -> HBoxContainer:
@@ -3328,6 +3361,9 @@ func _lobby_row(e: Dictionary, rdy: bool) -> HBoxContainer:
 	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(nl)
+	var hide_art: Button = _lobby_hide_button(e)
+	if hide_art != null:
+		row.add_child(hide_art)
 	var rl: Label = make_label(tr("готов") if rdy else tr("ждём"), 20, READY_COLOR if rdy else DIM_COLOR)
 	rl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(rl)

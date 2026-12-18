@@ -5400,8 +5400,16 @@ msgid "Нужно %d рыбок, а у тебя %d"
 msgstr "%d balık lazım, sende %d var"
 
 #: scripts/core/atelier.gd
+msgid "Показать рисунок"
+msgstr "Deseni göster"
+
+#: scripts/core/atelier.gd
 msgid "Рыбки не списались — попробуй ещё раз"
 msgstr "Balıklar düşülmedi — bir daha dene"
+
+#: scripts/core/atelier.gd
+msgid "Скрыть рисунок"
+msgstr "Deseni gizle"
 
 #: scripts/core/atelier.gd
 msgid "Такой блестящей нитки нет"
@@ -19057,6 +19065,10 @@ msgid "Глава короткая — сохранять её не нужно."
 msgstr "Bölüm kısa — kaydetmeye gerek yok."
 
 #: scripts/ui/pause_menu.gd
+msgid "Других котиков в игре пока нет."
+msgstr "Oyunda henüz başka kedi yok."
+
+#: scripts/ui/pause_menu.gd
 msgid "Забег не сохранён (%s). Выйти в меню?"
 msgstr "Oyun kaydedilmedi (%s). Menüye çıkılsın mı?"
 
@@ -19089,6 +19101,10 @@ msgid "Идёт запись прогона: %s"
 msgstr "Oyun kaydı alınıyor: %s"
 
 #: scripts/ui/pause_menu.gd
+msgid "КОТИКИ В ИГРЕ"
+msgstr "OYUNDAKİ KEDİLER"
+
+#: scripts/ui/pause_menu.gd
 msgid "Колесо мыши: вещи"
 msgstr "Fare tekerleği: eşyalar"
 
@@ -19103,6 +19119,10 @@ msgstr "Kedi geceyi atlattı! Üçünden birini seç."
 #: scripts/ui/pause_menu.gd
 msgid "Котик сам запрыгивает на ступеньку в одну клетку — или только по кнопке «прыжок»"
 msgstr "Kedi bir karelik basamağa kendi çıkar — ya da yalnızca “zıpla” düğmesiyle"
+
+#: scripts/ui/pause_menu.gd
+msgid "Котики в игре"
+msgstr "Oyundaki kediler"
 
 #: scripts/ui/pause_menu.gd
 msgid "МЕНЮ"
@@ -19209,6 +19229,22 @@ msgid "Пробу карты не записывали — её не остал�
 msgstr "Harita denemesi kaydedilmedi — ondan bir şey kalmadı."
 
 #: scripts/ui/pause_menu.gd
+msgid "Рисунки других котиков скрыты в настройках — не видно ни одного."
+msgstr "Başka kedilerin desenleri ayarlarda gizli — hiçbiri görünmüyor."
+
+#: scripts/ui/pause_menu.gd
+msgid "Рисунок котика %s скрыт — только у тебя на экране."
+msgstr "%s adlı kedinin deseni gizlendi — yalnızca senin ekranında."
+
+#: scripts/ui/pause_menu.gd
+msgid "Рисунок котика %s снова виден."
+msgstr "%s adlı kedinin deseni yeniden görünüyor."
+
+#: scripts/ui/pause_menu.gd
+msgid "Рисунок котика можно скрыть — только у тебя на экране. Котик и его ник останутся."
+msgstr "Bir kedinin desenini gizleyebilirsin — yalnızca senin ekranında. Kedi ve adı kalır."
+
+#: scripts/ui/pause_menu.gd
 msgid "Рыбок: %d — учи навыки у жителей Мурграда"
 msgstr "Balık: %d — yetenekleri Murgrad kedilerinden öğren"
 
@@ -19291,6 +19327,10 @@ msgstr "Kontroller"
 #: scripts/ui/pause_menu.gd
 msgid "Что делает колесо мыши: листает вещи внизу экрана или приближает и отдаляет"
 msgstr "Fare tekerleği ne yapar: ekranın altındaki eşyaları kaydırır ya da yakınlaştırıp uzaklaştırır"
+
+#: scripts/ui/pause_menu.gd
+msgid "без рисунка"
+msgstr "desensiz"
 
 #: scripts/ui/pause_menu.gd
 msgid "ещё {n} {dawns}"

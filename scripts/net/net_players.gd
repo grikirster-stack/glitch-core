@@ -76,6 +76,9 @@ var phantoms: NetPhantoms = null
 ## «Рисунки других котиков» на этом экране (ателье, docs/adr/0010-atelier.md): настройка
 ## устройства Atelier.read_show. Меняют через set_show_patterns — герои переодеваются сразу.
 var show_patterns: bool = true
+## «Скрыть рисунок этого котика» (ADR-010, § 7е): метки игроков, чьи рисунки на этом экране
+## скрыты по одному (Atelier.read_hidden). Меняют через toggle_hidden — герой переодевается сразу.
+var hidden_patterns: Dictionary = {}
 ## Игроку с рисунком сказали, что в этой игре рисунки выключены.
 var said_patterns_off: bool = false
 
@@ -89,6 +92,7 @@ func start(p_main: Node) -> void:
 	process_physics_priority = -10   # раньше героев: прокси получают ввод в этом же кадре
 	# Настройку игрока читает только настоящая игра: проверки от неё не зависят.
 	show_patterns = Atelier.read_show() if Game.bag_limit else true
+	hidden_patterns = Atelier.read_hidden() if Game.bag_limit else {}
 	Net.session_started.connect(_begin)
 	Net.session_ended.connect(_end)
 	Net.peer_joined.connect(_on_peer_joined)
@@ -153,9 +157,9 @@ func host_time() -> float:
 # ------------------------------------------------------------------ РИСУНКИ ИЗ АТЕЛЬЕ
 
 ## Рисунок, в котором на этом экране ходит игрок из списка. Игра рисунки не раздаёт или
-## на этом устройстве чужие рисунки скрыты — без рисунка.
+## на этом устройстве чужие рисунки скрыты — все или именно его — без рисунка.
 func chest_of(info: Dictionary) -> PackedByteArray:
-	if not Net.patterns_on() or not show_patterns:
+	if not shows(info):
 		return PackedByteArray()
 	return Atelier.decode(String(info.get("chest", "")))
 
@@ -170,9 +174,9 @@ func dna_of(info: Dictionary) -> int:
 
 
 ## Шапка из ателье (ADR-010, А4), в которой на этом экране ходит игрок из списка: как рисунок —
-## игра рисунки не раздаёт или чужие на этом устройстве скрыты, шапки нет.
+## игра рисунки не раздаёт или чужие на этом устройстве скрыты (все или его), шапки нет.
 func hat_of(info: Dictionary) -> PackedByteArray:
-	if not Net.patterns_on() or not show_patterns:
+	if not shows(info):
 		return PackedByteArray()
 	return Atelier.decode_hat(String(info.get("hat", "")))
 
@@ -239,6 +243,30 @@ func set_show_patterns(on: bool) -> void:
 		var h: Player = heroes[id]
 		if is_instance_valid(h) and Net.peers.has(id):
 			_dress(h, Net.peers[id])
+
+
+## Видны ли на этом экране рисунки игрока из списка: игра их раздаёт, чужие рисунки не скрыты
+## настройкой и не скрыт именно его (ADR-010, § 7е).
+func shows(info: Dictionary) -> bool:
+	return Net.patterns_on() and show_patterns and not Atelier.hides(hidden_patterns, info)
+
+
+## Скрыт ли рисунок игрока id по одному — «Скрыть рисунок» в паузе или в лобби.
+func is_hidden(id: int) -> bool:
+	return Net.peers.has(id) and Atelier.hides(hidden_patterns, Net.peers[id])
+
+
+## «Скрыть рисунок» / «Показать рисунок» у игрока id — только на этом экране: герой переодевается
+## сразу, фартуки его работников рисуются по новому списку сами. С меткой — запись в профиле
+## (переживёт новый ник и перезаход), без метки — до выхода из игры. true — теперь скрыт.
+func toggle_hidden(id: int) -> bool:
+	if id == Net.my_id() or not Net.peers.has(id):
+		return false
+	var now: bool = Atelier.toggle_hidden(hidden_patterns, Net.peers[id])
+	var h: Player = heroes.get(id) as Player
+	if h != null and is_instance_valid(h):
+		_dress(h, Net.peers[id])
+	return now
 
 
 # ------------------------------------------------------------------ ГЕРОИ

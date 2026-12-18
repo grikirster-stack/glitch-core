@@ -116,11 +116,14 @@ static func crew_of(place) -> Array:
 
 
 ## «Рисунки других котиков» на этом экране: скрыты — и на чужих фартуках их нет (NetPlayers сцены).
-static func _show_others() -> bool:
+## Скрыт рисунок именно этого игрока (ADR-010, § 7е) — и его фартуки простые.
+static func _show_art_of(e: Dictionary) -> bool:
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	var scene: Node = tree.current_scene if tree != null else null
 	var np = scene.get("net_players") if scene != null else null
-	return np == null or bool(np.get("show_patterns"))
+	if np == null:
+		return true
+	return bool(np.get("show_patterns")) and not Atelier.hides(np.get("hidden_patterns"), e)
 
 
 static func _peer_by_tag(tag: int) -> Dictionary:
@@ -131,9 +134,10 @@ static func _peer_by_tag(tag: int) -> Dictionary:
 	return {}
 
 
-## Полоски наряда работникам из записи списка игроков. Чужие рисунки скрыты на этом экране — пусто.
+## Полоски наряда работникам из записи списка игроков. Чужие рисунки скрыты на этом экране (все
+## или этого игрока) — пусто.
 static func _crew_of_entry(e: Dictionary) -> Array:
-	if e.is_empty() or not Net.patterns_on() or not _show_others():
+	if e.is_empty() or not Net.patterns_on() or not _show_art_of(e):
 		return []
 	var code: String = String(e.get("crew", ""))
 	if code == "":
