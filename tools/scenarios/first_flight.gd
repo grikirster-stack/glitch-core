@@ -15,6 +15,7 @@ func run() -> void:
 	_freight(false)
 	_freight(true)
 	_launch()
+	await _trial_gentle()
 	_rescue("light")
 	_rescue("bridge")
 	ok("кадр главы входит в лимит сети",max_packet <= NetCodec.MISSION_MAX,str(max_packet))
@@ -399,6 +400,33 @@ func _launch() -> void:
 	m.evaluate()
 	ok("победа только после посадки в снежном мире",Game.mission==m and World.biome==Biomes.SNOW and m.result==Mission.Result.WON)
 
+
+## Пробная тень — проба, а не засада (#1456): выходила в 15 клетках, добегала за полторы
+## секунды и била по 24 — котик падал за три-четыре секунды. Тень идёт к котику по-настоящему
+## (физика, тревога); за 4 с первый удар — не раньше двух секунд, а котик цел — не меньше 70.
+func _trial_gentle() -> void:
+	_start("post_launch")
+	_tap("shield","012")
+	_tap("west")
+	_tap("east")
+	var ship: Vector2i = Game.voyage.rocket_cell
+	World.set_tile(ship.x-4,ship.y,IDs.T.STEEL_WALL)
+	m.on_tick(0)
+	_tap("trial")
+	var invuln0: float = player.invuln
+	player.invuln = 0.0
+	player.hp = player.max_hp()
+	var first_hit := -1.0
+	var t := 0.0
+	for i in 240:
+		await get_tree().physics_frame
+		t += 1.0/60.0
+		if first_hit < 0.0 and player.hp < player.max_hp(): first_hit = t
+	ok("пробная тень: первый удар не раньше 2 с, за 4 с котик цел (≥ 70)", first_hit >= 2.0 and player.hp >= 70.0,
+			"удар на %.1f с, здоровье %d" % [first_hit, int(player.hp)])
+	player.invuln = invuln0
+	player.hp = player.max_hp()
+	if is_instance_valid(m.trial_enemy): m.trial_enemy.queue_free()
 
 func _rescue(selected: String) -> void:
 	_start("post_snow")
