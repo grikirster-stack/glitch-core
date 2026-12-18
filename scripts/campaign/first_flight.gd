@@ -417,6 +417,9 @@ func station_text(key: String) -> String:
 
 ## Надпись на единственной кнопке станции ("" — обычная).
 func button_label(key: String) -> String:
+	# Кнопка саней называет то же действие, что заголовок окна (#1439): из таблицы пульта
+	# всегда шло «Отпустить тормоз», и у едущих саней кнопка обещала отпустить отпущенное.
+	if key == "@sled": return "Отпустить тормоз" if brake else "Закрепить сани"   # i18n: таблица
 	return String(stations[key].button) if stations.has(key) else ""
 
 
