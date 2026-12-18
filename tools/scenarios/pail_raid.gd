@@ -7,6 +7,8 @@ extends ScenarioBase
 ##  * хозяину сказано, что делать; кража записана в книгу рыбок графой «тени»;
 ##  * прогнал тень (сирена, звон сторожа, импульс героя) или рассеял — она бросает рыбки:
 ##    они снова в копилке, запись в книге убавляется; копилки уже нет — рыбки хозяину в кошелёк;
+##  * тень с добычей — воришка: на котика не нападает, а убегает от него, но медленнее котика —
+##    догнал, импульс — рыбки снова в копилке;
 ##  * сторож у копилки возвращает унесённое своим звоном;
 ##  * копилку хозяина, которого нет в игре, тени не трогают;
 ##  * утром хозяину сказано, сколько унесли за ночь; счёт кражи переживает сохранение.
@@ -30,6 +32,7 @@ func run() -> void:
 	await _steal()
 	await _give_back()
 	await _impulse()
+	await _runs_away()
 	await _killed()
 	await _guard()
 	_limits()
@@ -123,6 +126,39 @@ func _impulse() -> void:
 			and shade.loot_fish == 0 and pail.fish == fish_mid + 1 and _lost() == 0 and shade.stun > 0.0,
 			"в копилке %d → %d, в книге %d" % [fish_mid, pail.fish, _lost()])
 	player.global_position = from
+	await _clear_shades()
+
+
+## Тень с добычей — воришка (docs/workers.md § 8): набрала рыбок — на котика не нападает, а
+## убегает от него; котик быстрее — догнал, импульс, и рыбки снова в копилке.
+func _runs_away() -> void:
+	var pail: FishPail = _pail()
+	var home: Vector2 = player.global_position
+	var shade: Phantom = await _shade_at(pail)
+	var one: bool = await wait_until(func() -> bool: return shade.loot_fish == 1, 3.0)
+	shade._drain_t = 0.1
+	var full: bool = await wait_until(func() -> bool:
+		return shade.loot_fish == Balance.SHADE_FISH_CARRY and shade.target_machine == null, 3.0)
+	var fish_mid: int = pail.fish
+	var strikes0: int = shade.strikes
+	# Котик подходит к тени слева — она бежит вправо, по коридору.
+	player.global_position = Vector2(shade.global_position.x - 64.0, home.y)
+	var d0: float = shade.global_position.distance_to(player.global_position)
+	var ran: bool = await wait_until(func() -> bool: return int(shade.state) == Phantom.St.FLEE, 2.0)
+	await wait(0.6)
+	var d1: float = shade.global_position.distance_to(player.global_position)
+	ok("тень с рыбками на котика не нападает, а убегает от него", one and full and ran and d1 > d0 + 24.0
+			and shade.strikes == strikes0 and shade.loot_fish == Balance.SHADE_FISH_CARRY,
+			"было %.0f px, стало %.0f, ударов %d" % [d0, d1, shade.strikes - strikes0])
+	ok("бежит медленнее котика: его можно догнать", shade._move_speed(0.0) < Player.SPEED,
+			"%.0f px/с против %.0f" % [shade._move_speed(0.0), Player.SPEED])
+	player.global_position = Vector2(shade.global_position.x - 48.0, home.y)
+	player.emp_cd = 0.0
+	player._empulse()
+	ok("догнал и дал импульс — тень бросила рыбки, они снова в копилке", shade.loot_fish == 0
+			and pail.fish == fish_mid + Balance.SHADE_FISH_CARRY and _lost() == 0,
+			"в копилке %d → %d, в книге %d" % [fish_mid, pail.fish, _lost()])
+	player.global_position = home
 	await _clear_shades()
 
 
