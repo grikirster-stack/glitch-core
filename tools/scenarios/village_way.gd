@@ -267,16 +267,25 @@ func _burrow() -> void:
 			and l.y <= vc.y - World.VILLAGE_WAY_TOP and World.is_solid_cell(Vector2i(l.x, room.position.y)),
 			"лиана %s, пол норы %d" % [l, room.position.y])
 	player.hp = player.max_hp()
-	# С улицы — в нору: шаг в колодец, вниз по лиане.
-	stand_at_cell(Vector2i(l.x + 1, vc.y - 1))
+	# Мимо колодца по улице: крышка держит, котик не проваливается в нору (#1424). Раньше колодец
+	# был открытой дырой, а глава 2 гоняет котика мимо него туда и обратно.
+	stand_at_cell(Vector2i(l.x + 2, vc.y - 1))
 	await wait(0.2)
-	hold(KEY_S)
 	hold(KEY_A)
+	var past: bool = await wait_until(func() -> bool:
+		return player.on_ground and World.world_to_cell(player.global_position).x <= l.x - 3, 3.0)
+	release(KEY_A)
+	ok("нора: по улице мимо колодца — котик идёт по крышке и не проваливается", past and _feet().y == vc.y
+			and is_equal_approx(player.hp, player.max_hp()), "котик над клеткой %s, улица %d" % [_feet(), vc.y])
+	# С улицы — в нору: встал на крышку, «вниз» — и по лиане к разведчику.
+	stand_at_cell(Vector2i(l.x, vc.y - 1))
+	await wait(0.3)
+	ok("нора: на крышке колодца — подсказка уступа «вниз»", player.on_ledge and player.on_ground, str(_feet()))
+	hold(KEY_S)
 	var grabbed: bool = await wait_until(func() -> bool:
 		return player.on_liana(), 3.0)
 	var down: bool = await wait_until(func() -> bool:
 		return player.on_ground and _feet().y == room.position.y, 8.0)
-	release(KEY_A)
 	release(KEY_S)
 	ok("нора: с улицы по лиане — к разведчику, целым", grabbed and down and is_equal_approx(player.hp, player.max_hp()),
 			"схватился %s, котик над клеткой %s, здоровье %.0f" % [grabbed, _feet(), player.hp])

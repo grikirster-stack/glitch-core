@@ -191,7 +191,7 @@ func _cabin() -> void:
 	UI.hud.clear_notes()
 	await _tap_e()
 	ok("E — стопка ушла в отсек героя, из рюкзака её нет, сказано", v.hold.list_of(_uid) == [[IDs.I.RUBBER, 6]]
-			and player.inv.count_of(IDs.I.RUBBER) == 0 and note_has("Положил в трюм: Резиновый блок ×6"),
+			and player.inv.count_of(IDs.I.RUBBER) == 0 and note_has("В трюме: Резиновый блок ×6"),
 			"%s, в рюкзаке %d" % [str(v.hold.list_of(_uid)), player.inv.count_of(IDs.I.RUBBER)])
 	_english()
 	for e in [[IDs.I.GLASS, 20], [IDs.I.COAL, 10], [IDs.I.IRON_INGOT, 5]]:
@@ -224,7 +224,7 @@ func _cabin() -> void:
 	await _tap_e()
 	ok("E с пустой лапой — всё назад в рюкзак, отсек пуст, сказано", v.hold.list_of(_uid).is_empty()
 			and player.inv.count_of(IDs.I.RUBBER) == 9 and player.inv.count_of(IDs.I.GLASS) >= 20
-			and note_has("Забрал из трюма всё: 4 стопки"), str(v.hold.list_of(_uid)))
+			and note_has("Из трюма — всё тебе: 4 стопки"), str(v.hold.list_of(_uid)))
 	player.inv.remove_id(IDs.I.GLASS, player.inv.count_of(IDs.I.GLASS))
 	_give(IDs.I.RUBBER, 6)
 	await _tap_e()
@@ -246,7 +246,7 @@ func _english() -> void:
 	select_empty_slot()
 	lines.append(v.hold_hint(player))
 	lines.append(Tr.s(WorldHold.why(IDs.I.CUSTOM_0)))
-	lines.append(Tr.shown(Tr.pack("Положил в трюм: {item} ×{n}. Полетишь в другой мир — груз полетит с тобой.",
+	lines.append(Tr.shown(Tr.pack("В трюме: {item} ×{n}. Полетишь в другой мир — груз полетит с тобой.",
 			{"item": Tr.word(DB.item_name(IDs.I.RUBBER)), "n": 6})))
 	lines.append(Tr.shown(Tr.pack("В трюме котолёта твой груз: {n} {stacks}. Зайди в кабину — E у ящика «Трюм».",
 			{"n": 2, "stacks": Tr.plural(2, ["стопка", "стопки", "стопок"])})))

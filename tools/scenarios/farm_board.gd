@@ -371,7 +371,7 @@ func _buildings() -> void:
 	rod.fish_cap = 20
 	var water: Dictionary = _line("РЫБА", "Вода у удочки")
 	ok("вода у удочки: запас рыбы", int(water["mark"]) == FarmBoard.Mark.OK and String(water["text"]) == "рыбы 14 из 20", str(water))
-	ok("свободная удочка — рыбачь сам или найми", String(_line("РАБОТНИКИ", "Удочка")["text"]).contains("рыбачь сам"))
+	ok("свободная удочка — рыбачь своими лапами или найми", String(_line("РАБОТНИКИ", "Удочка")["text"]).contains("рыбачь своими лапами"))
 	rod.fish_n = 1
 	ok("рыбы меньше двух — «?»: не клюёт", int(_line("РЫБА", "Вода у удочки")["mark"]) == FarmBoard.Mark.ASK
 			and String(_line("РЫБА", "Вода у удочки")["text"]).contains("не клюёт"))

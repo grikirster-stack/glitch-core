@@ -29,7 +29,7 @@ func run() -> void:
 			"клеток %.1f, урон %.0f (ждали %.0f)" % [player.last_fall_tiles, player.last_fall_damage, want])
 	ok("здоровье убавилось на урон", absf(Player.MAX_HP - player.hp - player.last_fall_damage) < 0.5,
 			"здоровье %.0f" % player.hp)
-	ok("уведомление «Ой! Упал с высоты 12 клеток: −36»", note_has("Упал с высоты 12 клеток: −36"), _last_note())
+	ok("уведомление «Ой! Падение с высоты 12 клеток: −36»", note_has("Падение с высоты 12 клеток: −36"), _last_note())
 	ok("герой жив", not player.dead)
 
 	# Вода на дне: две клетки.

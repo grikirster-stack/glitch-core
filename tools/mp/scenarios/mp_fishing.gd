@@ -115,7 +115,7 @@ func run_client(_i: int) -> void:
 	var fish0: int = Profile.read_fish()
 	await _press_e()
 	var cast: bool = await wait_until(func() -> bool: return rod.cast == WorkRod.Cast.CAST, WAIT)
-	ok("c0: E закинуло удочку — поплавок на воде, сказано ждать", at_rod and cast and note_has("Закинул удочку")
+	ok("c0: E закинуло удочку — поплавок на воде, сказано ждать", at_rod and cast and note_has("Удочка заброшена")
 			and rod.logic_hint().begins_with("Жди"), "«%s»" % rod.logic_hint())
 	await barrier("cast")
 	await barrier("bite", -1, 40.0)
@@ -125,7 +125,7 @@ func run_client(_i: int) -> void:
 	ok("c0: клюёт — видно клиенту, подсказка зовёт тянуть", bite and pull, "«%s»" % UI.hud.hint_text)
 	await _press_e()
 	var caught: bool = await wait_until(func() -> bool: return Profile.read_fish() == fish0 + 1 and rod.fish_n == 3, WAIT)
-	ok("c0: вытянул — рыбка в своём кошельке, в пруду три, виден всплеск", caught and note_has("Поймал рыбку"),
+	ok("c0: вытянул — рыбка в своём кошельке, в пруду три, виден всплеск", caught and note_has("Рыбка поймана"),
 			"рыбок %d → %d, рыб %d" % [fish0, Profile.read_fish(), rod.fish_n])
 	await barrier("caught")
 	# Рано: закинул и сразу дёрнул.

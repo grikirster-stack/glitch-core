@@ -2087,6 +2087,11 @@ msgstr "Meteor"
 msgid "Компот"
 msgstr "Hoşaf"
 
+#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
+#: scripts/autoload/lore.gd
+msgid "Копать тяжело — съешь вишню. Совсем тяжело — ложись спать: сонный котик копает медленно."
+msgstr "Kazmaktan yorulduysan bir kiraz ye. Çok yorulduysan uyu: uykulu kedi yavaş kazar."
+
 #. строка итогов победы: {#day|days|days} — слово по числу {n}; смена — day
 #: scripts/autoload/lore.gd
 msgid "Котик выбивался из сил {n} {#раз|раза|раз}."
@@ -2522,7 +2527,7 @@ msgstr "Şakıyan"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Правило простое: потерялся — стой на месте и звони. Тебя найдут."
+msgid "Правило простое: заблудишься — стой на месте и звони. Тебя найдут."
 msgstr "Kural basit: kaybolursan olduğun yerde dur ve zil çal. Seni buluruz."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
@@ -2851,11 +2856,6 @@ msgstr "Bıyık"
 #: scripts/autoload/lore.gd
 msgid "Усатов"
 msgstr "Bıyıklı"
-
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
-msgid "Устал копать — съешь вишню. Очень устал — ложись спать: сонный котик копает медленно."
-msgstr "Kazmaktan yorulduysan bir kiraz ye. Çok yorulduysan uyu: uykulu kedi yavaş kazar."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -6732,7 +6732,7 @@ msgid "Руда"
 msgstr "Cevher"
 
 #: scripts/core/editor_palette.gd
-msgid "Семечки: посадил — и дерево уже выросло"
+msgid "Семечки: посадишь — и дерево уже выросло"
 msgstr "Tohumlar: dik — ağaç hemen büyür"
 
 #: scripts/core/editor_palette.gd
@@ -6749,7 +6749,7 @@ msgid "{name}: «Спасибо!» Наряд видел весь Мурград
 msgstr "{name}: “Sağ ol!” Bütün Murgrad kıyafetini gördü"
 
 #: scripts/core/fashion_show.gd
-msgid "Бип-мяу! На моей звезде такого нет. Спасибо, что показал!"
+msgid "Бип-мяу! На моей звезде такого нет. Спасибо за показ!"
 msgstr "Bip-miyav! Benim yıldızımda böylesi yok. Gösterdiğin için teşekkürler!"
 
 #: scripts/core/fashion_show.gd
@@ -6757,11 +6757,11 @@ msgid "Звёзды так не сияют, как твой наряд! Спас
 msgstr "Yıldızlar bile kıyafetin kadar parlamıyor! Teşekkürler!"
 
 #: scripts/core/fashion_show.gd
-msgid "Клац! Красота, как из кузни. Спасибо, что показал!"
+msgid "Клац! Красота, как из кузни. Спасибо за показ!"
 msgstr "Çın! Demirhaneden çıkmış gibi güzel. Gösterdiğin için teşekkürler!"
 
 #: scripts/core/fashion_show.gd
-msgid "Мур-мур, как цветочек! Спасибо, что показал!"
+msgid "Мур-мур, как цветочек! Спасибо за показ!"
 msgstr "Mır mır, çiçek gibi! Gösterdiğin için teşekkürler!"
 
 #: scripts/core/fashion_show.gd
@@ -6773,7 +6773,7 @@ msgid "Наряд мира «{name}» — в ателье, среди схем"
 msgstr "“{name}” dünya kıyafeti — Terzihanede, desenlerde"
 
 #: scripts/core/fashion_show.gd
-msgid "Ой, какой наряд! Сама бы такой вышила. Спасибо, что показал!"
+msgid "Ой, какой наряд! Сама бы такой вышила. Спасибо за показ!"
 msgstr "Aa, ne güzel kıyafet! Böylesini ben de işlerdim. Gösterdiğin için teşekkürler!"
 
 #: scripts/core/fashion_show.gd
@@ -7171,7 +7171,7 @@ msgid "Выключатель для луча: E — пропустить или
 msgstr "Işın anahtarı: E — geçir ya da kes"
 
 #: scripts/core/item_notes.gd
-msgid "Выкопал клетку рядом с лавой — лава может натечь в ямку: отойди"
+msgid "Выкопаешь клетку рядом с лавой — лава может натечь в ямку: отойди"
 msgstr "Lavın yanını mı kazdın? Lav çukura akabilir: geri çekil"
 
 #: scripts/core/item_notes.gd
@@ -7711,7 +7711,7 @@ msgid "Открыта, пока в неё светит луч. Для автод
 msgstr "İçine ışın tutuldukça açık. Otomatik kapı ve kilitler için"
 
 #: scripts/core/item_notes.gd
-msgid "Отошёл на {stall_at} клеток (с работниками — на {stall_self}) — приходят только за тем, что в сундуке"
+msgid "Отойдёшь на {stall_at} клеток (с работниками — на {stall_self}) — приходят только за тем, что в сундуке"
 msgstr "{stall_at} kare uzaklaşınca (işçiyle {stall_self}) yalnızca sandıktaki için gelirler"
 
 #: scripts/core/item_notes.gd
@@ -7747,7 +7747,7 @@ msgid "Поверни счётчик — сменится основание: 10
 msgstr "Sayacı çevir — taban değişir: 10, 2, 8 ya da 16 rakam. 9'dan sonra A–F harfleri gelir"
 
 #: scripts/core/item_notes.gd
-msgid "Повернулся — повернул и луч. Что луч осветил, так и останется открытым на карте"
+msgid "Повернёшься — повернётся и луч. Что луч осветил, так и останется открытым на карте"
 msgstr "Dönünce ışın da döner. Işığın aydınlattığı yer haritada açık kalır"
 
 #: scripts/core/item_notes.gd
@@ -7871,7 +7871,7 @@ msgid "Прозрачный блок для окон. Нужно зеркала�
 msgstr "Pencere için şeffaf blok. Aynalara, prizmalara ve lambalara gerekir"
 
 #: scripts/core/item_notes.gd
-msgid "Промахнулся — она воткнётся снова, подбери. От резины звёздочка отскакивает"
+msgid "Промахнёшься — она воткнётся снова, подбери. От резины звёздочка отскакивает"
 msgstr "Iskalarsan yine saplanır, al. Kauçuktan yıldız seker"
 
 #: scripts/core/item_notes.gd
@@ -7895,7 +7895,7 @@ msgid "Пружинит и бережёт от ушибов. Держи прыж
 msgstr "Yaylanır, düşmeyi yumuşatır. Zıplamayı tut — daha yükseğe; üç kat — daha yükseğe"
 
 #: scripts/core/item_notes.gd
-msgid "Прыгучий блок: упал на шляпку — подбросило вверх"
+msgid "Прыгучий блок: прыгнешь на шляпку — подбросит вверх"
 msgstr "Zıplatan blok: şapkaya düştün mü yukarı fırlatır"
 
 #: scripts/core/item_notes.gd
@@ -8163,7 +8163,7 @@ msgid "Улучшай по цепочке: медная и 3 железных с
 msgstr "Sırayla geliştir: bakır + 3 demir külçe = demir; demir + 3 kristal = kristal"
 
 #: scripts/core/item_notes.gd
-msgid "Упал на резину — подбросит. Держи прыжок — с каждым разом выше; вниз (S, джойстик) — сесть"
+msgid "Упадёшь на резину — подбросит. Держи прыжок — всё выше; вниз (S, джойстик) — сесть"
 msgstr "Kauçuğa düşen zıplar. Zıplamayı tut — her seferinde yükseğe; aşağı (S, joystick) — dur"
 
 #: scripts/core/item_notes.gd
@@ -8171,7 +8171,7 @@ msgid "Урожай споровой грядки. Из двух волокон 
 msgstr "Spor tarhının ürünü. İki liften dört panel"
 
 #: scripts/core/item_notes.gd
-msgid "Успел, пока полоска зелёная, — рыбки и сердечко. Сердечки копятся в звёзды хозяйства"
+msgid "Успеешь, пока полоска зелёная, — рыбки и сердечко. Сердечки копятся в звёзды хозяйства"
 msgstr "Şerit yeşilken yetiştin — balık ve bir kalp. Kalpler çiftlik yıldızına dönüşür"
 
 #: scripts/core/item_notes.gd
@@ -9070,7 +9070,7 @@ msgid "С птицы упало перо! Возьми его в лапу и т�
 msgstr "Kuştan tüy düştü! Eline al ve “inşa” modunda dokun — uçarsın."
 
 #: scripts/entities/city_cat.gd
-msgid "Видел часы на ратуше? Идут как надо!"
+msgid "А часы на ратуше? Идут как надо!"
 msgstr "Belediye binasının saatini gördün mü? Tıkır tıkır işliyor!"
 
 #: scripts/entities/city_cat.gd
@@ -9393,7 +9393,7 @@ msgid "Объявление: «Потерялся красный клубок. �
 msgstr "İlan: “Kırmızı yumak kayboldu. Bulana oyuncakçıdan mır-teşekkür.”"
 
 #: scripts/entities/house_interior.gd
-msgid "Объявление: «Часы на башне идут верно. Не веришь — поднимись и посмотри сам»."
+msgid "Объявление: «Часы на башне идут верно. Не веришь — поднимись и проверь»."
 msgstr "İlan: “Kule saati doğru çalışıyor. İnanmıyorsan çık da kendin bak.”"
 
 #: scripts/entities/house_interior.gd
@@ -9995,6 +9995,10 @@ msgid "Дюжина перьев! Из них можно сшить элитры
 msgstr "On iki tüy! Onlardan elytra dikebilirsin — çantayı aç, tarif orada."
 
 #: scripts/entities/player.gd
+msgid "Желание загадано? Только никому не говори!"
+msgstr "Dilek tuttun mu? Kimseye söyleme!"
+
+#: scripts/entities/player.gd
 msgid "Забрано: %s"
 msgstr "Alındı: %s"
 
@@ -10017,10 +10021,6 @@ msgstr "“%s” al: [E] ile aç ve her şeyi çıkar — hızlı sıranın üst
 #: scripts/entities/player.gd
 msgid "Забрать «%s»: открой [E] и вынь всё, потом наведи и нажми X"
 msgstr "“%s” al: [E] ile aç ve her şeyi çıkar, sonra nişan al ve X'e bas"
-
-#: scripts/entities/player.gd
-msgid "Загадал? Только никому не говори!"
-msgstr "Dilek tuttun mu? Kimseye söyleme!"
 
 #: scripts/entities/player.gd
 msgid "Загружено: %s"
@@ -10176,7 +10176,7 @@ msgid "Метка базы перенесена на этот сундук."
 msgstr "Üs işareti bu sandığa taşındı."
 
 #: scripts/entities/player.gd
-msgid "Мох Мурграда мягкий — упал и не ушибся!"
+msgid "Мох Мурграда мягкий — и ни царапинки!"
 msgstr "Murgrad yosunu yumuşak — düştün ve incinmedin!"
 
 #: scripts/entities/player.gd
@@ -10188,7 +10188,7 @@ msgid "Мур-р… Котик уснул на лежанке. Проснуть�
 msgstr "Mırr… Kedi yatağında uyudu. Uyanmak için — %s"
 
 #: scripts/entities/player.gd
-msgid "Мягкие подушечки: упал с %d клеток и не ушибся!"
+msgid "Мягкие подушечки: с %d клеток — и ни царапинки!"
 msgstr "Yumuşak Patiler: %d kareden düştün ve incinmedin!"
 
 #: scripts/entities/player.gd
@@ -10224,7 +10224,7 @@ msgid "Огнеупорные усы: лава жжёт вдвое слабее.
 msgstr "Yanmaz Bıyıklar: lav yarı yarıya az yakar. Yine de dışarı atla!"
 
 #: scripts/entities/player.gd
-msgid "Ой! Упал с высоты %d клеток: −%d здоровья"
+msgid "Ой! Падение с высоты %d клеток: −%d здоровья"
 msgstr "Ay! %d kare yüksekten düştün: −%d sağlık"
 
 #: scripts/entities/player.gd
@@ -10260,7 +10260,7 @@ msgid "Перо погасло — ты снова котик. Пёрышко о
 msgstr "Tüy söndü — yine kedisin. Tüy seni yumuşakça indirir."
 
 #: scripts/entities/player.gd
-msgid "Под Большим деревом мягко: листва — упал и не ушибся!"
+msgid "Под Большим деревом мягко: листва — и ни царапинки!"
 msgstr "Büyük Ağaç'ın altı yumuşak: yapraklar — düştün ve incinmedin!"
 
 #: scripts/entities/player.gd
@@ -10360,7 +10360,7 @@ msgid "Радуга! Крылатая кошка расправила крыль
 msgstr "Gökkuşağı! Kanatlı Kedi kanatlarını açtı — dileğin gerçekleşti: %s!"
 
 #: scripts/entities/player.gd
-msgid "Резина мягкая — упал с %d клеток и не ушибся!"
+msgid "Резина мягкая — с %d клеток, и ни царапинки!"
 msgstr "Kauçuk yumuşak — %d kareden düştün ve incinmedin!"
 
 #: scripts/entities/player.gd
@@ -10497,11 +10497,11 @@ msgid "Ты мышка! Беги: тени тебя не замечают. Ла�
 msgstr "Faresin! Koş: gölgeler seni fark etmiyor. Patiler küçük — kazmak da kurmak da yok."
 
 #: scripts/entities/player.gd
-msgid "Ты мячик! Скачешь сам: держи «прыжок» — выше, вниз — катиться. Друзья могут пнуть. Полминуты."
+msgid "Ты мячик! Скачи: держи «прыжок» — выше, вниз — катиться. Друзья могут пнуть. Полминуты."
 msgstr "Topsun! Kendi zıplarsın: “zıpla”yı basılı tut — daha yükseğe, aşağı — yuvarlan. Arkadaşların sana tekme atabilir. Yarım dakika."
 
 #: scripts/entities/player.gd
-msgid "Ты мячик! Скачешь сам: держи пробел — выше, S — катиться. Друзья могут пнуть. Полминуты."
+msgid "Ты мячик! Скачи: держи пробел — выше, S — катиться. Друзья могут пнуть. Полминуты."
 msgstr "Topsun! Kendi zıplarsın: boşluğu basılı tut — daha yükseğe, S — yuvarlan. Arkadaşların sana tekme atabilir. Yarım dakika."
 
 #: scripts/entities/player.gd
@@ -10558,7 +10558,7 @@ msgid "Шейпер лепит только снег: снежный блок, �
 msgstr "Şekillendirici yalnızca kara şekil verir: kar bloğu, rampa, yarım blok (kar, kar dünyasında kazılır)"
 
 #: scripts/entities/player.gd
-msgid "Шляпка гриба мягкая — упал и не ушибся!"
+msgid "Шляпка гриба мягкая — и ни царапинки!"
 msgstr "Mantar şapkası yumuşak — düştün ve incinmedin!"
 
 #: scripts/entities/player.gd
@@ -10757,11 +10757,11 @@ msgid "НАЖАТЬ КРАСНУЮ КНОПКУ"
 msgstr "KIRMIZI DÜĞMEYE BAS"
 
 #: scripts/entities/rocket_cabin.gd
-msgid "Пристегнулся! Все на борту — жми красную кнопку!"
+msgid "Ремни пристёгнуты! Все на борту — жми красную кнопку!"
 msgstr "Kemerini taktın! Herkes içeride — kırmızı düğmeye bas!"
 
 #: scripts/entities/rocket_cabin.gd
-msgid "Пристегнулся! На борту %d из %d — ждём: %s."
+msgid "Ремни пристёгнуты! На борту %d из %d — ждём: %s."
 msgstr "Kemerini taktın! İçeride %d / %d — beklenen: %s."
 
 #. что сделать у вещи в кабине котолёта, после «[E] — »
@@ -10788,11 +10788,11 @@ msgid "сесть в кресло"
 msgstr "koltuğa otur"
 
 #: scripts/entities/shuriken.gd
-msgid "Звёздочка воткнулась рядом! Подойди — заберёшь её, а потом брось сам."
-msgstr "Yakına bir yıldız saplandı! Git al, sonra kendin fırlat."
+msgid "Звёздочка воткнулась рядом! Подойди — заберёшь её и бросишь снова."
+msgstr "Yakına bir yıldız saplandı! Git al, sonra yine fırlat."
 
 #: scripts/entities/toy_ball.gd
-msgid "Набил мячик {n} {times} подряд!"
+msgid "Мячик подлетел {n} {times} подряд!"
 msgstr "Topu art arda {n} {times} sektirdin!"
 
 #: scripts/entities/toy_ball.gd
@@ -10802,11 +10802,11 @@ msgstr[0] "kez"
 msgstr[1] "kez"
 
 #: scripts/entities/water_life.gd
-msgid "Поймал рачка! %s"
+msgid "Рачок пойман! %s"
 msgstr "Kerevit tuttun! %s"
 
 #: scripts/entities/water_life.gd
-msgid "Поймал рыбку! %s"
+msgid "Рыбка поймана! %s"
 msgstr "Balık tuttun! %s"
 
 #: scripts/entities/water_life.gd
@@ -10830,7 +10830,7 @@ msgid "В луже у лагеря плавает рыбка — подойди 
 msgstr "Kamptaki su birikintisinde bir balık yüzüyor — yaklaş ve patinle yakala [E]!"
 
 #: scripts/entities/yard_neighbour.gd
-msgid "Видал батут слева от лагеря? Держи прыжок — улетишь выше домика!"
+msgid "Видишь батут слева от лагеря? Держи прыжок — улетишь выше домика!"
 msgstr "Kampın solundaki trambolini gördün mü? Zıplamayı tut — evden de yükseğe uçarsın!"
 
 #: scripts/entities/yard_neighbour.gd
@@ -12019,12 +12019,12 @@ msgid "[E] — ракета в пути, вернётся на рассвете"
 msgstr "[E] — roket yolda, şafakta döner"
 
 #: scripts/machines/mail_pad.gd
-msgid "Забрал из почтового ящика: %s."
-msgstr "Posta kutusundan alındı: %s."
-
-#: scripts/machines/mail_pad.gd
 msgid "И ещё пришлют из его излишков: %s × %d."
 msgstr "Komşu fazlasından da gönderecek: %s × %d."
+
+#: scripts/machines/mail_pad.gd
+msgid "Из почтового ящика — в кошелёк: %s."
+msgstr "Posta kutusundan kesene: %s."
 
 #: scripts/machines/mail_pad.gd
 msgid "Первая посылка: %s! Новая отметка в книге товаров."
@@ -12039,11 +12039,11 @@ msgid "Площадка закрыта: работает другая твоя"
 msgstr "Rampa kapalı: başka bir rampan çalışıyor"
 
 #: scripts/machines/mail_pad.gd
-msgid "Площадка ничья. Сними её и поставь сам — тогда почта будет твоей."
+msgid "Площадка ничья. Сними её и поставь заново — тогда почта будет твоей."
 msgstr "Bu rampa sahipsiz. Sök ve kendin kur — o zaman posta senin olur."
 
 #: scripts/machines/mail_pad.gd
-msgid "Площадка ничья: сними и поставь сам"
+msgid "Площадка ничья: сними и поставь заново"
 msgstr "Sahipsiz rampa: sök ve kendin kur"
 
 #: scripts/machines/mail_pad.gd
@@ -12516,7 +12516,7 @@ msgid "В этом краю дождя нет"
 msgstr "Bu diyarda yağmur yok"
 
 #: scripts/machines/rain_barrel.gd
-msgid "Набрал ведро воды. В бочке осталось: %d из %d."
+msgid "Ведро воды набрано. В бочке осталось: %d из %d."
 msgstr "Kova doldu. Fıçıda kalan: %d / %d."
 
 #: scripts/machines/rain_barrel.gd
@@ -12856,11 +12856,11 @@ msgid "Прилавок закрыт: хозяин далеко. Покупат�
 msgstr "Tezgâh kapalı: sahibi uzakta. Alıcılar sahibi yakındayken — ya da tezgâha bir işçi geçebiliyorken gelir."
 
 #: scripts/machines/stall.gd
-msgid "Прилавок ничей. Сними его и поставь сам — тогда к тебе придут покупатели."
+msgid "Прилавок ничей. Сними его и поставь заново — тогда к тебе придут покупатели."
 msgstr "Tezgâh sahipsiz. Sök ve kendin kur — o zaman alıcılar sana gelir."
 
 #: scripts/machines/stall.gd
-msgid "Прилавок ничей: сними и поставь сам"
+msgid "Прилавок ничей: сними и поставь заново"
 msgstr "Sahipsiz tezgâh: sök ve kendin kur"
 
 #: scripts/machines/stall.gd
@@ -12928,7 +12928,7 @@ msgid "Гол! В этих воротах уже {n}."
 msgstr "Gol! Bu kalede artık {n}."
 
 #: scripts/machines/toy_goal.gd
-msgid "Гол! Забил {who}. В этих воротах уже {n}."
+msgid "Гол! Удар — {who}. В этих воротах уже {n}."
 msgstr "Gol! Atan: {who}. Bu kalede artık {n}."
 
 #: scripts/machines/toy_goal.gd
@@ -13303,10 +13303,6 @@ msgid "Жди: поплавок нырнёт — жми [E]"
 msgstr "Bekle: şamandıra dalınca [E]'ye bas"
 
 #: scripts/machines/work_rod.gd
-msgid "Закинул удочку! Жди: поплавок нырнёт — сразу жми [E]."
-msgstr "Olta atıldı! Bekle: şamandıra dalınca hemen [E]'ye bas."
-
-#: scripts/machines/work_rod.gd
 msgid "Кормить некого: в воде у удочки рыбы нет."
 msgstr "Beslenecek kimse yok: oltanın yanındaki suda balık yok."
 
@@ -13319,10 +13315,6 @@ msgid "Не клюёт: %s. Дай ей подрасти — рыба размн
 msgstr "Balık vurmuyor: %s. Büyümesini bekle — balık kendi çoğalır, ama boş gölde çoğalacak balık yok."
 
 #: scripts/machines/work_rod.gd
-msgid "Поймал рыбку! В воде осталось: %s."
-msgstr "Balık tuttun! Suda kalan: %s."
-
-#: scripts/machines/work_rod.gd
 msgid "Рано! Леска смотана. Закинь снова и жди, пока поплавок нырнёт."
 msgstr "Erken! Misina sarıldı. Yeniden at ve şamandıranın dalmasını bekle."
 
@@ -13333,6 +13325,10 @@ msgstr "Balıklar tok: yem %d sn daha yeter."
 #: scripts/machines/work_rod.gd
 msgid "Рыба сыта: растёт вдвое быстрее"
 msgstr "Balıklar tok: iki kat hızlı büyüyor"
+
+#: scripts/machines/work_rod.gd
+msgid "Рыбка поймана! В воде осталось: %s."
+msgstr "Balık tuttun! Suda kalan: %s."
 
 #: scripts/machines/work_rod.gd
 msgid "Рыбка — в ведре с водой! Выпусти её в свой пруд: двух хватит, чтобы он ожил."
@@ -13359,15 +13355,19 @@ msgid "Тут мелко: рыбе нужно хотя бы %d клеток во
 msgstr "Burası sığ: balığa en az %d kare su gerek."
 
 #: scripts/machines/work_rod.gd
+msgid "Удочка заброшена! Жди: поплавок нырнёт — сразу жми [E]."
+msgstr "Olta atıldı! Bekle: şamandıra dalınca hemen [E]'ye bas."
+
+#: scripts/machines/work_rod.gd
 msgid "Удочка занята: рыбачит другой котик."
 msgstr "Olta dolu: başka bir kedi balık tutuyor."
 
 #: scripts/machines/work_rod.gd
-msgid "Удочка: рыбачь сам (E) или расколдуй ночью котика-ниндзя — он останется рыбаком и будет носить рыбки в копилку.%s"
+msgid "Удочка: рыбачь своими лапами (E) или расколдуй ночью котика-ниндзя — он останется рыбаком и будет носить рыбки в копилку.%s"
 msgstr "Olta: kendin balık tut (E) ya da gece bir ninja kedinin büyüsünü boz — balıkçı olarak kalır, balıkları kumbaraya taşır.%s"
 
 #: scripts/machines/work_rod.gd
-msgid "Удочка: рыбачь сам (E) — или подожди: свободный работник придёт рыбачить сам и будет носить рыбки в копилку.%s"
+msgid "Удочка: рыбачь своими лапами (E) — или подожди: свободный работник придёт рыбачить сам и будет носить рыбки в копилку.%s"
 msgstr "Olta: kendin balık tut (E) — ya da bekle: boştaki bir işçi gelip balık tutar, balıkları kumbaraya taşır.%s"
 
 #: scripts/machines/work_rod.gd
@@ -15065,7 +15065,7 @@ msgid "бежать"
 msgstr "koş"
 
 #: scripts/ui/controls_help.gd
-msgid "бежать: нажал — бежит, ещё раз — идёт"
+msgid "бежать: нажмёшь — бежит, ещё раз — идёт"
 msgstr "koş: bastın — koşar, bir daha — yürür"
 
 #: scripts/ui/controls_help.gd
@@ -16237,6 +16237,10 @@ msgid "Копай тапом по земле"
 msgstr "Kazmak için yere dokun"
 
 #: scripts/ui/hud.gd
+msgid "Котик без сил… силы возвращаются: %d %%"
+msgstr "Kedi bitkin… güç topluyor: %%%d"
+
+#: scripts/ui/hud.gd
 msgid "Котик засыпает на ходу! Скорее на лежанку"
 msgstr "Kedi ayakta uyuyor! Hemen kedi yatağına"
 
@@ -16638,10 +16642,6 @@ msgstr "Kızak karda gider — bir yokuş bul"
 #: scripts/ui/hud.gd
 msgid "Санки, лыжи и доска едут по снегу — найди снежную горку"
 msgstr "Kızak, kayak ve snowboard karda gider — karlı bir yokuş bul"
-
-#: scripts/ui/hud.gd
-msgid "Свалился с ног… сил набирается: %d %%"
-msgstr "Yığıldı… güç topluyor: %%%d"
 
 #: scripts/ui/hud.gd
 msgid "Сделай коллектор"
@@ -17999,7 +17999,7 @@ msgid "Тетрадь схем ›"
 msgstr "Plan defteri ›"
 
 #: scripts/ui/journal_panel.gd
-msgid "У каждого края рецепт свой. Ещё не варил: %s"
+msgid "У каждого края рецепт свой. Ещё не сварено: %s"
 msgstr "Her diyarın kendi tarifi var. Henüz pişirilmedi: %s"
 
 #: scripts/ui/journal_panel.gd
@@ -19466,6 +19466,10 @@ msgid "Не хватает: нужно %d, есть %d"
 msgstr "Yetmiyor: %d gerek, sende %d"
 
 #: scripts/ui/pause_menu.gd
+msgid "Ночь позади — на рассвете три карточки, взять можно одну."
+msgstr "Geceyi atlat — şafakta üç kart gelir, birini alabilirsin."
+
+#: scripts/ui/pause_menu.gd
 msgid "Отключиться и выйти в меню"
 msgstr "Bağlantıyı kes ve menüye çık"
 
@@ -19480,10 +19484,6 @@ msgstr "ŞAFAK HEDİYELERİ"
 #: scripts/ui/pause_menu.gd
 msgid "ПОДАРОК РАССВЕТА"
 msgstr "ŞAFAK HEDİYESİ"
-
-#: scripts/ui/pause_menu.gd
-msgid "Пережил ночь — на рассвете три карточки, взять можно одну."
-msgstr "Geceyi atlat — şafakta üç kart gelir, birini alabilirsin."
 
 #: scripts/ui/pause_menu.gd
 msgid "Повесить действие на другую клавишу"
@@ -19785,27 +19785,27 @@ msgstr "Düşman yaklaştı — “miyav!” ve gökyüzüne havai fişek."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Встал на плитку перед дверью — дверь открыта."
+msgid "Встанешь на плитку перед дверью — дверь откроется."
 msgstr "Kapının önündeki plakaya çık — kapı açılır."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Встал на плитку — одна штука. С мигалкой — раздаёт сам."
+msgid "Встанешь на плитку — одна штука. С мигалкой — раздаёт сам."
 msgstr "Plakaya çık — bir tane. Flaşörle — kendi dağıtır."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Встал на плитку — получил яблоко."
+msgid "Встанешь на плитку — получишь яблоко."
 msgstr "Plakaya çık — bir elma al."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Встал — луч прошёл, дверь открыта. Ушёл — закрылась."
+msgid "Встанешь — луч пройдёт, дверь откроется. Уйдёшь — закроется."
 msgstr "Çık — ışın geçer, kapı açılır. İn — kapanır."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Второе нажатие выключает. Так же с плиткой: встал — свет насовсем."
+msgid "Второе нажатие выключает. Так же с плиткой: встанешь — свет насовсем."
 msgstr "İkinci basış kapatır. Plakayla da öyle: çık — ışık kalıcı."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
@@ -19945,18 +19945,18 @@ msgstr "Nöronun üstünde: kor, ağzı aşağı, ve şalter — bu çalar saat.
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Нажал кнопку — дверь открыта 2 секунды."
+msgid "Нажимная плитка лежит на полу перед дверью."
+msgstr "Basınç plakası kapının önünde yerde durur."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Нажмёшь кнопку — дверь открыта 2 секунды."
 msgstr "Düğmeye bas — kapı 2 saniye açık."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Нажал — дверь открыта насовсем, нажал ещё — закрыта."
+msgid "Нажмёшь — дверь открыта насовсем, нажмёшь ещё — закрыта."
 msgstr "Bas — kapı açık kalır; bir daha bas — kapanır."
-
-#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
-#: scripts/ui/scheme_book.gd
-msgid "Нажимная плитка лежит на полу перед дверью."
-msgstr "Basınç plakası kapının önünde yerde durur."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -20019,7 +20019,7 @@ msgstr "Piyano miyavlar ve ışını ileri — fişek rampasına geçirir."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Подошёл — открылось"
+msgid "Подойдёшь — откроется"
 msgstr "Yaklaş, açılsın"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
@@ -21408,7 +21408,7 @@ msgid "встал на команде %d — %s: поправь ленту"
 msgstr "%d. komutta durdu — %s: şeridi düzelt"
 
 #: scripts/world/farm_board.gd
-msgid "всё, что спрашивают сейчас, уже продавал; следующая звезда откроет: %s"
+msgid "всё, что спрашивают сейчас, уже продано; следующая звезда откроет: %s"
 msgstr "şu an istenen her şeyi sattın; sonraki yıldız açacak: %s"
 
 #: scripts/world/farm_board.gd
@@ -21440,7 +21440,7 @@ msgid "ещё ждут первую посылку: %s"
 msgstr "ilk paketi hâlâ bekleyenler: %s"
 
 #: scripts/world/farm_board.gd
-msgid "ещё не продавал: %s — положи в сундук у прилавка, за ними придут"
+msgid "ещё не продано: %s — положи в сундук у прилавка, за ними придут"
 msgstr "henüz satılmadı: %s — tezgâhın yanındaki sandığa koy, almaya gelirler"
 
 #: scripts/world/farm_board.gd
@@ -21572,7 +21572,7 @@ msgid "прилавок спит до утра"
 msgstr "tezgâh sabaha kadar uyuyor"
 
 #: scripts/world/farm_board.gd
-msgid "продал всё, что спрашивают в этом краю"
+msgid "продано всё, что спрашивают в этом краю"
 msgstr "bu diyarda istenen her şeyi sattın"
 
 #: scripts/world/farm_board.gd
@@ -21604,7 +21604,7 @@ msgid "рубит лесоруб"
 msgstr "oduncu kesiyor"
 
 #: scripts/world/farm_board.gd
-msgid "рыбачь сам; чтобы рыбачил работник — %s"
+msgid "рыбачь своими лапами; чтобы рыбачил работник — %s"
 msgstr "kendin balık tut; işçi tutsun diye — %s"
 
 #: scripts/world/farm_board.gd
@@ -21624,7 +21624,7 @@ msgid "рядом никто не делает и не везёт"
 msgstr "yakında kimse yapmıyor, getirmiyor"
 
 #: scripts/world/farm_board.gd
-msgid "свободна: рыбачь сам — или %s"
+msgid "свободна: рыбачь своими лапами — или %s"
 msgstr "boş: kendin balık tut — ya da %s"
 
 #: scripts/world/farm_board.gd
@@ -21784,14 +21784,24 @@ msgctxt "секунды"
 msgid "с"
 msgstr "sn"
 
-#. заголовок надписи на могилке котика, %s — ник: «Здесь прилёг котик Мурзик»
-#: scripts/world/graves.gd
-msgid "%s был здесь"
-msgstr "%s buradaydı"
-
 #: scripts/world/graves.gd
 msgid "%s. Смена %d."
 msgstr "%s. Gün %d."
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "«Высоко!» — и прыг."
+msgstr "“Ne yüksek!” — ve hop."
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Большого Мура за хвост не дёргают."
+msgstr "Koca Mır'ın kuyruğu çekilmez."
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Большой Мур проснулся не в духе."
+msgstr "Koca Mır huysuz uyandı."
 
 #: scripts/world/graves.gd
 msgid "В Ёлочном лесу"
@@ -21835,18 +21845,23 @@ msgstr "Karlarda"
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
-msgid "Встретил Большого червя. Червь победил."
-msgstr "Büyük solucanla karşılaştı. Solucan kazandı."
+msgid "Встреча с Большим червём. Червь победил."
+msgstr "Büyük solucanla karşılaşma. Solucan kazandı."
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
-msgid "Грел лапки у лавы. Перегрел."
-msgstr "Patilerini lavda ısıttı. Fazla ısıttı."
+msgid "Где земля? Нашлась."
+msgstr "Yer nerede? Bulundu."
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
-msgid "Дёрнул Большого Мура за хвост."
-msgstr "Koca Mır'ın kuyruğunu çekti."
+msgid "Горелка не успела загореться."
+msgstr "Yakıcı zamanında yanmadı."
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Горячая ли лава? Горячая!"
+msgstr "Lav sıcak mı? Sıcakmış!"
 
 #: scripts/world/graves.gd
 msgid "Жизней осталось: %d из 9. Мяу!"
@@ -21854,8 +21869,13 @@ msgstr "Kalan can: %d / 9. Miyav!"
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
-msgid "Забыл всплыть за воздухом."
-msgstr "Hava almak için yüzeye çıkmayı unuttu."
+msgid "Звёздочка ниндзя — прямо в нос."
+msgstr "Ninja yıldızı — tam buruna."
+
+#. заголовок надписи на могилке котика, %s — ник: «Здесь прилёг котик Мурзик»
+#: scripts/world/graves.gd
+msgid "Здесь бывал котик %s"
+msgstr "%s buradaydı"
 
 #. заголовок надписи на могилке котика, %s — ник: «Здесь прилёг котик Мурзик»
 #: scripts/world/graves.gd
@@ -21864,13 +21884,8 @@ msgstr "Burada kedi %s uzandı"
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
-msgid "Искал рыбку слишком глубоко."
-msgstr "Balığı çok derinde aradı."
-
-#. почему котик упал без сил — шутливая строка на могилке
-#: scripts/world/graves.gd
-msgid "Копал прямо в пасть червю."
-msgstr "Tam solucanın ağzına kazdı."
+msgid "Лапки у лавы погрелись. Перегрелись."
+msgstr "Patiler lavda ısındı. Fazla ısındı."
 
 #. заголовок надписи на могилке котика, %s — ник: «Здесь прилёг котик Мурзик»
 #: scripts/world/graves.gd
@@ -21887,8 +21902,8 @@ msgstr "Çayırda"
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
-msgid "Не успел зажечь горелку."
-msgstr "Yakıcıyı yakmaya yetişemedi."
+msgid "На рыбалке. Скоро вернётся!"
+msgstr "Balıkta. Birazdan döner!"
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
@@ -21897,33 +21912,23 @@ msgstr "Ninjalar daha hızlıydı."
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
-msgid "Поймал звёздочку ниндзя. Носом."
-msgstr "Ninja yıldızını yakaladı. Burnuyla."
+msgid "Под водой не подышишь."
+msgstr "Su altında nefes alınmaz."
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
-msgid "Проверял, где земля. Нашёл."
-msgstr "Yerin nerede olduğunu kontrol ediyordu. Buldu."
+msgid "Полетать без крыльев не вышло."
+msgstr "Kanatsız uçmak olmadı."
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
-msgid "Проверял, горячая ли лава. Горячая!"
-msgstr "Lav sıcak mı diye bakıyordu. Sıcakmış!"
+msgid "Просто очень хотелось спать."
+msgstr "Sadece çok uykusu gelmişti."
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
-msgid "Просто очень устал."
-msgstr "Sadece çok yoruldu."
-
-#. почему котик упал без сил — шутливая строка на могилке
-#: scripts/world/graves.gd
-msgid "Разбудил Большого Мура."
-msgstr "Koca Mır'ı uyandırdı."
-
-#. почему котик упал без сил — шутливая строка на могилке
-#: scripts/world/graves.gd
-msgid "Сказал «Высоко!» и прыгнул."
-msgstr "“Ne yüksek!” dedi ve atladı."
+msgid "Рыбка пряталась слишком глубоко."
+msgstr "Balık çok derinde saklanıyordu."
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
@@ -21943,16 +21948,6 @@ msgstr "Kampın yanında"
 msgid "У самой лавы"
 msgstr "Tam lavın dibinde"
 
-#. почему котик упал без сил — шутливая строка на могилке
-#: scripts/world/graves.gd
-msgid "Ушёл за рыбкой. Скоро вернётся!"
-msgstr "Balığa gitti. Birazdan döner!"
-
-#. почему котик упал без сил — шутливая строка на могилке
-#: scripts/world/graves.gd
-msgid "Хотел полетать без крыльев."
-msgstr "Kanatsız uçmak istedi."
-
 #: scripts/world/graves.gd
 msgid "Цветов принесли: %d"
 msgstr "Getirilen çiçek: %d"
@@ -21960,6 +21955,11 @@ msgstr "Getirilen çiçek: %d"
 #: scripts/world/graves.gd
 msgid "Это была девятая жизнь — котики считают заново!"
 msgstr "Bu dokuzuncu candı — kediler yeniden sayıyor!"
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Ямка вышла прямо в пасть червю."
+msgstr "Çukur tam solucanın ağzına açıldı."
 
 #: scripts/world/keeper_rules.gd
 msgid "{nick}, смотри — строю «{thing}»."
@@ -23380,6 +23380,10 @@ msgid "В трюме котолёта твой груз: {n} {stacks}. Зайд�
 msgstr "Yükün kedikopterin ambarında: {n} {stacks}. Kabine gir — “Ambar” kasasında E."
 
 #: scripts/world/world_hold.gd
+msgid "В трюме: {item} ×{n}. Полетишь в другой мир — груз полетит с тобой."
+msgstr "Ambara koydun: {item} ×{n}. Başka dünyaya uçarsan yük de seninle uçar."
+
+#: scripts/world/world_hold.gd
 msgid "Возьми в лапу то, что повезёшь в другой мир, — и E у трюма."
 msgstr "Başka dünyaya götüreceğin şeyi eline al — ve ambarda E."
 
@@ -23392,12 +23396,8 @@ msgid "Груз не полетел — он остался в трюме мир
 msgstr "Yük uçmadı — “{world}” dünyasının ambarında kaldı."
 
 #: scripts/world/world_hold.gd
-msgid "Забрал из трюма всё: {n} {stacks}."
+msgid "Из трюма — всё тебе: {n} {stacks}."
 msgstr "Ambardan hepsini aldın: {n} {stacks}."
-
-#: scripts/world/world_hold.gd
-msgid "Положил в трюм: {item} ×{n}. Полетишь в другой мир — груз полетит с тобой."
-msgstr "Ambara koydun: {item} ×{n}. Başka dünyaya uçarsan yük de seninle uçar."
 
 #: scripts/world/world_hold.gd
 msgid "Рюкзак полон — часть груза осталась в трюме."

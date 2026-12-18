@@ -518,7 +518,7 @@ func _fall() -> void:
 	await _drop(x0, 9)
 	ok("«Мягкие подушечки»: с 9 клеток — не ушибся, и котику об этом сказано",
 			player.last_fall_damage == 0.0 and player.hp == Player.MAX_HP
-			and note_has("Мягкие подушечки: упал с 9 клеток и не ушибся!"), "урон %.0f, %s" % [player.last_fall_damage, _notes()])
+			and note_has("Мягкие подушечки: с 9 клеток — и ни царапинки!"), "урон %.0f, %s" % [player.last_fall_damage, _notes()])
 	await _drop(x0, 4)
 	ok("с 4 клеток подушечки молчат: там и без них не больно", not note_has("Мягкие подушечки"), _notes())
 	await _drop(x0, 13)

@@ -1416,7 +1416,7 @@ func refresh_gift() -> void:
 		gift_back.text = tr("Потом")
 	else:
 		title_label.text = tr("ПОДАРКИ РАССВЕТА")
-		hint_label.text = tr("Пережил ночь — на рассвете три карточки, взять можно одну.")
+		hint_label.text = tr("Ночь позади — на рассвете три карточки, взять можно одну.")
 		for i in have:
 			gift_list.add_child(_gift_row(i, p.gift_left(i)))
 		var day_len: float = Game.DAY_LENGTH * WorldPack.day_length()

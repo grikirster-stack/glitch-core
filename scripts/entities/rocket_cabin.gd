@@ -125,9 +125,9 @@ func interact(it: Dictionary, p) -> String:
 		"seat":
 			_fx.append(["sparkle", item_pos(it) - global_position + Vector2(0.0, -12.0), 0.8])
 			if int(v.aboard_n) < int(v.alive_n):
-				return tr("Пристегнулся! На борту %d из %d — ждём: %s.") % [int(v.aboard_n), int(v.alive_n),
+				return tr("Ремни пристёгнуты! На борту %d из %d — ждём: %s.") % [int(v.aboard_n), int(v.alive_n),
 						String(v.waiting_shown())]
-			return tr("Пристегнулся! Все на борту — жми красную кнопку!")
+			return tr("Ремни пристёгнуты! Все на борту — жми красную кнопку!")
 		"starmap":
 			# Карта — тот же вид миров, что телескоп звездочёта: планеты, маршрут, груз,
 			# «Летим туда!» (Voyage.pick_target). Звёздочки тут нет — говорит котолёт.

@@ -99,7 +99,7 @@ func run_client(_i: int) -> void:
 	var flashed: bool = await wait_until(func() -> bool: return goal._flash > 0.0, WAIT)
 	ok("c0: гол — над воротами «ГОЛ!», счёт один", flashed and await wait_until(func() -> bool: return goal.score == 1, 4.0),
 			"счёт %d" % goal.score)
-	ok("c0: клиенту сказано, кто забил и какой счёт", await wait_until(func() -> bool: return note_has("Гол! Забил"), 4.0)
+	ok("c0: клиенту сказано, кто забил и какой счёт", await wait_until(func() -> bool: return note_has("Гол! Удар"), 4.0)
 			and note_has("В этих воротах уже 1."), _notes())
 	await barrier("scored")
 
