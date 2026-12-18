@@ -1799,6 +1799,8 @@ func _update_state(delta: float) -> void:
 		_note_guide_facts()
 		_note_calls()
 		_compute_tracker()
+		if day_recap.visible:
+			day_recap.sync_goal(self)
 		_compute_tutorial()
 		_state_hash = hash([card_text, card_have, card_need, card_icon, card_at, card_mark_on,
 				tutorial_text, _voyage_card_active, tracker_title, tracker_detail, Game.help_hidden])

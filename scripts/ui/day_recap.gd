@@ -4,6 +4,7 @@ extends PanelContainer
 
 const SHOW_TIME: float = 12.0
 const WIDTH: float = 438.0
+const WIDE: float = 580.0
 const GOLD: Color = Color("#ffda82")
 const MINT: Color = Color("#93f3ca")
 
@@ -77,7 +78,10 @@ func refresh(hud, delta: float) -> void:
 	if UI.blocking() or Game.state != Game.State.PLAYING or hud.quiet_card or not is_instance_valid(hud.player):
 		hide()
 		return
-	var w: float = minf(WIDTH, hud.size.x - 24.0)
+	# Если дел много, на низком экране раскладываем их в ширину, оставляя
+	# середину экрана и героя на виду.
+	var busy: bool = (_report["counts"] as Dictionary).size() > 3
+	var w: float = minf(WIDE if busy and hud.size.y < 440.0 else WIDTH, hud.size.x - 24.0)
 	if w <= 0.0:
 		return
 	if _width != w or not visible:
@@ -103,7 +107,7 @@ func _fill(hud) -> void:
 	var counts: Dictionary = _report["counts"]
 	var bonuses: PackedStringArray = []
 	if int(_report["bonus"]) > 0:
-		bonuses.append(Tr.s("За встречу рассвета +%d рыбки") % int(_report["bonus"]))
+		bonuses.append(Tr.s("За пережитую ночь +%d рыбки") % int(_report["bonus"]))
 	var net: int = Farm.led_net(Farm.ledger_of(hud.player), "was")
 	if net != 0:
 		bonuses.append(Tr.s("Хозяйство %s") % ("%+d" % net))
@@ -123,6 +127,11 @@ func _fill(hud) -> void:
 	# Берём шаг текущего проекта после пересчёта целей нового дня. Не выдаём
 	# второй квест и не отправляем игрока переживать уже закончившуюся ночь.
 	hud._compute_tracker()
+	sync_goal(hud)
+
+
+## За время чтения уже можно успеть собрать последнее бревно.
+func sync_goal(hud) -> void:
 	var step: String = hud.card_text
 	if hud.card_need > 1 and hud.card_have < hud.card_need:
 		step += "  %d/%d" % [hud.card_have, hud.card_need]

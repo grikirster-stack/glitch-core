@@ -91,6 +91,12 @@ func _recap() -> void:
 			recap.visible and recap.get_rect().end.y < UI.hud.size.y * 0.5
 			and Rect2(Vector2.ZERO, UI.hud.size).encloses(recap.get_rect()),
 			"%s на %s" % [recap.get_rect(), UI.hud.size])
+	Game.day_report = {"day": Game.day_number - 1, "bonus": 3, "counts": {"fish": 35, "mined": 371,
+			"ore": 32, "explored": 987, "placed": 18, "crafted": 6, "kills": 14}}
+	await wait(0.1)
+	ok("телефон лёжа: все семь итогов помещаются над героем",
+			recap.get_rect().end.y <= UI.hud.size.y * 0.5 - 20.0 and recap.facts.text.contains("теней 14")
+			and recap.facts.text.contains("открыто клеток 987"), str(recap.get_rect()))
 	UI.force_canvas = Vector2.ZERO
 	UI.touch_on = touch0
 	UI.set_ui_scale(scale0, false)

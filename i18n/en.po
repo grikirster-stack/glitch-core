@@ -15362,7 +15362,7 @@ msgid "День %d завершён"
 msgstr "Day %d complete"
 
 #: scripts/ui/day_recap.gd
-msgid "За встречу рассвета +%d рыбки"
+msgid "За пережитую ночь +%d рыбки"
 msgstr "Dawn reward +%d fish"
 
 #: scripts/ui/day_recap.gd

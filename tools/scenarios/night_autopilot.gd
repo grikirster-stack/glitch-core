@@ -87,7 +87,7 @@ func run() -> void:
 		return
 	if one_color >= 0:
 		# Один цвет, без ожидания рассвета: иначе семь вызовов снова не влезут
-		# в 240 с на вызов (рассвет ~150 с игровых + ночь). Ночь 3 — как у
+		# в 240 с на вызов (от рассвета до ночи 270 с + ночь). Ночь 3 — как у
 		# средней базы, seed_threat тот же. Потери и давление не переписываем.
 		ok("цвет известен: %s" % color_key, true, _color_name(one_color))
 		var row: Dictionary = await _level_mid(one_color, repeats, false)
@@ -107,7 +107,7 @@ func run() -> void:
 	print("  первая ночь через %.1f с после старта (рассвет %.2f → ночь %.2f)" % [
 			dawn, Balance.START_TIME, Balance.NIGHT_START])
 	metric("first_night_s", dawn, "секунд от старта до первой ночи")
-	ok("первая ночь не раньше 140 с", dawn >= 140.0, "%.1f с" % dawn)
+	ok("первая ночь после ясного дня и сумерек", absf(dawn - Balance.PLAY_LIGHT) < 0.5, "%.1f с" % dawn)
 
 	var rows: Array = []
 	if _flag("fuel-cycle"):
@@ -206,7 +206,7 @@ func _dawn_to_night() -> float:
 	drive_threat = false
 	speed_up(SPEED)
 	var t0: float = clock
-	var ok_wait: bool = await wait_game_until(func() -> bool: return Game.is_night(), 200.0)
+	var ok_wait: bool = await wait_game_until(func() -> bool: return Game.is_night(), Balance.PLAY_LIGHT + 5.0)
 	normal_speed()
 	if not ok_wait:
 		return -1.0
@@ -912,7 +912,7 @@ func _fuel_cycle() -> void:
 	Game.time_of_day = Balance.START_TIME
 	Game.relay_active = false
 	drive_threat = false
-	var day_burned: Dictionary = await _phase_until(func() -> bool: return Game.is_night(), 200.0, "день")
+	var day_burned: Dictionary = await _phase_until(func() -> bool: return Game.is_night(), Balance.PLAY_LIGHT + 5.0, "день")
 	_guard_fuel_left("день")
 	drive_threat = true
 	var night_burned: Dictionary = await _phase_until(func() -> bool: return not Game.is_night(), 140.0, "ночь")
