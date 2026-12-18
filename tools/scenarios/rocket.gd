@@ -35,6 +35,12 @@ func run() -> void:
 	var harvestable: Plant = v._nearest_log_plant(island_tree.global_position) if is_instance_valid(island_tree) else null
 	ok("у звёздочёта указатель ведёт к дереву, которое можно срубить", harvestable != null and not harvestable.no_chop)
 	var tree := v._nearest_log_plant(player.global_position)
+	# Яблоня двора ближе всех к лагерю, но рубить её карточка не зовёт: с неё яблочко Пушку
+	# (ADR-012, плейтест двора на телефоне).
+	ok("карточка ведёт к дереву, а не к яблоне двора", tree != null and World.yard_apple != null
+			and tree != World.yard_apple and World.yard_apple.alive,
+			"дерево %s, яблоня двора %s" % [str(tree.kind) if tree != null else "—",
+			str(World.yard_apple.alive) if World.yard_apple != null else "нет"])
 	if tree != null:
 		player.global_position = tree.reach_point()
 		hud._compute_tracker()
