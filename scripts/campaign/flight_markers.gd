@@ -86,7 +86,7 @@ func _draw() -> void:
 		# Двор с зеркалами сам себе метка: рисунок станции закрывал нижнее зеркало.
 		var yard: bool = mission.radio_cells.has(key)
 		if not yard: _prop(key, mission.stations[key].kind)
-		if active: _pin(_pin_height(p, -58.0 if yard else -28.0))
+		if pinned(key): _pin(_pin_height(p, -58.0 if yard else -28.0))
 	if mission.can_swap_cargo():
 		var cargo: Vector2 = mission.action_point("@cargo")
 		draw_set_transform(cargo,0,Vector2.ONE)
@@ -99,13 +99,18 @@ func _draw() -> void:
 			draw_line(Vector2(-14,6),Vector2(13,6),LIGHT,2)
 			draw_line(Vector2(13,6),Vector2(17,2),LIGHT,2)
 			draw_rect(Rect2(-12,0,24,5),WOOD)
-			if mission.found.has("coal"): _box(Vector2(-7,-3))
-			if mission.found.has("lens"): _box(Vector2(7,-3))
+			for crate in sled_load(): _box(Vector2(-7 if crate == "coal" else 7,-3))
 			if mission.brake: draw_line(Vector2(-11,2),Vector2(-14,9),AMBER,2)
 		else:
 			_cat(mission.look_of(CREW[i%3]))
 			draw_string(ThemeDB.fallback_font,Vector2(-15,-19),tr(["Уголёк","Ива","Тиша"][i%3]),HORIZONTAL_ALIGNMENT_LEFT,-1,7,AMBER)   # i18n: таблица
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+
+
+## Стрелка «иди сюда» — над станцией, которую ещё предстоит сделать. Набор в дорогу после
+## выбора можно поменять (станция открыта), но стрелка над ним спорила со стрелкой к котолёту (#1446).
+func pinned(key: String) -> bool:
+	return mission.available(key) and not mission.found.has(key)
 
 
 ## Стрелка с обводкой и качанием на 2 px — в этом прямоугольнике от станции; height — острие.
@@ -145,6 +150,37 @@ func _box(at: Vector2) -> void:
 	draw_rect(Rect2(at+Vector2(-7,-7),Vector2(14,11)),INK,false,1)
 
 
+## Ящики погрузки — там, где груз сейчас (#1443). Раньше ящик станции стоял и после
+## погрузки: уголь и линза «двоились» — один на санях, другой на месте, а после разгрузки
+## сани так и везли оба. Погрузили — у станции пусто; разгрузили — сани пустые, оба ящика
+## у ангара, пока их не убрали в котолёт. Сколько ящиков у станции:
+func crates_at(key: String) -> int:
+	if key != "unload": return 0 if mission.found.has(key) else 1
+	return 2 if mission.found.has(key) and not mission.found.has("hull") else 0
+
+
+## Что везут сани: груз едет до ангара.
+func sled_load() -> Array:
+	var aboard := []
+	if mission.found.has("unload"): return aboard
+	for key in ["coal","lens"]:
+		if mission.found.has(key): aboard.append(key)
+	return aboard
+
+
+## У ангара до разгрузки — поддон под ящики.
+func _cargo(key: String) -> void:
+	match crates_at(key):
+		1: _box(Vector2.ZERO)
+		2:
+			_box(Vector2(-7,0))
+			_box(Vector2(8,0))
+		_:
+			if key == "unload" and not mission.found.has(key):
+				draw_rect(Rect2(-11,4,22,3),WOOD)
+				draw_rect(Rect2(-11,4,22,3),INK,false,1)
+
+
 func _cat(look: int) -> void:
 	Avatar.draw(self,Avatar.layout(look,1,0.0,age,0.0,false,false),look,{"breath":age,"outfit":BiomeStyle.outfit(World.biome)})
 
@@ -166,7 +202,9 @@ func _prop(key: String, kind: String) -> void:
 		if mission.found.has(key):
 			for i in 3: draw_line(Vector2(-6,-14+i*4),Vector2(6,-14+i*4),WOOD,2)
 		return
-	if kind in ["kit","load","order","glass","forge","hull"]:
+	if kind == "load":
+		_cargo(key)
+	elif kind in ["kit","order","glass","forge","hull"]:
 		_box(Vector2.ZERO)
 	elif kind in ["scope","bearing","beam","beam_short","beam_return","cross"]:
 		draw_line(Vector2(0,-7),Vector2(-6,6),WOOD,2)

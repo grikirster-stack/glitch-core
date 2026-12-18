@@ -236,6 +236,13 @@ func _tow(key: String) -> void:
 
 func _freight(upper: bool) -> void:
 	_start("post_cargo")
+	# Вентиляция лагеря высадки лежала на метке разгрузки у ангара (#1443).
+	var hangar := Rect2i(m.positions.hull.x-5,m.positions.hull.y-12,14,13)
+	ok("на площадке ангара нет вентиляции теней", World.vents.filter(func(v): return hangar.has_point(v)).is_empty(),
+			str(World.vents.filter(func(v): return hangar.has_point(v))))
+	ok("значки шагов: уголь, линза, ящики к ангару",
+			m._icon("coal") == IDs.I.COAL and m._icon("lens") == IDs.I.LENS and m._icon("unload") == IDs.I.CHEST,
+			"%d %d %d" % [m._icon("coal"), m._icon("lens"), m._icon("unload")])
 	_tap("order","2")
 	_tap("sled")
 	_sled_button()
@@ -252,14 +259,26 @@ func _freight(upper: bool) -> void:
 	_tap("coal")
 	ok("удалённые сани не получают уголь",not m.found.has("coal"))
 	_tow("coal")
+	var counted: bool = m.marker.has_method("crates_at")
+	ok("до погрузки ящик угля у станции, сани пустые", counted and m.marker.crates_at("coal") == 1 and m.marker.sled_load().is_empty())
 	_tap("coal")
+	ok("погруженный уголь — на санях, у станции не двоится", counted and m.marker.crates_at("coal") == 0 and m.marker.sled_load() == ["coal"],
+			"%d %s" % [m.marker.crates_at("coal"), m.marker.sled_load()] if counted else "")
 	_tap("tracks")
 	_tow("lens")
 	_tap("lens")
 	_tow("unload")
+	ok("у ангара до разгрузки ящиков нет, сани везут оба", counted and m.marker.crates_at("unload") == 0 and m.marker.sled_load() == ["coal","lens"])
 	_tap("unload")
+	ok("разгрузили: сани пустые, оба ящика у ангара", counted and m.marker.crates_at("unload") == 2 and m.marker.sled_load().is_empty(),
+			"%d %s" % [m.marker.crates_at("unload"), m.marker.sled_load()] if counted else "")
 	_tap("kit","02" if upper else "12")
+	# Набор выбран — над ним нет стрелки «иди сюда», плашка зовёт только поменять (#1446).
+	ok("выбранный набор: стрелки нет, плашка «Поменять третий ящик»",
+			m.available("kit") and m.marker.has_method("pinned") and not m.marker.pinned("kit") and m.marker.pinned("hull")
+			and m.action_label("kit") == "Поменять третий ящик", m.action_label("kit"))
 	_tap("hull","00000111013223313221322013311")
+	ok("ящики убрали в котолёт — у ангара их нет", counted and m.marker.crates_at("unload") == 0)
 	ok("сани доставили груз, собран котолёт и сохранён выбор",m.result==Mission.Result.WON and is_instance_valid(Game.voyage.rocket) and m.cargo==("bridge" if upper else "light"),str(m.found))
 
 
