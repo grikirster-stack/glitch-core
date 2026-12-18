@@ -408,6 +408,22 @@ func _cut_rules(fs: int) -> void:
 	var whole_paren: String = hud._plate_cut(vine, fs, hud._tw("Лезь по лиане у фонтана (веди джойстик вверх) или", fs) + 1.0)
 	ok("скобка влезла целиком — до «или», со скобкой", whole_paren == "Лезь по лиане у фонтана (веди джойстик вверх)",
 			"«%s»" % whole_paren)
+	# Подсказка из пар «что нажать — что будет» через « · »: не влезла — первая пара целая (#1401).
+	var pairs_bad: PackedStringArray = PackedStringArray()
+	var pairs_seen: int = 0
+	for key in HUD.TOUCH_HINTS:
+		var hint: String = String(HUD.TOUCH_HINTS[key])
+		if not hint.contains(" · ") or hint.begins_with("Забрать"):
+			continue
+		var pair: String = hint.split(" · ")[0]
+		if not pair.contains(" — "):
+			continue
+		pairs_seen += 1
+		var got: String = hud._touch_plate_fit(hint, fs, hud._tw(pair, fs) + 1.0)
+		if got != pair:
+			pairs_bad.append("«%s» → «%s»" % [hint, got])
+	ok("подсказка из пар (%d): не влезла — первая пара целая, «Джойстик вверх и вниз — лезть»" % pairs_seen,
+			pairs_seen >= 4 and pairs_bad.is_empty(), " | ".join(pairs_bad))
 	# Первое предложение — описание: на плашке предложение с действием, а не пусто (#1395).
 	var granny: String = hud._plate_cut("Бабушка Мурлыка стоит рядом. Подойди к ней и нажми E.", fs,
 			hud._tw("Подойди к ней и нажми E.", fs) + 1.0)
