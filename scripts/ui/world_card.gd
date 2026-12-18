@@ -30,6 +30,11 @@ const SKIES: Dictionary = {
 ## Штемпель паспорта: радиус кольца, наклон и цвет чернил по краю мира. Чужой край — синие.
 const STAMP_R: float = 34.0
 const STAMP_TILT: float = -0.22
+## Звёздочка за помощь соседу: золотая, в тёмной кайме, на кольце штемпеля справа сверху.
+const STAR: Color = Color("#F2D03B")
+const STAR_EDGE: Color = Color("#3A2A10")
+const STAR_R: float = 11.0
+const HELP_TIP: String = "Звёздочка на штампе: ты помог соседу этого мира"   # i18n: таблица
 const STAMP_INK: Dictionary = {
 	"meadow": Color("#3E9E55"), "snow": Color("#3E6FD8"), "mushroom": Color("#7B4BC8"), "city": Color("#5A6B8C"),
 	"mountains": Color("#8E623E"), "hell": Color("#E0483E"), "forest": Color("#2FB5A8"), "bones": Color("#C88A50"),
@@ -43,6 +48,13 @@ var stamped_at: int = 0:
 	set(v):
 		stamped_at = v
 		queue_redraw()
+## Звёздочка на штампе: котик помог соседу этого мира (ADR-009, К6, § 23). Подсказка карточки
+## говорит, за что она.
+var helped: bool = false:
+	set(v):
+		helped = v
+		tooltip_text = _address() + ("\n" + tr(HELP_TIP) if v else "")
+		queue_redraw()
 
 
 func _init() -> void:
@@ -53,8 +65,12 @@ func _init() -> void:
 
 func setup(w: Dictionary) -> void:
 	world = w
-	tooltip_text = "%s:%d" % [String(w.get("host", "")), int(w.get("port", 0))]
+	tooltip_text = _address()
 	queue_redraw()
+
+
+func _address() -> String:
+	return "%s:%d" % [String(world.get("host", "")), int(world.get("port", 0))]
 
 
 func set_probe(r: Dictionary) -> void:
@@ -126,6 +142,26 @@ func _draw_stamp(font: Font) -> void:
 	draw_string(font, Vector2(-STAMP_R, 19.0), Passport.date_text(stamped_at), HORIZONTAL_ALIGNMENT_CENTER,
 			STAMP_R * 2.0, 15, ink)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if helped:
+		_draw_star(star_center())
+
+
+## Центр звёздочки за помощь: на кольце штемпеля справа сверху — её не спутать с лапкой и датой.
+func star_center() -> Vector2:
+	return stamp_center() + Vector2(STAMP_R * 0.72, -STAMP_R * 0.72)
+
+
+## Пятилучевая звёздочка в тёмной кайме: видна и на светлых чернилах, и на тёмной карточке.
+func _draw_star(c: Vector2) -> void:
+	var pts: PackedVector2Array = PackedVector2Array()
+	var edge: PackedVector2Array = PackedVector2Array()
+	for k in 10:
+		var a: float = -PI * 0.5 + float(k) * PI / 5.0
+		var r: float = STAR_R if k % 2 == 0 else STAR_R * 0.45
+		pts.append(c + Vector2(cos(a), sin(a)) * r)
+		edge.append(c + Vector2(cos(a), sin(a)) * (r + 2.5))
+	draw_colored_polygon(edge, STAR_EDGE)
+	draw_colored_polygon(pts, STAR)
 
 
 ## Открытка мира в прямоугольнике r: небо по биому и рисунок rows (WorldList: точка — небо,

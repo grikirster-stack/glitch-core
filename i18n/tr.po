@@ -5438,6 +5438,18 @@ msgid "голубой"
 msgstr "turkuaz"
 
 #: scripts/core/atelier.gd
+msgid "горы"
+msgstr "dağlar"
+
+#: scripts/core/atelier.gd
+msgid "грибок"
+msgstr "mantar"
+
+#: scripts/core/atelier.gd
+msgid "домик"
+msgstr "evcik"
+
+#: scripts/core/atelier.gd
 msgid "жёлтая"
 msgstr "sarı"
 
@@ -5480,6 +5492,10 @@ msgid "корона"
 msgstr "taç"
 
 #: scripts/core/atelier.gd
+msgid "косточка"
+msgstr "kemik"
+
+#: scripts/core/atelier.gd
 #: scripts/ui/clockwork_panel.gd
 #: scripts/ui/scheme_book.gd
 #: scripts/world/graves.gd
@@ -5507,6 +5523,10 @@ msgstr "silgi"
 #: scripts/core/atelier.gd
 msgid "молния"
 msgstr "şimşek"
+
+#: scripts/core/atelier.gd
+msgid "огонёк"
+msgstr "alev"
 
 #: scripts/core/atelier.gd
 msgid "оранжевый"
@@ -5570,6 +5590,10 @@ msgid "синяя"
 msgstr "mavi"
 
 #: scripts/core/atelier.gd
+msgid "снежинка"
+msgstr "kar tanesi"
+
+#: scripts/core/atelier.gd
 msgid "улыбка"
 msgstr "gülücük"
 
@@ -5586,8 +5610,16 @@ msgid "цветочек"
 msgstr "küçük çiçek"
 
 #: scripts/core/atelier.gd
+msgid "часы"
+msgstr "saat"
+
+#: scripts/core/atelier.gd
 msgid "чёрный"
 msgstr "siyah"
+
+#: scripts/core/atelier.gd
+msgid "ёлочка"
+msgstr "çam ağacı"
 
 #: scripts/core/avatar.gd
 msgid "Антенна"
@@ -6706,6 +6738,46 @@ msgstr "Tohumlar: dik — ağaç hemen büyür"
 #: scripts/ui/main_menu.gd
 msgid "Старт"
 msgstr "Başlangıç"
+
+#: scripts/core/fashion_show.gd
+msgid "{name}: «Спасибо за показ!» Видели {n} из {all}"
+msgstr "{name}: “Gösteri için sağ ol!” Gören: {n} / {all}"
+
+#: scripts/core/fashion_show.gd
+msgid "{name}: «Спасибо!» Наряд видел весь Мурград"
+msgstr "{name}: “Sağ ol!” Bütün Murgrad kıyafetini gördü"
+
+#: scripts/core/fashion_show.gd
+msgid "Бип-мяу! На моей звезде такого нет. Спасибо, что показал!"
+msgstr "Bip-miyav! Benim yıldızımda böylesi yok. Gösterdiğin için teşekkürler!"
+
+#: scripts/core/fashion_show.gd
+msgid "Звёзды так не сияют, как твой наряд! Спасибо!"
+msgstr "Yıldızlar bile kıyafetin kadar parlamıyor! Teşekkürler!"
+
+#: scripts/core/fashion_show.gd
+msgid "Клац! Красота, как из кузни. Спасибо, что показал!"
+msgstr "Çın! Demirhaneden çıkmış gibi güzel. Gösterdiğin için teşekkürler!"
+
+#: scripts/core/fashion_show.gd
+msgid "Мур-мур, как цветочек! Спасибо, что показал!"
+msgstr "Mır mır, çiçek gibi! Gösterdiğin için teşekkürler!"
+
+#: scripts/core/fashion_show.gd
+msgid "Наряд мира «{name}» у тебя уже есть"
+msgstr "“{name}” dünya kıyafeti zaten sende"
+
+#: scripts/core/fashion_show.gd
+msgid "Наряд мира «{name}» — в ателье, среди схем"
+msgstr "“{name}” dünya kıyafeti — Terzihanede, desenlerde"
+
+#: scripts/core/fashion_show.gd
+msgid "Ой, какой наряд! Сама бы такой вышила. Спасибо, что показал!"
+msgstr "Aa, ne güzel kıyafet! Böylesini ben de işlerdim. Gösterdiğin için teşekkürler!"
+
+#: scripts/core/fashion_show.gd
+msgid "Тс-с… вот это узор! В пещерах такого не видал. Спасибо!"
+msgstr "Şşş… ne desen ama! Mağaralarda böylesini görmedim. Teşekkürler!"
 
 #: scripts/core/herbarium.gd
 msgid "В гербарии света новый цветок: {name}. Собрано {n} из {all}."
@@ -8466,6 +8538,10 @@ msgstr "gökkuşağı"
 #: scripts/core/light_threads.gd
 msgid "синих"
 msgstr "mavi"
+
+#: scripts/core/passport.gd
+msgid "Звёздочка в паспорт: ты помог соседу мира «{title}»"
+msgstr "Pasaportuna yıldız: “{title}” dünyasının komşusuna yardım ettin"
 
 #: scripts/core/passport.gd
 msgid "Паспорт полон: штампы всех миров — {n} из {all}!"
@@ -17800,6 +17876,10 @@ msgid "«Загрузить» вернёт мир к выбранной запи
 msgstr "“Yükle” dünyayı seçilen kayda döndürür. Şimdiki dünya “Dönüşten önce” kaydı olarak kalır."
 
 #: scripts/ui/main_menu.gd
+msgid "«Спасибо» за показы в Мурграде: %d"
+msgstr "Murgrad'daki gösteriler için “sağ ol”: %d"
+
+#: scripts/ui/main_menu.gd
 msgid "А грубые слова чат сам превращает в «мяу» и «мур»."
 msgstr "Kaba sözleri ise sohbet kendi “miyav” ve “mır”a çevirir."
 
@@ -20021,6 +20101,10 @@ msgstr "inşa"
 #: scripts/ui/touch_controls.gd
 msgid "чат"
 msgstr "sohbet"
+
+#: scripts/ui/world_card.gd
+msgid "Звёздочка на штампе: ты помог соседу этого мира"
+msgstr "Damgadaki yıldız: bu dünyanın komşusuna yardım ettin"
 
 #: scripts/world/beams.gd
 msgid "Белый"

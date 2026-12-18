@@ -86,11 +86,12 @@ func _draw() -> void:
 		# Двор с зеркалами сам себе метка: рисунок станции закрывал нижнее зеркало.
 		var yard: bool = mission.radio_cells.has(key)
 		if not yard: _prop(key, mission.stations[key].kind)
-		if active: _pin(-58.0 if yard else -28.0)
+		if active: _pin(_pin_height(p, -58.0 if yard else -28.0))
 	if mission.can_swap_cargo():
-		draw_set_transform(mission.action_point("@cargo"),0,Vector2.ONE)
+		var cargo: Vector2 = mission.action_point("@cargo")
+		draw_set_transform(cargo,0,Vector2.ONE)
 		_box(Vector2.ZERO)
-		_pin(-28.0)
+		_pin(_pin_height(cargo, -28.0))
 	for i in mission.runners.size():
 		var p: Vector2 = mission.runners[i]
 		draw_set_transform(p,0,Vector2.ONE)
@@ -105,6 +106,30 @@ func _draw() -> void:
 			_cat(mission.look_of(CREW[i%3]))
 			draw_string(ThemeDB.fallback_font,Vector2(-15,-19),tr(["Уголёк","Ива","Тиша"][i%3]),HORIZONTAL_ALIGNMENT_LEFT,-1,7,AMBER)   # i18n: таблица
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+
+
+## Стрелка с обводкой и качанием на 2 px — в этом прямоугольнике от станции; height — острие.
+func _pin_box(height: float) -> Rect2:
+	return Rect2(-7.0,height-10.0,14.0,14.0)
+
+
+## Стрелка не ложится на надписи жителей у станции (#1378): на высоте 28 px над станцией она
+## закрывала табличку имени того, кто у станции стоит, — «Бабушк▼урлыка». Задела имя, метку
+## задания или облачко — встаёт над ними. at — станция в координатах узла, height — обычная
+## высота острия; возвращает высоту, на которой стрелка ни с чьими надписями не пересекается.
+func _pin_height(at: Vector2, height: float) -> float:
+	for _pass in 3:
+		var raised := false
+		for n in World.village_npcs:
+			if not is_instance_valid(n) or not n is VillageCat or not n.is_visible_in_tree(): continue
+			var labels: Rect2 = n.labels_rect()
+			if not labels.has_area(): continue
+			labels.position += to_local(n.global_position)-at
+			if not _pin_box(height).intersects(labels): continue
+			height = labels.position.y-5.0
+			raised = true
+		if not raised: break
+	return height
 
 
 ## Стрелка над станцией. Была 6 × 5 px без обводки и терялась на снегу и на светлом небе.

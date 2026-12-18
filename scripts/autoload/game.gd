@@ -3452,19 +3452,48 @@ func _enter_tree() -> void:
 
 ## Паспорт котика (ADR-009, К6; #1346): сколько штампов поставлено за эту игру — для сценариев.
 var passport_stamps: int = 0
+## Звёздочки за помощь соседу (ADR-009, К6, § 23): сколько поставлено за эту игру — для сценариев;
+## сколько блоков соседу числилось за ником игрока в хронике мира, когда он вошёл (−1 — не в
+## мире созвездия): записи до входа могли быть чужими — ник тот же, игрок другой.
+var passport_helped: int = 0
+var _help_base: int = -1
 
 
 ## Клиент вошёл в мир сервера и получил его снимок: штамп мира в паспорт, если мир — из списка
 ## «Наших миров» (Passport.arrive). Хост, свой мир и мир без файла штампа не дают.
 func _on_net_joined() -> void:
+	_help_base = -1
 	if not Net.is_client() or not WorldPack.active():
 		return
+	_help_base = Passport.gifts_of(Chronicle.list, _chronicle_nick())
 	var id: String = String(WorldPack.data.get("id", ""))
 	var note: String = Passport.arrive(id, WorldList.current()["worlds"], int(Time.get_unix_time_from_system()))
 	if note == "":
 		return
 	passport_stamps += 1
 	notify(note, Color(1.0, 0.9, 0.6))
+	Sfx.play("fanfare", -6.0)
+
+
+## Ник этого игрока так, как его пишет хроника мира (имя, что дал хост при входе).
+func _chronicle_nick() -> String:
+	return Chronicle.clean_text(String(Net.session.get("nick", "")), Chronicle.NICK_MAX)
+
+
+## Клиент получил хронику мира (NetWorld): за его ником прибавилось блоков, положенных соседу, с тех
+## пор как он вошёл, — он помог соседу («задание хранителя», ADR-009 § 9): на штампе этого мира в
+## паспорте звёздочка. Мир не из «Наших миров» или звёздочка уже есть — тихо.
+func passport_help_check() -> void:
+	if not Net.is_client() or not WorldPack.active() or _help_base < 0:
+		return
+	if Passport.gifts_of(Chronicle.list, _chronicle_nick()) <= _help_base:
+		return
+	var id: String = String(WorldPack.data.get("id", ""))
+	var w: Dictionary = Passport.world_in(WorldList.current()["worlds"], id)
+	if w.is_empty() or not Passport.help(id, int(Time.get_unix_time_from_system())):
+		return
+	passport_helped += 1
+	notify(Passport.help_note(String(w.get("title", id))), Color(1.0, 0.9, 0.6))
 	Sfx.play("fanfare", -6.0)
 
 
