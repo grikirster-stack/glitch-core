@@ -481,6 +481,9 @@ func _integrate(dt: float, sprint: bool) -> void:
 			auto_steps += 1
 		if spring > 1.0:
 			_bounce_air = true   # прыгнул с батута сам: «не ушибся» при посадке на него же ни к чему
+			var pad: int = rubber_under()
+			if pad > 0:
+				_tramp_start(pad)
 		# Прыжок с горки вверх на лыжах — ещё и подброс трамплина: выше, чем с места.
 		if uphill >= Balance.SKI_LAUNCH_MIN:
 			vel.y = minf(vel.y, -uphill * float(Balance.SKI_GEAR[gear]["launch"]) + JUMP_VELOCITY * 0.4)
@@ -619,6 +622,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 			_ball_bounce(impact, jump_held)
 		else:
 			_cap_bounce(impact, jump_held)
+	_tramp_tick()
 	# Трамплин: ехал на горку вверх и слетел с её края — подбрасывает (docs/ski.md).
 	if was_ground and not on_ground and not jumped and uphill >= Balance.SKI_LAUNCH_MIN:
 		vel.y = minf(vel.y, -uphill * float(Balance.SKI_GEAR[gear]["launch"]))
@@ -2544,6 +2548,7 @@ func _cap_bounce(impact: float, jump_held: bool) -> void:
 		_rubber_fx(global_position + Vector2(0.0, body.y * 0.5), up / float(Balance.RUBBER_BOUNCE_MAX[Balance.RUBBER_LAYERS - 1]),
 				Vector2.UP)
 		_rubber_tip()
+		_tramp_start(layers)
 	else:
 		_sfx_self("step", -8.0, 1.6)
 
@@ -2594,6 +2599,88 @@ func _rubber_fx(at: Vector2, power: float, away: Vector2) -> void:
 	var p: float = clampf(power, 0.0, 1.0)
 	_sfx_here("boing", -9.0 + 5.0 * p, lerpf(1.25, 0.85, p))
 	_fx(NetCodec.Fx.RUBBER, at, NetPlayers.rubber_side(away))
+
+
+# --- Рекорд батута (docs/rubber.md, «Рекорд батута»).
+## Серия прыжков с резины — от первого отскока до того, как котик встал: её самая высокая точка
+## над резиной, в клетках, — прыжок серии. Выше прежнего лучшего — строка «Новый рекорд батута».
+## Рекорд свой у каждого устройства (Profile) и считает его тот, кто ведёт героя: свой герой и в
+## сети. Раньше рекорда не было (плейтест хозяйства, декабрь 2026, «Что не сделано»), а резина
+## потолще подбрасывает выше — есть ради чего строить батут толще.
+
+## Сценарии рекорд не пишут, пока сами не попросят: в них на резине прыгают десятки раз.
+static var tramp_in_scenario: bool = false
+## Ниже стольких клеток прыжок — не рекорд: подпрыгнул на месте.
+const TRAMP_RECORD_MIN: int = 3
+## Больше стольких px за кадр — телепорт (дверь, возрождение), а не прыжок.
+const TRAMP_JUMP_PX: float = 96.0
+## Серия: идёт ли, откуда последний отскок (y героя на резине), самая высокая точка и лучший
+## прыжок серии (px), самая толстая резина в ней, где герой был в прошлом кадре.
+var _tramp_on: bool = false
+var _tramp_y0: float = 0.0
+var _tramp_top: float = 0.0
+var _tramp_best: float = 0.0
+var _tramp_layers: int = 0
+var _tramp_prev: Vector2 = Vector2.INF
+## Лучший прыжок прошлой серии, клеток (сценарии).
+var last_tramp_cells: int = 0
+
+
+## Отскок или прыжок с резины в layers слоёв: серия идёт дальше или начинается отсюда.
+func _tramp_start(layers: int) -> void:
+	if net_role == NetRole.PROXY:
+		return
+	_tramp_on = true
+	_tramp_y0 = global_position.y
+	_tramp_top = global_position.y
+	_tramp_layers = maxi(_tramp_layers, layers)
+	_tramp_prev = global_position
+
+
+## Каждый кадр серии — самая высокая точка. Полетел, раскрыл крылья, ухватился за лиану, нырнул,
+## сел в гондолу — серия кончилась на том, что было до этого. Телепорт и гибель — не в счёт.
+func _tramp_tick() -> void:
+	if not _tramp_on:
+		return
+	if dead or (_tramp_prev.is_finite() and global_position.distance_to(_tramp_prev) > TRAMP_JUMP_PX):
+		_tramp_reset()
+		return
+	_tramp_prev = global_position
+	if flying or gliding or climbing or _liana_hold or in_water() or riding >= 0 or net_ride:
+		_tramp_end()
+		return
+	_tramp_top = minf(_tramp_top, global_position.y)
+	_tramp_best = maxf(_tramp_best, _tramp_y0 - _tramp_top)
+
+
+func _tramp_reset() -> void:
+	_tramp_on = false
+	_tramp_best = 0.0
+	_tramp_layers = 0
+	_tramp_prev = Vector2.INF
+
+
+## Серия кончилась: выше прежнего лучшего — рекорд, строка и запись в профиль.
+func _tramp_end() -> void:
+	if not _tramp_on:
+		return
+	var cells: int = int(floor(_tramp_best / float(World.TILE)))
+	var thin: bool = _tramp_layers < Balance.RUBBER_LAYERS
+	_tramp_reset()
+	last_tramp_cells = cells
+	if cells < TRAMP_RECORD_MIN or (Game.scenario_mode and not tramp_in_scenario):
+		return
+	var prev: int = Profile.read_jump_best()
+	if cells <= prev:
+		return
+	Profile.write_jump_best(cells)
+	var how: String = Tr.join([cells, Tr.plural(cells, ["клетка", "клетки", "клеток"])], " ")
+	var said: Array = [Tr.pack("Новый рекорд батута: %s! Прошлый — %d.", [how, prev]) if prev > 0
+			else Tr.pack("Прыжок на батуте: %s — это твой рекорд!", [how])]
+	if thin:
+		said.append(Tr.word("Чем толще резина, тем выше подбросит."))
+	_notify(Tr.join(said, " "), Color(0.85, 0.82, 1.0), IDs.I.RUBBER)
+	_sfx_self("pickup", -6.0, 1.4)
 
 
 ## Первый отскок от резины за игру: как прыгать выше и как сесть. Один раз — батут у дома
@@ -3016,6 +3103,7 @@ func _tick_fall() -> void:
 			_bounce_air = false
 			bounce_chain = 0
 			_soft_fall = false
+			_tramp_end()
 		return
 	if on_ground:
 		if _fall_from < INF:
@@ -3024,6 +3112,7 @@ func _tick_fall() -> void:
 		_bounce_air = false
 		bounce_chain = 0
 		_soft_fall = false   # сел без падения «камнем» — мягкость после зелья больше не нужна
+		_tramp_end()
 		return
 	if vel.y > Balance.FALL_FREE_SPEED:
 		if _fall_from == INF:

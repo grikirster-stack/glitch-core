@@ -10218,6 +10218,10 @@ msgid "Не хватает рыбок: нужно {need}, а у тебя {have}.
 msgstr "Faltam peixes: precisa de {need}, e você tem {have}. Peixes vêm das tarefas dos gatinhos, da pesca e dos amanheceres"
 
 #: scripts/entities/player.gd
+msgid "Новый рекорд батута: %s! Прошлый — %d."
+msgstr "Novo recorde no trampolim: %s! Anterior: %d."
+
+#: scripts/entities/player.gd
 msgid "Новый рецепт: фейерверк (уголь + цветок) — поднимет тебя в небо"
 msgstr "Receita nova: fogos de artifício (carvão + flor) — lançam você ao céu"
 
@@ -10360,6 +10364,10 @@ msgstr "Aluguel: %s — falta um minuto. Dá para renovar na casinha de aluguel"
 #: scripts/entities/player.gd
 msgid "Пруда тут нет: рыбке нужно хотя бы %d клеток воды. Рыбка — в кошелёк."
 msgstr "Aqui não tem laguinho: um peixe precisa de pelo menos %d quadrados de água. O peixe vai para a carteira."
+
+#: scripts/entities/player.gd
+msgid "Прыжок на батуте: %s — это твой рекорд!"
+msgstr "Pulo no trampolim: %s — é o seu recorde!"
 
 #: scripts/entities/player.gd
 msgid "Птичий альбом собран: в нём птицы всех краёв Мурры! Салют!"
@@ -10557,6 +10565,10 @@ msgstr "Você pôs uma flor na tumbinha de %s. Mur!"
 #: scripts/entities/player.gd
 msgid "Цветок поплыл по воде… Крылатая кошка подмигнула: %s. Желание сбудется!"
 msgstr "A flor boiou na água… A Gata Alada piscou: %s. O pedido vai se realizar!"
+
+#: scripts/entities/player.gd
+msgid "Чем толще резина, тем выше подбросит."
+msgstr "Quanto mais grossa a borracha, mais alto ela te joga."
 
 #: scripts/entities/player.gd
 msgid "Чертёж: %s"

@@ -696,6 +696,27 @@ static func write_best_stars(id: String, n: int, path: String = "") -> bool:
 	return true
 
 
+## Рекорд батута (docs/rubber.md): самый высокий прыжок с резины на этом устройстве, клеток.
+## Поля нет или мусор — 0: рекорда ещё нет.
+static func read_jump_best(path: String = "") -> int:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	if fetch(cfg, path) != OK:
+		return 0
+	var v: Variant = cfg.get_value("play", "trampoline_best", 0)
+	return clampi(int(v), 0, 999) if v is int else 0
+
+
+static func write_jump_best(n: int, path: String = "") -> void:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	fetch(cfg, path)
+	cfg.set_value("play", "trampoline_best", clampi(n, 0, 999))
+	store(cfg, path)
+
+
 ## Найденные цвета луча (плашка «Новый цвет!», HUD): бит 1 << маска Beams. Один раз за
 ## всю игру, а не за забег: праздник первого жёлтого не повторяется в каждой главе.
 static func read_colors_seen(path: String = "") -> int:
