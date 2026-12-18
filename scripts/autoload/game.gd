@@ -335,19 +335,21 @@ func advance_clock(dt: float) -> void:
 	if Net.is_authority() and (not scenario_mode or regrow_in_scenario):
 		World.start_dawn_regrow(day_number)
 	# Пережил ночь — рыбки каждому живому герою и, когда подошёл срок, подарок рассвета.
+	var farm_said: Array = []
 	if Net.is_authority():
 		for h in (players if not players.is_empty() else [local_player]):
 			if h != null and is_instance_valid(h) and not bool(h.get("dead")):
 				give_fish(h, FISH_DAWN)
 				if gifts_on():
 					h.call("gift_dawn", day_number - 1)
-		_farm_records()
+		farm_said = _farm_shifts()
 	# Хроника мира закрывает прошлую смену раньше всех: автосохранение рассвета пишет её уже
 	# закрытой.
 	Chronicle.on_day(day_number)
 	day_started.emit(day_number)
 	_dawn_notes(day_number)
 	shift_summary()
+	_farm_tell(farm_said)
 	update_objective()
 
 
@@ -365,8 +367,9 @@ func _dawn_notes(day: int) -> void:
 
 # ------------------------------------------------------------ ИТОГ СМЕНЫ (ADR-016, В2)
 ## У четырёх минут смены появился конец: на рассвете — строка «За смену: …» с тем, что герой
-## успел, а побитый рекорд хозяйства — отдельной строкой. Счёт свой у каждой машины: рыбки —
-## свои (fish_local), выкопанное, сделанное и тени — у того, кто считает мир.
+## успел, а хозяину — итог хозяйства за смену (Farm.shift_line): рыбки по книге, рекорд и одна
+## причина недобора. Счёт свой у каждой машины: рыбки — свои (fish_local), выкопанное, сделанное
+## и тени — у того, кто считает мир.
 
 ## Рыбок своему профилю за эту смену и счётчики забега на её начало.
 var shift_fish: int = 0
@@ -426,21 +429,31 @@ func shift_summary() -> String:
 	return line
 
 
-## Рассвет у того, кто считает мир: вчерашняя смена каждого хозяйства закрыта — побитый рекорд
-## называем его хозяину (герою клиента — личной строкой).
-func _farm_records() -> void:
+## Рассвет у того, кто считает мир: вчерашняя смена каждого хозяйства закрыта (рекорд пишется
+## раньше автосохранения рассвета). Итог — строки хозяевам [герой, строка, цвет]: их говорит
+## _farm_tell после строки «Смена N» и личного итога. Причина недобора почты — до старта ракеты:
+## она улетит в такте площадки, уже после рассвета (MailPad.short_of).
+func _farm_shifts() -> Array:
+	var out: Array = []
 	for h in (players if not players.is_empty() else [local_player]):
 		if h == null or not is_instance_valid(h):
 			continue
-		var r: Dictionary = Farm.close_day(WormPets.uid_of(h), day_number)
-		if r.is_empty() or not bool(r["record"]) or int(r["net"]) <= 0:
+		var uid: int = WormPets.uid_of(h)
+		var r: Dictionary = Farm.close_day(uid, day_number)
+		if r.is_empty() or creative or (scenario_mode and not shift_in_scenario):
 			continue
-		if scenario_mode and not shift_in_scenario:
-			continue
-		var line: String = Tr.s("Рекорд хозяйства: +%s за смену!") % FishPail.fishes(int(r["net"]))
-		if int(r["prev"]) > 0:
-			line += " " + Tr.s("Прошлый — +%d.") % int(r["prev"])
-		h.call("tell", line, RECORD_COLOR)
+		var line: String = Farm.shift_line(day_number - 1, r, MailPad.short_of(uid))
+		if line != "":
+			out.append([h, line, RECORD_COLOR if bool(r["record"]) else SHIFT_COLOR])
+	return out
+
+
+## Итог хозяйства — хозяину (герою клиента — личной строкой: переведёт он сам, Tr.pack).
+func _farm_tell(said: Array) -> void:
+	for e in said:
+		var h = e[0]
+		if h != null and is_instance_valid(h):
+			h.call("tell", String(e[1]), e[2])
 
 
 ## Строка рассвета. Про тени — только там, где они есть: в мастерской и в мире без теней

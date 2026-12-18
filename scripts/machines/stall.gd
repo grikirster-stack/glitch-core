@@ -658,7 +658,7 @@ func _go_home(c: Dictionary) -> void:
 
 ## Не дождался: уходит ни с чем, серия обрывается.
 func _walk_away(c: Dictionary) -> void:
-	var res: Dictionary = Farm.walked_away(owner_uid)
+	var res: Dictionary = Farm.walked_away(owner_uid, int(c["id"]), int(c["n"]), int(c["price"]))
 	c["st"] = Cs.SAD
 	c["t"] = Balance.STALL_LEAVE
 	c["left"] = 0.0

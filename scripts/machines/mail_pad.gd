@@ -339,6 +339,24 @@ static func dawn_text(res: Dictionary) -> String:
 	return Tr.join(said, " ") if not said.is_empty() else ""
 
 
+## Рассвет у того, кто считает мир, раньше старта ракеты: каким вчерашним заказам хозяина uid
+## не хватило товара в сундуках у его площадки (Mail.shortage) — причина недобора в итоге смены
+## хозяйства (Farm.shift_line). Без угля на старт ракета не летит вовсе, и про уголь площадка
+## скажет сама (dawn_text) — тогда пусто. Площадки нет или заказов ещё не было — тоже пусто.
+static func short_of(uid: int) -> Array:
+	if uid < 0 or not Game.farm.has(uid):
+		return []
+	var st: Dictionary = Mail.state(uid)
+	var pad = World.machines.get(st.get("cell", Vector2i(-1, -1)))
+	if not is_instance_valid(pad) or not (pad is MailPad) or (pad as MailPad).owner_uid != uid \
+			or int(st["day"]) < 0 or (st["orders"] as Array).is_empty():
+		return []
+	var chests: Array = (pad as MailPad).stores()
+	if Mail.ready(st["orders"], chests).has(true) and not Mail.fuel_ok(chests):
+		return []
+	return Mail.shortage(st, chests)
+
+
 ## Заказ мира с обменом (#1078): чем сосед того мира расплатится с хозяином — для посылки.
 func _back_of(o: Array) -> Dictionary:
 	var deal: Dictionary = Mail.barter_of(o)

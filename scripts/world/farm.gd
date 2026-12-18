@@ -92,7 +92,7 @@ static var _led_sent: Dictionary = {}
 static func fresh() -> Dictionary:
 	return {"hearts": 0, "streak": 0, "half": 0, "day": -1, "came": 0, "left": 0, "plan": [], "next": [],
 			"next_day": -1, "sold": 0, "cell": Vector2i(-1, -1), "mail": Mail.fresh(), "led": led_fresh(),
-			"best": 0, "goods": {}}
+			"best": 0, "goods": {}, "gone": []}
 
 
 ## Состояние хозяйства игрока uid (создаётся при первом обращении).
@@ -121,6 +121,7 @@ static func clean(v) -> Dictionary:
 	out["led"] = _clean_led(v.get("led"))
 	out["best"] = clampi(int(v.get("best", 0)), 0, 9999)   # файл до рекорда — рекорда ещё нет
 	out["goods"] = _clean_goods(v.get("goods"))   # файл до книги товаров — книга пустая
+	out["gone"] = _clean_gone(v.get("gone"))   # файл до итога смены — никто не уходил
 	return out
 
 
@@ -215,16 +216,143 @@ static func best(uid: int) -> int:
 
 
 ## Рассвет смены day (хост): вчерашняя смена хозяйства uid закрыта — побит ли рекорд.
-## {"net": итог вчера, "record": побит, "prev": прежний рекорд}. Хозяйства нет — пусто.
+## {"net": итог вчера, "record": побит, "prev": прежний рекорд, "was": книга рыбок вчера по
+## LED_KEYS, "gone": кто ушёл от прилавка без покупки вчера (_note_gone)}. Хозяйства нет — пусто.
 static func close_day(uid: int, day: int) -> Dictionary:
 	if uid < 0 or not Game.farm.has(uid) or not Net.is_authority():
 		return {}
 	var st: Dictionary = state(uid)
-	var net: int = led_net(ledger(uid, day), "was")
+	var led: Dictionary = ledger(uid, day)
+	var net: int = led_net(led, "was")
 	var prev: int = int(st.get("best", 0))
 	if net > prev:
 		st["best"] = mini(net, 9999)
-	return {"net": net, "record": net > prev, "prev": prev}
+	# План прилавка ещё вчерашний: новый день он начнёт сам, в своём такте (Stall._refresh).
+	var gone: Array = []
+	if int(st["day"]) == day - 1 and st.get("gone") is Array:
+		gone = (st["gone"] as Array).duplicate(true)
+	return {"net": net, "record": net > prev, "prev": prev, "was": (led["was"] as Array).duplicate(), "gone": gone}
+
+
+# ------------------------------------------------------------------ ИТОГ СМЕНЫ
+
+## Итог смены на рассвете (плейтест завода, декабрь 2026, «Что делать дальше», п. 2): игрок не
+## знал, что сегодня +22, а вчера +15, и почему. Теперь хозяину — строка «Хозяйство за смену 12:
+## +27 рыбок — прилавок 14, почта 15, рыбалка 6, работникам −8. Рекорд — +37.» и одна причина
+## недобора: «Краям не хватило: Бревно × 12.» Цель «побить вчера» появляется сама, а скачки
+## от +3 до +37 получают объяснение. Говорит Game на рассвете (_farm_shifts), считает хост.
+
+## Откуда пришли рыбки — слова книги в строке итога (переводит получатель строки).
+# i18n: таблица
+const SHIFT_FROM: Array = [[LED_STALL, "прилавок"], [LED_MAIL, "почта"], [LED_FISH, "рыбалка"]]
+## Сколько вещей называет причина недобора.
+const SHORT_ITEMS: int = 2
+## Записей «ушли без покупки» за день не больше стольких (одна вещь — одна запись).
+const GONE_ROWS: int = 8
+
+
+## Строка итога смены day хозяину (Tr.pack: хозяин бывает героем клиента — переведёт он сам).
+## r — Farm.close_day; short — чего не хватило заказам почты (MailPad.short_of). "" — за смену
+## хозяйство ничего не делало: рыбки не приходили и не уходили, покупатели не уходили ни с чем.
+static func shift_line(day: int, r: Dictionary, short: Array = []) -> String:
+	var a: Array = r.get("was", [])
+	var gone: Array = r.get("gone", [])
+	if a.size() < LED_KEYS.size():
+		return ""
+	var busy: bool = not gone.is_empty()
+	for v in a:
+		busy = busy or int(v) > 0
+	if not busy:
+		return ""
+	var net: int = int(r.get("net", 0))
+	var sign: String = "+" if net > 0 else ("−" if net < 0 else "")
+	var total: String = Tr.join(["%s%d" % [sign, absi(net)], Tr.plural(absi(net), ["рыбка", "рыбки", "рыбок"])], " ")
+	var parts: Array = []
+	for pair in SHIFT_FROM:
+		if int(a[int(pair[0])]) > 0:
+			parts.append(Tr.join([Tr.word(String(pair[1])), int(a[int(pair[0])])], " "))
+	if int(a[LED_PAY]) > 0:
+		parts.append(Tr.pack("работникам −%d", [int(a[LED_PAY])]))
+	if int(a[LED_LOST]) > 0:
+		parts.append(Tr.pack("тени унесли %d", [int(a[LED_LOST])]))
+	var said: Array = []
+	if parts.is_empty():
+		said.append(Tr.pack("Хозяйство за смену %d: %s.", [day, total]))
+	else:
+		said.append(Tr.pack("Хозяйство за смену %d: %s — %s.", [day, total, Tr.join(parts)]))
+	var prev: int = int(r.get("prev", 0))
+	if bool(r.get("record", false)):
+		said.append(Tr.pack("Новый рекорд!"))
+		if prev > 0:
+			said.append(Tr.pack("Прошлый — +%d.", [prev]))
+	elif prev > 0:
+		said.append(Tr.pack("Рекорд — +%d.", [prev]))
+	var why: String = shortfall(short, gone)
+	if why != "":
+		said.append(why)
+	return Tr.join(said, " ")
+
+
+## Одна причина недобора смены — та, что стоила хозяйству больше рыбок ("" — недобора не было):
+## заказы почты, на которые в сундуках не хватило товара (short: [[край, предмет, сколько не
+## хватило, рыбок за заказ], …]), или покупатели прилавка, что ушли без покупки (gone: [[предмет,
+## сколько ждали, рыбок за заказ, покупателей], …]). Поровну — почта: заказ края крупнее.
+static func shortfall(short: Array, gone: Array) -> String:
+	var mail: Dictionary = {}
+	var mail_fish: int = 0
+	for e in short:
+		var id: int = int(e[1])
+		var row: Array = mail.get(id, [id, 0, 0])
+		row[1] = int(row[1]) + int(e[2])
+		row[2] = int(row[2]) + int(e[3])
+		mail[id] = row
+		mail_fish += int(e[3])
+	var stall_fish: int = 0
+	var people: int = 0
+	for e in gone:
+		stall_fish += int(e[2])
+		people += int(e[3])
+	if not mail.is_empty() and mail_fish >= stall_fish:
+		return Tr.pack("Краям не хватило: %s.", [_top_words(mail.values())])
+	if not gone.is_empty():
+		var who: String = Tr.join([people, Tr.plural(people, ["покупатель", "покупателя", "покупателей"])], " ")
+		return Tr.pack("Ушли без покупки: %s — ждали %s.", [who, _top_words(gone)])
+	return ""
+
+
+## «Бревно × 12, Стекло × 5»: до SHORT_ITEMS вещей [предмет, сколько, рыбок, …] — дороже первыми.
+static func _top_words(rows: Array) -> String:
+	var list: Array = rows.duplicate()
+	list.sort_custom(func(x: Array, y: Array) -> bool: return int(x[2]) > int(y[2]) or (int(x[2]) == int(y[2]) and int(x[1]) > int(y[1])))
+	var words: Array = []
+	for e in list.slice(0, SHORT_ITEMS):
+		words.append(order_word(int(e[0]), int(e[1])))
+	return Tr.join(words)
+
+
+## Ушедший без покупки — в список дня "gone": [предмет, сколько ждали, рыбок, покупателей];
+## одна вещь — одна запись.
+static func _note_gone(st: Dictionary, id: int, n: int, fish: int) -> void:
+	if not (st.get("gone") is Array):
+		st["gone"] = []
+	var gone: Array = st["gone"]
+	for e in gone:
+		if int(e[0]) == id:
+			e[1] = mini(int(e[1]) + n, 9999)
+			e[2] = mini(int(e[2]) + fish, 9999)
+			e[3] = mini(int(e[3]) + 1, 999)
+			return
+	if gone.size() < GONE_ROWS:
+		gone.append([id, clampi(n, 0, 9999), clampi(fish, 0, 9999), 1])
+
+
+static func _clean_gone(v) -> Array:
+	var out: Array = []
+	if v is Array:
+		for e in v:
+			if e is Array and (e as Array).size() >= 4 and DB.item_defs.has(int(e[0])) and out.size() < GONE_ROWS:
+				out.append([int(e[0]), clampi(int(e[1]), 0, 9999), clampi(int(e[2]), 0, 9999), clampi(int(e[3]), 1, 999)])
+	return out
 
 
 ## Книга по сети: смена u16 · «сегодня» и «вчера» по u16 на ключ.
@@ -694,6 +822,7 @@ static func roll_day(uid: int, day: int, stock: Dictionary = {}) -> void:
 	st["day"] = day
 	st["came"] = 0
 	st["left"] = 0
+	st["gone"] = []
 
 
 ## Прогноз: что спросят завтра (до трёх разных предметов, частые — первыми). План на
@@ -824,13 +953,17 @@ static func sale(uid: int, price: int, green: bool) -> Dictionary:
 
 
 ## Покупатель ушёл без покупки (хост): серия обрывается; каждый STALL_LEFT_PENALTY-й
-## ушедший за день уносит сердечко. Итог: {"streak": какой была серия, "heart": сняли ли}.
-static func walked_away(uid: int) -> Dictionary:
+## ушедший за день уносит сердечко. id, n и fish — чего он ждал и сколько рыбок заплатил бы:
+## по ним итог смены называет причину недобора (shift_line).
+## Итог: {"streak": какой была серия, "heart": сняли ли}.
+static func walked_away(uid: int, id: int = IDs.I.NONE, n: int = 0, fish: int = 0) -> Dictionary:
 	var st: Dictionary = state(uid)
 	var was: int = int(st["streak"])
 	st["streak"] = 0
 	st["half"] = 0
 	st["left"] = int(st["left"]) + 1
+	if id != IDs.I.NONE:
+		_note_gone(st, id, n, fish)
 	var heart: bool = int(st["left"]) % Balance.STALL_LEFT_PENALTY == 0 and int(st["hearts"]) > 0
 	if heart:
 		st["hearts"] = int(st["hearts"]) - 1

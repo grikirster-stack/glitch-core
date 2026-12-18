@@ -527,6 +527,30 @@ static func fuel_ok(chests) -> bool:
 	return _count(chest_list(chests), IDs.I.COAL) >= Balance.MAIL_FUEL
 
 
+## Чего не хватает заказам почтового состояния st, которые сундуки chests не закрывают (ready):
+## [[край, предмет, сколько не хватает, рыбок за заказ], …] — причина недобора в итоге смены
+## (Farm.shortfall). Запас делится по порядку заказов, как в ready: готовым — целиком,
+## неготовым — что осталось; уголь на старт — в запасе.
+static func shortage(st: Dictionary, chests) -> Array:
+	var list: Array = chest_list(chests)
+	var orders: Array = st.get("orders", [])
+	var ok: Array = ready(orders, list)
+	var spent: Dictionary = {IDs.I.COAL: Balance.MAIL_FUEL}
+	for i in orders.size():
+		if bool(ok[i]):
+			spent[int(orders[i][1])] = int(spent.get(int(orders[i][1]), 0)) + int(orders[i][2])
+	var out: Array = []
+	for i in orders.size():
+		if bool(ok[i]):
+			continue
+		var o: Array = orders[i]
+		var id: int = int(o[1])
+		var have: int = clampi(_count(list, id) - int(spent.get(id, 0)), 0, int(o[2]))
+		spent[id] = int(spent.get(id, 0)) + have
+		out.append([String(o[0]), id, int(o[2]) - have, payout(int(o[3]), demand(st, id))])
+	return out
+
+
 ## Рассвет на почтовой площадке игрока uid (хост): ракета возвращается с рыбой и письмом,
 ## забирает из сундуков chests (сундук или список) вчерашние заказы и улетает, на доске —
 ## новые заказы.

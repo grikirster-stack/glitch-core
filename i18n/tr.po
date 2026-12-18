@@ -1149,20 +1149,12 @@ msgid "Пришли котики-ниндзя клана %s — они зако�
 msgstr "Ninja kediler geldi: %s klanı — büyülenmişler! Uçan yıldıza dokun: geri uçar ve kedinin büyüsünü bozar."
 
 #: scripts/autoload/game.gd
-msgid "Прошлый — +%d."
-msgstr "Önceki: +%d."
-
-#: scripts/autoload/game.gd
 msgid "Пурпурная"
 msgstr "Mor"
 
 #: scripts/autoload/game.gd
 msgid "Радужный кот вышел из ядра."
 msgstr "Gökkuşağı Kedisi çekirdekten çıktı."
-
-#: scripts/autoload/game.gd
-msgid "Рекорд хозяйства: +%s за смену!"
-msgstr "Çiftlik rekoru: bir günde +%s!"
 
 #: scripts/autoload/game.gd
 msgid "Рыбок хватает на навык котика! %s"
@@ -1422,6 +1414,7 @@ msgstr "cevher %d"
 #: scripts/entities/house_interior.gd
 #: scripts/machines/fish_pail.gd
 #: scripts/machines/ski_rental.gd
+#: scripts/world/farm.gd
 #: scripts/world/mail.gd
 #: scripts/world/voyage.gd
 msgid "рыбка"
@@ -13359,6 +13352,7 @@ msgid "нет товара"
 msgstr "mal yok"
 
 #: scripts/machines/work_seller.gd
+#: scripts/world/farm.gd
 #: scripts/world/farm_board.gd
 msgid "прилавок"
 msgstr "tezgâh"
@@ -20795,6 +20789,10 @@ msgstr "Paşa"
 msgid "Зефирка"
 msgstr "Şekerpare"
 
+#: scripts/world/farm.gd
+msgid "Краям не хватило: %s."
+msgstr "Diğer diyarlara yetmedi: %s."
+
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/farm.gd
 msgid "Лучик"
@@ -20810,16 +20808,40 @@ msgstr "Jöle"
 msgid "Муся"
 msgstr "Minik"
 
+#: scripts/world/farm.gd
+msgid "Новый рекорд!"
+msgstr "Yeni rekor!"
+
+#: scripts/world/farm.gd
+msgid "Прошлый — +%d."
+msgstr "Önceki: +%d."
+
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/farm.gd
 #: scripts/world/village.gd
 msgid "Пушок"
 msgstr "Ponpon"
 
+#: scripts/world/farm.gd
+msgid "Рекорд — +%d."
+msgstr "Rekor: +%d."
+
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/farm.gd
 msgid "Сметанка"
 msgstr "Krema"
+
+#: scripts/world/farm.gd
+msgid "Ушли без покупки: %s — ждали %s."
+msgstr "Almadan gidenler: %s — %s istiyorlardı."
+
+#: scripts/world/farm.gd
+msgid "Хозяйство за смену %d: %s — %s."
+msgstr "Çiftlik, %d. gün: %s — %s."
+
+#: scripts/world/farm.gd
+msgid "Хозяйство за смену %d: %s."
+msgstr "Çiftlik, %d. gün: %s."
 
 #. порядковое слово к «звезда прилавка»: «вторая звезда» — «second star»
 #: scripts/world/farm.gd
@@ -20847,10 +20869,34 @@ msgstr "bir işçi daha, fenerler ve usta işi mallar"
 msgid "первая"
 msgstr "birinci"
 
+#: scripts/world/farm.gd
+msgid "покупатель"
+msgid_plural "покупателей"
+msgstr[0] "alıcı"
+msgstr[1] "alıcı"
+
+#: scripts/world/farm.gd
+#: scripts/world/farm_board.gd
+msgid "почта"
+msgstr "posta"
+
 #. порядковое слово к «звезда прилавка»: «вторая звезда» — «second star»
 #: scripts/world/farm.gd
 msgid "пятая"
 msgstr "beşinci"
+
+#: scripts/world/farm.gd
+msgid "работникам −%d"
+msgstr "ücret −%d"
+
+#: scripts/world/farm.gd
+#: scripts/world/farm_board.gd
+msgid "рыбалка"
+msgstr "balıkçılık"
+
+#: scripts/world/farm.gd
+msgid "тени унесли %d"
+msgstr "gölgeler %d çaldı"
 
 #. порядковое слово к «звезда прилавка»: «вторая звезда» — «second star»
 #: scripts/world/farm.gd
@@ -21263,10 +21309,6 @@ msgid "посылку получил каждый край"
 msgstr "her diyar bir paket aldı"
 
 #: scripts/world/farm_board.gd
-msgid "почта"
-msgstr "posta"
-
-#: scripts/world/farm_board.gd
 msgid "прилавок закрыт: ты далеко, покупатели подождут"
 msgstr "tezgâh kapalı: sen uzaktasın, alıcılar bekler"
 
@@ -21309,10 +21351,6 @@ msgstr "sefer: %d"
 #: scripts/world/farm_board.gd
 msgid "рубит лесоруб"
 msgstr "oduncu kesiyor"
-
-#: scripts/world/farm_board.gd
-msgid "рыбалка"
-msgstr "balıkçılık"
 
 #: scripts/world/farm_board.gd
 msgid "рыбачь сам; чтобы рыбачил работник — %s"
