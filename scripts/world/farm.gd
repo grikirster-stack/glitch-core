@@ -689,17 +689,18 @@ static func worker_bonus(star_count: int) -> int:
 
 
 ## Множитель цены в половинках: серия STALL_STREAK[0] довольных подряд — в полтора раза,
-## STALL_STREAK[1] — вдвое.
-static func mult_halves(streak: int) -> int:
-	if streak >= int(Balance.STALL_STREAK[1]):
+## STALL_STREAK[1] — вдвое за торговлю без посредника. Продавец продолжает
+## общую серию и зарабатывает звёзды, но его доля выручки не выше ×1,5.
+static func mult_halves(streak: int, by_seller: bool = false) -> int:
+	if not by_seller and streak >= int(Balance.STALL_STREAK[1]):
 		return 4
 	return 3 if streak >= int(Balance.STALL_STREAK[0]) else 2
 
 
 ## «×1,5», «×2» или "" — для флажка над прилавком; дробь — знаком языка игрока
 ## (по-английски «×1.5»).
-static func mult_text(streak: int) -> String:
-	match mult_halves(streak):
+static func mult_text(streak: int, by_seller: bool = false) -> String:
+	match mult_halves(streak, by_seller):
 		4:
 			return "×2"
 		3:
@@ -939,10 +940,10 @@ static func look_of(i: int) -> int:
 
 ## Покупатель расплатился (хост). green — успели, пока полоска зелёная: сердечко и серия.
 ## Итог: {"pay": рыбок, "star": новая звезда (0 — нет), "streak": серия после продажи}.
-static func sale(uid: int, price: int, green: bool) -> Dictionary:
+static func sale(uid: int, price: int, green: bool, by_seller: bool = false) -> Dictionary:
 	var st: Dictionary = state(uid)
 	var star0: int = stars(int(st["hearts"]))
-	var units: int = price * mult_halves(int(st["streak"])) + int(st["half"])
+	var units: int = price * mult_halves(int(st["streak"]), by_seller) + int(st["half"])
 	st["half"] = units % 2
 	st["sold"] = int(st["sold"]) + 1
 	if green:

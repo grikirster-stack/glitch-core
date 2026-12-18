@@ -137,6 +137,10 @@ func _recipes() -> void:
 			IDs.I.CLAW_PICK_CRYSTAL]:
 		player.inv.seen_items.erase(id)
 	var hidden: bool = not DB.recipe_unlocked(copper, player) and not DB.recipe_unlocked(iron, player)
+	player.inv.seen_items[IDs.I.IRON_INGOT] = true
+	player.inv.seen_items[IDs.I.CRYSTAL] = true
+	ok("железо и кристаллы сами по себе не открывают улучшения",
+			not DB.recipe_unlocked(iron, player) and not DB.recipe_unlocked(crystal, player))
 	player.inv.seen_items[IDs.I.COPPER_INGOT] = true
 	var with_copper: bool = DB.recipe_unlocked(copper, player) and not DB.recipe_unlocked(iron, player) \
 			and not DB.recipe_unlocked(crystal, player)
@@ -144,6 +148,8 @@ func _recipes() -> void:
 	var with_pick: bool = DB.recipe_unlocked(iron, player) and not DB.recipe_unlocked(crystal, player)
 	player.inv.seen_items[IDs.I.CLAW_PICK_IRON] = true
 	var with_iron: bool = DB.recipe_unlocked(crystal, player)
+	player.inv.seen_items.erase(IDs.I.CLAW_PICK)
+	ok("найденную железную кирку можно сделать снова", DB.recipe_unlocked(iron, player))
 	player.inv.seen_items = seen0
 	ok("без меди строк кирки нет; медный слиток открывает медную кирку", hidden and with_copper,
 			"скрыты %s, с медью %s" % [str(hidden), str(with_copper)])

@@ -2288,7 +2288,47 @@ func _num_tooltip(up: bool) -> Array:
 	return out
 
 
-## Подсказка рецепта: что получится, где и за сколько, что нужно и почему нельзя.
+## Действие для ресурса в ячейке. Сначала то, что можно сделать сейчас,
+## затем рецепты, где не хватает одного вида сырья. При равенстве — новая вещь.
+## Смотрим все открытые разделы, даже если на экране выбран только один.
+func _ingredient_goal(id: int) -> String:
+	if Game.creative or player == null or player.inv == null:
+		return ""
+	var best: int = 4
+	var goal: String = ""
+	for rec in _recipes("hand"):
+		var inputs: Dictionary = rec["in"]
+		if not inputs.has(id):
+			continue
+		var missing: int = IDs.I.NONE
+		var need: int = 0
+		for key in inputs:
+			var short_by: int = int(inputs[key]) - _have(int(key))
+			if short_by <= 0:
+				continue
+			if need > 0:
+				need = -1
+				break
+			missing = int(key)
+			need = short_by
+		if need < 0:
+			continue
+		var result: int = int(rec["out"])
+		var rank: int = (2 if need > 0 else 0) + (1 if player.inv.has_seen(result) else 0)
+		if rank >= best:
+			continue
+		best = rank
+		var product: String = Tr.s(DB.item_name(result))
+		if need == 0:
+			goal = Tr.s("Можно сделать: %s") % product
+		else:
+			goal = Tr.f("Для «{goal}» не хватает: {item} ×{n}",
+					{"goal": product, "item": Tr.s(DB.item_name(missing)), "n": need})
+		if best == 0:
+			break
+	return goal
+
+
 ## Строки «что это и зачем» и «где взять» про предмет (ItemNotes) — для подсказки ячейки.
 func _about_lines(id: int) -> Array:
 	var out: Array = []
@@ -2298,6 +2338,9 @@ func _about_lines(id: int) -> Array:
 	var where: String = ItemNotes.source(id)
 	if where != "":
 		out.append(_line(Tr.s("Где взять: %s") % where, C_DIM))
+	var goal: String = _ingredient_goal(id)
+	if goal != "":
+		out.append(_line(goal, C_HEAD))
 	# У вещей с шагами «как пользоваться» подсказка зовёт в журнал: сами шаги сюда не влезут.
 	if ItemNotes.has_howto(id):
 		out.append(_line(Tr.s(HOWTO_POINTER), C_DIM))
@@ -2324,6 +2367,10 @@ func _recipe_tooltip(rec: Dictionary) -> Array:
 		out.append(_line(Tr.s("Мастерская: бери сколько нужно."), C_DIM))
 		out.append(_line(tr("%s — стопка сразу в рюкзаке.") % (tr("Тап без «осмотра»") if UI.touch_on else tr("Клик")), C_OK))
 		return out
+	if player != null and player.inv != null and not player.inv.has_seen(out_id):
+		var unlocks: String = ItemNotes.unlock_names(DB.recipes_opened_by(out_id, player))
+		if unlocks != "":
+			out.append(_line(Tr.s("Откроет: %s") % unlocks, C_HEAD))
 	out.append(_line(Tr.s("Делается лапками · сразу"), C_DIM))
 	var bare: Array = []     ## чего не хватает, а как добыть — сказать нечего
 	for id in rec["in"].keys():
@@ -2576,9 +2623,10 @@ func _bind_seen(p: Player) -> void:
 
 func _on_item_first_seen(id: int) -> void:
 	_cache_size = -1
-	for r in DB.recipes_opened_by(id, player):
-		var text: String = tr("Теперь можно сделать: %s") % Tr.s(DB.item_name(int(r["out"])))
-		var icon: int = int(r["out"])
+	var opened: Array = DB.recipes_opened_by(id, player)
+	if not opened.is_empty() and not Game.creative:
+		var text: String = tr("Теперь можно сделать: %s") % ItemNotes.unlock_names(opened)
+		var icon: int = int(opened[0]["out"])
 		if player != null and player.has_method("_notify"):
 			player._notify(text, Color(0.55, 0.95, 0.7), icon)
 		else:

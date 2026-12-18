@@ -65,7 +65,12 @@ func run() -> void:
 			icon_ok = true
 	ok("у уведомления иконка стекла", icon_ok)
 
+	panel._count_inventory()
+	ok("цель для песка указывает недостающее количество",
+			panel._ingredient_goal(IDs.I.SAND) == "Для «Стекло» не хватает: Песок ×1", panel._ingredient_goal(IDs.I.SAND))
 	player.inv.add(IDs.I.SAND, 3)
+	panel._count_inventory()
+	ok("теперь цель для песка можно сделать", panel._ingredient_goal(IDs.I.SAND) == "Можно сделать: Стекло")
 	await wait(0.2)
 	ok("повторный песок уведомление не повторяет", _count_notes("Теперь можно сделать: Стекло") == notes0 + 1)
 	ok("и строку «что это» — тоже один раз", _count_notes(ItemNotes.first_line(IDs.I.SAND)) == about0 + 1)
@@ -122,12 +127,52 @@ func run() -> void:
 			and hand3 == db_order and hand3.find(glass) >= 0 and hand3.find(glass) < hand3.size() - 1,
 			"стекло %d из %d" % [hand3.find(glass), hand3.size()])
 
+	_discovery_steps(panel)
 	var banned: PackedStringArray = _banned_in_scripts()
 	ok("в scripts/ нет слов словаря-запрета", banned.is_empty(), ", ".join(banned))
 
 	key_event(KEY_I)
 	await wait(0.2)
 	finish()
+
+
+func _discovery_steps(panel: InventoryPanel) -> void:
+	var saved: Dictionary = player.inv.seen_items
+	player.inv.seen_items = {}
+	var lever: Dictionary = DB.find_recipe_for(IDs.I.LEVER)
+	var sensor: Dictionary = DB.find_recipe_for(IDs.I.SENSOR)
+	var counter: Dictionary = DB.find_recipe_for(IDs.I.COUNTER)
+	var goal: Dictionary = DB.find_recipe_for(IDs.I.GOAL)
+	player.inv.mark_seen(IDs.I.PLANKS)
+	ok("одни доски не открывают ворота", not DB.recipe_unlocked(goal, player))
+	player.inv.mark_seen(IDs.I.BALL)
+	ok("даже купленный мяч открывает ворота", DB.recipe_unlocked(goal, player))
+	var first: Array = DB.recipes_opened_by(IDs.I.BURNER, player)
+	ok("до траты сырья видно, что откроет горелка", first.size() == 7 and first.has(lever)
+			and _tip_text(panel._recipe_tooltip(DB.find_recipe_for(IDs.I.BURNER))).contains("Откроет: "))
+	player.inv.mark_seen(IDs.I.BURNER)
+	var refusal: Dictionary = InvOps.craft_check(player, sensor)
+	ok("луч открывает замок, журнал и хост подсказывают путь к датчику",
+			panel._recipes("hand").has(lever) and DB.recipe_unlocked(DB.find_recipe_for(IDs.I.LIGHT_DOOR), player)
+			and not panel._recipes("hand").has(sensor) and not DB.recipe_unlocked(counter, player)
+			and refusal["code"] == "locked" and String(refusal["reason"]).contains(DB.item_name(IDs.I.LEVER))
+			and ItemNotes.where_lines(IDs.I.SENSOR, player).has(refusal["reason"]))
+	var second: Array = DB.recipes_opened_by(IDs.I.LEVER, player)
+	player.inv.mark_seen(IDs.I.LEVER)
+	ok("вторая ступень открывается один раз, любую кнопку можно пропустить",
+			second.size() == 6 and second.has(sensor) and panel._recipes("hand").has(sensor)
+			and not DB.recipe_unlocked(counter, player) and DB.recipes_opened_by(IDs.I.BUTTON, player).is_empty())
+	var last: Array = DB.recipes_opened_by(IDs.I.SENSOR, player)
+	player.inv.mark_seen(IDs.I.SENSOR)
+	ok("датчик открывает автоматику и счётчик", last.size() == 5 and last.has(counter)
+			and panel._recipes("hand").has(counter) and InvOps.craft_check(player, counter)["code"] != "locked")
+	player.inv.seen_items = {IDs.I.COUNTER: true}
+	ok("в старом мире рецепт уже найденного счётчика сохраняется", DB.recipe_unlocked(counter, player))
+	player.inv.seen_items = {IDs.I.MIRROR: true, IDs.I.BUTTON: true, IDs.I.DELAY: true}
+	ok("другой путь через зеркало, кнопку и задержку", DB.recipe_unlocked(lever, player)
+			and DB.recipe_unlocked(sensor, player) and DB.recipe_unlocked(counter, player))
+	player.inv.seen_items = saved
+	panel._cache_size = -1
 
 
 func _count_notes(part: String) -> int:

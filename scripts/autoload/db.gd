@@ -867,11 +867,11 @@ func _build_recipes() -> void:
 	# Виден, когда в рюкзаке побывали элитры: без крыльев это только салют.
 	_recipe(IDs.I.FIREWORK, Balance.FIREWORK_CRAFT_OUT,
 			{IDs.I.COAL: 1, IDs.I.FLOWER: 1}, "hand", 0.0, "", "elytra")
-	# Логика на лучах (docs/logic.md): видна, как только в руках побывала горелка или
+	# Логика на лучах (docs/logic.md): первые схемы видны, когда в руках побывала горелка или
 	# зеркало — луч уже знаком. Дешёвая: кодовый замок строят из пяти-шести блоков.
 	_recipe(IDs.I.EMBER, 1, {IDs.I.COAL: 3, IDs.I.GLASS: 1, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "light")
 	_recipe(IDs.I.COLOR_GLASS, 2, {IDs.I.GLASS: 2, IDs.I.FLOWER: 1}, "hand", 0.0, "", "light")
-	_recipe(IDs.I.SHUTTER, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.GLASS: 1}, "hand", 0.0, "", "light")
+	_recipe(IDs.I.SHUTTER, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.GLASS: 1}, "hand", 0.0, "", "control")
 	_recipe(IDs.I.LEVER, 1, {IDs.I.STONE: 2, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "light")
 	_recipe(IDs.I.BUTTON, 2, {IDs.I.STONE: 1, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "light")
 	_recipe(IDs.I.LIGHT_DOOR, 2, {IDs.I.LOG: 2, IDs.I.GLASS: 1, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "light")
@@ -891,16 +891,16 @@ func _build_recipes() -> void:
 	_recipe(IDs.I.SCOREBOARD, 1, {IDs.I.GLASS: 2, IDs.I.COPPER_INGOT: 2, IDs.I.CRYSTAL: 1}, "hand", 0.0, "", "snow")
 	_recipe(IDs.I.SKI_RENTAL, 1, {IDs.I.LOG: 6, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "snow")
 	# Логика, пакет 2: видна вместе с первым набором («light»). Дешёвая — схемы из многих блоков.
-	_recipe(IDs.I.PLATE, 2, {IDs.I.STONE: 2, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "light")
-	_recipe(IDs.I.SENSOR, 1, {IDs.I.GLASS: 1, IDs.I.COPPER_INGOT: 1, IDs.I.STONE: 1}, "hand", 0.0, "", "light")
+	_recipe(IDs.I.PLATE, 2, {IDs.I.STONE: 2, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "control")
+	_recipe(IDs.I.SENSOR, 1, {IDs.I.GLASS: 1, IDs.I.COPPER_INGOT: 1, IDs.I.STONE: 1}, "hand", 0.0, "", "control")
 	_recipe(IDs.I.SIGNAL_LAMP, 2, {IDs.I.GLASS: 1, IDs.I.COPPER_INGOT: 1}, "hand", 0.0, "", "light")
-	_recipe(IDs.I.PIANO, 1, {IDs.I.LOG: 2, IDs.I.COPPER_INGOT: 1, IDs.I.GLASS: 1}, "hand", 0.0, "", "light")
-	_recipe(IDs.I.LAUNCHER, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.COAL: 2, IDs.I.FLOWER: 1}, "hand", 0.0, "", "light")
+	_recipe(IDs.I.PIANO, 1, {IDs.I.LOG: 2, IDs.I.COPPER_INGOT: 1, IDs.I.GLASS: 1}, "hand", 0.0, "", "control")
+	_recipe(IDs.I.LAUNCHER, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.COAL: 2, IDs.I.FLOWER: 1}, "hand", 0.0, "", "automation")
 	# Логика, пакет 3: память и время. Задержки нужны цепочкой (мелодия) — по две.
-	_recipe(IDs.I.LATCH, 1, {IDs.I.COPPER_INGOT: 1, IDs.I.GLASS: 1, IDs.I.COAL: 1}, "hand", 0.0, "", "light")
-	_recipe(IDs.I.DELAY, 2, {IDs.I.COPPER_INGOT: 1, IDs.I.LOG: 1, IDs.I.STONE: 1}, "hand", 0.0, "", "light")
-	_recipe(IDs.I.BLINKER, 1, {IDs.I.COPPER_INGOT: 1, IDs.I.GLASS: 1, IDs.I.CRYSTAL: 1}, "hand", 0.0, "", "light")
-	_recipe(IDs.I.DISPENSER, 1, {IDs.I.IRON_INGOT: 1, IDs.I.COPPER_INGOT: 1, IDs.I.LOG: 2}, "hand", 0.0, "", "light")
+	_recipe(IDs.I.LATCH, 1, {IDs.I.COPPER_INGOT: 1, IDs.I.GLASS: 1, IDs.I.COAL: 1}, "hand", 0.0, "", "automation")
+	_recipe(IDs.I.DELAY, 2, {IDs.I.COPPER_INGOT: 1, IDs.I.LOG: 1, IDs.I.STONE: 1}, "hand", 0.0, "", "control")
+	_recipe(IDs.I.BLINKER, 1, {IDs.I.COPPER_INGOT: 1, IDs.I.GLASS: 1, IDs.I.CRYSTAL: 1}, "hand", 0.0, "", "control")
+	_recipe(IDs.I.DISPENSER, 1, {IDs.I.IRON_INGOT: 1, IDs.I.COPPER_INGOT: 1, IDs.I.LOG: 2}, "hand", 0.0, "", "automation")
 	# Нейрон (пакет 4): медь — «провода», стекло — глазок, кристалл — «память» весов. Поздний
 	# «чип»: первый дарит Звездочёт за кодовый замок, рецепт — когда чип побывал в руках.
 	_recipe(IDs.I.NEURON, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.GLASS: 1, IDs.I.CRYSTAL: 1}, "hand", 0.0, "", "chip")
@@ -953,27 +953,27 @@ func _build_recipes() -> void:
 	# Кирка-коготь (docs/cats.md): клюв из трёх слитков на рукояти из двух брёвен — строка
 	# появляется с первым медным слитком. Дальше кирку улучшают: медная и железные слитки —
 	# железная, железная и кристаллы — кристальная. Старая уходит в новую — в рюкзаке всегда
-	# одна; строка следующей видна, как только в рюкзаке побывал любой её вход.
+	# одна. Следующую ступень показывает сама кирка, даже если руда нашлась раньше.
 	_recipe(IDs.I.CLAW_PICK, 1, {IDs.I.COPPER_INGOT: 3, IDs.I.LOG: 2}, "hand", 0.0, "", "copper")
-	_recipe(IDs.I.CLAW_PICK_IRON, 1, {IDs.I.CLAW_PICK: 1, IDs.I.IRON_INGOT: 3}, "hand", 0.0, "", "seen")
-	_recipe(IDs.I.CLAW_PICK_CRYSTAL, 1, {IDs.I.CLAW_PICK_IRON: 1, IDs.I.CRYSTAL: 3}, "hand", 0.0, "", "seen")
+	_recipe(IDs.I.CLAW_PICK_IRON, 1, {IDs.I.CLAW_PICK: 1, IDs.I.IRON_INGOT: 3}, "hand", 0.0, "", "copper_pick")
+	_recipe(IDs.I.CLAW_PICK_CRYSTAL, 1, {IDs.I.CLAW_PICK_IRON: 1, IDs.I.CRYSTAL: 3}, "hand", 0.0, "", "iron_pick")
 	# Ящик заказа: ящик из брёвен и железная табличка с числом. Строка появляется вместе с
 	# рабочими местами — после первого расколдованного котика. В конец списка: номера прежних
 	# рецептов не съезжают.
 	_recipe(IDs.I.ORDER_BOX, 1, {IDs.I.LOG: 4, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "worker")
 	# Счётчик (логика, набор 5): медь — «провода», стекло — табло, уголь — как у защёлки: внутри он и
-	# есть несколько защёлок. Виден вместе с остальной логикой («light»). В конец списка: номера
+	# есть несколько защёлок. Виден после знакомства с автоматикой. В конец списка: номера
 	# прежних рецептов не съезжают.
-	_recipe(IDs.I.COUNTER, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.GLASS: 1, IDs.I.COAL: 1}, "hand", 0.0, "", "light")
+	_recipe(IDs.I.COUNTER, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.GLASS: 1, IDs.I.COAL: 1}, "hand", 0.0, "", "automation")
 	# Пенёк лесоруба: колода из брёвен и топор — два железных слитка. Строка появляется вместе с
 	# рабочими местами — после первого расколдованного котика. В конец списка: номера прежних
 	# рецептов не съезжают.
 	_recipe(IDs.I.WORK_LUMBER, 1, {IDs.I.LOG: 3, IDs.I.IRON_INGOT: 2}, "hand", 0.0, "", "worker")
 	# Пульт заводного котика (ADR-008 § 5): медь — лента и провода, железо — сам котик, стекло — экран,
-	# кристалл — «завод». Виден вместе с остальной логикой («light»): исполнитель не должен ждать ни
+	# кристалл — «завод». Открывается после автоматики. Для этого не нужно ждать ни
 	# жителя, ни хозяйства. В конец списка: номера прежних рецептов не съезжают.
 	_recipe(IDs.I.CLOCKWORK, 1, {IDs.I.COPPER_INGOT: 2, IDs.I.IRON_INGOT: 1, IDs.I.GLASS: 1, IDs.I.CRYSTAL: 1},
-			"hand", 0.0, "", "light")
+			"hand", 0.0, "", "automation")
 	# Росток света (ADR-018 § 4, docs/light-flower.md): два цветка с куста и фонарь. Строка
 	# появляется, когда в лапах побывала горелка или зеркало: без луча росток не растёт.
 	_recipe(IDs.I.LIGHT_BUD, 1, {IDs.I.FLOWER: 2, IDs.I.LAMP: 1}, "hand", 0.0, "", "light")
@@ -984,8 +984,8 @@ func _build_recipes() -> void:
 	# побывала резина. В конец списка: номера прежних рецептов не съезжают.
 	_recipe(IDs.I.BALL, 1, {IDs.I.RUBBER: 1}, "hand", 0.0, "", "seen")
 	# Ворота (ADR-022, этап 2): рама из досок и резиновый блок на сетку. Строка появляется,
-	# когда в рюкзаке побывали и доски, и резина. В конец списка — как мячик.
-	_recipe(IDs.I.GOAL, 1, {IDs.I.PLANKS: 3, IDs.I.RUBBER: 1}, "hand", 0.0, "", "seen")
+	# когда нашлась резина или уже есть мячик. В конец списка — как мячик.
+	_recipe(IDs.I.GOAL, 1, {IDs.I.PLANKS: 3, IDs.I.RUBBER: 1}, "hand", 0.0, "", "football")
 	# Котёл (ADR-029): медный, на каменных ножках. Строка появляется с первым медным слитком.
 	# Зелье — не рецепт рюкзака: его варит котёл по секретному рецепту мира (Brew). В конец
 	# списка: номера прежних рецептов не съезжают.
@@ -1019,6 +1019,26 @@ func recipes_for(station: String) -> Array:
 	return out
 
 
+## Достаточно любой находки из строки. Один и тот же список нужен рюкзаку,
+## журналу и проверке крафта на хосте. Купленная или полученная от друга вещь
+## тоже считается. Историю хранит Inventory, расходовать находку не нужно.
+const REVEAL_ITEMS: Dictionary = {
+	"light": [IDs.I.BURNER, IDs.I.MIRROR],
+	"control": [IDs.I.LEVER, IDs.I.BUTTON, IDs.I.LIGHT_DOOR, IDs.I.SIGNAL_LAMP],
+	"automation": [IDs.I.PLATE, IDs.I.SENSOR, IDs.I.SHUTTER, IDs.I.PIANO, IDs.I.DELAY, IDs.I.BLINKER, IDs.I.NEURON],
+	"copper_pick": [IDs.I.CLAW_PICK],
+	"iron_pick": [IDs.I.CLAW_PICK_IRON],
+	"football": [IDs.I.RUBBER, IDs.I.BALL],
+	"lamp": [IDs.I.LAMP],
+	"net": [IDs.I.WHEAT, IDs.I.FEATHER],
+	"iron": [IDs.I.IRON_INGOT],
+	"copper": [IDs.I.COPPER_INGOT],
+	"scale": [IDs.I.WORM_SCALE],
+	"mail": [IDs.I.STALL],
+	"planks": [IDs.I.PLANKS],
+}
+
+
 ## Виден ли рецепт герою who (null — свой). Чертёж (#169) и подбор (#171):
 ## закрытое панель не рисует.
 func recipe_unlocked(r: Dictionary, who = null) -> bool:
@@ -1035,26 +1055,17 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	if String(r.get("reveal", "")) == "potion" and not _seen_now(Brew.flask_potion(out_id), who) \
 			and not _seen_now(out_id, who):
 		return false
-	# Фонарик-светлячок: строка появляется, когда в рюкзаке побывал фонарь (или сам фонарик).
-	if String(r.get("reveal", "")) == "lamp" and not _seen_now(IDs.I.LAMP, who) and not _seen_now(out_id, who):
-		return false
-	# Сачок: строка появляется, когда в рюкзаке побывал колосок (из колосьев плетут сетку) или
-	# перо ночной птицы (или уже сам сачок).
-	if String(r.get("reveal", "")) == "net" and not _seen_now(IDs.I.WHEAT, who) \
-			and not _seen_now(IDs.I.FEATHER, who) and not _seen_now(out_id, who):
-		return false
-	# Логика на лучах: строка появляется, когда в руках побывала горелка или зеркало
-	# (или уже сам блок логики).
-	if String(r.get("reveal", "")) == "light" and not _seen_now(IDs.I.BURNER, who) \
-			and not _seen_now(IDs.I.MIRROR, who) and not _seen_now(out_id, who):
+	var reveal: String = String(r.get("reveal", ""))
+	if REVEAL_ITEMS.has(reveal):
+		if _seen_now(out_id, who):
+			return true
+		for key in REVEAL_ITEMS[reveal]:
+			if _seen_now(int(key), who):
+				return true
 		return false
 	# Фонарик-цветок: строка появляется, когда в лапах побывал любой лепесток цветка света
 	# (или сам фонарик).
 	if String(r.get("reveal", "")) == "petal" and not _seen_now(out_id, who) and not _petal_seen(who):
-		return false
-	# Канатка: строка появляется с железным слитком в руках.
-	if String(r.get("reveal", "")) == "iron" and not _seen_now(IDs.I.IRON_INGOT, who) \
-			and not _seen_now(out_id, who):
 		return false
 	# Горнолыжный курорт: строка появляется со снегом в руках или в снежном мире.
 	if String(r.get("reveal", "")) == "snow" and World.biome != "snow" and not _seen_now(IDs.I.SNOW, who) \
@@ -1068,20 +1079,9 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 	if String(r.get("reveal", "")) == "worm" and not _seen_now(IDs.I.WORM_BURROW, who) \
 			and not _seen_now(out_id, who):
 		return false
-	# Снаряжение червя: строки зуба и бура — когда в рюкзаке побывала чешуйка.
-	if String(r.get("reveal", "")) == "scale" and not _seen_now(IDs.I.WORM_SCALE, who) \
-			and not _seen_now(out_id, who):
-		return false
 	# Хозяйство: корзина, тележка и копилка — после первого расколдованного котика-ниндзя
 	# (или когда сама постройка уже была в руках).
 	if String(r.get("reveal", "")) == "worker" and not _seen_now(IDs.I.WORK_BASKET, who) \
-			and not _seen_now(out_id, who):
-		return false
-	# Почтовая площадка: после прилавка (или когда площадка уже была в руках).
-	if String(r.get("reveal", "")) == "mail" and not _seen_now(IDs.I.STALL, who) and not _seen_now(out_id, who):
-		return false
-	# Удочка: строка появляется с медным слитком в руках.
-	if String(r.get("reveal", "")) == "copper" and not _seen_now(IDs.I.COPPER_INGOT, who) \
 			and not _seen_now(out_id, who):
 		return false
 	# Прилавок: после первого выполненного задания жителя (деревня общая для команды) или
@@ -1090,11 +1090,6 @@ func recipe_unlocked(r: Dictionary, who = null) -> bool:
 		return false
 	# Фейерверк: строка появляется вместе с элитрами (или когда фейерверк уже был в руках).
 	if String(r.get("reveal", "")) == "elytra" and not _seen_now(IDs.I.ELYTRA, who) \
-			and not _seen_now(out_id, who):
-		return false
-	# Уютные блоки (ADR-012): дощатая стенка и черепица — когда в рюкзаке побывали доски
-	# (или сам блок: его сняли с домика на Большом дереве).
-	if String(r.get("reveal", "")) == "planks" and not _seen_now(IDs.I.PLANKS, who) \
 			and not _seen_now(out_id, who):
 		return false
 	# Блоки Большого дерева (кора, дупло, листва, гирлянда): когда сам блок побывал в рюкзаке.
@@ -1150,19 +1145,22 @@ func _inv_of(who):
 	return inv
 
 
-## Рецепты по подбору, которые открывает первое появление id у героя who.
-## Пустой массив — ничего нового (вход уже был виден другим ингредиентом).
+## Какие строки добавятся при первой находке id. Вызывается и до находки
+## (подсказка рецепта), и из item_first_seen, когда сам id уже отмечен.
 func recipes_opened_by(id: int, who = null) -> Array:
 	var out: Array = []
 	for r in recipes:
-		if String(r.get("reveal", "")) != "seen":
+		var reveal: String = String(r.get("reveal", ""))
+		var keys: Array = (r["in"] as Dictionary).keys() if reveal == "seen" else REVEAL_ITEMS.get(reveal, [])
+		if not keys.has(id):
 			continue
-		if not (r["in"] as Dictionary).has(id):
+		var product: int = int(r["out"])
+		if reveal != "seen" and _seen_now(product, who):
 			continue
-		if Game.blueprint_name(int(r["out"])) != "" and not Game.has_blueprint(int(r["out"])):
+		if Game.blueprint_name(product) != "" and not Game.has_blueprint(product):
 			continue
 		var fresh: bool = true
-		for k in r["in"].keys():
+		for k in keys:
 			if int(k) != id and _seen_now(int(k), who):
 				fresh = false
 				break

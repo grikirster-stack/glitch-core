@@ -135,7 +135,7 @@ func _check(ru: Dictionary, en: Dictionary) -> void:
 	ok("подсказки (%d) влезают в плашку ПК вместе с «%s»" % [hints, tail.strip_edges()], wide.is_empty() and hints >= 20,
 			" | ".join(wide.slice(0, 4)))
 	ok("звёзды и прогноз: «%s» «%s»" % [en.get("звёзды"), en.get("прогноз/строка")],
-			String(en.get("звёзды", "")).contains("7 hearts") and String(en.get("звёзды", "")).ends_with("twice as many fish.")
+			String(en.get("звёзды", "")).contains("7 hearts") and String(en.get("звёзды", "")).ends_with("Your sales ×2, shopkeeper sales ×1.5.")
 			and String(en.get("звёзды, серия 3", "")).ends_with("1.5 times as many fish.")
 			and String(en.get("прогноз/строка", "")).begins_with("Tomorrow they'll want: ")
 			and String(en.get("прогноз", "")).contains(" and "))

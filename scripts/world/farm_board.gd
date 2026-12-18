@@ -686,7 +686,7 @@ static func _stall(s: Stall) -> Dictionary:
 		var next: Dictionary = _row(int(s.forecast[0]), Tr.s("Завтра спросят"), Farm.names_text(s.forecast), Mark.INFO, "", s.cell)
 		next["place"] = place
 		rows.append(next)
-	var series: String = Farm.mult_text(s.streak)
+	var series: String = Farm.mult_text(s.streak, s.seller_active())
 	return {"title": Tr.s("ПРИЛАВОК"), "note": (Tr.s("серия %d, рыбок %s") % [s.streak, series]) if series != "" else "", "rows": rows}
 
 

@@ -7,7 +7,7 @@ extends MachineBase
 ##     вместе, как у ракеты: три яблока в одном и два в другом — это пять. Нет — ждёт: герой
 ##     успевает принести (E у прилавка отдаёт из рюкзака).
 ##   * Полоска зелёная — рыбки, сердечко и серия; жёлтая — только рыбки; ушёл — серия
-##     обрывается. Три довольных подряд — рыбок в полтора раза больше, шесть — вдвое.
+##     обрывается. Три довольных подряд — рыбок в полтора раза больше, шесть — вдвое при личной продаже.
 ##   * Сердечки копятся в звёзды хозяйства (Farm): заказы дороже, с каждой звездой — ещё работник.
 ##   * Вечером над прилавком — прогноз: что спросят завтра.
 ##   * Покупатели приходят, только пока хозяин не дальше STALL_REACH клеток: ушёл далеко —
@@ -592,7 +592,7 @@ func _serve_from_chest() -> void:
 func _sell(c: Dictionary, hero, by_hand: bool, by_seller: bool = false) -> void:
 	var green: bool = float(c["left"]) / maxf(1.0, float(c["full"])) > Balance.STALL_GREEN
 	var first: bool = int(Farm.state(owner_uid)["sold"]) == 0
-	var res: Dictionary = Farm.sale(owner_uid, int(c["price"]), green)
+	var res: Dictionary = Farm.sale(owner_uid, int(c["price"]), green, by_seller)
 	# Книга товаров (#1371): этот товар продан впервые — отметка, и хозяину об этом строка.
 	var new_good: bool = Farm.book_note(owner_uid, int(c["id"]))
 	c["st"] = Cs.HAPPY if green else Cs.OK
@@ -621,7 +621,7 @@ func _sell(c: Dictionary, hero, by_hand: bool, by_seller: bool = false) -> void:
 	elif green and streak == int(Balance.STALL_STREAK[0]):
 		said = tr("Серия %d! Рыбок теперь в полтора раза больше — не упусти покупателя.") % streak
 	elif green and streak == int(Balance.STALL_STREAK[1]):
-		said = tr("Серия %d! Рыбок теперь вдвое больше.") % streak
+		said = _series_pack()
 	elif first:
 		# Целая строка — ключ: её переводит тот, кто покажет (p.tell, _tell_owner).
 		said = "Первая покупка! Успевай, пока полоска зелёная: сердечки ведут к звезде, а три довольных подряд — рыбок в полтора раза больше."   # i18n: таблица
@@ -764,6 +764,11 @@ func forecast_pack() -> String:
 	return Tr.pack("Завтра спросят: %s.", [Farm.names_word(forecast)]) if not forecast.is_empty() else ""
 
 
+## У покупателя всегда можно принять заказ самому, даже с работником за прилавком.
+func _series_pack() -> String:
+	return Tr.pack("Серия %d! Твои продажи ×2, у продавца ×1,5.", [streak])
+
+
 ## «Звёзд 2 из 5, до следующей — 3 сердечка.» и серия, если она есть.
 func stars_line() -> String:
 	return Tr.shown(stars_pack())
@@ -776,9 +781,11 @@ func stars_pack() -> String:
 	if need > 0:
 		parts.append(Tr.pack(", до следующей — %d %s", [need, Tr.plural(need, ["сердечко", "сердечка", "сердечек"])]))
 	parts.append(".")
-	if Farm.mult_text(streak) != "":
-		var more: String = Tr.word("вдвое больше") if Farm.mult_halves(streak) == 4 else Tr.word("в полтора раза больше")
-		parts.append(Tr.pack(" Серия %d: рыбок %s.", [streak, more]))
+	if Farm.mult_halves(streak) == 4:
+		parts.append(" ")
+		parts.append(_series_pack())
+	elif Farm.mult_halves(streak) == 3:
+		parts.append(Tr.pack(" Серия %d: рыбок %s.", [streak, Tr.word("в полтора раза больше")]))
 	return Tr.join(parts, "")
 
 
@@ -1072,7 +1079,7 @@ func _draw_stars(s: int) -> void:
 		draw_rect(Rect2(x + 1.0, y + 3.0, 3.0, 1.0), col)
 		draw_rect(Rect2(x + 1.0, y + 4.0, 1.0, 1.0), col)
 		draw_rect(Rect2(x + 3.0, y + 4.0, 1.0, 1.0), col)
-	var mult: String = Farm.mult_text(streak)
+	var mult: String = Farm.mult_text(streak, seller_active())
 	if mult != "":
 		var w: float = PixelCanvas.glyphs_width(mult, 2.0)
 		draw_rect(Rect2(-w * 0.5 - 2.0, y - 16.0, w + 4.0, 14.0), C_PLATE)

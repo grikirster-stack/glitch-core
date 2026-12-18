@@ -319,8 +319,11 @@ static func craft_check(p: Player, rec: Dictionary) -> Dictionary:
 	# who = прокси клиента: подбор (#171) смотрит его рюкзак, не героя хоста.
 	if not DB.recipe_unlocked(rec, p):
 		var why: String = Tr.pack("Нет чертежа: «%s» — в терминале.", [Tr.word(DB.item_name(int(rec.get("out", 0))))])
-		if String(rec.get("reveal", "")) == "seen" and Game.blueprint_name(int(rec.get("out", 0))) == "":
-			why = "Рецепт ещё закрыт: сначала подбери ингредиент."   # i18n: таблица
+		if Game.blueprint_name(int(rec.get("out", 0))) == "":
+			if DB.REVEAL_ITEMS.has(rec.get("reveal", "")):
+				why = ItemNotes.reveal_pack(rec)
+			elif String(rec.get("reveal", "")) == "seen":
+				why = "Рецепт ещё закрыт: сначала подбери ингредиент."   # i18n: таблица
 		return _check("locked", null, why)
 	var near: MachineBase = null
 	if station != "hand":

@@ -7944,6 +7944,10 @@ msgid "Рейс в глубину дольше: {trip_deep} секунд вме�
 msgstr "Perjalanan ke dalam lebih lama: {trip_deep} detik, bukan {trip_top}"
 
 #: scripts/core/item_notes.gd
+msgid "Рецепт откроет любая находка из списка: %s"
+msgstr "Temukan salah satu untuk membuka resep: %s"
+
+#: scripts/core/item_notes.gd
 msgid "Росток берёт твою ДНК — нашивку из ателье: листва будет её главного цвета"
 msgstr "Tunas mengambil DNA-mu — lencana dari butik: daunnya berwarna utama lencana"
 
@@ -12871,8 +12875,8 @@ msgid "Серия %d! Рыбок теперь в полтора раза бол�
 msgstr "Beruntun %d! Ikan sekarang 1,5 kali lebih banyak — jangan lewatkan pembeli."
 
 #: scripts/machines/stall.gd
-msgid "Серия %d! Рыбок теперь вдвое больше."
-msgstr "Beruntun %d! Ikan sekarang dua kali lipat."
+msgid "Серия %d! Твои продажи ×2, у продавца ×1,5."
+msgstr "%d berturut-turut! Penjualanmu ×2, penjualan penjaga kios ×1,5."
 
 #: scripts/machines/stall.gd
 msgid "У прилавка %s: просит %s."
@@ -12889,10 +12893,6 @@ msgstr "Ini lapak kucing %s"
 #: scripts/machines/stall.gd
 msgid "в полтора раза больше"
 msgstr "1,5 kali lebih banyak"
-
-#: scripts/machines/stall.gd
-msgid "вдвое больше"
-msgstr "dua kali lipat"
 
 #: scripts/machines/storage_board.gd
 msgid "Это доска порта: она общая, её не забрать"
@@ -17329,6 +17329,10 @@ msgid "Держать: %s"
 msgstr "Simpan: %s"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Для «{goal}» не хватает: {item} ×{n}"
+msgstr "Masih kurang untuk {goal}: {item} ×{n}"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Дуги %d/%d"
 msgstr "Busur %d/%d"
 
@@ -17425,6 +17429,10 @@ msgid "Меньше; на единице — снять заказ"
 msgstr "Kurangi; di angka satu — hapus pesanan"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Можно сделать: %s"
+msgstr "Bisa dibuat: %s"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Наведи — что нужно. Клик — сделать."
 msgstr "Arahkan — apa yang perlu. Klik — buat."
 
@@ -17455,6 +17463,10 @@ msgstr "Butuh %s: pasang di cacing (E di liang)"
 #: scripts/ui/inventory_panel.gd
 msgid "Обменять можно только всю стопку: сначала положи её в пустую ячейку."
 msgstr "Hanya tumpukan utuh yang bisa ditukar: taruh dulu di slot kosong."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Откроет: %s"
+msgstr "Membuka: %s"
 
 #: scripts/ui/inventory_panel.gd
 msgid "ПКМ — половина"
