@@ -17722,6 +17722,10 @@ msgid "Громко, средне, тихо или без звука — для 
 msgstr "Alto, médio, baixo ou sem som — para o jogo todo."
 
 #: scripts/ui/main_menu.gd
+msgid "Движок Godot"
+msgstr "Motor Godot"
+
+#: scripts/ui/main_menu.gd
 msgid "Для взрослого: игра запишет, где ребёнок застрял и что делал. Файл — в папке игры, «playtest»."
 msgstr "Para um adulto: o jogo anota onde a criança empacou e o que fez. O arquivo fica na pasta do jogo, “playtest”."
 
@@ -17810,6 +17814,10 @@ msgstr "O jogo nunca pede nome verdadeiro, e-mail nem telefone. Não tem anúnci
 #: scripts/ui/main_menu.gd
 msgid "Игра позовёт уведомлением, когда хозяйство встанет без тебя: раз в день, после школы и до вечера."
 msgstr "O jogo manda um aviso quando a sua fazenda para sem você: uma vez por dia, depois da escola e antes da noite."
+
+#: scripts/ui/main_menu.gd
+msgid "Игра сделана на движке Godot — он бесплатный и открытый. Ниже — лицензии движка и его частей: их положено показывать вместе с игрой."
+msgstr "O jogo foi feito com o motor Godot, que é livre e aberto. Abaixo estão as licenças do motor e de suas partes: elas devem ser mostradas junto com o jogo."
 
 #: scripts/ui/main_menu.gd
 msgid "Игроков %s. %s"
@@ -17960,6 +17968,10 @@ msgid "Мур-Глитч"
 msgstr "Mur-Glitch"
 
 #: scripts/ui/main_menu.gd
+msgid "Мур-Глитч, версия %s"
+msgstr "Mur-Glitch, versão %s"
+
+#: scripts/ui/main_menu.gd
 msgid "Мурград "
 msgstr "Murgrad "
 
@@ -18039,6 +18051,10 @@ msgstr "Número do mundo"
 #: scripts/ui/main_menu.gd
 msgid "Нужно %d рыбок (есть %d)"
 msgstr "Precisa de %d peixes (você tem %d)"
+
+#: scripts/ui/main_menu.gd
+msgid "Об игре"
+msgstr "Sobre o jogo"
 
 #: scripts/ui/main_menu.gd
 msgid "Обидели — нажми «не слушать» или «жалоба» в окне чата и расскажи взрослому."
@@ -18123,6 +18139,10 @@ msgstr "A busca não está disponível (%s) — conecte por IP"
 #: scripts/ui/main_menu.gd
 msgid "Политика данных"
 msgstr "Política de dados"
+
+#: scripts/ui/main_menu.gd
+msgid "Полные тексты лицензий"
+msgstr "Textos completos das licenças"
 
 #: scripts/ui/main_menu.gd
 msgid "Положи файл .%s в папку «%s» и нажми ещё раз."
@@ -18229,6 +18249,10 @@ msgstr "Peixes: %d"
 #: scripts/ui/main_menu.gd
 msgid "Рыбки: %d — за задания котиков, птиц и ночи"
 msgstr "Peixes: %d — pelas tarefas de gatinhos e pássaros e pelas noites"
+
+#: scripts/ui/main_menu.gd
+msgid "Сборка для Android"
+msgstr "Versão para Android"
 
 #: scripts/ui/main_menu.gd
 msgid "Свободная игра"
@@ -18390,6 +18414,10 @@ msgstr "Anfitrião: %s:%d"
 #: scripts/ui/main_menu.gd
 msgid "Хотбар — ряд вещей внизу экрана. 6 — крупнее (удобно на телефоне), 10 — для клавиатуры."
 msgstr "A barra rápida é a fileira de coisas embaixo da tela. 6 — maior (cômodo no telefone), 10 — para teclado."
+
+#: scripts/ui/main_menu.gd
+msgid "Части движка: авторы и лицензии"
+msgstr "Partes do motor: autores e licenças"
 
 #: scripts/ui/main_menu.gd
 msgid "Чат выключается в «Настройках» кнопкой «Чат по сети»: только готовые фразы или совсем без чата."

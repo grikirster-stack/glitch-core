@@ -499,6 +499,18 @@ func _build() -> void:
 	if update_button == null:
 		version_row.add_theme_constant_override("separation", 12)
 		version_row.add_child(_make_update_button())   # ПК: кнопка в углу, рядом со строкой версии
+	# «Об игре» — у строки версии: там версия, движок и лицензии (ADR-017 § 3.6).
+	about_button = Button.new()
+	about_button.text = "Об игре"
+	about_button.flat = true
+	about_button.focus_mode = Control.FOCUS_NONE
+	about_button.custom_minimum_size = Vector2(0, ABOUT_LINK_H)
+	about_button.size_flags_vertical = Control.SIZE_SHRINK_END
+	about_button.add_theme_font_size_override("font_size", 15)
+	about_button.add_theme_color_override("font_color", VERSION_COLOR.lightened(0.25))
+	about_button.add_theme_color_override("font_hover_color", Color(0.9, 0.93, 1.0))
+	about_button.pressed.connect(show_screen.bind("about"))
+	version_row.add_child(about_button)
 	version_label = make_label(tr("версия %s") % Profile.build_version(), 14, VERSION_COLOR)
 	version_label.size_flags_vertical = Control.SIZE_SHRINK_END
 	version_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1537,6 +1549,71 @@ func _build_settings_screen() -> void:
 const SETTINGS_GAP: float = 16.0
 
 
+# ------------------------------------------------------------------ «ОБ ИГРЕ»
+## Версия, движок и лицензии (ADR-017 § 3.6, #1337): Godot — под MIT, его текст и авторы его
+## частей положено показывать вместе с игрой. Список (16 КБ) собирается при первом открытии, а
+## полные тексты лицензий (77 КБ) — по кнопке: экран на телефоне открывается сразу.
+var about_button: Button = null
+var about_full_button: Button = null
+var _about_box: VBoxContainer = null
+var _about_filled: bool = false
+## Высота окна со списком лицензий, px: страница выходит ростом с «Настройки», и на телефоне
+## меню растягивает её так же — низкую растягивало шире, и кнопки задевали угол с версией.
+## И высота кнопки «Об игре» в углу (палец попадает), px.
+const ABOUT_SCROLL_H: float = 450.0
+const ABOUT_LINK_H: float = 36.0
+
+
+func _build_about_screen() -> void:
+	var page: VBoxContainer = _net_page("Об игре")
+	screens["about"] = page
+	_page_line(page, tr("Мур-Глитч, версия %s") % Profile.build_version())
+	_dim_note(page, "Игра сделана на движке Godot — он бесплатный и открытый. Ниже — лицензии движка "
+			+ "и его частей: их положено показывать вместе с игрой.")
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(NET_W, ABOUT_SCROLL_H)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page.add_child(scroll)
+	_about_box = VBoxContainer.new()
+	_about_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_about_box.add_theme_constant_override("separation", 8)
+	scroll.add_child(_about_box)
+	about_full_button = _button("Полные тексты лицензий")
+	about_full_button.pressed.connect(_on_about_full)
+	_buttons_row(page, [_back_button(), about_full_button])
+
+
+## Список лицензий «Об игре» — один раз, при первом открытии экрана.
+func _fill_about() -> void:
+	if _about_filled or _about_box == null:
+		return
+	_about_filled = true
+	_about_section(tr("Движок Godot"), Licenses.godot())
+	_about_section(tr("Части движка: авторы и лицензии"), Licenses.parts())
+	if Licenses.android():
+		_about_section(tr("Сборка для Android"), Licenses.android_parts())
+
+
+## Полные тексты лицензий из списка — один раз, каждая своей надписью (одна надпись в 77 КБ
+## долго раскладывается).
+func _on_about_full() -> void:
+	about_full_button.disabled = true
+	for name in Licenses.license_names():
+		_about_section(String(name), Licenses.license_text(String(name)))
+
+
+## Заголовок и текст лицензии. Текст не переводится: это юридический текст как есть.
+func _about_section(title: String, body: String) -> void:
+	var head: Label = make_label(title, 18, Color(0.9, 0.93, 1.0))
+	head.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_about_box.add_child(head)
+	var l: Label = make_label(body, 14, DIM_COLOR)
+	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(NET_W - 24.0, 0)
+	_about_box.add_child(l)
+
+
 ## Ячейка настройки: кнопка и пояснение под ней, шириной w. extra — вторая кнопка той же
 ## ячейки (одно пояснение на две настройки).
 func _setting_cell(grid: GridContainer, w: float, b: Button, note: String, extra: Button = null) -> void:
@@ -1999,6 +2076,7 @@ func _build_net_screens() -> void:
 	_build_net_adults_screen() # взрослым: что делает игра по сети, правила и политика данных
 	_build_worlds_screen()     # наши миры: карточки с открыткой и состоянием
 	_build_settings_screen()   # детское меню: настройки
+	_build_about_screen()      # об игре: версия, движок и лицензии (ADR-017 § 3.6)
 	if _hero_page != null:
 		screens["hero"] = _hero_page   # телефон: имя и вид героя
 	_build_host_screen()
@@ -2046,6 +2124,8 @@ func show_screen(screen: String) -> void:
 	current_screen = screen
 	if screen == "free":
 		refresh_daily()   # ADR-023: день мог смениться, мир дня — появиться или уйти из слота
+	if screen == "about":
+		_fill_about()   # список лицензий — при первом открытии (ADR-017 § 3.6)
 	for k in screens:
 		(screens[k] as Control).visible = k == screen
 	if screen != "main":

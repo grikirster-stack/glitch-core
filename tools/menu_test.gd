@@ -248,6 +248,7 @@ class Runner extends Node:
 		_check_saves()         # «Загрузить» (#132)
 		_check_workshop()      # «Мастерская» (ADR-011)
 		_check_phone_calls()   # «Звать на телефон» (ADR-018 § 2.6)
+		_check_about()         # «Об игре» и лицензии (ADR-017 § 3.6)
 		_check_atelier()       # «Ателье» (ADR-010)
 		_check_net_forms()     # MP-H (#93)
 		_check_discovery()     # MP-H (#93)
@@ -1186,8 +1187,9 @@ class Runner extends Node:
 	# --- Сетевые экраны меню (MP-H, #93): переходы, поля по умолчанию, «Недавние»
 	func _check_net_screens(menu) -> void:
 		var net: Node = get_tree().root.get_node("Net")
-		_ok("экраны построены: свободная, мастерская, ателье, вместе, правила сети, взрослым, наши миры, настройки, создать, найти, по IP, подключение, лобби, загрузка, главы",
-				menu.screens.size() == 16 and menu.screens.has("campaign") and menu.screens.has("free") and menu.screens.has("worlds")
+		_ok("экраны построены: свободная, мастерская, ателье, вместе, правила сети, взрослым, наши миры, настройки, об игре, создать, найти, по IP, подключение, лобби, загрузка, главы",
+				menu.screens.size() == 17 and menu.screens.has("campaign") and menu.screens.has("free") and menu.screens.has("worlds")
+				and menu.screens.has("about")
 				and menu.screens.has("net_rules") and menu.screens.has("net_adults")
 				and menu.screens.has("workshop") and menu.screens.has("atelier")
 				and menu.screens.has("together") and menu.screens.has("settings") and menu.current_screen == "main"
@@ -1755,6 +1757,67 @@ class Runner extends Node:
 		calls.set("dry", false)
 		calls.set("path", "")
 		DirAccess.remove_absolute(path)
+
+	# --- «Об игре» (ADR-017 § 3.6, #1337): лицензия Godot и авторы частей движка идут с игрой.
+	# Кнопка — у строки версии; список — при первом открытии, полные тексты — по второй кнопке.
+	func _check_about() -> void:
+		print("== Меню: «Об игре» и лицензии (ADR-017 § 3.6) ==")
+		var lic: GDScript = load("res://scripts/core/licenses.gd")
+		var names: Array = lic.license_names()
+		for compact in [0, 1]:
+			var where: String = ["ПК", "телефон"][compact]
+			var menu = load(MENU_SCENE).instantiate()
+			menu.set("profile_path", TestEnv.file(TMP_PROFILE))
+			menu.set("compact", compact)
+			add_child(menu)
+			var link: Button = menu.about_button
+			_ok("%s: «Об игре» — у строки версии в углу" % where,
+					link != null and link.text == "Об игре" and link.get_parent() == menu.version_label.get_parent())
+			if link == null:
+				menu.queue_free()
+				continue
+			var empty: bool = menu._about_box.get_child_count() == 0
+			link.pressed.emit()
+			var page: Control = menu.screens["about"]
+			var shown: String = _texts(page)
+			var page_h: float = page.get_combined_minimum_size().y
+			_ok("%s: лицензия Godot целиком, авторы FreeType, ENet и Mbed TLS; список — при первом открытии; страница не выше 700 px" % where,
+					empty and menu.current_screen == "about" and shown.contains("Godot Engine contributors")
+					and shown.contains("Permission is hereby granted") and shown.contains("The FreeType Project")
+					and shown.contains("ENet") and shown.contains("Mbed TLS") and page_h <= 700.0,
+					"%.0f px, %d знаков" % [page_h, shown.length()])
+			if compact == 0:
+				_ok("на ПК частей сборки для Android нет", not shown.contains(String(lic.NOTIFY_NAME)))
+				var n0: int = menu._about_box.get_child_count()
+				var t0: int = Time.get_ticks_msec()
+				menu.about_full_button.pressed.emit()
+				var full: String = _texts(page)
+				_ok("«Полные тексты лицензий»: все %d текстов, кнопка гаснет" % names.size(),
+						menu.about_full_button.disabled and menu._about_box.get_child_count() == n0 + 2 * names.size()
+						and full.contains("Apache License") and full.contains("The FreeType Project LICENSE"),
+						"%d мс" % (Time.get_ticks_msec() - t0))
+				menu.show_screen("main")
+				link.pressed.emit()
+				_ok("второе открытие список не удваивает, «Назад» — на главный экран",
+						menu._about_box.get_child_count() == n0 + 2 * names.size()
+						and _back_to_main(menu, page))
+			menu.queue_free()
+		var android: String = lic.android_parts()
+		_ok("сборка для Android: модуль уведомлений со своей MIT и AndroidX под Apache 2.0, текст Apache — в списке",
+				android.contains("Copyright (c) 2025 Godot Mobile Plugins") and android.contains("Permission is hereby granted")
+				and android.contains("AndroidX") and android.contains("Apache-2.0") and names.has("Apache-2.0"))
+
+	## Все надписи под узлом одной строкой (как они заданы, без перевода).
+	func _texts(node: Node) -> String:
+		var out: PackedStringArray = PackedStringArray()
+		for l in node.find_children("*", "Label", true, false):
+			out.append(String((l as Label).text))
+		return "\n".join(out)
+
+	## «Назад» с экрана page ведёт на главный.
+	func _back_to_main(menu, page: Node) -> bool:
+		_press(page, "Назад")
+		return menu.current_screen == "main"
 
 	# --- «Мастерская» (ADR-011): экран с тремя слотами режима «креатив». Слоты — названные
 	# сохранения «Мастерская 1–3»; файлы тестовые (TestEnv), мастерские игрока не видны.
