@@ -563,9 +563,10 @@ func touch_hint() -> String:
 
 # ------------------------------------------------------------------ РИСУНОК
 
-## Клавиша «E» рисуется над табличкой заказа (HUD), а не поверх неё.
+## Клавиша «E» рисуется над табличкой заказа (HUD), а не поверх неё; табличка поднята лесенкой
+## (MachinePlates) — и клавиша выше.
 func mark_lift() -> float:
-	return 15.0 if shown_row() >= 0 else 0.0
+	return 15.0 + MachinePlates.lift(self) if shown_row() >= 0 else 0.0
 
 
 ## Табличка над ящиком показывает, сколько заказанного лежит: сверяем изредка — ячейки меняют
@@ -607,21 +608,40 @@ func _draw() -> void:
 		_draw_padlock(Vector2(-5.0, -3.0))
 	if has_meta("icon") or not PixelCanvas.can_draw():
 		return
-	# Табличка: значок вещи и «лежит/заказано». Зелёные цифры — всё набрано.
+	refresh_plate()
+
+
+## Табличка: значок вещи и «лежит/заказано», зелёные цифры — всё набрано (слой таблички,
+## MachineBase.draw_plate). Ящики рядом — таблички лесенкой (MachinePlates): поднятая стоит без
+## ножки, над своим ящиком.
+func draw_plate(ci: CanvasItem, r: Rect2, lift: float) -> void:
 	var row: int = shown_row()
 	if row < 0:
 		return
-	var id: int = want_id[row]
-	var text: String = "%d/%d" % [have(id), want_n[row]]
-	var w: float = PixelCanvas.glyphs_width(text, 2.0)
-	var pw: float = 12.0 + w + 3.0
-	var x0: float = roundf(-pw * 0.5)
-	draw_rect(Rect2(x0, -22.0, pw, 14.0), C_PLATE)
-	draw_rect(Rect2(-1.0, -8.0, 2.0, 2.0), C_PLATE)
-	var tex: Texture2D = DB.item_texture(id)
+	var x0: float = r.position.x
+	var y0: float = r.position.y - lift
+	ci.draw_rect(Rect2(x0, y0, r.size.x, r.size.y), C_PLATE)
+	if lift <= 0.0:
+		ci.draw_rect(Rect2(-1.0, -8.0, 2.0, 2.0), C_PLATE)
+	var tex: Texture2D = DB.item_texture(want_id[row])
 	if tex != null:
-		draw_texture_rect(tex, Rect2(x0 + 1.0, -20.0, 10.0, 10.0), false)
-	PixelCanvas.draw_glyphs(self, Vector2(x0 + 12.0, -20.0), text, C_DONE if done() else C_GOLD, 2.0)
+		ci.draw_texture_rect(tex, Rect2(x0 + 1.0, y0 + 2.0, 10.0, 10.0), false)
+	PixelCanvas.draw_glyphs(ci, Vector2(x0 + 12.0, y0 + 2.0), _plate_text(row), C_DONE if done() else C_GOLD, 2.0)
+
+
+## Табличка над ящиком: значок вещи и «лежит/заказано» (MachineBase.plate_rect).
+func plate_rect() -> Rect2:
+	if has_meta("icon"):
+		return Rect2()
+	var row: int = shown_row()
+	if row < 0:
+		return Rect2()
+	var pw: float = 12.0 + PixelCanvas.glyphs_width(_plate_text(row), 2.0) + 3.0
+	return Rect2(roundf(-pw * 0.5), -22.0, pw, 14.0)
+
+
+func _plate_text(row: int) -> String:
+	return "%d/%d" % [have(want_id[row]), want_n[row]]
 
 
 # ------------------------------------------------------------------ НОСИЛЬЩИК

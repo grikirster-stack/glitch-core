@@ -431,10 +431,23 @@ func _draw() -> void:
 		return
 	# Котик толкает тележку сзади по ходу.
 	_draw_worker(feet, face, Color(0, 0, 0, 0), hauling)
-	# Образец груза — табличкой над столбиком: издали видно, что возит эта тележка.
-	if only != IDs.I.NONE and PixelCanvas.can_draw():
-		var tex: Texture2D = DB.item_texture(only)
-		if tex != null:
-			draw_rect(Rect2(-6.0, -20.0, 12.0, 12.0), C_PLATE)
-			draw_rect(Rect2(-1.0, -8.0, 2.0, 2.0), C_PLATE)
-			draw_texture_rect(tex, Rect2(-4.0, -18.0, 8.0, 8.0), false)
+	# Образец груза — табличкой над столбиком (своим слоем): издали видно, что возит эта тележка.
+	if PixelCanvas.can_draw():
+		refresh_plate()
+
+
+## Табличка образца груза над столбиком (MachineBase.plate_rect).
+func plate_rect() -> Rect2:
+	return Rect2(-6.0, -20.0, 12.0, 12.0) if only != IDs.I.NONE and not has_meta("icon") else Rect2()
+
+
+## Образец на табличке (слой таблички, MachineBase.draw_plate). Рядом другие таблички — лесенкой
+## (MachinePlates): поднятая стоит без ножки.
+func draw_plate(ci: CanvasItem, r: Rect2, lift: float) -> void:
+	var tex: Texture2D = DB.item_texture(only)
+	if tex == null:
+		return
+	ci.draw_rect(Rect2(r.position - Vector2(0.0, lift), r.size), C_PLATE)
+	if lift <= 0.0:
+		ci.draw_rect(Rect2(-1.0, -8.0, 2.0, 2.0), C_PLATE)
+	ci.draw_texture_rect(tex, Rect2(r.position + Vector2(2.0, 2.0 - lift), Vector2(8.0, 8.0)), false)
