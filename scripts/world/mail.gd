@@ -27,10 +27,10 @@ extends RefCounted
 const GOODS: Dictionary = {
 	Biomes.MEADOW: [[IDs.I.CRYSTAL, 10, 4], [IDs.I.IRON_INGOT, 6, 4], [IDs.I.GLASS, 20, 4]],
 	Biomes.SNOW: [[IDs.I.LOG, 30, 4], [IDs.I.COAL, 20, 4], [IDs.I.APPLE, 20, 4]],
-	Biomes.MUSHROOM: [[IDs.I.STONE, 30, 4], [IDs.I.COPPER_INGOT, 9, 4], [IDs.I.LAMP, 7, 4]],
+	Biomes.MUSHROOM: [[IDs.I.STONE, 38, 4], [IDs.I.COPPER_INGOT, 9, 4], [IDs.I.LAMP, 7, 4]],
 	Biomes.CITY: [[IDs.I.APPLE, 20, 4], [IDs.I.CHERRY, 20, 4], [IDs.I.FLOWER, 30, 4]],
 	Biomes.MOUNTAINS: [[IDs.I.APPLE, 20, 4], [IDs.I.LOG, 30, 4], [IDs.I.COAL, 20, 4]],
-	Biomes.HELL: [[IDs.I.LAMP, 7, 4], [IDs.I.GLASS, 20, 4], [IDs.I.STONE, 30, 4]],
+	Biomes.HELL: [[IDs.I.LAMP, 7, 4], [IDs.I.GLASS, 20, 4], [IDs.I.STONE, 38, 4]],
 	Biomes.FOREST: [[IDs.I.LAMP, 7, 4], [IDs.I.IRON_INGOT, 6, 4], [IDs.I.GLASS, 20, 4]],
 	Biomes.BONES: [[IDs.I.LOG, 30, 4], [IDs.I.LAMP, 7, 4], [IDs.I.APPLE, 20, 4]],
 }

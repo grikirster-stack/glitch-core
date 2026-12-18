@@ -153,7 +153,7 @@ func _countdown(hud: HUD) -> void:
 	ok("днём отсчёта нет", hud.night_countdown == -1, str(hud.night_countdown))
 	Game.time_of_day = Balance.DUSK_START + 0.5 * (Balance.NIGHT_START - Balance.DUSK_START)
 	await _frames(hud, 2)
-	var want: int = int(ceil((Balance.NIGHT_START - Game.time_of_day) * Balance.DAY_LENGTH))
+	var want: int = ceili(Balance.PLAY_DUSK / 2.0)
 	ok("в сумерках — секунды до ночи", hud.night_countdown > 0 and absi(hud.night_countdown - want) <= 1,
 			"HUD %d, ожидали %d" % [hud.night_countdown, want])
 	# Отсчёт идёт и HUD перерисовывается по секундам, а не каждый кадр.

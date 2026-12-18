@@ -79,8 +79,8 @@ func run() -> void:
 	ok("каждое сырьё измерено ботом", all_measured)
 	var minutes: float = total / 60.0
 	metric("hand_relay_min", minutes, "минут чистой добычи legacy-релея; не цель победы (#212)")
-	var day_s: float = (Balance.NIGHT_START - Balance.START_TIME) * Balance.DAY_LENGTH
-	metric("ore_secs_day", day_s, "световой день, с: столько чистой копки влезает между рассветом и ночью")
+	var day_s: float = Balance.PLAY_DAY
+	metric("ore_secs_day", day_s, "световой день, с: столько чистой копки влезает между рассветом и сумерками")
 	print("  legacy-релей %.1f мин добычи — справочно, порог 25 мин снят (#212)" % minutes)
 	print("  световой день %.0f с чистой копки (ore_secs_day)" % day_s)
 	finish()

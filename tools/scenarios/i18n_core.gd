@@ -19,7 +19,7 @@ func run() -> void:
 	Tr.set_language(Tr.SOURCE, false)
 	var back: Array = _texts()
 	ok("по-русски строки прежние: «%s», «%s»" % [_first(ru, "goal"), _first(ru, "dawn")],
-			_first(ru, "goal") == "ЦЕЛЬ 1/6: ПОСТАВЬ ГОРЕЛКУ" and _first(ru, "dawn").begins_with("Смена 3. "))
+			_first(ru, "goal") == "ЦЕЛЬ 1/6: ПОСТАВЬ ГОРЕЛКУ" and _first(ru, "dawn").begins_with("День 3. "))
 	var bad: PackedStringArray = PackedStringArray()
 	for t in en:
 		if has_cyrillic(String(t[1])):

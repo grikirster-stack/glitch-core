@@ -23,7 +23,7 @@ enum Book { DONE, OPEN, LOCKED }
 const BOOK_NAMES: int = 3
 
 # Подсказки пустых разделов — ключи: переводит _hint (и итог доски).
-const HINT_START: String = "Хозяйства пока нет. Это доска управляющего: когда появятся работники, прилавок или почта, здесь будет видно, кто чем занят, где затор и сколько рыбок принесла смена."   # i18n: таблица
+const HINT_START: String = "Хозяйства пока нет. Это доска управляющего: когда появятся работники, прилавок или почта, здесь будет видно, кто чем занят, где затор и сколько рыбок принёс день."   # i18n: таблица
 const HINT_FISH: String = "Удочка у воды ловит рыбки. Рыба в озере растёт сама, но выловишь всю — ждать придётся долго."   # i18n: таблица
 const HINT_WORMS: String = "Приручи червя лакомством и поставь ему нору — он будет носить руду из-под земли в ящик запроса."   # i18n: таблица
 const HINT_WORKERS: String = "Поставь корзину, тележку, удочку или верстак и расколдуй ночью котика-ниндзя — он останется работать."   # i18n: таблица
@@ -298,7 +298,7 @@ static func _summary(hero, empty: bool, sections: Array, stall: Stall, pails: Ar
 		out.append([Tr.s("ещё %d %s") % [need, Lore._plural(need, PackedStringArray(["сердечко", "сердечка", "сердечек"]))]
 				if need > 0 else Tr.s("все звёзды твои"), "stars"])
 	var led: Dictionary = Farm.ledger_of(hero)
-	out.append([Tr.s("Эта смена: %s") % led_line(led, "now"), "plain"])
+	out.append([Tr.s("Сегодня: %s") % led_line(led, "now"), "plain"])
 	var asks: Array = []
 	for s in sections:
 		for r in s["rows"]:
@@ -321,12 +321,12 @@ static func _summary(hero, empty: bool, sections: Array, stall: Stall, pails: Ar
 		if hired > 0 and shifts >= 0:
 			left = Tr.s(" — работникам на %s") % FishPail.shifts(shifts) if shifts > 0 else Tr.s(" — на смену работникам мало")
 		out.append([Tr.s("В копилках %s%s") % [FishPail.fishes(fish), left], "plain"])
-	out.append([Tr.s("Прошлая смена: %s") % led_line(led, "was"), "dim"])
-	# Рекорд смены (ADR-016, В2): лучший итог хозяйства за одну смену — есть что побить.
+	out.append([Tr.s("Вчера: %s") % led_line(led, "was"), "dim"])
+	# Рекорд дня (ADR-016, В2): лучший итог хозяйства за одну смену — есть что побить.
 	# Знает его тот, кто считает мир; клиенту книга приходит без рекорда — строки нет.
 	var top: int = Farm.best(WormPets.uid_of(hero)) if Net.is_authority() else 0
 	if top > 0:
-		out.append([Tr.s("Рекорд смены: +%s") % FishPail.fishes(top), "gold"])
+		out.append([Tr.s("Рекорд дня: +%s") % FishPail.fishes(top), "gold"])
 	return out
 
 

@@ -1,7 +1,7 @@
 extends ScenarioBase
 ## Хроника мира, этап К3в (docs/adr/0009-living-universe.md § 22): мир помнит, что в нём было.
 ##  * запись смены: гости без повторов, рекорд — один и лучший, рейсы и постройки не множатся,
-##    чужой вид события не пишется; текст — заголовок «Смена 5 · в гостях: Кира, Тим» и
+##    чужой вид события не пишется; текст — заголовок «День 5 · в гостях: Кира, Тим» и
 ##    предложения по порядку: рейсы сюда, что сделал сосед, постройки, помощь, рекорды, налёты,
 ##    сигнал, рейсы отсюда; род имён нигде не нужен;
 ##  * помощь соседу блоками: положил — записано, взял назад — меньше, взял больше, чем дал, —
@@ -146,7 +146,7 @@ func _record() -> void:
 			and int(_event(rec, "raid")[3]) == 2 and int(_event(rec, "hit")[3]) == 1 and _event(rec, "gift").is_empty(),
 			str(rec))
 	ok("заголовок записи: у соседа — «в гостях», в мире без соседа — «играли»",
-			Chronicle.head(rec, true) == "Смена 5 · в гостях: Кира, Тим" and Chronicle.head(rec, false) == "Смена 5 · играли: Кира, Тим",
+			Chronicle.head(rec, true) == "День 5 · в гостях: Кира, Тим" and Chronicle.head(rec, false) == "День 5 · играли: Кира, Тим",
 			Chronicle.head(rec, true))
 	var want: String = "Рейс из мира «Космосклон»: Тим. Новая постройка: «Большой батут». Придумано и построено: «Маяк» и ещё 2. " \
 			+ "Рекорд прыжка: 31 м — Тим. Отбито налётов теней: 2. Налётов с поломками: 1. К звёздам ушёл сигнал №2. " \
@@ -158,10 +158,10 @@ func _record() -> void:
 			and not Chronicle.body(rec, "Попрыгун", false).contains("Маяк"))
 	var plain: Dictionary = {"a": 3, "b": 9, "who": [], "n": {"fix": 12, "tidy": 3, "dig": 5, "chop": 1, "fuel": 2}, "ev": []}
 	ok("что сделал сосед — одной фразой без рода: «поставлено», «убрано», «выкопано», «срублено», «подкинуто»",
-			Chronicle.head(plain, true) == "Смены 3–9" and Chronicle.body(plain, "Попрыгун")
+			Chronicle.head(plain, true) == "Дни 3–9" and Chronicle.body(plain, "Попрыгун")
 			== "Попрыгун — поставлено блоков: 12, убрано лишних: 3, выкопано в шахте: 5, срублено деревьев: 1, подкинуто угля: 2."
-			and Chronicle.line(plain, "Попрыгун").begins_with("Смены 3–9. Попрыгун — ")
-			and Chronicle.line({"a": 4, "b": 4, "who": ["Кира"], "n": {}, "ev": []}, "") == "Смена 4 · играли: Кира.",
+			and Chronicle.line(plain, "Попрыгун").begins_with("Дни 3–9. Попрыгун — ")
+			and Chronicle.line({"a": 4, "b": 4, "who": ["Кира"], "n": {}, "ev": []}, "") == "День 4 · играли: Кира.",
 			Chronicle.body(plain, "Попрыгун"))
 	var many: Array = []
 	for i in 9:
@@ -208,13 +208,13 @@ func _merging() -> void:
 	Chronicle.note("jump", "Кира", "", 25)
 	_dawn()
 	ok("две смены подряд с теми же гостями — одна запись; рекорд в ней один, лучший", Chronicle.list.size() == 1
-			and Chronicle.head(_last(), true) == "Смены 10–11 · в гостях: Кира" and _event(_last(), "jump") == ["jump", "Кира", "", 25]
+			and Chronicle.head(_last(), true) == "Дни 10–11 · в гостях: Кира" and _event(_last(), "jump") == ["jump", "Кира", "", 25]
 			and (_last()["ev"] as Array).size() == 1, str(Chronicle.list))
 	Chronicle.guest("Кира")
 	Chronicle.guest("Тим")
 	_dawn()
 	ok("пришёл ещё один гость — новая запись", Chronicle.list.size() == 2 and Chronicle.head(_last(), true)
-			== "Смена 12 · в гостях: Кира, Тим")
+			== "День 12 · в гостях: Кира, Тим")
 	_dawn()
 	ok("смена, в которую ничего не было, записи не даёт", Chronicle.list.size() == 2 and Game.day_number == 14)
 	Chronicle.guest("Тим")
@@ -297,7 +297,7 @@ func _cleaning() -> void:
 	Chronicle.reset()
 	Chronicle.from_save(saved)
 	ok("запись хроники в сохранение и обратно — тот же список; номер правки растёт", Chronicle.list.size() == 1
-			and Chronicle.head(_last(), false) == "Смена 3 · играли: Кира" and Chronicle.body(_last()) == "Рекорд скорости: 54 км/ч — Кира."
+			and Chronicle.head(_last(), false) == "День 3 · играли: Кира" and Chronicle.body(_last()) == "Рекорд скорости: 54 км/ч — Кира."
 			and Chronicle.rev > rev0)
 	Chronicle.from_net(var_to_bytes(saved["list"]))
 	var from_bytes: bool = Chronicle.list.is_empty()
@@ -605,17 +605,17 @@ func _page() -> void:
 	for s in card:
 		texts.append(String(s[0]))
 	ok("вкладка «Мир» открывает страницу; карточка мира: название, смена, сосед и чем он занят, подсказка про помощь",
-			journal.page == JournalPanel.PAGE_WORLD and texts[0] == "МИР «ПОЛЯНА ПОПРЫГУНА»" and texts[1] == "Смена %d" % Game.day_number
+			journal.page == JournalPanel.PAGE_WORLD and texts[0] == "МИР «ПОЛЯНА ПОПРЫГУНА»" and texts[1] == "День %d" % Game.day_number
 			and texts[2] == "Сосед: Попрыгун — следит за порядком" and texts[texts.size() - 1].contains("сундук у таблички")
-			and journal.header_stats() == "смена %d" % Game.day_number, str(texts))
+			and journal.header_stats() == "день %d" % Game.day_number, str(texts))
 	var placed: Array = journal.world_placed()
 	var top: Dictionary = journal._world_recs[0] if not journal._world_recs.is_empty() else {}
 	var rows: PackedStringArray = _rows(top)
 	ok("записи хроники — новыми вверх: сегодняшняя смена первая, под ней — прошлые; каждая фраза записи — своей строкой",
 			journal._world_recs.size() == Chronicle.list.size() and placed.size() == Chronicle.list.size()
-			and String(top.get("head", "")) == "Смена %d" % Game.day_number and rows.size() == 6
+			and String(top.get("head", "")) == "День %d" % Game.day_number and rows.size() == 6
 			and rows[0] == "Помощь соседу блоками: Кира — %d" % _gift_of("Кира") and rows[1] == "Рекорд прыжка: 31 м — Кира"
-			and rows[5] == "К звёздам ушёл сигнал №1" and String(journal._world_recs[1]["head"]) == "Смены 1–2"
+			and rows[5] == "К звёздам ушёл сигнал №1" and String(journal._world_recs[1]["head"]) == "Дни 1–2"
 			and _rows(journal._world_recs[1]) == PackedStringArray(["Попрыгун — поставлено блоков: 2, убрано лишних: 1"]), str(top))
 	# Страница сама видит правку хроники и новое занятие соседа.
 	Chronicle.note("lib", "Качели")
@@ -782,8 +782,8 @@ func _file() -> void:
 	var text: String = FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
 	var lines: PackedStringArray = text.strip_edges().split("\n")
 	ok("файл сервера: строка на каждую смену, в которую что-то было, — даже когда в игре смены слились в одну запись",
-			lines.size() == 2 and lines[0] == "Смена %d · в гостях: Кира. Рекорд прыжка: 33 м — Кира." % day
-			and lines[1] == "Смена %d · в гостях: Кира. Новая постройка: «Качели»." % (day + 1)
+			lines.size() == 2 and lines[0] == "День %d · в гостях: Кира. Рекорд прыжка: 33 м — Кира." % day
+			and lines[1] == "День %d · в гостях: Кира. Новая постройка: «Качели»." % (day + 1)
 			and Chronicle.list.size() == 1 and int(_last()["a"]) == day and int(_last()["b"]) == day + 1, text)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	Chronicle.file_path = ""

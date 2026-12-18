@@ -155,7 +155,7 @@ static func epitaph(rec: Dictionary) -> PackedStringArray:
 	var lines: PackedStringArray = PackedStringArray()
 	lines.append(Tr.s(String(pick(rec, TITLES, 1))) % nick)
 	lines.append(Tr.s(String(pick(rec, CAUSES.get(cause, CAUSES[""]), 2))))
-	lines.append(Tr.s("%s. Смена %d.") % [place_name(rec), int(rec.get("day", 1))])
+	lines.append(Tr.s("%s. День %d.") % [place_name(rec), int(rec.get("day", 1))])
 	var left: int = 9 - posmod(int(rec.get("life", 1)) - 1, 9) - 1
 	lines.append(Tr.s("Жизней осталось: %d из 9. Мяу!") % left if left > 0 else Tr.s("Это была девятая жизнь — котики считают заново!"))
 	var fl: int = int(rec.get("flowers", 0))

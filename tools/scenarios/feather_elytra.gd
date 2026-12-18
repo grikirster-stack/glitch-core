@@ -71,8 +71,8 @@ func _data() -> void:
 			nights >= 8.0, "%.1f ночи" % nights)
 	var flight: float = float(Balance.ELYTRA_FEATHERS) * Balance.FEATHER_TIME
 	ok("лететь или копить — выбор настоящий: дюжина перьев — от половины до двух смен полёта",
-			flight >= 0.5 * Balance.DAY_LENGTH and flight <= 2.0 * Balance.DAY_LENGTH,
-			"%.0f с полёта, смена %.0f с" % [flight, Balance.DAY_LENGTH])
+			flight >= 0.5 * Game.cycle_seconds() and flight <= 2.0 * Game.cycle_seconds(),
+			"%.0f с полёта, день %.0f с" % [flight, Game.cycle_seconds()])
 	ok("само перо по-прежнему не делают и не продают, элитр в лавках города нет",
 			_recipe(IDs.I.FEATHER).is_empty() and CityShop.deal_of(IDs.I.FEATHER).is_empty()
 			and CityShop.deal_of(IDs.I.ELYTRA).is_empty())

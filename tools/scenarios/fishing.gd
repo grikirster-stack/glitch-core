@@ -261,7 +261,7 @@ func _worker() -> void:
 	var pail: FishPail = _place("Pail", 3) as FishPail
 	var went: bool = await wait_until(func() -> bool: return rod.state == Workplace.St.WORK, 4.0)
 	ok("с копилкой рыбак закидывает удочку: ловит одну рыбу %.0f с при четырёх в пруду" % Fishery.worker_trip(4.0), went
-			and is_equal_approx(rod._trip, Fishery.worker_trip(4.0)) and rod.trip_cells == Vector2i(1, 1), "%.1f с" % rod._trip)
+			and is_equal_approx(rod._trip, Fishery.worker_trip(4.0) * Balance.PLAY_LIGHT / (Balance.DAY_LENGTH * (Balance.NIGHT_START - Balance.NIGHT_END))) and rod.trip_cells == Vector2i(1, 1), "%.1f с" % rod._trip)
 	# Ускоряем ходку: середина — клюнуло, конец — рыбка в копилке.
 	rod._timer = rod._trip * 0.51
 	var hooked: bool = await wait_until(func() -> bool: return rod._carry == 1, 3.0)

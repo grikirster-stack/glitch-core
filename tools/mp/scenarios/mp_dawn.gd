@@ -5,13 +5,13 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ## пакетами идут сами и рассвет пересекают тоже — на долю секунды раньше или позже хоста.
 ## Раньше они шли со всем рассветом, и клиент слышал смену дважды: два раза один номер (свои
 ## часы первыми) или номер хоста и следом на единицу больше (первым пакет). Так было на
-## живых серверах: в чате «Смена 2», следом «Смена 3», а на часах смена 2.
+## живых серверах: в чате «День 2», следом «День 3», а на часах день 2.
 ##
 ##  * два рассвета: перед первым часы клиента подведены вперёд, перед вторым — назад, оба
 ##    раза в пределах подстройки (Game.NET_CLOCK_SNAP): пакет хоста их не поправит;
-##  * у клиента после каждого — одна строка «Смена N» с номером хоста, один сигнал
+##  * у клиента после каждого — одна строка «День N» с номером хоста, один сигнал
 ##    day_started, номер смены как у хоста; у хоста — тоже одна строка;
-##  * итог хозяйства клиента (#1409): книгу считает хост, а строку «Хозяйство за смену N: …»
+##  * итог хозяйства клиента (#1409): книгу считает хост, а строку «Хозяйство за день N: …»
 ##    получает герой клиента — личной строкой, хост её не видит; пустая смена молчит.
 
 ## На столько часы клиента подведены, доля цикла (0,29 с): меньше Game.NET_CLOCK_SNAP.
@@ -49,12 +49,12 @@ func run_host() -> void:
 		await barrier("arm%d" % r)
 		var dawned: bool = await wait_until(func() -> bool: return Game.day_number == day0 + 1, 8.0)
 		await wait(1.5)   # часы клиента, подведённые назад, рассвет тоже прошли
-		var said: Array = notes.slice(before).filter(func(t) -> bool: return String(t).begins_with("Смена "))
-		ok("хост: рассвет %d — смена %d, одна строка о ней" % [r + 1, day0 + 1], dawned
-				and said == ["Смена %d. Тени стали хитрее." % (day0 + 1)], str(said))
+		var said: Array = notes.slice(before).filter(func(t) -> bool: return String(t).begins_with("День "))
+		ok("хост: рассвет %d — день %d, одна строка о ней" % [r + 1, day0 + 1], dawned
+				and said == ["День %d. Тени стали хитрее." % (day0 + 1)], str(said))
 		if r == 0:
 			ok("хост: итог хозяйства клиента ушёл его герою, у хоста строки нет", uid >= 0 and Farm.best(uid) == 5
-					and notes_with("Хозяйство за смену") == 0, str(notes.slice(before)))
+					and notes_with("Хозяйство за день") == 0, str(notes.slice(before)))
 		await barrier("dawn%d" % r)
 	Game.shift_in_scenario = shift0
 	Game.farm.erase(uid)
@@ -77,17 +77,17 @@ func run_client(_i: int) -> void:
 		var snaps0: int = Game.net_clock_snaps
 		_dawns = 0
 		await barrier("dawn%d" % r)
-		var said: Array = notes.slice(before).filter(func(t) -> bool: return String(t).begins_with("Смена "))
-		ok("c0: рассвет %d, свои часы %s хоста — одна строка «Смена %d», один сигнал, смена как у хоста"
+		var said: Array = notes.slice(before).filter(func(t) -> bool: return String(t).begins_with("День "))
+		ok("c0: рассвет %d, свои часы %s хоста — одна строка «День %d», один сигнал, смена как у хоста"
 				% [r + 1, "впереди" if lead > 0.0 else "позади", day0 + 1],
-				said == ["Смена %d. Тени стали хитрее." % (day0 + 1)] and _dawns == 1 and Game.day_number == day0 + 1
+				said == ["День %d. Тени стали хитрее." % (day0 + 1)] and _dawns == 1 and Game.day_number == day0 + 1
 				and Game.time_of_day >= Balance.NIGHT_END and Game.time_of_day < Balance.NIGHT_END + 0.05,
-				"%s, сигналов %d, смена %d, поправок часов %d" % [str(said), _dawns, Game.day_number,
+				"%s, сигналов %d, день %d, поправок часов %d" % [str(said), _dawns, Game.day_number,
 				Game.net_clock_snaps - snaps0])
-		var farm: Array = notes.slice(before).filter(func(t) -> bool: return String(t).begins_with("Хозяйство за смену"))
+		var farm: Array = notes.slice(before).filter(func(t) -> bool: return String(t).begins_with("Хозяйство за день"))
 		if r == 0:
 			ok("c0: итог хозяйства за смену %d — своему герою, переведён у себя" % day0,
-					farm == ["Хозяйство за смену %d: +5 рыбок — прилавок 6, работникам −1. Новый рекорд!" % day0], str(farm))
+					farm == ["Хозяйство за день %d: +5 рыбок — прилавок 6, работникам −1. Новый рекорд!" % day0], str(farm))
 		else:
 			ok("c0: пустая смена хозяйства молчит", farm.is_empty(), str(farm))
 	finish()

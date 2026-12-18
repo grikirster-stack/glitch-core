@@ -70,7 +70,7 @@ func run() -> void:
 ## Прожить ночь day: от начала ночи NIGHT_SECS игровых секунд, бот-боец на месте.
 func _night(day: int) -> Dictionary:
 	Game.day_number = day
-	Game.time_of_day = Balance.NIGHT_START - 1.0 / Balance.DAY_LENGTH
+	Game.time_of_day = Game.play_phase(Balance.PLAY_LIGHT - 1.0)
 	seed_threat(day)
 	var deaths0: int = Game.stats_deaths
 	var spawned0: int = Threat.spawned_total

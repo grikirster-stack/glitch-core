@@ -215,7 +215,7 @@ static func best(uid: int) -> int:
 	return int((Game.farm[uid] as Dictionary).get("best", 0)) if Game.farm.has(uid) else 0
 
 
-## Рассвет смены day (хост): вчерашняя смена хозяйства uid закрыта — побит ли рекорд.
+## Рассвет дня day (хост): вчерашняя смена хозяйства uid закрыта — побит ли рекорд.
 ## {"net": итог вчера, "record": побит, "prev": прежний рекорд, "was": книга рыбок вчера по
 ## LED_KEYS, "gone": кто ушёл от прилавка без покупки вчера (_note_gone)}. Хозяйства нет — пусто.
 static func close_day(uid: int, day: int) -> Dictionary:
@@ -237,7 +237,7 @@ static func close_day(uid: int, day: int) -> Dictionary:
 # ------------------------------------------------------------------ ИТОГ СМЕНЫ
 
 ## Итог смены на рассвете (плейтест завода, декабрь 2026, «Что делать дальше», п. 2): игрок не
-## знал, что сегодня +22, а вчера +15, и почему. Теперь хозяину — строка «Хозяйство за смену 12:
+## знал, что сегодня +22, а вчера +15, и почему. Теперь хозяину — строка «Хозяйство за день 12:
 ## +27 рыбок — прилавок 14, почта 15, рыбалка 6, работникам −8. Рекорд — +37.» и одна причина
 ## недобора: «Краям не хватило: Бревно × 12.» Цель «побить вчера» появляется сама, а скачки
 ## от +3 до +37 получают объяснение. Говорит Game на рассвете (_farm_shifts), считает хост.
@@ -277,9 +277,9 @@ static func shift_line(day: int, r: Dictionary, short: Array = []) -> String:
 		parts.append(Tr.pack("тени унесли %d", [int(a[LED_LOST])]))
 	var said: Array = []
 	if parts.is_empty():
-		said.append(Tr.pack("Хозяйство за смену %d: %s.", [day, total]))
+		said.append(Tr.pack("Хозяйство за день %d: %s.", [day, total]))
 	else:
-		said.append(Tr.pack("Хозяйство за смену %d: %s — %s.", [day, total, Tr.join(parts)]))
+		said.append(Tr.pack("Хозяйство за день %d: %s — %s.", [day, total, Tr.join(parts)]))
 	var prev: int = int(r.get("prev", 0))
 	if bool(r.get("record", false)):
 		said.append(Tr.pack("Новый рекорд!"))

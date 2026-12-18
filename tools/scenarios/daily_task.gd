@@ -567,7 +567,7 @@ func _kitten() -> void:
 	Game._tick_kitten()
 	var k: Kitten = Game._kitten if is_instance_valid(Game._kitten) else null
 	ok("в смену без котят по жребию — с этим заданием малыш на крыше; с другим заданием — нет", quiet >= 0 and none
-			and k != null and DailyTask.wants("kitten"), "смена %d" % quiet)
+			and k != null and DailyTask.wants("kitten"), "день %d" % quiet)
 	var other: bool = Game.daily_have == 0 and not Game.daily_done
 	if k != null:
 		Game.kitten_saved(k, player)
@@ -586,7 +586,7 @@ func _kitten() -> void:
 	Game.kitten_key = ""
 	Game._tick_kitten()
 	ok("задание выполнено — в тихую смену малыша снова нет", next_quiet >= 0 and not is_instance_valid(Game._kitten),
-			"смена %d" % next_quiet)
+			"день %d" % next_quiet)
 	if is_instance_valid(Game._kitten):
 		Game._kitten.queue_free()
 	Game._kitten = null
@@ -760,8 +760,8 @@ func _menu_lines() -> void:
 	var won: String = MainMenu.daily_task_text(TODAY, {}, {"day": DAY, "daily_done": true}, false)
 	var played: String = MainMenu.daily_task_text(TODAY, {}, {"day": DAY, "daily_done": false}, false)
 	ok("про вчерашний мир: до какой смены дошёл и что задание выполнено; не выполнил — про задание молчит",
-			won == "Задание дня: %s. Вчера: смена 5, задание выполнено." % task
-			and played == "Задание дня: %s. Вчера: смена 5." % task and not played.contains("не выполн"), "%s | %s" % [won, played])
+			won == "Задание дня: %s. Вчера: день 5, задание выполнено." % task
+			and played == "Задание дня: %s. Вчера: день 5." % task and not played.contains("не выполн"), "%s | %s" % [won, played])
 	# Настоящие файлы: вчерашний мир дня со сменой и отметкой, сегодняшний — начат и выполнен.
 	_as_daily(YESTERDAY)
 	Game.day_number = DAY
@@ -784,7 +784,7 @@ func _menu_lines() -> void:
 	var shown: String = _menu.daily_task_note.text
 	ok("на экране «Свободная игра» вторая строка под кнопкой — задание и вчерашний мир", wrote and _menu.daily_task_note.is_visible_in_tree()
 			and _menu.daily_task_note.get_index() == _menu.daily_note.get_index() + 1
-			and shown == "Задание дня выполнено: %s. Вчера: смена 5, задание выполнено." % task, shown)
+			and shown == "Задание дня выполнено: %s. Вчера: день 5, задание выполнено." % task, shown)
 	var page: Control = _menu.screens["free"]
 	var wide: Array = []
 	for c in page.find_children("*", "Control", true, false):
@@ -797,7 +797,7 @@ func _menu_lines() -> void:
 	DailyWorld.fake_today = _next(TODAY)
 	_menu.refresh_daily()
 	ok("наступило завтра — задание другое, а «вчера» — уже сегодняшний мир", _menu.daily_task_note.text
-			== "Задание дня: найди секретик в домике Мурграда. Вчера: смена 2, задание выполнено.", _menu.daily_task_note.text)
+			== "Задание дня: найди секретик в домике Мурграда. Вчера: день 2, задание выполнено.", _menu.daily_task_note.text)
 	DailyWorld.fake_today = TODAY
 	_menu.queue_free()
 	_menu = null

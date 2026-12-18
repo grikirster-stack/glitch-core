@@ -35,7 +35,7 @@ extends Control
 ##    открытым туманом; решётки сверяются раз в MAP_CHECK_SEC, сломанная
 ##    (World.grate_broken) — сразу.
 
-## Сколько шагов у часов за полные сутки (Balance.DAY_LENGTH).
+## Сколько шагов у часов за полные сутки.
 const CLOCK_STEPS: int = 256
 ## Как часто сверять рельеф под миникартой, с.
 const MAP_CHECK_SEC: float = 1.0
@@ -748,12 +748,16 @@ var _intro_done: bool = false
 ## Цвета, которые уже горели на маяке в этом забеге (бит = маска Beams).
 ## Маяк держит один цвет: текущее стекло — не память. Между забегами не живёт.
 var _pharos_seen: int = 0
+const DAY_RECAP = preload("res://scripts/ui/day_recap.gd")
+var day_recap = null
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_key.resize(KEY_LEN)
+	day_recap = DAY_RECAP.new()
+	add_child(day_recap)
 	_map = _make_layer(_draw_map_layer)
 	_mark = _make_layer(_draw_mark_layer)
 	_world_mark = Node2D.new()
@@ -868,6 +872,8 @@ func _process(delta: float) -> void:
 	_update_intro()
 	_update_hint(delta)
 	_update_state(delta)
+	if not Game.day_report.is_empty() or day_recap.visible:
+		day_recap.refresh(self, delta)
 	_update_mark()
 	_update_team(delta)   # СЕТЬ (MP-J): товарищи и маячки
 	stat_hint_us += Time.get_ticks_usec() - th
@@ -1922,7 +1928,7 @@ func _compute_after_signal() -> void:
 		var left: int = World.terminals.size()
 		# Счётчик — как у всех карточек: прочитано / всего, не remaining/remaining.
 		var total: int = Game.tasks_done + left
-		tracker_title = "Смена %d · Сигнал отправлен" % Game.day_number   # i18n: нет — строка замера
+		tracker_title = "День %d · Сигнал отправлен" % Game.day_number   # i18n: нет — строка замера
 		# Место не пишем: имя руины длинное, маркер и так ведёт к ближайшему.
 		tracker_detail = "терминалов ещё %d" % left   # i18n: нет — строка замера
 		_set_card("Прочитай терминал", Game.tasks_done, maxi(total, 1), -1,
@@ -1932,13 +1938,13 @@ func _compute_after_signal() -> void:
 	if color > 0:
 		var seen_n: int = _pharos_colors_count()
 		var name: String = tr(Beams.NAME[color]) if color < Beams.NAME.size() else "?"
-		tracker_title = "Смена %d · Сигнал отправлен" % Game.day_number   # i18n: нет — строка замера
+		tracker_title = "День %d · Сигнал отправлен" % Game.day_number   # i18n: нет — строка замера
 		tracker_detail = "цветов %d/7 · маяк держит один цвет" % seen_n   # i18n: нет — строка замера
 		_set_card(tr("Зажги %s маяк") % name, seen_n, 7, IDs.I.PHAROS, _pharos_at())
 		return
 	if _set_call_card():
 		return
-	tracker_title = "Смена %d · Сигнал отправлен" % Game.day_number   # i18n: нет — строка замера
+	tracker_title = "День %d · Сигнал отправлен" % Game.day_number   # i18n: нет — строка замера
 	tracker_detail = "рассвет сам не придёт"   # i18n: нет — строка замера
 	_set_card("Смени день", Game.day_number, 1, -1, Vector2.INF)
 
@@ -1969,7 +1975,7 @@ func _set_call_card(key: String = "") -> bool:
 	var at: Vector2i = pick["cell"]
 	_call_card_active = true
 	_call_caption = String(pick["text"])
-	tracker_title = "Смена %d · Хозяйство зовёт" % Game.day_number   # i18n: нет — строка замера, на экран не идёт
+	tracker_title = "День %d · Хозяйство зовёт" % Game.day_number   # i18n: нет — строка замера, на экран не идёт
 	tracker_detail = "%s: %s" % [String(pick["name"]), String(pick["text"])]
 	# Без счёта «0 / 2»: сколько зовут, говорит колокольчик, а зов — не задание с ходом.
 	_set_card(tr("Зовёт: %s") % String(pick["name"]).get_slice(" · ", 0), 0, 1, int(pick["icon"]),
@@ -2812,7 +2818,7 @@ func _night_countdown() -> int:
 	# В мастерской ночь ничем не грозит: отсчёта «до ночи» там нет.
 	if not Game.is_dusk() or Game.creative:
 		return -1
-	return int(ceil((Balance.NIGHT_START - Game.time_of_day) * Balance.DAY_LENGTH))
+	return int(ceil(Game.seconds_to_night()))
 
 
 ## Подпись отсчёта. На телефоне короче: полная строка на body не влезает
@@ -3657,6 +3663,8 @@ func layout_screen_rect(key: String) -> Rect2:
 func covers_screen(pos: Vector2) -> bool:
 	_ensure_layout()
 	var point := pos / UI.ui_scale
+	if day_recap.visible and day_recap.get_rect().has_point(point):
+		return true
 	for key in ["card", "hp", "emp", "rest", "day", "countdown", "map", "team", "hint", "notes", "status", "clock", "edit",
 			"bell", "gifts"]:
 		var r: Rect2 = _lay.get(key, Rect2())
@@ -3953,7 +3961,9 @@ func _wrap_text(text: String, fs: int, max_w: float, max_lines: int) -> Array:
 
 func day_label() -> String:
 	# Время суток — ключ Game.phase_name(): переводим при показе.
-	var s: String = tr("Смена %d — %s") % [Game.day_number, tr(Game.phase_name())]
+	var s: String = tr("День %d — %s") % [Game.day_number, tr(Game.phase_name())]
+	if Game.phase_name() == "ДЕНЬ":   # i18n: нет — ключ фазы, чтобы не повторять слово «день»
+		s = tr("День %d") % Game.day_number
 	if Game.creative:
 		s = tr("Мастерская — %s") % tr(Game.phase_name())   # смены там не в счёт: видно режим и время суток
 		if Game.clock_stopped():
@@ -4625,7 +4635,7 @@ func _set_lead_card() -> bool:
 	var at: Vector2i = row["cell"]
 	_call_card_active = true
 	_call_caption = String(row["text"])
-	tracker_title = "Смена %d · Хозяйство: дорога" % Game.day_number   # i18n: нет — строка замера, на экран не идёт
+	tracker_title = "День %d · Хозяйство: дорога" % Game.day_number   # i18n: нет — строка замера, на экран не идёт
 	tracker_detail = "%s: %s" % [String(row["name"]), String(row["text"])]
 	_set_card(tr("Дорога: %s") % FarmBoard.place_title(row), 0, 1, int(row["icon"]), World.cell_to_world(at))
 	return true

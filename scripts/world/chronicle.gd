@@ -410,12 +410,12 @@ static func nick_of(h) -> String:
 
 # ------------------------------------------------------------------ ТЕКСТ
 
-## Заголовок записи: «Смены 116–119 · в гостях: Кира, Тим». keeper — в мире живёт сосед: у него
+## Заголовок записи: «Дни 116–119 · в гостях: Кира, Тим». keeper — в мире живёт сосед: у него
 ## «в гостях», в мире без соседа — «играли».
 static func head(rec: Dictionary, keeper: bool) -> String:
 	var a: int = int(rec.get("a", 0))
 	var b: int = int(rec.get("b", a))
-	var out: String = Tr.s("Смена %d") % a if a == b else Tr.s("Смены %d–%d") % [a, b]
+	var out: String = Tr.s("День %d") % a if a == b else Tr.s("Дни %d–%d") % [a, b]
 	var who: Array = rec.get("who", [])
 	if not who.is_empty():
 		out += " · %s: %s" % [Tr.s("в гостях") if keeper else Tr.s("играли"), names(who, WHO_SHOWN)]

@@ -200,7 +200,7 @@ func interact(p) -> void:
 	queue_redraw()
 
 
-## Покормить рыбу плодом из лапы: смену она растёт вдвое быстрее.
+## Покормить рыбу плодом из лапы: день она растёт вдвое быстрее.
 func _feed(p) -> void:
 	_look()
 	var b: Dictionary = body()
@@ -215,7 +215,7 @@ func _feed(p) -> void:
 	b["fed"] = Balance.POND_FEED_TIME
 	_look()
 	_sound("pickup", -10.0, 1.1)
-	p.tell(Tr.pack("%s — рыбе: смену она растёт вдвое быстрее.", [Tr.word(DB.item_name(id))]), Color(0.75, 1.0, 0.7))
+	p.tell(Tr.pack("%s — рыбе: день она растёт вдвое быстрее.", [Tr.word(DB.item_name(id))]), Color(0.75, 1.0, 0.7))
 
 
 # ------------------------------------------------------------------ РАБОТНИК
@@ -254,7 +254,10 @@ func _start_trip() -> void:
 		return
 	_carry = 0
 	trip_cells = water
-	_leave(Fishery.worker_trip(float(body()["fish"])))
+	var seconds: float = Fishery.worker_trip(float(body()["fish"]))
+	if Game.play_clock() and not Game.on_paper:
+		seconds *= Balance.PLAY_LIGHT / (Balance.DAY_LENGTH * (Balance.NIGHT_START - Balance.NIGHT_END))
+	_leave(seconds)
 
 
 ## Клюнуло: рыбка из запаса водоёма.

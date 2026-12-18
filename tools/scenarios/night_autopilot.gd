@@ -527,7 +527,7 @@ func _one_night(day: int, machines: Array, secs: float, hold: bool) -> Dictionar
 	Game.relay_active = hold
 	# Не из ночи: _begin_night ловит фронт «стало ночью». Пин после такта
 	# не даёт часам уйти в день, пока меряем окно удержания.
-	Game.time_of_day = 0.50 if hold else Balance.NIGHT_START - 1.0 / Balance.DAY_LENGTH
+	Game.time_of_day = 0.50 if hold else Game.play_phase(Balance.PLAY_LIGHT - 1.0)
 	_pin_night = false
 	player.hp = Player.MAX_HP
 	player.invuln = 1.0e9

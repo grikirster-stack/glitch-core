@@ -76,7 +76,7 @@ func run_host() -> void:
 			and dt > Balance.MP_RESPAWN_DELAY - 1.0 and dt < Balance.MP_RESPAWN_DELAY + 2.5, "%.1f с" % dt)
 	ok("Аня — в капсуле на базе, HP полное", at_base(p0) and p0.hp >= Player.MAX_HP,
 			"%.0f px, hp %.0f" % [p0.global_position.distance_to(World.spawn_point), p0.hp])
-	var expect: float = (Game.game_time - gt0) / Game.DAY_LENGTH
+	var expect: float = Game.clock_step(tod0, Game.game_time - gt0)
 	var drift: float = absf(wrapf(Game.time_of_day - tod0 - expect, -0.5, 0.5))
 	ok("часы не сдвинулись: смена та же, время — только от хода игры", Game.day_number == day0
 			and drift < 0.002, "смена %d → %d, расхождение %.4f цикла" % [day0, Game.day_number, drift])

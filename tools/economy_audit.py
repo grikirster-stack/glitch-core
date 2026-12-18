@@ -19,7 +19,6 @@ from collections import defaultdict
 DIG_K = 1.45          # с на единицу твёрдости (balance_hand: железо 3,58 с при 2,6)
 TRIP = 25.0           # единиц руды на один спуск
 CAVE_SHARE = 0.6      # доля шахты, которую копать (остальное — пещеры, тоннели)
-DAY_DIG = 148.8       # секунд чистой копки в световом дне (balance_hand)
 TILE_PX = 16.0
 HERO_SPEED = 168.0    # px/с (Player.SPEED); переопределяется выгрузкой
 SPECIAL = {"ELYTRA": 600.0, "LOOT_BAG": 0.0}   # шкатулка теней открывается сама — не предмет обмена
@@ -181,6 +180,9 @@ def main():
     global HERO_SPEED
     d = json.load(open(sys.argv[1], encoding="utf-8"))
     HERO_SPEED = float(d["econ"].get("hero_speed", HERO_SPEED))
+    # Для копки оставляем ясный день. На сумерки закладываем возвращение с грузом.
+    econ = d["econ"]
+    day_dig = econ.get("day_dig", econ["day_length"] * (econ["night_start"] - econ["night_end"]))
     items = d["items"]
     name = lambda k: items.get(k, {}).get("name", k)
     out = []
@@ -231,7 +233,7 @@ def main():
         w("")
     # --- 3. Груз котолёта
     w("## 3. Груз котолёта: сколько дней копки\n")
-    w(f"День — {DAY_DIG:.0f} с чистой копки. Груз собирают в биоме, откуда летят.\n")
+    w(f"День — {day_dig:.0f} с чистой копки. Груз собирают в биоме, откуда летят.\n")
     w("| Куда | Откуда | Цена груза | Дней | Чего там не добыть |")
     w("|---|---|---|---|---|")
     order = d["order"]
@@ -243,7 +245,7 @@ def main():
         vv = vals.get(frm, base)
         miss = [name(k) for k in d["cargo"][b] if k not in vv]
         cost = sum(vv.get(k, base.get(k, 0)) * n for k, n in d["cargo"][b].items())
-        w(f"| {BIOME_RU[b]} | {BIOME_RU[frm]} | {fmt(cost)} | {cost / DAY_DIG:.1f} | {', '.join(miss) if miss else '—'} |")
+        w(f"| {BIOME_RU[b]} | {BIOME_RU[frm]} | {fmt(cost)} | {cost / day_dig:.1f} | {', '.join(miss) if miss else '—'} |")
         if miss and frm in d["biomes"]:
             issues.append(f"груз в «{BIOME_RU[b]}» из «{BIOME_RU[frm]}»: не добыть {', '.join(miss)}")
         if cost < prev_cost * 0.95:
@@ -627,8 +629,8 @@ def main():
                     continue
                 where = f"{BIOME_RU[b]}, {name(item)}"
                 first = counts[wp["gear_level"][layer] - 1]     # штук на уровне, с которого слой доступен
-                young.append((per_shift[layer] * vv[item] * first / DAY_DIG, where))
-                adult.append((per_shift[layer] * vv[item] * counts[-1] / DAY_DIG, where))
+                young.append((per_shift[layer] * vv[item] * first / day_dig, where))
+                adult.append((per_shift[layer] * vv[item] * counts[-1] / day_dig, where))
                 if treat is not None:
                     feeds.append((treat / (vv[item] * first), where))
                 if "PIE" in vv:
@@ -879,8 +881,8 @@ def main():
                f"{top_day} рыбок, {top_day / income_1 * 100:.0f} %", top_day / income_1 <= 1.10)
         if labor_day:
             metric("Почта руками не собирается", "труд на три заказа за день / день копки", "≥ 100 %",
-                   f"{labor_day[0][0] / DAY_DIG * 100:.0f}–{labor_day[-1][0] / DAY_DIG * 100:.0f} % ({labor_day[0][1]} — {labor_day[-1][1]})",
-                   labor_day[0][0] / DAY_DIG >= 1.0, "три заказа в день — работа для цепочки, а не для лап")
+                   f"{labor_day[0][0] / day_dig * 100:.0f}–{labor_day[-1][0] / day_dig * 100:.0f} % ({labor_day[0][1]} — {labor_day[-1][1]})",
+                   labor_day[0][0] / day_dig >= 1.0, "три заказа в день — работа для цепочки, а не для лап")
         metric("Спрос: один товар каждый день", "цена после долгой череды привозов", "≤ 60 %",
                f"{steady * 100:.0f} %", steady <= 0.601)
         metric("Спрос: товар раз в три дня", "цена в установившемся ритме", "85–110 %", f"{every_third * 100:.0f} %",
@@ -894,7 +896,7 @@ def main():
     bn = e.get("bench")
     if bn and st and ml:
         made = {r["out"]: r["amount"] for r in d["recipes"]}
-        light = e["day_length"] * e["night_start"]
+        light = e["day_length"] * (e["night_start"] - e["night_end"])
         per_day = light / (bn["every"] + bn["rest"])
         stall_need = sorted(
             (math.ceil(count / made[item]), f"{name(item)} × {count}")
@@ -948,7 +950,7 @@ def main():
         prev_cost, prev_k = 0.0, 1.0
         for item, k in pk["k"]:
             cost = base[item]
-            saved = DAY_DIG * (1.0 / prev_k - 1.0 / k)      # секунд копки в день бережёт ступень
+            saved = day_dig * (1.0 / prev_k - 1.0 / k)      # секунд копки в день бережёт ступень
             steps.append((name(item), k, cost, (cost - prev_cost) / saved))
             prev_cost, prev_k = cost, k
         k_max = pk["k"][-1][1]
@@ -973,7 +975,7 @@ def main():
                 for item, layer, *counts in wp2["cargo"]:
                     if item in vals[b]:
                         first = counts[wp2["gear_level"][layer] - 1]
-                        shares.append(shifts[layer] * vals[b][item] * first / (DAY_DIG * k_max))
+                        shares.append(shifts[layer] * vals[b][item] * first / (day_dig * k_max))
             if shares:
                 metric("Червь нужен и с лучшей киркой", "польза червя за смену / день копки × лучшая кирка", "≥ 10 %",
                        f"{min(shares) * 100:.0f}–{max(shares) * 100:.0f} %", min(shares) >= 0.10,
@@ -985,7 +987,7 @@ def main():
     # хозяйство само (черви, корзины, лесорубы, грядка, мастера и печка) делает большинство.
     lm = e.get("lumber")
     if lm and st and ml and e.get("worm_pet"):
-        light = e["day_length"] * e["night_start"]
+        light = e["day_length"] * (e["night_start"] - e["night_end"])
         per_day = light / (lm["every"] + lm["rest"])
         row_trees = (2 * lm["reach"]) // lm["gap"] + 1
         # Лепестки цветка света срывает только хозяин (docs/light-flower.md): это награда, а не
@@ -1304,7 +1306,7 @@ def main():
                    "больше единицы — каждая смена печатает вещи; меньше 0,6 — за поручение не возьмутся")
             heavy = max(ratios, key=lambda r: r[1])
             metric("Поручение города по силам", "цена самого тяжёлого поручения / день копки", "≤ 25 %",
-                   f"{fmt(heavy[1])}, {heavy[1] / DAY_DIG * 100:.0f} % ({heavy[2]})", heavy[1] / DAY_DIG <= 0.25,
+                   f"{fmt(heavy[1])}, {heavy[1] / day_dig * 100:.0f} % ({heavy[2]})", heavy[1] / day_dig <= 0.25,
                    "поручение — дело на часть дня, а не на всю смену")
         metric("Поручение города: всё есть в Городе", "вещи, которых в Городе не добыть и не сделать", "нет",
                "все добываются" if not missing else "; ".join(missing), not missing)
@@ -1359,7 +1361,7 @@ def main():
         regrow = kg["trip"] * e["day_length"] / kg["every"]                    # клеток за смену
         stone_h = d["tiles"]["STONE"]["hard"]
         keeper_dig = e["day_length"] / (stone_h * kg["dig_slow"])           # если копать всю смену
-        hero_dig = DAY_DIG / dig(stone_h)                                     # чистая копка за день
+        hero_dig = day_dig / dig(stone_h)                                     # чистая копка за день
         mine_h = kg["mine_cells"] / regrow * e["day_length"] / 3600.0
         w(f"\nГель соседа: {kg['trip']} клетки за ходку, ходка раз в {kg['every']:.0f} с, гель твердеет через {kg['grow']:.0f} с — "
           f"{regrow:.0f} клеток за смену. Засевает он только то, что выкопал сам. Копает он камень по "

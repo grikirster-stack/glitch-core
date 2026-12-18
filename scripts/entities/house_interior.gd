@@ -929,7 +929,7 @@ func interact(it: Dictionary, p) -> String:
 			return Tr.s("Грибочки-ночники светятся мягко. Тсс, они спят.")
 		"clock":
 			var night_now: bool = Game.time_of_day > 0.7 or Game.time_of_day < 0.05
-			return Tr.s("Тик-так! На часах смена %d, сейчас %s.") % [Game.day_number,
+			return Tr.s("Тик-так! На часах день %d, сейчас %s.") % [Game.day_number,
 					Tr.s("ночь — пора спать") if night_now else Tr.s("день — пора строить")]
 		"picture":
 			return Tr.s("Картина: фонтан Мурграда с крылатой кошкой и радугой.")

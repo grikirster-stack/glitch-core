@@ -77,7 +77,7 @@ func refresh() -> void:
 
 ## Подпись строки игры: две строки (тесты сверяют текст).
 static func row_text(e: Dictionary) -> String:
-	var state: String = Tr.s("лобби") if String(e.get("st", "")) == "lobby" else Tr.s("смена %d") % int(e.get("day", 0))
+	var state: String = Tr.s("лобби") if String(e.get("st", "")) == "lobby" else Tr.s("день %d") % int(e.get("day", 0))
 	var head: String = Tr.s("%s — %s    игроков %d/%d    %d мс    %s") % [String(e.get("name", "?")),
 			String(e.get("host", "?")), int(e.get("n", 0)), int(e.get("max", 0)),
 			int(e.get("ping_ms", 0)), state]
