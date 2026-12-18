@@ -11968,6 +11968,7 @@ msgstr "alttan"
 
 #: scripts/machines/order_box.gd
 #: scripts/machines/request_box.gd
+#: scripts/net/net_away.gd
 #: scripts/world/chronicle.gd
 msgid " и ещё %d"
 msgstr " ve %d tane daha"
@@ -13947,6 +13948,10 @@ msgid "%d ч"
 msgstr "%d sa"
 
 #: scripts/net/net_away.gd
+msgid "%s за это время — %s."
+msgstr "Sen yokken %s — %s."
+
+#: scripts/net/net_away.gd
 msgid "В копилках было рыбок: %d, стало: %d."
 msgstr "Kumbaralardaki balık: %d idi, şimdi %d."
 
@@ -13969,6 +13974,26 @@ msgstr "Çağıranlar daha var: %d — zil kim olduğunu ve nerede olduğunu gö
 #: scripts/net/net_away.gd
 msgid "Котики-работники тебя ждут: поставь рабочее место — придут. Их: %d."
 msgstr "İşçi kediler seni bekliyor: bir iş yeri kur — gelirler. Bekleyen: %d."
+
+#: scripts/net/net_away.gd
+#: scripts/world/chronicle.gd
+msgid "Новая постройка"
+msgstr "Yeni yapı"
+
+#: scripts/net/net_away.gd
+#: scripts/world/chronicle.gd
+msgid "Новые постройки"
+msgstr "Yeni yapılar"
+
+#: scripts/net/net_away.gd
+#: scripts/world/chronicle.gd
+msgid "Порода в шахте соседа кончилась — открыта новая рядом, уже %d-я"
+msgstr "Komşunun madeninde kaya bitti — yakında yenisi açıldı, bu %d. maden"
+
+#: scripts/net/net_away.gd
+#: scripts/world/chronicle.gd
+msgid "Придумано и построено своих построек: %d"
+msgstr "Tasarlanıp kurulan kendi yapıları: %d"
 
 #: scripts/net/net_away.gd
 #: scripts/ui/pause_menu.gd
@@ -20165,14 +20190,6 @@ msgid "Налётов с поломками: %d"
 msgstr "Hasarlı baskın: %d"
 
 #: scripts/world/chronicle.gd
-msgid "Новая постройка"
-msgstr "Yeni yapı"
-
-#: scripts/world/chronicle.gd
-msgid "Новые постройки"
-msgstr "Yeni yapılar"
-
-#: scripts/world/chronicle.gd
 msgid "Отбито налётов теней: %d"
 msgstr "Püskürtülen gölge baskını: %d"
 
@@ -20181,16 +20198,8 @@ msgid "Помощь соседу блоками: %s"
 msgstr "Komşuya blok yardımı: %s"
 
 #: scripts/world/chronicle.gd
-msgid "Порода в шахте соседа кончилась — открыта новая рядом, уже %d-я"
-msgstr "Komşunun madeninde kaya bitti — yakında yenisi açıldı, bu %d. maden"
-
-#: scripts/world/chronicle.gd
 msgid "Посылки почтой из мира «%s»: %s"
 msgstr "“%s” dünyasından postayla koliler: %s"
-
-#: scripts/world/chronicle.gd
-msgid "Придумано и построено своих построек: %d"
-msgstr "Tasarlanıp kurulan kendi yapıları: %d"
 
 #: scripts/world/chronicle.gd
 msgid "Придумано и построено: %s%s"

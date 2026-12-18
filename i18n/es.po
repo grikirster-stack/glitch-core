@@ -11968,6 +11968,7 @@ msgstr "abajo"
 
 #: scripts/machines/order_box.gd
 #: scripts/machines/request_box.gd
+#: scripts/net/net_away.gd
 #: scripts/world/chronicle.gd
 msgid " и ещё %d"
 msgstr " y %d más"
@@ -13947,6 +13948,10 @@ msgid "%d ч"
 msgstr "%d h"
 
 #: scripts/net/net_away.gd
+msgid "%s за это время — %s."
+msgstr "%s mientras no estabas — %s."
+
+#: scripts/net/net_away.gd
 msgid "В копилках было рыбок: %d, стало: %d."
 msgstr "Peces en las alcancías: había %d, ahora %d."
 
@@ -13969,6 +13974,26 @@ msgstr "También llaman: %d; la campana muestra quién y dónde."
 #: scripts/net/net_away.gd
 msgid "Котики-работники тебя ждут: поставь рабочее место — придут. Их: %d."
 msgstr "Tus gatitos trabajadores esperan: pon un sitio de trabajo y vendrán. Gatitos esperando: %d."
+
+#: scripts/net/net_away.gd
+#: scripts/world/chronicle.gd
+msgid "Новая постройка"
+msgstr "Construcción nueva"
+
+#: scripts/net/net_away.gd
+#: scripts/world/chronicle.gd
+msgid "Новые постройки"
+msgstr "Construcciones nuevas"
+
+#: scripts/net/net_away.gd
+#: scripts/world/chronicle.gd
+msgid "Порода в шахте соседа кончилась — открыта новая рядом, уже %d-я"
+msgstr "La mina del vecino se quedó sin roca: se abrió una nueva al lado, la mina n.º %d"
+
+#: scripts/net/net_away.gd
+#: scripts/world/chronicle.gd
+msgid "Придумано и построено своих построек: %d"
+msgstr "Construcciones propias ideadas y construidas: %d"
 
 #: scripts/net/net_away.gd
 #: scripts/ui/pause_menu.gd
@@ -20165,14 +20190,6 @@ msgid "Налётов с поломками: %d"
 msgstr "Incursiones con daños: %d"
 
 #: scripts/world/chronicle.gd
-msgid "Новая постройка"
-msgstr "Construcción nueva"
-
-#: scripts/world/chronicle.gd
-msgid "Новые постройки"
-msgstr "Construcciones nuevas"
-
-#: scripts/world/chronicle.gd
 msgid "Отбито налётов теней: %d"
 msgstr "Incursiones de sombras rechazadas: %d"
 
@@ -20181,16 +20198,8 @@ msgid "Помощь соседу блоками: %s"
 msgstr "Ayuda al vecino en bloques: %s"
 
 #: scripts/world/chronicle.gd
-msgid "Порода в шахте соседа кончилась — открыта новая рядом, уже %d-я"
-msgstr "La mina del vecino se quedó sin roca: se abrió una nueva al lado, la mina n.º %d"
-
-#: scripts/world/chronicle.gd
 msgid "Посылки почтой из мира «%s»: %s"
 msgstr "Paquetes por correo del mundo «%s»: %s"
-
-#: scripts/world/chronicle.gd
-msgid "Придумано и построено своих построек: %d"
-msgstr "Construcciones propias ideadas y construidas: %d"
 
 #: scripts/world/chronicle.gd
 msgid "Придумано и построено: %s%s"
