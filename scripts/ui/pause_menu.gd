@@ -237,6 +237,9 @@ func close(unpause: bool = true) -> void:
 		return
 	visible = false
 	set_process(false)
+	# Закрыли кнопкой геймпада (A на «Продолжить», Start, B): котик это нажатие не слышит —
+	# не прыгает и не бьёт импульсом, пока кнопку не отпустят.
+	GamePad.mute_held()
 	if UI.hud != null:
 		UI.hud.queue_redraw()
 	if paused_tree and unpause:
@@ -473,6 +476,19 @@ func quit_game() -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
+	# Геймпад (docs/adr/0032-gamepad.md): B — «назад», как Esc; Start — играть дальше. A и
+	# крестовина — кнопки под фокусом (ui_accept, ui_up…). Ждём клавишу — B и Start передумывают.
+	var pad: int = GamePad.button_of(event)
+	if pad == JOY_BUTTON_B or pad == JOY_BUTTON_START:
+		if keys_box.visible and _rebind >= 0:
+			take_key(KEY_ESCAPE)
+		elif pad == JOY_BUTTON_START:
+			close()
+		else:
+			back()
+		GamePad.mute(pad)
+		get_viewport().set_input_as_handled()
+		return
 	if keys_box.visible and _rebind >= 0 and event is InputEventKey and event.pressed and not event.echo:
 		# Ждём новую клавишу действия: она — для переназначения, Esc — передумать.
 		take_key((event as InputEventKey).keycode)
@@ -490,6 +506,8 @@ func back() -> void:
 		close()   # карточка возвращения: любое «назад» — играть дальше
 	elif keys_box.visible:
 		show_controls()
+		if controls_keys.visible:
+			controls_keys.grab_focus()   # вернулись со страницы «Клавиши» — фокус на её кнопке
 	elif confirm_box.visible or name_box.visible or controls_box.visible or cats_box.visible:
 		_show_items()
 	elif skills_box.visible and not _skills_direct:
@@ -841,8 +859,10 @@ func _refresh_controls() -> void:
 	controls_step.text = tr("Ступеньки: сам") if auto_step else tr("Ступеньки: кнопкой")
 	controls_keys.visible = not UI.touch_on
 	# В редакторе карты ни колеса вещей, ни ступенек нет: кнопки настроек котика прячутся. Клавиши
-	# у редактора свои — и «Клавиш» нет.
-	if Game.editing:
+	# у редактора свои — и «Клавиш» нет. Играют геймпадом — таблица кнопок геймпада, а колесо
+	# мыши и клавиши ему ни к чему (docs/adr/0032-gamepad.md).
+	var pad: bool = _pad_page()
+	if Game.editing or pad:
 		controls_wheel.visible = false
 		controls_step.visible = false
 		controls_keys.visible = false
@@ -850,7 +870,15 @@ func _refresh_controls() -> void:
 	var three: bool = controls_keys.visible and controls_wheel.visible
 	for b in [controls_wheel, controls_step, controls_keys, controls_back]:
 		(b as Button).custom_minimum_size = Vector2(CTRL_BTN_W3 if three else CTRL_BTN_W, BUTTON_H)
-	_fill_controls(ControlsHelp.rows(UI.touch_on, wheel_zoom, auto_step, Game.creative, Game.editing))
+	if pad:
+		_fill_controls(ControlsHelp.pad_rows(Game.creative))
+	else:
+		_fill_controls(ControlsHelp.rows(UI.touch_on, wheel_zoom, auto_step, Game.creative, Game.editing))
+
+
+## Страница «Управление» — про геймпад: последним трогали его, а не клавиатуру, мышь или экран.
+func _pad_page() -> bool:
+	return GamePad.active and not UI.touch_on and not Game.editing
 
 
 ## Сколько места по ширине есть под таблицу, px: экран без полей подложки и запаса по краям.
@@ -880,9 +908,10 @@ func show_controls() -> void:
 	hint_label.visible = false
 	status_label.visible = false
 	title_label.text = "УПРАВЛЕНИЕ"
-	controls_lead.text = ControlsHelp.lead(UI.touch_on, Game.editing)
+	controls_lead.text = ControlsHelp.lead(UI.touch_on, Game.editing, _pad_page())
 	_refresh_controls()
 	controls_box.visible = true
+	controls_back.grab_focus()   # крестовина и стрелки: есть что нажать — «Назад»
 
 
 ## Строки таблицы. В две колонки первая половина строк идёт слева сверху вниз, вторая —

@@ -103,13 +103,16 @@ func _refit() -> void:
 
 func _input(event: InputEvent) -> void:
 	if not visible or mission.opened in ["","@journal"]: return
-	if not (event is InputEventKey and event.pressed): return
+	# Крестовина геймпада — те же стрелки (docs/adr/0032-gamepad.md).
+	var code: int = GamePad.arrow_of(GamePad.button_of(event))
+	if event is InputEventKey and event.pressed: code = event.keycode
+	if code == KEY_NONE: return
 	var kind: String = mission.mechanism(mission.opened)
 	var keys := []
 	# Стрелки клавиатуры — те же кнопки пульта: карта и тележка, телескоп, ниши тёмного хода.
 	if Tool.Field.handles(kind) or kind == "scope": keys = [KEY_LEFT,KEY_UP,KEY_DOWN,KEY_RIGHT]
 	elif kind in Tool.Crossing.LIGHTS: keys = [KEY_LEFT,KEY_RIGHT]
-	var i := keys.find(event.keycode)
+	var i := keys.find(code)
 	if i >= 0:
 		mission.press(i)
 		get_viewport().set_input_as_handled()

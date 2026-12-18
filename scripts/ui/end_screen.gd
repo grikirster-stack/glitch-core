@@ -200,6 +200,23 @@ func _input(event: InputEvent) -> void:
 			_eat()
 			restart_requested.emit()
 		return
+	# Геймпад (docs/adr/0032-gamepad.md): A — первое, что предложено (дальше, остаться, заново),
+	# Y — заново, когда есть выбор. Не раньше 1.5 с, как тап: A — это и прыжок, и ребёнок жмёт
+	# его в момент смерти — забег от этого не рвётся.
+	var pad: int = GamePad.button_of(event)
+	if (pad == JOY_BUTTON_A or pad == JOY_BUTTON_Y) and t > 1.5:
+		var again: bool = pad == JOY_BUTTON_Y or not (can_next or can_stay)
+		_eat()
+		GamePad.mute_held()
+		if again:
+			restart_requested.emit()
+		elif can_next:
+			next_requested.emit()
+		else:
+			stay_requested.emit()
+		return
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		return   # прочие кнопки и стики экрану не нужны (и не «тап» в _on_pointer)
 	# Клик мышью Control с MOUSE_FILTER_STOP забирает в _gui_input и до _input
 	# не доводит. Тап (и клик, если GUI его пропустил) обрабатываем здесь. Сюда событие
 	# приходит в px холста, а кнопка лежит в логических px экрана (он сжат в fit).
@@ -461,6 +478,13 @@ func _draw_prompt(font: Font, a: float, y: float) -> void:
 		line = tr("[N] — следующая глава   [R] — заново")
 	elif can_stay:
 		line = tr("[C] — остаться на планете   [R] — новая попытка")
+	# Геймпад: A — первое предложенное, Y — заново (_input).
+	if GamePad.active and not UI.touch_on:
+		line = tr("[A] — новая попытка")
+		if can_next:
+			line = tr("[A] — следующая глава   [Y] — заново")
+		elif can_stay:
+			line = tr("[A] — остаться на планете   [Y] — новая попытка")
 	# На телефоне клавиш нет: тап по экрану делает то же (_on_pointer).
 	if UI.touch_on:
 		line = tr("Тапни — новая попытка")

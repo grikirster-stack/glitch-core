@@ -870,6 +870,30 @@ class Runner extends Node:
 		_ok("свой текст в «Настройках» включается одним нажатием, без вопросов",
 				Profile.read_chat(path) == ChatRules.Mode.TEXT and menu.current_screen == "settings",
 				menu.chat_button.text)
+		# Геймпад (docs/adr/0032-gamepad.md): B — «Назад», но с главного экрана игру не закрывает;
+		# играют геймпадом — на новом экране фокус на первой кнопке.
+		var pad = load("res://scripts/core/game_pad.gd")
+		pad.reset()
+		var b_back: InputEventJoypadButton = InputEventJoypadButton.new()
+		b_back.button_index = JOY_BUTTON_B
+		b_back.pressed = true
+		menu._input(b_back)
+		var from_settings: String = menu.current_screen
+		menu._input(b_back)
+		_ok("B геймпада — «Назад»: с настроек — на главный экран; на главном — ничего, игра не закрывается",
+				from_settings == "main" and menu.current_screen == "main", from_settings)
+		menu.show_screen("settings")
+		var mouse_focus: Control = menu.get_viewport().gui_get_focus_owner()
+		var settings: Control = menu.screens["settings"]
+		pad.note(b_back)
+		menu.show_screen("main")
+		menu.show_screen("settings")
+		var focused: Control = menu.get_viewport().gui_get_focus_owner()
+		_ok("играют геймпадом — на новом экране фокус на первой кнопке; мышью — фокус не ставится",
+				focused is BaseButton and settings.is_ancestor_of(focused)
+				and (mouse_focus == null or not settings.is_ancestor_of(mouse_focus)),
+				"%s / %s" % [str(focused), str(mouse_focus)])
+		pad.reset()
 		menu.queue_free()
 		DirAccess.remove_absolute(path)
 

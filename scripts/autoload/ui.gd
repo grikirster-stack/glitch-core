@@ -322,6 +322,7 @@ func _initial_scale() -> float:
 func _ready() -> void:
 	layer = 10
 	ui_scale = _initial_scale()
+	GamePad.setup()   # A и B геймпада — кнопки меню (docs/adr/0032-gamepad.md)
 	snow = SnowFx.new()
 	add_child(snow)
 	hud = HUD.new()
@@ -534,6 +535,14 @@ func bind(p: Player) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	# Чем играют сейчас — мышью, клавиатурой или геймпадом (docs/adr/0032-gamepad.md): от этого
+	# прицел, курсор и подписи кнопок. До всех ранних возвратов: окно или пауза — тоже ввод.
+	GamePad.note(event)
+	var pad: int = GamePad.button_of(event)
+	if pad >= 0:
+		if _pad_button(pad):
+			get_viewport().set_input_as_handled()
+		return
 	if Game.first_flight() and Game.mission.opened != "":
 		if event is InputEventKey and event.pressed and (event.keycode == KEY_ESCAPE or (KeyMap.logical(event.keycode) == KEY_J and Game.mission.opened == "@journal")):
 			Game.mission.close_station()
@@ -560,89 +569,150 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		var k: InputEventKey = event
 		# Клавиша по смыслу (KeyMap, docs/adr/0031-key-remap.md): игрок мог переназначить рюкзак,
 		# журнал, «действие» и другие. Стрелки, Esc, Enter, Tab и F5/F9 — как есть.
-		var code: int = KeyMap.logical(k.keycode)
-		if (code == KEY_T or code == KEY_ENTER or code == KEY_KP_ENTER) \
-				and Net.is_online() and NetChat.instance != null and not blocking():
-			toggle_chat()   # чат по сети (docs/chat.md)
+		if _key_code(KeyMap.logical((event as InputEventKey).keycode)):
 			get_viewport().set_input_as_handled()
-		elif code == KEY_T and Game.creative and not blocking():
-			# Мастерская (ADR-011): T — кнопка времени. В сети T — чат, но мастерская одиночная.
-			hud._on_clock()
-			get_viewport().set_input_as_handled()
-		elif code == KEY_I or code == KEY_TAB:
-			toggle_inventory()
-			get_viewport().set_input_as_handled()
-		elif code == KEY_J:
-			toggle_journal()
-			get_viewport().set_input_as_handled()
-		elif code == KEY_N:   # тетрадь схем на лучах
-			toggle_schemes()
-			get_viewport().set_input_as_handled()
-		elif schemes.visible and schemes.key(code):
-			get_viewport().set_input_as_handled()
-		elif sample.over_panel() and (code == KEY_ESCAPE or code == KEY_E):
-			# Список вещи заказа поверх окна ящика: клавиша закрывает только его.
-			sample.close()
-			if code == KEY_E:
-				_mute_e()
-			get_viewport().set_input_as_handled()
-		elif sample.over_panel() and sample.key(code):
-			get_viewport().set_input_as_handled()
-		elif panel.visible and panel.key(code):   # стрелки: разделы и список рецептов
-			get_viewport().set_input_as_handled()
-		elif code == KEY_K and pause.can_pause():   # навыки котика (Skills)
-			pause.show_skills(true)
-			get_viewport().set_input_as_handled()
-		elif code == KEY_P and pause.can_pause():   # подарок рассвета (Perks)
-			if pause.show_gift(true):
-				get_viewport().set_input_as_handled()
-		elif code == KEY_Q and panel.visible:
-			# Q в открытом рюкзаке — бросить вещь, как в Minecraft (в игре Q — импульс).
-			panel.drop_key()
-			get_viewport().set_input_as_handled()
-		elif code == KEY_E and panel.visible:
-			# E закрывает рюкзак и сундук, как в Minecraft: чем открыл — тем и закрыл.
-			panel.close()
+
+
+## Нажата клавиша по смыслу code — с клавиатуры или кнопкой геймпада (_pad_button): окна, пауза,
+## сохранение. true — клавиша наша.
+func _key_code(code: int) -> bool:
+	if (code == KEY_T or code == KEY_ENTER or code == KEY_KP_ENTER) \
+			and Net.is_online() and NetChat.instance != null and not blocking():
+		toggle_chat()   # чат по сети (docs/chat.md)
+	elif code == KEY_T and Game.creative and not blocking():
+		# Мастерская (ADR-011): T — кнопка времени. В сети T — чат, но мастерская одиночная.
+		hud._on_clock()
+	elif code == KEY_I or code == KEY_TAB:
+		toggle_inventory()
+	elif code == KEY_J:
+		toggle_journal()
+	elif code == KEY_N:   # тетрадь схем на лучах
+		toggle_schemes()
+	elif schemes.visible and schemes.key(code):
+		pass
+	elif sample.over_panel() and (code == KEY_ESCAPE or code == KEY_E):
+		# Список вещи заказа поверх окна ящика: клавиша закрывает только его.
+		sample.close()
+		if code == KEY_E:
 			_mute_e()
-			get_viewport().set_input_as_handled()
-		elif (code == KEY_ESCAPE or code == KEY_E) and storage.visible:
-			storage.close()
-			if code == KEY_E:
-				_mute_e()
-			get_viewport().set_input_as_handled()
-		elif sample.visible and sample.key(code):
-			get_viewport().set_input_as_handled()
-		elif (code == KEY_ESCAPE or code == KEY_E) and (neuron.visible or clockwork.visible or sample.visible):
-			if clockwork.visible and clockwork.picking:
-				# Открыт выбор образца груза: клавиша закрывает его, окно пульта остаётся.
-				clockwork.picking = false
-				clockwork.queue_redraw()
-			else:
-				neuron.close()
-				sample.close()
-				clockwork.close()
-			if code == KEY_E:
-				_mute_e()
-			get_viewport().set_input_as_handled()
-		elif telescope != null and telescope.visible and telescope.key(code):
-			get_viewport().set_input_as_handled()
-		elif code == KEY_ESCAPE and (panel.visible or journal.visible or schemes.visible):
-			panel.close()
-			journal.close()
-			schemes.close()
-			get_viewport().set_input_as_handled()
-		elif code == KEY_ESCAPE and pause.can_pause():   # окон нет — пауза (#119)
-			pause.open()
-			get_viewport().set_input_as_handled()
-		elif code == KEY_F5:
-			quick_save()
-			get_viewport().set_input_as_handled()
-		elif code == KEY_F9:
-			_f9_pressed()
-			get_viewport().set_input_as_handled()
+	elif sample.over_panel() and sample.key(code):
+		pass
+	elif panel.visible and panel.key(code):   # стрелки: разделы и список рецептов
+		pass
+	elif code == KEY_K and pause.can_pause():   # навыки котика (Skills)
+		pause.show_skills(true)
+	elif code == KEY_P and pause.can_pause():   # подарок рассвета (Perks)
+		return pause.show_gift(true)
+	elif code == KEY_Q and panel.visible:
+		# Q в открытом рюкзаке — бросить вещь, как в Minecraft (в игре Q — импульс).
+		panel.drop_key()
+	elif code == KEY_E and panel.visible:
+		# E закрывает рюкзак и сундук, как в Minecraft: чем открыл — тем и закрыл.
+		panel.close()
+		_mute_e()
+	elif (code == KEY_ESCAPE or code == KEY_E) and storage.visible:
+		storage.close()
+		if code == KEY_E:
+			_mute_e()
+	elif sample.visible and sample.key(code):
+		pass
+	elif (code == KEY_ESCAPE or code == KEY_E) and (neuron.visible or clockwork.visible or sample.visible):
+		if clockwork.visible and clockwork.picking:
+			# Открыт выбор образца груза: клавиша закрывает его, окно пульта остаётся.
+			clockwork.picking = false
+			clockwork.queue_redraw()
+		else:
+			neuron.close()
+			sample.close()
+			clockwork.close()
+		if code == KEY_E:
+			_mute_e()
+	elif telescope != null and telescope.visible and telescope.key(code):
+		pass
+	elif code == KEY_ESCAPE and (panel.visible or journal.visible or schemes.visible):
+		panel.close()
+		journal.close()
+		schemes.close()
+	elif code == KEY_ESCAPE and pause.can_pause():   # окон нет — пауза (#119)
+		pause.open()
+	elif code == KEY_F5:
+		quick_save()
+	elif code == KEY_F9:
+		_f9_pressed()
+	else:
+		return false
+	return true
+
+
+## Кнопка геймпада (docs/adr/0032-gamepad.md). Стики, A, X, B и курки котик слышит сам (Player._key
+## через GamePad); здесь — окна, пауза и хотбар: Start — пауза (как Esc), B в окне — «назад»,
+## Y — рюкзак, Back — журнал, LB и RB — соседняя ячейка хотбара. В окне X — это E (закрывает
+## окно, открытое им), A — Enter, крестовина — стрелки. true — кнопка наша.
+func _pad_button(pad: int) -> bool:
+	if Game.first_flight() and Game.mission.opened != "":
+		# Станция главы: кнопки пульта — под фокусом (A и крестовина), закрыть — B, Start или
+		# Back у журнала. Пульт со стрелками слушает крестовину сам (FlightDesk._input).
+		if pad == JOY_BUTTON_B or pad == JOY_BUTTON_START \
+				or (pad == JOY_BUTTON_BACK and Game.mission.opened == "@journal"):
+			Game.mission.close_station()
+			GamePad.mute(pad)
+			return true
+		return false
+	if pause.visible:
+		return false   # пауза ловит B и Start сама (PauseMenu._input); A и крестовина — её кнопки
+	if typing():
+		# Чат или имя схемы: B и Start — передумать, остальное — строке и её кнопкам.
+		if pad != JOY_BUTTON_B and pad != JOY_BUTTON_START:
+			return false
+		if chat.visible:
+			chat.close()
+		else:
+			schemes.cancel_rename()
+		GamePad.mute(pad)
+		return true
+	match pad:
+		JOY_BUTTON_START:
+			go_back()
+		JOY_BUTTON_B:
+			if not blocking():
+				return false   # в игре B — импульс: Player слышит его как Q
+			go_back()
+		JOY_BUTTON_Y:
+			if not _key_code(KEY_I):
+				return false
+		JOY_BUTTON_BACK:
+			if not _key_code(KEY_J):
+				return false
+		JOY_BUTTON_X:
+			if not blocking() or not _key_code(KEY_E):
+				return false
+		JOY_BUTTON_A:
+			if not blocking() or not _key_code(KEY_ENTER):
+				return false
+		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
+			if not _hotbar_step(-1 if pad == JOY_BUTTON_LEFT_SHOULDER else 1):
+				return false
+		_:
+			var arrow: int = GamePad.arrow_of(pad)
+			if arrow == KEY_NONE or not blocking() or not _key_code(arrow):
+				return false
+	# Нажатие закрыло окно или открыло паузу: до отпускания котик его не слышит (B — не импульс).
+	GamePad.mute(pad)
+	return true
+
+
+## LB и RB геймпада: соседняя ячейка хотбара, по кругу — как колесо мыши (ViewZoom.scroll_slots).
+## step > 0 — вправо. true — ячейка сменилась.
+func _hotbar_step(step: int) -> bool:
+	if player == null or not is_instance_valid(player) or player.dead or blocking():
+		return false
+	var zoom: ViewZoom = player.view_zoom
+	if zoom == null or not zoom.allowed():
+		return false
+	zoom.scroll_slots(-float(step))   # колесо вниз (минус) — ячейка справа
+	return true
 
 
 # ------------------------------------------------------------- СОХРАНЕНИЕ (#37)

@@ -14843,6 +14843,10 @@ msgid "A  D  или стрелки"
 msgstr "A  D  ou setas"
 
 #: scripts/ui/controls_help.gd
+msgid "A дважды"
+msgstr "A duas vezes"
+
+#: scripts/ui/controls_help.gd
 msgid "Ctrl и колесо,  +  −"
 msgstr "Ctrl e roda,  +  −"
 
@@ -14861,6 +14865,10 @@ msgstr "F5 e F9"
 #: scripts/ui/controls_help.gd
 msgid "F5 или Ctrl+S,  F9"
 msgstr "F5 ou Ctrl+S,  F9"
+
+#: scripts/ui/controls_help.gd
+msgid "LB и RB"
+msgstr "LB e RB"
 
 #: scripts/ui/controls_help.gd
 msgid "T или Enter"
@@ -14919,6 +14927,10 @@ msgid "«−» и «+»"
 msgstr "“−” e “+”"
 
 #: scripts/ui/controls_help.gd
+msgid "Геймпад: правый курок копает, левый — ставит, правый стик — прицел."
+msgstr "Controle: o gatilho direito cava, o esquerdo põe, o analógico direito mira."
+
+#: scripts/ui/controls_help.gd
 msgid "Два пальца"
 msgstr "Dois dedos"
 
@@ -14959,6 +14971,22 @@ msgid "Левая кнопка мыши"
 msgstr "Botão esquerdo do mouse"
 
 #: scripts/ui/controls_help.gd
+msgid "Левый курок (LT)"
+msgstr "Gatilho esquerdo (LT)"
+
+#: scripts/ui/controls_help.gd
+msgid "Левый стик или крестовина"
+msgstr "Analógico esquerdo ou direcional"
+
+#: scripts/ui/controls_help.gd
+msgid "Нажать левый стик"
+msgstr "Apertar o analógico esquerdo"
+
+#: scripts/ui/controls_help.gd
+msgid "Нажать правый стик"
+msgstr "Apertar o analógico direito"
+
+#: scripts/ui/controls_help.gd
 msgid "Палец на земле"
 msgstr "Dedo no chão"
 
@@ -14981,6 +15009,14 @@ msgstr "Botão direito do mouse"
 #: scripts/ui/controls_help.gd
 msgid "Правая — по сундуку, двери, лежанке"
 msgstr "Direito — no baú, na porta, na caminha"
+
+#: scripts/ui/controls_help.gd
+msgid "Правый курок (RT)"
+msgstr "Gatilho direito (RT)"
+
+#: scripts/ui/controls_help.gd
+msgid "Правый стик"
+msgstr "Analógico direito"
 
 #: scripts/ui/controls_help.gd
 msgid "Пробел дважды"
@@ -15027,6 +15063,14 @@ msgid "бежать: нажал — бежит, ещё раз — идёт"
 msgstr "correr: apertou — corre, de novo — anda"
 
 #: scripts/ui/controls_help.gd
+msgid "бежать; остановился — снова идёт"
+msgstr "correr; parou — volta a andar"
+
+#: scripts/ui/controls_help.gd
+msgid "в окне — назад"
+msgstr "numa janela — voltar"
+
+#: scripts/ui/controls_help.gd
 msgid "вернуть свою постройку в рюкзак"
 msgstr "devolver sua construção para a mochila"
 
@@ -15071,6 +15115,10 @@ msgid "действие рядом; «держи» — терминал, раз�
 msgstr "ação perto; “segure” — terminal, desmontar"
 
 #: scripts/ui/controls_help.gd
+msgid "действие рядом; держи — терминал, разбор"
+msgstr "ação perto; segure — terminal, desmontar"
+
+#: scripts/ui/controls_help.gd
 msgid "действие рядом; рядом пусто — рюкзак"
 msgstr "ação perto; nada perto — mochila"
 
@@ -15096,12 +15144,20 @@ msgid "идти"
 msgstr "andar"
 
 #: scripts/ui/controls_help.gd
+msgid "идти; вверх — прыжок и лиана, вниз — слезть"
+msgstr "andar; para cima — pular e cipó, para baixo — descer"
+
+#: scripts/ui/controls_help.gd
 msgid "идти; вверх — прыжок, вниз — сесть"
 msgstr "andar; para cima — pular, para baixo — sentar"
 
 #: scripts/ui/controls_help.gd
 msgid "импульс: оглушить тени; в рюкзаке — бросить"
 msgstr "pulso: atordoar sombras; na mochila — largar"
+
+#: scripts/ui/controls_help.gd
+msgid "импульс; в окне — назад"
+msgstr "pulso; numa janela — voltar"
 
 #: scripts/ui/controls_help.gd
 msgid "кисть из быстрого ряда"
@@ -15116,6 +15172,10 @@ msgid "котик запрыгнет сам"
 msgstr "o gatinho sobe sozinho"
 
 #: scripts/ui/controls_help.gd
+msgid "куда целиться: крестик у котика"
+msgstr "onde mirar: a mira perto do gato"
+
+#: scripts/ui/controls_help.gd
 msgid "летать; часы: утро, день, ночь"
 msgstr "voar; relógio: manhã, dia, noite"
 
@@ -15126,6 +15186,10 @@ msgstr "oficina: hora — manhã, dia, noite"
 #: scripts/ui/controls_help.gd
 msgid "мастерская: полёт; W и S — выше и ниже"
 msgstr "oficina: voo; W e S — mais alto e mais baixo"
+
+#: scripts/ui/controls_help.gd
+msgid "мастерская: полёт; стик вверх и вниз — выше и ниже"
+msgstr "oficina: voo; analógico para cima e para baixo — mais alto e mais baixo"
 
 #: scripts/ui/controls_help.gd
 msgid "навыки котика; подарок рассвета"
@@ -15180,6 +15244,10 @@ msgid "повернуть постройку под курсором"
 msgstr "girar a construção sob o cursor"
 
 #: scripts/ui/controls_help.gd
+msgid "поставить блок, съесть плод, открыть"
+msgstr "pôr um bloco, comer uma fruta, abrir"
+
+#: scripts/ui/controls_help.gd
 msgid "поставить блок, съесть плод, повернуть"
 msgstr "pôr um bloco, comer uma fruta, girar"
 
@@ -15224,8 +15292,16 @@ msgid "рюкзак и все вещи: наполнить сундук"
 msgstr "mochila e todas as coisas: encher um baú"
 
 #: scripts/ui/controls_help.gd
+msgid "рюкзак и рецепты"
+msgstr "mochila e receitas"
+
+#: scripts/ui/controls_help.gd
 msgid "рюкзак и рецепты; закрыть — E или Esc"
 msgstr "mochila e receitas; fechar — E ou Esc"
+
+#: scripts/ui/controls_help.gd
+msgid "соседняя вещь в лапу"
+msgstr "a coisa ao lado na pata"
 
 #: scripts/ui/controls_help.gd
 msgid "сохранить, выйти и это окно"
@@ -15335,6 +15411,18 @@ msgstr "o pincel está vazio"
 #: scripts/ui/editor_panel.gd
 msgid "клетка %d, %d%s"
 msgstr "quadrado %d, %d%s"
+
+#: scripts/ui/end_screen.gd
+msgid "[A] — новая попытка"
+msgstr "[A] — nova tentativa"
+
+#: scripts/ui/end_screen.gd
+msgid "[A] — остаться на планете   [Y] — новая попытка"
+msgstr "[A] — ficar no planeta   [Y] — nova tentativa"
+
+#: scripts/ui/end_screen.gd
+msgid "[A] — следующая глава   [Y] — заново"
+msgstr "[A] — próximo capítulo   [Y] — de novo"
 
 #: scripts/ui/end_screen.gd
 msgid "[C] — остаться на планете   [R] — новая попытка"
@@ -16533,6 +16621,14 @@ msgstr "Receita"
 #: scripts/ui/hud.gd
 msgid "СОН Zz"
 msgstr "SONO Zz"
+
+#: scripts/ui/hud.gd
+msgid "СТИК"
+msgstr "ANALÓGICO"
+
+#: scripts/ui/hud.gd
+msgid "СТИК ↑ ↓"
+msgstr "ANALÓGICO ↑ ↓"
 
 #: scripts/ui/hud.gd
 msgid "Санки едут по снегу — найди горку"

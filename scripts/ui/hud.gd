@@ -361,23 +361,45 @@ const CONTROLS_CAPS: Array = [
 const CONTROLS_CAPS_CREATIVE: Array = [["ПРОБЕЛ ×2", "полёт"], ["W  S", "выше и ниже"], ["T", "время суток"]]
 
 
-## Ряды подсказки управления для этой игры: в мастерской — с рядом про полёт и время.
+## Та же подсказка, когда играют геймпадом (docs/adr/0032-gamepad.md): кнопки и курки вместо
+## клавиш и мыши. Кнопки названы по месту, как у Xbox: A — нижняя.
+# i18n: таблица
+const PAD_CAPS: Array = [
+	[["СТИК", "идти"], ["A", "прыжок"], ["RT", "копать"], ["LT", "поставить"]],
+	[["X", "действие"], ["Y", "рюкзак"], ["LB  RB", "другая вещь"], ["START", "пауза"]],
+]
+# i18n: таблица
+const PAD_CAPS_CREATIVE: Array = [["A ×2", "полёт"], ["СТИК ↑ ↓", "выше и ниже"]]
+
+
+## Играют геймпадом (последним трогали его), а не клавиатурой и не пальцем.
+static func _pad_caps() -> bool:
+	return GamePad.active and not UI.touch_on
+
+
+## Ряды подсказки управления для этой игры: в мастерской — с рядом про полёт и время; с
+## геймпадом — его кнопки.
 static func controls_caps() -> Array:
+	var pad: bool = _pad_caps()
+	var base: Array = PAD_CAPS if pad else CONTROLS_CAPS
 	if not Game.creative:
-		return CONTROLS_CAPS
-	var out: Array = CONTROLS_CAPS.duplicate()
-	out.append(CONTROLS_CAPS_CREATIVE)
+		return base
+	var out: Array = base.duplicate()
+	out.append(PAD_CAPS_CREATIVE if pad else CONTROLS_CAPS_CREATIVE)
 	return out
 
 
 ## Те же ряды на языке игрока: надписи клавиш («ПРОБЕЛ» — «SPACE») и подписи.
 static func _shown_caps() -> Array:
+	var pad: bool = _pad_caps()
 	var out: Array = []
 	for row in controls_caps():
 		var shown: Array = []
 		for it in row:
-			# Клавиши — те, что сейчас (KeyMap, docs/adr/0031-key-remap.md).
-			shown.append([KeyMap.relabel_keys(Tr.s(String(it[0]))), Tr.s(String(it[1]))])
+			# Клавиши — те, что сейчас (KeyMap, docs/adr/0031-key-remap.md); кнопки геймпада
+			# не переназначаются — «A» там кнопка, а не клавиша «идти влево».
+			var cap: String = Tr.s(String(it[0]))
+			shown.append([cap if pad else KeyMap.relabel_keys(cap), Tr.s(String(it[1]))])
 		out.append(shown)
 	return out
 ## Плашка «Новый цвет!» (ADR-005 § 13): первый раз за игру луч нового цвета — праздник
@@ -710,6 +732,8 @@ var _mark_liana: Rect2 = Rect2()
 var _mark_key: String = "E"
 ## Номер раскладки клавиш (KeyMap.rev), с которой нарисованы плашки клавиш: сменили — перерисовать.
 var _mark_rev: int = -1
+## GamePad.rev, с которым нарисован основной слой (подсказка управления — клавишами или кнопками).
+var _pad_rev: int = -1
 var _state_t: float = 0.0
 var _state_hash: int = 0
 var _last_game_time: float = 0.0
@@ -862,7 +886,10 @@ func _process(delta: float) -> void:
 	var anim: bool = damage_flash > 0.0 or fading or disc_t > 0.0 or wave_on or popping \
 			or (Game.game_time < CONTROLS_SEC and Game.game_time > CONTROLS_SEC - 6.0)
 	_fill_key()
-	if anim or _animating or _key != _last_key:
+	# Взяли геймпад или вернулись к клавиатуре: подсказка управления — другими кнопками.
+	var pad_changed: bool = GamePad.rev != _pad_rev
+	_pad_rev = GamePad.rev
+	if anim or _animating or _key != _last_key or pad_changed:
 		_last_key = _key.duplicate()
 		queue_redraw()
 	_animating = anim
@@ -872,6 +899,9 @@ func _process(delta: float) -> void:
 	stat_map_us += Time.get_ticks_usec() - tm
 
 	var mp: Vector2 = get_viewport().get_mouse_position()
+	# Играют геймпадом: крестик — там, куда целится правый стик (docs/adr/0032-gamepad.md).
+	if GamePad.active and player != null and is_instance_valid(player) and player.is_inside_tree():
+		mp = get_viewport().get_canvas_transform() * player._mouse_pos()
 	if mp != _mouse:
 		_mouse = mp
 		_cross.queue_redraw()
@@ -1048,7 +1078,10 @@ static func _has_cyrillic(text: String) -> bool:
 ## мыши. Для всего, что написано один раз, а читается на разных устройствах: лента,
 ## подсказка главы (её собирает хост), реплика жителя, шаги тетради схем.
 static func device_words(text: String) -> String:
-	return touch_words(text, TOUCH_NOTE_WORDS) if UI.touch_on else text
+	if UI.touch_on:
+		return touch_words(text, TOUCH_NOTE_WORDS)
+	# Играют геймпадом: «Ешь (ПКМ)» — «Ешь (LT)», «[E]» — «[X]» (docs/adr/0032-gamepad.md).
+	return GamePad.relabel(text) if GamePad.active else text
 
 
 ## Короткая строка телефона из TOUCH_HINTS. Подсказка приходит уже на языке игрока, а ключи
@@ -3136,7 +3169,8 @@ func liana_key_visible() -> bool:
 func liana_key() -> String:
 	if not liana_key_visible():
 		return ""
-	return LIANA_ARROW if UI.touch_on else "W"
+	# На телефоне и с геймпадом лезут джойстиком (стиком) вверх: стрелка, а не буква.
+	return LIANA_ARROW if UI.touch_on or GamePad.active else "W"
 
 
 ## Метка над лианой на телефоне: стрелка вверх (рисуется, шрифту её знать не надо).
@@ -3152,14 +3186,15 @@ const LIANA_ARROW: String = "↑"   # i18n: нет
 
 func _update_mark() -> void:
 	var pr: float = _interact_progress()
+	var rev: int = KeyMap.rev + GamePad.rev * 65536   # раскладка клавиш или геймпад вместо клавиатуры
 	var changed: bool = _hint_target != _mark_world or _hint_lift != _mark_lift or _hint_key != _mark_key \
-			or _liana_key != _mark_liana or KeyMap.rev != _mark_rev
+			or _liana_key != _mark_liana or rev != _mark_rev
 	if changed:
 		_mark_world = _hint_target
 		_mark_lift = _hint_lift
 		_mark_key = _hint_key
 		_mark_liana = _liana_key
-		_mark_rev = KeyMap.rev
+		_mark_rev = rev
 		_mark_progress = pr
 		_redraw_world_mark()
 	elif absf(pr - _mark_progress) > 0.03:
@@ -3376,8 +3411,11 @@ func _draw_key_cap(x: float, bottom: float, key: String, zoom: float) -> void:
 
 
 ## Что написано на плашке клавиши: «E», «X», «W» — те клавиши, на которых эти действия сейчас
-## (KeyMap, docs/adr/0031-key-remap.md). Сценарии читают логическую букву (mark_key, liana_key).
+## (KeyMap, docs/adr/0031-key-remap.md); играют геймпадом — его кнопки: «X», «R3»
+## (docs/adr/0032-gamepad.md). Сценарии читают логическую букву (mark_key, liana_key).
 static func cap_text(key: String) -> String:
+	if GamePad.active and not UI.touch_on:
+		return GamePad.cap(key)
 	match key:
 		"E":
 			return KeyMap.name_of(KEY_E)
@@ -4826,8 +4864,9 @@ func _layout_blocks() -> Dictionary:
 				hpad += PICK_ICON   # у кнопки «Забрать» слева значок
 			ht = _touch_plate_fit(plate, hfont, hint_max - hpad)
 		else:
-			# Клавиши в скобках — те, что сейчас: «[E]» на переназначенном «действии» — «[R]».
-			ht = _fit_text(KeyMap.relabel(plate), fb, hint_max - 16.0)
+			# Клавиши в скобках — те, что сейчас: «[E]» на переназначенном «действии» — «[R]»;
+			# играют геймпадом — его кнопки: «[X]» (docs/adr/0032-gamepad.md).
+			ht = _fit_text(GamePad.relabel(plate) if GamePad.active else KeyMap.relabel(plate), fb, hint_max - 16.0)
 		if ht != "":
 			L["hint_text"] = ht
 			L["hint_font"] = hfont
