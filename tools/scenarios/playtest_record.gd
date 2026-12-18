@@ -47,7 +47,8 @@ func run() -> void:
 	await wait_until(func() -> bool: return log.idles >= 1, 30.0)
 	Engine.time_scale = 1.0
 	ok("простой ≥ 20 с записан", log.idles >= 1, "простоев %d" % log.idles)
-	# Гибель героя: пишется один раз на фронт.
+	# Гибель героя: пишется один раз на фронт, с причиной (#1477) — как её оставляет _die().
+	player.death_cause = "lava"
 	player.dead = true
 	await wait(0.3)
 	player.dead = false
@@ -74,10 +75,20 @@ func run() -> void:
 	ok("в файле: цель, простой, гибель, итог и сводка", text.contains("цель: «")
 			and text.contains("простой") and text.contains("гибель") and text.contains("глава пройдена")
 			and text.contains("Итог:"), text.substr(0, 300))
+	ok("в файле гибель с причиной словами: «— лава»", text.contains("**гибель** на «") and text.contains("» — лава"))
+	ok("причины гибели — словами, как на могилке", PlaytestLog.cause_words("fall") == "упал с высоты"
+			and PlaytestLog.cause_words("") == "причина неизвестна" and PlaytestLog.cause_words("ninja") == "ниндзя")
 	ok("в файле карточка по кругу — одной строкой, новый счёт — второй; прыжка времени нет",
 			text.count("цель: «Собери брёвна для склада» 0/6") == 1 and text.contains("«Собери брёвна для склада» 3/6")
 			and text.count("цель: «Зажми левую кнопку мыши на стволе»") == 1 and not text.contains("1684"))
 	DirAccess.remove_absolute(log_path)
 	if es != null:
 		es.hide_end()
+	# Настоящая гибель: _die() стирает last_cause для следующей жизни, а причину оставляет в
+	# death_cause — её и читает запись.
+	player.invuln = 0.0
+	player.damage(100000.0, Vector2.ZERO, "worm")
+	ok("гибель от червя: причина осталась в death_cause, last_cause пуст", player.dead
+			and player.death_cause == "worm" and player.last_cause == "", "%s / «%s»" % [player.dead, player.death_cause])
+	player.invuln = 1.0e9
 	finish()

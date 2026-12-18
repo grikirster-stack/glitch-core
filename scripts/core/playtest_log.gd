@@ -27,6 +27,17 @@ const HIDE_SEC: float = 120.0
 ## ребёнка (#1473) начиналась с «28:02» и «снова играет после 1684 с простоя», а итог звал
 ## одиннадцать минут игры сорока: время пришло из файла.
 const JUMP_SEC: float = 5.0
+## Отчего погиб котик (Player.death_cause, те же ключи, что у могилки) — словами (#1477).
+const CAUSE_WORDS: Dictionary = {
+	"fall": "упал с высоты",
+	"lava": "лава",
+	"drown": "утонул",
+	"shadow": "тени",
+	"ninja": "ниндзя",
+	"worm": "Большой червь",
+	"giant": "Большой Мур",
+	"": "причина неизвестна",
+}
 ## Что сделал налёт (Game.raid_damage) — словами для взрослого, а не ключом сохранения.
 const DAMAGE_WORDS: Dictionary = {
 	"": "цело",
@@ -164,7 +175,7 @@ func _watch_player() -> void:
 	var dead: bool = bool(p.get("dead"))
 	if dead and not _dead:
 		deaths += 1
-		_event("**гибель** на «%s»" % _card)
+		_event("**гибель** на «%s» — %s" % [_card, cause_words(String(p.get("death_cause")))])
 	_dead = dead
 
 
@@ -233,6 +244,11 @@ func _note_builds() -> void:
 		var m = World.machines[c]
 		if is_instance_valid(m):
 			_event("— сам поставил: %s" % machine_words(String(m.get("kind"))))
+
+
+## Причина гибели словами (CAUSE_WORDS); незнакомый ключ — как есть.
+static func cause_words(cause: String) -> String:
+	return String(CAUSE_WORDS.get(cause, cause))
 
 
 ## Итог налёта словами (DAMAGE_WORDS); незнакомый ключ — как есть.
