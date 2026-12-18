@@ -3380,7 +3380,19 @@ func _liana_grab(space_fresh: bool) -> bool:
 		_liana_hold = true
 	if on_ground and down:
 		_liana_hold = false
+	# У самой земли «вбок» без «вверх» и «вниз» — сойти с лианы и пойти (на телефоне — и на
+	# ступеньку запрыгнуть). Раньше котик, спустившись до настила и отпустив «вниз», так и висел:
+	# вбок его гасило, как на высоте, а за фонарь у лианы он не запрыгивал (плейтест двора на
+	# телефоне, декабрь 2026).
+	if _liana_hold and not up and not down and _side_key() and _feet_down():
+		_liana_hold = false
 	return _liana_hold
+
+
+## Под лапами не дальше полклетки твёрдое: котик висит на лиане у самой земли (или стоит).
+## Полклетки — ребёнок отпускает джойстик чуть раньше, чем лапы коснутся настила.
+func _feet_down() -> bool:
+	return World.is_solid_cell(World.world_to_cell(global_position + Vector2(0.0, body.y * 0.5 + float(World.TILE) * 0.5)))
 
 
 ## Зажато «влево» или «вправо» (одно из двух).

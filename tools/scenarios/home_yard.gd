@@ -373,6 +373,33 @@ func _climb() -> void:
 		return player.on_ground and _feet() == _at(-7, 9), 4.0)
 	release(KEY_A)
 	ok("с лианы шаг влево — и котик в домике", home, "котик над клеткой %s" % (_feet() - camp))
+	# Спуск на телефоне: джойстик «вниз» отпустили чуть раньше, чем лапы коснулись настила, —
+	# котик повис на лиане у самой земли. Слева у лианы столбик заборчика, справа фонарь:
+	# джойстик вбок отпускает лиану, и котик сам запрыгивает на ступеньку и уходит. Раньше он
+	# так и висел: вбок его гасило, как на высоте, а на ступеньку с лианы он не запрыгивал
+	# (плейтест двора на телефоне, декабрь 2026).
+	var was_touch2: bool = UI.touch_on
+	UI.touch_on = true
+	player.auto_step = true
+	stand_at_cell(_at(HomeYard.SHAFT_X, 0))
+	await wait(0.2)
+	hold(KEY_W)
+	await wait_until(func() -> bool: return _height() >= 3.0, 4.0)
+	release(KEY_W)
+	hold(KEY_S)
+	await wait_until(func() -> bool: return _height() <= 0.4, 4.0)
+	release(KEY_S)
+	await wait(0.3)
+	var hanging: bool = player.on_liana() and _height() > 0.0
+	var down_x: float = player.global_position.x
+	hold(KEY_A)
+	var walked: bool = await wait_until(func() -> bool:
+		return down_x - player.global_position.x > 24.0 and not player.on_liana(), 2.5)
+	release(KEY_A)
+	UI.touch_on = was_touch2
+	ok("телефон: повис на лиане у самой земли — джойстик вбок отпускает её, котик запрыгивает на ступеньку и уходит",
+			hanging and walked, "висел у земли %s, сдвиг %.0f px, на лиане %s, высота %.1f" % [hanging,
+			down_x - player.global_position.x, player.on_liana(), _height()])
 
 
 # ------------------------------------------------------------ МЯГКОЕ ПАДЕНИЕ
