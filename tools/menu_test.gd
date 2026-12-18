@@ -1006,6 +1006,10 @@ class Runner extends Node:
 		menu._on_recheck_completed(HTTPRequest.RESULT_TIMEOUT, 0, PackedStringArray(), PackedByteArray())
 		_ok("ответ старее или сети нет — открываем ту версию, о которой знаем",
 				kept and menu.update_tag == "0.6.7" and menu.update_opened == newer_html)
+		# Проверка идёт и с окном (godot --path . -- --test): браузер и магазин она не трогает —
+		# раньше открывались страница релиза и ссылка mimarket:// с окном ошибки Windows.
+		_ok("в проверке «Обновить» ссылку только запоминает: наружу не открыто ничего",
+				TestEnv.active() and not menu.links_outside() and menu.links_opened == 0, "открыто %d" % menu.links_opened)
 		menu.queue_free()
 		_check_store_update(body)
 		_check_channel_worlds()
@@ -1075,6 +1079,8 @@ class Runner extends Node:
 		menu._on_recheck_completed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), next.to_utf8_buffer())
 		_ok("пока меню стояло, канал сдвинулся — кнопка зовёт на версию свежее, всё в тот же магазин",
 				menu.update_tag == "0.71.0" and menu.update_opened == want["getapps"][0])
+		_ok("сборка для магазина в проверке: ни приложение магазина, ни браузер не открыты",
+				menu.links_opened == 0, "открыто %d" % menu.links_opened)
 		menu.queue_free()
 		Store.test_id = "?"
 
