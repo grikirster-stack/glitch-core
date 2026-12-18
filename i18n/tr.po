@@ -8450,6 +8450,26 @@ msgstr "gökkuşağı"
 msgid "синих"
 msgstr "mavi"
 
+#: scripts/core/passport.gd
+msgid "Паспорт полон: штампы всех миров — {n} из {all}!"
+msgstr "Pasaport doldu: bütün dünyaların damgaları — {n} / {all}!"
+
+#: scripts/core/passport.gd
+msgid "Паспорт пуст: прилетай в мир — и в паспорте появится его штамп."
+msgstr "Pasaportun boş: bir dünyaya uç, pasaportunda onun damgası çıksın."
+
+#: scripts/core/passport.gd
+msgid "Паспорт: штампов {n} из {all}. Облети все миры!"
+msgstr "Pasaport: {n} / {all} damga. Bütün dünyaları gez!"
+
+#: scripts/core/passport.gd
+msgid "Штамп мира «{title}» — в паспорте! Паспорт полон: ты побывал во всех мирах — {n} из {all}."
+msgstr "“{title}” dünyasının damgası pasaportunda! Pasaport doldu: bütün dünyalara gittin — {n} / {all}."
+
+#: scripts/core/passport.gd
+msgid "Штамп мира «{title}» — в паспорте! Штампов: {n} из {all}. Облети все миры!"
+msgstr "“{title}” dünyasının damgası pasaportunda! Damgalar: {n} / {all}. Bütün dünyaları gez!"
+
 #: scripts/core/perks.gd
 msgid "Девять жизней"
 msgstr "Dokuz Can"

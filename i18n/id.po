@@ -8443,6 +8443,26 @@ msgstr "pelangi"
 msgid "синих"
 msgstr "biru"
 
+#: scripts/core/passport.gd
+msgid "Паспорт полон: штампы всех миров — {n} из {all}!"
+msgstr "Paspor penuh: cap dari semua dunia — {n} dari {all}!"
+
+#: scripts/core/passport.gd
+msgid "Паспорт пуст: прилетай в мир — и в паспорте появится его штамп."
+msgstr "Paspormu masih kosong: terbanglah ke sebuah dunia, dan capnya akan muncul di paspor."
+
+#: scripts/core/passport.gd
+msgid "Паспорт: штампов {n} из {all}. Облети все миры!"
+msgstr "Paspor: {n} dari {all} cap. Kunjungi semua dunia!"
+
+#: scripts/core/passport.gd
+msgid "Штамп мира «{title}» — в паспорте! Паспорт полон: ты побывал во всех мирах — {n} из {all}."
+msgstr "Cap dunia “{title}” masuk ke paspormu! Paspor penuh: kamu sudah ke semua dunia — {n} dari {all}."
+
+#: scripts/core/passport.gd
+msgid "Штамп мира «{title}» — в паспорте! Штампов: {n} из {all}. Облети все миры!"
+msgstr "Cap dunia “{title}” masuk ke paspormu! Cap: {n} dari {all}. Kunjungi semua dunia!"
+
 #: scripts/core/perks.gd
 msgid "Девять жизней"
 msgstr "Sembilan nyawa"

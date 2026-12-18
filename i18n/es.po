@@ -8450,6 +8450,26 @@ msgstr "arcoíris"
 msgid "синих"
 msgstr "azules"
 
+#: scripts/core/passport.gd
+msgid "Паспорт полон: штампы всех миров — {n} из {all}!"
+msgstr "¡Pasaporte completo: sellos de todos los mundos, {n} de {all}!"
+
+#: scripts/core/passport.gd
+msgid "Паспорт пуст: прилетай в мир — и в паспорте появится его штамп."
+msgstr "Tu pasaporte está vacío: vuela a un mundo y aparecerá su sello en el pasaporte."
+
+#: scripts/core/passport.gd
+msgid "Паспорт: штампов {n} из {all}. Облети все миры!"
+msgstr "Pasaporte: {n} de {all} sellos. ¡Visita todos los mundos!"
+
+#: scripts/core/passport.gd
+msgid "Штамп мира «{title}» — в паспорте! Паспорт полон: ты побывал во всех мирах — {n} из {all}."
+msgstr "¡El sello del mundo «{title}» está en tu pasaporte! Pasaporte completo: has estado en todos los mundos, {n} de {all}."
+
+#: scripts/core/passport.gd
+msgid "Штамп мира «{title}» — в паспорте! Штампов: {n} из {all}. Облети все миры!"
+msgstr "¡El sello del mundo «{title}» está en tu pasaporte! Sellos: {n} de {all}. ¡Visita todos los mundos!"
+
 #: scripts/core/perks.gd
 msgid "Девять жизней"
 msgstr "Nueve vidas"

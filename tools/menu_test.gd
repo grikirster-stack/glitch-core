@@ -293,6 +293,36 @@ class Runner extends Node:
 				and cards[0].world["title"] == list[0]["title"] and cards[3].world["title"] == "Заводной двор"
 				and cards[0].status_text() == "спрашиваю…" and cards[0].is_visible_in_tree()
 				and (menu.screens["worlds"] as Control).get_combined_minimum_size().y <= 700.0)
+		# Паспорт котика (ADR-009, К6; #1346): строка над карточками и штемпель на карточке мира.
+		var path: String = String(menu.get("profile_path"))
+		var no_stamps: bool = true
+		for c in cards:
+			no_stamps = no_stamps and int(c.stamped_at) == 0
+		_ok("паспорт: строка над карточками — пуст и как получить штамп; штемпелей на карточках нет",
+				menu.worlds_passport.is_visible_in_tree() and no_stamps
+				and menu.worlds_passport.text == "Паспорт пуст: прилетай в мир — и в паспорте появится его штамп.",
+				menu.worlds_passport.text)
+		Passport.stamp("kosmosklon", 1765886400, path)
+		menu._refresh_passport()
+		var kosmo: int = -1
+		for i in cards.size():
+			if String(cards[i].world.get("id", "")) == "kosmosklon":
+				kosmo = i
+		var others_bare: bool = true
+		for i in cards.size():
+			if i != kosmo:
+				others_bare = others_bare and int(cards[i].stamped_at) == 0
+		_ok("штамп «Космосклона» в профиле — штемпель на его карточке, у других нет; «штампов 1 из 4»; страница помещается в 720",
+				kosmo >= 0 and int(cards[kosmo].stamped_at) == 1765886400 and others_bare
+				and menu.worlds_passport.text == "Паспорт: штампов 1 из 4. Облети все миры!"
+				and Rect2(Vector2.ZERO, cards[kosmo].size).encloses(cards[kosmo].stamp_rect())
+				and (menu.screens["worlds"] as Control).get_combined_minimum_size().y <= 700.0,
+				"%s, %.0f px" % [menu.worlds_passport.text, (menu.screens["worlds"] as Control).get_combined_minimum_size().y])
+		var cfg: ConfigFile = ConfigFile.new()
+		Profile.fetch(cfg, path)
+		cfg.set_value(Passport.SECTION, Passport.KEY, {})
+		Profile.store(cfg, path)
+		menu._refresh_passport()
 		for i in cards.size():
 			cards[i].world = (cards[i].world as Dictionary).duplicate()
 			cards[i].world["host"] = "127.0.0.1"

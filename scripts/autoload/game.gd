@@ -3434,6 +3434,7 @@ func _enter_tree() -> void:
 	if net_world == null:
 		net_world = NetWorld.new()
 		net_world.name = "NetWorld"
+		net_world.joined.connect(_on_net_joined)
 		add_child.call_deferred(net_world)
 	# --- Машины и предметы по сети (MP-E, #90): после NetWorld — в физическом кадре
 	# идёт следом за ним (дельты тайлов раньше построек и предметов).
@@ -3441,6 +3442,24 @@ func _enter_tree() -> void:
 		net_machines = NetMachines.new()
 		net_machines.name = "NetMachines"
 		add_child.call_deferred(net_machines)
+
+
+## Паспорт котика (ADR-009, К6; #1346): сколько штампов поставлено за эту игру — для сценариев.
+var passport_stamps: int = 0
+
+
+## Клиент вошёл в мир сервера и получил его снимок: штамп мира в паспорт, если мир — из списка
+## «Наших миров» (Passport.arrive). Хост, свой мир и мир без файла штампа не дают.
+func _on_net_joined() -> void:
+	if not Net.is_client() or not WorldPack.active():
+		return
+	var id: String = String(WorldPack.data.get("id", ""))
+	var note: String = Passport.arrive(id, WorldList.current()["worlds"], int(Time.get_unix_time_from_system()))
+	if note == "":
+		return
+	passport_stamps += 1
+	notify(note, Color(1.0, 0.9, 0.6))
+	Sfx.play("fanfare", -6.0)
 
 
 ## Клиент: только часы забега (и отсчёт релея для HUD между пакетами — победу
