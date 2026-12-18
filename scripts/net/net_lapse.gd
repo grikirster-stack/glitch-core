@@ -177,6 +177,25 @@ static func locked_for(chest, taker) -> bool:
 	return keeper > 0 and keeper != owner
 
 
+## Чужой ли свой пруд body для рыбака fisher (uid героя, который закидывает удочку, или хозяина
+## удочки с работником): хозяин пруда — другой игрок (Fishery.owner_of), и его сейчас нет в мире.
+## Тогда удочка в этом пруду не ловит — как не берут из запертого сундука. Хозяин в мире — пруд
+## общий, как и его сундуки; дикие озёра и лужа двора ничьи всегда.
+static func pond_locked(body: Dictionary, fisher: int) -> bool:
+	if not active():
+		return false
+	var owner: int = Fishery.owner_of(body)
+	return owner > 0 and owner != fisher and not online(owner)
+
+
+## Что сказать рыбаку у пруда хозяина uid, которого нет в мире (Tr.pack: переведёт тот, кто прочтёт).
+static func pond_pack(uid: int) -> String:
+	var who: String = nick_of(uid)
+	if who == "":
+		return Tr.word("Хозяина этого пруда сейчас нет в мире: рыбачить здесь можно, когда он вернётся.")
+	return Tr.pack("Это пруд котика %s, а его сейчас нет в мире: рыбачить здесь можно, когда он вернётся.", [who])
+
+
 ## Хозяина сундука m нет в мире — сундук заперт для всех, кто сейчас в нём (хозяин бы открыл).
 ## Это и уходит клиентам в записи сети сундука: замочек в окне, плашка «Забрать» молчит.
 static func away(m) -> bool:
@@ -453,6 +472,10 @@ static func sweep() -> int:
 	if not active() or Game.in_mission():
 		return 0
 	var owners: Dictionary = _owners()
+	# Хозяин, у которого в мире остался только пруд с рыбой, — тоже хозяин.
+	for uid in Fishery.owners():
+		if not owners.has(uid):
+			owners[uid] = []
 	var now: int = Away.now()
 	var n: int = 0
 	for uid in owners:
@@ -514,6 +537,7 @@ static func release(uid: int, own: Array = []) -> int:
 			who = Chronicle.clean_text(String(m.get("owner_nick")), Chronicle.NICK_MAX)
 		_free(m)
 		n += 1
+	n += Fishery.release_owner(uid)   # и его пруды: рыбачить в них может любой
 	if n == 0:
 		return 0
 	ItemEntity.release_owner(uid)   # и вещи, что ждали его на земле, больше никого не ждут

@@ -13388,6 +13388,10 @@ msgid "ждёт: поставь копилку рядом"
 msgstr "bekliyor: yanına kumbara koy"
 
 #: scripts/machines/work_rod.gd
+msgid "ждёт: пруд чужой"
+msgstr "bekliyor: başkasının göleti"
+
+#: scripts/machines/work_rod.gd
 msgid "ждёт: рыбы мало"
 msgstr "bekliyor: balık az"
 
@@ -13414,6 +13418,10 @@ msgstr "yakında su gerek"
 #: scripts/machines/work_rod.gd
 msgid "поставь копилку рядом"
 msgstr "yanına kumbara koy"
+
+#: scripts/machines/work_rod.gd
+msgid "пруд чужой"
+msgstr "başkasının göleti"
 
 #: scripts/machines/work_rod.gd
 msgid "рыбы мало"
@@ -14320,6 +14328,10 @@ msgid "Давно оставленное хозяйство стало общи�
 msgstr "Uzun süre terk edilmiş çiftlik ortak oldu: söküp kendininkini kurabilirsin."
 
 #: scripts/net/net_lapse.gd
+msgid "Хозяина этого пруда сейчас нет в мире: рыбачить здесь можно, когда он вернётся."
+msgstr "Bu göletin sahibi şu an dünyada değil: döndüğünde burada balık tutabilirsin."
+
+#: scripts/net/net_lapse.gd
 msgid "Хозяина этого сундука сейчас нет в мире"
 msgstr "Bu sandığın sahibi şu an dünyada değil"
 
@@ -14342,6 +14354,10 @@ msgstr "Bu eşya sahibini bekliyor: yalnızca o alabilir."
 #: scripts/net/net_lapse.gd
 msgid "Эта вещь — из хозяйства котика %s: она ждёт его, взять её может только он."
 msgstr "Bu eşya %s adlı kedinin çiftliğinden: onu bekliyor, yalnızca o alabilir."
+
+#: scripts/net/net_lapse.gd
+msgid "Это пруд котика %s, а его сейчас нет в мире: рыбачить здесь можно, когда он вернётся."
+msgstr "Bu gölet %s adlı kedinin, kendisi şu an dünyada değil: döndüğünde burada balık tutabilirsin."
 
 #: scripts/net/net_lapse.gd
 msgid "Это сундук котика %s, а его сейчас нет в мире"
