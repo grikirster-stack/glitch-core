@@ -3,8 +3,13 @@ extends ScenarioBase
 ##  * тихая смена — на рассвете только «Смена N»: одни рыбки рассвета итогом не считаются;
 ##  * успел что-то — строка «За смену: рыбок +8 · выкопано 7 · руды 2 · сделано 1 · теней 1.»;
 ##    счёт начинается заново, следующая тихая смена молчит;
-##  * хозяйство: итог вчерашней смены больше прежнего лучшего — «Рекорд хозяйства: +7 рыбок за
-##    смену!»; меньше — тишина; снова больше — рекорд с прошлым числом;
+##  * хозяйство: хозяину — итог смены по книге рыбок «Хозяйство за смену 3: +7 рыбок — прилавок 9,
+##    работникам −2. Новый рекорд!»; слабее рекорда — «Рекорд — +7.»; сильнее — новый рекорд и
+##    прошлый; минус — со знаком; пустая смена молчит;
+##  * одна причина недобора — что стоило больше рыбок: заказам почты не хватило товара в
+##    сундуках («Краям не хватило: Бревно × 12, Фонарь × 7.») или покупатели ушли без покупки
+##    («Ушли без покупки: 3 покупателя — ждали …»); без угля на старт про почту молчит — скажет
+##    площадка; «ушли» переживают сохранение;
 ##  * рекорд стоит на доске хозяйства и переживает сохранение; файл до рекорда — без рекорда;
 ##  * мастерская итог не считает.
 
@@ -21,6 +26,9 @@ func run() -> void:
 	_quiet()
 	_busy()
 	_record()
+	_gone()
+	await _mail_short()
+	_english()
 	_board_and_save()
 	_creative()
 	Game.shift_in_scenario = false
@@ -62,24 +70,112 @@ func _busy() -> void:
 	ok("следующая тихая смена молчит", not note_has("За смену"), _notes())
 
 
+## Строка итога хозяйства за смену, что закрыл этот рассвет.
+func _farm_line(rest: String) -> String:
+	return "Хозяйство за смену %d: %s" % [Game.day_number - 1, rest]
+
+
 func _record() -> void:
 	Farm.state(_uid)
 	Farm.note(_uid, "stall", 9)
 	Farm.note(_uid, "pay", 2)
 	_dawn()
-	ok("хозяйство: +9 рыбок и 2 на зарплату — первый рекорд, +7", Farm.best(_uid) == 7
-			and note_has("Рекорд хозяйства: +7 рыбок за смену!") and not note_has("Прошлый"), _notes())
+	ok("хозяйство: прилавок 9 и 2 работникам — итог смены +7, первый рекорд", Farm.best(_uid) == 7
+			and note_has(_farm_line("+7 рыбок — прилавок 9, работникам −2. Новый рекорд!")) and not note_has("Прошлый"), _notes())
 	Farm.note(_uid, "stall", 5)
 	_dawn()
-	ok("смена слабее рекорда — про рекорд тишина, рекорд прежний", Farm.best(_uid) == 7 and not note_has("Рекорд"), _notes())
+	ok("смена слабее рекорда — итог и рекорд, который побить; рекорд прежний", Farm.best(_uid) == 7
+			and note_has(_farm_line("+5 рыбок — прилавок 5. Рекорд — +7.")) and not note_has("Новый рекорд"), _notes())
 	Farm.note(_uid, "mail", 8)
 	Farm.note(_uid, "fish", 4)
 	Farm.note(_uid, "lost", 1)
 	_dawn()
-	ok("смена сильнее: почта 8, рыбалка 4, тени унесли 1 — рекорд +11, прошлый назван", Farm.best(_uid) == 11
-			and note_has("Рекорд хозяйства: +11 рыбок за смену!") and note_has("Прошлый — +7."), _notes())
+	ok("смена сильнее: почта 8, рыбалка 4, тени унесли 1 — новый рекорд +11, прошлый назван", Farm.best(_uid) == 11
+			and note_has(_farm_line("+11 рыбок — почта 8, рыбалка 4, тени унесли 1. Новый рекорд! Прошлый — +7.")), _notes())
+	Farm.note(_uid, "pay", 3)
 	_dawn()
-	ok("пустая смена рекорд не трогает", Farm.best(_uid) == 11 and not note_has("Рекорд"))
+	ok("заплатил больше, чем пришло, — итог со знаком минус", Farm.best(_uid) == 11
+			and note_has(_farm_line("−3 рыбки — работникам −3. Рекорд — +11.")), _notes())
+	_dawn()
+	ok("пустая смена молчит и рекорд не трогает", Farm.best(_uid) == 11 and not note_has("Хозяйство")
+			and not note_has("екорд"), _notes())
+
+
+## Покупатели ушли без покупки — причина недобора: сколько их и чего ждали, дороже первым.
+func _gone() -> void:
+	Farm.roll_day(_uid, Game.day_number)   # прилавок начал день: «ушли» считаются заново
+	Farm.note(_uid, "stall", 4)
+	Farm.walked_away(_uid, IDs.I.GLASS, 5, 2)
+	Farm.walked_away(_uid, IDs.I.LOG, 8, 1)
+	Farm.walked_away(_uid, IDs.I.GLASS, 5, 2)
+	var kept: Array = Farm.clean(Game.farm[_uid])["gone"]
+	ok("«ушли без покупки» переживают сохранение; файл до итога смены — никто не уходил",
+			kept == [[IDs.I.GLASS, 10, 4, 2], [IDs.I.LOG, 8, 1, 1]] and (Farm.clean({})["gone"] as Array).is_empty(), str(kept))
+	_dawn()
+	ok("ушли без покупки — причина недобора: трое, ждали стекло и брёвна", note_has(_farm_line("+4 рыбки — прилавок 4. Рекорд — +11."))
+			and note_has("Ушли без покупки: 3 покупателя — ждали Стекло × 10, Бревно × 8."), _notes())
+	Farm.note(_uid, "stall", 4)
+	_dawn()
+	ok("прилавок вчера не открывался — про ушедших позавчера молчит", note_has(_farm_line("+4 рыбки"))
+			and not note_has("Ушли без покупки"), _notes())
+
+
+## Заказам почты не хватило товара — причина недобора: чего и сколько, дороже первым. Площадка
+## улетает в своём такте после рассвета, а недобор считается раньше — по тем же сундукам.
+func _mail_short() -> void:
+	var pad_cell: Vector2i = World.beacon_cell + Vector2i(11, 0)
+	var pad: MailPad = put_machine("Mail", pad_cell, 0) as MailPad
+	var chest: Chest = put_machine("Chest", pad_cell + Vector2i(1, 0), 0) as Chest
+	if pad == null or chest == null:
+		return
+	pad.stamp(player)
+	await wait(0.8)
+	var mail: Dictionary = Mail.state(_uid)
+	mail["orders"] = [[Biomes.SNOW, IDs.I.LOG, 30, 6], [Biomes.HELL, IDs.I.LAMP, 7, 4], [Biomes.MOUNTAINS, IDs.I.COAL, 20, 2]]
+	chest.receive_item(IDs.I.LOG, 18)
+	chest.receive_item(IDs.I.COAL, Balance.MAIL_FUEL)
+	ok("недобор почты: брёвен 18 из 30, фонарей нет, уголь в сундуке — на старт", MailPad.short_of(_uid) == [
+			[Biomes.SNOW, IDs.I.LOG, 12, 6], [Biomes.HELL, IDs.I.LAMP, 7, 4], [Biomes.MOUNTAINS, IDs.I.COAL, 20, 2]],
+			str(MailPad.short_of(_uid)))
+	Farm.roll_day(_uid, Game.day_number)
+	Farm.note(_uid, "stall", 3)
+	Farm.walked_away(_uid, IDs.I.GLASS, 5, 2)
+	_dawn()
+	ok("почте не хватило на 12 рыбок, ушедший унёс 2 — причина одна, почта: брёвна и фонари",
+			note_has(_farm_line("+3 рыбки — прилавок 3.")) and note_has("Краям не хватило: Бревно × 12, Фонарь × 7.")
+			and not note_has("Ушли без покупки"), _notes())
+	await wait(0.8)
+	ok("ракета ничего не взяла: брёвна целы, на доске — новые заказы", chest_count(chest, IDs.I.LOG) == 18
+			and int(mail["day"]) == Game.day_number and not bool(mail["away"]), str(mail["orders"]))
+	mail["orders"] = [[Biomes.SNOW, IDs.I.LOG, 18, 6]]
+	_empty(chest)
+	chest.receive_item(IDs.I.LOG, 18)
+	ok("товар есть, угля на старт нет — про недобор почты молчит: про уголь скажет площадка",
+			MailPad.short_of(_uid).is_empty() and Mail.ready(mail["orders"], chest) == [true] and not Mail.fuel_ok(chest))
+	remove_machine(pad_cell + Vector2i(1, 0))
+	remove_machine(pad_cell)
+
+
+## Строка итога — Tr.pack: хозяина-клиента она доходит шаблоном, переводит он сам.
+func _english() -> void:
+	var r: Dictionary = {"net": 27, "record": false, "prev": 37, "was": [14, 15, 6, 8, 0], "gone": [[IDs.I.GLASS, 10, 4, 2]]}
+	var short: Array = [[Biomes.SNOW, IDs.I.LOG, 12, 6]]
+	var ru: String = Tr.shown(Farm.shift_line(12, r, short))
+	var r2: Dictionary = {"net": 5, "record": true, "prev": 0, "was": [5, 0, 0, 0, 0], "gone": [[IDs.I.GLASS, 10, 4, 2]]}
+	Tr.set_language("en", false)
+	var en: String = Tr.shown(Farm.shift_line(12, r, short))
+	var en2: String = Tr.shown(Farm.shift_line(3, r2, []))
+	Tr.set_language(Tr.SOURCE, false)
+	ok("по-русски — как в плейтесте: «%s»" % ru, ru == "Хозяйство за смену 12: +27 рыбок — прилавок 14, почта 15, рыбалка 6, "
+			+ "работникам −8. Рекорд — +37. Краям не хватило: Бревно × 12.")
+	ok("по-английски — без кириллицы: «%s» | «%s»" % [en, en2], not has_cyrillic(en) and not has_cyrillic(en2)
+			and en == "Farm, day 12: +27 fish — stall 14, mail 15, fishing 6, wages −8. Best: +37. Not enough for other lands: Log × 12."
+			and en2 == "Farm, day 3: +5 fish — stall 5. New record! Left without buying: 2 shoppers — they wanted Glass × 10.")
+
+
+func _empty(chest: Chest) -> void:
+	for s in chest.slots:
+		s.take(s.count)
 
 
 func _board_and_save() -> void:

@@ -1149,20 +1149,12 @@ msgid "Пришли котики-ниндзя клана %s — они зако�
 msgstr "Ninja kitties of the %s clan are here — they're under a spell! Tap a flying star: it flies back and frees the kitty from the spell."
 
 #: scripts/autoload/game.gd
-msgid "Прошлый — +%d."
-msgstr "Previous best: +%d."
-
-#: scripts/autoload/game.gd
 msgid "Пурпурная"
 msgstr "Magenta"
 
 #: scripts/autoload/game.gd
 msgid "Радужный кот вышел из ядра."
 msgstr "The Rainbow Cat came out of the core."
-
-#: scripts/autoload/game.gd
-msgid "Рекорд хозяйства: +%s за смену!"
-msgstr "Farm record: +%s in one shift!"
 
 #: scripts/autoload/game.gd
 msgid "Рыбок хватает на навык котика! %s"
@@ -1422,6 +1414,7 @@ msgstr "ore %d"
 #: scripts/entities/house_interior.gd
 #: scripts/machines/fish_pail.gd
 #: scripts/machines/ski_rental.gd
+#: scripts/world/farm.gd
 #: scripts/world/mail.gd
 #: scripts/world/voyage.gd
 msgid "рыбка"
@@ -13441,6 +13434,7 @@ msgid "нет товара"
 msgstr "no goods"
 
 #: scripts/machines/work_seller.gd
+#: scripts/world/farm.gd
 #: scripts/world/farm_board.gd
 msgid "прилавок"
 msgstr "stall"
@@ -20905,6 +20899,10 @@ msgstr "Vaska"
 msgid "Зефирка"
 msgstr "Marshmallow"
 
+#: scripts/world/farm.gd
+msgid "Краям не хватило: %s."
+msgstr "Not enough for other lands: %s."
+
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/farm.gd
 msgid "Лучик"
@@ -20920,16 +20918,40 @@ msgstr "Jelly"
 msgid "Муся"
 msgstr "Musya"
 
+#: scripts/world/farm.gd
+msgid "Новый рекорд!"
+msgstr "New record!"
+
+#: scripts/world/farm.gd
+msgid "Прошлый — +%d."
+msgstr "Previous best: +%d."
+
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/farm.gd
 #: scripts/world/village.gd
 msgid "Пушок"
 msgstr "Fluffy"
 
+#: scripts/world/farm.gd
+msgid "Рекорд — +%d."
+msgstr "Best: +%d."
+
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #: scripts/world/farm.gd
 msgid "Сметанка"
 msgstr "Creamy"
+
+#: scripts/world/farm.gd
+msgid "Ушли без покупки: %s — ждали %s."
+msgstr "Left without buying: %s — they wanted %s."
+
+#: scripts/world/farm.gd
+msgid "Хозяйство за смену %d: %s — %s."
+msgstr "Farm, day %d: %s — %s."
+
+#: scripts/world/farm.gd
+msgid "Хозяйство за смену %d: %s."
+msgstr "Farm, day %d: %s."
 
 #. порядковое слово к «звезда прилавка»: «вторая звезда» — «second star»
 #: scripts/world/farm.gd
@@ -20957,10 +20979,34 @@ msgstr "one more worker, lanterns and crafter's goods"
 msgid "первая"
 msgstr "first"
 
+#: scripts/world/farm.gd
+msgid "покупатель"
+msgid_plural "покупателей"
+msgstr[0] "shopper"
+msgstr[1] "shoppers"
+
+#: scripts/world/farm.gd
+#: scripts/world/farm_board.gd
+msgid "почта"
+msgstr "mail"
+
 #. порядковое слово к «звезда прилавка»: «вторая звезда» — «second star»
 #: scripts/world/farm.gd
 msgid "пятая"
 msgstr "fifth"
+
+#: scripts/world/farm.gd
+msgid "работникам −%d"
+msgstr "wages −%d"
+
+#: scripts/world/farm.gd
+#: scripts/world/farm_board.gd
+msgid "рыбалка"
+msgstr "fishing"
+
+#: scripts/world/farm.gd
+msgid "тени унесли %d"
+msgstr "shadows took %d"
 
 #. порядковое слово к «звезда прилавка»: «вторая звезда» — «second star»
 #: scripts/world/farm.gd
@@ -21369,10 +21415,6 @@ msgid "посылку получил каждый край"
 msgstr "every land has had a parcel"
 
 #: scripts/world/farm_board.gd
-msgid "почта"
-msgstr "mail"
-
-#: scripts/world/farm_board.gd
 msgid "прилавок закрыт: ты далеко, покупатели подождут"
 msgstr "the stall is closed: you're far away, shoppers will wait"
 
@@ -21415,10 +21457,6 @@ msgstr "trips: %d"
 #: scripts/world/farm_board.gd
 msgid "рубит лесоруб"
 msgstr "the lumberjack is chopping"
-
-#: scripts/world/farm_board.gd
-msgid "рыбалка"
-msgstr "fishing"
 
 #: scripts/world/farm_board.gd
 msgid "рыбачь сам; чтобы рыбачил работник — %s"
