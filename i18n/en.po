@@ -12475,12 +12475,12 @@ msgid "Нужен %s · [E] — другой груз"
 msgstr "Needs a %s · [E] — other cargo"
 
 #: scripts/machines/request_box.gd
-msgid "Червь носит без предела: пока ящик не полон."
-msgstr "The worm brings with no limit: until the box is full."
+msgid "Червь носит: %s — без предела, пока ящик не полон."
+msgstr "The worm brings: %s — no limit, until the box is full."
 
 #: scripts/machines/request_box.gd
-msgid "Червь носит, пока каждого груза меньше %d. Набрал — отдыхает."
-msgstr "The worm brings while each cargo is under %d. Then it rests."
+msgid "Червь носит: %s — пока в ящике меньше %d. Набрал — отдыхает."
+msgstr "The worm brings: %s — while the box holds fewer than %d. Then it rests."
 
 #: scripts/machines/request_box.gd
 msgid "Червь носит: %s.%s"
@@ -12503,8 +12503,8 @@ msgid "без предела"
 msgstr "no limit"
 
 #: scripts/machines/request_box.gd
-msgid "до %d каждого"
-msgstr "up to %d each"
+msgid "до %d"
+msgstr "up to %d"
 
 #: scripts/machines/scoreboard.gd
 msgid "БУМ! %s · %d м"
@@ -16993,6 +16993,10 @@ msgid "%s — выбрать; «−» и «+» меняют число"
 msgstr "%s — select; “−” and “+” change the number"
 
 #: scripts/ui/inventory_panel.gd
+msgid "%s — выделить: «−» и «+» меняют его число"
+msgstr "%s — select: “−” and “+” change its number"
+
+#: scripts/ui/inventory_panel.gd
 msgid "%s — есть %d / нужно %d"
 msgstr "%s — have %d / need %d"
 
@@ -17019,6 +17023,14 @@ msgstr "%s — the stack goes to the backpack."
 #: scripts/ui/inventory_panel.gd
 msgid "%s: держать %d"
 msgstr "%s: keep %d"
+
+#: scripts/ui/inventory_panel.gd
+msgid "%s: держать %s"
+msgstr "%s — keep: %s"
+
+#: scripts/ui/inventory_panel.gd
+msgid "%s: держать %s. Число меняют «−» и «+», ещё раз — снять."
+msgstr "%s — keep: %s. “−” and “+” change the number; once more to remove."
 
 #: scripts/ui/inventory_panel.gd
 msgid "%s: есть %d из %d"
@@ -17139,6 +17151,10 @@ msgstr "Where to get it: %s"
 #: scripts/ui/inventory_panel.gd
 msgid "Делается лапками · сразу"
 msgstr "Made by paw · right away"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Держать: %s"
+msgstr "Keep: %s"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Дуги %d/%d"
@@ -17337,10 +17353,6 @@ msgid "Сделать меткой базы"
 msgstr "Make base marker"
 
 #: scripts/ui/inventory_panel.gd
-msgid "Сколько держать каждого груза: %s"
-msgstr "How much of each cargo to keep: %s"
-
-#: scripts/ui/inventory_panel.gd
 msgid "Сложить"
 msgstr "Put"
 
@@ -17401,12 +17413,17 @@ msgid "Теперь можно сделать: %s"
 msgstr "Now you can make: %s"
 
 #: scripts/ui/inventory_panel.gd
+msgid "У каждого груза своё число: выдели груз в ряду, и «−» и «+» меняют его"
+msgstr "Each cargo has its own number: select a cargo in the row, and “−” and “+” change it"
+
+#: scripts/ui/inventory_panel.gd
 msgid "ЧТО ДЕРЖАТЬ — вещь из рюкзака и число"
 msgstr "WHAT TO KEEP — an item and a number"
 
+#. подпись ряда в окне ящика запроса: «ЧТО НОСИТЬ ЧЕРВЮ — уголь: до 20» или «… — песок: без предела»
 #: scripts/ui/inventory_panel.gd
-msgid "ЧТО НОСИТЬ ЧЕРВЮ — %s"
-msgstr "WHAT THE WORM BRINGS — %s"
+msgid "ЧТО НОСИТЬ ЧЕРВЮ — %s: %s"
+msgstr "WORM BRINGS — %s: %s"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Червь идёт в рейс, пока под числом есть место на целый груз. Без предела — пока ящик не полон"

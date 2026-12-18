@@ -673,8 +673,8 @@ func _worm() -> void:
 	ok("новый ящик запроса носит без предела", box.keep == 0 and box.keep_text() == "без предела"
 			and box.load_under_keep(IDs.I.COAL, load) == load)
 	var said: String = Tr.shown(box.step_keep(true))
-	ok("«+» — держать до 10 каждого груза", box.keep == 10 and said.begins_with("Червь носит, пока каждого груза меньше 10")
-			and box.keep_text() == "до 10 каждого", said)
+	ok("«+» — держать угля до 10", box.keep == 10 and said.begins_with("Червь носит: уголь — пока в ящике меньше 10")
+			and box.keep_text() == "до 10", said)
 	var trips: int = 0
 	for k in 5:
 		home._try_leave()
@@ -716,7 +716,7 @@ func _worm() -> void:
 	await wait(0.2)
 	box.keep = 10
 	panel._click(panel._num_rect(1).get_center(), false)
-	ok("окно ящика запроса: «+» — до 20 каждого, так и сказано", box.keep == 20 and panel.last_feedback.contains("меньше 20"),
+	ok("окно ящика запроса: «+» — до 20, так и сказано", box.keep == 20 and panel.last_feedback.contains("меньше 20"),
 			panel.last_feedback)
 	panel._click(panel._num_rect(0).get_center(), false)
 	panel._click(panel._num_rect(0).get_center(), false)
@@ -728,7 +728,7 @@ func _worm() -> void:
 	var twin: RequestBox = RequestBox.new()
 	twin.load_state(box.save_state())
 	var old: Dictionary = box.save_state()
-	old.erase("keep")
+	old.erase("keeps")
 	var plain: RequestBox = RequestBox.new()
 	plain.load_state(old)
 	ok("число пишется в сохранение; файл без него — без предела", twin.keep == 40 and plain.keep == 0)

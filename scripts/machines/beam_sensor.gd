@@ -55,23 +55,31 @@ func box_full() -> bool:
 	return false
 
 
-## Полон ли ящик для датчика: ящик заказа — заказ набран; ящик запроса с числом «сколько
-## держать» — червь донёс столько каждого груза; сундук (и ящик запроса без числа) — в нём не
-## осталось пустой ячейки.
+## Полон ли ящик для датчика: ящик заказа — заказ набран; ящик запроса, у каждого груза
+## которого есть число «сколько держать», — червь донёс столько каждого; сундук (и ящик запроса,
+## где хоть один груз без предела) — в нём не осталось пустой ячейки.
 static func full_box(chest: Chest) -> bool:
 	if chest is OrderBox:
 		return (chest as OrderBox).done()
-	if chest is RequestBox and (chest as RequestBox).keep > 0:
+	if chest is RequestBox and _all_kept(chest as RequestBox):
 		var box: RequestBox = chest
-		var ids: Array = box.ask_ids()
-		if ids.is_empty():
-			return false
-		for id in ids:
-			if box.count_of(int(id)) < box.keep:
+		for id in box.ask_ids():
+			if box.count_of(int(id)) < box.keep_of(RequestBox.cargo_index(int(id))):
 				return false
 		return true
 	for s in chest.slots:
 		if s.is_empty():
+			return false
+	return true
+
+
+## У каждого выбранного груза ящика запроса есть число «сколько держать».
+static func _all_kept(box: RequestBox) -> bool:
+	var ids: Array = box.ask_ids()
+	if ids.is_empty():
+		return false
+	for id in ids:
+		if box.keep_of(RequestBox.cargo_index(int(id))) <= 0:
 			return false
 	return true
 

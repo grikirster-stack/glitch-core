@@ -3,7 +3,12 @@ extends ScenarioBase
 ## грузом (владелец, декабрь 2026: «надо не класть в него, а выбирать, что принести, из
 ## того, что доступно: ячейки, куда складывается, и внизу — ячейки, где выбирают вид ресурса»).
 ##  * новый ящик носит уголь; в окне под ячейками — ряд из всех видов груза червя;
-##  * тап по ячейке ряда выбирает груз, ещё раз — снимает; последний снять нельзя;
+##  * тап по ячейке ряда выбирает груз; по выбранному, но не выделенному — выделяет его, по
+##    выделенному — снимает; последний снять нельзя;
+##  * у каждого груза своё число «держать» (стенд завода, находка 3, #1393): «−» и «+» меняют
+##    число выделенного груза, подпись ряда называет его; червь считает по числу своего груза;
+##    числа пишутся в сохранение (старый файл с одним числом — оно у всех) и идут по сети;
+##    датчик «ЯЩИК» — полон, когда донесено столько каждого груза;
 ##  * груз, на который червю не хватает снаряжения, под замком: не выбирается, окно говорит,
 ##    что для него нужно;
 ##  * выбрано несколько — червь носит их по очереди, рейс за рейсом; полный груз пропускает;
@@ -56,8 +61,29 @@ func run() -> void:
 			and box.gear_missing_for(5) == 1 and panel.last_feedback.contains("каменный зуб"), panel.last_feedback)
 	var tip: String = _tip_text(panel._ask_tooltip(5))
 	ok("подсказка ячейки под замком — что нужно и где это надеть", tip.contains("каменный зуб") and tip.contains("E у норы"), tip)
+	# Своё число у каждого груза: выделена медная руда (её только что выбрали) — «+» меняет её число.
+	ok("выбранный груз выделен: подпись ряда называет его", panel.ask_focus() == 1)
+	panel._click(panel._num_rect(1).get_center(), false)
+	ok("«+» — держать медной руды до 10, угля — по-прежнему без предела", box.keep_of(1) == 10 and box.keep_of(0) == 0
+			and panel.last_feedback.begins_with("Червь носит: медная руда — пока в ящике меньше 10"), panel.last_feedback)
 	panel._click(panel._ask_rect(0).get_center(), false)
-	ok("клик по выбранному углю — снят; следующим идёт медная руда", not box.asked(0) and box.ask_count() == 1
+	ok("клик по выбранному, но не выделенному углю — выделен, не снят: «−» и «+» теперь про него", box.asked(0)
+			and panel.ask_focus() == 0 and panel.last_feedback.begins_with("Уголь: держать без предела"), panel.last_feedback)
+	panel._click(panel._num_rect(1).get_center(), false)
+	panel._click(panel._num_rect(1).get_center(), false)
+	ok("«+» дважды — угля до 20, медной руды — по-прежнему до 10", box.keep_of(0) == 20 and box.keep_of(1) == 10,
+			"%d / %d" % [box.keep_of(0), box.keep_of(1)])
+	var row_tip: String = _tip_text(panel._ask_tooltip(1))
+	ok("подсказка невыделенного груза — его число и что даст тап", row_tip.contains("Держать: до 10") and row_tip.contains("выделить"),
+			row_tip)
+	ok("червь считает по числу своего груза", box.load_under_keep(IDs.I.COAL, 6) == 6 and box.load_under_keep(IDs.I.COPPER_ORE, 6) == 6
+			and box.load_under_keep(IDs.I.STONE, 6) == 6)
+	box.put(IDs.I.COPPER_ORE, 6)
+	ok("медной руды 6 при числе 10 — места на целый груз нет, а угля 0 при числе 20 — есть",
+			box.load_under_keep(IDs.I.COPPER_ORE, 6) == 0 and box.load_under_keep(IDs.I.COAL, 6) == 6)
+	Stall.chest_take(box, IDs.I.COPPER_ORE, 6)
+	panel._click(panel._ask_rect(0).get_center(), false)
+	ok("клик по выделенному углю — снят; следующим идёт медная руда", not box.asked(0) and box.ask_count() == 1
 			and box.wanted() == IDs.I.COPPER_ORE, DB.item_name(box.wanted()))
 	panel._click(panel._ask_rect(1).get_center(), false)
 	ok("последний груз снять нельзя: что-то червь носить должен", box.asked(1) and box.ask_count() == 1
@@ -120,6 +146,36 @@ func run() -> void:
 	var used: int = far.apply_net_state(box.net_state())
 	ok("набор и текущий груз доходят до клиента записью сети", used == box.net_state().size() and far.asks == box.asks
 			and far.dir == box.dir)
+	# Числа по грузам: в сохранение и по сети; старый файл с одним числом — оно у всех.
+	box.keep = 0
+	box.keeps[1] = 20
+	box.keeps[2] = 60
+	twin.load_state(box.save_state())
+	var kept_net: RequestBox = RequestBox.new()
+	kept_net.apply_net_state(box.net_state())
+	ok("числа по грузам пишутся в сохранение и доходят до клиента", twin.keeps == box.keeps and kept_net.keeps == box.keeps,
+			"%s / %s" % [str(twin.keeps), str(kept_net.keeps)])
+	var single: Dictionary = box.save_state()
+	single.erase("keeps")
+	single["keep"] = 40
+	twin.load_state(single)
+	var all40: bool = true
+	for v in twin.keeps:
+		all40 = all40 and v == 40
+	ok("файл до чисел по грузам: одно число — у всех грузов", all40, str(twin.keeps))
+	ok("команда окна от клиента — число своего груза", Tr.shown(box.net_cmd(player, RequestBox.ACT_KEEP, RequestBox.keep_arg(2, true)))
+			.contains("меньше 80") and box.keeps[2] == 80 and box.keeps[1] == 20)
+	# Датчик «ЯЩИК»: у каждого выбранного груза есть число — полон, когда донесено столько каждого.
+	_empty_box(box)
+	box.asks = (1 << 1) | (1 << 2)
+	ok("датчик: камня и медной руды нет — ящик не полон", not BeamSensor.full_box(box))
+	box.put(IDs.I.COPPER_ORE, 20)
+	box.put(IDs.I.STONE, 80)
+	ok("датчик: медной руды 20 из 20, камня 80 из 80 — полон", BeamSensor.full_box(box))
+	box.keeps[2] = 0
+	ok("датчик: у камня нет предела — ящик полон, только когда нет пустой ячейки", not BeamSensor.full_box(box))
+	_empty_box(box)
+	kept_net.free()
 	ok("команда окна от клиента — тот же выбор", Tr.shown(box.net_cmd(player, RequestBox.ACT_ASK, 0)).begins_with("Червь носит")
 			and box.asked(0))
 	twin.free()
@@ -129,6 +185,11 @@ func run() -> void:
 	player.invuln = 0.0
 	clear_input()
 	finish()
+
+
+func _empty_box(box: Chest) -> void:
+	for s in box.slots:
+		s.take(s.count)
 
 
 ## Подсказка ячейки одной строкой.
