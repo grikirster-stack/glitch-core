@@ -8,6 +8,8 @@ extends SceneTree
 ## --update=1.2.3 — будто вышла такая версия: кнопка обновления видна; --touch — телефон.
 ## --atelier=маска — экран ателье с вышитым сердечком и нитками света по маске (Atelier.light_bit):
 ## 0 — ниток нет, 65 — красная и белая. Профиль у прогона свой (TestEnv), профиль игрока цел.
+## --outfits=2 (с --atelier) — наряды про запас (#1335): открыто два, в первом сердечко, на котике
+## второй — звезда.
 ## --date=ГГГГ-ММ-ДД — какой сегодня день (кнопка «Мир дня» экрана free, docs/adr/0023-daily-world.md);
 ## --daily=N — мир этого дня уже начат и дошёл до смены N: кнопка его продолжает;
 ## --done — и задание дня в нём выполнено (§ 7); --yesterday=N — вчерашний мир дня дошёл до
@@ -20,6 +22,8 @@ var _try: int = -1
 var _screen: String = ""
 var _update: String = ""
 var _atelier: int = -1
+## Нарядов про запас открыто (--outfits=N, с --atelier): носится последний, в нём звезда.
+var _outfits: int = 1
 var _daily: int = 0
 var _done: bool = false
 var _yesterday: int = 0
@@ -43,6 +47,8 @@ func _initialize() -> void:
 			_update = a.substr(9)
 		elif a.begins_with("--atelier="):
 			_atelier = int(a.substr(10))
+		elif a.begins_with("--outfits="):
+			_outfits = clampi(int(a.substr(10)), 1, Atelier.OUTFITS)
 		elif a.begins_with("--date="):
 			var parts: PackedStringArray = a.substr(7).split("-")
 			if parts.size() == 3:
@@ -93,8 +99,19 @@ func _process(_delta: float) -> bool:
 		var cfg: ConfigFile = ConfigFile.new()
 		Profile.fetch(cfg, Profile.default_path())
 		cfg.set_value(Atelier.SECTION, "spools", 3)
+		if _outfits > 1:
+			# Сердечко в первом наряде, звезда — в последнем, он и на котике: ниток на оба.
+			var all: Array = []
+			for k in _outfits:
+				all.append(Atelier.encode(Atelier.guide_cells(0 if k == 0 else 1)))
+			cfg.set_value(Atelier.SECTION, "spools", 7)
+			cfg.set_value(Atelier.SECTION, "outfits", _outfits)
+			cfg.set_value(Atelier.SECTION, "outfit", _outfits - 1)
+			cfg.set_value(Atelier.SECTION, "wardrobe", all)
+			cfg.set_value(Atelier.SECTION, "chest", String(all[_outfits - 1]))
 		Profile.store(cfg, Profile.default_path())
-		Atelier.write(Atelier.guide_cells(0))
+		if _outfits <= 1:
+			Atelier.write(Atelier.guide_cells(0))
 		Atelier.write_light(_atelier)
 		_menu.call("show_atelier")
 	if _frames == 15 and _try >= 0:

@@ -14,7 +14,11 @@ extends ScenarioBase
 ##    за тело и не залезает под голову и лапки;
 ##  * герой: рисунок надет — полоски готовы и идут в рисование; снят — пусто; двойник носит
 ##    тот же рисунок, раскладка его цела; двойник в маске товарища (сеть) берёт рисунок
-##    хозяина маски по нику.
+##    хозяина маски по нику;
+##  * наряды про запас (А3б, #1335): у всех один наряд; второй — за 100 рыбок, третий — за 200,
+##    четвёртого нет; без рыбок не купить; надеть другой — рисунок прежнего цел в своей ячейке;
+##    нитки общие — клетки других нарядов держат свои нитки; катушки продаются до 13 и до 20;
+##    старый профиль без нарядов — один наряд, его рисунок — chest.
 
 const TMP: String = "user://atelier_scn.cfg"
 
@@ -30,6 +34,7 @@ func run() -> void:
 	_guides()
 	_on_cat()
 	await _hero()
+	_outfits()
 	DirAccess.remove_absolute(_path)
 	finish()
 
@@ -276,3 +281,83 @@ func _hero() -> void:
 	player.set_chest(PackedByteArray([1, 2, 3]))
 	ok("чужой размер холста герой не надевает", player.chest.is_empty() and player._chest_runs.is_empty())
 	await wait(0.1)
+
+
+# ------------------------------------------------------------------ НАРЯДЫ ПРО ЗАПАС
+
+func _outfits() -> void:
+	var path: String = TestEnv.file("user://atelier_outfits.cfg")
+	DirAccess.remove_absolute(path)
+	ok("у всех один наряд: носится первый, второй стоит 100 рыбок", Atelier.outfits(path) == 1 and Atelier.outfit(path) == 0
+			and Atelier.wardrobe(path).size() == 1 and Atelier.outfit_price(path) == 100 and Atelier.OUTFITS == 3)
+	var poor: String = Atelier.buy_outfit(path)
+	ok("без рыбок наряд не купить: кошелёк цел, наряд один", poor.contains("100 рыбок") and Atelier.outfits(path) == 1
+			and Profile.read_fish(path) == 0, poor)
+	Profile.add_fish(2000, path)
+	var heart: PackedByteArray = _heart()
+	Atelier.write(heart, path)
+	var bought: String = Atelier.buy_outfit(path)
+	ok("второй наряд — за 100 рыбок: открыт пустым, носится прежний, третий стоит 200", bought == ""
+			and Atelier.outfits(path) == 2 and Atelier.outfit(path) == 0 and Profile.read_fish(path) == 1900
+			and Atelier.read(path) == heart and Atelier.used(Atelier.wardrobe(path)[1]) == 0 and Atelier.outfit_price(path) == 200,
+			"%s, нарядов %d, рыбок %d" % [bought, Atelier.outfits(path), Profile.read_fish(path)])
+	# Надеть второй: рисунок первого — в своей ячейке; на котике — пустой второй.
+	var second: PackedByteArray = Atelier.wear(1, heart, path)
+	ok("надеть второй наряд: на котике он (пустой), сердечко — в первой ячейке", Atelier.used(second) == 0
+			and Atelier.outfit(path) == 1 and Atelier.used(Atelier.read(path)) == 0 and Atelier.wardrobe(path)[0] == heart)
+	# Нитки общие: сердечко держит 32 нитки, у второго наряда их нет.
+	ok("нитки общие: сердечко первого наряда держит свои нитки — второму их не дать",
+			Atelier.threads(path) == Atelier.GIFT and Atelier.others_used(path) == 32
+			and Atelier.threads_here(path) == 0 and Atelier.paint(second, 0, 6, path).contains("катушка"),
+			"ниток %d, у других %d" % [Atelier.threads(path), Atelier.others_used(path)])
+	# Катушки до 13: шесть на первый холст, семь — на второй.
+	var prices: Array = []
+	while Atelier.can_buy(path) and prices.size() < 30:
+		prices.append(Atelier.spool_price(path))
+		if Atelier.buy_spool(path) != "":
+			break
+	ok("с двумя нарядами катушек — до 13: 10, 15 … 70 рыбок; на оба холста ниток ровно хватает",
+			prices.size() == 13 and int(prices[0]) == 10 and int(prices[12]) == 70 and Atelier.threads(path) == 2 * Atelier.CELLS
+			and not Atelier.can_buy(path) and Atelier.buy_spool(path).contains("все наряды"), str(prices))
+	var star: PackedByteArray = Atelier.guide_cells(1)
+	var fails: int = 0
+	for i in Atelier.CELLS:
+		if int(star[i]) != 0 and Atelier.paint(second, i, int(star[i]), path) != "":
+			fails += 1
+	Atelier.write(second, path)
+	ok("второй наряд вышит звездой; первый — по-прежнему сердечко", fails == 0 and Atelier.read(path) == star
+			and Atelier.wardrobe(path)[0] == heart and Atelier.wardrobe(path)[1] == star)
+	var back: PackedByteArray = Atelier.wear(0, second, path)
+	ok("надеть первый — снова сердечко, звезда ждёт во второй ячейке", back == heart and Atelier.read(path) == heart
+			and Atelier.outfit(path) == 0 and Atelier.wardrobe(path)[1] == star)
+	# Третий наряд — 200; четвёртого нет; катушек — до 20.
+	var third: String = Atelier.buy_outfit(path)
+	var fourth: String = Atelier.buy_outfit(path)
+	var more: int = 0
+	while Atelier.can_buy(path) and more < 30:
+		if Atelier.buy_spool(path) != "":
+			break
+		more += 1
+	ok("третий наряд — за 200 рыбок, четвёртого нет; катушек всего 20 — на три холста",
+			third == "" and Atelier.outfits(path) == 3 and fourth != "" and Atelier.spools(path) == 20 and more == 7
+			and Atelier.threads(path) == 3 * Atelier.CELLS and Atelier.outfit_price(path) == 0,
+			"%s | %s, катушек %d" % [third, fourth, Atelier.spools(path)])
+	# Старая версия игры пишет только chest: носимый наряд берётся из него.
+	var cfg: ConfigFile = ConfigFile.new()
+	Profile.fetch(cfg, path)
+	cfg.set_value(Atelier.SECTION, "chest", Atelier.encode(star))
+	Profile.store(cfg, path)
+	ok("старая версия переписала только рисунок на котике — носимый наряд берётся из него",
+			Atelier.read(path) == star and Atelier.wardrobe(path)[0] == star and Atelier.wardrobe(path)[1] == star)
+	# Старый профиль: ни нарядов, ни гардероба — один наряд, его рисунок — chest.
+	var old_path: String = TestEnv.file("user://atelier_old.cfg")
+	DirAccess.remove_absolute(old_path)
+	var old: ConfigFile = ConfigFile.new()
+	old.set_value(Atelier.SECTION, "chest", Atelier.encode(heart))
+	old.set_value(Atelier.SECTION, "spools", 2)
+	Profile.store(old, old_path)
+	ok("старый профиль: один наряд, на котике — его рисунок, нитки те же", Atelier.outfits(old_path) == 1
+			and Atelier.wardrobe(old_path).size() == 1 and Atelier.wardrobe(old_path)[0] == heart
+			and Atelier.threads_here(old_path) == Atelier.threads_for(2) and Atelier.others_used(old_path) == 0)
+	DirAccess.remove_absolute(old_path)
+	DirAccess.remove_absolute(path)

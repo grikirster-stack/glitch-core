@@ -42,8 +42,9 @@ var color: int = 4
 var profile_path: String = ""
 ## Почему последняя клетка не вышилась ("" — вышилась).
 var last_note: String = ""
-## Сколько ниток у котика: подарок и катушки. Читается из профиля при открытии и после
-## покупки (refresh_threads), а не на каждую клетку.
+## Сколько ниток у этого рисунка: подарок и катушки минус те, что держат другие наряды
+## (Atelier.threads_here). Читается из профиля при открытии, после покупки и смены наряда
+## (refresh_threads), а не на каждую клетку.
 var threads_total: int = Atelier.GIFT
 ## Нитки света котика (маска Atelier.light_bit, из профиля): цвета, что светятся, помечены
 ## искоркой — и в палитре, и на холсте. Вшивают их в мире, за лепестки (LightThreads).
@@ -159,9 +160,21 @@ func load_profile(path: String = "") -> void:
 	queue_redraw()
 
 
-## Перечитать число ниток (после покупки катушки).
+## Перечитать число ниток (после покупки катушки и смены наряда).
 func refresh_threads() -> void:
-	threads_total = Atelier.threads(profile_path)
+	threads_total = Atelier.threads_here(profile_path)
+
+
+## Надеть наряд k (Atelier.wear): рисунок этого записан в его ячейку, на холсте — рисунок k.
+func wear(k: int) -> void:
+	_stroke = 0
+	_last_cell = -1
+	_dirty = false
+	cells = Atelier.wear(k, cells, profile_path)
+	last_note = ""
+	refresh_threads()
+	queue_redraw()
+	changed.emit()
 
 
 func grid_rect() -> Rect2:

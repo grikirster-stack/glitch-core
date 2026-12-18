@@ -5366,6 +5366,10 @@ msgid "В этой игре рисунки на котиках выключен�
 msgstr "Bu oyunda kedilerin üstündeki desenler kapalı"
 
 #: scripts/core/atelier.gd
+msgid "Все наряды уже твои"
+msgstr "Bütün kıyafetler zaten senin"
+
+#: scripts/core/atelier.gd
 msgid "Мимо холста"
 msgstr "Tuvalin dışında"
 
@@ -5376,6 +5380,10 @@ msgstr "İplik bitti: makara lazım"
 #: scripts/core/atelier.gd
 msgid "Ниток хватает на весь рисунок"
 msgstr "İplik bütün desene yetiyor"
+
+#: scripts/core/atelier.gd
+msgid "Ниток хватает на все наряды"
+msgstr "İplik bütün kıyafetlere yetiyor"
 
 #: scripts/core/atelier.gd
 msgid "Нужно %d рыбок, а у тебя %d"
@@ -17746,6 +17754,18 @@ msgid "До возврата, смена %d · %s"
 msgstr "Dönüşten önce, gün %d · %s"
 
 #: scripts/ui/main_menu.gd
+msgid "Ещё наряд — %d рыбок"
+msgstr "Bir kıyafet daha — %d balık"
+
+#: scripts/ui/main_menu.gd
+msgid "Ещё наряд — %d рыбок, а у тебя %d. Рыбки дают за задания котиков, птиц и ночи."
+msgstr "Bir kıyafet daha %d balık, sende %d var. Balık; kedilerin ve kuşların görevlerinden, gecelerden gelir."
+
+#: scripts/ui/main_menu.gd
+msgid "Ещё наряд — %d рыбок. Нажми «+» ещё раз — и он твой."
+msgstr "Bir kıyafet daha — %d balık. “+” tuşuna bir daha bas, senin olsun."
+
+#: scripts/ui/main_menu.gd
 msgid "Ещё спрашиваю «%s» — секунду…"
 msgstr "Hâlâ “%s” soruluyor — bir saniye…"
 
@@ -17897,7 +17917,7 @@ msgstr "Makara — %d balık (sende %d)"
 
 #: scripts/ui/main_menu.gd
 msgid "Катушка: +%d ниток за %d рыбок"
-msgstr "Makara: %d balığa +%d iplik"
+msgstr "Makara: +%d iplik, %d balık"
 
 #: scripts/ui/main_menu.gd
 msgid "Котик устаёт и хочет спать: лежанка, домик или прямо на земле."
@@ -17984,6 +18004,10 @@ msgid "Мурра — планета котиков. Копай, строй и �
 msgstr "Murra kedilerin gezegeni. Kaz, inşa et ve Murgrad'a yardım et!"
 
 #: scripts/ui/main_menu.gd
+msgid "Надеть наряд %d"
+msgstr "%d. kıyafeti giy"
+
+#: scripts/ui/main_menu.gd
 msgid "Нажмите «Готов», когда будете готовы"
 msgstr "Hazır olunca “Hazır”a basın"
 
@@ -17995,6 +18019,18 @@ msgstr "Geri"
 #: scripts/ui/main_menu.gd
 msgid "Найти игру"
 msgstr "Oyun bul"
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд"
+msgstr "Kıyafet"
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд %d из %d"
+msgstr "Kıyafet %d / %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд %d: свой рисунок, нитки общие на все наряды."
+msgstr "Kıyafet %d: kendi deseni var; iplik bütün kıyafetlerde ortak."
 
 #: scripts/ui/main_menu.gd
 msgid "Наряд не куплен — котик в прежнем виде."
@@ -18043,6 +18079,10 @@ msgstr "İplik: boşta %d / %d"
 #: scripts/ui/main_menu.gd
 msgid "Новый мир"
 msgstr "Yeni dünya"
+
+#: scripts/ui/main_menu.gd
+msgid "Новый наряд твой! Вышивай — нитки общие на все наряды."
+msgstr "Yeni kıyafet senin! İşle — iplik bütün kıyafetlerde ortak."
 
 #: scripts/ui/main_menu.gd
 msgid "Номер мира"

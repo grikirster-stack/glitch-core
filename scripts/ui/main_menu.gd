@@ -744,6 +744,15 @@ const GUIDE_OFFER: String = "Вышить по схеме"   # i18n: табли�
 ## Схема для вышивки на холсте: номер в Atelier.GUIDES, −1 — без схемы.
 var atelier_guide_button: Button
 var atelier_guide: int = -1
+## Наряды про запас (ADR-010, А3б; #1335): кнопки «1 · 2 · 3» на сцене с котиком, справа от
+## него, — колонка от них не растёт. Открытый наряд — надеть; «+» — следующий за рыбки: первое
+## нажатие называет цену, второе покупает. Подпись под кнопками — какой наряд на котике.
+const OUTFIT_BTN: float = 40.0
+const OUTFIT_GAP: float = 6.0
+var atelier_outfit_buttons: Array[Button] = []
+var atelier_outfit_label: Label
+## «+» нажали один раз: второе нажатие покупает наряд.
+var atelier_outfit_armed: bool = false
 
 
 func _build_atelier_screen() -> void:
@@ -776,6 +785,22 @@ func _build_atelier_screen() -> void:
 	atelier_preview.position = Vector2(ATELIER_SIDE_W * 0.5,
 			stage.custom_minimum_size.y - 4.0 - Avatar.SIZE.y * 0.5 * cat_scale)
 	stage.add_child(atelier_preview)
+	# Наряды: ряд кнопок в правом верхнем углу сцены, подпись — под ним.
+	var row_w: float = float(Atelier.OUTFITS) * OUTFIT_BTN + float(Atelier.OUTFITS - 1) * OUTFIT_GAP
+	for k in Atelier.OUTFITS:
+		var ob: Button = _button(str(k + 1))
+		ob.custom_minimum_size = Vector2(OUTFIT_BTN, OUTFIT_BTN)
+		ob.add_theme_font_size_override("font_size", 18)
+		ob.position = Vector2(ATELIER_SIDE_W - row_w + float(k) * (OUTFIT_BTN + OUTFIT_GAP), 0.0)
+		ob.size = Vector2(OUTFIT_BTN, OUTFIT_BTN)
+		ob.pressed.connect(atelier_outfit.bind(k))
+		stage.add_child(ob)
+		atelier_outfit_buttons.append(ob)
+	atelier_outfit_label = make_label("", 15, Color(0.75, 0.82, 0.95))
+	atelier_outfit_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	atelier_outfit_label.position = Vector2(ATELIER_SIDE_W - row_w - 8.0, OUTFIT_BTN + 4.0)
+	atelier_outfit_label.size = Vector2(row_w + 16.0, 22.0)
+	stage.add_child(atelier_outfit_label)
 	atelier_threads_label = make_label("", 17, Color(0.9, 0.93, 1.0))
 	side.add_child(atelier_threads_label)
 	atelier_fish_label = make_label("", 16, Color(1.0, 0.85, 0.55))
@@ -810,6 +835,7 @@ func _build_atelier_screen() -> void:
 
 func show_atelier() -> void:
 	atelier_clear_armed = false
+	atelier_outfit_armed = false
 	atelier_guide = -1
 	atelier_editor.guide = PackedByteArray()
 	atelier_editor.load_profile(profile_path)
@@ -825,12 +851,15 @@ func refresh_atelier() -> void:
 	var cells: PackedByteArray = atelier_editor.cells
 	var bought: int = Atelier.spools(profile_path)
 	var total: int = Atelier.threads_for(bought)
-	var free: int = maxi(0, total - Atelier.used(cells))
+	# Свободны нитки, которых не держит ни этот рисунок, ни другие наряды (threads_total).
+	var free: int = maxi(0, atelier_editor.threads_total - Atelier.used(cells))
 	atelier_threads_label.text = tr("Нитки: свободно %d из %d") % [free, total]
 	var fish: int = Profile.read_fish(profile_path)
 	atelier_fish_label.text = tr("Рыбки: %d") % fish
 	var price: int = Atelier.price_for(bought)
-	atelier_buy_button.visible = total < Atelier.CELLS
+	var wear: Vector2i = Atelier.outfit_state(profile_path)
+	var opened: int = wear.x
+	atelier_buy_button.visible = total < Atelier.CELLS * opened
 	atelier_buy_button.disabled = fish < price
 	atelier_buy_button.text = tr("Катушка: +%d ниток за %d рыбок") % [Atelier.SPOOL, price] if fish >= price \
 			else tr("Катушка — %d рыбок (есть %d)") % [price, fish]
@@ -849,7 +878,71 @@ func refresh_atelier() -> void:
 	elif note == "" and atelier_buy_button.visible and fish < price:
 		note = tr("Рыбки дают за задания котиков, птиц и ночи.")
 	atelier_note_label.text = note
+	_refresh_outfits(opened, wear.y)
 	_refresh_stitch(cells)
+
+
+## Кнопки нарядов: открытые — номера, носимый — цветом акцента; следующий — «+» с ценой в
+## подсказке, дальние — спрятаны. Подпись — какой наряд на котике.
+func _refresh_outfits(opened: int, worn: int) -> void:
+	for k in atelier_outfit_buttons.size():
+		var b: Button = atelier_outfit_buttons[k]
+		b.visible = k <= opened and k < Atelier.OUTFITS
+		if k < opened:
+			b.text = str(k + 1)
+			b.tooltip_text = tr("Надеть наряд %d") % (k + 1)
+			_style_outfit(b, k == worn)
+		else:
+			b.text = "+"
+			b.tooltip_text = tr("Ещё наряд — %d рыбок") % Atelier.OUTFIT_PRICES[mini(k, Atelier.OUTFITS - 1)]
+			_style_outfit(b, atelier_outfit_armed)
+	atelier_outfit_label.text = tr("Наряд %d из %d") % [worn + 1, opened] if opened > 1 else tr("Наряд")
+
+
+## Кнопка наряда: носимый (и «+», который ждёт второго нажатия) — в цвете акцента, остальные —
+## как все кнопки меню.
+func _style_outfit(b: Button, lit: bool) -> void:
+	if lit:
+		_style_primary(b)
+		return
+	for st in ["normal", "hover", "pressed", "focus"]:
+		b.remove_theme_stylebox_override(st)
+	b.remove_theme_color_override("font_color")
+
+
+## Нажали кнопку наряда k: открытый — надеть (рисунок этого записан в свою ячейку); «+» —
+## первое нажатие называет цену, второе покупает и сразу надевает новый, пустой наряд.
+func atelier_outfit(k: int) -> void:
+	atelier_clear_armed = false
+	var opened: int = Atelier.outfits(profile_path)
+	if k < opened:
+		atelier_outfit_armed = false
+		if k != Atelier.outfit(profile_path):
+			atelier_editor.commit()
+			atelier_editor.wear(k)
+			atelier_editor.last_note = tr("Наряд %d: свой рисунок, нитки общие на все наряды.") % (k + 1)
+		refresh_atelier()
+		return
+	var price: int = Atelier.outfit_price(profile_path)
+	var fish: int = Profile.read_fish(profile_path)
+	if not atelier_outfit_armed:
+		atelier_outfit_armed = fish >= price
+		atelier_editor.last_note = tr("Ещё наряд — %d рыбок. Нажми «+» ещё раз — и он твой.") % price if fish >= price \
+				else tr("Ещё наряд — %d рыбок, а у тебя %d. Рыбки дают за задания котиков, птиц и ночи.") % [price, fish]
+		refresh_atelier()
+		return
+	atelier_outfit_armed = false
+	var why: String = Atelier.buy_outfit(profile_path)
+	if why != "":
+		atelier_editor.last_note = why
+		refresh_atelier()
+		return
+	atelier_editor.commit()
+	atelier_editor.wear(opened)
+	atelier_editor.last_note = tr("Новый наряд твой! Вышивай — нитки общие на все наряды.")
+	refresh_atelier()
+	if wallet_label != null:
+		wallet_label.text = tr("Рыбки: %d — за задания котиков, птиц и ночи") % Profile.read_fish(profile_path)
 
 
 ## Котики в превью меню носят рисунок: тот, что в профиле, или тот, что сейчас в редакторе.
@@ -867,6 +960,7 @@ func _refresh_stitch(cells: PackedByteArray = PackedByteArray()) -> void:
 
 
 func atelier_buy() -> void:
+	atelier_outfit_armed = false
 	var why: String = Atelier.buy_spool(profile_path)
 	atelier_editor.refresh_threads()
 	atelier_editor.last_note = why if why != "" else tr("Катушка твоя: +%d ниток.") % Atelier.SPOOL
@@ -890,6 +984,7 @@ func atelier_next_guide() -> void:
 
 ## «Распороть всё»: первое нажатие спрашивает, второе распарывает. Нитки возвращаются.
 func atelier_clear() -> void:
+	atelier_outfit_armed = false
 	if not atelier_clear_armed:
 		atelier_clear_armed = true
 		refresh_atelier()
