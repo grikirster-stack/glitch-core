@@ -17,6 +17,10 @@ extends RefCounted
 ## нашивку нитку света — клетки её цветов ночью и в шахте не темнеют. Какие нитки есть — маска
 ## в профиле, рядом с рисунком; по сети она едет в той же записи игрока.
 ##
+## Блестящие нитки (ADR-010, А3б; #1340): их покупают в ателье за рыбки. Нитка — на три цвета
+## палитры: клетки этих цветов блестят — по рисунку пробегает блик и вспыхивают искорки. Ночью они
+## не светятся (это нитки света), но одно другому не мешает. Маска — тоже в профиле и в записи игрока.
+##
 ## По сети (этап А2): рисунок уходит хосту в приветствии той же записью, что лежит в
 ## профиле, хост раздаёт его всем в списке игроков. Хозяин игры может рисунки выключить
 ## (флаг --patterns=off или настройка «Рисунки других котиков» на его устройстве): тогда их
@@ -78,6 +82,34 @@ const GLOW_RATE: float = 2.6
 const RAINBOW_MIX: float = 0.42
 const RAINBOW_STEP: float = 0.07
 const RAINBOW_RATE: float = 0.22
+## Блестящие нитки: номер нитки 1…SHINE_KINDS, у котика — маска, бит (номер − 1), shine_bit. Каждая
+## — на три цвета палитры, все пятнадцать цветов разобраны ровно по одному разу: какой цвет ни
+## выбери, у него есть своя блестящая нитка.
+const SHINE_KINDS: int = 5
+const SHINE_COLORS: Array = [[], [6, 5, 14], [1, 3, 2], [4, 13, 15], [7, 8, 9], [10, 11, 12]]
+# i18n: таблица
+const SHINE_NAMES: Array[String] = ["", "золотая", "серебряная", "рубиновая", "изумрудная", "сапфировая"]
+## Цвет блика: у золота тёплый, у серебра белый, у камней — в свой оттенок.
+const SHINE_TINTS: Array[Color] = [Color.WHITE, Color("#FFF0B0"), Color("#FFFFFF"), Color("#FFD2DE"),
+		Color("#D2FFE0"), Color("#D6E6FF")]
+## Цена: первая блестящая нитка — SHINE_PRICE рыбок, каждая следующая на SHINE_STEP дороже, в
+## любом порядке: 50, 75, 100, 125, 150 — все пять 500 рыбок (§ 2: «редкие цвета по 50–150»).
+const SHINE_PRICE: int = 50
+const SHINE_STEP: int = 25
+## Блик: раз в SHINE_PERIOD секунд полоса шириной SHINE_BAND клеток пробегает рисунок наискосок
+## — за долю периода SHINE_SWEEP_SHARE, остальное время рисунок отдыхает; в её середине цвет на
+## SHINE_SWEEP ушёл к цвету блика.
+const SHINE_PERIOD: float = 2.6
+const SHINE_SWEEP_SHARE: float = 0.4
+const SHINE_BAND: float = 1.6
+const SHINE_SWEEP: float = 0.6
+## Искорки: каждая клетка вспыхивает раз в 1 / SHINE_TWINKLE секунд, у каждой своя фаза; вспышка
+## длится долю SHINE_SPARK этого времени. На сердечке в тридцать клеток так горят две-три разом.
+const SHINE_TWINKLE: float = 0.4
+const SHINE_SPARK: float = 0.08
+const SHINE_SPARK_MIX: float = 0.9
+## Пайетки: соседние клетки наискосок через одну светлее и темнее — ткань с блёстками не гладкая.
+const SHINE_GRAIN: float = 0.1
 ## Схемы для вышивки: готовые рисунки-подсказки. Схема сама ничего не вышивает — на
 ## холсте редактора она лежит канвой: в клетке бледная точка того цвета, каким её вышить.
 ## Ряды сверху вниз, знак на клетку: точка — пусто, иначе цифра палитры (как в записи).
@@ -215,17 +247,19 @@ static func used(cells: PackedByteArray) -> int:
 	return n
 
 
-## Полоски рисунка для рисования: [x, y, длина, номер цвета, свечение Glow] — соседние клетки
-## одного цвета в ряду сливаются в одну полоску. Котик рисуется каждый кадр: шестьдесят четыре
-## квадратика на героя — это лишнее, полосок обычно втрое меньше. light — нитки света котика
-## (маска light_bit): полоска цвета, который зажигает его нитка, светится, а с радужной ниткой
-## переливается весь рисунок.
-static func runs(cells: PackedByteArray, light: int = 0) -> Array:
+## Полоски рисунка для рисования: [x, y, длина, номер цвета, свечение Glow, блестящая нитка] —
+## соседние клетки одного цвета в ряду сливаются в одну полоску. Котик рисуется каждый кадр:
+## шестьдесят четыре квадратика на героя — это лишнее, полосок обычно втрое меньше. light — нитки
+## света котика (маска light_bit): полоска цвета, который зажигает его нитка, светится, а с
+## радужной ниткой переливается весь рисунок. shine — блестящие нитки (маска shine_bit): у
+## полоски их цвета последнее поле — номер нитки (по нему цвет блика), у остальных — 0.
+static func runs(cells: PackedByteArray, light: int = 0, shine: int = 0) -> Array:
 	var out: Array = []
 	if cells.size() != CELLS:
 		return out
 	var lit: int = lit_colors(light)
 	var rainbow: bool = light_has(light, LIGHT_RAINBOW)
+	var shiny: int = shiny_colors(shine)
 	for y in H:
 		var x: int = 0
 		while x < W:
@@ -237,7 +271,7 @@ static func runs(cells: PackedByteArray, light: int = 0) -> Array:
 			while x < W and int(cells[y * W + x]) == c:
 				x += 1
 			var glow: int = Glow.RAINBOW if rainbow else (Glow.LIT if ((lit >> c) & 1) != 0 else Glow.NONE)
-			out.append([x0, y, x - x0, c, glow])
+			out.append([x0, y, x - x0, c, glow, shine_of_color(c) if ((shiny >> c) & 1) != 0 else 0])
 	return out
 
 
@@ -259,7 +293,7 @@ static func run_rect(torso: Rect2, f: int, run: Array) -> Rect2:
 ## amb — чем мир сейчас затемнён (цвет CanvasModulate; в меню затемнения нет — белый): полоски,
 ## что светятся, рисуются во столько же раз ярче — ночь умножает обратно, и нитка света выходит
 ## в своём цвете при любом времени суток (тот же приём, что у слоя Emission). t — время, с:
-## свечение дышит, радужная нитка переливается.
+## свечение дышит, радужная нитка переливается, по блестящей бежит блик.
 static func draw(canvas: CanvasItem, torso: Rect2, f: int, runs_list: Array, flash: float = 0.0,
 		amb: Color = Color.WHITE, t: float = 0.0) -> void:
 	for run in runs_list:
@@ -267,16 +301,22 @@ static func draw(canvas: CanvasItem, torso: Rect2, f: int, runs_list: Array, fla
 		if not r.has_area():
 			continue
 		var glow: int = int(run[4]) if run.size() > 4 else Glow.NONE
+		var shine: int = int(run[5]) if run.size() > 5 else 0
 		var col: Color = PALETTE[int(run[3]) & 15]
-		if glow == Glow.RAINBOW:
-			# По клетке: у каждой свой оттенок радуги — полоска одного цвета иначе не переливалась бы.
+		if glow == Glow.LIT:
+			col = col.lightened(GLOW_PULSE * (0.5 + 0.5 * sin(t * GLOW_RATE + float(run[0]) * 0.9 + float(run[1]) * 0.6)))
+		if glow == Glow.RAINBOW or shine != 0:
+			# По клетке: у каждой свой оттенок радуги и свой блеск — полоска одного цвета иначе не
+			# переливалась бы и не искрилась.
 			for i in int(run[2]):
 				var cell: Rect2 = Rect2(r.position.x + float(i), r.position.y, 1.0, 1.0)
 				var cx: int = int(run[0]) + (i if f >= 0 else int(run[2]) - 1 - i)
-				canvas.draw_rect(cell, unlit(_flashed(rainbow_color(col, cx, int(run[1]), t), flash), amb))
+				var c: Color = rainbow_color(col, cx, int(run[1]), t) if glow == Glow.RAINBOW else col
+				if shine != 0:
+					c = shine_color(c, shine, cx, int(run[1]), t)
+				c = _flashed(c, flash)
+				canvas.draw_rect(cell, unlit(c, amb) if glow != Glow.NONE else c)
 			continue
-		if glow == Glow.LIT:
-			col = col.lightened(GLOW_PULSE * (0.5 + 0.5 * sin(t * GLOW_RATE + float(run[0]) * 0.9 + float(run[1]) * 0.6)))
 		col = _flashed(col, flash)
 		canvas.draw_rect(r, unlit(col, amb) if glow == Glow.LIT else col)
 
@@ -295,6 +335,29 @@ static func unlit(col: Color, amb: Color) -> Color:
 static func rainbow_color(col: Color, x: int, y: int, t: float) -> Color:
 	var hue: float = fposmod(float(x + y) * RAINBOW_STEP - t * RAINBOW_RATE, 1.0)
 	return col.lerp(Color.from_hsv(hue, 0.65, 1.0), RAINBOW_MIX)
+
+
+## Цвет клетки (x, y), вышитой блестящей ниткой kind, в момент t: пайетки (через клетку светлее и
+## темнее), блик наискосок и искорка этой клетки — оба уводят цвет к цвету блика нитки.
+static func shine_color(col: Color, kind: int, x: int, y: int, t: float) -> Color:
+	var out: Color = col.lightened(SHINE_GRAIN) if (x + y) % 2 == 0 else col.darkened(SHINE_GRAIN * 0.5)
+	var k: float = shine_sweep(x, y, t) * SHINE_SWEEP
+	k = maxf(k, shine_spark(x, y, t) * SHINE_SPARK_MIX)
+	return out.lerp(SHINE_TINTS[clampi(kind, 0, SHINE_KINDS)], k)
+
+
+## Блик в клетке (x, y) в момент t: 1 — середина полосы прямо на клетке, 0 — полосы рядом нет.
+static func shine_sweep(x: int, y: int, t: float) -> float:
+	var span: float = float(W + H) + SHINE_BAND * 2.0
+	var band: float = fposmod(t, SHINE_PERIOD) / (SHINE_PERIOD * SHINE_SWEEP_SHARE) * span - SHINE_BAND
+	return clampf(1.0 - absf(float(x + y) - band) / SHINE_BAND, 0.0, 1.0)
+
+
+## Искорка клетки (x, y) в момент t: 1 — вспыхнула, гаснет до 0 за долю SHINE_SPARK своего круга.
+## Фаза у клетки своя (золотое сечение разносит соседей), поэтому вспыхивают вразнобой.
+static func shine_spark(x: int, y: int, t: float) -> float:
+	var phase: float = fposmod(t * SHINE_TWINKLE + float(x * 37 + y * 101) * 0.618034, 1.0)
+	return 1.0 - phase / SHINE_SPARK if phase < SHINE_SPARK else 0.0
 
 
 # ------------------------------------------------------------------ НИТКИ СВЕТА
@@ -358,6 +421,83 @@ static func light_colors_text(kind: int) -> String:
 	if names.size() == 2:
 		return Tr.f("{a} и {b}", {"a": names[0], "b": names[1]})
 	return names[0] if names.size() == 1 else ""
+
+
+# ------------------------------------------------------------------ БЛЕСТЯЩИЕ НИТКИ
+
+## Бит блестящей нитки kind в маске (0 — такой нитки нет).
+static func shine_bit(kind: int) -> int:
+	return 1 << (kind - 1) if kind >= 1 and kind <= SHINE_KINDS else 0
+
+
+static func shine_has(mask: int, kind: int) -> bool:
+	return shine_bit(kind) != 0 and (mask & shine_bit(kind)) != 0
+
+
+## Сколько блестящих ниток в маске.
+static func shine_count(mask: int) -> int:
+	var n: int = 0
+	for kind in range(1, SHINE_KINDS + 1):
+		if shine_has(mask, kind):
+			n += 1
+	return n
+
+
+## Чужая маска блестящих ниток (из сети, из флага) — в свою: лишние биты долой.
+static func shine_clean(mask: int) -> int:
+	return mask & ((1 << SHINE_KINDS) - 1)
+
+
+## Имя блестящей нитки на языке игрока: «золотая».
+static func shine_name(kind: int) -> String:
+	return Tr.s(SHINE_NAMES[kind]) if kind >= 1 and kind <= SHINE_KINDS else ""
+
+
+## Какие цвета палитры блестят у котика с нитками mask: бит — номер цвета.
+static func shiny_colors(mask: int) -> int:
+	var out: int = 0
+	for kind in range(1, SHINE_KINDS + 1):
+		if shine_has(mask, kind):
+			for c in SHINE_COLORS[kind]:
+				out |= 1 << int(c)
+	return out
+
+
+## Блестящая нитка цвета палитры color (0 — ластик: у пустой клетки нитки нет).
+static func shine_of_color(color: int) -> int:
+	for kind in range(1, SHINE_KINDS + 1):
+		if (SHINE_COLORS[kind] as Array).has(color):
+			return kind
+	return 0
+
+
+## Какие цвета блестят с ниткой kind, словами: «жёлтый, оранжевый и коричневый».
+static func shine_colors_text(kind: int) -> String:
+	var names: PackedStringArray = PackedStringArray()
+	for c in (SHINE_COLORS[kind] as Array if kind >= 1 and kind <= SHINE_KINDS else []):
+		names.append(Tr.s(PALETTE_NAMES[int(c)]))
+	if names.size() == 3:
+		return Tr.f("{a}, {b} и {c}", {"a": names[0], "b": names[1], "c": names[2]})
+	return ", ".join(names)
+
+
+## Цена блестящей нитки, когда n уже куплено, рыбок.
+static func shine_price_for(n: int) -> int:
+	return SHINE_PRICE + SHINE_STEP * maxi(0, n)
+
+
+## Цена следующей блестящей нитки, рыбок; 0 — все уже куплены.
+static func shine_price(path: String = "") -> int:
+	var n: int = shine_count(read_shine(path))
+	return shine_price_for(n) if n < SHINE_KINDS else 0
+
+
+## Сколько рыбок стоят все блестящие нитки.
+static func shine_price_all() -> int:
+	var n: int = 0
+	for k in SHINE_KINDS:
+		n += shine_price_for(k)
+	return n
 
 
 # ------------------------------------------------------------------ ПРОФИЛЬ
@@ -526,6 +666,41 @@ static func write_light(mask: int, path: String = "") -> void:
 	Profile.fetch(cfg, _path(path))
 	cfg.set_value(SECTION, "light", light_clean(mask))
 	Profile.store(cfg, _path(path))
+
+
+## Блестящие нитки котика из профиля: маска shine_bit (0 — ни одной).
+static func read_shine(path: String = "") -> int:
+	var cfg: ConfigFile = ConfigFile.new()
+	if Profile.fetch(cfg, _path(path)) != OK:
+		return 0
+	var v: Variant = cfg.get_value(SECTION, "shine", 0)
+	return shine_clean(int(v)) if v is int else 0
+
+
+static func write_shine(mask: int, path: String = "") -> void:
+	var cfg: ConfigFile = ConfigFile.new()
+	Profile.fetch(cfg, _path(path))
+	cfg.set_value(SECTION, "shine", shine_clean(mask))
+	Profile.store(cfg, _path(path))
+
+
+## Купить блестящую нитку kind за рыбки: она в профиле насовсем, во всех мирах и на всех нарядах.
+## "" — куплена; иначе почему нет (кошелёк не тронут).
+static func buy_shine(kind: int, path: String = "") -> String:
+	var bit: int = shine_bit(kind)
+	if bit == 0:
+		return Tr.s("Такой блестящей нитки нет")
+	var had: int = read_shine(path)
+	if (had & bit) != 0:
+		return Tr.f("{name} нитка у тебя уже есть", {"name": Tr.cap(shine_name(kind))})
+	var price: int = shine_price_for(shine_count(had))
+	var have: int = Profile.read_fish(_path(path))
+	if have < price:
+		return Tr.s("Нужно %d рыбок, а у тебя %d") % [price, have]
+	if not Profile.spend_fish(price, _path(path)):
+		return Tr.s("Рыбки не списались — попробуй ещё раз")
+	write_shine(had | bit, path)
+	return ""
 
 
 ## Вшить нитку света kind: она остаётся в профиле насовсем — во всех мирах. true — нитка

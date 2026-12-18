@@ -204,7 +204,9 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			# просит каждая.
 			"atelier": {"cells": Atelier.CELLS, "spool": Atelier.SPOOL, "gift": Atelier.GIFT,
 				"prices": _spool_prices(), "guides": _guide_threads(),
-				"outfits": Atelier.OUTFIT_PRICES, "wardrobe": _spool_prices(Atelier.OUTFITS)},
+				"outfits": Atelier.OUTFIT_PRICES, "wardrobe": _spool_prices(Atelier.OUTFITS),
+				# Блестящие нитки (А3б, § 7б): цены по счёту купленных и цвета каждой нитки.
+				"shine": _shine_prices(), "shine_names": _shine_names()},
 			# Шахты и гель соседа (ADR-009 § 21): клеток геля за ходку, секунд между ходками и до
 			# всхода; как медленно он копает (с на единицу твёрдости), сколько несёт за ходку и
 			# сколько клеток в шахте под постом и во всех его шахтах.
@@ -236,6 +238,22 @@ static func _spool_prices(outfits: int = 1) -> Array:
 	while Atelier.threads_for(n) < Atelier.CELLS * outfits and n < 64:
 		out.append(Atelier.price_for(n))
 		n += 1
+	return out
+
+
+## Блестящие нитки ателье: цена каждой следующей по порядку покупки (в любом порядке ниток).
+static func _shine_prices() -> Array:
+	var out: Array = []
+	for n in Atelier.SHINE_KINDS:
+		out.append(Atelier.shine_price_for(n))
+	return out
+
+
+## Блестящие нитки: [имя, цвета словами] — по номеру нитки.
+static func _shine_names() -> Array:
+	var out: Array = []
+	for kind in range(1, Atelier.SHINE_KINDS + 1):
+		out.append([String(Atelier.SHINE_NAMES[kind]), Atelier.shine_colors_text(kind)])
 	return out
 
 

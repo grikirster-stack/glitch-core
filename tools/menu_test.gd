@@ -1716,6 +1716,7 @@ class Runner extends Node:
 				"масштаб %.2f" % float(phone.menu_scale))
 		phone.queue_free()
 		_check_outfits(atelier, path)
+		_check_shine(atelier, path)
 		get_tree().root.get_node("Net").local_profile = net_profile0
 		DirAccess.remove_absolute(path)
 
@@ -1764,6 +1765,81 @@ class Runner extends Node:
 				and menu.atelier_threads_label.text == "Нитки: свободно 30 из 32"
 				and is_equal_approx(page.get_combined_minimum_size().x, wide0) and not (menu.preview.chest as Array).is_empty(),
 				"%s · %s" % [menu.atelier_outfit_label.text, menu.atelier_threads_label.text])
+		menu.queue_free()
+
+	## Блестящие нитки (ADR-010, А3б, § 7б; #1340): кнопка с блёсткой слева от котика — про цвет,
+	## выбранный на палитре: первое нажатие — нитка, её цвета и цена, второе — покупка. Профиль path —
+	## после нарядов: рыбок 105, носится первый наряд (жёлтая клетка 27), нитки света — красная и белая.
+	func _check_shine(atelier: GDScript, path: String) -> void:
+		var menu = load(MENU_SCENE).instantiate()
+		menu.set("profile_path", path)
+		menu.set("compact", 0)
+		add_child(menu)
+		menu.atelier_button.pressed.emit()
+		var ed = menu.atelier_editor
+		var page: Control = menu.screens["atelier"]
+		var sb: Button = menu.atelier_shine_button
+		var label: Label = menu.atelier_shine_label
+		var tall0: float = page.get_combined_minimum_size().y
+		_ok("блёстки: кнопка в левом верхнем углу сцены с котиком, подпись «Блёстки» не заходит на котика",
+				sb.is_visible_in_tree() and sb.position == Vector2.ZERO and sb.get_parent() == (menu.atelier_outfit_buttons[0] as Button).get_parent()
+				and label.text == "Блёстки" and label.position.x + label.size.x <= menu.atelier_preview.position.x - 40.0
+				and int(atelier.read_shine(path)) == 0 and Profile.read_fish(path) == 105 and tall0 <= 700.0,
+				"«%s», правый край подписи %.0f, котик %.0f; %.0f px" % [label.text, label.position.x + label.size.x,
+				menu.atelier_preview.position.x, tall0])
+		ed.press(ed.swatch_rect(0).get_center())
+		sb.pressed.emit()
+		_ok("ластик и блёстка: сказано, что нитка у каждого цвета своя; ничего не куплено",
+				menu.atelier_note_label.text.begins_with("Блестящие нитки — за рыбки, у каждого цвета есть своя.")
+				and int(menu.atelier_shine_armed) == 0 and Profile.read_fish(path) == 105, menu.atelier_note_label.text)
+		ed.press(ed.swatch_rect(4).get_center())
+		var tip: String = sb.tooltip_text
+		var cleared: bool = menu.atelier_note_label.text == ""
+		sb.pressed.emit()
+		var offer: String = menu.atelier_note_label.text
+		_ok("красный: подсказка и первое нажатие называют рубиновую нитку, её цвета и цену; кнопка ждёт второго нажатия",
+				cleared and tip == "Рубиновая нитка — 50 рыбок: красный, розовый и персиковый заблестят"
+				and offer == "Рубиновая нитка — 50 рыбок: красный, розовый и персиковый заблестят. Нажми ещё раз — и она твоя."
+				and int(menu.atelier_shine_armed) == 3 and sb.has_theme_stylebox_override("normal") and Profile.read_fish(path) == 105,
+				"%s · %s" % [tip, offer])
+		ed.press(ed.swatch_rect(6).get_center())
+		_ok("выбрали жёлтый — вопрос про рубиновую снят, слова убраны", int(menu.atelier_shine_armed) == 0
+				and menu.atelier_note_label.text == "" and not sb.has_theme_stylebox_override("normal"), menu.atelier_note_label.text)
+		ed.press(ed.swatch_rect(4).get_center())
+		sb.pressed.emit()
+		sb.pressed.emit()
+		var granted: String = menu.atelier_note_label.text
+		_ok("второе нажатие: рубиновая твоя — 50 рыбок списаны, нитка в профиле, на палитре блик, подпись «Блёстки: 1 из 5»",
+				granted == "Рубиновая нитка твоя! Красный, розовый и персиковый блестят. Вышей этими цветами — и рисунок заблестит."
+				and Profile.read_fish(path) == 55 and int(atelier.read_shine(path)) == 4 and bool(ed.shines(4)) and bool(ed.shines(13))
+				and not bool(ed.shines(6)) and label.text == "Блёстки: 1 из 5"
+				and menu.atelier_editor._color_label.text == "Цвет: красный · светится · блестит"
+				and ed.swatch_rect(4).encloses(ed.sheen_rect(ed.swatch_rect(4))), granted)
+		sb.pressed.emit()
+		_ok("ещё раз — «уже твоя», рыбки целы", menu.atelier_note_label.text == "Рубиновая нитка уже твоя: красный, розовый и персиковый блестят."
+				and Profile.read_fish(path) == 55, menu.atelier_note_label.text)
+		ed.press(ed.cell_rect(0).get_center())
+		ed.release()
+		var shiny_run: bool = false
+		for run in menu.atelier_preview.chest:
+			shiny_run = shiny_run or (int(run[3]) == 4 and int(run[5]) == 3 and int(run[4]) == int(atelier.Glow.LIT))
+		_ok("вышил красным — котик в превью блестит (и светится: красная нитка света)", shiny_run
+				and int(atelier.read(path)[0]) == 4, str(menu.atelier_preview.chest))
+		ed.press(ed.swatch_rect(6).get_center())
+		sb.pressed.emit()
+		_ok("жёлтый: золотая — вторая, 75 рыбок, а у котика 55 — сказано, откуда рыбки; не куплена",
+				menu.atelier_note_label.text == "Золотая нитка — 75 рыбок, а у тебя 55. Рыбки дают за задания котиков, птиц и ночи."
+				and int(menu.atelier_shine_armed) == 0 and int(atelier.read_shine(path)) == 4,
+				menu.atelier_note_label.text)
+		_ok("слова блестящих ниток — до трёх строк: страница не выросла", is_equal_approx(page.get_combined_minimum_size().y, tall0),
+				"%.0f px (было %.0f)" % [page.get_combined_minimum_size().y, tall0])
+		menu.atelier_done()
+		var net: Node = get_tree().root.get_node("Net")
+		var lobby: Array = menu._lobby_stitch({"peer": net.my_id(), "chest": "4".repeat(int(atelier.CELLS)), "shine": 4})
+		_ok("блестящие нитки — в профиле для сети и в лобби", int(net.local_profile.get("shine", -1)) == 4
+				and not lobby.is_empty() and int(lobby[0][5]) == 3
+				and int(menu._lobby_stitch({"peer": net.my_id(), "chest": "4".repeat(int(atelier.CELLS))})[0][5]) == 0,
+				str(net.local_profile.get("shine", -1)))
 		menu.queue_free()
 
 	# --- «Звать на телефон» (ADR-018 § 2.6): выключатель в нижнем ряду настроек рядом с «Язык» —

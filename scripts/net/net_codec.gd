@@ -187,19 +187,20 @@ static func frame_payload(data: PackedByteArray) -> PackedByteArray:
 
 
 # ------------------------------------------------------------------ РУКОПОЖАТИЕ (auth)
-## hello: {proto, build, uid, nick, look, skills, chest, light}; welcome: {ok, reason, seed, slot,
-## session_name, nick}. Словари простых типов — var_to_bytes без объектов.
+## hello: {proto, build, uid, nick, look, skills, chest, light, shine}; welcome: {ok, reason, seed,
+## slot, session_name, nick}. Словари простых типов — var_to_bytes без объектов.
 
 const HELLO_FIELDS: Dictionary = {"proto": TYPE_INT, "build": TYPE_STRING, "uid": TYPE_INT,
 		"nick": TYPE_STRING, "look": TYPE_INT,
 		"skills": TYPE_INT,     # навыки котика (Skills.pack, PROTO 43)
 		"chest": TYPE_STRING,   # рисунок из ателье (Atelier.encode, "" — нет; PROTO 83)
-		"light": TYPE_INT}      # нитки света на нём (маска Atelier.light_bit; PROTO 103)
+		"light": TYPE_INT,      # нитки света на нём (маска Atelier.light_bit; PROTO 103)
+		"shine": TYPE_INT}      # блестящие нитки на нём (маска Atelier.shine_bit; PROTO 154)
 ## Поля приветствия, без которых хост его всё равно читает (значение — ноль): их нет у игры
 ## старше, чем они сами. Старая игра стучится в обновлённый мир и пробой «Наших миров», и входом —
 ## ей надо ответить «версии разные» (меню скажет «обнови игру»), а не «неверное рукопожатие».
 ## Новое поле приветствия дописывать и сюда.
-const HELLO_OPTIONAL: Array = ["light"]
+const HELLO_OPTIONAL: Array = ["light", "shine"]
 const WELCOME_FIELDS: Dictionary = {"ok": TYPE_BOOL, "reason": TYPE_STRING, "seed": TYPE_INT,
 		"slot": TYPE_INT, "session_name": TYPE_STRING, "nick": TYPE_STRING,
 		"mission": TYPE_STRING,   # ADR-004: id главы кампании ("" — свободная игра)
@@ -276,11 +277,12 @@ static func _unpick(b: PackedByteArray, fields: Dictionary, max_size: int = HELL
 
 # ------------------------------------------------------------------ СПИСОК ИГРОКОВ
 ## u8 n + n × (u8 slot, u32 peer, s64 uid, u16 look, u8 len, ник UTF-8, u8 m, m байт рисунка,
-## u8 нитки света, u8 k, k знаков метки).
-## list — массив {slot, peer, uid, look, nick, chest, light, tag}. Рисунок из ателье (PROTO 83): в
-## списке — Atelier.pack, m = 0 (нет) или Atelier.WIRE_BYTES; в словаре — запись
+## u8 нитки света, u8 блестящие нитки, u8 k, k знаков метки).
+## list — массив {slot, peer, uid, look, nick, chest, light, shine, tag}. Рисунок из ателье (PROTO
+## 83): в списке — Atelier.pack, m = 0 (нет) или Atelier.WIRE_BYTES; в словаре — запись
 ## Atelier.encode, как в профиле и в приветствии. Нитки света на рисунке (PROTO 103) — маска
-## Atelier.light_bit. Метка игрока (PROTO 96, PlayerTag): k = 0 (нет) или PlayerTag.LEN.
+## Atelier.light_bit, блестящие (PROTO 154) — Atelier.shine_bit. Метка игрока (PROTO 96,
+## PlayerTag): k = 0 (нет) или PlayerTag.LEN.
 
 static func encode_roster(list: Array) -> PackedByteArray:
 	var s: StreamPeerBuffer = StreamPeerBuffer.new()
@@ -297,6 +299,7 @@ static func encode_roster(list: Array) -> PackedByteArray:
 		if not stitch.is_empty():
 			s.put_data(stitch)
 		s.put_u8(Atelier.light_clean(int(e.get("light", 0))))
+		s.put_u8(Atelier.shine_clean(int(e.get("shine", 0))))
 		var tag: String = String(e.get("tag", ""))
 		_put_str8(s, tag if PlayerTag.valid(tag) else "")
 	return s.data_array
@@ -324,10 +327,11 @@ static func decode_roster(b: PackedByteArray):
 		if s.get_available_bytes() < 1:
 			return null
 		var m: int = s.get_u8()
-		if (m != 0 and m != Atelier.WIRE_BYTES) or s.get_available_bytes() < m + 1:
+		if (m != 0 and m != Atelier.WIRE_BYTES) or s.get_available_bytes() < m + 2:
 			return null
 		e["chest"] = Atelier.encode(Atelier.unpack(s.get_data(m)[1])) if m > 0 else ""
 		e["light"] = Atelier.light_clean(s.get_u8())
+		e["shine"] = Atelier.shine_clean(s.get_u8())
 		var tag = _get_str8(s)
 		if tag == null or (String(tag) != "" and not PlayerTag.valid(String(tag))):
 			return null
@@ -1268,7 +1272,7 @@ static func schema_sample() -> PackedByteArray:
 	# i18n: нет — образцы кадров для хэша схемы (tools/net_test.gd): слова в них не для игрока
 	var parts: Array = [
 		encode_hello({"proto": 1, "build": "dev", "uid": 123456789012, "nick": "Аня", "look": 0x1234,
-				"chest": "04400440414444444444444404444440004444000004400000000000", "light": 0x85}),
+				"chest": "04400440414444444444444404444440004444000004400000000000", "light": 0x85, "shine": 0x15}),
 		encode_welcome({"ok": true, "reason": "", "seed": 31337, "slot": 1,
 				"session_name": "Экспедиция", "nick": "Аня 2", "mission": "siege", "biome": "snow"}),
 		encode_rocket({"b": "snow", "rc": Vector2i(3, 4), "cd": 9.5}),
@@ -1276,7 +1280,7 @@ static func schema_sample() -> PackedByteArray:
 		encode_travel(0, "snow", 24652, ["kosmo.example.org:31337"], "Космосклон"),
 		encode_roster([{"slot": 0, "peer": 1, "uid": -5, "look": 7, "nick": "Хост"},
 				{"slot": 1, "peer": 2, "uid": 0, "look": 0x0240, "nick": "Аня",
-				"chest": "04400440414444444444444404444440004444000004400000000000", "light": 0x85,
+				"chest": "04400440414444444444444404444440004444000004400000000000", "light": 0x85, "shine": 0x15,
 				"tag": "0123456789ab"}]),
 		encode_cells(PackedInt32Array([0, 115199]), PackedByteArray([3, 9])),
 		encode_machine_add({"kind": "belt", "cell": Vector2i(3, 4)}),

@@ -5362,6 +5362,15 @@ msgid "{a} и {b}"
 msgstr "{a} ve {b}"
 
 #: scripts/core/atelier.gd
+#: scripts/core/dna.gd
+msgid "{a}, {b} и {c}"
+msgstr "{a}, {b} ve {c}"
+
+#: scripts/core/atelier.gd
+msgid "{name} нитка у тебя уже есть"
+msgstr "{name} zaten sende"
+
+#: scripts/core/atelier.gd
 msgid "В этой игре рисунки на котиках выключены"
 msgstr "Bu oyunda kedilerin üstündeki desenler kapalı"
 
@@ -5392,6 +5401,10 @@ msgstr "%d balık lazım, sende %d var"
 #: scripts/core/atelier.gd
 msgid "Рыбки не списались — попробуй ещё раз"
 msgstr "Balıklar düşülmedi — bir daha dene"
+
+#: scripts/core/atelier.gd
+msgid "Такой блестящей нитки нет"
+msgstr "Böyle bir simli iplik yok"
 
 #: scripts/core/atelier.gd
 msgid "белая"
@@ -5440,6 +5453,14 @@ msgstr "yeşil"
 #: scripts/machines/light_bud.gd
 msgid "зелёный"
 msgstr "yeşil"
+
+#: scripts/core/atelier.gd
+msgid "золотая"
+msgstr "altın iplik"
+
+#: scripts/core/atelier.gd
+msgid "изумрудная"
+msgstr "zümrüt iplik"
 
 #: scripts/core/atelier.gd
 msgid "коричневый"
@@ -5499,8 +5520,16 @@ msgid "розовый"
 msgstr "pembe"
 
 #: scripts/core/atelier.gd
+msgid "рубиновая"
+msgstr "yakut iplik"
+
+#: scripts/core/atelier.gd
 msgid "салатовый"
 msgstr "açık yeşil"
+
+#: scripts/core/atelier.gd
+msgid "сапфировая"
+msgstr "safir iplik"
 
 #: scripts/core/atelier.gd
 #: scripts/machines/stall.gd
@@ -5509,6 +5538,10 @@ msgid "сердечко"
 msgid_plural "сердечек"
 msgstr[0] "kalp"
 msgstr[1] "kalp"
+
+#: scripts/core/atelier.gd
+msgid "серебряная"
+msgstr "gümüş iplik"
 
 #: scripts/core/atelier.gd
 msgid "серый"
@@ -6615,10 +6648,6 @@ msgstr "Şubat"
 #: scripts/core/daily_world.gd
 msgid "января"
 msgstr "Ocak"
-
-#: scripts/core/dna.gd
-msgid "{a}, {b} и {c}"
-msgstr "{a}, {b} ve {c}"
 
 #: scripts/core/editor_palette.gd
 msgid "%s — с твоей ДНК"
@@ -8647,6 +8676,59 @@ msgstr "bu bir kayıt dosyası değil"
 #: scripts/ui/main_menu.gd
 msgid "записи нет"
 msgstr "girdi yok"
+
+#: scripts/core/shine_threads.gd
+msgid "{name} нитка твоя! {colors} блестят."
+msgstr "{name} senin! {colors} parıldıyor."
+
+#: scripts/core/shine_threads.gd
+msgid "{name} нитка твоя: {colors} блестят"
+msgstr "{name} senin: {colors} parıldıyor"
+
+#: scripts/core/shine_threads.gd
+msgid "{name} нитка уже твоя: {colors} блестят."
+msgstr "{name} zaten senin: {colors} parıldıyor."
+
+#: scripts/core/shine_threads.gd
+msgid "{name} нитка — {n} рыбок, а у тебя {have}. {tip}"
+msgstr "{name} {n} balık, sende {have} var. {tip}"
+
+#: scripts/core/shine_threads.gd
+msgid "{name} нитка — {n} рыбок: {colors} заблестят"
+msgstr "{name} — {n} balık: {colors} parıldayacak"
+
+#: scripts/core/shine_threads.gd
+msgid "{name} нитка — {n} рыбок: {colors} заблестят. Нажми ещё раз — и она твоя."
+msgstr "{name} — {n} balık: {colors} parıldayacak. Bir daha bas, senin olsun."
+
+#: scripts/core/shine_threads.gd
+msgid "Блестящие нитки за рыбки: выбери цвет на палитре"
+msgstr "Balıkla simli iplik: paletten bir renk seç"
+
+#: scripts/core/shine_threads.gd
+msgid "Блестящие нитки — за рыбки, у каждого цвета есть своя. Выбери цвет на палитре и нажми блёстку."
+msgstr "Simli iplikler balıkla alınır, her rengin kendi ipliği var. Paletten bir renk seç ve pırıltıya bas."
+
+#: scripts/core/shine_threads.gd
+msgid "Блёстки"
+msgstr "Pırıltı"
+
+#: scripts/core/shine_threads.gd
+msgid "Блёстки: {n} из {all}"
+msgstr "Pırıltı: {n} / {all}"
+
+#: scripts/core/shine_threads.gd
+msgid "Блёстки: все"
+msgstr "Pırıltı: hepsi"
+
+#: scripts/core/shine_threads.gd
+msgid "Вышей этими цветами — и рисунок заблестит."
+msgstr "Bu renklerle işle, desenin parıldasın."
+
+#: scripts/core/shine_threads.gd
+#: scripts/ui/main_menu.gd
+msgid "Рыбки дают за задания котиков, птиц и ночи."
+msgstr "Balık; kedilerin ve kuşların görevlerinden, gecelerden gelir."
 
 #. между названиями навыков внутри кавычек: «Быстрые лапки» и «Крепкий котик»
 #: scripts/core/skills.gd
@@ -14192,6 +14274,10 @@ msgid "столовые горы уступами и древние кости �
 msgstr "basamaklı masa dağları ve yarlarda eski kemikler"
 
 #: scripts/ui/atelier_editor.gd
+msgid " · блестит"
+msgstr " · parıldıyor"
+
+#: scripts/ui/atelier_editor.gd
 msgid " · светится"
 msgstr " · parlıyor"
 
@@ -18293,10 +18379,6 @@ msgstr "Mod"
 #: scripts/ui/main_menu.gd
 msgid "Рисунки других котиков: %s"
 msgstr "Başka kedilerin desenleri: %s"
-
-#: scripts/ui/main_menu.gd
-msgid "Рыбки дают за задания котиков, птиц и ночи."
-msgstr "Balık; kedilerin ve kuşların görevlerinden, gecelerden gelir."
 
 #: scripts/ui/main_menu.gd
 msgid "Рыбки: %d"

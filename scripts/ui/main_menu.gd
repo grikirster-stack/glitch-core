@@ -242,6 +242,7 @@ func _publish_profile() -> void:
 	Net.local_profile = profile.to_net()
 	Net.local_profile["chest"] = Atelier.encode(Atelier.read(profile_path))
 	Net.local_profile["light"] = Atelier.read_light(profile_path)   # нитки света на рисунке
+	Net.local_profile["shine"] = Atelier.read_shine(profile_path)   # блестящие нитки на нём
 
 
 ## «Случайно» — котик из того, что уже есть (купленное и бесплатное).
@@ -739,6 +740,8 @@ var atelier_note_label: Label
 var atelier_clear_armed: bool = false
 ## Ширина колонки с котиком и кнопками на экране ателье: под самую длинную подпись катушки.
 const ATELIER_SIDE_W: float = 340.0
+## Высота слов ателье под колонкой: три строки шрифта 15.
+const ATELIER_NOTE_H: float = 72.0
 ## Подпись кнопки схемы, пока схема не выбрана.
 const GUIDE_OFFER: String = "Вышить по схеме"   # i18n: таблица
 ## Схема для вышивки на холсте: номер в Atelier.GUIDES, −1 — без схемы.
@@ -753,6 +756,22 @@ var atelier_outfit_buttons: Array[Button] = []
 var atelier_outfit_label: Label
 ## «+» нажали один раз: второе нажатие покупает наряд.
 var atelier_outfit_armed: bool = false
+## Блестящие нитки (ADR-010, А3б, § 7б; #1340): кнопка с блёсткой на сцене с котиком, слева от
+## него (справа — наряды). Она про цвет, выбранный на палитре: первое нажатие называет его нитку,
+## цвета и цену, второе покупает. Подпись под кнопкой — сколько ниток у котика.
+var atelier_shine_button: Button
+var atelier_shine_label: Label
+## Блестящие нитки котика (маска Atelier.shine_bit): с ними котики в превью рисуются с блеском.
+var atelier_shine: int = 0
+## Блёстку нажали один раз про нитку atelier_shine_armed — второе нажатие её покупает. Слова о
+## нитке — atelier_shine_note, про какую нитку — atelier_shine_noted: выбрали цвет с другой ниткой
+## или в ателье сделали что-то ещё — вопрос снят, а слова, если они ещё на экране, убраны.
+var atelier_shine_armed: int = 0
+var atelier_shine_note: String = ""
+var atelier_shine_noted: int = -1
+## Значок блёстки и ширина подписи под ней: подпись не заходит на котика.
+const SHINE_ICON: Color = Color("#FFE07A")
+const SHINE_LABEL_W: float = 118.0
 
 
 func _build_atelier_screen() -> void:
@@ -801,6 +820,23 @@ func _build_atelier_screen() -> void:
 	atelier_outfit_label.position = Vector2(ATELIER_SIDE_W - row_w - 8.0, OUTFIT_BTN + 4.0)
 	atelier_outfit_label.size = Vector2(row_w + 16.0, 22.0)
 	stage.add_child(atelier_outfit_label)
+	# Блестящие нитки: кнопка с блёсткой в левом верхнем углу сцены, подпись — под ней.
+	atelier_shine_button = _button("")
+	atelier_shine_button.custom_minimum_size = Vector2(OUTFIT_BTN, OUTFIT_BTN)
+	atelier_shine_button.position = Vector2.ZERO
+	atelier_shine_button.size = Vector2(OUTFIT_BTN, OUTFIT_BTN)
+	atelier_shine_button.pressed.connect(atelier_shine_press)
+	var icon: ShineIcon = ShineIcon.new()
+	icon.tint = SHINE_ICON
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	atelier_shine_button.add_child(icon)
+	stage.add_child(atelier_shine_button)
+	atelier_shine_label = make_label("", 15, Color(1.0, 0.9, 0.6))
+	atelier_shine_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	atelier_shine_label.position = Vector2(0.0, OUTFIT_BTN + 4.0)
+	atelier_shine_label.size = Vector2(SHINE_LABEL_W, 44.0)
+	stage.add_child(atelier_shine_label)
 	atelier_threads_label = make_label("", 17, Color(0.9, 0.93, 1.0))
 	side.add_child(atelier_threads_label)
 	atelier_fish_label = make_label("", 16, Color(1.0, 0.85, 0.55))
@@ -823,9 +859,11 @@ func _build_atelier_screen() -> void:
 	atelier_guide_button.tooltip_text = "Готовый рисунок-подсказка: точки на холсте показывают, какую клетку каким цветом вышить"
 	atelier_guide_button.pressed.connect(atelier_next_guide)
 	atelier_editor.add_tool(atelier_guide_button)
+	# Слова ателье — до трёх строк (блестящая нитка: что заблестит и сколько стоит): высота под три
+	# строки, и страница не «дышит», когда слова длиннее.
 	atelier_note_label = make_label("", 15, Color(1.0, 0.75, 0.55))
 	atelier_note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	atelier_note_label.custom_minimum_size = Vector2(ATELIER_SIDE_W, 40)
+	atelier_note_label.custom_minimum_size = Vector2(ATELIER_SIDE_W, ATELIER_NOTE_H)
 	side.add_child(atelier_note_label)
 	var done: Button = _button("Готово")
 	_style_primary(done)
@@ -836,10 +874,13 @@ func _build_atelier_screen() -> void:
 func show_atelier() -> void:
 	atelier_clear_armed = false
 	atelier_outfit_armed = false
+	atelier_shine_armed = 0
+	atelier_shine_note = ""
 	atelier_guide = -1
 	atelier_editor.guide = PackedByteArray()
 	atelier_editor.load_profile(profile_path)
 	atelier_light = atelier_editor.light
+	atelier_shine = atelier_editor.shine
 	atelier_light_label.text = LightThreads.menu_line(atelier_light)
 	refresh_atelier()
 	show_screen("atelier")
@@ -848,6 +889,7 @@ func show_atelier() -> void:
 ## Подписи ателье и котики во всех превью — по рисунку в редакторе. Зовётся на каждую
 ## вышитую клетку, поэтому за профилем ходит дважды (катушки и рыбки), остальное считает.
 func refresh_atelier() -> void:
+	_drop_stale_shine()
 	var cells: PackedByteArray = atelier_editor.cells
 	var bought: int = Atelier.spools(profile_path)
 	var total: int = Atelier.threads_for(bought)
@@ -879,7 +921,34 @@ func refresh_atelier() -> void:
 		note = tr("Рыбки дают за задания котиков, птиц и ночи.")
 	atelier_note_label.text = note
 	_refresh_outfits(opened, wear.y)
+	_refresh_shine(fish)
 	_refresh_stitch(cells)
+
+
+## Слова о блестящей нитке устарели: выбрали цвет с другой ниткой или в ателье сделали что-то
+## ещё — вопрос снят, а слова, если они ещё на экране, убраны (они про другую нитку).
+func _drop_stale_shine() -> void:
+	if atelier_shine_note == "":
+		return
+	var kind: int = Atelier.shine_of_color(atelier_editor.color)
+	if atelier_editor.last_note == atelier_shine_note and kind == atelier_shine_noted:
+		return
+	if atelier_editor.last_note == atelier_shine_note:
+		atelier_editor.last_note = ""
+	atelier_shine_note = ""
+	atelier_shine_armed = 0
+
+
+## Кнопка блестящих ниток: подпись — сколько их у котика, подсказка — про нитку выбранного цвета;
+## ждёт второго нажатия — в цвете акцента.
+func _refresh_shine(fish: int) -> void:
+	var owned: int = atelier_editor.shine
+	var price: int = Atelier.shine_price_for(Atelier.shine_count(owned))
+	atelier_shine_label.text = ShineThreads.label(owned)
+	atelier_shine_button.tooltip_text = ShineThreads.tooltip(atelier_editor.color, owned, price)
+	if atelier_shine_armed != 0 and fish < price:
+		atelier_shine_armed = 0
+	_style_outfit(atelier_shine_button, atelier_shine_armed != 0)
 
 
 ## Кнопки нарядов: открытые — номера, носимый — цветом акцента; следующий — «+» с ценой в
@@ -945,14 +1014,51 @@ func atelier_outfit(k: int) -> void:
 		wallet_label.text = tr("Рыбки: %d — за задания котиков, птиц и ночи") % Profile.read_fish(profile_path)
 
 
+## Блёстка: первое нажатие называет нитку выбранного цвета, её цвета и цену; второе — покупает.
+## Ластик — сказано, что нитка у каждого цвета своя; нитка уже есть — сказано, что она твоя.
+func atelier_shine_press() -> void:
+	atelier_clear_armed = false
+	atelier_outfit_armed = false
+	var kind: int = Atelier.shine_of_color(atelier_editor.color)
+	var owned: int = Atelier.read_shine(profile_path)
+	var note: String = ""
+	if kind == 0:
+		atelier_shine_armed = 0
+		note = ShineThreads.pick_text()
+	elif Atelier.shine_has(owned, kind):
+		atelier_shine_armed = 0
+		note = ShineThreads.owned_text(kind)
+	elif atelier_shine_armed != kind:
+		var price: int = Atelier.shine_price_for(Atelier.shine_count(owned))
+		var fish: int = Profile.read_fish(profile_path)
+		atelier_shine_armed = kind if fish >= price else 0
+		note = ShineThreads.offer_text(kind, price, fish)
+	else:
+		atelier_shine_armed = 0
+		var why: String = Atelier.buy_shine(kind, profile_path)
+		if why != "":
+			note = why
+		else:
+			atelier_editor.shine = Atelier.read_shine(profile_path)
+			atelier_shine = atelier_editor.shine
+			note = ShineThreads.granted_text(kind, atelier_editor.cells)
+			if wallet_label != null:
+				wallet_label.text = tr("Рыбки: %d — за задания котиков, птиц и ночи") % Profile.read_fish(profile_path)
+	atelier_editor.last_note = note
+	atelier_shine_note = note
+	atelier_shine_noted = kind
+	refresh_atelier()
+
+
 ## Котики в превью меню носят рисунок: тот, что в профиле, или тот, что сейчас в редакторе.
-## Нитки света на нём светятся и в меню. Без клеток (экран открыт, «Готово») читает профиль —
-## и рисунок, и нитки; на каждую вышитую клетку за нитками на диск не ходит.
+## Нитки света на нём светятся и в меню, блестящие — блестят. Без клеток (экран открыт, «Готово»)
+## читает профиль — и рисунок, и нитки; на каждую вышитую клетку за нитками на диск не ходит.
 func _refresh_stitch(cells: PackedByteArray = PackedByteArray()) -> void:
 	if cells.is_empty():
 		cells = Atelier.read(profile_path)
 		atelier_light = Atelier.read_light(profile_path)
-	var runs: Array = Atelier.runs(cells, atelier_light)
+		atelier_shine = Atelier.read_shine(profile_path)
+	var runs: Array = Atelier.runs(cells, atelier_light, atelier_shine)
 	for p in [preview, hero_preview, atelier_preview]:
 		if p != null:
 			(p as AvatarPreview).chest = runs
@@ -2066,6 +2172,21 @@ func _draw() -> void:
 	draw_colored_polygon(ground, Color(0.06, 0.08, 0.10))
 
 
+## Значок кнопки блестящих ниток (ателье): четырёхлучевая блёстка и искорка поменьше. Рисуется
+## сам — шрифту знак «✦» не обещан.
+class ShineIcon extends Control:
+	var tint: Color = Color.WHITE
+
+	func _draw() -> void:
+		var c: Vector2 = size * 0.5 + Vector2(-2.0, 2.0)
+		_star(c, 12.0, 3.5)
+		_star(c + Vector2(10.0, -10.0), 5.0, 1.5)
+
+	func _star(c: Vector2, r: float, w: float) -> void:
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0.0, -r), c + Vector2(w, -w), c + Vector2(r, 0.0),
+				c + Vector2(w, w), c + Vector2(0.0, r), c + Vector2(-w, w), c + Vector2(-r, 0.0), c + Vector2(-w, -w)]), tint)
+
+
 ## Живое превью: тот же Avatar.draw, что у героя в игре. Позу (дыхание, поворот)
 ## считает Player.body_layout() отдельного, не добавленного в дерево героя —
 ## шов раскладки один (#58); от вида (look) зависит и раскладка (шлем, ранец).
@@ -3043,7 +3164,7 @@ func _lobby_stitch(e: Dictionary) -> Array:
 		return []
 	if int(e.get("peer", 0)) != Net.my_id() and not show_patterns:
 		return []
-	return Atelier.runs(Atelier.decode(String(e.get("chest", ""))), int(e.get("light", 0)))
+	return Atelier.runs(Atelier.decode(String(e.get("chest", ""))), int(e.get("light", 0)), int(e.get("shine", 0)))
 
 
 func _lobby_row(e: Dictionary, rdy: bool) -> HBoxContainer:

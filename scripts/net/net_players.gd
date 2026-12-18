@@ -175,11 +175,16 @@ func light_of(info: Dictionary) -> int:
 	return Atelier.light_clean(int(info.get("light", 0)))
 
 
-## Одеть героя игрока из списка: рисунок и нитки света на нём — как велят настройки, ДНК — с
-## нашивки. Хост ещё помнит, какие нитки у игрока есть (запись threads из его приветствия):
-## по ним прокси отвечает «такая нитка уже вшита».
+## Блестящие нитки на рисунке игрока из списка: так же — их нет, когда игра рисунки не раздаёт.
+func shine_of(info: Dictionary) -> int:
+	return Atelier.shine_clean(int(info.get("shine", 0)))
+
+
+## Одеть героя игрока из списка: рисунок и нитки света и блестящие на нём — как велят настройки,
+## ДНК — с нашивки. Хост ещё помнит, какие нитки света у игрока есть (запись threads из его
+## приветствия): по ним прокси отвечает «такая нитка уже вшита».
 func _dress(h: Player, info: Dictionary) -> void:
-	h.set_chest(chest_of(info), light_of(info))
+	h.set_chest(chest_of(info), light_of(info), shine_of(info))
 	h.dna = dna_of(info)
 	if info.has("threads"):
 		h.threads = Atelier.light_clean(int(info["threads"]))
@@ -202,7 +207,7 @@ func _dress_own(own: Player) -> void:
 	own.threads = Atelier.light_clean(int(Net.local_profile.get("light", own.threads)))
 	if Net.patterns_on():
 		if Net.local_profile.has("chest"):
-			own.set_chest(mine, own.threads)
+			own.set_chest(mine, own.threads, Atelier.shine_clean(int(Net.local_profile.get("shine", 0))))
 		return
 	if not own.chest.is_empty() or Atelier.used(mine) > 0:
 		Game.notify(tr(Atelier.NOTE_OFF) + ".", Color(0.8, 0.8, 0.85))
