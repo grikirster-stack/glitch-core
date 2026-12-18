@@ -232,7 +232,11 @@ const HINT_GHOST: String = "ПКМ — поставить по схеме: %s"  
 const TOUCH_PICKUP_BURNER: String = "Забрать горелку"   # i18n: таблица
 const TOUCH_PLACE: String = "Тапни клетку — поставить"   # i18n: таблица
 const TOUCH_BURNER_FUEL: String = "Забрать · Тап — топка"   # i18n: таблица
-const TOUCH_BURNER_SWITCH: String = "Забрать горелку · Тап — рубильник"   # i18n: таблица
+## Горелка, которую забрать нельзя (постройка базы и кампании, чужая): у неё подсказка без
+## забора, и на телефоне — без «Забрать». Раньше здесь стояло «Забрать горелку · Тап —
+## рубильник», и рядом — кнопка «забрать», а нажмёшь — «Это постройка базы» (#1431).
+const TOUCH_BURNER_SWITCH: String = "Тап — рубильник"   # i18n: таблица
+const TOUCH_BURNER_FUEL_FIXED: String = "Тап — топка"   # i18n: таблица
 const TOUCH_BURNER_SWAP: String = "Забрать · Тап — сменить топливо"   # i18n: таблица
 
 ## Одна строка в нижней плашке на телефоне, пока игрок не начал действовать.
@@ -246,7 +250,7 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_BEACON_ARCS: "Не хватает дуг",
 	HINT_BEACON_HOLD: "Отсчёт идёт",
 	HINT_CHEST: "[E] — открыть сундук",
-	HINT_BURNER_FUEL: TOUCH_BURNER_FUEL,
+	HINT_BURNER_FUEL: TOUCH_BURNER_FUEL_FIXED,
 	HINT_BURNER_FUEL_PICK: TOUCH_BURNER_FUEL,
 	HINT_BURNER_SWITCH: TOUCH_BURNER_SWITCH,
 	HINT_PICKUP_BURNER: TOUCH_PICKUP_BURNER,

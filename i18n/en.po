@@ -16132,10 +16132,6 @@ msgid "Забрать горелку"
 msgstr "Pick up burner"
 
 #: scripts/ui/hud.gd
-msgid "Забрать горелку · Тап — рубильник"
-msgstr "Pick up burner · Tap — switch"
-
-#: scripts/ui/hud.gd
 msgid "Забрать доску · [E] — склад"
 msgstr "Pick up board · [E] — storage"
 
@@ -16712,8 +16708,16 @@ msgid "Тап — прожектор"
 msgstr "Tap — floodlight"
 
 #: scripts/ui/hud.gd
+msgid "Тап — рубильник"
+msgstr "Tap — switch"
+
+#: scripts/ui/hud.gd
 msgid "Тап — сменить топливо"
 msgstr "Tap — swap fuel"
+
+#: scripts/ui/hud.gd
+msgid "Тап — топка"
+msgstr "Tap — firebox"
 
 #: scripts/ui/hud.gd
 msgid "Тап, когда летит звёздочка"
