@@ -446,17 +446,23 @@ func _draw() -> void:
 		_draw_worker(Vector2(-12.0 * s, 8.0), int(s), C_FISH if carry else Color(0, 0, 0, 0), false, true)
 
 
-## Табличка запаса над водой: рыбка и «8/12».
+## Табличка запаса над водой: рыбка и «8/12». Сдвинута от берега к воде: не закрывает рыбака.
 func _draw_stock(top: Vector2) -> void:
-	var text: String = "%d/%d" % [fish_n, fish_cap]
+	stock_plate(self, Vector2(top.x + _side() * 12.0, top.y - 30.0), fish_n, fish_cap)
+
+
+## Табличка запаса на тёмной плашке: рыбка и «8/12», at — середина верхнего края плашки. Цифры
+## золотые, пока клюёт (рыб не меньше FISH_MIN). Рисует удочка и живность над водой без удочки
+## (WaterLife, «Табличка запаса»).
+static func stock_plate(canvas: CanvasItem, at: Vector2, fish: int, cap: int) -> void:
+	var text: String = "%d/%d" % [fish, cap]
 	var w: float = PixelCanvas.glyphs_width(text, 2.0)
-	# Табличка сдвинута от берега к воде: не закрывает рыбака.
-	var x0: float = roundf(top.x + _side() * 12.0 - (w + 11.0) * 0.5)
-	var y: float = top.y - 30.0
-	draw_rect(Rect2(x0 - 2.0, y, w + 15.0, 14.0), C_PLATE)
-	draw_rect(Rect2(x0, y + 5.0, 5.0, 4.0), C_FISH)
-	draw_rect(Rect2(x0 + 5.0, y + 3.0, 2.0, 8.0), C_FISH_D)
-	PixelCanvas.draw_glyphs(self, Vector2(x0 + 10.0, y + 2.0), text, C_GOLD if float(fish_n) >= Balance.FISH_MIN else C_TEXT.darkened(0.3), 2.0)
+	var x0: float = roundf(at.x - (w + 11.0) * 0.5)
+	var y: float = roundf(at.y)
+	canvas.draw_rect(Rect2(x0 - 2.0, y, w + 15.0, 14.0), C_PLATE)
+	canvas.draw_rect(Rect2(x0, y + 5.0, 5.0, 4.0), C_FISH)
+	canvas.draw_rect(Rect2(x0 + 5.0, y + 3.0, 2.0, 8.0), C_FISH_D)
+	PixelCanvas.draw_glyphs(canvas, Vector2(x0 + 10.0, y + 2.0), text, C_GOLD if float(fish) >= Balance.FISH_MIN else C_TEXT.darkened(0.3), 2.0)
 
 
 # ------------------------------------------------------------------ СЕТЬ

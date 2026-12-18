@@ -993,6 +993,36 @@ func _run() -> void:
 			player.set("facing", -1)
 			player.global_position = world.cell_to_world(Vector2i(bx10 + 8, by10)) + Vector2(4.0, -3.0)
 			target = world.cell_to_world(Vector2i(bx10 + 3, by10 - 2))
+		elif _find == "pond_stock":
+			# Табличка запаса над своим прудом без удочки (WaterLife, «Табличка запаса»): в пруду
+			# пять рыб из семи — рыбки плавают, над водой «5/7».
+			var sp12: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var bx12: int = sp12.x + 8
+			var by12: int = int(world.surface[bx12]) - 1
+			for dx12 in range(-10, 14):
+				for dy12 in range(0, 6):
+					world.set_tile(bx12 + dx12, by12 - dy12, 0)
+				world.set_tile(bx12 + dx12, by12 + 1, int(IDs.T.GRASS))
+				world.set_tile(bx12 + dx12, by12 + 2, int(IDs.T.DIRT))
+				world.set_tile(bx12 + dx12, by12 + 3, int(IDs.T.DIRT))
+				world.set_tile(bx12 + dx12, by12 + 4, int(IDs.T.STONE))
+			for p12 in world.get("plants"):
+				var wpx12: float = (p12 as Node2D).global_position.x
+				if wpx12 > float((bx12 - 11) * 16) and wpx12 < float((bx12 + 15) * 16):
+					(p12 as Node2D).visible = false
+			for dx12 in range(0, 7):
+				for dy12 in [1, 2]:
+					world.set_tile(bx12 + dx12, by12 + dy12, 0)
+					world.set_fluid(Vector2i(bx12 + dx12, by12 + dy12), 8)
+			var fishery12 = load("res://scripts/world/fishery.gd")
+			var body12: Dictionary = fishery12.body_at(Vector2i(bx12 + 1, by12 + 2))
+			body12["fish"] = 5.0
+			player.inv.slots[0] = ItemStack.new(int(IDs.I.BUCKET_FISH), 1)
+			player.inv.selected = 5
+			player.set("look", Profile.DEFAULT_LOOK)
+			player.set("facing", -1)
+			player.global_position = world.cell_to_world(Vector2i(bx12 + 9, by12)) + Vector2(4.0, -3.0)
+			target = world.cell_to_world(Vector2i(bx12 + 3, by12 - 2))
 		elif _find == "mail" or _find == "mail_launch" or _find == "mail_barter":
 			# Хозяйство, этап 4 (docs/workers.md § 5): почтовая площадка с ракетой, над ней — доска
 			# трёх заказов; рядом сундук с посылками и копилка. mail_launch — ракета взлетает;
@@ -1103,7 +1133,7 @@ func _run() -> void:
 					break
 		if target.is_finite() and _find != "sleep" and _find != "bakery_in" and not _find.begins_with("ski") and _find != "lift" \
 				and _find != "worm_pet" and _find != "worm_raid" and not _find.begins_with("stall") \
-				and _find != "fishing" and not _find.begins_with("mail") and _find != "workbench" and _find != "guard" and _find != "pail_raid" \
+				and _find != "fishing" and _find != "pond_stock" and not _find.begins_with("mail") and _find != "workbench" and _find != "guard" and _find != "pail_raid" \
 				and not _find.begins_with("order_") and _find != "young_tree":   # герой поставлен сам
 			player.global_position = target + Vector2(30.0, 0.0)
 		if target.is_finite():
@@ -1186,7 +1216,7 @@ func _run() -> void:
 	await _frames(10)
 	if _find in ["sleep", "collapse", "tired"]:
 		await _frames(20)   # упал на пол, свалился с ног, рисунок лёг до конца
-	if _find in ["worm_pet", "workers", "stall", "stall_evening", "stall_lane", "fishing", "mail", "mail_launch", "mail_barter",
+	if _find in ["worm_pet", "workers", "stall", "stall_evening", "stall_lane", "fishing", "pond_stock", "mail", "mail_launch", "mail_barter",
 			"order_box", "order_window", "order_worm"]:
 		await _frames(140)   # иконки построек в хотбаре запекаются по одной за кадр
 	if _find == "fireworks":
