@@ -164,6 +164,9 @@ var _inspect: Dictionary = {}
 var _inv_scroll: int = 0
 ## Ящик заказа: выбранная ячейка ряда «что держать» — её число меняют кнопки «−» и «+».
 var _order_sel: int = 0
+## Ящик запроса: выделенный груз ряда «что носить» — его число «держать» меняют «−» и «+»
+## (−1 — не выделен: тогда груз следующего рейса, ask_focus).
+var _ask_sel: int = -1
 ## Кадр физики, на котором окно открыли: первые UI.OPEN_GUARD_FRAMES оно не принимает тапов.
 var _opened_frame: int = -100000
 var _drag_acc: float = 0.0
@@ -208,6 +211,8 @@ func open_chest(p: Player, c: Chest) -> void:
 		_chest_title = tr("СУНДУК СОСЕДА")
 	# Ящик заказа: число меняют у выбранной ячейки ряда — сначала это первая с заказом.
 	_order_sel = maxi(0, (c as OrderBox).shown_row()) if c is OrderBox else 0
+	# Ящик запроса: сначала выделен груз следующего рейса.
+	_ask_sel = -1
 	for rc in World.ruin_caches:
 		if rc.get("chest") == c:
 			_chest_title = tr("ТАЙНИК «%s»") % String(rc.get("name", ""))
@@ -1347,8 +1352,9 @@ func _draw_stash_icon(at: Vector2, on: bool, col: Color) -> void:
 ## ящик заказа — «Заказ…». Ответ — на языке игрока, поэтому сверяем и с переводом.
 const OK_ASK: String = "Червь носит"   # i18n: таблица
 const OK_ORDER: String = "Заказ"   # i18n: таблица
-## Подпись ряда «что носить» ящика запроса: за тире — сколько держать каждого груза.
-const ASKS_CAPTION: String = "ЧТО НОСИТЬ ЧЕРВЮ — %s"   # i18n: таблица
+## Подпись ряда «что носить» ящика запроса: за тире — выделенный груз и сколько его держать.
+# TRANSLATORS: подпись ряда в окне ящика запроса: «ЧТО НОСИТЬ ЧЕРВЮ — уголь: до 20» или «… — песок: без предела»
+const ASKS_CAPTION: String = "ЧТО НОСИТЬ ЧЕРВЮ — %s: %s"   # i18n: таблица
 ## Подпись ряда «что держать» ящика заказа.
 const ORDERS_CAPTION: String = "ЧТО ДЕРЖАТЬ — вещь из рюкзака и число"   # i18n: таблица
 const C_ASK_ON: Color = Color(0.20, 0.17, 0.08, 0.96)
@@ -1360,18 +1366,22 @@ const C_AUTO: Color = Color(0.56, 0.84, 1.0)
 
 
 ## Ряд «что носить»: все виды груза червя. Выбранные — в золотой рамке с галочкой; тот, за
-## которым пойдёт следующий рейс, помечен уголком. Груз, на который червю не хватает
-## снаряжения, — тусклый, с замочком: тап по нему говорит, что для него нужно.
+## которым пойдёт следующий рейс, помечен уголком; у груза с числом «держать» оно в левом нижнем
+## углу. Выделенный груз — в белой рамке: его число меняют «−» и «+», подпись ряда называет его.
+## Груз, на который червю не хватает снаряжения, — тусклый, с замочком: тап по нему говорит,
+## что для него нужно.
 func _draw_asks(origin: Vector2) -> void:
 	_tag = "chest"
 	var box: RequestBox = chest
 	# Ящик хозяина, которого нет в мире: что он выбрал — видно, поменять нельзя. Ряд притушен,
 	# кнопки числа выключены.
 	var shut: bool = _chest_locked()
-	_text(origin + Vector2(_chest_x(), _asks_y() - 6.0), tr(ASKS_CAPTION) % box.keep_text(), maxf(300.0, _chest_w()),
-			UI.FONT["small"], C_CHEST)
-	_button(_num_rect(0), "−", box.keep > 0 and not shut)
-	_button(_num_rect(1), "+", box.keep < RequestBox.KEEP_STEPS[RequestBox.KEEP_STEPS.size() - 1] and not shut)
+	var focus: int = ask_focus()
+	var keep: int = box.keep_of(focus)
+	_text(origin + Vector2(_chest_x(), _asks_y() - 6.0), tr(ASKS_CAPTION) % [Tr.lower(Tr.s(DB.item_name(int(WormPets.CARGO[focus][0])))),
+			box.keep_text(focus)], maxf(300.0, _chest_w()), UI.FONT["small"], C_CHEST)
+	_button(_num_rect(0), "−", keep > 0 and not shut)
+	_button(_num_rect(1), "+", keep < RequestBox.KEEP_STEPS[RequestBox.KEEP_STEPS.size() - 1] and not shut)
 	for k in WormPets.CARGO.size():
 		var r: Rect2 = _ask_rect(k)
 		var on: bool = box.asked(k)
@@ -1395,6 +1405,15 @@ func _draw_asks(origin: Vector2) -> void:
 				# Следующий рейс — за этим грузом: уголок слева сверху.
 				draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(6, 2)), C_CHEST)
 				draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(2, 6)), C_CHEST)
+			if box.keep_of(k) > 0:
+				# Сколько держать — в левом нижнем углу, как счёт стопки.
+				var num: String = str(box.keep_of(k))
+				var nw: float = _w(num, UI.FONT["small"])
+				draw_rect(Rect2(r.position.x + 2.0, r.end.y - 14.0, nw + 3.0, 13.0), Color(0.05, 0.06, 0.08, 0.85))
+				_str(Vector2(r.position.x + 3.0, r.end.y - 3.0), num, UI.FONT["small"], C_TEXT)
+			if k == focus:
+				# Выделенный груз: его число меняют «−» и «+».
+				draw_rect(r.grow(1.0), Color(1.0, 1.0, 1.0, 0.9), false, 2.0)
 
 
 ## Ряд «что держать» ящика заказа: ячейки заказов (значок вещи и число), между ними и
@@ -2130,7 +2149,11 @@ func _ask_tooltip(k: int) -> Array:
 		out.append(_line(tr("Червь из норы рядом будет носить это сюда"), C_ABOUT))
 	var act: String = tr("Тап") if UI.touch_on else tr("Клик")
 	if box.asked(k):
-		out.append(_line(tr("Выбрано. %s — снять%s") % [act, "" if box.ask_count() > 1 else tr(" (один груз остаётся всегда)")], C_HEAD))
+		out.append(_line(tr("Держать: %s") % box.keep_text(k), C_TEXT))
+		if k == ask_focus():
+			out.append(_line(tr("Выбрано. %s — снять%s") % [act, "" if box.ask_count() > 1 else tr(" (один груз остаётся всегда)")], C_HEAD))
+		else:
+			out.append(_line(tr("%s — выделить: «−» и «+» меняют его число") % act, C_HEAD))
 	elif need == 0:
 		out.append(_line(tr("%s — пусть носит и это. Выбрано несколько — носит по очереди") % act, C_HEAD))
 	return out
@@ -2171,8 +2194,11 @@ func _num_tooltip(up: bool) -> Array:
 	var out: Array = []
 	if _asks_on():
 		var rbox: RequestBox = chest
-		out.append(_line(tr("Сколько держать каждого груза: %s") % rbox.keep_text(), C_TEXT))
+		var focus: int = ask_focus()
+		var id: int = int(WormPets.CARGO[focus][0])
+		out.append(_line(tr("%s: держать %s") % [Tr.s(DB.item_name(id)), rbox.keep_text(focus)], C_TEXT, id))
 		out.append(_line(tr("Червь идёт в рейс, пока под числом есть место на целый груз. Без предела — пока ящик не полон"), C_ABOUT))
+		out.append(_line(tr("У каждого груза своё число: выдели груз в ряду, и «−» и «+» меняют его"), C_ABOUT))
 		out.append(_line(tr("Больше") if up else tr("Меньше; до конца — без предела"), C_HEAD))
 	elif _orders_on():
 		var box: OrderBox = chest
@@ -2739,20 +2765,50 @@ func toggle_stash() -> void:
 	_row_said(box.set_stash(player, want), fine)
 
 
-## Ряд «что носить»: выбрать или снять вид груза k. Хост меняет сам, клиент шлёт команду
-## (InvOp.NEURON, как у копилки). Что вышло — строкой обратной связи окна.
+## Выделенный груз ряда «что носить»: тот, что выделили (_ask_sel), если он выбран; иначе — груз
+## следующего рейса (или первый выбранный за ним). Его число «держать» меняют «−» и «+».
+func ask_focus() -> int:
+	if not _asks_on():
+		return 0
+	var box: RequestBox = chest
+	if _ask_sel >= 0 and box.asked(_ask_sel):
+		return _ask_sel
+	var n: int = WormPets.CARGO.size()
+	for k in n:
+		var i: int = posmod(box.dir + k, n)
+		if box.asked(i):
+			return i
+	return posmod(box.dir, n)
+
+
+## Ряд «что носить»: тап по грузу k. Не выбран — выбрать (и выделить); выбран, но выделен
+## другой — выделить: его число меняют «−» и «+»; выделен — снять. Так же устроен ряд ящика
+## заказа: число у каждой ячейки своё (стенд завода, находка 3). Хост меняет сам, клиент шлёт
+## команду (InvOp.NEURON, как у копилки). Что вышло — строкой обратной связи окна.
 func pick_ask(k: int) -> void:
 	if not _asks_on() or _refuse_settings():
 		return
 	var box: RequestBox = chest
+	if box.asked(k) and k != ask_focus():
+		_ask_sel = k
+		var cargo: String = Tr.s(DB.item_name(int(WormPets.CARGO[k][0])))
+		_feedback(tr("%s: держать %s. Число меняют «−» и «+», ещё раз — снять.") % [cargo, box.keep_text(k)], C_TEXT)
+		Sfx.play("pickup", -16.0, 1.1)
+		return
+	# Выбрали новый груз — он и выделен; снятый или под замком (не выбрался) выделения не берёт.
+	var was_on: bool = box.asked(k)
 	if Net.is_client():
 		InvOps.send(NetCodec.InvOp.NEURON, {"cell": NetCodec.cell_idx(box.cell), "act": RequestBox.ACT_ASK, "arg": k},
 				func(_ok: bool, said: String) -> void:
 					if said != "":
+						if not was_on and _row_good(said, OK_ASK):
+							_ask_sel = k
 						_feedback(said, C_OK if _row_good(said, OK_ASK) else C_WARN)
 						queue_redraw())
 		return
 	var said: String = box.toggle_ask(k)
+	if not was_on and box.asked(k):
+		_ask_sel = k
 	_row_said(said, OK_ASK)
 
 
@@ -2850,10 +2906,11 @@ func step_num(up: bool) -> void:
 		_row_said(box.step(sel, up), OK_ORDER)
 	elif _asks_on():
 		var rbox: RequestBox = chest
+		var focus: int = ask_focus()
 		if Net.is_client():
-			_row_send(RequestBox.ACT_KEEP, 1 if up else 0, OK_ASK)
+			_row_send(RequestBox.ACT_KEEP, RequestBox.keep_arg(focus, up), OK_ASK)
 			return
-		_row_said(rbox.step_keep(up), OK_ASK)
+		_row_said(rbox.step_keep(up, focus), OK_ASK)
 
 
 func put_all() -> int:

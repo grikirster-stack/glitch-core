@@ -201,14 +201,15 @@ func _ask_window(box: RequestBox) -> void:
 	var keep_up: String = panel.last_feedback
 	var keep_col: Color = panel._toast_col
 	panel._click(panel._num_rect(0).get_center(), false)
-	ok("«+» и «−» — «The worm brings while…» и «…with no limit» зелёным", box.keep == 0
-			and keep_up == "The worm brings while each cargo is under 10. Then it rests." and keep_col == InventoryPanel.C_OK
-			and panel.last_feedback.begins_with("The worm brings with no limit") and panel._toast_col == InventoryPanel.C_OK,
+	ok("«+» и «−» у медной руды — «The worm brings: copper ore — while…» и «…no limit» зелёным", box.keep_of(ASK_COPPER) == 0
+			and keep_up == "The worm brings: %s — while the box holds fewer than 10. Then it rests." % copper
+			and keep_col == InventoryPanel.C_OK
+			and panel.last_feedback.begins_with("The worm brings: %s — no limit" % copper) and panel._toast_col == InventoryPanel.C_OK,
 			"%s | %s" % [keep_up, panel.last_feedback])
 	var tips: String = "%s || %s || %s" % [_tip(panel._ask_tooltip(ASK_IRON)), _tip(panel._ask_tooltip(ASK_COAL)),
 			_tip(panel._num_tooltip(true))]
 	ok("подсказки ряда «что носить» и кнопок числа — по-английски", not has_cyrillic(tips) and tips.contains(tooth)
-			and tips.contains("How much of each cargo to keep: no limit"), tips)
+			and tips.contains("Copper ore — keep: no limit"), tips)
 	ok("ответ хосту гостя узнаётся: команда окна по сети — «The worm brings…»",
 			Tr.shown(box.net_cmd(player, RequestBox.ACT_ASK, ASK_COAL)).begins_with(tr(InventoryPanel.OK_ASK))
 			and panel._row_good("The worm brings: x.", InventoryPanel.OK_ASK)

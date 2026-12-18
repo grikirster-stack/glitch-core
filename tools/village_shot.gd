@@ -856,9 +856,14 @@ func _run() -> void:
 			if _find == "order_worm":
 				mb15.place_machine("RequestBox", Vector2i(bx15 - 5, by15))
 				var worm15 = world.machines[Vector2i(bx15 - 5, by15)]
-				worm15.set("asks", 0b10001)   # уголь и песок
-				worm15.set("keep", 20)
+				worm15.set("asks", 0b10101)   # уголь, камень и песок
+				# Число «держать» у каждого груза своё (#1393): угля 20, камня 60, песок — без предела.
+				var keeps15: PackedInt32Array = worm15.get("keeps")
+				keeps15[0] = 20
+				keeps15[2] = 60
+				worm15.set("keeps", keeps15)
 				Inventory.stack_into(worm15.slots, int(IDs.I.COAL), 16)
+				Inventory.stack_into(worm15.slots, int(IDs.I.STONE), 30)
 				Inventory.stack_into(worm15.slots, int(IDs.I.SAND), 8)
 			player.inv.slots[0] = ItemStack.new(int(IDs.I.ORDER_BOX), 1)
 			player.inv.slots[1] = ItemStack.new(int(IDs.I.GLASS), 2)

@@ -12475,12 +12475,12 @@ msgid "Нужен %s · [E] — другой груз"
 msgstr "Gerek: %s · [E] — başka yük"
 
 #: scripts/machines/request_box.gd
-msgid "Червь носит без предела: пока ящик не полон."
-msgstr "Solucan sınırsız taşır: kutu dolana kadar."
+msgid "Червь носит: %s — без предела, пока ящик не полон."
+msgstr "Solucan taşıyor: %s — sınırsız, kutu dolana kadar."
 
 #: scripts/machines/request_box.gd
-msgid "Червь носит, пока каждого груза меньше %d. Набрал — отдыхает."
-msgstr "Solucan her yük %d altındayken taşır. Doldu mu — dinlenir."
+msgid "Червь носит: %s — пока в ящике меньше %d. Набрал — отдыхает."
+msgstr "Solucan taşıyor: %s — kutudaki miktar %d altındayken. Doldu mu — dinlenir."
 
 #: scripts/machines/request_box.gd
 msgid "Червь носит: %s.%s"
@@ -12503,8 +12503,8 @@ msgid "без предела"
 msgstr "sınırsız"
 
 #: scripts/machines/request_box.gd
-msgid "до %d каждого"
-msgstr "her birinden %d'e kadar"
+msgid "до %d"
+msgstr "en fazla %d"
 
 #: scripts/machines/scoreboard.gd
 msgid "БУМ! %s · %d м"
@@ -16993,6 +16993,10 @@ msgid "%s — выбрать; «−» и «+» меняют число"
 msgstr "%s — seç; “−” ve “+” sayıyı değiştirir"
 
 #: scripts/ui/inventory_panel.gd
+msgid "%s — выделить: «−» и «+» меняют его число"
+msgstr "%s — seç: “−” ve “+” sayısını değiştirir"
+
+#: scripts/ui/inventory_panel.gd
 msgid "%s — есть %d / нужно %d"
 msgstr "%s — var %d / gerek %d"
 
@@ -17019,6 +17023,14 @@ msgstr "%s — yığın doğrudan çantaya."
 #: scripts/ui/inventory_panel.gd
 msgid "%s: держать %d"
 msgstr "%s: tut %d"
+
+#: scripts/ui/inventory_panel.gd
+msgid "%s: держать %s"
+msgstr "%s — tut: %s"
+
+#: scripts/ui/inventory_panel.gd
+msgid "%s: держать %s. Число меняют «−» и «+», ещё раз — снять."
+msgstr "%s — tut: %s. “−” ve “+” sayıyı değiştirir; bir kez daha — kaldır."
 
 #: scripts/ui/inventory_panel.gd
 msgid "%s: есть %d из %d"
@@ -17139,6 +17151,10 @@ msgstr "Nereden: %s"
 #: scripts/ui/inventory_panel.gd
 msgid "Делается лапками · сразу"
 msgstr "Patiyle yapılır · hemen"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Держать: %s"
+msgstr "Tut: %s"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Дуги %d/%d"
@@ -17337,10 +17353,6 @@ msgid "Сделать меткой базы"
 msgstr "Üs işareti yap"
 
 #: scripts/ui/inventory_panel.gd
-msgid "Сколько держать каждого груза: %s"
-msgstr "Her yükten ne kadar tutulsun: %s"
-
-#: scripts/ui/inventory_panel.gd
 msgid "Сложить"
 msgstr "Koy"
 
@@ -17401,12 +17413,17 @@ msgid "Теперь можно сделать: %s"
 msgstr "Artık yapabilirsin: %s"
 
 #: scripts/ui/inventory_panel.gd
+msgid "У каждого груза своё число: выдели груз в ряду, и «−» и «+» меняют его"
+msgstr "Her yükün kendi sayısı var: sıradan bir yük seç, “−” ve “+” onu değiştirir"
+
+#: scripts/ui/inventory_panel.gd
 msgid "ЧТО ДЕРЖАТЬ — вещь из рюкзака и число"
 msgstr "NE TUTULSUN — çantadan eşya ve sayı"
 
+#. подпись ряда в окне ящика запроса: «ЧТО НОСИТЬ ЧЕРВЮ — уголь: до 20» или «… — песок: без предела»
 #: scripts/ui/inventory_panel.gd
-msgid "ЧТО НОСИТЬ ЧЕРВЮ — %s"
-msgstr "SOLUCAN NE TAŞISIN — %s"
+msgid "ЧТО НОСИТЬ ЧЕРВЮ — %s: %s"
+msgstr "SOLUCAN — %s: %s"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Червь идёт в рейс, пока под числом есть место на целый груз. Без предела — пока ящик не полон"

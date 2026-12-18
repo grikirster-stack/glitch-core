@@ -12458,12 +12458,12 @@ msgid "Нужен %s · [E] — другой груз"
 msgstr "Butuh %s · [E] — muatan lain"
 
 #: scripts/machines/request_box.gd
-msgid "Червь носит без предела: пока ящик не полон."
-msgstr "Cacing membawa tanpa batas: sampai kotak penuh."
+msgid "Червь носит: %s — без предела, пока ящик не полон."
+msgstr "Cacing membawa: %s — tanpa batas, sampai kotak penuh."
 
 #: scripts/machines/request_box.gd
-msgid "Червь носит, пока каждого груза меньше %d. Набрал — отдыхает."
-msgstr "Cacing membawa selama tiap muatan kurang dari %d. Sudah cukup — istirahat."
+msgid "Червь носит: %s — пока в ящике меньше %d. Набрал — отдыхает."
+msgstr "Cacing membawa: %s — selama di kotak kurang dari %d. Sudah cukup — istirahat."
 
 #: scripts/machines/request_box.gd
 msgid "Червь носит: %s.%s"
@@ -12486,8 +12486,8 @@ msgid "без предела"
 msgstr "tanpa batas"
 
 #: scripts/machines/request_box.gd
-msgid "до %d каждого"
-msgstr "sampai %d masing-masing"
+msgid "до %d"
+msgstr "sampai %d"
 
 #: scripts/machines/scoreboard.gd
 msgid "БУМ! %s · %d м"
@@ -16976,6 +16976,10 @@ msgid "%s — выбрать; «−» и «+» меняют число"
 msgstr "%s — pilih; “−” dan “+” mengubah angka"
 
 #: scripts/ui/inventory_panel.gd
+msgid "%s — выделить: «−» и «+» меняют его число"
+msgstr "%s — pilih: “−” dan “+” mengubah angkanya"
+
+#: scripts/ui/inventory_panel.gd
 msgid "%s — есть %d / нужно %d"
 msgstr "%s — ada %d / butuh %d"
 
@@ -17002,6 +17006,14 @@ msgstr "%s — tumpukan langsung ke ransel."
 #: scripts/ui/inventory_panel.gd
 msgid "%s: держать %d"
 msgstr "%s: simpan %d"
+
+#: scripts/ui/inventory_panel.gd
+msgid "%s: держать %s"
+msgstr "%s — simpan: %s"
+
+#: scripts/ui/inventory_panel.gd
+msgid "%s: держать %s. Число меняют «−» и «+», ещё раз — снять."
+msgstr "%s — simpan: %s. “−” dan “+” mengubah angka; sekali lagi untuk menghapus."
 
 #: scripts/ui/inventory_panel.gd
 msgid "%s: есть %d из %d"
@@ -17122,6 +17134,10 @@ msgstr "Didapat dari: %s"
 #: scripts/ui/inventory_panel.gd
 msgid "Делается лапками · сразу"
 msgstr "Buatan tangan · langsung"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Держать: %s"
+msgstr "Simpan: %s"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Дуги %d/%d"
@@ -17320,10 +17336,6 @@ msgid "Сделать меткой базы"
 msgstr "Jadikan penanda markas"
 
 #: scripts/ui/inventory_panel.gd
-msgid "Сколько держать каждого груза: %s"
-msgstr "Berapa disimpan tiap muatan: %s"
-
-#: scripts/ui/inventory_panel.gd
 msgid "Сложить"
 msgstr "Simpan"
 
@@ -17384,12 +17396,17 @@ msgid "Теперь можно сделать: %s"
 msgstr "Sekarang bisa dibuat: %s"
 
 #: scripts/ui/inventory_panel.gd
+msgid "У каждого груза своё число: выдели груз в ряду, и «−» и «+» меняют его"
+msgstr "Tiap muatan punya angkanya sendiri: pilih muatan di baris, lalu “−” dan “+” mengubahnya"
+
+#: scripts/ui/inventory_panel.gd
 msgid "ЧТО ДЕРЖАТЬ — вещь из рюкзака и число"
 msgstr "YANG DISIMPAN — barang dan angka"
 
+#. подпись ряда в окне ящика запроса: «ЧТО НОСИТЬ ЧЕРВЮ — уголь: до 20» или «… — песок: без предела»
 #: scripts/ui/inventory_panel.gd
-msgid "ЧТО НОСИТЬ ЧЕРВЮ — %s"
-msgstr "YANG DIBAWA CACING — %s"
+msgid "ЧТО НОСИТЬ ЧЕРВЮ — %s: %s"
+msgstr "CACING — %s: %s"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Червь идёт в рейс, пока под числом есть место на целый груз. Без предела — пока ящик не полон"

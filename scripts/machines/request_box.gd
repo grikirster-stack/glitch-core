@@ -7,9 +7,11 @@ extends Chest
 ## очереди. Раньше образец был один и менялся только поворотом ящика (ПКМ, на телефоне — тап
 ## в режиме стройки): «надо не класть в него, а выбирать, что принести, из того, что
 ## доступно» (владелец, декабрь 2026). Поворот остался: он ставит один следующий образец.
-## Там же, кнопками «−» и «+», — сколько держать каждого груза (keep): червь идёт в рейс, пока
-## под этим числом есть место на целый груз, а набрал — ждёт. Без числа он носил, пока ящик не
-## полон: 24 ячейки по 99, тормоза не было (разбор хозяйства, декабрь 2026).
+## Там же, кнопками «−» и «+», — сколько держать груза (keeps): червь идёт в рейс, пока под
+## этим числом есть место на целый груз, а набрал — ждёт. Без числа он носил, пока ящик не
+## полон: 24 ячейки по 99, тормоза не было (разбор хозяйства, декабрь 2026). Число у каждого
+## груза своё (стенд завода, находка 3, #1393): угля держать 20, камня — 60, а одно число на всё
+## заставляло возить лишний камень или недовозить уголь.
 ## Раздатчик берёт из ящика, доска склада считает его складом. Ночью к ящику без защиты
 ## приходит дикий червь (WormRaids, набег): свет, стена или сытый пирогом сторож его берегут.
 
@@ -19,17 +21,26 @@ const C_WOOD_HI: Color = Color("#C89260")
 const C_LABEL: Color = Color("#FFF2D8")
 ## Команда окна (InvOp.NEURON, как у копилки): arg — номер вида груза, выбрать или снять.
 const ACT_ASK: int = 1
-## Команда окна: сколько держать — arg 1 «больше», 0 «меньше» (по лесенке KEEP_STEPS).
+## Команда окна: сколько держать — arg: младший бит 1 «больше», 0 «меньше» (по лесенке
+## KEEP_STEPS), выше — номер вида груза (WormPets.CARGO).
 const ACT_KEEP: int = 2
-## Лесенка числа «сколько держать каждого груза»: 0 — без предела, пока ящик не полон.
-## Число идёт по сети одним байтом.
+## Лесенка числа «сколько держать»: 0 — без предела, пока ящик не полон. Число идёт по сети
+## байтом на каждый вид груза.
 const KEEP_STEPS: Array[int] = [0, 10, 20, 30, 40, 60, 80, 120, 160, 240]
 
 ## Что носить: набор видов груза, бит i — WormPets.CARGO[i]. Пустым не бывает. dir базы —
 ## вид из набора, за которым пойдёт следующий рейс: он же нарисован на этикетке ящика.
 var asks: int = 1
-## Сколько держать каждого выбранного груза (0 — без предела).
-var keep: int = 0
+## Сколько держать каждого вида груза: число на вид (WormPets.CARGO), 0 — без предела.
+var keeps: PackedInt32Array = PackedInt32Array()
+## Одно число на все грузы — как было до чисел по грузам (сценарии, старые файлы): запись
+## ставит его всем видам, чтение — число груза следующего рейса (dir).
+var keep: int:
+	get:
+		return keep_of(dir)
+	set(value):
+		_keeps_ready()
+		keeps.fill(clampi(value, 0, KEEP_STEPS[KEEP_STEPS.size() - 1]))
 
 
 func _init() -> void:
@@ -37,6 +48,13 @@ func _init() -> void:
 	kind = "RequestBox"
 	can_turn = true
 	turn_steps = WormPets.CARGO.size()
+	_keeps_ready()
+
+
+func _keeps_ready() -> void:
+	if keeps.size() != WormPets.CARGO.size():
+		keeps.resize(WormPets.CARGO.size())
+		keeps.fill(0)
 
 
 ## Образец: что червь понесёт в этот ящик следующим рейсом.
@@ -153,43 +171,65 @@ func count_of(id: int) -> int:
 	return n
 
 
-## Сколько груза id червь принесёт следующим рейсом, если целый груз — load: под числом keep
-## есть место на весь груз — весь; груза в ящике нет вовсе, а число меньше груза — сколько
+## Сколько держать груза номер i (WormPets.CARGO): 0 — без предела.
+func keep_of(i: int) -> int:
+	_keeps_ready()
+	return keeps[posmod(i, keeps.size())]
+
+
+## Номер вида груза id в WormPets.CARGO (−1 — червь такое не носит).
+static func cargo_index(id: int) -> int:
+	for i in WormPets.CARGO.size():
+		if int(WormPets.CARGO[i][0]) == id:
+			return i
+	return -1
+
+
+## Сколько груза id червь принесёт следующим рейсом, если целый груз — load: под числом этого
+## груза есть место на весь груз — весь; груза в ящике нет вовсе, а число меньше груза — сколько
 ## просили; иначе 0 — груза хватает. Рейс стоит лакомства, поэтому за горсткой червь не ходит.
 ## coming — сколько этого груза уже несут сюда другие черви: он в счёт, как лежащий.
 func load_under_keep(id: int, load: int, coming: int = 0) -> int:
-	if keep <= 0:
+	var i: int = cargo_index(id)
+	var limit: int = keep_of(i) if i >= 0 else 0
+	if limit <= 0:
 		return load
 	var lying: int = count_of(id) + coming
-	if keep - lying >= load:
+	if limit - lying >= load:
 		return load
-	return mini(load, keep) if lying == 0 else 0
+	return mini(load, limit) if lying == 0 else 0
 
 
-## «до 20 каждого» или «без предела» — для подписи ряда и подсказок.
-func keep_text() -> String:
-	return tr("до %d каждого") % keep if keep > 0 else tr("без предела")
+## «до 20» или «без предела» — сколько держать груза номер i (−1 — груза следующего рейса); для
+## подписи ряда и подсказок.
+func keep_text(i: int = -1) -> String:
+	var n: int = keep_of(dir if i < 0 else i)
+	return tr("до %d") % n if n > 0 else tr("без предела")
 
 
-## Изменить число «сколько держать» по лесенке KEEP_STEPS (хост и одиночная): up — больше,
-## иначе меньше. Возвращает строку для окна — ключ или Tr.pack (окно показывает Tr.shown).
-func step_keep(up: bool) -> String:
+## Изменить число «сколько держать» груза номер i (−1 — груза следующего рейса) по лесенке
+## KEEP_STEPS (хост и одиночная): up — больше, иначе меньше. Возвращает строку для окна — ключ
+## или Tr.pack (окно показывает Tr.shown).
+func step_keep(up: bool, i: int = -1) -> String:
+	var k: int = posmod(dir if i < 0 else i, WormPets.CARGO.size())
+	var now: int = keep_of(k)
 	var at: int = 0
-	for i in KEEP_STEPS.size():
-		if KEEP_STEPS[i] <= keep:
-			at = i
+	for s in KEEP_STEPS.size():
+		if KEEP_STEPS[s] <= now:
+			at = s
 	if up and at >= KEEP_STEPS.size() - 1:
-		return Tr.pack("Больше %d — только без предела: нажми «−» до конца.", [keep])
+		return Tr.pack("Больше %d — только без предела: нажми «−» до конца.", [now])
 	at = clampi(at + (1 if up else -1), 0, KEEP_STEPS.size() - 1)
-	keep = KEEP_STEPS[at]
+	keeps[k] = KEEP_STEPS[at]
 	queue_redraw()
-	if keep <= 0:
-		return "Червь носит без предела: пока ящик не полон."   # i18n: таблица
-	return Tr.pack("Червь носит, пока каждого груза меньше %d. Набрал — отдыхает.", [keep])
+	var cargo_word: String = Tr.word(DB.item_name(int(WormPets.CARGO[k][0])), true)
+	if keeps[k] <= 0:
+		return Tr.pack("Червь носит: %s — без предела, пока ящик не полон.", [cargo_word])
+	return Tr.pack("Червь носит: %s — пока в ящике меньше %d. Набрал — отдыхает.", [cargo_word, keeps[k]])
 
 
 ## Команда окна от героя клиента (InvOps, как у копилки): выбрать или снять вид груза,
-## больше или меньше держать.
+## больше или меньше держать груза (ACT_KEEP: arg — номер груза × 2 + «больше»).
 func net_cmd(p, act: int, arg: int) -> String:
 	# Ящик хозяина, которого нет в мире, заперт: что носить червю и сколько держать, гость не
 	# меняет — иначе хозяин вернулся бы к двум неделям песка вместо угля (settings_denied).
@@ -197,8 +237,16 @@ func net_cmd(p, act: int, arg: int) -> String:
 	if denied != "":
 		return denied
 	if act == ACT_KEEP:
-		return step_keep(arg != 0)
+		var k: int = arg >> 1
+		if k < 0 or k >= WormPets.CARGO.size():
+			return ""
+		return step_keep((arg & 1) != 0, k)
 	return toggle_ask(arg) if act == ACT_ASK else ""
+
+
+## Аргумент команды ACT_KEEP: груз номер i, больше (up) или меньше.
+static func keep_arg(i: int, up: bool) -> int:
+	return (i << 1) | (1 if up else 0)
 
 
 ## Влезет ли n штук предмета id.
@@ -325,45 +373,69 @@ func save_state() -> Dictionary:
 	var d: Dictionary = super()
 	d["asks"] = asks
 	# Без предела ключа нет: файл прежний.
-	if keep > 0:
-		d["keep"] = keep
+	_keeps_ready()
+	for v in keeps:
+		if v > 0:
+			d["keeps"] = Array(keeps)
+			break
 	return d
 
 
-## В файле до набора грузов поля нет: набор — один образец, что стоял (dir).
+## В файле до набора грузов поля нет: набор — один образец, что стоял (dir). В файле до чисел
+## по грузам одно число «keep» — оно у всех видов.
 func load_state(d: Dictionary) -> void:
 	super(d)
 	var n: int = WormPets.CARGO.size()
 	asks = int(d.get("asks", 1 << posmod(dir, n))) & ((1 << n) - 1)
 	if asks == 0 or not asked(posmod(dir, n)):
 		asks |= 1 << posmod(dir, n)
-	keep = clampi(int(d.get("keep", 0)), 0, KEEP_STEPS[KEEP_STEPS.size() - 1])
+	keep = int(d.get("keep", 0))
+	var src = d.get("keeps")
+	if src is Array:
+		for i in mini(n, (src as Array).size()):
+			keeps[i] = _on_ladder(int(src[i]))
 	queue_redraw()
 
 
-## Образец — в dir базы (0…4 в два бита сети не влезает): свой байт после хвоста сундука,
-## за ним — байт набора грузов и байт «сколько держать».
+## Число из файла — на лесенку KEEP_STEPS: ближайшая ступенька не больше его.
+static func _on_ladder(v: int) -> int:
+	var out: int = 0
+	for s in KEEP_STEPS:
+		if s <= v:
+			out = s
+	return out
+
+
+## Образец — в dir базы (0…4 в два бита сети не влезает): свой байт после хвоста сундука, за ним
+## — байт набора грузов и по байту «сколько держать» на каждый вид груза (WormPets.CARGO).
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	b.append(dir & 0xFF)
 	b.append(asks & 0xFF)
-	b.append(clampi(keep, 0, 255))
+	_keeps_ready()
+	for v in keeps:
+		b.append(clampi(v, 0, 255))
 	return b
 
 
 func apply_net_state(b: PackedByteArray) -> int:
 	var o: int = super(b)
-	if o < 0 or b.size() < o + 3:
-		return o
 	var n: int = WormPets.CARGO.size()
+	if o < 0 or b.size() < o + 2 + n:
+		return o
 	var d: int = posmod(int(b[o]), n)
 	var a: int = int(b[o + 1]) & ((1 << n) - 1)
 	if a == 0:
 		a = 1 << d
-	var k: int = int(b[o + 2])
-	if d != dir or a != asks or k != keep:
+	_keeps_ready()
+	var changed: bool = d != dir or a != asks
+	for i in n:
+		var v: int = int(b[o + 2 + i])
+		if v != keeps[i]:
+			keeps[i] = v
+			changed = true
+	if changed:
 		dir = d
 		asks = a
-		keep = k
 		queue_redraw()
-	return o + 3
+	return o + 2 + n

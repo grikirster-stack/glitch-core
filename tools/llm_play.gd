@@ -1167,6 +1167,7 @@ func _panel_status() -> Dictionary:
 					var ac: Vector2 = xf * panel._ask_rect(k).get_center()
 					asks.append({"k": k, "item": int(cargo[k][0]), "name": _item_name(int(cargo[k][0])),
 						"on": bool(panel.chest.asked(k)), "locked": int(panel.chest.gear_missing_for(k)) > 0,
+						"keep": int(panel.chest.keep_of(k)), "focus": int(panel.ask_focus()) == k,
 						"click": [ac.x, ac.y]})
 				out["asks"] = asks
 				out["feedback"] = str(panel.last_feedback)

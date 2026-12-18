@@ -85,7 +85,7 @@ func run_host() -> void:
 
 	# --- Число у ящика запроса.
 	await barrier("kept", -1, 40.0)
-	ok("хост: клиент нажал «+» в окне ящика запроса — держать до 10 каждого", worm_box.keep == 10, "%d" % worm_box.keep)
+	ok("хост: клиент нажал «+» в окне ящика запроса — держать угля до 10", worm_box.keep == 10, "%d" % worm_box.keep)
 
 	# --- Носильщик: заказ вырос до 10, нехватку несёт из сундука зоны копилки.
 	var pail_c: Vector2i = spot + Vector2i(-1, 0)
@@ -231,7 +231,7 @@ func run_client(_i: int) -> void:
 	panel._click(panel._num_rect(1).get_center(), false)
 	var kept: bool = await wait_until(func() -> bool: return worm_box.keep == 10, WAIT)
 	ok("c0: «+» в окне ящика запроса — число приходит с хоста, подпись ряда его называет", worm_open and kept
-			and worm_box.keep_text() == "до 10 каждого" and panel.last_feedback.contains("меньше 10"), panel.last_feedback)
+			and worm_box.keep_text() == "до 10" and panel.last_feedback.contains("меньше 10"), panel.last_feedback)
 	panel.close()
 	clear_input()
 	await barrier("kept")
