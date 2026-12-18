@@ -114,6 +114,10 @@ const HINT_BEACON_WAIT: String = "Рано запускать — ядро на 
 const HINT_BEACON_ARCS: String = "Не хватает дуг — запуск по [E]"   # i18n: таблица
 const HINT_BEACON_HOLD: String = "Отсчёт идёт — держитесь у ядра"   # i18n: таблица
 const HINT_CHEST: String = "[E] — открыть сундук"   # i18n: таблица
+## Дверь — цель E (Player.ET_DOOR): раньше подсказки у неё не было, и что дверь открывается
+## клавишей E, было не узнать.
+const HINT_DOOR_OPEN: String = "[E] — открыть дверь"   # i18n: таблица
+const HINT_DOOR_CLOSE: String = "[E] — закрыть дверь"   # i18n: таблица
 ## Котолёт (docs/rocket.md): доска склада и дверца котолёта.
 const HINT_STORAGE: String = "[E] — склад: груз для котолёта %d/%d · [X] — забрать"   # i18n: таблица
 ## Доска, которую не снять (порт мира вне созвездия): без обещания «забрать».
@@ -1381,6 +1385,8 @@ func _hint_for(_pos: Vector2) -> String:
 		return tr(HINT_PRESS)
 	if kind == player.ET_TERMINAL:
 		return tr(HINT_TERMINAL)
+	if kind == player.ET_DOOR:
+		return tr(HINT_DOOR_CLOSE if World.get_tile_v(tg["cell"]) == IDs.T.DOOR_OPEN else HINT_DOOR_OPEN)
 	if kind == player.ET_BEACON:
 		var bh: String = _beacon_hint()
 		if bh == tr(HINT_BEACON_ARCS):

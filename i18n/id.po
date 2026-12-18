@@ -15288,6 +15288,10 @@ msgid "[E] — загрузить топливо в горелку"
 msgstr "[E] — isi bahan bakar pembakar"
 
 #: scripts/ui/hud.gd
+msgid "[E] — закрыть дверь"
+msgstr "[E] — tutup pintu"
+
+#: scripts/ui/hud.gd
 msgid "[E] — запустить ядро"
 msgstr "[E] — jalankan inti"
 
@@ -15306,6 +15310,10 @@ msgstr "[E] — baterai"
 #: scripts/ui/hud.gd
 msgid "[E] — накопитель: копить / отдавать"
 msgstr "[E] — baterai: simpan / lepas"
+
+#: scripts/ui/hud.gd
+msgid "[E] — открыть дверь"
+msgstr "[E] — buka pintu"
 
 #: scripts/ui/hud.gd
 msgid "[E] — открыть сундук"
