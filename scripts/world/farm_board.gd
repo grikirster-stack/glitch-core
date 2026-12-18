@@ -433,10 +433,15 @@ static func _orders(boxes: Array) -> Dictionary:
 				continue
 			var lying: int = box.have(id)
 			var want: int = box.want_n[k]
-			total += 1
-			if lying >= want:
-				met += 1
-			var item_row: Dictionary = _row(id, Tr.s(DB.item_name(id)), Tr.s("заказ набран") if lying >= want
+			# Строку дописал сам ящик (ADR-007, этап 3): это припас для мастера рядом, а не заказ хозяина,
+			# — в «набрано N из M» она не идёт.
+			var auto: bool = box.auto_at(k)
+			if not auto:
+				total += 1
+				if lying >= want:
+					met += 1
+			var title: String = (Tr.s("%s для мастера") % Tr.s(DB.item_name(id))) if auto else Tr.s(DB.item_name(id))
+			var item_row: Dictionary = _row(id, title, Tr.s("заказ набран") if lying >= want
 					else Tr.s("не хватает %d — %s") % [want - lying, order_chain(box, id)],
 					Mark.OK if lying >= want else Mark.IDLE, Tr.s("%d из %d") % [lying, want], box.cell)
 			item_row["place"] = Tr.s("Ящик заказа")
@@ -480,6 +485,10 @@ static func order_chain(box: OrderBox, id: int) -> String:
 		var s: Vector2i = World.cableway.station_near(box.cell)
 		if s.x >= 0 and Cableway.order_boxes_at(s).has(box):
 			best = [3, Tr.s("везёт гондола")]
+	# Рядом никто не делает — несёт работник при ящике из сундуков зоны копилки (носильщик, ADR-007,
+	# этап 2). На доске он — «ящик заказа», как в разделе работников.
+	if int(best[0]) == 99 and box.carrier != null:
+		best = [3, Tr.s("несут из сундуков хозяйства")] if box.carrier.worker > 0 else [1, Tr.s("ящику нужен работник")]
 	if int(best[0]) == 99:
 		return Tr.s("рядом никто не делает и не везёт")
 	return String(best[1])

@@ -63,6 +63,9 @@ var _hungry_at: PackedInt32Array = PackedInt32Array()
 var _stuck_at: PackedInt32Array = PackedInt32Array()
 var _moved0: Array = []
 var _chests0: Dictionary = {}
+## Ящики заказа мира: перед каждым шагом они дописывают строки на припас мастерам рядом
+## (OrderBox.derive, ADR-007, этап 3) — как в игре раз в секунду.
+var _boxes: Array = []
 ## Норы с ручным червём, слева направо, сверху вниз. По норам: когда червь освободится или
 ## вернётся (секунды отдыха мира с его начала), ждал ли он дела, сколько дел было в хозяйстве,
 ## когда он встал (−1 — не стоит); сколько рейсов и какой уровень были до счёта.
@@ -175,6 +178,10 @@ func begin() -> void:
 			Workplace.paper_reach[w.get_instance_id()] = PackedInt32Array()
 	begin_pets(pets_of_world())
 	_chests0 = chest_totals() if n + pets.size() > 0 else {}
+	_boxes = []
+	for m in World.machines.values():
+		if m is OrderBox and is_instance_valid(m) and not m.is_queued_for_deletion():
+			_boxes.append(m)
 	plants = PackedInt32Array()
 	planted(0)
 
@@ -317,6 +324,7 @@ func dawn() -> void:
 ## Световая часть смены дошла до секунды t: кто свободен — берётся за следующую ходку. Ходка
 ## делается разом в миг, когда началась; место занято, пока она шла бы в игре, и секунду после.
 func work(t: float) -> void:
+	OrderBox.derive_all(_boxes)
 	for j in crew.size():
 		var w: Workplace = crew[j]
 		# Место вне зон копилок рыбку взять не может — оно и при игроке стоит (подпись над

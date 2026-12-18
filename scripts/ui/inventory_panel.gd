@@ -1353,6 +1353,10 @@ const ASKS_CAPTION: String = "ЧТО НОСИТЬ ЧЕРВЮ — %s"   # i18n: �
 const ORDERS_CAPTION: String = "ЧТО ДЕРЖАТЬ — вещь из рюкзака и число"   # i18n: таблица
 const C_ASK_ON: Color = Color(0.20, 0.17, 0.08, 0.96)
 const C_ASK_OFF: Color = Color(0.08, 0.09, 0.12, 0.92)
+## Автоматическая строка ящика заказа (припас для мастера рядом, OrderBox.derive): ячейка
+## голубоватая, число — голубое: строку дописал ящик, а не хозяин.
+const C_AUTO_ON: Color = Color(0.07, 0.15, 0.21, 0.96)
+const C_AUTO: Color = Color(0.56, 0.84, 1.0)
 
 
 ## Ряд «что носить»: все виды груза червя. Выбранные — в золотой рамке с галочкой; тот, за
@@ -1407,14 +1411,16 @@ func _draw_orders(origin: Vector2) -> void:
 		var r: Rect2 = _order_rect(k)
 		var id: int = box.want_id[k]
 		var on: bool = id != IDs.I.NONE
-		draw_rect(r, C_ASK_ON if on else C_ASK_OFF)
+		var auto: bool = box.auto_at(k)
+		draw_rect(r, (C_AUTO_ON if auto else C_ASK_ON) if on else C_ASK_OFF)
 		if on:
 			_icon(id, r.grow(-4.0))
-			# Число заказа — в правом нижнем углу, как счёт стопки.
+			# Число заказа — в правом нижнем углу, как счёт стопки; у автоматической строки — голубое.
 			var num: String = str(box.want_n[k])
 			var nw: float = _w(num, UI.FONT["small"])
 			draw_rect(Rect2(r.end.x - nw - 4.0, r.end.y - 14.0, nw + 3.0, 13.0), Color(0.05, 0.06, 0.08, 0.85))
-			_str(Vector2(r.end.x - nw - 2.0, r.end.y - 3.0), num, UI.FONT["small"], C_OK if box.have(id) >= box.want_n[k] else C_TEXT)
+			_str(Vector2(r.end.x - nw - 2.0, r.end.y - 3.0), num, UI.FONT["small"],
+					C_OK if box.have(id) >= box.want_n[k] else (C_AUTO if auto else C_TEXT))
 		else:
 			# Пустая ячейка: плюсик — сюда кладут образец.
 			var c: Vector2 = r.get_center().round()
@@ -1429,10 +1435,13 @@ func _draw_orders(origin: Vector2) -> void:
 	var sel_id: int = box.want_id[sel]
 	if sel_id != IDs.I.NONE:
 		var lying: int = box.have(sel_id)
+		var auto_sel: bool = box.auto_at(sel)
 		_text(info.position + Vector2(0.0, floorf(info.size.y * 0.5) - 3.0), Tr.s(DB.item_name(sel_id)), info.size.x, UI.FONT["small"],
 				C_TEXT, HORIZONTAL_ALIGNMENT_LEFT, info)
-		_text(info.position + Vector2(0.0, floorf(info.size.y * 0.5) + 12.0), tr("есть %d из %d") % [lying, box.want_n[sel]],
-				info.size.x, UI.FONT["small"], C_OK if lying >= box.want_n[sel] else C_DIM, HORIZONTAL_ALIGNMENT_LEFT, info)
+		var have_line: String = (tr("мастеру: %d из %d") if auto_sel else tr("есть %d из %d")) % [lying, box.want_n[sel]]
+		_text(info.position + Vector2(0.0, floorf(info.size.y * 0.5) + 12.0), have_line,
+				info.size.x, UI.FONT["small"], C_OK if lying >= box.want_n[sel] else (C_AUTO if auto_sel else C_DIM),
+				HORIZONTAL_ALIGNMENT_LEFT, info)
 	else:
 		var y: float = floorf(info.size.y * 0.5) - 3.0
 		# Запертый ящик: образец положить нельзя — и подсказка про это молчит.
@@ -2140,6 +2149,10 @@ func _order_tooltip(k: int) -> Array:
 		out.append(_line(tr("Возьми вещь из рюкзака и положи сюда: это образец. Вещь останется у тебя"), C_ABOUT))
 		return out
 	out.append(_line(tr("%s: есть %d из %d") % [Tr.s(DB.item_name(id)), box.have(id), box.want_n[k]], C_TEXT, id))
+	if box.auto_at(k):
+		out.append(_line(tr("Строку дописал сам ящик: мастеру рядом не хватает этого на заказ"), C_ABOUT))
+		out.append(_line(tr("«−» и «+» сделают строку твоей"), C_HEAD))
+		return out
 	out.append(_line(tr("Мастер, корзина и тележка рядом несут и делают, пока не станет столько"), C_ABOUT))
 	if held.is_empty():
 		out.append(_line(tr("%s — выбрать; «−» и «+» меняют число") % act, C_HEAD))
@@ -2780,6 +2793,9 @@ func pick_order(k: int) -> void:
 		_order_sel = k
 		if box.want_id[k] == IDs.I.NONE:
 			_feedback(tr("Возьми вещь из рюкзака и положи в эту ячейку: она станет образцом заказа и останется у тебя."), C_WARN)
+		elif box.auto_at(k):
+			_feedback(tr("%s: строку дописал сам ящик — мастеру рядом не хватает. «−» и «+» сделают её твоей.") %
+					Tr.s(DB.item_name(box.want_id[k])), C_TEXT)
 		else:
 			_feedback(tr("%s: есть %d из %d. Число меняют «−» и «+».") % [Tr.s(DB.item_name(box.want_id[k])), box.have(box.want_id[k]),
 					box.want_n[k]], C_TEXT)

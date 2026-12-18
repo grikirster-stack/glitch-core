@@ -20,6 +20,13 @@ extends Chest
 ##
 ## При ящике — место носильщика (WorkCarrier, ADR-007, этап 2): не постройка, его держит сам
 ## ящик, как прилавок — продавца. Носильщик несёт нехватку из сундуков всей зоны копилки.
+##
+## Нехватка мастера — тоже заказ (ADR-007, этап 3): у мастера рядом заказ в этом ящике, а припаса
+## на него не хватает — ящик сам дописывает строку на припас в свободную ячейку ряда (auto_row).
+## Её подхватывают те, кто и так работает с ящиком: носильщик несёт припас из зоны копилки,
+## верстак, который этот припас делает, делает его по заказу, тележка и гондола везут. Заказ набран
+## — строка уходит сама. Своя строка хозяина главнее: её не трогают, а «−» и «+» делают
+## автоматическую строку своей. Табличка над ящиком и датчик «ЯЩИК» смотрят на заказы хозяина.
 
 ## Сколько вещей можно заказать в одном ящике.
 const ROWS: int = 4
@@ -39,6 +46,12 @@ const ARG_FROM_BOX: int = 0x80
 const NET_ROW: int = 4
 ## Раз в столько секунд ящик сверяет, сколько заказанного в нём лежит (табличка над ним).
 const LOOK_EVERY: float = 0.25
+## Раз в столько секунд хост пересчитывает автоматические строки (нехватка мастеров рядом).
+const DERIVE_EVERY: float = 1.0
+## Сколько звеньев цепочки идёт назад: припас мастера (1) и припас того, кто этот припас делает (2).
+const AUTO_DEPTH: int = 2
+## Бит «строка автоматическая» в байте числа записи ряда (число заказа — до MAX_COUNT, 7 бит).
+const NET_AUTO: int = 0x80
 
 const C_WOOD: Color = Color("#A86E44")
 const C_WOOD_D: Color = Color("#7A4A2C")
@@ -54,6 +67,9 @@ const C_DONE: Color = Color("#7BE08A")
 ## Заказы по ячейкам ряда: вещь (IDs.I.NONE — ячейка пуста) и сколько держать.
 var want_id: PackedInt32Array = PackedInt32Array()
 var want_n: PackedInt32Array = PackedInt32Array()
+## Ячейка ряда занята автоматической строкой (1): её дописал ящик — припас для мастера рядом
+## (derive). Хозяин такую строку не ставил; в сохранение она не идёт, клиенту — бит NET_AUTO.
+var auto_row: PackedByteArray = PackedByteArray()
 ## Хост: что уже делают для этого ящика (вещь → сколько): мастер взял припасы и стучит.
 ## Пока вещь в работе, второй мастер за ту же не берётся. В сохранение не идёт.
 var _promised: Dictionary = {}
@@ -61,6 +77,7 @@ var _promised: Dictionary = {}
 var _net_have: PackedInt32Array = PackedInt32Array()
 var _look_t: float = 0.0
 var _look_sig: int = -1
+var _derive_t: float = 0.0
 ## Место носильщика при ящике (WorkCarrier): в World.machines его нет, в рабочие места мира его
 ## добавляет Workers.places().
 var carrier: WorkCarrier = null
@@ -74,10 +91,12 @@ func _init() -> void:
 	add_child(carrier)
 	want_id.resize(ROWS)
 	want_n.resize(ROWS)
+	auto_row.resize(ROWS)
 	_net_have.resize(ROWS)
 	for k in ROWS:
 		want_id[k] = IDs.I.NONE
 		want_n[k] = 0
+		auto_row[k] = 0
 		_net_have[k] = 0
 
 
@@ -140,7 +159,7 @@ func unpromise(id: int, n: int) -> void:
 		_promised.erase(id)
 
 
-## Сколько вещей заказано.
+## Сколько вещей заказано — вместе с автоматическими строками (их тоже несут и делают).
 func order_count() -> int:
 	var n: int = 0
 	for k in ROWS:
@@ -149,26 +168,47 @@ func order_count() -> int:
 	return n
 
 
-## Первая ячейка ряда с заказом, которого ещё не хватает (−1 — всё набрано или заказов нет).
+## Ячейка k занята строкой хозяина (не автоматической).
+func own_row(k: int) -> bool:
+	return k >= 0 and k < ROWS and want_id[k] != IDs.I.NONE and auto_row[k] == 0
+
+
+## Ячейка k занята автоматической строкой — припасом для мастера рядом (derive).
+func auto_at(k: int) -> bool:
+	return k >= 0 and k < ROWS and want_id[k] != IDs.I.NONE and auto_row[k] != 0
+
+
+## Сколько вещей заказал сам хозяин.
+func own_count() -> int:
+	var n: int = 0
+	for k in ROWS:
+		if own_row(k):
+			n += 1
+	return n
+
+
+## Первая ячейка ряда с заказом хозяина, которого ещё не хватает (−1 — всё набрано или заказов
+## нет). Автоматические строки — помощь мастеру, а не заказ: на табличку и датчик они не влияют.
 func first_open() -> int:
 	for k in ROWS:
-		if want_id[k] != IDs.I.NONE and have(want_id[k]) < want_n[k]:
+		if own_row(k) and have(want_id[k]) < want_n[k]:
 			return k
 	return -1
 
 
-## Все заказы набраны (и хоть один есть).
+## Все заказы хозяина набраны (и хоть один есть).
 func done() -> bool:
-	return order_count() > 0 and first_open() < 0
+	return own_count() > 0 and first_open() < 0
 
 
-## Ячейка ряда для таблички и подсказки: первая ненабранная, а всё набрано — первая с заказом.
+## Ячейка ряда для таблички и подсказки: первая ненабранная строка хозяина, а всё набрано —
+## первая строка хозяина. Автоматические строки на табличку не попадают.
 func shown_row() -> int:
 	var k: int = first_open()
 	if k >= 0:
 		return k
 	for i in ROWS:
-		if want_id[i] != IDs.I.NONE:
+		if own_row(i):
 			return i
 	return -1
 
@@ -214,10 +254,14 @@ func set_order(row: int, id: int) -> String:
 	var name: String = Tr.word(DB.item_name(id), true)
 	var other: int = row_of(id)
 	if other >= 0 and other != row:
-		return Tr.pack("Вещь «%s» уже заказана в соседней ячейке: число меняй там.", [name])
-	if want_id[row] != id:
+		if not auto_at(other):
+			return Tr.pack("Вещь «%s» уже заказана в соседней ячейке: число меняй там.", [name])
+		# Ту же вещь ящик заказал сам: теперь её заказывает хозяин — автоматическая строка уходит.
+		_clear_row(other)
+	if want_id[row] != id or auto_row[row] != 0:
 		want_id[row] = id
 		want_n[row] = DEFAULT_COUNT
+		auto_row[row] = 0
 	_look_sig = -1
 	queue_redraw()
 	return Tr.pack("Заказ: %s × %d. Работники рядом несут и делают, пока не станет столько.", [name, want_n[row]])
@@ -231,6 +275,8 @@ func step(row: int, up: bool) -> String:
 	if want_id[row] == IDs.I.NONE:
 		return "Сначала положи в ячейку ряда вещь из рюкзака: это образец заказа."   # i18n: таблица
 	var name: String = Tr.word(DB.item_name(want_id[row]), true)
+	# Автоматическая строка, которую хозяин тронул, становится его: дальше число держит он.
+	auto_row[row] = 0
 	var n: int = want_n[row]
 	if up:
 		if n >= MAX_COUNT:
@@ -255,6 +301,133 @@ func step(row: int, up: bool) -> String:
 	_look_sig = -1
 	queue_redraw()
 	return Tr.pack("Заказ: %s × %d.", [name, n])
+
+
+# ------------------------------------------------------------------ НЕХВАТКА МАСТЕРА — ТОЖЕ ЗАКАЗ
+
+## Хост: пересчитать автоматические строки (ADR-007, этап 3). Мастер рядом делает вещь, заказанную
+## в этом ящике, а припаса на неё не хватает — ящик заказывает припас сам: столько, сколько нужно
+## на весь оставшийся заказ, минус то, что уже лежит у мастера в других сундуках рядом. Второе
+## звено: мастер рядом делает такой припас, а ему самому чего-то не хватает, — заказывается и это.
+## Строки хозяина ящик не трогает; свободных ячеек нет — новой строки нет. Зовут _process раз в
+## DERIVE_EVERY секунд и хозяйство на бумаге (AwayFarm) перед каждым шагом.
+func derive() -> void:
+	if not Net.is_authority() or is_queued_for_deletion():
+		return
+	var need: Dictionary = {}     # припас → сколько держать в ящике
+	var order: Array = []         # припасы в том порядке, в каком нашлись: так встают в ячейки
+	var asked: Dictionary = {}    # вещи, ради которых ищем мастеров: сначала заказы хозяина
+	for k in ROWS:
+		if own_row(k):
+			asked[want_id[k]] = true
+	var benches: Array = _benches_near()
+	for depth in AUTO_DEPTH:
+		if asked.is_empty():
+			break
+		var found: Dictionary = {}
+		for b in benches:
+			var bench: WorkBench = b
+			var s: int = bench.sample
+			if not asked.has(s):
+				continue
+			# Заказ хозяина мастер выполняет для ближнего ящика, где эту вещь ждут: нехватку
+			# заказывает тот же ящик, а не каждый ящик вокруг.
+			if depth == 0:
+				var boxes: Array = bench.order_boxes(s)
+				if boxes.is_empty() or boxes[0] != self:
+					continue
+			var r: Dictionary = WorkBench.recipe_for(s, null)
+			if r.is_empty():
+				continue
+			var left: int = wants(s) if depth == 0 else maxi(0, int(need.get(s, 0)) - have(s) - int(_promised.get(s, 0)))
+			if left <= 0:
+				continue
+			var batches: int = ceili(float(left) / float(maxi(1, int(r["amount"]))))
+			for key in r["in"].keys():
+				var x: int = int(key)
+				if x == s or (row_of(x) >= 0 and not auto_at(row_of(x))):
+					continue   # вещь, которую делают, и то, что хозяин заказал сам, — не трогаем
+				if not can_order(x):
+					continue
+				var elsewhere: int = maxi(0, bench.supply_near(x) - have(x))
+				var n: int = batches * int(r["in"][key]) - elsewhere
+				if n <= 0:
+					continue
+				if not need.has(x):
+					order.append(x)
+				need[x] = mini(MAX_COUNT, int(need.get(x, 0)) + n)
+				found[x] = true
+		asked = found
+	_place_auto(need, order)
+
+
+## Хост: автоматические строки — как в need (припас → число): лишние уходят, нужные остаются в
+## своих ячейках с новым числом, новые встают в свободные ячейки по порядку order.
+func _place_auto(need: Dictionary, order: Array) -> void:
+	var changed: bool = false
+	var left: Dictionary = need.duplicate()
+	for k in ROWS:
+		if auto_row[k] == 0:
+			continue
+		var id: int = want_id[k]
+		if left.has(id):
+			if want_n[k] != int(left[id]):
+				want_n[k] = int(left[id])
+				changed = true
+			left.erase(id)
+		else:
+			_clear_row(k)
+			changed = true
+	for id in order:
+		if not left.has(id):
+			continue
+		var k: int = _free_row()
+		if k < 0:
+			break
+		want_id[k] = int(id)
+		want_n[k] = int(left[id])
+		auto_row[k] = 1
+		left.erase(id)
+		changed = true
+	if changed:
+		_look_sig = -1
+		queue_redraw()
+
+
+## Первая свободная ячейка ряда (−1 — все заняты).
+func _free_row() -> int:
+	for k in ROWS:
+		if want_id[k] == IDs.I.NONE:
+			return k
+	return -1
+
+
+func _clear_row(k: int) -> void:
+	want_id[k] = IDs.I.NONE
+	want_n[k] = 0
+	auto_row[k] = 0
+
+
+## Верстаки, с которыми ящик работает «рядом»: он стоит не дальше WORK_CHEST_CELLS клеток от них
+## и они берут из него припасы (Workplace.chests — с правилом ушедшего хозяина).
+func _benches_near() -> Array:
+	var out: Array = []
+	var r: int = Balance.WORK_CHEST_CELLS
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			var m = World.machines.get(cell + Vector2i(dx, dy))
+			if m == null or not is_instance_valid(m) or m.is_queued_for_deletion() or not (m is WorkBench):
+				continue
+			if (m as WorkBench).sample != IDs.I.NONE and (m as WorkBench).chests().has(self):
+				out.append(m)
+	return out
+
+
+## Хозяйство на бумаге (AwayFarm): автоматические строки всех ящиков — перед шагом счёта.
+static func derive_all(boxes: Array) -> void:
+	for b in boxes:
+		if is_instance_valid(b):
+			(b as OrderBox).derive()
 
 
 ## Команда окна от героя клиента (InvOps, как у ящика запроса): образец или число.
@@ -314,6 +487,11 @@ func mark_lift() -> float:
 ## и хозяин в окне, и покупатель, и мастер.
 func _process(delta: float) -> void:
 	super(delta)
+	if Net.is_authority():
+		_derive_t -= delta
+		if _derive_t <= 0.0:
+			_derive_t = DERIVE_EVERY
+			derive()
 	_look_t -= delta
 	if _look_t > 0.0:
 		return
@@ -321,7 +499,7 @@ func _process(delta: float) -> void:
 	var sig: int = 0
 	for k in ROWS:
 		if want_id[k] != IDs.I.NONE:
-			sig = sig * 131 + want_id[k] * 7 + want_n[k] * 3 + have(want_id[k]) + 1
+			sig = sig * 131 + want_id[k] * 7 + want_n[k] * 3 + have(want_id[k]) + 1 + auto_row[k] * 17
 	if sig != _look_sig:
 		_look_sig = sig
 		queue_redraw()
@@ -383,7 +561,8 @@ func save_state() -> Dictionary:
 	var d: Dictionary = super()
 	var rows: Array = []
 	for k in ROWS:
-		if want_id[k] != IDs.I.NONE:
+		# Автоматические строки не сохраняются: после загрузки ящик дописывает их снова (derive).
+		if own_row(k):
 			rows.append([k, want_id[k], want_n[k]])
 	if not rows.is_empty():
 		d["orders"] = rows
@@ -396,8 +575,7 @@ func save_state() -> Dictionary:
 func load_state(d: Dictionary) -> void:
 	super(d)
 	for k in ROWS:
-		want_id[k] = IDs.I.NONE
-		want_n[k] = 0
+		_clear_row(k)
 	var rows = d.get("orders", [])
 	if rows is Array:
 		for e in rows:
@@ -416,8 +594,8 @@ func load_state(d: Dictionary) -> void:
 	queue_redraw()
 
 
-## После хвоста сундука — ROWS записей по NET_ROW байт: вещь u16 · число u8 · лежит u8; за ними —
-## носильщик (WorkCarrier.NET_CARRIER байт).
+## После хвоста сундука — ROWS записей по NET_ROW байт: вещь u16 · число u8 (бит NET_AUTO —
+## строка автоматическая) · лежит u8; за ними — носильщик (WorkCarrier.NET_CARRIER байт).
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	var o: int = b.size()
@@ -425,7 +603,7 @@ func net_state() -> PackedByteArray:
 	for k in ROWS:
 		var id: int = want_id[k]
 		b.encode_u16(o + k * NET_ROW, clampi(id, 0, 0xFFFF))
-		b[o + k * NET_ROW + 2] = clampi(want_n[k], 0, 255)
+		b[o + k * NET_ROW + 2] = clampi(want_n[k], 0, MAX_COUNT) | (NET_AUTO if auto_at(k) else 0)
 		b[o + k * NET_ROW + 3] = clampi(have(id), 0, 255) if id != IDs.I.NONE else 0
 	carrier.carrier_net(b, o + ROWS * NET_ROW)
 	return b
@@ -439,11 +617,14 @@ func apply_net_state(b: PackedByteArray) -> int:
 	for k in ROWS:
 		var id: int = b.decode_u16(o + k * NET_ROW)
 		id = id if DB.item_defs.has(id) else IDs.I.NONE
-		var n: int = int(b[o + k * NET_ROW + 2]) if id != IDs.I.NONE else 0
+		var raw: int = int(b[o + k * NET_ROW + 2]) if id != IDs.I.NONE else 0
+		var n: int = raw & (NET_AUTO - 1)
+		var auto: int = 1 if (raw & NET_AUTO) != 0 else 0
 		var lying: int = int(b[o + k * NET_ROW + 3])
-		if id != want_id[k] or n != want_n[k] or lying != _net_have[k]:
+		if id != want_id[k] or n != want_n[k] or lying != _net_have[k] or auto != auto_row[k]:
 			want_id[k] = id
 			want_n[k] = n
+			auto_row[k] = auto
 			_net_have[k] = lying
 			changed = true
 	if changed:

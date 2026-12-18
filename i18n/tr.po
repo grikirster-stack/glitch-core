@@ -16693,6 +16693,10 @@ msgid "%s: есть %d из %d. Число меняют «−» и «+»."
 msgstr "%s: var %d / %d. Sayıyı “−” ve “+” değiştirir."
 
 #: scripts/ui/inventory_panel.gd
+msgid "%s: строку дописал сам ящик — мастеру рядом не хватает. «−» и «+» сделают её твоей."
+msgstr "%s: bu satırı kutu kendisi ekledi — yandaki ustanın eksiği var. “−” ve “+” onu senin yapar."
+
+#: scripts/ui/inventory_panel.gd
 msgid ". Слиток — две руды."
 msgstr ". Külçe — iki cevher."
 
@@ -16739,6 +16743,10 @@ msgstr "Shift+tık — hızlı sıra/çanta"
 #: scripts/ui/inventory_panel.gd
 msgid "«переложить» переносит стопку."
 msgstr "“taşı” yığını taşır."
+
+#: scripts/ui/inventory_panel.gd
+msgid "«−» и «+» сделают строку твоей"
+msgstr "“−” ve “+” satırı senin yapar"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Без «осмотра»: тап — взять в лапу, тап по другой ячейке — положить"
@@ -17013,6 +17021,10 @@ msgid "Сначала положи в ячейку ряда вещь из рюк
 msgstr "Önce sıradaki bir yuvaya çantandan bir eşya koy"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Строку дописал сам ящик: мастеру рядом не хватает этого на заказ"
+msgstr "Bu satırı kutu kendisi ekledi: yandaki ustanın sipariş için bu eksik"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Сундук лагеря меткой не становится"
 msgstr "Kamp sandığı işaret olamaz"
 
@@ -17166,6 +17178,10 @@ msgstr "fare tekerleği — kaydır"
 #: scripts/ui/inventory_panel.gd
 msgid "листай пальцем"
 msgstr "parmakla kaydır"
+
+#: scripts/ui/inventory_panel.gd
+msgid "мастеру: %d из %d"
+msgstr "usta: %d / %d"
 
 #: scripts/ui/inventory_panel.gd
 msgid "наведи — подсказка"
@@ -20450,6 +20466,10 @@ msgid "%s · червь"
 msgstr "%s · solucan"
 
 #: scripts/world/farm_board.gd
+msgid "%s для мастера"
+msgstr "%s (usta için)"
+
+#: scripts/world/farm_board.gd
 msgid "%s просит: %s"
 msgstr "%s istiyor: %s"
 
@@ -20758,6 +20778,10 @@ msgid "не хватает %d — %s"
 msgstr "%d eksik — %s"
 
 #: scripts/world/farm_board.gd
+msgid "несут из сундуков хозяйства"
+msgstr "çiftliğin sandıklarından getiriliyor"
+
+#: scripts/world/farm_board.gd
 msgid "образец — %s: не хватает — %s"
 msgstr "örnek — %s: eksik — %s"
 
@@ -20898,6 +20922,10 @@ msgstr "şafakta uçar: hazır sipariş %d / %d"
 #: scripts/world/farm_board.gd
 msgid "ходит по линии: на станциях нет заказанного"
 msgstr "hatta gidip geliyor: istasyonlarda sipariş edilen şey yok"
+
+#: scripts/world/farm_board.gd
+msgid "ящику нужен работник"
+msgstr "kutuya işçi lazım"
 
 #: scripts/world/fishery.gd
 msgid "В луже осталось: %s."
