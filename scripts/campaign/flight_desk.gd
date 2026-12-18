@@ -17,6 +17,14 @@ var page := ""
 const DIAGRAM_MIN := 106.0
 ## Станция без схемы (ящик, табличка): только значок — места ему нужно немного.
 const PLAIN_H := 64.0
+## Ширина, под которую нарисованы картинки станций (самая широкая — два набора, ±132 px).
+const DIAGRAM_W := 280.0
+
+
+## Во сколько раз растёт картинка станции в области area: по высоте, но не шире области
+## (#1436). Схемы с клетками и телескоп считаются сами.
+static func picture_grow(area: Vector2) -> float:
+	return minf(area.y/DIAGRAM_MIN,area.x/DIAGRAM_W)
 const PANEL_W := 590.0
 ## Содержимое выше экрана (телефон, «Размер интерфейса» 250 %) — всё окно ужимается, пока
 ## схема и кнопки под ней не встанут на экран разом: листать окно посреди головоломки нельзя.
@@ -348,6 +356,9 @@ class Diagram extends Control:
 		if kind == "scope":
 			Tool.Scope.paint(self,v,age,grow)
 			return
+		# Рядом с кнопками (телефон лёжа) область рисунка выше, чем шире: рост по высоте
+		# выводил рисунок за края — у посылок со стеклом обрезались крайние. Не шире области.
+		grow = host.picture_grow(size)
 		draw_set_transform(mid*(1.0-grow),0,Vector2.ONE*grow)
 		if Tool.Crossing.handles(kind):
 			Tool.Crossing.paint(self,kind,v)
