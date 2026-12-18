@@ -1910,6 +1910,7 @@ func take_damage(amount: float, from: Vector2, foe_star: bool = false) -> void:
 		var said: String = DISPELLED_BY_STAR if foe_star else DISPELLED
 		if not foe_star:
 			Game.stats_kills += 1
+			PlayDiary.act(_killer_near(from), "kill", kind)   # дневник прогона (#1479)
 			Game.give_fish(_killer_near(from), int(Balance.PHANTOM_FISH.get(kind, 0)))
 		Game.notify(said, Color(0.5, 0.9, 1.0))
 		Sfx.play("craft", -6.0, 0.8)

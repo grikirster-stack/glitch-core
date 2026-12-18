@@ -5396,6 +5396,7 @@ func _break_tile(cell: Vector2i) -> void:
 	_sfx_here("break", -8.0, randf_range(0.9, 1.15))
 	_fx(NetCodec.Fx.CHIP_TILE, World.cell_to_world(cell), tid)
 	Game.stats_mined += 1
+	PlayDiary.act(self, "dig", tid)   # дневник прогона (#1479)
 	note_team_play()
 	if _ore_drop(drop):
 		Game.stats_ore += 1
@@ -5504,6 +5505,7 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 				_notify(why_seed, Color(1.0, 0.75, 0.55))
 			else:
 				var sown_kind: String = World.seed_kind(stack.id)
+				PlayDiary.act(self, "plant", stack.id)
 				_spend_hand()
 				_sfx_here("place", -10.0, 1.4)
 				_notify(_seed_note(sown_kind), Color(0.7, 1.0, 0.7))
@@ -5569,6 +5571,7 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 		# Блок на клетке постройки соседа по миру: он запомнит, чей это блок, и вернёт (ADR-009, § 21).
 		KeeperPost.note_block(cell, tid, self)
 		Game.day_placed += 1
+		PlayDiary.act(self, "place", stack.id)
 		note_team_play()
 		_spend_hand()
 		_sfx_here("place", -10.0)
@@ -5603,6 +5606,7 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			if ground != IDs.T.AIR:
 				_fx(NetCodec.Fx.CHIP_TILE, World.cell_to_world(cell), ground)
 			_stamp_placed(kind, cell)
+			PlayDiary.act(self, "build", stack.id)
 			Game.day_placed += 1
 			note_team_play()
 			_spend_hand()
@@ -5878,6 +5882,7 @@ func _chop_plant(mouse: Vector2, dt: float) -> bool:
 		_chop_t = 0.0
 		mining_progress = 0.0
 		trees_chopped += 1
+		PlayDiary.act(self, "chop", pl.plant_name())
 		var line: String = Game.chop_plant(self, pl.index)
 		if line != "":
 			_notify(line, Color(0.85, 1.0, 0.75))
@@ -6026,6 +6031,7 @@ func _eat(id: int, food: float) -> void:
 	hp += heal
 	fatigue -= perk
 	inv.remove_at(inv.selected, 1)
+	PlayDiary.act(self, "eat", id)
 	_sfx_here("pickup", -6.0, 1.5)
 	var parts: Array = []
 	if heal >= 1.0:
@@ -6045,6 +6051,7 @@ func _place_sheath(cell: Vector2i, stack: ItemStack) -> void:
 	if not World.set_sheath(cell, code):
 		_notify(DENY_FAR, Color(1.0, 0.6, 0.5))
 		return
+	PlayDiary.act(self, "place", stack.id)
 	Game.day_placed += 1
 	note_team_play()
 	_spend_hand()
@@ -7828,6 +7835,7 @@ func damage(amount: float, knock: Vector2, cause: String = "") -> void:
 	if cause != "":
 		last_cause = cause   # для надписи на могилке (Graves)
 	hp -= amount
+	PlayDiary.act(self, "hurt", cause)
 	invuln = 0.6
 	if sleeping:
 		wake_up(false)

@@ -1461,6 +1461,7 @@ const STALL_OPENED: String = "Жители теперь знают тебя! В 
 
 
 func village_talk(p, i: int) -> String:
+	PlayDiary.act(p, "talk", i)   # дневник прогона (#1479): с кем говорил
 	if i == Village.NEIGHBOUR:
 		return neighbour_talk(p)
 	if not Net.is_authority() or i < 0 or i >= village.size() or p == null:

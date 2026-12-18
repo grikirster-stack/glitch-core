@@ -64,6 +64,7 @@ SKIP_FILES = {
     "scripts/core/chat_filter.gd",   # списки слов фильтра чата
     "scripts/core/data_move.gd",     # переезд папки данных: журнал и записки взрослому, до загрузки перевода
     "scripts/core/playtest_log.gd",  # протокол живого прогона (#318): файл читает взрослый
+    "scripts/core/play_diary.gd",    # дневник прогона (#1479): строки записи для взрослого
     "scripts/world/keeper_head.gd",  # голова соседа: просьба модели, ответ ей и отчёт файла мира — модели и взрослому
     "scripts/world/pack_report.gd",  # справка и проверка файла мира (--pack-reference, --pack-check): автору и модели
     "scripts/world/world_pack.gd",   # разбор файла мира: ошибки и предупреждения — автору файла и в журнал сервера

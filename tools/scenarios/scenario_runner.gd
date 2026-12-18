@@ -205,6 +205,7 @@ const CI_SECONDS: Dictionary = {
 	"rainbow_cat": 5,
 	"pharos_red": 5,
 	"playtest_record": 5,
+	"play_diary": 20,
 	"burrower_digs_dirt": 5,
 	"strange_folk": 20,
 	"kids_controls": 50,
@@ -1629,6 +1630,12 @@ const REGISTRY: Dictionary = {
 		"title": "запись прогона и звёзды",
 		"timeout_ms": 120000,
 		"desc": "PlaytestLog пишет цель, простой ≥ 20 с, гибель и итог; звёзды главы и лучшее в профиле",
+	},
+	"play_diary": {
+		"file": "play_diary.gd",
+		"title": "дневник прогона: что ребёнок делал, где был, карта пути (#1479)",
+		"timeout_ms": 90000,
+		"desc": "копка, блок и постройка из лапы, рецепт, разговор, окно рюкзака, пещера и гибель — строками сразу; строка минуты; сводка (на что ушло время, что делал, где был, с кем говорил); картинка пути рядом с записью; запись закрыта — дневник не слушает",
 	},
 	"place_all": {
 		"file": "place_all.gd",
