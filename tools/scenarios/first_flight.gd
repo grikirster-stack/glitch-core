@@ -9,6 +9,7 @@ var max_packet := 0
 func run() -> void:
 	await get_tree().process_frame
 	await _postcard()
+	_pictures()
 	_radio()
 	_freight(false)
 	_freight(true)
@@ -303,6 +304,17 @@ func _desk_buttons() -> Array:
 		if not button.is_queued_for_deletion(): labels.append(button.text)
 	return labels
 
+
+## У каждой таблички, доски заказов, саней, погрузки и пробной тени — своя картинка: раньше
+## окно рисовало значок фонарика или сундука. Следы в лесу («prints») — карта, их рисует Field.
+func _pictures() -> void:
+	var pictures: GDScript = load("res://scripts/campaign/flight_pictures.gd")
+	var missing := []
+	for n in range(1,6):
+		for s in m.ScriptBook.chapter(n).spots:
+			if s.key == "prints" or not s.kind in ["read","order","sled","load","trial"]: continue
+			if pictures == null or not pictures.has(s.key,s.kind): missing.append(s.key)
+	ok("у табличек, доски, саней и погрузки свои картинки", missing.is_empty(), str(missing))
 
 func _launch() -> void:
 	_start("post_launch")
