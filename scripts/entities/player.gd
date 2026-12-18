@@ -2422,6 +2422,9 @@ func max_air() -> float:
 ## Тело в воде (середина тела в клетке воды).
 ## Отчего последний урон (для надписи на могилке): fall, lava, drown, shadow, ninja, worm, giant.
 var last_cause: String = ""
+## Отчего была последняя гибель — last_cause на миг гибели (его _die() сразу стирает): запись
+## прогона пишет причину словами (#1477).
+var death_cause: String = ""
 ## Скольжение на льду: доля обычного трения (1 — как на земле).
 const ICE_GRIP: float = 0.12
 ## Прыгучий блок (шляпка гриба грибного леса, свои блоки мира): прыжок с него выше во
@@ -7870,6 +7873,7 @@ func _die() -> void:
 		var who: String = nick if nick != "" else String(Net.local_profile.get("nick", "Котик"))   # i18n: нет — имя в записи могилки: данные, как ник
 		World.add_grave(Graves.make(global_position, who, Avatar.resolve(look, Profile.Look.COLOR),
 				Game.day_number, last_cause))
+	death_cause = last_cause
 	last_cause = ""
 	queue_redraw()
 	died.emit()
