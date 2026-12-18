@@ -6,7 +6,9 @@ extends SceneTree
 ##  * docs/img/shots/sample_cart.png — окно тележки: «всё подряд», вещи из сундука за ней и из
 ##    рюкзака; тележка возит только уголь;
 ##  * с флагом --order — docs/img/shots/order_list.png: окно ящика заказа (стекло 2/6), поверх
-##    него — список вещей для второй ячейки ряда (#1362).
+##    него — список вещей для второй ячейки ряда (#1362);
+##  * с флагом --queue — docs/img/shots/sample_queue.png: окно верстака с очередью образцов —
+##    зеркало, потом стекло: номера на клетках, внизу ответ на выбор.
 ##
 ## Headless не рисует. Окно за экраном:
 ##   godot --path . --audio-driver Dummy --disable-vsync --windowed --position -10000,-10000 \
@@ -16,6 +18,7 @@ extends SceneTree
 const OUT_BENCH: String = "res://docs/img/shots/sample_bench.png"
 const OUT_CART: String = "res://docs/img/shots/sample_cart.png"
 const OUT_ORDER: String = "res://docs/img/shots/order_list.png"
+const OUT_QUEUE: String = "res://docs/img/shots/sample_queue.png"
 const HARD_LIMIT: float = 40.0
 
 var _elapsed: float = 0.0
@@ -104,6 +107,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("--order"):
 		quit(0 if await _order_shot(world, ui, player, base, mid, row) else 1)
 		return
+	if OS.get_cmdline_user_args().has("--queue"):
+		quit(0 if await _queue_shot(world, ui, player, bench_c, row) else 1)
+		return
 	# Окно верстака: выбрали стекло.
 	player.global_position = Vector2(float((bench_c.x - 1) * int(world.TILE)) + 8.0, float(row * int(world.TILE)) - 11.0)
 	player.set("facing", 1)
@@ -128,6 +134,23 @@ func _run() -> void:
 	var bench_ok: bool = int(bench.get("sample")) == IDs.I.GLASS and int(cart.get("only")) == IDs.I.COAL
 	print("sample_shot: образец верстака %d, груз тележки %d" % [int(bench.get("sample")), int(cart.get("only"))])
 	quit(0 if ok_bench and ok_cart and bench_ok else 1)
+
+
+## Окно верстака с очередью образцов: зеркало, потом стекло — номера на клетках.
+func _queue_shot(world: Node, ui: Node, player: Node2D, bench_c: Vector2i, row: int) -> bool:
+	player.global_position = Vector2(float((bench_c.x - 1) * int(world.TILE)) + 8.0, float(row * int(world.TILE)) - 11.0)
+	player.set("facing", 1)
+	var bench = world.machines.get(bench_c)
+	ui.call("open_sample", bench)
+	await _frames(4)
+	var panel: Control = ui.get("sample")
+	panel.call("pick", IDs.I.MIRROR)
+	panel.call("pick", IDs.I.GLASS)
+	panel.call("show_current")
+	await _frames(6)
+	var queue: Array = Array(bench.get("queue"))
+	print("sample_shot: очередь верстака %s" % str(queue))
+	return queue == [IDs.I.MIRROR, IDs.I.GLASS] and _save(OUT_QUEUE)
 
 
 ## Окно ящика заказа: в первой ячейке стекло 2/6, поверх окна — список вещей для второй.

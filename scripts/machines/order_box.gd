@@ -334,36 +334,38 @@ func derive() -> void:
 		var found: Dictionary = {}
 		for b in benches:
 			var bench: WorkBench = b
-			var s: int = bench.sample
-			if not asked.has(s):
-				continue
-			# Заказ хозяина мастер выполняет для ближнего ящика, где эту вещь ждут: нехватку
-			# заказывает тот же ящик, а не каждый ящик вокруг.
-			if depth == 0:
-				var boxes: Array = bench.order_boxes(s)
-				if boxes.is_empty() or boxes[0] != self:
+			# Мастер делает всё из своей очереди образцов (WorkBench.queue).
+			for q in bench.queue:
+				var s: int = int(q)
+				if not asked.has(s):
 					continue
-			var r: Dictionary = WorkBench.recipe_for(s, null)
-			if r.is_empty():
-				continue
-			var left: int = wants(s) if depth == 0 else maxi(0, int(need.get(s, 0)) - have(s) - int(_promised.get(s, 0)))
-			if left <= 0:
-				continue
-			var batches: int = ceili(float(left) / float(maxi(1, int(r["amount"]))))
-			for key in r["in"].keys():
-				var x: int = int(key)
-				if x == s or (row_of(x) >= 0 and not auto_at(row_of(x))):
-					continue   # вещь, которую делают, и то, что хозяин заказал сам, — не трогаем
-				if not can_order(x):
+				# Заказ хозяина мастер выполняет для ближнего ящика, где эту вещь ждут: нехватку
+				# заказывает тот же ящик, а не каждый ящик вокруг.
+				if depth == 0:
+					var boxes: Array = bench.order_boxes(s)
+					if boxes.is_empty() or boxes[0] != self:
+						continue
+				var r: Dictionary = WorkBench.recipe_for(s, null)
+				if r.is_empty():
 					continue
-				var elsewhere: int = maxi(0, bench.supply_near(x) - have(x))
-				var n: int = batches * int(r["in"][key]) - elsewhere
-				if n <= 0:
+				var left: int = wants(s) if depth == 0 else maxi(0, int(need.get(s, 0)) - have(s) - int(_promised.get(s, 0)))
+				if left <= 0:
 					continue
-				if not need.has(x):
-					order.append(x)
-				need[x] = mini(MAX_COUNT, int(need.get(x, 0)) + n)
-				found[x] = true
+				var batches: int = ceili(float(left) / float(maxi(1, int(r["amount"]))))
+				for key in r["in"].keys():
+					var x: int = int(key)
+					if x == s or (row_of(x) >= 0 and not auto_at(row_of(x))):
+						continue   # вещь, которую делают, и то, что хозяин заказал сам, — не трогаем
+					if not can_order(x):
+						continue
+					var elsewhere: int = maxi(0, bench.supply_near(x) - have(x))
+					var n: int = batches * int(r["in"][key]) - elsewhere
+					if n <= 0:
+						continue
+					if not need.has(x):
+						order.append(x)
+					need[x] = mini(MAX_COUNT, int(need.get(x, 0)) + n)
+					found[x] = true
 		asked = found
 	_place_auto(need, order)
 
@@ -425,7 +427,7 @@ func _benches_near() -> Array:
 			var m = World.machines.get(cell + Vector2i(dx, dy))
 			if m == null or not is_instance_valid(m) or m.is_queued_for_deletion() or not (m is WorkBench):
 				continue
-			if (m as WorkBench).sample != IDs.I.NONE and (m as WorkBench).chests().has(self):
+			if not (m as WorkBench).queue.is_empty() and (m as WorkBench).chests().has(self):
 				out.append(m)
 	return out
 

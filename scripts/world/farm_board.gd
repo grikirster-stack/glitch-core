@@ -359,9 +359,13 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 				continue
 			elif miss != "":
 				free = Tr.s("%s; а пока — %s") % [Tr.s("свободно") if pooled else Tr.s("ждёт котика-ниндзя"), miss]
-			elif w is WorkBench and (w as WorkBench).sample != IDs.I.NONE:
+			elif w is WorkBench and not (w as WorkBench).queue.is_empty():
 				var bench: WorkBench = w
-				var made: String = Tr.lower(Tr.s(DB.item_name(bench.sample)))
+				# Очередь образцов — через запятую: «стекло, зеркало».
+				var names: PackedStringArray = PackedStringArray()
+				for id in bench.queue:
+					names.append(Tr.lower(Tr.s(DB.item_name(id))))
+				var made: String = ", ".join(names)
 				if pooled and bench.missing != IDs.I.NONE:
 					# Мастер ушёл туда, где есть дело, а верстак стоит: припасов нет. Это затор, и
 					# снять его может хозяин — «?» остаётся, стоит кто-то у верстака или нет.
@@ -474,7 +478,7 @@ static func order_chain(box: OrderBox, id: int) -> String:
 			var close: bool = absi(dx) <= near and absi(dy) <= near
 			var w: Workplace = m
 			var step: Array = []
-			if m is WorkBench and close and (m as WorkBench).sample == id:
+			if m is WorkBench and close and (m as WorkBench).makes(id):
 				var bench: WorkBench = m
 				if bench.missing != IDs.I.NONE:
 					step = [0, Tr.s("мастеру не хватает: %s") % Tr.lower(Tr.s(DB.item_name(bench.missing)))]

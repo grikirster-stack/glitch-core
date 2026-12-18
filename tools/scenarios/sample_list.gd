@@ -9,7 +9,8 @@ extends ScenarioBase
 ##  * тележка: «всё подряд», вещи из сундука за ней и из рюкзака; выбрал уголь — возит только
 ##    уголь; «всё подряд» — снова всё;
 ##  * прокрутка: колесо, кнопка ▼ и ↓ доводят список до конца — последняя вещь видна и
-##    выбирается; палец, который листает, вещь не выбирает, короткий тап — выбирает;
+##    выбирается — встаёт в очередь образцов вторым номером; палец, который листает, вещь не
+##    выбирает, короткий тап — выбирает: стекло из очереди уходит, ещё тап — снова в ней;
 ##  * четыре экрана (монитор 16:9 и 4:3, телефон лёжа, экран стоя): окно на холсте, кнопки и
 ##    клетки внутри окна, клетки не налезают на колонку прокрутки, видно не меньше двух строк;
 ##  * чужой верстак окна не открывает (E говорит, чем занят); отошёл — окно закрылось само.
@@ -217,7 +218,9 @@ func _scrolling() -> void:
 	panel.press("down")
 	ok("дальше конца не листается", panel.scroll == panel.max_scroll())
 	panel.click(panel.cell_rect(last).get_center())
-	ok("последняя вещь выбирается", bench.sample == int(list[last]), DB.item_name(int(list[last])))
+	ok("последняя вещь выбирается — встала в очередь за стеклом, на клетке номер 2", bench.queue.has(int(list[last]))
+			and bench.sample_rank(int(list[last])) == 2 and panel.rank_of(int(list[last])) == 2 and bench.sample == IDs.I.GLASS,
+			"%s, очередь %s" % [DB.item_name(int(list[last])), str(bench.queue)])
 	# Стрелка вверх — с конца на строку.
 	var was: int = panel.scroll
 	await _key_tap(KEY_UP)
@@ -238,7 +241,12 @@ func _scrolling() -> void:
 	var tap_at: Vector2 = panel.cell_rect(list.find(IDs.I.GLASS) if _reveal(panel, list.find(IDs.I.GLASS)) else 0).get_center()
 	_touch_press(panel, tap_at, true)
 	_touch_press(panel, tap_at + Vector2(2.0, 1.0), false)
-	ok("короткий тап по стеклу — образец стекло", bench.sample == IDs.I.GLASS, DB.item_name(bench.sample))
+	ok("короткий тап по стеклу — стекло ушло из очереди", not bench.queue.has(IDs.I.GLASS) and bench.queue.size() == 1
+			and panel.note.contains("Из очереди убрано: стекло"), "%s | %s" % [str(bench.queue), panel.note])
+	_touch_press(panel, tap_at, true)
+	_touch_press(panel, tap_at + Vector2(2.0, 1.0), false)
+	ok("ещё тап — стекло снова в очереди, вторым", bench.sample_rank(IDs.I.GLASS) == 2 and panel.note.contains("под номером 2"),
+			"%s | %s" % [str(bench.queue), panel.note])
 	panel.close()
 
 
@@ -312,7 +320,7 @@ func _foreign_and_far() -> void:
 	ok("чужой верстак окна не открывает — E говорит, чем он занят", not panel.visible and note_has("Верстак"),
 			"окно %s" % str(panel.visible))
 	var refused: String = Tr.shown(bench.set_sample_by(player, IDs.I.NONE))
-	ok("чужому образец из окна не поставить: «Образец выбирает хозяин верстака — Борис»", bench.sample == IDs.I.GLASS
+	ok("чужому образец из окна не поставить: «Образец выбирает хозяин верстака — Борис»", bench.queue.has(IDs.I.GLASS)
 			and refused == "Образец выбирает хозяин верстака — Борис.", refused)
 	bench.owner_uid = _uid
 	bench.owner_nick = String(player.nick)

@@ -13023,6 +13023,10 @@ msgid "%s на верстаке не сделать: образец — вещь
 msgstr "%s não se faz na bancada: a amostra tem que ser algo que você faz com as patas."
 
 #: scripts/machines/work_bench.gd
+msgid "%s — в очереди под номером %d (нужно: %s). Заказанное мастер делает раньше, остальное — по очереди."
+msgstr "%s — na fila como número %d (precisa de: %s). O artesão faz primeiro o que foi encomendado, o resto na vez de cada um."
+
+#: scripts/machines/work_bench.gd
 msgid "[E] — выбрать образец"
 msgstr "[E] — escolher amostra"
 
@@ -13033,6 +13037,10 @@ msgstr "[E] — faz: %s, %d hoje"
 #: scripts/machines/work_bench.gd
 msgid "[E] — образец: %s"
 msgstr "[E] — amostra: %s"
+
+#: scripts/machines/work_bench.gd
+msgid "В очереди уже %d вещи: нажми на любую из них — она уйдёт из очереди."
+msgstr "A fila já tem %d itens: toque em qualquer um para tirá-lo da fila."
 
 #: scripts/machines/work_bench.gd
 msgid "Верстак ждёт котика-ниндзя"
@@ -13063,6 +13071,10 @@ msgid "Заказ выполнен: работник придёт, когда в
 msgstr "Pedido cumprido: um trabalhador vem quando houver menos dessa coisa na caixa de pedidos."
 
 #: scripts/machines/work_bench.gd
+msgid "Из очереди убрано: %s. В очереди: %s."
+msgstr "Saiu da fila: %s. Na fila: %s."
+
+#: scripts/machines/work_bench.gd
 msgid "Мастеру не хватает: %s"
 msgstr "Falta ao artesão: %s"
 
@@ -13083,6 +13095,10 @@ msgid "Образец снят: мастер ждёт, пока не выбер�
 msgstr "Amostra retirada: o artesão espera até você escolher outra."
 
 #: scripts/machines/work_bench.gd
+msgid "Образец — %s, вместо очереди. Мастеру нужно: %s — клади в сундук рядом, готовое появится там же."
+msgstr "Amostra — %s, no lugar da fila. O artesão precisa de: %s — ponha no baú ao lado; o pronto também aparece lá."
+
+#: scripts/machines/work_bench.gd
 msgid "Образец — %s."
 msgstr "Amostra — %s."
 
@@ -13093,6 +13109,14 @@ msgstr "Amostra — %s. O artesão precisa de: %s — ponha no baú ao lado; o p
 #: scripts/machines/work_bench.gd
 msgid "Образца и так нет: мастер ждёт."
 msgstr "Já não há amostra: o artesão está esperando."
+
+#: scripts/machines/work_bench.gd
+msgid "Очередь пуста: мастер ждёт, пока не выберешь образец."
+msgstr "A fila está vazia: o artesão espera até você escolher uma amostra."
+
+#: scripts/machines/work_bench.gd
+msgid "Очередь: %s."
+msgstr "Fila: %s."
 
 #: scripts/machines/work_bench.gd
 msgid "Работник придёт сам, когда в сундуках рядом будут припасы."
@@ -19713,12 +19737,20 @@ msgid "ВЕРСТАК — что делать мастеру"
 msgstr "BANCADA — o que o artesão faz"
 
 #: scripts/ui/sample_panel.gd
+msgid "ЛКМ — в очередь или из неё   колесо, ↑ ↓ — листать   E/ESC — закрыть"
+msgstr "Clique — entra ou sai da fila   roda, ↑ ↓ — rolar   E/ESC — fechar"
+
+#: scripts/ui/sample_panel.gd
 msgid "ЛКМ — выбрать   колесо, ↑ ↓ — листать   E/ESC — закрыть"
 msgstr "Clique — escolher   roda, ↑ ↓ — rolar   E/ESC — fechar"
 
 #: scripts/ui/sample_panel.gd
 msgid "Образца нет: мастер ждёт. Выбери, что ему делать."
 msgstr "Sem amostra: o artesão está esperando. Escolha o que ele vai fazer."
+
+#: scripts/ui/sample_panel.gd
+msgid "Очередь: %s. Сейчас: %s."
+msgstr "Fila: %s. Agora: %s."
 
 #: scripts/ui/sample_panel.gd
 msgid "Сейчас тележка возит всё подряд."
@@ -19739,6 +19771,10 @@ msgstr "Agora: %s — de: %s"
 #: scripts/ui/sample_panel.gd
 msgid "ТЕЛЕЖКА — что возить"
 msgstr "CARRINHO — o que levar"
+
+#: scripts/ui/sample_panel.gd
+msgid "Тап — в очередь или из неё   веди пальцем — листать   × — закрыть"
+msgstr "Toque — entra ou sai da fila   arraste — rolar   × — fechar"
 
 #: scripts/ui/sample_panel.gd
 msgid "Тап — выбрать   веди пальцем — листать   × — закрыть"
