@@ -1040,7 +1040,7 @@ static func _net_gather(d: Dictionary) -> void:
 			# Мир записали, пока герой сидел в кабине котолёта: в файле он стоит у дверцы.
 			if Game.voyage != null:
 				Game.voyage.park_at_door(h, entry)
-			var mark: Dictionary = NetAway.mark(int(h.net_uid), held) if not held.is_empty() else {}
+			var mark: Dictionary = NetAway.mark(int(h.net_uid), held)
 			if not mark.is_empty():
 				entry["away"] = mark
 			players[int(h.net_uid)] = entry

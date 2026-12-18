@@ -10,6 +10,10 @@ extends ScenarioBase
 ##  * вернулся — карточка: сколько не было, что прибавилось, рейсы, копилка «было и стало», кто
 ##    зовёт и кто заходил; чужие постройки не считаются; ничего не случилось или вышел на пять
 ##    минут — карточки нет; что выросло в мире, говорится один раз;
+##  * сосед мира (ADR-016, этап В8): что он поставил, выкопал и построил со смены ухода — три
+##    самых больших счёта, постройки устава, сколько своих (без придуманных моделью названий),
+##    новая шахта; у кого хозяйства нет — отметка «когда ушёл» и карточка только о мире, а
+##    «что выросло» остаётся первому вошедшему с хозяйством; строка не длиннее пакета;
 ##  * копилку того, кого нет в мире, тени не трогают;
 ##  * запись сети прилавка несёт «заказ лежит в сундуке» — доска клиента не зовёт хозяина зря;
 ##  * запас отдыха мира пишется в сохранение, пока он не ноль.
@@ -44,6 +48,7 @@ func run() -> void:
 	_budget()
 	_wake()
 	_card()
+	_keeper_card()
 	_pail()
 	_stall_bit()
 	_saved()
@@ -137,7 +142,11 @@ func _card() -> void:
 	ok("отметка ухода: что лежит в сундуках и копилках игрока, рейсы его червей, час и смена",
 			mark.get("items") == {IDs.I.COAL: 5} and int(mark.get("fish", -1)) == 6 and mark.get("trips") == {key: burrow.trips}
 			and int(mark.get("at", 0)) == T0 and int(mark.get("day", 0)) == Game.day_number, str(mark))
-	ok("у кого в мире ничего нет — отметки нет", NetAway.mark(UID + 5).is_empty() and NetAway.mark(0).is_empty())
+	var bare: Dictionary = NetAway.mark(UID + 5)
+	ok("у кого в мире ничего нет — в отметке только когда ушёл; у героя без uid отметки нет",
+			int(bare.get("at", 0)) == T0 and int(bare.get("day", 0)) == Game.day_number
+			and (bare.get("items", {1: 1}) as Dictionary).is_empty() and int(bare.get("fish", -1)) == 0
+			and NetAway.mark(0).is_empty() and NetAway.clean(bare) == bare, str(bare))
 	ok("отметка из файла чистится: мусор — пусто, числа — в разумных пределах", NetAway.clean("x").is_empty()
 			and NetAway.clean({"at": 0}).is_empty() and NetAway.clean(mark) == mark
 			and int(NetAway.clean({"at": 5, "fish": -3, "items": {999999: 4}}).get("fish", -1)) == 0
@@ -188,6 +197,84 @@ func _card() -> void:
 	ok("никто с хозяйством не вошёл сразу — новость о спавшем мире устарела", not _has(NetAway.rows(player, mark), "Выросло растений"))
 	Away.now_override = T0 + 3600
 	ok("отметки нет — карточки нет", NetAway.rows(player, {}).is_empty() and NetAway.rows(null, mark).is_empty())
+
+
+# ------------------------------------------------------------------ СОСЕД МИРА (ADR-016, В8)
+
+## Что сделал сосед мира, пока игрока не было, — по хронике со смены его ухода. Хроника — своя:
+## три записи (до ухода, в смену ухода и после), устав мира — с именем соседа.
+func _keeper_card() -> void:
+	var pack0: Dictionary = WorldPack.data
+	var day0: int = Game.day_number
+	Game.day_number = 10
+	WorldPack.data = {"keeper": {"name": "Попрыгун"}}
+	Away.now_override = T0
+	player.net_uid = UID + 5   # у этого игрока в мире ничего нет
+	var bare: Dictionary = NetAway.mark(UID + 5)
+	Chronicle.list = [
+		{"a": 7, "b": 9, "who": ["Кира"], "n": {"fix": 50, "dig": 9}, "ev": [["lib", "Старая беседка", "", 1]]},
+		{"a": 10, "b": 12, "who": ["Кира", "Тим"], "n": {"fix": 120, "dig": 40, "chop": 3, "fuel": 7},
+				"ev": [["lib", "Беседка", "", 1], ["own", "Звездолёт", "", 1], ["mine", "", "", 3]]},
+		{"a": 13, "b": 13, "who": ["Тим"], "n": {"fix": 5, "tidy": 2}, "ev": [["lib", "Горка", "", 1], ["own", "", "", 2]]},
+	]
+	Away.now_override = T0 + 3600
+	NetAway.note_woke({"grown": 3})
+	var rows: Array = NetAway.rows(player, bare)
+	ok("хозяйства нет, а карточка есть: приветствие и мир — строк о хозяйстве нет", not rows.is_empty()
+			and String(rows[0][0]) == "С возвращением! Тебя не было 1 ч." and not _has(rows, "В сундуках")
+			and not _has(rows, "В копилках") and not _has(rows, "рейсы"), str(rows))
+	ok("сосед: три самых больших счёта со смены ухода — запись, начатая раньше, не в счёт",
+			_has(rows, "Попрыгун за это время — поставлено блоков: 125, выкопано в шахте: 40, подкинуто угля: 7.")
+			and not _has(rows, "срублено") and not _has(rows, "убрано"), str(rows))
+	ok("сосед: новые постройки устава и сколько своих — без названий, которые придумала модель",
+			_has(rows, "Новые постройки: «Беседка», «Горка». Придумано и построено своих построек: 3.")
+			and not _has(rows, "Старая беседка") and not _has(rows, "Звездолёт"), str(rows))
+	ok("сосед: новая шахта; кто заходил — после строк соседа", _has(rows, "открыта новая рядом, уже 3-я.")
+			and String(rows[rows.size() - 1][0]) == "Заходили: Кира, Тим.", str(rows))
+	ok("что выросло, пока мир спал, игроку без хозяйства не сказано — новость ждёт хозяина",
+			not _has(rows, "Выросло растений") and int(NetAway.woke.get("grown", 0)) == 3, str(NetAway.woke))
+	ok("строки соседа — не длиннее пакета", rows.all(func(row) -> bool: return String(row[0]).to_utf8_buffer().size() <= 255))
+	# Тот, у кого хозяйство есть: сначала оно, потом мир; новость о спавшем мире — ему.
+	player.net_uid = UID
+	var farm_mark: Dictionary = NetAway.mark(UID)
+	farm_mark["at"] = T0
+	var farm: Array = NetAway.rows(player, farm_mark)
+	var at_work: int = -1
+	var at_grown: int = -1
+	for k in farm.size():
+		if String(farm[k][0]).begins_with("Попрыгун за это время"):
+			at_work = k
+		if String(farm[k][0]).begins_with("Выросло растений"):
+			at_grown = k
+	ok("у хозяина: что выросло — ему, строки соседа — после строк мира", at_grown > 0 and at_work > at_grown
+			and NetAway.woke.is_empty(), str(farm))
+	# Названия построек длинные — строка убавляет их, пока не влезет в пакет.
+	player.net_uid = UID + 5
+	var long_names: Array = []
+	for k in 5:
+		long_names.append(["lib", "Очень длинная постройка %d" % k, "", 1])
+	Chronicle.list = [{"a": 10, "b": 10, "who": [], "n": {}, "ev": long_names + [["own", "", "", 4]]}]
+	var long_rows: Array = NetAway.rows(player, bare)
+	var built: String = ""
+	for row in long_rows:
+		if String(row[0]).begins_with("Новые постройки"):
+			built = String(row[0])
+	ok("длинные названия построек: сколько влезло, остальные — числом; строка не длиннее пакета",
+			built.contains(" и ещё ") and built.to_utf8_buffer().size() <= 255 and built.ends_with("построено своих построек: 4."),
+			"%d Б: %s" % [built.to_utf8_buffer().size(), built])
+	# Соседа в мире нет и никто не заходил: игроку без хозяйства говорить не о чем.
+	WorldPack.data = {}
+	Chronicle.list = [{"a": 10, "b": 10, "who": [], "n": {"fix": 9}, "ev": []}]
+	ok("соседа нет, гостей нет, хозяйства нет — карточки нет", NetAway.rows(player, bare).is_empty())
+	Away.now_override = T0 + 300
+	WorldPack.data = {"keeper": {"name": "Попрыгун"}}
+	ok("вышел на пять минут — карточки нет и о мире", NetAway.rows(player, bare).is_empty())
+	WorldPack.data = pack0
+	Game.day_number = day0
+	NetAway.woke = {}
+	Chronicle.list = []
+	player.net_uid = UID
+	Away.now_override = T0
 
 
 # ------------------------------------------------------------------ ОТСУТСТВИЕ НИЧЕГО НЕ СТОИТ

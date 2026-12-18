@@ -11955,6 +11955,7 @@ msgstr "bawah"
 
 #: scripts/machines/order_box.gd
 #: scripts/machines/request_box.gd
+#: scripts/net/net_away.gd
 #: scripts/world/chronicle.gd
 msgid " и ещё %d"
 msgstr " dan %d lagi"
@@ -13930,6 +13931,10 @@ msgid "%d ч"
 msgstr "%d j"
 
 #: scripts/net/net_away.gd
+msgid "%s за это время — %s."
+msgstr "%s selama kamu pergi — %s."
+
+#: scripts/net/net_away.gd
 msgid "В копилках было рыбок: %d, стало: %d."
 msgstr "Ikan di celengan: tadinya %d, sekarang %d."
 
@@ -13952,6 +13957,26 @@ msgstr "Yang memanggil juga: %d — lonceng menunjukkan siapa dan di mana."
 #: scripts/net/net_away.gd
 msgid "Котики-работники тебя ждут: поставь рабочее место — придут. Их: %d."
 msgstr "Kucing pekerja menunggumu: pasang tempat kerja dan mereka datang. Yang menunggu: %d."
+
+#: scripts/net/net_away.gd
+#: scripts/world/chronicle.gd
+msgid "Новая постройка"
+msgstr "Bangunan baru"
+
+#: scripts/net/net_away.gd
+#: scripts/world/chronicle.gd
+msgid "Новые постройки"
+msgstr "Bangunan-bangunan baru"
+
+#: scripts/net/net_away.gd
+#: scripts/world/chronicle.gd
+msgid "Порода в шахте соседа кончилась — открыта новая рядом, уже %d-я"
+msgstr "Batu di tambang tetangga habis — tambang baru dibuka di dekatnya, sudah yang ke-%d"
+
+#: scripts/net/net_away.gd
+#: scripts/world/chronicle.gd
+msgid "Придумано и построено своих построек: %d"
+msgstr "Bangunan rancangan sendiri yang dibangun: %d"
 
 #: scripts/net/net_away.gd
 #: scripts/ui/pause_menu.gd
@@ -20145,14 +20170,6 @@ msgid "Налётов с поломками: %d"
 msgstr "Serbuan dengan kerusakan: %d"
 
 #: scripts/world/chronicle.gd
-msgid "Новая постройка"
-msgstr "Bangunan baru"
-
-#: scripts/world/chronicle.gd
-msgid "Новые постройки"
-msgstr "Bangunan-bangunan baru"
-
-#: scripts/world/chronicle.gd
 msgid "Отбито налётов теней: %d"
 msgstr "Serbuan bayangan dipukul mundur: %d"
 
@@ -20161,16 +20178,8 @@ msgid "Помощь соседу блоками: %s"
 msgstr "Bantuan balok untuk tetangga: %s"
 
 #: scripts/world/chronicle.gd
-msgid "Порода в шахте соседа кончилась — открыта новая рядом, уже %d-я"
-msgstr "Batu di tambang tetangga habis — tambang baru dibuka di dekatnya, sudah yang ke-%d"
-
-#: scripts/world/chronicle.gd
 msgid "Посылки почтой из мира «%s»: %s"
 msgstr "Paket pos dari dunia “%s”: %s"
-
-#: scripts/world/chronicle.gd
-msgid "Придумано и построено своих построек: %d"
-msgstr "Bangunan rancangan sendiri yang dibangun: %d"
 
 #: scripts/world/chronicle.gd
 msgid "Придумано и построено: %s%s"

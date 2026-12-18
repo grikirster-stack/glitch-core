@@ -5,13 +5,15 @@ extends RefCounted
 ##
 ## Мир на сервере идёт и без тебя: пока в нём кто-то есть — как обычно, пока никого — стоит и
 ## при первом входе доходит по часам (ServerKeeper.wake, Away). Вошедшему сервер говорит, что
-## за это время сделало ЕГО хозяйство и кто заходил, — карточкой «С возвращением!», той же, что
-## в одиночной игре (PauseMenu.show_away).
+## за это время сделало ЕГО хозяйство, что сделал сосед мира и кто заходил (ADR-016, этап В8), —
+## карточкой «С возвращением!», той же, что в одиночной игре (PauseMenu.show_away).
 ##
 ## Считается разницей. Игрок выходит — в запись его героя (Net.parked, раздел players
-## сохранения) кладётся отметка: что лежало в его сундуках и копилках, сколько рейсов сделали
-## его черви. Вернулся — сравниваем с тем, что есть. В итог попадает и работа при других
-## игроках, и смены «на бумаге», а второго счёта хозяйства нет.
+## сохранения) кладётся отметка: когда он ушёл, что лежало в его сундуках и копилках, сколько
+## рейсов сделали его черви. Вернулся — сравниваем с тем, что есть. В итог попадает и работа при
+## других игроках, и смены «на бумаге», а второго счёта хозяйства нет. Что было в мире — сосед
+## и гости, — берётся из хроники мира (Chronicle) со смены ухода; это узнаёт и тот, у кого
+## хозяйства в мире нет.
 ##
 ## Отсутствие ничего не стоит: копилку ушедшего тени не трогают (FishPail.can_be_robbed), его
 ## ящик запроса дикие черви не грызут (WormRaids). Срок работы хозяйства задаёт запас,
@@ -26,6 +28,12 @@ const ITEMS_MAX: int = 64
 const CALLS_SHOWN: int = 2
 ## Ников в строке «Заходили».
 const GUESTS_SHOWN: int = 4
+## Сосед мира в карточке (ADR-016, этап В8): самых больших счетов его работы и названий его
+## новых построек в строке. Строка — не длиннее пакета: NetCodec.encode_coop_away режет длинную
+## по букве, и названия построек убавляются, пока строка не влезет.
+const KEEPER_WORK_SHOWN: int = 3
+const KEEPER_BUILT_SHOWN: int = 3
+const ROW_BYTES: int = 255
 
 ## Мир только что дошёл по часам (ServerKeeper.wake, загрузка мира сервером): итог Away.apply —
 ## его увидит первый вошедший, один раз. Никто с хозяйством не вошёл за WOKE_KEEP секунд —
@@ -87,15 +95,14 @@ static func holdings(uid: int) -> Dictionary:
 
 
 ## Отметка ухода игрока uid — в запись его героя под ключом "away". all — итог holdings_all,
-## если он уже посчитан (сохранение мира отмечает всех, кто в игре, одним проходом). Пусто —
-## у игрока ничего нет: отмечать нечего, и карточки по возвращении не будет.
-static func mark(uid: int, all: Dictionary = {}) -> Dictionary:
+## если он уже посчитан (сохранение мира отмечает всех, кто в игре, одним проходом). У кого в
+## мире ничего нет, в отметке только когда он ушёл: вернувшемуся расскажут о мире — что сделал
+## сосед и кто заходил (ADR-016, этап В8). Пусто — только у героя без uid.
+static func mark(uid: int, all = null) -> Dictionary:
 	if uid == 0:
 		return {}
-	var have: Dictionary = (all if not all.is_empty() else holdings_all()).get(uid, blank())
+	var have: Dictionary = ((all as Dictionary) if all is Dictionary else holdings_all()).get(uid, blank())
 	var items: Dictionary = have["items"]
-	if items.is_empty() and int(have["fish"]) == 0 and not bool(have["farm"]):
-		return {}
 	if items.size() > ITEMS_MAX:
 		var top: Dictionary = {}
 		for id in Away._sorted(items).slice(0, ITEMS_MAX):
@@ -133,11 +140,14 @@ static func span_text(seconds: float) -> String:
 
 
 ## Строки карточки вернувшемуся герою hero по отметке его ухода was: [[текст, значок], …],
-## первая — приветствие. Пусто — показывать нечего: отметки нет, уходил меньше чем на
-## Balance.AWAY_MIN или за это время ничего не случилось.
+## первая — приветствие. Сначала — его хозяйство, потом — мир: что выросло, что сделал сосед мира
+## (ADR-016, этап В8) и кто заходил. У кого хозяйства нет, в карточке только мир. Пусто —
+## показывать нечего: отметки нет, уходил меньше чем на Balance.AWAY_MIN или за это время
+## ничего не случилось.
 static func rows(hero, was: Dictionary) -> Array:
-	var world: Dictionary = woke if absi(Away.now() - woke_at) <= WOKE_KEEP else {}
-	woke = {}
+	# Новость о спавшем мире ждёт WOKE_KEEP секунд, дальше она устарела.
+	if absi(Away.now() - woke_at) > WOKE_KEEP:
+		woke = {}
 	was = clean(was)
 	if hero == null or not is_instance_valid(hero):
 		return []
@@ -148,10 +158,16 @@ static func rows(hero, was: Dictionary) -> Array:
 		return lapse_rows(uid, gone, int(was.get("at", 0)))
 	if was.is_empty():
 		return []
+	var have: Dictionary = holdings(uid)
+	# Что выросло, пока мир спал, — первому вошедшему с хозяйством: у кого его нет, новость
+	# остаётся следующему.
+	var world: Dictionary = {}
+	if _holds(have) or _holds(was):
+		world = woke
+		woke = {}
 	var away: float = float(Away.now() - int(was["at"]))
 	if away < Balance.AWAY_MIN:
 		return []
-	var have: Dictionary = holdings(uid)
 	var out: Array = [[Tr.s("С возвращением! Тебя не было %s.") % span_text(away), IDs.I.NONE]]
 	# Что прибавилось в его сундуках и ящиках.
 	var goods: Dictionary = {}
@@ -184,6 +200,8 @@ static func rows(hero, was: Dictionary) -> Array:
 		out.append([Tr.s("И ещё зовут: %d — колокольчик покажет, кто и где.") % (calls.size() - CALLS_SHOWN), IDs.I.NONE])
 	# Мир спал и дошёл по часам: что выросло — первому вошедшему.
 	out.append_array(Away.world_lines(world))
+	# Что сделал сосед мира, пока его не было (ADR-016, этап В8).
+	out.append_array(keeper_rows(int(was["day"])))
 	# Кто заходил, пока его не было.
 	var guests: Array = visitors(int(was["day"]), Chronicle.clean_text(Chronicle.nick_of(hero), Chronicle.NICK_MAX))
 	if not guests.is_empty():
@@ -216,6 +234,104 @@ static func _worm_name(key: String) -> String:
 		return ""
 	var b: WormBurrow = World.machines.get(Vector2i(int(parts[0]), int(parts[1]))) as WormBurrow
 	return b.worm_name() if b != null and is_instance_valid(b) and b.has_worm else ""
+
+
+## Есть ли у игрока что-то в мире — по записи holdings или по отметке ухода: вещи в его
+## сундуках и ящиках, рыбки в копилках, черви, рабочие места.
+static func _holds(d: Dictionary) -> bool:
+	return not (d.get("items", {}) as Dictionary).is_empty() or int(d.get("fish", 0)) > 0 \
+			or not (d.get("trips", {}) as Dictionary).is_empty() or bool(d.get("farm", false))
+
+
+## Что сделал сосед мира со смены day — по хронике мира (Chronicle): {"n": счёт его работы
+## (ключи Chronicle.WORK), "lib": названия построек из устава мира, "own": сколько своих
+## построек он придумал и построил, "mine": которую по счёту шахту открыл последней (0 — новых
+## не было)}. Запись хроники, начатая раньше смены ухода, шла ещё при игроке — она не в счёт.
+static func keeper_since(day: int) -> Dictionary:
+	var n: Dictionary = {}
+	var lib: Array = []
+	var own: int = 0
+	var mine: int = 0
+	for rec in Chronicle.list:
+		if not (rec is Dictionary) or int((rec as Dictionary).get("a", 0)) < day:
+			continue
+		var counts = (rec as Dictionary).get("n", {})
+		if counts is Dictionary:
+			for key in counts:
+				n[String(key)] = int(n.get(String(key), 0)) + int(counts[key])
+		for e in (rec as Dictionary).get("ev", []):
+			if not (e is Array) or (e as Array).size() < 4:
+				continue
+			match String(e[0]):
+				"lib":
+					if String(e[1]) != "" and not lib.has(String(e[1])):
+						lib.append(String(e[1]))
+				"own":
+					own += maxi(1, int(e[3]))
+				"mine":
+					mine = maxi(mine, int(e[3]))
+	return {"n": n, "lib": lib, "own": own, "mine": mine}
+
+
+## Строки карточки о соседе мира со смены day (пусто — соседа в мире нет или он ничего не
+## сделал): три самых больших счёта его работы, новые постройки, новая шахта. Названия своих
+## построек соседа сочинила модель — в карточке только сколько их: карточку собирает хост и не
+## знает, открыт ли вернувшемуся свой текст (docs/chat.md; страница «Мир» журнала прячет их на
+## его устройстве сама).
+static func keeper_rows(day: int) -> Array:
+	var name: String = Chronicle.clean_text(String(WorldPack.keeper().get("name", "")), Chronicle.NICK_MAX)
+	if name == "":
+		return []
+	var did: Dictionary = keeper_since(day)
+	var out: Array = []
+	var counts: Dictionary = did["n"]
+	var work: Array = []
+	for k in Chronicle.WORK.size():
+		if int(counts.get(Chronicle.WORK[k][0], 0)) > 0:
+			work.append(k)
+	# Больше — раньше; поровну — в порядке хроники.
+	work.sort_custom(func(a: int, b: int) -> bool:
+		var count_a: int = int(counts[Chronicle.WORK[a][0]])
+		var count_b: int = int(counts[Chronicle.WORK[b][0]])
+		return count_a > count_b or (count_a == count_b and a < b))
+	var parts: PackedStringArray = PackedStringArray()
+	for k in work.slice(0, KEEPER_WORK_SHOWN):
+		parts.append("%s: %d" % [Tr.s(String(Chronicle.WORK[k][1])), int(counts[Chronicle.WORK[k][0]])])
+	if not parts.is_empty():
+		out.append([Tr.s("%s за это время — %s.") % [name, ", ".join(parts)], IDs.I.STONE])
+	var built: String = _built_line(did["lib"], int(did["own"]))
+	if built != "":
+		out.append([built, IDs.I.PLANKS])
+	if int(did["mine"]) > 0:
+		out.append([Tr.s("Порода в шахте соседа кончилась — открыта новая рядом, уже %d-я") % int(did["mine"]) + ".",
+				IDs.I.STONE])
+	return out
+
+
+## Строка о новых постройках соседа ("" — их нет): названия построек устава — сколько влезет в
+## пакет, не больше KEEPER_BUILT_SHOWN; не влезло ни одно — только сколько их; и сколько своих
+## построек он придумал и построил.
+static func _built_line(lib: Array, own: int) -> String:
+	var tail: String = (Tr.s("Придумано и построено своих построек: %d") % own + ".") if own > 0 else ""
+	if lib.is_empty():
+		return tail
+	var line: String = ""
+	for shown in range(mini(lib.size(), KEEPER_BUILT_SHOWN), -1, -1):
+		var listed: PackedStringArray = PackedStringArray()
+		for title in lib.slice(0, shown):
+			listed.append(Tr.quote(String(title)))
+		var what: String = ", ".join(listed)
+		if shown == 0:
+			what = str(lib.size())
+		elif lib.size() > shown:
+			what += Tr.s(" и ещё %d") % (lib.size() - shown)
+		var head: String = Tr.s("Новая постройка") if lib.size() == 1 else Tr.s("Новые постройки")
+		line = "%s: %s." % [head, what]
+		if tail != "":
+			line += " " + tail
+		if line.to_utf8_buffer().size() <= ROW_BYTES:
+			break
+	return line
 
 
 ## Кто играл в мире со смены day (по хронике мира), кроме самого игрока me.

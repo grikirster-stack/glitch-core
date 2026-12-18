@@ -7,7 +7,10 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##    «наработало» — в сундуке прибавилось угля; отметка лежит и в файле мира;
 ##  * час спустя Аня входит снова: хост шлёт ей карточку — сколько её не было, что прибавилось
 ##    и кто заходил; первая строка — в ленте; карточка «С возвращением!» открывается, а мир в
-##    сети не встаёт; Борису, который никуда не уходил, карточка не приходит.
+##    сети не встаёт; Борису, который никуда не уходил, карточка не приходит;
+##  * потом уходит Борис — хозяйства у него нет, но мир его помнит (ADR-016, этап В8): в его
+##    записи отметка «когда ушёл»; два часа спустя он входит снова — карточка о мире: сколько его
+##    не было и кто заходил, строк о хозяйстве в ней нет.
 ## Счёт карточки и запас отдыха мира сервера — в одиночном сценарии net_away.
 
 const WAIT: float = 12.0
@@ -84,6 +87,24 @@ func run_host() -> void:
 	ok("Аня вошла снова", await wait_players(1 + clients, 45.0))
 	await barrier("back", -1, 60.0)
 	ok("хост: карточка Ане ушла, её герой вернулся из парковки", coop()._away_due.is_empty() and not Net.parked.has(uid))
+
+	# --- Уходит Борис: хозяйства у него нет, а мир его помнит (ADR-016, этап В8).
+	var p1: Player = hero_of(1)
+	if p1 != null:
+		p1.inv.add(IDs.I.APPLE, 1)   # что-то в мире сделал — героя хранят
+	await barrier("leave")
+	ok("Борис вышел, Аня в мире", await wait_until(func() -> bool: return Net.peers.size() == clients, 20.0),
+			"пиров %d" % Net.peers.size())
+	var uid1: int = client_uid(1)
+	var mark1: Dictionary = (Net.parked.get(uid1, {}) as Dictionary).get("away", {})
+	ok("хост: хозяйства у Бориса нет, а отметка ухода есть — когда ушёл", int(mark1.get("at", 0)) == T0 + 3600
+			and (mark1.get("items", {0: 1}) as Dictionary).is_empty() and int(mark1.get("fish", -1)) == 0, str(mark1))
+	Chronicle.guest("Аня")
+	Away.now_override = T0 + 3 * 3600
+	relaunch(1)
+	ok("Борис вошёл снова", await wait_players(1 + clients, 45.0))
+	await barrier("back2", -1, 60.0)
+	ok("хост: карточка Борису ушла, его герой вернулся из парковки", coop()._away_due.is_empty() and not Net.parked.has(uid1))
 	Away.now_override = -1
 	NetAway.woke = {}
 	finish()
@@ -100,13 +121,17 @@ func run_client(i: int) -> void:
 	if i == 0:
 		finish()   # Аня выходит из мира
 		return
-	# Борис играет дальше и никуда не уходит.
+	# Борис играет, пока Аня не вернётся.
 	await barrier("back", -1, 120.0)
 	ok("c1: Борис не уходил — карточки ему нет", coop().away_rows.is_empty() and notes_with("С возвращением") == 0)
-	finish()
+	await barrier("leave")
+	finish()   # Борис выходит из мира — хозяйства у него нет
 
 
 func _back(i: int) -> void:
+	if i == 1:
+		await _back_bare()
+		return
 	var got: bool = await wait_until(func() -> bool: return not coop().away_rows.is_empty(), WAIT)
 	var rows: Array = coop().away_rows
 	ok("c%d: хост прислал карточку «пока тебя не было»" % i, got, str(rows))
@@ -122,4 +147,20 @@ func _back(i: int) -> void:
 	if UI.pause != null:
 		UI.pause.close()
 	await barrier("back")
+	# Борис уходит и возвращается — Аня в мире.
+	await barrier("leave")
+	await barrier("back2", -1, 120.0)
+	finish()
+
+
+## Борис вернулся: хозяйства у него в мире нет — карточка о мире (ADR-016, этап В8).
+func _back_bare() -> void:
+	var got: bool = await wait_until(func() -> bool: return not coop().away_rows.is_empty(), WAIT)
+	var rows: Array = coop().away_rows
+	ok("c1: хозяйства нет, а карточка пришла — сколько не было и кто заходил", got
+			and String(rows[0][0]) == "С возвращением! Тебя не было 2 ч." and _has(rows, "Заходили:") and _has(rows, "Аня"),
+			str(rows))
+	ok("c1: строк о хозяйстве в карточке нет", got and not _has(rows, "В сундуках") and not _has(rows, "В копилках")
+			and not _has(rows, "Зовёт"), str(rows))
+	await barrier("back2")
 	finish()
