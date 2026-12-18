@@ -91,6 +91,11 @@ func _grow() -> void:
 	var body: Dictionary = Fishery.body_at(_cell(A_DX + 1))
 	await _sync()
 	ok("пустой пруд — рыбок не видно", _wl.pond_fish() == 0 and int(body.get("cap", 0)) == 6, str(body))
+	# Пустой пруд записи не стоит: раз в две секунды Fishery.tick её убирает, а малька выпускают
+	# в пруд, узнанный заново (ведро, WorkRod). Прежнюю запись держать нельзя: на CI такт пришёлся
+	# на ожидание выше, и мальки ушли в запись, которой в Game.waters уже не было.
+	Fishery.tick(0.01)
+	body = Fishery.body_at(_cell(A_DX + 1))
 	Fishery.add(body, 2)
 	await _sync()
 	ok("выпустил двух мальков — две рыбки, обе в воде пруда", _wl.pond_fish() == 2 and _in_pit(A_DX, A_W) == 2,
