@@ -5,7 +5,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## Хост ставит клиенту прилавок с сундуком и приводит покупателя. Клиент видит очередь
 ## (кто, что просит, терпение), подсказку «отдать» и по E отдаёт уголь из своего рюкзака:
 ## у хоста покупатель доволен, сердечко — хозяйству, рыбка — в кошелёк клиента. Второй
-## покупатель берёт товар из сундука сам — рыбка снова хозяину-клиенту. Клиент снимает
+## покупатель берёт товар из сундука сам — рыбка снова хозяину-клиенту, а брёвна — новая
+## отметка в книге товаров: строка хозяину и книга на доске клиента (Msg.FARM, #1371). Клиент снимает
 ## свой прилавок [X] (раньше хост спрашивал про своего героя и отказывал): прилавок в его
 ## рюкзаке, а сердечки остаются за ним в мире.
 
@@ -148,6 +149,17 @@ func run_client(_i: int) -> void:
 	var paid2: bool = await wait_until(func() -> bool: return Profile.read_fish() == fish0 + 2 and stall.hearts == 2, WAIT)
 	ok("c0: продажа из сундука — рыбка хозяину, второе сердечко", paid2,
 			"рыбок %d → %d, сердечек %d" % [fish0, Profile.read_fish(), stall.hearts])
+	# Книга товаров (#1371): брёвна проданы впервые — отметка; книга едет клиенту в Msg.FARM.
+	ok("c0: брёвна проданы впервые — «Новая отметка в книге товаров»", await wait_until(func() -> bool:
+		return note_has("Новая отметка в книге товаров: %s (2 из " % DB.item_name(IDs.I.LOG)), WAIT))
+	var booked: bool = await wait_until(func() -> bool: return Farm.book_count(Game.farm_book)[0] == 2, WAIT)
+	var book_row: Dictionary = {}
+	for s in FarmBoard.build(player)["sections"]:
+		if String(s["title"]) == "КНИГА ТОВАРОВ" and not (s["rows"] as Array).is_empty():
+			book_row = s["rows"][0]
+	ok("c0: книга товаров пришла с хоста — на доске клиента уголь и брёвна проданы, «2 из N»", booked
+			and String(book_row.get("num", "")) == "2 из %d" % (Game.farm_book["goods"] as Array).size()
+			and (book_row.get("strip", []) as Array).has([IDs.I.LOG, FarmBoard.Book.DONE]), str(book_row))
 	Game.fish_in_scenario = false
 	ok("c0: очередь разошлась", await wait_until(func() -> bool: return stall.queue.is_empty(), WAIT))
 

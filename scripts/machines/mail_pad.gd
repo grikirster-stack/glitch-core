@@ -327,6 +327,13 @@ static func dawn_text(res: Dictionary) -> String:
 		for o in sent:
 			parts.append(Tr.pack("%s — %s", [Mail.to_word(String(o[0])), Mail.order_word(o)]))
 		said.append(Tr.pack("Ракета улетела: %s. Вернётся на рассвете с рыбками.", [Tr.join(parts)]))
+	# Книга товаров (#1371): краю посылка улетела впервые — отметка.
+	var first: Array = res.get("new", [])
+	if not first.is_empty():
+		var names: Array = []
+		for b in first:
+			names.append(Tr.word(Biomes.name_of(String(b))))
+		said.append(Tr.pack("Первая посылка: %s! Новая отметка в книге товаров.", [Tr.join(names)]))
 	if String(res["why"]) == "fuel":
 		said.append(Tr.pack("Ракета не улетела: на старт нужно %d угля в сундуке у площадки.", [Balance.MAIL_FUEL]))
 	return Tr.join(said, " ") if not said.is_empty() else ""
