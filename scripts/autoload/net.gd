@@ -937,6 +937,11 @@ func send_on(channel: int, msg: int, payload: PackedByteArray, peer: int = 0) ->
 		peer = 1
 		if channel < 2:
 			return           # каналы 0–1 — только от хоста
+	# Игрок уже отключается (запрет входа отключает через KICK_LINGER_MS, ENet выписывает его из
+	# списка только с сигналом ухода): в его закрытые каналы ENet не шлёт и печатает «Unable to send
+	# packet» на каждый кадр состояния. Ему — ничего.
+	if peer > 1 and is_host() and not peer_live(peer):
+		return
 	var data: PackedByteArray = NetCodec.frame(msg, payload)
 	sent_bytes[msg] = int(sent_bytes.get(msg, 0)) + data.size()
 	if peer == 0 and _leaving != 0 and is_host():
@@ -971,6 +976,14 @@ func _rx_send(channel: int, peer: int, data: PackedByteArray) -> void:
 				_rx3.rpc_id(peer, data)
 
 
+## Хост: игрок id на связи — ENet держит его соединение открытым (не отключается и не отключён).
+func peer_live(id: int) -> bool:
+	if _peer == null:
+		return false
+	var p: ENetPacketPeer = _peer.get_peer(id)
+	return p != null and p.get_state() == ENetPacketPeer.STATE_CONNECTED
+
+
 ## Кто на связи из вошедших. Рассылка «всем» идёт через ENet каждому пиру его списка, а
 ## ушедшего он выписывает только после сигнала ухода. Когда выходят многие сразу, выход всех
 ## принят за один опрос сети, и каналов нет уже у каждого из них: рассылка из обработчиков
@@ -982,8 +995,7 @@ func _live_peers() -> Array[int]:
 	if _peer == null:
 		return live
 	for id in multiplayer.get_peers():
-		var p: ENetPacketPeer = _peer.get_peer(id)
-		if p != null and p.get_state() == ENetPacketPeer.STATE_CONNECTED:
+		if peer_live(id):
 			live.append(id)
 	return live
 

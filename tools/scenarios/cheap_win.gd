@@ -238,10 +238,22 @@ func _live_night() -> float:
 	var t0: float = Game.game_time
 	var nights0: int = Game.nights_survived
 	Game.time_of_day = Balance.NIGHT_START + 0.01
+	# Герой стоит, камера без плавного хода: шаг физики при ×16 длиннее клетки — котик, который в
+	# этот миг падал, проходил сквозь пол и улетал за дно мира, а плавный ход камеры (9 × шаг > 2)
+	# раскачивался до бесконечности. В CI это давало ~2500 предупреждений «Vector2 cannot be
+	# normalized» от стрелки цели на каждый прогон части сценариев.
+	player.set_physics_process(false)
+	var smooth: bool = player.camera != null and player.camera.position_smoothing_enabled
+	if player.camera != null:
+		player.camera.position_smoothing_enabled = false
 	Engine.time_scale = 16.0
 	var dawn: bool = await wait_until(func() -> bool:
 		return Game.nights_survived > nights0, 120.0)
 	Engine.time_scale = 1.0
+	player.set_physics_process(true)
+	if player.camera != null:
+		player.camera.position_smoothing_enabled = smooth
+		player.camera.reset_smoothing()
 	ok("рассвет пришёл часами, не прыжком", dawn, "время %.3f" % Game.time_of_day)
 	return Game.game_time - t0
 
