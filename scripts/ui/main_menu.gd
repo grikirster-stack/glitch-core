@@ -756,6 +756,12 @@ var atelier_guide: int = -1
 ## Шапку вышивают — кнопка в цвете акцента. Подпись экрана говорит, что вышивают.
 var atelier_hat_button: Button
 var atelier_intro_label: Label
+## Схемы, которые листает кнопка: свои схемы ателье и наряды мира, открытые показом в Мурграде
+## (Atelier.menu_guides; ADR-010, А5). Читаются, когда экран открывается.
+var atelier_guides: Array = Atelier.GUIDES
+## «Спасибо» жителей Мурграда за показы (FashionShow.thanks) — счёт модельера; читается, когда
+## экран открывается, и стоит в строке слов ателье, когда сказать больше нечего.
+var atelier_thanks: int = 0
 ## Наряды про запас (ADR-010, А3б; #1335): кнопки «1 · 2 · 3» на сцене с котиком, справа от
 ## него, — колонка от них не растёт. Открытый наряд — надеть; «+» — следующий за рыбки: первое
 ## нажатие называет цену, второе покупает. Подпись под кнопками — какой наряд на котике.
@@ -913,6 +919,8 @@ func show_atelier() -> void:
 	atelier_shine_armed = 0
 	atelier_shine_note = ""
 	atelier_guide = -1
+	atelier_guides = Atelier.menu_guides(profile_path)
+	atelier_thanks = FashionShow.thanks(profile_path)
 	atelier_editor.guide = PackedByteArray()
 	atelier_editor.load_profile(profile_path)   # холст — снова грудка
 	atelier_light = atelier_editor.light
@@ -953,7 +961,7 @@ func refresh_atelier() -> void:
 	_style_outfit(atelier_hat_button, hat_mode)
 	atelier_intro_label.text = ATELIER_INTRO_HAT if hat_mode else ATELIER_INTRO
 	# Сказать нечего: со схемой — сколько по ней осталось; без неё, когда на катушку не
-	# хватает, — откуда берутся рыбки.
+	# хватает, — откуда берутся рыбки; иначе — сколько раз Мурград сказал «спасибо» за показы.
 	var note: String = atelier_editor.last_note
 	if note == "" and atelier_guide >= 0:
 		var left: int = Atelier.guide_left(cells, atelier_editor.guide)
@@ -961,6 +969,8 @@ func refresh_atelier() -> void:
 				else tr("Схема «%s» вышита!") % _atelier_guide_title(atelier_guide)
 	elif note == "" and atelier_buy_button.visible and fish < price:
 		note = tr("Рыбки дают за задания котиков, птиц и ночи.")
+	if note == "" and atelier_thanks > 0:
+		note = tr("«Спасибо» за показы в Мурграде: %d") % atelier_thanks
 	atelier_note_label.text = note
 	_refresh_outfits(opened, wear.y)
 	_refresh_shine(fish)
@@ -1142,9 +1152,12 @@ func atelier_buy() -> void:
 		wallet_label.text = tr("Рыбки: %d — за задания котиков, птиц и ночи") % Profile.read_fish(profile_path)
 
 
-## Имя схемы k на языке игрока: шапки, пока вышивают шапку, иначе — схемы грудки.
+## Имя схемы k на языке игрока: шапки, пока вышивают шапку, иначе — схемы грудки из списка кнопки
+## (свои и наряды мира, открытые показом в Мурграде; ADR-010, А5).
 func _atelier_guide_title(k: int) -> String:
-	return Atelier.hat_guide_title(k) if atelier_editor.hat_mode else Atelier.guide_title(k)
+	if atelier_editor.hat_mode:
+		return Atelier.hat_guide_title(k)
+	return Tr.s(String((atelier_guides[k] as Dictionary).get("name", ""))) if k >= 0 and k < atelier_guides.size() else ""
 
 
 ## «Шапка» (ADR-010, А4): холст шапки на экране — или снова грудка. Вышитое — в профиле, схема снята.
@@ -1162,12 +1175,13 @@ func atelier_hat_press() -> void:
 func atelier_next_guide() -> void:
 	var hat_mode: bool = atelier_editor.hat_mode
 	atelier_guide += 1
-	if atelier_guide >= (Atelier.hat_guide_count() if hat_mode else Atelier.guide_count()):
+	if atelier_guide >= (Atelier.hat_guide_count() if hat_mode else atelier_guides.size()):
 		atelier_guide = -1
 	if atelier_guide < 0:
 		atelier_editor.guide = PackedByteArray()
 	else:
-		atelier_editor.guide = Atelier.hat_guide_cells(atelier_guide) if hat_mode else Atelier.guide_cells(atelier_guide)
+		atelier_editor.guide = Atelier.hat_guide_cells(atelier_guide) if hat_mode \
+				else Atelier.cells_of_guide(atelier_guides[atelier_guide])
 	atelier_editor.last_note = ""
 	atelier_clear_armed = false
 	refresh_atelier()
