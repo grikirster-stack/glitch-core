@@ -5946,11 +5946,17 @@ func interact_target() -> Dictionary:
 			if md < best_d:
 				best_d = md
 				best = mt
+	# Дверь — по тому же правилу «ближайшее к герою». Раньше она шла после всех построек в
+	# радиусе E, и сундук за две клетки забирал E у двери вплотную: на телефоне кнопкой
+	# «действие» её было не открыть (съёмка «Хозяйства», docs/video_farm_motion.md). Открытую
+	# дверь, в проёме которой стоит котик, закрыть нельзя — в споре с постройкой она не
+	# участвует, а без постройки рядом E на ней, как прежде, говорит «Пересекается с героем».
+	var door: Dictionary = _door_target(pos)
+	if not door.is_empty() and (best.is_empty()
+			or (Vector2(door["pos"]).distance_to(pos) < best_d and not _door_blocked(door["cell"]))):
+		return door
 	if not best.is_empty():
 		return best
-	var door: Dictionary = _door_target(pos)
-	if not door.is_empty():
-		return door
 	# Дела у построек и дверей нет — тогда Мур: погладить, а сердитого — услышать, чем угостить.
 	if not giant.is_empty():
 		return giant
@@ -6915,6 +6921,11 @@ func _door_at(c: Vector2i, pos: Vector2) -> Dictionary:
 	if at.distance_to(pos) > E_MACHINE:
 		return {}
 	return {"kind": ET_DOOR, "cell": c, "node": null, "pos": at}
+
+
+## Открытая дверь, в проёме которой стоит сам котик: закрыть её нельзя (_toggle_door).
+func _door_blocked(cell: Vector2i) -> bool:
+	return World.get_tile_v(cell) == IDs.T.DOOR_OPEN and _cell_hits_hero(cell)
 
 
 func _door_target(pos: Vector2) -> Dictionary:

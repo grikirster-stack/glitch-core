@@ -15305,6 +15305,10 @@ msgid "[E] — загрузить топливо в горелку"
 msgstr "[E] — pôr combustível no queimador"
 
 #: scripts/ui/hud.gd
+msgid "[E] — закрыть дверь"
+msgstr "[E] — fechar a porta"
+
+#: scripts/ui/hud.gd
 msgid "[E] — запустить ядро"
 msgstr "[E] — ativar o núcleo"
 
@@ -15323,6 +15327,10 @@ msgstr "[E] — acumulador"
 #: scripts/ui/hud.gd
 msgid "[E] — накопитель: копить / отдавать"
 msgstr "[E] — acumulador: acumular / soltar"
+
+#: scripts/ui/hud.gd
+msgid "[E] — открыть дверь"
+msgstr "[E] — abrir a porta"
 
 #: scripts/ui/hud.gd
 msgid "[E] — открыть сундук"
