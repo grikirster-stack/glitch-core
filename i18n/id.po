@@ -18057,6 +18057,10 @@ msgid "Как тебя зовут?"
 msgstr "Siapa namamu?"
 
 #: scripts/ui/main_menu.gd
+msgid "Какой наряд вышит на фартуках твоих работников"
+msgstr "Baju mana yang disulam di celemek para pekerjamu"
+
+#: scripts/ui/main_menu.gd
 msgid "Кампания: %d. %s"
 msgstr "Kampanye: %d. %s"
 
@@ -18180,6 +18184,10 @@ msgstr "Baju"
 #: scripts/ui/main_menu.gd
 msgid "Наряд %d из %d"
 msgstr "Baju %d dari %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд %d пока пустой — вышей его, и он появится на фартуках работников."
+msgstr "Baju %d masih kosong — sulamlah, dan baju itu akan muncul di celemek para pekerja."
 
 #: scripts/ui/main_menu.gd
 msgid "Наряд %d: свой рисунок, нитки общие на все наряды."
@@ -18397,6 +18405,22 @@ msgstr "Lanjutkan · hari %d"
 #: scripts/ui/main_menu.gd
 msgid "Прокатов на карте: %d"
 msgstr "Penyewaan di peta: %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Работникам: %d"
+msgstr "Pekerja: %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Работникам: нет"
+msgstr "Pekerja: tidak"
+
+#: scripts/ui/main_menu.gd
+msgid "Работники носят наряд %d — вышивкой на фартуке."
+msgstr "Para pekerjamu memakai baju %d — disulam di celemek."
+
+#: scripts/ui/main_menu.gd
+msgid "Работники — в простых фартуках."
+msgstr "Para pekerjamu memakai celemek polos."
 
 #: scripts/ui/main_menu.gd
 msgid "Размер интерфейса игры: 100–250 %. Подпись и кнопки в забеге крупнее"

@@ -18076,6 +18076,10 @@ msgid "Как тебя зовут?"
 msgstr "What's your name?"
 
 #: scripts/ui/main_menu.gd
+msgid "Какой наряд вышит на фартуках твоих работников"
+msgstr "Which outfit is embroidered on your workers' aprons"
+
+#: scripts/ui/main_menu.gd
 msgid "Кампания: %d. %s"
 msgstr "Campaign: %d. %s"
 
@@ -18199,6 +18203,10 @@ msgstr "Outfit"
 #: scripts/ui/main_menu.gd
 msgid "Наряд %d из %d"
 msgstr "Outfit %d of %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд %d пока пустой — вышей его, и он появится на фартуках работников."
+msgstr "Outfit %d is still empty — stitch it, and it will appear on your workers' aprons."
 
 #: scripts/ui/main_menu.gd
 msgid "Наряд %d: свой рисунок, нитки общие на все наряды."
@@ -18416,6 +18424,22 @@ msgstr "Continue · day %d"
 #: scripts/ui/main_menu.gd
 msgid "Прокатов на карте: %d"
 msgstr "Rental stands on the map: %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Работникам: %d"
+msgstr "Workers: %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Работникам: нет"
+msgstr "Workers: none"
+
+#: scripts/ui/main_menu.gd
+msgid "Работники носят наряд %d — вышивкой на фартуке."
+msgstr "Your workers wear outfit %d — embroidered on their aprons."
+
+#: scripts/ui/main_menu.gd
+msgid "Работники — в простых фартуках."
+msgstr "Your workers wear plain aprons."
 
 #: scripts/ui/main_menu.gd
 msgid "Размер интерфейса игры: 100–250 %. Подпись и кнопки в забеге крупнее"

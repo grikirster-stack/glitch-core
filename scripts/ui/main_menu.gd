@@ -245,6 +245,7 @@ func _publish_profile() -> void:
 	Net.local_profile["chest"] = Atelier.encode(Atelier.read(profile_path))
 	Net.local_profile["light"] = Atelier.read_light(profile_path)   # нитки света на рисунке
 	Net.local_profile["shine"] = Atelier.read_shine(profile_path)   # блестящие нитки на нём
+	Net.local_profile["crew"] = Atelier.encode(Atelier.crew_cells(profile_path))   # наряд работникам
 
 
 ## «Случайно» — котик из того, что уже есть (купленное и бесплатное).
@@ -758,6 +759,11 @@ var atelier_outfit_buttons: Array[Button] = []
 var atelier_outfit_label: Label
 ## «+» нажали один раз: второе нажатие покупает наряд.
 var atelier_outfit_armed: bool = false
+## Наряд работникам (ADR-010, А4; #1350): кнопка под нарядами — какой из них вышит на фартуках
+## работников хозяйства. Нажатие — следующий по кругу: нет → 1 → … → открытые наряды → нет.
+var atelier_crew_button: Button
+## Выбор из профиля (Atelier.crew): 0 — фартуки простые.
+var atelier_crew: int = 0
 ## Блестящие нитки (ADR-010, А3б, § 7б; #1340): кнопка с блёсткой на сцене с котиком, слева от
 ## него (справа — наряды). Она про цвет, выбранный на палитре: первое нажатие называет его нитку,
 ## цвета и цену, второе покупает. Подпись под кнопкой — сколько ниток у котика.
@@ -822,6 +828,16 @@ func _build_atelier_screen() -> void:
 	atelier_outfit_label.position = Vector2(ATELIER_SIDE_W - row_w - 8.0, OUTFIT_BTN + 4.0)
 	atelier_outfit_label.size = Vector2(row_w + 16.0, 22.0)
 	stage.add_child(atelier_outfit_label)
+	# Наряд работникам: кнопка под подписью нарядов, той же ширины, что их ряд.
+	atelier_crew_button = _button("")
+	atelier_crew_button.custom_minimum_size = Vector2.ZERO
+	atelier_crew_button.clip_text = true
+	atelier_crew_button.add_theme_font_size_override("font_size", 13)
+	atelier_crew_button.position = Vector2(ATELIER_SIDE_W - row_w, OUTFIT_BTN + 30.0)
+	atelier_crew_button.size = Vector2(row_w, 30.0)
+	atelier_crew_button.tooltip_text = "Какой наряд вышит на фартуках твоих работников"
+	atelier_crew_button.pressed.connect(atelier_crew_press)
+	stage.add_child(atelier_crew_button)
 	# Блестящие нитки: кнопка с блёсткой в левом верхнем углу сцены, подпись — под ней.
 	atelier_shine_button = _button("")
 	atelier_shine_button.custom_minimum_size = Vector2(OUTFIT_BTN, OUTFIT_BTN)
@@ -883,6 +899,7 @@ func show_atelier() -> void:
 	atelier_editor.load_profile(profile_path)
 	atelier_light = atelier_editor.light
 	atelier_shine = atelier_editor.shine
+	atelier_crew = Atelier.crew(profile_path)
 	atelier_light_label.text = LightThreads.menu_line(atelier_light)
 	refresh_atelier()
 	show_screen("atelier")
@@ -968,6 +985,8 @@ func _refresh_outfits(opened: int, worn: int) -> void:
 			b.tooltip_text = tr("Ещё наряд — %d рыбок") % Atelier.OUTFIT_PRICES[mini(k, Atelier.OUTFITS - 1)]
 			_style_outfit(b, atelier_outfit_armed)
 	atelier_outfit_label.text = tr("Наряд %d из %d") % [worn + 1, opened] if opened > 1 else tr("Наряд")
+	atelier_crew_button.text = tr("Работникам: %d") % atelier_crew if atelier_crew > 0 else tr("Работникам: нет")
+	_style_outfit(atelier_crew_button, atelier_crew > 0)
 
 
 ## Кнопка наряда: носимый (и «+», который ждёт второго нажатия) — в цвете акцента, остальные —
@@ -1049,6 +1068,24 @@ func atelier_shine_press() -> void:
 	atelier_editor.last_note = note
 	atelier_shine_note = note
 	atelier_shine_noted = kind
+	refresh_atelier()
+
+
+## «Работникам»: следующий наряд по кругу — его вышьют на фартуках работников хозяйства. Ниток
+## и рыбок не берёт: это тот же наряд. Наряд ещё пустой — сказано, что его сперва вышить.
+func atelier_crew_press() -> void:
+	atelier_clear_armed = false
+	atelier_outfit_armed = false
+	atelier_editor.commit()   # рисунок носимого наряда — в профиль: он мог стать нарядом работникам
+	var opened: int = Atelier.outfits(profile_path)
+	atelier_crew = Atelier.next_crew(atelier_crew, opened)
+	Atelier.set_crew(atelier_crew, profile_path)
+	if atelier_crew <= 0:
+		atelier_editor.last_note = tr("Работники — в простых фартуках.")
+	elif Atelier.used(Atelier.crew_cells(profile_path)) == 0:
+		atelier_editor.last_note = tr("Наряд %d пока пустой — вышей его, и он появится на фартуках работников.") % atelier_crew
+	else:
+		atelier_editor.last_note = tr("Работники носят наряд %d — вышивкой на фартуке.") % atelier_crew
 	refresh_atelier()
 
 

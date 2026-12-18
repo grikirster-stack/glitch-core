@@ -70,12 +70,82 @@ static func apron(i: int) -> Color:
 
 
 ## Работник номер i (номер имени) на canvas: lay — раскладка Avatar под его позу,
-## flash — вспышка 0…1. Повязку клана поверх рисует NinjaCat.draw_band.
-static func draw_cat(canvas: CanvasItem, lay: Dictionary, i: int, breath: float, flash: float = 0.0) -> void:
+## flash — вспышка 0…1, crew — вышивка на фартуке (полоски Atelier.runs наряда, который хозяин
+## выбрал работникам; пусто — фартук простой). Повязку клана поверх рисует NinjaCat.draw_band.
+static func draw_cat(canvas: CanvasItem, lay: Dictionary, i: int, breath: float, flash: float = 0.0,
+		crew: Array = []) -> void:
 	var st: Dictionary = {"breath": breath, "outfit": {"body": "apron", "apron": apron(i)}}
 	if flash > 0.0:
 		st["flash"] = flash
+	if not crew.is_empty():
+		st["apron_stitch"] = crew
 	Avatar.draw(canvas, lay, look(), st)
+
+
+# ------------------------------------------------------------------ НАРЯД РАБОТНИКАМ (ADR-010, А4)
+## Какой наряд вышит на фартуках работников — решает хозяин в ателье (Atelier.crew). Свой —
+## local_crew: его кладёт main.gd из профиля при старте игры (ателье — в меню, в игре выбор не
+## меняется). Чужой — запись crew в списке игроков (Net.peers): хост узнаёт хозяина по uid, клиент
+## — по метке хозяина otag (её же место шлёт в net_state). Рисунки выключены или скрыты — пусто.
+
+## Полоски наряда работникам героя этого устройства.
+static var local_crew: Array = []
+## Чужие наряды по ключу записи списка: {ключ: [запись crew, блестящие нитки, полоски]} —
+## полоски считаются один раз на рисунок, а не каждый кадр каждого работника.
+static var _crew_cache: Dictionary = {}
+
+
+## Вышивка на фартуках работников места place: полоски наряда его хозяина.
+static func crew_of(place) -> Array:
+	if place == null or int(place.get("owner_uid")) < 0:
+		return []
+	var uid: int = int(place.get("owner_uid"))
+	if not Net.is_online():
+		return local_crew
+	if Net.is_client():
+		if uid == Chest.owner_tag(int(Net.local_profile.get("uid", 0))):
+			return local_crew if Net.patterns_on() else []
+		return _crew_of_entry(_peer_by_tag(uid))
+	# Хост: свой герой — свой наряд; иначе запись игрока по uid.
+	if uid == int(Net.local_profile.get("uid", 0)):
+		return local_crew if Net.patterns_on() else []
+	for id in Net.peers:
+		if int((Net.peers[id] as Dictionary).get("uid", -1)) == uid:
+			return _crew_of_entry(Net.peers[id])
+	return []
+
+
+## «Рисунки других котиков» на этом экране: скрыты — и на чужих фартуках их нет (NetPlayers сцены).
+static func _show_others() -> bool:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var scene: Node = tree.current_scene if tree != null else null
+	var np = scene.get("net_players") if scene != null else null
+	return np == null or bool(np.get("show_patterns"))
+
+
+static func _peer_by_tag(tag: int) -> Dictionary:
+	for id in Net.peers:
+		var e: Dictionary = Net.peers[id]
+		if int(e.get("otag", -1)) == tag:
+			return e
+	return {}
+
+
+## Полоски наряда работникам из записи списка игроков. Чужие рисунки скрыты на этом экране — пусто.
+static func _crew_of_entry(e: Dictionary) -> Array:
+	if e.is_empty() or not Net.patterns_on() or not _show_others():
+		return []
+	var code: String = String(e.get("crew", ""))
+	if code == "":
+		return []
+	var shine: int = Atelier.shine_clean(int(e.get("shine", 0)))
+	var key: String = String(e.get("nick", ""))
+	var hit: Array = _crew_cache.get(key, [])
+	if hit.size() == 3 and String(hit[0]) == code and int(hit[1]) == shine:
+		return hit[2]
+	var runs: Array = Atelier.runs(Atelier.decode(code), 0, shine)
+	_crew_cache[key] = [code, shine, runs]
+	return runs
 
 
 ## Табличка с именем: тёмная плашка и светлые буквы (кегль — как у ников товарищей,

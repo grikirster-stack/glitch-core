@@ -18076,6 +18076,10 @@ msgid "Как тебя зовут?"
 msgstr "¿Cómo te llamas?"
 
 #: scripts/ui/main_menu.gd
+msgid "Какой наряд вышит на фартуках твоих работников"
+msgstr "Qué conjunto va bordado en los delantales de tus trabajadores"
+
+#: scripts/ui/main_menu.gd
 msgid "Кампания: %d. %s"
 msgstr "Campaña: %d. %s"
 
@@ -18199,6 +18203,10 @@ msgstr "Conjunto"
 #: scripts/ui/main_menu.gd
 msgid "Наряд %d из %d"
 msgstr "Conjunto %d de %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд %d пока пустой — вышей его, и он появится на фартуках работников."
+msgstr "El conjunto %d aún está vacío: bórdalo y aparecerá en los delantales de tus trabajadores."
 
 #: scripts/ui/main_menu.gd
 msgid "Наряд %d: свой рисунок, нитки общие на все наряды."
@@ -18416,6 +18424,22 @@ msgstr "Continuar · día %d"
 #: scripts/ui/main_menu.gd
 msgid "Прокатов на карте: %d"
 msgstr "Puestos de alquiler en el mapa: %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Работникам: %d"
+msgstr "Trabajadores: %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Работникам: нет"
+msgstr "Trabajadores: no"
+
+#: scripts/ui/main_menu.gd
+msgid "Работники носят наряд %d — вышивкой на фартуке."
+msgstr "Tus trabajadores llevan el conjunto %d, bordado en el delantal."
+
+#: scripts/ui/main_menu.gd
+msgid "Работники — в простых фартуках."
+msgstr "Tus trabajadores llevan delantales sencillos."
 
 #: scripts/ui/main_menu.gd
 msgid "Размер интерфейса игры: 100–250 %. Подпись и кнопки в забеге крупнее"

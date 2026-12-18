@@ -8,6 +8,10 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##  * список игроков у всех несёт три рисунка — те, что вышили хозяева;
 ##  * и их блестящие нитки (ADR-010, А3б; #1340): у хоста сапфировая (реестр "shine"), у клиента 0
 ##    рубиновая (флаг --shine), у клиента 1 — никакой; на героях блестит только их цвет;
+##  * и наряд работникам (ADR-010, А4; #1350): у хоста сердечко (реестр "crew"), у клиента 0
+##    звезда (флаг --crew), у клиента 1 — никакого; работники каждого хозяина у всех троих носят
+##    его наряд на фартуках — хост узнаёт хозяина по uid, клиент по метке хозяина otag; со
+##    скрытыми рисунками чужие фартуки простые, свои — нет;
 ##  * прокси на хосте и марионетки у клиентов носят рисунки своих хозяев, свой герой — свой;
 ##  * «Рисунки других котиков: скрыты» у хоста и у клиента 1 прячет чужие рисунки только на
 ##    их экранах, свой рисунок на месте; вернули — рисунки вернулись без перезахода;
@@ -34,7 +38,18 @@ func client_args(i: int) -> PackedStringArray:
 	var args: PackedStringArray = PackedStringArray(["--nick=" + String(NICKS[i]), "--chest=" + String(ARTS[i])])
 	if i == 0:
 		args.append("--shine=%d" % Atelier.shine_bit(RUBY))
+		args.append("--crew=" + String(ARTS[1]))
 	return args
+
+
+## Полоски наряда работникам хозяина с рисунком code (по нему узнаём, чей он): хост — сердечко с
+## сапфировой ниткой, клиент 0 — звезда с рубиновой, клиент 1 — без наряда.
+func _crew_runs_of(code: String) -> Array:
+	if code == HOST_ART:
+		return Atelier.runs(_cells(String(ARTS[0])), 0, Atelier.shine_bit(SAPPHIRE))
+	if code == String(ARTS[0]):
+		return Atelier.runs(_cells(String(ARTS[1])), 0, Atelier.shine_bit(RUBY))
+	return []
 
 
 ## Блестящие нитки хозяина рисунка code (по рисунку узнаём, чей он).
@@ -48,6 +63,12 @@ func _shine_of(code: String) -> int:
 func _shine_listed(uid: int) -> int:
 	var id: int = peer_of_uid(uid)
 	return int(Net.peers[id].get("shine", -1)) if Net.peers.has(id) else -1
+
+
+## Наряд работникам игрока с этим uid в списке игроков ("?" — игрока нет).
+func _listed_crew(uid: int) -> String:
+	var id: int = peer_of_uid(uid)
+	return String(Net.peers[id].get("crew", "")) if Net.peers.has(id) else "?"
 
 
 ## Блестящая нитка полосок цвета color в рисунке героя (последнее поле полоски): −1 — таких нет.
@@ -116,6 +137,15 @@ func _host_on() -> void:
 	ok("хост: блестит только цвет нитки — у Ани красный, а не белый; у хоста синий, а не салатовый; у Бориса ничего",
 			_shiny(p0, 4) == RUBY and _shiny(p0, 1) == 0 and _shiny(player, 11) == SAPPHIRE and _shiny(player, 7) == 0
 			and _shiny(p1, 6) == 0)
+	var host_uid: int = int(Net.local_profile.get("uid", 0))
+	ok("хост: наряд работникам — в списке игроков от хозяев, с меткой хозяина: у хоста сердечко, у Ани звезда, у Бориса нет",
+			String(Net.peers[1].get("crew", "")) == String(ARTS[0]) and _listed_crew(client_uid(0)) == String(ARTS[1])
+			and _listed_crew(client_uid(1)) == "" and int(Net.peers[peer_of_uid(client_uid(0))].get("otag", -1)) == Net.owner_tag(client_uid(0)),
+			"хост «%s…», Аня «%s…»" % [String(Net.peers[1].get("crew", "")).left(8), _listed_crew(client_uid(0)).left(8)])
+	ok("хост: работники хоста — в сердечке, работники Ани — в звезде, у Бориса фартуки простые",
+			Workers.crew_of({"owner_uid": host_uid}) == _crew_runs_of(HOST_ART)
+			and Workers.crew_of({"owner_uid": client_uid(0)}) == _crew_runs_of(String(ARTS[0]))
+			and Workers.crew_of({"owner_uid": client_uid(1)}).is_empty() and not _crew_runs_of(HOST_ART).is_empty())
 	# Двойник в маске товарища: рисунок — как у него.
 	var doppel: Node = spawn_phantom_at(player.global_position + Vector2(160.0, 0.0), "doppel")
 	var masked: bool = false
@@ -129,6 +159,9 @@ func _host_on() -> void:
 	ok("хост: двойник в маске Ани носит её рисунок", masked)
 	# «Рисунки других котиков: скрыты» — только на этом экране.
 	np().set_show_patterns(false)
+	ok("хост скрыл чужие рисунки — у работников Ани фартуки простые, у своих наряд на месте",
+			Workers.crew_of({"owner_uid": client_uid(0)}).is_empty()
+			and Workers.crew_of({"owner_uid": int(Net.local_profile.get("uid", 0))}) == _crew_runs_of(HOST_ART))
 	var hidden: bool = _bare(p0) and _bare(p1) and _wears(player, HOST_ART)
 	var bare_mask: bool = doppel != null and (doppel._mask_stitch() as Array).is_empty()
 	ok("хост скрыл чужие рисунки: прокси без рисунков, свой на месте, на двойнике пусто", hidden and bare_mask)
@@ -151,6 +184,10 @@ func _host_off() -> void:
 	ok("хост: блестящих ниток в списке игроков нет — ни своих, ни присланных клиентом",
 			int(Net.peers[1].get("shine", -1)) == 0 and _shine_listed(client_uid(0)) == 0 and p0.chest_shine == 0,
 			"хост %d, c0 %d" % [int(Net.peers[1].get("shine", -1)), _shine_listed(client_uid(0))])
+	ok("хост: нарядов работникам нет — ни в списке игроков, ни на фартуках, ни своих, ни клиента",
+			String(Net.peers[1].get("crew", "?")) == "" and _listed_crew(client_uid(0)) == ""
+			and Workers.crew_of({"owner_uid": client_uid(0)}).is_empty()
+			and Workers.crew_of({"owner_uid": int(Net.local_profile.get("uid", 0))}).is_empty())
 	await barrier("seen", -1, 20.0)
 
 
@@ -189,6 +226,13 @@ func _client_on(i: int) -> void:
 			and _shiny(player if i == 0 else mate, 4) == RUBY,
 			"хост %d, свой %d, товарищ %d" % [int(Net.peers[1].get("shine", -1)), int(Net.peers[Net.my_id()].get("shine", -1)),
 			_shine_listed(client_uid(other))])
+	# Работники: хозяина клиент узнаёт по метке otag из списка — uid чужих ему не приходят.
+	var host_tag: int = int(Net.peers[1].get("otag", -1))
+	ok("c%d: работники хоста — в сердечке, Ани — в звезде, Бориса — в простых фартуках" % i,
+			Workers.crew_of({"owner_uid": host_tag}) == _crew_runs_of(HOST_ART)
+			and Workers.crew_of({"owner_uid": Net.owner_tag(client_uid(0))}) == _crew_runs_of(String(ARTS[0]))
+			and Workers.crew_of({"owner_uid": Net.owner_tag(client_uid(1))}).is_empty() and host_tag >= 0,
+			"метка хоста %d" % host_tag)
 	# Двойник в маске товарища: на клиенте хозяина маски находят по нику.
 	var ph: Phantom = Phantom.new()
 	ph.kind = "doppel"

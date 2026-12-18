@@ -18076,6 +18076,10 @@ msgid "Как тебя зовут?"
 msgstr "Como você se chama?"
 
 #: scripts/ui/main_menu.gd
+msgid "Какой наряд вышит на фартуках твоих работников"
+msgstr "Qual roupa vai bordada nos aventais dos seus trabalhadores"
+
+#: scripts/ui/main_menu.gd
 msgid "Кампания: %d. %s"
 msgstr "Campanha: %d. %s"
 
@@ -18199,6 +18203,10 @@ msgstr "Roupa"
 #: scripts/ui/main_menu.gd
 msgid "Наряд %d из %d"
 msgstr "Roupa %d de %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд %d пока пустой — вышей его, и он появится на фартуках работников."
+msgstr "A roupa %d ainda está vazia — borde-a, e ela vai aparecer nos aventais dos trabalhadores."
 
 #: scripts/ui/main_menu.gd
 msgid "Наряд %d: свой рисунок, нитки общие на все наряды."
@@ -18416,6 +18424,22 @@ msgstr "Continuar · dia %d"
 #: scripts/ui/main_menu.gd
 msgid "Прокатов на карте: %d"
 msgstr "Casinhas de aluguel no mapa: %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Работникам: %d"
+msgstr "Trabalhadores: %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Работникам: нет"
+msgstr "Trabalhadores: não"
+
+#: scripts/ui/main_menu.gd
+msgid "Работники носят наряд %d — вышивкой на фартуке."
+msgstr "Seus trabalhadores usam a roupa %d — bordada no avental."
+
+#: scripts/ui/main_menu.gd
+msgid "Работники — в простых фартуках."
+msgstr "Seus trabalhadores usam aventais simples."
 
 #: scripts/ui/main_menu.gd
 msgid "Размер интерфейса игры: 100–250 %. Подпись и кнопки в забеге крупнее"

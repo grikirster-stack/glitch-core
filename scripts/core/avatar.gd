@@ -830,6 +830,11 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 	# Фартук работника (docs/workers.md): расколдованный котик-ниндзя у рабочего места.
 	if String(outfit.get("body", "")) == "apron":
 		_apron(canvas, f, by, outfit.get("apron", APRON), out)
+		# Вышивка на фартуке (ADR-010, А4): наряд, который хозяин выбрал работникам, — полоски
+		# Atelier.runs, по форме фартука; кайма, пояс и лямки — цвета фартука.
+		var crew: Array = state.get("apron_stitch", [])
+		if not crew.is_empty():
+			Atelier.draw(canvas, t, f, crew, flash, Color.WHITE, float(state.get("breath", 0.0)), apron_rects(f, by))
 	# Передняя нога.
 	_part(canvas, [lay["leg_front"]], base, out)
 	_paw(canvas, lay["boot_front"], pat, p1, p2, false)
@@ -928,6 +933,12 @@ static func _valenok(canvas: CanvasItem, r: Rect2, back: bool) -> void:
 
 ## Фартук поверх тела (тело 8×10 от by): нагрудник с лямками, юбочка с кармашком, пояс
 ## и бантик завязки за спиной — он один торчит из силуэта, поэтому с контуром.
+## Где на фартуке вышивка (by — верх тела): нагрудник под светлой кромкой и полотнище под
+## поясом. Края фартука остаются его цветом — работника по-прежнему узнают издали.
+static func apron_rects(f: int, by: float) -> Array:
+	return [mirror(Rect2(-1.0, by + 2.0, 5.0, 2.0), f), mirror(Rect2(-3.0, by + 5.0, 7.0, 5.0), f)]
+
+
 static func _apron(canvas: CanvasItem, f: int, by: float, col: Color, out: Color) -> void:
 	var dark: Color = col.darkened(0.28)
 	_part(canvas, [mirror(Rect2(-6.0, by + 4.0, 2.0, 2.0), f)], dark, out)

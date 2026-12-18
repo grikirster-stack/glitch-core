@@ -165,6 +165,11 @@ func _start() -> void:
 		# игрока не должен попадать в их кадры. С ним — нитки света (LightThreads) и блестящие.
 		player.threads = Atelier.read_light()
 		player.set_chest(Atelier.read(), player.threads, Atelier.read_shine())
+		# Наряд работникам (ADR-010, А4): вышивка на фартуках работников героя. В сетевой игре его
+		# же потом кладёт NetPlayers._dress_own — тот, что ушёл хосту в приветствии.
+		Workers.local_crew = Atelier.runs(Atelier.crew_cells(), 0, Atelier.read_shine())
+	else:
+		Workers.local_crew = []
 	# Правила проката (docs/ski.md): флаги --rentals=N и --rent-time=МИН важнее всего; без них
 	# выделенному серверу — умолчания, своей игре — настройка «Прокатов на карте». Сценарии
 	# и автотест настройку игрока не читают: она не должна менять проверки.
@@ -650,6 +655,8 @@ func _net_boot() -> bool:
 		Net.local_profile["light"] = Atelier.read_light()
 	if not Net.local_profile.has("shine"):
 		Net.local_profile["shine"] = Atelier.read_shine()
+	if not Net.local_profile.has("crew"):
+		Net.local_profile["crew"] = Atelier.encode(Atelier.crew_cells())
 	_net_session_args()
 	if _net.has("join_ip") and not Net.is_client():
 		Net.session_started.connect(_on_net_joined, CONNECT_ONE_SHOT)
