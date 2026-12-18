@@ -3327,17 +3327,38 @@ func on_liana() -> bool:
 	return _liana_hold
 
 
-## Можно ли сойти с лианы в сторону side: в одном из двух ближних столбцов под лапами, не
-## дальше безопасного падения, есть земля или вода. Два столбца — потому что лиана звездочёта
-## висит через клетку от края его островка: шаг к островку перелетает эту клетку.
+## Можно ли сойти с лианы в сторону side. В соседнем столбце под лапами, не дальше безопасного
+## падения, есть земля или вода (или стена — в неё не шагнуть). Или через клетку: лиана
+## звездочёта висит через клетку от края его островка, и шаг к островку перелетает эту клетку —
+## но только если верх опоры там ниже лап хотя бы на LIANA_GAP_CLEAR. На уровне края островка
+## опора через клетку — это его бок: котик бился о него и падал в щель с двадцати клеток (−84
+## здоровья в главе 1, плейтест на телефоне, #1405).
 func _liana_side_safe(side: int) -> bool:
-	for step in [1, 2]:
-		var feet: Vector2i = World.world_to_cell(global_position + Vector2(float(side * int(step) * World.TILE), body.y * 0.5))
-		for k in int(Balance.FALL_SAFE_TILES) + 1:
-			var c: Vector2i = feet + Vector2i(0, k)
-			if World.is_solid_cell(c) or World.get_tile_v(c) == IDs.T.WATER:
-				return true
-	return false
+	var near: Vector2i = World.world_to_cell(global_position + Vector2(float(side * World.TILE), body.y * 0.5))
+	if _support_below(near) >= 0:
+		return true
+	var far: Vector2i = World.world_to_cell(global_position + Vector2(float(side * 2 * World.TILE), body.y * 0.5))
+	var k: int = _support_below(far)
+	if k < 0:
+		return false
+	var top: float = float((far.y + k) * World.TILE)
+	return top - (global_position.y + body.y * 0.5) >= LIANA_GAP_CLEAR
+
+
+## Насколько верх опоры за щелью в клетку должен быть ниже лап, чтобы шаг с лианы её перелетел,
+## px. Щель — 16 px, до края опоры котику ещё ~3 px; со скоростью шага за это время он опускается
+## на 6–12 px.
+const LIANA_GAP_CLEAR: float = 12.0
+
+
+## Первая клетка с землёй или водой под клеткой cell (0 — она сама), не дальше безопасного
+## падения; −1 — нет такой.
+func _support_below(cell: Vector2i) -> int:
+	for k in int(Balance.FALL_SAFE_TILES) + 1:
+		var c: Vector2i = cell + Vector2i(0, k)
+		if World.is_solid_cell(c) or World.get_tile_v(c) == IDs.T.WATER:
+			return k
+	return -1
 
 
 ## Скорость, с которой котик, пока лезет, подтягивается к середине столбца лианы, px/с.

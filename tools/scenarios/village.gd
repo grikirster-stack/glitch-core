@@ -192,6 +192,21 @@ func _check_sky_island(vc: Vector2i) -> void:
 	player.vel = Vector2.ZERO
 	await wait(0.3)
 	ok("под лианой подсказка — лезть", UI.hud.hint_text == HUD.HINT_LIANA, "«%s»" % UI.hud.hint_text)
+	# Лапы чуть ниже края островка: через клетку от лианы — его бок. Шаг к островку отсюда бил
+	# котика о бок, и он падал в щель с двадцати клеток (−84 здоровья, #1405) — теперь висит.
+	var hp0: float = player.hp
+	hold(KEY_W)
+	var level: bool = await wait_until(func() -> bool:
+		return player.global_position.y + player.body.y * 0.5 < float(sy * World.TILE) + 6.0, 12.0)
+	release(KEY_W)
+	hold(KEY_A)
+	await wait(0.6)
+	release(KEY_A)
+	ok("лапы ниже края островка — шаг к нему не срывает с лианы, здоровье цело",
+			level and player.on_liana() and World.world_to_cell(player.global_position).x == rope.x
+			and is_equal_approx(player.hp, hp0),
+			"котик в %s, на лиане %s, здоровье %.0f из %.0f" % [World.world_to_cell(player.global_position),
+			player.on_liana(), player.hp, hp0])
 	hold(KEY_W)
 	var top: bool = await wait_until(func() -> bool:
 		return World.world_to_cell(player.global_position).y <= sy - 3, 12.0)
