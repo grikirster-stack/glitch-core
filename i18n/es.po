@@ -11608,6 +11608,10 @@ msgid "В сундуке соседа лежит твоё: %s. Вернёт кн
 msgstr "En el cofre del vecino hay algo tuyo: %s. «Tomar lo mío» te lo devuelve."
 
 #: scripts/machines/keeper_post.gd
+msgid "Помогали строить: {names}"
+msgstr "Ayudaron a construir: {names}"
+
+#: scripts/machines/keeper_post.gd
 #: scripts/net/net_lapse.gd
 msgid "Постройка"
 msgstr "Construcción"
