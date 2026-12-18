@@ -9,8 +9,22 @@ const INK := Color("#3a3640")
 const CREW := ["ember","iva","tisha"]
 
 
+## Рисунки станций, сани и котики отряда — под героем (z 4, как таблички мира и обломки):
+## на z 12 табличка станции закрывала котику морду, стоило встать на неё (#1461). Стрелки
+## «иди сюда» — отдельным слоем поверх всего.
+const Z_PROPS := 4
+const Z_PINS := 12
+var pins: Node2D
+
+
 func _ready() -> void:
-	z_index = 12
+	z_index = Z_PROPS
+	pins = Node2D.new()
+	pins.name = "Pins"
+	pins.z_as_relative = false
+	pins.z_index = Z_PINS
+	pins.draw.connect(_draw_pins)
+	add_child(pins)
 
 
 func _process(dt: float) -> void:
@@ -20,6 +34,7 @@ func _process(dt: float) -> void:
 		cast_left = 1.0
 		_cast()
 	queue_redraw()
+	pins.queue_redraw()
 
 
 func _exit_tree() -> void:
@@ -88,11 +103,6 @@ func _draw() -> void:
 	if mission.can_swap_cargo():
 		draw_set_transform(mission.action_point("@cargo"),0,Vector2.ONE)
 		_box(Vector2.ZERO)
-	for anchor in pin_anchors():
-		var at: Vector2 = anchor[0]
-		if not visible_rect.has_point(camera*at): continue
-		draw_set_transform(at,0,Vector2.ONE)
-		_pin(_pin_height(at, anchor[1]))
 	for i in mission.runners.size():
 		var p: Vector2 = mission.runners[i]
 		draw_set_transform(p,0,Vector2.ONE)
@@ -154,10 +164,19 @@ func _pin_height(at: Vector2, height: float) -> float:
 
 
 ## Стрелка над станцией. Была 6 × 5 px без обводки и терялась на снегу и на светлом небе.
-func _pin(height: float) -> void:
-	var tip := Vector2(0,height+sin(age*3)*2.0)
-	draw_colored_polygon(PackedVector2Array([tip+Vector2(0,2),tip+Vector2(-7,-8),tip+Vector2(7,-8)]),INK)
-	draw_colored_polygon(PackedVector2Array([tip,tip+Vector2(-5,-7),tip+Vector2(5,-7)]),AMBER)
+func _pin(at: Vector2, height: float) -> void:
+	var tip := at+Vector2(0,height+sin(age*3)*2.0)
+	pins.draw_colored_polygon(PackedVector2Array([tip+Vector2(0,2),tip+Vector2(-7,-8),tip+Vector2(7,-8)]),INK)
+	pins.draw_colored_polygon(PackedVector2Array([tip,tip+Vector2(-5,-7),tip+Vector2(5,-7)]),AMBER)
+
+
+## Слой стрелок: те же точки, что pin_anchors, поверх героя и всего мира.
+func _draw_pins() -> void:
+	var visible_rect := get_viewport_rect().grow(80.0)
+	var camera := get_canvas_transform()
+	for anchor in pin_anchors():
+		var at: Vector2 = anchor[0]
+		if visible_rect.has_point(camera*at): _pin(at, _pin_height(at, anchor[1]))
 
 
 func _box(at: Vector2) -> void:

@@ -386,6 +386,10 @@ func _launch() -> void:
 	var pins: Array = m.marker.pin_anchors() if m.marker.has_method("pin_anchors") else []
 	ok("в начале главы 4 стрелка одна — над щитом, не над заменой ящика",
 			m.can_swap_cargo() and pins.size() == 1 and Vector2(pins[0][0]) == m.pos("shield"), str(pins))
+	# Рисунки станций, сани и отряд — под котиком, стрелки — над всем (#1461).
+	var layer: Node2D = m.marker.get_node_or_null("Pins")
+	ok("рисунки станций под котиком, стрелки над ним", m.marker.z_index < player.z_index and layer != null
+			and not layer.z_as_relative and layer.z_index > player.z_index, "%d / %d" % [m.marker.z_index, player.z_index])
 	_tap("shield","012")
 	_tap("west")
 	_tap("east")
