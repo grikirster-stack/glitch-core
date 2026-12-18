@@ -96,6 +96,20 @@ func _desk_holds() -> void:
 	m.close_station()
 
 
+## Окно телескопа после открытия меряется ещё раз, когда подписи уже на своей ширине (#1415):
+## на телефоне лёжа оно открывалось с полосой прокрутки и обрезанной «Закрыть», а верный
+## размер получало только после первого нажатия.
+func _scope_fits() -> void:
+	player.global_position = m.action_point("scope")
+	m.open_station("scope")
+	await _settle()
+	var content: float = m.desk.scroll.get_child(0).get_combined_minimum_size().y
+	ok("окно телескопа после открытия: содержимое влезло, полосы прокрутки нет",
+			not m.desk.scroll.get_v_scroll_bar().visible and m.desk.scroll.size.y + 0.5 >= content,
+			"окно %.1f, содержимое %.1f" % [m.desk.scroll.size.y, content])
+	m.close_station()
+
+
 func _settle() -> void:
 	for i in 3:
 		await get_tree().process_frame
@@ -156,6 +170,7 @@ func _postcard() -> void:
 	UI.toggle_journal()
 	ok("после загрузки журнал ведёт к телескопу", m.desk.body.text.begins_with("Сейчас — " + m.stations.scope.label))
 	m.close_station()
+	await _scope_fits()
 	_tap("scope","4333322556")
 	ok("открытка и верный адрес открывают главу связи",m.result==Mission.Result.WON and Campaign.unlocked("post_radio",Profile.load_or_create().campaign_done))
 

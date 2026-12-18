@@ -203,6 +203,19 @@ func show_station() -> void:
 	_refit()
 	refresh()
 	scroll.scroll_vertical = 0
+	_settle.call_deferred()
+
+
+## Первая раскладка окна станции считает перенос строк по ширине подписей с прошлого окна:
+## на телефоне лёжа (×2,5) окно телескопа открывалось с полосой прокрутки и обрезанной
+## «Закрыть», а верный размер получало только после первого нажатия. Через два кадра,
+## когда подписи уже на своей ширине, окно меряется ещё раз.
+func _settle() -> void:
+	for i in 2:
+		await get_tree().process_frame
+	if visible and is_instance_valid(mission) and not mission.opened in ["","@journal"]:
+		fit_passes = 0
+		_size_content()
 
 
 func refresh() -> void:
