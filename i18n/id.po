@@ -16668,6 +16668,10 @@ msgid "%s: есть %d из %d. Число меняют «−» и «+»."
 msgstr "%s: ada %d dari %d. Angka diubah dengan “−” dan “+”."
 
 #: scripts/ui/inventory_panel.gd
+msgid "%s: строку дописал сам ящик — мастеру рядом не хватает. «−» и «+» сделают её твоей."
+msgstr "%s: baris ini ditambahkan kotak sendiri — perajin di dekatnya kekurangan. “−” dan “+” menjadikannya milikmu."
+
+#: scripts/ui/inventory_panel.gd
 msgid ". Слиток — две руды."
 msgstr ". Batangan: dua bijih."
 
@@ -16714,6 +16718,10 @@ msgstr "Shift+klik — bilah cepat/ransel"
 #: scripts/ui/inventory_panel.gd
 msgid "«переложить» переносит стопку."
 msgstr "“pindah” memindahkan tumpukan."
+
+#: scripts/ui/inventory_panel.gd
+msgid "«−» и «+» сделают строку твоей"
+msgstr "“−” dan “+” menjadikan baris ini milikmu"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Без «осмотра»: тап — взять в лапу, тап по другой ячейке — положить"
@@ -16988,6 +16996,10 @@ msgid "Сначала положи в ячейку ряда вещь из рюк
 msgstr "Taruh dulu barang dari ransel di slot baris"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Строку дописал сам ящик: мастеру рядом не хватает этого на заказ"
+msgstr "Baris ini ditambahkan kotak sendiri: perajin di dekatnya kekurangan ini untuk pesanan"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Сундук лагеря меткой не становится"
 msgstr "Peti kemah tak bisa jadi penanda"
 
@@ -17140,6 +17152,10 @@ msgstr "roda mouse — gulir"
 #: scripts/ui/inventory_panel.gd
 msgid "листай пальцем"
 msgstr "geser untuk menggulir"
+
+#: scripts/ui/inventory_panel.gd
+msgid "мастеру: %d из %d"
+msgstr "perajin: %d/%d"
 
 #: scripts/ui/inventory_panel.gd
 msgid "наведи — подсказка"
@@ -20362,6 +20378,10 @@ msgid "%s · червь"
 msgstr "%s · cacing"
 
 #: scripts/world/farm_board.gd
+msgid "%s для мастера"
+msgstr "%s untuk perajin"
+
+#: scripts/world/farm_board.gd
 msgid "%s просит: %s"
 msgstr "%s minta: %s"
 
@@ -20670,6 +20690,10 @@ msgid "не хватает %d — %s"
 msgstr "kurang %d — %s"
 
 #: scripts/world/farm_board.gd
+msgid "несут из сундуков хозяйства"
+msgstr "dibawa dari peti kebun"
+
+#: scripts/world/farm_board.gd
 msgid "образец — %s: не хватает — %s"
 msgstr "contoh — %s: kurang — %s"
 
@@ -20809,6 +20833,10 @@ msgstr "terbang saat fajar: pesanan siap %d dari %d"
 #: scripts/world/farm_board.gd
 msgid "ходит по линии: на станциях нет заказанного"
 msgstr "berjalan di jalur: di stasiun tidak ada barang pesanan"
+
+#: scripts/world/farm_board.gd
+msgid "ящику нужен работник"
+msgstr "kotak butuh pekerja"
 
 #: scripts/world/fishery.gd
 msgid "В луже осталось: %s."

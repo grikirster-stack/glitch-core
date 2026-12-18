@@ -16685,6 +16685,10 @@ msgid "%s: есть %d из %d. Число меняют «−» и «+»."
 msgstr "%s: tienes %d de %d. «−» y «+» cambian el número."
 
 #: scripts/ui/inventory_panel.gd
+msgid "%s: строку дописал сам ящик — мастеру рядом не хватает. «−» и «+» сделают её твоей."
+msgstr "%s: esta fila la añadió la caja sola — al manitas de al lado le falta. «−» y «+» la hacen tuya."
+
+#: scripts/ui/inventory_panel.gd
 msgid ". Слиток — две руды."
 msgstr ". Lingote: dos minerales."
 
@@ -16731,6 +16735,10 @@ msgstr "Shift+clic — barra rápida/mochila"
 #: scripts/ui/inventory_panel.gd
 msgid "«переложить» переносит стопку."
 msgstr "«mover» mueve un montón."
+
+#: scripts/ui/inventory_panel.gd
+msgid "«−» и «+» сделают строку твоей"
+msgstr "«−» y «+» hacen tuya la fila"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Без «осмотра»: тап — взять в лапу, тап по другой ячейке — положить"
@@ -17005,6 +17013,10 @@ msgid "Сначала положи в ячейку ряда вещь из рюк
 msgstr "Primero pon una cosa de tu mochila en un hueco de la fila"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Строку дописал сам ящик: мастеру рядом не хватает этого на заказ"
+msgstr "Esta fila la añadió la caja sola: al manitas de al lado le falta para el pedido"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Сундук лагеря меткой не становится"
 msgstr "El cofre del campamento no puede ser marca"
 
@@ -17158,6 +17170,10 @@ msgstr "rueda del ratón: desplazar"
 #: scripts/ui/inventory_panel.gd
 msgid "листай пальцем"
 msgstr "desliza con el dedo"
+
+#: scripts/ui/inventory_panel.gd
+msgid "мастеру: %d из %d"
+msgstr "manitas: %d de %d"
 
 #: scripts/ui/inventory_panel.gd
 msgid "наведи — подсказка"
@@ -20382,6 +20398,10 @@ msgid "%s · червь"
 msgstr "%s · gusano"
 
 #: scripts/world/farm_board.gd
+msgid "%s для мастера"
+msgstr "%s para el manitas"
+
+#: scripts/world/farm_board.gd
 msgid "%s просит: %s"
 msgstr "%s pide: %s"
 
@@ -20690,6 +20710,10 @@ msgid "не хватает %d — %s"
 msgstr "faltan %d — %s"
 
 #: scripts/world/farm_board.gd
+msgid "несут из сундуков хозяйства"
+msgstr "lo traen de los cofres de la granja"
+
+#: scripts/world/farm_board.gd
 msgid "образец — %s: не хватает — %s"
 msgstr "muestra: %s; falta: %s"
 
@@ -20830,6 +20854,10 @@ msgstr "despega al amanecer: pedidos listos %d de %d"
 #: scripts/world/farm_board.gd
 msgid "ходит по линии: на станциях нет заказанного"
 msgstr "recorre la línea: en las estaciones no hay nada de lo pedido"
+
+#: scripts/world/farm_board.gd
+msgid "ящику нужен работник"
+msgstr "la caja necesita un trabajador"
 
 #: scripts/world/fishery.gd
 msgid "В луже осталось: %s."

@@ -587,13 +587,19 @@ func _bottleneck(box: OrderBox, smelter: WorkBench) -> void:
 	smelter.why = int(keep[2])
 	smelter.missing = int(keep[3])
 	smelter.set_process(true)
-	# Цветок заказан, а рядом его никто не делает и не везёт.
+	# Цветок заказан, а рядом его никто не делает и не везёт: несёт его только работник при ящике
+	# (носильщик, ADR-007, этап 2) — а его у ящика нет.
 	var k: int = OrderBox.ROWS - 1
 	var was: Array = [box.want_id[k], box.want_n[k]]
 	box.want_id[k] = IDs.I.FLOWER
 	box.want_n[k] = 4
-	ok("цветок рядом никто не делает и не везёт — так и сказано", String(_row_in(_section("ЗАКАЗЫ"), "Цветок").get("text", ""))
-			== "не хватает 4 — рядом никто не делает и не везёт", str(_row_in(_section("ЗАКАЗЫ"), "Цветок")))
+	ok("цветок рядом никто не делает и не везёт, носильщика нет — «ящику нужен работник»",
+			String(_row_in(_section("ЗАКАЗЫ"), "Цветок").get("text", "")) == "не хватает 4 — ящику нужен работник",
+			str(_row_in(_section("ЗАКАЗЫ"), "Цветок")))
+	box.carrier.worker = 1
+	ok("носильщик у ящика есть — «несут из сундуков хозяйства»", String(_row_in(_section("ЗАКАЗЫ"), "Цветок").get("text", ""))
+			== "не хватает 4 — несут из сундуков хозяйства")
+	box.carrier.worker = 0
 	box.want_id[k] = int(was[0])
 	box.want_n[k] = int(was[1])
 	await wait(0.05)

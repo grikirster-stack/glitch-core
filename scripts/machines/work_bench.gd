@@ -76,6 +76,12 @@ func _count_near(id: int) -> int:
 	return n
 
 
+## Сколько припаса id у мастера под рукой — во всех хранилищах рядом, вместе с ящиками заказа.
+## По этому счёту ящик заказа решает, сколько припаса заказать мастеру сам (OrderBox.derive).
+func supply_near(id: int) -> int:
+	return _count_near(id)
+
+
 ## Взять n предметов id из хранилищ рядом, ближние первыми.
 func _take_near(id: int, n: int) -> void:
 	var left: int = n
