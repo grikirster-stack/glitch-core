@@ -11279,7 +11279,9 @@ msgstr "suba"
 msgid "вниз"
 msgstr "desça"
 
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
 #: scripts/machines/clockwork_console.gd
+#: scripts/ui/hud.gd
 msgid "возьми"
 msgstr "pegue"
 
@@ -16712,6 +16714,11 @@ msgstr "Clique nela"
 msgid "Щёлкни по зеркалу правой кнопкой мыши"
 msgstr "Clique com o botão direito no espelho"
 
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "веди"
+msgstr "leve"
+
 #: scripts/ui/hud.gd
 msgid "веди джойстик вверх"
 msgstr "mova o joystick para cima"
@@ -16824,6 +16831,11 @@ msgstr "mire na água"
 msgid "наведи на опору"
 msgstr "mire no poste"
 
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "нажми"
+msgstr "aperte"
+
 #: scripts/ui/hud.gd
 msgid "нажми «прыжок» ещё раз — полетишь. Джойстик вверх — выше, вниз — пике"
 msgstr "aperte “pular” de novo para voar. Joystick para cima — subir, para baixo — mergulhar"
@@ -16831,6 +16843,11 @@ msgstr "aperte “pular” de novo para voar. Joystick para cima — subir, para
 #: scripts/ui/hud.gd
 msgid "нажми пробел ещё раз — полетишь. W — вверх, S — пике"
 msgstr "aperte Espaço de novo para voar. W — subir, S — mergulhar"
+
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "открой"
+msgstr "abra"
 
 #: scripts/ui/hud.gd
 msgid "пауза"
@@ -16840,6 +16857,16 @@ msgstr "pausa"
 #: scripts/ui/hud.gd
 msgid "пережди"
 msgstr "espere"
+
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "поднимись"
+msgstr "suba até"
+
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "подойди"
+msgstr "vá até"
 
 #: scripts/ui/hud.gd
 #: scripts/ui/touch_controls.gd

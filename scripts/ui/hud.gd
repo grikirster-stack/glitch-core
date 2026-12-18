@@ -4061,12 +4061,62 @@ func _touch_plate_fit(text: String, fs: int, max_w: float) -> String:
 
 
 ## Начало строки плашки, которое влезает в max_w и зовёт к действию. Сначала — целые
-## предложения. Нет таких — кусок до границы части фразы: запятая, точка с запятой, двоеточие,
-## тире или перед союзом («или», «и»…), если он не короче двух третей куска по словам: «Иди к
-## почте и нажми E» лучше, чем «Иди к почте». Иначе — по словам. Кусок не кончается союзом или
-## предлогом. Раньше резали только по словам, и на крупном интерфейсе вышло «Залезь на вышку
-## слева от площади или иди» — без «куда» и без второго пути (#1385). Пусто — не нашлось.
+## предложения с начала строки. Первое — описание без действия («Бабушка Мурлыка стоит
+## рядом.») — первое предложение с действием («Подойди к ней и нажми E.»). Не влезает и оно —
+## кусок до границы части фразы: запятая, точка с запятой, двоеточие, тире, скобка или перед
+## союзом («или», «и»…), если он не короче двух третей куска по словам: «Иди к почте и нажми E»
+## лучше, чем «Иди к почте». Иначе — по словам. Кусок не кончается союзом или предлогом и не
+## обрывается внутри скобок. Раньше резали только по словам, и на крупном интерфейсе вышло
+## «Залезь на вышку слева от площади или иди» — без «куда» и без второго пути (#1385), а у
+## строк без «иди», «копай»… плашка пропадала совсем (#1395). Пусто — не нашлось.
 func _plate_cut(line: String, fs: int, max_w: float) -> String:
+	var sentences: PackedStringArray = _plate_sentences(line)
+	if sentences.is_empty():
+		return ""
+	# Целые предложения с начала строки, самый длинный ряд — первым (строка целиком не влезла).
+	for upto in range(sentences.size() - 1, 0, -1):
+		var run: String = " ".join(sentences.slice(0, upto))
+		if _plate_ok(run, fs, max_w):
+			return run
+	# Первое предложение — описание: дальше — с первого предложения с действием.
+	var from: int = 0
+	if not _touch_has_action(sentences[0]):
+		from = -1
+		for i in range(1, sentences.size()):
+			if _touch_has_action(sentences[i]):
+				from = i
+				break
+		if from < 0:
+			return _plate_words_cut(line, fs, max_w)
+		for upto in range(sentences.size(), from, -1):
+			var run: String = " ".join(sentences.slice(from, upto))
+			if _plate_ok(run, fs, max_w):
+				return run
+	return _plate_words_cut(" ".join(sentences.slice(from)), fs, max_w)
+
+
+## Кусок годится в плашку: влезает, зовёт к действию, скобки и кавычки закрыты.
+func _plate_ok(text: String, fs: int, max_w: float) -> bool:
+	return text != "" and _tw(text, fs) <= max_w + 0.5 and _touch_has_action(text) \
+			and text.count("(") == text.count(")") and text.count("«") == text.count("»")
+
+
+## Предложения строки — до «.», «!» или «?» с пробелом после; знак остаётся с предложением.
+static func _plate_sentences(line: String) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	var start: int = 0
+	for i in line.length() - 1:
+		if line[i] in [".", "!", "?"] and line[i + 1] == " ":
+			out.append(line.substr(start, i + 1 - start).strip_edges())
+			start = i + 2
+	var rest: String = line.substr(start).strip_edges()
+	if rest != "":
+		out.append(rest)
+	return out
+
+
+## Кусок до границы части фразы или по словам (см. _plate_cut).
+func _plate_words_cut(line: String, fs: int, max_w: float) -> String:
 	var words: PackedStringArray = line.split(" ", false)
 	var joints: PackedStringArray = _plate_words(PLATE_JOINTS)
 	var loose: PackedStringArray = _plate_words(PLATE_LOOSE)
@@ -4075,7 +4125,7 @@ func _plate_cut(line: String, fs: int, max_w: float) -> String:
 	for n in range(words.size() - 1, 0, -1):
 		var head: String = " ".join(words.slice(0, n))
 		var shown: String = head.rstrip(",;:—–- ").strip_edges()
-		if shown == "" or _tw(shown, fs) > max_w + 0.5 or not _touch_has_action(shown):
+		if not _plate_ok(shown, fs, max_w):
 			continue
 		var last: String = Tr.lower(words[n - 1]).rstrip(",;:.!?…»)\"")
 		if loose.has(last) or joints.has(last):
@@ -4084,7 +4134,8 @@ func _plate_cut(line: String, fs: int, max_w: float) -> String:
 			return shown
 		var next: String = Tr.lower(words[n]).rstrip(",;:.!?…»)\"")
 		var joint: bool = head.ends_with(",") or head.ends_with(";") or head.ends_with(":") \
-				or words[n] == "—" or words[n] == "–" or joints.has(next)
+				or words[n] == "—" or words[n] == "–" or joints.has(next) \
+				or words[n].begins_with("(") or words[n].begins_with("«")
 		if joint and clause == "":
 			clause = shown
 		if word == "":
@@ -4111,7 +4162,8 @@ func _plate_words(list: String) -> PackedStringArray:
 ## Слова действия: по ним плашка телефона отличает строку «что нажать» от описания предмета.
 # TRANSLATORS: корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
 # i18n: таблица
-const ACTION_WORDS: Array = ["копай", "тап", "держи", "стой", "пережди", "крафт", "луч", "иди", "меню", "лезь"]
+const ACTION_WORDS: Array = ["копай", "тап", "держи", "стой", "пережди", "крафт", "луч", "иди", "меню", "лезь",
+		"нажми", "подойди", "веди", "возьми", "поднимись", "открой"]
 
 
 ## Слово кнопки «Забрать» на плашке телефона. Все строки этой кнопки начинаются с него — и в

@@ -11279,7 +11279,9 @@ msgstr "yukarı"
 msgid "вниз"
 msgstr "aşağı"
 
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
 #: scripts/machines/clockwork_console.gd
+#: scripts/ui/hud.gd
 msgid "возьми"
 msgstr "al"
 
@@ -16712,6 +16714,11 @@ msgstr "Ona tıkla"
 msgid "Щёлкни по зеркалу правой кнопкой мыши"
 msgstr "Aynaya sağ tıkla"
 
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "веди"
+msgstr "götür"
+
 #: scripts/ui/hud.gd
 msgid "веди джойстик вверх"
 msgstr "joystick'i yukarı it"
@@ -16824,6 +16831,11 @@ msgstr "suya nişan al"
 msgid "наведи на опору"
 msgstr "direğe nişan al"
 
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "нажми"
+msgstr "bas"
+
 #: scripts/ui/hud.gd
 msgid "нажми «прыжок» ещё раз — полетишь. Джойстик вверх — выше, вниз — пике"
 msgstr "“zıpla”ya bir daha bas — uçarsın. Joystick yukarı — daha yükseğe, aşağı — dalış"
@@ -16831,6 +16843,11 @@ msgstr "“zıpla”ya bir daha bas — uçarsın. Joystick yukarı — daha yü
 #: scripts/ui/hud.gd
 msgid "нажми пробел ещё раз — полетишь. W — вверх, S — пике"
 msgstr "boşluğa bir daha bas — uçarsın. W — yukarı, S — dalış"
+
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "открой"
+msgstr "aç"
 
 #: scripts/ui/hud.gd
 msgid "пауза"
@@ -16840,6 +16857,16 @@ msgstr "duraklat"
 #: scripts/ui/hud.gd
 msgid "пережди"
 msgstr "bekle"
+
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "поднимись"
+msgstr "çık"
+
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "подойди"
+msgstr "yanına"
 
 #: scripts/ui/hud.gd
 #: scripts/ui/touch_controls.gd

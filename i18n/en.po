@@ -11279,7 +11279,9 @@ msgstr "up"
 msgid "вниз"
 msgstr "down"
 
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
 #: scripts/machines/clockwork_console.gd
+#: scripts/ui/hud.gd
 msgid "возьми"
 msgstr "take"
 
@@ -16712,6 +16714,11 @@ msgstr "Click on it"
 msgid "Щёлкни по зеркалу правой кнопкой мыши"
 msgstr "Right-click the mirror"
 
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "веди"
+msgstr "lead"
+
 #: scripts/ui/hud.gd
 msgid "веди джойстик вверх"
 msgstr "push the joystick up"
@@ -16824,6 +16831,11 @@ msgstr "point at the water"
 msgid "наведи на опору"
 msgstr "point at the pylon"
 
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "нажми"
+msgstr "press"
+
 #: scripts/ui/hud.gd
 msgid "нажми «прыжок» ещё раз — полетишь. Джойстик вверх — выше, вниз — пике"
 msgstr "tap “jump” again to fly. Joystick up — higher, down — dive"
@@ -16831,6 +16843,11 @@ msgstr "tap “jump” again to fly. Joystick up — higher, down — dive"
 #: scripts/ui/hud.gd
 msgid "нажми пробел ещё раз — полетишь. W — вверх, S — пике"
 msgstr "press Space again to fly. W — up, S — dive"
+
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "открой"
+msgstr "open"
 
 #: scripts/ui/hud.gd
 msgid "пауза"
@@ -16840,6 +16857,16 @@ msgstr "pause"
 #: scripts/ui/hud.gd
 msgid "пережди"
 msgstr "wait"
+
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "поднимись"
+msgstr "climb up"
+
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "подойди"
+msgstr "walk up"
 
 #: scripts/ui/hud.gd
 #: scripts/ui/touch_controls.gd
