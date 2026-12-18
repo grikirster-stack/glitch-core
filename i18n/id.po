@@ -10868,6 +10868,14 @@ msgid "Ням! Вкуснотища! Держи рыбки за угощение
 msgstr "Nyam! Enak sekali! Ini ikan untuk camilannya. Sekarang ke Murgrad: %s Nenek Dengkur menunggu bantuan di sana!"
 
 #: scripts/entities/yard_neighbour.gd
+msgid "Пушок-сосед вернулся на Большое дерево!"
+msgstr "Bulu si tetangga kembali ke Pohon Besar!"
+
+#: scripts/entities/yard_neighbour.gd
+msgid "Пушок-сосед ушёл: от Большого дерева почти ничего не осталось. Отстрой дерево — и он вернётся."
+msgstr "Bulu si tetangga pergi: Pohon Besar hampir habis. Bangun lagi pohonnya — dia akan kembali."
+
+#: scripts/entities/yard_neighbour.gd
 msgid "Яблочко! Потряси яблоню у лагеря [E] — или загляни в сундук у меня в домике."
 msgstr "Apel! Goyangkan pohon apel di dekat kemah [E] — atau lihat peti di rumah kecilku."
 

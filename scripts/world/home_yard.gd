@@ -56,8 +56,16 @@ const TRUNK_X: Vector2i = Vector2i(-2, 2)
 const TRUNK_TOP: int = 14
 ## Где стоят на макушке: столбцы от и до (сук и ствол без перил).
 const TOP_X: Vector2i = Vector2i(-3, 1)
-## Высоты клеток коры посреди ствола, по которым узнаём, что дерево стоит (World.yard_stands).
+## Высоты клеток коры посреди ствола: стоят все три — дерево стоит, без подсчёта
+## (World.yard_stands).
 const STAND_H: Array[int] = [6, 9, 13]
+## Клетки двора (#1471): иначе дерево узнаётся по ним на местах рисунка, а не по трём клеткам
+## коры — комната в стволе из тех же блоков дерево не рушит (World.yard_share).
+const YARD_TILES: Array[int] = [IDs.T.BARK, IDs.T.FOLIAGE, IDs.T.PLANKS, IDs.T.ROOF, IDs.T.GARLAND,
+		IDs.T.GLASS]
+## Дерево стоит, пока клетки двора держат хотя бы такую долю клеток рисунка. В сохранении
+## ребёнка с комнатой в стволе — 0,87 (268 из 307); в файле, записанном до двора, — 0.
+const KEEP: float = 0.25
 ## Арка под стволом: столько клеток над настилом свободно под всем стволом (посередине — на
 ## клетку больше): вещи лагеря, луч вдоль настила и прыжок на бегу — котик в прыжке достаёт
 ## головой до 4,6 клетки и за ствол не цепляется. Кора ствола начинается выше.
@@ -234,6 +242,27 @@ static func bell_pos(camp: Vector2i) -> Vector2:
 static func signpost_pos(camp: Vector2i) -> Vector2:
 	var c: Vector2i = at(camp, SIGN_X, 0)
 	return Vector2(float(c.x * World.TILE) + World.TILE * 0.5, float((c.y + 1) * World.TILE))
+
+
+## Индексы клеток мира (y * w + x), где рисунок ставит клетку (tile_of ≥ 0); за краем мира —
+## мимо. По ним World.yard_share узнаёт дерево.
+static func drawing_cells(camp: Vector2i, w: int, h: int) -> PackedInt32Array:
+	var out: PackedInt32Array = PackedInt32Array()
+	for r in ROWS.size():
+		var row: String = ROWS[r]
+		for i in row.length():
+			if tile_of(row[i]) < 0:
+				continue
+			var c: Vector2i = cell(camp, i, r)
+			if c.x >= 0 and c.x < w and c.y >= 0 and c.y < h:
+				out.append(c.y * w + c.x)
+	return out
+
+
+## Где стоит котик в клетке c, px мира: Пушок на крыльце или там, куда перебрался
+## (YardNeighbour.perch_cell).
+static func stand_pos(c: Vector2i) -> Vector2:
+	return _stand_pos(c)
 
 
 ## Середина тела котика, стоящего в клетке c на полу под ней (рост котика — 22 px).

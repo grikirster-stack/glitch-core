@@ -10880,6 +10880,14 @@ msgid "Ням! Вкуснотища! Держи рыбки за угощение
 msgstr "Yum! Delicious! Here are some fish for the treat. Now off to Murgrad: %s Granny Purr is waiting for helpers there!"
 
 #: scripts/entities/yard_neighbour.gd
+msgid "Пушок-сосед вернулся на Большое дерево!"
+msgstr "Fluffy the Neighbour is back on the Big Tree!"
+
+#: scripts/entities/yard_neighbour.gd
+msgid "Пушок-сосед ушёл: от Большого дерева почти ничего не осталось. Отстрой дерево — и он вернётся."
+msgstr "Fluffy the Neighbour has left: almost nothing is left of the Big Tree. Rebuild the tree and he'll come back."
+
+#: scripts/entities/yard_neighbour.gd
 msgid "Яблочко! Потряси яблоню у лагеря [E] — или загляни в сундук у меня в домике."
 msgstr "An apple! Shake the apple tree by the camp [E] — or look in the chest in my little house."
 

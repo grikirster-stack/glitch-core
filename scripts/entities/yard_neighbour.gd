@@ -19,6 +19,11 @@ const SAY_TIME: float = 8.0
 const SAY_COLS: int = 26
 ## Имя — только вблизи (как у жителей).
 const NAME_DIST: float = 64.0
+## Пол крыльца разобрали или клетку заложили (#1471) — Пушок встаёт на ближайший пол по тому же
+## столбцу, не дальше стольких клеток: не висит в воздухе и не сидит в стене. Место
+## проверяется раз в PERCH_EVERY секунд.
+const PERCH_REACH: int = 40
+const PERCH_EVERY: float = 0.5
 
 ## Задание (Game.neighbour_state): ещё не знакомы, попросил яблочко, угостили.
 enum St { ASLEEP, ASKED, DONE }
@@ -37,6 +42,10 @@ const WAY_SKY_RIGHT: String = "направо по табличкам, а там
 const WAY_DEEP_LEFT: String = "налево по табличкам, а там — глубоко под землю."   # i18n: таблица
 const WAY_DEEP_RIGHT: String = "направо по табличкам, а там — глубоко под землю."   # i18n: таблица
 const TIP_VILLAGE: String = "Мурград — %s"   # i18n: таблица
+## Дерево разобрали почти целиком — Пушок не пропадает молча, а прощается; отстроили — вернулся
+## (World._yard_cell_changed, #1471).
+const GONE: String = "Пушок-сосед ушёл: от Большого дерева почти ничего не осталось. Отстрой дерево — и он вернётся."   # i18n: таблица
+const BACK: String = "Пушок-сосед вернулся на Большое дерево!"   # i18n: таблица
 ## Подсказки после задания — по кругу: занятия двора (этап Д3а) и вид с макушки.
 const TIPS: Array = [
 	"В луже у лагеря плавает рыбка — подойди и лови лапкой [E]!",   # i18n: таблица
@@ -59,6 +68,7 @@ var say_t: float = 0.0
 var _say_lines: PackedStringArray = PackedStringArray()
 var _doze_t: float = 0.0
 var _marker_t: float = 0.0
+var _perch_t: float = 0.0
 
 
 static func create(at: Vector2) -> YardNeighbour:
@@ -82,6 +92,11 @@ func _process(delta: float) -> void:
 	visible = World.yard_stands()
 	if not visible:
 		return
+	_perch_t -= delta
+	if _perch_t <= 0.0:
+		_perch_t = PERCH_EVERY
+		position = HomeYard.stand_pos(perch_cell(HomeYard.at(World.beacon_cell, HomeYard.NEIGHBOUR_X,
+				HomeYard.NEIGHBOUR_H)))
 	breath += delta
 	if say_t > 0.0:
 		say_t = maxf(0.0, say_t - delta)
@@ -101,6 +116,31 @@ func _process(delta: float) -> void:
 		_marker_t = 0.25
 		marker = marker_for(hero.inv if hero != null and is_instance_valid(hero) else null)
 	queue_redraw()
+
+
+## Где стоять (#1471): на крыльце home, если клетка пуста и под ней пол. Пол разобрали —
+## ближайшая такая клетка ниже по тому же столбцу, потом выше; клетку заложили — сначала выше.
+static func perch_cell(home: Vector2i) -> Vector2i:
+	if _can_stand(home):
+		return home
+	var first: int = -1 if World.is_solid_cell(home) else 1
+	for dir in [first, -first]:
+		for k in range(1, PERCH_REACH + 1):
+			var c: Vector2i = home + Vector2i(0, k * int(dir))
+			if _can_stand(c):
+				return c
+	return home
+
+
+static func _can_stand(c: Vector2i) -> bool:
+	return World.in_bounds(c.x, c.y) and World.in_bounds(c.x, c.y + 1) and not World.is_solid_cell(c) \
+			and World.is_solid_cell(c + Vector2i(0, 1))
+
+
+## Дерево перестало узнаваться (gone) или узналось снова (World._yard_cell_changed): строка
+## тому, кто видит, — у каждого игрока своя.
+func moved_out(gone: bool) -> void:
+	Game.notify(GONE if gone else BACK, Color(1.0, 0.92, 0.75))
 
 
 ## Проснуться (герой рядом, колокольчик): заново отсчитывать дрёму.
