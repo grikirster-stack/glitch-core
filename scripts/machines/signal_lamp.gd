@@ -54,6 +54,36 @@ func logic_hint() -> String:
 	return tr("Цветная лампа: горит цветом луча") + (tr(" — горит") if lit_color != 0 else tr(" — луча нет"))
 
 
+## Знак цвета (ColorMarks, docs/adr/0030-color-marks.md) — своим узлом над полосой луча, как у
+## цветного стекла: луч входит в лампу и закрывал бы знак. Материал — родителя: ночью знак
+## темнеет вместе с лампой.
+var _mark: Node2D = null
+
+
+func _ready() -> void:
+	_mark = Node2D.new()
+	_mark.z_as_relative = false
+	_mark.z_index = 21
+	_mark.use_parent_material = true
+	_mark.draw.connect(_draw_mark)
+	add_child(_mark)
+
+
+## Знак какого цвета на лампе (маска Beams, 0 — нет): лампа горит и включена настройка «Знаки
+## цвета». Красная и зелёная лампы для красно-зелёного дальтоника одинаковы — знаки нет. Значок
+## в рюкзаке горит понарошку — без знака.
+func mark_mask() -> int:
+	if has_meta("icon") or not ColorMarks.enabled():
+		return 0
+	return lit_color & 7
+
+
+func _draw_mark() -> void:
+	var mask: int = mark_mask()
+	if mask != 0:
+		ColorMarks.draw(_mark, Rect2(-4.0, -6.0, 8.0, 8.0), mask, Beams.COLOR[mask].lightened(0.2))
+
+
 ## Цвет колбы — тот же, что у луча (Beams.COLOR): красный луч — красная лампа.
 func lamp_color() -> Color:
 	return Beams.COLOR[lit_color & 7] if (lit_color & 7) != 0 else Color.WHITE
@@ -78,3 +108,5 @@ func _draw() -> void:
 		draw_rect(Rect2(-4.0, -8.0, 8.0, 12.0), C_FRAME)
 		draw_rect(Rect2(-3.0, -7.0, 6.0, 10.0), Color("#3A4658"))
 		draw_rect(Rect2(-2.0, -6.0, 1.0, 3.0), Color("#5E6B78"))
+	if _mark != null:
+		_mark.queue_redraw()

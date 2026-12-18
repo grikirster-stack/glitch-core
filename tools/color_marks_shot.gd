@@ -3,7 +3,10 @@ extends SceneTree
 ##   --scene=rows    семь лучей рядами: коллектор → цветное стекло → луч; основы, смеси и белый —
 ##                   docs/img/shots/color_marks.png;
 ##   --scene=plaque  плашка «НОВЫЙ ЦВЕТ: ЖЁЛТЫЙ» со знаком в квадрате — полоса 680×140,
-##                   docs/img/shots/color_marks_plaque.png.
+##                   docs/img/shots/color_marks_plaque.png;
+##   --scene=lamps   те же семь рядов, но луч каждого бьёт в цветную лампу, а выше — включённая
+##                   жёлтым защёлка светит в лампу: знаки на лампах и в окошке защёлки (#1399) —
+##                   docs/img/shots/color_marks_lamps.png.
 ## --night — ночью: коллектор молчит, поэтому три ряда горелок (уголь, медь, кристалл) — штрих
 ## бусины светится, как линия луча, docs/img/shots/color_marks_night.png; --out=путь — снять в
 ## другой файл. Профиль игрока не трогаем: знаки включаются в процессе (ColorMarks.set_on).
@@ -19,9 +22,12 @@ extends SceneTree
 const OUTS: Dictionary = {
 	"rows": "res://docs/img/shots/color_marks.png",
 	"plaque": "res://docs/img/shots/color_marks_plaque.png",
+	"lamps": "res://docs/img/shots/color_marks_lamps.png",
 }
+## Сцена lamps: лампа — в стольких клетках правее коллектора ряда.
+const LAMP_AT: int = 7
 const NIGHT_OUT: String = "res://docs/img/shots/color_marks_night.png"
-const HARD_LIMIT: float = 40.0
+const HARD_LIMIT: float = 90.0
 ## Ряды сверху вниз: основы, смеси, белый (маски Beams).
 const ROWS: Array[int] = [1, 2, 4, 3, 5, 6, 7]
 const WHITE: int = 7
@@ -44,7 +50,7 @@ func _initialize() -> void:
 		elif a == "--night":
 			_night = true
 	if not OUTS.has(_scene):
-		print("color_marks_shot: --scene=rows или --scene=plaque")
+		print("color_marks_shot: --scene=rows, --scene=plaque или --scene=lamps")
 		quit(1)
 		return
 	if _out == "":
@@ -104,11 +110,21 @@ func _run() -> void:
 				var glass = _put("ColorGlass", Vector2i(o.x + 1, y), 0)
 				if glass != null:
 					glass.set_filter(mask)
+			if _scene == "lamps":
+				_put("SignalLamp", Vector2i(o.x + LAMP_AT, y), 0)
+		if _scene == "lamps":
+			# Защёлка, включённая жёлтым (красный и зелёный), светит в лампу: знак «+» у обеих.
+			var row: int = top - 2   # над красным рядом: под нижним рядом уже грунт
+			var latch = _put("Latch", Vector2i(o.x + 1, row), 0)
+			_put("SignalLamp", Vector2i(o.x + LAMP_AT, row), 0)
+			if latch != null:
+				latch.set_state(true, 3, 0)
 	for plant in world.get("plants"):
 		if is_instance_valid(plant) and absf((plant as Node2D).global_position.x / 16.0 - float(o.x + 14)) < 40.0:
 			(plant as Node2D).visible = false
 	world.beams.note_machines()
-	var look: Vector2i = Vector2i(o.x + 14, top + 6)
+	var lamps: bool = _scene == "lamps"
+	var look: Vector2i = Vector2i(o.x + (4 if lamps else 14), top + (5 if lamps else 6))
 	world.reveal_around(look, 34)
 	for k in 40:
 		await process_frame
@@ -131,7 +147,7 @@ func _run() -> void:
 		var cam: Camera2D = player.get("camera")
 		if cam != null:
 			cam.position_smoothing_enabled = false
-			cam.zoom = Vector2(2.6, 2.6)
+			cam.zoom = Vector2(2.8, 2.8) if lamps else Vector2(2.6, 2.6)
 			cam.global_position = world.cell_to_world(look)
 			cam.reset_smoothing()
 	var ui: Node = root.get_node_or_null("UI")
