@@ -189,6 +189,10 @@ static func draw_note(canvas: CanvasItem, at: Vector2, text: String) -> void:
 ##   * на одном этаже стоящий главнее идущего: тот пройдёт мимо, а табличка стоящего не прыгает;
 ##   * равные — по старшинству места.
 static var _label_boxes: Dictionary = {}
+## Таблички построек (MachinePlates): постройка (instance id) → рамка в px мира, как её нарисовали.
+## Они стоят на месте, а имена работников обходят их сверху — как таблички тех, кто на экране
+## ниже: счёт ящика и образец верстака не прячутся под именем котика, идущего мимо.
+static var _fixed_boxes: Dictionary = {}
 ## Зазор между табличками, px мира.
 const LABEL_GAP: float = 1.0
 ## Работники на одном этаже: низ их табличек отличается меньше чем на столько px (мастер у
@@ -225,6 +229,7 @@ static func label_lift(owner_id: int, box: Rect2, walking: bool, max_lift: float
 	var lift: float = 0.0
 	var placed: Rect2 = box
 	var gone: int = 0
+	var gone_fixed: int = 0
 	for attempt in LABEL_TRIES:
 		# Верх самой высокой из табличек, что мешают на этой высоте.
 		var top: float = INF
@@ -240,6 +245,13 @@ static func label_lift(owner_id: int, box: Rect2, walking: bool, max_lift: float
 			var r: Rect2 = (e[0] as Rect2).grow(LABEL_GAP)
 			if r.intersects(placed):
 				top = minf(top, r.position.y)
+		for key in _fixed_boxes:
+			if not is_instance_id_valid(key):
+				gone_fixed = key
+				continue
+			var fixed: Rect2 = (_fixed_boxes[key] as Rect2).grow(LABEL_GAP)
+			if fixed.intersects(placed):
+				top = minf(top, fixed.position.y)
 		if top == INF:
 			break
 		lift = minf(max_lift, ceilf(box.end.y - top))
@@ -249,6 +261,8 @@ static func label_lift(owner_id: int, box: Rect2, walking: bool, max_lift: float
 	# Место удалили мимо дерева сцены: его табличку убираем (по одной за раз — реже не бывает).
 	if gone != 0:
 		_label_boxes.erase(gone)
+	if gone_fixed != 0:
+		_fixed_boxes.erase(gone_fixed)
 	var mine = _label_boxes.get(owner_id)
 	if mine is Array:
 		mine[0] = placed
@@ -272,6 +286,15 @@ static func _label_first(e: Array, id: int, my_base: float, my_walking: bool, my
 ## Таблички нет: работника нет, он за кадром или идёт сквозь стену.
 static func label_drop(owner_id: int) -> void:
 	_label_boxes.erase(owner_id)
+
+
+## Табличка постройки key встала в rect (px мира; пустая рамка — таблички больше нет): имена
+## работников её обходят (MachineBase.plate_lift). Снятые постройки уходят из учёта сами.
+static func label_fixed(key: int, rect: Rect2) -> void:
+	if rect.has_area():
+		_fixed_boxes[key] = rect
+	else:
+		_fixed_boxes.erase(key)
 
 
 ## Рамка таблички места owner_id, как она стоит сейчас (пустая — таблички нет).

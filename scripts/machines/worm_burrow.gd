@@ -858,6 +858,7 @@ func _draw() -> void:
 		_draw_decor_front()
 		if has_worm:
 			_draw_progress(-9.0)   # в рейсе: полоска «скоро вернётся»
+		refresh_plate()   # имени нет — слой таблички пустеет
 		return
 	var style: Dictionary = BiomeStyle.worm(World.biome)
 	# Шипит на копателя — проснулся и высунулся повыше.
@@ -880,29 +881,47 @@ func _draw() -> void:
 	elif state == St.WAIT and why != Why.ENOUGH:
 		# Груза в ящике хватает — знака нет: лапа хозяина не нужна.
 		draw_string(font, Vector2(7.0, -6.0 - rise), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#FFD84A"))
-	# Имя на тёмной плашке над норой, под ним — звёздочки уровня.
-	var label: String = worm_name()
-	var lw: float = ceilf(font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
-	var top: float = -27.0 - rise
-	draw_rect(Rect2(-roundf(lw * 0.5) - 3.0, top, lw + 6.0, 11.0 + (4.0 if lv > 1 else 0.0)), Color(0.12, 0.09, 0.14, 0.75))
-	draw_string(font, Vector2(-roundf(lw * 0.5), top + 9.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#FFF2D8"))
-	if lv > 1:
-		for k in lv:
-			draw_rect(Rect2(-float(lv) * 2.0 + float(k) * 4.0, top + 11.0, 2.0, 2.0), C_STAR)
 	if boost > 0:
 		# Сыт пирогом: искорки у головы — сторожит ящик.
 		var tw: float = roundf(sin(_t * 6.0) * 1.0)
 		draw_rect(Rect2(-9.0, -9.0 - rise + tw, 2.0, 2.0), C_STAR)
 		draw_rect(Rect2(8.0, -11.0 - rise - tw, 2.0, 2.0), C_STAR)
+	# Имя, сердечко и «ШШ!» — слоем таблички над постройками (draw_plate).
+	refresh_plate()
+
+
+## Имя на тёмной плашке над норой, под ним — звёздочки уровня; над ним — сердечко, когда червя
+## гладят, и «ШШ!», когда он шипит (слой таблички, MachineBase.draw_plate). Норы рядом — имена
+## лесенкой (MachinePlates): пять нор вплотную раньше писали имена в одну строку поверх друг друга.
+func draw_plate(ci: CanvasItem, r: Rect2, lift: float) -> void:
+	var font: Font = ThemeDB.fallback_font
+	var lv: int = level()
+	var top: float = r.position.y - lift
+	ci.draw_rect(Rect2(r.position.x, top, r.size.x, r.size.y), Color(0.12, 0.09, 0.14, 0.75))
+	ci.draw_string(font, Vector2(r.position.x + 3.0, top + 9.0), worm_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#FFF2D8"))
+	if lv > 1:
+		for k in lv:
+			ci.draw_rect(Rect2(-float(lv) * 2.0 + float(k) * 4.0, top + 11.0, 2.0, 2.0), C_STAR)
 	if _pet_t > 0.0:
 		var up: float = roundf((1.0 - _pet_t / 1.6) * 8.0)
-		_heart(Vector2(-3.0, top - 9.0 - up))
-	if hiss:
+		_heart(ci, Vector2(-3.0, top - 9.0 - up))
+	if _hiss_t > 0.0:
 		# «ШШ!» над плашкой с именем — как у Мура, только поменьше.
 		var hs: String = tr("ШШ!")
 		var hw: float = ceilf(font.get_string_size(hs, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
-		draw_rect(Rect2(-roundf(hw * 0.5) - 3.0, top - 13.0, hw + 6.0, 11.0), Color(1.0, 0.97, 0.9))
-		draw_string(font, Vector2(-roundf(hw * 0.5), top - 4.0), hs, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#C8323C"))
+		ci.draw_rect(Rect2(-roundf(hw * 0.5) - 3.0, top - 13.0, hw + 6.0, 11.0), Color(1.0, 0.97, 0.9))
+		ci.draw_string(font, Vector2(-roundf(hw * 0.5), top - 4.0), hs, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#C8323C"))
+
+
+## Плашка имени над норой (MachineBase.plate_rect): червь дома. Подросший червь высовывается
+## выше, и плашка у него выше на столько же — всегда, а не только когда он не спит: иначе
+## лесенка соседей дрожала бы, когда он засыпает и просыпается.
+func plate_rect() -> Rect2:
+	if has_meta("icon") or not has_worm or state == St.AWAY:
+		return Rect2()
+	var lw: float = ceilf(ThemeDB.fallback_font.get_string_size(worm_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
+	var lv: int = level()
+	return Rect2(-roundf(lw * 0.5) - 3.0, -27.0 - float(lv - 1) * 2.0, lw + 6.0, 11.0 + (4.0 if lv > 1 else 0.0))
 
 
 ## Холмик земли у входа: закрывает низ головы — червь выглядывает из норы.
@@ -996,13 +1015,13 @@ func _draw_head(at: Vector2, style: Dictionary, bow: Color, asleep: bool, lv: in
 	draw_rect(Rect2(at + Vector2(6.0, -5.0), Vector2(1.0, 1.0)), bow.darkened(0.3))
 
 
-func _heart(p: Vector2) -> void:
-	draw_rect(Rect2(p + Vector2(0, 0), Vector2(2, 1)), C_HEART)
-	draw_rect(Rect2(p + Vector2(3, 0), Vector2(2, 1)), C_HEART)
-	draw_rect(Rect2(p + Vector2(-1, 1), Vector2(7, 2)), C_HEART)
-	draw_rect(Rect2(p + Vector2(0, 3), Vector2(5, 1)), C_HEART)
-	draw_rect(Rect2(p + Vector2(1, 4), Vector2(3, 1)), C_HEART)
-	draw_rect(Rect2(p + Vector2(2, 5), Vector2(1, 1)), C_HEART)
+func _heart(ci: CanvasItem, p: Vector2) -> void:
+	ci.draw_rect(Rect2(p + Vector2(0, 0), Vector2(2, 1)), C_HEART)
+	ci.draw_rect(Rect2(p + Vector2(3, 0), Vector2(2, 1)), C_HEART)
+	ci.draw_rect(Rect2(p + Vector2(-1, 1), Vector2(7, 2)), C_HEART)
+	ci.draw_rect(Rect2(p + Vector2(0, 3), Vector2(5, 1)), C_HEART)
+	ci.draw_rect(Rect2(p + Vector2(1, 4), Vector2(3, 1)), C_HEART)
+	ci.draw_rect(Rect2(p + Vector2(2, 5), Vector2(1, 1)), C_HEART)
 
 
 # ------------------------------------------------------------------ СОХРАНЕНИЕ

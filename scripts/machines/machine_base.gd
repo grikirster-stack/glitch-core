@@ -273,6 +273,17 @@ func _apply_draw_offset() -> void:
 func _process(delta: float) -> void:
 	# Питания нет (#170): каждая постройка работает на полной скорости.
 	work(delta)
+	# Табличка над постройкой (MachinePlates): сосед поставил или снял свою — ступенька нашей
+	# таблички меняется, и её надо перерисовать, даже если в постройке ничего не случилось (ящик
+	# заказа, верстак без мастера рисуются редко).
+	_plate_t -= delta
+	if _plate_t <= 0.0:
+		_plate_t = PLATES_EVERY
+		if not plate_rect().has_area():
+			if _plate_shown:
+				refresh_plate()
+		elif MachinePlates.level(self) != _plate_drawn:
+			refresh_plate()
 	if seat_left > 0.0:
 		seat_left = maxf(0.0, seat_left - delta)
 		queue_redraw()
@@ -326,6 +337,70 @@ func work(delta: float) -> float:
 ## Зависит ли отрисовка от времени (тогда нужна перерисовка каждый кадр).
 func has_time_animation() -> bool:
 	return kind in TIME_ANIMATED
+
+
+# ------------------------------------------------------------- ТАБЛИЧКА НАД ПОСТРОЙКОЙ
+
+## Как часто постройка с табличкой сверяет её ступеньку с соседями, с.
+const PLATES_EVERY: float = 0.5
+## Табличку рисует свой слой над постройками (z постройки + PLATE_Z, как имена работников,
+## Workplace.TAG_Z): поднятая лесенкой, она не прячется под постройку этажом выше.
+const PLATE_Z: int = 3
+## Ступенька, на которой табличка нарисована сейчас (MachinePlates.level).
+var _plate_drawn: int = 0
+var _plate_t: float = 0.0
+## Табличка нарисована и стоит в учёте имён работников (Workers.label_fixed).
+var _plate_shown: bool = false
+var _plate_layer: Node2D = null
+
+
+## Табличка над постройкой на своём месте, px от её середины: счёт ящика заказа, образец
+## верстака, имя червя. Пустая рамка — таблички нет. По ней таблички соседей встают
+## лесенкой (MachinePlates): она не должна зависеть от покачивания и мигания — только от того,
+## что на табличке написано.
+func plate_rect() -> Rect2:
+	return Rect2()
+
+
+## Нарисовать табличку на ci (слой таблички): r — её рамка на своём месте (plate_rect), lift —
+## на сколько px она поднята лесенкой. У наследника с табличкой.
+func draw_plate(_ci: CanvasItem, _r: Rect2, _lift: float) -> void:
+	pass
+
+
+## Табличка изменилась или сменила ступеньку: перерисовать её слой. Зовёт _draw наследника с
+## табличкой; слой заводится, когда табличка появилась впервые.
+func refresh_plate() -> void:
+	if _plate_layer == null:
+		if not plate_rect().has_area():
+			return
+		_plate_layer = Node2D.new()
+		_plate_layer.name = "Plate"
+		_plate_layer.z_index = PLATE_Z
+		_plate_layer.draw.connect(_draw_plate_layer)
+		add_child.call_deferred(_plate_layer)
+	_plate_layer.queue_redraw()
+
+
+## На сколько px поднять табличку в этом рисунке (MachinePlates.lift).
+func plate_lift() -> float:
+	_plate_drawn = MachinePlates.level(self)
+	return MachinePlates.step(plate_rect()) * float(_plate_drawn)
+
+
+func _draw_plate_layer() -> void:
+	var r: Rect2 = plate_rect()
+	if not r.has_area() or has_meta("icon"):
+		if _plate_shown:
+			_plate_shown = false
+			Workers.label_fixed(get_instance_id(), Rect2())
+		return
+	var lift: float = plate_lift()
+	# Имена работников обходят табличку сверху: она стоит, а они ходят.
+	_plate_shown = true
+	Workers.label_fixed(get_instance_id(), Rect2(r.position + global_position - Vector2(0.0, lift), r.size))
+	_plate_layer.draw_set_transform(draw_offset(), 0.0, Vector2.ONE)
+	draw_plate(_plate_layer, r, lift)
 
 
 ## Принимает предмет. Возвращает количество, которое НЕ принято (0 — принято всё).

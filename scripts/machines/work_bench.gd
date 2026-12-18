@@ -440,10 +440,12 @@ func logic_hint() -> String:
 # ------------------------------------------------------------------ РИСУНОК
 
 ## Клавиша «E» рисуется над табличкой образца, а при мастере — и над табличкой его имени (HUD).
+## Табличка поднята лесенкой (MachinePlates) — клавиша над ней.
 func mark_lift() -> float:
 	if sample == IDs.I.NONE:
 		return 0.0
-	return 25.0 if worker > 0 else 14.0
+	var plate: float = 14.0 + MachinePlates.lift(self)
+	return maxf(25.0, plate) if worker > 0 else plate
 
 
 func _draw() -> void:
@@ -475,13 +477,27 @@ func _draw() -> void:
 		draw_rect(Rect2(-3.0, hy, 4.0, 3.0), C_IRON_D)
 		draw_rect(Rect2(-3.0, hy, 4.0, 1.0), C_IRON)
 		draw_rect(Rect2(-5.0, hy + 1.0, 2.0, 1.0), C_WOOD_D)
-	# Образец — табличкой над правым краем верстака (поверх всего): издали видно, что тут делают.
-	if sample != IDs.I.NONE and PixelCanvas.can_draw():
-		var tex: Texture2D = DB.item_texture(sample)
-		if tex != null:
-			draw_rect(Rect2(0.0, -21.0, 12.0, 12.0), C_PLATE)
-			draw_rect(Rect2(5.0, -9.0, 2.0, 4.0), C_PLATE)
-			draw_texture_rect(tex, Rect2(2.0, -19.0, 8.0, 8.0), false)
+	# Образец — табличкой над правым краем верстака (поверх всего, своим слоем): издали видно,
+	# что тут делают.
+	if PixelCanvas.can_draw():
+		refresh_plate()
+
+
+## Табличка образца над правым краем верстака (MachineBase.plate_rect).
+func plate_rect() -> Rect2:
+	return Rect2(0.0, -21.0, 12.0, 12.0) if sample != IDs.I.NONE and not has_meta("icon") else Rect2()
+
+
+## Образец на табличке (слой таблички, MachineBase.draw_plate). Рядом другие таблички — лесенкой
+## (MachinePlates): поднятая стоит без ножки.
+func draw_plate(ci: CanvasItem, r: Rect2, lift: float) -> void:
+	var tex: Texture2D = DB.item_texture(sample)
+	if tex == null:
+		return
+	ci.draw_rect(Rect2(r.position - Vector2(0.0, lift), r.size), C_PLATE)
+	if lift <= 0.0:
+		ci.draw_rect(Rect2(5.0, -9.0, 2.0, 4.0), C_PLATE)
+	ci.draw_texture_rect(tex, Rect2(r.position + Vector2(2.0, 2.0 - lift), Vector2(8.0, 8.0)), false)
 
 
 # ------------------------------------------------------------------ СОХРАНЕНИЕ И СЕТЬ
