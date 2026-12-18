@@ -11,6 +11,7 @@ func run() -> void:
 	await _postcard()
 	_radio()
 	await _answer_room()
+	await _settle_fit()
 	_freight(false)
 	_freight(true)
 	_launch()
@@ -335,6 +336,29 @@ func _answer_room() -> void:
 	UI.set_ui_scale(scale0,false)
 	UI.touch_on = touch0
 
+
+## Окно по содержимому после места под ответ (#1453): щит котолёта на телефоне лёжа ужимался
+## в _settle, замер шёл по старой ширине подписей, и под «Закрыть» оставалась пустая полоса.
+func _settle_fit() -> void:
+	_start("post_launch")
+	var root: Window = get_tree().root
+	var size0: Vector2i = root.size
+	var scale0: float = UI.ui_scale
+	var touch0: bool = UI.touch_on
+	root.size = Vector2i(1600,720)
+	UI.touch_on = true
+	UI.set_ui_scale(2.5,false)
+	player.global_position = m.action_point("shield")
+	m.open_station("shield")
+	for i in 10:
+		await get_tree().process_frame
+	var stack: Control = m.desk.scroll.get_child(0)
+	var spare: float = m.desk.scroll.custom_minimum_size.y-(stack.get_combined_minimum_size().y+6.0)
+	ok("окно щита по содержимому: под «Закрыть» нет пустой полосы", absf(spare) < 2.0, "лишних %.1f px" % spare)
+	m.close_station()
+	root.size = size0
+	UI.set_ui_scale(scale0,false)
+	UI.touch_on = touch0
 
 func _button_rects() -> Array:
 	var rects := []
