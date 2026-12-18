@@ -341,7 +341,7 @@ class Runner extends Node:
 		p.dead = true
 		# Ночь за время смерти уже кончилась сама (смена выросла): перемотка
 		# не шлёт day_started второй раз — сейв не должен переписаться.
-		main.set("_nights_at_death", int(game.nights_survived) - 1)
+		main.set("_day_at_death", int(game.day_number) - 1)
 		_dawn_notes = 0
 		main._respawn()
 		_ok("перемотка смерти не дублирует автосейв", _dawn_notes == 0
@@ -351,7 +351,7 @@ class Runner extends Node:
 		# Следующая ночь ещё не прожита: смерть крутит часы и шлёт один рассвет.
 		game.time_of_day = 0.80
 		p.dead = true
-		main.set("_nights_at_death", int(game.nights_survived))
+		main.set("_day_at_death", int(game.day_number))
 		_dawn_notes = 0
 		var before: int = int(game.day_number)
 		main._respawn()

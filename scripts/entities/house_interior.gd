@@ -944,7 +944,7 @@ func interact(it: Dictionary, p) -> String:
 			# Рыбки живут в профиле игрока (Profile): кассир их только пересчитывает.
 			_fx.append(["sparkle", at + Vector2(0.0, -22.0), 1.0])
 			Sfx.play("coin", -10.0)
-			var fish: int = Profile.read_fish()
+			var fish: int = Game.wallet()
 			return Tr.f("Банк Города котиков. Кассир пересчитал: у тебя {n} {fish}. Всё сходится!",
 					{"n": fish, "fish": Tr.n(fish, ["рыбка", "рыбки", "рыбок"])})
 		"safe":

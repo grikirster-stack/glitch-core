@@ -391,8 +391,13 @@ func _send_global(with_hash: bool) -> void:
 	if with_hash:
 		hash_sent += 1
 	var payload: PackedByteArray = NetCodec.encode_global(g)
+	var paid: PackedByteArray = PackedByteArray()
 	for id in synced:
-		Net.send(NetCodec.Msg.GLOBAL, payload, int(id))
+		var bonus: int = int(Game.dawn_paid.get(int(id), 0))
+		if bonus > 0 and paid.is_empty():
+			g["bonus"] = bonus
+			paid = NetCodec.encode_global(g)
+		Net.send(NetCodec.Msg.GLOBAL, paid if bonus > 0 else payload, int(id))
 
 
 ## Хост: хроника мира изменилась — всем, кто в мире (весь список: он короткий). Вошедший

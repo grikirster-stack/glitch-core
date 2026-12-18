@@ -388,6 +388,7 @@ static func do_craft(p: Player, rec: Dictionary, _near: MachineBase) -> Dictiona
 		out = op_said(0, "Станков больше нет: крафт только руками.", Tone.WARN)   # i18n: таблица
 	if not bool(rec.get("free", false)):
 		Game.stats_crafted += 1
+		p.note_team_play()
 	return out
 
 
@@ -661,6 +662,9 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 			if not (nm is Neuron or nm is FishPail or nm is SkiRental or nm is Chest or nm is ClockworkConsole or sampled) \
 					or World.cell_to_world(nc).distance_to(p.global_position) > 24.0 * World.TILE:
 				res["text"] = FAR_MACHINE
+				return res
+			if nm is FishPail and int(a["act"]) == FishPail.ACT_PUT:
+				res["ok"] = (nm as FishPail).deposit(p, int(a["arg"]))
 				return res
 			var said: String = String(nm.net_cmd(p, int(a["act"]), int(a["arg"])))
 			return {"ok": true, "text": said, "chest": null}

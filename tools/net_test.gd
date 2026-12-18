@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 160
-const SCHEMA_HASH: String = "215ef2f0ccdaac94ec0377a097c9ea2b"
+const SCHEMA_PROTO: int = 161
+const SCHEMA_HASH: String = "761c3084d6b962b7fcd10062daa76216"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -628,11 +628,14 @@ func _codec() -> bool:
 			"core_arcs": 0, "core_cell": Vector2i(-1, -1),
 			"signal_sends": 65535, "base_mark": Vector2i(639, 179), "base_mark_set": true,
 			"raid_phase": 2, "raid_number": 7, "raid_target": Vector2i(400, 120),
-			"raid_reward_id": 3, "raid_remain": 12.5, "daily": 0xFFFF, "neighbour": 2}
+			"raid_reward_id": 3, "raid_remain": 12.5, "daily": 0xFFFF, "neighbour": 2,
+			"nights": 1234, "skipped": false, "bonus": 3}
 	var gl_none: Dictionary = gl.duplicate()
 	gl_none["base_mark"] = Vector2i(-1, -1)
 	gl_none["base_mark_set"] = false
 	gl_none["signal_sends"] = 0
+	gl_none["skipped"] = true
+	gl_none["bonus"] = 0
 	var gb: PackedByteArray = NetCodec.encode_global(gl)
 	ok("GLOBAL — %d Б, туда-обратно" % NetCodec.GLOBAL_BYTES, gb.size() == NetCodec.GLOBAL_BYTES and NetCodec.decode_global(gb) == gl,
 			str(NetCodec.decode_global(gb)))

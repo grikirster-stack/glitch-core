@@ -376,7 +376,7 @@ func _fly(up: bool) -> void:
 func _to_pail(st: Dictionary) -> void:
 	if int(st["till"]) <= 0 or owner_uid < 0:
 		return
-	st["till"] = int(st["till"]) - FishPail.bank(FishPail.zone_of(cell, owner_uid), owner_uid, int(st["till"]))
+	st["till"] = int(st["till"]) - FishPail.bank(FishPail.zone_of(cell, owner_uid), owner_uid, int(st["till"]), true)
 
 
 # ------------------------------------------------------------------ ИГРОК
@@ -392,9 +392,10 @@ func interact(p) -> void:
 	var st: Dictionary = Mail.state(owner_uid)
 	if int(st["till"]) > 0 and is_owner(p):
 		var n: int = int(st["till"])
+		if not Game.cash_out(p, n, "mail_%d" % owner_uid):
+			return
 		st["till"] = 0
 		till = 0
-		Game.give_fish(p, n)
 		_sound("coin", -8.0, 1.1)
 		p.tell(Tr.pack("Из почтового ящика — в кошелёк: %s.", [FishPail.fishes_word(n)]), Color(0.75, 1.0, 0.7))
 		queue_redraw()
@@ -489,7 +490,7 @@ func _on_destroyed() -> void:
 		if int(st["till"]) > 0 and st.get("cell") == cell:
 			var h: Node2D = _owner_hero()
 			if h != null:
-				Game.give_fish(h, int(st["till"]))
+				Game.cash_out(h, int(st["till"]), "mail_%d" % owner_uid)
 				st["till"] = 0
 	super()
 

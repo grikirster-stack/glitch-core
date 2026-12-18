@@ -289,12 +289,18 @@ func win() -> void:
 	hint = ""
 	stars = star_count()
 	Campaign.mark_done(id)
-	star_record = Profile.write_best_stars(id, stars)
-	# Рыбки за звёзды главы — каждому герою команды (Shop).
-	for h in (Game.players if not Game.players.is_empty() else [Game.local_player]):
-		Game.give_fish(h, stars * Game.FISH_STAR)
+	_reward_stars()
 	send_state()
 	Game.set_state(Game.State.WON)
+
+
+## У каждого участника свой лучший результат, в том числе у клиента.
+## Повтор 3/3 даёт ноль, улучшение с 2 до 3 — только одну новую звезду.
+func _reward_stars() -> void:
+	var best: int = int(Profile.read_stars().get(id, 0))
+	star_record = Profile.write_best_stars(id, stars)
+	if star_record:
+		Game.fish_local((stars - best) * Game.FISH_STAR)
 
 
 ## Глава провалена: why — причина для экрана.
@@ -474,13 +480,14 @@ func apply_state(d: Dictionary) -> void:
 					"at": row[4] if row.size() >= 5 and row[4] is Vector2 else Vector2.INF})
 	goals = g
 	_stages_total = int(d.get("stages", _stages_total))
+	stars = clampi(int(d.get("st", stars)), 0, 3)
 	var r: int = int(d.get("result", result))
 	if r == Result.WON and result != Result.WON:
 		Campaign.mark_done(id)   # товарищ прошёл главу вместе с хостом
+		_reward_stars()
 	result = r
 	result_title = String(d.get("rt", result_title))
 	result_text = String(d.get("rx", result_text))
-	stars = int(d.get("st", stars))
 	var sm = d.get("sm", [])
 	if sm is Array and (sm as Array).size() == 3:
 		_marks_net = sm

@@ -80,6 +80,12 @@ var mission = null
 ## Мир этой игры нарисован в мастерской («Играть на этой карте», Creative.play_map): по номеру
 ## мира такой же не открыть, и журнал номер не называет (ADR-023). Флаг живёт в сохранении.
 var handmade: bool = false
+## Одна игра, включая копии слотов, историю и перелёты. Номер мира для этого
+## не годится: на нём можно начать новое прохождение.
+var fish_run: String = str(Profile.new_uid())
+var fish_draws: Dictionary = {}
+var dawn_paid: Dictionary = {}   ## peer_id → фактическая выплата на последнем рассвете
+var dawn_skipped: bool = false
 ## Мастерская — режим «креатив» (docs/adr/0011-workshop.md): всё есть и ничего не грозит.
 ## Флаг живёт в сохранении; правила мира без опасностей — WorldPack.peaceful. Только одиночная
 ## игра: в сети флаг не поднимается. Слоты, каталог вещей и слова — Creative.
@@ -143,6 +149,10 @@ func reset_run() -> void:
 	state = State.PLAYING
 	creative = false                # мастерскую включает main.gd (меню) или файл сохранения
 	handmade = false
+	fish_run = str(Profile.new_uid())
+	fish_draws = {}
+	dawn_paid = {}
+	dawn_skipped = false
 	editing = false
 	editor_state = {}
 	time_of_day = Balance.START_TIME
@@ -365,7 +375,7 @@ func clock_step(t: float, delta: float) -> float:
 
 ## Сдвинуть часы суток на dt (доля цикла). Рассвет из ночи считает смену и ночь.
 ## Прыжок длиннее цикла ночь не засчитывает: её надо пересечь, а не перескочить.
-func advance_clock(dt: float) -> void:
+func advance_clock(dt: float, skip_night: bool = false) -> void:
 	if dt <= 0.0:
 		return
 	var prev_t: float = time_of_day
@@ -383,7 +393,12 @@ func advance_clock(dt: float) -> void:
 	if not crossed:
 		return
 	day_number += 1
-	nights_survived += 1
+	dawn_paid.clear()
+	var heroes: Array = players if not players.is_empty() else [local_player]
+	dawn_skipped = skip_night or (is_instance_valid(local_player) and not heroes.any(
+			func(h) -> bool: return is_instance_valid(h) and not h.dead and not h.server_ghost))
+	if not dawn_skipped:
+		nights_survived += 1
 	_cat_night = false
 	# Мир восстанавливается: руда в тумане и деревья на лугах (хост; в сценариях — по флагу).
 	if Net.is_authority() and (not scenario_mode or regrow_in_scenario):
@@ -391,18 +406,21 @@ func advance_clock(dt: float) -> void:
 	# Пережил ночь — рыбки каждому живому герою и, когда подошёл срок, подарок рассвета.
 	var farm_said: Array = []
 	if Net.is_authority():
-		for h in (players if not players.is_empty() else [local_player]):
-			if h != null and is_instance_valid(h) and not bool(h.get("dead")):
-				give_fish(h, FISH_DAWN)
-				if gifts_on():
-					h.call("gift_dawn", day_number - 1)
+		for h in heroes:
+			if dawn_skipped or not is_instance_valid(h) or h.dead or h.server_ghost:
+				continue
+			var key: String = "dawn_%s_%d" % [fish_run, WormPets.uid_of(h)]
+			if give_fish(h, FISH_DAWN, key, day_number):
+				dawn_paid[int(h.peer_id)] = FISH_DAWN
+			if gifts_on():
+				h.call("gift_dawn", nights_survived)
 		farm_said = _farm_shifts()
 	# Хроника мира закрывает прошлую смену раньше всех: автосохранение рассвета пишет её уже
 	# закрытой.
 	Chronicle.on_day(day_number)
 	day_started.emit(day_number)
 	_dawn_notes(day_number)
-	shift_summary()
+	shift_summary(int(dawn_paid.get(local_player.peer_id, 0)) if is_instance_valid(local_player) else 0)
 	_farm_tell(farm_said)
 	update_objective()
 
@@ -476,15 +494,14 @@ func shift_counts() -> Dictionary:
 
 ## Рассвет: сказать, что успел за смену, и начать счёт заново. Одни рыбки рассвета — не итог:
 ## строка молчит, пока герой ничего не сделал.
-func shift_summary() -> String:
+func shift_summary(bonus: int = 0) -> String:
 	var got: Dictionary = shift_counts()
-	var only_dawn: bool = got.size() == 1 and int(got.get("fish", 0)) > 0 and int(got["fish"]) <= FISH_DAWN
+	var only_dawn: bool = got.size() == 1 and int(got.get("fish", 0)) > 0 and int(got["fish"]) <= bonus
 	shift_reset()
 	if creative or (scenario_mode and not shift_in_scenario):
 		return ""
 	if not in_mission():
-		var alive: bool = is_instance_valid(local_player) and not local_player.dead
-		day_report = {"day": day_number - 1, "counts": got, "bonus": FISH_DAWN if alive else 0}
+		day_report = {"day": day_number - 1, "counts": got, "bonus": bonus}
 	if got.is_empty() or only_dawn:
 		return ""
 	var words: PackedStringArray = PackedStringArray()
@@ -1479,13 +1496,13 @@ func village_talk(p, i: int) -> String:
 			plant_garden(i, garden)
 		# Рыбки за задание: на каждом новом круге заданий жителя — больше.
 		var lap: int = (int(village[i][0]) - 1) / maxi(1, (Village.npc(i)["quests"] as Array).size())
-		give_fish(p, FISH_QUEST + FISH_QUEST_LAP * lap)
-		# Сервер: деревня общая — товарищам на связи тоже по рыбке за общее дело
-		# (иначе на четверых задания делятся и лавка вчетверо дальше, docs/economy.md).
+		var quest: String = "quest_%s_%d_%d_" % [fish_run, World.world_seed, i]
+		var step: int = int(village[i][0])
+		give_fish(p, FISH_QUEST + FISH_QUEST_LAP * lap, quest + str(WormPets.uid_of(p)), step)
+		# Общая деревня: товарищ тоже получает долю, если участвовал в игре.
 		for h in players:
-			if h != p and h != null and is_instance_valid(h) and not bool(h.get("dead")) \
-					and not bool(h.get("server_ghost")):
-				give_fish(h, FISH_QUEST_TEAM)
+			if h != p and is_instance_valid(h) and h.take_team_share():
+				give_fish(h, FISH_QUEST_TEAM, quest + str(WormPets.uid_of(h)), step)
 		# Первое выполненное задание в этом мире: горожане узнали героев — открылся рецепт
 		# прилавка (DB, reveal "stall"). Деревня общая: говорим всем, кто в игре.
 		var done_total: int = 0
@@ -1522,7 +1539,7 @@ func neighbour_talk(p) -> String:
 			if not p.inv.remove_id(IDs.I.APPLE, 1):
 				return YardNeighbour.WAIT
 			neighbour_state = YardNeighbour.St.DONE
-			give_fish(p, Balance.NEIGHBOUR_FISH)
+			give_fish(p, Balance.NEIGHBOUR_FISH, "neighbour_" + fish_run, 1)
 			return Tr.pack(YardNeighbour.THANKS, [YardNeighbour.way_pack()])
 	var tips: Array = YardNeighbour.TIPS
 	var i: int = _neighbour_tip % (tips.size() + 1)
@@ -1606,7 +1623,7 @@ func _lock_quest_talk(p) -> String:
 		var left: int = p.inv.add(int(r[0]), int(r[1]))
 		if left > 0:
 			ItemEntity.drop(int(r[0]), left, p.global_position)
-	give_fish(p, LOCK_QUEST_FISH)
+	give_fish(p, LOCK_QUEST_FISH, "lock_" + fish_run, 1)
 	return lock_done_pack(int(res["keys"]), int(res["traps"]))
 
 
@@ -2254,33 +2271,116 @@ const FISH_DAWN: int = 3
 const FISH_STAR: int = 5
 
 
-## Дать рыбок герою p (хост и одиночная). Свой герой — в свой профиль, герой
-## клиента — личным событием в профиль клиента.
-func give_fish(p, n: int) -> void:
-	if n <= 0 or p == null or not is_instance_valid(p) or not Net.is_authority():
-		return
-	if int(p.get("net_role")) == 1:   # Player.NetRole.PROXY: без типа — цикл автозагрузок
+## На карте из Мастерской свои деньги. Ресурсы, перенесённые через
+## постройки, нельзя превратить в оплату навыков и одежды профиля.
+func fish_account() -> String:
+	return "map_" + fish_run if handmade else "fish"
+
+
+func wallet() -> int:
+	return Profile.read_fish("", fish_account())
+
+
+## Хост подтверждает выплату до отправки личного события. Счётчик нужен
+## только для выплат, которые можно забрать из старого состояния мира.
+func give_fish(p, n: int, key: String = "", serial: int = 0) -> bool:
+	if n <= 0 or not is_instance_valid(p) or not Net.is_authority() or creative:
+		return false
+	if int(p.get("net_role")) == 1:   # Player.NetRole.PROXY
+		if key != "" and Profile.credit_fish(0, "", key, serial) < 0:
+			return false
 		Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_fish(p.global_position, n), int(p.get("peer_id")))
-		return
-	fish_local(n)
+		return true
+	return fish_local(n, key, serial)
 
 
-## Рыбки своему профилю: кошелёк, уведомление, сигнал HUD.
-func fish_local(n: int) -> void:
-	if n <= 0 or (scenario_mode and not fish_in_scenario):
-		return
-	if creative:
-		return   # мастерская профиль не трогает: рыбок там не зарабатывают
+func fish_local(n: int, key: String = "", serial: int = 0) -> bool:
+	if n <= 0 or (scenario_mode and not fish_in_scenario) or creative:
+		return false
+	var total: int = Profile.credit_fish(n, fish_account(), key, serial)
+	if total < 0:
+		return false
 	shift_fish += n
-	var total: int = Profile.add_fish(n)
-	notify(Tr.pack("+%d %s — всего %d (лавка героя в меню)", [n, Tr.plural(n, ["рыбка", "рыбки", "рыбок"]), total]),
-			Color(1.0, 0.82, 0.5))
+	var line: String = "+%d %s — всего %d (лавка героя в меню)"   # i18n: таблица
+	if handmade:
+		line = "+%d %s — на этой карте %d"   # i18n: таблица
+	notify(Tr.pack(line, [n, Tr.plural(n, ["рыбка", "рыбки", "рыбок"]), total]), Color(1.0, 0.82, 0.5))
+	if handmade:
+		return true
 	# Хватает на навык котика — подсказать, где учиться (раз за смену).
 	var cheap: int = Skills.cheapest_next(Skills.load_profile(), WormPets.trips_of(local_player))
 	if cheap > 0 and total >= cheap and _skill_hint_day != day_number:
 		_skill_hint_day = day_number
 		notify(Tr.pack("Рыбок хватает на навык котика! %s", [Tr.word("Пауза → «Навыки котика»") if UI.touch_on
 				else Tr.word("[K] — навыки котика")]), Color(1.0, 0.9, 0.55))
+	return true
+
+
+## Касса и копилка расходуются в мире, а кошелёк живёт вне сохранений.
+## Запоминаем сумму выдач из каждого источника. При откате вычитаем уже
+## полученное один раз до первого хода. Новый вклад всегда можно забрать.
+func _cash_prefix() -> String:
+	return "cash_%s_%d_%s_" % [fish_run, World.world_seed, World.biome]
+
+
+func cash_out(hero, n: int, source: String) -> bool:
+	if n <= 0 or not is_instance_valid(hero):
+		return false
+	if creative or (scenario_mode and not fish_in_scenario and not Net.is_online()):
+		return true   # песочница без выплат в профиль
+	var serial: int = int(fish_draws.get(source, 0)) + n
+	if not give_fish(hero, n, _cash_prefix() + source, serial):
+		return false
+	fish_draws[source] = serial
+	return true
+
+
+func restore_cash(saved: Variant) -> void:
+	fish_draws = {}
+	if not Net.is_authority() or creative:
+		return
+	var cfg := ConfigFile.new()
+	if Profile.fetch(cfg, Profile.default_path()) != OK or not cfg.has_section("paid"):
+		return
+	var previous: Dictionary = saved if saved is Dictionary else {}
+	var prefix: String = _cash_prefix()
+	for key in cfg.get_section_keys("paid"):
+		if not key.begins_with(prefix):
+			continue
+		var source: String = key.trim_prefix(prefix)
+		var total: Variant = cfg.get_value("paid", key, 0)
+		if not (total is int) or total < 0:
+			continue
+		fish_draws[source] = total
+		var value: Variant = previous.get(source, 0)
+		var outstanding: int = total - (maxi(0, value) if value is int else 0)
+		if outstanding <= 0:
+			continue
+		if source.begins_with("mail_"):
+			var uid: int = source.trim_prefix("mail_").to_int()
+			# Разобрали копилку после перевода с почты. В более ранней
+			# копии та же выручка может ещё лежать в ящике или лететь.
+			for m in FishPail.of_owner(uid):
+				var bank := m as FishPail
+				if bank.owner_uid != uid:
+					continue
+				var paid: int = mini(outstanding, bank.mail_fish)
+				bank.fish -= paid
+				bank.mail_fish -= paid
+				outstanding -= paid
+				if outstanding == 0:
+					break
+			if outstanding > 0 and farm.has(uid) and farm[uid].has("mail"):
+				var st: Dictionary = Mail.state(uid)
+				for part in ["till", "due"]:
+					var used: int = mini(outstanding, int(st[part]))
+					st[part] = int(st[part]) - used
+					outstanding -= used
+		elif source.begins_with("pail_"):
+			var at: Vector2i = NetCodec.idx_cell(source.trim_prefix("pail_").to_int())
+			var box = World.machines.get(at)
+			if box is FishPail:
+				box.fish = maxi(box.mail_fish, box.fish - outstanding)
 
 
 ## Сценарии кошелёк не трогают, пока сценарий сам не разрешит.
@@ -2714,7 +2814,7 @@ func murosaur_seen(hero) -> bool:
 			hero.tell(Tr.pack("Скелет мурозавра — древнего кота-великана! Первым его нашёл котик %s.", [muro_by]), MURO_COLOR)
 		else:
 			hero.tell("Скелет мурозавра — древнего кота-великана! Его уже находили до тебя.", MURO_COLOR)
-	give_fish(hero, Balance.MURO_FISH)
+	give_fish(hero, Balance.MURO_FISH, "muro_%s_%d" % [fish_run, WormPets.uid_of(hero)], 1)
 	return true
 
 
@@ -3307,6 +3407,8 @@ func save_state() -> Dictionary:
 	d["flora"] = flora.duplicate()
 	d["plants"] = World.plant_specs()
 	d["workshop_help"] = not help_hidden
+	d["fish_run"] = fish_run
+	d["fish_draws"] = fish_draws.duplicate()
 	d["creative"] = creative        # мастерская (ADR-011); старый файл — обычная игра
 	d["clock_mode"] = clock_mode    # кнопка времени мастерской: часы стоят и после загрузки
 	if creative:
@@ -3339,6 +3441,12 @@ func load_state(d: Dictionary) -> void:
 	# Файл до цветка света: в том мире ещё ни один не раскрылся.
 	light_blooms = maxi(0, int(d.get("light_blooms", 0)))
 	handmade = bool(d.get("handmade", false))   # файл до флага — обычный мир
+	# У копий старого мира один и тот же ключ, даже до первой перезаписи.
+	fish_run = str(d.get("fish_run", "old_%d" % World.world_seed))
+	if not fish_run.is_valid_int() and not (fish_run.begins_with("old_") and fish_run.substr(4).is_valid_int()):
+		fish_run = "old_%d" % World.world_seed
+	dawn_paid.clear()
+	dawn_skipped = false
 	# Файл до задания дня: задание этого мира ещё не начато.
 	daily_key = String(d.get("daily_key", ""))
 	daily_have = maxi(0, int(d.get("daily_have", 0)))
@@ -3397,6 +3505,7 @@ func load_state(d: Dictionary) -> void:
 	if farms is Dictionary:
 		for uid in farms:
 			farm[int(uid)] = Farm.clean(farms[uid])
+	restore_cash(d.get("fish_draws", {}))
 	# Рыба в озёрах: файл до рыбалки — озёра заселятся заново (Fishery.ensure).
 	waters = Fishery.clean(d.get("waters", []))
 	waters_key = String(d.get("waters_key", "")) if d.has("waters") else ""
@@ -3597,6 +3706,7 @@ func _net_client_process(delta: float) -> void:
 ## Дуги и клетка ядра — хвост global (#175, PROTO 15).
 func net_global() -> Dictionary:
 	return {"time": time_of_day, "day": day_number, "state": state, "city": CityBoard.net_bits(),
+			"nights": nights_survived, "skipped": dawn_skipped, "bonus": 0,
 			"stage": objective_stage, "relay_active": relay_active, "relay_timer": relay_timer,
 			"tasks_done": tasks_done, "tasks_total": tasks_total,
 			# бит 1 — сигнал уже отправлен (#174). Счётчик передач — своё поле (PROTO 24).
@@ -3625,14 +3735,14 @@ func net_apply_global(d: Dictionary) -> void:
 	game_time = float(d["game_time"])
 	var day: int = int(d["day"])
 	var new_day: bool = day > day_number
-	# Хост уже пережил ночь, если смена выросла. Пакет смены ночей не возит (PROTO).
-	if new_day and time_of_day < Balance.NIGHT_END:
-		nights_survived = maxi(nights_survived, day - 1)
+	# Номер дня растёт и при гибели. Зачёт ночи и личную выплату подтверждает хост.
+	nights_survived = int(d.get("nights", nights_survived))
+	dawn_skipped = bool(d.get("skipped", false))
 	day_number = day
 	if new_day:
 		day_started.emit(day)
 		_dawn_notes(day)
-		shift_summary()
+		shift_summary(int(d.get("bonus", 0)))
 	# Поручение города (ADR-028): счёт выполненных и «сегодняшнее выполнено» — после смены.
 	CityBoard.net_apply(int(d.get("city", 0)))
 	# Задание дня (ADR-023, § 8): номер, общий счёт и «выполнено» — от хоста.

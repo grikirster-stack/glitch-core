@@ -903,6 +903,10 @@ msgid "+%d %s — всего %d (лавка героя в меню)"
 msgstr "+%d %s — %d in total (hero shop in the menu)"
 
 #: scripts/autoload/game.gd
+msgid "+%d %s — на этой карте %d"
+msgstr "+%d %s — %d on this map"
+
+#: scripts/autoload/game.gd
 msgid "[K] — навыки котика"
 msgstr "[K] — kitty skills"
 

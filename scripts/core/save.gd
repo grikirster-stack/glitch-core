@@ -933,6 +933,7 @@ static func gather_join() -> Dictionary:
 	d.erase("player")
 	d.erase("players")   # MP-I (#94): чужие инвентари клиенту не нужны
 	d.erase("session")
+	(d["game"] as Dictionary).erase("fish_draws")   # история касс и uid нужны только хосту
 	d.erase("lapse")     # сроки хозяев (NetLapse) — по uid: клиенту они ни к чему
 	# uid игроков — ключи к их героям на сервере: в снимок входа они не идут. Сундук
 	# несёт метку владельца (Chest.owner_tag), мешок погибшего — без хозяина: кто его
