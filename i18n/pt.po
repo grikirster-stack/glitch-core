@@ -5387,12 +5387,12 @@ msgid "Нитки кончились: нужна катушка"
 msgstr "A linha acabou: precisa de um carretel"
 
 #: scripts/core/atelier.gd
-msgid "Ниток хватает на весь рисунок"
-msgstr "Tem linha para o desenho todo"
+msgid "Ниток хватает на все наряды и шапку"
+msgstr "Tem linha para todas as roupas e o chapéu"
 
 #: scripts/core/atelier.gd
-msgid "Ниток хватает на все наряды"
-msgstr "Tem linha para todas as roupas"
+msgid "Ниток хватает на рисунок и шапку"
+msgstr "Tem linha para o desenho e o chapéu"
 
 #: scripts/core/atelier.gd
 msgid "Нужно %d рыбок, а у тебя %d"
@@ -5405,6 +5405,10 @@ msgstr "Os peixes não foram descontados — tente de novo"
 #: scripts/core/atelier.gd
 msgid "Такой блестящей нитки нет"
 msgstr "Essa linha brilhante não existe"
+
+#: scripts/core/atelier.gd
+msgid "бантик"
+msgstr "laço"
 
 #: scripts/core/atelier.gd
 msgid "белая"
@@ -5463,8 +5467,16 @@ msgid "изумрудная"
 msgstr "linha esmeralda"
 
 #: scripts/core/atelier.gd
+msgid "колпак"
+msgstr "chapéu de mago"
+
+#: scripts/core/atelier.gd
 msgid "коричневый"
 msgstr "marrom"
+
+#: scripts/core/atelier.gd
+msgid "корона"
+msgstr "coroa"
 
 #: scripts/core/atelier.gd
 #: scripts/ui/clockwork_panel.gd
@@ -5567,6 +5579,10 @@ msgstr "roxo"
 #: scripts/core/atelier.gd
 msgid "цветок"
 msgstr "flor"
+
+#: scripts/core/atelier.gd
+msgid "цветочек"
+msgstr "florzinha"
 
 #: scripts/core/atelier.gd
 msgid "чёрный"
@@ -14356,6 +14372,10 @@ msgstr "Botão direito do mouse — descosturar um quadrado."
 msgid "Цвет: %s"
 msgstr "Cor: %s"
 
+#: scripts/ui/atelier_editor.gd
+msgid "Шапка сидит на голове котика, между ушками. Она одна на все наряды, нитки — общие."
+msgstr "O chapéu fica na cabeça do gatinho, entre as orelhas. É um só para todas as roupas, e as linhas são as mesmas."
+
 #: scripts/ui/chat_panel.gd
 msgid ". Выбери фразу:"
 msgstr ". Escolha uma frase:"
@@ -17870,6 +17890,10 @@ msgid "Вышей свой рисунок на грудке котика. Одн
 msgstr "Borde o seu próprio desenho no peito do gatinho. Uma linha — um quadrado. Mudar a cor de um quadrado é de graça; se descosturar, a linha volta."
 
 #: scripts/ui/main_menu.gd
+msgid "Вышей шапку котику. Одна нитка — одна клетка. Перекрасить клетку — даром, распороть — нитка вернётся."
+msgstr "Borde um chapéu para o gatinho. Uma linha — um quadrado. Mudar a cor de um quadrado é de graça; se descosturar, a linha volta."
+
+#: scripts/ui/main_menu.gd
 msgid "Вышивай по точкам: осталось %d."
 msgstr "Borde seguindo os pontos: faltam %d."
 
@@ -18447,6 +18471,10 @@ msgid "Распороть всё"
 msgstr "Descosturar tudo"
 
 #: scripts/ui/main_menu.gd
+msgid "Распороть шапку"
+msgstr "Descosturar o chapéu"
+
+#: scripts/ui/main_menu.gd
 msgid "Рассвет смены %d · %s"
 msgstr "Amanhecer do dia %d · %s"
 
@@ -18658,6 +18686,18 @@ msgstr "O chat se desliga em “Configurações”, no botão “Chat em rede”
 #: scripts/ui/main_menu.gd
 msgid "Чат по сети: %s"
 msgstr "Chat em rede: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Шапка"
+msgstr "Chapéu"
+
+#: scripts/ui/main_menu.gd
+msgid "Шапка котика: холст над головой, между ушками. Нажми ещё раз — снова грудка"
+msgstr "Chapéu do gatinho: uma tela acima da cabeça, entre as orelhas. Toque de novo para voltar ao peito"
+
+#: scripts/ui/main_menu.gd
+msgid "Шапка распорота: её нитки снова свободны."
+msgstr "Chapéu descosturado: as linhas dele estão livres de novo."
 
 #: scripts/ui/main_menu.gd
 msgid "Этот файл не читается: его можно только удалить."

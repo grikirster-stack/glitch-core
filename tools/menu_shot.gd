@@ -15,6 +15,8 @@ extends SceneTree
 ## блёстку: под котиком — вопрос про его нитку.
 ## --stamps=id,id — штампы паспорта (#1346) для экрана «Наши миры» (--screen=worlds): миры с
 ## этими id уже со штемпелем, а пробы серверов в кадр не ходят — карточки «спрашиваю…».
+## --hat (с --atelier) — шапка (ADR-010, А4): в профиле корона из схем шапок, катушек хватает и на неё;
+## экран ателье открыт на холсте шапки.
 ## --date=ГГГГ-ММ-ДД — какой сегодня день (кнопка «Мир дня» экрана free, docs/adr/0023-daily-world.md);
 ## --daily=N — мир этого дня уже начат и дошёл до смены N: кнопка его продолжает;
 ## --done — и задание дня в нём выполнено (§ 7); --yesterday=N — вчерашний мир дня дошёл до
@@ -35,6 +37,8 @@ var _fish: int = 0
 var _offer: int = -1
 ## Штампы паспорта (--stamps=id,id): миры, где котик уже был.
 var _stamps: PackedStringArray = PackedStringArray()
+## Шапка (--hat, с --atelier): корона в профиле, ателье — на холсте шапки.
+var _hat: bool = false
 var _daily: int = 0
 var _done: bool = false
 var _yesterday: int = 0
@@ -68,6 +72,8 @@ func _initialize() -> void:
 			_fish = int(a.substr(7))
 		elif a.begins_with("--offer="):
 			_offer = int(a.substr(8))
+		elif a == "--hat":
+			_hat = true
 		elif a.begins_with("--date="):
 			var parts: PackedStringArray = a.substr(7).split("-")
 			if parts.size() == 3:
@@ -140,11 +146,19 @@ func _process(_delta: float) -> bool:
 		Profile.store(cfg, Profile.default_path())
 		if _outfits <= 1:
 			Atelier.write(Atelier.guide_cells(0))
+		if _hat:
+			# Корона — 26 клеток: ещё четыре катушки сверх сердечка.
+			Profile.fetch(cfg, Profile.default_path())
+			cfg.set_value(Atelier.SECTION, "spools", int(cfg.get_value(Atelier.SECTION, "spools", 3)) + 4)
+			Profile.store(cfg, Profile.default_path())
+			Atelier.write_hat(Atelier.hat_guide_cells(0))
 		Atelier.write_light(_atelier)
 		Atelier.write_shine(_shine)
 		if _fish > 0:
 			Profile.add_fish(_fish)
 		_menu.call("show_atelier")
+		if _hat:
+			(_menu.get("atelier_hat_button") as Button).pressed.emit()
 		if _offer >= 0:
 			var ed: AtelierEditor = _menu.get("atelier_editor")
 			ed.select(_offer)

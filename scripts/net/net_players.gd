@@ -169,6 +169,14 @@ func dna_of(info: Dictionary) -> int:
 	return Dna.from_patch(Atelier.decode(String(info.get("chest", ""))))
 
 
+## Шапка из ателье (ADR-010, А4), в которой на этом экране ходит игрок из списка: как рисунок —
+## игра рисунки не раздаёт или чужие на этом устройстве скрыты, шапки нет.
+func hat_of(info: Dictionary) -> PackedByteArray:
+	if not Net.patterns_on() or not show_patterns:
+		return PackedByteArray()
+	return Atelier.decode_hat(String(info.get("hat", "")))
+
+
 ## Нитки света, с которыми на этом экране рисуется рисунок игрока из списка: в списке их нет,
 ## когда игра рисунки не раздаёт.
 func light_of(info: Dictionary) -> int:
@@ -184,6 +192,7 @@ func shine_of(info: Dictionary) -> int:
 ## ДНК — с нашивки. Хост ещё помнит, какие нитки света у игрока есть (запись threads из его
 ## приветствия): по ним прокси отвечает «такая нитка уже вшита».
 func _dress(h: Player, info: Dictionary) -> void:
+	h.set_hat(hat_of(info))
 	h.set_chest(chest_of(info), light_of(info), shine_of(info))
 	h.dna = dna_of(info)
 	if info.has("threads"):
@@ -208,13 +217,18 @@ func _dress_own(own: Player) -> void:
 	# Наряд работникам (ADR-010, А4): тот, что ушёл хосту в приветствии, — его видят и товарищи.
 	Workers.local_crew = Atelier.runs(Atelier.decode(String(Net.local_profile.get("crew", ""))), 0,
 			Atelier.shine_clean(int(Net.local_profile.get("shine", 0))))
+	var my_hat: PackedByteArray = Atelier.decode_hat(String(Net.local_profile.get("hat", "")))
 	if Net.patterns_on():
+		# Шапка (ADR-010, А4) — та, что ушла хосту в приветствии.
+		if Net.local_profile.has("hat"):
+			own.set_hat(my_hat)
 		if Net.local_profile.has("chest"):
 			own.set_chest(mine, own.threads, Atelier.shine_clean(int(Net.local_profile.get("shine", 0))))
 		return
-	if not own.chest.is_empty() or Atelier.used(mine) > 0:
+	if not own.chest.is_empty() or Atelier.used(mine) > 0 or not own.hat.is_empty() or Atelier.used(my_hat) > 0:
 		Game.notify(tr(Atelier.NOTE_OFF) + ".", Color(0.8, 0.8, 0.85))
 		said_patterns_off = true
+	own.set_hat(PackedByteArray())
 	own.set_chest(PackedByteArray())
 
 

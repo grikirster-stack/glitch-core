@@ -5387,12 +5387,12 @@ msgid "Нитки кончились: нужна катушка"
 msgstr "Se acabó el hilo: hace falta un carrete"
 
 #: scripts/core/atelier.gd
-msgid "Ниток хватает на весь рисунок"
-msgstr "Tienes hilo para todo el dibujo"
+msgid "Ниток хватает на все наряды и шапку"
+msgstr "Tienes hilo para todos los conjuntos y el gorro"
 
 #: scripts/core/atelier.gd
-msgid "Ниток хватает на все наряды"
-msgstr "Tienes hilo para todos los conjuntos"
+msgid "Ниток хватает на рисунок и шапку"
+msgstr "Tienes hilo para el dibujo y el gorro"
 
 #: scripts/core/atelier.gd
 msgid "Нужно %d рыбок, а у тебя %d"
@@ -5405,6 +5405,10 @@ msgstr "No se descontaron los peces: inténtalo otra vez"
 #: scripts/core/atelier.gd
 msgid "Такой блестящей нитки нет"
 msgstr "Ese hilo brillante no existe"
+
+#: scripts/core/atelier.gd
+msgid "бантик"
+msgstr "lazo"
 
 #: scripts/core/atelier.gd
 msgid "белая"
@@ -5463,8 +5467,16 @@ msgid "изумрудная"
 msgstr "hilo esmeralda"
 
 #: scripts/core/atelier.gd
+msgid "колпак"
+msgstr "gorro de mago"
+
+#: scripts/core/atelier.gd
 msgid "коричневый"
 msgstr "marrón"
+
+#: scripts/core/atelier.gd
+msgid "корона"
+msgstr "corona"
 
 #: scripts/core/atelier.gd
 #: scripts/ui/clockwork_panel.gd
@@ -5567,6 +5579,10 @@ msgstr "violeta"
 #: scripts/core/atelier.gd
 msgid "цветок"
 msgstr "flor"
+
+#: scripts/core/atelier.gd
+msgid "цветочек"
+msgstr "florecita"
 
 #: scripts/core/atelier.gd
 msgid "чёрный"
@@ -14356,6 +14372,10 @@ msgstr "Botón derecho del ratón: descoser una casilla."
 msgid "Цвет: %s"
 msgstr "Color: %s"
 
+#: scripts/ui/atelier_editor.gd
+msgid "Шапка сидит на голове котика, между ушками. Она одна на все наряды, нитки — общие."
+msgstr "El gorro va en la cabeza del gatito, entre las orejas. Es uno para todos los conjuntos y los hilos son comunes."
+
 #: scripts/ui/chat_panel.gd
 msgid ". Выбери фразу:"
 msgstr ". Elige una frase:"
@@ -17870,6 +17890,10 @@ msgid "Вышей свой рисунок на грудке котика. Одн
 msgstr "Borda tu propio dibujo en el pecho de tu gatito. Un hilo, una casilla. Cambiar el color de una casilla es gratis; si la descoses, el hilo vuelve."
 
 #: scripts/ui/main_menu.gd
+msgid "Вышей шапку котику. Одна нитка — одна клетка. Перекрасить клетку — даром, распороть — нитка вернётся."
+msgstr "Borda un gorro para tu gatito. Un hilo, una casilla. Cambiar el color de una casilla es gratis; si la descoses, el hilo vuelve."
+
+#: scripts/ui/main_menu.gd
 msgid "Вышивай по точкам: осталось %d."
 msgstr "Borda siguiendo los puntos: quedan %d."
 
@@ -18447,6 +18471,10 @@ msgid "Распороть всё"
 msgstr "Descoserlo todo"
 
 #: scripts/ui/main_menu.gd
+msgid "Распороть шапку"
+msgstr "Descoser el gorro"
+
+#: scripts/ui/main_menu.gd
 msgid "Рассвет смены %d · %s"
 msgstr "Amanecer del día %d · %s"
 
@@ -18658,6 +18686,18 @@ msgstr "Puedes limitar el chat en «Ajustes» con el botón «Chat en red»: sol
 #: scripts/ui/main_menu.gd
 msgid "Чат по сети: %s"
 msgstr "Chat en red: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Шапка"
+msgstr "Gorro"
+
+#: scripts/ui/main_menu.gd
+msgid "Шапка котика: холст над головой, между ушками. Нажми ещё раз — снова грудка"
+msgstr "Gorro del gatito: un lienzo sobre la cabeza, entre las orejas. Pulsa otra vez para volver al pecho"
+
+#: scripts/ui/main_menu.gd
+msgid "Шапка распорота: её нитки снова свободны."
+msgstr "Gorro descosido: sus hilos vuelven a estar libres."
 
 #: scripts/ui/main_menu.gd
 msgid "Этот файл не читается: его можно только удалить."

@@ -199,12 +199,13 @@ static func guide_cells(k: int) -> PackedByteArray:
 	return out
 
 
-## Сколько клеток схемы guide ещё не вышито её цветом (0 — схема готова).
+## Сколько клеток схемы guide ещё не вышито её цветом (0 — схема готова). Холст любой — грудка
+## или шапка, лишь бы схема была того же размера.
 static func guide_left(cells: PackedByteArray, guide: PackedByteArray) -> int:
-	if cells.size() != CELLS or guide.size() != CELLS:
+	if cells.size() != guide.size() or (cells.size() != CELLS and cells.size() != HAT_CELLS):
 		return 0
 	var n: int = 0
-	for i in CELLS:
+	for i in cells.size():
 		if int(guide[i]) != 0 and int(cells[i]) != int(guide[i]):
 			n += 1
 	return n
@@ -254,21 +255,26 @@ static func used(cells: PackedByteArray) -> int:
 ## радужной ниткой переливается весь рисунок. shine — блестящие нитки (маска shine_bit): у
 ## полоски их цвета последнее поле — номер нитки (по нему цвет блика), у остальных — 0.
 static func runs(cells: PackedByteArray, light: int = 0, shine: int = 0) -> Array:
-	var out: Array = []
 	if cells.size() != CELLS:
-		return out
+		return []
+	return _runs_wh(cells, W, H, light, shine)
+
+
+## Полоски холста w × h (грудка или шапка) — как в runs.
+static func _runs_wh(cells: PackedByteArray, w: int, h: int, light: int, shine: int) -> Array:
+	var out: Array = []
 	var lit: int = lit_colors(light)
 	var rainbow: bool = light_has(light, LIGHT_RAINBOW)
 	var shiny: int = shiny_colors(shine)
-	for y in H:
+	for y in h:
 		var x: int = 0
-		while x < W:
-			var c: int = int(cells[y * W + x])
+		while x < w:
+			var c: int = int(cells[y * w + x])
 			if c == 0:
 				x += 1
 				continue
 			var x0: int = x
-			while x < W and int(cells[y * W + x]) == c:
+			while x < w and int(cells[y * w + x]) == c:
 				x += 1
 			var glow: int = Glow.RAINBOW if rainbow else (Glow.LIT if ((lit >> c) & 1) != 0 else Glow.NONE)
 			out.append([x0, y, x - x0, c, glow, shine_of_color(c) if ((shiny >> c) & 1) != 0 else 0])
@@ -613,13 +619,13 @@ static func wardrobe(path: String = "") -> Array:
 	return out
 
 
-## Сколько ниток держат наряды, кроме носимого.
+## Сколько ниток держат наряды, кроме носимого, и шапка (§ 7д): рисунку на грудке их не дать.
 static func others_used(path: String = "") -> int:
 	var cfg: ConfigFile = ConfigFile.new()
 	if Profile.fetch(cfg, _path(path)) != OK:
 		return 0
 	var all: Array = _wardrobe_of(cfg)
-	var n: int = 0
+	var n: int = used(_hat_of(cfg))
 	for k in all.size():
 		if k != _worn(cfg):
 			n += used(decode(String(all[k])))
@@ -838,15 +844,20 @@ static func spool_price(path: String = "") -> int:
 	return price_for(spools(path))
 
 
-## Нужны ли ещё катушки: ниток хватает на все клетки всех открытых нарядов — покупать нечего.
+## Сколько ниток нужно на все клетки: всех открытых нарядов и шапки.
+static func threads_cap(opened: int) -> int:
+	return CELLS * clampi(opened, 1, OUTFITS) + HAT_CELLS
+
+
+## Нужны ли ещё катушки: ниток хватает на все клетки всех открытых нарядов и шапки — покупать нечего.
 static func can_buy(path: String = "") -> bool:
-	return threads(path) < CELLS * outfits(path)
+	return threads(path) < threads_cap(outfits(path))
 
 
 ## Купить катушку за рыбки. "" — куплена; иначе почему нет (кошелёк не тронут).
 static func buy_spool(path: String = "") -> String:
 	if not can_buy(path):
-		return Tr.s("Ниток хватает на весь рисунок") if outfits(path) <= 1 else Tr.s("Ниток хватает на все наряды")
+		return Tr.s("Ниток хватает на рисунок и шапку") if outfits(path) <= 1 else Tr.s("Ниток хватает на все наряды и шапку")
 	var price: int = spool_price(path)
 	var have: int = Profile.read_fish(_path(path))
 	if have < price:
@@ -871,7 +882,8 @@ static func paint(cells: PackedByteArray, i: int, color: int, path: String = "")
 ## То же, когда число ниток total уже известно: редактор красит по клетке на каждое движение
 ## пальца и за профилем на диск каждый раз не ходит.
 static func paint_with(cells: PackedByteArray, i: int, color: int, total: int) -> String:
-	if cells.size() != CELLS or i < 0 or i >= CELLS or color < 0 or color >= PALETTE.size():
+	if (cells.size() != CELLS and cells.size() != HAT_CELLS) or i < 0 or i >= cells.size() \
+			or color < 0 or color >= PALETTE.size():
 		return Tr.s("Мимо холста")
 	if int(cells[i]) == color:
 		return ""
@@ -879,3 +891,179 @@ static func paint_with(cells: PackedByteArray, i: int, color: int, total: int) -
 		return Tr.s("Нитки кончились: нужна катушка")
 	cells[i] = color
 	return ""
+
+
+# ------------------------------------------------------------------ ШАПКА
+
+## Шапка (ADR-010, А4, § 7д): второй холст — HAT_W × HAT_H клеток над головой котика. Голова, как и
+## тело, движется целиком: клетка шапки не уезжает ни в шаге, ни в прыжке, ни на доске. Нижний ряд
+## лежит на макушке, крайние клетки заходят на основания ушек — шапка сидит между ними. Шапка одна
+## на все наряды: наряд меняют — шапка остаётся. Нитки те же: клетка шапки держит нитку, как клетка
+## грудки, — катушки продаются, пока ниток меньше, чем клеток во всех открытых нарядах и в шапке
+## (threads_cap). Профиль — [atelier] hat, запись как у рисунка; по сети — поле hat в приветствии и
+## блок в записи игрока, рядом с рисунком. Нитки света и блестящие нитки — на котике, поэтому
+## светятся и блестят клетки их цветов и на шапке.
+const HAT_W: int = 8
+const HAT_H: int = 4
+const HAT_CELLS: int = HAT_W * HAT_H
+## Байт на шапку в списке игроков: по две клетки на байт.
+const HAT_WIRE_BYTES: int = HAT_CELLS / 2
+## Левый край холста шапки — на столько px от оси котика (котик смотрит вправо): шапка по центру
+## головы, между ушками.
+const HAT_X: int = -4
+## Схемы шапок — канва для холста шапки, как GUIDES для грудки: ряды сверху вниз, точка — пусто.
+# i18n: таблица
+const HAT_GUIDES: Array = [
+	{"name": "корона", "rows": ["6..66..6", "66.66.66", "66666666", "66466466"]},
+	{"name": "бантик", "rows": ["dd....dd", "ddd44ddd", "ddd44ddd", "dd....dd"]},
+	{"name": "колпак", "rows": ["...cc...", "..cc6c..", ".cccccc.", "cccccccc"]},
+	{"name": "цветочек", "rows": ["...11...", "..1661..", "...11...", "...88..."]},
+]
+
+
+## Пустая шапка: HAT_CELLS нулей.
+static func hat_blank() -> PackedByteArray:
+	var out: PackedByteArray = PackedByteArray()
+	out.resize(HAT_CELLS)
+	return out
+
+
+## Запись шапки — как у рисунка: по шестнадцатеричной цифре на клетку, HAT_CELLS знаков. Пустая — "".
+static func encode_hat(cells: PackedByteArray) -> String:
+	if cells.size() != HAT_CELLS or used(cells) == 0:
+		return ""
+	var out: String = ""
+	for i in HAT_CELLS:
+		out += HEX[int(cells[i]) & 15]
+	return out
+
+
+## Шапка из записи. Чужая длина или знак — пустая шапка: битый профиль котика не портит.
+static func decode_hat(s: String) -> PackedByteArray:
+	var out: PackedByteArray = hat_blank()
+	if s.length() != HAT_CELLS:
+		return out
+	for i in HAT_CELLS:
+		var v: int = HEX.find(s[i].to_lower())
+		if v < 0:
+			return hat_blank()
+		out[i] = v
+	return out
+
+
+## Чужая запись шапки (из сети, из флага) — в свою: что не шапка, то пустая строка.
+static func clean_hat(s: String) -> String:
+	return encode_hat(decode_hat(s))
+
+
+## Шапка для списка игроков: HAT_WIRE_BYTES байт, по две клетки на байт. Пустая — пустой массив.
+static func pack_hat(cells: PackedByteArray) -> PackedByteArray:
+	var out: PackedByteArray = PackedByteArray()
+	if cells.size() != HAT_CELLS or used(cells) == 0:
+		return out
+	out.resize(HAT_WIRE_BYTES)
+	for i in HAT_WIRE_BYTES:
+		out[i] = ((int(cells[i * 2]) & 15) << 4) | (int(cells[i * 2 + 1]) & 15)
+	return out
+
+
+## Шапка из списка игроков. Чужая длина — пустая шапка.
+static func unpack_hat(b: PackedByteArray) -> PackedByteArray:
+	var out: PackedByteArray = hat_blank()
+	if b.size() != HAT_WIRE_BYTES:
+		return out
+	for i in HAT_WIRE_BYTES:
+		out[i * 2] = (int(b[i]) >> 4) & 15
+		out[i * 2 + 1] = int(b[i]) & 15
+	return out
+
+
+## Полоски шапки для рисования — как runs у грудки (те же нитки света и блестящие).
+static func hat_runs(cells: PackedByteArray, light: int = 0, shine: int = 0) -> Array:
+	if cells.size() != HAT_CELLS:
+		return []
+	return _runs_wh(cells, HAT_W, HAT_H, light, shine)
+
+
+## Рамка холста шапки на котике, у которого верх головы — hy: в той же форме, что тело для run_rect
+## (холст в ней ниже верха на TOP рядов), — рисует её тот же draw, с бликом, свечением и зеркалом.
+static func hat_frame(hy: float) -> Rect2:
+	return Rect2(float(HAT_X), hy - float(HAT_H + TOP), float(HAT_W), float(HAT_H + TOP + 1))
+
+
+## Где на котике клетки шапки (для проверок и обводки): прямоугольники полосок runs_list.
+static func hat_rects(hy: float, f: int, runs_list: Array) -> Array:
+	var out: Array = []
+	var frame: Rect2 = hat_frame(hy)
+	for run in runs_list:
+		var r: Rect2 = run_rect(frame, f, run)
+		if r.has_area():
+			out.append(r)
+	return out
+
+
+## Нарисовать шапку на голове (Avatar._draw_cat, поверх головы и ушек): сначала контур out в
+## пиксель вокруг вышитых клеток — шапка стоит над головой сама по себе, как ушки и одёжка, — потом
+## клетки тем же draw, что рисунок на грудке.
+static func draw_hat(canvas: CanvasItem, hy: float, f: int, runs_list: Array, out: Color, flash: float = 0.0,
+		amb: Color = Color.WHITE, t: float = 0.0) -> void:
+	for r in hat_rects(hy, f, runs_list):
+		canvas.draw_rect((r as Rect2).grow(1.0), out)
+	draw(canvas, hat_frame(hy), f, runs_list, flash, amb, t)
+
+
+static func _hat_of(cfg: ConfigFile) -> PackedByteArray:
+	var v: Variant = cfg.get_value(SECTION, "hat", "")
+	return decode_hat(String(v)) if v is String else hat_blank()
+
+
+## Шапка из профиля (пустая — шапки нет).
+static func read_hat(path: String = "") -> PackedByteArray:
+	var cfg: ConfigFile = ConfigFile.new()
+	if Profile.fetch(cfg, _path(path)) != OK:
+		return hat_blank()
+	return _hat_of(cfg)
+
+
+## Записать шапку; прочие поля профиля целы.
+static func write_hat(cells: PackedByteArray, path: String = "") -> void:
+	var cfg: ConfigFile = ConfigFile.new()
+	Profile.fetch(cfg, _path(path))
+	cfg.set_value(SECTION, "hat", encode_hat(cells))
+	Profile.store(cfg, _path(path))
+
+
+## Сколько ниток у шапки: все нитки котика минус те, что держат рисунки всех нарядов.
+static func hat_threads_here(path: String = "") -> int:
+	var cfg: ConfigFile = ConfigFile.new()
+	if Profile.fetch(cfg, _path(path)) != OK:
+		return GIFT
+	var n: int = 0
+	for s in _wardrobe_of(cfg):
+		n += used(decode(String(s)))
+	return maxi(0, threads(path) - n)
+
+
+## Сколько схем шапок.
+static func hat_guide_count() -> int:
+	return HAT_GUIDES.size()
+
+
+## Имя схемы шапки k на языке игрока ("" — такой нет).
+static func hat_guide_title(k: int) -> String:
+	return Tr.s(String(HAT_GUIDES[k]["name"])) if k >= 0 and k < HAT_GUIDES.size() else ""
+
+
+## Клетки схемы шапки k: холст шапки. Нет такой — пустая шапка.
+static func hat_guide_cells(k: int) -> PackedByteArray:
+	var out: PackedByteArray = hat_blank()
+	if k < 0 or k >= HAT_GUIDES.size():
+		return out
+	var rows: Array = HAT_GUIDES[k]["rows"]
+	for y in mini(rows.size(), HAT_H):
+		var row: String = String(rows[y])
+		for x in mini(row.length(), HAT_W):
+			var v: int = HEX.find(row[x])
+			if v > 0:
+				out[y * HAT_W + x] = v
+	return out

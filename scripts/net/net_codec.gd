@@ -79,7 +79,7 @@ const PHANTOM_BYTES: int = 12
 const ITEM_BYTES: int = 8
 const INPUT_BYTES: int = 26
 const OWN_BYTES: int = 9        ## без поправки позиции; с поправкой — 13
-const HELLO_MAX: int = 512      ## рукопожатие длиннее — мусор
+const HELLO_MAX: int = 600      ## рукопожатие длиннее — мусор (с шапкой, PROTO 158, — 600 Б, было 512)
 ## Приветствие хоста несёт файл своего мира (gzip+base64) — до 64 КБ.
 const WELCOME_MAX: int = 65536
 
@@ -187,7 +187,7 @@ static func frame_payload(data: PackedByteArray) -> PackedByteArray:
 
 
 # ------------------------------------------------------------------ РУКОПОЖАТИЕ (auth)
-## hello: {proto, build, uid, nick, look, skills, chest, light, shine}; welcome: {ok, reason, seed,
+## hello: {proto, build, uid, nick, look, skills, chest, light, shine, crew, hat}; welcome: {ok, reason, seed,
 ## slot, session_name, nick}. Словари простых типов — var_to_bytes без объектов.
 
 const HELLO_FIELDS: Dictionary = {"proto": TYPE_INT, "build": TYPE_STRING, "uid": TYPE_INT,
@@ -196,12 +196,13 @@ const HELLO_FIELDS: Dictionary = {"proto": TYPE_INT, "build": TYPE_STRING, "uid"
 		"chest": TYPE_STRING,   # рисунок из ателье (Atelier.encode, "" — нет; PROTO 83)
 		"light": TYPE_INT,      # нитки света на нём (маска Atelier.light_bit; PROTO 103)
 		"shine": TYPE_INT,      # блестящие нитки на нём (маска Atelier.shine_bit; PROTO 154)
-		"crew": TYPE_STRING}    # наряд работникам на фартуках (Atelier.encode, "" — нет; PROTO 157)
+		"crew": TYPE_STRING,    # наряд работникам на фартуках (Atelier.encode, "" — нет; PROTO 157)
+		"hat": TYPE_STRING}     # шапка из ателье (Atelier.encode_hat, "" — нет; PROTO 158)
 ## Поля приветствия, без которых хост его всё равно читает (значение — ноль): их нет у игры
 ## старше, чем они сами. Старая игра стучится в обновлённый мир и пробой «Наших миров», и входом —
 ## ей надо ответить «версии разные» (меню скажет «обнови игру»), а не «неверное рукопожатие».
 ## Новое поле приветствия дописывать и сюда.
-const HELLO_OPTIONAL: Array = ["light", "shine", "crew"]
+const HELLO_OPTIONAL: Array = ["light", "shine", "crew", "hat"]
 const WELCOME_FIELDS: Dictionary = {"ok": TYPE_BOOL, "reason": TYPE_STRING, "seed": TYPE_INT,
 		"slot": TYPE_INT, "session_name": TYPE_STRING, "nick": TYPE_STRING,
 		"mission": TYPE_STRING,   # ADR-004: id главы кампании ("" — свободная игра)
@@ -279,14 +280,15 @@ static func _unpick(b: PackedByteArray, fields: Dictionary, max_size: int = HELL
 # ------------------------------------------------------------------ СПИСОК ИГРОКОВ
 ## u8 n + n × (u8 slot, u32 peer, s64 uid, u16 look, u8 len, ник UTF-8, u8 m, m байт рисунка,
 ## u8 нитки света, u8 блестящие нитки, u8 m2, m2 байт наряда работникам, u16 метка хозяина,
-## u8 k, k знаков метки).
-## list — массив {slot, peer, uid, look, nick, chest, light, shine, crew, otag, tag}. Рисунок из
+## u8 m3, m3 байт шапки, u8 k, k знаков метки).
+## list — массив {slot, peer, uid, look, nick, chest, light, shine, crew, otag, hat, tag}. Рисунок из
 ## ателье (PROTO 83): в списке — Atelier.pack, m = 0 (нет) или Atelier.WIRE_BYTES; в словаре —
 ## запись Atelier.encode, как в профиле и в приветствии. Нитки света на рисунке (PROTO 103) —
 ## маска Atelier.light_bit, блестящие (PROTO 154) — Atelier.shine_bit. Наряд работникам (PROTO
 ## 157) — как рисунок, m2 = 0 или WIRE_BYTES; метка хозяина otag — Chest.owner_tag(uid), та же,
 ## что постройки шлют в net_state (0xFFFF — нет): по ней клиент узнаёт хозяина работника, не
-## зная его uid. Метка игрока (PROTO 96, PlayerTag): k = 0 (нет) или PlayerTag.LEN.
+## зная его uid. Шапка (PROTO 158) — Atelier.pack_hat, m3 = 0 или Atelier.HAT_WIRE_BYTES; в словаре —
+## запись Atelier.encode_hat. Метка игрока (PROTO 96, PlayerTag): k = 0 (нет) или PlayerTag.LEN.
 
 static func encode_roster(list: Array) -> PackedByteArray:
 	var s: StreamPeerBuffer = StreamPeerBuffer.new()
@@ -309,6 +311,10 @@ static func encode_roster(list: Array) -> PackedByteArray:
 		if not crew.is_empty():
 			s.put_data(crew)
 		s.put_u16(int(e.get("otag", 0xFFFF)) & 0xFFFF)
+		var hat: PackedByteArray = Atelier.pack_hat(Atelier.decode_hat(String(e.get("hat", ""))))
+		s.put_u8(hat.size())
+		if not hat.is_empty():
+			s.put_data(hat)
 		var tag: String = String(e.get("tag", ""))
 		_put_str8(s, tag if PlayerTag.valid(tag) else "")
 	return s.data_array
@@ -348,6 +354,12 @@ static func decode_roster(b: PackedByteArray):
 			return null
 		e["crew"] = Atelier.encode(Atelier.unpack(s.get_data(m2)[1])) if m2 > 0 else ""
 		e["otag"] = s.get_u16()
+		if s.get_available_bytes() < 1:
+			return null
+		var m3: int = s.get_u8()
+		if (m3 != 0 and m3 != Atelier.HAT_WIRE_BYTES) or s.get_available_bytes() < m3 + 1:
+			return null
+		e["hat"] = Atelier.encode_hat(Atelier.unpack_hat(s.get_data(m3)[1])) if m3 > 0 else ""
 		var tag = _get_str8(s)
 		if tag == null or (String(tag) != "" and not PlayerTag.valid(String(tag))):
 			return null
@@ -1289,7 +1301,8 @@ static func schema_sample() -> PackedByteArray:
 	var parts: Array = [
 		encode_hello({"proto": 1, "build": "dev", "uid": 123456789012, "nick": "Аня", "look": 0x1234,
 				"chest": "04400440414444444444444404444440004444000004400000000000", "light": 0x85, "shine": 0x15,
-				"crew": "00066000000660006666666606666660006666000660066066000066"}),
+				"crew": "00066000000660006666666606666660006666000660066066000066",
+				"hat": "60066006660660666666666666466466"}),
 		encode_welcome({"ok": true, "reason": "", "seed": 31337, "slot": 1,
 				"session_name": "Экспедиция", "nick": "Аня 2", "mission": "siege", "biome": "snow"}),
 		encode_rocket({"b": "snow", "rc": Vector2i(3, 4), "cd": 9.5}),
@@ -1299,7 +1312,7 @@ static func schema_sample() -> PackedByteArray:
 				{"slot": 1, "peer": 2, "uid": 0, "look": 0x0240, "nick": "Аня",
 				"chest": "04400440414444444444444404444440004444000004400000000000", "light": 0x85, "shine": 0x15,
 				"crew": "00066000000660006666666606666660006666000660066066000066", "otag": 0x1234,
-				"tag": "0123456789ab"}]),
+				"hat": "60066006660660666666666666466466", "tag": "0123456789ab"}]),
 		encode_cells(PackedInt32Array([0, 115199]), PackedByteArray([3, 9])),
 		encode_machine_add({"kind": "belt", "cell": Vector2i(3, 4)}),
 		encode_u32(0x01020304),

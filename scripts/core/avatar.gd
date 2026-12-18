@@ -19,7 +19,8 @@ extends RefCounted
 ##          "lit": bool (визор двойника вспыхнул), "tint": Color, "tint_k": 0..1
 ##          (подмешать цвет — оглушение), "shadow": false — не рисовать тень у ступней
 ##          (её кладёт на землю GroundShadow), "stitch": полоски рисунка из ателье
-##          (Atelier.runs), "amb": Color — чем мир сейчас затемнён (CanvasModulate): по нему
+##          (Atelier.runs), "hat_stitch": полоски шапки из ателье (Atelier.hat_runs; ADR-010,
+##          А4), "amb": Color — чем мир сейчас затемнён (CanvasModulate): по нему
 ##          нитки света на рисунке не темнеют; в меню затемнения нет — ключа нет};
 ##          нет ключа — значение покоя.
 
@@ -780,6 +781,13 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 			_fill(canvas, [tail[3]], p2)
 	# Одёжка биома на лапках: варежки и валенки (BiomeStyle.OUTFITS).
 	var outfit: Dictionary = state.get("outfit", {})
+	# Своя шапка из ателье (ADR-010, А4, § 7д): полоски Atelier.hat_runs. Она вместо шапки края —
+	# ушки при ней видны, — и под ней не видно бантика и грибной шляпки.
+	var hat_runs: Array = state.get("hat_stitch", [])
+	var own_hat: bool = not hat_runs.is_empty()
+	if own_hat and outfit.has("hat"):
+		outfit = outfit.duplicate()
+		outfit.erase("hat")
 	var hat: String = String(outfit.get("hat", ""))
 	var mittens: bool = String(outfit.get("paws", "")) == "mittens"
 	var valenki: bool = String(outfit.get("feet", "")) == "valenki"
@@ -871,7 +879,7 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 			_fill(canvas, [mirror(Rect2(-5.0, hy + 1.0, 1.0, 1.0), f), mirror(Rect2(3.0, hy + 1.0, 1.0, 1.0), f),
 					mirror(Rect2(-6.0, hy + 8.0, 1.0, 1.0), f)], p2)
 	# Хохолок пятнистого — три волоска над макушкой, как на рисунке.
-	if pat == "spots" and hat == "":
+	if pat == "spots" and hat == "" and not own_hat:
 		_part(canvas, [mirror(Rect2(-1.0, hy - 1.0, 1.0, 1.0), f), mirror(Rect2(1.0, hy - 1.0, 1.0, 1.0), f)], p2, out)
 	# Глаза: большие, блик сверху у края, радужка снизу с другой стороны.
 	for k in ["eye_b", "eye_f"]:
@@ -890,6 +898,8 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 		acc = 2
 	if outfit.has("eyes") and acc == 3:
 		acc = 2
+	if own_hat and (acc == 1 or acc == 4):
+		acc = 2
 	match acc:
 		0:	# шарфик с хвостиком
 			_part(canvas, [mirror(Rect2(-5.0, by - 1.0, 10.0, 2.0), f), mirror(Rect2(-6.0, by, 2.0, 4.0), f)], CAT_SCARF, out)
@@ -903,6 +913,8 @@ static func _draw_cat(canvas: CanvasItem, lay: Dictionary, look: int, state: Dic
 			_mush_hat(canvas, f, hy, out)
 	if not outfit.is_empty():
 		_draw_outfit(canvas, outfit, f, hy, out)
+	if own_hat:
+		Atelier.draw_hat(canvas, hy, f, hat_runs, out, flash, state.get("amb", Color.WHITE), float(state.get("breath", 0.0)))
 	# Лапка вперёд (копает, чинит) — поверх тела.
 	if lay.get("arm_over", false):
 		_cat_arm(canvas, lay, pat, base, p1, out, f, mittens)

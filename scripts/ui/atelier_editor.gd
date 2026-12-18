@@ -1,6 +1,8 @@
 class_name AtelierEditor
 extends Control
-## Редактор рисунка ателье (docs/adr/0010-atelier.md): холст грудки по клеткам и палитра.
+## Редактор рисунка ателье (docs/adr/0010-atelier.md): холст грудки по клеткам и палитра. Второй
+## холст — шапка 8 × 4 над головой котика (ADR-010, А4, § 7д): set_hat_mode переключает, какой из
+## них на экране; cells — всегда тот, что вышивают сейчас.
 ## Стоит на экране меню «Ателье». Мышь: левая кнопка — вышить клетку выбранным цветом (можно
 ## вести, не отпуская), правая — распороть. Палец — то же, что левая кнопка; распороть —
 ## «ластик» в палитре. Рисунок пишется в профиль в конце мазка, а не на каждой клетке:
@@ -34,8 +36,13 @@ const TOOL_H: float = 52.0
 # Подсказки: надпись переводит их сама (docs/adr/0013-localization.md).
 const HINT_MOUSE: String = "Правая кнопка мыши — распороть клетку."   # i18n: таблица
 const HINT_TOUCH: String = "Крестик — ластик: распороть клетку."   # i18n: таблица
+const HAT_NOTE: String = "Шапка сидит на голове котика, между ушками. Она одна на все наряды, нитки — общие."   # i18n: таблица
 
 var cells: PackedByteArray = Atelier.blank()
+## Вышивают шапку (ADR-010, А4): cells — холст шапки, а рисунок грудки ждёт в _other. Иначе
+## наоборот: в _other — шапка.
+var hat_mode: bool = false
+var _other: PackedByteArray = Atelier.hat_blank()
 ## Выбранный цвет палитры: 0 — ластик.
 var color: int = 4
 ## Файл профиля ("" — профиль игрока; тесты дают свой).
@@ -79,6 +86,8 @@ var _last_cell: int = -1  ## последняя клетка мазка: от н
 var _dirty: bool = false
 var _color_label: Label
 var _hint_label: Label
+## Под холстом шапки — где она сидит (шапка ниже холста грудки: место есть).
+var _hat_label: Label
 
 
 func _init() -> void:
@@ -94,6 +103,12 @@ func _init() -> void:
 	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint_label.position = under.position + Vector2(0.0, 28.0)
 	_hint_label.size = Vector2(under.size.x, under.size.y - 28.0)
+	_hat_label = _note_label(Color(0.75, 0.82, 0.95), 17)
+	_hat_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hat_label.position = Vector2(0.0, float(Atelier.HAT_H) * CELL + 18.0)
+	_hat_label.size = Vector2(float(Atelier.W) * CELL, size_needed().y - _hat_label.position.y)
+	_hat_label.text = HAT_NOTE
+	_hat_label.visible = false
 	_refresh_labels()
 
 
@@ -166,7 +181,11 @@ func add_tool(b: Button) -> void:
 ## Взять рисунок и нитки из профиля path.
 func load_profile(path: String = "") -> void:
 	profile_path = path
+	hat_mode = false
 	cells = Atelier.read(path)
+	_other = Atelier.read_hat(path)
+	if _hat_label != null:
+		_hat_label.visible = false
 	light = Atelier.read_light(path)
 	shine = Atelier.read_shine(path)
 	_dirty = false
@@ -177,17 +196,60 @@ func load_profile(path: String = "") -> void:
 	queue_redraw()
 
 
-## Перечитать число ниток (после покупки катушки и смены наряда).
+## Перечитать число ниток (после покупки катушки, смены наряда и холста).
 func refresh_threads() -> void:
-	threads_total = Atelier.threads_here(profile_path)
+	threads_total = Atelier.hat_threads_here(profile_path) if hat_mode else Atelier.threads_here(profile_path)
 
 
-## Надеть наряд k (Atelier.wear): рисунок этого записан в его ячейку, на холсте — рисунок k.
+## Рисунок грудки и шапка — какой холст ни на экране.
+func chest_now() -> PackedByteArray:
+	return _other if hat_mode else cells
+
+
+func hat_now() -> PackedByteArray:
+	return cells if hat_mode else _other
+
+
+## Холст на экране: шапка (on) или грудка. Вышитое на прежнем — в профиль, схема снята.
+func set_hat_mode(on: bool) -> void:
+	if on == hat_mode:
+		return
+	_stroke = 0
+	_last_cell = -1
+	commit()
+	var keep: PackedByteArray = cells
+	cells = _other
+	_other = keep
+	hat_mode = on
+	guide = PackedByteArray()
+	last_note = ""
+	if _hat_label != null:
+		_hat_label.visible = on
+	refresh_threads()
+	queue_redraw()
+	changed.emit()
+
+
+## Ширина и высота холста на экране, клеток.
+func cols() -> int:
+	return Atelier.HAT_W if hat_mode else Atelier.W
+
+
+func rows() -> int:
+	return Atelier.HAT_H if hat_mode else Atelier.H
+
+
+## Надеть наряд k (Atelier.wear): рисунок этого записан в его ячейку, на холсте — рисунок k. Шапка
+## одна на все наряды: вышивают её — меняется только рисунок грудки, что ждёт за ней.
 func wear(k: int) -> void:
 	_stroke = 0
 	_last_cell = -1
+	commit()
 	_dirty = false
-	cells = Atelier.wear(k, cells, profile_path)
+	if hat_mode:
+		_other = Atelier.wear(k, _other, profile_path)
+	else:
+		cells = Atelier.wear(k, cells, profile_path)
 	last_note = ""
 	refresh_threads()
 	queue_redraw()
@@ -195,11 +257,11 @@ func wear(k: int) -> void:
 
 
 func grid_rect() -> Rect2:
-	return Rect2(Vector2.ZERO, Vector2(float(Atelier.W) * CELL, float(Atelier.H) * CELL))
+	return Rect2(Vector2.ZERO, Vector2(float(cols()) * CELL, float(rows()) * CELL))
 
 
 func cell_rect(i: int) -> Rect2:
-	return Rect2(Vector2(float(i % Atelier.W) * CELL, float(i / Atelier.W) * CELL), Vector2(CELL, CELL))
+	return Rect2(Vector2(float(i % cols()) * CELL, float(i / cols()) * CELL), Vector2(CELL, CELL))
 
 
 ## Образец цвета k палитры (0 — ластик).
@@ -213,7 +275,7 @@ func swatch_rect(k: int) -> Rect2:
 func cell_at(pos: Vector2) -> int:
 	if not grid_rect().has_point(pos):
 		return -1
-	return clampi(int(pos.y / CELL), 0, Atelier.H - 1) * Atelier.W + clampi(int(pos.x / CELL), 0, Atelier.W - 1)
+	return clampi(int(pos.y / CELL), 0, rows() - 1) * cols() + clampi(int(pos.x / CELL), 0, cols() - 1)
 
 
 ## Образец палитры под точкой (−1 — мимо).
@@ -250,12 +312,15 @@ func commit() -> void:
 	if not _dirty:
 		return
 	_dirty = false
-	Atelier.write(cells, profile_path)
+	if hat_mode:
+		Atelier.write_hat(cells, profile_path)
+	else:
+		Atelier.write(cells, profile_path)
 
 
-## Распороть всё: нитки возвращаются, рыбки — нет.
+## Распороть всё на холсте, что на экране: нитки возвращаются, рыбки — нет.
 func clear_all() -> void:
-	cells = Atelier.blank()
+	cells = Atelier.hat_blank() if hat_mode else Atelier.blank()
 	_dirty = true
 	last_note = ""
 	commit()
@@ -292,7 +357,7 @@ func drag(pos: Vector2) -> void:
 	if _last_cell < 0:
 		paint_cell(i, c)
 	else:
-		for cell in line_cells(_last_cell, i):
+		for cell in line_cells(_last_cell, i, cols()):
 			paint_cell(cell, c)
 	_last_cell = i
 
@@ -307,13 +372,13 @@ func _stroke_color() -> int:
 	return 0 if _stroke == MOUSE_BUTTON_RIGHT else color
 
 
-## Клетки на прямой от клетки a до клетки b, без a и с b (линия Брезенхема).
-static func line_cells(a: int, b: int) -> PackedInt32Array:
+## Клетки на прямой от клетки a до клетки b, без a и с b (линия Брезенхема); w — ширина холста.
+static func line_cells(a: int, b: int, w: int = Atelier.W) -> PackedInt32Array:
 	var out: PackedInt32Array = PackedInt32Array()
-	var x: int = a % Atelier.W
-	var y: int = a / Atelier.W
-	var x1: int = b % Atelier.W
-	var y1: int = b / Atelier.W
+	var x: int = a % w
+	var y: int = a / w
+	var x1: int = b % w
+	var y1: int = b / w
 	var dx: int = absi(x1 - x)
 	var dy: int = -absi(y1 - y)
 	var sx: int = 1 if x < x1 else -1
@@ -327,7 +392,7 @@ static func line_cells(a: int, b: int) -> PackedInt32Array:
 		if e2 <= dx:
 			err += dx
 			y += sy
-		out.append(y * Atelier.W + x)
+		out.append(y * w + x)
 	return out
 
 
@@ -341,9 +406,9 @@ func guide_dot(i: int) -> Rect2:
 ## Канва схемы: в клетке, которую ещё не вышили её цветом, — точка этого цвета. На пустой
 ## ткани точка бледная, на клетке другого цвета — яркая в тёмной рамке: её надо перекрасить.
 func _draw_guide() -> void:
-	if guide.size() != Atelier.CELLS:
+	if guide.size() != cells.size():
 		return
-	for i in Atelier.CELLS:
+	for i in cells.size():
 		var want: int = int(guide[i])
 		var have: int = int(cells[i])
 		if want == 0 or want == have:
@@ -383,7 +448,7 @@ func _notification(what: int) -> void:
 func _draw() -> void:
 	var grid: Rect2 = grid_rect()
 	draw_rect(grid, C_CLOTH)
-	for i in Atelier.CELLS:
+	for i in cells.size():
 		var c: int = int(cells[i])
 		if c != 0:
 			draw_rect(cell_rect(i).grow(-1.0), Atelier.PALETTE[c])
@@ -393,9 +458,9 @@ func _draw() -> void:
 				draw_rect(glint_rect(cell_rect(i)), C_SPARK)
 			if shines(c):
 				_draw_sheen(cell_rect(i), true)
-	for k in range(1, Atelier.W):
+	for k in range(1, cols()):
 		draw_rect(Rect2(float(k) * CELL, 0.0, 1.0, grid.size.y), C_GRID)
-	for k in range(1, Atelier.H):
+	for k in range(1, rows()):
 		draw_rect(Rect2(0.0, float(k) * CELL, grid.size.x, 1.0), C_GRID)
 	draw_rect(grid, C_EDGE, false, 2.0)
 	_draw_guide()

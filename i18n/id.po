@@ -5385,12 +5385,12 @@ msgid "Нитки кончились: нужна катушка"
 msgstr "Benang habis: butuh gulungan"
 
 #: scripts/core/atelier.gd
-msgid "Ниток хватает на весь рисунок"
-msgstr "Benangnya cukup untuk seluruh gambar"
+msgid "Ниток хватает на все наряды и шапку"
+msgstr "Benangnya cukup untuk semua baju dan topi"
 
 #: scripts/core/atelier.gd
-msgid "Ниток хватает на все наряды"
-msgstr "Benangnya cukup untuk semua baju"
+msgid "Ниток хватает на рисунок и шапку"
+msgstr "Benangnya cukup untuk gambar dan topi"
 
 #: scripts/core/atelier.gd
 msgid "Нужно %d рыбок, а у тебя %d"
@@ -5403,6 +5403,10 @@ msgstr "Ikan tidak terpakai — coba lagi"
 #: scripts/core/atelier.gd
 msgid "Такой блестящей нитки нет"
 msgstr "Benang berkilau seperti itu tidak ada"
+
+#: scripts/core/atelier.gd
+msgid "бантик"
+msgstr "pita"
 
 #: scripts/core/atelier.gd
 msgid "белая"
@@ -5461,8 +5465,16 @@ msgid "изумрудная"
 msgstr "benang zamrud"
 
 #: scripts/core/atelier.gd
+msgid "колпак"
+msgstr "topi penyihir"
+
+#: scripts/core/atelier.gd
 msgid "коричневый"
 msgstr "cokelat"
+
+#: scripts/core/atelier.gd
+msgid "корона"
+msgstr "mahkota"
 
 #: scripts/core/atelier.gd
 #: scripts/ui/clockwork_panel.gd
@@ -5564,6 +5576,10 @@ msgstr "violet"
 #: scripts/core/atelier.gd
 msgid "цветок"
 msgstr "bunga"
+
+#: scripts/core/atelier.gd
+msgid "цветочек"
+msgstr "bunga kecil"
 
 #: scripts/core/atelier.gd
 msgid "чёрный"
@@ -14339,6 +14355,10 @@ msgstr "Tombol kanan mouse — buka jahitan satu petak."
 msgid "Цвет: %s"
 msgstr "Warna: %s"
 
+#: scripts/ui/atelier_editor.gd
+msgid "Шапка сидит на голове котика, между ушками. Она одна на все наряды, нитки — общие."
+msgstr "Topi dipakai di kepala kucing, di antara telinganya. Satu topi untuk semua baju, benangnya dipakai bersama."
+
 #: scripts/ui/chat_panel.gd
 msgid ". Выбери фразу:"
 msgstr ". Pilih kalimat:"
@@ -17851,6 +17871,10 @@ msgid "Вышей свой рисунок на грудке котика. Одн
 msgstr "Sulam gambarmu sendiri di dada kucing. Satu benang — satu petak. Mengganti warna petak gratis; membuka jahitan — benangnya kembali."
 
 #: scripts/ui/main_menu.gd
+msgid "Вышей шапку котику. Одна нитка — одна клетка. Перекрасить клетку — даром, распороть — нитка вернётся."
+msgstr "Sulam topi untuk kucingmu. Satu benang — satu petak. Mengganti warna petak gratis; membuka jahitan — benangnya kembali."
+
+#: scripts/ui/main_menu.gd
 msgid "Вышивай по точкам: осталось %d."
 msgstr "Sulam mengikuti titik: sisa %d."
 
@@ -18428,6 +18452,10 @@ msgid "Распороть всё"
 msgstr "Buka semua jahitan"
 
 #: scripts/ui/main_menu.gd
+msgid "Распороть шапку"
+msgstr "Buka jahitan topi"
+
+#: scripts/ui/main_menu.gd
 msgid "Рассвет смены %d · %s"
 msgstr "Fajar hari %d · %s"
 
@@ -18639,6 +18667,18 @@ msgstr "Obrolan bisa dibatasi di “Pengaturan” lewat tombol “Obrolan online
 #: scripts/ui/main_menu.gd
 msgid "Чат по сети: %s"
 msgstr "Obrolan online: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Шапка"
+msgstr "Topi"
+
+#: scripts/ui/main_menu.gd
+msgid "Шапка котика: холст над головой, между ушками. Нажми ещё раз — снова грудка"
+msgstr "Topi kucing: kanvas di atas kepala, di antara telinga. Tekan lagi untuk kembali ke dada"
+
+#: scripts/ui/main_menu.gd
+msgid "Шапка распорота: её нитки снова свободны."
+msgstr "Jahitan topi dibuka: benangnya bebas lagi."
 
 #: scripts/ui/main_menu.gd
 msgid "Этот файл не читается: его можно только удалить."

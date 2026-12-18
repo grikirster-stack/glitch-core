@@ -206,7 +206,11 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 				"prices": _spool_prices(), "guides": _guide_threads(),
 				"outfits": Atelier.OUTFIT_PRICES, "wardrobe": _spool_prices(Atelier.OUTFITS),
 				# Блестящие нитки (А3б, § 7б): цены по счёту купленных и цвета каждой нитки.
-				"shine": _shine_prices(), "shine_names": _shine_names()},
+				"shine": _shine_prices(), "shine_names": _shine_names(),
+				# Шапка (А4, § 7д): клеток на ней и цены катушек на её клетки — сразу после первого
+				# наряда и после всех трёх (катушки дорожают по счёту купленных, какой холст ни шей).
+				"hat_cells": Atelier.HAT_CELLS, "hat_first": _spool_range(Atelier.CELLS, Atelier.HAT_CELLS),
+				"hat_last": _spool_range(Atelier.CELLS * Atelier.OUTFITS, Atelier.HAT_CELLS)},
 			# Шахты и гель соседа (ADR-009 § 21): клеток геля за ходку, секунд между ходками и до
 			# всхода; как медленно он копает (с на единицу твёрдости), сколько несёт за ходку и
 			# сколько клеток в шахте под постом и во всех его шахтах.
@@ -236,6 +240,19 @@ static func _spool_prices(outfits: int = 1) -> Array:
 	var out: Array = []
 	var n: int = 0
 	while Atelier.threads_for(n) < Atelier.CELLS * outfits and n < 64:
+		out.append(Atelier.price_for(n))
+		n += 1
+	return out
+
+
+## Цены катушек, что покрывают ещё more клеток, когда ниток уже хватает на have клеток (шапка ателье:
+## её катушки — следующие по счёту, их цена растёт дальше).
+static func _spool_range(have: int, more: int) -> Array:
+	var out: Array = []
+	var n: int = 0
+	while Atelier.threads_for(n) < have and n < 64:
+		n += 1
+	while Atelier.threads_for(n) < have + more and n < 64:
 		out.append(Atelier.price_for(n))
 		n += 1
 	return out
