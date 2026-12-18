@@ -18,7 +18,7 @@ const GROUPS: Array = [
 	["Двери и замки", ["day_door", "two_cats", "trap_lock", "base_gate", "night_pass"]],
 	["Свет и сигналы", ["night_lamp", "siren", "alarm_any", "traffic", "rainbow"]],
 	["Музыка и подарки", ["jingle", "morning_gift"]],
-	["Память и счёт", ["every_fourth", "binary", "hall_switch", "set_reset"]],
+	["Память и счёт", ["every_fourth", "binary", "hall_switch", "set_reset", "color_register"]],
 	["Нейроны и сети", ["neuron_lock", "vote", "half_adder", "lock9"]],
 ]
 
@@ -96,7 +96,7 @@ func _run() -> void:
 			game.set("time_of_day", 0.42)   # прогон долгий: без этого к середине каталога наступит ночь
 			await _frames(3)
 			lib.build(s, o)
-			_demo(lib, s, o)
+			await _demo(lib, s, o)
 			world.beams.mark_dirty()
 			var zoom: float = 4.0 if sz.x <= 17 else 3.0
 			cam.zoom = Vector2(zoom, zoom)
@@ -130,20 +130,37 @@ func _run() -> void:
 
 
 ## Что включить для картинки: demo схемы, иначе все «входы» (рычаги, кнопки, плитки, датчики).
+## Шаг ["wait", с] — подождать: защёлка ловит только фронт луча после первого перестроения,
+## поэтому кнопку перед ней нажимают, когда схема уже собрана и луч перестроен.
 func _demo(lib: GDScript, s: Dictionary, o: Vector2i) -> void:
 	if s.has("demo"):
 		for st in s["demo"]:
+			if String(st[0]) == "wait":
+				world.beams.mark_dirty()
+				await _frames(int(ceilf(float(st[1]) * 60.0)))
+				continue
 			lib.set_input(o, int(st[1]), int(st[2]), int(st[3]) != 0)
 		return
 	for c in s["cells"]:
 		lib.set_input(o, int(c[0]), int(c[1]), true)
 
 
+## «21 готовая схема», «22 готовые схемы», «25 готовых схем».
+static func _schemes_word(count: int) -> String:
+	var m10: int = count % 10
+	var m100: int = count % 100
+	if m10 == 1 and m100 != 11:
+		return "готовая схема"
+	if m10 >= 2 and m10 <= 4 and (m100 < 12 or m100 > 14):
+		return "готовые схемы"
+	return "готовых схем"
+
+
 func _head(count: int) -> PackedStringArray:
 	return PackedStringArray([
 		"# Каталог схем",
 		"",
-		"%d готовых схем на лучах для Мур-Глитча: двери и замки, свет и сигналы, музыка, память и нейроны." % count,
+		"%d %s на лучах для Мур-Глитча: двери и замки, свет и сигналы, музыка, память и нейроны." % [count, _schemes_word(count)],
 		"У каждой есть **код**. Скопируй его, вставь в игре — и получишь чертёж: призрак покажет, что куда ставить,",
 		"а блоки сами повернутся и настроятся. Нейроны приходят уже выученными.",
 		"",
