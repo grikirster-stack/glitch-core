@@ -10,6 +10,9 @@ extends SceneTree
 ## 0 — ниток нет, 65 — красная и белая. Профиль у прогона свой (TestEnv), профиль игрока цел.
 ## --outfits=2 (с --atelier) — наряды про запас (#1335): открыто два, в первом сердечко, на котике
 ## второй — звезда.
+## --shine=маска (с --atelier) — блестящие нитки (#1340, Atelier.shine_bit): 6 — серебряная и
+## рубиновая; --fish=N — столько рыбок в кошельке; --offer=цвет — выбрать цвет палитры и нажать
+## блёстку: под котиком — вопрос про его нитку.
 ## --date=ГГГГ-ММ-ДД — какой сегодня день (кнопка «Мир дня» экрана free, docs/adr/0023-daily-world.md);
 ## --daily=N — мир этого дня уже начат и дошёл до смены N: кнопка его продолжает;
 ## --done — и задание дня в нём выполнено (§ 7); --yesterday=N — вчерашний мир дня дошёл до
@@ -24,6 +27,10 @@ var _update: String = ""
 var _atelier: int = -1
 ## Нарядов про запас открыто (--outfits=N, с --atelier): носится последний, в нём звезда.
 var _outfits: int = 1
+## Блестящие нитки (--shine=маска), рыбки (--fish=N) и цвет, про чью нитку спросить (--offer=цвет).
+var _shine: int = 0
+var _fish: int = 0
+var _offer: int = -1
 var _daily: int = 0
 var _done: bool = false
 var _yesterday: int = 0
@@ -49,6 +56,12 @@ func _initialize() -> void:
 			_atelier = int(a.substr(10))
 		elif a.begins_with("--outfits="):
 			_outfits = clampi(int(a.substr(10)), 1, Atelier.OUTFITS)
+		elif a.begins_with("--shine="):
+			_shine = int(a.substr(8))
+		elif a.begins_with("--fish="):
+			_fish = int(a.substr(7))
+		elif a.begins_with("--offer="):
+			_offer = int(a.substr(8))
 		elif a.begins_with("--date="):
 			var parts: PackedStringArray = a.substr(7).split("-")
 			if parts.size() == 3:
@@ -113,7 +126,14 @@ func _process(_delta: float) -> bool:
 		if _outfits <= 1:
 			Atelier.write(Atelier.guide_cells(0))
 		Atelier.write_light(_atelier)
+		Atelier.write_shine(_shine)
+		if _fish > 0:
+			Profile.add_fish(_fish)
 		_menu.call("show_atelier")
+		if _offer >= 0:
+			var ed: AtelierEditor = _menu.get("atelier_editor")
+			ed.select(_offer)
+			(_menu.get("atelier_shine_button") as Button).pressed.emit()
 	if _frames == 15 and _try >= 0:
 		_menu.call("step_part", _try, 1)
 	if _frames == 10 and _hero:

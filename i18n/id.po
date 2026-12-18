@@ -5360,6 +5360,15 @@ msgid "{a} и {b}"
 msgstr "{a} dan {b}"
 
 #: scripts/core/atelier.gd
+#: scripts/core/dna.gd
+msgid "{a}, {b} и {c}"
+msgstr "{a}, {b}, dan {c}"
+
+#: scripts/core/atelier.gd
+msgid "{name} нитка у тебя уже есть"
+msgstr "{name} sudah kamu punya"
+
+#: scripts/core/atelier.gd
 msgid "В этой игре рисунки на котиках выключены"
 msgstr "Gambar di kucing dimatikan di permainan ini"
 
@@ -5390,6 +5399,10 @@ msgstr "Butuh %d ikan, kamu punya %d"
 #: scripts/core/atelier.gd
 msgid "Рыбки не списались — попробуй ещё раз"
 msgstr "Ikan tidak terpakai — coba lagi"
+
+#: scripts/core/atelier.gd
+msgid "Такой блестящей нитки нет"
+msgstr "Benang berkilau seperti itu tidak ada"
 
 #: scripts/core/atelier.gd
 msgid "белая"
@@ -5438,6 +5451,14 @@ msgstr "hijau"
 #: scripts/machines/light_bud.gd
 msgid "зелёный"
 msgstr "hijau"
+
+#: scripts/core/atelier.gd
+msgid "золотая"
+msgstr "benang emas"
+
+#: scripts/core/atelier.gd
+msgid "изумрудная"
+msgstr "benang zamrud"
 
 #: scripts/core/atelier.gd
 msgid "коричневый"
@@ -5497,8 +5518,16 @@ msgid "розовый"
 msgstr "merah muda"
 
 #: scripts/core/atelier.gd
+msgid "рубиновая"
+msgstr "benang rubi"
+
+#: scripts/core/atelier.gd
 msgid "салатовый"
 msgstr "hijau muda"
+
+#: scripts/core/atelier.gd
+msgid "сапфировая"
+msgstr "benang safir"
 
 #: scripts/core/atelier.gd
 #: scripts/machines/stall.gd
@@ -5506,6 +5535,10 @@ msgstr "hijau muda"
 msgid "сердечко"
 msgid_plural "сердечек"
 msgstr[0] "hati"
+
+#: scripts/core/atelier.gd
+msgid "серебряная"
+msgstr "benang perak"
 
 #: scripts/core/atelier.gd
 msgid "серый"
@@ -6608,10 +6641,6 @@ msgstr "Februari"
 #: scripts/core/daily_world.gd
 msgid "января"
 msgstr "Januari"
-
-#: scripts/core/dna.gd
-msgid "{a}, {b} и {c}"
-msgstr "{a}, {b}, dan {c}"
 
 #: scripts/core/editor_palette.gd
 msgid "%s — с твоей ДНК"
@@ -8640,6 +8669,59 @@ msgstr "ini bukan file simpanan"
 #: scripts/ui/main_menu.gd
 msgid "записи нет"
 msgstr "tidak ada catatan"
+
+#: scripts/core/shine_threads.gd
+msgid "{name} нитка твоя! {colors} блестят."
+msgstr "{name} jadi milikmu! {colors} berkilau."
+
+#: scripts/core/shine_threads.gd
+msgid "{name} нитка твоя: {colors} блестят"
+msgstr "{name} milikmu: {colors} berkilau"
+
+#: scripts/core/shine_threads.gd
+msgid "{name} нитка уже твоя: {colors} блестят."
+msgstr "{name} sudah milikmu: {colors} berkilau."
+
+#: scripts/core/shine_threads.gd
+msgid "{name} нитка — {n} рыбок, а у тебя {have}. {tip}"
+msgstr "{name} seharga {n} ikan, kamu punya {have}. {tip}"
+
+#: scripts/core/shine_threads.gd
+msgid "{name} нитка — {n} рыбок: {colors} заблестят"
+msgstr "{name} — {n} ikan: {colors} akan berkilau"
+
+#: scripts/core/shine_threads.gd
+msgid "{name} нитка — {n} рыбок: {colors} заблестят. Нажми ещё раз — и она твоя."
+msgstr "{name} — {n} ikan: {colors} akan berkilau. Tekan sekali lagi, dan benang itu milikmu."
+
+#: scripts/core/shine_threads.gd
+msgid "Блестящие нитки за рыбки: выбери цвет на палитре"
+msgstr "Benang berkilau seharga ikan: pilih warna di palet"
+
+#: scripts/core/shine_threads.gd
+msgid "Блестящие нитки — за рыбки, у каждого цвета есть своя. Выбери цвет на палитре и нажми блёстку."
+msgstr "Benang berkilau dibeli dengan ikan, tiap warna punya benangnya sendiri. Pilih warna di palet lalu tekan kilau."
+
+#: scripts/core/shine_threads.gd
+msgid "Блёстки"
+msgstr "Kilau"
+
+#: scripts/core/shine_threads.gd
+msgid "Блёстки: {n} из {all}"
+msgstr "Kilau: {n} dari {all}"
+
+#: scripts/core/shine_threads.gd
+msgid "Блёстки: все"
+msgstr "Kilau: semua"
+
+#: scripts/core/shine_threads.gd
+msgid "Вышей этими цветами — и рисунок заблестит."
+msgstr "Sulam dengan warna-warna ini, dan gambarmu akan berkilau."
+
+#: scripts/core/shine_threads.gd
+#: scripts/ui/main_menu.gd
+msgid "Рыбки дают за задания котиков, птиц и ночи."
+msgstr "Ikan didapat dari tugas kucing, burung, dan malam."
 
 #. между названиями навыков внутри кавычек: «Быстрые лапки» и «Крепкий котик»
 #: scripts/core/skills.gd
@@ -14175,6 +14257,10 @@ msgid "столовые горы уступами и древние кости �
 msgstr "bukit meja berundak dan tulang purba di tebing"
 
 #: scripts/ui/atelier_editor.gd
+msgid " · блестит"
+msgstr " · berkilau"
+
+#: scripts/ui/atelier_editor.gd
 msgid " · светится"
 msgstr " · bersinar"
 
@@ -18282,10 +18368,6 @@ msgstr "Mode"
 #: scripts/ui/main_menu.gd
 msgid "Рисунки других котиков: %s"
 msgstr "Gambar kucing lain: %s"
-
-#: scripts/ui/main_menu.gd
-msgid "Рыбки дают за задания котиков, птиц и ночи."
-msgstr "Ikan didapat dari tugas kucing, burung, dan malam."
 
 #: scripts/ui/main_menu.gd
 msgid "Рыбки: %d"

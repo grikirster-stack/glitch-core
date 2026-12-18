@@ -6,6 +6,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##
 ## mp_atelier — игра рисунки раздаёт. Хост и два клиента, у каждого свой рисунок:
 ##  * список игроков у всех несёт три рисунка — те, что вышили хозяева;
+##  * и их блестящие нитки (ADR-010, А3б; #1340): у хоста сапфировая (реестр "shine"), у клиента 0
+##    рубиновая (флаг --shine), у клиента 1 — никакой; на героях блестит только их цвет;
 ##  * прокси на хосте и марионетки у клиентов носят рисунки своих хозяев, свой герой — свой;
 ##  * «Рисунки других котиков: скрыты» у хоста и у клиента 1 прячет чужие рисунки только на
 ##    их экранах, свой рисунок на месте; вернули — рисунки вернулись без перезахода;
@@ -14,17 +16,48 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##
 ## mp_atelier_off — хозяин игры рисунки выключил (реестр "patterns": false; у сервера это
 ## флаг --patterns=off). Клиент узнаёт об этом из приветствия; рисунков нет ни в списке
-## игроков, ни на прокси, ни на марионетках, ни на своих героях; клиенту сказано словами.
+## игроков, ни на прокси, ни на марионетках, ни на своих героях; блестящих ниток в списке тоже
+## нет; клиенту сказано словами.
 
 const HOST_ART: String = "bbbbbbbb000000007777777700000000bbbbbbbb0000000077777777"
 const ARTS: Array = ["04400440414444444444444404444440004444000004400000000000",
 		"00066000000660006666666606666660006666000660066066000066"]
 const NICKS: Array = ["Аня", "Борис"]
+## Блестящие нитки: у хоста сапфировая (синий его рисунка блестит, салатовый — нет), у Ани
+## рубиновая (красный блестит, белый — нет), у Бориса — никакой. Хосту — из реестра "shine".
+const SAPPHIRE: int = 5
+const RUBY: int = 3
 const WAIT: float = 6.0
 
 
 func client_args(i: int) -> PackedStringArray:
-	return PackedStringArray(["--nick=" + String(NICKS[i]), "--chest=" + String(ARTS[i])])
+	var args: PackedStringArray = PackedStringArray(["--nick=" + String(NICKS[i]), "--chest=" + String(ARTS[i])])
+	if i == 0:
+		args.append("--shine=%d" % Atelier.shine_bit(RUBY))
+	return args
+
+
+## Блестящие нитки хозяина рисунка code (по рисунку узнаём, чей он).
+func _shine_of(code: String) -> int:
+	if code == HOST_ART:
+		return Atelier.shine_bit(SAPPHIRE)
+	return Atelier.shine_bit(RUBY) if code == String(ARTS[0]) else 0
+
+
+## Блестящие нитки игрока с этим uid в списке игроков (−1 — игрока нет).
+func _shine_listed(uid: int) -> int:
+	var id: int = peer_of_uid(uid)
+	return int(Net.peers[id].get("shine", -1)) if Net.peers.has(id) else -1
+
+
+## Блестящая нитка полосок цвета color в рисунке героя (последнее поле полоски): −1 — таких нет.
+func _shiny(p: Player, color: int) -> int:
+	if p == null:
+		return -1
+	for run in p._chest_runs:
+		if int(run[3]) == color:
+			return int(run[5])
+	return -1
 
 
 func _off() -> bool:
@@ -41,8 +74,10 @@ func _listed(uid: int) -> String:
 	return String(Net.peers[id].get("chest", "")) if Net.peers.has(id) else "?"
 
 
+## Герой носит рисунок code — с блестящими нитками его хозяина.
 func _wears(p: Player, code: String) -> bool:
-	return p != null and p.chest == _cells(code) and p._chest_runs == Atelier.runs(_cells(code))
+	return (p != null and p.chest == _cells(code) and p.chest_shine == _shine_of(code)
+			and p._chest_runs == Atelier.runs(_cells(code), 0, _shine_of(code)))
 
 
 func _bare(p: Player) -> bool:
@@ -74,6 +109,13 @@ func _host_on() -> void:
 			_listed(client_uid(1)).left(8)])
 	ok("хост: прокси носят рисунки своих хозяев, свой герой — свой", _wears(p0, String(ARTS[0]))
 			and _wears(p1, String(ARTS[1])) and _wears(player, HOST_ART))
+	ok("хост: блестящие нитки — в списке игроков от хозяев: у хоста сапфировая, у Ани рубиновая, у Бориса нет",
+			int(Net.peers[1].get("shine", -1)) == Atelier.shine_bit(SAPPHIRE) and _shine_listed(client_uid(0)) == Atelier.shine_bit(RUBY)
+			and _shine_listed(client_uid(1)) == 0,
+			"хост %d, Аня %d, Борис %d" % [int(Net.peers[1].get("shine", -1)), _shine_listed(client_uid(0)), _shine_listed(client_uid(1))])
+	ok("хост: блестит только цвет нитки — у Ани красный, а не белый; у хоста синий, а не салатовый; у Бориса ничего",
+			_shiny(p0, 4) == RUBY and _shiny(p0, 1) == 0 and _shiny(player, 11) == SAPPHIRE and _shiny(player, 7) == 0
+			and _shiny(p1, 6) == 0)
 	# Двойник в маске товарища: рисунок — как у него.
 	var doppel: Node = spawn_phantom_at(player.global_position + Vector2(160.0, 0.0), "doppel")
 	var masked: bool = false
@@ -106,6 +148,9 @@ func _host_off() -> void:
 			String(Net.peers[1].get("chest", "?")) == "" and _listed(client_uid(0)) == "",
 			"хост «%s», c0 «%s»" % [String(Net.peers[1].get("chest", "?")), _listed(client_uid(0))])
 	ok("хост: прокси и свой герой — без рисунков", _bare(p0) and _bare(player))
+	ok("хост: блестящих ниток в списке игроков нет — ни своих, ни присланных клиентом",
+			int(Net.peers[1].get("shine", -1)) == 0 and _shine_listed(client_uid(0)) == 0 and p0.chest_shine == 0,
+			"хост %d, c0 %d" % [int(Net.peers[1].get("shine", -1)), _shine_listed(client_uid(0))])
 	await barrier("seen", -1, 20.0)
 
 
@@ -136,6 +181,14 @@ func _client_on(i: int) -> void:
 	ok("c%d: свой герой носит свой рисунок" % i, _wears(player, String(ARTS[i])))
 	ok("c%d: марионетки носят рисунки хоста и товарища" % i, _wears(host_puppet, HOST_ART)
 			and _wears(mate, String(ARTS[other])))
+	ok("c%d: блестящие нитки в списке игроков — от хозяев; у хоста блестит синий, у Ани красный" % i,
+			int(Net.peers[1].get("shine", -1)) == Atelier.shine_bit(SAPPHIRE)
+			and int(Net.peers[Net.my_id()].get("shine", -1)) == _shine_of(String(ARTS[i]))
+			and _shine_listed(client_uid(other)) == _shine_of(String(ARTS[other]))
+			and _shiny(host_puppet, 11) == SAPPHIRE and _shiny(host_puppet, 7) == 0
+			and _shiny(player if i == 0 else mate, 4) == RUBY,
+			"хост %d, свой %d, товарищ %d" % [int(Net.peers[1].get("shine", -1)), int(Net.peers[Net.my_id()].get("shine", -1)),
+			_shine_listed(client_uid(other))])
 	# Двойник в маске товарища: на клиенте хозяина маски находят по нику.
 	var ph: Phantom = Phantom.new()
 	ph.kind = "doppel"
@@ -164,6 +217,9 @@ func _client_off(i: int) -> void:
 			String(Net.local_profile.get("chest", "")) == String(ARTS[i])
 			and String(Net.peers[Net.my_id()].get("chest", "?")) == ""
 			and String(Net.peers[1].get("chest", "?")) == "")
+	ok("c%d: блестящие нитки ушли хосту в приветствии, но в списке игроков их нет" % i,
+			int(Net.local_profile.get("shine", -1)) == _shine_of(String(ARTS[i]))
+			and int(Net.peers[Net.my_id()].get("shine", -1)) == 0 and int(Net.peers[1].get("shine", -1)) == 0)
 	ok("c%d: марионетка хоста на месте" % i, await wait_until(func() -> bool: return np().heroes.has(1), WAIT))
 	ok("c%d: свой герой и марионетка хоста — без рисунков" % i, _bare(player) and _bare(np().heroes.get(1) as Player))
 	ok("c%d: сказано словами, что рисунки выключены" % i, np().said_patterns_off,

@@ -8830,11 +8830,13 @@ func _seed_note(kind: String) -> String:
 
 
 ## Надеть рисунок из ателье (клетки холста грудки; пустой массив — снять). light — нитки
-## света, с которыми он рисуется (маска Atelier.light_bit): клетки их цветов не темнеют.
-func set_chest(cells: PackedByteArray, light: int = 0) -> void:
+## света, с которыми он рисуется (маска Atelier.light_bit): клетки их цветов не темнеют. shine —
+## блестящие нитки (маска Atelier.shine_bit): по клеткам их цветов бежит блик.
+func set_chest(cells: PackedByteArray, light: int = 0, shine: int = 0) -> void:
 	chest = cells if cells.size() == Atelier.CELLS and Atelier.used(cells) > 0 else PackedByteArray()
 	chest_light = Atelier.light_clean(light) if not chest.is_empty() else 0
-	_chest_runs = Atelier.runs(chest, chest_light) if not chest.is_empty() else []
+	chest_shine = Atelier.shine_clean(shine) if not chest.is_empty() else 0
+	_chest_runs = Atelier.runs(chest, chest_light, chest_shine) if not chest.is_empty() else []
 	dna = Dna.from_patch(chest) if not chest.is_empty() else Dna.NONE
 	queue_redraw()
 
@@ -8847,6 +8849,8 @@ func set_chest(cells: PackedByteArray, light: int = 0) -> void:
 var threads: int = 0
 ## Нитки, с которыми нарисован рисунок (set_chest).
 var chest_light: int = 0
+## Блестящие нитки на рисунке (set_chest; ADR-010, А3б): их покупают в ателье, в мире — только носят.
+var chest_shine: int = 0
 ## Какую нитку спросили вшить и до какого времени игры (Game.game_time) ждём повтора.
 var _thread_ask: int = 0
 var _thread_ask_until: float = 0.0
@@ -8897,7 +8901,7 @@ func thread_granted(kind: int) -> void:
 	Net.local_profile["light"] = threads
 	# В сетевой игре, где рисунки выключены, нашивки на герое нет — и светиться нечему.
 	if not chest.is_empty():
-		set_chest(chest, threads)
+		set_chest(chest, threads, chest_shine)
 	Game.notify(LightThreads.granted_text(kind, threads, Atelier.read()), Color(0.75, 1.0, 0.8), LightThreads.petal(kind))
 
 

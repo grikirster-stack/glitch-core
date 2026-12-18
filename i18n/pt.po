@@ -5362,6 +5362,15 @@ msgid "{a} и {b}"
 msgstr "{a} e {b}"
 
 #: scripts/core/atelier.gd
+#: scripts/core/dna.gd
+msgid "{a}, {b} и {c}"
+msgstr "{a}, {b} e {c}"
+
+#: scripts/core/atelier.gd
+msgid "{name} нитка у тебя уже есть"
+msgstr "{name}: você já tem"
+
+#: scripts/core/atelier.gd
 msgid "В этой игре рисунки на котиках выключены"
 msgstr "Neste jogo os desenhos nos gatinhos estão desligados"
 
@@ -5392,6 +5401,10 @@ msgstr "Precisa de %d peixes, mas você tem %d"
 #: scripts/core/atelier.gd
 msgid "Рыбки не списались — попробуй ещё раз"
 msgstr "Os peixes não foram descontados — tente de novo"
+
+#: scripts/core/atelier.gd
+msgid "Такой блестящей нитки нет"
+msgstr "Essa linha brilhante não existe"
 
 #: scripts/core/atelier.gd
 msgid "белая"
@@ -5440,6 +5453,14 @@ msgstr "verde"
 #: scripts/machines/light_bud.gd
 msgid "зелёный"
 msgstr "verde"
+
+#: scripts/core/atelier.gd
+msgid "золотая"
+msgstr "linha dourada"
+
+#: scripts/core/atelier.gd
+msgid "изумрудная"
+msgstr "linha esmeralda"
 
 #: scripts/core/atelier.gd
 msgid "коричневый"
@@ -5499,8 +5520,16 @@ msgid "розовый"
 msgstr "rosa"
 
 #: scripts/core/atelier.gd
+msgid "рубиновая"
+msgstr "linha rubi"
+
+#: scripts/core/atelier.gd
 msgid "салатовый"
 msgstr "verde-limão"
+
+#: scripts/core/atelier.gd
+msgid "сапфировая"
+msgstr "linha safira"
 
 #: scripts/core/atelier.gd
 #: scripts/machines/stall.gd
@@ -5509,6 +5538,10 @@ msgid "сердечко"
 msgid_plural "сердечек"
 msgstr[0] "coração"
 msgstr[1] "corações"
+
+#: scripts/core/atelier.gd
+msgid "серебряная"
+msgstr "linha prateada"
 
 #: scripts/core/atelier.gd
 msgid "серый"
@@ -6615,10 +6648,6 @@ msgstr "de fevereiro"
 #: scripts/core/daily_world.gd
 msgid "января"
 msgstr "de janeiro"
-
-#: scripts/core/dna.gd
-msgid "{a}, {b} и {c}"
-msgstr "{a}, {b} e {c}"
 
 #: scripts/core/editor_palette.gd
 msgid "%s — с твоей ДНК"
@@ -8647,6 +8676,59 @@ msgstr "isto não é um arquivo de jogo salvo"
 #: scripts/ui/main_menu.gd
 msgid "записи нет"
 msgstr "não há registro"
+
+#: scripts/core/shine_threads.gd
+msgid "{name} нитка твоя! {colors} блестят."
+msgstr "{name}: é sua! {colors} cintilam."
+
+#: scripts/core/shine_threads.gd
+msgid "{name} нитка твоя: {colors} блестят"
+msgstr "{name}: é sua; {colors} cintilam"
+
+#: scripts/core/shine_threads.gd
+msgid "{name} нитка уже твоя: {colors} блестят."
+msgstr "{name}: já é sua; {colors} cintilam."
+
+#: scripts/core/shine_threads.gd
+msgid "{name} нитка — {n} рыбок, а у тебя {have}. {tip}"
+msgstr "{name} custa {n} peixes, mas você tem {have}. {tip}"
+
+#: scripts/core/shine_threads.gd
+msgid "{name} нитка — {n} рыбок: {colors} заблестят"
+msgstr "{name} — {n} peixes: {colors} vão cintilar"
+
+#: scripts/core/shine_threads.gd
+msgid "{name} нитка — {n} рыбок: {colors} заблестят. Нажми ещё раз — и она твоя."
+msgstr "{name} — {n} peixes: {colors} vão cintilar. Toque de novo e ela é sua."
+
+#: scripts/core/shine_threads.gd
+msgid "Блестящие нитки за рыбки: выбери цвет на палитре"
+msgstr "Linhas brilhantes por peixes: escolha uma cor na paleta"
+
+#: scripts/core/shine_threads.gd
+msgid "Блестящие нитки — за рыбки, у каждого цвета есть своя. Выбери цвет на палитре и нажми блёстку."
+msgstr "Linhas brilhantes custam peixes, e cada cor tem a sua. Escolha uma cor na paleta e toque no brilho."
+
+#: scripts/core/shine_threads.gd
+msgid "Блёстки"
+msgstr "Brilhos"
+
+#: scripts/core/shine_threads.gd
+msgid "Блёстки: {n} из {all}"
+msgstr "Brilhos: {n} de {all}"
+
+#: scripts/core/shine_threads.gd
+msgid "Блёстки: все"
+msgstr "Brilhos: todos"
+
+#: scripts/core/shine_threads.gd
+msgid "Вышей этими цветами — и рисунок заблестит."
+msgstr "Borde com essas cores e o desenho vai cintilar."
+
+#: scripts/core/shine_threads.gd
+#: scripts/ui/main_menu.gd
+msgid "Рыбки дают за задания котиков, птиц и ночи."
+msgstr "Peixes vêm das tarefas de gatinhos e pássaros e das noites."
 
 #. между названиями навыков внутри кавычек: «Быстрые лапки» и «Крепкий котик»
 #: scripts/core/skills.gd
@@ -14192,6 +14274,10 @@ msgid "столовые горы уступами и древние кости �
 msgstr "mesas em degraus e ossos antigos nos barrancos"
 
 #: scripts/ui/atelier_editor.gd
+msgid " · блестит"
+msgstr " · cintila"
+
+#: scripts/ui/atelier_editor.gd
 msgid " · светится"
 msgstr " · brilha"
 
@@ -18301,10 +18387,6 @@ msgstr "Modo"
 #: scripts/ui/main_menu.gd
 msgid "Рисунки других котиков: %s"
 msgstr "Desenhos de outros gatinhos: %s"
-
-#: scripts/ui/main_menu.gd
-msgid "Рыбки дают за задания котиков, птиц и ночи."
-msgstr "Peixes vêm das tarefas de gatinhos e pássaros e das noites."
 
 #: scripts/ui/main_menu.gd
 msgid "Рыбки: %d"

@@ -55,6 +55,15 @@ var light: int = 0:
 		_refresh_labels()
 		queue_redraw()
 var _lit: int = 0
+## Блестящие нитки котика (маска Atelier.shine_bit, из профиля): цвета, что блестят, помечены
+## бликом — две косые чёрточки в левом нижнем углу образца и клетки. Покупают их тут же, в ателье.
+var shine: int = 0:
+	set(v):
+		shine = Atelier.shine_clean(v)
+		_shiny = Atelier.shiny_colors(shine)
+		_refresh_labels()
+		queue_redraw()
+var _shiny: int = 0
 ## Схема для вышивки (Atelier.guide_cells): канва из точек поверх холста. Пусто — без схемы.
 var guide: PackedByteArray = PackedByteArray():
 	set(v):
@@ -103,12 +112,19 @@ func _refresh_labels() -> void:
 	_color_label.text = tr("Ластик") if color == 0 else tr("Цвет: %s") % tr(Atelier.PALETTE_NAMES[color])
 	if color != 0 and glows(color):
 		_color_label.text += tr(" · светится")
+	if color != 0 and shines(color):
+		_color_label.text += tr(" · блестит")
 	_hint_label.text = HINT_TOUCH if touch else HINT_MOUSE
 
 
 ## Светится ли цвет палитры k у этого котика: вшита его нитка света — или радужная.
 func glows(k: int) -> bool:
 	return k > 0 and ((_lit >> k) & 1) != 0
+
+
+## Блестит ли цвет палитры k у этого котика: куплена его блестящая нитка.
+func shines(k: int) -> bool:
+	return k > 0 and ((_shiny >> k) & 1) != 0
 
 
 static func palette_size() -> Vector2:
@@ -152,6 +168,7 @@ func load_profile(path: String = "") -> void:
 	profile_path = path
 	cells = Atelier.read(path)
 	light = Atelier.read_light(path)
+	shine = Atelier.read_shine(path)
 	_dirty = false
 	_stroke = 0
 	_last_cell = -1
@@ -374,6 +391,8 @@ func _draw() -> void:
 				# В тёмной кайме: на белой клетке светлый блик иначе не виден.
 				draw_rect(glint_rect(cell_rect(i)).grow(1.0), Color(0.05, 0.05, 0.08, 0.55))
 				draw_rect(glint_rect(cell_rect(i)), C_SPARK)
+			if shines(c):
+				_draw_sheen(cell_rect(i), true)
 	for k in range(1, Atelier.W):
 		draw_rect(Rect2(float(k) * CELL, 0.0, 1.0, grid.size.y), C_GRID)
 	for k in range(1, Atelier.H):
@@ -393,6 +412,8 @@ func _draw() -> void:
 			draw_rect(r, Atelier.PALETTE[k])
 			if glows(k):
 				_draw_spark(r)
+			if shines(k):
+				_draw_sheen(r)
 		draw_rect(r, Color(0, 0, 0, 0.5), false, 1.0)
 		if k == color:
 			draw_rect(r.grow(3.0), C_PICK, false, 3.0)
@@ -408,6 +429,28 @@ func glint_rect(r: Rect2) -> Rect2:
 ## тёмной кайме — виден и на белом, и на чёрном.
 func spark_rect(r: Rect2) -> Rect2:
 	return Rect2(r.end.x - SPARK * 4.0, r.position.y + SPARK, SPARK * 3.0, SPARK * 3.0)
+
+
+## Блик блестящей нитки в левом нижнем углу образца: две косые чёрточки, длинная и короткая, —
+## как блеск на стекле. Угол другой, чем у искорки нитки света: у цвета бывают обе. На клетке
+## холста — одна короткая чёрточка (small): клеток много, двойной блик на каждой рябил бы.
+func sheen_rect(r: Rect2, small: bool = false) -> Rect2:
+	var side: float = SPARK * (2.0 if small else 3.5)
+	return Rect2(r.position.x + SPARK, r.end.y - SPARK - side, side, side)
+
+
+func _draw_sheen(r: Rect2, small: bool = false) -> void:
+	var s: Rect2 = sheen_rect(r, small)
+	var long_a: Vector2 = Vector2(s.position.x, s.end.y)
+	var long_b: Vector2 = Vector2(s.end.x, s.position.y)
+	var segs: Array = [[long_a, long_b]]
+	if not small:
+		var short_a: Vector2 = long_a + Vector2(SPARK * 1.6, SPARK * 0.4)
+		segs.append([short_a, short_a + Vector2(SPARK * 1.2, -SPARK * 1.2)])
+	for seg in segs:
+		draw_line(seg[0], seg[1], Color(0.05, 0.05, 0.08, 0.6), 5.0 if not small else 4.0)
+	for seg in segs:
+		draw_line(seg[0], seg[1], C_SPARK, 2.5 if not small else 2.0)
 
 
 func _draw_spark(r: Rect2) -> void:
