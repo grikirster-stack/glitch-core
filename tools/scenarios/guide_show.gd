@@ -37,6 +37,7 @@ func run() -> void:
 	ok("после возврата мир тот же", NetWorld.world_hash() == world0 and player.global_position == pos0)
 	ok("дерево не на паузе", not get_tree().paused and not UI.blocking())
 	await _arrow_follows(hud)
+	await _arrow_clears_notes(hud)
 	finish()
 
 
@@ -87,6 +88,58 @@ func _arrow_follows(hud: HUD) -> void:
 	ok("рюкзак закрыт — стрелка вернулась", hud.card_arrow_dist == hud._card_distance(), str(hud.card_arrow_dist))
 	player.set_physics_process(true)
 	hud._state_t = 0.0
+
+
+## Телефон лёжа (1600 × 720, интерфейс ×2,5): рассказчик главы 1 после лужи пишет в ленту
+## слева вверху три строки, а новая цель далеко слева — рамка стрелки встаёт у левого края на
+## высоте ленты. Она остаётся у края, но не на строках (#1381): раньше закрывала «…с вышки или
+## заводи», а отодвинутая к центру ленту шириной почти в полэкрана не обходила.
+const NARRATOR: Array = ["Записано: точка, точка, тире. Кто-то зовёт нас светом!",
+		"Огонёк мигает издалека. Посмотри на него с вышки или заводи."]
+
+
+func _arrow_clears_notes(hud: HUD) -> void:
+	var tc: TouchControls = get_tree().get_first_node_in_group("touch_controls")
+	ok("сенсорное управление есть", tc != null)
+	if tc == null:
+		return
+	var touch0: bool = UI.touch_on
+	var scale0: float = UI.ui_scale
+	var notes0: Array = hud.notes.duplicate(true)
+	var canvas: Vector2 = Vector2(1600, 720)
+	tc.set_enabled(true)
+	UI.ui_scale = 2.5
+	UI.touch_on = true
+	tc.force_k = 1.0
+	tc.force_insets = Vector4.ZERO
+	tc._layout(canvas)
+	hud.size = canvas / UI.ui_scale
+	hud.notes.clear()
+	for line in NARRATOR:
+		hud.notify(line, Color(0.6, 0.9, 1.0))
+	hud._lay_sig = -1
+	hud._ensure_layout()
+	var notes_rect: Rect2 = hud.layout_rect("notes")
+	var natural: Rect2 = Rect2(Vector2(HUD.PAD, notes_rect.end.y - HUD.CARD_ARROW), Vector2(63.0, HUD.CARD_ARROW))
+	var placed: Rect2 = hud._arrow_place(natural, Vector2(-1.0, -0.1).normalized())
+	var blocked: Array = []
+	for b in hud.arrow_blocks():
+		if placed.intersects(b):
+			blocked.append(b)
+	ok("телефон: лента в три строки, цель слева на её высоте — рамка стрелки у левого края, не на строках и не на плашках HUD",
+			notes_rect.has_area() and hud.arrow_blocks().has(notes_rect) and natural.intersects(notes_rect)
+			and placed.position.x == natural.position.x and blocked.is_empty()
+			and Rect2(Vector2.ZERO, hud.size).encloses(placed),
+			"рамка %s, без обхода %s, лента %s, задела %s" % [placed, natural, notes_rect, blocked])
+	hud.notes = notes0
+	UI.touch_on = touch0
+	UI.set_ui_scale(scale0, false)
+	tc.force_k = 0.0
+	tc.force_insets = Vector4(-1, -1, -1, -1)
+	tc.set_enabled(touch0)
+	hud.size = get_viewport().get_visible_rect().size / UI.ui_scale
+	hud._lay_sig = -1
+	await _frames(hud, 2)
 
 
 func _frames(hud: HUD, n: int) -> void:
