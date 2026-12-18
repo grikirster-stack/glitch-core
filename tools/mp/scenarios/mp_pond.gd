@@ -5,9 +5,11 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## ставит бочку с водой. Клиент ПКМ пустым ведром по воде черпает клетку — ведро воды приходит
 ## ему в рюкзак, вода в озерце убывает у обоих; ПКМ полным ведром в яму — вода появляется в яме
 ## у обоих; E у бочки набирает ведро. Рыбку из ведра клиент выпускает в пруд — запас у хоста.
+## Пруд ожил (#1413): у пруда удочка, рыбы в нём три — три рыбки плавают и у хоста, и у клиента
+## (запас клиенту приходит с удочкой).
 
 const WAIT: float = 10.0
-const BARS: Array[String] = ["plan", "scooped", "poured", "barrel", "fry", "done"]
+const BARS: Array[String] = ["plan", "scooped", "poured", "barrel", "fry", "life", "done"]
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -75,9 +77,35 @@ func run_host() -> void:
 	var pond: Dictionary = Fishery.body_at(pit_cell)
 	ok("хост: рыбка клиента выпущена в пруд — запас у хоста", Fishery.count(pond) == 1 and p0.inv.count_of(IDs.I.BUCKET_FISH) == 0,
 			str(pond))
+
+	# --- Пруд ожил: удочка на левом берегу, рыбы в пруду три.
+	var rod_c: Vector2i = Vector2i(spot.x - 5, spot.y)
+	World.set_tile(rod_c.x, rod_c.y, IDs.T.AIR)
+	MachineBase.place_machine("Rod", rod_c)
+	pond["fish"] = 3.0
+	var host_seen: bool = await wait_until(func() -> bool: return _pond_fish(pit_cell) == 3, WAIT)
+	var rod: WorkRod = World.machines.get(rod_c) as WorkRod
+	ok("хост: в пруду три рыбы — три рыбки плавают, у удочки запас 3", host_seen and rod != null and rod.fish_n == 3,
+			"рыбок %d, у удочки %d" % [_pond_fish(pit_cell), rod.fish_n if rod != null else -1])
+	await barrier("life", -1, 40.0)
 	await barrier("done")
 	share_clear(["plan", "fry"])
 	finish()
+
+
+## Рыбок своего пруда в яме 3 × 2, правый нижний угол которой — pit_cell + (0, 1).
+func _pond_fish(pit_cell: Vector2i) -> int:
+	var wl: WaterLife = World.water_life
+	if wl == null or not is_instance_valid(wl):
+		return -1
+	var n: int = 0
+	for c in wl.critters:
+		if not c.has("pond") or float(c["gone"]) > 0.0:
+			continue
+		var at: Vector2i = World.world_to_cell(c["pos"])
+		if at.x >= pit_cell.x - 2 and at.x <= pit_cell.x and at.y >= pit_cell.y and at.y <= pit_cell.y + 1:
+			n += 1
+	return n
 
 
 ## Порций воды в яме 3 × 2 с левым краем x0 под рядом y0 (и в двух клетках над ней).
@@ -160,6 +188,11 @@ func run_client(_i: int) -> void:
 	ok("c0: ПКМ ведром с рыбкой по пруду — рыбка выпущена, сказано, сколько в пруду", has_fish and released and told)
 	await barrier("fry")
 	clear_input()
+
+	# --- Пруд ожил: запас пруда клиенту приходит с удочкой.
+	var alive: bool = await wait_until(func() -> bool: return _pond_fish(pit_cell) == 3, WAIT * 2.0)
+	ok("c0: у пруда удочка, рыбы три — три рыбки плавают и у клиента", alive, "рыбок %d" % _pond_fish(pit_cell))
+	await barrier("life")
 	await barrier("done")
 	finish()
 

@@ -8384,11 +8384,11 @@ func _place_lakes() -> void:
 		var depth: int = r.randi_range(3, 5)
 		_carve_lake(x0, w, hi, depth)
 		lakes.append([x0, w, hi, depth])
-	if not lakes.is_empty():
-		var life: WaterLife = WaterLife.new()
-		add_world_node(life)
-		life.populate(int(world_seed) ^ LAKE_SALT)
-		water_life = life
+	# Живность нужна и миру без озёр: в своём пруду видно рыбок (WaterLife, «Свой пруд»).
+	var life: WaterLife = WaterLife.new()
+	add_world_node(life)
+	life.populate(int(world_seed) ^ LAKE_SALT)
+	water_life = life
 
 
 func _carve_lake(x0: int, w: int, level: int, depth: int) -> void:

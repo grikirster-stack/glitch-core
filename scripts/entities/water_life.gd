@@ -8,6 +8,8 @@ extends Node2D
 ## общего запаса озера (Fishery, docs/workers.md § 4): выловили озеро удочками и лапками —
 ## не ловится ни у кого, пока рыба не подрастёт. Запас считает хост: герой клиента ловит
 ## командой InvOp.FISH.
+##
+## В своём пруду тоже видно рыбок — столько, сколько их в запасе (ниже, «Свой пруд»).
 
 ## Сколько живёт в одном озере.
 const FISH_PER_LAKE: int = 3
@@ -19,7 +21,8 @@ const RESPAWN: float = 90.0
 const FISH_COLORS: Array = [Color("#F0A040"), Color("#6FB8E8"), Color("#FF8AC0"), Color("#FFE070")]
 const CRAB: Color = Color("#E0604A")
 
-## Живность: {"kind": "fish"|"crab", "pos", "dir", "lake", "speed", "col", "gone", "phase"}.
+## Живность: {"kind": "fish"|"crab", "pos", "dir", "lake", "speed", "col", "gone", "phase"}; у
+## рыбки своего пруда ещё "pond" (и "lake" −1).
 var critters: Array = []
 ## Озёра, которые заселены (своя копия: мир могут пересобрать, и World.lakes уже другие).
 var _lakes: Array = []
@@ -34,9 +37,12 @@ func _ready() -> void:
 
 
 ## Заселить озёра мира (World.lakes). Лужа двора у Большого дерева (ADR-012, этап Д3а) —
-## последняя запись, в ней одна рыбка и без рачков (HomeYard.POND_CRITTERS).
+## последняя запись, в ней одна рыбка и без рачков (HomeYard.POND_CRITTERS). Рыбок своих прудов
+## заводит сверка с запасом (_sync_ponds) — своим ГСЧ: живность озёр от них не меняется.
 func populate(seed_v: int) -> void:
 	_rng.seed = seed_v
+	_pond_rng.seed = seed_v ^ POND_SALT
+	_pond_t = 0.0
 	critters.clear()
 	_lakes = World.lakes.duplicate(true)
 	for li in _lakes.size():
@@ -83,10 +89,17 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	_t += delta
+	_pond_t -= delta
+	if _pond_t <= 0.0:
+		_pond_t = POND_SYNC
+		_sync_ponds()
 	var hero = UI.player
 	var hp: Vector2 = hero.global_position if hero != null and is_instance_valid(hero) else Vector2.INF
 	for c in critters:
 		if float(c["gone"]) > 0.0:
+			# Рыбку пруда снова заводит сверка с запасом, а не возврат в озеро.
+			if c.has("pond"):
+				continue
 			c["gone"] = float(c["gone"]) - delta
 			if float(c["gone"]) <= 0.0:
 				# Лужа двора: новая рыбка показывается, когда её можно поймать, — пока в луже
@@ -163,13 +176,14 @@ func _puddle_waits(li: int) -> bool:
 	return not Fishery.bites(Fishery.wild(li))
 
 
-## Ближайшая живность в радиусе r от точки p (−1 — нет).
+## Ближайшая живность в радиусе r от точки p (−1 — нет). Рыбок своего пруда лапками не
+## ловят — их ловит удочка.
 func near(p: Vector2, r: float = CATCH_REACH) -> int:
 	var best: int = -1
 	var best_d: float = r
 	for i in critters.size():
 		var c: Dictionary = critters[i]
-		if float(c["gone"]) > 0.0:
+		if float(c["gone"]) > 0.0 or c.has("pond"):
 			continue
 		var d: float = (c["pos"] as Vector2).distance_to(p)
 		if d < best_d:
@@ -207,6 +221,125 @@ func catch(i: int, hero = null) -> String:
 ## («рыбку», «рачка») переводчику не нужен.
 func _caught(is_fish: bool, rest: String) -> String:
 	return (tr("Поймал рыбку! %s") if is_fish else tr("Поймал рачка! %s")) % rest
+
+
+# ------------------------------------------------------------------ СВОЙ ПРУД
+
+## Свой пруд (docs/workers.md § 4): носил воду вёдрами, выпустил мальков — и видно, что пруд
+## ожил. Рыбок в нём столько, сколько целых рыб в запасе, но не больше POND_SHOWN: удочка
+## выловила — рыбкой меньше, вычерпал воду — никого. Лапками их не ловят (near).
+## Запас прудов знает тот, кто считает мир (Fishery, Game.waters); клиенту он приходит с
+## удочкой (WorkRod.fish_n): у пруда без удочки клиент рыбок не видит.
+const POND_SHOWN: int = 5
+## Раз во столько секунд рыбки прудов сверяются с запасом.
+const POND_SYNC: float = 1.0
+const POND_SALT: int = 0x506F6E64
+
+var _pond_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _pond_t: float = 0.0
+
+
+## Пруды с рыбой: [[клетки воды пруда (клетка → true), сколько рыбок показать], …]. Дикие озёра,
+## лужа двора и «море» (воды больше, чем Fishery.FILL_MAX клеток) — не пруды.
+func ponds() -> Array:
+	var starts: Array = []
+	if Net.is_authority():
+		Fishery.ensure()   # мир сменился — записи прудов прежнего мира не его
+		for e in Game.waters:
+			if int(e.get("wild", -1)) < 0 and Fishery.count(e) > 0 and e.get("cell") is Vector2i:
+				starts.append([e["cell"], Fishery.count(e)])
+	for m in World.machines.values():
+		if is_instance_valid(m) and m is WorkRod and (m as WorkRod).water != Vector2i.ZERO and (m as WorkRod).fish_n > 0:
+			starts.append([(m as WorkRod).cell + (m as WorkRod).water, (m as WorkRod).fish_n])
+	var out: Array = []
+	for s in starts:
+		var c: Vector2i = s[0]
+		if World.get_tile_v(c) != IDs.T.WATER or Fishery.lake_index(c) >= 0 or _pond_index(c, out) >= 0:
+			continue
+		var cells: Dictionary = _water_cells(c)
+		if cells.size() >= Fishery.FILL_MAX:
+			continue
+		out.append([cells, mini(int(s[1]), POND_SHOWN)])
+	return out
+
+
+## Клетки воды, связанные с клеткой c (не больше Fishery.FILL_MAX) — как водоём узнаёт Fishery.
+func _water_cells(c: Vector2i) -> Dictionary:
+	var seen: Dictionary = {c: true}
+	var queue: Array[Vector2i] = [c]
+	var head: int = 0
+	while head < queue.size() and queue.size() < Fishery.FILL_MAX:
+		var at: Vector2i = queue[head]
+		head += 1
+		for d in Fishery.DIRS:
+			var n: Vector2i = at + d
+			if seen.has(n) or World.get_tile_v(n) != IDs.T.WATER:
+				continue
+			seen[n] = true
+			queue.append(n)
+			if queue.size() >= Fishery.FILL_MAX:
+				break
+	return seen
+
+
+## Номер пруда из списка ponds, в котором клетка c (−1 — ни в каком).
+func _pond_index(c: Vector2i, list: Array) -> int:
+	for k in list.size():
+		if (list[k][0] as Dictionary).has(c):
+			return k
+	return -1
+
+
+## Рыбки прудов — по запасу: лишние (и те, что остались без воды) уходят, недостающие
+## появляются в толще воды. Живность озёр — в начале списка, рыбки прудов — за ней: номер
+## рыбки озера, которую ловит клиент (catch), сверка не сдвигает.
+func _sync_ponds() -> void:
+	if Net.dedicated:   # выделенному серверу показывать рыбок некому
+		return
+	var list: Array = ponds()
+	var have: Array = []
+	have.resize(list.size())
+	have.fill(0)
+	var changed: bool = false
+	for i in range(critters.size() - 1, -1, -1):
+		var c: Dictionary = critters[i]
+		if not c.has("pond"):
+			continue
+		var k: int = _pond_index(World.world_to_cell(c["pos"]), list)
+		if k < 0 or float(c["gone"]) > 0.0 or int(have[k]) >= int(list[k][1]):
+			critters.remove_at(i)
+			changed = true
+			continue
+		have[k] = int(have[k]) + 1
+	for k in list.size():
+		for _n in range(int(have[k]), int(list[k][1])):
+			critters.append(_spawn_pond(list[k][0]))
+			changed = true
+	if changed:
+		queue_redraw()
+
+
+## Рыбка своего пруда: в полной клетке с водой над ней (мелкий пруд — в любой).
+func _spawn_pond(cells: Dictionary) -> Dictionary:
+	var deep: Array = []
+	for q in cells:
+		if World.fluid_level(q) >= World.FLUID_MAX and World.get_tile_v(q + Vector2i.UP) == IDs.T.WATER:
+			deep.append(q)
+	var pick: Array = deep if not deep.is_empty() else cells.keys()
+	var at: Vector2i = pick[_pond_rng.randi_range(0, pick.size() - 1)]
+	return {"kind": "fish", "pos": World.cell_to_world(at), "dir": 1 if _pond_rng.randf() < 0.5 else -1, "lake": -1,
+			"pond": true, "speed": _pond_rng.randf_range(10.0, 20.0),
+			"col": FISH_COLORS[_pond_rng.randi_range(0, FISH_COLORS.size() - 1)], "gone": 0.0,
+			"phase": _pond_rng.randf() * TAU}
+
+
+## Сколько рыбок своих прудов сейчас видно.
+func pond_fish() -> int:
+	var n: int = 0
+	for c in critters:
+		if c.has("pond") and float(c["gone"]) <= 0.0:
+			n += 1
+	return n
 
 
 func _draw() -> void:

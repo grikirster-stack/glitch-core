@@ -943,7 +943,8 @@ func _run() -> void:
 			target = world.cell_to_world(Vector2i(bx9 - 2, by9 - 2))
 		elif _find == "fishing":
 			# Хозяйство, этап 3 (docs/workers.md § 4): пруд, слева рыбачит работник (улов — в
-			# копилка), справа герой закинул удочку — клюёт.
+			# копилка), справа герой закинул удочку — клюёт. В пруду плавают рыбки — по запасу
+			# удочек (WaterLife, «Свой пруд», #1413).
 			var sp10: Vector2i = world.world_to_cell(world.get("spawn_point"))
 			var bx10: int = sp10.x + 8
 			var by10: int = int(world.surface[bx10]) - 1
