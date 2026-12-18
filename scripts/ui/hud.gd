@@ -6269,6 +6269,54 @@ func _wave_arrow_on() -> bool:
 	return at is Vector2 and at != Vector2.INF and float(m.get("warn_until")) > Game.game_time
 
 
+## Плашки «Новый цвет» и волны — над головой героя (#1466). На телефоне лёжа слой UI низкий
+## (720 / 2,5 = 288 точек), и плашка на 20 % и на 33 % высоты ложилась на котика и тень рядом
+## как раз тогда, когда надо бить. Плашка стоит, где стояла, если там она над героем; иначе
+## поднимается, но не выше полосы сверху (здоровье, импульс, карта) и становится ниже.
+const BANNER_TOP: float = 50.0
+
+
+## Верх головы героя в точках слоя HUD; героя нет — середина экрана.
+func hero_top() -> float:
+	if player == null or not is_instance_valid(player) or not player.is_inside_tree():
+		return size.y * 0.5
+	var head: Vector2 = player.global_position - Vector2(0.0, float(Player.SIZE.y) * 0.5 + 6.0)
+	var sp: Vector2 = get_viewport().get_canvas_transform() * head
+	return (get_global_transform_with_canvas().affine_inverse() * sp).y
+
+
+## Верх плашки высотой h, которая хочет стоять на want: над головой героя, не выше BANNER_TOP.
+func banner_top(want: float, h: float) -> float:
+	return maxf(BANNER_TOP, minf(want, hero_top() - 6.0 - h))
+
+
+## Влезет ли плашка высотой h, что хочет стоять на want, между полосой сверху и героем.
+func _banner_fits(want: float, h: float) -> bool:
+	return banner_top(want, h) + h <= hero_top() - 6.0
+
+
+## Прямоугольник плашки волны: крупный заголовок и строка под ним; тесно — заголовок мельче.
+func wave_rect(title: String, sub: String, w: float) -> Rect2:
+	var fb: int = UI.FONT["body"]
+	var ft: int = int(round(float(UI.FONT["title"]) * 1.4))
+	var want: float = size.y * 0.33 - float(ft) - 6.0
+	var bh: float = float(ft) + float(fb) + 28.0
+	if not _banner_fits(want, bh):
+		ft = UI.FONT["title"]
+		bh = float(ft) + float(fb) + 22.0
+	var bw: float = minf(maxf(_tw(title, ft), _tw(sub, fb)) + 48.0, w - 2.0 * PAD)
+	return Rect2((w - bw) * 0.5, banner_top(want, bh), bw, bh)
+
+
+## Прямоугольник плашки «Новый цвет»: три строки; тесно — две, без «Цветов найдено».
+func discovery_rect(w: float, title: String, line: String, count: String) -> Rect2:
+	var tw: float = maxf(_tw(title, UI.FONT["title"]), maxf(_tw(line, UI.FONT["body"]), _tw(count, UI.FONT["small"])))
+	var bw: float = minf(tw + 80.0, w - 2.0 * PAD)
+	var want: float = size.y * 0.2
+	var bh: float = 92.0 if _banner_fits(want, 92.0) else 66.0
+	return Rect2((w - bw) * 0.5, banner_top(want, bh), bw, bh)
+
+
 ## «ВОЛНА 2 ИЗ 3» крупно по центру и строка пса под ней. Плашка — на треть экрана
 ## ниже «Новый цвет!», чтобы не наезжать на неё; на телефоне шрифт тот же.
 func _draw_wave_banner(font: Font, w: float) -> void:
@@ -6279,10 +6327,10 @@ func _draw_wave_banner(font: Font, w: float) -> void:
 	var fb: int = UI.FONT["body"]
 	var title: String = tr(String(m.banner))
 	var sub: String = _fit_text(tr(String(m.banner_sub)), fb, w - 2.0 * PAD - 24.0)
-	var bw: float = minf(maxf(_tw(title, ft), _tw(sub, fb)) + 48.0, w - 2.0 * PAD)
-	var y: float = size.y * 0.33
-	var bh: float = float(ft) + float(fb) + 28.0
-	var r: Rect2 = Rect2((w - bw) * 0.5, y - float(ft) - 6.0, bw, bh)
+	var r: Rect2 = wave_rect(title, sub, w)
+	if r.size.y < float(ft) + float(fb) + 28.0:
+		ft = UI.FONT["title"]
+	var y: float = r.position.y + float(ft) + 6.0
 	var pulse: float = 0.75 + 0.25 * sin(Game.game_time * 10.0)
 	draw_rect(r, Color(C_PLATE, 0.9 * a))
 	draw_rect(r, Color(C_DANGER, pulse * a), false, 2.0)
@@ -6472,13 +6520,12 @@ func _draw_discovery(font: Font, w: float) -> void:
 	var title: String = tr("НОВЫЙ ЦВЕТ: ") + Tr.upper(tr(String(Beams.NAME[disc_color])))
 	var line: String = tr(String(DISC_TEXT.get(disc_color, "")))
 	var count: String = tr("Цветов найдено: %d из 7") % colors_found()
-	var tw: float = maxf(_tw(title, ft), maxf(_tw(line, fb), _tw(count, fs)))
-	var bw: float = minf(tw + 80.0, w - 2.0 * PAD)
-	var r: Rect2 = Rect2((w - bw) * 0.5, size.y * 0.2, bw, 92.0)
+	var r: Rect2 = discovery_rect(w, title, line, count)
+	var tight: bool = r.size.y < 92.0
 	var col: Color = Beams.COLOR[disc_color]
 	draw_rect(r, Color(C_PLATE, 0.92 * a))
 	draw_rect(r, Color(col, 0.9 * a), false, 2.0)
-	var sw: Rect2 = Rect2(r.position + Vector2(14, 18), Vector2(40, 40))
+	var sw: Rect2 = Rect2(r.position + Vector2(14, 13 if tight else 18), Vector2(40, 40))
 	draw_rect(sw, Color(col, a))
 	draw_rect(sw, Color(C_LINE, 0.8 * a), false, 1.0)
 	# Знаки цвета (ColorMarks): в квадрате — бусина этого цвета вчетверо крупнее, та же, что
@@ -6487,9 +6534,10 @@ func _draw_discovery(font: Font, w: float) -> void:
 		ColorMarks.draw(self, sw.grow(-4.0), disc_color, Color(col, a))
 	var tx: float = r.position.x + 68.0
 	var maxw: float = r.size.x - 80.0
-	_text_outlined(font, Vector2(tx, r.position.y + 32), _fit_text(title, ft, maxw), ft, Color(col.lightened(0.35), a))
-	_text_outlined(font, Vector2(tx, r.position.y + 58), _fit_text(line, fb, maxw), fb, Color(C_LINE, a))
-	_text_outlined(font, Vector2(tx, r.position.y + 80), _fit_text(count, fs, maxw), fs, Color(C_LINE, 0.75 * a))
+	_text_outlined(font, Vector2(tx, r.position.y + (28 if tight else 32)), _fit_text(title, ft, maxw), ft, Color(col.lightened(0.35), a))
+	_text_outlined(font, Vector2(tx, r.position.y + (54 if tight else 58)), _fit_text(line, fb, maxw), fb, Color(C_LINE, a))
+	if not tight:
+		_text_outlined(font, Vector2(tx, r.position.y + 80), _fit_text(count, fs, maxw), fs, Color(C_LINE, 0.75 * a))
 
 
 ## Ширина «клавиши» подсказки: текст с полями или картинка мыши.
