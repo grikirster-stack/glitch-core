@@ -6,6 +6,8 @@ extends ScenarioBase
 ## и читается из него. Бусины: по сетке мира через ColorMarks.STEP клеток вдоль хода луча,
 ## короткий отрезок — бусина в середине, на перекрёстке — нет, без повторов. На настоящем луче
 ## горелки: настройка включена — полоса рисует бусины цвета луча; выключена — только линию.
+## Лампа и защёлка (#1399): горит лампа — знак её цвета, включена защёлка — знак в окошке; без
+## настройки, без луча, выключенная и значок в рюкзаке — без знака; узел знака — над лучом.
 
 
 func run() -> void:
@@ -15,6 +17,7 @@ func run() -> void:
 	_setting()
 	_beads()
 	await _world_beam()
+	await _logic_marks()
 	ColorMarks.set_on(was_on)
 	finish()
 
@@ -215,4 +218,53 @@ func _world_beam() -> void:
 	ok("настройка выключена — полоса рисует линию без бусин", fx.beads_painted == 0 and fx.beam_painted > 0,
 			"бусин %d, отрезков %d" % [fx.beads_painted, fx.beam_painted])
 	drop_machine(burner)
+	World.beams.rebuild()
+
+
+## Лампа и защёлка (#1399): цвет на них — выход схемы, и знак у них тот же, что у луча.
+func _logic_marks() -> void:
+	var floor_y: int = stand_in_corridor(2)
+	await wait(0.2)
+	var origin: Vector2i = Vector2i(World.beacon_cell.x + 4, floor_y - 1)
+	for x in range(origin.x - 1, origin.x + 10):
+		for y in range(origin.y - 2, origin.y + 3):
+			if World.in_bounds(x, y):
+				World.set_tile(x, y, IDs.T.AIR)
+	var burner: Burner = put_burner(origin, IDs.I.COAL, 0)
+	var lamp: SignalLamp = put_machine("SignalLamp", origin + Vector2i(5, 0), 0) as SignalLamp
+	World.beams.note_machines()
+	if burner == null or lamp == null:
+		ok("горелка и лампа стоят", false)
+		return
+	ColorMarks.set_on(true)
+	World.beams.rebuild()
+	await wait(0.3)
+	var node: Node2D = lamp.get("_mark") as Node2D
+	ok("горелка бьёт в лампу красным — на лампе знак красного «−», узел знака над лучом",
+			lamp.lit_color == Beams.R and lamp.mark_mask() == Beams.R and node != null and node.z_index > 20
+			and not node.z_as_relative, "цвет %d, знак %d" % [lamp.lit_color, lamp.mark_mask()])
+	ColorMarks.set_on(false)
+	ok("настройка выключена — лампа горит без знака", lamp.lit_color == Beams.R and lamp.mark_mask() == 0)
+	ColorMarks.set_on(true)
+	drop_machine(burner)
+	World.beams.rebuild()
+	await wait(0.3)
+	ok("луча нет — лампа тёмная и без знака", lamp.lit_color == 0 and lamp.mark_mask() == 0)
+	var icon: SignalLamp = SignalLamp.new()
+	icon.set_meta("icon", true)
+	icon.lit_color = Beams.G
+	ok("значок лампы в рюкзаке — без знака", icon.mark_mask() == 0)
+	icon.free()
+	drop_machine(lamp)
+	var latch: BeamLatch = put_machine("Latch", origin + Vector2i(3, 0), 0) as BeamLatch
+	if latch == null:
+		ok("защёлка стоит", false)
+		return
+	latch.set_state(true, Beams.Y, 0)
+	ok("защёлка включена жёлтым — в окошке знак «+» (красный и зелёный вместе)", latch.mark_mask() == Beams.Y,
+			"знак %d" % latch.mark_mask())
+	latch.set_state(false, Beams.Y, 0)
+	ok("защёлка выключена — знака нет", latch.mark_mask() == 0)
+	ColorMarks.set_on(false)
+	drop_machine(latch)
 	World.beams.rebuild()

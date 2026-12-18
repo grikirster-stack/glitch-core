@@ -108,6 +108,34 @@ func logic_hint() -> String:
 	return tr("Защёлка включена: светит · [E] — выключить") if on else tr("Защёлка выключена · [E] — включить")
 
 
+## Знак цвета (ColorMarks, docs/adr/0030-color-marks.md) в окошке — своим узлом над полосой
+## луча: луч выхода идёт от середины защёлки и закрывал бы знак. Ночью темнеет с защёлкой.
+var _mark: Node2D = null
+
+
+func _ready() -> void:
+	_mark = Node2D.new()
+	_mark.z_as_relative = false
+	_mark.z_index = 21
+	_mark.use_parent_material = true
+	_mark.draw.connect(_draw_mark)
+	add_child(_mark)
+
+
+## Знак какого цвета в окошке (маска Beams, 0 — нет): защёлка включена и включена настройка
+## «Знаки цвета». Значок в рюкзаке — без знака.
+func mark_mask() -> int:
+	if has_meta("icon") or not on or not ColorMarks.enabled():
+		return 0
+	return color & 7
+
+
+func _draw_mark() -> void:
+	var mask: int = mark_mask()
+	if mask != 0:
+		ColorMarks.draw(_mark, Rect2(-4.0, -4.0, 8.0, 8.0), mask, Beams.COLOR[mask].lightened(0.2))
+
+
 func _draw() -> void:
 	# Ячейка памяти: корпус, окошко-шторка (открыто — светится цветом выхода), стрелка.
 	_draw_body(BODY, on, false)
@@ -121,6 +149,8 @@ func _draw() -> void:
 	var p: Vector2 = dv.normalized() * 6.0
 	draw_rect(Rect2(p.x - 1.0, p.y - 1.0, 2.0, 2.0), C_HAZARD)
 	_draw_lamp(Vector2(-5.0, 5.0), C_BIO if on else C_LAMP_OFF.darkened(0.4))
+	if _mark != null:
+		_mark.queue_redraw()
 
 
 func save_state() -> Dictionary:
