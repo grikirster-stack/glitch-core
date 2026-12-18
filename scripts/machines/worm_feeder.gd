@@ -101,6 +101,38 @@ func paper_refill() -> int:
 	return moved
 
 
+# ------------------------------------------------------------------ ТЕЛЕЖКА МИМО
+
+## Тележка везёт мимо кормушки (#1390; стенд завода, docs/playtest-farm-factory-2026-12.md, находка 4:
+## «на складе 170 вишен, черви спят голодными»). Кормушка стоит на прямой тележки, но раньше по
+## дороге — сундук, а тележка кладёт груз в первую постройку, которая его примет (WorkCart): сундук
+## берёт всё, и до кормушки плоды не доходят. {"cart": тележка, "chest": сундук} или {} — такой
+## тележки нет. Смотрит только расстановку и образец тележки — что лежит в сундуках, клиент не
+## знает, а доска и подсказки должны говорить у него то же. Ящик заказа плоды навсегда не
+## перехватывает: набрал заказ — тележка везёт дальше.
+func cart_bypass() -> Dictionary:
+	for d in 4:
+		var ahead: Vector2i = Vector2i(Beams.DIR[d])
+		for k in range(1, Balance.CART_REACH + 1):
+			var m = World.machines.get(cell - ahead * k)
+			if not (m is WorkCart) or not is_instance_valid(m) or (m as Node).is_queued_for_deletion():
+				continue
+			var cart: WorkCart = m
+			if cart.line_dir() != ahead or cart.source() == null \
+					or (cart.only != IDs.I.NONE and not WormPets.is_feed(cart.only)):
+				continue
+			for j in range(1, k):
+				var b = World.machines.get(cart.cell + ahead * j)
+				if b is Chest and not (b is OrderBox) and is_instance_valid(b) and not (b as Node).is_queued_for_deletion():
+					return {"cart": cart, "chest": b}
+	return {}
+
+
+## Как назвать постройку, что перехватила плоды (cart_bypass), — словом для Tr.pack, со строчной.
+static func taker_word(chest) -> String:
+	return Tr.word(DB.item_name(IDs.I.REQUEST_BOX if chest is RequestBox else IDs.I.CHEST), true)
+
+
 ## Червь съел одно лакомство: что именно (NONE — кормушка пуста).
 func eat_one() -> int:
 	if stock.is_empty():
@@ -160,6 +192,12 @@ func interact(p) -> void:
 	var inv = p.get("inv")
 	var sel: ItemStack = inv.selected_stack() if inv != null else null
 	if sel == null or sel.is_empty() or not WormPets.is_feed(sel.id):
+		var miss: Dictionary = cart_bypass() if stock.is_empty() else {}
+		if not miss.is_empty():
+			# Тележка рядом, а кормушка пуста: плоды забирает сундук раньше по дороге.
+			p.tell(Tr.pack("Кормушка пуста: тележка кладёт плоды в %s перед ней — в первую постройку на своём пути. Поставь кормушку ближе к тележке, и плоды пойдут сюда.",
+					[taker_word(miss["chest"])]), Color(1.0, 0.85, 0.6))
+			return
 		p.tell(Tr.pack("Кормушка: %d из %d. Возьми в лапу %s — и E. От пирога червь носит больше.", [stock.size(),
 				Balance.PET_FEEDER_CAP, Tr.word(WormPets.TREATS_TEXT)]), Color(0.85, 0.9, 1.0))
 		return

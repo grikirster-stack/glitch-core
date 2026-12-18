@@ -958,6 +958,10 @@ static func _worms(burrows: Array) -> Dictionary:
 				text = Tr.s("в рейсе под землёй")
 			WormBurrow.St.SLEEP:
 				text = Tr.s("голоден и спит: положи лакомство в кормушку")
+				# Тележка везёт плоды мимо кормушки: виноват не пустой сундук, а расстановка.
+				var miss: String = b.bypass_word()
+				if miss != "":
+					text = Tr.s("голоден и спит: %s") % Tr.shown(miss)
 				mark = Mark.ASK
 			WormBurrow.St.WAIT:
 				text = Tr.s("ждёт: %s") % b._why_text()

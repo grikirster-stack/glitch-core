@@ -76,6 +76,11 @@ func _ahead() -> Vector2i:
 	return Vector2i(Beams.DIR[dir & 3])
 
 
+## Куда смотрит прямая тележки: шаг на клетку вперёд (по ней ищут, кто примет груз).
+func line_dir() -> Vector2i:
+	return _ahead()
+
+
 ## Сундук за спиной тележки (ящик запроса червя — тоже сундук).
 func source() -> Chest:
 	var m = World.machines.get(cell - _ahead())
