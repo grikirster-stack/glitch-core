@@ -7791,6 +7791,7 @@ func _draw() -> void:
 	Avatar.draw(self, lay, look, {"flash": _hit_flash / HIT_FLASH, "breath": _breath,
 			"outfit": BiomeStyle.outfit(World.biome), "shadow": own_shadow,   # в Снегу — ушанка и варежки (BiomeStyle)
 			"stitch": _chest_runs,   # свой рисунок из ателье
+			"hat_stitch": _hat_runs,   # и шапка (ADR-010, А4)
 			"amb": SkyBackdrop.ambient(Game.daylight()) if chest_light != 0 else Color.WHITE})   # нитки света не темнеют
 	if ride != 0:
 		# Предмет лежит на склоне; рисунок уже наклонён на ride_lean — доворачиваем остаток.
@@ -8814,6 +8815,14 @@ var nick: String = ""
 ## рисунка нет. Меняют через set_chest: полоски для рисования считаются один раз.
 var chest: PackedByteArray = PackedByteArray()
 var _chest_runs: Array = []
+## Шапка из ателье (ADR-010, А4, § 7д): клетки холста шапки, пустой — шапки нет. Меняют через
+## set_hat; нитки света и блестящие — те же, что у рисунка (set_chest).
+var hat: PackedByteArray = PackedByteArray()
+var _hat_runs: Array = []
+## Маски ниток, с которыми котика одели последний раз (set_chest): по ним считаются и полоски
+## шапки, когда её надевают отдельно.
+var _light_worn: int = 0
+var _shine_worn: int = 0
 ## ДНК котика (Dna): её берёт дерево, которое он сажает, и растёт по ней. Пока ДНК читается
 ## с нашивки (set_chest); 0 — нашивки нет, деревья растут обычными. У прокси хоста — с
 ## нашивки из списка игроков, даже когда хост чужие рисунки на своём экране скрыл
@@ -8846,9 +8855,25 @@ func _seed_note(kind: String) -> String:
 ## блестящие нитки (маска Atelier.shine_bit): по клеткам их цветов бежит блик.
 func set_chest(cells: PackedByteArray, light: int = 0, shine: int = 0) -> void:
 	chest = cells if cells.size() == Atelier.CELLS and Atelier.used(cells) > 0 else PackedByteArray()
-	chest_light = Atelier.light_clean(light) if not chest.is_empty() else 0
-	chest_shine = Atelier.shine_clean(shine) if not chest.is_empty() else 0
+	_light_worn = Atelier.light_clean(light)
+	_shine_worn = Atelier.shine_clean(shine)
+	_restitch()
+
+
+## Надеть шапку из ателье (клетки холста шапки; пустой массив — снять). Нитки — те же, что у
+## рисунка на грудке.
+func set_hat(cells: PackedByteArray) -> void:
+	hat = cells if cells.size() == Atelier.HAT_CELLS and Atelier.used(cells) > 0 else PackedByteArray()
+	_restitch()
+
+
+## Полоски рисунка и шапки заново: нитки светятся и блестят, только когда есть что вышито.
+func _restitch() -> void:
+	var worn: bool = not chest.is_empty() or not hat.is_empty()
+	chest_light = _light_worn if worn else 0
+	chest_shine = _shine_worn if worn else 0
 	_chest_runs = Atelier.runs(chest, chest_light, chest_shine) if not chest.is_empty() else []
+	_hat_runs = Atelier.hat_runs(hat, chest_light, chest_shine) if not hat.is_empty() else []
 	dna = Dna.from_patch(chest) if not chest.is_empty() else Dna.NONE
 	queue_redraw()
 
@@ -8911,8 +8936,8 @@ func thread_granted(kind: int) -> void:
 	Atelier.grant_light(kind)
 	threads = Atelier.read_light() | Atelier.light_bit(kind)
 	Net.local_profile["light"] = threads
-	# В сетевой игре, где рисунки выключены, нашивки на герое нет — и светиться нечему.
-	if not chest.is_empty():
+	# В сетевой игре, где рисунки выключены, нашивки и шапки на герое нет — и светиться нечему.
+	if not chest.is_empty() or not hat.is_empty():
 		set_chest(chest, threads, chest_shine)
 	Game.notify(LightThreads.granted_text(kind, threads, Atelier.read()), Color(0.75, 1.0, 0.8), LightThreads.petal(kind))
 

@@ -5387,12 +5387,12 @@ msgid "Нитки кончились: нужна катушка"
 msgstr "İplik bitti: makara lazım"
 
 #: scripts/core/atelier.gd
-msgid "Ниток хватает на весь рисунок"
-msgstr "İplik bütün desene yetiyor"
+msgid "Ниток хватает на все наряды и шапку"
+msgstr "İplik bütün kıyafetlere ve şapkaya yetiyor"
 
 #: scripts/core/atelier.gd
-msgid "Ниток хватает на все наряды"
-msgstr "İplik bütün kıyafetlere yetiyor"
+msgid "Ниток хватает на рисунок и шапку"
+msgstr "İplik desene ve şapkaya yetiyor"
 
 #: scripts/core/atelier.gd
 msgid "Нужно %d рыбок, а у тебя %d"
@@ -5405,6 +5405,10 @@ msgstr "Balıklar düşülmedi — bir daha dene"
 #: scripts/core/atelier.gd
 msgid "Такой блестящей нитки нет"
 msgstr "Böyle bir simli iplik yok"
+
+#: scripts/core/atelier.gd
+msgid "бантик"
+msgstr "fiyonk"
 
 #: scripts/core/atelier.gd
 msgid "белая"
@@ -5463,8 +5467,16 @@ msgid "изумрудная"
 msgstr "zümrüt iplik"
 
 #: scripts/core/atelier.gd
+msgid "колпак"
+msgstr "büyücü şapkası"
+
+#: scripts/core/atelier.gd
 msgid "коричневый"
 msgstr "kahverengi"
+
+#: scripts/core/atelier.gd
+msgid "корона"
+msgstr "taç"
 
 #: scripts/core/atelier.gd
 #: scripts/ui/clockwork_panel.gd
@@ -5567,6 +5579,10 @@ msgstr "eflatun"
 #: scripts/core/atelier.gd
 msgid "цветок"
 msgstr "çiçek"
+
+#: scripts/core/atelier.gd
+msgid "цветочек"
+msgstr "küçük çiçek"
 
 #: scripts/core/atelier.gd
 msgid "чёрный"
@@ -14356,6 +14372,10 @@ msgstr "Farenin sağ tuşu — karenin dikişini sök."
 msgid "Цвет: %s"
 msgstr "Renk: %s"
 
+#: scripts/ui/atelier_editor.gd
+msgid "Шапка сидит на голове котика, между ушками. Она одна на все наряды, нитки — общие."
+msgstr "Şapka kedinin başında, kulaklarının arasında durur. Bütün kıyafetler için tek şapka; iplikler ortak."
+
 #: scripts/ui/chat_panel.gd
 msgid ". Выбери фразу:"
 msgstr ". Bir cümle seç:"
@@ -17870,6 +17890,10 @@ msgid "Вышей свой рисунок на грудке котика. Одн
 msgstr "Kedinin göğsüne kendi desenini işle. Bir iplik — bir kare. Kareyi boyamak bedava, sökersen iplik geri gelir."
 
 #: scripts/ui/main_menu.gd
+msgid "Вышей шапку котику. Одна нитка — одна клетка. Перекрасить клетку — даром, распороть — нитка вернётся."
+msgstr "Kedine bir şapka işle. Bir iplik — bir kare. Kareyi boyamak bedava, sökersen iplik geri gelir."
+
+#: scripts/ui/main_menu.gd
 msgid "Вышивай по точкам: осталось %d."
 msgstr "Noktalara göre işle: %d kaldı."
 
@@ -18447,6 +18471,10 @@ msgid "Распороть всё"
 msgstr "Hepsini sök"
 
 #: scripts/ui/main_menu.gd
+msgid "Распороть шапку"
+msgstr "Şapkayı sök"
+
+#: scripts/ui/main_menu.gd
 msgid "Рассвет смены %d · %s"
 msgstr "Gün %d şafağı · %s"
 
@@ -18658,6 +18686,18 @@ msgstr "Sohbet “Ayarlar”da “Çevrimiçi sohbet” düğmesiyle kısıtlan�
 #: scripts/ui/main_menu.gd
 msgid "Чат по сети: %s"
 msgstr "Çevrimiçi sohbet: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Шапка"
+msgstr "Şapka"
+
+#: scripts/ui/main_menu.gd
+msgid "Шапка котика: холст над головой, между ушками. Нажми ещё раз — снова грудка"
+msgstr "Kedinin şapkası: başın üstünde, kulakların arasında bir tuval. Göğse dönmek için yine bas"
+
+#: scripts/ui/main_menu.gd
+msgid "Шапка распорота: её нитки снова свободны."
+msgstr "Şapka söküldü: iplikleri yine boşta."
 
 #: scripts/ui/main_menu.gd
 msgid "Этот файл не читается: его можно только удалить."

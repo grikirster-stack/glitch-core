@@ -164,6 +164,7 @@ func _start() -> void:
 		# Свой рисунок из ателье (ADR-010) — тоже из профиля и тоже не в проверках: рисунок
 		# игрока не должен попадать в их кадры. С ним — нитки света (LightThreads) и блестящие.
 		player.threads = Atelier.read_light()
+		player.set_hat(Atelier.read_hat())   # шапка (ADR-010, А4) — та же, что в ателье
 		player.set_chest(Atelier.read(), player.threads, Atelier.read_shine())
 		# Наряд работникам (ADR-010, А4): вышивка на фартуках работников героя. В сетевой игре его
 		# же потом кладёт NetPlayers._dress_own — тот, что ушёл хосту в приветствии.
@@ -657,6 +658,8 @@ func _net_boot() -> bool:
 		Net.local_profile["shine"] = Atelier.read_shine()
 	if not Net.local_profile.has("crew"):
 		Net.local_profile["crew"] = Atelier.encode(Atelier.crew_cells())
+	if not Net.local_profile.has("hat"):
+		Net.local_profile["hat"] = Atelier.encode_hat(Atelier.read_hat())
 	_net_session_args()
 	if _net.has("join_ip") and not Net.is_client():
 		Net.session_started.connect(_on_net_joined, CONNECT_ONE_SHOT)

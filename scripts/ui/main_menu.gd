@@ -246,6 +246,7 @@ func _publish_profile() -> void:
 	Net.local_profile["light"] = Atelier.read_light(profile_path)   # нитки света на рисунке
 	Net.local_profile["shine"] = Atelier.read_shine(profile_path)   # блестящие нитки на нём
 	Net.local_profile["crew"] = Atelier.encode(Atelier.crew_cells(profile_path))   # наряд работникам
+	Net.local_profile["hat"] = Atelier.encode_hat(Atelier.read_hat(profile_path))   # шапка (ADR-010, А4)
 
 
 ## «Случайно» — котик из того, что уже есть (купленное и бесплатное).
@@ -747,9 +748,14 @@ const ATELIER_SIDE_W: float = 340.0
 const ATELIER_NOTE_H: float = 72.0
 ## Подпись кнопки схемы, пока схема не выбрана.
 const GUIDE_OFFER: String = "Вышить по схеме"   # i18n: таблица
-## Схема для вышивки на холсте: номер в Atelier.GUIDES, −1 — без схемы.
+## Схема для вышивки на холсте: номер в Atelier.GUIDES, −1 — без схемы. Вышивают шапку — номер в
+## Atelier.HAT_GUIDES.
 var atelier_guide_button: Button
 var atelier_guide: int = -1
+## Шапка (ADR-010, А4, § 7д): кнопка на сцене с котиком, под блёсткой, — какой холст на экране.
+## Шапку вышивают — кнопка в цвете акцента. Подпись экрана говорит, что вышивают.
+var atelier_hat_button: Button
+var atelier_intro_label: Label
 ## Наряды про запас (ADR-010, А3б; #1335): кнопки «1 · 2 · 3» на сцене с котиком, справа от
 ## него, — колонка от них не растёт. Открытый наряд — надеть; «+» — следующий за рыбки: первое
 ## нажатие называет цену, второе покупает. Подпись под кнопками — какой наряд на котике.
@@ -780,13 +786,15 @@ var atelier_shine_noted: int = -1
 ## Значок блёстки и ширина подписи под ней: подпись не заходит на котика.
 const SHINE_ICON: Color = Color("#FFE07A")
 const SHINE_LABEL_W: float = 118.0
+## Подпись экрана ателье: что вышивают — рисунок на грудке или шапку (ADR-010, А4).
+const ATELIER_INTRO: String = "Вышей свой рисунок на грудке котика. Одна нитка — одна клетка. Перекрасить клетку — даром, распороть — нитка вернётся."   # i18n: таблица
+const ATELIER_INTRO_HAT: String = "Вышей шапку котику. Одна нитка — одна клетка. Перекрасить клетку — даром, распороть — нитка вернётся."   # i18n: таблица
 
 
 func _build_atelier_screen() -> void:
 	var page: VBoxContainer = _net_page("Ателье")
 	screens["atelier"] = page
-	_dim_note(page, "Вышей свой рисунок на грудке котика. Одна нитка — одна клетка. "
-			+ "Перекрасить клетку — даром, распороть — нитка вернётся.")
+	atelier_intro_label = _dim_note(page, ATELIER_INTRO)
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 24)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -855,6 +863,16 @@ func _build_atelier_screen() -> void:
 	atelier_shine_label.position = Vector2(0.0, OUTFIT_BTN + 4.0)
 	atelier_shine_label.size = Vector2(SHINE_LABEL_W, 44.0)
 	stage.add_child(atelier_shine_label)
+	# Шапка (ADR-010, А4): кнопка под подписью блёстки — какой холст вышивают. Сцена от неё не растёт.
+	atelier_hat_button = _button("Шапка")
+	atelier_hat_button.custom_minimum_size = Vector2.ZERO
+	atelier_hat_button.clip_text = true
+	atelier_hat_button.add_theme_font_size_override("font_size", UI.FONT["small"])
+	atelier_hat_button.position = Vector2(0.0, OUTFIT_BTN + 50.0)
+	atelier_hat_button.size = Vector2(SHINE_LABEL_W, 30.0)
+	atelier_hat_button.tooltip_text = "Шапка котика: холст над головой, между ушками. Нажми ещё раз — снова грудка"
+	atelier_hat_button.pressed.connect(atelier_hat_press)
+	stage.add_child(atelier_hat_button)
 	atelier_threads_label = make_label("", 17, Color(0.9, 0.93, 1.0))
 	side.add_child(atelier_threads_label)
 	atelier_fish_label = make_label("", 16, Color(1.0, 0.85, 0.55))
@@ -896,7 +914,7 @@ func show_atelier() -> void:
 	atelier_shine_note = ""
 	atelier_guide = -1
 	atelier_editor.guide = PackedByteArray()
-	atelier_editor.load_profile(profile_path)
+	atelier_editor.load_profile(profile_path)   # холст — снова грудка
 	atelier_light = atelier_editor.light
 	atelier_shine = atelier_editor.shine
 	atelier_crew = Atelier.crew(profile_path)
@@ -920,28 +938,33 @@ func refresh_atelier() -> void:
 	var price: int = Atelier.price_for(bought)
 	var wear: Vector2i = Atelier.outfit_state(profile_path)
 	var opened: int = wear.x
-	atelier_buy_button.visible = total < Atelier.CELLS * opened
+	var hat_mode: bool = atelier_editor.hat_mode
+	atelier_buy_button.visible = total < Atelier.threads_cap(opened)
 	atelier_buy_button.disabled = fish < price
 	atelier_buy_button.text = tr("Катушка: +%d ниток за %d рыбок") % [Atelier.SPOOL, price] if fish >= price \
 			else tr("Катушка — %d рыбок (есть %d)") % [price, fish]
 	atelier_clear_button.disabled = Atelier.used(cells) == 0
-	atelier_clear_button.text = tr("Точно распороть?") if atelier_clear_armed else tr("Распороть всё")
+	atelier_clear_button.text = tr("Точно распороть?") if atelier_clear_armed \
+			else (tr("Распороть шапку") if hat_mode else tr("Распороть всё"))
 	# Без схемы кнопка зовёт её взять: «Схема: нет» новичку ничего не обещает.
-	atelier_guide_button.text = tr("Схема: %s") % Atelier.guide_title(atelier_guide) if atelier_guide >= 0 \
+	atelier_guide_button.text = tr("Схема: %s") % _atelier_guide_title(atelier_guide) if atelier_guide >= 0 \
 			else tr(GUIDE_OFFER)
+	# Шапка (ADR-010, А4): кнопка в цвете акцента, пока вышивают её; подпись экрана — про неё.
+	_style_outfit(atelier_hat_button, hat_mode)
+	atelier_intro_label.text = ATELIER_INTRO_HAT if hat_mode else ATELIER_INTRO
 	# Сказать нечего: со схемой — сколько по ней осталось; без неё, когда на катушку не
 	# хватает, — откуда берутся рыбки.
 	var note: String = atelier_editor.last_note
 	if note == "" and atelier_guide >= 0:
 		var left: int = Atelier.guide_left(cells, atelier_editor.guide)
 		note = tr("Вышивай по точкам: осталось %d.") % left if left > 0 \
-				else tr("Схема «%s» вышита!") % Atelier.guide_title(atelier_guide)
+				else tr("Схема «%s» вышита!") % _atelier_guide_title(atelier_guide)
 	elif note == "" and atelier_buy_button.visible and fish < price:
 		note = tr("Рыбки дают за задания котиков, птиц и ночи.")
 	atelier_note_label.text = note
 	_refresh_outfits(opened, wear.y)
 	_refresh_shine(fish)
-	_refresh_stitch(cells)
+	_refresh_stitch(atelier_editor.chest_now(), atelier_editor.hat_now())
 
 
 ## Слова о блестящей нитке устарели: выбрали цвет с другой ниткой или в ателье сделали что-то
@@ -1062,7 +1085,7 @@ func atelier_shine_press() -> void:
 		else:
 			atelier_editor.shine = Atelier.read_shine(profile_path)
 			atelier_shine = atelier_editor.shine
-			note = ShineThreads.granted_text(kind, atelier_editor.cells)
+			note = ShineThreads.granted_text(kind, atelier_editor.chest_now())
 			if wallet_label != null:
 				wallet_label.text = tr("Рыбки: %d — за задания котиков, птиц и ночи") % Profile.read_fish(profile_path)
 	atelier_editor.last_note = note
@@ -1090,18 +1113,21 @@ func atelier_crew_press() -> void:
 	refresh_atelier()
 
 
-## Котики в превью меню носят рисунок: тот, что в профиле, или тот, что сейчас в редакторе.
-## Нитки света на нём светятся и в меню, блестящие — блестят. Без клеток (экран открыт, «Готово»)
-## читает профиль — и рисунок, и нитки; на каждую вышитую клетку за нитками на диск не ходит.
-func _refresh_stitch(cells: PackedByteArray = PackedByteArray()) -> void:
+## Котики в превью меню носят рисунок и шапку: те, что в профиле, или те, что сейчас в редакторе.
+## Нитки света на них светятся и в меню, блестящие — блестят. Без клеток (экран открыт, «Готово»)
+## читает профиль — и рисунок, и шапку, и нитки; на каждую вышитую клетку за нитками на диск не ходит.
+func _refresh_stitch(cells: PackedByteArray = PackedByteArray(), hat: PackedByteArray = PackedByteArray()) -> void:
 	if cells.is_empty():
 		cells = Atelier.read(profile_path)
+		hat = Atelier.read_hat(profile_path)
 		atelier_light = Atelier.read_light(profile_path)
 		atelier_shine = Atelier.read_shine(profile_path)
 	var runs: Array = Atelier.runs(cells, atelier_light, atelier_shine)
+	var hat_runs: Array = Atelier.hat_runs(hat, atelier_light, atelier_shine)
 	for p in [preview, hero_preview, atelier_preview]:
 		if p != null:
 			(p as AvatarPreview).chest = runs
+			(p as AvatarPreview).hat = hat_runs
 			(p as AvatarPreview).look = _shown_look()
 
 
@@ -1116,13 +1142,32 @@ func atelier_buy() -> void:
 		wallet_label.text = tr("Рыбки: %d — за задания котиков, птиц и ночи") % Profile.read_fish(profile_path)
 
 
+## Имя схемы k на языке игрока: шапки, пока вышивают шапку, иначе — схемы грудки.
+func _atelier_guide_title(k: int) -> String:
+	return Atelier.hat_guide_title(k) if atelier_editor.hat_mode else Atelier.guide_title(k)
+
+
+## «Шапка» (ADR-010, А4): холст шапки на экране — или снова грудка. Вышитое — в профиле, схема снята.
+func atelier_hat_press() -> void:
+	atelier_clear_armed = false
+	atelier_outfit_armed = false
+	atelier_guide = -1
+	atelier_editor.set_hat_mode(not atelier_editor.hat_mode)
+	refresh_atelier()
+
+
 ## «Схема»: следующая схема для вышивки по кругу, после последней — без схемы. Схема —
-## только канва из точек: ни ниток, ни рыбок не берёт и в профиль не пишется.
+## только канва из точек: ни ниток, ни рыбок не берёт и в профиль не пишется. Вышивают шапку —
+## схемы шапок.
 func atelier_next_guide() -> void:
+	var hat_mode: bool = atelier_editor.hat_mode
 	atelier_guide += 1
-	if atelier_guide >= Atelier.guide_count():
+	if atelier_guide >= (Atelier.hat_guide_count() if hat_mode else Atelier.guide_count()):
 		atelier_guide = -1
-	atelier_editor.guide = Atelier.guide_cells(atelier_guide) if atelier_guide >= 0 else PackedByteArray()
+	if atelier_guide < 0:
+		atelier_editor.guide = PackedByteArray()
+	else:
+		atelier_editor.guide = Atelier.hat_guide_cells(atelier_guide) if hat_mode else Atelier.guide_cells(atelier_guide)
 	atelier_editor.last_note = ""
 	atelier_clear_armed = false
 	refresh_atelier()
@@ -1137,7 +1182,8 @@ func atelier_clear() -> void:
 		return
 	atelier_clear_armed = false
 	atelier_editor.clear_all()
-	atelier_editor.last_note = tr("Распорото: все нитки снова свободны.")
+	atelier_editor.last_note = tr("Шапка распорота: её нитки снова свободны.") if atelier_editor.hat_mode \
+			else tr("Распорото: все нитки снова свободны.")
 	refresh_atelier()
 
 
@@ -2234,6 +2280,8 @@ class AvatarPreview extends Node2D:
 	var look: int = 0
 	## Свой рисунок из ателье: полоски Atelier.runs (пусто — рисунка нет).
 	var chest: Array = []
+	## Шапка из ателье (ADR-010, А4): полоски Atelier.hat_runs.
+	var hat: Array = []
 	## Котик не вертится (экран ателье: рисунок сверяют с холстом, а холст не зеркалят).
 	var still: bool = false
 	var t: float = 0.0
@@ -2247,7 +2295,7 @@ class AvatarPreview extends Node2D:
 
 	func _draw() -> void:
 		_pose.look = look
-		Avatar.draw(self, _pose.body_layout(), look, {"breath": t, "stitch": chest})
+		Avatar.draw(self, _pose.body_layout(), look, {"breath": t, "stitch": chest, "hat_stitch": hat})
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_PREDELETE and is_instance_valid(_pose):
@@ -3228,6 +3276,15 @@ func _lobby_stitch(e: Dictionary) -> Array:
 	return Atelier.runs(Atelier.decode(String(e.get("chest", ""))), int(e.get("light", 0)), int(e.get("shine", 0)))
 
 
+## Шапка из ателье на котике игрока в лобби (ADR-010, А4) — как рисунок.
+func _lobby_hat(e: Dictionary) -> Array:
+	if not Net.patterns_on():
+		return []
+	if int(e.get("peer", 0)) != Net.my_id() and not show_patterns:
+		return []
+	return Atelier.hat_runs(Atelier.decode_hat(String(e.get("hat", ""))), int(e.get("light", 0)), int(e.get("shine", 0)))
+
+
 func _lobby_row(e: Dictionary, rdy: bool) -> HBoxContainer:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
@@ -3237,6 +3294,7 @@ func _lobby_row(e: Dictionary, rdy: bool) -> HBoxContainer:
 	var pv: AvatarPreview = AvatarPreview.new()
 	pv.look = int(e["look"]) & 0xFFFF
 	pv.chest = _lobby_stitch(e)
+	pv.hat = _lobby_hat(e)
 	pv.scale = Vector2(LOBBY_PREVIEW_SCALE, LOBBY_PREVIEW_SCALE)
 	pv.position = Vector2(28, 62 - Avatar.SIZE.y * 0.5 * LOBBY_PREVIEW_SCALE - 4.0)
 	stage.add_child(pv)

@@ -1748,6 +1748,7 @@ class Runner extends Node:
 		_check_outfits(atelier, path)
 		_check_shine(atelier, path)
 		_check_crew(atelier, path)
+		_check_hat(atelier, path)
 		get_tree().root.get_node("Net").local_profile = net_profile0
 		DirAccess.remove_absolute(path)
 
@@ -1872,6 +1873,101 @@ class Runner extends Node:
 				and int(menu._lobby_stitch({"peer": net.my_id(), "chest": "4".repeat(int(atelier.CELLS))})[0][5]) == 0,
 				str(net.local_profile.get("shine", -1)))
 		menu.queue_free()
+
+	## Шапка (ADR-010, А4, § 7д): кнопка «Шапка» на сцене с котиком, под подписью блёстки, — холст шапки
+	## 8 × 4 на экране; вышитое — в профиле и на котике в превью; схемы шапок; ещё раз — снова грудка;
+	## катушки продаются и на шапку; «Готово» — шапка в профиле для сети и в лобби. Страница не растёт.
+	## Профиль path — после наряда хозяйства: два наряда, носится первый.
+	func _check_hat(atelier: GDScript, path: String) -> void:
+		var cfg: ConfigFile = ConfigFile.new()
+		Profile.fetch(cfg, path)
+		cfg.set_value("atelier", "spools", 20)   # ниток хватает на всё: проверка — не про катушки
+		Profile.store(cfg, path)
+		var menu = load(MENU_SCENE).instantiate()
+		menu.set("profile_path", path)
+		menu.set("compact", 0)
+		add_child(menu)
+		menu.atelier_button.pressed.emit()
+		var page: Control = menu.screens["atelier"]
+		var tall0: float = page.get_combined_minimum_size().y
+		var wide0: float = page.get_combined_minimum_size().x
+		var hb: Button = menu.atelier_hat_button
+		var ed = menu.atelier_editor
+		var sl: Label = menu.atelier_shine_label
+		var chest0: PackedByteArray = ed.cells.duplicate()
+		_ok("шапка: кнопка «Шапка» на сцене с котиком, под подписью блёстки; на экране — холст грудки",
+				hb.is_visible_in_tree() and hb.text == "Шапка" and hb.get_parent() == menu.atelier_shine_button.get_parent()
+				and hb.position.y >= sl.position.y + sl.size.y - 0.5
+				and hb.get_rect().end.y <= (hb.get_parent() as Control).custom_minimum_size.y + 0.5
+				and not ed.hat_mode and ed.cells.size() == int(atelier.CELLS) and not hb.has_theme_stylebox_override("normal"),
+				str(hb.get_rect()))
+		hb.pressed.emit()
+		var grid: Rect2 = ed.grid_rect()
+		_ok("нажали — холст шапки 8 × 4, кнопка в цвете акцента, подпись экрана и «Распороть» — про шапку; страница не выросла",
+				ed.hat_mode and ed.cells.size() == int(atelier.HAT_CELLS) and is_equal_approx(grid.size.x, 8.0 * ed.CELL)
+				and is_equal_approx(grid.size.y, 4.0 * ed.CELL) and hb.has_theme_stylebox_override("normal")
+				and menu.atelier_intro_label.text.begins_with("Вышей шапку") and menu.atelier_clear_button.text == "Распороть шапку"
+				and ed._hat_label.visible and is_equal_approx(page.get_combined_minimum_size().y, tall0)
+				and is_equal_approx(page.get_combined_minimum_size().x, wide0),
+				"%s, «%s», %.0f × %.0f" % [str(grid), menu.atelier_intro_label.text, page.get_combined_minimum_size().x,
+				page.get_combined_minimum_size().y])
+		ed.press(ed.swatch_rect(6).get_center())
+		ed.press(ed.cell_rect(9).get_center())
+		ed.release()
+		var free_hat: int = int(atelier.hat_threads_here(path)) - int(atelier.used(atelier.read_hat(path)))
+		_ok("вышил клетку шапки: она в профиле, рисунок грудки цел, котик в превью — в шапке, нитки считаются общие",
+				int(atelier.read_hat(path)[9]) == 6 and atelier.read(path) == chest0 and not (menu.atelier_preview.hat as Array).is_empty()
+				and menu.atelier_threads_label.text == "Нитки: свободно %d из %d" % [free_hat, int(atelier.threads(path))],
+				menu.atelier_threads_label.text)
+		var gb: Button = menu.atelier_guide_button
+		var seen: Array = []
+		for k in int(atelier.hat_guide_count()) + 1:
+			gb.pressed.emit()
+			seen.append(gb.text)
+		_ok("схемы шапок: корона, бантик, колпак, цветочек — и снова «Вышить по схеме»",
+				seen == ["Схема: корона", "Схема: бантик", "Схема: колпак", "Схема: цветочек", "Вышить по схеме"]
+				and (ed.guide as PackedByteArray).is_empty(), str(seen))
+		hb.pressed.emit()
+		_ok("ещё раз — снова грудка: её рисунок, кнопка как все, «Распороть всё»; шапка в профиле цела",
+				not ed.hat_mode and ed.cells == chest0 and not hb.has_theme_stylebox_override("normal")
+				and menu.atelier_clear_button.text == "Распороть всё" and int(atelier.read_hat(path)[9]) == 6
+				and menu.atelier_intro_label.text.begins_with("Вышей свой рисунок") and not ed._hat_label.visible
+				and not (menu.atelier_preview.hat as Array).is_empty())
+		# Катушки — и на шапку: ниток на все наряды мало, пока не хватает на её 32 клетки.
+		var opened: int = int(atelier.outfits(path))
+		var cap: int = (int(atelier.threads_cap(opened)) - int(atelier.GIFT)) / int(atelier.SPOOL)
+		Profile.fetch(cfg, path)
+		cfg.set_value("atelier", "spools", cap - 4)
+		Profile.store(cfg, path)
+		menu.refresh_atelier()
+		var sold: bool = menu.atelier_buy_button.visible
+		Profile.fetch(cfg, path)
+		cfg.set_value("atelier", "spools", cap)
+		Profile.store(cfg, path)
+		menu.refresh_atelier()
+		_ok("катушки продаются и на шапку: ниток на все наряды — кнопка катушки есть; на наряды и шапку — нет",
+				sold and not menu.atelier_buy_button.visible, "катушек до %d" % cap)
+		menu.atelier_done()
+		var net: Node = get_tree().root.get_node("Net")
+		var lobby_hat: Array = menu._lobby_hat({"peer": net.my_id(), "hat": "6".repeat(int(atelier.HAT_CELLS))})
+		_ok("«Готово» — шапка в профиле для сети, на котике главного экрана и в лобби",
+				String(net.local_profile.get("hat", "")) == atelier.encode_hat(atelier.read_hat(path))
+				and not (menu.preview.hat as Array).is_empty() and not lobby_hat.is_empty(),
+				String(net.local_profile.get("hat", "")))
+		menu.queue_free()
+		# Телефон: та же кнопка на сцене, страница влезает.
+		var phone = load(MENU_SCENE).instantiate()
+		phone.set("profile_path", path)
+		phone.set("compact", 1)
+		add_child(phone)
+		phone.show_screen("hero")
+		phone.atelier_button.pressed.emit()
+		phone.atelier_hat_button.pressed.emit()
+		_ok("телефон: «Шапка» на сцене ателье — холст шапки, страница влезает", phone.atelier_editor.hat_mode
+				and phone.atelier_hat_button.is_visible_in_tree() and float(phone.menu_scale) >= 0.6,
+				"масштаб %.2f" % float(phone.menu_scale))
+		phone.atelier_done()
+		phone.queue_free()
 
 	## Наряд хозяйства (ADR-010, А4, § 7в; #1350): кнопка «Хозяйству» под нарядами — по кругу
 	## «нет → 1 → 2 → нет»; выбор — в профиле и в профиле для сети. Профиль path — после блёсток:

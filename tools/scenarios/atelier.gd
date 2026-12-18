@@ -4,7 +4,8 @@ extends ScenarioBase
 ##    пустой холст; туда и обратно без потерь;
 ##  * нитки: первая катушка в подарок; новая клетка берёт нитку, перекрасить — даром, распороть —
 ##    нитка возвращается; без ниток клетка не вышивается; катушка стоит 10, 15, 20… рыбок, без
-##    рыбок кошелёк цел; на весь холст хватает шести купленных катушек — седьмую не продают;
+##    рыбок кошелёк цел; на весь холст хватает шести купленных катушек, дальше катушки — на шапку
+##    (А4, § 7д; сама шапка — сценарий atelier_hat);
 ##  * профиль: рисунок и катушки пишутся рядом с рыбками и ником и ничего не стирают;
 ##  * схемы для вышивки: каждая — холст из цветов палитры, имена разные; первая — по ниткам
 ##    подарка и трёх катушек; остаток по схеме считает только клетки, вышитые её цветом;
@@ -17,7 +18,8 @@ extends ScenarioBase
 ##    хозяина маски по нику;
 ##  * наряды про запас (А3б, #1335): у всех один наряд; второй — за 100 рыбок, третий — за 200,
 ##    четвёртого нет; без рыбок не купить; надеть другой — рисунок прежнего цел в своей ячейке;
-##    нитки общие — клетки других нарядов держат свои нитки; катушки продаются до 13 и до 20;
+##    нитки общие — клетки других нарядов держат свои нитки; катушки продаются до 17 и до 24 —
+##    на все холсты нарядов и на шапку;
 ##    старый профиль без нарядов — один наряд, его рисунок — chest.
 
 const TMP: String = "user://atelier_scn.cfg"
@@ -97,15 +99,15 @@ func _threads() -> void:
 	Profile.add_fish(1000, _path)
 	var prices: Array = []
 	var bought: int = 0
-	while Atelier.can_buy(_path) and bought < 20:
+	while Atelier.can_buy(_path) and bought < 6:
 		prices.append(Atelier.spool_price(_path))
 		if Atelier.buy_spool(_path) != "":
 			break
 		bought += 1
 	var paid: int = 1000 - Profile.read_fish(_path)
-	ok("катушка — восемь ниток за 10, 15, 20… рыбок; на весь холст хватает шести — седьмую не продают",
+	ok("катушка — восемь ниток за 10, 15, 20… рыбок; на весь холст хватает шести, дальше катушки — на шапку",
 			prices == [10, 15, 20, 25, 30, 35] and bought == 6 and paid == 135 and Atelier.threads(_path) == Atelier.CELLS
-			and Atelier.buy_spool(_path) != "" and Profile.read_fish(_path) == 865,
+			and Atelier.can_buy(_path) and Atelier.spool_price(_path) == 40 and Profile.read_fish(_path) == 865,
 			"цены %s, заплачено %d, ниток %d" % [str(prices), paid, Atelier.threads(_path)])
 	var all_ok: bool = true
 	for i in Atelier.CELLS:
@@ -310,15 +312,16 @@ func _outfits() -> void:
 			Atelier.threads(path) == Atelier.GIFT and Atelier.others_used(path) == 32
 			and Atelier.threads_here(path) == 0 and Atelier.paint(second, 0, 6, path).contains("катушка"),
 			"ниток %d, у других %d" % [Atelier.threads(path), Atelier.others_used(path)])
-	# Катушки до 13: шесть на первый холст, семь — на второй.
+	# Катушки до 17: шесть на первый холст, семь — на второй, четыре — на шапку.
 	var prices: Array = []
 	while Atelier.can_buy(path) and prices.size() < 30:
 		prices.append(Atelier.spool_price(path))
 		if Atelier.buy_spool(path) != "":
 			break
-	ok("с двумя нарядами катушек — до 13: 10, 15 … 70 рыбок; на оба холста ниток ровно хватает",
-			prices.size() == 13 and int(prices[0]) == 10 and int(prices[12]) == 70 and Atelier.threads(path) == 2 * Atelier.CELLS
-			and not Atelier.can_buy(path) and Atelier.buy_spool(path).contains("все наряды"), str(prices))
+	ok("с двумя нарядами катушек — до 17: 10, 15 … 90 рыбок; на оба холста и шапку ниток ровно хватает",
+			prices.size() == 17 and int(prices[0]) == 10 and int(prices[16]) == 90
+			and Atelier.threads(path) == 2 * Atelier.CELLS + Atelier.HAT_CELLS
+			and not Atelier.can_buy(path) and Atelier.buy_spool(path).contains("все наряды и шапку"), str(prices))
 	var star: PackedByteArray = Atelier.guide_cells(1)
 	var fails: int = 0
 	for i in Atelier.CELLS:
@@ -330,7 +333,7 @@ func _outfits() -> void:
 	var back: PackedByteArray = Atelier.wear(0, second, path)
 	ok("надеть первый — снова сердечко, звезда ждёт во второй ячейке", back == heart and Atelier.read(path) == heart
 			and Atelier.outfit(path) == 0 and Atelier.wardrobe(path)[1] == star)
-	# Третий наряд — 200; четвёртого нет; катушек — до 20.
+	# Третий наряд — 200; четвёртого нет; катушек — до 24.
 	var third: String = Atelier.buy_outfit(path)
 	var fourth: String = Atelier.buy_outfit(path)
 	var more: int = 0
@@ -338,9 +341,9 @@ func _outfits() -> void:
 		if Atelier.buy_spool(path) != "":
 			break
 		more += 1
-	ok("третий наряд — за 200 рыбок, четвёртого нет; катушек всего 20 — на три холста",
-			third == "" and Atelier.outfits(path) == 3 and fourth != "" and Atelier.spools(path) == 20 and more == 7
-			and Atelier.threads(path) == 3 * Atelier.CELLS and Atelier.outfit_price(path) == 0,
+	ok("третий наряд — за 200 рыбок, четвёртого нет; катушек всего 24 — на три холста и шапку",
+			third == "" and Atelier.outfits(path) == 3 and fourth != "" and Atelier.spools(path) == 24 and more == 7
+			and Atelier.threads(path) == 3 * Atelier.CELLS + Atelier.HAT_CELLS and Atelier.outfit_price(path) == 0,
 			"%s | %s, катушек %d" % [third, fourth, Atelier.spools(path)])
 	# Старая версия игры пишет только chest: носимый наряд берётся из него.
 	var cfg: ConfigFile = ConfigFile.new()

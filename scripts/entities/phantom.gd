@@ -2214,14 +2214,14 @@ func _net_reveal() -> void:
 ## Рисунок из ателье на маске — тот же, что у товарища, чей облик взят: иначе двойника
 ## выдавала бы пустая грудка. У хоста маска — сам герой; у клиента его ищут по нику (ники
 ## в игре разные). Что зритель видит на товарище, то и на двойнике: скрытый рисунок скрыт.
-func _mask_stitch() -> Array:
+func _mask_stitch(key: String = "_chest_runs") -> Array:
 	var who: Node = _net_mask if is_instance_valid(_net_mask) else null
 	if who == null:
 		for h in Game.players:
 			if is_instance_valid(h) and String(h.get("nick")) == nick:
 				who = h
 				break
-	var runs = who.get("_chest_runs") if who != null else null
+	var runs = who.get(key) if who != null else null
 	return runs if runs is Array else []
 
 
@@ -2610,6 +2610,7 @@ func _draw_doppel() -> void:
 	Avatar.draw(self, lay, lk, {"breath": t, "impostor": true, "outfit": BiomeStyle.outfit(World.biome),
 			"lit": sin(t * rate) > 0.1, "tint": STUN_TINT, "tint_k": 0.55 if stun > 0.0 else 0.0, "shadow": false,
 			"stitch": _mask_stitch() if masked else lay.get("stitch", []),
+			"hat_stitch": _mask_stitch("_hat_runs") if masked else lay.get("hat_stitch", []),   # шапка (ADR-010, А4)
 			"amb": SkyBackdrop.ambient(Game.daylight())})
 	if NetTeam.lamp_state(self) == NetTeam.Lamp.RED:   # СЕТЬ (MP-J): на перекличке — красный
 		Avatar.draw_rollcall(self, lay, false)
@@ -2649,4 +2650,7 @@ func _hero_layout() -> Dictionary:
 	var runs = hero.get("_chest_runs") if hero != null and is_instance_valid(hero) else null
 	# Ключ свой, "stitch": "chest" в раскладке уже занят прямоугольником грудки.
 	lay["stitch"] = runs if runs is Array else []
+	# И шапку из ателье (ADR-010, А4): котик в шапке и двойник без неё — тоже подсказка.
+	var hat_runs = hero.get("_hat_runs") if hero != null and is_instance_valid(hero) else null
+	lay["hat_stitch"] = hat_runs if hat_runs is Array else []
 	return lay

@@ -5387,12 +5387,12 @@ msgid "Нитки кончились: нужна катушка"
 msgstr "Out of thread: you need a spool"
 
 #: scripts/core/atelier.gd
-msgid "Ниток хватает на весь рисунок"
-msgstr "You have enough thread for the whole design"
+msgid "Ниток хватает на все наряды и шапку"
+msgstr "You have enough thread for all outfits and the hat"
 
 #: scripts/core/atelier.gd
-msgid "Ниток хватает на все наряды"
-msgstr "You have enough thread for all outfits"
+msgid "Ниток хватает на рисунок и шапку"
+msgstr "You have enough thread for the design and the hat"
 
 #: scripts/core/atelier.gd
 msgid "Нужно %d рыбок, а у тебя %d"
@@ -5405,6 +5405,10 @@ msgstr "The fish were not spent — try again"
 #: scripts/core/atelier.gd
 msgid "Такой блестящей нитки нет"
 msgstr "There is no such sparkly thread"
+
+#: scripts/core/atelier.gd
+msgid "бантик"
+msgstr "bow"
 
 #: scripts/core/atelier.gd
 msgid "белая"
@@ -5463,8 +5467,16 @@ msgid "изумрудная"
 msgstr "emerald thread"
 
 #: scripts/core/atelier.gd
+msgid "колпак"
+msgstr "wizard hat"
+
+#: scripts/core/atelier.gd
 msgid "коричневый"
 msgstr "brown"
+
+#: scripts/core/atelier.gd
+msgid "корона"
+msgstr "crown"
 
 #: scripts/core/atelier.gd
 #: scripts/ui/clockwork_panel.gd
@@ -5567,6 +5579,10 @@ msgstr "purple"
 #: scripts/core/atelier.gd
 msgid "цветок"
 msgstr "flower"
+
+#: scripts/core/atelier.gd
+msgid "цветочек"
+msgstr "little flower"
 
 #: scripts/core/atelier.gd
 msgid "чёрный"
@@ -14356,6 +14372,10 @@ msgstr "Right mouse button — unpick a square."
 msgid "Цвет: %s"
 msgstr "Color: %s"
 
+#: scripts/ui/atelier_editor.gd
+msgid "Шапка сидит на голове котика, между ушками. Она одна на все наряды, нитки — общие."
+msgstr "The hat sits on your kitty's head, between the ears. One hat for all outfits; the threads are shared."
+
 #: scripts/ui/chat_panel.gd
 msgid ". Выбери фразу:"
 msgstr ". Pick a phrase:"
@@ -17870,6 +17890,10 @@ msgid "Вышей свой рисунок на грудке котика. Одн
 msgstr "Stitch your own design on your kitty's chest. One thread — one square. Recoloring a square is free; unpick it and the thread comes back."
 
 #: scripts/ui/main_menu.gd
+msgid "Вышей шапку котику. Одна нитка — одна клетка. Перекрасить клетку — даром, распороть — нитка вернётся."
+msgstr "Stitch a hat for your kitty. One thread — one square. Recoloring a square is free; unpick it and the thread comes back."
+
+#: scripts/ui/main_menu.gd
 msgid "Вышивай по точкам: осталось %d."
 msgstr "Stitch along the dots: %d left."
 
@@ -18447,6 +18471,10 @@ msgid "Распороть всё"
 msgstr "Unpick everything"
 
 #: scripts/ui/main_menu.gd
+msgid "Распороть шапку"
+msgstr "Unpick the hat"
+
+#: scripts/ui/main_menu.gd
 msgid "Рассвет смены %d · %s"
 msgstr "Dawn of day %d · %s"
 
@@ -18658,6 +18686,18 @@ msgstr "You can limit the chat in “Settings” with the “Online chat” butt
 #: scripts/ui/main_menu.gd
 msgid "Чат по сети: %s"
 msgstr "Online chat: %s"
+
+#: scripts/ui/main_menu.gd
+msgid "Шапка"
+msgstr "Hat"
+
+#: scripts/ui/main_menu.gd
+msgid "Шапка котика: холст над головой, между ушками. Нажми ещё раз — снова грудка"
+msgstr "Kitty's hat: a canvas above the head, between the ears. Press again to go back to the chest"
+
+#: scripts/ui/main_menu.gd
+msgid "Шапка распорота: её нитки снова свободны."
+msgstr "Hat unpicked: its threads are free again."
 
 #: scripts/ui/main_menu.gd
 msgid "Этот файл не читается: его можно только удалить."
