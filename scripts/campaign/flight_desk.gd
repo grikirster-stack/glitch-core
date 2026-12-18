@@ -1,5 +1,7 @@
 extends CanvasLayer
 const Tool = preload("res://scripts/campaign/flight_instrument.gd")
+## Картинки табличек, доски заказов, саней и погрузки — вместо значка-заглушки.
+const Pictures = preload("res://scripts/campaign/flight_pictures.gd")
 
 var mission
 var heading: Label
@@ -146,6 +148,8 @@ func _diagram_height(kind: String) -> float:
 	elif Tool.Crossing.handles(kind): want = 150.0
 	elif kind in ["signal","observe","card","cat","crew","shutter","fault","glass"]: want = 128.0
 	elif kind == "kit": want = 124.0
+	# Своя картинка у таблички, доски, саней и погрузки — места ей как схеме, не как значку.
+	elif is_instance_valid(mission) and Pictures.has(mission.opened,kind): want = DIAGRAM_MIN
 	elif not kind in ["probe","guard","forge"]: want = PLAIN_H
 	# Рядом с кнопками схеме достаётся вся высота окна, кроме заголовка, текста и «Закрыть».
 	var room := shade.size.y-170.0 if wide else shade.size.y*0.42
@@ -515,6 +519,7 @@ class Diagram extends Control:
 					draw_line(p+Vector2(-5,-5),p+Vector2(5,5),Color("#3a1d1d"),3)
 					draw_line(p+Vector2(-5,5),p+Vector2(5,-5),Color("#3a1d1d"),3)
 			return
+		if Pictures.paint(self,key,kind,mid,age,{"brake":m.brake,"found":m.found}): return
 		var icon: int = IDs.I.CHEST if kind in ["order","glass","load","sled"] else IDs.I.LAMP
 		if kind=="cat":
 			# Портрет — тот же котик, что стоит у метки (раньше облик брали из хэша ключа).

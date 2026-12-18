@@ -9,6 +9,7 @@ var max_packet := 0
 func run() -> void:
 	await get_tree().process_frame
 	await _postcard()
+	_pictures()
 	_radio()
 	await _answer_room()
 	await _settle_fit()
@@ -304,6 +305,18 @@ func _desk_buttons() -> Array:
 	for button in m.desk.choices.get_children():
 		if not button.is_queued_for_deletion(): labels.append(button.text)
 	return labels
+
+
+## У каждой таблички, доски заказов, саней, погрузки и пробной тени — своя картинка: раньше
+## окно рисовало значок фонарика или сундука. Следы в лесу («prints») — карта, их рисует Field.
+func _pictures() -> void:
+	var pictures: GDScript = load("res://scripts/campaign/flight_pictures.gd")
+	var missing := []
+	for n in range(1,6):
+		for s in m.ScriptBook.chapter(n).spots:
+			if s.key == "prints" or not s.kind in ["read","order","sled","load","trial"]: continue
+			if pictures == null or not pictures.has(s.key,s.kind): missing.append(s.key)
+	ok("у табличек, доски, саней и погрузки свои картинки", missing.is_empty(), str(missing))
 
 
 ## Ответ пульта не двигает кнопки (#1449): на телефоне лёжа (1600 × 720, ×2,5) после «Не тот…»
