@@ -32,6 +32,13 @@ const WIDE_W := 780.0
 const WIDE_MIN := 600.0
 ## Кнопка под палец выше мышиной.
 const TOUCH_BUTTON_H := 44.0
+## Окно не прыгает под пальцем (#1392). Пока открыта одна станция, строка ответа пульта и всё
+## окно не становятся ниже, чем уже были: раньше ответ вышки «…С флажка А видно: искать надо
+## справа» после шага терял строку, кнопки лабиринта уезжали вверх, и второе «Вниз» попадало в
+## щель или на «Влево»; окно лужи после первой «Короткой» садилось ниже и вставало по центру
+## заново. Новая станция, другой экран или размер интерфейса — меряем заново (_fit).
+var held_status := 0.0
+var held_height := 0.0
 
 
 func _ready() -> void:
@@ -128,6 +135,9 @@ func _diagram_height(kind: String) -> float:
 
 
 func _fit() -> void:
+	held_status = 0.0
+	held_height = 0.0
+	if is_instance_valid(status): status.custom_minimum_size.y = 0.0
 	var sz := get_viewport().get_visible_rect().size
 	var factor := maxf(1.2,UI.ui_scale)
 	if sz.y > sz.x: factor = maxf(factor,sz.x/590.0)
@@ -152,11 +162,12 @@ func _fit_columns() -> void:
 
 func _size_content() -> void:
 	if not is_instance_valid(scroll): return
+	var station: bool = is_instance_valid(mission) and not mission.opened in ["","@journal"]
 	var stack: Control = scroll.get_child(0)
 	var need := stack.get_combined_minimum_size().y+6.0
 	var room := _max_height()
 	# Журнал — длинный текст, его листают: подгоняем только окна станций.
-	if need > room+1.0 and is_instance_valid(mission) and not mission.opened in ["","@journal"]:
+	if need > room+1.0 and station:
 		# Сначала — схема и кнопки рядом (телефон лёжа), и только потом окно мельче.
 		if not wide and drawing.visible and shade.size.x >= WIDE_MIN and shade.size.x > shade.size.y:
 			wide = true
@@ -167,6 +178,8 @@ func _size_content() -> void:
 			shrink *= maxf(0.5,room/need)
 			_fit()
 			return
+	# И окно не становится ниже: CenterContainer поставил бы его по центру заново (#1392).
+	if station: need = maxf(need,held_height)
 	scroll.custom_minimum_size.y = clampf(need,145.0,room)
 
 
@@ -195,6 +208,14 @@ func show_station() -> void:
 func refresh() -> void:
 	var key: String = mission.opened
 	if key == "": return
+	# Та же станция — держим то, что уже стоит на экране: строку ответа и окно (#1392).
+	if key == page and key != "@journal":
+		held_status = maxf(held_status,status.size.y)
+		held_height = maxf(held_height,scroll.size.y)
+	else:
+		held_status = 0.0
+		held_height = 0.0
+	status.custom_minimum_size.y = held_status
 	_size_content.call_deferred()
 	if key == "@journal":
 		# Путевой журнал — на языке игрока: задачи, подсказка и строки глав приходят от хоста
