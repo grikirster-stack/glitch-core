@@ -209,6 +209,15 @@ func _send_add(m) -> void:
 		Net.send(NetCodec.Msg.MACHINE_ADD, payload, id)
 
 
+## Хост: запись постройки m — клиентам заново (MACHINE_ADD; у клиента та же постройка берёт
+## состояние, load_state). Для того, что в хвост net_state не помещается: ники на табличке
+## помощников соседа (KeeperPost). Постройку, которой клиенты ещё не знают, пришлёт обход.
+func resend(m) -> void:
+	if not Net.is_host() or not is_instance_valid(m) or not _machines.values().has(m):
+		return
+	_send_add(m)
+
+
 func _send_del(idx: int) -> void:
 	var payload: PackedByteArray = NetCodec.encode_u32(idx)
 	for id in _peers:

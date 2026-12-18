@@ -11684,6 +11684,10 @@ msgid "В сундуке соседа лежит твоё: %s. Вернёт кн
 msgstr "Komşunun sandığında senin eşyan var: %s. “Benimkini al” geri verir."
 
 #: scripts/machines/keeper_post.gd
+msgid "Помогали строить: {names}"
+msgstr "İnşaata yardım edenler: {names}"
+
+#: scripts/machines/keeper_post.gd
 #: scripts/net/net_lapse.gd
 msgid "Постройка"
 msgstr "Yapı"

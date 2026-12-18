@@ -132,6 +132,13 @@ const C_POST: Color = Color("#8E623E")
 const C_POST_D: Color = Color("#5E3F27")
 const C_BOARD: Color = Color("#E9D7A8")
 const C_PAW: Color = Color("#8E623E")
+## Таблички помощников (ADR-009, К6, § 24): ников на табличке — не больше; табличка — дощечка цвета
+## поста с тёмными буквами, на стене постройки слева внизу.
+const PLAQUE_NAMES: int = 3
+const PLAQUE_FONT: int = 8
+const C_PLAQUE_TEXT: Color = Color("#3A2616")
+## Сколько табличек построек библиотеки помнит запись поста (их не больше, чем построек в файле мира).
+const PLAQUES_MAX: int = 12
 
 ## Сценарии: режим чата игры для названий его построек в хронике (shown_name); −1 — как в игре.
 static var test_chat_mode: int = -1
@@ -274,6 +281,13 @@ var _wanted: Dictionary = {}
 var _wanted_ready: bool = false
 var _gave: Dictionary = {}
 var _noted: Dictionary = {}
+## Таблички помощников (ADR-009, К6, § 24). Хост: кто помогал блоками, пока он строил (ник → штук,
+## за вычетом взятого назад), — их ники встанут на табличку постройки, когда она будет готова.
+## Готовые таблички: у построек библиотеки — здесь (имя постройки → ники), у своих — в записи
+## площадки (works[i]["helpers"]). Ники клиентам идут записью поста — снимком входа и повтором
+## записи, когда табличка встала (NetMachines.resend).
+var _build_help: Dictionary = {}
+var plaques: Dictionary = {}
 ## Хост, сундук закрыт (ADR-009, § 21): что в его сундуке не его. uid героя → {предмет → штук}.
 ##   _back — блоки героя, которые он снял со своих построек: их он бережёт и сам не тратит;
 ##   _lent — что герой положил в сундук сам: пока сосед не пустил это в дело, можно забрать.
@@ -1101,6 +1115,10 @@ func _library_step() -> bool:
 		lib_busy = false
 		lib_day = Game.day_number
 		Chronicle.note("lib", thing_name())   # хроника мира: название — из файла мира
+		var helpers: Array = _plaque_names()
+		if not helpers.is_empty() and thing_name() != "" and plaques.size() < PLAQUES_MAX:
+			plaques[thing_name()] = helpers
+			_plaque_sync()
 		return false
 	if lib_n >= lib.size():
 		return false
@@ -1147,12 +1165,7 @@ func _head_step() -> void:
 	for i in works:
 		var w: Dictionary = works[i]
 		if bool(w.get("busy", false)) and KeeperRules.faults(KeeperHead.cells(w), cell, 1).is_empty():
-			w["busy"] = false
-			head_rest = 0.0
-			_head_stall = 0.0
-			KeeperHead.journal({"event": "built", "site": int(i), "name": String(w.get("name", "")),
-					"blocks": KeeperHead.block_count(w.get("rows", []))})
-			Chronicle.note("own", shown_name(String(w.get("name", ""))))
+			_work_done(int(i))
 	if not KeeperHead.on(rules()) or head_busy():
 		return
 	if head_wait:
@@ -1172,6 +1185,22 @@ func _head_step() -> void:
 	head_tries = 0
 	head_error = ""
 	_head_ask()
+
+
+## Своя постройка на площадке i готова: отдых заново, запись в журнал головы и в хронику мира;
+## помогали блоками — их ники на табличке постройки.
+func _work_done(i: int) -> void:
+	var w: Dictionary = works[i]
+	w["busy"] = false
+	head_rest = 0.0
+	_head_stall = 0.0
+	KeeperHead.journal({"event": "built", "site": i, "name": String(w.get("name", "")),
+			"blocks": KeeperHead.block_count(w.get("rows", []))})
+	Chronicle.note("own", shown_name(String(w.get("name", ""))))
+	var helpers: Array = _plaque_names()
+	if not helpers.is_empty():
+		w["helpers"] = helpers
+		_plaque_sync()
 
 
 ## Сколько каких блоков он может пустить на постройку площадки site: ключ блока → штук (−1 —
@@ -1402,6 +1431,9 @@ func _head_load(v) -> void:
 			works[i] = {"rect": [rect.position.x, rect.position.y, rect.size.x, rect.size.y], "fill": fill,
 					"name": KeeperHead.clean_text(String(w.get("name", "")), KeeperHead.NAME_MAX), "rows": rows,
 					"legend": legend, "n": maxi(0, int(w.get("n", 0))), "busy": bool(w.get("busy", false))}
+			var helpers: Array = _clean_nicks(w.get("helpers", []))
+			if not helpers.is_empty():
+				works[i]["helpers"] = helpers
 	var wait = v.get("wait", null)
 	if wait is Dictionary:
 		head_site = int(wait.get("site", -1))
@@ -1613,6 +1645,35 @@ func _note_help(nick: String, d: int) -> void:
 	var diff: int = maxi(0, int(_gave[nick])) - int(_noted.get(nick, 0))
 	if diff != 0:
 		_noted[nick] = int(_noted.get(nick, 0)) + Chronicle.gift(nick, diff)
+	# Он строит — помощь идёт и на табличку этой постройки.
+	if lib_busy or head_busy():
+		var n: int = maxi(0, int(_build_help.get(nick, 0)) + d)
+		if n > 0:
+			_build_help[nick] = n
+		else:
+			_build_help.erase(nick)
+
+
+## Постройка готова: ники тех, кто помогал блоками, пока он её строил, — больше всех первым, при
+## равенстве по алфавиту; не больше PLAQUE_NAMES. Счёт стройки начинается заново.
+func _plaque_names() -> Array:
+	var all: Array = []
+	for nick in _build_help:
+		if int(_build_help[nick]) > 0:
+			all.append([String(nick), int(_build_help[nick])])
+	all.sort_custom(func(a: Array, b: Array) -> bool:
+		return int(a[1]) > int(b[1]) or (int(a[1]) == int(b[1]) and String(a[0]) < String(b[0])))
+	_build_help.clear()
+	var out: Array = []
+	for e in all.slice(0, PLAQUE_NAMES):
+		out.append(String(e[0]))
+	return out
+
+
+## Табличка встала: запись поста — клиентам заново (ники в ней), иначе вошедшие раньше её не увидят.
+func _plaque_sync() -> void:
+	if Net.is_host() and Game.net_machines != null:
+		Game.net_machines.resend(self)
 
 
 # ------------------------------------------------------------------ СУНДУК ЗАКРЫТ: ЧУЖОЕ В НЁМ
@@ -2268,6 +2329,8 @@ func _draw() -> void:
 	draw_rect(Rect2(2.0, -5.0, 2.0, 2.0), C_PAW)
 	if rules().is_empty() or not PixelCanvas.can_draw():
 		return
+	_draw_plaques()
+	_apply_draw_offset()
 	var spot: Dictionary = keeper_spot()
 	var at: Vector2 = spot["at"]
 	var face: int = int(spot["face"])
@@ -2306,6 +2369,58 @@ func _draw() -> void:
 		SpeechBubble.draw(self, _say_lines, head - SAY_LIFT, clampf(say_t / SpeechBubble.FADE, 0.0, 1.0),
 				(SAY_TIME - say_t) / SpeechBubble.GROW)
 		draw_set_transform(draw_offset(), 0.0, Vector2.ONE)
+
+
+# ------------------------------------------------------------------ ТАБЛИЧКИ ПОМОЩНИКОВ
+
+## Строка таблички: кто помогал строить.
+static func plaque_text(names: Array) -> String:
+	return Tr.f("Помогали строить: {names}", {"names": ", ".join(PackedStringArray(names))})
+
+
+## Таблички помощников, что стоят сейчас: [где низ таблички слева — px мира, строка]. Она висит
+## на стене постройки слева внизу, над нижним рядом. Свои постройки — по записи площадки (пока он
+## её строит, таблички нет), постройки библиотеки — там, где их поставил мир (World.pack_structures).
+func plaque_spots() -> Array:
+	var out: Array = []
+	for i in works:
+		var w: Dictionary = works[i]
+		var helpers: Array = w.get("helpers", [])
+		var r: Array = w.get("rect", [])
+		if helpers.is_empty() or bool(w.get("busy", false)) or r.size() != 4:
+			continue
+		out.append([_plaque_at(Rect2i(int(r[0]), int(r[1]), int(r[2]), int(r[3]))), plaque_text(helpers)])
+	if plaques.is_empty() or not WorldPack.active():
+		return out
+	var defs: Array = WorldPack.data.get("structures", [])
+	for k in mini(defs.size(), World.pack_structures.size()):
+		var nm: String = String((defs[k] as Dictionary).get("name", ""))
+		var rec: Dictionary = World.pack_structures[k]
+		if plaques.has(nm) and bool(rec.get("ok", false)):
+			out.append([_plaque_at(rec["rect"]), plaque_text(plaques[nm])])
+	return out
+
+
+## Низ таблички слева на постройке rect (клетки): два пикселя от левого края, над нижним рядом.
+static func _plaque_at(rect: Rect2i) -> Vector2:
+	return Vector2(float(rect.position.x * World.TILE) + 2.0, float((rect.end.y - 1) * World.TILE) - 2.0)
+
+
+## Дощечка с тёмными буквами: рамка цвета столбика, доска — как у поста.
+func _draw_plaques() -> void:
+	var spots: Array = plaque_spots()
+	if spots.is_empty():
+		return
+	var font: Font = ThemeDB.fallback_font
+	for s in spots:
+		var text: String = String(s[1])
+		var tw: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, PLAQUE_FONT).x
+		draw_set_transform(to_local(s[0] as Vector2).round(), 0.0, Vector2.ONE)
+		var board: Rect2 = Rect2(0.0, -11.0, ceilf(tw) + 6.0, 11.0)
+		draw_rect(board.grow(1.0), C_POST_D)
+		draw_rect(board, C_BOARD)
+		draw_string(font, Vector2(3.0, -3.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, PLAQUE_FONT, C_PLAQUE_TEXT)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 # ------------------------------------------------------------------ СОХРАНЕНИЕ И СЕТЬ
@@ -2355,7 +2470,24 @@ func save_state() -> Dictionary:
 	var owes: Dictionary = _owes_save()
 	if not owes.is_empty():
 		d["owes"] = owes
+	if not plaques.is_empty():
+		d["plaques"] = plaques.duplicate(true)
+	if not _build_help.is_empty():
+		d["bhelp"] = _build_help.duplicate()
 	return d
+
+
+## Ники таблички из записи (сохранение, сеть): строки через фильтр имён, как в хронике, пустые и
+## повторы мимо, не больше PLAQUE_NAMES. Хост мог быть чужим (docs/chat.md).
+static func _clean_nicks(v) -> Array:
+	var out: Array = []
+	if not (v is Array):
+		return out
+	for nick in v:
+		var nm: String = Chronicle.clean_text(nick, Chronicle.NICK_MAX) if nick is String else ""
+		if nm != "" and not out.has(nm) and out.size() < PLAQUE_NAMES:
+			out.append(nm)
+	return out
 
 
 ## Счёт чужого в его сундуке для сохранения: {"back": {uid: {предмет: штук}}, "lent": {…}}.
@@ -2429,6 +2561,20 @@ func load_state(d: Dictionary) -> void:
 	var owes = d.get("owes", {})
 	_back = _owes_load(owes.get("back", {})) if owes is Dictionary else {}
 	_lent = _owes_load(owes.get("lent", {})) if owes is Dictionary else {}
+	plaques = {}
+	var plq = d.get("plaques", {})
+	if plq is Dictionary:
+		for nm in plq:
+			var helpers: Array = _clean_nicks(plq[nm])
+			if nm is String and String(nm) != "" and not helpers.is_empty() and plaques.size() < PLAQUES_MAX:
+				plaques[String(nm)] = helpers
+	_build_help = {}
+	var bh = d.get("bhelp", {})
+	if bh is Dictionary:
+		for nick in bh:
+			var nm2: String = Chronicle.clean_text(nick, Chronicle.NICK_MAX) if nick is String else ""
+			if nm2 != "" and int(bh[nick]) > 0:
+				_build_help[nm2] = int(bh[nick])
 	_placed.clear()
 	_finds_of.clear()
 	# Срок «выставить ненужное» в файл не идёт: после загрузки он начинается заново.

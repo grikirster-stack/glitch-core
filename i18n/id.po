@@ -11671,6 +11671,10 @@ msgid "В сундуке соседа лежит твоё: %s. Вернёт кн
 msgstr "Di peti tetangga ada milikmu: %s. Tombol “Ambil milikku” mengembalikannya."
 
 #: scripts/machines/keeper_post.gd
+msgid "Помогали строить: {names}"
+msgstr "Ikut membangun: {names}"
+
+#: scripts/machines/keeper_post.gd
 #: scripts/net/net_lapse.gd
 msgid "Постройка"
 msgstr "Bangunan"
