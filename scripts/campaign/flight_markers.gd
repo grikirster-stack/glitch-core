@@ -86,7 +86,7 @@ func _draw() -> void:
 		# Двор с зеркалами сам себе метка: рисунок станции закрывал нижнее зеркало.
 		var yard: bool = mission.radio_cells.has(key)
 		if not yard: _prop(key, mission.stations[key].kind)
-		if active: _pin(_pin_height(p, -58.0 if yard else -28.0))
+		if pinned(key): _pin(_pin_height(p, -58.0 if yard else -28.0))
 	if mission.can_swap_cargo():
 		var cargo: Vector2 = mission.action_point("@cargo")
 		draw_set_transform(cargo,0,Vector2.ONE)
@@ -105,6 +105,12 @@ func _draw() -> void:
 			_cat(mission.look_of(CREW[i%3]))
 			draw_string(ThemeDB.fallback_font,Vector2(-15,-19),tr(["Уголёк","Ива","Тиша"][i%3]),HORIZONTAL_ALIGNMENT_LEFT,-1,7,AMBER)   # i18n: таблица
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+
+
+## Стрелка «иди сюда» — над станцией, которую ещё предстоит сделать. Набор в дорогу после
+## выбора можно поменять (станция открыта), но стрелка над ним спорила со стрелкой к котолёту (#1446).
+func pinned(key: String) -> bool:
+	return mission.available(key) and not mission.found.has(key)
 
 
 ## Стрелка с обводкой и качанием на 2 px — в этом прямоугольнике от станции; height — острие.

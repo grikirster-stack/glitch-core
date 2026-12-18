@@ -454,7 +454,11 @@ func look_of(key: String) -> int:
 func _icon(key: String) -> int:
 	match stations[key].kind:
 		"beam","beam_short","beam_return","forge": return IDs.I.MIRROR
-		"fuel","load","stove": return IDs.I.COAL
+		"load":
+			# Значок груза шага (#1446): у линзы был уголь, у разгрузки — тоже.
+			if key == "lens": return IDs.I.LENS
+			return IDs.I.CHEST if key == "unload" else IDs.I.COAL
+		"fuel","stove": return IDs.I.COAL
 		"arcs": return IDs.I.RAINBOW_CORE
 		"kit","deck","sled","hull": return IDs.I.CHEST
 		_: return IDs.I.LAMP
@@ -687,6 +691,8 @@ func action_point(key: String) -> Vector2:
 func action_label(key: String) -> String:
 	if key == "@cargo": return tr("Поменять третий ящик")
 	if key == "@sled": return tr("Отпустить тормоз") if brake else tr("Закрепить сани")
+	# Набор уже выбран — его можно только поменять (#1446): «Выбери третий ящик» звал назад.
+	if key == "kit" and found.has(key): return tr("Поменять третий ящик")
 	return tr(str(stations[key].label))
 
 
