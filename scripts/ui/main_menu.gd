@@ -1552,8 +1552,8 @@ static func daily_task_text(date: Dictionary, info: Dictionary, yesterday: Dicti
 		return out
 	var day: int = int(yesterday.get("day", 1))
 	if bool(yesterday.get("daily_done", false)):
-		return out + " " + Tr.f("Вчера ты дошёл до смены {day} и выполнил задание.", {"day": day})
-	return out + " " + Tr.f("Вчера ты дошёл до смены {day}.", {"day": day})
+		return out + " " + Tr.f("Вчера: смена {day}, задание выполнено.", {"day": day})
+	return out + " " + Tr.f("Вчера: смена {day}.", {"day": day})
 
 
 ## Сессия мира дня date для main.gd (формат Net.session): начатый мир (info — Save.slot_info

@@ -210,7 +210,7 @@ func _chased() -> void:
 	await wait(0.08)
 	release_mouse(MOUSE_BUTTON_LEFT)
 	await wait(0.3)
-	ok("взмах по червю: бросил ящик и уползает", w.state == GiantWorm.St.SINK and note_has("прогнал дикого червя"),
+	ok("взмах по червю: бросил ящик и уползает", w.state == GiantWorm.St.SINK and note_has("Дикий червь удирает"),
 			"состояние %d" % w.state)
 	await wait(1.5)
 	ok("ящик цел, груз на месте, клубка руды за набег нет", World.machines.get(box.cell) == box

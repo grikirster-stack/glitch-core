@@ -82,7 +82,7 @@ func _arrive() -> void:
 	Passport.arrive("rubber_forest", worlds, DAY + 2, _path)
 	var last: String = Passport.arrive("clockwork_yard", worlds, DAY + 3, _path)
 	ok("последний мир — «паспорт полон»",
-			last == "Штамп мира «Заводной двор» — в паспорте! Паспорт полон: ты побывал во всех мирах — 4 из 4."
+			last == "Штамп мира «Заводной двор» — в паспорте! Паспорт полон: штампы всех миров — 4 из 4."
 			and Passport.count_in(worlds, _path) == 4, last)
 	# Сосед, которого назвал мир из списка (WorldList.learn), — тоже мир созвездия.
 	var more: Array = worlds.duplicate()
@@ -138,7 +138,7 @@ func _help() -> void:
 			Passport.gifts_of(list, "Кира") == 16 and Passport.gifts_of(list, "Тим") == 5 and Passport.gifts_of(list, "Мурка") == 0
 			and Passport.gifts_of(list, "") == 0 and Passport.gifts_of([], "Кира") == 0)
 	ok("слова о звёздочке — в ленту, не длиннее строки HUD", Passport.help_note("Космосклон")
-			== "Звёздочка в паспорт: ты помог соседу мира «Космосклон»" and Passport.help_note("Космосклон").length() <= 56,
+			== "Звёздочка в паспорт: помощь соседу мира «Космосклон»" and Passport.help_note("Космосклон").length() <= 56,
 			Passport.help_note("Космосклон"))
 	var before: int = Game.passport_helped
 	Game.passport_help_check()
@@ -169,7 +169,7 @@ func _card() -> void:
 	ok("звёздочка за помощь — на кольце штемпеля справа сверху, на карточке; подсказка говорит, за что она",
 			Rect2(Vector2.ZERO, card.size).has_point(star + Vector2(WorldCard.STAR_R, -WorldCard.STAR_R))
 			and star.x > card.stamp_center().x and star.y < card.stamp_center().y
-			and card.tooltip_text.begins_with(tip0) and card.tooltip_text.contains("помог соседу"), card.tooltip_text)
+			and card.tooltip_text.begins_with(tip0) and card.tooltip_text.contains("помощь соседу"), card.tooltip_text)
 	card.helped = false
 	ok("без звёздочки подсказка — снова адрес мира", card.tooltip_text == tip0)
 	card.queue_free()

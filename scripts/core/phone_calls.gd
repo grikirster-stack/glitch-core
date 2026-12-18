@@ -45,7 +45,7 @@ static func _module() -> Object:
 		_plugin = Engine.get_singleton(SINGLETON)
 		_plugin.initialize()
 		_plugin.create_notification_channel({"channel_id": CHANNEL, "channel_name": Tr.s("Зов хозяйства"),
-				"channel_description": Tr.s("Когда дело, которое ты запустил, ждёт тебя"),
+				"channel_description": Tr.s("Когда твоё дело ждёт тебя"),
 				"channel_importance": IMPORTANCE, "badge_enabled": false})
 	return _plugin
 

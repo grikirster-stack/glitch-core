@@ -260,7 +260,7 @@ static func _fish_total() -> float:
 static func lines(got: Dictionary, rest: float, flew: bool = false) -> Array:
 	var out: Array = []
 	var days: int = maxi(1, int(round(rest / Balance.DAY_LENGTH)))
-	var head: String = Tr.s("Пока ты летал, этот край отдохнул. Смен прошло: %d.") if flew \
+	var head: String = Tr.s("Пока тебя не было, этот край отдохнул. Смен прошло: %d.") if flew \
 			else Tr.s("С возвращением! Пока тебя не было, мир отдохнул. Смен прошло: %d.")
 	out.append([head % days, IDs.I.NONE])
 	out.append_array(farm_lines(got.get("farm", {}), int(got.get("dawns", 0))))

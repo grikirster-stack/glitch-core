@@ -61,7 +61,7 @@ func run() -> void:
 	ok("желание — уведомление", note_has("Желание сбудется") or note_has("желание сбылось"), _last_note())
 	await _tap(KEY_E)
 	ok("второе желание за смену — нельзя, цветок цел", player.inv.count_of(IDs.I.FLOWER) == flowers0 - 1
-			and note_has("уже загадал"), _last_note())
+			and note_has("уже загадано"), _last_note())
 	# Назавтра снова можно.
 	Game.day_number += 1
 	await _tap(KEY_E)

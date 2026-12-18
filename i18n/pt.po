@@ -4456,7 +4456,7 @@ msgid "«Я Тиша! Это я стучал ложкой по трубе. Пе�
 msgstr "“Eu sou Psiu! Era eu que batia no cano com uma colher. O fogão esfriou: o carvão acabou. Vamos, eu mostro o caminho até a rachadura!”"
 
 #: scripts/campaign/flight_script.gd
-msgid "«Я Уголёк! Ты построил переход — теперь мы все пройдём. Веди нас к почте, мы пойдём за тобой»."
+msgid "«Я Уголёк! Спасибо за переход — теперь мы все пройдём. Веди нас к почте, мы пойдём за тобой»."
 msgstr "“Eu sou o Carvãozinho! Você construiu a passagem — agora todos nós podemos passar. Leve a gente até o correio, nós vamos atrás de você.”"
 
 #: scripts/campaign/flight_script.gd
@@ -4542,6 +4542,10 @@ msgstr "O portão está aberto: o trenó vai passar por baixo."
 #: scripts/campaign/flight_script.gd
 msgid "Вот вторая ленточка Ивы. Дострой переход до другого края трещины."
 msgstr "Aqui está a segunda fita de Salgueiro. Termine a passagem até o outro lado da rachadura."
+
+#: scripts/campaign/flight_script.gd
+msgid "Вот и островок! На крюке висит почтовая сумка."
+msgstr "Você subiu na ilhota! No gancho está pendurada uma bolsa do correio."
 
 #: scripts/campaign/flight_script.gd
 msgid "Вот первая ленточка Ивы. Отсюда начинается переход через трещину."
@@ -4638,6 +4642,10 @@ msgstr "Acenda seis arcos perto do núcleo"
 #: scripts/campaign/flight_script.gd
 msgid "Заказ для Снега"
 msgstr "Um pedido para Neve"
+
+#: scripts/campaign/flight_script.gd
+msgid "Заказ для Снега записан: ящик угля и линза для маяка. Отдай его на склад — завтра соберём груз!"
+msgstr "Você anotou o pedido para Neve: uma caixa de carvão e uma lente para o farol. Entregue-o no armazém — amanhã juntamos a carga!"
 
 #: scripts/campaign/flight_script.gd
 msgid "Заказ для Снега: уголь и линза."
@@ -5208,6 +5216,10 @@ msgid "Стекло нашлось! Теперь из него можно сде
 msgstr "Você encontrou o vidro! Agora dá para fazer um espelho com ele."
 
 #: scripts/campaign/flight_script.gd
+msgid "Ступеньки позади. Маяк совсем рядом!"
+msgstr "Você subiu pelos degraus. O farol está bem perto!"
+
+#: scripts/campaign/flight_script.gd
 msgid "Сумка у тебя! Внутри лежит открытка."
 msgstr "A bolsa está com você! Dentro há um cartão-postal."
 
@@ -5244,22 +5256,6 @@ msgid "Ты в Снегу! Найди троих котиков-почтальо
 msgstr "Você está em Neve! Encontre os três gatinhos carteiros, leve-os até um fogão quentinho e acenda o farol."
 
 #: scripts/campaign/flight_script.gd
-msgid "Ты забрался по уступам на скалу. Маяк совсем рядом!"
-msgstr "Você subiu pelas saliências do penhasco. O farol está bem perto!"
-
-#: scripts/campaign/flight_script.gd
-msgid "Ты залез на островок! На крюке висит почтовая сумка."
-msgstr "Você subiu na ilhota! No gancho está pendurada uma bolsa do correio."
-
-#: scripts/campaign/flight_script.gd
-msgid "Ты записал заказ для Снега: ящик угля и линза для маяка. Отдай его на склад — завтра соберём груз!"
-msgstr "Você anotou o pedido para Neve: uma caixa de carvão e uma lente para o farol. Entregue-o no armazém — amanhã juntamos a carga!"
-
-#: scripts/campaign/flight_script.gd
-msgid "Ты поднялся по ступенькам. Маяк совсем рядом!"
-msgstr "Você subiu pelos degraus. O farol está bem perto!"
-
-#: scripts/campaign/flight_script.gd
 msgid "Ты у ангара! Подведи сани к метке и разгрузи их."
 msgstr "Você está no hangar! Leve o trenó até a marca e descarregue."
 
@@ -5294,6 +5290,10 @@ msgstr "Descubra quantos gatinhos há lá"
 #: scripts/campaign/flight_script.gd
 msgid "Узнай, что им привезти"
 msgstr "Descubra o que levar para eles"
+
+#: scripts/campaign/flight_script.gd
+msgid "Уступы позади, ты на скале. Маяк совсем рядом!"
+msgstr "Você subiu pelas saliências do penhasco. O farol está bem perto!"
 
 #: scripts/campaign/flight_script.gd
 msgid "Шесть дуг"
@@ -5923,12 +5923,12 @@ msgid "Пока тебя не было, в шахтах подросло: %s."
 msgstr "Enquanto você estava fora, nas minas cresceu: %s."
 
 #: scripts/core/away.gd
-msgid "Пока тебя нет, мир не замрёт: %s."
-msgstr "Enquanto você não está, o mundo não para: %s."
+msgid "Пока тебя не было, этот край отдохнул. Смен прошло: %d."
+msgstr "Enquanto você voava, esta terra descansou. Dias que se passaram: %d."
 
 #: scripts/core/away.gd
-msgid "Пока ты летал, этот край отдохнул. Смен прошло: %d."
-msgstr "Enquanto você voava, esta terra descansou. Dias que se passaram: %d."
+msgid "Пока тебя нет, мир не замрёт: %s."
+msgstr "Enquanto você não está, o mundo não para: %s."
 
 #: scripts/core/away.gd
 msgid "Раскрылось цветков света: %d — сорви лепестки."
@@ -6246,7 +6246,7 @@ msgid "Чат в этой игре выключен"
 msgstr "O chat está desligado neste jogo"
 
 #: scripts/core/chat_rules.gd
-msgid "Это ты уже говорил — подожди немного"
+msgid "Это уже было в чате — подожди немного"
 msgstr "Você já disse isso — espere um pouco"
 
 #. готовая фраза чата детской игры — коротко, как на кнопке
@@ -8623,7 +8623,7 @@ msgid "синих"
 msgstr "azuis"
 
 #: scripts/core/passport.gd
-msgid "Звёздочка в паспорт: ты помог соседу мира «{title}»"
+msgid "Звёздочка в паспорт: помощь соседу мира «{title}»"
 msgstr "Uma estrela no passaporte: você ajudou o vizinho de “{title}”"
 
 #: scripts/core/passport.gd
@@ -8639,7 +8639,7 @@ msgid "Паспорт: штампов {n} из {all}. Облети все мир
 msgstr "Passaporte: {n} de {all} carimbos. Visite todos os mundos!"
 
 #: scripts/core/passport.gd
-msgid "Штамп мира «{title}» — в паспорте! Паспорт полон: ты побывал во всех мирах — {n} из {all}."
+msgid "Штамп мира «{title}» — в паспорте! Паспорт полон: штампы всех миров — {n} из {all}."
 msgstr "O carimbo do mundo “{title}” está no seu passaporte! Passaporte completo: você esteve em todos os mundos — {n} de {all}."
 
 #: scripts/core/passport.gd
@@ -8715,7 +8715,7 @@ msgid "Зов хозяйства"
 msgstr "Chamado da fazenda"
 
 #: scripts/core/phone_calls.gd
-msgid "Когда дело, которое ты запустил, ждёт тебя"
+msgid "Когда твоё дело ждёт тебя"
 msgstr "Quando uma tarefa que você começou está esperando por você"
 
 #: scripts/core/phone_calls.gd
@@ -9215,16 +9215,16 @@ msgid "В этом мире уже слишком много ручных чер
 msgstr "Neste mundo já há minhocas de estimação demais."
 
 #: scripts/entities/giant_worm.gd
+msgid "Дикий червь удирает! Ящик цел. Фонарь у ящика — и он не придёт."
+msgstr "Você espantou a minhoca selvagem! A caixa está inteira. Ponha uma lanterna perto da caixa, e ela não volta."
+
+#: scripts/entities/giant_worm.gd
 msgid "Ням! "
 msgstr "Nham! "
 
 #: scripts/entities/giant_worm.gd
 msgid "Ням-ням! Любимое лакомство — сразу два сердечка! "
 msgstr "Nham-nham! O petisco favorito — dois corações de uma vez! "
-
-#: scripts/entities/giant_worm.gd
-msgid "Ты прогнал дикого червя! Ящик цел. Фонарь у ящика — и он не придёт."
-msgstr "Você espantou a minhoca selvagem! A caixa está inteira. Ponha uma lanterna perto da caixa, e ela não volta."
 
 #: scripts/entities/giant_worm.gd
 msgid "У тебя уже %d %s — больше не бывает."
@@ -9447,12 +9447,8 @@ msgid "Тик-так! На часах смена %d, сейчас %s."
 msgstr "Tique-taque! No relógio: dia %d, agora é %s."
 
 #: scripts/entities/house_interior.gd
-msgid "Тут пусто — этот секретик ты уже нашёл."
+msgid "Тут пусто — этот секретик уже найден."
 msgstr "Aqui está vazio — você já achou este segredinho."
-
-#: scripts/entities/house_interior.gd
-msgid "Ты полил цветы — они расцвели!"
-msgstr "Você regou as flores — elas floresceram!"
 
 #: scripts/entities/house_interior.gd
 msgid "У горна тепло-тепло. Лапки согрелись!"
@@ -9473,6 +9469,10 @@ msgstr "A bandeira da Cidade dos Gatos: um peixe dourado sobre azul. Miau-viva!"
 #: scripts/entities/house_interior.gd
 msgid "Хлеб готов! Тёплый, с хрустящей корочкой. Ешь (ПКМ) или угости друзей."
 msgstr "O pão está pronto! Quentinho, com casquinha crocante. Coma (clique direito) ou ofereça aos amigos."
+
+#: scripts/entities/house_interior.gd
+msgid "Цветы политы — и расцвели!"
+msgstr "Você regou as flores — elas floresceram!"
 
 #: scripts/entities/house_interior.gd
 #: scripts/world/city_board.gd
@@ -10053,7 +10053,7 @@ msgid "Клетка занята: убери «%s» — по схеме здес
 msgstr "O quadrado está ocupado: tire “%s” — pelo projeto aqui vai “%s”"
 
 #: scripts/entities/player.gd
-msgid "Книга рецептов собрана: ты сварил зелье в каждом краю Мурры! Салют!"
+msgid "Книга рецептов собрана: зелье сварено в каждом краю Мурры! Салют!"
 msgstr "Livro de receitas completo: você fez a poção em cada terra de Murra! Fogos!"
 
 #: scripts/entities/player.gd
@@ -10411,7 +10411,7 @@ msgid "Санки едут и по снежной крыше! Джойстик �
 msgstr "O trenó anda até em telhado com neve! Joystick para baixo — frear, e da beirada — voar."
 
 #: scripts/entities/player.gd
-msgid "Сегодня ты уже загадал желание. Крылатая кошка ждёт тебя завтра!"
+msgid "Сегодня желание уже загадано. Крылатая кошка ждёт тебя завтра!"
 msgstr "Hoje você já fez um pedido. A Gata Alada espera você amanhã!"
 
 #: scripts/entities/player.gd
@@ -10499,10 +10499,6 @@ msgid "Ты пингвин! Под водой воздух не кончаетс
 msgstr "Você é um pinguim! Embaixo d’água o ar não acaba, e na neve você desliza de barriga. Meio minuto."
 
 #: scripts/entities/player.gd
-msgid "Ты положил цветок на могилку %s. Мур!"
-msgstr "Você pôs uma flor na tumbinha de %s. Mur!"
-
-#: scripts/entities/player.gd
 msgid "Ты птичка! Лети джойстиком, пока перо светится."
 msgstr "Você é um passarinho! Voe com o joystick enquanto a pena brilhar."
 
@@ -10529,6 +10525,10 @@ msgstr "Fogos! No voo com élitros — %s: um impulso para cima. Do chão — de
 #: scripts/entities/player.gd
 msgid "Фейерверков нет. Уголь + цветок — два фейерверка"
 msgstr "Não há fogos. Carvão + flor — dois fogos de artifício"
+
+#: scripts/entities/player.gd
+msgid "Цветок лёг на могилку %s. Мур!"
+msgstr "Você pôs uma flor na tumbinha de %s. Mur!"
 
 #: scripts/entities/player.gd
 msgid "Цветок поплыл по воде… Крылатая кошка подмигнула: %s. Желание сбудется!"
@@ -17181,7 +17181,7 @@ msgid "Больше"
 msgstr "Mais"
 
 #: scripts/ui/inventory_panel.gd
-msgid "Бросить стопку из лапы вперёд. Друг подберёт сразу, ты сам — когда отойдёшь и вернёшься."
+msgid "Бросить стопку из лапы вперёд. Друг подберёт сразу, а ты — когда отойдёшь и вернёшься."
 msgstr "Largar a pilha da pata para a frente. Um amigo pega na hora; você, depois de se afastar e voltar."
 
 #: scripts/ui/inventory_panel.gd
@@ -17695,7 +17695,7 @@ msgid "Все восемь цветков выросли у тебя: герба
 msgstr "Você cultivou as oito flores: o herbário está completo!"
 
 #: scripts/ui/journal_panel.gd
-msgid "Все края в книге: ты сварил зелье в каждом краю Мурры!"
+msgid "Все края в книге: зелье сварено в каждом краю Мурры!"
 msgstr "Todas as terras estão no livro: você fez a poção em cada terra de Murra!"
 
 #: scripts/ui/journal_panel.gd
@@ -18115,11 +18115,11 @@ msgid "Вход в игру, смена %d · %s"
 msgstr "Entrada no jogo, dia %d · %s"
 
 #: scripts/ui/main_menu.gd
-msgid "Вчера ты дошёл до смены {day} и выполнил задание."
+msgid "Вчера: смена {day}, задание выполнено."
 msgstr "Ontem você chegou ao dia {day} e cumpriu a tarefa."
 
 #: scripts/ui/main_menu.gd
-msgid "Вчера ты дошёл до смены {day}."
+msgid "Вчера: смена {day}."
 msgstr "Ontem você chegou ao dia {day}."
 
 #: scripts/ui/main_menu.gd
@@ -19457,7 +19457,7 @@ msgid "Такое сохранение уже есть — оно заменит
 msgstr "Já existe um jogo salvo com este nome — este mundo vai substituí-lo."
 
 #: scripts/ui/pause_menu.gd
-msgid "Только о деле, которое ты запустил: раз в день, после школы и до вечера. Выключить можно в «Настройках»."
+msgid "Только о твоём деле: раз в день, после школы и до вечера. Выключить можно в «Настройках»."
 msgstr "Só sobre uma tarefa que você começou: uma vez por dia, depois da escola e antes da noite. Dá para desligar em “Configurações”."
 
 #: scripts/ui/pause_menu.gd
@@ -20322,7 +20322,7 @@ msgid "чат"
 msgstr "chat"
 
 #: scripts/ui/world_card.gd
-msgid "Звёздочка на штампе: ты помог соседу этого мира"
+msgid "Звёздочка на штампе: помощь соседу этого мира"
 msgstr "A estrela no carimbo: você ajudou o vizinho deste mundo"
 
 #: scripts/world/beams.gd
@@ -21083,7 +21083,7 @@ msgid ": не клюёт — дай подрасти или покорми пл�
 msgstr ": não morde — deixe crescer ou dê uma fruta"
 
 #: scripts/world/farm_board.gd
-msgid "Бледные строки — как было, когда ты был рядом: подойди, и увидишь, что там сейчас."
+msgid "Бледные строки — как было в прошлый раз: подойди, и увидишь, что там сейчас."
 msgstr "As linhas claras mostram como estava quando você estava por perto: chegue mais perto para ver como está agora."
 
 #: scripts/world/farm_board.gd

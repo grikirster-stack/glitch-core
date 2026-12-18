@@ -692,7 +692,7 @@ func take_damage(amount: float, from: Vector2, by: Node2D = null) -> void:
 		_sound("hit", -4.0, 0.6)
 		var hero_r: Node2D = by if by != null else CatMob.nearest_hero(from, 300.0)
 		if hero_r != null and is_instance_valid(hero_r) and hero_r.has_method("tell"):
-			hero_r.tell("Ты прогнал дикого червя! Ящик цел. Фонарь у ящика — и он не придёт.", Color(0.75, 1.0, 0.7))
+			hero_r.tell("Дикий червь удирает! Ящик цел. Фонарь у ящика — и он не придёт.", Color(0.75, 1.0, 0.7))
 		_raid_leave()
 		return
 	hp -= amount

@@ -4456,7 +4456,7 @@ msgid "«Я Тиша! Это я стучал ложкой по трубе. Пе�
 msgstr "“Ben Sus! Boruya kaşıkla vuran bendim. Soba soğudu: kömür bitti. Gel, çatlağa giden yolu göstereyim!”"
 
 #: scripts/campaign/flight_script.gd
-msgid "«Я Уголёк! Ты построил переход — теперь мы все пройдём. Веди нас к почте, мы пойдём за тобой»."
+msgid "«Я Уголёк! Спасибо за переход — теперь мы все пройдём. Веди нас к почте, мы пойдём за тобой»."
 msgstr "“Ben Karabaş! Geçidi kurdun — artık hepimiz geçebiliriz. Bizi postaneye götür, peşinden geliriz.”"
 
 #: scripts/campaign/flight_script.gd
@@ -4542,6 +4542,10 @@ msgstr "Kapı açık: kızak alttan geçebilir."
 #: scripts/campaign/flight_script.gd
 msgid "Вот вторая ленточка Ивы. Дострой переход до другого края трещины."
 msgstr "İşte Söğüt'ün ikinci kurdelesi. Geçidi çatlağın öbür kenarına kadar tamamla."
+
+#: scripts/campaign/flight_script.gd
+msgid "Вот и островок! На крюке висит почтовая сумка."
+msgstr "Küçük adaya tırmandın! Çengelde bir posta torbası asılı."
 
 #: scripts/campaign/flight_script.gd
 msgid "Вот первая ленточка Ивы. Отсюда начинается переход через трещину."
@@ -4638,6 +4642,10 @@ msgstr "Çekirdekte altı yay yak"
 #: scripts/campaign/flight_script.gd
 msgid "Заказ для Снега"
 msgstr "Kar İçin Sipariş"
+
+#: scripts/campaign/flight_script.gd
+msgid "Заказ для Снега записан: ящик угля и линза для маяка. Отдай его на склад — завтра соберём груз!"
+msgstr "Kar için siparişi yazdın: bir kasa kömür ve deniz feneri için mercek. Onu depoya teslim et — yarın yükü toplarız!"
 
 #: scripts/campaign/flight_script.gd
 msgid "Заказ для Снега: уголь и линза."
@@ -5208,6 +5216,10 @@ msgid "Стекло нашлось! Теперь из него можно сде
 msgstr "Cam bulundu! Artık ondan ayna yapılabilir."
 
 #: scripts/campaign/flight_script.gd
+msgid "Ступеньки позади. Маяк совсем рядом!"
+msgstr "Basamaklardan çıktın. Deniz feneri çok yakın!"
+
+#: scripts/campaign/flight_script.gd
 msgid "Сумка у тебя! Внутри лежит открытка."
 msgstr "Torba sende! İçinde bir kartpostal var."
 
@@ -5244,22 +5256,6 @@ msgid "Ты в Снегу! Найди троих котиков-почтальо
 msgstr "Kar'dasın! Üç postacı kediyi bul, onları sıcak sobaya götür ve deniz fenerini yak."
 
 #: scripts/campaign/flight_script.gd
-msgid "Ты забрался по уступам на скалу. Маяк совсем рядом!"
-msgstr "Çıkıntılardan kayalığa tırmandın. Deniz feneri çok yakın!"
-
-#: scripts/campaign/flight_script.gd
-msgid "Ты залез на островок! На крюке висит почтовая сумка."
-msgstr "Küçük adaya tırmandın! Çengelde bir posta torbası asılı."
-
-#: scripts/campaign/flight_script.gd
-msgid "Ты записал заказ для Снега: ящик угля и линза для маяка. Отдай его на склад — завтра соберём груз!"
-msgstr "Kar için siparişi yazdın: bir kasa kömür ve deniz feneri için mercek. Onu depoya teslim et — yarın yükü toplarız!"
-
-#: scripts/campaign/flight_script.gd
-msgid "Ты поднялся по ступенькам. Маяк совсем рядом!"
-msgstr "Basamaklardan çıktın. Deniz feneri çok yakın!"
-
-#: scripts/campaign/flight_script.gd
 msgid "Ты у ангара! Подведи сани к метке и разгрузи их."
 msgstr "Hangardasın! Kızağı işarete getir ve boşalt."
 
@@ -5294,6 +5290,10 @@ msgstr "Orada kaç kedi olduğunu öğren"
 #: scripts/campaign/flight_script.gd
 msgid "Узнай, что им привезти"
 msgstr "Onlara ne götüreceğini öğren"
+
+#: scripts/campaign/flight_script.gd
+msgid "Уступы позади, ты на скале. Маяк совсем рядом!"
+msgstr "Çıkıntılardan kayalığa tırmandın. Deniz feneri çok yakın!"
 
 #: scripts/campaign/flight_script.gd
 msgid "Шесть дуг"
@@ -5923,12 +5923,12 @@ msgid "Пока тебя не было, в шахтах подросло: %s."
 msgstr "Sen yokken madenlerde yeniden büyüdü: %s."
 
 #: scripts/core/away.gd
-msgid "Пока тебя нет, мир не замрёт: %s."
-msgstr "Sen yokken dünya durmaz: %s."
+msgid "Пока тебя не было, этот край отдохнул. Смен прошло: %d."
+msgstr "Sen uçarken bu diyar dinlendi. Geçen gün: %d."
 
 #: scripts/core/away.gd
-msgid "Пока ты летал, этот край отдохнул. Смен прошло: %d."
-msgstr "Sen uçarken bu diyar dinlendi. Geçen gün: %d."
+msgid "Пока тебя нет, мир не замрёт: %s."
+msgstr "Sen yokken dünya durmaz: %s."
 
 #: scripts/core/away.gd
 msgid "Раскрылось цветков света: %d — сорви лепестки."
@@ -6246,7 +6246,7 @@ msgid "Чат в этой игре выключен"
 msgstr "Bu oyunda sohbet kapalı"
 
 #: scripts/core/chat_rules.gd
-msgid "Это ты уже говорил — подожди немного"
+msgid "Это уже было в чате — подожди немного"
 msgstr "Bunu zaten söyledin — biraz bekle"
 
 #. готовая фраза чата детской игры — коротко, как на кнопке
@@ -8623,7 +8623,7 @@ msgid "синих"
 msgstr "mavi"
 
 #: scripts/core/passport.gd
-msgid "Звёздочка в паспорт: ты помог соседу мира «{title}»"
+msgid "Звёздочка в паспорт: помощь соседу мира «{title}»"
 msgstr "Pasaportuna yıldız: “{title}” dünyasının komşusuna yardım ettin"
 
 #: scripts/core/passport.gd
@@ -8639,7 +8639,7 @@ msgid "Паспорт: штампов {n} из {all}. Облети все мир
 msgstr "Pasaport: {n} / {all} damga. Bütün dünyaları gez!"
 
 #: scripts/core/passport.gd
-msgid "Штамп мира «{title}» — в паспорте! Паспорт полон: ты побывал во всех мирах — {n} из {all}."
+msgid "Штамп мира «{title}» — в паспорте! Паспорт полон: штампы всех миров — {n} из {all}."
 msgstr "“{title}” dünyasının damgası pasaportunda! Pasaport doldu: bütün dünyalara gittin — {n} / {all}."
 
 #: scripts/core/passport.gd
@@ -8715,7 +8715,7 @@ msgid "Зов хозяйства"
 msgstr "Çiftlik çağrısı"
 
 #: scripts/core/phone_calls.gd
-msgid "Когда дело, которое ты запустил, ждёт тебя"
+msgid "Когда твоё дело ждёт тебя"
 msgstr "Başlattığın bir iş seni beklediğinde"
 
 #: scripts/core/phone_calls.gd
@@ -9215,16 +9215,16 @@ msgid "В этом мире уже слишком много ручных чер
 msgstr "Bu dünyada zaten çok fazla evcil solucan var."
 
 #: scripts/entities/giant_worm.gd
+msgid "Дикий червь удирает! Ящик цел. Фонарь у ящика — и он не придёт."
+msgstr "Yabani solucanı kovdun! Kutu sağlam. Kutunun yanına fener koy — gelmez."
+
+#: scripts/entities/giant_worm.gd
 msgid "Ням! "
 msgstr "Nyam! "
 
 #: scripts/entities/giant_worm.gd
 msgid "Ням-ням! Любимое лакомство — сразу два сердечка! "
 msgstr "Nyam-nyam! En sevdiği ikram — hemen iki kalp! "
-
-#: scripts/entities/giant_worm.gd
-msgid "Ты прогнал дикого червя! Ящик цел. Фонарь у ящика — и он не придёт."
-msgstr "Yabani solucanı kovdun! Kutu sağlam. Kutunun yanına fener koy — gelmez."
 
 #: scripts/entities/giant_worm.gd
 msgid "У тебя уже %d %s — больше не бывает."
@@ -9447,12 +9447,8 @@ msgid "Тик-так! На часах смена %d, сейчас %s."
 msgstr "Tik-tak! Saat gün %d diyor, şimdi %s."
 
 #: scripts/entities/house_interior.gd
-msgid "Тут пусто — этот секретик ты уже нашёл."
+msgid "Тут пусто — этот секретик уже найден."
 msgstr "Burası boş — bu sırrı zaten buldun."
-
-#: scripts/entities/house_interior.gd
-msgid "Ты полил цветы — они расцвели!"
-msgstr "Çiçekleri suladın — açtılar!"
 
 #: scripts/entities/house_interior.gd
 msgid "У горна тепло-тепло. Лапки согрелись!"
@@ -9473,6 +9469,10 @@ msgstr "Kedi Şehri'nin bayrağı: mavi üstünde altın balık. Miyav-yaşasın
 #: scripts/entities/house_interior.gd
 msgid "Хлеб готов! Тёплый, с хрустящей корочкой. Ешь (ПКМ) или угости друзей."
 msgstr "Ekmek hazır! Sıcacık, çıtır kabuklu. Ye (sağ tık) ya da arkadaşlarına ikram et."
+
+#: scripts/entities/house_interior.gd
+msgid "Цветы политы — и расцвели!"
+msgstr "Çiçekleri suladın — açtılar!"
 
 #: scripts/entities/house_interior.gd
 #: scripts/world/city_board.gd
@@ -10053,7 +10053,7 @@ msgid "Клетка занята: убери «%s» — по схеме здес
 msgstr "Kare dolu: “%s” kaldır — planda burada “%s” var"
 
 #: scripts/entities/player.gd
-msgid "Книга рецептов собрана: ты сварил зелье в каждом краю Мурры! Салют!"
+msgid "Книга рецептов собрана: зелье сварено в каждом краю Мурры! Салют!"
 msgstr "Tarif kitabı tamam: Murra'nın her diyarında iksir pişirdin! Havai fişek!"
 
 #: scripts/entities/player.gd
@@ -10411,7 +10411,7 @@ msgid "Санки едут и по снежной крыше! Джойстик �
 msgstr "Kızak karlı çatıda da gider! Joystick aşağı — fren, saçaktan da — uçuş."
 
 #: scripts/entities/player.gd
-msgid "Сегодня ты уже загадал желание. Крылатая кошка ждёт тебя завтра!"
+msgid "Сегодня желание уже загадано. Крылатая кошка ждёт тебя завтра!"
 msgstr "Bugün zaten dilek tuttun. Kanatlı Kedi yarın seni bekliyor!"
 
 #: scripts/entities/player.gd
@@ -10499,10 +10499,6 @@ msgid "Ты пингвин! Под водой воздух не кончаетс
 msgstr "Penguensin! Su altında hava bitmez, karda karnının üstünde kayarsın. Yarım dakika."
 
 #: scripts/entities/player.gd
-msgid "Ты положил цветок на могилку %s. Мур!"
-msgstr "%s mezarına bir çiçek koydun. Mır!"
-
-#: scripts/entities/player.gd
 msgid "Ты птичка! Лети джойстиком, пока перо светится."
 msgstr "Kuşsun! Tüy parladıkça joystickle uç."
 
@@ -10529,6 +10525,10 @@ msgstr "Havai fişek! Elytrayla uçarken — %s: yukarı atılış. Yerden — k
 #: scripts/entities/player.gd
 msgid "Фейерверков нет. Уголь + цветок — два фейерверка"
 msgstr "Havai fişek yok. Kömür + çiçek — iki havai fişek"
+
+#: scripts/entities/player.gd
+msgid "Цветок лёг на могилку %s. Мур!"
+msgstr "%s mezarına bir çiçek koydun. Mır!"
 
 #: scripts/entities/player.gd
 msgid "Цветок поплыл по воде… Крылатая кошка подмигнула: %s. Желание сбудется!"
@@ -17181,7 +17181,7 @@ msgid "Больше"
 msgstr "Daha çok"
 
 #: scripts/ui/inventory_panel.gd
-msgid "Бросить стопку из лапы вперёд. Друг подберёт сразу, ты сам — когда отойдёшь и вернёшься."
+msgid "Бросить стопку из лапы вперёд. Друг подберёт сразу, а ты — когда отойдёшь и вернёшься."
 msgstr "Patindeki yığını ileri at. Arkadaşın hemen alır, sen ise uzaklaşıp dönünce."
 
 #: scripts/ui/inventory_panel.gd
@@ -17695,7 +17695,7 @@ msgid "Все восемь цветков выросли у тебя: герба
 msgstr "Sekiz çiçeğin hepsini yetiştirdin: herbaryum tamam!"
 
 #: scripts/ui/journal_panel.gd
-msgid "Все края в книге: ты сварил зелье в каждом краю Мурры!"
+msgid "Все края в книге: зелье сварено в каждом краю Мурры!"
 msgstr "Bütün diyarlar kitapta: Murra'nın her diyarında iksir pişirdin!"
 
 #: scripts/ui/journal_panel.gd
@@ -18115,11 +18115,11 @@ msgid "Вход в игру, смена %d · %s"
 msgstr "Oyuna giriş, gün %d · %s"
 
 #: scripts/ui/main_menu.gd
-msgid "Вчера ты дошёл до смены {day} и выполнил задание."
+msgid "Вчера: смена {day}, задание выполнено."
 msgstr "Dün {day}. güne ulaştın ve görevi yaptın."
 
 #: scripts/ui/main_menu.gd
-msgid "Вчера ты дошёл до смены {day}."
+msgid "Вчера: смена {day}."
 msgstr "Dün {day}. güne ulaştın."
 
 #: scripts/ui/main_menu.gd
@@ -19457,7 +19457,7 @@ msgid "Такое сохранение уже есть — оно заменит
 msgstr "Bu adla bir kayıt zaten var — yerine bu dünya geçer."
 
 #: scripts/ui/pause_menu.gd
-msgid "Только о деле, которое ты запустил: раз в день, после школы и до вечера. Выключить можно в «Настройках»."
+msgid "Только о твоём деле: раз в день, после школы и до вечера. Выключить можно в «Настройках»."
 msgstr "Yalnızca başlattığın bir iş hakkında: günde bir kez, okuldan sonra ve akşama kadar. “Ayarlar”da kapatılabilir."
 
 #: scripts/ui/pause_menu.gd
@@ -20322,7 +20322,7 @@ msgid "чат"
 msgstr "sohbet"
 
 #: scripts/ui/world_card.gd
-msgid "Звёздочка на штампе: ты помог соседу этого мира"
+msgid "Звёздочка на штампе: помощь соседу этого мира"
 msgstr "Damgadaki yıldız: bu dünyanın komşusuna yardım ettin"
 
 #: scripts/world/beams.gd
@@ -21083,7 +21083,7 @@ msgid ": не клюёт — дай подрасти или покорми пл�
 msgstr ": balık vurmuyor — büyümesini bekle ya da meyveyle besle"
 
 #: scripts/world/farm_board.gd
-msgid "Бледные строки — как было, когда ты был рядом: подойди, и увидишь, что там сейчас."
+msgid "Бледные строки — как было в прошлый раз: подойди, и увидишь, что там сейчас."
 msgstr "Soluk satırlar, sen yakındayken nasıl olduğunu gösterir: şimdi ne olduğunu görmek için yaklaş."
 
 #: scripts/world/farm_board.gd

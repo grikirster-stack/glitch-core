@@ -528,7 +528,7 @@ func _secret() -> void:
 	# пуст, но заглянуть в него — то же дело.
 	_as_daily(_day_of("secret"))
 	var again: String = it.interact(secret, player) if not secret.is_empty() else ""
-	ok("тайник уже пуст — заглянул, и задание всё равно выполнено; рыбок за задание нет", again.contains("уже нашёл")
+	ok("тайник уже пуст — заглянул, и задание всё равно выполнено; рыбок за задание нет", again.contains("уже найден")
 			and Game.daily_done and Profile.read_fish() == fish0, "«%s», рыбок %d → %d" % [again, fish0, Profile.read_fish()])
 	if not found_before:
 		_forget_secret(it.secret_key())
@@ -760,8 +760,8 @@ func _menu_lines() -> void:
 	var won: String = MainMenu.daily_task_text(TODAY, {}, {"day": DAY, "daily_done": true}, false)
 	var played: String = MainMenu.daily_task_text(TODAY, {}, {"day": DAY, "daily_done": false}, false)
 	ok("про вчерашний мир: до какой смены дошёл и что задание выполнено; не выполнил — про задание молчит",
-			won == "Задание дня: %s. Вчера ты дошёл до смены 5 и выполнил задание." % task
-			and played == "Задание дня: %s. Вчера ты дошёл до смены 5." % task and not played.contains("не выполн"), "%s | %s" % [won, played])
+			won == "Задание дня: %s. Вчера: смена 5, задание выполнено." % task
+			and played == "Задание дня: %s. Вчера: смена 5." % task and not played.contains("не выполн"), "%s | %s" % [won, played])
 	# Настоящие файлы: вчерашний мир дня со сменой и отметкой, сегодняшний — начат и выполнен.
 	_as_daily(YESTERDAY)
 	Game.day_number = DAY
@@ -784,7 +784,7 @@ func _menu_lines() -> void:
 	var shown: String = _menu.daily_task_note.text
 	ok("на экране «Свободная игра» вторая строка под кнопкой — задание и вчерашний мир", wrote and _menu.daily_task_note.is_visible_in_tree()
 			and _menu.daily_task_note.get_index() == _menu.daily_note.get_index() + 1
-			and shown == "Задание дня выполнено: %s. Вчера ты дошёл до смены 5 и выполнил задание." % task, shown)
+			and shown == "Задание дня выполнено: %s. Вчера: смена 5, задание выполнено." % task, shown)
 	var page: Control = _menu.screens["free"]
 	var wide: Array = []
 	for c in page.find_children("*", "Control", true, false):
@@ -797,7 +797,7 @@ func _menu_lines() -> void:
 	DailyWorld.fake_today = _next(TODAY)
 	_menu.refresh_daily()
 	ok("наступило завтра — задание другое, а «вчера» — уже сегодняшний мир", _menu.daily_task_note.text
-			== "Задание дня: найди секретик в домике Мурграда. Вчера ты дошёл до смены 2 и выполнил задание.", _menu.daily_task_note.text)
+			== "Задание дня: найди секретик в домике Мурграда. Вчера: смена 2, задание выполнено.", _menu.daily_task_note.text)
 	DailyWorld.fake_today = TODAY
 	_menu.queue_free()
 	_menu = null

@@ -31,7 +31,7 @@ const HINT_STALL: String = "Выполни задание жителя Мург�
 const HINT_MAIL: String = "С прилавком откроется почтовая площадка: ракета возит товары другим краям и привозит рыбки."   # i18n: таблица
 const HINT_ORDERS: String = "заказов нет: открой ящик и выбери, что держать"   # i18n: таблица
 ## Строка итога у клиента, когда на доске есть постройки вдали (out_of_sight).
-const NOTE_FAR: String = "Бледные строки — как было, когда ты был рядом: подойди, и увидишь, что там сейчас."   # i18n: таблица
+const NOTE_FAR: String = "Бледные строки — как было в прошлый раз: подойди, и увидишь, что там сейчас."   # i18n: таблица
 const KIND_ITEMS: Dictionary = {"Basket": IDs.I.WORK_BASKET, "Cart": IDs.I.WORK_CART, "Rod": IDs.I.WORK_ROD,
 		"Bench": IDs.I.WORKBENCH, "Guard": IDs.I.GUARD_POST, "Seller": IDs.I.STALL, "Lumber": IDs.I.WORK_LUMBER}
 

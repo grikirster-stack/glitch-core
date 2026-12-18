@@ -1269,7 +1269,7 @@ func _net_apply_form(form: int) -> void:
 				mouse_reset()
 
 
-const RECIPES_FULL: String = "Книга рецептов собрана: ты сварил зелье в каждом краю Мурры! Салют!"   # i18n: таблица
+const RECIPES_FULL: String = "Книга рецептов собрана: зелье сварено в каждом краю Мурры! Салют!"   # i18n: таблица
 
 
 ## Котёл сварил зелье по рецепту края, и третий дар положил этот герой (Cauldron._finish):
@@ -3141,7 +3141,7 @@ func _fountain_interact(fn) -> void:
 	var pos: Vector2 = (fn as VillageFountain).pool_center()
 	if not sel.is_empty() and sel.id == IDs.I.FLOWER:
 		if fountain_wish_day == day:
-			_notify("Сегодня ты уже загадал желание. Крылатая кошка ждёт тебя завтра!", Color(0.85, 0.9, 1.0))
+			_notify("Сегодня желание уже загадано. Крылатая кошка ждёт тебя завтра!", Color(0.85, 0.9, 1.0))
 			_fx(NetCodec.Fx.FOUNTAIN, pos, (VillageFountain.Ev.SPLASH << 4) | World.fountain_flowers)
 			return
 		fountain_wish_day = day
@@ -3213,7 +3213,7 @@ func _grave_interact(i: int) -> void:
 	if not sel.is_empty() and sel.id == IDs.I.FLOWER:
 		if World.grave_flower(i):
 			inv.remove_at(inv.selected, 1)
-			_notify(Tr.pack("Ты положил цветок на могилку %s. Мур!", [String(rec["nick"])]), Color(1.0, 0.8, 0.9))
+			_notify(Tr.pack("Цветок лёг на могилку %s. Мур!", [String(rec["nick"])]), Color(1.0, 0.8, 0.9))
 			_sfx_here("pickup", -10.0, 1.3)
 		else:
 			_notify(Tr.pack("На могилке %s уже полно цветов.", [String(rec["nick"])]), Color(1.0, 0.85, 0.75))
