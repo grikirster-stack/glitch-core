@@ -229,12 +229,19 @@ func show_station() -> void:
 ## «Закрыть», а верный размер получало только после первого нажатия. Через два кадра,
 ## когда подписи уже на своей ширине, окно меряется ещё раз.
 func _settle() -> void:
-	for i in 2:
-		await get_tree().process_frame
-	if visible and is_instance_valid(mission) and not mission.opened in ["","@journal"]:
-		_reserve_answer()
+	var key: String = mission.opened if is_instance_valid(mission) else ""
+	# Место под ответ может ужать окно, а замер после ужатия шёл в том же кадре, по старой
+	# ширине подписей: окно оставалось выше содержимого — под «Закрыть» пустая полоса (#1453).
+	# Ужалось — меряем ещё раз, когда подписи легли по новой ширине.
+	for step in 3:
+		for i in 2:
+			await get_tree().process_frame
+		if not visible or not is_instance_valid(mission) or mission.opened != key or key in ["","@journal"]: return
+		if step == 0: _reserve_answer()
+		var was := shade.scale.x
 		fit_passes = 0
 		_size_content()
+		if is_equal_approx(shade.scale.x,was): return
 
 
 ## Место под ответ — по строке пульта, уже разложенной по своей ширине (#1449).
