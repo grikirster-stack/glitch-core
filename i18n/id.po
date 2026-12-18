@@ -4658,7 +4658,7 @@ msgstr "Tutup penutup jendela bengkel tempa"
 
 #: scripts/campaign/flight_script.gd
 msgid "Залезь на вышку слева от площади или иди направо, к заводи. Хватит одного места."
-msgstr "Naik menara di kiri alun-alun, atau pergi ke kanan, ke anak sungai. Satu tempat sudah cukup."
+msgstr "Panjat menara di kiri alun-alun, atau pergi ke kanan, ke anak sungai. Satu tempat sudah cukup."
 
 #: scripts/campaign/flight_script.gd
 msgid "Записано: точка, точка, тире. Кто-то зовёт нас светом!"
@@ -16727,6 +16727,16 @@ msgstr "barang lain"
 msgid "иди"
 msgstr "pergi"
 
+#. союзы, которые начинают новую часть фразы в подсказке телефона, — через пробел, строчными, на вашем языке (по-английски: «or and but»)
+#: scripts/ui/hud.gd
+msgid "или и а но"
+msgstr "atau dan tapi tetapi"
+
+#. короткие служебные слова, которыми строка подсказки телефона не может кончаться (союзы, предлоги, артикли, частицы), — через пробел, строчными, на вашем языке (по-английски: «or and but to at in on of from by with for the a an not»)
+#: scripts/ui/hud.gd
+msgid "или и а но к ко в во на от у с со по за до из для о об про под над при через не ни"
+msgstr "atau dan tapi tetapi ke di dari dengan untuk pada yang tidak"
+
 #: scripts/ui/hud.gd
 msgid "к двери (ПКМ)"
 msgstr "ke pintu (klik kanan)"
@@ -16752,6 +16762,11 @@ msgstr "gali"
 #: scripts/ui/hud.gd
 msgid "крафт"
 msgstr "buat"
+
+#. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
+#: scripts/ui/hud.gd
+msgid "лезь"
+msgstr "panjat"
 
 #. корни глаголов действия в подсказках телефона — пишите строчными так, как эти слова стоят в переведённых подсказках («dig», «tap», «hold»…)
 #: scripts/ui/hud.gd
