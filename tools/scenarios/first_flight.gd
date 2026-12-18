@@ -10,6 +10,7 @@ func run() -> void:
 	await get_tree().process_frame
 	await _postcard()
 	_radio()
+	await _answer_room()
 	_freight(false)
 	_freight(true)
 	_launch()
@@ -284,6 +285,43 @@ func _desk_buttons() -> Array:
 		if not button.is_queued_for_deletion(): labels.append(button.text)
 	return labels
 
+
+## Ответ пульта не двигает кнопки (#1449): на телефоне лёжа (1600 × 720, ×2,5) после «Не тот…»
+## окно доски ужималось, и кнопки из одного столбца перескакивали в два прямо под пальцем.
+func _answer_room() -> void:
+	_start("post_cargo")
+	var root: Window = get_tree().root
+	var size0: Vector2i = root.size
+	var scale0: float = UI.ui_scale
+	var touch0: bool = UI.touch_on
+	root.size = Vector2i(1600,720)
+	UI.touch_on = true
+	UI.set_ui_scale(2.5,false)
+	player.global_position = m.action_point("order")
+	m.open_station("order")
+	for i in 4:
+		await get_tree().process_frame
+	var before := _button_rects()
+	m.operate(player,"order",0,m.station_version("order"),m.stage)
+	for i in 4:
+		await get_tree().process_frame
+	var after := _button_rects()
+	var still := before.size() == 3 and after.size() == 3
+	for i in mini(before.size(),after.size()):
+		still = still and before[i].position.distance_to(after[i].position) < 0.5 and before[i].size.distance_to(after[i].size) < 0.5
+	ok("ответ «Не тот…» не двигает кнопки доски", still and m.desk.status.text.begins_with("Не тот"),
+			"%s → %s" % [before, after])
+	m.close_station()
+	root.size = size0
+	UI.set_ui_scale(scale0,false)
+	UI.touch_on = touch0
+
+
+func _button_rects() -> Array:
+	var rects := []
+	for button in m.desk.choices.get_children():
+		if not button.is_queued_for_deletion(): rects.append(button.get_global_rect())
+	return rects
 
 func _launch() -> void:
 	_start("post_launch")

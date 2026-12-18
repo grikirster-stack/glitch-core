@@ -47,6 +47,13 @@ const TOUCH_BUTTON_H := 44.0
 ## заново. Новая станция, другой экран или размер интерфейса — меряем заново (_fit).
 var held_status := 0.0
 var held_height := 0.0
+## Место под ответ пульта (#1449). Ответ на нажатие («Не тот…», «Мост: перекинешь…»)
+## дописывается к строке пульта, и окно, уже вставшее во весь экран, не влезало: ужималось,
+## и кнопки из одного столбца перескакивали в два прямо под пальцем. Окну с выбором (кнопок
+## больше одной) место под две строки ответа даём с открытия: ответ ложится в него, кнопки
+## стоят где стояли. Ужатие окна (_fit) это место не отнимает.
+const ANSWER_LINES := 2
+var answer_room := 0.0
 
 
 func _ready() -> void:
@@ -148,7 +155,7 @@ func _diagram_height(kind: String) -> float:
 func _fit() -> void:
 	held_status = 0.0
 	held_height = 0.0
-	if is_instance_valid(status): status.custom_minimum_size.y = 0.0
+	if is_instance_valid(status): status.custom_minimum_size.y = answer_room
 	var sz := get_viewport().get_visible_rect().size
 	var factor := maxf(1.2,UI.ui_scale)
 	if sz.y > sz.x: factor = maxf(factor,sz.x/590.0)
@@ -225,8 +232,17 @@ func _settle() -> void:
 	for i in 2:
 		await get_tree().process_frame
 	if visible and is_instance_valid(mission) and not mission.opened in ["","@journal"]:
+		_reserve_answer()
 		fit_passes = 0
 		_size_content()
+
+
+## Место под ответ — по строке пульта, уже разложенной по своей ширине (#1449).
+func _reserve_answer() -> void:
+	if choices.get_child_count() < 2: return
+	var lines: int = (status.get_line_count() if status.text != "" else 0)+ANSWER_LINES
+	answer_room = lines*status.get_line_height()+(lines-1)*status.get_theme_constant("line_spacing")
+	status.custom_minimum_size.y = maxf(held_status,answer_room)
 
 
 func refresh() -> void:
@@ -239,7 +255,8 @@ func refresh() -> void:
 	else:
 		held_status = 0.0
 		held_height = 0.0
-	status.custom_minimum_size.y = held_status
+		answer_room = 0.0
+	status.custom_minimum_size.y = maxf(held_status,answer_room)
 	_size_content.call_deferred()
 	if key == "@journal":
 		# Путевой журнал — на языке игрока: задачи, подсказка и строки глав приходят от хоста
@@ -287,7 +304,8 @@ func refresh() -> void:
 	if _arrow_keys(kind) and not UI.touch_on:
 		status.text += ("\n" if status.text != "" else "")+tr("Можно стрелками на клавиатуре.")
 	# Ответ пульта — русский ключ от хоста (ScriptBook, Instrument.operate): переводит окно.
-	if v.has("note"): status.text += "\n"+tr(str(v.note))
+	# Пустая строка пульта — ответ с первой строки, без пустой над ним (#1449).
+	if v.has("note"): status.text += ("\n" if status.text != "" else "")+tr(str(v.note))
 	drawing.custom_minimum_size.y = _diagram_height(kind)
 	if page != key:
 		page = key
