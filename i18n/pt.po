@@ -11784,6 +11784,11 @@ msgstr " Foi enviado há pouco — pagam menos."
 msgid " Давно не возили — платят больше."
 msgstr " Faz tempo que ninguém envia — pagam mais."
 
+#: scripts/machines/mail_pad.gd
+#: scripts/world/farm_board.gd
+msgid "%s (и ещё %d угля на старт)"
+msgstr "%s (e mais %d de carvão para decolar)"
+
 #. заказ почты: кому (край или мир), что, сколько рыбок, куда класть и как менялась цена (с пробелом в начале или пусто)
 #: scripts/machines/mail_pad.gd
 msgid "%s нужно: %s — заплатят %s, %s.%s"
