@@ -13580,6 +13580,10 @@ msgid "%s голоден и спит. Положи лакомство в кор�
 msgstr "%s aç ve uyuyor. Yuvanın yanındaki yemliğe atıştırmalık koy."
 
 #: scripts/machines/worm_burrow.gd
+msgid "%s голоден и спит: %s. Поставь кормушку ближе к тележке."
+msgstr "%s aç ve uyuyor: %s. Yemliği el arabasına daha yakın koy."
+
+#: scripts/machines/worm_burrow.gd
 msgid "%s ещё мал для этого: %s впору червю %d-го уровня. До роста рейсов: %d."
 msgstr "%s bunun için daha küçük: %s, %d. seviye solucana uyar. Büyümesine sefer: %d."
 
@@ -13606,6 +13610,10 @@ msgstr "%s pul getirdi! İstek kutusunda: teçhizat ya da yuva süsü için."
 #: scripts/machines/worm_burrow.gd
 msgid "%s проголодался и уснул. Положи лакомство в кормушку у норы."
 msgstr "%s acıktı ve uyudu. Yuvanın yanındaki yemliğe atıştırmalık koy."
+
+#: scripts/machines/worm_burrow.gd
+msgid "%s проголодался и уснул: %s. Поставь кормушку ближе к тележке."
+msgstr "%s acıktı ve uyudu: %s. Yemliği el arabasına daha yakın koy."
 
 #: scripts/machines/worm_burrow.gd
 msgid "%s съел пирог! %d рейса несёт больше и сам сторожит ящик."
@@ -13748,6 +13756,10 @@ msgid "нужен %s"
 msgstr "gerek: %s"
 
 #: scripts/machines/worm_burrow.gd
+msgid "плоды тележки забирает %s перед кормушкой"
+msgstr "el arabasının meyvelerini yemlikten önceki %s alıyor"
+
+#: scripts/machines/worm_burrow.gd
 msgid "по соседству"
 msgstr "komşu kedi"
 
@@ -13778,6 +13790,10 @@ msgstr "Yemlik dolu: %d / %d"
 #: scripts/machines/worm_feeder.gd
 msgid "Кормушка полна: %d из %d."
 msgstr "Yemlik dolu: %d / %d."
+
+#: scripts/machines/worm_feeder.gd
+msgid "Кормушка пуста: тележка кладёт плоды в %s перед ней — в первую постройку на своём пути. Поставь кормушку ближе к тележке, и плоды пойдут сюда."
+msgstr "Yemlik boş: el arabası meyveleri yolundaki ilk yapıya, yemlikten önceki %s içine koyuyor. Yemliği el arabasına daha yakın koy, meyveler buraya gelsin."
 
 #: scripts/machines/worm_feeder.gd
 msgid "Кормушка: %d из %d. Возьми в лапу %s — и E. От пирога червь носит больше."
@@ -21013,6 +21029,10 @@ msgstr "%d. komutta durdu — %s: şeridi düzelt"
 #: scripts/world/farm_board.gd
 msgid "всё, что спрашивают сейчас, уже продавал; следующая звезда откроет: %s"
 msgstr "şu an istenen her şeyi sattın; sonraki yıldız açacak: %s"
+
+#: scripts/world/farm_board.gd
+msgid "голоден и спит: %s"
+msgstr "aç ve uyuyor: %s"
 
 #: scripts/world/farm_board.gd
 msgid "голоден и спит: положи лакомство в кормушку"

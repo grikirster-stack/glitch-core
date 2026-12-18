@@ -13563,6 +13563,10 @@ msgid "%s голоден и спит. Положи лакомство в кор�
 msgstr "%s lapar dan tidur. Taruh camilan di tempat makan dekat liang."
 
 #: scripts/machines/worm_burrow.gd
+msgid "%s голоден и спит: %s. Поставь кормушку ближе к тележке."
+msgstr "%s lapar dan tidur: %s. Taruh tempat makan lebih dekat ke gerobak."
+
+#: scripts/machines/worm_burrow.gd
 msgid "%s ещё мал для этого: %s впору червю %d-го уровня. До роста рейсов: %d."
 msgstr "%s masih terlalu kecil: %s pas untuk cacing level %d. Perjalanan sampai tumbuh: %d."
 
@@ -13589,6 +13593,10 @@ msgstr "%s membawa sisik! Ada di kotak permintaan: untuk perlengkapan atau hiasa
 #: scripts/machines/worm_burrow.gd
 msgid "%s проголодался и уснул. Положи лакомство в кормушку у норы."
 msgstr "%s lapar lalu tertidur. Taruh camilan di tempat makan dekat liang."
+
+#: scripts/machines/worm_burrow.gd
+msgid "%s проголодался и уснул: %s. Поставь кормушку ближе к тележке."
+msgstr "%s lapar lalu tertidur: %s. Taruh tempat makan lebih dekat ke gerobak."
 
 #: scripts/machines/worm_burrow.gd
 msgid "%s съел пирог! %d рейса несёт больше и сам сторожит ящик."
@@ -13731,6 +13739,10 @@ msgid "нужен %s"
 msgstr "butuh %s"
 
 #: scripts/machines/worm_burrow.gd
+msgid "плоды тележки забирает %s перед кормушкой"
+msgstr "buah dari gerobak diambil %s sebelum tempat makan"
+
+#: scripts/machines/worm_burrow.gd
 msgid "по соседству"
 msgstr "kucing tetangga"
 
@@ -13761,6 +13773,10 @@ msgstr "Tempat makan penuh: %d dari %d"
 #: scripts/machines/worm_feeder.gd
 msgid "Кормушка полна: %d из %d."
 msgstr "Tempat makan penuh: %d dari %d."
+
+#: scripts/machines/worm_feeder.gd
+msgid "Кормушка пуста: тележка кладёт плоды в %s перед ней — в первую постройку на своём пути. Поставь кормушку ближе к тележке, и плоды пойдут сюда."
+msgstr "Tempat makan kosong: gerobak menaruh buah ke %s sebelum tempat makan — bangunan pertama di jalannya. Taruh tempat makan lebih dekat ke gerobak, buah akan datang ke sini."
 
 #: scripts/machines/worm_feeder.gd
 msgid "Кормушка: %d из %d. Возьми в лапу %s — и E. От пирога червь носит больше."
@@ -20993,6 +21009,10 @@ msgstr "berhenti di perintah %d — %s: perbaiki pitanya"
 #: scripts/world/farm_board.gd
 msgid "всё, что спрашивают сейчас, уже продавал; следующая звезда откроет: %s"
 msgstr "semua yang diminta sekarang sudah pernah kamu jual; bintang berikutnya membuka: %s"
+
+#: scripts/world/farm_board.gd
+msgid "голоден и спит: %s"
+msgstr "lapar dan tidur: %s"
 
 #: scripts/world/farm_board.gd
 msgid "голоден и спит: положи лакомство в кормушку"

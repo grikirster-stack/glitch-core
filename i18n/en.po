@@ -13580,6 +13580,10 @@ msgid "%s голоден и спит. Положи лакомство в кор�
 msgstr "%s is hungry and asleep. Put a treat in the feeder by the burrow."
 
 #: scripts/machines/worm_burrow.gd
+msgid "%s голоден и спит: %s. Поставь кормушку ближе к тележке."
+msgstr "%s is hungry and asleep: %s. Put the feeder closer to the cart."
+
+#: scripts/machines/worm_burrow.gd
 msgid "%s ещё мал для этого: %s впору червю %d-го уровня. До роста рейсов: %d."
 msgstr "%s is too small for that: the %s fits a level %d worm. Trips until he grows: %d."
 
@@ -13606,6 +13610,10 @@ msgstr "%s brought a worm scale! It's in the request box: for gear or to decorat
 #: scripts/machines/worm_burrow.gd
 msgid "%s проголодался и уснул. Положи лакомство в кормушку у норы."
 msgstr "%s got hungry and fell asleep. Put a treat in the feeder by the burrow."
+
+#: scripts/machines/worm_burrow.gd
+msgid "%s проголодался и уснул: %s. Поставь кормушку ближе к тележке."
+msgstr "%s got hungry and fell asleep: %s. Put the feeder closer to the cart."
 
 #: scripts/machines/worm_burrow.gd
 msgid "%s съел пирог! %d рейса несёт больше и сам сторожит ящик."
@@ -13748,6 +13756,10 @@ msgid "нужен %s"
 msgstr "needs a %s"
 
 #: scripts/machines/worm_burrow.gd
+msgid "плоды тележки забирает %s перед кормушкой"
+msgstr "the %s before the feeder takes the cart's fruit"
+
+#: scripts/machines/worm_burrow.gd
 msgid "по соседству"
 msgstr "the neighbor kitty"
 
@@ -13778,6 +13790,10 @@ msgstr "Feeder is full: %d of %d"
 #: scripts/machines/worm_feeder.gd
 msgid "Кормушка полна: %d из %d."
 msgstr "The feeder is full: %d of %d."
+
+#: scripts/machines/worm_feeder.gd
+msgid "Кормушка пуста: тележка кладёт плоды в %s перед ней — в первую постройку на своём пути. Поставь кормушку ближе к тележке, и плоды пойдут сюда."
+msgstr "The feeder is empty: the cart puts fruit into the %s before it — the first building on its way. Put the feeder closer to the cart, and the fruit will come here."
 
 #: scripts/machines/worm_feeder.gd
 msgid "Кормушка: %d из %d. Возьми в лапу %s — и E. От пирога червь носит больше."
@@ -21013,6 +21029,10 @@ msgstr "stopped at command %d — %s: fix the tape"
 #: scripts/world/farm_board.gd
 msgid "всё, что спрашивают сейчас, уже продавал; следующая звезда откроет: %s"
 msgstr "you've sold everything they ask for now; the next star unlocks: %s"
+
+#: scripts/world/farm_board.gd
+msgid "голоден и спит: %s"
+msgstr "hungry and asleep: %s"
 
 #: scripts/world/farm_board.gd
 msgid "голоден и спит: положи лакомство в кормушку"

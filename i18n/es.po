@@ -13580,6 +13580,10 @@ msgid "%s голоден и спит. Положи лакомство в кор�
 msgstr "%s tiene hambre y duerme. Pon una golosina en el comedero junto a la madriguera."
 
 #: scripts/machines/worm_burrow.gd
+msgid "%s голоден и спит: %s. Поставь кормушку ближе к тележке."
+msgstr "%s tiene hambre y duerme: %s. Pon el comedero más cerca del carrito."
+
+#: scripts/machines/worm_burrow.gd
 msgid "%s ещё мал для этого: %s впору червю %d-го уровня. До роста рейсов: %d."
 msgstr "%s aún es pequeño para eso: %s es para un gusano de nivel %d. Viajes hasta que crezca: %d."
 
@@ -13606,6 +13610,10 @@ msgstr "¡%s trajo una escama de gusano! Está en la caja de encargos: para el e
 #: scripts/machines/worm_burrow.gd
 msgid "%s проголодался и уснул. Положи лакомство в кормушку у норы."
 msgstr "%s tuvo hambre y se durmió. Pon una golosina en el comedero junto a la madriguera."
+
+#: scripts/machines/worm_burrow.gd
+msgid "%s проголодался и уснул: %s. Поставь кормушку ближе к тележке."
+msgstr "%s tuvo hambre y se durmió: %s. Pon el comedero más cerca del carrito."
 
 #: scripts/machines/worm_burrow.gd
 msgid "%s съел пирог! %d рейса несёт больше и сам сторожит ящик."
@@ -13748,6 +13756,10 @@ msgid "нужен %s"
 msgstr "hace falta %s"
 
 #: scripts/machines/worm_burrow.gd
+msgid "плоды тележки забирает %s перед кормушкой"
+msgstr "la fruta del carrito se queda antes del comedero: %s"
+
+#: scripts/machines/worm_burrow.gd
 msgid "по соседству"
 msgstr "del vecino"
 
@@ -13778,6 +13790,10 @@ msgstr "El comedero está lleno: %d de %d"
 #: scripts/machines/worm_feeder.gd
 msgid "Кормушка полна: %d из %d."
 msgstr "El comedero está lleno: %d de %d."
+
+#: scripts/machines/worm_feeder.gd
+msgid "Кормушка пуста: тележка кладёт плоды в %s перед ней — в первую постройку на своём пути. Поставь кормушку ближе к тележке, и плоды пойдут сюда."
+msgstr "El comedero está vacío: el carrito deja la fruta en el primer edificio de su camino, y antes del comedero hay: %s. Pon el comedero más cerca del carrito y la fruta llegará aquí."
 
 #: scripts/machines/worm_feeder.gd
 msgid "Кормушка: %d из %d. Возьми в лапу %s — и E. От пирога червь носит больше."
@@ -21013,6 +21029,10 @@ msgstr "parado en la orden %d — %s: arregla la cinta"
 #: scripts/world/farm_board.gd
 msgid "всё, что спрашивают сейчас, уже продавал; следующая звезда откроет: %s"
 msgstr "ya vendiste todo lo que piden ahora; la próxima estrella desbloquea: %s"
+
+#: scripts/world/farm_board.gd
+msgid "голоден и спит: %s"
+msgstr "tiene hambre y duerme: %s"
 
 #: scripts/world/farm_board.gd
 msgid "голоден и спит: положи лакомство в кормушку"

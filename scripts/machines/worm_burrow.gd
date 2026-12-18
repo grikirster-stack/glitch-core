@@ -344,8 +344,14 @@ func _try_leave() -> void:
 		_go(St.SLEEP, Why.HUNGRY)
 		if not _hungry_said:
 			_hungry_said = true
-			_tell_owner(Tr.pack("%s проголодался и уснул. Положи лакомство в кормушку у норы.", [worm_word()]),
-					Color(1.0, 0.8, 0.6))
+			# Тележка везёт плоды мимо кормушки — сказать, почему кормушка пуста и что с этим делать.
+			var miss: String = bypass_word()
+			if miss != "":
+				_tell_owner(Tr.pack("%s проголодался и уснул: %s. Поставь кормушку ближе к тележке.", [worm_word(), miss]),
+						Color(1.0, 0.8, 0.6))
+			else:
+				_tell_owner(Tr.pack("%s проголодался и уснул. Положи лакомство в кормушку у норы.", [worm_word()]),
+						Color(1.0, 0.8, 0.6))
 		return
 	_hungry_said = false
 	if ate == IDs.I.PIE:
@@ -732,11 +738,27 @@ func status_pack() -> String:
 			return Tr.pack("%s в рейсе: несёт %s. Вернётся через %d с.", [who, Tr.word(DB.item_name(cargo_id), true),
 					int(ceil(maxf(0.0, _timer)))])
 		St.SLEEP:
+			var miss: String = bypass_word()
+			if miss != "":
+				return Tr.pack("%s голоден и спит: %s. Поставь кормушку ближе к тележке.", [who, miss])
 			return Tr.pack("%s голоден и спит. Положи лакомство в кормушку у норы.", [who])
 		St.WAIT:
 			return Tr.pack("%s ждёт: %s.", [who, _why_word()])
 	var grow: int = WormPets.trips_to_grow(trips)
 	return Tr.pack("Мур! %s доволен. Рейсов: %d%s.", [who, trips, Tr.pack(", до роста: %d", [grow]) if grow > 0 else ""])
+
+
+## Почему кормушка у норы пуста, если её обходит тележка (WormFeeder.cart_bypass): «плоды
+## тележки забирает сундук перед кормушкой» — для Tr.pack; "" — тележки мимо нет. Раньше червь
+## «голоден, положи лакомство», а рядом тележка весь день возила плоды в сундук перед кормушкой.
+func bypass_word() -> String:
+	var feeder: WormFeeder = linked_feeder()
+	if feeder == null:
+		return ""
+	var miss: Dictionary = feeder.cart_bypass()
+	if miss.is_empty():
+		return ""
+	return Tr.pack("плоды тележки забирает %s перед кормушкой", [WormFeeder.taker_word(miss["chest"])])
 
 
 ## Почему червь ждёт — на языке игрока (доска «Хозяйства»).
