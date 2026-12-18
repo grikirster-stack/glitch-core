@@ -290,8 +290,8 @@ func _foreign_text() -> void:
 			if shown != written:
 				spoiled.append("каталог «%s»: %s" % [String(written["title"]), _all_words(shown)])
 		at = catalog.find(SchemeCode.PREFIX + "H4s", at + SchemeCode.PREFIX.length())
-	ok("слова встроенных страниц и двадцати схем каталога фильтр не трогает, их подписи клеток целы",
-			spoiled.is_empty() and codes == 20, "кодов %d; %s" % [codes, "; ".join(spoiled.slice(0, 3))])
+	ok("слова встроенных страниц и всех схем каталога (%d) фильтр не трогает, их подписи клеток целы" % codes,
+			spoiled.is_empty() and codes == SchemeLibrary.all().size(), "кодов %d; %s" % [codes, "; ".join(spoiled.slice(0, 3))])
 	# 5. Подписи, которые игра ставит сама, — все известны проверке.
 	var unknown: PackedStringArray = PackedStringArray()
 	for label in ["ДА", "НЕ", "ДЕНЬ", "НОЧЬ", "ВРАГ", "→", "0,1 с", "0,5 с", "1 с", "2,0 с", "12,5 с", "≥1", "≥12", "осн. 2", "осн. 1", ""]:

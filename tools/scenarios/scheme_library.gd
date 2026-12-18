@@ -4,7 +4,7 @@ extends ScenarioBase
 ##    со словами; выученный нейрон уносит веса и порог;
 ##  * тетрадь: «Код» кладёт код открытой страницы, «+ Вставить схему по коду» добавляет
 ##    страницу «Мои схемы»; та же схема второй раз не добавляется, тёзка получает номер;
-##  * каждая из двадцати схем каталога: собирается напрямую, снимается в код, по коду
+##  * каждая из двадцати одной схемы каталога: собирается напрямую, снимается в код, по коду
 ##    ставится призрак, в призраки кладутся блоки «как из рюкзака» — призрак сам поворачивает
 ##    и настраивает их; собранное проходит проверку схемы (двери, лампы, салют, счёт);
 ##  * коды в docs/schemes/README.md — те же схемы, что в каталоге (блоки, направления, режимы).
@@ -24,7 +24,7 @@ func run() -> void:
 	_code_basics()
 	_book()
 	var lib: Array = SchemeLibrary.all()
-	ok("в каталоге двадцать схем, у каждой свой id и название", lib.size() == 20 and _unique(lib, "id") and _unique(lib, "title"))
+	ok("в каталоге двадцать одна схема, у каждой свой id и название", lib.size() == 21 and _unique(lib, "id") and _unique(lib, "title"))
 	var published: Dictionary = _published()
 	for s in lib:
 		await _one(s, published)
@@ -210,6 +210,11 @@ func _run_test(s: Dictionary) -> Array:
 				var lamp = _m(int(st[1]), int(st[2]))
 				if not (lamp is SignalLamp) or ((lamp as SignalLamp).lit_color != 0) != (int(st[3]) != 0):
 					fails.append(tag)
+			"hue":
+				# Лампа горит ровно этим цветом (маска Beams): цветная память, регистр (#1332).
+				var lit = _m(int(st[1]), int(st[2]))
+				if not (lit is SignalLamp) or (lit as SignalLamp).lit_color != int(st[3]):
+					fails.append("%s — цвет %s" % [tag, str((lit as SignalLamp).lit_color) if lit is SignalLamp else "?"])
 			"fire":
 				var nr = _m(int(st[1]), int(st[2]))
 				if not (nr is Neuron) or (nr as Neuron).firing != (int(st[3]) != 0):

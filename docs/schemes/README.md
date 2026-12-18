@@ -1,6 +1,6 @@
 # Каталог схем
 
-20 готовых схем на лучах для Мур-Глитча: двери и замки, свет и сигналы, музыка, память и нейроны.
+21 готовая схема на лучах для Мур-Глитча: двери и замки, свет и сигналы, музыка, память и нейроны.
 У каждой есть **код**. Скопируй его, вставь в игре — и получишь чертёж: призрак покажет, что куда ставить,
 а блоки сами повернутся и настроятся. Нейроны приходят уже выученными.
 
@@ -400,9 +400,32 @@ murschema1:H4sIAAAAAAAACn1TS0sCURT-K5e7voXa5MJdQTtbuRQXFlGBPTBrE4EPrEVRBEVBRO3bj
 murschema1:H4sIAAAAAAAACq1UTWsTURT9K4-3svgaMslk2mapiBsVwWXpIpUggaSRSQqCCPmg2JLSYBFciIoLV26mSUanSSaF_oL7_kJ-iefemYRpsa5cPN6d8-4759z7LvNWV3RZ05QC26OAZrSgsTZ6X5d3d_OmaBxee2bXxV7CKiD2gHqmILgH1DOucREXcF5M8z3sW7z-EW9j30nzOd4Gb2EdJ5z_LycPp_kU_3vsYndR193xntEvuTOM6Kc132_6aJbG16aTkmVhJ4G5X_pRY7-6Qhnk5mbAvIDcQf3gsN1uHgi6mTJw9_Wz6qEv-PLkhyM3XG9rp7TqKoTfVG_ZAfrcr7UaWdQR5YfNetN_XK-0WiuhpFL3Dv1S1mxx_fQ3wKTPAF_UXh1U6k8qjdcZFvSuzqP2lSYUU6AwczGm7YpnT9EI28ye2fcYwtD2FCYxoDld2b5RNLEd26cxZnSITDu4mZtT9IVCurQd0MUKjAvcjCmyPcMqAU1t354pVqVfMuSRZNkuwlDs4HoOXlt4XE3ndmCPQDJRyUlCnLhc0G846MDKSaJuu2JKIXFMCwWBkPNCWD6iGC4hPOYL-DhVy85HlbiccAqy4VLBCIrlLaQLO2Qn9BnxKKk42ygmuP4JE0G2Tnt6PVP37jsbhi1HoI3tEFcz2RcoKs1bHp8XNkTkOwhCyIICcjMYlNbAWIRLcy55IgdDfpJRti9yNOJthu7iKcrShfWzCdMCsh35taACUfwkdB-kohAVi_CU_ztKHli8ME1kj6WUy1QgY8sOchrT1OZp-sZ6bA_ebVc8YVTmt9oGS5F-9weD25yg7AQAAA
 ```
 
+### 17. Цветной регистр
+
+![Цветной регистр](img/color_register.png)
+
+Три кнопки записывают цвет, лампа его помнит: жёлтый, голубой, сиреневый, белый…
+
+**Зачем.** Регистр — три ячейки памяти рядом. Каждая защёлка — «да» или «нет» своего цвета, вместе — восемь чисел, как три бита в компьютере.
+
+**Нужно.** Огонёк × 3, кнопка × 3, защёлка × 3, смеситель × 1, цветная лампа × 1.
+
+**Как работает.**
+
+1. Три ряда: красный, зелёный и синий огонёк → кнопка → защёлка.
+2. Защёлки светят в смеситель с трёх сторон, носик смесителя — в лампу.
+3. Нажал кнопку — защёлка запомнила свой цвет и светит, пока не нажмёшь снова.
+4. Лампа показывает смесь: восемь «чисел» — от тёмной до белой.
+
+**Код.**
+
+```
+murschema1:H4sIAAAAAAAACnVSz0sbURD-Vx7v_CrZaBRyFHrTU48hhyilCv6ijSCIsNlQWzE0pAgexIsHL142G2Nskl3Bv2DmX8hf4jezm3TTRsjLezM7880338yprdmypSGFHFBII0qoZ53dsuVKZdktuxUcr-oqHu5i9i7hXsUpzb2rzm5LVskVnP24v_X5K3Cs81xRwzxn14_r9cMD9X7w8FN_0dmNWn17Z85dAGIOozCjsAhDaC7AEGZ2c_dkhqHeNfF-2v1yUNvbqO0f_ZOxshio9A731TxJaCUa7Imcd-zTs4GqMfR8wQ1jAHlf6JkbfEkR5P7FgeFzPPscOAPlQxojIDTUpx4lBu8EnhgpQdnQE3doxAGS_yAaAbCa1MUNmxuI8pEY40RZTBfvkbwn_j0YfsNwpszY5zY9UgjcIRwh8uMsa6BZndQ2EgtsYSFWooVjfB6ayfnvfIdh6kCXfCFUxbWEsnSd8yiadsxttE-R2GPYwj_Qyi24DL773OHveMOdgCKqghyKKZ3h_3ltM_GvBHGqJDe1_C2sJ9nsHFlupsFzZKcTykQXmJQtFJ4NyuRakNIuHZOmQ3v5k3JjkP-prWjJKJPi5u-MsywapNug2NOeuIW5RNpqH1At8_rAP2RzpNHXUco9kYQA5MdaAsN5lKXRoYu9ZLGMdVnG-4xuGqZr0tM9hMj27A3lTTVkAQQAAA
+```
+
 ## Нейроны и сети
 
-### 17. Замок-нейрон на три рычага
+### 18. Замок-нейрон на три рычага
 
 ![Замок-нейрон на три рычага](img/neuron_lock.png)
 
@@ -425,7 +448,7 @@ murschema1:H4sIAAAAAAAACq1UTWsTURT9K4-3svgaMslk2mapiBsVwWXpIpUggaSRSQqCCPmg2JLSY
 murschema1:H4sIAAAAAAAACm2Tz27TQBDGX2W1V7ZV7Pw5-N5b4QWiHCjNAQmIFNpeEFLsqGpRq1YgJE4gQOJunJg6buO8wuwr5En4vrEruVWlrNc7O_PNb2acD_aljayUkvpEUrmVShbW2QMbDYcdF7qAa-SGPex9rBDveLpuYx9gHzjcjkbOvmJUz3Wc3Xt7MJ5Cx1JAwwNn98cnjXEnwA9mZmj5dlSS8k_4ksC-GB9PJ-9g3376E2pAPwzCfrchsc9fT6eT-8RNWPcptQHNh5PJ4xy9Nk9X2VneY1cU-4Z9-yFLKWRtZC25rPwM7cMhkzvJfYyOVsYnfuY_-1MjN-hxrB1eY5WRwXsumb-QlZGCEoX80-fKIObCn2EgC95UUCppgnLqr3zimCOH5bTx386-GpXO_Nyfc5y7oH2PeVj5DayirZgacDA-8dc-gZRCMtECW0rJBwVJ6niuEFVIWecqWQ8ImEpu_ZwOqSwN-lGTXforIsj3VmP8HAXmhjUD8ww368hoT3JWxi7gxIpuoPgscPegKBSG7fmXECQbkFBvYULN8AsuFXtYYltGZs_UOC3-mplKMdOUOoGNst-x2AIIyD1X_8aq2j_bYyB2rA5VLUiSWP83mb_UIztAflXdYFgzsvzV0RAv27X4dI746XzTNDDvPPx4iNvMoz0z-_E_-SCgsqsDAAA
 ```
 
-### 18. Голосование: двое из трёх
+### 19. Голосование: двое из трёх
 
 ![Голосование: двое из трёх](img/vote.png)
 
@@ -448,7 +471,7 @@ murschema1:H4sIAAAAAAAACm2Tz27TQBDGX2W1V7ZV7Pw5-N5b4QWiHCjNAQmIFNpeEFLsqGpRq1YgJ
 murschema1:H4sIAAAAAAAACm1Ry04CQRD8lclcHQ37gAN3b-oPEA4-OJioJPi4GBNYQozRSHzcTTSevIyLKyrumvAF3b_Al1g9iwhKsrMzU9NdXV19rNd1WdMHWY7I0oAy6mmjN3S5UikY33iyqqYSYi9i-Tjjb4IxXsJeMnitVo3elKzQFIxe3t2oNcCjhcCle0av1I7G4KKHD7BUmIotOEqhnxMrCvRa7bBR3wM-Onv0XUIxCIrhjxK9ut1o1H8Kj9OCeWwlgbfq9b81wmk9gQldaPgvFM3uiG_33KQ3xU0-51PY1yOrRs1bxZHDcc_EUm6RXVJ0SzEliL1QgCL6kDRAFmDELe4ahTnAf3oBzfCJ-mSHA8Udieauomc-V3iLEZMsQcw-7J4rAfViR9rlSFH8KwebpVSOKSX0jmuGkxUyepDqll5RQTRkM-qVI2ypBQ8iv4BJZu8PjWvdd2R3k5DAoZRyG9SpdBCDMMk1oZEZPi93ryOuwKE3kT_gS3rOJTnq61yIDxMhNcX_k9tT_ePiSNq5OteJmGZnx6ExwgMZ4c0EzNwwYA8l5YnRCte-U8tX3NEn3_4_RUUxAwAA
 ```
 
-### 19. Сумматор: 1 + 1 = 10
+### 20. Сумматор: 1 + 1 = 10
 
 ![Сумматор: 1 + 1 = 10](img/half_adder.png)
 
@@ -471,7 +494,7 @@ murschema1:H4sIAAAAAAAACm1Ry04CQRD8lclcHQ37gAN3b-oPEA4-OJioJPi4GBNYQozRSHzcTTSev
 murschema1:H4sIAAAAAAAACm1STW_TQBD9K6s9gbpEXsd2iyVOCHEpXDhGOaQoqiqlDXKAC0LKh0RBESBQTyAVceDExU1qSHFrpPyC2b-QX8KbqQ1OqRJLs29n3nszsy90R8eaflHqxpRSTgXNtdE7Om61PBMYy1_btCLjmQgnjn3Dv6bxEQeIQj4LHiAOypzyRuLI3Mbnt9tGP2ZmZtP39ne6CbR0jXYNrPhroCdgxOB293kJ3rL4A7bC8GAvSfoVheDcxxpHZfAajojhh91nSf8A-OrNN18KwmYz9EPcb_H93X6vn9zvdQaDqpZdWdH5X57bvwa2PNA1KSuTCMJw0_Mv21kv9P4Wbhr9aG_3oNPb7uw_qfnHfHu8ziOaUarc0E3dIbY6x2E1PFJ0eokf0sKNsOu0oegz7s_pd5WRIWdBF0h45aZG0U8gufsApKBMuRFeSYbXgnci-cvvwKVC0Uy5CaiyZd6ApQH2rOkT2H_QqZvSWc2OAkPhhkheuLECwwnkIZHRGdACURoreCq45j3KJ4oWJcAOCuifwOCEhdBBRjNRqFP8syfkMzbt3kE_ows3XebqBvNJ7lz5N2Pl3jIzq2RAM-7YjUTgC85pKcGs8MCNnrPL2oxLhxvWXCFRq9cffQErPSu8x-XkaoORHcwlT0aTV9vBpo6lkysZ9Y2YWj7npFgyJuLGDY2H8ZQfxtfKOffqhrGyagPfHWU9_fIPqi5B1gwEAAA
 ```
 
-### 20. Замок на девять рычагов
+### 21. Замок на девять рычагов
 
 ![Замок на девять рычагов](img/lock9.png)
 
