@@ -137,7 +137,9 @@ func build() -> void:
 		var c: Vector2i = positions[s.key]
 		if chapter == 1 and s.key in ["vine","card","scope"] and World.village_cell.x >= 0: continue
 		if chapter == 2 and s.key in ["eaves","workshop","receive"]: continue   # двор строит _radio_yard
-		if int(s.height) > 0: _stairs(c, _toward_start(c))
+		if int(s.height) > 0:
+			# Лестница к маяку — когда станция откроется (_raise_stairs).
+			if not _late_stairs(s.key): _stairs(c, _toward_start(c))
 		else: grounded.append(c)
 	for c in grounded: _pocket(c)
 	if chapter == 3:
@@ -164,6 +166,38 @@ func build() -> void:
 func _clear_vents(area: Rect2i) -> void:
 	for v in World.vents.duplicate():
 		if area.has_point(v): World.vents.erase(v)
+
+
+## Лестницы к маяку и посту сигнала (глава 5) строятся, когда станция открылась (#1468). Со
+## старта главы четыре лестницы стояли разом, и между базой и котельной Тиши висел лес
+## бревенчатых ступеней: котик падал с них (−36 здоровья по дороге) и у пруда оказывался
+## заперт крыльцами ступеней. Лестница соединяет свою площадку с землёй — открылась станция,
+## лестница выросла; та, что уже не нужна, дальнейшему пути не мешает.
+const LATE_STAIRS := {5: ["stair","ridge","beacon","reply"]}
+var stairs_built := {}
+
+
+func _late_stairs(key: String) -> bool:
+	return key in LATE_STAIRS.get(chapter, [])
+
+
+func _raise_stairs() -> void:
+	for key in LATE_STAIRS.get(chapter, []):
+		if stairs_built.has(key) or not stations.has(key) or not available(key): continue
+		stairs_built[key] = true
+		var c: Vector2i = positions[key]
+		_stairs(c, _toward_start(c))
+		_lift_heroes()
+
+
+## Лестница выросла там, где стоял герой, — он стоит на ней, а не в брёвнах.
+func _lift_heroes() -> void:
+	for h in heroes():
+		if not is_instance_valid(h): continue
+		for i in 12:
+			var cell := World.world_to_cell(h.global_position)
+			if not World.is_solid_cell(cell) and not World.is_solid_cell(cell+Vector2i(0,-1)): break
+			h.global_position.y -= World.TILE
 
 
 ## Ступени к станции на высоте — брёвна: в деревне и в «Снегу» это мостки, а не плиты руин.
@@ -842,6 +876,7 @@ func _move_runners(dt: float) -> void:
 
 func on_tick(dt: float) -> void:
 	if chapter == 2: _radio_tick()
+	if LATE_STAIRS.has(chapter): _raise_stairs()
 	if chapter == 4 and stage == 1 and not found.has("defend") and _fortified():
 		found.defend = true
 		_schedule_checkpoint()
