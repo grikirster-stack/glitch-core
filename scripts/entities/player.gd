@@ -5570,10 +5570,14 @@ func _use_bucket(cell: Vector2i, id: int) -> void:
 	var wc: Vector2i = _water_near(cell)
 	var body: Dictionary = Fishery.body_at(wc) if wc.x >= 0 else {}
 	if not body.is_empty() and int(body["cap"]) > 0:
+		var lifeless: bool = float(body["fish"]) <= 0.0
 		if Fishery.add(body, 1) <= 0:
 			_notify(Tr.pack("В этом водоёме рыбе уже тесно: %s.", [Fishery.stock_word(Fishery.count(body), int(body["cap"]))]),
 					Color(1.0, 0.75, 0.55), IDs.I.BUCKET_FISH)
 			return
+		# Оживил пустой пруд — пруд твой: пока тебя нет на сервере, чужая удочка в нём не ловит.
+		if lifeless:
+			Fishery.claim(body, WormPets.uid_of(self))
 		if target.x >= 0:
 			World.pour_fluid(target, World.FLUID_MAX)
 		_swap_bucket(IDs.I.BUCKET)

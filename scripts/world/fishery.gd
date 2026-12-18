@@ -37,7 +37,7 @@ static func ensure() -> void:
 		var puddle: bool = is_puddle(i)
 		Game.waters.append({"cell": Vector2i(int(l[0]) + int(l[1]) / 2, int(l[2])), "wild": i,
 				"fish": float(cap) if puddle else float(cap) * Balance.FISH_LAKE_START, "cap": cap,
-				"cells": int(l[1]) * int(l[3]) if puddle else FILL_MAX, "fed": 0.0})
+				"cells": int(l[1]) * int(l[3]) if puddle else FILL_MAX, "fed": 0.0, "owner": -1})
 
 
 ## Дикий водоём номер i в World.lakes — лужа двора, а не озеро: у её записи пятое поле — свой
@@ -62,8 +62,10 @@ static func clean(v) -> Array:
 		if not (e is Dictionary) or not (e.get("cell") is Vector2i) or out.size() >= 256:
 			continue
 		var cap: int = clampi(int(e.get("cap", 0)), 0, Balance.FISH_POND_CAP)
+		# Хозяин своего пруда (owner_of): файл до хозяев прудов — пруд ничей.
 		out.append({"cell": e["cell"], "wild": int(e.get("wild", -1)), "fish": clampf(float(e.get("fish", 0.0)), 0.0, float(cap)),
-				"cap": cap, "cells": clampi(int(e.get("cells", 0)), 0, FILL_MAX), "fed": maxf(0.0, float(e.get("fed", 0.0)))})
+				"cap": cap, "cells": clampi(int(e.get("cells", 0)), 0, FILL_MAX), "fed": maxf(0.0, float(e.get("fed", 0.0))),
+				"owner": maxi(-1, int(e.get("owner", -1)))})
 	return out
 
 
@@ -175,7 +177,7 @@ static func _body_at(c: Vector2i) -> Dictionary:
 				if not found.is_empty():
 					break
 		if found.is_empty():
-			found = {"cell": anchor, "wild": -1, "fish": 0.0, "cap": 0, "cells": 0, "fed": 0.0}
+			found = {"cell": anchor, "wild": -1, "fish": 0.0, "cap": 0, "cells": 0, "fed": 0.0, "owner": -1}
 			Game.waters.append(found)
 		if not sea:
 			found["cell"] = c if not seen.has(found["cell"]) else found["cell"]
@@ -219,6 +221,49 @@ static func take(body: Dictionary) -> bool:
 		return false
 	body["fish"] = float(body["fish"]) - 1.0
 	return true
+
+
+# ------------------------------------------------------------------ ХОЗЯИН ПРУДА
+
+## Свой пруд — постройка хозяина (docs/workers.md § 4): хозяин — тот, кто выпустил мальков в
+## пустой пруд, то есть оживил его. Пока хозяина нет в мире выделенного сервера, чужая удочка в
+## его пруду не ловит (NetLapse.pond_locked) — как не берут из его запертого сундука. Пруд
+## опустел — запись уходит (tick), и хозяином станет тот, кто оживит его снова. Дикие озёра,
+## «море» и лужа двора — ничьи. Пруды из файла до хозяев прудов ничьи, пока не опустеют.
+
+## Хозяин своего пруда body (−1 — ничей).
+static func owner_of(body: Dictionary) -> int:
+	if body.is_empty() or int(body.get("wild", -1)) >= 0:
+		return -1
+	return int(body.get("owner", -1))
+
+
+## Герой uid выпустил мальков в пустой пруд body (хост): пруд — его. Ожил он раньше — хозяин
+## прежний: мальки в чужой пруд — подарок, а не покупка.
+static func claim(body: Dictionary, uid: int) -> void:
+	if body.is_empty() or int(body.get("wild", -1)) >= 0 or uid <= 0 or owner_of(body) > 0:
+		return
+	body["owner"] = uid
+
+
+## Хозяева своих прудов, где рыба есть: uid → true (NetLapse.sweep: хозяйство давно ушедшего).
+static func owners() -> Dictionary:
+	var out: Dictionary = {}
+	for e in Game.waters:
+		var uid: int = owner_of(e)
+		if uid > 0:
+			out[uid] = true
+	return out
+
+
+## Хозяйство хозяина uid стало общим (NetLapse.release): его пруды — ничьи. Сколько их было.
+static func release_owner(uid: int) -> int:
+	var n: int = 0
+	for e in Game.waters:
+		if uid > 0 and owner_of(e) == uid:
+			e["owner"] = -1
+			n += 1
+	return n
 
 
 ## Выпустить n рыб в водоём (мальки). Возвращает, сколько поместилось.

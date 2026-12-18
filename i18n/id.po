@@ -13371,6 +13371,10 @@ msgid "ждёт: поставь копилку рядом"
 msgstr "menunggu celengan di dekatnya"
 
 #: scripts/machines/work_rod.gd
+msgid "ждёт: пруд чужой"
+msgstr "menunggu: kolam orang lain"
+
+#: scripts/machines/work_rod.gd
 msgid "ждёт: рыбы мало"
 msgstr "menunggu: ikan terlalu sedikit"
 
@@ -13397,6 +13401,10 @@ msgstr "butuh air di dekatnya"
 #: scripts/machines/work_rod.gd
 msgid "поставь копилку рядом"
 msgstr "pasang celengan di dekatnya"
+
+#: scripts/machines/work_rod.gd
+msgid "пруд чужой"
+msgstr "kolam orang lain"
 
 #: scripts/machines/work_rod.gd
 msgid "рыбы мало"
@@ -14303,6 +14311,10 @@ msgid "Давно оставленное хозяйство стало общи�
 msgstr "Kebun yang lama ditinggal jadi milik bersama: boleh dibongkar dan dibangun milikmu sendiri."
 
 #: scripts/net/net_lapse.gd
+msgid "Хозяина этого пруда сейчас нет в мире: рыбачить здесь можно, когда он вернётся."
+msgstr "Pemilik kolam ini sedang tak ada di dunia: kamu bisa memancing di sini saat ia kembali."
+
+#: scripts/net/net_lapse.gd
 msgid "Хозяина этого сундука сейчас нет в мире"
 msgstr "Pemilik peti ini sedang tak ada di dunia"
 
@@ -14325,6 +14337,10 @@ msgstr "Barang ini menunggu pemiliknya: hanya ia yang bisa mengambilnya."
 #: scripts/net/net_lapse.gd
 msgid "Эта вещь — из хозяйства котика %s: она ждёт его, взять её может только он."
 msgstr "Barang ini dari kebun kucing %s: menunggu pemiliknya, dan hanya ia yang bisa mengambilnya."
+
+#: scripts/net/net_lapse.gd
+msgid "Это пруд котика %s, а его сейчас нет в мире: рыбачить здесь можно, когда он вернётся."
+msgstr "Ini kolam kucing %s, dan ia sedang tak ada di dunia: kamu bisa memancing di sini saat ia kembali."
 
 #: scripts/net/net_lapse.gd
 msgid "Это сундук котика %s, а его сейчас нет в мире"

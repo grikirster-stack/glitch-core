@@ -159,6 +159,10 @@ func interact(p) -> void:
 	match cast:
 		Cast.IDLE:
 			var b: Dictionary = body()
+			# Пруд хозяина, которого нет на сервере: рыба в нём его (NetLapse.pond_locked).
+			if NetLapse.pond_locked(b, WormPets.uid_of(p)):
+				p.tell(NetLapse.pond_pack(Fishery.owner_of(b)), Color(1.0, 0.85, 0.6))
+				return
 			if fish_n < 1:
 				p.tell("В этой воде рыбы нет. Поймай рыбку в озере с ведром воды в лапах и выпусти её сюда: двух хватит, чтобы пруд ожил.",
 						Color(1.0, 0.85, 0.6))
@@ -238,6 +242,9 @@ func work_why() -> int:
 	_look()
 	if water == Vector2i.ZERO or fish_cap <= 0:
 		return Why.NO_SOURCE
+	# Пруд другого хозяина, а его нет в мире: работник чужой удочки ждёт (свой — ловит и без хозяина).
+	if NetLapse.pond_locked(body(), owner_uid):
+		return Why.LOCKED
 	if cast != Cast.IDLE or not Fishery.bites(body()):
 		return Why.NOTHING
 	if linked_pail() == null:
@@ -290,6 +297,8 @@ func _why_word() -> String:
 			return Tr.word("ждёт: поставь копилку рядом")
 		Why.CHEST_FULL:
 			return Tr.pack("ждёт: %s", [FishPail.full_word(owner_uid)])
+		Why.LOCKED:
+			return Tr.word("ждёт: пруд чужой")
 	return super()
 
 
@@ -313,6 +322,8 @@ func why_short() -> String:
 				return tr("нет копилки")
 			Why.CHEST_FULL:
 				return FishPail.full_text(owner_uid)
+			Why.LOCKED:
+				return tr("пруд чужой")
 	return super()
 
 
