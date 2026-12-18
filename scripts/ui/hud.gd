@@ -3682,6 +3682,23 @@ func _combat_grab_top(h: float) -> float:
 	return top
 
 
+## Блоки раскладки, на которые не ложится рамка стрелки цели: хотбар, карточка, плашка, отсчёт.
+func arrow_blocks() -> Array:
+	var out: Array = []
+	for key in ["hotbar", "card", "hint", "countdown"]:
+		var r: Rect2 = layout_rect(key)
+		if r.has_area():
+			out.append(r)
+	return out
+
+
+func _hits_rects(r: Rect2, rects: Array) -> bool:
+	for b in rects:
+		if r.intersects(b as Rect2):
+			return true
+	return false
+
+
 func _grab_circles() -> Array:
 	var out: Array = []
 	var tc: Node = _touch()
@@ -6470,13 +6487,15 @@ func _draw_card_arrow() -> void:
 	var bw: float = num_w + (CARD_ARROW_ICON + 6.0 if tex != null else 0.0)
 	var br: Rect2 = Rect2(tip - Vector2(bw, box) * 0.5, Vector2(bw, box))
 	br.position.x = clampf(br.position.x, PAD, maxf(PAD, size.x - PAD - bw))
-	# Телефон: рамка не ложится на джойстик и кнопки — отодвигаем её от края к центру экрана.
-	if UI.touch_on:
-		var grabs: Array = _grab_circles()
-		var step: int = 0
-		while step < CARD_ARROW_NUDGES and _hits_grab(br.grow(4.0), grabs):
-			br.position -= dir * 8.0
-			step += 1
+	# Рамка не ложится на хотбар, карточку, плашку и отсчёт, а на телефоне — и на джойстик с
+	# кнопками: отодвигаем её от края к центру экрана. Раньше от хотбара она не отходила: цель
+	# внизу (котик на макушке Большого дерева) — рамка закрывала первую ячейку хотбара.
+	var grabs: Array = _grab_circles() if UI.touch_on else []
+	var blocks: Array = arrow_blocks()
+	var step: int = 0
+	while step < CARD_ARROW_NUDGES and (_hits_grab(br.grow(4.0), grabs) or _hits_rects(br.grow(4.0), blocks)):
+		br.position -= dir * 8.0
+		step += 1
 	_mark.draw_rect(br, C_PLATE)
 	_mark.draw_rect(br, C_INTERACT, false, 2.0)
 	# Носик стрелки — маленький квадрат со стороны цели.

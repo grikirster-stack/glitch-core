@@ -62,6 +62,19 @@ func _arrow_follows(hud: HUD) -> void:
 	await _frames(hud, 3)
 	ok("герой отошёл — число на стрелке выросло", hud.card_arrow_dist == hud._card_distance()
 			and hud.card_arrow_dist > d0, "было %d, стало %d, до цели %d" % [d0, hud.card_arrow_dist, hud._card_distance()])
+	# Цель далеко внизу (котик на макушке Большого дерева, плейтест двора): рамка встаёт над
+	# хотбаром, карточкой и плашкой, а не поверх первой ячейки хотбара.
+	var side: Vector2 = hud.card_at
+	hud.card_at = player.global_position + Vector2(0.0, 40.0 * float(World.TILE))
+	await _frames(hud, 3)
+	var free: bool = hud.card_arrow_dist > 0
+	for b in hud.arrow_blocks():
+		free = free and not hud.card_arrow_rect.intersects(b)
+	ok("цель внизу — рамка стрелки не ложится на хотбар, карточку и плашку", free
+			and Rect2(Vector2.ZERO, hud.size).grow(0.5).encloses(hud.card_arrow_rect),
+			"%s, блоки %s" % [str(hud.card_arrow_rect), str(hud.arrow_blocks())])
+	hud.card_at = side
+	await _frames(hud, 3)
 	# Под открытым рюкзаком стрелка прячется.
 	UI.toggle_inventory()
 	await _frames(hud, 3)
