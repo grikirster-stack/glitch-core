@@ -285,6 +285,23 @@ def main():
                 at_first_guide = cost
             w(f"| {g_name} | {g_threads} | {need} | {cost} | {cost / income_1:.1f} |")
         w("")
+        # Наряды про запас (ADR-010, А3б; #1335): второй и третий рисунок за рыбки, нитки общие —
+        # катушки продаются, пока ниток меньше, чем клеток во всех открытых нарядах.
+        if at.get("outfits") and at.get("wardrobe"):
+            wardrobe = at["wardrobe"]
+            # Сколько катушек покрывает k + 1 холстов (подарок — не катушка).
+            covered = [max(0, math.ceil(((k + 1) * at["cells"] - at["gift"]) / at["spool"])) for k in range(len(at["outfits"]))]
+            w("Наряды про запас: в ателье до трёх рисунков, носится один. Второй наряд открывается за "
+              f"{at['outfits'][1]} рыбок, третий — за {at['outfits'][2]}. Нитки общие, поэтому новый наряд просит "
+              "и новых катушек — цена катушек растёт дальше.\n")
+            w("| Наряд | Открыть | Катушки | Всего, рыбок | Смен (1 игрок) |")
+            w("|---|---|---|---|---|")
+            for k, slot in enumerate(at["outfits"]):
+                spools = sum(wardrobe[(covered[k - 1] if k > 0 else 0):covered[k]])
+                w(f"| {k + 1} | {slot} | {spools} | {slot + spools} | {(slot + spools) / income_1:.1f} |")
+            at_wardrobe = sum(at["outfits"]) + sum(wardrobe)
+            w(f"\nВсе три наряда целиком — {at_wardrobe} рыбок ≈ {at_wardrobe / income_1:.0f} смен ≈ "
+              f"{at_wardrobe / income_1 * day_min / 60.0:.1f} ч игры: долгая цель, как «Мастер червей».\n")
     # --- 5. Юниты
     m = d["mobs"]
     w("## 5. Юниты: сила и награда\n")
@@ -429,6 +446,11 @@ def main():
         canvas_shifts = at_total / income_1
         metric("Весь холст ателье", "все катушки / доход за смену", "4–12 смен", f"{canvas_shifts:.1f} смены",
                4.0 <= canvas_shifts <= 12.0, "мало — рыбкам снова некуда уходить; много — рисунок недостижим")
+        if at.get("outfits") and at.get("wardrobe"):
+            all_shifts = (sum(at["outfits"]) + sum(at["wardrobe"])) / income_1
+            metric("Три наряда ателье — цель на недели", "(наряды + все катушки на три холста) / доход за смену",
+                   "40–100 смен", f"{all_shifts:.0f} смен", 40.0 <= all_shifts <= 100.0,
+                   "меньше — долгой цели нет; больше — третий наряд никто не увидит")
     # 7.5 Цепочка котолёта: каждый рейс не дешевле прошлого и не дороже в 1,35 раза;
     # одна вещь — не больше 60 % цены груза (иначе гринд одного ресурса).
     costs = []

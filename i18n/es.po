@@ -5366,6 +5366,10 @@ msgid "В этой игре рисунки на котиках выключен�
 msgstr "En esta partida los dibujos en los gatitos están desactivados"
 
 #: scripts/core/atelier.gd
+msgid "Все наряды уже твои"
+msgstr "Ya tienes todos los conjuntos"
+
+#: scripts/core/atelier.gd
 msgid "Мимо холста"
 msgstr "Fuera del lienzo"
 
@@ -5376,6 +5380,10 @@ msgstr "Se acabó el hilo: hace falta un carrete"
 #: scripts/core/atelier.gd
 msgid "Ниток хватает на весь рисунок"
 msgstr "Tienes hilo para todo el dibujo"
+
+#: scripts/core/atelier.gd
+msgid "Ниток хватает на все наряды"
+msgstr "Tienes hilo para todos los conjuntos"
 
 #: scripts/core/atelier.gd
 msgid "Нужно %d рыбок, а у тебя %d"
@@ -17742,6 +17750,18 @@ msgid "До возврата, смена %d · %s"
 msgstr "Antes de volver, día %d · %s"
 
 #: scripts/ui/main_menu.gd
+msgid "Ещё наряд — %d рыбок"
+msgstr "Otro conjunto: %d peces"
+
+#: scripts/ui/main_menu.gd
+msgid "Ещё наряд — %d рыбок, а у тебя %d. Рыбки дают за задания котиков, птиц и ночи."
+msgstr "Otro conjunto cuesta %d peces, pero tienes %d. Los peces se ganan con las tareas de gatitos y pájaros, y con las noches."
+
+#: scripts/ui/main_menu.gd
+msgid "Ещё наряд — %d рыбок. Нажми «+» ещё раз — и он твой."
+msgstr "Otro conjunto: %d peces. Pulsa «+» otra vez y es tuyo."
+
+#: scripts/ui/main_menu.gd
 msgid "Ещё спрашиваю «%s» — секунду…"
 msgstr "Aún preguntando «%s»: un segundo…"
 
@@ -17972,6 +17992,10 @@ msgid "Мурра — планета котиков. Копай, строй и �
 msgstr "Murra es el planeta de los gatitos. ¡Cava, construye y ayuda a Murgrad!"
 
 #: scripts/ui/main_menu.gd
+msgid "Надеть наряд %d"
+msgstr "Ponerse el conjunto %d"
+
+#: scripts/ui/main_menu.gd
 msgid "Нажмите «Готов», когда будете готовы"
 msgstr "Pulsa «Listo» cuando quieras empezar"
 
@@ -17983,6 +18007,18 @@ msgstr "Atrás"
 #: scripts/ui/main_menu.gd
 msgid "Найти игру"
 msgstr "Buscar partida"
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд"
+msgstr "Conjunto"
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд %d из %d"
+msgstr "Conjunto %d de %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд %d: свой рисунок, нитки общие на все наряды."
+msgstr "Conjunto %d: su propio dibujo; el hilo es común para todos los conjuntos."
 
 #: scripts/ui/main_menu.gd
 msgid "Наряд не куплен — котик в прежнем виде."
@@ -18031,6 +18067,10 @@ msgstr "Hilo: libres %d de %d"
 #: scripts/ui/main_menu.gd
 msgid "Новый мир"
 msgstr "Mundo nuevo"
+
+#: scripts/ui/main_menu.gd
+msgid "Новый наряд твой! Вышивай — нитки общие на все наряды."
+msgstr "¡El conjunto nuevo es tuyo! Borda: el hilo es común para todos los conjuntos."
 
 #: scripts/ui/main_menu.gd
 msgid "Номер мира"

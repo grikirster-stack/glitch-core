@@ -39,6 +39,13 @@ const GIFT: int = SPOOL
 ## Цена первой катушки и на сколько дороже каждая следующая, рыбок.
 const SPOOL_PRICE: int = 10
 const SPOOL_STEP: int = 5
+## Наряды про запас (ADR-010, А3б; #1335): рисунков на грудке — до OUTFITS. Первый есть у всех,
+## следующий открывается за рыбки (OUTFIT_PRICES[k] — цена наряда k, считая с нуля). Носится
+## один — выбранный; его же видят товарищи по сети. Нитки общие: вышитая клетка любого наряда
+## держит свою нитку, поэтому катушки продаются, пока ниток меньше, чем клеток во всех открытых
+## нарядах. Все три целиком — около полутора тысяч рыбок: долгая цель, как «Мастер червей».
+const OUTFITS: int = 3
+const OUTFIT_PRICES: Array[int] = [0, 100, 200]
 ## Палитра: номер клетки → цвет. Нулевой — пусто (ткань не вышита).
 const PALETTE: Array[Color] = [
 	Color(0, 0, 0, 0),
@@ -368,11 +375,141 @@ static func read(path: String = "") -> PackedByteArray:
 	return decode(String(v)) if v is String else blank()
 
 
+## Записать рисунок носимого наряда: он же — в его ячейке гардероба.
 static func write(cells: PackedByteArray, path: String = "") -> void:
 	var cfg: ConfigFile = ConfigFile.new()
 	Profile.fetch(cfg, _path(path))
 	cfg.set_value(SECTION, "chest", encode(cells))
+	if _opened(cfg) > 1:
+		var all: Array = _wardrobe_of(cfg)
+		all[_worn(cfg)] = encode(cells)
+		cfg.set_value(SECTION, "wardrobe", all)
 	Profile.store(cfg, _path(path))
+
+
+# ------------------------------------------------------------------ НАРЯДЫ ПРО ЗАПАС
+
+## Сколько нарядов открыто в профиле cfg (1…OUTFITS). Старый профиль — один.
+static func _opened(cfg: ConfigFile) -> int:
+	var v: Variant = cfg.get_value(SECTION, "outfits", 1)
+	return clampi(int(v), 1, OUTFITS) if v is int else 1
+
+
+## Какой наряд носится (0…открыто − 1).
+static func _worn(cfg: ConfigFile) -> int:
+	var v: Variant = cfg.get_value(SECTION, "outfit", 0)
+	return clampi(int(v), 0, _opened(cfg) - 1) if v is int else 0
+
+
+## Записи рисунков всех открытых нарядов. Носимый — всегда запись chest: её пишет и прежняя
+## версия игры, гардероб она не знает.
+static func _wardrobe_of(cfg: ConfigFile) -> Array:
+	var out: Array = []
+	var v: Variant = cfg.get_value(SECTION, "wardrobe", [])
+	var saved: Array = v if v is Array else []
+	for k in _opened(cfg):
+		out.append(clean(String(saved[k])) if k < saved.size() and saved[k] is String else "")
+	var chest: Variant = cfg.get_value(SECTION, "chest", "")
+	out[_worn(cfg)] = clean(String(chest)) if chest is String else ""
+	return out
+
+
+## Сколько нарядов открыто.
+static func outfits(path: String = "") -> int:
+	var cfg: ConfigFile = ConfigFile.new()
+	if Profile.fetch(cfg, _path(path)) != OK:
+		return 1
+	return _opened(cfg)
+
+
+## Какой наряд носится: 0 — первый.
+static func outfit(path: String = "") -> int:
+	var cfg: ConfigFile = ConfigFile.new()
+	if Profile.fetch(cfg, _path(path)) != OK:
+		return 0
+	return _worn(cfg)
+
+
+## Сколько нарядов открыто и какой носится — одним чтением профиля (экран ателье спрашивает
+## на каждую вышитую клетку): Vector2i(открыто, носимый).
+static func outfit_state(path: String = "") -> Vector2i:
+	var cfg: ConfigFile = ConfigFile.new()
+	if Profile.fetch(cfg, _path(path)) != OK:
+		return Vector2i(1, 0)
+	return Vector2i(_opened(cfg), _worn(cfg))
+
+
+## Рисунки всех открытых нарядов по порядку; носимый — тот же, что read().
+static func wardrobe(path: String = "") -> Array:
+	var cfg: ConfigFile = ConfigFile.new()
+	Profile.fetch(cfg, _path(path))
+	var out: Array = []
+	for s in _wardrobe_of(cfg):
+		out.append(decode(String(s)))
+	return out
+
+
+## Сколько ниток держат наряды, кроме носимого.
+static func others_used(path: String = "") -> int:
+	var cfg: ConfigFile = ConfigFile.new()
+	if Profile.fetch(cfg, _path(path)) != OK:
+		return 0
+	var all: Array = _wardrobe_of(cfg)
+	var n: int = 0
+	for k in all.size():
+		if k != _worn(cfg):
+			n += used(decode(String(all[k])))
+	return n
+
+
+## Сколько ниток у носимого наряда: все нитки котика минус те, что держат остальные наряды.
+static func threads_here(path: String = "") -> int:
+	return maxi(0, threads(path) - others_used(path))
+
+
+## Цена следующего наряда, рыбок; 0 — все наряды открыты.
+static func outfit_price(path: String = "") -> int:
+	var n: int = outfits(path)
+	return OUTFIT_PRICES[n] if n < OUTFITS else 0
+
+
+## Открыть следующий наряд за рыбки: он пустой, носимый не меняется. "" — открыт; иначе почему
+## нет (кошелёк не тронут).
+static func buy_outfit(path: String = "") -> String:
+	var n: int = outfits(path)
+	if n >= OUTFITS:
+		return Tr.s("Все наряды уже твои")
+	var price: int = OUTFIT_PRICES[n]
+	var have: int = Profile.read_fish(_path(path))
+	if have < price:
+		return Tr.s("Нужно %d рыбок, а у тебя %d") % [price, have]
+	if not Profile.spend_fish(price, _path(path)):
+		return Tr.s("Рыбки не списались — попробуй ещё раз")
+	var cfg: ConfigFile = ConfigFile.new()
+	Profile.fetch(cfg, _path(path))
+	var all: Array = _wardrobe_of(cfg)
+	all.append("")
+	cfg.set_value(SECTION, "wardrobe", all)
+	cfg.set_value(SECTION, "outfits", n + 1)
+	Profile.store(cfg, _path(path))
+	return ""
+
+
+## Надеть наряд k. cells — рисунок носимого, каким его оставил редактор (ещё не записанный):
+## он уходит в свою ячейку. Итог — рисунок наряда k; такого наряда нет — прежний рисунок.
+static func wear(k: int, cells: PackedByteArray, path: String = "") -> PackedByteArray:
+	var cfg: ConfigFile = ConfigFile.new()
+	Profile.fetch(cfg, _path(path))
+	var all: Array = _wardrobe_of(cfg)
+	var worn: int = _worn(cfg)
+	if k < 0 or k >= all.size():
+		return cells
+	all[worn] = encode(cells)
+	cfg.set_value(SECTION, "wardrobe", all)
+	cfg.set_value(SECTION, "outfit", k)
+	cfg.set_value(SECTION, "chest", String(all[k]))
+	Profile.store(cfg, _path(path))
+	return decode(String(all[k]))
 
 
 ## Нитки света котика из профиля: маска light_bit (0 — ни одной).
@@ -452,14 +589,15 @@ static func price_for(n: int) -> int:
 	return SPOOL_PRICE + SPOOL_STEP * maxi(0, n)
 
 
-## Сколько ниток у котика всего: подарок и купленные катушки.
+## Сколько ниток у котика всего: подарок и купленные катушки — на все наряды.
 static func threads(path: String = "") -> int:
 	return threads_for(spools(path))
 
 
-## Свободных ниток: всего минус вышитые клетки. Меньше нуля не бывает.
+## Свободных ниток: всего минус вышитые клетки носимого рисунка cells и других нарядов.
+## Меньше нуля не бывает.
 static func free_threads(cells: PackedByteArray, path: String = "") -> int:
-	return maxi(0, threads(path) - used(cells))
+	return maxi(0, threads_here(path) - used(cells))
 
 
 ## Цена следующей катушки, рыбок.
@@ -467,15 +605,15 @@ static func spool_price(path: String = "") -> int:
 	return price_for(spools(path))
 
 
-## Нужны ли ещё катушки: ниток хватает на весь холст — покупать нечего.
+## Нужны ли ещё катушки: ниток хватает на все клетки всех открытых нарядов — покупать нечего.
 static func can_buy(path: String = "") -> bool:
-	return threads(path) < CELLS
+	return threads(path) < CELLS * outfits(path)
 
 
 ## Купить катушку за рыбки. "" — куплена; иначе почему нет (кошелёк не тронут).
 static func buy_spool(path: String = "") -> String:
 	if not can_buy(path):
-		return Tr.s("Ниток хватает на весь рисунок")
+		return Tr.s("Ниток хватает на весь рисунок") if outfits(path) <= 1 else Tr.s("Ниток хватает на все наряды")
 	var price: int = spool_price(path)
 	var have: int = Profile.read_fish(_path(path))
 	if have < price:
@@ -491,9 +629,10 @@ static func buy_spool(path: String = "") -> String:
 
 
 ## Вышить клетку i цветом color (0 — распороть). Меняет cells, в профиль не пишет — это
-## делает редактор в конце мазка. "" — готово; иначе почему нет.
+## делает редактор в конце мазка. Ниток у рисунка — сколько не держат другие наряды. "" —
+## готово; иначе почему нет.
 static func paint(cells: PackedByteArray, i: int, color: int, path: String = "") -> String:
-	return paint_with(cells, i, color, threads(path))
+	return paint_with(cells, i, color, threads_here(path))
 
 
 ## То же, когда число ниток total уже известно: редактор красит по клетке на каждое движение

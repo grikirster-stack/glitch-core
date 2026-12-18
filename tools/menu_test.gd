@@ -1713,8 +1713,56 @@ class Runner extends Node:
 				on_hero and opened and phone.current_screen == "hero" and float(phone.menu_scale) >= 0.6,
 				"масштаб %.2f" % float(phone.menu_scale))
 		phone.queue_free()
+		_check_outfits(atelier, path)
 		get_tree().root.get_node("Net").local_profile = net_profile0
 		DirAccess.remove_absolute(path)
+
+	## Наряды про запас (ADR-010, А3б; #1335): кнопки «1 · +» на сцене с котиком; «+» — цена, второе
+	## нажатие покупает и надевает пустой наряд; «1» — снова первый, его рисунок цел; нитки общие.
+	## Профиль path — после секции «Ателье»: на котике одна клетка (27), катушек три, рыбок пять.
+	func _check_outfits(atelier: GDScript, path: String) -> void:
+		var menu = load(MENU_SCENE).instantiate()
+		menu.set("profile_path", path)
+		menu.set("compact", 0)
+		add_child(menu)
+		menu.atelier_button.pressed.emit()
+		var ed = menu.atelier_editor
+		var page: Control = menu.screens["atelier"]
+		var ob: Array = menu.atelier_outfit_buttons
+		var wide0: float = page.get_combined_minimum_size().x
+		_ok("наряды: справа от котика «1» в цвете акцента и «+», подпись «Наряд»; страница не выросла",
+				ob.size() == 3 and (ob[0] as Button).is_visible_in_tree() and (ob[0] as Button).text == "1"
+				and (ob[1] as Button).is_visible_in_tree() and (ob[1] as Button).text == "+" and not (ob[2] as Button).visible
+				and (ob[1] as Button).tooltip_text == "Ещё наряд — 100 рыбок" and menu.atelier_outfit_label.text == "Наряд"
+				and page.get_combined_minimum_size().y <= 700.0, "%.0f px" % page.get_combined_minimum_size().y)
+		(ob[1] as Button).pressed.emit()
+		_ok("«+» без рыбок: сказано, сколько стоит и сколько есть; наряд не куплен",
+				int(atelier.outfits(path)) == 1 and menu.atelier_note_label.text.begins_with("Ещё наряд — 100 рыбок, а у тебя 5.")
+				and not bool(menu.atelier_outfit_armed), menu.atelier_note_label.text)
+		Profile.add_fish(200, path)
+		(ob[1] as Button).pressed.emit()
+		var asked: String = menu.atelier_note_label.text
+		(ob[1] as Button).pressed.emit()
+		_ok("«+» с рыбками: первое нажатие — цена, второе — наряд твой и надет, пустой; нитки общие",
+				asked == "Ещё наряд — 100 рыбок. Нажми «+» ещё раз — и он твой." and int(atelier.outfits(path)) == 2
+				and int(atelier.outfit(path)) == 1 and Profile.read_fish(path) == 105 and int(atelier.used(ed.cells)) == 0
+				and (ob[1] as Button).text == "2" and (ob[2] as Button).text == "+" and (ob[2] as Button).visible
+				and (ob[2] as Button).tooltip_text == "Ещё наряд — 200 рыбок" and menu.atelier_outfit_label.text == "Наряд 2 из 2"
+				and menu.atelier_threads_label.text == "Нитки: свободно 31 из 32" and menu.atelier_note_label.text.begins_with("Новый наряд твой!"),
+				"%s · %s · %s" % [asked, menu.atelier_threads_label.text, menu.atelier_note_label.text])
+		ed.press(ed.swatch_rect(4).get_center())
+		ed.press(ed.cell_rect(0).get_center())
+		ed.release()
+		(ob[0] as Button).pressed.emit()
+		var first: PackedByteArray = atelier.read(path)
+		var all: Array = atelier.wardrobe(path)
+		_ok("«1» — снова первый наряд: на холсте и на котике его клетка, второй наряд держит свою нитку",
+				int(atelier.outfit(path)) == 0 and int(ed.cells[27]) == 6 and int(first[27]) == 6 and int(first[0]) == 0
+				and int((all[1] as PackedByteArray)[0]) == 4 and menu.atelier_outfit_label.text == "Наряд 1 из 2"
+				and menu.atelier_threads_label.text == "Нитки: свободно 30 из 32"
+				and is_equal_approx(page.get_combined_minimum_size().x, wide0) and not (menu.preview.chest as Array).is_empty(),
+				"%s · %s" % [menu.atelier_outfit_label.text, menu.atelier_threads_label.text])
+		menu.queue_free()
 
 	# --- «Звать на телефон» (ADR-018 § 2.6): выключатель в нижнем ряду настроек рядом с «Язык» —
 	# только там, где есть модуль уведомлений Android; вместо модуля — сухой режим PhoneCalls.

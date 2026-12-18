@@ -5364,6 +5364,10 @@ msgid "В этой игре рисунки на котиках выключен�
 msgstr "Gambar di kucing dimatikan di permainan ini"
 
 #: scripts/core/atelier.gd
+msgid "Все наряды уже твои"
+msgstr "Semua baju sudah milikmu"
+
+#: scripts/core/atelier.gd
 msgid "Мимо холста"
 msgstr "Di luar kanvas"
 
@@ -5374,6 +5378,10 @@ msgstr "Benang habis: butuh gulungan"
 #: scripts/core/atelier.gd
 msgid "Ниток хватает на весь рисунок"
 msgstr "Benangnya cukup untuk seluruh gambar"
+
+#: scripts/core/atelier.gd
+msgid "Ниток хватает на все наряды"
+msgstr "Benangnya cukup untuk semua baju"
 
 #: scripts/core/atelier.gd
 msgid "Нужно %d рыбок, а у тебя %d"
@@ -17723,6 +17731,18 @@ msgid "До возврата, смена %d · %s"
 msgstr "Sebelum kembali, hari %d · %s"
 
 #: scripts/ui/main_menu.gd
+msgid "Ещё наряд — %d рыбок"
+msgstr "Baju lagi — %d ikan"
+
+#: scripts/ui/main_menu.gd
+msgid "Ещё наряд — %d рыбок, а у тебя %d. Рыбки дают за задания котиков, птиц и ночи."
+msgstr "Baju lagi seharga %d ikan, kamu punya %d. Ikan didapat dari tugas kucing, burung, dan malam."
+
+#: scripts/ui/main_menu.gd
+msgid "Ещё наряд — %d рыбок. Нажми «+» ещё раз — и он твой."
+msgstr "Baju lagi — %d ikan. Tekan “+” sekali lagi, dan baju itu milikmu."
+
+#: scripts/ui/main_menu.gd
 msgid "Ещё спрашиваю «%s» — секунду…"
 msgstr "Masih bertanya “%s” — sebentar…"
 
@@ -17953,6 +17973,10 @@ msgid "Мурра — планета котиков. Копай, строй и �
 msgstr "Murra adalah planet kucing. Gali, bangun, dan bantu Murgrad!"
 
 #: scripts/ui/main_menu.gd
+msgid "Надеть наряд %d"
+msgstr "Pakai baju %d"
+
+#: scripts/ui/main_menu.gd
 msgid "Нажмите «Готов», когда будете готовы"
 msgstr "Tekan “Siap” saat kamu siap"
 
@@ -17964,6 +17988,18 @@ msgstr "Kembali"
 #: scripts/ui/main_menu.gd
 msgid "Найти игру"
 msgstr "Cari permainan"
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд"
+msgstr "Baju"
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд %d из %d"
+msgstr "Baju %d dari %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд %d: свой рисунок, нитки общие на все наряды."
+msgstr "Baju %d: gambarnya sendiri; benangnya dipakai bersama semua baju."
 
 #: scripts/ui/main_menu.gd
 msgid "Наряд не куплен — котик в прежнем виде."
@@ -18012,6 +18048,10 @@ msgstr "Benang: bebas %d dari %d"
 #: scripts/ui/main_menu.gd
 msgid "Новый мир"
 msgstr "Dunia baru"
+
+#: scripts/ui/main_menu.gd
+msgid "Новый наряд твой! Вышивай — нитки общие на все наряды."
+msgstr "Baju baru milikmu! Sulam saja — benangnya dipakai bersama semua baju."
 
 #: scripts/ui/main_menu.gd
 msgid "Номер мира"

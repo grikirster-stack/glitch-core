@@ -5366,6 +5366,10 @@ msgid "В этой игре рисунки на котиках выключен�
 msgstr "Kitty designs are off in this game"
 
 #: scripts/core/atelier.gd
+msgid "Все наряды уже твои"
+msgstr "All outfits are already yours"
+
+#: scripts/core/atelier.gd
 msgid "Мимо холста"
 msgstr "Off the canvas"
 
@@ -5376,6 +5380,10 @@ msgstr "Out of thread: you need a spool"
 #: scripts/core/atelier.gd
 msgid "Ниток хватает на весь рисунок"
 msgstr "You have enough thread for the whole design"
+
+#: scripts/core/atelier.gd
+msgid "Ниток хватает на все наряды"
+msgstr "You have enough thread for all outfits"
 
 #: scripts/core/atelier.gd
 msgid "Нужно %d рыбок, а у тебя %d"
@@ -17742,6 +17750,18 @@ msgid "До возврата, смена %d · %s"
 msgstr "Before return, day %d · %s"
 
 #: scripts/ui/main_menu.gd
+msgid "Ещё наряд — %d рыбок"
+msgstr "Another outfit — %d fish"
+
+#: scripts/ui/main_menu.gd
+msgid "Ещё наряд — %d рыбок, а у тебя %d. Рыбки дают за задания котиков, птиц и ночи."
+msgstr "Another outfit costs %d fish, but you have %d. You earn fish for tasks from kitties and birds, and for nights."
+
+#: scripts/ui/main_menu.gd
+msgid "Ещё наряд — %d рыбок. Нажми «+» ещё раз — и он твой."
+msgstr "Another outfit — %d fish. Press “+” again and it's yours."
+
+#: scripts/ui/main_menu.gd
 msgid "Ещё спрашиваю «%s» — секунду…"
 msgstr "Still asking “%s” — one second…"
 
@@ -17972,6 +17992,10 @@ msgid "Мурра — планета котиков. Копай, строй и �
 msgstr "Murra is the planet of kitties. Dig, build and help Murgrad!"
 
 #: scripts/ui/main_menu.gd
+msgid "Надеть наряд %d"
+msgstr "Wear outfit %d"
+
+#: scripts/ui/main_menu.gd
 msgid "Нажмите «Готов», когда будете готовы"
 msgstr "Tap “Ready” when you are ready"
 
@@ -17983,6 +18007,18 @@ msgstr "Back"
 #: scripts/ui/main_menu.gd
 msgid "Найти игру"
 msgstr "Find game"
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд"
+msgstr "Outfit"
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд %d из %d"
+msgstr "Outfit %d of %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд %d: свой рисунок, нитки общие на все наряды."
+msgstr "Outfit %d: its own design; the thread is shared by all outfits."
 
 #: scripts/ui/main_menu.gd
 msgid "Наряд не куплен — котик в прежнем виде."
@@ -18031,6 +18067,10 @@ msgstr "Thread: %d of %d free"
 #: scripts/ui/main_menu.gd
 msgid "Новый мир"
 msgstr "New world"
+
+#: scripts/ui/main_menu.gd
+msgid "Новый наряд твой! Вышивай — нитки общие на все наряды."
+msgstr "The new outfit is yours! Stitch away — the thread is shared by all outfits."
 
 #: scripts/ui/main_menu.gd
 msgid "Номер мира"

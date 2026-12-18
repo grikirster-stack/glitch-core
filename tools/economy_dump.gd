@@ -203,7 +203,8 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			# цены катушек по порядку (пока ниток меньше, чем клеток) и схемы — сколько ниток
 			# просит каждая.
 			"atelier": {"cells": Atelier.CELLS, "spool": Atelier.SPOOL, "gift": Atelier.GIFT,
-				"prices": _spool_prices(), "guides": _guide_threads()},
+				"prices": _spool_prices(), "guides": _guide_threads(),
+				"outfits": Atelier.OUTFIT_PRICES, "wardrobe": _spool_prices(Atelier.OUTFITS)},
 			# Шахты и гель соседа (ADR-009 § 21): клеток геля за ходку, секунд между ходками и до
 			# всхода; как медленно он копает (с на единицу твёрдости), сколько несёт за ходку и
 			# сколько клеток в шахте под постом и во всех его шахтах.
@@ -227,11 +228,12 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 	print("ECONOMY_DUMP %s" % out_path)
 
 
-## Цены катушек ателье по порядку покупки: до тех пор, пока ниток не хватит на весь холст.
-static func _spool_prices() -> Array:
+## Цены катушек ателье по порядку покупки: до тех пор, пока ниток не хватит на весь холст —
+## или на холсты стольких нарядов (наряды про запас, #1335: нитки у них общие).
+static func _spool_prices(outfits: int = 1) -> Array:
 	var out: Array = []
 	var n: int = 0
-	while Atelier.threads_for(n) < Atelier.CELLS and n < 64:
+	while Atelier.threads_for(n) < Atelier.CELLS * outfits and n < 64:
 		out.append(Atelier.price_for(n))
 		n += 1
 	return out
