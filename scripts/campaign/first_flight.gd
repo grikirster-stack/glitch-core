@@ -31,6 +31,11 @@ var trial_left := 0.0
 ## Пробная тень выходит в стольких клетках от героя и живёт не дольше TRIAL_SEC.
 const TRIAL_AWAY := 15
 const TRIAL_SEC := 30.0
+## Пробная тень — проба, а не засада (#1456): добегала за полторы секунды и била по 24 —
+## котик падал за три-четыре секунды, пока плашка «Пробная тень» ещё закрывала середину
+## экрана. Она идёт медленнее и бьёт втрое слабее; тени на заправке — прежние.
+const TRIAL_DMG := 8.0
+const TRIAL_PACE := 0.6
 var raid_step := 0
 var desk
 var marker
@@ -760,7 +765,10 @@ func operate(hero, key: String, button: int, rev: int, at_stage: int) -> void:
 			trial_enemy = made.front() if not made.is_empty() else null
 			# Днём эхо за 120 px героя не замечает и уходит вглубь: «проба» кончалась сама
 			# собой, тени никто не видел. Тревога ведёт её к герою сразу.
-			if is_instance_valid(trial_enemy): trial_enemy.alert = TRIAL_SEC
+			if is_instance_valid(trial_enemy):
+				trial_enemy.alert = TRIAL_SEC
+				trial_enemy.dmg = TRIAL_DMG
+				trial_enemy.speed_mul *= TRIAL_PACE
 			announce("Пробная тень","Тень идёт слева! Свет её гонит. Удар лапой — тоже.",_trial_spot(hero))   # i18n: таблица
 		else:
 			if key != "@cargo":
