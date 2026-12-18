@@ -40,6 +40,32 @@ func _tap(key: String, buttons: String = "0") -> void:
 	m.close_station()
 
 
+## Стрелка стола — над табличкой имени Бабушки, а не поверх неё (#1378): на прежней высоте
+## 28 px они пересекались, и на телефоне читалось «Бабушк▼урлыка».
+func _pin_over_name() -> void:
+	m.marker._cast()
+	var elder: VillageCat = m.marker._villager(Village.ELDER)
+	ok("Бабушка стоит у стола", elder != null and elder.global_position.distance_to(m.pos("table")) < 8.0)
+	if elder == null:
+		return
+	var at: Vector2 = m.pos("table")
+	player.global_position = elder.global_position+Vector2(12,0)
+	elder._process(0.02)
+	var labels: Rect2 = elder.labels_rect()
+	labels.position += m.marker.to_local(elder.global_position)-at
+	var before: Rect2 = m.marker._pin_box(-28.0)
+	var pin: Rect2 = m.marker._pin_box(m.marker._pin_height(at,-28.0))
+	ok("стрелка стола над табличкой Бабушки, а не на ней",
+			elder.show_name and before.intersects(labels) and not pin.intersects(labels) and pin.end.y <= labels.position.y,
+			"имя %s, надписи %s, стрелка %s" % [elder.show_name,labels,pin])
+	player.global_position = at+Vector2(400,0)
+	elder._process(0.02)
+	var height: float = m.marker._pin_height(at,-28.0)
+	ok("ушёл от Бабушки — имя погасло, стрелка не выше, чем нужно",
+			not elder.show_name and (height < -28.0 if elder.labels_rect().has_area() else is_equal_approx(height,-28.0)),
+			"метка «%s», высота %.1f" % [elder.marker,height])
+
+
 func _path(key: String) -> void:
 	var kind: String = m.mechanism(key)
 	if Tool.Crossing.handles(kind):
@@ -58,6 +84,7 @@ func _path(key: String) -> void:
 
 func _postcard() -> void:
 	_start("postcard")
+	_pin_over_name()
 	player.global_position = m.pos("table")+Vector2(200,0)
 	m.operate(player,"table",0,0,0)
 	ok("дальнее нажатие и ранний телескоп отклонены",not m.found.has("table") and not m.available("scope"))
