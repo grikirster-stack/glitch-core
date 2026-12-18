@@ -140,6 +140,7 @@ func build() -> void:
 		var pad: Vector2i = positions.hull
 		CampaignBase.fill(pad.x-5,pad.y-12,pad.x+8,pad.y,IDs.T.AIR)
 		CampaignBase.fill(pad.x-5,pad.y+1,pad.x+8,pad.y+1,IDs.T.STONE)
+		_clear_vents(Rect2i(pad.x-5,pad.y-12,14,13))
 		_cut_crossings()
 	if chapter == 5:
 		_cut_crossings()
@@ -150,6 +151,14 @@ func build() -> void:
 	if is_instance_valid(Game.player):
 		World.spawn_point = pos(book.spots[0].key) + Vector2(-22,-9)
 		Game.player.global_position = World.spawn_point
+
+
+## Площадка ангара легла на лагерь высадки, а у лагеря — вентиляция теней (World: cx − 13).
+## Она стояла ровно на метке разгрузки: тёмная решётка закрывала ящик станции, и у «ангара»
+## ребёнок видел дыру, из которой ночью лезут тени (#1443). В ангаре вентиляции нет.
+func _clear_vents(area: Rect2i) -> void:
+	for v in World.vents.duplicate():
+		if area.has_point(v): World.vents.erase(v)
 
 
 ## Ступени к станции на высоте — брёвна: в деревне и в «Снегу» это мостки, а не плиты руин.
