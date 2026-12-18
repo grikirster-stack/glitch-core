@@ -658,11 +658,13 @@ func _launch_update() -> void:
 	if update_url == "":
 		return
 	update_opened = update_url
-	if DisplayServer.get_name() == "headless":
+	if not links_outside():
 		return
+	links_opened += 1
 	if OS.shell_open(update_url) != OK and Store.is_store():
 		# Приложения магазина на устройстве нет — та же страница в браузере.
 		update_opened = Store.links()[1]
+		links_opened += 1
 		OS.shell_open(update_opened)
 
 
@@ -1384,6 +1386,8 @@ var page_opened: String = ""
 ## Открывать ли страницы в браузере. Проверки ставят false — и без окна, и в окне: адрес
 ## запоминается, браузер не трогается.
 var pages_in_browser: bool = true
+## Сколько раз меню и правда открыло ссылку снаружи игры (links_outside): проверки сверяют, что 0.
+var links_opened: int = 0
 
 
 ## «Правила целиком» на языке игрока: русские страницы — по-русски, на любом другом языке —
@@ -1399,8 +1403,19 @@ static func privacy_url() -> String:
 
 func open_page(url: String) -> void:
 	page_opened = url
-	if pages_in_browser and DisplayServer.get_name() != "headless":
+	if links_outside():
+		links_opened += 1
 		OS.shell_open(url)
+
+
+## Открывать ли ссылки снаружи игры — в браузере и в приложении магазина. В проверках —
+## никогда: ни без окна, ни с окном (godot --path . -- --test, инструменты под --script,
+## сценарии; TestEnv). Раньше проверка кнопки «Обновить», запущенная с окном, открывала в
+## браузере страницу релиза, а у «сборки для магазина» — ссылку mimarket://: Windows не знает
+## такого приложения и показывает своё окно с ошибкой, а следом открывается страница магазина.
+## Куда игра повела бы игрока, проверки читают в update_opened и page_opened.
+func links_outside() -> bool:
+	return pages_in_browser and DisplayServer.get_name() != "headless" and not TestEnv.active()
 
 
 ## Подпись-пояснение под строкой экрана.
