@@ -728,6 +728,9 @@ static func _mail(pad: MailPad) -> Dictionary:
 		elif (flags & MailPad.OF_STOCK) != 0:
 			# Без «?»: запас можно держать подальше от ракеты нарочно, чтобы она его не продала.
 			where = Tr.s("есть в сундуках хозяйства: донеси к ракете")
+		# Заказ угля не готов: ракете нужен ещё свой уголь на старт (MailPad.info_lines).
+		if int(o[1]) == IDs.I.COAL and not is_ready:
+			where = Tr.s("%s (и ещё %d угля на старт)") % [where, Balance.MAIL_FUEL]
 		# Кому: край — по имени; мир созвездия — по названию (у клиента имени мира нет — «другому миру»).
 		var to: String = Mail.to_text(String(o[0]))
 		if to == "":

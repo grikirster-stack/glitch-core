@@ -83,6 +83,15 @@ func _mail() -> Dictionary:
 	return Mail.state(_uid)
 
 
+## Строка заказа почты с вещью id на доске хозяйства ("" — нет такой).
+func _board_text(id: int) -> String:
+	for s in FarmBoard.build(player)["sections"]:
+		for r in s["rows"]:
+			if int(r["icon"]) == id and String(r.get("place", "")) != "":
+				return String(r["text"])
+	return ""
+
+
 func _empty(chest: Chest) -> void:
 	for s in chest.slots:
 		s.take(s.count)
@@ -276,8 +285,19 @@ func _fuel_and_till() -> void:
 	_mail()["orders"] = [[Biomes.MOUNTAINS, IDs.I.COAL, 20, 4], [Biomes.SNOW, IDs.I.LOG, 30, 4], [Biomes.HELL, IDs.I.LAMP, 7, 4]]
 	chest.receive_item(IDs.I.COAL, 21)
 	ok("угля 21: на заказ в 20 и старт не хватает — заказ угля не готов", Mail.ready(_mail()["orders"], chest) == [false, true, false])
+	# Строка заказа угля говорит про уголь на старт: иначе «уголь × 20» при двадцати углях в
+	# сундуке не готов непонятно почему (стенд завода, декабрь 2026).
+	pad._refresh()
+	var coal_line: String = Tr.shown(pad.info_lines()[0])
+	var coal_row: String = _board_text(IDs.I.COAL)
+	var fuel_note: String = "(и ещё %d угля на старт)" % Balance.MAIL_FUEL
+	ok("заказ угля не готов — строка по E и доска хозяйства говорят, что ракете нужен ещё уголь на старт",
+			coal_line.contains(fuel_note) and coal_row.contains(fuel_note), "%s | %s" % [coal_line, coal_row])
 	chest.receive_item(IDs.I.COAL, 1)
 	ok("угля 22 — хватает и на заказ, и на старт", Mail.ready(_mail()["orders"], chest) == [true, true, false])
+	pad._refresh()
+	ok("заказ угля готов — про уголь на старт не говорит", not Tr.shown(pad.info_lines()[0]).contains(fuel_note)
+			and not _board_text(IDs.I.COAL).contains(fuel_note), Tr.shown(pad.info_lines()[0]))
 	# Копилка рядом: рыбки из ящика идут в неё сами.
 	var pail: FishPail = _place("Pail", 4) as FishPail
 	var m_coal: float = Mail.demand(_mail(), IDs.I.COAL)

@@ -395,6 +395,10 @@ func info_lines() -> PackedStringArray:
 			where = Tr.word("уже лежит в сундуке рядом")
 		elif (int(o[4]) & OF_STOCK) != 0:
 			where = Tr.pack("есть в твоих сундуках, но дальше %d клеток от площадки: донеси", [Balance.WORK_CHEST_CELLS])
+		# Заказ угля: ракета держит ещё свой уголь на старт — тридцать углей в сундуке на заказ
+		# «уголь × 30» не хватает (стенд завода, декабрь 2026: «уголь × 30 не готов, хотя угля 30»).
+		if int(o[1]) == IDs.I.COAL and (int(o[4]) & OF_READY) == 0:
+			where = Tr.pack("%s (и ещё %d угля на старт)", [where, Balance.MAIL_FUEL])
 		var trend: String = ""
 		if (int(o[4]) & OF_UP) != 0:
 			trend = Tr.word(" Давно не возили — платят больше.")

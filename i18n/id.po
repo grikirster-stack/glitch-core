@@ -11791,6 +11791,11 @@ msgstr " Baru dikirim — bayarannya lebih kecil."
 msgid " Давно не возили — платят больше."
 msgstr " Lama tak dikirim — bayarannya lebih besar."
 
+#: scripts/machines/mail_pad.gd
+#: scripts/world/farm_board.gd
+msgid "%s (и ещё %d угля на старт)"
+msgstr "%s (ditambah %d batu bara untuk lepas landas)"
+
 #. заказ почты: кому (край или мир), что, сколько рыбок, куда класть и как менялась цена (с пробелом в начале или пусто)
 #: scripts/machines/mail_pad.gd
 msgid "%s нужно: %s — заплатят %s, %s.%s"
