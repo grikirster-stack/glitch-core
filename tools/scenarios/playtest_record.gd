@@ -16,6 +16,32 @@ func run() -> void:
 	scene.add_child(log)
 	await wait(0.5)
 	ok("файл записи создан", FileAccess.file_exists(log.path), log.path)
+	# Карточка по кругу между целью и подсказкой «как» (#1473): в записи ребёнка пятьдесят
+	# «целей» за одиннадцать минут были двумя. Строка — новая карточка или новый счёт.
+	var goals0: int = log.goals
+	for k in 2:
+		log.note_card("Собери брёвна для склада", 0, 6)
+		log.note_card("Зажми левую кнопку мыши на стволе", 0, 6)
+	log.note_card("Собери брёвна для склада", 3, 6)
+	ok("карточка по кругу между целью и подсказкой — две цели, а не пять", log.goals == goals0 + 2,
+			str(log.goals - goals0))
+	# Время игры прыгнуло (загрузили сохранение со своим временем, начали заново): не игра и не
+	# простой — в записи ребёнка было «снова играет после 1684 с простоя».
+	var idles0: int = log.idles
+	var t_before: float = log._now()
+	Game.game_time += 1684.0
+	await wait(0.3)
+	var jumped: float = log._now() - t_before
+	Game.game_time -= 1684.0
+	await wait(0.3)
+	ok("время игры прыгнуло вперёд и назад — протокол считает дальше, без простоя",
+			jumped < 5.0 and log._now() - t_before < 5.0 and log.idles == idles0,
+			"%.1f с, %.1f с, простоев %d" % [jumped, log._now() - t_before, log.idles - idles0])
+	ok("итог налёта и постройка — словами, а не ключом и классом", PlaytestLog.damage_words("") == "цело"
+			and PlaytestLog.damage_words("device").contains("сломали постройку")
+			and PlaytestLog.damage_words("section").contains("стены")
+			and PlaytestLog.machine_words("WormBurrow") == DB.item_name(IDs.I.WORM_BURROW)
+			and PlaytestLog.machine_words("WormBurrow") != "WormBurrow", PlaytestLog.machine_words("WormBurrow"))
 	# Простой: ни одного нажатия 21 с игрового времени (ввод сценария — шов, не Input).
 	Engine.time_scale = 8.0
 	await wait_until(func() -> bool: return log.idles >= 1, 30.0)
@@ -48,6 +74,9 @@ func run() -> void:
 	ok("в файле: цель, простой, гибель, итог и сводка", text.contains("цель: «")
 			and text.contains("простой") and text.contains("гибель") and text.contains("глава пройдена")
 			and text.contains("Итог:"), text.substr(0, 300))
+	ok("в файле карточка по кругу — одной строкой, новый счёт — второй; прыжка времени нет",
+			text.count("цель: «Собери брёвна для склада» 0/6") == 1 and text.contains("«Собери брёвна для склада» 3/6")
+			and text.count("цель: «Зажми левую кнопку мыши на стволе»") == 1 and not text.contains("1684"))
 	DirAccess.remove_absolute(log_path)
 	if es != null:
 		es.hide_end()

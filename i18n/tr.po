@@ -18417,8 +18417,8 @@ msgid "Движок Godot"
 msgstr "Godot motoru"
 
 #: scripts/ui/main_menu.gd
-msgid "Для взрослого: игра запишет, где ребёнок застрял и что делал. Файл — в папке игры, «playtest»."
-msgstr "Büyükler için: oyun, çocuğun nerede takıldığını ve ne yaptığını kaydeder. Dosya oyun klasöründe, “playtest”."
+msgid "Для взрослого: игра запишет, где ребёнок застрял и что делал."
+msgstr "Büyükler için: oyun, çocuğun nerede takıldığını ve ne yaptığını kaydeder."
 
 #: scripts/ui/main_menu.gd
 msgid "Для взрослого: показывать ли рисунки, которые другие игроки вышили на своих котиках. Скрыты — и своя игра их никому не раздаёт."
@@ -18481,6 +18481,10 @@ msgstr "Oyunu kapat"
 #: scripts/ui/main_menu.gd
 msgid "Заново"
 msgstr "Yeniden"
+
+#: scripts/ui/main_menu.gd
+msgid "Записей пока нет"
+msgstr "Henüz kayıt yok"
 
 #: scripts/ui/main_menu.gd
 msgid "Запись «%s» удалится насовсем. Нажми ещё раз."
@@ -18828,6 +18832,10 @@ msgid "Одна жизнь: нет"
 msgstr "Tek can: hayır"
 
 #: scripts/ui/main_menu.gd
+msgid "Открыть папку записей"
+msgstr "Kayıt klasörünü aç"
+
+#: scripts/ui/main_menu.gd
 msgid "Отмена"
 msgstr "İptal"
 
@@ -19028,6 +19036,14 @@ msgstr "Kendi oyununda kaç tatil köyü kiralaması kurulabilir. Kiralamanın t
 #: scripts/ui/main_menu.gd
 msgid "Сколько ячеек в хотбаре: 6 крупнее на телефоне, 10 — на клавиатуре. Лишние вещи уходят в рюкзак"
 msgstr "Hızlı sırada kaç yuva: 6 telefonda daha büyük, 10 klavye için. Fazla eşyalar çantaya gider"
+
+#: scripts/ui/main_menu.gd
+msgid "Скопировано — вставьте в письмо или чат"
+msgstr "Kopyalandı — bir e-postaya ya da sohbete yapıştırın"
+
+#: scripts/ui/main_menu.gd
+msgid "Скопировать последнюю запись"
+msgstr "Son kaydı kopyala"
 
 #: scripts/ui/main_menu.gd
 msgid "Случайно"

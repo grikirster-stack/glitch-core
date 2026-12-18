@@ -1846,9 +1846,13 @@ func _build_settings_screen() -> void:
 			+ "Прокат один — кто первый занял, тому и рыбки. На сервере решает сервер.")
 	playtest_button = _button("")
 	playtest_button.pressed.connect(_on_playtest_pressed)
+	# Где файл записи (#1473): подпись звала его «в папку игры», а он в данных пользователя —
+	# взрослый его не нашёл. Кнопка под настройкой ведёт к записям сама.
+	playtest_files_button = _button("")
+	playtest_files_button.pressed.connect(_on_playtest_files_pressed)
 	_refresh_playtest_button()
-	_setting_cell(grid, cell_w, playtest_button, "Для взрослого: игра запишет, где ребёнок застрял и что делал. "
-			+ "Файл — в папке игры, «playtest».")
+	_setting_cell(grid, cell_w, playtest_button, "Для взрослого: игра запишет, где ребёнок застрял и что делал.",
+			playtest_files_button)
 	# «Язык» — в нижнем ряду, рядом с «Назад»: девятая ячейка сетки дала бы пятый ряд, и
 	# страница на ПК снова не поместилась бы по высоте.
 	language_button = _button("")
@@ -2109,11 +2113,42 @@ func _refresh_playtest_button() -> void:
 	var on: bool = Profile.read_playtest(profile_path)
 	playtest_button.text = tr("Запись прогона: %s") % (tr("да") if on else tr("нет"))
 	playtest_button.tooltip_text = ProjectSettings.globalize_path(PlaytestLog.DIR)
+	_refresh_playtest_files_button()
 
 
 func _on_playtest_pressed() -> void:
 	Profile.write_playtest(not Profile.read_playtest(profile_path), profile_path)
 	_refresh_playtest_button()
+
+
+## Кнопка к записям (#1473). На компьютере открывает папку записей в проводнике (её путь — в
+## подсказке кнопки). На телефоне папка игры закрыта от проводника — кнопка кладёт последнюю
+## запись в буфер обмена: вставить в письмо или чат.
+var playtest_files_button: Button = null
+## Папка записей и что делает кнопка: тесты подставляют свою папку и режим телефона.
+var playtest_dir: String = PlaytestLog.DIR
+var playtest_copy: bool = OS.has_feature("mobile")
+
+
+func _refresh_playtest_files_button() -> void:
+	if playtest_files_button == null:
+		return
+	playtest_files_button.text = tr("Скопировать последнюю запись") if playtest_copy else tr("Открыть папку записей")
+	playtest_files_button.tooltip_text = ProjectSettings.globalize_path(playtest_dir)
+
+
+func _on_playtest_files_pressed() -> void:
+	if not playtest_copy:
+		var dir: String = ProjectSettings.globalize_path(playtest_dir)
+		DirAccess.make_dir_recursive_absolute(dir)
+		OS.shell_show_in_file_manager(dir, true)
+		return
+	var last: String = PlaytestLog.latest_path(playtest_dir)
+	if last == "":
+		playtest_files_button.text = tr("Записей пока нет")
+		return
+	DisplayServer.clipboard_set(FileAccess.get_file_as_string(last))
+	playtest_files_button.text = tr("Скопировано — вставьте в письмо или чат")
 
 
 ## Размер хотбара для подписи: из профиля, иначе умолчание экрана (ещё не записано).
