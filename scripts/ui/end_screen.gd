@@ -262,14 +262,25 @@ func _on_pointer(event: InputEvent) -> void:
 			restart_requested.emit()
 
 
+## Плотность затемнения под экраном итога. Победа с выбором «остаться» — мир просвечивает:
+## туман и база видны, это не конец. Победа главы с эпилогом — плотнее полосы подсказки: при
+## 0,86 сквозь него читалась лента («+15 рыбок…», «Рыбок хватает на навык котика!») прямо под
+## заголовком и звёздами (#1433).
+const VICTORY_VEIL: float = 0.94
+
+
+func veil() -> float:
+	if can_stay:
+		return 0.38
+	return VICTORY_VEIL if epilogue != "" else 0.86
+
+
 func _draw() -> void:
 	var a: float = clampf(t * 1.6, 0.0, 1.0)
 	if net_death:   # СЕТЬ (ADR-002 § 4.7): мир виден — глазами товарища
 		_draw_net_death(a)
 		return
-	# Победа с выбором «остаться» — мир просвечивает: туман и база видны, это не конец.
-	var veil: float = 0.38 if can_stay else 0.86
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.05, veil * a))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.05, veil() * a))
 	var font: Font = ThemeDB.fallback_font
 	if epilogue != "":
 		_draw_victory(font, a)

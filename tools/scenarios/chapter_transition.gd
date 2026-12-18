@@ -38,6 +38,10 @@ func _ordering(code: int, signal_name: String) -> void:
 		ok("экран итога есть", false)
 		return
 	es.show_mission("ГЛАВА 1 ПРОЙДЕНА", "проверка порядка", "текст", Color.WHITE, [], true)
+	# Экран победы главы — затемнение плотное: лента под ним не читается (#1433).
+	if code == KEY_N:
+		ok("экран победы главы: затемнение не прозрачнее 0,9 — лента под заголовком не читается",
+				float(es.veil()) >= 0.9, "%.2f" % float(es.veil()))
 	var vp: Viewport = es.get_viewport()
 	var parent: Node = es.get_parent()
 	_seen.clear()
