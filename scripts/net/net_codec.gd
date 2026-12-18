@@ -2320,10 +2320,13 @@ static func team_schema_sample() -> PackedByteArray:
 ##            у кого такой реплики нет, тот кадр пропускает.
 ##   REPORT — жалоба (ADR-014, § 3.7): слот — на кого · u8 причина (ChatRules.Report) · u16
 ##            номер его реплики (0 — жалоба на игрока, а не на реплику). Только клиент → хост.
+##   REST   — свой текст закрыт или снова открыт (ADR-014, § 3.12): u8 1 — кот-цензор отдыхает,
+##            игроки говорят готовыми фразами; 0 — цензор вернулся. Слот не читается. Только
+##            хост → клиенты: при смене и тому, кто вошёл, пока цензор отдыхает.
 ## Клиент → хост: слот не читается — хост знает отправителя по соединению. Хост → клиенты:
 ## сообщение, которое уже прошло проверку и фильтр (ChatRules.judge).
 ## Только дописывать в конец (иначе — поднять Net.PROTO).
-enum ChatEv { PHRASE, TEXT, NPC, FIX, REPORT }
+enum ChatEv { PHRASE, TEXT, NPC, FIX, REPORT, REST }
 const CHAT_TEXT_MAX: int = 240
 ## Номер реплики со своим текстом: u16, по кругу, 0 — «без номера».
 const CHAT_N_MAX: int = 0xFFFF
@@ -2359,9 +2362,14 @@ static func encode_chat_report(slot: int, reason: int, n: int = 0) -> PackedByte
 	return s.data_array
 
 
+## Свой текст закрыт (closed — кот-цензор отдыхает) или снова открыт: хост → клиенты.
+static func encode_chat_rest(closed: bool) -> PackedByteArray:
+	return PackedByteArray([ChatEv.REST, 0, 1 if closed else 0])
+
+
 ## {kind, slot, phrase, text, n} или {} у битого (чужой вид, не тот размер, текст длиннее
 ## CHAT_TEXT_MAX). У NPC phrase — случай, а номер фразы — в index; n — номер реплики у TEXT,
-## FIX и REPORT (у остальных 0). У REPORT phrase — причина.
+## FIX и REPORT (у остальных 0). У REPORT phrase — причина, у REST — 1 (текст закрыт) или 0.
 static func decode_chat(b: PackedByteArray) -> Dictionary:
 	if b.size() < 3:
 		return {}
@@ -2381,6 +2389,9 @@ static func decode_chat(b: PackedByteArray) -> Dictionary:
 	elif kind == ChatEv.REPORT:
 		if b.size() == 5:
 			return {"kind": kind, "slot": int(b[1]), "phrase": int(b[2]), "text": "", "n": b.decode_u16(3)}
+	elif kind == ChatEv.REST:
+		if b.size() == 3 and int(b[2]) <= 1:
+			return {"kind": kind, "slot": int(b[1]), "phrase": int(b[2]), "text": "", "n": 0}
 	return {}
 
 
@@ -2389,7 +2400,7 @@ static func chat_schema_sample() -> PackedByteArray:
 	var out: PackedByteArray = PackedByteArray()
 	for p in [encode_chat(ChatEv.PHRASE, 2, 5), encode_chat(ChatEv.TEXT, 3, 0, "Привет, я тут!", 513),   # i18n: нет — образец кадра
 			encode_chat_npc(1, 0, 1, 2), encode_chat(ChatEv.FIX, 3, 0, "мур мяу!", 513),   # i18n: нет — образец кадра
-			encode_chat_report(2, 1, 513)]:
+			encode_chat_report(2, 1, 513), encode_chat_rest(true)]:
 		out.append_array(encode_u32((p as PackedByteArray).size()))
 		out.append_array(p)
 	out.append_array(var_to_bytes([ChatEv.keys(), CHAT_TEXT_MAX, ChatRules.MODE_KEYS, ChatRules.PHRASES,

@@ -1002,6 +1002,7 @@ func net_event(_sender: int, payload: PackedByteArray) -> void:
 			rec["text"] = Tr.shown(String(e["text"]))   # как её видит игрок: упакованную — разобранной
 			rec["icon"] = int(e.get("icon", 0))
 			Game.notify(String(e["text"]), e["color"], int(e.get("icon", 0)))
+			Net.heard_notice(String(e["text"]))   # запрет входа: эта же причина останется в меню
 		NetCodec.Ev.FX:
 			rec["kind"] = int(e["kind"])
 			NetPlayers.play_fx(int(e["kind"]), e["pos"], int(e["arg"]))

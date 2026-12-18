@@ -502,6 +502,8 @@ func send_snapshot(peer: int) -> void:
 		Game.voyage.net_state_to(peer)
 	# Призраки схем товарищей — после снимка: вошедший сразу видит, что строят вместе.
 	GhostPlan.net_team_to(peer)
+	# Кот-цензор отдыхает — вошедшему сразу: свой текст закрыт (ADR-014, § 3.12).
+	NetChat.state_to(peer)
 	print("СЕТЬ: снимок пиру %d: %d Б (сырые %d Б), сборка %.1f мс" % [peer, bytes.size(),
 			Save.last_raw_size, last_gather_ms])
 
