@@ -34,6 +34,7 @@ var main: Node = null
 ## Хост: герой → секунд до респауна (личный отсчёт MP_RESPAWN_DELAY).
 var due: Dictionary = {}
 ## Хост: идёт отсчёт вайпа (секунд до капсул; < 0 — нет вайпа).
+var wipe_day: int = -1
 var wipe_left: float = -1.0
 ## Клиент: итоги с хоста (COOP STATS) — строки личной статистики.
 var net_lines: Array = []
@@ -311,6 +312,7 @@ func on_hero_died(p: Player) -> void:
 		return
 	if _all_dead():
 		due.clear()
+		wipe_day = Game.day_number
 		wipe_left = Balance.RESPAWN_DELAY
 		for h in Game.players:
 			if is_instance_valid(h) and h.dead:
@@ -398,9 +400,9 @@ func _wipe_respawn() -> void:
 	for h in Game.players:
 		if is_instance_valid(h) and h.dead:
 			_respawn(h, "Котики проснулись в лагере. Мешки с вещами ждут там, где они прилегли.")   # i18n: таблица
-	if not Game.in_mission():   # ADR-004: в главе ночь не перематывается — её надо пережить
+	if not Game.in_mission() and Game.day_number == wipe_day:   # ADR-004: в главе ночь не перематывается — её надо пережить
 		Game.time_of_day = Balance.NIGHT_END - 0.0005
-		Game.advance_clock(0.001)
+		Game.advance_clock(0.001, true)
 
 
 # ------------------------------------------------------------------ КАМЕРА ЗА ТОВАРИЩЕМ

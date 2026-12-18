@@ -397,9 +397,8 @@ func _net_and_save() -> void:
 	p3.load_state(pail.save_state())
 	ok("сохранение помнит рыбки в копилке", p3.fish == pail.fish and p3.owner_uid == pail.owner_uid)
 	p3.free()
-	# Команда клиента «положил рыбки»: лишнее возвращается (здесь — счёт в копилке не выше предела).
-	pail.net_cmd(player, FishPail.ACT_PUT, 250)
-	ok("копилка не переполняется", pail.fish == Balance.PAIL_CAP, "%d" % pail.fish)
+	var before: int = pail.fish
+	ok("слишком большой вклад отклонён целиком", not pail.deposit(player, 250) and pail.fish == before)
 
 
 func _cleanup() -> void:

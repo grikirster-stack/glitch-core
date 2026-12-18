@@ -479,13 +479,13 @@ static func write_skills(v: int, path: String = "") -> void:
 
 
 ## Рыбки (котячьи монетки, Shop): сколько в кошельке. Живут в профиле — из забега в забег.
-static func read_fish(path: String = "") -> int:
+static func read_fish(path: String = "", account: String = "fish") -> int:
 	if path == "":
 		path = default_path()
 	var cfg: ConfigFile = ConfigFile.new()
 	if fetch(cfg, path) != OK:
 		return 0
-	var v: Variant = cfg.get_value("wallet", "fish", 0)
+	var v: Variant = cfg.get_value("wallet", account, 0)
 	return maxi(0, int(v)) if v is int else 0
 
 
@@ -623,29 +623,46 @@ static func write_flag(section: String, key: String, path: String = "") -> void:
 
 
 ## Потратить n рыбок из кошелька (прокат курорта). false — не хватает, кошелёк не тронут.
-static func spend_fish(n: int, path: String = "") -> bool:
+static func spend_fish(n: int, path: String = "", account: String = "fish") -> bool:
 	if path == "":
 		path = default_path()
-	var have: int = read_fish(path)
-	if n <= 0 or have < n:
+	var cfg := ConfigFile.new()
+	if n <= 0 or fetch(cfg, path) != OK:
 		return false
-	var cfg: ConfigFile = ConfigFile.new()
-	fetch(cfg, path)
-	cfg.set_value("wallet", "fish", have - n)
-	store(cfg, path)
-	return true
+	var have: Variant = cfg.get_value("wallet", account, 0)
+	if not (have is int) or have < n:
+		return false
+	cfg.set_value("wallet", account, have - n)
+	return store(cfg, path) == OK
 
 
-## Добавить рыбок в кошелёк. Возвращает, сколько стало.
-static func add_fish(n: int, path: String = "") -> int:
+## Обычное начисление или возврат неудачной покупки.
+static func add_fish(n: int, path: String = "", account: String = "fish") -> int:
+	return credit_fish(maxi(0, n), account, "", 0, path)
+
+
+## Остаток и отметку о получении пишем вместе. В файле мира отметку можно
+## откатить, в профиле она остаётся. Отрицательный ответ — выплаты не было.
+## Для удалённого героя хост ставит только отметку, кошелёк ведёт сам клиент.
+static func credit_fish(n: int, account: String, key: String, serial: int, path: String = "") -> int:
 	if path == "":
 		path = default_path()
-	var total: int = read_fish(path) + maxi(0, n)
-	var cfg: ConfigFile = ConfigFile.new()
-	fetch(cfg, path)
-	cfg.set_value("wallet", "fish", total)
-	store(cfg, path)
-	return total
+	var cfg := ConfigFile.new()
+	var err: Error = fetch(cfg, path)
+	if err != OK and err != ERR_FILE_NOT_FOUND:
+		return -1
+	if key != "":
+		var last: Variant = cfg.get_value("paid", key, 0)
+		if not (last is int) or serial <= last:
+			return -1
+		cfg.set_value("paid", key, serial)
+	var balance: Variant = cfg.get_value("wallet", account, 0) if n > 0 else 0
+	if not (balance is int):
+		return -1
+	var total: int = maxi(0, balance) + maxi(0, n)
+	if n > 0:
+		cfg.set_value("wallet", account, total)
+	return total if store(cfg, path) == OK else -1
 
 
 ## Звёзды глав (ADR-005 § 12.2): лучший результат за всё время, id главы → 0..3.
@@ -677,6 +694,27 @@ static func write_best_stars(id: String, n: int, path: String = "") -> bool:
 	cfg.set_value("campaign", "stars", all)
 	store(cfg, path)
 	return true
+
+
+## Рекорд батута (docs/rubber.md): самый высокий прыжок с резины на этом устройстве, клеток.
+## Поля нет или мусор — 0: рекорда ещё нет.
+static func read_jump_best(path: String = "") -> int:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	if fetch(cfg, path) != OK:
+		return 0
+	var v: Variant = cfg.get_value("play", "trampoline_best", 0)
+	return clampi(int(v), 0, 999) if v is int else 0
+
+
+static func write_jump_best(n: int, path: String = "") -> void:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	fetch(cfg, path)
+	cfg.set_value("play", "trampoline_best", clampi(n, 0, 999))
+	store(cfg, path)
 
 
 ## Найденные цвета луча (плашка «Новый цвет!», HUD): бит 1 << маска Beams. Один раз за

@@ -61,6 +61,9 @@ const C_FLAG_EDGE: Color = Color("#2A1E24")
 const FLAG_CHECK: float = 1.0
 
 var fish: int = 0
+## Часть остатка пришла с почты. Перекладывание в казну ещё не выдача
+## в кошелёк. До разбора сохраняем источник, включая частичный перевод.
+var mail_fish: int = 0
 ## Флаг хозяйства: полоски, с которыми копилка нарисована, и до следующей сверки, с.
 var _flag_runs: Array = []
 var _flag_t: float = 0.0
@@ -128,10 +131,12 @@ func room() -> int:
 
 
 ## Положить n рыбок (хост). Возвращает, сколько легло.
-func put(n: int) -> int:
+func put(n: int, from_mail: bool = false) -> int:
 	var take: int = clampi(n, 0, room())
 	if take > 0:
 		fish += take
+		if from_mail:
+			mail_fish += take
 		queue_redraw()
 	return take
 
@@ -141,6 +146,7 @@ func take(n: int) -> bool:
 	if n <= 0 or fish < n:
 		return false
 	fish -= n
+	mail_fish = mini(mail_fish, fish)
 	queue_redraw()
 	return true
 
@@ -228,6 +234,7 @@ func rob() -> bool:
 	robbed = _robbed_now() + 1
 	robbed_day = Game.day_number
 	fish -= 1
+	mail_fish = mini(mail_fish, fish)
 	Farm.note(owner_uid, "lost", 1)
 	Sfx.play_at("pickup", global_position, -10.0, 0.6)
 	if first:
@@ -266,18 +273,17 @@ func _tell_owner(text: String, color: Color) -> void:
 		h.tell(text, color)
 
 
-## Команда героя клиента (InvOps, как у нейрона): положил arg рыбок — что не влезло,
-## возвращается ему в кошелёк; вложил копилку из лапы — уровень выше (строка — ему).
-func net_cmd(p, act: int, arg: int) -> String:
-	if not is_owner(p):
-		return ""
-	if act == ACT_GROW:
+## Хост принимает целый вклад. При отказе клиент отменяет только собственное
+## списание. Начислять «сдачу» по переданному числу нельзя.
+func deposit(p, n: int) -> bool:
+	if n <= 0 or n > Balance.PAIL_STEP or n > room() or not is_owner(p):
+		return false
+	return put(n) == n
+
+
+func net_cmd(p, act: int, _arg: int) -> String:
+	if act == ACT_GROW and is_owner(p):
 		return grow(p)
-	if act != ACT_PUT:
-		return ""
-	var got: int = put(arg)
-	if got < arg:
-		Game.give_fish(p, arg - got)
 	return ""
 
 
@@ -347,10 +353,10 @@ static func room_of(uid: int) -> int:
 ## Выручка — в казну хозяина uid (хост): в копилку near, в чьей зоне стоит место, а что не
 ## влезло — в другие его копилки, с самой пустой. Возвращает, сколько рыбок легло: остаток
 ## идёт хозяину в кошелёк. Место вне зон копилок (near == null) в казну не кладёт.
-static func bank(near: FishPail, uid: int, n: int) -> int:
+static func bank(near: FishPail, uid: int, n: int, from_mail: bool = false) -> int:
 	if near == null or n <= 0:
 		return 0
-	var left: int = n - near.put(n)
+	var left: int = n - near.put(n, from_mail)
 	if left <= 0:
 		return n
 	var rest: Array = of_owner(uid)
@@ -364,7 +370,7 @@ static func bank(near: FishPail, uid: int, n: int) -> int:
 	for m in rest:
 		if left <= 0:
 			break
-		left -= (m as FishPail).put(left)
+		left -= (m as FishPail).put(left, from_mail)
 	return n - left
 
 
@@ -570,11 +576,19 @@ func pickup_denied_for(hero) -> String:
 	return ""
 
 
+func _return_fish(hero) -> void:
+	if mail_fish > 0:
+		Game.cash_out(hero, mail_fish, "mail_%d" % owner_uid)
+	if fish > mail_fish:
+		Game.cash_out(hero, fish - mail_fish, "pail_%d" % NetCodec.cell_idx(cell))
+	mail_fish = 0
+
+
 ## Ничью копилку снимает герой hero (хост): рыбки из неё — ему. Так забирают копилку ушедшего
 ## хозяина, когда его хозяйство стало общим (NetLapse); у своей рыбки идут хозяину (_on_destroyed).
 func loot(hero) -> void:
 	if owner_uid < 0 and fish > 0 and Net.is_authority():
-		Game.give_fish(hero, fish)
+		_return_fish(hero)
 		fish = 0
 
 
@@ -584,7 +598,7 @@ func _on_destroyed() -> void:
 		var heroes: Array = Game.players if not Game.players.is_empty() else [Game.local_player]
 		for h in heroes:
 			if h != null and is_instance_valid(h) and is_owner(h):
-				Game.give_fish(h, fish)
+				_return_fish(h)
 				break
 	fish = 0
 	super()
@@ -748,6 +762,8 @@ static func draw_zone(canvas: CanvasItem, c: Vector2, shapes: Dictionary, col: C
 func save_state() -> Dictionary:
 	var d: Dictionary = super()
 	d["fish"] = fish
+	if mail_fish > 0:
+		d["mail_fish"] = mail_fish
 	if level > 1:
 		d["level"] = level
 	if owner_uid >= 0:
@@ -761,6 +777,7 @@ func save_state() -> Dictionary:
 func load_state(d: Dictionary) -> void:
 	super(d)
 	fish = clampi(int(d.get("fish", 0)), 0, Balance.PAIL_CAP)
+	mail_fish = clampi(int(d.get("mail_fish", 0)), 0, fish)
 	level = clampi(int(d.get("level", 1)), 1, max_level())
 	_zone_key = []
 	owner_uid = int(d.get("owner_uid", -1))

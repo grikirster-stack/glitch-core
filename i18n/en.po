@@ -903,6 +903,10 @@ msgid "+%d %s — всего %d (лавка героя в меню)"
 msgstr "+%d %s — %d in total (hero shop in the menu)"
 
 #: scripts/autoload/game.gd
+msgid "+%d %s — на этой карте %d"
+msgstr "+%d %s — %d on this map"
+
+#: scripts/autoload/game.gd
 msgid "[K] — навыки котика"
 msgstr "[K] — kitty skills"
 
@@ -10214,6 +10218,10 @@ msgid "Не хватает рыбок: нужно {need}, а у тебя {have}.
 msgstr "Not enough fish: you need {need}, you have {have}. Fish come from kitty tasks, fishing and sunrises"
 
 #: scripts/entities/player.gd
+msgid "Новый рекорд батута: %s! Прошлый — %d."
+msgstr "New trampoline record: %s! Previous: %d."
+
+#: scripts/entities/player.gd
 msgid "Новый рецепт: фейерверк (уголь + цветок) — поднимет тебя в небо"
 msgstr "New recipe: firework (coal + flower) — it lifts you into the sky"
 
@@ -10356,6 +10364,10 @@ msgstr "Rental: %s — one minute left. You can extend it at the rental stand"
 #: scripts/entities/player.gd
 msgid "Пруда тут нет: рыбке нужно хотя бы %d клеток воды. Рыбка — в кошелёк."
 msgstr "There's no pond here: a fish needs at least %d squares of water. The fish goes to your purse."
+
+#: scripts/entities/player.gd
+msgid "Прыжок на батуте: %s — это твой рекорд!"
+msgstr "Trampoline jump: %s — that's your record!"
 
 #: scripts/entities/player.gd
 msgid "Птичий альбом собран: в нём птицы всех краёв Мурры! Салют!"
@@ -10553,6 +10565,10 @@ msgstr "You laid a flower on %s's grave. Mur!"
 #: scripts/entities/player.gd
 msgid "Цветок поплыл по воде… Крылатая кошка подмигнула: %s. Желание сбудется!"
 msgstr "The flower floated on the water… The Winged Cat winked: %s. Your wish will come true!"
+
+#: scripts/entities/player.gd
+msgid "Чем толще резина, тем выше подбросит."
+msgstr "The thicker the rubber, the higher it throws you."
 
 #: scripts/entities/player.gd
 msgid "Чертёж: %s"

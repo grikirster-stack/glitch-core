@@ -227,6 +227,24 @@ func _ready() -> void:
 	auto_step = Profile.read_auto_step()
 
 
+# Доля за общее дело требует своего действия за последний игровой день.
+# Одно действие участвует только в одной выплате. В сохранение не переносим.
+var _team_at: float = -INF
+var _team_dir: float = 0.0
+
+
+func note_team_play() -> void:
+	_team_at = Game.game_time
+
+
+func take_team_share() -> bool:
+	var age: float = Game.game_time - _team_at
+	if dead or server_ghost or age < 0.0 or age > Game.cycle_seconds():
+		return false
+	_team_at = -INF
+	return true
+
+
 func _physics_process(delta: float) -> void:
 	if server_ghost:
 		_ghost_tick()
@@ -363,6 +381,10 @@ func _integrate(dt: float, sprint: bool) -> void:
 			move_dir -= 1.0
 		if _key(KEY_D) or _key(KEY_RIGHT):
 			move_dir += 1.0
+	if Net.is_host() and move_dir != _team_dir:
+		_team_dir = move_dir
+		if move_dir != 0.0:
+			note_team_play()
 	_wall_fly = maxf(0.0, _wall_fly - dt)
 	_wall_cd = maxf(0.0, _wall_cd - dt)
 
@@ -459,6 +481,9 @@ func _integrate(dt: float, sprint: bool) -> void:
 			auto_steps += 1
 		if spring > 1.0:
 			_bounce_air = true   # прыгнул с батута сам: «не ушибся» при посадке на него же ни к чему
+			var pad: int = rubber_under()
+			if pad > 0:
+				_tramp_start(pad)
 		# Прыжок с горки вверх на лыжах — ещё и подброс трамплина: выше, чем с места.
 		if uphill >= Balance.SKI_LAUNCH_MIN:
 			vel.y = minf(vel.y, -uphill * float(Balance.SKI_GEAR[gear]["launch"]) + JUMP_VELOCITY * 0.4)
@@ -597,6 +622,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 			_ball_bounce(impact, jump_held)
 		else:
 			_cap_bounce(impact, jump_held)
+	_tramp_tick()
 	# Трамплин: ехал на горку вверх и слетел с её края — подбрасывает (docs/ski.md).
 	if was_ground and not on_ground and not jumped and uphill >= Balance.SKI_LAUNCH_MIN:
 		vel.y = minf(vel.y, -uphill * float(Balance.SKI_GEAR[gear]["launch"]))
@@ -2522,6 +2548,7 @@ func _cap_bounce(impact: float, jump_held: bool) -> void:
 		_rubber_fx(global_position + Vector2(0.0, body.y * 0.5), up / float(Balance.RUBBER_BOUNCE_MAX[Balance.RUBBER_LAYERS - 1]),
 				Vector2.UP)
 		_rubber_tip()
+		_tramp_start(layers)
 	else:
 		_sfx_self("step", -8.0, 1.6)
 
@@ -2572,6 +2599,88 @@ func _rubber_fx(at: Vector2, power: float, away: Vector2) -> void:
 	var p: float = clampf(power, 0.0, 1.0)
 	_sfx_here("boing", -9.0 + 5.0 * p, lerpf(1.25, 0.85, p))
 	_fx(NetCodec.Fx.RUBBER, at, NetPlayers.rubber_side(away))
+
+
+# --- Рекорд батута (docs/rubber.md, «Рекорд батута»).
+## Серия прыжков с резины — от первого отскока до того, как котик встал: её самая высокая точка
+## над резиной, в клетках, — прыжок серии. Выше прежнего лучшего — строка «Новый рекорд батута».
+## Рекорд свой у каждого устройства (Profile) и считает его тот, кто ведёт героя: свой герой и в
+## сети. Раньше рекорда не было (плейтест хозяйства, декабрь 2026, «Что не сделано»), а резина
+## потолще подбрасывает выше — есть ради чего строить батут толще.
+
+## Сценарии рекорд не пишут, пока сами не попросят: в них на резине прыгают десятки раз.
+static var tramp_in_scenario: bool = false
+## Ниже стольких клеток прыжок — не рекорд: подпрыгнул на месте.
+const TRAMP_RECORD_MIN: int = 3
+## Больше стольких px за кадр — телепорт (дверь, возрождение), а не прыжок.
+const TRAMP_JUMP_PX: float = 96.0
+## Серия: идёт ли, откуда последний отскок (y героя на резине), самая высокая точка и лучший
+## прыжок серии (px), самая толстая резина в ней, где герой был в прошлом кадре.
+var _tramp_on: bool = false
+var _tramp_y0: float = 0.0
+var _tramp_top: float = 0.0
+var _tramp_best: float = 0.0
+var _tramp_layers: int = 0
+var _tramp_prev: Vector2 = Vector2.INF
+## Лучший прыжок прошлой серии, клеток (сценарии).
+var last_tramp_cells: int = 0
+
+
+## Отскок или прыжок с резины в layers слоёв: серия идёт дальше или начинается отсюда.
+func _tramp_start(layers: int) -> void:
+	if net_role == NetRole.PROXY:
+		return
+	_tramp_on = true
+	_tramp_y0 = global_position.y
+	_tramp_top = global_position.y
+	_tramp_layers = maxi(_tramp_layers, layers)
+	_tramp_prev = global_position
+
+
+## Каждый кадр серии — самая высокая точка. Полетел, раскрыл крылья, ухватился за лиану, нырнул,
+## сел в гондолу — серия кончилась на том, что было до этого. Телепорт и гибель — не в счёт.
+func _tramp_tick() -> void:
+	if not _tramp_on:
+		return
+	if dead or (_tramp_prev.is_finite() and global_position.distance_to(_tramp_prev) > TRAMP_JUMP_PX):
+		_tramp_reset()
+		return
+	_tramp_prev = global_position
+	if flying or gliding or climbing or _liana_hold or in_water() or riding >= 0 or net_ride:
+		_tramp_end()
+		return
+	_tramp_top = minf(_tramp_top, global_position.y)
+	_tramp_best = maxf(_tramp_best, _tramp_y0 - _tramp_top)
+
+
+func _tramp_reset() -> void:
+	_tramp_on = false
+	_tramp_best = 0.0
+	_tramp_layers = 0
+	_tramp_prev = Vector2.INF
+
+
+## Серия кончилась: выше прежнего лучшего — рекорд, строка и запись в профиль.
+func _tramp_end() -> void:
+	if not _tramp_on:
+		return
+	var cells: int = int(floor(_tramp_best / float(World.TILE)))
+	var thin: bool = _tramp_layers < Balance.RUBBER_LAYERS
+	_tramp_reset()
+	last_tramp_cells = cells
+	if cells < TRAMP_RECORD_MIN or (Game.scenario_mode and not tramp_in_scenario):
+		return
+	var prev: int = Profile.read_jump_best()
+	if cells <= prev:
+		return
+	Profile.write_jump_best(cells)
+	var how: String = Tr.join([cells, Tr.plural(cells, ["клетка", "клетки", "клеток"])], " ")
+	var said: Array = [Tr.pack("Новый рекорд батута: %s! Прошлый — %d.", [how, prev]) if prev > 0
+			else Tr.pack("Прыжок на батуте: %s — это твой рекорд!", [how])]
+	if thin:
+		said.append(Tr.word("Чем толще резина, тем выше подбросит."))
+	_notify(Tr.join(said, " "), Color(0.85, 0.82, 1.0), IDs.I.RUBBER)
+	_sfx_self("pickup", -6.0, 1.4)
 
 
 ## Первый отскок от резины за игру: как прыгать выше и как сесть. Один раз — батут у дома
@@ -2994,6 +3103,7 @@ func _tick_fall() -> void:
 			_bounce_air = false
 			bounce_chain = 0
 			_soft_fall = false
+			_tramp_end()
 		return
 	if on_ground:
 		if _fall_from < INF:
@@ -3002,6 +3112,7 @@ func _tick_fall() -> void:
 		_bounce_air = false
 		bounce_chain = 0
 		_soft_fall = false   # сел без падения «камнем» — мягкость после зелья больше не нужна
+		_tramp_end()
 		return
 	if vel.y > Balance.FALL_FREE_SPEED:
 		if _fall_from == INF:
@@ -3973,7 +4084,7 @@ func _gift_tick(dt: float) -> void:
 	if net_role != NetRole.OWNER or _gift_day == Game.day_number:
 		return
 	# Смена выросла ровно на одну — это рассвет; скачок (вход в игру, загрузка) — не в счёт.
-	if _gift_day >= 0 and Game.day_number == _gift_day + 1:
+	if _gift_day >= 0 and Game.day_number == _gift_day + 1 and not Game.dawn_skipped and not dead:
 		gift_dawns += 1
 		_gift_last_say()   # сроки клиент считает сам — и о последнем рассвете подарка говорит себе сам
 	_gift_day = Game.day_number
@@ -5088,6 +5199,7 @@ func _hit_phantom(p: Node, at: Vector2) -> bool:
 	else:
 		p.take_damage(38.0, global_position)
 	_make_slash_fx(at)
+	note_team_play()
 	if net_role == NetRole.LOCAL:
 		Game.hit_stop(HITSTOP_SEC)
 	return true
@@ -5242,6 +5354,7 @@ func _break_tile(cell: Vector2i) -> void:
 	_sfx_here("break", -8.0, randf_range(0.9, 1.15))
 	_fx(NetCodec.Fx.CHIP_TILE, World.cell_to_world(cell), tid)
 	Game.stats_mined += 1
+	note_team_play()
 	if _ore_drop(drop):
 		Game.stats_ore += 1
 	if drop != IDs.I.NONE:
@@ -5414,6 +5527,7 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 		# Блок на клетке постройки соседа по миру: он запомнит, чей это блок, и вернёт (ADR-009, § 21).
 		KeeperPost.note_block(cell, tid, self)
 		Game.day_placed += 1
+		note_team_play()
 		_spend_hand()
 		_sfx_here("place", -10.0)
 	elif place.begins_with("machine:"):
@@ -5448,6 +5562,7 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 				_fx(NetCodec.Fx.CHIP_TILE, World.cell_to_world(cell), ground)
 			_stamp_placed(kind, cell)
 			Game.day_placed += 1
+			note_team_play()
 			_spend_hand()
 			_sfx_here("place_machine", -8.0)
 			if kind == "Pylon":
@@ -5886,6 +6001,7 @@ func _place_sheath(cell: Vector2i, stack: ItemStack) -> void:
 		_notify(DENY_FAR, Color(1.0, 0.6, 0.5))
 		return
 	Game.day_placed += 1
+	note_team_play()
 	_spend_hand()
 	_sfx_here("place", -12.0, 1.2)
 
@@ -6351,11 +6467,12 @@ func _pail_put(m: FishPail) -> void:
 		_notify(Tr.pack("Копилка полна: %s", [FishPail.fishes(m.fish)]), Color(1.0, 0.86, 0.5))
 		return
 	# Мастерская кошелёк профиля не трогает: рыбки в копилку там кладутся даром.
+	var account: String = Game.fish_account()
 	var free: bool = (Game.scenario_mode and not Game.fish_in_scenario) or Game.creative
 	var n: int = mini(Balance.PAIL_STEP, m.room())
 	if not free:
-		n = mini(n, Profile.read_fish())
-		if n <= 0 or not Profile.spend_fish(n):
+		n = mini(n, Game.wallet())
+		if n <= 0 or not Profile.spend_fish(n, "", account):
 			_notify("Рыбок нет. Их дают котики за задания, рыбалка, рассветы и расколдованные ниндзя",
 					Color(1.0, 0.75, 0.55))
 			return
@@ -6363,7 +6480,7 @@ func _pail_put(m: FishPail) -> void:
 		InvOps.send(NetCodec.InvOp.NEURON, {"cell": NetCodec.cell_idx(m.cell), "act": FishPail.ACT_PUT, "arg": n},
 				func(ok: bool, _text: String) -> void:
 					if not ok and not free:
-						Profile.add_fish(n))
+						Profile.add_fish(n, "", account))
 	else:
 		m.put(n)
 	_sfx_self("coin", -8.0)
@@ -6412,22 +6529,23 @@ func _rent(m: SkiRental) -> void:
 		_notify(early, Color(1.0, 0.86, 0.5))
 		return
 	var cost: int = m.price_for(self, id)
+	var account: String = Game.fish_account()
 	var free: bool = cost == 0 or (Game.scenario_mode and not Game.fish_in_scenario) or Game.creative
-	if not free and not Profile.spend_fish(cost):
+	if not free and not Profile.spend_fish(cost, "", account):
 		_notify(Tr.pack("Нужно %s, а у тебя %d. Рыбки дают котики за задания, рыбалка и рассветы", [
-				SkiRental.fish(cost), Profile.read_fish()]), Color(1.0, 0.75, 0.55))
+				SkiRental.fish(cost), Game.wallet()]), Color(1.0, 0.75, 0.55))
 		return
 	if net_role == NetRole.OWNER:
 		InvOps.send(NetCodec.InvOp.RENT, {"item": id}, func(ok: bool, text: String) -> void:
 			if not ok:
 				if not free:
-					Profile.add_fish(cost)
+					Profile.add_fish(cost, "", account)
 				_notify(text if text != "" else Tr.pack("Прокат не выдал — рыбки вернулись"), Color(1.0, 0.75, 0.55)))
 	else:
 		var why: String = SkiRental.hand_out(self, id)
 		if why != "":
 			if not free:
-				Profile.add_fish(cost)
+				Profile.add_fish(cost, "", account)
 			_notify(why, Color(1.0, 0.75, 0.55))
 			return
 		_select_item(int(Balance.RENT_ITEM[id]))
@@ -6449,10 +6567,11 @@ func shop_buy(kind: String) -> void:
 		return
 	var id: int = int(deal[0])
 	var cost: int = int(deal[2])
+	var account: String = Game.fish_account()
 	var free: bool = (Game.scenario_mode and not Game.fish_in_scenario) or Game.creative
-	if not free and not Profile.spend_fish(cost):
+	if not free and not Profile.spend_fish(cost, "", account):
 		_notify(Tr.pack("Не хватает рыбок: нужно {need}, а у тебя {have}. Рыбки дают котики за задания, рыбалка и рассветы",
-				{"need": cost, "have": Profile.read_fish()}), Color(1.0, 0.75, 0.55))
+				{"need": cost, "have": Game.wallet()}), Color(1.0, 0.75, 0.55))
 		return
 	var what: String = CityShop.ware_text(id, int(deal[1]))
 	var said: String = Tr.f("Куплено: {what} за {price}", {"what": what, "price": CityShop.price_text(cost)})
@@ -6462,7 +6581,7 @@ func shop_buy(kind: String) -> void:
 		InvOps.send(NetCodec.InvOp.RENT, {"item": id}, func(ok: bool, text: String) -> void:
 			if not ok:
 				if not free:
-					Profile.add_fish(cost)
+					Profile.add_fish(cost, "", account)
 				_notify(text if text != "" else "Лавка не выдала покупку — рыбки вернулись", Color(1.0, 0.75, 0.55))   # i18n: таблица
 				return
 			_shop_bought(said, text, id))
@@ -6470,7 +6589,7 @@ func shop_buy(kind: String) -> void:
 	var res: Dictionary = CityShop.hand_out(self, id)
 	if not bool(res["ok"]):
 		if not free:
-			Profile.add_fish(cost)
+			Profile.add_fish(cost, "", account)
 		_notify(String(res["text"]), Color(1.0, 0.75, 0.55))
 		return
 	_shop_bought(said, String(res["text"]), id)
@@ -7169,6 +7288,8 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 	var tg: Dictionary = interact_target()
 	var kind: String = String(tg.get("kind", ""))
 	var cell: Vector2i = tg.get("cell", Vector2i(-1, -1))
+	if fresh and kind != "":
+		note_team_play()
 	# Держать E копит отсчёт только у одной цели: отошёл к другой — заново.
 	if (kind != ET_TERMINAL and kind != ET_BEACON) or cell != _task_cell:
 		task_progress = 0.0
@@ -7682,6 +7803,7 @@ func damage(amount: float, knock: Vector2, cause: String = "") -> void:
 ## Смерть: хотбар падает мешком на месте смерти, основной инвентарь остаётся.
 ## Что дальше — респаун или конец забега (--hardcore) — решает main.gd по died.
 func _die() -> void:
+	_team_at = -INF
 	hp = 0.0
 	dead = true
 	gliding = false
@@ -8734,6 +8856,8 @@ func _rent_saved() -> Array:
 
 
 func load_state(d: Dictionary) -> void:
+	_team_at = -INF
+	_team_dir = 0.0
 	global_position = d.get("pos", global_position)
 	_ledge_from = -INF   # записался на карнизе — на нём и стоит (ADR-026)
 	if editing:   # загрузка в редакторе карты: это место котика, сам он остаётся над миром

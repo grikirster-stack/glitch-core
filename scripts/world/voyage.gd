@@ -1526,6 +1526,7 @@ func reset_world_keep_global() -> void:
 func _keep_global() -> Dictionary:
 	return {
 		"day_number": Game.day_number, "time_of_day": Game.time_of_day,
+		"fish_run": Game.fish_run, "handmade": Game.handmade,
 		"blueprints": Game.blueprints.duplicate(), "objective_stage": Game.objective_stage,
 		"signal_sent": Game.signal_sent, "signal_sends": Game.signal_sends,
 		"stats_mined": Game.stats_mined, "stats_ore": Game.stats_ore,
@@ -1544,6 +1545,8 @@ func _keep_global() -> Dictionary:
 
 func _restore_global(k: Dictionary) -> void:
 	Game.day_number = int(k["day_number"])
+	Game.fish_run = String(k["fish_run"])
+	Game.handmade = bool(k["handmade"])
 	Game.time_of_day = float(k["time_of_day"])
 	Game.blueprints = k["blueprints"]
 	Game.objective_stage = int(k["objective_stage"])
