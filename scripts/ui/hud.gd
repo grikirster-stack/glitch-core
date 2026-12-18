@@ -433,6 +433,8 @@ const HINT_GIANT_ANGRY: String = "Мур сердится! Возьми вишн
 const HINT_WORM_FEED: String = "[E] — угостить червя: сердечек %d из %d"   # i18n: таблица
 ## Домик: у двери снаружи — в гости (или домой), внутри — выйти.
 const HINT_HOUSE_IN: String = "[E] — в гости: %s"   # i18n: таблица
+## Сруб кузнеца в Снегу: у него лавка курорта (HouseInterior.snow_shop, ADR-020 § 6).
+const HINT_HOUSE_SHOP: String = "[E] — в гости: %s, у него лавка"   # i18n: таблица
 const HINT_HOUSE_HOME: String = "[E] — домой"   # i18n: таблица
 const HINT_TOWN_HOUSE: String = "[E] — в гости к горожанину"   # i18n: таблица
 const HINT_BAKERY: String = "[E] — в пекарню: испечь вишнёвый пирог"   # i18n: таблица
@@ -1233,7 +1235,9 @@ func _hint_for(_pos: Vector2) -> String:
 			return tr(HINT_BAKERY)
 		if owner == VillageHouse.TOWN:
 			return town_door_hint(door.trade())
-		return tr(HINT_HOUSE_HOME) if owner < 0 else tr(HINT_HOUSE_IN) % Village.shown_name(owner)
+		if owner < 0:
+			return tr(HINT_HOUSE_HOME)
+		return tr(HINT_HOUSE_SHOP if HouseInterior.snow_shop(door) else HINT_HOUSE_IN) % Village.shown_name(owner)
 	# Котолёт: дверца рядом — сесть.
 	if Game.voyage != null and Game.voyage.rocket_door_near(player.global_position) != null:
 		return tr(HINT_ROCKET_IN)

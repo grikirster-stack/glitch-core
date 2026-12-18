@@ -170,6 +170,7 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			# рыбок]), редкости раз в rare_every смен (§ 6), во сколько раз лавка дороже труда и
 			# дороже перепродажи.
 			"city_shop": {"goods": _shop_goods(ik), "rare": _shop_rare(ik), "rare_every": CityShop.RARE_EVERY,
+				"where": _shop_where(),
 				"fish_seconds": CityShop.FISH_SECONDS, "labor_markup": CityShop.LABOR_MARKUP,
 				"resale_markup": CityShop.RESALE_MARKUP},
 			# Поручения города (docs/city.md, «Доска ратуши»; ADR-028): что ратуша просит и что
@@ -349,6 +350,15 @@ static func _shop_goods(ik: Array) -> Dictionary:
 		for g in CityShop.GOODS[kind]:
 			rows.append([String(ik[int(g[0])]), int(g[1]), int(g[2])])
 		out[String(kind)] = rows
+	return out
+
+
+## Край каждой лавки, где считать труд товара: вещь-прилавок → биом (CityShop.KIND_BIOME; нет —
+## Город). Лавка курорта у кузнеца — Снег (#1328).
+static func _shop_where() -> Dictionary:
+	var out: Dictionary = {}
+	for kind in CityShop.GOODS:
+		out[String(kind)] = String(CityShop.KIND_BIOME.get(kind, Biomes.CITY))
 	return out
 
 

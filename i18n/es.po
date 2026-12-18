@@ -15213,6 +15213,10 @@ msgid "[E] — в гости: %s"
 msgstr "[E] — de visita: %s"
 
 #: scripts/ui/hud.gd
+msgid "[E] — в гости: %s, у него лавка"
+msgstr "[E] — de visita: %s, que tiene una tienda"
+
+#: scripts/ui/hud.gd
 msgid "[E] — в зелёную лавку"
 msgstr "[E] — a la tienda verde"
 
