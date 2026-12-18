@@ -1762,11 +1762,17 @@ func _store_item_card(item: int, at: Vector2, title: String) -> Dictionary:
 			"detail": Tr.s("Открой рецепт на карточке")}
 
 
+## Ближайшее взрослое дерево, с которого падают брёвна. Яблоню двора у Большого дерева
+## (ADR-012, этап Д3а) карточка рубить не зовёт: с неё Пушку яблочко, это занятие первой
+## минуты, а ближе к лагерю деревьев нет — и первое же «Собери брёвна» вело её срубить
+## (плейтест двора на телефоне, декабрь 2026). Срубить её можно и так — сам игрок.
 func _nearest_log_plant(origin: Vector2) -> Plant:
 	var best: Plant = null
 	var distance := INF
 	for plant: Plant in World.plants:
 		if not is_instance_valid(plant) or plant.no_chop or not plant.grown() or int(Plant.info(plant.kind)["logs"]) == 0:
+			continue
+		if plant == World.yard_apple:
 			continue
 		var d := plant.global_position.distance_squared_to(origin)
 		if d < distance:
