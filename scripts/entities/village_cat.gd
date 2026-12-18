@@ -19,6 +19,8 @@ const NAME_DIST: float = 64.0
 const SAY_TIME: float = 7.0
 ## Ширина облачка в символах (перенос по словам).
 const SAY_COLS: int = 26
+## Базовая линия имени над головой, px от середины жителя; метка задания и облачко — выше.
+const NAME_Y: float = -26.0
 
 var index: int = 0
 var look: int = 0
@@ -217,6 +219,29 @@ func _wander(delta: float) -> void:
 	walk_anim += absf(step) * 0.08
 
 
+## Надписи над головой — имя, метка задания и облачко реплики — одним прямоугольником в
+## координатах жителя, как их рисует _draw; пустой — над головой ничего. По нему стрелка
+## станции кампании встаёт выше и не закрывает имя (FlightMarkers, #1378).
+func labels_rect() -> Rect2:
+	var font: Font = ThemeDB.fallback_font
+	var box := Rect2()
+	var top: float = NAME_Y
+	if show_name:
+		var w: float = font.get_string_size(Village.shown_name(index), HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
+		box = Rect2(-w * 0.5 - 2.0, top - 7.0, w + 4.0, 9.0)
+		top -= 10.0
+	if marker != "" and say_t <= 0.0:
+		# Буква в обводку на пиксель и качается на пиксель вверх-вниз.
+		var mw: float = font.get_string_size(marker, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		var ascent: float = font.get_ascent(12)
+		var mark := Rect2(-mw * 0.5 - 1.0, top - ascent - 2.0, mw + 2.0, ascent + font.get_descent(12) + 4.0)
+		box = box.merge(mark) if box.has_area() else mark
+	if say_t > 0.0 and not _say_lines.is_empty():
+		var bubble: Rect2 = SpeechBubble.rect(_say_lines, top - 2.0).grow(1.0)
+		box = box.merge(bubble) if box.has_area() else bubble
+	return box
+
+
 ## Реплика облачком над головой. Слова клавиш в ней — как в ленте: на телефоне их нет. Реплика
 ## жителя — ключ или Tr.pack (Game.village_talk): переводит облачко.
 func say(text: String) -> void:
@@ -237,7 +262,7 @@ func _draw() -> void:
 	if swing:
 		draw_set_transform(Vector2.ZERO)
 	var font: Font = ThemeDB.fallback_font
-	var top: float = -26.0
+	var top: float = NAME_Y
 	if show_name:
 		var nm: String = Village.shown_name(index)
 		var w: float = font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x

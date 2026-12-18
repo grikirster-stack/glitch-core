@@ -43,6 +43,17 @@ static func wrap(text: String, cols: int, max_lines: int = 0) -> PackedStringArr
 	return out
 
 
+## Плашка облачка без обводки: низ на высоте bottom, по центру узла. Над ней не рисуют
+## другие метки (стрелка станции кампании, #1378).
+static func rect(lines: PackedStringArray, bottom: float) -> Rect2:
+	var font: Font = ThemeDB.fallback_font
+	var w: float = 0.0
+	for l in lines:
+		w = maxf(w, font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x)
+	var h: float = LINE_H * float(lines.size()) + 4.0
+	return Rect2(-w * 0.5 - 3.0, bottom - h, w + 6.0, h)
+
+
 ## Рисует облачко на узле canvas: низ плашки на высоте bottom (px, в координатах узла),
 ## хвостик смотрит вниз, к говорящему. alpha — 1 видно, 0 погасло. grow — доля роста
 ## от 0 до 1 (возраст облачка / GROW): плашка вырастает из хвостика, текст — когда выросла.
@@ -51,11 +62,7 @@ static func draw(canvas: CanvasItem, lines: PackedStringArray, bottom: float, al
 	if lines.is_empty():
 		return
 	var font: Font = ThemeDB.fallback_font
-	var w: float = 0.0
-	for l in lines:
-		w = maxf(w, font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x)
-	var h: float = LINE_H * float(lines.size()) + 4.0
-	var r: Rect2 = Rect2(-w * 0.5 - 3.0, bottom - h, w + 6.0, h)
+	var r: Rect2 = rect(lines, bottom)
 	var paper: Rect2 = r
 	if grow < 1.0:
 		# Рост от хвостика: низ плашки на месте, размер — целыми пикселями.
