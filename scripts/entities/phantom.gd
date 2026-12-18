@@ -727,6 +727,8 @@ func _decide(dt: float, dist: float, light: float) -> void:
 			_seek_machine(dt, Balance.SHADE_SEEK_PX)
 			if target_machine != null:
 				state = St.CHASE
+			elif loot_fish > 0:
+				_decide_thief(dist)
 			else:
 				_decide_hunter(dist)
 		"burrower":
@@ -746,6 +748,17 @@ func _decide(dt: float, dist: float, light: float) -> void:
 			state = St.CHASE if dist < DOPPEL_HUNT_PX else St.ROAM
 		_:
 			_decide_hunter(dist)
+
+
+## Тень с рыбками из копилки (docs/workers.md § 8) — воришка: на героя не охотится, а убегает
+## от него, если он ближе SHADE_LOOT_SHY px, и бродит неподалёку, пока он дальше. Бежит медленнее
+## котика (_move_speed): догнать и прогнать импульсом можно.
+func _decide_thief(dist: float) -> void:
+	if dist < Balance.SHADE_LOOT_SHY:
+		state = St.FLEE
+		_flee_from = player.global_position
+	else:
+		state = St.ROAM
 
 
 ## Охота эха: обзор, шум, память о недавней погоне.
@@ -787,6 +800,9 @@ func _move_speed(player_light: float) -> float:
 			s = 175.0
 		return s * speed_mul
 	var base_speed: float = ECHO_SPEED * speed_mul
+	# Тень с рыбками убегает от героя во весь дух (_decide_thief) — и всё же медленнее котика.
+	if state == St.FLEE and loot_fish > 0:
+		return base_speed
 	return base_speed if state == St.CHASE else base_speed * 0.6
 
 
