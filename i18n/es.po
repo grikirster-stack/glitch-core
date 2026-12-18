@@ -13388,6 +13388,10 @@ msgid "ждёт: поставь копилку рядом"
 msgstr "espera: pon una alcancía cerca"
 
 #: scripts/machines/work_rod.gd
+msgid "ждёт: пруд чужой, а его хозяина нет в мире"
+msgstr "espera: el estanque es de otro y su dueño no está"
+
+#: scripts/machines/work_rod.gd
 msgid "ждёт: рыбы мало"
 msgstr "espera: hay pocos peces"
 
@@ -13414,6 +13418,10 @@ msgstr "necesita agua cerca"
 #: scripts/machines/work_rod.gd
 msgid "поставь копилку рядом"
 msgstr "pon una alcancía cerca"
+
+#: scripts/machines/work_rod.gd
+msgid "пруд чужой"
+msgstr "estanque ajeno"
 
 #: scripts/machines/work_rod.gd
 msgid "рыбы мало"
@@ -14320,6 +14328,10 @@ msgid "Давно оставленное хозяйство стало общи�
 msgstr "Una granja abandonada hace mucho pasó a ser de todos: puedes desmontarla y construir la tuya."
 
 #: scripts/net/net_lapse.gd
+msgid "Хозяина этого пруда сейчас нет в мире: рыбачить здесь можно, когда он вернётся."
+msgstr "El dueño de este estanque no está ahora en el mundo: podrás pescar aquí cuando vuelva."
+
+#: scripts/net/net_lapse.gd
 msgid "Хозяина этого сундука сейчас нет в мире"
 msgstr "El dueño de este cofre no está ahora en el mundo"
 
@@ -14342,6 +14354,10 @@ msgstr "Esta cosa espera a su dueño: solo él puede tomarla."
 #: scripts/net/net_lapse.gd
 msgid "Эта вещь — из хозяйства котика %s: она ждёт его, взять её может только он."
 msgstr "Esta cosa es de la granja de %s: le espera a él, y solo él puede tomarla."
+
+#: scripts/net/net_lapse.gd
+msgid "Это пруд котика %s, а его сейчас нет в мире: рыбачить здесь можно, когда он вернётся."
+msgstr "Este estanque es de %s, que ahora no está en el mundo: podrás pescar aquí cuando vuelva."
 
 #: scripts/net/net_lapse.gd
 msgid "Это сундук котика %s, а его сейчас нет в мире"
