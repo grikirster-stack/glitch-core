@@ -177,6 +177,9 @@ var aim_cell: Vector2i = NO_CELL
 var aim_foe: bool = false
 ## Цель — летящая звёздочка ниндзя: тап отбивает её взмахом, и в режиме «строить» тоже.
 var aim_star: bool = false
+## Цель — постройка, которую тап в режиме «копать» поворачивает (зеркало без действия E, #1418):
+## поворот на отпускании, как в «строить».
+var aim_turn: bool = false
 ## Цель — растение под пальцем (рубим, пока держишь); null — нет. Рамка — по кроне.
 var aim_plant: Plant = null
 ## Бег защёлкой: тап — бежать, ещё тап — идти. Держать кнопку и джойстик
@@ -368,6 +371,7 @@ func release_all() -> void:
 	aim_cell = NO_CELL
 	aim_foe = false
 	aim_star = false
+	aim_turn = false
 	_world_fresh = 0
 	_star_swung = false
 	aim_plant = null
@@ -883,6 +887,8 @@ func _finger_up(index: int) -> bool:
 				_world_ghost = _tap_frames()
 			elif _world_wait > 0 and not build_mode:
 				_world_ghost = _tap_frames()   # короткий тап копки: отработает и отпущенный
+			elif aim_turn and not build_mode:
+				_world_ghost = _tap_frames()   # поворот в «копать» — на отпускании и после удержания
 			_world_wait = 0
 			if _world_ghost <= 0:
 				aim_cell = NO_CELL
@@ -1071,6 +1077,7 @@ func _pinch_start(index: int, pos: Vector2) -> void:
 	aim_cell = NO_CELL
 	aim_foe = false
 	aim_star = false
+	aim_turn = false
 	_world_fresh = 0
 	aim_plant = null
 	_aim_dir = -1
@@ -1169,8 +1176,8 @@ func _physics_process(delta: float) -> void:
 	# Копка — пока палец на клетке. Стройка — только подтверждение отпусканием
 	# (_world_ghost): удержание показывает клетку и стрелку, не тратит стопку.
 	# Звёздочку ниндзя тап отбивает взмахом в любом режиме.
-	_mbtn[MOUSE_BUTTON_LEFT] = aimed and (aim_star or not build_mode)
-	_mbtn[MOUSE_BUTTON_RIGHT] = aimed and build_mode and _world_ghost > 0 and not aim_star
+	_mbtn[MOUSE_BUTTON_LEFT] = aimed and (aim_star or not build_mode) and not aim_turn
+	_mbtn[MOUSE_BUTTON_RIGHT] = aimed and (build_mode or aim_turn) and _world_ghost > 0 and not aim_star
 	p.touch_input["mouse_buttons"] = _mbtn
 	if aimed:
 		p.touch_input["mouse"] = _aim_point
@@ -1186,6 +1193,7 @@ func _physics_process(delta: float) -> void:
 			aim_cell = NO_CELL   # отпущенный тап отработал
 			aim_foe = false
 			aim_star = false
+			aim_turn = false
 
 
 # ------------------------------------------------------------------ УМНЫЙ ПРИЦЕЛ (#149)
@@ -1208,6 +1216,7 @@ func _update_aim(p: Player) -> void:
 	aim_cell = NO_CELL
 	aim_foe = false
 	aim_star = false
+	aim_turn = false
 	aim_plant = null
 	_aim_dir = -1
 	var tap: Vector2 = world_point(_world_screen)
@@ -1246,9 +1255,21 @@ func _update_aim(p: Player) -> void:
 	# тап по плашке «Забрать» в нижней трети, не по клетке машины.
 	var t: Dictionary = place_target(p, tap) if build_mode else dig_target(p, tap, _world_loose)
 	if t.is_empty():
+		var mc: Vector2i = World.world_to_cell(tap)
+		# «Копать»: постройка, которая поворачивается, а своего действия E не имеет (зеркало), —
+		# тап её поворачивает, как в «строить» (ADR-005 § 8.3: «повернуть зеркало — тап по
+		# блоку»). Подсказка главы 2 «Тапни зеркало — оно повернётся» режима не называет, а тап
+		# в «копать» раньше уходил в «как забрать» (#1418). Повернёт отпускание, один шаг.
+		var here: MachineBase = World.machines.get(mc) as MachineBase
+		if not build_mode and here != null and here.can_turn and _in_reach(p.global_position, mc):
+			aim_cell = mc
+			_aim_point = World.cell_to_world(mc)
+			aim_turn = true
+			var steps: int = here.turn_steps if here.turn_steps > 1 else 4
+			_aim_dir = (here.dir + 1) % steps
+			return
 		# Тап по своей постройке её не снимает — герой подскажет, чем её забрать
 		# (не чаще раза в Player.PICKUP_TIP_GAP с).
-		var mc: Vector2i = World.world_to_cell(tap)
 		if _world_fresh > 0 and World.machines.has(mc) and _in_reach(p.global_position, mc):
 			p._tip_pickup(mc)
 		return
