@@ -172,7 +172,7 @@ func run_client(_i: int) -> void:
 	await _press_e()
 	var filled: bool = await wait_until(func() -> bool:
 		return player.inv.count_of(IDs.I.BUCKET_WATER) == 1 and barrel.buckets() == 1, WAIT)
-	ok("c0: E у бочки — ведро воды, в бочке на ведро меньше", seen and at_barrel and filled and note_has("Набрал ведро воды"),
+	ok("c0: E у бочки — ведро воды, в бочке на ведро меньше", seen and at_barrel and filled and note_has("Ведро воды набрано"),
 			"в бочке %d, вёдер воды %d" % [barrel.buckets() if barrel != null else -1, player.inv.count_of(IDs.I.BUCKET_WATER)])
 	await barrier("barrel")
 

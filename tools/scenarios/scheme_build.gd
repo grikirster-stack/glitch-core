@@ -184,10 +184,10 @@ func _book_buttons() -> void:
 	await wait(0.4)
 	UI.toggle_schemes(1)
 	await wait(0.1)
-	ok("тетрадь открыта на «Подошёл — открылось»", UI.schemes.visible and UI.schemes.page == 1)
+	ok("тетрадь открыта на «Подойдёшь — откроется»", UI.schemes.visible and UI.schemes.page == 1)
 	UI.schemes.press("build")
 	ok("«Построить по схеме» — призрак перед котиком, тетрадь закрыта", GhostPlan.active != null
-			and is_instance_valid(GhostPlan.active) and not UI.schemes.visible and GhostPlan.active.title == "Подошёл — открылось")
+			and is_instance_valid(GhostPlan.active) and not UI.schemes.visible and GhostPlan.active.title == "Подойдёшь — откроется")
 	var feet: Vector2i = World.world_to_cell(player.global_position + Vector2(0.0, Player.SIZE.y * 0.5 - 2.0))
 	var first: Vector2i = GhostPlan.active.cells[0]["c"]
 	ok("призрак на полу котика, рядом с ним", first.y == feet.y and absi(first.x - feet.x) <= 10, "%s / %s" % [first, feet])

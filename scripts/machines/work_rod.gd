@@ -173,7 +173,7 @@ func interact(p) -> void:
 			_sound("place", -10.0, 1.3)
 			if not p.has_meta("rod_taught"):
 				p.set_meta("rod_taught", true)
-				p.tell("Закинул удочку! Жди: поплавок нырнёт — сразу жми [E].", Color(0.75, 0.95, 1.0))
+				p.tell("Удочка заброшена! Жди: поплавок нырнёт — сразу жми [E].", Color(0.75, 0.95, 1.0))
 		Cast.CAST:
 			_reel()
 			p.tell("Рано! Леска смотана. Закинь снова и жди, пока поплавок нырнёт.", Color(1.0, 0.85, 0.6))
@@ -196,7 +196,7 @@ func interact(p) -> void:
 			else:
 				Game.give_fish(p, 1)
 				Farm.note(WormPets.uid_of(p), "fish", 1)
-				p.tell(Tr.pack("Поймал рыбку! В воде осталось: %s.", [Fishery.stock_word(fish_n, fish_cap)]), Color(0.75, 1.0, 0.7))
+				p.tell(Tr.pack("Рыбка поймана! В воде осталось: %s.", [Fishery.stock_word(fish_n, fish_cap)]), Color(0.75, 1.0, 0.7))
 	queue_redraw()
 
 
@@ -353,8 +353,8 @@ func status_pack() -> String:
 	var miss: String = lacks_word()
 	var tail: String = Tr.pack(" А пока: %s.", [miss]) if miss != "" else ""
 	if Workers.pool_size(self) > 0:
-		return Tr.pack("Удочка: рыбачь сам (E) — или подожди: свободный работник придёт рыбачить сам и будет носить рыбки в копилку.%s", [tail])
-	return Tr.pack("Удочка: рыбачь сам (E) или расколдуй ночью котика-ниндзя — он останется рыбаком и будет носить рыбки в копилку.%s", [tail])
+		return Tr.pack("Удочка: рыбачь своими лапами (E) — или подожди: свободный работник придёт рыбачить сам и будет носить рыбки в копилку.%s", [tail])
+	return Tr.pack("Удочка: рыбачь своими лапами (E) или расколдуй ночью котика-ниндзя — он останется рыбаком и будет носить рыбки в копилку.%s", [tail])
 
 
 func _on_destroyed() -> void:

@@ -2086,6 +2086,11 @@ msgstr "Komet"
 msgid "Компот"
 msgstr "Selai"
 
+#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
+#: scripts/autoload/lore.gd
+msgid "Копать тяжело — съешь вишню. Совсем тяжело — ложись спать: сонный котик копает медленно."
+msgstr "Capek menggali? Makan ceri. Capek sekali? Tidurlah: kucing mengantuk menggali dengan lambat."
+
 #. строка итогов победы: {#day|days|days} — слово по числу {n}; смена — day
 #: scripts/autoload/lore.gd
 msgid "Котик выбивался из сил {n} {#раз|раза|раз}."
@@ -2521,7 +2526,7 @@ msgstr "Bernyanyi"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Правило простое: потерялся — стой на месте и звони. Тебя найдут."
+msgid "Правило простое: заблудишься — стой на месте и звони. Тебя найдут."
 msgstr "Aturannya sederhana: kalau tersesat, tetap di tempat dan bunyikan lonceng. Kami akan menemukanmu."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
@@ -2850,11 +2855,6 @@ msgstr "Kumis"
 #: scripts/autoload/lore.gd
 msgid "Усатов"
 msgstr "Brewok"
-
-#. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
-#: scripts/autoload/lore.gd
-msgid "Устал копать — съешь вишню. Очень устал — ложись спать: сонный котик копает медленно."
-msgstr "Capek menggali? Makan ceri. Capek sekali? Tidurlah: kucing mengantuk menggali dengan lambat."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
@@ -6725,7 +6725,7 @@ msgid "Руда"
 msgstr "Bijih"
 
 #: scripts/core/editor_palette.gd
-msgid "Семечки: посадил — и дерево уже выросло"
+msgid "Семечки: посадишь — и дерево уже выросло"
 msgstr "Biji: tanam satu, pohonnya langsung tumbuh"
 
 #: scripts/core/editor_palette.gd
@@ -6742,7 +6742,7 @@ msgid "{name}: «Спасибо!» Наряд видел весь Мурград
 msgstr "{name}: “Terima kasih!” Seluruh Murgrad melihat bajumu"
 
 #: scripts/core/fashion_show.gd
-msgid "Бип-мяу! На моей звезде такого нет. Спасибо, что показал!"
+msgid "Бип-мяу! На моей звезде такого нет. Спасибо за показ!"
 msgstr "Bip-meong! Di bintangku tak ada yang seperti ini. Terima kasih sudah menunjukkannya!"
 
 #: scripts/core/fashion_show.gd
@@ -6750,11 +6750,11 @@ msgid "Звёзды так не сияют, как твой наряд! Спас
 msgstr "Bintang pun tak bersinar seindah bajumu! Terima kasih!"
 
 #: scripts/core/fashion_show.gd
-msgid "Клац! Красота, как из кузни. Спасибо, что показал!"
+msgid "Клац! Красота, как из кузни. Спасибо за показ!"
 msgstr "Klang! Indah sekali, seperti dari bengkel tempa. Terima kasih sudah menunjukkannya!"
 
 #: scripts/core/fashion_show.gd
-msgid "Мур-мур, как цветочек! Спасибо, что показал!"
+msgid "Мур-мур, как цветочек! Спасибо за показ!"
 msgstr "Mur-mur, seperti bunga kecil! Terima kasih sudah menunjukkannya!"
 
 #: scripts/core/fashion_show.gd
@@ -6766,7 +6766,7 @@ msgid "Наряд мира «{name}» — в ателье, среди схем"
 msgstr "Baju dunia “{name}” — ada di pola Butik"
 
 #: scripts/core/fashion_show.gd
-msgid "Ой, какой наряд! Сама бы такой вышила. Спасибо, что показал!"
+msgid "Ой, какой наряд! Сама бы такой вышила. Спасибо за показ!"
 msgstr "Wah, bajunya bagus! Aku sendiri ingin menyulam yang seperti itu. Terima kasih sudah menunjukkannya!"
 
 #: scripts/core/fashion_show.gd
@@ -7164,7 +7164,7 @@ msgid "Выключатель для луча: E — пропустить или
 msgstr "Saklar sinar: E — loloskan atau hentikan"
 
 #: scripts/core/item_notes.gd
-msgid "Выкопал клетку рядом с лавой — лава может натечь в ямку: отойди"
+msgid "Выкопаешь клетку рядом с лавой — лава может натечь в ямку: отойди"
 msgstr "Menggali di samping lava? Lava bisa mengalir ke lubang: mundur"
 
 #: scripts/core/item_notes.gd
@@ -7704,7 +7704,7 @@ msgid "Открыта, пока в неё светит луч. Для автод
 msgstr "Terbuka selama disinari. Untuk pintu otomatis dan kunci"
 
 #: scripts/core/item_notes.gd
-msgid "Отошёл на {stall_at} клеток (с работниками — на {stall_self}) — приходят только за тем, что в сундуке"
+msgid "Отойдёшь на {stall_at} клеток (с работниками — на {stall_self}) — приходят только за тем, что в сундуке"
 msgstr "Pergi sejauh {stall_at} petak ({stall_self} dengan pekerja)? Pembeli datang hanya untuk isi peti"
 
 #: scripts/core/item_notes.gd
@@ -7740,7 +7740,7 @@ msgid "Поверни счётчик — сменится основание: 10
 msgstr "Putar penghitung untuk ganti basis: 10, 2, 8, atau 16 digit. Setelah 9 ada huruf A–F"
 
 #: scripts/core/item_notes.gd
-msgid "Повернулся — повернул и луч. Что луч осветил, так и останется открытым на карте"
+msgid "Повернёшься — повернётся и луч. Что луч осветил, так и останется открытым на карте"
 msgstr "Berbalik — sinarnya ikut berbalik. Yang tersorot tetap terbuka di peta"
 
 #: scripts/core/item_notes.gd
@@ -7864,7 +7864,7 @@ msgid "Прозрачный блок для окон. Нужно зеркала�
 msgstr "Balok bening untuk jendela. Dibutuhkan cermin, prisma, dan lampu"
 
 #: scripts/core/item_notes.gd
-msgid "Промахнулся — она воткнётся снова, подбери. От резины звёздочка отскакивает"
+msgid "Промахнёшься — она воткнётся снова, подбери. От резины звёздочка отскакивает"
 msgstr "Meleset? Ia menancap lagi — pungut. Bintang memantul dari karet"
 
 #: scripts/core/item_notes.gd
@@ -7888,7 +7888,7 @@ msgid "Пружинит и бережёт от ушибов. Держи прыж
 msgstr "Memantul, empuk untuk mendarat. Tahan lompat — lebih tinggi; tiga lapis — lagi"
 
 #: scripts/core/item_notes.gd
-msgid "Прыгучий блок: упал на шляпку — подбросило вверх"
+msgid "Прыгучий блок: прыгнешь на шляпку — подбросит вверх"
 msgstr "Balok pantul: mendarat di tudungnya — terlontar ke atas"
 
 #: scripts/core/item_notes.gd
@@ -8152,7 +8152,7 @@ msgid "Улучшай по цепочке: медная и 3 железных с
 msgstr "Tingkatkan berurutan: tembaga + 3 batang besi = besi; besi + 3 kristal = kristal"
 
 #: scripts/core/item_notes.gd
-msgid "Упал на резину — подбросит. Держи прыжок — с каждым разом выше; вниз (S, джойстик) — сесть"
+msgid "Упадёшь на резину — подбросит. Держи прыжок — всё выше; вниз (S, джойстик) — сесть"
 msgstr "Jatuh di karet — terlontar. Tahan lompat: makin tinggi; ke bawah (S, joystick) — berhenti"
 
 #: scripts/core/item_notes.gd
@@ -8160,7 +8160,7 @@ msgid "Урожай споровой грядки. Из двух волокон 
 msgstr "Hasil bedeng spora. Dua serat jadi empat panel"
 
 #: scripts/core/item_notes.gd
-msgid "Успел, пока полоска зелёная, — рыбки и сердечко. Сердечки копятся в звёзды хозяйства"
+msgid "Успеешь, пока полоска зелёная, — рыбки и сердечко. Сердечки копятся в звёзды хозяйства"
 msgstr "Dilayani selagi bar hijau: ikan dan satu hati. Hati terkumpul jadi bintang kebun"
 
 #: scripts/core/item_notes.gd
@@ -9059,7 +9059,7 @@ msgid "С птицы упало перо! Возьми его в лапу и т�
 msgstr "Bulu jatuh dari burung! Pegang dan ketuk dalam mode “bangun” — kamu akan terbang."
 
 #: scripts/entities/city_cat.gd
-msgid "Видел часы на ратуше? Идут как надо!"
+msgid "А часы на ратуше? Идут как надо!"
 msgstr "Lihat jam di balai kota? Tepat sekali!"
 
 #: scripts/entities/city_cat.gd
@@ -9381,7 +9381,7 @@ msgid "Объявление: «Потерялся красный клубок. �
 msgstr "Pengumuman: “Hilang: gulungan benang merah. Penemunya dapat mrr-terima kasih dari toko mainan.”"
 
 #: scripts/entities/house_interior.gd
-msgid "Объявление: «Часы на башне идут верно. Не веришь — поднимись и посмотри сам»."
+msgid "Объявление: «Часы на башне идут верно. Не веришь — поднимись и проверь»."
 msgstr "Pengumuman: “Jam menara selalu tepat. Tak percaya? Naik dan lihat sendiri.”"
 
 #: scripts/entities/house_interior.gd
@@ -9983,6 +9983,10 @@ msgid "Дюжина перьев! Из них можно сшить элитры
 msgstr "Selusin bulu! Bisa dijahit jadi elitra — buka ransel, resepnya sudah ada."
 
 #: scripts/entities/player.gd
+msgid "Желание загадано? Только никому не говори!"
+msgstr "Sudah berharap? Jangan bilang siapa-siapa!"
+
+#: scripts/entities/player.gd
 msgid "Забрано: %s"
 msgstr "Diambil: %s"
 
@@ -10005,10 +10009,6 @@ msgstr "Ambil “%s”: buka dengan [E] dan keluarkan semua — tombol “Ambil�
 #: scripts/entities/player.gd
 msgid "Забрать «%s»: открой [E] и вынь всё, потом наведи и нажми X"
 msgstr "Ambil “%s”: buka dengan [E], keluarkan semua, lalu arahkan dan tekan X"
-
-#: scripts/entities/player.gd
-msgid "Загадал? Только никому не говори!"
-msgstr "Sudah berharap? Jangan bilang siapa-siapa!"
 
 #: scripts/entities/player.gd
 msgid "Загружено: %s"
@@ -10164,7 +10164,7 @@ msgid "Метка базы перенесена на этот сундук."
 msgstr "Penanda markas dipindah ke peti ini."
 
 #: scripts/entities/player.gd
-msgid "Мох Мурграда мягкий — упал и не ушибся!"
+msgid "Мох Мурграда мягкий — и ни царапинки!"
 msgstr "Lumut Murgrad empuk — jatuh pun tak sakit!"
 
 #: scripts/entities/player.gd
@@ -10176,7 +10176,7 @@ msgid "Мур-р… Котик уснул на лежанке. Проснуть�
 msgstr "Mrr… Kucingmu tertidur di kasur. Untuk bangun — %s"
 
 #: scripts/entities/player.gd
-msgid "Мягкие подушечки: упал с %d клеток и не ушибся!"
+msgid "Мягкие подушечки: с %d клеток — и ни царапинки!"
 msgstr "Bantalan empuk: jatuh dari %d petak tanpa terluka!"
 
 #: scripts/entities/player.gd
@@ -10212,7 +10212,7 @@ msgid "Огнеупорные усы: лава жжёт вдвое слабее.
 msgstr "Kumis tahan api: lava membakar setengahnya. Tapi tetap lompat keluar!"
 
 #: scripts/entities/player.gd
-msgid "Ой! Упал с высоты %d клеток: −%d здоровья"
+msgid "Ой! Падение с высоты %d клеток: −%d здоровья"
 msgstr "Aduh! Jatuh dari %d petak: −%d kesehatan"
 
 #: scripts/entities/player.gd
@@ -10248,7 +10248,7 @@ msgid "Перо погасло — ты снова котик. Пёрышко о
 msgstr "Bulunya padam — kamu jadi kucing lagi. Ia akan menurunkanmu pelan-pelan."
 
 #: scripts/entities/player.gd
-msgid "Под Большим деревом мягко: листва — упал и не ушибся!"
+msgid "Под Большим деревом мягко: листва — и ни царапинки!"
 msgstr "Di bawah Pohon Besar empuk: dedaunan — jatuh pun tak sakit!"
 
 #: scripts/entities/player.gd
@@ -10348,7 +10348,7 @@ msgid "Радуга! Крылатая кошка расправила крыль
 msgstr "Pelangi! Kucing Bersayap membentangkan sayap — permohonanmu terkabul: %s!"
 
 #: scripts/entities/player.gd
-msgid "Резина мягкая — упал с %d клеток и не ушибся!"
+msgid "Резина мягкая — с %d клеток, и ни царапинки!"
 msgstr "Karet itu empuk — jatuh dari %d petak tanpa terluka!"
 
 #: scripts/entities/player.gd
@@ -10485,11 +10485,11 @@ msgid "Ты мышка! Беги: тени тебя не замечают. Ла�
 msgstr "Kamu tikus! Lari: bayangan tak melihatmu. Kaki kecil — tak bisa menggali atau membangun."
 
 #: scripts/entities/player.gd
-msgid "Ты мячик! Скачешь сам: держи «прыжок» — выше, вниз — катиться. Друзья могут пнуть. Полминуты."
+msgid "Ты мячик! Скачи: держи «прыжок» — выше, вниз — катиться. Друзья могут пнуть. Полминуты."
 msgstr "Kamu bola! Memantul sendiri: tahan “lompat” — lebih tinggi, bawah — menggelinding. Teman bisa menendangmu. Setengah menit."
 
 #: scripts/entities/player.gd
-msgid "Ты мячик! Скачешь сам: держи пробел — выше, S — катиться. Друзья могут пнуть. Полминуты."
+msgid "Ты мячик! Скачи: держи пробел — выше, S — катиться. Друзья могут пнуть. Полминуты."
 msgstr "Kamu bola! Memantul sendiri: tahan Spasi — lebih tinggi, S — menggelinding. Teman bisa menendangmu. Setengah menit."
 
 #: scripts/entities/player.gd
@@ -10546,7 +10546,7 @@ msgid "Шейпер лепит только снег: снежный блок, �
 msgstr "Pembentuk hanya membentuk salju: balok salju, tanjakan, lempeng (salju digali di dunia salju)"
 
 #: scripts/entities/player.gd
-msgid "Шляпка гриба мягкая — упал и не ушибся!"
+msgid "Шляпка гриба мягкая — и ни царапинки!"
 msgstr "Tudung jamur itu empuk — jatuh pun tak sakit!"
 
 #: scripts/entities/player.gd
@@ -10743,11 +10743,11 @@ msgid "НАЖАТЬ КРАСНУЮ КНОПКУ"
 msgstr "TEKAN TOMBOL MERAH"
 
 #: scripts/entities/rocket_cabin.gd
-msgid "Пристегнулся! Все на борту — жми красную кнопку!"
+msgid "Ремни пристёгнуты! Все на борту — жми красную кнопку!"
 msgstr "Sabuk terpasang! Semua sudah naik — tekan tombol merah!"
 
 #: scripts/entities/rocket_cabin.gd
-msgid "Пристегнулся! На борту %d из %d — ждём: %s."
+msgid "Ремни пристёгнуты! На борту %d из %d — ждём: %s."
 msgstr "Sabuk terpasang! Di dalam %d dari %d — menunggu: %s."
 
 #. что сделать у вещи в кабине котолёта, после «[E] — »
@@ -10774,11 +10774,11 @@ msgid "сесть в кресло"
 msgstr "duduk di kursi"
 
 #: scripts/entities/shuriken.gd
-msgid "Звёздочка воткнулась рядом! Подойди — заберёшь её, а потом брось сам."
-msgstr "Bintang menancap di dekat sini! Ambil, lalu lempar sendiri."
+msgid "Звёздочка воткнулась рядом! Подойди — заберёшь её и бросишь снова."
+msgstr "Bintang menancap di dekat sini! Ambil, lalu lempar lagi."
 
 #: scripts/entities/toy_ball.gd
-msgid "Набил мячик {n} {times} подряд!"
+msgid "Мячик подлетел {n} {times} подряд!"
 msgstr "Menjaga bola {n} {times} berturut-turut!"
 
 #: scripts/entities/toy_ball.gd
@@ -10787,11 +10787,11 @@ msgid_plural "раз"
 msgstr[0] "kali"
 
 #: scripts/entities/water_life.gd
-msgid "Поймал рачка! %s"
+msgid "Рачок пойман! %s"
 msgstr "Dapat udang! %s"
 
 #: scripts/entities/water_life.gd
-msgid "Поймал рыбку! %s"
+msgid "Рыбка поймана! %s"
 msgstr "Dapat ikan! %s"
 
 #: scripts/entities/water_life.gd
@@ -10814,7 +10814,7 @@ msgid "В луже у лагеря плавает рыбка — подойди 
 msgstr "Ada ikan berenang di kubangan dekat kemah — dekati dan tangkap dengan cakarmu [E]!"
 
 #: scripts/entities/yard_neighbour.gd
-msgid "Видал батут слева от лагеря? Держи прыжок — улетишь выше домика!"
+msgid "Видишь батут слева от лагеря? Держи прыжок — улетишь выше домика!"
 msgstr "Sudah lihat trampolin di kiri kemah? Tahan lompat — kamu terbang lebih tinggi dari rumah!"
 
 #: scripts/entities/yard_neighbour.gd
@@ -12002,12 +12002,12 @@ msgid "[E] — ракета в пути, вернётся на рассвете"
 msgstr "[E] — roket sedang terbang, kembali saat fajar"
 
 #: scripts/machines/mail_pad.gd
-msgid "Забрал из почтового ящика: %s."
-msgstr "Diambil dari kotak pos: %s."
-
-#: scripts/machines/mail_pad.gd
 msgid "И ещё пришлют из его излишков: %s × %d."
 msgstr "Tetangga juga akan mengirim barang lebihnya: %s × %d."
+
+#: scripts/machines/mail_pad.gd
+msgid "Из почтового ящика — в кошелёк: %s."
+msgstr "Dari kotak pos ke dompetmu: %s."
 
 #: scripts/machines/mail_pad.gd
 msgid "Первая посылка: %s! Новая отметка в книге товаров."
@@ -12022,11 +12022,11 @@ msgid "Площадка закрыта: работает другая твоя"
 msgstr "Landasan tutup: landasanmu yang lain sedang bekerja"
 
 #: scripts/machines/mail_pad.gd
-msgid "Площадка ничья. Сними её и поставь сам — тогда почта будет твоей."
+msgid "Площадка ничья. Сними её и поставь заново — тогда почта будет твоей."
 msgstr "Landasan ini tak bertuan. Bongkar dan pasang sendiri — maka pos jadi milikmu."
 
 #: scripts/machines/mail_pad.gd
-msgid "Площадка ничья: сними и поставь сам"
+msgid "Площадка ничья: сними и поставь заново"
 msgstr "Landasan tak bertuan: bongkar dan pasang sendiri"
 
 #: scripts/machines/mail_pad.gd
@@ -12495,7 +12495,7 @@ msgid "В этом краю дождя нет"
 msgstr "Di negeri ini tak ada hujan"
 
 #: scripts/machines/rain_barrel.gd
-msgid "Набрал ведро воды. В бочке осталось: %d из %d."
+msgid "Ведро воды набрано. В бочке осталось: %d из %d."
 msgstr "Ember terisi. Sisa di tong: %d dari %d."
 
 #: scripts/machines/rain_barrel.gd
@@ -12835,11 +12835,11 @@ msgid "Прилавок закрыт: хозяин далеко. Покупат�
 msgstr "Lapak tutup: pemiliknya jauh. Pembeli datang saat pemilik dekat — atau saat pekerja bisa menjaga lapak."
 
 #: scripts/machines/stall.gd
-msgid "Прилавок ничей. Сними его и поставь сам — тогда к тебе придут покупатели."
+msgid "Прилавок ничей. Сними его и поставь заново — тогда к тебе придут покупатели."
 msgstr "Lapak tak bertuan. Bongkar dan pasang sendiri — maka pembeli datang padamu."
 
 #: scripts/machines/stall.gd
-msgid "Прилавок ничей: сними и поставь сам"
+msgid "Прилавок ничей: сними и поставь заново"
 msgstr "Lapak tak bertuan: bongkar dan pasang sendiri"
 
 #: scripts/machines/stall.gd
@@ -12911,7 +12911,7 @@ msgid "Гол! В этих воротах уже {n}."
 msgstr "Gol! Di gawang ini sudah {n}."
 
 #: scripts/machines/toy_goal.gd
-msgid "Гол! Забил {who}. В этих воротах уже {n}."
+msgid "Гол! Удар — {who}. В этих воротах уже {n}."
 msgstr "Gol! {who} mencetak gol. Di gawang ini sudah {n}."
 
 #: scripts/machines/toy_goal.gd
@@ -13286,10 +13286,6 @@ msgid "Жди: поплавок нырнёт — жми [E]"
 msgstr "Tunggu: pelampung tenggelam — tekan [E]"
 
 #: scripts/machines/work_rod.gd
-msgid "Закинул удочку! Жди: поплавок нырнёт — сразу жми [E]."
-msgstr "Kail dilempar! Tunggu: begitu pelampung tenggelam — langsung tekan [E]."
-
-#: scripts/machines/work_rod.gd
 msgid "Кормить некого: в воде у удочки рыбы нет."
 msgstr "Tak ada yang diberi makan: di air dekat joran tak ada ikan."
 
@@ -13302,10 +13298,6 @@ msgid "Не клюёт: %s. Дай ей подрасти — рыба размн
 msgstr "Sepi ikan: %s. Biarkan tumbuh — ikan berkembang biak sendiri, tapi di danau kosong tak ada yang berkembang biak."
 
 #: scripts/machines/work_rod.gd
-msgid "Поймал рыбку! В воде осталось: %s."
-msgstr "Dapat ikan! Sisa di air: %s."
-
-#: scripts/machines/work_rod.gd
 msgid "Рано! Леска смотана. Закинь снова и жди, пока поплавок нырнёт."
 msgstr "Terlalu cepat! Tali sudah tergulung. Lempar lagi dan tunggu pelampung tenggelam."
 
@@ -13316,6 +13308,10 @@ msgstr "Ikan kenyang: makanan cukup %d dtk lagi."
 #: scripts/machines/work_rod.gd
 msgid "Рыба сыта: растёт вдвое быстрее"
 msgstr "Ikan kenyang: tumbuh dua kali lebih cepat"
+
+#: scripts/machines/work_rod.gd
+msgid "Рыбка поймана! В воде осталось: %s."
+msgstr "Dapat ikan! Sisa di air: %s."
 
 #: scripts/machines/work_rod.gd
 msgid "Рыбка — в ведре с водой! Выпусти её в свой пруд: двух хватит, чтобы он ожил."
@@ -13342,15 +13338,19 @@ msgid "Тут мелко: рыбе нужно хотя бы %d клеток во
 msgstr "Di sini dangkal: ikan butuh paling sedikit %d petak air."
 
 #: scripts/machines/work_rod.gd
+msgid "Удочка заброшена! Жди: поплавок нырнёт — сразу жми [E]."
+msgstr "Kail dilempar! Tunggu: begitu pelampung tenggelam — langsung tekan [E]."
+
+#: scripts/machines/work_rod.gd
 msgid "Удочка занята: рыбачит другой котик."
 msgstr "Joran sedang dipakai: kucing lain memancing."
 
 #: scripts/machines/work_rod.gd
-msgid "Удочка: рыбачь сам (E) или расколдуй ночью котика-ниндзя — он останется рыбаком и будет носить рыбки в копилку.%s"
+msgid "Удочка: рыбачь своими лапами (E) или расколдуй ночью котика-ниндзя — он останется рыбаком и будет носить рыбки в копилку.%s"
 msgstr "Joran: memancing sendiri (E) atau bebaskan kucing ninja di malam hari — ia jadi pemancing dan membawa ikan ke celengan.%s"
 
 #: scripts/machines/work_rod.gd
-msgid "Удочка: рыбачь сам (E) — или подожди: свободный работник придёт рыбачить сам и будет носить рыбки в копилку.%s"
+msgid "Удочка: рыбачь своими лапами (E) — или подожди: свободный работник придёт рыбачить сам и будет носить рыбки в копилку.%s"
 msgstr "Joran: memancing sendiri (E) — atau tunggu: pekerja yang senggang akan datang memancing dan membawa ikan ke celengan.%s"
 
 #: scripts/machines/work_rod.gd
@@ -15048,7 +15048,7 @@ msgid "бежать"
 msgstr "lari"
 
 #: scripts/ui/controls_help.gd
-msgid "бежать: нажал — бежит, ещё раз — идёт"
+msgid "бежать: нажмёшь — бежит, ещё раз — идёт"
 msgstr "lari: ketuk — lari, ketuk lagi — jalan"
 
 #: scripts/ui/controls_help.gd
@@ -16220,6 +16220,10 @@ msgid "Копай тапом по земле"
 msgstr "Gali: ketuk tanah"
 
 #: scripts/ui/hud.gd
+msgid "Котик без сил… силы возвращаются: %d %%"
+msgstr "Kucing kehabisan tenaga… memulihkan tenaga: %d %%"
+
+#: scripts/ui/hud.gd
 msgid "Котик засыпает на ходу! Скорее на лежанку"
 msgstr "Kucingmu mengantuk sekali! Cepat ke kasur"
 
@@ -16621,10 +16625,6 @@ msgstr "Kereta luncur jalan di salju — cari lereng"
 #: scripts/ui/hud.gd
 msgid "Санки, лыжи и доска едут по снегу — найди снежную горку"
 msgstr "Kereta luncur, ski, dan papan jalan di salju — cari lereng bersalju"
-
-#: scripts/ui/hud.gd
-msgid "Свалился с ног… сил набирается: %d %%"
-msgstr "Ambruk… memulihkan tenaga: %d %%"
 
 #: scripts/ui/hud.gd
 msgid "Сделай коллектор"
@@ -17968,7 +17968,7 @@ msgid "Тетрадь схем ›"
 msgstr "Buku rancangan ›"
 
 #: scripts/ui/journal_panel.gd
-msgid "У каждого края рецепт свой. Ещё не варил: %s"
+msgid "У каждого края рецепт свой. Ещё не сварено: %s"
 msgstr "Tiap negeri punya resep sendiri. Belum diracik: %s"
 
 #: scripts/ui/journal_panel.gd
@@ -19435,6 +19435,10 @@ msgid "Не хватает: нужно %d, есть %d"
 msgstr "Kurang: butuh %d, ada %d"
 
 #: scripts/ui/pause_menu.gd
+msgid "Ночь позади — на рассвете три карточки, взять можно одну."
+msgstr "Bertahan semalam — saat fajar ada tiga kartu, boleh ambil satu."
+
+#: scripts/ui/pause_menu.gd
 msgid "Отключиться и выйти в меню"
 msgstr "Putuskan dan keluar ke menu"
 
@@ -19449,10 +19453,6 @@ msgstr "HADIAH FAJAR"
 #: scripts/ui/pause_menu.gd
 msgid "ПОДАРОК РАССВЕТА"
 msgstr "HADIAH FAJAR"
-
-#: scripts/ui/pause_menu.gd
-msgid "Пережил ночь — на рассвете три карточки, взять можно одну."
-msgstr "Bertahan semalam — saat fajar ada tiga kartu, boleh ambil satu."
 
 #: scripts/ui/pause_menu.gd
 msgid "Повесить действие на другую клавишу"
@@ -19753,27 +19753,27 @@ msgstr "Musuh mendekat — “meong!” dan kembang api ke langit."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Встал на плитку перед дверью — дверь открыта."
+msgid "Встанешь на плитку перед дверью — дверь откроется."
 msgstr "Injak pelat di depan pintu — pintu terbuka."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Встал на плитку — одна штука. С мигалкой — раздаёт сам."
+msgid "Встанешь на плитку — одна штука. С мигалкой — раздаёт сам."
 msgstr "Injak pelat — satu barang. Dengan lampu kedip — membagi sendiri."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Встал на плитку — получил яблоко."
+msgid "Встанешь на плитку — получишь яблоко."
 msgstr "Injak pelat — dapat apel."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Встал — луч прошёл, дверь открыта. Ушёл — закрылась."
+msgid "Встанешь — луч пройдёт, дверь откроется. Уйдёшь — закроется."
 msgstr "Injak — sinar lewat, pintu terbuka. Turun — tertutup."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Второе нажатие выключает. Так же с плиткой: встал — свет насовсем."
+msgid "Второе нажатие выключает. Так же с плиткой: встанешь — свет насовсем."
 msgstr "Tekan kedua kali untuk mematikan. Sama dengan pelat: injak — cahayanya tetap."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
@@ -19913,18 +19913,18 @@ msgstr "Di atas neuron: bara, corong ke bawah, dan tuas — itulah alarmnya."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Нажал кнопку — дверь открыта 2 секунды."
+msgid "Нажимная плитка лежит на полу перед дверью."
+msgstr "Pelat injak ada di lantai depan pintu."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Нажмёшь кнопку — дверь открыта 2 секунды."
 msgstr "Tekan tombol — pintu terbuka 2 detik."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Нажал — дверь открыта насовсем, нажал ещё — закрыта."
+msgid "Нажмёшь — дверь открыта насовсем, нажмёшь ещё — закрыта."
 msgstr "Tekan — pintu tetap terbuka; tekan lagi — tertutup."
-
-#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
-#: scripts/ui/scheme_book.gd
-msgid "Нажимная плитка лежит на полу перед дверью."
-msgstr "Pelat injak ada di lantai depan pintu."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -19987,7 +19987,7 @@ msgstr "Piano mengeong dan meneruskan sinar — ke peluncur kembang api."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
-msgid "Подошёл — открылось"
+msgid "Подойдёшь — откроется"
 msgstr "Mendekat, terbuka"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
@@ -21375,7 +21375,7 @@ msgid "встал на команде %d — %s: поправь ленту"
 msgstr "berhenti di perintah %d — %s: perbaiki pitanya"
 
 #: scripts/world/farm_board.gd
-msgid "всё, что спрашивают сейчас, уже продавал; следующая звезда откроет: %s"
+msgid "всё, что спрашивают сейчас, уже продано; следующая звезда откроет: %s"
 msgstr "semua yang diminta sekarang sudah pernah kamu jual; bintang berikutnya membuka: %s"
 
 #: scripts/world/farm_board.gd
@@ -21407,7 +21407,7 @@ msgid "ещё ждут первую посылку: %s"
 msgstr "masih menunggu paket pertama: %s"
 
 #: scripts/world/farm_board.gd
-msgid "ещё не продавал: %s — положи в сундук у прилавка, за ними придут"
+msgid "ещё не продано: %s — положи в сундук у прилавка, за ними придут"
 msgstr "belum pernah dijual: %s — taruh di peti dekat lapak, pembeli akan datang"
 
 #: scripts/world/farm_board.gd
@@ -21539,7 +21539,7 @@ msgid "прилавок спит до утра"
 msgstr "lapak tidur sampai pagi"
 
 #: scripts/world/farm_board.gd
-msgid "продал всё, что спрашивают в этом краю"
+msgid "продано всё, что спрашивают в этом краю"
 msgstr "semua yang diminta di negeri ini sudah kamu jual"
 
 #: scripts/world/farm_board.gd
@@ -21571,7 +21571,7 @@ msgid "рубит лесоруб"
 msgstr "penebang sedang menebang"
 
 #: scripts/world/farm_board.gd
-msgid "рыбачь сам; чтобы рыбачил работник — %s"
+msgid "рыбачь своими лапами; чтобы рыбачил работник — %s"
 msgstr "memancinglah sendiri; agar pekerja memancing — %s"
 
 #: scripts/world/farm_board.gd
@@ -21591,7 +21591,7 @@ msgid "рядом никто не делает и не везёт"
 msgstr "tak ada yang membuat atau membawa"
 
 #: scripts/world/farm_board.gd
-msgid "свободна: рыбачь сам — или %s"
+msgid "свободна: рыбачь своими лапами — или %s"
 msgstr "kosong: memancinglah sendiri — atau %s"
 
 #: scripts/world/farm_board.gd
@@ -21749,14 +21749,24 @@ msgctxt "секунды"
 msgid "с"
 msgstr "dtk"
 
-#. заголовок надписи на могилке котика, %s — ник: «Здесь прилёг котик Мурзик»
-#: scripts/world/graves.gd
-msgid "%s был здесь"
-msgstr "%s pernah di sini"
-
 #: scripts/world/graves.gd
 msgid "%s. Смена %d."
 msgstr "%s. Hari %d."
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "«Высоко!» — и прыг."
+msgstr "“Tinggi sekali!” — lalu lompat."
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Большого Мура за хвост не дёргают."
+msgstr "Ekor Mur Besar jangan ditarik."
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Большой Мур проснулся не в духе."
+msgstr "Mur Besar bangun dengan suasana hati buruk."
 
 #: scripts/world/graves.gd
 msgid "В Ёлочном лесу"
@@ -21800,18 +21810,23 @@ msgstr "Di salju"
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
-msgid "Встретил Большого червя. Червь победил."
+msgid "Встреча с Большим червём. Червь победил."
 msgstr "Bertemu Cacing besar. Cacingnya menang."
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
-msgid "Грел лапки у лавы. Перегрел."
-msgstr "Menghangatkan kaki di lava. Kepanasan."
+msgid "Где земля? Нашлась."
+msgstr "Di mana tanah? Ketemu."
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
-msgid "Дёрнул Большого Мура за хвост."
-msgstr "Menarik ekor Mur Besar."
+msgid "Горелка не успела загореться."
+msgstr "Pembakar tak sempat menyala."
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Горячая ли лава? Горячая!"
+msgstr "Apakah lava panas? Panas!"
 
 #: scripts/world/graves.gd
 msgid "Жизней осталось: %d из 9. Мяу!"
@@ -21819,8 +21834,13 @@ msgstr "Sisa nyawa: %d dari 9. Meong!"
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
-msgid "Забыл всплыть за воздухом."
-msgstr "Lupa naik untuk ambil napas."
+msgid "Звёздочка ниндзя — прямо в нос."
+msgstr "Bintang ninja — tepat di hidung."
+
+#. заголовок надписи на могилке котика, %s — ник: «Здесь прилёг котик Мурзик»
+#: scripts/world/graves.gd
+msgid "Здесь бывал котик %s"
+msgstr "%s pernah di sini"
 
 #. заголовок надписи на могилке котика, %s — ник: «Здесь прилёг котик Мурзик»
 #: scripts/world/graves.gd
@@ -21829,13 +21849,8 @@ msgstr "Di sini kucing %s berbaring"
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
-msgid "Искал рыбку слишком глубоко."
-msgstr "Mencari ikan terlalu dalam."
-
-#. почему котик упал без сил — шутливая строка на могилке
-#: scripts/world/graves.gd
-msgid "Копал прямо в пасть червю."
-msgstr "Menggali tepat ke mulut cacing."
+msgid "Лапки у лавы погрелись. Перегрелись."
+msgstr "Kaki dihangatkan di lava. Kepanasan."
 
 #. заголовок надписи на могилке котика, %s — ник: «Здесь прилёг котик Мурзик»
 #: scripts/world/graves.gd
@@ -21852,8 +21867,8 @@ msgstr "Di padang"
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
-msgid "Не успел зажечь горелку."
-msgstr "Tak sempat menyalakan pembakar."
+msgid "На рыбалке. Скоро вернётся!"
+msgstr "Sedang memancing. Segera kembali!"
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
@@ -21862,33 +21877,23 @@ msgstr "Para ninja lebih cepat."
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
-msgid "Поймал звёздочку ниндзя. Носом."
-msgstr "Menangkap bintang ninja. Dengan hidung."
+msgid "Под водой не подышишь."
+msgstr "Di bawah air tak bisa bernapas."
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
-msgid "Проверял, где земля. Нашёл."
-msgstr "Mengecek di mana tanah. Ketemu."
+msgid "Полетать без крыльев не вышло."
+msgstr "Terbang tanpa sayap tidak berhasil."
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
-msgid "Проверял, горячая ли лава. Горячая!"
-msgstr "Mengecek apakah lava panas. Panas!"
+msgid "Просто очень хотелось спать."
+msgstr "Cuma sangat mengantuk."
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
-msgid "Просто очень устал."
-msgstr "Cuma sangat lelah."
-
-#. почему котик упал без сил — шутливая строка на могилке
-#: scripts/world/graves.gd
-msgid "Разбудил Большого Мура."
-msgstr "Membangunkan Mur Besar."
-
-#. почему котик упал без сил — шутливая строка на могилке
-#: scripts/world/graves.gd
-msgid "Сказал «Высоко!» и прыгнул."
-msgstr "Bilang “Tinggi sekali!” lalu melompat."
+msgid "Рыбка пряталась слишком глубоко."
+msgstr "Ikannya bersembunyi terlalu dalam."
 
 #. почему котик упал без сил — шутливая строка на могилке
 #: scripts/world/graves.gd
@@ -21908,16 +21913,6 @@ msgstr "Dekat kemah"
 msgid "У самой лавы"
 msgstr "Tepat di dekat lava"
 
-#. почему котик упал без сил — шутливая строка на могилке
-#: scripts/world/graves.gd
-msgid "Ушёл за рыбкой. Скоро вернётся!"
-msgstr "Pergi cari ikan. Segera kembali!"
-
-#. почему котик упал без сил — шутливая строка на могилке
-#: scripts/world/graves.gd
-msgid "Хотел полетать без крыльев."
-msgstr "Ingin terbang tanpa sayap."
-
 #: scripts/world/graves.gd
 msgid "Цветов принесли: %d"
 msgstr "Bunga dibawa: %d"
@@ -21925,6 +21920,11 @@ msgstr "Bunga dibawa: %d"
 #: scripts/world/graves.gd
 msgid "Это была девятая жизнь — котики считают заново!"
 msgstr "Itu nyawa kesembilan — kucing mulai menghitung lagi!"
+
+#. почему котик упал без сил — шутливая строка на могилке
+#: scripts/world/graves.gd
+msgid "Ямка вышла прямо в пасть червю."
+msgstr "Lubangnya tembus ke mulut cacing."
 
 #: scripts/world/keeper_rules.gd
 msgid "{nick}, смотри — строю «{thing}»."
@@ -23343,6 +23343,10 @@ msgid "В трюме котолёта твой груз: {n} {stacks}. Зайд�
 msgstr "Muatanmu di palka kucingkopter: {n} {stacks}. Masuk ke kabin — E di kotak “Palka”."
 
 #: scripts/world/world_hold.gd
+msgid "В трюме: {item} ×{n}. Полетишь в другой мир — груз полетит с тобой."
+msgstr "Ditaruh di palka: {item} ×{n}. Terbang ke dunia lain, muatannya ikut bersamamu."
+
+#: scripts/world/world_hold.gd
 msgid "Возьми в лапу то, что повезёшь в другой мир, — и E у трюма."
 msgstr "Pegang barang yang akan dibawa ke dunia lain — lalu E di palka."
 
@@ -23355,12 +23359,8 @@ msgid "Груз не полетел — он остался в трюме мир
 msgstr "Muatan tak ikut terbang — tetap di palka dunia “{world}”."
 
 #: scripts/world/world_hold.gd
-msgid "Забрал из трюма всё: {n} {stacks}."
+msgid "Из трюма — всё тебе: {n} {stacks}."
 msgstr "Semua diambil dari palka: {n} {stacks}."
-
-#: scripts/world/world_hold.gd
-msgid "Положил в трюм: {item} ×{n}. Полетишь в другой мир — груз полетит с тобой."
-msgstr "Ditaruh di palka: {item} ×{n}. Terbang ke dunia lain, muatannya ikut bersamamu."
 
 #: scripts/world/world_hold.gd
 msgid "Рюкзак полон — часть груза осталась в трюме."

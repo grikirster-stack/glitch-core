@@ -309,7 +309,7 @@ func _barrel() -> void:
 	await wait(0.2)
 	ok("E у бочки с пустым ведром в рюкзаке — ведро воды", String(tg.get("kind", "")) == Player.ET_LOGIC
 			and player.inv.count_of(IDs.I.BUCKET_WATER) == 1 and player.inv.count_of(IDs.I.BUCKET) == 0
-			and barrel.buckets() == Balance.BARREL_CAP - 1 and note_has("Набрал ведро воды"),
+			and barrel.buckets() == Balance.BARREL_CAP - 1 and note_has("Ведро воды набрано"),
 			"цель %s, в бочке %d" % [String(tg.get("kind", "")), barrel.buckets()])
 	# Крыша над бочкой: дождь не попадает.
 	World.set_tile(_bx + 15, _row - 4, IDs.T.STONE)

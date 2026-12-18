@@ -102,7 +102,7 @@ func put(hero, slot: int) -> String:
 	inv.remove_at(slot, moved)
 	inv.changed.emit()
 	_store(uid, room)
-	return Tr.pack("Положил в трюм: {item} ×{n}. Полетишь в другой мир — груз полетит с тобой.",
+	return Tr.pack("В трюме: {item} ×{n}. Полетишь в другой мир — груз полетит с тобой.",
 			{"item": Tr.word(DB.item_name(item)), "n": moved})
 
 
@@ -123,7 +123,7 @@ func take(hero) -> String:
 			room.append(ItemStack.new(int(e[0]), left, memory))
 	_store(uid, room)
 	if room.is_empty():
-		return Tr.pack("Забрал из трюма всё: {n} {stacks}.", {"n": got, "stacks": Tr.plural(got, ["стопка", "стопки", "стопок"])})
+		return Tr.pack("Из трюма — всё тебе: {n} {stacks}.", {"n": got, "stacks": Tr.plural(got, ["стопка", "стопки", "стопок"])})
 	return "Рюкзак полон — часть груза осталась в трюме."   # i18n: таблица
 
 

@@ -6,7 +6,7 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## InvOp.VOYAGE (HOLD_PUT, HOLD_TAKE), ответы — уведомлением герою. Хост включает созвездие
 ## (папка с карточкой соседа «Космосклон») и кладёт клиенту резину. Клиент садится в кабину
 ## (BOARD_ON) и кладёт стопку из лапы: у хоста она в отсеке героя клиента и ушла из его рюкзака,
-## у клиента — в своём отсеке из кадра и сказано «Положил в трюм». Пустой лапой — забрал всё
+## у клиента — в своём отсеке из кадра и сказано «В трюме: …». Пустой лапой — забрал всё
 ## назад. Прилетел груз (хост кладёт его в отсек героя клиента) — клиенту сказано, сколько стопок,
 ## отсек показывает их. Вышел из кабины — в трюм не положить, сказано почему.
 
@@ -108,7 +108,7 @@ func run_client(_i: int) -> void:
 	ok("c0: команда ушла хосту — ответа сразу нет", v.hold_use(player) == "")
 	var put: bool = await wait_until(func() -> bool:
 		return player.inv.count_of(IDs.I.RUBBER) == 0 and v.hold.mine == [[IDs.I.RUBBER, 6]], WAIT)
-	var told: bool = await wait_until(func() -> bool: return note_has("Положил в трюм: Резиновый блок ×6"), WAIT)
+	var told: bool = await wait_until(func() -> bool: return note_has("В трюме: Резиновый блок ×6"), WAIT)
 	ok("c0: резина ушла из рюкзака (INV), в своём отсеке из кадра ROCKET, сказано", put and told,
 			"резины %d, отсек %s" % [player.inv.count_of(IDs.I.RUBBER), str(v.hold.mine)])
 	await barrier("put")
@@ -120,7 +120,7 @@ func run_client(_i: int) -> void:
 	v.hold_use(player)
 	var took: bool = await wait_until(func() -> bool:
 		return player.inv.count_of(IDs.I.RUBBER) == 6 and v.hold.mine.is_empty(), WAIT)
-	var told2: bool = await wait_until(func() -> bool: return note_has("Забрал из трюма всё: 1 стопка"), WAIT)
+	var told2: bool = await wait_until(func() -> bool: return note_has("Из трюма — всё тебе: 1 стопка"), WAIT)
 	ok("c0: резина снова в рюкзаке, отсек пуст, сказано", took and told2, str(v.hold.mine))
 	await barrier("take")
 

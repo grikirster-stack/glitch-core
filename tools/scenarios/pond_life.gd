@@ -136,7 +136,7 @@ func _paws() -> void:
 	release(KEY_E)
 	await wait(0.3)
 	ok("E рядом с рыбкой пруда — не ловит: подсказки нет, запас прежний", not hint.contains("поймать")
-			and Fishery.count(body) == count0 and not note_has("Поймал рыбку"), "«%s», запас %d → %d" % [hint, count0, Fishery.count(body)])
+			and Fishery.count(body) == count0 and not note_has("Рыбка поймана"), "«%s», запас %d → %d" % [hint, count0, Fishery.count(body)])
 	player.global_position = World.cell_to_world(Vector2i(_bx + 9, _row))
 	player.vel = Vector2.ZERO
 

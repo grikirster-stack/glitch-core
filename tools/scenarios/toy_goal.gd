@@ -163,7 +163,7 @@ func _front(goal: ToyGoal) -> void:
 	var scored: bool = await wait_until(func() -> bool: return goal.score == 1, 3.0)
 	ok("мячик влетел спереди — гол: счёт один, над воротами «ГОЛ!»", scored and goal._flash > 0.0 and goal.goal_seq == 1,
 			"счёт %d" % goal.score)
-	ok("героям рядом говорят, кто забил и какой счёт", note_has("Гол! Забил Аня. В этих воротах уже 1."), _notes())
+	ok("героям рядом говорят, кто забил и какой счёт", note_has("Гол! Удар — Аня. В этих воротах уже 1."), _notes())
 	await wait(0.4)
 	ok("мячик лежит в сетке: из ворот не выкатывается", goal.mouth().has_point(ball.global_position) and absf(ball.vel.x) < 1.0,
 			"%s" % str(ball.global_position - goal.global_position))

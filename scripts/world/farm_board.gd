@@ -348,9 +348,9 @@ static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 			var miss: String = w.lacks()
 			if w is WorkRod:
 				# Герой рыбачит и без копилки: её просит только работник.
-				free = Tr.s("свободна: рыбачь сам — или %s") % (Tr.s("работник придёт сам") if pooled else Tr.s("расколдуй котика-ниндзя"))
+				free = Tr.s("свободна: рыбачь своими лапами — или %s") % (Tr.s("работник придёт сам") if pooled else Tr.s("расколдуй котика-ниндзя"))
 				if miss != "":
-					free = Tr.s("рыбачь сам; чтобы рыбачил работник — %s") % miss
+					free = Tr.s("рыбачь своими лапами; чтобы рыбачил работник — %s") % miss
 			elif miss != "" and pooled and w.setup_problem() == "":
 				# Всё на месте, кроме копилки: место вне зон, и работники сюда не пойдут, пока
 				# хозяин не поставит копилку рядом. Это затор — «?».
@@ -791,15 +791,15 @@ static func _book_stall(s: Stall, goods: Array) -> Dictionary:
 			strip.append([id, Book.LOCKED])
 			if next_star == 0 or int(g[1]) < next_star:
 				next_star = int(g[1])
-	var text: String = Tr.s("продал всё, что спрашивают в этом краю")
+	var text: String = Tr.s("продано всё, что спрашивают в этом краю")
 	if not open.is_empty():
-		text = Tr.s("ещё не продавал: %s — положи в сундук у прилавка, за ними придут") % _book_list(_item_names(open))
+		text = Tr.s("ещё не продано: %s — положи в сундук у прилавка, за ними придут") % _book_list(_item_names(open))
 	elif next_star > 0:
 		var next: Array = []
 		for g in goods:
 			if int(g[2]) == 0 and int(g[1]) == next_star:
 				next.append(int(g[0]))
-		text = Tr.s("всё, что спрашивают сейчас, уже продавал; следующая звезда откроет: %s") % _book_list(_item_names(next))
+		text = Tr.s("всё, что спрашивают сейчас, уже продано; следующая звезда откроет: %s") % _book_list(_item_names(next))
 	var row: Dictionary = _row(int(open[0]) if not open.is_empty() else IDs.I.STALL, Tr.s(DB.item_name(IDs.I.STALL)), text,
 			Mark.INFO, Tr.s("%d из %d") % [sold, goods.size()], s.cell)
 	row["place"] = Tr.s(DB.item_name(IDs.I.STALL))

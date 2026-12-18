@@ -36,7 +36,7 @@ func run() -> void:
 	Game.farm.clear()
 	var ru: Dictionary = _lines()
 	ok("по-русски строки прилавка и проката прежние: «%s», «%s»" % [ru.get("Stall/NOBODY/подсказка"), ru.get("заказ")],
-			String(ru.get("Stall/NOBODY/подсказка", "")) == "Прилавок ничей: сними и поставь сам"
+			String(ru.get("Stall/NOBODY/подсказка", "")) == "Прилавок ничей: сними и поставь заново"
 			and String(ru.get("заказ", "")) == "Уголь × 5"
 			and String(ru.get("Rental/ничей/подсказка", "")) == "[E] — занять прокат: он ничей")
 	Tr.set_language(EN, false)
