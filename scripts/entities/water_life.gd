@@ -296,6 +296,7 @@ func _pond_index(c: Vector2i, list: Array) -> int:
 func _sync_ponds() -> void:
 	if Net.dedicated:   # выделенному серверу показывать рыбок некому
 		return
+	_sync_labels()
 	var list: Array = ponds()
 	var have: Array = []
 	have.resize(list.size())
@@ -342,6 +343,85 @@ func pond_fish() -> int:
 	return n
 
 
+# ------------------------------------------------------------------ ТАБЛИЧКА ЗАПАСА
+
+## Запас рыбы над водой (docs/workers.md § 4: «над прудом та же надпись, что над озером»): рыбка
+## и «8/12» над диким озером, лужей двора и своим прудом, когда герой рядом. Раньше запас было
+## видно только на табличке удочки, и у озера без неё лапками ловили вслепую — пока рыба не
+## кончалась («Рыбы в озере почти не осталось»). Где стоит удочка, табличку рисует она.
+## Запас знает тот, кто считает мир (одиночная игра, хост); клиенту он приходит только с
+## удочкой — у него табличка тоже только у удочки.
+
+## Табличку видно, пока герой не дальше стольких клеток от неё вбок (и вдвое меньше — по высоте).
+const LABEL_CELLS: int = 12
+## Плашка — на столько px выше середины верхнего ряда воды (как у удочки над поплавком).
+const LABEL_RISE: float = 30.0
+
+## Таблички запаса: [середина верхнего края плашки (мир), рыб, предел]. Сверяются с запасом раз
+## в секунду, вместе с рыбками прудов.
+var labels: Array = []
+
+
+func _sync_labels() -> void:
+	labels.clear()
+	if not Net.is_authority():
+		return
+	# Вода, у которой стоит удочка: там табличка своя.
+	var rods: Array = []
+	for m in World.machines.values():
+		if is_instance_valid(m) and m is WorkRod and (m as WorkRod).water != Vector2i.ZERO:
+			rods.append((m as WorkRod).cell + (m as WorkRod).water)
+	for i in World.lakes.size():
+		var e: Dictionary = Fishery.wild(i)
+		if e.is_empty() or int(e["cap"]) <= 0:
+			continue
+		var rod: bool = false
+		for rc in rods:
+			rod = rod or Fishery.lake_index(rc) == i
+		if rod:
+			continue
+		var l: Array = World.lakes[i]
+		var at: Vector2 = World.cell_to_world(Vector2i(int(l[0]) + int(l[1]) / 2, int(l[2])))
+		labels.append([at + Vector2(0.0, -LABEL_RISE), Fishery.count(e), int(e["cap"])])
+	for e in Game.waters:
+		if int(e.get("wild", -1)) >= 0 or int(e.get("cap", 0)) <= 0 or Fishery.count(e) <= 0 or not (e.get("cell") is Vector2i):
+			continue
+		var c: Vector2i = e["cell"]
+		if World.get_tile_v(c) != IDs.T.WATER:
+			continue
+		var cells: Dictionary = _water_cells(c)
+		var rod2: bool = cells.size() >= Fishery.FILL_MAX   # «море» — не пруд
+		for rc in rods:
+			rod2 = rod2 or cells.has(rc)
+		if rod2:
+			continue
+		labels.append([_pond_top(cells) + Vector2(0.0, -LABEL_RISE), Fishery.count(e), int(e["cap"])])
+
+
+## Середина верхнего ряда воды пруда (мир).
+func _pond_top(cells: Dictionary) -> Vector2:
+	var top: int = 1 << 30
+	for q in cells:
+		top = mini(top, (q as Vector2i).y)
+	var x0: int = 1 << 30
+	var x1: int = -(1 << 30)
+	for q in cells:
+		if (q as Vector2i).y == top:
+			x0 = mini(x0, (q as Vector2i).x)
+			x1 = maxi(x1, (q as Vector2i).x)
+	return (World.cell_to_world(Vector2i(x0, top)) + World.cell_to_world(Vector2i(x1, top))) * 0.5
+
+
+## Таблички, которые видно герою в точке p.
+func shown_labels(p: Vector2) -> Array:
+	var out: Array = []
+	for lb in labels:
+		var d: Vector2 = (lb[0] as Vector2) - p
+		if absf(d.x) <= float(LABEL_CELLS * World.TILE) and absf(d.y) <= float(LABEL_CELLS * World.TILE) * 0.5:
+			out.append(lb)
+	return out
+
+
 func _draw() -> void:
 	if not PixelCanvas.can_draw():
 		return
@@ -372,3 +452,8 @@ func _draw() -> void:
 			cv.draw_rect(Rect2(p.x + 2.0 - step, p.y - 1.0, 1.0, 1.0), CRAB.darkened(0.3))
 			cv.draw_rect(Rect2(p.x - 1.0, p.y - 5.0, 1.0, 1.0), Color("#1A1418"))
 			cv.draw_rect(Rect2(p.x + 1.0, p.y - 5.0, 1.0, 1.0), Color("#1A1418"))
+	# Таблички запаса — поверх живности.
+	var hero = UI.player
+	if hero != null and is_instance_valid(hero):
+		for lb in shown_labels((hero as Node2D).global_position):
+			WorkRod.stock_plate(self, lb[0], int(lb[1]), int(lb[2]))
