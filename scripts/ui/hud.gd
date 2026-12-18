@@ -6211,6 +6211,10 @@ func _draw_discovery(font: Font, w: float) -> void:
 	var sw: Rect2 = Rect2(r.position + Vector2(14, 18), Vector2(40, 40))
 	draw_rect(sw, Color(col, a))
 	draw_rect(sw, Color(C_LINE, 0.8 * a), false, 1.0)
+	# Знаки цвета (ColorMarks): в квадрате — бусина этого цвета вчетверо крупнее, та же, что
+	# на луче. Здесь ребёнок и узнаёт, какой знак у цвета: имя цвета — рядом.
+	if ColorMarks.enabled():
+		ColorMarks.draw(self, sw.grow(-4.0), disc_color, Color(col, a))
 	var tx: float = r.position.x + 68.0
 	var maxw: float = r.size.x - 80.0
 	_text_outlined(font, Vector2(tx, r.position.y + 32), _fit_text(title, ft, maxw), ft, Color(col.lightened(0.35), a))
@@ -6255,7 +6259,7 @@ func _card_width() -> float:
 	if card_need > 1:
 		tw = maxf(tw, _tw("%d / %d" % [card_have, card_need], fb))
 	if card_mix:
-		tw = maxf(tw, 92.0)
+		tw = maxf(tw, 2.0 * MIX_STEP_MARKS + 28.0 if ColorMarks.enabled() else 92.0)
 	if not UI.touch_on:
 		return CARD_ICON + 16.0 + tw + 12.0
 	return 8.0 + _card_icon() + 12.0 + tw + 12.0
@@ -6380,15 +6384,26 @@ func _draw_card(font: Font) -> void:
 					else tr("J — путевой журнал"), fs, r.end.x - tx - 8.0), fs, C_BIO)
 
 
-## Три смеси на карточке: R+G, G+B, R+B. Квадраты, без букв и клавиш.
+## Три смеси на карточке: R+G, G+B, R+B. Квадраты, без букв и клавиш. Со знаками цвета
+## (ColorMarks) — бусины 8×8: «− | +», «| ⁘ I», «− ⁘ H» — видно, что знак смеси — сумма знаков.
 func _draw_mix_row(at: Vector2) -> void:
 	var pairs: Array = [[Beams.R, Beams.G], [Beams.G, Beams.B], [Beams.R, Beams.B]]
+	var marks: bool = ColorMarks.enabled()
+	var side: float = float(ColorMarks.SIZE) if marks else 6.0
 	var x: float = at.x
 	for pair in pairs:
-		draw_rect(Rect2(x, at.y, 6.0, 6.0), Beams.COLOR[int(pair[0])])
-		draw_rect(Rect2(x + 8.0, at.y, 6.0, 6.0), Beams.COLOR[int(pair[1])])
-		draw_rect(Rect2(x + 16.0, at.y, 6.0, 6.0), Beams.COLOR[int(pair[0]) | int(pair[1])])
-		x += 30.0
+		var trio: Array = [int(pair[0]), int(pair[1]), int(pair[0]) | int(pair[1])]
+		for k in 3:
+			var cell: Rect2 = Rect2(x + float(k) * (side + 2.0), at.y, side, side)
+			if marks:
+				ColorMarks.draw(self, cell, int(trio[k]), Beams.COLOR[int(trio[k])])
+			else:
+				draw_rect(cell, Beams.COLOR[int(trio[k])])
+		x += MIX_STEP_MARKS if marks else 30.0
+
+
+## Шаг троек ряда смесей со знаками цвета: тройка бусин — 28 px, между тройками 8 px.
+const MIX_STEP_MARKS: float = 36.0
 
 
 ## Пиктограмма этапа, когда у цели нет предмета: куб с дугами, молния — квадратами.

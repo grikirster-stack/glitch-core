@@ -155,6 +155,15 @@ class BeamBand extends Node2D:
 
 ## Отрезки текущего кадра: {a, b, color}. Рисует _beam_node, не сам WorldFX.
 var _beam_queue: Array = []
+## Бусины со знаком цвета (ColorMarks, настройка «Знаки цвета на лучах»): где они стоят —
+## пересчёт, когда сменился луч или настройка; в кадре — только видимые, на той же полосе.
+var _beads: Array = []
+var _bead_rev: int = -1
+var _bead_of: Object = null
+var _marks_rev: int = -1
+var _bead_queue: Array = []
+## Сколько бусин в последнем рисунке полосы (сценарий color_marks).
+var beads_painted: int = 0
 ## Сколько отрезков луча в последнем рисунке полосы и сколько раз она рисовалась
 ## (сценарий beam_burner: убрали горелку — полоса перерисована пустой).
 var beam_painted: int = 0
@@ -217,6 +226,10 @@ func _process(delta: float) -> void:
 		_dirty = true
 	if World.beams != null and World.beams.changed != _beam_rev:
 		_beam_rev = World.beams.changed
+		_dirty = true
+	if ColorMarks.rev != _marks_rev:
+		_marks_rev = ColorMarks.rev
+		_bead_rev = -1
 		_dirty = true
 	# Купол маяка пульсирует, пока жив: без этого квадрат встанет колом.
 	if not World.pharos_dome.is_empty():
@@ -623,6 +636,7 @@ func _draw_beams(view: Rect2) -> void:
 		# они держат прошлый рисунок, пока их не перерисуют. Перерисовать пустыми —
 		# иначе луч висел в воздухе без горелки (плейтест, ноябрь 2026).
 		_beam_queue.clear()
+		_bead_queue.clear()
 		_mark_queue.clear()
 		if _beam_node != null:
 			_beam_node.queue_redraw()
@@ -641,6 +655,7 @@ func _draw_beams(view: Rect2) -> void:
 		# Тонкий луч огонька (docs/logic.md) — ниточка в 2 px: сигнал, а не свет.
 		_beam_queue.append({"a": a, "b": b, "color": Color(col.r, col.g, col.b, float(span["alpha"])),
 				"w": 2.0 if bool(s.get("faint", false)) else 4.0})
+	_queue_beads(view, tile)
 	if _beam_node != null:
 		_beam_node.queue_redraw()
 	_draw_beam_breaks(view, tile)
@@ -654,6 +669,32 @@ func _paint_beam(band: Node2D) -> void:
 	for q in _beam_queue:
 		band.draw_line(q["a"], q["b"], q["color"], float(q.get("w", 4.0)))
 	_beam_queue.clear()
+	# Бусины — поверх линий, той же полосой: под туманом, штрих цвета луча ночью светится.
+	beads_painted = _bead_queue.size()
+	var side: Vector2 = Vector2(ColorMarks.SIZE, ColorMarks.SIZE)
+	for q in _bead_queue:
+		var mask: int = int(q["mask"])
+		ColorMarks.draw(band, Rect2(q["at"], side), mask, Beams.COLOR[mask])
+	_bead_queue.clear()
+
+
+## Бусины со знаком цвета в кадре (настройка «Знаки цвета на лучах»). Где они стоят, считает
+## ColorMarks.beads — заново, только когда сменился луч или настройка; здесь — отбор видимых.
+func _queue_beads(view: Rect2, tile: float) -> void:
+	_bead_queue.clear()
+	if not ColorMarks.enabled():
+		return
+	if _bead_rev != World.beams.changed or _bead_of != World.beams:
+		_bead_rev = World.beams.changed
+		_bead_of = World.beams
+		_beads = ColorMarks.beads(World.beams.segments, World.beams.cells)
+	var half: Vector2 = Vector2(ColorMarks.SIZE, ColorMarks.SIZE) * 0.5
+	var area: Rect2 = view.grow(tile * 2.0)
+	for b in _beads:
+		var at: Vector2 = World.cell_to_world(b["cell"])
+		if view.size != Vector2.ZERO and not area.has_point(at):
+			continue
+		_bead_queue.append({"at": at - half, "mask": int(b["mask"])})
 
 
 ## Конец линии луча. b — центр клетки to; постройка впереди — на полклетки

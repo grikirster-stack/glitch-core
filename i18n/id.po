@@ -14445,6 +14445,10 @@ msgstr "hapus"
 msgid "убрать"
 msgstr "buang"
 
+#: scripts/ui/color_marks.gd
+msgid "Черта — красный, палочка — зелёный, четыре точки — синий. Смесь — знаки вместе: жёлтый «+», пурпурный «H», голубой «I», белый — полный квадрат"
+msgstr "Garis — merah, batang — hijau, empat titik — biru. Campuran menggabungkan tandanya: kuning “+”, ungu “H”, biru muda “I”, putih — kotak penuh"
+
 #: scripts/ui/controls_help.gd
 msgid "1 … 0, Ctrl и колесо"
 msgstr "1 … 0, Ctrl dan roda"
@@ -17719,10 +17723,6 @@ msgid "До возврата, смена %d · %s"
 msgstr "Sebelum kembali, hari %d · %s"
 
 #: scripts/ui/main_menu.gd
-msgid "Если от мигания устают глаза — включи."
-msgstr "Kalau kedipan membuat mata lelah — nyalakan."
-
-#: scripts/ui/main_menu.gd
 msgid "Ещё спрашиваю «%s» — секунду…"
 msgstr "Masih bertanya “%s” — sebentar…"
 
@@ -17779,6 +17779,10 @@ msgstr "Suara: %s"
 #: scripts/ui/main_menu.gd
 msgid "Звёздочка снята."
 msgstr "Bintang dihapus."
+
+#: scripts/ui/main_menu.gd
+msgid "Знаки цвета на лучах: %s"
+msgstr "Tanda warna pada sinar: %s"
 
 #: scripts/ui/main_menu.gd
 msgid "Игра не спрашивает настоящее имя, почту и телефон. Рекламы и покупок за деньги в ней нет."

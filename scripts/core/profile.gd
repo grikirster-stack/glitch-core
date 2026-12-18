@@ -17,6 +17,7 @@ extends RefCounted
 ##                    игра при первом запуске берёт 6 на сенсорном экране (или --touch) и 10 иначе;
 ##             chat — «Чат по сети»: off / phrases / text (ChatRules.Mode, docs/chat.md);
 ##             sound — «Звук»: 0 выключен … 3 громко (Sfx.apply_volume); поля нет — громко;
+##             color_marks — «Знаки цвета на лучах» (ColorMarks, ADR-030); поля нет — нет;
 ##   [view]    zoom — зум камеры (ViewZoom): его пишет сама игра, не меню, поэтому
 ##                    поля в профиле нет — read_zoom/write_zoom, save_to его сохраняет.
 ##
@@ -300,6 +301,27 @@ static func write_fatigue(on: bool, path: String = "") -> void:
 	var cfg: ConfigFile = ConfigFile.new()
 	fetch(cfg, path)
 	cfg.set_value("access", "fatigue", on)
+	store(cfg, path)
+
+
+## «Знаки цвета на лучах» (доступность, docs/adr/0030-color-marks.md): да — на лучах, цветном
+## стекле и плашке нового цвета знак цвета (ColorMarks). Поля нет или битое — нет.
+static func read_color_marks(path: String = "") -> bool:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	if fetch(cfg, path) != OK:
+		return false
+	var v: Variant = cfg.get_value("access", "color_marks", false)
+	return v if v is bool else false
+
+
+static func write_color_marks(on: bool, path: String = "") -> void:
+	if path == "":
+		path = default_path()
+	var cfg: ConfigFile = ConfigFile.new()
+	fetch(cfg, path)
+	cfg.set_value("access", "color_marks", on)
 	store(cfg, path)
 
 

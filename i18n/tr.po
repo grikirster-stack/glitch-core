@@ -14462,6 +14462,10 @@ msgstr "temizle"
 msgid "убрать"
 msgstr "kaldır"
 
+#: scripts/ui/color_marks.gd
+msgid "Черта — красный, палочка — зелёный, четыре точки — синий. Смесь — знаки вместе: жёлтый «+», пурпурный «H», голубой «I», белый — полный квадрат"
+msgstr "Çizgi — kırmızı, çubuk — yeşil, dört nokta — mavi. Karışım işaretleri birleştirir: sarı “+”, mor “H”, turkuaz “I”, beyaz — dolu kare"
+
 #: scripts/ui/controls_help.gd
 msgid "1 … 0, Ctrl и колесо"
 msgstr "1 … 0, Ctrl ve tekerlek"
@@ -17738,10 +17742,6 @@ msgid "До возврата, смена %d · %s"
 msgstr "Dönüşten önce, gün %d · %s"
 
 #: scripts/ui/main_menu.gd
-msgid "Если от мигания устают глаза — включи."
-msgstr "Titreme gözlerini yoruyorsa — aç."
-
-#: scripts/ui/main_menu.gd
 msgid "Ещё спрашиваю «%s» — секунду…"
 msgstr "Hâlâ “%s” soruluyor — bir saniye…"
 
@@ -17798,6 +17798,10 @@ msgstr "Ses: %s"
 #: scripts/ui/main_menu.gd
 msgid "Звёздочка снята."
 msgstr "Yıldız kaldırıldı."
+
+#: scripts/ui/main_menu.gd
+msgid "Знаки цвета на лучах: %s"
+msgstr "Işınlarda renk işaretleri: %s"
 
 #: scripts/ui/main_menu.gd
 msgid "Игра не спрашивает настоящее имя, почту и телефон. Рекламы и покупок за деньги в ней нет."
