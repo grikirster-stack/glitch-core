@@ -5880,6 +5880,11 @@ func _draw() -> void:
 			var pad: float = 22.0 if icon_id > 0 else 0.0
 			# Телефон, верхняя полоса: по левому краю (иконка, потом текст).
 			var tx: float = nr.position.x + pad if bool(_lay.get("notes_left", false)) else nr.end.x - tw
+			# Полоска под строкой, как у субтитров: строка читается на любом фоне — на облачке
+			# жителя, что говорит ту же реплику (телефон, Мурград: облачко ложилось под ленту, и не
+			# читалось ни то, ни другое), на снегу и светлом небе. Гаснет вместе со строкой.
+			draw_rect(Rect2(tx - pad - NOTE_BACK_PAD, y - row + NOTE_BACK_DROP, tw + pad + NOTE_BACK_PAD * 2.0, row),
+					Color(C_PLATE, NOTE_BACK_ALPHA * a))
 			# У оповещения в две строки иконка одна — у верхней (строки идут снизу вверх).
 			var top_line: bool = i + 1 >= lines.size() or i + 1 >= src.size() or int(src[i + 1]) != ni
 			if icon_id > 0 and top_line:
@@ -6145,6 +6150,10 @@ static func note_ttl(text: String) -> float:
 
 ## Оповещение длиннее стольких знаков в одну строку не влезает — ему нужна своя очередь.
 const NOTE_LONG: int = 56
+## Полоска под строкой ленты: поля слева и справа, сдвиг вниз от строки, непрозрачность.
+const NOTE_BACK_PAD: float = 4.0
+const NOTE_BACK_DROP: float = 5.0
+const NOTE_BACK_ALPHA: float = 0.55
 ## Сколько знаков в секунду читает ребёнок: столько времени длинное оповещение развёрнуто.
 const NOTE_READ_CPS: float = 22.0
 const NOTE_READ_MIN: float = 2.5
