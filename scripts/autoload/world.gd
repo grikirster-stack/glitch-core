@@ -6439,6 +6439,9 @@ func _place_village() -> void:
 	village_burrow = Rect2i(bx - bw, bfloor, bw + 1, 1)
 	var burrow: VillageHouse = _village_house_at(int(VILLAGE_BURROW[0]), Vector2i(bx - bw + 2, bfloor), 12)
 	homes[burrow.owner_index()] = Vector2i(bx - bw + 10, bfloor)
+	# Крышка колодца на уровне улицы — уступ норы: по ней ходят, «вниз» — в нору (#1424).
+	burrow.well_lid = Rect2(float((bx - 1) * TILE), float(floor_y * TILE), float(2 * TILE), VillageHouse.LID_TH)
+	burrow._ledges_stale = true
 	# Небесный островок звездочёта — летучий остров, а не плита в воздухе (плейтест:
 	# «звездочёт висит в воздухе»): дёрн и земля сверху, снизу каменный конус, на
 	# кончике — светокристалл, на нём островок и парит (ночью светится). На правом

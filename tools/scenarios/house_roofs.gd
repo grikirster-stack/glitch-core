@@ -1,7 +1,7 @@
 extends ScenarioBase
 ## Крыши Мурграда (docs/adr/0026-city-ledges.md, § 8): уступы есть у домов всех краёв, а по
 ## скатам ходят.
-##  * в пяти краях у каждого дома, кроме норы разведчика, есть уступы, у скатной крыши — скат,
+##  * в пяти краях у каждого дома, кроме норы разведчика (у неё один уступ — крышка колодца), есть уступы, у скатной крыши — скат,
 ##    у купола — макушка; на дом героя с земли залезают прыжками с «вверх» до самого верха;
 ##    на дом, куда с земли не залезть (обсерватория, капсула без пристройки), ведёт приставная
 ##    лестница (#1010): по её ступенькам — до самого верха; у дома героя лестницы нет;
@@ -67,7 +67,9 @@ func _shape(tag: String) -> void:
 		var house: VillageHouse = h
 		var kind: String = String(house.s()["kind"])
 		if String(house.s()["arch"]) == "burrow":
-			burrow_ok = burrow_ok and house.ledges().is_empty()
+			# У норы уступ один — крышка её колодца на улице (#1424); на саму нору не залезть.
+			burrow_ok = burrow_ok and house.ledges().size() == 1 and house.well_lid.has_area() \
+					and not house.climb_spot().is_finite()
 			continue
 		houses += 1
 		if house.ledges().is_empty():
@@ -94,7 +96,7 @@ func _shape(tag: String) -> void:
 			short.append("%s: %s" % [kind, "никуда" if not spot.is_finite() else "%.0f px" % (house.floor_left.y - spot.y)])
 	ok("%s: у каждого дома Мурграда есть уступы, у скатной крыши и купола — скат" % tag, houses >= 5 and bare.is_empty()
 			and no_slope.is_empty(), "домов %d, без уступов %s, без ската %s" % [houses, str(bare), str(no_slope)])
-	ok("%s: у норы разведчика уступов нет" % tag, burrow_ok)
+	ok("%s: у норы разведчика уступ один — крышка колодца на улице, на саму нору не залезть" % tag, burrow_ok)
 	var home: VillageHouse = World.house_of(-1)
 	var all: int = home.ledges().size() if home != null else 0
 	ok("%s: на дом героя с земли залезают прыжками с «вверх» — до самого верха" % tag, home != null and all >= 4

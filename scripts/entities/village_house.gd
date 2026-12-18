@@ -198,6 +198,12 @@ var style: int = 0
 var landmark: String = ""
 ## Пол дома: левый нижний угол корпуса в мировых px (низ стены = верх пола).
 var floor_left: Vector2 = Vector2.ZERO
+## Нора разведчика: крышка её колодца на уровне улицы, мировые px (верх доски — y; пусто — нет).
+## По крышке ходят, как по уступу: мимо колодца — не провалишься, «вниз» — в нору, снизу по
+## лиане — сквозь неё (#1424). Раньше колодец был открытой дырой посреди дороги главы 2.
+var well_lid: Rect2 = Rect2()
+## Толщина доски крышки, px.
+const LID_TH: float = 4.0
 ## Свой герой сейчас внутри этого дома.
 var inside: bool = false
 var _t: float = 0.0
@@ -1221,6 +1227,9 @@ func _local_ledges(snowy: Array = []) -> Array:
 	var local: Array = []
 	var snow: bool = snowy_roof()
 	if String(s()["arch"]) == "burrow":
+		if well_lid.has_area():
+			var at: Vector2 = well_lid.position - floor_left
+			local.append(PackedVector2Array([at, at + Vector2(well_lid.size.x, 0.0)]))
 		return local
 	var town: bool = townhouse()
 	var th: float = _roof_th()
@@ -1551,6 +1560,9 @@ static func hop_clear(x: float, lower: float, upper: float) -> bool:
 ## на неё прыгают отдельно. Считается по миру, какой он сейчас: клетки, что мешают прыжку
 ## (hop_clear), в расчёт идут. Сюда забирается котёнок (Kitten, ADR-027).
 func climb_spot() -> Vector2:
+	# У норы уступ один — крышка колодца на улице (#1424), это не крыша.
+	if String(s()["arch"]) == "burrow":
+		return Vector2.INF
 	var lines: Array = ledges()
 	if lines.is_empty():
 		return Vector2.INF
@@ -1706,6 +1718,22 @@ func _draw() -> void:
 	draw_texture(_tex_out, _tex_out_at)
 	cv = PixelCanvas.live(self)
 	_draw_live(st)
+	_draw_well_lid()
+
+
+## Крышка колодца норы: две доски с тёмной кромкой и гвоздиками — на уровне улицы.
+func _draw_well_lid() -> void:
+	if not well_lid.has_area():
+		return
+	var r: Rect2 = Rect2(well_lid.position - floor_left, Vector2(well_lid.size.x, LID_TH))
+	var wood: Color = Color("#9a6a48")
+	var edge: Color = Color("#4a2f24")
+	draw_rect(r.grow(1.0), edge)
+	draw_rect(r, wood)
+	var half: float = floorf(r.size.x * 0.5)
+	draw_rect(Rect2(r.position + Vector2(half, 0.0), Vector2(1.0, LID_TH)), edge)
+	for x in [3.0, half - 4.0, half + 3.0, r.size.x - 4.0]:
+		draw_rect(Rect2(r.position + Vector2(x, 1.0), Vector2(1.0, 1.0)), Color("#d8c08a"))
 
 
 ## Фасад — один раз в пиксельную картинку (1 пиксель = 1 px мира, как тайлы).
