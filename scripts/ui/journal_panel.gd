@@ -1518,7 +1518,7 @@ func recipe_album_lines(id: int) -> Array:
 	out.append([RecipeAlbum.title(), C_HEAD, true])
 	out.append(["", Color.WHITE, false, ROW_RECIPES])
 	if RecipeAlbum.full():
-		out.append([Tr.s("Все края в книге: ты сварил зелье в каждом краю Мурры!"), C_GOLD, false])
+		out.append([Tr.s("Все края в книге: зелье сварено в каждом краю Мурры!"), C_GOLD, false])
 		return out
 	out.append([Tr.s("У каждого края рецепт свой. Ещё не варил: %s") % RecipeAlbum.missing(), Color(0.8, 0.84, 0.9), false])
 	return out

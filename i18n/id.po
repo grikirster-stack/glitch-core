@@ -4461,7 +4461,7 @@ msgid "«Я Тиша! Это я стучал ложкой по трубе. Пе�
 msgstr "“Aku Senyap! Aku yang mengetuk pipa dengan sendok. Tungkunya dingin: batu baranya habis. Ayo, kutunjukkan jalan ke retakan!”"
 
 #: scripts/campaign/flight_script.gd
-msgid "«Я Уголёк! Ты построил переход — теперь мы все пройдём. Веди нас к почте, мы пойдём за тобой»."
+msgid "«Я Уголёк! Спасибо за переход — теперь мы все пройдём. Веди нас к почте, мы пойдём за тобой»."
 msgstr "“Aku Arang! Kamu sudah membangun jalan seberang — sekarang kami semua bisa lewat. Antar kami ke kantor pos, kami akan mengikutimu.”"
 
 #: scripts/campaign/flight_script.gd
@@ -4547,6 +4547,10 @@ msgstr "Gerbang terbuka: kereta luncur bisa lewat bawah."
 #: scripts/campaign/flight_script.gd
 msgid "Вот вторая ленточка Ивы. Дострой переход до другого края трещины."
 msgstr "Ini pita kedua Dedalu. Selesaikan jalan seberang sampai ke sisi lain retakan."
+
+#: scripts/campaign/flight_script.gd
+msgid "Вот и островок! На крюке висит почтовая сумка."
+msgstr "Kamu sampai di pulau kecil! Di kait tergantung tas pos."
 
 #: scripts/campaign/flight_script.gd
 msgid "Вот первая ленточка Ивы. Отсюда начинается переход через трещину."
@@ -4643,6 +4647,10 @@ msgstr "Nyalakan enam busur di inti"
 #: scripts/campaign/flight_script.gd
 msgid "Заказ для Снега"
 msgstr "Pesanan untuk Salju"
+
+#: scripts/campaign/flight_script.gd
+msgid "Заказ для Снега записан: ящик угля и линза для маяка. Отдай его на склад — завтра соберём груз!"
+msgstr "Kamu mencatat pesanan untuk Salju: sekotak batu bara dan lensa untuk mercusuar. Serahkan ke gudang — besok kita kemas muatannya!"
 
 #: scripts/campaign/flight_script.gd
 msgid "Заказ для Снега: уголь и линза."
@@ -5213,6 +5221,10 @@ msgid "Стекло нашлось! Теперь из него можно сде
 msgstr "Kacanya ketemu! Sekarang bisa dibuat cermin."
 
 #: scripts/campaign/flight_script.gd
+msgid "Ступеньки позади. Маяк совсем рядом!"
+msgstr "Kamu sudah naik tangga. Mercusuar sudah dekat sekali!"
+
+#: scripts/campaign/flight_script.gd
 msgid "Сумка у тебя! Внутри лежит открытка."
 msgstr "Tasnya sudah padamu! Di dalamnya ada kartu pos."
 
@@ -5249,22 +5261,6 @@ msgid "Ты в Снегу! Найди троих котиков-почтальо
 msgstr "Kamu di Salju! Temukan tiga kucing pengantar pos, antar mereka ke tungku hangat, dan nyalakan mercusuar."
 
 #: scripts/campaign/flight_script.gd
-msgid "Ты забрался по уступам на скалу. Маяк совсем рядом!"
-msgstr "Kamu memanjat tebing bertingkat. Mercusuar sudah dekat sekali!"
-
-#: scripts/campaign/flight_script.gd
-msgid "Ты залез на островок! На крюке висит почтовая сумка."
-msgstr "Kamu sampai di pulau kecil! Di kait tergantung tas pos."
-
-#: scripts/campaign/flight_script.gd
-msgid "Ты записал заказ для Снега: ящик угля и линза для маяка. Отдай его на склад — завтра соберём груз!"
-msgstr "Kamu mencatat pesanan untuk Salju: sekotak batu bara dan lensa untuk mercusuar. Serahkan ke gudang — besok kita kemas muatannya!"
-
-#: scripts/campaign/flight_script.gd
-msgid "Ты поднялся по ступенькам. Маяк совсем рядом!"
-msgstr "Kamu sudah naik tangga. Mercusuar sudah dekat sekali!"
-
-#: scripts/campaign/flight_script.gd
 msgid "Ты у ангара! Подведи сани к метке и разгрузи их."
 msgstr "Kamu di hanggar! Bawa kereta luncur ke tanda dan bongkar muatannya."
 
@@ -5299,6 +5295,10 @@ msgstr "Cari tahu berapa kucing di sana"
 #: scripts/campaign/flight_script.gd
 msgid "Узнай, что им привезти"
 msgstr "Cari tahu apa yang harus dibawakan"
+
+#: scripts/campaign/flight_script.gd
+msgid "Уступы позади, ты на скале. Маяк совсем рядом!"
+msgstr "Kamu memanjat tebing bertingkat. Mercusuar sudah dekat sekali!"
 
 #: scripts/campaign/flight_script.gd
 msgid "Шесть дуг"
@@ -5927,12 +5927,12 @@ msgid "Пока тебя не было, в шахтах подросло: %s."
 msgstr "Selama kamu pergi, tambang tumbuh lagi: %s."
 
 #: scripts/core/away.gd
-msgid "Пока тебя нет, мир не замрёт: %s."
-msgstr "Selama kamu pergi, dunia terus tumbuh: %s."
+msgid "Пока тебя не было, этот край отдохнул. Смен прошло: %d."
+msgstr "Selama kamu terbang, negeri ini beristirahat. Hari berlalu: %d."
 
 #: scripts/core/away.gd
-msgid "Пока ты летал, этот край отдохнул. Смен прошло: %d."
-msgstr "Selama kamu terbang, negeri ini beristirahat. Hari berlalu: %d."
+msgid "Пока тебя нет, мир не замрёт: %s."
+msgstr "Selama kamu pergi, dunia terus tumbuh: %s."
 
 #: scripts/core/away.gd
 msgid "Раскрылось цветков света: %d — сорви лепестки."
@@ -6248,7 +6248,7 @@ msgid "Чат в этой игре выключен"
 msgstr "Obrolan dimatikan di permainan ini"
 
 #: scripts/core/chat_rules.gd
-msgid "Это ты уже говорил — подожди немного"
+msgid "Это уже было в чате — подожди немного"
 msgstr "Kamu sudah bilang itu — tunggu sebentar"
 
 #. готовая фраза чата детской игры — коротко, как на кнопке
@@ -8541,7 +8541,7 @@ msgid "синих"
 msgstr "biru"
 
 #: scripts/core/passport.gd
-msgid "Звёздочка в паспорт: ты помог соседу мира «{title}»"
+msgid "Звёздочка в паспорт: помощь соседу мира «{title}»"
 msgstr "Bintang di paspor: kamu membantu tetangga dunia “{title}”"
 
 #: scripts/core/passport.gd
@@ -8557,7 +8557,7 @@ msgid "Паспорт: штампов {n} из {all}. Облети все мир
 msgstr "Paspor: {n} dari {all} cap. Kunjungi semua dunia!"
 
 #: scripts/core/passport.gd
-msgid "Штамп мира «{title}» — в паспорте! Паспорт полон: ты побывал во всех мирах — {n} из {all}."
+msgid "Штамп мира «{title}» — в паспорте! Паспорт полон: штампы всех миров — {n} из {all}."
 msgstr "Cap dunia “{title}” masuk ke paspormu! Paspor penuh: kamu sudah ke semua dunia — {n} dari {all}."
 
 #: scripts/core/passport.gd
@@ -8633,7 +8633,7 @@ msgid "Зов хозяйства"
 msgstr "Panggilan kebun"
 
 #: scripts/core/phone_calls.gd
-msgid "Когда дело, которое ты запустил, ждёт тебя"
+msgid "Когда твоё дело ждёт тебя"
 msgstr "Saat pekerjaan yang kamu mulai menunggumu"
 
 #: scripts/core/phone_calls.gd
@@ -9133,16 +9133,16 @@ msgid "В этом мире уже слишком много ручных чер
 msgstr "Di dunia ini sudah terlalu banyak cacing peliharaan."
 
 #: scripts/entities/giant_worm.gd
+msgid "Дикий червь удирает! Ящик цел. Фонарь у ящика — и он не придёт."
+msgstr "Kamu mengusir cacing liar! Kotaknya aman. Pasang lampu di dekat kotak, dan ia tak akan kembali."
+
+#: scripts/entities/giant_worm.gd
 msgid "Ням! "
 msgstr "Nyam! "
 
 #: scripts/entities/giant_worm.gd
 msgid "Ням-ням! Любимое лакомство — сразу два сердечка! "
 msgstr "Nyam-nyam! Camilan favorit — langsung dua hati! "
-
-#: scripts/entities/giant_worm.gd
-msgid "Ты прогнал дикого червя! Ящик цел. Фонарь у ящика — и он не придёт."
-msgstr "Kamu mengusir cacing liar! Kotaknya aman. Pasang lampu di dekat kotak, dan ia tak akan kembali."
 
 #: scripts/entities/giant_worm.gd
 msgid "У тебя уже %d %s — больше не бывает."
@@ -9364,12 +9364,8 @@ msgid "Тик-так! На часах смена %d, сейчас %s."
 msgstr "Tik-tak! Jam menunjukkan hari %d, sekarang %s."
 
 #: scripts/entities/house_interior.gd
-msgid "Тут пусто — этот секретик ты уже нашёл."
+msgid "Тут пусто — этот секретик уже найден."
 msgstr "Kosong — rahasia ini sudah kamu temukan."
-
-#: scripts/entities/house_interior.gd
-msgid "Ты полил цветы — они расцвели!"
-msgstr "Kamu menyiram bunga — bunganya mekar!"
 
 #: scripts/entities/house_interior.gd
 msgid "У горна тепло-тепло. Лапки согрелись!"
@@ -9390,6 +9386,10 @@ msgstr "Bendera Kota Kucing: ikan emas di atas biru. Meong-hore!"
 #: scripts/entities/house_interior.gd
 msgid "Хлеб готов! Тёплый, с хрустящей корочкой. Ешь (ПКМ) или угости друзей."
 msgstr "Roti sudah matang! Hangat, kulitnya renyah. Makan (klik kanan) atau traktir teman."
+
+#: scripts/entities/house_interior.gd
+msgid "Цветы политы — и расцвели!"
+msgstr "Kamu menyiram bunga — bunganya mekar!"
 
 #: scripts/entities/house_interior.gd
 #: scripts/world/city_board.gd
@@ -9970,7 +9970,7 @@ msgid "Клетка занята: убери «%s» — по схеме здес
 msgstr "Petak terisi: singkirkan “%s” — di rancangan di sini ada “%s”"
 
 #: scripts/entities/player.gd
-msgid "Книга рецептов собрана: ты сварил зелье в каждом краю Мурры! Салют!"
+msgid "Книга рецептов собрана: зелье сварено в каждом краю Мурры! Салют!"
 msgstr "Buku resep lengkap: kamu sudah meracik ramuan di setiap negeri Murra! Kembang api!"
 
 #: scripts/entities/player.gd
@@ -10328,7 +10328,7 @@ msgid "Санки едут и по снежной крыше! Джойстик �
 msgstr "Kereta luncur juga melaju di atap bersalju! Joystick ke bawah — rem, dan dari tepi atap — terbang."
 
 #: scripts/entities/player.gd
-msgid "Сегодня ты уже загадал желание. Крылатая кошка ждёт тебя завтра!"
+msgid "Сегодня желание уже загадано. Крылатая кошка ждёт тебя завтра!"
 msgstr "Hari ini kamu sudah berharap. Kucing Bersayap menunggumu besok!"
 
 #: scripts/entities/player.gd
@@ -10416,10 +10416,6 @@ msgid "Ты пингвин! Под водой воздух не кончаетс
 msgstr "Kamu penguin! Di bawah air udara tak habis, di salju meluncur dengan perut. Setengah menit."
 
 #: scripts/entities/player.gd
-msgid "Ты положил цветок на могилку %s. Мур!"
-msgstr "Kamu meletakkan bunga di makam %s. Mrr!"
-
-#: scripts/entities/player.gd
 msgid "Ты птичка! Лети джойстиком, пока перо светится."
 msgstr "Kamu burung! Terbang dengan joystick selama bulunya bersinar."
 
@@ -10446,6 +10442,10 @@ msgstr "Kembang api! Saat terbang dengan elitra — %s: dorongan ke atas. Dari t
 #: scripts/entities/player.gd
 msgid "Фейерверков нет. Уголь + цветок — два фейерверка"
 msgstr "Kembang api habis. Batu bara + bunga — dua kembang api"
+
+#: scripts/entities/player.gd
+msgid "Цветок лёг на могилку %s. Мур!"
+msgstr "Kamu meletakkan bunga di makam %s. Mrr!"
 
 #: scripts/entities/player.gd
 msgid "Цветок поплыл по воде… Крылатая кошка подмигнула: %s. Желание сбудется!"
@@ -17088,7 +17088,7 @@ msgid "Больше"
 msgstr "Lebih"
 
 #: scripts/ui/inventory_panel.gd
-msgid "Бросить стопку из лапы вперёд. Друг подберёт сразу, ты сам — когда отойдёшь и вернёшься."
+msgid "Бросить стопку из лапы вперёд. Друг подберёт сразу, а ты — когда отойдёшь и вернёшься."
 msgstr "Lempar tumpukan ke depan. Teman langsung mengambilnya, kamu — setelah menjauh lalu kembali."
 
 #: scripts/ui/inventory_panel.gd
@@ -17600,7 +17600,7 @@ msgid "Все восемь цветков выросли у тебя: герба
 msgstr "Kedelapan bunga tumbuh di tempatmu: herbarium lengkap!"
 
 #: scripts/ui/journal_panel.gd
-msgid "Все края в книге: ты сварил зелье в каждом краю Мурры!"
+msgid "Все края в книге: зелье сварено в каждом краю Мурры!"
 msgstr "Semua negeri ada di buku: kamu meracik ramuan di setiap negeri Murra!"
 
 #: scripts/ui/journal_panel.gd
@@ -18020,11 +18020,11 @@ msgid "Вход в игру, смена %d · %s"
 msgstr "Masuk permainan, hari %d · %s"
 
 #: scripts/ui/main_menu.gd
-msgid "Вчера ты дошёл до смены {day} и выполнил задание."
+msgid "Вчера: смена {day}, задание выполнено."
 msgstr "Kemarin kamu sampai hari {day} dan menyelesaikan tugas."
 
 #: scripts/ui/main_menu.gd
-msgid "Вчера ты дошёл до смены {day}."
+msgid "Вчера: смена {day}."
 msgstr "Kemarin kamu sampai hari {day}."
 
 #: scripts/ui/main_menu.gd
@@ -19334,7 +19334,7 @@ msgid "Такое сохранение уже есть — оно заменит
 msgstr "Simpanan dengan nama ini sudah ada — akan diganti dunia ini."
 
 #: scripts/ui/pause_menu.gd
-msgid "Только о деле, которое ты запустил: раз в день, после школы и до вечера. Выключить можно в «Настройках»."
+msgid "Только о твоём деле: раз в день, после школы и до вечера. Выключить можно в «Настройках»."
 msgstr "Hanya soal pekerjaan yang kamu mulai: sekali sehari, sepulang sekolah sampai sore. Bisa dimatikan di “Pengaturan”."
 
 #: scripts/ui/pause_menu.gd
@@ -20198,7 +20198,7 @@ msgid "чат"
 msgstr "obrolan"
 
 #: scripts/ui/world_card.gd
-msgid "Звёздочка на штампе: ты помог соседу этого мира"
+msgid "Звёздочка на штампе: помощь соседу этого мира"
 msgstr "Bintang di cap: kamu membantu tetangga dunia ini"
 
 #: scripts/world/beams.gd
@@ -20907,7 +20907,7 @@ msgid ": не клюёт — дай подрасти или покорми пл�
 msgstr ": sepi ikan — biarkan tumbuh atau beri buah"
 
 #: scripts/world/farm_board.gd
-msgid "Бледные строки — как было, когда ты был рядом: подойди, и увидишь, что там сейчас."
+msgid "Бледные строки — как было в прошлый раз: подойди, и увидишь, что там сейчас."
 msgstr "Baris pucat menunjukkan keadaan saat kamu terakhir di dekatnya: mendekatlah untuk melihat keadaannya sekarang."
 
 #: scripts/world/farm_board.gd

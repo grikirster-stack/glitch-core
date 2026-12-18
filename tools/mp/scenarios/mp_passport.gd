@@ -94,7 +94,7 @@ func run_client(i: int) -> void:
 	await barrier("stamped")
 	var star: bool = await wait_until(func() -> bool: return Passport.has_helped(ID), 8.0)
 	ok("c%d: хост записал помощь соседу — хроника пришла, на штампе «Космосклона» звёздочка, в ленте строка" % i,
-			star and Game.passport_helped == helped0 + 1 and note_has("Звёздочка в паспорт: ты помог соседу мира «Космосклон»"),
+			star and Game.passport_helped == helped0 + 1 and note_has("Звёздочка в паспорт: помощь соседу мира «Космосклон»"),
 			"звёздочек за игру %d" % Game.passport_helped)
 	UI.hud.clear_notes()
 	var rx0: int = nw.chronicle_rx

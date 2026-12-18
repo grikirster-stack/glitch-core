@@ -34,7 +34,7 @@ const STAMP_TILT: float = -0.22
 const STAR: Color = Color("#F2D03B")
 const STAR_EDGE: Color = Color("#3A2A10")
 const STAR_R: float = 11.0
-const HELP_TIP: String = "Звёздочка на штампе: ты помог соседу этого мира"   # i18n: таблица
+const HELP_TIP: String = "Звёздочка на штампе: помощь соседу этого мира"   # i18n: таблица
 const STAMP_INK: Dictionary = {
 	"meadow": Color("#3E9E55"), "snow": Color("#3E6FD8"), "mushroom": Color("#7B4BC8"), "city": Color("#5A6B8C"),
 	"mountains": Color("#8E623E"), "hell": Color("#E0483E"), "forest": Color("#2FB5A8"), "bones": Color("#C88A50"),

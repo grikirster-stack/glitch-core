@@ -860,7 +860,7 @@ func interact(it: Dictionary, p) -> String:
 			DailyTask.note("secret")
 			if bool(it["done"]) or Profile.read_flag("secrets", key):
 				it["done"] = true
-				return Tr.s("Тут пусто — этот секретик ты уже нашёл.")
+				return Tr.s("Тут пусто — этот секретик уже найден.")
 			it["done"] = true
 			Profile.write_flag("secrets", key)
 			Game.fish_local(2)
@@ -894,7 +894,7 @@ func interact(it: Dictionary, p) -> String:
 		"pots":
 			_bloom = true
 			_fx.append(["drops", at + Vector2(0.0, -20.0), 1.0])
-			return Tr.s("Ты полил цветы — они расцвели!")
+			return Tr.s("Цветы политы — и расцвели!")
 		"console":
 			_fx.append(["beep", at + Vector2(0.0, -18.0), 1.0])
 			_talk_i = (_talk_i + 1) % ALIEN_LINES.size()

@@ -328,7 +328,7 @@ class Runner extends Node:
 				others_plain = others_plain and not bool(cards[i].helped)
 		_ok("помог соседу «Космосклона» — звёздочка на его штемпеле, у других нет; подсказка карточки говорит, за что она",
 				no_star and bool(cards[kosmo].helped) and others_plain
-				and String(cards[kosmo].tooltip_text).contains("ты помог соседу этого мира")
+				and String(cards[kosmo].tooltip_text).contains("помощь соседу этого мира")
 				and Rect2(Vector2.ZERO, cards[kosmo].size).has_point(cards[kosmo].star_center()),
 				String(cards[kosmo].tooltip_text))
 		var cfg: ConfigFile = ConfigFile.new()

@@ -122,7 +122,7 @@ static func gifts_of(list: Array, nick: String) -> int:
 
 ## Слова о новой звёздочке: помог соседу мира title.
 static func help_note(title: String) -> String:
-	return Tr.f("Звёздочка в паспорт: ты помог соседу мира «{title}»", {"title": Tr.s(title)})
+	return Tr.f("Звёздочка в паспорт: помощь соседу мира «{title}»", {"title": Tr.s(title)})
 
 
 ## Мир из списка worlds (записи WorldList) с этим id; {} — такого в списке нет.
@@ -155,7 +155,7 @@ static func arrive(id: String, worlds: Array, unix: int, path: String = "") -> S
 ## Слова о новом штампе: мир title, штампов n из total.
 static func arrival_note(title: String, n: int, total: int) -> String:
 	if n >= total:
-		return Tr.f("Штамп мира «{title}» — в паспорте! Паспорт полон: ты побывал во всех мирах — {n} из {all}.",
+		return Tr.f("Штамп мира «{title}» — в паспорте! Паспорт полон: штампы всех миров — {n} из {all}.",
 				{"title": Tr.s(title), "n": n, "all": total})
 	return Tr.f("Штамп мира «{title}» — в паспорте! Штампов: {n} из {all}. Облети все миры!",
 			{"title": Tr.s(title), "n": n, "all": total})
