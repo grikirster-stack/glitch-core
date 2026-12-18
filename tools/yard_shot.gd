@@ -7,12 +7,13 @@ extends SceneTree
 ##   docs/img/shots/yard_play.png    — занятия первой минуты (этап Д3а): котик взлетел с батута,
 ##                                     рядом яблоня со спелыми яблоками и лужа с рыбкой;
 ##   docs/img/shots/yard_neighbour.png — Пушок-сосед на крыльце просит яблочко (этап Д3б), внизу
-##                                     в арке — колокольчик.
+##                                     в арке — колокольчик;
+##   docs/img/shots/yard_signpost.png  — указатель двора: «Мурград» и «Озеро» (этап Д4).
 ## Headless не рисует: окно за экраном, без звука, скрипт сам выходит.
 ##   godot --path . --audio-driver Dummy --disable-vsync --fixed-fps 60 \
 ##     --windowed --position -10000,-10000 --resolution 1280x720 \
 ##     --script res://tools/yard_shot.gd -- --seed=4242 --view=day
-## Ключи: --view=day|evening|top|intro|play|neighbour — какой кадр; --out=путь — куда записать; --zoom=1.5 и
+## Ключи: --view=day|evening|top|intro|play|neighbour|signpost — какой кадр; --out=путь — куда записать; --zoom=1.5 и
 ## --cam=x,h — камера (столбец от лагеря и высота над настилом); --time=0.3 — время суток;
 ## --village=surface|sky|deep — где Мурград (по умолчанию — по сиду); --hud — оставить HUD;
 ## --at=секунды — кадр intro через столько секунд после старта (по умолчанию 0.8: общий план).
@@ -33,6 +34,9 @@ const VIEWS: Dictionary = {
 	# Знакомство с Пушком: котик на крыльце, сосед просит яблочко (talk — разговор перед кадром).
 	"neighbour": {"out": "res://docs/img/shots/yard_neighbour.png", "time": 0.30, "zoom": 2.2, "cam": Vector2i(-4, 6),
 			"hero": Vector2i(-7, 10), "hud": false, "talk": true},
+	# Указатель двора (этап Д4): котик у столбика — надписи на дощечках видны.
+	"signpost": {"out": "res://docs/img/shots/yard_signpost.png", "time": 0.30, "zoom": 2.6, "cam": Vector2i(10, 4),
+			"hero": Vector2i(12, 0), "hud": false},
 	# Новая игра как есть: камеру и героя не трогаем — показ двора идёт сам (ViewZoom.intro).
 	"intro": {"out": "res://docs/img/shots/yard_intro.png", "time": -1.0, "zoom": 0.0, "cam": Vector2i.ZERO,
 			"hero": Vector2i.ZERO, "hud": true},

@@ -3475,6 +3475,7 @@ msgstr "The beam hit a wall. The %s is losing light"
 
 #: scripts/autoload/world.gd
 #: scripts/campaign/flight_scope.gd
+#: scripts/entities/yard_signpost.gd
 #: scripts/net/world_list.gd
 #: scripts/world/biomes.gd
 msgid "Мурград"
@@ -10587,6 +10588,10 @@ msgstr "right along the signs, and then up the vine to an island in the sky."
 #: scripts/entities/yard_neighbour.gd
 msgid "направо, по табличкам «Мурград →»."
 msgstr "to the right, follow the “Murgrad →” signs."
+
+#: scripts/entities/yard_signpost.gd
+msgid "Озеро"
+msgstr "Lake"
 
 #: scripts/machines/accumulator.gd
 msgid "Накопитель: %s"

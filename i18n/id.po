@@ -3474,6 +3474,7 @@ msgstr "Sinar menabrak dinding. Cahaya %s meredup"
 
 #: scripts/autoload/world.gd
 #: scripts/campaign/flight_scope.gd
+#: scripts/entities/yard_signpost.gd
 #: scripts/net/world_list.gd
 #: scripts/world/biomes.gd
 msgid "Мурград"
@@ -10575,6 +10576,10 @@ msgstr "ke kanan ikuti papan, lalu panjat sulur ke pulau di langit."
 #: scripts/entities/yard_neighbour.gd
 msgid "направо, по табличкам «Мурград →»."
 msgstr "ke kanan, ikuti papan «Murgrad →»."
+
+#: scripts/entities/yard_signpost.gd
+msgid "Озеро"
+msgstr "Danau"
 
 #: scripts/machines/accumulator.gd
 msgid "Накопитель: %s"

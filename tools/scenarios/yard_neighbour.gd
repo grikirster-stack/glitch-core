@@ -111,10 +111,33 @@ func _layout() -> void:
 			and absi(HomeYard.NEIGHBOUR_X - HomeYard.SHAFT_X) == 1)
 	ok("Пушок дремлет, над ним «!» — есть задание", nb != null and not nb.awake and nb.marker == "!"
 			and Game.neighbour_state == YardNeighbour.St.ASLEEP, "метка «%s»" % (nb.marker if nb != null else ""))
+	_signpost()
 	ok("колокольчик на столбике — в арке у лианы, клетка пустая: проходу не мешает", bell != null
 			and is_instance_valid(bell) and bell.visible and bell.global_position == HomeYard.bell_pos(World.beacon_cell)
 			and World.get_tile_v(_at(HomeYard.BELL_X, HomeYard.BELL_H)) == IDs.T.AIR
 			and HomeYard.BELL_X > HomeYard.TRUNK_X.x - 1 and HomeYard.BELL_X < 0)
+
+
+## Указатель двора (этап Д4): столбик за настилом справа, дощечки — к Мурграду и к ближнему озеру.
+func _signpost() -> void:
+	var sp: YardSignpost = World.yard_signpost
+	var x: int = World.beacon_cell.x + HomeYard.SIGN_X
+	var lake: int = -1
+	for l in World.lakes:
+		if (l as Array).size() > 4:
+			continue
+		var mid: int = int(l[0]) + int(l[1]) / 2
+		if lake < 0 or absi(mid - x) < absi(lake - x):
+			lake = mid
+	var want: Array = [["Мурград", 1 if World.village_cell.x > x else -1], ["Озеро", 1 if lake > x else -1]]
+	var got: Array = []
+	if sp != null:
+		for b in sp.boards:
+			got.append([String(b["text"]), int(b["dir"])])
+	ok("указатель за настилом справа: дощечки «Мурград» и «Озеро» смотрят туда, где они есть", sp != null
+			and sp.visible and sp.global_position == HomeYard.signpost_pos(World.beacon_cell)
+			and World.get_tile_v(_at(HomeYard.SIGN_X, 0)) == IDs.T.AIR and got == want and lake >= 0,
+			"%s / %s" % [str(got), str(want)])
 
 
 # ---------------------------------------------------------------- КОЛОКОЛЬЧИК
@@ -235,10 +258,16 @@ func _saved() -> void:
 ## Спрятанный Мурград: в небе или под землёй — Пушок так и говорит.
 func _ways() -> void:
 	var words: Dictionary = {}
+	var marks: Dictionary = {}
 	for mode in [World.V_SURFACE, World.V_SKY, World.V_DEEP]:
 		World.village_force = int(mode)
 		_make(_seed0)
 		words[mode] = Tr.shown(YardNeighbour.way_pack())
+		var sp: YardSignpost = World.yard_signpost
+		marks[mode] = YardSignpost.line_of(sp.boards[0]) if sp != null and not sp.boards.is_empty() else ""
+	ok("указатель: спрятанный Мурград — со значком, «↑» в небе и «↓» под землёй", not String(marks[World.V_SURFACE]).contains("↑")
+			and not String(marks[World.V_SURFACE]).contains("↓") and String(marks[World.V_SKY]).contains("Мурград ↑")
+			and String(marks[World.V_DEEP]).contains("Мурград ↓"), str(marks))
 	ok("дорога в Мурград: на траве — по табличкам, в небе — на остров по лиане, в пещере — под землю",
 			String(words[World.V_SURFACE]).contains("табличкам") and String(words[World.V_SKY]).contains("в небе")
 			and String(words[World.V_DEEP]).contains("под землю"), str(words))
@@ -258,15 +287,17 @@ func _old_file() -> void:
 	await wait(0.3)
 	var nb: YardNeighbour = _nb()
 	var bell: YardBell = World.yard_bell
-	ok("файл до двора: крыльца нет — соседа и колокольчика не видно, говорить не с кем",
+	ok("файл до двора: крыльца нет — соседа, колокольчика и указателя не видно, говорить не с кем",
 			nb != null and not nb.visible and bell != null and not bell.visible
+			and World.yard_signpost != null and not World.yard_signpost.visible
 			and Game.neighbour_talk(player) == "" and YardBell.near(bell.bell_center()) == null)
 
 
 func _other_worlds() -> void:
 	World.yard_skip = true
 	_make(_seed0)
-	ok("глава кампании: соседа и колокольчика нет", World.yard_neighbour == null and World.yard_bell == null)
+	ok("глава кампании: соседа, колокольчика и указателя нет", World.yard_neighbour == null and World.yard_bell == null
+			and World.yard_signpost == null)
 	World.yard_skip = false
 	make_biome(Biomes.SNOW, _seed0)
 	ok("снежный край: соседа и колокольчика нет", World.yard_neighbour == null and World.yard_bell == null)

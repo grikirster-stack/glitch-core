@@ -2086,6 +2086,7 @@ func _place_yard(bx: int) -> void:
 	# World.yard_neighbour и yard_bell), новые встают только при дворе.
 	yard_neighbour = null
 	yard_bell = null
+	yard_signpost = null
 	if not yard_wanted():
 		return
 	var camp: Vector2i = Vector2i(bx, surface[bx] - 1)
@@ -2120,6 +2121,9 @@ func _place_yard(bx: int) -> void:
 	add_world_node(yard_neighbour)
 	yard_bell = YardBell.create(HomeYard.bell_pos(camp))
 	add_world_node(yard_bell)
+	# Указатель (этап Д4): Мурград и озеро уже на своих местах — дощечки смотрят туда.
+	yard_signpost = YardSignpost.create(HomeYard.signpost_pos(camp))
+	add_world_node(yard_signpost)
 
 
 ## Яблоня двора (этап Д3а): последняя в списке растений, стоит, пока стоит двор (null — её нет).
@@ -2127,6 +2131,8 @@ var yard_apple: Plant = null
 ## Пушок-сосед на крыльце и колокольчик в арке (этап Д3б); null — двора в этом мире нет.
 var yard_neighbour: YardNeighbour = null
 var yard_bell: YardBell = null
+## Указатель двора (этап Д4): «Мурград» и «Озеро»; null — двора нет.
+var yard_signpost: YardSignpost = null
 
 
 ## Занятия первой минуты (ADR-012, этап Д3а): батут и лужа с рыбкой — клетки площадки лагеря
