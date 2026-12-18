@@ -4,7 +4,9 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## Верстак считает хост. Хост ставит клиенту верстак с сундуком и даёт ему стекло. Клиент
 ## показывает образец — E со стеклом в лапе: у хоста образец меняется, клиент видит его по
 ## записи сети. Окно образца (ADR-007, этап 0): E с пустой лапой открывает его у клиента,
-## «без образца» и стекло из списка ставит хост (InvOp.NEURON), ответ — в окне клиента.
+## «без образца» и стекло из списка ставит хост (InvOp.NEURON), ответ — в окне клиента; призма
+## из списка встаёт в очередь образцов вторым номером (очередь приходит клиенту записью сети),
+## ещё раз — уходит.
 ## Хост нанимает мастера: в сундуке пусто — клиент видит, какого припаса не
 ## хватает (подсказка и доска хозяйства); хост кладёт песок — мастер делает стекло, клиент
 ## видит счёт за смену.
@@ -54,7 +56,8 @@ func run_host() -> void:
 	await barrier("unsampled", -1, 40.0)
 	ok("хост: «без образца» из окна клиента — образец снят", bench.sample == IDs.I.NONE, DB.item_name(bench.sample))
 	await barrier("window", -1, 40.0)
-	ok("хост: стекло из окна клиента — образец снова стекло", bench.sample == IDs.I.GLASS, DB.item_name(bench.sample))
+	ok("хост: стекло из окна клиента — образец снова стекло, призма побыла в очереди и ушла", bench.sample == IDs.I.GLASS
+			and Array(bench.queue) == [IDs.I.GLASS], "%s, очередь %s" % [DB.item_name(bench.sample), str(bench.queue)])
 
 	# --- Мастер без припасов.
 	bench.hire(p0, 0)
@@ -135,6 +138,23 @@ func run_client(_i: int) -> void:
 	var back: bool = await wait_until(func() -> bool:
 		return bench.sample == IDs.I.GLASS and panel.note.contains("песок × 2"), WAIT)
 	ok("c0: стекло из списка — образец снова стекло, сказано, что нужно мастеру", gi > 0 and back, panel.note)
+	# Очередь образцов: призма встаёт вторым номером, ещё раз — уходит.
+	var pi: int = panel.choices().find(IDs.I.PRISM)
+	panel.scroll = 0
+	while pi >= 0 and not panel.cell_rect(pi).has_area() and panel.scroll < panel.max_scroll():
+		panel.scroll_by(1)
+	if pi >= 0:
+		panel.click(panel.cell_rect(pi).get_center())
+	var queued: bool = await wait_until(func() -> bool:
+		return Array(bench.queue) == [IDs.I.GLASS, IDs.I.PRISM] and panel.rank_of(IDs.I.PRISM) == 2 \
+				and panel.note.contains("под номером 2"), WAIT)
+	ok("c0: призма из списка — в очереди вторым номером: очередь пришла записью сети, номер на клетке", pi > 0 and queued,
+			"%s | %s" % [str(bench.queue), panel.note])
+	if pi >= 0:
+		panel.click(panel.cell_rect(pi).get_center())
+	var unqueued: bool = await wait_until(func() -> bool:
+		return Array(bench.queue) == [IDs.I.GLASS] and panel.note.contains("Из очереди убрано"), WAIT)
+	ok("c0: призма ещё раз — ушла из очереди", unqueued, "%s | %s" % [str(bench.queue), panel.note])
 	key_event(KEY_ESCAPE)
 	await wait(0.15)
 	var esc_up: InputEventKey = InputEventKey.new()

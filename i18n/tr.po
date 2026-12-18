@@ -13023,6 +13023,10 @@ msgid "%s на верстаке не сделать: образец — вещь
 msgstr "%s çalışma masasında yapılmaz: örnek, patiyle yapabildiğin bir eşya olmalı."
 
 #: scripts/machines/work_bench.gd
+msgid "%s — в очереди под номером %d (нужно: %s). Заказанное мастер делает раньше, остальное — по очереди."
+msgstr "%s — sırada %d. numara (gereken: %s). Usta önce siparişleri yapar, gerisini sırayla."
+
+#: scripts/machines/work_bench.gd
 msgid "[E] — выбрать образец"
 msgstr "[E] — örnek seç"
 
@@ -13033,6 +13037,10 @@ msgstr "[E] — yapıyor: %s, bugün %d"
 #: scripts/machines/work_bench.gd
 msgid "[E] — образец: %s"
 msgstr "[E] — örnek: %s"
+
+#: scripts/machines/work_bench.gd
+msgid "В очереди уже %d вещи: нажми на любую из них — она уйдёт из очереди."
+msgstr "Sırada zaten %d eşya var: birine bas, sıradan çıksın."
 
 #: scripts/machines/work_bench.gd
 msgid "Верстак ждёт котика-ниндзя"
@@ -13063,6 +13071,10 @@ msgid "Заказ выполнен: работник придёт, когда в
 msgstr "Sipariş tamam: sipariş kutusunda eşya azalınca işçi gelir."
 
 #: scripts/machines/work_bench.gd
+msgid "Из очереди убрано: %s. В очереди: %s."
+msgstr "Sıradan çıkarıldı: %s. Sırada: %s."
+
+#: scripts/machines/work_bench.gd
 msgid "Мастеру не хватает: %s"
 msgstr "Ustaya eksik: %s"
 
@@ -13083,6 +13095,10 @@ msgid "Образец снят: мастер ждёт, пока не выбер�
 msgstr "Örnek kaldırıldı: usta yenisini seçene kadar bekler."
 
 #: scripts/machines/work_bench.gd
+msgid "Образец — %s, вместо очереди. Мастеру нужно: %s — клади в сундук рядом, готовое появится там же."
+msgstr "Örnek — %s, sıranın yerine. Ustaya gereken: %s — yandaki sandığa koy, ürün de orada çıkar."
+
+#: scripts/machines/work_bench.gd
 msgid "Образец — %s."
 msgstr "Örnek — %s."
 
@@ -13093,6 +13109,14 @@ msgstr "Örnek — %s. Ustaya gereken: %s — yandaki sandığa koy, ürün de o
 #: scripts/machines/work_bench.gd
 msgid "Образца и так нет: мастер ждёт."
 msgstr "Zaten örnek yok: usta bekliyor."
+
+#: scripts/machines/work_bench.gd
+msgid "Очередь пуста: мастер ждёт, пока не выберешь образец."
+msgstr "Sıra boş: usta sen bir örnek seçene kadar bekler."
+
+#: scripts/machines/work_bench.gd
+msgid "Очередь: %s."
+msgstr "Sıra: %s."
 
 #: scripts/machines/work_bench.gd
 msgid "Работник придёт сам, когда в сундуках рядом будут припасы."
@@ -19713,12 +19737,20 @@ msgid "ВЕРСТАК — что делать мастеру"
 msgstr "ÇALIŞMA MASASI — usta ne yapsın"
 
 #: scripts/ui/sample_panel.gd
+msgid "ЛКМ — в очередь или из неё   колесо, ↑ ↓ — листать   E/ESC — закрыть"
+msgstr "Tıkla — sıraya ekle ya da çıkar   tekerlek, ↑ ↓ — kaydır   E/ESC — kapat"
+
+#: scripts/ui/sample_panel.gd
 msgid "ЛКМ — выбрать   колесо, ↑ ↓ — листать   E/ESC — закрыть"
 msgstr "Tıkla — seç   tekerlek, ↑ ↓ — kaydır   E/ESC — kapat"
 
 #: scripts/ui/sample_panel.gd
 msgid "Образца нет: мастер ждёт. Выбери, что ему делать."
 msgstr "Örnek yok: usta bekliyor. Ne yapacağını seç."
+
+#: scripts/ui/sample_panel.gd
+msgid "Очередь: %s. Сейчас: %s."
+msgstr "Sıra: %s. Şimdi: %s."
 
 #: scripts/ui/sample_panel.gd
 msgid "Сейчас тележка возит всё подряд."
@@ -19739,6 +19771,10 @@ msgstr "Şimdi: %s — malzeme: %s"
 #: scripts/ui/sample_panel.gd
 msgid "ТЕЛЕЖКА — что возить"
 msgstr "EL ARABASI — ne taşınsın"
+
+#: scripts/ui/sample_panel.gd
+msgid "Тап — в очередь или из неё   веди пальцем — листать   × — закрыть"
+msgstr "Dokun — sıraya ekle ya da çıkar   sürükle — kaydır   × — kapat"
 
 #: scripts/ui/sample_panel.gd
 msgid "Тап — выбрать   веди пальцем — листать   × — закрыть"

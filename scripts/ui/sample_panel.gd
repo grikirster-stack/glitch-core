@@ -8,6 +8,8 @@ extends Control
 ##   * сетка вещей — значок и название, нынешний образец в светлой рамке; у верстака первая
 ##     клетка — «без образца», дальше всё, что хозяин умеет делать лапками; у тележки — «всё
 ##     подряд», вещи из сундука за ней и из рюкзака (Workplace.sample_choices);
+##   * у верстака — очередь образцов (WorkBench.queue): нажал на вещь — она встала в очередь,
+##     ещё раз — ушла; на клетке вещи из очереди — её номер в углу;
 ##   * прокрутка — колесо, ↑ ↓, кнопки ▲ ▼ справа от сетки, на телефоне — вести пальцем;
 ##     вещь выбирается отпусканием: палец, который листает, вещь не выбирает;
 ##   * внизу — что сейчас делает мастер и из чего (тележка — что возит) или ответ на выбор.
@@ -161,6 +163,15 @@ func _now() -> int:
 
 func _bench() -> bool:
 	return place is WorkBench
+
+
+## Номер вещи id в очереди образцов верстака (0 — не в очереди или образец один: тогда окно
+## такое же, как до очереди; у тележки и ящика очереди нет).
+func rank_of(id: int) -> int:
+	if order_box != null or place == null or not is_instance_valid(place) or not (place is WorkBench):
+		return 0
+	var bench: WorkBench = place
+	return bench.sample_rank(id) if bench.queue.size() > 1 else 0
 
 
 func _box_ok() -> bool:
@@ -457,6 +468,12 @@ func now_line() -> String:
 	if _bench():
 		if id == IDs.I.NONE:
 			return tr("Образца нет: мастер ждёт. Выбери, что ему делать.")
+		var q: PackedInt32Array = (place as WorkBench).queue
+		if q.size() > 1:
+			var names: PackedStringArray = PackedStringArray()
+			for v in q:
+				names.append(Tr.lower(tr(DB.item_name(v))))
+			return tr("Очередь: %s. Сейчас: %s.") % [", ".join(names), Tr.lower(tr(DB.item_name(id)))]
 		var r: Dictionary = WorkBench.recipe_for(id, null)
 		if r.is_empty():
 			return tr("Сейчас: %s") % Tr.lower(tr(DB.item_name(id)))
@@ -467,6 +484,9 @@ func now_line() -> String:
 
 
 func keys_line() -> String:
+	if _bench() and order_box == null:
+		return tr("Тап — в очередь или из неё   веди пальцем — листать   × — закрыть") if UI.touch_on \
+				else tr("ЛКМ — в очередь или из неё   колесо, ↑ ↓ — листать   E/ESC — закрыть")
 	return tr("Тап — выбрать   веди пальцем — листать   × — закрыть") if UI.touch_on \
 			else tr("ЛКМ — выбрать   колесо, ↑ ↓ — листать   E/ESC — закрыть")
 
@@ -500,7 +520,7 @@ func _draw() -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, pw - 2.0 * PAD, fs, 2, C_DIM)
 	var now: int = _now()
 	for i in range(scroll * _cols, mini(_list.size(), (scroll + _rows_vis) * _cols)):
-		_draw_cell(cell_rect(i), int(_list[i]), int(_list[i]) == now, font, fs)
+		_draw_cell(cell_rect(i), int(_list[i]), int(_list[i]) == now, font, fs, rank_of(int(_list[i])))
 	_draw_bar(bs)
 	# Подвал: ответ на выбор (до двух строк) или что сейчас; ниже — клавиши.
 	var foot: float = _pr.end.y - FOOT_H + 10.0
@@ -514,12 +534,22 @@ func _draw() -> void:
 
 
 ## Клетка вещи: значок, под ним название (до LABEL_LINES строк); нынешний образец — в светлой
-## рамке.
-func _draw_cell(r: Rect2, id: int, now: bool, font: Font, fs: int) -> void:
+## рамке, вещь из очереди верстака — в рамке потоньше и с номером в углу (rank, 0 — не в очереди).
+func _draw_cell(r: Rect2, id: int, now: bool, font: Font, fs: int, rank: int = 0) -> void:
 	if not r.has_area():
 		return
 	draw_rect(r, C_BTN)
-	draw_rect(r, C_ON if now else C_EDGE * Color(1, 1, 1, 0.55), false, 3.0 if now else 1.0)
+	if now:
+		draw_rect(r, C_ON, false, 3.0)
+	elif rank > 0:
+		draw_rect(r, C_ON * Color(1, 1, 1, 0.7), false, 2.0)
+	else:
+		draw_rect(r, C_EDGE * Color(1, 1, 1, 0.55), false, 1.0)
+	if rank > 0:
+		var badge: Rect2 = Rect2(r.position + Vector2(4.0, 4.0), Vector2(20.0, 20.0))
+		draw_rect(badge, C_ON)
+		draw_string(font, Vector2(badge.position.x, badge.position.y + (badge.size.y + font.get_ascent(fs) - font.get_descent(fs)) * 0.5),
+				str(rank), HORIZONTAL_ALIGNMENT_CENTER, badge.size.x, fs, C_BG)
 	var label: String = label_of(id)
 	var line: float = font.get_height(fs)
 	var lines: int = clampi(int(round(font.get_multiline_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 6.0, fs).y

@@ -17,9 +17,17 @@ extends Workplace
 ##   * Дальний заказ: сундук рядом с верстаком стоит и у опоры канатки, а образец заказан в
 ##     ящике заказа другой станции линии — мастер делает его, пока гондоле есть что везти
 ##     (Cableway.far_orders), и кладёт готовое в этот сундук: оттуда его заберёт гондола.
-## Считает хост; клиенту — хвост net_state (образец и чего не хватает).
+##   * Очередь образцов (до QUEUE вещей): в окне нажал на вещь — она встала в очередь, нажал
+##     ещё раз — ушла. Заказанное и ещё не набранное мастер делает раньше, по порядку очереди;
+##     остальное — по кругу, по одной вещи. Так один мастер ведёт и цепочку: очередь «зеркало,
+##     стекло» — нет стекла на зеркало, он делает стекло. E с вещью в лапе ставит её одну.
+## Считает хост; клиенту — хвост net_state (образец, чего не хватает и очередь).
 
+## Хвост net_state: образец u16 · чего не хватает u16, за ними очередь — число u8 и QUEUE вещей u16.
 const NET_BENCH: int = 4
+## Сколько образцов в очереди верстака.
+const QUEUE: int = 4
+const NET_QUEUE: int = 1 + 2 * QUEUE
 const C_TOP: Color = Color("#D8A66C")
 const C_WOOD: Color = Color("#B07A48")
 const C_WOOD_D: Color = Color("#7A5230")
@@ -27,8 +35,20 @@ const C_IRON: Color = Color("#9AA4B4")
 const C_IRON_D: Color = Color("#6B7486")
 const C_PLATE: Color = Color(0.13, 0.10, 0.13, 0.88)
 
-## Образец: что делает мастер (IDs.I.NONE — не показан).
-var sample: int = IDs.I.NONE
+## Очередь образцов: что мастер делает у этого верстака, по порядку (без повторов).
+var queue: PackedInt32Array = PackedInt32Array()
+## Образец: что мастер делает сейчас, а стоит — о чём его забота (табличка, подсказка). Записать
+## в него — поставить очередь из одной вещи (IDs.I.NONE — убрать очередь).
+var sample: int = IDs.I.NONE:
+	get:
+		return _now
+	set(value):
+		_set_queue([value] if value != IDs.I.NONE else [])
+var _now: int = IDs.I.NONE
+## Хост: заказан ли нынешний образец (выбор work_why) и какой образец без заказа мастер делал в
+## прошлый раз — образцы без заказа идут по кругу.
+var _now_ordered: bool = false
+var _turn: int = IDs.I.NONE
 ## Чего сейчас не хватает в сундуке (IDs.I.NONE — всего хватает).
 var missing: int = IDs.I.NONE
 ## Хост: что мастер взял из сундука на вещь в работе ({предмет: сколько}), сколько выйдет и
@@ -152,18 +172,18 @@ func interact(p) -> void:
 	if not Net.is_authority() or p == null or not is_instance_valid(p) or not p.has_method("tell"):
 		return
 	var shown: int = _shown_by(p)
-	if shown == IDs.I.NONE or shown == sample or (owner_uid >= 0 and not mine(p)):
+	if shown == IDs.I.NONE or queue.has(shown) or (owner_uid >= 0 and not mine(p)):
 		super(p)
 		return
 	if recipe_for(shown, p).is_empty():
 		# Не образец: пока его нет — объяснить, каким он бывает; иначе E — как с пустой лапой.
-		if sample == IDs.I.NONE:
+		if queue.is_empty():
 			p.tell(Tr.pack("%s на верстаке не сделать: образец — вещь, которую ты умеешь делать лапками.", [Tr.word(DB.item_name(shown))]),
 					Color(1.0, 0.85, 0.6))
 		else:
 			super(p)
 		return
-	p.tell(set_sample_by(p, shown), Color(0.75, 1.0, 0.7))
+	p.tell(_take_only(p, shown), Color(0.75, 1.0, 0.7))
 
 
 func takes_sample() -> bool:
@@ -171,82 +191,200 @@ func takes_sample() -> bool:
 
 
 func sample_now() -> int:
-	return sample
+	return _now
+
+
+## Место вещи id в очереди: 1, 2, … (0 — её там нет). Окно рисует номер на клетке.
+func sample_rank(id: int) -> int:
+	return queue.find(id) + 1 if id != IDs.I.NONE else 0
+
+
+## Делает ли мастер вещь id — есть ли она в очереди.
+func makes(id: int) -> bool:
+	return id != IDs.I.NONE and queue.has(id)
+
+
+## Очередь словами для Tr.pack: «стекло, зеркало» — переведёт тот, кому строку покажут.
+func queue_words() -> String:
+	var words: Array = []
+	for id in queue:
+		words.append(Tr.word(DB.item_name(id), true))
+	return Tr.join(words)
 
 
 ## Окно образца: «без образца» и всё, что hero умеет делать лапками, — по порядку рецептов.
-## Образец, рецепт которого герою закрыт (поставил другой хозяин мира), — тоже в списке.
+## Образцы очереди, рецепт которых герою закрыт (поставил другой хозяин мира), — тоже в списке.
 func sample_choices(hero) -> Array:
 	var out: Array = [IDs.I.NONE]
 	for r in DB.recipes:
 		var id: int = int(r["out"])
 		if String(r.get("station", "hand")) == "hand" and not out.has(id) and DB.recipe_unlocked(r, hero):
 			out.append(id)
-	if sample != IDs.I.NONE and not out.has(sample):
-		out.insert(1, sample)
+	var at: int = 1
+	for id in queue:
+		if not out.has(id):
+			out.insert(at, id)
+			at += 1
 	return out
 
 
-## E с вещью в лапе ставит её образцом сразу: вещь делается лапками и ещё не образец.
+## E с вещью в лапе ставит её образцом сразу: вещь делается лапками и её ещё нет в очереди.
 func quick_sample(hero) -> bool:
 	var shown: int = _shown_by(hero)
-	return shown != IDs.I.NONE and shown != sample and not recipe_for(shown, hero).is_empty()
+	return shown != IDs.I.NONE and not queue.has(shown) and not recipe_for(shown, hero).is_empty()
 
 
-## Хост и одиночная: образец id — из окна или из лапы (IDs.I.NONE — снять). Образец ставит
+## Поставить очередь items (вещи, которые делаются лапками, без повторов, не больше QUEUE).
+## Нынешний образец остаётся, если он в очереди, иначе — первый в ней.
+func _set_queue(items: Array) -> void:
+	var q: PackedInt32Array = PackedInt32Array()
+	for v in items:
+		var id: int = int(v)
+		if id != IDs.I.NONE and q.size() < QUEUE and not q.has(id) and not recipe_for(id, null).is_empty():
+			q.append(id)
+	queue = q
+	if not queue.has(_now):
+		_now = queue[0] if not queue.is_empty() else IDs.I.NONE
+		missing = IDs.I.NONE
+	queue_redraw()
+
+
+## Хост и одиночная: окно образца (и клиент — командой). Вещь id, которой нет в очереди, встаёт
+## в её конец, а та, что уже в очереди, уходит из неё; IDs.I.NONE — очередь пуста. Образец ставит
 ## хозяин; годится вещь, которую он умеет делать лапками. Ответ — ключ или Tr.pack.
 func set_sample_by(p, id: int) -> String:
 	if owner_uid >= 0 and not mine(p):
 		return Tr.pack("Образец выбирает хозяин верстака — %s.", [owner_nick if owner_nick != "" else Tr.word("другой игрок")])
 	if id == IDs.I.NONE:
-		if sample == IDs.I.NONE:
+		if queue.is_empty():
 			return Tr.word("Образца и так нет: мастер ждёт.")
-		sample = IDs.I.NONE
-		missing = IDs.I.NONE
+		var many: bool = queue.size() > 1
+		_set_queue([])
 		_sound("pickup", -12.0, 0.9)
-		queue_redraw()
-		return Tr.word("Образец снят: мастер ждёт, пока не выберешь новый.")
+		return Tr.word("Очередь пуста: мастер ждёт, пока не выберешь образец.") if many \
+				else Tr.word("Образец снят: мастер ждёт, пока не выберешь новый.")
+	if queue.has(id):
+		var rest: Array = Array(queue)
+		rest.erase(id)
+		_set_queue(rest)
+		_sound("pickup", -12.0, 0.9)
+		if queue.is_empty():
+			return Tr.word("Образец снят: мастер ждёт, пока не выберешь новый.")
+		return Tr.pack("Из очереди убрано: %s. В очереди: %s.", [Tr.word(DB.item_name(id), true), queue_words()])
 	var r: Dictionary = recipe_for(id, p)
 	if r.is_empty():
 		return Tr.pack("%s на верстаке не сделать: образец — вещь, которую ты умеешь делать лапками.", [Tr.word(DB.item_name(id))])
-	sample = id
-	missing = IDs.I.NONE
+	if queue.size() >= QUEUE:
+		return Tr.pack("В очереди уже %d вещи: нажми на любую из них — она уйдёт из очереди.", [QUEUE])
+	var more: Array = Array(queue)
+	more.append(id)
+	_set_queue(more)
 	_sound("pickup", -10.0, 1.2)
 	if state == St.IDLE:
 		_timer = minf(_timer, 0.2)
-	queue_redraw()
+	if queue.size() == 1:
+		return Tr.pack("Образец — %s. Мастеру нужно: %s — клади в сундук рядом, готовое появится там же.", [
+				Tr.word(DB.item_name(id)), needs_word(r)])
+	return Tr.pack("%s — в очереди под номером %d (нужно: %s). Заказанное мастер делает раньше, остальное — по очереди.", [
+			Tr.word(DB.item_name(id)), queue.size(), needs_word(r)])
+
+
+## Хост и одиночная: E с вещью id в лапе — очередь из неё одной (как раньше: образец сразу).
+func _take_only(p, id: int) -> String:
+	if owner_uid >= 0 and not mine(p):
+		return Tr.pack("Образец выбирает хозяин верстака — %s.", [owner_nick if owner_nick != "" else Tr.word("другой игрок")])
+	var r: Dictionary = recipe_for(id, p)
+	if r.is_empty():
+		return Tr.pack("%s на верстаке не сделать: образец — вещь, которую ты умеешь делать лапками.", [Tr.word(DB.item_name(id))])
+	var many: bool = queue.size() > 1
+	_set_queue([id])
+	_sound("pickup", -10.0, 1.2)
+	if state == St.IDLE:
+		_timer = minf(_timer, 0.2)
+	if many:
+		return Tr.pack("Образец — %s, вместо очереди. Мастеру нужно: %s — клади в сундук рядом, готовое появится там же.", [
+				Tr.word(DB.item_name(id)), needs_word(r)])
 	return Tr.pack("Образец — %s. Мастеру нужно: %s — клади в сундук рядом, готовое появится там же.", [
-			Tr.word(DB.item_name(sample)), needs_word(r)])
+			Tr.word(DB.item_name(id)), needs_word(r)])
 
 
 # ------------------------------------------------------------------ РАБОТА
 
-## Дело есть, когда показан образец, в хранилищах рядом хватает припасов, а в сундуке есть
-## место под готовое. Заодно запоминает, чего не хватает (missing) — для подсказки.
-## Образец заказан в ящике заказа рядом или дальним заказом: дело есть, только пока его там
-## меньше, чем просили.
+## Дело есть, когда в очереди есть образец, для которого в хранилищах рядом хватает припасов,
+## а в сундуке есть место под готовое. Образец заказан в ящике заказа рядом или дальним заказом:
+## дело есть, только пока его там меньше, чем просили. Из очереди мастер берёт заказанное и ещё
+## не набранное — первое по порядку, а нет такого — образец без заказа, по кругу. Выбор — в
+## sample (пока вещь в работе, он не меняется); стоит — sample и missing говорят о первом по
+## очереди образце, который ждёт не заказа: чего ему не хватает или куда некуда класть.
 func work_why() -> int:
 	missing = IDs.I.NONE
-	if sample == IDs.I.NONE:
-		return Why.NO_TARGET
-	var r: Dictionary = recipe_for(sample, null)
-	if r.is_empty():
+	if queue.is_empty():
+		_pick(IDs.I.NONE, false)
 		return Why.NO_TARGET
 	if linked_chest() == null:
+		_pick(queue[0], false)
 		return Why.NO_CHEST
-	# Заказ набран — припасы мастер не трогает и чего не хватает, не спрашивает.
-	var left: int = orders_left(sample)
-	if left == 0:
+	var free: Array = []        # образцы без заказа, которые можно делать прямо сейчас
+	var stuck: Array = []       # первый образец, что стоит не из-за набранного заказа: [образец, причина, нехватка]
+	for s in queue:
+		var res: Array = _why_for(s)
+		var w: int = int(res[0])
+		if w == Why.NONE:
+			if int(res[1]) > 0:
+				_pick(s, true)
+				return Why.NONE
+			free.append(s)
+		elif w != Why.DONE and stuck.is_empty():
+			stuck = [s, w, int(res[2])]
+	if not free.is_empty():
+		_pick(_next_free(free), false)
+		return Why.NONE
+	if stuck.is_empty():
+		_pick(queue[0], false)
 		return Why.DONE
+	_pick(int(stuck[0]), false)
+	missing = int(stuck[2])
+	return int(stuck[1])
+
+
+## Нынешний образец — s (пока вещь в работе, остаётся тот, что в работе).
+func _pick(s: int, ordered: bool) -> void:
+	if _making > 0:
+		return
+	if s != _now:
+		_now = s
+		queue_redraw()
+	_now_ordered = ordered
+
+
+## Почему мастер не может делать образец s прямо сейчас: [причина (Why.NONE — может), сколько
+## его ещё ждут заказы (−1 — не заказан), чего не хватает]. Заказ набран — припасы мастер не
+## трогает и чего не хватает, не спрашивает.
+func _why_for(s: int) -> Array:
+	var r: Dictionary = recipe_for(s, null)
+	if r.is_empty():
+		return [Why.NO_TARGET, -1, IDs.I.NONE]
+	var left: int = orders_left(s)
+	if left == 0:
+		return [Why.DONE, 0, IDs.I.NONE]
 	for k in r["in"].keys():
 		if _count_near(int(k)) < int(r["in"][k]):
-			missing = int(k)
-			return Why.NOTHING
+			return [Why.NOTHING, left, int(k)]
 	if left < 0:
-		return Why.CHEST_FULL if chest_for(sample) == null else Why.NONE
-	if _want_box(sample) == null and _far_spot(sample).is_empty():
-		return Why.CHEST_FULL
-	return Why.NONE
+		return [Why.CHEST_FULL if chest_for(s) == null else Why.NONE, left, IDs.I.NONE]
+	if _want_box(s) == null and _far_spot(s).is_empty():
+		return [Why.CHEST_FULL, left, IDs.I.NONE]
+	return [Why.NONE, left, IDs.I.NONE]
+
+
+## Образцы без заказа — по кругу: следующий по очереди за тем, что мастер делал в прошлый раз.
+func _next_free(free: Array) -> int:
+	var at: int = queue.find(_turn)
+	for k in range(1, queue.size() + 1):
+		var s: int = queue[(at + k) % queue.size()]
+		if free.has(s):
+			return s
+	return int(free[0])
 
 
 ## Сколько вещи id ещё ждут заказы, которые видит мастер: ящики заказа рядом и дальний заказ —
@@ -341,13 +479,19 @@ func _go(s: int, w: int) -> void:
 
 
 func _start_trip() -> void:
+	# Образец, который больше не сделать лапками, уходит из очереди.
+	var gone: bool = false
+	for s in queue:
+		if recipe_for(s, null).is_empty():
+			gone = true
+	if gone:
+		_set_queue(Array(queue))
 	var w: int = work_why()
 	if w != Why.NONE:
-		# Образец, который больше не сделать лапками, снимается.
-		if sample != IDs.I.NONE and recipe_for(sample, null).is_empty():
-			sample = IDs.I.NONE
 		_go(St.IDLE, w)
 		return
+	if not _now_ordered:
+		_turn = sample
 	var r: Dictionary = recipe_for(sample, null)
 	# Кому вещь: ящик заказа выбираем до того, как мастер взял припасы, — они могут лежать в нём же.
 	# Рядом её не ждут — дальний заказ: вещь ляжет в сундук у опоры, обещана — ящику другой станции.
@@ -464,8 +608,11 @@ func why_short() -> String:
 
 func status_pack() -> String:
 	if worker <= 0:
-		var tail: String = Tr.pack("Образец — %s.", [Tr.word(DB.item_name(sample))]) if sample != IDs.I.NONE \
-				else Tr.word("Образец выбери заранее: E у верстака.")
+		var tail: String = Tr.word("Образец выбери заранее: E у верстака.")
+		if queue.size() > 1:
+			tail = Tr.pack("Очередь: %s.", [queue_words()])
+		elif sample != IDs.I.NONE:
+			tail = Tr.pack("Образец — %s.", [Tr.word(DB.item_name(sample))])
 		var miss: String = lacks_word()
 		var who: String = Tr.word("Работник придёт сам, когда в сундуках рядом будут припасы.") if Workers.pool_size(self) > 0 \
 				else Tr.word("Ночью расколдуй котика-ниндзя — он останется мастером.")
@@ -474,26 +621,35 @@ func status_pack() -> String:
 		return Tr.pack("Верстак: место свободно. %s %s%s", [who, tail, Tr.pack(" А пока: %s.", [miss]) if miss != "" else ""])
 	if (state == St.WORK or why == Why.NONE) and sample != IDs.I.NONE:
 		var left: int = orders_left(sample)
-		return Tr.pack("%s делает: %s (нужно: %s).%s За смену: %d.", [worker_word(), Tr.word(DB.item_name(sample), true),
+		var line: String = Tr.pack("%s делает: %s (нужно: %s).%s За смену: %d.", [worker_word(), Tr.word(DB.item_name(sample), true),
 				needs_word(recipe_for(sample, null)), Tr.pack(" По заказу — ещё %d.", [left]) if left > 0 else "", moved])
+		if queue.size() > 1:
+			return Tr.join([line, Tr.pack("Очередь: %s.", [queue_words()])], " ")
+		return line
 	return super()
 
 
-## Образец заказан в ящике заказа рядом (или дальним заказом), и заказ набран: делать тут пока
-## нечего. Читает и клиент: что лежит в ящике заказа рядом, ему приходит записью сети; дальний
-## заказ знает только хост.
+## Все образцы очереди заказаны в ящике заказа рядом (или дальним заказом), и заказы набраны:
+## делать тут пока нечего. Образец без заказа — дело про запас, заказ не «выполнен». Читает и
+## клиент: что лежит в ящике заказа рядом, ему приходит записью сети; дальний заказ знает только
+## хост.
 func order_done() -> bool:
-	return sample != IDs.I.NONE and orders_left(sample) == 0
+	if queue.is_empty():
+		return false
+	for s in queue:
+		if orders_left(s) != 0:
+			return false
+	return true
 
 
 ## Плашка ПК вмещает около 60 знаков вместе с « · [X] — забрать» (сценарий workbench).
 func logic_hint() -> String:
 	var me = Game.player
 	var shown: int = _shown_by(me)
-	if shown != IDs.I.NONE and shown != sample and (owner_uid < 0 or mine(me)) and not recipe_for(shown, me).is_empty():
+	if shown != IDs.I.NONE and not queue.has(shown) and (owner_uid < 0 or mine(me)) and not recipe_for(shown, me).is_empty():
 		return tr("[E] — образец: %s") % Tr.lower(Tr.s(DB.item_name(shown)))
 	if worker <= 0:
-		if sample == IDs.I.NONE:
+		if queue.is_empty():
 			return tr("[E] — выбрать образец")
 		var miss: String = lacks()
 		if miss != "":
@@ -578,14 +734,20 @@ func draw_plate(ci: CanvasItem, r: Rect2, lift: float) -> void:
 	if lift <= 0.0:
 		ci.draw_rect(Rect2(5.0, -9.0, 2.0, 4.0), C_PLATE)
 	ci.draw_texture_rect(tex, Rect2(r.position + Vector2(2.0, 2.0 - lift), Vector2(8.0, 8.0)), false)
+	# В очереди ещё вещи — по точке на каждую под значком.
+	for k in mini(queue.size() - 1, QUEUE - 1):
+		ci.draw_rect(Rect2(r.position + Vector2(3.0 + 2.0 * float(k), 10.0 - lift), Vector2(1.0, 1.0)), C_TOP)
 
 
 # ------------------------------------------------------------------ СОХРАНЕНИЕ И СЕТЬ
 
+## Сохранение: «sample» — нынешний образец (его читает и сборка до очереди), «queue» — очередь.
 func save_state() -> Dictionary:
 	var d: Dictionary = super()
 	if sample != IDs.I.NONE:
 		d["sample"] = sample
+	if queue.size() > 1:
+		d["queue"] = Array(queue)
 	if _making > 0:
 		d["taken"] = _taken.duplicate()
 	return d
@@ -594,7 +756,10 @@ func save_state() -> Dictionary:
 func load_state(d: Dictionary) -> void:
 	super(d)
 	var id: int = int(d.get("sample", IDs.I.NONE))
-	sample = id if not recipe_for(id, null).is_empty() else IDs.I.NONE
+	var q = d.get("queue")
+	_set_queue(q if q is Array else [id])
+	if queue.has(id):
+		_now = id
 	missing = IDs.I.NONE
 	# Работа, прерванная выходом из игры: припасы возвращаются в сундук при первой ходке.
 	_making = 0
@@ -633,26 +798,36 @@ func return_taken() -> void:
 	_taken = {}
 
 
-## Хвост после хвоста рабочего места: образец u16 · чего не хватает u16.
+## Хвост после хвоста рабочего места: образец u16 · чего не хватает u16 · очередь: число u8 и
+## QUEUE вещей u16.
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	var o: int = b.size()
-	b.resize(o + NET_BENCH)
+	b.resize(o + NET_BENCH + NET_QUEUE)
 	b.encode_u16(o, clampi(sample, 0, 0xFFFF))
 	b.encode_u16(o + 2, clampi(missing, 0, 0xFFFF))
+	b[o + NET_BENCH] = queue.size()
+	for k in QUEUE:
+		b.encode_u16(o + NET_BENCH + 1 + 2 * k, clampi(queue[k], 0, 0xFFFF) if k < queue.size() else 0)
 	return b
 
 
 func apply_net_state(b: PackedByteArray) -> int:
 	var o: int = super(b)
-	if o < 0 or b.size() < o + NET_BENCH:
+	if o < 0 or b.size() < o + NET_BENCH + NET_QUEUE:
 		return -1
 	var id: int = b.decode_u16(o)
 	var miss: int = b.decode_u16(o + 2)
 	id = id if DB.item_defs.has(id) else IDs.I.NONE
 	miss = miss if DB.item_defs.has(miss) else IDs.I.NONE
-	if id != sample or miss != missing:
-		sample = id
+	var q: PackedInt32Array = PackedInt32Array()
+	for k in mini(int(b[o + NET_BENCH]), QUEUE):
+		var v: int = b.decode_u16(o + NET_BENCH + 1 + 2 * k)
+		if DB.item_defs.has(v) and v != IDs.I.NONE and not q.has(v):
+			q.append(v)
+	if id != _now or miss != missing or q != queue:
+		queue = q
+		_now = id
 		missing = miss
 		queue_redraw()
-	return o + NET_BENCH
+	return o + NET_BENCH + NET_QUEUE
