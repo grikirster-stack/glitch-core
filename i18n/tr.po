@@ -10214,6 +10214,10 @@ msgid "Не хватает рыбок: нужно {need}, а у тебя {have}.
 msgstr "Balık yetmiyor: {need} gerek, sende {have}. Balık kedilerin görevlerinden, balıkçılıktan ve şafaklardan gelir"
 
 #: scripts/entities/player.gd
+msgid "Новый рекорд батута: %s! Прошлый — %d."
+msgstr "Yeni trambolin rekoru: %s! Önceki: %d."
+
+#: scripts/entities/player.gd
 msgid "Новый рецепт: фейерверк (уголь + цветок) — поднимет тебя в небо"
 msgstr "Yeni tarif: havai fişek (kömür + çiçek) — seni gökyüzüne çıkarır"
 
@@ -10356,6 +10360,10 @@ msgstr "Kiralama: %s — bir dakika kaldı. Kiralama standında uzatılabilir"
 #: scripts/entities/player.gd
 msgid "Пруда тут нет: рыбке нужно хотя бы %d клеток воды. Рыбка — в кошелёк."
 msgstr "Burada gölet yok: balığa en az %d kare su gerek. Balık kesene."
+
+#: scripts/entities/player.gd
+msgid "Прыжок на батуте: %s — это твой рекорд!"
+msgstr "Trambolin zıplaması: %s — bu senin rekorun!"
 
 #: scripts/entities/player.gd
 msgid "Птичий альбом собран: в нём птицы всех краёв Мурры! Салют!"
@@ -10553,6 +10561,10 @@ msgstr "%s mezarına bir çiçek koydun. Mır!"
 #: scripts/entities/player.gd
 msgid "Цветок поплыл по воде… Крылатая кошка подмигнула: %s. Желание сбудется!"
 msgstr "Çiçek suda süzüldü… Kanatlı Kedi göz kırptı: %s. Dileğin gerçekleşecek!"
+
+#: scripts/entities/player.gd
+msgid "Чем толще резина, тем выше подбросит."
+msgstr "Kauçuk ne kadar kalınsa o kadar yükseğe fırlatır."
 
 #: scripts/entities/player.gd
 msgid "Чертёж: %s"

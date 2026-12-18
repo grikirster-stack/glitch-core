@@ -10206,6 +10206,10 @@ msgid "Не хватает рыбок: нужно {need}, а у тебя {have}.
 msgstr "Ikan kurang: butuh {need}, kamu punya {have}. Ikan didapat dari tugas kucing, memancing, dan fajar"
 
 #: scripts/entities/player.gd
+msgid "Новый рекорд батута: %s! Прошлый — %d."
+msgstr "Rekor trampolin baru: %s! Sebelumnya: %d."
+
+#: scripts/entities/player.gd
 msgid "Новый рецепт: фейерверк (уголь + цветок) — поднимет тебя в небо"
 msgstr "Resep baru: kembang api (batu bara + bunga) — melontarkanmu ke langit"
 
@@ -10348,6 +10352,10 @@ msgstr "Sewa: %s — tinggal satu menit. Perpanjang di penyewaan"
 #: scripts/entities/player.gd
 msgid "Пруда тут нет: рыбке нужно хотя бы %d клеток воды. Рыбка — в кошелёк."
 msgstr "Di sini tak ada kolam: ikan butuh paling sedikit %d petak air. Ikannya masuk dompet."
+
+#: scripts/entities/player.gd
+msgid "Прыжок на батуте: %s — это твой рекорд!"
+msgstr "Lompatan trampolin: %s — itu rekormu!"
 
 #: scripts/entities/player.gd
 msgid "Птичий альбом собран: в нём птицы всех краёв Мурры! Салют!"
@@ -10545,6 +10553,10 @@ msgstr "Kamu meletakkan bunga di makam %s. Mrr!"
 #: scripts/entities/player.gd
 msgid "Цветок поплыл по воде… Крылатая кошка подмигнула: %s. Желание сбудется!"
 msgstr "Bunga mengapung di air… Kucing Bersayap mengedip: %s. Permohonanmu akan terkabul!"
+
+#: scripts/entities/player.gd
+msgid "Чем толще резина, тем выше подбросит."
+msgstr "Makin tebal karetnya, makin tinggi kamu terlontar."
 
 #: scripts/entities/player.gd
 msgid "Чертёж: %s"
