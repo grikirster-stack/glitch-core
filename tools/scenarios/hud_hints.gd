@@ -20,6 +20,11 @@ const MAX_LAG_FRAMES: int = 2
 func run() -> void:
 	var base: int = stand_in_corridor(4)   # bx+5: дальше 56 px от релея
 	clear_input()
+	# «Курсор» — далеко от героя. Иначе подсказка «ПКМ — поставить» (вещь в лапе, клетка под мышью
+	# рядом) зависит от того, где мышь оставил прошлый сценарий: hotbar_rows тапает по экрану, а тап
+	# двигает и мышь — после него проверка «вдали подсказки нет» падала. Здесь проверяют подсказки
+	# построек, а не стройку.
+	aim(Vector2(-10000.0, -10000.0))
 	var bx: int = World.beacon_cell.x
 	var hud: HUD = UI.hud
 	var gen_cell: Vector2i = Vector2i(bx + 9, base - 1)
