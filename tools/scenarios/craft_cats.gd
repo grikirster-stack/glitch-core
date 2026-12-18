@@ -201,8 +201,8 @@ func _on_desk() -> void:
 
 
 ## Клавиши окна (плейтест хозяйства, декабрь 2026: разделы переключались только кликом): ← →
-## — соседний раздел по кругу, ↓ ↑ — список на строку; героя стрелки в открытом рюкзаке не
-## двигают.
+## — соседний раздел по кругу, ↓ ↑ — выбор рецепта по строке (ADR-032: крафт без мыши), список
+## листается за выбором; героя стрелки в открытом рюкзаке не двигают.
 func _arrow_keys(cats: Array) -> void:
 	var at: Vector2 = player.global_position
 	await _tap(KEY_RIGHT)
@@ -214,10 +214,18 @@ func _arrow_keys(cats: Array) -> void:
 	ok("← → в рюкзаке — соседний раздел, по кругу", right == int(cats[1]) and back == CraftCats.ALL
 			and wrapped == int(cats.back()), "%d → %d → %d" % [right, back, wrapped])
 	panel.set_cat(CraftCats.ALL)
+	var top: int = panel.pick
 	await _tap(KEY_DOWN)
-	var down: int = panel.scroll
+	var down: int = panel.pick
 	await _tap(KEY_UP)
-	ok("↓ ↑ — список рецептов на строку", down == 1 and panel.scroll == 0, "прокрутка %d → %d" % [down, panel.scroll])
+	var up: int = panel.pick
+	var rows: int = panel.recipe_rows()
+	for i in rows:
+		await _tap(KEY_DOWN)
+	ok("↓ ↑ — выбор рецепта по строке (после ← → выбран первый); ниже видимых — список листается за выбором",
+			top == 0 and down == 1 and up == 0 and panel.listed().size() > rows and panel.pick == rows
+			and panel.scroll == 1, "выбор %d → %d → %d → %d, прокрутка %d" % [top, down, up, panel.pick, panel.scroll])
+	panel.scroll = 0
 	await wait(0.2)
 	# Шаг героя от одного нажатия — около 6 px (168 px/с за два кадра); проверяем по ходу, не по
 	# высоте: герой на полу оседает на долю пикселя.

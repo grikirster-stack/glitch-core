@@ -4454,17 +4454,38 @@ func _key(code: int) -> bool:
 		return false
 	if touch_input.has("keys") and bool(touch_input["keys"].get(code, false)):
 		return true
+	if _pad_key(code):
+		return true
 	return Input.is_key_pressed(KeyMap.physical(code))
 
 
-## Клавиша E сейчас зажата на самом деле (шов сценария, палец, клавиатура) — без «нажатий
-## за игрока» и без глушения.
+## Клавиша E сейчас зажата на самом деле (шов сценария, палец, клавиатура, кнопка X геймпада) —
+## без «нажатий за игрока» и без глушения.
 func _e_raw() -> bool:
 	if test_input.has("keys") and (test_input["keys"] as Dictionary).has(KEY_E):
 		return bool(test_input["keys"][KEY_E])
 	if touch_input.has("keys") and bool(touch_input["keys"].get(KEY_E, false)):
 		return true
+	if _pad_key(KEY_E):
+		return true
 	return Input.is_key_pressed(KeyMap.physical(KEY_E))
+
+
+## Геймпад (GamePad, docs/adr/0032-gamepad.md) — только у своего героя на этом экране: прокси
+## героя клиента на хосте и марионетка чужого героя слушают пакеты, а не геймпад хоста.
+func _pad_hero() -> bool:
+	return net_role != NetRole.PROXY and net_role != NetRole.PUPPET
+
+
+## Клавиша по смыслу code зажата на геймпаде своего героя. На лиане стик редко идёт ровно вверх:
+## пока наклон больше вверх-вниз, чем вбок, котик лезет прямо и с лианы не сходит — как с
+## джойстиком телефона (TouchControls).
+func _pad_key(code: int) -> bool:
+	if not _pad_hero() or not GamePad.pressed(code):
+		return false
+	if (code == KEY_A or code == KEY_D) and GamePad.mostly_vertical() and (on_liana() or liana_here()):
+		return false
+	return true
 
 
 ## Окно закрыли клавишей E: до её отпускания герой E не слышит (UI._input).
@@ -4495,6 +4516,9 @@ func _mouse_raw(btn: int) -> bool:
 			return bool(m[btn])
 	if touch_input.has("mouse_buttons"):
 		return bool(touch_input["mouse_buttons"].get(btn, false))
+	# Курки геймпада: RT — левая кнопка мыши, LT — правая.
+	if _pad_hero() and GamePad.mouse(btn):
+		return true
 	return Input.is_mouse_button_pressed(btn)
 
 
@@ -4908,6 +4932,10 @@ func _screen_pointer() -> Vector2:
 		return Vector2(-1.0, -1.0)
 	if touch_input.has("screen"):
 		return touch_input["screen"]
+	# Прицел геймпада — у котика, а курсор мыши спрятан и стоит где придётся (хоть на хотбаре):
+	# курки по миру он не глотает.
+	if _pad_aim():
+		return Vector2(-1.0, -1.0)
 	return get_viewport().get_mouse_position()
 
 
@@ -4922,7 +4950,14 @@ func _mouse_pos() -> Vector2:
 	if touch_input.has("mouse"):
 		var t: Vector2 = touch_input["mouse"]
 		return t
+	if _pad_aim():
+		return GamePad.aim(global_position, facing)
 	return get_global_mouse_position()
+
+
+## Целится правый стик геймпада: последним трогали геймпад (GamePad.active), а не мышь.
+func _pad_aim() -> bool:
+	return GamePad.active and _pad_hero()
 
 
 func _slash_at(mouse: Vector2) -> bool:

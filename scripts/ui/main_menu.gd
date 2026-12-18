@@ -2240,6 +2240,15 @@ func _notification(what: int) -> void:
 		go_back()
 
 
+## B геймпада (docs/adr/0032-gamepad.md) — «Назад», как у Android, но с главного экрана игра не
+## закрывается: случайное нажатие не должно выбрасывать на рабочий стол.
+func _input(event: InputEvent) -> void:
+	if GamePad.button_of(event) != JOY_BUTTON_B or current_screen == "main" or not is_visible_in_tree():
+		return
+	go_back()
+	get_viewport().set_input_as_handled()
+
+
 ## «Назад» Android (#149; application/config/quit_on_go_back = false): с сетевых экранов —
 ## как их кнопка «Назад» / «Отмена» / «Выйти», с главного — выход из игры.
 func go_back() -> void:
@@ -2468,6 +2477,10 @@ func show_screen(screen: String) -> void:
 	if screen != "main":
 		status_label.text = ""
 	_fit_menu()
+	# Играют геймпадом или клавиатурой (GamePad.nav): на новом экране фокус — на первой кнопке,
+	# иначе крестовине и стрелкам нечего двигать (кнопка прошлого экрана спряталась вместе с ним).
+	if GamePad.nav:
+		GamePad.focus_first(screens[screen])
 
 
 func _net_page(title: String) -> VBoxContainer:

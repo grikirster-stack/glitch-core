@@ -6773,6 +6773,12 @@ msgstr "Wah, bajunya bagus! Aku sendiri ingin menyulam yang seperti itu. Terima 
 msgid "Тс-с… вот это узор! В пещерах такого не видал. Спасибо!"
 msgstr "Ssst… motif yang keren! Belum pernah kulihat yang begini di gua. Terima kasih!"
 
+#. кнопки мыши так, как они стоят в подсказках: «ЛКМ» — click, «ПКМ» — right click
+#: scripts/core/game_pad.gd
+#: scripts/ui/hud.gd
+msgid "ПКМ"
+msgstr "klik kanan"
+
 #: scripts/core/herbarium.gd
 msgid "В гербарии света новый цветок: {name}. Собрано {n} из {all}."
 msgstr "Bunga baru di herbarium cahaya: {name}. Terkumpul {n} dari {all}."
@@ -14826,6 +14832,10 @@ msgid "A  D  или стрелки"
 msgstr "A  D  atau panah"
 
 #: scripts/ui/controls_help.gd
+msgid "A дважды"
+msgstr "A dua kali"
+
+#: scripts/ui/controls_help.gd
 msgid "Ctrl и колесо,  +  −"
 msgstr "Ctrl dan roda,  +  −"
 
@@ -14844,6 +14854,10 @@ msgstr "F5 dan F9"
 #: scripts/ui/controls_help.gd
 msgid "F5 или Ctrl+S,  F9"
 msgstr "F5 atau Ctrl+S,  F9"
+
+#: scripts/ui/controls_help.gd
+msgid "LB и RB"
+msgstr "LB dan RB"
 
 #: scripts/ui/controls_help.gd
 msgid "T или Enter"
@@ -14902,6 +14916,10 @@ msgid "«−» и «+»"
 msgstr "“−” dan “+”"
 
 #: scripts/ui/controls_help.gd
+msgid "Геймпад: правый курок копает, левый — ставит, правый стик — прицел."
+msgstr "Gamepad: pelatuk kanan menggali, pelatuk kiri memasang, stik kanan membidik."
+
+#: scripts/ui/controls_help.gd
 msgid "Два пальца"
 msgstr "Dua jari"
 
@@ -14942,6 +14960,22 @@ msgid "Левая кнопка мыши"
 msgstr "Tombol kiri mouse"
 
 #: scripts/ui/controls_help.gd
+msgid "Левый курок (LT)"
+msgstr "Pelatuk kiri (LT)"
+
+#: scripts/ui/controls_help.gd
+msgid "Левый стик или крестовина"
+msgstr "Stik kiri atau D-pad"
+
+#: scripts/ui/controls_help.gd
+msgid "Нажать левый стик"
+msgstr "Tekan stik kiri"
+
+#: scripts/ui/controls_help.gd
+msgid "Нажать правый стик"
+msgstr "Tekan stik kanan"
+
+#: scripts/ui/controls_help.gd
 msgid "Палец на земле"
 msgstr "Jari di tanah"
 
@@ -14964,6 +14998,14 @@ msgstr "Tombol kanan mouse"
 #: scripts/ui/controls_help.gd
 msgid "Правая — по сундуку, двери, лежанке"
 msgstr "Kanan — di peti, pintu, kasur"
+
+#: scripts/ui/controls_help.gd
+msgid "Правый курок (RT)"
+msgstr "Pelatuk kanan (RT)"
+
+#: scripts/ui/controls_help.gd
+msgid "Правый стик"
+msgstr "Stik kanan"
 
 #: scripts/ui/controls_help.gd
 msgid "Пробел дважды"
@@ -15010,6 +15052,14 @@ msgid "бежать: нажал — бежит, ещё раз — идёт"
 msgstr "lari: ketuk — lari, ketuk lagi — jalan"
 
 #: scripts/ui/controls_help.gd
+msgid "бежать; остановился — снова идёт"
+msgstr "lari; berhenti — jalan lagi"
+
+#: scripts/ui/controls_help.gd
+msgid "в окне — назад"
+msgstr "di jendela — kembali"
+
+#: scripts/ui/controls_help.gd
 msgid "вернуть свою постройку в рюкзак"
 msgstr "kembalikan bangunanmu ke ransel"
 
@@ -15054,6 +15104,10 @@ msgid "действие рядом; «держи» — терминал, раз�
 msgstr "pakai yang dekat; “tahan” — terminal, bongkar"
 
 #: scripts/ui/controls_help.gd
+msgid "действие рядом; держи — терминал, разбор"
+msgstr "pakai yang dekat; tahan — terminal, bongkar"
+
+#: scripts/ui/controls_help.gd
 msgid "действие рядом; рядом пусто — рюкзак"
 msgstr "pakai yang dekat; tak ada apa-apa — ransel"
 
@@ -15079,12 +15133,20 @@ msgid "идти"
 msgstr "jalan"
 
 #: scripts/ui/controls_help.gd
+msgid "идти; вверх — прыжок и лиана, вниз — слезть"
+msgstr "jalan; atas — lompat dan sulur, bawah — turun"
+
+#: scripts/ui/controls_help.gd
 msgid "идти; вверх — прыжок, вниз — сесть"
 msgstr "jalan; atas — lompat, bawah — duduk"
 
 #: scripts/ui/controls_help.gd
 msgid "импульс: оглушить тени; в рюкзаке — бросить"
 msgstr "denyut: bayangan linglung; di ransel — buang"
+
+#: scripts/ui/controls_help.gd
+msgid "импульс; в окне — назад"
+msgstr "denyut; di jendela — kembali"
 
 #: scripts/ui/controls_help.gd
 msgid "кисть из быстрого ряда"
@@ -15099,6 +15161,10 @@ msgid "котик запрыгнет сам"
 msgstr "kucingmu melompat sendiri"
 
 #: scripts/ui/controls_help.gd
+msgid "куда целиться: крестик у котика"
+msgstr "arah bidikan: tanda silang di dekat kucing"
+
+#: scripts/ui/controls_help.gd
 msgid "летать; часы: утро, день, ночь"
 msgstr "terbang; jam: pagi, siang, malam"
 
@@ -15109,6 +15175,10 @@ msgstr "bengkel: waktu — pagi, siang, malam"
 #: scripts/ui/controls_help.gd
 msgid "мастерская: полёт; W и S — выше и ниже"
 msgstr "bengkel: terbang; W dan S — naik dan turun"
+
+#: scripts/ui/controls_help.gd
+msgid "мастерская: полёт; стик вверх и вниз — выше и ниже"
+msgstr "bengkel: terbang; stik atas dan bawah — naik dan turun"
 
 #: scripts/ui/controls_help.gd
 msgid "навыки котика; подарок рассвета"
@@ -15163,6 +15233,10 @@ msgid "повернуть постройку под курсором"
 msgstr "putar bangunan di bawah kursor"
 
 #: scripts/ui/controls_help.gd
+msgid "поставить блок, съесть плод, открыть"
+msgstr "pasang balok, makan buah, buka"
+
+#: scripts/ui/controls_help.gd
 msgid "поставить блок, съесть плод, повернуть"
 msgstr "pasang balok, makan buah, putar"
 
@@ -15207,8 +15281,16 @@ msgid "рюкзак и все вещи: наполнить сундук"
 msgstr "ransel dan semua barang: isi peti"
 
 #: scripts/ui/controls_help.gd
-msgid "рюкзак и рецепты; закрыть — E или Esc"
-msgstr "ransel dan resep; tutup — E atau Esc"
+msgid "рюкзак; рецепт — крестовина и A"
+msgstr "ransel; resep — D-pad dan A"
+
+#: scripts/ui/controls_help.gd
+msgid "рюкзак; рецепт — ↑ ↓ и Enter; закрыть — E или Esc"
+msgstr "ransel; resep — ↑ ↓ dan Enter; tutup — E atau Esc"
+
+#: scripts/ui/controls_help.gd
+msgid "соседняя вещь в лапу"
+msgstr "pegang barang sebelah"
 
 #: scripts/ui/controls_help.gd
 msgid "сохранить, выйти и это окно"
@@ -15318,6 +15400,18 @@ msgstr "kuas kosong"
 #: scripts/ui/editor_panel.gd
 msgid "клетка %d, %d%s"
 msgstr "petak %d, %d%s"
+
+#: scripts/ui/end_screen.gd
+msgid "[A] — новая попытка"
+msgstr "[A] — coba lagi"
+
+#: scripts/ui/end_screen.gd
+msgid "[A] — остаться на планете   [Y] — новая попытка"
+msgstr "[A] — tetap di planet   [Y] — coba lagi"
+
+#: scripts/ui/end_screen.gd
+msgid "[A] — следующая глава   [Y] — заново"
+msgstr "[A] — bab berikutnya   [Y] — ulangi"
 
 #: scripts/ui/end_screen.gd
 msgid "[C] — остаться на планете   [R] — новая попытка"
@@ -16276,11 +16370,6 @@ msgstr "Hitungan mundur — tetap di dekat inti"
 msgid "ПЕРЕКЛИЧКА %d с · [G] — ответить"
 msgstr "ABSEN %d dtk · [G] — jawab"
 
-#. кнопки мыши так, как они стоят в подсказках: «ЛКМ» — click, «ПКМ» — right click
-#: scripts/ui/hud.gd
-msgid "ПКМ"
-msgstr "klik kanan"
-
 #: scripts/ui/hud.gd
 msgid "ПКМ гондолой у опоры"
 msgstr "klik kanan gondola di tiang"
@@ -16516,6 +16605,14 @@ msgstr "Resep"
 #: scripts/ui/hud.gd
 msgid "СОН Zz"
 msgstr "TIDUR Zz"
+
+#: scripts/ui/hud.gd
+msgid "СТИК"
+msgstr "STIK"
+
+#: scripts/ui/hud.gd
+msgid "СТИК ↑ ↓"
+msgstr "STIK ↑ ↓"
 
 #: scripts/ui/hud.gd
 msgid "Санки едут по снегу — найди горку"
@@ -17108,8 +17205,16 @@ msgid ". Слиток — две руды."
 msgstr ". Batangan: dua bijih."
 
 #: scripts/ui/inventory_panel.gd
+msgid "A — сделать"
+msgstr "A — buat"
+
+#: scripts/ui/inventory_panel.gd
 msgid "E / Esc — закрыть"
 msgstr "E / Esc — tutup"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Enter — сделать"
+msgstr "Enter — buat"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Q или клик мимо окна — бросить"
@@ -17146,6 +17251,10 @@ msgstr "Shift+klik — dari bilah cepat ke ransel"
 #: scripts/ui/inventory_panel.gd
 msgid "Shift+ЛКМ — хотбар/рюкзак"
 msgstr "Shift+klik — bilah cepat/ransel"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Y или B — закрыть"
+msgstr "Y atau B — tutup"
 
 #: scripts/ui/inventory_panel.gd
 msgid "«переложить» переносит стопку."
@@ -17274,6 +17383,10 @@ msgstr "Kerajinan"
 #: scripts/ui/inventory_panel.gd
 msgid "Крафт только руками."
 msgstr "Hanya buatan tangan."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Крестовина — выбрать рецепт. A — сделать."
+msgstr "D-pad — pilih resep. A — buat."
 
 #: scripts/ui/inventory_panel.gd
 msgid "ЛКМ по ячейке — положить"
@@ -17583,6 +17696,18 @@ msgid "колесо мыши — листать"
 msgstr "roda mouse — gulir"
 
 #: scripts/ui/inventory_panel.gd
+msgid "крестовина — листать"
+msgstr "D-pad — gulir"
+
+#: scripts/ui/inventory_panel.gd
+msgid "крестовина — раздел и рецепт"
+msgstr "D-pad — bagian dan resep"
+
+#: scripts/ui/inventory_panel.gd
+msgid "крестовина — рецепт, A — сделать"
+msgstr "D-pad — resep, A — buat"
+
+#: scripts/ui/inventory_panel.gd
 msgid "листай пальцем"
 msgstr "geser untuk menggulir"
 
@@ -17662,6 +17787,14 @@ msgstr "ketuk — buat"
 #: scripts/ui/inventory_panel.gd
 msgid "тап — стопка твоя"
 msgstr "ketuk — tumpukan milikmu"
+
+#: scripts/ui/inventory_panel.gd
+msgid "↑ ↓ — выбрать рецепт. Enter — сделать."
+msgstr "↑ ↓ — pilih resep. Enter — buat."
+
+#: scripts/ui/inventory_panel.gd
+msgid "↑ ↓ — рецепт, Enter — сделать"
+msgstr "↑ ↓ — resep, Enter — buat"
 
 #: scripts/ui/journal_panel.gd
 msgid " · ▲ назад"

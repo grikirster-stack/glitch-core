@@ -87,6 +87,8 @@ const C_WARN: Color = Color(1.0, 0.72, 0.35)
 const C_CHEST: Color = Color(1.0, 0.8, 0.4)
 ## Своё в сундуке соседа: рамка и лапка на ячейке (ADR-009 § 21).
 const C_MINE_CELL: Color = Color(0.55, 0.92, 0.6)
+## Рамка рецепта, выбранного клавишами или крестовиной (pick).
+const C_PICK: Color = Color(1.0, 0.86, 0.4, 0.95)
 
 var player = null    ## Игрок (без типа — во избежание цикла зависимостей).
 var chest = null     ## Открытый сундук.
@@ -101,6 +103,11 @@ var held: ItemStack:
 		_hand[0] = v
 var station_tab: int = 0            ## одна вкладка «Крафт» (#170)
 var scroll: int = 0
+## Рецепт, выбранный клавишами (↑ ↓ или крестовина геймпада, docs/adr/0032-gamepad.md): номер в
+## listed(), −1 — не выбран. Enter или A делает его — крафт без мыши. Рамка и подсказка
+## рецепта — пока ходят клавишами (_pick_on); сдвинули мышь — снова подсказка под курсором.
+var pick: int = -1
+var _pick_on: bool = false
 ## Выбранный раздел рецептов (CraftCats): в списке — только его рецепты. Окно его помнит, пока
 ## игра открыта: закрыл и открыл рюкзак — раздел тот же.
 var cat: int = CraftCats.ALL
@@ -186,6 +193,7 @@ func open(p: Player) -> void:
 	_quick_latch = false
 	_inspect = {}
 	_inv_scroll = 0
+	_pick_off()
 	_opened_frame = Engine.get_physics_frames()
 	player = p
 	chest = null
@@ -200,6 +208,7 @@ func open_chest(p: Player, c: Chest) -> void:
 	_quick_latch = false
 	_inspect = {}
 	_inv_scroll = 0
+	_pick_off()
 	_opened_frame = Engine.get_physics_frames()
 	player = p
 	chest = c
@@ -225,10 +234,17 @@ func close() -> void:
 	_quick_latch = false
 	_inspect = {}
 	_inv_scroll = 0
+	_pick_off()
 	if chest and Net.is_client():   # СЕТЬ (ADR-002): хост больше не шлёт этот сундук
 		InvOps.send(NetCodec.InvOp.CLOSE, {"cell": InvOps.cell_of(chest)})
 	visible = false
 	chest = null
+
+
+## Окно открыли или закрыли: рецепт клавишами не выбран — первое ↓ выберет верхнюю строку.
+func _pick_off() -> void:
+	pick = -1
+	_pick_on = false
 
 
 ## Открыт сундук соседа по миру (Chest.neighbour, ADR-009 § 21): положить можно, взять — только
@@ -299,6 +315,7 @@ func _gui_input(event: InputEvent) -> void:
 			_click(mb.position, true, mb.shift_pressed)
 	elif event is InputEventMouseMotion:
 		mouse_pos = (event as InputEventMouseMotion).position
+		_pick_on = false   # мышь в деле — рамка выбора клавишами гаснет, подсказка под курсором
 		queue_redraw()
 	elif event is InputEventScreenDrag:
 		var drag: InputEventScreenDrag = event
@@ -935,17 +952,21 @@ func listed() -> Array:
 	return _listed if cats_on() else _cats_src
 
 
-## Выбрать раздел: список — с начала.
+## Выбрать раздел: список — с начала. Ходят клавишами — выбран его первый рецепт: Enter или A
+## сделает его сразу.
 func set_cat(c: int) -> void:
 	cat = c
 	scroll = 0
 	_cats_sync()
+	pick = 0 if _pick_on and not listed().is_empty() else -1
 	queue_redraw()
 
 
-## Клавиши открытого окна (UI._input): ← → — соседний раздел рецептов (по кругу), ↑ ↓ — список
-## на строку, как колесо. Разделы переключались только кликом и тапом по значку (плейтест
-## хозяйства, декабрь 2026). true — клавиша окна, дальше её не отдавать.
+## Клавиши открытого окна (UI._input): ← → — соседний раздел рецептов (по кругу); ↑ ↓ — выбрать
+## рецепт (первое нажатие — верхняя строка, дальше — по строке, список листается за выбором);
+## Enter — сделать выбранный. Разделы переключались только кликом и тапом по значку (плейтест
+## хозяйства, декабрь 2026), а рецепт делался только мышью — с геймпада крафта не было
+## (ADR-032). true — клавиша окна, дальше её не отдавать.
 func key(code: int) -> bool:
 	match code:
 		KEY_LEFT, KEY_RIGHT:
@@ -953,17 +974,58 @@ func key(code: int) -> bool:
 			if cats.size() < 2:
 				return false
 			var i: int = maxi(0, cats.find(cat))
+			_pick_on = true
 			set_cat(int(cats[posmod(i + (1 if code == KEY_RIGHT else -1), cats.size())]))
 			return true
-		KEY_UP:
-			scroll = maxi(0, scroll - 1)
-			queue_redraw()
-			return true
-		KEY_DOWN:
-			scroll = mini(scroll + 1, _max_scroll())
-			queue_redraw()
-			return true
+		KEY_UP, KEY_DOWN:
+			return _pick_step(-1 if code == KEY_UP else 1)
+		KEY_ENTER, KEY_KP_ENTER:
+			return _pick_craft()
 	return false
+
+
+## Выбор рецепта на step строк. Ничего не выбрано (или список сменился) — выбрана верхняя
+## видимая строка. Список листается так, чтобы выбранная строка была видна.
+func _pick_step(step: int) -> bool:
+	var n: int = listed().size()
+	var rows: int = recipe_rows()
+	if n == 0 or rows <= 0:
+		return false
+	_pick_on = true
+	var first: int = mini(scroll, _max_scroll())
+	if pick < 0 or pick >= n:
+		pick = first
+	else:
+		pick = clampi(pick + step, 0, n - 1)
+	if pick < first:
+		scroll = pick
+	elif pick >= first + rows:
+		scroll = pick - rows + 1
+	scroll = clampi(scroll, 0, _max_scroll())
+	queue_redraw()
+	return true
+
+
+## Enter или A: сделать выбранный рецепт — то же, что клик по его строке (нехватка — строка
+## «чего не хватает»). Ничего не выбрано — сначала выбор, без крафта.
+func _pick_craft() -> bool:
+	var list: Array = listed()
+	if list.is_empty() or recipe_rows() <= 0:
+		return false
+	if pick < 0 or pick >= list.size():
+		return _pick_step(0)
+	_pick_on = true
+	_craft(list[pick])
+	queue_redraw()
+	return true
+
+
+## Выбранный клавишами рецепт сейчас на экране (рамка, подсказка): {} — нет.
+func picked_recipe() -> Dictionary:
+	var list: Array = listed()
+	if not _pick_on or pick < 0 or pick >= list.size():
+		return {}
+	return list[pick]
 
 
 ## Телефон лёжа без сундука: разделы стоят в шапке окна, слева от «осмотр», и строк у списка
@@ -1655,7 +1717,7 @@ func _draw_recipes(rx: float, origin: Vector2) -> void:
 	var first: int = mini(scroll, _max_scroll())
 	var last: int = mini(recipes.size(), first + rows)
 	for i in range(first, last):
-		_draw_recipe(_recipe_row_rect(i - first), recipes[i])
+		_draw_recipe(_recipe_row_rect(i - first), recipes[i], _pick_on and i == pick)
 	if recipes.is_empty():
 		# Пустой список ребёнку непонятен: рецепт открывается первым подбором (#171).
 		var ey: float = _recipe_row_rect(0).position.y + 22.0
@@ -1670,7 +1732,7 @@ func _draw_recipes(rx: float, origin: Vector2) -> void:
 	var range_text: String = ""
 	if recipes.size() > rows:
 		range_text = tr("%d–%d из %d · %s") % [first + 1, last, recipes.size(),
-				tr("листай пальцем") if UI.touch_on else tr("колесо мыши — листать")]
+				tr("листай пальцем") if UI.touch_on else (tr("крестовина — листать") if GamePad.active else tr("колесо мыши — листать"))]
 	if _lay == Lay.WIDE:
 		# Одна строка под списком: слева чертежи и счёт строк, справа дуги ядра.
 		var both: String = _blueprint_line()
@@ -1762,6 +1824,11 @@ func _station_line(_station: String) -> Array:
 		return [tr("клик — стопка твоя") if _lay != Lay.DESK else tr("Наведи — что это. Клик — стопка в рюкзак."), C_DIM]
 	if UI.touch_on:
 		return [tr("тап — сделать") if _lay != Lay.DESK else tr("Тап по рецепту — сделать."), C_DIM]
+	# Без мыши (ADR-032, § 2.9): чем выбрать рецепт и чем его сделать — кнопками, которыми играют.
+	if GamePad.active:
+		return [tr("крестовина — рецепт, A — сделать") if _lay != Lay.DESK else tr("Крестовина — выбрать рецепт. A — сделать."), C_DIM]
+	if _pick_on:
+		return [tr("↑ ↓ — рецепт, Enter — сделать") if _lay != Lay.DESK else tr("↑ ↓ — выбрать рецепт. Enter — сделать."), C_DIM]
 	return [tr("наведи — что нужно, клик — сделать") if _lay != Lay.DESK else tr("Наведи — что нужно. Клик — сделать."), C_DIM]
 
 
@@ -1843,6 +1910,9 @@ func _draw_bottom(origin: Vector2) -> void:
 		elif chest == null:
 			parts.append(tr("сундук: подойди и нажми E"))
 		parts.append(tr("закрыть — убрать панель"))
+	elif GamePad.active:
+		# Геймпад (ADR-032): мышью перекладывать нечем — строка о том, что делают кнопки.
+		parts = [tr("крестовина — раздел и рецепт"), tr("A — сделать"), tr("Y или B — закрыть")]
 	else:
 		parts = [tr("ЛКМ — взять/положить"), tr("ПКМ — половина")]
 		parts.append(tr("Shift+ЛКМ — переложить в сундук/инвентарь") if chest else tr("Shift+ЛКМ — хотбар/рюкзак"))
@@ -1917,15 +1987,19 @@ func _draw_slot(r: Rect2, stack: ItemStack, hotbar: bool) -> void:
 		_str(p, s, UI.FONT["small"], Color(1, 1, 1, 0.95))
 
 
-func _draw_recipe(r: Rect2, rec: Dictionary) -> void:
+## picked — строку выбрали клавишами (pick): жёлтая рамка, у готового рецепта справа — чем его
+## сделать («Enter — сделать», с геймпадом «A — сделать»).
+func _draw_recipe(r: Rect2, rec: Dictionary, picked: bool = false) -> void:
 	_tag = "recipe"
 	var out_id: int = int(rec["out"])
 	var code: String = _recipe_code(rec)
 	var can: bool = code == "ok"
 	draw_rect(r, Color(0.09, 0.11, 0.14, 0.9))
-	if r.has_point(mouse_pos) and held.is_empty():
+	if (r.has_point(mouse_pos) and held.is_empty() and not _pick_on) or picked:
 		draw_rect(r, Color(1, 1, 1, 0.05))
 	draw_rect(r, Color(0.4, 0.9, 0.5, 0.7) if can else Color(1, 1, 1, 0.15), false, 1.0)
+	if picked:
+		draw_rect(r.grow(2.0), C_PICK, false, 2.0)
 	# Вспышка после клика: зелёная — получилось, красная — нет.
 	var now: int = Time.get_ticks_msec()
 	if now < _flash_until and _flash_rec == rec:
@@ -1945,6 +2019,9 @@ func _draw_recipe(r: Rect2, rec: Dictionary) -> void:
 		"far", "none":
 			tag = tr("станок далеко") if code == "far" else tr("нет станка")
 			tag_col = C_WARN
+		"ok":
+			if picked:
+				tag = tr("A — сделать") if GamePad.active else tr("Enter — сделать")
 	var tw: float = 0.0
 	if tag != "":
 		tw = minf(_w(tag, UI.FONT["small"]), 170.0)
@@ -2270,7 +2347,13 @@ func _recipe_tooltip(rec: Dictionary) -> Array:
 	if not bare.is_empty():
 		out.append(_line(Tr.s("Не хватает: %s.") % ", ".join(PackedStringArray(bare)), C_WARN))
 	if _recipe_code(rec) == "ok":
-		out.append(_line(tr("%s — сделать: результат сразу в рюкзаке.") % (tr("Тап без «осмотра»") if UI.touch_on else tr("Клик")), C_OK))
+		# Чем сделать — тем, чем играют: тап, клик, Enter (выбрали стрелками) или A (геймпад).
+		var how_make: String = tr("Тап без «осмотра»") if UI.touch_on else tr("Клик")
+		if not UI.touch_on and GamePad.active:
+			how_make = "A"   # i18n: нет — кнопка геймпада
+		elif not UI.touch_on and _pick_on:
+			how_make = "Enter"   # i18n: нет — клавиша
+		out.append(_line(tr("%s — сделать: результат сразу в рюкзаке.") % how_make, C_OK))
 	return out
 
 
@@ -2299,7 +2382,12 @@ func _inspect_anchor() -> Vector2:
 ## и ящик запроса объясняют себя по-прежнему (так же молчит значок раздела, _hover_target).
 ## Кнопки числа «−» и «+» жмут по нескольку раз подряд: что вышло, говорит строка внизу окна.
 func _tip_target() -> Dictionary:
-	var target: Dictionary = _hover_target()
+	# Рецепт выбран клавишами или крестовиной — подсказка про него (что нужно, чего не хватает),
+	# а не про то, что под курсором: с геймпадом курсор спрятан и стоит где придётся.
+	var chosen: Dictionary = picked_recipe()
+	if not chosen.is_empty():
+		return {"kind": "recipe", "rec": chosen, "picked": true}
+	var target: Dictionary = {} if GamePad.active else _hover_target()
 	if UI.touch_on and String(target.get("kind", "")) in ["inv", "chest", "recipe", "num"]:
 		target = {}
 	if target.is_empty() and not _inspect.is_empty():
@@ -2334,6 +2422,8 @@ func _draw_tooltip() -> void:
 	if pos.y + box_size.y > size.y - 4.0:
 		pos.y = anchor.y - box_size.y - 10.0
 	pos.y = maxf(pos.y, 4.0)
+	if bool(target.get("picked", false)):
+		pos = _pick_tip_pos(box_size)
 	var box: Rect2 = Rect2(pos, box_size)
 	draw_rect(box, Color(0.04, 0.05, 0.08, 0.97))
 	draw_rect(box, Color(0.45, 0.8, 1.0, 0.8), false, 1.0)
@@ -2347,6 +2437,17 @@ func _draw_tooltip() -> void:
 		y += LH
 	if text_audit != null:
 		text_audit.append({"text": "<подсказка>", "full": "", "rect": box, "box": Rect2(Vector2.ZERO, size), "tag": "tip_box"})   # i18n: нет
+
+
+## Подсказка выбранного клавишами рецепта — слева от его строки, вровень с ней: строки ниже
+## остаются видны, по ним дальше ходят. Слева места нет — справа.
+func _pick_tip_pos(box_size: Vector2) -> Vector2:
+	var row: Rect2 = _recipe_row_rect(clampi(pick - mini(scroll, _max_scroll()), 0, maxi(0, recipe_rows() - 1)))
+	var pos: Vector2 = Vector2(row.position.x - box_size.x - 8.0, row.position.y)
+	if pos.x < 4.0:
+		pos.x = minf(row.end.x + 8.0, size.x - box_size.x - 4.0)
+	pos.y = clampf(pos.y, 4.0, maxf(4.0, size.y - box_size.y - 4.0))
+	return pos
 
 
 # ---------------------------------------------------------------- СОСТОЯНИЕ РЕЦЕПТА
@@ -2655,6 +2756,8 @@ func _click(pos: Vector2, right: bool, shift: bool = false) -> void:
 	var first: int = mini(scroll, _max_scroll())
 	for i in range(first, mini(recipes.size(), first + recipe_rows())):
 		if _recipe_row_rect(i - first).has_point(pos):
+			pick = i   # дальше ↑ ↓ пойдут от этой строки
+			_pick_on = false
 			if String(_inspect.get("kind", "")) == "armed":
 				_inspect = {"kind": "recipe", "rec": recipes[i]}
 			else:
