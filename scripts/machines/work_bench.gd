@@ -14,6 +14,9 @@ extends Workplace
 ##   * Образец заказан в ящике заказа рядом (OrderBox) — мастер делает ровно под заказ и
 ##     встаёт: «заказ выполнен». Готовое кладёт в этот ящик. Вещь рядом не заказана —
 ##     делает про запас, как раньше.
+##   * Дальний заказ: сундук рядом с верстаком стоит и у опоры канатки, а образец заказан в
+##     ящике заказа другой станции линии — мастер делает его, пока гондоле есть что везти
+##     (Cableway.far_orders), и кладёт готовое в этот сундук: оттуда его заберёт гондола.
 ## Считает хост; клиенту — хвост net_state (образец и чего не хватает).
 
 const NET_BENCH: int = 4
@@ -37,6 +40,10 @@ var _make_id: int = IDs.I.NONE
 ## Хост: ящик заказа, которому обещана вещь в работе (клетка; _for_n = 0 — никому).
 var _for_cell: Vector2i = Vector2i.ZERO
 var _for_n: int = 0
+## Хост: вещь в работе — по дальнему заказу: готовое ляжет в этот сундук у опоры канатки
+## (NO_CELL — заказ рядом или про запас).
+const NO_CELL: Vector2i = Vector2i(-99999, -99999)
+var _far_cell: Vector2i = NO_CELL
 
 
 func _init() -> void:
@@ -216,7 +223,8 @@ func set_sample_by(p, id: int) -> String:
 
 ## Дело есть, когда показан образец, в хранилищах рядом хватает припасов, а в сундуке есть
 ## место под готовое. Заодно запоминает, чего не хватает (missing) — для подсказки.
-## Образец заказан в ящике заказа рядом: дело есть, только пока его там меньше, чем просили.
+## Образец заказан в ящике заказа рядом или дальним заказом: дело есть, только пока его там
+## меньше, чем просили.
 func work_why() -> int:
 	missing = IDs.I.NONE
 	if sample == IDs.I.NONE:
@@ -227,16 +235,71 @@ func work_why() -> int:
 	if linked_chest() == null:
 		return Why.NO_CHEST
 	# Заказ набран — припасы мастер не трогает и чего не хватает, не спрашивает.
-	var left: int = order_left(sample)
+	var left: int = orders_left(sample)
 	if left == 0:
 		return Why.DONE
 	for k in r["in"].keys():
 		if _count_near(int(k)) < int(r["in"][k]):
 			missing = int(k)
 			return Why.NOTHING
-	if (left > 0 and _want_box(sample) == null) or (left < 0 and chest_for(sample) == null):
+	if left < 0:
+		return Why.CHEST_FULL if chest_for(sample) == null else Why.NONE
+	if _want_box(sample) == null and _far_spot(sample).is_empty():
 		return Why.CHEST_FULL
 	return Why.NONE
+
+
+## Сколько вещи id ещё ждут заказы, которые видит мастер: ящики заказа рядом и дальний заказ —
+## ящики других станций линии канатки, у опоры которой стоит сундук верстака. −1 — вещь никто
+## не заказывал: мастер делает её про запас, как раньше. Дальний заказ знает только хост.
+func orders_left(id: int) -> int:
+	var near: int = order_left(id)
+	var far: Array = _far(id)
+	if far.is_empty():
+		return near
+	return maxi(0, near) + int(far[2])
+
+
+## Дальний заказ вещи id: [сундук у опоры канатки рядом с верстаком, где под неё есть место
+## (null — места нет), ящики заказа других станций линии, сколько им ещё везти]
+## (Cableway.far_orders); [] — дальнего заказа нет. Сундук — ближний к верстаку. У клиента
+## всегда []: что лежит в сундуках и что обещали мастера, знает хост.
+func _far(id: int) -> Array:
+	var cw: Cableway = World.cableway
+	if id == IDs.I.NONE or cw == null or cw.links.is_empty() or Net.is_client():
+		return []
+	var near: Array = order_boxes(id)
+	var found: Array = []
+	var station: Vector2i = NO_CELL
+	for m in chests():
+		if m is OrderBox:
+			continue
+		var s: Vector2i = cw.station_near((m as Chest).cell)
+		if s.x < 0 or (not found.is_empty() and (s != station or not chest_room(m, id))):
+			continue
+		# Гондола возит из сундука только хозяину заказа или из ничьего — спрашиваем про каждый сундук.
+		var far: Array = cw.far_orders(m, s, id, near)
+		if far.is_empty():
+			continue
+		if found.is_empty():
+			found = [null, far[0], int(far[1])]
+			station = s
+		if chest_room(m, id):
+			found[0] = m
+			break
+	return found
+
+
+## Куда класть вещь id по дальнему заказу: [сундук у опоры, ящик заказа, которому её обещать];
+## [] — дальний заказ набран, его нет или в сундуке у опоры нет места.
+func _far_spot(id: int) -> Array:
+	var far: Array = _far(id)
+	if far.is_empty() or far[0] == null or int(far[2]) <= 0:
+		return []
+	for b in far[1]:
+		if (b as OrderBox).wants(id) > 0:
+			return [far[0], b]
+	return []
 
 
 ## Ближний ящик заказа рядом, где вещь id ждут и где под неё есть место (null — такого нет).
@@ -273,6 +336,7 @@ func _go(s: int, w: int) -> void:
 	if state == St.WORK and s != St.WORK and _making > 0:
 		_unpromise()
 		_making = 0
+		_far_cell = NO_CELL
 	super(s, w)
 
 
@@ -286,7 +350,14 @@ func _start_trip() -> void:
 		return
 	var r: Dictionary = recipe_for(sample, null)
 	# Кому вещь: ящик заказа выбираем до того, как мастер взял припасы, — они могут лежать в нём же.
+	# Рядом её не ждут — дальний заказ: вещь ляжет в сундук у опоры, обещана — ящику другой станции.
 	var box: OrderBox = _want_box(sample)
+	_far_cell = NO_CELL
+	if box == null:
+		var spot: Array = _far_spot(sample)
+		if not spot.is_empty():
+			_far_cell = (spot[0] as Chest).cell
+			box = spot[1]
 	_taken = {}
 	for k in r["in"].keys():
 		_take_near(int(k), int(r["in"][k]))
@@ -320,13 +391,21 @@ func _midway() -> void:
 	_sound("pickup", -16.0, 0.8)
 
 
-## Вещь готова: в ящик заказа, где её ждут, иначе — в сундуки рядом, ближние первыми; сундуки
-## сняли или они полны — на землю у верстака.
+## Вещь готова: по дальнему заказу — в сундук у опоры канатки, откуда её заберёт гондола; иначе —
+## в ящик заказа, где её ждут, и в сундуки рядом, ближние первыми; сундуки сняли или они полны —
+## на землю у верстака.
 func _finish_trip() -> void:
 	if _making <= 0:
 		return
 	_unpromise()
-	var left: int = stow_near(_make_id, _making)
+	var left: int = _making
+	var far = World.machines.get(_far_cell)
+	_far_cell = NO_CELL
+	if far != null and is_instance_valid(far) and far is Chest and not (far is OrderBox) and chests().has(far):
+		left = stow(far, _make_id, left)
+		if left != _making:
+			InvOps.chest_changed(far)
+	left = stow_near(_make_id, left)
 	if left > 0:
 		put_out(_make_id, left, global_position + Vector2(0.0, -6.0))
 	_count(_making)
@@ -394,16 +473,17 @@ func status_pack() -> String:
 			who = Tr.word("Заказ выполнен: работник придёт, когда вещи в ящике заказа станет меньше.")
 		return Tr.pack("Верстак: место свободно. %s %s%s", [who, tail, Tr.pack(" А пока: %s.", [miss]) if miss != "" else ""])
 	if (state == St.WORK or why == Why.NONE) and sample != IDs.I.NONE:
-		var left: int = order_left(sample)
+		var left: int = orders_left(sample)
 		return Tr.pack("%s делает: %s (нужно: %s).%s За смену: %d.", [worker_word(), Tr.word(DB.item_name(sample), true),
 				needs_word(recipe_for(sample, null)), Tr.pack(" По заказу — ещё %d.", [left]) if left > 0 else "", moved])
 	return super()
 
 
-## Образец заказан в ящике заказа рядом, и заказ набран: делать тут пока нечего. Читает и
-## клиент: что лежит в ящике заказа, ему приходит записью сети.
+## Образец заказан в ящике заказа рядом (или дальним заказом), и заказ набран: делать тут пока
+## нечего. Читает и клиент: что лежит в ящике заказа рядом, ему приходит записью сети; дальний
+## заказ знает только хост.
 func order_done() -> bool:
-	return sample != IDs.I.NONE and order_left(sample) == 0
+	return sample != IDs.I.NONE and orders_left(sample) == 0
 
 
 ## Плашка ПК вмещает около 60 знаков вместе с « · [X] — забрать» (сценарий workbench).
