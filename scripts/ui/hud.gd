@@ -3682,6 +3682,41 @@ func _combat_grab_top(h: float) -> float:
 	return top
 
 
+## Где встать рамке стрелки цели br (у края экрана в сторону цели dir). Рамка не ложится на
+## хотбар, карточку, плашку и отсчёт, а на телефоне — и на джойстик с кнопками. Край занят, а
+## цель больше внизу или вверху, чем сбоку, — рамка встаёт у бокового края со стороны цели и
+## идёт вдоль него, пока не найдёт место (не дальше середины экрана). Не нашлось — к центру
+## по направлению на цель. Раньше она отходила только от джойстика и кнопок и закрывала первую
+## ячейку хотбара, а отодвинутая к центру — крыльцо с Пушком у котика под ногами (плейтест
+## двора на телефоне, декабрь 2026).
+func _arrow_place(br: Rect2, dir: Vector2) -> Rect2:
+	var grabs: Array = _grab_circles() if UI.touch_on else []
+	var blocks: Array = arrow_blocks()
+	if not _arrow_busy(br, grabs, blocks):
+		return br
+	if absf(dir.y) > absf(dir.x) * 0.5:
+		var x: float = PAD if dir.x <= 0.0 else size.x - PAD - br.size.x
+		var side: Rect2 = Rect2(Vector2(x, br.position.y), br.size)
+		var step_y: float = -8.0 if dir.y > 0.0 else 8.0
+		for k in CARD_ARROW_NUDGES:
+			var inside: bool = side.position.y >= PAD and side.end.y <= size.y - PAD
+			var half: bool = side.position.y >= size.y * 0.4 if dir.y > 0.0 else side.end.y <= size.y * 0.6
+			if not inside or not half:
+				break
+			if not _arrow_busy(side, grabs, blocks):
+				return side
+			side.position.y += step_y
+	var step: int = 0
+	while step < CARD_ARROW_NUDGES and _arrow_busy(br, grabs, blocks):
+		br.position -= dir * 8.0
+		step += 1
+	return br
+
+
+func _arrow_busy(r: Rect2, grabs: Array, blocks: Array) -> bool:
+	return _hits_grab(r.grow(4.0), grabs) or _hits_rects(r.grow(4.0), blocks)
+
+
 ## Блоки раскладки, на которые не ложится рамка стрелки цели: хотбар, карточка, плашка, отсчёт.
 func arrow_blocks() -> Array:
 	var out: Array = []
@@ -6496,15 +6531,7 @@ func _draw_card_arrow() -> void:
 	var bw: float = num_w + (CARD_ARROW_ICON + 6.0 if tex != null else 0.0)
 	var br: Rect2 = Rect2(tip - Vector2(bw, box) * 0.5, Vector2(bw, box))
 	br.position.x = clampf(br.position.x, PAD, maxf(PAD, size.x - PAD - bw))
-	# Рамка не ложится на хотбар, карточку, плашку и отсчёт, а на телефоне — и на джойстик с
-	# кнопками: отодвигаем её от края к центру экрана. Раньше от хотбара она не отходила: цель
-	# внизу (котик на макушке Большого дерева) — рамка закрывала первую ячейку хотбара.
-	var grabs: Array = _grab_circles() if UI.touch_on else []
-	var blocks: Array = arrow_blocks()
-	var step: int = 0
-	while step < CARD_ARROW_NUDGES and (_hits_grab(br.grow(4.0), grabs) or _hits_rects(br.grow(4.0), blocks)):
-		br.position -= dir * 8.0
-		step += 1
+	br = _arrow_place(br, dir)
 	_mark.draw_rect(br, C_PLATE)
 	_mark.draw_rect(br, C_INTERACT, false, 2.0)
 	# Носик стрелки — маленький квадрат со стороны цели.

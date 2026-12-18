@@ -70,9 +70,12 @@ func _arrow_follows(hud: HUD) -> void:
 	var free: bool = hud.card_arrow_dist > 0
 	for b in hud.arrow_blocks():
 		free = free and not hud.card_arrow_rect.intersects(b)
-	ok("цель внизу — рамка стрелки не ложится на хотбар, карточку и плашку", free
-			and Rect2(Vector2.ZERO, hud.size).grow(0.5).encloses(hud.card_arrow_rect),
-			"%s, блоки %s" % [str(hud.card_arrow_rect), str(hud.arrow_blocks())])
+	var ar: Rect2 = hud.card_arrow_rect
+	var at_side: bool = ar.position.x <= HUD.PAD + 1.0 or ar.end.x >= hud.size.x - HUD.PAD - 1.0
+	ok("цель внизу — рамка стрелки у бокового края, не на хотбаре, карточке и плашке и не у котика под ногами",
+			free and at_side and ar.position.y >= hud.size.y * 0.4
+			and Rect2(Vector2.ZERO, hud.size).grow(0.5).encloses(ar),
+			"%s, блоки %s" % [str(ar), str(hud.arrow_blocks())])
 	hud.card_at = side
 	await _frames(hud, 3)
 	# Под открытым рюкзаком стрелка прячется.
