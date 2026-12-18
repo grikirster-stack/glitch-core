@@ -1073,7 +1073,7 @@ func spawn_slash(world_pos: Vector2) -> void:
 ## звук в точке (Sfx.play_at — тише с расстоянием), уведомление, эффект в мире, удар
 ## по своему герою. Обработчик ставит NetPlayers; свой герой — player (bind).
 const NET_EVENT_LOG: int = 64
-## Последние принятые события {type, pos, sound | text | kind} — для сценариев mp_*.
+## Последние принятые события {type, pos, sound | text | kind и arg} — для сценариев mp_*.
 var net_events: Array = []
 
 
@@ -1095,6 +1095,7 @@ func net_event(_sender: int, payload: PackedByteArray) -> void:
 			Net.heard_notice(String(e["text"]))   # запрет входа: эта же причина останется в меню
 		NetCodec.Ev.FX:
 			rec["kind"] = int(e["kind"])
+			rec["arg"] = int(e["arg"])
 			NetPlayers.play_fx(int(e["kind"]), e["pos"], int(e["arg"]))
 		NetCodec.Ev.HIT:
 			if player != null:

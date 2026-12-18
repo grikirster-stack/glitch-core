@@ -323,6 +323,7 @@ func _physics_process(delta: float) -> void:
 		_tick_ski_records(dt)
 	if net_role == NetRole.PROXY:
 		boost_t = maxf(0.0, boost_t - dt)   # свой и владелец гасят рывок в _glide
+		_tick_rubber_echo(dt)
 	_tick_firework_trail(dt)
 
 	_tick_lava(dt)
@@ -2440,8 +2441,11 @@ var last_ceil_bounce: float = 0.0
 ## Сколько отскоков подряд, не вставая на землю, и сколько раз отбросила резиновая стена (сценарии).
 var bounce_chain: int = 0
 var wall_bounces: int = 0
-## Хост: сколько отскоков героя клиента его прокси пересказал остальным (_rubber_echo; сценарии).
+## Хост: сколько отскоков героя клиента его прокси пересказал остальным (_rubber_echo; сценарии),
+## из них — от резиновой стены и от резинового потолка (_tick_rubber_echo).
 var rubber_echoes: int = 0
+var rubber_echo_walls: int = 0
+var rubber_echo_ceils: int = 0
 ## Отскочил от резиновой стены: столько секунд ещё летит сам (руль к этой стене не слушается),
 ## с какой она стороны (−1 / 1) и пауза до следующего отскока от стены — в щели шириной в
 ## клетку котик иначе дрожал бы между стенками.
@@ -2452,8 +2456,14 @@ var _wall_cd: float = 0.0
 var _bounce_air: bool = false
 var _rubber_tip_told: bool = false
 ## Прокси на хосте видит отскок героя клиента с опозданием на пакет ввода: резину под ним
-## ищем на столько px ниже ступней (отскок 749 px/с за пакет — до 38 px).
+## ищем на столько px ниже ступней (отскок 749 px/с за пакет — до 38 px), стену — сбоку,
+## потолок — над головой.
 const RUBBER_PROXY_REACH: float = 44.0
+## Прокси на хосте: скорость и место героя клиента кадром раньше — по ним видно отскок от
+## резиновой стены и потолка (_tick_rubber_echo) — и пауза до следующего «бойнга» от стены.
+var _echo_vel: Vector2 = Vector2.ZERO
+var _echo_pos: Vector2 = Vector2.INF
+var _echo_wall_cd: float = 0.0
 
 
 ## Стоит ли герой на прыгучем блоке (под серединой или под краем ступни).
@@ -2567,6 +2577,35 @@ func _rubber_ceiling() -> bool:
 		if DB.tile_rubber(World.get_tile_v(World.world_to_cell(Vector2(global_position.x + dx, y)))):
 			return true
 	return false
+
+
+## Резиновая стена сбоку dir (−1 / 1) на высоте головы не дальше reach px от бока: x её грани.
+## INF — стены там нет или первая с этой стороны не резина. Так прокси хоста ищет стену, от
+## которой герой клиента уже отлетел (_tick_rubber_echo).
+func _rubber_wall_x(dir: int, reach: float) -> float:
+	var c: Vector2i = World.world_to_cell(global_position + Vector2(float(dir) * (body.x * 0.5 + 2.0), -body.y * 0.4))
+	for k in int(ceil(maxf(0.0, reach - 2.0) / float(World.TILE))) + 1:
+		if World.is_solid_cell(c):
+			if not DB.tile_rubber(World.get_tile_v(c)):
+				return INF
+			return float((c.x if dir > 0 else c.x + 1) * World.TILE)
+		c.x += dir
+	return INF
+
+
+## Резиновый потолок над головой не дальше reach px: y его нижней грани. INF — потолка нет или
+## первая клетка над головой не резина.
+func _rubber_ceiling_y(reach: float) -> float:
+	var steps: int = int(ceil(maxf(0.0, reach - 2.0) / float(World.TILE)))
+	for dx in [0.0, -body.x * 0.35, body.x * 0.35]:
+		var c: Vector2i = World.world_to_cell(global_position + Vector2(dx, -body.y * 0.5 - 2.0))
+		for k in steps + 1:
+			if World.is_solid_cell(c):
+				if DB.tile_rubber(World.get_tile_v(c)):
+					return float((c.y + 1) * World.TILE)
+				break
+			c.y -= 1
+	return INF
 
 
 ## Влетел боком в резиновую стену со стороны dir: отбрасывает назад, RUBBER_WALL_FLY секунд
@@ -9282,16 +9321,47 @@ func _fx(kind: int, pos: Vector2, arg: int = 0) -> void:
 
 ## Отскок героя клиента от резины, как его видит прокси на хосте: «бойнг» и брызги — хосту
 ## и остальным клиентам рядом. Владельцу не шлём: его герой отскочил у него, и он всё это
-## уже слышал и видел (_rubber_fx).
-func _rubber_echo(at: Vector2, power: float) -> void:
+## уже слышал и видел (_rubber_fx). side — куда летят брызги (NetPlayers.rubber_side).
+func _rubber_echo(at: Vector2, power: float, side: int = 0) -> void:
 	var p: float = clampf(power, 0.0, 1.0)
 	var volume: float = -9.0 + 5.0 * p
 	var pitch: float = lerpf(1.25, 0.85, p)
 	rubber_echoes += 1
 	Sfx.play_at("boing", at, volume, pitch)
-	NetPlayers.play_fx(NetCodec.Fx.RUBBER, at, 0)
+	NetPlayers.play_fx(NetCodec.Fx.RUBBER, at, side)
 	NetPlayers.send_sound(at, "boing", volume, pitch, peer_id)
-	NetPlayers.send_fx(NetCodec.Fx.RUBBER, at, 0, peer_id)
+	NetPlayers.send_fx(NetCodec.Fx.RUBBER, at, side, peer_id)
+
+
+## Прокси на хосте: отскок героя клиента от резиновой стены и потолка (от пола — _tick_fall).
+## Видно его только по пакетам ввода: летел в стену (в потолок) не медленнее RUBBER_WALL_MIN
+## (RUBBER_CEIL_MIN), а со следующим пакетом летит прочь хотя бы вполовину самого слабого
+## отскока — и эта резина рядом. Лапами так быстро не развернуться (ACCEL), и вершина обычного
+## прыжка так резко вниз не тянет (GRAVITY). Тон и брызги — как у владельца (_wall_bounce и
+## отскок от потолка в _integrate).
+func _tick_rubber_echo(dt: float) -> void:
+	_echo_wall_cd = maxf(0.0, _echo_wall_cd - dt)
+	var was: Vector2 = _echo_vel
+	var from: Vector2 = _echo_pos
+	_echo_vel = vel
+	_echo_pos = global_position
+	# Больше 6 клеток за кадр — телепорт, как в _tick_fall.
+	if dead or not from.is_finite() or global_position.distance_to(from) > 96.0 or indoors() or gliding or flying \
+			or climbing or _liana_hold or riding >= 0 or net_ride:
+		return
+	if was.y <= -Balance.RUBBER_CEIL_MIN and vel.y >= Balance.RUBBER_CEIL_MIN * Balance.RUBBER_CEIL_K * 0.5:
+		var top: float = _rubber_ceiling_y(RUBBER_PROXY_REACH)
+		if top < INF:
+			rubber_echo_ceils += 1
+			_rubber_echo(Vector2(global_position.x, top), 0.3, NetPlayers.rubber_side(Vector2.DOWN))
+	var dir: int = 1 if was.x > 0.0 else -1
+	if absf(was.x) >= Balance.RUBBER_WALL_MIN and _echo_wall_cd <= 0.0 \
+			and vel.x * float(dir) <= -Balance.RUBBER_WALL_MIN * Balance.RUBBER_WALL_K * 0.5:
+		var face: float = _rubber_wall_x(dir, RUBBER_PROXY_REACH)
+		if face < INF:
+			_echo_wall_cd = Balance.RUBBER_WALL_GAP
+			rubber_echo_walls += 1
+			_rubber_echo(Vector2(face, global_position.y), 0.45, NetPlayers.rubber_side(Vector2(-float(dir), -0.3)))
 
 
 ## Пинок друга по мячику (ADR-029 § 18): прокси шлёт владельцу удар без оглушения — у владельца

@@ -12,17 +12,30 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## Звук и брызги отскока: свой отскок каждый слышит сам. Отскок героя клиента его прокси
 ## пересказывает хосту и остальным (Player._rubber_echo), а владельцу обратно не шлёт; отскок
 ## своего героя хоста клиент получает событием — «бойнг» и брызги (NetCodec.Fx.RUBBER).
+##
+## Правее батутов — комната: пол каменный, над его началом резиновый потолок, в конце
+## резиновая стена. Второй клиент стоит в ней с самого начала и слушает: отскок товарища от
+## батута, от потолка и от стены приходит ему событием, брызги летят от резины. От стены и
+## потолка отскок хост узнаёт по пакетам ввода (Player._tick_rubber_echo); разворот лапами у
+## самой стены — не отскок, его хост не пересказывает.
 
-const R: int = 34          ## ряд батутов
+const R: int = 34          ## ряд батутов и пол комнаты
 const DROP: int = 30       ## клеток падения
 const HOST_DROP: int = 8   ## с такой высоты на батут падает свой герой хоста
 ## После отскока: событие хоста, если бы он вернул его владельцу, успело бы дойти.
 const GRACE: float = 0.6
+const ROOM: int = 20       ## комната — на столько клеток правее первого батута
+const ROOM_W: int = 11     ## от начала пола до резиновой стены, клеток
+const CEIL_UP: int = 4     ## резиновый потолок — на столько рядов выше пола: над головой 26 px
+## Разворот лапами за столько px до стены: котик тормозит за 9 px и стены не касается.
+const TURN_GAP: float = 24.0
+## Барьеры после «built»: клиент без плана проходит их молча.
+const LATER: Array = ["fell", "pump", "pumped", "host_jump", "host_jumped", "room", "turned", "ceil", "walled", "done"]
 
 
 func run_host() -> void:
-	ok("хост + клиент вошли", await wait_players(1 + clients, 45.0))
-	ok("прокси клиента с вводом", await wait_proxies(clients, 10.0))
+	ok("хост + клиенты вошли", await wait_players(1 + clients, 45.0))
+	ok("прокси клиентов с вводом", await wait_proxies(clients, 10.0))
 	await barrier("in")
 	var p0: Player = hero_of(0)
 	if p0 == null:
@@ -30,16 +43,31 @@ func run_host() -> void:
 		return
 	Game.time_of_day = 0.3
 	var x0: int = clampi(World.world_to_cell(World.spawn_point).x + 34, 20, World.W - 60)
+	var xr: int = x0 + ROOM
 	for y in range(0, R + 6):
-		for x in range(x0 - 4, x0 + 16):
+		for x in range(x0 - 4, xr + ROOM_W + 4):
 			World.set_tile(x, y, IDs.T.AIR)
 	for k in 3:
 		World.set_tile(x0 + k, R, IDs.T.RUBBER)
 		for n in 3:
 			World.set_tile(x0 + 9 + k, R + n, IDs.T.RUBBER)
-	share_put("rubber", [x0, R])
+	# Комната: пол — камень, потолок над его началом и стена в конце — резина.
+	for x in range(xr - 1, xr + ROOM_W + 1):
+		World.set_tile(x, R, IDs.T.STONE)
+	for x in range(xr + 1, xr + 5):
+		World.set_tile(x, R - CEIL_UP, IDs.T.RUBBER)
+	for y in range(R - 8, R):
+		World.set_tile(xr + ROOM_W, y, IDs.T.RUBBER)
+	share_put("rubber", [x0, R, xr])
 	await wait(0.5)
 	var top: float = float(R * World.TILE)
+	# Слушатели — клиенты 1… — стоят в комнате с самого начала.
+	for i in range(1, clients):
+		var o: Player = hero_of(i)
+		var placed: bool = false
+		if o != null:
+			placed = await _put(o, Vector2(float(xr * World.TILE) + 8.0, top - 11.5))
+		ok("c%d стоит в комнате и слушает" % i, placed)
 	p0.invuln = 0.0
 	p0.hp = p0.max_hp()
 	p0.last_fall_damage = 0.0
@@ -86,6 +114,24 @@ func run_host() -> void:
 	var mine: bool = await wait_until(func() -> bool: return player.last_bounce > 0.0, 8.0)
 	ok("хост: свой котик отскочил от батута", mine, "отскок %.0f px/с" % player.last_bounce)
 	await barrier("host_jumped", -1, 20.0)
+	# 4. Резиновые потолок и стена: отскок героя клиента от них прокси тоже пересказывает, а
+	# разворот лапами у стены — нет (Player._tick_rubber_echo).
+	ok("хост: батуты — не стена и не потолок: таких пересказов не было",
+			p0.rubber_echo_walls == 0 and p0.rubber_echo_ceils == 0,
+			"от стены %d, от потолка %d" % [p0.rubber_echo_walls, p0.rubber_echo_ceils])
+	var stand: Vector2 = Vector2(float((xr + 2) * World.TILE) + 8.0, top - 11.5)
+	ok("клиент в комнате под резиновым потолком", await _put(p0, stand))
+	await barrier("room")
+	await barrier("turned", -1, 20.0)
+	ok("хост: разворот лапами у резиновой стены не пересказан", p0.rubber_echo_walls == 0,
+			"пересказано %d" % p0.rubber_echo_walls)
+	ok("клиент снова под потолком", await _put(p0, stand))
+	await barrier("ceil")
+	await barrier("walled", -1, 20.0)
+	ok("хост: отскок героя клиента от резинового потолка пересказан — один раз", p0.rubber_echo_ceils == 1,
+			"пересказано %d" % p0.rubber_echo_ceils)
+	ok("хост: отскок героя клиента от резиновой стены пересказан — один раз", p0.rubber_echo_walls == 1,
+			"пересказано %d" % p0.rubber_echo_walls)
 	await barrier("done")
 	share_clear(["rubber"])
 	finish()
@@ -101,22 +147,22 @@ func _put(p: Player, pos: Vector2) -> bool:
 		return not st.is_empty() and not bool(st["corr"]), 4.0)
 
 
-func run_client(_i: int) -> void:
+func run_client(i: int) -> void:
+	if i > 0:
+		await _listen(i)
+		return
 	await barrier("in")
 	await barrier("built")
 	var s = share_get("rubber")
 	if not (s is Array):
 		ok("c0: план батутов пришёл", false)
-		await barrier("fell", -1, 20.0)
-		await barrier("pump")
-		await barrier("pumped", -1, 20.0)
-		await barrier("host_jump")
-		await barrier("host_jumped", -1, 20.0)
-		await barrier("done")
+		for b in LATER:
+			await barrier(b, -1, 20.0)
 		finish()
 		return
 	var x0: int = int(s[0])
 	var r: int = int(s[1])
+	var xr: int = int(s[2])
 	ok("c0: батуты пришли (тайлы резины)", await wait_until(func() -> bool:
 		return World.get_tile(x0 + 1, r) == IDs.T.RUBBER and World.get_tile(x0 + 10, r + 2) == IDs.T.RUBBER, 5.0))
 	UI.net_events.clear()
@@ -156,15 +202,117 @@ func run_client(_i: int) -> void:
 				and events_near(NetCodec.Ev.FX, "kind", NetCodec.Fx.RUBBER, spot, 64.0) > 0, 8.0)
 	ok("c0: отскок котика хоста рядом — «бойнг» и брызги пришли событием", heard, "событий резины %d" % _rubber_events())
 	await barrier("host_jumped", -1, 20.0)
+	# 4. Комната: разворот у резиновой стены, прыжок в резиновый потолок, разбег в стену.
+	await barrier("room")
+	ok("c0: комната пришла — резиновые потолок и стена", await wait_until(func() -> bool:
+		return World.get_tile(xr + 2, r - CEIL_UP) == IDs.T.RUBBER and World.get_tile(xr + ROOM_W, r - 2) == IDs.T.RUBBER, 5.0))
+	await wait_until(func() -> bool: return player.on_ground, 2.0)
+	UI.net_events.clear()
+	var room: Vector2 = Vector2(float(xr * World.TILE) + float(ROOM_W * World.TILE) * 0.5, float((r - 2) * World.TILE))
+	var wall_x: float = float((xr + ROOM_W) * World.TILE)
+	var walls0: int = player.wall_bounces
+	# Разбег к стене и разворот лапами за TURN_GAP px до неё — не отскок.
+	hold(KEY_D)
+	var near: bool = await wait_until(func() -> bool:
+		return player.global_position.x + player.body.x * 0.5 >= wall_x - TURN_GAP, 4.0)
+	release(KEY_D)
+	hold(KEY_A)
+	await wait(0.5)
+	release(KEY_A)
+	await wait(GRACE)
+	ok("c0: разбежался к резиновой стене и развернулся лапами, не коснувшись её", near and player.wall_bounces == walls0,
+			"отскоков %d" % (player.wall_bounces - walls0))
+	await barrier("turned", -1, 20.0)
+	await barrier("ceil")
+	await wait_until(func() -> bool: return player.on_ground, 2.0)
+	player.last_ceil_bounce = 0.0
+	hold(KEY_SPACE)
+	var hit_ceil: bool = await wait_until(func() -> bool: return player.last_ceil_bounce > 0.0, 3.0)
+	release(KEY_SPACE)
+	ok("c0: прыгнул в резиновый потолок — отбило вниз", hit_ceil, "%.0f px/с" % player.last_ceil_bounce)
+	await wait_until(func() -> bool: return player.on_ground, 3.0)
+	hold(KEY_D)
+	var hit_wall: bool = await wait_until(func() -> bool: return player.wall_bounces > walls0, 4.0)
+	release(KEY_D)
+	await wait(GRACE)
+	ok("c0: разбежался в резиновую стену — отбросило, один раз", hit_wall and player.wall_bounces == walls0 + 1,
+			"%.0f px/с, отскоков %d" % [player.last_wall_bounce, player.wall_bounces - walls0])
+	var echoed: int = _rubber_events(room, 120.0)
+	ok("c0: свои отскоки от потолка и стены хост обратно не прислал", echoed == 0, "событий %d" % echoed)
+	await barrier("walled", -1, 20.0)
 	await barrier("done")
 	finish()
 
 
-## Сколько событий отскока от резины (звук «бойнг» и брызги) пришло клиенту с хоста.
-func _rubber_events() -> int:
+## Клиенты 1…: стоят в комнате и слушают отскоки товарища — от батута, потолка и стены.
+func _listen(i: int) -> void:
+	var tag: String = "c%d" % i
+	await barrier("in")
+	UI.net_events.clear()
+	await barrier("built")
+	var s = share_get("rubber")
+	if not (s is Array):
+		ok(tag + ": план батутов пришёл", false)
+		for b in LATER:
+			await barrier(b, -1, 20.0)
+		finish()
+		return
+	var x0: int = int(s[0])
+	var r: int = int(s[1])
+	var xr: int = int(s[2])
+	var tramp: Vector2 = Vector2(float((x0 + 1) * World.TILE) + 8.0, float(r * World.TILE))
+	var side: Dictionary = {"tramp": -1, "ceil": -1, "wall": -1}
+	await wait_until(func() -> bool:
+		side["tramp"] = _echo_side(tramp, 64.0)
+		return int(side["tramp"]) >= 0, 10.0)
+	ok(tag + ": отскок товарища от батута — «бойнг» и брызги вверх пришли событием",
+			int(side["tramp"]) == NetPlayers.rubber_side(Vector2.UP), "брызги %d" % int(side["tramp"]))
+	await barrier("fell", -1, 20.0)
+	await barrier("pump")
+	await barrier("pumped", -1, 20.0)
+	await barrier("host_jump")
+	await barrier("host_jumped", -1, 20.0)
+	await barrier("room")
+	UI.net_events.clear()
+	var ceil_spot: Vector2 = Vector2(float((xr + 2) * World.TILE) + 8.0, float((r - CEIL_UP + 1) * World.TILE))
+	var wall_spot: Vector2 = Vector2(float((xr + ROOM_W) * World.TILE), float(r * World.TILE) - 11.5)
+	await barrier("turned", -1, 20.0)
+	var turn: int = _rubber_events(wall_spot, 64.0)
+	ok(tag + ": товарищ развернулся у резиновой стены — пересказа нет", turn == 0, "событий %d" % turn)
+	await barrier("ceil")
+	await barrier("walled", -1, 20.0)
+	await wait_until(func() -> bool:
+		side["ceil"] = _echo_side(ceil_spot)
+		side["wall"] = _echo_side(wall_spot)
+		return int(side["ceil"]) >= 0 and int(side["wall"]) >= 0, 3.0)
+	ok(tag + ": отскок товарища от резинового потолка — «бойнг» и брызги вниз пришли событием",
+			int(side["ceil"]) == NetPlayers.rubber_side(Vector2.DOWN), "брызги %d" % int(side["ceil"]))
+	ok(tag + ": отскок товарища от резиновой стены — «бойнг» и брызги от стены пришли событием",
+			int(side["wall"]) == NetPlayers.rubber_side(Vector2(-1.0, -0.3)), "брызги %d" % int(side["wall"]))
+	await barrier("done")
+	finish()
+
+
+## Сколько событий отскока от резины (звук «бойнг» и брызги) пришло клиенту с хоста; near —
+## только не дальше d от этой точки.
+func _rubber_events(near: Vector2 = Vector2.INF, d: float = 0.0) -> int:
 	var n: int = 0
 	for e in UI.net_events:
+		if near.is_finite() and (e["pos"] as Vector2).distance_to(near) > d:
+			continue
 		if (int(e["type"]) == NetCodec.Ev.SOUND and e.get("sound") == "boing") \
 				or (int(e["type"]) == NetCodec.Ev.FX and e.get("kind") == NetCodec.Fx.RUBBER):
 			n += 1
 	return n
+
+
+## Пересказ отскока у точки spot: пришли и «бойнг», и брызги не дальше d. Итог — куда летят
+## брызги (NetPlayers.rubber_side), −1 — пересказа нет.
+func _echo_side(spot: Vector2, d: float = 48.0) -> int:
+	if events_near(NetCodec.Ev.SOUND, "sound", "boing", spot, d) == 0:
+		return -1
+	for e in UI.net_events:
+		if int(e["type"]) == NetCodec.Ev.FX and e.get("kind") == NetCodec.Fx.RUBBER \
+				and (e["pos"] as Vector2).distance_to(spot) <= d:
+			return int(e.get("arg", -1))
+	return -1
