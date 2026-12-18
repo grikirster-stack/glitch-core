@@ -89,10 +89,16 @@ func run_client(i: int) -> void:
 	ok("c%d: мир хоста получен — Костяной край" % i, await wait_until(func() -> bool: return nw.is_joined, 25.0)
 			and World.biome == Biomes.BONES, World.biome)
 	await barrier("in")
+	# Кошелёк открыт до барьера «plan»: хост сразу за ним ставит героя в пещеру, и на медленной
+	# машине пропуск барьера и рыбки за находку приходят клиенту в одном опросе сети — раньше, чем
+	# сценарий проснётся после барьера. Открыть кошелёк после барьера — рыбки уже отброшены.
+	Game.fish_in_scenario = true
+	var fish0: int = Profile.read_fish()
 	await barrier("plan")
 	var plan = share_get("plan")
 	if not (plan is Dictionary) or not (plan as Dictionary).has("rect"):
 		ok("c%d: план получен" % i, false)
+		Game.fish_in_scenario = false
 		await _skip(BARS.slice(1))
 		finish()
 		return
@@ -100,8 +106,6 @@ func run_client(i: int) -> void:
 	var host_rect: Rect2i = Rect2i(int(hr[0]), int(hr[1]), int(hr[2]), int(hr[3]))
 	ok("c%d: пещера мурозавра — там же, где у хоста, скелет и рёбра на месте" % i,
 			World.murosaur_rect == host_rect and _nodes() == 2, "%s / %s" % [str(World.murosaur_rect), str(host_rect)])
-	Game.fish_in_scenario = true
-	var fish0: int = Profile.read_fish()
 	var told: bool = await wait_until(func() -> bool: return note_has("Это же скелет мурозавра"), WAIT)
 	var paid: bool = await wait_until(func() -> bool: return Profile.read_fish() == fish0 + Balance.MURO_FISH, WAIT)
 	var chron: bool = await wait_until(func() -> bool: return _chronicle_has_muro(), WAIT)
