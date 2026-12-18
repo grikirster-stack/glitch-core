@@ -293,9 +293,14 @@ static func run_rect(torso: Rect2, f: int, run: Array) -> Rect2:
 ## amb — чем мир сейчас затемнён (цвет CanvasModulate; в меню затемнения нет — белый): полоски,
 ## что светятся, рисуются во столько же раз ярче — ночь умножает обратно, и нитка света выходит
 ## в своём цвете при любом времени суток (тот же приём, что у слоя Emission). t — время, с:
-## свечение дышит, радужная нитка переливается, по блестящей бежит блик.
+## свечение дышит, радужная нитка переливается, по блестящей бежит блик. clips — рисовать только
+## внутри этих прямоугольников (вышивка на фартуке работника — по его форме); пусто — везде.
 static func draw(canvas: CanvasItem, torso: Rect2, f: int, runs_list: Array, flash: float = 0.0,
-		amb: Color = Color.WHITE, t: float = 0.0) -> void:
+		amb: Color = Color.WHITE, t: float = 0.0, clips: Array = []) -> void:
+	if not clips.is_empty():
+		for clip in clips:
+			draw(canvas, torso, f, clip_runs(torso, f, runs_list, clip), flash, amb, t)
+		return
 	for run in runs_list:
 		var r: Rect2 = run_rect(torso, f, run)
 		if not r.has_area():
@@ -319,6 +324,25 @@ static func draw(canvas: CanvasItem, torso: Rect2, f: int, runs_list: Array, fla
 			continue
 		col = _flashed(col, flash)
 		canvas.draw_rect(r, unlit(col, amb) if glow == Glow.LIT else col)
+
+
+## Полоски, обрезанные по clip (в координатах котика, как torso): то, что от рисунка видно внутри
+## прямоугольника. Клетка сохраняет свой номер на холсте — радуга и блеск бегут по фартуку так же,
+## как по грудке; котик повёрнут влево — номер считается от зеркала.
+static func clip_runs(torso: Rect2, f: int, runs_list: Array, clip: Rect2) -> Array:
+	var cut: Array = []
+	for run in runs_list:
+		var r: Rect2 = run_rect(torso, f, run).intersection(clip)
+		if not r.has_area():
+			continue
+		# Какие клетки холста остались: x на экране → номер клетки (с зеркалом влево).
+		var first: int = int(roundf(r.position.x - torso.position.x)) if f >= 0 \
+				else int(roundf(torso.end.x - r.end.x))
+		var piece: Array = (run as Array).duplicate()
+		piece[0] = first
+		piece[2] = int(roundf(r.size.x))
+		cut.append(piece)
+	return cut
 
 
 static func _flashed(col: Color, flash: float) -> Color:
@@ -650,6 +674,40 @@ static func wear(k: int, cells: PackedByteArray, path: String = "") -> PackedByt
 	cfg.set_value(SECTION, "chest", String(all[k]))
 	Profile.store(cfg, _path(path))
 	return decode(String(all[k]))
+
+
+# ------------------------------------------------------------------ НАРЯД РАБОТНИКАМ
+
+## Какой наряд носят работники героя на фартуках (ADR-010, А4; #1350): 0 — никакой, иначе номер
+## наряда с единицы. Нарядов стало меньше (старый профиль) — никакой.
+static func crew(path: String = "") -> int:
+	var cfg: ConfigFile = ConfigFile.new()
+	if Profile.fetch(cfg, _path(path)) != OK:
+		return 0
+	var v: Variant = cfg.get_value(SECTION, "crew", 0)
+	var k: int = int(v) if v is int else 0
+	return k if k >= 1 and k <= _opened(cfg) else 0
+
+
+static func set_crew(k: int, path: String = "") -> void:
+	var cfg: ConfigFile = ConfigFile.new()
+	Profile.fetch(cfg, _path(path))
+	cfg.set_value(SECTION, "crew", clampi(k, 0, _opened(cfg)))
+	Profile.store(cfg, _path(path))
+
+
+## Следующий выбор по кругу: никакой → наряд 1 → … → последний открытый → никакой.
+static func next_crew(k: int, opened: int) -> int:
+	return k + 1 if k < opened else 0
+
+
+## Рисунок работников — клетки выбранного наряда; никакого — пустой холст.
+static func crew_cells(path: String = "") -> PackedByteArray:
+	var k: int = crew(path)
+	if k <= 0:
+		return blank()
+	var all: Array = wardrobe(path)
+	return all[k - 1] if k - 1 < all.size() else blank()
 
 
 ## Нитки света котика из профиля: маска light_bit (0 — ни одной).

@@ -18201,12 +18201,24 @@ msgid "Наряд %d из %d"
 msgstr "Roupa %d de %d"
 
 #: scripts/ui/main_menu.gd
+msgid "Наряд %d пока пустой — вышей его, и он появится на фартуках работников и на флаге."
+msgstr "A roupa %d ainda está vazia — borde-a, e ela vai aparecer nos aventais dos trabalhadores e na bandeira."
+
+#: scripts/ui/main_menu.gd
 msgid "Наряд %d: свой рисунок, нитки общие на все наряды."
 msgstr "Roupa %d: desenho próprio; as linhas são as mesmas para todas as roupas."
 
 #: scripts/ui/main_menu.gd
 msgid "Наряд не куплен — котик в прежнем виде."
 msgstr "A roupa não foi comprada — o gatinho continua como antes."
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд хозяйства — %d: вышивка на фартуках работников и флаг над копилкой."
+msgstr "Roupa da fazenda — %d: bordada nos aventais dos trabalhadores e numa bandeira sobre o cofrinho."
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд хозяйства: вышивка на фартуках работников и флаг над копилкой"
+msgstr "Roupa da fazenda: bordado nos aventais dos trabalhadores e bandeira sobre o cofrinho"
 
 #: scripts/ui/main_menu.gd
 msgid "Настройки"
@@ -18610,6 +18622,18 @@ msgstr "Não deu para montar o arquivo: %s."
 #: scripts/ui/main_menu.gd
 msgid "Хардкор: одна жизнь, без сохранений"
 msgstr "Hardcore: uma vida, sem salvamentos"
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйство без наряда: фартуки работников простые, над копилкой флага нет."
+msgstr "Fazenda sem roupa: aventais simples e nenhuma bandeira sobre o cofrinho."
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйству: %d"
+msgstr "Fazenda: %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйству: нет"
+msgstr "Fazenda: não"
 
 #: scripts/ui/main_menu.gd
 msgid "Холст новой мастерской: %s"

@@ -1335,7 +1335,7 @@ func _draw_worker(at: Vector2, face: int, cargo: Color = Color(0, 0, 0, 0), push
 	# Avatar рисует вокруг середины тела: ступни на полроста ниже начала координат.
 	var mid: Vector2 = (at - Vector2(0.0, Avatar.SIZE.y * 0.5)).round()
 	draw_set_transform(draw_offset() + mid, 0.0, Vector2.ONE)
-	Workers.draw_cat(self, lay, idx, _t)
+	Workers.draw_cat(self, lay, idx, _t, 0.0, Workers.crew_of(self))   # на фартуке — наряд хозяина (ADR-010, А4)
 	NinjaCat.draw_band(self, lay, BiomeStyle.ninja(World.biome).get("band", NinjaCat.BAND), _t)
 	if carry:
 		# Ноша в вытянутых лапках.

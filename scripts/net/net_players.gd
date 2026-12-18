@@ -205,6 +205,9 @@ func _on_roster_changed() -> void:
 func _dress_own(own: Player) -> void:
 	var mine: PackedByteArray = Atelier.decode(String(Net.local_profile.get("chest", "")))
 	own.threads = Atelier.light_clean(int(Net.local_profile.get("light", own.threads)))
+	# Наряд работникам (ADR-010, А4): тот, что ушёл хосту в приветствии, — его видят и товарищи.
+	Workers.local_crew = Atelier.runs(Atelier.decode(String(Net.local_profile.get("crew", ""))), 0,
+			Atelier.shine_clean(int(Net.local_profile.get("shine", 0))))
 	if Net.patterns_on():
 		if Net.local_profile.has("chest"):
 			own.set_chest(mine, own.threads, Atelier.shine_clean(int(Net.local_profile.get("shine", 0))))

@@ -18182,12 +18182,24 @@ msgid "Наряд %d из %d"
 msgstr "Baju %d dari %d"
 
 #: scripts/ui/main_menu.gd
+msgid "Наряд %d пока пустой — вышей его, и он появится на фартуках работников и на флаге."
+msgstr "Baju %d masih kosong — sulamlah, dan baju itu akan muncul di celemek para pekerja dan di bendera."
+
+#: scripts/ui/main_menu.gd
 msgid "Наряд %d: свой рисунок, нитки общие на все наряды."
 msgstr "Baju %d: gambarnya sendiri; benangnya dipakai bersama semua baju."
 
 #: scripts/ui/main_menu.gd
 msgid "Наряд не куплен — котик в прежнем виде."
 msgstr "Baju tak dibeli — kucingmu tetap seperti tadi."
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд хозяйства — %d: вышивка на фартуках работников и флаг над копилкой."
+msgstr "Baju kebun — %d: disulam di celemek para pekerja dan di bendera di atas celengan."
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд хозяйства: вышивка на фартуках работников и флаг над копилкой"
+msgstr "Baju kebun: sulaman di celemek para pekerja dan bendera di atas celengan"
 
 #: scripts/ui/main_menu.gd
 msgid "Настройки"
@@ -18591,6 +18603,18 @@ msgstr "File tak bisa dibuat: %s."
 #: scripts/ui/main_menu.gd
 msgid "Хардкор: одна жизнь, без сохранений"
 msgstr "Hardcore: satu nyawa, tanpa simpanan"
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйство без наряда: фартуки работников простые, над копилкой флага нет."
+msgstr "Kebun tanpa baju: celemek pekerja polos, tak ada bendera di atas celengan."
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйству: %d"
+msgstr "Kebun: %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйству: нет"
+msgstr "Kebun: tidak"
 
 #: scripts/ui/main_menu.gd
 msgid "Холст новой мастерской: %s"

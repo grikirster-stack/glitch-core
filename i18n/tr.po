@@ -18201,12 +18201,24 @@ msgid "Наряд %d из %d"
 msgstr "Kıyafet %d / %d"
 
 #: scripts/ui/main_menu.gd
+msgid "Наряд %d пока пустой — вышей его, и он появится на фартуках работников и на флаге."
+msgstr "%d. kıyafet henüz boş — onu işle, çalışanların önlüklerinde ve bayrakta görünsün."
+
+#: scripts/ui/main_menu.gd
 msgid "Наряд %d: свой рисунок, нитки общие на все наряды."
 msgstr "Kıyafet %d: kendi deseni var; iplik bütün kıyafetlerde ortak."
 
 #: scripts/ui/main_menu.gd
 msgid "Наряд не куплен — котик в прежнем виде."
 msgstr "Kıyafet alınmadı — kedin eskisi gibi."
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд хозяйства — %d: вышивка на фартуках работников и флаг над копилкой."
+msgstr "Çiftlik kıyafeti — %d: çalışanların önlüklerine işlendi, kumbaranın üstünde bayrak oldu."
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд хозяйства: вышивка на фартуках работников и флаг над копилкой"
+msgstr "Çiftlik kıyafeti: çalışanların önlüklerinde işleme ve kumbaranın üstünde bayrak"
 
 #: scripts/ui/main_menu.gd
 msgid "Настройки"
@@ -18610,6 +18622,18 @@ msgstr "Dosya oluşturulamadı: %s."
 #: scripts/ui/main_menu.gd
 msgid "Хардкор: одна жизнь, без сохранений"
 msgstr "Hardcore: tek can, kayıt yok"
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйство без наряда: фартуки работников простые, над копилкой флага нет."
+msgstr "Çiftliğin kıyafeti yok: önlükler sade, kumbaranın üstünde bayrak yok."
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйству: %d"
+msgstr "Çiftlik: %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйству: нет"
+msgstr "Çiftlik: yok"
 
 #: scripts/ui/main_menu.gd
 msgid "Холст новой мастерской: %s"

@@ -18201,12 +18201,24 @@ msgid "Наряд %d из %d"
 msgstr "Conjunto %d de %d"
 
 #: scripts/ui/main_menu.gd
+msgid "Наряд %d пока пустой — вышей его, и он появится на фартуках работников и на флаге."
+msgstr "El conjunto %d aún está vacío: bórdalo y aparecerá en los delantales de los trabajadores y en la bandera."
+
+#: scripts/ui/main_menu.gd
 msgid "Наряд %d: свой рисунок, нитки общие на все наряды."
 msgstr "Conjunto %d: su propio dibujo; el hilo es común para todos los conjuntos."
 
 #: scripts/ui/main_menu.gd
 msgid "Наряд не куплен — котик в прежнем виде."
 msgstr "El conjunto no se compró: tu gatito sigue como antes."
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд хозяйства — %d: вышивка на фартуках работников и флаг над копилкой."
+msgstr "Conjunto de la granja: %d, bordado en los delantales de los trabajadores y en una bandera sobre la alcancía."
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд хозяйства: вышивка на фартуках работников и флаг над копилкой"
+msgstr "Conjunto de la granja: bordado en los delantales de los trabajadores y bandera sobre la alcancía"
 
 #: scripts/ui/main_menu.gd
 msgid "Настройки"
@@ -18610,6 +18622,18 @@ msgstr "No se pudo crear el archivo: %s."
 #: scripts/ui/main_menu.gd
 msgid "Хардкор: одна жизнь, без сохранений"
 msgstr "Hardcore: una vida, sin guardado"
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйство без наряда: фартуки работников простые, над копилкой флага нет."
+msgstr "Granja sin conjunto: delantales sencillos y ninguna bandera sobre la alcancía."
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйству: %d"
+msgstr "Granja: %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйству: нет"
+msgstr "Granja: no"
 
 #: scripts/ui/main_menu.gd
 msgid "Холст новой мастерской: %s"

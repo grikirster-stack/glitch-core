@@ -1747,6 +1747,7 @@ class Runner extends Node:
 		phone.queue_free()
 		_check_outfits(atelier, path)
 		_check_shine(atelier, path)
+		_check_crew(atelier, path)
 		get_tree().root.get_node("Net").local_profile = net_profile0
 		DirAccess.remove_absolute(path)
 
@@ -1870,6 +1871,87 @@ class Runner extends Node:
 				and not lobby.is_empty() and int(lobby[0][5]) == 3
 				and int(menu._lobby_stitch({"peer": net.my_id(), "chest": "4".repeat(int(atelier.CELLS))})[0][5]) == 0,
 				str(net.local_profile.get("shine", -1)))
+		menu.queue_free()
+
+	## Наряд хозяйства (ADR-010, А4, § 7в; #1350): кнопка «Хозяйству» под нарядами — по кругу
+	## «нет → 1 → 2 → нет»; выбор — в профиле и в профиле для сети. Профиль path — после блёсток:
+	## два наряда, носится первый, во втором — красная клетка 0.
+	func _check_crew(atelier: GDScript, path: String) -> void:
+		var menu = load(MENU_SCENE).instantiate()
+		menu.set("profile_path", path)
+		menu.set("compact", 0)
+		add_child(menu)
+		menu.atelier_button.pressed.emit()
+		var cb: Button = menu.atelier_crew_button
+		var page: Control = menu.screens["atelier"]
+		var tall0: float = page.get_combined_minimum_size().y
+		var ob: Button = menu.atelier_outfit_buttons[0]
+		var under: Label = menu.atelier_outfit_label
+		_ok("наряд хозяйства: под нарядами кнопка «Хозяйству: нет» — в ряду нарядов, под их подписью",
+				cb.is_visible_in_tree() and cb.text == "Хозяйству: нет" and int(atelier.crew(path)) == 0
+				and is_equal_approx(cb.position.x, ob.position.x) and cb.position.y >= under.position.y + under.size.y
+				and cb.get_rect().end.x <= cb.get_parent().get_rect().size.x + 0.5 and cb.get_parent() == ob.get_parent(),
+				"«%s», %s" % [cb.text, str(cb.get_rect())])
+		# Подпись кнопки — целиком на каждом языке, шрифт не меньше UI.FONT.small: кнопка узкая
+		# (ширина ряда нарядов), а подпись обрезается, а не растит её.
+		var ui_script: GDScript = load("res://scripts/autoload/ui.gd")
+		var fs: int = cb.get_theme_font_size("font_size")
+		var font: Font = cb.get_theme_font("font")
+		var sb: StyleBox = cb.get_theme_stylebox("normal")
+		var inner: float = cb.size.x - sb.get_margin(SIDE_LEFT) - sb.get_margin(SIDE_RIGHT)
+		var cut: Array = []
+		for lang in Tr.languages():
+			Tr.set_language(lang, false)
+			for pick in [0, 2]:
+				menu.atelier_crew = pick
+				menu.refresh_atelier()
+				var w: float = font.get_string_size(cb.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				if w > inner + 0.5:
+					cut.append("%s «%s» %.0f" % [lang, cb.text, w])
+		Tr.set_language(Tr.SOURCE, false)
+		menu.atelier_crew = 0
+		menu.refresh_atelier()
+		_ok("подпись «Хозяйству» — целиком на каждом языке, шрифт не меньше UI.FONT.small",
+				cut.is_empty() and fs >= int(ui_script.FONT["small"]) and cb.text == "Хозяйству: нет",
+				"шрифт %d, внутри %.0f px; %s" % [fs, inner, str(cut)])
+		cb.pressed.emit()
+		var one: String = cb.text
+		var one_note: String = menu.atelier_note_label.text
+		var lit: bool = cb.has_theme_stylebox_override("normal")
+		cb.pressed.emit()
+		var two: String = cb.text
+		var two_note: String = menu.atelier_note_label.text
+		var two_cells: PackedByteArray = atelier.crew_cells(path)
+		cb.pressed.emit()
+		_ok("по кругу «нет → 1 → 2 → нет»: выбор в профиле, кнопка в цвете акцента, слова — фартуки и флаг",
+				one == "Хозяйству: 1" and lit and one_note == "Наряд хозяйства — 1: вышивка на фартуках работников и флаг над копилкой."
+				and two == "Хозяйству: 2" and two_note == "Наряд хозяйства — 2: вышивка на фартуках работников и флаг над копилкой."
+				and int(two_cells[0]) == 4 and cb.text == "Хозяйству: нет" and int(atelier.crew(path)) == 0
+				and menu.atelier_note_label.text == "Хозяйство без наряда: фартуки работников простые, над копилкой флага нет."
+				and not cb.has_theme_stylebox_override("normal"),
+				"%s · %s · %s" % [one, two, menu.atelier_note_label.text])
+		# Второй наряд пустой: выбрать можно, но сказано, что его сперва вышить.
+		var cfg: ConfigFile = ConfigFile.new()
+		Profile.fetch(cfg, path)
+		var kept: Variant = cfg.get_value("atelier", "wardrobe", [])
+		var bare: Array = (kept as Array).duplicate()
+		bare[1] = ""
+		cfg.set_value("atelier", "wardrobe", bare)
+		Profile.store(cfg, path)
+		cb.pressed.emit()
+		cb.pressed.emit()
+		_ok("наряд хозяйства пустой — сказано, что его сперва вышить", int(atelier.crew(path)) == 2
+				and menu.atelier_note_label.text == "Наряд 2 пока пустой — вышей его, и он появится на фартуках работников и на флаге.",
+				menu.atelier_note_label.text)
+		Profile.fetch(cfg, path)
+		cfg.set_value("atelier", "wardrobe", kept)
+		Profile.store(cfg, path)
+		menu.atelier_done()
+		var net: Node = get_tree().root.get_node("Net")
+		_ok("наряд хозяйства — в профиле для сети: та же запись, что у наряда 2; страница не выросла",
+				String(net.local_profile.get("crew", "")) == atelier.encode(atelier.crew_cells(path))
+				and int(atelier.crew_cells(path)[0]) == 4 and is_equal_approx(page.get_combined_minimum_size().y, tall0),
+				"%s, %.0f px" % [String(net.local_profile.get("crew", "")).left(12), page.get_combined_minimum_size().y])
 		menu.queue_free()
 
 	# --- «Звать на телефон» (ADR-018 § 2.6): выключатель в нижнем ряду настроек рядом с «Язык» —

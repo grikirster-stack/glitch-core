@@ -18201,12 +18201,24 @@ msgid "Наряд %d из %d"
 msgstr "Outfit %d of %d"
 
 #: scripts/ui/main_menu.gd
+msgid "Наряд %d пока пустой — вышей его, и он появится на фартуках работников и на флаге."
+msgstr "Outfit %d is still empty — stitch it, and it will appear on the workers' aprons and the flag."
+
+#: scripts/ui/main_menu.gd
 msgid "Наряд %d: свой рисунок, нитки общие на все наряды."
 msgstr "Outfit %d: its own design; the thread is shared by all outfits."
 
 #: scripts/ui/main_menu.gd
 msgid "Наряд не куплен — котик в прежнем виде."
 msgstr "The outfit wasn't bought — your kitty looks as before."
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд хозяйства — %d: вышивка на фартуках работников и флаг над копилкой."
+msgstr "Farm outfit — %d: embroidered on the workers' aprons and on a flag over the fish bank."
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд хозяйства: вышивка на фартуках работников и флаг над копилкой"
+msgstr "Farm outfit: embroidery on the workers' aprons and a flag over the fish bank"
 
 #: scripts/ui/main_menu.gd
 msgid "Настройки"
@@ -18610,6 +18622,18 @@ msgstr "Could not make the file: %s."
 #: scripts/ui/main_menu.gd
 msgid "Хардкор: одна жизнь, без сохранений"
 msgstr "Hardcore: one life, no saves"
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйство без наряда: фартуки работников простые, над копилкой флага нет."
+msgstr "No farm outfit: plain aprons for the workers, no flag over the fish bank."
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйству: %d"
+msgstr "Farm: %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйству: нет"
+msgstr "Farm: none"
 
 #: scripts/ui/main_menu.gd
 msgid "Холст новой мастерской: %s"
