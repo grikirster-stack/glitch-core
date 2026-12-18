@@ -65,7 +65,7 @@ const BIOME_FIRST: Dictionary = {
 	"mountains": {"q": [IDs.I.IRON_ORE, 12], "hello": MOUNT_HELLO, "r": [IDs.I.CHEST, 3]},
 	"hell": {"q": [IDs.I.OBSIDIAN, 4], "hello": HELL_HELLO, "r": [IDs.I.GLASS, 16]},
 	"forest": {"q": [IDs.I.MUSHROOM, 8], "hello": FOREST_HELLO},
-	"bones": {"q": [IDs.I.BONE, 6], "hello": BONES_HELLO, "r": [IDs.I.LAMP, 5], "thanks": BONES_THANKS},
+	"bones": {"q": [IDs.I.BONE, 6], "hello": BONES_HELLO, "r": [IDs.I.LAMP, 4], "thanks": BONES_THANKS},
 }
 const CITY_HELLO: String = "Мур, внучек! В Городе праздник — испеки вишнёвые пироги! Мука — из колосков, яйца — в гнёздах пыхтунов, вишни — на сакурах, печку топят углём."   # i18n: таблица
 const MOUNT_HELLO: String = "Ох, внучек, в горах руды — хоть отбавляй! Кузне нужно железо."   # i18n: таблица
