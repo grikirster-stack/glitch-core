@@ -8,7 +8,9 @@ extends ScenarioBase
 ##    повернулся — клетки считаются от зеркала, на экране вышивка внутри фартука;
 ##  * работник героя носит наряд героя, ничей и чужой (в одиночной игре чужих нет) — простой
 ##    фартук; метка хозяина для сети та же, что у построек;
-##  * работник у корзины героя рисуется с вышивкой, ничего не ломая.
+##  * работник у корзины героя рисуется с вышивкой, ничего не ломая;
+##  * флаг хозяйства: над копилкой героя на древке — тот же наряд; у ничьей копилки флага нет;
+##    наряд убрали — флаг снят за секунду; полотнище правее копилки и выше её ушек.
 
 const TMP: String = "user://crew_outfit_scn.cfg"
 
@@ -22,6 +24,7 @@ func run() -> void:
 	_clip()
 	_owner()
 	await _worker()
+	await _flag()
 	Workers.local_crew = []
 	DirAccess.remove_absolute(_path)
 	finish()
@@ -144,3 +147,28 @@ func _worker() -> void:
 	ok("наряда нет — фартук простой, работник на месте", Workers.crew_of(place).is_empty() and place.worker == 1)
 	remove_machine(cell)
 	player.invuln = 0.0
+
+
+# ------------------------------------------------------------------ ФЛАГ ХОЗЯЙСТВА
+
+func _flag() -> void:
+	Workers.local_crew = Atelier.runs(_heart())
+	var base: int = stand_in_corridor(1)
+	var c: Vector2i = Vector2i(World.beacon_cell.x + 6, base - 1)
+	var pail: FishPail = put_machine("Pail", c, 0) as FishPail
+	var stray: FishPail = put_machine("Pail", c + Vector2i(3, 0), 0) as FishPail
+	if pail == null or stray == null:
+		ok("копилки встали", false)
+		return
+	pail.stamp(player)
+	await wait(FishPail.FLAG_CHECK + 0.3)
+	ok("над копилкой героя — флаг с нарядом хозяйства; у ничьей копилки флага нет",
+			pail.flag_runs() == Workers.local_crew and pail._flag_runs == Workers.local_crew and not pail._flag_runs.is_empty()
+			and stray.owner_uid < 0 and stray._flag_runs.is_empty())
+	ok("полотнище 8 × 7 — правее копилки (её тело до 6 px) и выше кончиков ушек (−7 px)",
+			FishPail.FLAG_AT.x > 6.0 and FishPail.FLAG_AT.y + float(Atelier.H) < -7.0)
+	Workers.local_crew = []
+	await wait(FishPail.FLAG_CHECK + 0.3)
+	ok("наряд хозяйства убрали — флаг снят", pail._flag_runs.is_empty() and pail.flag_runs().is_empty())
+	remove_machine(c)
+	remove_machine(c + Vector2i(3, 0))

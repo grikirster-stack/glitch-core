@@ -1873,7 +1873,7 @@ class Runner extends Node:
 				str(net.local_profile.get("shine", -1)))
 		menu.queue_free()
 
-	## Наряд работникам (ADR-010, А4, § 7в; #1350): кнопка «Работникам» под нарядами — по кругу
+	## Наряд хозяйства (ADR-010, А4, § 7в; #1350): кнопка «Хозяйству» под нарядами — по кругу
 	## «нет → 1 → 2 → нет»; выбор — в профиле и в профиле для сети. Профиль path — после блёсток:
 	## два наряда, носится первый, во втором — красная клетка 0.
 	func _check_crew(atelier: GDScript, path: String) -> void:
@@ -1887,8 +1887,8 @@ class Runner extends Node:
 		var tall0: float = page.get_combined_minimum_size().y
 		var ob: Button = menu.atelier_outfit_buttons[0]
 		var under: Label = menu.atelier_outfit_label
-		_ok("наряд работникам: под нарядами кнопка «Работникам: нет» — в ряду нарядов, под их подписью",
-				cb.is_visible_in_tree() and cb.text == "Работникам: нет" and int(atelier.crew(path)) == 0
+		_ok("наряд хозяйства: под нарядами кнопка «Хозяйству: нет» — в ряду нарядов, под их подписью",
+				cb.is_visible_in_tree() and cb.text == "Хозяйству: нет" and int(atelier.crew(path)) == 0
 				and is_equal_approx(cb.position.x, ob.position.x) and cb.position.y >= under.position.y + under.size.y
 				and cb.get_rect().end.x <= cb.get_parent().get_rect().size.x + 0.5 and cb.get_parent() == ob.get_parent(),
 				"«%s», %s" % [cb.text, str(cb.get_rect())])
@@ -1901,11 +1901,12 @@ class Runner extends Node:
 		var two_note: String = menu.atelier_note_label.text
 		var two_cells: PackedByteArray = atelier.crew_cells(path)
 		cb.pressed.emit()
-		_ok("по кругу «нет → 1 → 2 → нет»: выбор в профиле, кнопка в цвете акцента, слова — что носят работники",
-				one == "Работникам: 1" and lit and one_note == "Работники носят наряд 1 — вышивкой на фартуке."
-				and two == "Работникам: 2" and two_note == "Работники носят наряд 2 — вышивкой на фартуке."
-				and int(two_cells[0]) == 4 and cb.text == "Работникам: нет" and int(atelier.crew(path)) == 0
-				and menu.atelier_note_label.text == "Работники — в простых фартуках." and not cb.has_theme_stylebox_override("normal"),
+		_ok("по кругу «нет → 1 → 2 → нет»: выбор в профиле, кнопка в цвете акцента, слова — фартуки и флаг",
+				one == "Хозяйству: 1" and lit and one_note == "Наряд хозяйства — 1: вышивка на фартуках работников и флаг над копилкой."
+				and two == "Хозяйству: 2" and two_note == "Наряд хозяйства — 2: вышивка на фартуках работников и флаг над копилкой."
+				and int(two_cells[0]) == 4 and cb.text == "Хозяйству: нет" and int(atelier.crew(path)) == 0
+				and menu.atelier_note_label.text == "Хозяйство без наряда: фартуки работников простые, над копилкой флага нет."
+				and not cb.has_theme_stylebox_override("normal"),
 				"%s · %s · %s" % [one, two, menu.atelier_note_label.text])
 		# Второй наряд пустой: выбрать можно, но сказано, что его сперва вышить.
 		var cfg: ConfigFile = ConfigFile.new()
@@ -1917,15 +1918,15 @@ class Runner extends Node:
 		Profile.store(cfg, path)
 		cb.pressed.emit()
 		cb.pressed.emit()
-		_ok("наряд работникам пустой — сказано, что его сперва вышить", int(atelier.crew(path)) == 2
-				and menu.atelier_note_label.text == "Наряд 2 пока пустой — вышей его, и он появится на фартуках работников.",
+		_ok("наряд хозяйства пустой — сказано, что его сперва вышить", int(atelier.crew(path)) == 2
+				and menu.atelier_note_label.text == "Наряд 2 пока пустой — вышей его, и он появится на фартуках работников и на флаге.",
 				menu.atelier_note_label.text)
 		Profile.fetch(cfg, path)
 		cfg.set_value("atelier", "wardrobe", kept)
 		Profile.store(cfg, path)
 		menu.atelier_done()
 		var net: Node = get_tree().root.get_node("Net")
-		_ok("наряд работникам — в профиле для сети: та же запись, что у наряда 2; страница не выросла",
+		_ok("наряд хозяйства — в профиле для сети: та же запись, что у наряда 2; страница не выросла",
 				String(net.local_profile.get("crew", "")) == atelier.encode(atelier.crew_cells(path))
 				and int(atelier.crew_cells(path)[0]) == 4 and is_equal_approx(page.get_combined_minimum_size().y, tall0),
 				"%s, %.0f px" % [String(net.local_profile.get("crew", "")).left(12), page.get_combined_minimum_size().y])

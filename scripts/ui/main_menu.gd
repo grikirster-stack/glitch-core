@@ -759,10 +759,10 @@ var atelier_outfit_buttons: Array[Button] = []
 var atelier_outfit_label: Label
 ## «+» нажали один раз: второе нажатие покупает наряд.
 var atelier_outfit_armed: bool = false
-## Наряд работникам (ADR-010, А4; #1350): кнопка под нарядами — какой из них вышит на фартуках
-## работников хозяйства. Нажатие — следующий по кругу: нет → 1 → … → открытые наряды → нет.
+## Наряд хозяйства (ADR-010, А4; #1350): кнопка под нарядами — какой из них вышит на фартуках
+## работников и поднят флагом над копилками. Нажатие — следующий по кругу: нет → 1 → … → нет.
 var atelier_crew_button: Button
-## Выбор из профиля (Atelier.crew): 0 — фартуки простые.
+## Выбор из профиля (Atelier.crew): 0 — фартуки простые, флагов нет.
 var atelier_crew: int = 0
 ## Блестящие нитки (ADR-010, А3б, § 7б; #1340): кнопка с блёсткой на сцене с котиком, слева от
 ## него (справа — наряды). Она про цвет, выбранный на палитре: первое нажатие называет его нитку,
@@ -828,14 +828,14 @@ func _build_atelier_screen() -> void:
 	atelier_outfit_label.position = Vector2(ATELIER_SIDE_W - row_w - 8.0, OUTFIT_BTN + 4.0)
 	atelier_outfit_label.size = Vector2(row_w + 16.0, 22.0)
 	stage.add_child(atelier_outfit_label)
-	# Наряд работникам: кнопка под подписью нарядов, той же ширины, что их ряд.
+	# Наряд хозяйства: кнопка под подписью нарядов, той же ширины, что их ряд.
 	atelier_crew_button = _button("")
 	atelier_crew_button.custom_minimum_size = Vector2.ZERO
 	atelier_crew_button.clip_text = true
 	atelier_crew_button.add_theme_font_size_override("font_size", 13)
 	atelier_crew_button.position = Vector2(ATELIER_SIDE_W - row_w, OUTFIT_BTN + 30.0)
 	atelier_crew_button.size = Vector2(row_w, 30.0)
-	atelier_crew_button.tooltip_text = "Какой наряд вышит на фартуках твоих работников"
+	atelier_crew_button.tooltip_text = "Наряд хозяйства: вышивка на фартуках работников и флаг над копилкой"
 	atelier_crew_button.pressed.connect(atelier_crew_press)
 	stage.add_child(atelier_crew_button)
 	# Блестящие нитки: кнопка с блёсткой в левом верхнем углу сцены, подпись — под ней.
@@ -985,7 +985,7 @@ func _refresh_outfits(opened: int, worn: int) -> void:
 			b.tooltip_text = tr("Ещё наряд — %d рыбок") % Atelier.OUTFIT_PRICES[mini(k, Atelier.OUTFITS - 1)]
 			_style_outfit(b, atelier_outfit_armed)
 	atelier_outfit_label.text = tr("Наряд %d из %d") % [worn + 1, opened] if opened > 1 else tr("Наряд")
-	atelier_crew_button.text = tr("Работникам: %d") % atelier_crew if atelier_crew > 0 else tr("Работникам: нет")
+	atelier_crew_button.text = tr("Хозяйству: %d") % atelier_crew if atelier_crew > 0 else tr("Хозяйству: нет")
 	_style_outfit(atelier_crew_button, atelier_crew > 0)
 
 
@@ -1071,8 +1071,9 @@ func atelier_shine_press() -> void:
 	refresh_atelier()
 
 
-## «Работникам»: следующий наряд по кругу — его вышьют на фартуках работников хозяйства. Ниток
-## и рыбок не берёт: это тот же наряд. Наряд ещё пустой — сказано, что его сперва вышить.
+## «Хозяйству»: следующий наряд по кругу — его вышьют на фартуках работников и поднимут флагом над
+## копилками. Ниток и рыбок не берёт: это тот же наряд. Наряд ещё пустой — сказано, что его сперва
+## вышить.
 func atelier_crew_press() -> void:
 	atelier_clear_armed = false
 	atelier_outfit_armed = false
@@ -1081,11 +1082,11 @@ func atelier_crew_press() -> void:
 	atelier_crew = Atelier.next_crew(atelier_crew, opened)
 	Atelier.set_crew(atelier_crew, profile_path)
 	if atelier_crew <= 0:
-		atelier_editor.last_note = tr("Работники — в простых фартуках.")
+		atelier_editor.last_note = tr("Хозяйство без наряда: фартуки работников простые, над копилкой флага нет.")
 	elif Atelier.used(Atelier.crew_cells(profile_path)) == 0:
-		atelier_editor.last_note = tr("Наряд %d пока пустой — вышей его, и он появится на фартуках работников.") % atelier_crew
+		atelier_editor.last_note = tr("Наряд %d пока пустой — вышей его, и он появится на фартуках работников и на флаге.") % atelier_crew
 	else:
-		atelier_editor.last_note = tr("Работники носят наряд %d — вышивкой на фартуке.") % atelier_crew
+		atelier_editor.last_note = tr("Наряд хозяйства — %d: вышивка на фартуках работников и флаг над копилкой.") % atelier_crew
 	refresh_atelier()
 
 

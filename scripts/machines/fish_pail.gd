@@ -49,8 +49,21 @@ const ZONE_Z: int = 30
 ## случай раз в столько кадров физики: не всё, что меняет клетки, идёт через World.set_tile.
 const ZONE_KEEP: int = 600
 const SIDES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(0, 1)]
+## Флаг хозяйства (ADR-010, А4, § 7в): над копилкой на древке — наряд хозяйства её хозяина, тот же,
+## что вышит на фартуках его работников (Workers.crew_of). Наряда нет — флага нет. Полотнище —
+## холст ателье 8 × 7, клетка — пиксель; левый верхний угол — FLAG_AT от середины клетки копилки.
+const FLAG_AT: Vector2 = Vector2(8.0, -16.0)
+const C_POLE: Color = Color("#8E623E")
+const C_CLOTH: Color = Color("#F4F0E6")
+const C_FLAG_EDGE: Color = Color("#2A1E24")
+## Как часто копилка сверяет свой флаг с нарядом хозяина, с: хозяин мог войти в игру или сменить
+## наряд в ателье, а рисуется копилка только по перемене.
+const FLAG_CHECK: float = 1.0
 
 var fish: int = 0
+## Флаг хозяйства: полоски, с которыми копилка нарисована, и до следующей сверки, с.
+var _flag_runs: Array = []
+var _flag_t: float = 0.0
 var owner_uid: int = -1
 var owner_nick: String = ""
 ## Сколько рыбок тени вытащили этой ночью (не больше PAIL_NIGHT_LOSS) и в какую смену.
@@ -172,6 +185,13 @@ func _zone_wanted(delta: float) -> bool:
 ## Утро после кражи (хост): хозяину — сколько унесли и как это остановить.
 func _process(delta: float) -> void:
 	super(delta)
+	_flag_t -= delta
+	if _flag_t <= 0.0:
+		_flag_t = FLAG_CHECK
+		var runs: Array = flag_runs()
+		if runs != _flag_runs:
+			_flag_runs = runs
+			queue_redraw()
 	var show: bool = _zone_wanted(delta)
 	if show != _zone_on:
 		_zone_on = show
@@ -186,6 +206,12 @@ func _process(delta: float) -> void:
 		_tell_owner(Tr.pack("Ночью тени унесли из копилки %s. Поставь рядом пост сторожа — он прогонит их звоном.", [fishes_word(robbed)]),
 				Color(1.0, 0.8, 0.6))
 		robbed = 0
+
+
+## Флаг хозяйства: полоски наряда хозяйства хозяина (Atelier.runs); пусто — флага нет. Ничья
+## копилка флага не несёт.
+func flag_runs() -> Array:
+	return Workers.crew_of(self) if owner_uid >= 0 else []
 
 
 ## Есть ли тени что тащить: ночь, рыбки есть, ночной предел не выбран — и хозяин в игре
@@ -595,6 +621,20 @@ func _draw() -> void:
 		draw_rect(Rect2(1.0, top, 1.0, 1.0), C_FISH_D)
 		if level > 1:
 			draw_rect(Rect2(-2.0, top + 1.0, 4.0, float(level) - 1.0), C_FISH)
+	if not has_meta("icon") and not _flag_runs.is_empty():
+		draw_flag(self, Vector2.ZERO, _flag_runs)
+
+
+## Флаг хозяйства в точке at (середина клетки копилки): древко справа от копилки, шарик на
+## макушке, полотнище в тёмной кайме — ткань и вышитый на ней наряд хозяйства.
+static func draw_flag(canvas: CanvasItem, at: Vector2, runs: Array) -> void:
+	var o: Vector2 = at + FLAG_AT
+	canvas.draw_rect(Rect2(o.x - 1.0, o.y - 2.0, 1.0, 8.0 - o.y + 2.0 + at.y), C_POLE)
+	canvas.draw_rect(Rect2(o.x - 1.0, o.y - 3.0, 1.0, 1.0), C_BELL)
+	canvas.draw_rect(Rect2(o.x, o.y - 1.0, float(Atelier.W) + 1.0, float(Atelier.H) + 2.0), C_FLAG_EDGE)
+	canvas.draw_rect(Rect2(o.x, o.y, float(Atelier.W), float(Atelier.H)), C_CLOTH)
+	for run in runs:
+		canvas.draw_rect(Rect2(o.x + float(run[0]), o.y + float(run[1]), float(run[2]), 1.0), Atelier.PALETTE[int(run[3]) & 15])
 
 
 ## Показать или убрать зону. Слой заводится при первом показе: у копилки, чью зону ни разу

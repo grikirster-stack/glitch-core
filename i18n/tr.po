@@ -18076,10 +18076,6 @@ msgid "Как тебя зовут?"
 msgstr "Adın ne?"
 
 #: scripts/ui/main_menu.gd
-msgid "Какой наряд вышит на фартуках твоих работников"
-msgstr "Çalışanlarının önlüklerine hangi kıyafet işlenecek"
-
-#: scripts/ui/main_menu.gd
 msgid "Кампания: %d. %s"
 msgstr "Kampanya: %d. %s"
 
@@ -18205,8 +18201,8 @@ msgid "Наряд %d из %d"
 msgstr "Kıyafet %d / %d"
 
 #: scripts/ui/main_menu.gd
-msgid "Наряд %d пока пустой — вышей его, и он появится на фартуках работников."
-msgstr "%d. kıyafet henüz boş — onu işle, çalışanlarının önlüklerinde görünsün."
+msgid "Наряд %d пока пустой — вышей его, и он появится на фартуках работников и на флаге."
+msgstr "%d. kıyafet henüz boş — onu işle, çalışanların önlüklerinde ve bayrakta görünsün."
 
 #: scripts/ui/main_menu.gd
 msgid "Наряд %d: свой рисунок, нитки общие на все наряды."
@@ -18215,6 +18211,14 @@ msgstr "Kıyafet %d: kendi deseni var; iplik bütün kıyafetlerde ortak."
 #: scripts/ui/main_menu.gd
 msgid "Наряд не куплен — котик в прежнем виде."
 msgstr "Kıyafet alınmadı — kedin eskisi gibi."
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд хозяйства — %d: вышивка на фартуках работников и флаг над копилкой."
+msgstr "Çiftlik kıyafeti — %d: çalışanların önlüklerine işlendi, kumbaranın üstünde bayrak oldu."
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд хозяйства: вышивка на фартуках работников и флаг над копилкой"
+msgstr "Çiftlik kıyafeti: çalışanların önlüklerinde işleme ve kumbaranın üstünde bayrak"
 
 #: scripts/ui/main_menu.gd
 msgid "Настройки"
@@ -18426,22 +18430,6 @@ msgid "Прокатов на карте: %d"
 msgstr "Haritadaki kiralama: %d"
 
 #: scripts/ui/main_menu.gd
-msgid "Работникам: %d"
-msgstr "Çalışanlar: %d"
-
-#: scripts/ui/main_menu.gd
-msgid "Работникам: нет"
-msgstr "Çalışanlar: yok"
-
-#: scripts/ui/main_menu.gd
-msgid "Работники носят наряд %d — вышивкой на фартуке."
-msgstr "Çalışanların %d. kıyafeti giyiyor — önlüklerine işlenmiş."
-
-#: scripts/ui/main_menu.gd
-msgid "Работники — в простых фартуках."
-msgstr "Çalışanların sade önlük giyiyor."
-
-#: scripts/ui/main_menu.gd
 msgid "Размер интерфейса игры: 100–250 %. Подпись и кнопки в забеге крупнее"
 msgstr "Oyun arayüzü boyutu: %100–250. Oyunda yazılar ve düğmeler büyür"
 
@@ -18634,6 +18622,18 @@ msgstr "Dosya oluşturulamadı: %s."
 #: scripts/ui/main_menu.gd
 msgid "Хардкор: одна жизнь, без сохранений"
 msgstr "Hardcore: tek can, kayıt yok"
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйство без наряда: фартуки работников простые, над копилкой флага нет."
+msgstr "Çiftliğin kıyafeti yok: önlükler sade, kumbaranın üstünde bayrak yok."
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйству: %d"
+msgstr "Çiftlik: %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйству: нет"
+msgstr "Çiftlik: yok"
 
 #: scripts/ui/main_menu.gd
 msgid "Холст новой мастерской: %s"

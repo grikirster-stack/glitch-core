@@ -18076,10 +18076,6 @@ msgid "Как тебя зовут?"
 msgstr "What's your name?"
 
 #: scripts/ui/main_menu.gd
-msgid "Какой наряд вышит на фартуках твоих работников"
-msgstr "Which outfit is embroidered on your workers' aprons"
-
-#: scripts/ui/main_menu.gd
 msgid "Кампания: %d. %s"
 msgstr "Campaign: %d. %s"
 
@@ -18205,8 +18201,8 @@ msgid "Наряд %d из %d"
 msgstr "Outfit %d of %d"
 
 #: scripts/ui/main_menu.gd
-msgid "Наряд %d пока пустой — вышей его, и он появится на фартуках работников."
-msgstr "Outfit %d is still empty — stitch it, and it will appear on your workers' aprons."
+msgid "Наряд %d пока пустой — вышей его, и он появится на фартуках работников и на флаге."
+msgstr "Outfit %d is still empty — stitch it, and it will appear on the workers' aprons and the flag."
 
 #: scripts/ui/main_menu.gd
 msgid "Наряд %d: свой рисунок, нитки общие на все наряды."
@@ -18215,6 +18211,14 @@ msgstr "Outfit %d: its own design; the thread is shared by all outfits."
 #: scripts/ui/main_menu.gd
 msgid "Наряд не куплен — котик в прежнем виде."
 msgstr "The outfit wasn't bought — your kitty looks as before."
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд хозяйства — %d: вышивка на фартуках работников и флаг над копилкой."
+msgstr "Farm outfit — %d: embroidered on the workers' aprons and on a flag over the fish bank."
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд хозяйства: вышивка на фартуках работников и флаг над копилкой"
+msgstr "Farm outfit: embroidery on the workers' aprons and a flag over the fish bank"
 
 #: scripts/ui/main_menu.gd
 msgid "Настройки"
@@ -18426,22 +18430,6 @@ msgid "Прокатов на карте: %d"
 msgstr "Rental stands on the map: %d"
 
 #: scripts/ui/main_menu.gd
-msgid "Работникам: %d"
-msgstr "Workers: %d"
-
-#: scripts/ui/main_menu.gd
-msgid "Работникам: нет"
-msgstr "Workers: none"
-
-#: scripts/ui/main_menu.gd
-msgid "Работники носят наряд %d — вышивкой на фартуке."
-msgstr "Your workers wear outfit %d — embroidered on their aprons."
-
-#: scripts/ui/main_menu.gd
-msgid "Работники — в простых фартуках."
-msgstr "Your workers wear plain aprons."
-
-#: scripts/ui/main_menu.gd
 msgid "Размер интерфейса игры: 100–250 %. Подпись и кнопки в забеге крупнее"
 msgstr "Game interface size: 100–250 %. Labels and buttons in the game get bigger"
 
@@ -18634,6 +18622,18 @@ msgstr "Could not make the file: %s."
 #: scripts/ui/main_menu.gd
 msgid "Хардкор: одна жизнь, без сохранений"
 msgstr "Hardcore: one life, no saves"
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйство без наряда: фартуки работников простые, над копилкой флага нет."
+msgstr "No farm outfit: plain aprons for the workers, no flag over the fish bank."
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйству: %d"
+msgstr "Farm: %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйству: нет"
+msgstr "Farm: none"
 
 #: scripts/ui/main_menu.gd
 msgid "Холст новой мастерской: %s"

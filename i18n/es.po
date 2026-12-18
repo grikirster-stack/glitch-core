@@ -18076,10 +18076,6 @@ msgid "Как тебя зовут?"
 msgstr "¿Cómo te llamas?"
 
 #: scripts/ui/main_menu.gd
-msgid "Какой наряд вышит на фартуках твоих работников"
-msgstr "Qué conjunto va bordado en los delantales de tus trabajadores"
-
-#: scripts/ui/main_menu.gd
 msgid "Кампания: %d. %s"
 msgstr "Campaña: %d. %s"
 
@@ -18205,8 +18201,8 @@ msgid "Наряд %d из %d"
 msgstr "Conjunto %d de %d"
 
 #: scripts/ui/main_menu.gd
-msgid "Наряд %d пока пустой — вышей его, и он появится на фартуках работников."
-msgstr "El conjunto %d aún está vacío: bórdalo y aparecerá en los delantales de tus trabajadores."
+msgid "Наряд %d пока пустой — вышей его, и он появится на фартуках работников и на флаге."
+msgstr "El conjunto %d aún está vacío: bórdalo y aparecerá en los delantales de los trabajadores y en la bandera."
 
 #: scripts/ui/main_menu.gd
 msgid "Наряд %d: свой рисунок, нитки общие на все наряды."
@@ -18215,6 +18211,14 @@ msgstr "Conjunto %d: su propio dibujo; el hilo es común para todos los conjunto
 #: scripts/ui/main_menu.gd
 msgid "Наряд не куплен — котик в прежнем виде."
 msgstr "El conjunto no se compró: tu gatito sigue como antes."
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд хозяйства — %d: вышивка на фартуках работников и флаг над копилкой."
+msgstr "Conjunto de la granja: %d, bordado en los delantales de los trabajadores y en una bandera sobre la alcancía."
+
+#: scripts/ui/main_menu.gd
+msgid "Наряд хозяйства: вышивка на фартуках работников и флаг над копилкой"
+msgstr "Conjunto de la granja: bordado en los delantales de los trabajadores y bandera sobre la alcancía"
 
 #: scripts/ui/main_menu.gd
 msgid "Настройки"
@@ -18426,22 +18430,6 @@ msgid "Прокатов на карте: %d"
 msgstr "Puestos de alquiler en el mapa: %d"
 
 #: scripts/ui/main_menu.gd
-msgid "Работникам: %d"
-msgstr "Trabajadores: %d"
-
-#: scripts/ui/main_menu.gd
-msgid "Работникам: нет"
-msgstr "Trabajadores: no"
-
-#: scripts/ui/main_menu.gd
-msgid "Работники носят наряд %d — вышивкой на фартуке."
-msgstr "Tus trabajadores llevan el conjunto %d, bordado en el delantal."
-
-#: scripts/ui/main_menu.gd
-msgid "Работники — в простых фартуках."
-msgstr "Tus trabajadores llevan delantales sencillos."
-
-#: scripts/ui/main_menu.gd
 msgid "Размер интерфейса игры: 100–250 %. Подпись и кнопки в забеге крупнее"
 msgstr "Tamaño de la interfaz: 100–250 %. Los textos y botones de la partida se hacen más grandes"
 
@@ -18634,6 +18622,18 @@ msgstr "No se pudo crear el archivo: %s."
 #: scripts/ui/main_menu.gd
 msgid "Хардкор: одна жизнь, без сохранений"
 msgstr "Hardcore: una vida, sin guardado"
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйство без наряда: фартуки работников простые, над копилкой флага нет."
+msgstr "Granja sin conjunto: delantales sencillos y ninguna bandera sobre la alcancía."
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйству: %d"
+msgstr "Granja: %d"
+
+#: scripts/ui/main_menu.gd
+msgid "Хозяйству: нет"
+msgstr "Granja: no"
 
 #: scripts/ui/main_menu.gd
 msgid "Холст новой мастерской: %s"
