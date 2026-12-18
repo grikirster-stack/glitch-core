@@ -187,7 +187,7 @@ func _tell_goal(by: Node2D) -> void:
 			who = Tr.s("заводной котик")   # «пни» на ленте пульта (ADR-008, этап 7)
 		else:
 			who = String(by.get("nick")) if by.get("nick") != null else ""
-	var line: String = Tr.f("Гол! Забил {who}. В этих воротах уже {n}.", {"who": who, "n": score}) if who != "" \
+	var line: String = Tr.f("Гол! Удар — {who}. В этих воротах уже {n}.", {"who": who, "n": score}) if who != "" \
 			else Tr.f("Гол! В этих воротах уже {n}.", {"n": score})
 	var heroes: Array = Game.players if not Game.players.is_empty() else [Game.local_player]
 	for h in heroes:

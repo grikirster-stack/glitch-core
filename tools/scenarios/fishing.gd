@@ -209,7 +209,7 @@ func _hero() -> void:
 	await wait(0.2)
 	release(KEY_E)
 	ok("E у свободной удочки закидывает её: поплавок на воде, герою сказано ждать", String(tg.get("kind", "")) == Player.ET_WORKPLACE
-			and rod.cast == WorkRod.Cast.CAST and note_has("Закинул удочку") and rod.logic_hint().begins_with("Жди"),
+			and rod.cast == WorkRod.Cast.CAST and note_has("Удочка заброшена") and rod.logic_hint().begins_with("Жди"),
 			"заброс %d «%s»" % [rod.cast, rod.logic_hint()])
 	rod.interact(player)
 	ok("E раньше поклёвки — леска смотана", rod.cast == WorkRod.Cast.IDLE and note_has("Рано!"))
@@ -222,7 +222,7 @@ func _hero() -> void:
 	ok("клюёт: подсказка зовёт тянуть", bite and rod.logic_hint() == "[E] — клюёт! Тяни!", rod.logic_hint())
 	rod.interact(player)
 	ok("E, пока клюёт, — рыбка в кошельке, в пруду на одну меньше", rod.cast == WorkRod.Cast.IDLE and rod.fish_n == 3
-			and Profile.read_fish() == f0 + 1 and note_has("Поймал рыбку"), "рыб %d, рыбок %d → %d" % [rod.fish_n, f0, Profile.read_fish()])
+			and Profile.read_fish() == f0 + 1 and note_has("Рыбка поймана"), "рыб %d, рыбок %d → %d" % [rod.fish_n, f0, Profile.read_fish()])
 	Game.fish_in_scenario = false
 	# Поздно: сорвалась.
 	rod.interact(player)

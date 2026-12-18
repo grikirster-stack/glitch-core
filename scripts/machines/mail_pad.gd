@@ -396,7 +396,7 @@ func interact(p) -> void:
 		till = 0
 		Game.give_fish(p, n)
 		_sound("coin", -8.0, 1.1)
-		p.tell(Tr.pack("Забрал из почтового ящика: %s.", [FishPail.fishes_word(n)]), Color(0.75, 1.0, 0.7))
+		p.tell(Tr.pack("Из почтового ящика — в кошелёк: %s.", [FishPail.fishes_word(n)]), Color(0.75, 1.0, 0.7))
 		queue_redraw()
 		return
 	var lines: PackedStringArray = info_lines()
@@ -455,7 +455,7 @@ func info_lines() -> PackedStringArray:
 ## кому её показали.
 func status_line() -> String:
 	if why == Why.NOBODY:
-		return "Площадка ничья. Сними её и поставь сам — тогда почта будет твоей."   # i18n: таблица — переводит сток p.tell
+		return "Площадка ничья. Сними её и поставь заново — тогда почта будет твоей."   # i18n: таблица — переводит сток p.tell
 	return "Работает только одна твоя почтовая площадка — та, что поставлена первой. Эта закрыта."   # i18n: таблица
 
 
@@ -463,7 +463,7 @@ func status_line() -> String:
 func logic_hint() -> String:
 	match why:
 		Why.NOBODY:
-			return tr("Площадка ничья: сними и поставь сам")
+			return tr("Площадка ничья: сними и поставь заново")
 		Why.SPARE:
 			return tr("Площадка закрыта: работает другая твоя")
 	if till > 0 and mine(Game.player):

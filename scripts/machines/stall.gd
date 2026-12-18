@@ -727,7 +727,7 @@ func status_line() -> String:
 func status_pack() -> String:
 	match why:
 		Why.NOBODY:
-			return "Прилавок ничей. Сними его и поставь сам — тогда к тебе придут покупатели."   # i18n: таблица — переводит сток p.tell
+			return "Прилавок ничей. Сними его и поставь заново — тогда к тебе придут покупатели."   # i18n: таблица — переводит сток p.tell
 		Why.SPARE:
 			return "Работает только один твой прилавок — тот, что поставлен первым. Этот закрыт."   # i18n: таблица
 	var c: Dictionary = waiting()
@@ -786,7 +786,7 @@ func stars_pack() -> String:
 func logic_hint() -> String:
 	match why:
 		Why.NOBODY:
-			return tr("Прилавок ничей: сними и поставь сам")
+			return tr("Прилавок ничей: сними и поставь заново")
 		Why.SPARE:
 			return tr("Прилавок закрыт: работает другой твой")
 	var c: Dictionary = can_serve(Game.player)

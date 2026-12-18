@@ -221,7 +221,7 @@ static func tabs() -> Array:
 			continue
 		out.append({"id": id, "name": CraftCats.name_of(c), "about": CraftCats.about_of(c),
 				"icon": item(CraftCats.icon_of(c))})
-	out.append({"id": TAB_PLANTS, "name": Tr.s("Растения"), "about": Tr.s("Семечки: посадил — и дерево уже выросло"),
+	out.append({"id": TAB_PLANTS, "name": Tr.s("Растения"), "about": Tr.s("Семечки: посадишь — и дерево уже выросло"),
 			"icon": item(IDs.I.SEED_APPLE)})
 	return out
 

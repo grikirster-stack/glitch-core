@@ -268,7 +268,7 @@ func _flight() -> void:
 	ok("в ящике рыбки — подсказка зовёт забрать", pad.logic_hint() == "[E] — забрать рыбки из ящика: 4", pad.logic_hint())
 	pad.interact(player)
 	ok("E хозяина забирает рыбки в кошелёк", Profile.read_fish() == f0 + 4 and int(_mail()["till"]) == 0 and pad.till == 0
-			and note_has("Забрал из почтового ящика: 4 рыбки"), "%d → %d" % [f0, Profile.read_fish()])
+			and note_has("Из почтового ящика — в кошелёк: 4 рыбки"), "%d → %d" % [f0, Profile.read_fish()])
 	Game.fish_in_scenario = false
 
 
