@@ -1892,6 +1892,28 @@ class Runner extends Node:
 				and is_equal_approx(cb.position.x, ob.position.x) and cb.position.y >= under.position.y + under.size.y
 				and cb.get_rect().end.x <= cb.get_parent().get_rect().size.x + 0.5 and cb.get_parent() == ob.get_parent(),
 				"«%s», %s" % [cb.text, str(cb.get_rect())])
+		# Подпись кнопки — целиком на каждом языке, шрифт не меньше UI.FONT.small: кнопка узкая
+		# (ширина ряда нарядов), а подпись обрезается, а не растит её.
+		var ui_script: GDScript = load("res://scripts/autoload/ui.gd")
+		var fs: int = cb.get_theme_font_size("font_size")
+		var font: Font = cb.get_theme_font("font")
+		var sb: StyleBox = cb.get_theme_stylebox("normal")
+		var inner: float = cb.size.x - sb.get_margin(SIDE_LEFT) - sb.get_margin(SIDE_RIGHT)
+		var cut: Array = []
+		for lang in Tr.languages():
+			Tr.set_language(lang, false)
+			for pick in [0, 2]:
+				menu.atelier_crew = pick
+				menu.refresh_atelier()
+				var w: float = font.get_string_size(cb.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				if w > inner + 0.5:
+					cut.append("%s «%s» %.0f" % [lang, cb.text, w])
+		Tr.set_language(Tr.SOURCE, false)
+		menu.atelier_crew = 0
+		menu.refresh_atelier()
+		_ok("подпись «Хозяйству» — целиком на каждом языке, шрифт не меньше UI.FONT.small",
+				cut.is_empty() and fs >= int(ui_script.FONT["small"]) and cb.text == "Хозяйству: нет",
+				"шрифт %d, внутри %.0f px; %s" % [fs, inner, str(cut)])
 		cb.pressed.emit()
 		var one: String = cb.text
 		var one_note: String = menu.atelier_note_label.text

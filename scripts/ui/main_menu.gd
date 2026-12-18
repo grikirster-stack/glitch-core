@@ -832,7 +832,7 @@ func _build_atelier_screen() -> void:
 	atelier_crew_button = _button("")
 	atelier_crew_button.custom_minimum_size = Vector2.ZERO
 	atelier_crew_button.clip_text = true
-	atelier_crew_button.add_theme_font_size_override("font_size", 13)
+	atelier_crew_button.add_theme_font_size_override("font_size", UI.FONT["small"])
 	atelier_crew_button.position = Vector2(ATELIER_SIDE_W - row_w, OUTFIT_BTN + 30.0)
 	atelier_crew_button.size = Vector2(row_w, 30.0)
 	atelier_crew_button.tooltip_text = "Наряд хозяйства: вышивка на фартуках работников и флаг над копилкой"
