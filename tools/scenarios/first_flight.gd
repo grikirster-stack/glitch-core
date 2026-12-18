@@ -237,6 +237,7 @@ func _freight(upper: bool) -> void:
 	_start("post_cargo")
 	_tap("order","2")
 	_tap("sled")
+	_sled_button()
 	if upper:
 		_tap("timber")
 		ok("после балок подсказка ведёт строить мост", m.hint.contains("построй мост"), m.hint)
@@ -259,6 +260,29 @@ func _freight(upper: bool) -> void:
 	_tap("kit","02" if upper else "12")
 	_tap("hull","00000111013223313221322013311")
 	ok("сани доставили груз, собран котолёт и сохранён выбор",m.result==Mission.Result.WON and is_instance_valid(Game.voyage.rocket) and m.cargo==("bridge" if upper else "light"),str(m.found))
+
+
+## Окно саней без тормоза называлось «Закрепить сани», а кнопка в нём — «Отпустить тормоз»
+## (#1439): кнопка бралась из таблицы пульта и не знала, что тормоз уже отпущен.
+func _sled_button() -> void:
+	player.global_position = m.action_point("@sled")
+	m.open_station("@sled")
+	ok("сани без тормоза: заголовок и кнопка — «Закрепить сани»",
+			m.desk.heading.text == "Закрепить сани" and _desk_buttons() == ["Закрепить сани"], str(_desk_buttons()))
+	m.operate(player,"@sled",0,m.station_version("@sled"),m.stage)
+	ok("кнопка закрепила сани", m.brake)
+	m.open_station("@sled")
+	ok("сани на тормозе: кнопка — «Отпустить тормоз»", _desk_buttons() == ["Отпустить тормоз"], str(_desk_buttons()))
+	m.operate(player,"@sled",0,m.station_version("@sled"),m.stage)
+	m.close_station()
+	ok("тормоз снова отпущен", not m.brake)
+
+
+func _desk_buttons() -> Array:
+	var labels := []
+	for button in m.desk.choices.get_children():
+		if not button.is_queued_for_deletion(): labels.append(button.text)
+	return labels
 
 
 func _launch() -> void:
