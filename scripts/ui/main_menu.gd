@@ -99,6 +99,8 @@ var world_probes: Array[ServerProbe] = []
 var _worlds_scroll: ScrollContainer = null
 var _worlds_box: VBoxContainer = null
 var worlds_note: Label = null
+## Строка паспорта над карточками (Passport.line): штампов из скольких миров.
+var worlds_passport: Label = null
 var _worlds_timer: Timer = null
 var status_label: Label
 var version_label: Label
@@ -2608,6 +2610,11 @@ const WORLDS_GAP: int = 10
 func _build_worlds_screen() -> void:
 	var page: VBoxContainer = _net_page("Наши миры")
 	screens["worlds"] = page
+	# Паспорт котика (ADR-009, К6; #1346): сколько миров уже со штампом — цель «облети все».
+	worlds_passport = make_label("", 17, Color(1.0, 0.86, 0.55))
+	worlds_passport.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	worlds_passport.custom_minimum_size = Vector2(NET_W, 0)
+	page.add_child(worlds_passport)
 	# Карточки — в своей колонке: миров больше WORLDS_ON_SCREEN — колонка листается.
 	_worlds_scroll = ScrollContainer.new()
 	_worlds_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -2642,10 +2649,12 @@ func _fill_world_cards() -> void:
 	world_cards.clear()
 	world_probes.clear()
 	var list: Array = WorldList.current()["worlds"]
+	var stamps: Dictionary = Passport.stamps(profile_path)
 	for i in list.size():
 		var card: WorldCard = WorldCard.new()
 		card.custom_minimum_size = Vector2(NET_W, WorldCard.H)
 		card.setup(list[i])
+		card.stamped_at = int(stamps.get(String((list[i] as Dictionary).get("id", "")), 0))
 		card.pressed.connect(_on_world_card.bind(i))
 		_worlds_box.add_child(card)
 		world_cards.append(card)
@@ -2655,6 +2664,8 @@ func _fill_world_cards() -> void:
 		world_probes.append(probe)
 	var shown: int = clampi(list.size(), 1, WORLDS_ON_SCREEN)
 	_worlds_scroll.custom_minimum_size = Vector2(NET_W, float(shown) * WorldCard.H + float(shown - 1) * float(WORLDS_GAP))
+	if worlds_passport != null:
+		worlds_passport.text = Passport.line(Passport.count_in(list, profile_path), list.size())
 
 
 ## Сервер назвал новых соседей (или перестал называть прежних): карточки перестраиваются,
@@ -2675,11 +2686,23 @@ func _refill_world_cards(ask: bool = true) -> void:
 func show_worlds() -> void:
 	if Net.nick_error(nick_edit.text) != "":
 		return
+	_refresh_passport()
 	worlds_note.add_theme_color_override("font_color", DIM_COLOR)
 	worlds_note.text = "Выбери мир. «Спит» — сервер выключен или обновляется: загляни через пять минут."
 	show_screen("worlds")
 	refresh_worlds()
 	_worlds_timer.start()
+
+
+## Штампы паспорта на карточках и строка над ними — из профиля: котик мог прилететь в мир,
+## пока экран был закрыт.
+func _refresh_passport() -> void:
+	var stamps: Dictionary = Passport.stamps(profile_path)
+	var list: Array = []
+	for c in world_cards:
+		c.stamped_at = int(stamps.get(String(c.world.get("id", "")), 0))
+		list.append(c.world)
+	worlds_passport.text = Passport.line(Passport.count_in(list, profile_path), list.size())
 
 
 ## Спросить все миры заново: кто в сети, сколько там котиков и та ли версия.

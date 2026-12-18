@@ -8450,6 +8450,26 @@ msgstr "rainbow"
 msgid "синих"
 msgstr "blue"
 
+#: scripts/core/passport.gd
+msgid "Паспорт полон: штампы всех миров — {n} из {all}!"
+msgstr "Passport complete: stamps from every world — {n} of {all}!"
+
+#: scripts/core/passport.gd
+msgid "Паспорт пуст: прилетай в мир — и в паспорте появится его штамп."
+msgstr "Your passport is empty: fly to a world and its stamp will appear in your passport."
+
+#: scripts/core/passport.gd
+msgid "Паспорт: штампов {n} из {all}. Облети все миры!"
+msgstr "Passport: {n} of {all} stamps. Visit every world!"
+
+#: scripts/core/passport.gd
+msgid "Штамп мира «{title}» — в паспорте! Паспорт полон: ты побывал во всех мирах — {n} из {all}."
+msgstr "The “{title}” stamp is in your passport! Passport complete: you have been to every world — {n} of {all}."
+
+#: scripts/core/passport.gd
+msgid "Штамп мира «{title}» — в паспорте! Штампов: {n} из {all}. Облети все миры!"
+msgstr "The “{title}” stamp is in your passport! Stamps: {n} of {all}. Visit every world!"
+
 #: scripts/core/perks.gd
 msgid "Девять жизней"
 msgstr "Nine lives"

@@ -13,6 +13,8 @@ extends SceneTree
 ## --shine=маска (с --atelier) — блестящие нитки (#1340, Atelier.shine_bit): 6 — серебряная и
 ## рубиновая; --fish=N — столько рыбок в кошельке; --offer=цвет — выбрать цвет палитры и нажать
 ## блёстку: под котиком — вопрос про его нитку.
+## --stamps=id,id — штампы паспорта (#1346) для экрана «Наши миры» (--screen=worlds): миры с
+## этими id уже со штемпелем, а пробы серверов в кадр не ходят — карточки «спрашиваю…».
 ## --date=ГГГГ-ММ-ДД — какой сегодня день (кнопка «Мир дня» экрана free, docs/adr/0023-daily-world.md);
 ## --daily=N — мир этого дня уже начат и дошёл до смены N: кнопка его продолжает;
 ## --done — и задание дня в нём выполнено (§ 7); --yesterday=N — вчерашний мир дня дошёл до
@@ -31,6 +33,8 @@ var _outfits: int = 1
 var _shine: int = 0
 var _fish: int = 0
 var _offer: int = -1
+## Штампы паспорта (--stamps=id,id): миры, где котик уже был.
+var _stamps: PackedStringArray = PackedStringArray()
 var _daily: int = 0
 var _done: bool = false
 var _yesterday: int = 0
@@ -54,6 +58,8 @@ func _initialize() -> void:
 			_update = a.substr(9)
 		elif a.begins_with("--atelier="):
 			_atelier = int(a.substr(10))
+		elif a.begins_with("--stamps="):
+			_stamps = a.substr(9).split(",", false)
 		elif a.begins_with("--outfits="):
 			_outfits = clampi(int(a.substr(10)), 1, Atelier.OUTFITS)
 		elif a.begins_with("--shine="):
@@ -107,6 +113,15 @@ func _process(_delta: float) -> bool:
 		_menu.call("show_load", "single")   # список сохранений читается при открытии
 	elif _frames == 12 and _screen != "" and _menu.has_method("show_screen"):
 		_menu.call("show_screen", _screen)
+		if _screen == "worlds":
+			# Штампы паспорта — разные дни, как бывает у ребёнка; пробы в сеть не ходят.
+			var day: int = int(Time.get_unix_time_from_system()) - 86400 * _stamps.size()
+			for id in _stamps:
+				Passport.stamp(id, day, String(_menu.get("profile_path")))
+				day += 86400
+			for p in _menu.get("world_probes"):
+				p.cancel()
+			_menu.call("_refresh_passport")
 	if _frames == 12 and _atelier >= 0:
 		# Сердечко — 32 клетки: подарок и три катушки. Нитки света — как вшитые в мире.
 		var cfg: ConfigFile = ConfigFile.new()

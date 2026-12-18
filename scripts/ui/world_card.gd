@@ -2,7 +2,8 @@ class_name WorldCard
 extends Button
 ## Карточка мира в меню «Наши миры» (WorldList): открытка слева, справа — название, что это
 ## за мир и строка состояния по итогу пробы (ServerProbe): «в сети · котиков: 3», «спит»,
-## «в сети, но мир обновился — обнови игру». Тап — войти (решает меню).
+## «в сети, но мир обновился — обнови игру». Тап — войти (решает меню). Котик в мире уже был —
+## у правого края штемпель паспорта (Passport): лапка и дата первого прилёта.
 
 const H: float = 104.0
 ## Пиксель открытки на экране: 32 × 14 «пикселей» — 160 × 70.
@@ -26,9 +27,22 @@ const SKIES: Dictionary = {
 	"bones": [Color("#3A2418"), Color("#C88A50")],
 }
 
+## Штемпель паспорта: радиус кольца, наклон и цвет чернил по краю мира. Чужой край — синие.
+const STAMP_R: float = 34.0
+const STAMP_TILT: float = -0.22
+const STAMP_INK: Dictionary = {
+	"meadow": Color("#3E9E55"), "snow": Color("#3E6FD8"), "mushroom": Color("#7B4BC8"), "city": Color("#5A6B8C"),
+	"mountains": Color("#8E623E"), "hell": Color("#E0483E"), "forest": Color("#2FB5A8"), "bones": Color("#C88A50"),
+}
+
 ## Запись мира (WorldList.clean) и итог пробы ({} — ещё спрашиваем).
 var world: Dictionary = {}
 var probe: Dictionary = {}
+## Штамп паспорта: unix-время первого прилёта в этот мир; 0 — котик здесь не был.
+var stamped_at: int = 0:
+	set(v):
+		stamped_at = v
+		queue_redraw()
 
 
 func _init() -> void:
@@ -72,13 +86,46 @@ func _draw() -> void:
 	draw_art(self, r, world.get("art", []), String(world.get("biome", "meadow")),
 			bool(probe.get("online", false)) or probe.is_empty())
 	var x: float = r.end.x + PAD + 4.0
-	var w: float = maxf(40.0, size.x - x - PAD)
+	# Штемпель у правого края: надписи до него не доходят.
+	var right: float = stamp_center().x - STAMP_R - 6.0 if stamped_at > 0 else size.x - PAD
+	var w: float = maxf(40.0, right - x)
 	# Названия наших миров есть в каталоге перевода (WorldList.WORLDS); чужое остаётся как есть.
 	draw_string(font, Vector2(x, r.position.y + 20.0), tr(String(world.get("title", ""))), HORIZONTAL_ALIGNMENT_LEFT, w, 24, C_TITLE)
 	draw_string(font, Vector2(x, r.position.y + 44.0), tr(String(world.get("about", ""))), HORIZONTAL_ALIGNMENT_LEFT, w, 15, C_ABOUT)
 	var col: Color = status_color()
 	draw_rect(Rect2(x, r.end.y - 15.0, 10.0, 10.0), col)
 	draw_string(font, Vector2(x + 18.0, r.end.y - 5.0), status_text(), HORIZONTAL_ALIGNMENT_LEFT, w - 18.0, 16, col)
+	if stamped_at > 0:
+		_draw_stamp(font)
+
+
+## Центр штемпеля паспорта: у правого края карточки, посередине по высоте.
+func stamp_center() -> Vector2:
+	return Vector2(size.x - PAD - STAMP_R - 4.0, size.y * 0.5)
+
+
+## Где штемпель на карточке (без наклона).
+func stamp_rect() -> Rect2:
+	return Rect2(stamp_center() - Vector2(STAMP_R, STAMP_R), Vector2(STAMP_R, STAMP_R) * 2.0)
+
+
+## Штемпель: два кольца, лапка и дата первого прилёта — чернилами цвета края мира, чуть набок,
+## как ставят штамп от руки. Слов на нём нет: дата и лапка понятны на любом языке.
+func _draw_stamp(font: Font) -> void:
+	var ink: Color = STAMP_INK.get(String(world.get("biome", "meadow")), Color("#3E6FD8"))
+	ink.a = 0.9
+	draw_set_transform(stamp_center(), STAMP_TILT, Vector2.ONE)
+	draw_circle(Vector2.ZERO, STAMP_R, Color(0.96, 0.94, 0.86, 0.12))
+	draw_arc(Vector2.ZERO, STAMP_R, 0.0, TAU, 48, ink, 3.0)
+	draw_arc(Vector2.ZERO, STAMP_R - 6.0, 0.0, TAU, 48, ink, 1.5)
+	# Лапка: подушечка и четыре пальчика.
+	var paw: Vector2 = Vector2(0.0, -6.0)
+	draw_circle(paw + Vector2(0.0, 3.0), 6.5, ink)
+	for toe in [Vector2(-8.0, -4.0), Vector2(-3.0, -9.0), Vector2(3.0, -9.0), Vector2(8.0, -4.0)]:
+		draw_circle(paw + toe, 2.8, ink)
+	draw_string(font, Vector2(-STAMP_R, 19.0), Passport.date_text(stamped_at), HORIZONTAL_ALIGNMENT_CENTER,
+			STAMP_R * 2.0, 15, ink)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Открытка мира в прямоугольнике r: небо по биому и рисунок rows (WorldList: точка — небо,
