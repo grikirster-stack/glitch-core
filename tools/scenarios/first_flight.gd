@@ -134,6 +134,12 @@ func _path(key: String) -> void:
 func _postcard() -> void:
 	_start("postcard")
 	_pin_over_name()
+	# Картинка станции не шире своей области (#1436): посылки со стеклом (±116 px) в области
+	# телефона лёжа 300 × 144 влезают, а не растут по высоте до ±158.
+	var area: Vector2 = Vector2(300.0, 144.0)
+	var g: float = m.desk.picture_grow(area)
+	ok("картинка станции растёт по высоте, но не шире области: посылки со стеклом влезают",
+			116.0 * g <= area.x * 0.5 and g <= area.y / 106.0 + 0.001, "рост %.2f" % g)
 	player.global_position = m.pos("table")+Vector2(200,0)
 	m.operate(player,"table",0,0,0)
 	ok("дальнее нажатие и ранний телескоп отклонены",not m.found.has("table") and not m.available("scope"))
