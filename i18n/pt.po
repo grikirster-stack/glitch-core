@@ -16132,10 +16132,6 @@ msgid "Забрать горелку"
 msgstr "Pegar queimador"
 
 #: scripts/ui/hud.gd
-msgid "Забрать горелку · Тап — рубильник"
-msgstr "Pegar queimador · Toque — liga/desliga"
-
-#: scripts/ui/hud.gd
 msgid "Забрать доску · [E] — склад"
 msgstr "Pegar quadro · [E] — armazém"
 
@@ -16712,8 +16708,16 @@ msgid "Тап — прожектор"
 msgstr "Toque — holofote"
 
 #: scripts/ui/hud.gd
+msgid "Тап — рубильник"
+msgstr "Toque — liga/desliga"
+
+#: scripts/ui/hud.gd
 msgid "Тап — сменить топливо"
 msgstr "Toque — trocar combustível"
+
+#: scripts/ui/hud.gd
+msgid "Тап — топка"
+msgstr "Toque — fornalha"
 
 #: scripts/ui/hud.gd
 msgid "Тап, когда летит звёздочка"

@@ -352,6 +352,28 @@ func _button_and_busy() -> void:
 	ok("чужая копилка: плашка — не кнопка «Забрать»", not hud._plate_is_pickup() and not hud._plate_text().begins_with("Забрать"),
 			"«%s»" % hud._plate_text())
 	remove_machine(_cell)
+	# Горелка базы и кампании: забрать нельзя — на телефоне «Тап — рубильник», с топливом в лапе
+	# «Тап — топка», без «Забрать» и без кнопки «забрать» (#1431). Раньше обещали забор.
+	var fixed: MachineBase = _put("Burner")
+	fixed.permanent = true
+	_stand_near(_cell)
+	await wait(0.45)
+	var idle_fixed: String = hud._plate_text()
+	var idle_pick: bool = hud._plate_is_pickup() or tc._shown("pick", false)
+	player.inv.add(IDs.I.COAL, 3)
+	for i in player.inv.slots.size():
+		if player.inv.slots[i].id == IDs.I.COAL:
+			player.inv.selected = i
+			break
+	await wait(0.45)
+	var fuel_fixed: String = hud._plate_text()
+	ok("горелка базы: «Тап — рубильник», с углём — «Тап — топка»; кнопки «Забрать» нет",
+			idle_fixed == "Тап — рубильник" and fuel_fixed == "Тап — топка" and not idle_pick
+			and not hud._plate_is_pickup() and not tc._shown("pick", false),
+			"«%s» / «%s»" % [idle_fixed, fuel_fixed])
+	player.inv.remove_id(IDs.I.COAL, 3)
+	_empty_paws()
+	remove_machine(_cell)
 
 
 # ------------------------------------------------------------------ ПРАВИЛА СЖАТИЯ

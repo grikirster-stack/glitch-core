@@ -16132,10 +16132,6 @@ msgid "Забрать горелку"
 msgstr "Al: yakıcı"
 
 #: scripts/ui/hud.gd
-msgid "Забрать горелку · Тап — рубильник"
-msgstr "Al: yakıcı · Dokun — aç/kapat"
-
-#: scripts/ui/hud.gd
 msgid "Забрать доску · [E] — склад"
 msgstr "Al: pano · [E] — depo"
 
@@ -16712,8 +16708,16 @@ msgid "Тап — прожектор"
 msgstr "Dokun — projektör"
 
 #: scripts/ui/hud.gd
+msgid "Тап — рубильник"
+msgstr "Dokun — aç/kapat"
+
+#: scripts/ui/hud.gd
 msgid "Тап — сменить топливо"
 msgstr "Dokun — yakıtı değiştir"
+
+#: scripts/ui/hud.gd
+msgid "Тап — топка"
+msgstr "Dokun — ocak"
 
 #: scripts/ui/hud.gd
 msgid "Тап, когда летит звёздочка"

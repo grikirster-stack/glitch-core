@@ -16115,10 +16115,6 @@ msgid "Забрать горелку"
 msgstr "Ambil pembakar"
 
 #: scripts/ui/hud.gd
-msgid "Забрать горелку · Тап — рубильник"
-msgstr "Ambil pembakar · Ketuk — saklar"
-
-#: scripts/ui/hud.gd
 msgid "Забрать доску · [E] — склад"
 msgstr "Ambil papan · [E] — gudang"
 
@@ -16695,8 +16691,16 @@ msgid "Тап — прожектор"
 msgstr "Ketuk — lampu sorot"
 
 #: scripts/ui/hud.gd
+msgid "Тап — рубильник"
+msgstr "Ketuk — saklar"
+
+#: scripts/ui/hud.gd
 msgid "Тап — сменить топливо"
 msgstr "Ketuk — ganti bahan bakar"
+
+#: scripts/ui/hud.gd
+msgid "Тап — топка"
+msgstr "Ketuk — tungku"
 
 #: scripts/ui/hud.gd
 msgid "Тап, когда летит звёздочка"
