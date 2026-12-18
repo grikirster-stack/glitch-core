@@ -1486,7 +1486,14 @@ func _build_settings_screen() -> void:
 	_setting_cell(grid, cell_w, hotbar_button,
 			"Хотбар — ряд вещей внизу экрана. 6 — крупнее (удобно на телефоне), 10 — для клавиатуры.")
 	var calm_button: Button = GlitchFx.menu_toggle(_button(""), profile, profile_path)
-	_setting_cell(grid, cell_w, calm_button, "Если от мигания устают глаза — включи.")
+	# «Знаки цвета на лучах» (ColorMarks, ADR-030) — в той же ячейке, что «Меньше глитча»: обе
+	# настройки — для глаз. Девятая ячейка сетки дала бы пятый ряд, а страница на ПК — впритык.
+	ColorMarks.set_on(Profile.read_color_marks(profile_path))
+	marks_button = _button("")
+	marks_button.tooltip_text = tr(ColorMarks.LEGEND)
+	marks_button.pressed.connect(_on_marks_pressed)
+	_refresh_marks_button()
+	_setting_cell(grid, cell_w, calm_button, "", marks_button)
 	sound_button = _button("")
 	sound_button.pressed.connect(_on_sound_pressed)
 	_refresh_sound_button()
@@ -1530,17 +1537,39 @@ func _build_settings_screen() -> void:
 const SETTINGS_GAP: float = 16.0
 
 
-## Ячейка настройки: кнопка и пояснение под ней, шириной w.
-func _setting_cell(grid: GridContainer, w: float, b: Button, note: String) -> void:
+## Ячейка настройки: кнопка и пояснение под ней, шириной w. extra — вторая кнопка той же
+## ячейки (одно пояснение на две настройки).
+func _setting_cell(grid: GridContainer, w: float, b: Button, note: String, extra: Button = null) -> void:
 	var cell: VBoxContainer = VBoxContainer.new()
 	cell.add_theme_constant_override("separation", 4)
 	cell.custom_minimum_size = Vector2(w, 0)
 	grid.add_child(cell)
 	cell.add_child(b)
+	if extra != null:
+		cell.add_child(extra)
+	if note == "":
+		return
 	var l: Label = make_label(note, 16, DIM_COLOR)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(w, 0)
 	cell.add_child(l)
+
+
+## «Знаки цвета на лучах» (ColorMarks, ADR-030): да/нет, пишется в профиль и действует сразу.
+var marks_button: Button = null
+
+
+func _refresh_marks_button() -> void:
+	if marks_button == null:
+		return
+	marks_button.text = tr("Знаки цвета на лучах: %s") % (tr("да") if Profile.read_color_marks(profile_path) else tr("нет"))
+
+
+func _on_marks_pressed() -> void:
+	var on: bool = not Profile.read_color_marks(profile_path)
+	Profile.write_color_marks(on, profile_path)
+	ColorMarks.set_on(on)
+	_refresh_marks_button()
 
 
 ## «Звук»: громко → средне → тихо → выключен, пишется в профиль и действует сразу.

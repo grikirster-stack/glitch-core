@@ -71,6 +71,32 @@ func _draw() -> void:
 	draw_rect(Rect2(-6.0, -6.0, 12.0, 1.0), tint.lightened(0.35))
 	draw_rect(Rect2(-5.0, -4.0, 1.0, 5.0), tint.lightened(0.5) if lit else tint.darkened(0.25))
 	draw_rect(Rect2(3.0, 2.0, 2.0, 2.0), Color(1, 1, 1, 0.85) if lit else tint.darkened(0.35))
+	if _mark != null:
+		_mark.queue_redraw()
+
+
+## Знак цвета (ColorMarks) — своим узлом над полосой луча (луч — z 20, туман — 30): луч из
+## стекла идёт от его середины и закрывал половину знака. Материал — родителя: ночью знак
+## темнеет вместе со стеклом.
+var _mark: Node2D = null
+
+
+func _ready() -> void:
+	_mark = Node2D.new()
+	_mark.z_as_relative = false
+	_mark.z_index = 21
+	_mark.use_parent_material = true
+	_mark.draw.connect(_draw_mark)
+	add_child(_mark)
+
+
+## Бусина цвета стекла — та же, что на луче за ним. Без настройки «Знаки цвета» — пусто.
+func _draw_mark() -> void:
+	if not ColorMarks.enabled():
+		return
+	var tint: Color = Beams.COLOR[filter]
+	var lit: bool = _passed != 0 or has_meta("icon")
+	ColorMarks.draw(_mark, Rect2(-4.0, -4.0, 8.0, 8.0), filter, tint.lightened(0.2) if lit else tint.darkened(0.2))
 
 
 func save_state() -> Dictionary:

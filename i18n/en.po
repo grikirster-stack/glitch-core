@@ -14462,6 +14462,10 @@ msgstr "clear"
 msgid "убрать"
 msgstr "remove"
 
+#: scripts/ui/color_marks.gd
+msgid "Черта — красный, палочка — зелёный, четыре точки — синий. Смесь — знаки вместе: жёлтый «+», пурпурный «H», голубой «I», белый — полный квадрат"
+msgstr "Dash — red, stick — green, four dots — blue. A mix shows its signs together: yellow “+”, magenta “H”, cyan “I”, white — a full square"
+
 #: scripts/ui/controls_help.gd
 msgid "1 … 0, Ctrl и колесо"
 msgstr "1 … 0, Ctrl and wheel"
@@ -17738,10 +17742,6 @@ msgid "До возврата, смена %d · %s"
 msgstr "Before return, day %d · %s"
 
 #: scripts/ui/main_menu.gd
-msgid "Если от мигания устают глаза — включи."
-msgstr "If the flickering tires your eyes — turn this on."
-
-#: scripts/ui/main_menu.gd
 msgid "Ещё спрашиваю «%s» — секунду…"
 msgstr "Still asking “%s” — one second…"
 
@@ -17798,6 +17798,10 @@ msgstr "Sound: %s"
 #: scripts/ui/main_menu.gd
 msgid "Звёздочка снята."
 msgstr "Star removed."
+
+#: scripts/ui/main_menu.gd
+msgid "Знаки цвета на лучах: %s"
+msgstr "Color signs on beams: %s"
 
 #: scripts/ui/main_menu.gd
 msgid "Игра не спрашивает настоящее имя, почту и телефон. Рекламы и покупок за деньги в ней нет."

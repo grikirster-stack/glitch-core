@@ -1217,6 +1217,21 @@ class Runner extends Node:
 				seen == [3, 2, 1, 0, 3] and states == [[false, -8.0], [false, -18.0], [true, 0.0], [false, 0.0]]
 				and menu.sound_button.text == "Звук: громко", "%s %s «%s»" % [str(seen), str(states), menu.sound_button.text])
 		sfx.call("apply_volume", Profile.SOUND_MAX)
+		# «Знаки цвета на лучах» (ADR-030): в одной ячейке с «Меньше глитча», нет → да → нет;
+		# пишется в профиль и сразу включает знаки (ColorMarks).
+		var marks: Button = menu.marks_button
+		var marks0: bool = Profile.read_color_marks(path)
+		var marks_text0: String = marks.text if marks != null else ""
+		var same_cell: bool = marks != null and menu.screens["settings"].is_ancestor_of(marks)
+		if marks != null:
+			marks.pressed.emit()
+		var marks_on: bool = Profile.read_color_marks(path) and ColorMarks.enabled() and marks.text == "Знаки цвета на лучах: да"
+		if marks != null:
+			marks.pressed.emit()
+		_ok("«Знаки цвета на лучах»: нет → да → нет, в профиль и сразу в игру",
+				same_cell and not marks0 and marks_text0 == "Знаки цвета на лучах: нет" and marks_on
+				and not Profile.read_color_marks(path) and not ColorMarks.enabled(),
+				"«%s» → %s" % [marks_text0, str(marks_on)])
 		var settings_h: float = (menu.screens["settings"] as Control).get_combined_minimum_size().y
 		_ok("настройки помещаются по высоте экрана 720: «Назад» не уезжает за край", settings_h <= 700.0,
 				"%.0f px" % settings_h)
