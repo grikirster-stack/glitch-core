@@ -6511,7 +6511,9 @@ func _draw_card_arrow() -> void:
 	var center: Vector2 = vis.get_center()
 	var target: Vector2 = xf * card_at
 	var dir: Vector2 = target - center
-	if dir.length_squared() < 1.0:
+	# Камера, ушедшая в бесконечность (плавный ход при огромном шаге кадра), стрелку не рисует:
+	# раньше каждый кадр печатал предупреждение и рисовал прямоугольник из NaN.
+	if not dir.is_finite() or dir.length_squared() < 1.0:
 		return
 	dir = dir.normalized()
 	var half: Vector2 = vis.size * 0.5 - Vector2(CARD_ARROW_PAD, CARD_ARROW_PAD) * UI.ui_scale
