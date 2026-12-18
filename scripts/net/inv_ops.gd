@@ -388,6 +388,7 @@ static func do_craft(p: Player, rec: Dictionary, _near: MachineBase) -> Dictiona
 		out = op_said(0, "Станков больше нет: крафт только руками.", Tone.WARN)   # i18n: таблица
 	if not bool(rec.get("free", false)):
 		Game.stats_crafted += 1
+		PlayDiary.act(p, "craft", out_id, amount)   # дневник прогона (#1479)
 		p.note_team_play()
 	return out
 

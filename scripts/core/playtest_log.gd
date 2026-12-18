@@ -14,6 +14,13 @@ extends Node
 ##     пишется, что ребёнок сам построил за это время.
 ## Сводка в конце файла: длина, целей, простоев и самый долгий, гибелей.
 ##
+## Дневник (#1479, PlayDiary): что ребёнок делал и где был — чтобы понять ход его мыслей и что
+## ему интересно. Сразу строкой — что поставил, что впервые сделал и впервые взял в лапы, с кем
+## говорил, куда ушёл (двор, Мурград, дом, пещера и глубина, небо, другой край), в каком окне
+## сколько просидел; раз в минуту — где был и что делал («копал 14 (земля 9, камень 5) · ставил
+## 22 · прошёл 96 клеток»). В конце — сводка дневника (на что ушло время, что делал, где был, с
+## кем говорил, что впервые) и карта пути рядом с файлом: <запись>_map.png.
+##
 ## Протокол читает взрослый — строки файла не переводятся (tools/i18n/extract.py, SKIP_FILES).
 
 const DIR: String = "user://playtest/"
@@ -67,6 +74,11 @@ var _last_time: float = 0.0
 ## записи ребёнка пятьдесят «целей» за одиннадцать минут были двумя (#1473). Строка — когда
 ## карточка новая или у неё сменился счёт.
 var _cards: Dictionary = {}
+## Дневник своего героя (#1479) и окно, открытое сейчас («» — нет), — с какой секунды.
+var diary: PlayDiary = PlayDiary.new()
+var _diary_hero = null
+var _win: String = ""
+var _win_since: float = 0.0
 ## Сводка.
 var goals: int = 0
 var idles: int = 0
@@ -97,9 +109,11 @@ func _ready() -> void:
 	_line("- режим: %s; экран %s; касания: %s; размер интерфейса %d %%" % [mode,
 			str(get_viewport().get_visible_rect().size), "да" if UI.touch_on else "нет",
 			int(round(UI.ui_scale * 100.0))])
+	_line("- что делал — строками «минута N» ниже; сводка дневника и карта пути — в конце (#1479)")
 	_line("")
 	_line("| время | событие |")
 	_line("|---|---|")
+	diary.start()
 	tree_exiting.connect(_summary)
 
 
@@ -118,6 +132,7 @@ func _process(_delta: float) -> void:
 	if _f == null:
 		return
 	_watch_clock()
+	_watch_diary()
 	var hud = UI.hud
 	if hud != null:
 		var c: String = String(hud.get("card_text"))
@@ -142,6 +157,45 @@ func note_card(c: String, have: int, need: int) -> void:
 		goals += 1
 	_cards[c] = have
 	_event("цель: «%s» %d/%d" % [c, have, need])
+
+
+## Дневник (#1479): свой герой, открытое окно, время записи — строки событий и минут.
+func _watch_diary() -> void:
+	var p = Game.player
+	if p != _diary_hero and p != null and is_instance_valid(p):
+		_diary_hero = p
+		diary.hero = p
+		var inv = p.get("inv")
+		if inv != null and inv.has_signal("item_first_seen") \
+				and not inv.item_first_seen.is_connected(diary.first_item):
+			inv.item_first_seen.connect(diary.first_item)
+	var win: String = window_name()
+	if win != _win:
+		if _win != "" and _now() - _win_since >= PlayDiary.WINDOW_LINE_SEC:
+			_event("окно «%s» — %s" % [_win, PlayDiary.clock(_now() - _win_since)])
+		_win = win
+		_win_since = _now()
+	var minute: String = diary.tick(_now(), win)
+	for e in diary.out:
+		_event(String(e[1]))
+	diary.out.clear()
+	if minute != "":
+		_event(minute)
+
+
+## Какое окно открыто ("" — никакое): рюкзак или сундук, журнал, склад, телескоп, схемы…
+static func window_name() -> String:
+	if UI.panel != null and UI.panel.visible:
+		return "сундук" if UI.panel.chest != null else "рюкзак"
+	for pair in [["journal", "журнал"], ["storage", "склад"], ["telescope", "телескоп"], ["schemes", "схемы"],
+			["neuron", "нейрон"], ["clockwork", "пульт"], ["sample", "образец"], ["chat", "чат"]]:
+		var w = UI.get(String(pair[0]))
+		if w != null and is_instance_valid(w) and bool(w.visible):
+			return String(pair[1])
+	var m = Game.mission
+	if Game.first_flight() and m != null and is_instance_valid(m) and String(m.opened) != "":
+		return "станция главы"
+	return ""
 
 
 ## Время игры прыгнуло (JUMP_SEC): прыжок не время игры и не простой.
@@ -175,6 +229,7 @@ func _watch_player() -> void:
 	var dead: bool = bool(p.get("dead"))
 	if dead and not _dead:
 		deaths += 1
+		diary.died()
 		_event("**гибель** на «%s» — %s" % [_card, cause_words(String(p.get("death_cause")))])
 	_dead = dead
 
@@ -280,8 +335,38 @@ func _summary() -> void:
 	_line("")
 	_line("Итог: %.0f с игры, целей %d, простоев ≥ %d с — %d (самый долгий %.0f с), гибелей %d." % [
 			_now(), goals, int(IDLE_SEC), idles, idle_max, deaths])
+	# Сводка дневника и карта пути (#1479).
+	var extra: PackedStringArray = diary.summary_lines()
+	if not extra.is_empty():
+		_line("")
+		_line("## Дневник: что ребёнок делал")
+		_line("")
+		for l in extra:
+			_line(l)
+	var map_path: String = write_map()
+	if map_path != "":
+		_line("")
+		_line("![Путь котика: от синего к красному; зелёный — начало, крестик — гибель, жёлтое — постройки](%s)"
+				% map_path.get_file())
+	diary.stop()
 	_f.close()
 	_f = null
+
+
+## Карта пути рядом с записью: <запись>_map.png (PlayDiary.map_image). Итог — путь к файлу,
+## "" — пути ещё нет. Пишется и когда игру уводят в фон: телефон может её там и закрыть.
+func write_map() -> String:
+	var img: Image = diary.map_image()
+	if img == null or path == "":
+		return ""
+	var map_path: String = path.get_basename() + "_map.png"
+	return map_path if img.save_png(map_path) == OK else ""
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if _f != null:
+			write_map()
 
 
 func _now() -> float:
