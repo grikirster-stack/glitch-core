@@ -8461,6 +8461,10 @@ msgid "синих"
 msgstr "biru"
 
 #: scripts/core/passport.gd
+msgid "Звёздочка в паспорт: ты помог соседу мира «{title}»"
+msgstr "Bintang di paspor: kamu membantu tetangga dunia “{title}”"
+
+#: scripts/core/passport.gd
 msgid "Паспорт полон: штампы всех миров — {n} из {all}!"
 msgstr "Paspor penuh: cap dari semua dunia — {n} dari {all}!"
 
@@ -19997,6 +20001,10 @@ msgstr "bangun"
 #: scripts/ui/touch_controls.gd
 msgid "чат"
 msgstr "obrolan"
+
+#: scripts/ui/world_card.gd
+msgid "Звёздочка на штампе: ты помог соседу этого мира"
+msgstr "Bintang di cap: kamu membantu tetangga dunia ini"
 
 #: scripts/world/beams.gd
 msgid "Белый"

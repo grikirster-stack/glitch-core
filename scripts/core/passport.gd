@@ -16,6 +16,10 @@ extends RefCounted
 ## Раздел профиля и ключ: словарь {id мира: unix-время первого прилёта}.
 const SECTION: String = "passport"
 const KEY: String = "stamps"
+## Звёздочки за помощь соседу («выполнил задание хранителя», § 9): {id мира: unix-время}. Гость
+## положил в сундук соседа то, чего тому не хватает, — хроника мира записала его помощь, и на штампе
+## этого мира в паспорте звёздочка.
+const KEY_HELP: String = "helped"
 ## Штампов в паспорте — не больше (миров в списке меню тоже не больше двенадцати).
 const MAX_STAMPS: int = 32
 
@@ -63,6 +67,62 @@ static func stamp(id: String, unix: int, path: String = "") -> bool:
 	cfg.set_value(SECTION, KEY, all)
 	Profile.store(cfg, _path(path))
 	return true
+
+
+## Звёздочки за помощь соседу: {id мира: unix-время}. Битая запись — ни одной.
+static func helped(path: String = "") -> Dictionary:
+	var cfg: ConfigFile = ConfigFile.new()
+	if Profile.fetch(cfg, _path(path)) != OK:
+		return {}
+	var v: Variant = cfg.get_value(SECTION, KEY_HELP, {})
+	if not (v is Dictionary):
+		return {}
+	var out: Dictionary = {}
+	for k in (v as Dictionary):
+		var t: Variant = (v as Dictionary)[k]
+		if k is String and String(k) != "" and (t is int or t is float) and int(t) > 0:
+			out[String(k)] = int(t)
+	return out
+
+
+static func has_helped(id: String, path: String = "") -> bool:
+	return helped(path).has(id)
+
+
+## Звёздочка за помощь соседу мира id в момент unix: только на штампе — мир должен быть в паспорте.
+## true — звёздочка новая; false — уже была, штампа нет или id пустой.
+static func help(id: String, unix: int, path: String = "") -> bool:
+	if id == "" or unix <= 0 or not has(id, path):
+		return false
+	var all: Dictionary = helped(path)
+	if all.has(id) or all.size() >= MAX_STAMPS:
+		return false
+	all[id] = unix
+	var cfg: ConfigFile = ConfigFile.new()
+	Profile.fetch(cfg, _path(path))
+	cfg.set_value(SECTION, KEY_HELP, all)
+	Profile.store(cfg, _path(path))
+	return true
+
+
+## Сколько блоков соседу положил котик с ником nick по хронике list (Chronicle.list): события
+## «gift» с этим ником во всех записях. Ник сравнивается так же, как его пишет хроника.
+static func gifts_of(list: Array, nick: String) -> int:
+	if nick == "":
+		return 0
+	var n: int = 0
+	for rec in list:
+		if not (rec is Dictionary):
+			continue
+		for e in (rec as Dictionary).get("ev", []):
+			if e is Array and (e as Array).size() >= 4 and String(e[0]) == "gift" and String(e[1]) == nick:
+				n += int(e[3])
+	return n
+
+
+## Слова о новой звёздочке: помог соседу мира title.
+static func help_note(title: String) -> String:
+	return Tr.f("Звёздочка в паспорт: ты помог соседу мира «{title}»", {"title": Tr.s(title)})
 
 
 ## Мир из списка worlds (записи WorldList) с этим id; {} — такого в списке нет.

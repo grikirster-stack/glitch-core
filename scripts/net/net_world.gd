@@ -554,6 +554,7 @@ func _on_chronicle(sender: int, payload: PackedByteArray) -> void:
 	if v is Array:
 		Chronicle.from_net(v)
 		chronicle_rx += 1
+		Game.passport_help_check()   # помог соседу — звёздочка на штампе (ADR-009, К6)
 
 
 ## Клиент: призраки схем команды с хоста — весь список (GhostPlan.set_team).
