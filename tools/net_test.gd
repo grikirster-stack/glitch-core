@@ -21,7 +21,7 @@ extends SceneTree
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
 const SCHEMA_PROTO: int = 157
-const SCHEMA_HASH: String = "PENDING"
+const SCHEMA_HASH: String = "59148908f32058c025e3b85a48635e6d"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -172,7 +172,7 @@ func _codec() -> bool:
 			"chest": HEART,   # рисунок из ателье (PROTO 83)
 			"light": 0x85,    # нитки света на нём (PROTO 103)
 			"shine": 0x15,    # блестящие нитки на нём (PROTO 154)
-			"crew": STRIPES}  # наряд работникам на фартуках (PROTO 156)
+			"crew": STRIPES}  # наряд работникам на фартуках (PROTO 157)
 	ok("hello туда-обратно", NetCodec.decode_hello(NetCodec.encode_hello(hello)) == hello)
 	# Игра старше ниток света шлёт приветствие без полей light и shine — и пробой «Наших миров», и
 	# входом. Хост его читает (ниток нет): иначе вместо «версии разные — обнови игру» она получила
@@ -290,7 +290,7 @@ func _codec() -> bool:
 	ok("ROSTER: блестящие нитки — байт на игрока: с ними и без кадр одной длины, чужие биты не едут",
 			shiny_b.size() == worn_b.size() and int(shiny_back["shine"]) == 0x1F and int(shiny_back["light"]) == 0
 			and int(NetCodec.decode_roster(bare_b)[0]["shine"]) == 0, "%d Б, нитки %d" % [shiny_b.size(), int(shiny_back.get("shine", -1))])
-	# Наряд работникам (PROTO 156): блок, как у рисунка, — 28 Б или ничего; мусор не едет; метка
+	# Наряд работникам (PROTO 157): блок, как у рисунка, — 28 Б или ничего; мусор не едет; метка
 	# хозяина — два байта всегда, по ней клиент узнаёт работников игрока.
 	var crewed: Array = [{"slot": 0, "peer": 1, "uid": 0, "look": 0, "nick": "Хост", "crew": STRIPES, "otag": 0x1234}]
 	var crewed_b: PackedByteArray = NetCodec.encode_roster(crewed)

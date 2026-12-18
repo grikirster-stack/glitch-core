@@ -196,7 +196,7 @@ const HELLO_FIELDS: Dictionary = {"proto": TYPE_INT, "build": TYPE_STRING, "uid"
 		"chest": TYPE_STRING,   # рисунок из ателье (Atelier.encode, "" — нет; PROTO 83)
 		"light": TYPE_INT,      # нитки света на нём (маска Atelier.light_bit; PROTO 103)
 		"shine": TYPE_INT,      # блестящие нитки на нём (маска Atelier.shine_bit; PROTO 154)
-		"crew": TYPE_STRING}    # наряд работникам на фартуках (Atelier.encode, "" — нет; PROTO 156)
+		"crew": TYPE_STRING}    # наряд работникам на фартуках (Atelier.encode, "" — нет; PROTO 157)
 ## Поля приветствия, без которых хост его всё равно читает (значение — ноль): их нет у игры
 ## старше, чем они сами. Старая игра стучится в обновлённый мир и пробой «Наших миров», и входом —
 ## ей надо ответить «версии разные» (меню скажет «обнови игру»), а не «неверное рукопожатие».
@@ -284,7 +284,7 @@ static func _unpick(b: PackedByteArray, fields: Dictionary, max_size: int = HELL
 ## ателье (PROTO 83): в списке — Atelier.pack, m = 0 (нет) или Atelier.WIRE_BYTES; в словаре —
 ## запись Atelier.encode, как в профиле и в приветствии. Нитки света на рисунке (PROTO 103) —
 ## маска Atelier.light_bit, блестящие (PROTO 154) — Atelier.shine_bit. Наряд работникам (PROTO
-## 156) — как рисунок, m2 = 0 или WIRE_BYTES; метка хозяина otag — Chest.owner_tag(uid), та же,
+## 157) — как рисунок, m2 = 0 или WIRE_BYTES; метка хозяина otag — Chest.owner_tag(uid), та же,
 ## что постройки шлют в net_state (0xFFFF — нет): по ней клиент узнаёт хозяина работника, не
 ## зная его uid. Метка игрока (PROTO 96, PlayerTag): k = 0 (нет) или PlayerTag.LEN.
 
