@@ -207,6 +207,9 @@ func _build_tileset() -> void:
 func generate(p_seed: int) -> void:
 	var t_start: int = Time.get_ticks_usec()
 	world_seed = p_seed
+	# Пушок прошлого мира уходит сам (сверяется с World.yard_neighbour): пока новый мир
+	# строится, клетки на месте прошлого двора не зовут его строку «ушёл» (#1471).
+	yard_neighbour = null
 	_light_doors_reset()
 	if cableway != null:
 		cableway.reset()
@@ -2044,6 +2047,16 @@ func _place_base(cx: int) -> void:
 var yard_skip: bool = false
 ## С макушки уже смотрели: карта открывается один раз за заход в мир.
 var _yard_viewed: bool = false
+## Двор по рисунку (yard_stands, #1471): его спрашивают каждый кадр сосед, колокольчик,
+## указатель и лиана — рисунок пересчитывается не чаще, чем раз в столько кадров, и сразу,
+## когда меняется его клетка (set_tile).
+const YARD_RECOUNT_FRAMES: int = 30
+var _yard_known: bool = false
+var _yard_count_frame: int = -YARD_RECOUNT_FRAMES
+## Клетки рисунка (индексы y * W + x) и его рамка — для лагеря _yard_cells_at.
+var _yard_cells: PackedInt32Array = PackedInt32Array()
+var _yard_cells_at: Vector2i = Vector2i(-1, -1)
+var _yard_rect: Rect2i = Rect2i()
 ## Номер лианы у ствола в World.lianas (−1 — лианы ещё не расставлены).
 var _yard_liana: int = -1
 
@@ -2053,17 +2066,71 @@ func yard_wanted() -> bool:
 	return not yard_skip and biome == Biomes.MEADOW and not WorldPack.active()
 
 
-## Дерево стоит: кора ствола на своём месте над лагерем. Клетки дерева — обычные клетки
-## мира: в файле, записанном до двора, их нет, а игрок может их разобрать. Поэтому всё, что
-## не клетка (лиана у ствола, вид с макушки, мягкая листва, показ в начале игры), сверяется
-## с этим — и не зависит от того, ставил ли дерево генератор этого запуска.
+## Дерево стоит — двор есть в этом мире. Клетки дерева — обычные клетки мира: в файле,
+## записанном до двора, их нет, а игрок может их разобрать или выстроить в стволе свою комнату.
+## Поэтому всё, что не клетка (Пушок-сосед, колокольчик, указатель, лиана у ствола, вид с
+## макушки, мягкая листва, показ в начале игры), сверяется с этим — и не зависит от того,
+## ставил ли дерево генератор этого запуска. Кора стоит в трёх клетках посреди ствола — сразу
+## да. Иначе дерево узнаётся по рисунку (yard_share): по трём клеткам выходило, что комната
+## в стволе рушит дерево, — и Пушок пропадал без слова (запись прогона, #1471). По рисунку —
+## только там, где двор ставится (yard_wanted): дома Города котиков из досок и черепицы
+## двором не считаются.
 func yard_stands() -> bool:
 	if tiles.size() != W * H:
 		return false
+	var trunk: bool = true
 	for h in HomeYard.STAND_H:
 		if get_tile_v(HomeYard.at(beacon_cell, 0, int(h))) != IDs.T.BARK:
-			return false
-	return true
+			trunk = false
+			break
+	if trunk:
+		_yard_known = true
+		return true
+	var frame: int = Engine.get_process_frames()
+	if frame - _yard_count_frame >= YARD_RECOUNT_FRAMES or frame < _yard_count_frame:
+		_yard_count_frame = frame
+		_yard_known = yard_wanted() and yard_share() >= HomeYard.KEEP
+	return _yard_known
+
+
+## Двор по рисунку пересчитать при следующем вопросе, не дожидаясь YARD_RECOUNT_FRAMES.
+func yard_recount() -> void:
+	_yard_count_frame = -YARD_RECOUNT_FRAMES
+
+
+## Доля клеток рисунка дерева (HomeYard.ROWS), где сейчас стоит клетка двора
+## (HomeYard.YARD_TILES): кора, листва, доски, черепица, гирлянда, стекло. Своё из тех же
+## блоков — комната в стволе, достроенный домик — тоже дерево.
+func yard_share() -> float:
+	yard_area()
+	if _yard_cells.is_empty() or tiles.size() != W * H:
+		return 0.0
+	var kept: int = 0
+	for idx in _yard_cells:
+		if HomeYard.YARD_TILES.has(int(tiles[idx])):
+			kept += 1
+	return float(kept) / float(_yard_cells.size())
+
+
+## Рамка рисунка дерева в клетках — там, где двор ставится (yard_wanted); иначе пустая. Клетки
+## рисунка для yard_share считаются здесь же, заново — когда лагерь переехал (новый мир, файл).
+func yard_area() -> Rect2i:
+	if _yard_cells_at != beacon_cell:
+		_yard_cells_at = beacon_cell
+		_yard_cells = HomeYard.drawing_cells(beacon_cell, W, H)
+		_yard_rect = HomeYard.rect(beacon_cell) if yard_wanted() else Rect2i()
+	return _yard_rect
+
+
+## Клетку рисунка дерева сняли или поставили (set_tile, у хоста и у клиента): двор
+## пересчитывается сразу. Дерево перестало узнаваться — Пушок прощается строкой; узналось
+## снова — строка, что вернулся (#1471): молча сосед не пропадает и не появляется.
+func _yard_cell_changed() -> void:
+	var was: bool = _yard_known
+	yard_recount()
+	var now: bool = yard_stands()
+	if was != now and is_instance_valid(yard_neighbour):
+		yard_neighbour.moved_out(not now)
 
 
 ## Клетка под Большим деревом: упал сюда — не ушибся (опавшая листва). Пока дерево стоит.
@@ -2082,6 +2149,10 @@ func yard_soft(c: Vector2i) -> bool:
 ## ним — арка с тёмной корой фоном.
 func _place_yard(bx: int) -> void:
 	_yard_viewed = false
+	# Двор по рисунку (#1471) — заново для нового мира: лагерь, край и флаг главы могли смениться.
+	_yard_cells_at = Vector2i(-1, -1)
+	_yard_known = false
+	yard_recount()
 	# Пушок-сосед и колокольчик (этап Д3б) — узлы прошлого мира уходят сами (они сверяются с
 	# World.yard_neighbour и yard_bell), новые встают только при дворе.
 	yard_neighbour = null
@@ -2124,6 +2195,8 @@ func _place_yard(bx: int) -> void:
 	# Указатель (этап Д4): Мурград и озеро уже на своих местах — дощечки смотрят туда.
 	yard_signpost = YardSignpost.create(HomeYard.signpost_pos(camp))
 	add_world_node(yard_signpost)
+	# Дерево только что встало: клетки, которые генератор ставит после, строку «вернулся» не зовут.
+	_yard_known = yard_stands()
 
 
 ## Яблоня двора (этап Д3а): последняя в списке растений, стоит, пока стоит двор (null — её нет).
@@ -3892,6 +3965,10 @@ func set_tile(x: int, y: int, id: int) -> void:
 	# Коллектор кэширует «пусто до неба» раз в 0,5 с. Столбец изменился — сразу.
 	if old != id:
 		_note_collector_column(x)
+		# Клетка рисунка Большого дерева (#1471): двор — сразу заново; ушёл или вернулся Пушок —
+		# строкой.
+		if yard_area().has_point(Vector2i(x, y)):
+			_yard_cell_changed()
 	if _net_track:   # СЕТЬ (ADR-002): клетка — в батч хоста
 		_net_mark_tile(idx)
 
@@ -5980,6 +6057,10 @@ func load_state(d: Dictionary) -> bool:
 	for v in d.get("vents", []):
 		vents.append(v)
 	beacon_cell = d.get("beacon_cell", beacon_cell)
+	# Клетки дерева пришли из файла (#1471): двор по рисунку — заново, без строки «ушёл».
+	_yard_cells_at = Vector2i(-1, -1)
+	yard_recount()
+	_yard_known = yard_stands()
 	camp_chest_cell = d.get("camp_chest_cell", camp_chest_cell)
 	spawn_point = d.get("spawn_point", spawn_point)
 	# Блок «старт»: в файле без него котик начинает там же, где начинал, — у лагеря.

@@ -596,20 +596,36 @@ func _home_in_view() -> void:
 # ----------------------------------------------------------- ДЕРЕВО РАЗОБРАЛИ
 
 func _taken_apart() -> void:
+	# Кору из середины ствола вынули (комната в стволе, #1471): дерево узнаётся по рисунку.
 	var cell: Vector2i = _at(0, HomeYard.STAND_H[1])
 	World.set_tile(cell.x, cell.y, IDs.T.AIR)
 	await wait(0.8)
 	var fog: FogLayer = _fog()
-	ok("кору из ствола вынули (или файл записан до двора): лианы, вида с макушки, мягкой листвы и светлой рамки нет",
+	ok("кору из середины ствола вынули — дерево узнаётся по рисунку: лиана висит, под деревом мягко, двор на виду",
+			World.yard_stands() and World.liana_len(World._yard_liana) == HomeYard.LIANA_TOP + 1
+			and World.yard_soft(_at(8, -1)) and World.yard_lit_rect().has_area() and fog != null
+			and fog.home_rect().has_area())
+	World.set_tile(cell.x, cell.y, IDs.T.BARK)
+	# Дерево сняли целиком — как в файле, записанном до двора.
+	var kept: Dictionary = {}
+	var rect: Rect2i = HomeYard.rect(World.beacon_cell)
+	for y in range(rect.position.y, rect.end.y):
+		for x in range(rect.position.x, rect.end.x):
+			if HomeYard.tile_of(HomeYard.char_at(World.beacon_cell, Vector2i(x, y))) >= 0:
+				kept[Vector2i(x, y)] = World.get_tile(x, y)
+				World.set_tile(x, y, IDs.T.AIR)
+	await wait(0.8)
+	ok("дерево сняли целиком (или файл записан до двора): лианы, вида с макушки, мягкой листвы и светлой рамки нет",
 			not World.yard_stands() and World.liana_len(World._yard_liana) == 0
 			and not World.liana_at(World.cell_to_world(_at(HomeYard.SHAFT_X, 5)))
 			and not World.yard_soft(_at(8, -1)) and not World.yard_lit_rect().has_area()
 			and fog != null and not fog.home_rect().has_area())
 	World._yard_viewed = false
 	ok("с макушки без дерева карта не открывается", not World.yard_view(_at(-1, 15)))
-	World.set_tile(cell.x, cell.y, IDs.T.BARK)
+	for c in kept:
+		World.set_tile(c.x, c.y, int(kept[c]))
 	await wait(0.8)
-	ok("кору вернули — лиана снова висит, под деревом снова мягко, двор снова на виду", World.yard_stands()
+	ok("дерево вернули — лиана снова висит, под деревом снова мягко, двор снова на виду", World.yard_stands()
 			and World.liana_len(World._yard_liana) == HomeYard.LIANA_TOP + 1 and World.yard_soft(_at(8, -1))
 			and fog != null and fog.home_rect().has_area())
 
