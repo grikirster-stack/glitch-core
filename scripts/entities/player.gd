@@ -4429,7 +4429,8 @@ func _aim_cell(at: Vector2) -> Vector2i:
 
 # ------------------------------------------------- ШОВ ТЕСТОВОГО ВВОДА
 ## Состояние клавиши. Если сценарий подменил ввод — читаем его,
-## иначе — обычный Input. Читается каждый кадр, ничего не кэшируется.
+## иначе — обычный Input. Читается каждый кадр, ничего не кэшируется. code — клавиша по смыслу
+## (KEY_E — «действие»); на клавиатуре смотрим ту, на которую игрок её переназначил (KeyMap).
 func _key(code: int) -> bool:
 	if editing:
 		return false   # редактор карты: клавиши — его, котик их не слышит
@@ -4453,7 +4454,7 @@ func _key(code: int) -> bool:
 		return false
 	if touch_input.has("keys") and bool(touch_input["keys"].get(code, false)):
 		return true
-	return Input.is_key_pressed(code)
+	return Input.is_key_pressed(KeyMap.physical(code))
 
 
 ## Клавиша E сейчас зажата на самом деле (шов сценария, палец, клавиатура) — без «нажатий
@@ -4463,7 +4464,7 @@ func _e_raw() -> bool:
 		return bool(test_input["keys"][KEY_E])
 	if touch_input.has("keys") and bool(touch_input["keys"].get(KEY_E, false)):
 		return true
-	return Input.is_key_pressed(KEY_E)
+	return Input.is_key_pressed(KeyMap.physical(KEY_E))
 
 
 ## Окно закрыли клавишей E: до её отпускания герой E не слышит (UI._input).

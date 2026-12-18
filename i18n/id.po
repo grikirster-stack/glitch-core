@@ -8428,6 +8428,88 @@ msgstr "tebang pohon apel"
 msgid "тайники старых мастерских и ночные птицы"
 msgstr "simpanan bengkel tua dan burung malam"
 
+#: scripts/core/key_map.gd
+msgid "Бежать"
+msgstr "Lari"
+
+#: scripts/core/key_map.gd
+msgid "Вверх: прыжок, лиана"
+msgstr "Naik: lompat, sulur"
+
+#: scripts/core/key_map.gd
+msgid "Вниз: слезть, сесть"
+msgstr "Turun: lepas, duduk"
+
+#: scripts/core/key_map.gd
+msgid "Действие рядом"
+msgstr "Pakai yang dekat"
+
+#: scripts/core/key_map.gd
+msgid "Журнал"
+msgstr "Jurnal"
+
+#: scripts/core/key_map.gd
+msgid "Забрать постройку"
+msgstr "Ambil bangunan"
+
+#: scripts/core/key_map.gd
+msgid "Идти влево"
+msgstr "Jalan ke kiri"
+
+#: scripts/core/key_map.gd
+msgid "Идти вправо"
+msgstr "Jalan ke kanan"
+
+#: scripts/core/key_map.gd
+msgid "Импульс"
+msgstr "Denyut"
+
+#: scripts/core/key_map.gd
+#: scripts/ui/pause_menu.gd
+msgid "Навыки котика"
+msgstr "Keahlian kucing"
+
+#: scripts/core/key_map.gd
+msgid "Нет такого действия"
+msgstr "Tidak ada tindakan itu"
+
+#: scripts/core/key_map.gd
+msgid "Перекличка"
+msgstr "Absen"
+
+#: scripts/core/key_map.gd
+msgid "Подарок рассвета"
+msgstr "Hadiah fajar"
+
+#: scripts/core/key_map.gd
+msgid "Пробел"
+msgstr "Spasi"
+
+#: scripts/core/key_map.gd
+msgid "Прыжок"
+msgstr "Lompat"
+
+#: scripts/core/key_map.gd
+#: scripts/world/farm_board.gd
+msgid "Ракета"
+msgstr "Roket"
+
+#: scripts/core/key_map.gd
+msgid "Рюкзак"
+msgstr "Ransel"
+
+#: scripts/core/key_map.gd
+msgid "Тетрадь схем"
+msgstr "Buku rancangan"
+
+#: scripts/core/key_map.gd
+msgid "Чат по сети"
+msgstr "Obrolan online"
+
+#: scripts/core/key_map.gd
+msgid "Эту клавишу занять нельзя: на ней пауза, окна или хотбар"
+msgstr "Tombol ini tidak bisa dipakai: untuk jeda, jendela, atau hotbar"
+
 #: scripts/core/light_threads.gd
 msgid "{name} нитка света у тебя уже есть — лепестки целы. Вложи их в фонарик-цветок."
 msgstr "Benang cahaya {name} sudah kamu punya — kelopakmu aman. Masukkan ke lampu bunga."
@@ -19046,12 +19128,20 @@ msgid "%d рыбок"
 msgstr "%d ikan"
 
 #: scripts/ui/pause_menu.gd
+msgid "«%s» — %s, а «%s» теперь — %s."
+msgstr "“%s” — %s, dan “%s” sekarang — %s."
+
+#: scripts/ui/pause_menu.gd
 msgid "В редактор"
 msgstr "Ke editor"
 
 #: scripts/ui/pause_menu.gd
 msgid "Вернуться в редактор карты: мастерская такая, какой была перед «Играть»"
 msgstr "Kembali ke editor peta: bengkel seperti sebelum “Main”"
+
+#: scripts/ui/pause_menu.gd
+msgid "Все клавиши — как было."
+msgstr "Semua tombol kembali seperti semula."
 
 #: scripts/ui/pause_menu.gd
 msgid "Выйти без сохранения"
@@ -19126,8 +19216,20 @@ msgid "Идёт запись прогона: %s"
 msgstr "Merekam uji permainan: %s"
 
 #: scripts/ui/pause_menu.gd
+msgid "КЛАВИШИ"
+msgstr "TOMBOL"
+
+#: scripts/ui/pause_menu.gd
 msgid "КОТИКИ В ИГРЕ"
 msgstr "KUCING DI PERMAINAN"
+
+#: scripts/ui/pause_menu.gd
+msgid "Как было"
+msgstr "Seperti semula"
+
+#: scripts/ui/pause_menu.gd
+msgid "Клавиши"
+msgstr "Tombol"
 
 #: scripts/ui/pause_menu.gd
 msgid "Колесо мыши: вещи"
@@ -19166,12 +19268,16 @@ msgid "НАВЫКИ КОТИКА"
 msgstr "KEAHLIAN KUCING"
 
 #: scripts/ui/pause_menu.gd
-msgid "Навыки котика"
-msgstr "Keahlian kucing"
-
-#: scripts/ui/pause_menu.gd
 msgid "Навыки котика (рыбок: %d)"
 msgstr "Keahlian kucing (ikan: %d)"
+
+#: scripts/ui/pause_menu.gd
+msgid "Нажми на клавишу действия, потом — новую. Esc — передумать."
+msgstr "Klik tombol suatu tindakan, lalu tekan yang baru. Esc — batal."
+
+#: scripts/ui/pause_menu.gd
+msgid "Нажми новую клавишу для «%s». Esc — передумать."
+msgstr "Tekan tombol baru untuk “%s”. Esc — batal."
 
 #: scripts/ui/pause_menu.gd
 msgid "Название: до %d букв"
@@ -19220,6 +19326,10 @@ msgstr "HADIAH FAJAR"
 #: scripts/ui/pause_menu.gd
 msgid "Пережил ночь — на рассвете три карточки, взять можно одну."
 msgstr "Bertahan semalam — saat fajar ada tiga kartu, boleh ambil satu."
+
+#: scripts/ui/pause_menu.gd
+msgid "Повесить действие на другую клавишу"
+msgstr "Pindahkan tindakan ke tombol lain"
 
 #: scripts/ui/pause_menu.gd
 msgid "Подарки"
@@ -21005,10 +21115,6 @@ msgstr "PEKERJA"
 #: scripts/world/farm_board.gd
 msgid "РЫБА"
 msgstr "IKAN"
-
-#: scripts/world/farm_board.gd
-msgid "Ракета"
-msgstr "Roket"
 
 #: scripts/world/farm_board.gd
 msgid "Рекорд смены: +%s"

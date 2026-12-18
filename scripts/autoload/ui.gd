@@ -535,7 +535,7 @@ func bind(p: Player) -> void:
 
 func _input(event: InputEvent) -> void:
 	if Game.first_flight() and Game.mission.opened != "":
-		if event is InputEventKey and event.pressed and (event.keycode == KEY_ESCAPE or (event.keycode == KEY_J and Game.mission.opened == "@journal")):
+		if event is InputEventKey and event.pressed and (event.keycode == KEY_ESCAPE or (KeyMap.logical(event.keycode) == KEY_J and Game.mission.opened == "@journal")):
 			Game.mission.close_station()
 			get_viewport().set_input_as_handled()
 		return
@@ -561,58 +561,61 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k: InputEventKey = event
-		if (k.keycode == KEY_T or k.keycode == KEY_ENTER or k.keycode == KEY_KP_ENTER) \
+		# Клавиша по смыслу (KeyMap, docs/adr/0031-key-remap.md): игрок мог переназначить рюкзак,
+		# журнал, «действие» и другие. Стрелки, Esc, Enter, Tab и F5/F9 — как есть.
+		var code: int = KeyMap.logical(k.keycode)
+		if (code == KEY_T or code == KEY_ENTER or code == KEY_KP_ENTER) \
 				and Net.is_online() and NetChat.instance != null and not blocking():
 			toggle_chat()   # чат по сети (docs/chat.md)
 			get_viewport().set_input_as_handled()
-		elif k.keycode == KEY_T and Game.creative and not blocking():
+		elif code == KEY_T and Game.creative and not blocking():
 			# Мастерская (ADR-011): T — кнопка времени. В сети T — чат, но мастерская одиночная.
 			hud._on_clock()
 			get_viewport().set_input_as_handled()
-		elif k.keycode == KEY_I or k.keycode == KEY_TAB:
+		elif code == KEY_I or code == KEY_TAB:
 			toggle_inventory()
 			get_viewport().set_input_as_handled()
-		elif k.keycode == KEY_J:
+		elif code == KEY_J:
 			toggle_journal()
 			get_viewport().set_input_as_handled()
-		elif k.keycode == KEY_N:   # тетрадь схем на лучах
+		elif code == KEY_N:   # тетрадь схем на лучах
 			toggle_schemes()
 			get_viewport().set_input_as_handled()
-		elif schemes.visible and schemes.key(k.keycode):
+		elif schemes.visible and schemes.key(code):
 			get_viewport().set_input_as_handled()
-		elif sample.over_panel() and (k.keycode == KEY_ESCAPE or k.keycode == KEY_E):
+		elif sample.over_panel() and (code == KEY_ESCAPE or code == KEY_E):
 			# Список вещи заказа поверх окна ящика: клавиша закрывает только его.
 			sample.close()
-			if k.keycode == KEY_E:
+			if code == KEY_E:
 				_mute_e()
 			get_viewport().set_input_as_handled()
-		elif sample.over_panel() and sample.key(k.keycode):
+		elif sample.over_panel() and sample.key(code):
 			get_viewport().set_input_as_handled()
-		elif panel.visible and panel.key(k.keycode):   # стрелки: разделы и список рецептов
+		elif panel.visible and panel.key(code):   # стрелки: разделы и список рецептов
 			get_viewport().set_input_as_handled()
-		elif k.keycode == KEY_K and pause.can_pause():   # навыки котика (Skills)
+		elif code == KEY_K and pause.can_pause():   # навыки котика (Skills)
 			pause.show_skills(true)
 			get_viewport().set_input_as_handled()
-		elif k.keycode == KEY_P and pause.can_pause():   # подарок рассвета (Perks)
+		elif code == KEY_P and pause.can_pause():   # подарок рассвета (Perks)
 			if pause.show_gift(true):
 				get_viewport().set_input_as_handled()
-		elif k.keycode == KEY_Q and panel.visible:
+		elif code == KEY_Q and panel.visible:
 			# Q в открытом рюкзаке — бросить вещь, как в Minecraft (в игре Q — импульс).
 			panel.drop_key()
 			get_viewport().set_input_as_handled()
-		elif k.keycode == KEY_E and panel.visible:
+		elif code == KEY_E and panel.visible:
 			# E закрывает рюкзак и сундук, как в Minecraft: чем открыл — тем и закрыл.
 			panel.close()
 			_mute_e()
 			get_viewport().set_input_as_handled()
-		elif (k.keycode == KEY_ESCAPE or k.keycode == KEY_E) and storage.visible:
+		elif (code == KEY_ESCAPE or code == KEY_E) and storage.visible:
 			storage.close()
-			if k.keycode == KEY_E:
+			if code == KEY_E:
 				_mute_e()
 			get_viewport().set_input_as_handled()
-		elif sample.visible and sample.key(k.keycode):
+		elif sample.visible and sample.key(code):
 			get_viewport().set_input_as_handled()
-		elif (k.keycode == KEY_ESCAPE or k.keycode == KEY_E) and (neuron.visible or clockwork.visible or sample.visible):
+		elif (code == KEY_ESCAPE or code == KEY_E) and (neuron.visible or clockwork.visible or sample.visible):
 			if clockwork.visible and clockwork.picking:
 				# Открыт выбор образца груза: клавиша закрывает его, окно пульта остаётся.
 				clockwork.picking = false
@@ -621,23 +624,23 @@ func _input(event: InputEvent) -> void:
 				neuron.close()
 				sample.close()
 				clockwork.close()
-			if k.keycode == KEY_E:
+			if code == KEY_E:
 				_mute_e()
 			get_viewport().set_input_as_handled()
-		elif telescope != null and telescope.visible and telescope.key(k.keycode):
+		elif telescope != null and telescope.visible and telescope.key(code):
 			get_viewport().set_input_as_handled()
-		elif k.keycode == KEY_ESCAPE and (panel.visible or journal.visible or schemes.visible):
+		elif code == KEY_ESCAPE and (panel.visible or journal.visible or schemes.visible):
 			panel.close()
 			journal.close()
 			schemes.close()
 			get_viewport().set_input_as_handled()
-		elif k.keycode == KEY_ESCAPE and pause.can_pause():   # окон нет — пауза (#119)
+		elif code == KEY_ESCAPE and pause.can_pause():   # окон нет — пауза (#119)
 			pause.open()
 			get_viewport().set_input_as_handled()
-		elif k.keycode == KEY_F5:
+		elif code == KEY_F5:
 			quick_save()
 			get_viewport().set_input_as_handled()
-		elif k.keycode == KEY_F9:
+		elif code == KEY_F9:
 			_f9_pressed()
 			get_viewport().set_input_as_handled()
 

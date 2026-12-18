@@ -376,7 +376,8 @@ static func _shown_caps() -> Array:
 	for row in controls_caps():
 		var shown: Array = []
 		for it in row:
-			shown.append([Tr.s(String(it[0])), Tr.s(String(it[1]))])
+			# Клавиши — те, что сейчас (KeyMap, docs/adr/0031-key-remap.md).
+			shown.append([KeyMap.relabel_keys(Tr.s(String(it[0]))), Tr.s(String(it[1]))])
 		out.append(shown)
 	return out
 ## Плашка «Новый цвет!» (ADR-005 § 13): первый раз за игру луч нового цвета — праздник
@@ -707,6 +708,8 @@ var _hint_key: String = "E"
 var _liana_key: Rect2 = Rect2()
 var _mark_liana: Rect2 = Rect2()
 var _mark_key: String = "E"
+## Номер раскладки клавиш (KeyMap.rev), с которой нарисованы плашки клавиш: сменили — перерисовать.
+var _mark_rev: int = -1
 var _state_t: float = 0.0
 var _state_hash: int = 0
 var _last_game_time: float = 0.0
@@ -3150,12 +3153,13 @@ const LIANA_ARROW: String = "↑"   # i18n: нет
 func _update_mark() -> void:
 	var pr: float = _interact_progress()
 	var changed: bool = _hint_target != _mark_world or _hint_lift != _mark_lift or _hint_key != _mark_key \
-			or _liana_key != _mark_liana
+			or _liana_key != _mark_liana or KeyMap.rev != _mark_rev
 	if changed:
 		_mark_world = _hint_target
 		_mark_lift = _hint_lift
 		_mark_key = _hint_key
 		_mark_liana = _liana_key
+		_mark_rev = KeyMap.rev
 		_mark_progress = pr
 		_redraw_world_mark()
 	elif absf(pr - _mark_progress) > 0.03:
@@ -3337,10 +3341,10 @@ func _draw_world_mark() -> void:
 			var k: Rect2 = Rect2(r.get_center().x - box * 0.5, r.position.y - gap - box - _mark_lift, box, box)
 			_world_mark.draw_rect(k, C_PLATE)
 			_world_mark.draw_rect(Rect2(k.position, Vector2(k.size.x, 2.0 / zoom)), C_INTERACT)
-			var fs: int = UI.FONT["body"]
+			var cap: String = cap_text(_mark_key)
 			_world_mark.draw_set_transform(k.position, 0.0, Vector2.ONE / zoom)
-			_world_mark.draw_string(ThemeDB.fallback_font, Vector2(0, 18), _mark_key,
-					HORIZONTAL_ALIGNMENT_CENTER, 22.0, fs, C_INTERACT)
+			_world_mark.draw_string(ThemeDB.fallback_font, Vector2(0, 18), cap,
+					HORIZONTAL_ALIGNMENT_CENTER, 22.0, _cap_font(cap), C_INTERACT)
 			_world_mark.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			var pr: float = _interact_progress()
 			if pr > 0.0:
@@ -3365,9 +3369,32 @@ func _draw_key_cap(x: float, bottom: float, key: String, zoom: float) -> void:
 				Vector2(5.0, 12.0)]), C_INTERACT)
 		_world_mark.draw_rect(Rect2(9.0, 12.0, 4.0, 6.0), C_INTERACT)
 	else:
-		_world_mark.draw_string(ThemeDB.fallback_font, Vector2(0, 18), key,
-				HORIZONTAL_ALIGNMENT_CENTER, 22.0, UI.FONT["body"], C_INTERACT)
+		var cap: String = cap_text(key)
+		_world_mark.draw_string(ThemeDB.fallback_font, Vector2(0, 18), cap,
+				HORIZONTAL_ALIGNMENT_CENTER, 22.0, _cap_font(cap), C_INTERACT)
 	_world_mark.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Что написано на плашке клавиши: «E», «X», «W» — те клавиши, на которых эти действия сейчас
+## (KeyMap, docs/adr/0031-key-remap.md). Сценарии читают логическую букву (mark_key, liana_key).
+static func cap_text(key: String) -> String:
+	match key:
+		"E":
+			return KeyMap.name_of(KEY_E)
+		"X":
+			return KeyMap.name_of(KEY_X)
+		"W":
+			return KeyMap.name_of(KEY_W)
+	return key
+
+
+## Кегль подписи на плашке 22 px: буква — как была, «Пробел» и «Shift» — мельче, чтобы влезли.
+static func _cap_font(cap: String) -> int:
+	var fs: int = UI.FONT["body"]
+	var font: Font = ThemeDB.fallback_font
+	while fs > 8 and font.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > 20.0:
+		fs -= 1
+	return fs
 
 
 ## Мигающая рамка цели карточки на клетке мира. Видимость решает _update_card_mark.
@@ -4799,7 +4826,8 @@ func _layout_blocks() -> Dictionary:
 				hpad += PICK_ICON   # у кнопки «Забрать» слева значок
 			ht = _touch_plate_fit(plate, hfont, hint_max - hpad)
 		else:
-			ht = _fit_text(plate, fb, hint_max - 16.0)
+			# Клавиши в скобках — те, что сейчас: «[E]» на переназначенном «действии» — «[R]».
+			ht = _fit_text(KeyMap.relabel(plate), fb, hint_max - 16.0)
 		if ht != "":
 			L["hint_text"] = ht
 			L["hint_font"] = hfont

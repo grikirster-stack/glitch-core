@@ -8435,6 +8435,88 @@ msgstr "elma ağacını kes"
 msgid "тайники старых мастерских и ночные птицы"
 msgstr "eski atölye zulaları ve gece kuşları"
 
+#: scripts/core/key_map.gd
+msgid "Бежать"
+msgstr "Koş"
+
+#: scripts/core/key_map.gd
+msgid "Вверх: прыжок, лиана"
+msgstr "Yukarı: zıpla, sarmaşık"
+
+#: scripts/core/key_map.gd
+msgid "Вниз: слезть, сесть"
+msgstr "Aşağı: in, otur"
+
+#: scripts/core/key_map.gd
+msgid "Действие рядом"
+msgstr "Yakındaki işlem"
+
+#: scripts/core/key_map.gd
+msgid "Журнал"
+msgstr "Defter"
+
+#: scripts/core/key_map.gd
+msgid "Забрать постройку"
+msgstr "Yapıyı al"
+
+#: scripts/core/key_map.gd
+msgid "Идти влево"
+msgstr "Sola yürü"
+
+#: scripts/core/key_map.gd
+msgid "Идти вправо"
+msgstr "Sağa yürü"
+
+#: scripts/core/key_map.gd
+msgid "Импульс"
+msgstr "Darbe"
+
+#: scripts/core/key_map.gd
+#: scripts/ui/pause_menu.gd
+msgid "Навыки котика"
+msgstr "Kedi yetenekleri"
+
+#: scripts/core/key_map.gd
+msgid "Нет такого действия"
+msgstr "Böyle bir işlem yok"
+
+#: scripts/core/key_map.gd
+msgid "Перекличка"
+msgstr "Yoklama"
+
+#: scripts/core/key_map.gd
+msgid "Подарок рассвета"
+msgstr "Şafak hediyesi"
+
+#: scripts/core/key_map.gd
+msgid "Пробел"
+msgstr "Boşluk"
+
+#: scripts/core/key_map.gd
+msgid "Прыжок"
+msgstr "Zıpla"
+
+#: scripts/core/key_map.gd
+#: scripts/world/farm_board.gd
+msgid "Ракета"
+msgstr "Roket"
+
+#: scripts/core/key_map.gd
+msgid "Рюкзак"
+msgstr "Çanta"
+
+#: scripts/core/key_map.gd
+msgid "Тетрадь схем"
+msgstr "Plan defteri"
+
+#: scripts/core/key_map.gd
+msgid "Чат по сети"
+msgstr "Çevrimiçi sohbet"
+
+#: scripts/core/key_map.gd
+msgid "Эту клавишу занять нельзя: на ней пауза, окна или хотбар"
+msgstr "Bu tuş kullanılamaz: duraklatma, pencereler ya da hızlı çubuk onda"
+
 #: scripts/core/light_threads.gd
 msgid "{name} нитка света у тебя уже есть — лепестки целы. Вложи их в фонарик-цветок."
 msgstr "{name} ışık ipliği zaten sende — taç yaprakları duruyor. Onları çiçek lambaya koy."
@@ -19065,12 +19147,20 @@ msgid "%d рыбок"
 msgstr "%d balık"
 
 #: scripts/ui/pause_menu.gd
+msgid "«%s» — %s, а «%s» теперь — %s."
+msgstr "“%s” — %s, “%s” artık — %s."
+
+#: scripts/ui/pause_menu.gd
 msgid "В редактор"
 msgstr "Editöre"
 
 #: scripts/ui/pause_menu.gd
 msgid "Вернуться в редактор карты: мастерская такая, какой была перед «Играть»"
 msgstr "Harita editörüne dön: atölye “Oyna”dan önceki hâlinde"
+
+#: scripts/ui/pause_menu.gd
+msgid "Все клавиши — как было."
+msgstr "Tüm tuşlar eskisi gibi."
 
 #: scripts/ui/pause_menu.gd
 msgid "Выйти без сохранения"
@@ -19145,8 +19235,20 @@ msgid "Идёт запись прогона: %s"
 msgstr "Oyun kaydı alınıyor: %s"
 
 #: scripts/ui/pause_menu.gd
+msgid "КЛАВИШИ"
+msgstr "TUŞLAR"
+
+#: scripts/ui/pause_menu.gd
 msgid "КОТИКИ В ИГРЕ"
 msgstr "OYUNDAKİ KEDİLER"
+
+#: scripts/ui/pause_menu.gd
+msgid "Как было"
+msgstr "Eskisi gibi"
+
+#: scripts/ui/pause_menu.gd
+msgid "Клавиши"
+msgstr "Tuşlar"
 
 #: scripts/ui/pause_menu.gd
 msgid "Колесо мыши: вещи"
@@ -19185,12 +19287,16 @@ msgid "НАВЫКИ КОТИКА"
 msgstr "KEDİ YETENEKLERİ"
 
 #: scripts/ui/pause_menu.gd
-msgid "Навыки котика"
-msgstr "Kedi yetenekleri"
-
-#: scripts/ui/pause_menu.gd
 msgid "Навыки котика (рыбок: %d)"
 msgstr "Kedi yetenekleri (balık: %d)"
+
+#: scripts/ui/pause_menu.gd
+msgid "Нажми на клавишу действия, потом — новую. Esc — передумать."
+msgstr "Bir işlemin tuşuna tıkla, sonra yenisine bas. Esc — vazgeç."
+
+#: scripts/ui/pause_menu.gd
+msgid "Нажми новую клавишу для «%s». Esc — передумать."
+msgstr "“%s” için yeni bir tuşa bas. Esc — vazgeç."
 
 #: scripts/ui/pause_menu.gd
 msgid "Название: до %d букв"
@@ -19239,6 +19345,10 @@ msgstr "ŞAFAK HEDİYESİ"
 #: scripts/ui/pause_menu.gd
 msgid "Пережил ночь — на рассвете три карточки, взять можно одну."
 msgstr "Geceyi atlat — şafakta üç kart gelir, birini alabilirsin."
+
+#: scripts/ui/pause_menu.gd
+msgid "Повесить действие на другую клавишу"
+msgstr "Bir işlemi başka bir tuşa ata"
 
 #: scripts/ui/pause_menu.gd
 msgid "Подарки"
@@ -21025,10 +21135,6 @@ msgstr "İŞÇİLER"
 #: scripts/world/farm_board.gd
 msgid "РЫБА"
 msgstr "BALIK"
-
-#: scripts/world/farm_board.gd
-msgid "Ракета"
-msgstr "Roket"
 
 #: scripts/world/farm_board.gd
 msgid "Рекорд смены: +%s"

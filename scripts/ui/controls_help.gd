@@ -127,7 +127,7 @@ const LEAD_TOUCH: String = "Палец на земле копает, тап по
 const LEAD_EDITOR: String = "Редактор карты: слева палитра, сверху инструменты. Котика на карте нет."   # i18n: таблица
 
 
-## Строки справки для этого устройства. wheel_zoom — настройка «Колесо мыши: зум»: колесо
+## Строки справки для этого устройства (на ПК — с клавишами, которые сейчас, KeyMap). wheel_zoom — настройка «Колесо мыши: зум»: колесо
 ## приближает и отдаляет, а вещи листает Ctrl и колесо. auto_step — настройка телефона
 ## «Ступеньки: сам»; при «кнопкой» строка про ступеньку говорит, чем на неё запрыгнуть.
 ## creative — игра в мастерской: вместо строк про сеть и тени — полёт и кнопка времени.
@@ -154,7 +154,12 @@ static func rows(touch: bool, wheel_zoom: bool = false, auto_step: bool = true, 
 			key = WHEEL_ITEMS_ALT
 		elif not touch and wheel_zoom and key == WHEEL_ZOOM:
 			key = WHEEL_ZOOM_ALT
-		out.append(_shown([key, what]))
+		var shown: Array = _shown([key, what])
+		if not touch:
+			# Переназначенные клавиши (KeyMap, docs/adr/0031-key-remap.md): в левой колонке — те,
+			# что сейчас («Пробел или W» при прыжке на J — «J или W»).
+			shown[0] = KeyMap.relabel_keys(String(shown[0]))
+		out.append(shown)
 	return out
 
 
