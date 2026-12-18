@@ -4040,6 +4040,16 @@ func _touch_plate_fit(text: String, fs: int, max_w: float) -> String:
 		if dot > 0 and _tw(line.substr(0, dot), fs) <= max_w + 0.5:
 			return line.substr(0, dot)
 		return pick
+	# Подсказка из пар «что нажать — что будет» через « · »: не влезла — пары справа отбрасываем,
+	# первая остаётся целой: «Джойстик вверх и вниз — лезть». Раньше такая строка на крупном
+	# интерфейсе пропадала с плашки: глагола из ACTION_WORDS в парах нет (#1401).
+	if line.contains(" · "):
+		var pairs: PackedStringArray = line.split(" · ")
+		while pairs.size() > 1:
+			pairs.resize(pairs.size() - 1)
+			var head: String = " · ".join(pairs)
+			if head.contains(" — ") and _tw(head, fs) <= max_w + 0.5:
+				return head
 	# Хвост после разделителя — только если в нём действие. Голову «Руда в камне»
 	# не возвращаем: это описание без глагола, игрок не знает, что нажать.
 	for sep in [" — ", " · ", ": "]:
