@@ -2517,6 +2517,7 @@ msgstr "Halaman terakhir buku harian ditulis {автор_роль} “{авто�
 
 #. старая мастерская котика: «Кузница Барсика», «Почта 3-Б»
 #: scripts/autoload/lore.gd
+#: scripts/world/farm_board.gd
 msgid "Почта"
 msgstr "Kantor Pos"
 
@@ -11838,6 +11839,10 @@ msgid "И ещё пришлют из его излишков: %s × %d."
 msgstr "Tetangga juga akan mengirim barang lebihnya: %s × %d."
 
 #: scripts/machines/mail_pad.gd
+msgid "Первая посылка: %s! Новая отметка в книге товаров."
+msgstr "Paket pertama: %s! Tanda baru di buku dagangan."
+
+#: scripts/machines/mail_pad.gd
 msgid "Письмо из %s: «%s»"
 msgstr "Surat dari %s: “%s”"
 
@@ -12060,6 +12065,7 @@ msgstr "Barang ini tak bisa dipesan."
 #: scripts/machines/oven.gd
 #: scripts/machines/work_bench.gd
 #: scripts/world/farm.gd
+#: scripts/world/farm_board.gd
 msgid " и "
 msgstr " dan "
 
@@ -12616,6 +12622,10 @@ msgstr "Bintang %d dari %d"
 #: scripts/machines/stall.gd
 msgid "На сегодня покупатели кончились. %s %s"
 msgstr "Pembeli hari ini sudah habis. %s %s"
+
+#: scripts/machines/stall.gd
+msgid "Новая отметка в книге товаров: %s (%d из %d)."
+msgstr "Tanda baru di buku dagangan: %s (%d dari %d)."
 
 #: scripts/machines/stall.gd
 msgid "Первая покупка! Успевай, пока полоска зелёная: сердечки ведут к звезде, а три довольных подряд — рыбок в полтора раза больше."
@@ -20666,6 +20676,10 @@ msgid "%s для мастера"
 msgstr "%s untuk perajin"
 
 #: scripts/world/farm_board.gd
+msgid "%s и ещё %d"
+msgstr "%s dan %d lainnya"
+
+#: scripts/world/farm_board.gd
 msgid "%s просит: %s"
 msgstr "%s minta: %s"
 
@@ -20736,6 +20750,10 @@ msgstr "Besok diminta"
 #: scripts/world/farm_board.gd
 msgid "Заторов нет: хозяйство работает само"
 msgstr "Tak ada yang macet: kebun berjalan sendiri"
+
+#: scripts/world/farm_board.gd
+msgid "КНИГА ТОВАРОВ"
+msgstr "BUKU DAGANGAN"
 
 #: scripts/world/farm_board.gd
 msgid "КОПИЛКИ"
@@ -20870,6 +20888,10 @@ msgid "встал на команде %d — %s: поправь ленту"
 msgstr "berhenti di perintah %d — %s: perbaiki pitanya"
 
 #: scripts/world/farm_board.gd
+msgid "всё, что спрашивают сейчас, уже продавал; следующая звезда откроет: %s"
+msgstr "semua yang diminta sekarang sudah pernah kamu jual; bintang berikutnya membuka: %s"
+
+#: scripts/world/farm_board.gd
 msgid "голоден и спит: положи лакомство в кормушку"
 msgstr "lapar dan tidur: taruh camilan di tempat makan"
 
@@ -20888,6 +20910,14 @@ msgstr "ada di peti kebun: bawa ke roket"
 #: scripts/world/farm_board.gd
 msgid "ещё %d %s"
 msgstr "%d %s lagi"
+
+#: scripts/world/farm_board.gd
+msgid "ещё ждут первую посылку: %s"
+msgstr "masih menunggu paket pertama: %s"
+
+#: scripts/world/farm_board.gd
+msgid "ещё не продавал: %s — положи в сундук у прилавка, за ними придут"
+msgstr "belum pernah dijual: %s — taruh di peti dekat lapak, pembeli akan datang"
 
 #: scripts/world/farm_board.gd
 msgid "ждут тебя у прилавка: %s"
@@ -21002,6 +21032,10 @@ msgid "поставь рядом сундук с товаром — будут �
 msgstr "pasang peti berisi barang di dekatnya — pembeli mengambil sendiri"
 
 #: scripts/world/farm_board.gd
+msgid "посылку получил каждый край"
+msgstr "setiap negeri sudah menerima paket"
+
+#: scripts/world/farm_board.gd
 msgid "почта"
 msgstr "pos"
 
@@ -21016,6 +21050,10 @@ msgstr "lapak buka: pembeli segera datang"
 #: scripts/world/farm_board.gd
 msgid "прилавок спит до утра"
 msgstr "lapak tidur sampai pagi"
+
+#: scripts/world/farm_board.gd
+msgid "продал всё, что спрашивают в этом краю"
+msgstr "semua yang diminta di negeri ini sudah kamu jual"
 
 #: scripts/world/farm_board.gd
 msgid "пуста: приручи червя лакомством или позови своего"

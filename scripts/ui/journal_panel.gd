@@ -94,6 +94,10 @@ const C_STAR: Color = Color("#FFD24A")
 const C_STAR_OFF: Color = Color(0.28, 0.28, 0.33)
 ## Слева в строке: значок (18 px), иконка (16 px) и поля.
 const FARM_TEXT_X: float = 48.0
+## Книга товаров (FarmBoard._book): значки товаров и краёв рядами под строкой — сторона значка
+## и шаг между ними, px. Значок края (Biomes.draw_mark, 9 px) — вдвое крупнее, 18 px.
+const FARM_STRIP_ICON: float = 16.0
+const FARM_STRIP_STEP: float = 20.0
 ## Раз в столько секунд открытый журнал перечитывает хозяйство.
 const FARM_REFRESH: float = 0.5
 ## Закрытый журнал — раз в столько секунд: значку на кнопке журнала хватает.
@@ -885,13 +889,28 @@ func _layout_farm(top: float, bottom: float) -> void:
 			# У строки «?» в тексте ещё и место зовущего (FarmBoard.row_text): «← 14 шагов».
 			var text_w: float = font.get_string_size(FarmBoard.row_text(r), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			var room: float = col_w - FARM_TEXT_X - (num_w + 12.0 if num_w > 0.0 else 0.0) - 4.0
+			# Значки книги товаров — рядами под текстом строки.
+			var strip_h: float = _strip_h((r.get("strip", []) as Array).size(), col_w)
 			if name_w + 12.0 + text_w <= room:
-				_farm_lines.append({"kind": "row", "h": row_h, "row": r, "lines": 0})
+				_farm_lines.append({"kind": "row", "h": row_h + strip_h, "row": r, "lines": 0})
 			else:
 				# Не влезло в линию: состояние — второй строкой под именем, во всю ширину.
 				var n2: int = clampi(_wrap_lines(FarmBoard.row_text(r), col_w - FARM_TEXT_X - 4.0), 1, 3)
-				_farm_lines.append({"kind": "row", "h": row_h + float(n2) * lh, "row": r, "lines": n2})
+				_farm_lines.append({"kind": "row", "h": row_h + float(n2) * lh + strip_h, "row": r, "lines": n2})
 	farm_scroll = clampi(farm_scroll, 0, farm_max_scroll())
+
+
+## Сколько значков книги товаров встаёт в ряд под строкой шириной w.
+func _strip_per_row(w: float) -> int:
+	return maxi(1, int(floorf((w - FARM_TEXT_X - 4.0 + FARM_STRIP_STEP - FARM_STRIP_ICON) / FARM_STRIP_STEP)))
+
+
+## Высота рядов значков книги товаров (n значков) под строкой шириной w; 0 — значков нет.
+func _strip_h(n: int, w: float) -> float:
+	if n <= 0:
+		return 0.0
+	var per: int = _strip_per_row(w)
+	return float((n + per - 1) / per) * FARM_STRIP_STEP + 4.0
 
 
 ## Высота места под строки: если доска не помещается целиком, внизу — строка «ещё N».
@@ -1100,6 +1119,41 @@ func _draw_farm_row(font: Font, r: Rect2, line: Dictionary) -> void:
 	else:
 		draw_multiline_string(font, Vector2(x, r.position.y + first_h + _line_h() - 8.0), FarmBoard.row_text(row),
 				HORIZONTAL_ALIGNMENT_LEFT, r.size.x - FARM_TEXT_X - 4.0, fs, int(line["lines"]), col)
+	# Книга товаров: значки рядами под текстом.
+	var strip: Array = row.get("strip", [])
+	if not strip.is_empty():
+		var top: float = r.position.y + first_h + float(maxi(0, int(line["lines"]))) * _line_h() + 3.0
+		var per: int = _strip_per_row(r.size.x)
+		for k in strip.size():
+			_draw_book_cell(Vector2(x + float(k % per) * FARM_STRIP_STEP, top + float(k / per) * FARM_STRIP_STEP), strip[k], fade)
+
+
+## Значок книги товаров (FarmBoard.Book) с левым верхним углом at: вещь или край (Biomes.draw_mark,
+## вдвое крупнее). Продан (посылка улетала) — во весь цвет с зелёной точкой, ещё нет — бледный,
+## откроется со звездой прилавка — тёмный, со звёздочкой в углу.
+func _draw_book_cell(at: Vector2, e: Array, fade: float) -> void:
+	var state: int = int(e[1])
+	var box: Rect2 = Rect2(at, Vector2(FARM_STRIP_ICON, FARM_STRIP_ICON))
+	draw_rect(box.grow(1.0), Color(1.0, 1.0, 1.0, (0.08 if state == FarmBoard.Book.DONE else 0.04) * fade))
+	if e[0] is String:
+		draw_set_transform(at - Vector2.ONE, 0.0, Vector2(2.0, 2.0))
+		Biomes.draw_mark(self, Vector2.ZERO, String(e[0]))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if state != FarmBoard.Book.DONE:
+			draw_rect(box.grow(1.0), Color(0.06, 0.07, 0.09, 0.62))
+	else:
+		var tex: ImageTexture = DB.item_texture(int(e[0]))
+		if tex != null:
+			var tint: Color = Color(1.0, 1.0, 1.0, fade)
+			if state == FarmBoard.Book.OPEN:
+				tint = Color(1.0, 1.0, 1.0, 0.4 * fade)
+			elif state == FarmBoard.Book.LOCKED:
+				tint = Color(0.42, 0.43, 0.5, 0.6 * fade)
+			draw_texture_rect(tex, box, false, tint)
+	if state == FarmBoard.Book.DONE:
+		draw_rect(Rect2(at.x + FARM_STRIP_ICON - 2.0, at.y + FARM_STRIP_ICON - 2.0, 4.0, 4.0), Color(C_FARM_OK, fade))
+	elif state == FarmBoard.Book.LOCKED:
+		_draw_star(Vector2(at.x + FARM_STRIP_ICON - 7.0, at.y - 2.0), Color(C_STAR, 0.85 * fade))
 
 
 ## Значок строки: зелёный огонёк — работает, серый — ждёт своего часа, «z» — спит, «?» в

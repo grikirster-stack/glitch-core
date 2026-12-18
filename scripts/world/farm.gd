@@ -92,7 +92,7 @@ static var _led_sent: Dictionary = {}
 static func fresh() -> Dictionary:
 	return {"hearts": 0, "streak": 0, "half": 0, "day": -1, "came": 0, "left": 0, "plan": [], "next": [],
 			"next_day": -1, "sold": 0, "cell": Vector2i(-1, -1), "mail": Mail.fresh(), "led": led_fresh(),
-			"best": 0}
+			"best": 0, "goods": {}}
 
 
 ## Состояние хозяйства игрока uid (создаётся при первом обращении).
@@ -120,6 +120,7 @@ static func clean(v) -> Dictionary:
 	out["mail"] = Mail.clean(v.get("mail"))
 	out["led"] = _clean_led(v.get("led"))
 	out["best"] = clampi(int(v.get("best", 0)), 0, 9999)   # файл до рекорда — рекорда ещё нет
+	out["goods"] = _clean_goods(v.get("goods"))   # файл до книги товаров — книга пустая
 	return out
 
 
@@ -267,6 +268,8 @@ static func publish() -> void:
 		# Следом — склад хозяйства (#1292): содержимое закрытых сундуков клиенту не идёт, а сумму
 		# по своим сундукам он видит на доске.
 		bytes.append_array(stock_bytes(stock_of(uid)))
+		# За складом — книга товаров (#1371): что прилавок уже продавал и куда возила почта.
+		bytes.append_array(book_bytes(book_of(uid) if Game.farm.has(uid) else book_fresh()))
 		var was: Array = _led_sent.get(peer, [])
 		if was.is_empty() or was[0] != bytes or float(now - int(was[1])) >= LED_RESEND_SEC * 1000.0:
 			_led_sent[peer] = [bytes, now]
@@ -281,7 +284,8 @@ static func reset_net() -> void:
 	_led_sent.clear()
 
 
-## Длина книги рыбок в Msg.FARM (led_bytes): за ней — склад (stock_bytes).
+## Длина книги рыбок в Msg.FARM (led_bytes): за ней — склад (stock_bytes), за складом — книга
+## товаров (book_bytes).
 static func led_size() -> int:
 	return 2 + LED_KEYS.size() * 4
 
@@ -379,6 +383,151 @@ static func stock_from(b: PackedByteArray, at: int = 0) -> Dictionary:
 		if not DB.item_defs.has(id):
 			continue
 		(out["rows"] as Array).append([id, b.decode_u16(o + 2), int(b[o + 4]), Vector2i(b.decode_u16(o + 5), b.decode_u16(o + 7))])
+	return out
+
+
+## Сколько байт склад занимает в Msg.FARM с места at (stock_bytes): за ним — книга товаров.
+## Короткое — 0.
+static func stock_len(b: PackedByteArray, at: int) -> int:
+	if b.size() < at + 3:
+		return 0
+	return 3 + mini(int(b[at + 2]), STOCK_ROWS) * STOCK_ROW_BYTES
+
+
+# ------------------------------------------------------------------ КНИГА ТОВАРОВ (#1371)
+
+## Книга товаров (docs/playtest-farm-factory-2026-12.md, «Что делать дальше», п. 4): что
+## хозяйство уже продавало у прилавка и куда возило почтой — и чего ещё ни разу. Первая продажа
+## товара — отметка в книге и строка хозяину (Stall._sell); первая посылка краю — строка в
+## рассветном письме ракеты (Mail.dawn, "new"). Доска хозяйства показывает книгу целиком
+## (FarmBoard._book): значки всех товаров края — продан, ещё нет, откроется со звездой — и чего
+## ещё не продавал. Раньше доска говорила только про сегодня, и цели «а теперь научусь делать
+## фонари» на экране не было. Наград за отметку нет: рыбки за первую продажу меняют баланс —
+## это решение владельца.
+##
+## В состоянии хозяйства — "goods": предмет → скольким покупателям продан. Края — из доверия
+## почты: "trust" — сколько заказов края уже улетело (Mail.dawn).
+
+## Записей книги по сети не больше стольких: товаров у края два десятка с небольшим.
+const BOOK_ROWS: int = 32
+## Запись книги по сети: предмет u16 · со звезды u8 · скольким покупателям продан u16.
+const BOOK_ROW_BYTES: int = 5
+
+
+static func _clean_goods(v) -> Dictionary:
+	var out: Dictionary = {}
+	if v is Dictionary:
+		for id in v:
+			var k: int = int(id)
+			if k != IDs.I.NONE and DB.item_defs.has(k) and int(v[id]) > 0 and out.size() < BOOK_ROWS * 2:
+				out[k] = clampi(int(v[id]), 1, 99999)
+	return out
+
+
+## Покупатель унёс товар id (хост): отметка в книге товаров хозяйства uid. true — этот товар
+## продан впервые.
+static func book_note(uid: int, id: int) -> bool:
+	if uid < 0 or id == IDs.I.NONE or not Net.is_authority() or not DB.item_defs.has(id):
+		return false
+	var st: Dictionary = state(uid)
+	if not (st.get("goods") is Dictionary):
+		st["goods"] = {}
+	var sold: Dictionary = st["goods"]
+	var was: int = int(sold.get(id, 0))
+	sold[id] = mini(was + 1, 99999)
+	return was == 0
+
+
+## Пустая книга: товаров нет, посылок не было.
+static func book_fresh() -> Dictionary:
+	return {"goods": [], "mail": []}
+
+
+## Книга товаров хозяйства uid (хост): {"goods": [[предмет, со звезды, скольким продан], …] —
+## все товары края: по звёздам, а в звезде — по порядку GOODS (первые — те, что спрашивают уже
+## сейчас), "mail": [край, …] — куда улетела хоть одна посылка (по порядку Biomes.ORDER)}.
+## Хозяйства нет — товары края с нулями, посылок нет.
+static func book_of(uid: int) -> Dictionary:
+	var sold: Dictionary = {}
+	var trust: Dictionary = {}
+	if Game.farm.has(uid):
+		var st: Dictionary = Game.farm[uid]
+		if st.get("goods") is Dictionary:
+			sold = st["goods"]
+		var mail = st.get("mail")
+		if mail is Dictionary and (mail as Dictionary).get("trust") is Dictionary:
+			trust = mail["trust"]
+	var all: Array = goods(World.biome, STARS_MAX)
+	var rows: Array = []
+	for star in range(1, STARS_MAX + 1):
+		for g in all:
+			if int(g[3]) == star:
+				rows.append([int(g[0]), star, int(sold.get(int(g[0]), 0))])
+	var sent: Array = []
+	for b in Biomes.ORDER:
+		if int(trust.get(b, 0)) > 0:
+			sent.append(b)
+	return {"goods": rows, "mail": sent}
+
+
+## Книга героя для доски: у хоста и в своей игре — из состояния, у клиента — что прислал хост
+## вместе с книгой рыбок (Msg.FARM, Game.farm_book).
+static func book_view(hero) -> Dictionary:
+	if not Net.is_authority():
+		return Game.farm_book
+	return book_of(WormPets.uid_of(hero))
+
+
+## Сколько товаров книги продано хоть раз и сколько их всего: [продано, всего].
+static func book_count(book: Dictionary) -> Array:
+	var rows: Array = book.get("goods", [])
+	var n: int = 0
+	for r in rows:
+		if int(r[2]) > 0:
+			n += 1
+	return [n, rows.size()]
+
+
+## Книга по сети: записей u8 · записи по BOOK_ROW_BYTES · края u16 — бит на край Biomes.ORDER.
+static func book_bytes(book: Dictionary) -> PackedByteArray:
+	var rows: Array = book.get("goods", [])
+	var n: int = mini(rows.size(), BOOK_ROWS)
+	var b: PackedByteArray = PackedByteArray()
+	b.resize(3 + n * BOOK_ROW_BYTES)
+	b[0] = n
+	for i in n:
+		var r: Array = rows[i]
+		var o: int = 1 + i * BOOK_ROW_BYTES
+		b.encode_u16(o, clampi(int(r[0]), 0, 0xFFFF))
+		b[o + 2] = clampi(int(r[1]), 0, 255)
+		b.encode_u16(o + 3, clampi(int(r[2]), 0, 0xFFFF))
+	var sent: Array = book.get("mail", [])
+	var mask: int = 0
+	for k in mini(Biomes.ORDER.size(), 16):
+		if sent.has(Biomes.ORDER[k]):
+			mask |= 1 << k
+	b.encode_u16(1 + n * BOOK_ROW_BYTES, mask)
+	return b
+
+
+## Книга из байтов с места at (book_bytes). Битое или короткое — пустая книга; неизвестный
+## предмет — мимо.
+static func book_from(b: PackedByteArray, at: int = 0) -> Dictionary:
+	var out: Dictionary = book_fresh()
+	if at < 0 or b.size() < at + 3:
+		return out
+	var n: int = mini(int(b[at]), BOOK_ROWS)
+	if b.size() < at + 3 + n * BOOK_ROW_BYTES:
+		return out
+	for i in n:
+		var o: int = at + 1 + i * BOOK_ROW_BYTES
+		var id: int = b.decode_u16(o)
+		if DB.item_defs.has(id):
+			(out["goods"] as Array).append([id, int(b[o + 2]), b.decode_u16(o + 3)])
+	var mask: int = b.decode_u16(at + 1 + n * BOOK_ROW_BYTES)
+	for k in mini(Biomes.ORDER.size(), 16):
+		if mask & (1 << k):
+			(out["mail"] as Array).append(Biomes.ORDER[k])
 	return out
 
 

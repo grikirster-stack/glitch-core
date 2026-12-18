@@ -593,6 +593,8 @@ func _sell(c: Dictionary, hero, by_hand: bool, by_seller: bool = false) -> void:
 	var green: bool = float(c["left"]) / maxf(1.0, float(c["full"])) > Balance.STALL_GREEN
 	var first: bool = int(Farm.state(owner_uid)["sold"]) == 0
 	var res: Dictionary = Farm.sale(owner_uid, int(c["price"]), green)
+	# Книга товаров (#1371): этот товар продан впервые — отметка, и хозяину об этом строка.
+	var new_good: bool = Farm.book_note(owner_uid, int(c["id"]))
 	c["st"] = Cs.HAPPY if green else Cs.OK
 	c["t"] = Balance.STALL_LEAVE
 	c["pay"] = int(res["pay"])
@@ -625,6 +627,10 @@ func _sell(c: Dictionary, hero, by_hand: bool, by_seller: bool = false) -> void:
 		said = "Первая покупка! Успевай, пока полоска зелёная: сердечки ведут к звезде, а три довольных подряд — рыбок в полтора раза больше."   # i18n: таблица
 	elif not green:
 		said = "Покупатель заждался: рыбки есть, а сердечка нет."   # i18n: таблица
+		if new_good:
+			said = Tr.join([Tr.word(said), book_line(int(c["id"]))], " ")
+	elif new_good:
+		said = book_line(int(c["id"]))
 	elif by_hand and hero != null and not is_owner(hero):
 		said = tr("%s: спасибо! Рыбки — тебе, сердечко — прилавку.") % Farm.customer_name(int(c["who"]))
 	if said != "":
@@ -633,6 +639,14 @@ func _sell(c: Dictionary, hero, by_hand: bool, by_seller: bool = false) -> void:
 		else:
 			_tell_owner(said, Color(0.75, 1.0, 0.7))
 	queue_redraw()
+
+
+## «Новая отметка в книге товаров: Стекло (8 из 21).» — строка хозяину о первой продаже товара
+## id (#1371). Tr.pack: хозяин прилавка бывает героем клиента, и переводит строку он сам.
+func book_line(id: int) -> String:
+	var count: Array = Farm.book_count(Farm.book_of(owner_uid))
+	return Tr.pack("Новая отметка в книге товаров: %s (%d из %d).", [Tr.word(DB.item_name(id)), int(count[0]),
+			int(count[1])])
 
 
 ## Ждал без хозяина до ночи: идёт домой ни с чем, но без обид — серия и сердечки целы.

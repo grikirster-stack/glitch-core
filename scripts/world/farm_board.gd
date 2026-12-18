@@ -16,6 +16,11 @@ extends RefCounted
 ## Значок строки: работает · ждёт своего часа (делать ничего не надо) · спит · нужна лапа
 ## хозяина · просто сведения.
 enum Mark { OK, IDLE, SLEEP, ASK, INFO }
+## Значок книги товаров (_book, "strip" строки): товар продан или краю посылка улетала · ещё нет ·
+## откроется со звездой прилавка.
+enum Book { DONE, OPEN, LOCKED }
+## Сколько названий строка книги товаров называет по имени: остальные — «и ещё N».
+const BOOK_NAMES: int = 3
 
 # Подсказки пустых разделов — ключи: переводит _hint (и итог доски).
 const HINT_START: String = "Хозяйства пока нет. Это доска управляющего: когда появятся работники, прилавок или почта, здесь будет видно, кто чем занят, где затор и сколько рыбок принесла смена."   # i18n: таблица
@@ -142,6 +147,9 @@ static func build(hero) -> Dictionary:
 			sections.append(pay)
 		sections.append(_stall(stall))
 		sections.append(_titled(_mail(pad)))
+		var book: Dictionary = _book(hero, stall, pad)
+		if not (book["rows"] as Array).is_empty():
+			sections.append(book)
 		var water: Dictionary = _waters(places)
 		if not (water["rows"] as Array).is_empty():
 			sections.append(water)
@@ -744,6 +752,101 @@ static func _mail(pad: MailPad) -> Dictionary:
 		parcel["place"] = Tr.s("Ракета")
 		rows.append(parcel)
 	return {"title": Tr.s("ПОЧТА"), "note": "", "rows": rows}
+
+
+## Книга товаров (Farm.book_view, #1371): что прилавок уже продавал и куда возила почта. У строки
+## — значки рядком ("strip": [[предмет или край, Book], …]; рисует журнал): строка прилавка —
+## все товары края (продан, ещё нет, откроется со звездой), «продано N из M» и чего ещё не
+## продавал — это и есть следующая цель на экране; строка почты — края: кто уже получил посылку,
+## кто ждёт первую. Раздела нет, пока нет ни прилавка, ни почты; строки прилавка у клиента нет,
+## пока книга не пришла с хоста. Значок строки — «сведения»: зовов книга не даёт.
+static func _book(hero, stall: Stall, pad: MailPad) -> Dictionary:
+	var rows: Array = []
+	if stall != null or pad != null:
+		var book: Dictionary = Farm.book_view(hero)
+		var goods: Array = book.get("goods", [])
+		if stall != null and not goods.is_empty():
+			rows.append(_book_stall(stall, goods))
+		if pad != null:
+			rows.append(_book_mail(pad, book.get("mail", [])))
+	return {"title": Tr.s("КНИГА ТОВАРОВ"), "note": "", "rows": rows}
+
+
+## Строка прилавка книги товаров: goods — [[предмет, со звезды, скольким продан], …].
+static func _book_stall(s: Stall, goods: Array) -> Dictionary:
+	var stars: int = Farm.stars(s.hearts)
+	var strip: Array = []
+	var sold: int = 0
+	var open: Array = []
+	var next_star: int = 0
+	for g in goods:
+		var id: int = int(g[0])
+		if int(g[2]) > 0:
+			sold += 1
+			strip.append([id, Book.DONE])
+		elif int(g[1]) <= stars:
+			open.append(id)
+			strip.append([id, Book.OPEN])
+		else:
+			strip.append([id, Book.LOCKED])
+			if next_star == 0 or int(g[1]) < next_star:
+				next_star = int(g[1])
+	var text: String = Tr.s("продал всё, что спрашивают в этом краю")
+	if not open.is_empty():
+		text = Tr.s("ещё не продавал: %s — положи в сундук у прилавка, за ними придут") % _book_list(_item_names(open))
+	elif next_star > 0:
+		var next: Array = []
+		for g in goods:
+			if int(g[2]) == 0 and int(g[1]) == next_star:
+				next.append(int(g[0]))
+		text = Tr.s("всё, что спрашивают сейчас, уже продавал; следующая звезда откроет: %s") % _book_list(_item_names(next))
+	var row: Dictionary = _row(int(open[0]) if not open.is_empty() else IDs.I.STALL, Tr.s(DB.item_name(IDs.I.STALL)), text,
+			Mark.INFO, Tr.s("%d из %d") % [sold, goods.size()], s.cell)
+	row["place"] = Tr.s(DB.item_name(IDs.I.STALL))
+	row["strip"] = strip
+	return row
+
+
+## Строка почты книги товаров: sent — края, куда улетала хоть одна посылка. Свой край заказов
+## не шлёт (Mail.make_orders) — его в строке нет.
+static func _book_mail(pad: MailPad, sent: Array) -> Dictionary:
+	var strip: Array = []
+	var wait: PackedStringArray = PackedStringArray()
+	var all: int = 0
+	for b in Biomes.ORDER:
+		if b == World.biome:
+			continue
+		all += 1
+		if sent.has(b):
+			strip.append([b, Book.DONE])
+		else:
+			strip.append([b, Book.OPEN])
+			wait.append(Tr.s(Biomes.name_of(b)))
+	var text: String = Tr.s("посылку получил каждый край") if wait.is_empty() \
+			else Tr.s("ещё ждут первую посылку: %s") % _book_list(wait)
+	var row: Dictionary = _row(IDs.I.MAIL_PAD, Tr.s("Почта"), text, Mark.INFO, Tr.s("%d из %d") % [all - wait.size(), all],
+			pad.cell)
+	row["place"] = Tr.s("Ракета")
+	row["strip"] = strip
+	return row
+
+
+## Названия вещей ids на языке игрока.
+static func _item_names(ids: Array) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for id in ids:
+		out.append(Tr.s(DB.item_name(int(id))))
+	return out
+
+
+## «Стекло, Уголь и Фонарь»; больше BOOK_NAMES — «Стекло, Уголь, Фонарь и ещё 2» (один лишний
+## называется по имени: «и ещё 1» длиннее самого имени).
+static func _book_list(names: PackedStringArray) -> String:
+	if names.size() > BOOK_NAMES + 1:
+		return Tr.s("%s и ещё %d") % [", ".join(names.slice(0, BOOK_NAMES)), names.size() - BOOK_NAMES]
+	if names.size() <= 1:
+		return "".join(names)
+	return ", ".join(names.slice(0, names.size() - 1)) + Tr.s(" и ") + names[names.size() - 1]
 
 
 ## Вода у удочек героя: запас рыбы. Две удочки на одном берегу — одна строка.

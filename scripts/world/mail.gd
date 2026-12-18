@@ -533,11 +533,13 @@ static func fuel_ok(chests) -> bool:
 ## Итог: {"back": рыбок привезла (−1 — не летала), "letter": текст письма (в "letter_word" — оно
 ## же для Tr.pack: переведёт хозяин площадки), "from": край письма,
 ## "sent": [заказы, что улетели], "why": "" | "fuel" (нет угля на старт) | "empty" (нечего везти),
-## "chests": [сундуки, из которых ракета что-то взяла]}.
+## "chests": [сундуки, из которых ракета что-то взяла], "new": [края, которым посылка улетела
+## впервые — отметка в книге товаров, Farm.book_of]}.
 static func dawn(uid: int, day: int, chests) -> Dictionary:
 	var st: Dictionary = state(uid)
 	var list: Array = chest_list(chests)
-	var res: Dictionary = {"back": -1, "letter": "", "letter_word": "", "from": "", "sent": [], "why": "", "chests": []}
+	var res: Dictionary = {"back": -1, "letter": "", "letter_word": "", "from": "", "sent": [], "why": "", "chests": [],
+			"new": []}
 	if int(st["day"]) == day:
 		return res
 	var first: bool = int(st["day"]) < 0
@@ -575,7 +577,10 @@ static func dawn(uid: int, day: int, chests) -> Dictionary:
 				_take(list, id, int(o[2]), res["chests"])
 				due += payout(int(o[3]), demand(st, id))
 				delivered[id] = true
-				st["trust"][String(o[0])] = int((st["trust"] as Dictionary).get(String(o[0]), 0)) + 1
+				var had: int = int((st["trust"] as Dictionary).get(String(o[0]), 0))
+				st["trust"][String(o[0])] = had + 1
+				if had == 0 and GOODS.has(String(o[0])) and not (res["new"] as Array).has(String(o[0])):
+					(res["new"] as Array).append(String(o[0]))
 				(st["from"] as Array).append(String(o[0]))
 				(res["sent"] as Array).append(o)
 			_take(list, IDs.I.COAL, Balance.MAIL_FUEL, res["chests"])
