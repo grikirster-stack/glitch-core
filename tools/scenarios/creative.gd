@@ -229,13 +229,13 @@ func _hud() -> void:
 			and Creative.intro(true).size() == 4 and long_lines.is_empty(), str(long_lines))
 	Game.creative = false
 	hud._set_card("Собери брёвна для склада", 4, 6, IDs.I.LOG, far)
-	var card: bool = hud.card_text != "" and hud.day_label().begins_with("Смена ") and hud.card_at == far \
+	var card: bool = hud.card_text != "" and hud.day_label().begins_with("День ") and hud.card_at == far \
 			and hud.card_icon == IDs.I.LOG
 	hud._set_card("", 0, 0, IDs.I.NONE, Vector2.INF)
 	hud.guide_line = line0
 	Game.help_hidden = hidden0
 	Game.creative = true
-	ok("в обычной игре карточка, стрелка к цели и «Смена N» на месте", card)
+	ok("в обычной игре карточка, стрелка к цели и «День N» на месте", card)
 
 
 # ------------------------------------------------------------------ ЭКРАНЫ

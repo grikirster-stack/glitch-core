@@ -64,10 +64,10 @@ func _tile() -> void:
 			DB.tile_solid(gel) and DB.tile_hard(gel) < 1.0 and float(DB.tile_def(gel).get("light", 0.0)) > 0.0
 			and DB.tile_drop(gel) == IDs.I.NONE and KeeperRules.item_for(gel) == IDs.I.NONE and not DB.tile_diggable(gel)
 			and DB.tile_name(gel) == "Гель", "%s, твёрдость %.1f" % [DB.tile_name(gel), DB.tile_hard(gel)])
-	ok("числа геля: три клетки за ходку, ходка раз в две минуты, всход через четыре — шесть клеток за смену",
+	ok("числа геля: три клетки за ходку, ходка раз в две минуты, всход через четыре — девять клеток за день",
 			Balance.GEL_TRIP == 3 and is_equal_approx(Balance.GEL_EVERY, 120.0) and is_equal_approx(Balance.GEL_GROW, 240.0)
-			and is_equal_approx(Balance.GEL_TRIP * Balance.DAY_LENGTH / Balance.GEL_EVERY, 6.0),
-			"смена %.0f с" % Balance.DAY_LENGTH)
+			and is_equal_approx(Balance.GEL_TRIP * Game.cycle_seconds() / Balance.GEL_EVERY, 9.0),
+			"день %.0f с" % Game.cycle_seconds())
 
 
 # ------------------------------------------------------------------ ВЫКОПАЛ — ЗАПОМНИЛ

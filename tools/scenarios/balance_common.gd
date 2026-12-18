@@ -291,7 +291,7 @@ func siege_night(day: int, speed: float) -> Dictionary:
 	seed_threat(day)
 	var fps_was: int = _pin_night_clock(day)
 	Game.day_number = day
-	Game.time_of_day = Balance.NIGHT_START - 1.0 / Balance.DAY_LENGTH
+	Game.time_of_day = Game.play_phase(Balance.PLAY_LIGHT - 1.0)
 	var deaths0: int = Game.stats_deaths
 	var spawned0: int = Threat.spawned_total
 	var kinds: Dictionary = {}
@@ -313,7 +313,7 @@ func siege_night(day: int, speed: float) -> Dictionary:
 	speed_up(speed)
 	await wait_game_until(func() -> bool: return Game.is_night(), 5.0)
 	var t0: float = clock
-	var night_len: float = (1.0 - Balance.NIGHT_START + Balance.NIGHT_END) * Balance.DAY_LENGTH
+	var night_len: float = Balance.PLAY_NIGHT
 	var kills0: int = Game.stats_kills
 	var hits: Dictionary = {}          ## фантом -> ударов по машинам (для лога)
 	var gens_out: int = 0

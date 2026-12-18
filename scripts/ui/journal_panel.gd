@@ -746,7 +746,7 @@ func header_stats() -> String:
 			var asks: int = int(board.get("asks", 0))
 			return tr("нужна лапа: %d") % asks if asks > 0 else tr("заторов нет")
 		PAGE_WORLD:
-			return tr("смена %d") % Game.day_number
+			return tr("день %d") % Game.day_number
 	return tr("глав %d/%d · записок %d") % [Tech.read_chapters.size(), Lore.chapter_count(), Tech.fragments.size()]
 
 
@@ -1205,7 +1205,7 @@ func world_number() -> int:
 ## сейчас в мире, чего соседу не хватает (или как ему помочь) и что такое хроника. Тон — как у
 ## итога хозяйства (_tone).
 func world_card() -> Array:
-	var out: Array = [[tr("МИР «%s»") % Tr.upper(world_title()), "gold"], [tr("Смена %d") % Game.day_number, "dim"]]
+	var out: Array = [[tr("МИР «%s»") % Tr.upper(world_title()), "gold"], [tr("День %d") % Game.day_number, "dim"]]
 	var number: int = world_number()
 	if number >= 0:
 		out.append([tr("Номер мира: %d. Назови его другу — у него будет такой же мир.") % number, "dim"])

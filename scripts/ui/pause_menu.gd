@@ -1419,8 +1419,7 @@ func refresh_gift() -> void:
 		hint_label.text = tr("Ночь позади — на рассвете три карточки, взять можно одну.")
 		for i in have:
 			gift_list.add_child(_gift_row(i, p.gift_left(i)))
-		var day_len: float = Game.DAY_LENGTH * WorldPack.day_length()
-		gift_note.text = gift_next_text(p.gift_wait(), fposmod(Balance.NIGHT_END - Game.time_of_day, 1.0) * day_len, day_len)
+		gift_note.text = gift_next_text(p.gift_wait(), Game.seconds_to_dawn(), Game.cycle_seconds())
 		gift_back.text = tr("Играть") if _gift_direct else tr("Назад")
 	gift_note.visible = gift_note.text != ""
 

@@ -971,6 +971,14 @@ msgstr "DAY"
 msgid "ДОБУДЬ РУДУ"
 msgstr "MINE ORE"
 
+#: scripts/autoload/game.gd
+msgid "День %d. Доброе утро!"
+msgstr "Day %d. Good morning!"
+
+#: scripts/autoload/game.gd
+msgid "День %d. Тени стали хитрее."
+msgstr "Day %d. The shadows got sneakier."
+
 #. сколько дуг горит, какая следующая (со строчной) и как её зажечь; в конце — совет с пробелом или пусто
 #: scripts/autoload/game.gd
 msgid "Дуг %d из %d. Дальше %s: %s.%s"
@@ -997,8 +1005,8 @@ msgid "ЗАПУСТИ ЯДРО"
 msgstr "LAUNCH THE CORE"
 
 #: scripts/autoload/game.gd
-msgid "За смену: %s."
-msgstr "This shift: %s."
+msgid "За день: %s."
+msgstr "Today: %s."
 
 #: scripts/autoload/game.gd
 msgid "Задание выполнено! (%d/%d)"
@@ -1113,7 +1121,7 @@ msgid "Направь синий луч в ядро"
 msgstr "Aim a blue beam at core"
 
 #: scripts/autoload/game.gd
-msgid "Остаёмся. Смена %d · сигнал отправлен."
+msgid "Остаёмся. День %d · сигнал отправлен."
 msgstr "We're staying. Day %d · signal sent."
 
 #: scripts/autoload/game.gd
@@ -1207,14 +1215,6 @@ msgstr "The murosaur skeleton — an ancient giant cat! Kitty %s found it first.
 #: scripts/autoload/game.gd
 msgid "Слышно мурчание! Мурград где-то %s"
 msgstr "You can hear purring! Murgrad is somewhere %s"
-
-#: scripts/autoload/game.gd
-msgid "Смена %d. Доброе утро!"
-msgstr "Day %d. Good morning!"
-
-#: scripts/autoload/game.gd
-msgid "Смена %d. Тени стали хитрее."
-msgstr "Day %d. The shadows got sneakier."
 
 #: scripts/autoload/game.gd
 msgid "Смешай зелёный и синий"
@@ -1394,6 +1394,14 @@ msgstr "right →"
 #: scripts/autoload/game.gd
 msgid "направь в ядро белый луч коллектора"
 msgstr "aim the collector's white beam at the core"
+
+#: scripts/autoload/game.gd
+msgid "открыто клеток %d"
+msgstr "tiles explored %d"
+
+#: scripts/autoload/game.gd
+msgid "поставлено %d"
+msgstr "placed %d"
 
 #: scripts/autoload/game.gd
 msgid "поставь рядом горелку, загрузи уголь и направь луч в ядро"
@@ -1795,7 +1803,7 @@ msgstr "Yesterday there were seven of us at roll call. Today, eight. The copycat
 
 #. строка итогов победы: {#day|days|days} — слово по числу {n}; смена — day
 #: scripts/autoload/lore.gd
-msgid "Вы продержались {n} {#смену|смены|смен}."
+msgid "Вы продержались {n} {#день|дня|дней}."
 msgstr "You held out for {n} {#day|days|days}."
 
 #. старая мастерская котика: «Кузница Барсика», «Почта 3-Б»
@@ -1908,7 +1916,7 @@ msgstr "If you're reading this, light your own core. Six arcs, and the Rainbow C
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "За {n} {#смену|смены|смен} мы научились всему: копать, плавить, сводить лучи и не бояться темноты."
+msgid "За {n} {#день|дня|дней} мы научились всему: копать, плавить, сводить лучи и не бояться темноты."
 msgstr "In {n} {#day|days|days} we learned everything: digging, smelting, joining beams and not being afraid of the dark."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
@@ -2328,7 +2336,7 @@ msgstr "We stood them side by side: {имя} — and another {имя}. The secon
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Мы прожили здесь {n} {#смену|смены|смен} и собрали все шесть дуг. Сегодня зажигаем ядро!"
+msgid "Мы прожили здесь {n} {#день|дня|дней} и собрали все шесть дуг. Сегодня зажигаем ядро!"
 msgstr "We've lived here {n} {#day|days|days} and gathered all six arcs. Tonight we light the core!"
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
@@ -3036,7 +3044,7 @@ msgstr "Murra's Core doesn't glitch anymore: {n} rainbow arcs are glowing, and t
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
 #: scripts/autoload/lore.gd
-msgid "Ядро горит уже {n} {#смену|смены|смен}. Ночи стали тихими, вишни — сладкими."
+msgid "Ядро горит уже {n} {#день|дня|дней}. Ночи стали тихими, вишни — сладкими."
 msgstr "The core has been glowing for {n} {#day|days|days} now. The nights are quiet, the cherries are sweet."
 
 #. шаблон лора (правила — в шапке lore.gd): {имя}, {место}… — подстановки, как есть; {имя_р} {имя_д} {имя_в} {имя_т} — та же кличка; род героя — {~he|she}, автора — {he|she}, котика с двойником — {^he|she}; {#hour|hours|hours} — слово по числу {n}; кавычки у мест ставит код
@@ -3358,7 +3366,7 @@ msgstr "south"
 
 #: scripts/autoload/ui.gd
 #: scripts/main.gd
-msgid "Забег загружен: смена %d."
+msgid "Забег загружен: день %d."
 msgstr "Game loaded: day %d."
 
 #: scripts/autoload/ui.gd
@@ -5923,8 +5931,8 @@ msgid "Пока тебя не было, в шахтах подросло: %s."
 msgstr "While you were away, the mines grew back: %s."
 
 #: scripts/core/away.gd
-msgid "Пока тебя не было, этот край отдохнул. Смен прошло: %d."
-msgstr "While you were flying, this land rested. Shifts passed: %d."
+msgid "Пока тебя не было, этот край отдохнул. Дней прошло: %d."
+msgstr "While you were flying, this land rested. Days passed: %d."
 
 #: scripts/core/away.gd
 msgid "Пока тебя нет, мир не замрёт: %s."
@@ -5947,8 +5955,8 @@ msgid "Росток света ждёт луч: в горелке кончило
 msgstr "A light sprout is waiting for a beam: the burner ran out of fuel."
 
 #: scripts/core/away.gd
-msgid "С возвращением! Пока тебя не было, мир отдохнул. Смен прошло: %d."
-msgstr "Welcome back! While you were away, the world rested. Shifts passed: %d."
+msgid "С возвращением! Пока тебя не было, мир отдохнул. Дней прошло: %d."
+msgstr "Welcome back! While you were away, the world rested. Days passed: %d."
 
 #: scripts/core/away.gd
 msgid "Созрело: %s."
@@ -6550,7 +6558,9 @@ msgid "Холст мастерской: ровная земля без холм�
 msgstr "Workshop canvas: flat ground with no hills, caves or ore."
 
 #: scripts/core/creative.gd
+#: scripts/machines/rain_barrel.gd
 #: scripts/net/net_lapse.gd
+#: scripts/world/city_shop.gd
 msgid "день"
 msgid_plural "дней"
 msgstr[0] "day"
@@ -8717,7 +8727,7 @@ msgid "прыгает на клетку выше"
 msgstr "jumps one block higher"
 
 #: scripts/core/perks.gd
-msgid "раз в смену встаёт на лапы после удара, который свалил бы"
+msgid "раз в день встаёт на лапы после удара, который свалил бы"
 msgstr "once a day, lands on its paws after a hit that would knock it out"
 
 #: scripts/core/phone_calls.gd
@@ -8762,7 +8772,7 @@ msgstr "RECIPE BOOK: %d OF %d"
 
 #. имя файла мира для друга — без пробелов, слова через подчёркивание
 #: scripts/core/save.gd
-msgid "%s_смена_%d"
+msgid "%s_день_%d"
 msgstr "%s_day_%d"
 
 #: scripts/core/save.gd
@@ -8815,7 +8825,7 @@ msgstr "your kitty is resting"
 
 #. имя файла мира для друга — без пробелов, слова через подчёркивание
 #: scripts/core/save.gd
-msgid "мир_%d_смена_%d"
+msgid "мир_%d_день_%d"
 msgstr "world_%d_day_%d"
 
 #: scripts/core/save.gd
@@ -9453,7 +9463,7 @@ msgid "Твой сундучок: камушки, фантики и рисунк
 msgstr "Your little chest: pebbles, candy wrappers and drawings. All in place!"
 
 #: scripts/entities/house_interior.gd
-msgid "Тик-так! На часах смена %d, сейчас %s."
+msgid "Тик-так! На часах день %d, сейчас %s."
 msgstr "Tick-tock! The clock says day %d, it's %s."
 
 #: scripts/entities/house_interior.gd
@@ -11687,8 +11697,6 @@ msgid "работников нет"
 msgstr "no workers"
 
 #: scripts/machines/fish_pail.gd
-#: scripts/machines/rain_barrel.gd
-#: scripts/world/city_shop.gd
 msgid "смену"
 msgid_plural "смен"
 msgstr[0] "day"
@@ -12524,7 +12532,7 @@ msgid "Нужно пустое ведро: два медных слитка — 
 msgstr "You need an empty bucket: two copper ingots — and it's in your backpack."
 
 #: scripts/machines/rain_barrel.gd
-msgid "полсмены"
+msgid "полдня"
 msgstr "half a day"
 
 #: scripts/machines/request_box.gd
@@ -13279,7 +13287,7 @@ msgid "рядом нет деревьев"
 msgstr "no trees nearby"
 
 #: scripts/machines/work_rod.gd
-msgid "%s — рыбе: смену она растёт вдвое быстрее."
+msgid "%s — рыбе: день она растёт вдвое быстрее."
 msgstr "%s for the fish: they'll grow twice as fast for a day."
 
 #: scripts/machines/work_rod.gd
@@ -15365,6 +15373,26 @@ msgstr "read a terminal; empty paw — take apart"
 msgid "что делает палец: копает или ставит"
 msgstr "what your finger does: digs or places"
 
+#: scripts/ui/day_recap.gd
+msgid "День %d завершён"
+msgstr "Day %d complete"
+
+#: scripts/ui/day_recap.gd
+msgid "За пережитую ночь +%d рыбки"
+msgstr "Dawn reward +%d fish"
+
+#: scripts/ui/day_recap.gd
+msgid "Рыбок за день +%d"
+msgstr "Fish earned +%d"
+
+#: scripts/ui/day_recap.gd
+msgid "Сегодня — %s"
+msgstr "Today — %s"
+
+#: scripts/ui/day_recap.gd
+msgid "Хозяйство %s"
+msgstr "Farm %s"
+
 #: scripts/ui/editor_panel.gd
 msgid " — ещё раз: густота"
 msgstr " — again: density"
@@ -16055,6 +16083,16 @@ msgid "Дальше: чини камнем. Или поставь запасну
 msgstr "Next: fix with stone. Or place a spare burner."
 
 #: scripts/ui/hud.gd
+#: scripts/ui/journal_panel.gd
+#: scripts/world/chronicle.gd
+msgid "День %d"
+msgstr "Day %d"
+
+#: scripts/ui/hud.gd
+msgid "День %d — %s"
+msgstr "Day %d — %s"
+
+#: scripts/ui/hud.gd
 msgid "Держи W — запрыгнуть на уступ"
 msgstr "Hold W — hop onto the ledge"
 
@@ -16670,10 +16708,6 @@ msgstr "Hide"
 #: scripts/ui/hud.gd
 msgid "Скрыть подсказки"
 msgstr "Hide tips"
-
-#: scripts/ui/hud.gd
-msgid "Смена %d — %s"
-msgstr "Day %d — %s"
 
 #: scripts/ui/hud.gd
 msgid "Смени день"
@@ -17986,11 +18020,6 @@ msgid "Семеро котиков первыми пришли на этот л�
 msgstr "Seven kitties came to this meadow first and left you a diary. Its chapters are kept in terminals: two by the camp and seven in old workshops underground. Hold E at a terminal to read a chapter."
 
 #: scripts/ui/journal_panel.gd
-#: scripts/world/chronicle.gd
-msgid "Смена %d"
-msgstr "Day %d"
-
-#: scripts/ui/journal_panel.gd
 msgid "Сосед: %s%s"
 msgstr "Neighbour: %s%s"
 
@@ -18051,6 +18080,11 @@ msgid "глав %d/%d · записок %d"
 msgstr "chapters %d/%d · notes %d"
 
 #: scripts/ui/journal_panel.gd
+#: scripts/ui/server_browser.gd
+msgid "день %d"
+msgstr "day %d"
+
+#: scripts/ui/journal_panel.gd
 msgid "еда"
 msgstr "food"
 
@@ -18073,11 +18107,6 @@ msgstr "paw needed: %d"
 #: scripts/ui/journal_panel.gd
 msgid "нужна твоя лапа"
 msgstr "your paw is needed"
-
-#: scripts/ui/journal_panel.gd
-#: scripts/ui/server_browser.gd
-msgid "смена %d"
-msgstr "day %d"
 
 #: scripts/ui/journal_panel.gd
 msgid "ставится блоком"
@@ -18150,7 +18179,7 @@ msgstr ""
 #: scripts/ui/main_menu.gd
 msgid ""
 "%s\n"
-"мир № %d · смена %d · %s"
+"мир № %d · день %d · %s"
 msgstr ""
 "%s\n"
 "world #%d · day %d · %s"
@@ -18276,15 +18305,15 @@ msgid "Всё есть и ничего не грозит: своя карта и
 msgstr "You have everything and nothing can hurt you: your own map and a place to try out blueprints"
 
 #: scripts/ui/main_menu.gd
-msgid "Вход в игру, смена %d · %s"
+msgid "Вход в игру, день %d · %s"
 msgstr "Entering the game, day %d · %s"
 
 #: scripts/ui/main_menu.gd
-msgid "Вчера: смена {day}, задание выполнено."
+msgid "Вчера: день {day}, задание выполнено."
 msgstr "Yesterday you reached day {day} and completed the task."
 
 #: scripts/ui/main_menu.gd
-msgid "Вчера: смена {day}."
+msgid "Вчера: день {day}."
 msgstr "Yesterday you reached day {day}."
 
 #: scripts/ui/main_menu.gd
@@ -18364,7 +18393,7 @@ msgid "До 4 игроков в одной домашней сети (один W
 msgstr "Up to 4 players on one home network (the same Wi-Fi). One taps “Create game”, the others tap “Find game”."
 
 #: scripts/ui/main_menu.gd
-msgid "До возврата, смена %d · %s"
+msgid "До возврата, день %d · %s"
 msgstr "Before return, day %d · %s"
 
 #: scripts/ui/main_menu.gd
@@ -18582,7 +18611,7 @@ msgid "Мир дня · {date}"
 msgstr "Daily world · {date}"
 
 #: scripts/ui/main_menu.gd
-msgid "Мир дня · {date} · смена {day}"
+msgid "Мир дня · {date} · день {day}"
 msgstr "Daily world · {date} · day {day}"
 
 #: scripts/ui/main_menu.gd
@@ -18864,7 +18893,7 @@ msgid "Продолжить «%s»"
 msgstr "Continue “%s”"
 
 #: scripts/ui/main_menu.gd
-msgid "Продолжить · смена %d"
+msgid "Продолжить · день %d"
 msgstr "Continue · day %d"
 
 #: scripts/ui/main_menu.gd
@@ -18893,7 +18922,7 @@ msgid "Распороть шапку"
 msgstr "Unpick the hat"
 
 #: scripts/ui/main_menu.gd
-msgid "Рассвет смены %d · %s"
+msgid "Рассвет дня %d · %s"
 msgstr "Dawn of day %d · %s"
 
 #: scripts/ui/main_menu.gd
@@ -18937,7 +18966,7 @@ msgid "Сегодня у всех котиков один и тот же мир:
 msgstr "Today every kitty has the same world: its number is the date"
 
 #: scripts/ui/main_menu.gd
-msgid "Сегодняшний мир уже начат — продолжишь со смены {day}. Завтра будет другой, а этот останется в «Загрузить»."
+msgid "Сегодняшний мир уже начат — продолжишь с игрового дня {day}. Завтра будет другой, а этот останется в «Загрузить»."
 msgstr "Today's world is already started — you'll continue from day {day}. Tomorrow there will be a new one, and this one stays in “Load”."
 
 #: scripts/ui/main_menu.gd
@@ -20757,6 +20786,10 @@ msgid "Давно оставленное хозяйство стало общи�
 msgstr "A long-abandoned farm became shared — buildings: %d"
 
 #: scripts/world/chronicle.gd
+msgid "Дни %d–%d"
+msgstr "Days %d–%d"
+
+#: scripts/world/chronicle.gd
 msgid "К звёздам ушёл сигнал №%d"
 msgstr "Signal no. %d went to the stars"
 
@@ -20819,10 +20852,6 @@ msgstr "Jump record: %d m — %s"
 #: scripts/world/chronicle.gd
 msgid "Рекорд скорости: %d км/ч — %s"
 msgstr "Speed record: %d km/h — %s"
-
-#: scripts/world/chronicle.gd
-msgid "Смены %d–%d"
-msgstr "Days %d–%d"
 
 #: scripts/world/chronicle.gd
 #: scripts/world/mail.gd
@@ -21111,11 +21140,11 @@ msgid "Ушли без покупки: %s — ждали %s."
 msgstr "Left without buying: %s — they wanted %s."
 
 #: scripts/world/farm.gd
-msgid "Хозяйство за смену %d: %s — %s."
+msgid "Хозяйство за день %d: %s — %s."
 msgstr "Farm, day %d: %s — %s."
 
 #: scripts/world/farm.gd
-msgid "Хозяйство за смену %d: %s."
+msgid "Хозяйство за день %d: %s."
 msgstr "Farm, day %d: %s."
 
 #. порядковое слово к «звезда прилавка»: «вторая звезда» — «second star»
@@ -21260,6 +21289,10 @@ msgid "Вода у удочки"
 msgstr "Water by the rod"
 
 #: scripts/world/farm_board.gd
+msgid "Вчера: %s"
+msgstr "Yesterday: %s"
+
+#: scripts/world/farm_board.gd
 msgid "Выполни задание жителя Мурграда — откроется рецепт прилавка, и горожане придут за покупками."
 msgstr "Do a task for a kitty of Murgrad — the stall recipe will open, and townsfolk will come shopping."
 
@@ -21336,10 +21369,6 @@ msgid "Приручи червя лакомством и поставь ему �
 msgstr "Tame a worm with a treat and give him a burrow — he'll bring ore from underground to the request box."
 
 #: scripts/world/farm_board.gd
-msgid "Прошлая смена: %s"
-msgstr "Yesterday: %s"
-
-#: scripts/world/farm_board.gd
 msgid "РАБОТНИКИ"
 msgstr "WORKERS"
 
@@ -21348,8 +21377,8 @@ msgid "РЫБА"
 msgstr "FISH"
 
 #: scripts/world/farm_board.gd
-msgid "Рекорд смены: +%s"
-msgstr "Best shift: +%s"
+msgid "Рекорд дня: +%s"
+msgstr "Best day: +%s"
 
 #: scripts/world/farm_board.gd
 msgid "С прилавком откроется почтовая площадка: ракета возит товары другим краям и привозит рыбки."
@@ -21360,11 +21389,15 @@ msgid "СКЛАД"
 msgstr "STORAGE"
 
 #: scripts/world/farm_board.gd
+msgid "Сегодня: %s"
+msgstr "Today: %s"
+
+#: scripts/world/farm_board.gd
 msgid "Удочка у воды ловит рыбки. Рыба в озере растёт сама, но выловишь всю — ждать придётся долго."
 msgstr "A fishing rod by the water catches fish. Fish in a lake grow by themselves, but catch them all and you'll wait a long time."
 
 #: scripts/world/farm_board.gd
-msgid "Хозяйства пока нет. Это доска управляющего: когда появятся работники, прилавок или почта, здесь будет видно, кто чем занят, где затор и сколько рыбок принесла смена."
+msgid "Хозяйства пока нет. Это доска управляющего: когда появятся работники, прилавок или почта, здесь будет видно, кто чем занят, где затор и сколько рыбок принёс день."
 msgstr "No farm yet. This is the manager's board: when you have workers, a stall or mail, you'll see here who's doing what, where things are stuck and how many fish the day brought."
 
 #: scripts/world/farm_board.gd
@@ -21378,10 +21411,6 @@ msgstr "Light flower"
 #: scripts/world/farm_board.gd
 msgid "ЧЕРВИ"
 msgstr "WORMS"
-
-#: scripts/world/farm_board.gd
-msgid "Эта смена: %s"
-msgstr "Today: %s"
 
 #: scripts/world/farm_board.gd
 msgid "без дела %d %%"
@@ -21805,7 +21834,7 @@ msgid "с"
 msgstr "s"
 
 #: scripts/world/graves.gd
-msgid "%s. Смена %d."
+msgid "%s. День %d."
 msgstr "%s. Day %d."
 
 #. почему котик упал без сил — шутливая строка на могилке

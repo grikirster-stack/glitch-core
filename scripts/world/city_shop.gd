@@ -28,7 +28,7 @@ const LABOR_MARKUP: float = 3.0
 const RESALE_MARKUP: int = 2
 
 ## Товары: вещь на карте дома (HouseInterior) → [[предмет, сколько, цена в рыбках], …].
-## Порядок — очередь товаров дня: смена 1 — первый, смена 2 — второй, дальше по кругу.
+## Порядок — очередь товаров дня: день 1 — первый, день 2 — второй, дальше по кругу.
 const GOODS: Dictionary = {
 	# Зелёная лавка: семена, в том числе чужих краёв — в Городе не растут ни ёлочки, ни грибы.
 	"counter_green": [[IDs.I.SEED_SPRUCE, 1, 2], [IDs.I.SEED_APPLE, 1, 1], [IDs.I.SPORE, 1, 2],
@@ -133,7 +133,7 @@ static func rare_line(day: int) -> String:
 	if at == day + 1:
 		return Tr.f("Завтра в Городе редкость: {what} — {where}.", args)
 	args["n"] = at - day
-	args["days"] = Tr.n(at - day, ["смену", "смены", "смен"])
+	args["days"] = Tr.n(at - day, ["день", "дня", "дней"])
 	return Tr.f("Через {n} {days} в Городе редкость: {what} — {where}.", args)
 
 

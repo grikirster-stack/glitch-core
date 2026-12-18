@@ -75,6 +75,14 @@ func run() -> void:
 	_pond()
 	_tune()
 	_staff()
+	# Носильщик ящика — такое же рабочее место, как продавец прилавка.
+	# За длинный день котик может перейти туда с верстака. Включаем место
+	# в замеры после найма, сохраняя исходную расстановку работников.
+	for tag in _m.keys():
+		if _m[tag] is OrderBox:
+			var label: String = "носильщик: " + String(tag)
+			_m[label] = (_m[tag] as OrderBox).carrier
+			_order.append(label)
 	Game._ensure_flora()
 	ok("завод построен: все постройки встали", _built_ok)
 	Game.time_of_day = Balance.NIGHT_END + 0.002
@@ -137,6 +145,8 @@ func _checks() -> void:
 	for tag in _order:
 		if (_m[tag] as Workplace).worker > 0:
 			hired += 1
+	ok("учтены все рабочие места хозяина, включая носильщиков", hired == Workers.count_of(player),
+			"на стенде %d, в хозяйстве %d" % [hired, Workers.count_of(player)])
 	ok("работники на местах и получили рыбку за каждую смену после первой: хозяйство платит им само",
 			hired == int(_args["workers"]) and pay == int(_args["workers"]) * Balance.WORKER_PAY * (_shifts.size() - 1),
 			"работников %d, зарплата за прогон %d" % [hired, pay])

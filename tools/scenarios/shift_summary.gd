@@ -1,9 +1,9 @@
 extends ScenarioBase
-## Итог смены (docs/adr/0016-come-back.md, этап В2): у четырёх минут смены есть конец.
-##  * тихая смена — на рассвете только «Смена N»: одни рыбки рассвета итогом не считаются;
-##  * успел что-то — строка «За смену: рыбок +8 · выкопано 7 · руды 2 · сделано 1 · теней 1.»;
+## Итог смены (docs/adr/0016-come-back.md, этап В2): шесть минут, три фазы, цель нового дня.
+##  * тихий день — награда и цель видны на карточке даже без строки в ленте;
+##  * успел что-то — строка «За день: рыбок +8 · выкопано 7 · руды 2 · сделано 1 · теней 1.»;
 ##    счёт начинается заново, следующая тихая смена молчит;
-##  * хозяйство: хозяину — итог смены по книге рыбок «Хозяйство за смену 3: +7 рыбок — прилавок 9,
+##  * хозяйство: хозяину — итог смены по книге рыбок «Хозяйство за день 3: +7 рыбок — прилавок 9,
 ##    работникам −2. Новый рекорд!»; слабее рекорда — «Рекорд — +7.»; сильнее — новый рекорд и
 ##    прошлый; минус — со знаком; пустая смена молчит;
 ##  * одна причина недобора — что стоило больше рыбок: заказам почты не хватило товара в
@@ -23,6 +23,7 @@ func run() -> void:
 	_uid = WormPets.uid_of(player)
 	await wait(0.2)
 	Game.shift_reset()
+	_clock()
 	_quiet()
 	_busy()
 	_record()
@@ -30,6 +31,7 @@ func run() -> void:
 	await _mail_short()
 	_english()
 	_board_and_save()
+	await _recap()
 	_creative()
 	Game.shift_in_scenario = false
 	Game.fish_in_scenario = false
@@ -45,11 +47,84 @@ func _dawn() -> void:
 	Game.advance_clock(0.001)
 
 
+func _clock() -> void:
+	var t: float = Balance.START_TIME
+	var phases: Array = []
+	var roundtrip: bool = true
+	for phase in [0.0, 0.02, 0.04, 0.15, 0.6, 0.62, 0.66, 0.87, 0.999]:
+		roundtrip = roundtrip and is_equal_approx(Game.play_phase(Game.play_elapsed(phase)), phase)
+	ok("фаза из сохранения восстанавливается во всех частях суток", roundtrip)
+	for seconds in [240.0, 30.0, 90.0]:
+		t = fposmod(t + Game.clock_step(t, seconds), 1.0)
+		phases.append(t)
+	ok("сутки 6 минут: четыре на дела, полминуты сумерек и полторы минуты ночи",
+			is_equal_approx(Game.cycle_seconds(), 360.0)
+			and is_equal_approx(phases[0], Balance.DUSK_START)
+			and is_equal_approx(phases[1], Balance.NIGHT_START)
+			and is_equal_approx(phases[2], Balance.NIGHT_END), str(phases))
+
+
+func _recap() -> void:
+	Game.shift_reset()
+	Game.day_placed = 2
+	Game.stats_ore += 3
+	_dawn()
+	var recap = UI.hud.day_recap
+	await wait(0.1)
+	recap.refresh(UI.hud, 0.0)
+	ok("на рассвете видны вчерашние дела, награда и цель наступившего дня",
+			recap.visible and recap.title.text == "День %d завершён" % (Game.day_number - 1)
+			and recap.facts.text.contains("поставлено 2") and recap.facts.text.contains("руды 3")
+			and recap.reward.text.contains("+3") and recap.goal.visible and UI.hud.card_text != ""
+			and recap.goal.text.contains(UI.hud.card_text),
+			"%s | %s | %s | %s" % [recap.title.text, recap.reward.text, recap.facts.text, recap.goal.text])
+	ok("карточка внутри экрана, тап по ней не копает", Rect2(Vector2.ZERO, UI.hud.size).encloses(recap.get_rect())
+			and recap.get_rect().end.y < UI.hud.size.y * 0.5
+			and UI.hud.covers_screen(recap.get_rect().get_center() * UI.ui_scale), str(recap.get_rect()))
+	var scale0: float = UI.ui_scale
+	var touch0: bool = UI.touch_on
+	UI.touch_on = true
+	UI.force_canvas = Vector2(1280, 720)
+	UI.set_ui_scale(2.0, false)
+	await wait(0.1)
+	ok("телефон лёжа: текст выше героя, крестик в границах экрана",
+			recap.visible and recap.get_rect().end.y < UI.hud.size.y * 0.5
+			and Rect2(Vector2.ZERO, UI.hud.size).encloses(recap.get_rect()),
+			"%s на %s" % [recap.get_rect(), UI.hud.size])
+	Game.day_report = {"day": Game.day_number - 1, "bonus": 3, "counts": {"fish": 35, "mined": 371,
+			"ore": 32, "explored": 987, "placed": 18, "crafted": 6, "kills": 14}}
+	await wait(0.1)
+	ok("телефон лёжа: все семь итогов помещаются над героем",
+			recap.get_rect().end.y <= UI.hud.size.y * 0.5 - 20.0 and recap.facts.text.contains("теней 14")
+			and recap.facts.text.contains("открыто клеток 987"), str(recap.get_rect()))
+	UI.force_canvas = Vector2.ZERO
+	UI.touch_on = touch0
+	UI.set_ui_scale(scale0, false)
+	var opened: bool = UI.pause.show_gift(true)
+	recap.refresh(UI.hud, recap.SHOW_TIME)
+	var covered: bool = not recap.visible
+	UI.pause.back()
+	recap.refresh(UI.hud, 0.0)
+	ok("страница подарка скрывает итог и сохраняет время чтения", opened and covered and recap.visible)
+	recap.close.pressed.emit()
+	recap.refresh(UI.hud, 0.0)
+	ok("крестик убирает итог до следующего рассвета", not recap.visible)
+	_dawn()
+	recap.refresh(UI.hud, 0.0)
+	ok("тихий день: без повторов вчерашних дел, награда и цель на месте",
+			recap.visible and not recap.facts.visible and recap.reward.visible and recap.goal.visible)
+	recap.refresh(UI.hud, recap.SHOW_TIME)
+	ok("итог уходит сам через 12 секунд", not recap.visible)
+	Game.shift_reset()
+	ok("при загрузке итога нет", Game.day_report.is_empty())
+
+
 func _quiet() -> void:
 	var day0: int = Game.day_number
 	_dawn()
-	ok("тихая смена: на рассвете — «Смена N», итога нет (одни рыбки рассвета не в счёт)",
-			Game.day_number == day0 + 1 and note_has("Смена %d" % Game.day_number) and not note_has("За смену"))
+	ok("тихий день: в ленте только «День N», награда на карточке",
+			Game.day_number == day0 + 1 and note_has("День %d" % Game.day_number) and not note_has("За день")
+			and Game.day_report.get("bonus") == Game.FISH_DAWN)
 
 
 func _busy() -> void:
@@ -63,16 +138,16 @@ func _busy() -> void:
 			int(got.get("fish", 0)) == 5 and int(got.get("mined", 0)) == 7 and int(got.get("ore", 0)) == 2
 			and int(got.get("crafted", 0)) == 1 and int(got.get("kills", 0)) == 1, str(got))
 	_dawn()
-	var want: String = "За смену: рыбок +%d · выкопано 7 · руды 2 · сделано 1 · теней 1." % (5 + Game.FISH_DAWN)
+	var want: String = "За день: рыбок +%d · выкопано 7 · руды 2 · сделано 1 · теней 1." % (5 + Game.FISH_DAWN)
 	ok("успел за смену — на рассвете строка итога, рыбки рассвета в ней", note_has(want), _notes())
 	ok("счёт начат заново", Game.shift_counts().is_empty(), str(Game.shift_counts()))
 	_dawn()
-	ok("следующая тихая смена молчит", not note_has("За смену"), _notes())
+	ok("следующая тихая смена молчит", not note_has("За день"), _notes())
 
 
 ## Строка итога хозяйства за смену, что закрыл этот рассвет.
 func _farm_line(rest: String) -> String:
-	return "Хозяйство за смену %d: %s" % [Game.day_number - 1, rest]
+	return "Хозяйство за день %d: %s" % [Game.day_number - 1, rest]
 
 
 func _record() -> void:
@@ -166,7 +241,7 @@ func _english() -> void:
 	var en: String = Tr.shown(Farm.shift_line(12, r, short))
 	var en2: String = Tr.shown(Farm.shift_line(3, r2, []))
 	Tr.set_language(Tr.SOURCE, false)
-	ok("по-русски — как в плейтесте: «%s»" % ru, ru == "Хозяйство за смену 12: +27 рыбок — прилавок 14, почта 15, рыбалка 6, "
+	ok("по-русски — как в плейтесте: «%s»" % ru, ru == "Хозяйство за день 12: +27 рыбок — прилавок 14, почта 15, рыбалка 6, "
 			+ "работникам −8. Рекорд — +37. Краям не хватило: Бревно × 12.")
 	ok("по-английски — без кириллицы: «%s» | «%s»" % [en, en2], not has_cyrillic(en) and not has_cyrillic(en2)
 			and en == "Farm, day 12: +27 fish — stall 14, mail 15, fishing 6, wages −8. Best: +37. Not enough for other lands: Log × 12."
@@ -186,7 +261,7 @@ func _board_and_save() -> void:
 	var text: String = ""
 	for row in FarmBoard.build(player)["summary"]:
 		text += String(row[0]) + " | "
-	ok("рекорд стоит на доске хозяйства", pail != null and text.contains("Рекорд смены: +11 рыбок"), text)
+	ok("рекорд стоит на доске хозяйства", pail != null and text.contains("Рекорд дня: +11 рыбок"), text)
 	var kept: Dictionary = Farm.clean(Game.farm[_uid])
 	var old: Dictionary = (Game.farm[_uid] as Dictionary).duplicate(true)
 	old.erase("best")
@@ -201,7 +276,7 @@ func _creative() -> void:
 	Game.stats_mined += 30
 	_dawn()
 	Game.creative = false
-	ok("мастерская итог не считает", not note_has("За смену"), _notes())
+	ok("мастерская итог не считает", not note_has("За день"), _notes())
 	Game.shift_reset()
 
 

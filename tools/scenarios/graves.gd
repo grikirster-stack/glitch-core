@@ -24,7 +24,7 @@ func run() -> void:
 	ok("могилка на лугу", _last_kind() == "meadow" and _last()["cause"] == "fall", str(_last()))
 	ok("надпись: упал", "\n".join(Graves.epitaph(_last())).contains(String(player.nick if player.nick != "" else "")))
 	var lines0: PackedStringArray = Graves.epitaph(_last())
-	ok("в надписи — ник, смена и жизни", lines0[0].length() > 4 and lines0[2].contains("Смена") and lines0[3].contains("8 из 9"),
+	ok("в надписи — ник, смена и жизни", lines0[0].length() > 4 and lines0[2].contains("День") and lines0[3].contains("8 из 9"),
 			" | ".join(lines0))
 	# 1а. То же место в других краях: свой камень и свои слова о месте.
 	var home: String = World.biome

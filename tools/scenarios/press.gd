@@ -438,16 +438,16 @@ func _two_cycles(origin: Vector2i) -> void:
 	var start_day := Game.day_number
 	var scale_before := Engine.time_scale
 	Engine.time_scale = 8.0
-	var dusk := await wait_until(func() -> bool: return Game.is_night(), Balance.DAY_LENGTH)
+	var dusk := await wait_until(func() -> bool: return Game.is_night(), Game.cycle_seconds())
 	var direct_at_dusk := bed.made
 	var stored_at_dusk := night_bed.made
 	await wait(Balance.SPORE_BED_SECONDS + 1.0)
 	ok("на закате прямой луч погас, накопитель продолжил выпуск", dusk
 			and not bed.lit and bed.made == direct_at_dusk and night_bed.made > stored_at_dusk)
-	var first := await wait_until(func() -> bool: return Game.day_number == start_day + 1, Balance.DAY_LENGTH)
+	var first := await wait_until(func() -> bool: return Game.day_number == start_day + 1, Game.cycle_seconds())
 	var day1: int = _chest_count(outc, IDs.I.PANEL) + press.out_buf
 	var repaired := _spend_panel(outc, origin + Vector2i(0, 2))
-	var second := await wait_until(func() -> bool: return Game.day_number == start_day + 2, Balance.DAY_LENGTH + 1.0)
+	var second := await wait_until(func() -> bool: return Game.day_number == start_day + 2, Game.cycle_seconds() + 1.0)
 	Engine.time_scale = scale_before
 	var day2: int = _chest_count(outc, IDs.I.PANEL) + press.out_buf
 	ok("на каждом рассвете есть выпуск, одна панель ушла в стену",

@@ -136,7 +136,7 @@ func _start_trip() -> void:
 		at.y -= 1
 	trip_cells = at - cell
 	# Дерево — LUMBER_EVERY секунд; в обход стены дольше: клетка дороги — WORKER_STEP секунд.
-	_leave(maxf(Balance.LUMBER_EVERY, float(path_cells()) * 2.0 * Balance.WORKER_STEP))
+	_leave(maxf(Balance.WORK_SHORT_JOB if Game.on_paper else Balance.LUMBER_EVERY, float(path_cells()) * 2.0 * Balance.WORKER_STEP))
 
 
 ## У дерева: срубить и посадить семечко (Game.plant_fell). Дерево успел срубить герой или оно

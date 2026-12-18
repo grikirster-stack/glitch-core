@@ -7,7 +7,7 @@ extends ScenarioBase
 ##    дерево стоит — Game.game_time не идёт; ESC и «Продолжить» закрывают, мир идёт;
 ##  * хардкор: «Сохранить» серая, выход — «Выйти в меню» через «Забег не сохранён»;
 ##  * «Сохранить» пишет слот F5 (Save.slot), панель остаётся;
-##  * смена 3, метка в инвентаре, герой отошёл от капсулы → «Сохранить и выйти в меню» —
+##  * день 3, метка в инвентаре, герой отошёл от капсулы → «Сохранить и выйти в меню» —
 ##    файл в слоте F5, главное меню (дерево на паузе, HUD скрыт), в меню «Продолжить» —
 ##    тап: мир снова, смена, инвентарь и позиция героя — как в момент сохранения.
 ##
@@ -112,8 +112,8 @@ func run() -> void:
 		_cleanup()
 		return
 	await _frames(3)
-	ok("в меню «Продолжить» — этот забег (смена %d)" % DAY, menu.continue_button.visible
-			and not menu.continue_button.disabled and menu.continue_button.text.contains("смена %d" % DAY)
+	ok("в меню «Продолжить» — этот забег (день %d)" % DAY, menu.continue_button.visible
+			and not menu.continue_button.disabled and menu.continue_button.text.contains("день %d" % DAY)
 			and String(menu.continue_info.get("slot", "")) == Save.slot, menu.continue_button.text)
 	ok("«Загрузить» рядом — список, не вторая «Продолжить»", menu.load_button.visible
 			and menu.load_button.text == "Загрузить")
@@ -134,7 +134,7 @@ func run() -> void:
 	player = sc2.get("player")
 	player.invuln = 1.0e9
 	await _frames(2)
-	ok("смена — как при сохранении", Game.day_number == DAY, "смена %d" % Game.day_number)
+	ok("смена — как при сохранении", Game.day_number == DAY, "день %d" % Game.day_number)
 	ok("инвентарь — как при сохранении", player.save_state()["inv"] == snap["inv"]
 			and player.inv.count_of(MARK_ID) == marks0, "метка %d из %d" % [player.inv.count_of(MARK_ID), marks0])
 	ok("герой там же, где сохранился", player.global_position.distance_to(pos0) < 4.0,

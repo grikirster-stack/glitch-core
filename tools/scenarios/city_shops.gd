@@ -232,7 +232,7 @@ func _hints_and_days() -> void:
 					CityShop.price_text(int(deal[2]))]
 			var hint: String = await _stand_at(it, kind)
 			if hint != want or deal != list[(int(day) - 1) % list.size()]:
-				wrong.append("%s, смена %d: «%s», ждали «%s»" % [trade, int(day), hint, want])
+				wrong.append("%s, день %d: «%s», ждали «%s»" % [trade, int(day), hint, want])
 		await _leave(it)
 	ok("у прилавка подсказка — товар дня и цена; со сменой товар другой, по кругу", wrong.is_empty(), "; ".join(wrong))
 	ok("за каждым прилавком стоит продавец; ценники под потолком его не закрывают, ценник прилавка — над прилавком",
@@ -434,10 +434,10 @@ func _rare() -> void:
 	ok("строка о редкости: сегодня, завтра, через 3 и через 2 смены", CityShop.rare_line(4)
 			== "Сегодня в Городе редкость: салютница — в лавке игрушек!"
 			and CityShop.rare_line(3) == "Завтра в Городе редкость: салютница — в лавке игрушек."
-			and CityShop.rare_line(1) == "Через 3 смены в Городе редкость: салютница — в лавке игрушек."
-			and CityShop.rare_line(6) == "Через 2 смены в Городе редкость: блинчики ×3 — в пекарне.",
+			and CityShop.rare_line(1) == "Через 3 дня в Городе редкость: салютница — в лавке игрушек."
+			and CityShop.rare_line(6) == "Через 2 дня в Городе редкость: блинчики ×3 — в пекарне.",
 			"«%s» | «%s»" % [CityShop.rare_line(1), CityShop.rare_line(6)])
-	# Смена 4: в лавке игрушек — салютница. Подсказка, ценник и покупка.
+	# День 4: в лавке игрушек — салютница. Подсказка, ценник и покупка.
 	Game.fish_in_scenario = true
 	Game.day_number = 4
 	var toys: VillageHouse = _house_of("toys")
@@ -450,7 +450,7 @@ func _rare() -> void:
 	var have0: int = player.inv.count_of(id)
 	var hint: String = await _stand_at(it, "counter_toys")
 	await _press_e()
-	ok("смена 4: «%s» — рыбки списаны, салютница в рюкзаке" % hint,
+	ok("день 4: «%s» — рыбки списаны, салютница в рюкзаке" % hint,
 			hint == "[E] — купить редкость: салютница за 6 рыбок" and Profile.read_fish() == 4
 			and player.inv.count_of(id) == have0 + 1 and note_has("Куплено: салютница за 6 рыбок"),
 			"рыбок %d, салютниц %d" % [Profile.read_fish(), player.inv.count_of(id)])
@@ -472,23 +472,23 @@ func _rare() -> void:
 			and fish_shop == CityShop.GOODS["counter_fish"][0] and not CityShop.is_rare("counter_fish", 4), "%s %s" % [crates, fish_shop])
 	ok("ценник редкости — там же, над прилавком, и продавца не закрывает", _seller_check(it, "counter_toys", "toys").is_empty(),
 			"; ".join(_seller_check(it, "counter_toys", "toys")))
-	# Смена 5: снова товар дня. Редкость хост всё равно выдаёт: у хоста и клиента смена в секунду
+	# День 5: снова товар дня. Редкость хост всё равно выдаёт: у хоста и клиента смена в секунду
 	# рассвета может разойтись (ADR-020 § 4).
 	Game.day_number = 5
 	var normal: Array = CityShop.offer("counter_toys", 5)
 	hint = await _stand_at(it, "counter_toys")
 	var late: Dictionary = CityShop.hand_out(player, id)
-	ok("смена 5: «%s» — снова товар дня; редкость хост выдаёт и назавтра" % hint,
+	ok("день 5: «%s» — снова товар дня; редкость хост выдаёт и назавтра" % hint,
 			normal == CityShop.GOODS["counter_toys"][4] and hint == "[E] — купить: %s за %s" % [
 			CityShop.ware_text(int(normal[0]), int(normal[1])), CityShop.price_text(int(normal[2]))]
 			and bool(late["ok"]) and player.inv.count_of(id) == have0 + 2, "%s, выдано %s" % [normal, late])
 	player.inv.remove_id(id, player.inv.count_of(id) - have0)
 	await _leave(it)
-	# Смена 8: в пекарне — блинчики тройкой.
+	# День 8: в пекарне — блинчики тройкой.
 	Game.day_number = 8
 	it = await _enter(World.bakery)
 	hint = await _stand_at(it, "counter_pie") if it != null else ""
-	ok("смена 8: в пекарне «%s»" % hint, hint == "[E] — купить редкость: блинчики ×3 за 5 рыбок")
+	ok("день 8: в пекарне «%s»" % hint, hint == "[E] — купить редкость: блинчики ×3 за 5 рыбок")
 	if it != null:
 		await _leave(it)
 	await _rare_far()
@@ -522,7 +522,7 @@ func _rare_far() -> void:
 	var cabin_other: String = view.plate_line()
 	v.target = Biomes.CITY
 	var cabin_city: String = view.plate_line()
-	ok("телескоп у планеты Города: «%s»" % city, city == "Через 2 смены в Городе редкость: блинчики ×3 — в пекарне."
+	ok("телескоп у планеты Города: «%s»" % city, city == "Через 2 дня в Городе редкость: блинчики ×3 — в пекарне."
 			and snow == view.stargazer_line() and cabin_other == city and cabin_city == view.cabin_line()
 			and v.target_biome() == Biomes.CITY, "Снег «%s», кабина «%s» / «%s», курс %s" % [snow, cabin_other, cabin_city,
 			v.target_biome()])
@@ -542,7 +542,7 @@ func _rare_dawn() -> void:
 	Game.time_of_day = Balance.NIGHT_END - 0.01
 	Game.advance_clock(0.02)
 	await wait(0.2)
-	ok("рассвет смены 8 в Городе: «Сегодня в пекарне редкость: блинчики ×3!»; в смену 9 — молчит", rare_dawn
+	ok("рассвет дня 8 в Городе: «Сегодня в пекарне редкость: блинчики ×3!»; в смену 9 — молчит", rare_dawn
 			and Game.day_number == 9 and CityShop.dawn_line(9) == "" and CityShop.dawn_line(8) == "Сегодня в пекарне редкость: блинчики ×3!",
-			"смена %d, «%s»" % [Game.day_number, CityShop.dawn_line(8)])
+			"день %d, «%s»" % [Game.day_number, CityShop.dawn_line(8)])
 	Game.time_of_day = 0.3

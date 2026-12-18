@@ -75,7 +75,7 @@ func _process(delta: float) -> void:
 			queue_redraw()
 	if sky and water < float(Balance.BARREL_CAP):
 		var was: int = buckets()
-		water = minf(float(Balance.BARREL_CAP), water + rate(World.biome) * delta / Balance.DAY_LENGTH)
+		water = minf(float(Balance.BARREL_CAP), water + rate(World.biome) * delta / Game.cycle_seconds())
 		if buckets() != was:
 			queue_redraw()
 
@@ -113,7 +113,7 @@ func status_pack() -> String:
 	if rate(World.biome) <= 0.0:
 		return "В этом краю дождя не бывает: бочка останется пустой. Воду сюда привозят вёдрами."   # i18n: таблица
 	if buckets() <= 0:
-		var often: String = Tr.word("полсмены") if rate(World.biome) > Balance.BARREL_PER_SHIFT else Tr.word("смену")
+		var often: String = Tr.word("полдня") if rate(World.biome) > Balance.BARREL_PER_SHIFT else Tr.word("день")
 		return Tr.pack("Бочка копит дождь: ведро воды — раз в %s. Загляни позже с пустым ведром.", [often])
 	return Tr.pack("В бочке воды на %d из %d вёдер. Подойди с пустым ведром — наберёшь.", [buckets(), Balance.BARREL_CAP])
 

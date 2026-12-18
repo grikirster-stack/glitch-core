@@ -53,16 +53,16 @@ func run() -> void:
 	# metric("siren_charge_s", charged, "секунд под лучом до полного заряда")
 	# Первая волна пустой ночи: телеграф 2 с, интервал при T = 3 → 5.5 с.
 	# Луч с сумерек копится DUSK_START→NIGHT_START до телеграфа.
-	var dusk_s: float = Balance.DAY_LENGTH * (Balance.NIGHT_START - Balance.DUSK_START)
+	var dusk_s: float = Balance.PLAY_DUSK
 	var wave_s: float = Balance.VENT_TELEGRAPH + Balance.SPAWN_INTERVAL_MAX \
 			- Balance.SPAWN_INTERVAL_PER_T * float(Balance.THREAT_DAY_CAP)
-	var ready_at: float = Balance.SIREN_RECHARGE - dusk_s
+	var ready_at: float = maxf(0.0, Balance.SIREN_RECHARGE - dusk_s)
 	print("  [замер] к первой волне: сумерки %.1f с + волна %.1f с, заряд готов через %.1f с ночи (реле %.0f)" % [
 			dusk_s, wave_s, ready_at, Balance.SIREN_RECHARGE])
 	# metric("siren_ready_after_night_s", ready_at, "секунд ночи до готовности, если луч с сумерек")
 	# metric("siren_first_wave_s", wave_s, "секунд от начала ночи до первой волны (T=3)")
 	# Приёмка: луч с сумерек доводит заряд раньше первой волны (7.5 с ночи).
-	# 20 с успевают (готова на 5.6 с), 30 — нет (15.6 с).
+	# За 30 секунд сумерек сирена успевает зарядиться ещё до темноты.
 	print("  [замер] готова к волне: %s (нужно ≤ %.1f с ночи)" % [
 			"да" if ready_at <= wave_s + 0.05 else "нет", wave_s])
 	ok("сирена готова к первой волне, если луч с сумерек",

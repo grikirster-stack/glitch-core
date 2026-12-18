@@ -1517,7 +1517,7 @@ static func daily_info(date: Dictionary) -> Dictionary:
 static func daily_button_text(date: Dictionary, info: Dictionary, hardcore: bool) -> String:
 	if info.is_empty() or hardcore:
 		return Tr.f("Мир дня · {date}", {"date": DailyWorld.label(date)})
-	return Tr.f("Мир дня · {date} · смена {day}", {"date": DailyWorld.label(date), "day": int(info.get("day", 1))})
+	return Tr.f("Мир дня · {date} · день {day}", {"date": DailyWorld.label(date), "day": int(info.get("day", 1))})
 
 
 ## Строка под кнопкой: что такое мир дня и что будет по нажатию.
@@ -1529,7 +1529,7 @@ static func daily_note_text(date: Dictionary, info: Dictionary, hardcore: bool) 
 			return DailyWorld.krai_note(DailyWorld.number(date))   # суббота: край дня (§ 9)
 		return Tr.f("Сегодня у всех котиков один и тот же мир — номер {n}. Завтра будет другой, а этот останется в «Загрузить».",
 				{"n": DailyWorld.number(date)})
-	return Tr.f("Сегодняшний мир уже начат — продолжишь со смены {day}. Завтра будет другой, а этот останется в «Загрузить».",
+	return Tr.f("Сегодняшний мир уже начат — продолжишь с игрового дня {day}. Завтра будет другой, а этот останется в «Загрузить».",
 			{"day": int(info.get("day", 1))})
 
 
@@ -1552,8 +1552,8 @@ static func daily_task_text(date: Dictionary, info: Dictionary, yesterday: Dicti
 		return out
 	var day: int = int(yesterday.get("day", 1))
 	if bool(yesterday.get("daily_done", false)):
-		return out + " " + Tr.f("Вчера: смена {day}, задание выполнено.", {"day": day})
-	return out + " " + Tr.f("Вчера: смена {day}.", {"day": day})
+		return out + " " + Tr.f("Вчера: день {day}, задание выполнено.", {"day": day})
+	return out + " " + Tr.f("Вчера: день {day}.", {"day": day})
 
 
 ## Сессия мира дня date для main.gd (формат Net.session): начатый мир (info — Save.slot_info
@@ -3884,21 +3884,21 @@ static func save_row_text(info: Dictionary) -> String:
 		var nicks: PackedStringArray = info.get("nicks", PackedStringArray())
 		who = Tr.s("игроков %d: %s") % [int(info["players"]), ", ".join(nicks)]
 	# Номер мира — тот, с которого игра началась (в другом краю у файла свой сид края).
-	return Tr.s("%s\nмир № %d · смена %d · %s") % [head, int(info.get("home_seed", info["seed"])), int(info["day"]), who]
+	return Tr.s("%s\nмир № %d · день %d · %s") % [head, int(info.get("home_seed", info["seed"])), int(info["day"]), who]
 
 
 ## Строка записи истории: что это за запись, какой смены и когда записана; ниже — зачем она.
 static func copy_row_text(info: Dictionary) -> String:
 	var day: int = int(info.get("day", 0))
 	var when: String = format_time(int(info.get("time", 0)))
-	var head: String = Tr.s("Рассвет смены %d · %s") % [day, when]
+	var head: String = Tr.s("Рассвет дня %d · %s") % [day, when]
 	var note: String = Tr.s("автосохранение")
 	match String(info.get("kind", "")):
 		SaveHistory.ENTRY:
-			head = Tr.s("Вход в игру, смена %d · %s") % [day, when]
+			head = Tr.s("Вход в игру, день %d · %s") % [day, when]
 			note = Tr.s("каким мир был, когда в него вошли")
 		SaveHistory.UNDO:
-			head = Tr.s("До возврата, смена %d · %s") % [day, when]
+			head = Tr.s("До возврата, день %d · %s") % [day, when]
 			note = Tr.s("что было в мире перед возвратом назад")
 	if not bool(info.get("ok", false)):
 		note = Tr.s("не читается: %s") % Tr.s(String(info.get("error", "")))
@@ -4060,7 +4060,7 @@ func refresh_continue() -> void:
 	if not continue_info.is_empty():
 		# Названный мир (свой или принятый от друга) зовём по названию: видно, что продолжим.
 		var named: String = String(continue_info.get("title", ""))
-		continue_button.text = tr("Продолжить «%s»") % named if named != "" else tr("Продолжить · смена %d") % int(continue_info["day"])
+		continue_button.text = tr("Продолжить «%s»") % named if named != "" else tr("Продолжить · день %d") % int(continue_info["day"])
 		continue_button.clip_text = true
 		continue_button.tooltip_text = save_row_text(continue_info)
 	continue_button.disabled = nick_edit != null and Net.nick_error(nick_edit.text) != ""
