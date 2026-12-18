@@ -4,7 +4,9 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## Заказы и ячейки считает хост. Хост ставит клиенту ящик заказа, верстак с образцом «стекло»
 ## и сундук с песком и даёт ему стекло. Клиент открывает ящик по E, берёт стекло в лапу и
 ## кладёт в ячейку ряда «что держать» — у хоста заказ, стекло остаётся у клиента; кнопкой «−»
-## убавляет число. Хост нанимает мастера: тот делает стекло под заказ и встаёт. Клиент видит
+## убавляет число. Пустой лапой — вещь из списка поверх окна ящика (#1362): заказ в последней
+## ячейке у хоста, второй тап — «убрать заказ». Хост нанимает мастера: тот делает стекло под
+## заказ и встаёт. Клиент видит
 ## над ящиком, сколько лежит (ячейки закрытого сундука ему не идут — только запись сети),
 ## «заказ выполнен» у мастера и раздел «Заказы» на доске хозяйства. Потом клиент кнопкой «+»
 ## в окне ящика запроса ставит число «сколько держать». Носильщик (ADR-007, этап 2): заказ
@@ -59,7 +61,12 @@ func run_host() -> void:
 			box.target(IDs.I.GLASS) == OrderBox.DEFAULT_COUNT and p0.inv.count_of(IDs.I.GLASS) == 2 and box.is_empty(),
 			"заказано %d, стекла у клиента %d" % [box.target(IDs.I.GLASS), p0.inv.count_of(IDs.I.GLASS)])
 	await barrier("stepped", -1, 40.0)
-	ok("хост: клиент дважды нажал «−» — держать 6", box.target(IDs.I.GLASS) == 6, "%d" % box.target(IDs.I.GLASS))
+	var own: int = 0
+	for k in OrderBox.ROWS:
+		if box.own_row(k):
+			own += 1
+	ok("хост: клиент дважды нажал «−» — держать 6; заказ из списка он поставил и убрал — своих заказов один",
+			box.target(IDs.I.GLASS) == 6 and own == 1, "%d, своих заказов %d" % [box.target(IDs.I.GLASS), own])
 
 	# --- Мастер делает под заказ: четыре стекла уже лежат, двух не хватает.
 	Inventory.stack_into(box.slots, IDs.I.GLASS, 4)
@@ -174,6 +181,33 @@ func run_client(_i: int) -> void:
 	panel._click(panel._num_rect(0).get_center(), false)
 	var six: bool = await wait_until(func() -> bool: return box.target(IDs.I.GLASS) == 6, WAIT)
 	ok("c0: дважды «−» — держать 6, окно повторяет ответ хоста", six and panel.last_feedback == "Заказ: стекло × 6.", panel.last_feedback)
+
+	# --- Вещь заказа из списка (#1362): пустая лапа, тап по пустой ячейке — список поверх окна.
+	# Последняя ячейка: во второй ящик может сам дописать песок — припас стекольщику рядом.
+	var list_row: int = OrderBox.ROWS - 1
+	panel._click(panel._order_rect(list_row).get_center(), false)
+	var list: SamplePanel = UI.sample
+	var pick: int = IDs.I.NONE
+	for id in list.choices():
+		if int(id) != IDs.I.GLASS and int(id) != IDs.I.SAND and box.row_of(int(id)) < 0 and player.inv.has_seen(int(id)):
+			pick = int(id)
+			break
+	ok("c0: пустая лапа, пустая ячейка — список вещей поверх окна ящика, в нём то, что держал", list.over_panel()
+			and panel.visible and pick != IDs.I.NONE, "%d вещей" % list.choices().size())
+	var at: int = list.choices().find(pick)
+	while at >= 0 and not list.cell_rect(at).has_area() and list.scroll < list.max_scroll():
+		list.scroll_by(1)
+	if at >= 0:
+		list.click(list.cell_rect(at).get_center())
+	var listed: bool = await wait_until(func() -> bool: return box.row_of(pick) == list_row and box.target(pick) == OrderBox.DEFAULT_COUNT, WAIT)
+	ok("c0: выбрал вещь из списка — заказ в последней ячейке пришёл с хоста, окно ящика открыто", listed and not list.visible
+			and panel.visible and panel.last_feedback.begins_with("Заказ: "), panel.last_feedback)
+	panel._click(panel._order_rect(list_row).get_center(), false)
+	ok("c0: второй тап по выбранной ячейке — список с «убрать заказ»", list.over_panel()
+			and int(list.choices()[0]) == IDs.I.NONE)
+	list.click(list.cell_rect(0).get_center())
+	ok("c0: «убрать заказ» — у хоста заказ снят, стекло на месте", await wait_until(func() -> bool: return box.row_of(pick) < 0, WAIT)
+			and box.target(IDs.I.GLASS) == 6 and panel.last_feedback.begins_with("Заказ снят"), panel.last_feedback)
 	panel.close()
 	await barrier("stepped")
 

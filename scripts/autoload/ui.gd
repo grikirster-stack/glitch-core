@@ -374,6 +374,8 @@ func go_back() -> void:
 		return
 	if pause.visible:
 		pause.back()
+	elif sample.over_panel():
+		sample.close()   # список вещи заказа — поверх окна ящика: «назад» закрывает только его
 	elif panel.visible or journal.visible or schemes.visible or storage.visible or telescope.visible \
 			or neuron.visible or sample.visible or clockwork.visible or chat.visible:
 		panel.close()
@@ -577,6 +579,14 @@ func _input(event: InputEvent) -> void:
 			toggle_schemes()
 			get_viewport().set_input_as_handled()
 		elif schemes.visible and schemes.key(k.keycode):
+			get_viewport().set_input_as_handled()
+		elif sample.over_panel() and (k.keycode == KEY_ESCAPE or k.keycode == KEY_E):
+			# Список вещи заказа поверх окна ящика: клавиша закрывает только его.
+			sample.close()
+			if k.keycode == KEY_E:
+				_mute_e()
+			get_viewport().set_input_as_handled()
+		elif sample.over_panel() and sample.key(k.keycode):
 			get_viewport().set_input_as_handled()
 		elif panel.visible and panel.key(k.keycode):   # стрелки: разделы и список рецептов
 			get_viewport().set_input_as_handled()
@@ -854,6 +864,13 @@ func open_neuron(n) -> void:
 		clockwork.close()
 		sample.close()
 		neuron.open(player, n)
+
+
+## Вещь заказа из списка (тап по ячейке ряда в окне ящика заказа, ADR-007): окно образца
+## поверх окна ящика — оно остаётся открытым, выбор ставит заказ в нём.
+func open_order_list(box: OrderBox, row: int) -> void:
+	if player and panel.visible and panel.chest == box:
+		sample.open_order(player, box, row)
 
 
 ## Окно образца (E у своего верстака или тележки): что делать мастеру, что возить тележке.

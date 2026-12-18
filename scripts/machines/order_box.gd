@@ -10,7 +10,10 @@ extends Chest
 ## сами это делают», владелец).
 ##
 ##   * Образец заказа — вещь из рюкзака или из самого ящика: её кладут в ячейку ряда, вещь
-##     остаётся у хозяина.
+##     остаётся у хозяина. Или из списка: тап по пустой ячейке с пустой лапой — поверх окна
+##     ящика окно образца (SamplePanel) с тем, что герой держал в лапах, умеет делать лапками
+##     и что лежит в ящике (order_choices); второй тап по выбранной ячейке — тот же список с
+##     «убрать заказ».
 ##   * Число — кнопками «−» и «+» по лесенке STEPS; «−» на единице снимает заказ.
 ##   * Берут из ящика, как из сундука: покупатель у прилавка, ракета, мастер (припасы),
 ##     тележка за спиной, хозяин. Руками хозяин кладёт что угодно: лишнее просто лежит.
@@ -42,6 +45,10 @@ const ACT_PICK: int = 1    ## образец — вещь из ячейки arg 
 const ACT_MORE: int = 5
 const ACT_LESS: int = 9
 const ARG_FROM_BOX: int = 0x80
+## Вещь заказа из списка: действие ACT_LIST + ряд × LIST_HI + старшие биты номера вещи, аргумент —
+## младшие восемь (list_act, list_arg). Номер IDs.I.NONE — убрать заказ ряда.
+const ACT_LIST: int = 16
+const LIST_HI: int = 16
 ## Запись ряда в хвосте сети: вещь u16 · число u8 · лежит u8.
 const NET_ROW: int = 4
 ## Раз в столько секунд ящик сверяет, сколько заказанного в нём лежит (табличка над ним).
@@ -447,7 +454,85 @@ func net_cmd(p, act: int, arg: int) -> String:
 		return step(act - ACT_MORE, true)
 	if act >= ACT_LESS and act < ACT_LESS + ROWS:
 		return step(act - ACT_LESS, false)
+	if act >= ACT_LIST and act < ACT_LIST + ROWS * LIST_HI:
+		var k: int = (act - ACT_LIST) / LIST_HI
+		return list_pick(p, k, (((act - ACT_LIST) % LIST_HI) << 8) | (arg & 0xFF))
 	return ""
+
+
+# ------------------------------------------------------------------ ВЕЩЬ ЗАКАЗА ИЗ СПИСКА
+
+## Команда окна «вещь id из списка в ячейку row» (клиент → хост, InvOp.NEURON).
+static func list_act(row: int, id: int) -> int:
+	return ACT_LIST + row * LIST_HI + ((id >> 8) & (LIST_HI - 1))
+
+
+static func list_arg(id: int) -> int:
+	return id & 0xFF
+
+
+## Что можно выбрать в списке для ячейки row (окно образца поверх окна ящика): у ячейки с заказом
+## первая клетка — «убрать заказ» (IDs.I.NONE), дальше по порядку номеров — то, что герой hero
+## уже держал в лапах (рюкзак помнит: Inventory.seen_items), что он умеет делать лапками и что
+## лежит в самом ящике. Заказать можно только настоящую вещь (can_order).
+func order_choices(hero, row: int = -1) -> Array:
+	var known: Dictionary = {}
+	if hero != null and is_instance_valid(hero) and hero.get("inv") is Inventory:
+		for id in (hero.inv as Inventory).seen_items:
+			known[int(id)] = true
+	for r in DB.recipes:
+		if String(r.get("station", "hand")) == "hand" and DB.recipe_unlocked(r, hero):
+			known[int(r["out"])] = true
+	for s in slots:
+		if not (s as ItemStack).is_empty():
+			known[int((s as ItemStack).id)] = true
+	var ids: Array = []
+	for id in known:
+		if can_order(int(id)):
+			ids.append(int(id))
+	ids.sort()
+	if row < 0 or row >= ROWS or want_id[row] == IDs.I.NONE:
+		return ids
+	# Нынешняя вещь ячейки — в списке, даже если герой её не знает: её заказал другой игрок или
+	# дописал сам ящик.
+	if not ids.has(want_id[row]):
+		ids.append(want_id[row])
+		ids.sort()
+	return [IDs.I.NONE] + ids
+
+
+## Выбор в списке (хост и одиночная): заказ ячейки row — вещь id из того, что герой p может
+## выбрать (order_choices); IDs.I.NONE — убрать заказ. Ответ — ключ или Tr.pack.
+func list_pick(p, row: int, id: int) -> String:
+	if row < 0 or row >= ROWS:
+		return ""
+	if id == IDs.I.NONE:
+		return drop_order(row)
+	if p != null and not order_choices(p, row).has(id):
+		return "Такую вещь заказать нельзя."   # i18n: таблица
+	return set_order(row, id)
+
+
+## Убрать заказ ячейки row (хост и одиночная). Ответ — ключ или Tr.pack.
+func drop_order(row: int) -> String:
+	if row < 0 or row >= ROWS or want_id[row] == IDs.I.NONE:
+		return ""
+	var name: String = Tr.word(DB.item_name(want_id[row]), true)
+	_clear_row(row)
+	_look_sig = -1
+	queue_redraw()
+	return Tr.pack("Заказ снят: %s.", [name])
+
+
+## Строка окна списка: что заказано в ящике сейчас («стекло 6/10, уголь 0/20»).
+func orders_line() -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for k in ROWS:
+		if want_id[k] != IDs.I.NONE:
+			parts.append(row_text(k))
+	if parts.is_empty():
+		return tr("В этом ящике пока нет заказов.")
+	return tr("Заказано: %s.") % ", ".join(parts)
 
 
 # ------------------------------------------------------------------ ХОЗЯИН И ПОДСКАЗКИ
