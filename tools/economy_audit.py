@@ -116,6 +116,67 @@ def fmt(s):
     return f"{s:.0f} с" if s < 120 else f"{s / 60:.1f} мин"
 
 
+def item_uses(d):
+    """Только конечные действия и рецепты, ведущие к ним. Находка сама по себе не цель."""
+    items, e = d["items"], d["econ"]
+    sinks = defaultdict(set)
+    for bio in d["biomes"].values():
+        for npc in bio["quests"]:
+            for q in npc["quests"]:
+                sinks[q["item"]].add("задание")
+    for cg in d["cargo"].values():
+        for k in cg:
+            sinks[k].add("груз")
+    for k, v2 in items.items():
+        if v2.get("food"):
+            sinks[k].add("еда")
+        if v2.get("fuel"):
+            sinks[k].add("топливо")
+        if v2.get("place"):
+            sinks[k].add("ставится")
+    if e.get("worm_pet", {}).get("scale"):
+        sinks[e["worm_pet"]["scale"]].add("украшение норы")
+    for p in d["plants"].values():
+        if p["seed"] != "NONE":
+            sinks[p["seed"]].add("сажают")   # семечко (и колосок) сажают — вырастет новое растение
+    for rows in e.get("stall", {}).get("goods", {}).values():
+        for row in rows:
+            sinks[row[0]].add("прилавок")
+    # Предметы с отдельной командой или автоматическим действием вне поля place.
+    for k, action in {
+        "BLACK_BOX": "записка и кристаллы", "LOOT_BAG": "возврат вещей",
+        "CABLE": "соединение опор", "LENS": "усиление маяка", "NET": "ловля птиц",
+        "FLASHLIGHT": "свет в пещере", "ELYTRA": "полёт", "FIREWORK": "салют и взлёт",
+    }.items():
+        sinks[k].add(action)
+    for k in ("SKIS", "SLED", "SNOWBOARD"):
+        sinks[k].add("спуск")
+        sinks["RENT_" + k].add("спуск напрокат")
+    for k, speed in e["picks"]["k"]:
+        if speed > 1:
+            sinks[k].add("ускорение копки")
+    for k in e["worm_pet"]["gear"]:
+        sinks[k].add("снаряжение червя")
+    for k in e["worm_pet"]["favorites"].values():
+        sinks[k].add("угощение червя")
+    for _, k in e["light_bud"]["petal_items"]:
+        sinks[k].add("гербарий и нитки света")
+    sinks[e["light_bud"]["rainbow_petal"]].add("гербарий и нитки света")
+
+    # Идём от полезного результата к сырью. Цикл A → B → A без выхода не засчитывается.
+    active = {k for k, v in items.items() if not v.get("legacy")}
+    useful = active.intersection(sinks)
+    while True:
+        before = len(useful)
+        for r in d["recipes"]:
+            if r["out"] in useful and active.issuperset(r["in"]):
+                for k in r["in"]:
+                    sinks[k].add("рецепт")
+                    useful.add(k)
+        if len(useful) == before:
+            return sinks, sorted(active - useful)
+
+
 def main():
     global HERO_SPEED
     d = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -367,18 +428,14 @@ def main():
         refs += [(f"груз {BIOME_RU[b3]}", k) for k in cg]
     bad = sorted({f"{where}: {name(k)}" for where, k in refs if k in legacy})
     w("Снятые предметы старой фабрики в тайниках, рецептах, заданиях, грузе: " + ("; ".join(bad) if bad else "нет") + ".\n")
-    used = {k for _, k in refs}
-    noways = [name(k) for k, v in items.items() if not v.get("legacy") and k not in used and not v.get("place") and not v.get("food")
-              and not k.startswith("SEED") and not k.startswith("RENT_")   # прокатные копии выдаёт прокат
-              and k not in ("SPORE", "LOOT_BAG", "ELYTRA", "LENS")
-              and k not in d["econ"].get("worm_pet", {}).get("gear", [])]   # снаряжение надевают на червя
-    # Лепестки цветка света идут в гербарий и в фонарик-цветок — мимо рецептов и заданий (ADR-018).
-    bud_econ = d["econ"].get("light_bud", {})
-    petal_names = [name(p) for _m, p in bud_econ.get("petal_items", [])]
-    if bud_econ.get("rainbow_petal"):
-        petal_names.append(name(bud_econ["rainbow_petal"]))
-    noways = [n for n in noways if n not in petal_names]
-    w("Предметы, которые никуда не идут (не ставятся, не едятся, не в рецептах и заданиях): " + (", ".join(noways) if noways else "нет") + ".\n")
+    sinks, unused = item_uses(d)
+    active_count = len(items) - len(legacy)
+    w("Предметы без применения — " + (", ".join(map(name, unused)) if unused else "нет") + ". "
+      "Получение из тайника, награда и изготовление сами по себе не считаются целью. "
+      "Учитываются действия с вещью и цепочки изготовления, которые ведут к такому действию. "
+      "Например, шкатулка открывается сама и даёт запись в дневник и кристаллы.\n")
+    bud_econ = d["econ"]["light_bud"]
+    petal_names = [name(p) for _m, p in bud_econ["petal_items"]] + [name(bud_econ["rainbow_petal"])]
     if petal_names:
         w(f"Лепестки цветка света ({len(petal_names)} цветов) идут в гербарий журнала, в фонарик-цветок и в нитки света — краску ателье (ADR-018, § 4.9; счёт — § 7).\n")
     tiles_unused = [v["name"] for k, v in d["tiles"].items() if k in ("COPPER_BLOCK", "IRON_BLOCK", "CRYSTAL_BLOCK", "AIRLOCK", "AIRLOCK_OPEN")]
@@ -398,6 +455,9 @@ def main():
         w(f"| {title} | {formula} | {target} | {fact} | {'✅' if good else '❌'} |")
         if not good:
             crit.append(f"{title}: {fact} (цель {target}){' — ' + why if why else ''}")
+
+    metric("Предметы с назначением", "есть действие или путь к нему по рецептам", "все действующие",
+           f"{active_count - len(unused)} из {active_count}", not unused, ", ".join(map(name, unused)))
 
     # 7.1 Первая награда: самое лёгкое и самое тяжёлое первое задание жителей Мурграда.
     first = []
@@ -525,32 +585,6 @@ def main():
            not heavy)
     # 7.6 Стоки ресурсов: у сырья не меньше двух применений (рецепты, задания, груз, еда, топливо,
     # прилавок: покупатели уносят товар за рыбки).
-    sinks = defaultdict(set)
-    for r in d["recipes"]:
-        for k in r["in"]:
-            sinks[k].add("рецепт")
-    for bio in d["biomes"].values():
-        for npc in bio["quests"]:
-            for q in npc["quests"]:
-                sinks[q["item"]].add("задание")
-    for cg in d["cargo"].values():
-        for k in cg:
-            sinks[k].add("груз")
-    for k, v2 in items.items():
-        if v2.get("food"):
-            sinks[k].add("еда")
-        if v2.get("fuel"):
-            sinks[k].add("топливо")
-        if v2.get("place"):
-            sinks[k].add("ставится")
-    if e.get("worm_pet", {}).get("scale"):
-        sinks[e["worm_pet"]["scale"]].add("украшение норы")
-    for p in d["plants"].values():
-        if p["seed"] != "NONE":
-            sinks[p["seed"]].add("сажают")   # семечко (и колосок) сажают — вырастет новое растение
-    for rows in e.get("stall", {}).get("goods", {}).values():
-        for row in rows:
-            sinks[row[0]].add("прилавок")
     raw_keys = [k for k in raw_values(d, "meadow") if k not in SPECIAL and not items.get(k, {}).get("legacy")]
     thin = [f"{name(k)} ({', '.join(sorted(sinks[k])) or 'никуда'})" for k in raw_keys
             if len(sinks[k]) < 2 and not k.startswith("SEED") and k != "SPORE"]
@@ -673,7 +707,7 @@ def main():
         w(f"\nПрилавок: {st['day']} покупателя за день, раз в {st['every'][0]:.0f}–{st['every'][1]:.0f} с, терпение "
           f"{st['patience'][0]:.0f}–{st['patience'][1]:.0f} с. Заказы дня по звёздам — "
           + ", ".join(str(s2) for s2 in sums) + f" рыбок; серия {st['streak'][0]} довольных подряд — в полтора раза, "
-          f"{st['streak'][1]} — вдвое. Звёзды — с {', '.join(str(h) for h in st['star_hearts'][1:])} сердечек; "
+          f"{st['streak'][1]} — вдвое при личной продаже. У продавца предел ×{st['seller_max']:g}. Звёзды — с {', '.join(str(h) for h in st['star_hearts'][1:])} сердечек; "
           f"работников — {st['workers']}, со звёзд {', '.join(str(s2) for s2 in st['worker_stars'])} — ещё по одному. "
           f"Товары Мурграда (штук — рыбок): {meadow}.\n")
         w("| Метрика | Формула | Цель | Факт | |")
@@ -690,6 +724,9 @@ def main():
         metric("Прилавок с серией", "то же вдвое / доход за смену", "≤ 75 %",
                f"{top * 2} рыбок, {top * 2 / income_1 * 100:.0f} %", top * 2 / income_1 <= 0.75,
                "прилавок — прибавка к игре, а не её замена")
+        seller_income = top * st["seller_max"]
+        metric("Продавец с серией", "лучший план × множитель продавца / доход за смену", "≤ 60 %",
+               f"{seller_income:g} рыбок, {seller_income / income_1 * 100:.0f} %", seller_income / income_1 <= 0.60)
         metric("Первая звезда прилавка", "сердечек до второй звезды / покупателей за день", "≤ 2 смен",
                f"{st['star_hearts'][1] / hearts_day:.0f} смена", st["star_hearts"][1] / hearts_day <= 2.0)
         metric("Пять звёзд прилавка", "сердечек до пятой звезды / покупателей за день", "6–20 смен",

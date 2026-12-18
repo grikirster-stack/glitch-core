@@ -857,6 +857,22 @@ static func recipe_of(id: int) -> Dictionary:
 	return {}
 
 
+## Одна подсказка на всю группу открытий. Подходит и до крафта, и при первой находке.
+static func unlock_names(opened: Array) -> String:
+	if opened.is_empty():
+		return ""
+	var first: String = Tr.s(DB.item_name(int(opened[0]["out"])))
+	return first if opened.size() == 1 else "%s (+%d)" % [first, opened.size() - 1]
+
+
+## Журнал и отказ хоста называют одни и те же способы открыть рецепт.
+static func reveal_pack(r: Dictionary) -> String:
+	var choices: Array = []
+	for key in DB.REVEAL_ITEMS.get(r.get("reveal", ""), []):
+		choices.append(Tr.word(DB.item_name(int(key))))
+	return Tr.pack("Рецепт откроет любая находка из списка: %s", [Tr.join(choices, ", ")])
+
+
 ## «Где взять» для журнала: строки по порядку — сделать, выкопать, найти. who — герой:
 ## по его рюкзаку и чертежам видно, открыт ли рецепт. Состав закрытого рецепта не называем.
 static func where_lines(id: int, who = null) -> Array:
@@ -868,6 +884,8 @@ static func where_lines(id: int, who = null) -> Array:
 			out.append(Tr.f("Сделай лапками: {what}{made}", {"what": _inputs(r), "made": made}))
 		elif Game.blueprint_name(id) != "" and not Game.has_blueprint(id):
 			out.append(Tr.s("Делается по чертежу. Чертежи дают терминалы: держи у них E"))
+		elif DB.REVEAL_ITEMS.has(r.get("reveal", "")):
+			out.append(Tr.shown(reveal_pack(r)))
 		else:
 			out.append(Tr.s("Делается лапками. Рецепт появится в рюкзаке, когда найдёшь, из чего"))
 	var dug: String = _dug_words(id)

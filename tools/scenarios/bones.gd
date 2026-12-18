@@ -140,6 +140,7 @@ func _village() -> void:
 	var hello: String = Tr.shown(String(Village.talk(Village.fresh_state(), 0, null)["say"]))
 	ok("Бабушка просит шесть костей — сложить скелет", int(q["item"]) == IDs.I.BONE and int(q["need"]) == 6
 			and hello.contains("скелет"), hello)
+	ok("за шесть костей Бабушка даёт четыре фонаря", Village.reward(0, 0) == {"item": IDs.I.LAMP, "count": 4})
 	ok("плоды в заданиях и грузе — кокосы пальм", Biomes.local_item(Biomes.BONES, IDs.I.CHERRY) == IDs.I.COCONUT
 			and Biomes.tree_swap(Biomes.BONES) == "palm")
 

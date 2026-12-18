@@ -155,6 +155,12 @@ func _rules() -> void:
 			"%d + %d" % [int(a["pay"]), int(b["pay"])])
 	st["streak"] = 6
 	ok("серия вдвое: заказ за 2 рыбки — 4", int(Farm.sale(_uid, 2, false)["pay"]) == 4 and int(st["streak"]) == 6)
+	var seller_a: Dictionary = Farm.sale(_uid, 1, true, true)
+	var seller_b: Dictionary = Farm.sale(_uid, 1, true, true)
+	ok("продавец сохраняет серию и половинки, личная продажа сохраняет двойную цену",
+			int(seller_a["pay"]) + int(seller_b["pay"]) == 3 and int(st["half"]) == 0
+			and int(st["streak"]) == 8 and int(Farm.sale(_uid, 2, false)["pay"]) == 4
+			and Farm.mult_text(8, true) == "×1,5" and Farm.mult_text(8) == "×2")
 	# Ушедшие: серия обрывается, третий за день уносит сердечко.
 	st["hearts"] = 5
 	st["left"] = 0

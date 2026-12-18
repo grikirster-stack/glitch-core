@@ -7951,6 +7951,10 @@ msgid "Рейс в глубину дольше: {trip_deep} секунд вме�
 msgstr "A viagem funda é mais longa: {trip_deep} segundos em vez de {trip_top}"
 
 #: scripts/core/item_notes.gd
+msgid "Рецепт откроет любая находка из списка: %s"
+msgstr "Encontre um destes itens para liberar a receita: %s"
+
+#: scripts/core/item_notes.gd
 msgid "Росток берёт твою ДНК — нашивку из ателье: листва будет её главного цвета"
 msgstr "O broto pega o seu DNA — o emblema do Ateliê: as folhas terão a cor principal dele"
 
@@ -12888,8 +12892,8 @@ msgid "Серия %d! Рыбок теперь в полтора раза бол�
 msgstr "Sequência %d! Agora uma vez e meia mais peixes: não perca nenhum comprador."
 
 #: scripts/machines/stall.gd
-msgid "Серия %d! Рыбок теперь вдвое больше."
-msgstr "Sequência %d! Agora o dobro de peixes."
+msgid "Серия %d! Твои продажи ×2, у продавца ×1,5."
+msgstr "Sequência de %d! Suas vendas ×2, as do vendedor ×1,5."
 
 #: scripts/machines/stall.gd
 msgid "У прилавка %s: просит %s."
@@ -12906,10 +12910,6 @@ msgstr "Esta é a barraca do gatinho %s"
 #: scripts/machines/stall.gd
 msgid "в полтора раза больше"
 msgstr "uma vez e meia mais"
-
-#: scripts/machines/stall.gd
-msgid "вдвое больше"
-msgstr "o dobro"
 
 #: scripts/machines/storage_board.gd
 msgid "Это доска порта: она общая, её не забрать"
@@ -17342,6 +17342,10 @@ msgid "Держать: %s"
 msgstr "Guardar: %s"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Для «{goal}» не хватает: {item} ×{n}"
+msgstr "Falta para criar «{goal}»: {item} ×{n}"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Дуги %d/%d"
 msgstr "Arcos %d/%d"
 
@@ -17438,6 +17442,10 @@ msgid "Меньше; на единице — снять заказ"
 msgstr "Menos; no um — tirar o pedido"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Можно сделать: %s"
+msgstr "Você pode criar: %s"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Наведи — что нужно. Клик — сделать."
 msgstr "Passe o cursor — o que precisa. Clique — fazer."
 
@@ -17468,6 +17476,10 @@ msgstr "Precisa de %s: equipe a minhoca (E na toca)"
 #: scripts/ui/inventory_panel.gd
 msgid "Обменять можно только всю стопку: сначала положи её в пустую ячейку."
 msgstr "Só dá para trocar a pilha inteira: primeiro ponha num espaço vazio."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Откроет: %s"
+msgstr "Libera: %s"
 
 #: scripts/ui/inventory_panel.gd
 msgid "ПКМ — половина"

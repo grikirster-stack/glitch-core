@@ -7951,6 +7951,10 @@ msgid "Рейс в глубину дольше: {trip_deep} секунд вме�
 msgstr "Derine sefer daha uzun: {trip_top} yerine {trip_deep} saniye"
 
 #: scripts/core/item_notes.gd
+msgid "Рецепт откроет любая находка из списка: %s"
+msgstr "Tarifi açmak için bunlardan birini bul: %s"
+
+#: scripts/core/item_notes.gd
 msgid "Росток берёт твою ДНК — нашивку из ателье: листва будет её главного цвета"
 msgstr "Filiz DNA'nı alır — terzihanedeki armanı: yapraklar ana renginde olur"
 
@@ -12888,8 +12892,8 @@ msgid "Серия %d! Рыбок теперь в полтора раза бол�
 msgstr "Seri %d! Balık artık 1,5 kat — alıcıyı kaçırma."
 
 #: scripts/machines/stall.gd
-msgid "Серия %d! Рыбок теперь вдвое больше."
-msgstr "Seri %d! Balık artık iki kat."
+msgid "Серия %d! Твои продажи ×2, у продавца ×1,5."
+msgstr "%d satışlık seri! Senin satışların ×2, satıcının satışları ×1,5."
 
 #: scripts/machines/stall.gd
 msgid "У прилавка %s: просит %s."
@@ -12906,10 +12910,6 @@ msgstr "Bu, %s adlı kedinin tezgâhı"
 #: scripts/machines/stall.gd
 msgid "в полтора раза больше"
 msgstr "1,5 kat fazla"
-
-#: scripts/machines/stall.gd
-msgid "вдвое больше"
-msgstr "iki kat fazla"
 
 #: scripts/machines/storage_board.gd
 msgid "Это доска порта: она общая, её не забрать"
@@ -17342,6 +17342,10 @@ msgid "Держать: %s"
 msgstr "Tut: %s"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Для «{goal}» не хватает: {item} ×{n}"
+msgstr "{goal} için eksik: {item} ×{n}"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Дуги %d/%d"
 msgstr "Yay %d/%d"
 
@@ -17438,6 +17442,10 @@ msgid "Меньше; на единице — снять заказ"
 msgstr "Azalt; birde — siparişi kaldır"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Можно сделать: %s"
+msgstr "Yapılabilir: %s"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Наведи — что нужно. Клик — сделать."
 msgstr "Üstüne gel — ne gerekir. Tık — yap."
 
@@ -17468,6 +17476,10 @@ msgstr "%s gerek: solucana tak (yuvada E)"
 #: scripts/ui/inventory_panel.gd
 msgid "Обменять можно только всю стопку: сначала положи её в пустую ячейку."
 msgstr "Yalnızca bütün yığın değiştirilebilir: önce boş bir yuvaya koy."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Откроет: %s"
+msgstr "Açılacak: %s"
 
 #: scripts/ui/inventory_panel.gd
 msgid "ПКМ — половина"

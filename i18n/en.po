@@ -7951,6 +7951,10 @@ msgid "Рейс в глубину дольше: {trip_deep} секунд вме�
 msgstr "A deep trip takes longer: {trip_deep} seconds instead of {trip_top}"
 
 #: scripts/core/item_notes.gd
+msgid "Рецепт откроет любая находка из списка: %s"
+msgstr "Find any of these to unlock the recipe: %s"
+
+#: scripts/core/item_notes.gd
 msgid "Росток берёт твою ДНК — нашивку из ателье: листва будет её главного цвета"
 msgstr "The sprout takes your DNA — your Sewing Room patch: the leaves will be its main color"
 
@@ -12888,8 +12892,8 @@ msgid "Серия %d! Рыбок теперь в полтора раза бол�
 msgstr "Streak %d! Now 1.5 times as many fish — don't miss a shopper."
 
 #: scripts/machines/stall.gd
-msgid "Серия %d! Рыбок теперь вдвое больше."
-msgstr "Streak %d! Now twice as many fish."
+msgid "Серия %d! Твои продажи ×2, у продавца ×1,5."
+msgstr "Streak of %d! Your sales ×2, shopkeeper sales ×1.5."
 
 #: scripts/machines/stall.gd
 msgid "У прилавка %s: просит %s."
@@ -12906,10 +12910,6 @@ msgstr "This is %s's stall"
 #: scripts/machines/stall.gd
 msgid "в полтора раза больше"
 msgstr "1.5 times as many"
-
-#: scripts/machines/stall.gd
-msgid "вдвое больше"
-msgstr "twice as many"
 
 #: scripts/machines/storage_board.gd
 msgid "Это доска порта: она общая, её не забрать"
@@ -17342,6 +17342,10 @@ msgid "Держать: %s"
 msgstr "Keep: %s"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Для «{goal}» не хватает: {item} ×{n}"
+msgstr "Still needed for {goal}: {item} ×{n}"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Дуги %d/%d"
 msgstr "Arcs %d/%d"
 
@@ -17438,6 +17442,10 @@ msgid "Меньше; на единице — снять заказ"
 msgstr "Less; at one — remove the order"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Можно сделать: %s"
+msgstr "Ready to craft: %s"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Наведи — что нужно. Клик — сделать."
 msgstr "Hover — what it needs. Click — make."
 
@@ -17468,6 +17476,10 @@ msgstr "Needs the %s: put it on the worm (E at the burrow)"
 #: scripts/ui/inventory_panel.gd
 msgid "Обменять можно только всю стопку: сначала положи её в пустую ячейку."
 msgstr "Only a whole stack can be swapped: put it in an empty slot first."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Откроет: %s"
+msgstr "Unlocks: %s"
 
 #: scripts/ui/inventory_panel.gd
 msgid "ПКМ — половина"

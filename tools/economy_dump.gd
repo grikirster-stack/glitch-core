@@ -147,6 +147,7 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			# Прилавок (docs/workers.md § 8): товары по краям ([предмет, сколько, цена, со звезды]),
 			# заказы дня по звёздам, серия, сердечки до звёзд.
 			"stall": {"goods": _stall_goods(ik), "plans": Farm.PLANS, "star_hearts": Farm.STAR_HEARTS,
+				"seller_max": Farm.mult_halves(int(Balance.STALL_STREAK[1]), true) / 2.0,
 				"streak": Balance.STALL_STREAK, "day": Balance.STALL_DAY, "patience": Balance.STALL_PATIENCE,
 				"every": Balance.STALL_EVERY, "left_penalty": Balance.STALL_LEFT_PENALTY,
 				"worker_stars": Farm.WORKER_STARS, "workers": Balance.WORKERS_PER_HERO},

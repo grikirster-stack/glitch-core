@@ -394,6 +394,8 @@ func _owner_nearby() -> void:
 			and stall.logic_hint() == "Покупатели ждут хозяина у прилавка", stall.logic_hint())
 	ok("хозяину сказано, что его ждут и что товар в сундуке всё решит", note_has("ждут тебя"))
 	# Тот же заказ в сундуке — приходит, продавец отдаёт.
+	_farm()["streak"] = 6
+	_farm()["half"] = 0
 	var next: Array = _stock(chest)
 	var arrived: bool = await wait_until(func() -> bool: return int(_farm()["came"]) > came0, 3.0)
 	stall._next_t = 999.0
@@ -403,6 +405,8 @@ func _owner_nearby() -> void:
 	ok("товар лёг в сундук — покупатель пришёл, продавец отдал, хозяин работу не бросал", arrived and sold
 			and chest_count(chest, int(next[0])) == 0)
 	await wait_until(func() -> bool: return stall.queue.is_empty(), Balance.STALL_LEAVE + 2.0)
+	ok("продажа работником после шести довольных даёт полторы цены с переносом остатка",
+			sold and int(c["pay"]) * 2 + int(_farm()["half"]) == int(c["price"]) * 3 and int(_farm()["streak"]) == 7)
 	# Хозяин подошёл к самому прилавку — торгует сам: приходят и за тем, чего в сундуке нет.
 	player.global_position = home
 	player.vel = Vector2.ZERO
