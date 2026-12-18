@@ -8969,10 +8969,6 @@ msgid "[E] — выйти из домика"
 msgstr "[E] — evden çık"
 
 #: scripts/entities/house_interior.gd
-msgid "[E] — купить: {what} за {price}"
-msgstr "[E] — satın al: {what}, {price}"
-
-#: scripts/entities/house_interior.gd
 msgid "[E] — почитать, что просит город"
 msgstr "[E] — şehrin ne istediğini oku"
 
@@ -11394,6 +11390,7 @@ msgstr "işçi yok"
 
 #: scripts/machines/fish_pail.gd
 #: scripts/machines/rain_barrel.gd
+#: scripts/world/city_shop.gd
 msgid "смену"
 msgid_plural "смен"
 msgstr[0] "gün"
@@ -20171,8 +20168,20 @@ msgid "почётный горожанин"
 msgstr "fahri hemşehri"
 
 #: scripts/world/city_shop.gd
+msgid "[E] — купить редкость: {what} за {price}"
+msgstr "[E] — nadir ürünü satın al: {what}, {price}"
+
+#: scripts/world/city_shop.gd
+msgid "[E] — купить: {what} за {price}"
+msgstr "[E] — satın al: {what}, {price}"
+
+#: scripts/world/city_shop.gd
 msgid "В лавке такого нет"
 msgstr "Dükkânda bu yok"
+
+#: scripts/world/city_shop.gd
+msgid "Завтра в Городе редкость: {what} — {where}."
+msgstr "Yarın Şehirde nadir ürün var: {what} — {where}."
 
 #: scripts/world/city_shop.gd
 msgid "Лавка далеко: покупают у прилавка"
@@ -20181,6 +20190,34 @@ msgstr "Dükkân uzakta: alışveriş tezgâhta yapılır"
 #: scripts/world/city_shop.gd
 msgid "Рюкзак полон: покупка лежит за дверью лавки"
 msgstr "Çanta dolu: aldığın şey dükkânın kapısının önünde"
+
+#: scripts/world/city_shop.gd
+msgid "Сегодня {where} редкость: {what}!"
+msgstr "Bugün {where} nadir ürün var: {what}!"
+
+#: scripts/world/city_shop.gd
+msgid "Сегодня в Городе редкость: {what} — {where}!"
+msgstr "Bugün Şehirde nadir ürün var: {what} — {where}!"
+
+#: scripts/world/city_shop.gd
+msgid "Через {n} {days} в Городе редкость: {what} — {where}."
+msgstr "{n} {days} sonra Şehirde nadir ürün var: {what} — {where}."
+
+#: scripts/world/city_shop.gd
+msgid "в зелёной лавке"
+msgstr "manavda"
+
+#: scripts/world/city_shop.gd
+msgid "в лавке игрушек"
+msgstr "oyuncakçıda"
+
+#: scripts/world/city_shop.gd
+msgid "в пекарне"
+msgstr "pastanede"
+
+#: scripts/world/city_shop.gd
+msgid "в рыбной лавке"
+msgstr "balıkçıda"
 
 #: scripts/world/clockwork_cards.gd
 msgid "Карта %d"
