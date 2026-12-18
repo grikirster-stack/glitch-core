@@ -580,6 +580,63 @@ func cargo_wanted(c: Vector2i) -> Array:
 	return want
 
 
+## Дальний заказ (docs/workers.md, «Грузовая гондола»): ящики заказа других станций линии опоры s,
+## куда гондола повезёт вещь id из сундука chest у этой опоры, и сколько ей ещё везти — их
+## нехватка (OrderBox.wants: уже без того, что для них делают мастера) минус то, что гондола им и
+## так привезёт: лежит в сундуках станций, откуда она их возит, и едет в кабинке. Так мастер у
+## верстака видит заказ другой станции (WorkBench). Итог — [ящики, сколько]; [] — на линии эту
+## вещь никто не заказывал. skip — ящики, которые мастер видит и так: они стоят рядом с ним.
+func far_orders(chest: Chest, s: Vector2i, id: int, skip: Array = []) -> Array:
+	if id == IDs.I.NONE or chest == null or not is_pylon(s):
+		return []
+	var line: Array = line_of(s)
+	var here: Array = order_boxes_at(s)
+	var boxes: Array = []
+	var owners: Array = []
+	var need: int = 0
+	for t in line:
+		if t == s:
+			continue
+		for b in order_boxes_at(t):
+			var box: OrderBox = b
+			# Ящик, до которого достаёт и сама станция, гондола отсюда не возит (cargo_wanted).
+			if here.has(box) or skip.has(box) or boxes.has(box) or not box.ordered(id) or not _for_owner(chest, box.owner_uid):
+				continue
+			boxes.append(box)
+			if not owners.has(box.owner_uid):
+				owners.append(box.owner_uid)
+			need += box.wants(id)
+	if boxes.is_empty():
+		return []
+	# Уже в пути: сундуки станций, откуда гондола эти ящики возит (до них ящики не достают), и кабинка.
+	var have: int = 0
+	var seen: Array = []
+	for t in line:
+		var feeds: bool = true
+		for b in order_boxes_at(t):
+			if boxes.has(b):
+				feeds = false
+				break
+		if not feeds:
+			continue
+		for st in stores_at(t):
+			if seen.has(st):
+				continue
+			seen.append(st)
+			for uid in owners:
+				if _for_owner(st, int(uid)):
+					have += Stall.chest_count(st, id)
+					break
+	for c in cabins:
+		var cab: Dictionary = c
+		if not line.has(cab["a"]):
+			continue
+		for row in cab.get("cargo", []):
+			if int(row[0]) == id and owners.has(int(row[2])):
+				have += int(row[1])
+	return [boxes, maxi(0, need - have)]
+
+
 ## Опора с канатом, до сундуков которой достаёт клетка cell ((-1, -1) — такой нет): постройка
 ## в этой клетке — сундук или ящик её станции. Ближняя опора — первой.
 func station_near(cell: Vector2i) -> Vector2i:
