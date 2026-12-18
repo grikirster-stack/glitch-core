@@ -12018,6 +12018,10 @@ msgid "В лапе пусто: возьми вещь из рюкзака и по
 msgstr "Your paw is empty: take an item from the backpack and put it in a row slot."
 
 #: scripts/machines/order_box.gd
+msgid "В этом ящике пока нет заказов."
+msgstr "No orders in this box yet."
+
+#: scripts/machines/order_box.gd
 msgid "Вещь «%s» уже заказана в соседней ячейке: число меняй там."
 msgstr "“%s” is already ordered in another slot: change the number there."
 
@@ -12032,6 +12036,10 @@ msgstr "Order: %s × %d."
 #: scripts/machines/order_box.gd
 msgid "Заказ: %s × %d. Работники рядом несут и делают, пока не станет столько."
 msgstr "Order: %s × %d. Workers nearby bring and make it until there are that many."
+
+#: scripts/machines/order_box.gd
+msgid "Заказано: %s."
+msgstr "Ordered: %s."
 
 #: scripts/machines/order_box.gd
 msgid "Сначала положи в ячейку ряда вещь из рюкзака: это образец заказа."
@@ -16796,6 +16804,10 @@ msgid "%s принесёт за рейс %d"
 msgstr "%s brings %d per trip"
 
 #: scripts/ui/inventory_panel.gd
+msgid "%s — выбрать вещь из списка"
+msgstr "%s — pick an item from the list"
+
+#: scripts/ui/inventory_panel.gd
 msgid "%s — выбрать; «−» и «+» меняют число"
 msgstr "%s — select; “−” and “+” change the number"
 
@@ -16814,6 +16826,10 @@ msgstr "%s — bring this too. With several picked, it brings them in turn"
 #: scripts/ui/inventory_panel.gd
 msgid "%s — сделать: результат сразу в рюкзаке."
 msgstr "%s — make: the result goes to the backpack."
+
+#: scripts/ui/inventory_panel.gd
+msgid "%s — сменить вещь или убрать заказ"
+msgstr "%s — change the item or remove the order"
 
 #: scripts/ui/inventory_panel.gd
 msgid "%s — стопка сразу в рюкзаке."
@@ -16914,10 +16930,6 @@ msgstr "YOU · top row — hotbar"
 #: scripts/ui/inventory_panel.gd
 msgid "ВЫ · ряды %d–%d из %d · листай ▲▼"
 msgstr "YOU · rows %d–%d of %d · scroll ▲▼"
-
-#: scripts/ui/inventory_panel.gd
-msgid "Возьми вещь из рюкзака и положи в эту ячейку: она станет образцом заказа и останется у тебя."
-msgstr "Put an item from your backpack in this slot: it becomes the order sample and stays yours."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Возьми вещь из рюкзака и положи сюда: это образец. Вещь останется у тебя"
@@ -17048,6 +17060,10 @@ msgid "Наведи — что это. Клик — стопка в рюкзак
 msgstr "Hover — what it is. Click — stack to backpack."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Нажми на ячейку — выбери вещь"
+msgstr "Press a slot to pick an item"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Не хватает: %s — %s."
 msgstr "Missing: %s — %s."
 
@@ -17094,10 +17110,6 @@ msgstr "Walk up to a chest or a ruin stash and press E — its slots show up her
 #: scripts/ui/inventory_panel.gd
 msgid "Пока пусто. Накопай камень и глину — тут появится рецепт горелки. Каждая новая находка открывает новый рецепт."
 msgstr "Empty for now. Dig stone and clay — the burner recipe shows up here. Each new find opens a new recipe."
-
-#: scripts/ui/inventory_panel.gd
-msgid "Положи в ячейку вещь из рюкзака"
-msgstr "Put an item from your backpack in the slot"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Помнит дерево, с которого упало, — цвета: {colors}. Посадишь — вырастет помесь этого дерева и тебя."
@@ -19101,6 +19113,10 @@ msgid "хардкор — сохранений нет"
 msgstr "hardcore — no saves"
 
 #: scripts/ui/sample_panel.gd
+msgid "В ячейке: %s × %d. Выбери другую вещь или убери заказ."
+msgstr "In the slot: %s × %d. Pick another item or remove the order."
+
+#: scripts/ui/sample_panel.gd
 msgid "ВЕРСТАК — что делать мастеру"
 msgstr "WORKBENCH — what the crafter makes"
 
@@ -19137,12 +19153,24 @@ msgid "Тап — выбрать   веди пальцем — листать   
 msgstr "Tap — pick   drag — scroll   × — close"
 
 #: scripts/ui/sample_panel.gd
+msgid "ЯЩИК ЗАКАЗА — что держать"
+msgstr "ORDER BOX — what to keep"
+
+#: scripts/ui/sample_panel.gd
+msgid "Ячейка пуста: выбери вещь — закажется %d, число поменяешь «−» и «+»."
+msgstr "The slot is empty: pick an item — %d will be ordered, change the number with “−” and “+”."
+
+#: scripts/ui/sample_panel.gd
 msgid "без образца"
 msgstr "no sample"
 
 #: scripts/ui/sample_panel.gd
 msgid "всё подряд"
 msgstr "everything"
+
+#: scripts/ui/sample_panel.gd
+msgid "убрать заказ"
+msgstr "remove order"
 
 #: scripts/ui/scheme_book.gd
 msgid "+ Вставить схему по коду"

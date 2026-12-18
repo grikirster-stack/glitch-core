@@ -1445,7 +1445,7 @@ func _draw_orders(origin: Vector2) -> void:
 	else:
 		var y: float = floorf(info.size.y * 0.5) - 3.0
 		# Запертый ящик: образец положить нельзя — и подсказка про это молчит.
-		for line in _wrap(tr("Заказы хозяина: менять нельзя") if shut else tr("Положи в ячейку вещь из рюкзака"), info.size.x,
+		for line in _wrap(tr("Заказы хозяина: менять нельзя") if shut else tr("Нажми на ячейку — выбери вещь"), info.size.x,
 				UI.FONT["small"], 2):
 			_text(info.position + Vector2(0.0, y), line, info.size.x, UI.FONT["small"], C_DIM, HORIZONTAL_ALIGNMENT_LEFT, info)
 			y += 15.0
@@ -2147,6 +2147,8 @@ func _order_tooltip(k: int) -> Array:
 	if id == IDs.I.NONE:
 		out.append(_line(tr("Пустая ячейка заказа"), C_TEXT))
 		out.append(_line(tr("Возьми вещь из рюкзака и положи сюда: это образец. Вещь останется у тебя"), C_ABOUT))
+		if held.is_empty():
+			out.append(_line(tr("%s — выбрать вещь из списка") % act, C_HEAD))
 		return out
 	out.append(_line(tr("%s: есть %d из %d") % [Tr.s(DB.item_name(id)), box.have(id), box.want_n[k]], C_TEXT, id))
 	if box.auto_at(k):
@@ -2155,7 +2157,9 @@ func _order_tooltip(k: int) -> Array:
 		return out
 	out.append(_line(tr("Мастер, корзина и тележка рядом несут и делают, пока не станет столько"), C_ABOUT))
 	if held.is_empty():
-		out.append(_line(tr("%s — выбрать; «−» и «+» меняют число") % act, C_HEAD))
+		# Выбранная ячейка: тап открывает список — сменить вещь или убрать заказ.
+		out.append(_line((tr("%s — сменить вещь или убрать заказ") if k == _order_sel
+				else tr("%s — выбрать; «−» и «+» меняют число")) % act, C_HEAD))
 	elif held.id != id:
 		out.append(_line(tr("%s — заказать вместо этого: %s") % [act, Tr.lower(Tr.s(DB.item_name(held.id)))], C_HEAD))
 	return out
@@ -2784,16 +2788,22 @@ func _row_send(act: int, arg: int, fine: String) -> void:
 
 
 ## Ряд «что держать»: тап по ячейке k. С вещью в лапе — она образец заказа этой ячейки (вещь
-## остаётся в лапе); с пустой лапой — ячейка выбрана: её число меняют «−» и «+».
+## остаётся в лапе); с пустой лапой — ячейка выбрана: её число меняют «−» и «+». Пустая ячейка
+## и второй тап по выбранной — список вещей поверх окна (UI.open_order_list, ADR-007): что
+## заказать, не держа вещь в лапе; у ячейки с заказом в нём ещё «убрать заказ».
 func pick_order(k: int) -> void:
 	if not _orders_on() or k < 0 or k >= OrderBox.ROWS or _refuse_settings():
 		return
 	var box: OrderBox = chest
 	if held.is_empty():
+		var again: bool = _order_sel == k
 		_order_sel = k
-		if box.want_id[k] == IDs.I.NONE:
-			_feedback(tr("Возьми вещь из рюкзака и положи в эту ячейку: она станет образцом заказа и останется у тебя."), C_WARN)
-		elif box.auto_at(k):
+		if box.want_id[k] == IDs.I.NONE or again:
+			UI.open_order_list(box, k)
+			Sfx.play("pickup", -16.0, 1.1)
+			queue_redraw()
+			return
+		if box.auto_at(k):
 			_feedback(tr("%s: строку дописал сам ящик — мастеру рядом не хватает. «−» и «+» сделают её твоей.") %
 					Tr.s(DB.item_name(box.want_id[k])), C_TEXT)
 		else:
@@ -2810,6 +2820,20 @@ func pick_order(k: int) -> void:
 				OK_ORDER)
 		return
 	_row_said(box.set_order(k, held.id), OK_ORDER)
+
+
+## Вещь из списка (окно образца поверх окна ящика): заказ ячейки k — вещь id, IDs.I.NONE —
+## убрать заказ. Хост и одиночная — сразу, клиент — командой хосту; ответ — строкой окна.
+func order_from_list(k: int, id: int) -> void:
+	if not _orders_on() or k < 0 or k >= OrderBox.ROWS or _refuse_settings():
+		return
+	var box: OrderBox = chest
+	_order_sel = k
+	if Net.is_client():
+		_row_send(OrderBox.list_act(k, id), OrderBox.list_arg(id), OK_ORDER)
+		return
+	_row_said(box.list_pick(player, k, id), OK_ORDER)
+	queue_redraw()
 
 
 ## Кнопки «−» и «+» у ряда: у ящика заказа — число выбранной ячейки, у ящика запроса —

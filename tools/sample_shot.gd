@@ -4,7 +4,9 @@ extends SceneTree
 ##    умеет делать лапками; только что выбрано стекло — оно в рамке, внизу сказано, что нужно
 ##    мастеру;
 ##  * docs/img/shots/sample_cart.png — окно тележки: «всё подряд», вещи из сундука за ней и из
-##    рюкзака; тележка возит только уголь.
+##    рюкзака; тележка возит только уголь;
+##  * с флагом --order — docs/img/shots/order_list.png: окно ящика заказа (стекло 2/6), поверх
+##    него — список вещей для второй ячейки ряда (#1362).
 ##
 ## Headless не рисует. Окно за экраном:
 ##   godot --path . --audio-driver Dummy --disable-vsync --windowed --position -10000,-10000 \
@@ -13,6 +15,7 @@ extends SceneTree
 
 const OUT_BENCH: String = "res://docs/img/shots/sample_bench.png"
 const OUT_CART: String = "res://docs/img/shots/sample_cart.png"
+const OUT_ORDER: String = "res://docs/img/shots/order_list.png"
 const HARD_LIMIT: float = 40.0
 
 var _elapsed: float = 0.0
@@ -98,6 +101,9 @@ func _run() -> void:
 		cam.position_smoothing_enabled = false
 		cam.zoom = Vector2(2.0, 2.0)
 		cam.reset_smoothing()
+	if OS.get_cmdline_user_args().has("--order"):
+		quit(0 if await _order_shot(world, ui, player, base, mid, row) else 1)
+		return
 	# Окно верстака: выбрали стекло.
 	player.global_position = Vector2(float((bench_c.x - 1) * int(world.TILE)) + 8.0, float(row * int(world.TILE)) - 11.0)
 	player.set("facing", 1)
@@ -122,6 +128,32 @@ func _run() -> void:
 	var bench_ok: bool = int(bench.get("sample")) == IDs.I.GLASS and int(cart.get("only")) == IDs.I.COAL
 	print("sample_shot: образец верстака %d, груз тележки %d" % [int(bench.get("sample")), int(cart.get("only"))])
 	quit(0 if ok_bench and ok_cart and bench_ok else 1)
+
+
+## Окно ящика заказа: в первой ячейке стекло 2/6, поверх окна — список вещей для второй.
+func _order_shot(world: Node, ui: Node, player: Node2D, base: GDScript, mid: int, row: int) -> bool:
+	var box_c: Vector2i = Vector2i(mid + 10, row - 1)
+	base.place_machine("OrderBox", box_c)
+	var box = world.machines.get(box_c)
+	if box == null:
+		print("sample_shot: ящик заказа не встал")
+		return false
+	box.set("owner_uid", int(load("res://scripts/world/worm_pets.gd").call("uid_of", player)))
+	box.call("set_order", 0, IDs.I.GLASS)
+	box.call("step", 0, false)
+	box.call("step", 0, false)
+	box.call("receive_item", IDs.I.GLASS, 2)
+	player.global_position = Vector2(float((box_c.x - 1) * int(world.TILE)) + 8.0, float(row * int(world.TILE)) - 11.0)
+	player.set("facing", 1)
+	await _frames(4)
+	ui.call("open_chest", box)
+	await _frames(4)
+	ui.call("open_order_list", box, 1)
+	await _frames(8)
+	var list: Control = ui.get("sample")
+	var shown: bool = bool(list.call("over_panel"))
+	print("sample_shot: список поверх окна ящика — %s, вещей %d" % [str(shown), (list.call("choices") as Array).size()])
+	return shown and _save(OUT_ORDER)
 
 
 func _save(res_path: String) -> bool:

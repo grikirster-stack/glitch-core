@@ -13,6 +13,11 @@ extends Control
 ##   * внизу — что сейчас делает мастер и из чего (тележка — что возит) или ответ на выбор.
 ## Выбор — Workplace.pick_sample: хост и одиночная — сразу, клиент — InvOp.NEURON. Окно
 ## забирает ввод у мира, как окно нейрона (UI.blocking()).
+##
+## То же окно выбирает вещь заказа ячейки ряда ящика заказа (open_order, ADR-007): поверх окна
+## ящика, которое остаётся открытым; в сетке — OrderBox.order_choices, у ячейки с заказом первой
+## клеткой «убрать заказ». Выбрал — окно закрылось, заказ ставит окно ящика
+## (InventoryPanel.order_from_list); закрылось окно ящика — закрывается и список.
 
 ## Наименьшая раскладка: ПК, телефон лёжа, экран стоя. Окно занимает весь экран
 ## (UI.place_window); шире и выше MAX_* оно не растягивается — излишек уходит в поля.
@@ -49,6 +54,9 @@ const C_NOTE: Color = Color(1.0, 0.85, 0.55)
 
 var player = null
 var place: Workplace = null
+## Ящик заказа и ячейка его ряда, для которой окно выбирает вещь (null — окно места работника).
+var order_box: OrderBox = null
+var order_row: int = -1
 ## Первая видимая строка сетки.
 var scroll: int = 0
 ## Ответ на выбор (на языке игрока) и сколько ему ещё висеть, с.
@@ -84,6 +92,8 @@ static func wants(m, hero) -> bool:
 func open(p, m: Workplace) -> void:
 	player = p
 	place = m
+	order_box = null
+	order_row = -1
 	note = ""
 	_note_t = 0.0
 	scroll = 0
@@ -98,10 +108,35 @@ func open(p, m: Workplace) -> void:
 	queue_redraw()
 
 
+## Вещь заказа ячейки row ящика box — из списка, поверх окна ящика (UI.open_order_list).
+func open_order(p, box: OrderBox, row: int) -> void:
+	player = p
+	place = null
+	order_box = box
+	order_row = row
+	note = ""
+	_note_t = 0.0
+	scroll = 0
+	_opened_frame = Engine.get_physics_frames()
+	_press_at = Vector2.INF
+	_lay_key = []
+	visible = true
+	_refresh()
+	show_current()
+	queue_redraw()
+
+
 func close() -> void:
 	visible = false
 	place = null
+	order_box = null
+	order_row = -1
 	_press_at = Vector2.INF
+
+
+## Окно открыто поверх окна ящика заказа (выбор вещи заказа).
+func over_panel() -> bool:
+	return visible and order_box != null
 
 
 ## Вещи окна: номера по порядку, IDs.I.NONE — «без образца» у верстака, «всё подряд» у тележки.
@@ -111,16 +146,25 @@ func choices() -> Array:
 
 func _refresh() -> void:
 	_list_t = LIST_EVERY
-	_list = place.sample_choices(player) if place != null and is_instance_valid(place) else []
+	if _box_ok():
+		_list = order_box.order_choices(player, order_row)
+	else:
+		_list = place.sample_choices(player) if place != null and is_instance_valid(place) else []
 	scroll = clampi(scroll, 0, max_scroll())
 
 
 func _now() -> int:
+	if _box_ok():
+		return order_box.want_id[order_row]
 	return place.sample_now() if place != null and is_instance_valid(place) else IDs.I.NONE
 
 
 func _bench() -> bool:
 	return place is WorkBench
+
+
+func _box_ok() -> bool:
+	return order_box != null and is_instance_valid(order_box) and order_row >= 0 and order_row < OrderBox.ROWS
 
 
 ## Пролистать так, чтобы нынешний образец был виден.
@@ -144,8 +188,15 @@ func _process(delta: float) -> void:
 		_note_t -= delta
 		if _note_t <= 0.0:
 			note = ""
+	# Список вещи заказа живёт, пока открыто окно этого ящика: закрыли его (E, Esc, отошёл,
+	# ящик сняли) — список закрывается следом.
+	if order_box != null:
+		if not _box_ok() or order_box.is_queued_for_deletion() or player == null or not is_instance_valid(player) \
+				or UI.panel == null or not UI.panel.visible or UI.panel.chest != order_box:
+			close()
+			return
 	# Отошёл, место сняли или оно стало чужим — окно само закрывается.
-	if place == null or not is_instance_valid(place) or place.is_queued_for_deletion() \
+	elif place == null or not is_instance_valid(place) or place.is_queued_for_deletion() \
 			or player == null or not is_instance_valid(player) \
 			or place.global_position.distance_to(player.global_position) > REACH \
 			or (place.owner_uid >= 0 and not place.mine(player)):
@@ -345,8 +396,16 @@ func scroll_by(n: int) -> void:
 	queue_redraw()
 
 
-## Выбрать образец id (IDs.I.NONE — «без образца» / «всё подряд»).
+## Выбрать образец id (IDs.I.NONE — «без образца» / «всё подряд»). В списке вещи заказа —
+## вещь заказа ячейки (IDs.I.NONE — убрать заказ): её ставит окно ящика, список закрывается.
 func pick(id: int) -> void:
+	if order_box != null:
+		var row: int = order_row
+		var ok_box: bool = _box_ok()
+		close()
+		if ok_box and UI.panel != null and UI.panel.visible:
+			UI.panel.order_from_list(row, id)
+		return
 	if place == null or not is_instance_valid(place):
 		return
 	place.pick_sample(player, id, func(said: String) -> void:
@@ -366,19 +425,35 @@ func _say(s: String) -> void:
 # ------------------------------------------------------------------ СТРОКИ
 
 func title() -> String:
+	if order_box != null:
+		return tr("ЯЩИК ЗАКАЗА — что держать")
 	return tr("ВЕРСТАК — что делать мастеру") if _bench() else tr("ТЕЛЕЖКА — что возить")
 
 
-## Подпись клетки: название вещи; IDs.I.NONE — «без образца» или «всё подряд».
+## Подпись клетки: название вещи; IDs.I.NONE — «без образца», «всё подряд» или «убрать заказ».
 func label_of(id: int) -> String:
 	if id == IDs.I.NONE:
+		if order_box != null:
+			return tr("убрать заказ")
 		return tr("без образца") if _bench() else tr("всё подряд")
 	return Tr.lower(tr(DB.item_name(id)))
 
 
-## Что сейчас: делает мастер и из чего, возит тележка.
+## Строка под заголовком: чем занят работник; в списке вещи заказа — что заказано в ящике.
+func status_line() -> String:
+	if order_box != null:
+		return order_box.orders_line() if _box_ok() else ""
+	return place.status_line() if place != null and is_instance_valid(place) else ""
+
+
+## Что сейчас: делает мастер и из чего, возит тележка; что заказано в этой ячейке.
 func now_line() -> String:
 	var id: int = _now()
+	if order_box != null:
+		if id == IDs.I.NONE:
+			return tr("Ячейка пуста: выбери вещь — закажется %d, число поменяешь «−» и «+».") % OrderBox.DEFAULT_COUNT
+		return tr("В ячейке: %s × %d. Выбери другую вещь или убери заказ.") % [Tr.lower(tr(DB.item_name(id))),
+				order_box.want_n[order_row]]
 	if _bench():
 		if id == IDs.I.NONE:
 			return tr("Образца нет: мастер ждёт. Выбери, что ему делать.")
@@ -399,7 +474,7 @@ func keys_line() -> String:
 # ------------------------------------------------------------------ РИСУНОК
 
 func _draw() -> void:
-	if place == null or not is_instance_valid(place):
+	if not _box_ok() and (place == null or not is_instance_valid(place)):
 		return
 	_layout()
 	var o: Vector2 = _pr.position
@@ -421,7 +496,7 @@ func _draw() -> void:
 	draw_line(cc - Vector2(8, 8), cc + Vector2(8, 8), C_TEXT, 3.0)
 	draw_line(cc + Vector2(8, -8), cc + Vector2(-8, 8), C_TEXT, 3.0)
 	# Чем занят работник — до двух строк мелким кеглем.
-	draw_multiline_string(font, Vector2(o.x + PAD, o.y + 52.0 + font.get_ascent(fs)), place.status_line(),
+	draw_multiline_string(font, Vector2(o.x + PAD, o.y + 52.0 + font.get_ascent(fs)), status_line(),
 			HORIZONTAL_ALIGNMENT_LEFT, pw - 2.0 * PAD, fs, 2, C_DIM)
 	var now: int = _now()
 	for i in range(scroll * _cols, mini(_list.size(), (scroll + _rows_vis) * _cols)):
@@ -452,8 +527,8 @@ func _draw_cell(r: Rect2, id: int, now: bool, font: Font, fs: int) -> void:
 	var icon: float = minf(40.0, r.size.y - float(LABEL_LINES) * line - 14.0)
 	var at: Vector2 = Vector2(floorf(r.get_center().x - icon * 0.5), r.position.y + 7.0)
 	if id == IDs.I.NONE:
-		if _bench():
-			# «Без образца»: пустая рамка, перечёркнутая наискось.
+		if _bench() or order_box != null:
+			# «Без образца» и «убрать заказ»: пустая рамка, перечёркнутая наискось.
 			var box: Rect2 = Rect2(at, Vector2(icon, icon)).grow(-4.0)
 			draw_rect(box, C_DIM, false, 2.0)
 			draw_line(box.position + Vector2(box.size.x, 0.0), box.position + Vector2(0.0, box.size.y), C_DIM, 2.0)

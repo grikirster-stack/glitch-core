@@ -12018,6 +12018,10 @@ msgid "В лапе пусто: возьми вещь из рюкзака и по
 msgstr "Patin boş: çantadan bir eşya al ve sıradaki bir yuvaya koy."
 
 #: scripts/machines/order_box.gd
+msgid "В этом ящике пока нет заказов."
+msgstr "Bu kutuda henüz sipariş yok."
+
+#: scripts/machines/order_box.gd
 msgid "Вещь «%s» уже заказана в соседней ячейке: число меняй там."
 msgstr "“%s” zaten başka yuvada sipariş edildi: sayıyı orada değiştir."
 
@@ -12032,6 +12036,10 @@ msgstr "Sipariş: %s × %d."
 #: scripts/machines/order_box.gd
 msgid "Заказ: %s × %d. Работники рядом несут и делают, пока не станет столько."
 msgstr "Sipariş: %s × %d. Yakındaki işçiler o kadar olana dek getirip yapar."
+
+#: scripts/machines/order_box.gd
+msgid "Заказано: %s."
+msgstr "Sipariş: %s."
 
 #: scripts/machines/order_box.gd
 msgid "Сначала положи в ячейку ряда вещь из рюкзака: это образец заказа."
@@ -16796,6 +16804,10 @@ msgid "%s принесёт за рейс %d"
 msgstr "%s seferde %d getirir"
 
 #: scripts/ui/inventory_panel.gd
+msgid "%s — выбрать вещь из списка"
+msgstr "%s — listeden eşya seç"
+
+#: scripts/ui/inventory_panel.gd
 msgid "%s — выбрать; «−» и «+» меняют число"
 msgstr "%s — seç; “−” ve “+” sayıyı değiştirir"
 
@@ -16814,6 +16826,10 @@ msgstr "%s — bunu da taşısın. Birkaç seçilirse sırayla taşır"
 #: scripts/ui/inventory_panel.gd
 msgid "%s — сделать: результат сразу в рюкзаке."
 msgstr "%s — yap: ürün doğrudan çantaya."
+
+#: scripts/ui/inventory_panel.gd
+msgid "%s — сменить вещь или убрать заказ"
+msgstr "%s — eşyayı değiştir ya da siparişi kaldır"
 
 #: scripts/ui/inventory_panel.gd
 msgid "%s — стопка сразу в рюкзаке."
@@ -16914,10 +16930,6 @@ msgstr "SEN · üst sıra — hızlı sıra"
 #: scripts/ui/inventory_panel.gd
 msgid "ВЫ · ряды %d–%d из %d · листай ▲▼"
 msgstr "SEN · sıra %d–%d / %d · kaydır ▲▼"
-
-#: scripts/ui/inventory_panel.gd
-msgid "Возьми вещь из рюкзака и положи в эту ячейку: она станет образцом заказа и останется у тебя."
-msgstr "Çantandan bir eşyayı bu yuvaya koy: siparişin örneği olur ve sende kalır."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Возьми вещь из рюкзака и положи сюда: это образец. Вещь останется у тебя"
@@ -17048,6 +17060,10 @@ msgid "Наведи — что это. Клик — стопка в рюкзак
 msgstr "Üstüne gel — ne bu. Tık — yığın çantaya."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Нажми на ячейку — выбери вещь"
+msgstr "Eşya seçmek için bir yuvaya bas"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Не хватает: %s — %s."
 msgstr "Eksik: %s — %s."
 
@@ -17094,10 +17110,6 @@ msgstr "Bir sandığa ya da harabe zulasına git ve E'ye bas — yuvaları burad
 #: scripts/ui/inventory_panel.gd
 msgid "Пока пусто. Накопай камень и глину — тут появится рецепт горелки. Каждая новая находка открывает новый рецепт."
 msgstr "Şimdilik boş. Taş ve kil kaz — burada yakıcı tarifi belirir. Her yeni buluntu yeni bir tarif açar."
-
-#: scripts/ui/inventory_panel.gd
-msgid "Положи в ячейку вещь из рюкзака"
-msgstr "Yuvaya çantandan bir eşya koy"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Помнит дерево, с которого упало, — цвета: {colors}. Посадишь — вырастет помесь этого дерева и тебя."
@@ -19101,6 +19113,10 @@ msgid "хардкор — сохранений нет"
 msgstr "hardcore — kayıt yok"
 
 #: scripts/ui/sample_panel.gd
+msgid "В ячейке: %s × %d. Выбери другую вещь или убери заказ."
+msgstr "Yuvada: %s × %d. Başka bir eşya seç ya da siparişi kaldır."
+
+#: scripts/ui/sample_panel.gd
 msgid "ВЕРСТАК — что делать мастеру"
 msgstr "ÇALIŞMA MASASI — usta ne yapsın"
 
@@ -19137,12 +19153,24 @@ msgid "Тап — выбрать   веди пальцем — листать   
 msgstr "Dokun — seç   sürükle — kaydır   × — kapat"
 
 #: scripts/ui/sample_panel.gd
+msgid "ЯЩИК ЗАКАЗА — что держать"
+msgstr "SİPARİŞ KUTUSU — ne tutulsun"
+
+#: scripts/ui/sample_panel.gd
+msgid "Ячейка пуста: выбери вещь — закажется %d, число поменяешь «−» и «+»."
+msgstr "Yuva boş: bir eşya seç — %d sipariş edilir, sayıyı “−” ve “+” ile değiştirirsin."
+
+#: scripts/ui/sample_panel.gd
 msgid "без образца"
 msgstr "örneksiz"
 
 #: scripts/ui/sample_panel.gd
 msgid "всё подряд"
 msgstr "her şey"
+
+#: scripts/ui/sample_panel.gd
+msgid "убрать заказ"
+msgstr "siparişi kaldır"
 
 #: scripts/ui/scheme_book.gd
 msgid "+ Вставить схему по коду"

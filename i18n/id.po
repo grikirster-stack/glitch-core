@@ -12005,6 +12005,10 @@ msgid "В лапе пусто: возьми вещь из рюкзака и по
 msgstr "Tanganmu kosong: ambil barang dari ransel dan taruh di slot baris."
 
 #: scripts/machines/order_box.gd
+msgid "В этом ящике пока нет заказов."
+msgstr "Belum ada pesanan di kotak ini."
+
+#: scripts/machines/order_box.gd
 msgid "Вещь «%s» уже заказана в соседней ячейке: число меняй там."
 msgstr "“%s” sudah dipesan di slot lain: ubah angkanya di sana."
 
@@ -12019,6 +12023,10 @@ msgstr "Pesanan: %s × %d."
 #: scripts/machines/order_box.gd
 msgid "Заказ: %s × %d. Работники рядом несут и делают, пока не станет столько."
 msgstr "Pesanan: %s × %d. Pekerja di dekatnya membawa dan membuatnya sampai jumlahnya pas."
+
+#: scripts/machines/order_box.gd
+msgid "Заказано: %s."
+msgstr "Dipesan: %s."
 
 #: scripts/machines/order_box.gd
 msgid "Сначала положи в ячейку ряда вещь из рюкзака: это образец заказа."
@@ -16779,6 +16787,10 @@ msgid "%s принесёт за рейс %d"
 msgstr "%s membawa %d per perjalanan"
 
 #: scripts/ui/inventory_panel.gd
+msgid "%s — выбрать вещь из списка"
+msgstr "%s — pilih barang dari daftar"
+
+#: scripts/ui/inventory_panel.gd
 msgid "%s — выбрать; «−» и «+» меняют число"
 msgstr "%s — pilih; “−” dan “+” mengubah angka"
 
@@ -16797,6 +16809,10 @@ msgstr "%s — bawa ini juga. Jika dipilih beberapa — dibawa bergiliran"
 #: scripts/ui/inventory_panel.gd
 msgid "%s — сделать: результат сразу в рюкзаке."
 msgstr "%s — buat: hasilnya langsung ke ransel."
+
+#: scripts/ui/inventory_panel.gd
+msgid "%s — сменить вещь или убрать заказ"
+msgstr "%s — ganti barang atau hapus pesanan"
 
 #: scripts/ui/inventory_panel.gd
 msgid "%s — стопка сразу в рюкзаке."
@@ -16897,10 +16913,6 @@ msgstr "KAMU · baris atas — bilah cepat"
 #: scripts/ui/inventory_panel.gd
 msgid "ВЫ · ряды %d–%d из %d · листай ▲▼"
 msgstr "KAMU · baris %d–%d dari %d · gulir ▲▼"
-
-#: scripts/ui/inventory_panel.gd
-msgid "Возьми вещь из рюкзака и положи в эту ячейку: она станет образцом заказа и останется у тебя."
-msgstr "Taruh barang dari ransel di slot ini: ia jadi contoh pesanan dan tetap milikmu."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Возьми вещь из рюкзака и положи сюда: это образец. Вещь останется у тебя"
@@ -17031,6 +17043,10 @@ msgid "Наведи — что это. Клик — стопка в рюкзак
 msgstr "Arahkan — apa ini. Klik — tumpukan ke ransel."
 
 #: scripts/ui/inventory_panel.gd
+msgid "Нажми на ячейку — выбери вещь"
+msgstr "Tekan slot untuk memilih barang"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Не хватает: %s — %s."
 msgstr "Kurang: %s — %s."
 
@@ -17077,10 +17093,6 @@ msgstr "Hampiri peti atau simpanan reruntuhan dan tekan E — slotnya muncul di 
 #: scripts/ui/inventory_panel.gd
 msgid "Пока пусто. Накопай камень и глину — тут появится рецепт горелки. Каждая новая находка открывает новый рецепт."
 msgstr "Masih kosong. Gali batu dan tanah liat — resep pembakar muncul di sini. Tiap temuan baru membuka resep baru."
-
-#: scripts/ui/inventory_panel.gd
-msgid "Положи в ячейку вещь из рюкзака"
-msgstr "Taruh barang dari ransel di slot"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Помнит дерево, с которого упало, — цвета: {colors}. Посадишь — вырастет помесь этого дерева и тебя."
@@ -19081,6 +19093,10 @@ msgid "хардкор — сохранений нет"
 msgstr "hardcore — tanpa simpanan"
 
 #: scripts/ui/sample_panel.gd
+msgid "В ячейке: %s × %d. Выбери другую вещь или убери заказ."
+msgstr "Di slot: %s × %d. Pilih barang lain atau hapus pesanan."
+
+#: scripts/ui/sample_panel.gd
 msgid "ВЕРСТАК — что делать мастеру"
 msgstr "MEJA KERJA — apa yang dibuat perajin"
 
@@ -19117,12 +19133,24 @@ msgid "Тап — выбрать   веди пальцем — листать   
 msgstr "Ketuk — pilih   geser — gulir   × — tutup"
 
 #: scripts/ui/sample_panel.gd
+msgid "ЯЩИК ЗАКАЗА — что держать"
+msgstr "KOTAK PESANAN — apa yang disimpan"
+
+#: scripts/ui/sample_panel.gd
+msgid "Ячейка пуста: выбери вещь — закажется %d, число поменяешь «−» и «+»."
+msgstr "Slot kosong: pilih barang — akan dipesan %d, ubah angkanya dengan “−” dan “+”."
+
+#: scripts/ui/sample_panel.gd
 msgid "без образца"
 msgstr "tanpa contoh"
 
 #: scripts/ui/sample_panel.gd
 msgid "всё подряд"
 msgstr "semuanya"
+
+#: scripts/ui/sample_panel.gd
+msgid "убрать заказ"
+msgstr "hapus pesanan"
 
 #: scripts/ui/scheme_book.gd
 msgid "+ Вставить схему по коду"
