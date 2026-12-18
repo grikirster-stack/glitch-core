@@ -382,6 +382,10 @@ func _button_rects() -> Array:
 
 func _launch() -> void:
 	_start("post_launch")
+	# Замена ящика — по желанию: стрелка одна, над шагом (#1458).
+	var pins: Array = m.marker.pin_anchors() if m.marker.has_method("pin_anchors") else []
+	ok("в начале главы 4 стрелка одна — над щитом, не над заменой ящика",
+			m.can_swap_cargo() and pins.size() == 1 and Vector2(pins[0][0]) == m.pos("shield"), str(pins))
 	_tap("shield","012")
 	_tap("west")
 	_tap("east")

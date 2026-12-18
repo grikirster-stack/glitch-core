@@ -84,14 +84,15 @@ func _draw() -> void:
 		if not active and not mission.found.has(key) and key not in ["shutter","puddle"]: continue
 		draw_set_transform(p,0,Vector2.ONE)
 		# Двор с зеркалами сам себе метка: рисунок станции закрывал нижнее зеркало.
-		var yard: bool = mission.radio_cells.has(key)
-		if not yard: _prop(key, mission.stations[key].kind)
-		if pinned(key): _pin(_pin_height(p, -58.0 if yard else -28.0))
+		if not mission.radio_cells.has(key): _prop(key, mission.stations[key].kind)
 	if mission.can_swap_cargo():
-		var cargo: Vector2 = mission.action_point("@cargo")
-		draw_set_transform(cargo,0,Vector2.ONE)
+		draw_set_transform(mission.action_point("@cargo"),0,Vector2.ONE)
 		_box(Vector2.ZERO)
-		_pin(_pin_height(cargo, -28.0))
+	for anchor in pin_anchors():
+		var at: Vector2 = anchor[0]
+		if not visible_rect.has_point(camera*at): continue
+		draw_set_transform(at,0,Vector2.ONE)
+		_pin(_pin_height(at, anchor[1]))
 	for i in mission.runners.size():
 		var p: Vector2 = mission.runners[i]
 		draw_set_transform(p,0,Vector2.ONE)
@@ -105,6 +106,21 @@ func _draw() -> void:
 			_cat(mission.look_of(CREW[i%3]))
 			draw_string(ThemeDB.fallback_font,Vector2(-15,-19),tr(["Уголёк","Ива","Тиша"][i%3]),HORIZONTAL_ALIGNMENT_LEFT,-1,7,AMBER)   # i18n: таблица
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+
+
+## Где качаются стрелки и на какой высоте острие: [точка станции, высота]. Только над тем,
+## что предстоит сделать (pinned). Ящик «Поменять третий ящик» в главе 4 — по желанию: стрелка
+## над ним спорила со стрелкой шага, и к «защите» ребёнок шёл к ящику (#1458).
+func pin_anchors() -> Array:
+	var anchors := []
+	if not is_instance_valid(mission) or mission.result != Mission.Result.RUNNING: return anchors
+	if mission.chapter == 4 and World.biome == Biomes.SNOW: return anchors
+	for key in mission.stations:
+		var p: Vector2 = mission.pos(key)
+		if not p.is_finite() or key in ["arcs","land","fuel","defend","home"] or not pinned(key): continue
+		# Двор с зеркалами — стрелка выше: над нижним зеркалом.
+		anchors.append([p, -58.0 if mission.radio_cells.has(key) else -28.0])
+	return anchors
 
 
 ## Стрелка «иди сюда» — над станцией, которую ещё предстоит сделать. Набор в дорогу после
