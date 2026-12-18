@@ -10,6 +10,8 @@ extends ScenarioBase
 ## 3. Рецепт без чертежа в списке не рисуется (#169).
 ## Станков больше нет (#170): вкладка одна, «Крафт».
 ## 4. Успешный ручной крафт: «Скрафчено: …», вспышка зелёная.
+## 5. Без мыши (ADR-032): ↓ выбирает рецепт, подсказка — про выбранный, Enter делает его;
+##    мышь сдвинули — выбор клавишами гаснет.
 
 var panel: InventoryPanel = null
 
@@ -87,6 +89,27 @@ func run() -> void:
 			panel.last_feedback)
 	ok("строка рецепта вспыхнула зелёным", panel._flash_ok and panel._flash_rec == copper)
 
+	# ---- 5. Без мыши: ↓ ↑ выбирают рецепт, Enter делает (ADR-032) -------------------
+	player.inv.add(IDs.I.COPPER_ORE, 2)
+	var ingots2: int = player.inv.count_of(IDs.I.COPPER_INGOT)
+	panel.scroll = 0
+	panel._pick_off()
+	await _tap(KEY_DOWN)
+	var first_pick: bool = panel.pick == 0 and not panel.picked_recipe().is_empty()
+	var guard: int = 0
+	while panel.picked_recipe() != copper and guard < 120:
+		await _tap(KEY_DOWN)
+		guard += 1
+	var on_copper: bool = panel.picked_recipe() == copper
+	var seen: bool = panel.scroll <= panel.pick and panel.pick < panel.scroll + panel.recipe_rows()
+	var tip2: String = _joined(panel._tooltip_for(panel._tip_target()))
+	await _tap(KEY_ENTER)
+	ok("без мыши: первое ↓ — верхний рецепт, ↓ ведут к слитку (строка видна), подсказка — про него; Enter — слиток сделан",
+			first_pick and on_copper and seen and tip2.contains("Медный слиток")
+			and player.inv.count_of(IDs.I.COPPER_INGOT) == ingots2 + 1, "%d шагов · %s" % [guard, tip2.left(80)])
+	await _move(Vector2(4, 4))
+	ok("мышь сдвинули — рамки выбора клавишами нет, подсказка снова под курсором", panel.picked_recipe().is_empty())
+
 	key_event(KEY_I)
 	await wait(0.3)
 	ok("панель закрыта", not UI.blocking())
@@ -125,6 +148,18 @@ func _click(pos: Vector2) -> void:
 		ev.global_position = pos
 		panel._gui_input(ev)
 	await wait(0.1)
+
+
+## Нажать и отпустить клавишу — настоящими событиями: их слышит UI._input, герою клавиша не залипает.
+func _tap(code: int) -> void:
+	for pressed in [true, false]:
+		var ev: InputEventKey = InputEventKey.new()
+		ev.keycode = code
+		ev.physical_keycode = code
+		ev.pressed = pressed
+		Input.parse_input_event(ev)
+		Input.flush_buffered_events()
+	await wait(0.03)
 
 
 func _joined(lines: Array) -> String:

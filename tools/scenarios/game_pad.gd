@@ -299,6 +299,7 @@ func _windows() -> void:
 	ok("Y — рюкзак; крестовина в рюкзаке листает разделы, а котик стоит", bag and turned and stayed,
 			"разделов %d, сдвиг %.1f px" % [cats, player.global_position.x - x0])
 	UI.panel.set_cat(cat0)   # раздел рюкзака живёт между сценариями (UI — автозагрузка): вернём
+	await _craft_by_pad()
 	_button(JOY_BUTTON_B, true)
 	var closed: bool = not UI.panel.visible
 	var muted: bool = not GamePad.pressed(KEY_Q) and not player._key(KEY_Q)
@@ -331,6 +332,31 @@ func _windows() -> void:
 	ok("с геймпадом плашки клавиш — его кнопки, вводная подсказка — стик и курки",
 			HUD.cap_text("E") == "X" and String(HUD._shown_caps()[0][0][0]) == "СТИК")
 	await wait(0.2)
+
+
+## Крафт без мыши: крестовина выбирает рецепт медного слитка, A делает его; прыжка от A нет.
+func _craft_by_pad() -> void:
+	var copper: Dictionary = DB.find_recipe_for(IDs.I.COPPER_INGOT)
+	player.inv.mark_seen(IDs.I.COPPER_ORE)
+	player.inv.add(IDs.I.COPPER_ORE, 2)
+	UI.panel._check_cache()
+	UI.panel.set_cat(CraftCats.ALL)
+	var guard: int = 0
+	while UI.panel.picked_recipe() != copper and guard < 120:
+		_tap(JOY_BUTTON_DPAD_DOWN)
+		guard += 1
+	var picked: bool = UI.panel.picked_recipe() == copper
+	var ingots: int = player.inv.count_of(IDs.I.COPPER_INGOT)
+	var y0: float = player.global_position.y
+	_button(JOY_BUTTON_A, true)
+	var made: bool = player.inv.count_of(IDs.I.COPPER_INGOT) == ingots + 1
+	var no_jump: bool = not player._key(KEY_SPACE)
+	await wait(0.15)
+	_button(JOY_BUTTON_A, false)
+	ok("крафт без мыши: крестовина выбирает рецепт, A делает его, котик от A не прыгает",
+			picked and made and no_jump and absf(player.global_position.y - y0) < 2.0,
+			"%d шагов, слитков %d → %d" % [guard, ingots, player.inv.count_of(IDs.I.COPPER_INGOT)])
+	UI.panel.set_cat(CraftCats.ALL)
 
 
 func _pause() -> void:

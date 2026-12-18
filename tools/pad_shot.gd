@@ -2,7 +2,8 @@ extends SceneTree
 ## Кадры геймпада (docs/adr/0032-gamepad.md): начало забега с геймпадом — вводная подсказка
 ## кнопками, правый стик целится в землю вверху справа (крестик и рамка копки) →
 ## docs/img/shots/gamepad.png; пауза → «Управление» с таблицей геймпада →
-## docs/img/shots/gamepad_controls.png. Геймпад не нужен: стик и кнопка — события
+## docs/img/shots/gamepad_controls.png; рюкзак, крестовина выбрала рецепт (крафт без мыши, #1422) →
+## docs/img/shots/craft_keys.png. Геймпад не нужен: стик и кнопки — события
 ## Input.parse_input_event, как в сценарии game_pad.
 ##
 ## Headless не рисует. Окно за экраном, без звука, скрипт сам выходит:
@@ -15,6 +16,7 @@ extends SceneTree
 const HARD_LIMIT: float = 120.0
 const GAME_SHOT: String = "res://docs/img/shots/gamepad.png"
 const PAGE_SHOT: String = "res://docs/img/shots/gamepad_controls.png"
+const CRAFT_SHOT: String = "res://docs/img/shots/craft_keys.png"
 
 var _elapsed: float = 0.0
 
@@ -76,8 +78,29 @@ func _run() -> void:
 	if not await _save(PAGE_SHOT):
 		return
 	pause.call("close")
+	await _frames(5)
+	# Крафт без мыши (#1422): рюкзак кнопкой Y, крестовина вниз — выбран рецепт, рядом его подсказка.
+	_button(JOY_BUTTON_Y)
+	await _frames(5)
+	for i in 3:
+		_button(JOY_BUTTON_DPAD_DOWN)
+	await _frames(10)
+	if not await _save(CRAFT_SHOT):
+		return
+	ui.get("panel").call("close")
 	load("res://scripts/core/game_pad.gd").call("reset")
 	quit(0)
+
+
+## Нажать и отпустить кнопку геймпада 0.
+func _button(button: int) -> void:
+	for down in [true, false]:
+		var ev: InputEventJoypadButton = InputEventJoypadButton.new()
+		ev.device = 0
+		ev.button_index = button
+		ev.pressed = down
+		Input.parse_input_event(ev)
+		Input.flush_buffered_events()
 
 
 func _axis(axis: int, value: float) -> void:

@@ -6773,6 +6773,12 @@ msgstr "Wah, bajunya bagus! Aku sendiri ingin menyulam yang seperti itu. Terima 
 msgid "Тс-с… вот это узор! В пещерах такого не видал. Спасибо!"
 msgstr "Ssst… motif yang keren! Belum pernah kulihat yang begini di gua. Terima kasih!"
 
+#. кнопки мыши так, как они стоят в подсказках: «ЛКМ» — click, «ПКМ» — right click
+#: scripts/core/game_pad.gd
+#: scripts/ui/hud.gd
+msgid "ПКМ"
+msgstr "klik kanan"
+
 #: scripts/core/herbarium.gd
 msgid "В гербарии света новый цветок: {name}. Собрано {n} из {all}."
 msgstr "Bunga baru di herbarium cahaya: {name}. Terkumpul {n} dari {all}."
@@ -15275,12 +15281,12 @@ msgid "рюкзак и все вещи: наполнить сундук"
 msgstr "ransel dan semua barang: isi peti"
 
 #: scripts/ui/controls_help.gd
-msgid "рюкзак и рецепты"
-msgstr "ransel dan resep"
+msgid "рюкзак; рецепт — крестовина и A"
+msgstr "ransel; resep — D-pad dan A"
 
 #: scripts/ui/controls_help.gd
-msgid "рюкзак и рецепты; закрыть — E или Esc"
-msgstr "ransel dan resep; tutup — E atau Esc"
+msgid "рюкзак; рецепт — ↑ ↓ и Enter; закрыть — E или Esc"
+msgstr "ransel; resep — ↑ ↓ dan Enter; tutup — E atau Esc"
 
 #: scripts/ui/controls_help.gd
 msgid "соседняя вещь в лапу"
@@ -16364,11 +16370,6 @@ msgstr "Hitungan mundur — tetap di dekat inti"
 msgid "ПЕРЕКЛИЧКА %d с · [G] — ответить"
 msgstr "ABSEN %d dtk · [G] — jawab"
 
-#. кнопки мыши так, как они стоят в подсказках: «ЛКМ» — click, «ПКМ» — right click
-#: scripts/ui/hud.gd
-msgid "ПКМ"
-msgstr "klik kanan"
-
 #: scripts/ui/hud.gd
 msgid "ПКМ гондолой у опоры"
 msgstr "klik kanan gondola di tiang"
@@ -17204,8 +17205,16 @@ msgid ". Слиток — две руды."
 msgstr ". Batangan: dua bijih."
 
 #: scripts/ui/inventory_panel.gd
+msgid "A — сделать"
+msgstr "A — buat"
+
+#: scripts/ui/inventory_panel.gd
 msgid "E / Esc — закрыть"
 msgstr "E / Esc — tutup"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Enter — сделать"
+msgstr "Enter — buat"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Q или клик мимо окна — бросить"
@@ -17242,6 +17251,10 @@ msgstr "Shift+klik — dari bilah cepat ke ransel"
 #: scripts/ui/inventory_panel.gd
 msgid "Shift+ЛКМ — хотбар/рюкзак"
 msgstr "Shift+klik — bilah cepat/ransel"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Y или B — закрыть"
+msgstr "Y atau B — tutup"
 
 #: scripts/ui/inventory_panel.gd
 msgid "«переложить» переносит стопку."
@@ -17370,6 +17383,10 @@ msgstr "Kerajinan"
 #: scripts/ui/inventory_panel.gd
 msgid "Крафт только руками."
 msgstr "Hanya buatan tangan."
+
+#: scripts/ui/inventory_panel.gd
+msgid "Крестовина — выбрать рецепт. A — сделать."
+msgstr "D-pad — pilih resep. A — buat."
 
 #: scripts/ui/inventory_panel.gd
 msgid "ЛКМ по ячейке — положить"
@@ -17679,6 +17696,18 @@ msgid "колесо мыши — листать"
 msgstr "roda mouse — gulir"
 
 #: scripts/ui/inventory_panel.gd
+msgid "крестовина — листать"
+msgstr "D-pad — gulir"
+
+#: scripts/ui/inventory_panel.gd
+msgid "крестовина — раздел и рецепт"
+msgstr "D-pad — bagian dan resep"
+
+#: scripts/ui/inventory_panel.gd
+msgid "крестовина — рецепт, A — сделать"
+msgstr "D-pad — resep, A — buat"
+
+#: scripts/ui/inventory_panel.gd
 msgid "листай пальцем"
 msgstr "geser untuk menggulir"
 
@@ -17758,6 +17787,14 @@ msgstr "ketuk — buat"
 #: scripts/ui/inventory_panel.gd
 msgid "тап — стопка твоя"
 msgstr "ketuk — tumpukan milikmu"
+
+#: scripts/ui/inventory_panel.gd
+msgid "↑ ↓ — выбрать рецепт. Enter — сделать."
+msgstr "↑ ↓ — pilih resep. Enter — buat."
+
+#: scripts/ui/inventory_panel.gd
+msgid "↑ ↓ — рецепт, Enter — сделать"
+msgstr "↑ ↓ — resep, Enter — buat"
 
 #: scripts/ui/journal_panel.gd
 msgid " · ▲ назад"
