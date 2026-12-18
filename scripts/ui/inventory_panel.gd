@@ -2335,12 +2335,12 @@ func _about_lines(id: int) -> Array:
 	var about: String = ItemNotes.about(id)
 	if about != "":
 		out.append(_line(about, C_ABOUT))
-	var goal: String = _ingredient_goal(id)
-	if goal != "":
-		out.append(_line(goal, C_HEAD))
 	var where: String = ItemNotes.source(id)
 	if where != "":
 		out.append(_line(Tr.s("Где взять: %s") % where, C_DIM))
+	var goal: String = _ingredient_goal(id)
+	if goal != "":
+		out.append(_line(goal, C_HEAD))
 	# У вещей с шагами «как пользоваться» подсказка зовёт в журнал: сами шаги сюда не влезут.
 	if ItemNotes.has_howto(id):
 		out.append(_line(Tr.s(HOWTO_POINTER), C_DIM))
