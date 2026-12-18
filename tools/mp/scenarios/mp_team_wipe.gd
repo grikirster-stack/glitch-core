@@ -28,6 +28,8 @@ func run_host() -> void:
 	Save.remove(slot)
 	Game.time_of_day = 0.45          # день: до рассвета далеко, вайп сдвинет к нему
 	var day0: int = Game.day_number
+	var nights0: int = Game.nights_survived
+	var fish0: int = Game.wallet()
 	await wait(0.3)
 
 	# --- Вайп.
@@ -50,6 +52,8 @@ func run_host() -> void:
 	ok("вайп: часы к рассвету — новая смена", Game.day_number == day0 + 1
 			and Game.time_of_day >= Balance.NIGHT_END and Game.time_of_day < Balance.NIGHT_END + 0.01,
 			"смена %d → %d, время %.4f" % [day0, Game.day_number, Game.time_of_day])
+	ok("хост: пропуск без зачёта ночи и без выплат отряду", Game.dawn_skipped
+			and Game.nights_survived == nights0 and Game.dawn_paid.is_empty() and Game.wallet() == fish0)
 	ok("хост: экран смерти закрыт", not es.visible)
 	ok("автосохранение рассвета — в слот «%s»" % slot, Save.exists(slot))
 	if Save.exists(slot):
@@ -94,11 +98,15 @@ func run_client(_i: int) -> void:
 		return es.net_wipe and es.net_respawn_left() <= Balance.RESPAWN_DELAY + 0.5, WAIT),
 			"%.1f с" % es.net_respawn_left())
 	var day0: int = Game.day_number
+	var nights0: int = Game.nights_survived
+	var fish0: int = Game.wallet()
 	# До барьера: сразу после него хост начинает хардкор и снова убивает Аню.
 	ok("c0: после вайпа — на базе, экран закрыт, новая смена", await wait_until(func() -> bool:
 		return not player.dead and not es.visible and at_base(player) and Game.day_number > day0, WAIT),
 			"смена %d → %d, мёртв %s, экран %s, %.0f px от капсулы" % [day0, Game.day_number, player.dead, es.visible,
 			player.global_position.distance_to(World.spawn_point)])
+	ok("c0: от хоста пришёл пропуск без зачёта и выплаты", Game.dawn_skipped
+			and Game.nights_survived == nights0 and Game.wallet() == fish0)
 	await barrier("back")
 	await barrier("hc_dead")
 	ok("c0: хардкор — зритель до конца забега", await wait_until(func() -> bool:

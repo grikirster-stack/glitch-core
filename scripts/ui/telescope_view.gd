@@ -45,6 +45,7 @@ var _star_in: float = FIRST_STAR
 var _shoot: Dictionary = {}
 ## Смена, в которую уже загадали желание (рыбка — одна за ночь).
 var wish_day: int = -1
+var wish_run: String = ""
 ## Когда закрыли (мс): то же нажатие E не открывает телескоп снова.
 var closed_ms: int = -100000
 var _stars: Array = []
@@ -125,10 +126,13 @@ func _process(delta: float) -> void:
 
 ## Первая падающая звезда за ночь — желание и рыбка (кошелёк — в профиле).
 func _on_shooting_star() -> void:
-	if wish_day == Game.day_number:
+	if wish_run == Game.fish_run and wish_day == Game.day_number:
 		return
+	wish_run = Game.fish_run
 	wish_day = Game.day_number
-	Game.fish_local(1)
+	var paid: bool = Game.fish_local(1, "star_" + Game.fish_run, Game.day_number)
+	if not paid and (not Game.scenario_mode or Game.fish_in_scenario):
+		return
 	_say(tr("Падающая звезда! Загадай желание… +1 рыбка"))
 	Sfx.play("pickup", -8.0, 1.6)
 
@@ -604,7 +608,7 @@ func stargazer_line() -> String:
 	if v == null:
 		return tr("Смотри, какие звёзды!")
 	var b: String = Biomes.ORDER[sel]
-	if not night() and wish_day != Game.day_number:
+	if not night() and (wish_run != Game.fish_run or wish_day != Game.day_number):
 		return tr("Днём видно только миры. Приходи ночью — может, упадёт звезда и сбудется желание!")
 	if bool(v.links_mode()):
 		# Созвездие: в телескоп видны края Мурры, а котолёт отсюда летает в миры соседей.

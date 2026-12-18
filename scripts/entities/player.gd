@@ -227,6 +227,24 @@ func _ready() -> void:
 	auto_step = Profile.read_auto_step()
 
 
+# Доля за общее дело требует своего действия за последний игровой день.
+# Одно действие участвует только в одной выплате. В сохранение не переносим.
+var _team_at: float = -INF
+var _team_dir: float = 0.0
+
+
+func note_team_play() -> void:
+	_team_at = Game.game_time
+
+
+func take_team_share() -> bool:
+	var age: float = Game.game_time - _team_at
+	if dead or server_ghost or age < 0.0 or age > Game.cycle_seconds():
+		return false
+	_team_at = -INF
+	return true
+
+
 func _physics_process(delta: float) -> void:
 	if server_ghost:
 		_ghost_tick()
@@ -363,6 +381,10 @@ func _integrate(dt: float, sprint: bool) -> void:
 			move_dir -= 1.0
 		if _key(KEY_D) or _key(KEY_RIGHT):
 			move_dir += 1.0
+	if Net.is_host() and move_dir != _team_dir:
+		_team_dir = move_dir
+		if move_dir != 0.0:
+			note_team_play()
 	_wall_fly = maxf(0.0, _wall_fly - dt)
 	_wall_cd = maxf(0.0, _wall_cd - dt)
 
@@ -3973,7 +3995,7 @@ func _gift_tick(dt: float) -> void:
 	if net_role != NetRole.OWNER or _gift_day == Game.day_number:
 		return
 	# Смена выросла ровно на одну — это рассвет; скачок (вход в игру, загрузка) — не в счёт.
-	if _gift_day >= 0 and Game.day_number == _gift_day + 1:
+	if _gift_day >= 0 and Game.day_number == _gift_day + 1 and not Game.dawn_skipped and not dead:
 		gift_dawns += 1
 		_gift_last_say()   # сроки клиент считает сам — и о последнем рассвете подарка говорит себе сам
 	_gift_day = Game.day_number
@@ -5088,6 +5110,7 @@ func _hit_phantom(p: Node, at: Vector2) -> bool:
 	else:
 		p.take_damage(38.0, global_position)
 	_make_slash_fx(at)
+	note_team_play()
 	if net_role == NetRole.LOCAL:
 		Game.hit_stop(HITSTOP_SEC)
 	return true
@@ -5242,6 +5265,7 @@ func _break_tile(cell: Vector2i) -> void:
 	_sfx_here("break", -8.0, randf_range(0.9, 1.15))
 	_fx(NetCodec.Fx.CHIP_TILE, World.cell_to_world(cell), tid)
 	Game.stats_mined += 1
+	note_team_play()
 	if _ore_drop(drop):
 		Game.stats_ore += 1
 	if drop != IDs.I.NONE:
@@ -5414,6 +5438,7 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 		# Блок на клетке постройки соседа по миру: он запомнит, чей это блок, и вернёт (ADR-009, § 21).
 		KeeperPost.note_block(cell, tid, self)
 		Game.day_placed += 1
+		note_team_play()
 		_spend_hand()
 		_sfx_here("place", -10.0)
 	elif place.begins_with("machine:"):
@@ -5448,6 +5473,7 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 				_fx(NetCodec.Fx.CHIP_TILE, World.cell_to_world(cell), ground)
 			_stamp_placed(kind, cell)
 			Game.day_placed += 1
+			note_team_play()
 			_spend_hand()
 			_sfx_here("place_machine", -8.0)
 			if kind == "Pylon":
@@ -5886,6 +5912,7 @@ func _place_sheath(cell: Vector2i, stack: ItemStack) -> void:
 		_notify(DENY_FAR, Color(1.0, 0.6, 0.5))
 		return
 	Game.day_placed += 1
+	note_team_play()
 	_spend_hand()
 	_sfx_here("place", -12.0, 1.2)
 
@@ -6351,11 +6378,12 @@ func _pail_put(m: FishPail) -> void:
 		_notify(Tr.pack("Копилка полна: %s", [FishPail.fishes(m.fish)]), Color(1.0, 0.86, 0.5))
 		return
 	# Мастерская кошелёк профиля не трогает: рыбки в копилку там кладутся даром.
+	var account: String = Game.fish_account()
 	var free: bool = (Game.scenario_mode and not Game.fish_in_scenario) or Game.creative
 	var n: int = mini(Balance.PAIL_STEP, m.room())
 	if not free:
-		n = mini(n, Profile.read_fish())
-		if n <= 0 or not Profile.spend_fish(n):
+		n = mini(n, Game.wallet())
+		if n <= 0 or not Profile.spend_fish(n, "", account):
 			_notify("Рыбок нет. Их дают котики за задания, рыбалка, рассветы и расколдованные ниндзя",
 					Color(1.0, 0.75, 0.55))
 			return
@@ -6363,7 +6391,7 @@ func _pail_put(m: FishPail) -> void:
 		InvOps.send(NetCodec.InvOp.NEURON, {"cell": NetCodec.cell_idx(m.cell), "act": FishPail.ACT_PUT, "arg": n},
 				func(ok: bool, _text: String) -> void:
 					if not ok and not free:
-						Profile.add_fish(n))
+						Profile.add_fish(n, "", account))
 	else:
 		m.put(n)
 	_sfx_self("coin", -8.0)
@@ -6412,22 +6440,23 @@ func _rent(m: SkiRental) -> void:
 		_notify(early, Color(1.0, 0.86, 0.5))
 		return
 	var cost: int = m.price_for(self, id)
+	var account: String = Game.fish_account()
 	var free: bool = cost == 0 or (Game.scenario_mode and not Game.fish_in_scenario) or Game.creative
-	if not free and not Profile.spend_fish(cost):
+	if not free and not Profile.spend_fish(cost, "", account):
 		_notify(Tr.pack("Нужно %s, а у тебя %d. Рыбки дают котики за задания, рыбалка и рассветы", [
-				SkiRental.fish(cost), Profile.read_fish()]), Color(1.0, 0.75, 0.55))
+				SkiRental.fish(cost), Game.wallet()]), Color(1.0, 0.75, 0.55))
 		return
 	if net_role == NetRole.OWNER:
 		InvOps.send(NetCodec.InvOp.RENT, {"item": id}, func(ok: bool, text: String) -> void:
 			if not ok:
 				if not free:
-					Profile.add_fish(cost)
+					Profile.add_fish(cost, "", account)
 				_notify(text if text != "" else Tr.pack("Прокат не выдал — рыбки вернулись"), Color(1.0, 0.75, 0.55)))
 	else:
 		var why: String = SkiRental.hand_out(self, id)
 		if why != "":
 			if not free:
-				Profile.add_fish(cost)
+				Profile.add_fish(cost, "", account)
 			_notify(why, Color(1.0, 0.75, 0.55))
 			return
 		_select_item(int(Balance.RENT_ITEM[id]))
@@ -6449,10 +6478,11 @@ func shop_buy(kind: String) -> void:
 		return
 	var id: int = int(deal[0])
 	var cost: int = int(deal[2])
+	var account: String = Game.fish_account()
 	var free: bool = (Game.scenario_mode and not Game.fish_in_scenario) or Game.creative
-	if not free and not Profile.spend_fish(cost):
+	if not free and not Profile.spend_fish(cost, "", account):
 		_notify(Tr.pack("Не хватает рыбок: нужно {need}, а у тебя {have}. Рыбки дают котики за задания, рыбалка и рассветы",
-				{"need": cost, "have": Profile.read_fish()}), Color(1.0, 0.75, 0.55))
+				{"need": cost, "have": Game.wallet()}), Color(1.0, 0.75, 0.55))
 		return
 	var what: String = CityShop.ware_text(id, int(deal[1]))
 	var said: String = Tr.f("Куплено: {what} за {price}", {"what": what, "price": CityShop.price_text(cost)})
@@ -6462,7 +6492,7 @@ func shop_buy(kind: String) -> void:
 		InvOps.send(NetCodec.InvOp.RENT, {"item": id}, func(ok: bool, text: String) -> void:
 			if not ok:
 				if not free:
-					Profile.add_fish(cost)
+					Profile.add_fish(cost, "", account)
 				_notify(text if text != "" else "Лавка не выдала покупку — рыбки вернулись", Color(1.0, 0.75, 0.55))   # i18n: таблица
 				return
 			_shop_bought(said, text, id))
@@ -6470,7 +6500,7 @@ func shop_buy(kind: String) -> void:
 	var res: Dictionary = CityShop.hand_out(self, id)
 	if not bool(res["ok"]):
 		if not free:
-			Profile.add_fish(cost)
+			Profile.add_fish(cost, "", account)
 		_notify(String(res["text"]), Color(1.0, 0.75, 0.55))
 		return
 	_shop_bought(said, String(res["text"]), id)
@@ -7169,6 +7199,8 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 	var tg: Dictionary = interact_target()
 	var kind: String = String(tg.get("kind", ""))
 	var cell: Vector2i = tg.get("cell", Vector2i(-1, -1))
+	if fresh and kind != "":
+		note_team_play()
 	# Держать E копит отсчёт только у одной цели: отошёл к другой — заново.
 	if (kind != ET_TERMINAL and kind != ET_BEACON) or cell != _task_cell:
 		task_progress = 0.0
@@ -7682,6 +7714,7 @@ func damage(amount: float, knock: Vector2, cause: String = "") -> void:
 ## Смерть: хотбар падает мешком на месте смерти, основной инвентарь остаётся.
 ## Что дальше — респаун или конец забега (--hardcore) — решает main.gd по died.
 func _die() -> void:
+	_team_at = -INF
 	hp = 0.0
 	dead = true
 	gliding = false
@@ -8734,6 +8767,8 @@ func _rent_saved() -> Array:
 
 
 func load_state(d: Dictionary) -> void:
+	_team_at = -INF
+	_team_dir = 0.0
 	global_position = d.get("pos", global_position)
 	_ledge_from = -INF   # записался на карнизе — на нём и стоит (ADR-026)
 	if editing:   # загрузка в редакторе карты: это место котика, сам он остаётся над миром

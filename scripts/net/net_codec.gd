@@ -828,7 +828,7 @@ static func presses_bump(presses: int, i: int) -> int:
 ## Задание дня u16 (DailyTask.net_bits: номер задания + 1, «выполнено», счёт) — 58 Б, PROTO 121.
 ## Пушок-сосед u8 на месте pad после награды налёта (Game.neighbour_state: 0–2) — PROTO 151.
 
-const GLOBAL_BYTES: int = 58
+const GLOBAL_BYTES: int = 61
 
 
 static func encode_global(d: Dictionary) -> PackedByteArray:
@@ -873,6 +873,9 @@ static func encode_global(d: Dictionary) -> PackedByteArray:
 	out.encode_float(52, float(d.get("raid_remain", 0.0)))
 	# Задание дня (ADR-023, § 8): общее, считает хост.
 	out.encode_u16(56, clampi(int(d.get("daily", 0)), 0, 0xFFFF))
+	# PROTO 161. Реально пережитые ночи, пропуск после гибели и выплата этому герою.
+	out.encode_u16(58, clampi(int(d.get("nights", 0)), 0, 0xFFFF))
+	out.encode_u8(60, (128 if d.get("skipped", false) else 0) | clampi(int(d.get("bonus", 0)), 0, 127))
 	return out
 
 
@@ -897,6 +900,7 @@ static func decode_global(b: PackedByteArray) -> Dictionary:
 		"neighbour": b.decode_u8(51),
 		"raid_remain": b.decode_float(52),
 		"daily": b.decode_u16(56),
+		"nights": b.decode_u16(58), "skipped": (b[60] & 128) != 0, "bonus": b[60] & 127,
 	}
 
 

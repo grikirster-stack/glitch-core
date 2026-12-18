@@ -10,8 +10,8 @@ var _shot_taken: bool = false
 var _args: PackedStringArray = PackedStringArray()
 ## Режим сценария: директор угрозы молчит, фантомов создаёт сам сценарий.
 var scenario_mode: bool = false
-## Ночей на момент смерти: респаун добавляет ровно одну смену, не пачку.
-var _nights_at_death: int = 0
+## День на момент гибели. Если за время возрождения уже рассвело, второй день не пропускаем.
+var _day_at_death: int = 0
 
 
 func _ready() -> void:
@@ -596,7 +596,7 @@ func _setup_respawn() -> void:
 func _on_player_died() -> void:
 	if _net_coop_died():   # СЕТЬ (ADR-002 D11): смерть в сети — NetCoop, часы не двигаются
 		return
-	_nights_at_death = Game.nights_survived
+	_day_at_death = Game.day_number
 	if hardcore:
 		Game.set_state(Game.State.DEAD)
 		return
@@ -616,12 +616,10 @@ func _respawn() -> void:
 	if Game.in_mission():   # ADR-004: ночь главы не перематывается — её надо пережить
 		Game.notify(woke, Color(1.0, 0.85, 0.6))
 		return
-	var nights0: int = _nights_at_death
-	# К рассвету — ровно одна новая смена. За RESPAWN_DELAY ночь могла уже кончиться
-	# сама: тогда часы не крутим, только дописываем смену.
-	if Game.nights_survived == nights0:
+	# За RESPAWN_DELAY ночь могла кончиться сама. За пропуск награды нет.
+	if Game.day_number == _day_at_death:
 		Game.time_of_day = Balance.NIGHT_END - 0.0005
-		Game.advance_clock(0.001)
+		Game.advance_clock(0.001, true)
 	elif Game.time_of_day < Balance.NIGHT_END or Game.time_of_day >= Balance.NIGHT_START:
 		Game.time_of_day = Balance.NIGHT_END
 	Game.notify(woke, Color(1.0, 0.85, 0.6))
