@@ -262,7 +262,7 @@ func _feed() -> void:
 	var pond: Dictionary = rod.body()
 	ok("E с плодом кормит рыбу: плод потрачен, удочка не закинута", player.inv.count_of(IDs.I.APPLE) == 1
 			and float(pond["fed"]) == Balance.POND_FEED_TIME and rod.fed and rod.cast == WorkRod.Cast.IDLE
-			and note_has("рыбе: смену она растёт вдвое"), "корм %.0f с" % float(pond["fed"]))
+			and note_has("рыбе: день она растёт вдвое"), "корм %.0f с" % float(pond["fed"]))
 	rod.interact(player)
 	ok("сытую рыбу второй раз не кормят — плод цел", player.inv.count_of(IDs.I.APPLE) == 1 and note_has("Рыба сыта")
 			and rod.logic_hint().begins_with("Рыба сыта"), rod.logic_hint())
@@ -288,10 +288,10 @@ func _barrel() -> void:
 			and barrel.logic_hint().begins_with("Бочка копит дождь"), barrel.logic_hint())
 	ok("дождь по краям: в Снегу вдвое, в Адском краю — ничего", RainBarrel.rate(Biomes.SNOW) == RainBarrel.rate(Biomes.MEADOW) * 2.0
 			and RainBarrel.rate(Biomes.HELL) == 0.0 and RainBarrel.rate(Biomes.MEADOW) == Balance.BARREL_PER_SHIFT)
-	barrel._process(Balance.DAY_LENGTH * 1.25 / maxf(0.01, RainBarrel.rate(World.biome)))
-	ok("за смену с небольшим — ведро воды", barrel.buckets() == 1 and barrel.logic_hint() == "[E] — набрать ведро: воды 1 из %d" % Balance.BARREL_CAP,
+	barrel._process(Game.cycle_seconds() * 1.25 / maxf(0.01, RainBarrel.rate(World.biome)))
+	ok("за день с небольшим — ведро воды", barrel.buckets() == 1 and barrel.logic_hint() == "[E] — набрать ведро: воды 1 из %d" % Balance.BARREL_CAP,
 			"%.2f «%s»" % [barrel.water, barrel.logic_hint()])
-	barrel._process(Balance.DAY_LENGTH * 50.0)
+	barrel._process(Game.cycle_seconds() * 50.0)
 	ok("бочка не переполняется", barrel.buckets() == Balance.BARREL_CAP, "%.2f" % barrel.water)
 	_stand(14)
 	player.inv.remove_id(IDs.I.BUCKET, player.inv.count_of(IDs.I.BUCKET))
@@ -316,7 +316,7 @@ func _barrel() -> void:
 	barrel._sky_t = 0.0
 	barrel.water = 0.0
 	await wait(0.3)
-	barrel._process(Balance.DAY_LENGTH * 3.0)
+	barrel._process(Game.cycle_seconds() * 3.0)
 	ok("под крышей бочка пуста и говорит почему", not barrel.sky and barrel.buckets() == 0
 			and barrel.logic_hint() == "Бочке нужно открытое небо" and barrel.status_line().contains("открытое небо"), barrel.logic_hint())
 	World.set_tile(_bx + 15, _row - 4, IDs.T.AIR)

@@ -455,7 +455,7 @@ func _ledger() -> void:
 	ok("строка книги: сколько пришло, откуда и сколько ушло",
 			FarmBoard.led_line(led, "now") == "+%s: прилавок %d, почта 5, рыбалка 1 · зарплата −%d" % [
 			FishPail.fishes(stall_pay + 6), stall_pay, Balance.WORKER_PAY], FarmBoard.led_line(led, "now"))
-	ok("книга — в итоге доски", _summary_text().contains("Эта смена: +") and _summary_text().contains("Прошлая смена: рыбок не пришло"),
+	ok("книга — в итоге доски", _summary_text().contains("Сегодня: +") and _summary_text().contains("Вчера: рыбок не пришло"),
 			_summary_text())
 	# Запись в файл и по сети.
 	var saved: Dictionary = Farm.clean(Farm.state(_uid).duplicate(true))

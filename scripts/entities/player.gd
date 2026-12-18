@@ -3679,6 +3679,8 @@ func _tick_fatigue(dt: float) -> void:
 	if (moving and _key(KEY_SHIFT)) or mining_progress > 0.0 or _chop_t > 0.0 or in_water() \
 			or climbing or _liana_hold or slash_cd > 0.0:
 		gain += Balance.FATIGUE_WORK
+	if Game.play_clock():
+		gain *= Balance.PLAY_FATIGUE_K
 	if Game.is_night():
 		gain *= Balance.FATIGUE_NIGHT_K
 	fatigue = minf(Balance.FATIGUE_MAX, fatigue + gain * WorldPack.fatigue() * Skills.fatigue_k(skills) * dt)
@@ -5411,6 +5413,7 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 		World.set_tile(cell.x, cell.y, tid)
 		# Блок на клетке постройки соседа по миру: он запомнит, чей это блок, и вернёт (ADR-009, § 21).
 		KeeperPost.note_block(cell, tid, self)
+		Game.day_placed += 1
 		_spend_hand()
 		_sfx_here("place", -10.0)
 	elif place.begins_with("machine:"):
@@ -5444,6 +5447,7 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			if ground != IDs.T.AIR:
 				_fx(NetCodec.Fx.CHIP_TILE, World.cell_to_world(cell), ground)
 			_stamp_placed(kind, cell)
+			Game.day_placed += 1
 			_spend_hand()
 			_sfx_here("place_machine", -8.0)
 			if kind == "Pylon":
@@ -5881,6 +5885,7 @@ func _place_sheath(cell: Vector2i, stack: ItemStack) -> void:
 	if not World.set_sheath(cell, code):
 		_notify(DENY_FAR, Color(1.0, 0.6, 0.5))
 		return
+	Game.day_placed += 1
 	_spend_hand()
 	_sfx_here("place", -12.0, 1.2)
 

@@ -148,7 +148,7 @@ func run_client(_i: int) -> void:
 	for s in UI.journal.board["summary"]:
 		text += String(s[0]) + "\n"
 	ok("c0: страница «Хозяйство»: книга смены в итоге", UI.journal.page == JournalPanel.PAGE_FARM
-			and text.contains("Эта смена: +5 рыбок: прилавок 3, рыбалка 2 · зарплата −%d" % Balance.WORKER_PAY), text)
+			and text.contains("Сегодня: +5 рыбок: прилавок 3, рыбалка 2 · зарплата −%d" % Balance.WORKER_PAY), text)
 	await barrier("seen")
 
 	# --- Новая смена.

@@ -295,7 +295,7 @@ func _start_trip() -> void:
 	_make_id = sample
 	_promise(box)
 	trip_cells = Vector2i.ZERO
-	_leave(Balance.BENCH_EVERY)
+	_leave(Balance.WORK_SHORT_JOB if Game.on_paper else Balance.BENCH_EVERY)
 
 
 static func _count_in(chest: Chest, id: int) -> int:

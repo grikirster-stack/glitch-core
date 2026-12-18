@@ -1319,17 +1319,17 @@ static func park_biomes(s: String) -> PackedStringArray:
 
 
 ## Имя файла мира для друга: «Мой_замок.mursave». Запись истории этого мира (copy_day —
-## её смена) зовётся со сменой: «Мой_замок_смена_12.mursave».
+## её смена) зовётся со сменой: «Мой_замок_день_12.mursave».
 static func bundle_file_name(s: String, copy_day: int = -1) -> String:
 	var info: Dictionary = slot_info(s)
 	var base: String = _file_name(String(info.get("title", "")))
 	var day: int = copy_day if copy_day >= 0 else int(info.get("day", 1))
 	if base.replace("_", "") == "":
 		# TRANSLATORS: имя файла мира для друга — без пробелов, слова через подчёркивание
-		base = Tr.s("мир_%d_смена_%d") % [int(info.get("seed", 0)), day]
+		base = Tr.s("мир_%d_день_%d") % [int(info.get("seed", 0)), day]
 	elif copy_day >= 0:
 		# TRANSLATORS: имя файла мира для друга — без пробелов, слова через подчёркивание
-		base = Tr.s("%s_смена_%d") % [base, day]
+		base = Tr.s("%s_день_%d") % [base, day]
 	return "%s.%s" % [base, BUNDLE_EXT]
 
 

@@ -179,7 +179,7 @@ func _fresh() -> void:
 func _new_world() -> void:
 	var main: String = Save.DEFAULT_SLOT
 	var slot: String = _slot(TODAY)
-	# Основной мир игрока: смена 40. Мир дня его не трогает.
+	# Основной мир игрока: день 40. Мир дня его не трогает.
 	Save.slot = main
 	Save.title = ""
 	Save.enter_slot(main)
@@ -237,8 +237,8 @@ func _same_day() -> void:
 	_menu.show_screen("free")
 	var info: Dictionary = MainMenu.daily_info(TODAY)
 	var ses: Dictionary = MainMenu.daily_session(TODAY, info, false)
-	ok("вернулся в тот же день — кнопка называет смену", _menu.daily_button.text == "Мир дня · 13 декабря · смена %d" % DAY
-			and _menu.daily_note.text.contains("продолжишь со смены %d" % DAY) and _menu.daily_note.text.contains("«Загрузить»"),
+	ok("вернулся в тот же день — кнопка называет смену", _menu.daily_button.text == "Мир дня · 13 декабря · день %d" % DAY
+			and _menu.daily_note.text.contains("продолжишь с игрового дня %d" % DAY) and _menu.daily_note.text.contains("«Загрузить»"),
 			"%s | %s" % [_menu.daily_button.text, _menu.daily_note.text])
 	ok("и продолжает мир из файла: сессия грузит слот мира дня, а не начинает новый", ses == {"mode": "single",
 			"seed": 20261213, "hardcore": false, "load": slot} and DailyWorld.new_in(ses) == 0, str(ses))
@@ -263,7 +263,7 @@ func _one_life() -> void:
 			and int(ses["seed"]) == 20261213 and DailyWorld.new_in(ses) == 20261213 and _bytes(slot) == kept, str(ses))
 	_menu.hardcore_box.button_pressed = false
 	ok("«Одна жизнь: нет» — кнопка снова продолжает начатый мир",
-			_menu.daily_button.text == "Мир дня · 13 декабря · смена %d" % DAY, _menu.daily_button.text)
+			_menu.daily_button.text == "Мир дня · 13 декабря · день %d" % DAY, _menu.daily_button.text)
 
 
 # ------------------------------------------------------------------ ЗАВТРА
@@ -291,7 +291,7 @@ func _tomorrow() -> void:
 
 func _foreign() -> void:
 	var slot: String = _slot(NEXT)
-	# Кто-то сохранил под названием мира дня совсем другой мир (номер 777, смена 9).
+	# Кто-то сохранил под названием мира дня совсем другой мир (номер 777, день 9).
 	var file: FileAccess = FileAccess.open(Save.path_for(slot), FileAccess.WRITE)
 	file.store_buffer(Save.encode({"version": Save.VERSION, "seed": 777, "title": DailyWorld.title(NEXT),
 			"game": {"day_number": 9}, "world": {}, "player": {}}))
@@ -335,9 +335,9 @@ func _foreign() -> void:
 	_menu.show_screen("free")
 	ok("мир дня, записанный в другом краю, — тот же мир дня: кнопка называет смену и грузит файл с его сидом",
 			int(away.get("day", 0)) == 6 and int(away.get("home_seed", 0)) == 20261214 and int(away.get("seed", 0)) == 987654
-			and _menu.daily_button.text == "Мир дня · 14 декабря · смена 6" and String(back.get("load", "")) == slot
+			and _menu.daily_button.text == "Мир дня · 14 декабря · день 6" and String(back.get("load", "")) == slot
 			and int(back.get("seed", 0)) == 987654, "%s | %s" % [_menu.daily_button.text, str(back)])
-	ok("в «Загрузить» у него номер мира, а не сид края", MainMenu.save_row_text(away).contains("мир № 20261214 · смена 6"),
+	ok("в «Загрузить» у него номер мира, а не сид края", MainMenu.save_row_text(away).contains("мир № 20261214 · день 6"),
 			MainMenu.save_row_text(away).replace("\n", " | "))
 
 
@@ -456,7 +456,7 @@ func _through_menu(slot: String) -> void:
 	ok("на главном экране «Продолжить» зовёт мир по названию", menu.continue_button.visible
 			and menu.continue_button.text.contains(DailyWorld.title(TODAY)), menu.continue_button.text)
 	menu.free_button.pressed.emit()
-	ok("кнопка «Мир дня» называет смену этого мира", menu.daily_button.text == "Мир дня · 13 декабря · смена %d" % DAY,
+	ok("кнопка «Мир дня» называет смену этого мира", menu.daily_button.text == "Мир дня · 13 декабря · день %d" % DAY,
 			menu.daily_button.text)
 	ok("под кнопкой — что задание дня выполнено", menu.daily_task_note.text.begins_with("Задание дня выполнено: "),
 			menu.daily_task_note.text)
@@ -474,7 +474,7 @@ func _through_menu(slot: String) -> void:
 	await _frames(2)
 	ok("смена и рюкзак — как при сохранении; игра пишется в тот же слот под тем же названием", Game.day_number == DAY
 			and player.inv.count_of(MARK_ID) == marks and Save.slot == slot and Save.title == DailyWorld.title(TODAY),
-			"смена %d, метка %d из %d, слот %s" % [Game.day_number, player.inv.count_of(MARK_ID), marks, Save.slot])
+			"день %d, метка %d из %d, слот %s" % [Game.day_number, player.inv.count_of(MARK_ID), marks, Save.slot])
 	ok("про мир дня второй раз не говорят: это загрузка", not note_has("У всех котиков сегодня") and note_has("Забег загружен"), _notes())
 	ok("задание дня осталось выполненным, и при загрузке об этом сказано", Game.daily_done and Game.daily_key == task_key
 			and note_has("Задание дня выполнено: "), _notes())

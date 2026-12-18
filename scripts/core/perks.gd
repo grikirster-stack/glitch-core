@@ -101,7 +101,7 @@ const LIST: Array = [
 		"icon": IDs.I.BUCKET_FISH},
 	{"id": BELLY, "name": "Сытый животик", "line": "еда лечит в полтора раза сильнее", "icon": IDs.I.PIE},
 	{"id": EYES, "name": "Ночные глаза", "line": "в пещере видит дальше", "icon": IDs.I.LAMP},
-	{"id": LIVES, "name": "Девять жизней", "line": "раз в смену встаёт на лапы после удара, который свалил бы",
+	{"id": LIVES, "name": "Девять жизней", "line": "раз в день встаёт на лапы после удара, который свалил бы",
 		"icon": IDs.I.RAINBOW_CORE},
 	{"id": FIREPROOF, "name": "Огнеупорные усы", "line": "лава жжёт вдвое слабее", "icon": IDs.I.OVEN},
 ]

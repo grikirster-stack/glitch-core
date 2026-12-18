@@ -1211,12 +1211,12 @@ func _menu_load() -> void:
 	Net.session.erase("load")
 	var saved_at: int = Away.stamp_of(Save.path_for(slot))
 	if Save.load_game(slot):
-		print("МЕНЮ: загружено сохранение «%s» (%.1f мс), смена %d" % [slot, Save.last_load_ms,
+		print("МЕНЮ: загружено сохранение «%s» (%.1f мс), день %d" % [slot, Save.last_load_ms,
 				Game.day_number])
 		if Game.creative:
 			Game.notify("Мастерская загружена: всё есть и ничего не грозит.", Color(0.75, 1.0, 0.85))
 		else:
-			Game.notify(tr("Забег загружен: смена %d.") % Game.day_number, Color(0.6, 1.0, 0.75))
+			Game.notify(tr("Забег загружен: день %d.") % Game.day_number, Color(0.6, 1.0, 0.75))
 			DailyTask.announce()   # мир дня: напомнить задание и сколько сделано (ADR-023, § 7)
 		# Пока игрока не было, мир рос (Away): что выросло — карточкой «С возвращением!». F9 сюда
 		# не идёт: там игрок никуда не уходил.

@@ -218,14 +218,14 @@ func _day_yield(_origin: Vector2i) -> void:
 	var step: float = 0.001
 	var t: float = 0.0
 	while t < 1.0:
-		Game.time_of_day = t
+		Game.time_of_day = Game.play_phase(t * Balance.PLAY_CYCLE)
 		if Game.daylight() >= Balance.COLLECTOR_MIN_DAYLIGHT:
-			secs += step * Balance.DAY_LENGTH
+			secs += step * Balance.PLAY_CYCLE
 		t += step
 	Game.time_of_day = 0.30
-	var night: float = Balance.DAY_LENGTH - secs
+	var night: float = Balance.PLAY_CYCLE - secs
 	print("  [замер] коллектор за день: %.1f с белого (порог daylight %.2f, цикл %.0f с)" % [
-			secs, Balance.COLLECTOR_MIN_DAYLIGHT, Balance.DAY_LENGTH])
+			secs, Balance.COLLECTOR_MIN_DAYLIGHT, Balance.PLAY_CYCLE])
 	print("  [замер] ночь без коллектора: %.1f с; накопитель отдаёт не больше %.0f с" % [
 			night, Balance.ACCUMULATOR_CAP])
 	ok("коллектор светит дольше ёмкости накопителя", secs > Balance.ACCUMULATOR_CAP,

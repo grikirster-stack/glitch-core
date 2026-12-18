@@ -1382,7 +1382,7 @@ class Runner extends Node:
 			menu.show_screen("main")
 		else:
 			print("  ПРОПУСК «нет сохранений»: у процесса уже есть слоты %s" % str(had))
-		# Одиночное (сид 4242, смена 3), сетевое (двое, сид 777, смена 5), мусор.
+		# Одиночное (сид 4242, день 3), сетевое (двое, сид 777, день 5), мусор.
 		_write_save(save_s, SAVE_SLOTS[0], {"version": save_s.VERSION, "seed": 4242, "game": {"day_number": 3},
 				"world": {}, "player": {}})
 		_write_save(save_s, SAVE_SLOTS[1], {"version": save_s.VERSION, "seed": 777, "game": {"day_number": 5},
@@ -1425,10 +1425,10 @@ class Runner extends Node:
 		var t_net: String = menu.save_buttons[by_slot.get(SAVE_SLOTS[1], 0)].text
 		var b_bad: Button = menu.save_buttons[by_slot.get(SAVE_SLOTS[2], 0)]
 		_ok("строка одиночного: дата, номер мира, смена, игроки — слова «сид» игрок не видит", t_single.begins_with("Одиночная · ")
-				and t_single.contains("мир № 4242 · смена 3 · игрок 1") and t_single.contains("\n") and not t_single.contains("сид"),
+				and t_single.contains("мир № 4242 · день 3 · игрок 1") and t_single.contains("\n") and not t_single.contains("сид"),
 				t_single.replace("\n", " | "))
 		_ok("строка сетевого: имя игры, номер мира, смена, ники", t_net.begins_with("Сетевая «Экспедиция Аня» · ")
-				and t_net.contains("мир № 777 · смена 5 · игроков 2: Аня, Борис"), t_net.replace("\n", " | "))
+				and t_net.contains("мир № 777 · день 5 · игроков 2: Аня, Борис"), t_net.replace("\n", " | "))
 		_ok("битый файл — тусклая строка с причиной, загрузить её нельзя", b_bad.text.contains("не читается")
 				and not menu.row_loadable(by_slot.get(SAVE_SLOTS[2], 0))
 				and b_bad.get_theme_color("font_color") == mm.DIM_ROW_COLOR, b_bad.text.replace("\n", " | "))
@@ -2396,7 +2396,7 @@ class Runner extends Node:
 				need.x <= float(mm.NET_W) + 0.5 and need.y <= 700.0, "%.0f × %.0f px" % [need.x, need.y])
 		_ok("у мира без истории «Автосохранения» серая", menu.load_copies_button.disabled
 				and menu.load_copies_button.text == "Автосохранения")
-		# Два рассвета (смены 3 и 4), в слоте — смена 5.
+		# Два рассвета (смены 3 и 4), в слоте — день 5.
 		hist.keep(slot, hist.DAWN, 3)
 		body["game"] = {"day_number": 4}
 		_write_save(save_s, slot, body)
@@ -2412,14 +2412,14 @@ class Runner extends Node:
 		var first: String = menu.save_buttons[0].text if not menu.save_buttons.is_empty() else ""
 		_ok("«Автосохранения»: тот же экран, записи этого мира — новые сверху", menu.current_screen == "load"
 				and menu.load_for == "copies" and menu.load_title.text == "Автосохранения «Мой замок»" and menu.saves.size() == 2
-				and first.begins_with("Рассвет смены 4 · ") and first.ends_with("\nавтосохранение")
+				and first.begins_with("Рассвет дня 4 · ") and first.ends_with("\nавтосохранение")
 				and menu.selected_save == 0 and menu.load_go_button.text == "Загрузить", first.replace("\n", " | "))
 		_ok("у записей нет «Принять файл», звёздочки и «Автосохранения»; загрузить, отправить и удалить — можно",
 				not menu.load_import_button.visible and not menu.load_fav_button.visible
 				and not menu.load_copies_button.visible and not menu.load_delete_button.disabled
 				and not menu.load_export_button.disabled and not menu.load_go_button.disabled
 				and menu.load_hint_label.text.contains("До возврата"), menu.load_hint_label.text)
-		_ok("файл записи для друга зовётся со сменой", save_s.bundle_file_name(slot, 4) == "Мой_замок_смена_4.mursave"
+		_ok("файл записи для друга зовётся со сменой", save_s.bundle_file_name(slot, 4) == "Мой_замок_день_4.mursave"
 				and save_s.bundle_file_name(slot) == "Мой_замок.mursave", save_s.bundle_file_name(slot, 4))
 		# Возврат к рассвету смены 3: в слоте — тот мир, прежнее — строкой «До возврата».
 		menu.select_save(1)
@@ -2432,7 +2432,7 @@ class Runner extends Node:
 		_ok("возврат к записи: в слоте мир того рассвета, прежнее — строкой «До возврата»", back_ok
 				and int(save_s.slot_info(slot)["day"]) == 3 and undo_row >= 0 and menu.saves.size() == 3
 				and hist.read(slot, "u5")["main"] == now_bytes
-				and String(menu.save_buttons[maxi(undo_row, 0)].text).begins_with("До возврата, смена 5 · "),
+				and String(menu.save_buttons[maxi(undo_row, 0)].text).begins_with("До возврата, день 5 · "),
 				str(hist.keys(slot)))
 		# «Удалить» запись: первое нажатие спрашивает, другая строка вопрос снимает, второе — удаляет.
 		menu.select_save(undo_row)
@@ -2730,7 +2730,7 @@ class Runner extends Node:
 		var row: String = ServerBrowser.row_text(cli_d.hosts.get(key, {}))
 		_ok("«Обновить» — список заново; другая сборка — с причиной", String(cli_d.hosts.get(key, {}).get("reason",
 				"")).begins_with("другая версия") and row.contains("версия dev") and row.contains("протокол %d"
-				% NetScript.PROTO) and row.contains("2/4") and row.contains("смена 3"), row.replace("\n", " | "))
+				% NetScript.PROTO) and row.contains("2/4") and row.contains("день 3"), row.replace("\n", " | "))
 		host_d.stop()
 		cli_d.stop()
 		host_d.queue_free()
@@ -3101,7 +3101,7 @@ func _check_single(sc: Node) -> void:
 
 
 # ------------------------------------------------------------- «Загрузить» (#132)
-## Мир из меню меняется (смена 3, метка в инвентаре, выкопанный столбик у героя) и
+## Мир из меню меняется (день 3, метка в инвентаре, выкопанный столбик у героя) и
 ## сохраняется в слот F5 — «1» (в тестовом прогоне — файл процесса, TestEnv). Дальше —
 ## меню, тап «Загрузить» → строка → «Загрузить»: мир тот же; затем «Создать игру» →
 ## «Из сохранения…» → «Выбрать» → «Создать» → «Старт»: хост грузит тот же слот.
@@ -3158,8 +3158,8 @@ func _tap_load() -> void:
 	for b in _menu.find_children("*", "Button", true, false):
 		if (b as Button).is_visible_in_tree() and String((b as Button).text).begins_with("Продолжить"):
 			n_cont += 1
-	_ok("«Продолжить» — этот забег (смена 3), одна кнопка, фокус на ней", _menu.continue_button.visible
-			and not _menu.continue_button.disabled and _menu.continue_button.text == "Продолжить · смена 3"
+	_ok("«Продолжить» — этот забег (день 3), одна кнопка, фокус на ней", _menu.continue_button.visible
+			and not _menu.continue_button.disabled and _menu.continue_button.text == "Продолжить · день 3"
 			and String(_menu.continue_info.get("slot", "")) == "1" and n_cont == 1
 			and _menu.get_viewport().gui_get_focus_owner() == _menu.continue_button, _menu.continue_button.text)
 	var page_h: float = (_menu.main_page as Control).get_combined_minimum_size().y
@@ -3181,8 +3181,8 @@ func _tap_load_button() -> void:
 ## Экран «load» свёрстан: строка сохранения и тап по ней.
 func _tap_load_row() -> void:
 	var row: String = _menu.save_buttons[0].text if not _menu.save_buttons.is_empty() else ""
-	_ok("тап «Загрузить» — список, строка сохранения: мир № 4242, смена 3", _menu.current_screen == "load"
-			and _menu.saves.size() == 1 and row.contains("мир № 4242 · смена 3"), row.replace("\n", " | "))
+	_ok("тап «Загрузить» — список, строка сохранения: мир № 4242, день 3", _menu.current_screen == "load"
+			and _menu.saves.size() == 1 and row.contains("мир № 4242 · день 3"), row.replace("\n", " | "))
 	_tap(_menu.save_buttons[0])
 	_ok("тап по строке — выбрана", _menu.selected_save == 0 and _menu.save_buttons[0].button_pressed)
 
@@ -3206,7 +3206,7 @@ func _check_loaded(sc: Node, host: bool) -> void:
 			"сид %d, разных клеток %d" % [int(world.world_seed), diff])
 	_ok("%s: смена и инвентарь из сохранения" % who, int(game.day_number) == int(_saved["day"])
 			and int(pl.inv.count_of(_mark_id)) == int(_saved["mark"]),
-			"смена %d, метка %d" % [int(game.day_number), int(pl.inv.count_of(_mark_id))])
+			"день %d, метка %d" % [int(game.day_number), int(pl.inv.count_of(_mark_id))])
 	if host:
 		_ok("хост: сетевая игра, слот из меню в Net.session[load]", net.is_host()
 				and String(net.session.get("load", "")) == "1")

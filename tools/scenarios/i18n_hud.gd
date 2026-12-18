@@ -35,7 +35,7 @@ func run() -> void:
 	var ru: Dictionary = _snapshot()
 	ok("по-русски строки HUD прежние: кнопка «Забрать», клавиша «ПРОБЕЛ», сутки, карточка рецепта",
 			String(ru["pick"]) == "Забрать: Рычаг" and String(ru["caps"]).contains("ПРОБЕЛ")
-			and String(ru["day"]).contains("Смена") and String(ru["card"]) == "Сделай горелку"
+			and String(ru["day"]).contains("День") and String(ru["card"]) == "Сделай горелку"
 			and String(ru["action"]) == "Рецепт", str(ru))
 	Tr.set_language(EN, false)
 	_tables()
@@ -119,7 +119,7 @@ func _tables() -> void:
 
 func _lines() -> void:
 	var day: String = hud.day_label()
-	ok("верхняя строка суток — «%s»" % day, day.contains("Day %d — " % Game.day_number) and not has_cyrillic(day))
+	ok("верхняя строка суток — «%s»" % day, day == "Day %d" % Game.day_number and not has_cyrillic(day))
 	hud.night_countdown = 40
 	var pc_night: String = hud._countdown_label()
 	UI.touch_on = true

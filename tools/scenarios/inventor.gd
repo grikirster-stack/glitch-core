@@ -43,7 +43,7 @@ func run() -> void:
 	_file(src)
 	ok("файл мира применён", WorldPack.apply_text(src) == "" and WorldPack.has_keeper())
 	ok("в мире без теней рассвет про тени не говорит: «Доброе утро»", is_zero_approx(WorldPack.night_danger())
-			and Tr.shown(Game.dawn_line(3)) == "Смена 3. Доброе утро!", Tr.shown(Game.dawn_line(3)))
+			and Tr.shown(Game.dawn_line(3)) == "День 3. Доброе утро!", Tr.shown(Game.dawn_line(3)))
 	_make(WorldPack.world_seed())
 	await wait(0.4)
 	_post = World.keeper_post()
@@ -430,7 +430,7 @@ func _library() -> void:
 	await wait_until(_calm, WAIT)
 	await wait(1.5)
 	ok("первая смена: всё в порядке, за новое он пока не берётся", _post.lib_n == 0 and _post.lib_day == Game.day_number
-			and not _post.lib_busy and _post.thing_name() == "", "смена %d, отметка %d" % [Game.day_number, _post.lib_day])
+			and not _post.lib_busy and _post.thing_name() == "", "день %d, отметка %d" % [Game.day_number, _post.lib_day])
 	var fixed0: int = _post.fixed
 	var pianos0: int = _chest_count(IDs.I.PIANO)
 	Game.day_number += 1

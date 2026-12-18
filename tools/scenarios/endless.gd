@@ -156,8 +156,8 @@ func _stay() -> void:
 			"цель «%s», площадка %s, доска %s" % [Game.voyage.target, Game.voyage.rocket_cell, Game.voyage.board_cell])
 	if hud != null:
 		hud._compute_tracker()
-	ok("карточка: «Смена %d · Сигнал отправлен»" % Game.day_number,
-			hud != null and hud.tracker_title == "Смена %d · Сигнал отправлен" % Game.day_number,
+	ok("карточка: «День %d · Сигнал отправлен»" % Game.day_number,
+			hud != null and hud.tracker_title == "День %d · Сигнал отправлен" % Game.day_number,
 			hud.tracker_title if hud != null else "нет HUD")
 	_card_after_signal(hud)
 	Game.voyage.visited = visited0
@@ -240,8 +240,8 @@ func _card_after_signal(hud: HUD) -> void:
 	hud._compute_tracker()
 	ok("рассвет прошёл, карточка всё ещё про терминал",
 			Game.day_number == day0 + 1 and hud.card_text == "Прочитай терминал"
-			and hud.tracker_title == "Смена %d · Сигнал отправлен" % Game.day_number,
-			"смена %d → %d, «%s»" % [day0, Game.day_number, hud.card_text])
+			and hud.tracker_title == "День %d · Сигнал отправлен" % Game.day_number,
+			"день %d → %d, «%s»" % [day0, Game.day_number, hud.card_text])
 
 
 ## Цвет, который уже горел: тот же путь, что луч (beam_receive), не голая запись.

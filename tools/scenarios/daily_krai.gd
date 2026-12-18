@@ -241,14 +241,14 @@ func _through_menu() -> void:
 		return
 	await _frames(3)
 	menu.free_button.pressed.emit()
-	ok("кнопка узнаёт начатый мир края и называет смену", menu.daily_button.text == "Мир дня · 19 декабря · смена %d" % DAY
+	ok("кнопка узнаёт начатый мир края и называет смену", menu.daily_button.text == "Мир дня · 19 декабря · день %d" % DAY
 			and not MainMenu.daily_info(SAT).is_empty(), menu.daily_button.text)
 	menu_id = menu.get_instance_id()
 	menu.daily_button.pressed.emit()
 	world_scene = await _game_scene(menu_id)
 	ok("«Мир дня» ещё раз — тот же мир края из файла", world_scene != null and World.biome == Biomes.SNOW
 			and World.world_seed == want_seed and Game.voyage.home_seed == N and Game.day_number == DAY,
-			"край %s, сид %d, дом %d, смена %d" % [World.biome, World.world_seed, Game.voyage.home_seed, Game.day_number])
+			"край %s, сид %d, дом %d, день %d" % [World.biome, World.world_seed, Game.voyage.home_seed, Game.day_number])
 	if world_scene == null:
 		return
 	scene = world_scene

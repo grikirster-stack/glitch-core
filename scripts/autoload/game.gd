@@ -119,7 +119,7 @@ func cycle_clock() -> String:
 
 
 ## Поставить кнопку времени в положение mode. Часы переводятся без рассвета: смены в
-## мастерской не в счёт, «Смена N» и рыбок за ночь здесь нет.
+## мастерской не в счёт, «День N» и рыбок за ночь здесь нет.
 func set_clock(mode: int) -> void:
 	clock_mode = clampi(mode, 0, Creative.CLOCK_TIMES.size() - 1) if creative else Creative.CLOCK_RUN
 	if clock_mode != Creative.CLOCK_RUN:
@@ -281,7 +281,7 @@ func _process(delta: float) -> void:
 		return
 	game_time += delta
 	if not clock_stopped():
-		advance_clock(delta / (DAY_LENGTH * WorldPack.day_length()))
+		advance_clock(clock_step(time_of_day, delta))
 	_tick_cat(delta)
 	_tick_birds()
 	_tick_mobs()
@@ -295,7 +295,7 @@ func _process(delta: float) -> void:
 	# Рыба в озёрах растёт сама (Fishery): раз в две секунды.
 	_waters_t += delta
 	if _waters_t >= 2.0:
-		Fishery.tick(_waters_t)
+		Fishery.tick(_waters_t * DAY_LENGTH / Balance.PLAY_CYCLE if play_clock() else _waters_t)
 		_waters_t = 0.0
 		Farm.publish()
 	World.tick_dawn_regrow()
@@ -307,6 +307,60 @@ func _process(delta: float) -> void:
 		if ore_note != "":
 			notify(ore_note, Away.COLOR, IDs.I.COAL)
 	_tick_objective(delta)
+
+
+## Доли цикла в снимках, сохранениях и кривой освещения остаются прежними.
+## Переводим их в секунды с рассвета и обратно только у границы с часами.
+func play_clock() -> bool:
+	return not creative and not in_mission()
+
+
+func cycle_seconds() -> float:
+	return (Balance.PLAY_CYCLE if play_clock() else DAY_LENGTH) * WorldPack.day_length()
+
+
+func play_elapsed(t: float) -> float:
+	if t < Balance.NIGHT_END or t >= Balance.NIGHT_START:
+		return Balance.PLAY_LIGHT + Balance.PLAY_NIGHT * fposmod(t - Balance.NIGHT_START, 1.0) \
+				/ (1.0 - Balance.NIGHT_START + Balance.NIGHT_END)
+	if t >= Balance.DUSK_START:
+		return Balance.PLAY_DAY + Balance.PLAY_DUSK * inverse_lerp(Balance.DUSK_START, Balance.NIGHT_START, t)
+	return Balance.PLAY_DAY * inverse_lerp(Balance.NIGHT_END, Balance.DUSK_START, t)
+
+
+func play_phase(sec: float) -> float:
+	var t: float = fposmod(sec, Balance.PLAY_CYCLE)
+	if t < Balance.PLAY_DAY:
+		return lerpf(Balance.NIGHT_END, Balance.DUSK_START, t / Balance.PLAY_DAY)
+	if t < Balance.PLAY_LIGHT:
+		return lerpf(Balance.DUSK_START, Balance.NIGHT_START, (t - Balance.PLAY_DAY) / Balance.PLAY_DUSK)
+	return fposmod(lerpf(Balance.NIGHT_START, 1.0 + Balance.NIGHT_END,
+			(t - Balance.PLAY_LIGHT) / Balance.PLAY_NIGHT), 1.0)
+
+
+func seconds_to_dawn() -> float:
+	if play_clock():
+		return (Balance.PLAY_CYCLE - play_elapsed(time_of_day)) * WorldPack.day_length()
+	return fposmod(Balance.NIGHT_END - time_of_day, 1.0) * cycle_seconds()
+
+
+func seconds_to_night() -> float:
+	if play_clock():
+		return (Balance.PLAY_LIGHT - play_elapsed(time_of_day)) * WorldPack.day_length()
+	return (Balance.NIGHT_START - time_of_day) * cycle_seconds()
+
+
+## Один и тот же шаг для хоста и клиента. Переход через сумерки не теряет остаток кадра.
+func clock_step(t: float, delta: float) -> float:
+	var seconds: float = delta / WorldPack.day_length()
+	if not play_clock():
+		return seconds / DAY_LENGTH
+	var whole: float = floorf(seconds / Balance.PLAY_CYCLE)
+	var rest: float = fposmod(seconds, Balance.PLAY_CYCLE)
+	if rest == 0.0:
+		return whole
+	var after: float = play_phase(play_elapsed(t) + rest)
+	return whole + fposmod(after - t, 1.0)
 
 
 ## Сдвинуть часы суток на dt (доля цикла). Рассвет из ночи считает смену и ночь.
@@ -366,12 +420,16 @@ func _dawn_notes(day: int) -> void:
 
 
 # ------------------------------------------------------------ ИТОГ СМЕНЫ (ADR-016, В2)
-## У четырёх минут смены появился конец: на рассвете — строка «За смену: …» с тем, что герой
+## Подводим итоги дня: на рассвете — строка «За смену: …» с тем, что герой
 ## успел, а хозяину — итог хозяйства за смену (Farm.shift_line): рыбки по книге, рекорд и одна
 ## причина недобора. Счёт свой у каждой машины: рыбки — свои (fish_local), выкопанное, сделанное
 ## и тени — у того, кто считает мир.
 
 ## Рыбок своему профилю за эту смену и счётчики забега на её начало.
+## Итог закрытого дня живёт до следующего рассвета или смены мира.
+## Деньги и счётчики не начисляются повторно при показе карточки.
+var day_report: Dictionary = {}
+var day_placed: int = 0
 var shift_fish: int = 0
 var _shift0: Dictionary = {}
 ## Сценарии строку итога не видят, пока сами не попросят (в них рассветы идут пачками).
@@ -381,11 +439,14 @@ const RECORD_COLOR: Color = Color(1.0, 0.85, 0.4)
 
 
 func _shift_marks() -> Dictionary:
-	return {"mined": stats_mined, "ore": stats_ore, "crafted": stats_crafted, "kills": stats_kills}
+	return {"mined": stats_mined, "ore": stats_ore, "crafted": stats_crafted, "kills": stats_kills,
+			"placed": day_placed, "explored": World.explore_cells}
 
 
 ## Начать счёт смены заново (новая игра, загрузка, рассвет).
 func shift_reset() -> void:
+	day_report = {}
+	day_placed = 0
 	shift_fish = 0
 	_shift0 = _shift_marks()
 
@@ -393,7 +454,8 @@ func shift_reset() -> void:
 ## Слова строки итога по счётчикам, в порядке показа.
 const SHIFT_WORDS: Array = [
 	["fish", "рыбок +%d"], ["mined", "выкопано %d"], ["ore", "руды %d"],   # i18n: таблица
-	["crafted", "сделано %d"], ["kills", "теней %d"],   # i18n: таблица
+	["explored", "открыто клеток %d"],   # i18n: таблица
+	["placed", "поставлено %d"], ["crafted", "сделано %d"], ["kills", "теней %d"],   # i18n: таблица
 ]
 
 
@@ -418,20 +480,25 @@ func shift_summary() -> String:
 	var got: Dictionary = shift_counts()
 	var only_dawn: bool = got.size() == 1 and int(got.get("fish", 0)) > 0 and int(got["fish"]) <= FISH_DAWN
 	shift_reset()
-	if got.is_empty() or only_dawn or creative or (scenario_mode and not shift_in_scenario):
+	if creative or (scenario_mode and not shift_in_scenario):
+		return ""
+	if not in_mission():
+		var alive: bool = is_instance_valid(local_player) and not local_player.dead
+		day_report = {"day": day_number - 1, "counts": got, "bonus": FISH_DAWN if alive else 0}
+	if got.is_empty() or only_dawn:
 		return ""
 	var words: PackedStringArray = PackedStringArray()
 	for pair in SHIFT_WORDS:
 		if got.has(pair[0]):
 			words.append(Tr.s(String(pair[1])) % int(got[pair[0]]))
-	var line: String = Tr.s("За смену: %s.") % " · ".join(words)
+	var line: String = Tr.s("За день: %s.") % " · ".join(words)
 	notify(line, SHIFT_COLOR)
 	return line
 
 
 ## Рассвет у того, кто считает мир: вчерашняя смена каждого хозяйства закрыта (рекорд пишется
 ## раньше автосохранения рассвета). Итог — строки хозяевам [герой, строка, цвет]: их говорит
-## _farm_tell после строки «Смена N» и личного итога. Причина недобора почты — до старта ракеты:
+## _farm_tell после строки «День N» и личного итога. Причина недобора почты — до старта ракеты:
 ## она улетит в такте площадки, уже после рассвета (MailPad.short_of).
 func _farm_shifts() -> Array:
 	var out: Array = []
@@ -462,8 +529,8 @@ func dawn_line(day: int) -> String:
 	if creative:
 		return "Утро в мастерской."   # i18n: таблица — строку переводит notify
 	if WorldPack.night_danger() <= 0.0:
-		return Tr.pack("Смена %d. Доброе утро!", [day])
-	return Tr.pack("Смена %d. Тени стали хитрее.", [day])
+		return Tr.pack("День %d. Доброе утро!", [day])
+	return Tr.pack("День %d. Тени стали хитрее.", [day])
 
 
 func is_night() -> bool:
@@ -2960,7 +3027,7 @@ func continue_run() -> void:
 		return
 	signal_sent = true
 	set_state(State.PLAYING)
-	notify(Tr.pack("Остаёмся. Смена %d · сигнал отправлен.", [day_number]), Color(0.4, 1.0, 0.8))
+	notify(Tr.pack("Остаёмся. День %d · сигнал отправлен.", [day_number]), Color(0.4, 1.0, 0.8))
 
 
 ## Попытка запустить ядро (E 3 с). Свободная игра — этапы 1–3 и семь дуг.
@@ -3519,7 +3586,7 @@ func _net_client_process(delta: float) -> void:
 	# Смену, ночь и рассвет клиенту приносит пакет хоста (net_apply_global): свои часы только
 	# идут. Через advance_clock они шли со всем рассветом — и смену клиент слышал дважды: свои
 	# часы пересекают рассвет на полсекунды раньше или позже хоста.
-	time_of_day = fposmod(time_of_day + delta / (DAY_LENGTH * WorldPack.day_length()), 1.0)
+	time_of_day = fposmod(time_of_day + clock_step(time_of_day, delta), 1.0)
 	if relay_active and _relay_hold_ok():   # MP-I (#94): без присмотра отсчёт стоит и здесь
 		relay_timer = maxf(0.0, relay_timer - delta * relay_speed)
 
