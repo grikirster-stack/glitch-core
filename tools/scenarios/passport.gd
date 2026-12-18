@@ -8,7 +8,11 @@ extends ScenarioBase
 ##  * одиночная игра штампа не ставит: «вошёл в мир сервера» — только у клиента;
 ##  * строка над карточками «Наших миров» и дата на штемпеле;
 ##  * карточка мира: у мира со штампом штемпель у правого края — внутри карточки, правее
-##    открытки, надписи до него не доходят; без штампа штемпеля нет.
+##    открытки, надписи до него не доходят; без штампа штемпеля нет;
+##  * звёздочка за помощь соседу (§ 23, «задание хранителя»): ставится только на штамп, один раз;
+##    блоки соседу по хронике считаются за ником — во всех записях, чужие ники и другие события
+##    мимо; одиночная игра звёздочки не ставит; на карточке — звёздочка на кольце штемпеля и
+##    подсказка, за что она.
 
 const TMP: String = "user://passport_scn.cfg"
 const DAY: int = 1765886400   # 16.12.2025, полдень по UTC — дата на штемпеле «16.12»
@@ -23,6 +27,7 @@ func run() -> void:
 	_arrive()
 	_single()
 	_words()
+	_help()
 	await _card()
 	DirAccess.remove_absolute(_path)
 	finish()
@@ -107,6 +112,39 @@ func _words() -> void:
 	ok("дата на штемпеле — день и месяц", Passport.date_text(DAY) == "16.12", Passport.date_text(DAY))
 
 
+# ------------------------------------------------------------------ ПОМОЩЬ СОСЕДУ
+
+func _help() -> void:
+	var cfg: ConfigFile = ConfigFile.new()
+	Profile.fetch(cfg, _path)
+	cfg.set_value(Passport.SECTION, Passport.KEY, {"kosmosklon": DAY})
+	cfg.set_value(Passport.SECTION, Passport.KEY_HELP, {})
+	Profile.store(cfg, _path)
+	ok("звёздочка — только на штамп: без штампа мира её нет", not Passport.help("murgrad", DAY, _path)
+			and Passport.helped(_path).is_empty())
+	var first: bool = Passport.help("kosmosklon", DAY + 60, _path)
+	var again: bool = Passport.help("kosmosklon", DAY + 600, _path)
+	ok("помог соседу «Космосклона» — звёздочка на его штампе, один раз; штампы целы", first and not again
+			and Passport.has_helped("kosmosklon", _path) and int(Passport.helped(_path)["kosmosklon"]) == DAY + 60
+			and Passport.stamps(_path) == {"kosmosklon": DAY} and not Passport.help("", DAY, _path))
+	cfg = ConfigFile.new()
+	Profile.fetch(cfg, _path)
+	cfg.set_value(Passport.SECTION, Passport.KEY_HELP, ["kosmosklon"])
+	Profile.store(cfg, _path)
+	ok("битая запись звёздочек — ни одной, штамп цел", Passport.helped(_path).is_empty() and Passport.has("kosmosklon", _path))
+	var list: Array = [{"b": 1, "e": 1, "who": ["Кира"], "ev": [["gift", "Кира", "", 12], ["gift", "Тим", "", 5], ["in", "Кира", "Мурград", 1]]},
+			{"b": 2, "e": 2, "who": [], "ev": [["gift", "Кира", "", 4], ["jump", "Кира", "", 31]]}, "не запись", {"ev": [["gift"]]}]
+	ok("блоки соседу по хронике — за ником, во всех записях; чужой ник и другие события мимо",
+			Passport.gifts_of(list, "Кира") == 16 and Passport.gifts_of(list, "Тим") == 5 and Passport.gifts_of(list, "Мурка") == 0
+			and Passport.gifts_of(list, "") == 0 and Passport.gifts_of([], "Кира") == 0)
+	ok("слова о звёздочке — в ленту, не длиннее строки HUD", Passport.help_note("Космосклон")
+			== "Звёздочка в паспорт: ты помог соседу мира «Космосклон»" and Passport.help_note("Космосклон").length() <= 56,
+			Passport.help_note("Космосклон"))
+	var before: int = Game.passport_helped
+	Game.passport_help_check()
+	ok("одиночная игра звёздочки не ставит: хроника с хоста — только у клиента", Game.passport_helped == before)
+
+
 # ------------------------------------------------------------------ КАРТОЧКА
 
 func _card() -> void:
@@ -124,4 +162,14 @@ func _card() -> void:
 	var inside: bool = Rect2(Vector2.ZERO, card.size).encloses(r)
 	ok("штемпель — у правого края карточки, правее открытки, целиком на карточке", bare and inside
 			and r.position.x > card.art_rect().end.x + 200.0, "штемпель %s, открытка %s" % [str(r), str(card.art_rect())])
+	var tip0: String = card.tooltip_text
+	card.helped = true
+	await wait(0.1)
+	var star: Vector2 = card.star_center()
+	ok("звёздочка за помощь — на кольце штемпеля справа сверху, на карточке; подсказка говорит, за что она",
+			Rect2(Vector2.ZERO, card.size).has_point(star + Vector2(WorldCard.STAR_R, -WorldCard.STAR_R))
+			and star.x > card.stamp_center().x and star.y < card.stamp_center().y
+			and card.tooltip_text.begins_with(tip0) and card.tooltip_text.contains("помог соседу"), card.tooltip_text)
+	card.helped = false
+	ok("без звёздочки подсказка — снова адрес мира", card.tooltip_text == tip0)
 	card.queue_free()

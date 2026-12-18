@@ -7,7 +7,11 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ##  * вход в мир (NetWorld.joined) ставит штамп и говорит о нём строкой в ленте; повторный вход
 ##    второго штампа не ставит и молчит. Профиль процесса мог остаться от прежнего прогона с тем
 ##    же номером процесса — поэтому клиент стирает паспорт и входит ещё раз;
-##  * у хоста штампа нет: это его мир, он в него не прилетал.
+##  * у хоста штампа нет: это его мир, он в него не прилетал;
+##  * звёздочка за помощь соседу (§ 23): хост записывает в хронику мира, что клиент положил соседу
+##    блоки (то же, что делает сосед, KeeperPost.note_put), — хроника уходит клиенту, и на штампе
+##    «Космосклона» в его паспорте звёздочка, в ленте — строка; вторая помощь второй звёздочки не
+##    ставит. Помощь, записанная до входа, — не его: ник мог быть чужим.
 ## В конце хост возвращает обычный мир.
 
 const FILE: String = "res://worlds/kosmosklon.json"
@@ -36,6 +40,14 @@ func run_host() -> void:
 	await barrier("stamped", 1, 40.0)
 	ok("хост: в своём мире штампа не ставит — паспорт хоста прежний", Passport.stamp_of(ID) == had
 			and Game.passport_stamps == stamped0)
+	# Помощь соседу: в хронику — как это делает сосед, когда герой кладёт в его сундук нужные блоки.
+	var c0: Player = hero_of(0)
+	var nick: String = Chronicle.nick_of(c0) if c0 != null else ""
+	var added: int = Chronicle.gift(nick, 6)
+	ok("хост: помощь клиента соседу записана в хронику мира", nick != "" and added == 6, "«%s», +%d" % [nick, added])
+	await barrier("helped", 1, 40.0)
+	Chronicle.gift(nick, 3)
+	await barrier("helped2", 1, 40.0)
 	await barrier("done", 1, 40.0)
 	await wait_exit([0], 20.0)
 	Net.session["pack"] = ""
@@ -64,6 +76,7 @@ func run_client(i: int) -> void:
 	var cfg: ConfigFile = ConfigFile.new()
 	Profile.fetch(cfg, Profile.default_path())
 	cfg.set_value(Passport.SECTION, Passport.KEY, {})
+	cfg.set_value(Passport.SECTION, Passport.KEY_HELP, {})
 	Profile.store(cfg, Profile.default_path())
 	UI.hud.clear_notes()
 	var n0: int = Game.passport_stamps
@@ -75,6 +88,20 @@ func run_client(i: int) -> void:
 	nw.joined.emit()
 	ok("c%d: вошёл снова — второго штампа нет, время прежнее, в ленте тихо" % i, Game.passport_stamps == n0 + 1
 			and Passport.stamp_of(ID) == t0 and not note_has("в паспорте"))
+	var helped0: int = Game.passport_helped
+	ok("c%d: до помощи звёздочки нет" % i, not Passport.has_helped(ID))
+	UI.hud.clear_notes()
 	await barrier("stamped")
+	var star: bool = await wait_until(func() -> bool: return Passport.has_helped(ID), 8.0)
+	ok("c%d: хост записал помощь соседу — хроника пришла, на штампе «Космосклона» звёздочка, в ленте строка" % i,
+			star and Game.passport_helped == helped0 + 1 and note_has("Звёздочка в паспорт: ты помог соседу мира «Космосклон»"),
+			"звёздочек за игру %d" % Game.passport_helped)
+	UI.hud.clear_notes()
+	var rx0: int = nw.chronicle_rx
+	await barrier("helped")
+	await wait_until(func() -> bool: return nw.chronicle_rx > rx0, 8.0)
+	ok("c%d: помог ещё — хроника пришла, второй звёздочки нет, в ленте тихо" % i, nw.chronicle_rx > rx0
+			and Game.passport_helped == helped0 + 1 and not note_has("Звёздочка"))
+	await barrier("helped2")
 	await barrier("done")
 	finish()

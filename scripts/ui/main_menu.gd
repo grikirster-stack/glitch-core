@@ -2798,9 +2798,12 @@ func show_worlds() -> void:
 ## пока экран был закрыт.
 func _refresh_passport() -> void:
 	var stamps: Dictionary = Passport.stamps(profile_path)
+	var helped: Dictionary = Passport.helped(profile_path)
 	var list: Array = []
 	for c in world_cards:
-		c.stamped_at = int(stamps.get(String(c.world.get("id", "")), 0))
+		var id: String = String(c.world.get("id", ""))
+		c.stamped_at = int(stamps.get(id, 0))
+		c.helped = c.stamped_at > 0 and helped.has(id)   # звёздочка за помощь соседу (ADR-009, К6)
 		list.append(c.world)
 	worlds_passport.text = Passport.line(Passport.count_in(list, profile_path), list.size())
 

@@ -14,7 +14,8 @@ extends SceneTree
 ## рубиновая; --fish=N — столько рыбок в кошельке; --offer=цвет — выбрать цвет палитры и нажать
 ## блёстку: под котиком — вопрос про его нитку.
 ## --stamps=id,id — штампы паспорта (#1346) для экрана «Наши миры» (--screen=worlds): миры с
-## этими id уже со штемпелем, а пробы серверов в кадр не ходят — карточки «спрашиваю…».
+## этими id уже со штемпелем, а пробы серверов в кадр не ходят — карточки «спрашиваю…»;
+## --helped=id,id — у этих миров на штемпеле звёздочка за помощь соседу (§ 23).
 ## --hat (с --atelier) — шапка (ADR-010, А4): в профиле корона из схем шапок, катушек хватает и на неё;
 ## экран ателье открыт на холсте шапки.
 ## --date=ГГГГ-ММ-ДД — какой сегодня день (кнопка «Мир дня» экрана free, docs/adr/0023-daily-world.md);
@@ -35,8 +36,9 @@ var _outfits: int = 1
 var _shine: int = 0
 var _fish: int = 0
 var _offer: int = -1
-## Штампы паспорта (--stamps=id,id): миры, где котик уже был.
+## Штампы паспорта (--stamps=id,id): миры, где котик уже был; --helped=id,id — где помог соседу.
 var _stamps: PackedStringArray = PackedStringArray()
+var _helped: PackedStringArray = PackedStringArray()
 ## Шапка (--hat, с --atelier): корона в профиле, ателье — на холсте шапки.
 var _hat: bool = false
 var _daily: int = 0
@@ -64,6 +66,8 @@ func _initialize() -> void:
 			_atelier = int(a.substr(10))
 		elif a.begins_with("--stamps="):
 			_stamps = a.substr(9).split(",", false)
+		elif a.begins_with("--helped="):
+			_helped = a.substr(9).split(",", false)
 		elif a.begins_with("--outfits="):
 			_outfits = clampi(int(a.substr(10)), 1, Atelier.OUTFITS)
 		elif a.begins_with("--shine="):
@@ -125,6 +129,8 @@ func _process(_delta: float) -> bool:
 			for id in _stamps:
 				Passport.stamp(id, day, String(_menu.get("profile_path")))
 				day += 86400
+			for id in _helped:
+				Passport.help(id, day, String(_menu.get("profile_path")))
 			for p in _menu.get("world_probes"):
 				p.cancel()
 			_menu.call("_refresh_passport")

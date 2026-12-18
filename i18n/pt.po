@@ -8540,6 +8540,10 @@ msgid "синих"
 msgstr "azuis"
 
 #: scripts/core/passport.gd
+msgid "Звёздочка в паспорт: ты помог соседу мира «{title}»"
+msgstr "Uma estrela no passaporte: você ajudou o vizinho de “{title}”"
+
+#: scripts/core/passport.gd
 msgid "Паспорт полон: штампы всех миров — {n} из {all}!"
 msgstr "Passaporte completo: carimbos de todos os mundos — {n} de {all}!"
 
@@ -20093,6 +20097,10 @@ msgstr "construir"
 #: scripts/ui/touch_controls.gd
 msgid "чат"
 msgstr "chat"
+
+#: scripts/ui/world_card.gd
+msgid "Звёздочка на штампе: ты помог соседу этого мира"
+msgstr "A estrela no carimbo: você ajudou o vizinho deste mundo"
 
 #: scripts/world/beams.gd
 msgid "Белый"

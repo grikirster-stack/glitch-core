@@ -318,9 +318,23 @@ class Runner extends Node:
 				and Rect2(Vector2.ZERO, cards[kosmo].size).encloses(cards[kosmo].stamp_rect())
 				and (menu.screens["worlds"] as Control).get_combined_minimum_size().y <= 700.0,
 				"%s, %.0f px" % [menu.worlds_passport.text, (menu.screens["worlds"] as Control).get_combined_minimum_size().y])
+		# Звёздочка за помощь соседу (§ 23): на штампе «Космосклона», подсказка карточки — за что она.
+		var no_star: bool = not bool(cards[kosmo].helped)
+		Passport.help("kosmosklon", 1765886460, path)
+		menu._refresh_passport()
+		var others_plain: bool = true
+		for i in cards.size():
+			if i != kosmo:
+				others_plain = others_plain and not bool(cards[i].helped)
+		_ok("помог соседу «Космосклона» — звёздочка на его штемпеле, у других нет; подсказка карточки говорит, за что она",
+				no_star and bool(cards[kosmo].helped) and others_plain
+				and String(cards[kosmo].tooltip_text).contains("ты помог соседу этого мира")
+				and Rect2(Vector2.ZERO, cards[kosmo].size).has_point(cards[kosmo].star_center()),
+				String(cards[kosmo].tooltip_text))
 		var cfg: ConfigFile = ConfigFile.new()
 		Profile.fetch(cfg, path)
 		cfg.set_value(Passport.SECTION, Passport.KEY, {})
+		cfg.set_value(Passport.SECTION, Passport.KEY_HELP, {})
 		Profile.store(cfg, path)
 		menu._refresh_passport()
 		for i in cards.size():
