@@ -1742,7 +1742,10 @@ func _store_item_card(item: int, at: Vector2, title: String) -> Dictionary:
 		var hint := Tr.s("Сруби дерево и подбери брёвна")
 		if tree != null and tree.kind == "mushroom":
 			hint = Tr.s("Сруби гигантский гриб и подбери брёвна")
-		if tree != null and tree.global_position.distance_to(p.global_position) <= Player.CHOP_REACH:
+		# Как рубить — пока герой не срубил первое дерево (#1475): у знающего карточка не мигает
+		# у каждого ствола (запись прогона ребёнка: пятьдесят смен за одиннадцать минут).
+		if tree != null and int(p.trees_chopped) == 0 \
+				and tree.global_position.distance_to(p.global_position) <= Player.CHOP_REACH:
 			# Целой фразой: где держать — на стволе или на грибе — по-разному на каждом языке.
 			var mushroom: bool = tree.kind == "mushroom"
 			if UI.touch_on:

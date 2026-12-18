@@ -5850,6 +5850,8 @@ func _shape_snow(cell: Vector2i) -> void:
 ## Рубка растения ЛКМ: держишь — копится, дорубил — Game.chop_plant (на хосте).
 var _chop_t: float = 0.0
 var _chop_i: int = -1
+## Сколько раз этот герой дорубил растение за игру: карточка учит рубить, пока это 0 (#1475).
+var trees_chopped: int = 0
 
 
 func _chop_plant(mouse: Vector2, dt: float) -> bool:
@@ -5872,6 +5874,7 @@ func _chop_plant(mouse: Vector2, dt: float) -> bool:
 	if _chop_t >= chop_need:
 		_chop_t = 0.0
 		mining_progress = 0.0
+		trees_chopped += 1
 		var line: String = Game.chop_plant(self, pl.index)
 		if line != "":
 			_notify(line, Color(0.85, 1.0, 0.75))
