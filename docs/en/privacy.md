@@ -38,7 +38,8 @@ it too — see the table at the end.
 | The list of players you asked to "mute" | These are tags issued by the server, and nicknames. A tag doesn't tell you who the player is |
 | Addresses of games you have joined | The "Recent addresses" list |
 | The list of our worlds with their addresses | So the "Our Worlds" cards show up right away, before the network answers |
-| Playtest recording — only if it was turned on in the settings | An adult reads where the child got stuck. The file stays on the device |
+| Playtest recording — only if it was turned on in the settings: goals, idle time, deaths, and in the diary what the child did (dug, built, crafted, who they talked to, which windows they opened), where they went, and a map of the path. No chat text and no nickname | An adult reads where the child got stuck and what they enjoy. The file stays on the device; on a phone the “Copy the latest recording” button puts the text on the clipboard, and the adult sends it on themselves |
+| Session diary on a dedicated server: nickname, a player tag (a hash of the uid; the uid itself is not stored), world, join and leave time, what the player did and where, who they talked to, deaths. No chat text. The server flag `--diary=off` turns it off | The server owner sees what the children do in the world and gets game metrics (`tools/server/diary_report.py`). The file stays on the server and rotates to `.old` after 2 MB; it is not sent anywhere |
 | Phone calls — only if they were turned on: whether they are on, which things the game has already called about and which notifications are scheduled | The game calls you about something you started (the worm got hungry, a flower opened) — once a day, after school and before evening. The game schedules the notification itself on the phone, without a server; to turn it off — "Settings" or the phone's settings |
 
 All of this is erased together with the game or its data. It goes nowhere except in the cases
@@ -154,5 +155,6 @@ page has the same table, and the test compares them.
 | The model gets the text after the filter, players are «И1», «И2» | `tools/server/moderator.py` (`label_lines`, `build_messages`, `line_messages`, `retell_messages`) |
 | A retelling has only the line's own words | `tools/server/moderator.py` (`retell`), `scripts/core/cat_retell.gd` (`fix`) |
 | Moderator records and reports — 30 days | `tools/server/moderator.py` (`prune_journal`); the world also erases reports and its own decision log — `scripts/net/chat_watch.gd` (`prune_old`) |
-| Playtest recording — a file on the device | `scripts/core/playtest_log.gd` |
+| Playtest recording — a file on the device | `scripts/core/playtest_log.gd`, diary — `scripts/core/play_diary.gd` |
+| Session diary — a file on the server, no chat and no uid, `--diary=off` turns it off | `scripts/net/server_diary.gd` |
 | The game schedules notifications itself on the device, and only when calls are on | `scripts/core/phone_calls.gd` (`leaving`, `set_on`) |
