@@ -159,6 +159,7 @@ func _start() -> void:
 	# Навыки котика (Skills) — из профиля. Сценарии и автотест — без них: прокачка игрока
 	# не должна менять замеры.
 	Game.bag_limit = scenarios.is_empty() and not _args.has("--test") and not _net.has("scenario")
+	FashionShow.reset()   # показ в Мурграде (ADR-010, А5): мир новый — его жители наряда ещё не видели
 	if Game.bag_limit:
 		player.apply_skills(Skills.load_profile())
 		# Свой рисунок из ателье (ADR-010) — тоже из профиля и тоже не в проверках: рисунок

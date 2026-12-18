@@ -126,6 +126,20 @@ const GUIDES: Array = [
 	{"name": "котик", "rows": ["5......5", "55....55", "55555555", "52555525", "555dd555", ".555555.", "..5555.."]},
 	{"name": "улыбка", "rows": [".666666.", "66266266", "66666666", "66666666", "64666646", "66444466", ".666666."]},
 ]
+## Наряды мира (ADR-010, А5, § 7г; #1361): схема края, которую открывает показ в Мурграде этого
+## края — все его жители увидели наряд за одну смену (FashionShow). Край → схема, как в GUIDES.
+## Своим номером в GUIDES они не идут: тот список — общий для всех и в файле мира (keeper.patches).
+# i18n: таблица
+const WORLD_GUIDES: Dictionary = {
+	"meadow": {"name": "домик", "rows": ["...44...", "..4444..", ".444444.", "44444444", ".1a11a1.", ".111e11.", ".111e11."]},
+	"snow": {"name": "снежинка", "rows": ["a..aa..a", ".a.aa.a.", "..aaaa..", "aaa11aaa", "..aaaa..", ".a.aa.a.", "a..aa..a"]},
+	"mushroom": {"name": "грибок", "rows": ["..4444..", ".414414.", "44444444", "41444414", "..ffff..", "..ffff..", "..ffff.."]},
+	"city": {"name": "часы", "rows": ["..3333..", ".311113.", "31121113", "31122213", "31111113", ".311113.", "..3333.."]},
+	"mountains": {"name": "горы", "rows": ["...1....", "..131.1.", ".3333131", "33333333", "88333388", "88888888", "88888888"]},
+	"hell": {"name": "огонёк", "rows": ["...4....", "..44.4..", ".4454.4.", ".455544.", "44566544", "45666654", ".456654."]},
+	"forest": {"name": "ёлочка", "rows": ["...88...", "..8888..", "...88...", ".888888.", "..8888..", "88888888", "...ee..."]},
+	"bones": {"name": "косточка", "rows": ["........", "11....11", "11111111", "11111111", "11....11", "........", "........"]},
+}
 ## Раздел профиля.
 const SECTION: String = "atelier"
 const HEX: String = "0123456789abcdef"
@@ -186,16 +200,58 @@ static func guide_title(k: int) -> String:
 
 ## Клетки схемы k: тот же холст, что у рисунка. Нет такой схемы — пустой холст.
 static func guide_cells(k: int) -> PackedByteArray:
-	var out: PackedByteArray = blank()
 	if k < 0 or k >= GUIDES.size():
-		return out
-	var rows: Array = GUIDES[k]["rows"]
+		return blank()
+	return cells_of_guide(GUIDES[k])
+
+
+## Клетки схемы g ({name, rows}, как в GUIDES и WORLD_GUIDES).
+static func cells_of_guide(g: Dictionary) -> PackedByteArray:
+	var out: PackedByteArray = blank()
+	var rows: Array = g.get("rows", [])
 	for y in mini(rows.size(), H):
 		var row: String = String(rows[y])
 		for x in mini(row.length(), W):
 			var v: int = HEX.find(row[x])
 			if v > 0:
 				out[y * W + x] = v
+	return out
+
+
+## Наряды мира, открытые показом (края по порядку WORLD_GUIDES): профиль, [atelier] world_guides.
+static func world_guides(path: String = "") -> Array:
+	var cfg: ConfigFile = ConfigFile.new()
+	if Profile.fetch(cfg, _path(path)) != OK:
+		return []
+	var v: Variant = cfg.get_value(SECTION, "world_guides", [])
+	var have: Array = v if v is Array else []
+	var out: Array = []
+	for biome in WORLD_GUIDES:
+		if have.has(biome):
+			out.append(biome)
+	return out
+
+
+## Открыть наряд мира края biome. true — новый; false — уже был (или такого края нет).
+static func unlock_world_guide(biome: String, path: String = "") -> bool:
+	if not WORLD_GUIDES.has(biome):
+		return false
+	var have: Array = world_guides(path)
+	if have.has(biome):
+		return false
+	have.append(biome)
+	var cfg: ConfigFile = ConfigFile.new()
+	Profile.fetch(cfg, _path(path))
+	cfg.set_value(SECTION, "world_guides", have)
+	Profile.store(cfg, _path(path))
+	return true
+
+
+## Схемы для меню ателье: свои (GUIDES) и наряды мира, которые открыл показ, — по порядку краёв.
+static func menu_guides(path: String = "") -> Array:
+	var out: Array = GUIDES.duplicate()
+	for biome in world_guides(path):
+		out.append(WORLD_GUIDES[biome])
 	return out
 
 

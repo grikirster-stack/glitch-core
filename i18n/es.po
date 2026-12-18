@@ -5438,6 +5438,18 @@ msgid "голубой"
 msgstr "celeste"
 
 #: scripts/core/atelier.gd
+msgid "горы"
+msgstr "montañas"
+
+#: scripts/core/atelier.gd
+msgid "грибок"
+msgstr "setita"
+
+#: scripts/core/atelier.gd
+msgid "домик"
+msgstr "casita"
+
+#: scripts/core/atelier.gd
 msgid "жёлтая"
 msgstr "amarillo"
 
@@ -5480,6 +5492,10 @@ msgid "корона"
 msgstr "corona"
 
 #: scripts/core/atelier.gd
+msgid "косточка"
+msgstr "huesito"
+
+#: scripts/core/atelier.gd
 #: scripts/ui/clockwork_panel.gd
 #: scripts/ui/scheme_book.gd
 #: scripts/world/graves.gd
@@ -5507,6 +5523,10 @@ msgstr "goma"
 #: scripts/core/atelier.gd
 msgid "молния"
 msgstr "relámpago"
+
+#: scripts/core/atelier.gd
+msgid "огонёк"
+msgstr "llamita"
 
 #: scripts/core/atelier.gd
 msgid "оранжевый"
@@ -5570,6 +5590,10 @@ msgid "синяя"
 msgstr "azul"
 
 #: scripts/core/atelier.gd
+msgid "снежинка"
+msgstr "copo de nieve"
+
+#: scripts/core/atelier.gd
 msgid "улыбка"
 msgstr "sonrisa"
 
@@ -5586,8 +5610,16 @@ msgid "цветочек"
 msgstr "florecita"
 
 #: scripts/core/atelier.gd
+msgid "часы"
+msgstr "reloj"
+
+#: scripts/core/atelier.gd
 msgid "чёрный"
 msgstr "negro"
+
+#: scripts/core/atelier.gd
+msgid "ёлочка"
+msgstr "abetito"
 
 #: scripts/core/avatar.gd
 msgid "Антенна"
@@ -6706,6 +6738,46 @@ msgstr "Semillas: la plantas y el árbol ya ha crecido"
 #: scripts/ui/main_menu.gd
 msgid "Старт"
 msgstr "Inicio"
+
+#: scripts/core/fashion_show.gd
+msgid "{name}: «Спасибо за показ!» Видели {n} из {all}"
+msgstr "{name}: «¡Gracias por el desfile!» Lo vieron {n} de {all}"
+
+#: scripts/core/fashion_show.gd
+msgid "{name}: «Спасибо!» Наряд видел весь Мурград"
+msgstr "{name}: «¡Gracias!» Todo Murgrad vio tu conjunto"
+
+#: scripts/core/fashion_show.gd
+msgid "Бип-мяу! На моей звезде такого нет. Спасибо, что показал!"
+msgstr "¡Bip-miau! En mi estrella no hay nada así. ¡Gracias por enseñármelo!"
+
+#: scripts/core/fashion_show.gd
+msgid "Звёзды так не сияют, как твой наряд! Спасибо!"
+msgstr "¡Ni las estrellas brillan como tu conjunto! ¡Gracias!"
+
+#: scripts/core/fashion_show.gd
+msgid "Клац! Красота, как из кузни. Спасибо, что показал!"
+msgstr "¡Clanc! Precioso, como recién salido de la forja. ¡Gracias por enseñármelo!"
+
+#: scripts/core/fashion_show.gd
+msgid "Мур-мур, как цветочек! Спасибо, что показал!"
+msgstr "¡Mur-mur, como una florecita! ¡Gracias por enseñármelo!"
+
+#: scripts/core/fashion_show.gd
+msgid "Наряд мира «{name}» у тебя уже есть"
+msgstr "Ya tienes el conjunto del mundo «{name}»"
+
+#: scripts/core/fashion_show.gd
+msgid "Наряд мира «{name}» — в ателье, среди схем"
+msgstr "Conjunto del mundo «{name}»: ya en el Costurero"
+
+#: scripts/core/fashion_show.gd
+msgid "Ой, какой наряд! Сама бы такой вышила. Спасибо, что показал!"
+msgstr "¡Ay, qué conjunto! Yo misma bordaría uno así. ¡Gracias por enseñármelo!"
+
+#: scripts/core/fashion_show.gd
+msgid "Тс-с… вот это узор! В пещерах такого не видал. Спасибо!"
+msgstr "Chis… ¡qué dibujo! Nunca vi algo así en las cuevas. ¡Gracias!"
 
 #: scripts/core/herbarium.gd
 msgid "В гербарии света новый цветок: {name}. Собрано {n} из {all}."
@@ -17794,6 +17866,10 @@ msgstr "IPv6 no es compatible: escribe una dirección IPv4 o %s"
 #: scripts/ui/main_menu.gd
 msgid "«Загрузить» вернёт мир к выбранной записи. Нынешний останется строкой «До возврата»."
 msgstr "«Cargar» devuelve el mundo a la entrada elegida. La actual se queda como entrada «Antes de volver»."
+
+#: scripts/ui/main_menu.gd
+msgid "«Спасибо» за показы в Мурграде: %d"
+msgstr "«Gracias» por tus desfiles en Murgrad: %d"
 
 #: scripts/ui/main_menu.gd
 msgid "А грубые слова чат сам превращает в «мяу» и «мур»."

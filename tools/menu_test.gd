@@ -1662,6 +1662,38 @@ class Runner extends Node:
 		_ok("схемы листаются по кругу и возвращаются к «Вышить по схеме»: %d схем" % int(atelier.guide_count()),
 				seen.size() == int(atelier.guide_count()) and seen[-1] == "Вышить по схеме" and seen[0] == "Схема: звезда"
 				and (ed.guide as PackedByteArray).is_empty() and atelier.read(path) == heart, str(seen))
+		# Показ в Мурграде (ADR-010, А5, § 7г): открытый наряд мира — в том же списке, после своих схем.
+		atelier.unlock_world_guide("snow", path)
+		menu.show_atelier()
+		var snow: Array = []
+		for k in int(atelier.guide_count()) + 1:
+			gb.pressed.emit()
+			snow.append(gb.text)
+		var snow_canvas: PackedByteArray = (ed.guide as PackedByteArray).duplicate()
+		gb.pressed.emit()
+		var snow_guide: PackedByteArray = atelier.cells_of_guide(atelier.WORLD_GUIDES["snow"])
+		_ok("наряд мира «снежинка», открытый показом, — в списке схем после своих, точки канвы — его", snow.size() == 10
+				and snow[-1] == "Схема: снежинка" and snow[-2] == "Схема: улыбка" and gb.text == "Вышить по схеме"
+				and snow_canvas == snow_guide and atelier.used(snow_guide) > 0 and (ed.guide as PackedByteArray).is_empty(),
+				str(snow))
+		# «Спасибо» жителей за показы — счёт модельера: в строке слов ателье, когда сказать больше
+		# нечего; на катушку рыбок не хватает — важнее сказать, откуда рыбки.
+		var shows: GDScript = load("res://scripts/core/fashion_show.gd")
+		shows.add_thanks(7, path)
+		menu.show_atelier()
+		var poor_note: String = menu.atelier_note_label.text
+		Profile.add_fish(100, path)
+		menu.show_atelier()
+		var thanks_note: String = menu.atelier_note_label.text
+		Profile.spend_fish(100, path)
+		_ok("«спасибо» за показы из профиля — в строке слов ателье, когда сказать больше нечего; без рыбок на катушку — откуда рыбки",
+				thanks_note == "«Спасибо» за показы в Мурграде: 7" and poor_note == "Рыбки дают за задания котиков, птиц и ночи."
+				and Profile.read_fish(path) == 5, "%s · %s" % [poor_note, thanks_note])
+		var shows_cfg: ConfigFile = ConfigFile.new()
+		Profile.fetch(shows_cfg, path)
+		shows_cfg.erase_section_key("atelier", "thanks")
+		Profile.store(shows_cfg, path)
+		menu.show_atelier()
 		menu.atelier_clear_button.pressed.emit()
 		menu.atelier_clear_button.pressed.emit()
 		# Нитки света (ADR-018 § 4.9): их вшивают в мире за лепестки, ателье показывает, какие цвета

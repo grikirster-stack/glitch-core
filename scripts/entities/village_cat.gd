@@ -100,7 +100,31 @@ func _process(delta: float) -> void:
 		var inv: Inventory = hero.inv if hero != null and is_instance_valid(hero) else null
 		marker = Village.marker(Game.village, index, inv)
 		_kitten_talk()
+		_outfit_notice(hero, hp)
 	queue_redraw()
+
+
+## Показ в Мурграде (ADR-010, А5, § 7г; #1361): герой в наряде рядом — житель замечает наряд,
+## хвалит его облачком и говорит «спасибо» (раз в смену, FashionShow). Все жители Мурграда
+## увидели наряд за смену — наряд мира: схема этого края открывается в ателье. В мастерской
+## показа нет: там до любого жителя долететь — не показ.
+func _outfit_notice(hero, hp: Vector2) -> void:
+	if hero == null or not is_instance_valid(hero) or _at_home_inside or Game.creative or not hp.is_finite():
+		return
+	if hp.distance_to(global_position) > FashionShow.SEE:
+		return
+	if not FashionShow.notice(index, hero.get("chest"), Game.day_number):
+		return
+	say(FashionShow.praise(index))
+	FashionShow.add_thanks(1)
+	var all: int = FashionShow.audience(World.village_npcs)
+	var n: int = FashionShow.seen_on(Game.day_number)
+	Game.notify(FashionShow.thanks_note(Village.shown_name(index), n, all), Color(1.0, 0.85, 0.95))
+	if n >= all:
+		var fresh: bool = Atelier.unlock_world_guide(Village.biome)
+		Game.notify(FashionShow.world_note(Village.biome, fresh), Color(1.0, 0.9, 0.6))
+		if fresh:
+			Sfx.play("fanfare", -6.0)
 
 
 ## Мышка рядом (герой выпил мышиное зелье, ADR-029, § 11): житель её замечает — он же котик.
