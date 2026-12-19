@@ -573,7 +573,7 @@ func logic_hint() -> String:
 func pickup_denied_for(hero) -> String:
 	if owner_uid >= 0 and hero != null and is_instance_valid(hero) and not mine(hero):
 		return Tr.pack("Это копилка котика %s", [owner_nick if owner_nick != "" else Tr.word("другого игрока")])
-	return ""
+	return super(hero)
 
 
 func _return_fish(hero) -> void:

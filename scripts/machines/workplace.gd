@@ -1061,7 +1061,7 @@ func why_short() -> String:
 func pickup_denied_for(hero) -> String:
 	if worker > 0 and owner_uid >= 0 and hero != null and is_instance_valid(hero) and not mine(hero):
 		return Tr.pack("Это рабочее место котика %s", [owner_nick if owner_nick != "" else Tr.word("другого игрока")])
-	return ""
+	return super(hero)
 
 
 func _on_destroyed() -> void:

@@ -202,11 +202,13 @@ func touch_hint() -> String:
 	return tr("[E] — %s %s") % [Tr.lower(Tr.s(DB.item_name(id))), cost]
 
 
-## Чужой прокат не забрать, пока его хозяин в игре; ничей — можно.
+## Чужой прокат не забрать, пока его хозяин в игре; ничей — можно. На выделенном сервере ничей
+## прокат снимает только тот, кто его поставил (MachineBase.pickup_denied_for, Ф5): занять его
+## можно, а унести — нет.
 func pickup_denied_for(hero) -> String:
 	if not vacant() and not mine(hero):
 		return Tr.pack("Это прокат котика %s", [owner_nick if owner_nick != "" else Tr.word("другого игрока")])
-	return ""
+	return super(hero)
 
 
 ## «3 рыбки», «5 рыбок»; acc — после «за» («за 1 рыбку»).

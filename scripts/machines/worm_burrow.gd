@@ -841,8 +841,9 @@ static func wait_hint(who: String, reason: int, gear_layer: int) -> String:
 
 
 ## Нору с червём не забрать: сначала переезд.
-func pickup_denied_for(_hero) -> String:
-	return Tr.pack("В норе живёт %s. Позови его в другую нору — тогда эту можно забрать.", [worm_word()]) if has_worm else ""
+func pickup_denied_for(hero) -> String:
+	return Tr.pack("В норе живёт %s. Позови его в другую нору — тогда эту можно забрать.", [worm_word()]) if has_worm \
+			else super(hero)
 
 
 ## Червя в норе не достать: тени и налёт её не ломают.

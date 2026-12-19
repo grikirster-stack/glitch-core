@@ -14497,12 +14497,20 @@ msgid "Через {n} {days} он станет общим."
 msgstr "In {n} {days} it becomes shared."
 
 #: scripts/net/net_lapse.gd
+msgid "Через {n} {days} она станет общей."
+msgstr "In {n} {days} it becomes shared."
+
+#: scripts/net/net_lapse.gd
 msgid "Эта вещь ждёт хозяина: взять её может только он."
 msgstr "This item is waiting for its owner: only they can take it."
 
 #: scripts/net/net_lapse.gd
 msgid "Эта вещь — из хозяйства котика %s: она ждёт его, взять её может только он."
 msgstr "This item is from %s's farm: it is waiting for them, and only they can take it."
+
+#: scripts/net/net_lapse.gd
+msgid "Это постройка котика %s: забрать её может только он."
+msgstr "This was built by %s: only they can take it away."
 
 #: scripts/net/net_lapse.gd
 msgid "Это пруд котика %s, а его сейчас нет в мире: рыбачить здесь можно, когда он вернётся."
@@ -14515,6 +14523,10 @@ msgstr "This chest belongs to %s"
 #: scripts/net/net_lapse.gd
 msgid "Это сундук котика %s, а его сейчас нет в мире"
 msgstr "This chest belongs to %s, who is not in the world right now"
+
+#: scripts/net/net_lapse.gd
+msgid "Это чужая постройка: забрать её может только хозяин."
+msgstr "Someone else built this: only its owner can take it away."
 
 #: scripts/net/net_lapse.gd
 msgid "Это чужой сундук"

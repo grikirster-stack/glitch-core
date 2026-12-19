@@ -14497,12 +14497,20 @@ msgid "Через {n} {days} он станет общим."
 msgstr "{n} {days} sonra ortak olacak."
 
 #: scripts/net/net_lapse.gd
+msgid "Через {n} {days} она станет общей."
+msgstr "{n} {days} sonra ortak olacak."
+
+#: scripts/net/net_lapse.gd
 msgid "Эта вещь ждёт хозяина: взять её может только он."
 msgstr "Bu eşya sahibini bekliyor: yalnızca o alabilir."
 
 #: scripts/net/net_lapse.gd
 msgid "Эта вещь — из хозяйства котика %s: она ждёт его, взять её может только он."
 msgstr "Bu eşya %s adlı kedinin çiftliğinden: onu bekliyor, yalnızca o alabilir."
+
+#: scripts/net/net_lapse.gd
+msgid "Это постройка котика %s: забрать её может только он."
+msgstr "Bu, %s adlı kedinin yapısı: yalnızca o alabilir."
 
 #: scripts/net/net_lapse.gd
 msgid "Это пруд котика %s, а его сейчас нет в мире: рыбачить здесь можно, когда он вернётся."
@@ -14515,6 +14523,10 @@ msgstr "Bu sandık %s adlı kedinin"
 #: scripts/net/net_lapse.gd
 msgid "Это сундук котика %s, а его сейчас нет в мире"
 msgstr "Bu sandık %s adlı kedinin, kendisi şu an dünyada değil"
+
+#: scripts/net/net_lapse.gd
+msgid "Это чужая постройка: забрать её может только хозяин."
+msgstr "Bu başka bir oyuncunun yapısı: yalnızca sahibi alabilir."
 
 #: scripts/net/net_lapse.gd
 msgid "Это чужой сундук"

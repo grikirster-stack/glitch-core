@@ -27,8 +27,8 @@ func _init() -> void:
 	z_index = 3
 
 
-func pickup_denied_for(_hero) -> String:
-	return "Это доска порта: она общая, её не забрать" if port.x >= 0 else ""   # i18n: таблица
+func pickup_denied_for(hero) -> String:
+	return "Это доска порта: она общая, её не забрать" if port.x >= 0 else super(hero)   # i18n: таблица
 
 
 ## Доску порта тени и налёты не берут: без неё из мира не улететь.
