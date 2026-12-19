@@ -57,8 +57,10 @@ func _build() -> void:
 			World.set_tile(x, y, IDs.T.WATER)
 
 
+## До P + 5: на столько клеток ниже площадки наблюдатель ищет землю (_ground_spot). Гора под
+## краем площадки — уже не пропасть (сид 5150).
 func _clean() -> void:
-	clear_box(Vector2i(bx - 4, P - 12), WIDTH + 8, 16)
+	clear_box(Vector2i(bx - 4, P - 12), WIDTH + 8, 18)
 
 
 ## Ступни на площадке над серединой клетки cx.
