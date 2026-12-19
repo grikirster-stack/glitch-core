@@ -502,7 +502,9 @@ func shift_summary(bonus: int = 0) -> String:
 		return ""
 	if not in_mission():
 		day_report = {"day": day_number - 1, "counts": got, "bonus": bonus}
-	if got.is_empty() or only_dawn:
+	# В главе итога дня в ленте нет (#1483): глава ведёт своим шагом, а «За день: …» — про
+	# свободную игру.
+	if got.is_empty() or only_dawn or in_mission():
 		return ""
 	var words: PackedStringArray = PackedStringArray()
 	for pair in SHIFT_WORDS:

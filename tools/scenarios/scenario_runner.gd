@@ -205,6 +205,7 @@ const CI_SECONDS: Dictionary = {
 	"rainbow_cat": 5,
 	"pharos_red": 5,
 	"playtest_record": 5,
+	"chapter_feed_quiet": 6,
 	"touch_flight": 4,
 	"play_diary": 20,
 	"server_diary": 8,
@@ -1633,6 +1634,11 @@ const REGISTRY: Dictionary = {
 		"timeout_ms": 120000,
 		"desc": "PlaytestLog пишет цель, простой ≥ 20 с, гибель и итог; звёзды главы и лучшее в профиле",
 	},
+	"chapter_feed_quiet": {
+		"file": "chapter_feed_quiet.gd",
+		"title": "лента в главе — у главы: таблички мира и итог дня молчат (#1483)",
+		"timeout_ms": 60000,
+		"desc": "глава: табличка мира рядом — название видно, строки в ленте нет; итог дня в ленту не идёт; свободная игра после главы — та же табличка при подходе говорит",
 	"touch_flight": {
 		"file": "touch_flight.gd",
 		"title": "телефон: в полёте котолёта нет ни джойстика, ни кнопок (#1485)",
