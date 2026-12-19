@@ -947,6 +947,7 @@ msgid "ВТОРОЙ СИГНАЛ. Он снова ушёл к звёздам."
 msgstr "SINYAL KEDUA. Ia terbang lagi ke bintang-bintang."
 
 #: scripts/autoload/game.gd
+#: scripts/world/voyage.gd
 msgid "Возьми ядро из сундука"
 msgstr "Ambil inti dari peti"
 
@@ -22973,6 +22974,10 @@ msgid "Жми красную кнопку!"
 msgstr "Tekan tombol merah!"
 
 #: scripts/world/voyage.gd
+msgid "Забери ядро и поставь не дальше %d клеток от котолёта"
+msgstr "Ambil inti dan pasang maks. %d petak dari kucingkopter"
+
+#: scripts/world/voyage.gd
 msgid "Загрузи котолёт у доски"
 msgstr "Muat kucingkopter di papan"
 
@@ -23168,6 +23173,10 @@ msgid "Палатка"
 msgstr "Tenda"
 
 #: scripts/world/voyage.gd
+msgid "Перенеси ядро к котолёту"
+msgstr "Pindahkan inti ke kucingkopter"
+
+#: scripts/world/voyage.gd
 msgid "Поручение · %s"
 msgstr "Misi · %s"
 
@@ -23213,6 +23222,10 @@ msgid "Построй котолёт у доски"
 msgstr "Bangun kucingkopter di papan"
 
 #: scripts/world/voyage.gd
+msgid "Потом поставь его у котолёта: не дальше %d клеток"
+msgstr "Lalu pasang di dekat kucingkopter: maks. %d petak"
+
+#: scripts/world/voyage.gd
 msgid "Радужное ядро — не дальше %d клеток · %s"
 msgstr "Inti Pelangi — maks. %d petak · %s"
 
@@ -23243,6 +23256,10 @@ msgstr "Masuk ke kabin — yang di dalam akan ikut terbang."
 #: scripts/world/voyage.gd
 msgid "Садитесь в кабину — улетят те, кто на борту."
 msgstr "Masuk ke kabin — yang di dalam akan terbang pergi."
+
+#: scripts/world/voyage.gd
+msgid "Сделай Радужное ядро"
+msgstr "Buat Inti Pelangi"
 
 #: scripts/world/voyage.gd
 msgid "Сделай доску склада"

@@ -947,6 +947,7 @@ msgid "ВТОРОЙ СИГНАЛ. Он снова ушёл к звёздам."
 msgstr "SECOND SIGNAL. It flew to the stars again."
 
 #: scripts/autoload/game.gd
+#: scripts/world/voyage.gd
 msgid "Возьми ядро из сундука"
 msgstr "Take the core from the chest"
 
@@ -22996,6 +22997,10 @@ msgid "Жми красную кнопку!"
 msgstr "Press the red button!"
 
 #: scripts/world/voyage.gd
+msgid "Забери ядро и поставь не дальше %d клеток от котолёта"
+msgstr "Pick up the core and place it no farther than %d squares from the catcopter"
+
+#: scripts/world/voyage.gd
 msgid "Загрузи котолёт у доски"
 msgstr "Load the catcopter at the board"
 
@@ -23191,6 +23196,10 @@ msgid "Палатка"
 msgstr "Tent"
 
 #: scripts/world/voyage.gd
+msgid "Перенеси ядро к котолёту"
+msgstr "Move the core to the catcopter"
+
+#: scripts/world/voyage.gd
 msgid "Поручение · %s"
 msgstr "Errand · %s"
 
@@ -23236,6 +23245,10 @@ msgid "Построй котолёт у доски"
 msgstr "Build the catcopter at the board"
 
 #: scripts/world/voyage.gd
+msgid "Потом поставь его у котолёта: не дальше %d клеток"
+msgstr "Then place it by the catcopter: no farther than %d squares"
+
+#: scripts/world/voyage.gd
 msgid "Радужное ядро — не дальше %d клеток · %s"
 msgstr "Rainbow Core — no farther than %d squares · %s"
 
@@ -23266,6 +23279,10 @@ msgstr "Get in the cabin — those aboard will fly."
 #: scripts/world/voyage.gd
 msgid "Садитесь в кабину — улетят те, кто на борту."
 msgstr "Get in the cabin — those aboard will fly away."
+
+#: scripts/world/voyage.gd
+msgid "Сделай Радужное ядро"
+msgstr "Craft a Rainbow Core"
 
 #: scripts/world/voyage.gd
 msgid "Сделай доску склада"

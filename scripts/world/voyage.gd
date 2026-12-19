@@ -1649,8 +1649,7 @@ func card(always: bool = false) -> Dictionary:
 		if fuel < 1.0:
 			var core_at: Vector2 = World.cell_to_world(Game.core_cell) if Game.core_placed() else door
 			if not core_near:
-				return {"text": "Поставь ядро у котолёта", "icon": IDs.I.RAINBOW_CORE, "at": door, "title": title,   # i18n: таблица
-						"detail": Tr.s("Радужное ядро — не дальше %d клеток · %s") % [CORE_NEAR, fort_text()]}
+				return _core_card(door, title)
 			# Не «зажги дуги», а какую и чем (Game.core_next_arc): раньше карточка называла
 			# только счёт, и откуда берётся цвет, было не понять.
 			var arc: int = Game.core_next_arc()
@@ -1726,6 +1725,47 @@ func _village_card(next: String) -> Dictionary:
 
 ## Следующее доступное действие для склада. Количество берём из рецепта и рюкзака
 ## местного героя, груз после постройки считается отдельно по общим сундукам.
+## Ядра у котолёта нет: карточка — по тому, где оно (#1501). Раньше она всегда звала «Поставь
+## ядро у котолёта» и вела к котолёту. В записи прогона ребёнка ядра не было ни в рюкзаке, ни в
+## мире — он простоял шесть с половиной минут; поставленное раньше у базы ядро карточка тоже
+## не замечала. Стоит далеко — перенести (стрелка к ядру); в рюкзаке — поставить у котолёта; в
+## сундуке — взять (стрелка к ближайшему); нигде — сделать (тап по карточке — рецепт).
+func _core_card(door: Vector2, title: String) -> Dictionary:
+	var icon: int = IDs.I.RAINBOW_CORE
+	if Game.core_placed():
+		return {"text": "Перенеси ядро к котолёту", "icon": icon, "at": World.cell_to_world(Game.core_cell),   # i18n: таблица
+				"title": title, "detail": Tr.s("Забери ядро и поставь не дальше %d клеток от котолёта") % CORE_NEAR}
+	var p = Game.player
+	if p != null and is_instance_valid(p) and p.inv.count_of(icon) > 0:
+		return {"text": "Поставь ядро у котолёта", "icon": icon, "at": door, "title": title,   # i18n: таблица
+				"detail": Tr.s("Радужное ядро — не дальше %d клеток · %s") % [CORE_NEAR, fort_text()]}
+	var from: Vector2 = p.global_position if p != null and is_instance_valid(p) else door
+	var chest: Vector2i = chest_with(icon, from)
+	if chest.x >= 0:
+		return {"text": "Возьми ядро из сундука", "icon": icon, "at": World.cell_to_world(chest), "title": title,   # i18n: таблица
+				"detail": Tr.s("Потом поставь его у котолёта: не дальше %d клеток") % CORE_NEAR}
+	return {"text": "Сделай Радужное ядро", "icon": icon, "title": title,   # i18n: таблица
+			"detail": Tr.s("Открой рецепт на карточке")}
+
+
+## Ближайший к точке from сундук, в котором лежит предмет item; нет — (−1, −1).
+func chest_with(item: int, from: Vector2) -> Vector2i:
+	var best: Vector2i = Vector2i(-1, -1)
+	var best_d: float = INF
+	for c in World.machines:
+		var m = World.machines[c]
+		if not (m is Chest) or not is_instance_valid(m):
+			continue
+		for s in (m as Chest).slots:
+			if s != null and s.id == item and s.count > 0:
+				var d: float = World.cell_to_world(c).distance_squared_to(from)
+				if d < best_d:
+					best_d = d
+					best = c
+				break
+	return best
+
+
 func _store_item_card(item: int, at: Vector2, title: String) -> Dictionary:
 	var p = Game.player
 	if not is_instance_valid(p):
