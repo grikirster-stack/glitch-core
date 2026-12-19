@@ -13,10 +13,18 @@ extends ScenarioBase
 
 ## Старт полёта — столько клеток над самой высокой поверхностью трассы.
 const SKY_TILES: int = 40
+## Пике с горкой съедает столько клеток высоты: меньше неба на трассах у героя — ищем трассу
+## по всему миру, а нет такой и там — пике короче (на сиде 777 неба везде не больше 33 клеток,
+## и котик врезался в землю в пике).
+const SKY_ROOM: int = 36
+const DIVE_T: float = 0.55
+const DIVE_SHORT_T: float = 0.35
 ## Трасса полёта вправо, клеток.
 const RUN_TILES: int = 110
 
 var _start: Vector2 = Vector2.ZERO
+## Неба над трассой старта, клеток (_sky_start).
+var _room: int = 0
 
 
 func run() -> void:
@@ -84,7 +92,7 @@ func _dive_climb_fold() -> void:
 	await wait(1.2)
 	var v0: float = player.vel.length()
 	hold(KEY_S)
-	await wait(0.55)
+	await wait(DIVE_T if _room >= SKY_ROOM else DIVE_SHORT_T)
 	var v_dive: float = player.vel.length()
 	release(KEY_S)
 	ok("S — пике: скорость растёт", player.gliding and v_dive > v0 + 60.0,
@@ -228,18 +236,28 @@ func _sky_start() -> Vector2:
 	var hx: int = World.world_to_cell(player.global_position).x
 	var best: Vector2 = Vector2.ZERO
 	var best_room: int = -1
+	var starts: Array = []
 	for shift in [0, -60, 60, -120, 120, -180, 180]:
-		var x0: int = clampi(hx + int(shift), 4, World.W - RUN_TILES - 4)
-		var top: int = World.H
-		for x in range(x0, x0 + RUN_TILES):
-			top = mini(top, _first_solid_y(x))
-		var y: int = maxi(3, top - SKY_TILES)
-		var room: int = top - y
-		var p: Vector2 = Vector2(float(x0 * World.TILE) + 8.0, float(y * World.TILE))
-		if room > best_room and not World.rect_solid(Rect2(p - Player.SIZE * 0.5, Player.SIZE)):
-			best_room = room
-			best = p
+		starts.append(clampi(hx + int(shift), 4, World.W - RUN_TILES - 4))
+	for round_i in 2:
+		if round_i == 1:
+			if best_room >= SKY_ROOM:
+				break
+			# Неба у героя мало — трассы по всему миру.
+			starts = range(4, World.W - RUN_TILES - 4, 30)
+		for s in starts:
+			var x0: int = int(s)
+			var top: int = World.H
+			for x in range(x0, x0 + RUN_TILES):
+				top = mini(top, _first_solid_y(x))
+			var y: int = maxi(3, top - SKY_TILES)
+			var room: int = top - y
+			var p: Vector2 = Vector2(float(x0 * World.TILE) + 8.0, float(y * World.TILE))
+			if room > best_room and not World.rect_solid(Rect2(p - Player.SIZE * 0.5, Player.SIZE)):
+				best_room = room
+				best = p
 	print("  [замер] старт полёта %s, неба до первой преграды %d клеток" % [str(best), best_room])
+	_room = best_room
 	return best if best_room >= 24 else Vector2.ZERO
 
 
