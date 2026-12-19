@@ -1051,6 +1051,10 @@ msgid "Зелёная"
 msgstr "Hijau"
 
 #: scripts/autoload/game.gd
+msgid "Кнопка «меню» → «Навыки котика»"
+msgstr "Tombol “menu” → “Keahlian kucing”"
+
+#: scripts/autoload/game.gd
 msgid "Кот в ядре. Ему нужен луч — %d с."
 msgstr "Kucing ada di inti. Ia butuh sinar — %d dtk."
 
@@ -1160,10 +1164,6 @@ msgstr "BERTAHAN SEMALAM"
 #: scripts/autoload/game.gd
 msgid "ПОСТАВЬ ГОРЕЛКУ"
 msgstr "PASANG PEMBAKAR"
-
-#: scripts/autoload/game.gd
-msgid "Пауза → «Навыки котика»"
-msgstr "Jeda → “Keahlian kucing”"
 
 #: scripts/autoload/game.gd
 msgid "Положи уголь в горелку"
@@ -16239,6 +16239,10 @@ msgid "(«журнал» → "
 msgstr "(“jurnal” → "
 
 #: scripts/ui/hud.gd
+msgid "(«меню» → «Навыки котика»)"
+msgstr "(“menu” → “Keahlian kucing”)"
+
+#: scripts/ui/hud.gd
 msgid "(ПКМ поворачивает)"
 msgstr "(klik kanan memutar)"
 
@@ -16249,6 +16253,10 @@ msgstr "(klik kanan — arah)"
 #: scripts/ui/hud.gd
 msgid "(куда — тап в режиме «строить»)"
 msgstr "(arah — ketuk dalam mode “bangun”)"
+
+#: scripts/ui/hud.gd
+msgid "(пауза → «Навыки котика»)"
+msgstr "(jeda → “Keahlian kucing”)"
 
 #: scripts/ui/hud.gd
 msgid "(поворачивает тап в режиме «строить»)"

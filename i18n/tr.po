@@ -1051,6 +1051,10 @@ msgid "Зелёная"
 msgstr "Yeşil"
 
 #: scripts/autoload/game.gd
+msgid "Кнопка «меню» → «Навыки котика»"
+msgstr "“menü” düğmesi → “Kedi yetenekleri”"
+
+#: scripts/autoload/game.gd
 msgid "Кот в ядре. Ему нужен луч — %d с."
 msgstr "Kedi çekirdekte. Işına ihtiyacı var — %d sn."
 
@@ -1160,10 +1164,6 @@ msgstr "GECEYİ ATLAT"
 #: scripts/autoload/game.gd
 msgid "ПОСТАВЬ ГОРЕЛКУ"
 msgstr "YAKICI KUR"
-
-#: scripts/autoload/game.gd
-msgid "Пауза → «Навыки котика»"
-msgstr "Duraklat → “Kedi yetenekleri”"
 
 #: scripts/autoload/game.gd
 msgid "Положи уголь в горелку"
@@ -16256,6 +16256,10 @@ msgid "(«журнал» → "
 msgstr "(“defter” → "
 
 #: scripts/ui/hud.gd
+msgid "(«меню» → «Навыки котика»)"
+msgstr "(“menü” → “Kedi yetenekleri”)"
+
+#: scripts/ui/hud.gd
 msgid "(ПКМ поворачивает)"
 msgstr "(sağ tık çevirir)"
 
@@ -16266,6 +16270,10 @@ msgstr "(sağ tık — yön)"
 #: scripts/ui/hud.gd
 msgid "(куда — тап в режиме «строить»)"
 msgstr "(yön — “inşa” modunda dokun)"
+
+#: scripts/ui/hud.gd
+msgid "(пауза → «Навыки котика»)"
+msgstr "(duraklat → “Kedi yetenekleri”)"
 
 #: scripts/ui/hud.gd
 msgid "(поворачивает тап в режиме «строить»)"

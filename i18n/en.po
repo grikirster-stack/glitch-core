@@ -1051,6 +1051,10 @@ msgid "Зелёная"
 msgstr "Green"
 
 #: scripts/autoload/game.gd
+msgid "Кнопка «меню» → «Навыки котика»"
+msgstr "The “menu” button → “Kitty skills”"
+
+#: scripts/autoload/game.gd
 msgid "Кот в ядре. Ему нужен луч — %d с."
 msgstr "The cat is in the core. It needs a beam — %d s."
 
@@ -1160,10 +1164,6 @@ msgstr "SURVIVE THE NIGHT"
 #: scripts/autoload/game.gd
 msgid "ПОСТАВЬ ГОРЕЛКУ"
 msgstr "PLACE A BURNER"
-
-#: scripts/autoload/game.gd
-msgid "Пауза → «Навыки котика»"
-msgstr "Pause → “Kitty skills”"
 
 #: scripts/autoload/game.gd
 msgid "Положи уголь в горелку"
@@ -16256,6 +16256,10 @@ msgid "(«журнал» → "
 msgstr "(“journal” → "
 
 #: scripts/ui/hud.gd
+msgid "(«меню» → «Навыки котика»)"
+msgstr "(“menu” → “Kitty skills”)"
+
+#: scripts/ui/hud.gd
 msgid "(ПКМ поворачивает)"
 msgstr "(right click turns it)"
 
@@ -16266,6 +16270,10 @@ msgstr "(right click — direction)"
 #: scripts/ui/hud.gd
 msgid "(куда — тап в режиме «строить»)"
 msgstr "(direction — tap in “build” mode)"
+
+#: scripts/ui/hud.gd
+msgid "(пауза → «Навыки котика»)"
+msgstr "(pause → “Kitty skills”)"
 
 #: scripts/ui/hud.gd
 msgid "(поворачивает тап в режиме «строить»)"
