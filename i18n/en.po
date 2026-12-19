@@ -485,8 +485,16 @@ msgid "Песок"
 msgstr "Sand"
 
 #: scripts/autoload/db.gd
+msgid "Песчаная склянка"
+msgstr "Sand flask"
+
+#: scripts/autoload/db.gd
 msgid "Песчаник"
 msgstr "Sandstone"
+
+#: scripts/autoload/db.gd
+msgid "Песчаное зелье"
+msgstr "Sand potion"
 
 #: scripts/autoload/db.gd
 msgid "Печка"
@@ -6950,6 +6958,10 @@ msgid "«Вверх» у ёлки — белка лезет по стволу; �
 msgstr "“Up” by a fir — climb the trunk; stand on the branches, leap from branch to branch"
 
 #: scripts/core/item_notes.gd
+msgid "«Вниз» на песке — нырнёшь. В песке и песчанике плыви куда хочешь, прыжком — наружу"
+msgstr "“Down” on sand — you dive in. Swim anywhere through sand and sandstone, jump to pop out"
+
+#: scripts/core/item_notes.gd
 msgid "«Повтори», «пока», «если» — блоки до «конец». Не может — скажет: стена, дальше {clock_leash} клеток"
 msgstr "“Repeat”, “while”, “if” run up to “end”. It says when it can't: a wall, over {clock_leash} squares"
 
@@ -7008,6 +7020,10 @@ msgstr "Throw it at a friend — the splash briefly turns them into a salamander
 #: scripts/core/item_notes.gd
 msgid "Брось в друга — брызги ненадолго превратят его в улитку"
 msgstr "Throw it at a friend — the splash briefly turns them into a snail"
+
+#: scripts/core/item_notes.gd
+msgid "Брось в друга — брызги ненадолго превратят его в ящерицу"
+msgstr "Throw it at a friend — the splash briefly turns them into a sand lizard"
 
 #: scripts/core/item_notes.gd
 msgid "Брось и пинай: набеги, подпрыгни под него или махни лапой. E рядом — забрать"
@@ -7118,6 +7134,10 @@ msgid "Возьми в лапу и выпей: полминуты ты улит�
 msgstr "Hold and drink: half a minute as a snail — crawl on walls and ceilings"
 
 #: scripts/core/item_notes.gd
+msgid "Возьми в лапу и выпей: полминуты ты ящерица — плывёшь в песке, чуешь кости"
+msgstr "Hold and drink: half a minute as a sand lizard — swim in sand, sense bones"
+
+#: scripts/core/item_notes.gd
 msgid "Возьми в лапу и катись по снегу. Лыжи — самые быстрые"
 msgstr "Hold them and ride on snow. Skis are the fastest"
 
@@ -7172,6 +7192,10 @@ msgstr "Hold the potion and drink it: for {potion_s} seconds your kitty turns in
 #: scripts/core/item_notes.gd
 msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет улиткой"
 msgstr "Hold the potion and drink it: for {potion_s} seconds your kitty turns into a snail"
+
+#: scripts/core/item_notes.gd
+msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет ящерицей-песчанкой"
+msgstr "Hold the potion and drink it: for {potion_s} seconds your kitty turns into a sand lizard"
 
 #: scripts/core/item_notes.gd
 msgid "Возьми мячик в лапу и брось: летит по дуге, скачет от земли и стен, потом катится"
@@ -7362,6 +7386,10 @@ msgid "Его варят только в котле Грибного леса: �
 msgstr "It is brewed only in a Mushroom forest cauldron, by its own secret recipe"
 
 #: scripts/core/item_notes.gd
+msgid "Его варят только в котле Костяного края: там у котла свой секретный рецепт"
+msgstr "It is brewed only in a Bone Land cauldron, by its own secret recipe"
+
+#: scripts/core/item_notes.gd
 msgid "Его варят только в котле Снега: там у котла свой секретный рецепт"
 msgstr "It is brewed only in a cauldron in Snow: the cauldron there has its own secret recipe"
 
@@ -7512,6 +7540,10 @@ msgstr "Fish banks share one purse: a day's fish comes from any. Put workplaces 
 #: scripts/core/item_notes.gd
 msgid "Копит луч, пока он светит, и отдаёт, когда погас. E — рубильник"
 msgstr "Stores a beam while it shines and gives it out when it stops. E: on/off"
+
+#: scripts/core/item_notes.gd
+msgid "Кости в породе ящерица чует издалека. Зелье кончилось в песке — выберись наверх"
+msgstr "The lizard senses bones in the rock from afar. If the potion wears off in sand, climb out"
 
 #: scripts/core/item_notes.gd
 msgid "Кости — в обрывах уступов и в стенах пещер Костяного края: копни окаменелость"
@@ -8416,6 +8448,10 @@ msgstr "brew it in a Cat City cauldron by the world's secret recipe"
 #: scripts/core/item_notes.gd
 msgid "свари в котле Грибного леса по секретному рецепту этого мира"
 msgstr "brew it in a Mushroom forest cauldron by the secret recipe"
+
+#: scripts/core/item_notes.gd
+msgid "свари в котле Костяного края по секретному рецепту мира"
+msgstr "brew it in a Bone Land cauldron by the secret recipe"
 
 #: scripts/core/item_notes.gd
 msgid "свари в котле Снега по секретному рецепту этого мира"
@@ -9508,6 +9544,10 @@ msgid "Старая книжка с рецептами: «Огненное зе�
 msgstr "An old recipe book: “Fire potion of our land. One of the three gifts is {gift}. The gardener and the cauldron know the rest.”"
 
 #: scripts/entities/house_interior.gd
+msgid "Старая книжка с рецептами: «Песчаное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл»."
+msgstr "An old recipe book: “Sand potion of our land. One of the three gifts is {gift}. The gardener and the cauldron know the rest.”"
+
+#: scripts/entities/house_interior.gd
 msgid "Твой сундучок: камушки, фантики и рисунки. Всё на месте!"
 msgstr "Your little chest: pebbles, candy wrappers and drawings. All in place!"
 
@@ -10102,6 +10142,10 @@ msgid "Зелье кончилось в лаве — всплывай! Пока 
 msgstr "The potion wore off in the lava — swim up! While you are in it, it does not burn."
 
 #: scripts/entities/player.gd
+msgid "Зелье кончилось в песке — выбирайся! Пока ты в песке, ты ящерица."
+msgstr "The potion wore off in the sand — get out! While you are in the sand, you stay a lizard."
+
+#: scripts/entities/player.gd
 msgid "Зелье кончилось под водой — всплывай! Пока ты под водой, воздух не кончится."
 msgstr "The potion wore off under water — swim up! While you are under water, your air will last."
 
@@ -10600,6 +10644,10 @@ msgid "Ты улитка! Ползи в стену — поползёшь по �
 msgstr "You are a snail! Crawl into a wall — you will climb it and the ceiling. S — let go. Half a minute."
 
 #: scripts/entities/player.gd
+msgid "Ты ящерица-песчанка! «Вниз» на песке — нырнёшь и поплывёшь сквозь песок и песчаник. Кости в породе видно издалека. Полминуты."
+msgstr "You are a sand lizard! “Down” on sand to dive in and swim through sand and sandstone. You can see bones in the rock from afar. Half a minute."
+
+#: scripts/entities/player.gd
 msgid "Фейерверк! %s — салют. С элитрами он поднимет в небо"
 msgstr "Firework! %s — a salute. With elytra it lifts you into the sky"
 
@@ -10679,6 +10727,10 @@ msgstr "This candleshroom holds the vine to the stargazer's little island — do
 #: scripts/entities/player.gd
 msgid "Ядро не стоит"
 msgstr "The core isn't placed"
+
+#: scripts/entities/player.gd
+msgid "Ящерица почуяла кости — клеток с окаменелостями на карте: %d."
+msgstr "The lizard sensed bones — fossil cells on the map: %d."
 
 #: scripts/entities/player.gd
 msgid "Ящик заказа у опоры: гондола привезёт заказанное с других станций"
@@ -10781,6 +10833,10 @@ msgstr "the terminal “%s”"
 #: scripts/entities/player.gd
 msgid "улитка"
 msgstr "a snail"
+
+#: scripts/entities/player.gd
+msgid "ящерица"
+msgstr "a sand lizard"
 
 #: scripts/entities/player.gd
 msgid "−%d усталости"
@@ -11144,6 +11200,10 @@ msgid "Готово: «Огненное зелье»! Возьми в лапу �
 msgstr "Done: a Fire potion! Hold it and drink — lava will not burn you."
 
 #: scripts/machines/cauldron.gd
+msgid "Готово: «Песчаное зелье»! Возьми в лапу и выпей — поплывёшь сквозь песок."
+msgstr "Done: a Sand potion! Hold it and drink — you will swim through sand."
+
+#: scripts/machines/cauldron.gd
 msgid "Из котла снова в рюкзаке: %s."
 msgstr "Back in your backpack from the pot: %s."
 
@@ -11228,6 +11288,10 @@ msgid "Секретный рецепт края найден: %s! Вышло «�
 msgstr "You found the land's secret recipe: %s! Out came a Fire potion — drink it and dive into the lava."
 
 #: scripts/machines/cauldron.gd
+msgid "Секретный рецепт края найден: %s! Вышло «Песчаное зелье» — выпей и ищи кости в песчанике."
+msgstr "You found the land's secret recipe: %s! Out came a Sand potion — drink it and look for bones in the sandstone."
+
+#: scripts/machines/cauldron.gd
 msgid "Секретный рецепт края найден: %s. Его покажет любой котёл."
 msgstr "The land's secret recipe is found: %s. Any cauldron will show it."
 
@@ -11258,6 +11322,10 @@ msgstr "This land's secret recipe: %s. Add the gifts one by one — the cauldron
 #: scripts/machines/cauldron.gd
 msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Огненное зелье»."
 msgstr "This land's secret recipe: %s. Add the gifts one by one — the cauldron brews a Fire potion."
+
+#: scripts/machines/cauldron.gd
+msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Песчаное зелье»."
+msgstr "This land's secret recipe: %s. Add the gifts one by one — the cauldron brews a Sand potion."
 
 #: scripts/machines/cauldron.gd
 msgid "Это в котёл не кладут. Дары этого края: %s."
@@ -16394,6 +16462,10 @@ msgid "Зелье кончилось — всплывай, воздуха хва
 msgstr "The potion wore off — swim up, your air will last"
 
 #: scripts/ui/hud.gd
+msgid "Зелье кончилось — выбирайся из песка!"
+msgstr "The potion wore off — get out of the sand!"
+
+#: scripts/ui/hud.gd
 msgid "Зовёт: %s"
 msgstr "Calling: %s"
 
@@ -16667,6 +16739,10 @@ msgstr "Right click — drink the potion: you run as a mouse"
 #: scripts/ui/hud.gd
 msgid "ПКМ — выпить зелье: полезешь белкой по ёлкам"
 msgstr "Right click — drink the potion: climb firs as a squirrel"
+
+#: scripts/ui/hud.gd
+msgid "ПКМ — выпить зелье: поплывёшь ящеркой сквозь песок"
+msgstr "Right click — drink the potion: swim through sand as a lizard"
 
 #: scripts/ui/hud.gd
 msgid "ПКМ — выпить зелье: поползёшь по стенам и потолку"
@@ -17009,6 +17085,10 @@ msgid "Тапни — выпить зелье: полезешь белкой п�
 msgstr "Tap — drink the potion: climb firs as a squirrel"
 
 #: scripts/ui/hud.gd
+msgid "Тапни — выпить зелье: поплывёшь ящеркой сквозь песок"
+msgstr "Tap — drink the potion: swim through sand as a lizard"
+
+#: scripts/ui/hud.gd
 msgid "Тапни — выпить зелье: поползёшь по стенам и потолку"
 msgstr "Tap — drink the potion: crawl on walls and ceilings"
 
@@ -17031,6 +17111,10 @@ msgstr "Cable: [E] at a pylon — string the cable"
 #: scripts/ui/hud.gd
 msgid "Ты белка — «вверх» у ёлки, и полезешь по стволу! Ещё %d с"
 msgstr "You are a squirrel — “up” by a fir to climb the trunk! %d s left"
+
+#: scripts/ui/hud.gd
+msgid "Ты в песке — плыви куда хочешь; у поверхности прыжок — наверх. Ещё %d с"
+msgstr "You are in the sand — swim anywhere; jump near the surface to get out. %d s left"
 
 #: scripts/ui/hud.gd
 msgid "Ты крот — руда видна сквозь камень! Ещё %d с"
@@ -17063,6 +17147,10 @@ msgstr "You are a salamander — lava does not burn! %d s left"
 #: scripts/ui/hud.gd
 msgid "Ты улитка — ползи в стену и по потолку! Ещё %d с"
 msgstr "You are a snail — crawl up walls and ceilings! %d s left"
+
+#: scripts/ui/hud.gd
+msgid "Ты ящерица — «вниз» на песке, и нырнёшь в него! Ещё %d с"
+msgstr "You are a lizard — “down” on sand to dive in! %d s left"
 
 #: scripts/ui/hud.gd
 msgid "УСТАЛОСТЬ"

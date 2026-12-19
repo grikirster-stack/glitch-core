@@ -485,8 +485,16 @@ msgid "Песок"
 msgstr "Kum"
 
 #: scripts/autoload/db.gd
+msgid "Песчаная склянка"
+msgstr "Kum şişesi"
+
+#: scripts/autoload/db.gd
 msgid "Песчаник"
 msgstr "Kumtaşı"
+
+#: scripts/autoload/db.gd
+msgid "Песчаное зелье"
+msgstr "Kum iksiri"
 
 #: scripts/autoload/db.gd
 msgid "Печка"
@@ -6950,6 +6958,10 @@ msgid "«Вверх» у ёлки — белка лезет по стволу; �
 msgstr "Köknarın yanında “yukarı” — sincap gövdeye tırmanır; dallarda durur, daldan dala atlar"
 
 #: scripts/core/item_notes.gd
+msgid "«Вниз» на песке — нырнёшь. В песке и песчанике плыви куда хочешь, прыжком — наружу"
+msgstr "Kumda “aşağı” — dalarsın. Kumda ve kumtaşında istediğin yere yüz, zıplayarak çık"
+
+#: scripts/core/item_notes.gd
 msgid "«Повтори», «пока», «если» — блоки до «конец». Не может — скажет: стена, дальше {clock_leash} клеток"
 msgstr "“tekrarla”, “sürece”, “eğer” — “son”a kadar blok. Yapamazsa söyler: duvar, {clock_leash} kareden öte"
 
@@ -7008,6 +7020,10 @@ msgstr "Arkadaşına fırlat — sıçrayan iksir onu kısa süre semender yapar
 #: scripts/core/item_notes.gd
 msgid "Брось в друга — брызги ненадолго превратят его в улитку"
 msgstr "Arkadaşına fırlat — sıçrayan iksir onu kısa süre salyangoz yapar"
+
+#: scripts/core/item_notes.gd
+msgid "Брось в друга — брызги ненадолго превратят его в ящерицу"
+msgstr "Arkadaşına fırlat — sıçrayan iksir onu kısa süre kertenkele yapar"
 
 #: scripts/core/item_notes.gd
 msgid "Брось и пинай: набеги, подпрыгни под него или махни лапой. E рядом — забрать"
@@ -7118,6 +7134,10 @@ msgid "Возьми в лапу и выпей: полминуты ты улит�
 msgstr "Al ve iç: yarım dakika salyangozsun — duvarlarda ve tavanda sürünürsün"
 
 #: scripts/core/item_notes.gd
+msgid "Возьми в лапу и выпей: полминуты ты ящерица — плывёшь в песке, чуешь кости"
+msgstr "Al ve iç: yarım dakika kertenkelesin — kumda yüzer, kemik sezersin"
+
+#: scripts/core/item_notes.gd
 msgid "Возьми в лапу и катись по снегу. Лыжи — самые быстрые"
 msgstr "Eline al ve karda kay. Kayak en hızlısıdır"
 
@@ -7172,6 +7192,10 @@ msgstr "İksiri al ve iç: {potion_s} saniye boyunca kedin semender olur"
 #: scripts/core/item_notes.gd
 msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет улиткой"
 msgstr "İksiri al ve iç: {potion_s} saniye boyunca kedin salyangoz olur"
+
+#: scripts/core/item_notes.gd
+msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет ящерицей-песчанкой"
+msgstr "İksiri al ve iç: {potion_s} saniye boyunca kedin kum kertenkelesi olur"
 
 #: scripts/core/item_notes.gd
 msgid "Возьми мячик в лапу и брось: летит по дуге, скачет от земли и стен, потом катится"
@@ -7362,6 +7386,10 @@ msgid "Его варят только в котле Грибного леса: �
 msgstr "Yalnızca Mantar ormanının kazanında pişer: oradaki kazanın gizli tarifi var"
 
 #: scripts/core/item_notes.gd
+msgid "Его варят только в котле Костяного края: там у котла свой секретный рецепт"
+msgstr "Yalnızca Kemik Diyarı'nın kazanında pişer: oradaki kazanın gizli tarifi var"
+
+#: scripts/core/item_notes.gd
 msgid "Его варят только в котле Снега: там у котла свой секретный рецепт"
 msgstr "Yalnızca Kar'ın kazanında pişer: oradaki kazanın gizli tarifi var"
 
@@ -7512,6 +7540,10 @@ msgstr "Kumbaralar ortak kasa: günlük balık herhangi birinden. İş yerlerini
 #: scripts/core/item_notes.gd
 msgid "Копит луч, пока он светит, и отдаёт, когда погас. E — рубильник"
 msgstr "Işın yanarken biriktirir, sönünce verir. E — aç/kapat"
+
+#: scripts/core/item_notes.gd
+msgid "Кости в породе ящерица чует издалека. Зелье кончилось в песке — выберись наверх"
+msgstr "Kertenkele kayadaki kemikleri uzaktan sezer. İksir kumda biterse yukarı çık"
 
 #: scripts/core/item_notes.gd
 msgid "Кости — в обрывах уступов и в стенах пещер Костяного края: копни окаменелость"
@@ -8416,6 +8448,10 @@ msgstr "Kedi Şehri'nin kazanında dünyanın gizli tarifiyle pişir"
 #: scripts/core/item_notes.gd
 msgid "свари в котле Грибного леса по секретному рецепту этого мира"
 msgstr "Mantar ormanının kazanında gizli tarifle pişir"
+
+#: scripts/core/item_notes.gd
+msgid "свари в котле Костяного края по секретному рецепту мира"
+msgstr "Kemik Diyarı'nın kazanında dünyanın gizli tarifiyle pişir"
 
 #: scripts/core/item_notes.gd
 msgid "свари в котле Снега по секретному рецепту этого мира"
@@ -9508,6 +9544,10 @@ msgid "Старая книжка с рецептами: «Огненное зе�
 msgstr "Eski tarif kitabı: “Diyarımızın Ateş iksiri. Üç armağandan biri — {gift}. Gerisini bahçıvan ve kazan bilir.”"
 
 #: scripts/entities/house_interior.gd
+msgid "Старая книжка с рецептами: «Песчаное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл»."
+msgstr "Eski tarif kitabı: “Diyarımızın Kum iksiri. Üç armağandan biri — {gift}. Gerisini bahçıvan ve kazan bilir.”"
+
+#: scripts/entities/house_interior.gd
 msgid "Твой сундучок: камушки, фантики и рисунки. Всё на месте!"
 msgstr "Sandıkçığın: çakıl taşları, şeker kâğıtları ve resimler. Hepsi yerinde!"
 
@@ -10102,6 +10142,10 @@ msgid "Зелье кончилось в лаве — всплывай! Пока 
 msgstr "İksir lavda bitti — yüzeye çık! Sen içindeyken yakmaz."
 
 #: scripts/entities/player.gd
+msgid "Зелье кончилось в песке — выбирайся! Пока ты в песке, ты ящерица."
+msgstr "İksir kumda bitti — çık! Kumda olduğun sürece kertenkelesin."
+
+#: scripts/entities/player.gd
 msgid "Зелье кончилось под водой — всплывай! Пока ты под водой, воздух не кончится."
 msgstr "İksir su altında bitti — yüzeye çık! Sen su altındayken hava bitmez."
 
@@ -10600,6 +10644,10 @@ msgid "Ты улитка! Ползи в стену — поползёшь по �
 msgstr "Salyangozsun! Duvara doğru sürün — duvarda ve tavanda gidersin. S — bırak. Yarım dakika."
 
 #: scripts/entities/player.gd
+msgid "Ты ящерица-песчанка! «Вниз» на песке — нырнёшь и поплывёшь сквозь песок и песчаник. Кости в породе видно издалека. Полминуты."
+msgstr "Kum kertenkelesisin! Kumda “aşağı” ile dal, kumun ve kumtaşının içinde yüz. Kayadaki kemikleri uzaktan görürsün. Yarım dakika."
+
+#: scripts/entities/player.gd
 msgid "Фейерверк! %s — салют. С элитрами он поднимет в небо"
 msgstr "Havai fişek! %s — patlat. Elytrayla seni gökyüzüne çıkarır"
 
@@ -10679,6 +10727,10 @@ msgstr "Bu mum mantarı astronomun adacığına giden sarmaşığı tutuyor — 
 #: scripts/entities/player.gd
 msgid "Ядро не стоит"
 msgstr "Çekirdek kurulmadı"
+
+#: scripts/entities/player.gd
+msgid "Ящерица почуяла кости — клеток с окаменелостями на карте: %d."
+msgstr "Kertenkele kemik sezdi — haritada fosilli kare: %d."
 
 #: scripts/entities/player.gd
 msgid "Ящик заказа у опоры: гондола привезёт заказанное с других станций"
@@ -10781,6 +10833,10 @@ msgstr "terminal “%s”"
 #: scripts/entities/player.gd
 msgid "улитка"
 msgstr "salyangoz"
+
+#: scripts/entities/player.gd
+msgid "ящерица"
+msgstr "kertenkele"
 
 #: scripts/entities/player.gd
 msgid "−%d усталости"
@@ -11144,6 +11200,10 @@ msgid "Готово: «Огненное зелье»! Возьми в лапу �
 msgstr "Hazır: “Ateş iksiri”! Al ve iç — lav seni yakmaz."
 
 #: scripts/machines/cauldron.gd
+msgid "Готово: «Песчаное зелье»! Возьми в лапу и выпей — поплывёшь сквозь песок."
+msgstr "Hazır: “Kum iksiri”! Al ve iç — kumun içinde yüzersin."
+
+#: scripts/machines/cauldron.gd
 msgid "Из котла снова в рюкзаке: %s."
 msgstr "Kazandan çantaya geri döndü: %s."
 
@@ -11228,6 +11288,10 @@ msgid "Секретный рецепт края найден: %s! Вышло «�
 msgstr "Diyarın gizli tarifi bulundu: %s! “Ateş iksiri” çıktı — iç ve lava dal."
 
 #: scripts/machines/cauldron.gd
+msgid "Секретный рецепт края найден: %s! Вышло «Песчаное зелье» — выпей и ищи кости в песчанике."
+msgstr "Diyarın gizli tarifi bulundu: %s! “Kum iksiri” çıktı — iç ve kumtaşında kemik ara."
+
+#: scripts/machines/cauldron.gd
 msgid "Секретный рецепт края найден: %s. Его покажет любой котёл."
 msgstr "Diyarın gizli tarifi bulundu: %s. Onu her kazan gösterir."
 
@@ -11258,6 +11322,10 @@ msgstr "Bu diyarın gizli tarifi: %s. Armağanları teker teker koy — kazan �
 #: scripts/machines/cauldron.gd
 msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Огненное зелье»."
 msgstr "Bu diyarın gizli tarifi: %s. Armağanları teker teker koy — kazan “Ateş iksiri” pişirir."
+
+#: scripts/machines/cauldron.gd
+msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Песчаное зелье»."
+msgstr "Bu diyarın gizli tarifi: %s. Armağanları teker teker koy — kazan “Kum iksiri” pişirir."
 
 #: scripts/machines/cauldron.gd
 msgid "Это в котёл не кладут. Дары этого края: %s."
@@ -16394,6 +16462,10 @@ msgid "Зелье кончилось — всплывай, воздуха хва
 msgstr "İksir bitti — yüzeye çık, hava yeter"
 
 #: scripts/ui/hud.gd
+msgid "Зелье кончилось — выбирайся из песка!"
+msgstr "İksir bitti — kumdan çık!"
+
+#: scripts/ui/hud.gd
 msgid "Зовёт: %s"
 msgstr "Çağırıyor: %s"
 
@@ -16667,6 +16739,10 @@ msgstr "Sağ tık — iksiri iç: fare olup koşarsın"
 #: scripts/ui/hud.gd
 msgid "ПКМ — выпить зелье: полезешь белкой по ёлкам"
 msgstr "Sağ tık — iksiri iç: sincap gibi köknarlara tırmanırsın"
+
+#: scripts/ui/hud.gd
+msgid "ПКМ — выпить зелье: поплывёшь ящеркой сквозь песок"
+msgstr "Sağ tık — iksiri iç: kertenkele gibi kumda yüzersin"
 
 #: scripts/ui/hud.gd
 msgid "ПКМ — выпить зелье: поползёшь по стенам и потолку"
@@ -17009,6 +17085,10 @@ msgid "Тапни — выпить зелье: полезешь белкой п�
 msgstr "Dokun — iksiri iç: sincap gibi köknarlara tırmanırsın"
 
 #: scripts/ui/hud.gd
+msgid "Тапни — выпить зелье: поплывёшь ящеркой сквозь песок"
+msgstr "Dokun — iksiri iç: kertenkele gibi kumda yüzersin"
+
+#: scripts/ui/hud.gd
 msgid "Тапни — выпить зелье: поползёшь по стенам и потолку"
 msgstr "Dokun — iksiri iç: duvarlarda ve tavanda sürünürsün"
 
@@ -17031,6 +17111,10 @@ msgstr "Halat: direkte [E] — halatı ger"
 #: scripts/ui/hud.gd
 msgid "Ты белка — «вверх» у ёлки, и полезешь по стволу! Ещё %d с"
 msgstr "Sincapsın — köknarın yanında “yukarı” ile gövdeye tırman! %d sn kaldı"
+
+#: scripts/ui/hud.gd
+msgid "Ты в песке — плыви куда хочешь; у поверхности прыжок — наверх. Ещё %d с"
+msgstr "Kumun içindesin — istediğin yere yüz; yüzeye yakınken zıpla ve çık. %d sn kaldı"
 
 #: scripts/ui/hud.gd
 msgid "Ты крот — руда видна сквозь камень! Ещё %d с"
@@ -17063,6 +17147,10 @@ msgstr "Semendersin — lav yakmaz! %d sn kaldı"
 #: scripts/ui/hud.gd
 msgid "Ты улитка — ползи в стену и по потолку! Ещё %d с"
 msgstr "Salyangozsun — duvarda ve tavanda sürün! %d sn kaldı"
+
+#: scripts/ui/hud.gd
+msgid "Ты ящерица — «вниз» на песке, и нырнёшь в него! Ещё %d с"
+msgstr "Kertenkelesin — kumda “aşağı” ile dal! %d sn kaldı"
 
 #: scripts/ui/hud.gd
 msgid "УСТАЛОСТЬ"
