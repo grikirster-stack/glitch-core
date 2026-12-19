@@ -1051,10 +1051,6 @@ msgid "Зелёная"
 msgstr "Hijau"
 
 #: scripts/autoload/game.gd
-msgid "Кнопка «меню» → «Навыки котика»"
-msgstr "Tombol “menu” → “Keahlian kucing”"
-
-#: scripts/autoload/game.gd
 msgid "Кот в ядре. Ему нужен луч — %d с."
 msgstr "Kucing ada di inti. Ia butuh sinar — %d dtk."
 
@@ -1156,6 +1152,10 @@ msgstr "Arahkan sinar biru ke inti"
 #: scripts/autoload/game.gd
 msgid "Остаёмся. День %d · сигнал отправлен."
 msgstr "Kita tetap di sini. Hari %d · sinyal terkirim."
+
+#: scripts/autoload/game.gd
+msgid "Открой {path}."
+msgstr "Buka {path}."
 
 #: scripts/autoload/game.gd
 msgid "ПЕРЕЖИВИ НОЧЬ"
@@ -8637,7 +8637,6 @@ msgid "Импульс"
 msgstr "Denyut"
 
 #: scripts/core/key_map.gd
-#: scripts/ui/pause_menu.gd
 msgid "Навыки котика"
 msgstr "Keahlian kucing"
 
@@ -9102,6 +9101,10 @@ msgstr "Sulam dengan warna-warna ini, dan gambarmu akan berkilau."
 msgid "Рыбки дают за задания котиков, птиц и ночи."
 msgstr "Ikan didapat dari tugas kucing, burung, dan malam."
 
+#: scripts/core/skills.gd
+msgid "{skills} (рыбок: {fish})"
+msgstr "{skills} (ikan: {fish})"
+
 #. между названиями навыков внутри кавычек: «Быстрые лапки» и «Крепкий котик»
 #: scripts/core/skills.gd
 msgid "» и «"
@@ -9138,6 +9141,11 @@ msgstr "Kucing Tangguh"
 #: scripts/core/skills.gd
 msgid "Мастер червей"
 msgstr "Ahli Cacing"
+
+#: scripts/core/skills.gd
+msgctxt "skills_menu_button"
+msgid "Навыки котика"
+msgstr "Keahlian kucing"
 
 #: scripts/core/skills.gd
 msgid "Не хватает рыбок: есть {have}, нужно {need}"
@@ -16239,10 +16247,6 @@ msgid "(«журнал» → "
 msgstr "(“jurnal” → "
 
 #: scripts/ui/hud.gd
-msgid "(«меню» → «Навыки котика»)"
-msgstr "(“menu” → “Keahlian kucing”)"
-
-#: scripts/ui/hud.gd
 msgid "(ПКМ поворачивает)"
 msgstr "(klik kanan memutar)"
 
@@ -20243,10 +20247,6 @@ msgid "НАВЫКИ КОТИКА"
 msgstr "KEAHLIAN KUCING"
 
 #: scripts/ui/pause_menu.gd
-msgid "Навыки котика (рыбок: %d)"
-msgstr "Keahlian kucing (ikan: %d)"
-
-#: scripts/ui/pause_menu.gd
 msgid "Нажми на клавишу действия, потом — новую. Esc — передумать."
 msgstr "Klik tombol suatu tindakan, lalu tekan yang baru. Esc — batal."
 
@@ -21249,6 +21249,10 @@ msgstr "Sudah dikunjungi: %s. Kembali ke sana — seperempat muatan"
 #: scripts/ui/telescope_view.gd
 msgid "Этот сервер живёт в одном краю. Котолёт облетит планету, если собрать груз: поставь доску склада и сундуки рядом!"
 msgstr "Server ini hanya punya satu negeri. Kucingkopter akan keliling planet kalau muatannya terkumpul: pasang papan gudang dan peti di dekatnya!"
+
+#: scripts/ui/touch_controls.gd
+msgid "«{меню}» → «{навыки}»"
+msgstr "“{меню}” → “{навыки}”"
 
 #: scripts/ui/touch_controls.gd
 msgid "бег"

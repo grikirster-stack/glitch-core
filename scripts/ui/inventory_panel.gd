@@ -3543,7 +3543,7 @@ func _click_slot(arr: Array, index: int, right: bool, swap: bool) -> void:
 ## Обратная связь: строка внизу панели (HUD с уведомлениями панель закрывает),
 ## вспышка строки рецепта rec и, если notify, то же сообщение в журнал HUD.
 func _feedback(text: String, col: Color, rec: Dictionary = {}, ok: bool = true, notify: bool = false) -> void:
-	last_feedback = text
+	last_feedback = HUD.touch_skill_path(text)
 	_toast_col = col
 	var now: int = Time.get_ticks_msec()
 	_toast_until = now + TOAST_MS

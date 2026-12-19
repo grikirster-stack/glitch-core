@@ -1051,10 +1051,6 @@ msgid "Зелёная"
 msgstr "Green"
 
 #: scripts/autoload/game.gd
-msgid "Кнопка «меню» → «Навыки котика»"
-msgstr "The “menu” button → “Kitty skills”"
-
-#: scripts/autoload/game.gd
 msgid "Кот в ядре. Ему нужен луч — %d с."
 msgstr "The cat is in the core. It needs a beam — %d s."
 
@@ -1156,6 +1152,10 @@ msgstr "Aim a blue beam at core"
 #: scripts/autoload/game.gd
 msgid "Остаёмся. День %d · сигнал отправлен."
 msgstr "We're staying. Day %d · signal sent."
+
+#: scripts/autoload/game.gd
+msgid "Открой {path}."
+msgstr "Open {path}."
 
 #: scripts/autoload/game.gd
 msgid "ПЕРЕЖИВИ НОЧЬ"
@@ -8644,7 +8644,6 @@ msgid "Импульс"
 msgstr "Pulse"
 
 #: scripts/core/key_map.gd
-#: scripts/ui/pause_menu.gd
 msgid "Навыки котика"
 msgstr "Kitty skills"
 
@@ -9109,6 +9108,10 @@ msgstr "Stitch with these colors and your picture will sparkle."
 msgid "Рыбки дают за задания котиков, птиц и ночи."
 msgstr "You earn fish for tasks from kitties and birds, and for nights."
 
+#: scripts/core/skills.gd
+msgid "{skills} (рыбок: {fish})"
+msgstr "{skills} (fish: {fish})"
+
 #. между названиями навыков внутри кавычек: «Быстрые лапки» и «Крепкий котик»
 #: scripts/core/skills.gd
 msgid "» и «"
@@ -9145,6 +9148,11 @@ msgstr "Tough Kitty"
 #: scripts/core/skills.gd
 msgid "Мастер червей"
 msgstr "Worm Master"
+
+#: scripts/core/skills.gd
+msgctxt "skills_menu_button"
+msgid "Навыки котика"
+msgstr "Kitty skills"
 
 #: scripts/core/skills.gd
 msgid "Не хватает рыбок: есть {have}, нужно {need}"
@@ -16256,10 +16264,6 @@ msgid "(«журнал» → "
 msgstr "(“journal” → "
 
 #: scripts/ui/hud.gd
-msgid "(«меню» → «Навыки котика»)"
-msgstr "(“menu” → “Kitty skills”)"
-
-#: scripts/ui/hud.gd
 msgid "(ПКМ поворачивает)"
 msgstr "(right click turns it)"
 
@@ -20262,10 +20266,6 @@ msgid "НАВЫКИ КОТИКА"
 msgstr "KITTY SKILLS"
 
 #: scripts/ui/pause_menu.gd
-msgid "Навыки котика (рыбок: %d)"
-msgstr "Kitty skills (fish: %d)"
-
-#: scripts/ui/pause_menu.gd
 msgid "Нажми на клавишу действия, потом — новую. Esc — передумать."
 msgstr "Click an action's key, then press a new one. Esc — cancel."
 
@@ -21269,6 +21269,10 @@ msgstr "Been there: %s. Going back costs a quarter of the cargo"
 #: scripts/ui/telescope_view.gd
 msgid "Этот сервер живёт в одном краю. Котолёт облетит планету, если собрать груз: поставь доску склада и сундуки рядом!"
 msgstr "This server lives in one land. The catcopter will fly around the planet if you gather cargo: place a storage board and chests nearby!"
+
+#: scripts/ui/touch_controls.gd
+msgid "«{меню}» → «{навыки}»"
+msgstr "“{меню}” → “{навыки}”"
 
 #: scripts/ui/touch_controls.gd
 msgid "бег"

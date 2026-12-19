@@ -12,7 +12,7 @@ extends ScenarioBase
 ##  * все таблицы справки — компьютер, колесо-зум, телефон, «ступеньки: кнопкой», мастерская,
 ##    редактор карты — переведены целиком, строк столько же;
 ##  * кнопки телефона подписаны на языке игрока и влезают в круг, а справка зовёт их теми же
-##    словами, что написаны на кнопках;
+##    словами, что написаны на кнопках; награда и рюкзак называют тот же путь в навыки во всех языках;
 ##  * «Управление» и «Навыки котика» влезают в экран целиком на пяти экранах — монитор 16:9 и
 ##    4:3, телефон лёжа 16:9 и 20:9, телефон стоя — на обоих языках (холст подставляется через
 ##    UI.force_canvas);
@@ -63,6 +63,7 @@ func run() -> void:
 	_tables()
 	await _skills()
 	await _phone()
+	_skill_hints()
 	_key_strings()
 	await _screens()
 	# --- Назад, на русский: пауза та же, что была собрана до смены языка.
@@ -318,6 +319,114 @@ func _phone() -> void:
 	_pm.close()
 	tc.set_enabled(false)
 	await get_tree().process_frame
+
+
+## Награда и рюкзак называют две реальные кнопки. Проверяем текст ленты и окна,
+## а не только ключи перевода. Рыбки и навыки берём из изолированного профиля сценариев.
+func _skill_hints() -> void:
+	var tc: TouchControls = get_tree().get_first_node_in_group("touch_controls")
+	if tc == null:
+		ok("для проверки подсказки нужна кнопка меню", false)
+		return
+	var saved_lang: String = Tr.language()
+	var saved_touch: bool = tc.enabled
+	var saved_allow: bool = Game.fish_in_scenario
+	var saved_day: int = Game._skill_hint_day
+	var saved_shift: int = Game.shift_fish
+	var saved_path: String = Skills.profile_path
+	var saved_fish: int = Profile.read_fish()
+	var saved_owned: PackedStringArray = Profile.read_owned()
+	var saved_skills: int = Profile.read_skills()
+	var saved_open: int = player.inv.open
+	var saved_bag_note: float = player._bag_note_t
+	var saved_feedback: String = UI.panel.last_feedback
+	var notes: Array = UI.hud.notes.duplicate(true)
+	Skills.profile_path = ""
+	Profile.write_skills(0)
+	Game.fish_in_scenario = true
+	player.inv.set_open(Skills.BAG_BASE)
+	tc.set_enabled(true)
+	var menu_key: String = ""
+	for button in TouchControls.BUTTONS:
+		if button["id"] == "pause":
+			menu_key = String(button["cap"])
+	var price: int = Skills.cheapest_next({})
+	for lang in Tr.languages():
+		Tr.set_language(lang, false)
+		Profile.write_shop(0, saved_owned)
+		Game._skill_hint_day = -1
+		UI.hud.clear_notes()
+		var paid: bool = Game.fish_local(price)
+		var note: String = String(UI.hud.notes.back()["text"]) if not UI.hud.notes.is_empty() else ""
+		tc._press("pause")
+		var shown: String = _pm.skills_button.text
+		var label: String = shown.get_slice(" (", 0)
+		var caption: String = tc.tr(menu_key)
+		var quotes: String = "«»" if lang in [Tr.SOURCE, "es"] else "“”"
+		var target: String = "%s%s%s → %s%s%s" % [quotes[0], caption, quotes[1], quotes[0], label, quotes[1]]
+		var trace: bool = caption != "" and label != "" and note.contains(target) \
+				and not note.contains("[K]") and (lang == Tr.SOURCE or not has_cyrillic(note))
+		if lang == Tr.SOURCE:
+			trace = trace and note.ends_with("Открой «меню» → «Навыки котика».")
+		elif lang == EN:
+			trace = trace and note.ends_with("Open “menu” → “Kitty skills”.")
+		ok("рыбки → та же кнопка меню и та же кнопка навыков (%s)" % lang,
+				paid and _pm.visible and _pm.skills_button.is_visible_in_tree() and trace, "%s | %s" % [note, shown])
+		_pm.skills_button.pressed.emit()
+		ok("кнопка открыла страницу навыков (%s)" % lang, _pm.skills_box.is_visible_in_tree())
+		_pm.close()
+		_bag_skill_hint(tc, lang, "(%s)" % target)
+
+	tc.set_enabled(false)
+	Tr.set_language(EN, false)
+	Game._skill_hint_day = -1
+	UI.hud.clear_notes()
+	var paid: bool = Game.fish_local(1)
+	var pc_note: String = String(UI.hud.notes.back()["text"]) if not UI.hud.notes.is_empty() else ""
+	ok("на компьютере награда по-прежнему подсказывает клавишу K", paid and pc_note.contains("[K] — kitty skills"), pc_note)
+	var next_notes: int = UI.hud.notes.size()
+	Game.fish_local(1)
+	ok("в ту же смену подсказка о навыке не повторяется", UI.hud.notes.size() == next_notes + 1
+			and not String(UI.hud.notes.back()["text"]).contains("[K]"))
+
+	UI.panel.open(player)
+	UI.panel.held = ItemStack.new(IDs.I.STONE, 1)
+	UI.panel._click_inv(player.inv.open, false)
+	ok("на компьютере подсказка закрытой ячейки прежняя",
+			UI.panel.last_feedback == Tr.s(InvOps.LOCKED_SLOT), UI.panel.last_feedback)
+	UI.panel.held = ItemStack.new()
+	UI.panel.close()
+
+	Profile.write_shop(saved_fish, saved_owned)
+	Profile.write_skills(saved_skills)
+	Skills.profile_path = saved_path
+	Game.fish_in_scenario = saved_allow
+	Game._skill_hint_day = saved_day
+	Game.shift_fish = saved_shift
+	player.inv.set_open(saved_open)
+	player._bag_note_t = saved_bag_note
+	UI.panel.last_feedback = saved_feedback
+	UI.hud.notes = notes
+	Tr.set_language(saved_lang, false)
+	tc.set_enabled(saved_touch)
+
+
+func _bag_skill_hint(tc: TouchControls, lang: String, target: String) -> void:
+	tc._press("inv")
+	var panel: InventoryPanel = UI.panel
+	panel.held = ItemStack.new(IDs.I.STONE, 1)
+	panel._click_inv(player.inv.open, false)
+	var locked: String = panel.last_feedback
+	ok("закрытая ячейка в рюкзаке называет те же кнопки (%s)" % lang,
+			panel.visible and panel.held.count == 1 and locked.contains(target), locked)
+	panel.held = ItemStack.new()
+	panel.close()
+
+	UI.hud.clear_notes()
+	player._bag_note_t = -1.0e9
+	player._bag_full_note()
+	var full: String = String(UI.hud.notes.back()["text"]) if not UI.hud.notes.is_empty() else ""
+	ok("полный рюкзак в ленте называет те же кнопки (%s)" % lang, full.contains(target), full)
 
 
 # ------------------------------------------------------------------ ЭКРАНЫ

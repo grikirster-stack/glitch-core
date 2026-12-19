@@ -312,6 +312,9 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_GONDOLA_RIDE: "Гондола едет… прыжок — выпрыгнуть",
 }
 
+## Общий фрагмент подсказок рюкзака; пока он в ключах одиночной и сетевой игры.
+const PAUSE_SKILLS_PATH: String = "(пауза → «Навыки котика»)"   # i18n: таблица
+
 ## Слова клавиатуры и мыши в ленте — пальцу. Сообщение собирает тот, кто считает мир (в сети
 ## это хост, часто без экрана), а читает игрок со своего устройства — поэтому меняем при
 ## показе, у себя. [как написано, как сказать на телефоне]; порядок важен: длинное раньше.
@@ -330,8 +333,6 @@ const TOUCH_NOTE_WORDS: Array = [
 	[" (F9 — загрузить)", ""],
 	["(J → ", "(«журнал» → "],
 	[" (J)", " — кнопка «журнал»"],
-	# Паузы на телефоне нет — есть кнопка «меню» (TouchControls): ею и открывают навыки.
-	["(пауза → «Навыки котика»)", "(«меню» → «Навыки котика»)"],
 	["Открой рюкзак (Tab)", "Открой рюкзак"],
 	["Импульс (Q)", "Кнопка «импульс»"],
 	["клавишей X", "кнопкой «забрать»"],
@@ -1139,12 +1140,23 @@ static func _has_cyrillic(text: String) -> bool:
 	return _cyrillic.search(text) != null
 
 
+## Подсказки рюкзака в ленте и прямо в окне; сетевой ключ остаётся прежним.
+static func touch_skill_path(text: String) -> String:
+	if not UI.touch_on:
+		return text
+	var source: String = Tr.s(PAUSE_SKILLS_PATH)
+	if not text.contains(source) and not text.contains(PAUSE_SKILLS_PATH):
+		return text
+	var path: String = "(%s)" % TouchControls.skills_path()
+	return text.replace(source, path).replace(PAUSE_SKILLS_PATH, path)
+
+
 ## Строка, как её прочтёт игрок за этим устройством: на телефоне — без слов клавиатуры и
 ## мыши. Для всего, что написано один раз, а читается на разных устройствах: лента,
 ## подсказка главы (её собирает хост), реплика жителя, шаги тетради схем.
 static func device_words(text: String) -> String:
 	if UI.touch_on:
-		return touch_words(text, TOUCH_NOTE_WORDS)
+		return touch_words(touch_skill_path(text), TOUCH_NOTE_WORDS)
 	# Играют геймпадом: «Ешь (ПКМ)» — «Ешь (LT)», «[E]» — «[X]» (docs/adr/0032-gamepad.md).
 	return GamePad.relabel(text) if GamePad.active else text
 
