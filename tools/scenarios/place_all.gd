@@ -7,7 +7,9 @@ extends ScenarioBase
 ##             у сундука и ядра E — своё действие, снимает только [X]);
 ##   блок    — ПКМ, потом копка ЛКМ, выпавший предмет подбирается;
 ##   обшивка — ПКМ, потом ЛКМ пустой рукой по воздуху;
-##   решётка — только на клетку вентиляции, мимо — отказ.
+##   решётка — только на клетку вентиляции, мимо — отказ;
+##   заряд   — у лагеря ПКМ его не ставит (рядом Большое дерево, ADR-035), а в стороне —
+##             ставит, и [X] забирает: E у заряда поджигает фитиль, держать E его не разберёт.
 ## Цель E — объект под курсором, если до него дотянуться, иначе ближайший.
 ## Телефон: тап по ячейке хотбара включает стройку, тап по клетке ставит,
 ## тап по плашке «Забрать» возвращает машину в руку.
@@ -82,9 +84,14 @@ const E_KIND: Dictionary = {
 	"Hoop": "logic",
 	# Котёл: E — положить дар из лапы или забрать последний; держать E — разобрать.
 	"Cauldron": "logic",
+	# Заряды (ADR-035): E — поджечь фитиль, ещё раз E — потушить; снимает только [X].
+	"Dynamite": "logic",
+	"AtomBomb": "logic",
 }
 
 var _down: Dictionary = {}
+## Площадка зарядов: клетка героя в каменном зале в стороне от лагеря (_field_cell).
+var _field: Vector2i = Vector2i(-1, -1)
 
 
 func run() -> void:
@@ -108,8 +115,10 @@ func _desktop_item(id: int) -> void:
 	if place == "tile:%d" % IDs.T.VENT_GRATE:
 		await _grate(id)
 		return
+	if _is_charge(id):
+		await _charge_at_camp(id)
 	# Две клетки от героя: E достаёт на 40 px (E_MACHINE), ПКМ — на REACH.
-	var cell: Vector2i = _corridor_cell(2)
+	var cell: Vector2i = _spot(id, 2)
 	_give(id)
 	await _rmb(cell)
 	if place.begins_with("machine:"):
@@ -123,7 +132,10 @@ func _desktop_item(id: int) -> void:
 		await _machine_x(id, cell)
 		# Второй путь снятия — удержание E пустой рукой (ядро: E — запуск, сундук: E —
 		# открыть, прокат: E — взять напрокат, нейрон и пульт: E — окно, копилка: E — положить рыбки,
-		# корзина и тележка: E — погладить работника; у них снимает только [X]).
+		# корзина и тележка: E — погладить работника; у них снимает только [X]). Заряд: E —
+		# поджечь фитиль, а горящий не разобрать — его тоже снимает только [X].
+		if _is_charge(id):
+			return
 		if kind == "RainbowCore" or kind == "Chest" or kind == "Storage" or kind == "SkiRental" \
 				or kind == "Neuron" or kind == "RequestBox" or kind == "Pail" or kind == "Basket" or kind == "Cart" or kind == "Bench" or kind == "Guard" \
 				or kind == "Stall" or kind == "Rod" or kind == "Mail" or kind == "OrderBox" or kind == "Lumber" \
@@ -386,7 +398,7 @@ func _touch_all(items: Array) -> void:
 func _touch_item(tc: TouchControls, id: int, place: String) -> void:
 	Game.time_of_day = 0.3
 	var name: String = DB.item_name(id)
-	var cell: Vector2i = _corridor_cell(2)
+	var cell: Vector2i = _spot(id, 2)
 	_give(id)
 	tc.build_mode = false
 	tc.aim_cell = TouchControls.NO_CELL
@@ -460,6 +472,67 @@ func _corridor_cell(dx: int) -> Vector2i:
 	World.set_tile(c.x, c.y, IDs.T.AIR)
 	World.set_sheath(c, World.SHEATH_NONE)
 	return c
+
+
+## Заряд — динамит или атомная бомба (ADR-035): взрывать можно не везде.
+func _is_charge(id: int) -> bool:
+	return id == IDs.I.DYNAMITE or id == IDs.I.ATOM_BOMB
+
+
+## Клетка, куда ставится предмет id, на dx от героя: коридор лагеря, а заряду — площадка в
+## стороне (у Большого дерева он не ставится).
+func _spot(id: int, dx: int) -> Vector2i:
+	return _field_cell(dx) if _is_charge(id) else _corridor_cell(dx)
+
+
+## Заряд у лагеря: ПКМ его не ставит, предмет остаётся в лапе, причина сказана.
+func _charge_at_camp(id: int) -> void:
+	var cell: Vector2i = _corridor_cell(2)
+	_give(id)
+	UI.hud.notes.clear()
+	await _rmb(cell)
+	ok("ПКМ у лагеря: %s не ставится — рядом Большое дерево" % DB.item_name(id), not World.machines.has(cell)
+			and player.inv.count_of(id) == 1 and note_has("У Большого дерева взрывать нельзя"),
+			"стоит %s, в рюкзаке %d" % [str(World.machines.has(cell)), player.inv.count_of(id)])
+
+
+## Площадка зарядов: каменный зал в стороне от лагеря и домов котиков, где взрывать можно.
+## Герой стоит на полу зала, клетка — на dx от него в его ряду. Расчищена, как коридор.
+func _field_cell(dx: int) -> Vector2i:
+	if _field.x < 0:
+		_field = _find_field()
+		# Камень кругом и зал 9 × 3: ни воды, ни пещер, ни построек рядом.
+		for y in range(_field.y - 4, _field.y + 4):
+			for x in range(_field.x - 7, _field.x + 8):
+				var old = World.machines.get(Vector2i(x, y))
+				if old != null and is_instance_valid(old):
+					old.dismantle()
+				World.set_tile(x, y, IDs.T.STONE)
+				World.set_sheath(Vector2i(x, y), World.SHEATH_NONE)
+		clear_cells(_field + Vector2i(-4, -2), _field + Vector2i(4, 0))
+	stand_at_cell(_field)
+	var c: Vector2i = _field + Vector2i(dx, 0)
+	var m = World.machines.get(c)
+	if m != null and is_instance_valid(m):
+		m.dismantle()
+	World.set_tile(c.x, c.y, IDs.T.AIR)
+	World.set_sheath(c, World.SHEATH_NONE)
+	return c
+
+
+## Ближайшее к лагерю место под землёй, где атомную бомбу и поставить, и поджечь можно.
+func _find_field() -> Vector2i:
+	var bx: int = World.beacon_cell.x
+	for step in range(30, World.W, 6):
+		for side in [1, -1]:
+			var x: int = bx + int(side) * step
+			if x < 12 or x >= World.W - 12:
+				continue
+			var c: Vector2i = Vector2i(x, mini(World.surface[x] + 14, World.H - 10))
+			if Blast.refusal_pack(c, Balance.BOMB_RADIUS, 0) == "":
+				return c
+	ok("есть место в стороне от домов, где заряды ставятся", false)
+	return Vector2i(bx + 60, World.H - 10)
 
 
 ## Рюкзак пуст, в руке — один предмет id.

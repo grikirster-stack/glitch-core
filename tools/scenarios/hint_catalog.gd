@@ -10,7 +10,7 @@ const KINDS: Array = ["Chest", "Burner", "Pharos", "Mirror", "Mixer", "Prism", "
 		"Pylon", "Scoreboard", "SkiRental", "Plate", "Sensor", "SignalLamp", "Piano", "Launcher", "Latch", "Delay",
 		"Blinker", "Dispenser", "Neuron", "WormBurrow", "WormFeeder", "RequestBox", "Basket", "Cart", "Pail", "Stall",
 		"Rod", "Barrel", "Mail", "Bench", "Guard", "Oven", "OrderBox", "Counter", "Lumber", "Clockwork", "LightBud",
-		"FlowerLamp", "Cauldron", "Goal", "Hoop"]
+		"FlowerLamp", "Cauldron", "Goal", "Hoop", "Dynamite", "AtomBomb"]
 
 
 ## Все строки, что постройка вида kind говорит в плашке: обычное состояние и настройки.
@@ -20,6 +20,10 @@ static func hints(kind: String, m: MachineBase, hero_uid: int) -> Array:
 	if m.has_method("logic_hint"):
 		out.append(String(m.call("logic_hint")))
 	match kind:
+		"Dynamite", "AtomBomb":
+			# Фитиль горит: самый длинный отсчёт.
+			var charge: Dynamite = m as Dynamite
+			out.append(Dynamite.hint_for(true, charge.fuse_time(), charge.fuse_time()))
 		"Shutter":
 			for mode in [Shutter.MODE_YES, Shutter.MODE_NOT]:
 				m.set("mode", mode)

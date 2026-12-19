@@ -13,7 +13,8 @@ extends ScenarioBase
 const EN: String = "en"
 ## Постройки с подсказкой над хотбаром (logic_hint).
 const HINTED: Array = ["ColorGlass", "Dispenser", "Ember", "Shutter", "SignalLamp", "Lever", "Button", "Plate", "Sensor",
-		"Latch", "Delay", "Blinker", "Counter", "Piano", "Launcher", "Neuron", "Oven", "Barrel", "Pylon"]
+		"Latch", "Delay", "Blinker", "Counter", "Piano", "Launcher", "Neuron", "Oven", "Barrel", "Pylon",
+		"Dynamite", "AtomBomb"]
 ## Ширина строки табло курорта: доска 100 px, поля по 4 (Scoreboard.W), кегль 7.
 const BOARD_ROOM: float = 92.0
 
