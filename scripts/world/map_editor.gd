@@ -37,7 +37,7 @@ const TOOL_KEY_NAMES: Array[String] = ["B", "X", "G", "V", "H"]
 const TOOL_ABOUT: Array[String] = [
 	"Кисть: левая кнопка рисует, правая стирает. Клик по постройке — повернуть.",
 	"Ластик: стирает постройку, блок, обшивку — по слою за мазок.",
-	"Область: протяни рамку — зальётся блоком. Правой кнопкой — очистится.",
+	"Область: протяни рамку, потом «Залить» или «Очистить». Esc — снять.",
 	"Сеятель: сеет выбранный блок в породу. Правая кнопка убирает его.",
 	"Рука: клик по постройке — настроить, правая кнопка — повернуть. Тяни — двигать карту.",
 ]
@@ -45,7 +45,7 @@ const TOOL_ABOUT: Array[String] = [
 const TOOL_ABOUT_TOUCH: Array[String] = [
 	"Кисть: веди пальцем — рисует. Тап по постройке — повернуть.",
 	"Ластик: веди пальцем — стирает по слою за мазок.",
-	"Область: протяни рамку и убери палец — зальётся выбранным блоком.",
+	"Область: протяни рамку, потом «Залить» или «Очистить».",
 	"Сеятель: веди пальцем — сеет выбранный блок в породу.",
 	"Рука: тап по постройке — настроить. Веди пальцем — двигать карту.",
 ]
@@ -96,6 +96,8 @@ const C_HAND: Color = Color(0.55, 0.85, 1.0)
 const C_NOTE: Color = Color(0.75, 1.0, 0.85)
 ## Блок «старт»: рамка и подпись.
 const C_START: Color = Color(1.0, 0.82, 0.3)
+## Рамка области, которая ждёт действия (#1524): пунктир.
+const C_SELECT: Color = Color(1.0, 0.9, 0.4)
 const C_DENY: Color = Color(1.0, 0.75, 0.55)
 
 ## Редактор этой сцены (null — его нет: сеть, глава).
@@ -163,6 +165,12 @@ var _area_on: bool = false
 var _area_from: Vector2i = NO_CELL
 var _area_to: Vector2i = NO_CELL
 var _area_clear: bool = false
+## Рамка области (#1524): протянул — она остаётся на карте, пока её не сняли (Esc, «✕», другой
+## инструмент) или не протянули новую. Что с ней делать — плашка над ней (EditorPanel):
+## «Залить» выбранным блоком, «Очистить», «✕»; клавиши Enter, Delete, Esc. Раньше рамка
+## заливалась сразу, а с постройкой в палитре молча не делала ничего — «область есть, а как
+## пользоваться, непонятно» (владелец, 19.12.2026). Пустой Rect2i — рамки нет.
+var selection: Rect2i = Rect2i()
 var _seed_t: float = 0.0
 var _hand_from: Vector2 = Vector2.ZERO
 var _hand_last: Vector2 = Vector2.ZERO
@@ -310,6 +318,7 @@ func _leave(at: Vector2 = Vector2.INF) -> void:
 	_finish_stroke()
 	stamp = {}
 	_area_on = false
+	selection = Rect2i()
 	_reset_input()
 	_store()
 	active = false
@@ -515,6 +524,8 @@ func set_tool(t: int) -> void:
 	var had_stamp: bool = not stamp.is_empty()
 	stamp = {}
 	_area_on = false
+	if t != Tool.AREA:
+		selection = Rect2i()   # другой инструмент — рамка снята
 	if t == tool:
 		# Сеятель выбран и нажат ещё раз — следующая густота: отдельной кнопки ей не нужно.
 		if t == Tool.SEED and not had_stamp:
@@ -752,11 +763,20 @@ func _mouse_button(mb: InputEventMouseButton) -> bool:
 func key(k: InputEventKey) -> bool:
 	var code: int = k.keycode
 	if code == KEY_ESCAPE:
-		if not stamp.is_empty() or _area_on:
+		if not stamp.is_empty() or _area_on or selection.has_area():
 			stamp = {}
 			_area_on = false
+			selection = Rect2i()
 			return true
 		return false
+	# Рамка области ждёт действия (#1524): Enter — залить, Delete или Backspace — очистить.
+	if tool == Tool.AREA and selection.has_area() and not (k.ctrl_pressed or k.meta_pressed):
+		if code == KEY_ENTER or code == KEY_KP_ENTER:
+			area_fill()
+			return true
+		if code == KEY_DELETE or code == KEY_BACKSPACE:
+			area_clear()
+			return true
 	if k.ctrl_pressed or k.meta_pressed:
 		if code == KEY_Z:
 			if k.shift_pressed:
@@ -1005,7 +1025,10 @@ func _physics_process(delta: float) -> void:
 				_area_to = cell
 				if not lmb and not rmb:
 					_area_on = false
-					area(_area_from, _area_to, _area_clear)
+					selection = area_rect(_area_from, _area_to)
+					# Правой кнопкой мыши — как раньше: рамка и сразу очистка.
+					if _area_clear:
+						area_clear()
 		Tool.SEED:
 			_seed_t -= delta
 			if (lmb or rmb) and (fresh_l or fresh_r or _seed_t <= 0.0):
@@ -1457,7 +1480,7 @@ func area(a: Vector2i, b: Vector2i, clear: bool = false) -> int:
 	var r: Rect2i = area_rect(a, b)
 	var br: Dictionary = brush()
 	if not clear and not (EditorPalette.is_tile(br) or EditorPalette.is_sheath(br)):
-		_deny(tr("Область заливают блоком или обшивкой: постройки ставит кисть."))
+		_deny(tr("Область заливают блоком или обшивкой — выбери его в палитре. Постройки ставит кисть."))
 		return 0
 	_finish_stroke()
 	_begin_stroke()
@@ -1481,6 +1504,46 @@ func area(a: Vector2i, b: Vector2i, clear: bool = false) -> int:
 		painted += n
 	_finish_stroke()
 	return n
+
+
+## «Залить» рамку выбранным блоком или обшивкой (кнопка плашки, Enter). Сколько клеток изменилось.
+func area_fill() -> int:
+	if not selection.has_area():
+		return 0
+	queue_redraw()
+	return area(selection.position, selection.end - Vector2i.ONE)
+
+
+## «Очистить» рамку: постройки, блоки, обшивку и растения разом (кнопка плашки, Delete).
+func area_clear() -> int:
+	if not selection.has_area():
+		return 0
+	queue_redraw()
+	return area(selection.position, selection.end - Vector2i.ONE, true)
+
+
+## «✕»: снять рамку.
+func area_drop() -> void:
+	selection = Rect2i()
+	_area_on = false
+	queue_redraw()
+
+
+## Зальёт ли рамку кисть: блок или обшивка (иначе кнопка «Залить» тусклая).
+func can_fill() -> bool:
+	var br: Dictionary = brush()
+	return EditorPalette.is_tile(br) or EditorPalette.is_sheath(br)
+
+
+## Рамка, которая ждёт действия, на экране (px холста): над ней встаёт плашка панели. Рамки нет,
+## инструмент другой или редактор закрыт — пустой прямоугольник.
+func selection_screen_rect() -> Rect2:
+	if not active or tool != Tool.AREA or not selection.has_area() or _area_on:
+		return Rect2()
+	var t: float = float(World.TILE)
+	var a: Vector2 = world_to_screen(Vector2(selection.position) * t)
+	var b: Vector2 = world_to_screen(Vector2(selection.end) * t)
+	return Rect2(a, b - a)
 
 
 # ------------------------------------------------------------------ СЕЯТЕЛЬ
@@ -1699,6 +1762,13 @@ func _draw() -> void:
 		draw_texture_rect(EditorPalette.start_icon(), sr, false)
 		draw_rect(sr.grow(1.0), Color(C_START, 0.95), false, w)
 		_label(sr.position + Vector2(0.0, -4.0 / zoom), Tr.s("СТАРТ"), C_START)
+	# Рамка области ждёт действия (#1524): пунктир и размер — видно и без указателя над картой.
+	if tool == Tool.AREA and selection.has_area() and not _area_on and not UI.blocking():
+		var sr: Rect2 = Rect2(Vector2(selection.position) * t, Vector2(selection.size) * t)
+		draw_rect(sr, Color(C_SELECT, 0.12))
+		_dashed_rect(sr, C_SELECT, w * 1.4)
+		# Размер — под рамкой: над ней встаёт плашка «Залить» / «Очистить» / «✕».
+		_label(Vector2(sr.position.x, sr.end.y + 16.0 / zoom), "%d × %d" % [selection.size.x, selection.size.y], C_SELECT)
 	if hover == NO_CELL or UI.blocking():
 		return
 	if not stamp.is_empty():
@@ -1776,6 +1846,22 @@ func _draw_stamp(t: float, w: float) -> void:
 		box = r if not box.has_area() else box.merge(r)
 	if box.has_area():
 		_label(box.position + Vector2(0.0, -4.0 / zoom), GhostPlan.title_shown(String(stamp.get("title", GhostPlan.UNTITLED))), C_PAINT)
+
+
+## Пунктирная рамка: штрихи ровной длины на экране при любом масштабе.
+func _dashed_rect(r: Rect2, col: Color, w: float) -> void:
+	var dash: float = 6.0 / zoom
+	var gap: float = 4.0 / zoom
+	var corners: Array = [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	for i in 4:
+		var a: Vector2 = corners[i]
+		var b: Vector2 = corners[(i + 1) % 4]
+		var length: float = a.distance_to(b)
+		var dir: Vector2 = (b - a) / maxf(length, 0.001)
+		var at: float = 0.0
+		while at < length:
+			draw_line(a + dir * at, a + dir * minf(at + dash, length), col, w)
+			at += dash + gap
 
 
 ## Подпись в мире ровным экранным кеглем (масштаб камеры на буквы не действует).

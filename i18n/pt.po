@@ -15455,6 +15455,15 @@ msgid "Время суток: день, ночь, идёт само (T)"
 msgstr "Hora do dia: dia, noite, passa sozinha (T)"
 
 #: scripts/ui/editor_panel.gd
+msgctxt "рамка области"
+msgid "Залить"
+msgstr "Preencher"
+
+#: scripts/ui/editor_panel.gd
+msgid "Залить рамку выбранным блоком (Enter)"
+msgstr "Preencher o quadro com o bloco escolhido (Enter)"
+
+#: scripts/ui/editor_panel.gd
 msgctxt "кнопка редактора"
 msgid "Играть"
 msgstr "Jogar"
@@ -15484,6 +15493,15 @@ msgid "Отменить мазок (Ctrl+Z)"
 msgstr "Desfazer traço (Ctrl+Z)"
 
 #: scripts/ui/editor_panel.gd
+msgctxt "рамка области"
+msgid "Очистить"
+msgstr "Limpar"
+
+#: scripts/ui/editor_panel.gd
+msgid "Очистить рамку: блоки, постройки, обшивку (Delete)"
+msgstr "Limpar o quadro: blocos, construções, paredes de fundo (Delete)"
+
+#: scripts/ui/editor_panel.gd
 msgid "Палитра: показать или свернуть"
 msgstr "Paleta: mostrar ou recolher"
 
@@ -15494,6 +15512,10 @@ msgstr "Passear como gatinho: testar com as patas (C)"
 #: scripts/ui/editor_panel.gd
 msgid "Рюкзак и все вещи — наполнить сундук (Tab)"
 msgstr "Mochila e todas as coisas — encher um baú (Tab)"
+
+#: scripts/ui/editor_panel.gd
+msgid "Снять рамку (Esc)"
+msgstr "Tirar o quadro (Esc)"
 
 #: scripts/ui/editor_panel.gd
 msgid "Схема «%s»"
@@ -22504,16 +22526,16 @@ msgid "Область"
 msgstr "Área"
 
 #: scripts/world/map_editor.gd
-msgid "Область заливают блоком или обшивкой: постройки ставит кисть."
-msgstr "As áreas se enchem de bloco ou parede de fundo: construções se põem com o pincel."
+msgid "Область заливают блоком или обшивкой — выбери его в палитре. Постройки ставит кисть."
+msgstr "A área se preenche com bloco ou parede de fundo — escolha na paleta. Construções se põem com o pincel."
 
 #: scripts/world/map_editor.gd
-msgid "Область: протяни рамку и убери палец — зальётся выбранным блоком."
-msgstr "Área: arraste uma moldura e solte o dedo — enche com o bloco."
+msgid "Область: протяни рамку, потом «Залить» или «Очистить»."
+msgstr "Área: arraste um quadro e depois “Preencher” ou “Limpar”."
 
 #: scripts/world/map_editor.gd
-msgid "Область: протяни рамку — зальётся блоком. Правой кнопкой — очистится."
-msgstr "Área: arraste uma moldura — enche com o bloco. O botão direito esvazia."
+msgid "Область: протяни рамку, потом «Залить» или «Очистить». Esc — снять."
+msgstr "Área: arraste um quadro e depois “Preencher” ou “Limpar”. Esc tira."
 
 #: scripts/world/map_editor.gd
 msgid "Отменять нечего."
