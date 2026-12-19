@@ -176,6 +176,8 @@ static func pages() -> Array:
 		out.append({"src": "base", "i": i, "s": PAGES[i]})
 	var mine: Array = Profile.read_schemes()
 	for i in mine.size():
+		if Net.is_online() and mine[i].has("offline_copy"):
+			continue   # непроверенная копия остаётся в одиночной игре
 		var c: Dictionary = clean(mine[i])
 		if not c.is_empty():
 			out.append({"src": "mine", "i": i, "s": c})
@@ -420,7 +422,7 @@ func _buttons() -> Array:
 	var list: Array = [["build", tr("Поставить схему") if Game.creative else tr("Построить по схеме")]]
 	if building:
 		list.append(["stop", tr("Убрать") if _tall else tr("Убрать призрак")])
-	list.append(["code", tr("Код", "кнопка схемы")])
+	list.append(["code", tr("Поделиться")])
 	if String(cur["src"]) == "mine":
 		list.append(["share", tr("В мир")])
 		list.append(["del", tr("Удалить")])
@@ -522,7 +524,9 @@ func press(id: String) -> void:
 	var cur: Dictionary = current()
 	match id:
 		"code":
-			copy_code()
+			var panel := FriendSharePanel.new()
+			add_child(panel)
+			panel.open_send(FriendShare.scheme(cur["s"]))
 		"build":
 			var p = UI.player
 			if p == null or not is_instance_valid(p):

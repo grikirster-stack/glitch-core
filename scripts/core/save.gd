@@ -206,6 +206,10 @@ static func apply(d: Dictionary) -> bool:
 			or _bytes_len(wd.get("explored")) != n:
 		last_error = "сетка мира в файле повреждена"   # i18n: таблица
 		return false
+	var flags: Variant = d.get("game", {})
+	if Net.is_online() and flags is Dictionary and bool(flags.get("offline_friend_map", false)):
+		last_error = Tr.s("Эта копия доступна только в одиночной игре.")
+		return false
 	var sd: int = int(d.get("seed", World.world_seed))
 	# Биом мира (котолёт): старый файл — Мурград.
 	var bio: String = String(d.get("biome", Biomes.MEADOW))
@@ -1152,6 +1156,7 @@ static func slot_info(s: String) -> Dictionary:
 	var g = d.get("game", {})
 	info["day"] = int(g.get("day_number", 1)) if g is Dictionary else 1
 	info["creative"] = bool(g.get("creative", false)) if g is Dictionary else false   # мастерская (ADR-011)
+	info["offline_friend_map"] = bool(g.get("offline_friend_map", false)) if g is Dictionary else false
 	info["daily_key"] = String(g.get("daily_key", "")) if g is Dictionary else ""
 	info["daily_done"] = bool(g.get("daily_done", false)) if g is Dictionary else false
 	var pl = d.get("players")
