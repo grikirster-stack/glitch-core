@@ -207,6 +207,7 @@ const CI_SECONDS: Dictionary = {
 	"playtest_record": 5,
 	"chapter_feed_quiet": 6,
 	"touch_flight": 4,
+	"e_plate_head": 5,
 	"play_diary": 20,
 	"server_diary": 8,
 	"burrower_digs_dirt": 5,
@@ -1646,6 +1647,12 @@ const REGISTRY: Dictionary = {
 		"title": "телефон: в полёте котолёта нет ни джойстика, ни кнопок (#1485)",
 		"timeout_ms": 30000,
 		"desc": "до полёта палец берёт джойстик; полёт — не берёт ни джойстик, ни «прыжок», ключ слоя сменился; сели — снова берёт",
+	},
+	"e_plate_head": {
+		"file": "e_plate_head.gd",
+		"title": "плашка [E] не ложится котику на морду (#1487)",
+		"timeout_ms": 30000,
+		"desc": "цель в клетке под лапами (как станция главы) — плашка над головой котика и его не задевает, тап по ней — E, по прежнему месту — нет; цель в стороне — плашка над рамкой, как была",
 	},
 	"play_diary": {
 		"file": "play_diary.gd",

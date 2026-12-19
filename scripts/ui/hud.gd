@@ -3212,9 +3212,12 @@ const LIANA_ARROW: String = "↑"   # i18n: нет
 func _update_mark() -> void:
 	var pr: float = _interact_progress()
 	var rev: int = KeyMap.rev + GamePad.rev * 65536   # раскладка клавиш или геймпад вместо клавиатуры
+	# Плашка над головой котика (#1487) идёт за ним: котик в рамке подпрыгнул — слой заново.
+	var plate_y: float = _plate_y_now()
 	var changed: bool = _hint_target != _mark_world or _hint_lift != _mark_lift or _hint_key != _mark_key \
-			or _liana_key != _mark_liana or rev != _mark_rev
+			or _liana_key != _mark_liana or rev != _mark_rev or absf(plate_y - _mark_plate_y) > 0.5
 	if changed:
+		_mark_plate_y = plate_y
 		_mark_world = _hint_target
 		_mark_lift = _hint_lift
 		_mark_key = _hint_key
@@ -3258,9 +3261,35 @@ func use_key_at(world_pos: Vector2) -> bool:
 	if zoom < 0.01:
 		zoom = 1.0
 	var r: Rect2 = _mark_world.grow(MARK_GROW / zoom)
+	return mark_key_rect(r, zoom).grow(USE_KEY_SLOP / zoom).has_point(world_pos)
+
+
+## Плашка клавиши над рамкой r (мировые px): над целью, а если задевает котика — над его головой
+## (#1487: станция главы под лапами, и [E] ложилась котику на морду).
+func mark_key_rect(r: Rect2, zoom: float) -> Rect2:
 	var box: float = 22.0 / zoom
-	var key: Rect2 = Rect2(r.get_center().x - box * 0.5, r.position.y - 6.0 / zoom - box - _mark_lift, box, box)
-	return key.grow(USE_KEY_SLOP / zoom).has_point(world_pos)
+	var gap: float = 6.0 / zoom
+	var k: Rect2 = Rect2(r.get_center().x - box * 0.5, r.position.y - gap - box - _mark_lift, box, box)
+	if player != null and is_instance_valid(player):
+		var size: Vector2 = player.SIZE
+		var body: Rect2 = Rect2(player.global_position - size * 0.5, size)
+		if k.intersects(body):
+			k.position.y = body.position.y - gap - box
+	return k
+
+
+## Верх плашки клавиши сейчас (мировые px; 0 — плашки нет): по нему _update_mark видит, что
+## котик в рамке сдвинулся и плашку пора перерисовать.
+var _mark_plate_y: float = 0.0
+
+
+func _plate_y_now() -> float:
+	if _hint_target.size == Vector2.ZERO or _hint_key == "":
+		return 0.0
+	var zoom: float = get_viewport().get_canvas_transform().get_scale().x
+	if zoom < 0.01:
+		zoom = 1.0
+	return mark_key_rect(_hint_target.grow(MARK_GROW / zoom), zoom).position.y
 
 
 ## Экранный прямоугольник рамки при текущей камере (не кэш прошлого кадра).
@@ -3396,9 +3425,7 @@ func _draw_world_mark() -> void:
 		# Клавиша, которая сработает («E» или «X»): сливовая плашка с жёлтой кромкой над
 		# объектом. Нет клавиши (телефон, постройку только забирают) — одна рамка.
 		if _mark_key != "":
-			var box: float = 22.0 / zoom
-			var gap: float = 6.0 / zoom
-			var k: Rect2 = Rect2(r.get_center().x - box * 0.5, r.position.y - gap - box - _mark_lift, box, box)
+			var k: Rect2 = mark_key_rect(r, zoom)
 			_world_mark.draw_rect(k, C_PLATE)
 			_world_mark.draw_rect(Rect2(k.position, Vector2(k.size.x, 2.0 / zoom)), C_INTERACT)
 			var cap: String = cap_text(_mark_key)
