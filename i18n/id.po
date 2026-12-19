@@ -11272,6 +11272,10 @@ msgid "Заперт: хозяина нет в мире · [E] — открыть
 msgstr "Terkunci: pemiliknya tak ada di dunia · [E] — buka"
 
 #: scripts/machines/chest.gd
+msgid "Заперт: чужой сундук · [E] — открыть"
+msgstr "Terkunci: bukan petimu · [E] — buka"
+
+#: scripts/machines/chest.gd
 msgid "На этот сундук замочек не вешают"
 msgstr "Peti ini tak bisa diberi gembok"
 
@@ -11650,8 +11654,8 @@ msgid "Раздатчик ждёт: %s у носика"
 msgstr "Dispenser menunggu: %s di depan corong"
 
 #: scripts/machines/dispenser.gd
-msgid "Сундук рядом заперт: хозяина нет в мире"
-msgstr "Peti di dekatnya terkunci: pemiliknya tak ada di dunia"
+msgid "Сундук рядом заперт: он чужой"
+msgstr "Peti di dekatnya terkunci: milik orang lain"
 
 #: scripts/machines/dispenser.gd
 msgid "Сундук рядом пуст · [E] — повернуть носик"
@@ -13275,12 +13279,12 @@ msgid " Возит только: %s."
 msgstr " Hanya mengangkut: %s."
 
 #: scripts/machines/work_cart.gd
-msgid " Тележку можно повернуть: стрелка на столбике — куда везти."
-msgstr " Gerobak bisa diputar: panah di tiang menunjukkan arah angkut."
+msgid " Сундук за тележкой чужой: взять из него нельзя. Поставь за ней свой сундук."
+msgstr " Peti di belakang gerobak milik orang lain: tak bisa diambil. Pasang petimu sendiri di belakangnya."
 
 #: scripts/machines/work_cart.gd
-msgid " Хозяина сундука за тележкой нет в мире: взять из него нельзя. Поставь за ней свой сундук."
-msgstr " Pemilik peti di belakang gerobak tak ada di dunia: tak bisa diambil. Pasang petimu sendiri di belakangnya."
+msgid " Тележку можно повернуть: стрелка на столбике — куда везти."
+msgstr " Gerobak bisa diputar: panah di tiang menunjukkan arah angkut."
 
 #: scripts/machines/work_cart.gd
 msgid " Чтобы возила одно — нажми E у тележки и выбери груз."
@@ -14440,8 +14444,16 @@ msgid "{what}: сундук котика {who} заперт, пока его н�
 msgstr "{what}: peti kucing {who} terkunci selama ia tak ada di dunia — tak diambil isinya."
 
 #: scripts/net/net_lapse.gd
+msgid "{what}: сундук котика {who} чужой — из него не берёт."
+msgstr "{what}: peti itu milik kucing {who} — tak diambil isinya."
+
+#: scripts/net/net_lapse.gd
 msgid "{what}: сундук рядом заперт, пока его хозяина нет в мире, — из него не берёт."
 msgstr "{what}: peti di dekatnya terkunci selama pemiliknya tak ada di dunia — tak diambil isinya."
+
+#: scripts/net/net_lapse.gd
+msgid "{what}: сундук рядом чужой — из него не берёт."
+msgstr "{what}: peti di dekatnya milik orang lain — tak diambil isinya."
 
 #: scripts/net/net_lapse.gd
 msgid "Давно оставленное хозяйство стало общим: его можно разобрать и построить своё."
@@ -14480,12 +14492,28 @@ msgid "Это пруд котика %s, а его сейчас нет в мир�
 msgstr "Ini kolam kucing %s, dan ia sedang tak ada di dunia: kamu bisa memancing di sini saat ia kembali."
 
 #: scripts/net/net_lapse.gd
+msgid "Это сундук котика %s"
+msgstr "Ini peti kucing %s"
+
+#: scripts/net/net_lapse.gd
 msgid "Это сундук котика %s, а его сейчас нет в мире"
 msgstr "Ini peti kucing %s, dan ia sedang tak ada di dunia"
 
 #: scripts/net/net_lapse.gd
+msgid "Это чужой сундук"
+msgstr "Ini peti milik orang lain"
+
+#: scripts/net/net_lapse.gd
+msgid "Это чужой ящик: настройки меняет только хозяин."
+msgstr "Ini kotak milik orang lain: hanya pemiliknya yang bisa mengubah pengaturannya."
+
+#: scripts/net/net_lapse.gd
 msgid "Это ящик котика %s, а его сейчас нет в мире: настройки менять нельзя."
 msgstr "Ini kotak kucing %s, dan ia sedang tak ada di dunia: pengaturannya tak bisa diubah."
+
+#: scripts/net/net_lapse.gd
+msgid "Это ящик котика %s: настройки меняет только он."
+msgstr "Ini kotak kucing %s: hanya ia yang bisa mengubah pengaturannya."
 
 #: scripts/net/net_lapse.gd
 msgid "постройка"
@@ -17312,6 +17340,10 @@ msgstr " · terkunci"
 #: scripts/ui/inventory_panel.gd
 msgid " · заперт: хозяина нет в мире"
 msgstr " · terkunci: pemiliknya pergi"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · заперт: чужой сундук"
+msgstr " · terkunci: bukan petimu"
 
 #: scripts/ui/inventory_panel.gd
 msgid " · положить можно, взять — только своё"

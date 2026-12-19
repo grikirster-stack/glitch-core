@@ -1,8 +1,9 @@
 extends ScenarioBase
 ## Заброшенная ферма в сетевом мире (docs/adr/0018-farmilka-calls.md, § 3.3 и § 3.5, этап С2;
 ## docs/come-back.md, «В сетевом мире») — то, что считает выделенный сервер, без второго процесса:
-##  * пока хозяйки нет в мире, её сундук и ящики заперты для чужого: взять и забрать сам сундук
-##    нельзя; хозяйка в мире, свой сундук, ничей сундук и своя игра по сети — без замка;
+##  * сундук и ящики хозяйки заперты для чужого — и пока её нет в мире, и при ней (Ф1 эпика
+##    #1516): взять и забрать сам сундук нельзя, ей самой — можно; свой сундук, ничей сундук и своя
+##    игра по сети — без замка;
 ##  * 99 дней без хозяйки — всё её; на сто первый хозяйство общее: сундуки, ящики, копилка,
 ##    рабочее место, нора, прилавок, площадка почты и росток света — ничьи, работник ушёл ждать
 ##    хозяйку, червь вернулся к диким, замка нет, копилку снимает любой — рыбки ему;
@@ -166,14 +167,22 @@ func _lock() -> void:
 	ok("свой сундук и ничей — без замка", not NetLapse.locked(World.machines.get(_at(24)), player)
 			and not NetLapse.locked(World.machines.get(_at(26)), player)
 			and (World.machines.get(_at(24)) as Chest).pickup_denied_for(player) == "")
-	# Хозяйка в мире — сундук открыт, как раньше: договариваются в чате.
+	# Хозяйка в мире — сундук всё равно заперт для Бориса (решение владельца 19.12.2026, #984, п. 1;
+	# эпик #1516, Ф1): вход хозяйки сам по себе гостю права брать не даёт. Ей самой — открыт.
 	var anna: Guest = Guest.new()
 	anna.net_uid = ANNA
 	Game.players.append(anna)
-	var open_with_owner: bool = not NetLapse.locked(chest, player) and NetLapse.online(ANNA) and NetLapse.days_away(ANNA) == 0
+	var shut_with_owner: bool = NetLapse.locked(chest, player) and NetLapse.locked(empty, player) and NetLapse.locked(box, player) \
+			and NetLapse.online(ANNA) and NetLapse.days_away(ANNA) == 0
+	var open_to_owner: bool = not NetLapse.locked(chest, anna) and not NetLapse.locked(box, anna)
+	var said: String = NetLapse.locked_text(ANNA)
+	var said_pickup: String = Tr.shown(empty.pickup_denied_for(player))
 	Game.players.erase(anna)
 	anna.free()
-	ok("хозяйка в мире — её сундук открыт, как раньше", open_with_owner and NetLapse.locked(chest, player))
+	ok("хозяйка в мире — её сундук и ящик всё равно заперты для Бориса, а ей самой открыты", shut_with_owner and open_to_owner
+			and NetLapse.locked(chest, player))
+	ok("при хозяйке слова о замке — без «его сейчас нет в мире»", said == "Это сундук котика Аня: положить можно, взять — нет."
+			and said_pickup == "Это сундук котика Аня: забрать его нельзя.", "%s | %s" % [said, said_pickup])
 	NetLapse.forced = false
 	ok("своя игра по сети и одиночная — замка нет", not NetLapse.locked(chest, player) and empty.pickup_denied_for(player) == "")
 	NetLapse.forced = true

@@ -11284,6 +11284,10 @@ msgid "Заперт: хозяина нет в мире · [E] — открыть
 msgstr "Trancado: o dono não está no mundo · [E] — abrir"
 
 #: scripts/machines/chest.gd
+msgid "Заперт: чужой сундук · [E] — открыть"
+msgstr "Trancado: baú de outro · [E] — abrir"
+
+#: scripts/machines/chest.gd
 msgid "На этот сундук замочек не вешают"
 msgstr "Neste baú não se põe cadeado"
 
@@ -11662,8 +11666,8 @@ msgid "Раздатчик ждёт: %s у носика"
 msgstr "O dispensador espera: %s no bico"
 
 #: scripts/machines/dispenser.gd
-msgid "Сундук рядом заперт: хозяина нет в мире"
-msgstr "O baú ao lado está trancado: o dono não está no mundo"
+msgid "Сундук рядом заперт: он чужой"
+msgstr "O baú ao lado está trancado: é de outro"
 
 #: scripts/machines/dispenser.gd
 msgid "Сундук рядом пуст · [E] — повернуть носик"
@@ -13292,12 +13296,12 @@ msgid " Возит только: %s."
 msgstr " Só leva: %s."
 
 #: scripts/machines/work_cart.gd
-msgid " Тележку можно повернуть: стрелка на столбике — куда везти."
-msgstr " Dá para girar o carrinho: a seta no poste mostra para onde ele leva."
+msgid " Сундук за тележкой чужой: взять из него нельзя. Поставь за ней свой сундук."
+msgstr " O baú atrás do carrinho é de outro: não dá para pegar nada dele. Ponha o seu próprio baú atrás do carrinho."
 
 #: scripts/machines/work_cart.gd
-msgid " Хозяина сундука за тележкой нет в мире: взять из него нельзя. Поставь за ней свой сундук."
-msgstr " O dono do baú atrás do carrinho não está no mundo: não dá para pegar nada dele. Ponha o seu próprio baú atrás do carrinho."
+msgid " Тележку можно повернуть: стрелка на столбике — куда везти."
+msgstr " Dá para girar o carrinho: a seta no poste mostra para onde ele leva."
 
 #: scripts/machines/work_cart.gd
 msgid " Чтобы возила одно — нажми E у тележки и выбери груз."
@@ -14457,8 +14461,16 @@ msgid "{what}: сундук котика {who} заперт, пока его н�
 msgstr "{what}: o baú do gatinho {who} fica trancado enquanto ele não está no mundo — nada é tirado dele."
 
 #: scripts/net/net_lapse.gd
+msgid "{what}: сундук котика {who} чужой — из него не берёт."
+msgstr "{what}: esse baú é do gatinho {who} — nada é tirado dele."
+
+#: scripts/net/net_lapse.gd
 msgid "{what}: сундук рядом заперт, пока его хозяина нет в мире, — из него не берёт."
 msgstr "{what}: o baú perto fica trancado enquanto o dono não está no mundo — nada é tirado dele."
+
+#: scripts/net/net_lapse.gd
+msgid "{what}: сундук рядом чужой — из него не берёт."
+msgstr "{what}: o baú perto é de outro — nada é tirado dele."
 
 #: scripts/net/net_lapse.gd
 msgid "Давно оставленное хозяйство стало общим: его можно разобрать и построить своё."
@@ -14497,12 +14509,28 @@ msgid "Это пруд котика %s, а его сейчас нет в мир�
 msgstr "Este é o laguinho do gatinho %s, e ele não está no mundo agora: dá para pescar aqui quando ele voltar."
 
 #: scripts/net/net_lapse.gd
+msgid "Это сундук котика %s"
+msgstr "Este é o baú do gatinho %s"
+
+#: scripts/net/net_lapse.gd
 msgid "Это сундук котика %s, а его сейчас нет в мире"
 msgstr "Este é o baú do gatinho %s, e ele não está no mundo agora"
 
 #: scripts/net/net_lapse.gd
+msgid "Это чужой сундук"
+msgstr "Este baú é de outro"
+
+#: scripts/net/net_lapse.gd
+msgid "Это чужой ящик: настройки меняет только хозяин."
+msgstr "Esta caixa é de outro: só o dono muda a configuração dela."
+
+#: scripts/net/net_lapse.gd
 msgid "Это ящик котика %s, а его сейчас нет в мире: настройки менять нельзя."
 msgstr "Esta é a caixa do gatinho %s, e ele não está no mundo agora: não dá para mudar a configuração dela."
+
+#: scripts/net/net_lapse.gd
+msgid "Это ящик котика %s: настройки меняет только он."
+msgstr "Esta é a caixa do gatinho %s: só ele muda a configuração dela."
 
 #: scripts/net/net_lapse.gd
 msgid "постройка"
@@ -17329,6 +17357,10 @@ msgstr " · trancado"
 #: scripts/ui/inventory_panel.gd
 msgid " · заперт: хозяина нет в мире"
 msgstr " · trancado: o dono não está no mundo"
+
+#: scripts/ui/inventory_panel.gd
+msgid " · заперт: чужой сундук"
+msgstr " · trancado: baú de outro"
 
 #: scripts/ui/inventory_panel.gd
 msgid " · положить можно, взять — только своё"

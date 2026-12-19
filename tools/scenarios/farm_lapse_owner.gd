@@ -18,7 +18,10 @@ extends ScenarioBase
 ##  * её червь носит в её ящик запроса и ест из её кормушки: чужие, поставленные ближе, нора
 ##    пропускает;
 ##  * настройки её ящиков запроса и заказа гость не меняет: ни командой окна, ни поворотом;
-##    окно показывает ряды выключенными;
+##    окно показывает ряды выключенными; и при ней тоже (Ф1 эпика #1516) — отказ без «её нет в
+##    мире», а сама она свои ящики настраивает;
+##  * при хозяйке её мастер видит заказ гостя, как раньше, но припасы из сундука гостя не берёт:
+##    сундук чужой (Ф1);
 ##  * счёт на бумаге (мир спал без игроков) идёт по тем же правилам: в мире не было никого.
 
 const ANNA: int = 7201
@@ -28,9 +31,11 @@ const DAY: int = NetLapse.DAY_SEC
 const WAITS: String = "Эта вещь — из хозяйства котика Аня: она ждёт его, взять её может только он."
 const SKIPPED: String = "Корзина котика Аня работает только с его постройками, пока его нет в мире. Твоя постройка рядом (сундук) не в счёт."
 const SETTINGS: String = "Это ящик котика Аня, а его сейчас нет в мире: настройки менять нельзя."
+const SETTINGS_HERE: String = "Это ящик котика Аня: настройки меняет только он."
 
 
-## Игрок «в мире»: при хозяйке её хозяйство работает со всеми, как раньше.
+## Игрок «в мире»: при хозяйке её хозяйство работает со всеми, как раньше; её сундуки и ящики —
+## заперты для чужих и при ней (Ф1).
 class Guest:
 	extends Node2D
 	var net_uid: int = 0
@@ -478,9 +483,11 @@ func _bench() -> void:
 	ok("и на ящик заказа Бориса не смотрит: его заказ мастеру не указ", order.ordered(IDs.I.GLASS)
 			and bench.order_boxes(IDs.I.GLASS).is_empty() and bench.order_left(IDs.I.GLASS) == -1 and not bench.chests().has(order))
 	_anna_in()
-	var open: bool = bench.stores().has(his) and bench.order_boxes(IDs.I.GLASS) == [order] and bench.order_left(IDs.I.GLASS) > 0
+	var open: bool = bench.order_boxes(IDs.I.GLASS) == [order] and bench.order_left(IDs.I.GLASS) > 0
+	var his_store: bool = bench.stores().has(his)
 	_anna_out()
-	ok("Аня в мире — мастер видит и сундук, и заказ Бориса", open)
+	ok("Аня в мире — мастер видит заказ Бориса, как раньше, а припасов из его сундука не берёт: сундук чужой (Ф1)",
+			open and not his_store, "заказ %s, сундук Бориса в припасах %s" % [open, his_store])
 	_drop([_c(59), _c(60), _c(61), _c(60, -1)])
 
 
@@ -605,15 +612,25 @@ func _settings() -> void:
 	ok("срок близко — отказ говорит, через сколько дней ящик станет общим",
 			box.settings_denied(player) == SETTINGS + " Через 3 дня он станет общим.", box.settings_denied(player))
 	Away.now_override = T0
-	# Хозяйка в мире — настройки меняет любой, как раньше.
+	# Хозяйка в мире — ящики всё равно её (решение владельца 19.12.2026, #984, п. 1; эпик #1516, Ф1):
+	# настройки меняет только она, гостю — отказ без «её нет в мире».
 	_anna_in()
-	var open_ask: String = Tr.shown(box.net_cmd(player, RequestBox.ACT_ASK, 2))
-	var open_more: String = Tr.shown(order.net_cmd(player, OrderBox.ACT_MORE, 0))
+	var here_denied: String = box.settings_denied(player)
+	var here_ask: String = Tr.shown(box.net_cmd(player, RequestBox.ACT_ASK, 2))
+	var here_more: String = Tr.shown(order.net_cmd(player, OrderBox.ACT_MORE, 0))
 	player._do_place(box.cell, true)
 	_anna_out()
-	ok("Аня в мире — ящики настраивает и гость, как раньше", box.settings_denied(player) == SETTINGS
-			and open_ask.begins_with("Червь носит") and open_more.begins_with("Заказ") and order.want_n[0] > want0
-			and box.dir == 1, "«%s» | «%s», образец %d" % [open_ask, open_more, box.dir])
+	ok("Аня в мире — её ящики гость всё равно не настраивает: отказ без «её нет в мире»", here_denied == SETTINGS_HERE
+			and here_ask == SETTINGS_HERE and here_more == SETTINGS_HERE and box.asks == 1 and order.want_n[0] == want0
+			and box.dir == 0 and box.settings_denied(player) == SETTINGS,
+			"«%s» | «%s» | «%s», образец %d" % [here_denied, here_ask, here_more, box.dir])
+	# Сама хозяйка свои ящики настраивает — и при себе, и как раньше.
+	player.net_uid = ANNA
+	var own_ask: String = Tr.shown(box.net_cmd(player, RequestBox.ACT_ASK, 2))
+	var own_more: String = Tr.shown(order.net_cmd(player, OrderBox.ACT_MORE, 0))
+	player.net_uid = BORIS
+	ok("хозяйка свои ящики настраивает сама", own_ask.begins_with("Червь носит") and own_more.begins_with("Заказ")
+			and order.want_n[0] > want0, "«%s» | «%s»" % [own_ask, own_more])
 	# Свой ящик и своя игра.
 	box.owner_uid = BORIS
 	var own: String = box.settings_denied(player)

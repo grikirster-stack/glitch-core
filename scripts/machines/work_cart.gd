@@ -130,8 +130,8 @@ func _plan() -> Dictionary:
 		if m == null or not is_instance_valid(m) or m.is_queued_for_deletion() or m is Workplace or m is FishPail:
 			continue
 		# Из сундука ушедшего хозяина его тележка возит только в его же постройки: чужой сундук
-		# или горелку, поставленные у неё на пути, она проезжает.
-		if NetLapse.locked_for(from, m):
+		# или горелку, поставленные у неё на пути, она проезжает (NetLapse.cargo_barred).
+		if NetLapse.cargo_barred(from, m):
 			continue
 		any = true
 		var id: int = pick(from, m, only)
@@ -346,9 +346,10 @@ func status_pack() -> String:
 			else Tr.word(" Чтобы возила одно — нажми E у тележки и выбери груз.")
 	if worker > 0 and state == St.IDLE and (why == Why.NO_TARGET or why == Why.NO_SOURCE):
 		return Tr.join([super(), Tr.word(" Тележку можно повернуть: стрелка на столбике — куда везти."), tail], "")
-	# Сундук за спиной заперт (NetLapse): поворот и образец не помогут — нужен свой сундук.
+	# Сундук за спиной заперт (NetLapse): он чужой — хозяин в мире или нет (Ф1). Поворот и образец не
+	# помогут — нужен свой сундук.
 	if worker > 0 and state == St.IDLE and why == Why.LOCKED:
-		return Tr.join([super(), Tr.word(" Хозяина сундука за тележкой нет в мире: взять из него нельзя. Поставь за ней свой сундук.")], "")
+		return Tr.join([super(), Tr.word(" Сундук за тележкой чужой: взять из него нельзя. Поставь за ней свой сундук.")], "")
 	return Tr.join([super(), tail], "")
 
 

@@ -1167,8 +1167,8 @@ func _put() -> int:
 	if m == null:
 		return Why.NOWHERE
 	# Груз из сундука ушедшего хозяина его котик кладёт только в его же постройки: чужой
-	# сундук, подставленный на пути, груза не получит (NetLapse.locked_for).
-	if NetLapse.locked_for(World.machines.get(hold_from), m):
+	# сундук, подставленный на пути, груза не получит (NetLapse.cargo_barred).
+	if NetLapse.cargo_barred(World.machines.get(hold_from), m):
 		return Why.NOWHERE
 	var left: int = hold_n
 	if m is Chest:

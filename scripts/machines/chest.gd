@@ -29,6 +29,13 @@ const NF_DAYS_SHIFT: int = 3
 const NF_DAYS_MASK: int = 15
 var net_locked: bool = false
 var net_days: int = 0
+## Клиент: сундук хозяйский (NetLapse.guarded, Ф1 эпика #1516): на выделенном сервере брать из него
+## может только хозяин — и при нём, и без него. Бит в байте флагов базы (№ 1): база пишет туда
+## только поворот (биты 4–5), рубильник генератора (2–3) у сундука не бывает. Свой ли это сундук,
+## клиент решает сам по метке хозяина (owned_by): хозяину — открыт, остальным — заперт. Прежняя
+## сборка бит не читает: при хозяине сундук у неё выглядит открытым, а взять не даёт хост, словами.
+const NF_GUARD: int = 64
+var net_guard: bool = false
 ## Клиент, сундук соседа (ADR-009 § 21): что в нём числится за героем этого экрана — предмет →
 ## штук. Приходит хвостом кадра CHEST (InvOps); у хоста и в одиночной игре — KeeperPost.mine_of.
 var client_mine: Dictionary = {}
@@ -50,7 +57,7 @@ const STASH_ON: String = "Замочек повешен: работники, п�
 const STASH_OFF: String = "Замочек снят: хозяйство снова берёт из сундука и кладёт в него"   # i18n: таблица
 const STASH_FOREIGN: String = "Замочек вешает хозяин сундука"   # i18n: таблица
 const STASH_FIXED: String = "На этот сундук замочек не вешают"   # i18n: таблица
-## Цвет своего замочка — латунь, как засов на крышке; чужой замок (хозяина нет в мире) — сталь.
+## Цвет своего замочка — латунь, как засов на крышке; чужой замок (сундук другого игрока) — сталь.
 const C_STASH: Color = Color("#FFC94A")
 
 
@@ -119,7 +126,8 @@ func _draw() -> void:
 	draw_rect(Rect2(-5.0, 0.0, 1.0, 6.0), C_METAL_D)
 	draw_rect(Rect2(4.0, 0.0, 1.0, 6.0), C_METAL_D)
 	if locked_to(Game.player):
-		# Хозяина нет в мире: замок стальной и с дужкой — издали видно, что взять нельзя.
+		# Чужой сундук (хозяин в мире или нет): замок стальной и с дужкой — издали видно, что взять
+		# нельзя.
 		_draw_padlock(Vector2(0.0, -2.0))
 		return
 	if stash:
@@ -130,7 +138,7 @@ func _draw() -> void:
 	draw_rect(Rect2(-1.0, -2.0, 2.0, 1.0), C_FRAME)
 
 
-## Замок с дужкой — знак «хозяина нет в мире: взять нельзя» (сталь) на сундуке и на ящиках
+## Замок с дужкой — знак «чужое: взять нельзя» (сталь) на сундуке и на ящиках
 ## запроса и заказа (у них свой рисунок) и замочек хозяина (латунь, stash). at — середина замка.
 func _draw_padlock(at: Vector2, col: Color = C_LOCKED) -> void:
 	draw_rect(Rect2(at.x - 2.0, at.y - 4.0, 4.0, 1.0), col)
@@ -154,14 +162,21 @@ func neighbour() -> KeeperPost:
 
 
 ## Заперт ли сундук для героя hero: положить можно, взять и забрать сам сундук — нет. Заперт
-## сундук соседа по миру (для всех, всегда) и сундук хозяина, которого нет в мире выделенного
-## сервера (NetLapse): у хоста — по правилу, у клиента — по слову хоста.
+## сундук соседа по миру (для всех, всегда) и сундук игрока на выделенном сервере для всех, кроме
+## хозяина, — и при хозяине, и без него (NetLapse, Ф1): у хоста — по правилу, у клиента — по слову
+## хоста (NF_GUARD) и метке хозяина.
 func locked_to(hero) -> bool:
 	if neighbour() != null:
 		return true
 	if Net.is_client():
-		return net_locked
+		return net_locked or (net_guard and not owned_by(WormPets.uid_of(hero)))
 	return NetLapse.locked(self, hero)
+
+
+## Хозяина этого сундука сейчас нет в мире выделенного сервера: тогда слова о замке говорят и об
+## этом, и о сроке. У хоста — по правилу, у клиента — по слову хоста.
+func owner_away() -> bool:
+	return net_locked if Net.is_client() else NetLapse.away(self)
 
 
 ## Через сколько дней запертый сундук станет общим, когда осталось меньше NetLapse.SOON_DAYS
@@ -184,7 +199,7 @@ func locked_pack(pickup: bool = false) -> String:
 		# i18n: таблица
 		return "Это сундук соседа: забрать его нельзя." if pickup \
 				else "Это запас соседа: положить можно, взять — нет. Своё вернёт кнопка «Забрать своё»."
-	var line: String = NetLapse.locked_pack(0 if Net.is_client() else owner_uid, pickup)
+	var line: String = NetLapse.locked_pack(0 if Net.is_client() else owner_uid, pickup, owner_away())
 	var soon: String = NetLapse.soon_pack(days_to_free())
 	return line if soon == "" else Tr.join([Tr.part(line), soon], " ")
 
@@ -195,6 +210,8 @@ func locked_pack(pickup: bool = false) -> String:
 func locked_hint() -> String:
 	if neighbour() != null:
 		return Tr.s("Сундук соседа: взять — только своё · [E] — открыть")
+	if not owner_away():
+		return Tr.s("Заперт: чужой сундук · [E] — открыть")
 	var soon: String = NetLapse.soon_short(days_to_free())
 	if soon != "":
 		return Tr.f("Заперт, {soon} · [E] — открыть", {"soon": soon})
@@ -202,8 +219,9 @@ func locked_hint() -> String:
 
 
 ## Почему герою hero нельзя менять настройки ящика — что носить червю и сколько держать (ящик
-## запроса), заказы (ящик заказа), образец поворотом: ящик заперт, его хозяина нет в мире. "" —
-## можно. Настройки — часть хозяйства: пока хозяина нет, оно работает так, как он его оставил.
+## запроса), заказы (ящик заказа), образец поворотом: ящик заперт — он чужой (хозяин в мире или
+## нет, Ф1). "" — можно. Настройки — часть хозяйства: пока хозяина нет, оно работает так, как он его
+## оставил; при нём их меняет он сам.
 func settings_denied(hero) -> String:
 	return Tr.shown(settings_pack(hero))
 
@@ -212,7 +230,7 @@ func settings_denied(hero) -> String:
 func settings_pack(hero) -> String:
 	if not locked_to(hero):
 		return ""
-	return NetLapse.settings_pack(0 if Net.is_client() else owner_uid, days_to_free())
+	return NetLapse.settings_pack(0 if Net.is_client() else owner_uid, days_to_free(), owner_away())
 
 
 ## Можно ли герою hero повесить или снять замочек: "" — можно, иначе ключ отказа (переводит тот,
@@ -337,7 +355,8 @@ func load_state(d: Dictionary) -> void:
 # ------------------------------------------------------------- СЕТЬ (PROTO 24, #315)
 ## Хвост после базы: метка владельца u16 (owner_tag). 0xFFFF — ничей (-1). Длина базы
 ## не меняется. В резервном байте базы (№ 2, раньше всегда 0) — пуст ли сундук
-## (FILL_EMPTY / FILL_SOME) и замок (NF_AWAY, дни до общего хозяйства): длина записи та же.
+## (FILL_EMPTY / FILL_SOME) и замок (NF_AWAY, дни до общего хозяйства): длина записи та же. В
+## байте флагов базы (№ 1) — «сундук хозяйский» (NF_GUARD, Ф1): брать из него может только хозяин.
 
 
 ## Метка владельца для клиентов: 0…0xFFFE из uid. Сам uid клиентам не ходит — он ключ к
@@ -363,6 +382,8 @@ func net_state() -> PackedByteArray:
 		b[2] |= NF_AWAY | ((NetLapse.days_left(self) & NF_DAYS_MASK) << NF_DAYS_SHIFT)
 	if stash:
 		b[2] |= NF_STASH
+	if NetLapse.guarded(self):
+		b[1] |= NF_GUARD
 	b.resize(b.size() + 2)
 	b.encode_u16(MachineBase.NET_BASE_BYTES, u)
 	return b
@@ -375,9 +396,11 @@ func apply_net_state(b: PackedByteArray) -> int:
 	net_fill = clampi(int(b[2]) & FILL_MASK, 0, FILL_SOME)
 	var locked: bool = (int(b[2]) & NF_AWAY) != 0
 	var days: int = (int(b[2]) >> NF_DAYS_SHIFT) & NF_DAYS_MASK if locked else 0
-	if locked != net_locked or days != net_days:
+	var guard: bool = (int(b[1]) & NF_GUARD) != 0
+	if locked != net_locked or days != net_days or guard != net_guard:
 		net_locked = locked
 		net_days = days
+		net_guard = guard
 		queue_redraw()   # замок на сундуке — другого цвета
 	var hung: bool = (int(b[2]) & NF_STASH) != 0
 	if hung != stash:

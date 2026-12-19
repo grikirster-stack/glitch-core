@@ -606,7 +606,8 @@ func _draw() -> void:
 		draw_rect(Rect2(-3.0, y, 1.0, 1.0), C_TICK)
 		draw_rect(Rect2(-1.0, y, 4.0, 1.0), C_INK)
 	if locked_to(Game.player):
-		# Хозяина нет в мире выделенного сервера: взять из ящика нельзя — замок в углу.
+		# Ящик другого игрока на выделенном сервере (хозяин в мире или нет): взять из него нельзя —
+		# замок в углу.
 		_draw_padlock(Vector2(-5.0, -3.0))
 	if has_meta("icon") or not PixelCanvas.can_draw():
 		return

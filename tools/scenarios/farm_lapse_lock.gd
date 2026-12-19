@@ -14,17 +14,23 @@ extends ScenarioBase
 ##  * запись сети сундука несёт замок и срок — окно сундука и плашка знают о замке заранее:
 ##    на ячейках замочки, «Забрать всё» выключена, взять нельзя — положить можно;
 ##  * до общего хозяйства меньше десяти дней — сундук говорит, через сколько дней он станет общим;
-##  * хозяйка в мире, срок вышел, своя игра по сети — замка от построек нет.
+##  * хозяйка в мире — замок тот же (решение владельца 19.12.2026, #984, п. 1; эпик #1516, Ф1):
+##    чужие постройки из её сундука не берут, окно и плашка говорят «чужой сундук», запись сети
+##    несёт «сундук хозяйский»; её постройки работают, как и без неё; склад котолёта при ней
+##    сундук берёт, её тележка возит и в чужой сундук — это правило «пока хозяина нет» (#969);
+##  * срок вышел, своя игра по сети — замка от построек нет.
 
 const ANNA: int = 7101
 const BORIS: int = 7102
 const T0: int = 1900000000
 const DAY: int = NetLapse.DAY_SEC
 const REFUSED: String = "Раздатчик: сундук котика Аня заперт, пока его нет в мире, — из него не берёт."
+const REFUSED_HERE: String = "Раздатчик: сундук котика Аня чужой — из него не берёт."
 const LOCKED: String = "Это сундук котика Аня, а его сейчас нет в мире: положить можно, взять — нет."
+const LOCKED_HERE: String = "Это сундук котика Аня: положить можно, взять — нет."
 
 
-## Игрок «в мире»: при хозяйке её сундук открыт всем.
+## Игрок «в мире»: хозяйка вошла — её сундук по-прежнему заперт для чужих (Ф1).
 class Guest:
 	extends Node2D
 	var net_uid: int = 0
@@ -203,7 +209,7 @@ func _dispenser() -> void:
 	var got: int = his.dispense()
 	ok("раздатчик Бориса у запертого сундука Ани ничего не выдал: уголь на месте", got == IDs.I.NONE
 			and chest_count(chest, IDs.I.COAL) == 5 and his.given == 0, "выдал %d, угля %d" % [got, chest_count(chest, IDs.I.COAL)])
-	ok("подсказка раздатчика говорит почему", his.logic_hint() == "Сундук рядом заперт: хозяина нет в мире" and his._locked
+	ok("подсказка раздатчика говорит почему", his.logic_hint() == "Сундук рядом заперт: он чужой" and his._locked
 			and his._empty, his.logic_hint())
 	var twin: Dispenser = Dispenser.new()
 	twin.apply_net_state(his.net_state())
@@ -224,12 +230,21 @@ func _dispenser() -> void:
 	_sweep_item(old)
 	ok("раздатчик без отметки (поставлен до неё) работает, как раньше", got == IDs.I.COAL and chest_count(chest, IDs.I.COAL) == 3,
 			"выдал %d" % got)
-	# Хозяйка в мире — сундук открыт всем, и раздатчику Бориса тоже.
+	# Хозяйка в мире — сундук всё равно заперт для постройки Бориса (Ф1); её раздатчик работает.
 	_anna_in()
+	NetLapse._told.clear()
+	var here0: int = _notes(REFUSED_HERE)
 	got = his.dispense()
 	_sweep_item(his)
-	ok("Аня в мире — раздатчик Бориса выдаёт из её сундука, подсказка о замке ушла", got == IDs.I.COAL
-			and chest_count(chest, IDs.I.COAL) == 2 and not his._locked and not NetLapse.locked_for(chest, his), "выдал %d" % got)
+	ok("Аня в мире — раздатчик Бориса из её сундука всё равно не берёт, подсказка о замке на месте", got == IDs.I.NONE
+			and chest_count(chest, IDs.I.COAL) == 3 and his._locked and NetLapse.locked_for(chest, his)
+			and his.logic_hint() == "Сундук рядом заперт: он чужой", "выдал %d" % got)
+	ok("тому, кто поставил раздатчик, — строка без «пока его нет в мире»: сундук просто чужой",
+			_notes(REFUSED_HERE) == here0 + 1, "строк %d" % (_notes(REFUSED_HERE) - here0))
+	got = hers.dispense()
+	_sweep_item(hers)
+	ok("Аня в мире — её раздатчик выдаёт из её сундука, как и без неё", got == IDs.I.COAL and chest_count(chest, IDs.I.COAL) == 2
+			and not hers._locked, "выдал %d" % got)
 	_anna_out()
 	# Ничей сундук рядом: из него раздатчик Бориса берёт, из запертого — по-прежнему нет.
 	var free: Chest = _place("Chest", _c(41, -1), 0) as Chest
@@ -301,7 +316,7 @@ func _cart() -> void:
 	cart.why = Workplace.Why.LOCKED
 	ok("работник говорит почему: подпись над ним, подсказка и строка по E", cart.why_short() == "сундук заперт"
 			and cart.short_line().ends_with("ждёт: сундук заперт")
-			and cart.status_line().contains("Хозяина сундука за тележкой нет в мире: взять из него нельзя. Поставь за ней свой сундук."),
+			and cart.status_line().contains("Сундук за тележкой чужой: взять из него нельзя. Поставь за ней свой сундук."),
 			"%s | %s" % [cart.short_line(), cart.status_line()])
 	ok("доска хозяйства зовёт к такой тележке: «?»", FarmBoard.work_mark(cart) == FarmBoard.Mark.ASK)
 	var twin: WorkCart = WorkCart.new()
@@ -404,8 +419,8 @@ func _farm() -> void:
 	for m in [stall, bench, pad]:
 		m.set("owner_uid", BORIS)
 	_anna_in()
-	ok("Аня в мире — её сундук открыт и постройкам Бориса", int(stall.stock().get(IDs.I.APPLE, 0)) == 5
-			and bench.stores().has(chest) and pad.stores().has(chest))
+	ok("Аня в мире — её сундук всё равно закрыт для прилавка, верстака и почты Бориса (Ф1)", stall.stock().is_empty()
+			and not stall._stores().has(chest) and not bench.stores().has(chest) and not pad.stores().has(chest))
 	_anna_out()
 	_drop([_c(69), _c(70), _c(72), _c(73)])
 	Game.farm.clear()
@@ -437,14 +452,20 @@ func _record() -> void:
 	var mine: Chest = _place("Chest", _c(43, -1), BORIS) as Chest
 	var twin: Chest = Chest.new()
 	twin.apply_net_state(full.net_state())
-	var seen_full: Array = [twin.net_locked, twin.net_fill, twin.net_days]
+	var seen_full: Array = [twin.net_locked, twin.net_fill, twin.net_days, twin.net_guard]
 	twin.apply_net_state(empty.net_state())
-	var seen_empty: Array = [twin.net_locked, twin.net_fill, twin.net_days]
+	var seen_empty: Array = [twin.net_locked, twin.net_fill, twin.net_days, twin.net_guard]
 	twin.apply_net_state(mine.net_state())
-	var seen_mine: Array = [twin.net_locked, twin.net_fill, twin.net_days]
-	ok("запись сети сундука несёт замок: сундуки Ани заперты, сундук Бориса — нет; «пуст ли сундук» читается, как раньше",
-			seen_full == [true, Chest.FILL_SOME, 0] and seen_empty == [true, Chest.FILL_EMPTY, 0]
-			and seen_mine == [false, Chest.FILL_EMPTY, 0], "%s %s %s" % [str(seen_full), str(seen_empty), str(seen_mine)])
+	var seen_mine: Array = [twin.net_locked, twin.net_fill, twin.net_days, twin.net_guard]
+	ok("запись сети сундука несёт замок: Ани нет — её сундуки заперты; оба сундука игроков — хозяйские (Ф1); «пуст ли сундук» читается, как раньше",
+			seen_full == [true, Chest.FILL_SOME, 0, true] and seen_empty == [true, Chest.FILL_EMPTY, 0, true]
+			and seen_mine == [false, Chest.FILL_EMPTY, 0, true], "%s %s %s" % [str(seen_full), str(seen_empty), str(seen_mine)])
+	var free: Chest = _place("Chest", _c(44, -1), 0) as Chest
+	twin.apply_net_state(free.net_state())
+	ok("«хозяйский» — бит в байте флагов базы: поворот на месте, у ничьего сундука бита нет",
+			((int(full.net_state()[1]) & Chest.NF_GUARD) != 0) and (((int(full.net_state()[1]) >> MachineBase.NF_DIR_SHIFT) & 3) == full.dir)
+			and not twin.net_guard and ((int(free.net_state()[1]) & Chest.NF_GUARD) == 0), str(full.net_state()))
+	_drop([_c(44, -1)])
 	ok("длина записи прежняя; сборка без этих битов видит запертый пустой сундук непустым — забрать его всё равно нельзя",
 			full.net_state().size() == mine.net_state().size() and clampi(int(empty.net_state()[2]), 0, Chest.FILL_SOME) == Chest.FILL_SOME
 			and int(mine.net_state()[2]) == Chest.FILL_EMPTY)
@@ -453,7 +474,10 @@ func _record() -> void:
 			and UI.hud._can_show_pickup(mine) and mine.pickup_denied() == "", empty.pickup_denied())
 	_anna_in()
 	twin.apply_net_state(full.net_state())
-	ok("хозяйка вошла — запись говорит: сундук открыт", not twin.net_locked and twin.net_fill == Chest.FILL_SOME)
+	ok("хозяйка вошла — «её нет в мире» запись больше не несёт, но сундук по-прежнему хозяйский: чужим заперт",
+			not twin.net_locked and twin.net_guard and twin.net_fill == Chest.FILL_SOME and twin.net_days == 0
+			and NetLapse.locked(full, player) and not UI.hud._can_show_pickup(empty)
+			and empty.pickup_denied() == "Это сундук котика Аня: забрать его нельзя.", empty.pickup_denied())
 	_anna_out()
 	twin.free()
 	_drop([_c(42, -1), _c(43, -1)])
@@ -506,15 +530,30 @@ func _window() -> void:
 			"камня в сундуке %d" % chest_count(chest, IDs.I.STONE))
 	UI.panel.close()
 	await wait(0.1)
-	# Хозяйка в мире: окно как окно. (Без ожиданий: «гостья» — не герой, кадр с ней в списке
-	# игроков рисовать нечем.)
+	# Хозяйка в мире — окно Бориса всё равно заперто (Ф1), только без «хозяина нет в мире». (Без
+	# ожиданий: «гостья» — не герой, кадр с ней в списке игроков рисовать нечем.)
 	_anna_in()
+	UI.panel.open_chest(player, chest)
+	var here_caption: String = UI.panel._chest_caption()
+	var here_line: String = UI.panel._locked_line()
+	var here_hint: String = chest.locked_hint()
+	UI.panel.last_feedback = ""
+	var here_take: int = UI.panel.take_all()
+	var here_said: String = UI.panel.last_feedback
+	UI.panel.close()
+	_anna_out()
+	ok("хозяйка в мире — окно Бориса заперто: «чужой сундук», «Забрать всё» не забирает", here_caption == "СУНДУК · заперт: чужой сундук"
+			and here_line == LOCKED_HERE and here_take == 0 and here_said == LOCKED_HERE and chest_count(chest, IDs.I.COAL) == 5
+			and here_hint == "Заперт: чужой сундук · [E] — открыть",
+			"«%s» | «%s» | «%s», забрано %d" % [here_caption, here_line, here_hint, here_take])
+	# Сама хозяйка у своего сундука — окно как окно.
+	player.net_uid = ANNA
 	UI.panel.open_chest(player, chest)
 	var open_caption: String = UI.panel._chest_caption()
 	var open_take: int = UI.panel.take_all()
 	UI.panel.close()
-	_anna_out()
-	ok("хозяйка в мире — замка в окне нет, «Забрать всё» забирает", not open_caption.contains("заперт") and open_take == 8
+	player.net_uid = BORIS
+	ok("хозяйка у своего сундука — замка в окне нет, «Забрать всё» забирает", not open_caption.contains("заперт") and open_take == 8
 			and chest.is_empty(), "«%s», забрано %d" % [open_caption, open_take])
 	player.inv.remove_id(IDs.I.COAL, 5)
 	player.inv.remove_id(IDs.I.STONE, 3)

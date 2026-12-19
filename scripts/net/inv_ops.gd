@@ -758,7 +758,8 @@ func _exec_move(p: Player, op: int, a: Dictionary) -> Dictionary:
 
 
 ## Берёт ли команда MOVE или SPLIT вещи из сундука, запертого для героя p (Chest.locked_to:
-## хозяина нет в мире выделенного сервера или это сундук соседа по миру). Положить в такой
+## сундук другого игрока на выделенном сервере — хозяин в мире или нет — или сундук соседа по
+## миру). Положить в такой
 ## сундук можно; взять, переложить внутри и обменять стопку на лежащую в нём — нет.
 static func _takes_from_locked(p: Player, ch: Chest, from: int, to: int, tslot: int, a: Dictionary) -> bool:
 	if not ch.locked_to(p):
