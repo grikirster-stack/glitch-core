@@ -5858,6 +5858,7 @@ func _shape_snow(cell: Vector2i) -> void:
 var _chop_t: float = 0.0
 var _chop_i: int = -1
 ## Сколько раз этот герой дорубил растение за игру: карточка учит рубить, пока это 0 (#1475).
+## Пишется в сохранение героя (#1503).
 var trees_chopped: int = 0
 
 
@@ -8873,6 +8874,7 @@ func save_state() -> Dictionary:
 		"pos": _edit_home if editing else street_pos(), "vel": vel, "on_ground": on_ground, "facing": facing,
 		"hp": hp, "inv": slots_out, "selected": inv.selected,
 		"seen": inv.seen_items.keys(),
+		"chopped": trees_chopped,
 		"invuln": invuln, "emp_cd": emp_cd, "slash_cd": slash_cd, "noise": noise,
 		"regen": _regen, "fatigue": fatigue,
 		"fountain_drink": fountain_drink_day, "fountain_wish": fountain_wish_day,
@@ -8938,6 +8940,10 @@ func load_state(d: Dictionary) -> void:
 	else:
 		for id in inv.held_ids():
 			inv.seen_items[id] = true
+	# Сколько дорубил (#1503): урок «как рубить» на карточке — пока это 0. В файлах старее этого
+	# счёта нет: брёвна уже бывали в рюкзаке — рубить герой умеет (запись прогона ребёнка: после
+	# загрузки старой игры карточка снова мигала у каждого ствола).
+	trees_chopped = int(d.get("chopped", 1 if inv.seen_items.has(IDs.I.LOG) else 0))
 	invuln = float(d.get("invuln", 0.0))
 	# Файл записан, пока котик сидел в вентиляции (укрытие снято, #705): он стоит рядом с
 	# ней, а от шести секунд неуязвимости остаётся столько же, сколько давал выход из неё.
