@@ -98,6 +98,9 @@ const PAR_MID: float = 0.3
 const PAR_SPORES: float = 0.5
 ## Параллакс горизонта по вертикали: горизонт — на уровне моря мира, но ходит
 ## за камерой в PAR_HORIZON раз медленнее (герой под землёй — горизонт уходит вверх).
+## Отсчёт — от того места экрана, где стоит герой: на телефоне стоя он выше середины
+## (ViewZoom.portrait_focus), и горизонт от середины экрана уходил за землю — дальних домов
+## и огней вдали стоя не было видно (#1092). Лёжа и на ПК герой посередине — как раньше.
 const PAR_HORIZON: float = 0.3
 
 # i18n: нет — код шейдера: русские в нём только комментарии
@@ -111,6 +114,7 @@ uniform float zoom = 2.2;
 uniform vec2 view = vec2(582.0, 327.0); // экран в пикселях мира
 uniform float sea = 832.0;           // уровень моря в px мира: якорь горизонта
 uniform float par_hor = 0.3;
+uniform float focus = 0.0;           // стоя камера смотрит ниже героя на столько px мира
 uniform vec3 par = vec3(0.12, 0.3, 0.5);   // параллакс: мезы, исполины, споры
 
 // Фаза суток: веса день / сумерки / ночь.
@@ -197,7 +201,9 @@ void fragment() {
 		// Небо — в сетке пикселей мира, привязанной к экрану.
 		vec2 pf = floor(bpos / zoom);
 		ivec2 p = ivec2(pf);
-		float hz = floor(view.y * 0.5 + (sea - (cam.y + view.y * 0.5)) * par_hor);
+		// Горизонт — от места героя на экране (horizon_y считает так же).
+		float anchor = view.y * 0.5 - focus;
+		float hz = floor(anchor + (sea - (cam.y + anchor)) * par_hor);
 		// 1. Градиент: 7 ступеней с дизерингом Байера 4×4.
 		float t = pow(clamp(pf.y / max(hz, 1.0), 0.0, 1.0), 1.25);
 		float d = BAYER[(p.y & 3) * 4 + (p.x & 3)] / 16.0;
@@ -297,6 +303,8 @@ var _key: PackedInt32Array = PackedInt32Array()
 var _cam: Vector2 = Vector2(INF, INF)
 var _zoom: float = -1.0
 var _size: Vector2 = Vector2.ZERO
+## Сдвиг камеры ниже героя на телефоне стоя, px мира (uniform focus).
+var _focus: float = 0.0
 var _relief: ImageTexture = null
 ## Палитры фаз: день, сумерки, ночь — {имя uniform: Color}.
 var _pal: Array[Dictionary] = []
@@ -355,6 +363,7 @@ func _process(delta: float) -> void:
 		if c.distance_squared_to(_cam) > 0.0001:
 			_cam = c
 			_mat.set_shader_parameter("cam", c)
+		sync_focus(_size, z)
 	# Цвета фазы суток и солнце: сверка раз в GRADIENT_CHECK_SEC, в 8-битной точности.
 	_grad_t -= delta
 	if _pal_biome != World.biome or _pal_pack != WorldPack.text.hash():
@@ -365,6 +374,23 @@ func _process(delta: float) -> void:
 		_grad_t = GRADIENT_CHECK_SEC
 		_update_phase()
 	stat_us += Time.get_ticks_usec() - t0
+
+
+## Сдвиг камеры ниже героя (ViewZoom.portrait_focus) для холста canvas и зума z — в шейдер,
+## когда он сменился: стоя горизонт фона держится у героя.
+func sync_focus(canvas: Vector2, z: float) -> void:
+	var f: float = ViewZoom.portrait_focus(canvas, z)
+	if not is_equal_approx(f, _focus):
+		_focus = f
+		_mat.set_shader_parameter("focus", f)
+
+
+## Где горизонт фона, px мира от верха экрана (шейдер считает так же): высота экрана в мире
+## view_h, верх экрана в мире cam_y, уровень моря sea; focus — на сколько камера смотрит ниже
+## героя (стоя). Горизонт отсчитывается от места героя на экране, а не от середины.
+static func horizon_y(view_h: float, cam_y: float, sea: float, focus: float) -> float:
+	var anchor: float = view_h * 0.5 - focus
+	return floorf(anchor + (sea - (cam_y + anchor)) * PAR_HORIZON)
 
 
 ## Веса фаз суток по Game.daylight(): x — день, y — сумерки, z — ночь (сумма 1).

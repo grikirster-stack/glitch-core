@@ -6,7 +6,9 @@ extends ScenarioBase
 ##  * у остальных краёв окон в маске нет;
 ##  * маска одна и та же от запуска к запуску;
 ##  * днём «доля ночи» — ноль, от заката к рассвету растёт от нуля до единицы;
-##  * небо передаёт её шейдеру: днём 0, ночью — по времени суток.
+##  * небо передаёт её шейдеру: днём 0, ночью — по времени суток;
+##  * телефон стоя (#1092): герой выше середины экрана, а горизонт фона держится у земли под
+##    ним, как лёжа, — дальние дома и огни не уходят за землю; сдвиг камеры идёт в шейдер.
 
 const BIOMES: Array = [Biomes.MEADOW, Biomes.SNOW, Biomes.MUSHROOM, Biomes.MOUNTAINS, Biomes.HELL]
 
@@ -21,6 +23,7 @@ func run() -> void:
 	_mask(sky)
 	_night()
 	await _uniform(sky)
+	_portrait(sky)
 	finish()
 
 
@@ -108,3 +111,37 @@ func _uniform(sky: SkyBackdrop) -> void:
 	ok("небо передаёт долю ночи шейдеру: днём ноль, ночью — по времени суток", is_zero_approx(day) and absf(night - want) < 0.03
 			and night > 0.3, "днём %.2f, ночью %.2f (ждём %.2f)" % [day, night, want])
 	Game.time_of_day = t0
+
+
+# ------------------------------------------------------------------ ТЕЛЕФОН СТОЯ
+
+## Стоя камера смотрит ниже героя (ViewZoom.portrait_focus). Горизонт фона считался от
+## середины экрана и уходил за землю на ~6 клеток: дальних домов и огней стоя не было видно.
+func _portrait(sky: SkyBackdrop) -> void:
+	var touch0: bool = UI.touch_on
+	UI.touch_on = true
+	var zoom: float = ViewZoom.DEFAULT
+	var sea: float = float(World.SEA_LEVEL * World.TILE)
+	var feet: float = sea - 2.0 * float(World.TILE)   # герой на траве чуть выше моря
+	var landscape: Vector2 = Vector2(1280, 720)
+	var portrait: Vector2 = Vector2(1280, 2844)
+	var gaps: Array = []
+	for canvas in [landscape, portrait]:
+		var view_h: float = canvas.y / zoom
+		var focus: float = ViewZoom.portrait_focus(canvas, zoom)
+		var hero_on_screen: float = view_h * 0.5 - focus
+		var cam_y: float = feet - hero_on_screen
+		gaps.append(SkyBackdrop.horizon_y(view_h, cam_y, sea, focus) - hero_on_screen)
+	ok("стоя горизонт фона у земли под героем, как лёжа: дальние дома не уходят за землю",
+			ViewZoom.portrait_focus(portrait, zoom) > 100.0 and is_zero_approx(ViewZoom.portrait_focus(landscape, zoom))
+			and absf(float(gaps[1]) - float(gaps[0])) <= 1.0 and float(gaps[1]) < 24.0,
+			"горизонт ниже ног героя: лёжа %.0f px, стоя %.0f px" % [float(gaps[0]), float(gaps[1])])
+	sky.sync_focus(portrait, zoom)
+	var f_portrait: float = float(sky._mat.get_shader_parameter("focus"))
+	sky.sync_focus(landscape, zoom)
+	var f_landscape: float = float(sky._mat.get_shader_parameter("focus"))
+	ok("небо передаёт шейдеру сдвиг камеры: стоя — как у камеры героя, лёжа — ноль",
+			is_equal_approx(f_portrait, ViewZoom.portrait_focus(portrait, zoom)) and is_zero_approx(f_landscape),
+			"стоя %.1f, лёжа %.1f" % [f_portrait, f_landscape])
+	UI.touch_on = touch0
+	sky.sync_focus(get_viewport().get_visible_rect().size, zoom)

@@ -236,6 +236,15 @@ func _apply() -> void:
 
 ## Сдвигаем родителя камеры: её границы мира, показ цели и тряска продолжают работать.
 func _frame_player(canvas: Vector2) -> void:
-	var focus_y: float = canvas.y * (0.5 - PORTRAIT_HERO_Y) / camera.zoom.y if UI.touch_portrait(canvas) else 0.0
+	var focus_y: float = portrait_focus(canvas, camera.zoom.y)
 	if not is_equal_approx(position.y, focus_y):
 		position.y = focus_y
+
+
+## На сколько px мира камера в сенсорном портрете смотрит ниже героя: герой стоит на
+## PORTRAIT_HERO_Y высоты экрана, а не посередине. Лёжа и на ПК — ноль. Фон неба
+## (SkyBackdrop) держит по этому сдвигу горизонт у героя.
+static func portrait_focus(canvas: Vector2, zoom: float) -> float:
+	if zoom <= 0.0 or not UI.touch_portrait(canvas):
+		return 0.0
+	return canvas.y * (0.5 - PORTRAIT_HERO_Y) / zoom
