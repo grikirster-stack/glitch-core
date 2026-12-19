@@ -6503,6 +6503,10 @@ msgid "Колесо — масштаб, W A S D — камера."
 msgstr "Wheel — zoom, W A S D — camera."
 
 #: scripts/core/creative.gd
+msgid "Край: {krai} · мир № {n}"
+msgstr "Land: {krai} · world No. {n}"
+
+#: scripts/core/creative.gd
 msgid "Мастерская %d"
 msgstr "Workshop %d"
 
@@ -12050,6 +12054,10 @@ msgstr "[E] — mail: what other lands ask for"
 #: scripts/machines/mail_pad.gd
 msgid "[E] — ракета в пути, вернётся на рассвете"
 msgstr "[E] — the rocket is on the way, back at dawn"
+
+#: scripts/machines/mail_pad.gd
+msgid "Зелье варят в котле: рецепт этого края уже найден."
+msgstr "Potions are brewed in the cauldron: this land's recipe is already found."
 
 #: scripts/machines/mail_pad.gd
 msgid "И ещё пришлют из его излишков: %s × %d."
@@ -18324,10 +18332,6 @@ msgid "%s — перевод ещё в работе: что не готово, �
 msgstr "%s — the translation is still in progress: anything not ready stays in Russian."
 
 #: scripts/ui/main_menu.gd
-msgid "%s — продолжить · %s"
-msgstr "%s — continue · %s"
-
-#: scripts/ui/main_menu.gd
 msgid "192.168.1.20, 192.168.1.20:24642 или имя:порт"
 msgstr "192.168.1.20, 192.168.1.20:24642 or name:port"
 
@@ -18338,6 +18342,10 @@ msgstr "DNS did not answer in %d s — check your internet"
 #: scripts/ui/main_menu.gd
 msgid "IPv6 не поддерживается — введите IPv4 или %s"
 msgstr "IPv6 is not supported — enter an IPv4 address or %s"
+
+#: scripts/ui/main_menu.gd
+msgid "{slot} · {krai} · мир № {n}"
+msgstr "{slot} · {krai} · world No. {n}"
 
 #: scripts/ui/main_menu.gd
 msgid "«Загрузить» вернёт мир к выбранной записи. Нынешний останется строкой «До возврата»."
@@ -18512,6 +18520,14 @@ msgid "До возврата, день %d · %s"
 msgstr "Before return, day %d · %s"
 
 #: scripts/ui/main_menu.gd
+msgid "Другой"
+msgstr "Another"
+
+#: scripts/ui/main_menu.gd
+msgid "Другой номер мира — другой мир"
+msgstr "Another world number — another world"
+
+#: scripts/ui/main_menu.gd
 msgid "Ещё наряд — %d рыбок"
 msgstr "Another outfit — %d fish"
 
@@ -18684,6 +18700,10 @@ msgstr "Spool: +%d threads for %d fish"
 #: scripts/ui/main_menu.gd
 msgid "Котик устаёт и хочет спать: лежанка, домик или прямо на земле."
 msgstr "Your kitty gets tired and wants to sleep: on a cat bed, in a little house or right on the ground."
+
+#: scripts/ui/main_menu.gd
+msgid "Край: {krai}"
+msgstr "Land: {krai}"
 
 #: scripts/ui/main_menu.gd
 msgid "Куда положить файл мира"
@@ -18863,6 +18883,10 @@ msgid "Номер мира"
 msgstr "World number"
 
 #: scripts/ui/main_menu.gd
+msgid "Номер мира: тот же номер и тот же край — тот же мир. Пусто — случайный"
+msgstr "World number: the same number and the same land give the same world. Empty — random"
+
+#: scripts/ui/main_menu.gd
 msgid "Нужно %d рыбок (есть %d)"
 msgstr "You need %d fish (you have %d)"
 
@@ -18985,6 +19009,10 @@ msgstr "Port: a number is needed"
 #: scripts/ui/main_menu.gd
 msgid "Порт: от 1024 до 65535"
 msgstr "Port: from 1024 to 65535"
+
+#: scripts/ui/main_menu.gd
+msgid "Последний раз: %s"
+msgstr "Last time: %s"
 
 #: scripts/ui/main_menu.gd
 msgid "Правила"
@@ -19368,6 +19396,10 @@ msgstr "no address before “:”"
 #: scripts/ui/main_menu.gd
 msgid "новый"
 msgstr "new"
+
+#: scripts/ui/main_menu.gd
+msgid "номер мира"
+msgstr "world number"
 
 #: scripts/ui/main_menu.gd
 msgid "пока нет"

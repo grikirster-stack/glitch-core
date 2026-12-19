@@ -1622,6 +1622,25 @@ func _build_workshop_screen() -> void:
 		workshop_buttons.append(b)
 		workshop_play_buttons.append(play)
 		workshop_reset_buttons.append(again)
+	# Новая карта (#1523): край и номер мира — тот же номер и тот же край дают тот же мир.
+	# «Другой» кладёт в поле случайный номер; занятым слотам это не нужно — у них мир уже есть.
+	var new_row: HBoxContainer = HBoxContainer.new()
+	new_row.add_theme_constant_override("separation", 12)
+	workshop_biome_button = _button("")
+	workshop_biome_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	workshop_biome_button.pressed.connect(next_workshop_biome)
+	new_row.add_child(workshop_biome_button)
+	workshop_seed_edit = _edit("номер мира")
+	workshop_seed_edit.custom_minimum_size = Vector2(170, BUTTON_H)
+	workshop_seed_edit.max_length = 12
+	workshop_seed_edit.tooltip_text = "Номер мира: тот же номер и тот же край — тот же мир. Пусто — случайный"
+	new_row.add_child(workshop_seed_edit)
+	workshop_seed_button = _button("Другой")
+	workshop_seed_button.custom_minimum_size = Vector2(130, BUTTON_H)
+	workshop_seed_button.tooltip_text = "Другой номер мира — другой мир"
+	workshop_seed_button.pressed.connect(roll_workshop_seed)
+	new_row.add_child(workshop_seed_button)
+	page.add_child(new_row)
 	# Холст новой мастерской (этап М4): обычный мир или ровная площадка. Занятым слотам он
 	# не нужен — у них мир уже есть.
 	workshop_canvas_button = _button("")
@@ -1633,6 +1652,11 @@ func _build_workshop_screen() -> void:
 ## Холст, на котором встанет новая мастерская (Creative.CANVASES).
 var workshop_canvas: String = "world"
 var workshop_canvas_button: Button
+## Край и номер мира новой мастерской (#1523).
+var workshop_biome: String = Biomes.MEADOW
+var workshop_biome_button: Button
+var workshop_seed_edit: LineEdit
+var workshop_seed_button: Button
 
 
 func next_workshop_canvas() -> void:
@@ -1640,10 +1664,22 @@ func next_workshop_canvas() -> void:
 	refresh_workshop()
 
 
+func next_workshop_biome() -> void:
+	workshop_biome = Creative.next_biome(workshop_biome)
+	refresh_workshop()
+
+
+## «Другой»: случайный номер мира в поле.
+func roll_workshop_seed() -> void:
+	workshop_seed_edit.text = str(Creative.random_seed())
+
+
 func show_workshop() -> void:
 	if Net.nick_error(nick_edit.text) != "":
 		return
 	workshop_armed = -1
+	if workshop_seed_edit.text.strip_edges() == "":
+		roll_workshop_seed()   # номер виден сразу: его можно запомнить и сказать другу
 	refresh_workshop()
 	show_screen("workshop")
 
@@ -1652,12 +1688,16 @@ func refresh_workshop() -> void:
 	for k in range(1, Creative.SLOTS + 1):
 		var info: Dictionary = workshop_info(k)
 		workshop_buttons[k - 1].text = workshop_row_text(k, info)
+		workshop_buttons[k - 1].tooltip_text = "" if info.is_empty() \
+				else tr("Последний раз: %s") % format_time(int(info.get("time", 0)))
 		var again: Button = workshop_reset_buttons[k - 1]
 		again.visible = not info.is_empty()
 		again.text = tr("Точно стереть?") if workshop_armed == k else tr("Заново")
 		workshop_play_buttons[k - 1].visible = not info.is_empty()   # играть можно на карте, которая есть
 	workshop_canvas_button.text = tr("Холст новой мастерской: %s") % tr(String(Creative.CANVAS_NAMES[workshop_canvas]))
 	workshop_canvas_button.tooltip_text = String(Creative.CANVAS_ABOUT[workshop_canvas])
+	workshop_biome_button.text = Tr.f("Край: {krai}", {"krai": Tr.s(Biomes.name_of(workshop_biome))})
+	workshop_biome_button.tooltip_text = Tr.s(String(Biomes.BLURBS.get(workshop_biome, "")))
 
 
 ## Что лежит в слоте мастерской k: Save.slot_info или {} — слот пуст либо файл не читается.
@@ -1669,18 +1709,22 @@ static func workshop_info(k: int) -> Dictionary:
 	return info if bool(info.get("ok", false)) else {}
 
 
-## Строка слота: нажатие открывает редактор карты; играть — кнопкой «Играть» справа.
+## Строка слота: нажатие открывает редактор карты; играть — кнопкой «Играть» справа. У занятого
+## слота — край и номер мира (#1523): их можно повторить в новой мастерской или сказать другу.
 static func workshop_row_text(k: int, info: Dictionary) -> String:
 	if info.is_empty():
 		return Tr.s("%s — новая карта") % Creative.shown_title(k)
-	return Tr.s("%s — продолжить · %s") % [Creative.shown_title(k), format_time(int(info.get("time", 0)))]
+	return Tr.f("{slot} · {krai} · мир № {n}", {"slot": Creative.shown_title(k),
+			"krai": Tr.s(Biomes.name_of(String(info.get("biome", Biomes.MEADOW)))), "n": int(info.get("seed", 0))})
 
 
-## Сессия мастерской k для main.gd: новая — по случайному сиду на холсте canvas, занятый
-## слот — из файла (холст там уже свой, выбор на экране его не касается).
-static func workshop_session(k: int, info: Dictionary, canvas: String = "world") -> Dictionary:
+## Сессия мастерской k для main.gd: новая — на холсте canvas в краю biome с номером мира number
+## (−1 — случайный), занятый слот — из файла (холст, край и номер там уже свои, выбор на экране
+## их не касается).
+static func workshop_session(k: int, info: Dictionary, canvas: String = "world", biome: String = Biomes.MEADOW,
+		number: int = -1) -> Dictionary:
 	if info.is_empty():
-		return Creative.session(k, canvas)
+		return Creative.session(k, canvas, biome, number)
 	var s: Dictionary = Creative.session(k)
 	s["seed"] = int(info["seed"])
 	s["load"] = String(info["slot"])
@@ -1695,7 +1739,7 @@ func open_workshop(k: int) -> void:
 		SaveHistory.keep_entry(String(info["slot"]), int(info.get("day", 0)))
 	profile.save_to(profile_path)
 	_publish_profile()
-	Net.session = workshop_session(k, info, workshop_canvas)
+	Net.session = workshop_session(k, info, workshop_canvas, workshop_biome, Creative.seed_from(workshop_seed_edit.text))
 	_leave()
 	get_tree().change_scene_to_file(GAME_SCENE)
 

@@ -433,6 +433,9 @@ func info_lines() -> PackedStringArray:
 		# TRANSLATORS: заказ почты: кому (край или мир), что, сколько рыбок, куда класть и как менялась цена (с пробелом в начале или пусто)
 		var line: String = Tr.pack("%s нужно: %s — заплатят %s, %s.%s", [Mail.to_word(String(o[0])), Mail.order_word(o),
 				FishPail.fishes_word(int(o[3])), where, trend])
+		# Заказ зелья края (ADR-029 § 20): зелье — только из котла, своими лапами.
+		if Mail.is_potion_order(o):
+			line = Tr.join([line, Tr.word("Зелье варят в котле: рецепт этого края уже найден.")], " ")
 		if Mail.is_world(String(o[0])):
 			var keeper: String = Mail.world_keeper(Mail.world_id(String(o[0])))
 			line = Tr.join([line, Tr.pack("Это настоящий мир: посылку получит его сосед — %s.", [keeper]) if keeper != ""

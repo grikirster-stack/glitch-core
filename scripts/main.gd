@@ -76,7 +76,8 @@ func _start() -> void:
 		# из сохранения он придёт из файла сам, как у любого своего мира.
 		var canvas: String = String(Net.session.get("canvas", ""))
 		if canvas != "" and not Net.session.has("load"):
-			var canvas_err: String = WorldPack.apply_text(Creative.canvas_text(canvas))
+			var canvas_err: String = WorldPack.apply_text(Creative.canvas_text(canvas,
+					String(Net.session.get("biome", Biomes.MEADOW))))
 			if canvas_err != "":
 				print("МАСТЕРСКАЯ: холст «%s» не применился: %s" % [canvas, canvas_err])
 	if workshop <= 0 and mission_id == "":
@@ -89,6 +90,11 @@ func _start() -> void:
 	var krai: String = _krai_of_session(mission_id, workshop)
 	if krai != "":
 		World.biome = krai
+	# Новая мастерская (#1523): в краю, который выбрали в меню. Ровная площадка знает край сама —
+	# её файл мира уже применён.
+	var shop_biome: String = Creative.start_biome(Net.session) if workshop > 0 else ""
+	if shop_biome != "" and not WorldPack.active():
+		World.biome = shop_biome
 	for a in _args:
 		if a.begins_with("--biome=") and Biomes.is_known(a.substr(8)):   # для кадров и сценариев
 			World.biome = a.substr(8)

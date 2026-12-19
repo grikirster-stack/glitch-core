@@ -78,6 +78,12 @@ static func editor_intro(touch: bool) -> Array[String]:
 	return EDITOR_INTRO_TOUCH if touch else EDITOR_INTRO
 
 
+## Где мастерская (#1523): край и номер мира — строка ленты при входе в редактор. Тот же номер
+## в том же краю — тот же мир: его можно повторить или сказать другу.
+static func world_line() -> String:
+	return Tr.f("Край: {krai} · мир № {n}", {"krai": Tr.s(Biomes.name_of(World.biome)), "n": World.world_seed})
+
+
 static func play_intro(touch: bool) -> Array[String]:
 	return PLAY_INTRO_TOUCH if touch else PLAY_INTRO
 
@@ -110,14 +116,16 @@ const MAP_TITLE: String = "Моя карта"   # i18n: таблица
 const MAP_TITLES_MAX: int = 99
 
 
-## Файл мира холста (текст JSON для WorldPack.apply_text). "" — обычный мир.
-static func canvas_text(canvas: String) -> String:
+## Файл мира холста (текст JSON для WorldPack.apply_text). "" — обычный мир. biome — край новой
+## мастерской (#1523): ровная площадка Снега — снежная.
+static func canvas_text(canvas: String, biome: String = Biomes.MEADOW) -> String:
 	if canvas != "flat":
 		return ""
 	return JSON.stringify({
 		"format": WorldPack.FORMAT, "id": "canvas_flat", "title": Tr.s("Ровная площадка"), "author": Tr.s("Мастерская"),
 		"description": Tr.s("Холст мастерской: ровная земля без холмов, пещер и руды."),
-		"world": {"biome": "meadow", "height": 44, "hills": 0.0, "caves": 0.0, "tunnels": 0, "lava": 0.0,
+		"world": {"biome": biome if Biomes.is_known(biome) else Biomes.MEADOW, "height": 44, "hills": 0.0, "caves": 0.0,
+			"tunnels": 0, "lava": 0.0,
 			"trees": 0.0, "lakes": 0.0,
 			"ores": {"coal": 0.0, "copper": 0.0, "iron": 0.0, "crystal": 0.0, "scrap": 0.0, "sulfur": 0.0},
 			"plants": {"density": 0.0}},
@@ -127,6 +135,42 @@ static func canvas_text(canvas: String) -> String:
 ## Следующий холст по кругу (кнопка на экране «Мастерская»).
 static func next_canvas(canvas: String) -> String:
 	return CANVASES[(maxi(0, CANVASES.find(canvas)) + 1) % CANVASES.size()]
+
+
+## Номер мира новой мастерской (#1523): не длиннее пяти цифр — его легко запомнить и сказать
+## другу. Тот же номер и тот же край — тот же мир.
+const SEED_MAX: int = 99999
+
+
+## Случайный номер мира для новой мастерской.
+static func random_seed() -> int:
+	return randi_range(1, SEED_MAX)
+
+
+## Номер мира из строки меню: пусто — случайный; число — как есть; другой текст — по нему
+## (как «Номер мира» свободной игры: слово тоже даёт свой мир).
+static func seed_from(text: String) -> int:
+	var s: String = text.strip_edges()
+	if s == "":
+		return random_seed()
+	if s.is_valid_int() and int(s) >= 0:
+		return int(s)
+	return absi(hash(s))
+
+
+## Край новой мастерской — следующий по кругу (кнопка на экране «Мастерская»). Все восемь краёв:
+## в мастерской всё открыто, котолёт не нужен.
+static func next_biome(biome: String) -> String:
+	return Biomes.ORDER[(maxi(0, Biomes.ORDER.find(biome)) + 1) % Biomes.ORDER.size()]
+
+
+## Край, в котором начинается мир по сессии меню: новая мастерская — выбранный край; мир из
+## файла, глава и обычная игра — "" (край придёт из файла или останется Мурградом).
+static func start_biome(session: Dictionary) -> String:
+	if int(session.get("creative", 0)) <= 0 or session.has("load"):
+		return ""
+	var b: String = String(session.get("biome", ""))
+	return b if Biomes.is_known(b) and b != Biomes.MEADOW else ""
 
 
 ## Свободное название для карты из мастерской: «Моя карта», «Моя карта 2», …
@@ -251,11 +295,14 @@ static func slot(k: int) -> String:
 
 
 ## Сессия новой мастерской k для main.gd (формат Net.session). canvas — холст (CANVASES):
-## у обычного мира ключа нет.
-static func session(k: int, canvas: String = "world") -> Dictionary:
-	var s: Dictionary = {"mode": "single", "seed": -1, "hardcore": false, "creative": clampi(k, 1, SLOTS)}
+## у обычного мира ключа нет. biome — край (#1523; у Мурграда ключа нет), number — номер мира
+## (−1 — случайный).
+static func session(k: int, canvas: String = "world", biome: String = Biomes.MEADOW, number: int = -1) -> Dictionary:
+	var s: Dictionary = {"mode": "single", "seed": maxi(-1, number), "hardcore": false, "creative": clampi(k, 1, SLOTS)}
 	if canvas != "world" and CANVASES.has(canvas):
 		s["canvas"] = canvas
+	if biome != Biomes.MEADOW and Biomes.is_known(biome):
+		s["biome"] = biome
 	return s
 
 

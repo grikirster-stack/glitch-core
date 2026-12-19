@@ -110,9 +110,10 @@ const WORLD_LETTERS: Array = ["{keeper}: спасибо! Посылка уже �
 		"{keeper} говорит «Мяу!» — это значит «спасибо».", "Твоя посылка уже на месте — прилетай посмотреть!"]
 
 
+## potion — в какой день на доске был последний заказ зелья края (−1 — не было).
 static func fresh() -> Dictionary:
 	return {"day": -1, "orders": [], "away": false, "due": 0, "from": [], "till": 0, "demand": {}, "trust": {},
-			"cell": Vector2i(-1, -1), "sent": 0, "inbox": [], "news": []}
+			"cell": Vector2i(-1, -1), "sent": 0, "inbox": [], "news": [], "potion": -1}
 
 
 ## Почтовое состояние игрока uid (внутри его хозяйства).
@@ -133,6 +134,7 @@ static func clean(v) -> Dictionary:
 	out["due"] = clampi(int(v.get("due", 0)), 0, 999)
 	out["till"] = clampi(int(v.get("till", 0)), 0, Balance.MAIL_TILL)
 	out["sent"] = maxi(0, int(v.get("sent", 0)))
+	out["potion"] = maxi(-1, int(v.get("potion", -1)))
 	if v.get("cell") is Vector2i:
 		out["cell"] = v["cell"]
 	if v.get("orders") is Array:
@@ -448,6 +450,25 @@ static func make_orders(seed: int, biome_here: String, trust: Dictionary) -> Arr
 	return out
 
 
+## Зелье края по почте (ADR-029 § 20): рецепт мира найден (known), и с прошлого заказа зелья
+## прошло не меньше MAIL_POTION_EVERY дней.
+static func potion_due(st: Dictionary, day: int, known: bool) -> bool:
+	if not known:
+		return false
+	var last: int = int(st.get("potion", -1))
+	return last < 0 or day - last >= Balance.MAIL_POTION_EVERY
+
+
+## Заказ зелья края от края b: зелье этого мира (Brew.potion_of), число и плата — свои.
+static func potion_order(b: String) -> Array:
+	return [b, Brew.potion_of(World.biome), Balance.MAIL_POTION_COUNT, Balance.MAIL_POTION_FISH]
+
+
+## Зелье ли этого края просят в заказе o.
+static func is_potion_order(o: Array) -> bool:
+	return o.size() >= 2 and Brew.is_potion(int(o[1]))
+
+
 static func _seed(uid: int, day: int) -> int:
 	return hash([World.world_seed, uid, day, "mail"])
 
@@ -637,6 +658,12 @@ static func dawn(uid: int, day: int, chests) -> Dictionary:
 			fresh_orders[fresh_orders.size() - 1] = wo
 		else:
 			fresh_orders.append(wo)
+	# Зелье края (ADR-029 § 20): рецепт мира найден — раз в MAIL_POTION_EVERY дней первый край
+	# дня просит зелья вместо своего товара. Заказ мира созвездия, если он есть, — последний.
+	if not fresh_orders.is_empty() and GOODS.has(String(fresh_orders[0][0])) \
+			and potion_due(st, day, (Game.brew_state & Game.BREW_KNOWN) != 0):
+		fresh_orders[0] = potion_order(String(fresh_orders[0][0]))
+		st["potion"] = day
 	st["orders"] = fresh_orders
 	st["day"] = day
 	return res

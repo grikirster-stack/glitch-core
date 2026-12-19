@@ -311,6 +311,7 @@ func _enter() -> void:
 		_told = true
 		for line in Creative.editor_intro(UI.touch_on):
 			Game.notify(line, C_NOTE)
+		Game.notify(Creative.world_line(), C_NOTE)
 
 
 ## Выйти из редактора: котик встаёт в точку at (INF — где стоял до редактора).
