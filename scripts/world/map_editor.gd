@@ -35,19 +35,19 @@ const TOOL_KEY_NAMES: Array[String] = ["B", "X", "G", "V", "H"]
 ## Что делает инструмент — одной строкой (подсказка при выборе).
 # i18n: таблица
 const TOOL_ABOUT: Array[String] = [
-	"Кисть: левая кнопка рисует, правая стирает. Клик по постройке — повернуть.",
+	"Кисть: левая кнопка рисует, правая стирает. Клик по постройке — повернуть, по сундуку — открыть.",
 	"Ластик: стирает постройку, блок, обшивку — по слою за мазок.",
 	"Область: протяни рамку, потом «Залить» или «Очистить». Esc — снять.",
 	"Сеятель: сеет выбранный блок в породу. Правая кнопка убирает его.",
-	"Рука: клик по постройке — настроить, правая кнопка — повернуть. Тяни — двигать карту.",
+	"Рука: клик — настроить постройку или открыть сундук, правая кнопка — повернуть. Тяни — двигать карту.",
 ]
 # i18n: таблица
 const TOOL_ABOUT_TOUCH: Array[String] = [
-	"Кисть: веди пальцем — рисует. Тап по постройке — повернуть.",
+	"Кисть: веди пальцем — рисует. Тап по постройке — повернуть, по сундуку — открыть.",
 	"Ластик: веди пальцем — стирает по слою за мазок.",
 	"Область: протяни рамку, потом «Залить» или «Очистить».",
 	"Сеятель: веди пальцем — сеет выбранный блок в породу.",
-	"Рука: тап по постройке — настроить. Веди пальцем — двигать карту.",
+	"Рука: тап — настроить постройку или открыть сундук. Веди пальцем — двигать карту.",
 ]
 ## Размеры кисти, клеток по стороне.
 const SIZES: Array[int] = [1, 3, 5, 7, 9]
@@ -1008,7 +1008,9 @@ func _physics_process(delta: float) -> void:
 		Tool.BRUSH:
 			if not lmb:
 				_turned = false
-			if fresh_l and turn(cell):
+			# Клик по постройке: поворотную — повернуть, сундук — открыть, рычаг — щёлкнуть (#1526). Кисть
+			# «Котик-работник» идёт своей дорогой: её клик — посадить работника, а не повернуть место.
+			if fresh_l and not EditorPalette.is_worker(brush()) and (turn(cell) or _brush_use(cell)):
 				_turned = true
 			elif lmb and not _turned:
 				_stroke_to(cell, false, fresh_l)
@@ -1227,6 +1229,10 @@ func paint_at(c: Vector2i, fresh: bool = true) -> int:
 	elif EditorPalette.is_start(b):
 		# Блок «старт» ставит одно нажатие: за мазком он не тянется.
 		if fresh and place_start(c):
+			n += 1
+	elif EditorPalette.is_worker(b):
+		# Работника сажает одно нажатие по рабочему месту.
+		if fresh and place_worker(c):
 			n += 1
 	elif place_item(c, int(b["id"]), fresh):
 		n += 1
@@ -1617,6 +1623,67 @@ func use(c: Vector2i) -> bool:
 	return false
 
 
+## Клик кистью по постройке, которую не повернуть (#1526): то же, что «Рука», — сундук
+## открывается, рычаг щёлкает. Настроек нет — молча: кисть тут просто ничего не рисует.
+func _brush_use(c: Vector2i) -> bool:
+	var m = World.machines.get(c)
+	if m == null or not is_instance_valid(m) or bool(m.can_turn):
+		return false
+	var p: Player = _player()
+	if p == null or not p.edit_use(c):
+		return false
+	_mark_edit()
+	return true
+
+
+## Что сделает клик по постройке в клетке (подпись у курсора): "" — ничего особенного.
+func click_word(c: Vector2i) -> String:
+	var m = World.machines.get(c)
+	if m == null or not is_instance_valid(m):
+		return ""
+	if tool == Tool.BRUSH and EditorPalette.is_worker(brush()):
+		if not (m is Workplace):
+			return ""
+		return tr("отпустить работника") if (m as Workplace).worker > 0 else tr("посадить работника")
+	if tool != Tool.BRUSH and tool != Tool.HAND:
+		return ""
+	if m is Chest:
+		return tr("открыть: разложи вещи")
+	if tool == Tool.BRUSH and bool(m.can_turn):
+		return tr("повернуть")
+	return ""
+
+
+# ------------------------------------------------------------------ КОТИК-РАБОТНИК
+
+## Кисть «Котик-работник» (#1526): на рабочее место в клетке c встаёт работник хозяина мастерской —
+## как расколдованный ниндзя в игре: первая смена даром, дальше рыбка за смену из копилки. На месте
+## с работником — отпускает его. Предел на мир — как в игре; предела на героя в мастерской нет:
+## тут собирают и испытывают хозяйство. true — работник встал или ушёл.
+func place_worker(c: Vector2i) -> bool:
+	var p: Player = _player()
+	if p == null:
+		return false
+	var m = World.machines.get(c)
+	if m == null or not is_instance_valid(m) or not (m is Workplace):
+		_deny(tr("Котика-работника сажают на рабочее место: корзину, тележку, удочку, верстак."))
+		return false
+	var w: Workplace = m
+	if w.worker > 0:
+		w.dismiss()
+		_mark_edit()
+		return true
+	if not w.open_for_hire():
+		_deny(tr("Это место сейчас работника не берёт."))
+		return false
+	if Workers.count_world() >= Balance.WORKERS_PER_WORLD:
+		_deny(tr("В этом мире уже работают %d котиков — новым места нет.") % Balance.WORKERS_PER_WORLD)
+		return false
+	w.hire(p, Workers.free_name(p, c.x * 31 + c.y * 17))
+	_mark_edit()
+	return true
+
+
 ## Повернуть постройку в клетке (следующее положение, как правая кнопка в игре).
 func turn(c: Vector2i) -> bool:
 	var m = World.machines.get(c)
@@ -1793,9 +1860,12 @@ func _draw() -> void:
 		if _area_on:
 			_label(wr.position + Vector2(0.0, -4.0 / zoom), "%d × %d" % [r.size.x, r.size.y], col)
 		return
+	var word: String = click_word(hover)
 	if tool == Tool.HAND:
 		if World.machines.has(hover) or World.get_tile_v(hover) == IDs.T.DOOR or World.get_tile_v(hover) == IDs.T.DOOR_OPEN:
 			draw_rect(Rect2(Vector2(hover) * t, Vector2(t, t)).grow(1.0), Color(col, 0.95), false, w)
+		if word != "":
+			_label(Vector2(hover) * t + Vector2(0.0, -4.0 / zoom), word, col)
 		return
 	if tool == Tool.SEED:
 		for c in sow_cells(hover):
@@ -1804,7 +1874,7 @@ func _draw() -> void:
 		return
 	var n: int = size()
 	var single: bool = tool == Tool.BRUSH and ((EditorPalette.is_item(b) and not EditorPalette.is_sheath(b))
-			or EditorPalette.is_start(b))
+			or EditorPalette.is_start(b) or EditorPalette.is_worker(b))
 	if single:
 		n = 1   # постройку и семечко ставят в одну клетку
 	var h: int = n / 2
@@ -1813,11 +1883,15 @@ func _draw() -> void:
 		var tex: Texture2D = EditorPalette.icon_of(b)
 		if tex != null:
 			var ok: bool = not single or (start_fits(hover) if EditorPalette.is_start(b) else _item_fits(hover, b))
+			if EditorPalette.is_worker(b):
+				ok = World.machines.get(hover) is Workplace
 			if single and not ok:
 				col = C_ERASE
 			for c in square(hover, n):
 				draw_texture_rect(tex, Rect2(Vector2(c) * t, Vector2(t, t)), false, Color(1, 1, 1, 0.5 if ok else 0.3))
 	draw_rect(fr, Color(col, 0.95), false, w)
+	if tool == Tool.BRUSH and word != "":
+		_label(fr.position + Vector2(0.0, -4.0 / zoom), word, col)
 
 
 ## Встанет ли вещь в клетку (рамка зелёная или красная): поворотная постройка под курсором —

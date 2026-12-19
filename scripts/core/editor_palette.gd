@@ -15,8 +15,12 @@ const ITEM: String = "item"
 const SEED_DNA: String = "seed_dna"
 ## Метка карты — не блок и не вещь: её видит только редактор. START — блок «старт»: где он
 ## стоит, там котик начинает игру на этой карте (World.start_cell). На карте он один.
+## WORKER — «Котик-работник» (#1526): тап по рабочему месту сажает на него работника хозяина
+## мастерской — в игре его дал бы расколдованный ниндзя, а в мастерской ниндзя нет; тап по месту с
+## работником — отпускает его.
 const MARK: String = "mark"
 const START: int = 1
+const WORKER: int = 2
 
 ## Вкладка «Земля»: порода и всё, что растёт и течёт само.
 const GROUND: Array[int] = [IDs.T.STONE, IDs.T.DIRT, IDs.T.GRASS, IDs.T.MOSS, IDs.T.SAND, IDs.T.SANDSTONE,
@@ -53,6 +57,7 @@ const QUICK_START: Array = [[TILE, IDs.T.STONE], [TILE, IDs.T.DIRT], [TILE, IDs.
 static var _tile_tex: Dictionary = {}
 static var _tex_atlas: Texture2D = null
 static var _start_tex: Texture2D = null
+static var _worker_tex: Texture2D = null
 
 
 static func tile(id: int) -> Dictionary:
@@ -79,6 +84,15 @@ static func start() -> Dictionary:
 
 static func is_start(b: Dictionary) -> bool:
 	return String(b.get("kind", "")) == MARK and int(b.get("id", 0)) == START
+
+
+## Кисть «Котик-работник».
+static func worker() -> Dictionary:
+	return {"kind": MARK, "id": WORKER}
+
+
+static func is_worker(b: Dictionary) -> bool:
+	return String(b.get("kind", "")) == MARK and int(b.get("id", 0)) == WORKER
 
 
 static func is_tile(b: Dictionary) -> bool:
@@ -115,7 +129,7 @@ static func valid(b: Dictionary) -> bool:
 	if is_dna_seed(b):
 		var kind: String = World.seed_kind(int(b["id"]))
 		return placeable(int(b["id"])) and kind != "" and Plant.takes_dna(kind)
-	return is_start(b)
+	return is_start(b) or is_worker(b)
 
 
 ## Вещь, которую редактор ставит: постройка, обшивка, гондола или семечко. Блоки, которые
@@ -154,6 +168,8 @@ static func name_of(b: Dictionary) -> String:
 		return Tr.s("%s — с твоей ДНК") % Tr.s(DB.item_name(int(b["id"])))
 	if is_start(b):
 		return Tr.s("Старт")
+	if is_worker(b):
+		return Tr.s("Котик-работник")
 	return "—"
 
 
@@ -163,6 +179,8 @@ static func icon_of(b: Dictionary) -> Texture2D:
 		return DB.item_texture(int(b["id"]))
 	if is_start(b):
 		return start_icon()
+	if is_worker(b):
+		return worker_icon()
 	if not is_tile(b):
 		return null
 	if _tex_atlas != DB.atlas_texture:   # атлас перерисован (свои блоки мира) — иконки заново
@@ -193,6 +211,30 @@ static func start_icon() -> Texture2D:
 		img.set_pixel(x, 15, Color("#6A4A36"))
 	_start_tex = ImageTexture.create_from_image(img)
 	return _start_tex
+
+
+## Значок кисти «Котик-работник»: мордочка котика над фартуком — 16 × 16, как у блоков.
+static func worker_icon() -> Texture2D:
+	if _worker_tex != null:
+		return _worker_tex
+	var img: Image = Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	var dark: Color = Color("#2A1E24")
+	var fur: Color = Color("#F0D9B0")
+	var apron: Color = Color("#4FB07A")
+	# Ушки, голова и плечи — кромкой, внутри — шёрстка.
+	for r in [Rect2i(3, 1, 3, 3), Rect2i(10, 1, 3, 3), Rect2i(2, 3, 12, 8), Rect2i(3, 11, 10, 5)]:
+		img.fill_rect(r, dark)
+	for r in [Rect2i(4, 2, 1, 2), Rect2i(11, 2, 1, 2), Rect2i(3, 4, 10, 6)]:
+		img.fill_rect(r, fur)
+	# Глаза, нос, фартук с карманом.
+	img.fill_rect(Rect2i(5, 6, 2, 2), dark)
+	img.fill_rect(Rect2i(9, 6, 2, 2), dark)
+	img.set_pixel(7, 8, Color("#F2A6B4"))
+	img.set_pixel(8, 8, Color("#F2A6B4"))
+	img.fill_rect(Rect2i(4, 12, 8, 4), apron)
+	img.fill_rect(Rect2i(6, 13, 4, 2), apron.darkened(0.25))
+	_worker_tex = ImageTexture.create_from_image(img)
+	return _worker_tex
 
 
 ## Свои блоки мира (docs/world-packs.md), которые описал файл мира.
@@ -263,6 +305,9 @@ static func brushes(tab: String) -> Array:
 				var place: String = DB.item_place(id)
 				if (place.begins_with("machine:") or place.begins_with("gondola:")) and CraftCats.of(id) == cat:
 					out.append(item(id))
+			# «Котик-работник» — последним в «Хозяйстве»: рядом с рабочими местами, на которые его сажают.
+			if cat == CraftCats.FARM:
+				out.append(worker())
 	return out
 
 

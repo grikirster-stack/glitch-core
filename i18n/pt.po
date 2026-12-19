@@ -6751,6 +6751,10 @@ msgid "Из чего строят: стекло, панели, двери, фо�
 msgstr "Do que se constrói: vidro, painéis, portas, lanternas"
 
 #: scripts/core/editor_palette.gd
+msgid "Котик-работник"
+msgstr "Gatinho trabalhador"
+
+#: scripts/core/editor_palette.gd
 msgid "Порода, снег, вода и лава — из чего сделан мир"
 msgstr "Rocha, neve, água e lava — do que o mundo é feito"
 
@@ -22794,6 +22798,11 @@ msgid "%s редактор не стирает."
 msgstr "O editor não apaga %s."
 
 #: scripts/world/map_editor.gd
+#: scripts/world/workers.gd
+msgid "В этом мире уже работают %d котиков — новым места нет."
+msgstr "Neste mundo já trabalham %d gatinhos — não há lugar para mais."
+
+#: scripts/world/map_editor.gd
 msgid "Вышей нашивку в ателье — тогда дерево возьмёт твою ДНК."
 msgstr "Borde um emblema no Ateliê — aí a árvore pega o seu DNA."
 
@@ -22810,16 +22819,20 @@ msgid "Кисть пуста: выбери блок в палитре."
 msgstr "O pincel está vazio: escolha um bloco na paleta."
 
 #: scripts/world/map_editor.gd
-msgid "Кисть: веди пальцем — рисует. Тап по постройке — повернуть."
-msgstr "Pincel: arraste o dedo — desenha. Toque numa construção — girar."
+msgid "Кисть: веди пальцем — рисует. Тап по постройке — повернуть, по сундуку — открыть."
+msgstr "Pincel: arraste o dedo — desenha. Toque numa construção — girar, num baú — abrir."
 
 #: scripts/world/map_editor.gd
-msgid "Кисть: левая кнопка рисует, правая стирает. Клик по постройке — повернуть."
-msgstr "Pincel: o botão esquerdo desenha, o direito apaga. Clique numa construção — girar."
+msgid "Кисть: левая кнопка рисует, правая стирает. Клик по постройке — повернуть, по сундуку — открыть."
+msgstr "Pincel: o botão esquerdo desenha, o direito apaga. Clique numa construção — girar, num baú — abrir."
 
 #: scripts/world/map_editor.gd
 msgid "Котик на карте: проверь лапками. В редактор — %s."
 msgstr "O gatinho está no mapa: teste com as patas. Para o editor — %s."
+
+#: scripts/world/map_editor.gd
+msgid "Котика-работника сажают на рабочее место: корзину, тележку, удочку, верстак."
+msgstr "O gatinho trabalhador vai num posto de trabalho: cesta, carrinho, vara de pesca ou bancada."
 
 #: scripts/world/map_editor.gd
 msgid "Ластик: веди пальцем — стирает по слою за мазок."
@@ -22854,12 +22867,12 @@ msgid "Повторять нечего."
 msgstr "Não há nada para refazer."
 
 #: scripts/world/map_editor.gd
-msgid "Рука: клик по постройке — настроить, правая кнопка — повернуть. Тяни — двигать карту."
-msgstr "Mão: clique numa construção — ajustar, botão direito — girar. Arraste — mover o mapa."
+msgid "Рука: клик — настроить постройку или открыть сундук, правая кнопка — повернуть. Тяни — двигать карту."
+msgstr "Mão: clique — ajustar uma construção ou abrir um baú, botão direito — girar. Arraste — mover o mapa."
 
 #: scripts/world/map_editor.gd
-msgid "Рука: тап по постройке — настроить. Веди пальцем — двигать карту."
-msgstr "Mão: toque numa construção — ajustar. Arraste — mover o mapa."
+msgid "Рука: тап — настроить постройку или открыть сундук. Веди пальцем — двигать карту."
+msgstr "Mão: toque — ajustar uma construção ou abrir um baú. Arraste — mover o mapa."
 
 #: scripts/world/map_editor.gd
 msgid "СТАРТ"
@@ -22922,6 +22935,10 @@ msgid "У этой постройки настроек нет. Повернут�
 msgstr "Esta construção não tem ajustes. Para girar — %s."
 
 #: scripts/world/map_editor.gd
+msgid "Это место сейчас работника не берёт."
+msgstr "Este posto não está aceitando trabalhador agora."
+
+#: scripts/world/map_editor.gd
 msgid "Эту постройку редактор не стирает: тайник или пост — часть мира."
 msgstr "O editor não apaga isto: um esconderijo ou um poste fazem parte do mundo."
 
@@ -22936,6 +22953,22 @@ msgstr "a tecla C"
 #: scripts/world/map_editor.gd
 msgid "кнопка «редактор»"
 msgstr "o botão “editor”"
+
+#: scripts/world/map_editor.gd
+msgid "открыть: разложи вещи"
+msgstr "abrir: guarde coisas"
+
+#: scripts/world/map_editor.gd
+msgid "отпустить работника"
+msgstr "dispensar o trabalhador"
+
+#: scripts/world/map_editor.gd
+msgid "повернуть"
+msgstr "girar"
+
+#: scripts/world/map_editor.gd
+msgid "посадить работника"
+msgstr "colocar um trabalhador"
 
 #: scripts/world/map_editor.gd
 msgid "правая кнопка или R"
@@ -23809,10 +23842,6 @@ msgstr "%s ficou para trabalhar: %s. O primeiro dia é de graça; depois, um pei
 #: scripts/world/workers.gd
 msgid "%s пошёл туда, где есть дело: теперь %s. Работники сами меняют место, когда на своём делать нечего."
 msgstr "%s foi para onde há trabalho: agora %s. Os trabalhadores mudam de lugar sozinhos quando não há o que fazer no seu."
-
-#: scripts/world/workers.gd
-msgid "В этом мире уже работают %d котиков — новым места нет."
-msgstr "Neste mundo já trabalham %d gatinhos — não há lugar para mais."
 
 #: scripts/world/workers.gd
 msgid "Все твои рабочие места заняты — поставь ещё корзину, тележку, удочку или верстак, и следующий котик останется."

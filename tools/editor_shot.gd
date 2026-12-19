@@ -11,6 +11,9 @@ extends SceneTree
 ##     (нашивка строителя — сердечко), палитра «Растения» (docs/img/shots/editor_dna_trees.png).
 ##  7. (--out-area=) Рамка области ждёт действия (#1524): пунктир и плашка «Залить», «Очистить»,
 ##     «✕» над ней (docs/img/shots/editor_area.png).
+##  8. (--out-tryout=) Сундуки, работники и схемы в редакторе (#1526): корзина с работником, сундук и
+##     свободная корзина под кистью «Котик-работник» — у курсора «посадить работника»; палитра
+##     «Хозяйство» (docs/img/shots/editor_tryout.png).
 ## Игра запущена так же, как из меню: сессией новой мастерской — она открывается редактором.
 ## Headless не рисует — окно за экраном:
 ##   godot --path . --audio-driver Dummy --windowed --position -10000,-10000 \
@@ -29,6 +32,7 @@ var _out_tall: String = ""
 var _out_start: String = ""
 var _out_dna: String = ""
 var _out_area: String = ""
+var _out_tryout: String = ""
 
 
 func _initialize() -> void:
@@ -37,6 +41,8 @@ func _initialize() -> void:
 			_out = a.substr(6)
 		elif a.begins_with("--out-wide="):
 			_out_wide = a.substr(11)
+		elif a.begins_with("--out-tryout="):
+			_out_tryout = a.substr(13)
 		elif a.begins_with("--out-touch="):
 			_out_touch = a.substr(12)
 		elif a.begins_with("--out-tall="):
@@ -195,6 +201,32 @@ func _run() -> void:
 		print("editor_shot: %s, рамка %s" % [_out_area, str(ed.selection)])
 		ed.area_drop()
 		ed.set_tool(0)
+	if _out_tryout != "":
+		# Сундуки, работники и схемы в редакторе (#1526): правее площадки — вторая; на ней корзина с
+		# работником, сундук и свободная корзина под кистью «Котик-работник».
+		var cats: GDScript = load("res://scripts/core/craft_cats.gd")
+		ed.set_tool(0)
+		ed.sizes[0] = 1
+		for x in range(x0 + 9, x0 + 22):
+			for y in range(deck - 5, deck):
+				world.set_tile(x, y, IDs.T.AIR)
+		for x in range(x0 + 10, x0 + 21):
+			ed.paint_tile(Vector2i(x, deck), IDs.T.ROOM_PANEL)
+		ed._finish_stroke()
+		for e in [[IDs.I.WORK_BASKET, x0 + 12], [IDs.I.CHEST, x0 + 14], [IDs.I.WORK_BASKET, x0 + 17]]:
+			ed.place_item(Vector2i(int(e[1]), deck - 1), int(e[0]), true)
+		ed._finish_stroke()
+		ed.pick(pal.worker())
+		var hired: bool = ed.place_worker(Vector2i(x0 + 12, deck - 1))
+		ed._finish_stroke()
+		panel.open_tab("cat%d" % int(cats.FARM))
+		hud.call("clear_notes")
+		ed.jump_to(world.cell_to_world(Vector2i(x0 + 12, ground + 1)))
+		ed.test_input = {"mouse": world.cell_to_world(Vector2i(x0 + 17, deck - 1)), "buttons": {}}
+		await _frames(40)
+		ok = _save(_out_tryout) == OK and hired and ok
+		print("editor_shot: %s, работник на корзине %s" % [_out_tryout, str(hired)])
+		ed.pick(pal.tile(IDs.T.STONE))
 	if _out_wide != "":
 		ed.zoom_by(-40.0)
 		await _frames(40)
