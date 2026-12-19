@@ -245,6 +245,11 @@ static func create(p_kind: String) -> MachineBase:
 		# --- Котёл и секретный рецепт мира (ADR-029) ---
 		"Cauldron":
 			m = Cauldron.new()
+		# --- Взрывы (docs/adr/0035-blast.md) ---
+		"Dynamite":
+			m = Dynamite.new()
+		"AtomBomb":
+			m = AtomBomb.new()
 	if m != null:
 		m.kind = p_kind
 		# Сдвиг рисунка (посадка, дрожь) ставится до _draw наследника: сигнал draw приходит

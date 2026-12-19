@@ -29,6 +29,16 @@ const MAX_CHIPS: int = 160
 const MAX_RINGS: int = 48
 ## Максимум живых взмахов.
 const MAX_SLASHES: int = 32
+## Взрывов (ADR-035) сразу, не больше: ряд динамита хлопает по очереди, старые вспышки уходят.
+const MAX_BLASTS: int = 8
+## Сколько живёт вспышка динамита и атомной бомбы, с.
+const BLAST_LIFE: float = 0.55
+const BLAST_LIFE_ATOMIC: float = 0.9
+## Цвета взрыва: вспышка, кольцо, второе кольцо бомбы (цвет атомного стекла), искры.
+const BLAST_FLASH: Color = Color("#FFF1A8")
+const BLAST_RING: Color = Color("#FFB24A")
+const BLAST_RING_ATOMIC: Color = Color("#C9F58A")
+const BLAST_SPARKS: Array[Color] = [Color("#FFD23F"), Color("#FF8A3C"), Color("#FFF6C8"), Color("#C9C3B5")]
 ## Максимум клубов пара и одновременно «дышащих» вентиляций.
 const MAX_STEAM: int = 120
 const MAX_STEAM_VENTS: int = 16
@@ -73,6 +83,7 @@ const GLOW_LAVA: Color = Color("#FF7A2E")       ## лава
 const GLOW_CRYSTAL: Color = Color("#6FF5E0")    ## кристалл глитча, кристальный блок
 const GLOW_BIO: Color = Color("#7FE6D2")        ## светокристалл, релей-ядро
 const GLOW_SCREEN: Color = Color("#8CF0C8")     ## экран терминала
+const GLOW_ATOM: Color = Color("#A6F060")       ## атомное стекло (ADR-035)
 ## Ночью ореол не тускнеет под амбиентом (слой эмиссии), поэтому его плотность
 ## снижаем до GLOW_NIGHT_K — иначе свет терминалов заливает базу дымкой.
 const GLOW_NIGHT_K: float = 0.7
@@ -81,6 +92,10 @@ const GLOW_NIGHT_K: float = 0.7
 var chips: Array = []
 var rings: Array = []
 var slashes: Array = []
+## Вспышки взрывов: {pos, t, r — радиус круга взрыва px, life, atomic}.
+var blasts: Array = []
+## Сколько взрывов показано (сценарии).
+var stat_blasts: int = 0
 ## Клубы пара: {pos, vel, life, max, size, a}.
 var steams: Array = []
 ## Вентиляции, которые сейчас «выдыхают»: {pos, t, acc}.
@@ -330,6 +345,13 @@ func _advance_effects(delta: float) -> bool:
 		if float(s["t"]) > 0.22:
 			slashes.remove_at(i)
 		i -= 1
+	i = blasts.size() - 1
+	while i >= 0:
+		var b: Dictionary = blasts[i]
+		b["t"] = float(b["t"]) + delta
+		if float(b["t"]) > float(b["life"]):
+			blasts.remove_at(i)
+		i -= 1
 	_advance_steam(delta)
 	_advance_cat(delta)
 	i = arcs.size() - 1
@@ -339,7 +361,7 @@ func _advance_effects(delta: float) -> bool:
 		if float(a["t"]) > ARC_LIFE:
 			arcs.remove_at(i)
 		i -= 1
-	return not chips.is_empty() or not rings.is_empty() or not slashes.is_empty() \
+	return not chips.is_empty() or not rings.is_empty() or not slashes.is_empty() or not blasts.is_empty() \
 			or not steams.is_empty() or not steam_vents.is_empty() or not arcs.is_empty() \
 			or not cat_pts.is_empty()
 
@@ -468,6 +490,32 @@ func spawn_ring(pos: Vector2, color: Color) -> void:
 	if rings.size() >= MAX_RINGS:
 		rings.remove_at(0)
 	rings.append({"pos": pos, "t": 0.0, "color": color})
+
+
+## Взрыв (ADR-035, Blast.on_fx): вспышка и кольцо по кругу взрыва радиуса radius px, искры от
+## центра и дым над ямой. Без страшного: жёлтая вспышка-хлопушка, а не огонь; при «меньше
+## мерцания» вспышки нет — только кольцо, искры и дым.
+func spawn_blast(pos: Vector2, radius: float, atomic: bool) -> void:
+	stat_blasts += 1
+	if blasts.size() >= MAX_BLASTS:
+		blasts.remove_at(0)
+	blasts.append({"pos": pos, "t": 0.0, "r": radius, "life": BLAST_LIFE_ATOMIC if atomic else BLAST_LIFE,
+			"atomic": atomic})
+	var sparks: int = 40 if atomic else 18
+	for i in sparks:
+		if chips.size() >= MAX_CHIPS:
+			chips.remove_at(0)
+		var dir: Vector2 = Vector2.from_angle(TAU * float(i) / float(sparks) + randf_range(-0.2, 0.2))
+		chips.append({
+			"pos": pos + dir * radius * randf_range(0.1, 0.6),
+			"vel": dir * radius * randf_range(1.6, 3.2) + Vector2(0.0, -70.0),
+			"life": randf_range(0.3, 0.55),
+			"color": BLAST_SPARKS[i % BLAST_SPARKS.size()],
+			"size": randf_range(2.0, 3.5),
+		})
+	for i in (12 if atomic else 5):
+		_puff(pos + Vector2(randf_range(-0.6, 0.6) * radius, randf_range(-0.5, 0.1) * radius), 1.0)
+	_dirty = true
 
 
 func spawn_slash(pos: Vector2) -> void:
@@ -608,6 +656,17 @@ func _draw() -> void:
 		var t: float = float(r["t"]) / 0.7
 		draw_arc(Vector2(r["pos"]), 10.0 + t * 120.0, 0.0, TAU, 40,
 				Color(r["color"].r, r["color"].g, r["color"].b, (1.0 - t) * 0.8), 3.0)
+
+	# --- Взрывы (ADR-035) -----------------------------------------------------
+	for b in blasts:
+		var bt: float = clampf(float(b["t"]) / float(b["life"]), 0.0, 1.0)
+		var br: float = float(b["r"])
+		var fade: float = (1.0 - bt) * (1.0 - bt)
+		if not GlitchFx.calm:
+			draw_circle(Vector2(b["pos"]), br * (0.55 + 0.45 * bt), Color(BLAST_FLASH, fade * 0.55))
+		draw_arc(Vector2(b["pos"]), br * (0.6 + 0.7 * bt), 0.0, TAU, 48, Color(BLAST_RING, (1.0 - bt) * 0.9), 3.0)
+		if bool(b["atomic"]):
+			draw_arc(Vector2(b["pos"]), br * (0.3 + 1.2 * bt), 0.0, TAU, 48, Color(BLAST_RING_ATOMIC, (1.0 - bt) * 0.8), 2.0)
 
 	# --- Пар из вентиляций ----------------------------------------------------
 	for p in steams:
@@ -1066,6 +1125,8 @@ func _glow_color(pos: Vector2) -> Color:
 			return GLOW_LAVA
 		IDs.T.CRYSTAL_ORE, IDs.T.CRYSTAL_BLOCK:
 			return GLOW_CRYSTAL
+		IDs.T.ATOM_GLASS:
+			return GLOW_ATOM
 		IDs.T.RELAY_CORE:
 			return GLOW_BIO
 		IDs.T.TERMINAL:

@@ -16,6 +16,14 @@ msgid "Антенна релея"
 msgstr "Antena relai"
 
 #: scripts/autoload/db.gd
+msgid "Атомная бомба"
+msgstr "Bom atom"
+
+#: scripts/autoload/db.gd
+msgid "Атомное стекло"
+msgstr "Kaca atom"
+
+#: scripts/autoload/db.gd
 msgid "Баскетбольный мяч"
 msgstr "Bola basket"
 
@@ -151,6 +159,10 @@ msgstr "Pintu sinar"
 #: scripts/autoload/db.gd
 msgid "Дверь на луче (открыта)"
 msgstr "Pintu sinar (terbuka)"
+
+#: scripts/autoload/db.gd
+msgid "Динамит"
+msgstr "Dinamit"
 
 #: scripts/autoload/db.gd
 msgid "Дождевая бочка"
@@ -7017,6 +7029,10 @@ msgid "Блок для стен, пола и крыши домика: крепч
 msgstr "Balok untuk dinding, lantai, dan atap rumah: lebih kuat dari batu"
 
 #: scripts/core/item_notes.gd
+msgid "Большой взрыв: воронка с оплавленным краем. На дне — атомное стекло и кристаллы"
+msgstr "Ledakan besar: kawah bertepi leleh. Di dasarnya ada kaca atom dan kristal"
+
+#: scripts/core/item_notes.gd
 msgid "Бревенчатая стена. Дерево для дверей, лежанки, склада и канатки"
 msgstr "Dinding kayu gelondong. Kayu untuk pintu, kasur, gudang, dan kereta gantung"
 
@@ -7111,6 +7127,10 @@ msgstr "Barang kucing yang jatuh dalam pertarungan. Hampiri — semuanya kembali
 #: scripts/core/item_notes.gd
 msgid "Взмахни им по ночной птице — поймаешь её живой, и она попадёт в птичий альбом"
 msgstr "Kibaskan ke burung malam — kamu menangkapnya hidup, dan ia masuk album burung"
+
+#: scripts/core/item_notes.gd
+msgid "Взрыв выбивает породу в круге шириной {dyn_width} клеток. Предмет падает с одной из {dyn_drop}"
+msgstr "Ledakan membongkar batuan dalam lingkaran selebar {dyn_width} petak. Satu dari {dyn_drop} menjatuhkan barang"
 
 #: scripts/core/item_notes.gd
 msgid "Вложи в фонарик-цветок: E у фонарика с лепестком в лапе — засветит его цветом"
@@ -7429,6 +7449,10 @@ msgid "Его варят только в котле Снега: там у кот
 msgstr "Hanya diracik di kuali Salju: kualinya punya resep rahasia sendiri"
 
 #: scripts/core/item_notes.gd
+msgid "Ещё обсидиан остаётся в стенках воронки атомной бомбы — взрыв его не берёт"
+msgstr "Obsidian juga muncul di dinding kawah bom atom — ledakan tak bisa menghancurkannya"
+
+#: scripts/core/item_notes.gd
 msgid "Её уронила тень. Открывается сама: внутри кристаллы и записка в дневник"
 msgstr "Dijatuhkan bayangan. Terbuka sendiri: isinya kristal dan catatan buku harian"
 
@@ -7497,6 +7521,10 @@ msgid "Зелье края и пустая склянка в рюкзаке — 
 msgstr "Ramuan negeri dan botol kosong di ransel membuka resep: tuang ramuan ke botol"
 
 #: scripts/core/item_notes.gd
+msgid "Зелёное стекло со дна воронки атомной бомбы. Светится само, как фонарь"
+msgstr "Kaca hijau dari dasar kawah bom atom. Menyala sendiri, seperti lentera"
+
+#: scripts/core/item_notes.gd
 msgid "Зона копилки — {pail_reach} шагов по клеткам от неё: стены её не пускают, двери — пускают"
 msgstr "Zona celengan — {pail_reach} langkah dari sana: dinding menghalangi, pintu tidak"
 
@@ -7511,6 +7539,10 @@ msgstr "Gigi pas untuk cacing level 2. Cacing naik level lewat perjalanan: level
 #: scripts/core/item_notes.gd
 msgid "Зуб, что грызёт камень. Надень на червя (E у норы) — он понесёт железную руду"
 msgstr "Gigi pengunyah batu. Pasang di cacing (E di liang) — ia akan membawa bijih besi"
+
+#: scripts/core/item_notes.gd
+msgid "Из воронки ничего не падает, зато край оплавится: песок станет стеклом"
+msgstr "Tak ada yang jatuh dari kawah, tapi tepinya meleleh: pasir menjadi kaca"
 
 #: scripts/core/item_notes.gd
 msgid "Из двух — железный слиток: металл покрепче меди"
@@ -7561,6 +7593,10 @@ msgid "Копает крот как котик. Под конец мигает, 
 msgstr "Tikus tanah menggali seperti kucing. Berkedip di akhir; bijih yang ditemukan tetap di peta"
 
 #: scripts/core/item_notes.gd
+msgid "Копается лапами и ставится блоком. Светится зелёным без топлива — и в шахте, и дома"
+msgstr "Digali dengan cakar, dipasang sebagai balok. Menyala hijau tanpa bahan bakar di mana saja"
+
+#: scripts/core/item_notes.gd
 msgid "Копай: %s"
 msgstr "Gali: %s"
 
@@ -7593,6 +7629,10 @@ msgid "Костяной червь грызёт кости, как лакомс�
 msgstr "Cacing tulang suka menggerogoti tulang: beri dia dan kalian cepat berteman"
 
 #: scripts/core/item_notes.gd
+msgid "Котиков и постройки взрыв не трогает. У домов котиков фитиль не загорится"
+msgstr "Ledakan tak melukai kucing maupun bangunan. Dekat rumah kucing, sumbu tak mau menyala"
+
+#: scripts/core/item_notes.gd
 msgid "Красный жжёт теней, синий морозит, жёлтый светит ярко, зелёный чинит постройки"
 msgstr "Merah membakar bayangan, biru membekukan, kuning terang, hijau memperbaiki bangunan"
 
@@ -7619,6 +7659,10 @@ msgstr "Balok batang kuat: rumah pohon bertumpu di sini. Dipasang seperti balok 
 #: scripts/core/item_notes.gd
 msgid "Крепкий металл: железная кирка, маяк, стальная стена, канатка"
 msgstr "Logam kuat: beliung besi, mercusuar, dinding baja, kereta gantung"
+
+#: scripts/core/item_notes.gd
+msgid "Крепкое остаётся: панели, стальная стена, обсидиан, жилы кристаллов. Постройки целы"
+msgstr "Yang kuat bertahan: panel, dinding baja, obsidian, urat kristal. Bangunan tetap utuh"
 
 #: scripts/core/item_notes.gd
 msgid "Крот чует руду: жилы вокруг проступают на карте сквозь камень и темноту"
@@ -7679,6 +7723,10 @@ msgstr "Sinar menyala — melempar satu barang dari peti di dekatnya"
 #: scripts/core/item_notes.gd
 msgid "Луч зажёгся — котик мяукает нотой. Поверни пианино — будет другая нота"
 msgstr "Sinar menyala — kucing mengeong satu nada. Putar pianonya — nadanya berubah"
+
+#: scripts/core/item_notes.gd
+msgid "Луч поджигает фитиль, как E. У домов котиков и чужих построек он не загорится"
+msgstr "Sinar menyalakan sumbu, seperti E. Dekat rumah kucing dan bangunan pemain lain tak menyala"
 
 #: scripts/core/item_notes.gd
 msgid "Луч сбоку открывает или закрывает проход. E — режим «ДА» или «НЕ»"
@@ -7743,6 +7791,10 @@ msgstr "Bola memantul sendiri: tahan Spasi — naik, S — menggelinding. Memant
 #: scripts/core/item_notes.gd
 msgid "На дне шахты не больно падать с {rubber_safe1}, {rubber_safe2} и {rubber_safe3} клеток — по толщине. Выше — урон вдвое меньше"
 msgstr "Di dasar sumur jatuh dari {rubber_safe1}, {rubber_safe2}, {rubber_safe3} petak tak sakit. Lebih tinggi: setengah"
+
+#: scripts/core/item_notes.gd
+msgid "На дне — атомное стекло, в камне по краю — кристаллы и обсидиан. Докопай лапами"
+msgstr "Di dasar ada kaca atom, di batu tepinya ada kristal dan obsidian. Gali dengan cakar"
 
 #: scripts/core/item_notes.gd
 msgid "На пирог нужны мука, яйцо, вишни ×{pie_cherries} и уголь. Мука — из {flour_wheat} колосков"
@@ -7823,6 +7875,10 @@ msgstr "Butuh kucing pekerja; sampai {cart_load} barang sekali jalan. Putar gero
 #: scripts/core/item_notes.gd
 msgid "Обсидиан — у лавы Адского края: на берегах лавовых морей и у лавы в глубине"
 msgstr "Obsidian ada di dekat lava Negeri Lava: di tepi lautan lava dan lava di dalam"
+
+#: scripts/core/item_notes.gd
+msgid "Остаётся на дне воронки атомной бомбы: не больше {bomb_trophies} блоков с одного взрыва"
+msgstr "Tersisa di dasar kawah bom atom: paling banyak {bomb_trophies} balok per ledakan"
 
 #: scripts/core/item_notes.gd
 msgid "От щита и обода мяч отскакивает. Пинай и набивай его, как мячик; E рядом — забрать"
@@ -7969,6 +8025,14 @@ msgid "Поставь ворота на землю: им нужна клетка
 msgstr "Pasang gawang di tanah: butuh satu petak dan dua kosong di atasnya. Terbuka satu sisi"
 
 #: scripts/core/item_notes.gd
+msgid "Поставь и нажми E: фитиль горит {bomb_fuse} с. Беги подальше — воронка шириной {bomb_width} клеток"
+msgstr "Pasang lalu tekan E: sumbu menyala {bomb_fuse} dtk. Lari jauh — kawahnya selebar {bomb_width} petak"
+
+#: scripts/core/item_notes.gd
+msgid "Поставь и нажми E: фитиль горит {dyn_fuse} с. Отбеги — взрыв подбросит, но не ранит"
+msgstr "Pasang lalu tekan E: sumbu menyala {dyn_fuse} dtk. Menjauhlah — ledakan melempar, tapi tak melukai"
+
+#: scripts/core/item_notes.gd
 msgid "Поставь кольцо на землю: нужна клетка, три пустые над ней и место сбоку под кольцом"
 msgstr "Pasang ring di tanah: butuh petaknya, tiga petak kosong di atas, dan ruang di samping"
 
@@ -7999,6 +8063,10 @@ msgstr "Pasang lampu di rumah atau halaman. Kalau kosong, tak menyala"
 #: scripts/core/item_notes.gd
 msgid "Поставь ядро не дальше {core_near} клеток от котолёта и направь в него лучи разных цветов"
 msgstr "Pasang inti dalam {core_near} petak dari kucingkopter dan sinari dengan berbagai warna"
+
+#: scripts/core/item_notes.gd
+msgid "Поставь, подожги и отбеги: взрыв выбьет породу вокруг. Никого не ранит"
+msgstr "Pasang, nyalakan, menjauh: ledakan membongkar batu sekitar. Tak ada yang terluka"
 
 #: scripts/core/item_notes.gd
 msgid "Припасы берёт из сундуков и ящиков запроса рядом (до {chest_cells} клеток), готовое кладёт в сундук"
@@ -8431,6 +8499,10 @@ msgstr "gali urat di bawah tanah"
 #: scripts/core/item_notes.gd
 msgid "копай жёлтые жилы в самой глубине, у лавы"
 msgstr "gali urat kuning di kedalaman, dekat lava"
+
+#: scripts/core/item_notes.gd
+msgid "копай на дне воронки после взрыва атомной бомбы"
+msgstr "gali di dasar kawah bom atom"
 
 #: scripts/core/item_notes.gd
 msgid "копай: %s"
@@ -10134,6 +10206,10 @@ msgid "Ведром черпают воду: наведи на воду."
 msgstr "Ember untuk menciduk air: arahkan ke air."
 
 #: scripts/entities/player.gd
+msgid "Взрывная волна опустила мягко: с %d клеток — и ни царапинки!"
+msgstr "Gelombang ledakan menurunkanmu dengan lembut: jatuh dari %d petak tanpa terluka!"
+
+#: scripts/entities/player.gd
 msgid "Воды тут на донышке — ведро не набрать."
 msgstr "Airnya tinggal sedikit — ember tak bisa terisi."
 
@@ -10224,6 +10300,10 @@ msgstr "Terisi"
 #: scripts/entities/player.gd
 msgid "Запуск считает хост"
 msgstr "Peluncuran dihitung tuan rumah"
+
+#: scripts/entities/player.gd
+msgid "Заряд стоит: E — поджечь фитиль, потом отбеги."
+msgstr "Bahan peledak terpasang: E menyalakan sumbu, lalu menjauhlah."
 
 #: scripts/entities/player.gd
 msgid "Зелье кончилось в лаве — всплывай! Пока ты в ней, она не жжётся."
@@ -11152,6 +11232,10 @@ msgstr "simpan"
 msgid "отдавать"
 msgstr "lepas"
 
+#: scripts/machines/atom_bomb.gd
+msgid "Фитиль горит! Беги подальше: взрыв через %d с."
+msgstr "Sumbu menyala! Lari yang jauh: meledak dalam %d dtk."
+
 #: scripts/machines/beam_blinker.gd
 #: scripts/machines/beam_delay.gd
 msgid "%.1f с"
@@ -11876,6 +11960,26 @@ msgstr "Bunga dilepas: tanpa pemiliknya, dispenser melempar barang untuknya, buk
 #: scripts/machines/dispenser.gd
 msgid "выданное"
 msgstr "barang terakhir"
+
+#: scripts/machines/dynamite.gd
+msgid "[E] — поджечь фитиль: взрыв через %d с"
+msgstr "[E] — nyalakan sumbu: meledak dalam %d dtk"
+
+#: scripts/machines/dynamite.gd
+msgid "Фитиль горит! Отбеги: взрыв через %d с."
+msgstr "Sumbu menyala! Menjauhlah: meledak dalam %d dtk."
+
+#: scripts/machines/dynamite.gd
+msgid "Фитиль горит: %d с · [E] — потушить"
+msgstr "Sumbu menyala: %d dtk · [E] — padamkan"
+
+#: scripts/machines/dynamite.gd
+msgid "Фитиль горит: сначала потуши его — E."
+msgstr "Sumbu sedang menyala: padamkan dulu — E."
+
+#: scripts/machines/dynamite.gd
+msgid "Фитиль потушен."
+msgstr "Sumbu padam."
 
 #: scripts/machines/ember.gd
 msgid "[E] — подкинуть уголь: в топке %d из %d"
@@ -21519,6 +21623,22 @@ msgstr "Negeri Tulang"
 #: scripts/world/biomes.gd
 msgid "снег, лёд и ёлочки, котики в ушанках и варежках"
 msgstr "salju, es, dan cemara, kucing bertopi bulu dan bersarung tangan"
+
+#: scripts/world/blast.gd
+msgid "Здесь взрывать нельзя: рядом дома котиков."
+msgstr "Tak boleh meledakkan di sini: ada rumah kucing di dekat sini."
+
+#: scripts/world/blast.gd
+msgid "Рядом постройки котика %s: здесь взрывать нельзя."
+msgstr "Ada bangunan kucing %s di dekat sini: tak boleh meledakkan di sini."
+
+#: scripts/world/blast.gd
+msgid "Рядом чужие постройки: здесь взрывать нельзя."
+msgstr "Ada bangunan pemain lain di dekat sini: tak boleh meledakkan di sini."
+
+#: scripts/world/blast.gd
+msgid "У Большого дерева взрывать нельзя: это дом."
+msgstr "Tak boleh meledakkan di dekat Pohon Besar: itu rumah."
 
 #: scripts/world/cableway.gd
 msgid "Гондола едет к этой опоре"

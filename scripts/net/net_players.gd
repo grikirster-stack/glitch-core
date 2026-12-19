@@ -958,6 +958,8 @@ static func play_fx(kind: int, pos: Vector2, arg: int) -> void:
 			World.fountain_event(arg)
 		NetCodec.Fx.RUBBER:
 			UI.spawn_burst(pos, DB.pal("rubber_gloss"), rubber_push(arg) * 90.0)
+		NetCodec.Fx.BLAST:
+			Blast.on_fx(pos, arg)
 
 
 # ------------------------------------------------------------------ НИК НАД ГОЛОВОЙ

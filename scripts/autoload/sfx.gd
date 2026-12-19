@@ -38,6 +38,8 @@ const GAP_MS: Dictionary = {
 	"gondola_bell": 400,
 	"boing": 70,
 	"lava_hiss": 90,
+	"fuse": 200,
+	"blast": 60,
 }
 ## Новые звуки: имя → частота дискретизации. Синтез отложенный (см. выше).
 const LAZY: Dictionary = {
@@ -63,6 +65,9 @@ const LAZY: Dictionary = {
 	"lava_hiss": RATE,
 	# Склянка воды разбилась (#1058): звон стекла и плеск.
 	"glass": RATE,
+	# Взрывы (ADR-035): шипение фитиля и «ба-бах» — мягкий хлопок с гулом, не выстрел.
+	"fuse": RATE,
+	"blast": RATE,
 }
 ## Зацикленные звуки (петля по всей длине буфера).
 const LOOPED: Dictionary = {"vent_hum": true}
@@ -297,6 +302,10 @@ func synth(id: String) -> PackedFloat32Array:
 			return _syn_lava_hiss()
 		"glass":
 			return _syn_glass()
+		"fuse":
+			return _syn_fuse()
+		"blast":
+			return _syn_blast()
 	return PackedFloat32Array()
 
 
@@ -545,6 +554,56 @@ func _syn_firework_pop() -> PackedFloat32Array:
 			crack = rng.randf_range(0.5, 1.0) * (1.0 if rng.randf() < 0.5 else -1.0)
 		crack *= 0.82
 		data[i] = boom + crack * 0.5 * (1.0 - t)
+	return data
+
+
+# --- Взрывы (docs/adr/0035-blast.md) ---
+
+## Фитиль шипит: высокий шум с редким треском искр, плавно стихает.
+func _syn_fuse() -> PackedFloat32Array:
+	var n: int = int(0.42 * RATE)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 3301
+	var data: PackedFloat32Array = PackedFloat32Array()
+	data.resize(n)
+	var lp: float = 0.0
+	var prev: float = 0.0
+	var crack: float = 0.0
+	for i in n:
+		var t: float = float(i) / float(n)
+		lp += (rng.randf_range(-1.0, 1.0) - lp) * 0.55
+		var hi: float = lp - prev * 0.75   # срезаем низ: фитиль шипит, а не гудит
+		prev = lp
+		if rng.randf() < 0.006:
+			crack = rng.randf_range(0.4, 0.9) * (1.0 if rng.randf() < 0.5 else -1.0)
+		crack *= 0.7
+		var env: float = minf(1.0, t * 25.0) * (1.0 - t * 0.6)
+		data[i] = (hi * 0.32 + crack * 0.4) * env
+	return data
+
+
+## Взрыв: мягкий удар с гулом, который быстро опускается и гаснет, и шорох осыпающейся породы.
+## Без резкого щелчка в начале — «бум», а не выстрел.
+func _syn_blast() -> PackedFloat32Array:
+	var n: int = int(1.0 * RATE)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 7007
+	var data: PackedFloat32Array = PackedFloat32Array()
+	data.resize(n)
+	var lp: float = 0.0
+	var rubble: float = 0.0
+	var phase: float = 0.0
+	for i in n:
+		var t: float = float(i) / float(n)
+		phase += TAU * lerpf(120.0, 42.0, minf(1.0, t * 3.0)) / float(RATE)
+		var thump: float = sin(phase) * exp(-t * 7.0)
+		lp += (rng.randf_range(-1.0, 1.0) - lp) * 0.09
+		var boom: float = lp * exp(-t * 9.0) * 1.8
+		# Осыпь: мелкий шум после удара.
+		rubble += (rng.randf_range(-1.0, 1.0) - rubble) * 0.4
+		var tail: float = rubble * 0.16 * clampf((t - 0.12) * 6.0, 0.0, 1.0) * (1.0 - t)
+		var attack: float = minf(1.0, t * 90.0)
+		data[i] = (thump * 0.75 + boom + tail) * attack
 	return data
 
 

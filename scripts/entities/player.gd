@@ -288,6 +288,7 @@ func _physics_process(delta: float) -> void:
 	_lizard_tick(dt)   # песчаное зелье: сколько герой ещё ящерица и какие кости она чует (§ 22)
 	_prank_tick()   # брызги склянки (§ 19): кончилось превращение — кончился и короткий срок
 	invuln = maxf(0.0, invuln - dt)
+	blast_soft = maxf(0.0, blast_soft - dt)
 	slash_cd = maxf(0.0, slash_cd - dt)
 	emp_cd = maxf(0.0, emp_cd - dt)
 	if _bird_splash_cd > 0.0:
@@ -3897,6 +3898,47 @@ func _tick_lava(dt: float) -> void:
 	damage(Balance.LAVA_BITE * Perks.lava_k(perks), Vector2.ZERO, "lava")
 
 
+# ------------------------------------------------- ВЗРЫВНАЯ ВОЛНА (ADR-035, docs/adr/0035-blast.md)
+## Сколько ещё секунд после взрывной волны герой приземляется мягко — с любой высоты (_land).
+## Ставит тот, кто считает урон героя (Blast.wave → blast_shield): взрыв никого не ранит, даже
+## если выбил землю из-под лап или подбросил над воронкой.
+var blast_soft: float = 0.0
+## Сколько раз героя подбросило взрывом и сколько раз волна уберегла от ушиба (сценарии).
+var blast_tosses: int = 0
+var blast_soft_landings: int = 0
+## Сколько секунд после толчка герой летит сам: трение и руль назад к взрыву его не гасят.
+const BLAST_FLY: float = 0.3
+
+
+## Взрыв в точке at (Blast.wave): герою ближе reach px — мягкая посадка на BLAST_SOFT_TIME с.
+func blast_shield(at: Vector2, reach: float) -> void:
+	if dead or server_ghost or global_position.distance_to(at) > reach:
+		return
+	blast_soft = Balance.BLAST_SOFT_TIME
+
+
+## Взрыв в точке at на этом экране (Blast.on_fx): своего героя ближе reach px подбрасывает вверх
+## и прочь от центра — у самого центра со скоростью power, к краю слабее. Движение героя считает
+## его владелец, поэтому толчок — здесь, а не у хоста. Не ранит и не оглушает.
+func blast_toss(at: Vector2, reach: float, power: float) -> void:
+	if not _net_view() or dead or editing or sleeping or indoors() or riding >= 0 or net_ride or flying:
+		return
+	var d: Vector2 = global_position - at
+	var dist: float = d.length()
+	if dist > reach:
+		return
+	var away: Vector2 = d / dist if dist > 1.0 else Vector2.UP
+	var k: float = 0.4 + 0.6 * (1.0 - dist / reach)
+	vel += Vector2(away.x * 0.8, minf(away.y, 0.0) * 0.6 - 0.8).normalized() * power * k
+	on_ground = false
+	_coyote = 0.0
+	_wall_fly = BLAST_FLY
+	_wall_dir = -1 if away.x > 0.0 else 1
+	blast_soft = maxf(blast_soft, Balance.BLAST_SOFT_TIME)
+	blast_tosses += 1
+	_shake = HIT_SHAKE
+
+
 ## Урон от падения: от точки, где герой начал падать «камнем» (быстрее FALL_FREE_SPEED),
 ## до земли. Считает тот, кто считает урон: одиночная, свой герой хоста, прокси у хоста
 ## (позиция, скорость и «на земле» — из пакета ввода). Телепорт (возрождение, поправка,
@@ -3963,6 +4005,13 @@ func _land(fall_px: float, reach: float = 2.0) -> void:
 	# садится так же мягко.
 	if is_snail() or is_ball() or is_squirrel() or _soft_fall:
 		_soft_fall = false
+		return
+	# Взрывная волна (ADR-035): взрыв не ранит — после неё котик садится мягко с любой высоты.
+	if blast_soft > 0.0:
+		if roundi(tiles) > int(Perks.fall_safe(perks, Balance.FALL_SAFE_TILES)) and invuln <= 0.0:
+			blast_soft_landings += 1
+			_notify(Tr.pack("Взрывная волна опустила мягко: с %d клеток — и ни царапинки!", [roundi(tiles)]),
+					Color(1.0, 0.9, 0.6), IDs.I.DYNAMITE)
 		return
 	# Целые клетки — как видит игрок: «12 клеток: −36» сходится в уме.
 	var whole: int = roundi(tiles)
@@ -6389,6 +6438,14 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			if fresh:
 				_notify(LightBud.soil_denial(cell), Color(1.0, 0.75, 0.55), IDs.I.LIGHT_BUD)
 			return
+		# Заряд (ADR-035): где взрывать нельзя, там его и не ставят — причина словами.
+		if kind == "Dynamite" or kind == "AtomBomb":
+			var no_blast: String = Blast.refusal_pack(cell,
+					Balance.BOMB_RADIUS if kind == "AtomBomb" else Balance.DYNAMITE_RADIUS, WormPets.uid_of(self))
+			if no_blast != "":
+				if fresh:
+					_notify(no_blast, Blast.NOTE_COLOR, stack.id)
+				return
 		if MachineBase.place_machine(kind, cell):
 			# Контакт и отклик: постройка садится на место, из-под неё — крошка грунта.
 			(World.machines[cell] as MachineBase).seat()
@@ -6406,6 +6463,9 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			elif kind == "LightBud":
 				_notify("Посажено! Направь на росток луч: какого цвета луч — такого будет цветок.",
 						Color(0.7, 1.0, 0.7), IDs.I.LIGHT_BUD)
+			elif kind == "Dynamite" or kind == "AtomBomb":
+				_notify("Заряд стоит: E — поджечь фитиль, потом отбеги.", Dynamite.NOTE_LIT,
+						MachineBase.machine_item_id(kind))
 		else:
 			_notify("Сюда нельзя поставить.", Color(1.0, 0.6, 0.5))
 
