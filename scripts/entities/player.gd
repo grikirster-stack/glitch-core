@@ -8954,13 +8954,13 @@ func _draw_salamander() -> void:
 
 
 ## Ящерица-песчанка (песчаное зелье, ADR-029 § 22): низкая песочная ящерка во всю длину, пятнышки на
-## спине — в окрасе котика, на шее — его бубенчик. В песке — сквозь песок: полупрозрачная, вокруг
+## спине — в окрасе котика, на шее — его бубенчик. В песке — сквозь песок: чуть прозрачная, вокруг
 ## клубятся песчинки. Рисунок — от хвоста к носу; зеркалит _mouse_px.
 func _draw_lizard() -> void:
 	var sunk: bool = body_in_sand()
 	if not sunk:
 		GroundShadow.draw(self, foot_point(), on_ground, 14.0)
-	var a: float = 0.55 if sunk else 1.0
+	var a: float = 0.85 if sunk else 1.0
 	var skin: Color = Color("#E2B866")
 	var shade: Color = Color("#B98A3E")
 	var belly: Color = Color("#F6E3B0")
