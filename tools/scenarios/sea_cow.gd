@@ -69,12 +69,16 @@ func _stands() -> void:
 			"%s, дом %s" % [str(cow.global_position), str(cow.home_pos)])
 
 
-## Яма под коровкой: каменные стенки и дно, внутри пусто.
+## Яма под коровкой: каменные стенки и дно, внутри пусто; над ямой и бортиками — воздух (на сиде 12345
+## над бортиком лежал блок: герой вставал клеткой выше и до коровки не дотягивался).
 func _falls() -> void:
 	for dy in range(-3, DEPTH + 1):
 		for dx in range(-3, 4):
 			var c: Vector2i = Vector2i(cx + dx, g + dy)
 			saved[c] = World.get_tile(c.x, c.y)
+	for dy in range(-3, 0):
+		for dx in range(-3, 4):
+			World.set_tile(cx + dx, g + dy, IDs.T.AIR)
 	for dy in range(0, DEPTH + 1):
 		for dx in range(-2, 3):
 			var wall: bool = absi(dx) == 2 or dy == DEPTH
@@ -109,17 +113,32 @@ func _floats() -> void:
 			and absf(cow.global_position.y - _surface_y()) < 0.5, _where())
 
 
-## Герой на каменном бортике ямы, коровка на воде рядом: E доит.
+## Герой на каменном бортике ямы, коровка на воде рядом: E доит. Бортик — тот, у которого ближе
+## всех коровка (сид 7777: у левого — гнездо пыхтунов); оба заняты — соседей на время прячем.
 func _milk() -> void:
 	Game._tick_flora(float(Plant.info("cow")["regrow"]) + 1.0)
 	release_all()
-	player.global_position = Vector2(float(cx - 2) * TILE + 10.0, float(g) * TILE - 11.5)
+	var spot: Vector2 = Vector2.INF
+	for side in [-1, 1]:
+		var at: Vector2 = Vector2(float(cx + 2 * side) * TILE + 8.0 - 2.0 * float(side), float(g) * TILE - 11.5)
+		if World.plant_near(at, Plant.REACH) == cow:
+			spot = at
+			break
+	var hidden: Array = []
+	if spot == Vector2.INF:
+		spot = Vector2(float(cx - 2) * TILE + 10.0, float(g) * TILE - 11.5)
+		for p in World.plants:
+			if is_instance_valid(p) and p != cow and bool(p.alive) and p.reach_point().distance_to(spot) < 2.0 * Plant.REACH:
+				p.alive = false
+				hidden.append(p)
+	player.global_position = spot
 	player.vel = Vector2.ZERO
 	select_empty_slot()
 	aim(cow.reach_point())
 	await wait(0.4)
 	ok("у коровки на воде подсказка та же: [E] — подоить", UI.hud.hint_text == "[E] — подоить коровку",
-			"«%s»" % UI.hud.hint_text)
+			"«%s», герой %s, цель %s" % [UI.hud.hint_text, str(player.global_position),
+			str(player.interact_target().get("kind", ""))])
 	var before: int = player.inv.count_of(IDs.I.MILK)
 	hold(KEY_E)
 	await wait(0.12)
@@ -127,6 +146,8 @@ func _milk() -> void:
 	await wait(0.25)
 	ok("E доит коровку и на воде: молоко в рюкзаке", player.inv.count_of(IDs.I.MILK) == before + 1
 			and Game.flora_at(cow.index) == 0, "молока %d" % player.inv.count_of(IDs.I.MILK))
+	for p in hidden:
+		p.alive = true
 
 
 func _drains() -> void:
