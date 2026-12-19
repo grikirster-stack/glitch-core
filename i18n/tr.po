@@ -16,6 +16,10 @@ msgid "Антенна релея"
 msgstr "Röle anteni"
 
 #: scripts/autoload/db.gd
+msgid "Баскетбольный мяч"
+msgstr "Basketbol topu"
+
+#: scripts/autoload/db.gd
 msgid "Белый лепесток"
 msgstr "Beyaz taç yaprağı"
 
@@ -245,6 +249,10 @@ msgstr "Toplayıcı"
 #: scripts/autoload/db.gd
 msgid "Колосок"
 msgstr "Buğday"
+
+#: scripts/autoload/db.gd
+msgid "Кольцо для мяча"
+msgstr "Basketbol potası"
 
 #: scripts/autoload/db.gd
 msgid "Конвейер"
@@ -6916,6 +6924,10 @@ msgid "E у ворот — обнулить счёт. Пока висит «ГО
 msgstr "Kalede E — skoru sıfırla. “GOL!” yazarken kaleden ışın geçer: sayaç bağla"
 
 #: scripts/core/item_notes.gd
+msgid "E у кольца — обнулить счёт. Пока висит «Попал!», сквозь стойку идёт луч: подключи счётчик"
+msgstr "Potada E — skoru sıfırla. “BASKET!” yazarken direkten ışın geçer: sayaç bağla"
+
+#: scripts/core/item_notes.gd
 msgid "E у норы с буром в лапе — надеть. Потом выбери кристаллы или серу в окне ящика запроса"
 msgstr "Patide matkapla yuvada E — tak. Sonra istek kutusunda kristal ya da kükürt seç"
 
@@ -6992,6 +7004,10 @@ msgid "«−» и «+» — сколько держать каждого гру�
 msgstr "“−” ve “+” — her yükten ne kadar tutulsun. Yetince ya da kutu dolunca solucan bekler"
 
 #: scripts/core/item_notes.gd
+msgid "Баскетбольное кольцо: мяч упал сверху — «Попал!» и счёт. Два кольца — уже матч"
+msgstr "Basketbol potası: top yukarıdan düştü — “BASKET!” ve skor. İki pota — maç demek"
+
+#: scripts/core/item_notes.gd
 msgid "Батарейка для схем: тонкий лучик. Днём горит от солнца, ночью — от угля"
 msgstr "Devreler için pil: ince bir ışın. Gündüz güneşle, gece kömürle yanar"
 
@@ -7044,6 +7060,10 @@ msgid "Брось в друга — брызги ненадолго превра
 msgstr "Arkadaşına fırlat — sıçrayan iksir onu kısa süre kertenkele yapar"
 
 #: scripts/core/item_notes.gd
+msgid "Брось дугой туда, куда показал: целься в кольцо. Скачет и пинается, как мячик"
+msgstr "Gösterdiğin yere kavisle at: potaya nişan al. Top gibi zıplar ve tekmelenir"
+
+#: scripts/core/item_notes.gd
 msgid "Брось и пинай: набеги, подпрыгни под него или махни лапой. E рядом — забрать"
 msgstr "At ve tekmele: üstüne koş, altında zıpla ya da pati salla. Yanında E — al"
 
@@ -7062,6 +7082,10 @@ msgstr "Matkap 3. seviye solucana uyar: bu {trips_lv3} sefer demek"
 #: scripts/core/item_notes.gd
 msgid "В воде мячик плавает, E рядом — забрать. Цвета у мячика — с твоей нашивки из ателье"
 msgstr "Top suda yüzer, yanında E — al. Renkleri terzihanedeki armandan"
+
+#: scripts/core/item_notes.gd
+msgid "В кольцо мяч падает сверху: целься прямо в него. Издалека не долетит — подойди ближе"
+msgstr "Top potaya yukarıdan düşer: tam ona nişan al. Uzaktan yetişmez — yaklaş"
 
 #: scripts/core/item_notes.gd
 msgid "В лапах у удочки: пойманная рыбка попадёт в ведро — выпусти её в свой пруд"
@@ -7214,6 +7238,10 @@ msgstr "İksiri al ve iç: {potion_s} saniye boyunca kedin salyangoz olur"
 #: scripts/core/item_notes.gd
 msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет ящерицей-песчанкой"
 msgstr "İksiri al ve iç: {potion_s} saniye boyunca kedin kum kertenkelesi olur"
+
+#: scripts/core/item_notes.gd
+msgid "Возьми мяч в лапу и покажи на кольцо: мяч летит дугой туда, куда показал"
+msgstr "Topu patine al ve potayı göster: top gösterdiğin yere kavis çizerek uçar"
 
 #: scripts/core/item_notes.gd
 msgid "Возьми мячик в лапу и брось: летит по дуге, скачет от земли и стен, потом катится"
@@ -7708,6 +7736,10 @@ msgid "Мягкий металл: кирка, сундук, зеркала, бл
 msgstr "Yumuşak metal: kazma, sandık, aynalar, devre blokları"
 
 #: scripts/core/item_notes.gd
+msgid "Мяч или мячик упал в кольцо сверху — «Попал!»: счёт растёт. Снизу — не считается"
+msgstr "Top potaya yukarıdan düştü — “BASKET!”: skor artar. Alttan girerse sayılmaz"
+
+#: scripts/core/item_notes.gd
 msgid "Мячик влетел спереди — гол: счёт растёт, ворота сами выкатят мячик обратно на поле"
 msgstr "Top önden girerse gol: skor artar, kale topu sahaya kendi geri yuvarlar"
 
@@ -7800,6 +7832,10 @@ msgid "Обсидиан — у лавы Адского края: на берег
 msgstr "Obsidyen Lav Diyarı'nın lavı yanında: lav denizi kıyılarında ve derindeki lavda"
 
 #: scripts/core/item_notes.gd
+msgid "От щита и обода мяч отскакивает. Пинай и набивай его, как мячик; E рядом — забрать"
+msgstr "Top panyadan ve çemberden seker. Top gibi tekmele ve sektir; yanında E — al"
+
+#: scripts/core/item_notes.gd
 msgid "Открыта, пока в неё светит луч. Для автодверей и замков"
 msgstr "İçine ışın tutuldukça açık. Otomatik kapı ve kilitler için"
 
@@ -7830,6 +7866,10 @@ msgstr "Meyve bahçesini kütükten uzak tut: kesilen ağaç ancak büyüyünce 
 #: scripts/core/item_notes.gd
 msgid "Поверни ворота открытой стороной к полю — как любую постройку. Двое ворот ставь напротив"
 msgstr "Kaleyi açık yanı sahaya bakacak şekilde çevir. İki kaleyi karşılıklı koy"
+
+#: scripts/core/item_notes.gd
+msgid "Поверни его кольцом к площадке — как любую постройку. Два кольца ставь напротив"
+msgstr "Çemberi sahaya bakacak şekilde çevir — her yapı gibi. İki potayı karşılıklı koy"
 
 #: scripts/core/item_notes.gd
 msgid "Поверни носик к цели: пунктир покажет путь луча. Сундук с топливом вплотную кормит сам"
@@ -7934,6 +7974,10 @@ msgstr "Bir korun ışınını fenere alttan ya da üstten tut — zincir boyunc
 #: scripts/core/item_notes.gd
 msgid "Поставь ворота на землю: им нужна клетка и две пустые над ней. Открыты в одну сторону"
 msgstr "Kaleyi yere koy: bir kare ve üstünde iki boş kare gerek. Bir yanı açıktır"
+
+#: scripts/core/item_notes.gd
+msgid "Поставь кольцо на землю: нужна клетка, три пустые над ней и место сбоку под кольцом"
+msgstr "Potayı yere koy: bir kare, üstünde üç boş kare ve yanda çember için yer gerek"
 
 #: scripts/core/item_notes.gd
 msgid "Поставь пост у копилки: без сторожа тени уносят до {pail_loss} рыбок за ночь"
@@ -9260,6 +9304,7 @@ msgstr "BAM! %s duvarı kırıyor — ondan saklanamazsın. Ona meyve ikram et!"
 
 #: scripts/entities/giant_cat.gd
 #: scripts/machines/toy_goal.gd
+#: scripts/machines/toy_hoop.gd
 msgid "Большой Мур"
 msgstr "Koca Mır"
 
@@ -10214,6 +10259,10 @@ msgstr "Tarif kitabı tamam: Murra'nın her diyarında iksir pişirdin! Havai fi
 #: scripts/entities/player.gd
 msgid "Кнопка «Ракета»"
 msgstr "“Roket” düğmesi"
+
+#: scripts/entities/player.gd
+msgid "Кольцу нужно место: клетка и три над ней — пустые, и сбоку наверху свободно"
+msgstr "Potaya yer gerek: bir kare, üstünde üç boş kare ve üstte yanda boşluk"
 
 #: scripts/entities/player.gd
 msgid "Копилка полна: %s"
@@ -13207,8 +13256,37 @@ msgid "Счёт этих ворот обнулён."
 msgstr "Bu kalenin skoru sıfırlandı."
 
 #: scripts/machines/toy_goal.gd
+#: scripts/machines/toy_hoop.gd
 msgid "заводной котик"
 msgstr "kurmalı kedi"
+
+#: scripts/machines/toy_hoop.gd
+msgid "Кольцо · попаданий {n} · [E] — обнулить счёт"
+msgstr "Pota · basket {n} · [E] — skoru sıfırla"
+
+#: scripts/machines/toy_hoop.gd
+msgid "Кольцу некуда повернуться: с той стороны наверху занято"
+msgstr "Pota dönemiyor: öbür yanda üstte yer dolu"
+
+#: scripts/machines/toy_hoop.gd
+msgid "ПОПАЛ!"
+msgstr "BASKET!"
+
+#: scripts/machines/toy_hoop.gd
+msgid "Попал! Бросок — {who}. В этом кольце уже {n}."
+msgstr "Basket! Atan: {who}. Bu potada artık {n}."
+
+#: scripts/machines/toy_hoop.gd
+msgid "Попал! В этом кольце уже {n}."
+msgstr "Basket! Bu potada artık {n}."
+
+#: scripts/machines/toy_hoop.gd
+msgid "Счёт этого кольца и так ноль. Брось в него мяч!"
+msgstr "Bu potanın skoru zaten sıfır. Topu içine at!"
+
+#: scripts/machines/toy_hoop.gd
+msgid "Счёт этого кольца обнулён."
+msgstr "Bu potanın skoru sıfırlandı."
 
 #: scripts/machines/work_basket.gd
 msgid "ждёт: плоды ещё зреют"
@@ -16285,6 +16363,10 @@ msgid "[E] — забрать волокно"
 msgstr "[E] — lifi al"
 
 #: scripts/ui/hud.gd
+msgid "[E] — забрать мяч"
+msgstr "[E] — basketbol topunu al"
+
+#: scripts/ui/hud.gd
 msgid "[E] — забрать мячик"
 msgstr "[E] — topu al"
 
@@ -17016,6 +17098,10 @@ msgid "ПКМ — бросить звёздочку: в ниндзя, тень �
 msgstr "Sağ tık — yıldızı fırlat: ninjaya, gölgeye ya da kuşa"
 
 #: scripts/ui/hud.gd
+msgid "ПКМ — бросить мяч дугой: целься прямо в кольцо"
+msgstr "Sağ tık — kavisli at: tam potaya nişan al"
+
+#: scripts/ui/hud.gd
 msgid "ПКМ — бросить мячик"
 msgstr "Sağ tık — topu fırlat"
 
@@ -17366,6 +17452,10 @@ msgstr "Kendi göletine dokun — balığı bırak"
 #: scripts/ui/hud.gd
 msgid "Тапни снег — сменить форму: горка, полублок"
 msgstr "Kara dokun — şeklini değiştir: rampa, yarım blok"
+
+#: scripts/ui/hud.gd
+msgid "Тапни — бросить мяч дугой: целься прямо в кольцо"
+msgstr "Dokun — kavisli at: tam potaya nişan al"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — бросить мячик"

@@ -83,6 +83,9 @@ var net_id: int = 0
 ## младших четырёх битах, второго — в старших. 0 — нашивки нет, мячик прежний. По сети едет
 ## байтом строки Msg.MOBS.
 var paint: int = 0
+## Баскетбольный мяч (ADR-022, этап 7, #1533): тот же мячик, только оранжевый и без цветов нашивки;
+## в рюкзак возвращается своим предметом (item_id). По сети — флаг строки Msg.MOBS.
+var basket: bool = false
 var _spin: float = 0.0
 var _still: float = 0.0
 ## Герой (id узла) → сколько секунд он ещё не трогает мячик.
@@ -108,6 +111,24 @@ static func thrown_by(hero: Node2D, at: Vector2, dir: Vector2) -> ToyBall:
 		# Мячик бросившего — его цветов (#1047): ДНК героя — нашивка из ателье.
 		b.paint = paint_of(int(hero.get("dna")) if "dna" in hero else Dna.NONE)
 	return b
+
+
+## Скорость броска, с которой мяч из from долетит дугой до to (курсор) — как склянка воды: время
+## полёта по дальности (Balance.BASKET_*), скорость не больше BALL_MAX_SPEED. Так бросают
+## баскетбольный мяч: куда показал, туда он и упадёт — сверху, если цель не выше семи клеток.
+static func aimed(from: Vector2, to: Vector2) -> Vector2:
+	var d: Vector2 = to - from
+	var g: float = GRAVITY * WorldPack.gravity()
+	var t: float = clampf(d.length() / Balance.BASKET_THROW, Balance.BASKET_T_MIN, Balance.BASKET_T_MAX)
+	# Мячик считает шагами: сперва скорость, потом место, — и за время t падает на g·t·dt/2 больше,
+	# чем по формуле. Поправка на шаг: без неё мяч приходит на несколько пикселей ниже и не долетает.
+	var dt: float = 1.0 / float(Engine.physics_ticks_per_second)
+	return Vector2(d.x / t, d.y / t - 0.5 * g * (t + dt)).limit_length(Balance.BALL_MAX_SPEED)
+
+
+## Предмет, которым этот мячик лежит в рюкзаке и на земле.
+func item_id() -> int:
+	return IDs.I.BASKETBALL if basket else IDs.I.BALL
 
 
 ## Цвета мячика с ДНК бросившего: главный и второй цвет нашивки (Dna.color_index). Нашивки
@@ -491,7 +512,7 @@ func take(hero: Node) -> bool:
 	if net_puppet or is_queued_for_deletion() or hero == null:
 		return false
 	var inv: Inventory = hero.get("inv")
-	if inv == null or inv.add(IDs.I.BALL, 1) > 0:
+	if inv == null or inv.add(item_id(), 1) > 0:
 		return false
 	queue_free()
 	return true
@@ -501,7 +522,7 @@ func take(hero: Node) -> bool:
 func to_item() -> void:
 	if net_puppet or is_queued_for_deletion():
 		return
-	var e: ItemEntity = ItemEntity.drop(IDs.I.BALL, 1, global_position)
+	var e: ItemEntity = ItemEntity.drop(item_id(), 1, global_position)
 	e.vel = Vector2.ZERO
 	queue_free()
 
@@ -525,7 +546,7 @@ func _sound(id: String, volume: float, pitch: float) -> void:
 ## «лежит» — марионетке тогда не нужна тяжесть.
 func net_row() -> Dictionary:
 	return {"id": net_id, "pos": global_position, "vel": vel, "reflected": afloat, "stuck": grounded and vel.length() < 2.0,
-			"ball": true, "paint": paint}
+			"ball": true, "paint": paint, "basket": basket}
 
 
 func net_apply(row: Dictionary) -> void:
@@ -535,6 +556,7 @@ func net_apply(row: Dictionary) -> void:
 	afloat = bool(row.get("reflected", false))
 	grounded = bool(row.get("stuck", false))
 	paint = int(row.get("paint", paint))
+	basket = bool(row.get("basket", basket))
 	queue_redraw()
 
 
@@ -554,6 +576,9 @@ func _puppet_tick(delta: float) -> void:
 ## Мячик 10 × 10: тело, полоса и бок другого цвета (colors: без нашивки — красный с белой
 ## полосой и синим боком); полоса крутится, когда он катится.
 func _draw() -> void:
+	if basket:
+		_draw_basket()
+		return
 	var look: Array = colors()
 	draw_circle(Vector2.ZERO, RADIUS + 1.0, C_OUT)
 	draw_circle(Vector2.ZERO, RADIUS, look[0])
@@ -568,3 +593,23 @@ func _draw() -> void:
 	draw_colored_polygon(arc, look[1])
 	draw_line(along * -RADIUS, along * RADIUS, look[2], 2.0)
 	draw_rect(Rect2(-3.0, -4.0, 2.0, 2.0), Color(1.0, 1.0, 1.0, 0.85))
+
+const C_BASKET: Color = Color("#E8762C")
+const C_SEAM: Color = Color("#3A2420")
+
+
+## Баскетбольный мяч 10 × 10: оранжевый, тёмные швы — крест и две дуги по бокам — крутятся вместе с ним.
+func _draw_basket() -> void:
+	draw_circle(Vector2.ZERO, RADIUS + 1.0, C_OUT)
+	draw_circle(Vector2.ZERO, RADIUS, C_BASKET)
+	var across: Vector2 = Vector2(cos(_spin), sin(_spin))
+	var along: Vector2 = Vector2(-across.y, across.x)
+	draw_line(along * -RADIUS, along * RADIUS, C_SEAM, 1.0)
+	draw_line(across * -RADIUS, across * RADIUS, C_SEAM, 1.0)
+	for side in [-1.0, 1.0]:
+		var arc: PackedVector2Array = PackedVector2Array()
+		for k in 7:
+			var t: float = -0.9 + 1.8 * float(k) / 6.0
+			arc.append(across * side * (RADIUS * 1.55 - cos(t) * RADIUS * 1.05) + along * sin(t) * RADIUS * 1.05)
+		draw_polyline(arc, C_SEAM, 1.0)
+	draw_rect(Rect2(-3.0, -4.0, 2.0, 2.0), Color(1.0, 0.92, 0.8, 0.85))

@@ -164,7 +164,7 @@ static func _items_state() -> Array:
 	# Мячик (ToyBall, ADR-022) в файле — предмет, который лежит там же и ждёт без срока:
 	# загрузил мир — подобрал и бросил снова.
 	for ball in _ball_nodes():
-		out.append({"id": IDs.I.BALL, "count": 1, "pos": (ball as Node2D).global_position, "vel": Vector2.ZERO,
+		out.append({"id": (ball as ToyBall).item_id(), "count": 1, "pos": (ball as Node2D).global_position, "vel": Vector2.ZERO,
 				"grounded": false, "age": 0.0, "despawn": false, "pickup_delay": 0.0, "bag": []})
 	return out
 

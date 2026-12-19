@@ -16,6 +16,10 @@ msgid "Антенна релея"
 msgstr "Antena relai"
 
 #: scripts/autoload/db.gd
+msgid "Баскетбольный мяч"
+msgstr "Bola basket"
+
+#: scripts/autoload/db.gd
 msgid "Белый лепесток"
 msgstr "Kelopak putih"
 
@@ -245,6 +249,10 @@ msgstr "Pengumpul"
 #: scripts/autoload/db.gd
 msgid "Колосок"
 msgstr "Gandum"
+
+#: scripts/autoload/db.gd
+msgid "Кольцо для мяча"
+msgstr "Ring basket"
 
 #: scripts/autoload/db.gd
 msgid "Конвейер"
@@ -6909,6 +6917,10 @@ msgid "E у ворот — обнулить счёт. Пока висит «ГО
 msgstr "E di gawang: atur ulang skor. Selama “GOL!” tampil, sinar lewat gawang: pasang penghitung"
 
 #: scripts/core/item_notes.gd
+msgid "E у кольца — обнулить счёт. Пока висит «Попал!», сквозь стойку идёт луч: подключи счётчик"
+msgstr "E di ring: atur ulang skor. Selama “MASUK!” tampil, sinar lewat tiang: pasang penghitung"
+
+#: scripts/core/item_notes.gd
 msgid "E у норы с буром в лапе — надеть. Потом выбери кристаллы или серу в окне ящика запроса"
 msgstr "E di liang sambil pegang bor: pasang. Lalu pilih kristal atau belerang di kotak permintaan"
 
@@ -6985,6 +6997,10 @@ msgid "«−» и «+» — сколько держать каждого гру�
 msgstr "“−” dan “+” — berapa disimpan tiap muatan. Cukup atau kotak penuh — cacing menunggu"
 
 #: scripts/core/item_notes.gd
+msgid "Баскетбольное кольцо: мяч упал сверху — «Попал!» и счёт. Два кольца — уже матч"
+msgstr "Ring basket: bola jatuh dari atas — “MASUK!” dan skor. Dua ring — sudah tanding"
+
+#: scripts/core/item_notes.gd
 msgid "Батарейка для схем: тонкий лучик. Днём горит от солнца, ночью — от угля"
 msgstr "Baterai rangkaian: sinar tipis. Siang dari matahari, malam dari batu bara"
 
@@ -7037,6 +7053,10 @@ msgid "Брось в друга — брызги ненадолго превра
 msgstr "Lempar ke teman — cipratannya sebentar mengubahnya jadi kadal pasir"
 
 #: scripts/core/item_notes.gd
+msgid "Брось дугой туда, куда показал: целься в кольцо. Скачет и пинается, как мячик"
+msgstr "Lempar melengkung ke arah tunjukmu: bidik ring. Memantul seperti bola biasa"
+
+#: scripts/core/item_notes.gd
 msgid "Брось и пинай: набеги, подпрыгни под него или махни лапой. E рядом — забрать"
 msgstr "Lempar dan tendang: tabrak, lompat di bawahnya, kibas kaki. E dekat bola — ambil"
 
@@ -7055,6 +7075,10 @@ msgstr "Bor pas untuk cacing level 3: itu {trips_lv3} perjalanan"
 #: scripts/core/item_notes.gd
 msgid "В воде мячик плавает, E рядом — забрать. Цвета у мячика — с твоей нашивки из ателье"
 msgstr "Mengapung di air, E di dekatnya — ambil. Warnanya dari lencanamu di butik"
+
+#: scripts/core/item_notes.gd
+msgid "В кольцо мяч падает сверху: целься прямо в него. Издалека не долетит — подойди ближе"
+msgstr "Bola jatuh ke ring dari atas: bidik tepat ke ring. Dari jauh tak sampai — mendekatlah"
 
 #: scripts/core/item_notes.gd
 msgid "В лапах у удочки: пойманная рыбка попадёт в ведро — выпусти её в свой пруд"
@@ -7207,6 +7231,10 @@ msgstr "Pegang ramuan dan minum: selama {potion_s} detik kucing jadi siput"
 #: scripts/core/item_notes.gd
 msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет ящерицей-песчанкой"
 msgstr "Pegang ramuan dan minum: selama {potion_s} detik kucing jadi kadal pasir"
+
+#: scripts/core/item_notes.gd
+msgid "Возьми мяч в лапу и покажи на кольцо: мяч летит дугой туда, куда показал"
+msgstr "Pegang bola dan arahkan ke ring: bola terbang melengkung ke arah tunjukmu"
 
 #: scripts/core/item_notes.gd
 msgid "Возьми мячик в лапу и брось: летит по дуге, скачет от земли и стен, потом катится"
@@ -7701,6 +7729,10 @@ msgid "Мягкий металл: кирка, сундук, зеркала, бл
 msgstr "Logam lunak: beliung, peti, cermin, balok rangkaian"
 
 #: scripts/core/item_notes.gd
+msgid "Мяч или мячик упал в кольцо сверху — «Попал!»: счёт растёт. Снизу — не считается"
+msgstr "Bola apa pun jatuh ke ring dari atas — “MASUK!”: skor naik. Dari bawah tidak dihitung"
+
+#: scripts/core/item_notes.gd
 msgid "Мячик влетел спереди — гол: счёт растёт, ворота сами выкатят мячик обратно на поле"
 msgstr "Bola masuk dari depan — gol: skor naik, gawang menggulirkan bola kembali ke lapangan"
 
@@ -7793,6 +7825,10 @@ msgid "Обсидиан — у лавы Адского края: на берег
 msgstr "Obsidian ada di dekat lava Negeri Lava: di tepi lautan lava dan lava di dalam"
 
 #: scripts/core/item_notes.gd
+msgid "От щита и обода мяч отскакивает. Пинай и набивай его, как мячик; E рядом — забрать"
+msgstr "Bola memantul dari papan dan ring. Tendang dan timang seperti bola; E dekat bola — ambil"
+
+#: scripts/core/item_notes.gd
 msgid "Открыта, пока в неё светит луч. Для автодверей и замков"
 msgstr "Terbuka selama disinari. Untuk pintu otomatis dan kunci"
 
@@ -7823,6 +7859,10 @@ msgstr "Jauhkan kebun buah dari tunggul: pohon yang ditebang berbuah lagi hanya 
 #: scripts/core/item_notes.gd
 msgid "Поверни ворота открытой стороной к полю — как любую постройку. Двое ворот ставь напротив"
 msgstr "Putar sisi terbuka gawang ke lapangan, seperti bangunan lain. Pasang dua gawang berhadapan"
+
+#: scripts/core/item_notes.gd
+msgid "Поверни его кольцом к площадке — как любую постройку. Два кольца ставь напротив"
+msgstr "Putar agar ring menghadap lapangan, seperti bangunan lain. Dua ring pasang berhadapan"
 
 #: scripts/core/item_notes.gd
 msgid "Поверни носик к цели: пунктир покажет путь луча. Сундук с топливом вплотную кормит сам"
@@ -7927,6 +7967,10 @@ msgstr "Sorotkan sinar bara ke lampion dari bawah atau atas — cahaya berlari d
 #: scripts/core/item_notes.gd
 msgid "Поставь ворота на землю: им нужна клетка и две пустые над ней. Открыты в одну сторону"
 msgstr "Pasang gawang di tanah: butuh satu petak dan dua kosong di atasnya. Terbuka satu sisi"
+
+#: scripts/core/item_notes.gd
+msgid "Поставь кольцо на землю: нужна клетка, три пустые над ней и место сбоку под кольцом"
+msgstr "Pasang ring di tanah: butuh petaknya, tiga petak kosong di atas, dan ruang di samping"
 
 #: scripts/core/item_notes.gd
 msgid "Поставь пост у копилки: без сторожа тени уносят до {pail_loss} рыбок за ночь"
@@ -9253,6 +9297,7 @@ msgstr "BAM! %s menghancurkan dinding — tak bisa sembunyi darinya. Beri dia bu
 
 #: scripts/entities/giant_cat.gd
 #: scripts/machines/toy_goal.gd
+#: scripts/machines/toy_hoop.gd
 msgid "Большой Мур"
 msgstr "Mur Besar"
 
@@ -10206,6 +10251,10 @@ msgstr "Buku resep lengkap: kamu sudah meracik ramuan di setiap negeri Murra! Ke
 #: scripts/entities/player.gd
 msgid "Кнопка «Ракета»"
 msgstr "Tombol “Roket”"
+
+#: scripts/entities/player.gd
+msgid "Кольцу нужно место: клетка и три над ней — пустые, и сбоку наверху свободно"
+msgstr "Ring butuh ruang: petaknya, tiga petak kosong di atasnya, dan ruang kosong di samping atas"
 
 #: scripts/entities/player.gd
 msgid "Копилка полна: %s"
@@ -13190,8 +13239,37 @@ msgid "Счёт этих ворот обнулён."
 msgstr "Skor gawang ini diatur ulang."
 
 #: scripts/machines/toy_goal.gd
+#: scripts/machines/toy_hoop.gd
 msgid "заводной котик"
 msgstr "kucing mekanis"
+
+#: scripts/machines/toy_hoop.gd
+msgid "Кольцо · попаданий {n} · [E] — обнулить счёт"
+msgstr "Ring · masuk {n} · [E] — atur ulang skor"
+
+#: scripts/machines/toy_hoop.gd
+msgid "Кольцу некуда повернуться: с той стороны наверху занято"
+msgstr "Ring tak bisa diputar: bagian atas di sisi sebelah terisi"
+
+#: scripts/machines/toy_hoop.gd
+msgid "ПОПАЛ!"
+msgstr "MASUK!"
+
+#: scripts/machines/toy_hoop.gd
+msgid "Попал! Бросок — {who}. В этом кольце уже {n}."
+msgstr "Masuk! {who} yang melempar. Di ring ini sudah {n}."
+
+#: scripts/machines/toy_hoop.gd
+msgid "Попал! В этом кольце уже {n}."
+msgstr "Masuk! Di ring ini sudah {n}."
+
+#: scripts/machines/toy_hoop.gd
+msgid "Счёт этого кольца и так ноль. Брось в него мяч!"
+msgstr "Skor ring ini sudah nol. Lempar bola ke dalamnya!"
+
+#: scripts/machines/toy_hoop.gd
+msgid "Счёт этого кольца обнулён."
+msgstr "Skor ring ini diatur ulang."
 
 #: scripts/machines/work_basket.gd
 msgid "ждёт: плоды ещё зреют"
@@ -16268,6 +16346,10 @@ msgid "[E] — забрать волокно"
 msgstr "[E] — ambil serat"
 
 #: scripts/ui/hud.gd
+msgid "[E] — забрать мяч"
+msgstr "[E] — ambil bola basket"
+
+#: scripts/ui/hud.gd
 msgid "[E] — забрать мячик"
 msgstr "[E] — ambil bola"
 
@@ -16999,6 +17081,10 @@ msgid "ПКМ — бросить звёздочку: в ниндзя, тень �
 msgstr "Klik kanan — lempar bintang: ke ninja, bayangan, atau burung"
 
 #: scripts/ui/hud.gd
+msgid "ПКМ — бросить мяч дугой: целься прямо в кольцо"
+msgstr "Klik kanan — lempar melengkung: bidik tepat ke ring"
+
+#: scripts/ui/hud.gd
 msgid "ПКМ — бросить мячик"
 msgstr "Klik kanan — lempar bola"
 
@@ -17349,6 +17435,10 @@ msgstr "Ketuk kolammu — lepas ikan"
 #: scripts/ui/hud.gd
 msgid "Тапни снег — сменить форму: горка, полублок"
 msgstr "Ketuk salju — ganti bentuk: tanjakan, lempeng"
+
+#: scripts/ui/hud.gd
+msgid "Тапни — бросить мяч дугой: целься прямо в кольцо"
+msgstr "Ketuk — lempar melengkung: bidik tepat ke ring"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — бросить мячик"

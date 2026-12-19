@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 169
-const SCHEMA_HASH: String = "330b058005f8df0c4df14cba90452bfe"
+const SCHEMA_PROTO: int = 170
+const SCHEMA_HASH: String = "e937cb8cd91ca8524e537ac55b9c60b0"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -416,16 +416,22 @@ func _codec() -> bool:
 	# Третья строка — мячик (ToyBall, ADR-022): та же строка звёздочки с флагом «мячик», лежит;
 	# последний байт — его цвета с нашивки бросившего (#1047): синий с жёлтым боком.
 	# Четвёртая — склянка воды (#1058): флаг «склянка», остальное как у звёздочки.
+	# Третья с конца — баскетбольный мяч (#1533, PROTO 170): мячик с флагом «баскетбольный», цветов нет.
 	var stars: Array = [{"id": 7, "pos": Vector2(812.25, 690.0), "vel": Vector2(-188.0, 12.0), "reflected": true, "stuck": false,
-			"ball": false, "flask": false, "paint": 0},
+			"ball": false, "flask": false, "basket": false, "paint": 0},
 			{"id": 8, "pos": Vector2(0.0, 2879.75), "vel": Vector2(508.0, -508.0), "reflected": false, "stuck": true,
-			"ball": false, "flask": false, "paint": 0},
+			"ball": false, "flask": false, "basket": false, "paint": 0},
+			{"id": 3, "pos": Vector2(900.0, 480.5), "vel": Vector2(120.0, -200.0), "reflected": false, "stuck": false,
+			"ball": true, "flask": false, "basket": true, "paint": 0},
 			{"id": 2, "pos": Vector2(700.25, 500.0), "vel": Vector2(300.0, -88.0), "reflected": false, "stuck": false,
-			"ball": false, "flask": true, "paint": 0},
+			"ball": false, "flask": true, "basket": false, "paint": 0},
 			{"id": 1, "pos": Vector2(640.5, 512.0), "vel": Vector2(-248.0, -300.0), "reflected": false, "stuck": true,
-			"ball": true, "flask": false, "paint": 11 | (6 << 4)}]
+			"ball": true, "flask": false, "basket": false, "paint": 11 | (6 << 4)}]
 	var mb: PackedByteArray = NetCodec.encode_mobs(mobs, stars)
-	ok("MOBS: 2 + 8·n + 10·m", mb.size() == 2 + 2 * NetCodec.MOB_BYTES + 4 * 10 and NetCodec.STAR_BYTES == 10, "%d Б" % mb.size())
+	ok("MOBS: 2 + 8·n + 10·m", mb.size() == 2 + 2 * NetCodec.MOB_BYTES + 5 * 10 and NetCodec.STAR_BYTES == 10, "%d Б" % mb.size())
+	ok("баскетбольный мяч: флаг 16 в байте флагов строки мячика, у простого мячика его нет",
+			bool((NetCodec.decode_mobs(mb)["stars"] as Array)[2]["basket"]) and bool((NetCodec.decode_mobs(mb)["stars"] as Array)[2]["ball"])
+			and not bool((NetCodec.decode_mobs(mb)["stars"] as Array)[4]["basket"]))
 	var plain_star: Dictionary = (stars[0] as Dictionary).duplicate()
 	plain_star.erase("paint")
 	ok("мячик: цвета — последний байт строки звёздочки; без поля — 0, мячик прежний",

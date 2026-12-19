@@ -6330,6 +6330,10 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 			if fresh:
 				_notify("Воротам нужно место: клетка и ещё две над ней — пустые", Color(1.0, 0.6, 0.5))
 			return
+		if kind == "Hoop" and not ToyHoop.room_ok(cell):
+			if fresh:
+				_notify("Кольцу нужно место: клетка и три над ней — пустые, и сбоку наверху свободно", Color(1.0, 0.6, 0.5))
+			return
 		if kind == "SkiRental" and SkiRental.limit_denial() != "":
 			if fresh:
 				_notify(SkiRental.limit_denial(), Color(1.0, 0.6, 0.5), IDs.I.SKI_RENTAL)
@@ -6679,8 +6683,17 @@ func _throw_ball(mouse: Vector2) -> void:
 	if not mouse.is_finite() or dir.length() < 2.0:
 		dir = Vector2(float(facing), 0.0)
 	_throw_cd = Balance.STAR_THROW_CD
+	# Баскетбольный мяч (ADR-022, этап 7): летит дугой туда, куда показали, — в кольцо падает сверху.
+	var basket: bool = inv.selected_stack().id == IDs.I.BASKETBALL
 	inv.remove_at(inv.selected, 1)
 	var ball: ToyBall = ToyBall.thrown_by(self, hand, dir)
+	if basket:
+		ball.basket = true
+		ball.paint = 0
+		var aimed: bool = mouse.is_finite() and (mouse - hand).length() >= 2.0
+		ball.vel = ToyBall.aimed(hand, mouse if aimed else hand + Vector2(float(facing) * 96.0, -32.0))
+	# Кто бросил, тот и «коснулся последним»: ворота и кольцо назовут его, если мяч долетит сам.
+	ball.last_toucher = self
 	World.add_world_node(ball)
 	ball.global_position = hand
 	balls_thrown += 1
