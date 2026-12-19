@@ -1,6 +1,7 @@
 extends Node2D
 ## Здания глав «Первого рейса» за клетками мира. Глава 1 — вышка над площадкой «Посмотри с
-## вышки» и ива у тихой заводи (#1506). Глава 3 — ангар у площадки погрузки, а в нём котолёт с
+## вышки» и ива у тихой заводи (#1506). Глава 2 — почта под двориком «вывески», стены мастерской
+## и приёмника за их двориками (#1510). Глава 3 — ангар у площадки погрузки, а в нём котолёт с
 ## открытым люком трюма, пока его грузят (#1497).
 ## Здания главы 5 «Трое на перевале» (#1495): почта Снега — дом с двумя трубами и тремя
 ## окнами, как на открытке Уголька и в телескопе с маяка, — и старый маяк, заметённый до
@@ -60,6 +61,13 @@ const WATCH_ROOF_H := 44.0
 const WILLOW_BARK := Color("#6b4f3f")
 const WILLOW_LEAF := Color("#8fbf6a")
 const WILLOW_LEAF_DARK := Color("#6f9e52")
+## Глава 2: дворик луча — 9 клеток от c.x − 3 и 5 рядов воздуха над полом (FirstFlight._radio_yard).
+const YARD_LEFT := 3
+const YARD_CELLS := 9
+const YARD_ROWS := 5
+const BRICK_WALL := Color("#7c4d43")
+const BRICK_SEAM := Color("#5e3832")
+const SHELF := Color("#a0764f")
 
 
 func _ready() -> void:
@@ -69,7 +77,7 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	age += dt
-	if active() or hangar_active() or village_active():
+	if active() or hangar_active() or village_active() or radio_active():
 		queue_redraw()
 
 
@@ -203,7 +211,49 @@ func willow_rect() -> Rect2:
 	return Rect2(foot.x - 62.0, foot.y - 96.0, 92.0, 60.0)
 
 
+## Глава 2: дворики вывески почты, мастерской и луча «обратно».
+func radio_active() -> bool:
+	return mission != null and is_instance_valid(mission) and int(mission.chapter) == 2 \
+			and mission.positions.has("eaves") and mission.positions.has("workshop") and mission.positions.has("receive")
+
+
+## Дом почты под двориком «вывески», px мира: по ширине дворика, от его пола до земли — до самой
+## низкой земли под ним, чтобы на склоне не висел над ямой (ниже земли его закрывают клетки).
+func post_office_rect() -> Rect2:
+	var c: Vector2i = mission.positions["eaves"]
+	var deepest: int = c.y + 2
+	for x in range(c.x - YARD_LEFT, c.x - YARD_LEFT + YARD_CELLS):
+		deepest = maxi(deepest, _ground_below(x, c.y + 2))
+	var top: float = float((c.y + 2) * World.TILE)
+	return Rect2(float((c.x - YARD_LEFT) * World.TILE), top, float(YARD_CELLS * World.TILE), float((deepest + 1) * World.TILE) - top)
+
+
+## Где стоит дверь почты: верх земли под серединой дома, px мира.
+func post_door_y() -> float:
+	var c: Vector2i = mission.positions["eaves"]
+	return float(_ground_below(c.x - YARD_LEFT + int(YARD_CELLS * 0.5), c.y + 2) * World.TILE)
+
+
+## Первая твёрдая клетка в столбце x, начиная с ряда y (или дно мира).
+func _ground_below(x: int, y: int) -> int:
+	var ground: int = y
+	while ground < World.H - 1 and not World.is_solid_cell(Vector2i(x, ground)):
+		ground += 1
+	return ground
+
+
+## Стена за двориком на земле (мастерская, приёмник), px мира: весь воздух дворика над полом.
+func yard_wall_rect(key: String) -> Rect2:
+	var c: Vector2i = mission.positions[key]
+	return Rect2(float((c.x - YARD_LEFT) * World.TILE), float((c.y + 1 - YARD_ROWS) * World.TILE),
+			float(YARD_CELLS * World.TILE), float(YARD_ROWS * World.TILE))
+
+
 func _draw() -> void:
+	if radio_active():
+		_draw_post_office()
+		_draw_workshop(yard_wall_rect("workshop"))
+		_draw_receiver(yard_wall_rect("receive"))
 	if village_active():
 		_draw_watchtower()
 		_draw_willow()
@@ -213,6 +263,74 @@ func _draw() -> void:
 		return
 	_draw_tower()
 	_draw_post()
+
+
+## Почта Мурграда: дворик «вывески» — её плоская крыша, под ним дом до земли.
+func _draw_post_office() -> void:
+	var r: Rect2 = post_office_rect()
+	draw_rect(r, WALL)
+	var y: float = r.position.y + 9.0
+	while y < r.end.y:
+		draw_line(Vector2(r.position.x, y), Vector2(r.end.x, y), WALL_SEAM, 1.0)
+		y += 9.0
+	# Карниз под полом дворика.
+	draw_rect(Rect2(r.position.x - 4.0, r.position.y, r.size.x + 8.0, 5.0), HANGAR_BEAM)
+	# Дверь посередине, над ней табличка с конвертом.
+	var door := Rect2(r.get_center().x - 9.0, post_door_y() - 30.0, 18.0, 30.0)
+	draw_rect(door, WALL_SEAM)
+	draw_rect(door, FRAME, false, 2.0)
+	draw_circle(door.position + Vector2(14.0, 16.0), 1.5, GLASS_WARM)
+	var plate := Rect2(door.position.x - 2.0, door.position.y - 14.0, 22.0, 11.0)
+	draw_rect(plate, SNOW)
+	draw_rect(Rect2(plate.position.x + 5.0, plate.position.y + 2.0, 12.0, 7.0), ENVELOPE)
+	draw_line(plate.position + Vector2(5.0, 2.0), plate.position + Vector2(11.0, 6.0), FRAME, 1.0)
+	draw_line(plate.position + Vector2(17.0, 2.0), plate.position + Vector2(11.0, 6.0), FRAME, 1.0)
+	# Два окна по сторонам от двери — тёплый свет.
+	for side in [-1.0, 1.0]:
+		var win := Rect2(r.get_center().x + side * 40.0 - 10.0, door.position.y + 4.0, 20.0, 16.0)
+		draw_rect(win.grow(3.0), Color(1.0, 0.8, 0.4, 0.18))
+		draw_rect(win, GLASS_WARM)
+		draw_rect(win, FRAME, false, 2.0)
+		draw_line(Vector2(win.get_center().x, win.position.y), Vector2(win.get_center().x, win.end.y), FRAME, 1.0)
+
+
+## Мастерская за двориком: кирпичная стена, окно, полка с инструментом.
+func _draw_workshop(r: Rect2) -> void:
+	draw_rect(r, BRICK_WALL)
+	var row: int = 0
+	var y: float = r.position.y
+	while y < r.end.y:
+		draw_line(Vector2(r.position.x, y), Vector2(r.end.x, y), BRICK_SEAM, 1.0)
+		var x: float = r.position.x + (8.0 if row % 2 == 1 else 0.0)
+		while x < r.end.x:
+			draw_line(Vector2(x, y), Vector2(x, minf(y + 8.0, r.end.y)), BRICK_SEAM, 1.0)
+			x += 16.0
+		y += 8.0
+		row += 1
+	# Окно в середине стены, под ним полка: молоток и ключ.
+	var win := Rect2(r.get_center().x - 14.0, r.position.y + 10.0, 28.0, 18.0)
+	draw_rect(win, Color(0.55, 0.75, 0.85, 0.9))
+	draw_rect(win, FRAME, false, 2.0)
+	var shelf_y: float = win.end.y + 12.0
+	draw_rect(Rect2(r.position.x + 18.0, shelf_y, 40.0, 3.0), SHELF)
+	draw_rect(Rect2(r.position.x + 24.0, shelf_y - 9.0, 3.0, 9.0), SHELF)
+	draw_rect(Rect2(r.position.x + 21.0, shelf_y - 11.0, 9.0, 4.0), FRAME)
+	draw_line(Vector2(r.position.x + 42.0, shelf_y - 1.0), Vector2(r.position.x + 50.0, shelf_y - 10.0), FRAME, 2.0)
+	draw_circle(Vector2(r.position.x + 51.0, shelf_y - 11.0), 3.0, FRAME)
+
+
+## Приёмник луча «обратно»: дощатая стена и круглое окошко-приёмник.
+func _draw_receiver(r: Rect2) -> void:
+	draw_rect(r, WALL)
+	var x: float = r.position.x + 8.0
+	while x < r.end.x:
+		draw_line(Vector2(x, r.position.y), Vector2(x, r.end.y), WALL_SEAM, 1.0)
+		x += 12.0
+	var eye := Vector2(r.get_center().x, r.position.y + 22.0)
+	draw_circle(eye, 13.0, FRAME)
+	draw_circle(eye, 10.0, Color(0.55, 0.75, 0.85, 0.9))
+	draw_line(eye + Vector2(-10.0, 0.0), eye + Vector2(10.0, 0.0), FRAME, 1.0)
+	draw_line(eye + Vector2(0.0, -10.0), eye + Vector2(0.0, 10.0), FRAME, 1.0)
 
 
 func _draw_watchtower() -> void:
