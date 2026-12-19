@@ -15518,6 +15518,15 @@ msgid "Время суток: день, ночь, идёт само (T)"
 msgstr "Waktu: siang, malam, berjalan sendiri (T)"
 
 #: scripts/ui/editor_panel.gd
+msgctxt "рамка области"
+msgid "Залить"
+msgstr "Isi"
+
+#: scripts/ui/editor_panel.gd
+msgid "Залить рамку выбранным блоком (Enter)"
+msgstr "Isi bingkai dengan balok pilihan (Enter)"
+
+#: scripts/ui/editor_panel.gd
 msgctxt "кнопка редактора"
 msgid "Играть"
 msgstr "Main"
@@ -15547,6 +15556,15 @@ msgid "Отменить мазок (Ctrl+Z)"
 msgstr "Batalkan goresan (Ctrl+Z)"
 
 #: scripts/ui/editor_panel.gd
+msgctxt "рамка области"
+msgid "Очистить"
+msgstr "Kosongkan"
+
+#: scripts/ui/editor_panel.gd
+msgid "Очистить рамку: блоки, постройки, обшивку (Delete)"
+msgstr "Kosongkan bingkai: balok, bangunan, dinding belakang (Delete)"
+
+#: scripts/ui/editor_panel.gd
 msgid "Палитра: показать или свернуть"
 msgstr "Palet: tampilkan atau sembunyikan"
 
@@ -15557,6 +15575,10 @@ msgstr "Jalan sebagai kucing: uji dengan kakimu (C)"
 #: scripts/ui/editor_panel.gd
 msgid "Рюкзак и все вещи — наполнить сундук (Tab)"
 msgstr "Ransel dan semua barang — isi peti (Tab)"
+
+#: scripts/ui/editor_panel.gd
+msgid "Снять рамку (Esc)"
+msgstr "Lepas bingkai (Esc)"
 
 #: scripts/ui/editor_panel.gd
 msgid "Схема «%s»"
@@ -22605,16 +22627,16 @@ msgid "Область"
 msgstr "Area"
 
 #: scripts/world/map_editor.gd
-msgid "Область заливают блоком или обшивкой: постройки ставит кисть."
-msgstr "Area diisi balok atau dinding belakang: bangunan dipasang dengan kuas."
+msgid "Область заливают блоком или обшивкой — выбери его в палитре. Постройки ставит кисть."
+msgstr "Area diisi balok atau dinding belakang — pilih di palet. Bangunan dipasang dengan kuas."
 
 #: scripts/world/map_editor.gd
-msgid "Область: протяни рамку и убери палец — зальётся выбранным блоком."
-msgstr "Area: tarik bingkai lalu angkat jari — terisi balok pilihan."
+msgid "Область: протяни рамку, потом «Залить» или «Очистить»."
+msgstr "Area: tarik bingkai, lalu “Isi” atau “Kosongkan”."
 
 #: scripts/world/map_editor.gd
-msgid "Область: протяни рамку — зальётся блоком. Правой кнопкой — очистится."
-msgstr "Area: tarik bingkai untuk mengisinya dengan balok. Tombol kanan mengosongkan."
+msgid "Область: протяни рамку, потом «Залить» или «Очистить». Esc — снять."
+msgstr "Area: tarik bingkai, lalu “Isi” atau “Kosongkan”. Esc melepasnya."
 
 #: scripts/world/map_editor.gd
 msgid "Отменять нечего."
