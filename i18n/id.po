@@ -6952,7 +6952,7 @@ msgstr "“Atas” di dekat cemara — tupai memanjat batang, berdiri di dahan, 
 
 #: scripts/core/item_notes.gd
 msgid "«Вниз» на песке — нырнёшь. В песке и песчанике плыви куда хочешь, прыжком — наружу"
-msgstr "“Bawah” di atas pasir — kamu menyelam. Berenang ke mana saja di pasir dan batu pasir, lompat untuk keluar"
+msgstr "Tekan “Bawah” di pasir. Berenang di pasir dan batu pasir; lompat untuk keluar"
 
 #: scripts/core/item_notes.gd
 msgid "«Повтори», «пока», «если» — блоки до «конец». Не может — скажет: стена, дальше {clock_leash} клеток"
@@ -17136,8 +17136,8 @@ msgid "Ты белка — «вверх» у ёлки, и полезешь по 
 msgstr "Kamu tupai — “atas” di dekat cemara untuk memanjat batang! Sisa %d dtk"
 
 #: scripts/ui/hud.gd
-msgid "Ты в песке — плыви куда хочешь; у поверхности прыжок — наверх. Ещё %d с"
-msgstr "Kamu di dalam pasir — berenang ke mana saja; lompat dekat permukaan untuk keluar. Sisa %d dtk"
+msgid "Ты в песке: плыви. У поверхности прыгни. %d с"
+msgstr "Berenang di pasir. Lompat dekat permukaan. %d dtk"
 
 #: scripts/ui/hud.gd
 msgid "Ты крот — руда видна сквозь камень! Ещё %d с"

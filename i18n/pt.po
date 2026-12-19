@@ -6959,7 +6959,7 @@ msgstr "“Para cima” junto a um pinheiro — sobe o tronco, fica nos galhos e
 
 #: scripts/core/item_notes.gd
 msgid "«Вниз» на песке — нырнёшь. В песке и песчанике плыви куда хочешь, прыжком — наружу"
-msgstr "“Para baixo” na areia — você mergulha. Nade por areia e arenito para onde quiser; pule para sair"
+msgstr "Na areia, aperte “Para baixo”. Nade em areia e arenito; pule para sair"
 
 #: scripts/core/item_notes.gd
 msgid "«Повтори», «пока», «если» — блоки до «конец». Не может — скажет: стена, дальше {clock_leash} клеток"
@@ -17153,8 +17153,8 @@ msgid "Ты белка — «вверх» у ёлки, и полезешь по 
 msgstr "Você é um esquilo — “para cima” junto a um pinheiro e sobe pelo tronco! Faltam %d s"
 
 #: scripts/ui/hud.gd
-msgid "Ты в песке — плыви куда хочешь; у поверхности прыжок — наверх. Ещё %d с"
-msgstr "Você está na areia — nade para onde quiser; pule perto da superfície para sair. Faltam %d s"
+msgid "Ты в песке: плыви. У поверхности прыгни. %d с"
+msgstr "Nade na areia. Pule perto da superfície. %d s"
 
 #: scripts/ui/hud.gd
 msgid "Ты крот — руда видна сквозь камень! Ещё %d с"

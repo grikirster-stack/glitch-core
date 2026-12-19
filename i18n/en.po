@@ -17153,8 +17153,8 @@ msgid "Ты белка — «вверх» у ёлки, и полезешь по 
 msgstr "You are a squirrel — “up” by a fir to climb the trunk! %d s left"
 
 #: scripts/ui/hud.gd
-msgid "Ты в песке — плыви куда хочешь; у поверхности прыжок — наверх. Ещё %d с"
-msgstr "You are in the sand — swim anywhere; jump near the surface to get out. %d s left"
+msgid "Ты в песке: плыви. У поверхности прыгни. %d с"
+msgstr "Swim in sand. Jump near the surface. %d s left"
 
 #: scripts/ui/hud.gd
 msgid "Ты крот — руда видна сквозь камень! Ещё %d с"

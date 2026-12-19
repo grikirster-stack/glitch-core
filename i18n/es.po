@@ -6959,7 +6959,7 @@ msgstr "«Arriba» junto a un abeto: trepa el tronco, se queda en las ramas y sa
 
 #: scripts/core/item_notes.gd
 msgid "«Вниз» на песке — нырнёшь. В песке и песчанике плыви куда хочешь, прыжком — наружу"
-msgstr "«Abajo» sobre la arena: te zambulles. Nada por la arena y la arenisca a donde quieras; salta para salir"
+msgstr "«Abajo» en la arena: zambúllete. Nada en arena y arenisca; salta para salir"
 
 #: scripts/core/item_notes.gd
 msgid "«Повтори», «пока», «если» — блоки до «конец». Не может — скажет: стена, дальше {clock_leash} клеток"
@@ -7195,7 +7195,7 @@ msgstr "Sostén la poción y bébela: durante {potion_s} segundos tu gatito se c
 
 #: scripts/core/item_notes.gd
 msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет ящерицей-песчанкой"
-msgstr "Sostén la poción y bébela: durante {potion_s} segundos tu gatito se convierte en lagartija de arena"
+msgstr "Sostén y bebe la poción: serás una lagartija de arena por {potion_s} segundos"
 
 #: scripts/core/item_notes.gd
 msgid "Возьми мячик в лапу и брось: летит по дуге, скачет от земли и стен, потом катится"
@@ -7543,7 +7543,7 @@ msgstr "Guarda un rayo mientras brilla y lo suelta cuando se apaga. E: encender/
 
 #: scripts/core/item_notes.gd
 msgid "Кости в породе ящерица чует издалека. Зелье кончилось в песке — выберись наверх"
-msgstr "La lagartija huele los huesos en la roca desde lejos. Si la poción se acaba en la arena, sal arriba"
+msgstr "Hueles huesos en la roca. Si se acaba la poción en la arena, sube"
 
 #: scripts/core/item_notes.gd
 msgid "Кости — в обрывах уступов и в стенах пещер Костяного края: копни окаменелость"
@@ -8451,7 +8451,7 @@ msgstr "hazla en un caldero del Bosque de setas con receta secreta"
 
 #: scripts/core/item_notes.gd
 msgid "свари в котле Костяного края по секретному рецепту мира"
-msgstr "hazla en un caldero de la Tierra de Huesos con receta secreta"
+msgstr "hazla en el caldero de la Tierra de Huesos: receta secreta"
 
 #: scripts/core/item_notes.gd
 msgid "свари в котле Снега по секретному рецепту этого мира"
@@ -17153,8 +17153,8 @@ msgid "Ты белка — «вверх» у ёлки, и полезешь по 
 msgstr "Eres una ardilla: ¡«arriba» junto a un abeto y trepas por el tronco! Quedan %d s"
 
 #: scripts/ui/hud.gd
-msgid "Ты в песке — плыви куда хочешь; у поверхности прыжок — наверх. Ещё %d с"
-msgstr "Estás en la arena: nada a donde quieras; salta cerca de la superficie para salir. Quedan %d s"
+msgid "Ты в песке: плыви. У поверхности прыгни. %d с"
+msgstr "Nada en la arena. Salta cerca de la superficie. %d s"
 
 #: scripts/ui/hud.gd
 msgid "Ты крот — руда видна сквозь камень! Ещё %d с"
