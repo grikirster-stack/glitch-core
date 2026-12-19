@@ -713,6 +713,9 @@ func _build_item_defs() -> void:
 	# Городское зелье (ADR-029 § 18): своё зелье Города котиков. Выпил — полминуты мячик: сам
 	# скачет, от стен и потолка отскакивает, друг взмахом лапы его пинает; лапок нет.
 	_add_item_def(IDs.I.CITY_POTION, "Городское зелье", Color("#FF7FB0"), "potion", 10, "wave:ball")   # i18n: таблица
+	# Лесное зелье (ADR-029 § 21): своё зелье Ёлочного леса. Выпил — полминуты белка: лазает по
+	# стволам елей, стоит на их лапах и прыгает с ветки на ветку, шишки и грибы видит издалека.
+	_add_item_def(IDs.I.FOREST_POTION, "Лесное зелье", Color("#4FB07A"), "potion", 10, "wave:squirrel")   # i18n: таблица
 	# Склянки зелий для розыгрыша (ADR-029 § 19): зелье края, перелитое в пустую склянку. Бросают,
 	# как склянку воды (ПКМ — дугой в точку курсора); брызги превращают героя, которого задели,
 	# на Balance.PRANK_TIME секунд. Цвет — цвет зелья.
@@ -722,6 +725,7 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.FLASK_MOUNTAIN, "Горная склянка", Color("#C8A060"), "flask_potion", 20, "throw:flask")   # i18n: таблица
 	_add_item_def(IDs.I.FLASK_MUSHROOM, "Грибная склянка", Color("#86CC5A"), "flask_potion", 20, "throw:flask")   # i18n: таблица
 	_add_item_def(IDs.I.FLASK_CITY, "Городская склянка", Color("#FF7FB0"), "flask_potion", 20, "throw:flask")   # i18n: таблица
+	_add_item_def(IDs.I.FLASK_FOREST, "Лесная склянка", Color("#4FB07A"), "flask_potion", 20, "throw:flask")   # i18n: таблица
 	# Пекарня (#1203, docs/cats.md): выпечка своей печки (Oven.BAKES) и печи пекарни Города
 	# котиков. Что печь — решает то, что у героя в лапе. Всё это еда (FOOD).
 	_add_item_def(IDs.I.BREAD, "Хлеб", Color("#C98B47"), "bread", 20, "")   # i18n: таблица

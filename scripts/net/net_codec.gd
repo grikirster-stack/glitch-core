@@ -140,8 +140,8 @@ const PF2_PICK_MASK: int = 96
 ## вырасти негде (PROTO 112; мышиное зелье, ADR-029; числа — у Player: FORM_MOUSE,
 ## FORM_TIGHT). Птичка идёт своими битами (PF_BIRD, OF_BIRD): во флагах свободных битов
 ## не осталось ни в STATE, ни в OWN, а новым превращениям теперь есть куда встать. Зелья краёв
-## (ADR-029 § 14–18): 3 и 4 — саламандра, 5 и 6 — пингвин, 7 — крот, 8 — улитка, 9 — мячик; с
-## улиткой маска выросла до четырёх бит (PROTO 131).
+## (ADR-029 § 14–18, § 21): 3 и 4 — саламандра, 5 и 6 — пингвин, 7 — крот, 8 — улитка, 9 — мячик,
+## 10 — белка (PROTO 164); с улиткой маска выросла до четырёх бит (PROTO 131).
 const FORM_MASK: int = 15
 ## Бит над формой (PROTO 133): превращение от брызг склянки зелья (ADR-029 § 19) — срок
 ## короткий, Balance.PRANK_TIME, а не срок выпитого зелья. Форма с ним в байте — FORM_WIRE.
@@ -211,7 +211,7 @@ const WELCOME_FIELDS: Dictionary = {"ok": TYPE_BOOL, "reason": TYPE_STRING, "see
 		"chat": TYPE_INT,         # режим чата этой игры (ChatRules.Mode, PROTO 57)
 		"patterns": TYPE_INT,     # рисунки из ателье в этой игре: 1 — раздаются, 0 — нет (PROTO 83)
 		"info": TYPE_STRING,      # ответ на пробу: JSON сведений о сервере (Net.server_info), "" — вход (PROTO 87)
-		"handmade": TYPE_BOOL}    # карта из мастерской (Game.handmade): рыбки клиента — в кошелёк карты (PROTO 164)
+		"handmade": TYPE_BOOL}    # карта из мастерской (Game.handmade): рыбки клиента — в кошелёк карты (PROTO 165)
 
 
 static func encode_hello(d: Dictionary) -> PackedByteArray:

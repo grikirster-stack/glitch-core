@@ -41,7 +41,8 @@ extends MachineBase
 enum St { HOME, GO, FIX, BACK, WAIT }
 ## Зачем он вышел из дома: чинить и строить, копать в своей шахте, рубить дерево или засевать
 ## гелем пустоты своих шахт.
-enum Job { FIX, DIG, CHOP, SOW }
+## TAKE — берёт блоки из ничьего сундука (ферма, ставшая общей по сроку, NetLapse; ADR-018 § 3.5).
+enum Job { FIX, DIG, CHOP, SOW, TAKE }
 
 ## Хвост net_state после базы: состояние и занятие ходки u8 · цель ходки dx, dy s16 · что несёт (тайл) u8 ·
 ## случай фразы u8 · номер фразы u8 · счётчик фраз u8 · к кому обращается (слот игрока, NO_SLOT —
@@ -75,7 +76,7 @@ const SEE_DIST: float = 240.0
 const CHAT_GAP: float = 45.0
 const CHAT_HELLO_AGAIN: float = 600.0
 const CHAT_CASE_GAP: Dictionary = {"fix": 240.0, "tidy": 360.0, "wait": 300.0, "patch": 600.0, "new": 60.0, "fuel": 600.0,
-		"idea": 60.0, "dig": 300.0, "mine": 60.0, "sow": 600.0}
+		"idea": 60.0, "dig": 300.0, "mine": 60.0, "sow": 600.0, "farm": 300.0}
 ## Голова (KeeperHead): рисунок, который не подошёл, он просит заново не больше стольких раз
 ## подряд — потом отдыхает и просит уже новый.
 const HEAD_RETRIES: int = 2
@@ -100,6 +101,8 @@ const PATCH_STITCH: float = 12.0
 const PATCH_WEAR: int = 2
 ## Что у него в лапах, когда он несёт машину (плитку, пульт): цвет этого тайла.
 const MACHINE_LOOK: int = IDs.T.STEEL
+## За блоками к ничьему сундуку (Ф4) он ходит не дальше стольких клеток от поста — по каждой оси.
+const FARM_REACH: int = 120
 ## Ник над головой — на этой высоте над макушкой, облачко — над ником (как у героя в чате).
 const NICK_LIFT: float = 9.0
 const SAY_LIFT: float = 22.0
@@ -165,6 +168,8 @@ var fed: int = 0
 var job: int = Job.FIX
 var dug: int = 0
 var chopped: int = 0
+## Сколько блоков он взял из ничьих сундуков (Ф4) — за эту жизнь узла, для проверок.
+var taken: int = 0
 ## До какой по счёту шахты он дошёл: первая — под постом; порода в ней кончилась — открывает
 ## следующую рядом (KeeperRules.mine_rect, не больше KeeperRules.MINES_MAX).
 var mines: int = 1
@@ -258,6 +263,8 @@ var _got_n: int = 0
 var _tree_i: int = -1
 ## Хост: в какой из своих шахт он копает в этой ходке.
 var _trip_mine: int = 0
+## Хост: клетка ничьего сундука, к которому он идёт за блоками (Job.TAKE).
+var _farm_box: Vector2i = Vector2i(-1, -1)
 ## Хост, почта между мирами (Links.card): чего он ждёт от других миров и когда это считано
 ## (мс, Time.get_ticks_msec): карточка пишется раз в три секунды, а считать заново шахты
 ## незачем чаще, чем раз в WORLD_ORDERS_EVERY.
@@ -579,7 +586,8 @@ func _set_out(to: Vector2i) -> void:
 func _asks_now() -> Array:
 	var out: Array = []
 	for item in _short:
-		if KeeperRules.mine_cell(cell, int(item), blueprint()).x >= 0 or KeeperRules.tree_for(cell, int(item)) >= 0:
+		if KeeperRules.mine_cell(cell, int(item), blueprint()).x >= 0 or KeeperRules.tree_for(cell, int(item)) >= 0 \
+				or free_chest_for(int(item)) != null:
 			continue
 		out.append([int(item), clampi(int(_short[item]), 1, 255)])
 	out.sort_custom(func(a: Array, b: Array) -> bool:
@@ -599,11 +607,19 @@ func asks_text() -> String:
 
 # ------------------------------------------------------------------ ДОБЫЧА: САМ, КАК ИГРОК
 
-## Чинить нечем — добыть самому. Из воздуха блоки не берутся: камень, глину и прочее, что
-## копается лапами, он копает в своей шахте под постом (KeeperRules.mine_cell), за брёвнами и
-## шляпками рубит ближнее взрослое дерево — оно вырастет снова (KeeperRules.tree_for). Чего
-## так не добыть (резина, стекло, машины) — ждёт, пока принесут. true — пошёл добывать.
+## Чинить нечем — добыть самому. Из воздуха блоки не берутся: что лежит в ничьем сундуке
+## (ферма, ставшая общей по сроку, — free_chest_for), он берёт оттуда первым; камень, глину и
+## прочее, что копается лапами, копает в своей шахте под постом (KeeperRules.mine_cell), за
+## брёвнами и шляпками рубит ближнее взрослое дерево — оно вырастет снова (KeeperRules.tree_for).
+## Чего так не добыть (резина, стекло, машины) — ждёт, пока принесут. true — пошёл добывать.
 func _gather() -> bool:
+	# Ничья ферма (ADR-018 § 3.5, Ф4): хозяйство давно стало общим — его сундук не пустует зря.
+	for item in _short:
+		var free: Chest = free_chest_for(int(item))
+		if free != null:
+			_farm_box = free.cell
+			_gather_start(Job.TAKE, int(item), free.cell - cell, "farm")
+			return true
 	for item in _short:
 		var spot: Vector2i = KeeperRules.mine_cell(cell, int(item), blueprint())
 		if spot.x >= 0:
@@ -635,9 +651,55 @@ func _gather_start(kind: int, item: int, to: Vector2i, case: String = "dig") -> 
 	_say(case)
 
 
+## Ничий сундук с предметом item (null — такого нет): сундук фермы, которая по сроку стала
+## общей (NetLapse.is_free), не дальше FARM_REACH клеток от поста, ближний первым. Сундуки
+## хозяев, чей срок не вышел, тайники руин и свой сундук сюда не попадают: это не ничья ферма.
+func free_chest_for(item: int) -> Chest:
+	var best: Chest = null
+	var best_d: int = 1 << 30
+	for c in NetLapse.cells.keys():
+		var m = World.machines.get(c)
+		if not (m is Chest) or not NetLapse.is_free(m) or m == chest():
+			continue
+		var at: Vector2i = (m as Chest).cell
+		if absi(at.x - cell.x) > FARM_REACH or absi(at.y - cell.y) > FARM_REACH:
+			continue
+		if int(stock_of(m as Chest).get(item, 0)) <= 0:
+			continue
+		var d: int = absi(at.x - cell.x) + absi(at.y - cell.y)
+		if d < best_d:
+			best_d = d
+			best = m as Chest
+	return best
+
+
+## Взять из ничьего сундука на месте ходки столько, сколько не хватает (не больше, чем есть).
+## Пока он шёл, сундук могли опустошить или забрать — тогда идёт домой с чем есть.
+func _take_one() -> bool:
+	var box = World.machines.get(_farm_box)
+	if not (box is Chest) or not NetLapse.is_free(box):
+		return false
+	var n: int = mini(_want_n - _got_n, int(stock_of(box as Chest).get(_want_item, 0)))
+	if n <= 0:
+		return false
+	_take_from(box as Chest, _want_item, n)
+	_finds[_want_item] = int(_finds.get(_want_item, 0)) + n
+	_got_n += n
+	taken += n
+	var place: String = DB.item_place(_want_item)
+	carry_tile = int(place.substr(5)) if place.begins_with("tile:") else MACHINE_LOOK
+	var at: Vector2 = (box as Chest).global_position
+	Sfx.play_at("pickup", at, -10.0, 0.9)
+	if Net.is_host():
+		NetPlayers.send_sound(at, "pickup", -10.0, 0.9)
+	return false
+
+
 ## Один шаг добычи на месте: выкопать блок в шахте или срубить дерево. Добытое идёт в сумку и
 ## дома — в сундук. false — тут больше делать нечего.
 func _gather_one() -> bool:
+	if job == Job.TAKE:
+		return _take_one()
 	if job == Job.CHOP:
 		# На месте срубленного он сажает своё дерево: по своей нашивке, со своим именем (#955).
 		var got: Array = Game.plant_fell(_tree_i, own_dna(), keeper_name())
@@ -2238,6 +2300,8 @@ func now_line() -> String:
 				return tr("рубит дерево")
 			if job == Job.SOW:
 				return Tr.s("засевает гелем пустоты своей шахты")
+			if job == Job.TAKE:
+				return Tr.s("берёт блоки из ничьего сундука")
 			return tr("чинит и строит")
 		St.BACK:
 			return tr("несёт находки в сундук")
@@ -2259,6 +2323,8 @@ func status_line() -> String:
 			if job == Job.SOW:
 				return Tr.s("%s засевает гелем пустоты своей шахты: в геле прорастает порода. Посеяно: %d, проросло: %d") \
 						% [nm, sown, grown]
+			if job == Job.TAKE:
+				return Tr.s("%s берёт блоки из ничьего сундука: это хозяйство давно стало общим") % nm
 			if head_busy():
 				return tr("%s строит кое-что новое. Поставлено блоков: %d, убрано чужих: %d") % [nm, fixed, tidied]
 			return tr("%s чинит постройки. Починено блоков: %d, убрано чужих: %d") % [nm, fixed, tidied]
@@ -2606,8 +2672,9 @@ func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	var o: int = b.size()
 	b.resize(o + NET_TAIL)
-	# Младшие три бита — состояние, следующие два — чем занята ходка (Job).
-	b[o] = (state & 7) | ((job & 3) << 3)
+	# Младшие три бита — состояние, следующие три — чем занята ходка (Job). TAKE (4) — с декабря
+	# 2026: прежняя сборка читает два бита и видит в нём починку — он и правда работает лапами.
+	b[o] = (state & 7) | ((job & 7) << 3)
 	b.encode_s16(o + 1, clampi(trip_cells.x, -32000, 32000))
 	b.encode_s16(o + 3, clampi(trip_cells.y, -32000, 32000))
 	b[o + 5] = carry_tile & 0xFF
@@ -2630,7 +2697,7 @@ func apply_net_state(b: PackedByteArray) -> int:
 	if o < 0 or b.size() < o + NET_TAIL:
 		return -1
 	state = clampi(int(b[o]) & 7, St.HOME, St.WAIT)
-	job = clampi((int(b[o]) >> 3) & 3, Job.FIX, Job.SOW)
+	job = clampi((int(b[o]) >> 3) & 7, Job.FIX, Job.TAKE)
 	var to: Vector2i = Vector2i(b.decode_s16(o + 1), b.decode_s16(o + 3))
 	if to != trip_cells:
 		trip_cells = to

@@ -64,7 +64,8 @@ func run() -> void:
 	finish()
 
 
-## Ближайшее взрослое растение, которое можно рубить.
+## Ближайшее взрослое дерево, которое можно рубить и с которого падают брёвна. Колоски и
+## кусты срезают так же, но брёвен с них нет (сид 2468: ближе всех к герою — колоски).
 func _nearest_plant() -> Plant:
 	var best: Plant = null
 	var best_d: float = 1.0e9
@@ -72,6 +73,9 @@ func _nearest_plant() -> Plant:
 		if p == null or not is_instance_valid(p) or not bool(p.alive):
 			continue
 		if bool(p.get("no_chop")):
+			continue
+		var info: Dictionary = Plant.info(String(p.kind))
+		if int(info.get("logs", 0)) <= 0 or int(info.get("log_item", IDs.I.LOG)) != IDs.I.LOG:
 			continue
 		if not bool(p.call("grown")):
 			continue

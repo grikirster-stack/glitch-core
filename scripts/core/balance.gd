@@ -790,6 +790,19 @@ const BALL_CAT_SPEED_K: float = 1.15
 const BALL_CAT_KICK: float = 420.0
 const BALL_CAT_KICK_UP: float = 0.35
 const BALL_CAT_AIM: float = 12.0
+## Лесное зелье Ёлочного леса (ADR-029 § 21): POTION_TIME секунд котик — белка. За ствол ели она
+## хватается, когда середина тела не дальше SQUIRREL_GRIP px от ствола, и лезет по нему
+## SQUIRREL_CLIMB px/с — почти вдвое быстрее котика по лиане (CLIMB_SPEED = 84). Прыгает в
+## SQUIRREL_JUMP_K раза быстрее котика: 351² / 1800 ≈ 68 px — четыре с лишним клетки против трёх;
+## на лапах елей стоит, как котик на уступе дома. Раз в SQUIRREL_SENSE_PERIOD секунд белка
+## замечает шишки на елях и грибы в круге SQUIRREL_SENSE_RADIUS клеток — дальше края экрана и при
+## самом мелком зуме (ViewZoom.MIN: 36 клеток от середины до края); ближние боровики Ёлочного леса
+## от лагеря — в 40–50 клетках.
+const SQUIRREL_CLIMB: float = 150.0
+const SQUIRREL_GRIP: float = 8.0
+const SQUIRREL_JUMP_K: float = 1.15
+const SQUIRREL_SENSE_RADIUS: int = 48
+const SQUIRREL_SENSE_PERIOD: float = 0.5
 ## Склянка зелья для розыгрыша (ADR-029 § 19): брызги превращают героя, которого задели, на
 ## PRANK_TIME секунд — треть срока выпитого зелья: розыгрыш, а не наказание. Задели — склянка
 ## разбилась о него или не дальше PRANK_SPLASH px от его коробки.

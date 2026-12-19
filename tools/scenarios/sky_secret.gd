@@ -27,7 +27,7 @@ func run() -> void:
 	var b0: int = 0
 	for d in range(3, x0 - 1):
 		var g: int = _ground_row(x0 - 1 - d, fy + 3)
-		if g - fy <= d:
+		if g - fy <= d and _dry(x0 - 1 - d, g):
 			xs = x0 - 1 - d
 			b0 = g
 			break
@@ -148,6 +148,17 @@ func _ground_row(x: int, from: int) -> int:
 		if World.is_solid_cell(Vector2i(x, y)):
 			return y
 	return World.H - 1
+
+
+## Начало лестницы — на сухом: у озера вода затекает в расчищенный коридор, и герой у первой
+## ступеньки плывёт, а не стоит на земле (сид 2468: старт — на песке у самой воды).
+func _dry(x: int, g: int) -> bool:
+	for dx in range(-2, 3):
+		for dy in range(1, 4):
+			var c: Vector2i = Vector2i(x + dx, g - dy)
+			if World.get_tile_v(c) == IDs.T.WATER or World.fluid_level(c) > 0:
+				return false
+	return true
 
 
 ## Ряд клетки, на которой стоят ноги героя.

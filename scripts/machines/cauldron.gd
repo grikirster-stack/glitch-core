@@ -322,18 +322,21 @@ const DONE_ICE: String = "Готово: «Ледяное зелье»! Возь�
 const DONE_MOUNTAIN: String = "Готово: «Горное зелье»! Возьми в лапу и выпей — почуешь руду сквозь камень."   # i18n: таблица
 const DONE_MUSHROOM: String = "Готово: «Грибное зелье»! Возьми в лапу и выпей — поползёшь по стенам и потолку."   # i18n: таблица
 const DONE_CITY: String = "Готово: «Городское зелье»! Возьми в лапу и выпей — поскачешь мячиком."   # i18n: таблица
+const DONE_FOREST: String = "Готово: «Лесное зелье»! Возьми в лапу и выпей — полезешь белкой по ёлкам."   # i18n: таблица
 const FOUND_MOUSE: String = "Секретный рецепт края найден: %s! Вышло «Мышиное зелье» — выпей и побегай мышкой."   # i18n: таблица
 const FOUND_FIRE: String = "Секретный рецепт края найден: %s! Вышло «Огненное зелье» — выпей и ныряй в лаву."   # i18n: таблица
 const FOUND_ICE: String = "Секретный рецепт края найден: %s! Вышло «Ледяное зелье» — выпей и ныряй подо лёд."   # i18n: таблица
 const FOUND_MOUNTAIN: String = "Секретный рецепт края найден: %s! Вышло «Горное зелье» — выпей и ищи руду."   # i18n: таблица
 const FOUND_MUSHROOM: String = "Секретный рецепт края найден: %s! Вышло «Грибное зелье» — выпей и ползи по потолку."   # i18n: таблица
 const FOUND_CITY: String = "Секретный рецепт края найден: %s! Вышло «Городское зелье» — выпей и скачи по крышам."   # i18n: таблица
+const FOUND_FOREST: String = "Секретный рецепт края найден: %s! Вышло «Лесное зелье» — выпей и прыгай по ёлкам."   # i18n: таблица
 const KNOWN_MOUSE: String = "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Мышиное зелье»."   # i18n: таблица
 const KNOWN_FIRE: String = "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Огненное зелье»."   # i18n: таблица
 const KNOWN_ICE: String = "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Ледяное зелье»."   # i18n: таблица
 const KNOWN_MOUNTAIN: String = "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Горное зелье»."   # i18n: таблица
 const KNOWN_MUSHROOM: String = "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Грибное зелье»."   # i18n: таблица
 const KNOWN_CITY: String = "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Городское зелье»."   # i18n: таблица
+const KNOWN_FOREST: String = "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Лесное зелье»."   # i18n: таблица
 const POTION_LINES: Dictionary = {
 	IDs.I.MOUSE_POTION: [DONE_MOUSE, FOUND_MOUSE, KNOWN_MOUSE],
 	IDs.I.FIRE_POTION: [DONE_FIRE, FOUND_FIRE, KNOWN_FIRE],
@@ -341,6 +344,7 @@ const POTION_LINES: Dictionary = {
 	IDs.I.MOUNTAIN_POTION: [DONE_MOUNTAIN, FOUND_MOUNTAIN, KNOWN_MOUNTAIN],
 	IDs.I.MUSHROOM_POTION: [DONE_MUSHROOM, FOUND_MUSHROOM, KNOWN_MUSHROOM],
 	IDs.I.CITY_POTION: [DONE_CITY, FOUND_CITY, KNOWN_CITY],
+	IDs.I.FOREST_POTION: [DONE_FOREST, FOUND_FOREST, KNOWN_FOREST],
 }
 
 
