@@ -7,6 +7,7 @@ extends ScenarioBase
 ##  * упаковка уровней для сети — туда и обратно.
 
 const PATH: String = "user://skills_scenario.cfg"
+const LUCK_VEINS: int = 128
 
 
 func run() -> void:
@@ -135,18 +136,7 @@ func _effects() -> void:
 	await wait(1.5)
 	var f3: float = player.fatigue
 	ok("«Бодрый котик» 3 — усталость медленнее ≈ на 45 %", f3 < f0 * 0.7 and f3 > 0.0, "%.3f против %.3f" % [f3, f0])
-	# Удача: 30 медных жил — хоть одна вторая руда.
-	player.apply_skills({"luck": 3})
-	var lucky: int = 0
-	for i in 30:
-		World.set_tile(cell.x, cell.y, IDs.T.COPPER_ORE)
-		var n0: int = _note_count("Котячья удача")
-		player.call("_break_tile", cell)
-		if _note_count("Котячья удача") > n0:
-			lucky += 1
-	print("  [замер] удача 30 %%: вторая руда в %d жилах из 30" % lucky)
-	ok("«Котячья удача» 3 — иногда вторая руда (≈ 30 %)", lucky >= 3 and lucky <= 18, "%d из 30" % lucky)
-	World.set_tile(cell.x, cell.y, IDs.T.AIR)
+	_luck(cell)
 	# Импульс.
 	player.apply_skills({"pulse": 3})
 	player.emp_cd = 0.0
@@ -234,9 +224,31 @@ func _bag() -> void:
 		player.inv.slots[i] = keep[i]
 
 
-func _note_count(part: String) -> int:
-	var n: int = 0
-	for x in UI.hud.notes:
-		if String(x.get("text", "")).contains(part):
-			n += 1
-	return n
+func _luck(cell: Vector2i) -> void:
+	# Считаем настоящую добычу: в HUD новая строка может просто вытеснить старую.
+	var spawned: Array[ItemEntity] = []
+	var watch: Callable = func(node: Node) -> void:
+		if node is ItemEntity and (node as ItemEntity).item_id == IDs.I.COPPER_ORE:
+			spawned.append(node as ItemEntity)
+	scene.child_entered_tree.connect(watch)
+	var levels := {"luck": 3}
+	player.apply_skills(levels)
+	var lucky: int = 0
+	var valid_veins: int = 0
+	for _i in LUCK_VEINS:
+		spawned.clear()
+		World.set_tile(cell.x, cell.y, IDs.T.COPPER_ORE)
+		player._break_tile(cell)
+		var ore: int = 0
+		for drop in spawned:
+			ore += drop.count
+			drop.queue_free()
+		if ore == 1 or ore == 2:
+			valid_veins += 1
+		if ore == 2:
+			lucky += 1
+	scene.child_entered_tree.disconnect(watch)
+	ok("каждая медная жила оставила одну или две руды", valid_veins == LUCK_VEINS)
+	# Шанс проверяем точно; по выборке проверяем, что бонус применяется при добыче.
+	ok("«Котячья удача» 3 — иногда вторая руда (≈ 30 %)", is_equal_approx(Skills.luck(levels), 0.3)
+			and lucky >= 16 and lucky <= 62, "%d из %d" % [lucky, LUCK_VEINS])
