@@ -25,6 +25,8 @@ extends SceneTree
 ##   docs/img/shots/squirrel.png — лесное зелье Ёлочного леса (§ 21): белка на лапе ели у лагеря,
 ##   над елями — значки шишек, у края — стрелка к грибам (--squirrel; запуск с --biome=forest;
 ##   с --climb белка держится за ствол, с --leap — летит с ели на соседнюю).
+##   docs/img/shots/sand_lizard.png — песчаное зелье Костяного края (§ 22): ящерица-песчанка плывёт
+##   сквозь песок, под ним в песчанике — окаменелые кости (--lizard; запуск с --biome=bones).
 ## Ключи: --out=путь — куда записать.
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
@@ -39,6 +41,7 @@ const OUT_SNAIL: String = "res://docs/img/shots/snail.png"
 const OUT_BALL: String = "res://docs/img/shots/city_ball.png"
 const OUT_PRANK: String = "res://docs/img/shots/potion_flask.png"
 const OUT_SQUIRREL: String = "res://docs/img/shots/squirrel.png"
+const OUT_LIZARD: String = "res://docs/img/shots/sand_lizard.png"
 ## На сколько клеток правее места высадки стоит сцена; лаз — за краем площадки лагеря, где
 ## нет ни ящиков, ни фонарей.
 const SIDE: int = 8
@@ -90,6 +93,7 @@ func _run() -> void:
 	var ball: bool = false
 	var prank: bool = false
 	var squirrel: bool = false
+	var lizard: bool = false
 	var pose: String = ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
@@ -110,6 +114,8 @@ func _run() -> void:
 			prank = true
 		elif a == "--squirrel":
 			squirrel = true
+		elif a == "--lizard":
+			lizard = true
 		elif a == "--climb" or a == "--leap":
 			pose = a.substr(2)
 	if out == "":
@@ -120,6 +126,8 @@ func _run() -> void:
 			out = OUT_PRANK
 		elif squirrel:
 			out = OUT_SQUIRREL
+		elif lizard:
+			out = OUT_LIZARD
 	var player: Node2D = current_scene.get("player")
 	var zoom: Node = player.get("view_zoom")
 	zoom.call("skip_intro")
@@ -141,7 +149,7 @@ func _run() -> void:
 	hud.call("clear_notes")
 	var tile: float = 16.0
 	# Правее Большого дерева: на светлом небе видны и кромки котлов, и ушки мышки.
-	var side: int = SIDE_LAVA if lava or snail or ball or prank else (SIDE_ICE if ice else (SIDE_HOLE if hole else SIDE))
+	var side: int = SIDE_LAVA if lava or snail or ball or prank or lizard else (SIDE_ICE if ice else (SIDE_HOLE if hole else SIDE))
 	player.global_position += Vector2(tile * float(side), 0.0)
 	player.set("vel", Vector2.ZERO)
 	await _frames(6)
@@ -150,6 +158,8 @@ func _run() -> void:
 		await _ore_scene(world, player, here, zoom)
 	elif squirrel:
 		await _squirrel_scene(world, player, zoom, pose)
+	elif lizard:
+		await _lizard_scene(world, player, here)
 	elif snail:
 		await _snail_scene(world, player, here)
 	elif ball:
@@ -261,6 +271,32 @@ func _ice_scene(world: Node, player: Node2D, here: Vector2i) -> void:
 	player.set_physics_process(false)
 	player.queue_redraw()
 	root.get_node("UI").get("hud").call("clear_notes")
+	await _frames(30)
+
+
+## Ванна песка вровень с каменным полом: песок над песчаником, в песчанике — окаменелые кости; в
+## песке плывёт ящерица-песчанка (песчаное зелье, § 22), плашка считает её секунды. Кадр — на ходу:
+## физика героя стоит.
+func _lizard_scene(world: Node, player: Node2D, here: Vector2i) -> void:
+	for dx in range(0, 15):
+		world.call("set_tile", here.x + dx, here.y + 1, IDs.T.STONE)
+		for up in range(0, 6):
+			world.call("set_tile", here.x + dx, here.y - up, IDs.T.AIR)
+	for dx in range(1, 14):
+		for dy in range(1, 8):
+			var edge: bool = dx == 1 or dx == 13 or dy == 7
+			var t: int = IDs.T.STONE if edge else (IDs.T.SAND if dy <= 3 else IDs.T.SANDSTONE)
+			world.call("set_tile", here.x + dx, here.y + dy, t)
+	for c in [Vector2i(3, 5), Vector2i(4, 5), Vector2i(4, 6), Vector2i(9, 4), Vector2i(10, 4), Vector2i(10, 5), Vector2i(7, 6)]:
+		world.call("set_tile", here.x + c.x, here.y + c.y, IDs.T.FOSSIL)
+	player.call("lizard_begin", 23.6)
+	player.global_position = Vector2(float((here.x + 7) * 16) + 8.0, float((here.y + 2) * 16) + 10.0)
+	player.set("vel", Vector2(90.0, 0.0))
+	player.set("facing", 1)
+	player.set_physics_process(false)
+	player.queue_redraw()
+	root.get_node("UI").get("hud").call("clear_notes")
+	# Плашка обновляется раз в четверть секунды: ждём, пока она начнёт считать секунды.
 	await _frames(30)
 
 
