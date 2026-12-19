@@ -17153,8 +17153,8 @@ msgid "Ты белка — «вверх» у ёлки, и полезешь по 
 msgstr "Sincapsın — köknarın yanında “yukarı” ile gövdeye tırman! %d sn kaldı"
 
 #: scripts/ui/hud.gd
-msgid "Ты в песке — плыви куда хочешь; у поверхности прыжок — наверх. Ещё %d с"
-msgstr "Kumun içindesin — istediğin yere yüz; yüzeye yakınken zıpla ve çık. %d sn kaldı"
+msgid "Ты в песке: плыви. У поверхности прыгни. %d с"
+msgstr "Kumda yüz. Yüzeye yakınken zıpla. %d sn kaldı"
 
 #: scripts/ui/hud.gd
 msgid "Ты крот — руда видна сквозь камень! Ещё %d с"

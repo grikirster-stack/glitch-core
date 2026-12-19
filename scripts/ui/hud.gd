@@ -206,7 +206,7 @@ const HINT_SQUIRREL_HERO: String = "Ты белка — «вверх» у ёлк
 const HINT_SAND_POTION: String = "ПКМ — выпить зелье: поплывёшь ящеркой сквозь песок"   # i18n: таблица
 const TOUCH_SAND_POTION: String = "Тапни — выпить зелье: поплывёшь ящеркой сквозь песок"   # i18n: таблица
 const HINT_LIZARD_HERO: String = "Ты ящерица — «вниз» на песке, и нырнёшь в него! Ещё %d с"   # i18n: таблица
-const HINT_LIZARD_SAND: String = "Ты в песке — плыви куда хочешь; у поверхности прыжок — наверх. Ещё %d с"   # i18n: таблица
+const HINT_LIZARD_SAND: String = "Ты в песке: плыви. У поверхности прыгни. %d с"   # i18n: таблица
 const HINT_LIZARD_SANDED: String = "Зелье кончилось — выбирайся из песка!"   # i18n: таблица
 ## Зелье кончилось, а котику тут тесно (ADR-029, этап К2): мышка ждёт простора.
 const HINT_MOUSE_TIGHT: String = "Котику тут тесно: выберись на простор"   # i18n: таблица
