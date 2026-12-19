@@ -22,6 +22,11 @@ extends ScenarioBase
 const HEART: int = 0     ## схема ателье «сердечко»: красный и белый
 const FISH: int = 3      ## «рыбка»: голубой и чёрный
 const GLADE: int = 96
+## Где ставить полянку: столько столбцов от лагеря. Первое место — за лагерем; растения на
+## земле под ним (сады деревни, колоски, коровки) могут не оставить свободных столбцов —
+## тогда следующее (сид 2468: на первом месте свободных столбцов 5 из шести нужных).
+const GLADE_AT: Array = [60, 170, -160, 280, -270]
+const GLADE_COLS: int = 6
 
 
 var _origin: Vector2i = Vector2i.ZERO
@@ -42,7 +47,7 @@ func run() -> void:
 	player.inv.changed.emit()
 	UI.hud.clear_notes()
 
-	ok("на полянке хватает свободных столбцов под все посадки", _cols.size() >= 6, "столбцов %d" % _cols.size())
+	ok("на полянке хватает свободных столбцов под все посадки", _cols.size() >= GLADE_COLS, "столбцов %d" % _cols.size())
 
 	# --- 1. ДНК с нашивки.
 	var heart: PackedByteArray = Atelier.guide_cells(HEART)
@@ -303,7 +308,20 @@ func _cleanup(worn: PackedByteArray) -> void:
 
 ## Травяная полянка в небе над миром: ровный ряд травы и воздух над ним. Угол — левая клетка.
 func _build_glade() -> Vector2i:
-	var x0: int = clampi(World.world_to_cell(World.spawn_point).x + 60, 4, World.W - GLADE - 4)
+	var busy: Array[int] = []
+	for p in World.plants:
+		if is_instance_valid(p) and (p as Plant).alive:
+			busy.append(World.world_to_cell((p as Plant).global_position).x)
+	var sx: int = World.world_to_cell(World.spawn_point).x
+	var x0: int = -1
+	for off in GLADE_AT:
+		var x: int = clampi(sx + int(off), 4, World.W - GLADE - 4)
+		var cols: Array[int] = _free_cols(x, busy)
+		if x0 < 0 or cols.size() > _cols.size():
+			x0 = x
+			_cols = cols
+		if _cols.size() >= GLADE_COLS:
+			break
 	var top: int = World.H
 	for x in range(x0, x0 + GLADE):
 		top = mini(top, World.surface[x])
@@ -311,10 +329,13 @@ func _build_glade() -> Vector2i:
 	clear_box(Vector2i(x0 - 1, fy - 9), GLADE + 2, 9)
 	for x in range(x0, x0 + GLADE):
 		World.set_tile(x, fy, IDs.T.GRASS)
-	var busy: Array[int] = []
-	for p in World.plants:
-		if is_instance_valid(p) and (p as Plant).alive:
-			busy.append(World.world_to_cell((p as Plant).global_position).x)
+	return Vector2i(x0, fy)
+
+
+## Столбцы полянки от x0, где можно сажать: друг от друга не ближе шести, а от растений мира
+## (busy — их столбцы) — не ближе четырёх.
+func _free_cols(x0: int, busy: Array[int]) -> Array[int]:
+	var out: Array[int] = []
 	var last: int = -100
 	for col in range(4, GLADE - 3):
 		var free: bool = col - last >= 6
@@ -322,9 +343,9 @@ func _build_glade() -> Vector2i:
 			if absi(bx - (x0 + col)) < 4:
 				free = false
 		if free:
-			_cols.append(col)
+			out.append(col)
 			last = col
-	return Vector2i(x0, fy)
+	return out
 
 
 ## Посадить семечко seed в следующем свободном столбце полянки: герой рядом, семечко в лапе,
