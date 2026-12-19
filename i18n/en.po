@@ -320,6 +320,14 @@ msgid "Лежанка"
 msgstr "Cat bed"
 
 #: scripts/autoload/db.gd
+msgid "Лесная склянка"
+msgstr "Forest flask"
+
+#: scripts/autoload/db.gd
+msgid "Лесное зелье"
+msgstr "Forest potion"
+
+#: scripts/autoload/db.gd
 msgid "Линза"
 msgstr "Lens"
 
@@ -6934,6 +6942,10 @@ msgid "«Вверх» и «вниз» — ступеньки. «Возьми» �
 msgstr "“Up” and “down” climb steps. “Take” and “put” carry up to {clock_carry}; “takes” picks which"
 
 #: scripts/core/item_notes.gd
+msgid "«Вверх» у ёлки — белка лезет по стволу; на лапах ели стоит, с ветки на ветку прыгает"
+msgstr "“Up” by a fir — climb the trunk; stand on the branches, leap from branch to branch"
+
+#: scripts/core/item_notes.gd
 msgid "«Повтори», «пока», «если» — блоки до «конец». Не может — скажет: стена, дальше {clock_leash} клеток"
 msgstr "“Repeat”, “while”, “if” run up to “end”. It says when it can't: a wall, over {clock_leash} squares"
 
@@ -6964,6 +6976,10 @@ msgstr "A block for house walls, floors and roofs: stronger than stone"
 #: scripts/core/item_notes.gd
 msgid "Бревенчатая стена. Дерево для дверей, лежанки, склада и канатки"
 msgstr "A log wall. Wood for doors, a cat bed, storage and the cable car"
+
+#: scripts/core/item_notes.gd
+msgid "Брось в друга — брызги ненадолго превратят его в белку"
+msgstr "Throw it at a friend — the splash briefly turns them into a squirrel"
 
 #: scripts/core/item_notes.gd
 msgid "Брось в друга — брызги ненадолго превратят его в крота"
@@ -7070,6 +7086,10 @@ msgid "Возьми в лапу и взмахни: полетишь птичко
 msgstr "Hold it and wave it: you fly as a bird. A dozen feathers can be sewn into elytra"
 
 #: scripts/core/item_notes.gd
+msgid "Возьми в лапу и выпей: полминуты ты белка — лазаешь по ёлкам, грибы видны издали"
+msgstr "Hold and drink: half a minute as a squirrel — climb firs, see mushrooms afar"
+
+#: scripts/core/item_notes.gd
 msgid "Возьми в лапу и выпей: полминуты ты крот — руда видна сквозь камень"
 msgstr "Hold and drink: half a minute as a mole — you see ore through stone"
 
@@ -7120,6 +7140,10 @@ msgstr "Hold it in your paw: its beam shines ahead, so in caves you see farther"
 #: scripts/core/item_notes.gd
 msgid "Возьми её в лапу и брось в сторону врага: летит прямо, ранит тень, сбивает птицу"
 msgstr "Hold it and throw it at a foe: it flies straight, hurts shadows, knocks down birds"
+
+#: scripts/core/item_notes.gd
+msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет белкой"
+msgstr "Hold the potion and drink it: for {potion_s} seconds your kitty turns into a squirrel"
 
 #: scripts/core/item_notes.gd
 msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет кротом"
@@ -7312,6 +7336,10 @@ msgstr "A friend's paw swing kicks the ball. No paws: no digging. Falls don't hu
 #: scripts/core/item_notes.gd
 msgid "Другой лепесток — другой цвет, прежний вернётся в рюкзак. Топлива фонарик не просит"
 msgstr "Another petal, another color: the old one goes back to your backpack. It needs no fuel"
+
+#: scripts/core/item_notes.gd
+msgid "Его варят только в котле Ёлочного леса: там у котла свой секретный рецепт"
+msgstr "It is brewed only in a Fir forest cauldron, by its own secret recipe"
 
 #: scripts/core/item_notes.gd
 msgid "Его варят только в котле Адского края: там у котла свой секретный рецепт"
@@ -8230,6 +8258,10 @@ msgid "Шахта внизу, завод наверху — тот же кана
 msgstr "Mine below, factory above — the same cable as a lift: ore rides up by itself"
 
 #: scripts/core/item_notes.gd
+msgid "Шишки и грибы белка видит издалека. Лапы работают, падать не больно — хвост пушистый"
+msgstr "The squirrel sees cones and mushrooms from afar. Paws work; falls don't hurt — fluffy tail"
+
+#: scripts/core/item_notes.gd
 msgid "Яйцо пыхтунов из гнезда в траве. Нужно для пирога; съешь — вернёт 8 здоровья"
 msgstr "A puffer egg from a nest in the grass. For a pie; eat it for 8 health"
 
@@ -8360,6 +8392,10 @@ msgstr "a pet worm brings it"
 #: scripts/core/item_notes.gd
 msgid "сбей ночную птицу или поймай сачком: с каждой — перо"
 msgstr "knock down a night bird or net one: a feather each"
+
+#: scripts/core/item_notes.gd
+msgid "свари в котле Ёлочного леса по секретному рецепту мира"
+msgstr "brew it in a Fir forest cauldron by the secret recipe"
 
 #: scripts/core/item_notes.gd
 msgid "свари в котле Адского края по секретному рецепту этого мира"
@@ -9456,6 +9492,10 @@ msgid "Старая книжка с рецептами: «Ледяное зел�
 msgstr "An old recipe book: “Ice potion of our land. One of the three gifts is {gift}. The gardener and the cauldron know the rest.”"
 
 #: scripts/entities/house_interior.gd
+msgid "Старая книжка с рецептами: «Лесное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл»."
+msgstr "An old recipe book: “Forest potion of our land. One of the three gifts is {gift}. The gardener and the cauldron know the rest.”"
+
+#: scripts/entities/house_interior.gd
 msgid "Старая книжка с рецептами: «Мышиное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл»."
 msgstr "An old recipe book: “Mouse potion of our land. One of the three gifts is {gift}. The gardener and the cauldron know the rest.”"
 
@@ -9931,6 +9971,10 @@ msgstr "“%s” is already set like the blueprint — no need to turn it"
 #: scripts/entities/player.gd
 msgid "Ай! Котика разбудили"
 msgstr "Ouch! Someone woke the kitty up"
+
+#: scripts/entities/player.gd
+msgid "Белка заметила шишки и грибы — мест: %d."
+msgstr "The squirrel spotted cones and mushrooms — places: %d."
 
 #: scripts/entities/player.gd
 msgid "В гондоле кто-то едет"
@@ -10508,6 +10552,10 @@ msgid "Тут тесно: нужна клетка и пустое место н�
 msgstr "Too cramped: you need a square and empty space above it"
 
 #: scripts/entities/player.gd
+msgid "Ты белка! «Вверх» у ёлки — полезешь по стволу; стой на лапах ели и прыгай с ветки на ветку. Шишки и грибы видно издалека. Полминуты."
+msgstr "You are a squirrel! “Up” by a fir — climb the trunk; stand on its branches and leap from branch to branch. Cones and mushrooms show from afar. Half a minute."
+
+#: scripts/entities/player.gd
 msgid "Ты в гондоле! Едет до конца каната и стоит у площадок по пути. E — выйти на остановке, пробел — выпрыгнуть"
 msgstr "You're in the gondola! It rides to the end of the cable and stops at platforms on the way. E — get off at a stop, Space — jump out"
 
@@ -10631,6 +10679,10 @@ msgstr "The core isn't placed"
 #: scripts/entities/player.gd
 msgid "Ящик заказа у опоры: гондола привезёт заказанное с других станций"
 msgstr "An order box at the pylon: the gondola will bring your order from other stations"
+
+#: scripts/entities/player.gd
+msgid "белка"
+msgstr "a squirrel"
 
 #: scripts/entities/player.gd
 msgid "бесплатно, прокат твой"
@@ -11076,6 +11128,10 @@ msgid "Готово: «Ледяное зелье»! Возьми в лапу и 
 msgstr "Done: an Ice potion! Hold it and drink — your air will last under water."
 
 #: scripts/machines/cauldron.gd
+msgid "Готово: «Лесное зелье»! Возьми в лапу и выпей — полезешь белкой по ёлкам."
+msgstr "Done: a Forest potion! Hold it and drink — you will climb firs as a squirrel."
+
+#: scripts/machines/cauldron.gd
 msgid "Готово: «Мышиное зелье»! Возьми в лапу и выпей — побегаешь мышкой."
 msgstr "Done: a Mouse potion! Hold it and drink — you will run as a mouse."
 
@@ -11156,6 +11212,10 @@ msgid "Секретный рецепт края найден: %s! Вышло «�
 msgstr "You found the land's secret recipe: %s! Out came an Ice potion — drink it and dive under the ice."
 
 #: scripts/machines/cauldron.gd
+msgid "Секретный рецепт края найден: %s! Вышло «Лесное зелье» — выпей и прыгай по ёлкам."
+msgstr "You found the land's secret recipe: %s! Out came a Forest potion — drink it and leap through the firs."
+
+#: scripts/machines/cauldron.gd
 msgid "Секретный рецепт края найден: %s! Вышло «Мышиное зелье» — выпей и побегай мышкой."
 msgstr "You found the land's secret recipe: %s! Out came a Mouse potion — drink it and run as a mouse."
 
@@ -11182,6 +11242,10 @@ msgstr "This land's secret recipe: %s. Add the gifts one by one — the cauldron
 #: scripts/machines/cauldron.gd
 msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Ледяное зелье»."
 msgstr "This land's secret recipe: %s. Add the gifts one by one — the cauldron brews an Ice potion."
+
+#: scripts/machines/cauldron.gd
+msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Лесное зелье»."
+msgstr "This land's secret recipe: %s. Add the gifts one by one — the cauldron brews a Forest potion."
 
 #: scripts/machines/cauldron.gd
 msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Мышиное зелье»."
@@ -16563,6 +16627,10 @@ msgid "ПКМ — выпить зелье: побегаешь мышкой"
 msgstr "Right click — drink the potion: you run as a mouse"
 
 #: scripts/ui/hud.gd
+msgid "ПКМ — выпить зелье: полезешь белкой по ёлкам"
+msgstr "Right click — drink the potion: climb firs as a squirrel"
+
+#: scripts/ui/hud.gd
 msgid "ПКМ — выпить зелье: поползёшь по стенам и потолку"
 msgstr "Right click — drink the potion: crawl on walls and ceilings"
 
@@ -16899,6 +16967,10 @@ msgid "Тапни — выпить зелье: побегаешь мышкой"
 msgstr "Tap — drink the potion: you run as a mouse"
 
 #: scripts/ui/hud.gd
+msgid "Тапни — выпить зелье: полезешь белкой по ёлкам"
+msgstr "Tap — drink the potion: climb firs as a squirrel"
+
+#: scripts/ui/hud.gd
 msgid "Тапни — выпить зелье: поползёшь по стенам и потолку"
 msgstr "Tap — drink the potion: crawl on walls and ceilings"
 
@@ -16917,6 +16989,10 @@ msgstr "Cable: [E] on a pylon — string it to the nearest pylon"
 #: scripts/ui/hud.gd
 msgid "Трос: [E] у опоры — натянуть канат"
 msgstr "Cable: [E] at a pylon — string the cable"
+
+#: scripts/ui/hud.gd
+msgid "Ты белка — «вверх» у ёлки, и полезешь по стволу! Ещё %d с"
+msgstr "You are a squirrel — “up” by a fir to climb the trunk! %d s left"
 
 #: scripts/ui/hud.gd
 msgid "Ты крот — руда видна сквозь камень! Ещё %d с"

@@ -186,6 +186,22 @@ func has_squirrel() -> bool:
 	return kind == "spruce" and alive and grown() and World.biome == Biomes.FOREST and index % SQUIRREL_EVERY == 1
 
 
+## По этой ели лазает герой-белка (лесное зелье, ADR-029 § 20): ель — любая взрослая и живая,
+## в лесу и в снегу, своя посаженная — тоже.
+func climbable() -> bool:
+	return kind == "spruce" and grown()
+
+
+## Ярусы ели — от нижнего: [ступни на лапе яруса, px от земли под стволом; полуширина яруса].
+func fir_tiers() -> Array:
+	return PixelFlora.fir_tiers(variant())
+
+
+## Докуда белка лезет по стволу: ступни у шпиля, px от земли под стволом (меньше нуля).
+func climb_top() -> float:
+	return PixelFlora.fir_climb_top(variant())
+
+
 ## E забирает с растения вида k всё разом и прямо в рюкзак: цветы с куста, сок из плошки
 ## каучукового дерева (tap), колоски и яйца из гнезда (pick). Деревья — трясут.
 static func picks_all(k: String) -> bool:

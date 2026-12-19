@@ -10,9 +10,9 @@ extends RefCounted
 ## Котёл судит варку счётом: сколько из положенных даров входят в рецепт (hits). Все три —
 ## рецепт найден. Порядок не важен; один и тот же дар дважды в котёл не кладут.
 ##
-## Какое зелье выходит, решает край (этап К3, ADR-029 § 14–18): у Адского края своё —
+## Какое зелье выходит, решает край (этап К3, ADR-029 § 14–18, § 20): у Адского края своё —
 ## «Огненное», у Снега — «Ледяное», у Гор — «Горное», у Грибного леса — «Грибное», у Города
-## котиков — «Городское», на лугу — «Мышиное» (potion_of).
+## котиков — «Городское», у Ёлочного леса — «Лесное», на лугу — «Мышиное» (potion_of).
 ##
 ## От автозагрузок класс не зависит: сид, край и свои растения мира сервера передаёт тот, кто
 ## зовёт.
@@ -59,7 +59,7 @@ static func larder_of(kinds: Array, own: bool = false) -> Array:
 ## Своё зелье края: что варит котёл по рецепту мира в краю biome.
 const POTIONS: Dictionary = {Biomes.HELL: IDs.I.FIRE_POTION, Biomes.SNOW: IDs.I.ICE_POTION,
 		Biomes.MOUNTAINS: IDs.I.MOUNTAIN_POTION, Biomes.MUSHROOM: IDs.I.MUSHROOM_POTION,
-		Biomes.CITY: IDs.I.CITY_POTION}
+		Biomes.CITY: IDs.I.CITY_POTION, Biomes.FOREST: IDs.I.FOREST_POTION}
 
 
 static func potion_of(biome: String) -> int:
@@ -74,10 +74,11 @@ static func is_potion(id: int) -> bool:
 ## Склянки зелий для розыгрыша (ADR-029 § 19): зелье края, перелитое в пустую склянку, — по
 ## порядку краёв. Номер в этом списке плюс один — байт склянки в строке Msg.MOBS (0 — вода).
 const FLASK_POTIONS: Array = [IDs.I.MOUSE_POTION, IDs.I.FIRE_POTION, IDs.I.ICE_POTION, IDs.I.MOUNTAIN_POTION,
-		IDs.I.MUSHROOM_POTION, IDs.I.CITY_POTION]
+		IDs.I.MUSHROOM_POTION, IDs.I.CITY_POTION, IDs.I.FOREST_POTION]
 const FLASKS: Dictionary = {IDs.I.MOUSE_POTION: IDs.I.FLASK_MOUSE, IDs.I.FIRE_POTION: IDs.I.FLASK_FIRE,
 		IDs.I.ICE_POTION: IDs.I.FLASK_ICE, IDs.I.MOUNTAIN_POTION: IDs.I.FLASK_MOUNTAIN,
-		IDs.I.MUSHROOM_POTION: IDs.I.FLASK_MUSHROOM, IDs.I.CITY_POTION: IDs.I.FLASK_CITY}
+		IDs.I.MUSHROOM_POTION: IDs.I.FLASK_MUSHROOM, IDs.I.CITY_POTION: IDs.I.FLASK_CITY,
+		IDs.I.FOREST_POTION: IDs.I.FLASK_FOREST}
 
 
 ## Склянка с зельем potion (0 — у этого зелья склянки нет).

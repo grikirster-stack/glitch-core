@@ -260,6 +260,7 @@ func _physics_process(delta: float) -> void:
 		_mole_tick(delta)
 		_snail_tick(delta)
 		_ball_tick(delta)
+		_squirrel_tick(delta)
 		_prank_tick()
 		_net_puppet_tick(delta)
 		_tick_firework_trail(delta)
@@ -279,6 +280,7 @@ func _physics_process(delta: float) -> void:
 	_mole_tick(dt)   # горное зелье: сколько герой ещё крот и какую руду он чует (§ 16)
 	_snail_tick(dt)   # грибное зелье: сколько герой ещё улитка (§ 17)
 	_ball_tick(dt)   # городское зелье: сколько герой ещё мячик (§ 18)
+	_squirrel_tick(dt)   # лесное зелье: сколько герой ещё белка и что она замечает (§ 20)
 	_prank_tick()   # брызги склянки (§ 19): кончилось превращение — кончился и короткий срок
 	invuln = maxf(0.0, invuln - dt)
 	slash_cd = maxf(0.0, slash_cd - dt)
@@ -477,6 +479,10 @@ func _integrate(dt: float, sprint: bool) -> void:
 		# «Пружинные лапки» (Perks) добавляют прыжку с земли. С резины и шляпки гриба он и так
 		# выше: умножь его ещё — и посадка рядом с батутом стала бы ушибом.
 		vel.y = JUMP_VELOCITY * WorldPack.jump() * spring * (Perks.jump_k(perks) if spring <= 1.0 else 1.0)
+		# Белка (лесное зелье, ADR-029 § 20) прыгает выше котика — с ветки на ветку.
+		if is_squirrel():
+			vel.y *= Balance.SQUIRREL_JUMP_K
+			_sq_from = _sq_branch
 		if hop > 0.0:
 			vel.y = -hop
 			auto_steps += 1
@@ -511,7 +517,11 @@ func _integrate(dt: float, sprint: bool) -> void:
 
 	# Лиана: W — вверх, S — вниз, ничего — висим; пробел — спрыгнуть.
 	var on_liana: bool = _liana_grab(space_fresh)
-	if on_liana:
+	# Белка (лесное зелье, ADR-029 § 20) держится за ствол ели, как котик за лиану.
+	var on_trunk: bool = not on_liana and is_squirrel() and _squirrel_trunk(space_fresh)
+	if on_trunk:
+		_squirrel_climb(dt)
+	elif on_liana:
 		var up_l: bool = _key(KEY_W) or _key(KEY_UP)
 		var down_l: bool = _key(KEY_S) or _key(KEY_DOWN)
 		vel.y = -CLIMB_SPEED if up_l else (CLIMB_SPEED if down_l else 0.0)
@@ -551,9 +561,9 @@ func _integrate(dt: float, sprint: bool) -> void:
 
 	# Присоски: в воздухе, к стене, прыжок зажат — лезем вверх, не медленнее CLIMB_SPEED.
 	var was_climbing: bool = climbing
-	var wall_climb: bool = not on_liana and not swimming and not on_ground and jump_held \
+	var wall_climb: bool = not on_liana and not on_trunk and not swimming and not on_ground and jump_held \
 			and absf(move_dir) > 0.01 and _stun <= 0.0 and touching_wall(1 if move_dir > 0.0 else -1) and not is_ball()
-	climbing = on_liana or wall_climb
+	climbing = on_liana or wall_climb or on_trunk
 	if wall_climb:
 		vel.y = minf(vel.y, -CLIMB_SPEED)
 	# Улитка (грибное зелье, ADR-029 § 17) липнет к полу, стенам и потолку: своё движение.
@@ -586,11 +596,22 @@ func _integrate(dt: float, sprint: bool) -> void:
 		on_ground = false
 		ledge_drops += 1
 		_ball_drop = false
+	# Белка (§ 20): S на лапе ели — спрыгнуть на ярус ниже или на землю.
+	if _sq_branch != null and on_ground and down_fresh and not jumped and _stun <= 0.0:
+		_sq_drop_t = SQUIRREL_DROP_TIME
+		_sq_drop_y = global_position.y + body.y * 0.5
+		on_ground = false
+		_sq_branch = null
 	# Мячик (§ 18) садится на любой уступ, на который падает: скачет по крышам и подоконникам.
 	var ledge_from: float = -INF if ((_key(KEY_W) or _key(KEY_UP)) and _stun <= 0.0) or is_ball() else _ledge_from
 	var ledge_skip: Vector2 = _ledge_drop_at if _ledge_drop_t > 0.0 else World.LEDGE_NO_SKIP
 	var res: Dictionary = World.move_hero(global_position, vel * dt, body, on_ground and not jumped, ledge_from, ledge_skip,
 			on_slope and on_ground and not jumped)
+	# Белка (§ 20) встаёт на лапы елей, через которые падает.
+	if is_squirrel() and not on_trunk:
+		res = _squirrel_branch(global_position, vel * dt, res)
+	elif _sq_branch != null:
+		_sq_branch = null
 	global_position = res["position"]
 	var impact: float = vel.y
 	if res["hit_y"]:
@@ -646,6 +667,9 @@ func _integrate(dt: float, sprint: bool) -> void:
 	_ledge_stand(res)
 	if on_ground and not on_ledge:
 		_ball_drop = false   # мячик лёг на землю: уступа ниже нет — ронять некуда
+	# Белка (§ 20) села на землю, а не на лапу ели: прыжка с ветки на ветку не вышло.
+	if on_ground and _sq_branch == null:
+		_sq_from = null
 	in_hole = on_ground and _wall_height(-1) >= 3 and _wall_height(1) >= 3
 
 
@@ -1046,6 +1070,8 @@ func net_form() -> int:
 		return FORM_MOLE | short
 	if snail_t > 0.0:
 		return FORM_SNAIL | short
+	if squirrel_t > 0.0:
+		return FORM_SQUIRREL | short
 	return FORM_BALL | short if ball_t > 0.0 else 0
 
 
@@ -1076,6 +1102,8 @@ func wave_kind() -> String:
 			return "snail"
 		"wave:ball":
 			return "ball"
+		"wave:squirrel":
+			return "squirrel"
 	return ""
 
 
@@ -1096,6 +1124,8 @@ func _wave_hand() -> void:
 			_drink_snail()
 		"ball":
 			_drink_ball()
+		"squirrel":
+			_drink_squirrel()
 
 
 ## Зелье, которое пьют (мышиное, зелья краёв), а не перо: на телефоне кнопка — «выпить».
@@ -1232,6 +1262,7 @@ func _net_apply_form(form: int) -> void:
 	var mole: bool = form == FORM_MOLE
 	var snail: bool = form == FORM_SNAIL
 	var ball: bool = form == FORM_BALL
+	var squirrel: bool = form == FORM_SQUIRREL
 	if not fire and is_salamander():
 		salamander_reset()
 	if not ice and is_penguin():
@@ -1242,7 +1273,9 @@ func _net_apply_form(form: int) -> void:
 		snail_reset()
 	if not ball and is_ball():
 		ball_reset()
-	if (fire or ice or mole or snail or ball) and is_mouse():
+	if not squirrel and is_squirrel():
+		squirrel_reset()
+	if (fire or ice or mole or snail or ball or squirrel) and is_mouse():
 		mouse_reset()
 	if form == FORM_SALAMANDER and salamander_t <= 0.0:
 		salamander_begin(t)
@@ -1262,6 +1295,8 @@ func _net_apply_form(form: int) -> void:
 		snail_begin(t)
 	if ball and ball_t <= 0.0:
 		ball_begin(t)
+	if squirrel and squirrel_t <= 0.0:
+		squirrel_begin(t)
 	if net_role == NetRole.PUPPET:
 		if form == FORM_MOUSE:
 			if mouse_t <= 0.0:
@@ -1273,7 +1308,7 @@ func _net_apply_form(form: int) -> void:
 		elif is_mouse():
 			mouse_reset()
 		return
-	if fire or ice or mole or snail or ball:
+	if fire or ice or mole or snail or ball or squirrel:
 		return
 	match form:
 		FORM_MOUSE:
@@ -1377,14 +1412,15 @@ func is_salamander() -> bool:
 
 
 ## Котик хоть как-то превращён — птичка, мышка или зельем края: второе превращение не начнётся.
-## Лапы у саламандры, пингвина и крота работают (is_shaped — нет): копать — их дело.
+## Лапы у саламандры, пингвина, крота и белки работают (is_shaped — нет): копать — их дело.
 func transformed() -> bool:
 	return is_shaped() or land_formed()
 
 
-## Превращён зельем края (саламандра, пингвин, крот): лапы работают, но второе зелье и перо не идут.
+## Превращён зельем края (саламандра, пингвин, крот, белка): лапы работают, но второе зелье и
+## перо не идут.
 func land_formed() -> bool:
-	return is_salamander() or is_penguin() or is_mole()
+	return is_salamander() or is_penguin() or is_mole() or is_squirrel()
 
 
 ## Второе превращение не начнётся, пока не кончилось первое: сказать почему — значком того
@@ -1394,6 +1430,8 @@ func _two_forms() -> void:
 		_notify(TWO_FORMS, ICE_COLOR, IDs.I.ICE_POTION)
 	elif is_mole():
 		_notify(TWO_FORMS, MOLE_COLOR, IDs.I.MOUNTAIN_POTION)
+	elif is_squirrel():
+		_notify(TWO_FORMS, SQUIRREL_COLOR, IDs.I.FOREST_POTION)
 	else:
 		_notify(TWO_FORMS, FIRE_COLOR, IDs.I.FIRE_POTION)
 
@@ -2132,6 +2170,435 @@ func ball_blinks() -> bool:
 	return ball_t > 0.0 and ball_t <= Balance.POTION_WARN and fmod(ball_t, 0.3) < 0.15
 
 
+# --- Лесное зелье Ёлочного леса (ADR-029 § 20, этап К3): выпил — и полминуты белка.
+## Сколько секунд герой ещё белка; 0 — котик. Считает тот, кто считает героя; владельцу и
+## марионеткам — байт формы, остаток для мигания они ведут сами.
+var squirrel_t: float = 0.0
+## Сколько раз герой становился белкой, хватался за ствол ели, вставал на её лапу и перепрыгивал
+## с ели на другую ель (сценарии).
+var squirrel_turns: int = 0
+var squirrel_climbs: int = 0
+var squirrel_branches: int = 0
+var squirrel_leaps: int = 0
+## Сколько мест с шишками и грибами белка заметила: за это зелье (слова в конце) и за всё время.
+var squirrel_found: int = 0
+var squirrel_found_all: int = 0
+## Что белка замечает сейчас: растения с шишками и грибами в круге чутья, ближние — первыми.
+var squirrel_seen: Array = []
+## За ствол какой ели белка держится и на лапе какой стоит (null — ни за какую). Знает тот, кто
+## двигает героя: свой герой, владелец; марионетка — по месту (squirrel_clings).
+var _sq_trunk: Plant = null
+var _sq_branch: Plant = null
+## С какой ели белка прыгнула (null — прыжка с ели нет): встала на лапу или схватилась за ствол
+## другой ели — прыжок с ветки на ветку засчитан (squirrel_leaps).
+var _sq_from: Plant = null
+## S на лапе ели: лапы с этой высоты ступней и выше белку не ловят, пока идёт _sq_drop_t.
+var _sq_drop_y: float = INF
+var _sq_drop_t: float = 0.0
+var _sq_sense_t: float = 0.0
+## Места, уже замеченные за это зелье: номер растения → true.
+var _sq_known: Dictionary = {}
+## Метки того, что заметила белка: свой узел поверх тумана и построек (_draw_squirrel_marks).
+var _sq_marks: Node2D = null
+const SQUIRREL_COLOR: Color = Color(0.86, 0.52, 0.26)
+const SQUIRREL_GO: String = "Ты белка! «Вверх» у ёлки — полезешь по стволу; стой на лапах ели и прыгай с ветки на ветку. Шишки и грибы видно издалека. Полминуты."   # i18n: таблица
+const SQUIRREL_FOUND: String = "Белка заметила шишки и грибы — мест: %d."   # i18n: таблица
+## Форма героя в пакетах сети: белка. Особого конца у неё нет — срок вышел, и она котик.
+const FORM_SQUIRREL: int = 10
+## Что белка замечает издалека: вид растения → его плод (значок метки).
+const SQUIRREL_FOOD: Dictionary = {"spruce": IDs.I.SEED_SPRUCE, "boletus": IDs.I.MUSHROOM, "mushroom": IDs.I.MUSHROOM}
+## Дальше этого по горизонтали от середины тела лапы ели белку не ловят, px: шире самого
+## широкого яруса (PixelFlora.FIR_SHAPES — 34 px).
+const SQUIRREL_TREE_REACH: float = 40.0
+## S на лапе ели: столько секунд лапы с той же высоты и выше не ловят — белка проваливается на
+## ярус ниже (ярусы — через 15–17 px).
+const SQUIRREL_DROP_TIME: float = 0.25
+
+
+## Герой сейчас белка.
+func is_squirrel() -> bool:
+	return squirrel_t > 0.0
+
+
+## Выпить лесное зелье из лапы: зелье потрачено, герой — белка. Зовёт тот, кто считает героя.
+func _drink_squirrel() -> void:
+	if dead or editing:
+		return
+	if transformed():
+		_two_forms()
+		return
+	_spend_hand()
+	squirrel_begin()
+	_sfx_here("pickup", -6.0, 1.4)
+	_notify(SQUIRREL_GO, SQUIRREL_COLOR, IDs.I.FOREST_POTION)
+
+
+## Стать белкой на seconds секунд. Птичка, мышка, улитка, мячик и герой с другим зельем края ею не
+## становятся. Замечать шишки и грибы — сразу.
+func squirrel_begin(seconds: float = Balance.POTION_TIME) -> void:
+	if seconds <= 0.0 or is_shaped() or (land_formed() and not is_squirrel()):
+		return
+	if not is_squirrel():
+		squirrel_turns += 1
+		squirrel_found = 0
+		_sq_known.clear()
+	squirrel_t = seconds
+	_sq_sense_t = 0.0
+	_soft_fall = false
+	queue_redraw()
+
+
+## Срок вышел (или белка кончилась раньше: уснула, вошла в дом, села в гондолу) — сразу котик.
+## Была на ели — на стволе или на лапе — котик сядет мягко. Сколько мест с шишками и грибами
+## заметила — словами.
+func squirrel_over() -> void:
+	if not is_squirrel():
+		return
+	var high: bool = not on_ground or _fir_branch_under() != null
+	squirrel_t = 0.0
+	_soft_fall = not dead and high
+	_squirrel_let_go()
+	queue_redraw()
+	if dead:
+		return
+	_sfx_here("place", -12.0, 0.8)
+	_notify(POTION_OVER, SQUIRREL_COLOR, IDs.I.FOREST_POTION)
+	if squirrel_found > 0:
+		_notify(Tr.pack(SQUIRREL_FOUND, [squirrel_found]), SQUIRREL_COLOR, IDs.I.FOREST_POTION)
+
+
+## Сразу котик: погиб, ушёл в редактор карты, сценарий ставит героя заново.
+func squirrel_reset() -> void:
+	squirrel_t = 0.0
+	_soft_fall = false
+	_squirrel_let_go()
+	queue_redraw()
+
+
+## Белка ни за что больше не держится и ничего не замечает.
+func _squirrel_let_go() -> void:
+	_sq_trunk = null
+	_sq_branch = null
+	_sq_from = null
+	_sq_drop_t = 0.0
+	squirrel_seen.clear()
+	if _sq_marks != null:
+		_sq_marks.visible = false
+
+
+## Кадр лесного зелья. Шишки и грибы замечает каждый процесс, кроме марионеток: метки — своему
+## герою, счёт — тому, кто скажет его в конце (хост — и герою клиента). Срок ведёт тот, кто считает
+## героя; владелец и марионетка только убавляют остаток для рисунка — конец придёт байтом формы.
+func _squirrel_tick(dt: float) -> void:
+	if not is_squirrel():
+		return
+	_sq_drop_t = maxf(0.0, _sq_drop_t - dt)
+	if net_role != NetRole.PUPPET:
+		_sq_sense_t -= dt
+		if _sq_sense_t <= 0.0:
+			_sq_sense_t = Balance.SQUIRREL_SENSE_PERIOD
+			_squirrel_sense()
+	if _net_view():
+		_squirrel_marks_show()
+	if net_role == NetRole.OWNER or net_role == NetRole.PUPPET:
+		squirrel_t = maxf(0.05, squirrel_t - dt)
+		return
+	squirrel_t -= dt
+	# Уснула, погибла, села в гондолу, вошла в дом — белка кончилась раньше срока. Остаток — чуть
+	# больше нуля: squirrel_over зовут, пока герой ещё белка.
+	if squirrel_t <= 0.0 or dead or sleeping or riding >= 0 or net_ride or house != null or net_inside:
+		squirrel_t = maxf(squirrel_t, 0.01)
+		squirrel_over()
+
+
+## Рисунок мигает между белкой и котиком: последние Balance.POTION_WARN секунд срока.
+func squirrel_blinks() -> bool:
+	return squirrel_t > 0.0 and squirrel_t <= Balance.POTION_WARN and fmod(squirrel_t, 0.3) < 0.15
+
+
+## Ель, за ствол которой белка может схватиться: середина тела не дальше grip px от ствола,
+## ступни — между корнями и макушкой (Plant.climb_top). Из нескольких — ближняя.
+func _fir_trunk_at(grip: float) -> Plant:
+	var feet: float = global_position.y + body.y * 0.5
+	var best: Plant = null
+	var best_d: float = grip
+	for q in World.plants:
+		if not is_instance_valid(q):
+			continue
+		var tree: Plant = q
+		var d: float = absf(tree.global_position.x - global_position.x)
+		if d > best_d or not tree.climbable():
+			continue
+		var root: float = tree.global_position.y
+		if feet > root + 1.0 or feet < root + tree.climb_top() - 2.0:
+			continue
+		best = tree
+		best_d = d
+	return best
+
+
+## Лапа ели прямо под ступнями (не дальше пикселя): белка на ней стоит. Считается по месту — так
+## её видит и хост, который героя клиента не двигает.
+func _fir_branch_under() -> Plant:
+	var feet: float = global_position.y + body.y * 0.5
+	for q in World.plants:
+		if not is_instance_valid(q):
+			continue
+		var tree: Plant = q
+		var dx: float = absf(tree.global_position.x - global_position.x)
+		if dx > SQUIRREL_TREE_REACH or not tree.climbable():
+			continue
+		for tier in tree.fir_tiers():
+			if absf(tree.global_position.y + float(tier[0]) - feet) <= 1.0 and dx <= float(tier[1]) - 2.0:
+				return tree
+	return null
+
+
+## Белка держится за ствол ели. Свой герой и владелец знают это сами, марионетка и прокси хоста —
+## по месту: не на земле, у самого ствола.
+func squirrel_clings() -> bool:
+	if not is_squirrel():
+		return false
+	if net_role == NetRole.LOCAL or net_role == NetRole.OWNER:
+		return _sq_trunk != null
+	return not on_ground and _fir_trunk_at(3.0) != null
+
+
+## Белка у ствола ели (ADR-029 § 20), как котик у лианы (_liana_grab): «вверх» или «вниз» —
+## схватиться и лезть, ничего — держаться, пробел — прыжок со ствола (вбок — куда зажато), «вбок»
+## без «вверх» и «вниз» — отпустить: шаг на лапу ели или вниз. У земли «вверх» со «вбок» на бегу —
+## прыжок мимо ствола, а не «лезть». true — держится.
+func _squirrel_trunk(space_fresh: bool) -> bool:
+	if _stun > 0.0 or gliding or in_water():
+		_sq_trunk = null
+		return false
+	var tree: Plant = _sq_trunk
+	if tree != null and (not is_instance_valid(tree) or not tree.climbable()
+			or absf(tree.global_position.x - global_position.x) > Balance.SQUIRREL_GRIP):
+		tree = null
+		_sq_trunk = null
+	if tree == null:
+		tree = _fir_trunk_at(Balance.SQUIRREL_GRIP)
+	if tree == null:
+		return false
+	var up: bool = _key(KEY_W) or _key(KEY_UP)
+	var down: bool = _key(KEY_S) or _key(KEY_DOWN)
+	if _sq_trunk != null and space_fresh:
+		# Прыжок со ствола: вверх, а вбок — куда зажато (на соседнюю ель).
+		var side: float = (1.0 if _key(KEY_D) or _key(KEY_RIGHT) else 0.0) - (1.0 if _key(KEY_A) or _key(KEY_LEFT) else 0.0)
+		_sq_trunk = null
+		_sq_from = tree
+		vel = Vector2(side * SPEED, JUMP_VELOCITY * WorldPack.jump() * Balance.SQUIRREL_JUMP_K)
+		if side != 0.0:
+			facing = 1 if side > 0.0 else -1
+		_coyote = 0.0
+		_jump_buffer = 0.0
+		noise = maxf(noise, 20.0)
+		return false
+	var passing: bool = up and not down and _sq_trunk == null and _side_key() and _ground_near()
+	# S на лапе у самого ствола — спрыгнуть ниже (_sq_drop_t), а не схватиться за ствол.
+	if _sq_trunk == null and (up or down) and not passing and not (down and (on_ground or _sq_drop_t > 0.0)):
+		_sq_trunk = tree
+		squirrel_climbs += 1
+		_squirrel_on_tree(tree)
+	if _sq_trunk != null and on_ground and down:
+		_sq_trunk = null   # спустилась до корней
+	elif _sq_trunk != null and not up and not down and _side_key():
+		_sq_trunk = null   # отпустила ствол
+	return _sq_trunk != null
+
+
+## Белка лезет по стволу: «вверх» — SQUIRREL_CLIMB px/с к макушке, «вниз» — к корням, ничего —
+## держится; выше Plant.climb_top не залезть. Тянется к самому стволу.
+func _squirrel_climb(dt: float) -> void:
+	var up: bool = _key(KEY_W) or _key(KEY_UP)
+	var down: bool = _key(KEY_S) or _key(KEY_DOWN)
+	vel.y = -Balance.SQUIRREL_CLIMB if up else (Balance.SQUIRREL_CLIMB if down else 0.0)
+	var feet: float = global_position.y + body.y * 0.5
+	var top: float = _sq_trunk.global_position.y + _sq_trunk.climb_top()
+	if vel.y < 0.0 and dt > 0.0 and feet + vel.y * dt < top:
+		vel.y = minf(0.0, (top - feet) / dt)
+	var off: float = _sq_trunk.global_position.x - global_position.x
+	vel.x = clampf(off / dt, -LIANA_PULL, LIANA_PULL) if dt > 0.0 and absf(off) > 0.05 else 0.0
+
+
+## Белка встала на лапу ели tree или схватилась за её ствол: прыгнула с другой ели — это прыжок с
+## ветки на ветку.
+func _squirrel_on_tree(tree: Plant) -> void:
+	if _sq_from != null and _sq_from != tree:
+		squirrel_leaps += 1
+	_sq_from = null
+
+
+## Лапы ели держат белку (ADR-029 § 20), как уступ дома котика (World.ledge_land): ступни за ход
+## прошли сверху через низ яруса — белка встаёт на него. Снизу сквозь лапы проходят; S на лапе —
+## спрыгнуть ниже (_sq_drop_y). Клетки мира важнее: на лапе стоит блок — встать некуда.
+func _squirrel_branch(pos: Vector2, motion: Vector2, res: Dictionary) -> Dictionary:
+	var was: Plant = _sq_branch
+	_sq_branch = null
+	if motion.y < 0.0:
+		return res
+	var half: Vector2 = body * 0.5
+	var p: Vector2 = res["position"]
+	var feet_from: float = pos.y + half.y
+	var feet_to: float = p.y + half.y
+	if feet_to < feet_from - 0.001:
+		return res   # клетки подняли героя (шаг на горку): лапы ели ни при чём
+	var best_y: float = INF
+	var best: Plant = null
+	for q in World.plants:
+		if not is_instance_valid(q):
+			continue
+		var tree: Plant = q
+		var dx: float = absf(p.x - tree.global_position.x)
+		if dx > SQUIRREL_TREE_REACH or not tree.climbable():
+			continue
+		for tier in tree.fir_tiers():
+			var y: float = tree.global_position.y + float(tier[0])
+			if y >= best_y or y > feet_to + 0.01 or feet_from > y + World.LEDGE_GRIP:
+				continue   # лапа ниже найденной, до неё не долетели или она над головой
+			if dx > float(tier[1]) - 2.0 or (_sq_drop_t > 0.0 and y <= _sq_drop_y + 0.5):
+				continue   # мимо лапы или с неё спрыгнули
+			best_y = y
+			best = tree
+	if best == null:
+		return res
+	var stand: Vector2 = Vector2(p.x, best_y - half.y - 0.01)
+	if absf(stand.y - p.y) > 0.001 and World.rect_solid_hero(Rect2(stand - half, body)):
+		return res
+	res["position"] = stand
+	res["hit_y"] = true
+	res["on_ground"] = true
+	_sq_branch = best
+	if was != best:
+		squirrel_branches += 1
+		_squirrel_on_tree(best)
+	return res
+
+
+## Шишки на елях и грибы — боровики и грибочки у гигантского гриба — в круге
+## Balance.SQUIRREL_SENSE_RADIUS клеток: белка видит их издалека, дальше края экрана. Новое за это
+## зелье место — в счёт и с искорками. Возвращает, сколько мест новых.
+func _squirrel_sense() -> int:
+	squirrel_seen.clear()
+	if indoors():
+		return 0
+	var reach: float = float(Balance.SQUIRREL_SENSE_RADIUS * World.TILE)
+	var rows: Array = []
+	var fresh: int = 0
+	for q in World.plants:
+		if not is_instance_valid(q):
+			continue
+		var plant: Plant = q
+		if not plant.alive or not SQUIRREL_FOOD.has(plant.kind) or not plant.grown() or Game.flora_at(plant.index) <= 0:
+			continue
+		var d: float = plant.global_position.distance_to(global_position)
+		if d > reach:
+			continue
+		rows.append([d, plant])
+		if not _sq_known.has(plant.index):
+			_sq_known[plant.index] = true
+			fresh += 1
+			if _net_view() and fresh <= 4:
+				_chip_self(World.world_to_cell(squirrel_mark_at(plant)), SQUIRREL_COLOR)
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	for row in rows:
+		squirrel_seen.append(row[1])
+	squirrel_found += fresh
+	squirrel_found_all += fresh
+	if fresh > 0 and _net_view():
+		_sfx_self("pickup", -14.0, 1.8)
+	return fresh
+
+
+## Где метка белки над растением plant: над макушкой ели, над шляпками боровиков, у ножки
+## гигантского гриба — там растут грибочки.
+func squirrel_mark_at(plant: Plant) -> Vector2:
+	if plant.kind == "mushroom":
+		return plant.global_position + Vector2(0.0, -26.0)
+	return Vector2(plant.global_position.x, plant.hit_rect().position.y - 8.0)
+
+
+## Что рисуют метки белки при этом кадре view (мировые px): [[точка, значок, в кадре ли], …].
+## Замеченное в кадре — значок над местом; за краем — одна стрелка к ближнему месту с шишками и
+## одна к ближнему с грибами.
+func squirrel_mark_plan(view: Rect2) -> Array:
+	var out: Array = []
+	var far: Dictionary = {}
+	for q in squirrel_seen:
+		if not is_instance_valid(q):
+			continue
+		var plant: Plant = q
+		var id: int = int(SQUIRREL_FOOD.get(plant.kind, 0))
+		var at: Vector2 = squirrel_mark_at(plant)
+		if view.has_point(at):
+			out.append([at, id, true])
+		elif not far.has(id):
+			far[id] = true
+			out.append([at, id, false])
+	return out
+
+
+## Метки белки видны своему герою: узел поверх тумана и построек, в мировых px.
+func _squirrel_marks_show() -> void:
+	if _sq_marks == null:
+		_sq_marks = Node2D.new()
+		_sq_marks.name = "SquirrelMarks"
+		_sq_marks.top_level = true
+		_sq_marks.z_as_relative = false
+		_sq_marks.z_index = 41
+		_sq_marks.draw.connect(_draw_squirrel_marks)
+		add_child(_sq_marks)
+	_sq_marks.visible = not _indoor_hidden and not squirrel_seen.is_empty()
+	if _sq_marks.visible:
+		_sq_marks.queue_redraw()
+
+
+## Метки: над тем, что белка заметила в кадре, покачивается значок плода; за краем экрана — стрелка
+## у края к ближнему месту с шишками и к ближнему с грибами, рядом со стрелкой — значок.
+func _draw_squirrel_marks() -> void:
+	if not is_squirrel() or not PixelCanvas.can_draw():
+		return
+	var xf: Transform2D = get_viewport().get_canvas_transform()
+	var zoom: float = maxf(xf.get_scale().x, 0.01)
+	var inner: Rect2 = (xf.affine_inverse() * get_viewport().get_visible_rect()).grow(-22.0 / zoom)
+	var bob: float = roundf(sin(Game.game_time * 4.0) * 1.5)
+	for mark in squirrel_mark_plan(inner):
+		if bool(mark[2]):
+			_squirrel_icon(Vector2(mark[0]) + Vector2(0.0, bob), int(mark[1]), 12.0)
+		else:
+			_squirrel_arrow(Vector2(mark[0]), int(mark[1]), inner, zoom)
+
+
+## Значок плода id на тёмном кружке с каймой цвета белки: середина — at, сторона значка — s px мира.
+func _squirrel_icon(at: Vector2, id: int, s: float) -> void:
+	_sq_marks.draw_circle(at, s * 0.64, Color(0.12, 0.08, 0.1, 0.72))
+	_sq_marks.draw_arc(at, s * 0.64, 0.0, TAU, 18, SQUIRREL_COLOR, maxf(1.0, s / 12.0))
+	var tex: Texture2D = DB.item_texture(id)
+	if tex != null:
+		_sq_marks.draw_texture_rect(tex, Rect2(at - Vector2(s, s) * 0.5, Vector2(s, s)), false)
+
+
+## Стрелка у края кадра inner к точке мира to: треугольник цвета белки, за ним — значок плода id.
+## Размеры — в px экрана (делим на зум): при любом зуме стрелка одна и та же.
+func _squirrel_arrow(to: Vector2, id: int, inner: Rect2, zoom: float) -> void:
+	var mid: Vector2 = inner.get_center()
+	var dir: Vector2 = (to - mid).normalized()
+	if dir == Vector2.ZERO:
+		return
+	var tx: float = INF
+	if absf(dir.x) > 0.001:
+		tx = ((inner.end.x if dir.x > 0.0 else inner.position.x) - mid.x) / dir.x
+	var ty: float = INF
+	if absf(dir.y) > 0.001:
+		ty = ((inner.end.y if dir.y > 0.0 else inner.position.y) - mid.y) / dir.y
+	var edge: Vector2 = mid + dir * minf(tx, ty)
+	var u: float = 1.0 / zoom
+	_sq_marks.draw_colored_polygon(PackedVector2Array([edge + dir * 10.0 * u, edge + dir.rotated(2.4) * 9.0 * u,
+			edge + dir.rotated(-2.4) * 9.0 * u]), SQUIRREL_COLOR)
+	_squirrel_icon(edge - dir * 14.0 * u, id, 20.0 * u)
+
+
 # --- Розыгрыш: склянка зелья (ADR-029 § 19, этап К4) ------------------------------------
 ## Сколько раз этого героя облили зельем из склянки (сценарии).
 var pranks_got: int = 0
@@ -2142,7 +2609,7 @@ var prank_short: bool = false
 # i18n: таблица
 const PRANK_FORMS: Dictionary = {IDs.I.MOUSE_POTION: "мышка", IDs.I.FIRE_POTION: "саламандра",
 		IDs.I.ICE_POTION: "пингвин", IDs.I.MOUNTAIN_POTION: "крот", IDs.I.MUSHROOM_POTION: "улитка",
-		IDs.I.CITY_POTION: "мячик"}
+		IDs.I.CITY_POTION: "мячик", IDs.I.FOREST_POTION: "белка"}
 const PRANK_GOT: String = "Розыгрыш от {nick}: брызги зелья — и ты {form} на {s} секунд!"   # i18n: таблица
 const PRANK_GOT_ANON: String = "Розыгрыш: брызги зелья — и ты {form} на {s} секунд!"   # i18n: таблица
 
@@ -2168,6 +2635,8 @@ func splashed(potion: int, by: Node2D) -> bool:
 			snail_begin(t)
 		IDs.I.CITY_POTION:
 			ball_begin(t)
+		IDs.I.FOREST_POTION:
+			squirrel_begin(t)
 	if not transformed():
 		return false
 	prank_short = true
@@ -2182,7 +2651,7 @@ func splashed(potion: int, by: Node2D) -> bool:
 ## больше нет, следующее выпитое зелье — на полный.
 func _prank_tick() -> void:
 	if prank_short and not (mouse_t > 0.0 or salamander_t > 0.0 or penguin_t > 0.0 or mole_t > 0.0 \
-			or snail_t > 0.0 or ball_t > 0.0):
+			or snail_t > 0.0 or ball_t > 0.0 or squirrel_t > 0.0):
 		prank_short = false
 
 
@@ -2209,6 +2678,7 @@ func set_editing(on: bool, at: Vector2 = Vector2.INF) -> void:
 		mole_reset()
 		snail_reset()
 		ball_reset()
+		squirrel_reset()
 		set_flying(false)
 		if gliding:
 			_close_wings()
@@ -3183,9 +3653,10 @@ func _land(fall_px: float, reach: float = 2.0) -> void:
 	var tiles: float = fall_px / float(World.TILE)
 	last_fall_tiles = tiles
 	last_fall_damage = 0.0
-	# Улитка падает на домик (ADR-029 § 17), мячик отскакивает (§ 18) — и котик, у которого
-	# зелье кончилось на стене, на потолке или в прыжке, садится так же мягко.
-	if is_snail() or is_ball() or _soft_fall:
+	# Улитка падает на домик (ADR-029 § 17), мячик отскакивает (§ 18), белка — на пушистый хвост
+	# (§ 20) — и котик, у которого зелье кончилось на стене, на потолке, в прыжке или на ели,
+	# садится так же мягко.
+	if is_snail() or is_ball() or is_squirrel() or _soft_fall:
 		_soft_fall = false
 		return
 	# Целые клетки — как видит игрок: «12 клеток: −36» сходится в уме.
@@ -7868,6 +8339,7 @@ func _die() -> void:
 	mole_reset()   # и кротом (§ 16)
 	snail_reset()   # и улиткой (§ 17)
 	ball_reset()   # и мячиком (§ 18)
+	squirrel_reset()   # и белкой (§ 20)
 	sleeping = false
 	sleep_bed = false
 	vel = Vector2.ZERO
@@ -8004,6 +8476,10 @@ func _draw() -> void:
 	# Мячик (городское зелье, § 18): круглый котик скачет; перед концом мигает.
 	if is_ball() and not ball_blinks():
 		_draw_ball()
+		return
+	# Белка (лесное зелье, § 20): на земле, на лапе ели, на стволе или в прыжке; перед концом мигает.
+	if is_squirrel() and not squirrel_blinks():
+		_draw_squirrel()
 		return
 	# Рисунок героя — шов Avatar (ADR-002 § 4.6): тот же для превью меню,
 	# товарищей по сети и двойника. Фигура уже отзеркалена по facing (body_layout).
@@ -8286,6 +8762,109 @@ func _draw_mole() -> void:
 	# Бубенчик на шее — как у котика.
 	_mouse_px(0.0, y0 + 5.0, 2.0, 2.0, bell)
 	_draw_mining_fx(Vector2(float(facing) * 6.0, y0 + 10.0))
+
+
+## Белка (лесное зелье, ADR-029 § 20): рыжая шубка в тон окраса котика, светлое брюшко, кисточки
+## на ушах, пушистый хвост, на шее — бубенчик. На земле и на лапе ели сидит столбиком, хвост
+## дугой над спиной; на стволе — головой вверх, лапками к стволу, хвост вниз; в прыжке —
+## вытянулась, хвост за спиной. Рисунок зеркалит _mouse_px.
+func _draw_squirrel() -> void:
+	var clings: bool = squirrel_clings()
+	GroundShadow.draw(self, foot_point(), on_ground, 10.0)
+	var coat: Color = Avatar.cat_coat(look)["base"] if Avatar.is_cat(look) else Color("#C8682E")
+	var fur: Color = Color("#C8682E").lerp(coat, 0.3)
+	if _hit_flash > 0.0:
+		fur = fur.lerp(Color(1.0, 0.45, 0.45), 0.6)
+	var fur_d: Color = fur.darkened(0.3)
+	var fur_hi: Color = fur.lightened(0.22)
+	var belly: Color = Color("#F2D8B0")
+	var dark: Color = Color("#2A1E24")
+	var bell: Color = Color("#F2C230")
+	var foot: float = body.y * 0.5
+	if clings:
+		# На стволе: ствол — на середине героя, белка чуть позади него, лапками к коре, головой
+		# вверх, носом к коре; пушистый хвост свисает за спиной и загибается наружу.
+		_mouse_px(-10.0, foot - 13.0, 6.0, 12.0, dark)
+		_mouse_px(-12.0, foot - 5.0, 3.0, 4.0, dark)
+		_mouse_px(-9.0, foot - 12.0, 4.0, 10.0, fur_d)
+		_mouse_px(-11.0, foot - 4.0, 2.0, 2.0, fur_d)
+		_mouse_px(-9.0, foot - 12.0, 2.0, 6.0, fur_hi)
+		_mouse_px(-6.0, foot - 19.0, 7.0, 14.0, dark)
+		_mouse_px(-5.0, foot - 18.0, 5.0, 12.0, fur)
+		_mouse_px(-2.0, foot - 17.0, 2.0, 9.0, belly)
+		_mouse_px(-6.0, foot - 9.0, 4.0, 4.0, dark)
+		_mouse_px(-5.0, foot - 8.0, 3.0, 2.0, fur_d)
+		_mouse_px(-1.0, foot - 7.0, 3.0, 2.0, fur_d)
+		_mouse_px(0.0, foot - 16.0, 2.0, 2.0, fur_d)
+		_mouse_px(-6.0, foot - 25.0, 7.0, 7.0, dark)
+		_mouse_px(-5.0, foot - 24.0, 5.0, 5.0, fur)
+		_mouse_px(-1.0, foot - 26.0, 2.0, 2.0, dark)
+		_mouse_px(-1.0, foot - 25.0, 1.0, 1.0, fur_hi)
+		_mouse_px(1.0, foot - 26.0, 1.0, 1.0, dark)
+		_mouse_px(-2.0, foot - 22.0, 1.0, 1.0, dark)
+		_mouse_px(-6.0, foot - 27.0, 1.0, 3.0, dark)
+		_mouse_px(-4.0, foot - 28.0, 1.0, 4.0, dark)
+		_mouse_px(-5.0, foot - 26.0, 1.0, 1.0, fur)
+		_mouse_px(-1.0, foot - 19.0, 2.0, 2.0, bell)
+		return
+	if not on_ground:
+		# В прыжке: вытянулась от хвоста к носу, лапки врозь, хвост за спиной.
+		var y1: float = foot - 12.0
+		_mouse_px(-13.0, y1 - 5.0, 8.0, 7.0, dark)
+		_mouse_px(-12.0, y1 - 4.0, 6.0, 5.0, fur_d)
+		_mouse_px(-12.0, y1 - 4.0, 3.0, 2.0, fur_hi)
+		_mouse_px(-6.0, y1, 12.0, 6.0, dark)
+		_mouse_px(-5.0, y1 + 1.0, 10.0, 4.0, fur)
+		_mouse_px(-3.0, y1 + 4.0, 7.0, 1.0, belly)
+		_mouse_px(4.0, y1 - 3.0, 7.0, 7.0, dark)
+		_mouse_px(5.0, y1 - 2.0, 5.0, 5.0, fur)
+		_mouse_px(10.0, y1, 1.0, 1.0, dark)
+		_mouse_px(7.0, y1 - 1.0, 1.0, 1.0, dark)
+		_mouse_px(5.0, y1 - 5.0, 1.0, 2.0, dark)
+		_mouse_px(8.0, y1 - 5.0, 1.0, 2.0, dark)
+		_mouse_px(9.0, y1 + 5.0, 3.0, 1.0, fur_d)
+		_mouse_px(-7.0, y1 + 5.0, 3.0, 2.0, fur_d)
+		_mouse_px(3.0, y1 + 3.0, 2.0, 2.0, bell)
+		return
+	var running: bool = absf(vel.x) > MOVE_EPS
+	var step: int = (int(walk_anim / (PI * 0.5)) % 2) if running else 0
+	var hop: float = -1.0 if step == 1 else 0.0
+	var flick: float = 0.0 if running else (1.0 if fmod(_breath, 3.0) < 0.25 else 0.0)
+	var y0: float = foot - 21.0 + hop
+	# Хвост: пушистый, у спины узкий, кверху шире, верх загнут вперёд над головой.
+	_mouse_px(-8.0, y0 + 14.0 - flick, 4.0, 6.0, dark)
+	_mouse_px(-11.0, y0 + 4.0 - flick, 7.0, 11.0, dark)
+	_mouse_px(-9.0, y0 + 1.0 - flick, 6.0, 4.0, dark)
+	_mouse_px(-7.0, y0 + 14.0 - flick, 2.0, 5.0, fur_d)
+	_mouse_px(-10.0, y0 + 5.0 - flick, 5.0, 9.0, fur_d)
+	_mouse_px(-10.0, y0 + 5.0 - flick, 2.0, 6.0, fur_hi)
+	_mouse_px(-8.0, y0 + 2.0 - flick, 4.0, 3.0, fur)
+	_mouse_px(-8.0, y0 + 2.0 - flick, 2.0, 1.0, fur_hi)
+	# Тельце столбиком: кромка, шубка, светлое брюшко.
+	_mouse_px(-5.0, y0 + 9.0, 9.0, 12.0, dark)
+	_mouse_px(-4.0, y0 + 10.0, 7.0, 10.0, fur)
+	_mouse_px(0.0, y0 + 12.0, 3.0, 7.0, belly)
+	# Задняя лапа — бедро и длинная ступня.
+	_mouse_px(-5.0, y0 + 15.0, 6.0, 5.0, dark)
+	_mouse_px(-4.0, y0 + 16.0, 4.0, 3.0, fur_d)
+	_mouse_px(-3.0 + float(step), foot - 1.0, 6.0, 1.0, fur_d)
+	# Голова: мордочка вперёд, глазок, нос; ушки с кисточками.
+	_mouse_px(-1.0, y0 + 3.0, 8.0, 7.0, dark)
+	_mouse_px(0.0, y0 + 4.0, 6.0, 5.0, fur)
+	_mouse_px(5.0, y0 + 6.0, 2.0, 2.0, fur_hi)
+	_mouse_px(7.0, y0 + 6.0, 1.0, 1.0, dark)
+	_mouse_px(3.0, y0 + 5.0, 1.0, 1.0, dark)
+	_mouse_px(2.0, y0 + 8.0, 3.0, 1.0, belly)
+	_mouse_px(0.0, y0, 2.0, 3.0, dark)
+	_mouse_px(0.0, y0 - 1.0, 1.0, 1.0, dark)
+	_mouse_px(1.0, y0 + 1.0, 1.0, 2.0, fur)
+	_mouse_px(3.0, y0, 2.0, 3.0, dark)
+	_mouse_px(4.0, y0 - 1.0, 1.0, 1.0, dark)
+	_mouse_px(3.0, y0 + 1.0, 1.0, 2.0, fur)
+	# Передние лапки у груди и бубенчик на шее.
+	_mouse_px(3.0, y0 + 12.0, 2.0, 2.0, fur_d)
+	_mouse_px(1.0, y0 + 10.0, 2.0, 2.0, bell)
+	_draw_mining_fx(Vector2(float(facing) * 6.0, y0 + 12.0))
 
 
 ## Улитка (грибное зелье, ADR-029 § 17): мягкое тельце, рожки с глазками, домик-спиралька в окрасе
@@ -8899,6 +9478,8 @@ func save_state() -> Dictionary:
 		"snail": snail_t,
 		# Городское зелье (§ 18): сколько секунд герой ещё мячик.
 		"ball": ball_t,
+		# Лесное зелье (§ 20): сколько секунд герой ещё белка.
+		"squirrel": squirrel_t,
 	}
 
 
@@ -9032,6 +9613,12 @@ func load_state(d: Dictionary) -> void:
 	if ball_left > 0.0 and not is_shaped() and not land_formed():
 		ball_t = ball_left
 		ball_turns += 1
+	# Лесное зелье (§ 20): записался белкой — белкой и загрузился.
+	squirrel_reset()
+	var squirrel_left: float = clampf(float(d.get("squirrel", 0.0)), 0.0, Balance.POTION_TIME)
+	if squirrel_left > 0.0 and not is_shaped() and not land_formed():
+		squirrel_t = squirrel_left
+		squirrel_turns += 1
 	sleeping = false   # загрузка — котик проснулся
 	sleep_bed = false
 	sleep_anim = 0.0

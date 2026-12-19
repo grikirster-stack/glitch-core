@@ -1,7 +1,7 @@
 extends ScenarioBase
 ## Розыгрыш: склянка зелья (docs/adr/0029-cauldron.md, § 19, этап К4): зелье края перелить в пустую
 ## склянку и бросить в друга — брызги ненадолго превращают того, кого задели.
-##  * шесть склянок — по зелью каждого края: бросают, как склянку воды; описание с тем, кем станет
+##  * семь склянок — по зелью каждого края: бросают, как склянку воды; описание с тем, кем станет
 ##    облитый, «где взять» и шаги с числом секунд; не еда, в лавках и на прилавке их нет;
 ##  * рецепт «зелье + пустая склянка» в разделе «Хозяйство»: строка появляется с самим зельем, а не
 ##    с пустой склянкой; из зелья и склянки в рюкзаке выходит склянка зелья;
@@ -12,7 +12,7 @@ extends ScenarioBase
 ##  * себя брызги не берут; уже превращённого — тоже, а зелье пропадает;
 ##  * брызги — не дальше Balance.PRANK_SPLASH от коробки героя: рядом — превратился, в трёх
 ##    клетках — нет;
-##  * каждое из шести зелий — своё превращение, срок — короткий;
+##  * каждое из семи зелий — своё превращение, срок — короткий;
 ##  * по сети: в строке склянки — что в ней (байт цветов), у марионетки брызги того же цвета; форма
 ##    облитого — с битом «короткий срок», у владельца срок тоже короткий, у выпитого — полный;
 ##  * срок вышел — снова котик; следующее выпитое зелье — на полный срок.
@@ -23,7 +23,7 @@ const HERO: int = 6
 ## Кем становится облитый каждым зельем: слово в описании склянки.
 const FORMS: Dictionary = {IDs.I.MOUSE_POTION: "мышку", IDs.I.FIRE_POTION: "саламандру",
 		IDs.I.ICE_POTION: "пингвина", IDs.I.MOUNTAIN_POTION: "крота", IDs.I.MUSHROOM_POTION: "улитку",
-		IDs.I.CITY_POTION: "мячик"}
+		IDs.I.CITY_POTION: "мячик", IDs.I.FOREST_POTION: "белку"}
 
 var _x0: int = 0
 var _row: int = 0
@@ -74,8 +74,8 @@ func _items() -> void:
 		if id == 0 or Brew.flask_potion(id) != int(potion) or DB.item_place(id) != "throw:flask" \
 				or DB.item_food(id) > 0.0 or not CityShop.deal_of(id).is_empty():
 			bad.append(DB.item_name(id))
-	ok("шесть склянок — по зелью каждого края: бросают, как склянку воды; не еда и не товар лавки",
-			Brew.FLASK_POTIONS.size() == 6 and bad.is_empty() and Brew.flask_potion(IDs.I.FLASK_WATER) == 0
+	ok("семь склянок — по зелью каждого края: бросают, как склянку воды; не еда и не товар лавки",
+			Brew.FLASK_POTIONS.size() == 7 and bad.is_empty() and Brew.flask_potion(IDs.I.FLASK_WATER) == 0
 			and Brew.flask_potion(IDs.I.FLASK) == 0, str(bad))
 	var sold: bool = false
 	for g in Farm.GOODS:
@@ -245,10 +245,13 @@ func _each_kind() -> void:
 			IDs.I.CITY_POTION:
 				right = friend.is_ball()
 				left = friend.ball_t
+			IDs.I.FOREST_POTION:
+				right = friend.is_squirrel()
+				left = friend.squirrel_t
 		if not right or left > Balance.PRANK_TIME or left < Balance.PRANK_TIME - 1.0 or not friend.prank_short:
 			bad.append("%s: %.1f" % [DB.item_name(int(potion)), left])
 		_free_friends()
-	ok("каждое зелье — своё превращение: мышка, саламандра, пингвин, крот, улитка, мячик — на короткий срок",
+	ok("каждое зелье — своё превращение: мышка, саламандра, пингвин, крот, улитка, мячик, белка — на короткий срок",
 			bad.is_empty(), str(bad))
 
 
@@ -358,6 +361,7 @@ func _stand(col: int) -> void:
 	player.mole_reset()
 	player.snail_reset()
 	player.ball_reset()
+	player.squirrel_reset()
 	player.bird_end()
 	player.prank_short = false
 	player.hp = Player.MAX_HP

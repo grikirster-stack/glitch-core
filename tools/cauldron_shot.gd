@@ -22,6 +22,9 @@ extends SceneTree
 ##   карнизу дома — только что отскочил (--ball; запуск с --biome=city).
 ##   docs/img/shots/potion_flask.png — розыгрыш склянкой зелья (§ 19): котик бросил мышиную
 ##   склянку в друга, склянка летит дугой, у котика в лапе ещё одна (--prank).
+##   docs/img/shots/squirrel.png — лесное зелье Ёлочного леса (§ 20): белка на лапе ели у лагеря,
+##   над елями — значки шишек, у края — стрелка к грибам (--squirrel; запуск с --biome=forest;
+##   с --climb белка держится за ствол, с --leap — летит с ели на соседнюю).
 ## Ключи: --out=путь — куда записать.
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир и игра берутся узлами.
@@ -35,6 +38,7 @@ const OUT_ORE: String = "res://docs/img/shots/mole.png"
 const OUT_SNAIL: String = "res://docs/img/shots/snail.png"
 const OUT_BALL: String = "res://docs/img/shots/city_ball.png"
 const OUT_PRANK: String = "res://docs/img/shots/potion_flask.png"
+const OUT_SQUIRREL: String = "res://docs/img/shots/squirrel.png"
 ## На сколько клеток правее места высадки стоит сцена; лаз — за краем площадки лагеря, где
 ## нет ни ящиков, ни фонарей.
 const SIDE: int = 8
@@ -85,6 +89,8 @@ func _run() -> void:
 	var snail: bool = false
 	var ball: bool = false
 	var prank: bool = false
+	var squirrel: bool = false
+	var pose: String = ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
@@ -102,12 +108,18 @@ func _run() -> void:
 			ball = true
 		elif a == "--prank":
 			prank = true
+		elif a == "--squirrel":
+			squirrel = true
+		elif a == "--climb" or a == "--leap":
+			pose = a.substr(2)
 	if out == "":
 		out = OUT_LAVA if lava else (OUT_ICE if ice else (OUT_ORE if ore else (OUT_SNAIL if snail else (OUT_HOLE if hole else OUT))))
 		if ball:
 			out = OUT_BALL
 		elif prank:
 			out = OUT_PRANK
+		elif squirrel:
+			out = OUT_SQUIRREL
 	var player: Node2D = current_scene.get("player")
 	var zoom: Node = player.get("view_zoom")
 	zoom.call("skip_intro")
@@ -136,6 +148,8 @@ func _run() -> void:
 	var here: Vector2i = world.call("world_to_cell", player.global_position)
 	if ore:
 		await _ore_scene(world, player, here, zoom)
+	elif squirrel:
+		await _squirrel_scene(world, player, zoom, pose)
 	elif snail:
 		await _snail_scene(world, player, here)
 	elif ball:
@@ -391,6 +405,58 @@ func _prank_scene(world: Node, player: Node2D, here: Vector2i) -> void:
 	player.queue_redraw()
 	root.get_node("UI").get("hud").call("clear_notes")
 	await _frames(30)
+
+
+## Белка (лесное зелье, § 20) у лагеря Ёлочного леса: стоит на лапе ели, мордочкой к соседней
+## ели — с ветки на ветку. Над елями в кадре — значки шишек, у края — стрелка к ближним
+## боровикам; плашка зовёт на ёлку. Физика героя идёт: лапа держит белку, чутьё — живое.
+## pose: "climb" — держится за ствол на середине ели, "leap" — летит к соседней ели (физика стоит).
+func _squirrel_scene(world: Node, player: Node2D, zoom: Node, pose: String) -> void:
+	zoom.set("target", 3.0)
+	zoom.set("current", 3.0)
+	zoom.call("_apply")
+	var trees: Array = []
+	for p in world.get("plants"):
+		if is_instance_valid(p) and bool(p.call("climbable")):
+			trees.append(p)
+	trees.sort_custom(func(a: Node2D, b: Node2D) -> bool: return a.global_position.x < b.global_position.x)
+	var pick: Node2D = null
+	var best: float = INF
+	for i in range(trees.size() - 1):
+		var t: Node2D = trees[i]
+		var gap: float = (trees[i + 1] as Node2D).global_position.x - t.global_position.x
+		var d: float = absf(t.global_position.x - player.global_position.x)
+		if gap >= 64.0 and gap <= 112.0 and absf((trees[i + 1] as Node2D).global_position.y - t.global_position.y) < 20.0 and d < best:
+			best = d
+			pick = t
+	if pick == null:
+		return
+	player.call("squirrel_begin", 23.6)
+	var tier: Array = (pick.call("fir_tiers") as Array)[2]
+	player.global_position = Vector2(pick.global_position.x + float(tier[1]) - 9.0, pick.global_position.y + float(tier[0]) - 12.0)
+	player.set("vel", Vector2.ZERO)
+	player.set("facing", 1)
+	player.set("on_ground", false)
+	var inv = player.get("inv")
+	for k in 9:
+		if inv.slots[k] == null or inv.slots[k].is_empty():
+			inv.selected = k
+			break
+	await _frames(40)
+	if pose == "climb":
+		player.global_position = Vector2(pick.global_position.x, pick.global_position.y - 52.0)
+		player.set("_sq_trunk", pick)
+		player.set("vel", Vector2.ZERO)
+		player.set("on_ground", false)
+	elif pose == "leap":
+		var next_x: float = pick.global_position.x + float(tier[1]) + 22.0
+		player.global_position = Vector2(next_x, pick.global_position.y + float(tier[0]) - 34.0)
+		player.set("vel", Vector2(150.0, -60.0))
+		player.set("on_ground", false)
+		player.set_physics_process(false)
+		player.queue_redraw()
+	root.get_node("UI").get("hud").call("clear_notes")
+	await _frames(20)
 
 
 ## Ровный карниз ближнего к x дома, не ниже второго этажа и шириной от четырёх клеток: две точки
