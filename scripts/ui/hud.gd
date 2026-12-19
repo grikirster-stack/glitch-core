@@ -488,6 +488,11 @@ const HINT_GIANT_PET: String = "[E] — погладить Большого Му
 const HINT_BALL: String = "[E] — забрать мячик"   # i18n: таблица
 ## Баскетбольный мяч (#1533): то же, только слово своё.
 const HINT_BASKETBALL: String = "[E] — забрать мяч"   # i18n: таблица
+## Финал «Первого рейса» (#1572): глава пройдена, игрок выбрал «Остаться на планете». Целей у главы
+## больше нет — карточка говорит, что дальше, теми же словами, что главное меню под «Играть».
+## Не длиннее шести слов и в переводах: карточка режет по словам (CARD_WORDS).
+const CARD_AFTER_FLIGHT: String = "Дальше — свободная игра в меню"   # i18n: таблица
+const CARD_AFTER_FLIGHT_SUB: String = "Все главы пройдены! Esc — меню"   # i18n: таблица
 const HINT_BELL: String = "[E] — позвонить в колокольчик"   # i18n: таблица
 const HINT_GIANT_FEED: String = "[E] — угостить Большого Мура: помириться"   # i18n: таблица
 ## Коротко: прежняя строка («…Возьми в руку вишню, яблоко или кокос — и E») в плашку не входила.
@@ -1966,10 +1971,24 @@ func _compute_tracker() -> void:
 	_set_card(words, have, need, icon, Game.objective_at())
 
 
+## Глава пройдена, а игра идёт: игрок выбрал «Остаться на планете» (финал «Первого рейса»).
+func after_flight() -> bool:
+	return Game.in_mission() and Game.mission != null and Game.state == Game.State.PLAYING \
+			and int(Game.mission.result) == Mission.Result.WON
+
+
 ## Глава кампании: карточка — первая невыполненная задача. Остальные не перечисляются.
 func _compute_mission() -> void:
 	var m = Game.mission
 	tracker_stage = int(m.stage) + 1
+	if after_flight():
+		# Целей нет — пустую карточку не оставляем: дальше — свободная игра (#1572).
+		tracker_title = "Глава пройдена"   # i18n: нет — строка замера, на экран не идёт
+		tracker_detail = ""
+		mission_lines = []
+		# Картинка — радужное ядро: главная постройка свободной игры.
+		_set_card(CARD_AFTER_FLIGHT, 0, 0, IDs.I.RAINBOW_CORE, Vector2.INF)
+		return
 	# Этап и задачи главы приходят от хоста русскими ключами (Mission.state): переводит показ.
 	tracker_title = tr(String(m.stage_title))
 	var lines: Array[String] = []
@@ -5575,6 +5594,9 @@ func _card_line_text() -> String:
 	if _call_card_active:
 		# Зов — не этап: «6/6» перед ним ни о чём не говорит.
 		return card_text
+	if after_flight():
+		# Глава пройдена: номера этапа у «что дальше» нет.
+		return card_text
 	var st: int = 1
 	var total: int = Game.OBJECTIVE_STAGES
 	if Game.in_mission() and Game.mission != null:
@@ -6799,6 +6821,9 @@ func _draw_card(font: Font) -> void:
 			var counter2: String = String(_lay.get("card_counter", "%d / %d" % [card_have, card_need]))
 			_text_outlined(font, Vector2(tx, r.position.y + 8.0 + float(ft) + 4.0 + float(sf2)),
 					counter2, sf2, C_BIO.lerp(C_LINE, 0.25))
+		elif after_flight():
+			var af := _card_sub_font()
+			_text_outlined(font, Vector2(tx, r.end.y - 5.0), _fit_text(tr(CARD_AFTER_FLIGHT_SUB), af, r.end.x - tx - 8.0), af, C_BIO)
 		elif Game.first_flight():
 			var fs := _card_sub_font()
 			_text_outlined(font, Vector2(tx, r.end.y - 5.0), _fit_text(tr("«журнал» — путевой журнал") if UI.touch_on

@@ -14281,6 +14281,10 @@ msgid "Время главы: %d:%02d"
 msgstr "Tempo do capítulo: %d:%02d"
 
 #: scripts/main.gd
+msgid "Все главы пройдены! Дальше — свободная игра: она в меню."
+msgstr "Todos os capítulos concluídos! Agora — jogo livre: está no menu."
+
+#: scripts/main.gd
 msgid "Выполнено заданий: %d из %d"
 msgstr "Tarefas cumpridas: %d de %d"
 
@@ -16643,6 +16647,10 @@ msgid "Время суток [T]: идёт само → утро → день �
 msgstr "Hora do dia [T]: passa sozinha → manhã → dia → noite"
 
 #: scripts/ui/hud.gd
+msgid "Все главы пройдены! Esc — меню"
+msgstr "Todos os capítulos concluídos! Esc — menu"
+
+#: scripts/ui/hud.gd
 msgid "Выбери грядку · %s у стены"
 msgstr "Escolha o canteiro · %s junto à parede"
 
@@ -16673,6 +16681,10 @@ msgstr "A gôndola está andando… pulo — pular fora"
 #: scripts/ui/hud.gd
 msgid "Грядка растёт под белым лучом"
 msgstr "O canteiro cresce sob raio branco"
+
+#: scripts/ui/hud.gd
+msgid "Дальше — свободная игра в меню"
+msgstr "Agora: Jogo livre no menu"
 
 #: scripts/ui/hud.gd
 msgid "Дальше: дождись суток. Или закрой вторую дверь."

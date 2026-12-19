@@ -14281,6 +14281,10 @@ msgid "Время главы: %d:%02d"
 msgstr "Chapter time: %d:%02d"
 
 #: scripts/main.gd
+msgid "Все главы пройдены! Дальше — свободная игра: она в меню."
+msgstr "All chapters complete! Next up — free play: it's in the menu."
+
+#: scripts/main.gd
 msgid "Выполнено заданий: %d из %d"
 msgstr "Tasks done: %d of %d"
 
@@ -16643,6 +16647,10 @@ msgid "Время суток [T]: идёт само → утро → день �
 msgstr "Time of day [T]: runs by itself → morning → day → night"
 
 #: scripts/ui/hud.gd
+msgid "Все главы пройдены! Esc — меню"
+msgstr "All chapters complete! Esc — menu"
+
+#: scripts/ui/hud.gd
 msgid "Выбери грядку · %s у стены"
 msgstr "Pick the spore bed · %s by the wall"
 
@@ -16673,6 +16681,10 @@ msgstr "The gondola is moving… jump — jump out"
 #: scripts/ui/hud.gd
 msgid "Грядка растёт под белым лучом"
 msgstr "The bed grows under a white beam"
+
+#: scripts/ui/hud.gd
+msgid "Дальше — свободная игра в меню"
+msgstr "Next: Free Play in the menu"
 
 #: scripts/ui/hud.gd
 msgid "Дальше: дождись суток. Или закрой вторую дверь."
