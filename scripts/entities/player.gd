@@ -3117,6 +3117,13 @@ func _fly(dt: float, move_dir: float, sprint: bool) -> void:
 		facing = 1 if move_dir > 0.0 else -1
 	var res: Dictionary = World.move_hero(global_position, vel * dt, body, false)
 	global_position = res["position"]
+	# Верхний край мира — потолок полёта птички и мастерской (#1123): выше камера не идёт
+	# (limit_top = 0). Птичка за 20 с поднималась на 250 клеток, пропадала из кадра, а после
+	# пера ещё полминуты опускалась невидимкой. В доме карта поверх мира — там края нет.
+	var ceil_y: float = fly_ceiling()
+	if house == null and global_position.y < ceil_y:
+		global_position.y = ceil_y
+		vel.y = maxf(vel.y, 0.0)
 	var landed: bool = bool(res["hit_y"]) and vel.y > 0.0
 	if res["hit_x"]:
 		vel.x = 0.0
@@ -3132,6 +3139,12 @@ func _fly(dt: float, move_dir: float, sprint: bool) -> void:
 	if landed and down and not is_bird():
 		on_ground = true
 		set_flying(false)
+
+
+## Выше этой высоты (середина тела, px мира) полёт не поднимает: Balance.FLY_TOP клеток под
+## верхним краем мира — там котик ещё в кадре.
+func fly_ceiling() -> float:
+	return Balance.FLY_TOP * float(World.TILE) + body.y * 0.5
 
 
 # --- Вода (хотелка ребёнка: «продумать плавание и дыхание под водой»).
