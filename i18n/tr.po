@@ -12052,6 +12052,10 @@ msgid "[E] — ракета в пути, вернётся на рассвете"
 msgstr "[E] — roket yolda, şafakta döner"
 
 #: scripts/machines/mail_pad.gd
+msgid "Зелье варят в котле: рецепт этого края уже найден."
+msgstr "İksirler kazanda kaynatılır: bu diyarın tarifi zaten bulundu."
+
+#: scripts/machines/mail_pad.gd
 msgid "И ещё пришлют из его излишков: %s × %d."
 msgstr "Komşu fazlasından da gönderecek: %s × %d."
 

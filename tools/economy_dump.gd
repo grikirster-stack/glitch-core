@@ -162,12 +162,15 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			# Почтовая ракета (docs/workers.md § 5): что просят края в каждом мире-источнике
 			# ([кому, предмет, сколько, рыбок]), топливо, спрос и доверие; что могут попросить
 			# почтой настоящие миры созвездия ([предмет, сколько в заказе, рыбок], ADR-009 § 7);
-			# обмен излишками — какую долю рыбок платят излишком и с какой точностью цены (#1078).
+			# обмен излишками — какую долю рыбок платят излишком и с какой точностью цены (#1078);
+			# заказ зелья края (ADR-029 § 20): раз в сколько дней, сколько зелий и рыбок.
 			"mail": {"goods": _mail_goods(ik), "orders": Balance.MAIL_ORDERS, "fuel": Balance.MAIL_FUEL,
 				"fuel_item": String(ik[IDs.I.COAL]), "drop": Balance.MAIL_DEMAND_DROP, "rise": Balance.MAIL_DEMAND_RISE,
 				"min": Balance.MAIL_DEMAND_MIN, "max": Balance.MAIL_DEMAND_MAX, "trust": Balance.MAIL_TRUST,
 				"trust_k": Balance.MAIL_TRUST_K, "world_goods": _world_goods(ik),
-				"barter_share": Mail.BARTER_SHARE, "barter_slack": Mail.BARTER_SLACK},
+				"barter_share": Mail.BARTER_SHARE, "barter_slack": Mail.BARTER_SLACK,
+				"potion_order": {"every": Balance.MAIL_POTION_EVERY, "count": Balance.MAIL_POTION_COUNT,
+					"fish": Balance.MAIL_POTION_FISH}},
 			# Лавки Города котиков (docs/city.md, ADR-020): товары прилавков ([предмет, сколько,
 			# рыбок]), редкости раз в rare_every смен (§ 6), во сколько раз лавка дороже труда и
 			# дороже перепродажи.
