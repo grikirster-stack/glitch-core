@@ -673,6 +673,9 @@ func _dark_mouth(ppos: Vector2, flee: float) -> Vector2i:
 ## На длинной вертикали путь к спавну может исчезнуть — повторная проверка
 ## в _echo_pos_with_path, не здесь.
 func _dark_step(vent: Vector2i, hero: Vector2i, flee: float) -> Vector2i:
+	# Герой вне мира (над верхним краем): пути к нему нет, а A* на каждую клетку пишет ошибку.
+	if not World.in_bounds(hero.x, hero.y):
+		return Vector2i(-1, -1)
 	var seen: Dictionary = {}
 	var q: Array[Vector2i] = [vent]
 	seen[vent] = true
@@ -988,8 +991,10 @@ func pick_vent(ppos: Vector2, kind: String = "", reach: bool = false) -> Vector2
 	# Бросок — до отбора по пути: ГСЧ директора тратится как прежде, и стаи, тени и
 	# остальные броски ночи не сдвигаются (замер night_siege_3, сид 4242).
 	var roll: float = _rng.randf()
-	if reach:
-		var hero: Vector2i = World.world_to_cell(ppos)
+	var hero: Vector2i = World.world_to_cell(ppos)
+	# Герой над верхним краем мира (взлетел на элитрах): пути до него A* не считает —
+	# тёмная вентиляция, как раньше, а не пещера на другом краю мира.
+	if reach and World.in_bounds(hero.x, hero.y):
 		var open: Array[Vector2i] = []
 		for v in vents:
 			if _echo_stands(v, hero):
