@@ -5,6 +5,9 @@ const AMBER := Color("#ffd178")
 const LIGHT := Color("#88e4d1")
 const WOOD := Color("#b18062")
 const INK := Color("#3a3640")
+const WOOD_DARK := Color("#7a5644")
+const PAPER := Color("#efdab0")
+const STONE_DARK := Color("#5f6b78")
 ## Трое из Снега в порядке отряда: Уголёк, Ива, Тиша.
 const CREW := ["ember","iva","tisha"]
 
@@ -237,6 +240,21 @@ func _prop(key: String, kind: String) -> void:
 			return
 		if key == "reply":
 			kind = "scope"
+	# Глава 3 (#1497): у станции то, о чём она говорит, как в окне станции, — а не ящик и табличка.
+	if mission.chapter == 3:
+		match key:
+			"order":
+				_board()
+				return
+			"timber":
+				_canopy(mission.found.has(key))
+				return
+			"gate":
+				_gate(mission.found.has(key))
+				return
+			"tracks":
+				_shelf()
+				return
 	if kind == "cat":
 		if key in CREW and not mission.runners.is_empty(): return
 		if not _played_by_villager(key): _cat(mission.look_of(key))
@@ -271,6 +289,52 @@ func _prop(key: String, kind: String) -> void:
 		draw_rect(Rect2(-2,-10,4,17),WOOD)
 		draw_rect(Rect2(-9,-14,18,10),INK)
 		draw_line(Vector2(-6,-9),Vector2(5,-9),LIGHT,1)
+
+
+## Доска заказов на двух столбиках, на ней три листка — заказы с кнопок окна.
+func _board() -> void:
+	draw_rect(Rect2(-14,-4,3,12),WOOD_DARK)
+	draw_rect(Rect2(11,-4,3,12),WOOD_DARK)
+	draw_rect(Rect2(-17,-19,34,16),WOOD)
+	draw_rect(Rect2(-17,-19,34,16),INK,false,1)
+	for i in 3:
+		draw_rect(Rect2(-14+i*10,-17,8,11),PAPER)
+		draw_rect(Rect2(-11+i*10,-18,2,2),Color("#d0574e"))
+
+
+## Навес на двух столбах; под ним две балки, пока их не взяли.
+func _canopy(taken: bool) -> void:
+	draw_line(Vector2(-15,8),Vector2(-15,-15),WOOD_DARK,2)
+	draw_line(Vector2(15,8),Vector2(15,-11),WOOD_DARK,2)
+	draw_colored_polygon(PackedVector2Array([Vector2(-19,-18),Vector2(19,-13),Vector2(19,-10),Vector2(-19,-15)]),Color("#6a4f3f"))
+	if taken: return
+	for row in 2:
+		var beam := Rect2(-12+row*2,3-row*4,24-row*4,4)
+		draw_rect(beam,WOOD)
+		draw_rect(beam,INK,false,1)
+
+
+## Ворота в каменной стене: решётка опущена, пока воду не спустили; открыли — поднята.
+func _gate(open: bool) -> void:
+	draw_rect(Rect2(-18,-16,36,24),STONE_DARK)
+	draw_line(Vector2(-18,-8),Vector2(18,-8),INK,1)
+	draw_line(Vector2(-18,0),Vector2(18,0),INK,1)
+	draw_rect(Rect2(-8,-10,16,18),Color("#1f2733"))
+	var low := -6.0 if open else 8.0
+	for i in 4:
+		draw_line(Vector2(-6+i*4,-10),Vector2(-6+i*4,low),AMBER,2)
+	draw_line(Vector2(-8,low-3),Vector2(8,low-3),AMBER,2)
+
+
+## Пустая полка на кронштейнах, и от неё по земле уходит след колёс.
+func _shelf() -> void:
+	draw_rect(Rect2(-18,-12,16,3),WOOD)
+	draw_line(Vector2(-16,-9),Vector2(-13,-5),WOOD_DARK,2)
+	draw_line(Vector2(-6,-9),Vector2(-3,-5),WOOD_DARK,2)
+	for i in 4:
+		var x := -2.0+i*6.0
+		draw_line(Vector2(x,5),Vector2(x+4,5),Color("#3a2e2a"),2)
+		draw_line(Vector2(x+2,8),Vector2(x+6,8),Color("#3a2e2a"),2)
 
 
 ## Печка почты Снега: чугунная, с трубой в стену; разожгли — за дверцей огонь.

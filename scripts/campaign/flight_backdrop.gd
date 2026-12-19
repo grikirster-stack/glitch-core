@@ -1,4 +1,6 @@
 extends Node2D
+## Здания глав «Первого рейса» за клетками мира. Глава 3 — ангар у площадки погрузки, а в нём
+## котолёт с открытым люком трюма, пока его грузят (#1497).
 ## Здания главы 5 «Трое на перевале» (#1495): почта Снега — дом с двумя трубами и тремя
 ## окнами, как на открытке Уголька и в телескопе с маяка, — и старый маяк, заметённый до
 ## первого окна. Раньше станции стояли на голом снегу табличками: «Маяк светит!» — а маяка нет.
@@ -41,6 +43,14 @@ const TOWER_RED := Color("#c4453c")
 const LAMP_OFF := Color("#4a4f5c")
 const LAMP_ON := Color("#ffe08a")
 const BEAM := Color(1.0, 0.92, 0.55, 0.2)
+## Ангар главы 3: стены из профлиста, крыша, балки.
+const HANGAR_WALL := Color("#4c5a6b")
+const HANGAR_SEAM := Color("#3e4a5a")
+const HANGAR_ROOF := Color("#9e5a52")
+const HANGAR_BEAM := Color("#5a4f56")
+## Ангар: ряды стен над полом и крыши над стенами (под ним расчищено 12 рядов воздуха).
+const HANGAR_WALL_ROWS := 8
+const HANGAR_ROOF_ROWS := 3
 
 
 func _ready() -> void:
@@ -50,7 +60,7 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	age += dt
-	if active():
+	if active() or hangar_active():
 		queue_redraw()
 
 
@@ -119,11 +129,75 @@ func lantern_rect() -> Rect2:
 	return Rect2(cx - LANTERN_W * 0.5, floor_y - LANTERN_H, LANTERN_W, LANTERN_H)
 
 
+## Глава 3: ангар стоит на площадке погрузки котолёта («hull»).
+func hangar_active() -> bool:
+	return mission != null and is_instance_valid(mission) and int(mission.chapter) == 3 \
+			and mission.positions.has("hull")
+
+
+## Котолёт в ангаре рисуем сами, пока его грузят. «Загрузи ящики в котолёт» сделано — на этом
+## месте настоящий котолёт (FirstFlight._effect), в него садятся в главе 4.
+func hangar_ship() -> bool:
+	if not hangar_active() or mission.found.has("hull"):
+		return false
+	var v = Game.voyage
+	return v == null or v.rocket_cell != Vector2i(mission.positions["hull"]) or float(v.rocket_build) < 1.0
+
+
+## Ангар в px мира: на расчищенной под него площадке (FirstFlight.build — от pad.x − 5 до
+## pad.x + 8, двенадцать рядов воздуха над каменным полом): стены и крыша.
+func hangar_rect() -> Rect2:
+	var pad: Vector2i = mission.positions["hull"]
+	var top: int = pad.y + 1 - HANGAR_WALL_ROWS - HANGAR_ROOF_ROWS
+	return Rect2(float((pad.x - 5) * World.TILE), float(top * World.TILE), float(14 * World.TILE),
+			float((HANGAR_WALL_ROWS + HANGAR_ROOF_ROWS) * World.TILE))
+
+
+## Балка под крышей ангара, px мира: под ней стоит котолёт.
+func hangar_eave_y() -> float:
+	return hangar_rect().end.y - float(HANGAR_WALL_ROWS * World.TILE)
+
+
+## Где стоит котолёт в ангаре: середина клетки площадки, низ сопла — пол.
+func hangar_ship_foot() -> Vector2:
+	var pad: Vector2i = mission.positions["hull"]
+	return Vector2(float(pad.x * World.TILE) + float(World.TILE) * 0.5, float((pad.y + 1) * World.TILE))
+
+
 func _draw() -> void:
+	if hangar_active():
+		_draw_hangar()
 	if not active():
 		return
 	_draw_tower()
 	_draw_post()
+
+
+func _draw_hangar() -> void:
+	var r: Rect2 = hangar_rect()
+	var floor_y: float = r.end.y
+	var eave_y: float = hangar_eave_y()
+	# Задняя стена — профлист: полосы со швами.
+	draw_rect(Rect2(r.position.x, eave_y, r.size.x, floor_y - eave_y), HANGAR_WALL)
+	var x: float = r.position.x + 6.0
+	while x < r.end.x:
+		draw_line(Vector2(x, eave_y), Vector2(x, floor_y), HANGAR_SEAM, 2.0)
+		x += 12.0
+	# Двускатная крыша с выносом и балка под ней.
+	draw_colored_polygon(PackedVector2Array([Vector2(r.position.x - EAVE, eave_y), Vector2(r.get_center().x, r.position.y),
+			Vector2(r.end.x + EAVE, eave_y)]), HANGAR_ROOF)
+	draw_rect(Rect2(r.position.x - 4.0, eave_y - 2.0, r.size.x + 8.0, 6.0), HANGAR_BEAM)
+	# Столбы по краям проёма.
+	draw_rect(Rect2(r.position.x, eave_y, 8.0, floor_y - eave_y), HANGAR_BEAM)
+	draw_rect(Rect2(r.end.x - 8.0, eave_y, 8.0, floor_y - eave_y), HANGAR_BEAM)
+	# Две лампы под балкой: тёплый свет на стене.
+	for k in 2:
+		var lamp := Vector2(r.position.x + r.size.x * (0.25 if k == 0 else 0.75), eave_y + 10.0)
+		draw_line(Vector2(lamp.x, eave_y + 4.0), lamp, FRAME, 1.0)
+		draw_circle(lamp + Vector2(0.0, 14.0), 16.0, Color(1.0, 0.85, 0.5, 0.12))
+		draw_circle(lamp, 3.0, GLASS_WARM)
+	if hangar_ship():
+		Rocket.paint_hull(self, hangar_ship_foot(), -1.0e9, true)
 
 
 func _draw_post() -> void:
