@@ -124,6 +124,8 @@ var _passers: int = 0
 var logic_tick: int = -1
 ## Сколько тактов сделано (проверки).
 var logic_steps: int = 0
+## Гирлянды (#1525): огоньки бегут по ниткам фонариков в такт логики — от фонариков на луче.
+var garlands: Garlands = Garlands.new()
 var _clocked: Array = []
 ## Больше стольких тактов за кадр не догоняем: часы клиента прыгнули по пакету хоста —
 ## дальше просто идём с нового места.
@@ -150,6 +152,7 @@ func mark_dirty() -> void:
 func clear() -> void:
 	cells.clear()
 	strong_cells.clear()
+	garlands.clear()
 	lit_doors.clear()
 	segments.clear()
 	break_points.clear()
@@ -184,6 +187,8 @@ func clock(game_time: float) -> void:
 		for m in _clocked:
 			if is_instance_valid(m) and not m.is_queued_for_deletion():
 				m.logic_step(logic_tick)
+		# Гирлянды читают луч последнего перестроения — как задержка и защёлка.
+		garlands.step(logic_tick, cells, changed)
 	if logic_tick < want:
 		logic_tick = want
 

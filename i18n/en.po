@@ -7674,6 +7674,10 @@ msgid "Медная ускоряет копку в {pick_1} раза, желез
 msgstr "Copper digs {pick_1} times faster, iron {pick_2}, crystal {pick_3}. Only the best one counts"
 
 #: scripts/core/item_notes.gd
+msgid "Мигалка перед фонариком — бегущие огоньки, кнопка — один огонёк"
+msgstr "A blinker before the lantern gives running lights, a button — a single light"
+
+#: scripts/core/item_notes.gd
 msgid "Миска для лакомств. Червь съедает одно перед каждым рейсом"
 msgstr "A bowl for treats. The worm eats one before every trip"
 
@@ -7826,6 +7830,10 @@ msgid "Повернёшься — повернётся и луч. Что луч 
 msgstr "Turn around and the beam turns too. Whatever it lights up stays open on the map"
 
 #: scripts/core/item_notes.gd
+msgid "Повесь фонарики в ряд вплотную — это одна нитка гирлянды"
+msgstr "Hang lanterns in a row, side by side — that's one string of lights"
+
+#: scripts/core/item_notes.gd
 msgid "Поворачивает луч за угол. Поверни зеркало — луч уйдёт в другую сторону"
 msgstr "Turns a beam around a corner. Turn the mirror to send the beam elsewhere"
 
@@ -7904,6 +7912,10 @@ msgstr "Plant it on grass to grow an apple tree"
 #: scripts/core/item_notes.gd
 msgid "Посади на траву — вырастет ёлочка. А ещё это лакомство для червя"
 msgstr "Plant it on grass to grow a little fir tree. Worms love it as a treat too"
+
+#: scripts/core/item_notes.gd
+msgid "Посвети в фонарик лучом огонька снизу или сверху — огонёк побежит по нитке"
+msgstr "Shine an ember's beam into a lantern from below or above — a light runs along the string"
 
 #: scripts/core/item_notes.gd
 msgid "Поставь ворота на землю: им нужна клетка и две пустые над ней. Открыты в одну сторону"
@@ -8276,6 +8288,10 @@ msgstr "Want a set amount? Put a number in an order box nearby: the lumberjack s
 #: scripts/core/item_notes.gd
 msgid "Хранит 24 стопки вещей. E — открыть. Забрать можно только пустой"
 msgstr "Holds 24 stacks. E opens it. You can pick it up only when it is empty"
+
+#: scripts/core/item_notes.gd
+msgid "Цвет огонька — цвет луча: огонёк, цветное стекло, смеситель"
+msgstr "The light takes the beam's color: ember, colored glass, mixer"
 
 #: scripts/core/item_notes.gd
 msgid "Червь носит сюда груз. E — открыть: внизу окна выбери, что ему носить"

@@ -7667,6 +7667,10 @@ msgid "Медная ускоряет копку в {pick_1} раза, желез
 msgstr "Tembaga mempercepat gali {pick_1} kali, besi {pick_2}, kristal {pick_3}. Hanya yang terbaik"
 
 #: scripts/core/item_notes.gd
+msgid "Мигалка перед фонариком — бегущие огоньки, кнопка — один огонёк"
+msgstr "Lampu kedip di depan lampion — cahaya berlarian, tombol — satu cahaya"
+
+#: scripts/core/item_notes.gd
 msgid "Миска для лакомств. Червь съедает одно перед каждым рейсом"
 msgstr "Mangkuk camilan. Cacing makan satu sebelum tiap perjalanan"
 
@@ -7819,6 +7823,10 @@ msgid "Повернёшься — повернётся и луч. Что луч 
 msgstr "Berbalik — sinarnya ikut berbalik. Yang tersorot tetap terbuka di peta"
 
 #: scripts/core/item_notes.gd
+msgid "Повесь фонарики в ряд вплотную — это одна нитка гирлянды"
+msgstr "Gantung lampion berjajar rapat — itu satu untaian lampu"
+
+#: scripts/core/item_notes.gd
 msgid "Поворачивает луч за угол. Поверни зеркало — луч уйдёт в другую сторону"
 msgstr "Membelokkan sinar di sudut. Putar cermin — sinar ke arah lain"
 
@@ -7897,6 +7905,10 @@ msgstr "Tanam di rumput — tumbuh pohon apel"
 #: scripts/core/item_notes.gd
 msgid "Посади на траву — вырастет ёлочка. А ещё это лакомство для червя"
 msgstr "Tanam di rumput — tumbuh cemara kecil. Juga camilan untuk cacing"
+
+#: scripts/core/item_notes.gd
+msgid "Посвети в фонарик лучом огонька снизу или сверху — огонёк побежит по нитке"
+msgstr "Sorotkan sinar bara ke lampion dari bawah atau atas — cahaya berlari di untaian"
 
 #: scripts/core/item_notes.gd
 msgid "Поставь ворота на землю: им нужна клетка и две пустые над ней. Открыты в одну сторону"
@@ -8269,6 +8281,10 @@ msgstr "Mau jumlah tertentu? Tulis angka di kotak pesanan dekat sini: penebang b
 #: scripts/core/item_notes.gd
 msgid "Хранит 24 стопки вещей. E — открыть. Забрать можно только пустой"
 msgstr "Menyimpan 24 tumpuk barang. E — buka. Hanya bisa diambil saat kosong"
+
+#: scripts/core/item_notes.gd
+msgid "Цвет огонька — цвет луча: огонёк, цветное стекло, смеситель"
+msgstr "Warna cahaya sama dengan warna sinar: bara, kaca warna, pencampur"
 
 #: scripts/core/item_notes.gd
 msgid "Червь носит сюда груз. E — открыть: внизу окна выбери, что ему носить"
