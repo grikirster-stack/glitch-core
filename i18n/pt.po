@@ -1051,6 +1051,10 @@ msgid "Зелёная"
 msgstr "Verde"
 
 #: scripts/autoload/game.gd
+msgid "Кнопка «меню» → «Навыки котика»"
+msgstr "Botão “menu” → “Habilidades do gatinho”"
+
+#: scripts/autoload/game.gd
 msgid "Кот в ядре. Ему нужен луч — %d с."
 msgstr "O gato está no núcleo. Precisa de um raio — %d s."
 
@@ -1160,10 +1164,6 @@ msgstr "SOBREVIVA À NOITE"
 #: scripts/autoload/game.gd
 msgid "ПОСТАВЬ ГОРЕЛКУ"
 msgstr "COLOQUE UM QUEIMADOR"
-
-#: scripts/autoload/game.gd
-msgid "Пауза → «Навыки котика»"
-msgstr "Pausa → “Habilidades do gatinho”"
 
 #: scripts/autoload/game.gd
 msgid "Положи уголь в горелку"
@@ -16256,6 +16256,10 @@ msgid "(«журнал» → "
 msgstr "(“diário” → "
 
 #: scripts/ui/hud.gd
+msgid "(«меню» → «Навыки котика»)"
+msgstr "(“menu” → “Habilidades do gatinho”)"
+
+#: scripts/ui/hud.gd
 msgid "(ПКМ поворачивает)"
 msgstr "(clique direito gira)"
 
@@ -16266,6 +16270,10 @@ msgstr "(clique direito — direção)"
 #: scripts/ui/hud.gd
 msgid "(куда — тап в режиме «строить»)"
 msgstr "(direção — toque no modo “construir”)"
+
+#: scripts/ui/hud.gd
+msgid "(пауза → «Навыки котика»)"
+msgstr "(pausa → “Habilidades do gatinho”)"
 
 #: scripts/ui/hud.gd
 msgid "(поворачивает тап в режиме «строить»)"

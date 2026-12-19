@@ -2324,7 +2324,7 @@ func fish_local(n: int, key: String = "", serial: int = 0) -> bool:
 	var cheap: int = Skills.cheapest_next(Skills.load_profile(), WormPets.trips_of(local_player))
 	if cheap > 0 and total >= cheap and _skill_hint_day != day_number:
 		_skill_hint_day = day_number
-		notify(Tr.pack("Рыбок хватает на навык котика! %s", [Tr.word("Пауза → «Навыки котика»") if UI.touch_on
+		notify(Tr.pack("Рыбок хватает на навык котика! %s", [Tr.word("Кнопка «меню» → «Навыки котика»") if UI.touch_on
 				else Tr.word("[K] — навыки котика")]), Color(1.0, 0.9, 0.55))
 	return true
 
