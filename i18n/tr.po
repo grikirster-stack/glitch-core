@@ -6176,6 +6176,11 @@ msgstr "Hadi inşa edelim!"
 msgid "Другое"
 msgstr "Başka bir şey"
 
+#. готовая фраза чата детской игры — коротко, как на кнопке
+#: scripts/core/chat_rules.gd
+msgid "Есть руда!"
+msgstr "Cevher buldum!"
+
 #: scripts/core/chat_rules.gd
 msgid "Жалоб слишком много. Подожди немного"
 msgstr "Çok fazla şikâyet. Biraz bekle"
@@ -6245,14 +6250,14 @@ msgstr "Şu an sözlerin mırlama olarak duyuluyor. Hazır cümleler her zamanki
 msgid "Слишком много запрещённых слов. Пять минут твои слова будут мурчанием"
 msgstr "Çok fazla yasak söz. Beş dakika boyunca sözlerin mırlama olacak"
 
+#: scripts/core/chat_rules.gd
+msgid "Спасибо за помощь. Мы посмотрим"
+msgstr "Söylediğin için teşekkürler. Bakacağız"
+
 #. готовая фраза чата детской игры — коротко, как на кнопке
 #: scripts/core/chat_rules.gd
 msgid "Спасибо!"
 msgstr "Teşekkürler!"
-
-#: scripts/core/chat_rules.gd
-msgid "Спасибо, что сказал. Мы посмотрим"
-msgstr "Söylediğin için teşekkürler. Bakacağız"
 
 #: scripts/core/chat_rules.gd
 msgid "Чат в этой игре выключен"
@@ -6261,11 +6266,6 @@ msgstr "Bu oyunda sohbet kapalı"
 #: scripts/core/chat_rules.gd
 msgid "Это уже было в чате — подожди немного"
 msgstr "Bunu zaten söyledin — biraz bekle"
-
-#. готовая фраза чата детской игры — коротко, как на кнопке
-#: scripts/core/chat_rules.gd
-msgid "Я нашёл руду!"
-msgstr "Cevher buldum!"
 
 #. готовая фраза чата детской игры — коротко, как на кнопке
 #: scripts/core/chat_rules.gd
@@ -7686,8 +7686,8 @@ msgid "Нашивки нет — дерево вырастет обычным. �
 msgstr "Arma yok — ağaç sıradan büyür. Terzihane ana menüde"
 
 #: scripts/core/item_notes.gd
-msgid "Не давай упасть: котику скажут, сколько раз подряд он набил. Вдвоём — пасуйте друг другу"
-msgstr "Düşürme: kediye kaç kez art arda sektirdiği söylenir. İkiniz — birbirinize paslaşın"
+msgid "Не роняй: тебе скажут, сколько раз подряд мячик подлетел. Вдвоём — пасуйте друг другу"
+msgstr "Düşürme: sana kaç kez art arda sektirdiğin söylenir. İkiniz — birbirinize paslaşın"
 
 #: scripts/core/item_notes.gd
 msgid "Ниндзя расколдуют две звёздочки. Отбитая взмахом — по-прежнему с одной"
@@ -9117,7 +9117,7 @@ msgid "Мяу-мяу! Хорошего дня!"
 msgstr "Miyav-miyav! İyi günler!"
 
 #: scripts/entities/city_cat.gd
-msgid "Ого, ты по карнизам залез? Ловко!"
+msgid "Ого, по карнизам — и на балкон? Ловко!"
 msgstr "Vay, saçaklardan mı tırmandın? Ne çevik!"
 
 #: scripts/entities/city_cat.gd
@@ -10203,12 +10203,12 @@ msgid "Мур-р… Котик уснул на лежанке. Проснуть�
 msgstr "Mırr… Kedi yatağında uyudu. Uyanmak için — %s"
 
 #: scripts/entities/player.gd
-msgid "Мягкие подушечки: с %d клеток — и ни царапинки!"
-msgstr "Yumuşak Patiler: %d kareden düştün ve incinmedin!"
+msgid "Мягкая посадка на склон с %d клеток — вот это прыжок!"
+msgstr "%d kareden yokuşa yumuşak iniş — ne atlayış!"
 
 #: scripts/entities/player.gd
-msgid "Мягко сел на склон с %d клеток — как настоящий прыгун!"
-msgstr "%d kareden yokuşa yumuşak indin — gerçek atlayıcı gibi!"
+msgid "Мягкие подушечки: с %d клеток — и ни царапинки!"
+msgstr "Yumuşak Patiler: %d kareden düştün ve incinmedin!"
 
 #: scripts/entities/player.gd
 msgid "На могилке %s уже полно цветов."
@@ -14232,7 +14232,7 @@ msgid "игра с паролем — нужна новая версия"
 msgstr "şifreli oyun — yeni sürüm gerek"
 
 #: scripts/net/links.gd
-msgid "{who} прилетел из мира «{world}»!"
+msgid "Гость из мира «{world}»: {who}!"
 msgstr "{who}, “{world}” dünyasından uçarak geldi!"
 
 #: scripts/net/links.gd
@@ -15142,7 +15142,7 @@ msgid "бежать: нажмёшь — бежит, ещё раз — идёт"
 msgstr "koş: bastın — koşar, bir daha — yürür"
 
 #: scripts/ui/controls_help.gd
-msgid "бежать; остановился — снова идёт"
+msgid "бежать; остановишься — снова идёт"
 msgstr "koş; durunca yine yürür"
 
 #: scripts/ui/controls_help.gd
@@ -17465,7 +17465,7 @@ msgid "Забрать своё"
 msgstr "Benimkini al"
 
 #: scripts/ui/inventory_panel.gd
-msgid "Забрать своё: что положил сам, пока сосед не пустил это в дело, и свои блоки, которые он снял со своих построек."
+msgid "Забрать своё: положенное тобой, пока сосед не пустил это в дело, и твои блоки, которые он снял со своих построек."
 msgstr "Benimkini al: komşu kullanmadıysa kendi koyduğun, bir de komşunun yapılarından söktüğü kendi blokların."
 
 #: scripts/ui/inventory_panel.gd
@@ -22645,6 +22645,10 @@ msgid "Вот это котёнок! Держи гостинец."
 msgstr "Yavru kedi dediğin böyle olur! Al bakalım, sana bir hediye."
 
 #: scripts/world/village.gd
+msgid "Вот это разведка! Держи находку."
+msgstr "Ne keşif ama! Al, bir buluntu."
+
+#: scripts/world/village.gd
 msgid "Звёздочка-звездочёт"
 msgstr "Astronom Yıldızcık"
 
@@ -22653,8 +22657,8 @@ msgid "Звёзды говорят: ты молодец! Держи."
 msgstr "Yıldızlar diyor ki: aferin sana! Al."
 
 #: scripts/world/village.gd
-msgid "Искорка дома! Мур-спасибо: звёзды говорят, что ты герой."
-msgstr "Kıvılcım evde! Mır-teşekkürler: yıldızlar senin bir kahraman olduğunu söylüyor."
+msgid "Искорка дома! Мур-спасибо: звёзды тобой гордятся."
+msgstr "Kıvılcım evde! Mır-teşekkürler: yıldızlar seninle gurur duyuyor."
 
 #: scripts/world/village.gd
 msgid "Клац! Гвоздик опять на крыше — и ни туда ни сюда. Снимешь его?"
@@ -22701,7 +22705,7 @@ msgid "Мур, внучек! В Городе праздник — испеки �
 msgstr "Mır, yavrum! Şehirde bayram var — kirazlı turta pişir! Un başaktan, yumurta püflerin yuvalarında, kiraz sakuralarda, fırın kömürle yanar."
 
 #: scripts/world/village.gd
-msgid "Мур-мур, какая ты умница! Вот тебе из сада."
+msgid "Мур-мур, умница! Вот тебе из сада."
 msgstr "Mır-mır, ne akıllısın sen! Al, bahçemden."
 
 #: scripts/world/village.gd
@@ -22824,10 +22828,6 @@ msgstr "Teleskoba patiyle dokunma — ayarı bozarsın!"
 #: scripts/world/village.gd
 msgid "Тс-с! Я хожу в пещеры, где светятся кристаллы."
 msgstr "Şşş! Ben kristallerin parladığı mağaralara giderim."
-
-#: scripts/world/village.gd
-msgid "Ты настоящий разведчик! Держи находку."
-msgstr "Sen gerçek bir kâşifsin! Al, bir buluntu."
 
 #: scripts/world/village.gd
 msgid "Уголёк-разведчик"

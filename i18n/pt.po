@@ -6176,6 +6176,11 @@ msgstr "Vamos construir!"
 msgid "Другое"
 msgstr "Outra coisa"
 
+#. готовая фраза чата детской игры — коротко, как на кнопке
+#: scripts/core/chat_rules.gd
+msgid "Есть руда!"
+msgstr "Achei minério!"
+
 #: scripts/core/chat_rules.gd
 msgid "Жалоб слишком много. Подожди немного"
 msgstr "Denúncias demais. Espere um pouco"
@@ -6245,14 +6250,14 @@ msgstr "Agora suas palavras saem como ronrom. As frases prontas funcionam como s
 msgid "Слишком много запрещённых слов. Пять минут твои слова будут мурчанием"
 msgstr "Palavras proibidas demais. Por cinco minutos suas palavras vão sair como ronrom"
 
+#: scripts/core/chat_rules.gd
+msgid "Спасибо за помощь. Мы посмотрим"
+msgstr "Que bom que você contou. Vamos verificar"
+
 #. готовая фраза чата детской игры — коротко, как на кнопке
 #: scripts/core/chat_rules.gd
 msgid "Спасибо!"
 msgstr "Valeu!"
-
-#: scripts/core/chat_rules.gd
-msgid "Спасибо, что сказал. Мы посмотрим"
-msgstr "Que bom que você contou. Vamos verificar"
 
 #: scripts/core/chat_rules.gd
 msgid "Чат в этой игре выключен"
@@ -6261,11 +6266,6 @@ msgstr "O chat está desligado neste jogo"
 #: scripts/core/chat_rules.gd
 msgid "Это уже было в чате — подожди немного"
 msgstr "Você já disse isso — espere um pouco"
-
-#. готовая фраза чата детской игры — коротко, как на кнопке
-#: scripts/core/chat_rules.gd
-msgid "Я нашёл руду!"
-msgstr "Achei minério!"
 
 #. готовая фраза чата детской игры — коротко, как на кнопке
 #: scripts/core/chat_rules.gd
@@ -7686,8 +7686,8 @@ msgid "Нашивки нет — дерево вырастет обычным. �
 msgstr "Sem emblema, a árvore cresce normal. O Ateliê fica no menu principal"
 
 #: scripts/core/item_notes.gd
-msgid "Не давай упасть: котику скажут, сколько раз подряд он набил. Вдвоём — пасуйте друг другу"
-msgstr "Não deixe cair: o gatinho ouve quantas vezes seguidas acertou. Em dois — passem a bola"
+msgid "Не роняй: тебе скажут, сколько раз подряд мячик подлетел. Вдвоём — пасуйте друг другу"
+msgstr "Não deixe cair: você ouve quantas vezes seguidas a bola subiu. Em dois — passem a bola"
 
 #: scripts/core/item_notes.gd
 msgid "Ниндзя расколдуют две звёздочки. Отбитая взмахом — по-прежнему с одной"
@@ -9117,7 +9117,7 @@ msgid "Мяу-мяу! Хорошего дня!"
 msgstr "Miau-miau! Tenha um bom dia!"
 
 #: scripts/entities/city_cat.gd
-msgid "Ого, ты по карнизам залез? Ловко!"
+msgid "Ого, по карнизам — и на балкон? Ловко!"
 msgstr "Uau, você subiu pelas cornijas? Que ágil!"
 
 #: scripts/entities/city_cat.gd
@@ -10203,12 +10203,12 @@ msgid "Мур-р… Котик уснул на лежанке. Проснуть�
 msgstr "Mrr… O gatinho dormiu na caminha. Para acordar — %s"
 
 #: scripts/entities/player.gd
-msgid "Мягкие подушечки: с %d клеток — и ни царапинки!"
-msgstr "Almofadinhas macias: caiu de %d quadrados e não se machucou!"
+msgid "Мягкая посадка на склон с %d клеток — вот это прыжок!"
+msgstr "Pouso macio na encosta de %d quadrados — que salto!"
 
 #: scripts/entities/player.gd
-msgid "Мягко сел на склон с %d клеток — как настоящий прыгун!"
-msgstr "Pousou macio na encosta de %d quadrados — como um saltador de verdade!"
+msgid "Мягкие подушечки: с %d клеток — и ни царапинки!"
+msgstr "Almofadinhas macias: caiu de %d quadrados e não se machucou!"
 
 #: scripts/entities/player.gd
 msgid "На могилке %s уже полно цветов."
@@ -14232,7 +14232,7 @@ msgid "игра с паролем — нужна новая версия"
 msgstr "o jogo tem senha — precisa de uma versão mais nova"
 
 #: scripts/net/links.gd
-msgid "{who} прилетел из мира «{world}»!"
+msgid "Гость из мира «{world}»: {who}!"
 msgstr "{who} chegou voando do mundo “{world}”!"
 
 #: scripts/net/links.gd
@@ -15142,7 +15142,7 @@ msgid "бежать: нажмёшь — бежит, ещё раз — идёт"
 msgstr "correr: apertou — corre, de novo — anda"
 
 #: scripts/ui/controls_help.gd
-msgid "бежать; остановился — снова идёт"
+msgid "бежать; остановишься — снова идёт"
 msgstr "correr; parou — volta a andar"
 
 #: scripts/ui/controls_help.gd
@@ -17465,8 +17465,8 @@ msgid "Забрать своё"
 msgstr "Pegar o meu"
 
 #: scripts/ui/inventory_panel.gd
-msgid "Забрать своё: что положил сам, пока сосед не пустил это в дело, и свои блоки, которые он снял со своих построек."
-msgstr "Pegar o meu: o que você mesmo pôs, enquanto o vizinho não usou, e os seus blocos que o vizinho tirou das construções dele."
+msgid "Забрать своё: положенное тобой, пока сосед не пустил это в дело, и твои блоки, которые он снял со своих построек."
+msgstr "Pegar o meu: o que você pôs, enquanto o vizinho não usou, e os seus blocos que o vizinho tirou das construções dele."
 
 #: scripts/ui/inventory_panel.gd
 msgid "Заказ"
@@ -22645,6 +22645,10 @@ msgid "Вот это котёнок! Держи гостинец."
 msgstr "Que filhote! Tome um presentinho."
 
 #: scripts/world/village.gd
+msgid "Вот это разведка! Держи находку."
+msgstr "Que exploração! Tome um achado."
+
+#: scripts/world/village.gd
 msgid "Звёздочка-звездочёт"
 msgstr "Estrelinha, a astrônoma"
 
@@ -22653,8 +22657,8 @@ msgid "Звёзды говорят: ты молодец! Держи."
 msgstr "As estrelas dizem: você mandou bem! Tome."
 
 #: scripts/world/village.gd
-msgid "Искорка дома! Мур-спасибо: звёзды говорят, что ты герой."
-msgstr "A Faisquinha está em casa! Mrr, obrigado: as estrelas dizem que você é um herói."
+msgid "Искорка дома! Мур-спасибо: звёзды тобой гордятся."
+msgstr "A Faisquinha está em casa! Mrr, obrigado: as estrelas têm orgulho de você."
 
 #: scripts/world/village.gd
 msgid "Клац! Гвоздик опять на крыше — и ни туда ни сюда. Снимешь его?"
@@ -22701,7 +22705,7 @@ msgid "Мур, внучек! В Городе праздник — испеки �
 msgstr "Mrr, meu bem! Tem festa na Cidade — asse tortas de cereja! A farinha vem das espigas, os ovos dos ninhos dos bufadores, as cerejas das cerejeiras, e o forno queima carvão."
 
 #: scripts/world/village.gd
-msgid "Мур-мур, какая ты умница! Вот тебе из сада."
+msgid "Мур-мур, умница! Вот тебе из сада."
 msgstr "Mrr-mrr, que esperteza! Tome algo da horta."
 
 #: scripts/world/village.gd
@@ -22824,10 +22828,6 @@ msgstr "Não mexa no telescópio com as patas — vai desfocar!"
 #: scripts/world/village.gd
 msgid "Тс-с! Я хожу в пещеры, где светятся кристаллы."
 msgstr "Psiu! Eu vou a cavernas onde os cristais brilham."
-
-#: scripts/world/village.gd
-msgid "Ты настоящий разведчик! Держи находку."
-msgstr "Você é um explorador de verdade! Tome um achado."
 
 #: scripts/world/village.gd
 msgid "Уголёк-разведчик"

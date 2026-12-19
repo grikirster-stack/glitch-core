@@ -2164,7 +2164,7 @@ func _tooltip_for(t: Dictionary) -> Array:
 			out = _num_tooltip(int(t["i"]) == 1)
 		"take_all":
 			if _neighbour() != null:
-				out.append(_line(tr("Забрать своё: что положил сам, пока сосед не пустил это в дело, и свои блоки, которые он снял со своих построек."),
+				out.append(_line(tr("Забрать своё: положенное тобой, пока сосед не пустил это в дело, и твои блоки, которые он снял со своих построек."),
 						C_TEXT))
 			elif _chest_locked():
 				out.append(_line(_locked_line(), C_WARN))

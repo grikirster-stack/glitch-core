@@ -6176,6 +6176,11 @@ msgstr "Let's build!"
 msgid "Другое"
 msgstr "Something else"
 
+#. готовая фраза чата детской игры — коротко, как на кнопке
+#: scripts/core/chat_rules.gd
+msgid "Есть руда!"
+msgstr "I found ore!"
+
 #: scripts/core/chat_rules.gd
 msgid "Жалоб слишком много. Подожди немного"
 msgstr "That's a lot of reports. Wait a little"
@@ -6245,14 +6250,14 @@ msgstr "Right now your words come out as purring. Ready-made phrases work as usu
 msgid "Слишком много запрещённых слов. Пять минут твои слова будут мурчанием"
 msgstr "Too many words that aren't allowed. For five minutes your words will come out as purring"
 
+#: scripts/core/chat_rules.gd
+msgid "Спасибо за помощь. Мы посмотрим"
+msgstr "Thanks for telling us. We'll look into it"
+
 #. готовая фраза чата детской игры — коротко, как на кнопке
 #: scripts/core/chat_rules.gd
 msgid "Спасибо!"
 msgstr "Thanks!"
-
-#: scripts/core/chat_rules.gd
-msgid "Спасибо, что сказал. Мы посмотрим"
-msgstr "Thanks for telling us. We'll look into it"
 
 #: scripts/core/chat_rules.gd
 msgid "Чат в этой игре выключен"
@@ -6261,11 +6266,6 @@ msgstr "Chat is off in this game"
 #: scripts/core/chat_rules.gd
 msgid "Это уже было в чате — подожди немного"
 msgstr "You already said that — wait a little"
-
-#. готовая фраза чата детской игры — коротко, как на кнопке
-#: scripts/core/chat_rules.gd
-msgid "Я нашёл руду!"
-msgstr "I found ore!"
 
 #. готовая фраза чата детской игры — коротко, как на кнопке
 #: scripts/core/chat_rules.gd
@@ -7686,8 +7686,8 @@ msgid "Нашивки нет — дерево вырастет обычным. �
 msgstr "No patch — the tree grows plain. The Sewing Room is in the main menu"
 
 #: scripts/core/item_notes.gd
-msgid "Не давай упасть: котику скажут, сколько раз подряд он набил. Вдвоём — пасуйте друг другу"
-msgstr "Keep it up: your kitty hears how many in a row. With a friend, pass it back and forth"
+msgid "Не роняй: тебе скажут, сколько раз подряд мячик подлетел. Вдвоём — пасуйте друг другу"
+msgstr "Don't drop it: you'll hear how many in a row. With a friend, pass it back and forth"
 
 #: scripts/core/item_notes.gd
 msgid "Ниндзя расколдуют две звёздочки. Отбитая взмахом — по-прежнему с одной"
@@ -9117,7 +9117,7 @@ msgid "Мяу-мяу! Хорошего дня!"
 msgstr "Meow-meow! Have a nice day!"
 
 #: scripts/entities/city_cat.gd
-msgid "Ого, ты по карнизам залез? Ловко!"
+msgid "Ого, по карнизам — и на балкон? Ловко!"
 msgstr "Wow, you climbed up the ledges? Nimble!"
 
 #: scripts/entities/city_cat.gd
@@ -10203,12 +10203,12 @@ msgid "Мур-р… Котик уснул на лежанке. Проснуть�
 msgstr "Purr… Your kitty fell asleep on the cat bed. To wake up — %s"
 
 #: scripts/entities/player.gd
-msgid "Мягкие подушечки: с %d клеток — и ни царапинки!"
-msgstr "Soft paw pads: fell %d blocks and did not get hurt!"
+msgid "Мягкая посадка на склон с %d клеток — вот это прыжок!"
+msgstr "A soft landing on the slope from %d blocks — what a jump!"
 
 #: scripts/entities/player.gd
-msgid "Мягко сел на склон с %d клеток — как настоящий прыгун!"
-msgstr "A soft landing on the slope from %d blocks — like a real jumper!"
+msgid "Мягкие подушечки: с %d клеток — и ни царапинки!"
+msgstr "Soft paw pads: fell %d blocks and did not get hurt!"
 
 #: scripts/entities/player.gd
 msgid "На могилке %s уже полно цветов."
@@ -14232,7 +14232,7 @@ msgid "игра с паролем — нужна новая версия"
 msgstr "the game has a password — a newer version is needed"
 
 #: scripts/net/links.gd
-msgid "{who} прилетел из мира «{world}»!"
+msgid "Гость из мира «{world}»: {who}!"
 msgstr "{who} flew in from the world “{world}”!"
 
 #: scripts/net/links.gd
@@ -15142,7 +15142,7 @@ msgid "бежать: нажмёшь — бежит, ещё раз — идёт"
 msgstr "run: tap — runs, tap again — walks"
 
 #: scripts/ui/controls_help.gd
-msgid "бежать; остановился — снова идёт"
+msgid "бежать; остановишься — снова идёт"
 msgstr "run; stop — walks again"
 
 #: scripts/ui/controls_help.gd
@@ -17465,7 +17465,7 @@ msgid "Забрать своё"
 msgstr "Take mine"
 
 #: scripts/ui/inventory_panel.gd
-msgid "Забрать своё: что положил сам, пока сосед не пустил это в дело, и свои блоки, которые он снял со своих построек."
+msgid "Забрать своё: положенное тобой, пока сосед не пустил это в дело, и твои блоки, которые он снял со своих построек."
 msgstr "Take mine: what you put in yourself, until the neighbor has used it, and your own blocks the neighbor removed from their buildings."
 
 #: scripts/ui/inventory_panel.gd
@@ -22645,6 +22645,10 @@ msgid "Вот это котёнок! Держи гостинец."
 msgstr "What a kitten! Here's a treat for you."
 
 #: scripts/world/village.gd
+msgid "Вот это разведка! Держи находку."
+msgstr "What a scouting trip! Here's a find for you."
+
+#: scripts/world/village.gd
 msgid "Звёздочка-звездочёт"
 msgstr "Starry the Stargazer"
 
@@ -22653,8 +22657,8 @@ msgid "Звёзды говорят: ты молодец! Держи."
 msgstr "The stars say you did great! Here you go."
 
 #: scripts/world/village.gd
-msgid "Искорка дома! Мур-спасибо: звёзды говорят, что ты герой."
-msgstr "Sparkle is home! Purr-thanks: the stars say you're a hero."
+msgid "Искорка дома! Мур-спасибо: звёзды тобой гордятся."
+msgstr "Sparkle is home! Purr-thanks: the stars are proud of you."
 
 #: scripts/world/village.gd
 msgid "Клац! Гвоздик опять на крыше — и ни туда ни сюда. Снимешь его?"
@@ -22701,7 +22705,7 @@ msgid "Мур, внучек! В Городе праздник — испеки �
 msgstr "Purr, little one! There's a festival in the City — bake cherry pies! Flour comes from wheat, eggs from puffer nests, cherries from sakuras, and the oven burns coal."
 
 #: scripts/world/village.gd
-msgid "Мур-мур, какая ты умница! Вот тебе из сада."
+msgid "Мур-мур, умница! Вот тебе из сада."
 msgstr "Purr-purr, how clever you are! Here's something from the garden."
 
 #: scripts/world/village.gd
@@ -22824,10 +22828,6 @@ msgstr "Paws off the telescope — you'll knock it off target!"
 #: scripts/world/village.gd
 msgid "Тс-с! Я хожу в пещеры, где светятся кристаллы."
 msgstr "Shh! I go to caves where crystals glow."
-
-#: scripts/world/village.gd
-msgid "Ты настоящий разведчик! Держи находку."
-msgstr "You're a real scout! Here's a find for you."
 
 #: scripts/world/village.gd
 msgid "Уголёк-разведчик"

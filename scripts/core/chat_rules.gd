@@ -29,7 +29,7 @@ const MODE_LABELS: PackedStringArray = ["выключен", "только гот
 # TRANSLATORS: готовая фраза чата детской игры — коротко, как на кнопке
 const PHRASES: PackedStringArray = [
 	"Привет!", "Пока!", "Спасибо!", "Да", "Нет", "Иди сюда!", "Я тут!", "Где ты?",
-	"Помоги!", "Тени идут!", "Давай строить!", "Пойдём копать!", "Я нашёл руду!",
+	"Помоги!", "Тени идут!", "Давай строить!", "Пойдём копать!", "Есть руда!",
 	"Нужна еда", "Молодец!", "Мяу!",
 ]
 
@@ -73,7 +73,7 @@ const REPORT_LABELS: PackedStringArray = ["Грубит", "Выспрашива�
 const REPORT_BURST: int = 3
 const REPORT_REFILL_SEC: float = 120.0
 const REPORT_SAME_SEC: float = 300.0
-const NOTE_REPORTED: String = "Спасибо, что сказал. Мы посмотрим"   # i18n: таблица
+const NOTE_REPORTED: String = "Спасибо за помощь. Мы посмотрим"   # i18n: таблица
 const NOTE_REPORT_FAST: String = "Жалоб слишком много. Подожди немного"   # i18n: таблица
 
 
