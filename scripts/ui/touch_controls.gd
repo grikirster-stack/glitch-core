@@ -241,6 +241,9 @@ const X_PULSE_NET: int = 36
 const X_PRESS: int = 6
 const X_AGAIN: int = 20
 var _x_notes: int = 0
+## X шва — про могилку (перенос, Graves): в клетке _x_cell постройки нет, ответ хоста — только
+## его строка; нажатие одно — второе поставило бы могилку обратно, едва она оказалась в лапах.
+var _x_grave: bool = false
 ## «Использовать» (docs/kids-controls.md): палец лёг на вещь с действием E — сундук, дверь,
 ## жителя — или на значок «E» над ней. Это E: одно нажатие за игрока, а на терминале и
 ## ядре — пока держат палец (Player.use_begin / use_end). Сколько раз так было — сценариям.
@@ -862,6 +865,9 @@ func _finger_down(index: int, pos: Vector2) -> bool:
 	# открывается. Землю под такой вещью этот палец не копает и блок в неё не ставит.
 	if _world_finger < 0 and _pinch_a < 0 and _use_tap(index, pos):
 		return false
+	# Могилка в лапах (перенос, Graves): тап по миру ставит её, как постройку.
+	if _world_finger < 0 and _pinch_a < 0 and _grave_tap(index, pos):
+		return false
 	if _world_finger < 0 and _pinch_a < 0:
 		_use_cell = NO_CELL   # новый тап по миру — новый прицел
 		_world_finger = index
@@ -1149,10 +1155,12 @@ func _physics_process(delta: float) -> void:
 		_btn_pulse[id] = maxi(0, int(_btn_pulse[id]) - 1)
 	# Забор плашкой в сети: X шва над клеткой машины — пакет ввода донесёт его до хоста.
 	# Хост ответил — снял машину или сказал, почему нельзя, — второе нажатие не нужно.
-	if _x_pulse > 0 and (not World.machines.has(_x_cell) or (UI.hud != null and UI.hud.notes.size() > _x_notes)):
+	var x_said: bool = UI.hud != null and UI.hud.notes.size() > _x_notes
+	if _x_pulse > 0 and (x_said or (not _x_grave and not World.machines.has(_x_cell))):
 		_x_pulse = 0
 	var x_phase: int = X_PULSE_NET - _x_pulse
-	_keys[KEY_X] = _x_pulse > 0 and (x_phase < X_PRESS or (x_phase >= X_AGAIN and x_phase < X_AGAIN + X_PRESS))
+	var x_again: bool = not _x_grave and x_phase >= X_AGAIN and x_phase < X_AGAIN + X_PRESS
+	_keys[KEY_X] = _x_pulse > 0 and (x_phase < X_PRESS or x_again)
 	if _x_pulse > 0:
 		_x_pulse -= 1
 		_mbtn[MOUSE_BUTTON_LEFT] = false
@@ -1385,17 +1393,52 @@ func _pickup_from_plate() -> void:
 	var p: Player = _player()
 	if p == null or p.dead:
 		return
-	var cell: Vector2i = _plate_cell(p)
+	# Плашка «Забрать: могилка …» (перенос, Graves) — о могилке, а не о постройке рядом.
+	var grave: Vector2i = _grave_plate_cell()
+	var cell: Vector2i = grave if grave != NO_CELL else _plate_cell(p)
 	if cell.x < 0:
 		return
-	# Клиент сети машину сам не снимает (снос — событие хоста): раньше тап по плашке
-	# у него молча ничего не делал. Шлём хосту X над этой клеткой, как с клавиатуры.
+	_x_at(p, cell, grave != NO_CELL)
+
+
+## X над клеткой cell за игрока: свой герой считает сам. Клиент сети машину сам не снимает
+## (снос — событие хоста): раньше тап по плашке у него молча ничего не делал. Шлём хосту X
+## над этой клеткой, как с клавиатуры. grave — X про могилку (_x_grave).
+func _x_at(p: Player, cell: Vector2i, grave: bool) -> void:
 	if p.net_role == Player.NetRole.OWNER:
 		_x_cell = cell
+		_x_grave = grave
 		_x_pulse = X_PULSE_NET
 		_x_notes = UI.hud.notes.size() if UI.hud != null else 0
 		return
 	p._try_pickup(cell)
+
+
+## Клетка могилки, о которой говорит плашка «Забрать: могилка …» (HUD.plate_grave);
+## NO_CELL — плашка не о могилке.
+func _grave_plate_cell() -> Vector2i:
+	var hud: HUD = UI.hud
+	var gi: int = hud.plate_grave() if hud != null and is_instance_valid(hud) else -1
+	var node: Node2D = World.grave_node(gi) if gi >= 0 else null
+	if node == null or not is_instance_valid(node):
+		return NO_CELL
+	return World.world_to_cell(node.global_position + Vector2(0.0, -8.0))
+
+
+## Могилка в лапах (перенос, Graves): тап по миру ставит её у клетки под пальцем — как
+## постройку. Дальше, чем дотягиваются лапы, — герой говорит «Далеко», могилка остаётся в
+## лапах. Землю этот палец не копает и блок не ставит. false — в лапах могилки нет.
+func _grave_tap(index: int, pos: Vector2) -> bool:
+	var p: Player = _player()
+	if p == null or p.dead or World.grave_carried(p.grave_nick()) < 0:
+		return false
+	_fingers[index] = {"kind": "hud", "id": ""}
+	var cell: Vector2i = World.world_to_cell(world_point(pos))
+	if _in_reach(p.global_position, cell):
+		_x_at(p, cell, true)
+	else:
+		p._notify(Player.DENY_FAR, Color(1.0, 0.6, 0.5))
+	return true
 
 
 ## Клетка постройки, которую забирает тап по плашке «Забрать», — та же, о которой плашка

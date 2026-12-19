@@ -2322,6 +2322,15 @@ func add_grave(rec: Dictionary) -> void:
 	send_graves()
 
 
+## Могилки для файла мира: та, что в лапах, пишется на прежнем месте — после загрузки (и
+## перезапуска сервера) её никто не несёт.
+func _graves_to_save() -> Array:
+	var out: Array = graves.duplicate(true)
+	for g in out:
+		(g as Dictionary).erase("lift")
+	return out
+
+
 ## Заменить список (загрузка, снимок, сеть).
 func set_graves(list: Array) -> void:
 	graves.clear()
@@ -2342,13 +2351,65 @@ func grave_flower(i: int) -> bool:
 	return true
 
 
-## Ближайшая могилка в reach от pos (−1 — нет).
+## Могилка, которую несёт герой с ником nick (−1 — никакую). Перенос — Graves, #1528.
+func grave_carried(nick: String) -> int:
+	for i in graves.size():
+		if String(graves[i].get("lift", "")) == nick:
+			return i
+	return -1
+
+
+## Герой с ником nick взял могилку i в лапы (хост).
+func grave_lift(i: int, nick: String) -> void:
+	if i < 0 or i >= graves.size() or nick == "":
+		return
+	graves[i]["lift"] = nick
+	_rebuild_graves()
+	send_graves()
+
+
+## Могилка i встала в клетку c (хост): вид и надпись — по новому месту.
+func grave_put(i: int, c: Vector2i) -> void:
+	if i < 0 or i >= graves.size():
+		return
+	Graves.move_to(graves[i], c)
+	_rebuild_graves()
+	send_graves()
+
+
+## Герой с ником nick упал или ушёл из игры с могилкой в лапах: она встаёт у точки pos, а
+## поставить там некуда — остаётся на прежнем месте (хост).
+func grave_drop(nick: String, pos: Vector2) -> void:
+	var i: int = grave_carried(nick)
+	if i < 0:
+		return
+	var c: Vector2i = Graves.ground_at(world_to_cell(pos))
+	if c.x < 0:
+		graves[i].erase("lift")
+		_rebuild_graves()
+		send_graves()
+		return
+	grave_put(i, c)
+
+
+## Могилку rec нести некому — героя с таким ником в игре нет (сменил ник посреди игры): она
+## снова стоит на своём месте (хост). Зовёт сама могилка (Grave._follow).
+func grave_orphan(rec: Dictionary) -> void:
+	for i in graves.size():
+		if is_same(graves[i], rec):
+			graves[i].erase("lift")
+			_rebuild_graves()
+			send_graves()
+			return
+
+
+## Ближайшая могилка в reach от pos (−1 — нет). Могилка в лапах — не в счёт.
 func grave_near(pos: Vector2, reach: float) -> int:
 	var best: int = -1
 	var best_d: float = reach
 	for i in _grave_nodes.size():
 		var n = _grave_nodes[i]
-		if not is_instance_valid(n):
+		if not is_instance_valid(n) or (i < graves.size() and graves[i].has("lift")):
 			continue
 		var d: float = (n as Node2D).global_position.distance_to(pos)
 		if d < best_d:
@@ -6239,7 +6300,7 @@ func save_state() -> Dictionary:
 		# Обшивка (#312): только ненулевые клетки. Старый файл поля не имеет — пусто.
 		"sheath": sheath_save(),
 		# Могилки героев (Graves): старый файл — без них.
-		"graves": graves.duplicate(true),
+		"graves": _graves_to_save(),
 		# Фонтан желаний: цветы в чаше. Старый файл — пусто.
 		"fountain_flowers": fountain_flowers,
 		# Канатка: канаты и гондолы. Старый файл — пусто.

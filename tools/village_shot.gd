@@ -18,7 +18,8 @@ var _zoom: float = 3.0
 ## --find=ski_roof (с --biome=snow); росток, юное дерево и взрослое: --find=young_tree; ящик
 ## «Трюм» в кабине котолёта с грузом в отсеке (созвездие с соседом): --find=cabin_hold; доска
 ## почты с заказом мира созвездия и обменом излишками: --find=mail_barter; очередь прилавка у
-## стены и ступеньки (покупатели идут по полу): --find=stall_lane.
+## стены и ступеньки (покупатели идут по полу): --find=stall_lane; котик несёт могилку в лапах
+## (перенос, #1528): --find=grave_move.
 var _find: String = ""
 ## Строки уведомлений, которые кадр показывает уже после того, как убрал строки загрузки.
 var _notes_after: Array = []
@@ -541,6 +542,25 @@ func _run() -> void:
 					(p as Node2D).visible = false
 			var mid3: int = sp3.x + 24 + (kinds.size() * 3) / 2
 			target = world.cell_to_world(Vector2i(mid3, int(world.surface[mid3]) - 2))
+		elif _find == "grave_move":
+			# Могилку можно перенести (#1528, docs/cats.md): котик несёт свою могилку в лапах над
+			# головой, рядом стоит чужая; плашка говорит, как поставить.
+			var sp4: Vector2i = world.world_to_cell(world.get("spawn_point"))
+			var gx4: int = sp4.x + 26
+			var who4: String = String(player.call("grave_nick"))
+			world.call("set_graves", [
+				{"x": gx4 + 2, "y": int(world.surface[gx4 + 2]) - 1, "nick": "Мятка", "coat": 5, "day": 3, "cause": "fall",
+						"kind": "meadow", "seed": 8777, "flowers": 2, "life": 1, "depth": 0},
+				{"x": gx4 - 3, "y": int(world.surface[gx4 - 3]) - 1, "nick": who4, "coat": 0, "day": 2, "cause": "",
+						"kind": "meadow", "seed": 1000, "flowers": 1, "life": 2, "depth": 0, "lift": who4},
+			])
+			for p in world.get("plants"):
+				var gpx4: float = (p as Node2D).global_position.x
+				if gpx4 > float((gx4 - 8) * 16) and gpx4 < float((gx4 + 8) * 16):
+					(p as Node2D).visible = false
+			player.global_position = Vector2(float(gx4 * 16) + 8.0, float(int(world.surface[gx4]) * 16) - 11.5)
+			player.set("facing", 1)
+			target = player.global_position + Vector2(0.0, -20.0)
 		elif _find == "blocks":
 			# Сверка блоков: у лагеря — по столбику 2×3 каждого блока, который ставит игрок
 			# (все "tile:" предметы), над ровной землёй; под ними — земля мира.
@@ -1134,7 +1154,7 @@ func _run() -> void:
 		if target.is_finite() and _find != "sleep" and _find != "bakery_in" and not _find.begins_with("ski") and _find != "lift" \
 				and _find != "worm_pet" and _find != "worm_raid" and not _find.begins_with("stall") \
 				and _find != "fishing" and _find != "pond_stock" and not _find.begins_with("mail") and _find != "workbench" and _find != "guard" and _find != "pail_raid" \
-				and not _find.begins_with("order_") and _find != "young_tree":   # герой поставлен сам
+				and not _find.begins_with("order_") and _find != "young_tree" and _find != "grave_move":   # герой поставлен сам
 			player.global_position = target + Vector2(30.0, 0.0)
 		if target.is_finite():
 			world.reveal_around(world.world_to_cell(target), 30)

@@ -10279,6 +10279,18 @@ msgid "Метка базы перенесена на этот сундук."
 msgstr "Penanda markas dipindah ke peti ini."
 
 #: scripts/entities/player.gd
+msgid "Могилка %s в лапах: [X] у земли — поставить на новое место"
+msgstr "Makam %s ada di cakarmu: [X] di dekat tanah — pasang di tempat baru"
+
+#: scripts/entities/player.gd
+msgid "Могилка %s в лапах: тапни по земле — поставить на новое место"
+msgstr "Makam %s ada di cakarmu: ketuk tanah — pasang di tempat baru"
+
+#: scripts/entities/player.gd
+msgid "Могилка %s встала на новое место"
+msgstr "Makam %s kini berdiri di tempat baru"
+
+#: scripts/entities/player.gd
 msgid "Мох Мурграда мягкий — и ни царапинки!"
 msgstr "Lumut Murgrad empuk — jatuh pun tak sakit!"
 
@@ -10568,6 +10580,10 @@ msgid "Сюда воду не вылить: клетка занята."
 msgstr "Air tak bisa dituang di sini: petaknya terisi."
 
 #: scripts/entities/player.gd
+msgid "Сюда могилку не поставить: нужна свободная клетка над землёй"
+msgstr "Makam tak bisa dipasang di sini: perlu petak kosong di atas tanah"
+
+#: scripts/entities/player.gd
 msgid "Сюда нельзя поставить."
 msgstr "Tak bisa dipasang di sini."
 
@@ -10699,6 +10715,10 @@ msgstr "Ini celengan kucing %s — kamu hanya bisa memperbesar punyamu"
 #: scripts/entities/player.gd
 msgid "Это копилка котика %s — свою поставь рядом со своими работниками"
 msgstr "Ini celengan kucing %s — pasang punyamu di dekat pekerjamu"
+
+#: scripts/entities/player.gd
+msgid "Это могилка другого котика: в игре по сети переносят только свою"
+msgstr "Ini makam kucing lain: di permainan online hanya makam sendiri yang bisa dipindah"
 
 #: scripts/entities/player.gd
 msgid "Это постройка базы — её нельзя забрать"
@@ -15896,6 +15916,10 @@ msgid " (F9 — загрузить)"
 msgstr " (F9 — muat)"
 
 #: scripts/ui/hud.gd
+msgid " · [E] — прочитать"
+msgstr " · [E] — baca"
+
+#: scripts/ui/hud.gd
 msgid " · [X] — забрать"
 msgstr " · [X] — ambil"
 
@@ -16215,6 +16239,10 @@ msgstr "[E] — baca terminal (tahan)"
 #: scripts/ui/hud.gd
 msgid "[E] — прочитать: могилка %s"
 msgstr "[E] — baca: makam %s"
+
+#: scripts/ui/hud.gd
+msgid "[E] — прочитать: могилка %s · [X] — перенести"
+msgstr "[E] — baca: makam %s · [X] — pindahkan"
 
 #: scripts/ui/hud.gd
 msgid "[E] — сесть в гондолу"
@@ -16695,6 +16723,10 @@ msgid "Маяк под синим морозит теней"
 msgstr "Mercusuar biru membekukan bayangan"
 
 #: scripts/ui/hud.gd
+msgid "Могилка в лапах: [X] по земле — поставить"
+msgstr "Makam di cakarmu: [X] di tanah — pasang"
+
+#: scripts/ui/hud.gd
 msgid "Мур сердится! Возьми вишню, яблоко или кокос — и [E]"
 msgstr "Mur marah! Pegang ceri, apel, atau kelapa — lalu [E]"
 
@@ -17144,6 +17176,10 @@ msgid "Тапни опору с канатом — повесить гондол
 msgstr "Ketuk tiang berkabel — gantung gondola"
 
 #: scripts/ui/hud.gd
+msgid "Тапни по земле — поставить могилку"
+msgstr "Ketuk tanah — pasang makam"
+
+#: scripts/ui/hud.gd
 msgid "Тапни по ночной птице — поймать её сачком"
 msgstr "Ketuk burung malam — tangkap dengan jaring"
 
@@ -17415,6 +17451,10 @@ msgstr "sinar"
 #: scripts/ui/touch_controls.gd
 msgid "меню"
 msgstr "menu"
+
+#: scripts/ui/hud.gd
+msgid "могилка %s"
+msgstr "makam %s"
 
 #: scripts/ui/hud.gd
 msgid "наведи на воду"

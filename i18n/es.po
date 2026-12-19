@@ -10287,6 +10287,18 @@ msgid "Метка базы перенесена на этот сундук."
 msgstr "La marca de la base se movió a este cofre."
 
 #: scripts/entities/player.gd
+msgid "Могилка %s в лапах: [X] у земли — поставить на новое место"
+msgstr "La tumbita de %s está en tus patas: [X] junto al suelo — ponerla en un lugar nuevo"
+
+#: scripts/entities/player.gd
+msgid "Могилка %s в лапах: тапни по земле — поставить на новое место"
+msgstr "La tumbita de %s está en tus patas: toca el suelo — ponerla en un lugar nuevo"
+
+#: scripts/entities/player.gd
+msgid "Могилка %s встала на новое место"
+msgstr "La tumbita de %s ya está en su lugar nuevo"
+
+#: scripts/entities/player.gd
 msgid "Мох Мурграда мягкий — и ни царапинки!"
 msgstr "El musgo de Murgrad es blandito: ¡caíste y no te hiciste daño!"
 
@@ -10576,6 +10588,10 @@ msgid "Сюда воду не вылить: клетка занята."
 msgstr "Aquí no se puede verter agua: la casilla está ocupada."
 
 #: scripts/entities/player.gd
+msgid "Сюда могилку не поставить: нужна свободная клетка над землёй"
+msgstr "Aquí no se puede poner la tumbita: hace falta una casilla libre sobre el suelo"
+
+#: scripts/entities/player.gd
 msgid "Сюда нельзя поставить."
 msgstr "Aquí no se puede poner."
 
@@ -10707,6 +10723,10 @@ msgstr "Esta es la alcancía de %s: solo puedes ampliar la tuya"
 #: scripts/entities/player.gd
 msgid "Это копилка котика %s — свою поставь рядом со своими работниками"
 msgstr "Esta es la alcancía de %s: pon la tuya cerca de tus trabajadores"
+
+#: scripts/entities/player.gd
+msgid "Это могилка другого котика: в игре по сети переносят только свою"
+msgstr "Esta tumbita es de otro gatito: en una partida en red solo se mueve la propia"
 
 #: scripts/entities/player.gd
 msgid "Это постройка базы — её нельзя забрать"
@@ -15913,6 +15933,10 @@ msgid " (F9 — загрузить)"
 msgstr " (F9 — cargar)"
 
 #: scripts/ui/hud.gd
+msgid " · [E] — прочитать"
+msgstr " · [E] — leer"
+
+#: scripts/ui/hud.gd
 msgid " · [X] — забрать"
 msgstr " · [X] — recoger"
 
@@ -16232,6 +16256,10 @@ msgstr "[E] — leer el terminal (mantén)"
 #: scripts/ui/hud.gd
 msgid "[E] — прочитать: могилка %s"
 msgstr "[E] — leer: tumbita de %s"
+
+#: scripts/ui/hud.gd
+msgid "[E] — прочитать: могилка %s · [X] — перенести"
+msgstr "[E] — leer: tumbita de %s · [X] — mover"
 
 #: scripts/ui/hud.gd
 msgid "[E] — сесть в гондолу"
@@ -16712,6 +16740,10 @@ msgid "Маяк под синим морозит теней"
 msgstr "Un faro bajo azul congela sombras"
 
 #: scripts/ui/hud.gd
+msgid "Могилка в лапах: [X] по земле — поставить"
+msgstr "Tumbita en las patas: [X] en el suelo — poner"
+
+#: scripts/ui/hud.gd
 msgid "Мур сердится! Возьми вишню, яблоко или кокос — и [E]"
 msgstr "¡Mur está enfadado! Sostén una cereza, una manzana o un coco y pulsa [E]"
 
@@ -17161,6 +17193,10 @@ msgid "Тапни опору с канатом — повесить гондол
 msgstr "Toca un poste con cable — colgar la góndola"
 
 #: scripts/ui/hud.gd
+msgid "Тапни по земле — поставить могилку"
+msgstr "Toca el suelo — poner la tumbita"
+
+#: scripts/ui/hud.gd
 msgid "Тапни по ночной птице — поймать её сачком"
 msgstr "Toca un pájaro nocturno — atraparlo con la red"
 
@@ -17432,6 +17468,10 @@ msgstr "rayo"
 #: scripts/ui/touch_controls.gd
 msgid "меню"
 msgstr "menú"
+
+#: scripts/ui/hud.gd
+msgid "могилка %s"
+msgstr "tumbita de %s"
 
 #: scripts/ui/hud.gd
 msgid "наведи на воду"

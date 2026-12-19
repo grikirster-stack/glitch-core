@@ -46,6 +46,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_follow()
 	_seen = UI.eye().distance_to(global_position) < 900.0   # герой или камера редактора карты
 	if not _seen:
 		return
@@ -55,6 +56,22 @@ func _process(delta: float) -> void:
 		if em != null:
 			material = em.get("tile_material")   # кристалл, жар трещин и огоньки светятся ночью
 	queue_redraw()
+
+
+## Могилка в лапах (Graves, «lift» — ник того, кто несёт): едет над головой героя, вдвое
+## меньше. Героя с таким ником нет — стоит, где стояла, и там, где считают мир (одиночная
+## игра, хост), её больше никто не несёт: иначе её было бы ни прочитать, ни взять.
+func _follow() -> void:
+	var who: String = String(rec.get("lift", ""))
+	if who == "":
+		return
+	for h in Game.players:
+		if h != null and is_instance_valid(h) and h.has_method("grave_nick") and String(h.call("grave_nick")) == who:
+			global_position = (h as Node2D).global_position + Vector2(0.0, -18.0)
+			scale = Vector2(0.5, 0.5)
+			return
+	if Net.is_authority():
+		World.grave_orphan(rec)
 
 
 func kind() -> String:

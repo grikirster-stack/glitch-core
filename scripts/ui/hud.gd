@@ -469,6 +469,16 @@ const HINT_PRESS: String = "[E] — забрать панели"   # i18n: та�
 ## Житель Мурграда рядом (docs/cats.md).
 const HINT_TALK: String = "[E] — поговорить: %s"   # i18n: таблица
 const HINT_GRAVE: String = "[E] — прочитать: могилка %s"   # i18n: таблица
+## Могилку можно перенести (Graves, #1528): X — взять в лапы.
+const HINT_GRAVE_MOVE: String = "[E] — прочитать: могилка %s · [X] — перенести"   # i18n: таблица
+## Могилка в лапах: X по земле — поставить.
+const HINT_GRAVE_CARRY: String = "Могилка в лапах: [X] по земле — поставить"   # i18n: таблица
+## Телефон: у могилки плашка — кнопка «Забрать: могилка Ник · [E] — прочитать» (собирается из
+## HINT_PICKUP, как у построек: по её началу плашку узнают как кнопку); с могилкой в лапах
+## её ставит тап по земле.
+const GRAVE_NAME: String = "могилка %s"   # i18n: таблица
+const TOUCH_GRAVE_READ: String = " · [E] — прочитать"   # i18n: таблица
+const TOUCH_GRAVE_CARRY: String = "Тапни по земле — поставить могилку"   # i18n: таблица
 const HINT_GRAVE_FLOWER: String = "[E] — положить цветок: %s"   # i18n: таблица
 const HINT_GIANT_PET: String = "[E] — погладить Большого Мура"   # i18n: таблица
 ## Мячик (ADR-022): рядом с ним E — забрать. Пинают его без клавиш: набежал — пнул.
@@ -742,6 +752,8 @@ var _mark_world: Rect2 = Rect2()
 ## и прогноз (mark_lift постройки) — плашка встаёт выше них, а не поверх.
 var _hint_lift: float = 0.0
 var _mark_lift: float = 0.0
+## Могилка, которую плашка телефона зовёт забрать (перенос, Graves): номер в World.graves, −1 — нет.
+var _hint_grave: int = -1
 ## Клавиша над рамкой — та, что сработает: «E» — у цели E; «X» — курсор на своей постройке,
 ## до которой E не дотягивается или у которой E занята другим: её можно только забрать. Раньше
 ## там тоже стояла «E» — а E открывала рюкзак (#838). "" — клавиши нет: на телефоне забирает
@@ -1274,6 +1286,7 @@ func _hint_for(_pos: Vector2) -> String:
 	_hint_target = Rect2()
 	_hint_lift = 0.0
 	_hint_key = "E"
+	_hint_grave = -1
 	_liana_key = _liana_key_rect()
 	if player.sleeping:
 		return ""   # спит: посередине экрана своя надпись (_draw_sleep_overlay)
@@ -1364,6 +1377,10 @@ func _hint_for(_pos: Vector2) -> String:
 		var tgb: Dictionary = player.interact_target()
 		if String(tgb.get("kind", "")) != player.ET_BED:
 			return tr(HINT_SLEEPY)
+	# Могилка в лапах (перенос, Graves): куда и как её поставить — важнее остального.
+	if World.grave_carried(player.grave_nick()) >= 0:
+		_hint_target = Rect2()
+		return tr(TOUCH_GRAVE_CARRY if UI.touch_on else HINT_GRAVE_CARRY)
 	# Предмет в руке и клетка под прицелом свободна — куда его ставить.
 	var place: String = _place_hint()
 	# Цель E выбирает сам герой (Player.interact_target, #116): подсказка и рамка
@@ -1539,7 +1556,14 @@ func _hint_for(_pos: Vector2) -> String:
 		var gi: int = int(tg.get("grave", -1))
 		var gnick: String = String(World.graves[gi]["nick"]) if gi >= 0 and gi < World.graves.size() else ""
 		var gsel: ItemStack = player.inv.selected_stack()
-		return tr(HINT_GRAVE_FLOWER if not gsel.is_empty() and gsel.id == IDs.I.FLOWER else HINT_GRAVE) % gnick
+		if not gsel.is_empty() and gsel.id == IDs.I.FLOWER:
+			return tr(HINT_GRAVE_FLOWER) % gnick
+		var movable: bool = gi >= 0 and gi < World.graves.size() and Graves.may_move(World.graves[gi], player.grave_nick())
+		if movable and UI.touch_on:
+			# Телефон: плашка — кнопка «Забрать», как у постройки; надпись читает кнопка [E].
+			_hint_grave = gi
+			return tr(HINT_PICKUP) % (tr(GRAVE_NAME) % gnick) + tr(TOUCH_GRAVE_READ)
+		return tr(HINT_GRAVE_MOVE if movable else HINT_GRAVE) % gnick
 	if kind == player.ET_BALL:
 		return tr(HINT_BALL)
 	if kind == player.ET_BELL:
@@ -6968,6 +6992,12 @@ func pickup_plate_near(pos: Vector2) -> bool:
 func _plate_is_pickup() -> bool:
 	var t: String = _plate_text()
 	return t.begins_with(_pick_word())
+
+
+## Могилка, которую забирает тап по плашке «Забрать: могилка …» (перенос, Graves): номер в
+## World.graves; −1 — плашка не о могилке.
+func plate_grave() -> int:
+	return _hint_grave if UI.touch_on and _plate_is_pickup() else -1
 
 
 ## Весь хотбар на экране, px холста. Клик по нему не должен копать мир.
