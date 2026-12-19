@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 164
-const SCHEMA_HASH: String = "3354b06901453200cfa4ba5566fddef1"
+const SCHEMA_PROTO: int = 165
+const SCHEMA_HASH: String = "d2b6e950b75849c0830e20c6d09126dd"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -248,8 +248,13 @@ func _codec() -> bool:
 			"pack": "",           # свой мир сервера (PROTO 38)
 			"chat": 2,            # режим чата игры (ChatRules.Mode, PROTO 57)
 			"patterns": 1,        # рисунки из ателье в этой игре (PROTO 83)
-			"info": ""}           # сведения о сервере в ответе на пробу (PROTO 87)
+			"info": "",           # сведения о сервере в ответе на пробу (PROTO 87)
+			"handmade": true}     # карта из мастерской: рыбки гостя — в кошелёк карты (PROTO 165, #1532)
 	ok("welcome туда-обратно", NetCodec.decode_welcome(NetCodec.encode_welcome(welcome)) == welcome)
+	var plain_w: Dictionary = welcome.duplicate()
+	plain_w.erase("handmade")
+	ok("welcome без поля handmade (старая игра) не читается: версии разные — меню скажет обновить",
+			NetCodec.decode_welcome(var_to_bytes(plain_w)).is_empty())
 	# Свой мир сервера: файл мира едет в приветствии (gzip+base64) — большой тоже.
 	var pack_src: String = FileAccess.get_file_as_string("res://worlds/star_garden.json")
 	# --script: класс с автозагрузками — через load(), не по имени (tools/README_TESTS.md).

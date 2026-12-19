@@ -210,7 +210,8 @@ const WELCOME_FIELDS: Dictionary = {"ok": TYPE_BOOL, "reason": TYPE_STRING, "see
 		"pack": TYPE_STRING,      # свой мир сервера: файл gzip+base64, "" — обычный (PROTO 38)
 		"chat": TYPE_INT,         # режим чата этой игры (ChatRules.Mode, PROTO 57)
 		"patterns": TYPE_INT,     # рисунки из ателье в этой игре: 1 — раздаются, 0 — нет (PROTO 83)
-		"info": TYPE_STRING}      # ответ на пробу: JSON сведений о сервере (Net.server_info), "" — вход (PROTO 87)
+		"info": TYPE_STRING,      # ответ на пробу: JSON сведений о сервере (Net.server_info), "" — вход (PROTO 87)
+		"handmade": TYPE_BOOL}    # карта из мастерской (Game.handmade): рыбки клиента — в кошелёк карты (PROTO 165)
 
 
 static func encode_hello(d: Dictionary) -> PackedByteArray:

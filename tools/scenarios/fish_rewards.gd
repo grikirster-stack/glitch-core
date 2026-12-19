@@ -149,3 +149,16 @@ func _workshop(cell: Vector2i) -> void:
 			and Profile.read_fish() == before)
 	Game.fish_local(7)
 	ok("карта ведёт свой кошелёк", Game.wallet() == Balance.PAIL_STEP + 7 and Profile.read_fish() == before)
+	# Гость сети на карте из мастерской (#1532): хост говорит это в приветствии — рыбки, которые хост
+	# выдаёт гостю, идут в кошелёк карты; без пометки — в общий, как в обычном мире.
+	Game.handmade = false
+	Game.apply_welcome({"handmade": true})
+	var shared0: int = Profile.read_fish()
+	var map0: int = Game.wallet()
+	Game.fish_local(4)
+	var guest_map: bool = Game.handmade and Profile.read_fish() == shared0 and Game.wallet() == map0 + 4
+	Game.apply_welcome({})
+	Game.fish_local(2)
+	ok("гость на карте из мастерской: рыбки — в кошелёк карты, общий не тронут; в обычном мире — в общий",
+			guest_map and not Game.handmade and Profile.read_fish() == shared0 + 2,
+			"общий %d → %d" % [shared0, Profile.read_fish()])

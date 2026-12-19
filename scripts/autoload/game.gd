@@ -2284,6 +2284,13 @@ func wallet() -> int:
 	return Profile.read_fish("", fish_account())
 
 
+## Клиент сети: что хост сказал о мире в приветствии (#1532). Карта из мастерской — рыбки,
+## которые хост выдаёт этому игроку, идут в кошелёк карты, а не в общий: иначе нарисованную в
+## мастерской ферму друг «доил» бы через сеть. Хост и одиночная игра знают это из своего файла.
+func apply_welcome(session: Dictionary) -> void:
+	handmade = bool(session.get("handmade", false))
+
+
 ## Хост подтверждает выплату до отправки личного события. Счётчик нужен
 ## только для выплат, которые можно забрать из старого состояния мира.
 func give_fish(p, n: int, key: String = "", serial: int = 0) -> bool:
@@ -3444,6 +3451,8 @@ func load_state(d: Dictionary) -> void:
 	# Файл до цветка света: в том мире ещё ни один не раскрылся.
 	light_blooms = maxi(0, int(d.get("light_blooms", 0)))
 	handmade = bool(d.get("handmade", false))   # файл до флага — обычный мир
+	if Net.is_host():
+		Net.session["handmade"] = handmade   # приветствие гостям (#1532): карта из мастерской
 	# У копий старого мира один и тот же ключ, даже до первой перезаписи.
 	fish_run = str(d.get("fish_run", "old_%d" % World.world_seed))
 	if not fish_run.is_valid_int() and not (fish_run.begins_with("old_") and fish_run.substr(4).is_valid_int()):
