@@ -20607,6 +20607,11 @@ msgid "Имя схемы осталось прежним."
 msgstr "O nome do projeto continua o mesmo."
 
 #: scripts/ui/scheme_book.gd
+msgctxt "кнопка схемы"
+msgid "Код"
+msgstr "Código"
+
+#: scripts/ui/scheme_book.gd
 msgid "Код схемы «%s» скопирован. Отправь его другу: у него «+ Вставить схему по коду»."
 msgstr "O código do projeto “%s” foi copiado. Mande para um amigo: ele aperta “+ Colar projeto por código”."
 

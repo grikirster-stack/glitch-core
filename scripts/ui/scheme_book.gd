@@ -131,6 +131,7 @@ var _drag_acc: float = 0.0
 var last_note: String = ""
 ## Последний код, который тетрадь положила в буфер обмена («Код»).
 var last_code: String = ""
+var _share_panel: FriendSharePanel
 
 
 func _ready() -> void:
@@ -157,6 +158,8 @@ func open(p: int = -1) -> void:
 ## Закрыть тетрадь. Имя схемы, которое как раз писали, — записать: закрыть окно не значит
 ## передумать.
 func close() -> void:
+	if is_instance_valid(_share_panel) and _share_panel.visible:
+		_share_panel.hide()
 	if renaming():
 		finish_rename(name_edit.text)
 	visible = false
@@ -375,12 +378,11 @@ func _tab_rect() -> Rect2:
 	return Rect2(Vector2(_close_rect().position.x - 8.0 - s.x, _close_rect().position.y), s)
 
 
-## Строки списка слева: сверху — «запомнить» и «вставить по коду» (со своими схемами список
-## длинный, внизу их не видно), дальше страницы и заголовки разделов.
-## [{kind: "page" | "head" | "capture" | "paste", page, text}].
+## Сверху списка — действия с открытой схемой, дальше страницы и заголовки разделов.
 func _rows() -> Array:
 	var out: Array = [{"kind": "capture", "text": tr("+ Запомнить мою схему")},
-			{"kind": "paste", "text": tr("+ Вставить схему по коду")}]
+			{"kind": "paste", "text": tr("+ Вставить схему по коду")},
+			{"kind": "friend_share", "text": tr("Поделиться")}]
 	var ps: Array = pages()
 	var last: String = ""
 	for i in ps.size():
@@ -422,7 +424,7 @@ func _buttons() -> Array:
 	var list: Array = [["build", tr("Поставить схему") if Game.creative else tr("Построить по схеме")]]
 	if building:
 		list.append(["stop", tr("Убрать") if _tall else tr("Убрать призрак")])
-	list.append(["code", tr("Поделиться")])
+	list.append(["code", tr("Код", "кнопка схемы")])
 	if String(cur["src"]) == "mine":
 		if not cur.get("offline", false):
 			list.append(["share", tr("В мир")])
@@ -515,19 +517,25 @@ func click(pos: Vector2) -> void:
 				capture()
 			elif row["kind"] == "paste":
 				paste_code()
+			elif row["kind"] == "friend_share":
+				press("friend_share")
 			queue_redraw()
 			return
 
 
-## Кнопка страницы: build — призрак; stop — убрать; code — окно локального обмена;
-## share — схему в мир; del — удалить свою.
+## Действия страницы: build — призрак; stop — убрать; code — старый код схемы;
+## friend_share — предпросмотр очищенной копии; share — схему в мир; del — удалить свою.
 func press(id: String) -> void:
 	var cur: Dictionary = current()
 	match id:
 		"code":
-			var panel := FriendSharePanel.new()
-			add_child(panel)
-			panel.open_send(FriendShare.scheme(cur["s"]))
+			copy_code()
+		"friend_share":
+			if is_instance_valid(_share_panel) and _share_panel.visible:
+				return
+			_share_panel = FriendSharePanel.new()
+			add_child(_share_panel)
+			_share_panel.open_send(FriendShare.scheme(cur["s"]))
 		"build":
 			var p = UI.player
 			if p == null or not is_instance_valid(p):
@@ -911,7 +919,7 @@ func _draw_list(font: Font) -> void:
 			draw_string(font, base, String(row["text"]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10,
 					UI.FONT["small"], Color(0.85, 0.8, 0.6))
 			continue
-		if row["kind"] == "capture" or row["kind"] == "paste":
+		if row["kind"] in ["capture", "paste", "friend_share"]:
 			draw_rect(r, Color(0.10, 0.16, 0.14, 0.9) if not r.has_point(mp) else Color(0.14, 0.22, 0.18, 0.95))
 			draw_rect(r, Color(0.55, 0.95, 0.6, 0.6), false, 1.0)
 			draw_string(font, base, String(row["text"]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10, UI.FONT["small"], C_OK)

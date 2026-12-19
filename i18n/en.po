@@ -20607,6 +20607,11 @@ msgid "Имя схемы осталось прежним."
 msgstr "The blueprint name stays the same."
 
 #: scripts/ui/scheme_book.gd
+msgctxt "кнопка схемы"
+msgid "Код"
+msgstr "Code"
+
+#: scripts/ui/scheme_book.gd
 msgid "Код схемы «%s» скопирован. Отправь его другу: у него «+ Вставить схему по коду»."
 msgstr "The code for “%s” is copied. Send it to a friend: they tap “+ Paste blueprint code”."
 

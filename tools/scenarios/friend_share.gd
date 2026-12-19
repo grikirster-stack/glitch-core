@@ -12,6 +12,7 @@ func run() -> void:
 	cfg.set_value("schemes", "mine", [{"title": FriendShare.shown_kind(FriendShare.SCHEME), "cells": [[0, 0, IDs.I.LEVER, "", 0, -1]]}])
 	ok("исходный профиль записан", Profile.store(cfg, _profile) == OK)
 	await _small_copies()
+	await _scheme_book_send()
 	_map_copy()
 	for path in [_profile, _profile + Profile.TMP]:
 		if FileAccess.file_exists(path):
@@ -96,6 +97,30 @@ func _small_copies() -> void:
 			and FileAccess.get_file_as_bytes(_profile) == latest)
 	ok("черновик можно удалить отдельно", FriendShare.remove_draft(0, _profile)
 			and FriendShare.drafts(_profile).size() == FriendShare.PROFILE_MAX - 1)
+
+
+func _scheme_book_send() -> void:
+	var book: SchemeBook = UI.schemes
+	book.open(0)
+	book.list_scroll = 0
+	book._layout()
+	var old_code: String = book.last_code
+	var expected: Dictionary = FriendShare.scheme(book.current()["s"])
+	var rows: Array = book._rows()
+	for i in mini(rows.size(), book._vis_rows):
+		if rows[i]["kind"] == "friend_share":
+			book.click(book._row_rect(i).get_center())
+			break
+	var panel: FriendSharePanel = book._share_panel
+	ok("в списке тетради открывается предпросмотр чистой схемы, без копирования старого кода",
+			is_instance_valid(panel) and panel.visible and panel._payload == expected
+			and panel._preview.visible and not panel._preview.disabled and book.last_code == old_code)
+	book.press("friend_share")
+	ok("повторное нажатие не открывает второе окно", is_instance_valid(panel) and book._share_panel == panel)
+	book.close()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	ok("закрытие тетради убирает окно обмена и освобождает ввод", not is_instance_valid(panel) and not book.visible)
 
 
 func _wire_text(data: Dictionary) -> String:

@@ -20587,6 +20587,11 @@ msgid "Имя схемы осталось прежним."
 msgstr "Nama rancangan tetap sama."
 
 #: scripts/ui/scheme_book.gd
+msgctxt "кнопка схемы"
+msgid "Код"
+msgstr "Kode"
+
+#: scripts/ui/scheme_book.gd
 msgid "Код схемы «%s» скопирован. Отправь его другу: у него «+ Вставить схему по коду»."
 msgstr "Kode “%s” disalin. Kirim ke teman: ia menekan “+ Tempel rancangan dari kode”."
 
