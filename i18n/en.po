@@ -7786,6 +7786,10 @@ msgid "Обсидиан — у лавы Адского края: на берег
 msgstr "Obsidian forms by Lava Land lava: on lava sea shores and by lava deep down"
 
 #: scripts/core/item_notes.gd
+msgid "Окаменелые кости ящерица чует сквозь породу. Зелье кончилось в песке — ты ящерица, пока не выберешься"
+msgstr ""
+
+#: scripts/core/item_notes.gd
 msgid "Открыта, пока в неё светит луч. Для автодверей и замков"
 msgstr "Open while a beam shines on it. For automatic doors and locks"
 
@@ -14545,6 +14549,26 @@ msgid "Давно оставленное хозяйство стало общи�
 msgstr "A long-abandoned farm became shared: you can take it apart and build your own."
 
 #: scripts/net/net_lapse.gd
+msgid "Делить хозяйство можно не больше чем с %d котиками."
+msgstr "You can share your farm with no more than %d cats."
+
+#: scripts/net/net_lapse.gd
+msgid "Делить хозяйство можно только в мире на сервере."
+msgstr "You can share a farm only in a world on a server."
+
+#: scripts/net/net_lapse.gd
+msgid "Котик %s больше не делит с тобой хозяйство."
+msgstr "%s no longer shares their farm with you."
+
+#: scripts/net/net_lapse.gd
+msgid "Котик %s делит с тобой хозяйство: бери из его сундуков."
+msgstr "%s shares their farm with you: take things from their chests."
+
+#: scripts/net/net_lapse.gd
+msgid "Своё хозяйство и так твоё."
+msgstr "Your own farm is already yours."
+
+#: scripts/net/net_lapse.gd
 msgid "Хозяина этого пруда сейчас нет в мире: рыбачить здесь можно, когда он вернётся."
 msgstr "The owner of this pond is not in the world right now: you can fish here when they're back."
 
@@ -14557,8 +14581,16 @@ msgid "Хозяина этого ящика сейчас нет в мире: н�
 msgstr "The owner of this box is not in the world right now: its settings cannot be changed."
 
 #: scripts/net/net_lapse.gd
+msgid "Хозяйство больше не общее с котиком %s."
+msgstr "Your farm is no longer shared with %s."
+
+#: scripts/net/net_lapse.gd
 msgid "Хозяйство котика %s стало общим: его можно разобрать и построить своё."
 msgstr "%s's farm became shared: you can take it apart and build your own."
+
+#: scripts/net/net_lapse.gd
+msgid "Хозяйство общее с котиком %s: он берёт из твоих сундуков, а твои работники без тебя кладут и в его."
+msgstr "Your farm is shared with %s: they take from your chests, and your workers also fill theirs while you're away."
 
 #: scripts/net/net_lapse.gd
 msgid "Через {n} {days} он станет общим."
@@ -14611,6 +14643,10 @@ msgstr "This box belongs to %s, who is not in the world right now: its settings 
 #: scripts/net/net_lapse.gd
 msgid "Это ящик котика %s: настройки меняет только он."
 msgstr "This box belongs to %s: only they change the settings."
+
+#: scripts/net/net_lapse.gd
+msgid "Этого котика сейчас нет в игре."
+msgstr "That cat is not in the game right now."
 
 #: scripts/net/net_lapse.gd
 msgid "постройка"
@@ -19714,6 +19750,10 @@ msgid "%d рыбок"
 msgstr "%d fish"
 
 #: scripts/ui/pause_menu.gd
+msgid "%s · не в игре"
+msgstr "%s · not in the game"
+
+#: scripts/ui/pause_menu.gd
 msgid "«%s» — %s, а «%s» теперь — %s."
 msgstr "“%s” — %s, and “%s” is now %s."
 
@@ -19764,6 +19804,14 @@ msgstr "Quit game"
 #: scripts/ui/pause_menu.gd
 msgid "Глава короткая — сохранять её не нужно."
 msgstr "The chapter is short — no need to save it."
+
+#: scripts/ui/pause_menu.gd
+msgid "Делить хозяйство"
+msgstr "Share my farm"
+
+#: scripts/ui/pause_menu.gd
+msgid "Делить хозяйство с другом: он берёт из твоих сундуков, а твои работники без тебя кладут и в его."
+msgstr "Share your farm with a friend: they take from your chests, and your workers also fill theirs while you're away."
 
 #: scripts/ui/pause_menu.gd
 msgid "Других котиков в игре пока нет."
@@ -19880,6 +19928,10 @@ msgstr "Restart chapter"
 #: scripts/ui/pause_menu.gd
 msgid "Не вышло: %s."
 msgstr "It didn't work: %s."
+
+#: scripts/ui/pause_menu.gd
+msgid "Не делить хозяйство"
+msgstr "Stop sharing"
 
 #: scripts/ui/pause_menu.gd
 msgid "Не звать"

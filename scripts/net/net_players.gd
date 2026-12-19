@@ -127,6 +127,7 @@ func _begin() -> void:
 	Net.on(NetCodec.Msg.MOBS, _on_mobs)
 	Net.on(NetCodec.Msg.VILLAGE, _on_village)
 	Net.on(NetCodec.Msg.FARM, _on_farm)
+	Net.on(NetCodec.Msg.FRIENDS, _on_friends)
 	Net.on(NetCodec.Msg.FLORA, _on_flora)
 	Net.on(NetCodec.Msg.OWN, _on_own)
 	Net.on(NetCodec.Msg.INV, _on_inv)
@@ -145,6 +146,7 @@ func _end(_reason: String = "") -> void:
 	for id in heroes.keys():
 		_remove(int(id))
 	_active = false
+	NetLapse.net_reset_friends()   # друзья хозяйства (Ф2) — слово хоста этой сессии
 
 
 func _own() -> Player:
@@ -766,6 +768,20 @@ func _on_farm(sender: int, payload: PackedByteArray) -> void:
 	if sender != 1 or not Net.is_client():
 		return
 	Game.net_farm(payload)
+
+
+## Друзья хозяйства с хоста (Ф2, #984): с кем этот игрок делит хозяйство и кто делит с ним. Изменилось
+## — замки сундуков на экране другие, страница «Котики в игре» — тоже.
+func _on_friends(sender: int, payload: PackedByteArray) -> void:
+	if sender != 1 or not Net.is_client():
+		return
+	if not NetLapse.net_apply_friends(NetCodec.decode_friends(payload)):
+		return
+	for m in World.machines.values():
+		if m is Chest and is_instance_valid(m):
+			(m as Chest).queue_redraw()
+	if UI.pause != null and UI.pause.has_method("refresh_cats_if_open"):
+		UI.pause.refresh_cats_if_open()
 
 
 ## Ночные птицы: тот же такт, что STATE. Пустой кадр — птицы улетели.

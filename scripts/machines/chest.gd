@@ -163,13 +163,17 @@ func neighbour() -> KeeperPost:
 
 ## Заперт ли сундук для героя hero: положить можно, взять и забрать сам сундук — нет. Заперт
 ## сундук соседа по миру (для всех, всегда) и сундук игрока на выделенном сервере для всех, кроме
-## хозяина, — и при хозяине, и без него (NetLapse, Ф1): у хоста — по правилу, у клиента — по слову
-## хоста (NF_GUARD) и метке хозяина.
+## хозяина и его друзей хозяйства, — и при хозяине, и без него (NetLapse, Ф1 и Ф2): у хоста — по
+## правилу, у клиента — по слову хоста (NF_GUARD, Msg.FRIENDS) и метке хозяина.
 func locked_to(hero) -> bool:
 	if neighbour() != null:
 		return true
 	if Net.is_client():
-		return net_locked or (net_guard and not owned_by(WormPets.uid_of(hero)))
+		# Хозяин делит хозяйство с этим игроком (Ф2) — сундук у него на экране открыт, и пока хозяина
+		# нет в мире тоже: о друзьях клиенту говорит хост (Msg.FRIENDS, NetLapse.shares_with_me).
+		if not (net_locked or net_guard) or NetLapse.shares_with_me(owner_uid):
+			return false
+		return not owned_by(WormPets.uid_of(hero))
 	return NetLapse.locked(self, hero)
 
 
@@ -291,7 +295,8 @@ func gives_to(taker) -> bool:
 
 ## Сундук хозяина, которого сейчас нет в мире выделенного сервера, чужому не забрать: в него
 ## можно только положить (NetLapse). Хост спрашивает про героя, который снимает; клиент знает
-## о замке из записи сети — плашка «Забрать» у такого сундука молчит.
+## о замке из записи сети — плашка «Забрать» у такого сундука молчит. Другу хозяйства (Ф2) замка
+## нет: пустой сундук он уносит, как сам хозяин, — как и другие постройки хозяина (Ф5).
 func pickup_denied_for(hero) -> String:
 	if locked_to(hero):
 		return locked_pack(true)

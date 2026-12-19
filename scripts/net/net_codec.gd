@@ -60,6 +60,7 @@ enum Msg {
 	CARD_UP,       ## 2: клиент → хост: своя перфокарта «В мир» — var_to_bytes(карта).
 	GHOSTS,        ## 0: призраки схем команды — var_to_bytes([{peer, nick, title, anchor, cells}, …]) при изменении (хост → все).
 	GHOST_UP,      ## 2: клиент → хост: свой призрак схемы — var_to_bytes({title, anchor, cells}); {} — убран.
+	FRIENDS,       ## 2: друзья хозяйства (Ф2, #984) — игроку: encode_friends({on, mine, me}) при изменении и раз в 10 с.
 }
 
 ## Типы событий EVENT. Только дописывать в конец.
@@ -1383,6 +1384,8 @@ static func schema_sample() -> PackedByteArray:
 			[{"id": 9, "pos": Vector2(1180.25, 630.0), "vel": Vector2(-190.0, 12.0), "reflected": true, "stuck": false,
 			"ball": true, "paint": 0xC6},
 			{"id": 10, "pos": Vector2(1190.0, 620.0), "vel": Vector2(240.0, -90.0), "flask": true}]))   # мячик (#1047), склянка (#1058)
+	# i18n: нет — образец кадра для хэша схемы
+	out.append_array(encode_friends({"on": true, "mine": [[0x1234, "Борис"]], "me": [0x5678]}))   # друзья хозяйства (Ф2)
 	out.append_array(schema_sample_phantoms())   # MP-F (#92)
 	out.append_array(schema_sample_cat())   # #176: Msg.CAT
 	out.append_array(encode_cat({}))   # пустой кадр — кота нет
@@ -1758,7 +1761,9 @@ static func lobby_schema_sample() -> PackedByteArray:
 ## которое герой читал на доске, — хост сверяет его с сегодняшним.
 ## DAILY — у героя клиента случилось задание дня (ADR-023, § 8: труба своего дома, телескоп,
 ## тайник): номер задания u8 в DailyWorld.TASKS — хост сверяет и засчитывает общий счёт.
-enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP, VOYAGE, SKILLS, BAKE, RENT, SETUP, NEURON, FISH, ERRAND, DAILY }
+## FRIEND — делить ли хозяйство с котиком (Ф2, #984; NetLapse.set_friend): метка хозяина u16 (tag,
+## Chest.owner_tag его uid — та, что в списке игроков) · вкл u8 (on). Только дописывать в конец.
+enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP, VOYAGE, SKILLS, BAKE, RENT, SETUP, NEURON, FISH, ERRAND, DAILY, FRIEND }
 ## Контейнеры команд: инвентарь героя, открытый сундук, «рука» (окно, по сети не ходит).
 enum Box { INV, CHEST, HAND }
 ## События TECH. Только дописывать в конец.
@@ -1815,7 +1820,8 @@ static func _mark_cell(x: int, y: int) -> Vector2i:
 ##   TALK, NAP — житель u8 (npc, номер в Village.NPCS; у NAP — хозяин домика, 0xFF — дом героя);
 ##   NEURON — клетка u32 (cell) · команда u8 (act, Neuron.ACT_*) · аргумент u8 (arg);
 ##   ERRAND — номер поручения города u8 (n, место в CityBoard.ORDERS);
-##   DAILY — номер задания дня u8 (task, место в DailyWorld.TASKS).
+##   DAILY — номер задания дня u8 (task, место в DailyWorld.TASKS);
+##   FRIEND — метка хозяина u16 (tag) · вкл u8 (on: 1 — делить хозяйство, 0 — не делить).
 static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 	var s: StreamPeerBuffer = StreamPeerBuffer.new()
 	match op:
@@ -1856,6 +1862,9 @@ static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 			s.put_u8(int(d.get("n", 0)) & 0xFF)
 		InvOp.DAILY:
 			s.put_u8(int(d.get("task", 0)) & 0xFF)
+		InvOp.FRIEND:
+			s.put_u16(int(d.get("tag", 0)) & 0xFFFF)
+			s.put_u8(1 if bool(d.get("on", false)) else 0)
 		InvOp.SETUP:
 			s.put_u32(int(d.get("cell", CELL_NONE)) & 0xFFFFFFFF)
 			s.put_u8(int(d.get("dir", 0xFF)) & 0xFF)
@@ -1871,7 +1880,8 @@ static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 const INV_ARGS_SIZE: Dictionary = {InvOp.MOVE: 12, InvOp.SPLIT: 12, InvOp.TAKE_ALL: 4,
 		InvOp.PUT_ALL: 4, InvOp.CLOSE: 4, InvOp.MARK: 4, InvOp.CRAFT: 3, InvOp.DROP: 9, InvOp.SELECT: 1,
 		InvOp.UNLOCK: 1, InvOp.TALK: 1, InvOp.NAP: 1, InvOp.VOYAGE: 2, InvOp.SKILLS: 2, InvOp.BAKE: 0,
-		InvOp.RENT: 1, InvOp.SETUP: 6, InvOp.NEURON: 6, InvOp.FISH: 0, InvOp.ERRAND: 1, InvOp.DAILY: 1}
+		InvOp.RENT: 1, InvOp.SETUP: 6, InvOp.NEURON: 6, InvOp.FISH: 0, InvOp.ERRAND: 1, InvOp.DAILY: 1,
+		InvOp.FRIEND: 3}
 
 
 ## {} — неизвестная команда или размер не тот.
@@ -1908,6 +1918,9 @@ static func decode_inv_args(op: int, b: PackedByteArray) -> Dictionary:
 		InvOp.DAILY:
 			# Задание дня (DailyTask): какое задание случилось у героя клиента.
 			return {"task": s.get_u8()}
+		InvOp.FRIEND:
+			# Друзья хозяйства (NetLapse.set_friend): с кем делить хозяйство и делить ли.
+			return {"tag": s.get_u16(), "on": s.get_u8() != 0}
 		InvOp.RENT:
 			# Вещь за рыбки — прокат курорта или лавка Города котиков: какой предмет (рыбки
 			# клиент уже отдал из своего кошелька).
@@ -1919,6 +1932,49 @@ static func decode_inv_args(op: int, b: PackedByteArray) -> Dictionary:
 			# Окно нейрона (Neuron.net_cmd): клетка, команда (урок, вес, порог, сброс), аргумент.
 			return {"cell": s.get_u32(), "act": s.get_u8(), "arg": s.get_u8()}
 	return {"node": s.get_u8()}
+
+
+# ------------------------------------------------------------------ ДРУЗЬЯ ХОЗЯЙСТВА (Ф2, #984)
+## FRIENDS (хост → игроку, канал 2): var_to_bytes({on: bool, mine: [[метка u16, ник], …],
+## me: [метка u16, …]}). mine — с кем этот игрок делит своё хозяйство (кнопки в «Котиках в игре»,
+## и тех друзей, кого нет в игре), me — чьи хозяйства открыты ему: их сундуки у него на экране без
+## замка. Метка — Chest.owner_tag(uid): uid игроков клиентам не идёт. Объекты не декодируются.
+
+## Друзей в списке и хозяев, открытых игроку, в кадре не больше; ник — не длиннее.
+const FRIENDS_WIRE_MAX: int = 64
+const FRIENDS_NICK_MAX: int = 32
+
+
+static func encode_friends(d: Dictionary) -> PackedByteArray:
+	var mine: Array = []
+	for row in d.get("mine", []):
+		if row is Array and (row as Array).size() >= 2 and mine.size() < FRIENDS_WIRE_MAX:
+			mine.append([int(row[0]) & 0xFFFF, String(row[1]).left(FRIENDS_NICK_MAX)])
+	var me: Array = []
+	for tag in d.get("me", []):
+		if me.size() < FRIENDS_WIRE_MAX:
+			me.append(int(tag) & 0xFFFF)
+	return var_to_bytes({"on": bool(d.get("on", false)), "mine": mine, "me": me})
+
+
+## {on, mine, me} — или {} у битого кадра.
+static func decode_friends(b: PackedByteArray) -> Dictionary:
+	if b.size() < 4 or b.size() > 8192:
+		return {}
+	var v = bytes_to_var(b)
+	if typeof(v) != TYPE_DICTIONARY or not (v.get("mine") is Array) or not (v.get("me") is Array):
+		return {}
+	var mine: Array = []
+	for row in v["mine"]:
+		if not (row is Array) or (row as Array).size() < 2 or mine.size() >= FRIENDS_WIRE_MAX:
+			return {}
+		mine.append([int(row[0]) & 0xFFFF, String(row[1]).left(FRIENDS_NICK_MAX)])
+	var me: Array = []
+	for tag in v["me"]:
+		if me.size() >= FRIENDS_WIRE_MAX:
+			return {}
+		me.append(int(tag) & 0xFFFF)
+	return {"on": bool(v.get("on", false)), "mine": mine, "me": me}
 
 
 # ------------------------------------------------------------------ КОТОЛЁТ (docs/rocket.md)
@@ -2099,6 +2155,7 @@ static func inv_schema_sample() -> PackedByteArray:
 		encode_inv_args(InvOp.MARK, {"cell": 4242}),
 		encode_inv_args(InvOp.TALK, {"npc": 3}),
 		encode_inv_args(InvOp.NAP, {"npc": 0xFF}),
+		encode_inv_args(InvOp.FRIEND, {"tag": 0x1234, "on": true}),   # друзья хозяйства (Ф2)
 		encode_chest(cell_idx(Vector2i(320, 90)), CHEST_OPEN, [[9, 99], [0, 0], [255, 65535]]),
 		encode_chest(cell_idx(Vector2i(21, 34)), CHEST_OPEN, [[60, 2, 0x2A12345678], [0, 0]]),   # семечко с памятью (PROTO 126)
 		encode_tech(TechEv.UNLOCK, 12, 1),

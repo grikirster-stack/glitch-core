@@ -25,6 +25,10 @@ extends RefCounted
 ## Срок — настоящие дни, и идёт он, только пока в мир можно войти: спящий на паузе мир включён,
 ## а время, пока сервер был выключен, не считается (beat, skip_downtime).
 ##
+## Хозяин сам выбирает, с кем делит хозяйство (friends; Ф2, #984): друг берёт из его сундуков и
+## ящиков и настраивает их, снимает его постройки, постройки друга берут из его сундуков, а его
+## хозяйство и без него кладёт в сундуки друга. Всё это — одна проверка may_take.
+##
 ## Одиночной игры и своей игры по сети это не касается: там хозяева — друзья за одним столом,
 ## и мир без хоста не идёт. Считает только выделенный сервер (active).
 
@@ -64,6 +68,24 @@ const FLAG: String = "--farm-lapse="
 const DAYS_MAX: int = 3650
 ## Сценарии: считать и без выделенного сервера.
 static var forced: bool = false
+## Друзья хозяйства (Ф2, #984; решение владельца 19.12.2026: «Хозяин явно выбирает, с кем делит
+## хозяйство»): uid хозяина → [uid друга, …], не больше FRIENDS_MAX. Делят направленно: друг берёт
+## из сундуков хозяина и настраивает его ящики, постройки друга берут из его сундуков, а хозяйство
+## хозяина и без него кладёт в сундуки друга. Постройки хозяина друг снимает, как он сам (Ф5,
+## dismantle_barred, спрашивает ту же may_take). Пишется в запись мира рядом со сроками.
+static var friends: Dictionary = {}
+## Друзей хозяйства у одного хозяина — не больше: братья, класс, двор.
+const FRIENDS_MAX: int = 8
+## Клиент: что хост сказал о друзьях хозяйства этого игрока (Msg.FRIENDS). net_friends_on — хост
+## считает хозяйства (выделенный сервер): на странице «Котики в игре» есть кнопки. net_mine — с кем
+## игрок делит своё хозяйство: [[метка, ник], …]; net_me — чьи хозяйства открыты ему: метка → true.
+static var net_friends_on: bool = false
+static var net_mine: Array = []
+static var net_me: Dictionary = {}
+## Хост: что и когда каждому игроку отправлено о друзьях (peer → [байты, мс]).
+static var _friends_sent: Dictionary = {}
+## Раз в столько секунд список друзей уходит игроку снова, даже если не менялся.
+const FRIENDS_RESEND: float = 10.0
 ## Файл отметки «сервер жив» ("" — отметку не ведём). Ставит main.gd выделенному серверу.
 static var alive_file: String = ""
 static var _alive_at: int = 0
@@ -74,7 +96,9 @@ static func reset() -> void:
 	seen = {}
 	freed = {}
 	cells = {}
+	friends = {}
 	_told = {}
+	_friends_sent = {}
 
 
 ## Считает ли этот процесс сроки хозяев: выделенный сервер (сценарий — forced).
@@ -152,11 +176,24 @@ static func guarded(m) -> bool:
 	return active() and is_instance_valid(m) and m is Chest and owner_of(m) > 0
 
 
-## Может ли игрок uid брать из хозяйства игрока owner: сундук, его вещи, его постройки рядом. Пока —
-## только сам хозяин. Одна проверка и для лап (locked), и для построек (locked_for): доверенных
-## игроков общего хозяйства (Ф2, #984) добавят сюда.
+## Может ли игрок uid брать из хозяйства игрока owner: сундук, его вещи, его постройки рядом. Сам
+## хозяин и тот, с кем он делит хозяйство (is_friend, Ф2). Одна проверка и для лап (locked), и для
+## построек (locked_for), и для хозяйства без хозяина (stranger_to, вещи на земле, свой пруд), и для
+## разбора построек (dismantle_barred, Ф5).
 static func may_take(owner: int, uid: int) -> bool:
-	return uid > 0 and uid == owner
+	return uid > 0 and (uid == owner or is_friend(owner, uid))
+
+
+## Делит ли хозяин owner своё хозяйство с игроком uid (Ф2).
+static func is_friend(owner: int, uid: int) -> bool:
+	var list = friends.get(owner)
+	return uid > 0 and list is Array and (list as Array).has(uid)
+
+
+## С кем хозяин uid делит хозяйство: [uid, …] (копия).
+static func friends_of(uid: int) -> Array:
+	var list = friends.get(uid)
+	return (list as Array).duplicate() if list is Array else []
 
 
 ## Заперт ли сундук m для героя hero: сундук хозяйский (guarded), а герой — не тот, кому можно брать
@@ -209,7 +246,7 @@ static func pond_locked(body: Dictionary, fisher: int) -> bool:
 	if not active():
 		return false
 	var owner: int = Fishery.owner_of(body)
-	return owner > 0 and owner != fisher and not online(owner)
+	return owner > 0 and not may_take(owner, fisher) and not online(owner)
 
 
 ## Что сказать рыбаку у пруда хозяина uid, которого нет в мире (Tr.pack: переведёт тот, кто прочтёт).
@@ -263,7 +300,8 @@ static func stranger_to(mine, other) -> bool:
 	# отметка «кто поставил» на нём осталась. У постройки без хозяина (кормушка) — кто поставил.
 	var keeper: int = owner_of(other) if other != null and is_instance_valid(other) and other.get("owner_uid") != null \
 			else keeper_of(other)
-	return keeper > 0 and keeper != owner
+	# Друг хозяина (Ф2) не чужой: хозяйство и без хозяина кладёт в его сундуки и смотрит его ящики.
+	return keeper > 0 and not may_take(owner, keeper)
 
 
 ## Вещь e положила на землю постройка m: раздатчик бросил, груз не влез обратно в сундук, добыча
@@ -488,7 +526,7 @@ static func builder_of(m) -> int:
 ## (keeps): стало — снимает любой. Своя, ничья и постройка мира — как раньше. Охраняется сама
 ## постройка, а не место: ставить рядом и вплотную можно. Считает выделенный сервер; в одиночной
 ## игре и своей игре по сети правила прежние (active). Кому можно, решает та же may_take, что и
-## у сундука (Ф1): доверенных игроков (Ф2) добавят туда — и снимать они смогут тоже.
+## у сундука (Ф1): друг хозяйства (Ф2) снимает постройки хозяина, как он сам.
 static func dismantle_barred(m, hero) -> bool:
 	if not active() or hero == null or not is_instance_valid(hero):
 		return false
@@ -511,6 +549,177 @@ static func dismantle_pack(m, hero) -> String:
 		return line
 	return Tr.join([line, Tr.pack("Через {n} {days} она станет общей.",
 			{"n": left, "days": Tr.plural(left, ["день", "дня", "дней"])})], " ")
+
+
+# ------------------------------------------------------------------ ДРУЗЬЯ ХОЗЯЙСТВА (Ф2, #984)
+
+## Включены ли друзья хозяйства на этом экране: у хоста — правило сервера (active), у клиента —
+## слово хоста (Msg.FRIENDS приходит только с выделенного сервера).
+static func friends_on() -> bool:
+	return active() if Net.is_authority() else net_friends_on
+
+
+## Что игрок uid знает о друзьях хозяйства (Msg.FRIENDS): {on, mine: [[метка, ник], …] — с кем он
+## делит своё хозяйство, me: [метка, …] — кто делит хозяйство с ним}.
+static func friends_view(uid: int) -> Dictionary:
+	var mine: Array = []
+	for f in friends_of(uid):
+		mine.append([Chest.owner_tag(int(f)), nick_of(int(f))])
+	var me: Array = []
+	for owner in friends:
+		if is_friend(int(owner), uid):
+			me.append(Chest.owner_tag(int(owner)))
+	return {"on": active(), "mine": mine, "me": me}
+
+
+## С кем делит хозяйство герой этого экрана: [[метка, ник], …]. У хоста — из списка, у клиента — по
+## слову хоста.
+static func my_friends(hero) -> Array:
+	if Net.is_authority():
+		return friends_view(WormPets.uid_of(hero))["mine"]
+	return net_mine.duplicate(true)
+
+
+## Клиент: делит ли с этим игроком хозяйство хозяин с меткой tag (Chest.owner_tag) — тогда его
+## сундуки у этого игрока на экране без замка.
+static func shares_with_me(tag: int) -> bool:
+	return net_me.has(tag & 0xFFFF)
+
+
+## uid игрока с меткой tag: среди тех, с кем хозяин owner уже делит хозяйство (friends_first) или
+## среди героев в мире. 0 — не нашли: такого котика нет в игре, а в друзьях его нет.
+static func _uid_by_tag(owner: int, tag: int, friends_first: bool) -> int:
+	var found: int = 0
+	if friends_first:
+		for f in friends_of(owner):
+			if Chest.owner_tag(int(f)) == tag:
+				return int(f)
+	for h in Game.players:
+		if h == null or not is_instance_valid(h) or bool(h.get("server_ghost")):
+			continue
+		var u: int = WormPets.uid_of(h)
+		if u > 0 and Chest.owner_tag(u) == tag:
+			found = u
+			break
+	if found == 0 and not friends_first:
+		for f in friends_of(owner):
+			if Chest.owner_tag(int(f)) == tag:
+				return int(f)
+	return found
+
+
+## Хост: хозяин hero делит (on) или больше не делит хозяйство с котиком, у которого метка tag.
+## {ok, text} — text ключом или Tr.pack: ответ команды клиенту переведёт он сам. Другу, если он в
+## мире, — строка в ленту. Списки сразу уходят обоим (publish_friends).
+static func set_friend(hero, tag: int, on: bool) -> Dictionary:
+	if not active():
+		return {"ok": false, "text": Tr.word("Делить хозяйство можно только в мире на сервере.")}
+	var owner: int = WormPets.uid_of(hero)
+	if owner <= 0:
+		return {"ok": false, "text": Tr.word("Делить хозяйство можно только в мире на сервере.")}
+	var uid: int = _uid_by_tag(owner, tag & 0xFFFF, not on)
+	if uid <= 0:
+		return {"ok": false, "text": Tr.word("Этого котика сейчас нет в игре.")}
+	if uid == owner:
+		return {"ok": false, "text": Tr.word("Своё хозяйство и так твоё.")}
+	var list: Array = friends_of(owner)
+	var who: String = nick_of(uid)
+	var me: String = nick_of(owner)
+	var friend_hero: Node = hero_of(uid)
+	if on and not list.has(uid):
+		if list.size() >= FRIENDS_MAX:
+			return {"ok": false, "text": Tr.pack("Делить хозяйство можно не больше чем с %d котиками.", [FRIENDS_MAX])}
+		list.append(uid)
+		friends[owner] = list
+		if friend_hero != null and friend_hero.has_method("tell"):
+			friend_hero.tell(Tr.pack("Котик %s делит с тобой хозяйство: бери из его сундуков.", [me]), NOTE_COLOR)
+	elif not on and list.has(uid):
+		list.erase(uid)
+		if list.is_empty():
+			friends.erase(owner)
+		else:
+			friends[owner] = list
+		if friend_hero != null and friend_hero.has_method("tell"):
+			friend_hero.tell(Tr.pack("Котик %s больше не делит с тобой хозяйство.", [me]), NOTE_COLOR)
+	publish_friends()
+	if on:
+		return {"ok": true, "text": Tr.pack("Хозяйство общее с котиком %s: он берёт из твоих сундуков, а твои работники без тебя кладут и в его.", [who])}
+	return {"ok": true, "text": Tr.pack("Хозяйство больше не общее с котиком %s.", [who])}
+
+
+## Хост: каждому игроку — что он знает о друзьях хозяйства (friends_view), когда это изменилось, и
+## раз в FRIENDS_RESEND секунд на случай пакета, потерянного при входе. Зовёт Game раз в две
+## секунды и set_friend сразу. Только выделенный сервер.
+static func publish_friends() -> void:
+	if not Net.is_host() or not active():
+		return
+	var now: int = Time.get_ticks_msec()
+	var alive: Dictionary = {}
+	for h in Game.players:
+		if h == null or not is_instance_valid(h) or int(h.get("net_role")) != 1:   # Player.NetRole.PROXY
+			continue
+		var uid: int = WormPets.uid_of(h)
+		if uid <= 0:
+			continue
+		var peer: int = int(h.get("peer_id"))
+		alive[peer] = true
+		var bytes: PackedByteArray = NetCodec.encode_friends(friends_view(uid))
+		var was: Array = _friends_sent.get(peer, [])
+		if was.is_empty() or was[0] != bytes or float(now - int(was[1])) >= FRIENDS_RESEND * 1000.0:
+			_friends_sent[peer] = [bytes, now]
+			Net.send(NetCodec.Msg.FRIENDS, bytes, peer)
+	for peer in _friends_sent.keys():
+		if not alive.has(peer):
+			_friends_sent.erase(peer)
+
+
+## Клиент: друзья хозяйства с хоста (Msg.FRIENDS). true — что-то изменилось: замки сундуков и
+## страницу «Котики в игре» пора перерисовать.
+static func net_apply_friends(d: Dictionary) -> bool:
+	if d.is_empty():
+		return false
+	var me: Dictionary = {}
+	for tag in d.get("me", []):
+		me[int(tag) & 0xFFFF] = true
+	var changed: bool = net_friends_on != bool(d.get("on", false)) or net_mine != d.get("mine", []) or net_me != me
+	net_friends_on = bool(d.get("on", false))
+	net_mine = (d.get("mine", []) as Array).duplicate(true)
+	net_me = me
+	return changed
+
+
+## Клиент: сессия кончилась — о друзьях хозяйства ничего не знаем.
+static func net_reset_friends() -> void:
+	net_friends_on = false
+	net_mine = []
+	net_me = {}
+
+
+## Друзья хозяйства для записи мира: {uid хозяина: [uid друга, …]}.
+static func _friends_save() -> Dictionary:
+	var out: Dictionary = {}
+	for owner in friends:
+		var list: Array = friends_of(int(owner))
+		if not list.is_empty():
+			out[int(owner)] = list
+	return out
+
+
+## Друзья хозяйства из записи мира: чужое и лишнее отброшено.
+static func _friends_load(v) -> void:
+	friends = {}
+	if not (v is Dictionary):
+		return
+	for owner in v:
+		var list = v[owner]
+		if int(owner) <= 0 or not (list is Array) or friends.size() >= SEEN_MAX:
+			continue
+		var clean: Array = []
+		for f in list:
+			if int(f) > 0 and int(f) != int(owner) and not clean.has(int(f)) and clean.size() < FRIENDS_MAX:
+				clean.append(int(f))
+		if not clean.is_empty():
+			friends[int(owner)] = clean
 
 
 # ------------------------------------------------------------------ СЕРВЕР СТОЯЛ
@@ -692,6 +901,7 @@ static func _trim(owners: Dictionary) -> void:
 		if seen.size() <= SEEN_MAX:
 			break
 		seen.erase(int(pair[1]))
+		friends.erase(int(pair[1]))   # о хозяине мир забыл — и с кем он делил хозяйство
 
 
 ## Хозяин uid вернулся: что стало с его хозяйством, пока его не было ({} — ничего). Читается
@@ -764,12 +974,17 @@ static func _what(at: Array) -> String:
 
 ## В запись мира (Save._net_gather): только выделенный сервер; пусто — писать нечего.
 static func to_save() -> Dictionary:
-	if seen.is_empty() and freed.is_empty() and cells.is_empty():
+	if seen.is_empty() and freed.is_empty() and cells.is_empty() and friends.is_empty():
 		return {}
 	var at: PackedInt32Array = PackedInt32Array()
 	for c in cells:
 		at.append(int(c.y) * World.W + int(c.x))
-	return {"v": 1, "seen": seen.duplicate(), "freed": freed.duplicate(true), "cells": at}
+	var d: Dictionary = {"v": 1, "seen": seen.duplicate(), "freed": freed.duplicate(true), "cells": at}
+	# Друзья хозяйства (Ф2): только когда есть — старый файл без ключа читается как «ни с кем».
+	var shared: Dictionary = _friends_save()
+	if not shared.is_empty():
+		d["friends"] = shared
+	return d
 
 
 ## Из записи мира (Save._net_apply), когда постройки уже стоят. players — герои из файла: у
@@ -795,6 +1010,7 @@ static func from_save(v, players: Dictionary = {}) -> void:
 			for idx in at:
 				if int(idx) >= 0 and int(idx) < World.W * World.H and cells.size() < CELLS_MAX:
 					cells[Vector2i(int(idx) % World.W, int(idx) / World.W)] = true
+		_friends_load(v.get("friends", {}))
 	if not active():
 		return
 	var now: int = Away.now()
