@@ -525,15 +525,16 @@ func _codec() -> bool:
 			int(NetCodec.decode_own(NetCodec.encode_own(ball_own))["form"]) == 9
 			and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": 9}], [], []))["players"][0]["form"]) == 9
 			and 9 <= NetCodec.FORM_MASK)
-	# Лесное зелье (PROTO 164, ADR-029 § 21): форма 10 — белка; со сроком от брызг склянки — тоже.
+	# Лесное зелье (PROTO 164, ADR-029 § 21): форма 12 — белка (10 и 11 — за ящерицей Костяного
+	# края); со сроком от брызг склянки — тоже.
 	var squirrel_own: Dictionary = own.duplicate()
-	squirrel_own["form"] = 10
-	var squirrel_short: int = 10 | NetCodec.FORM_SHORT
-	ok("форма «белка» (10) — туда-обратно в OWN и в строке игрока, и с битом короткого срока",
-			int(NetCodec.decode_own(NetCodec.encode_own(squirrel_own))["form"]) == 10
-			and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": 10}], [], []))["players"][0]["form"]) == 10
+	squirrel_own["form"] = 12
+	var squirrel_short: int = 12 | NetCodec.FORM_SHORT
+	ok("форма «белка» (12) — туда-обратно в OWN и в строке игрока, и с битом короткого срока",
+			int(NetCodec.decode_own(NetCodec.encode_own(squirrel_own))["form"]) == 12
+			and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": 12}], [], []))["players"][0]["form"]) == 12
 			and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": squirrel_short}], [], []))["players"][0]["form"]) == squirrel_short
-			and 10 <= NetCodec.FORM_MASK)
+			and 12 <= NetCodec.FORM_MASK)
 	# Этап К4 (PROTO 133): бит короткого срока — превращение от брызг склянки зелья.
 	var short_form: int = 1 | NetCodec.FORM_SHORT
 	var short_own: Dictionary = own.duplicate()

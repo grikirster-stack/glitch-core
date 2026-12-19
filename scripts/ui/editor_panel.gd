@@ -57,7 +57,13 @@ const TIPS: Dictionary = {
 	"cat": "Пройтись котиком: проверить лапками (C)",
 	"play": "Играть: обычная игра на этой карте",
 	"menu": "Меню: сохранить, выйти (Esc)",
+	"area_fill": "Залить рамку выбранным блоком (Enter)",
+	"area_clear": "Очистить рамку: блоки, постройки, обшивку (Delete)",
+	"area_drop": "Снять рамку (Esc)",
 }
+## Плашка над рамкой области (#1524): ширина кнопок «Залить» и «Очистить», зазор до рамки, px.
+const AREA_BTN_W: float = 132.0
+const AREA_GAP: float = 10.0
 
 ## Редактор, который панель показывает (MapEditor; без типа — как player у HUD).
 var editor = null
@@ -133,7 +139,9 @@ func _btn() -> float:
 func _ensure_layout() -> void:
 	if editor == null:
 		return
-	var sig: int = hash([size, UI.touch_on, tab, scroll, collapsed, int(editor.tool), UI.safe_insets(UI.canvas())])
+	var sel: Rect2 = editor.selection_screen_rect()
+	var sig: int = hash([size, UI.touch_on, tab, scroll, collapsed, int(editor.tool), UI.safe_insets(UI.canvas()),
+			Rect2i(Vector2i(sel.position), Vector2i(sel.size))])
 	if sig == _lay_sig:
 		return
 	_lay_sig = sig
@@ -195,6 +203,23 @@ func _layout() -> void:
 	_map = Rect2(x1 - mw, top, mw, mh)
 	# Палитра — слева: вкладки сеткой, под ними кисти, внизу имя.
 	_layout_palette(x0, top, qy - 3.0 - PAD)
+	_layout_area_bar(s, x0, x1, top, qy, b)
+
+
+## Плашка над рамкой области (#1524): «Залить», «Очистить», «✕». Встаёт над рамкой по её середине,
+## не выходит за экран; над рамкой места нет — под ней. Рамки нет — плашки нет.
+func _layout_area_bar(s: float, x0: float, x1: float, top: float, bottom: float, b: float) -> void:
+	var sel: Rect2 = editor.selection_screen_rect()
+	if not sel.has_area():
+		return
+	var r: Rect2 = Rect2(sel.position / s, sel.size / s)
+	var row: Array = [["area_fill", AREA_BTN_W], ["area_clear", AREA_BTN_W], ["area_drop", b]]
+	var w: float = _row_width(row)
+	var x: float = clampf(r.get_center().x - w * 0.5, x0, maxf(x0, x1 - w))
+	var y: float = r.position.y - AREA_GAP - b
+	if y < top:
+		y = minf(r.end.y + AREA_GAP, bottom - AREA_GAP - b)
+	_place_row(row, x, maxf(top, y), b)
 
 
 func _row_width(row: Array) -> float:
@@ -408,6 +433,12 @@ func press(id: String) -> void:
 			editor.play()
 		"menu":
 			UI.toggle_pause()
+		"area_fill":
+			editor.area_fill()
+		"area_clear":
+			editor.area_clear()
+		"area_drop":
+			editor.area_drop()
 
 
 ## Прямоугольник кнопки ряда на экране, px холста (сценарии и съёмка); нет кнопки — пустой.
@@ -510,10 +541,16 @@ func _draw() -> void:
 	for r in _plates:
 		draw_rect(r, C_PLATE)
 	for e in _btns:
-		_draw_button(String(e["id"]), e["r"], font, fs)
+		if not String(e["id"]).begins_with("area_"):
+			_draw_button(String(e["id"]), e["r"], font, fs)
 	_draw_palette(font, fs)
 	_draw_quick(font, fs)
 	_draw_map()
+	# Плашка рамки области — поверх палитры и карты: рамку могли протянуть и под ними.
+	for e in _btns:
+		if String(e["id"]).begins_with("area_"):
+			draw_rect((e["r"] as Rect2).grow(3.0), C_PLATE)
+			_draw_button(String(e["id"]), e["r"], font, fs)
 	_draw_notes(font)
 	_draw_tip(font, fs)
 
@@ -532,7 +569,8 @@ func _is_on(id: String) -> bool:
 
 
 func _is_off(id: String) -> bool:
-	return (id == "undo" and not editor.can_undo()) or (id == "redo" and not editor.can_redo())
+	return (id == "undo" and not editor.can_undo()) or (id == "redo" and not editor.can_redo()) \
+			or (id == "area_fill" and not editor.can_fill())
 
 
 func _draw_button(id: String, r: Rect2, font: Font, fs: int) -> void:
@@ -617,6 +655,23 @@ func _draw_button(id: String, r: Rect2, font: Font, fs: int) -> void:
 		"menu":
 			for x in [-6.0, 2.0]:
 				draw_rect(Rect2(c + Vector2(float(x), -8.0) * k, Vector2(4.0, 16.0) * k), ink)
+		"area_fill":
+			# Значок кисти, которой зальётся рамка, и слово.
+			var icon: Rect2 = Rect2(r.position + Vector2(6.0, 6.0), Vector2(r.size.y - 12.0, r.size.y - 12.0))
+			var tex: Texture2D = EditorPalette.icon_of(editor.brush())
+			if tex != null:
+				draw_texture_rect(tex, icon, false, Color(1, 1, 1, 0.4 if off else 1.0))
+			draw_string(font, Vector2(icon.end.x + 6.0, c.y + 6.0), tr("Залить", "рамка области"), HORIZONTAL_ALIGNMENT_LEFT,
+					r.end.x - icon.end.x - 10.0, UI.FONT["body"], ink)
+		"area_clear":
+			# Ластик и слово.
+			var o: Vector2 = Vector2(r.position.x + 18.0, c.y)
+			_glyph_tool(MapEditor.Tool.ERASER, o, k * 0.8, ink)
+			draw_string(font, Vector2(o.x + 14.0, c.y + 6.0), tr("Очистить", "рамка области"), HORIZONTAL_ALIGNMENT_LEFT,
+					r.end.x - o.x - 18.0, UI.FONT["body"], ink)
+		"area_drop":
+			for sx in [-1.0, 1.0]:
+				draw_line(c + Vector2(-7.0 * sx, -7.0) * k, c + Vector2(7.0 * sx, 7.0) * k, ink, 3.0 * k)
 
 
 ## Значок инструмента: кисть, ластик, область, сеятель, рука.

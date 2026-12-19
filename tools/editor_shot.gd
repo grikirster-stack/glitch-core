@@ -9,6 +9,8 @@ extends SceneTree
 ##     (docs/img/shots/creative_start.png).
 ##  6. (--out-dna=) Деревья из редактора (#955): обычная яблоня и яблоня кистью «с твоей ДНК»
 ##     (нашивка строителя — сердечко), палитра «Растения» (docs/img/shots/editor_dna_trees.png).
+##  7. (--out-area=) Рамка области ждёт действия (#1524): пунктир и плашка «Залить», «Очистить»,
+##     «✕» над ней (docs/img/shots/editor_area.png).
 ## Игра запущена так же, как из меню: сессией новой мастерской — она открывается редактором.
 ## Headless не рисует — окно за экраном:
 ##   godot --path . --audio-driver Dummy --windowed --position -10000,-10000 \
@@ -26,6 +28,7 @@ var _out_touch: String = ""
 var _out_tall: String = ""
 var _out_start: String = ""
 var _out_dna: String = ""
+var _out_area: String = ""
 
 
 func _initialize() -> void:
@@ -42,6 +45,8 @@ func _initialize() -> void:
 			_out_start = a.substr(12)
 		elif a.begins_with("--out-dna="):
 			_out_dna = a.substr(10)
+		elif a.begins_with("--out-area="):
+			_out_area = a.substr(11)
 		elif a.begins_with("--seed="):
 			_seed = int(a.substr(7))
 	if DisplayServer.get_name() == "headless":
@@ -178,6 +183,18 @@ func _run() -> void:
 		await _frames(30)
 		ok = _save(_out_dna) == OK and ok
 		print("editor_shot: %s" % _out_dna)
+	if _out_area != "":
+		# Рамка области (#1524): над площадкой, кисть — стекло; указатель в стороне.
+		ed.set_tool(2)
+		ed.pick(pal.tile(IDs.T.GLASS))
+		ed.selection = Rect2i(x0 + 14, deck + 1, 8, 4)
+		hud.call("clear_notes")
+		ed.test_input = {"mouse": world.cell_to_world(Vector2i(x0 + 22, deck - 12)), "buttons": {}}
+		await _frames(30)
+		ok = _save(_out_area) == OK and ok
+		print("editor_shot: %s, рамка %s" % [_out_area, str(ed.selection)])
+		ed.area_drop()
+		ed.set_tool(0)
 	if _out_wide != "":
 		ed.zoom_by(-40.0)
 		await _frames(40)

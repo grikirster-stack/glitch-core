@@ -15535,6 +15535,15 @@ msgid "Время суток: день, ночь, идёт само (T)"
 msgstr "Time of day: day, night, runs by itself (T)"
 
 #: scripts/ui/editor_panel.gd
+msgctxt "рамка области"
+msgid "Залить"
+msgstr "Fill"
+
+#: scripts/ui/editor_panel.gd
+msgid "Залить рамку выбранным блоком (Enter)"
+msgstr "Fill the frame with the chosen block (Enter)"
+
+#: scripts/ui/editor_panel.gd
 msgctxt "кнопка редактора"
 msgid "Играть"
 msgstr "Play"
@@ -15564,6 +15573,15 @@ msgid "Отменить мазок (Ctrl+Z)"
 msgstr "Undo stroke (Ctrl+Z)"
 
 #: scripts/ui/editor_panel.gd
+msgctxt "рамка области"
+msgid "Очистить"
+msgstr "Clear"
+
+#: scripts/ui/editor_panel.gd
+msgid "Очистить рамку: блоки, постройки, обшивку (Delete)"
+msgstr "Clear the frame: blocks, buildings, walls (Delete)"
+
+#: scripts/ui/editor_panel.gd
 msgid "Палитра: показать или свернуть"
 msgstr "Palette: show or hide"
 
@@ -15574,6 +15592,10 @@ msgstr "Walk as the kitty: test it with your paws (C)"
 #: scripts/ui/editor_panel.gd
 msgid "Рюкзак и все вещи — наполнить сундук (Tab)"
 msgstr "Backpack and all items — fill a chest (Tab)"
+
+#: scripts/ui/editor_panel.gd
+msgid "Снять рамку (Esc)"
+msgstr "Remove the frame (Esc)"
 
 #: scripts/ui/editor_panel.gd
 msgid "Схема «%s»"
@@ -22628,16 +22650,16 @@ msgid "Область"
 msgstr "Area"
 
 #: scripts/world/map_editor.gd
-msgid "Область заливают блоком или обшивкой: постройки ставит кисть."
-msgstr "Areas are filled with a block or back wall: buildings go in with the brush."
+msgid "Область заливают блоком или обшивкой — выбери его в палитре. Постройки ставит кисть."
+msgstr "An area is filled with a block or wall — pick one in the palette. Buildings go in with the brush."
 
 #: scripts/world/map_editor.gd
-msgid "Область: протяни рамку и убери палец — зальётся выбранным блоком."
-msgstr "Area: drag a frame, lift your finger — it fills with the block."
+msgid "Область: протяни рамку, потом «Залить» или «Очистить»."
+msgstr "Area: drag a frame, then “Fill” or “Clear”."
 
 #: scripts/world/map_editor.gd
-msgid "Область: протяни рамку — зальётся блоком. Правой кнопкой — очистится."
-msgstr "Area: drag a frame to fill it with a block. Right button clears."
+msgid "Область: протяни рамку, потом «Залить» или «Очистить». Esc — снять."
+msgstr "Area: drag a frame, then “Fill” or “Clear”. Esc removes it."
 
 #: scripts/world/map_editor.gd
 msgid "Отменять нечего."
