@@ -17,6 +17,9 @@ func run() -> void:
 	# Площадка внутри мира: горелка на 26 клеток от входа, белый выход — 30.
 	var origin: Vector2i = Vector2i(60, 70)
 	clear_cells(Vector2i(8, 8), Vector2i(World.W - 8, 150))
+	# Сундук руины под землёй — не клетка, clear_cells его не трогает, а луч в него упирается
+	# (сид 5150: сундук под призмой, синего нет).
+	_clear_machines(Rect2i(origin + Vector2i(-8, -22), Vector2i(480, 84)))
 
 	_check_mirror(origin)
 	_check_mixer(origin + Vector2i(40, 40))
@@ -25,6 +28,13 @@ func run() -> void:
 	_check_ring(origin + Vector2i(400, 40))
 	_bench(origin)
 	finish()
+
+
+## Машины мира в зоне проверок: сундуки и терминалы руин.
+func _clear_machines(zone: Rect2i) -> void:
+	for c in World.machines.keys():
+		if zone.has_point(c):
+			remove_machine(c)
 
 
 ## (а) Горелка R → зеркало «/» → луч вверх. Плата зеркала — только его клетка.
