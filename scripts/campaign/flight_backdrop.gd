@@ -1,0 +1,238 @@
+extends Node2D
+## Здания главы 5 «Трое на перевале» (#1495): почта Снега — дом с двумя трубами и тремя
+## окнами, как на открытке Уголька и в телескопе с маяка, — и старый маяк, заметённый до
+## первого окна. Раньше станции стояли на голом снегу табличками: «Маяк светит!» — а маяка нет.
+## Рисунок — фон за клетками мира (z −1, как задние стены домиков): котик, ступени и ящики
+## перед ним, ходить он не мешает. Разожгли печку — окна почты светятся и из труб идёт дым;
+## починили маяк — фонарь горит и метёт лучом.
+
+var mission
+var age := 0.0
+
+## За клетками мира (они на z 0), но перед небом — там же, где задние стены домиков.
+const Z_BACKDROP := -1
+## Ракета у почты: столько клеток от её середины до края крыла.
+const ROCKET_HALF := 2
+## Стены почты, крыша и труба, px.
+const POST_WALL_H := 72.0
+const ROOF_H := 30.0
+const EAVE := 10.0
+## Башня маяка: ширина у фонаря и у земли, px; полосы — по BAND px.
+const TOWER_TOP_W := 36.0
+const TOWER_BASE_W := 52.0
+const BAND := 14.0
+## Фонарь над площадкой маяка, px; луч — длина.
+const LANTERN_W := 44.0
+const LANTERN_H := 40.0
+const BEAM_LEN := 420.0
+
+const WALL := Color("#8a5a44")
+const WALL_SEAM := Color("#6b4434")
+const ROOF := Color("#5b3a4a")
+const SNOW := Color("#eef3f7")
+const BRICK := Color("#9c4f3f")
+const FRAME := Color("#2e2a33")
+const GLASS_COLD := Color("#3d4f66")
+const GLASS_WARM := Color("#ffcf6e")
+const ENVELOPE := Color("#d9a441")
+const SMOKE := Color(0.86, 0.88, 0.92, 0.6)
+const TOWER_WHITE := Color("#e8e4dc")
+const TOWER_RED := Color("#c4453c")
+const LAMP_OFF := Color("#4a4f5c")
+const LAMP_ON := Color("#ffe08a")
+const BEAM := Color(1.0, 0.92, 0.55, 0.2)
+
+
+func _ready() -> void:
+	z_as_relative = false
+	z_index = Z_BACKDROP
+
+
+func _process(dt: float) -> void:
+	age += dt
+	if active():
+		queue_redraw()
+
+
+## Глава 5 на своём месте: у неё есть почта с печкой и маяк. После победы рисунок остаётся —
+## почта светится, маяк горит.
+func active() -> bool:
+	return mission != null and is_instance_valid(mission) and int(mission.chapter) == 5 \
+			and mission.positions.has("home") and mission.positions.has("stove") and mission.positions.has("beacon")
+
+
+## Печку разожгли: окна светятся, из труб дым.
+func post_lit() -> bool:
+	return active() and (mission.found.has("stove") or int(mission.result) == Mission.Result.WON)
+
+
+## Маяк починили: лампа горит, луч метёт.
+func beacon_lit() -> bool:
+	return active() and (mission.found.has("beacon") or int(mission.result) == Mission.Result.WON)
+
+
+## Стены почты в px мира: от станции «home» (правее ракеты — ракета садится у почты) до
+## станции «pipe» под крыльцом, пол — пол станции печки.
+func post_rect() -> Rect2:
+	var home: Vector2i = mission.positions["home"]
+	var stove: Vector2i = mission.positions["stove"]
+	var pipe: Vector2i = mission.positions.get("pipe", stove + Vector2i(3, 0))
+	var left: int = home.x
+	if Game.voyage != null:
+		var rocket: Vector2i = Game.voyage.rocket_cell
+		if absi(rocket.x - home.x) <= ROCKET_HALF * 4:
+			left = maxi(left, rocket.x + ROCKET_HALF + 1)
+	var right: int = maxi(pipe.x, stove.x + 2) + 1
+	var floor_y: float = float((stove.y + 1) * World.TILE)
+	return Rect2(float(left * World.TILE), floor_y - POST_WALL_H, float((right - left) * World.TILE), POST_WALL_H)
+
+
+## Три окна почты («вижу все три окна!») — правее двери, над головой котика.
+func windows() -> Array:
+	var r: Rect2 = post_rect()
+	var out: Array = []
+	var span: float = r.size.x - 44.0
+	for i in 3:
+		var cx: float = r.position.x + 40.0 + span * (float(i) + 0.5) / 3.0
+		out.append(Rect2(cx - 10.0, r.position.y + 14.0, 20.0, 18.0))
+	return out
+
+
+## Башня маяка в px мира: от настила площадки станции «beacon» до земли под ней (и на
+## клетку в снег), по середине станции; ширина — у земли.
+func tower_rect() -> Rect2:
+	var b: Vector2i = mission.positions["beacon"]
+	var ground: int = b.y + 2
+	while ground < World.H - 1 and not World.is_solid_cell(Vector2i(b.x, ground)):
+		ground += 1
+	var top_y: float = float((b.y + 2) * World.TILE)
+	var base_y: float = float((ground + 1) * World.TILE)
+	var cx: float = float(b.x * World.TILE) + float(World.TILE) * 0.5
+	return Rect2(cx - TOWER_BASE_W * 0.5, top_y, TOWER_BASE_W, base_y - top_y)
+
+
+## Фонарь маяка над площадкой: котик у станции стоит в нём.
+func lantern_rect() -> Rect2:
+	var b: Vector2i = mission.positions["beacon"]
+	var floor_y: float = float((b.y + 1) * World.TILE)
+	var cx: float = float(b.x * World.TILE) + float(World.TILE) * 0.5
+	return Rect2(cx - LANTERN_W * 0.5, floor_y - LANTERN_H, LANTERN_W, LANTERN_H)
+
+
+func _draw() -> void:
+	if not active():
+		return
+	_draw_tower()
+	_draw_post()
+
+
+func _draw_post() -> void:
+	var r: Rect2 = post_rect()
+	var lit: bool = post_lit()
+	# Стены — доски с тёмными швами.
+	draw_rect(r, WALL)
+	var y: float = r.position.y + 9.0
+	while y < r.end.y:
+		draw_line(Vector2(r.position.x, y), Vector2(r.end.x, y), WALL_SEAM, 1.0)
+		y += 9.0
+	# Крыша с выносом, на коньке и скатах снег.
+	var top: float = r.position.y - ROOF_H
+	var ridge_l: float = r.position.x + r.size.x * 0.18
+	var ridge_r: float = r.end.x - r.size.x * 0.18
+	draw_colored_polygon(PackedVector2Array([Vector2(r.position.x - EAVE, r.position.y), Vector2(ridge_l, top),
+			Vector2(ridge_r, top), Vector2(r.end.x + EAVE, r.position.y)]), ROOF)
+	draw_rect(Rect2(ridge_l, top - 4.0, ridge_r - ridge_l, 5.0), SNOW)
+	draw_line(Vector2(r.position.x - EAVE, r.position.y), Vector2(ridge_l, top), SNOW, 3.0)
+	draw_line(Vector2(ridge_r, top), Vector2(r.end.x + EAVE, r.position.y), SNOW, 3.0)
+	# Две трубы, как на открытке.
+	for k in 2:
+		var cx: float = r.position.x + r.size.x * (0.32 if k == 0 else 0.68)
+		var chimney := Rect2(cx - 6.0, top - 18.0, 12.0, 20.0)
+		draw_rect(chimney, BRICK)
+		draw_rect(Rect2(chimney.position.x - 2.0, chimney.position.y - 3.0, 16.0, 4.0), SNOW)
+		if lit:
+			_smoke(Vector2(cx, chimney.position.y - 4.0), float(k) * 0.37)
+	# Дверь у станции «home», над ней табличка с конвертом.
+	var door := Rect2(r.position.x + 8.0, r.end.y - 30.0, 18.0, 30.0)
+	draw_rect(door, WALL_SEAM)
+	draw_rect(door, FRAME, false, 2.0)
+	draw_circle(door.position + Vector2(14.0, 16.0), 1.5, GLASS_WARM)
+	var plate := Rect2(door.position.x - 2.0, door.position.y - 14.0, 22.0, 11.0)
+	draw_rect(plate, SNOW)
+	draw_rect(Rect2(plate.position.x + 5.0, plate.position.y + 2.0, 12.0, 7.0), ENVELOPE)
+	draw_line(plate.position + Vector2(5.0, 2.0), plate.position + Vector2(11.0, 6.0), FRAME, 1.0)
+	draw_line(plate.position + Vector2(17.0, 2.0), plate.position + Vector2(11.0, 6.0), FRAME, 1.0)
+	# Три окна: холодные, пока печка не горит.
+	for w in windows():
+		var win: Rect2 = w
+		if lit:
+			draw_rect(win.grow(4.0), Color(1.0, 0.8, 0.4, 0.22))
+		draw_rect(win, GLASS_WARM if lit else GLASS_COLD)
+		draw_rect(win, FRAME, false, 2.0)
+		draw_line(Vector2(win.get_center().x, win.position.y), Vector2(win.get_center().x, win.end.y), FRAME, 1.0)
+		draw_line(Vector2(win.position.x, win.get_center().y), Vector2(win.end.x, win.get_center().y), FRAME, 1.0)
+		draw_rect(Rect2(win.position.x - 2.0, win.end.y, win.size.x + 4.0, 3.0), SNOW)
+
+
+## Дым из трубы: клубы поднимаются, растут и тают.
+func _smoke(at: Vector2, phase: float) -> void:
+	for i in 4:
+		var t: float = fmod(age * 0.5 + phase + float(i) * 0.25, 1.0)
+		var p: Vector2 = at + Vector2(sin((t + phase) * 6.0) * 3.0 + t * 12.0, -t * 48.0)
+		draw_circle(p, 3.0 + t * 6.0, Color(SMOKE.r, SMOKE.g, SMOKE.b, SMOKE.a * (1.0 - t)))
+
+
+func _draw_tower() -> void:
+	var r: Rect2 = tower_rect()
+	var lit: bool = beacon_lit()
+	var cx: float = r.get_center().x
+	# Башня книзу шире, полосами: белая, красная.
+	var y: float = r.position.y
+	var band: int = 0
+	while y < r.end.y:
+		var y2: float = minf(y + BAND, r.end.y)
+		var w1: float = _tower_w(r, y)
+		var w2: float = _tower_w(r, y2)
+		draw_colored_polygon(PackedVector2Array([Vector2(cx - w1 * 0.5, y), Vector2(cx + w1 * 0.5, y),
+				Vector2(cx + w2 * 0.5, y2), Vector2(cx - w2 * 0.5, y2)]), TOWER_RED if band % 2 == 1 else TOWER_WHITE)
+		y = y2
+		band += 1
+	# Окошко башни — «заметён до первого окна»: под ним уже снег.
+	var slot := Rect2(cx - 5.0, r.position.y + BAND * 1.5, 10.0, 12.0)
+	if slot.end.y < r.end.y - 4.0:
+		draw_rect(slot, GLASS_WARM if lit else GLASS_COLD)
+		draw_rect(slot, FRAME, false, 1.0)
+	# Фонарь: стёкла с переплётом, купол, шпиль. Котик у станции стоит в нём.
+	var room: Rect2 = lantern_rect()
+	draw_rect(room, Color(GLASS_WARM.r, GLASS_WARM.g, GLASS_WARM.b, 0.35) if lit else Color(GLASS_COLD.r, GLASS_COLD.g, GLASS_COLD.b, 0.6))
+	for k in 4:
+		var x: float = room.position.x + room.size.x * float(k) / 3.0
+		draw_line(Vector2(x, room.position.y), Vector2(x, room.end.y), FRAME, 2.0)
+	draw_rect(room, FRAME, false, 2.0)
+	draw_colored_polygon(PackedVector2Array([Vector2(room.position.x - 4.0, room.position.y), Vector2(cx, room.position.y - 16.0),
+			Vector2(room.end.x + 4.0, room.position.y)]), TOWER_RED)
+	draw_line(Vector2(cx, room.position.y - 16.0), Vector2(cx, room.position.y - 24.0), FRAME, 2.0)
+	draw_circle(Vector2(cx, room.position.y - 25.0), 2.0, FRAME)
+	# Лампа над головой котика; горит — метёт лучом.
+	var lamp := Vector2(cx, room.position.y + 11.0)
+	if lit:
+		_beam(lamp)
+		draw_circle(lamp, 11.0, Color(1.0, 0.9, 0.5, 0.35))
+	draw_circle(lamp, 5.0, LAMP_ON if lit else LAMP_OFF)
+
+
+func _tower_w(r: Rect2, y: float) -> float:
+	var f: float = clampf((y - r.position.y) / maxf(1.0, r.size.y), 0.0, 1.0)
+	return lerpf(TOWER_TOP_W, TOWER_BASE_W, f)
+
+
+## Луч маяка: два конуса в разные стороны, ходят по горизонту (сплюснутый круг). Там, где
+## луч уходит в склон, его закрывают клетки мира — рисунок за ними.
+func _beam(from: Vector2) -> void:
+	var a: float = age * 0.9
+	for side in [0.0, PI]:
+		var ang: float = a + float(side)
+		var dir := Vector2(cos(ang), sin(ang) * 0.3).normalized()
+		var n := Vector2(-dir.y, dir.x)
+		var far: Vector2 = from + dir * BEAM_LEN
+		draw_colored_polygon(PackedVector2Array([from + n * 3.0, far + n * 40.0, far - n * 40.0, from - n * 3.0]), BEAM)

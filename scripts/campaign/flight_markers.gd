@@ -15,6 +15,8 @@ const CREW := ["ember","iva","tisha"]
 const Z_PROPS := 4
 const Z_PINS := 12
 var pins: Node2D
+## Здания главы 5 — почта Снега и маяк — за клетками мира (flight_backdrop.gd, #1495).
+var backdrop: Node2D
 
 
 func _ready() -> void:
@@ -25,6 +27,10 @@ func _ready() -> void:
 	pins.z_index = Z_PINS
 	pins.draw.connect(_draw_pins)
 	add_child(pins)
+	backdrop = preload("res://scripts/campaign/flight_backdrop.gd").new()
+	backdrop.name = "Backdrop"
+	backdrop.mission = mission
+	add_child(backdrop)
 
 
 func _process(dt: float) -> void:
@@ -221,6 +227,16 @@ func _cat(look: int) -> void:
 
 
 func _prop(key: String, kind: String) -> void:
+	# Глава 5 (#1495): маяк — сам фонарь на башне (рисунок за клетками), печка — печка, у поста
+	# сигнала — телескоп: в него «видно почту Мурграда».
+	if mission.chapter == 5:
+		if key == "beacon":
+			return
+		if key == "stove":
+			_stove(mission.found.has(key))
+			return
+		if key == "reply":
+			kind = "scope"
 	if kind == "cat":
 		if key in CREW and not mission.runners.is_empty(): return
 		if not _played_by_villager(key): _cat(mission.look_of(key))
@@ -255,3 +271,16 @@ func _prop(key: String, kind: String) -> void:
 		draw_rect(Rect2(-2,-10,4,17),WOOD)
 		draw_rect(Rect2(-9,-14,18,10),INK)
 		draw_line(Vector2(-6,-9),Vector2(5,-9),LIGHT,1)
+
+
+## Печка почты Снега: чугунная, с трубой в стену; разожгли — за дверцей огонь.
+func _stove(lit: bool) -> void:
+	draw_rect(Rect2(-9,-6,18,14),INK)
+	draw_rect(Rect2(-10,-8,20,3),Color("#55505c"))
+	draw_rect(Rect2(-4,-22,5,15),Color("#55505c"))
+	draw_rect(Rect2(-5,-2,10,7),AMBER if lit else Color("#2a262e"))
+	if lit:
+		var flick := 1.0 + 0.25 * sin(age * 9.0)
+		draw_circle(Vector2(0,1),6.0*flick,Color(1.0,0.7,0.3,0.3))
+	draw_rect(Rect2(-8,8,3,2),INK)
+	draw_rect(Rect2(5,8,3,2),INK)
