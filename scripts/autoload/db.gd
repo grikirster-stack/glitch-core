@@ -1203,9 +1203,9 @@ func find_recipe_for(item_id: int) -> Dictionary:
 # Всё квадратное: тайл 16×16, твёрдые тайлы непрозрачны целиком; кромки,
 # лишайник и гифы рисуются только ВНУТРИ квадрата.
 #
-# Атлас: у тайла породы VARIANTS = 192 клетки — 3 биома по глубине × 4 фактуры ×
-# 16 масок открытых сторон (1 верх, 2 право, 4 низ, 8 лево). У металла базы,
-# воды и лавы — 2 клетки (верх открыт или нет), у остальных — одна.
+# Атлас: у тайла породы VARIANTS клеток — BIOMES биомов × TEX_ALTS фактур ×
+# 16 масок открытых сторон (1 верх, 2 право, 4 низ, 8 лево). У металла базы
+# и лавы — 2 клетки (верх открыт или нет), у воды — высота столба в пикселях.
 # Какую клетку показать, решает World.cell_atlas() по соседям и глубине:
 # id тайла, сохранение и сеть от вариантов не зависят (ADR-003 § 8).
 
@@ -1234,6 +1234,7 @@ const PAL: Dictionary = {
 	"sand": Color("#E2C79C"), "sand_d": Color("#C4A47A"), "sand_hi": Color("#F2DDB8"),
 	"lava": Color("#FF7A2E"), "lava_hi": Color("#FFD86E"),
 	"water": Color("#6FA7B0"), "water_hi": Color("#C4E6E0"),
+	"water_top": Color("#93D4D1"), "water_deep": Color("#24538C"),
 	# металл базы: кремовая эмаль, голубовато-серые рамы, жёлтая разметка
 	"metal": Color("#E3DDCD"), "metal_d": Color("#A39E92"), "metal_hi": Color("#FFF8EA"),
 	"frame": Color("#5E6B78"), "hazard": Color("#E3B341"),
@@ -1275,7 +1276,11 @@ const PAL: Dictionary = {
 	"obs_hi": Color("#4A3868"), "obs_glint": Color("#9C84D8"), "obs_spark": Color("#E4D8FF"),
 }
 
-enum VK { ONE, TOP, NAT, FLORA }
+enum VK { ONE, TOP, NAT, FLORA, WATER }
+## Вода (#1542): номер варианта — высота водяного столба от низа тайла
+## до поверхности в пикселях. После четырёх клеток цвет больше не темнеет.
+const WATER_DEPTH: int = 4
+const WATER_PX: int = (WATER_DEPTH + 1) * TILE_SIZE
 ## 0 поверхность, 1 средние пещеры, 2 глубина у лавы, 3 — поверхность снежного мира (котолёт):
 ## снег вместо лишайника, мёрзлая глина, на открытом верху — снежная шапка; 4 — поверхность
 ## грибного леса: сиреневая земля и мицелий с бирюзовыми огоньками; 5 — улицы Города котиков:
@@ -1311,7 +1316,9 @@ func _tile_vkind(id: int) -> int:
 				IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.CRYSTAL_ORE, IDs.T.COAL_ORE, IDs.T.SCRAP_ORE, \
 				IDs.T.SULFUR_ORE, IDs.T.FOSSIL:
 			return VK.NAT
-		IDs.T.STEEL, IDs.T.PANEL, IDs.T.STEEL_WALL, IDs.T.WATER, IDs.T.LAVA, IDs.T.ICE, IDs.T.MUSH_CAP, \
+		IDs.T.WATER:
+			return VK.WATER
+		IDs.T.STEEL, IDs.T.PANEL, IDs.T.STEEL_WALL, IDs.T.LAVA, IDs.T.ICE, IDs.T.MUSH_CAP, \
 				IDs.T.RUBBER:
 			return VK.TOP
 		IDs.T.TREE, IDs.T.LEAVES, IDs.T.BARK, IDs.T.FOLIAGE, IDs.T.GARLAND:
@@ -1333,7 +1340,8 @@ func _home_bio(id: int) -> int:
 
 
 func _build_atlas() -> void:
-	var counts: Dictionary = {VK.NAT: VARIANTS, VK.TOP: 2, VK.ONE: 1, VK.FLORA: TEX_ALTS * MASKS}
+	var counts: Dictionary = {VK.NAT: VARIANTS, VK.TOP: 2, VK.ONE: 1, VK.FLORA: TEX_ALTS * MASKS,
+			VK.WATER: WATER_PX}
 	var total: int = 0
 	for id in range(1, IDs.TILE_COUNT):
 		total += int(counts[_tile_vkind(id)])
@@ -1366,6 +1374,17 @@ func _build_atlas() -> void:
 							atlas_cells.append(cell)
 				atlas_of_tile[id] = atlas_var[row0 + variant_index(_home_bio(id), 0,
 						1 if id == IDs.T.GRASS else 0)]
+			VK.WATER:
+				for height in range(1, WATER_PX + 1):
+					var cell: Vector2i = Vector2i(slot % ATLAS_COLS, slot / ATLAS_COLS)
+					slot += 1
+					img.blit_rect(_water_tile(height), full, cell * TILE_SIZE)
+					atlas_var[row0 + height] = cell
+					atlas_cells.append(cell)
+				atlas_of_tile[id] = atlas_var[row0 + TILE_SIZE]
+				atlas_var[row0] = atlas_of_tile[id]
+				for v in range(WATER_PX + 1, VARIANTS):
+					atlas_var[row0 + v] = atlas_var[row0 + WATER_PX]
 			VK.TOP:
 				var base2: Image = _tile_base(id, 0, 0)
 				var top: Image = _top_overlay(id)
@@ -1424,6 +1443,8 @@ func _blend_edges(img: Image, edges: Array, m: int, pos: Vector2i) -> void:
 
 ## Один вариант тайла отдельной картинкой 16×16 (галерея, листы до/после).
 func variant_image(id: int, bio: int, alt: int, mask: int) -> Image:
+	if id == IDs.T.WATER:
+		return _water_tile(TILE_SIZE if mask & 1 else TILE_SIZE * 2)
 	if _tile_vkind(id) == VK.FLORA:
 		return _flora_tile(id, alt, mask)
 	var t: Image = _tile_base(id, bio if _tile_vkind(id) == VK.NAT else 0, alt if _tile_vkind(id) == VK.NAT else 0)
@@ -1440,7 +1461,7 @@ func variant_image(id: int, bio: int, alt: int, mask: int) -> Image:
 func _paint_tile(img: Image, id: int, ox: int, oy: int) -> void:
 	if id == IDs.T.AIR:
 		return
-	var face_mask: int = 1 if id == IDs.T.GRASS or _tile_vkind(id) == VK.TOP else 0
+	var face_mask: int = 1 if id in [IDs.T.GRASS, IDs.T.WATER] or _tile_vkind(id) == VK.TOP else 0
 	if _tile_vkind(id) == VK.FLORA:
 		face_mask = _flora_face(id)
 	var face: Image = variant_image(id, _home_bio(id), 0, face_mask)
@@ -1596,8 +1617,6 @@ func _tile_base(id: int, bio: int, alt: int) -> Image:
 			_paint_bedrock(t, rng)
 		IDs.T.LOG:
 			_paint_fiber(t, rng)
-		IDs.T.WATER:
-			_paint_water(t)
 		IDs.T.LAVA:
 			_paint_lava(t, rng)
 		IDs.T.ICE:
@@ -2303,17 +2322,11 @@ func _edge_overlays(id: int, bio: int) -> Array:
 	return [top, right, bottom, left]
 
 
-## Верх металла/жидкости, когда над ним пусто: лишайник на эмали, блик воды, корка лавы.
+## Верх металла/жидкости, когда над ним пусто: лишайник на эмали, корка лавы.
 func _top_overlay(id: int) -> Image:
 	var t: Image = _new_tile()
 	var rng: RandomNumberGenerator = _rng_for(id, 0, 0, 7)
 	match id:
-		IDs.T.WATER:
-			for x in TILE_SIZE:
-				var w: Color = pal("water_hi")
-				t.set_pixel(x, 0, Color(w.r, w.g, w.b, 0.92))
-				if rng.randf() < 0.4:
-					t.set_pixel(x, 1, Color(w.r, w.g, w.b, 0.5))
 		IDs.T.LAVA:
 			for x in TILE_SIZE:
 				t.set_pixel(x, 0, pal("lava_hi"))
@@ -2757,14 +2770,30 @@ func _paint_ore(t: Image, id: int, mirror: bool, rng: RandomNumberGenerator) -> 
 
 # --------------------------------------------------- жидкости, флора
 
-func _paint_water(t: Image) -> void:
-	var w: Color = pal("water")
+## Светлая полупрозрачная кромка и всё более плотная синяя вода под ней.
+## Ступень в четыре пикселя сохраняет фактуру, а граница тайла не даёт шва.
+func _water_tile(height: int) -> Image:
+	var t: Image = _new_tile()
+	var shallow: Color = pal("water_top")
+	var deep: Color = pal("water_deep")
+	var rim: Color = pal("water_hi")
 	for y in TILE_SIZE:
+		var depth: int = height - TILE_SIZE + y
+		if depth < 0:
+			continue
+		var pressure: float = clampf(float(depth / 4 * 4) / float(WATER_DEPTH * TILE_SIZE), 0.0, 1.0)
+		var w: Color = shallow.lerp(deep, pressure)
+		w.a = lerpf(0.55, 0.91, pressure)
 		for x in TILE_SIZE:
 			var c: Color = w
-			if (y % 4) == 2 and ((x >> 2) + (y >> 2)) % 2 == 0:
-				c = w.lightened(0.1)
-			t.set_pixel(x, y, Color(c.r, c.g, c.b, 0.8))
+			if depth == 0:
+				c = Color(rim, 0.95)
+			elif depth == 1 and x in [1, 2, 6, 7, 8, 13]:
+				c = Color(rim, 0.64)
+			elif y % 4 == 2 and ((x >> 2) + (y >> 2)) % 2 == 0:
+				c = w.lightened(0.08)
+			t.set_pixel(x, y, c)
+	return t
 
 
 func _paint_lava(t: Image, rng: RandomNumberGenerator) -> void:
