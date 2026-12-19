@@ -9,7 +9,7 @@ extends ScenarioBase
 ##    лианой со стороны лагеря;
 ##  * пещера: у последней таблички — колодец с лианой; по лиане с травы — на улицу деревни
 ##    и обратно; прыгнул в колодец — внизу мягкий мох, котик не ушибся; воды и лавы у
-##    колодца нет, фундамент деревни цел;
+##    колодца нет, фундамент деревни цел; у устья ни кочки — в колодец шагают, а не прыгают;
 ##  * нора разведчика (в любой деревне): с сакуры у таблички по её колодцу свисает лиана —
 ##    вниз и наверх по ней; прыгнул в нору — пол мягкий, котик не ушибся;
 ##  * файл мира, записанный до дороги: при загрузке колодец пробивается в мире из файла;
@@ -49,6 +49,19 @@ func _make(mode: int) -> void:
 	player.vel = Vector2.ZERO
 	player.hp = player.max_hp()
 	player.invuln = 0.0
+
+
+## Столбцы у устья колодца (по World.VILLAGE_WELL_CLEAR в обе стороны), где на траве кочка.
+## Кочка там — ступенька перед обрывом: на телефоне котик на неё сам не запрыгнет.
+func _well_moss() -> Array:
+	var out: Array = []
+	var well: Vector3i = World.village_well
+	if well.x < 0:
+		return out
+	for tx in range(well.x - World.VILLAGE_WELL_CLEAR, well.x + World.VILLAGE_WELL_CLEAR + 1):
+		if World.get_tile(tx, int(World.surface[tx]) - 1) == IDs.T.MOSS:
+			out.append(tx)
+	return out
 
 
 ## Клетка под лапами котика.
@@ -196,6 +209,8 @@ func _deep() -> void:
 			l = v
 	ok("колодец: лиана от кроны над травой до самой улицы", l.x >= 0 and l.y <= well.y - World.VILLAGE_WAY_TOP
 			and _liana_reaches(l), "лиана %s" % l)
+	ok("колодец: у устья ни кочки — в колодец шагают, а не прыгают", _well_moss().is_empty(),
+			"кочки в столбцах %s" % str(_well_moss()))
 	# С травы — в деревню: шаг в колодец, вниз по лиане.
 	var side: int = -1 if absi(World.surface[well.x - 1] - well.y) <= 1 else 1
 	stand_at_cell(Vector2i(well.x + side, World.surface[well.x + side] - 1))
@@ -393,6 +408,7 @@ func _all_biomes() -> void:
 		var island_ways: int = 0
 		var caves: int = 0
 		var cave_ways: int = 0
+		var mossy: Array = []
 		for sd in [_seed0, 777]:
 			for mode in [World.V_SKY, World.V_DEEP]:
 				World.village_force = mode
@@ -412,10 +428,13 @@ func _all_biomes() -> void:
 					var star: Vector3i = World.village_lianas[0]
 					if well.x >= 0 and (reach >= 1 or (well.x == star.x and _liana_reaches(star))):
 						cave_ways += 1
+					if not _well_moss().is_empty():
+						mossy.append("сид %d: %s" % [sd, str(_well_moss())])
 		ok("край %s: на каждый остров ведут две лианы" % b, islands > 0 and island_ways == islands,
 				"островов %d, с дорогой %d" % [islands, island_ways])
 		ok("край %s: в пещеру ведёт колодец с лианой" % b, caves == 0 or cave_ways >= caves - 1,
 				"пещер %d, с колодцем %d" % [caves, cave_ways])
+		ok("край %s: у колодца ни кочки" % b, mossy.is_empty(), str(mossy))
 
 
 # ------------------------------------------------------------------ ТЕЛЕФОН
