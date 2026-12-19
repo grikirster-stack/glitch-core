@@ -7786,6 +7786,10 @@ msgid "Обсидиан — у лавы Адского края: на берег
 msgstr "A obsidiana fica junto à lava da Terra da Lava: nas margens dos mares de lava"
 
 #: scripts/core/item_notes.gd
+msgid "Окаменелые кости ящерица чует сквозь породу. Зелье кончилось в песке — ты ящерица, пока не выберешься"
+msgstr ""
+
+#: scripts/core/item_notes.gd
 msgid "Открыта, пока в неё светит луч. Для автодверей и замков"
 msgstr "Fica aberta enquanto um raio brilha nela. Para portas automáticas e trancas"
 
@@ -14545,6 +14549,26 @@ msgid "Давно оставленное хозяйство стало общи�
 msgstr "Uma fazenda abandonada há muito tempo virou de todos: dá para desmontá-la e construir a sua."
 
 #: scripts/net/net_lapse.gd
+msgid "Делить хозяйство можно не больше чем с %d котиками."
+msgstr "Dá para dividir a fazenda com no máximo %d gatinhos."
+
+#: scripts/net/net_lapse.gd
+msgid "Делить хозяйство можно только в мире на сервере."
+msgstr "Só dá para dividir a fazenda num mundo de servidor."
+
+#: scripts/net/net_lapse.gd
+msgid "Котик %s больше не делит с тобой хозяйство."
+msgstr "O gatinho %s não divide mais a fazenda com você."
+
+#: scripts/net/net_lapse.gd
+msgid "Котик %s делит с тобой хозяйство: бери из его сундуков."
+msgstr "O gatinho %s divide a fazenda com você: pegue coisas dos baús dele."
+
+#: scripts/net/net_lapse.gd
+msgid "Своё хозяйство и так твоё."
+msgstr "A sua própria fazenda já é sua."
+
+#: scripts/net/net_lapse.gd
 msgid "Хозяина этого пруда сейчас нет в мире: рыбачить здесь можно, когда он вернётся."
 msgstr "O dono deste laguinho não está no mundo agora: dá para pescar aqui quando ele voltar."
 
@@ -14557,8 +14581,16 @@ msgid "Хозяина этого ящика сейчас нет в мире: н�
 msgstr "O dono desta caixa não está no mundo agora: não dá para mudar a configuração dela."
 
 #: scripts/net/net_lapse.gd
+msgid "Хозяйство больше не общее с котиком %s."
+msgstr "A fazenda não é mais dividida com o gatinho %s."
+
+#: scripts/net/net_lapse.gd
 msgid "Хозяйство котика %s стало общим: его можно разобрать и построить своё."
 msgstr "A fazenda do gatinho %s virou de todos: dá para desmontá-la e construir a sua."
+
+#: scripts/net/net_lapse.gd
+msgid "Хозяйство общее с котиком %s: он берёт из твоих сундуков, а твои работники без тебя кладут и в его."
+msgstr "A fazenda é dividida com o gatinho %s: ele pega dos seus baús, e seus ajudantes também enchem os dele quando você não está."
 
 #: scripts/net/net_lapse.gd
 msgid "Через {n} {days} он станет общим."
@@ -14611,6 +14643,10 @@ msgstr "Esta é a caixa do gatinho %s, e ele não está no mundo agora: não dá
 #: scripts/net/net_lapse.gd
 msgid "Это ящик котика %s: настройки меняет только он."
 msgstr "Esta é a caixa do gatinho %s: só ele muda a configuração dela."
+
+#: scripts/net/net_lapse.gd
+msgid "Этого котика сейчас нет в игре."
+msgstr "Esse gatinho não está no jogo agora."
 
 #: scripts/net/net_lapse.gd
 msgid "постройка"
@@ -19714,6 +19750,10 @@ msgid "%d рыбок"
 msgstr "%d peixes"
 
 #: scripts/ui/pause_menu.gd
+msgid "%s · не в игре"
+msgstr "%s · fora do jogo"
+
+#: scripts/ui/pause_menu.gd
 msgid "«%s» — %s, а «%s» теперь — %s."
 msgstr "“%s” — %s, e “%s” agora — %s."
 
@@ -19764,6 +19804,14 @@ msgstr "Sair do jogo"
 #: scripts/ui/pause_menu.gd
 msgid "Глава короткая — сохранять её не нужно."
 msgstr "O capítulo é curto — não precisa salvar."
+
+#: scripts/ui/pause_menu.gd
+msgid "Делить хозяйство"
+msgstr "Dividir a fazenda"
+
+#: scripts/ui/pause_menu.gd
+msgid "Делить хозяйство с другом: он берёт из твоих сундуков, а твои работники без тебя кладут и в его."
+msgstr "Divida a fazenda com um amigo: ele pega dos seus baús, e seus ajudantes também enchem os dele quando você não está."
 
 #: scripts/ui/pause_menu.gd
 msgid "Других котиков в игре пока нет."
@@ -19880,6 +19928,10 @@ msgstr "Recomeçar o capítulo"
 #: scripts/ui/pause_menu.gd
 msgid "Не вышло: %s."
 msgstr "Não deu certo: %s."
+
+#: scripts/ui/pause_menu.gd
+msgid "Не делить хозяйство"
+msgstr "Parar de dividir"
 
 #: scripts/ui/pause_menu.gd
 msgid "Не звать"

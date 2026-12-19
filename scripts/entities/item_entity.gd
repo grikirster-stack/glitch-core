@@ -174,9 +174,10 @@ func kept() -> bool:
 	return kept_for != 0 and NetLapse.keeps(kept_for)
 
 
-## Чужая ли это вещь герою h: она ждёт другого игрока — h её не возьмёт.
+## Чужая ли это вещь герою h: она ждёт другого игрока — h её не возьмёт. Друг хозяйства хозяина
+## (NetLapse.may_take, Ф2) её берёт.
 func kept_from(h) -> bool:
-	return kept_for != 0 and WormPets.uid_of(h) != kept_for and NetLapse.keeps(kept_for)
+	return kept_for != 0 and not NetLapse.may_take(kept_for, WormPets.uid_of(h)) and NetLapse.keeps(kept_for)
 
 
 ## Рисовать ли на вещи замочек у этого экрана: она ждёт другого игрока. У клиента — по слову
@@ -188,12 +189,13 @@ func kept_here() -> bool:
 
 
 ## Отдаёт ли вещь себя постройке taker (кормушка червя): та, что ждёт хозяина, — только его
-## постройкам и тем, о которых неизвестно, чьи они (как запертый сундук, NetLapse.locked_for).
+## постройкам, постройкам его друзей хозяйства (Ф2) и тем, о которых неизвестно, чьи они (как
+## запертый сундук, NetLapse.locked_for).
 func gives_to(taker) -> bool:
 	if not kept():
 		return true
 	var keeper: int = NetLapse.keeper_of(taker)
-	return keeper <= 0 or keeper == kept_for
+	return keeper <= 0 or NetLapse.may_take(kept_for, keeper)
 
 
 ## Хозяйство хозяина uid стало общим (NetLapse.release): его вещи на земле больше никого не ждут.

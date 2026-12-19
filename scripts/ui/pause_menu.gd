@@ -261,8 +261,9 @@ func refresh() -> void:
 	save_as_button.visible = not chapter and not Net.is_online()
 	save_as_button.disabled = why != ""
 	save_as_button.tooltip_text = why
-	# Котики товарищей и их рисунки — в сетевой игре, где рисунки раздают.
-	cats_button.visible = Net.is_online() and Net.patterns_on()
+	# Котики товарищей и их рисунки — в сетевой игре, где рисунки раздают; на выделенном сервере —
+	# и без рисунков: там с товарищем делят хозяйство (Ф2, NetLapse.friends_on).
+	cats_button.visible = Net.is_online() and (Net.patterns_on() or NetLapse.friends_on())
 	restart_button.visible = chapter
 	if Net.is_client():
 		exit_mode = Exit.LEAVE
@@ -1506,11 +1507,19 @@ const CATS_ALL_HIDDEN: String = "Рисунки других котиков ск
 const CAT_NO_ART: String = "без рисунка"   # i18n: таблица
 const CAT_HIDDEN: String = "Рисунок котика %s скрыт — только у тебя на экране."   # i18n: таблица
 const CAT_SHOWN: String = "Рисунок котика %s снова виден."   # i18n: таблица
+## Друзья хозяйства (Ф2, #984; NetLapse.friends): на выделенном сервере у каждого котика — кнопка,
+## делить ли с ним хозяйство; ниже — друзья, которых сейчас нет в игре, с кнопкой «Не делить».
+const CATS_FARM_LEAD: String = "Делить хозяйство с другом: он берёт из твоих сундуков, а твои работники без тебя кладут и в его."   # i18n: таблица
+const CAT_FARM_ON: String = "Делить хозяйство"   # i18n: таблица
+const CAT_FARM_OFF: String = "Не делить хозяйство"   # i18n: таблица
+const CAT_AWAY: String = "%s · не в игре"   # i18n: таблица
 ## Строк котиков без прокрутки, высота строки, масштаб котика и ширина кнопки, px.
 const CATS_ROWS: int = 3
 const CAT_ROW_H: float = 64.0
 const CAT_PREVIEW: float = 2.0
 const CAT_BUTTON_W: float = 176.0
+## Строка кнопки «Делить хозяйство» под котиком и строка друга, которого нет в игре, px.
+const CAT_FARM_H: float = 48.0
 
 var cats_button: Button
 var cats_box: VBoxContainer
@@ -1519,7 +1528,9 @@ var cats_scroll: ScrollContainer
 var cats_list: VBoxContainer
 var cats_note: Label
 var cats_back: Button
-## Строки котиков: {peer, nick, button (null — кнопки нет), preview}.
+## Строки котиков: {peer, nick, button (null — кнопки нет), preview, tag — метка хозяина (otag),
+## farm — кнопка «Делить хозяйство» / «Не делить хозяйство» (null — друзей хозяйства на сервере нет),
+## away — друг хозяйства, которого нет в игре (peer 0, preview null)}.
 var cat_rows: Array = []
 
 
@@ -1556,6 +1567,11 @@ func _build_cats(page: VBoxContainer) -> void:
 func _on_cats_roster() -> void:
 	if cats_box != null and cats_box.visible:
 		refresh_cats()
+
+
+## Друзья хозяйства изменились (Msg.FRIENDS у клиента): страница открыта — строки заново.
+func refresh_cats_if_open() -> void:
+	_on_cats_roster()
 
 
 ## Открыть «Котики в игре». false — не сетевая игра или паузу сейчас не открыть.
@@ -1597,11 +1613,32 @@ func refresh_cats() -> void:
 		c.queue_free()
 	cat_rows.clear()
 	var np: NetPlayers = _net_players()
+	var farm: bool = NetLapse.friends_on()
+	var lead: PackedStringArray = PackedStringArray()
+	if Net.patterns_on():
+		lead.append(tr(CATS_LEAD))
+	if farm:
+		lead.append(tr(CATS_FARM_LEAD))
+	cats_lead.text = "\n".join(lead)
+	cats_lead.visible = not lead.is_empty()
+	var shared: Dictionary = {}
+	for row in (NetLapse.my_friends(Game.player) if farm else []):
+		shared[int(row[0])] = String(row[1])
+	var here: Dictionary = {}
 	for e in Net.roster():
 		if int(e.get("peer", 0)) == Net.my_id() or (int(e.get("look", 0)) & 0xFFFF) == Net.SERVER_LOOK:
 			continue
-		cats_list.add_child(_cat_row(e, np))
-	cats_scroll.custom_minimum_size = Vector2(COL_W, (CAT_ROW_H + 4.0) * clampi(cat_rows.size(), 1, CATS_ROWS))
+		here[int(e.get("otag", -1))] = true
+		cats_list.add_child(_cat_row(e, np, farm, shared.has(int(e.get("otag", -1)))))
+	# Друзья хозяйства, которых сейчас нет в игре: убрать из друзей можно и их.
+	for tag in shared:
+		if not here.has(int(tag)):
+			cats_list.add_child(_away_friend_row(int(tag), String(shared[tag])))
+	# Со строкой «Делить хозяйство» котик выше: без прокрутки видно на строку меньше — страница не
+	# выше колонки паузы (DESIGN_H).
+	var row_h: float = CAT_ROW_H + (CAT_FARM_H if farm else 0.0)
+	var rows: int = CATS_ROWS - (1 if farm else 0)
+	cats_scroll.custom_minimum_size = Vector2(COL_W, (row_h + 4.0) * clampi(cat_rows.size(), 1, rows))
 	if cat_rows.is_empty():
 		cats_note.text = tr(CATS_NONE)
 	elif np != null and not np.show_patterns:
@@ -1609,11 +1646,15 @@ func refresh_cats() -> void:
 	cats_note.visible = cats_note.text != ""
 
 
-## Строка котика: он сам — в рисунке, как его видно на этом экране, ник и кнопка рисунка.
-func _cat_row(e: Dictionary, np: NetPlayers) -> HBoxContainer:
+## Строка котика: он сам — в рисунке, как его видно на этом экране, ник и кнопка рисунка; на
+## выделенном сервере (farm) под ними — делить ли с ним хозяйство (shared — уже делишь).
+func _cat_row(e: Dictionary, np: NetPlayers, farm: bool = false, shared: bool = false) -> Control:
+	var box: VBoxContainer = VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	row.custom_minimum_size = Vector2(0, CAT_ROW_H)
+	box.add_child(row)
 	var stage: Control = Control.new()
 	stage.custom_minimum_size = Vector2(48, CAT_ROW_H)
 	var pv: MainMenu.AvatarPreview = MainMenu.AvatarPreview.new()
@@ -1647,8 +1688,71 @@ func _cat_row(e: Dictionary, np: NetPlayers) -> HBoxContainer:
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b.pressed.connect(toggle_cat_art.bind(peer))
 		row.add_child(b)
-	cat_rows.append({"peer": peer, "nick": nick, "button": b, "preview": pv})
+	var tag: int = int(e.get("otag", -1))
+	var fb: Button = null
+	if farm and tag >= 0:
+		fb = _farm_button(tag, shared)
+		var line: HBoxContainer = HBoxContainer.new()
+		line.custom_minimum_size = Vector2(0, CAT_FARM_H - 4.0)
+		var pad: Control = Control.new()
+		pad.custom_minimum_size = Vector2(58, 0)
+		line.add_child(pad)
+		line.add_child(fb)
+		box.add_child(line)
+	cat_rows.append({"peer": peer, "nick": nick, "button": b, "preview": pv, "tag": tag, "farm": fb, "away": false})
+	return box
+
+
+## Кнопка «Делить хозяйство» / «Не делить хозяйство» котика с меткой tag. Подпись — ключ: надпись
+## переводит сама кнопка.
+func _farm_button(tag: int, shared: bool) -> Button:
+	var fb: Button = _button(CAT_FARM_OFF if shared else CAT_FARM_ON)
+	fb.custom_minimum_size = Vector2(CAT_BUTTON_W + 60.0, CAT_FARM_H - 6.0)
+	fb.add_theme_font_size_override("font_size", UI.FONT["small"] + 2)
+	fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fb.pressed.connect(toggle_cat_farm.bind(tag, not shared))
+	return fb
+
+
+## Друг хозяйства, которого сейчас нет в игре: ник и кнопка «Не делить хозяйство».
+func _away_friend_row(tag: int, nick: String) -> HBoxContainer:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.custom_minimum_size = Vector2(0, CAT_FARM_H)
+	var name_label: Label = MainMenu.make_label(tr(CAT_AWAY) % nick, UI.FONT["small"] + 2, DIM)
+	# Ник — чужой текст: шаблон переведён выше, а сам ник надпись не трогает.
+	name_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(name_label)
+	var fb: Button = _farm_button(tag, true)
+	fb.size_flags_horizontal = Control.SIZE_SHRINK_END
+	row.add_child(fb)
+	cat_rows.append({"peer": 0, "nick": nick, "button": null, "preview": null, "tag": tag, "farm": fb, "away": true})
 	return row
+
+
+## «Делить хозяйство» (on) или «Не делить хозяйство» с котиком, у которого метка tag. У хоста и в
+## сценарии — сразу (NetLapse.set_friend), у клиента — командой хосту (InvOp.FRIEND): ответ хоста
+## встанет строкой под списком, а список придёт сообщением о друзьях (Msg.FRIENDS).
+func toggle_cat_farm(tag: int, on: bool) -> void:
+	if Net.is_authority():
+		var res: Dictionary = NetLapse.set_friend(Game.player, tag, on)
+		refresh_cats()
+		_cats_say(Tr.shown(String(res["text"])))
+		return
+	InvOps.send(NetCodec.InvOp.FRIEND, {"tag": tag, "on": on}, func(_ok: bool, text: String) -> void:
+		refresh_cats_if_open()
+		_cats_say(text))
+
+
+## Строка под списком котиков (ответ на кнопку).
+func _cats_say(text: String) -> void:
+	if cats_note == null:
+		return
+	cats_note.text = text
+	cats_note.visible = text != ""
 
 
 ## «Скрыть рисунок» / «Показать рисунок» у котика peer — только на этом экране. true — теперь скрыт.

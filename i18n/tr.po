@@ -7786,6 +7786,10 @@ msgid "Обсидиан — у лавы Адского края: на берег
 msgstr "Obsidyen Lav Diyarı'nın lavı yanında: lav denizi kıyılarında ve derindeki lavda"
 
 #: scripts/core/item_notes.gd
+msgid "Окаменелые кости ящерица чует сквозь породу. Зелье кончилось в песке — ты ящерица, пока не выберешься"
+msgstr ""
+
+#: scripts/core/item_notes.gd
 msgid "Открыта, пока в неё светит луч. Для автодверей и замков"
 msgstr "İçine ışın tutuldukça açık. Otomatik kapı ve kilitler için"
 
@@ -14545,6 +14549,26 @@ msgid "Давно оставленное хозяйство стало общи�
 msgstr "Uzun süre terk edilmiş çiftlik ortak oldu: söküp kendininkini kurabilirsin."
 
 #: scripts/net/net_lapse.gd
+msgid "Делить хозяйство можно не больше чем с %d котиками."
+msgstr "Çiftliğini en fazla %d kediyle paylaşabilirsin."
+
+#: scripts/net/net_lapse.gd
+msgid "Делить хозяйство можно только в мире на сервере."
+msgstr "Çiftlik yalnızca sunucudaki bir dünyada paylaşılabilir."
+
+#: scripts/net/net_lapse.gd
+msgid "Котик %s больше не делит с тобой хозяйство."
+msgstr "%s adlı kedi artık çiftliğini seninle paylaşmıyor."
+
+#: scripts/net/net_lapse.gd
+msgid "Котик %s делит с тобой хозяйство: бери из его сундуков."
+msgstr "%s adlı kedi çiftliğini seninle paylaşıyor: sandıklarından alabilirsin."
+
+#: scripts/net/net_lapse.gd
+msgid "Своё хозяйство и так твоё."
+msgstr "Kendi çiftliğin zaten senin."
+
+#: scripts/net/net_lapse.gd
 msgid "Хозяина этого пруда сейчас нет в мире: рыбачить здесь можно, когда он вернётся."
 msgstr "Bu göletin sahibi şu an dünyada değil: döndüğünde burada balık tutabilirsin."
 
@@ -14557,8 +14581,16 @@ msgid "Хозяина этого ящика сейчас нет в мире: н�
 msgstr "Bu kutunun sahibi şu an dünyada değil: ayarları değiştirilemez."
 
 #: scripts/net/net_lapse.gd
+msgid "Хозяйство больше не общее с котиком %s."
+msgstr "Çiftlik artık %s adlı kediyle ortak değil."
+
+#: scripts/net/net_lapse.gd
 msgid "Хозяйство котика %s стало общим: его можно разобрать и построить своё."
 msgstr "%s adlı kedinin çiftliği ortak oldu: söküp kendininkini kurabilirsin."
+
+#: scripts/net/net_lapse.gd
+msgid "Хозяйство общее с котиком %s: он берёт из твоих сундуков, а твои работники без тебя кладут и в его."
+msgstr "Çiftlik %s adlı kediyle ortak: o senin sandıklarından alır, sen yokken işçilerin onunkilere de koyar."
 
 #: scripts/net/net_lapse.gd
 msgid "Через {n} {days} он станет общим."
@@ -14611,6 +14643,10 @@ msgstr "Bu kutu %s adlı kedinin, kendisi şu an dünyada değil: ayarları değ
 #: scripts/net/net_lapse.gd
 msgid "Это ящик котика %s: настройки меняет только он."
 msgstr "Bu kutu %s adlı kedinin: ayarlarını yalnızca o değiştirir."
+
+#: scripts/net/net_lapse.gd
+msgid "Этого котика сейчас нет в игре."
+msgstr "Bu kedi şu an oyunda değil."
 
 #: scripts/net/net_lapse.gd
 msgid "постройка"
@@ -19714,6 +19750,10 @@ msgid "%d рыбок"
 msgstr "%d balık"
 
 #: scripts/ui/pause_menu.gd
+msgid "%s · не в игре"
+msgstr "%s · oyunda değil"
+
+#: scripts/ui/pause_menu.gd
 msgid "«%s» — %s, а «%s» теперь — %s."
 msgstr "“%s” — %s, “%s” artık — %s."
 
@@ -19764,6 +19804,14 @@ msgstr "Oyundan çık"
 #: scripts/ui/pause_menu.gd
 msgid "Глава короткая — сохранять её не нужно."
 msgstr "Bölüm kısa — kaydetmeye gerek yok."
+
+#: scripts/ui/pause_menu.gd
+msgid "Делить хозяйство"
+msgstr "Çiftliği paylaş"
+
+#: scripts/ui/pause_menu.gd
+msgid "Делить хозяйство с другом: он берёт из твоих сундуков, а твои работники без тебя кладут и в его."
+msgstr "Çiftliğini bir arkadaşınla paylaş: o senin sandıklarından alır, sen yokken işçilerin onunkilere de koyar."
 
 #: scripts/ui/pause_menu.gd
 msgid "Других котиков в игре пока нет."
@@ -19880,6 +19928,10 @@ msgstr "Bölümü yeniden başlat"
 #: scripts/ui/pause_menu.gd
 msgid "Не вышло: %s."
 msgstr "Olmadı: %s."
+
+#: scripts/ui/pause_menu.gd
+msgid "Не делить хозяйство"
+msgstr "Paylaşmayı bırak"
 
 #: scripts/ui/pause_menu.gd
 msgid "Не звать"

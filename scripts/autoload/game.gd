@@ -308,6 +308,7 @@ func _process(delta: float) -> void:
 		Fishery.tick(_waters_t * DAY_LENGTH / Balance.PLAY_CYCLE if play_clock() else _waters_t)
 		_waters_t = 0.0
 		Farm.publish()
+		NetLapse.publish_friends()   # друзья хозяйства (Ф2): каждому игроку — его список
 	World.tick_dawn_regrow()
 	DailyTask.tick(delta)   # задание дня (ADR-023, § 7): сверить счёт раз в секунду
 	# Пока игрока не было, руда отрастала (Away): очередь отработала — говорим, сколько.

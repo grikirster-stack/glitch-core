@@ -7779,6 +7779,10 @@ msgid "Обсидиан — у лавы Адского края: на берег
 msgstr "Obsidian ada di dekat lava Negeri Lava: di tepi lautan lava dan lava di dalam"
 
 #: scripts/core/item_notes.gd
+msgid "Окаменелые кости ящерица чует сквозь породу. Зелье кончилось в песке — ты ящерица, пока не выберешься"
+msgstr ""
+
+#: scripts/core/item_notes.gd
 msgid "Открыта, пока в неё светит луч. Для автодверей и замков"
 msgstr "Terbuka selama disinari. Untuk pintu otomatis dan kunci"
 
@@ -14528,6 +14532,26 @@ msgid "Давно оставленное хозяйство стало общи�
 msgstr "Kebun yang lama ditinggal jadi milik bersama: boleh dibongkar dan dibangun milikmu sendiri."
 
 #: scripts/net/net_lapse.gd
+msgid "Делить хозяйство можно не больше чем с %d котиками."
+msgstr "Pertanian bisa dibagi dengan paling banyak %d kucing."
+
+#: scripts/net/net_lapse.gd
+msgid "Делить хозяйство можно только в мире на сервере."
+msgstr "Pertanian hanya bisa dibagi di dunia pada server."
+
+#: scripts/net/net_lapse.gd
+msgid "Котик %s больше не делит с тобой хозяйство."
+msgstr "Kucing %s tak lagi membagi pertaniannya denganmu."
+
+#: scripts/net/net_lapse.gd
+msgid "Котик %s делит с тобой хозяйство: бери из его сундуков."
+msgstr "Kucing %s membagi pertaniannya denganmu: ambil dari peti-petinya."
+
+#: scripts/net/net_lapse.gd
+msgid "Своё хозяйство и так твоё."
+msgstr "Pertanianmu sendiri memang milikmu."
+
+#: scripts/net/net_lapse.gd
 msgid "Хозяина этого пруда сейчас нет в мире: рыбачить здесь можно, когда он вернётся."
 msgstr "Pemilik kolam ini sedang tak ada di dunia: kamu bisa memancing di sini saat ia kembali."
 
@@ -14540,8 +14564,16 @@ msgid "Хозяина этого ящика сейчас нет в мире: н�
 msgstr "Pemilik kotak ini sedang tak ada di dunia: pengaturannya tak bisa diubah."
 
 #: scripts/net/net_lapse.gd
+msgid "Хозяйство больше не общее с котиком %s."
+msgstr "Pertanian tak lagi dibagi dengan kucing %s."
+
+#: scripts/net/net_lapse.gd
 msgid "Хозяйство котика %s стало общим: его можно разобрать и построить своё."
 msgstr "Kebun kucing %s jadi milik bersama: boleh dibongkar dan dibangun milikmu sendiri."
+
+#: scripts/net/net_lapse.gd
+msgid "Хозяйство общее с котиком %s: он берёт из твоих сундуков, а твои работники без тебя кладут и в его."
+msgstr "Pertanian dibagi dengan kucing %s: ia mengambil dari peti-petimu, dan pekerjamu juga mengisi petinya saat kamu pergi."
 
 #: scripts/net/net_lapse.gd
 msgid "Через {n} {days} он станет общим."
@@ -14594,6 +14626,10 @@ msgstr "Ini kotak kucing %s, dan ia sedang tak ada di dunia: pengaturannya tak b
 #: scripts/net/net_lapse.gd
 msgid "Это ящик котика %s: настройки меняет только он."
 msgstr "Ini kotak kucing %s: hanya ia yang bisa mengubah pengaturannya."
+
+#: scripts/net/net_lapse.gd
+msgid "Этого котика сейчас нет в игре."
+msgstr "Kucing itu sedang tak ada di permainan."
 
 #: scripts/net/net_lapse.gd
 msgid "постройка"
@@ -19695,6 +19731,10 @@ msgid "%d рыбок"
 msgstr "%d ikan"
 
 #: scripts/ui/pause_menu.gd
+msgid "%s · не в игре"
+msgstr "%s · tak di permainan"
+
+#: scripts/ui/pause_menu.gd
 msgid "«%s» — %s, а «%s» теперь — %s."
 msgstr "“%s” — %s, dan “%s” sekarang — %s."
 
@@ -19745,6 +19785,14 @@ msgstr "Keluar permainan"
 #: scripts/ui/pause_menu.gd
 msgid "Глава короткая — сохранять её не нужно."
 msgstr "Babnya pendek — tak perlu disimpan."
+
+#: scripts/ui/pause_menu.gd
+msgid "Делить хозяйство"
+msgstr "Bagi pertanian"
+
+#: scripts/ui/pause_menu.gd
+msgid "Делить хозяйство с другом: он берёт из твоих сундуков, а твои работники без тебя кладут и в его."
+msgstr "Bagi pertanian dengan teman: ia mengambil dari peti-petimu, dan pekerjamu juga mengisi petinya saat kamu pergi."
 
 #: scripts/ui/pause_menu.gd
 msgid "Других котиков в игре пока нет."
@@ -19861,6 +19909,10 @@ msgstr "Ulangi bab dari awal"
 #: scripts/ui/pause_menu.gd
 msgid "Не вышло: %s."
 msgstr "Gagal: %s."
+
+#: scripts/ui/pause_menu.gd
+msgid "Не делить хозяйство"
+msgstr "Berhenti berbagi"
 
 #: scripts/ui/pause_menu.gd
 msgid "Не звать"

@@ -684,6 +684,11 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 			# (труба своего дома, телескоп, тайник), — хост сверяет место и засчитывает общий счёт.
 			var daily: Dictionary = DailyTask.net_note(p, int(a["task"]))
 			return {"ok": bool(daily["ok"]), "text": String(daily["text"]), "chest": null}
+		Op.FRIEND:
+			# Друзья хозяйства (Ф2, #984): герой клиента делит хозяйство с котиком по метке или больше
+			# не делит — решает хост, списки сразу уходят обоим (Msg.FRIENDS).
+			var shared: Dictionary = NetLapse.set_friend(p, int(a["tag"]), bool(a["on"]))
+			return {"ok": bool(shared["ok"]), "text": String(shared["text"]), "chest": null}
 		Op.VOYAGE:
 			# Котолёт (docs/rocket.md): сесть/выйти, кнопка, построить, куда летим.
 			var vs: String = Game.voyage.net_cmd(p, int(a["act"]), int(a["arg"])) if Game.voyage != null else ""
