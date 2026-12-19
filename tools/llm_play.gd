@@ -2620,10 +2620,12 @@ func _m_wait_cabin(want: String, maxt: float) -> bool:
 ##   "telescope_sel": n, "sleepy": [ники], "fatigue": [[ник, усталость], …],
 ##   "time_lapse": {"to": 0.06, "sec": 11}, "visited": [миры], "hire": n,
 ##   "stock": [[x, y, id, n], …], "pond": [[x, y, рыб], …], "audit": true,
-##   "backdrop": {"far": png, "mid": png, "colors": {…}, "glow": "#hex"}, "relief": [[x0, x1, ряд], …]}}
+##   "backdrop": {"far": png, "mid": png, "colors": {…}, "glow": "#hex"}, "relief": [[x0, x1, ряд], …],
+##   "flight_tap": [["crate", "0"], ["pipe", "0013"], …], "flight_escort": шагов}}
 ## fish, skills, cam, reveal, облачка, подписи, ореол, обшивка и телескоп — свой процесс (у
 ## каждого свой APPDATA и свой кадр); остальное — только хост (инвентари героев и мир у
-## него). probe — карта тайлов в ack.probe.
+## него). probe — карта тайлов в ack.probe. flight_tap — станции главы «Первого рейса» без
+## ходьбы, flight_escort — ведомые главы 5 до почты (_flight_tap, _flight_escort).
 func _setup(s: Dictionary) -> void:
 	var prof: GDScript = _profile_db
 	if s.has("cam"):
@@ -3298,6 +3300,46 @@ func _setup(s: Dictionary) -> void:
 	if s.has("save"):
 		var save: GDScript = load("res://scripts/core/save.gd")
 		_save_result = bool(save.call("save_game", String(s["save"])))
+	if s.has("flight_tap"):
+		_flight_tap(s["flight_tap"])
+	if s.has("flight_escort"):
+		_flight_escort(int(s["flight_escort"]))
+
+
+## Глава «Первого рейса» без ходьбы — тем же путём, что сценарий first_flight: станции по
+## порядку [["crate", "0"], ["pipe", "0013"]] — котик у точки действия, пульт открыт, кнопки
+## нажаты, пульт закрыт. Чтобы проверять руками поздние этапы главы, не проходя ранние заново.
+func _flight_tap(steps: Array) -> void:
+	var m = game.get("mission") if game != null else null
+	if m == null or not is_instance_valid(m) or not m.has_method("action_point"):
+		return
+	for step in steps:
+		var pair: Array = step if step is Array else [step]
+		var key: String = str(pair[0])
+		var buttons: String = str(pair[1]) if pair.size() > 1 else "0"
+		player.global_position = m.action_point(key)
+		player.vel = Vector2.ZERO
+		m.open_station(key)
+		for digit in buttons:
+			m.operate(player, key, int(digit), m.station_version(key), m.stage)
+		m.close_station()
+		m.on_tick(0.0)
+	m.evaluate()
+
+
+## Ведомые главы 5 (трое спасённых) — до почты: котик идёт перед ними к станции «home», как в
+## сценарии first_flight; ticks — сколько шагов по 0,12 с не дольше.
+func _flight_escort(ticks: int) -> void:
+	var m = game.get("mission") if game != null else null
+	if m == null or not is_instance_valid(m) or not (m.get("runners") is Array) or m.runners.is_empty():
+		return
+	for tick in ticks:
+		var p: Vector2 = m.runners[0]
+		player.global_position = m._surface_pos(move_toward(p.x, m.pos("home").x, 50))
+		m.on_tick(0.12)
+		if m.found.has("home"):
+			break
+	m.evaluate()
 
 
 var _freeze_time: bool = false
