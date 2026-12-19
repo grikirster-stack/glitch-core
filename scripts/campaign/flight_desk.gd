@@ -232,20 +232,49 @@ func show_station() -> void:
 ## на телефоне лёжа (×2,5) окно телескопа открывалось с полосой прокрутки и обрезанной
 ## «Закрыть», а верный размер получало только после первого нажатия. Через два кадра,
 ## когда подписи уже на своей ширине, окно меряется ещё раз.
+## Место под ответ может ужать окно, а замер после ужатия шёл в том же кадре, по старой
+## ширине подписей: окно оставалось выше содержимого — под «Закрыть» пустая полоса (#1453).
+## Ужалось — меряем ещё раз, когда подписи легли по новой ширине: до SETTLE_STEPS замеров
+## через SETTLE_FRAMES кадров.
+## Кадры считает сигнал дерева, а не await: окно, которое сняли, пока оно ждало кадр (смена
+## языка или сцены, следующий сценарий), от сигнала отключается само. С await каждый такой
+## замер писал в журнал «Resumed function '_settle()' after await, but class instance is
+## gone» — по десять строк на прогон сценариев. Новое окно станции начинает замер заново.
+const SETTLE_STEPS: int = 3
+const SETTLE_FRAMES: int = 2
+var _settle_key: String = ""
+var _settle_step: int = 0
+var _settle_wait: int = 0
+
+
 func _settle() -> void:
-	var key: String = mission.opened if is_instance_valid(mission) else ""
-	# Место под ответ может ужать окно, а замер после ужатия шёл в том же кадре, по старой
-	# ширине подписей: окно оставалось выше содержимого — под «Закрыть» пустая полоса (#1453).
-	# Ужалось — меряем ещё раз, когда подписи легли по новой ширине.
-	for step in 3:
-		for i in 2:
-			await get_tree().process_frame
-		if not visible or not is_instance_valid(mission) or mission.opened != key or key in ["","@journal"]: return
-		if step == 0: _reserve_answer()
+	_settle_key = mission.opened if is_instance_valid(mission) else ""
+	_settle_step = 0
+	_settle_wait = SETTLE_FRAMES
+	var tree: SceneTree = get_tree()
+	if tree != null and not tree.process_frame.is_connected(_settle_tick):
+		tree.process_frame.connect(_settle_tick)
+
+
+func _settle_tick() -> void:
+	_settle_wait -= 1
+	if _settle_wait > 0:
+		return
+	_settle_wait = SETTLE_FRAMES
+	var done: bool = _settle_step >= SETTLE_STEPS - 1
+	if not visible or not is_instance_valid(mission) or mission.opened != _settle_key or _settle_key in ["","@journal"]:
+		done = true
+	else:
+		if _settle_step == 0: _reserve_answer()
 		var was := shade.scale.x
 		fit_passes = 0
 		_size_content()
-		if is_equal_approx(shade.scale.x,was): return
+		if is_equal_approx(shade.scale.x,was): done = true
+	_settle_step += 1
+	if done:
+		var tree: SceneTree = get_tree()
+		if tree != null and tree.process_frame.is_connected(_settle_tick):
+			tree.process_frame.disconnect(_settle_tick)
 
 
 ## Место под ответ — по строке пульта, уже разложенной по своей ширине (#1449).
