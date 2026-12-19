@@ -111,6 +111,19 @@ var alive: bool = true
 ## посажено уже взрослым (редактор карты, ADR-011): такое растение остаётся в сохранении.
 var born: float = -1.0
 const BORN_GROWN: float = -2.0
+## Где растение посадили или поставил генератор: по этой клетке его узнают сохранение и сеть
+## (World.plant_specs). Коровка-котик может отсюда уйти (#1539) — её место мир считает заново.
+var home_pos: Vector2 = Vector2.ZERO
+## «Морская корова» (#1539): коровка-котик держится на поверхности воды. Без земли под лапами она
+## падает вниз до земли, под водой — всплывает: её место считает каждый процесс по своему миру.
+var floating: bool = false
+var _cow_goal: float = INF
+var _cow_goal_float: bool = false
+var _cow_t: float = 0.0
+const COW_FALL: float = 260.0        ## px/с вниз, без земли под лапами
+const COW_RISE: float = 70.0         ## px/с вверх, к поверхности воды
+const COW_FLOAT_DEPTH: float = 7.0   ## на сколько px лапы под поверхностью: спина и голова над водой
+const COW_CHECK: float = 0.2         ## раз в столько секунд — где ей быть
 ## Земля под растением: x её левого и правого края от ствола, px (ground_span). Считается
 ## заново, когда в мире сменилась твёрдость клеток (World.solid_rev).
 var _span: Vector2 = Vector2.ZERO
@@ -154,6 +167,7 @@ static func create(p_kind: String, i: int, base: Vector2) -> Plant:
 	p.kind = p_kind
 	p.index = i
 	p.position = base
+	p.home_pos = base
 	p._rng.seed = 104729 * (i + 1)
 	return p
 
@@ -414,6 +428,8 @@ func shake() -> void:
 
 
 func _process(delta: float) -> void:
+	if kind == "cow" and alive:
+		_cow_tick(delta)
 	# Смотрим от героя, а в редакторе карты — от середины экрана (UI.eye).
 	_seen = UI.eye().distance_to(global_position) < VIEW_DIST
 	if not _seen:
@@ -551,8 +567,17 @@ func _draw() -> void:
 		_draw_nest()
 		return
 	if kind == "cow":
-		_shadow_live(34.0)
-		_draw_cow()
+		if floating:
+			# «Морская корова»: качается на волне, вокруг рябь.
+			var bob: float = roundf(sin(_t * 1.7 + float(index)) * 1.0)
+			draw_set_transform(Vector2(0.0, bob))
+			_draw_cow()
+			draw_set_transform(Vector2.ZERO)
+			_draw_veil(bob)
+			_draw_ripples()
+		else:
+			_shadow_live(34.0)
+			_draw_cow()
 		return
 	if kind == "boletus":
 		_draw_boletus()
@@ -858,6 +883,109 @@ const COW_SPOT: Color = Color("#2E2A30")
 const COW_PINK: Color = Color("#F2A6B4")
 const COW_HORN: Color = Color("#E8D6A0")
 const COW_BELL: Color = Color("#F2C440")
+
+
+## Коровка-котик (#1539): где ей быть сейчас. Стоит на земле — на месте; под лапами пусто — ниже,
+## до земли; в воде — на её поверхности (лапы под водой на COW_FLOAT_DEPTH). Застроили — где была.
+## Шаг к цели — каждый кадр, сама цель — раз в COW_CHECK, а в пути — каждый кадр. Первый расчёт (мир построен, загружен,
+## гость вошёл) ставит коровку на место сразу: её место не пишется в сохранение, его выводят из мира.
+func _cow_tick(dt: float) -> void:
+	var first: bool = _cow_goal == INF
+	_cow_t -= dt
+	# В пути цель — каждый кадр: под падающей коровкой могли поставить блок, а сдвинутую с места
+	# (сценарий, редактор) старая цель не утащит.
+	if _cow_t <= 0.0 or first or not is_equal_approx(global_position.y, _cow_goal):
+		_cow_t = COW_CHECK
+		_cow_goal = cow_rest_y()
+	if first:
+		global_position.y = _cow_goal
+	floating = _cow_goal_float and absf(global_position.y - _cow_goal) < float(World.TILE)
+	if is_equal_approx(global_position.y, _cow_goal):
+		return
+	var speed: float = COW_RISE if _cow_goal < global_position.y else COW_FALL
+	global_position.y = move_toward(global_position.y, _cow_goal, speed * dt)
+	_span_rev = -1   # тень и ковёр — по новой земле
+	queue_redraw()
+
+
+## y лап коровки там, где ей место (см. _cow_tick); заодно — плавает ли она там.
+func cow_rest_y() -> float:
+	var t: float = float(World.TILE)
+	var x: int = World.world_to_cell(global_position).x
+	var row: int = int(floor(global_position.y / t))
+	_cow_goal_float = false
+	# Вода в клетке тела (или плавает — и под лапами вода): к поверхности.
+	if _cow_wet(x, row - 1) or (floating and _cow_wet(x, row)):
+		var top: int = row - 1 if _cow_wet(x, row - 1) else row
+		while top > 0 and _cow_wet(x, top - 1):
+			top -= 1
+		return _cow_on_water(x, top)
+	if _cow_ground(x, row):
+		return float(row) * t
+	# Под лапами пусто: вниз до земли или до воды.
+	var r: int = row
+	while r < World.H - 1:
+		if _cow_wet(x, r):
+			return _cow_on_water(x, r)
+		if _cow_ground(x, r):
+			return float(r) * t
+		r += 1
+	return global_position.y
+
+
+## y лап коровки на воде столбца x, верх которой — клетка top: поверхность — по уровню воды в
+## верхней клетке (как у странного народца), лапы на COW_FLOAT_DEPTH глубже. Мелко (лапы достают
+## дна) — стоит на дне и не плавает.
+func _cow_on_water(x: int, top: int) -> float:
+	var t: float = float(World.TILE)
+	var lvl: float = float(World.fluid_level(Vector2i(x, top))) / float(World.FLUID_MAX)
+	var feet: float = float(top + 1) * t - lvl * t + COW_FLOAT_DEPTH
+	var bottom: int = top
+	while bottom < World.H - 1 and _cow_wet(x, bottom):
+		bottom += 1
+	var floor_y: float = float(bottom) * t
+	if feet >= floor_y and _cow_ground(x, bottom):
+		return floor_y
+	_cow_goal_float = true
+	return feet
+
+
+## Земля под коровкой: хоть одна из трёх клеток под ней твёрдая.
+func _cow_ground(x: int, row: int) -> bool:
+	for dx in [-1, 0, 1]:
+		if World.is_solid_cell(Vector2i(x + dx, row)):
+			return true
+	return false
+
+
+## Вода в клетке столбца x.
+func _cow_wet(x: int, row: int) -> bool:
+	return World.fluid_level(Vector2i(x, row)) > 0
+
+
+## Подводная часть плавающей коровки — под полупрозрачной водой (вода мира рисуется под
+## растениями), по телу идёт светлая кромка поверхности. Только по силуэту тела и лапок: рядом
+## вода своя. bob — покачивание тела, кромка стоит на месте.
+const COW_VEIL: Color = Color(0.42, 0.57, 0.56, 0.62)
+const COW_EDGE: Color = Color(0.75, 0.85, 0.79, 0.75)
+
+
+func _draw_veil(bob: float) -> void:
+	var y: float = -COW_FLOAT_DEPTH
+	draw_rect(Rect2(-13.0, y + 1.0, 22.0, COW_FLOAT_DEPTH - 1.0 + bob), COW_VEIL)
+	draw_rect(Rect2(9.0, -2.0 + bob, 2.0, 2.0), COW_VEIL)
+	draw_rect(Rect2(-13.0, y, 22.0, 1.0), COW_EDGE)
+
+
+## Рябь у плавающей коровки: две светлые чёрточки по воде с каждой стороны.
+func _draw_ripples() -> void:
+	var y: float = -COW_FLOAT_DEPTH
+	var k: float = 0.5 + 0.5 * sin(_t * 2.3 + float(index))
+	var col: Color = Color(0.86, 0.95, 1.0, 0.45 + 0.35 * k)
+	for side in [-1.0, 1.0]:
+		var x0: float = 15.0 if side > 0.0 else -19.0
+		draw_rect(Rect2(x0 + side * k * 2.0, y, 4.0, 1.0), col)
+		draw_rect(Rect2(x0 + side * (6.0 + k * 3.0), y + 1.0, 3.0, 1.0), Color(col, col.a * 0.6))
 
 
 func _draw_cow() -> void:
