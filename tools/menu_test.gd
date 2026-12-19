@@ -2331,6 +2331,41 @@ class Runner extends Node:
 				and String(menu.workshop_canvas_button.text) == canvas0 and String(flat_ses.get("canvas", "")) == "flat"
 				and menu.workshop_canvas == "world" and page.get_combined_minimum_size().y <= 700.0,
 				"%s → %s; %s" % [canvas0, canvas1, str(flat_ses)])
+		# Край и номер мира новой карты (#1523): край — по кругу, номер виден сразу, «Другой» его
+		# меняет; сессия несёт оба, а ровная площадка — в том же краю.
+		var krai0: String = String(menu.workshop_biome_button.text)
+		menu.workshop_biome_button.pressed.emit()
+		var krai1: String = String(menu.workshop_biome_button.text)
+		var number0: String = String(menu.workshop_seed_edit.text)
+		var rolled: bool = false
+		for attempt in 5:
+			menu.workshop_seed_button.pressed.emit()
+			rolled = rolled or String(menu.workshop_seed_edit.text) != number0
+		menu.workshop_seed_edit.text = "4242"
+		var snow_ses: Dictionary = mm.workshop_session(2, mm.workshop_info(2), "flat", menu.workshop_biome,
+				creative.seed_from(menu.workshop_seed_edit.text))
+		var snow_flat: Dictionary = (load("res://scripts/world/world_pack.gd").parse(creative.canvas_text("flat", "snow"))
+				as Dictionary).get("pack", {})
+		var wide3: Array = []
+		for c in page.find_children("*", "Control", true, false):
+			if (c as Control).is_visible_in_tree() and (c as Control).size.x > menu.size.x + 1.0:
+				wide3.append((c as Control).get_class())
+		_ok("новая карта: край Мурград → Снег, номер мира виден сразу и «Другой» его меняет; сессия несёт край и номер, ровная площадка — снежная",
+				krai0 == "Край: Мурград" and krai1 == "Край: Снег" and number0.is_valid_int()
+				and int(number0) >= 1 and int(number0) <= int(creative.SEED_MAX) and rolled
+				and String(snow_ses.get("biome", "")) == "snow" and int(snow_ses.get("seed", 0)) == 4242
+				and String(snow_ses.get("canvas", "")) == "flat"
+				and String((snow_flat.get("world", {}) as Dictionary).get("biome", "")) == "snow"
+				and page.get_combined_minimum_size().y <= 700.0 and wide3.is_empty(),
+				"%s → %s, номер %s; %s; шире окна: %s" % [krai0, krai1, number0, str(snow_ses), str(wide3)])
+		# Краёв восемь: Мурград → Снег уже было, ещё семь нажатий — и снова Мурград. Biomes здесь не
+		# называем: в отдельном запуске (--script) его файл компилировался бы до автозагрузок.
+		var presses: int = 1
+		while menu.workshop_biome != "meadow" and presses < 20:
+			menu.workshop_biome_button.pressed.emit()
+			presses += 1
+		_ok("край по кругу возвращается к Мурграду через все восемь краёв", presses == 8
+				and String(menu.workshop_biome_button.text) == "Край: Мурград", "%d нажатий" % presses)
 		var new_ses: Dictionary = mm.workshop_session(2, mm.workshop_info(2))
 		_ok("пустой слот — новая мастерская: одиночная игра, случайный мир, номер слота, без загрузки",
 				String(new_ses.get("mode", "")) == "single" and int(new_ses.get("seed", 0)) == -1
@@ -2344,8 +2379,9 @@ class Runner extends Node:
 				"h": int(world.get("H")), "tiles": grid, "fluid": grid, "explored": grid}})
 		menu.refresh_workshop()
 		var kept: Dictionary = mm.workshop_session(2, mm.workshop_info(2))
-		_ok("занятый слот — «продолжить» с датой, рядом «Заново»; сессия грузит файл с его сидом",
-				String(menu.workshop_buttons[1].text).contains("Мастерская 2 — продолжить · ")
+		_ok("занятый слот — край и номер мира, дата в подсказке, рядом «Заново»; сессия грузит файл с его сидом",
+				String(menu.workshop_buttons[1].text) == "Мастерская 2 · Мурград · мир № 555"
+				and String(menu.workshop_buttons[1].tooltip_text).begins_with("Последний раз: ")
 				and menu.workshop_reset_buttons[1].visible and not menu.workshop_reset_buttons[0].visible
 				and String(kept.get("load", "")) == creative.slot(2) and int(kept.get("seed", 0)) == 555
 				and int(kept.get("creative", 0)) == 2, "%s; %s" % [menu.workshop_buttons[1].text, str(kept)])
@@ -2386,7 +2422,7 @@ class Runner extends Node:
 		var taken: bool = menu.import_from(file)
 		_ok("мастерской можно поделиться файлом: принятая встаёт в свой слот и остаётся мастерской", sent and taken
 				and save_s.exists(creative.slot(2)) and bool(save_s.slot_info(creative.slot(2)).get("creative", false))
-				and String(mm.workshop_row_text(2, mm.workshop_info(2))).contains("Мастерская 2 — продолжить"),
+				and String(mm.workshop_row_text(2, mm.workshop_info(2))) == "Мастерская 2 · Мурград · мир № 555",
 				menu.load_hint_label.text)
 		DirAccess.remove_absolute(file)
 		# «Заново»: первое нажатие спрашивает, второе стирает.

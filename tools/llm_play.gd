@@ -79,6 +79,8 @@ var _uid: int = 0
 var _load_slot: String = ""
 ## Номер слота мастерской (--creative[=k]); 0 — обычная игра.
 var _creative: int = 0
+## Край новой мастерской (--shop-biome=, #1523); "" — Мурград.
+var _shop_biome: String = ""
 ## Холст новой мастерской (--canvas=flat); пусто — обычный мир.
 var _canvas: String = ""
 var _footing_note: String = ""
@@ -169,6 +171,9 @@ func _initialize() -> void:
 		elif a.begins_with("--canvas="):
 			# Холст новой мастерской (вместе с --creative): flat — ровная площадка.
 			_canvas = a.substr(9)
+		elif a.begins_with("--shop-biome="):
+			# Край новой мастерской (вместе с --creative, #1523): snow, bones… — как кнопка «Край» меню.
+			_shop_biome = a.substr(13)
 	root.size = _res
 	if _res.x < _res.y:
 		root.content_scale_size = _res
@@ -209,6 +214,8 @@ func _boot() -> void:
 			net.get("session")["creative"] = _creative
 			if _canvas != "":
 				net.get("session")["canvas"] = _canvas
+			if _shop_biome != "":
+				net.get("session")["biome"] = _shop_biome
 		change_scene_to_file(GAME_SCENE)
 		await _frames(30)
 	elif _role == "host":

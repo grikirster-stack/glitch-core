@@ -6503,6 +6503,10 @@ msgid "Колесо — масштаб, W A S D — камера."
 msgstr "Roda — zoom, W A S D — câmera."
 
 #: scripts/core/creative.gd
+msgid "Край: {krai} · мир № {n}"
+msgstr "Terra: {krai} · mundo nº {n}"
+
+#: scripts/core/creative.gd
 msgid "Мастерская %d"
 msgstr "Oficina %d"
 
@@ -18306,10 +18310,6 @@ msgid "%s — перевод ещё в работе: что не готово, �
 msgstr "%s — a tradução ainda está em andamento: o que não estiver pronto fica em russo."
 
 #: scripts/ui/main_menu.gd
-msgid "%s — продолжить · %s"
-msgstr "%s — continuar · %s"
-
-#: scripts/ui/main_menu.gd
 msgid "192.168.1.20, 192.168.1.20:24642 или имя:порт"
 msgstr "192.168.1.20, 192.168.1.20:24642 ou nome:porta"
 
@@ -18320,6 +18320,10 @@ msgstr "O DNS não respondeu em %d s — confira a sua internet"
 #: scripts/ui/main_menu.gd
 msgid "IPv6 не поддерживается — введите IPv4 или %s"
 msgstr "IPv6 não é compatível — digite um endereço IPv4 ou %s"
+
+#: scripts/ui/main_menu.gd
+msgid "{slot} · {krai} · мир № {n}"
+msgstr "{slot} · {krai} · mundo nº {n}"
 
 #: scripts/ui/main_menu.gd
 msgid "«Загрузить» вернёт мир к выбранной записи. Нынешний останется строкой «До возврата»."
@@ -18494,6 +18498,14 @@ msgid "До возврата, день %d · %s"
 msgstr "Antes de voltar, dia %d · %s"
 
 #: scripts/ui/main_menu.gd
+msgid "Другой"
+msgstr "Outro"
+
+#: scripts/ui/main_menu.gd
+msgid "Другой номер мира — другой мир"
+msgstr "Outro número do mundo — outro mundo"
+
+#: scripts/ui/main_menu.gd
 msgid "Ещё наряд — %d рыбок"
 msgstr "Mais uma roupa — %d peixes"
 
@@ -18666,6 +18678,10 @@ msgstr "Carretel: +%d linhas por %d peixes"
 #: scripts/ui/main_menu.gd
 msgid "Котик устаёт и хочет спать: лежанка, домик или прямо на земле."
 msgstr "O gatinho se cansa e quer dormir: na caminha, numa casinha ou no chão mesmo."
+
+#: scripts/ui/main_menu.gd
+msgid "Край: {krai}"
+msgstr "Terra: {krai}"
 
 #: scripts/ui/main_menu.gd
 msgid "Куда положить файл мира"
@@ -18845,6 +18861,10 @@ msgid "Номер мира"
 msgstr "Número do mundo"
 
 #: scripts/ui/main_menu.gd
+msgid "Номер мира: тот же номер и тот же край — тот же мир. Пусто — случайный"
+msgstr "Número do mundo: o mesmo número e a mesma terra dão o mesmo mundo. Vazio — aleatório"
+
+#: scripts/ui/main_menu.gd
 msgid "Нужно %d рыбок (есть %d)"
 msgstr "Precisa de %d peixes (você tem %d)"
 
@@ -18967,6 +18987,10 @@ msgstr "Porta: precisa de um número"
 #: scripts/ui/main_menu.gd
 msgid "Порт: от 1024 до 65535"
 msgstr "Porta: de 1024 a 65535"
+
+#: scripts/ui/main_menu.gd
+msgid "Последний раз: %s"
+msgstr "Última vez: %s"
 
 #: scripts/ui/main_menu.gd
 msgid "Правила"
@@ -19350,6 +19374,10 @@ msgstr "não há endereço antes de “:”"
 #: scripts/ui/main_menu.gd
 msgid "новый"
 msgstr "novo"
+
+#: scripts/ui/main_menu.gd
+msgid "номер мира"
+msgstr "número do mundo"
 
 #: scripts/ui/main_menu.gd
 msgid "пока нет"
