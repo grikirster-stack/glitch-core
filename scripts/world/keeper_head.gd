@@ -51,6 +51,8 @@ const FLOOR_DRIFT: int = 6
 ## Место под площадку ищется не только там, где названо в уставе, но и рядом: до стольких
 ## колонок в обе стороны — чтобы обойти дерево или чужой сундук.
 const SITE_SLIDE: int = 8
+## Сам ищет на поляне у поста. Не уходит вниз на лыжную трассу и не строит на крышах.
+const AUTO_RADIUS: int = 96
 ## Растение такой высоты (в клетках) и выше — дерево: на площадке его крона смешалась бы с
 ## постройкой. Кусты, колоски и гнёзда ниже — они не мешают.
 const TREE_H: int = 4
@@ -86,7 +88,7 @@ static func world_id() -> String:
 
 ## Работает ли голова у соседа с уставом keeper: есть папка обмена, площадки и блоки.
 static func on(keeper: Dictionary) -> bool:
-	return dir() != "" and not (keeper.get("sites", []) as Array).is_empty() \
+	return dir() != "" and site_count(keeper) > 0 \
 			and not (keeper.get("palette", []) as Array).is_empty()
 
 
@@ -180,6 +182,11 @@ static func site_size(keeper: Dictionary) -> Vector2i:
 
 # ------------------------------------------------------------------ ПЛОЩАДКИ
 
+## У выбранных на месте площадок тоже есть постоянные номера. Координаты хранятся в
+## постройке или в ожидающей ответа просьбе, в устав их не записываем.
+static func site_count(keeper: Dictionary) -> int:
+	return int(keeper.get("auto_sites", (keeper.get("sites", []) as Array).size()))
+
 ## Где встанет площадка номер i: колонки — по уставу (shift — на сколько колонок в сторону),
 ## пол — по клеткам мира (середина из высот колонок: чужая башенка на площадке пол не
 ## поднимет). Пустой прямоугольник — негде.
@@ -210,6 +217,9 @@ static func site_rect(keeper: Dictionary, i: int, shift: int = 0) -> Rect2i:
 ## и с деревом: оно останется стоять среди постройки. {rect, why}: rect пустой — места нет,
 ## why — что мешает на названном месте ("" — ничего).
 static func site_place(keeper: Dictionary, i: int, post_cell: Vector2i, skip: Array = []) -> Dictionary:
+	if keeper.has("auto_sites"):
+		var found: Rect2i = _auto_site(keeper, post_cell, skip)
+		return {"rect": found, "why": "" if found.has_area() else "нет свободной поляны у поста"}
 	var first: String = site_problem(site_rect(keeper, i), post_cell, skip)
 	for trees_ok in [false, true]:
 		for d in SITE_SLIDE + 1:
@@ -218,6 +228,54 @@ static func site_place(keeper: Dictionary, i: int, post_cell: Vector2i, skip: Ar
 				if site_problem(rect, post_cell, skip, trees_ok) == "":
 					return {"rect": rect, "why": first}
 	return {"rect": Rect2i(), "why": first}
+
+
+## Ищем по живым клеткам от поста в обе стороны. Сосед выбирает ровное место,
+## где ему не придётся разбирать блоки или подсыпать землю под рисунок.
+static func _auto_site(keeper: Dictionary, post_cell: Vector2i, skip: Array) -> Rect2i:
+	var size: Vector2i = site_size(keeper)
+	for d in range(1, AUTO_RADIUS + 1):
+		for x in [post_cell.x - d, post_cell.x + d]:
+			var left: int = x - size.x / 2
+			if left < 3 or left + size.x > World.W - 3:
+				continue
+			var floor_y: int = floor_at(x)
+			if floor_y < size.y + 1 or absi(floor_y - post_cell.y) > FLOOR_DRIFT:
+				continue
+			var rect := Rect2i(left, floor_y - size.y + 1, size.x, size.y)
+			if auto_free(keeper, rect, post_cell, skip):
+				return rect
+	return Rect2i()
+
+
+## Пока служба думает, на выбранном месте мог появиться дом или новая канатка.
+static func auto_free(keeper: Dictionary, rect: Rect2i, post_cell: Vector2i, skip: Array) -> bool:
+	if rect.size != site_size(keeper) or rect.position.y < 2 or rect.end.y > World.H - 4 \
+			or rect.position.x < 3 or rect.end.x > World.W - 3 \
+			or absi(rect.get_center().x - post_cell.x) > AUTO_RADIUS \
+			or absi(rect.end.y - 1 - post_cell.y) > FLOOR_DRIFT:
+		return false
+	for x in range(rect.position.x, rect.end.x):
+		if World.get_tile(x, rect.end.y) not in [IDs.T.SNOW, IDs.T.GRASS, IDs.T.DIRT, IDs.T.STONE]:
+			return false
+		for y in range(rect.position.y, rect.end.y):
+			if World.get_tile(x, y) != IDs.T.AIR or World.sheath_at(Vector2i(x, y)) != World.SHEATH_NONE:
+				return false
+	if site_problem(rect, post_cell, skip) != "":
+		return false
+	var near: Rect2i = rect.grow(SITE_GAP)
+	for area in keeper.get("areas", []):
+		var r: Array = area["rect"]
+		if near.intersects(Rect2i(int(r[0]), int(r[1]), int(r[2]), int(r[3]))):
+			return false
+	# Кабинка идёт между полами двух опор. Оставляем свободной всю полосу до каната.
+	if World.cableway != null:
+		for a in World.cableway.links:
+			for b in World.cableway.linked(a):
+				var span := Rect2i(a, Vector2i.ONE).merge(Rect2i(b, Vector2i.ONE))
+				if near.intersects(span.grow_side(SIDE_TOP, ceili(Cableway.ATTACH / World.TILE))):
+					return false
+	return true
 
 
 ## Клетка, на которой стоят в колонке x: над первым твёрдым блоком, если идти вниз от

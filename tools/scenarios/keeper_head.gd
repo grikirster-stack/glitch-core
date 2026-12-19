@@ -84,10 +84,74 @@ func run() -> void:
 	await _saving()
 	await _stalled()
 	_journal()
+	await _snow()
 	Engine.time_scale = 1.0
 	_restore(plain_hash)
 	clear_input()
 	finish()
+
+
+# ------------------------------------------------------------------ КОСМОСКЛОН
+
+## У Снежка нет заданных колонок. Берём сам курорт из стартового сохранения, как сервер
+## с --world=, включая трассу, канатку, чужие блоки и порт.
+func _snow() -> void:
+	_wipe()
+	KeeperHead.test_dir = DIR
+	KeeperHead.test_id = "kosmosklon"
+	_wipe()
+	var src := FileAccess.get_file_as_string("res://worlds/kosmosklon.json")
+	var saved := Save.decode(FileAccess.get_file_as_bytes("res://worlds/save_kosmosklon.sav"))
+	var old_wins := Save.file_pack_wins
+	Save.file_pack_wins = true
+	var loaded := WorldPack.apply_text(src) == "" and Save.apply(saved)
+	Save.file_pack_wins = old_wins
+	await wait(0.4)
+	_post = World.keeper_post()
+	var k := WorldPack.keeper()
+	ok("Космосклон из сохранения получил устав Снежка без фиксированных колонок",
+			loaded and _post != null and KeeperHead.on(k) and KeeperHead.site_count(k) == 2 and k["sites"].is_empty())
+	if not loaded or _post == null:
+		return
+	player.server_ghost = false
+	player.invuln = 1.0e9
+	stand_at_cell(_post.cell + Vector2i(-3, 0))
+	_rested()
+	_post._head_step()
+	var place := _post.head_rect
+	var question := _ask()
+	ok("Снежок сам выбрал место и попросил у ИИ рисунок из местных блоков",
+			_post.head_wait and place.has_area() and question.get("world", {}).get("id") == "kosmosklon"
+			and int(question["site"]["w"]) == 8 and int(question["site"]["h"]) == 6 and question["keeper"]["name"] == "Снежок"
+			and question.get("palette", []).size() == 4, str(place))
+	if not _post.head_wait:
+		return
+	var blocked := k.duplicate(true)
+	blocked["areas"] = [{"rect": [0, 0, World.W, World.H]}]
+	var unavailable: Rect2i = KeeperHead.site_place(blocked, 0, _post.cell)["rect"]
+	ok("нет свободной земли — не занимает охраняемый участок", not unavailable.has_area())
+	var wait_state := _post._head_save()
+	_post._head_load(wait_state)
+	ok("просьба переживает загрузку вместе с выбранным местом",
+			_post.head_wait and _post.head_rect == place and _post.head_seq == _ask_seq())
+	var snow := {"name": "Снежная башенка", "rows": [".I.", "SSS", "SSS"], "legend": {"I": "ICE", "S": "SNOW"}}
+	# Игрок успел занять край площадки до прихода рисунка.
+	var at := Vector2i(place.end.x - 1, place.position.y)
+	World.set_tile(at.x, at.y, IDs.T.STONE)
+	_answer(snow, _ask_seq())
+	_post._head_step()
+	var moved := _post.head_rect
+	ok("Снежок перенёс тот же рисунок в другое место и не захватил камень игрока",
+			_post.head_busy() and moved.has_area() and not moved.has_point(at)
+			and _post.head_seq == int(question["seq"]), str(moved))
+	var built := await _wait_built()
+	ok("Снежок получил ответ, построил башенку из снега и льда и запомнил место",
+			built and _stands(0, snow) and KeeperHead.work_rect(_post.works[0]) == moved
+			and World.get_tile_v(at) == IDs.T.STONE, str(moved))
+	var state := _post._head_save()
+	_post._head_load(state)
+	ok("постройка на выбранной площадке остаётся в эталоне после загрузки", _stands(0, snow))
+	_wipe()
 
 
 # ------------------------------------------------------------------ УСТАВ
@@ -112,6 +176,9 @@ func _parse_keeper(change: Callable) -> Dictionary:
 
 
 func _charter() -> void:
+	var mixed := _parse_keeper(func(q: Dictionary) -> void: q["auto_sites"] = 1)
+	var too_many := _parse_keeper(func(q: Dictionary) -> void: q.erase("sites"); q["auto_sites"] = 7)
+	ok("площадки выбирает либо сосед, либо автор мира и не больше шести", not mixed["ok"] and not too_many["ok"])
 	var r: Dictionary = WorldPack.parse(_src([40, 60]))
 	var k: Dictionary = (r["pack"] as Dictionary).get("keeper", {})
 	ok("устав головы разобран без замечаний: характер, две площадки 12×8, четыре блока, отдых две минуты",

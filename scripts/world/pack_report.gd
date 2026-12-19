@@ -100,7 +100,8 @@ static func reference_data() -> Dictionary:
 				# Голова (ADR-009, этап К3г): что он строит сам. Работает на сервере в созвездии
 				# (--links), когда там стоит служба головы; без неё эти ключи ничего не меняют.
 				"prompt": "его характер и что он любит строить, до %d знаков: читает только служба головы на сервере, в игре этого текста нет" % WorldPack.KEEPER_PROMPT,
-				"sites": "площадки для его собственных построек: до %d колонок от лагеря (-300..300) — середины площадок; нет ключа — своего он не строит. Площадка — его клетки: чужое на ней он убирает в сундук" % WorldPack.KEEPER_SITES,
+				"sites": "площадки для его собственных построек: до %d колонок от лагеря (-300..300) — середины площадок. Площадка — его клетки: чужое на ней он убирает в сундук" % WorldPack.KEEPER_SITES,
+				"auto_sites": "вместо sites — сколько свободных мест у поста сосед выберет сам (1..%d). Без обоих ключей своего не строит" % WorldPack.KEEPER_SITES,
 				"site": "[ширина %d..%d, высота %d..%d] площадки (%d×%d)" % [KeeperHead.SITE_MIN.x, KeeperHead.SITE_MAX.x,
 						KeeperHead.SITE_MIN.y, KeeperHead.SITE_MAX.y, KeeperHead.SITE_DEF.x, KeeperHead.SITE_DEF.y],
 				"palette": "блоки, из которых он строит своё, до %d ключей; нет ключа — блоки его построек structures" % WorldPack.KEEPER_PALETTE,
@@ -274,12 +275,12 @@ static func keeper_stats() -> Dictionary:
 ## размер площадки, блоки, отдых и есть ли у него характер.
 static func head_stats(k: Dictionary, post_cell: Vector2i) -> Dictionary:
 	var sites: Array = k.get("sites", [])
-	if sites.is_empty():
+	if KeeperHead.site_count(k) == 0:
 		return {}
 	var size: Vector2i = KeeperHead.site_size(k)
 	var list: Array = []
 	var taken: Array = []
-	for i in sites.size():
+	for i in KeeperHead.site_count(k):
 		# Место — как его найдёт сосед: названное, а занято — рядом. why — что мешает на названном.
 		var place: Dictionary = KeeperHead.site_place(k, i, post_cell, taken)
 		var rect: Rect2i = place["rect"]
@@ -288,7 +289,8 @@ static func head_stats(k: Dictionary, post_cell: Vector2i) -> Dictionary:
 			taken.append(rect)
 		else:
 			rect = KeeperHead.site_rect(k, i)
-		list.append({"x": int(sites[i]), "ok": found, "why": String(place["why"]),
+		var x: int = int(sites[i]) if i < sites.size() else rect.get_center().x - World.W / 2
+		list.append({"x": x, "ok": found, "why": String(place["why"]),
 				"rect": [rect.position.x - World.W / 2, rect.position.y, rect.size.x, rect.size.y]})
 	return {"sites": list, "site": [size.x, size.y], "palette": k.get("palette", []),
 			"rest_min": float(k.get("rest", 10.0)), "prompt": String(k.get("prompt", "")) != ""}
@@ -357,7 +359,7 @@ static func preview() -> Image:
 	var post: KeeperPost = World.keeper_post()
 	if post != null:
 		var taken: Array = []
-		for i in (WorldPack.keeper().get("sites", []) as Array).size():
+		for i in KeeperHead.site_count(WorldPack.keeper()):
 			var site: Rect2i = KeeperHead.site_place(WorldPack.keeper(), i, post.cell, taken)["rect"]
 			var free: bool = site.size.x > 0
 			if free:
