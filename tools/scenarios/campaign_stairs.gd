@@ -9,8 +9,9 @@ extends "res://tools/scenarios/campaign_common.gd"
 ##  * лестница по-прежнему проходима: над ступенью и зазором — воздух на прыжок;
 ##  * ногами: шагнул с края площадки в зазор — приземлился на ступень ниже, здоровье цело;
 ##    спустился по лестнице до земли без урона и поднялся по ней прыжками обратно;
-##  * крыльцо под первой ступенью: подход со стороны площадки — подъём не выше двух клеток и
-##    воздух над ним (#1489); в главе 5 котик из долины у маяка доходит к почте ногами.
+##  * крыльцо под любой ступенью: подход со стороны площадки — подъём не выше двух клеток,
+##    воздух над ним, сверху в проход падают без урона (#1489); в главе 5 котик из долины у
+##    маяка доходит к почте и поднимается к телескопу на посту сигнала ногами.
 
 const CHAPTERS: Array[String] = ["postcard", "post_radio", "post_cargo", "post_launch", "post_snow"]
 ## Ключи двора радио (глава 2): их лестница идёт от края двора, а не от станции.
@@ -46,11 +47,11 @@ func run() -> void:
 			var drops: Array = _gaps(o, side)
 			if drops.is_empty():
 				continue
-			if o == c and World.get_tile(c.x + side * 2, c.y + 4) == IDs.T.LOG:
-				porches += 1
-				var why: String = _porch_gap(id, s.key, c, side)
-				if why != "" and bad_porch == "":
-					bad_porch = why
+			if o == c:
+				var found: Array = _porches(id, s.key, c, side)
+				porches += int(found[0])
+				if String(found[1]) != "" and bad_porch == "":
+					bad_porch = String(found[1])
 			stairs += 1
 			for d in drops:
 				gaps += 1
@@ -66,32 +67,45 @@ func run() -> void:
 	ok("из любого зазора лестницы — не глубже двух клеток, падений с уроном нет", worst <= 2 and hurt == 0,
 			"глубже всего %d клеток (%s), с уроном %d" % [worst, worst_at, hurt])
 	ok("над ступенями и зазорами — воздух на прыжок: лестница проходима", headroom)
-	ok("крыльцо под первой ступенью: со стороны площадки на него поднимаются по две клетки, над головой воздух",
-			porches >= 1 and bad_porch == "", "крылец %d, %s" % [porches, bad_porch])
+	ok("крыльцо под любой ступенью: со стороны площадки на него поднимаются по две клетки, над головой воздух",
+			porches >= 2 and bad_porch == "", "крылец %d, %s" % [porches, bad_porch])
 	await _walk("postcard", "roof")
 	await _back_from_valley()
+	await _reply_from_beacon()
 	finish()
 
 
-## Подход к крыльцу под первой ступенью со стороны площадки (#1489): с земли под площадкой —
-## на ступень у крыльца и на крыльцо, каждый раз не выше двух клеток, над ступенью — три
-## клетки воздуха. "" — подход есть или крыльца нет; иначе — что не так.
-func _porch_gap(id: String, key: String, c: Vector2i, side: int) -> String:
-	var row: int = c.y + 3
-	var gap: int = c.x + side * 2
-	if World.get_tile(gap, row + 1) != IDs.T.LOG:
-		return ""
-	var inner: int = c.x + side
-	var floor_under: int = _solid_below(c.x, c.y + 1)
-	var pillar: int = _solid_below(inner, c.y)
-	var hop1: int = floor_under - pillar
-	var hop2: int = pillar - row
-	var room: bool = true
-	for dy in range(1, 4):
-		room = room and not World.is_solid_cell(Vector2i(inner, pillar - dy))
-	if hop1 > 2 or hop2 > 2 or not room:
-		return "%s/%s: с земли %d, на крыльцо %d, воздух %s" % [id, key, hop1, hop2, room]
-	return ""
+## Подходы к крыльцам лестницы станции c со стороны площадки (#1489). Крыльцо — ступень с
+## брёвнами до земли; подход к нему — столбец у её края, над которым площадка (у первой
+## ступени) или ступень выше. С земли под ними — на ступень у крыльца и на крыльцо, каждый раз
+## не выше двух клеток; над ступенью воздух на прыжок: котику ростом 22 px на две клетки нужно
+## 54 px, на одну — 38; с площадки или ступени выше в проход падают без урона.
+## [сколько крылец с подходом, "" или что не так].
+func _porches(id: String, key: String, c: Vector2i, side: int) -> Array:
+	var count: int = 0
+	for k in range(1, 30):
+		var row: int = c.y + 1 + 2 * k
+		var gap: int = c.x + side * (3 * k - 1)
+		var inner: int = gap - side
+		if World.get_tile(gap, row) != IDs.T.LOG:
+			break
+		if World.get_tile(gap, row + 1) != IDs.T.LOG or World.is_solid_cell(Vector2i(inner, row - 1)):
+			continue
+		count += 1
+		var upper: int = row - 2
+		var floor_under: int = _solid_below(inner - side, upper)
+		var pillar: int = _solid_below(inner, upper - 1)
+		var hop1: int = floor_under - pillar
+		var hop2: int = pillar - row
+		var need: int = int(ceil((float(maxi(hop1, hop2)) * float(World.TILE) + Player.SIZE.y) / float(World.TILE)))
+		var room: bool = true
+		for dy in range(1, need + 1):
+			room = room and not World.is_solid_cell(Vector2i(inner, pillar - dy))
+		var drop: int = pillar - upper
+		if hop1 > 2 or hop2 > 2 or not room or float(drop) > Balance.FALL_SAFE_TILES:
+			return [count, "%s/%s, крыльцо ступени %d: с земли %d, на крыльцо %d, воздух %s, в проход сверху %d" % [
+					id, key, k, hop1, hop2, room, drop]]
+	return [count, ""]
 
 
 ## Первая твёрдая клетка ниже ряда row в столбце x.
@@ -132,6 +146,52 @@ func _back_from_valley() -> void:
 	release_all()
 	ok("глава 5: из долины у маяка котик ногами проходит через крыльцо лестницы к почте", passed,
 			"клетка %s, цель — столбец %d" % [str(World.world_to_cell(player.global_position)), goal])
+
+
+## Глава 5: от маяка в долине — к телескопу на площадке поста сигнала ногами: под лестницей
+## до крыльца второй ступени, прыжок на него и по ступеням вверх. Над подходом к крыльцу висел
+## дальний край первой ступени — котик бился в него головой и оставался в долине (плейтест).
+func _reply_from_beacon() -> void:
+	_start("post_snow")
+	for key in ["stair", "ridge", "beacon", "reply"]:
+		var at: Vector2i = m.positions[key]
+		m._stairs(at, m._toward_start(at))
+	var c: Vector2i = m.positions["reply"]
+	var side: int = m._toward_start(c)
+	player.global_position = World.cell_to_world(Vector2i(c.x, _solid_below(c.x, c.y + 1) - 1))
+	player.vel = Vector2.ZERO
+	player.hp = Player.MAX_HP
+	await wait_until(func() -> bool: return player.on_ground, 2.0)
+	var toward: int = KEY_A if side < 0 else KEY_D
+	var back: int = KEY_D if side < 0 else KEY_A
+	var porch_row: int = c.y + 5
+	# Под лестницей к крыльцу: упёрся — прыжок, не отпуская джойстика.
+	hold(toward)
+	var t0: float = now()
+	while now() - t0 < 8.0 and World.world_to_cell(player.global_position).y >= porch_row:
+		if player.on_ground and player.touching_wall(side):
+			hold(KEY_SPACE)
+			await wait(0.3)
+			release(KEY_SPACE)
+		await wait(0.1)
+	release(toward)
+	# Обратно к площадке по ступеням: на каждой — прыжок.
+	hold(back)
+	var up: bool = false
+	t0 = now()
+	while now() - t0 < 12.0:
+		var at: Vector2i = World.world_to_cell(player.global_position)
+		if player.on_ground and at.y <= c.y and absi(at.x - c.x) <= 2:
+			up = true
+			break
+		if player.on_ground:
+			hold(KEY_SPACE)
+			await wait(0.3)
+			release(KEY_SPACE)
+		await wait(0.15)
+	release_all()
+	ok("глава 5: от маяка котик ногами поднимается к телескопу поста сигнала", up and player.hp >= Player.MAX_HP,
+			"клетка %s, площадка %s, здоровье %d" % [str(World.world_to_cell(player.global_position)), str(c), int(player.hp)])
 
 
 ## Ногами по лестнице станции key главы id: шаг в зазор с края площадки, спуск до земли и
@@ -207,14 +267,14 @@ func _start(id: String) -> void:
 ## Зазоры лестницы от площадки o в сторону side: [{"k": номер ступени, "drop": на сколько клеток
 ## падает тот, кто шагнул в зазор с пола выше, "room": над зазором два ряда воздуха}].
 ## Пол выше — площадка (ряд o.y + 1) или прошлая ступень; ступень — бревно (FirstFlight.STEP_TILE).
+## Дальнего края у ступени может не быть: над подходом к крыльцу ниже его снимают (#1489).
 func _gaps(o: Vector2i, side: int) -> Array:
 	var out: Array = []
 	var floor_row: int = o.y + 1
 	for k in range(1, 30):
 		var near: int = o.x + side * 3 * k
-		var far: int = near + side
 		var row: int = o.y + 1 + 2 * k
-		if World.get_tile(near, row) != IDs.T.LOG or World.get_tile(far, row) != IDs.T.LOG:
+		if World.get_tile(near, row) != IDs.T.LOG:
 			break
 		var gap: int = near - side
 		var y: int = floor_row
