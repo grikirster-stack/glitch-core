@@ -6758,6 +6758,11 @@ const VILLAGE_WELL_LEFT: Array[int] = [-37, -35, -39, -51, -50]
 const VILLAGE_WELL_RIGHT: Array[int] = [40, 41, 39, 42]
 ## Правый конец пещеры — в последнюю очередь: оттуда к домам идут мимо колодца норы.
 const VILLAGE_WELL_LAST: Array[int] = [51, 50]
+## Кочки лишайника у устья колодца — на столько клеток в обе стороны — генератор убирает.
+## Кочка там — ступенька перед обрывом: на телефоне котик на неё сам не запрыгивает
+## (Player._step_safe: за ступенькой колодец), а с компьютера шаг в колодец становится
+## прыжком. Сид 2025: кочка стояла между последней табличкой и колодцем.
+const VILLAGE_WELL_CLEAR: int = 2
 ## Сакуры дороги: клетка земли под стволом. С их крон свисают лианы (_place_lianas); сажает
 ## их _place_plants — последними, чтобы номера остальных растений не съезжали.
 var village_way_trees: Array[Vector2i] = []
@@ -6838,6 +6843,7 @@ func _village_deep_well(cx: int, floor_y: int) -> void:
 			_remove_tree_at(tx)
 		for y in range(top, floor_y):
 			set_tile_raw(x, y, IDs.T.AIR)
+		_clear_well_moss(x)
 		village_well = Vector3i(x, top, floor_y - 1)
 		if tree == 0:
 			var star: Vector3i = village_lianas[0]
@@ -6848,6 +6854,15 @@ func _village_deep_well(cx: int, floor_y: int) -> void:
 		village_lianas.append(Vector3i(x, ground - VILLAGE_WAY_TOP, floor_y - ground + VILLAGE_WAY_TOP))
 		village_way_trees.append(Vector2i(x + tree, surface[x + tree]))
 		return
+
+
+## Кочки лишайника на траве у устья колодца в столбце x (VILLAGE_WELL_CLEAR): шаг в колодец —
+## шаг, а не прыжок.
+func _clear_well_moss(x: int) -> void:
+	for tx in range(x - VILLAGE_WELL_CLEAR, x + VILLAGE_WELL_CLEAR + 1):
+		var g: int = surface[tx]
+		if get_tile(tx, g - 1) == IDs.T.MOSS:
+			set_tile_raw(tx, g - 1, IDs.T.AIR)
 
 
 ## Порода мира, сквозь которую можно пробить колодец: ни построек руин, ни вентиляций.
