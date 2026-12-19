@@ -10,7 +10,7 @@ extends ScenarioBase
 ##    кнопка стирает; постройку ставит одно нажатие, клик по поворотной — поворачивает;
 ##  * ластик снимает слой за мазок, постройка уходит без добычи; сундук лагеря и терминал
 ##    стираются и возвращаются отменой, тайник руины под защитой;
-##  * область заливает и очищает прямоугольник; сеятель сеет ресурс в породу и убирает его,
+##  * область заливает и очищает прямоугольник (рамка с плашкой — сценарий editor_area); сеятель сеет ресурс в породу и убирает его,
 ##    семечком — сажает рощу; пипетка берёт то, что стоит в клетке;
 ##  * рука: «настроить» открывает окно сундука и щёлкает рычаг, «повернуть» крутит зеркало;
 ##  * схема из тетради встаёт под курсор целиком; отмена и повтор возвращают блоки и постройки;
@@ -1190,7 +1190,8 @@ func _touch_events() -> void:
 	_finger(0, bar, false)
 	await _frames(4)
 	var pressed: bool = ed.tool == MapEditor.Tool.AREA and World.get_tile_v(under) == before and ed.strokes == s0 + 2
-	# Область пальцем: рамка заливается, когда палец убран.
+	# Область пальцем (#1524): убрал палец — рамка осталась и ждёт; тап по «Залить» на плашке над
+	# ней — залилась.
 	var r0: Vector2i = g + Vector2i(-4, 2)
 	_finger(0, _at(r0), true)
 	await _frames(5)
@@ -1198,6 +1199,14 @@ func _touch_events() -> void:
 	await _frames(2)
 	var framed: bool = ed._area_on and _tiles_in(Rect2i(r0, Vector2i(6, 3)), IDs.T.CRYSTAL_BLOCK) == 0
 	_finger(0, _at(r0 + Vector2i(5, 2)), false)
+	await _frames(4)
+	var waits: bool = ed.selection == Rect2i(r0, Vector2i(6, 3)) and _tiles_in(Rect2i(r0, Vector2i(6, 3)), IDs.T.CRYSTAL_BLOCK) == 0
+	panel.queue_redraw()
+	await _frames(2)
+	var fill_at: Vector2 = panel.button_screen_rect("area_fill").get_center()
+	_finger(1, fill_at, true)
+	await _frames(1)
+	_finger(1, fill_at, false)
 	await _frames(4)
 	var filled: int = _tiles_in(Rect2i(r0, Vector2i(6, 3)), IDs.T.CRYSTAL_BLOCK)
 	# Рука: тап по рычагу — щёлкнул.
@@ -1208,9 +1217,9 @@ func _touch_events() -> void:
 	await _frames(1)
 	_finger(0, _at(lc), false)
 	await _frames(5)
-	ok("телефон: тап по кнопке панели мир не рисует; область заливается, когда палец убран; рука по тапу щёлкает рычаг",
-			pressed and framed and filled == 18 and lever.on,
-			"кнопка %s, рамка %s, залито %d, рычаг %s" % [str(pressed), str(framed), filled, str(lever.on)])
+	ok("телефон: тап по кнопке панели мир не рисует; рамка области ждёт, «Залить» на плашке заливает; рука по тапу щёлкает рычаг",
+			pressed and framed and waits and filled == 18 and lever.on,
+			"кнопка %s, рамка %s, ждёт %s, залито %d, рычаг %s" % [str(pressed), str(framed), str(waits), filled, str(lever.on)])
 	# Два пальца: карта едет за ними и меняет масштаб — и ничего не рисуется.
 	ed.set_tool(MapEditor.Tool.BRUSH)
 	_view(g)

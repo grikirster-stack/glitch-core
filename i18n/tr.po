@@ -15463,6 +15463,15 @@ msgid "Время суток: день, ночь, идёт само (T)"
 msgstr "Günün saati: gündüz, gece, kendi akar (T)"
 
 #: scripts/ui/editor_panel.gd
+msgctxt "рамка области"
+msgid "Залить"
+msgstr "Doldur"
+
+#: scripts/ui/editor_panel.gd
+msgid "Залить рамку выбранным блоком (Enter)"
+msgstr "Çerçeveyi seçili blokla doldur (Enter)"
+
+#: scripts/ui/editor_panel.gd
 msgctxt "кнопка редактора"
 msgid "Играть"
 msgstr "Oyna"
@@ -15492,6 +15501,15 @@ msgid "Отменить мазок (Ctrl+Z)"
 msgstr "Darbeyi geri al (Ctrl+Z)"
 
 #: scripts/ui/editor_panel.gd
+msgctxt "рамка области"
+msgid "Очистить"
+msgstr "Temizle"
+
+#: scripts/ui/editor_panel.gd
+msgid "Очистить рамку: блоки, постройки, обшивку (Delete)"
+msgstr "Çerçeveyi temizle: blok, yapı, arka duvar (Delete)"
+
+#: scripts/ui/editor_panel.gd
 msgid "Палитра: показать или свернуть"
 msgstr "Palet: göster ya da gizle"
 
@@ -15502,6 +15520,10 @@ msgstr "Kediyle gez: patilerinle dene (C)"
 #: scripts/ui/editor_panel.gd
 msgid "Рюкзак и все вещи — наполнить сундук (Tab)"
 msgstr "Çanta ve bütün eşyalar — sandığı doldur (Tab)"
+
+#: scripts/ui/editor_panel.gd
+msgid "Снять рамку (Esc)"
+msgstr "Çerçeveyi kaldır (Esc)"
 
 #: scripts/ui/editor_panel.gd
 msgid "Схема «%s»"
@@ -22536,16 +22558,16 @@ msgid "Область"
 msgstr "Alan"
 
 #: scripts/world/map_editor.gd
-msgid "Область заливают блоком или обшивкой: постройки ставит кисть."
-msgstr "Alan blokla ya da arka duvarla doldurulur: yapıları fırça koyar."
+msgid "Область заливают блоком или обшивкой — выбери его в палитре. Постройки ставит кисть."
+msgstr "Alan blok ya da arka duvarla doldurulur — paletten seç. Yapıları fırça koyar."
 
 #: scripts/world/map_editor.gd
-msgid "Область: протяни рамку и убери палец — зальётся выбранным блоком."
-msgstr "Alan: bir çerçeve çek ve parmağını kaldır — seçili blokla dolar."
+msgid "Область: протяни рамку, потом «Залить» или «Очистить»."
+msgstr "Alan: bir çerçeve çek, sonra “Doldur” ya da “Temizle”."
 
 #: scripts/world/map_editor.gd
-msgid "Область: протяни рамку — зальётся блоком. Правой кнопкой — очистится."
-msgstr "Alan: bir çerçeve çek — blokla dolar. Sağ tuşla — boşalır."
+msgid "Область: протяни рамку, потом «Залить» или «Очистить». Esc — снять."
+msgstr "Alan: bir çerçeve çek, sonra “Doldur” ya da “Temizle”. Esc kaldırır."
 
 #: scripts/world/map_editor.gd
 msgid "Отменять нечего."
