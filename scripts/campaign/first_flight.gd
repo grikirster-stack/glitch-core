@@ -238,6 +238,26 @@ func _stairs(c: Vector2i, side: int, deck: bool = true) -> void:
 		# Земля: дальше ступень легла бы в грунт, с предыдущей на неё просто сходят.
 		if World.is_solid_cell(Vector2i(near,row)) or World.is_solid_cell(Vector2i(far,row)): break
 		_step(near, far, row, side)
+	if deck: _porch_approach(c, side)
+
+
+## Под первой ступенью — крыльцо до земли (_step), и со стороны площадки на него было не
+## подняться: у земли стена в три клетки, а над ней — край площадки, потолок над головой
+## (прыжок котика — 3,2 клетки). В главе 5 из долины у маяка к почте было не вернуться —
+## только копать (#1489). Край площадки над подходом снимаем, а у крыльца ставим ступень из
+## брёвен: с земли на неё и с неё на крыльцо — не выше двух клеток, над головой — воздух. С
+## площадки в этот проход падают на три клетки, без урона.
+func _porch_approach(c: Vector2i, side: int) -> void:
+	var row := c.y + 3                 # ряд первой ступени
+	var gap := c.x + side*2            # её край у площадки
+	var inner := c.x + side            # край площадки над подходом
+	if inner < 2 or inner > World.W-3 or World.get_tile(gap, row+1) != STEP_TILE: return
+	# Край площадки над подходом — воздух всегда: и с прыжка в две клетки котик бился бы в него головой.
+	if World.get_tile(inner, c.y+1) == STEP_TILE: World.set_tile(inner, c.y+1, IDs.T.AIR)
+	var ground := _ground_below(inner, row)
+	if ground - row <= 2: return       # подъём не выше двух клеток — ступень не нужна
+	for y in range(maxi(row+1, ground-2), ground):
+		World.set_tile(inner, y, STEP_TILE)
 
 
 ## Одна ступень: место для прыжка над ней и над зазором, потом сами брёвна — и под зазором тоже.
