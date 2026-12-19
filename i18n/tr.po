@@ -6751,6 +6751,10 @@ msgid "Из чего строят: стекло, панели, двери, фо�
 msgstr "İnşa malzemesi: cam, paneller, kapılar, fenerler"
 
 #: scripts/core/editor_palette.gd
+msgid "Котик-работник"
+msgstr "İşçi kedi"
+
+#: scripts/core/editor_palette.gd
 msgid "Порода, снег, вода и лава — из чего сделан мир"
 msgstr "Kaya, kar, su ve lav — dünya bunlardan yapılır"
 
@@ -22742,6 +22746,11 @@ msgid "%s редактор не стирает."
 msgstr "%s editörle silinmez."
 
 #: scripts/world/map_editor.gd
+#: scripts/world/workers.gd
+msgid "В этом мире уже работают %d котиков — новым места нет."
+msgstr "Bu dünyada zaten %d kedi çalışıyor — yenilerine yer yok."
+
+#: scripts/world/map_editor.gd
 msgid "Вышей нашивку в ателье — тогда дерево возьмёт твою ДНК."
 msgstr "Terzihane'de bir arma işle — o zaman ağaç senin DNA'nı alır."
 
@@ -22758,16 +22767,20 @@ msgid "Кисть пуста: выбери блок в палитре."
 msgstr "Fırça boş: paletten bir blok seç."
 
 #: scripts/world/map_editor.gd
-msgid "Кисть: веди пальцем — рисует. Тап по постройке — повернуть."
-msgstr "Fırça: parmağını sürükle — çizer. Yapıya dokun — döndür."
+msgid "Кисть: веди пальцем — рисует. Тап по постройке — повернуть, по сундуку — открыть."
+msgstr "Fırça: parmağını sürükle — çizer. Yapıya dokun — döndür, sandığa dokun — aç."
 
 #: scripts/world/map_editor.gd
-msgid "Кисть: левая кнопка рисует, правая стирает. Клик по постройке — повернуть."
-msgstr "Fırça: sol tuş çizer, sağ tuş siler. Yapıya tıkla — döndür."
+msgid "Кисть: левая кнопка рисует, правая стирает. Клик по постройке — повернуть, по сундуку — открыть."
+msgstr "Fırça: sol tuş çizer, sağ tuş siler. Yapıya tıkla — döndür, sandığa tıkla — aç."
 
 #: scripts/world/map_editor.gd
 msgid "Котик на карте: проверь лапками. В редактор — %s."
 msgstr "Kedi haritada: patilerinle dene. Editöre dönüş — %s."
+
+#: scripts/world/map_editor.gd
+msgid "Котика-работника сажают на рабочее место: корзину, тележку, удочку, верстак."
+msgstr "İşçi kedi bir iş yerine konur: sepet, el arabası, olta ya da çalışma masası."
 
 #: scripts/world/map_editor.gd
 msgid "Ластик: веди пальцем — стирает по слою за мазок."
@@ -22802,12 +22815,12 @@ msgid "Повторять нечего."
 msgstr "Yinelenecek bir şey yok."
 
 #: scripts/world/map_editor.gd
-msgid "Рука: клик по постройке — настроить, правая кнопка — повернуть. Тяни — двигать карту."
-msgstr "El: yapıya tıkla — ayarla, sağ tuş — döndür. Sürükle — haritayı kaydır."
+msgid "Рука: клик — настроить постройку или открыть сундук, правая кнопка — повернуть. Тяни — двигать карту."
+msgstr "El: tıkla — yapıyı ayarla ya da sandığı aç, sağ tuş — döndür. Sürükle — haritayı kaydır."
 
 #: scripts/world/map_editor.gd
-msgid "Рука: тап по постройке — настроить. Веди пальцем — двигать карту."
-msgstr "El: yapıya dokun — ayarla. Parmağını sürükle — haritayı kaydır."
+msgid "Рука: тап — настроить постройку или открыть сундук. Веди пальцем — двигать карту."
+msgstr "El: dokun — yapıyı ayarla ya da sandığı aç. Parmağını sürükle — haritayı kaydır."
 
 #: scripts/world/map_editor.gd
 msgid "СТАРТ"
@@ -22870,6 +22883,10 @@ msgid "У этой постройки настроек нет. Повернут�
 msgstr "Bu yapının ayarı yok. Döndürmek için — %s."
 
 #: scripts/world/map_editor.gd
+msgid "Это место сейчас работника не берёт."
+msgstr "Bu yer şu an işçi almıyor."
+
+#: scripts/world/map_editor.gd
 msgid "Эту постройку редактор не стирает: тайник или пост — часть мира."
 msgstr "Editör bu yapıyı silmez: zula ya da kulübe dünyanın parçası."
 
@@ -22884,6 +22901,22 @@ msgstr "C tuşu"
 #: scripts/world/map_editor.gd
 msgid "кнопка «редактор»"
 msgstr "“editör” düğmesi"
+
+#: scripts/world/map_editor.gd
+msgid "открыть: разложи вещи"
+msgstr "aç: eşya koy"
+
+#: scripts/world/map_editor.gd
+msgid "отпустить работника"
+msgstr "işçiyi gönder"
+
+#: scripts/world/map_editor.gd
+msgid "повернуть"
+msgstr "döndür"
+
+#: scripts/world/map_editor.gd
+msgid "посадить работника"
+msgstr "işçi yerleştir"
 
 #: scripts/world/map_editor.gd
 msgid "правая кнопка или R"
@@ -23757,10 +23790,6 @@ msgstr "%s çalışmak için kaldı: %s. İlk gün bedava, sonra kumbaradan gün
 #: scripts/world/workers.gd
 msgid "%s пошёл туда, где есть дело: теперь %s. Работники сами меняют место, когда на своём делать нечего."
 msgstr "%s iş olan yere gitti: şimdi %s. İşçiler kendi yerlerinde iş kalmayınca yerlerini kendileri değiştirir."
-
-#: scripts/world/workers.gd
-msgid "В этом мире уже работают %d котиков — новым места нет."
-msgstr "Bu dünyada zaten %d kedi çalışıyor — yenilerine yer yok."
 
 #: scripts/world/workers.gd
 msgid "Все твои рабочие места заняты — поставь ещё корзину, тележку, удочку или верстак, и следующий котик останется."

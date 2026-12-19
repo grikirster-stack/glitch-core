@@ -317,6 +317,14 @@ func _release() -> void:
 	queue_redraw()
 
 
+## Отпустить работника совсем (редактор карты, #1526): место свободно, котик уходит с облачком.
+func dismiss() -> void:
+	if worker <= 0:
+		return
+	CatMob.puff(global_position)
+	_release()
+
+
 ## Принять работника с места в клетке from (хост): он идёт сюда по дороге, клетка — за
 ## WORKER_STEP секунд, и берётся за дело, когда дойдёт.
 func take_worker(name_i: int, paid: int, from: Vector2i) -> void:
