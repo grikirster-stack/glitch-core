@@ -62,6 +62,8 @@ func _start() -> void:
 
 	Game.reset_run()
 	Threat.reset()
+	if Net.is_client():
+		Game.apply_welcome(Net.session)   # карта из мастерской у хоста (#1532): рыбки — в кошелёк карты
 	# Названное сохранение («Сохранить как…») дальше пишется в свой слот; новая игра, глава
 	# и сеть — в основной: загруженный чужой мир не затрёт свой.
 	Save.enter_slot(String(Net.session.get("load", "")) if String(Net.session.get("mode", "")) == "single" else "")
@@ -762,6 +764,7 @@ func _net_start() -> void:
 			Net.session["biome"] = World.biome
 			if Game.in_mission(): Net.session["mission"] = Game.mission.id
 			Net.session["pack"] = WorldPack.wire()   # свой мир: клиенты строят тот же
+			Net.session["handmade"] = Game.handmade   # карта из мастерской: рыбки гостей — в кошелёк карты (#1532)
 			if Net.dedicated:
 				_become_server()
 			_net_load_save()
