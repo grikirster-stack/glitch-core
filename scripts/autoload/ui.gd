@@ -649,7 +649,8 @@ func _key_code(code: int) -> bool:
 ## Кнопка геймпада (docs/adr/0032-gamepad.md). Стики, A, X, B и курки котик слышит сам (Player._key
 ## через GamePad); здесь — окна, пауза и хотбар: Start — пауза (как Esc), B в окне — «назад»,
 ## Y — рюкзак, Back — журнал, LB и RB — соседняя ячейка хотбара. В окне X — это E (закрывает
-## окно, открытое им), A — Enter, крестовина — стрелки. true — кнопка наша.
+## окно, открытое им), A — Enter, крестовина — стрелки; в рюкзаке и сундуке X, Y, LB и RB сначала
+## спрашивают окно (InventoryPanel.pad_button). true — кнопка наша.
 func _pad_button(pad: int) -> bool:
 	if Game.first_flight() and Game.mission.opened != "":
 		# Станция главы: кнопки пульта — под фокусом (A и крестовина), закрыть — B, Start или
@@ -670,6 +671,11 @@ func _pad_button(pad: int) -> bool:
 			chat.close()
 		else:
 			schemes.cancel_rename()
+		GamePad.mute(pad)
+		return true
+	if panel.visible and panel.pad_button(pad):
+		# Рюкзак и сундук (ADR-032, § 2.10): пока рамка на ячейке, X — половина, Y — переложить;
+		# LB и RB — соседний раздел рецептов. Иначе X и Y — как раньше: E и рюкзак.
 		GamePad.mute(pad)
 		return true
 	match pad:

@@ -15354,16 +15354,16 @@ msgid "рюкзак и все вещи: наполнить сундук"
 msgstr "ransel dan semua barang: isi peti"
 
 #: scripts/ui/controls_help.gd
-msgid "рюкзак; рецепт — крестовина и A"
-msgstr "ransel; resep — D-pad dan A"
+msgid "рюкзак: крестовина — ячейка, A — взять"
+msgstr "ransel: D-pad — slot, A — ambil"
 
 #: scripts/ui/controls_help.gd
 msgid "рюкзак; рецепт — ↑ ↓ и Enter; закрыть — E или Esc"
 msgstr "ransel; resep — ↑ ↓ dan Enter; tutup — E atau Esc"
 
 #: scripts/ui/controls_help.gd
-msgid "соседняя вещь в лапу"
-msgstr "pegang barang sebelah"
+msgid "соседняя вещь в лапу; в рюкзаке — раздел"
+msgstr "pegang barang sebelah; di ransel — bagian"
 
 #: scripts/ui/controls_help.gd
 msgid "сохранить, выйти и это окно"
@@ -17308,16 +17308,44 @@ msgid ". Слиток — две руды."
 msgstr ". Batangan: dua bijih."
 
 #: scripts/ui/inventory_panel.gd
+msgid "A — взять/положить"
+msgstr "A — ambil/taruh"
+
+#: scripts/ui/inventory_panel.gd
+msgid "A — нажать"
+msgstr "A — tekan"
+
+#: scripts/ui/inventory_panel.gd
+msgid "A — положить"
+msgstr "A — taruh"
+
+#: scripts/ui/inventory_panel.gd
 msgid "A — сделать"
 msgstr "A — buat"
+
+#: scripts/ui/inventory_panel.gd
+msgid "B — закрыть"
+msgstr "B — tutup"
 
 #: scripts/ui/inventory_panel.gd
 msgid "E / Esc — закрыть"
 msgstr "E / Esc — tutup"
 
 #: scripts/ui/inventory_panel.gd
+msgid "Enter — взять/положить"
+msgstr "Enter — ambil/taruh"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Enter — положить"
+msgstr "Enter — taruh"
+
+#: scripts/ui/inventory_panel.gd
 msgid "Enter — сделать"
 msgstr "Enter — buat"
+
+#: scripts/ui/inventory_panel.gd
+msgid "LB RB — раздел"
+msgstr "LB RB — bagian"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Q или клик мимо окна — бросить"
@@ -17326,6 +17354,10 @@ msgstr "Q atau klik di luar — lempar"
 #: scripts/ui/inventory_panel.gd
 msgid "Q — бросить одну штуку вперёд: на землю или другу в лапы"
 msgstr "Q — lempar satu ke depan: ke tanah atau ke tangan teman"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Shift+Enter — переложить"
+msgstr "Shift+Enter — pindahkan"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Shift+ЛКМ перекладывает стопку между сундуком и инвентарём."
@@ -17356,8 +17388,16 @@ msgid "Shift+ЛКМ — хотбар/рюкзак"
 msgstr "Shift+klik — bilah cepat/ransel"
 
 #: scripts/ui/inventory_panel.gd
-msgid "Y или B — закрыть"
-msgstr "Y atau B — tutup"
+msgid "X — половина"
+msgstr "X — separuh"
+
+#: scripts/ui/inventory_panel.gd
+msgid "X — положить 1"
+msgstr "X — taruh 1"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Y — переложить"
+msgstr "Y — pindahkan"
 
 #: scripts/ui/inventory_panel.gd
 msgid "«переложить» переносит стопку."
@@ -17811,16 +17851,20 @@ msgid "колесо мыши — листать"
 msgstr "roda mouse — gulir"
 
 #: scripts/ui/inventory_panel.gd
+msgid "крестовина — дальше"
+msgstr "D-pad — lanjut"
+
+#: scripts/ui/inventory_panel.gd
 msgid "крестовина — листать"
 msgstr "D-pad — gulir"
 
 #: scripts/ui/inventory_panel.gd
-msgid "крестовина — раздел и рецепт"
-msgstr "D-pad — bagian dan resep"
-
-#: scripts/ui/inventory_panel.gd
 msgid "крестовина — рецепт, A — сделать"
 msgstr "D-pad — resep, A — buat"
+
+#: scripts/ui/inventory_panel.gd
+msgid "крестовина — ячейка или рецепт"
+msgstr "D-pad — slot atau resep"
 
 #: scripts/ui/inventory_panel.gd
 msgid "листай пальцем"

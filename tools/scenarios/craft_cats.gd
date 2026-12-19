@@ -200,19 +200,31 @@ func _on_desk() -> void:
 	await _arrow_keys(cats)
 
 
-## Клавиши окна (плейтест хозяйства, декабрь 2026: разделы переключались только кликом): ← →
-## — соседний раздел по кругу, ↓ ↑ — выбор рецепта по строке (ADR-032: крафт без мыши), список
-## листается за выбором; героя стрелки в открытом рюкзаке не двигают.
+## Клавиши окна (плейтест хозяйства, декабрь 2026: разделы переключались только кликом): PgDn и
+## PgUp — соседний раздел по кругу; ↑ с верхнего рецепта — к значку выбранного раздела, → по значкам
+## — следующий раздел сразу, ↓ — его первый рецепт (ADR-032, § 2.10: стрелки ведут рамку); ↓ ↑ —
+## выбор рецепта по строке (крафт без мыши), список листается за выбором; героя стрелки в открытом
+## рюкзаке не двигают.
 func _arrow_keys(cats: Array) -> void:
 	var at: Vector2 = player.global_position
-	await _tap(KEY_RIGHT)
+	panel._pick_off()
+	await _tap(KEY_PAGEDOWN)
 	var right: int = panel.cat
-	await _tap(KEY_LEFT)
+	await _tap(KEY_PAGEUP)
 	var back: int = panel.cat
-	await _tap(KEY_LEFT)
+	await _tap(KEY_PAGEUP)
 	var wrapped: int = panel.cat
-	ok("← → в рюкзаке — соседний раздел, по кругу", right == int(cats[1]) and back == CraftCats.ALL
+	ok("PgDn и PgUp в рюкзаке — соседний раздел, по кругу", right == int(cats[1]) and back == CraftCats.ALL
 			and wrapped == int(cats.back()), "%d → %d → %d" % [right, back, wrapped])
+	panel.set_cat(CraftCats.ALL)
+	await _tap(KEY_UP)
+	var chip: bool = String(panel.focus.get("kind", "")) == "cat" and panel.cat == CraftCats.ALL
+	await _tap(KEY_RIGHT)
+	var moved: int = panel.cat
+	await _tap(KEY_DOWN)
+	ok("↑ с верхнего рецепта — значок выбранного раздела, → — следующий раздел сразу, ↓ — его первый рецепт",
+			chip and moved == int(cats[1]) and String(panel.focus.get("kind", "")) == "recipe" and panel.pick == 0,
+			"%s, раздел %d" % [str(panel.focus), moved])
 	panel.set_cat(CraftCats.ALL)
 	var top: int = panel.pick
 	await _tap(KEY_DOWN)
@@ -222,7 +234,7 @@ func _arrow_keys(cats: Array) -> void:
 	var rows: int = panel.recipe_rows()
 	for i in rows:
 		await _tap(KEY_DOWN)
-	ok("↓ ↑ — выбор рецепта по строке (после ← → выбран первый); ниже видимых — список листается за выбором",
+	ok("↓ ↑ — выбор рецепта по строке (после смены раздела выбран первый); ниже видимых — список листается за выбором",
 			top == 0 and down == 1 and up == 0 and panel.listed().size() > rows and panel.pick == rows
 			and panel.scroll == 1, "выбор %d → %d → %d → %d, прокрутка %d" % [top, down, up, panel.pick, panel.scroll])
 	panel.scroll = 0

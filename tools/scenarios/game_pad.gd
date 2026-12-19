@@ -9,7 +9,7 @@ extends ScenarioBase
 ##  * прицел — правый стик: отпущен — клетка перед котиком, наклон — дальше, не дальше
 ##    досягаемости; RT копает то, куда показал стик; крестик HUD — у прицела;
 ##  * помощь прицелу: с RT тень в конусе берётся целиком — удар попадает;
-##  * окна: Y — рюкзак, крестовина в рюкзаке листает разделы и котика не ведёт, B закрывает и
+##  * окна: Y — рюкзак, крестовина в рюкзаке ведёт рамку, RB — раздел, котик стоит; B закрывает и
 ##    импульсом до отпускания не бьёт, X закрывает как E, Back — журнал, LB и RB — соседняя ячейка;
 ##  * пауза: Start открывает, «Управление» — таблица геймпада, B — назад, A на «Продолжить» —
 ##    играть; B на пунктах закрывает паузу и импульсом не бьёт; Start — закрыть;
@@ -293,11 +293,13 @@ func _windows() -> void:
 	var x0: float = player.global_position.x
 	_button(JOY_BUTTON_DPAD_RIGHT, true)
 	await wait(0.25)
-	var turned: bool = cats < 2 or UI.panel.cat != cat0
+	var framed: bool = UI.panel.listed().is_empty() or String(UI.panel.focus.get("kind", "")) == "recipe"
 	var stayed: bool = absf(player.global_position.x - x0) < 2.0
 	_button(JOY_BUTTON_DPAD_RIGHT, false)
-	ok("Y — рюкзак; крестовина в рюкзаке листает разделы, а котик стоит", bag and turned and stayed,
-			"разделов %d, сдвиг %.1f px" % [cats, player.global_position.x - x0])
+	_tap(JOY_BUTTON_RIGHT_SHOULDER)
+	var turned: bool = cats < 2 or UI.panel.cat != cat0
+	ok("Y — рюкзак; крестовина в рюкзаке ведёт рамку, RB — соседний раздел, а котик стоит",
+			bag and framed and turned and stayed, "разделов %d, сдвиг %.1f px" % [cats, player.global_position.x - x0])
 	UI.panel.set_cat(cat0)   # раздел рюкзака живёт между сценариями (UI — автозагрузка): вернём
 	await _craft_by_pad()
 	_button(JOY_BUTTON_B, true)

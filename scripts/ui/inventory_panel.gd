@@ -108,6 +108,11 @@ var scroll: int = 0
 ## рецепта — пока ходят клавишами (_pick_on); сдвинули мышь — снова подсказка под курсором.
 var pick: int = -1
 var _pick_on: bool = false
+## На чём рамка клавиш и крестовины (ADR-032, § 2.10): {kind, i}. kind — «recipe» (i — номер в
+## listed(), то же, что pick), «cat» (значок раздела номер i), «chest» и «inv» (ячейка i), кнопки
+## сундука — «take_all», «put_all», «mark», «stash», «ask», «order», «num» (как у _hover_target).
+## {} — рамки нет. Видна, пока ходят клавишами (_pick_on).
+var focus: Dictionary = {}
 ## Выбранный раздел рецептов (CraftCats): в списке — только его рецепты. Окно его помнит, пока
 ## игра открыта: закрыл и открыл рюкзак — раздел тот же.
 var cat: int = CraftCats.ALL
@@ -245,6 +250,7 @@ func close() -> void:
 func _pick_off() -> void:
 	pick = -1
 	_pick_on = false
+	focus = {}
 
 
 ## Открыт сундук соседа по миру (Chest.neighbour, ADR-009 § 21): положить можно, взять — только
@@ -959,28 +965,31 @@ func set_cat(c: int) -> void:
 	scroll = 0
 	_cats_sync()
 	pick = 0 if _pick_on and not listed().is_empty() else -1
+	if String(focus.get("kind", "")) == "recipe":
+		focus = {"kind": "recipe", "i": pick} if pick >= 0 else {}
 	queue_redraw()
 
 
-## Клавиши открытого окна (UI._input): ← → — соседний раздел рецептов (по кругу); ↑ ↓ — выбрать
-## рецепт (первое нажатие — верхняя строка, дальше — по строке, список листается за выбором);
-## Enter — сделать выбранный. Разделы переключались только кликом и тапом по значку (плейтест
-## хозяйства, декабрь 2026), а рецепт делался только мышью — с геймпада крафта не было
-## (ADR-032). true — клавиша окна, дальше её не отдавать.
+## Клавиши открытого окна (UI._input; крестовина геймпада приходит сюда же стрелками, A — Enter):
+## стрелки ведут рамку (_focus_step) — по ячейкам сундука и рюкзака, кнопкам сундука, значкам
+## разделов и строкам рецептов, куда нажали; Enter — то, на чём рамка, как клик (рецепт —
+## сделать), Shift+Enter — переложить стопку (Shift+клик); PgUp и PgDn — соседний раздел. Раньше
+## без мыши можно было только сделать рецепт, а вещь из сундука взять было нечем (ADR-032,
+## § 2.10). true — клавиша окна, дальше её не отдавать.
 func key(code: int) -> bool:
 	match code:
-		KEY_LEFT, KEY_RIGHT:
-			var cats: Array = cat_list()
-			if cats.size() < 2:
-				return false
-			var i: int = maxi(0, cats.find(cat))
-			_pick_on = true
-			set_cat(int(cats[posmod(i + (1 if code == KEY_RIGHT else -1), cats.size())]))
-			return true
-		KEY_UP, KEY_DOWN:
-			return _pick_step(-1 if code == KEY_UP else 1)
+		KEY_LEFT:
+			return _focus_step(Vector2i.LEFT)
+		KEY_RIGHT:
+			return _focus_step(Vector2i.RIGHT)
+		KEY_UP:
+			return _focus_step(Vector2i.UP)
+		KEY_DOWN:
+			return _focus_step(Vector2i.DOWN)
+		KEY_PAGEUP, KEY_PAGEDOWN:
+			return _cat_step(-1 if code == KEY_PAGEUP else 1)
 		KEY_ENTER, KEY_KP_ENTER:
-			return _pick_craft()
+			return _focus_press(false, Input.is_key_pressed(KEY_SHIFT))
 	return false
 
 
@@ -1002,6 +1011,7 @@ func _pick_step(step: int) -> bool:
 	elif pick >= first + rows:
 		scroll = pick - rows + 1
 	scroll = clampi(scroll, 0, _max_scroll())
+	focus = {"kind": "recipe", "i": pick}
 	queue_redraw()
 	return true
 
@@ -1015,6 +1025,7 @@ func _pick_craft() -> bool:
 	if pick < 0 or pick >= list.size():
 		return _pick_step(0)
 	_pick_on = true
+	focus = {"kind": "recipe", "i": pick}
 	_craft(list[pick])
 	queue_redraw()
 	return true
@@ -1023,9 +1034,258 @@ func _pick_craft() -> bool:
 ## Выбранный клавишами рецепт сейчас на экране (рамка, подсказка): {} — нет.
 func picked_recipe() -> Dictionary:
 	var list: Array = listed()
-	if not _pick_on or pick < 0 or pick >= list.size():
+	if _focus_kind() != "recipe" or pick < 0 or pick >= list.size():
 		return {}
 	return list[pick]
+
+
+# ---------------------------------------------------------------- РАМКА КЛАВИШ И КРЕСТОВИНЫ
+# ADR-032, § 2.10: без мыши — рамка. Стрелки и крестовина ведут её туда, куда нажали; A и Enter —
+# как клик, X — как правый клик (половина, «положить 1»), Y и Shift+Enter — как Shift+клик
+# (переложить стопку в сундук или рюкзак). Сдвинули мышь — рамка гаснет (_gui_input).
+
+## Вид того, на чём рамка; "" — рамки нет (мышь, окно только открыли).
+func _focus_kind() -> String:
+	return String(focus.get("kind", "")) if _pick_on else ""
+
+
+## Рамка на ячейке сундука или рюкзака.
+func focus_on_cell() -> bool:
+	var kind: String = _focus_kind()
+	return kind == "inv" or kind == "chest"
+
+
+## Где на экране то, на что указывает f ({kind, i}). Пустой прямоугольник — этого сейчас нет:
+## строка рецепта уехала из видимых, сундук закрыли, разделов не стало.
+func _focus_rect(f: Dictionary) -> Rect2:
+	var kind: String = String(f.get("kind", ""))
+	var i: int = int(f.get("i", -1))
+	var r: Rect2 = Rect2()
+	match kind:
+		"recipe":
+			var first: int = mini(scroll, _max_scroll())
+			if i >= first and i < first + recipe_rows() and i < listed().size():
+				r = _recipe_row_rect(i - first)
+		"cat":
+			if cats_on() and recipe_rows() > 0 and i >= 0 and i < _cats.size():
+				r = _cat_rect(i)
+		"inv":
+			if player != null and i >= 0 and i < player.inv.size and _inv_slot_hit(i):
+				r = _inv_slot_rect(i)
+		_:
+			if chest == null:
+				return Rect2()
+			match kind:
+				"chest":
+					r = _chest_slot_rect(i) if i >= 0 and i < Chest.CAP else Rect2()
+				"take_all":
+					r = _take_all_rect()
+				"put_all":
+					r = _put_all_rect()
+				"mark":
+					r = _mark_rect()
+				"stash":
+					r = _stash_rect()
+				"ask":
+					r = _ask_rect(i) if _asks_on() and i >= 0 and i < WormPets.CARGO.size() else Rect2()
+				"order":
+					r = _order_rect(i) if _orders_on() and i >= 0 and i < OrderBox.ROWS else Rect2()
+				"num":
+					r = _num_rect(i) if _row_on() and i >= 0 and i < 2 else Rect2()
+	if not r.has_area() or not _pr.encloses(r):
+		return Rect2()
+	return r
+
+
+## Всё, на что сейчас встаёт рамка: [{kind, i, rect}].
+func _focus_targets() -> Array:
+	var cand: Array = []
+	if chest:
+		for i in Chest.CAP:
+			cand.append({"kind": "chest", "i": i})
+		for kind in ["take_all", "put_all", "mark", "stash"]:
+			cand.append({"kind": kind, "i": 0})
+		for k in WormPets.CARGO.size():
+			cand.append({"kind": "ask", "i": k})
+		for k in OrderBox.ROWS:
+			cand.append({"kind": "order", "i": k})
+		for k in 2:
+			cand.append({"kind": "num", "i": k})
+	if player != null:
+		for i in player.inv.size:
+			cand.append({"kind": "inv", "i": i})
+	for k in _cats.size():
+		cand.append({"kind": "cat", "i": k})
+	var first: int = mini(scroll, _max_scroll())
+	for i in range(first, mini(listed().size(), first + recipe_rows())):
+		cand.append({"kind": "recipe", "i": i})
+	var out: Array = []
+	for t in cand:
+		var r: Rect2 = _focus_rect(t)
+		if r.has_area():
+			t["rect"] = r
+			out.append(t)
+	return out
+
+
+## Поставить рамку на t. Значок раздела под рамкой — сразу выбранный раздел (как вкладка).
+func _focus_set(t: Dictionary) -> void:
+	_pick_on = true
+	var kind: String = String(t["kind"])
+	var i: int = int(t["i"])
+	if kind == "cat" and i < _cats.size() and int(_cats[i]) != cat:
+		set_cat(int(_cats[i]))
+	if kind == "recipe":
+		pick = i
+	focus = {"kind": kind, "i": i}
+	queue_redraw()
+
+
+## Первое нажатие стрелки: ↑ ↓ → — к рецептам (верхняя видимая строка или та, по которой
+## щёлкнули), ← — к ячейкам: открытого сундука, иначе к выбранной ячейке хотбара.
+func _focus_start(dir: Vector2i) -> bool:
+	if player == null:
+		return false
+	if dir.x >= 0 and not listed().is_empty() and recipe_rows() > 0:
+		return _pick_step(dir.y)
+	for t in [{"kind": "chest", "i": 0}, {"kind": "inv", "i": player.inv.selected}, {"kind": "inv", "i": 0}]:
+		if (String(t["kind"]) != "chest" or chest != null) and _focus_rect(t).has_area():
+			_focus_set(t)
+			return true
+	return false
+
+
+## Рамка на шаг по стрелке: к ближайшему, что лежит в ту сторону. Мимо оси — вдвое дороже, так что
+## по сетке ячеек рамка идёт по ряду и столбцу. По рецептам вверх и вниз — строка за строкой, и
+## список листается за рамкой; с верхней строки ↑ — к значку выбранного раздела. За краем окна
+## рамка стоит. true — стрелка окна (котик её не слышит).
+func _focus_step(dir: Vector2i) -> bool:
+	if player == null:
+		return false
+	var from: Rect2 = _focus_rect(focus) if _pick_on else Rect2()
+	if not from.has_area():
+		return _focus_start(dir)
+	var kind: String = String(focus.get("kind", ""))
+	var at: int = int(focus.get("i", -1))
+	if kind == "recipe" and dir.y != 0 and (dir.y > 0 or at > 0):
+		if dir.y > 0 and at >= listed().size() - 1:
+			return true
+		return _pick_step(dir.y)
+	var best: Dictionary = {}
+	var best_score: float = INF
+	for t in _focus_targets():
+		if String(t["kind"]) == kind and int(t["i"]) == at:
+			continue
+		if kind == "recipe" and dir.y < 0 and String(t["kind"]) != "cat":
+			continue   # над списком — только полоса разделов, не сундук через всё окно
+		var r: Rect2 = t["rect"]
+		var d: Vector2 = r.get_center() - from.get_center()
+		# Только то, что за краем рамки в эту сторону: значки разделов вровень с верхним рядом
+		# сундука — не «выше» его, хотя их середина на пару точек выше.
+		var c: Vector2 = r.get_center()
+		if (dir.x > 0 and c.x <= from.end.x) or (dir.x < 0 and c.x >= from.position.x) \
+				or (dir.y > 0 and c.y <= from.end.y) or (dir.y < 0 and c.y >= from.position.y):
+			continue
+		var gap: float = 0.0
+		var side: float = 0.0
+		var off: float = 0.0
+		if dir.x != 0:
+			gap = (r.position.x - from.end.x) if dir.x > 0 else (from.position.x - r.end.x)
+			side = maxf(from.position.y, r.position.y) - minf(from.end.y, r.end.y)
+			off = absf(d.y)
+		else:
+			gap = (r.position.y - from.end.y) if dir.y > 0 else (from.position.y - r.end.y)
+			side = maxf(from.position.x, r.position.x) - minf(from.end.x, r.end.x)
+			off = absf(d.x)
+		var score: float = maxf(gap, 0.0) + maxf(side, 0.0) * 2.0 + off * 0.01
+		if score < best_score:
+			best_score = score
+			best = t
+	if best.is_empty():
+		return true
+	if String(best["kind"]) == "cat" and kind != "cat" and _cats.has(cat):
+		best = {"kind": "cat", "i": _cats.find(cat)}   # в полосу разделов — на выбранный
+	_focus_set(best)
+	return true
+
+
+## A или Enter (right — X, правый клик; shift — Y или Shift+Enter, Shift+клик): то, на чём рамка,
+## как клик мышью в его середину. Без рамки и на рецепте — сделать рецепт (_pick_craft). Правый и
+## Shift-клик — только по ячейкам. true — нажатие окна.
+func _focus_press(right: bool = false, shift: bool = false) -> bool:
+	var kind: String = _focus_kind()
+	var r: Rect2 = _focus_rect(focus) if kind != "" else Rect2()
+	if kind == "" or kind == "recipe" or not r.has_area():
+		return false if right or shift else _pick_craft()
+	if kind == "cat":
+		if right or shift:
+			return false
+		_focus_set(focus)
+		return true
+	if (right or shift) and not focus_on_cell():
+		return false
+	_click(r.get_center(), right, shift)
+	queue_redraw()
+	return true
+
+
+## Кнопка геймпада в окне (UI._pad_button): пока рамка на ячейке, X — половина стопки (со стопкой
+## в лапе — положить одну), Y — переложить стопку в сундук или рюкзак, как Shift+клик (со стопкой
+## в лапе — ничего: окно от Y не закрывается и стопка не падает); LB и RB — соседний раздел
+## рецептов. Рамка не на ячейке — X и Y прежние: закрыть окно, рюкзак. true — кнопка окна.
+func pad_button(pad: int) -> bool:
+	match pad:
+		JOY_BUTTON_X:
+			return focus_on_cell() and _focus_press(true, false)
+		JOY_BUTTON_Y:
+			if not focus_on_cell():
+				return false
+			if held.is_empty():
+				_focus_press(false, true)
+			return true
+		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
+			return _cat_step(-1 if pad == JOY_BUTTON_LEFT_SHOULDER else 1)
+	return false
+
+
+## Соседний раздел рецептов по кругу (LB и RB, PgUp и PgDn). Рамки не было — встаёт на первый
+## рецепт раздела: A сделает его сразу; рамка на значке раздела — едет с ним. true — раздел сменился.
+func _cat_step(step: int) -> bool:
+	var cats: Array = cat_list()
+	if cats.size() < 2:
+		return false
+	var was: String = _focus_kind()
+	if was == "":
+		_pick_on = true
+		focus = {"kind": "recipe", "i": 0}
+	set_cat(int(cats[posmod(maxi(0, cats.find(cat)) + step, cats.size())]))
+	if was == "cat":
+		focus = {"kind": "cat", "i": _cats.find(cat)}
+	return true
+
+
+## Рамка на ячейке, кнопке или значке раздела (рецепт рамку рисует сам, _draw_recipe).
+func _draw_focus() -> void:
+	var kind: String = _focus_kind()
+	if kind == "" or kind == "recipe":
+		return
+	var r: Rect2 = _focus_rect(focus)
+	if not r.has_area():
+		return
+	_tag = "focus"
+	draw_rect(r.grow(2.0), C_PICK, false, 2.0)
+
+
+## Строка под окном, когда играют геймпадом: что делают кнопки там, где сейчас рамка.
+func _pad_parts() -> Array:
+	match _focus_kind():
+		"inv", "chest":
+			return [tr("A — взять/положить"), tr("X — половина"), tr("Y — переложить"), tr("B — закрыть")]
+		"recipe":
+			return [tr("A — сделать"), tr("LB RB — раздел"), tr("B — закрыть")]
+		"":
+			return [tr("крестовина — ячейка или рецепт"), tr("A — сделать"), tr("LB RB — раздел"), tr("B — закрыть")]
+	return [tr("A — нажать"), tr("крестовина — дальше"), tr("B — закрыть")]
 
 
 ## Телефон лёжа без сундука: разделы стоят в шапке окна, слева от «осмотр», и строк у списка
@@ -1220,6 +1480,7 @@ func _draw() -> void:
 
 	if not _shot_list_only:
 		_draw_bottom(origin)
+	_draw_focus()
 	_draw_held()
 	_draw_tooltip()
 	_tag = ""
@@ -1717,7 +1978,7 @@ func _draw_recipes(rx: float, origin: Vector2) -> void:
 	var first: int = mini(scroll, _max_scroll())
 	var last: int = mini(recipes.size(), first + rows)
 	for i in range(first, last):
-		_draw_recipe(_recipe_row_rect(i - first), recipes[i], _pick_on and i == pick)
+		_draw_recipe(_recipe_row_rect(i - first), recipes[i], _focus_kind() == "recipe" and i == pick)
 	if recipes.is_empty():
 		# Пустой список ребёнку непонятен: рецепт открывается первым подбором (#171).
 		var ey: float = _recipe_row_rect(0).position.y + 22.0
@@ -1899,6 +2160,13 @@ func _draw_bottom(origin: Vector2) -> void:
 		# Палец: ни ЛКМ, ни ПКМ — только тап.
 		parts = [tr("В руке: %s ×%d") % [Tr.s(DB.item_name(held.id)), held.count], tr("тап по ячейке — положить"),
 				tr("бросить — на землю или другу в лапы"), tr("закроешь — вернётся в рюкзак")]
+	elif not held.is_empty() and GamePad.active:
+		# Стопка в лапе с геймпада (ADR-032, § 2.10): кладут кнопками, мышью нечем.
+		parts = [tr("В руке: %s ×%d") % [Tr.s(DB.item_name(held.id)), held.count], tr("A — положить"),
+				tr("X — положить 1"), tr("закроешь панель — вернётся в инвентарь")]
+	elif not held.is_empty() and _focus_kind() != "":
+		parts = [tr("В руке: %s ×%d") % [Tr.s(DB.item_name(held.id)), held.count], tr("Enter — положить"),
+				tr("закроешь панель — вернётся в инвентарь")]
 	elif not held.is_empty():
 		parts = [tr("В руке: %s ×%d") % [Tr.s(DB.item_name(held.id)), held.count], tr("ЛКМ по ячейке — положить"),
 				tr("ПКМ — положить 1"), tr("Q или клик мимо окна — бросить"), tr("закроешь панель — вернётся в инвентарь")]
@@ -1911,8 +2179,11 @@ func _draw_bottom(origin: Vector2) -> void:
 			parts.append(tr("сундук: подойди и нажми E"))
 		parts.append(tr("закрыть — убрать панель"))
 	elif GamePad.active:
-		# Геймпад (ADR-032): мышью перекладывать нечем — строка о том, что делают кнопки.
-		parts = [tr("крестовина — раздел и рецепт"), tr("A — сделать"), tr("Y или B — закрыть")]
+		# Геймпад (ADR-032): мышью перекладывать нечем — строка о том, что делают кнопки там, где рамка.
+		parts = _pad_parts()
+	elif focus_on_cell():
+		# Рамка стрелками на ячейке: чем взять и чем переложить без мыши.
+		parts = [tr("Enter — взять/положить"), tr("Shift+Enter — переложить"), tr("E / Esc — закрыть")]
 	else:
 		parts = [tr("ЛКМ — взять/положить"), tr("ПКМ — половина")]
 		parts.append(tr("Shift+ЛКМ — переложить в сундук/инвентарь") if chest else tr("Shift+ЛКМ — хотбар/рюкзак"))
@@ -1932,12 +2203,17 @@ func _draw_bottom(origin: Vector2) -> void:
 			Color(0.95, 0.9, 0.6, 0.95) if not held.is_empty() else Color(0.72, 0.77, 0.87, 0.95))
 
 
-## Предмет «в руке» — у курсора: иконка в рамке и количество.
+## Предмет «в руке» — у курсора: иконка в рамке и количество. Ходят клавишами или крестовиной —
+## у рамки: курсор тогда спрятан или стоит где придётся.
 func _draw_held() -> void:
-	if held.is_empty() or mouse_pos.x < 0.0:
+	var at: Vector2 = mouse_pos
+	var fr: Rect2 = _focus_rect(focus) if _focus_kind() != "" else Rect2()
+	if fr.has_area():
+		at = fr.end - Vector2(10.0, 10.0)
+	if held.is_empty() or at.x < 0.0:
 		return
 	_tag = "held"
-	var r: Rect2 = Rect2(mouse_pos + Vector2(-6, -6), Vector2(32, 32))
+	var r: Rect2 = Rect2(at + Vector2(-6, -6), Vector2(32, 32))
 	draw_rect(r, Color(0.1, 0.12, 0.16, 0.85))
 	draw_rect(r, Color(1.0, 0.9, 0.5, 0.9), false, 1.0)
 	_icon(held.id, r.grow(-4))
@@ -2434,6 +2710,15 @@ func _tip_target() -> Dictionary:
 	var chosen: Dictionary = picked_recipe()
 	if not chosen.is_empty():
 		return {"kind": "recipe", "rec": chosen, "picked": true}
+	# Рамка на ячейке, кнопке или значке раздела — подсказка про то, что под рамкой (ADR-032, § 2.10).
+	var fk: String = _focus_kind()
+	if fk != "" and not UI.touch_on and _focus_rect(focus).has_area():
+		var at: Dictionary = {"kind": fk, "focus": true}
+		if fk == "cat":
+			at["i"] = int(_cats[int(focus["i"])])
+		elif fk in ["inv", "chest", "ask", "order", "num"]:
+			at["i"] = int(focus["i"])
+		return at
 	var target: Dictionary = {} if GamePad.active else _hover_target()
 	if UI.touch_on and String(target.get("kind", "")) in ["inv", "chest", "recipe", "num"]:
 		target = {}
@@ -2471,6 +2756,8 @@ func _draw_tooltip() -> void:
 	pos.y = maxf(pos.y, 4.0)
 	if bool(target.get("picked", false)):
 		pos = _pick_tip_pos(box_size)
+	elif bool(target.get("focus", false)):
+		pos = _focus_tip_pos(box_size)
 	var box: Rect2 = Rect2(pos, box_size)
 	draw_rect(box, Color(0.04, 0.05, 0.08, 0.97))
 	draw_rect(box, Color(0.45, 0.8, 1.0, 0.8), false, 1.0)
@@ -2484,6 +2771,17 @@ func _draw_tooltip() -> void:
 		y += LH
 	if text_audit != null:
 		text_audit.append({"text": "<подсказка>", "full": "", "rect": box, "box": Rect2(Vector2.ZERO, size), "tag": "tip_box"})   # i18n: нет
+
+
+## Подсказка того, что под рамкой (ячейка, кнопка, значок раздела), — справа от него, вровень с
+## верхом: сама рамка и ряд слева остаются видны. Справа места нет — слева, не влезла по высоте — выше.
+func _focus_tip_pos(box_size: Vector2) -> Vector2:
+	var r: Rect2 = _focus_rect(focus)
+	var pos: Vector2 = Vector2(r.end.x + 8.0, r.position.y)
+	if pos.x + box_size.x > size.x - 4.0:
+		pos.x = maxf(4.0, r.position.x - box_size.x - 8.0)
+	pos.y = clampf(pos.y, 4.0, maxf(4.0, size.y - box_size.y - 4.0))
+	return pos
 
 
 ## Подсказка выбранного клавишами рецепта — слева от его строки, вровень с ней: строки ниже
