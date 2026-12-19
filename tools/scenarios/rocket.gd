@@ -223,7 +223,8 @@ func run() -> void:
 ## ночью»: ночь, отряд у котолёта; бак полон — можно лететь.
 func _fuel_and_fort(v: Voyage) -> void:
 	ok("без топлива кнопка не стартует", Tr.shown(v.launch_block()).begins_with("Бак пуст"), Tr.shown(v.launch_block()))
-	ok("карточка — ядро у котолёта", String(v.card().get("text", "")) == "Поставь ядро у котолёта", str(v.card()))
+	# Ядро с начала игры лежит в сундуке лагеря: карточка ведёт к нему (#1501).
+	ok("карточка — ядро у котолёта: взять из сундука лагеря", String(v.card().get("text", "")) == "Возьми ядро из сундука", str(v.card()))
 	await wait(1.2)
 	var f0: int = v.fort
 	var tx: int = v.rocket_cell.x + 5

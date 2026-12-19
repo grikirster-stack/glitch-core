@@ -947,6 +947,7 @@ msgid "ВТОРОЙ СИГНАЛ. Он снова ушёл к звёздам."
 msgstr "SEGUNDO SINAL. Ele voltou a voar para as estrelas."
 
 #: scripts/autoload/game.gd
+#: scripts/world/voyage.gd
 msgid "Возьми ядро из сундука"
 msgstr "Tire o núcleo do baú"
 
@@ -22996,6 +22997,10 @@ msgid "Жми красную кнопку!"
 msgstr "Aperte o botão vermelho!"
 
 #: scripts/world/voyage.gd
+msgid "Забери ядро и поставь не дальше %d клеток от котолёта"
+msgstr "Pegue o núcleo e ponha a até %d quadrados do gatocóptero"
+
+#: scripts/world/voyage.gd
 msgid "Загрузи котолёт у доски"
 msgstr "Carregue o gatocóptero no quadro"
 
@@ -23191,6 +23196,10 @@ msgid "Палатка"
 msgstr "Barraca de acampamento"
 
 #: scripts/world/voyage.gd
+msgid "Перенеси ядро к котолёту"
+msgstr "Leve o núcleo até o gatocóptero"
+
+#: scripts/world/voyage.gd
 msgid "Поручение · %s"
 msgstr "Missão · %s"
 
@@ -23236,6 +23245,10 @@ msgid "Построй котолёт у доски"
 msgstr "Construa o gatocóptero no quadro"
 
 #: scripts/world/voyage.gd
+msgid "Потом поставь его у котолёта: не дальше %d клеток"
+msgstr "Depois ponha perto do gatocóptero: a até %d quadrados"
+
+#: scripts/world/voyage.gd
 msgid "Радужное ядро — не дальше %d клеток · %s"
 msgstr "Núcleo Arco-Íris — a até %d quadrados · %s"
 
@@ -23266,6 +23279,10 @@ msgstr "Para a cabine — voam os que estão a bordo."
 #: scripts/world/voyage.gd
 msgid "Садитесь в кабину — улетят те, кто на борту."
 msgstr "Para a cabine — vão embora voando os que estão a bordo."
+
+#: scripts/world/voyage.gd
+msgid "Сделай Радужное ядро"
+msgstr "Faça um Núcleo Arco-Íris"
 
 #: scripts/world/voyage.gd
 msgid "Сделай доску склада"

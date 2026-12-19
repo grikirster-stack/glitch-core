@@ -970,7 +970,10 @@ func _write_status() -> Dictionary:
 				"fort_name": v.level_name(v.fort_level), "fueling": v.fueling, "fuel_paused": v.fuel_paused,
 				"rocket_hp": v.rocket_hp, "arcs": [v.arcs_have, v.arcs_need], "core_near": v.core_near,
 				"raiders": v.raiders_near, "flight": v.flight, "aboard": [v.aboard_n, v.alive_n],
-				"core_arcs": int(game.get("core_arcs"))})
+				"core_arcs": int(game.get("core_arcs")),
+				# Где Радужное ядро: клетка в мире (нет — [-1, -1]) и сколько ядер у героя в рюкзаке.
+				"core": [int(game.get("core_cell").x), int(game.get("core_cell").y)],
+				"core_in_bag": player.inv.count_of(IDs.I.RAINBOW_CORE) if player != null else 0})
 	st["notes"] = _notes.duplicate()
 	# Сосед по миру (табличка KeeperPost): где стоит, чем занят, чего ждёт от игроков.
 	var post = world.call("keeper_post") if world != null else null
