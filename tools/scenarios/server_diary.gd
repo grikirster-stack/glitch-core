@@ -21,7 +21,8 @@ func run() -> void:
 	var sd: ServerDiary = ServerDiary.new()
 	sd.dir = _dir
 	sd.world = "Тест"
-	sd.min_sec = 1.0   # сервер считает по часам, а сценарий идёт быстрее часов
+	sd.min_sec = 1.0
+	sd.clock = func() -> float: return Game.game_time   # сценарий идёт быстрее часов
 	scene.add_child(sd)
 	sd.join(player)
 	await _deeds()

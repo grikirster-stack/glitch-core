@@ -30,6 +30,9 @@ var world: String = ""
 ## Куда писать и с какой длины сессии (сценарии подставляют свои).
 var dir: String = DIR
 var min_sec: float = MIN_SEC
+## Часы сессий, секунды: по умолчанию настоящие — длина сессии в минутах жизни, а не мира.
+## Сценарии ставят время игры: они идут быстрее часов.
+var clock: Callable = Callable()
 ## Открытые сессии: герой → {diary, from, t0, key, who}.
 var _open: Dictionary = {}
 ## Записано сессий за этот запуск (сценарии, журнал).
@@ -71,7 +74,7 @@ func join(p) -> void:
 	d.start()
 	var info: Dictionary = Net.peers.get(int(p.get("peer_id")), {})
 	var uid: int = int(info.get("uid", p.get("net_uid")))
-	_open[p] = {"diary": d, "from": int(Time.get_unix_time_from_system()), "t0": Time.get_ticks_msec(),
+	_open[p] = {"diary": d, "from": int(Time.get_unix_time_from_system()), "t0": _now(),
 			"key": key_of(uid), "who": String(p.get("nick"))}
 	if p.has_signal("died") and not p.died.is_connected(_on_died):
 		p.died.connect(_on_died.bind(p))
@@ -83,7 +86,7 @@ func _process(_delta: float) -> void:
 			continue
 		var s: Dictionary = _open[p]
 		var d: PlayDiary = s["diary"]
-		d.tick(float(Time.get_ticks_msec() - int(s["t0"])) / 1000.0, "")
+		d.tick(_now() - float(s["t0"]), "")
 		d.out.clear()   # строки событий сервер не печатает: в журнал — только итог сессии
 
 
@@ -101,7 +104,7 @@ func leave(p) -> Dictionary:
 	var d: PlayDiary = s["diary"]
 	d.stop()
 	if is_instance_valid(p):
-		d.tick(float(Time.get_ticks_msec() - int(s["t0"])) / 1000.0, "")
+		d.tick(_now() - float(s["t0"]), "")
 		if p.has_signal("died") and p.died.is_connected(_on_died):
 			p.died.disconnect(_on_died)
 	if d.t < min_sec:
@@ -118,6 +121,10 @@ func leave(p) -> Dictionary:
 	var head: String = d.headline()
 	print("ДНЕВНИК: %s — %s%s" % [String(s["who"]), PlayDiary.clock(d.t), "" if head == "" else " · " + head])
 	return rec
+
+
+func _now() -> float:
+	return float(clock.call()) if clock.is_valid() else float(Time.get_ticks_msec()) / 1000.0
 
 
 ## Сервер останавливается: дописать все открытые сессии.
