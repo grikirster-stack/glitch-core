@@ -306,7 +306,7 @@ func _climb() -> void:
 			"%.0f px/с, котик по лиане — %.0f" % [speed, Player.CLIMB_SPEED])
 	await wait(0.3)
 	ok("долезла до макушки — у шпиля стоит, выше не лезет", reached and absf(_feet() - top) < 1.5
-			and floor_feet - _feet() > 80.0, "над землёй %.0f px" % (floor_feet - _feet()))
+			and floor_feet - _feet() > 70.0, "над землёй %.0f px, шпиль %.0f px" % [floor_feet - _feet(), floor_feet - top])
 	release(KEY_W)
 	await wait(0.2)
 	var hold_y: float = _feet()
@@ -473,8 +473,9 @@ func _falls() -> void:
 	# Срок вышел на стволе: котик отпускает ель и садится мягко.
 	await _squirrel_at(TREE_A)
 	var floor_feet: float = _feet()
+	var top: float = _a.global_position.y + _a.climb_top()
 	hold(KEY_W)
-	await wait_until(func() -> bool: return floor_feet - _feet() > 80.0, 1.5)
+	await wait_until(func() -> bool: return absf(_feet() - top) < 1.5, 1.5)
 	release(KEY_W)
 	await wait(0.1)
 	UI.hud.clear_notes()

@@ -117,8 +117,10 @@ func run_host() -> void:
 	p0.squirrel_t = 0.05
 	ok("хост: срок белки клиента вышел — прокси снова котик", await wait_until(func() -> bool: return not p0.is_squirrel(), WAIT))
 	await barrier("ended", -1, LONG)
-	ok("хост: герой клиента на земле, а не на лапе ели", p0.on_ground and p0._fir_branch_under() == null
-			and absf(_feet(p0) - b.global_position.y) < 24.0, "ступни %.0f, земля %.0f" % [_feet(p0), b.global_position.y])
+	var landed: bool = await wait_until(func() -> bool:
+		return p0.on_ground and p0._fir_branch_under() == null and absf(_feet(p0) - b.global_position.y) < 24.0, WAIT)
+	ok("хост: герой клиента на земле, а не на лапе ели", landed, "ступни %.0f, земля %.0f, на земле %s"
+			% [_feet(p0), b.global_position.y, p0.on_ground])
 
 	# --- 5. Хост сам белка и держится за ствол.
 	player.global_position = Vector2(a.global_position.x, a.global_position.y - 11.0)

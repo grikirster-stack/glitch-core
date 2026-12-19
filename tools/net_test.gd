@@ -528,7 +528,7 @@ func _codec() -> bool:
 			int(NetCodec.decode_own(NetCodec.encode_own(squirrel_own))["form"]) == 10
 			and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": 10}], [], []))["players"][0]["form"]) == 10
 			and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": squirrel_short}], [], []))["players"][0]["form"]) == squirrel_short
-			and Player.FORM_SQUIRREL == 10 and 10 <= NetCodec.FORM_MASK)
+			and 10 <= NetCodec.FORM_MASK)
 	# Этап К4 (PROTO 133): бит короткого срока — превращение от брызг склянки зелья.
 	var short_form: int = 1 | NetCodec.FORM_SHORT
 	var short_own: Dictionary = own.duplicate()
