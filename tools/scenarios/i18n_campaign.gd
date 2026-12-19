@@ -39,6 +39,7 @@ func run() -> void:
 	Tr.set_language(EN, false)
 	_tables()
 	_instruments()
+	_scope_hints()
 	await _chapter_one()
 	_touch()
 	Tr.set_language(Tr.SOURCE, false)
@@ -155,6 +156,23 @@ func _instruments() -> void:
 			_bad.is_empty() and notes >= 14, " | ".join(_bad.slice(0, 4)))
 
 
+## Подсказка не отправляет котика от телескопа: масштаб меняет его кнопка.
+func _scope_hints() -> void:
+	var zoom_button: String = tr(String(Tool.options("scope")[5]))
+	var distant: Dictionary = {"zoom": 0}
+	Tool.operate("scope", distant, 6)
+	var close_hint: String = tr(String(distant.get("note", "")))
+	ok("телескоп: советует увеличить масштаб той же кнопкой, что на пульте",
+			close_hint.contains("“%s”" % zoom_button) and close_hint.contains("closest view"), close_hint)
+	var missed: Dictionary = {"zoom": 2, "p": Vector2i.ZERO}
+	Tool.operate("scope", missed, 6)
+	var wide_hint: String = tr(String(missed.get("note", "")))
+	Tool.operate("scope", missed, 5)
+	ok("телескоп: если цель не в кружке, предлагает отдалить её названной кнопкой",
+			wide_hint.contains("“%s”" % zoom_button) and wide_hint.contains("zoom out") and int(missed.zoom) == 0,
+			wide_hint)
+
+
 # ------------------------------------------------------------------ ПЕРВАЯ ГЛАВА
 
 func _tap(key: String, buttons: String = "0") -> void:
@@ -252,6 +270,11 @@ func _chapter_one() -> void:
 	# Неверный ход: строка пульта и ответ в окне.
 	player.global_position = m.action_point("puddle")
 	m.open_station("puddle")
+	var record_button: String = (m.desk.choices.get_child(3) as Button).text
+	ok("в луже копируют вспышки кнопками, а не рисуют; подсказка называет кнопку записи",
+			m.desk.heading.text.begins_with("Copy the flashes")
+			and m.desk.body.text.contains("“Short”") and m.desk.body.text.contains("“Long”")
+			and m.desk.body.text.contains("“%s”" % record_button), _desk_text())
 	m.operate(player, "puddle", 1, m.station_version("puddle"), m.stage)
 	m.operate(player, "puddle", 1, m.station_version("puddle"), m.stage)
 	m.operate(player, "puddle", 1, m.station_version("puddle"), m.stage)
