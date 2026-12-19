@@ -5692,22 +5692,37 @@ func _place_touch_top(L: Dictionary, tb: Dictionary, band: float, portrait: bool
 			taken.append(emp)
 			y = emp.end.y + 4.0
 			room = ceiling - y
-	# Строка этапа — под здоровьем, если осталась высота строки.
+	# Строка этапа — под здоровьем, если осталась высота строки. Ряд плашки занят, хотя сама
+	# плашка встаёт позже: потолок строки — над ним, а не над хотбаром. Стоя строка главы
+	# ложилась на плашку: «Бабушка Мурлыка стоит рядом…» поверх «[E] — Поговори…» (#830).
+	# Под карточкой у плашки места нет — строка встаёт над карточкой, но не выше середины экрана.
 	var rows: Array = _status_rows()
 	L["rows"] = []
-	if not rows.is_empty() and room + 0.5 >= ROW_H:
-		var s_bottom: float = _status_place(rows, y, ceiling, taken)
+	var rows_y: float = y
+	var rows_ceiling: float = ceiling
+	if _plate_text() != "":
+		rows_ceiling = minf(ceiling, hint_top - HINT_GAP_TOUCH)
+	var above: bool = false
+	if not rows.is_empty() and rows_ceiling - rows_y + 0.5 < ROW_H and L.has("card"):
+		var card_top: float = (L["card"] as Rect2).position.y
+		above = true
+		rows_ceiling = card_top - 4.0
+		rows_y = rows_ceiling - ROW_H
+	if not rows.is_empty() and rows_ceiling - rows_y + 0.5 >= ROW_H:
+		var s_bottom: float = _status_place(rows, rows_y, rows_ceiling, taken)
 		if not rows.is_empty():
 			var sw: float = 0.0
 			for r in rows:
 				sw = maxf(sw, float(r["w"]))
-			var sr: Rect2 = Rect2(PAD, y, sw + 20.0, s_bottom - y)
-			if sr.position.y + 0.5 >= band and not _hits(sr, taken):
+			var sr: Rect2 = Rect2(PAD, rows_y, sw + 20.0, s_bottom - rows_y)
+			var lowest: float = h * 0.5 if above else band
+			if sr.position.y + 0.5 >= lowest and not _hits(sr, taken):
 				L["rows"] = rows
 				L["status"] = sr
 				taken.append(sr)
-				y = sr.end.y + 4.0
-				room = ceiling - y
+				if not above:
+					y = sr.end.y + 4.0
+					room = ceiling - y
 	# Сутки — справа, над картой, если полоса 34 px влезает.
 	var dw: float = maxf(_tw(day_label(), fs), STRIP_W)
 	if room + 0.5 >= 34.0 and not L.has("day"):
