@@ -7674,6 +7674,10 @@ msgid "Медная ускоряет копку в {pick_1} раза, желез
 msgstr "El cobre cava {pick_1} veces más rápido; el hierro, {pick_2}; el cristal, {pick_3}. Solo cuenta el mejor"
 
 #: scripts/core/item_notes.gd
+msgid "Мигалка перед фонариком — бегущие огоньки, кнопка — один огонёк"
+msgstr "Un intermitente delante: luces que corren; un botón: una sola luz"
+
+#: scripts/core/item_notes.gd
 msgid "Миска для лакомств. Червь съедает одно перед каждым рейсом"
 msgstr "Un cuenco para golosinas. El gusano se come una antes de cada viaje"
 
@@ -7826,6 +7830,10 @@ msgid "Повернёшься — повернётся и луч. Что луч 
 msgstr "Si te giras, el rayo gira contigo. Lo que alumbra queda descubierto en el mapa"
 
 #: scripts/core/item_notes.gd
+msgid "Повесь фонарики в ряд вплотную — это одна нитка гирлянды"
+msgstr "Cuelga farolillos en fila, uno junto a otro: es una sola guirnalda"
+
+#: scripts/core/item_notes.gd
 msgid "Поворачивает луч за угол. Поверни зеркало — луч уйдёт в другую сторону"
 msgstr "Desvía un rayo en una esquina. Gira el espejo para mandar el rayo a otro sitio"
 
@@ -7904,6 +7912,10 @@ msgstr "Plántala en hierba: crecerá un manzano"
 #: scripts/core/item_notes.gd
 msgid "Посади на траву — вырастет ёлочка. А ещё это лакомство для червя"
 msgstr "Plántala en hierba: crecerá un abetito. También es golosina de gusano"
+
+#: scripts/core/item_notes.gd
+msgid "Посвети в фонарик лучом огонька снизу или сверху — огонёк побежит по нитке"
+msgstr "Apunta el rayo de una brasa a un farolillo desde abajo o arriba: una luz recorre la fila"
 
 #: scripts/core/item_notes.gd
 msgid "Поставь ворота на землю: им нужна клетка и две пустые над ней. Открыты в одну сторону"
@@ -8276,6 +8288,10 @@ msgstr "¿Basta de troncos? Pide un número en una caja de pedidos: el leñador 
 #: scripts/core/item_notes.gd
 msgid "Хранит 24 стопки вещей. E — открыть. Забрать можно только пустой"
 msgstr "Guarda 24 montones. E lo abre. Solo se puede recoger cuando está vacío"
+
+#: scripts/core/item_notes.gd
+msgid "Цвет огонька — цвет луча: огонёк, цветное стекло, смеситель"
+msgstr "La luz toma el color del rayo: brasa, vidrio de color, mezclador"
 
 #: scripts/core/item_notes.gd
 msgid "Червь носит сюда груз. E — открыть: внизу окна выбери, что ему носить"

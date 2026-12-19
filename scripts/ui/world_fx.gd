@@ -142,6 +142,11 @@ var _mark_node: Node2D = null
 ## Полоса луча. Свой CanvasItem с тем же материалом, что у WorldFX: ночной
 ## шейдер возвращает цвет при альфе > 0.98. z родителя 20 — под туманом.
 var _beam_node: Node2D = null
+## Огоньки гирлянд (#1525, Garlands): над полосой луча — луч идёт сквозь фонарик, а фонарик видно.
+## Материал — родителя: цвет огонька — цвет луча, ночью светится сам. Ниток в работе — единицы,
+## рисуются все: прямоугольник камеры не нужен.
+var _garland_node: Node2D = null
+var _garland_rev: int = -1
 
 
 ## Узел полосы со своим _draw: сигнал draw на Node2D.new() в кадр не попадает.
@@ -151,6 +156,29 @@ class BeamBand extends Node2D:
 	func _draw() -> void:
 		if owner_fx != null:
 			owner_fx._paint_beam(self)
+
+
+## Узел огоньков гирлянд (#1525) — тоже со своим _draw, как полоса луча.
+class GarlandLayer extends Node2D:
+	## Сколько фонариков нарисовано в последнем рисунке и из них горящих (сценарий garland_lights).
+	var painted: int = 0
+	var painted_lit: int = 0
+
+	func _draw() -> void:
+		painted = 0
+		painted_lit = 0
+		if World.beams == null:
+			return
+		var tile: float = float(World.TILE)
+		var lines: Dictionary = World.beams.garlands.lines
+		for key in lines:
+			var k: Vector2i = key
+			var lit: PackedByteArray = lines[key]["lit"]
+			for i in lit.size():
+				Garlands.draw_lantern(self, Vector2(float(k.x + i) * tile, float(k.y) * tile), int(lit[i]))
+				painted += 1
+				if int(lit[i]) != 0:
+					painted_lit += 1
 
 
 ## Отрезки текущего кадра: {a, b, color}. Рисует _beam_node, не сам WorldFX.
@@ -205,6 +233,11 @@ func _ready() -> void:
 	_beam_node = band
 	if material != null:
 		_beam_node.material = material
+	_garland_node = GarlandLayer.new()
+	_garland_node.name = "Garlands"
+	_garland_node.z_index = 1
+	_garland_node.use_parent_material = true
+	add_child(_garland_node)
 	# Emission._ready мог отработать раньше: материал уже лежит на ореолах.
 	if _glow_node.material != null:
 		_trail_node.material = _glow_node.material
@@ -227,6 +260,11 @@ func _process(delta: float) -> void:
 	if World.beams != null and World.beams.changed != _beam_rev:
 		_beam_rev = World.beams.changed
 		_dirty = true
+	# Огоньки гирлянд бегут каждый такт логики — рисуем только их узел, не весь слой.
+	if World.beams != null and World.beams.garlands.rev != _garland_rev:
+		_garland_rev = World.beams.garlands.rev
+		if _garland_node != null:
+			_garland_node.queue_redraw()
 	if ColorMarks.rev != _marks_rev:
 		_marks_rev = ColorMarks.rev
 		_bead_rev = -1
