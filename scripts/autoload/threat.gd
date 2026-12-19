@@ -978,24 +978,32 @@ func pick_vent(ppos: Vector2, kind: String = "", reach: bool = false) -> Vector2
 	# кладёт его в луч маяка: путь 0, он бежит и в кольцо не входит.
 	if kind == "echo" or kind == "burrower":
 		var flee: float = float(Balance.PHANTOMS[kind]["light_flee"])
-		var hero: Vector2i = World.world_to_cell(ppos)
 		var dark: Array[Vector2i] = []
 		for v in vents:
-			if World.light_at(v) > flee:
-				continue
-			if reach and not _echo_stands(v, hero):
-				continue
-			dark.append(v)
+			if World.light_at(v) <= flee:
+				dark.append(v)
 		vents = dark
 	if vents.is_empty():
 		return Vector2i(-1, -1)
+	# Бросок — до отбора по пути: ГСЧ директора тратится как прежде, и стаи, тени и
+	# остальные броски ночи не сдвигаются (замер night_siege_3, сид 4242).
+	var roll: float = _rng.randf()
+	if reach:
+		var hero: Vector2i = World.world_to_cell(ppos)
+		var open: Array[Vector2i] = []
+		for v in vents:
+			if _echo_stands(v, hero):
+				open.append(v)
+		vents = open
+		if vents.is_empty():
+			return Vector2i(-1, -1)
 	var weights: Array[float] = []
 	var total: float = 0.0
 	for v in vents:
 		var w: float = 1.0 / maxf(1.0, World.cell_to_world(v).distance_to(ppos))
 		weights.append(w)
 		total += w
-	var r: float = _rng.randf() * total
+	var r: float = roll * total
 	for i in vents.size():
 		r -= weights[i]
 		if r <= 0.0:
