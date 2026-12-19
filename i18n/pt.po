@@ -15543,8 +15543,8 @@ msgid "Глазами: %s · A/D — следующий"
 msgstr "Vendo como: %s · A/D — próximo"
 
 #: scripts/ui/end_screen.gd
-msgid "Кнопка — остаться · тап мимо — новая попытка"
-msgstr "Botão — ficar · toque fora — nova tentativa"
+msgid "Ещё раз"
+msgstr "De novo"
 
 #: scripts/ui/end_screen.gd
 msgid "Котик проснётся через %d с…"

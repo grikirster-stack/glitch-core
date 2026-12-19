@@ -919,6 +919,19 @@ func _process(delta: float) -> void:
 	stat_us += Time.get_ticks_usec() - t0
 
 
+## Открыт экран итога — победа, финал главы, передышка (#1492). Он модальный: лента и
+## плашка под ним не рисуются. У победы с «Остаться» затемнение лёгкое (мир просвечивает), и
+## строки ленты «+15 рыбок…» ложились прямо на звёзды, а ««меню» — пауза» — под кнопку.
+## Смерть в сети не в счёт: там смотрят глазами товарища и читают чат в ленте.
+func under_end_screen() -> bool:
+	var tree: SceneTree = get_tree() if is_inside_tree() else null
+	var sc: Node = tree.current_scene if tree != null else null
+	var end = sc.get("end_screen") if sc != null else null
+	if end == null or not is_instance_valid(end) or not (end is Control):
+		return false
+	return end.visible and not bool(end.get("net_death"))
+
+
 func notify(text: String, color: Color, icon: int = 0) -> void:
 	text = device_words(text)
 	notes.append({"text": text, "color": color, "ttl": note_ttl(text), "icon": icon, "need": note_need(text)})
@@ -974,7 +987,7 @@ func _fill_key() -> void:
 	_key[64] = card_have
 	_key[65] = card_need
 	_key[66] = 1 if card_mark_on else (2 if card_at != Vector2.INF else 0)
-	_key[67] = 1 if UI.blocking() else 0
+	_key[67] = (1 if UI.blocking() else 0) + (2 if under_end_screen() else 0)
 	_fill_team_key()   # СЕТЬ (MP-J): [46..61]
 	if player == null:
 		_key[12] = 0
@@ -6126,7 +6139,7 @@ func _draw() -> void:
 	_draw_team(font, w)
 
 	# ---- Уведомления --------------------------------------------------------
-	if _lay.has("notes"):
+	if _lay.has("notes") and not under_end_screen():
 		var nr: Rect2 = _lay["notes"]
 		var lines: Array = _lay["note_lines"]
 		# Телефон, длинное оповещение: мелкий кегль и свой шаг строк (_place_touch_strip).
@@ -6175,7 +6188,7 @@ func _draw() -> void:
 
 	# ---- Подсказки -----------------------------------------------------------
 	# Под открытым окном подсказка не нужна: край рюкзака резал её строку пополам.
-	if _lay.has("hint") and not UI.blocking():
+	if _lay.has("hint") and not UI.blocking() and not under_end_screen():
 		var hr: Rect2 = _lay["hint"]
 		var hf: int = int(_lay.get("hint_font", fb))
 		var pick: bool = bool(_lay.get("hint_pick", false))
