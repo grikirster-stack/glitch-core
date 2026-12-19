@@ -16,6 +16,10 @@ msgid "Антенна релея"
 msgstr "Antena do relé"
 
 #: scripts/autoload/db.gd
+msgid "Баскетбольный мяч"
+msgstr "Bola de basquete"
+
+#: scripts/autoload/db.gd
 msgid "Белый лепесток"
 msgstr "Pétala branca"
 
@@ -245,6 +249,10 @@ msgstr "Coletor"
 #: scripts/autoload/db.gd
 msgid "Колосок"
 msgstr "Trigo"
+
+#: scripts/autoload/db.gd
+msgid "Кольцо для мяча"
+msgstr "Cesta de basquete"
 
 #: scripts/autoload/db.gd
 msgid "Конвейер"
@@ -6916,6 +6924,10 @@ msgid "E у ворот — обнулить счёт. Пока висит «ГО
 msgstr "E no gol — zerar o placar. Com “GOL!” na tela, um raio atravessa o gol: ligue um contador"
 
 #: scripts/core/item_notes.gd
+msgid "E у кольца — обнулить счёт. Пока висит «Попал!», сквозь стойку идёт луч: подключи счётчик"
+msgstr "E na cesta zera o placar. Com “CESTA!” na tela, um raio passa no poste: ligue um contador"
+
+#: scripts/core/item_notes.gd
 msgid "E у норы с буром в лапе — надеть. Потом выбери кристаллы или серу в окне ящика запроса"
 msgstr "E na toca com a broca na pata — equipar. Depois escolha cristais ou enxofre na caixa"
 
@@ -6992,6 +7004,10 @@ msgid "«−» и «+» — сколько держать каждого гру�
 msgstr "“−” e “+” — quanto guardar de cada carga. Com tudo ou a caixa cheia, a minhoca espera"
 
 #: scripts/core/item_notes.gd
+msgid "Баскетбольное кольцо: мяч упал сверху — «Попал!» и счёт. Два кольца — уже матч"
+msgstr "Cesta de basquete: a bola cai de cima — “CESTA!”. Duas cestas já dão um jogo"
+
+#: scripts/core/item_notes.gd
 msgid "Батарейка для схем: тонкий лучик. Днём горит от солнца, ночью — от угля"
 msgstr "Bateria para circuitos: raio fino. De dia brilha com o sol; à noite, com carvão"
 
@@ -7044,6 +7060,10 @@ msgid "Брось в друга — брызги ненадолго превра
 msgstr "Jogue num amigo: quem levar o respingo vira um lagarto por um tempo"
 
 #: scripts/core/item_notes.gd
+msgid "Брось дугой туда, куда показал: целься в кольцо. Скачет и пинается, как мячик"
+msgstr "Jogue em arco para onde apontar: mire na cesta. Quica e se chuta como a bolinha"
+
+#: scripts/core/item_notes.gd
 msgid "Брось и пинай: набеги, подпрыгни под него или махни лапой. E рядом — забрать"
 msgstr "Jogue e chute: corra até ela, pule embaixo ou dê uma patada. E perto — pegar"
 
@@ -7062,6 +7082,10 @@ msgstr "A broca serve para uma minhoca de nível 3: são {trips_lv3} viagens"
 #: scripts/core/item_notes.gd
 msgid "В воде мячик плавает, E рядом — забрать. Цвета у мячика — с твоей нашивки из ателье"
 msgstr "Na água a bolinha boia; E perto — pegar. As cores dela vêm do seu emblema do Ateliê"
+
+#: scripts/core/item_notes.gd
+msgid "В кольцо мяч падает сверху: целься прямо в него. Издалека не долетит — подойди ближе"
+msgstr "A bola cai na cesta por cima: mire bem nela. De longe não alcança — chegue mais perto"
 
 #: scripts/core/item_notes.gd
 msgid "В лапах у удочки: пойманная рыбка попадёт в ведро — выпусти её в свой пруд"
@@ -7214,6 +7238,10 @@ msgstr "Pegue a poção e beba: por {potion_s} segundos o gatinho vira um caraco
 #: scripts/core/item_notes.gd
 msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет ящерицей-песчанкой"
 msgstr "Pegue a poção e beba: por {potion_s} segundos o gatinho vira um lagarto da areia"
+
+#: scripts/core/item_notes.gd
+msgid "Возьми мяч в лапу и покажи на кольцо: мяч летит дугой туда, куда показал"
+msgstr "Segure a bola e aponte para a cesta: ela voa em arco para onde você apontar"
 
 #: scripts/core/item_notes.gd
 msgid "Возьми мячик в лапу и брось: летит по дуге, скачет от земли и стен, потом катится"
@@ -7708,6 +7736,10 @@ msgid "Мягкий металл: кирка, сундук, зеркала, бл
 msgstr "Metal macio: picareta, baú, espelhos, blocos para circuitos"
 
 #: scripts/core/item_notes.gd
+msgid "Мяч или мячик упал в кольцо сверху — «Попал!»: счёт растёт. Снизу — не считается"
+msgstr "Bola ou bolinha caiu na cesta por cima — “CESTA!”: o placar sobe. Por baixo não vale"
+
+#: scripts/core/item_notes.gd
 msgid "Мячик влетел спереди — гол: счёт растёт, ворота сами выкатят мячик обратно на поле"
 msgstr "Bolinha entrou pela frente — gol: o placar sobe, e o gol devolve a bolinha ao campo"
 
@@ -7800,6 +7832,10 @@ msgid "Обсидиан — у лавы Адского края: на берег
 msgstr "A obsidiana fica junto à lava da Terra da Lava: nas margens dos mares de lava"
 
 #: scripts/core/item_notes.gd
+msgid "От щита и обода мяч отскакивает. Пинай и набивай его, как мячик; E рядом — забрать"
+msgstr "Ela quica na tabela e no aro. Chute e faça embaixadinhas como a bolinha; E perto — pegar"
+
+#: scripts/core/item_notes.gd
 msgid "Открыта, пока в неё светит луч. Для автодверей и замков"
 msgstr "Fica aberta enquanto um raio brilha nela. Para portas automáticas e trancas"
 
@@ -7830,6 +7866,10 @@ msgstr "Deixe o pomar longe do toco: árvore cortada só dá frutos quando cresc
 #: scripts/core/item_notes.gd
 msgid "Поверни ворота открытой стороной к полю — как любую постройку. Двое ворот ставь напротив"
 msgstr "Gire o gol com o lado aberto para o campo, como qualquer construção. Dois, frente a frente"
+
+#: scripts/core/item_notes.gd
+msgid "Поверни его кольцом к площадке — как любую постройку. Два кольца ставь напротив"
+msgstr "Vire-a com o aro para a quadra, como qualquer construção. Duas cestas: frente a frente"
 
 #: scripts/core/item_notes.gd
 msgid "Поверни носик к цели: пунктир покажет путь луча. Сундук с топливом вплотную кормит сам"
@@ -7934,6 +7974,10 @@ msgstr "Mire o raio de uma brasa numa lanterninha, de baixo ou de cima — uma l
 #: scripts/core/item_notes.gd
 msgid "Поставь ворота на землю: им нужна клетка и две пустые над ней. Открыты в одну сторону"
 msgstr "Ponha o gol no chão: precisa de um quadrado e dois vazios acima. Aberto para um lado"
+
+#: scripts/core/item_notes.gd
+msgid "Поставь кольцо на землю: нужна клетка, три пустые над ней и место сбоку под кольцом"
+msgstr "Ponha a cesta no chão: precisa do quadrado, três vazios acima e espaço ao lado para o aro"
 
 #: scripts/core/item_notes.gd
 msgid "Поставь пост у копилки: без сторожа тени уносят до {pail_loss} рыбок за ночь"
@@ -9260,6 +9304,7 @@ msgstr "BAM! %s quebra a parede — não dá para se esconder dele. Dê uma frut
 
 #: scripts/entities/giant_cat.gd
 #: scripts/machines/toy_goal.gd
+#: scripts/machines/toy_hoop.gd
 msgid "Большой Мур"
 msgstr "Grande Mur"
 
@@ -10214,6 +10259,10 @@ msgstr "Livro de receitas completo: você fez a poção em cada terra de Murra! 
 #: scripts/entities/player.gd
 msgid "Кнопка «Ракета»"
 msgstr "O botão “Foguete”"
+
+#: scripts/entities/player.gd
+msgid "Кольцу нужно место: клетка и три над ней — пустые, и сбоку наверху свободно"
+msgstr "A cesta precisa de espaço: um quadrado, três vazios acima e espaço livre ao lado, no alto"
 
 #: scripts/entities/player.gd
 msgid "Копилка полна: %s"
@@ -13207,8 +13256,37 @@ msgid "Счёт этих ворот обнулён."
 msgstr "O placar deste gol foi zerado."
 
 #: scripts/machines/toy_goal.gd
+#: scripts/machines/toy_hoop.gd
 msgid "заводной котик"
 msgstr "o gatinho de corda"
+
+#: scripts/machines/toy_hoop.gd
+msgid "Кольцо · попаданий {n} · [E] — обнулить счёт"
+msgstr "Cesta · cestas: {n} · [E] — zerar o placar"
+
+#: scripts/machines/toy_hoop.gd
+msgid "Кольцу некуда повернуться: с той стороны наверху занято"
+msgstr "A cesta não pode virar: o espaço no alto do outro lado está ocupado"
+
+#: scripts/machines/toy_hoop.gd
+msgid "ПОПАЛ!"
+msgstr "CESTA!"
+
+#: scripts/machines/toy_hoop.gd
+msgid "Попал! Бросок — {who}. В этом кольце уже {n}."
+msgstr "Cesta! Quem arremessou foi {who}. Já são {n} nesta cesta."
+
+#: scripts/machines/toy_hoop.gd
+msgid "Попал! В этом кольце уже {n}."
+msgstr "Cesta! Já são {n} nesta cesta."
+
+#: scripts/machines/toy_hoop.gd
+msgid "Счёт этого кольца и так ноль. Брось в него мяч!"
+msgstr "O placar desta cesta já está zerado. Arremesse a bola nela!"
+
+#: scripts/machines/toy_hoop.gd
+msgid "Счёт этого кольца обнулён."
+msgstr "O placar desta cesta foi zerado."
 
 #: scripts/machines/work_basket.gd
 msgid "ждёт: плоды ещё зреют"
@@ -16285,6 +16363,10 @@ msgid "[E] — забрать волокно"
 msgstr "[E] — pegar fibra"
 
 #: scripts/ui/hud.gd
+msgid "[E] — забрать мяч"
+msgstr "[E] — pegar a bola"
+
+#: scripts/ui/hud.gd
 msgid "[E] — забрать мячик"
 msgstr "[E] — pegar a bolinha"
 
@@ -17016,6 +17098,10 @@ msgid "ПКМ — бросить звёздочку: в ниндзя, тень �
 msgstr "Clique direito — jogar a estrelinha: num ninja, numa sombra ou num pássaro"
 
 #: scripts/ui/hud.gd
+msgid "ПКМ — бросить мяч дугой: целься прямо в кольцо"
+msgstr "Clique direito — arremessar em arco: mire na cesta"
+
+#: scripts/ui/hud.gd
 msgid "ПКМ — бросить мячик"
 msgstr "Clique direito — jogar a bolinha"
 
@@ -17366,6 +17452,10 @@ msgstr "Toque no seu laguinho — soltar o peixe"
 #: scripts/ui/hud.gd
 msgid "Тапни снег — сменить форму: горка, полублок"
 msgstr "Toque na neve — mudar a forma: rampa, meio-bloco"
+
+#: scripts/ui/hud.gd
+msgid "Тапни — бросить мяч дугой: целься прямо в кольцо"
+msgstr "Toque — arremessar em arco: mire na cesta"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — бросить мячик"

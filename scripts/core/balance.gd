@@ -880,6 +880,16 @@ const GOAL_RETURN_UP: float = 170.0
 const GOAL_FLASH: float = 1.8
 const GOAL_TELL: float = 640.0
 const GOAL_MAX: int = 99
+## Баскетбол (ADR-022, этап 7, #1533). Мяч летит дугой в точку курсора: время полёта — по дальности
+## (BASKET_THROW px/с), от BASKET_T_MIN до BASKET_T_MAX секунд, скорость — не больше BALL_MAX_SPEED.
+## При BASKET_T_MIN = 0,5 с мяч приходит в цель уже на спуске, если она не выше g·t²/2 ≈ 112 px
+## (семи клеток): в кольцо он падает сверху. «Попал!» висит HOOP_FLASH секунд, счёт — до HOOP_MAX;
+## героям ближе GOAL_TELL говорят, кто попал.
+const BASKET_THROW: float = 260.0
+const BASKET_T_MIN: float = 0.5
+const BASKET_T_MAX: float = 1.1
+const HOOP_FLASH: float = 1.5
+const HOOP_MAX: int = 99
 ## Тени и ниндзя не дружат (ADR-024, docs/cats.md). Звёздочка ниндзя, встретив тень на пути,
 ## ранит её на SHURIKEN_SHADE_DMG — как звёздочка героя (рой рассыпается), — и тень
 ## SHADE_GRUDGE секунд идёт к ниндзя, а не к герою. Тень ближе NINJA_SHADE_SHY px — ниндзя

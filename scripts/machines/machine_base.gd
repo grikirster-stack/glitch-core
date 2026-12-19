@@ -165,6 +165,9 @@ static func create(p_kind: String) -> MachineBase:
 		# --- Ворота для мячика (docs/adr/0022-toy-ball.md, этап 2) ---
 		"Goal":
 			m = ToyGoal.new()
+		# --- Баскетбольное кольцо (docs/adr/0022-toy-ball.md, этап 7) ---
+		"Hoop":
+			m = ToyHoop.new()
 		# --- Логика, пакет 2: входы и выходы (docs/logic.md) ---
 		"Plate":
 			m = PressurePlate.new()

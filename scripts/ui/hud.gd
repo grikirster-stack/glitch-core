@@ -143,6 +143,9 @@ const HINT_THROW: String = "ПКМ — бросить звёздочку: в н�
 ## Мячик и склянка воды (#1058) бросаются так же, но говорят о себе.
 const HINT_THROW_BALL: String = "ПКМ — бросить мячик"   # i18n: таблица
 const TOUCH_THROW_BALL: String = "Тапни — бросить мячик"   # i18n: таблица
+## Баскетбольный мяч в лапе (#1533): летит дугой в точку, куда показали.
+const HINT_THROW_BASKET: String = "ПКМ — бросить мяч дугой: целься прямо в кольцо"   # i18n: таблица
+const TOUCH_THROW_BASKET: String = "Тапни — бросить мяч дугой: целься прямо в кольцо"   # i18n: таблица
 const HINT_THROW_FLASK: String = "ПКМ — бросить склянку: разобьётся, вода остудит лаву"   # i18n: таблица
 const TOUCH_THROW_FLASK: String = "Тапни — бросить склянку: разобьётся, вода остудит лаву"   # i18n: таблица
 ## Склянка зелья для розыгрыша в лапе (ADR-029 § 19).
@@ -483,6 +486,8 @@ const HINT_GRAVE_FLOWER: String = "[E] — положить цветок: %s"   
 const HINT_GIANT_PET: String = "[E] — погладить Большого Мура"   # i18n: таблица
 ## Мячик (ADR-022): рядом с ним E — забрать. Пинают его без клавиш: набежал — пнул.
 const HINT_BALL: String = "[E] — забрать мячик"   # i18n: таблица
+## Баскетбольный мяч (#1533): то же, только слово своё.
+const HINT_BASKETBALL: String = "[E] — забрать мяч"   # i18n: таблица
 const HINT_BELL: String = "[E] — позвонить в колокольчик"   # i18n: таблица
 const HINT_GIANT_FEED: String = "[E] — угостить Большого Мура: помириться"   # i18n: таблица
 ## Коротко: прежняя строка («…Возьми в руку вишню, яблоко или кокос — и E») в плашку не входила.
@@ -1565,7 +1570,8 @@ func _hint_for(_pos: Vector2) -> String:
 			return tr(HINT_PICKUP) % (tr(GRAVE_NAME) % gnick) + tr(TOUCH_GRAVE_READ)
 		return tr(HINT_GRAVE_MOVE if movable else HINT_GRAVE) % gnick
 	if kind == player.ET_BALL:
-		return tr(HINT_BALL)
+		var toy: ToyBall = tg.get("node") as ToyBall
+		return tr(HINT_BASKETBALL if toy != null and toy.basket else HINT_BALL)
 	if kind == player.ET_BELL:
 		return tr(HINT_BELL)
 	if kind == player.ET_GIANT:
@@ -1737,6 +1743,8 @@ func _place_hint() -> String:
 	if not st.is_empty() and LightThreads.kind_of(st.id) != 0:
 		return LightThreads.hint(LightThreads.kind_of(st.id), int(player.threads), player.inv.count_of(st.id), UI.touch_on)
 	# Звёздочка ниндзя в лапе: бросают в сторону курсора, досягаемость ни при чём.
+	if not st.is_empty() and st.id == IDs.I.BASKETBALL:
+		return tr(TOUCH_THROW_BASKET) if UI.touch_on else tr(HINT_THROW_BASKET)
 	if not st.is_empty() and DB.item_place(st.id) == "throw:ball":
 		return tr(TOUCH_THROW_BALL) if UI.touch_on else tr(HINT_THROW_BALL)
 	if not st.is_empty() and DB.item_place(st.id) == "throw:flask" and Brew.flask_potion(st.id) != 0:

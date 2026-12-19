@@ -686,6 +686,11 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.BALL, "Мячик", Color("#F25C54"), "ball", 10, "throw:ball")   # i18n: таблица
 	# Ворота (ADR-022, этап 2): постройка в три клетки высотой; мячик влетел спереди — гол.
 	_add_item_def(IDs.I.GOAL, "Ворота", Color("#F2F6FB"), "goal", 10, "machine:Goal")   # i18n: таблица
+	# Баскетбол (ADR-022, этап 7, #1533): мяч — тот же мячик, только оранжевый, и летит дугой в точку
+	# курсора; кольцо — постройка в четыре клетки высотой, считает мячи, упавшие в него сверху.
+	_add_item_def(IDs.I.BASKETBALL, "Баскетбольный мяч", Color("#E8762C"), "basketball", 10, "throw:ball")   # i18n: таблица
+	# Имя кольца короткое: с «баскетбольным» строка груза у опоры канатки не входит в плашку (hint_fit).
+	_add_item_def(IDs.I.HOOP, "Кольцо для мяча", Color("#F2F6FB"), "hoop", 10, "machine:Hoop")   # i18n: таблица
 	# Перо ночной птицы (ADR-025): падает со сбитой птицы. Место "wave:" — ПКМ взмахивает им
 	# где угодно, клетка ни при чём: герой на двадцать секунд становится птицей этого края.
 	_add_item_def(IDs.I.FEATHER, "Перо ночной птицы", Color(0.86, 0.84, 0.96), "feather", 30, "wave:bird")   # i18n: таблица
@@ -1015,6 +1020,13 @@ func _build_recipes() -> void:
 	# рюкзаке побывал фонарь (или сам фонарик). В конец списка: номера прежних рецептов не съезжают.
 	_recipe(IDs.I.FLASHLIGHT, 1, {IDs.I.LAMP: Balance.FLASHLIGHT_LAMPS, IDs.I.COPPER_INGOT: Balance.FLASHLIGHT_COPPER},
 			"hand", 0.0, "", "lamp")
+	# Баскетбол (ADR-022, этап 7, #1533): мяч — из двух резиновых блоков (он крупнее мячика), кольцо —
+	# щит из досок, стойка и обод из железа. Резины в кольце нет нарочно: доски и железо хозяйство
+	# делает само в любом краю, а каучук растёт не везде (ревизия экономики, «Хозяйство делает само»).
+	# Строки появляются, как у ворот: когда нашлась резина — без мяча кольцо ни к чему. В конец
+	# списка: номера прежних рецептов не съезжают.
+	_recipe(IDs.I.BASKETBALL, 1, {IDs.I.RUBBER: 2}, "hand", 0.0, "", "football")
+	_recipe(IDs.I.HOOP, 1, {IDs.I.PLANKS: 2, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "football")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
 	# панели, буры, ленты, шлюз и блоки больше не крафтятся. Id остаются.
 
@@ -4731,6 +4743,37 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 					_px(img, x, y, bc)
 			for p in [Vector2i(5, 4), Vector2i(4, 5), Vector2i(5, 5)]:
 				_px(img, p.x, p.y, Color.WHITE)
+		"basketball":
+			# Баскетбольный мяч: оранжевый, тонкие тёмные швы — крест и две дуги по бокам, блик слева сверху.
+			# Мяч в 13 пикселей с серединой в (8, 8): швы стоят ровно посередине.
+			var seam: Color = Color("#3A2420")
+			for y in range(TILE_SIZE):
+				for x in range(TILE_SIZE):
+					var qx: int = x - 8
+					var qy: int = y - 8
+					if qx * qx + qy * qy > 39:
+						continue
+					var on_seam: bool = qx == 0 or qy == 0 or (absi(qx) == 3 and absi(qy) <= 3) or (absi(qx) == 4 and absi(qy) == 4)
+					_px(img, x, y, seam if on_seam else (c.darkened(0.22) if qx + qy > 4 else c))
+			for p in [Vector2i(6, 4), Vector2i(6, 5)]:
+				_px(img, p.x, p.y, Color("#FFD9B0"))
+		"hoop":
+			# Кольцо сбоку, как оно встаёт на землю: слева стойка и белый щит с оранжевым квадратом, от щита
+			# вправо — оранжевое кольцо и сетка под ним.
+			var rim: Color = Color("#E8762C")
+			for y in range(1, 15):
+				_px(img, 3, y, Color("#8C96A4"))
+			for y in range(1, 9):
+				_px(img, 5, y, c)
+				_px(img, 4, y, c.darkened(0.2))
+			for y in range(4, 7):
+				_px(img, 5, y, rim)
+			for x in range(6, 13):
+				_px(img, x, 8, rim)
+			for y in range(9, 13):
+				for x in range(6 + (y - 9) / 2, 13 - (y - 9) / 2):
+					if (x + y) % 2 == 0:
+						_px(img, x, y, Color("#C8D4E2"))
 		"goal":
 			# Ворота сбоку: белая стойка и перекладина, за ними сетка клеточкой до земли.
 			var net: Color = Color("#9FB4C8")
