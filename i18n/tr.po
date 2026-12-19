@@ -6503,6 +6503,10 @@ msgid "Колесо — масштаб, W A S D — камера."
 msgstr "Tekerlek — yakınlaştır, W A S D — kamera."
 
 #: scripts/core/creative.gd
+msgid "Край: {krai} · мир № {n}"
+msgstr "Diyar: {krai} · dünya no. {n}"
+
+#: scripts/core/creative.gd
 msgid "Мастерская %d"
 msgstr "Atölye %d"
 
@@ -18302,10 +18306,6 @@ msgid "%s — перевод ещё в работе: что не готово, �
 msgstr "%s — çeviri hâlâ sürüyor: hazır olmayan Rusça kalır."
 
 #: scripts/ui/main_menu.gd
-msgid "%s — продолжить · %s"
-msgstr "%s — devam et · %s"
-
-#: scripts/ui/main_menu.gd
 msgid "192.168.1.20, 192.168.1.20:24642 или имя:порт"
 msgstr "192.168.1.20, 192.168.1.20:24642 ya da ad:port"
 
@@ -18316,6 +18316,10 @@ msgstr "DNS %d sn içinde cevap vermedi — internetini kontrol et"
 #: scripts/ui/main_menu.gd
 msgid "IPv6 не поддерживается — введите IPv4 или %s"
 msgstr "IPv6 desteklenmiyor — IPv4 adresi ya da %s gir"
+
+#: scripts/ui/main_menu.gd
+msgid "{slot} · {krai} · мир № {n}"
+msgstr "{slot} · {krai} · dünya no. {n}"
 
 #: scripts/ui/main_menu.gd
 msgid "«Загрузить» вернёт мир к выбранной записи. Нынешний останется строкой «До возврата»."
@@ -18490,6 +18494,14 @@ msgid "До возврата, день %d · %s"
 msgstr "Dönüşten önce, gün %d · %s"
 
 #: scripts/ui/main_menu.gd
+msgid "Другой"
+msgstr "Başka"
+
+#: scripts/ui/main_menu.gd
+msgid "Другой номер мира — другой мир"
+msgstr "Başka dünya numarası — başka dünya"
+
+#: scripts/ui/main_menu.gd
 msgid "Ещё наряд — %d рыбок"
 msgstr "Bir kıyafet daha — %d balık"
 
@@ -18662,6 +18674,10 @@ msgstr "Makara: +%d iplik, %d balık"
 #: scripts/ui/main_menu.gd
 msgid "Котик устаёт и хочет спать: лежанка, домик или прямо на земле."
 msgstr "Kedin yorulur ve uyumak ister: kedi yatağında, evde ya da tam yerde."
+
+#: scripts/ui/main_menu.gd
+msgid "Край: {krai}"
+msgstr "Diyar: {krai}"
 
 #: scripts/ui/main_menu.gd
 msgid "Куда положить файл мира"
@@ -18841,6 +18857,10 @@ msgid "Номер мира"
 msgstr "Dünya numarası"
 
 #: scripts/ui/main_menu.gd
+msgid "Номер мира: тот же номер и тот же край — тот же мир. Пусто — случайный"
+msgstr "Dünya numarası: aynı numara ve aynı diyar aynı dünyayı verir. Boş — rastgele"
+
+#: scripts/ui/main_menu.gd
 msgid "Нужно %d рыбок (есть %d)"
 msgstr "%d balık gerek (sende %d)"
 
@@ -18963,6 +18983,10 @@ msgstr "Port: sayı gerek"
 #: scripts/ui/main_menu.gd
 msgid "Порт: от 1024 до 65535"
 msgstr "Port: 1024 ile 65535 arası"
+
+#: scripts/ui/main_menu.gd
+msgid "Последний раз: %s"
+msgstr "Son kez: %s"
 
 #: scripts/ui/main_menu.gd
 msgid "Правила"
@@ -19346,6 +19370,10 @@ msgstr "“:” öncesinde adres yok"
 #: scripts/ui/main_menu.gd
 msgid "новый"
 msgstr "yeni"
+
+#: scripts/ui/main_menu.gd
+msgid "номер мира"
+msgstr "dünya numarası"
 
 #: scripts/ui/main_menu.gd
 msgid "пока нет"

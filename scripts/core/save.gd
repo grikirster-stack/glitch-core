@@ -1124,7 +1124,7 @@ static func slots() -> PackedStringArray:
 static func slot_info(s: String) -> Dictionary:
 	var path: String = path_for(s)
 	var info: Dictionary = {"slot": s, "time": FileAccess.get_modified_time(path), "ok": false,
-			"error": "", "seed": 0, "home_seed": 0, "day": 1, "net": false, "name": "", "title": "",
+			"error": "", "seed": 0, "biome": Biomes.MEADOW, "home_seed": 0, "day": 1, "net": false, "name": "", "title": "",
 			"nicks": PackedStringArray(), "players": 1, "creative": false, "daily_key": "", "daily_done": false}
 	info["title"] = slot_title(s)   # пока файл не назвал себя сам (мир, отложенный новой игрой)
 	var err0: String = last_error   # список не портит причину последней операции F5/F9
@@ -1142,6 +1142,7 @@ static func slot_info(s: String) -> Dictionary:
 	if named != "":
 		info["title"] = named
 	info["seed"] = int(d.get("seed", 0))
+	info["biome"] = String(d.get("biome", Biomes.MEADOW))   # край мира (мастерская показывает его в меню, #1523)
 	var voy = d.get("voyage", {})
 	info["home_seed"] = int(voy.get("home_seed", info["seed"])) if voy is Dictionary else int(info["seed"])
 	var g = d.get("game", {})

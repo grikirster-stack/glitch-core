@@ -63,9 +63,11 @@ func _menu() -> void:
 	var kept: Dictionary = MainMenu.workshop_session(3, {"slot": Creative.slot(3), "seed": 777, "ok": true})
 	ok("занятый слот — продолжить: мир из файла", String(kept.get("load", "")) == Creative.slot(3)
 			and int(kept.get("seed", 0)) == 777 and int(kept.get("creative", 0)) == 3, str(kept))
-	ok("строка слота: пустой — «новая», занятый — «продолжить»", MainMenu.workshop_row_text(1, {}).contains("Мастерская 1 — новая")
-			and MainMenu.workshop_row_text(1, {"time": 0}).contains("Мастерская 1 — продолжить"),
-			MainMenu.workshop_row_text(1, {"time": 0}))
+	# Занятый слот называет край и номер мира (#1523): их можно повторить в новой мастерской.
+	ok("строка слота: пустой — «новая», занятый — край и номер мира", MainMenu.workshop_row_text(1, {}).contains("Мастерская 1 — новая")
+			and MainMenu.workshop_row_text(1, {"time": 0, "seed": 4242, "biome": "snow"}) == "Мастерская 1 · Снег · мир № 4242"
+			and MainMenu.workshop_row_text(1, {"time": 0, "seed": 7}) == "Мастерская 1 · Мурград · мир № 7",
+			MainMenu.workshop_row_text(1, {"time": 0, "seed": 4242, "biome": "snow"}))
 	ok("обычная игра — не мастерская", not Game.creative and not WorldPack.peaceful)
 
 
