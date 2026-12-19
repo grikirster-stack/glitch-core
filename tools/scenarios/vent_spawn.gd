@@ -138,6 +138,19 @@ func _closed_vent() -> void:
 			off_steam += 1
 	ok("эхо вышли там же, где был пар", out == REQUESTS and off_steam == 0,
 			"вышло %d, вдали от пара %d" % [out, off_steam])
+	# Герой над верхним краем мира (взлетел на элитрах): пути до него A* не считает. Эхо
+	# телеграфирует из тёмной вентиляции, как раньше, а не выходит без пара в пещере за полмира.
+	var pos0: Vector2 = player.global_position
+	player.global_position = Vector2(pos0.x, -4.0 * World.TILE)
+	_warned.clear()
+	Threat.vent_warning.connect(_on_warning)
+	for i in 3:
+		Threat.request_spawn("echo")
+	Threat.vent_warning.disconnect(_on_warning)
+	player.global_position = pos0
+	ok("герой над краем мира: эхо всё равно телеграфирует из вентиляции", _warned.size() == 3,
+			"телеграфов %d из 3" % _warned.size())
+	Threat.reset()
 	World.vents.clear()
 	World.vents.append_array(saved)
 
