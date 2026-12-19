@@ -276,6 +276,8 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_LOAD: "[E] — загрузить",
 	HINT_SIREN: "[E] — сирену",
 	HINT_LENS: "[E] — линзу",
+	HINT_GIFT_ON: "[E] — цветок: дарить",
+	HINT_GIFT_OFF: "[E] — снять цветок",
 	HINT_PHAROS: "Тап — прожектор",
 	HINT_HOLE: HINT_HOLE_TOUCH,
 	HINT_SPORE_BED: "[E] — волокно",
@@ -456,6 +458,10 @@ const TOUCH_PICKUP_CORE: String = "Забрать ядро · мало дуг"  
 # TRANSLATORS: по этим словам плашка узнаёт подсказку дуги ядра «Зелёная дуга: луч горелки…» — переводите так же, как в той строке, с пробелами по краям (и когда «дуга» в переводе — первое слово)
 const CORE_ARC_MARK: String = " дуга: "   # i18n: таблица
 const HINT_LENS: String = "[E] — вставить линзу"   # i18n: таблица
+## Цветок в лапе у раздатчика (Ф3, #984): с цветком раздатчик дарит — брошенное берёт любой, и
+## без хозяина. Вторая строка — когда цветок уже на раздатчике.
+const HINT_GIFT_ON: String = "[E] — цветок на раздатчик: дарить всем"   # i18n: таблица
+const HINT_GIFT_OFF: String = "[E] — снять цветок: не дарить гостям"   # i18n: таблица
 ## Рубильник жёлтого маяка (#311). Линза — отдельная строка HINT_LENS.
 const HINT_PHAROS: String = "[E] — прожектор"   # i18n: таблица
 const HINT_SPORE_BED: String = "[E] — забрать волокно"   # i18n: таблица
@@ -1455,6 +1461,8 @@ func _hint_for(_pos: Vector2) -> String:
 		return tr(HINT_PICKUP_SIREN if _can_show_pickup(tg["node"]) else HINT_SIREN)
 	if kind == player.ET_LENS:
 		return tr(HINT_LENS)
+	if kind == player.ET_GIFT:
+		return tr(HINT_GIFT_OFF if bool(tg["node"].get("gift")) else HINT_GIFT_ON)
 	if kind == player.ET_PHAROS:
 		return tr(HINT_PHAROS)
 	if kind == player.ET_SPORE_BED:

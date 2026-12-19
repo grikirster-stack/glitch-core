@@ -7234,10 +7234,6 @@ msgid "Выбрано несколько — червь из норы рядом
 msgstr "Several picked? The worm from a burrow within {link} blocks brings them in turn"
 
 #: scripts/core/item_notes.gd
-msgid "Выдаёт по одному: пока прежний предмет лежит перед носиком, следующий ждёт в сундуке"
-msgstr "One at a time: while the last item lies by the nozzle, the next waits in the chest"
-
-#: scripts/core/item_notes.gd
 msgid "Выключатель для луча: E — пропустить или погасить"
 msgstr "A beam switch: E lets the beam through or stops it"
 
@@ -7678,10 +7674,6 @@ msgid "Медная ускоряет копку в {pick_1} раза, желез
 msgstr "Copper digs {pick_1} times faster, iron {pick_2}, crystal {pick_3}. Only the best one counts"
 
 #: scripts/core/item_notes.gd
-msgid "Мигалка на пути луча — раздаёт сам, по одному. Кнопка или плитка — по сигналу"
-msgstr "With a blinker in the beam it hands out items one by one; a button or plate — on signal"
-
-#: scripts/core/item_notes.gd
 msgid "Миска для лакомств. Червь съедает одно перед каждым рейсом"
 msgstr "A bowl for treats. The worm eats one before every trip"
 
@@ -7788,10 +7780,6 @@ msgstr "Needs a worker kitty; up to {cart_load} things a run. Turn the cart to h
 #: scripts/core/item_notes.gd
 msgid "Обсидиан — у лавы Адского края: на берегах лавовых морей и у лавы в глубине"
 msgstr "Obsidian forms by Lava Land lava: on lava sea shores and by lava deep down"
-
-#: scripts/core/item_notes.gd
-msgid "Окаменелые кости ящерица чует сквозь породу. Зелье кончилось в песке — ты ящерица, пока не выберешься"
-msgstr ""
 
 #: scripts/core/item_notes.gd
 msgid "Открыта, пока в неё светит луч. Для автодверей и замков"
@@ -8058,12 +8046,20 @@ msgid "Рядом с норой (до {link} клеток) поставь кор
 msgstr "With a feeder and a request box within {link} blocks of the burrow, the worm goes on trips"
 
 #: scripts/core/item_notes.gd
+msgid "С мигалкой раздаёт сам, с кнопкой или плиткой — по сигналу. По одному: ждёт, пока заберут"
+msgstr "With a blinker it hands out by itself, with a button or plate — on signal. One at a time"
+
+#: scripts/core/item_notes.gd
 msgid "С радужного цветка: рос под тремя разными лучами. Для фонарика и радужной нитки"
 msgstr "From a rainbow flower (three beams). For a flower lamp or the rainbow thread"
 
 #: scripts/core/item_notes.gd
 msgid "С серой становится резиной. Лишний сок купят у прилавка: положи в сундук рядом"
 msgstr "With sulfur it turns into rubber. A stall buys extra sap from a chest nearby"
+
+#: scripts/core/item_notes.gd
+msgid "С цветком в лапе нажми E — раздатчик дарит: брошенное берёт любой, и без хозяина"
+msgstr "Press E with a flower in paw: the dispenser gifts — anyone can take it, owner away or not"
 
 #: scripts/core/item_notes.gd
 msgid "Сажают на траву или землю. Растёт только под лучом и берёт его цвет"
@@ -11738,8 +11734,16 @@ msgid "Бросает вещь по лучу · [E] — повернуть но�
 msgstr "Throws an item on a beam · [E] — turn the nozzle"
 
 #: scripts/machines/dispenser.gd
+msgid "Дарит вещь любому · [E] — повернуть носик"
+msgstr "Gives items to anyone · [E] — turn the nozzle"
+
+#: scripts/machines/dispenser.gd
 msgid "Раздатчик ждёт: %s у носика"
 msgstr "Dispenser is waiting: %s at the nozzle"
+
+#: scripts/machines/dispenser.gd
+msgid "Раздатчик с цветком дарит: что он бросит, возьмёт любой котик — и без хозяина."
+msgstr "A dispenser with a flower gives gifts: any cat can take what it throws — even with the owner away."
 
 #: scripts/machines/dispenser.gd
 msgid "Сундук рядом заперт: он чужой"
@@ -11748,6 +11752,10 @@ msgstr "The chest nearby is locked: it's someone else's"
 #: scripts/machines/dispenser.gd
 msgid "Сундук рядом пуст · [E] — повернуть носик"
 msgstr "The chest next to it is empty · [E] — turn the nozzle"
+
+#: scripts/machines/dispenser.gd
+msgid "Цветок снят: без хозяина раздатчик бросает вещи для него, а не для гостей."
+msgstr "Flower taken off: while the owner is away, the dispenser throws things for them, not for guests."
 
 #: scripts/machines/dispenser.gd
 msgid "выданное"
@@ -14621,6 +14629,10 @@ msgid "Это пруд котика %s, а его сейчас нет в мир�
 msgstr "This pond belongs to %s, who is not in the world right now: you can fish here when they're back."
 
 #: scripts/net/net_lapse.gd
+msgid "Это раздатчик котика %s: дарить из него или нет, решает он."
+msgstr "This is %s's dispenser: whether it gives gifts is up to them."
+
+#: scripts/net/net_lapse.gd
 msgid "Это сундук котика %s"
 msgstr "This chest belongs to %s"
 
@@ -14631,6 +14643,10 @@ msgstr "This chest belongs to %s, who is not in the world right now"
 #: scripts/net/net_lapse.gd
 msgid "Это чужая постройка: забрать её может только хозяин."
 msgstr "Someone else built this: only its owner can take it away."
+
+#: scripts/net/net_lapse.gd
+msgid "Это чужой раздатчик: дарить из него или нет, решает хозяин."
+msgstr "This is someone else's dispenser: whether it gives gifts is up to its owner."
 
 #: scripts/net/net_lapse.gd
 msgid "Это чужой сундук"
@@ -16234,6 +16250,14 @@ msgid "[E] — сменить топливо: будет %s луч"
 msgstr "[E] — swap fuel: the beam turns %s"
 
 #: scripts/ui/hud.gd
+msgid "[E] — снять цветок"
+msgstr "[E] — flower off"
+
+#: scripts/ui/hud.gd
+msgid "[E] — снять цветок: не дарить гостям"
+msgstr "[E] — take the flower off: no gifts"
+
+#: scripts/ui/hud.gd
 msgid "[E] — собрать сок: %s"
 msgstr "[E] — collect sap: %s"
 
@@ -16256,6 +16280,14 @@ msgstr "[E] — give the squirrel a cone"
 #: scripts/ui/hud.gd
 msgid "[E] — угостить червя: сердечек %d из %d"
 msgstr "[E] — treat the worm: hearts %d of %d"
+
+#: scripts/ui/hud.gd
+msgid "[E] — цветок на раздатчик: дарить всем"
+msgstr "[E] — put the flower on: gifts for all"
+
+#: scripts/ui/hud.gd
+msgid "[E] — цветок: дарить"
+msgstr "[E] — flower: gifts"
 
 #: scripts/ui/hud.gd
 msgid "[F] или ПКМ — салют!"

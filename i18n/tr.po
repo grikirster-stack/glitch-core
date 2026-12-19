@@ -7234,10 +7234,6 @@ msgid "Выбрано несколько — червь из норы рядом
 msgstr "Birkaç seçilirse yakın yuvadaki solucan ({link} kareye kadar) sırayla taşır"
 
 #: scripts/core/item_notes.gd
-msgid "Выдаёт по одному: пока прежний предмет лежит перед носиком, следующий ждёт в сундуке"
-msgstr "Teker teker verir: önceki eşya ağzın önündeyken sıradaki sandıkta bekler"
-
-#: scripts/core/item_notes.gd
 msgid "Выключатель для луча: E — пропустить или погасить"
 msgstr "Işın anahtarı: E — geçir ya da kes"
 
@@ -7678,10 +7674,6 @@ msgid "Медная ускоряет копку в {pick_1} раза, желез
 msgstr "Bakır kazmayı {pick_1} kat, demir {pick_2}, kristal {pick_3} kat hızlandırır. En iyisi sayılır"
 
 #: scripts/core/item_notes.gd
-msgid "Мигалка на пути луча — раздаёт сам, по одному. Кнопка или плитка — по сигналу"
-msgstr "Işın yolunda flaşör — teker teker kendi dağıtır. Düğme ya da plaka — sinyalle"
-
-#: scripts/core/item_notes.gd
 msgid "Миска для лакомств. Червь съедает одно перед каждым рейсом"
 msgstr "Atıştırmalık kâsesi. Solucan her seferden önce bir tane yer"
 
@@ -7788,10 +7780,6 @@ msgstr "İşçi kedi gerek, seferde {cart_load} eşyaya kadar. Arabayı çevir �
 #: scripts/core/item_notes.gd
 msgid "Обсидиан — у лавы Адского края: на берегах лавовых морей и у лавы в глубине"
 msgstr "Obsidyen Lav Diyarı'nın lavı yanında: lav denizi kıyılarında ve derindeki lavda"
-
-#: scripts/core/item_notes.gd
-msgid "Окаменелые кости ящерица чует сквозь породу. Зелье кончилось в песке — ты ящерица, пока не выберешься"
-msgstr ""
 
 #: scripts/core/item_notes.gd
 msgid "Открыта, пока в неё светит луч. Для автодверей и замков"
@@ -8058,12 +8046,20 @@ msgid "Рядом с норой (до {link} клеток) поставь кор
 msgstr "Yuvanın yanına ({link} kareye kadar) yemlik ve istek kutusu koy — solucan sefere çıkar"
 
 #: scripts/core/item_notes.gd
+msgid "С мигалкой раздаёт сам, с кнопкой или плиткой — по сигналу. По одному: ждёт, пока заберут"
+msgstr "Flaşörle kendi dağıtır; düğme ya da plakayla — sinyalde. Birer birer: alınmasını bekler"
+
+#: scripts/core/item_notes.gd
 msgid "С радужного цветка: рос под тремя разными лучами. Для фонарика и радужной нитки"
 msgstr "Gökkuşağı çiçeğinden: üç farklı ışında büyüdü. Lamba ve gökkuşağı ipliği için"
 
 #: scripts/core/item_notes.gd
 msgid "С серой становится резиной. Лишний сок купят у прилавка: положи в сундук рядом"
 msgstr "Kükürtle kauçuk olur. Fazla özü tezgâh alır: yandaki sandığa koy"
+
+#: scripts/core/item_notes.gd
+msgid "С цветком в лапе нажми E — раздатчик дарит: брошенное берёт любой, и без хозяина"
+msgstr "Patinde çiçekle E'ye bas: dağıtıcı hediye verir — sahibi yokken de herkes alabilir"
 
 #: scripts/core/item_notes.gd
 msgid "Сажают на траву или землю. Растёт только под лучом и берёт его цвет"
@@ -11738,8 +11734,16 @@ msgid "Бросает вещь по лучу · [E] — повернуть но�
 msgstr "Işın gelince eşya fırlatır · [E] — ağzı çevir"
 
 #: scripts/machines/dispenser.gd
+msgid "Дарит вещь любому · [E] — повернуть носик"
+msgstr "Herkese eşya verir · [E] — ağzı çevir"
+
+#: scripts/machines/dispenser.gd
 msgid "Раздатчик ждёт: %s у носика"
 msgstr "Dağıtıcı bekliyor: ağzın önünde %s"
+
+#: scripts/machines/dispenser.gd
+msgid "Раздатчик с цветком дарит: что он бросит, возьмёт любой котик — и без хозяина."
+msgstr "Çiçekli dağıtıcı hediye verir: fırlattığını her kedi alabilir — sahibi yokken de."
 
 #: scripts/machines/dispenser.gd
 msgid "Сундук рядом заперт: он чужой"
@@ -11748,6 +11752,10 @@ msgstr "Yandaki sandık kilitli: başkasının"
 #: scripts/machines/dispenser.gd
 msgid "Сундук рядом пуст · [E] — повернуть носик"
 msgstr "Yandaki sandık boş · [E] — ağzı çevir"
+
+#: scripts/machines/dispenser.gd
+msgid "Цветок снят: без хозяина раздатчик бросает вещи для него, а не для гостей."
+msgstr "Çiçek çıkarıldı: sahibi yokken dağıtıcı eşyaları misafirler için değil, onun için fırlatır."
 
 #: scripts/machines/dispenser.gd
 msgid "выданное"
@@ -14621,6 +14629,10 @@ msgid "Это пруд котика %s, а его сейчас нет в мир�
 msgstr "Bu gölet %s adlı kedinin, kendisi şu an dünyada değil: döndüğünde burada balık tutabilirsin."
 
 #: scripts/net/net_lapse.gd
+msgid "Это раздатчик котика %s: дарить из него или нет, решает он."
+msgstr "Bu, %s adlı kedinin dağıtıcısı: hediye verip vermeyeceğine o karar verir."
+
+#: scripts/net/net_lapse.gd
 msgid "Это сундук котика %s"
 msgstr "Bu sandık %s adlı kedinin"
 
@@ -14631,6 +14643,10 @@ msgstr "Bu sandık %s adlı kedinin, kendisi şu an dünyada değil"
 #: scripts/net/net_lapse.gd
 msgid "Это чужая постройка: забрать её может только хозяин."
 msgstr "Bu başka bir oyuncunun yapısı: yalnızca sahibi alabilir."
+
+#: scripts/net/net_lapse.gd
+msgid "Это чужой раздатчик: дарить из него или нет, решает хозяин."
+msgstr "Bu başka bir oyuncunun dağıtıcısı: hediye verip vermeyeceğine sahibi karar verir."
 
 #: scripts/net/net_lapse.gd
 msgid "Это чужой сундук"
@@ -16234,6 +16250,14 @@ msgid "[E] — сменить топливо: будет %s луч"
 msgstr "[E] — yakıtı değiştir: ışın %s olur"
 
 #: scripts/ui/hud.gd
+msgid "[E] — снять цветок"
+msgstr "[E] — çiçeği çıkar"
+
+#: scripts/ui/hud.gd
+msgid "[E] — снять цветок: не дарить гостям"
+msgstr "[E] — çiçeği çıkar: hediye yok"
+
+#: scripts/ui/hud.gd
 msgid "[E] — собрать сок: %s"
 msgstr "[E] — öz topla: %s"
 
@@ -16256,6 +16280,14 @@ msgstr "[E] — sincaba kozalak ver"
 #: scripts/ui/hud.gd
 msgid "[E] — угостить червя: сердечек %d из %d"
 msgstr "[E] — solucana ikram et: kalp %d / %d"
+
+#: scripts/ui/hud.gd
+msgid "[E] — цветок на раздатчик: дарить всем"
+msgstr "[E] — çiçeği tak: herkese hediye"
+
+#: scripts/ui/hud.gd
+msgid "[E] — цветок: дарить"
+msgstr "[E] — çiçek: hediye"
 
 #: scripts/ui/hud.gd
 msgid "[F] или ПКМ — салют!"

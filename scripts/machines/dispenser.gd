@@ -12,6 +12,12 @@ extends MachineBase
 ##
 ## Предметы — у хоста: выдаёт он (клиенту предмет приходит обычным SPAWN). Луч каждый
 ## считает сам, фронт хост ловит у себя, звук — всем.
+##
+## Подарочный режим (Ф3, #984; решение владельца 19.12.2026): E с цветком в лапе — цветок
+## остаётся на раздатчике, и то, что он бросает, берёт любой: и при хозяине, и без него («кнопка —
+## выдать фонарик гостю» работает, когда хозяина нет в мире). Ещё раз E с цветком — цветок снят.
+## Без цветка — как раньше: пока хозяина нет в мире выделенного сервера, брошенное ждёт его
+## (NetLapse.hold) — гость не заберёт лакомство, которое раздатчик бросает кормушке.
 
 const NEIGHBORS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
 ## Где раздатчик смотрит, лежит ли ещё прежний предмет: столько клеток вперёд от себя (и одна
@@ -28,11 +34,20 @@ const NF_WAIT: int = 2
 ## другой игрок (Chest.gives_to) — хозяин сундука в мире или нет, всё равно (Ф1). Прежняя сборка бит
 ## не читает: для неё такой сундук «пуст».
 const NF_LOCKED: int = 4
+## На раздатчике цветок — он дарит (gift). Тот же свободный байт: длина пакета прежняя.
+const NF_GIFT: int = 8
+## Слова тому, кто повязал и снял цветок: ключи каталога — переведёт сток (Player.tell).
+const GIFT_ON: String = "Раздатчик с цветком дарит: что он бросит, возьмёт любой котик — и без хозяина."   # i18n: таблица
+const GIFT_OFF: String = "Цветок снят: без хозяина раздатчик бросает вещи для него, а не для гостей."   # i18n: таблица
+const C_PETAL: Color = Color("#FF8FC4")
+const C_PETAL_HI: Color = Color("#FFE27A")
 ## Метка на выброшенном предмете: клетка сундука, из которого он взят. По ней кормушка червя
 ## узнаёт, что её кормит раздатчик, и откуда (WormFeeder.fed_from).
 const FROM_CHEST: StringName = &"from_chest"
 
 var lit: bool = false
+## Подарочный режим: на раздатчике цветок, брошенное берёт любой (tie_gift, gifts_from).
+var gift: bool = false
 var _lit_now: bool = false
 var _was_lit: bool = false
 var _cd: float = 0.0
@@ -171,7 +186,9 @@ func _pop(id: int, from: Vector2i) -> void:
 	e.set_meta(FROM_CHEST, from)
 	# Из сундука хозяина, которого нет в мире: вещь ждёт его — кормушка хозяина её возьмёт, а
 	# гостю, что встал рядом, она в лапы не пойдёт (раньше лакомства для червя собирал любой).
-	NetLapse.hold(e, self, World.machines.get(from))
+	# Подарочный раздатчик дарит: его вещь обычная, берёт любой (Ф3).
+	if not gifts_from(World.machines.get(from)):
+		NetLapse.hold(e, self, World.machines.get(from))
 	# Бросок носиком вперёд — после _ready предмета: тот ставит случайный подброс.
 	e.vel = dv * Balance.DISPENSER_TOSS + Vector2(0.0, -60.0)
 	e.pickup_delay = 0.3
@@ -189,6 +206,50 @@ func interact(_p) -> void:
 	Sfx.play_at("power", global_position, -12.0, 1.1)
 
 
+## Дарит ли раздатчик вещь из сундука chest: на нём цветок, и взята она по праву — раздатчик
+## поставил тот, кому хозяйство сундука открыто (иначе сундук ему ничего не дал бы:
+## Chest.gives_to), или сундук ничей. Раздатчик, о котором неизвестно, чей он, из хозяйского
+## сундука не дарит: цветок на старом раздатчике у чужого сундука не отдаёт его вещи любому.
+func gifts_from(chest) -> bool:
+	return gift and (NetLapse.keeper_of(self) > 0 or not NetLapse.guarded(chest))
+
+
+## E с цветком в лапе (Player, ET_GIFT): повязать цветок — раздатчик дарит; на подарочном —
+## снять, цветок возвращается в рюкзак. На выделенном сервере решает тот, кому открыто хозяйство
+## поставившего раздатчик (NetLapse.gift_denied_pack): хозяин и его друзья. Считает хост; строки
+## герою — ключи и Tr.pack: E жмёт и герой клиента.
+func tie_gift(p) -> void:
+	if not Net.is_authority() or p == null or not is_instance_valid(p) or not p.has_method("tell"):
+		return
+	var st: ItemStack = p.inv.selected_stack()
+	if st.is_empty() or st.id != IDs.I.FLOWER:
+		return
+	var denied: String = NetLapse.gift_denied_pack(self, p)
+	if denied != "":
+		p.tell(denied, NetLapse.NOTE_COLOR)
+		return
+	if gift:
+		gift = false
+		var left: int = p.inv.add(IDs.I.FLOWER, 1)
+		if left > 0:
+			ItemEntity.drop(IDs.I.FLOWER, left, p.global_position)
+		p.tell(GIFT_OFF, Color(0.85, 0.92, 1.0))
+	else:
+		p.inv.remove_at(p.inv.selected, 1)
+		gift = true
+		p.tell(GIFT_ON, Color(0.75, 1.0, 0.7))
+	_flash = 1.0
+	_sound("place", -10.0, 1.3)
+	queue_redraw()
+
+
+## Сняли раздатчик — цветок с него падает рядом: ничего не пропадает.
+func _on_destroyed() -> void:
+	if gift:
+		gift = false
+		ItemEntity.drop(IDs.I.FLOWER, 1, global_position + Vector2(0.0, -4.0))
+
+
 func _on_turned() -> void:
 	super()
 	queue_redraw()
@@ -202,13 +263,13 @@ func waiting() -> bool:
 
 
 func logic_hint() -> String:
-	return hint_for(_empty, waiting(), _wait_id, _locked)
+	return hint_for(_empty, waiting(), _wait_id, _locked, gift)
 
 
 ## Подсказка раздатчика по его состоянию. Плашка ПК вмещает около 45 знаков вместе с
 ## « · [X] — забрать»: прежняя строка (88 знаков) обрывалась на «летит вп…», и ни «повернуть»,
 ## ни «сундук пуст», ни «ждёт» до игрока не доходили. Состояние — первым.
-static func hint_for(empty: bool, waits: bool, wait_id: int, locked: bool = false) -> String:
+static func hint_for(empty: bool, waits: bool, wait_id: int, locked: bool = false, gifts: bool = false) -> String:
 	if locked:
 		return Tr.s("Сундук рядом заперт: он чужой")
 	if empty:
@@ -216,12 +277,15 @@ static func hint_for(empty: bool, waits: bool, wait_id: int, locked: bool = fals
 	if waits:
 		# Не «забери»: следом в плашке идёт «[X] — забрать» — это уже про сам раздатчик.
 		return Tr.s("Раздатчик ждёт: %s у носика") % (Tr.s("выданное") if wait_id == IDs.I.NONE else Tr.lower(Tr.s(DB.item_name(wait_id))))
+	if gifts:
+		return Tr.s("Дарит вещь любому · [E] — повернуть носик")
 	return Tr.s("Бросает вещь по лучу · [E] — повернуть носик")
 
 
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
-	b[2] = (NF_EMPTY if _empty else 0) | (NF_WAIT if _wait_id != IDs.I.NONE else 0) | (NF_LOCKED if _locked else 0)
+	b[2] = (NF_EMPTY if _empty else 0) | (NF_WAIT if _wait_id != IDs.I.NONE else 0) | (NF_LOCKED if _locked else 0) \
+			| (NF_GIFT if gift else 0)
 	return b
 
 
@@ -232,11 +296,25 @@ func apply_net_state(b: PackedByteArray) -> int:
 	var empty: bool = (int(b[2]) & NF_EMPTY) != 0
 	var wait: bool = (int(b[2]) & NF_WAIT) != 0
 	_locked = (int(b[2]) & NF_LOCKED) != 0
-	if empty != _empty or wait != _net_wait:
+	var gifts: bool = (int(b[2]) & NF_GIFT) != 0
+	if empty != _empty or wait != _net_wait or gifts != gift:
 		_empty = empty
 		_net_wait = wait
+		gift = gifts
 		queue_redraw()
 	return o
+
+
+func save_state() -> Dictionary:
+	var d: Dictionary = super()
+	if gift:
+		d["gift"] = true
+	return d
+
+
+func load_state(d: Dictionary) -> void:
+	super(d)
+	gift = bool(d.get("gift", false))
 
 
 func _draw() -> void:
@@ -256,3 +334,9 @@ func _draw() -> void:
 	elif _wait_id != IDs.I.NONE or _net_wait:
 		lamp = C_HAZARD
 	_draw_lamp(Vector2(-4.0, 3.0), lamp)
+	# Цветок в углу корпуса: раздатчик дарит.
+	if gift:
+		draw_rect(Rect2(-8.0, -8.0, 6.0, 6.0), C_FRAME)
+		for petal in [Vector2(-6.0, -8.0), Vector2(-4.0, -6.0), Vector2(-6.0, -4.0), Vector2(-8.0, -6.0)]:
+			draw_rect(Rect2(petal, Vector2(2.0, 2.0)), C_PETAL)
+		draw_rect(Rect2(-6.0, -6.0, 2.0, 2.0), C_PETAL_HI)
