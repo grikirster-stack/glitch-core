@@ -689,7 +689,9 @@ class Runner extends Node:
 				var id: int = world.tiles[y * world.W + x]
 				var c: Vector2i = Vector2i(x, y)
 				# Вариант клетки (биом, маска соседей — ADR-003 V1) считает сам мир.
-				var want: Vector2i = Vector2i(-1, -1) if id == IDs.T.AIR else world.cell_atlas(x, y)
+				# У плёнки над водой может быть доля общей кромки (#1542), сухой воздух пуст.
+				var dry: bool = id == IDs.T.AIR and world.fluid[y * world.W + x] == 0
+				var want: Vector2i = Vector2i(-1, -1) if dry else world.cell_atlas(x, y)
 				if world.tilemap.get_cell_atlas_coords(c) != want:
 					_grid_hint = "тайлмап в %s" % str(c)
 					return false
