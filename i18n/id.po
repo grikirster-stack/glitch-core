@@ -9235,6 +9235,11 @@ msgstr "Bulu jatuh dari burung! Pegang dan kibaskan dengan klik kanan — kamu a
 msgid "С птицы упало перо! Возьми его в лапу и тапни в режиме «строить» — полетишь."
 msgstr "Bulu jatuh dari burung! Pegang dan ketuk dalam mode “bangun” — kamu akan terbang."
 
+#: scripts/entities/bird_splash.gd
+#: scripts/entities/player.gd
+msgid "Вода смыла плюх!"
+msgstr "Air membilas cipratannya!"
+
 #: scripts/entities/city_cat.gd
 msgid "А часы на ратуше? Идут как надо!"
 msgstr "Lihat jam di balai kota? Tepat sekali!"
@@ -12957,6 +12962,10 @@ msgstr " — menyala"
 #: scripts/machines/signal_lamp.gd
 msgid " — луча нет"
 msgstr " — tanpa sinar"
+
+#: scripts/machines/signal_lamp.gd
+msgid "Плюх на лампе — смой его водой из ведра."
+msgstr "Ada cipratan di lampu — bilas dengan seember air."
 
 #: scripts/machines/signal_lamp.gd
 msgid "Цветная лампа: горит цветом луча"
@@ -17169,6 +17178,14 @@ msgid "ПКМ — съесть"
 msgstr "Klik kanan — makan"
 
 #: scripts/ui/hud.gd
+msgid "ПЛЮХ"
+msgstr "CIPRAT"
+
+#: scripts/ui/hud.gd
+msgid "ПЛЮХ [Q]"
+msgstr "CIPRAT [Q]"
+
+#: scripts/ui/hud.gd
 msgid "ПРОБЕЛ"
 msgstr "SPASI"
 
@@ -21256,6 +21273,10 @@ msgstr "terbang"
 #: scripts/ui/touch_controls.gd
 msgid "перекличка"
 msgstr "absen"
+
+#: scripts/ui/touch_controls.gd
+msgid "плюх"
+msgstr "ciprat"
 
 #: scripts/ui/touch_controls.gd
 msgid "ракета"

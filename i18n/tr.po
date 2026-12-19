@@ -9242,6 +9242,11 @@ msgstr "Kuştan tüy düştü! Eline al ve sağ tıkla salla — uçarsın."
 msgid "С птицы упало перо! Возьми его в лапу и тапни в режиме «строить» — полетишь."
 msgstr "Kuştan tüy düştü! Eline al ve “inşa” modunda dokun — uçarsın."
 
+#: scripts/entities/bird_splash.gd
+#: scripts/entities/player.gd
+msgid "Вода смыла плюх!"
+msgstr "Su lekeyi temizledi!"
+
 #: scripts/entities/city_cat.gd
 msgid "А часы на ратуше? Идут как надо!"
 msgstr "Belediye binasının saatini gördün mü? Tıkır tıkır işliyor!"
@@ -12974,6 +12979,10 @@ msgstr " — yanıyor"
 #: scripts/machines/signal_lamp.gd
 msgid " — луча нет"
 msgstr " — ışın yok"
+
+#: scripts/machines/signal_lamp.gd
+msgid "Плюх на лампе — смой его водой из ведра."
+msgstr "Lamba lekelendi — bir kova suyla temizle."
 
 #: scripts/machines/signal_lamp.gd
 msgid "Цветная лампа: горит цветом луча"
@@ -17186,6 +17195,14 @@ msgid "ПКМ — съесть"
 msgstr "Sağ tık — ye"
 
 #: scripts/ui/hud.gd
+msgid "ПЛЮХ"
+msgstr "LEKE"
+
+#: scripts/ui/hud.gd
+msgid "ПЛЮХ [Q]"
+msgstr "LEKE [Q]"
+
+#: scripts/ui/hud.gd
 msgid "ПРОБЕЛ"
 msgstr "BOŞLUK"
 
@@ -21276,6 +21293,10 @@ msgstr "uç"
 #: scripts/ui/touch_controls.gd
 msgid "перекличка"
 msgstr "yoklama"
+
+#: scripts/ui/touch_controls.gd
+msgid "плюх"
+msgstr "leke"
 
 #: scripts/ui/touch_controls.gd
 msgid "ракета"

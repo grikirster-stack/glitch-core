@@ -117,7 +117,11 @@ static func gather() -> Dictionary:
 	for c in World.machines.keys():
 		var m = World.machines[c]
 		if is_instance_valid(m) and not m.is_queued_for_deletion() and m.has_method("save_state"):
-			machines.append(m.save_state())
+			var rec: Dictionary = m.save_state()
+			var mark: Variant = BirdSplash.saved_at(m)
+			if mark != null:
+				rec["bird_splash"] = mark
+			machines.append(rec)
 	var d: Dictionary = {
 		"version": VERSION,
 		"seed": World.world_seed,
@@ -152,6 +156,9 @@ static func _items_state() -> Array:
 			"grounded": e.grounded and not e.pinned, "age": e.age, "despawn": e.despawn,
 			"pickup_delay": e.pickup_delay, "bag": e.bag.duplicate(true),
 		}
+		var mark: Variant = BirdSplash.saved_at(e)
+		if mark != null:
+			rec["bird_splash"] = mark
 		if e.dna != 0:   # семечко помнит дерево (ADR-019 § 4.6)
 			rec["dna"] = e.dna
 		if e.bag_owner != 0:   # мешок погибшего в сети — чей (MP-I, #94)
@@ -164,8 +171,12 @@ static func _items_state() -> Array:
 	# Мячик (ToyBall, ADR-022) в файле — предмет, который лежит там же и ждёт без срока:
 	# загрузил мир — подобрал и бросил снова.
 	for ball in _ball_nodes():
-		out.append({"id": (ball as ToyBall).item_id(), "count": 1, "pos": (ball as Node2D).global_position, "vel": Vector2.ZERO,
-				"grounded": false, "age": 0.0, "despawn": false, "pickup_delay": 0.0, "bag": []})
+		var rec: Dictionary = {"id": (ball as ToyBall).item_id(), "count": 1, "pos": (ball as Node2D).global_position, "vel": Vector2.ZERO,
+				"grounded": false, "age": 0.0, "despawn": false, "pickup_delay": 0.0, "bag": []}
+		var mark: Variant = BirdSplash.saved_at(ball)
+		if mark != null:
+			rec["bird_splash"] = mark
+		out.append(rec)
 	return out
 
 
@@ -450,6 +461,7 @@ static func _place_machines(list: Array, refund: Array = []) -> void:
 			push_warning("Save: постройка «%s» в %s не поставлена" % [kind, str(c)])
 			continue
 		World.machines[c].load_state(md)
+		BirdSplash.restore(World.machines[c], md.get("bird_splash"))
 	# Лента: один слиток за две штуки на весь файл, не на каждую клетку.
 	if belts > 0:
 		refund.append([IDs.I.IRON_INGOT, (belts + 1) / 2])
@@ -515,6 +527,7 @@ static func _place_items(list: Array) -> void:
 		e.grounded = bool(it.get("grounded", false))
 		if e.grounded:
 			e._land()   # лежащий предмет — снова в реестре слияния
+		BirdSplash.restore(e, it.get("bird_splash"))
 		e.queue_redraw()
 
 

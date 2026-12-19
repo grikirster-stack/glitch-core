@@ -93,6 +93,9 @@ var invuln: float = 0.0
 var slash_cd: float = 0.0
 var emp_cd: float = 0.0
 var emp_max: float = 8.0
+var _bird_splash_cd: float = 0.0
+var _bird_splash_tuck: float = 0.0
+var _bird_splash_q_was: bool = false
 ## Перезарядка импульса без навыка, с.
 const EMP_BASE: float = 8.0
 var walk_anim: float = 0.0
@@ -287,6 +290,10 @@ func _physics_process(delta: float) -> void:
 	invuln = maxf(0.0, invuln - dt)
 	slash_cd = maxf(0.0, slash_cd - dt)
 	emp_cd = maxf(0.0, emp_cd - dt)
+	if _bird_splash_cd > 0.0:
+		_bird_splash_cd = maxf(0.0, _bird_splash_cd - dt)
+	if _bird_splash_tuck > 0.0:
+		_bird_splash_tuck = maxf(0.0, _bird_splash_tuck - dt)
 	_stun = maxf(0.0, _stun - dt)
 	_hit_flash = maxf(0.0, _hit_flash - dt)
 	_step_gap = maxf(0.0, _step_gap - dt)
@@ -878,6 +885,24 @@ const FEATHER_DOZEN: String = "Дюжина перьев! Из них можно
 
 func is_bird() -> bool:
 	return bird_t > 0.0
+
+
+## Проба пера только в одиночном мире. Обычный импульс не тратит этот заряд.
+func bird_splash_mode() -> bool:
+	return is_bird() and net_role == NetRole.LOCAL and not Net.is_online()
+
+
+func impulse_charge() -> float:
+	if bird_splash_mode():
+		return 1.0 - _bird_splash_cd / Balance.BIRD_SPLASH_COOLDOWN
+	return 1.0 - emp_cd / emp_max
+
+
+func _drop_splash() -> void:
+	var at: Vector2 = global_position + Vector2(-float(facing) * 5.0, 5.0)
+	if BirdSplash.launch(self, at, vel):
+		_bird_splash_cd = Balance.BIRD_SPLASH_COOLDOWN
+		_bird_splash_tuck = 0.16
 
 
 ## В лапе перо (место предмета "wave:"): правая кнопка взмахивает им, куда бы ни смотрел курсор.
@@ -5111,6 +5136,12 @@ func _update_step(prev_phase: float, phase: float, sprint: bool) -> void:
 
 func _handle_input(dt: float) -> void:
 	_use_tick()
+	var splash_mode: bool = bird_splash_mode()
+	var fresh_splash: bool = false
+	if splash_mode or _bird_splash_q_was:
+		var q_down: bool = _key(KEY_Q)
+		fresh_splash = q_down and not _bird_splash_q_was
+		_bird_splash_q_was = q_down
 	if dead:
 		return
 	# Спит: мир не копается, E и действия молчат — только «проснуться» на лежанке.
@@ -5131,11 +5162,13 @@ func _handle_input(dt: float) -> void:
 		if inv.hotbar_size > 9 and _key(KEY_0):
 			inv.selected = 9
 
-	# Птичка (перо ночной птицы, ADR-025) только летает: лапы — крылья. Ни двери, ни E, ни
-	# копки, ни стройки, ни удара, ни импульса, ни фейерверка — пока перо не погаснет.
-	# Мышка (мышиное зелье, ADR-029) только бегает: лапки малы — то же самое.
+	# Птичка (ADR-025) летает и может сбросить плюх, но не копает, не строит и не даёт
+	# обычный импульс. У мышки и других форм остаются свои движения, не действия лапами.
 	if is_shaped():
 		_drop_world_aim()
+		if splash_mode and fresh_splash and _bird_splash_cd <= 0.0 and not editing \
+				and not _ui_blocking() and not _end_screen_open():
+			_drop_splash()
 		# Правая кнопка зажата с самого взмаха: когда перо погаснет, это не новое нажатие —
 		# второе перо само не взмахнёт и блок не встанет.
 		if _mouse_raw(MOUSE_BUTTON_RIGHT):
@@ -5209,8 +5242,8 @@ func _handle_input(dt: float) -> void:
 	else:
 		_pointer_actions(dt, mouse, cell, grab, in_reach)
 
-	# Q — импульс
-	if _key(KEY_Q) and emp_cd <= 0.0:
+	# Q — импульс; удержанный после плюха Q не считается новым нажатием.
+	if not _bird_splash_q_was and _key(KEY_Q) and emp_cd <= 0.0:
 		_empulse()
 
 	# X — забрать свою машину. Не ЛКМ: удар и копка клетку под курсором не снимают.
@@ -5567,7 +5600,7 @@ func _hand_takes_rmb(cell: Vector2i, node) -> bool:
 	if place.begins_with("gondola:"):
 		return node is Pylon
 	if place.begins_with("bucket:"):
-		return World.get_tile_v(cell) == IDs.T.WATER
+		return World.get_tile_v(cell) == IDs.T.WATER or (stack.id == IDs.I.BUCKET_WATER and _can_rinse_splash(cell))
 	if place.begins_with("flask:"):
 		return World.get_tile_v(cell) == IDs.T.WATER
 	return false
@@ -6471,6 +6504,11 @@ func _use_bucket(cell: Vector2i, id: int) -> void:
 			_notify("Ведро полное! Вылей воду в яму: шесть клеток воды — уже пруд, в нём можно разводить рыбу.",
 					Color(0.75, 0.95, 1.0), IDs.I.BUCKET_WATER)
 		return
+	if id == IDs.I.BUCKET_WATER and _can_rinse_splash(cell) and BirdSplash.rinse(cell):
+		_swap_bucket(IDs.I.BUCKET)
+		_sfx_here("place", -10.0, 0.85)
+		_notify(tr("Вода смыла плюх!"), Color(0.75, 0.95, 1.0), IDs.I.BUCKET)
+		return
 	var target: Vector2i = _pour_cell(cell)
 	if id == IDs.I.BUCKET_WATER:
 		if target.x < 0:
@@ -6578,7 +6616,14 @@ func can_bucket_at(cell: Vector2i) -> bool:
 		return false
 	if inv.selected_stack().id == IDs.I.BUCKET or inv.selected_stack().id == IDs.I.FLASK:
 		return World.get_tile_v(cell) == IDs.T.WATER
-	return _pour_cell(cell).x >= 0
+	return (inv.selected_stack().id == IDs.I.BUCKET_WATER and _can_rinse_splash(cell)) or _pour_cell(cell).x >= 0
+
+
+func _can_rinse_splash(cell: Vector2i) -> bool:
+	if not BirdSplash.can_rinse(cell):
+		return false
+	var wall: Vector2i = World.first_solid_on_ray(global_position, World.cell_to_world(cell), false)
+	return wall.x < 0 or wall == cell
 
 
 ## Шейпер достаёт до клетки и она из снега (формы — DB.shape_next).
@@ -8964,7 +9009,8 @@ func _draw_bird() -> void:
 	# Взмахи — по часам процесса: у марионетки и у своего героя крылья машут одинаково.
 	var wing: float = float(Time.get_ticks_msec()) * 0.012
 	var hover: float = roundf(sin(wing * 0.5) * 1.5)
-	Bird.paint(self, bird_look(), wing, facing, _hit_flash > 0.0, false, BIRD_ZOOM, Vector2(0.0, -2.0 + hover))
+	Bird.paint(self, bird_look(), wing, facing, _hit_flash > 0.0, _bird_splash_tuck > 0.0,
+			BIRD_ZOOM, Vector2(0.0, -2.0 + hover))
 
 
 ## Мышка (мышиное зелье, ADR-029): маленькая, в окрасе котика и с его бубенчиком — себя узнаёт
@@ -9921,7 +9967,7 @@ func save_state() -> Dictionary:
 	var slots_out: Array = []
 	for s in inv.slots:
 		slots_out.append([s.id, s.count] if s.dna == 0 else [s.id, s.count, s.dna])
-	return {
+	var out: Dictionary = {
 		# В редакторе карты котик висит над миром: в файл идёт место, где он стоял. В гостях —
 		# место у двери на улице (street_pos).
 		"pos": _edit_home if editing else street_pos(), "vel": vel, "on_ground": on_ground, "facing": facing,
@@ -9957,6 +10003,10 @@ func save_state() -> Dictionary:
 		# Песчаное зелье (§ 22): сколько секунд герой ещё ящерица и выбирается ли из песка без срока.
 		"sand": lizard_t, "sand_in": lizard_sanded,
 	}
+	var mark: Variant = BirdSplash.saved_at(self)
+	if mark != null:
+		out["bird_splash"] = mark
+	return out
 
 
 ## Сроки проката для сохранения: [[снаряжение, секунд], …].
@@ -10114,6 +10164,10 @@ func load_state(d: Dictionary) -> void:
 	_shake = 0.0
 	if camera != null:
 		camera.reset_smoothing()
+	_bird_splash_cd = 0.0
+	_bird_splash_tuck = 0.0
+	_bird_splash_q_was = false
+	BirdSplash.restore(self, d.get("bird_splash"))
 	inv.changed.emit()
 	queue_redraw()
 

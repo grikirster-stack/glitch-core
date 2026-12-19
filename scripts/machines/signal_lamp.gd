@@ -8,6 +8,8 @@ extends MachineBase
 ## Цвет луча (маска Beams, 0 — не горит) на последнем перестроении.
 var lit_color: int = 0
 var _color_now: int = 0
+var _beam_color: int = 0
+var splash_dirty: bool = false
 var _light: Dictionary = {}
 
 
@@ -19,11 +21,25 @@ func _init() -> void:
 
 
 func beam_reset_inputs() -> void:
-	if lit_color != _color_now:
-		lit_color = _color_now
-		_relight()
-		queue_redraw()
+	_beam_color = _color_now
 	_color_now = 0
+	_sync_light()
+
+
+func set_splash_dirty(dirty: bool) -> void:
+	if splash_dirty == dirty:
+		return
+	splash_dirty = dirty
+	_sync_light()
+
+
+func _sync_light() -> void:
+	var color: int = 0 if splash_dirty else _beam_color
+	if lit_color == color:
+		return
+	lit_color = color
+	_relight()
+	queue_redraw()
 
 
 func beam_pass(_in_dir: int, color: int) -> Array:
@@ -50,7 +66,17 @@ func interact(_p) -> void:
 	pass
 
 
+const SPLASH_HINT: String = "Плюх на лампе — смой его водой из ведра."   # i18n: таблица
+
+
+func pickup_denied_for(hero) -> String:
+	var denied: String = super.pickup_denied_for(hero)
+	return SPLASH_HINT if denied == "" and splash_dirty else denied
+
+
 func logic_hint() -> String:
+	if splash_dirty:
+		return tr(SPLASH_HINT)
 	return tr("Цветная лампа: горит цветом луча") + (tr(" — горит") if lit_color != 0 else tr(" — луча нет"))
 
 

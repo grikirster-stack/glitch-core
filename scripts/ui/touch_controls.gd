@@ -507,11 +507,11 @@ func _pick_ready() -> bool:
 	return hud != null and is_instance_valid(hud) and hud._plate_is_pickup()
 
 
-## Импульс готов: тот же emp_cd, что пускает Player._empulse. Кнопку рисуем и
-## на перезарядке — иначе дуга не видна. Шов Q не жмёт, пока это ложь.
+## Импульс готов; птичке отдаём сырой Q, чтобы удержание не сбрасывало ещё один плюх.
+## Кнопку рисуем и на перезарядке — иначе дуга не видна.
 func _q_ready() -> bool:
 	var p: Player = _player()
-	return p != null and p.emp_cd <= 0.0
+	return p != null and (p.bird_splash_mode() or p.emp_cd <= 0.0)
 
 
 ## Множитель раскладки, заданный тестом (> 0): окно headless — 64×64 px, по нему dpi не посчитать.
@@ -1147,7 +1147,7 @@ func _physics_process(delta: float) -> void:
 	# Скрытая кнопка палец не держит и шов не жмёт. Клавиатура идёт мимо: Player._key
 	# читает Input, если шов не зажат.
 	var blocking: bool = UI.blocking()
-	# Q на экране и на перезарядке, но шов жмёт только готовый импульс.
+	# Импульс ждёт заряд; плюх сам читает фронт кнопки, даже если Q ещё не готов.
 	_keys[KEY_Q] = _shown("q", blocking) and held("q") and _q_ready()
 	_keys[KEY_G] = held("g")
 	_keys[KEY_F] = _shown("fw", blocking) and held("fw")
@@ -1628,7 +1628,7 @@ func _fill_key() -> void:
 	_key[8] = int(_layout_size.y)
 	if p == null:
 		return
-	_key[9] = int(24.0 * (1.0 - p.emp_cd / p.emp_max))
+	_key[9] = int(24.0 * p.impulse_charge()) + (32 if p.bird_splash_mode() else 0)
 	# Ячейка 15 была кнопкой «укрытие» (#705), теперь — счётчик зовов хозяйства. Номера остальных
 	# не сдвигаем: их читают сценарии. Ячейка 10 — мастерская: режим, полёт и положение часов.
 	_key[10] = (1 if Game.creative else 0) | (2 if p.flying else 0) | (Game.clock_mode << 2) \
@@ -1777,6 +1777,9 @@ func _draw_stick() -> void:
 
 
 func _draw_button(font: Font, id: String, glyph: String, cap: String, on: bool, p: Player) -> void:
+	var splash: bool = id == "q" and p.bird_splash_mode()
+	if splash:
+		cap = tr("плюх")
 	var c: Vector2 = btn_center[id]
 	var r: float = float(btn_radius[id])
 	var k: float = stick_radius / STICK_R if id in ["build", "e", "run", "jump", "fw", "pick"] else _k
@@ -1903,11 +1906,18 @@ func _draw_button(font: Font, id: String, glyph: String, cap: String, on: bool, 
 					o + Vector2(6.0, -12.5) * k, o + Vector2(12.5, -6.0) * k, o + Vector2(-4.0, 10.5) * k]), ink)
 			_pad.draw_line(o + Vector2(2.0, -8.5) * k, o + Vector2(8.5, -2.0) * k, Color(0.05, 0.06, 0.10, 0.6), 2.5 * k)
 		"q":
-			# Импульс: огонёк и две расходящиеся волны.
 			var o: Vector2 = c + Vector2(0, dy - 1.0 * k)
-			_pad.draw_circle(o, 4.5 * k, ink)
-			_pad.draw_arc(o, 10.0 * k, 0.0, TAU, 32, ink, 2.5 * k, true)
-			_pad.draw_arc(o, 16.0 * k, 0.0, TAU, 40, Color(ink, 0.55), 2.0 * k, true)
+			if splash:
+				_pad.draw_colored_polygon(PackedVector2Array([o + Vector2(-4, -9) * k,
+						o + Vector2(4, -4) * k, o + Vector2(8, 2) * k,
+						o + Vector2(4, 7) * k, o + Vector2(-8, 7) * k,
+						o + Vector2(-10, 2) * k, o + Vector2(-5, -2) * k]), ink)
+				_pad.draw_circle(o + Vector2(13, 2) * k, 2.0 * k, ink)
+				_pad.draw_circle(o + Vector2(-14, -3) * k, 2.5 * k, ink)
+			else:
+				_pad.draw_circle(o, 4.5 * k, ink)
+				_pad.draw_arc(o, 10.0 * k, 0.0, TAU, 32, ink, 2.5 * k, true)
+				_pad.draw_arc(o, 16.0 * k, 0.0, TAU, 40, Color(ink, 0.55), 2.0 * k, true)
 		_:
 			var fs: int = int(28.0 * k)
 			_pad.draw_string(font, Vector2(c.x - r, c.y + dy + fs * 0.36), glyph,
@@ -1922,8 +1932,8 @@ func _draw_button(font: Font, id: String, glyph: String, cap: String, on: bool, 
 			r * 2.0, cs, Color(1, 1, 1, 0.82))
 	# Перезарядка импульса и прогресс удержания E — дугой по кромке.
 	var frac: float = -1.0
-	if id == "q" and p.emp_cd > 0.0:
-		frac = 1.0 - p.emp_cd / p.emp_max
+	if id == "q" and p.impulse_charge() < 1.0:
+		frac = p.impulse_charge()
 	elif id == "e" and p.task_progress > 0.0:
 		frac = p.task_progress
 	if frac >= 0.0:
