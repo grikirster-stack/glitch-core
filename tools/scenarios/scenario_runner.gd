@@ -206,6 +206,7 @@ const CI_SECONDS: Dictionary = {
 	"pharos_red": 5,
 	"playtest_record": 5,
 	"chapter_feed_quiet": 6,
+	"touch_flight": 4,
 	"play_diary": 20,
 	"server_diary": 8,
 	"burrower_digs_dirt": 5,
@@ -1638,6 +1639,12 @@ const REGISTRY: Dictionary = {
 		"title": "лента в главе — у главы: таблички мира и итог дня молчат (#1483)",
 		"timeout_ms": 60000,
 		"desc": "глава: табличка мира рядом — название видно, строки в ленте нет; итог дня в ленту не идёт; свободная игра после главы — та же табличка при подходе говорит",
+	},
+	"touch_flight": {
+		"file": "touch_flight.gd",
+		"title": "телефон: в полёте котолёта нет ни джойстика, ни кнопок (#1485)",
+		"timeout_ms": 30000,
+		"desc": "до полёта палец берёт джойстик; полёт — не берёт ни джойстик, ни «прыжок», ключ слоя сменился; сели — снова берёт",
 	},
 	"play_diary": {
 		"file": "play_diary.gd",
