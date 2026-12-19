@@ -13,6 +13,9 @@ extends ScenarioBase
 ##  * сундуков рядом несколько — берёт из всех, ближние первыми: заказ по частям из двух
 ##    сундуков, уголь из ящика запроса (груз червя); сундук дальше шести клеток — не её, но
 ##    доска знает, что товар в хозяйстве есть, и зовёт донести (чужие сундуки и тайники — не в счёт);
+##  * зелье края (ADR-029 § 20): рецепт мира не найден — зелий не просят; найден — раз в
+##    MAIL_POTION_EVERY дней первый край дня просит зелья вместо своего товара, строка по E
+##    говорит, что зелье варят в котле; зелья в сундуке — ракета увозит их по цене заказа;
 ##  * сохранение и запись сети; подсказки.
 
 var _base: int = 0
@@ -39,6 +42,7 @@ func run() -> void:
 	await _fuel_and_till()
 	await _owners()
 	await _many_chests()
+	await _potions()
 	_net_and_save()
 	_hints()
 	_cleanup()
@@ -425,6 +429,75 @@ func _many_chests() -> void:
 	ok("ни сундука, ни ящика — зовёт поставить сундук", pad.why == MailPad.Why.NO_CHEST, pad.logic_hint())
 	_place("Chest", 7)
 	await wait(0.7)
+
+
+## Зелье края по почте (ADR-029 § 20, решение владельца 19.12 по #908).
+func _potions() -> void:
+	var pad: MailPad = _pad()
+	var chest: Chest = _chest()
+	var potion: int = Brew.potion_of(World.biome)
+	var brew0: int = Game.brew_state
+	Game.brew_state &= ~Game.BREW_KNOWN
+	_mail()["potion"] = -1
+	_empty(chest)
+	var asked: int = 0
+	for k in Balance.MAIL_POTION_EVERY + 1:
+		await _dawn()
+		asked += _potion_rows(potion).size()
+	ok("рецепт мира не найден — зелья почтой не просят", asked == 0, "заказов зелья %d" % asked)
+	# Рецепт нашли: на ближайшем рассвете первый край дня просит зелья вместо своего товара.
+	Game.brew_state |= Game.BREW_KNOWN
+	await _dawn()
+	var rows: Array = _potion_rows(potion)
+	var row: Array = rows[0] if rows.size() == 1 else []
+	var first: Array = _mail()["orders"][0]
+	ok("рецепт найден — первый край дня просит зелья края: %d за %d рыбки, свой край зелий не просит" % [
+			Balance.MAIL_POTION_COUNT, Balance.MAIL_POTION_FISH], row.size() >= 4 and row == first
+			and String(row[0]) != World.biome and Mail.GOODS.has(String(row[0])) and int(row[2]) == Balance.MAIL_POTION_COUNT
+			and int(row[3]) == Balance.MAIL_POTION_FISH and int(_mail()["potion"]) == Game.day_number,
+			str(_mail()["orders"]))
+	pad._refresh()
+	var line: String = Tr.shown(pad.info_lines()[0])
+	ok("строка по E — как у товара, и что зелье варят в котле", line.contains("%s × %d" % [DB.item_name(potion),
+			Balance.MAIL_POTION_COUNT]) and line.contains("Зелье варят в котле"), line)
+	# Зелья в сундуке — на рассвете ракета их увозит.
+	var land: String = String(row[0]) if not row.is_empty() else ""
+	var trust0: int = int(_mail()["trust"].get(land, 0))
+	chest.receive_item(potion, Balance.MAIL_POTION_COUNT)
+	chest.receive_item(IDs.I.COAL, Balance.MAIL_FUEL)
+	await wait(0.7)
+	ok("зелья в сундуке — заказ на доске отмечен готовым", (int(pad.orders[0][4]) & MailPad.OF_READY) != 0, str(pad.orders))
+	await _dawn()
+	ok("рассвет: ракета увезла зелья по цене заказа, доверие края выросло", bool(_mail()["away"])
+			and chest_count(chest, potion) == 0 and int(_mail()["due"]) == Balance.MAIL_POTION_FISH
+			and int(_mail()["trust"].get(land, 0)) == trust0 + 1,
+			"зелий %d, везёт %d, доверие %d" % [chest_count(chest, potion), int(_mail()["due"]),
+			int(_mail()["trust"].get(land, 0))])
+	# Следующий заказ зелья — не раньше чем через MAIL_POTION_EVERY дней после прошлого.
+	var days: Array = [_potion_rows(potion).size()]
+	for k in Balance.MAIL_POTION_EVERY - 1:
+		await _dawn()
+		days.append(_potion_rows(potion).size())
+	var want: Array = []
+	for k in Balance.MAIL_POTION_EVERY:
+		want.append(1 if k == Balance.MAIL_POTION_EVERY - 1 else 0)
+	ok("следующий заказ зелья — через %d дня, не раньше" % Balance.MAIL_POTION_EVERY, days == want, str(days))
+	var back: Dictionary = Mail.clean(_mail().duplicate(true))
+	ok("день заказа зелья и сам заказ пишутся в сохранение", int(back["potion"]) == int(_mail()["potion"])
+			and back["orders"] == _mail()["orders"] and int(Mail.clean({"potion": "x"})["potion"]) <= 0,
+			str(back["orders"]))
+	Game.brew_state = brew0
+	_mail()["potion"] = -1
+	_empty(chest)
+
+
+## Заказы зелья края на доске почты.
+func _potion_rows(potion: int) -> Array:
+	var out: Array = []
+	for o in _mail()["orders"]:
+		if int(o[1]) == potion:
+			out.append(o)
+	return out
 
 
 ## У каких заказов товар есть в сундуках хозяйства, но далеко от площадки (OF_STOCK).

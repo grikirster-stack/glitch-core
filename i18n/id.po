@@ -12039,6 +12039,10 @@ msgid "[E] — ракета в пути, вернётся на рассвете"
 msgstr "[E] — roket sedang terbang, kembali saat fajar"
 
 #: scripts/machines/mail_pad.gd
+msgid "Зелье варят в котле: рецепт этого края уже найден."
+msgstr "Ramuan diseduh di kuali: resep negeri ini sudah ditemukan."
+
+#: scripts/machines/mail_pad.gd
 msgid "И ещё пришлют из его излишков: %s × %d."
 msgstr "Tetangga juga akan mengirim barang lebihnya: %s × %d."
 

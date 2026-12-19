@@ -12052,6 +12052,10 @@ msgid "[E] — ракета в пути, вернётся на рассвете"
 msgstr "[E] — el cohete está en camino, vuelve al amanecer"
 
 #: scripts/machines/mail_pad.gd
+msgid "Зелье варят в котле: рецепт этого края уже найден."
+msgstr "Las pociones se preparan en el caldero: la receta de esta tierra ya está encontrada."
+
+#: scripts/machines/mail_pad.gd
 msgid "И ещё пришлют из его излишков: %s × %d."
 msgstr "Y también mandarán de lo que le sobra: %s × %d."
 
