@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 163
-const SCHEMA_HASH: String = "e11fb2c124f3a46fce43c75e3b4e5c32"
+const SCHEMA_PROTO: int = 164
+const SCHEMA_HASH: String = "3354b06901453200cfa4ba5566fddef1"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -520,6 +520,15 @@ func _codec() -> bool:
 			int(NetCodec.decode_own(NetCodec.encode_own(ball_own))["form"]) == 9
 			and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": 9}], [], []))["players"][0]["form"]) == 9
 			and 9 <= NetCodec.FORM_MASK)
+	# Лесное зелье (PROTO 164, ADR-029 § 21): форма 10 — белка; со сроком от брызг склянки — тоже.
+	var squirrel_own: Dictionary = own.duplicate()
+	squirrel_own["form"] = 10
+	var squirrel_short: int = 10 | NetCodec.FORM_SHORT
+	ok("форма «белка» (10) — туда-обратно в OWN и в строке игрока, и с битом короткого срока",
+			int(NetCodec.decode_own(NetCodec.encode_own(squirrel_own))["form"]) == 10
+			and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": 10}], [], []))["players"][0]["form"]) == 10
+			and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": squirrel_short}], [], []))["players"][0]["form"]) == squirrel_short
+			and 10 <= NetCodec.FORM_MASK)
 	# Этап К4 (PROTO 133): бит короткого срока — превращение от брызг склянки зелья.
 	var short_form: int = 1 | NetCodec.FORM_SHORT
 	var short_own: Dictionary = own.duplicate()

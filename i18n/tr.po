@@ -320,6 +320,14 @@ msgid "Лежанка"
 msgstr "Kedi yatağı"
 
 #: scripts/autoload/db.gd
+msgid "Лесная склянка"
+msgstr "Orman şişesi"
+
+#: scripts/autoload/db.gd
+msgid "Лесное зелье"
+msgstr "Orman iksiri"
+
+#: scripts/autoload/db.gd
 msgid "Линза"
 msgstr "Mercek"
 
@@ -6938,6 +6946,10 @@ msgid "«Вверх» и «вниз» — ступеньки. «Возьми» �
 msgstr "“yukarı”, “aşağı” — basamaklar. “al” ve “koy” {clock_carry} eşyaya kadar taşır, “alır” — hangisi"
 
 #: scripts/core/item_notes.gd
+msgid "«Вверх» у ёлки — белка лезет по стволу; на лапах ели стоит, с ветки на ветку прыгает"
+msgstr "Köknarın yanında “yukarı” — sincap gövdeye tırmanır; dallarda durur, daldan dala atlar"
+
+#: scripts/core/item_notes.gd
 msgid "«Повтори», «пока», «если» — блоки до «конец». Не может — скажет: стена, дальше {clock_leash} клеток"
 msgstr "“tekrarla”, “sürece”, “eğer” — “son”a kadar blok. Yapamazsa söyler: duvar, {clock_leash} kareden öte"
 
@@ -6968,6 +6980,10 @@ msgstr "Ev duvarı, zemini ve çatısı için blok: taştan sağlam"
 #: scripts/core/item_notes.gd
 msgid "Бревенчатая стена. Дерево для дверей, лежанки, склада и канатки"
 msgstr "Kütük duvar. Kapı, kedi yatağı, depo ve teleferik için ahşap"
+
+#: scripts/core/item_notes.gd
+msgid "Брось в друга — брызги ненадолго превратят его в белку"
+msgstr "Arkadaşına fırlat — sıçrayan iksir onu kısa süre sincap yapar"
 
 #: scripts/core/item_notes.gd
 msgid "Брось в друга — брызги ненадолго превратят его в крота"
@@ -7074,6 +7090,10 @@ msgid "Возьми в лапу и взмахни: полетишь птичко
 msgstr "Al ve salla: kuş gibi uçarsın. On iki tüyden elytra dikilir"
 
 #: scripts/core/item_notes.gd
+msgid "Возьми в лапу и выпей: полминуты ты белка — лазаешь по ёлкам, грибы видны издали"
+msgstr "Al ve iç: yarım dakika sincapsın — köknara tırmanır, mantarı uzaktan görürsün"
+
+#: scripts/core/item_notes.gd
 msgid "Возьми в лапу и выпей: полминуты ты крот — руда видна сквозь камень"
 msgstr "Al ve iç: yarım dakika köstebeksin — cevheri taşın ardından görürsün"
 
@@ -7124,6 +7144,10 @@ msgstr "Patine al: ışını öne vurur, mağarada baktığın yönde daha uzağ
 #: scripts/core/item_notes.gd
 msgid "Возьми её в лапу и брось в сторону врага: летит прямо, ранит тень, сбивает птицу"
 msgstr "Eline al ve düşmana fırlat: dümdüz uçar, gölgeyi yaralar, kuşu düşürür"
+
+#: scripts/core/item_notes.gd
+msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет белкой"
+msgstr "İksiri al ve iç: {potion_s} saniye boyunca kedin sincap olur"
 
 #: scripts/core/item_notes.gd
 msgid "Возьми зелье в лапу и выпей: на {potion_s} секунд котик станет кротом"
@@ -7316,6 +7340,10 @@ msgstr "Arkadaşın pati sallarsa topa tekme atar. Pati yok: kazamaz. Düşmek a
 #: scripts/core/item_notes.gd
 msgid "Другой лепесток — другой цвет, прежний вернётся в рюкзак. Топлива фонарик не просит"
 msgstr "Başka yaprak — başka renk, eskisi çantaya döner. Lamba yakıt istemez"
+
+#: scripts/core/item_notes.gd
+msgid "Его варят только в котле Ёлочного леса: там у котла свой секретный рецепт"
+msgstr "Yalnızca Köknar ormanının kazanında pişer: oradaki kazanın gizli tarifi var"
 
 #: scripts/core/item_notes.gd
 msgid "Его варят только в котле Адского края: там у котла свой секретный рецепт"
@@ -8234,6 +8262,10 @@ msgid "Шахта внизу, завод наверху — тот же кана
 msgstr "Aşağıda maden, yukarıda fabrika — aynı halat asansör olur: cevher kendi çıkar"
 
 #: scripts/core/item_notes.gd
+msgid "Шишки и грибы белка видит издалека. Лапы работают, падать не больно — хвост пушистый"
+msgstr "Sincap kozalak ve mantarı uzaktan görür. Patiler çalışır; düşmek acıtmaz — kuyruk kabarık"
+
+#: scripts/core/item_notes.gd
 msgid "Яйцо пыхтунов из гнезда в траве. Нужно для пирога; съешь — вернёт 8 здоровья"
 msgstr "Çimendeki yuvadan püf yumurtası. Turta için; yersen 8 sağlık verir"
 
@@ -8364,6 +8396,10 @@ msgstr "evcil solucan getirir"
 #: scripts/core/item_notes.gd
 msgid "сбей ночную птицу или поймай сачком: с каждой — перо"
 msgstr "gece kuşunu düşür ya da ağla yakala: her birinden bir tüy"
+
+#: scripts/core/item_notes.gd
+msgid "свари в котле Ёлочного леса по секретному рецепту мира"
+msgstr "Köknar ormanının kazanında dünyanın gizli tarifiyle pişir"
 
 #: scripts/core/item_notes.gd
 msgid "свари в котле Адского края по секретному рецепту этого мира"
@@ -9460,6 +9496,10 @@ msgid "Старая книжка с рецептами: «Ледяное зел�
 msgstr "Eski tarif kitabı: “Diyarımızın Buz iksiri. Üç armağandan biri — {gift}. Gerisini bahçıvan ve kazan bilir.”"
 
 #: scripts/entities/house_interior.gd
+msgid "Старая книжка с рецептами: «Лесное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл»."
+msgstr "Eski tarif kitabı: “Diyarımızın Orman iksiri. Üç armağandan biri — {gift}. Gerisini bahçıvan ve kazan bilir.”"
+
+#: scripts/entities/house_interior.gd
 msgid "Старая книжка с рецептами: «Мышиное зелье нашего края. Один из трёх даров — {gift}. Остальные знают садовница и котёл»."
 msgstr "Eski tarif kitabı: “Diyarımızın Fare iksiri. Üç armağandan biri — {gift}. Gerisini bahçıvan ve kazan bilir.”"
 
@@ -9935,6 +9975,10 @@ msgstr "“%s” zaten plandaki gibi duruyor — çevirmeye gerek yok"
 #: scripts/entities/player.gd
 msgid "Ай! Котика разбудили"
 msgstr "Ay! Kediyi uyandırdılar"
+
+#: scripts/entities/player.gd
+msgid "Белка заметила шишки и грибы — мест: %d."
+msgstr "Sincap kozalak ve mantar gördü — yer: %d."
 
 #: scripts/entities/player.gd
 msgid "В гондоле кто-то едет"
@@ -10512,6 +10556,10 @@ msgid "Тут тесно: нужна клетка и пустое место н�
 msgstr "Burası dar: bir kare ve üstünde boşluk gerek"
 
 #: scripts/entities/player.gd
+msgid "Ты белка! «Вверх» у ёлки — полезешь по стволу; стой на лапах ели и прыгай с ветки на ветку. Шишки и грибы видно издалека. Полминуты."
+msgstr "Sincapsın! Köknarın yanında “yukarı” — gövdeye tırmanırsın; dallarında dur, daldan dala atla. Kozalak ve mantarlar uzaktan görünür. Yarım dakika."
+
+#: scripts/entities/player.gd
 msgid "Ты в гондоле! Едет до конца каната и стоит у площадок по пути. E — выйти на остановке, пробел — выпрыгнуть"
 msgstr "Gondoldasın! Halatın sonuna kadar gider, yoldaki platformlarda durur. E — durakta in, boşluk — dışarı atla"
 
@@ -10635,6 +10683,10 @@ msgstr "Çekirdek kurulmadı"
 #: scripts/entities/player.gd
 msgid "Ящик заказа у опоры: гондола привезёт заказанное с других станций"
 msgstr "Direkteki sipariş kutusu: gondol siparişi başka istasyonlardan getirir"
+
+#: scripts/entities/player.gd
+msgid "белка"
+msgstr "sincap"
 
 #: scripts/entities/player.gd
 msgid "бесплатно, прокат твой"
@@ -11080,6 +11132,10 @@ msgid "Готово: «Ледяное зелье»! Возьми в лапу и 
 msgstr "Hazır: “Buz iksiri”! Al ve iç — su altında havan bitmez."
 
 #: scripts/machines/cauldron.gd
+msgid "Готово: «Лесное зелье»! Возьми в лапу и выпей — полезешь белкой по ёлкам."
+msgstr "Hazır: “Orman iksiri”! Al ve iç — sincap gibi köknarlara tırmanırsın."
+
+#: scripts/machines/cauldron.gd
 msgid "Готово: «Мышиное зелье»! Возьми в лапу и выпей — побегаешь мышкой."
 msgstr "Hazır: “Fare iksiri”! Al ve iç — fare olup koşarsın."
 
@@ -11160,6 +11216,10 @@ msgid "Секретный рецепт края найден: %s! Вышло «�
 msgstr "Diyarın gizli tarifi bulundu: %s! “Buz iksiri” çıktı — iç ve buzun altına dal."
 
 #: scripts/machines/cauldron.gd
+msgid "Секретный рецепт края найден: %s! Вышло «Лесное зелье» — выпей и прыгай по ёлкам."
+msgstr "Diyarın gizli tarifi bulundu: %s! “Orman iksiri” çıktı — iç ve köknarlarda zıpla."
+
+#: scripts/machines/cauldron.gd
 msgid "Секретный рецепт края найден: %s! Вышло «Мышиное зелье» — выпей и побегай мышкой."
 msgstr "Diyarın gizli tarifi bulundu: %s! “Fare iksiri” çıktı — iç ve fare olup koş."
 
@@ -11186,6 +11246,10 @@ msgstr "Bu diyarın gizli tarifi: %s. Armağanları teker teker koy — kazan �
 #: scripts/machines/cauldron.gd
 msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Ледяное зелье»."
 msgstr "Bu diyarın gizli tarifi: %s. Armağanları teker teker koy — kazan “Buz iksiri” pişirir."
+
+#: scripts/machines/cauldron.gd
+msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Лесное зелье»."
+msgstr "Bu diyarın gizli tarifi: %s. Armağanları teker teker koy — kazan “Orman iksiri” pişirir."
 
 #: scripts/machines/cauldron.gd
 msgid "Секретный рецепт этого края: %s. Клади дары по одному — котёл сварит «Мышиное зелье»."
@@ -16571,6 +16635,10 @@ msgid "ПКМ — выпить зелье: побегаешь мышкой"
 msgstr "Sağ tık — iksiri iç: fare olup koşarsın"
 
 #: scripts/ui/hud.gd
+msgid "ПКМ — выпить зелье: полезешь белкой по ёлкам"
+msgstr "Sağ tık — iksiri iç: sincap gibi köknarlara tırmanırsın"
+
+#: scripts/ui/hud.gd
 msgid "ПКМ — выпить зелье: поползёшь по стенам и потолку"
 msgstr "Sağ tık — iksiri iç: duvarlarda ve tavanda sürünürsün"
 
@@ -16907,6 +16975,10 @@ msgid "Тапни — выпить зелье: побегаешь мышкой"
 msgstr "Dokun — iksiri iç: fare olup koşarsın"
 
 #: scripts/ui/hud.gd
+msgid "Тапни — выпить зелье: полезешь белкой по ёлкам"
+msgstr "Dokun — iksiri iç: sincap gibi köknarlara tırmanırsın"
+
+#: scripts/ui/hud.gd
 msgid "Тапни — выпить зелье: поползёшь по стенам и потолку"
 msgstr "Dokun — iksiri iç: duvarlarda ve tavanda sürünürsün"
 
@@ -16925,6 +16997,10 @@ msgstr "Halat: direkte [E] — halatı en yakın direğe ger"
 #: scripts/ui/hud.gd
 msgid "Трос: [E] у опоры — натянуть канат"
 msgstr "Halat: direkte [E] — halatı ger"
+
+#: scripts/ui/hud.gd
+msgid "Ты белка — «вверх» у ёлки, и полезешь по стволу! Ещё %d с"
+msgstr "Sincapsın — köknarın yanında “yukarı” ile gövdeye tırman! %d sn kaldı"
 
 #: scripts/ui/hud.gd
 msgid "Ты крот — руда видна сквозь камень! Ещё %d с"

@@ -328,11 +328,12 @@ static func _rubber_tap(img: Image, bark: PackedColorArray) -> void:
 ## Ярусы ёлочки: снизу широкий, к макушке уже; свет слева, тень справа; край —
 ## зубчиками 2 px; по верху каждого яруса — снег.
 static func _spruce(img: Image, pal: PackedColorArray, snow: PackedColorArray) -> void:
-	var tiers: int = 4
+	var s: Array = SPRUCE_SHAPE
+	var tiers: int = int(s[1])
 	for k in tiers:
-		var base_y: int = GY - 16 - k * 17
-		var half: float = 30.0 - float(k) * 6.5
-		var hgt: int = 24
+		var base_y: int = GY - int(s[0]) - k * int(s[2])
+		var half: float = float(s[4]) - float(k) * float(s[5])
+		var hgt: int = int(s[3])
 		for yy in hgt:
 			var y: int = base_y - yy
 			var t: float = float(yy) / float(hgt - 1)
@@ -368,7 +369,7 @@ static func _spruce(img: Image, pal: PackedColorArray, snow: PackedColorArray) -
 						sc = snow[2]
 					img.set_pixel(x, y, sc)
 	# Звёздочка-макушка.
-	var top_y: int = GY - 16 - (tiers - 1) * 17 - 24
+	var top_y: int = GY - int(s[0]) - (tiers - 1) * int(s[2]) - int(s[3])
 	for p in [Vector2i(0, -2), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(0, 0)]:
 		img.set_pixel(CX + p.x, top_y + p.y, Color("#FFD84A"))
 
@@ -381,6 +382,34 @@ const FIR_SHAPES: Dictionary = {
 	"fir_tall": [10, 6, 15, 22, 26.0, 3.6],
 	"fir_low": [14, 4, 17, 24, 34.0, 7.0],
 }
+
+
+## Стать снежной ёлочки (_spruce) в тех же числах, что FIR_SHAPES: ярусы с третьей клетки над
+## землёй, четыре яруса, сужаются на 6,5 px.
+const SPRUCE_SHAPE: Array = [16, 4, 17, 24, 30.0, 6.5]
+
+
+## Ярусы ели вида v — ели Ёлочного леса или снежной ёлочки — от нижнего к верхнему: [где низ
+## яруса — ступни того, кто на нём стоит, px от земли под стволом (вверх — меньше нуля);
+## полуширина низа яруса, px]. Белка-герой (лесное зелье, ADR-029 § 21) стоит на них, как котик на
+## уступе дома; числа — те же, что у картинок (_fir, _spruce). Пусто — у дерева ярусов нет.
+static func fir_tiers(v: String) -> Array:
+	var s: Array = FIR_SHAPES.get(v, SPRUCE_SHAPE if v == "spruce" else [])
+	var out: Array = []
+	if s.is_empty():
+		return out
+	for k in int(s[1]):
+		out.append([-float(int(s[0]) + k * int(s[2])) - 1.0, float(s[4]) - float(k) * float(s[5])])
+	return out
+
+
+## Докуда белка-герой лезет по стволу ели вида v: ступни на середине верхнего яруса, у шпиля, px
+## от земли под стволом (меньше нуля). 0 — по этому дереву не лазают.
+static func fir_climb_top(v: String) -> float:
+	var s: Array = FIR_SHAPES.get(v, SPRUCE_SHAPE if v == "spruce" else [])
+	if s.is_empty():
+		return 0.0
+	return -float(int(s[0]) + (int(s[1]) - 1) * int(s[2])) - float(s[3]) * 0.5
 
 
 ## Рамка ели вида v от земли под стволом: ширина по самому широкому ярусу с зубцами и
