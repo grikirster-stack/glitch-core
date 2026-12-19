@@ -14264,6 +14264,10 @@ msgid "Время главы: %d:%02d"
 msgstr "Waktu bab: %d:%02d"
 
 #: scripts/main.gd
+msgid "Все главы пройдены! Дальше — свободная игра: она в меню."
+msgstr "Semua bab selesai! Selanjutnya — permainan bebas: ada di menu."
+
+#: scripts/main.gd
 msgid "Выполнено заданий: %d из %d"
 msgstr "Tugas selesai: %d dari %d"
 
@@ -16626,6 +16630,10 @@ msgid "Время суток [T]: идёт само → утро → день �
 msgstr "Waktu [T]: berjalan sendiri → pagi → siang → malam"
 
 #: scripts/ui/hud.gd
+msgid "Все главы пройдены! Esc — меню"
+msgstr "Semua bab selesai! Esc — menu"
+
+#: scripts/ui/hud.gd
 msgid "Выбери грядку · %s у стены"
 msgstr "Pilih bedeng · %s di dinding"
 
@@ -16656,6 +16664,10 @@ msgstr "Gondola berjalan… lompat — lompat keluar"
 #: scripts/ui/hud.gd
 msgid "Грядка растёт под белым лучом"
 msgstr "Bedeng tumbuh di bawah sinar putih"
+
+#: scripts/ui/hud.gd
+msgid "Дальше — свободная игра в меню"
+msgstr "Lanjut: Permainan Bebas di menu"
 
 #: scripts/ui/hud.gd
 msgid "Дальше: дождись суток. Или закрой вторую дверь."

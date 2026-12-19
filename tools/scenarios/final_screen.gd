@@ -5,7 +5,11 @@ extends "res://tools/scenarios/campaign_common.gd"
 ##  * у выбора две кнопки — «Остаться на планете» и «Ещё раз»: рядом, не друг на друге, в
 ##    экране и не меньше пальца;
 ##  * тап мимо кнопок ничего не делает (раньше — глава 5 начиналась сначала, и остаться было
-##    уже нельзя), «Ещё раз» — заново, «Остаться» — котик снова в мире, и лента рисуется.
+##    уже нельзя), «Ещё раз» — заново, «Остаться» — котик снова в мире, и лента рисуется;
+##  * после «Остаться» карточка «Сейчас» не пустая (#1572): целей у главы больше нет, и она
+##    говорит, что дальше, — свободная игра в меню; в ленте — строка о том же; на телефоне
+##    полоса цели — те же слова без номера этапа; слов в карточке не больше шести — и в
+##    переводах.
 
 var _restarts: int = 0
 
@@ -23,7 +27,15 @@ func run() -> void:
 	hud.notify("+15 рыбок — всего 15 (лавка героя в меню)", Color.WHITE)
 	var hides: bool = hud.has_method("under_end_screen")
 	ok("до финала лента рисуется", hides and not hud.under_end_screen())
+	await wait(0.3)
+	var goal_card: String = String(hud.card_text)
+	ok("до финала карточка ведёт по главе", goal_card != "" and goal_card != tr(HUD.CARD_AFTER_FLIGHT) and not hud.after_flight(),
+			"«%s»" % goal_card)
 
+	# Как Mission.win(): цели и подсказка главы сняты. Сам win() сценарий не зовёт — тот пишет в
+	# профиль пройденную главу и звёзды.
+	m.goals = []
+	m.hint = ""
 	m.result = Mission.Result.WON
 	Game.set_state(Game.State.WON)
 	await wait(1.8)
@@ -62,11 +74,38 @@ func run() -> void:
 	ok("«Остаться на планете» — котик снова в мире, экран закрыт", not es.visible and Game.state == Game.State.PLAYING,
 			"экран %s, состояние %d" % [str(es.visible), Game.state])
 	ok("экран закрыт — лента снова рисуется", hides and not hud.under_end_screen())
+	# Целей у главы больше нет: карточка не пустеет, а говорит, что дальше (#1572).
+	await wait(0.3)
+	ok("после «Остаться» карточка не пустая: ведёт в свободную игру", hud.after_flight()
+			and String(hud.card_text) == tr(HUD.CARD_AFTER_FLIGHT), "«%s»" % hud.card_text)
+	ok("в ленте — что все главы пройдены и что дальше", note_has("Все главы пройдены! Дальше — свободная игра"), _notes())
+	var was_touch: bool = UI.touch_on
+	UI.touch_on = true
+	ok("на телефоне полоса цели — те же слова, без номера этапа", hud._card_line_text() == tr(HUD.CARD_AFTER_FLIGHT),
+			"«%s»" % hud._card_line_text())
+	UI.touch_on = was_touch
+	ok("слов в карточке не больше, чем она вмещает", HUD.CARD_AFTER_FLIGHT.split(" ", false).size() <= HUD.CARD_WORDS)
+	# Карточка режет текст по словам уже после перевода: длинный перевод остался бы без конца.
+	var long: Array = []
+	for lang in ["en", "es", "pt", "id", "tr"]:
+		Tr.set_language(String(lang), false)
+		var shown: String = tr(HUD.CARD_AFTER_FLIGHT)
+		if shown == HUD.CARD_AFTER_FLIGHT or shown.split(" ", false).size() > HUD.CARD_WORDS:
+			long.append("%s: «%s»" % [lang, shown])
+	Tr.set_language(Tr.SOURCE, false)
+	ok("и в переводах на пять языков — тоже", long.is_empty(), "; ".join(long))
 	finish()
 
 
 func _count_restart() -> void:
 	_restarts += 1
+
+
+func _notes() -> String:
+	var out: PackedStringArray = PackedStringArray()
+	for n in UI.hud.notes:
+		out.append(String(n.get("text", "")))
+	return " | ".join(out)
 
 
 ## Тап пальцем по экрану итога в его координатах — как приходит с телефона.

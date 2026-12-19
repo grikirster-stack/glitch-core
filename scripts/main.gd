@@ -546,6 +546,9 @@ func _stay_on_planet() -> void:
 	if Game.state == Game.State.WON and Game.first_flight() and Game.mission.id == "post_snow" and not Net.is_online():
 		Game.set_state(Game.State.PLAYING)
 		end_screen.hide_end()
+		# Целей у главы больше нет: говорим, что дальше, — теми же словами, что главное меню (#1572).
+		# Карточка «Сейчас» с этого мига ведёт туда же (HUD.after_flight).
+		Game.notify("Все главы пройдены! Дальше — свободная игра: она в меню.", Color(0.75, 1.0, 0.8))
 		return
 	if Game.state != Game.State.WON or hardcore or Game.in_mission():
 		return

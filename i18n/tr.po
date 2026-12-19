@@ -14281,6 +14281,10 @@ msgid "Время главы: %d:%02d"
 msgstr "Bölüm süresi: %d:%02d"
 
 #: scripts/main.gd
+msgid "Все главы пройдены! Дальше — свободная игра: она в меню."
+msgstr "Bütün bölümler tamam! Sırada serbest oyun: menüde."
+
+#: scripts/main.gd
 msgid "Выполнено заданий: %d из %d"
 msgstr "Tamamlanan görev: %d / %d"
 
@@ -16643,6 +16647,10 @@ msgid "Время суток [T]: идёт само → утро → день �
 msgstr "Günün saati [T]: kendi akar → sabah → gündüz → gece"
 
 #: scripts/ui/hud.gd
+msgid "Все главы пройдены! Esc — меню"
+msgstr "Bütün bölümler tamam! Esc — menü"
+
+#: scripts/ui/hud.gd
 msgid "Выбери грядку · %s у стены"
 msgstr "Tarhı seç · duvarın yanında %s"
 
@@ -16673,6 +16681,10 @@ msgstr "Gondol gidiyor… zıpla — dışarı atla"
 #: scripts/ui/hud.gd
 msgid "Грядка растёт под белым лучом"
 msgstr "Tarh beyaz ışın altında büyür"
+
+#: scripts/ui/hud.gd
+msgid "Дальше — свободная игра в меню"
+msgstr "Sırada: menüde Serbest Oyun"
 
 #: scripts/ui/hud.gd
 msgid "Дальше: дождись суток. Или закрой вторую дверь."
