@@ -11815,6 +11815,10 @@ msgid "Фонарик-цветок светит: %s. Возьми в лапу д
 msgstr "Lampu bunga menyala: %s. Pegang kelopak lain dan tekan E untuk ganti warna."
 
 #: scripts/machines/keeper_post.gd
+msgid "%s берёт блоки из ничьего сундука: это хозяйство давно стало общим"
+msgstr "%s mengambil balok dari peti milik bersama: kebun itu sudah lama jadi milik bersama"
+
+#: scripts/machines/keeper_post.gd
 msgid "%s добывает блоки сам: копает в своей шахте. Выкопано блоков: %d"
 msgstr "%s mencari balok sendiri: menggali di tambangnya. Balok digali: %d"
 
@@ -11918,6 +11922,10 @@ msgstr "Ini papan nama: di sini tinggal %s"
 #: scripts/machines/keeper_post.gd
 msgid "Эту табличку не забрать"
 msgstr "Papan ini tak bisa diambil"
+
+#: scripts/machines/keeper_post.gd
+msgid "берёт блоки из ничьего сундука"
+msgstr "mengambil balok dari peti milik bersama"
 
 #: scripts/machines/keeper_post.gd
 msgid "ждёт блоки: нужных в сундуке нет"
@@ -22237,6 +22245,10 @@ msgid "Блоков не хватает, а таких мне самому не 
 msgstr "Baloknya kurang, dan yang begini tak bisa kudapat sendiri."
 
 #: scripts/world/keeper_rules.gd
+msgid "В ничьем сундуке есть то, что мне нужно. Схожу заберу."
+msgstr "Di peti milik bersama ada yang kubutuhkan. Aku ambil dulu."
+
+#: scripts/world/keeper_rules.gd
 msgid "В старой шахте такой породы больше нет. Копаю новую рядом."
 msgstr "Batu jenis ini sudah habis di tambang lama. Aku gali yang baru di sebelahnya."
 
@@ -22311,6 +22323,10 @@ msgstr "Segera kukembalikan seperti semula."
 #: scripts/world/keeper_rules.gd
 msgid "Смотри, {nick}, какую нашивку я вышил!"
 msgstr "Lihat, {nick}, lencana yang kusulam!"
+
+#: scripts/world/keeper_rules.gd
+msgid "Хозяина той фермы давно нет, она теперь общая. Возьму блоки из её сундука."
+msgstr "Pemilik kebun itu sudah lama tidak datang, sekarang jadi milik bersama. Aku ambil balok dari petinya."
 
 #: scripts/world/keeper_rules.gd
 msgid "новую штуку"
