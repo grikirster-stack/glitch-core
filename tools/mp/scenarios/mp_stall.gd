@@ -39,11 +39,14 @@ func run_host() -> void:
 	var stall: Stall = World.machines.get(stall_c) as Stall
 	var chest: Chest = World.machines.get(chest_c) as Chest
 	stall.stamp(p0)
-	stall._next_t = 999.0
 	await wait(0.8)
 	ok("хост: прилавок клиента открыт — хозяин рядом, план на день составлен", stall.is_owner(p0)
 			and stall.why == Stall.Why.OPEN and (Farm.state(uid)["plan"] as Array).size() == Balance.STALL_DAY,
 			"why %d" % stall.why)
+	# Своих покупателей прилавок не зовёт — их ведёт сценарий. Ставим после того, как прилавок
+	# составил план дня: составляя его, он заводит часы первого покупателя заново (сид 4242:
+	# на них пришёл третий покупатель, и очередь у клиента не разошлась).
+	stall._next_t = 999.0
 	share_put("plan", {"stall": [stall_c.x, stall_c.y]})
 	await barrier("plan")
 

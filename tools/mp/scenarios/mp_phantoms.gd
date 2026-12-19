@@ -290,8 +290,12 @@ func run_client(i: int) -> void:
 	await barrier("faced")
 	await barrier("frozen")
 	if i == 1:
-		var dop: Phantom = _puppet_doppel()
-		ok("c1: у марионетки двойника флаг «замер»", dop != null and dop.frozen)
+		# Флаг едет строкой фантомов в следующем такте хоста: ждём его, а не читаем сразу после
+		# барьера (сид 4242: строка ещё не пришла, хотя у хоста двойник уже замер).
+		var froze: bool = await wait_until(func() -> bool:
+			var d: Phantom = _puppet_doppel()
+			return d != null and d.frozen, 3.0)
+		ok("c1: у марионетки двойника флаг «замер»", froze)
 		UI.journal.visible = true       # окно открыто — бит BIT_WINDOW во вводе
 		await wait(0.2)
 	await barrier("window")

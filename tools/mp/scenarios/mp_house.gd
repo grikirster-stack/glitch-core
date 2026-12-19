@@ -33,6 +33,20 @@ func _door_spot(home: VillageHouse) -> Vector2:
 	return home.door_pos() + Vector2(0.0, 5.0)
 
 
+## Точка вдали от всех домиков: ни одной двери ближе 600 px. Прежде брали 900 px вправо от
+## двери — в деревне там стоит соседний домик (сид 4242). INF — такой точки нет.
+func _far_from_doors(door: Vector2) -> Vector2:
+	for dx in [900.0, -900.0, 1500.0, -1500.0, 2200.0, -2200.0, 3000.0, -3000.0]:
+		var p: Vector2 = door + Vector2(float(dx), 0.0)
+		var clear: bool = true
+		for h in World.village_houses:
+			if is_instance_valid(h) and (h as VillageHouse).door_pos().distance_to(p) < 600.0:
+				clear = false
+		if clear:
+			return p
+	return Vector2.INF
+
+
 ## Хост: звёздочка ниндзя летит в героя p с двух клеток — по его высоте.
 func _throw_at(p: Player) -> void:
 	var from: Vector2 = p.global_position + Vector2(-26.0, -2.0)
@@ -92,8 +106,9 @@ func run_host() -> void:
 	_throw_at(p0)
 	await wait(1.5)
 	ok("хост: та же звёздочка по тому же месту — урона нет", is_equal_approx(p0.hp, hp0), "hp %.0f → %.0f" % [hp0, p0.hp])
-	ok("хост: слово «я в гостях» вдали от домиков не принимается",
-			not NetPlayers.indoor_spot(door + Vector2(900.0, 0.0)) and NetPlayers.indoor_spot(p0.global_position))
+	var far: Vector2 = _far_from_doors(door)
+	ok("хост: слово «я в гостях» вдали от домиков не принимается", far.is_finite()
+			and not NetPlayers.indoor_spot(far) and NetPlayers.indoor_spot(p0.global_position), str(far))
 	await barrier("seen_out", -1, 40.0)
 
 	# --- 3. Клиент 1 входит в тот же домик.
