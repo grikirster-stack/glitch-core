@@ -205,6 +205,7 @@ const CI_SECONDS: Dictionary = {
 	"rainbow_cat": 5,
 	"pharos_red": 5,
 	"playtest_record": 5,
+	"chapter_feed_quiet": 6,
 	"play_diary": 20,
 	"server_diary": 8,
 	"burrower_digs_dirt": 5,
@@ -1631,6 +1632,12 @@ const REGISTRY: Dictionary = {
 		"title": "запись прогона и звёзды",
 		"timeout_ms": 120000,
 		"desc": "PlaytestLog пишет цель, простой ≥ 20 с, гибель и итог; звёзды главы и лучшее в профиле",
+	},
+	"chapter_feed_quiet": {
+		"file": "chapter_feed_quiet.gd",
+		"title": "лента в главе — у главы: таблички мира и итог дня молчат (#1483)",
+		"timeout_ms": 60000,
+		"desc": "глава: табличка мира рядом — название видно, строки в ленте нет; итог дня в ленту не идёт; свободная игра после главы — та же табличка при подходе говорит",
 	},
 	"play_diary": {
 		"file": "play_diary.gd",
