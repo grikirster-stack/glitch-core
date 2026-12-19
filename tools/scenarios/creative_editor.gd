@@ -156,8 +156,9 @@ func _open() -> void:
 			not UI.hud.visible and UI.editor.visible and UI.editor.editor == ed)
 	ok("мир котика не замечает: целью он не бывает, клавиш не слышит", not player.net_targetable()
 			and not player._key(KEY_E) and UI.eye().distance_to(ed.cam_pos) < 2.0)
-	# Далеко от лагеря, над землёй: там рисуем.
-	var x0: int = clampi(World.beacon_cell.x + 70, 24, World.W - 60)
+	# Далеко от лагеря, над землёй и в стороне от Мурграда: там рисуем (на сиде 777 деревня
+	# с фонтаном стояла в 70 клетках от лагеря — и семечко у фонтана не сажалось).
+	var x0: int = _free_x0()
 	org = Vector2i(x0, maxi(8, World.surface[x0] - 26))
 	clear_box(org - Vector2i(2, 2), 44, 24)
 	for m in World.machines.keys():
@@ -167,6 +168,18 @@ func _open() -> void:
 	for p in World.plants:
 		if is_instance_valid(p) and absi(World.world_to_cell((p as Plant).global_position).x - org.x - 20) < 30:
 			(p as Plant).alive = false
+
+
+## Начало площадки для рисования: в 70 клетках от лагеря, а там Мурград — дальше, по другую
+## сторону лагеря и ещё дальше. Площадка — 44 клетки вправо от начала.
+func _free_x0() -> int:
+	for off in [70, -116, 130, -176, 190]:
+		var x0: int = clampi(World.beacon_cell.x + int(off), 24, World.W - 60)
+		var vc: Vector2i = World.village_cell
+		var span: int = World.VILLAGE_HALF + 3
+		if vc.x < 0 or x0 + 42 < vc.x - span or x0 - 2 > vc.x + span:
+			return x0
+	return clampi(World.beacon_cell.x + 70, 24, World.W - 60)
 
 
 # ------------------------------------------------------------------ КАМЕРА

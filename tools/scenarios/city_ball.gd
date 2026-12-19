@@ -602,8 +602,14 @@ func _ball_at(k: int) -> void:
 
 
 ## Ровный карниз дома над улицей: шириной от четырёх клеток, выше улицы на пять клеток и
-## больше. Две точки [левая, правая] в мире; нет такого — пусто.
+## больше, и над его серединой до места, откуда падает герой, — ни другого уступа, ни блока.
+## Две точки [левая, правая] в мире; нет такого — пусто. (На сиде 777 над первым таким
+## карнизом шёл ещё один уступ — мячик садился на него и до карниза не долетал.)
 func _cornice() -> PackedVector2Array:
+	var all: Array = []
+	for h in World.village_houses:
+		if h is VillageHouse and is_instance_valid(h):
+			all.append_array((h as VillageHouse).ledges())
 	for h in World.village_houses:
 		var house: VillageHouse = h as VillageHouse
 		if house == null or not is_instance_valid(house):
@@ -612,9 +618,36 @@ func _cornice() -> PackedVector2Array:
 			var line: PackedVector2Array = l
 			if line.size() != 2 or absf(line[0].y - line[1].y) > 0.5 or line[1].x - line[0].x < 64.0:
 				continue
-			if house.floor_left.y - line[0].y >= 80.0:
+			if house.floor_left.y - line[0].y >= 80.0 and _clear_above(line, all):
 				return line
 	return PackedVector2Array()
+
+
+## Над серединой уступа line на DROP_CLEAR px — ни другого уступа (all — уступы всех домов),
+## ни блока: туда ставят героя, и падает он на этот уступ, а не на соседний.
+const DROP_CLEAR: float = 56.0
+
+
+func _clear_above(line: PackedVector2Array, all: Array) -> bool:
+	var x: float = (line[0].x + line[1].x) * 0.5
+	var top: float = line[0].y
+	var half: float = Player.SIZE.x * 0.5
+	if World.rect_solid(Rect2(x - half, top - DROP_CLEAR, 2.0 * half, DROP_CLEAR - 1.0)):
+		return false
+	for other in all:
+		var pts: PackedVector2Array = other
+		if pts == line:
+			continue
+		for k in pts.size() - 1:
+			var a: Vector2 = pts[k]
+			var b: Vector2 = pts[k + 1]
+			if x < minf(a.x, b.x) - half or x > maxf(a.x, b.x) + half:
+				continue
+			var t: float = 0.0 if is_equal_approx(a.x, b.x) else clampf((x - a.x) / (b.x - a.x), 0.0, 1.0)
+			var y: float = lerpf(a.y, b.y, t)
+			if y < top - 0.5 and y > top - DROP_CLEAR:
+				return false
+	return true
 
 
 ## Поднять героя так, чтобы ступни были в tiles клетках над полом зала, и отпустить.
