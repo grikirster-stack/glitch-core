@@ -1,6 +1,7 @@
 extends Node2D
-## Здания глав «Первого рейса» за клетками мира. Глава 3 — ангар у площадки погрузки, а в нём
-## котолёт с открытым люком трюма, пока его грузят (#1497).
+## Здания глав «Первого рейса» за клетками мира. Глава 1 — вышка над площадкой «Посмотри с
+## вышки» и ива у тихой заводи (#1506). Глава 3 — ангар у площадки погрузки, а в нём котолёт с
+## открытым люком трюма, пока его грузят (#1497).
 ## Здания главы 5 «Трое на перевале» (#1495): почта Снега — дом с двумя трубами и тремя
 ## окнами, как на открытке Уголька и в телескопе с маяка, — и старый маяк, заметённый до
 ## первого окна. Раньше станции стояли на голом снегу табличками: «Маяк светит!» — а маяка нет.
@@ -51,6 +52,14 @@ const HANGAR_BEAM := Color("#5a4f56")
 ## Ангар: ряды стен над полом и крыши над стенами (под ним расчищено 12 рядов воздуха).
 const HANGAR_WALL_ROWS := 8
 const HANGAR_ROOF_ROWS := 3
+## Вышка главы 1: ноги, раскосы и крыша на столбиках, px.
+const TOWER_WOOD := Color("#7a5644")
+const TOWER_ROOF := Color("#9e5a52")
+const WATCH_ROOF_H := 44.0
+## Ива у заводи: ствол, ветки.
+const WILLOW_BARK := Color("#6b4f3f")
+const WILLOW_LEAF := Color("#8fbf6a")
+const WILLOW_LEAF_DARK := Color("#6f9e52")
 
 
 func _ready() -> void:
@@ -60,7 +69,7 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	age += dt
-	if active() or hangar_active():
+	if active() or hangar_active() or village_active():
 		queue_redraw()
 
 
@@ -164,13 +173,104 @@ func hangar_ship_foot() -> Vector2:
 	return Vector2(float(pad.x * World.TILE) + float(World.TILE) * 0.5, float((pad.y + 1) * World.TILE))
 
 
+## Глава 1: вышка у станции «roof» и ива у станции «creek».
+func village_active() -> bool:
+	return mission != null and is_instance_valid(mission) and int(mission.chapter) == 1 \
+			and mission.positions.has("roof") and mission.positions.has("creek")
+
+
+## Вышка в px мира: от крыши над площадкой станции «roof» до земли под ней; ширина — площадка.
+func watchtower_rect() -> Rect2:
+	var c: Vector2i = mission.positions["roof"]
+	var ground: int = c.y + 2
+	while ground < World.H - 1 and not World.is_solid_cell(Vector2i(c.x, ground)):
+		ground += 1
+	var floor_y: float = float((c.y + 1) * World.TILE)
+	var top: float = floor_y - WATCH_ROOF_H - 14.0
+	return Rect2(float((c.x - 1) * World.TILE), top, float(3 * World.TILE), float((ground + 1) * World.TILE) - top)
+
+
+## Карниз крыши вышки, px мира: над головой котика на площадке.
+func watch_eave_y() -> float:
+	var c: Vector2i = mission.positions["roof"]
+	return float((c.y + 1) * World.TILE) - WATCH_ROOF_H
+
+
+## Ива у заводи: прямоугольник кроны в px мира — ветки свисают над станцией «creek».
+func willow_rect() -> Rect2:
+	var c: Vector2i = mission.positions["creek"]
+	var foot: Vector2 = Vector2(float(c.x * World.TILE) + float(World.TILE) * 0.5, float((c.y + 1) * World.TILE))
+	return Rect2(foot.x - 62.0, foot.y - 96.0, 92.0, 60.0)
+
+
 func _draw() -> void:
+	if village_active():
+		_draw_watchtower()
+		_draw_willow()
 	if hangar_active():
 		_draw_hangar()
 	if not active():
 		return
 	_draw_tower()
 	_draw_post()
+
+
+func _draw_watchtower() -> void:
+	var r: Rect2 = watchtower_rect()
+	var c: Vector2i = mission.positions["roof"]
+	var floor_y: float = float((c.y + 1) * World.TILE)
+	var under: float = floor_y + float(World.TILE)
+	var left: float = r.position.x + 4.0
+	var right: float = r.end.x - 4.0
+	# Ноги чуть врастопырку, между ними раскосы крест-накрест.
+	var foot_l: float = left - 6.0
+	var foot_r: float = right + 6.0
+	draw_line(Vector2(left, under), Vector2(foot_l, r.end.y), TOWER_WOOD, 4.0)
+	draw_line(Vector2(right, under), Vector2(foot_r, r.end.y), TOWER_WOOD, 4.0)
+	var y: float = under
+	while y + 28.0 < r.end.y:
+		var k0: float = (y - under) / maxf(1.0, r.end.y - under)
+		var k1: float = (y + 28.0 - under) / maxf(1.0, r.end.y - under)
+		var l0: float = lerpf(left, foot_l, k0)
+		var r0: float = lerpf(right, foot_r, k0)
+		var l1: float = lerpf(left, foot_l, k1)
+		var r1: float = lerpf(right, foot_r, k1)
+		draw_line(Vector2(l0, y), Vector2(r1, y + 28.0), TOWER_WOOD, 2.0)
+		draw_line(Vector2(r0, y), Vector2(l1, y + 28.0), TOWER_WOOD, 2.0)
+		draw_line(Vector2(l1, y + 28.0), Vector2(r1, y + 28.0), TOWER_WOOD, 2.0)
+		y += 28.0
+	# Крыша на двух столбиках над площадкой: котик стоит под ней.
+	var eave: float = floor_y - WATCH_ROOF_H
+	draw_line(Vector2(left, floor_y), Vector2(left, eave), TOWER_WOOD, 3.0)
+	draw_line(Vector2(right, floor_y), Vector2(right, eave), TOWER_WOOD, 3.0)
+	draw_colored_polygon(PackedVector2Array([Vector2(left - 10.0, eave + 2.0), Vector2((left + right) * 0.5, r.position.y),
+			Vector2(right + 10.0, eave + 2.0)]), TOWER_ROOF)
+	draw_line(Vector2(left - 10.0, eave + 2.0), Vector2(right + 10.0, eave + 2.0), TOWER_WOOD, 2.0)
+	# Перила с дальней стороны площадки.
+	draw_line(Vector2(left, floor_y - 12.0), Vector2(right, floor_y - 12.0), TOWER_WOOD, 2.0)
+
+
+func _draw_willow() -> void:
+	var crown: Rect2 = willow_rect()
+	var c: Vector2i = mission.positions["creek"]
+	var foot_y: float = float((c.y + 1) * World.TILE)
+	var trunk_x: float = crown.position.x + 18.0   # ствол левее станции, ветки — над ней
+	# Ствол с изгибом к станции.
+	draw_colored_polygon(PackedVector2Array([Vector2(trunk_x - 6.0, foot_y), Vector2(trunk_x + 6.0, foot_y),
+			Vector2(trunk_x + 10.0, crown.position.y + 12.0), Vector2(trunk_x, crown.position.y + 10.0)]), WILLOW_BARK)
+	# Крона и свисающие ветки над станцией — колышутся.
+	draw_circle(Vector2(trunk_x + 6.0, crown.position.y + 6.0), 22.0, WILLOW_LEAF_DARK)
+	draw_circle(Vector2(trunk_x + 34.0, crown.position.y + 10.0), 22.0, WILLOW_LEAF)
+	draw_circle(Vector2(trunk_x + 58.0, crown.position.y + 14.0), 18.0, WILLOW_LEAF_DARK)
+	var x: float = crown.position.x + 2.0
+	var i: int = 0
+	while x < crown.end.x - 4.0:
+		var sway: float = sin(age * 1.3 + float(i) * 0.7) * 2.0
+		var length: float = crown.size.y - 8.0 - float((i * 7) % 18)
+		var col: Color = WILLOW_LEAF if i % 2 == 0 else WILLOW_LEAF_DARK
+		draw_line(Vector2(x, crown.position.y + 10.0), Vector2(x + sway, crown.position.y + 10.0 + length), col, 3.0)
+		x += 6.0
+		i += 1
 
 
 func _draw_hangar() -> void:

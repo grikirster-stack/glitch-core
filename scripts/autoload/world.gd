@@ -6266,6 +6266,13 @@ const VILLAGE_SKY_STAR: int = 13
 ## Пещера: пол под самой низкой травой над ней (пробуем глубины по очереди: руины и
 ## вентиляции не задеваем); высота свода (двухэтажный дом с крышей).
 const VILLAGE_DEEP_TRIES: Array[int] = [36, 44, 52, 60, 30, 68]
+## Сдвиги пещеры от мест-кандидатов, клеток: сначала все кандидаты как есть (где место было,
+## пещера там же), потом со сдвигом в обе стороны. Без сдвигов руины и вентиляции закрывали
+## все места в каждом восьмом мире луга, и деревня, которой выпала глубина, молча вставала
+## на траву (сид 777).
+const VILLAGE_DEEP_SHIFTS: Array[int] = [0, 24, -24, 48, -48]
+## Нигде не вышло и так — те же места на глубинах между VILLAGE_DEEP_TRIES через столько клеток.
+const VILLAGE_DEEP_STEP: int = 2
 const VILLAGE_CAVE_H: int = 16
 ## Таблички «Мурград →» по траве от лагеря: шаг, клеток.
 const VILLAGE_SIGN_STEP: int = 36
@@ -6648,31 +6655,55 @@ func _village_sky_site() -> Vector2i:
 
 ## Пещера глубоко: пол на VILLAGE_DEEP… ниже самой низкой травы, выше лавы. Пещера с
 ## норой не задевает руины и вентиляции (из вентиляции лезут фантомы — не в деревню):
-## глубина подбирается из VILLAGE_DEEP_TRIES. (-1, -1) — места нет.
+## глубина подбирается из VILLAGE_DEEP_TRIES. Мешают ей на местах кандидатов — те же места
+## со сдвигом VILLAGE_DEEP_SHIFTS. (-1, -1) — места нет.
 func _village_deep_site() -> Vector2i:
-	for cx in _village_hide_candidates():
-		var hi: int = 0
-		for x in range(cx - VILLAGE_HALF - 3, cx + VILLAGE_HALF + 4):
-			hi = maxi(hi, surface[x])
-		for deep in VILLAGE_DEEP_TRIES:
-			var floor_y: int = hi + int(deep)
-			var bottom: int = floor_y + int(VILLAGE_BURROW[2]) + 4
-			if bottom >= 124:
-				continue
-			var top: int = floor_y - VILLAGE_CAVE_H - 4
-			var blocked: bool = false
-			for rc in ruin_caches:
-				var rf: int = int(rc.get("floor", -999))
-				if absi(int(rc.get("cx", -999)) - cx) <= VILLAGE_HALF + 12 and rf >= top - 1 \
-						and rf - RUIN_ROOM_H - 2 <= bottom:
-					blocked = true
-					break
-			for v in vents:
-				if not blocked and absi(v.x - cx) <= VILLAGE_HALF + 4 and v.y >= top - 3 and v.y <= bottom + 3:
-					blocked = true
-			if not blocked:
-				return Vector2i(cx, floor_y)
+	var near: int = W
+	for off in VILLAGE_HIDE_OFFSETS:
+		near = mini(near, absi(int(off)))
+	# Глубины VILLAGE_DEEP_TRIES, потом — все от первой до последней через VILLAGE_DEEP_STEP.
+	var fine: Array[int] = []
+	for deep in range(VILLAGE_DEEP_TRIES.min(), VILLAGE_DEEP_TRIES.max() + 1, VILLAGE_DEEP_STEP):
+		if not VILLAGE_DEEP_TRIES.has(deep):
+			fine.append(deep)
+	for depths in [VILLAGE_DEEP_TRIES, fine]:
+		for shift in VILLAGE_DEEP_SHIFTS:
+			for c0 in _village_hide_candidates():
+				var cx: int = c0 + int(shift)
+				# Сдвинутая пещера — тоже не ближе к лагерю, чем самый близкий кандидат, и в мире.
+				if shift != 0 and (absi(cx - W / 2) < near or cx - VILLAGE_HALF - 4 < 4 or cx + VILLAGE_HALF + 4 > W - 5):
+					continue
+				var floor_y: int = _village_deep_floor(cx, depths)
+				if floor_y >= 0:
+					return Vector2i(cx, floor_y)
 	return Vector2i(-1, -1)
+
+
+## Пол пещеры с серединой cx: первая глубина из depths, где пещера с норой выше лавы и не
+## задевает руины и вентиляции (−1 — такой нет).
+func _village_deep_floor(cx: int, depths: Array) -> int:
+	var hi: int = 0
+	for x in range(cx - VILLAGE_HALF - 3, cx + VILLAGE_HALF + 4):
+		hi = maxi(hi, surface[x])
+	for deep in depths:
+		var floor_y: int = hi + int(deep)
+		var bottom: int = floor_y + int(VILLAGE_BURROW[2]) + 4
+		if bottom >= 124:
+			continue
+		var top: int = floor_y - VILLAGE_CAVE_H - 4
+		var blocked: bool = false
+		for rc in ruin_caches:
+			var rf: int = int(rc.get("floor", -999))
+			if absi(int(rc.get("cx", -999)) - cx) <= VILLAGE_HALF + 12 and rf >= top - 1 \
+					and rf - RUIN_ROOM_H - 2 <= bottom:
+				blocked = true
+				break
+		for v in vents:
+			if not blocked and absi(v.x - cx) <= VILLAGE_HALF + 4 and v.y >= top - 3 and v.y <= bottom + 3:
+				blocked = true
+		if not blocked:
+			return floor_y
+	return -1
 
 
 ## Летучий остров деревни: дёрн, земля, каменная толща (в ней — нора разведчика), к

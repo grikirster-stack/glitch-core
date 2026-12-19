@@ -9,7 +9,9 @@ extends ScenarioBase
 ##    «↓ глубоко»; подсказка в начале говорит и «вверх/вниз»;
 ##  * «горячо-холодно»: ближе 60 клеток — «Слышно мурчание», ближе 30 — «Совсем рядом»;
 ##  * значок деревни на миникарте — только когда её место открыто;
-##  * по сиду в разных мирах встречаются все три места; сид кампании — на траве.
+##  * по сиду в разных мирах встречаются все три места; сид кампании — на траве;
+##  * пещера находит место и там, где на местах-кандидатах мешают руины и вентиляции (сиды 777
+##    и 5239: раньше деревня там молча вставала на траву).
 
 var _seed0: int = 0
 
@@ -23,6 +25,7 @@ func run() -> void:
 		_make(mode)
 		await wait(0.3)
 		await _check(mode)
+	_hard_deep()
 	World.village_force = World.V_SURFACE
 	Game.warmth_in_scenario = false
 	_make(World.V_SURFACE)
@@ -43,6 +46,23 @@ func _mode_spread() -> void:
 	World.world_seed = keep_seed
 	ok("по сиду встречаются трава, небо и глубина", seen.size() == 3, str(seen.keys()))
 	ok("сид кампании — на траве (главы строятся у деревни)", campaign == World.V_SURFACE)
+
+
+## Сиды, где пещере мешали руины и вентиляции на всех местах-кандидатах: теперь её место —
+## со сдвигом или на промежуточной глубине (World.VILLAGE_DEEP_SHIFTS, VILLAGE_DEEP_STEP).
+func _hard_deep() -> void:
+	var got: Array = []
+	for s in [777, 5239]:
+		World.village_force = World.V_DEEP
+		World.biome = Biomes.MEADOW
+		if World.tilemap:
+			World.tilemap.clear()
+		World.generate(s)
+		got.append("%d: режим %d, клетка %s" % [s, World.village_mode, World.village_cell])
+		if World.village_mode != World.V_DEEP:
+			ok("пещера нашла место и там, где мешают руины и вентиляции", false, ", ".join(got))
+			return
+	ok("пещера нашла место и там, где мешают руины и вентиляции (сиды 777 и 5239)", true, ", ".join(got))
 
 
 func _make(mode: int) -> void:
