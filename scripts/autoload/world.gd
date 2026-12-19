@@ -9121,7 +9121,9 @@ func plant_specs() -> Array:
 		if not is_instance_valid(p):
 			out.append(["", 0, 0, -1.0, false])
 			continue
-		var c: Vector2i = world_to_cell((p as Plant).global_position)
+		# Клетка, где растение посадили: коровка-котик могла уйти оттуда (#1539) — место её мир
+		# посчитает заново, а запись о ней остаётся та же.
+		var c: Vector2i = world_to_cell((p as Plant).home_pos)
 		var row: Array = [(p as Plant).kind, c.x, c.y, (p as Plant).born, (p as Plant).alive]
 		var by: String = (p as Plant).by if (p as Plant).alive else ""
 		if (p as Plant).dna != 0 or by != "":
@@ -9144,7 +9146,7 @@ func apply_plant_specs(specs: Array) -> void:
 	var at_cell: Dictionary = {}
 	for i in plants.size():
 		if is_instance_valid(plants[i]):
-			var key: Vector2i = world_to_cell((plants[i] as Plant).global_position)
+			var key: Vector2i = world_to_cell((plants[i] as Plant).home_pos)
 			if not at_cell.has(key):
 				at_cell[key] = []
 			(at_cell[key] as Array).append(i)
@@ -9193,7 +9195,7 @@ func apply_plant_specs(specs: Array) -> void:
 		if taken.has(i) or not is_instance_valid(q) or (q as Plant).born >= 0.0 \
 				or not (Plant.LATE_KINDS.has((q as Plant).kind) or (q as Plant).late):
 			continue
-		var at: Vector2i = world_to_cell((q as Plant).global_position)
+		var at: Vector2i = world_to_cell((q as Plant).home_pos)
 		var room: bool = _plant_room(at) if (q as Plant).kind == "rubber" or (q as Plant).late else _small_plant_room(at)
 		# Яблоня двора у Большого дерева (ADR-012, этап Д3а) — только при дворе: в файле,
 		# записанном до него, клеток дерева нет.
@@ -9216,7 +9218,7 @@ static func spec_born(born: float) -> float:
 
 
 func _plant_is(p, kind: String, cell: Vector2i) -> bool:
-	return is_instance_valid(p) and (p as Plant).kind == kind and world_to_cell((p as Plant).global_position) == cell
+	return is_instance_valid(p) and (p as Plant).kind == kind and world_to_cell((p as Plant).home_pos) == cell
 
 
 func _add_plant(kind: String, x: int, ground: int) -> Plant:

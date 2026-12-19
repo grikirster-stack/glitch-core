@@ -12,6 +12,9 @@ extends SceneTree
 ## --flashlight — кадр «Фонарик-светлячок» (#1229): пещера глубоко под полянкой, герой с
 ## фонариком в лапе смотрит вправо — луч открывает туман и руду впереди
 ## (docs/img/shots/flashlight.png; снят с --zoom=2.5: при 4 луч длиннее кадра).
+## --sea-cow — кадр «Морская корова» (#1539): пруд на полянке, коровка-котик плавает на воде
+## и покачивается, вокруг рябь; слева на траве пасётся вторая, справа на берегу герой
+## (docs/img/shots/sea_cow.png).
 
 const HARD_LIMIT: float = 25.0
 ## Ровная полянка под кадр: столько клеток в ширину.
@@ -24,6 +27,7 @@ var _zoom: float = 4.0
 var _bakery: bool = false
 var _milk: bool = false
 var _flashlight: bool = false
+var _sea_cow: bool = false
 
 
 func _initialize() -> void:
@@ -40,8 +44,12 @@ func _initialize() -> void:
 			_milk = true
 		elif a == "--flashlight":
 			_flashlight = true
+		elif a == "--sea-cow":
+			_sea_cow = true
 	if _out == "" and _flashlight:
 		_out = "res://docs/img/shots/flashlight.png"
+	if _out == "" and _sea_cow:
+		_out = "res://docs/img/shots/sea_cow.png"
 	if _out == "":
 		_out = "res://docs/img/shots/milk.png" if _milk else ("res://docs/img/shots/bakery.png" if _bakery else "res://docs/img/shots/pie.png")
 	if DisplayServer.get_name() == "headless":
@@ -107,6 +115,9 @@ func _run() -> void:
 		return
 	if _flashlight:
 		await _flashlight_shot(world, game, x0, g)
+		return
+	if _sea_cow:
+		await _sea_cow_shot(world, game, x0, g)
 		return
 	# Слева направо: спелые колоски, срезанные (один колос), росток, гнездо со сторожем,
 	# герой, печка с сундуком.
@@ -343,3 +354,41 @@ func _frame(player: Node2D, at: Vector2) -> void:
 func _frames(n: int) -> void:
 	for i in n:
 		await process_frame
+
+
+## Кадр «Морская корова» (#1539): пруд в девять клеток на полянке, коровка-котик плавает на воде
+## (лапы под водой, рябь у боков), вторая пасётся на траве слева, герой — на правом берегу.
+func _sea_cow_shot(world: Node, game: Node, x0: int, g: int) -> void:
+	var left: int = x0 + 6
+	var right: int = x0 + 14
+	for x in range(left - 1, right + 2):
+		for y in range(g, g + 4):
+			var bank: bool = x < left or x > right or y == g + 3
+			world.set_tile(x, y, (IDs.T.GRASS if y == g else IDs.T.DIRT) if bank else IDs.T.AIR)
+	for x in range(left, right + 1):
+		for y in range(g, g + 3):
+			world.set_fluid(Vector2i(x, y), int(world.FLUID_MAX))
+	var swimmer = world._add_plant("cow", x0 + 10, g)
+	var grazer = world._add_plant("cow", x0 + 2, g)
+	game._ensure_flora()
+	game.flora[swimmer.index] = 1
+	game.flora[grazer.index] = 1
+	var player: Node2D = current_scene.get("player")
+	if player != null:
+		player.global_position = world.cell_to_world(Vector2i(x0 + 17, g - 1))
+		player.set("facing", -1)
+		player.set("look", Profile.DEFAULT_LOOK)
+		world.reveal_around(Vector2i(x0 + GLADE / 2, g), 40)
+		_frame(player, world.cell_to_world(Vector2i(x0 + 10, g - 3)))
+	var ui: Node = root.get_node_or_null("UI")
+	var hud: Node = ui.get("hud") if ui != null else null
+	if hud != null:
+		hud.visible = false
+	await _frames(90)
+	var img: Image = root.get_texture().get_image()
+	var path: String = ProjectSettings.globalize_path(_out)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var err: int = img.save_png(path)
+	print("pie_shot: %s (%d) %dx%d, плавает %s, на траве стоит %s" % [path, err, img.get_width(), img.get_height(),
+			str(swimmer.floating), str(not grazer.floating)])
+	quit(0 if err == OK and bool(swimmer.floating) and not bool(grazer.floating) else 1)
