@@ -201,6 +201,13 @@ const TOUCH_BALL_CAT: String = "Ты мячик — скачи! «Прыжок»
 const HINT_FOREST_POTION: String = "ПКМ — выпить зелье: полезешь белкой по ёлкам"   # i18n: таблица
 const TOUCH_FOREST_POTION: String = "Тапни — выпить зелье: полезешь белкой по ёлкам"   # i18n: таблица
 const HINT_SQUIRREL_HERO: String = "Ты белка — «вверх» у ёлки, и полезешь по стволу! Ещё %d с"   # i18n: таблица
+## Песчаное зелье в лапе и ящерица-песчанка (ADR-029 § 22): как пить, как нырнуть в песок, как в нём
+## плыть и сколько ещё; зелье кончилось в песке — выбираться.
+const HINT_SAND_POTION: String = "ПКМ — выпить зелье: поплывёшь ящеркой сквозь песок"   # i18n: таблица
+const TOUCH_SAND_POTION: String = "Тапни — выпить зелье: поплывёшь ящеркой сквозь песок"   # i18n: таблица
+const HINT_LIZARD_HERO: String = "Ты ящерица — «вниз» на песке, и нырнёшь в него! Ещё %d с"   # i18n: таблица
+const HINT_LIZARD_SAND: String = "Ты в песке — плыви куда хочешь; у поверхности прыжок — наверх. Ещё %d с"   # i18n: таблица
+const HINT_LIZARD_SANDED: String = "Зелье кончилось — выбирайся из песка!"   # i18n: таблица
 ## Зелье кончилось, а котику тут тесно (ADR-029, этап К2): мышка ждёт простора.
 const HINT_MOUSE_TIGHT: String = "Котику тут тесно: выберись на простор"   # i18n: таблица
 ## Ближе этого котик-ниндзя «рядом», px: чуть дальше, чем он держится от героя.
@@ -1391,6 +1398,11 @@ func _hint_for(_pos: Vector2) -> String:
 		# Белка (§ 21): то же — как лезть на ёлку и сколько ещё.
 		if place == "" and player.is_squirrel():
 			return tr(HINT_SQUIRREL_HERO) % ceili(player.squirrel_t)
+		# Ящерица (§ 22): как нырнуть в песок, а в песке — как плыть; срок вышел — выбираться.
+		if place == "" and player.is_lizard():
+			if player.lizard_sanded:
+				return tr(HINT_LIZARD_SANDED)
+			return tr(HINT_LIZARD_SAND if player.in_sand() else HINT_LIZARD_HERO) % ceili(player.lizard_t)
 		if place == "" and player.tired():
 			return tr(HINT_TIRED)
 		return place
@@ -1717,6 +1729,8 @@ func _place_hint() -> String:
 		return tr(TOUCH_CITY_POTION) if UI.touch_on else tr(HINT_CITY_POTION)
 	if not st.is_empty() and DB.item_place(st.id) == "wave:squirrel":
 		return tr(TOUCH_FOREST_POTION) if UI.touch_on else tr(HINT_FOREST_POTION)
+	if not st.is_empty() and DB.item_place(st.id) == "wave:lizard":
+		return tr(TOUCH_SAND_POTION) if UI.touch_on else tr(HINT_SAND_POTION)
 	if not st.is_empty() and DB.item_place(st.id).begins_with("wave:"):
 		return tr(TOUCH_FEATHER) if UI.touch_on else tr(HINT_FEATHER)
 	# Сачок в лапе: ночную птицу ловят взмахом по ней (ЛКМ, на телефоне — тап).

@@ -803,6 +803,14 @@ const SQUIRREL_GRIP: float = 8.0
 const SQUIRREL_JUMP_K: float = 1.15
 const SQUIRREL_SENSE_RADIUS: int = 48
 const SQUIRREL_SENSE_PERIOD: float = 0.5
+## Песчаное зелье Костяного края (ADR-029 § 22): POTION_TIME секунд котик — ящерица-песчанка. В
+## песке и песчанике она плывёт во все стороны со скоростью LIZARD_SAND_K шага котика:
+## 0,75 × 168 ≈ 126 px/с — быстрее, чем котик плывёт в воде (0,62). Раз в LIZARD_SENSE_PERIOD
+## секунд окаменелые кости (FOSSIL) в круге LIZARD_SENSE_RADIUS клеток проступают в тумане — как
+## руда у крота (MOLE_SENSE_RADIUS).
+const LIZARD_SAND_K: float = 0.75
+const LIZARD_SENSE_RADIUS: int = 16
+const LIZARD_SENSE_PERIOD: float = 0.5
 ## Склянка зелья для розыгрыша (ADR-029 § 19): брызги превращают героя, которого задели, на
 ## PRANK_TIME секунд — треть срока выпитого зелья: розыгрыш, а не наказание. Задели — склянка
 ## разбилась о него или не дальше PRANK_SPLASH px от его коробки.

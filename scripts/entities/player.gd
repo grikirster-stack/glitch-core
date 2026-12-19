@@ -261,6 +261,7 @@ func _physics_process(delta: float) -> void:
 		_snail_tick(delta)
 		_ball_tick(delta)
 		_squirrel_tick(delta)
+		_lizard_tick(delta)
 		_prank_tick()
 		_net_puppet_tick(delta)
 		_tick_firework_trail(delta)
@@ -281,6 +282,7 @@ func _physics_process(delta: float) -> void:
 	_snail_tick(dt)   # грибное зелье: сколько герой ещё улитка (§ 17)
 	_ball_tick(dt)   # городское зелье: сколько герой ещё мячик (§ 18)
 	_squirrel_tick(dt)   # лесное зелье: сколько герой ещё белка и что она замечает (§ 21)
+	_lizard_tick(dt)   # песчаное зелье: сколько герой ещё ящерица и какие кости она чует (§ 22)
 	_prank_tick()   # брызги склянки (§ 19): кончилось превращение — кончился и короткий срок
 	invuln = maxf(0.0, invuln - dt)
 	slash_cd = maxf(0.0, slash_cd - dt)
@@ -404,6 +406,13 @@ func _integrate(dt: float, sprint: bool) -> void:
 			_off_ledge()
 			_glide(dt, move_dir)
 			return
+
+	# Ящерица-песчанка (песчаное зелье, ADR-029 § 22): в песке и песчанике — своё движение.
+	if is_lizard() and _lizard_burrow(move_dir):
+		_off_ledge()
+		_sand_swim(dt, move_dir, jump_held, jump_fresh)
+		return
+	_lz_in = false
 
 	var target_speed: float = (SPRINT_SPEED if sprint else SPEED) * fatigue_work_k() * Skills.run_k(skills)
 	# На скате крыши скорость — вдоль ската: на крутой крыше котик идёт медленнее (ADR-026).
@@ -1072,6 +1081,10 @@ func net_form() -> int:
 		return FORM_SNAIL | short
 	if squirrel_t > 0.0:
 		return FORM_SQUIRREL | short
+	if lizard_t > 0.0:
+		return FORM_LIZARD | short
+	if lizard_sanded:
+		return FORM_SANDED
 	return FORM_BALL | short if ball_t > 0.0 else 0
 
 
@@ -1104,6 +1117,8 @@ func wave_kind() -> String:
 			return "ball"
 		"wave:squirrel":
 			return "squirrel"
+		"wave:lizard":
+			return "lizard"
 	return ""
 
 
@@ -1126,6 +1141,8 @@ func _wave_hand() -> void:
 			_drink_ball()
 		"squirrel":
 			_drink_squirrel()
+		"lizard":
+			_drink_lizard()
 
 
 ## Зелье, которое пьют (мышиное, зелья краёв), а не перо: на телефоне кнопка — «выпить».
@@ -1263,6 +1280,7 @@ func _net_apply_form(form: int) -> void:
 	var snail: bool = form == FORM_SNAIL
 	var ball: bool = form == FORM_BALL
 	var squirrel: bool = form == FORM_SQUIRREL
+	var lizard: bool = form == FORM_LIZARD or form == FORM_SANDED
 	if not fire and is_salamander():
 		salamander_reset()
 	if not ice and is_penguin():
@@ -1275,7 +1293,9 @@ func _net_apply_form(form: int) -> void:
 		ball_reset()
 	if not squirrel and is_squirrel():
 		squirrel_reset()
-	if (fire or ice or mole or snail or ball or squirrel) and is_mouse():
+	if not lizard and is_lizard():
+		lizard_reset()
+	if (fire or ice or mole or snail or ball or squirrel or lizard) and is_mouse():
 		mouse_reset()
 	if form == FORM_SALAMANDER and salamander_t <= 0.0:
 		salamander_begin(t)
@@ -1297,6 +1317,12 @@ func _net_apply_form(form: int) -> void:
 		ball_begin(t)
 	if squirrel and squirrel_t <= 0.0:
 		squirrel_begin(t)
+	if form == FORM_LIZARD and lizard_t <= 0.0:
+		lizard_begin(t)
+	elif form == FORM_SANDED and not lizard_sanded:
+		lizard_t = 0.0
+		lizard_sanded = true
+		queue_redraw()
 	if net_role == NetRole.PUPPET:
 		if form == FORM_MOUSE:
 			if mouse_t <= 0.0:
@@ -1308,7 +1334,7 @@ func _net_apply_form(form: int) -> void:
 		elif is_mouse():
 			mouse_reset()
 		return
-	if fire or ice or mole or snail or ball or squirrel:
+	if fire or ice or mole or snail or ball or squirrel or lizard:
 		return
 	match form:
 		FORM_MOUSE:
@@ -1417,10 +1443,10 @@ func transformed() -> bool:
 	return is_shaped() or land_formed()
 
 
-## Превращён зельем края (саламандра, пингвин, крот, белка): лапы работают, но второе зелье и
-## перо не идут.
+## Превращён зельем края (саламандра, пингвин, крот, белка, ящерица): лапы работают, но второе
+## зелье и перо не идут.
 func land_formed() -> bool:
-	return is_salamander() or is_penguin() or is_mole() or is_squirrel()
+	return is_salamander() or is_penguin() or is_mole() or is_squirrel() or is_lizard()
 
 
 ## Второе превращение не начнётся, пока не кончилось первое: сказать почему — значком того
@@ -1432,6 +1458,8 @@ func _two_forms() -> void:
 		_notify(TWO_FORMS, MOLE_COLOR, IDs.I.MOUNTAIN_POTION)
 	elif is_squirrel():
 		_notify(TWO_FORMS, SQUIRREL_COLOR, IDs.I.FOREST_POTION)
+	elif is_lizard():
+		_notify(TWO_FORMS, LIZARD_COLOR, IDs.I.SAND_POTION)
 	else:
 		_notify(TWO_FORMS, FIRE_COLOR, IDs.I.FIRE_POTION)
 
@@ -2600,6 +2628,228 @@ func _squirrel_arrow(to: Vector2, id: int, inner: Rect2, zoom: float) -> void:
 	_squirrel_icon(edge - dir * 14.0 * u, id, 20.0 * u)
 
 
+# --- Песчаное зелье Костяного края (ADR-029 § 22, этап К3): выпил — и полминуты ящерица-песчанка.
+## Сколько секунд герой ещё ящерица по зелью; 0 — срок вышел. Считает тот, кто считает героя;
+## владельцу и марионеткам — байт формы, остаток для мигания они ведут сами.
+var lizard_t: float = 0.0
+## Срок вышел, а герой в песке: он остаётся ящерицей без срока, пока не выберется, — котик в песке
+## застрял бы. Пока он в песке, плывёт как плыл, а без нажатий сам ползёт вверх. Ловушки нет.
+var lizard_sanded: bool = false
+## Сколько раз герой становился ящерицей и сколько раз нырял в песок (сценарии).
+var lizard_turns: int = 0
+var lizard_dives: int = 0
+## Сколько клеток с окаменелостями ящерица почуяла: за это зелье (слова в конце) и за всё время.
+var lizard_found: int = 0
+var lizard_found_all: int = 0
+var _lz_sense_t: float = 0.0
+## Ящерица плывёт в песке своим ходом (_sand_swim). Знает тот, кто двигает героя; хосту и
+## марионеткам хватает места (in_sand).
+var _lz_in: bool = false
+const LIZARD_COLOR: Color = Color(0.89, 0.72, 0.4)
+const LIZARD_GO: String = "Ты ящерица-песчанка! «Вниз» на песке — нырнёшь и поплывёшь сквозь песок и песчаник. Кости в породе видно издалека. Полминуты."   # i18n: таблица
+const LIZARD_SANDED: String = "Зелье кончилось в песке — выбирайся! Пока ты в песке, ты ящерица."   # i18n: таблица
+const LIZARD_FOUND: String = "Ящерица почуяла кости — клеток с окаменелостями на карте: %d."   # i18n: таблица
+## Форма героя в пакетах сети: FORM_LIZARD — ящерица по зелью, FORM_SANDED — без срока, в песке.
+const FORM_LIZARD: int = 10
+const FORM_SANDED: int = 11
+
+
+## Герой сейчас ящерица: по зелью или потому, что срок вышел в песке.
+func is_lizard() -> bool:
+	return lizard_t > 0.0 or lizard_sanded
+
+
+## Тело задевает песок или песчаник (стоять на песке — не задевать).
+func body_in_sand() -> bool:
+	return World.rect_in_sand(Rect2(global_position - body * 0.5, body))
+
+
+## Ящерица в песке: плывёт, падения нет.
+func in_sand() -> bool:
+	return is_lizard() and body_in_sand()
+
+
+## Макушка в песке: ящерица нырнула с головой.
+func head_in_sand() -> bool:
+	return World.is_sand_cell(World.world_to_cell(global_position + Vector2(0.0, -body.y * 0.4)))
+
+
+## Выпить песчаное зелье из лапы: зелье потрачено, герой — ящерица. Зовёт тот, кто считает героя.
+func _drink_lizard() -> void:
+	if dead or editing:
+		return
+	if transformed():
+		_two_forms()
+		return
+	_spend_hand()
+	lizard_begin()
+	_sfx_here("mine", -6.0, 1.3)
+	_notify(LIZARD_GO, LIZARD_COLOR, IDs.I.SAND_POTION)
+
+
+## Стать ящерицей на seconds секунд. Птичка, мышка, улитка, мячик и герой с другим зельем края ею не
+## становятся. Чуять кости — сразу.
+func lizard_begin(seconds: float = Balance.POTION_TIME) -> void:
+	if seconds <= 0.0 or is_shaped() or (land_formed() and not is_lizard()):
+		return
+	if not is_lizard():
+		lizard_turns += 1
+		lizard_found = 0
+	lizard_t = seconds
+	lizard_sanded = false
+	_lz_sense_t = 0.0
+	queue_redraw()
+
+
+## Срок вышел (или ящерица кончилась раньше: уснула, вошла в дом, села в гондолу). В песке —
+## выбираться ящерицей, на воздухе — сразу котик.
+func lizard_over() -> void:
+	if not is_lizard():
+		return
+	lizard_t = 0.0
+	lizard_sanded = not dead and body_in_sand() and not indoors()
+	queue_redraw()
+	if dead:
+		return
+	if lizard_sanded:
+		_notify(LIZARD_SANDED, LIZARD_COLOR, IDs.I.SAND_POTION)
+	else:
+		_lizard_out()
+
+
+## Ящерица стала котиком на воздухе: слова о конце зелья и о том, сколько костей почуяла.
+func _lizard_out() -> void:
+	_lz_in = false
+	_sfx_here("place", -12.0, 0.8)
+	_notify(POTION_OVER, LIZARD_COLOR, IDs.I.SAND_POTION)
+	if lizard_found > 0:
+		_notify(Tr.pack(LIZARD_FOUND, [lizard_found]), LIZARD_COLOR, IDs.I.SAND_POTION)
+
+
+## Сразу котик: погиб, ушёл в редактор карты, сценарий ставит героя заново.
+func lizard_reset() -> void:
+	lizard_t = 0.0
+	lizard_sanded = false
+	_lz_in = false
+	queue_redraw()
+
+
+## Кадр песчаного зелья. Кости у любого героя-ящерицы чует любой процесс — туман у всех общий, как у
+## крота. Срок ведёт тот, кто считает героя; владелец и марионетка только убавляют остаток для
+## рисунка — конец придёт байтом формы. Без срока ящерица ждёт воздуха: выбралась из песка — котик.
+func _lizard_tick(dt: float) -> void:
+	if not is_lizard():
+		return
+	_lz_sense_t -= dt
+	if _lz_sense_t <= 0.0:
+		_lz_sense_t = Balance.LIZARD_SENSE_PERIOD
+		_lizard_sense()
+	if net_role == NetRole.OWNER or net_role == NetRole.PUPPET:
+		if lizard_t > 0.0:
+			lizard_t = maxf(0.05, lizard_t - dt)
+		return
+	if lizard_sanded:
+		if dead or not body_in_sand():
+			lizard_sanded = false
+			queue_redraw()
+			if not dead:
+				_lizard_out()
+		return
+	lizard_t -= dt
+	# Уснула, погибла, села в гондолу, вошла в дом — ящерица кончилась раньше срока. Остаток — чуть
+	# больше нуля: lizard_over зовут, пока герой ещё ящерица.
+	if lizard_t <= 0.0 or dead or sleeping or riding >= 0 or net_ride or house != null or net_inside:
+		lizard_t = maxf(lizard_t, 0.01)
+		lizard_over()
+
+
+## Неразведанные окаменелые кости (FOSSIL) в круге Balance.LIZARD_SENSE_RADIUS проступают в тумане.
+## Песок и камень не открывает. Возвращает, сколько клеток открылось.
+func _lizard_sense() -> int:
+	if World.explored.is_empty() or indoors():
+		return 0
+	var c: Vector2i = World.world_to_cell(global_position)
+	var r: int = Balance.LIZARD_SENSE_RADIUS
+	var rr: int = r * r + r
+	var cells: Array = []
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			if dx * dx + dy * dy > rr:
+				continue
+			var cc: Vector2i = c + Vector2i(dx, dy)
+			if World.get_tile_v(cc) == IDs.T.FOSSIL and not World.is_explored(cc):
+				cells.append(cc)
+	var n: int = World.reveal_cells(cells)
+	if n <= 0:
+		return 0
+	lizard_found += n
+	lizard_found_all += n
+	if _net_view():
+		_sfx_self("pickup", -14.0, 1.2)
+	for k in mini(n, 4):
+		_chip_self(cells[k], LIZARD_COLOR)   # песчинки над первыми найденными костями
+	return n
+
+
+## Рисунок мигает между ящерицей и котиком: последние Balance.POTION_WARN секунд срока.
+func lizard_blinks() -> bool:
+	return lizard_t > 0.0 and lizard_t <= Balance.POTION_WARN and fmod(lizard_t, 0.3) < 0.15
+
+
+## Ящерица ныряет в песок или уже в нём: тело задевает песок, «вниз» стоя на песке или шаг в
+## песчаную стену (и низкий бугор — ящерица его не перепрыгивает, а проплывает).
+func _lizard_burrow(move_dir: float) -> bool:
+	if body_in_sand():
+		return true
+	if _stun > 0.0:
+		return false
+	var feet: float = global_position.y + body.y * 0.5
+	if on_ground and (_key(KEY_S) or _key(KEY_DOWN)) \
+			and World.is_sand_cell(World.world_to_cell(Vector2(global_position.x, feet + 2.0))):
+		return true
+	if absf(move_dir) > 0.01:
+		var side: float = global_position.x + signf(move_dir) * (body.x * 0.5 + 1.0)
+		return World.is_sand_cell(World.world_to_cell(Vector2(side, feet - 4.0)))
+	return false
+
+
+## Ящерица в песке плывёт во все стороны: вбок — A/D, «вверх» — W или прыжок, «вниз» — S; без
+## нажатий стоит, где была (срок вышел — сама ползёт вверх). Голова над песком — новый прыжок
+## выносит на поверхность. Песок и песчаник ей не стена; камень, земля и постройки — стена.
+func _sand_swim(dt: float, move_dir: float, up_held: bool, jump_fresh: bool) -> void:
+	if not _lz_in:
+		_lz_in = true
+		lizard_dives += 1
+		_sfx_self("mine", -12.0, 1.5)
+	var calm: bool = _stun > 0.0
+	var down: bool = not calm and (_key(KEY_S) or _key(KEY_DOWN))
+	var up: bool = not calm and up_held
+	var speed: float = SPEED * Balance.LIZARD_SAND_K
+	var target: Vector2 = Vector2(move_dir * speed, 0.0)
+	if up and not down:
+		target.y = -speed
+	elif down and not up:
+		target.y = speed
+	elif lizard_sanded:
+		target.y = -speed * 0.6
+	vel = vel.move_toward(target, ACCEL * dt)
+	if jump_fresh and not calm and not down and not head_in_sand():
+		vel.y = JUMP_VELOCITY * 0.85   # голова над песком — выскочить наверх
+	if absf(move_dir) > 0.01:
+		facing = 1 if move_dir > 0.0 else -1
+	var res: Dictionary = World.move_lizard(global_position, vel * dt, body)
+	global_position = res["position"]
+	if res["hit_x"]:
+		vel.x = 0.0
+	if res["hit_y"]:
+		vel.y = 0.0
+	on_ground = false
+	climbing = false
+	_coyote = 0.0
+	_jump_buffer = 0.0
+	in_hole = false
+
+
 # --- Розыгрыш: склянка зелья (ADR-029 § 19, этап К4) ------------------------------------
 ## Сколько раз этого героя облили зельем из склянки (сценарии).
 var pranks_got: int = 0
@@ -2610,7 +2860,7 @@ var prank_short: bool = false
 # i18n: таблица
 const PRANK_FORMS: Dictionary = {IDs.I.MOUSE_POTION: "мышка", IDs.I.FIRE_POTION: "саламандра",
 		IDs.I.ICE_POTION: "пингвин", IDs.I.MOUNTAIN_POTION: "крот", IDs.I.MUSHROOM_POTION: "улитка",
-		IDs.I.CITY_POTION: "мячик", IDs.I.FOREST_POTION: "белка"}
+		IDs.I.CITY_POTION: "мячик", IDs.I.FOREST_POTION: "белка", IDs.I.SAND_POTION: "ящерица"}
 const PRANK_GOT: String = "Розыгрыш от {nick}: брызги зелья — и ты {form} на {s} секунд!"   # i18n: таблица
 const PRANK_GOT_ANON: String = "Розыгрыш: брызги зелья — и ты {form} на {s} секунд!"   # i18n: таблица
 
@@ -2638,6 +2888,8 @@ func splashed(potion: int, by: Node2D) -> bool:
 			ball_begin(t)
 		IDs.I.FOREST_POTION:
 			squirrel_begin(t)
+		IDs.I.SAND_POTION:
+			lizard_begin(t)
 	if not transformed():
 		return false
 	prank_short = true
@@ -2652,7 +2904,7 @@ func splashed(potion: int, by: Node2D) -> bool:
 ## больше нет, следующее выпитое зелье — на полный.
 func _prank_tick() -> void:
 	if prank_short and not (mouse_t > 0.0 or salamander_t > 0.0 or penguin_t > 0.0 or mole_t > 0.0 \
-			or snail_t > 0.0 or ball_t > 0.0 or squirrel_t > 0.0):
+			or snail_t > 0.0 or ball_t > 0.0 or squirrel_t > 0.0 or lizard_t > 0.0):
 		prank_short = false
 
 
@@ -2680,6 +2932,7 @@ func set_editing(on: bool, at: Vector2 = Vector2.INF) -> void:
 		snail_reset()
 		ball_reset()
 		squirrel_reset()
+		lizard_reset()
 		set_flying(false)
 		if gliding:
 			_close_wings()
@@ -3610,7 +3863,7 @@ func _tick_fall() -> void:
 	var jumped: bool = _fall_prev.is_finite() and global_position.distance_to(_fall_prev) > 96.0
 	_fall_prev = global_position
 	if jumped or not _net_takes_damage() or indoors() or gliding or flying or climbing or _liana_hold or in_water() \
-			or riding >= 0 or net_ride:
+			or riding >= 0 or net_ride or in_sand():
 		_fall_from = INF
 		if on_ground:
 			_bounce_air = false
@@ -8341,6 +8594,7 @@ func _die() -> void:
 	snail_reset()   # и улиткой (§ 17)
 	ball_reset()   # и мячиком (§ 18)
 	squirrel_reset()   # и белкой (§ 21)
+	lizard_reset()   # и ящерицей (§ 22)
 	sleeping = false
 	sleep_bed = false
 	vel = Vector2.ZERO
@@ -8481,6 +8735,10 @@ func _draw() -> void:
 	# Белка (лесное зелье, § 21): на земле, на лапе ели, на стволе или в прыжке; перед концом мигает.
 	if is_squirrel() and not squirrel_blinks():
 		_draw_squirrel()
+		return
+	# Ящерица-песчанка (песчаное зелье, § 22): на песке или в нём; перед концом мигает.
+	if is_lizard() and not lizard_blinks():
+		_draw_lizard()
 		return
 	# Рисунок героя — шов Avatar (ADR-002 § 4.6): тот же для превью меню,
 	# товарищей по сети и двойника. Фигура уже отзеркалена по facing (body_layout).
@@ -8670,6 +8928,71 @@ func _draw_salamander() -> void:
 	# Бубенчик на шее — как у котика.
 	_mouse_px(1.0, y0 + 7.0, 2.0, 2.0, Color("#F2C230"))
 	_draw_mining_fx(Vector2(float(facing) * 6.0, y0 + 11.0))
+
+
+## Ящерица-песчанка (песчаное зелье, ADR-029 § 22): низкая песочная ящерка во всю длину, пятнышки на
+## спине — в окрасе котика, на шее — его бубенчик. В песке — сквозь песок: полупрозрачная, вокруг
+## клубятся песчинки. Рисунок — от хвоста к носу; зеркалит _mouse_px.
+func _draw_lizard() -> void:
+	var sunk: bool = body_in_sand()
+	if not sunk:
+		GroundShadow.draw(self, foot_point(), on_ground, 14.0)
+	var a: float = 0.55 if sunk else 1.0
+	var skin: Color = Color("#E2B866")
+	var shade: Color = Color("#B98A3E")
+	var belly: Color = Color("#F6E3B0")
+	var dark: Color = Color("#2A1E24")
+	var spot: Color = Avatar.cat_coat(look)["base"] if Avatar.is_cat(look) else Color("#8A5A2A")
+	if _hit_flash > 0.0:
+		skin = skin.lerp(Color(1.0, 0.45, 0.45), 0.6)
+	skin.a = a
+	shade.a = a
+	belly.a = a
+	dark.a = a
+	spot.a = a
+	var moving: bool = vel.length() > MOVE_EPS if sunk else absf(vel.x) > MOVE_EPS
+	var step: int = (int(walk_anim / (PI * 0.5)) % 2) if moving else 0
+	var wag: float = roundf(sin(_breath * 4.0))
+	var y0: float = body.y * 0.5 - 9.0
+	# Хвост: длинный, к кончику тоньше; кончик качается.
+	_mouse_px(-15.0, y0 + 3.0, 9.0, 4.0, dark)
+	_mouse_px(-14.0, y0 + 4.0, 8.0, 2.0, skin)
+	_mouse_px(-14.0, y0 + 5.0, 8.0, 1.0, shade)
+	_mouse_px(-19.0, y0 + 4.0 + wag, 5.0, 3.0, dark)
+	_mouse_px(-18.0, y0 + 5.0 + wag, 3.0, 1.0, shade)
+	# Лапки: две задние и две передние, на ходу — шажок.
+	var shift: float = 1.0 if step == 1 else 0.0
+	for x in [-5.0 - shift, 4.0 + shift]:
+		_mouse_px(x, y0 + 6.0, 3.0, 3.0, dark)
+		_mouse_px(x + 1.0, y0 + 7.0, 1.0, 1.0, skin)
+	for x in [-3.0 + shift, 6.0 - shift]:
+		_mouse_px(x, y0 + 6.0, 2.0, 3.0, dark)
+	# Тело: кромка, песочная кожа, светлое брюшко, пятнышки окраса котика.
+	_mouse_px(-7.0, y0 + 1.0, 15.0, 7.0, dark)
+	_mouse_px(-6.0, y0 + 2.0, 13.0, 4.0, skin)
+	_mouse_px(-6.0, y0 + 6.0, 13.0, 1.0, belly)
+	_mouse_px(-6.0, y0 + 2.0, 13.0, 1.0, shade)
+	for p in [Vector2(-4.0, 3.0), Vector2(-1.0, 4.0), Vector2(2.0, 3.0), Vector2(5.0, 4.0)]:
+		_mouse_px(p.x, y0 + p.y, 1.0, 1.0, spot)
+	# Голова: клинышком вперёд, большой глаз, улыбка.
+	_mouse_px(7.0, y0 + 0.0, 7.0, 7.0, dark)
+	_mouse_px(13.0, y0 + 2.0, 3.0, 4.0, dark)
+	_mouse_px(8.0, y0 + 1.0, 5.0, 5.0, skin)
+	_mouse_px(13.0, y0 + 3.0, 2.0, 2.0, skin)
+	_mouse_px(10.0, y0 + 1.0, 2.0, 2.0, Color(1.0, 1.0, 1.0, a))
+	_mouse_px(11.0, y0 + 1.0, 1.0, 2.0, dark)
+	_mouse_px(11.0, y0 + 4.0, 4.0, 1.0, dark)
+	_mouse_px(8.0, y0 + 5.0, 5.0, 1.0, belly)
+	# Бубенчик на шее — как у котика.
+	_mouse_px(7.0, y0 + 6.0, 2.0, 2.0, Color(0.95, 0.76, 0.19, a))
+	if sunk:
+		# Песчинки клубятся вокруг: ящерица плывёт сквозь песок.
+		for k in 6:
+			var ph: float = _breath * 2.6 + float(k) * 1.7
+			var gx: float = sin(ph) * 13.0
+			var gy: float = y0 + 3.0 + cos(ph * 1.3) * 7.0
+			draw_rect(Rect2(gx, gy, 1.0, 1.0), Color(0.96, 0.85, 0.6, 0.8))
+	_draw_mining_fx(Vector2(float(facing) * 10.0, y0 + 3.0))
 
 
 ## Пингвин (ледяное зелье, ADR-029 § 15): ростом с котика, спинка — окрас котика в тёмном, белое
@@ -9481,6 +9804,8 @@ func save_state() -> Dictionary:
 		"ball": ball_t,
 		# Лесное зелье (§ 21): сколько секунд герой ещё белка.
 		"squirrel": squirrel_t,
+		# Песчаное зелье (§ 22): сколько секунд герой ещё ящерица и выбирается ли из песка без срока.
+		"sand": lizard_t, "sand_in": lizard_sanded,
 	}
 
 
@@ -9620,6 +9945,13 @@ func load_state(d: Dictionary) -> void:
 	if squirrel_left > 0.0 and not is_shaped() and not land_formed():
 		squirrel_t = squirrel_left
 		squirrel_turns += 1
+	# Песчаное зелье (§ 22): записался ящерицей — ящерицей и загрузился; в песке без срока — тоже.
+	lizard_reset()
+	var lizard_left: float = clampf(float(d.get("sand", 0.0)), 0.0, Balance.POTION_TIME)
+	if (lizard_left > 0.0 or bool(d.get("sand_in", false))) and not is_shaped() and not land_formed():
+		lizard_t = lizard_left
+		lizard_sanded = lizard_left <= 0.0
+		lizard_turns += 1
 	sleeping = false   # загрузка — котик проснулся
 	sleep_bed = false
 	sleep_anim = 0.0

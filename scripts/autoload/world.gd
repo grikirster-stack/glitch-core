@@ -4390,6 +4390,15 @@ func is_hero_solid_cell(c: Vector2i) -> bool:
 ## Прямоугольник упирается во что-то твёрдое для героя: целые клетки — как rect_solid,
 ## горки и полублок — по их треугольнику (полосе) внутри клетки.
 func rect_solid_hero(r: Rect2) -> bool:
+	return _rect_solid_by(r, _hero_solid_tbl)
+
+
+## То же для ящерицы-песчанки (ADR-029 § 22): песок и песчаник ей не стена.
+func rect_solid_lizard(r: Rect2) -> bool:
+	return _rect_solid_by(r, _lizard_solid_tbl)
+
+
+func _rect_solid_by(r: Rect2, solid_tbl: PackedByteArray) -> bool:
 	var x0: int = int(floor(r.position.x / TILE))
 	var x1: int = int(floor((r.position.x + r.size.x - 0.01) / TILE))
 	var y0: int = int(floor(r.position.y / TILE))
@@ -4397,7 +4406,7 @@ func rect_solid_hero(r: Rect2) -> bool:
 	for y in range(y0, y1 + 1):
 		for x in range(x0, x1 + 1):
 			var t: int = get_tile(x, y)
-			if _hero_solid_tbl[t] != 0:
+			if solid_tbl[t] != 0:
 				return true
 			var k: int = _slope_tbl[t]
 			if k == 0:
@@ -4413,6 +4422,56 @@ func rect_solid_hero(r: Rect2) -> bool:
 
 func _hero_blocked(p: Vector2, size: Vector2) -> bool:
 	return rect_solid_hero(Rect2(p - size * 0.5, size))
+
+
+# ------------------------------------------------------------ ПЕСЧАНКА (ADR-029 § 22)
+## Сквозь что плывёт ящерица-песчанка: песок и песчаник.
+const SAND_TILES: Array = [IDs.T.SAND, IDs.T.SANDSTONE]
+
+
+## Клетка — песок или песчаник.
+func is_sand_cell(c: Vector2i) -> bool:
+	return SAND_TILES.has(get_tile_v(c))
+
+
+## Прямоугольник задевает хоть одну клетку песка или песчаника (край в край — не задевает).
+func rect_in_sand(r: Rect2) -> bool:
+	var x0: int = int(floor(r.position.x / TILE))
+	var x1: int = int(floor((r.position.x + r.size.x - 0.01) / TILE))
+	var y0: int = int(floor(r.position.y / TILE))
+	var y1: int = int(floor((r.position.y + r.size.y - 0.01) / TILE))
+	for y in range(y0, y1 + 1):
+		for x in range(x0, x1 + 1):
+			if SAND_TILES.has(get_tile(x, y)):
+				return true
+	return false
+
+
+## Ход тела ящерицы в песке: как move_body, но песок и песчаник — не стена (rect_solid_lizard).
+func move_lizard(pos: Vector2, motion: Vector2, size: Vector2) -> Dictionary:
+	var half: Vector2 = size * 0.5
+	var p: Vector2 = pos
+	var hit_x: bool = false
+	var hit_y: bool = false
+	var on_ground: bool = false
+	if motion.x != 0.0:
+		p.x += motion.x
+		if rect_solid_lizard(Rect2(p - half, size)):
+			hit_x = true
+			if motion.x > 0.0:
+				p.x = floor((p.x + half.x) / TILE) * TILE - half.x - 0.01
+			else:
+				p.x = (floor((p.x - half.x) / TILE) + 1) * TILE + half.x + 0.01
+	if motion.y != 0.0:
+		p.y += motion.y
+		if rect_solid_lizard(Rect2(p - half, size)):
+			hit_y = true
+			if motion.y > 0.0:
+				p.y = floor((p.y + half.y) / TILE) * TILE - half.y - 0.01
+				on_ground = true
+			else:
+				p.y = (floor((p.y - half.y) / TILE) + 1) * TILE + half.y + 0.01
+	return {"position": p, "hit_x": hit_x, "hit_y": hit_y, "on_ground": on_ground}
 
 
 ## Есть ли снежные формы рядом с телом и его ходом (с запасом в клетку на шаг и прилипание).
@@ -4800,6 +4859,8 @@ var _solid_tbl: PackedByteArray = PackedByteArray()
 ## Снежные формы (docs/ski.md): форма по id (DB.SLOPE_*) и «твёрдое для героя» без них.
 var _slope_tbl: PackedByteArray = PackedByteArray()
 var _hero_solid_tbl: PackedByteArray = PackedByteArray()
+## Ящерица-песчанка (ADR-029 § 22): «твёрдое для героя» без песка и песчаника — сквозь них она плывёт.
+var _lizard_solid_tbl: PackedByteArray = PackedByteArray()
 var _psolid_tbl: PackedByteArray = PackedByteArray()
 var _dig_tbl: PackedByteArray = PackedByteArray()
 var _defense_t: float = 0.0
@@ -4817,11 +4878,13 @@ func _build_defense_tables() -> void:
 	_dig_tbl.resize(IDs.TILE_COUNT)
 	_slope_tbl.resize(IDs.TILE_COUNT)
 	_hero_solid_tbl.resize(IDs.TILE_COUNT)
+	_lizard_solid_tbl.resize(IDs.TILE_COUNT)
 	for id in range(IDs.TILE_COUNT):
 		var solid: bool = DB.tile_solid(id)
 		_solid_tbl[id] = 1 if solid else 0
 		_slope_tbl[id] = DB.tile_slope(id)
 		_hero_solid_tbl[id] = 1 if solid and _slope_tbl[id] == 0 else 0
+		_lizard_solid_tbl[id] = 0 if SAND_TILES.has(id) else _hero_solid_tbl[id]
 		_psolid_tbl[id] = 1 if solid or id == IDs.T.AIRLOCK or id == IDs.T.AIRLOCK_OPEN else 0
 		_dig_tbl[id] = 1 if DB.tile_diggable(id) and DB.tile_hard(id) <= Balance.BURROWER_DIG_MAX_HARD else 0
 
