@@ -13,6 +13,7 @@ extends ScenarioBase
 ##       дно ровное, а не лесенкой.
 ##   D — видимость: 1 порция — тайл AIR, 2 — тайл WATER.
 ##   E — источник у ямки: вода стекает в ямку целиком, сухо по другую сторону.
+##   F — пруд вровень с берегами: ведро и вытесненная блоком вода не оставляют горба.
 ##
 ## В конце — нагрузка (льём в широкую яму сверху) и строка «ЗАМЕР»: шаги
 ## симуляции, клетки сканирования, время шага и кадра. Команда:
@@ -49,7 +50,8 @@ func run() -> void:
 	var b0: int = a0 + a_len + 4
 	var c0: int = b0 + 7 + 4
 	var e0: int = c0 + WIDE + 2 + 4
-	var x1: int = e0 + 8
+	var lake: int = e0 + SPACE
+	var x1: int = lake + 20
 	_measure_terrain()
 	_clear(X0, x1, TOP, F + 2)
 	ok("стенды расчищены", _rect_is(X0, x1, TOP, F + 2, IDs.T.AIR))
@@ -65,6 +67,7 @@ func run() -> void:
 	await _stand_wide(c0)
 	await _stand_visible(d0)
 	await _stand_source(e0)
+	await _stand_surface(lake)
 	await _stress(c0)
 	var calm: bool = await wait_until(func() -> bool: return _pending() == 0, 10.0)
 	ok("вода успокоилась: очередь пересчёта пуста", calm, "в очереди %d" % _pending())
@@ -300,6 +303,115 @@ func _stand_source(e0: int) -> void:
 	ok("источник у ямки: по другую сторону сухо",
 			World.fluid_level(Vector2i(src.x - 1, src.y)) == 0,
 			"уровень %d" % World.fluid_level(Vector2i(src.x - 1, src.y)))
+
+
+## F: за кромкой пруда нет стенок, только сухой берег. Девять столбцов:
+## ни одно ведро, ни два не делятся между ними нацело.
+func _stand_surface(left: int) -> void:
+	const WIDTH: int = 9
+	const DEPTH: int = 4
+	var top: int = F - DEPTH
+	var mid: int = left + WIDTH / 2
+	_build_pit(left - 1, WIDTH, DEPTH)
+	for x in range(left, left + WIDTH):
+		for y in range(top, F):
+			World.set_fluid(Vector2i(x, y), World.FLUID_MAX)
+	var total: int = WIDTH * DEPTH * World.FLUID_MAX
+	total += World.pour_fluid(Vector2i(mid, top - 1), World.FLUID_MAX)
+	await _check_surface("ведро в полный пруд", left, left + WIDTH - 1, top, total)
+	World.set_tile(mid, F - 1, IDs.T.STONE)
+	await _check_surface("блок на дне вытеснил воду", left, left + WIDTH - 1, top, total)
+	_surface_sample(left - 1, top - 1, WIDTH + 2, DEPTH + 2)
+	World.set_tile(mid, F - 1, IDs.T.AIR)
+	total -= World.scoop_fluid(Vector2i(left, top), World.FLUID_MAX)
+	await _check_surface("блок убрали и зачерпнули ведро", left, left + WIDTH - 1, top, total)
+	ok("плёнка стекла обратно: заполнен ровно исходный пруд", _sum(left, left + WIDTH - 1, top, F - 1) == total)
+	var atlas: Image = DB.atlas_texture.get_image()
+	var light: Color = _pixel(atlas, mid, top, 7)
+	var deep: Color = _pixel(atlas, mid, F - 1, 7)
+	ok("в глубине вода синее и плотнее", deep.b - deep.r > light.b - light.r and deep.a > light.a,
+			"поверхность %s, глубина %s" % [light.to_html(), deep.to_html()])
+	World.set_tile(mid, top, IDs.T.STONE)
+	await _check_surface("блок поставили вровень с поверхностью", left, left + WIDTH - 1, top, total)
+	World.set_tile(mid, top, IDs.T.AIR)
+	await wait_until(func() -> bool: return _pending() == 0, 3.0)
+	# Смена уровня WATER → WATER, без смены тайла: снять полслоя и вернуть сохранение.
+	for x in range(left, left + WIDTH):
+		World.set_fluid(Vector2i(x, top), World.FLUID_MAX / 2)
+	await wait_until(func() -> bool: return _pending() == 0, 3.0)
+	var half: Dictionary = World.save_state()
+	var tint: Color = _pixel(atlas, mid, top + 1, 7)
+	ok("верхние полклетки пустые, блик на уровне воды", _pixel(atlas, mid, top, 7).a == 0.0
+			and _pixel(atlas, mid, top, 8).a > 0.9)
+	for x in range(left, left + WIDTH):
+		World.set_fluid(Vector2i(x, top), World.FLUID_MAX)
+	await wait_until(func() -> bool: return _pending() == 0, 3.0)
+	ok("над водой снова целая клетка, ниже потемнело", _pixel(atlas, mid, top, 7) == light
+			and _pixel(atlas, mid, top + 1, 7).a > tint.a)
+	ok("загрузка вернула высоту и цвет, хотя ни один тайл не сменился", World.load_state(half)
+			and _pixel(atlas, mid, top, 7).a == 0.0 and _pixel(atlas, mid, top + 1, 7) == tint)
+	# Старый мир мог сохранить уже уснувший горб. Не требуем от игрока трогать воду.
+	var old: Dictionary = World.save_state()
+	for x in range(left, left + WIDTH):
+		old["fluid"][top * World.W + x] = World.FLUID_MAX
+	var bump: int = (top - 1) * World.W + mid
+	old["tiles"][bump] = IDs.T.WATER
+	old["fluid"][bump] = World.FLUID_MAX
+	old["fluid_queue"] = PackedInt32Array()
+	World.load_state(old)
+	await _check_surface("горб из старого сохранения", left, left + WIDTH - 1, top, total + World.FLUID_MAX)
+	World.load_state(half)
+	# Глухая перегородка: полоса выравнивания кончается у неё.
+	for y in range(top - 1, F):
+		World.set_fluid(Vector2i(mid, y), 0)
+		World.set_tile(mid, y, IDs.T.STONE)
+	var right: int = _sum(mid + 1, left + WIDTH - 1, TOP, F - 1)
+	World.pour_fluid(Vector2i(left + 1, top), World.FLUID_MAX)
+	var still: bool = await wait_until(func() -> bool: return _pending() == 0, 3.0)
+	ok("вода через перегородку не прошла", still and right == _sum(mid + 1, left + WIDTH - 1, TOP, F - 1)
+			and _sum(left, mid - 1, TOP, F - 1) == right + World.FLUID_MAX,
+			"было справа %d, стало слева %d и справа %d" % [right, _sum(left, mid - 1, TOP, F - 1),
+			_sum(mid + 1, left + WIDTH - 1, TOP, F - 1)])
+
+
+## Не скриншот: вырезка прямо из тайлмапа стенда, без освещения и интерфейса.
+func _surface_sample(x0: int, y0: int, w: int, h: int) -> void:
+	if not OS.get_cmdline_user_args().has("--water-sample"):
+		return
+	var atlas: Image = DB.atlas_texture.get_image()
+	var size: int = World.TILE
+	var sample: Image = Image.create_empty(w * size, h * size, false, Image.FORMAT_RGBA8)
+	sample.fill(Color("#F0D8C0"))
+	for y in h:
+		for x in w:
+			var ac: Vector2i = World.tilemap.get_cell_atlas_coords(Vector2i(x0 + x, y0 + y))
+			if ac.x >= 0:
+				sample.blend_rect(atlas, Rect2i(ac * size, Vector2i.ONE * size), Vector2i(x, y) * size)
+	sample.resize(w * size * 4, h * size * 4, Image.INTERPOLATE_NEAREST)
+	ok("образец воды записан", sample.save_png("res://docs/img/shots/water_surface.png") == OK)
+
+
+func _pixel(atlas: Image, x: int, y: int, py: int) -> Color:
+	var ac: Vector2i = World.tilemap.get_cell_atlas_coords(Vector2i(x, y))
+	if ac.x < 0:
+		return Color.TRANSPARENT
+	return atlas.get_pixel(ac.x * World.TILE + 4, ac.y * World.TILE + py)
+
+
+func _check_surface(label: String, left: int, right: int, top: int, total: int) -> void:
+	var calm: bool = await wait_until(func() -> bool: return _pending() == 0, 4.0)
+	var levels: Array = _row_levels(left, right, top - 1)
+	var volume: int = _sum(left, right, TOP, F - 1)
+	print("  ЗАМЕР поверхность: %s, над прудом %s, в пруду %s, объём %d/%d" % [label, str(levels),
+			str(_row_levels(left, right, top)), volume, total])
+	ok(label + ": поверхность выровнялась, очередь пуста", calm and levels.max() - levels.min() <= 1, str(levels))
+	ok(label + ": объём сохранился, берег сухой", volume == total
+			and _sum(left - 1, left - 1, TOP, top - 1) == 0 and _sum(right + 1, right + 1, TOP, top - 1) == 0)
+	var edge: Vector2i = World.tilemap.get_cell_atlas_coords(Vector2i(left, top - 1))
+	var even: bool = edge.x >= 0 if levels.max() >= World.FLUID_VISIBLE else edge.x < 0
+	for x in range(left, right + 1):
+		even = even and World.tilemap.get_cell_atlas_coords(Vector2i(x, top - 1)) == edge
+	ok(label + ": неделимый остаток не даёт ни одного пикселя горба", even, str(edge))
 
 
 ## Нагрузка: льём сверху в широкую яму сразу в три места — вода выравнивается

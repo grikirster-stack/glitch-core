@@ -102,6 +102,10 @@ var _trees: int = 0
 # без уровней вода не умеет растекаться ровным слоем и не может заполнить
 # яму снизу вверх.
 var fluid: PackedByteArray = PackedByteArray()
+## Рисунок воды (#1542), а не ещё один запас: высота в пикселях и изменённые
+## отрезки строк. Из уровней заново строятся и у гостя, и при загрузке.
+var _water_px: PackedByteArray = PackedByteArray()
+var _water_rows: Dictionary = {}
 # Лава (хотелка ребёнка: «лава должна течь, но быть вязкой»): уровни 0..LAVA_MAX,
 # шаг раз в LAVA_STEP (вода — 0,05 с). Вниз стекает сразу, вбок — по одной порции и
 # только при перепаде ≥ 2: растекается на 2–3 клетки и густо стоит. Вода рядом —
@@ -2882,6 +2886,9 @@ func _reset_fluid() -> void:
 	fluid = PackedByteArray()
 	fluid.resize(W * H)
 	fluid.fill(0)
+	_water_px.resize(W * H)
+	_water_px.fill(0)
+	_water_rows.clear()
 	_fluid_queued = PackedByteArray()
 	_fluid_queued.resize(W * H)
 	_fluid_queued.fill(0)
@@ -2906,6 +2913,7 @@ func _init_fluid_from_tiles() -> void:
 			if tiles[row + x] != IDs.T.WATER:
 				continue
 			fluid[row + x] = FLUID_MAX
+			_water_px[row + x] = TILE
 			var below: int = get_tile(x, y + 1)
 			if below != IDs.T.WATER and not DB.tile_solid(below):
 				_fluid_mark(row + x)
@@ -3031,6 +3039,7 @@ func _process(delta: float) -> void:
 		_lava_tick()
 	_fluid_timer += delta
 	if _fluid_timer < FLUID_STEP:
+		_flush_water_rows()
 		return
 	_fluid_timer = 0.0
 	_fluid_tick()
@@ -3040,18 +3049,24 @@ func _process(delta: float) -> void:
 ## которыми что-то изменилось. Очередь обычно пуста — вода стоит смирно,
 ## пока игрок не выкопает яму.
 func _fluid_tick() -> void:
-	if not Net.is_authority():   # СЕТЬ (ADR-002, D5): вода считается только на хосте
-		return
-	if _fluid_queue.is_empty():
+	# СЕТЬ (ADR-002, D5): вода считается только на хосте.
+	if not Net.is_authority() or _fluid_queue.is_empty():
+		_flush_water_rows()
 		return
 	var t0: int = Time.get_ticks_usec()
 	var scan0: int = fluid_scan_cells
 	var batch: PackedInt32Array = _fluid_queue
 	_fluid_queue = PackedInt32Array()
 	var moved: PackedInt32Array = PackedInt32Array()
+	var leveled: Dictionary = {}
 	for i in batch.size():
 		var idx: int = batch[i]
 		_fluid_queued[idx] = 0
+		# Стенки нужны луже на суше, но не воде на воде (#1542).
+		if idx + W < fluid.size() and fluid[idx] >= FLUID_VISIBLE and _fluid_supported(idx + W):
+			_level_surface(idx, leveled, moved)
+		if idx >= W and fluid[idx] > 0 and fluid[idx] < FLUID_MAX and _fluid_open(tiles[idx - W]):
+			_drain_film(idx, moved)
 		if _fluid_step_cell(idx):
 			moved.append(idx)
 	fluid_steps += batch.size()
@@ -3066,11 +3081,87 @@ func _fluid_tick() -> void:
 		_fluid_mark_cell(x + 1, y)
 		_fluid_mark_cell(x, y - 1)
 		_fluid_mark_cell(x, y + 1)
+	_flush_water_rows()
 	var dt: int = Time.get_ticks_usec() - t0
 	fluid_ticks += 1
 	fluid_tick_us += dt
 	fluid_tick_us_max = maxi(fluid_tick_us_max, dt)
 	fluid_scan_tick_max = maxi(fluid_scan_tick_max, fluid_scan_cells - scan0)
+
+
+## Над сплошной водой у всех столбцов общий напор. Разливаем верхний слой
+## до берегов, даже если стенок над ними уже нет. Не выходим на сухую землю
+## и не перескакиваем через блок. Обрабатываем полосу один раз за такт.
+func _level_surface(idx: int, leveled: Dictionary, moved: PackedInt32Array) -> void:
+	var x: int = idx % W
+	if leveled.has(idx) or not _surface_drop(idx, x, 1):
+		return
+	var first: int = idx
+	var end: int = idx + 1
+	while first > idx - x and _on_surface(first - 1):
+		first -= 1
+	while end < idx - x + W and _on_surface(end):
+		end += 1
+	var total: int = 0
+	var low: int = FLUID_MAX
+	var high: int = 0
+	for i in range(first, end):
+		leveled[i] = true
+		total += fluid[i]
+		low = mini(low, fluid[i])
+		high = maxi(high, fluid[i])
+	fluid_scan_cells += end - first
+	if high - low <= 1:
+		return   # неделимый остаток не гоняем туда-сюда
+	var share: int = total / (end - first)
+	var extra: int = total % (end - first)
+	var carry: int = (end - first) / 2
+	for i in range(first, end):
+		# Остаток распределяем через равные интервалы, без уклона к левому берегу.
+		carry += extra
+		var next: int = share
+		if carry >= end - first:
+			carry -= end - first
+			next += 1
+		if fluid[i] != next:
+			fluid[i] = next
+			_set_fluid_cell(i % W, i / W)
+			moved.append(i)
+
+
+func _surface_drop(i: int, x: int, step: int) -> bool:
+	return (x > 0 and fluid[i - 1] + step <= fluid[i] and _over_water(i - 1)) \
+			or (x + 1 < W and fluid[i + 1] + step <= fluid[i] and _over_water(i + 1))
+
+
+func _over_water(i: int) -> bool:
+	return fluid[i + W] == FLUID_MAX and _fluid_open(tiles[i])
+
+
+## Вытесненное над поставленным вровень с водой блоком тоже делим, но
+## только пока оно там есть: через сухой островок связи уже нет.
+func _on_surface(i: int) -> bool:
+	return _over_water(i) or (fluid[i] > 0 and not _fluid_open(tiles[i + W]))
+
+
+## Ведро забрало часть воды или на дне убрали блок. До возникшей низины
+## стекает даже тонкая плёнка у другого берега, но только по полной воде.
+func _drain_film(idx: int, moved: PackedInt32Array) -> void:
+	var row: int = idx - idx % W - W
+	for d in [-1, 1]:
+		var i: int = idx - W + d
+		while i >= row and i < row + W and _over_water(i):
+			fluid_scan_cells += 1
+			if fluid[i] == 1:
+				fluid[i] = 0
+				fluid[idx] += 1
+				_set_fluid_cell(i % W, i / W)
+				_set_fluid_cell(idx % W, idx / W)
+				moved.append(i)
+				moved.append(idx)
+				if fluid[idx] == FLUID_MAX:
+					return
+			i += d
 
 
 ## Один шаг воды в клетке: сначала вниз, потом в стороны.
@@ -3519,9 +3610,10 @@ func _displace_fluid(x: int, y: int, amount: int) -> void:
 
 func _set_fluid_cell(x: int, y: int) -> void:
 	var idx: int = y * W + x
+	_water_dirty(x, y)   # уровень поменялся, даже если тайл остался WATER
 	if _net_track:   # СЕТЬ (ADR-002): уровень клетки — в батч хоста
 		_net_mark_fluid(idx)
-	# Одна порция — плёнка в полклетки: её не видно, клетка остаётся воздухом.
+	# Одна порция физически остаётся воздухом; общую кромку рисуем отдельно.
 	var id: int = IDs.T.WATER if fluid[idx] >= FLUID_VISIBLE else IDs.T.AIR
 	var old: int = tiles[idx]
 	if old == id:
@@ -3530,6 +3622,88 @@ func _set_fluid_cell(x: int, y: int) -> void:
 	_lava_mark_around(x, y)   # вода пришла к лаве — лава застынет
 	if tilemap:
 		_set_cell_visual(x, y, id, old)
+
+
+## В течение шага одна клетка может и принять, и отдать воду. Считаем
+## кромку один раз по итогу, не при каждом переливе.
+func _water_dirty(x: int, y: int) -> void:
+	if blind:
+		return
+	var span: Vector2i = _water_rows.get(y, Vector2i(x, x))
+	_water_rows[y] = Vector2i(mini(x, span.x), maxi(x, span.y))
+
+
+## В спокойном ряду порции делятся с остатком. Общую высоту округляем один
+## раз на всю гладь, а не каждый столбец отдельно. На суше одиночная плёнка
+## невидима. Во время падения или перепада рисуем настоящий уровень клетки.
+func _flush_water_rows() -> void:
+	if _water_rows.is_empty():
+		return
+	for y in _water_rows:
+		var span: Vector2i = _water_rows[y]
+		var row: int = y * W
+		var first: int = row + span.x
+		var end: int = row + span.y + 1
+		while first > row and fluid[first - 1] > 0:
+			first -= 1
+		while end < row + W and fluid[end] > 0:
+			end += 1
+		var i: int = first
+		while i < end:
+			if fluid[i] == 0 and _water_px[i] == 0:
+				i += 1
+				continue
+			var start: int = i
+			var high: int = fluid[i]
+			var low: int = high
+			var total: int = high
+			i += 1
+			if high > 0:
+				while i < end and fluid[i] > 0:
+					low = mini(low, fluid[i])
+					high = maxi(high, fluid[i])
+					total += fluid[i]
+					i += 1
+			var flat: int = roundi(float(TILE * total) / float(FLUID_MAX * (i - start)))
+			for j in range(start, i):
+				var px: int = 0
+				if high - low <= 1 and high >= FLUID_VISIBLE:
+					px = flat
+				elif fluid[j] >= FLUID_VISIBLE:
+					px = fluid[j] * TILE / FLUID_MAX
+				if _water_px[j] == px:
+					continue
+				_water_px[j] = px
+				# Сменились высота блика и глубины под ним, вплоть до предела палитры.
+				var below: int = j
+				for depth in DB.WATER_DEPTH + 1:
+					if below >= _water_px.size() or (depth > 0 and _water_px[below] == 0):
+						break
+					if _fluid_open(tiles[below]):
+						_draw_water_cell(below)
+					below += W
+	_water_rows.clear()
+
+
+## Напор у низа клетки — высота непрерывного столба над этой точкой.
+## Под потолком нет светлого блика. Цвет насыщается на глубине WATER_DEPTH.
+func _water_variant(i: int) -> int:
+	var height: int = _water_px[i]
+	for d in DB.WATER_DEPTH:
+		i -= W
+		if i < 0 or _water_px[i] == 0:
+			if d == 0 and i >= 0 and height == TILE and DB.tile_solid(tiles[i]):
+				return TILE + 2
+			break
+		height += _water_px[i]
+	return height
+
+
+func _draw_water_cell(i: int) -> void:
+	var at: Vector2i = Vector2i(-1, -1)
+	if _water_px[i] > 0:
+		at = _atlas_var[IDs.T.WATER * DB.VARIANTS + _water_variant(i)]
+	tilemap.set_cell(Vector2i(i % W, i / W), 0, at)
 
 
 # ------------------------------------------------------------ ДОСТУП К ТАЙЛАМ
@@ -3941,6 +4115,8 @@ func set_tile(x: int, y: int, id: int) -> void:
 			fluid[idx] = 0
 	if pushed > 0:
 		_displace_fluid(x, y, pushed)
+	if id == IDs.T.WATER or old == IDs.T.WATER or _water_px[idx] != 0:
+		_water_dirty(x, y)
 	# Вода рядом с изменившейся клеткой могла потечь или притечь.
 	_fluid_mark_cell(x, y)
 	_fluid_mark_cell(x - 1, y)
@@ -5470,8 +5646,10 @@ func get_lights_near(rect: Rect2) -> Array:
 ## от правки не меняется (вода сменила воздух у стены), не перерисовываем.
 func _set_cell_visual(x: int, y: int, id: int, old: int = -1) -> void:
 	if not blind:   # выделенный сервер без окна клетки не рисует: некому смотреть
-		## Воздух не рисуем вовсе — пустая клетка дешевле прозрачного тайла.
-		if id == IDs.T.AIR:
+		# Уровень на границе 1/2 может сменить тайл, но не высоту общей кромки.
+		if id == IDs.T.AIR and _water_px[y * W + x] > 0 and fluid[y * W + x] > 0:
+			_draw_water_cell(y * W + x)
+		elif id == IDs.T.AIR:
 			tilemap.set_cell(Vector2i(x, y), 0, Vector2i(-1, -1))
 		else:
 			tilemap.set_cell(Vector2i(x, y), 0, _atlas_var[id * DB.VARIANTS + _cell_variant(x, y, id)])
@@ -5495,6 +5673,7 @@ func _sync_all() -> void:
 			decor.reset()
 		return
 	# Пустые клетки пропускаем: тайлмап после очистки и так пуст.
+	_flush_water_rows()
 	# Вариант клетки (ADR-003 V1) считается здесь же, без вызовов на клетку:
 	# маска открытых сторон, биом по глубине колонки, фактура по хэшу.
 	var nv: int = DB.VARIANTS
@@ -5512,6 +5691,9 @@ func _sync_all() -> void:
 		for x in range(W):
 			var i: int = row + x
 			var id: int = tiles[i]
+			if _water_px[i] > 0:
+				_draw_water_cell(i)
+				continue
 			if id == IDs.T.AIR:
 				continue
 			# Листва и гирлянда считают стороны по-своему (_side_open) — тоже общим путём.
@@ -5602,6 +5784,8 @@ func _side_open(id: int, n: int) -> bool:
 
 
 func _cell_variant(x: int, y: int, id: int) -> int:
+	if id == IDs.T.WATER:
+		return _water_variant(y * W + x)
 	var m: int = 0
 	if id == IDs.T.FOLIAGE or id == IDs.T.GARLAND:
 		m = (1 if _side_open(id, get_tile(x, y - 1)) else 0) | (2 if _side_open(id, get_tile(x + 1, y)) else 0) \
@@ -5628,7 +5812,10 @@ func _cell_variant(x: int, y: int, id: int) -> int:
 
 ## Клетка атласа, которая должна стоять в (x, y) при текущих тайлах (тесты сверяют тайлмап).
 func cell_atlas(x: int, y: int) -> Vector2i:
+	_flush_water_rows()
 	var id: int = get_tile(x, y)
+	if id == IDs.T.AIR and in_bounds(x, y) and _water_px[y * W + x] > 0:
+		id = IDs.T.WATER   # доля общей кромки: для физики здесь всего одна порция
 	if id == IDs.T.AIR or not in_bounds(x, y):
 		return Vector2i(-1, -1)
 	return _atlas_var[id * DB.VARIANTS + _cell_variant(x, y, id)]
@@ -6034,7 +6221,13 @@ func load_state(d: Dictionary) -> bool:
 				_set_cell_visual(x, y, tiles[row + x])
 			_update_astar(x, y)
 			_update_lights_around(x, y)
+	if not blind and fluid != f:
+		for y in H:
+			var row: int = y * W
+			if fluid.slice(row, row + W) != f.slice(row, row + W):
+				_water_rows[y] = Vector2i(0, W - 1)
 	fluid = f.duplicate()
+	_flush_water_rows()
 	_init_lava_from_tiles()
 	explored = e.duplicate()
 	var s: PackedInt32Array = d.get("surface", PackedInt32Array())
@@ -6050,6 +6243,14 @@ func load_state(d: Dictionary) -> bool:
 	_fluid_queue = PackedInt32Array()
 	for idx in PackedInt32Array(d.get("fluid_queue", PackedInt32Array())):
 		_fluid_mark(idx)
+	# В старом мире горб мог уснуть с пустой очередью. Будим только настоящий
+	# перепад над водой; очередь уже текущей воды и плёнку не трогаем.
+	if Net.is_authority() and _fluid_queue.is_empty():
+		var wet: int = tiles.find(IDs.T.WATER)
+		while wet >= 0 and wet + W < n:
+			if _fluid_supported(wet + W) and _surface_drop(wet, wet % W, 2):
+				_fluid_mark(wet)
+			wet = tiles.find(IDs.T.WATER, wet + 1)
 	_fluid_timer = float(d.get("fluid_timer", 0.0))
 	terminals.clear()
 	for c in d.get("terminals", []):
@@ -6201,6 +6402,7 @@ func net_apply_fluid(idx: PackedInt32Array, val: PackedByteArray) -> void:
 		fluid[i] = mini(int(val[k]), FLUID_MAX)
 		if _fluid_open(tiles[i]):
 			_set_fluid_cell(i % W, int(i / W))
+	_flush_water_rows()
 
 
 # ------------------------------------------------------------ СЕТЬ: ШЛЮЗЫ (ADR-002, MP-F #92)
@@ -8919,7 +9121,9 @@ func plant_specs() -> Array:
 		if not is_instance_valid(p):
 			out.append(["", 0, 0, -1.0, false])
 			continue
-		var c: Vector2i = world_to_cell((p as Plant).global_position)
+		# Клетка, где растение посадили: коровка-котик могла уйти оттуда (#1539) — место её мир
+		# посчитает заново, а запись о ней остаётся та же.
+		var c: Vector2i = world_to_cell((p as Plant).home_pos)
 		var row: Array = [(p as Plant).kind, c.x, c.y, (p as Plant).born, (p as Plant).alive]
 		var by: String = (p as Plant).by if (p as Plant).alive else ""
 		if (p as Plant).dna != 0 or by != "":
@@ -8942,7 +9146,7 @@ func apply_plant_specs(specs: Array) -> void:
 	var at_cell: Dictionary = {}
 	for i in plants.size():
 		if is_instance_valid(plants[i]):
-			var key: Vector2i = world_to_cell((plants[i] as Plant).global_position)
+			var key: Vector2i = world_to_cell((plants[i] as Plant).home_pos)
 			if not at_cell.has(key):
 				at_cell[key] = []
 			(at_cell[key] as Array).append(i)
@@ -8991,7 +9195,7 @@ func apply_plant_specs(specs: Array) -> void:
 		if taken.has(i) or not is_instance_valid(q) or (q as Plant).born >= 0.0 \
 				or not (Plant.LATE_KINDS.has((q as Plant).kind) or (q as Plant).late):
 			continue
-		var at: Vector2i = world_to_cell((q as Plant).global_position)
+		var at: Vector2i = world_to_cell((q as Plant).home_pos)
 		var room: bool = _plant_room(at) if (q as Plant).kind == "rubber" or (q as Plant).late else _small_plant_room(at)
 		# Яблоня двора у Большого дерева (ADR-012, этап Д3а) — только при дворе: в файле,
 		# записанном до него, клеток дерева нет.
@@ -9014,7 +9218,7 @@ static func spec_born(born: float) -> float:
 
 
 func _plant_is(p, kind: String, cell: Vector2i) -> bool:
-	return is_instance_valid(p) and (p as Plant).kind == kind and world_to_cell((p as Plant).global_position) == cell
+	return is_instance_valid(p) and (p as Plant).kind == kind and world_to_cell((p as Plant).home_pos) == cell
 
 
 func _add_plant(kind: String, x: int, ground: int) -> Plant:

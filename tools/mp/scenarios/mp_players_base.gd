@@ -72,7 +72,9 @@ func teleport_proxy(p: Player, pos: Vector2, timeout: float = 3.0) -> bool:
 		timeout)
 
 
-## Ровное место у лагеря под склад и котолёт: 11 клеток одной высоты, небо над ними.
+## Ровное место у лагеря под склад и котолёт: 11 клеток одной высоты, небо над ними, под ногами
+## земля, а не вода, и озера рядом нет (сид 4242: «ровное место» было песком на берегу озера —
+## выброшенное уплывало, вода затекала в выкопанный пруд, очередь прилавка упиралась в воду).
 func flat_cell() -> Vector2i:
 	var bx: int = World.beacon_cell.x
 	for dx in range(20, 120):
@@ -88,8 +90,14 @@ func flat_cell() -> Vector2i:
 				continue
 			var ok_air: bool = true
 			for cc in range(x - 3, x + 8):
+				if not World.is_solid_cell(Vector2i(cc, g)):
+					ok_air = false
 				for dy in range(1, 10):
 					if World.get_tile(cc, g - dy) != IDs.T.AIR or World.machines.has(Vector2i(cc, g - dy)):
+						ok_air = false
+			for cc in range(x - 8, x + 13):
+				for dy in range(-3, 4):
+					if World.get_tile(cc, g + dy) == IDs.T.WATER:
 						ok_air = false
 			if ok_air and World.is_solid_cell(Vector2i(x, g)):
 				return Vector2i(x, g - 1)

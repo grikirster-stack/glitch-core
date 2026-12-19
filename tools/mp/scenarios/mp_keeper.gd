@@ -66,6 +66,17 @@ func run_host() -> void:
 	finish()
 
 
+## Где встать герою вплотную к посту: слева, справа, чуть дальше — где тело не в клетке мира
+## (сид 4242: слева от поста кочка лишайника, и герой туда не вставал).
+func _beside(post: KeeperPost) -> Vector2:
+	var at: Vector2 = World.cell_to_world(post.cell)
+	for dx in [-12.0, 12.0, -28.0, 28.0]:
+		var p: Vector2 = at + Vector2(float(dx), -3.0)
+		if not World.rect_solid_hero(Rect2(p - Player.SIZE * 0.5, Player.SIZE)):
+			return p
+	return at + Vector2(-12.0, -3.0)
+
+
 func _make(s: int) -> void:
 	if World.tilemap:
 		World.tilemap.clear()
@@ -90,8 +101,7 @@ func _host_fix(post: KeeperPost) -> void:
 	post.say_n = 10 + post.cell.x % 2
 	post.say_t = 0.0
 	var p0: Player = hero_of(0)
-	ok("хост: герой клиента у поста", p0 != null
-			and await teleport_proxy(p0, World.cell_to_world(post.cell) + Vector2(-12.0, -3.0)))
+	ok("хост: герой клиента у поста", p0 != null and await teleport_proxy(p0, _beside(post)))
 	var wrote: bool = await wait_until(func() -> bool: return post.chat_lines == 1, 8.0)
 	var chat: NetChat = NetChat.instance
 	ok("хост: хранитель поздоровался с героем клиента в чате — одна строка, по нику", wrote and p0 != null
