@@ -238,6 +238,30 @@ func _stairs(c: Vector2i, side: int, deck: bool = true) -> void:
 		# Земля: дальше ступень легла бы в грунт, с предыдущей на неё просто сходят.
 		if World.is_solid_cell(Vector2i(near,row)) or World.is_solid_cell(Vector2i(far,row)): break
 		_step(near, far, row, side)
+	if deck: _porch_approach(c, side)
+
+
+## Под низкой ступенью — крыльцо до земли (_step), и со стороны площадки на него было не
+## подняться: над подходом к крыльцу нависает то, что выше, — у первой ступени край площадки,
+## у следующих дальний край ступени над ней. Котик ростом 22 px, для подъёма на две клетки ему
+## нужно 54 px над лапами, а под нависающим бревном их 48: прыжок упирается в него головой.
+## В главе 5 из долины у маяка было не вернуться к почте (#1489, крыльцо первой ступени) и не
+## подняться к телескопу (крыльцо второй) — только копать. Нависающую клетку снимаем, а если с
+## земли до крыльца выше двух клеток — у крыльца ступень из брёвен: с земли на неё и с неё на
+## крыльцо не выше двух клеток, над головой воздух. Сверху в этот проход падают без урона.
+func _porch_approach(c: Vector2i, side: int) -> void:
+	for k in range(1, STEPS_MAX):
+		var row := c.y + 1 + 2*k           # ряд ступени k
+		var gap := c.x + side*(3*k - 1)    # её край со стороны площадки
+		var inner := gap - side            # подход к крыльцу; над ним — площадка или ступень k − 1
+		if inner < 2 or inner > World.W-3 or World.get_tile(gap, row) != STEP_TILE: return
+		if World.get_tile(gap, row+1) != STEP_TILE: continue           # ступень висит — не крыльцо
+		if World.is_solid_cell(Vector2i(inner, row-1)): continue       # подхода нет: там крыльцо выше
+		if World.get_tile(inner, row-2) == STEP_TILE: World.set_tile(inner, row-2, IDs.T.AIR)
+		var ground := _ground_below(inner, row)
+		if ground - row <= 2: continue     # подъём не выше двух клеток — ступень не нужна
+		for y in range(maxi(row+1, ground-2), ground):
+			World.set_tile(inner, y, STEP_TILE)
 
 
 ## Одна ступень: место для прыжка над ней и над зазором, потом сами брёвна — и под зазором тоже.
