@@ -7227,10 +7227,6 @@ msgid "Выбрано несколько — червь из норы рядом
 msgstr "Pilih beberapa — cacing dari liang dekat (sampai {link} petak) membawanya bergiliran"
 
 #: scripts/core/item_notes.gd
-msgid "Выдаёт по одному: пока прежний предмет лежит перед носиком, следующий ждёт в сундуке"
-msgstr "Satu per satu: selama barang tadi masih di depan corong, berikutnya menunggu di peti"
-
-#: scripts/core/item_notes.gd
 msgid "Выключатель для луча: E — пропустить или погасить"
 msgstr "Saklar sinar: E — loloskan atau hentikan"
 
@@ -7671,10 +7667,6 @@ msgid "Медная ускоряет копку в {pick_1} раза, желез
 msgstr "Tembaga mempercepat gali {pick_1} kali, besi {pick_2}, kristal {pick_3}. Hanya yang terbaik"
 
 #: scripts/core/item_notes.gd
-msgid "Мигалка на пути луча — раздаёт сам, по одному. Кнопка или плитка — по сигналу"
-msgstr "Lampu kedip di jalur sinar — membagikan satu per satu. Tombol atau pelat — saat sinyal"
-
-#: scripts/core/item_notes.gd
 msgid "Миска для лакомств. Червь съедает одно перед каждым рейсом"
 msgstr "Mangkuk camilan. Cacing makan satu sebelum tiap perjalanan"
 
@@ -8047,12 +8039,20 @@ msgid "Рядом с норой (до {link} клеток) поставь кор
 msgstr "Pasang tempat makan dan kotak permintaan dalam {link} petak dari liang — cacing mulai jalan"
 
 #: scripts/core/item_notes.gd
+msgid "С мигалкой раздаёт сам, с кнопкой или плиткой — по сигналу. По одному: ждёт, пока заберут"
+msgstr "Dengan lampu kedip ia membagi sendiri; dengan tombol atau pelat — saat sinyal. Satu-satu"
+
+#: scripts/core/item_notes.gd
 msgid "С радужного цветка: рос под тремя разными лучами. Для фонарика и радужной нитки"
 msgstr "Dari bunga pelangi (tiga sinar). Untuk lampu bunga dan benang pelangi"
 
 #: scripts/core/item_notes.gd
 msgid "С серой становится резиной. Лишний сок купят у прилавка: положи в сундук рядом"
 msgstr "Dengan belerang jadi karet. Lapak membeli getah lebih: taruh di peti dekatnya"
+
+#: scripts/core/item_notes.gd
+msgid "С цветком в лапе нажми E — раздатчик дарит: брошенное берёт любой, и без хозяина"
+msgstr "Pegang bunga lalu tekan E: dispenser memberi hadiah — siapa pun boleh ambil, tanpa pemilik"
 
 #: scripts/core/item_notes.gd
 msgid "Сажают на траву или землю. Растёт только под лучом и берёт его цвет"
@@ -11734,8 +11734,16 @@ msgid "Бросает вещь по лучу · [E] — повернуть но�
 msgstr "Melempar barang saat disinari · [E] — putar corong"
 
 #: scripts/machines/dispenser.gd
+msgid "Дарит вещь любому · [E] — повернуть носик"
+msgstr "Memberi barang ke siapa saja · [E] — putar corong"
+
+#: scripts/machines/dispenser.gd
 msgid "Раздатчик ждёт: %s у носика"
 msgstr "Dispenser menunggu: %s di depan corong"
+
+#: scripts/machines/dispenser.gd
+msgid "Раздатчик с цветком дарит: что он бросит, возьмёт любой котик — и без хозяина."
+msgstr "Dispenser berbunga memberi hadiah: apa pun yang dilemparnya boleh diambil kucing mana saja — juga tanpa pemiliknya."
 
 #: scripts/machines/dispenser.gd
 msgid "Сундук рядом заперт: он чужой"
@@ -11744,6 +11752,10 @@ msgstr "Peti di dekatnya terkunci: milik orang lain"
 #: scripts/machines/dispenser.gd
 msgid "Сундук рядом пуст · [E] — повернуть носик"
 msgstr "Peti di sampingnya kosong · [E] — putar corong"
+
+#: scripts/machines/dispenser.gd
+msgid "Цветок снят: без хозяина раздатчик бросает вещи для него, а не для гостей."
+msgstr "Bunga dilepas: tanpa pemiliknya, dispenser melempar barang untuknya, bukan untuk tamu."
 
 #: scripts/machines/dispenser.gd
 msgid "выданное"
@@ -14612,6 +14624,10 @@ msgid "Это пруд котика %s, а его сейчас нет в мир�
 msgstr "Ini kolam kucing %s, dan ia sedang tak ada di dunia: kamu bisa memancing di sini saat ia kembali."
 
 #: scripts/net/net_lapse.gd
+msgid "Это раздатчик котика %s: дарить из него или нет, решает он."
+msgstr "Ini dispenser kucing %s: memberi hadiah atau tidak, ia yang menentukan."
+
+#: scripts/net/net_lapse.gd
 msgid "Это сундук котика %s"
 msgstr "Ini peti kucing %s"
 
@@ -14622,6 +14638,10 @@ msgstr "Ini peti kucing %s, dan ia sedang tak ada di dunia"
 #: scripts/net/net_lapse.gd
 msgid "Это чужая постройка: забрать её может только хозяин."
 msgstr "Ini bangunan pemain lain: hanya pemiliknya yang bisa mengambilnya."
+
+#: scripts/net/net_lapse.gd
+msgid "Это чужой раздатчик: дарить из него или нет, решает хозяин."
+msgstr "Ini dispenser pemain lain: memberi hadiah atau tidak, pemiliknya yang menentukan."
 
 #: scripts/net/net_lapse.gd
 msgid "Это чужой сундук"
@@ -16225,6 +16245,14 @@ msgid "[E] — сменить топливо: будет %s луч"
 msgstr "[E] — ganti bahan bakar: sinar jadi %s"
 
 #: scripts/ui/hud.gd
+msgid "[E] — снять цветок"
+msgstr "[E] — lepas bunga"
+
+#: scripts/ui/hud.gd
+msgid "[E] — снять цветок: не дарить гостям"
+msgstr "[E] — lepas bunga: tanpa hadiah"
+
+#: scripts/ui/hud.gd
 msgid "[E] — собрать сок: %s"
 msgstr "[E] — ambil getah: %s"
 
@@ -16247,6 +16275,14 @@ msgstr "[E] — beri tupai buah pinus"
 #: scripts/ui/hud.gd
 msgid "[E] — угостить червя: сердечек %d из %d"
 msgstr "[E] — beri camilan cacing: hati %d dari %d"
+
+#: scripts/ui/hud.gd
+msgid "[E] — цветок на раздатчик: дарить всем"
+msgstr "[E] — pasang bunga: hadiah untuk semua"
+
+#: scripts/ui/hud.gd
+msgid "[E] — цветок: дарить"
+msgstr "[E] — bunga: hadiah"
 
 #: scripts/ui/hud.gd
 msgid "[F] или ПКМ — салют!"

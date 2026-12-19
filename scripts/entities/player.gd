@@ -5426,7 +5426,7 @@ func _mouse_raw(btn: int) -> bool:
 ## Цели одного нажатия: палец или кнопку можно держать — E нажмётся один раз (удержание E
 ## пустой лапой разбирает постройку, а палец на рычаге — не разбор).
 const USE_TAP: Array[String] = [ET_CHEST, ET_STORAGE, ET_BED, ET_DOOR, ET_CAT, ET_GIANT, ET_WORM,
-		ET_FOUNTAIN, ET_GRAVE, ET_LOGIC, ET_BURNER, ET_ACCUMULATOR, ET_SIREN, ET_LENS, ET_PHAROS,
+		ET_FOUNTAIN, ET_GRAVE, ET_LOGIC, ET_BURNER, ET_ACCUMULATOR, ET_SIREN, ET_LENS, ET_GIFT, ET_PHAROS,
 		ET_SPORE_BED, ET_PRESS, ET_WORKPLACE, ET_STALL, ET_RENTAL, ET_NEURON, ET_CONSOLE, ET_PAIL, ET_LOAD,
 		ET_GONDOLA, ET_ENTRY, ET_BELL]
 ## Цели удержания: терминал читают, ядро запускают — E держится, пока держат ПКМ или палец.
@@ -6827,6 +6827,7 @@ const ET_LOAD: String = "load"                  ## предмет в руке п
 const ET_DISMANTLE: String = "dismantle"        ## разбор постройки (удержание E)
 const ET_SIREN: String = "siren"                ## сирена: E при полном заряде гонит рой
 const ET_LENS: String = "lens"                  ## линза в руке у маяка — вставить
+const ET_GIFT: String = "gift"                  ## цветок в лапе у раздатчика — подарочный режим (Ф3)
 const ET_PHAROS: String = "pharos"              ## жёлтый маяк: E гасит и зажигает прожектор
 const ET_SPORE_BED: String = "spore_bed"        ## грядка: E забирает волокно с лотка
 const ET_PRESS: String = "press"
@@ -8038,6 +8039,9 @@ func _target_at(c: Vector2i, pos: Vector2, allow_dismantle: bool = true) -> Dict
 			# Прилавок (docs/workers.md § 8): E — отдать покупателю товар из рюкзака. Почтовая
 			# площадка (§ 5): E — забрать рыбки, узнать заказы. Снять — [X].
 			tg["kind"] = ET_STALL
+		elif m is Dispenser and not sel.is_empty() and sel.id == IDs.I.FLOWER and d < E_MACHINE:
+			# Цветок в лапе у раздатчика: E — повязать цветок (раздатчик дарит) или снять его (Ф3).
+			tg["kind"] = ET_GIFT
 		elif m.has_method("logic_hint") and d < E_MACHINE:
 			# Логика на лучах (docs/logic.md): E — переключить; забрать — [X].
 			tg["kind"] = ET_LOGIC
@@ -8213,6 +8217,10 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 		ET_LENS:
 			if fresh:
 				tg["node"].insert_lens(self)
+		ET_GIFT:
+			# Считает хост: у клиента это ввод, цветок повяжет его прокси (Dispenser.tie_gift).
+			if fresh:
+				tg["node"].tie_gift(self)
 		ET_PHAROS:
 			# Рубильник прожектора. Сам маяк зовёт Game.notify — здесь только вызов.
 			if fresh:
