@@ -10287,6 +10287,18 @@ msgid "Метка базы перенесена на этот сундук."
 msgstr "Üs işareti bu sandığa taşındı."
 
 #: scripts/entities/player.gd
+msgid "Могилка %s в лапах: [X] у земли — поставить на новое место"
+msgstr "%s mezarı patilerinde: yerde [X] — yeni yerine koy"
+
+#: scripts/entities/player.gd
+msgid "Могилка %s в лапах: тапни по земле — поставить на новое место"
+msgstr "%s mezarı patilerinde: yere dokun — yeni yerine koy"
+
+#: scripts/entities/player.gd
+msgid "Могилка %s встала на новое место"
+msgstr "%s mezarı artık yeni yerinde"
+
+#: scripts/entities/player.gd
 msgid "Мох Мурграда мягкий — и ни царапинки!"
 msgstr "Murgrad yosunu yumuşak — düştün ve incinmedin!"
 
@@ -10576,6 +10588,10 @@ msgid "Сюда воду не вылить: клетка занята."
 msgstr "Buraya su dökülmez: kare dolu."
 
 #: scripts/entities/player.gd
+msgid "Сюда могилку не поставить: нужна свободная клетка над землёй"
+msgstr "Mezar buraya konmaz: yerin üstünde boş bir kare gerek"
+
+#: scripts/entities/player.gd
 msgid "Сюда нельзя поставить."
 msgstr "Buraya konmaz."
 
@@ -10707,6 +10723,10 @@ msgstr "Bu, %s adlı kedinin kumbarası — yalnızca kendininkini büyütebilir
 #: scripts/entities/player.gd
 msgid "Это копилка котика %s — свою поставь рядом со своими работниками"
 msgstr "Bu, %s adlı kedinin kumbarası — kendininkini işçilerinin yanına koy"
+
+#: scripts/entities/player.gd
+msgid "Это могилка другого котика: в игре по сети переносят только свою"
+msgstr "Bu başka bir kedinin mezarı: çevrimiçi oyunda yalnızca kendi mezarını taşıyabilirsin"
 
 #: scripts/entities/player.gd
 msgid "Это постройка базы — её нельзя забрать"
@@ -15913,6 +15933,10 @@ msgid " (F9 — загрузить)"
 msgstr " (F9 — yükle)"
 
 #: scripts/ui/hud.gd
+msgid " · [E] — прочитать"
+msgstr " · [E] — oku"
+
+#: scripts/ui/hud.gd
 msgid " · [X] — забрать"
 msgstr " · [X] — al"
 
@@ -16232,6 +16256,10 @@ msgstr "[E] — terminali oku (basılı tut)"
 #: scripts/ui/hud.gd
 msgid "[E] — прочитать: могилка %s"
 msgstr "[E] — oku: %s mezarı"
+
+#: scripts/ui/hud.gd
+msgid "[E] — прочитать: могилка %s · [X] — перенести"
+msgstr "[E] — oku: %s mezarı · [X] — taşı"
 
 #: scripts/ui/hud.gd
 msgid "[E] — сесть в гондолу"
@@ -16712,6 +16740,10 @@ msgid "Маяк под синим морозит теней"
 msgstr "Mavi ışınlı fener gölgeleri dondurur"
 
 #: scripts/ui/hud.gd
+msgid "Могилка в лапах: [X] по земле — поставить"
+msgstr "Mezar patilerinde: yerde [X] — koy"
+
+#: scripts/ui/hud.gd
 msgid "Мур сердится! Возьми вишню, яблоко или кокос — и [E]"
 msgstr "Mır kızgın! Eline kiraz, elma ya da hindistan cevizi al — ve [E]"
 
@@ -17161,6 +17193,10 @@ msgid "Тапни опору с канатом — повесить гондол
 msgstr "Halatlı direğe dokun — gondolu as"
 
 #: scripts/ui/hud.gd
+msgid "Тапни по земле — поставить могилку"
+msgstr "Yere dokun — mezarı koy"
+
+#: scripts/ui/hud.gd
 msgid "Тапни по ночной птице — поймать её сачком"
 msgstr "Gece kuşuna dokun — ağla yakala"
 
@@ -17432,6 +17468,10 @@ msgstr "ışın"
 #: scripts/ui/touch_controls.gd
 msgid "меню"
 msgstr "menü"
+
+#: scripts/ui/hud.gd
+msgid "могилка %s"
+msgstr "%s mezarı"
 
 #: scripts/ui/hud.gd
 msgid "наведи на воду"

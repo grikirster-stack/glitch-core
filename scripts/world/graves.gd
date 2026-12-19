@@ -14,9 +14,17 @@ extends RefCounted
 ## Записи живут в мире (World.graves, сохранение и снимок входа), ставит их тот, кто
 ## считает урон (одиночная, хост), клиентам — Msg.GRAVES. По E — прочитать надпись,
 ## с цветком в руке — положить цветок.
+##
+## Перенести (#1528, просьба владельца): X по могилке — котик берёт её в лапы (в записи
+## «lift» — ник того, кто несёт), X по земле — ставит на новое место. Вид и надпись — по
+## новому месту, цветы и жизни — прежние. Мешок с хотбаром лежит, где упал: это вещи, а не
+## могилка. В игре по сети переносят только свою могилку. Котик упал или ушёл из игры с
+## могилкой в лапах — она встаёт там, где он был; в файл мира «lift» не пишется.
 
 const MAX: int = 32
 const REACH: float = 30.0
+## Перенос: на сколько клеток могилка опускается до земли, когда её ставят в воздух (ground_at).
+const FALL: int = 4
 const MAX_FLOWERS: int = 6
 const SHAPES: Array = ["round", "cross", "obelisk", "paw", "heart", "fish"]
 const ENGRAVE: Array = ["paw", "fish", "heart", "nine", "star", "moon"]
@@ -164,6 +172,52 @@ static func epitaph(rec: Dictionary) -> PackedStringArray:
 	return lines
 
 
+## Клетка, куда встанет могилка у клетки c под курсором: навели на сам блок земли — на него
+## сверху; навели в воздух — вниз до земли, не дальше FALL клеток. Клетка свободна: ни блока,
+## ни постройки, ни другой могилки. (−1, −1) — поставить некуда.
+static func ground_at(c: Vector2i) -> Vector2i:
+	if c.x < 1 or c.x >= World.W - 1 or c.y < 2:
+		return Vector2i(-1, -1)   # за краем мира могилке не место: такую запись не примет sanitize
+	var at: Vector2i = c
+	if _taken(at):
+		at = c + Vector2i(0, -1)
+		if _taken(at):
+			return Vector2i(-1, -1)
+	for _k in FALL + 1:
+		if at.y + 1 >= World.H - 3:
+			break
+		if DB.tile_solid(World.get_tile(at.x, at.y + 1)):
+			return at
+		at.y += 1
+		if _taken(at):
+			break
+	return Vector2i(-1, -1)
+
+
+static func _taken(c: Vector2i) -> bool:
+	if DB.tile_solid(World.get_tile(c.x, c.y)) or World.machines.has(c):
+		return true
+	for g in World.graves:
+		if int(g["x"]) == c.x and int(g["y"]) == c.y and not g.has("lift"):
+			return true
+	return false
+
+
+## Можно ли герою с ником nick переносить могилку rec: в своей игре — любую (и ту, что
+## осталась от гостя или от прежнего ника), в игре по сети — только свою.
+static func may_move(rec: Dictionary, nick: String) -> bool:
+	return not Net.is_online() or String(rec.get("nick", "")) == nick
+
+
+## Могилка rec встала в клетку c: вид места, глубина и место в надписи — новые.
+static func move_to(rec: Dictionary, c: Vector2i) -> void:
+	rec["x"] = c.x
+	rec["y"] = c.y
+	rec["kind"] = kind_at(c, World.get_tile(c.x, c.y) == IDs.T.WATER, String(rec.get("cause", "")))
+	rec["depth"] = maxi(0, c.y - World.surface[clampi(c.x, 0, World.W - 1)])
+	rec.erase("lift")
+
+
 ## Проверить запись из сети или файла: {} — мусор.
 static func sanitize(v) -> Dictionary:
 	if not (v is Dictionary):
@@ -178,7 +232,11 @@ static func sanitize(v) -> Dictionary:
 	var y: int = int(d["y"])
 	if x < 0 or y < 0 or x >= World.W or y >= World.H:
 		return {}
-	return {"x": x, "y": y, "nick": String(d["nick"]).substr(0, 24), "coat": clampi(int(d["coat"]), 0, 15),
+	var out: Dictionary = {"x": x, "y": y, "nick": String(d["nick"]).substr(0, 24), "coat": clampi(int(d["coat"]), 0, 15),
 			"day": maxi(1, int(d["day"])), "cause": String(d.get("cause", "")).substr(0, 12),
 			"kind": String(d["kind"]), "seed": int(d["seed"]), "flowers": clampi(int(d["flowers"]), 0, MAX_FLOWERS),
 			"life": maxi(1, int(d["life"])), "depth": int(d.get("depth", 0))}
+	# Кто несёт могилку (ник): едет по сети; в файл мира не пишется (World.save_state).
+	if d.get("lift") is String and String(d["lift"]) != "":
+		out["lift"] = String(d["lift"]).substr(0, 24)
+	return out

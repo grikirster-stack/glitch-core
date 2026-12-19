@@ -5205,6 +5205,8 @@ func _handle_input(dt: float) -> void:
 	var x_down: bool = _key(KEY_X)
 	if x_down and not _x_prev and in_reach:
 		_try_pickup(grab)
+	elif x_down and not _x_prev:
+		_grave_x_far()   # могилка (Graves): плашка «[X] — перенести» — курсор где угодно
 	_x_prev = x_down
 
 	# E — взаимодействие
@@ -8323,10 +8325,86 @@ func _say_core_blocked() -> void:
 		_notify("Ядро не стоит", Color(1.0, 0.6, 0.4))
 
 
+## Имя героя в записи могилки (Graves): ник, а в своей игре без ника — ник профиля.
+func grave_nick() -> String:
+	return nick if nick != "" else String(Net.local_profile.get("nick", "Котик"))   # i18n: нет — имя в записи могилки: данные, как ник
+
+
+## X с могилкой в лапах (перенос, #1528; считает тот, у кого герой — одиночная игра, хост):
+## поставить её у клетки cell. false — в лапах могилки нет.
+func _grave_put(cell: Vector2i) -> bool:
+	if not Net.is_authority():
+		return false
+	var held: int = World.grave_carried(grave_nick())
+	if held < 0:
+		return false
+	var at: Vector2i = Graves.ground_at(cell)
+	if at.x < 0:
+		_notify("Сюда могилку не поставить: нужна свободная клетка над землёй", Color(1.0, 0.75, 0.55))
+		return true
+	var name: String = String(World.graves[held]["nick"])
+	World.grave_put(held, at)
+	_notify(Tr.pack("Могилка %s встала на новое место", [name]), Color(0.9, 0.88, 1.0))
+	_sfx_here("place", -8.0, 0.8)
+	return true
+
+
+## X, а постройки под курсором нет: взять в лапы могилку, на которую навели, иначе ту, о
+## которой сейчас плашка («[X] — перенести»: E героя про неё). false — могилки рядом нет.
+func _grave_take(cell: Vector2i) -> bool:
+	if not Net.is_authority():
+		return false
+	var gi: int = World.grave_near(World.cell_to_world(cell), Graves.REACH)
+	return _grave_lift(gi) if gi >= 0 else _grave_take_near()
+
+
+## Взять могилку, о которой плашка: курсор при этом где угодно.
+func _grave_take_near() -> bool:
+	if not Net.is_authority():
+		return false
+	var tg: Dictionary = interact_target()
+	if String(tg.get("kind", "")) != ET_GRAVE:
+		return false
+	return _grave_lift(int(tg.get("grave", -1)))
+
+
+## X, а курсор дальше, чем дотягиваются лапы: с могилкой в лапах — «Далеко», как у постройки;
+## без неё — взять ту, о которой плашка.
+func _grave_x_far() -> void:
+	if not Net.is_authority():
+		return
+	if World.grave_carried(grave_nick()) >= 0:
+		_notify(DENY_FAR, Color(1.0, 0.6, 0.5))
+	else:
+		_grave_take_near()
+
+
+## Взять могилку gi в лапы: в своей игре — любую, в игре по сети — только свою (Graves.may_move).
+## false — такой могилки нет.
+func _grave_lift(gi: int) -> bool:
+	if gi < 0 or gi >= World.graves.size():
+		return false
+	var who: String = grave_nick()
+	if not Graves.may_move(World.graves[gi], who):
+		_notify("Это могилка другого котика: в игре по сети переносят только свою", Color(1.0, 0.6, 0.5))
+		return true
+	World.grave_lift(gi, who)
+	var whose: String = String(World.graves[gi]["nick"])
+	if uses_touch():
+		_notify(Tr.pack("Могилка %s в лапах: тапни по земле — поставить на новое место", [whose]), Color(0.9, 0.88, 1.0))
+	else:
+		_notify(Tr.pack("Могилка %s в лапах: [X] у земли — поставить на новое место", [whose]), Color(0.9, 0.88, 1.0))
+	_sfx_here("pickup", -10.0, 0.9)
+	return true
+
+
 ## Явный забор своей машины (X или тап по плашке «Забрать»).
 ## Пустая рука не нужна. Постоянная постройка базы и непустой сундук остаются
-## на месте — игроку говорят, почему. true — команда обработана.
+## на месте — игроку говорят, почему. true — команда обработана. Могилка (Graves, #1528):
+## с ней в лапах X ставит её; постройки под курсором нет, а могилка рядом — X берёт её.
 func _try_pickup(cell: Vector2i) -> bool:
+	if _grave_put(cell):
+		return true
 	# Гондола под курсором (канатка): пустую — в рюкзак.
 	if World.cableway != null and not World.machines.has(cell):
 		var cab: Dictionary = World.cableway.cabin_near(World.cell_to_world(cell), 0.0)
@@ -8343,7 +8421,7 @@ func _try_pickup(cell: Vector2i) -> bool:
 			return true
 	var m = World.machines.get(cell)
 	if m == null or not is_instance_valid(m) or m.is_queued_for_deletion():
-		return false
+		return _grave_take(cell)
 	if bool(m.permanent):
 		# Машину соседа по миру (KeeperPost, MachineBase.kept) забрать нельзя, но крутить и
 		# настраивать можно: об этом и говорим.
@@ -8649,8 +8727,10 @@ func _die() -> void:
 		_rent_on_death()   # прокатное — в прокат, свои прокаты — ничьи (docs/ski.md)
 	_net_own_bag(drop_hotbar_bag())   # СЕТЬ (ADR-002 § 4.7): мешок — сначала владельцу
 	# Могилка на месте гибели — своя у каждого места (Graves). Ставит тот, кто считает урон.
+	# Нёс другую могилку (перенос, #1528) — она встаёт здесь же.
 	if Net.is_authority() and not Game.in_mission():
-		var who: String = nick if nick != "" else String(Net.local_profile.get("nick", "Котик"))   # i18n: нет — имя в записи могилки: данные, как ник
+		var who: String = grave_nick()
+		World.grave_drop(who, global_position)
 		World.add_grave(Graves.make(global_position, who, Avatar.resolve(look, Profile.Look.COLOR),
 				Game.day_number, last_cause))
 	death_cause = last_cause

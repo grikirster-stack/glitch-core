@@ -949,6 +949,10 @@ static func gather_join() -> Dictionary:
 	# Груз гондолы помнит uid хозяина заказа: клиенту — метка, как у сундука.
 	if World.cableway != null and d.get("world") is Dictionary:
 		(d["world"] as Dictionary)["cable"] = World.cableway.state_dict(true, true)
+	# Могилка в лапах (перенос, Graves): файл мира пишет её на прежнем месте и без «в лапах»,
+	# а вошедший должен увидеть её над героем — в снимок входа идёт и ник того, кто несёт.
+	if d.get("world") is Dictionary:
+		(d["world"] as Dictionary)["graves"] = World.graves.duplicate(true)
 	# Требование релея от N (#139) — только во входе: файл его не пишет.
 	(d["game"] as Dictionary)["relay_req"] = Game.relay_req.duplicate()
 	if Game.in_mission():   # ADR-004: глава кампании — клиенту марионеткой (Campaign.net_apply)
