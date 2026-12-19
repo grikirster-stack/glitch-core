@@ -31,7 +31,18 @@ func run() -> void:
 	_slot0 = Save.slot
 	_title0 = Save.title
 	ed = scene.get("map_editor")
-	ok("узел редактора есть", ed != null)
+	# В общем прогоне CI сцену до этого сценария мог пересобрать другой (редактора в ней тогда нет
+	# в поле сцены): берём живой редактор, а нет его — ставим свой на время сценария.
+	if (ed == null or not is_instance_valid(ed)) and MapEditor.instance != null and is_instance_valid(MapEditor.instance):
+		ed = MapEditor.instance
+	var made: bool = false
+	var instance0: MapEditor = MapEditor.instance
+	if ed == null or not is_instance_valid(ed):
+		ed = MapEditor.new()
+		scene.add_child(ed)
+		made = true
+		await wait(0.1)
+	ok("узел редактора есть", ed != null and is_instance_valid(ed))
 	if ed == null:
 		finish()
 		return
@@ -64,6 +75,10 @@ func run() -> void:
 	ed.sizes.assign(_kept["sizes"])
 	ed._undo = _kept["undo"]
 	ed._redo = _kept["redo"]
+	if made:
+		ed.get_parent().remove_child(ed)
+		ed.queue_free()
+		MapEditor.instance = instance0 if instance0 != null and is_instance_valid(instance0) else null
 	Game.creative = false
 	Save.slot = _slot0
 	Save.title = _title0
