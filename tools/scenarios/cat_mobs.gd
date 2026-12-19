@@ -36,9 +36,14 @@ func _cleanup() -> void:
 	Game.time_of_day = 0.3
 
 
-## Открытая площадка для бросков в обе стороны, включая места появления отряда.
+## Открытая площадка для бросков в обе стороны, включая места появления отряда. Не на улице
+## Мурграда: житель рядом перехватывает E, и плашка зовёт «поговорить», а не говорит про
+## звёздочку (сид 7777: деревня на траве — в 80 клетках слева от лагеря).
 func _ninja_clearing() -> Vector2:
 	var x: int = World.beacon_cell.x - 55
+	var vc: Vector2i = World.village_cell
+	if vc.x >= 0 and absi(x - vc.x) <= World.VILLAGE_HALF + 40:
+		x = World.beacon_cell.x + 55
 	var row: int = World.surface[x]
 	for c in range(x - 26, x + 27):
 		World.set_tile(c, row, IDs.T.STONE)

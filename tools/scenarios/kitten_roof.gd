@@ -468,8 +468,10 @@ func _no_seat(owner: int) -> String:
 # ------------------------------------------------------------------ ЛЕЗЕМ САМИ
 # Герой лезет к малышу так же, как игрок: стоит на опоре (земля или уступ), идёт по ней до
 # места прыжка, прыгает с «вверх» с места — и садится на самый высокий уступ не выше вершины
-# прыжка с подтягиванием (VillageHouse.CLIMB_HOP). После каждого прыжка смотрим, где он
-# оказался на самом деле, и ищем дорогу оттуда.
+# прыжка с подтягиванием (VillageHouse.CLIMB_HOP). С края уступа он и сходит шагом на соседний
+# уступ пониже — так же, как VillageHouse.climb_spot (сид 7777, Горы: со ската крыльца — на
+# карниз, оттуда — на крышу). После каждого шага смотрим, где он оказался на самом деле, и
+# ищем дорогу оттуда.
 
 ## Уступы дома и их высоты по столбцам x (шаг 1 px): _ys[j][n] — уступ j в столбце _x0 + n;
 ## INF — тело над уступом не стоит.
@@ -483,6 +485,8 @@ var _hops: int = 0
 var _path: PackedStringArray = PackedStringArray()
 ## Место прыжка — не уже стольких px: в более узкое игрок не попадёт.
 const HOP_ROOM: int = 5
+## Сойти шагом на уступ ниже — не дальше стольких px вниз (выше — уже прыжок).
+const STEP_DOWN: float = 48.0
 
 
 func _survey(house: VillageHouse) -> void:
@@ -543,29 +547,64 @@ func _hops_from(i: int) -> Dictionary:
 	return out
 
 
-## Первый прыжок по кратчайшей дороге с опоры start к уступу goal: Vector2(x прыжка, уступ, на
-## который он сажает). Vector2.INF — дороги нет.
-func _first_hop(start: int, goal: int) -> Vector2:
+## С уступа i — шагом на уступ пониже: уступ → x, куда идти (уже над ним, за краем i). Уступы
+## перекрываются хотя бы в одном столбце, j не выше i больше чем на 2 px и не ниже STEP_DOWN, и
+## между ними нет клеток мира.
+func _walks_from(i: int) -> Dictionary:
+	var out: Dictionary = {}
+	if i < 0:
+		return out
+	for j in _lines.size():
+		if j == i:
+			continue
+		var joint: int = -1
+		for n in _cols:
+			var yi: float = float(_ys[i][n])
+			var yj: float = float(_ys[j][n])
+			if yi == INF or yj == INF or yj < yi - 2.0 or yj > yi + STEP_DOWN:
+				continue
+			if VillageHouse.hop_clear(_x0 + float(n), yj, yi):
+				joint = n
+				break
+		if joint < 0:
+			continue
+		# Куда идти: ближний к стыку столбец, где под героем уже только j.
+		var best: int = -1
+		for n in _cols:
+			if float(_ys[j][n]) == INF or float(_ys[i][n]) != INF:
+				continue
+			if best < 0 or absi(n - joint) < absi(best - joint):
+				best = n
+		if best >= 0:
+			out[j] = _x0 + float(best + (4 if best > joint else -4))
+	return out
+
+
+## Первый шаг по кратчайшей дороге с опоры start к уступу goal: Vector3(x, уступ, 1 — сойти
+## шагом / 0 — прыгнуть с «вверх» в столбце x). Vector3.INF — дороги нет.
+func _first_hop(start: int, goal: int) -> Vector3:
 	var parent: Dictionary = {}
 	var seen: Dictionary = {start: true}
 	var frontier: Array = [start]
 	while not frontier.is_empty() and not seen.has(goal):
 		var next: Array = []
 		for i in frontier:
-			var hops: Dictionary = _hops_from(int(i))
-			for j in hops.keys():
-				if seen.has(j):
-					continue
-				seen[j] = true
-				parent[j] = [int(i), float(hops[j])]
-				next.append(j)
+			var moves: Array = [[_hops_from(int(i)), 0.0], [_walks_from(int(i)), 1.0]]
+			for mv in moves:
+				var to: Dictionary = mv[0]
+				for j in to.keys():
+					if seen.has(j):
+						continue
+					seen[j] = true
+					parent[j] = [int(i), float(to[j]), float(mv[1])]
+					next.append(j)
 		frontier = next
 	if goal == start or not seen.has(goal):
-		return Vector2.INF
+		return Vector3.INF
 	var j: int = goal
 	while int(parent[j][0]) != start:
 		j = int(parent[j][0])
-	return Vector2(float(parent[j][1]), float(j))
+	return Vector3(float(parent[j][1]), float(j), float(parent[j][2]))
 
 
 ## Опора под героем: номер уступа, −1 — земля, −2 — в воздухе.
@@ -636,7 +675,7 @@ func _climb_to(house: VillageHouse, k: Kitten) -> String:
 	player.bird_end()
 	player.feather_fall = false
 	player.inv.selected = empty_slot()
-	var start: Vector2 = _first_hop(-1, goal)
+	var start: Vector3 = _first_hop(-1, goal)
 	if not start.is_finite():
 		return "с земли к месту малыша дороги нет"
 	player.global_position = Vector2(start.x, _ground - Player.SIZE.y * 0.5 - 0.5)
@@ -656,9 +695,15 @@ func _climb_to(house: VillageHouse, k: Kitten) -> String:
 				return "по уступу до малыша не дошёл: герой %s, малыш %s" % [str(player.global_position), str(k.global_position)]
 			await wait(0.3)
 			continue
-		var hop: Vector2 = _first_hop(cur, goal)
+		var hop: Vector3 = _first_hop(cur, goal)
 		if not hop.is_finite():
 			return "с опоры %d к малышу дороги нет" % cur
+		if hop.z > 0.5:
+			# Шагом с края на уступ пониже: дошёл — смотрим, где стоит.
+			await _walk_to(hop.x, k)
+			await wait_until(func() -> bool: return player.on_ground, 1.5)
+			_path.append("шаг %.0f" % (_ground - (player.global_position.y + Player.SIZE.y * 0.5)))
+			continue
 		if not await _walk_to(hop.x, k):
 			return "до места прыжка x=%.0f не дошёл: герой %s" % [hop.x, str(player.global_position)]
 		var feet0: float = player.global_position.y + Player.SIZE.y * 0.5
