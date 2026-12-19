@@ -280,7 +280,7 @@ func _physics_process(delta: float) -> void:
 	_mole_tick(dt)   # горное зелье: сколько герой ещё крот и какую руду он чует (§ 16)
 	_snail_tick(dt)   # грибное зелье: сколько герой ещё улитка (§ 17)
 	_ball_tick(dt)   # городское зелье: сколько герой ещё мячик (§ 18)
-	_squirrel_tick(dt)   # лесное зелье: сколько герой ещё белка и что она замечает (§ 20)
+	_squirrel_tick(dt)   # лесное зелье: сколько герой ещё белка и что она замечает (§ 21)
 	_prank_tick()   # брызги склянки (§ 19): кончилось превращение — кончился и короткий срок
 	invuln = maxf(0.0, invuln - dt)
 	slash_cd = maxf(0.0, slash_cd - dt)
@@ -479,7 +479,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 		# «Пружинные лапки» (Perks) добавляют прыжку с земли. С резины и шляпки гриба он и так
 		# выше: умножь его ещё — и посадка рядом с батутом стала бы ушибом.
 		vel.y = JUMP_VELOCITY * WorldPack.jump() * spring * (Perks.jump_k(perks) if spring <= 1.0 else 1.0)
-		# Белка (лесное зелье, ADR-029 § 20) прыгает выше котика — с ветки на ветку.
+		# Белка (лесное зелье, ADR-029 § 21) прыгает выше котика — с ветки на ветку.
 		if is_squirrel():
 			vel.y *= Balance.SQUIRREL_JUMP_K
 			_sq_from = _sq_branch
@@ -517,7 +517,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 
 	# Лиана: W — вверх, S — вниз, ничего — висим; пробел — спрыгнуть.
 	var on_liana: bool = _liana_grab(space_fresh)
-	# Белка (лесное зелье, ADR-029 § 20) держится за ствол ели, как котик за лиану.
+	# Белка (лесное зелье, ADR-029 § 21) держится за ствол ели, как котик за лиану.
 	var on_trunk: bool = not on_liana and is_squirrel() and _squirrel_trunk(space_fresh)
 	if on_trunk:
 		_squirrel_climb(dt)
@@ -596,7 +596,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 		on_ground = false
 		ledge_drops += 1
 		_ball_drop = false
-	# Белка (§ 20): S на лапе ели — спрыгнуть на ярус ниже или на землю.
+	# Белка (§ 21): S на лапе ели — спрыгнуть на ярус ниже или на землю.
 	if _sq_branch != null and on_ground and down_fresh and not jumped and _stun <= 0.0:
 		_sq_drop_t = SQUIRREL_DROP_TIME
 		_sq_drop_y = global_position.y + body.y * 0.5
@@ -607,7 +607,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 	var ledge_skip: Vector2 = _ledge_drop_at if _ledge_drop_t > 0.0 else World.LEDGE_NO_SKIP
 	var res: Dictionary = World.move_hero(global_position, vel * dt, body, on_ground and not jumped, ledge_from, ledge_skip,
 			on_slope and on_ground and not jumped)
-	# Белка (§ 20) встаёт на лапы елей, через которые падает.
+	# Белка (§ 21) встаёт на лапы елей, через которые падает.
 	if is_squirrel() and not on_trunk:
 		res = _squirrel_branch(global_position, vel * dt, res)
 	elif _sq_branch != null:
@@ -667,7 +667,7 @@ func _integrate(dt: float, sprint: bool) -> void:
 	_ledge_stand(res)
 	if on_ground and not on_ledge:
 		_ball_drop = false   # мячик лёг на землю: уступа ниже нет — ронять некуда
-	# Белка (§ 20) села на землю, а не на лапу ели: прыжка с ветки на ветку не вышло.
+	# Белка (§ 21) села на землю, а не на лапу ели: прыжка с ветки на ветку не вышло.
 	if on_ground and _sq_branch == null:
 		_sq_from = null
 	in_hole = on_ground and _wall_height(-1) >= 3 and _wall_height(1) >= 3
@@ -2170,7 +2170,7 @@ func ball_blinks() -> bool:
 	return ball_t > 0.0 and ball_t <= Balance.POTION_WARN and fmod(ball_t, 0.3) < 0.15
 
 
-# --- Лесное зелье Ёлочного леса (ADR-029 § 20, этап К3): выпил — и полминуты белка.
+# --- Лесное зелье Ёлочного леса (ADR-029 § 21, этап К3): выпил — и полминуты белка.
 ## Сколько секунд герой ещё белка; 0 — котик. Считает тот, кто считает героя; владельцу и
 ## марионеткам — байт формы, остаток для мигания они ведут сами.
 var squirrel_t: float = 0.0
@@ -2364,7 +2364,7 @@ func squirrel_clings() -> bool:
 	return not on_ground and _fir_trunk_at(3.0) != null
 
 
-## Белка у ствола ели (ADR-029 § 20), как котик у лианы (_liana_grab): «вверх» или «вниз» —
+## Белка у ствола ели (ADR-029 § 21), как котик у лианы (_liana_grab): «вверх» или «вниз» —
 ## схватиться и лезть, ничего — держаться, пробел — прыжок со ствола (вбок — куда зажато), «вбок»
 ## без «вверх» и «вниз» — отпустить: шаг на лапу ели или вниз. У земли «вверх» со «вбок» на бегу —
 ## прыжок мимо ствола, а не «лезть». true — держится.
@@ -2430,7 +2430,7 @@ func _squirrel_on_tree(tree: Plant) -> void:
 	_sq_from = null
 
 
-## Лапы ели держат белку (ADR-029 § 20), как уступ дома котика (World.ledge_land): ступни за ход
+## Лапы ели держат белку (ADR-029 § 21), как уступ дома котика (World.ledge_land): ступни за ход
 ## прошли сверху через низ яруса — белка встаёт на него. Снизу сквозь лапы проходят; S на лапе —
 ## спрыгнуть ниже (_sq_drop_y). Клетки мира важнее: на лапе стоит блок — встать некуда.
 func _squirrel_branch(pos: Vector2, motion: Vector2, res: Dictionary) -> Dictionary:
@@ -3654,7 +3654,7 @@ func _land(fall_px: float, reach: float = 2.0) -> void:
 	last_fall_tiles = tiles
 	last_fall_damage = 0.0
 	# Улитка падает на домик (ADR-029 § 17), мячик отскакивает (§ 18), белка — на пушистый хвост
-	# (§ 20) — и котик, у которого зелье кончилось на стене, на потолке, в прыжке или на ели,
+	# (§ 21) — и котик, у которого зелье кончилось на стене, на потолке, в прыжке или на ели,
 	# садится так же мягко.
 	if is_snail() or is_ball() or is_squirrel() or _soft_fall:
 		_soft_fall = false
@@ -8339,7 +8339,7 @@ func _die() -> void:
 	mole_reset()   # и кротом (§ 16)
 	snail_reset()   # и улиткой (§ 17)
 	ball_reset()   # и мячиком (§ 18)
-	squirrel_reset()   # и белкой (§ 20)
+	squirrel_reset()   # и белкой (§ 21)
 	sleeping = false
 	sleep_bed = false
 	vel = Vector2.ZERO
@@ -8477,7 +8477,7 @@ func _draw() -> void:
 	if is_ball() and not ball_blinks():
 		_draw_ball()
 		return
-	# Белка (лесное зелье, § 20): на земле, на лапе ели, на стволе или в прыжке; перед концом мигает.
+	# Белка (лесное зелье, § 21): на земле, на лапе ели, на стволе или в прыжке; перед концом мигает.
 	if is_squirrel() and not squirrel_blinks():
 		_draw_squirrel()
 		return
@@ -8764,7 +8764,7 @@ func _draw_mole() -> void:
 	_draw_mining_fx(Vector2(float(facing) * 6.0, y0 + 10.0))
 
 
-## Белка (лесное зелье, ADR-029 § 20): рыжая шубка в тон окраса котика, светлое брюшко, кисточки
+## Белка (лесное зелье, ADR-029 § 21): рыжая шубка в тон окраса котика, светлое брюшко, кисточки
 ## на ушах, пушистый хвост, на шее — бубенчик. На земле и на лапе ели сидит столбиком, хвост
 ## дугой над спиной; на стволе — головой вверх, лапками к стволу, хвост вниз; в прыжке —
 ## вытянулась, хвост за спиной. Рисунок зеркалит _mouse_px.
@@ -9478,7 +9478,7 @@ func save_state() -> Dictionary:
 		"snail": snail_t,
 		# Городское зелье (§ 18): сколько секунд герой ещё мячик.
 		"ball": ball_t,
-		# Лесное зелье (§ 20): сколько секунд герой ещё белка.
+		# Лесное зелье (§ 21): сколько секунд герой ещё белка.
 		"squirrel": squirrel_t,
 	}
 
@@ -9613,7 +9613,7 @@ func load_state(d: Dictionary) -> void:
 	if ball_left > 0.0 and not is_shaped() and not land_formed():
 		ball_t = ball_left
 		ball_turns += 1
-	# Лесное зелье (§ 20): записался белкой — белкой и загрузился.
+	# Лесное зелье (§ 21): записался белкой — белкой и загрузился.
 	squirrel_reset()
 	var squirrel_left: float = clampf(float(d.get("squirrel", 0.0)), 0.0, Balance.POTION_TIME)
 	if squirrel_left > 0.0 and not is_shaped() and not land_formed():

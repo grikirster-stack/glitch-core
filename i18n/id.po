@@ -6506,6 +6506,10 @@ msgid "Колесо — масштаб, W A S D — камера."
 msgstr "Roda — zoom, W A S D — kamera."
 
 #: scripts/core/creative.gd
+msgid "Край: {krai} · мир № {n}"
+msgstr "Negeri: {krai} · dunia no. {n}"
+
+#: scripts/core/creative.gd
 msgid "Мастерская %d"
 msgstr "Bengkel %d"
 
@@ -12101,6 +12105,10 @@ msgstr "[E] — pos: permintaan negeri lain"
 #: scripts/machines/mail_pad.gd
 msgid "[E] — ракета в пути, вернётся на рассвете"
 msgstr "[E] — roket sedang terbang, kembali saat fajar"
+
+#: scripts/machines/mail_pad.gd
+msgid "Зелье варят в котле: рецепт этого края уже найден."
+msgstr "Ramuan diseduh di kuali: resep negeri ini sudah ditemukan."
 
 #: scripts/machines/mail_pad.gd
 msgid "И ещё пришлют из его излишков: %s × %d."
@@ -18359,10 +18367,6 @@ msgid "%s — перевод ещё в работе: что не готово, �
 msgstr "%s — terjemahan masih dikerjakan: yang belum siap tetap berbahasa Rusia."
 
 #: scripts/ui/main_menu.gd
-msgid "%s — продолжить · %s"
-msgstr "%s — lanjutkan · %s"
-
-#: scripts/ui/main_menu.gd
 msgid "192.168.1.20, 192.168.1.20:24642 или имя:порт"
 msgstr "192.168.1.20, 192.168.1.20:24642 atau nama:port"
 
@@ -18373,6 +18377,10 @@ msgstr "DNS tak menjawab dalam %d dtk — periksa internetmu"
 #: scripts/ui/main_menu.gd
 msgid "IPv6 не поддерживается — введите IPv4 или %s"
 msgstr "IPv6 tidak didukung — masukkan IPv4 atau %s"
+
+#: scripts/ui/main_menu.gd
+msgid "{slot} · {krai} · мир № {n}"
+msgstr "{slot} · {krai} · dunia no. {n}"
 
 #: scripts/ui/main_menu.gd
 msgid "«Загрузить» вернёт мир к выбранной записи. Нынешний останется строкой «До возврата»."
@@ -18547,6 +18555,14 @@ msgid "До возврата, день %d · %s"
 msgstr "Sebelum kembali, hari %d · %s"
 
 #: scripts/ui/main_menu.gd
+msgid "Другой"
+msgstr "Lain"
+
+#: scripts/ui/main_menu.gd
+msgid "Другой номер мира — другой мир"
+msgstr "Nomor dunia lain — dunia lain"
+
+#: scripts/ui/main_menu.gd
 msgid "Ещё наряд — %d рыбок"
 msgstr "Baju lagi — %d ikan"
 
@@ -18719,6 +18735,10 @@ msgstr "Gulungan: +%d benang seharga %d ikan"
 #: scripts/ui/main_menu.gd
 msgid "Котик устаёт и хочет спать: лежанка, домик или прямо на земле."
 msgstr "Kucingmu lelah dan ingin tidur: di kasur, di rumah kecil, atau langsung di tanah."
+
+#: scripts/ui/main_menu.gd
+msgid "Край: {krai}"
+msgstr "Negeri: {krai}"
 
 #: scripts/ui/main_menu.gd
 msgid "Куда положить файл мира"
@@ -18898,6 +18918,10 @@ msgid "Номер мира"
 msgstr "Nomor dunia"
 
 #: scripts/ui/main_menu.gd
+msgid "Номер мира: тот же номер и тот же край — тот же мир. Пусто — случайный"
+msgstr "Nomor dunia: nomor dan negeri yang sama memberi dunia yang sama. Kosong — acak"
+
+#: scripts/ui/main_menu.gd
 msgid "Нужно %d рыбок (есть %d)"
 msgstr "Butuh %d ikan (kamu punya %d)"
 
@@ -19020,6 +19044,10 @@ msgstr "Port: harus angka"
 #: scripts/ui/main_menu.gd
 msgid "Порт: от 1024 до 65535"
 msgstr "Port: 1024 sampai 65535"
+
+#: scripts/ui/main_menu.gd
+msgid "Последний раз: %s"
+msgstr "Terakhir: %s"
 
 #: scripts/ui/main_menu.gd
 msgid "Правила"
@@ -19403,6 +19431,10 @@ msgstr "tak ada alamat sebelum “:”"
 #: scripts/ui/main_menu.gd
 msgid "новый"
 msgstr "baru"
+
+#: scripts/ui/main_menu.gd
+msgid "номер мира"
+msgstr "nomor dunia"
 
 #: scripts/ui/main_menu.gd
 msgid "пока нет"

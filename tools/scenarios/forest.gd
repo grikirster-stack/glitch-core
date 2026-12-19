@@ -300,4 +300,4 @@ func _trade() -> void:
 	var larder: Array = Brew.larder(Biomes.FOREST)
 	ok("в кладовой котла — грибы и шишки края", larder.has(IDs.I.MUSHROOM) and larder.has(IDs.I.SEED_SPRUCE),
 			str(larder))
-	ok("у леса своё зелье — котёл варит «Лесное» (белка, ADR-029 § 20)", Brew.potion_of(Biomes.FOREST) == IDs.I.FOREST_POTION)
+	ok("у леса своё зелье — котёл варит «Лесное» (белка, ADR-029 § 21)", Brew.potion_of(Biomes.FOREST) == IDs.I.FOREST_POTION)

@@ -82,6 +82,26 @@ func _way_liana(k: int) -> Array:
 	return [World.village_lianas[int(pair[0])], World.village_way_trees[int(pair[1])]]
 
 
+## Краёв острова без лианы, у которых гора не ниже пола острова на две клетки: туда с горы
+## запрыгивают, и генератор лиану не вешает (World._village_island_lianas; горы, сид 5150).
+func _island_steps() -> int:
+	var vc: Vector2i = World.village_cell
+	var n: int = 0
+	for side in [-1, 1]:
+		var x: int = vc.x + int(side) * (World.VILLAGE_HALF + 3)
+		var hung: bool = false
+		for k in World._village_way_lianas.size():
+			hung = hung or (_way_liana(k)[0] as Vector3i).x == x
+		if hung:
+			continue
+		var ground: int = vc.y - World.VILLAGE_WAY_TOP
+		while ground < World.H - 1 and World.get_tile(x, ground) == IDs.T.AIR:
+			ground += 1
+		if ground <= vc.y + 2:
+			n += 1
+	return n
+
+
 func _liana_reaches(l: Vector3i) -> bool:
 	var index: int = World.lianas.find(l)
 	return index >= 0 and World.liana_len(index) == l.z
@@ -421,7 +441,7 @@ func _all_biomes() -> void:
 						reach += 1
 				if mode == World.V_SKY:
 					islands += 1
-					island_ways += 1 if reach == 2 else 0
+					island_ways += 1 if reach + _island_steps() == 2 else 0
 				else:
 					caves += 1
 					var well: Vector3i = World.village_well
@@ -430,7 +450,7 @@ func _all_biomes() -> void:
 						cave_ways += 1
 					if not _well_moss().is_empty():
 						mossy.append("сид %d: %s" % [sd, str(_well_moss())])
-		ok("край %s: на каждый остров ведут две лианы" % b, islands > 0 and island_ways == islands,
+		ok("край %s: на каждый остров с обеих сторон — лиана или шаг с горы" % b, islands > 0 and island_ways == islands,
 				"островов %d, с дорогой %d" % [islands, island_ways])
 		ok("край %s: в пещеру ведёт колодец с лианой" % b, caves == 0 or cave_ways >= caves - 1,
 				"пещер %d, с колодцем %d" % [caves, cave_ways])

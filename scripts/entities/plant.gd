@@ -186,7 +186,7 @@ func has_squirrel() -> bool:
 	return kind == "spruce" and alive and grown() and World.biome == Biomes.FOREST and index % SQUIRREL_EVERY == 1
 
 
-## По этой ели лазает герой-белка (лесное зелье, ADR-029 § 20): ель — любая взрослая и живая,
+## По этой ели лазает герой-белка (лесное зелье, ADR-029 § 21): ель — любая взрослая и живая,
 ## в лесу и в снегу, своя посаженная — тоже.
 func climbable() -> bool:
 	return kind == "spruce" and grown()

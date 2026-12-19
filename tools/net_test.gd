@@ -520,7 +520,7 @@ func _codec() -> bool:
 			int(NetCodec.decode_own(NetCodec.encode_own(ball_own))["form"]) == 9
 			and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": 9}], [], []))["players"][0]["form"]) == 9
 			and 9 <= NetCodec.FORM_MASK)
-	# Лесное зелье (PROTO 164, ADR-029 § 20): форма 10 — белка; со сроком от брызг склянки — тоже.
+	# Лесное зелье (PROTO 164, ADR-029 § 21): форма 10 — белка; со сроком от брызг склянки — тоже.
 	var squirrel_own: Dictionary = own.duplicate()
 	squirrel_own["form"] = 10
 	var squirrel_short: int = 10 | NetCodec.FORM_SHORT

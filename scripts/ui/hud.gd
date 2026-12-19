@@ -197,7 +197,7 @@ const HINT_CITY_POTION: String = "ПКМ — выпить зелье: поска
 const TOUCH_CITY_POTION: String = "Тапни — выпить зелье: поскачешь мячиком"   # i18n: таблица
 const HINT_BALL_CAT: String = "Ты мячик — скачи! Пробел — выше, S — катиться. Ещё %d с"   # i18n: таблица
 const TOUCH_BALL_CAT: String = "Ты мячик — скачи! «Прыжок» — выше, вниз — катиться. Ещё %d с"   # i18n: таблица
-## Лесное зелье в лапе и белка (ADR-029 § 20): как пить, как лезть на ёлку и сколько ещё.
+## Лесное зелье в лапе и белка (ADR-029 § 21): как пить, как лезть на ёлку и сколько ещё.
 const HINT_FOREST_POTION: String = "ПКМ — выпить зелье: полезешь белкой по ёлкам"   # i18n: таблица
 const TOUCH_FOREST_POTION: String = "Тапни — выпить зелье: полезешь белкой по ёлкам"   # i18n: таблица
 const HINT_SQUIRREL_HERO: String = "Ты белка — «вверх» у ёлки, и полезешь по стволу! Ещё %d с"   # i18n: таблица
@@ -1388,7 +1388,7 @@ func _hint_for(_pos: Vector2) -> String:
 		# Крот (ADR-029 § 16): когда сказать больше нечего — сколько ещё он чует руду.
 		if place == "" and player.is_mole():
 			return tr(HINT_MOLE) % ceili(player.mole_t)
-		# Белка (§ 20): то же — как лезть на ёлку и сколько ещё.
+		# Белка (§ 21): то же — как лезть на ёлку и сколько ещё.
 		if place == "" and player.is_squirrel():
 			return tr(HINT_SQUIRREL_HERO) % ceili(player.squirrel_t)
 		if place == "" and player.tired():

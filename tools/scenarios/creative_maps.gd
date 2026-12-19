@@ -53,6 +53,36 @@ func _sessions() -> void:
 			String(flat.get("canvas", "")) == "flat" and int(flat.get("creative", 0)) == 2 and not flat.has("load")
 			and not plain.has("canvas") and not kept.has("canvas") and String(kept.get("load", "")) == Creative.slot(2),
 			"%s | %s | %s" % [str(flat), str(plain), str(kept)])
+	# Край и номер мира новой карты (#1523): новая мастерская начинается в выбранном краю, мир из
+	# файла — в своём (край придёт из файла), Мурграду ключ не нужен.
+	var snow: Dictionary = MainMenu.workshop_session(2, {}, "world", Biomes.SNOW, 4242)
+	var bones_kept: Dictionary = MainMenu.workshop_session(2, {"slot": Creative.slot(2), "seed": 5, "ok": true}, "world",
+			Biomes.BONES, 7)
+	var meadow: Dictionary = MainMenu.workshop_session(2, {}, "world", Biomes.MEADOW, 12)
+	var play_snow: Dictionary = {"mode": "single", "seed": 9, "biome": Biomes.SNOW}
+	ok("новая мастерская: край и номер в сессии, main.gd начинает мир в этом краю; занятый слот, Мурград и обычная игра — нет",
+			Creative.start_biome(snow) == Biomes.SNOW and int(snow.get("seed", 0)) == 4242
+			and Creative.start_biome(bones_kept) == "" and int(bones_kept.get("seed", 0)) == 5 and not bones_kept.has("biome")
+			and Creative.start_biome(meadow) == "" and not meadow.has("biome") and int(meadow.get("seed", 0)) == 12
+			and Creative.start_biome(play_snow) == "",
+			"%s | %s | %s" % [str(snow), str(bones_kept), str(meadow)])
+	var numbers: Dictionary = {}
+	for k in 40:
+		numbers[Creative.random_seed()] = true
+	var in_range: bool = true
+	for n in numbers:
+		in_range = in_range and int(n) >= 1 and int(n) <= Creative.SEED_MAX
+	ok("номер мира: случайный — до пяти цифр и разный; из поля — число как есть, слово — свой номер, пусто — случайный",
+			in_range and numbers.size() >= 30 and Creative.seed_from(" 4242 ") == 4242 and Creative.seed_from("котик") >= 0
+			and Creative.seed_from("котик") == Creative.seed_from("котик") and Creative.seed_from("") >= 1,
+			"%d разных" % numbers.size())
+	var flat_snow: Dictionary = WorldPack.parse(Creative.canvas_text("flat", Biomes.SNOW))
+	var flat_pack: Dictionary = flat_snow.get("pack", {})
+	ok("ровная площадка выбранного края: файл мира без ошибок, край — Снег", bool(flat_snow.get("ok", false))
+			and String((flat_pack.get("world", {}) as Dictionary).get("biome", "")) == Biomes.SNOW
+			and (flat_snow.get("warnings", []) as Array).is_empty(), str(flat_snow.get("warnings", [])))
+	ok("край по кругу: все восемь краёв и снова Мурград", Creative.next_biome(Biomes.MEADOW) == Biomes.SNOW
+			and Creative.next_biome(Biomes.BONES) == Biomes.MEADOW and Creative.next_biome("нет такого") == Biomes.SNOW)
 
 
 ## Перепись мира: разных высот поверхности, пустых клеток в породе, клеток руды и растений
@@ -82,6 +112,28 @@ func _census() -> Dictionary:
 func _flat_world() -> void:
 	var sd: int = World.world_seed
 	var normal: Dictionary = _census()
+	# Мастерская в Снегу (#1523): main.gd ставит край до постройки мира — мир снежный, а строка
+	# ленты редактора называет край и номер.
+	World.biome = Biomes.SNOW
+	regen_world(4242)
+	await wait(0.2)
+	# Снежный мир узнаём по лесу: в Снегу растут ёлочки, сакур и яблонь луга там нет.
+	var firs: int = 0
+	var meadow_trees: int = 0
+	for p in World.plants:
+		if not is_instance_valid(p) or not (p as Plant).alive:
+			continue
+		if (p as Plant).kind == "spruce":
+			firs += 1
+		elif ["sakura", "apple"].has((p as Plant).kind):
+			meadow_trees += 1
+	var line: String = Creative.world_line()
+	ok("мир мастерской в Снегу: край — Снег, растут ёлочки, лента называет край и номер",
+			World.world_seed == 4242 and World.biome == Biomes.SNOW and firs > 0 and line == "Край: Снег · мир № 4242",
+			"ёлочек %d, деревьев луга %d; «%s»" % [firs, meadow_trees, line])
+	World.biome = Biomes.MEADOW
+	regen_world(sd)
+	await wait(0.2)
 	var err: String = WorldPack.apply_text(Creative.canvas_text("flat"))
 	regen_world(sd)
 	await wait(0.2)
