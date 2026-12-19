@@ -6,6 +6,8 @@ extends ScenarioBase
 ##    кнопка второго пера не тратит;
 ##  * птичка летит вверх выше прыжка, висит без клавиш, вбок — со своей скоростью, бег её не
 ##    ускоряет, стена останавливает;
+##  * вверх птичка упирается в потолок у верхнего края мира и остаётся в кадре; перо погасло
+##    там — котик опускается на пёрышке (#1123: раньше она улетала на 250 клеток за край);
 ##  * лапы — крылья: не копает, не строит, сундук не открывает; плашка считает секунды;
 ##  * урон идёт как котику;
 ##  * последние секунды рисунок мигает; перо погасло в воздухе — котик опускается на пёрышке
@@ -37,6 +39,7 @@ func run() -> void:
 	await _drop()
 	await _wave()
 	await _fly()
+	await _sky()
 	await _paws()
 	await _hurt()
 	await _fade()
@@ -173,6 +176,41 @@ func _fly() -> void:
 			and player.global_position.x > wall_x - Player.SIZE.x * 0.5 - 4.0, "x %.1f, стена %.1f" % [player.global_position.x, wall_x])
 	release(KEY_D)
 	await wait(0.2)
+
+
+# ------------------------------------------------------------------ ПОТОЛОК
+
+## Верхний край мира — потолок полёта (#1123). Камера выше края не идёт (limit_top = 0): птичка
+## за 20 с улетала на 250 клеток вверх, из кадра, и после пера полминуты опускалась невидимкой.
+func _sky() -> void:
+	await _stand(6)
+	# Небо над залом: ни веток, ни островков у верхнего края.
+	for x in range(_x0 + 3, _x0 + 10):
+		for row in range(0, 10):
+			World.set_tile(x, row, IDs.T.AIR)
+	player.bird_begin()
+	var ceil_y: float = player.fly_ceiling()
+	player.global_position = Vector2(float((_x0 + 6) * World.TILE) + 8.0, ceil_y + float(4 * World.TILE))
+	player.vel = Vector2.ZERO
+	if player.camera != null:
+		player.camera.reset_smoothing()
+	hold(KEY_W)
+	await wait(1.5)
+	var y: float = player.global_position.y
+	ok("вверх птичка упирается в потолок у верхнего края мира", absf(y - ceil_y) < 1.0 and player.vel.y >= 0.0
+			and y - player.body.y * 0.5 >= 0.0, "середина тела %.1f, потолок %.1f" % [y, ceil_y])
+	var cam: Camera2D = player.camera
+	var top: float = INF
+	if cam != null:
+		var view: Vector2 = cam.get_viewport_rect().size / cam.zoom
+		top = cam.get_screen_center_position().y - view.y * 0.5
+	ok("у потолка птичка в кадре", y - player.body.y * 0.5 >= top - 0.5, "верх кадра %.1f, макушка %.1f" % [top,
+			y - player.body.y * 0.5])
+	release(KEY_W)
+	player.bird_t = 0.05
+	await wait_until(func() -> bool: return not player.is_bird(), 1.0)
+	ok("перо погасло у потолка — котик опускается на пёрышке", player.feather_fall and not player.on_ground)
+	await _stand(6)
 
 
 # ------------------------------------------------------------------ ЛАПЫ — КРЫЛЬЯ
