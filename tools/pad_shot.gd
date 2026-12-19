@@ -3,7 +3,8 @@ extends SceneTree
 ## кнопками, правый стик целится в землю вверху справа (крестик и рамка копки) →
 ## docs/img/shots/gamepad.png; пауза → «Управление» с таблицей геймпада →
 ## docs/img/shots/gamepad_controls.png; рюкзак, крестовина выбрала рецепт (крафт без мыши, #1422) →
-## docs/img/shots/craft_keys.png. Геймпад не нужен: стик и кнопки — события
+## docs/img/shots/craft_keys.png; сундук: стопка взята кнопкой A и несётся рамкой к ячейке рюкзака
+## (§ 2.10) → docs/img/shots/pad_cells.png. Геймпад не нужен: стик и кнопки — события
 ## Input.parse_input_event, как в сценарии game_pad.
 ##
 ## Headless не рисует. Окно за экраном, без звука, скрипт сам выходит:
@@ -17,6 +18,7 @@ const HARD_LIMIT: float = 120.0
 const GAME_SHOT: String = "res://docs/img/shots/gamepad.png"
 const PAGE_SHOT: String = "res://docs/img/shots/gamepad_controls.png"
 const CRAFT_SHOT: String = "res://docs/img/shots/craft_keys.png"
+const CELLS_SHOT: String = "res://docs/img/shots/pad_cells.png"
 
 var _elapsed: float = 0.0
 
@@ -86,6 +88,31 @@ func _run() -> void:
 		_button(JOY_BUTTON_DPAD_DOWN)
 	await _frames(10)
 	if not await _save(CRAFT_SHOT):
+		return
+	ui.get("panel").call("close")
+	await _frames(3)
+	# Рюкзак и сундук без мыши (§ 2.10): сундук рядом; ← — рамка на первой ячейке сундука, A — стопка
+	# угля в лапе, ↓ — к ячейке рюкзака: стопка у рамки, строка под окном — что делают кнопки.
+	var cell: Vector2i = world.call("world_to_cell", player.global_position) + Vector2i(2, 0)
+	world.call("set_tile", cell.x, cell.y, IDs.T.AIR)
+	if not load("res://scripts/machines/machine_base.gd").call("place_machine", "Chest", cell):
+		push_error("pad_shot: сундук не встал")
+		quit(1)
+		return
+	var chest: Node = world.get("machines")[cell]
+	var stack: GDScript = load("res://scripts/core/item_stack.gd")
+	var slots: Array = chest.get("slots")
+	slots[0] = stack.new(IDs.I.COAL, 20)
+	slots[1] = stack.new(IDs.I.COPPER_INGOT, 6)
+	slots[2] = stack.new(IDs.I.GLASS, 3)
+	ui.call("open_chest", chest)
+	await _frames(5)
+	_button(JOY_BUTTON_DPAD_LEFT)
+	_button(JOY_BUTTON_A)
+	for i in 5:
+		_button(JOY_BUTTON_DPAD_DOWN)
+	await _frames(10)
+	if not await _save(CELLS_SHOT):
 		return
 	ui.get("panel").call("close")
 	load("res://scripts/core/game_pad.gd").call("reset")
