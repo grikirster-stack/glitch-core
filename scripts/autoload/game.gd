@@ -79,6 +79,7 @@ var objective_stage: int = 0
 var mission = null
 ## Мир этой игры нарисован в мастерской («Играть на этой карте», Creative.play_map): по номеру
 ## мира такой же не открыть, и журнал номер не называет (ADR-023). Флаг живёт в сохранении.
+var offline_friend_map: bool = false   ## Принятая карта остаётся в одиночной игре (ADR-033).
 var handmade: bool = false
 ## Одна игра, включая копии слотов, историю и перелёты. Номер мира для этого
 ## не годится: на нём можно начать новое прохождение.
@@ -148,6 +149,7 @@ func _ready() -> void:
 func reset_run() -> void:
 	state = State.PLAYING
 	creative = false                # мастерскую включает main.gd (меню) или файл сохранения
+	offline_friend_map = false
 	handmade = false
 	fish_run = str(Profile.new_uid())
 	fish_draws = {}
@@ -3420,6 +3422,8 @@ func save_state() -> Dictionary:
 	d["workshop_help"] = not help_hidden
 	d["fish_run"] = fish_run
 	d["fish_draws"] = fish_draws.duplicate()
+	if offline_friend_map:
+		d["offline_friend_map"] = true
 	d["creative"] = creative        # мастерская (ADR-011); старый файл — обычная игра
 	d["clock_mode"] = clock_mode    # кнопка времени мастерской: часы стоят и после загрузки
 	if creative:
@@ -3451,6 +3455,7 @@ func load_state(d: Dictionary) -> void:
 	brew_state = int(d.get("brew_state", 0)) & (BREW_KNOWN | BREW_HINT)
 	# Файл до цветка света: в том мире ещё ни один не раскрылся.
 	light_blooms = maxi(0, int(d.get("light_blooms", 0)))
+	offline_friend_map = bool(d.get("offline_friend_map", false))
 	handmade = bool(d.get("handmade", false))   # файл до флага — обычный мир
 	if Net.is_host():
 		Net.session["handmade"] = handmade   # приветствие гостям (#1532): карта из мастерской

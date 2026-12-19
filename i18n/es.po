@@ -6819,6 +6819,20 @@ msgstr "¡Ay, qué conjunto! Yo misma bordaría uno así. ¡Gracias por enseñá
 msgid "Тс-с… вот это узор! В пещерах такого не видал. Спасибо!"
 msgstr "Chis… ¡qué dibujo! Nunca vi algo así en las cuevas. ¡Gracias!"
 
+#: scripts/core/friend_share.gd
+msgid "Карта друга"
+msgstr "Mapa de un amigo"
+
+#: scripts/core/friend_share.gd
+msgid "Нашивка друга"
+msgstr "Parche de un amigo"
+
+#. название схемы, вставленной по коду друга; повтор получает номер: «Схема друга 2»
+#: scripts/core/friend_share.gd
+#: scripts/world/ghost_plan.gd
+msgid "Схема друга"
+msgstr "Plano de un amigo"
+
 #. кнопки мыши так, как они стоят в подсказках: «ЛКМ» — click, «ПКМ» — right click
 #: scripts/core/game_pad.gd
 #: scripts/ui/hud.gd
@@ -8895,6 +8909,10 @@ msgstr "Mundo de un amigo"
 #: scripts/core/save.gd
 msgid "Прежний мир"
 msgstr "Mundo anterior"
+
+#: scripts/core/save.gd
+msgid "Эта копия доступна только в одиночной игре."
+msgstr "Esta copia solo está disponible en modo individual."
 
 #: scripts/core/save.gd
 msgid "в главе кампании сохранений нет — её можно начать заново"
@@ -15926,6 +15944,127 @@ msgstr "¡Vuelta al planeta!"
 msgid "Поехали!"
 msgstr "¡Vamos!"
 
+#: scripts/ui/friend_share_panel.gd
+msgid " · Блоков: %d"
+msgstr " · Bloques: %d"
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Версия копии новее игры."
+msgstr "Esta copia necesita una versión más reciente del juego."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Взять как подсказку"
+msgstr "Usar como guía"
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Взять копию"
+msgstr "Guardar copia"
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Вставить"
+msgstr "Pegar"
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Вставь текст от друга"
+msgstr "Pega el texto de tu amigo"
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Выбери файл карты или вставь текст схемы или нашивки."
+msgstr "Elige un archivo de mapa o pega el texto de un plano o un parche."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Выбрать файл"
+msgstr "Elegir archivo"
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Копировать текст"
+msgstr "Copiar texto"
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Копию не прочитать."
+msgstr "No se pudo leer esta copia."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Копию не удалось сохранить."
+msgstr "No se pudo guardar la copia."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Копия без имени и прогресса игрока."
+msgstr "La copia no incluye tu nombre ni tu progreso."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Копия принята: %s"
+msgstr "Copia guardada: %s"
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Копия уже есть: %s"
+msgstr "Ya tienes esta copia: %s"
+
+#: scripts/ui/friend_share_panel.gd
+#: scripts/ui/main_menu.gd
+#: scripts/ui/pause_menu.gd
+msgid "Назад"
+msgstr "Atrás"
+
+#: scripts/ui/friend_share_panel.gd
+#: scripts/ui/main_menu.gd
+msgid "Нашивки от друзей"
+msgstr "Parches de amigos"
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Не проверено — принимай только от знакомого."
+msgstr "No revisado. Acéptalo solo si viene de alguien que conoces."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Нет места для копии. Удали ненужную работу."
+msgstr "No hay espacio para la copia. Borra algo que ya no necesites."
+
+#: scripts/ui/friend_share_panel.gd
+#: scripts/ui/main_menu.gd
+#: scripts/ui/scheme_book.gd
+msgid "Поделиться"
+msgstr "Compartir"
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Пока нет принятых нашивок."
+msgstr "Todavía no tienes parches de amigos."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Посмотреть"
+msgstr "Vista previa"
+
+#: scripts/ui/friend_share_panel.gd
+#: scripts/ui/main_menu.gd
+msgid "Принять от друга"
+msgstr "De un amigo"
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Сохранить файл"
+msgstr "Guardar archivo"
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Текст скопирован. Отправь его другу."
+msgstr "Texto copiado. Envíalo a un amigo."
+
+#: scripts/ui/friend_share_panel.gd
+#: scripts/ui/main_menu.gd
+msgid "Точно удалить?"
+msgstr "¿Seguro que quieres eliminarlo?"
+
+#: scripts/ui/friend_share_panel.gd
+#: scripts/ui/main_menu.gd
+#: scripts/ui/scheme_book.gd
+msgid "Удалить"
+msgstr "Eliminar"
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Файл готов. Отправь его другу."
+msgstr "El archivo está listo. Envíalo a un amigo."
+
+#: scripts/ui/friend_share_panel.gd
+msgid "Часть построек и настроек не переносится."
+msgstr "Algunas construcciones y ajustes no se incluyen."
+
 #: scripts/ui/glitch_fx.gd
 msgid "Без экранных глитч-эффектов; тени не мерцают"
 msgstr "Sin efectos glitch en pantalla; las sombras no parpadean"
@@ -18820,6 +18959,10 @@ msgid "Вышей шапку котику. Одна нитка — одна кл
 msgstr "Borda un gorro para tu gatito. Un hilo, una casilla. Cambiar el color de una casilla es gratis; si la descoses, el hilo vuelve."
 
 #: scripts/ui/main_menu.gd
+msgid "Вышивай по точкам."
+msgstr "Borda el dibujo siguiendo los puntos."
+
+#: scripts/ui/main_menu.gd
 msgid "Вышивай по точкам: осталось %d."
 msgstr "Borda siguiendo los puntos: quedan %d."
 
@@ -19148,11 +19291,6 @@ msgstr "Ponerse el conjunto %d"
 #: scripts/ui/main_menu.gd
 msgid "Нажмите «Готов», когда будете готовы"
 msgstr "Pulsa «Listo» cuando quieras empezar"
-
-#: scripts/ui/main_menu.gd
-#: scripts/ui/pause_menu.gd
-msgid "Назад"
-msgstr "Atrás"
 
 #: scripts/ui/main_menu.gd
 msgid "Найти игру"
@@ -19565,10 +19703,6 @@ msgid "Точно стереть?"
 msgstr "¿Seguro que quieres borrarlo?"
 
 #: scripts/ui/main_menu.gd
-msgid "Точно удалить?"
-msgstr "¿Seguro que quieres eliminarlo?"
-
-#: scripts/ui/main_menu.gd
 msgid "У тебя версия старее — обнови игру (ссылка «скачать» внизу главного меню)."
 msgstr "Tienes una versión más antigua: actualiza el juego (el enlace de la versión, abajo en el menú principal)."
 
@@ -19579,11 +19713,6 @@ msgstr "El anfitrión tiene una versión más antigua: pídele que actualice el 
 #: scripts/ui/main_menu.gd
 msgid "У этого мира автосохранений пока нет: первое ляжет на рассвете"
 msgstr "Este mundo aún no tiene guardados automáticos: el primero llega al amanecer"
-
-#: scripts/ui/main_menu.gd
-#: scripts/ui/scheme_book.gd
-msgid "Удалить"
-msgstr "Eliminar"
 
 #: scripts/ui/main_menu.gd
 msgid "Усталость и сон: %s"
@@ -22345,11 +22474,6 @@ msgstr "¡«%s» de %s está montado! Enciéndelo y pruébalo."
 #: scripts/world/ghost_plan.gd
 msgid "Схема «%s» собрана! Включай и пробуй."
 msgstr "¡«%s» está montado! Enciéndelo y pruébalo."
-
-#. название схемы, вставленной по коду друга; повтор получает номер: «Схема друга 2»
-#: scripts/world/ghost_plan.gd
-msgid "Схема друга"
-msgstr "Plano de un amigo"
 
 #. строка «что это» запомненной схемы: «Схема котика Мурзик: 7 блоков.»
 #: scripts/world/ghost_plan.gd

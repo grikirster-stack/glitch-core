@@ -488,7 +488,14 @@ func _build() -> void:
 	more_row.add_child(settings_button)
 	var quit_b: Button = _button("Выход")
 	quit_b.pressed.connect(func() -> void: get_tree().quit())
-	right.add_child(quit_b)
+	var sharing_row := HBoxContainer.new()
+	sharing_row.add_theme_constant_override("separation", 10)
+	right.add_child(sharing_row)
+	var receive_copy: Button = _button(tr("Принять от друга"))
+	receive_copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	receive_copy.pressed.connect(_receive_friend_copy)
+	sharing_row.add_child(receive_copy)
+	sharing_row.add_child(quit_b)
 	status_label = make_label("", 15, Color(1.0, 0.85, 0.5))
 	status_label.custom_minimum_size = Vector2(COL_W, 22)
 	right.add_child(status_label)
@@ -912,7 +919,11 @@ func _build_atelier_screen() -> void:
 	var done: Button = _button("Готово")
 	_style_primary(done)
 	done.pressed.connect(atelier_done)
-	_buttons_row(page, [done])
+	var send_copy: Button = _button(tr("Поделиться"))
+	send_copy.pressed.connect(_share_patch_copy)
+	var drafts: Button = _button(tr("Нашивки от друзей"))
+	drafts.pressed.connect(_friend_patch_drafts)
+	_buttons_row(page, [send_copy, drafts, done])
 
 
 func show_atelier() -> void:
@@ -3530,6 +3541,7 @@ var load_go_button: Button
 ## Обмен мирами: «Отправить другу» пишет выбранное сохранение одним файлом .mursave,
 ## «Принять файл» кладёт такой файл новым сохранением (Save.export_bundle / import_bundle).
 var load_export_button: Button
+var load_share_copy_button: Button
 var load_import_button: Button
 ## «Автосохранения», «Удалить» и звёздочка избранного (#749).
 var load_copies_button: Button
@@ -3592,7 +3604,9 @@ func _build_load_screen() -> void:
 	load_copies_button.pressed.connect(show_copies)
 	load_go_button = _button("Загрузить")
 	load_go_button.pressed.connect(load_selected)
-	_buttons_row(page, [back, load_copies_button, load_go_button])
+	load_share_copy_button = _button(tr("Поделиться"))
+	load_share_copy_button.pressed.connect(_share_map_copy)
+	_buttons_row(page, [back, load_share_copy_button, load_copies_button, load_go_button])
 
 
 ## «Создать игру»: строка «Мир» — подпись и кнопка «Из сохранения…» / «Новый мир».
@@ -3686,7 +3700,7 @@ func refresh_saves() -> void:
 		b.toggle_mode = true
 		b.button_group = group
 		# Мастерская — только одиночная: в сетевую игру её сохранение не берут.
-		var usable: bool = bool(info["ok"]) and not (load_for == LOAD_HOST and bool(info.get("creative", false)))
+		var usable: bool = bool(info["ok"]) and not (load_for == LOAD_HOST and (bool(info.get("creative", false)) or bool(info.get("offline_friend_map", false))))
 		# Строку, которая не читается, выбрать можно — иначе её не удалить. Загрузить её
 		# нельзя, и выглядит она тускло, как выключенная.
 		b.disabled = bool(info["ok"]) and not usable
@@ -3742,6 +3756,7 @@ func _refresh_load_actions() -> void:
 	var loadable: bool = row_loadable(selected_save)
 	load_go_button.disabled = not loadable
 	load_export_button.disabled = not loadable
+	load_share_copy_button.visible = load_for == LOAD_SINGLE and loadable and bool(saves[selected_save].get("creative", false))
 	load_delete_button.disabled = not picked
 	load_import_button.visible = not copies
 	load_fav_button.visible = not copies
@@ -3820,6 +3835,50 @@ func _start_from_save(info: Dictionary) -> void:
 	Net.session = load_session(info)
 	_leave()
 	get_tree().change_scene_to_file(GAME_SCENE)
+
+
+## Принятые карты видны в «Загрузить», а нашивки — в ателье как подсказки, не как наряд.
+func _friend_panel() -> FriendSharePanel:
+	var panel := FriendSharePanel.new()
+	add_child(panel)
+	return panel
+
+
+func _receive_friend_copy() -> void:
+	var panel: FriendSharePanel = _friend_panel()
+	panel.accepted.connect(_friend_copy_received)
+	panel.open_receive(profile_path)
+
+
+func _friend_copy_received(copy: Dictionary) -> void:
+	if copy["kind"] == FriendShare.MAP:
+		refresh_continue()
+
+
+func _share_map_copy() -> void:
+	if load_for != LOAD_SINGLE or not row_loadable(selected_save):
+		return
+	_friend_panel().open_send(FriendShare.map_from_slot(String(saves[selected_save]["slot"])))
+
+
+func _share_patch_copy() -> void:
+	_friend_panel().open_send(FriendShare.patch(atelier_editor.chest_now()))
+
+
+func _friend_patch_drafts() -> void:
+	var panel: FriendSharePanel = _friend_panel()
+	panel.guide_selected.connect(_show_friend_patch_guide)
+	panel.open_drafts(profile_path)
+
+
+func _show_friend_patch_guide(cells: PackedByteArray) -> void:
+	if atelier_editor.hat_mode:
+		atelier_editor.set_hat_mode(false)
+	atelier_guide = -1
+	atelier_editor.guide = cells
+	atelier_editor.last_note = tr("Вышивай по точкам.")
+	atelier_editor.queue_redraw()
+	refresh_atelier()
 
 
 # ------------------------------------------------------------------ УДАЛЕНИЕ И ИЗБРАННОЕ (#749)
