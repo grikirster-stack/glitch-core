@@ -81,6 +81,28 @@ static func missing() -> String:
 	return ", ".join(out)
 
 
+## Бит края biome в маске книги — по порядку краёв котолёта (0 — такого края нет).
+static func bit(biome: String) -> int:
+	var i: int = lands().find(biome)
+	return (1 << i) if i >= 0 else 0
+
+
+## Книга маской краёв (Т1): её клиент называет хосту в приветствии — по ней котёл у хоста берёт
+## дары чужих краёв, рецепты которых герой клиента уже открыл.
+static func mask() -> int:
+	var m: int = 0
+	for b in lands():
+		if has(String(b)):
+			m |= bit(String(b))
+	return m
+
+
+## Есть ли край biome в книге-маске m.
+static func in_mask(m: int, biome: String) -> bool:
+	var b: int = bit(biome)
+	return b != 0 and (m & b) != 0
+
+
 ## Забыть прочитанное: профиль сменили или стёрли (тесты).
 static func forget() -> void:
 	_path = ""

@@ -7790,10 +7790,6 @@ msgid "Обсидиан — у лавы Адского края: на берег
 msgstr "Obsidyen Lav Diyarı'nın lavı yanında: lav denizi kıyılarında ve derindeki lavda"
 
 #: scripts/core/item_notes.gd
-msgid "Окаменелые кости ящерица чует сквозь породу. Зелье кончилось в песке — ты ящерица, пока не выберешься"
-msgstr ""
-
-#: scripts/core/item_notes.gd
 msgid "Открыта, пока в неё светит луч. Для автодверей и замков"
 msgstr "İçine ışın tutuldukça açık. Otomatik kapı ve kilitler için"
 
@@ -11216,6 +11212,10 @@ msgid "Из котла снова в рюкзаке: %s."
 msgstr "Kazandan çantaya geri döndü: %s."
 
 #: scripts/machines/cauldron.gd
+msgid "Из твоей книги рецептов здесь сваришь: %s."
+msgstr "Tarif kitabından burada pişirebileceklerin: %s."
+
+#: scripts/machines/cauldron.gd
 msgid "Котёл варит из трёх разных даров этого края: %s. Какие три дают зелье — секрет этого мира."
 msgstr "Kazan bu diyarın üç farklı armağanından pişirir: %s. Hangi üçünün iksir verdiği bu dünyanın sırrı."
 
@@ -11338,6 +11338,14 @@ msgstr "Bu diyarın gizli tarifi: %s. Armağanları teker teker koy — kazan �
 #: scripts/machines/cauldron.gd
 msgid "Это в котёл не кладут. Дары этого края: %s."
 msgstr "Bu kazana konmaz. Bu diyarın armağanları: %s."
+
+#: scripts/machines/cauldron.gd
+msgid "Это дар другого края: {lands}. Найди там секретный рецепт — он запишется в книгу рецептов, и зелье того края можно будет варить и здесь."
+msgstr "Bu başka bir diyarın armağanı: {lands}. Gizli tarifi orada bul — tarif kitabına yazılır ve o diyarın iksirini burada da pişirebilirsin."
+
+#: scripts/machines/cauldron.gd
+msgid "Это рецепт края %s из твоей книги рецептов."
+msgstr "Bu, tarif kitabındaki %s diyarının tarifi."
 
 #: scripts/machines/chest.gd
 msgid "Замочек вешает хозяин сундука"

@@ -1369,8 +1369,21 @@ func brew_done() -> void:
 		return
 	if net_role == NetRole.PROXY:
 		Net.send_on(2, NetCodec.Msg.EVENT, NetCodec.encode_album(global_position, NetCodec.ALBUM_RECIPES, land), peer_id)
+		# Книга клиента у хоста (Т1): край записан — котёл и дальше знает, что он открыт.
+		var info = Net.peers.get(peer_id)
+		if info is Dictionary:
+			info["book"] = int(info.get("book", 0)) | RecipeAlbum.bit(World.biome)
 	else:
 		album_granted(NetCodec.ALBUM_RECIPES, land)
+
+
+## Книга рецептов героя маской краёв (RecipeAlbum.mask; Т1, #908): по ней котёл берёт дары чужих
+## краёв. Свой герой читает профиль; прокси у хоста — что клиент сказал в приветствии и что хост
+## ему с тех пор записал (brew_done).
+func recipe_book() -> int:
+	if net_role == NetRole.PROXY:
+		return int(Net.peers.get(peer_id, {}).get("book", 0))
+	return RecipeAlbum.mask()
 
 
 ## Запись в альбом профиля своего героя. Книга рецептов (RecipeAlbum): новый край — строка со
