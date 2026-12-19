@@ -4075,7 +4075,7 @@ msgstr "Look from here"
 
 #: scripts/campaign/flight_field.gd
 msgid "С флажка %s видно: искать надо %s."
-msgstr "From flag %s you can see it: look %s."
+msgstr "From flag %s, look %s."
 
 #: scripts/campaign/flight_field.gd
 msgid "Сначала дойди до флажков А и Б и посмотри с каждого."
@@ -4182,7 +4182,7 @@ msgstr "Close the shutter"
 
 #: scripts/campaign/flight_instrument.gd
 msgid "Записать"
-msgstr "Write down"
+msgstr "Record"
 
 #: scripts/campaign/flight_instrument.gd
 msgid "Кирпич и стекло"
@@ -4206,7 +4206,7 @@ msgstr "Bridge: lay it over the crack and walk across the top."
 
 #: scripts/campaign/flight_instrument.gd
 msgid "Не тот рисунок. Посмотри ещё раз: сколько коротких и сколько длинных?"
-msgstr "Wrong pattern. Look again: how many short and how many long?"
+msgstr "Wrong pattern. Watch again. How many short flashes? How many long ones?"
 
 #: scripts/campaign/flight_instrument.gd
 msgid "Не тот. Печке нужно топливо, а маяку — новое стекло."
@@ -4283,7 +4283,7 @@ msgstr "Check right"
 
 #: scripts/campaign/flight_instrument.gd
 msgid "Сзади: точка, точка, тире — и подпись «Почта Снега»."
-msgstr "Back: dot, dot, dash — and the words “Snow Post”."
+msgstr "Back: dot, dot, dash — and the words “Snow Post Office”."
 
 #: scripts/campaign/flight_instrument.gd
 msgid "Складной мост"
@@ -4319,7 +4319,7 @@ msgstr "Nobody is there"
 
 #: scripts/campaign/flight_instrument.gd
 msgid "Твоя запись:   %s"
-msgstr "Your record:   %s"
+msgstr "Your pattern:   %s"
 
 #: scripts/campaign/flight_instrument.gd
 msgid "Трое котиков"
@@ -4417,7 +4417,7 @@ msgstr "Zoom in / out"
 
 #: scripts/campaign/flight_scope.gd
 msgid "В кружке пусто. Отодвинься и поищи дом с двумя трубами."
-msgstr "The circle is empty. Move away and look for the house with two chimneys."
+msgstr "The circle is empty. Pick “Zoom in / out” to zoom out. Then look for the house with two chimneys."
 
 #: scripts/campaign/flight_scope.gd
 #: scripts/world/biomes.gd
@@ -4426,7 +4426,7 @@ msgstr "Mushroom forest"
 
 #: scripts/campaign/flight_scope.gd
 msgid "Другой мир"
-msgstr "Other world"
+msgstr "Next world"
 
 #: scripts/campaign/flight_scope.gd
 msgid "Мир: %s   ·   %s   ·   Ищи дом с двумя трубами"
@@ -4434,7 +4434,7 @@ msgstr "World: %s   ·   %s   ·   Look for the house with two chimneys"
 
 #: scripts/campaign/flight_scope.gd
 msgid "Слишком мелко — не разглядеть. Наведи кружок на дом и нажимай «Ближе / дальше»."
-msgstr "Too small to make out. Put the circle on a house and press “Zoom in / out”."
+msgstr "Too far out. Aim the circle at a house. Pick “Zoom in / out” until you reach the closest view."
 
 #: scripts/campaign/flight_scope.gd
 msgid "У этого дома одна труба. А на открытке — две."
@@ -4474,7 +4474,7 @@ msgstr "“Snow post office, I can see all three windows!” Sooty warms his paw
 
 #: scripts/campaign/flight_script.gd
 msgid "«Смотри, внучек: по скатерти бегает белый огонёк! Это не моя лампа. Сбегай к Рыжику — может, это его кузница светит?»"
-msgstr "“Look, little one: a white light is running across the tablecloth! It's not my lamp. Run over to Ginger — maybe it's his forge shining?”"
+msgstr "“Look, little one! A white light is dancing on the tablecloth. That's not my lamp. Ask Ginger if it's coming from his forge.”"
 
 #: scripts/campaign/flight_script.gd
 msgid "«Я Ива! Уголёк остался за трещиной и не может перейти. Я привязала ленточки там, где можно строить переход»."
@@ -4518,7 +4518,7 @@ msgstr "There are three crates in the catcopter. Minty tied an orange ribbon on 
 
 #: scripts/campaign/flight_script.gd
 msgid "В луже мигает белый огонёк. Смотри на него и повтори: короткая вспышка — точка, длинная — тире."
-msgstr "A white light is blinking in the puddle. Watch it and copy it: a short flash is a dot, a long one is a dash."
+msgstr "Watch the white light. Pick “Short” for each short flash and “Long” for each long one. Then pick “Record”."
 
 #: scripts/campaign/flight_script.gd
 msgid "В почтовой сумке лежит открытка от Уголька. Сумка висит высоко, на островке."
@@ -4646,7 +4646,7 @@ msgstr "The road is washed out: there are pits ahead. Build a bridge so the sled
 
 #: scripts/campaign/flight_script.gd
 msgid "Достань открытку из сумки"
-msgstr "Take the postcard out of the bag"
+msgstr "Take the postcard from the mailbag"
 
 #: scripts/campaign/flight_script.gd
 msgid "Достань почтовую сумку"
@@ -4690,7 +4690,7 @@ msgstr "Close the forge shutter"
 
 #: scripts/campaign/flight_script.gd
 msgid "Залезь на вышку слева от площади или иди направо, к заводи. Хватит одного места."
-msgstr "Climb the tower left of the square, or go right to the creek. One place is enough."
+msgstr "Climb the tower to the left of the square, or go to the creek on the right. Pick either spot."
 
 #: scripts/campaign/flight_script.gd
 msgid "Записано: точка, точка, тире. Кто-то зовёт нас светом!"
@@ -4706,7 +4706,7 @@ msgstr "Refueling"
 
 #: scripts/campaign/flight_script.gd
 msgid "Зарисуй вспышки в луже"
-msgstr "Draw the flashes in the puddle"
+msgstr "Copy the flashes in the puddle"
 
 #: scripts/campaign/flight_script.gd
 msgid "Защита стоит. Проверим её! Позови одну тень и прогони: свети на неё или бей лапой."
@@ -4790,7 +4790,7 @@ msgstr "Who's There?"
 
 #: scripts/campaign/flight_script.gd
 msgid "Кто-то мигает Бабушке в окно. Узнай, откуда этот свет, и найди его в телескоп."
-msgstr "Someone is blinking a light into Granny's window. Find out where the light comes from and spot it through the telescope."
+msgstr "Someone is flashing a light outside Granny's window. Find out where it's coming from, then look for it through the telescope."
 
 #: scripts/campaign/flight_script.gd
 msgid "Кто-то стучит по трубе! Послушай и повтори: короткий стук — точка, долгий — тире."
@@ -4870,7 +4870,7 @@ msgstr "Find what's broken on the console"
 
 #: scripts/campaign/flight_script.gd
 msgid "Найди почту Снега в телескоп"
-msgstr "Find the Snow post office in the telescope"
+msgstr "Find the post office in Snow"
 
 #: scripts/campaign/flight_script.gd
 msgid "Найди стекло среди посылок"
@@ -5022,7 +5022,7 @@ msgstr "Load the coal onto the sled"
 
 #: scripts/campaign/flight_script.gd
 msgid "Под веткой ивы видно далёкий склон. Найди на карте место, откуда мигает огонёк."
-msgstr "Under the willow branch you can see a faraway slope. Find the place on the map where the light blinks from."
+msgstr "You can see a faraway hill under the willow branch. Use the map to find where the light is flashing."
 
 #: scripts/campaign/flight_script.gd
 msgid "Под навесом лежат две крепкие балки. Из них получится мост через ямы."
@@ -5178,7 +5178,7 @@ msgstr "Ginger is waiting for you at the post office. Find out why both lamps we
 
 #: scripts/campaign/flight_script.gd
 msgid "С вышки видно далеко. Найди на карте место, откуда мигает огонёк."
-msgstr "You can see far from the tower. Find the place on the map where the light blinks from."
+msgstr "You can see far from the tower. Use the map to find where the light is flashing."
 
 #: scripts/campaign/flight_script.gd
 msgid "С этого уступа видно всю площадку. Тени боятся света — их отгонит прожектор."
@@ -5330,7 +5330,7 @@ msgstr "Six Arcs"
 
 #: scripts/campaign/flight_script.gd
 msgid "Это мигает почта Снега! Бабушка узнала рисунок Уголька: он там с учениками и зовёт на помощь. Надо им ответить!"
-msgstr "It's the Snow post office blinking! Granny recognized Sooty's drawing: he's there with his students and calling for help. We have to answer them!"
+msgstr "The post office in Snow is flashing! Granny knows Sooty's signal. He's there with his students and needs help. Let's answer!"
 
 #: scripts/campaign/flight_script.gd
 msgid "Это почта Снега! Там мигает Уголёк с учениками."
