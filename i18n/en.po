@@ -11764,6 +11764,10 @@ msgid "Фонарик-цветок светит: %s. Возьми в лапу д
 msgstr "The flower lamp glows: %s. Hold another petal and press E to change the color."
 
 #: scripts/machines/keeper_post.gd
+msgid "%s берёт блоки из ничьего сундука: это хозяйство давно стало общим"
+msgstr "%s is taking blocks from a shared chest: that farm became shared long ago"
+
+#: scripts/machines/keeper_post.gd
 msgid "%s добывает блоки сам: копает в своей шахте. Выкопано блоков: %d"
 msgstr "%s gets blocks on their own: digging in their mine. Blocks dug: %d"
 
@@ -11867,6 +11871,10 @@ msgstr "This is a sign: %s lives here"
 #: scripts/machines/keeper_post.gd
 msgid "Эту табличку не забрать"
 msgstr "You can't take this sign"
+
+#: scripts/machines/keeper_post.gd
+msgid "берёт блоки из ничьего сундука"
+msgstr "taking blocks from a shared chest"
 
 #: scripts/machines/keeper_post.gd
 msgid "ждёт блоки: нужных в сундуке нет"
@@ -22184,6 +22192,10 @@ msgid "Блоков не хватает, а таких мне самому не 
 msgstr "Not enough blocks, and I can't get these myself."
 
 #: scripts/world/keeper_rules.gd
+msgid "В ничьем сундуке есть то, что мне нужно. Схожу заберу."
+msgstr "A shared chest has what I need. I'll go get it."
+
+#: scripts/world/keeper_rules.gd
 msgid "В старой шахте такой породы больше нет. Копаю новую рядом."
 msgstr "No more of that rock in the old mine. Digging a new one next to it."
 
@@ -22258,6 +22270,10 @@ msgstr "I'll put it back the way it was."
 #: scripts/world/keeper_rules.gd
 msgid "Смотри, {nick}, какую нашивку я вышил!"
 msgstr "Look, {nick}, what a patch I've sewn!"
+
+#: scripts/world/keeper_rules.gd
+msgid "Хозяина той фермы давно нет, она теперь общая. Возьму блоки из её сундука."
+msgstr "That farm's owner has been gone for a long time, it's shared now. I'll take blocks from its chest."
 
 #: scripts/world/keeper_rules.gd
 msgid "новую штуку"

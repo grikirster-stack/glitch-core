@@ -11764,6 +11764,10 @@ msgid "Фонарик-цветок светит: %s. Возьми в лапу д
 msgstr "Çiçek lamba yanıyor: %s. Başka bir taç yaprağı al ve E'ye bas — rengi değişir."
 
 #: scripts/machines/keeper_post.gd
+msgid "%s берёт блоки из ничьего сундука: это хозяйство давно стало общим"
+msgstr "%s ortak sandıktan blok alıyor: o çiftlik çoktan ortak oldu"
+
+#: scripts/machines/keeper_post.gd
 msgid "%s добывает блоки сам: копает в своей шахте. Выкопано блоков: %d"
 msgstr "%s blokları kendi buluyor: madeninde kazıyor. Kazılan blok: %d"
 
@@ -11867,6 +11871,10 @@ msgstr "Bu bir tabela: burada %s yaşıyor"
 #: scripts/machines/keeper_post.gd
 msgid "Эту табличку не забрать"
 msgstr "Bu tabela alınmaz"
+
+#: scripts/machines/keeper_post.gd
+msgid "берёт блоки из ничьего сундука"
+msgstr "ortak sandıktan blok alıyor"
 
 #: scripts/machines/keeper_post.gd
 msgid "ждёт блоки: нужных в сундуке нет"
@@ -22184,6 +22192,10 @@ msgid "Блоков не хватает, а таких мне самому не 
 msgstr "Blok yetmiyor, bunları da kendim bulamam."
 
 #: scripts/world/keeper_rules.gd
+msgid "В ничьем сундуке есть то, что мне нужно. Схожу заберу."
+msgstr "Ortak sandıkta ihtiyacım olan şey var. Gidip alayım."
+
+#: scripts/world/keeper_rules.gd
 msgid "В старой шахте такой породы больше нет. Копаю новую рядом."
 msgstr "Eski madende bu kayadan kalmadı. Yanına yenisini kazıyorum."
 
@@ -22258,6 +22270,10 @@ msgstr "Hemen eskisi gibi yaparım."
 #: scripts/world/keeper_rules.gd
 msgid "Смотри, {nick}, какую нашивку я вышил!"
 msgstr "Bak {nick}, nasıl bir arma işledim!"
+
+#: scripts/world/keeper_rules.gd
+msgid "Хозяина той фермы давно нет, она теперь общая. Возьму блоки из её сундука."
+msgstr "O çiftliğin sahibi uzun zamandır yok, artık ortak. Sandığından blok alacağım."
 
 #: scripts/world/keeper_rules.gd
 msgid "новую штуку"

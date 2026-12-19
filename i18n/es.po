@@ -11764,6 +11764,10 @@ msgid "Фонарик-цветок светит: %s. Возьми в лапу д
 msgstr "El farolillo flor brilla: %s. Sostén otro pétalo y pulsa E para cambiar el color."
 
 #: scripts/machines/keeper_post.gd
+msgid "%s берёт блоки из ничьего сундука: это хозяйство давно стало общим"
+msgstr "%s toma bloques de un cofre de todos: esa granja pasó a ser de todos hace mucho"
+
+#: scripts/machines/keeper_post.gd
 msgid "%s добывает блоки сам: копает в своей шахте. Выкопано блоков: %d"
 msgstr "%s consigue bloques por su cuenta: cava en su mina. Bloques cavados: %d"
 
@@ -11867,6 +11871,10 @@ msgstr "Es un cartel: aquí vive %s"
 #: scripts/machines/keeper_post.gd
 msgid "Эту табличку не забрать"
 msgstr "Este cartel no se puede llevar"
+
+#: scripts/machines/keeper_post.gd
+msgid "берёт блоки из ничьего сундука"
+msgstr "toma bloques de un cofre de todos"
 
 #: scripts/machines/keeper_post.gd
 msgid "ждёт блоки: нужных в сундуке нет"
@@ -22184,6 +22192,10 @@ msgid "Блоков не хватает, а таких мне самому не 
 msgstr "Faltan bloques, y estos no los puedo conseguir yo."
 
 #: scripts/world/keeper_rules.gd
+msgid "В ничьем сундуке есть то, что мне нужно. Схожу заберу."
+msgstr "En un cofre de todos hay lo que necesito. Voy a buscarlo."
+
+#: scripts/world/keeper_rules.gd
 msgid "В старой шахте такой породы больше нет. Копаю новую рядом."
 msgstr "En la mina vieja ya no queda esa roca. Cavo una nueva al lado."
 
@@ -22258,6 +22270,10 @@ msgstr "Ahora lo dejo como estaba."
 #: scripts/world/keeper_rules.gd
 msgid "Смотри, {nick}, какую нашивку я вышил!"
 msgstr "¡Mira, {nick}, qué parche he bordado!"
+
+#: scripts/world/keeper_rules.gd
+msgid "Хозяина той фермы давно нет, она теперь общая. Возьму блоки из её сундука."
+msgstr "El dueño de esa granja no viene desde hace mucho, ahora es de todos. Tomaré bloques de su cofre."
 
 #: scripts/world/keeper_rules.gd
 msgid "новую штуку"
