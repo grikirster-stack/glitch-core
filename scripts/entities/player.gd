@@ -3229,7 +3229,7 @@ func _land(fall_px: float, reach: float = 2.0) -> void:
 		return
 	if _soft_ski_landing():
 		ski_soft_landings += 1
-		_notify(Tr.pack("Мягко сел на склон с %d клеток — как настоящий прыгун!", [whole]), Color(0.75, 0.95, 1.0))
+		_notify(Tr.pack("Мягкая посадка на склон с %d клеток — вот это прыжок!", [whole]), Color(0.75, 0.95, 1.0))
 		return
 	var dmg: float = (float(whole) - safe) * Balance.FALL_DMG_PER_TILE * WorldPack.fall_damage()
 	if dmg <= 0.0:
