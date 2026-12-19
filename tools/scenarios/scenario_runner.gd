@@ -205,6 +205,7 @@ const CI_SECONDS: Dictionary = {
 	"rainbow_cat": 5,
 	"pharos_red": 5,
 	"playtest_record": 5,
+	"touch_flight": 4,
 	"play_diary": 20,
 	"server_diary": 8,
 	"burrower_digs_dirt": 5,
@@ -1631,6 +1632,12 @@ const REGISTRY: Dictionary = {
 		"title": "запись прогона и звёзды",
 		"timeout_ms": 120000,
 		"desc": "PlaytestLog пишет цель, простой ≥ 20 с, гибель и итог; звёзды главы и лучшее в профиле",
+	},
+	"touch_flight": {
+		"file": "touch_flight.gd",
+		"title": "телефон: в полёте котолёта нет ни джойстика, ни кнопок (#1485)",
+		"timeout_ms": 30000,
+		"desc": "до полёта палец берёт джойстик; полёт — не берёт ни джойстик, ни «прыжок», ключ слоя сменился; сели — снова берёт",
 	},
 	"play_diary": {
 		"file": "play_diary.gd",

@@ -403,7 +403,22 @@ func _player() -> Player:
 func _active() -> bool:
 	var p: Player = _player()
 	# В редакторе карты (ADR-011, этап М5) котика нет: джойстика и кнопок тоже — там своя панель.
-	return enabled and p != null and not p.dead and Game.state == Game.State.PLAYING and not Game.editing
+	return enabled and p != null and not p.dead and Game.state == Game.State.PLAYING and not Game.editing \
+			and not flight_screen()
+
+
+## Тесты: 1 — «идёт полёт», 0 — «нет», −1 — как у котолёта.
+var force_flight: int = -1
+
+
+## Экран полёта котолёта (FlightFx, #1485): мир под звёздами, котик сидит в кабине — джойстика и
+## кнопок нет, касания не жмут (прохождение на телефоне: кнопки висели поверх космоса). На отсчёте
+## кнопки на месте: из кабины можно выскочить, и отсчёт отменится.
+func flight_screen() -> bool:
+	if force_flight >= 0:
+		return force_flight == 1
+	var v = Game.voyage
+	return v != null and is_instance_valid(v) and bool(v.sees_flight())
 
 
 ## Открыто окно, которое забирает ввод, или экран финала/смерти. Пока так —
