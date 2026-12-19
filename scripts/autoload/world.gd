@@ -1576,7 +1576,9 @@ class RuinSign extends Node2D:
 		if a != alpha:
 			alpha = a
 			queue_redraw()
-		if near and not announced:
+		# В главе кампании лента — у главы (#1483): «Курорт — в 78 шагах» и «До Мурграда ещё 100
+		# шагов» уводили от её шага. Название над табличкой видно и там; строка — в свободной игре.
+		if near and not announced and not Game.in_mission():
 			announced = true
 			Game.notify(notice if notice != "" else Tr.s("Руина: «%s»") % title, Color(1.0, 0.92, 0.7))
 
