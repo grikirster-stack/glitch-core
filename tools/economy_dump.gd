@@ -222,6 +222,9 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			"keeper_gel": {"trip": Balance.GEL_TRIP, "every": Balance.GEL_EVERY, "grow": Balance.GEL_GROW,
 				"dig_slow": KeeperPost.DIG_SLOW, "carry": 8,
 				"mine_cells": KeeperRules.MINE_W * KeeperRules.MINE_DEPTH, "mines": KeeperRules.MINES_MAX},
+			# Взрывы (ADR-035): клеток в кругах динамита и бомбы и в кольце следа, сколько предметов
+			# и находок самое большее, какие блоки взрыв берёт (и что с них падает).
+			"blast": Blast.audit(),
 			# Цветок света (ADR-018 § 4, docs/light-flower.md): секунд луча по числу основных
 			# цветов в нём, лепестков с цветка, во сколько раз быстрее первый цветок мира,
 			# лепестки по маскам цвета луча, радужный лепесток и цвет луча от топлива горелки.

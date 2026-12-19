@@ -1000,6 +1000,9 @@ def main():
         trophies |= set(e.get("potion", {}).get("items", []))
         # Склянки зелий для розыгрыша (ADR-029 § 19) — то же зелье, перелитое в склянку.
         trophies |= set(e.get("potion", {}).get("flasks", []))
+        # Атомное стекло (ADR-035) — след взрыва бомбы, которую поджигает герой: трофей, как лепестки.
+        if e.get("blast", {}).get("trophy"):
+            trophies.add(e["blast"]["trophy"])
         live = [k for k, v in items.items() if not v.get("legacy") and k not in trophies]
         logs_shift, pays, mail_rows, auto = {}, {}, {}, {}
         left_home = []
@@ -1062,8 +1065,8 @@ def main():
         if auto:
             lo, hi = min(auto, key=auto.get), max(auto, key=auto.get)
             w(f"\nСамоходное хозяйство: из {len(live)} предметов игры черви, корзины, лесорубы, грядка, мастера и печка сами делают "
-              f"{auto[lo] * 100:.0f}–{auto[hi] * 100:.0f} % ({BIOME_RU[lo]} — {BIOME_RU[hi]}); лепестки цветка света и зелья краёв — "
-              "награда и сила на время, их в счёт не берём. В Мурграде без лап героя не сделать: "
+              f"{auto[lo] * 100:.0f}–{auto[hi] * 100:.0f} % ({BIOME_RU[lo]} — {BIOME_RU[hi]}); лепестки цветка света, зелья краёв и "
+              "атомное стекло — награда, сила на время и след взрыва, их в счёт не берём. В Мурграде без лап героя не сделать: "
               + ", ".join(left_home) + ".\n")
             w("| Метрика | Формула | Цель | Факт | |")
             w("|---|---|---|---|---|")
@@ -1391,6 +1394,57 @@ def main():
                "больше — ломать постройки соседа и ждать гель выгоднее, чем копать самому")
         metric("Шахта зарастает", "клеток в шахте под постом / клеток геля за смену", "2–12 ч", f"{mine_h:.1f} ч",
                2.0 <= mine_h <= 12.0, "быстрее — шахта соседа становится общим складом; медленнее — гель ничего не меняет")
+    # 7.23 Взрывы (ADR-035, docs/adr/0035-blast.md): динамит и атомная бомба. Просьба детей — «очень
+    # дорогой динамит и крайне дорогая бомба», рамка владельца — без халявы: цена выше любой выгоды
+    # от находок. Верхняя оценка выгоды — как если бы весь круг был из самой дорогой породы,
+    # которую берёт взрыв (то, что мир кладёт сам: блок, поставленный игроком, возвращает не
+    # больше, чем в него вложено), а весь край воронки — из находок.
+    bl = e.get("blast")
+    if bl:
+        dyn_k, bomb_k = bl["dynamite"], bl["bomb"]
+        dyn_ratio, bomb_ratio = {}, {}
+        for b in d["biomes"]:
+            raw_b = raw_values(d, b)
+            dyn_price, bomb_price = vals[b].get(dyn_k), vals[b].get(bomb_k)
+            if not dyn_price or not bomb_price:
+                continue
+            # Самая дорогая порода края, которую берёт взрыв: цена её предмета как сырья.
+            rock = max((raw_b[d["tiles"][t]["drop"]] for t in bl["soft_tiles"] if d["tiles"][t]["drop"] in raw_b), default=0.0)
+            dyn_ratio[b] = bl["dynamite_drops"] * rock / dyn_price
+            # Находки бомбы: жилы кристалла и обсидиан — сколько положено, остальной край — стекло
+            # (как если бы весь он был песком); атомное стекло — трофей без цены.
+            crystal = vals[b].get(d["tiles"]["CRYSTAL_ORE"]["drop"], dig(d["tiles"]["CRYSTAL_ORE"]["hard"]))
+            obsidian = vals[b].get(d["tiles"]["OBSIDIAN"]["drop"], dig(d["tiles"]["OBSIDIAN"]["hard"]))
+            glass = vals[b].get(d["tiles"]["GLASS"]["drop"], 0.0)
+            rest = bl["bomb_ring"] - bl["trophies"] - bl["crystals"] - bl["obsidian"]
+            finds = bl["crystals"] * crystal + bl["obsidian"] * obsidian + max(0, rest) * glass
+            bomb_ratio[b] = finds / bomb_price
+        dyn_home, bomb_home = base.get(dyn_k), base.get(bomb_k)
+        if dyn_home and bomb_home and dyn_ratio:
+            # Самая дорогая из остальных вещей: всё, у чего есть цена, кроме самих зарядов.
+            others = {k: v for k, v in base.items() if k not in (dyn_k, bomb_k) and not items.get(k, {}).get("legacy")}
+            top = max(others, key=others.get)
+            w(f"\nВзрывы: {name(dyn_k)} — {fmt(dyn_home)} работы, круг {bl['dynamite_cells']} клеток, предмет падает с каждой "
+              f"{bl['drop_every']}-й выбитой клетки — не больше {bl['dynamite_drops']}. {name(bomb_k)} — {fmt(bomb_home)}, воронка "
+              f"{bl['bomb_cells']} клеток без добычи; край воронки — {bl['bomb_ring']} клеток: до {bl['trophies']} клеток «{name(bl['trophy'])}» "
+              f"(трофей, цены нет), до {bl['crystals']} жил кристалла, до {bl['obsidian']} клеток обсидиана, песок — в стекло. Взрыв берёт "
+              f"блоки мягче {bl['hard_max']:g}; постройки, героев и жителей не трогает.\n")
+            w("| Метрика | Формула | Цель | Факт | |")
+            w("|---|---|---|---|---|")
+            lo, hi = min(dyn_ratio, key=dyn_ratio.get), max(dyn_ratio, key=dyn_ratio.get)
+            metric("Динамит без халявы", "предметов со взрыва × самая дорогая порода края / цена динамита, по краям", "≤ 80 %",
+                   f"{dyn_ratio[lo] * 100:.0f}–{dyn_ratio[hi] * 100:.0f} % ({BIOME_RU[lo]} — {BIOME_RU[hi]})", dyn_ratio[hi] <= 0.80,
+                   "больше — взрывать жилу выгоднее, чем копать её лапами")
+            lo, hi = min(bomb_ratio, key=bomb_ratio.get), max(bomb_ratio, key=bomb_ratio.get)
+            metric("Атомная бомба без халявы", "находки края воронки (кристаллы, обсидиан, остальное — стекло) / цена бомбы, по краям", "≤ 50 %",
+                   f"{bomb_ratio[lo] * 100:.0f}–{bomb_ratio[hi] * 100:.0f} % ({BIOME_RU[lo]} — {BIOME_RU[hi]})", bomb_ratio[hi] <= 0.50,
+                   "больше — бомба становится фабрикой кристаллов и стекла")
+            metric("Бомба — самая дорогая вещь", "цена бомбы / самая дорогая из остальных вещей", "≥ 1",
+                   f"×{bomb_home / others[top]:.2f} ({name(top)})", bomb_home >= others[top],
+                   "меньше — «крайне дорогая» бомба дешевле чего-то обычного")
+            metric("Заряды — цель на дни копки", "цена динамита и цена бомбы / день копки", "0,4–1,5 и 2–6 дней",
+                   f"{dyn_home / day_dig:.1f} и {bomb_home / day_dig:.1f} дня", 0.4 <= dyn_home / day_dig <= 1.5 and 2.0 <= bomb_home / day_dig <= 6.0,
+                   "дешевле — взрывы на каждом шагу; дороже — до бомбы никто не дойдёт")
     w("")
     w("## 8. Критические проблемы\n")
     if not crit and not issues:
