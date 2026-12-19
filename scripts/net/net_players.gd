@@ -477,7 +477,7 @@ func _on_input(sender: int, payload: PackedByteArray) -> void:
 		var in_cabin: bool = Game.voyage != null and (Game.voyage.aboard as Dictionary).has(sender)
 		# То же в домике Мурграда: дом у холма или с соседом вплотную — клетки мира под его
 		# картой твёрдые, и хост возвращал героя к двери.
-		if position_ok(p.global_position, pos, dt, riding or in_cabin or p.net_inside, p.body):
+		if position_ok(p.global_position, pos, dt, riding or in_cabin or p.net_inside, p.body, p.is_lizard()):
 			p.global_position = pos
 			p.vel = d["vel"]
 			p.facing = -1 if (flags & NetCodec.IF_FACING_LEFT) != 0 else 1
@@ -498,14 +498,17 @@ func _on_input(sender: int, payload: PackedByteArray) -> void:
 
 ## Правдоподобие позиции владельца (§ 4.2.3): скорость и не в стене.
 ## size — коробка тела героя: у мышки (мышиное зелье, ADR-029) она ниже котиковой, и в лазе в
-## одну клетку мышка «не в стене».
+## одну клетку мышка «не в стене». sand — герой ящерица-песчанка (§ 22): песок и песчаник ей не
+## стена, она в них плывёт.
 static func position_ok(from: Vector2, to: Vector2, dt: float, riding: bool = false,
-		size: Vector2 = Player.SIZE) -> bool:
+		size: Vector2 = Player.SIZE, sand: bool = false) -> bool:
 	var limit: float = (Player.SPRINT_SPEED + Player.MAX_FALL) * dt * POS_FACTOR + POS_SLACK
 	if from.distance_to(to) > limit:
 		return false
 	if riding:
 		return true
+	if sand:
+		return not World.rect_solid_lizard(Rect2(to - size * 0.5, size))
 	return not World.rect_solid_hero(Rect2(to - size * 0.5, size))   # горки — по поверхности
 
 

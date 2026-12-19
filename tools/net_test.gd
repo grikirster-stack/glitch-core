@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 165
-const SCHEMA_HASH: String = "d2b6e950b75849c0830e20c6d09126dd"
+const SCHEMA_PROTO: int = 166
+const SCHEMA_HASH: String = "37bbac3e432f81eba4e6b8d606d86741"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -535,6 +535,16 @@ func _codec() -> bool:
 			and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": 12}], [], []))["players"][0]["form"]) == 12
 			and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": squirrel_short}], [], []))["players"][0]["form"]) == squirrel_short
 			and 12 <= NetCodec.FORM_MASK)
+	# Песчаное зелье (PROTO 166, ADR-029 § 22): форма 10 — ящерица-песчанка, 11 — она же без срока в
+	# песке; со сроком от брызг склянки — тоже.
+	var lizard_own: Dictionary = own.duplicate()
+	lizard_own["form"] = 10
+	var lizard_short: int = 10 | NetCodec.FORM_SHORT
+	ok("формы «ящерица» (10) и «в песке без срока» (11) — туда-обратно в OWN и в строке игрока, и с битом короткого срока",
+			int(NetCodec.decode_own(NetCodec.encode_own(lizard_own))["form"]) == 10
+			and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": 11}], [], []))["players"][0]["form"]) == 11
+			and int(NetCodec.decode_state(NetCodec.encode_state(0, [{"slot": 1, "form": lizard_short}], [], []))["players"][0]["form"]) == lizard_short
+			and 11 <= NetCodec.FORM_MASK)
 	# Этап К4 (PROTO 133): бит короткого срока — превращение от брызг склянки зелья.
 	var short_form: int = 1 | NetCodec.FORM_SHORT
 	var short_own: Dictionary = own.duplicate()
