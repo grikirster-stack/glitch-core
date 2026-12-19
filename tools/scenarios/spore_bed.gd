@@ -286,6 +286,13 @@ func _clear(a: Vector2i, b: Vector2i) -> void:
 		for y in range(a.y, b.y + 1):
 			if World.in_bounds(x, y):
 				World.set_tile(x, y, IDs.T.AIR)
+	# Каменная коробка: на сиде 12345 рядом озеро, и его вода ровным слоем растекается
+	# по дну расчистки (#1542) — горелке и грядке на нижнем ряду негде встать.
+	for y in range(a.y, b.y + 2):
+		World.set_tile(a.x - 1, y, IDs.T.STONE)
+		World.set_tile(b.x + 1, y, IDs.T.STONE)
+	for x in range(a.x - 1, b.x + 2):
+		World.set_tile(x, b.y + 1, IDs.T.STONE)
 
 
 func _flush() -> void:
