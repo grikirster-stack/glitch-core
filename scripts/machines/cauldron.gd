@@ -13,6 +13,10 @@ extends MachineBase
 ##     показывают его всем. Иначе дары пропали, а над котлом столько искорок, сколько
 ##     даров было верных; столько же заклёпок на его боку горит до следующей варки.
 ##   * Сняли котёл — дары, что в нём лежали, падают рядом.
+##   * Привезённые дары (Т1, #908; ADR-029 § 23): зелье края, который уже в книге рецептов котика,
+##     варится и здесь — из даров того края, по его рецепту в этой вселенной (Brew.land_recipe).
+##     Дар чужого края котёл берёт только у того, у кого этот край в книге; книгу по-прежнему пишет
+##     только варка по рецепту в своём краю.
 ## Работники, тележки и раздатчики в котёл не носят (input_accepts — нет): зелье варят только
 ## своими лапами. Считает хост; клиенту — хвост net_state: что в котле, варится ли, чем
 ## кончилась прошлая варка и что мир уже знает.
@@ -52,8 +56,10 @@ var potions: int = 0
 ## Облачко итога над котлом: сколько секунд ещё висит и сколько в нём искорок.
 var _puff: float = 0.0
 var _puff_hits: int = 0
-## Хост: кто положил третий дар (id узла героя) — ему зелье и слова об итоге.
+## Хост: кто положил третий дар (id узла героя) — ему зелье и слова об итоге; его книга рецептов
+## маской краёв (Т1) — с ней варка кончится так же, если он отойдёт или выйдет из игры.
 var _cook: int = 0
+var _cook_book: int = 0
 ## Клиент: что мир уже знает (у хоста — Game.brew_state).
 var _net_known: bool = false
 var _net_hinted: bool = false
@@ -115,6 +121,103 @@ static func book_keeper_word() -> String:
 	return Tr.word(Village.npc_name(Brew.book_owner(int(World.world_seed), World.biome)))
 
 
+# ------------------------------------------------------------------ ПРИВЕЗЁННЫЕ ДАРЫ (Т1)
+
+## Сид стартового мира этой вселенной: от него сиды краёв (Biomes.world_seed) и их рецепты
+## (Brew.land_recipe). −1 — неизвестно (котолёта нет, а мир не стартовый): рецептов других краёв
+## котёл тогда не знает.
+static func home_seed() -> int:
+	if Game.voyage != null:
+		return int(Game.voyage.home_seed)
+	return int(World.world_seed) if World.biome == Biomes.MEADOW else -1
+
+
+## Книга рецептов героя p маской краёв (Player.recipe_book); 0 — не герой.
+static func book_of(p) -> int:
+	if p == null or not is_instance_valid(p) or not p.has_method("recipe_book"):
+		return 0
+	return int(p.recipe_book())
+
+
+## Края из книги book, кроме этого: их зелья котёл варит здесь из привезённых даров.
+static func book_lands(book: int) -> Array:
+	var out: Array = []
+	if book == 0 or home_seed() < 0:
+		return out
+	for b in Biomes.ORDER:
+		if String(b) != World.biome and RecipeAlbum.in_mask(book, String(b)):
+			out.append(String(b))
+	return out
+
+
+## Края из книги book, в кладовой которых есть дар id: с такой книгой котёл его берёт.
+static func gift_lands(book: int, id: int) -> Array:
+	var out: Array = []
+	for b in book_lands(book):
+		if Brew.larder(String(b)).has(id):
+			out.append(String(b))
+	return out
+
+
+## Рецепт края biome в этой вселенной.
+static func land_recipe(biome: String) -> Array:
+	return Brew.land_recipe(home_seed(), biome)
+
+
+## Чьё зелье выходит из даров pot по книге book: край, чей рецепт они составляют ("" — ничей).
+static func foreign_land(book: int, gifts: Array) -> String:
+	for b in book_lands(book):
+		if Brew.is_recipe(land_recipe(String(b)), gifts):
+			return String(b)
+	return ""
+
+
+## Сколько даров неудачной варки верны (искорки): только свои дары — по рецепту этого мира, как
+## всегда; есть привезённый — по лучшему из рецептов краёв книги. Рецепт, которого котик не открыл,
+## искорки не подсказывают: ввоз рецепт не открывает.
+static func miss_hits(book: int, gifts: Array) -> int:
+	var own: Array = larder()
+	var brought: bool = false
+	for id in gifts:
+		if not own.has(int(id)):
+			brought = true
+	if not brought:
+		return Brew.hits(world_recipe(), gifts)
+	var best: int = 0
+	for b in book_lands(book):
+		best = maxi(best, Brew.hits(land_recipe(String(b)), gifts))
+	return best
+
+
+## Имя края словом для строки другому (Tr.pack).
+static func land_word(biome: String) -> String:
+	return Tr.word(String(Biomes.NAMES.get(biome, Biomes.NAMES[Biomes.MEADOW])))
+
+
+## Что сказать о вещи id, которую котёл не берёт (Tr.pack): дар другого края — какого и как сварить
+## его зелье здесь; не дар — какие дары у этого края.
+static func refusal_pack(id: int) -> String:
+	var lands: Array = []
+	for b in Brew.lands_with(id):
+		if String(b) != World.biome:
+			lands.append(land_word(String(b)))
+	if lands.is_empty() or larder().has(id):
+		return Tr.pack("Это в котёл не кладут. Дары этого края: %s.", [names_pack(larder())])
+	return Tr.pack("Это дар другого края: {lands}. Найди там секретный рецепт — он запишется в книгу рецептов, и зелье того края можно будет варить и здесь.",
+			{"lands": Tr.join(lands)})
+
+
+## Рецепты краёв из книги героя, которые варит этот котёл (Tr.pack; "" — таких нет): «Из твоей
+## книги рецептов здесь сваришь: Снег — шишка, уголь, яйцо».
+static func book_pack(book: int) -> String:
+	var parts: Array = []
+	for b in book_lands(book):
+		parts.append(Tr.pack("{land} — {gifts}", {"land": land_word(String(b)), "gifts": names_pack(land_recipe(String(b)))}))
+	if parts.is_empty():
+		return ""
+	return Tr.pack("Из твоей книги рецептов здесь сваришь: %s.", [Tr.join(parts, "; ")])
+
+
 ## Рецепт края найден: мир его помнит.
 func known() -> bool:
 	if Net.is_authority():
@@ -149,13 +252,14 @@ func interact(p) -> void:
 	var st: ItemStack = p.inv.selected_stack()
 	if st.is_empty():
 		if pot.is_empty():
-			p.tell(status_pack(), TONE)
+			p.tell(status_pack(p), TONE)
 		else:
 			_take_back(p)
 		return
 	var id: int = st.id
-	if not larder().has(id):
-		p.tell(Tr.pack("Это в котёл не кладут. Дары этого края: %s.", [names_pack(larder())]), TONE_WARN)
+	# Дар чужого края — только у того, у кого этот край в книге рецептов (Т1).
+	if not larder().has(id) and gift_lands(book_of(p), id).is_empty():
+		p.tell(refusal_pack(id), TONE_WARN)
 		return
 	if pot.has(id):
 		p.tell(Tr.pack("В котле уже есть %s. Нужны три разных дара.", [names_pack([id])]), TONE_WARN)
@@ -183,13 +287,20 @@ func _take_back(p) -> void:
 	queue_redraw()
 
 
-## Что с котлом — полной строкой (E пустой лапой по пустому котлу), на языке игрока.
-func status_line() -> String:
-	return Tr.shown(status_pack())
+## Что с котлом — полной строкой (E пустой лапой по пустому котлу), на языке игрока: и рецепты
+## краёв из книги героя p, которые варит этот котёл (Т1).
+func status_line(p = null) -> String:
+	return Tr.shown(status_pack(p))
 
 
 ## То же для строки герою — Tr.pack: хост говорит её и герою клиента, переведёт тот, кто прочтёт.
-func status_pack() -> String:
+func status_pack(p = null) -> String:
+	var line: String = _status_own()
+	var book: String = book_pack(book_of(p))
+	return line if book == "" else Tr.join([line, book], " ")
+
+
+func _status_own() -> String:
 	if known():
 		return Tr.pack(potion_lines(Brew.potion_of(World.biome))[2], [names_pack(world_recipe())])
 	var parts: Array = [Tr.pack("Котёл варит из трёх разных даров этого края: %s. Какие три дают зелье — секрет этого мира.",
@@ -251,6 +362,7 @@ func _start(p) -> void:
 	job = 0.0
 	progress = 0.0
 	_cook = p.get_instance_id() if p != null and is_instance_valid(p) else 0
+	_cook_book = book_of(p)
 	_sound("craft", -10.0, 0.7)
 	queue_redraw()
 
@@ -258,8 +370,10 @@ func _start(p) -> void:
 ## Варка кончилась: рецепт мира — зелье; нет — дары пропали, а искорки говорят, сколько из
 ## них было верных.
 func _finish() -> void:
-	var hits: int = Brew.hits(world_recipe(), pot)
 	var right: bool = Brew.is_recipe(world_recipe(), pot)
+	# Рецепт края из книги того, кто варил (Т1): зелье того края, но мир и книга о нём не узнают.
+	var land: String = "" if right else foreign_land(_cook_book, pot)
+	var hits: int = Brew.PARTS if right or land != "" else miss_hits(_cook_book, pot)
 	last = pot.duplicate()
 	last_hits = hits
 	pot = []
@@ -274,6 +388,10 @@ func _finish() -> void:
 	if cook != null and (not is_instance_valid(cook) or not cook.has_method("tell")):
 		cook = null
 	_cook = 0
+	_cook_book = 0
+	if land != "":
+		_brewed_foreign(cook, land)
+		return
 	if not right:
 		_sound("break", -8.0, 0.6)
 		if cook != null:
@@ -311,6 +429,28 @@ func _finish() -> void:
 			if h != cook and h != null and is_instance_valid(h) and h.has_method("tell") \
 					and not bool(h.get("server_ghost")):
 				h.tell(Tr.pack("Секретный рецепт края найден: %s. Его покажет любой котёл.", [names_pack(last)]), TONE_FOUND)
+	queue_redraw()
+
+
+## Сварено зелье края land по рецепту из книги рецептов того, кто варил (Т1): зелье — ему (не
+## поместилось или он ушёл — рядом на землю), слова — «готово» этого зелья и откуда рецепт. Мир
+## рецепт своего края от этого не узнаёт, хроника молчит, книга не пополняется: край в ней уже есть.
+func _brewed_foreign(cook, land: String) -> void:
+	potions += 1
+	_sound("fanfare", -8.0, 1.2)
+	var spark: int = randi() & 0xFF
+	NetPlayers.play_fx(NetCodec.Fx.FIREWORK, global_position + Vector2(0.0, -10.0), spark)
+	if Net.is_host():
+		NetPlayers.send_fx(NetCodec.Fx.FIREWORK, global_position + Vector2(0.0, -10.0), spark)
+	var potion: int = Brew.potion_of(land)
+	var left: int = 1
+	if cook != null and cook.get("inv") != null:
+		left = cook.inv.add(potion, 1)
+	if left > 0:
+		ItemEntity.drop(potion, left, global_position + Vector2(0.0, -8.0))
+	if cook != null:
+		cook.tell(String(potion_lines(potion)[0]), TONE_FOUND)
+		cook.tell(Tr.pack("Это рецепт края %s из твоей книги рецептов.", [land_word(land)]), TONE_FOUND)
 	queue_redraw()
 
 
@@ -463,6 +603,8 @@ func save_state() -> Dictionary:
 	if brewing:
 		d["brewing"] = true
 		d["job"] = job
+		if _cook_book != 0:
+			d["cook_book"] = _cook_book   # книга того, кто варит (Т1): зелье края из неё выйдет и после загрузки
 	if last_hits >= 0:
 		d["last"] = last.duplicate()
 		d["last_hits"] = last_hits
@@ -479,6 +621,7 @@ func load_state(d: Dictionary) -> void:
 	last_hits = clampi(int(d.get("last_hits", -1)), -1, Brew.PARTS) if not last.is_empty() else -1
 	brewing = bool(d.get("brewing", false)) and pot.size() >= Brew.PARTS
 	job = clampf(float(d.get("job", 0.0)), 0.0, Balance.BREW_TIME) if brewing else 0.0
+	_cook_book = int(d.get("cook_book", 0)) & 0xFF if brewing else 0
 	brews = maxi(0, int(d.get("brews", 0)))
 	if not brewing:
 		progress = 0.0
@@ -499,10 +642,21 @@ static func _load_gifts(v) -> Array:
 
 # ------------------------------------------------------------------ СЕТЬ (ADR-002)
 
+## Номера даров в записи сети котла: сначала кладовая этого края — номера те же, что были до
+## привезённых даров, — за ней остальные дары всех краёв (Brew.all_gifts; Т1). Всего даров меньше
+## NET_NONE: полубайта хватает.
+static func net_pool() -> Array:
+	var pool: Array = larder()
+	for id in Brew.all_gifts():
+		if not pool.has(int(id)):
+			pool.append(int(id))
+	return pool
+
+
 ## Хвост после базы, четыре байта. Первый — флаги: бит 0 — варит, бит 1 — рецепт края найден,
 ## бит 2 — садовница подсказала, бит 3 — прошлая варка была, биты 4–5 — сколько в ней верных,
-## биты 6–7 — сколько даров в котле. Дальше шесть полубайтов — номера даров в кладовой края
-## (NET_NONE — пусто): три в котле и три прошлой варки.
+## биты 6–7 — сколько даров в котле. Дальше шесть полубайтов — номера даров (net_pool: своя
+## кладовая, за ней привезённые; NET_NONE — пусто): три в котле и три прошлой варки.
 func net_state() -> PackedByteArray:
 	var b: PackedByteArray = super()
 	var flags: int = (1 if brewing else 0) | (2 if known() else 0) | (4 if hinted() else 0)
@@ -510,7 +664,7 @@ func net_state() -> PackedByteArray:
 		flags |= 8 | (clampi(last_hits, 0, 3) << 4)
 	flags |= clampi(pot.size(), 0, 3) << 6
 	b.append(flags)
-	var pool: Array = larder()
+	var pool: Array = net_pool()
 	var slots: Array = []
 	for src in [pot, last]:
 		for k in Brew.PARTS:
@@ -526,7 +680,7 @@ func apply_net_state(b: PackedByteArray) -> int:
 	if o < 0 or b.size() < o + NET_TAIL:
 		return -1
 	var flags: int = int(b[o])
-	var pool: Array = larder()
+	var pool: Array = net_pool()
 	var slots: Array = []
 	for k in 3:
 		slots.append(int(b[o + 1 + k]) & 15)

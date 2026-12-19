@@ -199,12 +199,13 @@ const HELLO_FIELDS: Dictionary = {"proto": TYPE_INT, "build": TYPE_STRING, "uid"
 		"light": TYPE_INT,      # нитки света на нём (маска Atelier.light_bit; PROTO 103)
 		"shine": TYPE_INT,      # блестящие нитки на нём (маска Atelier.shine_bit; PROTO 154)
 		"crew": TYPE_STRING,    # наряд работникам на фартуках (Atelier.encode, "" — нет; PROTO 157)
-		"hat": TYPE_STRING}     # шапка из ателье (Atelier.encode_hat, "" — нет; PROTO 158)
+		"hat": TYPE_STRING,     # шапка из ателье (Atelier.encode_hat, "" — нет; PROTO 158)
+		"book": TYPE_INT}       # книга рецептов: маска краёв RecipeAlbum.mask (Т1, PROTO 168)
 ## Поля приветствия, без которых хост его всё равно читает (значение — ноль): их нет у игры
 ## старше, чем они сами. Старая игра стучится в обновлённый мир и пробой «Наших миров», и входом —
 ## ей надо ответить «версии разные» (меню скажет «обнови игру»), а не «неверное рукопожатие».
 ## Новое поле приветствия дописывать и сюда.
-const HELLO_OPTIONAL: Array = ["light", "shine", "crew", "hat"]
+const HELLO_OPTIONAL: Array = ["light", "shine", "crew", "hat", "book"]
 const WELCOME_FIELDS: Dictionary = {"ok": TYPE_BOOL, "reason": TYPE_STRING, "seed": TYPE_INT,
 		"slot": TYPE_INT, "session_name": TYPE_STRING, "nick": TYPE_STRING,
 		"mission": TYPE_STRING,   # ADR-004: id главы кампании ("" — свободная игра)
@@ -1309,7 +1310,7 @@ static func schema_sample() -> PackedByteArray:
 		encode_hello({"proto": 1, "build": "dev", "uid": 123456789012, "nick": "Аня", "look": 0x1234,
 				"chest": "04400440414444444444444404444440004444000004400000000000", "light": 0x85, "shine": 0x15,
 				"crew": "00066000000660006666666606666660006666000660066066000066",
-				"hat": "60066006660660666666666666466466"}),
+				"hat": "60066006660660666666666666466466", "book": 0x06}),   # книга рецептов: Снег и Грибной лес (Т1)
 		encode_welcome({"ok": true, "reason": "", "seed": 31337, "slot": 1,
 				"session_name": "Экспедиция", "nick": "Аня 2", "mission": "siege", "biome": "snow"}),
 		encode_rocket({"b": "snow", "rc": Vector2i(3, 4), "cd": 9.5}),

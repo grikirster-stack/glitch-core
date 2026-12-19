@@ -15,6 +15,9 @@ extends RefCounted
 ## котиков — «Городское», у Ёлочного леса — «Лесное», у Костяного края — «Песчаное», на лугу —
 ## «Мышиное» (potion_of).
 ##
+## Привезённые дары (Т1, #908; ADR-029 § 23): зелье края, который уже в книге рецептов котика,
+## варится в любом котле — из даров того края, по рецепту края этой вселенной (land_recipe).
+##
 ## От автозагрузок класс не зависит: сид, край и свои растения мира сервера передаёт тот, кто
 ## зовёт.
 
@@ -101,6 +104,39 @@ static func larder(biome: String, own_kinds: Array = []) -> Array:
 	if own_kinds.is_empty():
 		return larder_of(Biomes.plant_kinds(biome))
 	return larder_of(own_kinds, true)
+
+
+## Все дары всех краёв по порядку: общие (цветок, колосок, яйцо), плоды деревьев и то, что лежит в
+## земле. Любая кладовая — из этого списка (larder_of). Котёл шлёт по сети номера даров: сначала
+## своей кладовой, за ней — остальные из этого списка (Cauldron.net_pool, Т1).
+static func all_gifts() -> Array:
+	var out: Array = []
+	for row in COMMON:
+		out.append(int(row[1]))
+	for row in FRUITS:
+		if not out.has(int(row[1])):
+			out.append(int(row[1]))
+	for id in SPARE:
+		if not out.has(int(id)):
+			out.append(int(id))
+	return out
+
+
+## Края котолёта (Biomes.ORDER), в обычной кладовой которых есть дар id.
+static func lands_with(id: int) -> Array:
+	var out: Array = []
+	for b in Biomes.ORDER:
+		if larder(String(b)).has(id):
+			out.append(String(b))
+	return out
+
+
+## Рецепт края biome в этой вселенной (Т1): сид мира края — от сида стартового мира, как у котолёта
+## (Biomes.world_seed); кладовая — обычная для края. Его варит любой котёл тому, у кого край в книге
+## рецептов (Cauldron.foreign_potion). Свой мир сервера с другими растениями здесь не угадать —
+## в нём рецепт свой (world_recipe котла).
+static func land_recipe(home_seed: int, biome: String) -> Array:
+	return recipe(Biomes.world_seed(home_seed, biome), biome)
 
 
 ## Рецепт мира: PARTS разных даров из кладовой края. Первый — тот, что называет садовница.

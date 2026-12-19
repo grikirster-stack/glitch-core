@@ -7790,10 +7790,6 @@ msgid "Обсидиан — у лавы Адского края: на берег
 msgstr "A obsidiana fica junto à lava da Terra da Lava: nas margens dos mares de lava"
 
 #: scripts/core/item_notes.gd
-msgid "Окаменелые кости ящерица чует сквозь породу. Зелье кончилось в песке — ты ящерица, пока не выберешься"
-msgstr ""
-
-#: scripts/core/item_notes.gd
 msgid "Открыта, пока в неё светит луч. Для автодверей и замков"
 msgstr "Fica aberta enquanto um raio brilha nela. Para portas automáticas e trancas"
 
@@ -11216,6 +11212,10 @@ msgid "Из котла снова в рюкзаке: %s."
 msgstr "Do caldeirão, de volta à mochila: %s."
 
 #: scripts/machines/cauldron.gd
+msgid "Из твоей книги рецептов здесь сваришь: %s."
+msgstr "Do seu livro de receitas, aqui você pode cozinhar: %s."
+
+#: scripts/machines/cauldron.gd
 msgid "Котёл варит из трёх разных даров этого края: %s. Какие три дают зелье — секрет этого мира."
 msgstr "O caldeirão cozinha três presentes diferentes desta terra: %s. Quais três fazem a poção — é o segredo deste mundo."
 
@@ -11338,6 +11338,14 @@ msgstr "A receita secreta desta terra: %s. Ponha os presentes um por um — o ca
 #: scripts/machines/cauldron.gd
 msgid "Это в котёл не кладут. Дары этого края: %s."
 msgstr "Isso não vai no caldeirão. Presentes desta terra: %s."
+
+#: scripts/machines/cauldron.gd
+msgid "Это дар другого края: {lands}. Найди там секретный рецепт — он запишется в книгу рецептов, и зелье того края можно будет варить и здесь."
+msgstr "Isto é um presente de outra terra: {lands}. Encontre lá a receita secreta — ela vai para o seu livro de receitas, e você poderá cozinhar a poção daquela terra aqui também."
+
+#: scripts/machines/cauldron.gd
+msgid "Это рецепт края %s из твоей книги рецептов."
+msgstr "É a receita da terra %s do seu livro de receitas."
 
 #: scripts/machines/chest.gd
 msgid "Замочек вешает хозяин сундука"

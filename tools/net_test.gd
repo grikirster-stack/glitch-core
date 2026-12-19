@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 167
-const SCHEMA_HASH: String = "5a3b0b40cb946be5191e077ccde11209"
+const SCHEMA_PROTO: int = 168
+const SCHEMA_HASH: String = "330b058005f8df0c4df14cba90452bfe"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -175,8 +175,18 @@ func _codec() -> bool:
 			"light": 0x85,    # нитки света на нём (PROTO 103)
 			"shine": 0x15,    # блестящие нитки на нём (PROTO 154)
 			"crew": STRIPES,  # наряд работникам на фартуках (PROTO 157)
-			"hat": CROWN}     # шапка из ателье (PROTO 158)
+			"hat": CROWN,     # шапка из ателье (PROTO 158)
+			"book": 0x22}     # книга рецептов: Снег и Адский край (RecipeAlbum.mask; Т1, PROTO 168)
 	ok("hello туда-обратно", NetCodec.decode_hello(NetCodec.encode_hello(hello)) == hello)
+	# Книга рецептов (Т1): игра без неё шлёт приветствие без поля book — оно читается, книга пуста.
+	var no_book: Dictionary = hello.duplicate()
+	no_book.erase("book")
+	var bad_book: Dictionary = hello.duplicate()
+	bad_book["book"] = "snow"
+	ok("hello без поля book (игра без привезённых даров) читается: книга пуста; book не числом — отказ",
+			int(NetCodec.decode_hello(var_to_bytes(no_book)).get("book", -1)) == 0
+			and String(NetCodec.decode_hello(var_to_bytes(no_book)).get("hat", "")) == CROWN
+			and NetCodec.decode_hello(var_to_bytes(bad_book)).is_empty())
 	# Игра старше ниток света шлёт приветствие без полей light и shine — и пробой «Наших миров», и
 	# входом. Хост его читает (ниток нет): иначе вместо «версии разные — обнови игру» она получила
 	# бы «неверное рукопожатие». Прочие поля обязательны, как и были.
@@ -185,6 +195,7 @@ func _codec() -> bool:
 	old_hello.erase("shine")
 	old_hello.erase("crew")
 	old_hello.erase("hat")
+	old_hello.erase("book")
 	var old_read: Dictionary = NetCodec.decode_hello(var_to_bytes(old_hello))
 	var no_shine: Dictionary = hello.duplicate()
 	no_shine.erase("shine")
@@ -229,7 +240,8 @@ func _codec() -> bool:
 	# весь холст — и всё ещё с запасом до предела.
 	var fat: Dictionary = {"proto": NetS.PROTO, "build": "v123.456.789-rc.12", "uid": 9223372036854775807,
 			"nick": "Абвгдежзийклмноп", "look": 0xFFFF, "skills": 0xFFFF, "chest": "f".repeat(Atelier.CELLS),
-			"light": 0xFF, "shine": 0x1F, "crew": "f".repeat(Atelier.CELLS), "hat": "f".repeat(Atelier.HAT_CELLS)}
+			"light": 0xFF, "shine": 0x1F, "crew": "f".repeat(Atelier.CELLS), "hat": "f".repeat(Atelier.HAT_CELLS),
+			"book": 0xFF}
 	var fat_b: PackedByteArray = NetCodec.encode_hello(fat)
 	ok("hello с рисунком, нарядом работникам и шапкой на весь холст помещается в %d Б с запасом" % NetCodec.HELLO_MAX,
 			fat_b.size() <= NetCodec.HELLO_MAX - 96 and NetCodec.decode_hello(fat_b) == fat, "%d Б" % fat_b.size())
