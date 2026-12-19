@@ -3606,7 +3606,7 @@ func _build_load_screen() -> void:
 	load_go_button.pressed.connect(load_selected)
 	load_share_copy_button = _button(tr("Поделиться"))
 	load_share_copy_button.pressed.connect(_share_map_copy)
-	_buttons_row(page, [back, load_copies_button, load_share_copy_button, load_go_button])
+	_buttons_row(page, [back, load_share_copy_button, load_copies_button, load_go_button])
 
 
 ## «Создать игру»: строка «Мир» — подпись и кнопка «Из сохранения…» / «Новый мир».
@@ -3756,8 +3756,7 @@ func _refresh_load_actions() -> void:
 	var loadable: bool = row_loadable(selected_save)
 	load_go_button.disabled = not loadable
 	load_export_button.disabled = not loadable
-	load_share_copy_button.visible = load_for == LOAD_SINGLE
-	load_share_copy_button.disabled = not (loadable and bool(saves[selected_save].get("creative", false)))
+	load_share_copy_button.visible = load_for == LOAD_SINGLE and loadable and bool(saves[selected_save].get("creative", false))
 	load_delete_button.disabled = not picked
 	load_import_button.visible = not copies
 	load_fav_button.visible = not copies
@@ -3877,6 +3876,7 @@ func _show_friend_patch_guide(cells: PackedByteArray) -> void:
 		atelier_editor.set_hat_mode(false)
 	atelier_guide = -1
 	atelier_editor.guide = cells
+	atelier_editor.last_note = tr("Вышивай по точкам.")
 	atelier_editor.queue_redraw()
 	refresh_atelier()
 

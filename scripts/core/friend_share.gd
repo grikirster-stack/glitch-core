@@ -5,7 +5,7 @@ extends RefCounted
 
 const VERSION: int = 1
 const MAGIC: String = "MURC"
-const HEADER: int = 8
+const HEADER: int = 12
 const EXT: String = "murcopy"
 const TEXT_PREFIX: String = "murcopy1:"
 const MAP_LIMIT: int = 2 * 1024 * 1024
@@ -17,7 +17,6 @@ const MAP_MACHINES_MAX: int = 2048
 const PROFILE_MAX: int = 24
 const MAP_PREFIX: String = "s_MurCopy_"
 const DRAFTS: String = "patches"
-const MAP_LOCK: String = "offline_friend_map"
 const MAP: String = "map"
 const SCHEME: String = "scheme"
 const PATCH: String = "patch"
@@ -191,7 +190,10 @@ static func map_from_slot(slot: String) -> Dictionary:
 		if _omitted_tile(tiles[i]):
 			tiles[i] = IDs.T.PANEL
 	var buildings: Array = []
-	for b in d.get("machines", []):
+	var saved_buildings: Variant = d.get("machines", [])
+	if not (saved_buildings is Array):
+		return {}
+	for b in saved_buildings:
 		if not (b is Dictionary) or not GhostPlan.LOGIC_KINDS.has(String(b.get("kind", ""))) \
 				or not (b.get("cell") is Vector2i):
 			continue
@@ -208,7 +210,8 @@ static func map_from_slot(slot: String) -> Dictionary:
 	var pack_text: String = String(d.get("world_pack", ""))
 	var pack: Variant = JSON.parse_string(pack_text) if not pack_text.is_empty() else {}
 	var canvas: String = "flat" if pack is Dictionary and pack.get("id") == "canvas_flat" else "world"
-	var start: Vector2i = w.get("start_cell", World.NO_START)
+	var saved_start: Variant = w.get("start_cell")
+	var start: Vector2i = saved_start if saved_start is Vector2i else World.NO_START
 	return normalize({"kind": MAP, "biome": d.get("biome", Biomes.MEADOW), "canvas": canvas,
 			"seed": d.get("seed", 0), "village": w.get("village_mode", -1),
 			"tiles": Marshalls.raw_to_base64(tiles), "fluid": Marshalls.raw_to_base64(w["fluid"]),
@@ -220,10 +223,12 @@ static func encode(payload: Dictionary) -> PackedByteArray:
 	var clean: Dictionary = normalize(payload)
 	if clean.is_empty():
 		return PackedByteArray()
+	var raw: PackedByteArray = JSON.stringify(clean).to_utf8_buffer()
 	var out: PackedByteArray = MAGIC.to_ascii_buffer()
 	out.resize(HEADER)
 	out.encode_u32(4, VERSION)
-	out.append_array(JSON.stringify(clean).to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP))
+	out.encode_u32(8, raw.size())
+	out.append_array(raw.compress(FileAccess.COMPRESSION_GZIP))
 	return out
 
 
@@ -233,24 +238,32 @@ static func decode(bytes: PackedByteArray, allow_map: bool = true) -> Dictionary
 		return {}
 	if bytes.decode_u32(4) != VERSION:
 		return {"new_version": bytes.decode_u32(4) > VERSION}
-	var raw: PackedByteArray = bytes.slice(HEADER).decompress_dynamic(RAW_LIMIT if allow_map else SCHEME_RAW_LIMIT,
-			FileAccess.COMPRESSION_GZIP)
-	if raw.is_empty():
+	var raw_size: int = bytes.decode_u32(8)
+	if raw_size == 0 or raw_size > (RAW_LIMIT if allow_map else SCHEME_RAW_LIMIT):
+		return {}
+	var raw: PackedByteArray = bytes.slice(HEADER).decompress_dynamic(raw_size, FileAccess.COMPRESSION_GZIP)
+	if raw.size() != raw_size:
 		return {}
 	var v: Variant = JSON.parse_string(raw.get_string_from_utf8())
 	if not (v is Dictionary):
 		return {}
 	match v.get("kind", ""):
 		MAP:
-			if not allow_map or v.size() != 10:
+			if not allow_map:
 				return {}
 		SCHEME:
-			if raw.size() > SCHEME_RAW_LIMIT or bytes.size() > SCHEME_LIMIT or v.size() != 3:
+			if raw.size() > SCHEME_RAW_LIMIT or bytes.size() > SCHEME_LIMIT:
 				return {}
 		PATCH:
-			if raw.size() > PATCH_LIMIT or bytes.size() > PATCH_LIMIT or v.size() != 2:
+			if raw.size() > PATCH_LIMIT or bytes.size() > PATCH_LIMIT:
 				return {}
-	return normalize(v)
+	var clean: Dictionary = normalize(v)
+	if clean.size() != v.size():
+		return {}
+	for field in v:
+		if not clean.has(field):
+			return {}
+	return clean
 
 
 static func to_text(payload: Dictionary) -> String:
@@ -416,7 +429,7 @@ static func _take_map(clean: Dictionary, digest: String) -> Dictionary:
 		machines.append(state)
 	var d: Dictionary = {"version": Save.VERSION, "title": title, "seed": clean["seed"], "biome": clean["biome"],
 			"world_pack": Creative.canvas_text(clean["canvas"], clean["biome"]), "world": world, "machines": machines,
-			"game": {"creative": true, "handmade": true, MAP_LOCK: true}}
+			"game": {"creative": true, "handmade": true, "offline_friend_map": true}}
 	if Save.exists(slot) or not Save._write_slot(slot, Save.encode(d)):
 		return {}
 	return {"kind": MAP, "title": title, "existing": false, "slot": slot}

@@ -180,7 +180,7 @@ static func pages() -> Array:
 			continue   # непроверенная копия остаётся в одиночной игре
 		var c: Dictionary = clean(mine[i])
 		if not c.is_empty():
-			out.append({"src": "mine", "i": i, "s": c})
+			out.append({"src": "mine", "i": i, "s": c, "offline": mine[i].has("offline_copy")})
 	for i in Game.world_schemes.size():
 		out.append({"src": "world", "i": i, "s": Game.world_schemes[i]})
 	return out
@@ -424,7 +424,8 @@ func _buttons() -> Array:
 		list.append(["stop", tr("Убрать") if _tall else tr("Убрать призрак")])
 	list.append(["code", tr("Поделиться")])
 	if String(cur["src"]) == "mine":
-		list.append(["share", tr("В мир")])
+		if not cur.get("offline", false):
+			list.append(["share", tr("В мир")])
 		list.append(["del", tr("Удалить")])
 	var out: Array = []
 	var font: Font = ThemeDB.fallback_font
@@ -518,8 +519,8 @@ func click(pos: Vector2) -> void:
 			return
 
 
-## Кнопка страницы: build — призрак перед котиком; stop — убрать; code — код схемы в буфер
-## обмена; share — схему в мир; del — удалить свою.
+## Кнопка страницы: build — призрак; stop — убрать; code — окно локального обмена;
+## share — схему в мир; del — удалить свою.
 func press(id: String) -> void:
 	var cur: Dictionary = current()
 	match id:
@@ -568,6 +569,8 @@ func press(id: String) -> void:
 			GhostPlan.stop()
 			_say(tr("Призрак убран."))
 		"share":
+			if cur.get("offline", false):
+				return
 			var nick: String = String(UI.player.nick) if UI.player != null else tr("котик")
 			Game.share_scheme(cur["s"], nick)
 			_say(tr("Схема «%s» — в тетради этого мира: её увидят все, кто здесь играет.") % GhostPlan.title_shown(String(cur["s"]["title"])))

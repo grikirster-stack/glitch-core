@@ -9,6 +9,7 @@ var _payload: Dictionary = {}
 var _path: String = ""
 var _sending: bool = false
 var _archive: bool = false
+var _paste: Button
 var _draft_index: int = 0
 var _remove_armed: bool = false
 var _title: Label
@@ -31,6 +32,7 @@ func open_receive(profile_path: String = "") -> void:
 	_edit.visible = true
 	_file.visible = true
 	_preview.visible = true
+	_paste.visible = DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD)
 	_accept.visible = true
 	_accept.disabled = true
 	popup_centered_clamped(Vector2i(590, 330), 0.96)
@@ -49,7 +51,9 @@ func open_send(payload: Dictionary) -> void:
 		_file.disabled = true
 		_preview.disabled = true
 	else:
-		_note.text += "\n" + tr("Уйдёт только то, что показано: без имени и прогресса игрока.")
+		_note.text += "\n" + tr("Копия без имени и прогресса игрока.")
+		if _payload["kind"] == FriendShare.MAP:
+			_note.text += "\n" + tr("Часть построек и настроек не переносится.")
 	popup_centered_clamped(Vector2i(590, 330), 0.96)
 
 
@@ -109,6 +113,8 @@ func _build() -> void:
 	var tools := HBoxContainer.new()
 	box.add_child(tools)
 	_file = _button(tools, tr("Выбрать файл"), _pick_file)
+	_paste = _button(tools, tr("Вставить"), _paste_text)
+	_paste.hide()
 	_preview = _button(tools, tr("Посмотреть"), _text_action)
 	_file.hide()
 	_preview.hide()
@@ -132,6 +138,7 @@ func _clear_selection(_value: String) -> void:
 	_payload = {}
 	_accept.disabled = true
 	_picture.hide()
+	_note.text = tr("Выбери файл карты или вставь текст схемы или нашивки.")
 
 
 func _show(payload: Dictionary) -> bool:
@@ -158,22 +165,35 @@ static func preview_image(copy: Dictionary) -> Image:
 	match copy.get("kind", ""):
 		FriendShare.MAP:
 			var tiles: PackedByteArray = Marshalls.base64_to_raw(copy["tiles"])
-			var image := Image.create_empty(160, 45, false, Image.FORMAT_RGB8)
-			for y in 45:
-				for x in 160:
-					var id: int = tiles[y * 4 * World.W + x * 4]
+			const STEP: int = 4
+			var image := Image.create_empty(ceili(float(World.W) / STEP), ceili(float(World.H) / STEP), false, Image.FORMAT_RGB8)
+			for y in image.get_height():
+				for x in image.get_width():
+					var id: int = tiles[y * STEP * World.W + x * STEP]
 					image.set_pixel(x, y, Color("#769cbc") if id == IDs.T.AIR else DB.tile_color(id))
 			for b in copy["buildings"]:
-				image.set_pixel(b[0] >> 2, b[1] >> 2, Color("#ffc777"))
+				image.set_pixel(floori(float(b[0]) / STEP), floori(float(b[1]) / STEP), Color("#ffc777"))
 			var start: Array = copy["start"]
 			if not start.is_empty():
-				image.set_pixel(start[0] >> 2, start[1] >> 2, Color.WHITE)
+				image.set_pixel(floori(float(start[0]) / STEP), floori(float(start[1]) / STEP), Color.WHITE)
 			return image
 		FriendShare.SCHEME:
-			var image := Image.create_empty(25, 17, false, Image.FORMAT_RGB8)
+			const CELL: int = 6
+			var image := Image.create_empty(25 * CELL, 17 * CELL, false, Image.FORMAT_RGB8)
 			image.fill(Color("#25314a"))
+			for x in 25:
+				image.fill_rect(Rect2i(x * CELL, 0, 1, image.get_height()), Color("#465370"))
+			for y in 17:
+				image.fill_rect(Rect2i(0, y * CELL, image.get_width(), 1), Color("#465370"))
+			for b in copy["beams"]:
+				var a := Vector2(b[0] * CELL + 3, b[1] * CELL + 3)
+				var end := Vector2(b[2] * CELL + 3, b[3] * CELL + 3)
+				var length: int = ceili(a.distance_to(end))
+				for i in range(length + 1):
+					var point: Vector2i = Vector2i(a.lerp(end, float(i) / maxi(1, length))).clamp(Vector2i.ZERO, image.get_size() - Vector2i.ONE)
+					image.set_pixelv(point, Color("#ffdf93"))
 			for b in copy["cells"]:
-				image.set_pixel(b[0], b[1], DB.item_color(b[2]))
+				image.fill_rect(Rect2i(b[0] * CELL + 1, b[1] * CELL + 1, CELL - 1, CELL - 1), DB.item_color(b[2]))
 			return image
 	var image := Image.create_empty(Atelier.W, Atelier.H, false, Image.FORMAT_RGB8)
 	image.fill(Color("#35415a"))
@@ -197,10 +217,12 @@ func _text_action() -> void:
 			_edit.grab_focus()
 			_edit.select_all()
 		return
-	var input: String = _edit.text
-	if input.is_empty() and DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
-		input = DisplayServer.clipboard_get()
-	_show(FriendShare.from_text(input))
+	_show(FriendShare.from_text(_edit.text))
+
+
+func _paste_text() -> void:
+	_edit.text = DisplayServer.clipboard_get()
+	_clear_selection(_edit.text)
 
 
 func _pick_file() -> void:
@@ -257,12 +279,15 @@ func _show_draft() -> void:
 	for b in [_accept, _previous, _next, _delete]:
 		b.visible = available
 	if not available:
+		_payload = {}
 		_picture.hide()
 		_note.text = tr("Пока нет принятых нашивок.")
 		return
 	_draft_index = posmod(_draft_index, all.size())
 	var draft: Variant = all[_draft_index]
-	if draft is Dictionary and _show({"kind": FriendShare.PATCH, "cells": draft.get("cells")}):
+	if not (draft is Dictionary):
+		_show({})
+	elif _show({"kind": FriendShare.PATCH, "cells": draft.get("cells")}):
 		_note.text += " · %s · %d/%d" % [String(draft.get("title", "")), _draft_index + 1, all.size()]
 	_previous.disabled = all.size() == 1
 	_next.disabled = all.size() == 1
