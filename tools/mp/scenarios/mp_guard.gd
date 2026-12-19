@@ -108,9 +108,12 @@ func run_client(_i: int) -> void:
 		finish()
 		return
 
-	# --- День: сторож спит, фонарь погашен.
+	# --- День: сторож спит, фонарь погашен. Фонарь гаснет в _process поста (_sync_light), кадром
+	# позже записи сети: ждём и его, а не только «спит» (редкий провал CI — проверка успевала
+	# между записью и кадром).
 	var asleep: bool = await wait_until(func() -> bool:
-		return post.worker > 0 and post.state == Workplace.St.SLEEP, WAIT)
+		return (post.worker > 0 and post.state == Workplace.St.SLEEP and not post.on_duty()
+				and post._light.is_empty() and post.logic_hint().contains("спит до заката")), WAIT)
 	ok("c0: пост свой, у него сторож с тем же именем, что у хоста", post.mine(player)
 			and post.worker_name() == String(plan.get("name", "")), "%s / %s" % [post.worker_name(), str(plan.get("name"))])
 	ok("c0: днём сторож спит до заката, фонарь на столбе погашен", asleep and not post.on_duty()
