@@ -16,6 +16,8 @@ extends RefCounted
 ##     цветы света — ничьи. Работники уходят, червь возвращается к диким. Забрать, разобрать и
 ##     построить на этом месте своё может любой; об этом пишет хроника мира, а сосед мира
 ##     получает ничью ферму в своей просьбе к голове (spots, KeeperHead.ask).
+##   * До этого чужую постройку не снять — ни при хозяине, ни без него (dismantle_barred; Ф5,
+##     #984). Строить рядом можно: охраняется сама постройка, а не место вокруг неё.
 ##
 ## Герой и рюкзак ушедшего остаются: вернётся — прочтёт в карточке «С возвращением!», что
 ## хозяйство стало общим (take_note, NetAway.rows).
@@ -285,12 +287,15 @@ static func hold(e, m, from = null):
 ## не скоро, срока нет или сундук не заперт). Последний неполный день — «через день».
 const SOON_DAYS: int = 10
 static func days_left(m) -> int:
-	if not away(m) or not lapses():
+	return days_left_of(owner_of(m)) if away(m) else 0
+
+
+## Через сколько дней хозяйство uid станет общим, если до этого меньше SOON_DAYS (иначе 0: не
+## скоро, срока нет, хозяин в мире или о нём ничего не известно).
+static func days_left_of(uid: int) -> int:
+	if uid <= 0 or not lapses() or not seen.has(uid) or online(uid):
 		return 0
-	var owner: int = owner_of(m)
-	if not seen.has(owner):
-		return 0
-	var left: int = int(seen[owner]) + term() - Away.now()
+	var left: int = int(seen[uid]) + term() - Away.now()
 	if left <= 0 or left >= SOON_DAYS * DAY_SEC:
 		return 0
 	return clampi(ceili(float(left) / float(DAY_SEC)), 1, SOON_DAYS - 1)
@@ -460,6 +465,54 @@ static func settings_pack(uid: int, left: int = 0, gone: bool = true) -> String:
 	return line if soon == "" else Tr.join([line, soon], " ")
 
 
+# ------------------------------------------------------------------ ЧУЖАЯ ПОСТРОЙКА (Ф5)
+
+## Чья постройка m — для охраны от разбора (dismantle_barred). У сундука, ящиков, рабочего места,
+## копилки, норы, прилавка, почты и цветка света — хозяин (owner_uid): стала общей по сроку или
+## ничья — ничья и есть. У проката и у построек без хозяина (раздатчик, горелка, пресс, кормушка…) —
+## кто поставил (MachineBase.placed_by): хозяин проката — тот, кто его занял, он меняется, а
+## поставил его один. 0 — ничья: поставил мир, сборка старше отметки или одиночная игра.
+static func builder_of(m) -> int:
+	if m == null or not is_instance_valid(m):
+		return 0
+	var owner = m.get("owner_uid")
+	if owner != null and not (m is SkiRental):
+		return maxi(0, int(owner))
+	var by = m.get("placed_by")
+	return maxi(0, int(by)) if by != null else 0
+
+
+## Нельзя ли герою hero снять постройку m: она чужая (Ф5, #984; решение владельца 19.12.2026:
+## «Защищаем чужие постройки от демонтажа. При этом можно строить рядом»). Снимает только тот,
+## чья она (builder_of), — и при нём, и без него, — пока его хозяйство не стало общим по сроку
+## (keeps): стало — снимает любой. Своя, ничья и постройка мира — как раньше. Охраняется сама
+## постройка, а не место: ставить рядом и вплотную можно. Считает выделенный сервер; в одиночной
+## игре и своей игре по сети правила прежние (active). Кому можно, решает та же may_take, что и
+## у сундука (Ф1): доверенных игроков (Ф2) добавят туда — и снимать они смогут тоже.
+static func dismantle_barred(m, hero) -> bool:
+	if not active() or hero == null or not is_instance_valid(hero):
+		return false
+	var uid: int = builder_of(m)
+	return uid > 0 and keeps(uid) and not may_take(uid, WormPets.uid_of(hero))
+
+
+## Что сказать герою hero, который хочет снять постройку m ("" — снять можно). Tr.pack: хост
+## говорит это и герою клиента — переведёт тот, кто прочтёт. Хозяина нет в мире и до общего
+## хозяйства меньше SOON_DAYS дней — и через сколько.
+static func dismantle_pack(m, hero) -> String:
+	if not dismantle_barred(m, hero):
+		return ""
+	var uid: int = builder_of(m)
+	var who: String = nick_of(uid)
+	var line: String = Tr.pack("Это постройка котика %s: забрать её может только он.", [who]) if who != "" \
+			else Tr.word("Это чужая постройка: забрать её может только хозяин.")
+	var left: int = days_left_of(uid)
+	if left <= 0:
+		return line
+	return Tr.join([line, Tr.pack("Через {n} {days} она станет общей.",
+			{"n": left, "days": Tr.plural(left, ["день", "дня", "дней"])})], " ")
+
+
 # ------------------------------------------------------------------ СЕРВЕР СТОЯЛ
 
 ## Где лежит отметка «сервер жив» мира со слотом slot: рядом с его сохранением.
@@ -528,7 +581,14 @@ static func sweep() -> int:
 			continue
 		if lapses() and now - int(seen[uid]) > term() and release(int(uid), owners[uid]) > 0:
 			n += 1
-	_trim(owners)
+	# Кто ставил постройки без хозяина (раздатчик, горелка), — его постройки тоже охраняются, пока
+	# не вышел его срок (dismantle_barred). Мир о нём ничего не знает — срок с этой минуты: иначе
+	# его постройки охранялись бы вечно.
+	var builders: Dictionary = _builders()
+	for uid in builders:
+		if not owners.has(uid) and not seen.has(uid):
+			seen[uid] = now
+	_trim(owners.merged(builders))
 	return n
 
 
@@ -558,6 +618,19 @@ static func _owners() -> Dictionary:
 		if not out.has(owner):
 			out[owner] = []
 		(out[owner] as Array).append(m)
+	return out
+
+
+## Чьи постройки стоят в мире (builder_of): uid → true. Это и хозяева сундуков и мест, и те, кто
+## ставил постройки без хозяина: их срок тоже нужен (dismantle_barred), и из реестра они не уходят.
+static func _builders() -> Dictionary:
+	var out: Dictionary = {}
+	for m in World.machines.values():
+		if m == null or not is_instance_valid(m) or m.is_queued_for_deletion():
+			continue
+		var uid: int = builder_of(m)
+		if uid > 0:
+			out[uid] = true
 	return out
 
 
@@ -725,7 +798,7 @@ static func from_save(v, players: Dictionary = {}) -> void:
 	if not active():
 		return
 	var now: int = Away.now()
-	for uid in _owners():
+	for uid in _owners().merged(_builders()):
 		if seen.has(uid):
 			continue
 		var e = players.get(uid)

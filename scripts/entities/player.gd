@@ -7943,7 +7943,7 @@ func _dismantle_target(pos: Vector2) -> Dictionary:
 			var m = World.machines.get(c)
 			if m == null or not is_instance_valid(m) or m.is_queued_for_deletion():
 				continue
-			if not _can_dismantle(m):
+			if not _can_dismantle(m) and _held_refusal_of(m) == "":
 				continue
 			var mp: Vector2 = m.global_position
 			var d: float = mp.distance_to(pos)
@@ -7972,6 +7972,21 @@ func _can_dismantle(m) -> bool:
 ## Пуст ли сундук (ни одного предмета). У клиента — по слову хоста (Chest.is_empty).
 func _chest_empty(m) -> bool:
 	return (m as Chest).is_empty()
+
+
+## Прокси героя клиента у чужой постройки на выделенном сервере (Ф5, NetLapse.dismantle_barred):
+## почему её не снять ("" — не тот случай). Кто поставил постройку, клиенту не говорят: он целится
+## в неё и копит удержание E, как у своей. Прокси целится туда же — иначе снял бы соседнюю
+## постройку, о которой клиент и не думал, — и по концу удержания говорит, почему нет. Причины,
+## которые клиент видит сам (чужой прилавок, нора с червём, запертый сундук), сюда не идут: у него
+## на них нет ни цели, ни отсчёта.
+func _held_refusal_of(m) -> String:
+	if net_role != NetRole.PROXY or not (m is MachineBase) or not is_instance_valid(m) or m.is_queued_for_deletion():
+		return ""
+	if bool(m.permanent) or (m is Chest and not _chest_empty(m)) or not inv.selected_stack().is_empty():
+		return ""
+	var why: String = NetLapse.dismantle_pack(m, self)
+	return why if why != "" and (m as MachineBase).pickup_denied_for(self) == why else ""
 
 
 ## Что E сделает с объектом в клетке c (пусто — ничего или далеко).
@@ -8045,7 +8060,8 @@ func _target_at(c: Vector2i, pos: Vector2, allow_dismantle: bool = true) -> Dict
 		elif m is RainbowCore and d < E_BEACON:
 			# Запуск ядра важнее разбора: пустая рука у ядра держит E 3 с.
 			tg["kind"] = ET_BEACON
-		elif allow_dismantle and d < E_MACHINE and sel.is_empty() and _can_dismantle(m):
+		elif allow_dismantle and d < E_MACHINE and sel.is_empty() \
+				and (_can_dismantle(m) or _held_refusal_of(m) != ""):
 			tg["kind"] = ET_DISMANTLE
 			tg["item"] = MachineBase.machine_item_id(m.kind)
 		else:
@@ -8230,7 +8246,10 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 	# Разбор постройки (DISMANTLE): удержание E с пустой рукой снимает машину и
 	# возвращает её предмет в инвентарь. Отпустил раньше — ничего не разобрано.
 	var dm: MachineBase = _dismantle_node(tg, kind)
-	if dm != null:
+	# Прокси у чужой постройки (Ф5): клиент копит удержание, как у своей, — копим и мы, а по его
+	# концу говорим, почему её не снять. Один отказ на одно нажатие.
+	var refused: String = _held_refusal_of(tg.get("node")) if dm == null and kind != ET_CHEST else ""
+	if dm != null or refused != "":
 		if cell != _dismantle_cell:
 			_dismantle_cell = cell
 			_dismantle_t = 0.0
@@ -8239,7 +8258,11 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 		if _dismantle_t >= DISMANTLE_HOLD:
 			_dismantle_t = 0.0
 			task_progress = 0.0
-			_dismantle(dm)
+			if dm != null:
+				_dismantle(dm)
+			else:
+				_notify(refused, Color(1.0, 0.6, 0.5))
+				_e_used = true
 		return
 	_dismantle_t = 0.0
 	_dismantle_cell = Vector2i(-1, -1)

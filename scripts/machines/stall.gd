@@ -820,7 +820,7 @@ func logic_hint() -> String:
 func pickup_denied_for(hero) -> String:
 	if owner_uid >= 0 and hero != null and is_instance_valid(hero) and not mine(hero):
 		return Tr.pack("Это прилавок котика %s", [owner_nick if owner_nick != "" else Tr.word("другого игрока")])
-	return ""
+	return super(hero)
 
 
 ## Хозяин не вернулся в срок (NetLapse, ADR-018, этап С2): прилавок станет ничьим. Покупатели
