@@ -5,7 +5,8 @@ extends Node
 ## но протокол должен сниматься сам, без секундомера и без подсказок взрослого.
 ##
 ## Что пишется (user://playtest/<дата_время>.md, строка — событие, сразу на диск):
-##   * старт: режим, глава, экран, касания;
+##   * старт: режим, глава, сеть (клиент чьего сервера, хост), экран, касания;
+##   * окно игры ушло в фон и вернулось — сколько простояло (простоем это не считается);
 ##   * каждая новая цель карточки и подсказка под ней — где ребёнок был и что читал;
 ##   * простой: ни одного нажатия ≥ IDLE_SEC при живой игре — «скучал или потерялся»;
 ##   * гибель, итог главы и звёзды, перезапуск главы;
@@ -74,6 +75,12 @@ var _last_time: float = 0.0
 ## записи ребёнка пятьдесят «целей» за одиннадцать минут были двумя (#1473). Строка — когда
 ## карточка новая или у неё сменился счёт.
 var _cards: Dictionary = {}
+## Окно игры в фоне (свернули, переключились, экран заблокирован; телефон увёл игру) — с какой
+## секунды записи (−1 — игра перед глазами) и сколько всего так простояла (#1514): «ушёл в другое
+## окно» и «скучал за игрой» — разные вещи.
+var _away_from: float = -1.0
+var away_total: float = 0.0
+var aways: int = 0
 ## Дневник своего героя (#1479) и окно, открытое сейчас («» — нет), — с какой секунды.
 var diary: PlayDiary = PlayDiary.new()
 var _diary_hero = null
@@ -106,6 +113,9 @@ func _ready() -> void:
 	var mode: String = "глава «%s»" % String(m.title) if m != null and is_instance_valid(m) else "свободная игра"
 	_line("# Прогон %s" % Time.get_datetime_string_from_system(false, true))
 	_line("")
+	var net: String = net_words()
+	if net != "":
+		mode += "; " + net
 	_line("- режим: %s; экран %s; касания: %s; размер интерфейса %d %%" % [mode,
 			str(get_viewport().get_visible_rect().size), "да" if UI.touch_on else "нет",
 			int(round(UI.ui_scale * 100.0))])
@@ -198,19 +208,21 @@ static func window_name() -> String:
 	return ""
 
 
-## Время игры прыгнуло (JUMP_SEC): прыжок не время игры и не простой.
+## Время игры прыгнуло (JUMP_SEC): прыжок не время игры и не простой. Сдвигается только начало
+## отсчёта — время записи идёт дальше без скачка, а простой остаётся каким был: нажатий как не
+## было, так и нет. Раньше прыжок заново взводил «простой» — у клиента сети часы подтягиваются к
+## хосту каждым его пакетом, и в записи ребёнка (#1514) было 31 «простой» подряд без единого
+## «снова играет».
 func _watch_clock() -> void:
 	var t: float = Game.game_time
 	var step: float = t - _last_time
 	_last_time = t
 	if step > JUMP_SEC or step < 0.0:
 		_t0 += step
-		_last_input = _now()
-		_idle_logged = false
 
 
 func _watch_idle() -> void:
-	if get_tree().paused or Game.state != Game.State.PLAYING:
+	if get_tree().paused or Game.state != Game.State.PLAYING or _away_from >= 0.0:
 		_last_input = _now()
 		return
 	var idle: float = _now() - _last_input
@@ -333,8 +345,12 @@ func _summary() -> void:
 	if _f == null:
 		return
 	_line("")
-	_line("Итог: %.0f с игры, целей %d, простоев ≥ %d с — %d (самый долгий %.0f с), гибелей %d." % [
-			_now(), goals, int(IDLE_SEC), idles, idle_max, deaths])
+	if _away_from >= 0.0:
+		away_total += maxf(0.0, _now() - _away_from)
+	var away: String = "" if aways == 0 else ", окно в фоне %d %s (%s)" % [aways,
+			Tr.n_source(aways, ["раз", "раза", "раз"]), PlayDiary.clock(away_total)]
+	_line("Итог: %.0f с игры, целей %d, простоев ≥ %d с — %d (самый долгий %.0f с), гибелей %d%s." % [
+			_now(), goals, int(IDLE_SEC), idles, idle_max, deaths, away])
 	# Сводка дневника и карта пути (#1479).
 	var extra: PackedStringArray = diary.summary_lines()
 	if not extra.is_empty():
@@ -367,6 +383,54 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		if _f != null:
 			write_map()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		went_away()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_RESUMED:
+		came_back()
+
+
+## Окно игры ушло в фон: строка один раз, простой не копится до возвращения.
+func went_away() -> void:
+	if _f == null or _away_from >= 0.0:
+		return
+	_away_from = _now()
+	aways += 1
+	_event("окно игры в фоне (свернули, переключились или заблокировали экран)")
+
+
+## Окно игры снова перед глазами: сколько оно простояло в фоне.
+func came_back() -> void:
+	if _f == null or _away_from < 0.0:
+		return
+	var gone: float = maxf(0.0, _now() - _away_from)
+	away_total += gone
+	_away_from = -1.0
+	# Простой, начатый до ухода, кончился уходом: дальше счёт заново.
+	_last_input = _now()
+	_idle_logged = false
+	_event("окно игры снова перед глазами — было в фоне %s" % PlayDiary.clock(gone))
+
+
+## Сеть словами для шапки ("" — одиночная игра): клиент чьего сервера или хост своей игры.
+## Адреса не пишем — только своя ли это сеть: запись лежит у ребёнка на устройстве.
+static func net_words() -> String:
+	if Net.is_client():
+		var ip: String = String(Net.session.get("host_ip", ""))
+		return "сеть: клиент — сервер «%s», %s" % [String(Net.session.get("session_name", "")),
+				"в своей сети" if local_address(ip) else "через интернет"]
+	if Net.is_host():
+		return "сеть: хост «%s»" % String(Net.session.get("session_name", ""))
+	return ""
+
+
+## Адрес в своей сети (дом, петля): 10.*, 192.168.*, 172.16–31.*, 127.*, localhost, *.local.
+static func local_address(ip: String) -> bool:
+	if ip == "localhost" or ip.ends_with(".local") or ip.begins_with("10.") or ip.begins_with("192.168.") \
+			or ip.begins_with("127."):
+		return true
+	var parts: PackedStringArray = ip.split(".")
+	return parts.size() == 4 and parts[0] == "172" and parts[1].is_valid_int() \
+			and int(parts[1]) >= 16 and int(parts[1]) <= 31
 
 
 func _now() -> float:

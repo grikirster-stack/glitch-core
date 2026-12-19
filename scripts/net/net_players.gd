@@ -48,6 +48,8 @@ var main: Node = null
 var heroes: Dictionary = {}
 ## Замеры и проверки сценариев: хост — по прокси (rx, rej, corr, err); клиент — tx, rx.
 var stats: Dictionary = {}
+## Клиент: свой герой, которому список виденного уже пришёл (_on_inv): первый пакет — молча.
+var _seen_synced: Player = null
 
 var _active: bool = false
 var _frame: int = 0
@@ -822,8 +824,16 @@ func _on_inv(sender: int, payload: PackedByteArray) -> void:
 				if int(e[1]) > 0 else ItemStack.new()
 	# Хвост seen (#171): потраченное тоже открывает рецепт. Слоты не помечаем
 	# сами — иначе пустой подбор на клиенте открыл бы строку без сигнала хоста.
+	# Первый пакет после входа (#1514) несёт всё, что герой держал за забег, — это не находки:
+	# помечаем молча. Иначе дневник записи прогона писал «впервые в лапах» на каждый давно
+	# знакомый предмет, а рюкзак — «Теперь можно сделать» на каждый рецепт.
+	var quiet: bool = own != _seen_synced
+	_seen_synced = own
 	for id in d.get("seen", []):
-		own.inv.mark_seen(int(id))
+		if not quiet:
+			own.inv.mark_seen(int(id))
+		elif int(id) != IDs.I.NONE:
+			own.inv.seen_items[int(id)] = true
 	own.inv.changed.emit()
 
 
