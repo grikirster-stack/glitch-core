@@ -613,10 +613,10 @@ func _seek_opts(kind: String, opts: Dictionary) -> Dictionary:
 
 func request_spawn(kind: String, opts: Dictionary = {}) -> bool:
 	var ppos: Vector2 = spawn_anchor()
-	var vent: Vector2i = pick_vent(ppos, kind)
+	var seek: Dictionary = _seek_opts(kind, opts)
+	var vent: Vector2i = pick_vent(ppos, kind, bool(seek.get("seek", false)))
 	if vent.x >= 0:
-		opts = _seek_opts(kind, opts)
-		telegraph(vent, kind, opts)
+		telegraph(vent, kind, seek)
 		return true
 	# Эхо: тёмной вентиляции нет, но устье лагеря залито. Выпуск в пещере
 	# (#268, замер) не связан с героем — путь 0, эхо кружит и не доходит.
@@ -965,7 +965,11 @@ func nearest_vents(ppos: Vector2, count: int = Balance.VENT_SPAWN_COUNT) -> Arra
 
 
 ## Вентиляция для спавна: одна из трёх ближайших, вес — 1/дистанция.
-func pick_vent(ppos: Vector2, kind: String = "") -> Vector2i:
+## reach — фантом с подходом к герою (эхо, копатель, opts.seek): вентиляция
+## без пола или без пути к герою ему не годится. Иначе пар и гул идут из
+## закрытой пещеры, а _spawn_now выпускает фантома у чужого устья — без
+## телеграфа, в десятках клеток от пара (сид 2025: пять эхо из двенадцати).
+func pick_vent(ppos: Vector2, kind: String = "", reach: bool = false) -> Vector2i:
 	var vents: Array[Vector2i] = nearest_vents(ppos)
 	# Эхо не выходит из вентиляции ярче порога бегства (#268): устье лагеря
 	# залито кристаллами, и эхо сразу стоит. Гул сумерек эту вентиляцию
@@ -974,10 +978,14 @@ func pick_vent(ppos: Vector2, kind: String = "") -> Vector2i:
 	# кладёт его в луч маяка: путь 0, он бежит и в кольцо не входит.
 	if kind == "echo" or kind == "burrower":
 		var flee: float = float(Balance.PHANTOMS[kind]["light_flee"])
+		var hero: Vector2i = World.world_to_cell(ppos)
 		var dark: Array[Vector2i] = []
 		for v in vents:
-			if World.light_at(v) <= flee:
-				dark.append(v)
+			if World.light_at(v) > flee:
+				continue
+			if reach and not _echo_stands(v, hero):
+				continue
+			dark.append(v)
 		vents = dark
 	if vents.is_empty():
 		return Vector2i(-1, -1)

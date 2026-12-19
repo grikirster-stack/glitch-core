@@ -5,9 +5,13 @@ extends ScenarioBase
 ##
 ## Вентиляций в мире мало (генератор мира ставит их редко), поэтому сценарий
 ## добавляет свои на поверхности на разных расстояниях от игрока.
+## Вентиляция в закрытой пещере эху не годится: пар из неё, а эхо — у чужого
+## устья, без телеграфа (сид 2025). Проверка — карман под землёй рядом с героем.
 
 const REQUESTS: int = 12
 const EXTRA_DX: Array = [14, 22, -24, 32, -36, 48, 60]
+const POCKET_DX: int = 11      ## карман — ближе вентиляций кольца, но под землёй
+const POCKET_DEPTH: int = 6
 
 var _warned: Array = []
 
@@ -76,7 +80,66 @@ func run() -> void:
 	ok("фантомы стоят у вентиляций", at_vents)
 	ok("гул телеграфа стих", Sfx.loop_count() == loops0, "эмиттеров %d" % Sfx.loop_count())
 	Threat.vent_warning.disconnect(_on_warning)
+	await _closed_vent()
 	finish()
+
+
+## Закрытый карман с вентиляцией ближе той, от которой к герою есть путь.
+## Эхо из кармана не дойдёт: телеграф — только из открытой вентиляции,
+## и эхо выходит там же, где был пар.
+func _closed_vent() -> void:
+	for p in get_tree().get_nodes_in_group("phantom"):
+		p.get_parent().remove_child(p)
+		p.queue_free()
+	await await_frame()
+	Threat.reset()
+	var hero: Vector2i = World.world_to_cell(player.global_position)
+	var flee: float = float(Balance.PHANTOMS["echo"]["light_flee"])
+	var open: Vector2i = Vector2i(-1, -1)
+	for v in _expected():
+		if World.light_at(v) <= flee and Threat._echo_stands(v, hero):
+			open = v
+			break
+	ok("есть вентиляция с путём к герою", open.x >= 0, str(open))
+	if open.x < 0:
+		return
+	var x: int = clampi(hero.x + POCKET_DX, 2, World.W - 3)
+	var pocket: Vector2i = Vector2i(x, int(World.surface[x]) + POCKET_DEPTH)
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			World.set_tile(pocket.x + dx, pocket.y + dy, IDs.T.STONE)
+	World.set_tile(pocket.x, pocket.y, IDs.T.AIR)
+	var d: float = World.cell_to_world(pocket).distance_to(player.global_position)
+	ok("карман: тёмный, в кольце спавна, пути к герою нет",
+			World.light_at(pocket) <= flee and d >= Balance.VENT_SPAWN_MIN_PX
+			and d <= Balance.VENT_SPAWN_MAX_PX and not Threat._echo_stands(pocket, hero),
+			"%s, %.0f px, свет %.2f" % [str(pocket), d, World.light_at(pocket)])
+	var saved: Array[Vector2i] = World.vents.duplicate()
+	World.vents.clear()
+	World.vents.append(pocket)
+	World.vents.append(open)
+	_warned.clear()
+	Threat.vent_warning.connect(_on_warning)
+	for i in REQUESTS:
+		Threat.request_spawn("echo")
+	Threat.vent_warning.disconnect(_on_warning)
+	var from_pocket: int = _warned.count(pocket)
+	ok("из закрытого кармана — ни одного телеграфа", from_pocket == 0 and _warned.size() == REQUESTS,
+			"из кармана %d, всего %d" % [from_pocket, _warned.size()])
+	Threat.tick(Balance.VENT_TELEGRAPH + 0.05)
+	await await_frame()
+	var out: int = 0
+	var off_steam: int = 0
+	for p in get_tree().get_nodes_in_group("phantom"):
+		if not is_instance_valid(p) or not p.alive:
+			continue
+		out += 1
+		if p.spawn_point.distance_to(World.cell_to_world(open)) >= 24.0:
+			off_steam += 1
+	ok("эхо вышли там же, где был пар", out == REQUESTS and off_steam == 0,
+			"вышло %d, вдали от пара %d" % [out, off_steam])
+	World.vents.clear()
+	World.vents.append_array(saved)
 
 
 func _on_warning(cell: Vector2i) -> void:
