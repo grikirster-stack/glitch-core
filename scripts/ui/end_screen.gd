@@ -67,8 +67,12 @@ var can_stay: bool = false
 ## Прямоугольник кнопки в экранных px (тап и клик); пустой — кнопки нет.
 ## Хитбокс не меньше нарисованного прямоугольника и не уже пальца (MIN_HIT).
 var stay_rect: Rect2 = Rect2()
+## Кнопка «Ещё раз» рядом с «Остаться» (#1492): у победы с выбором заново — только ею.
+var again_rect: Rect2 = Rect2()
 ## Палец не должен промахиваться мимо текста: минимум стороны хитбокса, px.
 const STAY_MIN_HIT: float = 44.0
+## Между кнопками «Остаться» и «Ещё раз», px.
+const STAY_GAP: float = 16.0
 
 
 func _ready() -> void:
@@ -115,6 +119,7 @@ func show_end(p_title: String, p_subtitle: String, p_color: Color, p_stats: Arra
 	can_next = false
 	can_stay = false
 	stay_rect = Rect2()
+	again_rect = Rect2()
 	net_death = false
 	net_watch = ""
 	visible = true
@@ -156,6 +161,7 @@ func hide_end() -> void:
 	can_next = false
 	can_stay = false
 	stay_rect = Rect2()
+	again_rect = Rect2()
 	epilogue = ""
 	net_death = false
 	net_watch = ""
@@ -235,7 +241,9 @@ func _eat() -> void:
 
 
 ## Тап и клик ЛКМ. Кнопка «Остаться» срабатывает сразу; промах по экрану — новая
-## попытка, но не раньше 1.5 с (случайный тап в момент смерти забег не рвёт).
+## попытка, но не раньше 1.5 с (случайный тап в момент смерти забег не рвёт). У победы с
+## выбором заново — только кнопкой «Ещё раз»: последняя глава пройдена, ребёнок тапает от
+## радости — и глава 5 начиналась сначала, остаться было уже нельзя (#1492).
 func _on_pointer(event: InputEvent) -> void:
 	if not visible or respawn_delay >= 0.0 or net_death:
 		return
@@ -254,6 +262,11 @@ func _on_pointer(event: InputEvent) -> void:
 		_eat()
 		accept_event()
 		stay_requested.emit()
+	elif can_stay:
+		if t > 1.5 and again_rect.size.x > 0.0 and again_rect.has_point(pos):
+			_eat()
+			accept_event()
+			restart_requested.emit()
 	elif event is InputEventScreenTouch and t > 1.5:
 		_eat()
 		if can_next:
@@ -460,21 +473,27 @@ func _draw_postcard(at: Vector2, lamps: bool) -> void:
 		elif i<3: draw_line(p-Vector2(0,5),p+Vector2(15,-7),Color("#986d54"),3)
 
 
+## Кнопки победы с выбором: «Остаться на планете» и рядом «Ещё раз» (#1492), по центру.
 func _draw_stay(font: Font, a: float, y: float) -> float:
-	var label: String = tr("Остаться на планете")
 	var fs: int = 22
-	var tw: float = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var bw: float = maxf(tw + 48.0, STAY_MIN_HIT)
+	var stay_label: String = tr("Остаться на планете")
+	var again_label: String = tr("Ещё раз")
 	var bh: float = maxf(40.0, STAY_MIN_HIT)
-	var bx: float = (size.x - bw) * 0.5
-	stay_rect = Rect2(bx, y, bw, bh)
-	var hot: Color = Color(0.40, 1.0, 0.78, a)
-	draw_rect(stay_rect, Color(0.06, 0.14, 0.12, 0.92 * a))
-	draw_rect(stay_rect, hot, false, 2.0)
-	var ascent: float = font.get_ascent(fs)
-	draw_string(font, Vector2(bx, y + (bh - font.get_height(fs)) * 0.5 + ascent), label,
-			HORIZONTAL_ALIGNMENT_CENTER, bw, fs, hot)
+	var sw: float = maxf(font.get_string_size(stay_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 48.0, STAY_MIN_HIT)
+	var aw: float = maxf(font.get_string_size(again_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 48.0, STAY_MIN_HIT)
+	var bx: float = (size.x - sw - STAY_GAP - aw) * 0.5
+	stay_rect = Rect2(bx, y, sw, bh)
+	again_rect = Rect2(bx + sw + STAY_GAP, y, aw, bh)
+	_draw_button(font, stay_rect, stay_label, fs, Color(0.40, 1.0, 0.78, a), Color(0.06, 0.14, 0.12, 0.92 * a))
+	_draw_button(font, again_rect, again_label, fs, Color(0.82, 0.86, 0.95, a), Color(0.07, 0.08, 0.12, 0.92 * a))
 	return y + bh + 8.0
+
+
+func _draw_button(font: Font, r: Rect2, label: String, fs: int, ink: Color, back: Color) -> void:
+	draw_rect(r, back)
+	draw_rect(r, ink, false, 2.0)
+	draw_string(font, Vector2(r.position.x, r.position.y + (r.size.y - font.get_height(fs)) * 0.5 + font.get_ascent(fs)),
+			label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, ink)
 
 
 ## Точка в хитбоксе кнопки. Прямоугольник уже не уже текста и не уже пальца.
@@ -502,7 +521,7 @@ func _draw_prompt(font: Font, a: float, y: float) -> void:
 		if can_next:
 			line = tr("Тапни — следующая глава")
 		elif can_stay:
-			line = tr("Кнопка — остаться · тап мимо — новая попытка")
+			line = ""   # две кнопки говорят сами за себя, тап мимо ничего не делает (#1492)
 	draw_string(font, Vector2(0, y), line,
 			HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color(1.0, 0.95, 0.7, a * blink))
 
