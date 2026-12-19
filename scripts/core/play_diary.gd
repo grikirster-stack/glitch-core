@@ -76,6 +76,8 @@ var marks: Array = []
 var walked: float = 0.0
 ## Самое долгое занятие подряд: [занятие, секунд, с какой секунды записи].
 var longest: Array = ["", 0.0, 0.0]
+## Гибели по причинам (ключи могилки: fall, lava, drown, shadow, ninja, worm, giant, "").
+var deaths_by: Dictionary = {}
 
 var _minute: Dictionary = {}
 var _minute_walk: float = 0.0
@@ -149,8 +151,10 @@ func first_item(id: int) -> void:
 	_say("впервые в лапах: %s" % name)
 
 
-## Гибель героя — метка на карте (строку пишет владелец: у него есть цель карточки).
-func died() -> void:
+## Гибель героя — метка на карте и счёт по причине (строку пишет владелец: у него есть цель
+## карточки).
+func died(cause: String = "") -> void:
+	deaths_by[cause] = int(deaths_by.get(cause, 0)) + 1
 	_mark("death")
 
 
@@ -391,6 +395,43 @@ static func clock(sec: float) -> String:
 
 # ------------------------------------------------------------------ СВОДКА
 
+## Одной строкой: чем больше всего занимался и самое долгое занятие подряд ("" — нечего сказать).
+func headline() -> String:
+	var all: float = 0.0
+	for a in activity_sec:
+		all += float(activity_sec[a])
+	if all < 1.0:
+		return ""
+	var order: Array = activity_sec.keys().filter(func(a) -> bool: return a != "стоял")
+	order.sort_custom(func(a, b) -> bool: return float(activity_sec[a]) > float(activity_sec[b]))
+	if order.is_empty():
+		return "стоял"
+	var head: String = "больше всего — %s (%d %%)" % [order[0], int(round(100.0 * float(activity_sec[order[0]]) / all))]
+	if order.size() > 1:
+		head += " и %s (%d %%)" % [order[1], int(round(100.0 * float(activity_sec[order[1]]) / all))]
+	if String(longest[0]) != "":
+		head += "; дольше всего подряд — %s %s (с %s)" % [longest[0], clock(float(longest[1])), clock(float(longest[2]))]
+	return head
+
+
+## Дневник словарём — для файла сессий сервера (ServerDiary) и сводки по всем
+## (tools/server/diary_report.py). Секунды — целые, имена — как в строках дневника.
+func record() -> Dictionary:
+	var acts: Dictionary = {}
+	for a in activity_sec:
+		acts[a] = int(round(float(activity_sec[a])))
+	var areas: Dictionary = {}
+	for k in area_sec:
+		if float(area_sec[k]) >= 1.0:
+			areas[k] = int(round(float(area_sec[k])))
+	var fl: Array = []
+	for f in firsts:
+		fl.append([int(f[0]), String(f[1])])
+	return {"sec": int(t), "activity": acts, "areas": areas, "did": totals.duplicate(true),
+			"talked": talked.duplicate(), "firsts": fl, "deaths": deaths_by.duplicate(),
+			"walked": int(walked), "deepest": deepest,
+			"longest": [String(longest[0]), int(longest[1]), int(longest[2])]}
+
 ## Сводка для конца записи: на что ушло время, что делал, где был, с кем говорил, что впервые.
 func summary_lines() -> PackedStringArray:
 	var lines: PackedStringArray = PackedStringArray()
@@ -401,14 +442,9 @@ func summary_lines() -> PackedStringArray:
 		return lines
 	var order: Array = activity_sec.keys()
 	order.sort_custom(func(a, b) -> bool: return float(activity_sec[a]) > float(activity_sec[b]))
-	var busy: Array = order.filter(func(a) -> bool: return a != "стоял")
-	if not busy.is_empty():
-		var head: String = "Больше всего — %s (%d %%)" % [busy[0], int(round(100.0 * float(activity_sec[busy[0]]) / all))]
-		if busy.size() > 1:
-			head += " и %s (%d %%)" % [busy[1], int(round(100.0 * float(activity_sec[busy[1]]) / all))]
-		if String(longest[0]) != "":
-			head += "; дольше всего подряд — %s %s (с %s)" % [longest[0], clock(float(longest[1])), clock(float(longest[2]))]
-		lines.append(head + ".")
+	var head: String = headline()
+	if head != "" and head != "стоял":
+		lines.append(Tr.cap(head) + ".")
 		lines.append("")
 	lines.append("### На что ушло время")
 	lines.append("")
@@ -455,6 +491,14 @@ func summary_lines() -> PackedStringArray:
 		lines.append("### С кем говорил")
 		lines.append("")
 		lines.append(_top_list(talked, 99))
+		lines.append("")
+	if not deaths_by.is_empty():
+		var named: Dictionary = {}
+		for c in deaths_by:
+			named[PlaytestLog.cause_words(String(c))] = int(deaths_by[c])
+		lines.append("### Гибели")
+		lines.append("")
+		lines.append(_top_list(named, 99))
 		lines.append("")
 	if not firsts.is_empty():
 		lines.append("### Впервые в лапах")

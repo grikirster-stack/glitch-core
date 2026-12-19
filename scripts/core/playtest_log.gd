@@ -229,7 +229,7 @@ func _watch_player() -> void:
 	var dead: bool = bool(p.get("dead"))
 	if dead and not _dead:
 		deaths += 1
-		diary.died()
+		diary.died(String(p.get("death_cause")))
 		_event("**гибель** на «%s» — %s" % [_card, cause_words(String(p.get("death_cause")))])
 	_dead = dead
 

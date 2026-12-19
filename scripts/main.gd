@@ -952,6 +952,15 @@ func _become_server() -> void:
 	# Отметка «сервер жив» — тоже рядом: простой сервера хозяевам в срок не идёт (NetLapse, этап С2).
 	NetLapse.alive_file = NetLapse.alive_path(Save.net_auto_slot(String(Net.session.get("session_name", ""))))
 	print("СЕРВЕР: хроника мира — %s (docs/server.md)" % ProjectSettings.globalize_path(Chronicle.file_path))
+	# Дневник сессий (#1481): что делал каждый игрок — строкой JSON в user://diary/sessions.jsonl;
+	# сводка по всем — tools/server/diary_report.py.
+	var diary: ServerDiary = ServerDiary.new()
+	diary.name = "ServerDiary"
+	diary.enabled = ServerDiary.wanted(PackedStringArray(_args))
+	diary.world = String(Net.session.get("session_name", ""))
+	add_child(diary)
+	print("СЕРВЕР: дневник сессий — %s (флаг --diary=off|on, docs/server.md)" % (
+			ProjectSettings.globalize_path(diary.path()) if diary.enabled else "выключен"))
 
 
 ## Вселенная: дом — порт базы; сервер биома берёт свой мир из своего сохранения.
