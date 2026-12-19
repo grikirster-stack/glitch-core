@@ -1036,7 +1036,8 @@ func _fill_key() -> void:
 	_key[13] = int(206.0 * frac)
 	_key[14] = int(player.hp)
 	# Импульс и воздух под водой (пузырьки) — в одном слоте ключа.
-	_key[15] = int(148.0 * (1.0 - player.emp_cd / player.emp_max)) + 1000 * int(ceil(player.air * 2.0))
+	_key[15] = int(148.0 * player.impulse_charge()) + (200 if player.bird_splash_mode() else 0) \
+			+ 1000 * int(ceil(player.air * 2.0))
 	# Усталость и сон: полоса, затемнение сна и надпись.
 	_key[68] = int(player.fatigue)
 	_key[69] = (1 if player.sleeping else 0) + (2 if player.sleep_bed else 0) + 4 * int(player.sleep_anim * 8.0)
@@ -6176,10 +6177,13 @@ func _draw() -> void:
 		if _lay.has("emp"):
 			var emp_rect: Rect2 = _lay["emp"]
 			draw_rect(emp_rect, C_PLATE)
-			var ef: float = 1.0 - player.emp_cd / player.emp_max
+			var ef: float = player.impulse_charge()
 			draw_rect(Rect2(emp_rect.position + Vector2(1, 1), Vector2((emp_rect.size.x - 2) * ef, emp_rect.size.y - 2)),
 					Color(C_BIO, 0.55))
-			_text_outlined(font, emp_rect.position + Vector2(6, 13), tr("ИМПУЛЬС [Q]") if not UI.touch_on else tr("ИМПУЛЬС"), fs, Color(C_LINE, 0.95))
+			var action: String = tr("ИМПУЛЬС [Q]") if not UI.touch_on else tr("ИМПУЛЬС")
+			if player.bird_splash_mode():
+				action = tr("ПЛЮХ [Q]") if not UI.touch_on else tr("ПЛЮХ")
+			_text_outlined(font, emp_rect.position + Vector2(6, 13), action, fs, Color(C_LINE, 0.95))
 			# Воздух под водой: ряд пузырьков (есть — светлые, кончились — пустые кружки).
 			# Пузырьков всегда десять: с подарком «Рыбий хвост» каждый — на вдвое больше воздуха.
 			if player.air < player.max_air() - 0.01:

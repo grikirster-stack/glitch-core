@@ -268,6 +268,7 @@ func _unpin() -> void:
 
 
 func _ready() -> void:
+	add_to_group("bird_splash_drop")
 	z_index = 4
 	vel = Vector2(randf_range(-40.0, 40.0), randf_range(-130.0, -70.0))
 	# Ждущие кучки просыпаются вразнобой, а не все в один кадр (загрузка сохранения).

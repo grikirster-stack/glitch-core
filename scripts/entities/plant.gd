@@ -174,6 +174,8 @@ static func create(p_kind: String, i: int, base: Vector2) -> Plant:
 
 func _ready() -> void:
 	add_to_group("plant")
+	if kind == "cow":
+		add_to_group("bird_splash_cow")
 	z_index = 1
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 

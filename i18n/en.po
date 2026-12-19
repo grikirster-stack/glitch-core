@@ -9242,6 +9242,11 @@ msgstr "A feather fell off the bird! Hold it and right click to wave it — you 
 msgid "С птицы упало перо! Возьми его в лапу и тапни в режиме «строить» — полетишь."
 msgstr "A feather fell off the bird! Hold it and tap in “build” mode — you will fly."
 
+#: scripts/entities/bird_splash.gd
+#: scripts/entities/player.gd
+msgid "Вода смыла плюх!"
+msgstr "Water washed the splash away!"
+
 #: scripts/entities/city_cat.gd
 msgid "А часы на ратуше? Идут как надо!"
 msgstr "Seen the town hall clock? It keeps perfect time!"
@@ -12974,6 +12979,10 @@ msgstr " — on"
 #: scripts/machines/signal_lamp.gd
 msgid " — луча нет"
 msgstr " — no beam"
+
+#: scripts/machines/signal_lamp.gd
+msgid "Плюх на лампе — смой его водой из ведра."
+msgstr "Splash on the lamp — rinse it with a bucket of water."
 
 #: scripts/machines/signal_lamp.gd
 msgid "Цветная лампа: горит цветом луча"
@@ -17186,6 +17195,14 @@ msgid "ПКМ — съесть"
 msgstr "Right click — eat"
 
 #: scripts/ui/hud.gd
+msgid "ПЛЮХ"
+msgstr "SPLASH"
+
+#: scripts/ui/hud.gd
+msgid "ПЛЮХ [Q]"
+msgstr "SPLASH [Q]"
+
+#: scripts/ui/hud.gd
 msgid "ПРОБЕЛ"
 msgstr "SPACE"
 
@@ -21276,6 +21293,10 @@ msgstr "fly"
 #: scripts/ui/touch_controls.gd
 msgid "перекличка"
 msgstr "roll call"
+
+#: scripts/ui/touch_controls.gd
+msgid "плюх"
+msgstr "splash"
 
 #: scripts/ui/touch_controls.gd
 msgid "ракета"

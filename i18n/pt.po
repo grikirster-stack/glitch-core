@@ -9242,6 +9242,11 @@ msgstr "O pássaro deixou cair uma pena! Pegue-a na pata e balance com o botão 
 msgid "С птицы упало перо! Возьми его в лапу и тапни в режиме «строить» — полетишь."
 msgstr "O pássaro deixou cair uma pena! Pegue-a na pata e toque no modo “construir” — você vai voar."
 
+#: scripts/entities/bird_splash.gd
+#: scripts/entities/player.gd
+msgid "Вода смыла плюх!"
+msgstr "A água lavou a mancha!"
+
 #: scripts/entities/city_cat.gd
 msgid "А часы на ратуше? Идут как надо!"
 msgstr "Viu o relógio da prefeitura? Está certinho!"
@@ -12974,6 +12979,10 @@ msgstr " — acesa"
 #: scripts/machines/signal_lamp.gd
 msgid " — луча нет"
 msgstr " — sem raio"
+
+#: scripts/machines/signal_lamp.gd
+msgid "Плюх на лампе — смой его водой из ведра."
+msgstr "A lâmpada ficou suja — lave-a com um balde de água."
 
 #: scripts/machines/signal_lamp.gd
 msgid "Цветная лампа: горит цветом луча"
@@ -17186,6 +17195,14 @@ msgid "ПКМ — съесть"
 msgstr "Clique direito — comer"
 
 #: scripts/ui/hud.gd
+msgid "ПЛЮХ"
+msgstr "MANCHA"
+
+#: scripts/ui/hud.gd
+msgid "ПЛЮХ [Q]"
+msgstr "MANCHA [Q]"
+
+#: scripts/ui/hud.gd
 msgid "ПРОБЕЛ"
 msgstr "ESPAÇO"
 
@@ -21276,6 +21293,10 @@ msgstr "voar"
 #: scripts/ui/touch_controls.gd
 msgid "перекличка"
 msgstr "chamada"
+
+#: scripts/ui/touch_controls.gd
+msgid "плюх"
+msgstr "mancha"
 
 #: scripts/ui/touch_controls.gd
 msgid "ракета"

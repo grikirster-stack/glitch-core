@@ -92,6 +92,7 @@ func _ready() -> void:
 	sounds["mine"] = _wav(_noise_hit(0.05, 320.0, 0.35, 0.6))
 	sounds["break"] = _wav(_noise_hit(0.22, 180.0, 0.7, 0.9))
 	sounds["place"] = _wav(_noise_hit(0.07, 420.0, 0.3, 0.5))
+	sounds["bird_splash"] = _wav(_blip(310.0, 96.0, 0.11, 0.35))
 	sounds["pickup"] = _wav(_blip(520.0, 880.0, 0.10, 0.35))
 	sounds["craft"] = _wav(_blip(440.0, 660.0, 0.16, 0.40))
 	sounds["place_machine"] = _wav(_blip(180.0, 140.0, 0.18, 0.45))

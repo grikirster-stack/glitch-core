@@ -209,6 +209,7 @@ func _build_tileset() -> void:
 # ------------------------------------------------------------ ГЕНЕРАЦИЯ
 
 func generate(p_seed: int) -> void:
+	BirdSplash.clear_world()
 	var t_start: int = Time.get_ticks_usec()
 	world_seed = p_seed
 	# Пушок прошлого мира уходит сам (сверяется с World.yard_neighbour): пока новый мир
@@ -6326,6 +6327,7 @@ func load_state(d: Dictionary) -> bool:
 	if int(d.get("w", 0)) != W or int(d.get("h", 0)) != H or t.size() != n or f.size() != n \
 			or e.size() != n:
 		return false
+	BirdSplash.clear_world()
 	# Тайлмап, сетка пути и свет уже соответствуют текущим тайлам (мир того же
 	# сида или только что сгенерирован) — правим только отличающиеся клетки.
 	# Ряды сравниваются нативно: цикл скрипта идёт лишь по изменённым рядам.
