@@ -6,7 +6,7 @@ extends ScenarioBase
 ##    (Tr.plural), вложенная строка; подстановки списком и по именам;
 ##  * сток: уведомление героя (Player._notify), общая строка (NetCoop.team_notify) и событие
 ##    NOTIFY, пришедшее по сети (кодек несёт упакованную строку как есть), — на языке игрока;
-##  * «… прилетел из мира …» (Links) и строки героя (player.gd: шаблон, слово со строчной буквы,
+##  * «Гость из мира …» (Links) и строки героя (player.gd: шаблон, слово со строчной буквы,
 ##    список через запятую) — упакованной строкой;
 ##  * отказ хоста при входе: «версии разные…» хост шлёт по-прежнему русской строкой (её понимает
 ##    и старая игра), получатель переводит её с теми же числами (Net.reason_shown), а
@@ -31,7 +31,7 @@ func run() -> void:
 			and String(ru.get("число", "")) == "длиннее 16 символов"
 			and String(ru.get("отказ/протокол", "")) == "версии разные: протокол хоста %d, у вас %d" % [Net.PROTO, Net.PROTO + 1]
 			and String(ru.get("отказ/ник", "")) == "недопустимый ник: недопустимый символ «!»"
-			and String(ru.get("прилёт", "")) == "Котик прилетел из мира «%s»!" % WORLD
+			and String(ru.get("прилёт", "")) == "Гость из мира «%s»: Котик!" % WORLD
 			and String(ru.get("по числу", "")) == "И ещё 3 дела ждут."
 			and String(ru.get("слово/строчное", "")) == "Котячья удача! Ещё уголь"
 			and String(ru.get("список", "")) == "Ням! Яблоко: +20 здоровья, −10 усталости"
@@ -65,12 +65,12 @@ func _lines() -> Dictionary:
 	player._rent_return(IDs.I.SLED, "Срок проката вышел: прокат забрал %s")
 	out["герой/прокат"] = _last_note()
 	# Сток: свой герой, вся команда и событие NOTIFY, пришедшее от хоста.
-	var arrived: String = Tr.pack("{who} прилетел из мира «{world}»!", {"who": Tr.word("Котик"), "world": WORLD})
+	var arrived: String = Tr.pack("Гость из мира «{world}»: {who}!", {"who": Tr.word("Котик"), "world": WORLD})
 	_notes.clear()
 	player._notify(arrived)
 	out["прилёт"] = _last_note()
 	_notes.clear()
-	NetCoop.team_notify(Tr.pack("{who} прилетел из мира «{world}»!", {"who": "Murzik", "world": WORLD}), Color.WHITE)
+	NetCoop.team_notify(Tr.pack("Гость из мира «{world}»: {who}!", {"who": "Murzik", "world": WORLD}), Color.WHITE)
 	out["прилёт/ник"] = _last_note()
 	_notes.clear()
 	UI.net_event(1, NetCodec.encode_notify(Vector2.ZERO, Tr.pack("короче %d символов", [3]), Color.WHITE))

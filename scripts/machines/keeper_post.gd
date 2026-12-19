@@ -1174,6 +1174,9 @@ func _head_step() -> void:
 	if head_rest < head_rest_need() or not _anyone():
 		return
 	if not _head_pick_site():
+		if rules().has("auto_sites"):
+			# Не сканировать всю поляну каждые две секунды, пока она занята.
+			head_rest = maxf(0.0, head_rest_need() - 30.0)
 		return
 	# Строить не из чего — голову не зовёт: блоков на постройку у него нет.
 	var have: Dictionary = head_have(head_site)
@@ -1285,9 +1288,8 @@ func _head_taken() -> Array:
 ## месте. false — строить негде.
 func _head_pick_site() -> bool:
 	var k: Dictionary = rules()
-	var sites: Array = k.get("sites", [])
 	var taken: Array = _head_taken()
-	for i in sites.size():
+	for i in KeeperHead.site_count(k):
 		if works.has(i):
 			continue
 		var rect: Rect2i = KeeperHead.site_place(k, i, cell, taken)["rect"]
@@ -1295,6 +1297,8 @@ func _head_pick_site() -> bool:
 			head_site = i
 			head_rect = rect
 			return true
+		if k.has("auto_sites"):
+			break  # Все свободные номера ищут на одной и той же поляне.
 	var oldest: int = -1
 	for i in works:
 		if oldest < 0 or int((works[i] as Dictionary).get("n", 0)) < int((works[oldest] as Dictionary).get("n", 0)):
@@ -1329,6 +1333,14 @@ func _head_ask() -> void:
 func _head_take(plan: Dictionary) -> void:
 	if plan.is_empty() or int(plan.get("seq", -1)) != head_seq:
 		return
+	if rules().has("auto_sites") and not works.has(head_site) \
+			and not KeeperHead.auto_free(rules(), head_rect, cell, _head_taken()):
+		# Рисунок ещё можно поставить на другой свободной площадке того же размера.
+		head_rect = KeeperHead.site_place(rules(), head_site, cell, _head_taken())["rect"]
+		if not head_rect.has_area():
+			head_wait = false
+			head_rest = 0.0
+			return
 	var res: Dictionary = KeeperHead.check(plan, rules(), head_have(head_site))
 	var why: String = String(res["error"])
 	if why == "" and head_rect.size.x <= 0:
@@ -1404,7 +1416,7 @@ func _head_load(v) -> void:
 		for nm in names:
 			if head_names.size() < KeeperHead.BUILT_MAX:
 				head_names.append(KeeperHead.clean_text(String(nm), KeeperHead.NAME_MAX))
-	var sites_n: int = (rules().get("sites", []) as Array).size()
+	var sites_n: int = KeeperHead.site_count(rules())
 	var all = v.get("works", {})
 	if all is Dictionary:
 		for key in all:

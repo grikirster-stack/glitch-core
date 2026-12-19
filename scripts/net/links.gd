@@ -911,7 +911,7 @@ static func greet(p) -> void:
 	# Строку видят все в мире, у каждого свой язык: шаблон и подстановки переводит получатель
 	# (Tr.pack, этап Л3б). Ник и название мира — как есть; героя без ника — слово каталога.
 	var who: String = String(p.nick) if String(p.nick) != "" else Tr.word("Котик")
-	NetCoop.team_notify(Tr.pack("{who} прилетел из мира «{world}»!", {"who": who, "world": String(c.get("name", from))}),
+	NetCoop.team_notify(Tr.pack("Гость из мира «{world}»: {who}!", {"who": who, "world": String(c.get("name", from))}),
 			Color(0.7, 0.95, 1.0))
 	Chronicle.note("in", nick, String(c.get("name", from)))   # хроника мира: рейс сюда
 	_hold_news(p)

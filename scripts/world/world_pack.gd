@@ -860,6 +860,7 @@ static func _keeper_stock(v, slots: Dictionary, errors: Array) -> Array:
 ##   sites — его площадки: колонки от центра мира (как x у построек), середина площадки;
 ##   site — [ширина, высота] площадки; palette — блоки, из которых он строит своё (нет ключа —
 ##   блоки его построек structures); rest — минут отдыха между своими постройками.
+##   auto_sites — сколько мест выбрать самому вместо заданных колонок.
 ## Площадок нет — своего он не строит.
 static func _parse_head(v: Dictionary, k: Dictionary, p: Dictionary, slots: Dictionary, errors: Array, warns: Array) -> void:
 	var prompt: String = String(v.get("prompt", "")).strip_edges() if v.get("prompt", "") is String else ""
@@ -933,9 +934,17 @@ static func _parse_head(v: Dictionary, k: Dictionary, p: Dictionary, slots: Dict
 			continue
 		sites.append(x)
 	k["sites"] = sites
-	if not sites.is_empty() and palette.is_empty():
+	if v.has("auto_sites"):
+		var count = v["auto_sites"]
+		if v.has("sites"):
+			errors.append("keeper: задайте либо sites, либо auto_sites")
+		elif not (count is int or count is float) or count != int(count) or count < 1 or count > KEEPER_SITES:
+			errors.append("keeper.auto_sites: нужно целое число от 1 до %d" % KEEPER_SITES)
+		else:
+			k["auto_sites"] = int(count)
+	if KeeperHead.site_count(k) > 0 and palette.is_empty():
 		errors.append("keeper.sites: строить не из чего — назовите блоки в keeper.palette")
-	if not sites.is_empty() and prompt == "":
+	if KeeperHead.site_count(k) > 0 and prompt == "":
 		warns.append("keeper.prompt пуст: свои постройки он будет придумывать без характера")
 
 

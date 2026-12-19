@@ -6171,6 +6171,11 @@ msgstr "Ayo membangun!"
 msgid "Другое"
 msgstr "Lainnya"
 
+#. готовая фраза чата детской игры — коротко, как на кнопке
+#: scripts/core/chat_rules.gd
+msgid "Есть руда!"
+msgstr "Aku menemukan bijih!"
+
 #: scripts/core/chat_rules.gd
 msgid "Жалоб слишком много. Подожди немного"
 msgstr "Laporannya terlalu banyak. Tunggu sebentar"
@@ -6240,14 +6245,14 @@ msgstr "Sekarang kata-katamu terdengar seperti dengkuran. Kalimat siap pakai tet
 msgid "Слишком много запрещённых слов. Пять минут твои слова будут мурчанием"
 msgstr "Terlalu banyak kata terlarang. Selama lima menit kata-katamu akan jadi dengkuran"
 
+#: scripts/core/chat_rules.gd
+msgid "Спасибо за помощь. Мы посмотрим"
+msgstr "Terima kasih sudah memberi tahu. Kami akan memeriksanya"
+
 #. готовая фраза чата детской игры — коротко, как на кнопке
 #: scripts/core/chat_rules.gd
 msgid "Спасибо!"
 msgstr "Terima kasih!"
-
-#: scripts/core/chat_rules.gd
-msgid "Спасибо, что сказал. Мы посмотрим"
-msgstr "Terima kasih sudah memberi tahu. Kami akan memeriksanya"
 
 #: scripts/core/chat_rules.gd
 msgid "Чат в этой игре выключен"
@@ -6256,11 +6261,6 @@ msgstr "Obrolan dimatikan di permainan ini"
 #: scripts/core/chat_rules.gd
 msgid "Это уже было в чате — подожди немного"
 msgstr "Kamu sudah bilang itu — tunggu sebentar"
-
-#. готовая фраза чата детской игры — коротко, как на кнопке
-#: scripts/core/chat_rules.gd
-msgid "Я нашёл руду!"
-msgstr "Aku menemukan bijih!"
 
 #. готовая фраза чата детской игры — коротко, как на кнопке
 #: scripts/core/chat_rules.gd
@@ -7679,8 +7679,8 @@ msgid "Нашивки нет — дерево вырастет обычным. �
 msgstr "Tanpa lencana — pohon tumbuh biasa. Butik ada di menu utama"
 
 #: scripts/core/item_notes.gd
-msgid "Не давай упасть: котику скажут, сколько раз подряд он набил. Вдвоём — пасуйте друг другу"
-msgstr "Jaga agar tak jatuh: kucing tahu berapa kali berturut-turut. Berdua — saling oper"
+msgid "Не роняй: тебе скажут, сколько раз подряд мячик подлетел. Вдвоём — пасуйте друг другу"
+msgstr "Jaga agar tak jatuh: kamu diberi tahu berapa kali berturut-turut. Berdua — saling oper"
 
 #: scripts/core/item_notes.gd
 msgid "Ниндзя расколдуют две звёздочки. Отбитая взмахом — по-прежнему с одной"
@@ -9110,7 +9110,7 @@ msgid "Мяу-мяу! Хорошего дня!"
 msgstr "Meong-meong! Semoga harimu menyenangkan!"
 
 #: scripts/entities/city_cat.gd
-msgid "Ого, ты по карнизам залез? Ловко!"
+msgid "Ого, по карнизам — и на балкон? Ловко!"
 msgstr "Wah, kamu memanjat lewat lis? Lincah!"
 
 #: scripts/entities/city_cat.gd
@@ -10195,12 +10195,12 @@ msgid "Мур-р… Котик уснул на лежанке. Проснуть�
 msgstr "Mrr… Kucingmu tertidur di kasur. Untuk bangun — %s"
 
 #: scripts/entities/player.gd
-msgid "Мягкие подушечки: с %d клеток — и ни царапинки!"
-msgstr "Bantalan empuk: jatuh dari %d petak tanpa terluka!"
+msgid "Мягкая посадка на склон с %d клеток — вот это прыжок!"
+msgstr "Mendarat lembut di lereng dari %d petak — lompatan hebat!"
 
 #: scripts/entities/player.gd
-msgid "Мягко сел на склон с %d клеток — как настоящий прыгун!"
-msgstr "Mendarat lembut di lereng dari %d petak — seperti pelompat sungguhan!"
+msgid "Мягкие подушечки: с %d клеток — и ни царапинки!"
+msgstr "Bantalan empuk: jatuh dari %d petak tanpa terluka!"
 
 #: scripts/entities/player.gd
 msgid "На могилке %s уже полно цветов."
@@ -14215,7 +14215,7 @@ msgid "игра с паролем — нужна новая версия"
 msgstr "permainan berkata sandi — butuh versi lebih baru"
 
 #: scripts/net/links.gd
-msgid "{who} прилетел из мира «{world}»!"
+msgid "Гость из мира «{world}»: {who}!"
 msgstr "{who} terbang dari dunia “{world}”!"
 
 #: scripts/net/links.gd
@@ -15125,7 +15125,7 @@ msgid "бежать: нажмёшь — бежит, ещё раз — идёт"
 msgstr "lari: ketuk — lari, ketuk lagi — jalan"
 
 #: scripts/ui/controls_help.gd
-msgid "бежать; остановился — снова идёт"
+msgid "бежать; остановишься — снова идёт"
 msgstr "lari; berhenti — jalan lagi"
 
 #: scripts/ui/controls_help.gd
@@ -17448,7 +17448,7 @@ msgid "Забрать своё"
 msgstr "Ambil milikku"
 
 #: scripts/ui/inventory_panel.gd
-msgid "Забрать своё: что положил сам, пока сосед не пустил это в дело, и свои блоки, которые он снял со своих построек."
+msgid "Забрать своё: положенное тобой, пока сосед не пустил это в дело, и твои блоки, которые он снял со своих построек."
 msgstr "Ambil milikku: yang kamu taruh sendiri, selama tetangga belum memakainya, dan balokmu yang ia bongkar dari bangunannya."
 
 #: scripts/ui/inventory_panel.gd
@@ -22622,6 +22622,10 @@ msgid "Вот это котёнок! Держи гостинец."
 msgstr "Hebat sekali anak kucing ini! Ini oleh-oleh untukmu."
 
 #: scripts/world/village.gd
+msgid "Вот это разведка! Держи находку."
+msgstr "Penjelajahan hebat! Ini temuan untukmu."
+
+#: scripts/world/village.gd
 msgid "Звёздочка-звездочёт"
 msgstr "Bintang Kecil si astronom"
 
@@ -22630,8 +22634,8 @@ msgid "Звёзды говорят: ты молодец! Держи."
 msgstr "Kata bintang-bintang: kamu hebat! Ini untukmu."
 
 #: scripts/world/village.gd
-msgid "Искорка дома! Мур-спасибо: звёзды говорят, что ты герой."
-msgstr "Kilau sudah pulang! Mrr-terima kasih: kata bintang-bintang, kamu pahlawan."
+msgid "Искорка дома! Мур-спасибо: звёзды тобой гордятся."
+msgstr "Kilau sudah pulang! Mrr-terima kasih: bintang-bintang bangga padamu."
 
 #: scripts/world/village.gd
 msgid "Клац! Гвоздик опять на крыше — и ни туда ни сюда. Снимешь его?"
@@ -22678,7 +22682,7 @@ msgid "Мур, внучек! В Городе праздник — испеки �
 msgstr "Mrr, Nak! Di Kota ada perayaan — panggang pai ceri! Tepung dari gandum, telur di sarang pendengus, ceri di pohon sakura, dan oven dinyalakan dengan batu bara."
 
 #: scripts/world/village.gd
-msgid "Мур-мур, какая ты умница! Вот тебе из сада."
+msgid "Мур-мур, умница! Вот тебе из сада."
 msgstr "Mrr-mrr, pintarnya kamu! Ini dari tamanku."
 
 #: scripts/world/village.gd
@@ -22801,10 +22805,6 @@ msgstr "Jangan sentuh teleskop — nanti arahnya bergeser!"
 #: scripts/world/village.gd
 msgid "Тс-с! Я хожу в пещеры, где светятся кристаллы."
 msgstr "Ssst! Aku pergi ke gua tempat kristal bersinar."
-
-#: scripts/world/village.gd
-msgid "Ты настоящий разведчик! Держи находку."
-msgstr "Kamu penjelajah sejati! Ini temuan untukmu."
 
 #: scripts/world/village.gd
 msgid "Уголёк-разведчик"
