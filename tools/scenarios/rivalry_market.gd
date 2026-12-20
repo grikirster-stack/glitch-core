@@ -14,11 +14,13 @@ func run() -> void:
 	Game.rivalry_pilot = false
 	Game.fish_in_scenario = false
 	_player_choices()
+	_yard_badge_boundaries()
 	if not _build_orchard():
 		Game.rivalry_pilot = old_flag
 		finish()
 		return
 	_first_dawn()
+	_route_choices()
 	_phone_board()
 	var stocked: bool = await wait_until(func() -> bool: return _verified_stock() >= 10, 55.0)
 	ok("сборщик сам принёс не меньше двух заказов яблок в свой сундук", stocked and _basket.moved >= 10,
@@ -32,7 +34,9 @@ func run() -> void:
 	var first: int = await _play_market_day()
 	ok("одна продажа видна за сегодня, но значок ещё не получен", first > 0 and Game.rivalry.market_shifts() == 0
 			and not Game.rivalry.has_badge(FarmRivalry.BADGE_GARDEN_MARKET) and _has_market_text("Сегодня из сада продано"))
-	var two_wages: int = int(Farm.ledger(_uid, Game.day_number)["now"][Farm.LED_PAY])
+	var two_wages: int = Farm.wages_on(_uid, Game.day_number)
+	ok("до закрытия книга показывает минус за двух работников", Game.rivalry.yard_now(two_wages)
+			== {"pond": 0, "garden": 1, "wages": 2, "left": -1} and _has_market_text("После зарплат: −1."))
 	var ready: bool = await wait_until(func() -> bool: return _verified_stock() >= 10, 48.0)
 	ok("до рассвета накопился товар на два заказа; одна продажа ещё не окупила двух котиков",
 			ready and two_wages == 2 * Balance.WORKER_PAY and first < two_wages)
@@ -42,6 +46,10 @@ func run() -> void:
 	var first_closed: Dictionary = Game.rivalry.samples.back().get("market", {})
 	ok("первый сыгранный рассвет подтверждает одну смену из двух", Game.rivalry.market_shifts() == 1
 			and first_closed.get("fish") == first and _has_market_text("подтверждено смен 1 из 2"))
+	ok("рассвет переносит точный убыток во вчера, не начисляя зарплату за новую смену",
+			Farm.wages_on(_uid, Game.day_number - 1) == two_wages and Farm.wages_on(_uid, Game.day_number) == 0
+			and Game.rivalry.yard_last().get("left") == -1 and _has_market_text("Вчера: пруд 0, сад 1"))
+	_phone_board(true)
 	player.global_position = World.yard_neighbour.global_position if peace else _stall.global_position
 	player.vel = Vector2.ZERO
 	var trace: Dictionary = Game.rivalry.save_state()
@@ -56,7 +64,9 @@ func run() -> void:
 			and int(Game.rivalry.market_today.get("sales", 0)) == 2
 			and Game.yard_truce.upset and not Game.yard_truce.can_reserve())
 	var rank: Dictionary = Game.rivalry.result.duplicate()
-	var wages: int = int(Farm.ledger(_uid, Game.day_number)["now"][Farm.LED_PAY])
+	var wages: int = Farm.wages_on(_uid, Game.day_number)
+	ok("один работник на двух местах окупил себя, не меняя прудовые очки", Game.rivalry.yard_now(wages)
+			== {"pond": 0, "garden": 2, "wages": 1, "left": 1} and _has_market_text("После зарплат: +1."))
 	_new_day()
 	ok("две смены дали значок без надбавки к деньгам и прудовым очкам",
 			Game.rivalry.has_badge(FarmRivalry.BADGE_GARDEN_MARKET) and Game.rivalry.market_shifts() == 2
@@ -65,7 +75,8 @@ func run() -> void:
 	var ledger: Dictionary = Farm.ledger(_uid, Game.day_number)
 	ok("две продажи с одним работником оставили прибыль в обычной книге",
 			wages == Balance.WORKER_PAY and second > wages and int(ledger["was"][Farm.LED_STALL]) == second
-			and Farm.led_net(ledger, "was") == second - wages)
+			and Farm.led_net(ledger, "was") == second - wages and Game.rivalry.yard_last().get("left") == 1
+			and Game.rivalry.yard_shifts() == 0)
 	if _basket.worker == 0:
 		_stall.seller.send_worker(_basket)
 	if _stall.seller.worker == 0:
@@ -74,6 +85,7 @@ func run() -> void:
 	_ripen_orchard()
 	_rejected_sales()
 	_check_pause()
+	_check_joint_yard()
 	Game.set_rivalry_enabled(false)
 	Game.rivalry_pilot = old_flag
 	finish()
@@ -116,11 +128,32 @@ func _ripen_orchard() -> void:
 
 func _first_dawn() -> void:
 	Game.rivalry_pilot = true
-	ok("ярмарка не включает торговый замер без согласия", not Game.rivalry_tracks(_uid))
+	var calls: Array = FarmBoard.build(player)["calls"]
+	ok("ярмарка не включает торговый замер без согласия", not Game.rivalry_tracks(_uid)
+			and not _has_market_text("Пруд и сад вместе"))
 	Game.set_rivalry_enabled(true)
+	ok("новые подсказки ярмарки не добавляют зовов", FarmBoard.build(player)["calls"] == calls)
 	_new_day()
 	_stall._refresh()
 	_stall._next_t = INF  # Сначала дать сборщику наполнить свой склад; сегодня покупателей не ждём.
+
+
+func _route_choices() -> void:
+	ok("подсказка маршрута отличает отсутствующую и далёкую корзину",
+			FarmBoard._market_advice(_stall, []).contains("Поставь корзину"))
+	var basket_cell: Vector2i = _basket.cell
+	_basket.cell = basket_cell + Vector2i(Balance.WORK_CHEST_CELLS * 3, 0)
+	ok("далёкую корзину советует придвинуть к прилавку",
+			FarmBoard._market_advice(_stall, [_basket]).contains("слишком далеко"))
+	_basket.cell = basket_cell
+	_chest.set_stash(player, true)
+	ok("замочек исключает общий сундук из подсказки маршрута", _chest.stash and _has_market_text("сундук без замочка"))
+	_chest.set_stash(player, false)
+	_pail.owner_uid = _uid + 1
+	ok("подсказка замечает обе станции без покрытия копилкой", _has_market_text("должны быть в зоне копилки"))
+	_pail.owner_uid = _uid
+	ok("когда маршрут собран, доска предлагает одному котику переключаться и посмотреть заказы",
+			_has_market_text("Один котик может и собирать, и продавать"))
 
 
 func _verified_stock() -> int:
@@ -217,7 +250,8 @@ func _order(amount: int, price: int = 1, item: int = IDs.I.APPLE) -> Dictionary:
 
 func _harvest_trip() -> void:
 	# Два шага настоящей ходки: сбор дерева и доставка, без искусственной отметки на стопке.
-	_basket._try_pay()
+	if _basket.paid_day < Game.day_number:
+		_basket._try_pay()
 	_basket._start_trip()
 	if _basket.state == Workplace.St.WORK:
 		_basket._midway()
@@ -306,20 +340,122 @@ func _sell_by_hand() -> bool:
 
 func _check_pause() -> void:
 	var before: Dictionary = Game.rivalry.save_state()
+	var balance: Dictionary = Game.rivalry.yard_last()
 	var record: Dictionary = Save.decode(Save.encode({"game": Game.save_state()}))
 	Game.load_state(record["game"])
-	ok("перезагрузка и повтор рассвета не повторяют ни одну плату", Game.rivalry.save_state() == before)
+	ok("перезагрузка восстанавливает срез с точным итогом", not balance.is_empty()
+			and Game.rivalry.yard_last() == balance and Game.rivalry.save_state() == before)
 	Game.rivalry.dawn(Game.day_number, _uid)
 	Away.apply(Balance.DAY_LENGTH)
 	ok("пока игрока нет, обычный отдых мира не закрывает новую торговую смену", Game.rivalry.save_state() == before)
 	_new_day(true)
 	ok("пропуск сбрасывает замер, но не отнимает значок", Game.rivalry.market_today.is_empty()
-			and Game.rivalry.market_shifts() == 0 and Game.rivalry.has_badge(FarmRivalry.BADGE_GARDEN_MARKET))
+			and Game.rivalry.market_shifts() == 0 and Game.rivalry.yard_last().is_empty()
+			and Game.rivalry.has_badge(FarmRivalry.BADGE_GARDEN_MARKET))
 	var ordinary_ledger: Dictionary = Farm.ledger(_uid, Game.day_number).duplicate(true)
 	Game.set_rivalry_enabled(false)
 	ok("выход из ярмарки скрывает значок и оставляет обычную книгу хозяйства",
 			not _has_market_text("Сад кормит лавку") and Farm.ledger(_uid, Game.day_number) == ordinary_ledger
 			and Game.rivalry.has_badge(FarmRivalry.BADGE_GARDEN_MARKET))
+
+
+## На отдельном от сада участке этого тестового мира настоящая удочка ловит рыбу.
+func _yard_rod() -> WorkRod:
+	var bank_cell: Vector2i = _stall.cell + Vector2i(28, 0)
+	for x in range(bank_cell.x - 2, bank_cell.x + 16):
+		World.set_tile(x, bank_cell.y, IDs.T.AIR)
+		World.set_tile(x, bank_cell.y + 1, IDs.T.STONE)
+		World.set_tile(x, bank_cell.y + 2, IDs.T.STONE)
+		World.set_tile(x, bank_cell.y + 3, IDs.T.STONE)
+	for x in range(bank_cell.x + 3, bank_cell.x + 15):
+		for y in [bank_cell.y + 1, bank_cell.y + 2]:
+			World.set_tile(x, y, IDs.T.AIR)
+			World.set_fluid(Vector2i(x, y), World.FLUID_MAX)
+	var rod: WorkRod = put_machine("Rod", bank_cell + Vector2i(2, 0), 0) as WorkRod
+	var pail: FishPail = put_machine("Pail", bank_cell, 0) as FishPail
+	if rod == null or pail == null:
+		return null
+	rod.stamp(player)
+	pail.stamp(player)
+	pail.fish = 8
+	rod._look()
+	Fishery.add(rod.body(), Balance.FISH_POND_CAP)
+	rod.hire(player, 3)
+	return rod
+
+
+func _check_joint_yard() -> void:
+	var rod: WorkRod = _yard_rod()
+	ok("у смешанного двора есть запас рыбы и отдельная копилка для рыбака",
+			rod != null and rod.linked_pail() != null and Fishery.bites(rod.body()))
+	if rod == null:
+		return
+	# Остаются рыбак и один сборщик-продавец. На движке проверяем операции ходки и оплаты,
+	# вручную продвигая фазы рейса и рассвет, а не создавая готовые записи ярмарки.
+	if _basket.worker == 0:
+		_stall.seller.send_worker(_basket)
+	_stall.seller.dismiss()
+	_pail.fish = 8
+	Game.set_rivalry_enabled(true)
+	_new_day()
+	for shift in range(1, FarmRivalry.YARD_BADGE_SHIFTS + 1):
+		_clear_stock()
+		_ripen_orchard()
+		_harvest_trip()
+		_basket.send_worker(_stall.seller)
+		var sale: Dictionary = _order(1)
+		var sold: bool = _stall.seller_sell(sale)
+		rod._try_pay()
+		for trip in 2:
+			rod._start_trip()
+			if rod.state == Workplace.St.WORK:
+				rod._midway()
+				rod._finish_trip()
+			rod._settle()
+		_stall.seller.send_worker(_basket)
+		var wages: int = Farm.wages_on(_uid, Game.day_number)
+		var balance: Dictionary = Game.rivalry.yard_now(wages)
+		var expected: Dictionary = {"pond": 2, "garden": int(sale["pay"]), "wages": 2, "left": int(sale["pay"])}
+		ok("пруд с садом покрывают две зарплаты в смену %d, а до рассвета значок не движется" % shift,
+				sold and int(sale["pay"]) > 0 and balance == expected and Game.rivalry.yard_shifts() == shift - 1,
+				str(balance))
+		_new_day()
+		ok("прибыльная смена %d засчитана один раз" % shift, Game.rivalry.yard_last() == expected
+				and Game.rivalry.yard_shifts() == shift
+				and Game.rivalry.has_badge(FarmRivalry.BADGE_YARD_SURPLUS) == (shift == FarmRivalry.YARD_BADGE_SHIFTS)
+				and (_has_market_text("Пруд и сад вместе: 1 из 2") if shift == 1
+						else _has_market_text("Получено: Пруд и сад вместе")))
+	var before: Dictionary = Farm.ledger(_uid, Game.day_number).duplicate(true)
+	var last: Dictionary = Game.rivalry.yard_last()
+	var saved: Dictionary = Save.decode(Save.encode({"game": Game.save_state()}))
+	Game.load_state(saved["game"])
+	ok("значок и итог совместной смены переживают сохранение, штатная книга не изменилась",
+			Game.rivalry.has_badge(FarmRivalry.BADGE_YARD_SURPLUS) and Game.rivalry.yard_last() == last
+			and Farm.ledger(_uid, Game.day_number) == before)
+	Game.set_rivalry_enabled(false)
+	ok("выход скрывает и совместный значок, и баланс, но сохраняет достижение",
+			not _has_market_text("Пруд и сад вместе") and not _has_market_text("После зарплат:")
+			and Game.rivalry.has_badge(FarmRivalry.BADGE_YARD_SURPLUS))
+
+
+func _yard_badge_boundaries() -> void:
+	var trial: FarmRivalry = FarmRivalry.new()
+	trial.dawn(10, -1)
+	trial.paid(10, Vector2i.ZERO, 1, 1)
+	trial.note_market_sale(10, 1, true)
+	trial.dawn(11, -1)  # срез от прежних правил хранения: общей зарплаты нет
+	var restored: FarmRivalry = FarmRivalry.restore(trial.save_state(), 11, true)
+	ok("старый срез без общей зарплаты читается, но не принимается за прибыль",
+			restored.market_shifts() == 1 and restored.yard_last().is_empty() and restored.yard_shifts() == 0)
+	trial.paid(11, Vector2i.ZERO, 1, 1)
+	trial.note_market_sale(11, 1, true)
+	trial.dawn(12, -1, false, 2)
+	trial.paid(12, Vector2i.ZERO, 1, 1)
+	trial.note_market_sale(12, 1, true)
+	trial.dawn(13, -1, false, 0)
+	ok("без фактической зарплаты и при нулевом остатке смешанный значок не движется",
+			trial.yard_last().get("left") == 2 and trial.yard_shifts() == 0
+			and not trial.has_badge(FarmRivalry.BADGE_YARD_SURPLUS))
 
 
 func _player_choices() -> void:
@@ -337,7 +473,7 @@ func _player_choices() -> void:
 			and swap_to.get_slot(0).garden_crop == 0 and swap_to.get_slot(0).id == IDs.I.APPLE)
 
 
-func _phone_board() -> void:
+func _phone_board(with_balance: bool = false) -> void:
 	var journal: JournalPanel = UI.journal
 	var was_touch: bool = UI.touch_on
 	var was_canvas: Vector2 = UI.force_canvas
@@ -359,6 +495,8 @@ func _phone_board() -> void:
 		var region: Rect2 = journal._block("rows").grow(0.5)
 		var progress: bool = false
 		var route: bool = false
+		var balance: bool = false
+		var yesterday: String = (Tr.s("Вчера: %s") % "").strip_edges()
 		for scroll in range(journal.farm_max_scroll() + 1):
 			journal.farm_scroll = scroll
 			for placed in journal.farm_placed():
@@ -371,7 +509,13 @@ func _phone_board() -> void:
 					progress = true
 				if row.get("name") == language[2] and row.get("cell") == _stall.cell:
 					route = true
-		ok("на телефоне 150 %% видны прогресс и доступная строка пути (%s)" % language[0], progress and route)
+				if line["kind"] == "hint":
+					var label: String = line["row"]["text"]
+					balance = balance or (label.begins_with(yesterday) and label.contains("−1"))
+		if with_balance:
+			ok("на телефоне 150 %% видна целая строка вчерашнего убытка (%s)" % language[0], balance)
+		else:
+			ok("на телефоне 150 %% видны прогресс и доступная строка пути (%s)" % language[0], progress and route)
 		journal.close()
 	journal.show_page(JournalPanel.PAGE_DIARY)
 	Tr.set_language(was_language, false)

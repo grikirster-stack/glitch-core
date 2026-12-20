@@ -48,6 +48,7 @@ func run() -> void:
 	_wait_and_make_peace()
 	_promised_exchange()
 	_cancel_promise()
+	_repair_restores_trade()
 	_modes()
 	_journal.close()
 	_journal.show_page(JournalPanel.PAGE_DIARY)
@@ -70,6 +71,13 @@ func _hit(action: String) -> Rect2:
 		if button["action"] == action:
 			return button["rect"]
 	return Rect2()
+
+
+func _repair_label() -> String:
+	for button in _journal.world_truce_card().get("buttons", []):
+		if button["action"] == "repair":
+			return String(button["label"])
+	return ""
 
 
 func _tap(action: String, swipe: bool = false) -> bool:
@@ -214,6 +222,10 @@ func _first_quarrel() -> void:
 	ok("Пушок реагирует и приостанавливает только обмен", Game.yard_truce.upset
 			and Game.yard_truce.wait_left == Game.YardTruce.WAIT_DAWNS
 			and _neighbour.say_text.contains("Пока не меняемся") and not Game.yard_truce_action("trade"))
+	ok("после сделки карточка не обещает лишнее яблоко за бревно",
+			"Ремонт не вернёт обмен: сегодня уже менялись." in _journal.world_truce_card()["lines"]
+			and _repair_label() == "Починить за бревно")
+	_check_layout()
 	ok("обычные советы Пушка доступны даже во время ссоры", not Game.neighbour_talk(player).is_empty()
 			and Game.neighbour_state == YardNeighbour.St.DONE)
 	ok("порча не влияет на территорию, машины, кошелёк, цель или ярмарку", World.tiles == terrain
@@ -240,6 +252,9 @@ func _wait_and_make_peace() -> void:
 	_tap("warn")
 	_tap("confirm")
 	ok("после следующей сыгранной смены возможна новая проба", Game.yard_truce.upset and not Game.yard_truce.traded)
+	ok("если обмен не использован, кнопка показывает, что бревно вернёт его сейчас",
+			_repair_label() == "Вернуть обмен за бревно")
+	_check_layout()
 	_tap("hide")
 	ok("можно убрать вывеску с экрана, не сбросив отношения", not Game.yard_truce.enrolled
 			and Game.yard_truce.upset and _hit("open").has_area())
@@ -297,6 +312,9 @@ func _promised_exchange() -> void:
 	ok("Пушок прямо говорит, что сдержит обещание, но новых сделок нет",
 			Game.yard_truce.upset and Game.yard_truce.reserved and _neighbour.say_text.contains("Яблоко отложил")
 			and not _hit("reserve").has_area() and not Game.yard_truce_action("reserve"))
+	var pickup: String = "Яблоко отложено. Забери за %d колоска без ремонта." % Game.YardTruce.WHEAT_COST
+	ok("для обещанного яблока сразу видно, что платить бревном не нужно",
+			pickup in _journal.world_truce_card()["lines"] and _repair_label() == "Починить за бревно")
 	_check_layout()
 	var language: String = Tr.language()
 	Tr.set_language("en", false)
@@ -353,6 +371,23 @@ func _cancel_promise() -> void:
 	var trial := Game.YardTruce.new()
 	trial.load_state({"enrolled": true, "traded": true, "reserved": true})
 	ok("сохранение с выполненной сделкой не возвращает обещание", trial.traded and not trial.reserved)
+
+
+func _repair_restores_trade() -> void:
+	# После отмены обещания обмен не был использован и ещё можно починить вывеску.
+	var cost: int = Game.YardTruce.WHEAT_COST
+	player.inv.add(IDs.I.WHEAT, cost)
+	player.inv.add(IDs.I.LOG, Game.YardTruce.REPAIR_LOGS)
+	var logs: int = player.inv.count_of(IDs.I.LOG)
+	var apples: int = player.inv.count_of(IDs.I.APPLE)
+	_refresh()
+	_tap("repair")
+	ok("платный ремонт сразу открывает только неиспользованный обмен",
+			not Game.yard_truce.upset and _hit("trade").has_area() and not _hit("warn").has_area()
+			and player.inv.count_of(IDs.I.LOG) == logs - Game.YardTruce.REPAIR_LOGS)
+	_tap("trade")
+	ok("яблоко получено за обычную плату один раз", Game.yard_truce.traded
+			and player.inv.count_of(IDs.I.APPLE) == apples + 1 and not Game.yard_truce_action("trade"))
 
 
 func _modes() -> void:

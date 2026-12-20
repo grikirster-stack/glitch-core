@@ -51,6 +51,8 @@ func run() -> void:
 			ok("оба котика получают зарплату, но сторож не снижает счёт пруда", paid_wages == 2
 					and Game.rivalry.samples.back()["pay"] == 1 and Game.rivalry.samples.back()["fish"] == 1,
 					"казна: %d; прудовый зачёт: %d" % [paid_wages, Game.rivalry.samples.back()["pay"]])
+			ok("баланс двора вычитает и зарплату сторожа, в отличие от прудового зачёта",
+					Game.rivalry.yard_last() == {"pond": 1, "garden": 0, "wages": 2, "left": -1})
 		if shift == 0:
 			ok("первый улов работника даёт значок, не дожидаясь полного окна",
 					Game.rivalry.has_badge(FarmRivalry.BADGE_FIRST_CATCH) and not Game.rivalry.has_badge(FarmRivalry.BADGE_SELF_FUNDED))
@@ -433,9 +435,11 @@ func _opt_out() -> void:
 	var position: Vector2 = player.global_position
 	_tap_button(journal, tap, tap)
 	var quiet_farm: Dictionary = FarmBoard.build(player)
-	ok("выход сразу убирает места и оба раздела, не меняет обычные строки",
+	var active_sections: Array = active_farm["sections"]
+	ok("выход сразу убирает места, значки и баланс, не меняет обычные строки",
 			not quiet_farm.has("rivalry") and journal.rivalry_cards().is_empty()
-			and quiet_farm["sections"] == (active_farm["sections"] as Array).slice(2)
+			and active_sections[2]["title"] == "РЫБКИ: ПРУД И САД"
+			and quiet_farm["sections"] == active_sections.slice(3)
 			and quiet_farm["calls"] == active_farm["calls"] and Game.objective_stage == stage
 			and journal.visible and player.global_position == position)
 	ok("выход не трогает копилку, работника, запись о рекорде и значки", _pail.fish == balance
