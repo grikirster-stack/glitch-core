@@ -13,6 +13,8 @@ extends MachineBase
 ## Считает хост (и одиночная игра). Клиенту идут счёт и номер последнего попадания: сменился номер —
 ## у клиента «Попал!» и звук, и луч сквозь стойку у него идёт столько же.
 
+## Группа колец в дереве сцены: по ней бросок находит кольцо, в которое целят (aimed_at).
+const GROUP: StringName = &"toy_hoop"
 ## Сколько клеток кольцо занимает в высоту (вместе со своей).
 const TALL: int = 4
 ## Кольцо от середины стойки: где оно начинается (у щита) и где кончается (дужка), px. Шириной оно
@@ -62,6 +64,27 @@ func _init() -> void:
 	turn_steps = 2
 	beam_passer = true
 	beam_logic = true
+
+
+func _enter_tree() -> void:
+	add_to_group(GROUP)
+
+
+## Кольцо, в которое целят: ближайшее, чья середина не дальше reach px от точки at (null — такого
+## нет). Бросок в такую точку доводится в середину кольца (Player._throw_ball, #1577): пальцем на
+## телефоне в окно ±7 px не попасть.
+static func aimed_at(tree: SceneTree, at: Vector2, reach: float) -> ToyHoop:
+	var best: ToyHoop = null
+	var best_d: float = reach
+	for n in tree.get_nodes_in_group(GROUP):
+		var hoop: ToyHoop = n as ToyHoop
+		if hoop == null or hoop.is_queued_for_deletion():
+			continue
+		var d: float = hoop.ring_center().distance_to(at)
+		if d <= best_d:
+			best_d = d
+			best = hoop
+	return best
 
 
 ## Луч сквозь стойку идёт, пока над щитом висит «Попал!» (импульс попадания), иначе гаснет.
