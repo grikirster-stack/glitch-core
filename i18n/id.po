@@ -24984,10 +24984,6 @@ msgid "%d очк. · %d/3 · последняя %d"
 msgstr "%d poin · %d/3 · giliran lalu %d"
 
 #: scripts/world/farm_board.gd
-msgid "%s · %d очк. · рыбаки +%d, продавцы +%d, почта +%d, зарплаты −%d"
-msgstr "%s · %d poin · pancing +%d, jualan +%d, pos +%d, upah −%d"
-
-#: scripts/world/farm_board.gd
 msgid "%s · победы %d–%d"
 msgstr "%s · kemenangan %d–%d"
 
@@ -25060,10 +25056,6 @@ msgid "Разминка до рассвета"
 msgstr "Pemanasan hingga fajar"
 
 #: scripts/world/farm_board.gd
-msgid "Рейтинг — среднее за последние три полные смены. Каждая рыбка даёт 3 очка, до 6 рыбок с каждого дела. Зарплата снимает 3 очка за рыбку. Собери 3 рыбки по выбранному делу при положительном счёте для бонуса +6."
-msgstr "Peringkat memakai rata-rata tiga giliran penuh terakhir. Tiap ikan bernilai 3 poin, maksimal 6 ikan per usaha. Upah mengurangi 3 poin per ikan. Dapatkan 3 ikan dari usaha pilihanmu saat skor positif untuk bonus 6 poin."
-
-#: scripts/world/farm_board.gd
 msgid "Сегодня"
 msgstr "Hari ini"
 
@@ -25121,8 +25113,8 @@ msgid "ЧУЖОЙ"
 msgstr "ASING"
 
 #: scripts/machines/beam_sensor.gd
-msgid "луч идёт при чужом игроке"
-msgstr "sinar lewat saat pemain asing mendekat"
+msgid "чужак — луч"
+msgstr "asing: sinar"
 
 #: scripts/machines/dynamite.gd
 msgid "[E] или луч — поджечь · взрыв через %d с"
@@ -25141,16 +25133,8 @@ msgid "Ночью у копилки %s · 7 с · вражда"
 msgstr "Malam di celengan %s · 7 dtk · permusuhan"
 
 #: scripts/world/farm_board.gd
-msgid "Пока тебя нет, двор работает. Ночью возможен один налёт до 3 рыбок. Поставь сторожа или проведи луч через датчик «ЧУЖОЙ»."
-msgstr "Ladangmu tetap aktif. Satu serbuan tiap malam bisa merenggut hingga 3 ikan. Pasang penjaga atau arahkan sinar ke sensor ASING."
-
-#: scripts/world/farm_board.gd
 msgid "Последний налёт · день %d · %s забрал из копилки %d."
 msgstr "Serbuan terakhir · hari %d · %s mengambil %d dari celengan."
-
-#: scripts/world/farm_board.gd
-msgid "Участники оставляют двор в игре после выхода. Ночью соседи могут начать вражду и забрать до 3 рыбок из копилки."
-msgstr "Ladang peserta tetap aktif setelah keluar. Saat malam, tetangga bisa memulai permusuhan dan mengambil hingga 3 ikan dari celengan."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Для двух дворов нет свободного места над землёй."
@@ -25207,3 +25191,67 @@ msgstr "Uji sinar dengan lampu. Lalu taruh dinamit atau bom atom di jalur sinar.
 #: scripts/ui/scheme_book.gd
 msgid "Фитиль загорается один раз при включении света. У чужих домов взрывы запрещены."
 msgstr "Sumbu menyala sekali saat sinar aktif. Ledakan dilarang dekat rumah pemain lain."
+
+#: scripts/world/farm_board.gd
+msgid "%s · пруд +%d, прилавок +%d, почта +%d, зарплаты −%d. Остаток: %s."
+msgstr "%s · kolam +%d, lapak +%d, pos +%d, upah −%d. Sisa: %s."
+
+#: scripts/world/farm_board.gd
+msgid "Двор участника работает, пока сервер открыт. Налёты выключены: их можно разрешить отдельно."
+msgstr "Kebunmu tetap beroperasi selama server aktif. Serbuan hanya berlaku jika kamu mengizinkannya secara terpisah."
+
+#: scripts/world/farm_board.gd
+msgid "Для бонуса нужно покрыть зарплаты. Проверь другие дела или расходы."
+msgstr "Untuk mendapat bonus, pemasukan harus melebihi upah. Periksa kegiatan lain atau biayamu."
+
+#: scripts/world/farm_board.gd
+msgid "Для бонуса: ещё %d по делу «%s» при тех же зарплатах."
+msgstr "Untuk bonus: hasilkan %d lagi dari “%s” dengan upah yang sama."
+
+#: scripts/world/farm_board.gd
+msgid "Запретить налёты"
+msgstr "Nonaktifkan serbuan"
+
+#: scripts/world/farm_board.gd
+msgid "Место — по среднему за три смены. С каждого дела в зачёт идут до %d рыбок. После зарплат каждая из них даёт %d очка. Бонус выбранного дела: +%d за выручку от %d рыбок при положительном зачёте."
+msgstr "Peringkat memakai rata-rata tiga giliran terakhir. Maksimal %d ikan per kegiatan dihitung. Tiap ikan setelah upah bernilai %d poin. Raih +%d jika kegiatan pilihan menghasilkan minimal %d ikan dan skormu positif."
+
+#: scripts/world/farm_board.gd
+msgid "Налёты включатся после сыгранного рассвета."
+msgstr "Serbuan aktif saat fajar berikutnya yang tidak dilewati."
+
+#: scripts/world/farm_board.gd
+msgid "Налёты включены. Оплаченный сторож защищает копилку."
+msgstr "Serbuan aktif. Penjaga yang sudah dibayar melindungi celenganmu."
+
+#: scripts/world/farm_board.gd
+msgid "Отклонить"
+msgstr "Tolak"
+
+#: scripts/world/farm_board.gd
+msgid "Прогноз: %d очк. · в зачёт %d из %d рыбок до зарплат · бонус +%d."
+msgstr "Perkiraan: %d poin · %d dari %d ikan dihitung sebelum upah · bonus +%d."
+
+#: scripts/world/farm_board.gd
+msgid "Разрешить налёты"
+msgstr "Izinkan serbuan"
+
+#: scripts/world/farm_board.gd
+msgid "Сейчас выключены. По согласию обеих сторон: до %d рыбок ночью, пока хозяина нет."
+msgstr "Nonaktif. Jika keduanya setuju: hingga %d ikan pada malam hari saat pemilik sedang pergi."
+
+#: scripts/world/farm_board.gd
+msgid "До обгона ещё рыбки: %s. При тех же зарплатах и счёте соседей."
+msgstr "Ikan yang dibutuhkan untuk naik: %s. Jika upah dan skor tetangga tetap."
+
+#: scripts/world/farm_board.gd
+msgid "Место %d · %s"
+msgstr "Peringkat %d · %s"
+
+#: scripts/world/farm_board.gd
+msgid "При этих зарплатах за смену не обогнать. Следующие смены тоже идут в зачёт."
+msgstr "Dengan upah ini kamu belum bisa naik giliran ini. Giliran selanjutnya tetap dihitung."
+
+#: scripts/world/farm_board.gd
+msgid "Сейчас хватит для обгона: %d очк. в рейтинге, если соседи не прибавят."
+msgstr "Sekarang cukup untuk naik: %d poin jika skor tetangga tidak naik."

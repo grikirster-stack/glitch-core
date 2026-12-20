@@ -25009,10 +25009,6 @@ msgid "%d очк. · %d/3 · последняя %d"
 msgstr "%d pts · %d/3 · último turno %d"
 
 #: scripts/world/farm_board.gd
-msgid "%s · %d очк. · рыбаки +%d, продавцы +%d, почта +%d, зарплаты −%d"
-msgstr "%s · %d pts · pesca +%d, ventas +%d, correos +%d, salarios −%d"
-
-#: scripts/world/farm_board.gd
 msgid "%s · победы %d–%d"
 msgstr "%s · victorias %d–%d"
 
@@ -25085,10 +25081,6 @@ msgid "Разминка до рассвета"
 msgstr "Práctica hasta el amanecer"
 
 #: scripts/world/farm_board.gd
-msgid "Рейтинг — среднее за последние три полные смены. Каждая рыбка даёт 3 очка, до 6 рыбок с каждого дела. Зарплата снимает 3 очка за рыбку. Собери 3 рыбки по выбранному делу при положительном счёте для бонуса +6."
-msgstr "La clasificación usa la media de tus tres últimos turnos completos. Cada pez vale 3 puntos, hasta 6 peces por actividad. Los salarios restan 3 puntos por pez. Gana 3 peces en tu actividad elegida con saldo positivo para sumar 6 puntos extra."
-
-#: scripts/world/farm_board.gd
 msgid "Сегодня"
 msgstr "Hoy"
 
@@ -25146,8 +25138,8 @@ msgid "ЧУЖОЙ"
 msgstr "AJENO"
 
 #: scripts/machines/beam_sensor.gd
-msgid "луч идёт при чужом игроке"
-msgstr "el rayo pasa si hay alguien ajeno"
+msgid "чужак — луч"
+msgstr "ajeno: rayo"
 
 #: scripts/machines/dynamite.gd
 msgid "[E] или луч — поджечь · взрыв через %d с"
@@ -25166,16 +25158,8 @@ msgid "Ночью у копилки %s · 7 с · вражда"
 msgstr "De noche junto a la hucha de %s · 7 s · disputa"
 
 #: scripts/world/farm_board.gd
-msgid "Пока тебя нет, двор работает. Ночью возможен один налёт до 3 рыбок. Поставь сторожа или проведи луч через датчик «ЧУЖОЙ»."
-msgstr "Tu granja sigue activa. Un asalto por noche puede costarte hasta 3 peces. Pon un guardia o usa un rayo con el sensor «AJENO»."
-
-#: scripts/world/farm_board.gd
 msgid "Последний налёт · день %d · %s забрал из копилки %d."
 msgstr "Último asalto · día %d · %s sacó %d de la hucha."
-
-#: scripts/world/farm_board.gd
-msgid "Участники оставляют двор в игре после выхода. Ночью соседи могут начать вражду и забрать до 3 рыбок из копилки."
-msgstr "Al salir, tu granja sigue en la feria. De noche los vecinos pueden iniciar una disputa y llevarse hasta 3 peces de la hucha."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Для двух дворов нет свободного места над землёй."
@@ -25232,3 +25216,67 @@ msgstr "Prueba el rayo con una lámpara. Luego coloca dinamita o una bomba atóm
 #: scripts/ui/scheme_book.gd
 msgid "Фитиль загорается один раз при включении света. У чужих домов взрывы запрещены."
 msgstr "La mecha se enciende una vez al activarse la luz. No se puede explotar cerca de casas ajenas."
+
+#: scripts/world/farm_board.gd
+msgid "%s · пруд +%d, прилавок +%d, почта +%d, зарплаты −%d. Остаток: %s."
+msgstr "%s · estanque +%d, puesto +%d, correo +%d, sueldos −%d. Saldo: %s."
+
+#: scripts/world/farm_board.gd
+msgid "Двор участника работает, пока сервер открыт. Налёты выключены: их можно разрешить отдельно."
+msgstr "Tu granja sigue trabajando mientras el servidor está abierto. Las incursiones se activan por separado."
+
+#: scripts/world/farm_board.gd
+msgid "Для бонуса нужно покрыть зарплаты. Проверь другие дела или расходы."
+msgstr "Para obtener el bono, los ingresos deben superar los sueldos. Revisa otras actividades o tus gastos."
+
+#: scripts/world/farm_board.gd
+msgid "Для бонуса: ещё %d по делу «%s» при тех же зарплатах."
+msgstr "Para el bono: gana %d más con «%s» sin subir los sueldos."
+
+#: scripts/world/farm_board.gd
+msgid "Запретить налёты"
+msgstr "Desactivar incursiones"
+
+#: scripts/world/farm_board.gd
+msgid "Место — по среднему за три смены. С каждого дела в зачёт идут до %d рыбок. После зарплат каждая из них даёт %d очка. Бонус выбранного дела: +%d за выручку от %d рыбок при положительном зачёте."
+msgstr "El puesto se basa en el promedio de tres turnos. Cuentan hasta %d peces por actividad. Cada pez tras los sueldos vale %d puntos. Suma +%d si tu actividad elegida trae al menos %d peces y tu puntuación es positiva."
+
+#: scripts/world/farm_board.gd
+msgid "Налёты включатся после сыгранного рассвета."
+msgstr "Las incursiones se activan en el próximo amanecer que no se salte."
+
+#: scripts/world/farm_board.gd
+msgid "Налёты включены. Оплаченный сторож защищает копилку."
+msgstr "Incursiones activadas. Un guardia pagado protege tu alcancía."
+
+#: scripts/world/farm_board.gd
+msgid "Отклонить"
+msgstr "Rechazar"
+
+#: scripts/world/farm_board.gd
+msgid "Прогноз: %d очк. · в зачёт %d из %d рыбок до зарплат · бонус +%d."
+msgstr "Previsión: %d ptos. · cuentan %d de %d peces antes de sueldos · bono +%d."
+
+#: scripts/world/farm_board.gd
+msgid "Разрешить налёты"
+msgstr "Permitir incursiones"
+
+#: scripts/world/farm_board.gd
+msgid "Сейчас выключены. По согласию обеих сторон: до %d рыбок ночью, пока хозяина нет."
+msgstr "Desactivadas. Si ambos aceptan: hasta %d peces de noche mientras el dueño está ausente."
+
+#: scripts/world/farm_board.gd
+msgid "До обгона ещё рыбки: %s. При тех же зарплатах и счёте соседей."
+msgstr "Peces para subir de puesto: %s. Si no cambian los sueldos ni los otros puntajes."
+
+#: scripts/world/farm_board.gd
+msgid "Место %d · %s"
+msgstr "Puesto %d · %s"
+
+#: scripts/world/farm_board.gd
+msgid "При этих зарплатах за смену не обогнать. Следующие смены тоже идут в зачёт."
+msgstr "Con estos sueldos no puedes subir en este turno. Los próximos también cuentan."
+
+#: scripts/world/farm_board.gd
+msgid "Сейчас хватит для обгона: %d очк. в рейтинге, если соседи не прибавят."
+msgstr "Ya te alcanza para subir: %d puntos si los otros puntajes no suben."

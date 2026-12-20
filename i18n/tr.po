@@ -25009,10 +25009,6 @@ msgid "%d очк. · %d/3 · последняя %d"
 msgstr "%d puan · %d/3 · son vardiya %d"
 
 #: scripts/world/farm_board.gd
-msgid "%s · %d очк. · рыбаки +%d, продавцы +%d, почта +%d, зарплаты −%d"
-msgstr "%s · %d puan · balıkçılık +%d, satış +%d, posta +%d, ücretler −%d"
-
-#: scripts/world/farm_board.gd
 msgid "%s · победы %d–%d"
 msgstr "%s · galibiyet %d–%d"
 
@@ -25085,10 +25081,6 @@ msgid "Разминка до рассвета"
 msgstr "Şafağa kadar ısınma"
 
 #: scripts/world/farm_board.gd
-msgid "Рейтинг — среднее за последние три полные смены. Каждая рыбка даёт 3 очка, до 6 рыбок с каждого дела. Зарплата снимает 3 очка за рыбку. Собери 3 рыбки по выбранному делу при положительном счёте для бонуса +6."
-msgstr "Sıralama son üç tam vardiyanın ortalamasına göre yapılır. Her işte en fazla 6 balık sayılır ve her balık 3 puandır. Ücret olarak ödenen her balık 3 puan düşürür. Puanın pozitifse seçtiğin işten 3 balık kazanarak 6 bonus puan alırsın."
-
-#: scripts/world/farm_board.gd
 msgid "Сегодня"
 msgstr "Bugün"
 
@@ -25146,8 +25138,8 @@ msgid "ЧУЖОЙ"
 msgstr "YABANCI"
 
 #: scripts/machines/beam_sensor.gd
-msgid "луч идёт при чужом игроке"
-msgstr "yabancı bir oyuncu yaklaşınca ışın geçer"
+msgid "чужак — луч"
+msgstr "yabancı: ışın"
 
 #: scripts/machines/dynamite.gd
 msgid "[E] или луч — поджечь · взрыв через %d с"
@@ -25166,16 +25158,8 @@ msgid "Ночью у копилки %s · 7 с · вражда"
 msgstr "Gece %s adlı oyuncunun kumbarasında · 7 sn · husumet"
 
 #: scripts/world/farm_board.gd
-msgid "Пока тебя нет, двор работает. Ночью возможен один налёт до 3 рыбок. Поставь сторожа или проведи луч через датчик «ЧУЖОЙ»."
-msgstr "Çiftliğin çalışır. Gecede bir baskınla en fazla 3 balık kaybedebilirsin. Bekçi tut veya ışını YABANCI sensöründen geçir."
-
-#: scripts/world/farm_board.gd
 msgid "Последний налёт · день %d · %s забрал из копилки %d."
 msgstr "Son baskın · %d. gün · %s kumbaradan %d aldı."
-
-#: scripts/world/farm_board.gd
-msgid "Участники оставляют двор в игре после выхода. Ночью соседи могут начать вражду и забрать до 3 рыбок из копилки."
-msgstr "Çıkınca çiftliğin panayırda kalır. Geceleri komşular husumet başlatıp kumbaradan en fazla 3 balık alabilir."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Для двух дворов нет свободного места над землёй."
@@ -25232,3 +25216,67 @@ msgstr "Işını lambayla dene. Sonra ışının yoluna dinamit veya atom bombas
 #: scripts/ui/scheme_book.gd
 msgid "Фитиль загорается один раз при включении света. У чужих домов взрывы запрещены."
 msgstr "Işık açılınca fitil bir kez yanar. Başkasının evinin yakınında patlamaya izin verilmez."
+
+#: scripts/world/farm_board.gd
+msgid "%s · пруд +%d, прилавок +%d, почта +%d, зарплаты −%d. Остаток: %s."
+msgstr "%s · gölet +%d, tezgâh +%d, posta +%d, ücretler −%d. Kalan: %s."
+
+#: scripts/world/farm_board.gd
+msgid "Двор участника работает, пока сервер открыт. Налёты выключены: их можно разрешить отдельно."
+msgstr "Sunucu açıkken çiftliğin çalışmaya devam eder. Baskınlar kapalıdır; ayrı olarak açılabilir."
+
+#: scripts/world/farm_board.gd
+msgid "Для бонуса нужно покрыть зарплаты. Проверь другие дела или расходы."
+msgstr "Bonus için gelir ücretleri aşmalı. Diğer işleri veya masraflarını gözden geçir."
+
+#: scripts/world/farm_board.gd
+msgid "Для бонуса: ещё %d по делу «%s» при тех же зарплатах."
+msgstr "Bonus için %d daha kazan: “%s”. Ücretler aynı kalmalı."
+
+#: scripts/world/farm_board.gd
+msgid "Запретить налёты"
+msgstr "Baskınları kapat"
+
+#: scripts/world/farm_board.gd
+msgid "Место — по среднему за три смены. С каждого дела в зачёт идут до %d рыбок. После зарплат каждая из них даёт %d очка. Бонус выбранного дела: +%d за выручку от %d рыбок при положительном зачёте."
+msgstr "Sıralama son üç vardiyanın ortalamasına göre belirlenir. İş başına en fazla %d balık sayılır. Ücretlerden sonra her balık %d puan eder. Bonus +%d: Seçtiğin işten en az %d balık gelmeli ve puanın pozitif olmalı."
+
+#: scripts/world/farm_board.gd
+msgid "Налёты включатся после сыгранного рассвета."
+msgstr "Baskınlar, atlanmayan bir sonraki şafakta açılır."
+
+#: scripts/world/farm_board.gd
+msgid "Налёты включены. Оплаченный сторож защищает копилку."
+msgstr "Baskınlar açık. Ücreti ödenen bekçi kumbaranı korur."
+
+#: scripts/world/farm_board.gd
+msgid "Отклонить"
+msgstr "Reddet"
+
+#: scripts/world/farm_board.gd
+msgid "Прогноз: %d очк. · в зачёт %d из %d рыбок до зарплат · бонус +%d."
+msgstr "Tahmin: %d puan · ücret öncesi %d/%d balık sayılır · bonus +%d."
+
+#: scripts/world/farm_board.gd
+msgid "Разрешить налёты"
+msgstr "Baskınlara izin ver"
+
+#: scripts/world/farm_board.gd
+msgid "Сейчас выключены. По согласию обеих сторон: до %d рыбок ночью, пока хозяина нет."
+msgstr "Şu an kapalı. İki taraf da kabul ederse, sahibi yokken gece en fazla %d balık alınabilir."
+
+#: scripts/world/farm_board.gd
+msgid "До обгона ещё рыбки: %s. При тех же зарплатах и счёте соседей."
+msgstr "Sırada yükselmek için gereken balık: %s. Ücretler ve diğer puanlar değişmezse."
+
+#: scripts/world/farm_board.gd
+msgid "Место %d · %s"
+msgstr "Sıra %d · %s"
+
+#: scripts/world/farm_board.gd
+msgid "При этих зарплатах за смену не обогнать. Следующие смены тоже идут в зачёт."
+msgstr "Bu ücretlerle bu vardiyada yükselemezsin. Sonraki vardiyalar da sayılır."
+
+#: scripts/world/farm_board.gd
+msgid "Сейчас хватит для обгона: %d очк. в рейтинге, если соседи не прибавят."
+msgstr "Şimdilik yükselmeye yeter: Diğer puanlar artmazsa %d sıralama puanı."
