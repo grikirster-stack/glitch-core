@@ -1,0 +1,192 @@
+class_name FarmRivalry
+extends RefCounted
+## Проба ярмарки (ADR-034): только настоящий улов работника, без вмешательства в выплаты.
+## Один мировой счёт; рекорд прошлой тройки — соперник, пока нет второго живого двора.
+
+const WINDOW: int = 3
+const CELL_REACH: int = 3
+const MAX_RODS: int = 256
+const MAX_CELLS: int = MAX_RODS * 25  # 25 клеток в открытом ромбе на три шага
+const AMOUNT_LIMIT: int = 9999
+const POND_SCORE_LIMIT: int = 85
+const BADGE_FIRST_CATCH: int = 1
+const BADGE_SELF_FUNDED: int = 2
+const BADGE_WORKING_AREA: int = 4
+const BADGE_MASK: int = BADGE_FIRST_CATCH | BADGE_SELF_FUNDED | BADGE_WORKING_AREA
+const BADGE_AREA_CELLS: int = 30
+
+var day: int = -1
+var received: int = 0
+var rods: Dictionary = {}
+var samples: Array[Dictionary] = []
+var result: Dictionary = {}
+var best: int = 0
+## С чем сравнивали последний результат: свой рекорд до его начисления.
+var target: int = 0
+var badges: int = 0
+
+
+## Одинаковые очки — одно место. ID нужен только для порядка кружков при ничьей.
+static func ranked(entries: Array[Dictionary]) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = entries.duplicate(true)
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var a_score: int = int(a["score"])
+		var b_score: int = int(b["score"])
+		return int(a["id"]) < int(b["id"]) if a_score == b_score else a_score > b_score)
+	var previous: int = -1
+	var rank: int = 0
+	for index in rows.size():
+		var score: int = int(rows[index]["score"])
+		if rows.size() > 1 and score != previous and int(rows[0]["score"]) > 0:
+			rank = index + 1
+		rows[index]["place"] = rank
+		previous = score
+	return rows
+
+
+func has_badge(mark: int) -> bool:
+	return (badges & mark) != 0
+
+
+func paid(caught_on: int, cell: Vector2i, amount: int) -> void:
+	if day < 0 or caught_on != day or amount <= 0:
+		return
+	received = mini(received + amount, AMOUNT_LIMIT)
+	if rods.size() < MAX_RODS:
+		rods[cell] = true
+
+
+func remove_rod(cell: Vector2i) -> void:
+	rods.erase(cell)
+
+
+func dawn(next_day: int, wages: int, owner: int, skipped: bool = false) -> void:
+	if next_day <= day:
+		return
+	if day >= 0 and next_day == day + 1 and not skipped:
+		samples.append({"fish": received, "pay": clampi(wages, 0, AMOUNT_LIMIT), "cells": _footprint(owner)})
+		if samples.size() > WINDOW:
+			samples.pop_front()
+		if received > 0:
+			badges |= BADGE_FIRST_CATCH
+		if samples.size() == WINDOW:
+			_update_result()
+	else:
+		samples.clear()
+		result.clear()
+	day = next_day
+	received = 0
+	rods.clear()
+
+
+## Не сшиваем смены до и после паузы. Успехи этого двора остаются в сохранении.
+func stop_measurement() -> void:
+	day = -1
+	received = 0
+	rods.clear()
+	samples.clear()
+	result.clear()
+	target = 0
+
+
+func _update_result() -> void:
+	result = evaluate(samples)
+	target = best
+	best = maxi(best, int(result["score"]))
+	if int(result["profitable"]) == WINDOW:
+		badges |= BADGE_SELF_FUNDED
+	if int(result["area"]) >= BADGE_AREA_CELLS:
+		badges |= BADGE_WORKING_AREA
+
+
+func _footprint(owner: int) -> Dictionary:
+	var cells: Dictionary = {}
+	for location in rods:
+		var rod: WorkRod = World.machines.get(location) as WorkRod
+		if not is_instance_valid(rod) or rod.is_queued_for_deletion() or rod.owner_uid != owner:
+			continue
+		var pail: FishPail = rod.linked_pail()
+		if pail == null or pail.owner_uid != owner:
+			continue
+		var zone: Dictionary = pail.zone()
+		for cell in FishPail.flood(rod.cell, CELL_REACH):
+			if World.in_bounds(cell.x, cell.y) and zone.has(cell):
+				cells[cell] = true
+	return cells
+
+
+## Результат трёх полных смен. Предел автоматизации в пробе — только 5 за рыбака;
+## не выдаём неотслеживаемые прилавок и почту за нулевые результаты полного зачёта.
+static func evaluate(window: Array[Dictionary]) -> Dictionary:
+	if window.size() != WINDOW:
+		return {}
+	var net: Array[int] = []
+	var ran: int = 0
+	var profitable: int = 0
+	for shift in window:
+		var remainder: int = int(shift["fish"]) - int(shift["pay"])
+		net.append(remainder)
+		if remainder > 0:
+			profitable += 1
+		if int(shift["fish"]) > 0:
+			ran += 1
+	net.sort()
+	var area: int = 0
+	var older: Dictionary = window[0]["cells"]
+	var previous: Dictionary = window[1]["cells"]
+	for cell in window[2]["cells"]:
+		if older.has(cell) or previous.has(cell):
+			area += 1
+	var flow: int = 4 * clampi(net[1], 0, 15)
+	var coverage: int = mini(20, floori(float(area) / 5.0))
+	var chain: int = 5 if ran >= 2 else 0
+	return {"net": net[1], "flow": flow, "area": area, "coverage": coverage, "ran": ran,
+			"profitable": profitable, "chain": chain, "score": flow + coverage + chain}
+
+
+func save_state() -> Dictionary:
+	if day < 0 and best == 0 and badges == 0:
+		return {}
+	return {"day": day, "fish": received, "rods": rods.keys(), "samples": samples.duplicate(true),
+			"best": best, "target": target, "badges": badges}
+
+
+static func _read_cells(raw: Variant, limit: int) -> Dictionary:
+	var cells: Dictionary = {}
+	if not (raw is Array or raw is Dictionary):
+		return cells
+	for cell in raw:
+		if cells.size() >= limit:
+			break
+		if cell is Vector2i and World.in_bounds(cell.x, cell.y):
+			cells[cell] = true
+	return cells
+
+
+static func _saved_amount(raw: Dictionary, key: String, limit: int) -> int:
+	var value: Variant = raw.get(key)
+	return clampi(value, 0, limit) if value is int else 0
+
+
+static func restore(raw: Variant, today: int, resume: bool) -> FarmRivalry:
+	var trial: FarmRivalry = FarmRivalry.new()
+	if not raw is Dictionary:
+		return trial
+	trial.best = _saved_amount(raw, "best", POND_SCORE_LIMIT)
+	trial.badges = _saved_amount(raw, "badges", BADGE_MASK)
+	var saved_day: Variant = raw.get("day")
+	if not resume or not saved_day is int or saved_day != today or today <= 0:
+		return trial
+	trial.day = today
+	trial.received = _saved_amount(raw, "fish", AMOUNT_LIMIT)
+	trial.rods = _read_cells(raw.get("rods"), MAX_RODS)
+	var saved: Variant = raw.get("samples")
+	if saved is Array:
+		for shift in saved.slice(maxi(0, saved.size() - WINDOW)):
+			if shift is Dictionary:
+				trial.samples.append({"fish": _saved_amount(shift, "fish", AMOUNT_LIMIT),
+						"pay": _saved_amount(shift, "pay", AMOUNT_LIMIT),
+						"cells": _read_cells(shift.get("cells"), MAX_CELLS)})
+	trial.result = evaluate(trial.samples)
+	trial.target = _saved_amount(raw, "target", trial.best)
+	return trial

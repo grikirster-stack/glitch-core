@@ -199,6 +199,9 @@ func reset_run() -> void:
 	_salute_left = 0
 	workers_waiting = {}
 	farm = {}
+	rivalry_pilot = false
+	rivalry_enabled = false
+	rivalry = FarmRivalry.new()
 	farm_led = Farm.led_fresh()
 	farm_stock = Farm.stock_fresh()
 	farm_book = Farm.book_fresh()
@@ -418,6 +421,11 @@ func advance_clock(dt: float, skip_night: bool = false) -> void:
 			if gifts_on():
 				h.call("gift_dawn", nights_survived)
 		farm_said = _farm_shifts()
+	if rivalry_active() and is_instance_valid(local_player):
+		# Прошлая смена уже в was, а день ещё не разослан (автосохранение и новая зарплата).
+		var owner: int = WormPets.uid_of(local_player)
+		var led: Dictionary = Farm.ledger(owner, day_number) if farm.has(owner) else Farm.led_fresh()
+		rivalry.dawn(day_number, int(led["was"][Farm.LED_PAY]), owner, dawn_skipped)
 	# Хроника мира закрывает прошлую смену раньше всех: автосохранение рассвета пишет её уже
 	# закрытой.
 	Chronicle.on_day(day_number)
@@ -863,6 +871,23 @@ func in_mission() -> bool:
 
 func first_flight() -> bool:
 	return in_mission() and mission.has_method("open_station")
+
+
+func rivalry_available() -> bool:
+	return rivalry_pilot and not Net.is_online() and not creative and not in_mission() and not on_paper
+
+
+func rivalry_active() -> bool:
+	return rivalry_enabled and rivalry_available()
+
+
+## Согласие относится только к ярмарке, не к хозяйству или доступу других котиков.
+func set_rivalry_enabled(enabled: bool) -> bool:
+	if not rivalry_available() or enabled == rivalry_enabled:
+		return false
+	rivalry_enabled = enabled
+	rivalry.stop_measurement()
+	return true
 
 
 ## Этап, до которого игрок дошёл. Раньше ядро — этапы 1–3 (горелка, добыть, ночь).
@@ -2533,6 +2558,10 @@ var workers_waiting: Dictionary = {}
 ## план покупателей на день (Farm.state). Пишется в сохранение: снял прилавок и поставил
 ## заново — день и серия не начинаются сначала.
 var farm: Dictionary = {}
+## Флаг запуска открывает кнопку в журнале, но не записывает двор в ярмарку.
+var rivalry_pilot: bool = false
+var rivalry_enabled: bool = false
+var rivalry: FarmRivalry = FarmRivalry.new()
 ## Клиент: книга рыбок своего хозяйства, как её прислал хост (Msg.FARM; Farm.ledger_of).
 var farm_led: Dictionary = Farm.led_fresh()
 ## Клиент: склад своего хозяйства, как его прислал хост вместе с книгой (Farm.stock_view, #1292).
@@ -3441,6 +3470,12 @@ func save_state() -> Dictionary:
 	d["muro_seen"] = muro_seen.duplicate()
 	d["workers_waiting"] = workers_waiting.duplicate(true)
 	d["farm"] = farm.duplicate(true)
+	if not Net.is_online():
+		if rivalry_enabled:
+			d["rivalry_pond_enabled"] = true
+		var trial: Dictionary = rivalry.save_state()
+		if not trial.is_empty():
+			d["rivalry_pond"] = trial
 	d["waters"] = waters.duplicate(true)
 	d["waters_key"] = waters_key
 	if rest_used > 0.0:
@@ -3525,6 +3560,11 @@ func load_state(d: Dictionary) -> void:
 	if farms is Dictionary:
 		for uid in farms:
 			farm[int(uid)] = Farm.clean(farms[uid])
+	var local_world: bool = not Net.is_online()
+	var trial: Variant = d.get("rivalry_pond") if local_world else null
+	var enrolled: Variant = d.get("rivalry_pond_enabled", false)
+	rivalry_enabled = local_world and enrolled is bool and bool(enrolled)
+	rivalry = FarmRivalry.restore(trial, day_number, rivalry_active())
 	restore_cash(d.get("fish_draws", {}))
 	# Рыба в озёрах: файл до рыбалки — озёра заселятся заново (Fishery.ensure).
 	waters = Fishery.clean(d.get("waters", []))

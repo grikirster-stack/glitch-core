@@ -98,7 +98,11 @@ static func _row(icon: int, name: String, text: String, mark: int, num: String =
 
 ## Строка-подсказка пустого раздела: как это завести.
 static func _hint(text: String) -> Dictionary:
-	return {"icon": -1, "name": "", "text": Tr.s(text), "mark": Mark.INFO, "num": "", "cell": Vector2i(-1, -1), "hint": true}
+	return _info(Tr.s(text))
+
+
+static func _info(text: String) -> Dictionary:
+	return {"icon": -1, "name": "", "text": text, "mark": Mark.INFO, "num": "", "cell": Vector2i(-1, -1), "hint": true}
 
 
 ## Вся доска героя: {"empty": хозяйства нет, "asks": сколько строк с «?», "stars": звёзд
@@ -159,6 +163,11 @@ static func build(hero) -> Dictionary:
 			sections.append(_consoles(consoles))
 		if not buds.is_empty():
 			sections.append(_buds(buds))
+	var trial_available: bool = Game.rivalry_available() and WormPets.is_local(hero)
+	var trial_on: bool = trial_available and Game.rivalry_enabled
+	if trial_on:
+		sections.push_front(_rivalry_badges(Game.rivalry))
+		sections.push_front(_rivalry_trial(places))
 	# Кто зовёт: строки «?». У строки появляется «where» — в какой стороне зовущий и как далеко
 	# (журнал дописывает это к тексту, row_text).
 	var asks: int = 0
@@ -174,6 +183,10 @@ static func build(hero) -> Dictionary:
 					"where": String(r["where"]), "icon": int(r["icon"]), "cell": c})
 	var out: Dictionary = {"empty": empty, "asks": asks, "stars": stars, "sections": sections, "calls": called,
 			"summary": _summary(hero, empty, sections, stall, pails, hired)}
+	if trial_available:
+		out["rivalry_enabled"] = trial_on
+	if trial_on:
+		out["rivalry"] = _rivalry_ranks(Game.rivalry)
 	mark_far(out, hero, Net.is_client())
 	return out
 
@@ -331,6 +344,95 @@ static func _summary(hero, empty: bool, sections: Array, stall: Stall, pails: Ar
 
 
 # ------------------------------------------------------------------ РАЗДЕЛЫ
+
+## Один и тот же вид строк для личного зачёта и будущего рейтинга хозяйств.
+static func _rivalry_ranks(trial: FarmRivalry) -> Array[Dictionary]:
+	if trial.result.is_empty():
+		return []
+	var entries: Array[Dictionary] = [{"id": 0, "name": Tr.s("Ты"), "score": trial.result["score"], "self": true}]
+	if trial.target > 0:
+		entries.append({"id": 1, "name": Tr.s("Рекорд"), "score": trial.target, "self": false})
+	return FarmRivalry.ranked(entries)
+
+
+## Проба ярмарки появляется только в журнале, не заменяет карточку текущей цели.
+static func _rivalry_trial(places: Array) -> Dictionary:
+	var trial: FarmRivalry = Game.rivalry
+	var rows: Array = []
+	var score: Dictionary = trial.result
+	if trial.day < 0:
+		rows.append(_info(Tr.s("Замер начнётся на рассвете.")))
+	elif score.is_empty():
+		rows.append(_info(Tr.s("Замер: %d из %d полных смен.") % [trial.samples.size(), FarmRivalry.WINDOW]))
+		if not trial.samples.is_empty():
+			var last: Dictionary = trial.samples.back()
+			rows.append(_info(Tr.s("Прошлая смена: рыбок %d, зарплата %d, рабочих клеток %d.") \
+					% [last["fish"], last["pay"], (last["cells"] as Dictionary).size()]))
+	else:
+		var points: int = int(score["score"])
+		if points == 0 and trial.target == 0:
+			rows.append(_info(Tr.s("Пока нет очков.")))
+		elif trial.target == 0:
+			rows.append(_info(Tr.s("Первый результат: %d очк.") % points))
+		elif points > trial.target:
+			rows.append(_info(Tr.s("Новый рекорд: %d очк. Было %d.") % [points, trial.target]))
+		elif points == trial.target:
+			rows.append(_info(Tr.s("Ничья с рекордом — оба на первом месте.")))
+		else:
+			rows.append(_info(Tr.s("До рекорда: %d очк.") % (trial.target - points)))
+		rows.append(_info(Tr.s("Поток: %d очк. · рыбок за смену после зарплат: %d") % [score["flow"], score["net"]]))
+		rows.append(_info(Tr.s("Покрытие: %d кл. · %d очк.") % [score["area"], score["coverage"]]))
+		rows.append(_info(Tr.s("Рыбак: %d из %d смен с уловом · %d очк.") % [score["ran"], FarmRivalry.WINDOW, score["chain"]]))
+	if score.is_empty() and trial.best > 0:
+		rows.append(_info(Tr.s("Личный рекорд: %d очк.") % trial.best))
+	if trial.day >= 0:
+		rows.append(_info(Tr.s("Сегодня котики принесли: %s.") % FishPail.fishes(trial.received)))
+	rows.append(_rivalry_route(places))
+	return {"title": Tr.s("ПРОБА ЯРМАРКИ: ПРУД"), "note": Tr.s("за три смены"), "rows": rows}
+
+
+static func _rivalry_badges(trial: FarmRivalry) -> Dictionary:
+	var rows: Array = [
+		_badge_row(trial, FarmRivalry.BADGE_FIRST_CATCH, Tr.s("Котик-рыбак — первый улов работника")),
+		_badge_row(trial, FarmRivalry.BADGE_SELF_FUNDED, Tr.s("Пруд кормит двор — три смены с прибылью")),
+		_badge_row(trial, FarmRivalry.BADGE_WORKING_AREA, Tr.s("Связанный двор — %d рабочих клеток") % FarmRivalry.BADGE_AREA_CELLS),
+	]
+	return {"title": Tr.s("ЗНАЧКИ ДВОРА"), "note": "", "rows": rows}
+
+
+static func _badge_row(trial: FarmRivalry, mark: int, description: String) -> Dictionary:
+	var shown: String = Tr.s("Получено: %s") % description if trial.has_badge(mark) else Tr.s("Ещё можно открыть: %s") % description
+	return _info(shown)
+
+
+static func _rivalry_route(places: Array) -> Dictionary:
+	var first: WorkRod = null
+	for place in places:
+		if not place is WorkRod:
+			continue
+		var rod: WorkRod = place
+		if first == null:
+			first = rod
+		var advice: String = ""
+		if rod.water == Vector2i.ZERO or rod.fish_cap <= 0:
+			advice = Tr.s("Поставь удочку у пруда.")
+		elif rod.linked_pail() == null:
+			advice = Tr.s("Поставь копилку ближе или открой проход.")
+		elif rod.worker > 0 and rod.why == Workplace.Why.NO_PAY:
+			advice = Tr.s("Положи рыбок в копилку на смену.")
+		elif rod.worker > 0 and rod.why == Workplace.Why.CHEST_FULL:
+			advice = Tr.s("Освободи место в копилке для улова.")
+		elif rod.worker <= 0 and Workers.pool_size(rod) == 0:
+			advice = Tr.s("Расколдуй котика, чтобы он рыбачил сам.")
+		elif rod.fish_n < Balance.FISH_MIN:
+			advice = Tr.s("Дай рыбе подрасти. Пустому пруду нужны мальки.")
+		if advice != "":
+			return _row(IDs.I.WORK_ROD, Tr.s("К удочке"), advice, Mark.INFO, "", rod.cell)
+	if first != null:
+		return _row(IDs.I.WORK_ROD, Tr.s("К удочке"),
+				Tr.s("Посмотри, хватает ли рыбы. Для второго рыбака лучше другой пруд."), Mark.INFO, "", first.cell)
+	return _info(Tr.s("Начни с удочки у пруда и копилки рядом."))
+
 
 static func _workers(places: Array, hired: int, limit: int) -> Dictionary:
 	var rows: Array = []
