@@ -25303,7 +25303,7 @@ msgstr "Kazanmak için gereken balık: %s. Ücretler aynı kalırsa."
 
 #: scripts/world/farm_board.gd
 msgid "При равных очках решит бонус дела «%s», если у соперника останется прежнее дело и бонус."
-msgstr "Beraberlikte, rakibin önceki uzmanlığı ve bonusu değişmezse «%s» kazanır."
+msgstr "Beraberlikte, rakibin önceki uzmanlığı ve bonusu değişmezse “%s” kazanır."
 
 
 #: scripts/world/farm_board.gd

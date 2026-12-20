@@ -25278,7 +25278,7 @@ msgstr "Ikan tambahan untuk menang: %s. Jika upah tetap sama."
 
 #: scripts/world/farm_board.gd
 msgid "При равных очках решит бонус дела «%s», если у соперника останется прежнее дело и бонус."
-msgstr "Jika seri, «%s» menang bila lawan tetap memakai keahlian dan bonus sebelumnya."
+msgstr "Jika seri, “%s” menang bila lawan tetap memakai keahlian dan bonus sebelumnya."
 
 
 #: scripts/world/farm_board.gd

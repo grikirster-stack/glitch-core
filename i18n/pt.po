@@ -25303,7 +25303,7 @@ msgstr "Peixes que faltam para vencer: %s. Se os salários não mudarem."
 
 #: scripts/world/farm_board.gd
 msgid "При равных очках решит бонус дела «%s», если у соперника останется прежнее дело и бонус."
-msgstr "No empate, «%s» vence se o rival mantiver a especialidade e o bônus anteriores."
+msgstr "No empate, “%s” vence se o rival mantiver a especialidade e o bônus anteriores."
 
 
 #: scripts/world/farm_board.gd
