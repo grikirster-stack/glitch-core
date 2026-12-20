@@ -2611,6 +2611,11 @@ func _reset_world() -> void:
 	# дневнике».
 	if UI.journal != null:
 		UI.journal.show_page(JournalPanel.PAGE_DIARY)
+	# Название игры (Save.title) пишется в каждое сохранение. Игра сбрасывает его при входе
+	# (Save.enter_slot), а сценарий, который загрузил чужой файл (friend_share — «Карта друга»)
+	# и вернул мир через Save.apply, оставлял его следующему: pause_menu на сиде 4096 видел
+	# «Продолжить «Карта друга»» вместо своего забега.
+	Save.title = ""
 	if UI.panel != null:
 		UI.panel.held = ItemStack.new()
 	# Сенсорный слой прошлого сценария: включённый слой и режим «строить» (его
