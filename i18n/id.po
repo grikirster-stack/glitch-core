@@ -12159,7 +12159,7 @@ msgid "%s засевает гелем пустоты своей шахты: в �
 msgstr "%s menabur gel di lubang tambangnya: batuan tumbuh lagi di gel. Ditabur: %d, tumbuh: %d"
 
 #: scripts/machines/keeper_post.gd
-msgid "%s и ещё %d шт."
+msgid "%s и ещё %d шт"
 msgstr "%s dan %d lagi"
 
 #: scripts/machines/keeper_post.gd
@@ -18326,6 +18326,14 @@ msgstr "Kurangi; sampai habis — tanpa batas"
 #: scripts/ui/inventory_panel.gd
 msgid "Меньше; на единице — снять заказ"
 msgstr "Kurangi; di angka satu — hapus pesanan"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Меткой не станет"
+msgstr "Tak bisa jadi penanda"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Метку ставит хозяин"
+msgstr "Pemilik yang memasang"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Можно сделать: %s"

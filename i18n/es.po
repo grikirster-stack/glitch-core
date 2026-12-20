@@ -12172,7 +12172,7 @@ msgid "%s засевает гелем пустоты своей шахты: в �
 msgstr "%s siembra gel en los huecos de la mina: la roca vuelve a crecer en el gel. Sembrado: %d, crecido: %d"
 
 #: scripts/machines/keeper_post.gd
-msgid "%s и ещё %d шт."
+msgid "%s и ещё %d шт"
 msgstr "%s y %d más"
 
 #: scripts/machines/keeper_post.gd
@@ -18343,6 +18343,14 @@ msgstr "Menos; hasta el final: sin límite"
 #: scripts/ui/inventory_panel.gd
 msgid "Меньше; на единице — снять заказ"
 msgstr "Menos; en uno: quitar el pedido"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Меткой не станет"
+msgstr "No puede ser marca"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Метку ставит хозяин"
+msgstr "La marca la pone el dueño"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Можно сделать: %s"

@@ -12172,7 +12172,7 @@ msgid "%s засевает гелем пустоты своей шахты: в �
 msgstr "%s madeninin boşluklarına jel ekiyor: jelde kaya büyür. Ekilen: %d, büyüyen: %d"
 
 #: scripts/machines/keeper_post.gd
-msgid "%s и ещё %d шт."
+msgid "%s и ещё %d шт"
 msgstr "%s ve %d tane daha"
 
 #: scripts/machines/keeper_post.gd
@@ -18343,6 +18343,14 @@ msgstr "Azalt; sonuna kadar — sınırsız"
 #: scripts/ui/inventory_panel.gd
 msgid "Меньше; на единице — снять заказ"
 msgstr "Azalt; birde — siparişi kaldır"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Меткой не станет"
+msgstr "İşaret olamaz"
+
+#: scripts/ui/inventory_panel.gd
+msgid "Метку ставит хозяин"
+msgstr "İşareti sahibi koyar"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Можно сделать: %s"
