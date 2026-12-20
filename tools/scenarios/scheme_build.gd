@@ -24,6 +24,12 @@ func run() -> void:
 	for y in range(_o.y - 4, _o.y + 40):
 		for x in range(_o.x - 2, _o.x + 46):
 			World.set_tile(x, y, IDs.T.AIR)
+	# Постройки мира в этой коробке тоже снимаем: на сиде 8128 в неё попадал сундук мира, и
+	# «Запомнить мою схему» брала его шестым блоком.
+	var box: Rect2i = Rect2i(_o.x - 2, _o.y - 4, 48, 44)
+	for m in World.machines.keys():
+		if box.has_point(m):
+			remove_machine(m)
 	await wait(0.2)
 	await _autodoor()
 	await _melody()
