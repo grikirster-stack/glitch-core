@@ -245,7 +245,9 @@ func _palette() -> void:
 	var twice: PackedStringArray = PackedStringArray()
 	for t in tabs:
 		var list: Array = EditorPalette.brushes(String(t["id"]))
-		if list.is_empty() or String(t["name"]) == "" or EditorPalette.icon_of(t["icon"]) == null:
+		# «Наброски» (#1659) есть и пустыми: альбом пуст, пока ничего не скопировано.
+		var may_be_empty: bool = String(t["id"]) == EditorPalette.TAB_SKETCHES
+		if (list.is_empty() and not may_be_empty) or String(t["name"]) == "" or EditorPalette.icon_of(t["icon"]) == null:
 			empty.append(String(t["id"]))
 		for b in list:
 			var key: String = "%s:%d" % [String(b["kind"]), int(b["id"])]
@@ -255,7 +257,7 @@ func _palette() -> void:
 			var name: String = EditorPalette.name_of(b)
 			if not EditorPalette.valid(b) or name == "" or name == "?" or name == "—" or EditorPalette.icon_of(b) == null:
 				bad.append(key)
-	ok("палитра: вкладок %d, ни одна не пуста, у каждой имя и значок" % tabs.size(), tabs.size() >= 9 and empty.is_empty(),
+	ok("палитра: вкладок %d, ни одна не пуста (кроме альбома «Наброски»), у каждой имя и значок" % tabs.size(), tabs.size() >= 9 and empty.is_empty(),
 			", ".join(empty))
 	ok("в палитре %d кистей: у каждой имя и картинка, ни одна не повторяется" % seen.size(),
 			seen.size() >= 80 and bad.is_empty() and twice.is_empty(), "плохие: %s; дважды: %s" % [", ".join(bad), ", ".join(twice)])
@@ -540,12 +542,19 @@ func _area() -> void:
 			and not World.machines.has(a + Vector2i(2, -1)) and World.sheath_at(a) == World.SHEATH_NONE, "снято %d" % cleared)
 	var huge: Rect2i = ed.area_rect(Vector2i(0, 0), Vector2i(World.W - 1, World.H - 1))
 	var back: Rect2i = ed.area_rect(Vector2i(World.W - 1, World.H - 1), Vector2i(0, 0))
+	# Постройкой область заливается тоже (#1659): сундук — в каждую свободную клетку рамки.
 	ed.pick(EditorPalette.item(IDs.I.CHEST))
-	var none: int = ed.area(a, b)
-	ok("рамка не больше %d клеток и растёт от точки, где её начали; постройками область не заливают" % MapEditor.AREA_MAX,
+	var chests: int = ed.area(a, b)
+	var placed: int = 0
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if World.machines.get(Vector2i(x, y)) is Chest:
+				placed += 1
+	ed.area(a, b, true)
+	ok("рамка не больше %d клеток и растёт от точки, где её начали; постройкой область заливается — в каждую клетку" % MapEditor.AREA_MAX,
 			huge.size.x * huge.size.y <= MapEditor.AREA_MAX and huge.position == Vector2i.ZERO
-			and back.end == Vector2i(World.W, World.H) and none == 0 and ed.last_deny.contains("Область"),
-			"%s и %s" % [str(huge), str(back)])
+			and back.end == Vector2i(World.W, World.H) and chests == 24 and placed == 24 and not World.machines.has(a),
+			"%s и %s, сундуков %d" % [str(huge), str(back), placed])
 
 
 # ------------------------------------------------------------------ СЕЯТЕЛЬ

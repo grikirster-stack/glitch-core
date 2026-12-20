@@ -21,6 +21,9 @@ const SEED_DNA: String = "seed_dna"
 const MARK: String = "mark"
 const START: int = 1
 const WORKER: int = 2
+## Набросок (#1659): кусок карты из альбома «Наброски» (Sketches); id — номер наброска в альбоме.
+## Кисть-набросок ставит его целиком: клик — встал, как был. id 0 — значок вкладки.
+const SKETCH: String = "sketch"
 
 ## Вкладка «Земля»: порода и всё, что растёт и течёт само.
 const GROUND: Array[int] = [IDs.T.STONE, IDs.T.DIRT, IDs.T.GRASS, IDs.T.MOSS, IDs.T.SAND, IDs.T.SANDSTONE,
@@ -49,6 +52,7 @@ const TAB_ORE: String = "ore"
 const TAB_BLOCKS: String = "blocks"
 const TAB_PLANTS: String = "plants"
 const TAB_CAT: String = "cat"   ## + номер раздела CraftCats: «cat1» — «Основа»
+const TAB_SKETCHES: String = "sketches"
 
 ## Быстрый ряд новой мастерской: с чего обычно начинают карту.
 const QUICK_START: Array = [[TILE, IDs.T.STONE], [TILE, IDs.T.DIRT], [TILE, IDs.T.GRASS], [TILE, IDs.T.SAND],
@@ -59,6 +63,7 @@ static var _tile_tex: Dictionary = {}
 static var _tex_atlas: Texture2D = null
 static var _start_tex: Texture2D = null
 static var _worker_tex: Texture2D = null
+static var _book_tex: Texture2D = null
 
 
 static func tile(id: int) -> Dictionary:
@@ -96,6 +101,15 @@ static func is_worker(b: Dictionary) -> bool:
 	return String(b.get("kind", "")) == MARK and int(b.get("id", 0)) == WORKER
 
 
+## Кисть «набросок id» (#1659).
+static func sketch(id: int) -> Dictionary:
+	return {"kind": SKETCH, "id": id}
+
+
+static func is_sketch(b: Dictionary) -> bool:
+	return String(b.get("kind", "")) == SKETCH
+
+
 static func is_tile(b: Dictionary) -> bool:
 	return String(b.get("kind", "")) == TILE
 
@@ -130,6 +144,8 @@ static func valid(b: Dictionary) -> bool:
 	if is_dna_seed(b):
 		var kind: String = World.seed_kind(int(b["id"]))
 		return placeable(int(b["id"])) and kind != "" and Plant.takes_dna(kind)
+	if is_sketch(b):
+		return int(b.get("id", 0)) > 0 and not Sketches.find(int(b["id"])).is_empty()
 	return is_start(b) or is_worker(b)
 
 
@@ -171,6 +187,9 @@ static func name_of(b: Dictionary) -> String:
 		return Tr.s("Старт")
 	if is_worker(b):
 		return Tr.s("Котик-работник")
+	if is_sketch(b):
+		var s: Dictionary = Sketches.find(int(b.get("id", 0)))
+		return Tr.s("Набросок «%s»") % String(s["title"]) if not s.is_empty() else Tr.s("Наброски")
 	return "—"
 
 
@@ -182,6 +201,10 @@ static func icon_of(b: Dictionary) -> Texture2D:
 		return start_icon()
 	if is_worker(b):
 		return worker_icon()
+	if is_sketch(b):
+		if int(b.get("id", 0)) <= 0:
+			return book_icon()
+		return Sketches.thumb(Sketches.find(int(b["id"])))
 	if not is_tile(b):
 		return null
 	if _tex_atlas != DB.atlas_texture:   # атлас перерисован (свои блоки мира) — иконки заново
@@ -238,6 +261,28 @@ static func worker_icon() -> Texture2D:
 	return _worker_tex
 
 
+## Значок вкладки «Наброски»: альбом с домиком на обложке — 16 × 16, как у блоков.
+static func book_icon() -> Texture2D:
+	if _book_tex != null:
+		return _book_tex
+	var img: Image = Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	var cover: Color = Color("#C98A4B")
+	var page: Color = Color("#F4EBD6")
+	var ink: Color = Color("#3A2A22")
+	img.fill_rect(Rect2i(2, 1, 13, 14), ink)
+	img.fill_rect(Rect2i(3, 2, 11, 12), cover)
+	img.fill_rect(Rect2i(5, 3, 8, 10), page)
+	# Пружина альбома слева и домик на странице: стены, крыша, дверь.
+	for y in [3, 6, 9, 12]:
+		img.fill_rect(Rect2i(1, y, 3, 1), ink)
+	img.fill_rect(Rect2i(7, 8, 5, 4), Color("#7FA0D8"))
+	for k in 4:
+		img.fill_rect(Rect2i(6 + k, 7 - k, 7 - 2 * k, 1), Color("#D8504A"))
+	img.fill_rect(Rect2i(9, 10, 1, 2), ink)
+	_book_tex = ImageTexture.create_from_image(img)
+	return _book_tex
+
+
 ## Свои блоки мира (docs/world-packs.md), которые описал файл мира.
 static func custom_tiles() -> Array[int]:
 	var out: Array[int] = []
@@ -266,6 +311,10 @@ static func tabs() -> Array:
 				"icon": item(CraftCats.icon_of(c))})
 	out.append({"id": TAB_PLANTS, "name": Tr.s("Растения"), "about": Tr.s("Семечки: посадишь — и дерево уже выросло"),
 			"icon": item(IDs.I.SEED_APPLE)})
+	# Наброски (#1659) — последней: свои кусочки карты. Вкладка есть и пустой — в ней сказано,
+	# как туда попасть.
+	out.append({"id": TAB_SKETCHES, "name": Tr.s("Наброски"),
+			"about": Tr.s("Свои кусочки карты: выдели рамкой и нажми «В наброски»"), "icon": sketch(0)})
 	return out
 
 
@@ -289,6 +338,11 @@ static func brushes(tab: String) -> Array:
 			for row in Creative.catalog():
 				if DB.item_place(int(row["out"])).begins_with("sheath:"):
 					out.append(item(int(row["out"])))
+		TAB_SKETCHES:
+			# Новые — первыми: только что скопированный набросок под рукой.
+			var list: Array = Sketches.all()
+			for i in range(list.size() - 1, -1, -1):
+				out.append(sketch(int(list[i]["id"])))
 		TAB_PLANTS:
 			# За семечком дерева — оно же с ДНК строителя (у колосков и гнезда ДНК нет).
 			for row in Creative.catalog():
