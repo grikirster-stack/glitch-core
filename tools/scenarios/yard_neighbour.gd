@@ -259,9 +259,11 @@ func _saved() -> void:
 func _ways() -> void:
 	var words: Dictionary = {}
 	var marks: Dictionary = {}
+	# Остров и пещера — на одном мире: на сиде прогона одному из них бывает негде встать.
+	var sd: int = hidden_village_seed(_seed0)
 	for mode in [World.V_SURFACE, World.V_SKY, World.V_DEEP]:
 		World.village_force = int(mode)
-		_make(_seed0)
+		_make(sd)
 		words[mode] = Tr.shown(YardNeighbour.way_pack())
 		var sp: YardSignpost = World.yard_signpost
 		marks[mode] = YardSignpost.line_of(sp.boards[0]) if sp != null and not sp.boards.is_empty() else ""

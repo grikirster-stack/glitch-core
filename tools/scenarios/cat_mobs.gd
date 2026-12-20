@@ -306,7 +306,7 @@ func _giant() -> void:
 	await wait(0.5)
 	ok("Мур стоит на земле", g.on_ground)
 	g.state = GiantCat.St.WANDER
-	player.global_position = g.global_position + Vector2(-30.0, 10.0)
+	player.global_position = _beside(g, 30.0)
 	player.vel = Vector2.ZERO
 	player.hp = 50.0
 	player.invuln = 0.0
@@ -347,7 +347,7 @@ func _giant() -> void:
 		return player.hp <= hp1 - Balance.GIANT_PAW_DMG + 0.01, 6.0), "%.0f → %.0f" % [hp1, player.hp])
 	# Мириться — яблоком.
 	player.invuln = 1.0e9
-	player.global_position = g.global_position + Vector2(-26.0, 10.0)
+	player.global_position = _beside(g, 26.0)
 	player.vel = Vector2.ZERO
 	player.inv.add(IDs.I.APPLE, 1)
 	for k in player.inv.hotbar_size:
@@ -361,6 +361,19 @@ func _giant() -> void:
 	ok("и идёт домой", await wait_until(func() -> bool:
 		return g.state == GiantCat.St.WANDER, 12.0))
 	player.invuln = 0.0
+
+
+## Место героя в dx px от Мура — на той стороне, где луг вровень с его лапами. С уступа
+## котик падает, и до Мура уже не дотянуться E (сид 9001: слева от дома Мура луг на две
+## клетки ниже — герой оказывался в 52 px от Мура при досягаемости 44).
+func _beside(g: GiantCat, dx: float) -> Vector2:
+	var feet: int = roundi((g.global_position.y + g.size.y * 0.5) / float(World.TILE))
+	var gap: Array = []
+	for side in [-1.0, 1.0]:
+		var cx: int = World.world_to_cell(g.global_position + Vector2(side * dx, 0.0)).x
+		gap.append(absi(World.surface[cx] - feet))
+	var side: float = 1.0 if int(gap[1]) < int(gap[0]) else -1.0
+	return g.global_position + Vector2(side * dx, 10.0)
 
 
 func _ninjas_left() -> int:

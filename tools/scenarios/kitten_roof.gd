@@ -483,8 +483,9 @@ var _ground: float = 0.0
 ## Сколько раз герой прыгнул и по каким опорам прошёл (для отчёта).
 var _hops: int = 0
 var _path: PackedStringArray = PackedStringArray()
-## Место прыжка — не уже стольких px: в более узкое игрок не попадёт.
-const HOP_ROOM: int = 5
+## Место прыжка — не уже стольких px: в более узкое игрок не попадёт. То же число у игры
+## (VillageHouse.CLIMB_ROOM): малыш садится только туда, куда так залезают.
+const HOP_ROOM: int = VillageHouse.CLIMB_ROOM
 ## Сойти шагом на уступ ниже — не дальше стольких px вниз (выше — уже прыжок).
 const STEP_DOWN: float = 48.0
 
@@ -527,23 +528,36 @@ func _lands(i: int, n: int) -> int:
 	return best
 
 
-## С опоры i: уступ → x, где прыгать, — середина самого длинного ряда столбцов, из которых
-## прыжок сажает именно на него. Ряды уже HOP_ROOM не в счёт.
+## С опоры i: уступ → x, где прыгать. Ряд столбцов, из которых прыжок поднимает хоть на
+## какой-то уступ, — не уже HOP_ROOM: в более узкий игрок не попадёт. На какой именно уступ
+## сажает прыжок, в ряду может меняться (край ряда — сразу на конёк): игрок прыгает в ряду, а
+## куда попал — оттуда и лезет дальше (_climb_to смотрит заново). x — столбец уступа, ближний к
+## середине ряда, но не ближе 2 px к его краю: шаг героя не точнее полутора пикселей.
 func _hops_from(i: int) -> Dictionary:
 	var out: Dictionary = {}
 	var longest: Dictionary = {}
-	var run_to: int = -2
-	var run_from: int = 0
-	for n in _cols + 1:
-		var to: int = _lands(i, n) if n < _cols else -2
-		if to == run_to:
+	var n: int = 0
+	while n < _cols:
+		if _lands(i, n) < 0:
+			n += 1
 			continue
-		var length: int = n - run_from
-		if run_to >= 0 and length >= HOP_ROOM and length > int(longest.get(run_to, 0)):
-			longest[run_to] = length
-			out[run_to] = _x0 + float(run_from) + float(length - 1) * 0.5
-		run_to = to
-		run_from = n
+		var start: int = n
+		while n < _cols and _lands(i, n) >= 0:
+			n += 1
+		var length: int = n - start
+		if length < HOP_ROOM:
+			continue
+		var mid: float = float(start) + float(length - 1) * 0.5
+		var nearest: Dictionary = {}
+		for m in range(start, n):
+			var to: int = _lands(i, m)
+			if not nearest.has(to) or absf(float(m) - mid) < absf(float(int(nearest[to])) - mid):
+				nearest[to] = m
+		for to in nearest.keys():
+			if length <= int(longest.get(to, 0)):
+				continue
+			longest[to] = length
+			out[to] = _x0 + clampf(float(int(nearest[to])), float(start) + 2.0, float(n - 1) - 2.0)
 	return out
 
 

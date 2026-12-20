@@ -1543,6 +1543,11 @@ func tower_ledge() -> Vector3:
 const CLIMB_HOP: float = 54.5
 ## Тело котика, px (Player.SIZE; класс героя здесь не называем — цикл зависимостей).
 const CLIMB_BODY: Vector2 = Vector2(12.0, 22.0)
+## Прыжок вверх с опоры на уступ засчитан, когда мест для него — не меньше стольких столбцов
+## подряд (px): в щель уже этой ребёнок не попадёт. Фонарь под карнизом или стена соседа
+## оставляют над навесом узкую щель — по ней малыш на крышу не садится (сценарий kitten_roof,
+## сид 9001: щель в 3 px над навесом дома в Городе котиков).
+const CLIMB_ROOM: int = 5
 
 
 ## Котик в столбце x перебирается между опорой и уступом над ней (мировые y, выше — меньше):
@@ -1579,7 +1584,8 @@ func climb_spot() -> Vector2:
 			column[n] = World.ledge_y(l, x0 + float(n), half)
 		ys.append(column)
 	# С опоры (−1 — земля) достаём уступы не выше прыжка; с каждого нового — дальше. Уступ
-	# ниже опоры тоже достижим: на него спрыгивают.
+	# ниже опоры тоже достижим: на него спрыгивают, и столбца для этого хватает. Вверх прыгают
+	# с места — нужен ряд не уже CLIMB_ROOM столбцов, откуда прыжку ничто не мешает.
 	var got: Dictionary = {}
 	var queue: Array = [-1]
 	while not queue.is_empty():
@@ -1590,17 +1596,19 @@ func climb_spot() -> Vector2:
 			var base: PackedVector2Array = lines[i]
 			n0 = clampi(int(floorf(base[0].x - x0)) - 8, 0, cols - 1)
 			n1 = clampi(int(ceilf(base[base.size() - 1].x - x0)) + 8, 0, cols - 1)
+		var run: Dictionary = {}
 		for n in range(n0, n1 + 1):
 			var from: float = ground if i < 0 else float(ys[i][n])
-			if from == INF:
-				continue
 			for j in lines.size():
 				if got.has(j):
 					continue
 				var to: float = float(ys[j][n])
-				if to == INF or to < from - CLIMB_HOP:
+				if from == INF or to == INF or to < from - CLIMB_HOP \
+						or not hop_clear(x0 + float(n), maxf(from, to), minf(from, to)):
+					run[j] = 0
 					continue
-				if hop_clear(x0 + float(n), maxf(from, to), minf(from, to)):
+				run[j] = int(run.get(j, 0)) + 1
+				if to >= from or int(run[j]) >= CLIMB_ROOM:
 					got[j] = true
 					queue.append(j)
 	var cap: float = chimney_top()

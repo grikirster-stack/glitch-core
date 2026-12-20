@@ -21,13 +21,17 @@ var _seed0: int = 0
 
 func run() -> void:
 	player.invuln = 1.0e9
-	_seed0 = World.world_seed
+	var world0: int = World.world_seed
+	# Генератор «решает» и пещеру, и остров на одном мире: на сиде прогона одному из них бывает
+	# негде встать — тогда берём соседний мир, где встают оба.
+	_seed0 = hidden_village_seed(world0)
 	var force0: int = World.village_force
 	_old_file()
 	_new_file()
 	_before_village()
 	_signs()
 	World.village_force = force0
+	_seed0 = world0
 	_make(World.V_SURFACE if force0 < 0 else force0)
 	World.village_force = force0
 	finish()
