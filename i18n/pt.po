@@ -22289,8 +22289,8 @@ msgid " · зарплата −%d"
 msgstr " · salários −%d"
 
 #: scripts/world/farm_board.gd
-msgid " · тени −%d"
-msgstr " · sombras −%d"
+msgid " · потери в копилках −%d"
+msgstr " · perdas nos cofrinhos −%d"
 
 #: scripts/world/farm_board.gd
 msgid " — берёт из сундука"
@@ -25258,8 +25258,8 @@ msgid "Налёты включатся после сыгранного расс�
 msgstr "As incursões ficam disponíveis no próximo amanhecer que não for pulado."
 
 #: scripts/world/farm_board.gd
-msgid "Налёты включены. Оплаченный сторож защищает копилку."
-msgstr "Incursões ativadas. Um guarda pago protege seu cofrinho."
+msgid "Запрет действует сразу и не завершает дуэль. Оплаченный сторож защищает копилку."
+msgstr "Desativar os saques tem efeito imediato e não encerra o duelo. Um guarda pago protege o cofrinho."
 
 #: scripts/world/farm_board.gd
 msgid "Отклонить"
@@ -25325,3 +25325,7 @@ msgstr "Rivalidade · %s · a rodada começa ao amanhecer"
 #: scripts/world/farm_board.gd
 msgid "Ориентир появится после первой сыгранной смены соперника."
 msgstr "A meta aparece quando seu rival concluir o primeiro turno."
+
+#: scripts/world/farm.gd
+msgid "налёт −%d"
+msgstr "saque −%d"

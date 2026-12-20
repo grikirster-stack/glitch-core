@@ -1,15 +1,14 @@
 extends "res://tools/mp/scenarios/mp_coop_base.gd"
 
 const Fair = preload("res://scripts/world/neighbor_fair.gd")
-const CONNECT_WAIT: float = 90.0
+const LOAD_WAIT: float = 145.0
 
 
 func run_host() -> void:
-	var connected: bool = await wait_players(1 + clients, CONNECT_WAIT)
-	ok("хост и гость вошли", connected)
-	if not connected:
+	if not await barrier("loaded", clients, LOAD_WAIT):
 		finish()
 		return
+	ok("хост и гость вошли", Net.peers.size() == 1 + clients)
 	var synced: bool = await wait_proxies(1, 15.0)
 	ok("прокси гостя готов", synced)
 	if not synced:
@@ -86,8 +85,13 @@ func run_host() -> void:
 	ok("отказ не записывает мир или поражение", Game.fair.view(player)["phase"] == Fair.Phase.FREE
 			and Game.fair.view(player)["result"] == Fair.Result.NONE and Game.fair.view(guest)["flags"] == 1)
 	await _alarm_and_raid(guest, other)
-	await barrier("leave")
-	await barrier("done")
+	# Пока гость грузит мир, он ещё не обязательно в Net.peers. Ждём именно его барьер.
+	if not await barrier("returned", 1, LOAD_WAIT):
+		finish()
+		return
+	ok("вернулся тот же игрок", await wait_proxies(1, 15.0))
+	ok("хост снова видит хозяина", not Game.fair.runs_shop(uid))
+	await barrier("done", 1, 45.0)
 	ok("выход гостя снимает вражду", Game.fair.view(player)["phase"] == Fair.Phase.FREE
 			and Game.fair.view(player)["rows"].size() == 3)
 	finish()
@@ -102,6 +106,13 @@ func _raid_row(hero: Player, id: int) -> Dictionary:
 	for row in Game.fair.view(hero).get("rows", []):
 		if row["id"] == id:
 			return row
+	return {}
+
+
+func _saved_yard(id: int) -> Dictionary:
+	for yard in Game.fair.save_state()["yards"]:
+		if yard["id"] == id:
+			return yard
 	return {}
 
 
@@ -226,12 +237,22 @@ func _alarm_and_raid(guest: Player, other: int) -> void:
 	bank.put(6)
 	var scores: Array = Game.fair.view(player)["history"]
 	var cash: Array = Game.fair.view(player)["cash"]
+	var victim_before: Dictionary = Farm.ledger(uid, Game.day_number).duplicate(true)
+	var victim_score: Dictionary = _saved_yard(other)
 	ok("ночной налёт на двор без хозяина", Game.fair.command(player, Fair.Act.RAID, other)["ok"])
 	Game.fair.tick(7.1)
 	ok("деньги переведены один раз, вражда началась", bank.fish == 6 and dest.fish == 3
 			and Game.fair.view(player)["phase"] == Fair.Phase.READY and not Game.fair.command(player, Fair.Act.RAID, other)["ok"])
 
-	ok("добыча не входит в прибыль или рейтинг", Game.fair.view(player)["cash"] == cash
+	var victim_led: Dictionary = Farm.ledger(uid, Game.day_number)
+	ok("потеря от налёта учтена один раз в чистом итоге, не приписана теням",
+			victim_led["now"][Farm.LED_LOST] == victim_before["now"][Farm.LED_LOST]
+			and int(victim_led["raid_now"]) == int(victim_before["raid_now"]) + 3
+			and Farm.led_net(victim_led, "now") == Farm.led_net(victim_before, "now") - 3)
+	var victim_after: Dictionary = _saved_yard(other)
+	ok("налёт не меняет зачёт ни у нападавшего, ни у хозяина", Game.fair.view(player)["cash"] == cash
+			and not victim_after.is_empty() and not victim_score.is_empty()
+			and victim_after["cash"] == victim_score["cash"] and victim_after["history"] == victim_score["history"]
 			and Game.fair.view(player)["history"] == scores)
 	# Отдельная площадка над полем. У копилки могут быть дома с запретом взрыва.
 	var base := Vector2i(12, 12)
@@ -285,8 +306,6 @@ func _alarm_and_raid(guest: Player, other: int) -> void:
 	# Пока стартует новый процесс гостя, не закрывать его первую смену вражды.
 	Game.time_of_day = 0.2
 	relaunch(0)
-	ok("вернулся тот же игрок", await wait_players(2, CONNECT_WAIT) and await wait_proxies(1, 15.0))
-	ok("хост снова видит хозяина", not Game.fair.runs_shop(uid))
 
 
 func _seen(key: String, value: int) -> bool:
@@ -367,6 +386,9 @@ func run_client(_i: int) -> void:
 	if is_rejoin():
 		await _return_to_farm()
 		return
+	if not await barrier("loaded", clients, LOAD_WAIT):
+		finish()
+		return
 	await barrier("in")
 	ok("гость до входа не видит таблицу", Game.fair.view(player).is_empty())
 	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.JOIN})
@@ -413,11 +435,21 @@ func run_client(_i: int) -> void:
 
 
 func _return_to_farm() -> void:
-	await barrier("leave")
 	var initial: Dictionary = Game.fair.view(player)
 	ok("сразу после входа видны двор и флажок", initial.get("id") == 4 and initial.get("flags") == 1
 			and Game.fair.sites.lots.size() == 2)
+	if not await barrier("returned", 1, LOAD_WAIT):
+		finish()
+		return
 	ok("хозяин увидел результат налёта", await _seen("taken", 3))
+	ok("на доске вернувшегося клиента налёт и общий расход не названы тенями", await wait_until(func() -> bool:
+		var ledger: Dictionary = Farm.ledger_of(player)
+		var raid_day: int = Game.fair.view(player).get("raid_day", -1)
+		var day: int = ledger["day"]
+		if day < raid_day or raid_day < 0 or day > raid_day + 1:
+			return false
+		var part: String = "now" if day == raid_day else "was"
+		return FarmBoard.led_line(ledger, part).contains("потери в копилках −3"), 10.0))
 
 	ok("возвращение сохранило согласие и вражду", await _seen("raid_mode", Fair.RaidMode.ON)
 			and await _seen("phase", Fair.Phase.READY))

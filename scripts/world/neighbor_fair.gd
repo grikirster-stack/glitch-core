@@ -419,7 +419,7 @@ func tick(delta: float) -> void:
 		if not bank.take(amount):
 			continue
 		dest.put(amount)
-		Farm.note(bank.owner_uid, "lost", amount)
+		Farm.note_raid(bank.owner_uid, amount)
 		_raided[uid] = true
 		_raided[bank.owner_uid] = true
 		var victim: Dictionary = _yards[target]

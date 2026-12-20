@@ -98,7 +98,8 @@ func run_client(_i: int) -> void:
 	var carrying: bool = await wait_until(func() -> bool: return _loot_shades() == 1, WAIT)
 	ok("c0: над тенью у клиента — рыбка (флаг пакета фантома)", carrying, "теней с добычей %d" % _loot_shades())
 	var led: bool = await wait_until(func() -> bool: return int(Game.farm_led["now"][Farm.LED_LOST]) == 1, WAIT)
-	ok("c0: в книге рыбок клиента — графа «тени»", led and FarmBoard.led_line(Game.farm_led, "now").contains("тени −1"),
+	ok("c0: в книге рыбок клиента видна потеря из копилки", led
+			and FarmBoard.led_line(Game.farm_led, "now").contains("потери в копилках −1"),
 			FarmBoard.led_line(Game.farm_led, "now"))
 	await barrier("seen")
 

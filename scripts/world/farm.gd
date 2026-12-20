@@ -79,7 +79,7 @@ const LED_STALL: int = 0
 const LED_MAIL: int = 1
 const LED_FISH: int = 2
 const LED_PAY: int = 3
-## Рыбки, что унесли тени из копилки (вернул — запись убавляется).
+## У хоста — рыбки, что унесли тени (вернул — запись убавляется). В Msg.FARM — все потери.
 const LED_LOST: int = 4
 ## Хост шлёт книгу клиенту при изменении и не реже чем раз в столько секунд: потерянный
 ## при входе пакет не оставит доску пустой.
@@ -136,9 +136,9 @@ static func _clean_plan(v) -> Array:
 
 # ------------------------------------------------------------------ КНИГА РЫБОК
 
-## Пустая книга: смена и числа «сегодня» и «вчера» по LED_KEYS.
+## Пустая книга: «сегодня» и «вчера» по LED_KEYS, налёты хост хранит отдельно.
 static func led_fresh() -> Dictionary:
-	return {"day": -1, "now": _led_zero(), "was": _led_zero()}
+	return {"day": -1, "now": _led_zero(), "was": _led_zero(), "raid_now": 0, "raid_was": 0}
 
 
 static func _led_zero() -> Array:
@@ -154,6 +154,8 @@ static func _clean_led(v) -> Dictionary:
 		return out
 	out["day"] = int(v.get("day", -1))
 	for part in ["now", "was"]:
+		var raid_key: String = "raid_" + part
+		out[raid_key] = clampi(int(v.get(raid_key, 0)), 0, 9999)
 		var src = v.get(part)
 		if src is Array:
 			for k in mini(LED_KEYS.size(), (src as Array).size()):
@@ -167,8 +169,11 @@ static func ledger(uid: int, day: int) -> Dictionary:
 	var st: Dictionary = state(uid)
 	var led: Dictionary = st["led"]
 	if int(led["day"]) != day:
-		led["was"] = led["now"] if int(led["day"]) == day - 1 else _led_zero()
+		var next_shift: bool = int(led["day"]) == day - 1
+		led["was"] = led["now"] if next_shift else _led_zero()
 		led["now"] = _led_zero()
+		led["raid_was"] = int(led["raid_now"]) if next_shift else 0
+		led["raid_now"] = 0
 		led["day"] = day
 	return led
 
@@ -200,6 +205,14 @@ static func note(uid: int, key: String, n: int) -> void:
 	led["now"][k] = clampi(int(led["now"][k]) + n, 0, 9999)
 
 
+## Настоящее списание при налёте игрока. Возврат рыбок от тени эту графу не трогает.
+static func note_raid(uid: int, amount: int) -> void:
+	if uid < 0 or amount <= 0 or not Net.is_authority() or Game.on_paper:
+		return
+	var led: Dictionary = ledger(uid, Game.day_number)
+	led["raid_now"] = mini(int(led["raid_now"]) + amount, 9999)
+
+
 ## Книга героя для доски хозяйства: у хоста и в одиночной игре — из состояния (не заводит
 ## его тому, у кого хозяйства нет), у клиента — что прислал хост (Game.farm_led).
 static func ledger_of(hero) -> Dictionary:
@@ -215,12 +228,18 @@ static func led_income(led: Dictionary, part: String) -> int:
 	return int(a[LED_STALL]) + int(a[LED_MAIL]) + int(a[LED_FISH]) if a.size() >= LED_KEYS.size() else 0
 
 
-## Итог хозяйства по части книги: пришло минус зарплата и то, что унесли тени.
+## На хосте складываем две причины; у клиента в обычной книге уже общая сумма.
+static func led_losses(led: Dictionary, part: String) -> int:
+	var a: Array = led.get(part, [])
+	return (int(a[LED_LOST]) if a.size() > LED_LOST else 0) + int(led.get("raid_" + part, 0))
+
+
+## Итог хозяйства по части книги: пришло минус зарплата и потери из копилок.
 static func led_net(led: Dictionary, part: String) -> int:
 	var a: Array = led.get(part, [])
 	if a.size() < LED_KEYS.size():
 		return 0
-	return led_income(led, part) - int(a[LED_PAY]) - int(a[LED_LOST])
+	return led_income(led, part) - int(a[LED_PAY]) - led_losses(led, part)
 
 
 # ------------------------------------------------------------------ РЕКОРД СМЕНЫ (ADR-016, В2)
@@ -232,7 +251,8 @@ static func best(uid: int) -> int:
 
 ## Рассвет дня day (хост): вчерашняя смена хозяйства uid закрыта — побит ли рекорд.
 ## {"net": итог вчера, "record": побит, "prev": прежний рекорд, "was": книга рыбок вчера по
-## LED_KEYS, "gone": кто ушёл от прилавка без покупки вчера (_note_gone)}. Хозяйства нет — пусто.
+## LED_KEYS, "raid": сколько унёс налёт, "gone": кто ушёл от прилавка без покупки}.
+## Хозяйства нет — пусто.
 static func close_day(uid: int, day: int) -> Dictionary:
 	if uid < 0 or not Game.farm.has(uid) or not Net.is_authority():
 		return {}
@@ -246,7 +266,8 @@ static func close_day(uid: int, day: int) -> Dictionary:
 	var gone: Array = []
 	if int(st["day"]) == day - 1 and st.get("gone") is Array:
 		gone = (st["gone"] as Array).duplicate(true)
-	return {"net": net, "record": net > prev, "prev": prev, "was": (led["was"] as Array).duplicate(), "gone": gone}
+	return {"net": net, "record": net > prev, "prev": prev, "was": (led["was"] as Array).duplicate(),
+			"raid": led["raid_was"], "gone": gone}
 
 
 # ------------------------------------------------------------------ ИТОГ СМЕНЫ
@@ -274,7 +295,8 @@ static func shift_line(day: int, r: Dictionary, short: Array = []) -> String:
 	var gone: Array = r.get("gone", [])
 	if a.size() < LED_KEYS.size():
 		return ""
-	var busy: bool = not gone.is_empty()
+	var raid: int = int(r.get("raid", 0))
+	var busy: bool = not gone.is_empty() or raid > 0
 	for v in a:
 		busy = busy or int(v) > 0
 	if not busy:
@@ -290,6 +312,8 @@ static func shift_line(day: int, r: Dictionary, short: Array = []) -> String:
 		parts.append(Tr.pack("работникам −%d", [int(a[LED_PAY])]))
 	if int(a[LED_LOST]) > 0:
 		parts.append(Tr.pack("тени унесли %d", [int(a[LED_LOST])]))
+	if raid > 0:
+		parts.append(Tr.pack("налёт −%d", [raid]))
 	var said: Array = []
 	if parts.is_empty():
 		said.append(Tr.pack("Хозяйство за день %d: %s.", [day, total]))
@@ -370,15 +394,18 @@ static func _clean_gone(v) -> Array:
 	return out
 
 
-## Книга по сети: смена u16 · «сегодня» и «вчера» по u16 на ключ.
+## Книга по сети: смена u16 · «сегодня» и «вчера» по u16 на ключ. Формат не меняется:
+## доске отправляем общие потери; отдельный результат налёта едет в личной таблице ярмарки.
 static func led_bytes(led: Dictionary) -> PackedByteArray:
 	var n: int = LED_KEYS.size()
 	var b: PackedByteArray = PackedByteArray()
 	b.resize(2 + n * 4)
 	b.encode_u16(0, clampi(int(led["day"]), 0, 0xFFFF))
 	for k in n:
-		b.encode_u16(2 + k * 2, clampi(int(led["now"][k]), 0, 0xFFFF))
-		b.encode_u16(2 + (n + k) * 2, clampi(int(led["was"][k]), 0, 0xFFFF))
+		var today: int = led_losses(led, "now") if k == LED_LOST else int(led["now"][k])
+		var yesterday: int = led_losses(led, "was") if k == LED_LOST else int(led["was"][k])
+		b.encode_u16(2 + k * 2, clampi(today, 0, 0xFFFF))
+		b.encode_u16(2 + (n + k) * 2, clampi(yesterday, 0, 0xFFFF))
 	return b
 
 
