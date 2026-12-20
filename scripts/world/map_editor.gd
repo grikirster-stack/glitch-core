@@ -2072,9 +2072,13 @@ func use(c: Vector2i) -> bool:
 
 ## Клик кистью по постройке, которую не повернуть (#1526): то же, что «Рука», — сундук
 ## открывается, рычаг щёлкает. Настроек нет — молча: кисть тут просто ничего не рисует.
+## Кисть-гондола по опоре не зовёт гондолу, а вешает свою (place_item).
 func _brush_use(c: Vector2i) -> bool:
 	var m = World.machines.get(c)
 	if m == null or not is_instance_valid(m) or bool(m.can_turn):
+		return false
+	var b: Dictionary = brush()
+	if m is Pylon and EditorPalette.is_item(b) and DB.item_place(int(b["id"])).begins_with("gondola:"):
 		return false
 	var p: Player = _player()
 	if p == null or not p.edit_use(c):
