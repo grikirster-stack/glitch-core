@@ -609,7 +609,9 @@ func _sell(c: Dictionary, hero, by_hand: bool, by_seller: bool = false) -> void:
 			hero.set_meta("till_taught", true)
 			hero.tell("Выручку продавец кладёт в копилку: из неё работники берут рыбку за смену. Копилки полны — рыбки идут тебе.",
 					Color(0.75, 1.0, 0.7))
-	Game.give_fish(hero, to_hero)
+	var delivered: bool = Game.give_fish(hero, to_hero)
+	if by_seller:
+		Game.fair.record(owner_uid, "stall", int(res["pay"]) - (0 if delivered else to_hero))
 	# В книгу хозяйства — то, что получил хозяин (товарищу, отдавшему товар из лап, — мимо).
 	if not by_hand or hero == null or not is_instance_valid(hero) or is_owner(hero):
 		Farm.note(owner_uid, "stall", int(res["pay"]))

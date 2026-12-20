@@ -386,13 +386,14 @@ func _check_opt_in() -> void:
 	var journal: JournalPanel = UI.journal
 	journal.open()
 	journal.show_page(JournalPanel.PAGE_FARM)
-	ok("обычная игра: нет кнопки, раздела или записи ярмарки", not Game.rivalry_active() and _section().is_empty()
+	ok("обычная игра: ярмарка доступна, без записи нет результатов", not Game.rivalry_active() and _section().is_empty()
 			and not Game.save_state().has("rivalry_pond") and not Game.save_state().has("rivalry_pond_enabled")
-			and not journal._block("rivalry_toggle").has_area())
+			and journal._block("rivalry_toggle").has_area() and not baseline.get("rivalry_enabled", true))
 	Game.rivalry_pilot = true
 	journal.refresh_board()
 	var toggle: Rect2 = journal._block("rivalry_toggle")
 	var with_button: Dictionary = FarmBoard.build(player)
+	baseline.erase("rivalry_enabled")
 	with_button.erase("rivalry_enabled")
 	ok("флаг добавляет только кнопку: те же разделы, хозяйство и зовущие", toggle.has_area()
 			and not bool(journal.board.get("rivalry_enabled", true)) and with_button == baseline

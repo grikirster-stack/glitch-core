@@ -187,6 +187,13 @@ static func build(hero) -> Dictionary:
 		out["rivalry_enabled"] = trial_on
 	if trial_on:
 		out["rivalry"] = _rivalry_ranks(Game.rivalry)
+	if Game.fair.available() and WormPets.is_local(hero):
+		var fair: Dictionary = Game.fair.view(hero)
+		out["rivalry_enabled"] = not fair.is_empty()
+		if not fair.is_empty():
+			var ranks: Array[Dictionary] = _fair_ranks(fair)
+			out["rivalry"] = ranks
+			sections.push_front(_fair_section(fair, ranks, places))
 	mark_far(out, hero, Net.is_client())
 	return out
 
@@ -345,7 +352,96 @@ static func _summary(hero, empty: bool, sections: Array, stall: Stall, pails: Ar
 
 # ------------------------------------------------------------------ РАЗДЕЛЫ
 
-## Один и тот же вид строк для личного зачёта и будущего рейтинга хозяйств.
+const Fair = preload("res://scripts/world/neighbor_fair.gd")
+
+
+static func _fair_ranks(me: Dictionary) -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	for row in me["rows"]:
+		var id: int = row["id"]
+		var own: bool = id == int(me["id"])
+		var nick: String = row["nick"]
+		if own:
+			nick = Tr.s("Ты")
+		elif id == Fair.ANGLER:
+			nick = Tr.s("Снежок")
+		elif id == Fair.MERCHANT:
+			nick = Tr.s("Ириска")
+		else:
+			nick = "%s #%d" % [nick, id]
+		var history: Array = row["history"]
+		var total: int = 0
+		for n in history:
+			total += int(n)
+		var score: int = roundi(float(total) / float(maxi(1, history.size())))
+		entries.append({"name": nick, "id": id, "score": score, "self": own, "busy": row["busy"],
+				"last_focus": row["last_focus"], "count": history.size(), "last": history.back() if not history.is_empty() else 0})
+	var sorted: Array[Dictionary] = FarmRivalry.ranked(entries)
+	for row in sorted:
+		if int(row["count"]) == 0:
+			row["place"] = 0
+	return sorted
+
+
+static func _action(title: String, text: String, act: int, target: int = 0) -> Dictionary:
+	var row: Dictionary = _row(-1, title, text, Mark.INFO)
+	row["action"] = {"act": act, "target": target}
+	return row
+
+
+static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Array) -> Dictionary:
+	var rows: Array = []
+	var focus: Array = [Tr.s("Пруд"), Tr.s("Прилавок"), Tr.s("Почта")]
+	var cash: Array = me["cash"]
+	var status: String = Tr.s("Сегодня") if me["ready"] else Tr.s("Разминка до рассвета")
+	rows.append(_info(Tr.s("%s · %d очк. · рыбаки +%d, продавцы +%d, почта +%d, зарплаты −%d") %
+			[status, Fair.points(cash, me["focus"]), cash[0], cash[1], cash[2], cash[3]]))
+	var target: int = me["target"]
+	var phase: int = me["phase"]
+	var rival: String = ""
+	var last_focus: int = 3
+	for r in ranks:
+		if int(r["id"]) == target:
+			rival = r["name"]
+			last_focus = r["last_focus"]
+	if phase != Fair.Phase.FREE:
+		if phase == Fair.Phase.OFFER:
+			rows.append(_action(Tr.s("Принять"), Tr.s("Вражда с %s со следующего рассвета") % rival, Fair.Act.ACCEPT, target))
+		elif phase == Fair.Phase.SENT:
+			rows.append(_info(Tr.s("Ждём ответ до рассвета · %s") % rival))
+		else:
+			rows.append(_info(Tr.s("Вражда · %s · победы %d–%d · сыграно %d/3") % [rival, me["wins"], me["losses"], me["rounds"]]))
+		if last_focus != 3:
+			rows.append(_info(Tr.s("Последнее успешное дело соперника — %s.") % focus[last_focus]))
+		rows.append(_action(Tr.s("Помириться") if phase >= Fair.Phase.READY else Tr.s("Отменить"), rival, Fair.Act.PEACE, target))
+	elif int(me["result"]) != Fair.Result.NONE:
+		var results := ["", Tr.s("Победа"), Tr.s("Поражение"), Tr.s("Ничья"), Tr.s("Мир")]
+		rows.append(_info(Tr.s("%s · победы %d–%d") % [results[me["result"]], me["wins"], me["losses"]]))
+	rows.append(_action(Tr.s("Сменить"), Tr.s("Сегодня — %s. Завтра — %s.") % [focus[me["focus"]], focus[me["next"]]],
+			Fair.Act.FOCUS, (int(me["next"]) + 1) % 3))
+	if int(me["focus"]) == 0 and int(cash[0]) < 6:
+		rows.append(_rivalry_route(places))
+	if phase < Fair.Phase.READY and not me["traded"]:
+		rows.append(_action(Tr.s("Обменять"), Tr.s("2 пшеницы на яблоко у ярмарки · раз за смену"), Fair.Act.TRADE))
+	rows.append(_info(Tr.s("Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время спора обмен закрыт. Приз — флажок.")))
+	if phase != Fair.Phase.FREE:
+		rows.append(_info(Tr.s("Если очки равны и оба получили бонус, пруд побеждает прилавок, прилавок — почту, а почта — пруд.")))
+	for r in ranks:
+		var id: int = r["id"]
+		var detail: String = Tr.s("Разминка") if int(r["count"]) == 0 else Tr.s("%d очк. · %d/3 · последняя %d") % [r["score"], r["count"], r["last"]]
+		var nick: String = r["name"]
+		if id == Fair.ANGLER:
+			nick += Tr.s(" (бот, рыбак)")
+		elif id == Fair.MERCHANT:
+			nick += Tr.s(" (бот, торговля)")
+		rows.append(_info("%s · %s" % [nick, detail]))
+		if not r["self"] and not r["busy"] and phase == Fair.Phase.FREE and not me["invited"]:
+			rows.append(_action(Tr.s("Вызвать"), r["name"], Fair.Act.INVITE, id))
+	rows.append(_info(Tr.s("Рейтинг — среднее за последние три полные смены. Каждая рыбка даёт 3 очка, до 6 рыбок с каждого дела. Зарплата снимает 3 очка за рыбку. Собери 3 рыбки по выбранному делу при положительном счёте для бонуса +6.")))
+	return {"title": Tr.s("ЯРМАРКА"), "note": Tr.s("Флажки · %d") % me["flags"], "rows": rows}
+
+
+## Один и тот же вид строк для личного зачёта и рейтинга хозяйств.
 static func _rivalry_ranks(trial: FarmRivalry) -> Array[Dictionary]:
 	if trial.result.is_empty():
 		return []

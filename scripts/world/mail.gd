@@ -591,8 +591,11 @@ static func dawn(uid: int, day: int, chests) -> Dictionary:
 	# 1. Возвращение.
 	if bool(st["away"]):
 		res["back"] = int(st["due"])
-		st["till"] = mini(Balance.MAIL_TILL, int(st["till"]) + int(st["due"]))
-		Farm.note(uid, "mail", int(st["due"]))
+		var before: int = int(st["till"])
+		st["till"] = mini(Balance.MAIL_TILL, before + int(st["due"]))
+		var received: int = int(st["till"]) - before
+		Farm.note(uid, "mail", received)
+		Game.fair.record(uid, "mail", received)
 		var from: Array = st["from"]
 		if not from.is_empty():
 			var b: String = String(from[0])

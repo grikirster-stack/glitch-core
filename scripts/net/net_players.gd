@@ -108,6 +108,7 @@ func _begin() -> void:
 	if _active:
 		return
 	_active = true
+	Game.fair = Game.NeighborFair.new()
 	_frame = 0
 	_st.clear()
 	_buf.clear()
@@ -127,6 +128,7 @@ func _begin() -> void:
 	Net.on(NetCodec.Msg.MOBS, _on_mobs)
 	Net.on(NetCodec.Msg.VILLAGE, _on_village)
 	Net.on(NetCodec.Msg.FARM, _on_farm)
+	Net.on(NetCodec.Msg.FAIR, _on_fair)
 	Net.on(NetCodec.Msg.FRIENDS, _on_friends)
 	Net.on(NetCodec.Msg.FLORA, _on_flora)
 	Net.on(NetCodec.Msg.OWN, _on_own)
@@ -146,6 +148,7 @@ func _end(_reason: String = "") -> void:
 	for id in heroes.keys():
 		_remove(int(id))
 	_active = false
+	Game.fair = Game.NeighborFair.new()
 	NetLapse.net_reset_friends()   # друзья хозяйства (Ф2) — слово хоста этой сессии
 
 
@@ -333,6 +336,7 @@ func _remove(id: int) -> void:
 	# Ушёл с могилкой в лапах (перенос, Graves) — она встаёт там, где он был.
 	if Net.is_host():
 		World.grave_drop(p.grave_nick(), p.global_position)
+		Game.fair.depart(p)
 	Game.players.erase(p)
 	Game.player_left.emit(p)
 	p.get_parent().remove_child(p)
@@ -775,6 +779,11 @@ func _on_farm(sender: int, payload: PackedByteArray) -> void:
 
 ## Друзья хозяйства с хоста (Ф2, #984): с кем этот игрок делит хозяйство и кто делит с ним. Изменилось
 ## — замки сундуков на экране другие, страница «Котики в игре» — тоже.
+func _on_fair(sender: int, payload: PackedByteArray) -> void:
+	if sender == 1 and Net.is_client():
+		Game.fair.apply_view(NetCodec.decode_fair(payload))
+
+
 func _on_friends(sender: int, payload: PackedByteArray) -> void:
 	if sender != 1 or not Net.is_client():
 		return

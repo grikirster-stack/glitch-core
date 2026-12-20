@@ -40,6 +40,14 @@ func run_host() -> void:
 	var pond: Dictionary = Fishery.body_at(Vector2i(spot.x + 2, spot.y + 1))
 	Fishery.add(pond, 4)
 	rod._look()
+	# Проверяем эту же удочку и запас, пока хозяин пруда в игре.
+	Fishery.claim(pond, WormPets.uid_of(player))
+	rod.interact(p0)
+	rod._midway()
+	ok("пруд хоста закрыт и для гостя, и для работника его удочки",
+			rod.cast == WorkRod.Cast.IDLE and rod.work_why() == Workplace.Why.LOCKED
+			and rod._carry == 0 and Fishery.count(pond) == 4)
+	pond["owner"] = -1
 	ok("хост: пруд у удочки клиента — 8 клеток воды, 4 рыбы", int(pond.get("cells", 0)) == 8 and rod.fish_n == 4
 			and rod.fish_cap == 4 and rod.water == Vector2i(1, 1), str(pond))
 	share_put("plan", {"rod": [rod_c.x, rod_c.y]})

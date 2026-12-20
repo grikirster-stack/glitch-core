@@ -122,6 +122,7 @@ func _comes_and_sells() -> void:
 	ok("свободный прилавок говорит, что работник встанет сам", stall.status_line().contains("сам встанет за прилавок"),
 			stall.status_line())
 	var next: Array = _stock(chest, 2)
+	Game.fair.command(player, Game.NeighborFair.Act.JOIN)
 	var hearts0: int = int(_farm()["hearts"])
 	var c: Dictionary = await _customer(stall)
 	var came: bool = await wait_until(func() -> bool: return stall.seller.worker > 0, 2.5)
@@ -144,6 +145,8 @@ func _comes_and_sells() -> void:
 	ok("выручку продавец кладёт в копилку рядом — хозяйство само платит работникам; хозяину об этом сказано",
 			pail.fish == int(c["pay"]) and pail.fish >= 1 and note_has("Выручку продавец кладёт в копилку"),
 			"в копилке %d, заплатили %d" % [pail.fish, int(c["pay"])])
+	ok("ярмарка видит ровно оплату продавцу", Game.fair.view(player)["cash"][1] == int(c["pay"]))
+	Game.fair.command(player, Game.NeighborFair.Act.LEAVE)
 	await wait_until(func() -> bool: return stall.queue.is_empty(), Balance.STALL_LEAVE + 2.0)
 	await wait(1.3)
 	ok("покупателей больше нет, идти некуда — продавец ждёт за прилавком, без подписи-жалобы",

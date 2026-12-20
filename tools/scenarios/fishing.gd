@@ -281,6 +281,21 @@ func _worker() -> void:
 	var stored: bool = await wait_until(func() -> bool: return pail.fish == 1, 3.0)
 	ok("улов — в копилке, счёт за смену — 1", stored and rod.moved == 1 and rod.logic_hint().contains("за смену 1"),
 			"в копилке %d, %s" % [pail.fish, rod.logic_hint()])
+	# Последняя ходка дня пересекает границу сна. Уже пойманное не исчезает.
+	var phase: float = Game.time_of_day
+	rod._start_trip()
+	rod._midway()
+	var loadable: Dictionary = rod.save_state()
+	Game.time_of_day = Balance.NIGHT_START + 0.01
+	rod._process(0.01)
+	rod._process(0.01)
+	ok("перед сном улов оплачен ровно один раз", pail.fish == 2 and rod._carry == 0)
+	Game.time_of_day = phase
+	pail.fish = 1
+	rod.load_state(loadable)
+	rod._process(0.01)
+	rod._process(0.01)
+	ok("загрузка посреди ходки сохраняет ровно один улов", pail.fish == 2 and not rod.save_state().has("caught"))
 	# Причины простоя.
 	pail.fish = Balance.PAIL_CAP
 	await wait_until(func() -> bool: return rod.state == Workplace.St.IDLE and rod.why == Workplace.Why.CHEST_FULL, 5.0)

@@ -14866,10 +14866,6 @@ msgid "Своё хозяйство и так твоё."
 msgstr "A sua própria fazenda já é sua."
 
 #: scripts/net/net_lapse.gd
-msgid "Хозяина этого пруда сейчас нет в мире: рыбачить здесь можно, когда он вернётся."
-msgstr "O dono deste laguinho não está no mundo agora: dá para pescar aqui quando ele voltar."
-
-#: scripts/net/net_lapse.gd
 msgid "Хозяина этого сундука сейчас нет в мире"
 msgstr "O dono deste baú não está no mundo agora"
 
@@ -14908,10 +14904,6 @@ msgstr "Esta coisa é da fazenda do gatinho %s: ela espera por ele, e só ele po
 #: scripts/net/net_lapse.gd
 msgid "Это постройка котика %s: забрать её может только он."
 msgstr "Esta construção é do gatinho %s: só ele pode levá-la."
-
-#: scripts/net/net_lapse.gd
-msgid "Это пруд котика %s, а его сейчас нет в мире: рыбачить здесь можно, когда он вернётся."
-msgstr "Este é o laguinho do gatinho %s, e ele não está no mundo agora: dá para pescar aqui quando ele voltar."
 
 #: scripts/net/net_lapse.gd
 msgid "Это раздатчик котика %s: дарить из него или нет, решает он."
@@ -24658,3 +24650,151 @@ msgstr ""
 #: scripts/world/farm_board.gd
 msgid "Пруд пуст. Поймай двух мальков с ведром воды и выпусти сюда."
 msgstr ""
+
+#: scripts/net/net_lapse.gd
+msgid "Пруд котика %s доступен только хозяину и его друзьям."
+msgstr "Só %s e seus amigos podem usar este lago."
+
+#: scripts/net/net_lapse.gd
+msgid "Этот пруд доступен только хозяину и его друзьям."
+msgstr "Só o dono e seus amigos podem usar este lago."
+
+#: scripts/ui/journal_panel.gd
+msgid "Выйти и сбросить"
+msgstr "Sair e zerar"
+
+#: scripts/world/farm_board.gd
+msgid " (бот, рыбак)"
+msgstr " (bot de pesca)"
+
+#: scripts/world/farm_board.gd
+msgid " (бот, торговля)"
+msgstr " (bot de comércio)"
+
+#: scripts/world/farm_board.gd
+msgid "%d очк. · %d/3 · последняя %d"
+msgstr "%d pts · %d/3 · último turno %d"
+
+#: scripts/world/farm_board.gd
+msgid "%s · %d очк. · рыбаки +%d, продавцы +%d, почта +%d, зарплаты −%d"
+msgstr "%s · %d pts · pesca +%d, vendas +%d, correio +%d, salários −%d"
+
+#: scripts/world/farm_board.gd
+msgid "%s · победы %d–%d"
+msgstr "%s · vitórias %d–%d"
+
+#: scripts/world/farm_board.gd
+msgid "2 пшеницы на яблоко у ярмарки · раз за смену"
+msgstr "Troque 2 trigos por uma maçã na feira uma vez por turno"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда · %s · победы %d–%d · сыграно %d/3"
+msgstr "Duelo · %s · vitórias %d–%d · turnos %d/3"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время спора обмен закрыт. Приз — флажок."
+msgstr "Vença duas vezes em três turnos. Cada turno tem sua pontuação. As trocas ficam suspensas durante o duelo. O prêmio é uma bandeira."
+
+#: scripts/world/farm_board.gd
+msgid "Вражда с %s со следующего рассвета"
+msgstr "Começar um duelo com %s ao amanhecer"
+
+#: scripts/world/farm_board.gd
+msgid "Вызвать"
+msgstr "Desafiar"
+
+#: scripts/world/farm_board.gd
+msgid "Если очки равны и оба получили бонус, пруд побеждает прилавок, прилавок — почту, а почта — пруд."
+msgstr "Se houver empate e ambos ganharem o bônus, o lago vence a barraca, a barraca vence o correio e o correio vence o lago."
+
+#: scripts/world/farm_board.gd
+msgid "Ждём ответ до рассвета · %s"
+msgstr "Aguardando até o amanhecer a resposta de %s"
+
+#: scripts/world/farm_board.gd
+msgid "Ничья"
+msgstr "Empate"
+
+#: scripts/world/farm_board.gd
+msgid "Отменить"
+msgstr "Cancelar"
+
+#: scripts/world/farm_board.gd
+msgid "Победа"
+msgstr "Vitória"
+
+#: scripts/world/farm_board.gd
+msgid "Помириться"
+msgstr "Fazer as pazes"
+
+#: scripts/world/farm_board.gd
+msgid "Поражение"
+msgstr "Derrota"
+
+#: scripts/world/farm_board.gd
+msgid "Последнее успешное дело соперника — %s."
+msgstr "Último bônus do rival — %s."
+
+#: scripts/world/farm_board.gd
+msgid "Принять"
+msgstr "Aceitar"
+
+#: scripts/world/farm_board.gd
+msgid "Пруд"
+msgstr "Lago"
+
+#: scripts/world/farm_board.gd
+msgid "Разминка"
+msgstr "Aquecimento"
+
+#: scripts/world/farm_board.gd
+msgid "Разминка до рассвета"
+msgstr "Aquecimento até o amanhecer"
+
+#: scripts/world/farm_board.gd
+msgid "Рейтинг — среднее за последние три полные смены. Каждая рыбка даёт 3 очка, до 6 рыбок с каждого дела. Зарплата снимает 3 очка за рыбку. Собери 3 рыбки по выбранному делу при положительном счёте для бонуса +6."
+msgstr "A classificação usa a média dos três últimos turnos completos. Cada peixe vale 3 pontos, até 6 peixes por atividade. Os salários custam 3 pontos por peixe. Ganhe 3 peixes na atividade escolhida com saldo positivo para somar 6 pontos extras."
+
+#: scripts/world/farm_board.gd
+msgid "Сегодня"
+msgstr "Hoje"
+
+#: scripts/world/farm_board.gd
+msgid "Сегодня — %s. Завтра — %s."
+msgstr "Hoje — %s. Amanhã — %s."
+
+#: scripts/world/farm_board.gd
+msgid "Сменить"
+msgstr "Mudar"
+
+#: scripts/world/farm_board.gd
+msgid "Флажки · %d"
+msgstr "Bandeiras · %d"
+
+#: scripts/world/farm_board.gd
+msgid "ЯРМАРКА"
+msgstr "FEIRA"
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда · очки %d–%d · победы %d–%d. Выбери дело на завтра в журнале."
+msgstr "Duelo · pontos %d–%d · vitórias %d–%d. Escolha a atividade de amanhã no diário."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов принят! Первая смена вражды начнётся на рассвете."
+msgstr "Desafio aceito! O duelo começa ao amanhecer."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Нужны две пшеницы и место для яблока."
+msgstr "Você precisa de 2 trigos e espaço para uma maçã."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."
+msgstr "Você recebeu um desafio na feira! Responda no diário da fazenda antes do amanhecer."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."
+msgstr "Feira · %d pontos neste turno. Resultados e desafios no diário da fazenda."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка изменилась. Загляни в журнал."
+msgstr "A feira mudou. Confira o diário."

@@ -95,6 +95,10 @@ func _look() -> void:
 
 
 func _process(delta: float) -> void:
+	# Уже вынутая рыба принадлежит хозяину удочки. Перед сном, сменой
+	# работника или после загрузки место сбросит ходку, но не её улов.
+	if _carry > 0 and Net.is_authority() and (state != St.WORK or worker <= 0 or _sleeps_now() or paid_day != Game.day_number):
+		_finish_trip()
 	super(delta)
 	if _splash_t > 0.0:
 		_splash_t = maxf(0.0, _splash_t - delta)
@@ -162,7 +166,7 @@ func interact(p) -> void:
 	match cast:
 		Cast.IDLE:
 			var b: Dictionary = body()
-			# Пруд хозяина, которого нет на сервере: рыба в нём его (NetLapse.pond_locked).
+			# Рыба в зарыбленном пруду принадлежит хозяину (NetLapse.pond_locked).
 			if NetLapse.pond_locked(b, WormPets.uid_of(p)):
 				p.tell(NetLapse.pond_pack(Fishery.owner_of(b)), Color(1.0, 0.85, 0.6))
 				return
@@ -185,7 +189,12 @@ func interact(p) -> void:
 			_reel()
 			p.tell("Рано! Леска смотана. Закинь снова и жди, пока поплавок нырнёт.", Color(1.0, 0.85, 0.6))
 		Cast.BITE:
-			var caught: bool = Fishery.take(body())
+			var pond: Dictionary = body()
+			if NetLapse.pond_locked(pond, WormPets.uid_of(p)):
+				_reel()
+				p.tell(NetLapse.pond_pack(Fishery.owner_of(pond)), Color(1.0, 0.85, 0.6))
+				return
+			var caught: bool = Fishery.take(pond)
 			_reel()
 			_look()
 			if not caught:
@@ -245,7 +254,7 @@ func work_why() -> int:
 	_look()
 	if water == Vector2i.ZERO or fish_cap <= 0:
 		return Why.NO_SOURCE
-	# Пруд другого хозяина, а его нет в мире: работник чужой удочки ждёт (свой — ловит и без хозяина).
+	# Пруд другого хозяина без доступа: работник чужой удочки ждёт (свой — ловит и без хозяина).
 	if NetLapse.pond_locked(body(), owner_uid):
 		return Why.LOCKED
 	if cast != Cast.IDLE or not Fishery.bites(body()):
@@ -262,7 +271,7 @@ func _start_trip() -> void:
 	if w != Why.NONE:
 		_go(St.IDLE, w)
 		return
-	_carry = 0
+	_finish_trip()  # предыдущая ходка могла прерваться
 	trip_cells = water
 	var seconds: float = Fishery.worker_trip(float(body()["fish"]))
 	if Game.play_clock() and not Game.on_paper:
@@ -272,7 +281,8 @@ func _start_trip() -> void:
 
 ## Клюнуло: рыбка из запаса водоёма.
 func _midway() -> void:
-	if Fishery.take(body()):
+	var pond: Dictionary = body()
+	if _carry == 0 and not NetLapse.pond_locked(pond, owner_uid) and Fishery.take(pond):
 		_carry = 1
 		_splash_t = 0.6
 		_sound("pickup", -12.0, 1.6)
@@ -292,6 +302,7 @@ func _finish_trip() -> void:
 		paid = caught
 	Farm.note(owner_uid, "fish", caught)
 	_count(caught)
+	Game.fair.record(owner_uid, "fish", paid)
 	if Game.rivalry_active() and is_instance_valid(Game.local_player) and owner_uid >= 0 \
 			and owner_uid == WormPets.uid_of(Game.local_player):
 		Game.rivalry.paid(Game.day_number, cell, paid, worker)
@@ -382,9 +393,22 @@ func _on_destroyed() -> void:
 	if Game.rivalry_active() and owner_uid == WormPets.uid_of(Game.local_player):
 		Game.rivalry.remove_rod(cell)
 	if _carry > 0 and Net.is_authority():
-		Game.give_fish(_owner_hero(), _carry)
-		_carry = 0
+		_finish_trip()
 	super()
+
+
+func save_state() -> Dictionary:
+	var data: Dictionary = super()
+	if _carry > 0:
+		data["caught"] = true
+	return data
+
+
+func load_state(data: Dictionary) -> void:
+	super(data)
+	_carry = 1 if data.get("caught") == true else 0
+	if _carry > 0 and worker > 0:
+		_settle()  # у загруженного места нет оставшегося времени старой ходки
 
 
 # ------------------------------------------------------------------ РИСУНОК

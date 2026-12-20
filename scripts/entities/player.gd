@@ -6201,6 +6201,11 @@ func _do_mining(cell: Vector2i, dt: float) -> void:
 
 
 func _break_tile(cell: Vector2i) -> void:
+	# Дно и стенки держат воду. Клетки над поверхностью остаются общими.
+	if Net.is_host() or NetLapse.forced:
+		for side in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]:
+			if World.get_tile_v(cell + side) == IDs.T.WATER and _protected_pond(cell + side):
+				return
 	var tid: int = World.get_tile_v(cell)
 	var drop: int = DB.tile_drop(tid)
 	World.set_tile(cell.x, cell.y, IDs.T.AIR)
@@ -6301,6 +6306,16 @@ func _cell_hits_hero(cell: Vector2i) -> bool:
 	return r.intersects(pr)
 
 
+func _protected_pond(cell: Vector2i) -> bool:
+	if not Net.is_host() and not NetLapse.forced:
+		return false
+	var pond: Dictionary = Fishery.body_at(cell)
+	if not NetLapse.pond_locked(pond, WormPets.uid_of(self)):
+		return false
+	_notify(NetLapse.pond_pack(Fishery.owner_of(pond)), Color(1.0, 0.85, 0.6))
+	return true
+
+
 func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 	# ПКМ по поворотной постройке (конвейер, манипулятор, блоки луча) — повернуть.
 	# Удержание не крутит по кругу: один поворот на одно нажатие.
@@ -6393,6 +6408,8 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 	if why != "":
 		if fresh:
 			_notify(why, Color(1.0, 0.6, 0.5))
+		return
+	if World.get_tile_v(cell) == IDs.T.WATER and _protected_pond(cell):
 		return
 	if place.begins_with("sheath:"):
 		_place_sheath(cell, stack)
@@ -6562,6 +6579,8 @@ func _use_bucket(cell: Vector2i, id: int) -> void:
 		if World.get_tile_v(cell) != IDs.T.WATER:
 			_notify("Ведром черпают воду: наведи на воду.", Color(1.0, 0.75, 0.55), IDs.I.BUCKET)
 			return
+		if _protected_pond(cell):
+			return
 		if World.scoop_fluid(cell, World.FLUID_MAX) <= 0:
 			_notify("Воды тут на донышке — ведро не набрать.", Color(1.0, 0.75, 0.55), IDs.I.BUCKET)
 			return
@@ -6603,7 +6622,7 @@ func _use_bucket(cell: Vector2i, id: int) -> void:
 			_notify(Tr.pack("В этом водоёме рыбе уже тесно: %s.", [Fishery.stock_word(Fishery.count(body), int(body["cap"]))]),
 					Color(1.0, 0.75, 0.55), IDs.I.BUCKET_FISH)
 			return
-		# Оживил пустой пруд — пруд твой: пока тебя нет на сервере, чужая удочка в нём не ловит.
+		# Оживил пустой пруд — пруд твой. В сети он открыт ещё друзьям хозяйства.
 		if lifeless:
 			Fishery.claim(body, WormPets.uid_of(self))
 		if target.x >= 0:
@@ -6870,6 +6889,8 @@ func _fill_flask(cell: Vector2i) -> void:
 		return
 	if World.get_tile_v(cell) != IDs.T.WATER:
 		_notify("Склянку наполняют водой: наведи на воду.", Color(1.0, 0.75, 0.55), IDs.I.FLASK)
+		return
+	if _protected_pond(cell):
 		return
 	if World.scoop_fluid(cell, Balance.FLASK_WATER) <= 0:
 		_notify("Воды тут на донышке — склянку не набрать.", Color(1.0, 0.75, 0.55), IDs.I.FLASK)

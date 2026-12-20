@@ -61,6 +61,7 @@ enum Msg {
 	GHOSTS,        ## 0: призраки схем команды — var_to_bytes([{peer, nick, title, anchor, cells}, …]) при изменении (хост → все).
 	GHOST_UP,      ## 2: клиент → хост: свой призрак схемы — var_to_bytes({title, anchor, cells}); {} — убран.
 	FRIENDS,       ## 2: друзья хозяйства (Ф2, #984) — игроку: encode_friends({on, mine, me}) при изменении и раз в 10 с.
+	FAIR,          ## 2: хост → участнику ярмарки, таблица и собственное состояние.
 }
 
 ## Типы событий EVENT. Только дописывать в конец.
@@ -1769,8 +1770,10 @@ static func lobby_schema_sample() -> PackedByteArray:
 ## DAILY — у героя клиента случилось задание дня (ADR-023, § 8: труба своего дома, телескоп,
 ## тайник): номер задания u8 в DailyWorld.TASKS — хост сверяет и засчитывает общий счёт.
 ## FRIEND — делить ли хозяйство с котиком (Ф2, #984; NetLapse.set_friend): метка хозяина u16 (tag,
-## Chest.owner_tag его uid — та, что в списке игроков) · вкл u8 (on). Только дописывать в конец.
-enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP, VOYAGE, SKILLS, BAKE, RENT, SETUP, NEURON, FISH, ERRAND, DAILY, FRIEND }
+## Chest.owner_tag его uid — та, что в списке игроков) · вкл u8 (on).
+## FAIR — действие ярмарки u8 (act), номер двора или направление u32 (target).
+## Только дописывать в конец.
+enum InvOp { NONE, MOVE, SPLIT, TAKE_ALL, PUT_ALL, CRAFT, DROP, SELECT, UNLOCK, CLOSE, MARK, TALK, NAP, VOYAGE, SKILLS, BAKE, RENT, SETUP, NEURON, FISH, ERRAND, DAILY, FRIEND, FAIR }
 ## Контейнеры команд: инвентарь героя, открытый сундук, «рука» (окно, по сети не ходит).
 enum Box { INV, CHEST, HAND }
 ## События TECH. Только дописывать в конец.
@@ -1869,6 +1872,9 @@ static func encode_inv_args(op: int, d: Dictionary) -> PackedByteArray:
 			s.put_u8(int(d.get("n", 0)) & 0xFF)
 		InvOp.DAILY:
 			s.put_u8(int(d.get("task", 0)) & 0xFF)
+		InvOp.FAIR:
+			s.put_u8(int(d.get("act", 0)))
+			s.put_u32(int(d.get("target", 0)))
 		InvOp.FRIEND:
 			s.put_u16(int(d.get("tag", 0)) & 0xFFFF)
 			s.put_u8(1 if bool(d.get("on", false)) else 0)
@@ -1888,7 +1894,7 @@ const INV_ARGS_SIZE: Dictionary = {InvOp.MOVE: 12, InvOp.SPLIT: 12, InvOp.TAKE_A
 		InvOp.PUT_ALL: 4, InvOp.CLOSE: 4, InvOp.MARK: 4, InvOp.CRAFT: 3, InvOp.DROP: 9, InvOp.SELECT: 1,
 		InvOp.UNLOCK: 1, InvOp.TALK: 1, InvOp.NAP: 1, InvOp.VOYAGE: 2, InvOp.SKILLS: 2, InvOp.BAKE: 0,
 		InvOp.RENT: 1, InvOp.SETUP: 6, InvOp.NEURON: 6, InvOp.FISH: 0, InvOp.ERRAND: 1, InvOp.DAILY: 1,
-		InvOp.FRIEND: 3}
+		InvOp.FRIEND: 3, InvOp.FAIR: 5}
 
 
 ## {} — неизвестная команда или размер не тот.
@@ -1925,6 +1931,8 @@ static func decode_inv_args(op: int, b: PackedByteArray) -> Dictionary:
 		InvOp.DAILY:
 			# Задание дня (DailyTask): какое задание случилось у героя клиента.
 			return {"task": s.get_u8()}
+		InvOp.FAIR:
+			return {"act": s.get_u8(), "target": s.get_u32()}
 		InvOp.FRIEND:
 			# Друзья хозяйства (NetLapse.set_friend): с кем делить хозяйство и делить ли.
 			return {"tag": s.get_u16(), "on": s.get_u8() != 0}
@@ -1939,6 +1947,19 @@ static func decode_inv_args(op: int, b: PackedByteArray) -> Dictionary:
 			# Окно нейрона (Neuron.net_cmd): клетка, команда (урок, вес, порог, сброс), аргумент.
 			return {"cell": s.get_u32(), "act": s.get_u8(), "arg": s.get_u8()}
 	return {"node": s.get_u8()}
+
+
+# ------------------------------------------------------------------ ЯРМАРКА
+## FAIR. Только хост строит снимок. Клиент проверяет поля перед показом (NeighborFair).
+static func encode_fair(view: Dictionary) -> PackedByteArray:
+	return var_to_bytes(view)
+
+
+static func decode_fair(payload: PackedByteArray) -> Dictionary:
+	if payload.size() > 32768:
+		return {}
+	var decoded: Variant = bytes_to_var(payload)
+	return decoded if decoded is Dictionary else {}
 
 
 # ------------------------------------------------------------------ ДРУЗЬЯ ХОЗЯЙСТВА (Ф2, #984)
@@ -2162,6 +2183,8 @@ static func inv_schema_sample() -> PackedByteArray:
 		encode_inv_args(InvOp.MARK, {"cell": 4242}),
 		encode_inv_args(InvOp.TALK, {"npc": 3}),
 		encode_inv_args(InvOp.NAP, {"npc": 0xFF}),
+		encode_inv_args(InvOp.FAIR, {"act": 4, "target": 123456}),
+		encode_fair({"id": 3, "rows": []}),
 		encode_inv_args(InvOp.FRIEND, {"tag": 0x1234, "on": true}),   # друзья хозяйства (Ф2)
 		encode_chest(cell_idx(Vector2i(320, 90)), CHEST_OPEN, [[9, 99], [0, 0], [255, 65535]]),
 		encode_chest(cell_idx(Vector2i(21, 34)), CHEST_OPEN, [[60, 2, 0x2A12345678], [0, 0]]),   # семечко с памятью (PROTO 126)

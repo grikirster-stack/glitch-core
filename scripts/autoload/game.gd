@@ -201,6 +201,7 @@ func reset_run() -> void:
 	farm = {}
 	rivalry_enabled = false
 	rivalry = FarmRivalry.new()
+	fair = NeighborFair.new()
 	yard_truce = YardTruce.new()
 	farm_led = Farm.led_fresh()
 	farm_stock = Farm.stock_fresh()
@@ -313,6 +314,7 @@ func _process(delta: float) -> void:
 		Fishery.tick(_waters_t * DAY_LENGTH / Balance.PLAY_CYCLE if play_clock() else _waters_t)
 		_waters_t = 0.0
 		Farm.publish()
+		fair.publish()
 		NetLapse.publish_friends()   # друзья хозяйства (Ф2): каждому игроку — его список
 	World.tick_dawn_regrow()
 	DailyTask.tick(delta)   # задание дня (ADR-023, § 7): сверить счёт раз в секунду
@@ -420,6 +422,7 @@ func advance_clock(dt: float, skip_night: bool = false) -> void:
 				dawn_paid[int(h.peer_id)] = FISH_DAWN
 			if gifts_on():
 				h.call("gift_dawn", nights_survived)
+		fair.dawn(day_number, dawn_skipped)
 		farm_said = _farm_shifts()
 	if not dawn_skipped and not on_paper and not Net.is_online() and not creative and not in_mission() \
 			and is_instance_valid(local_player) and (yard_truce.upset or yard_truce.rested or yard_truce.traded):
@@ -2608,6 +2611,8 @@ var farm: Dictionary = {}
 var rivalry_pilot: bool = false
 var rivalry_enabled: bool = false
 var rivalry: FarmRivalry = FarmRivalry.new()
+const NeighborFair = preload("res://scripts/world/neighbor_fair.gd")
+var fair: NeighborFair = NeighborFair.new()
 const YardTruce = preload("res://scripts/world/yard_truce.gd")
 var yard_truce: YardTruce = YardTruce.new()
 ## Клиент: книга рыбок своего хозяйства, как её прислал хост (Msg.FARM; Farm.ledger_of).
@@ -3519,6 +3524,9 @@ func save_state() -> Dictionary:
 	d["workers_waiting"] = workers_waiting.duplicate(true)
 	d["farm"] = farm.duplicate(true)
 	if not Net.is_online():
+		var competition: Dictionary = fair.save_state()
+		if not competition.is_empty():
+			d["neighbor_fair"] = competition
 		if rivalry_enabled:
 			d["rivalry_pond_enabled"] = true
 		var trial: Dictionary = rivalry.save_state()
@@ -3616,6 +3624,9 @@ func load_state(d: Dictionary) -> void:
 	var enrolled: Variant = d.get("rivalry_pond_enabled", false)
 	rivalry_enabled = local_world and enrolled is bool and bool(enrolled)
 	rivalry = FarmRivalry.restore(trial, day_number, rivalry_active())
+	fair = NeighborFair.new()
+	if local_world:
+		fair.restore(d.get("neighbor_fair"))
 	yard_truce = YardTruce.new()
 	if local_world:
 		yard_truce.load_state(d.get("yard_truce_trial"))

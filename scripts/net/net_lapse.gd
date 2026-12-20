@@ -238,23 +238,20 @@ static func cargo_barred(from, to) -> bool:
 	return away(from) and locked_for(from, to)
 
 
-## Чужой ли свой пруд body для рыбака fisher (uid героя, который закидывает удочку, или хозяина
-## удочки с работником): хозяин пруда — другой игрок (Fishery.owner_of), и его сейчас нет в мире.
-## Тогда удочка в этом пруду не ловит — как не берут из запертого сундука. Хозяин в мире — пруд
-## общий, как и его сундуки; дикие озёра и лужа двора ничьи всегда.
+## Зарыбленный пруд на любом хосте доступен хозяину и его друзьям.
+## Ничейные водоёмы и дикие озёра открыты всем.
 static func pond_locked(body: Dictionary, fisher: int) -> bool:
-	if not active():
+	if not forced and not Net.is_host():
 		return false
 	var owner: int = Fishery.owner_of(body)
-	return owner > 0 and not may_take(owner, fisher) and not online(owner)
+	return owner > 0 and not may_take(owner, fisher)
 
 
-## Что сказать рыбаку у пруда хозяина uid, которого нет в мире (Tr.pack: переведёт тот, кто прочтёт).
 static func pond_pack(uid: int) -> String:
 	var who: String = nick_of(uid)
 	if who == "":
-		return Tr.word("Хозяина этого пруда сейчас нет в мире: рыбачить здесь можно, когда он вернётся.")
-	return Tr.pack("Это пруд котика %s, а его сейчас нет в мире: рыбачить здесь можно, когда он вернётся.", [who])
+		return Tr.word("Этот пруд доступен только хозяину и его друзьям.")
+	return Tr.pack("Пруд котика %s доступен только хозяину и его друзьям.", [who])
 
 
 ## Хозяина сундука m нет в мире — сундук заперт для всех, кто сейчас в нём (хозяин бы открыл). Это
