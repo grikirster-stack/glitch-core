@@ -17048,12 +17048,12 @@ msgid "Котик засыпает на ходу! Скорее на лежанк
 msgstr "Kucingmu mengantuk sekali! Cepat ke kasur"
 
 #: scripts/ui/hud.gd
-msgid "Котик устал — пора спать: лежанка [E] или домик"
-msgstr "Kucing lelah — tidur: kasur [E] atau rumah"
+msgid "Котик устал — пора спать · лежанка или домик"
+msgstr "Kucing lelah — tidur · kasur atau rumah"
 
 #: scripts/ui/hud.gd
-msgid "Котик устал — пора спать: лежанка или домик"
-msgstr "Kucing lelah — tidur: kasur atau rumah"
+msgid "Котик устал — пора спать: лежанка [E] или домик"
+msgstr "Kucing lelah — tidur: kasur [E] atau rumah"
 
 #: scripts/ui/hud.gd
 msgid "Котику тут тесно: выберись на простор"
@@ -17555,10 +17555,6 @@ msgid "Тапай по ней"
 msgstr "Ketuk bayangannya"
 
 #: scripts/ui/hud.gd
-msgid "Тапни в сторону врага — бросить звёздочку"
-msgstr "Ketuk ke arah musuh — lempar bintang"
-
-#: scripts/ui/hud.gd
 msgid "Тапни воду — зачерпнуть ведро"
 msgstr "Ketuk air — isi ember"
 
@@ -17591,20 +17587,24 @@ msgid "Тапни по земле — поставить могилку"
 msgstr "Ketuk tanah — pasang makam"
 
 #: scripts/ui/hud.gd
-msgid "Тапни по ночной птице — поймать её сачком"
-msgstr "Ketuk burung malam — tangkap dengan jaring"
-
-#: scripts/ui/hud.gd
 msgid "Тапни призрак: "
 msgstr "Ketuk hantunya: "
+
+#: scripts/ui/hud.gd
+msgid "Тапни птицу — поймать её сачком"
+msgstr "Ketuk burung — tangkap dengan jaring"
 
 #: scripts/ui/hud.gd
 msgid "Тапни свой пруд — выпустить рыбку"
 msgstr "Ketuk kolammu — lepas ikan"
 
 #: scripts/ui/hud.gd
-msgid "Тапни снег — сменить форму: горка, полублок"
-msgstr "Ketuk salju — ganti bentuk: tanjakan, lempeng"
+msgid "Тапни снег — сменить форму · горка, полублок"
+msgstr "Ketuk salju — ganti bentuk · tanjakan, lempeng"
+
+#: scripts/ui/hud.gd
+msgid "Тапни — бросить звёздочку · в сторону врага"
+msgstr "Ketuk — lempar bintang · ke arah musuh"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — бросить мяч дугой: целься прямо в кольцо"

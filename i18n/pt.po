@@ -17065,12 +17065,12 @@ msgid "Котик засыпает на ходу! Скорее на лежанк
 msgstr "O gatinho está dormindo em pé! Rápido para a caminha"
 
 #: scripts/ui/hud.gd
-msgid "Котик устал — пора спать: лежанка [E] или домик"
-msgstr "O gatinho está cansado — hora de dormir: caminha [E] ou casinha"
+msgid "Котик устал — пора спать · лежанка или домик"
+msgstr "O gatinho está cansado — hora de dormir · caminha ou casinha"
 
 #: scripts/ui/hud.gd
-msgid "Котик устал — пора спать: лежанка или домик"
-msgstr "O gatinho está cansado — hora de dormir: caminha ou casinha"
+msgid "Котик устал — пора спать: лежанка [E] или домик"
+msgstr "O gatinho está cansado — hora de dormir: caminha [E] ou casinha"
 
 #: scripts/ui/hud.gd
 msgid "Котику тут тесно: выберись на простор"
@@ -17572,10 +17572,6 @@ msgid "Тапай по ней"
 msgstr "Toque nela várias vezes"
 
 #: scripts/ui/hud.gd
-msgid "Тапни в сторону врага — бросить звёздочку"
-msgstr "Toque na direção do inimigo — jogar a estrelinha"
-
-#: scripts/ui/hud.gd
 msgid "Тапни воду — зачерпнуть ведро"
 msgstr "Toque na água — encher o balde"
 
@@ -17608,20 +17604,24 @@ msgid "Тапни по земле — поставить могилку"
 msgstr "Toque no chão — pôr a tumbinha"
 
 #: scripts/ui/hud.gd
-msgid "Тапни по ночной птице — поймать её сачком"
-msgstr "Toque num pássaro noturno — pegar com a rede"
-
-#: scripts/ui/hud.gd
 msgid "Тапни призрак: "
 msgstr "Toque no fantasma: "
+
+#: scripts/ui/hud.gd
+msgid "Тапни птицу — поймать её сачком"
+msgstr "Toque num pássaro — pegue com a rede"
 
 #: scripts/ui/hud.gd
 msgid "Тапни свой пруд — выпустить рыбку"
 msgstr "Toque no seu laguinho — soltar o peixe"
 
 #: scripts/ui/hud.gd
-msgid "Тапни снег — сменить форму: горка, полублок"
-msgstr "Toque na neve — mudar a forma: rampa, meio-bloco"
+msgid "Тапни снег — сменить форму · горка, полублок"
+msgstr "Toque na neve — mudar a forma · rampa, meio-bloco"
+
+#: scripts/ui/hud.gd
+msgid "Тапни — бросить звёздочку · в сторону врага"
+msgstr "Toque — jogar a estrelinha · na direção do inimigo"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — бросить мяч дугой: целься прямо в кольцо"

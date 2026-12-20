@@ -17065,12 +17065,12 @@ msgid "Котик засыпает на ходу! Скорее на лежанк
 msgstr "Kedi ayakta uyuyor! Hemen kedi yatağına"
 
 #: scripts/ui/hud.gd
-msgid "Котик устал — пора спать: лежанка [E] или домик"
-msgstr "Kedi yoruldu — uyku vakti: kedi yatağı [E] ya da ev"
+msgid "Котик устал — пора спать · лежанка или домик"
+msgstr "Kedi yoruldu — uyku vakti · kedi yatağı ya da ev"
 
 #: scripts/ui/hud.gd
-msgid "Котик устал — пора спать: лежанка или домик"
-msgstr "Kedi yoruldu — uyku vakti: kedi yatağı ya da ev"
+msgid "Котик устал — пора спать: лежанка [E] или домик"
+msgstr "Kedi yoruldu — uyku vakti: kedi yatağı [E] ya da ev"
 
 #: scripts/ui/hud.gd
 msgid "Котику тут тесно: выберись на простор"
@@ -17572,10 +17572,6 @@ msgid "Тапай по ней"
 msgstr "Ona dokun"
 
 #: scripts/ui/hud.gd
-msgid "Тапни в сторону врага — бросить звёздочку"
-msgstr "Düşmana doğru dokun — yıldızı fırlat"
-
-#: scripts/ui/hud.gd
 msgid "Тапни воду — зачерпнуть ведро"
 msgstr "Suya dokun — kovayı doldur"
 
@@ -17608,20 +17604,24 @@ msgid "Тапни по земле — поставить могилку"
 msgstr "Yere dokun — mezarı koy"
 
 #: scripts/ui/hud.gd
-msgid "Тапни по ночной птице — поймать её сачком"
-msgstr "Gece kuşuna dokun — ağla yakala"
-
-#: scripts/ui/hud.gd
 msgid "Тапни призрак: "
 msgstr "Hayalete dokun: "
+
+#: scripts/ui/hud.gd
+msgid "Тапни птицу — поймать её сачком"
+msgstr "Kuşa dokun — ağla yakala"
 
 #: scripts/ui/hud.gd
 msgid "Тапни свой пруд — выпустить рыбку"
 msgstr "Kendi göletine dokun — balığı bırak"
 
 #: scripts/ui/hud.gd
-msgid "Тапни снег — сменить форму: горка, полублок"
-msgstr "Kara dokun — şeklini değiştir: rampa, yarım blok"
+msgid "Тапни снег — сменить форму · горка, полублок"
+msgstr "Kara dokun — şeklini değiştir · rampa, yarım blok"
+
+#: scripts/ui/hud.gd
+msgid "Тапни — бросить звёздочку · в сторону врага"
+msgstr "Dokun — yıldızı fırlat · düşmana doğru"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — бросить мяч дугой: целься прямо в кольцо"

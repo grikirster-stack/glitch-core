@@ -17065,12 +17065,12 @@ msgid "Котик засыпает на ходу! Скорее на лежанк
 msgstr "¡El gatito se duerme de pie! Rápido a una camita"
 
 #: scripts/ui/hud.gd
-msgid "Котик устал — пора спать: лежанка [E] или домик"
-msgstr "Tu gatito está cansado, a dormir: camita [E] o una casa"
+msgid "Котик устал — пора спать · лежанка или домик"
+msgstr "Tu gatito está cansado — a dormir · camita o una casa"
 
 #: scripts/ui/hud.gd
-msgid "Котик устал — пора спать: лежанка или домик"
-msgstr "Tu gatito está cansado, a dormir: camita o una casa"
+msgid "Котик устал — пора спать: лежанка [E] или домик"
+msgstr "Tu gatito está cansado, a dormir: camita [E] o una casa"
 
 #: scripts/ui/hud.gd
 msgid "Котику тут тесно: выберись на простор"
@@ -17572,10 +17572,6 @@ msgid "Тапай по ней"
 msgstr "Tócala una y otra vez"
 
 #: scripts/ui/hud.gd
-msgid "Тапни в сторону врага — бросить звёздочку"
-msgstr "Toca hacia un enemigo — lanzar la estrella"
-
-#: scripts/ui/hud.gd
 msgid "Тапни воду — зачерпнуть ведро"
 msgstr "Toca el agua — llenar el cubo"
 
@@ -17608,20 +17604,24 @@ msgid "Тапни по земле — поставить могилку"
 msgstr "Toca el suelo — poner la tumbita"
 
 #: scripts/ui/hud.gd
-msgid "Тапни по ночной птице — поймать её сачком"
-msgstr "Toca un pájaro nocturno — atraparlo con la red"
-
-#: scripts/ui/hud.gd
 msgid "Тапни призрак: "
 msgstr "Toca el fantasma: "
+
+#: scripts/ui/hud.gd
+msgid "Тапни птицу — поймать её сачком"
+msgstr "Toca un pájaro — atrápalo con la red"
 
 #: scripts/ui/hud.gd
 msgid "Тапни свой пруд — выпустить рыбку"
 msgstr "Toca tu estanque — soltar el pez"
 
 #: scripts/ui/hud.gd
-msgid "Тапни снег — сменить форму: горка, полублок"
-msgstr "Toca la nieve — cambiar su forma: rampa, losa"
+msgid "Тапни снег — сменить форму · горка, полублок"
+msgstr "Toca la nieve — cambiar su forma · rampa, losa"
+
+#: scripts/ui/hud.gd
+msgid "Тапни — бросить звёздочку · в сторону врага"
+msgstr "Toca — lanzar la estrella · hacia un enemigo"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — бросить мяч дугой: целься прямо в кольцо"

@@ -17065,12 +17065,12 @@ msgid "Котик засыпает на ходу! Скорее на лежанк
 msgstr "The kitty is falling asleep! Get to a cat bed"
 
 #: scripts/ui/hud.gd
-msgid "Котик устал — пора спать: лежанка [E] или домик"
-msgstr "Kitty is tired — sleep: cat bed [E] or a house"
+msgid "Котик устал — пора спать · лежанка или домик"
+msgstr "Kitty is tired — sleep · cat bed or a house"
 
 #: scripts/ui/hud.gd
-msgid "Котик устал — пора спать: лежанка или домик"
-msgstr "Kitty is tired — sleep: cat bed or a house"
+msgid "Котик устал — пора спать: лежанка [E] или домик"
+msgstr "Kitty is tired — sleep: cat bed [E] or a house"
 
 #: scripts/ui/hud.gd
 msgid "Котику тут тесно: выберись на простор"
@@ -17572,10 +17572,6 @@ msgid "Тапай по ней"
 msgstr "Tap it"
 
 #: scripts/ui/hud.gd
-msgid "Тапни в сторону врага — бросить звёздочку"
-msgstr "Tap toward an enemy — throw the star"
-
-#: scripts/ui/hud.gd
 msgid "Тапни воду — зачерпнуть ведро"
 msgstr "Tap water — fill the bucket"
 
@@ -17608,20 +17604,24 @@ msgid "Тапни по земле — поставить могилку"
 msgstr "Tap the ground — set the grave down"
 
 #: scripts/ui/hud.gd
-msgid "Тапни по ночной птице — поймать её сачком"
-msgstr "Tap a night bird — catch it with the net"
-
-#: scripts/ui/hud.gd
 msgid "Тапни призрак: "
 msgstr "Tap the ghost: "
+
+#: scripts/ui/hud.gd
+msgid "Тапни птицу — поймать её сачком"
+msgstr "Tap a bird — catch it with the net"
 
 #: scripts/ui/hud.gd
 msgid "Тапни свой пруд — выпустить рыбку"
 msgstr "Tap your pond — let the fish go"
 
 #: scripts/ui/hud.gd
-msgid "Тапни снег — сменить форму: горка, полублок"
-msgstr "Tap snow — change its shape: ramp, slab"
+msgid "Тапни снег — сменить форму · горка, полублок"
+msgstr "Tap snow — change its shape · ramp, slab"
+
+#: scripts/ui/hud.gd
+msgid "Тапни — бросить звёздочку · в сторону врага"
+msgstr "Tap — throw the star · toward an enemy"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — бросить мяч дугой: целься прямо в кольцо"
