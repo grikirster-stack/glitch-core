@@ -121,14 +121,23 @@ func _goats() -> void:
 	# Котик подошёл — «Мее-у!» и коза скачет прочь.
 	var g0: Dictionary = herd.goats[0]
 	await wait_until(func() -> bool: return (g0["hop"] as Dictionary).is_empty(), 2.0)
+	# Пока котик подходит, коза сама не прыгает: в прыжке она его не замечает, а приземлиться могла
+	# дальше пугливого круга — и «Мее-у!» не было (сид 8888). Прыгнуть прочь от котика ей можно.
+	g0["rest"] = 60.0
 	var at: Vector2 = g0["pos"]
 	var c: Vector2i = World.world_to_cell(at + Vector2(0.0, 1.0))
 	var side: int = -1 if int(g0["home"]) > c.x else 1
-	var sx: int = c.x + side * 2
-	var sy: int = MountainGoats.stand_y(sx, c.y)
-	if sy < 0:
-		sy = c.y
-	player.global_position = Vector2(float(sx * World.TILE) + 8.0, float(sy * World.TILE) - 12.0)
+	# Котик встаёт на уступ рядом — в пугливом круге козы: через две клетки уступ бывает ниже,
+	# и котик оказывался в 62 px при круге в 56 (сид 8888).
+	var spot: Vector2 = at + Vector2(float(side) * 24.0, -12.0)
+	for k in [2, 1, -1, -2]:
+		var sx: int = c.x + side * int(k)
+		var sy: int = MountainGoats.stand_y(sx, c.y)
+		var p: Vector2 = Vector2(float(sx * World.TILE) + 8.0, float(sy * World.TILE) - 12.0)
+		if sy >= 0 and p.distance_to(at) < MountainGoats.SHY - 8.0:
+			spot = p
+			break
+	player.global_position = spot
 	player.vel = Vector2.ZERO
 	var bleats0: int = herd.bleats
 	var bleated: bool = await wait_until(func() -> bool: return herd.bleats > bleats0, 3.0)
