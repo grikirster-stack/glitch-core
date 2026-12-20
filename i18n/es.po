@@ -17600,6 +17600,10 @@ msgid "Тапни опору с канатом — повесить гондол
 msgstr "Toca un poste con cable — colgar la góndola"
 
 #: scripts/ui/hud.gd
+msgid "Тапни по земле — посадить семечко"
+msgstr "Toca el suelo — planta la semilla"
+
+#: scripts/ui/hud.gd
 msgid "Тапни по земле — поставить могилку"
 msgstr "Toca el suelo — poner la tumbita"
 
@@ -17670,6 +17674,10 @@ msgstr "Toca — beber la poción · botarás como una pelota"
 #: scripts/ui/hud.gd
 msgid "Тапни — выпить зелье · почуешь руду сквозь камень"
 msgstr "Toca — beber la poción · olerás el mineral a través de la piedra"
+
+#: scripts/ui/hud.gd
+msgid "Тапни — съесть"
+msgstr "Toca — comer"
 
 #: scripts/ui/hud.gd
 msgid "Трос: [E] по опоре — натянуть канат к ближайшей опоре"

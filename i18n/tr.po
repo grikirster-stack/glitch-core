@@ -17600,6 +17600,10 @@ msgid "Тапни опору с канатом — повесить гондол
 msgstr "Halatlı direğe dokun — gondolu as"
 
 #: scripts/ui/hud.gd
+msgid "Тапни по земле — посадить семечко"
+msgstr "Toprağa dokun — tohumu ek"
+
+#: scripts/ui/hud.gd
 msgid "Тапни по земле — поставить могилку"
 msgstr "Yere dokun — mezarı koy"
 
@@ -17670,6 +17674,10 @@ msgstr "Dokun — iksiri iç · top gibi zıplarsın"
 #: scripts/ui/hud.gd
 msgid "Тапни — выпить зелье · почуешь руду сквозь камень"
 msgstr "Dokun — iksiri iç · cevheri taşın ardından sezersin"
+
+#: scripts/ui/hud.gd
+msgid "Тапни — съесть"
+msgstr "Dokun — ye"
 
 #: scripts/ui/hud.gd
 msgid "Трос: [E] по опоре — натянуть канат к ближайшей опоре"
