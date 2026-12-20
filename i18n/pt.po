@@ -12508,6 +12508,12 @@ msgstr "Ponha um baú perto da plataforma: o foguete pega os pacotes dele."
 msgid "Поставь рядом сундук для посылок"
 msgstr "Ponha um baú para pacotes ao lado"
 
+msgid "Почтовый ящик полон. Забери рыбок или освободи место в копилке рядом."
+msgstr "A caixa de correio está cheia. Recolha os peixes ou libere espaço no cofrinho próximo."
+
+msgid "ящик полон: забери рыбок или освободи копилку"
+msgstr "caixa de correio cheia: recolha os peixes ou libere espaço no cofrinho"
+
 #: scripts/machines/mail_pad.gd
 msgid "Почтовая ракета вернулась: %s."
 msgstr "O foguete do correio voltou: %s."

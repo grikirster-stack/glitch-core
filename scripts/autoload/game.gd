@@ -2479,7 +2479,7 @@ func restore_cash(saved: Variant) -> void:
 					break
 			if outstanding > 0 and farm.has(uid) and farm[uid].has("mail"):
 				var st: Dictionary = Mail.state(uid)
-				for part in ["till", "due"]:
+				for part in ["till", "waiting", "barter_waiting", "due"]:
 					var used: int = mini(outstanding, int(st[part]))
 					st[part] = int(st[part]) - used
 					outstanding -= used

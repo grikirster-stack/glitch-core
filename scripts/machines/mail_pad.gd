@@ -193,6 +193,8 @@ func _refresh() -> void:
 	else:
 		why = Why.READY if not chests.is_empty() else Why.NO_CHEST
 		if int(st["day"]) != Game.day_number and not Game.is_night():
+			if int(st["till"]) > 0:
+				_to_pail(st)   # сначала освободить ящик, если в копилках есть место
 			var res: Dictionary = Mail.dawn(owner_uid, Game.day_number, chests)
 			_dawn(res)
 			for m in res["chests"]:
@@ -334,6 +336,8 @@ static func dawn_text(res: Dictionary) -> String:
 		for b in first:
 			names.append(Tr.word(Biomes.name_of(String(b))))
 		said.append(Tr.pack("Первая посылка: %s! Новая отметка в книге товаров.", [Tr.join(names)]))
+	if String(res["why"]) == "full" or (int(res["back"]) >= 0 and int(res.get("waiting", 0)) > 0):
+		said.append(Tr.pack("Почтовый ящик полон. Забери рыбок или освободи место в копилке рядом."))
 	if String(res["why"]) == "fuel":
 		said.append(Tr.pack("Ракета не улетела: на старт нужно %d угля в сундуке у площадки.", [Balance.MAIL_FUEL]))
 	return Tr.join(said, " ") if not said.is_empty() else ""
@@ -374,9 +378,12 @@ func _fly(up: bool) -> void:
 ## Рыбки из почтового ящика — в казну хозяина (из неё платят работникам): площадка стоит в
 ## зоне его копилки — рыбки ложатся в неё, а полна — в другую его копилку (FishPail.bank).
 func _to_pail(st: Dictionary) -> void:
-	if int(st["till"]) <= 0 or owner_uid < 0:
+	if owner_uid < 0:
 		return
-	st["till"] = int(st["till"]) - FishPail.bank(FishPail.zone_of(cell, owner_uid), owner_uid, int(st["till"]), true)
+	var held: int = int(st["till"])
+	if held > 0:
+		st["till"] = held - FishPail.bank(FishPail.zone_of(cell, owner_uid), owner_uid, held, true)
+	Mail.settle_till(owner_uid, st)
 
 
 # ------------------------------------------------------------------ ИГРОК
@@ -390,12 +397,16 @@ func interact(p) -> void:
 		p.tell(status_line(), Color(0.85, 0.9, 1.0))
 		return
 	var st: Dictionary = Mail.state(owner_uid)
-	if int(st["till"]) > 0 and is_owner(p):
+	var owns_pad: bool = is_owner(p)
+	if owns_pad:
+		Mail.settle_till(owner_uid, st)
+	if owns_pad and int(st["till"]) > 0:
 		var n: int = int(st["till"])
 		if not Game.cash_out(p, n, "mail_%d" % owner_uid):
 			return
 		st["till"] = 0
-		till = 0
+		Mail.settle_till(owner_uid, st)
+		till = int(st["till"])
 		_sound("coin", -8.0, 1.1)
 		p.tell(Tr.pack("Из почтового ящика — в кошелёк: %s.", [FishPail.fishes_word(n)]), Color(0.75, 1.0, 0.7))
 		queue_redraw()
@@ -506,8 +517,7 @@ func _on_destroyed() -> void:
 		var st: Dictionary = Mail.state(owner_uid)
 		if int(st["till"]) > 0 and st.get("cell") == cell:
 			var h: Node2D = _owner_hero()
-			if h != null:
-				Game.cash_out(h, int(st["till"]), "mail_%d" % owner_uid)
+			if h != null and Game.cash_out(h, int(st["till"]), "mail_%d" % owner_uid):
 				st["till"] = 0
 	super()
 

@@ -12495,6 +12495,12 @@ msgstr "Pasang peti di samping landasan: roket mengambil paket dari situ."
 msgid "Поставь рядом сундук для посылок"
 msgstr "Pasang peti untuk paket di dekatnya"
 
+msgid "Почтовый ящик полон. Забери рыбок или освободи место в копилке рядом."
+msgstr "Kotak pos penuh. Ambil ikannya atau kosongkan ruang di celengan terdekat."
+
+msgid "ящик полон: забери рыбок или освободи копилку"
+msgstr "kotak pos penuh: ambil ikan atau kosongkan celengan"
+
 #: scripts/machines/mail_pad.gd
 msgid "Почтовая ракета вернулась: %s."
 msgstr "Roket pos kembali: %s."

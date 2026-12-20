@@ -550,7 +550,8 @@ func run() -> void:
 	st["day"] = Game.day_number - 1
 	Mail.dawn(uid, Game.day_number, [])
 	Mail.dawn(uid, Game.day_number, [])
-	ok("почта учитывает место в кассе ровно один раз", Game.fair.view(player)["cash"][2] == 3)
+	ok("почта учитывает место в кассе ровно один раз", Game.fair.view(player)["cash"][2] == 3
+			and int(st["waiting"]) == 3)
 	Game.fair.record(uid, "fish", 6)
 	Game.fair.record(uid, "stall", 4)
 	Farm.note(uid, "pay", 2)
@@ -569,8 +570,15 @@ func run() -> void:
 	Game.fair.dawn(Game.day_number)
 	_dawn(true)
 	ok("повторный и пропущенный рассвет не меняют счёт", Game.fair.view(player).get("history") == [39])
+	st = Mail.state(uid)
+	st["till"] -= 3
+	Mail.settle_till(uid, st)
+	Mail.settle_till(uid, st)
+	ok("оставшиеся рыбки почты идут только в новую смену и только один раз",
+			Game.fair.view(player)["history"] == [39] and Game.fair.view(player)["cash"][2] == 3
+			and int(st["till"]) == Balance.MAIL_TILL and int(st["waiting"]) == 0)
 	Game.fair.record(uid, "fish", 6)
-	Game.fair.record(uid, "mail", 6)
+	Game.fair.record(uid, "mail", 3)
 	_dawn()
 	me = Game.fair.view(player)
 	ok("победа 2–0, флажок и открытый обмен", me.get("result") == Fair.Result.WON and me["flags"] == 1 and _act(Fair.Act.TRADE))

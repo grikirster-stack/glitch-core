@@ -83,6 +83,24 @@ func _mail(cell: Vector2i) -> void:
 	ok("вклад и выручка погашены", box != null and box.fish == 0 and box.mail_fish == 0)
 	ok("загрузка до перевода", Save.apply(prior.duplicate(true)))
 	ok("те же деньги в ящике не появятся", int(Mail.state(uid)["till"]) == 0 and Game.wallet() == before + 28)
+	pad = World.machines.get(cell) as MailPad
+	st = Mail.state(uid)
+	st["till"] = Balance.MAIL_TILL
+	st["waiting"] = 5
+	st["barter_waiting"] = 3
+	var full: Dictionary = Save.gather()
+	pad._refresh()
+	pad.interact(player)
+	pad.interact(player)
+	var paid: int = before + 28 + Balance.MAIL_TILL + 8
+	ok("выдан полный ящик и обе отложенные выплаты", Game.wallet() == paid)
+	ok("вернули копию полной почты", Save.apply(full.duplicate(true)))
+	pad = World.machines.get(cell) as MailPad
+	pad._refresh()
+	pad.interact(player)
+	st = Mail.state(uid)
+	ok("откат не возвращает уже выданные излишки", Game.wallet() == paid and int(st["till"]) == 0
+			and int(st["waiting"]) == 0 and int(st["barter_waiting"]) == 0)
 
 
 func _night() -> void:

@@ -40,6 +40,7 @@ func run() -> void:
 	await _first_day()
 	await _flight()
 	await _fuel_and_till()
+	await _full_cashbox()
 	await _owners()
 	await _many_chests()
 	await _potions()
@@ -333,6 +334,70 @@ func _fuel_and_till() -> void:
 	ok("в сундуке пусто — ракета стоит и хозяина не дёргает", not bool(_mail()["away"]) and not told)
 	pail.fish = 0
 	remove_machine(pail.cell)
+
+
+func _full_cashbox() -> void:
+	var pad: MailPad = _pad()
+	var chest: Chest = _chest()
+	var st: Dictionary = _mail()
+	var kept: Dictionary = st.duplicate(true)
+	var opening: int = Balance.MAIL_TILL - 2
+	var payment: int = 7
+	var barter: int = 3
+	var orders: Array = [[Biomes.SNOW, IDs.I.LOG, 30, 4]]
+	st["away"] = true
+	st["due"] = payment
+	st["from"] = [Biomes.SNOW]
+	st["orders"] = orders
+	st["till"] = opening
+	chest.receive_item(IDs.I.LOG, 30)
+	chest.receive_item(IDs.I.COAL, Balance.MAIL_FUEL)
+	await _dawn()
+	ok("при полной кассе новый рейс не тратит груз и уголь", not st["away"]
+			and chest_count(chest, IDs.I.LOG) == 30 and chest_count(chest, IDs.I.COAL) == Balance.MAIL_FUEL)
+	ok("из семи рыбок две сразу в ящике, пять ждут места", st["till"] == Balance.MAIL_TILL
+			and st.get("waiting", 0) == 5 and Farm.ledger_of(player)["now"][Farm.LED_MAIL] == 2,
+			"в ящике %d, ждут %d" % [st["till"], st.get("waiting", 0)])
+	Mail.receive_back(_uid, "Поляна", [], barter)
+	var saved: Dictionary = Save.decode(Save.encode(Save.gather()))
+	var loaded: Dictionary = Farm.clean(saved["game"]["farm"][_uid])["mail"]
+	ok("в сохранении ждут и плата ракеты, и доплата соседа", loaded.get("waiting", 0) == 5
+			and loaded.get("barter_waiting", 0) == barter and loaded["till"] == Balance.MAIL_TILL)
+	ok("игрок видит причину остановки и что делать", note_has("Почтовый ящик полон")
+			and String(FarmBoard._mail(pad)["rows"][0]["text"]).contains("ящик полон"))
+	Game.fish_in_scenario = true
+	var wallet: int = Profile.read_fish()
+	pad.interact(player)
+	ok("после выдачи в ящик сразу поступает остаток, доплата не меняет выручку ракеты",
+			Profile.read_fish() - wallet == Balance.MAIL_TILL and pad.till == 8
+			and Farm.ledger_of(player)["now"][Farm.LED_MAIL] == payment)
+	pad.interact(player)
+	pad._refresh()
+	ok("всё заработанное получено один раз", Profile.read_fish() - wallet == opening + payment + barter
+			and st["till"] == 0 and st.get("waiting", 0) == 0 and st.get("barter_waiting", 0) == 0,
+			"получено %d из %d" % [Profile.read_fish() - wallet, opening + payment + barter])
+	Game.fish_in_scenario = false
+	st["orders"] = orders
+	await _dawn()
+	ok("после освобождения места ближайший готовый рейс снова увозит заказ", st["away"] and chest.is_empty())
+	# На рассвете рядом есть место в казне: полный ящик не останавливает рабочую цепочку.
+	var pail: FishPail = _place("Pail", 4) as FishPail
+	st["orders"] = orders
+	st["till"] = Balance.MAIL_TILL
+	st["away"] = false
+	st["due"] = 0
+	st["from"] = []
+	chest.receive_item(IDs.I.LOG, 30)
+	chest.receive_item(IDs.I.COAL, Balance.MAIL_FUEL)
+	await _dawn()
+	ok("копилка освободила полный ящик и ракета не пропустила рейс", pail.fish > 0
+			and st["till"] + pail.fish == Balance.MAIL_TILL and st["away"] and chest.is_empty())
+	pail.fish = 0
+	remove_machine(pail.cell)
+	_empty(chest)
+	kept["day"] = Game.day_number
+	Farm.state(_uid)["mail"] = kept
+	pad._refresh()
 
 
 func _owners() -> void:

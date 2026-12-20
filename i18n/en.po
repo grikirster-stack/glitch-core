@@ -12508,6 +12508,12 @@ msgstr "Place a chest next to the pad: the rocket takes parcels from it."
 msgid "Поставь рядом сундук для посылок"
 msgstr "Place a chest for parcels nearby"
 
+msgid "Почтовый ящик полон. Забери рыбок или освободи место в копилке рядом."
+msgstr "Mailbox is full. Collect the fish or make room in the nearby fish bank."
+
+msgid "ящик полон: забери рыбок или освободи копилку"
+msgstr "mailbox is full: collect the fish or make room in the fish bank"
+
 #: scripts/machines/mail_pad.gd
 msgid "Почтовая ракета вернулась: %s."
 msgstr "The mail rocket is back: %s."

@@ -1231,6 +1231,9 @@ static func _mail(pad: MailPad) -> Dictionary:
 	elif pad.away:
 		text = Tr.s("в пути: вернётся на рассвете с рыбками и письмом")
 		mark = Mark.OK
+	elif pad.till >= Balance.MAIL_TILL:
+		text = Tr.s("ящик полон: забери рыбок или освободи копилку")
+		mark = Mark.ASK
 	elif ready > 0:
 		text = Tr.s("улетит на рассвете: готово заказов %d из %d") % [ready, pad.orders.size()]
 		mark = Mark.OK
