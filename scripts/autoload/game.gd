@@ -3653,6 +3653,7 @@ func load_state(d: Dictionary) -> void:
 	rivalry = FarmRivalry.restore(trial, day_number, rivalry_active())
 	fair = NeighborFair.new()
 	fair.sites.restore(d.get("fair_sites"))
+	fair.show_flags(d.get("fair_flags", {}))
 	fair.restore(d.get("neighbor_fair" if local_world else "network_fair"))
 	yard_truce = YardTruce.new()
 	if local_world:
