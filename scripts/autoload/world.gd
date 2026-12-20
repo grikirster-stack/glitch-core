@@ -4257,8 +4257,9 @@ func _regrow_shuffle(pool: Array[int], rng: RandomNumberGenerator) -> void:
 		pool[j] = tmp
 
 
-## Ставит тайл и обновляет визуализацию.
-func set_tile(x: int, y: int, id: int) -> void:
+## Ставит тайл и обновляет мир. Широкая воронка откладывает повторяющиеся обновления
+## рисунка и устройств до конца пачки (clear_blast_cells).
+func set_tile(x: int, y: int, id: int, deferred: bool = false) -> void:
 	if x < 0 or x >= W or y < 0 or y >= H:
 		return
 	var idx: int = y * W + x
@@ -4270,7 +4271,8 @@ func set_tile(x: int, y: int, id: int) -> void:
 				lava[idx] = LAVA_MAX
 		else:
 			lava[idx] = 0
-		_lava_mark_around(x, y)
+		if not deferred:
+			_lava_mark_around(x, y)
 	# Лава стала твёрдой клеткой — остыла от воды или в неё поставили блок: пар и «пш-ш».
 	if old == IDs.T.LAVA and DB.tile_solid(id):
 		lava_hiss(Vector2i(x, y))
@@ -4290,12 +4292,13 @@ func set_tile(x: int, y: int, id: int) -> void:
 	if id == IDs.T.WATER or old == IDs.T.WATER or _water_px[idx] != 0:
 		_water_dirty(x, y)
 	# Вода рядом с изменившейся клеткой могла потечь или притечь.
-	_fluid_mark_cell(x, y)
-	_fluid_mark_cell(x - 1, y)
-	_fluid_mark_cell(x + 1, y)
-	_fluid_mark_cell(x, y - 1)
-	_fluid_mark_cell(x, y + 1)
-	if tilemap:
+	if not deferred:
+		_fluid_mark_cell(x, y)
+		_fluid_mark_cell(x - 1, y)
+		_fluid_mark_cell(x + 1, y)
+		_fluid_mark_cell(x, y - 1)
+		_fluid_mark_cell(x, y + 1)
+	if tilemap and not deferred:
 		_set_cell_visual(x, y, id, old)
 	# Стройка в небе (выше рельефа генерации): миникарта дорисует её по этому списку.
 	# Только смена твёрдости: вода, текущая над рельефом, список не забивает.
@@ -4309,11 +4312,11 @@ func set_tile(x: int, y: int, id: int) -> void:
 	_update_astar(x, y)
 	_update_lights_around(x, y)
 	_defense_on_set_tile(Vector2i(x, y), id)
-	if beams != null and old != id:
+	if beams != null and old != id and not deferred:
 		beams.mark_dirty()
 	# Обшивка — фон, не стена. Смена тайла её не сносит: луч и коллизия её не читают.
 	# Коллектор кэширует «пусто до неба» раз в 0,5 с. Столбец изменился — сразу.
-	if old != id:
+	if old != id and not deferred:
 		_note_collector_column(x)
 		# Клетка рисунка Большого дерева (#1471): двор — сразу заново; ушёл или вернулся Пушок —
 		# строкой.
@@ -4321,6 +4324,56 @@ func set_tile(x: int, y: int, id: int) -> void:
 			_yard_cell_changed()
 	if _net_track:   # СЕТЬ (ADR-002): клетка — в батч хоста
 		_net_mark_tile(idx)
+
+
+## Разом выбить уже проверенные клетки широкой воронки. Физические тайлы, свет, AStar,
+## вода и лава обновляются как при копке; рисунок края и устройства — один раз по итогу.
+func clear_blast_cells(cells: Array[Vector2i]) -> void:
+	if cells.is_empty():
+		return
+	var columns: Dictionary[int, Vector2i] = {}
+	var paints: bool = tilemap != null and not blind
+	var yard: Rect2i = yard_area()
+	var touched_yard: bool = false
+	for c in cells:
+		set_tile(c.x, c.y, IDs.T.AIR, true)
+		if paints:
+			tilemap.erase_cell(c)
+		var span: Vector2i = columns.get(c.x, Vector2i(c.y, c.y))
+		columns[c.x] = Vector2i(mini(c.y, span.x), maxi(c.y, span.y))
+		touched_yard = touched_yard or yard.has_point(c)
+	# Жидкости получают очередь на краю, а не десятки тысяч отметок в пустой середине.
+	# Вода-плёнка может быть ещё тайлом AIR: смотрим на её уровень, не только на тайл.
+	var border: Dictionary[Vector2i, bool] = {}
+	var has_fluid: bool = fluid.size() == W * H
+	var has_lava: bool = lava.size() == W * H
+	var directions: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+	for c in cells:
+		for d in directions:
+			var near: Vector2i = c + d
+			if not in_bounds(near.x, near.y):
+				continue
+			var idx: int = near.y * W + near.x
+			var tid: int = tiles[idx]
+			if has_fluid and fluid[idx] > 0:
+				_fluid_mark(idx)
+			if has_lava and tid == IDs.T.LAVA:
+				_lava_mark(idx)
+			if paints and tid != IDs.T.AIR:
+				border[near] = true
+	for near in border:
+		_refresh_cell(near.x, near.y)
+	if decor != null:
+		for x in columns:
+			var span: Vector2i = columns[x]
+			decor.on_column_cells(x, span.x, span.y)
+	if beams != null:
+		beams.mark_dirty()
+	for m in machines.values():
+		if is_instance_valid(m) and columns.has(m.cell.x) and m.has_method("note_column"):
+			m.note_column(m.cell.x)
+	if touched_yard:
+		_yard_cell_changed()
 
 
 ## Столбец x изменился: коллекторы в нём пересчитывают небо, не ждут 0,5 с.

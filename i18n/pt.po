@@ -7574,8 +7574,8 @@ msgid "Зуб, что грызёт камень. Надень на червя (E
 msgstr "Um dente que rói pedra. Equipe a minhoca (E na toca): ela trará minério de ferro"
 
 #: scripts/core/item_notes.gd
-msgid "Из воронки ничего не падает, зато край оплавится: песок станет стеклом"
-msgstr "Da cratera não cai nada, mas a borda derrete: a areia vira vidro"
+msgid "Из воронки ничего не падает, но на оплавленном краю остаются находки"
+msgstr "Nada cai da cratera, mas dá para achar tesouros na borda derretida"
 
 #: scripts/core/item_notes.gd
 msgid "Из двух — железный слиток: металл покрепче меди"
@@ -11273,6 +11273,10 @@ msgstr "acumular"
 #: scripts/machines/accumulator.gd
 msgid "отдавать"
 msgstr "soltar"
+
+#: scripts/machines/atom_bomb.gd
+msgid "Осторожно: воронка до %d клеток. Взрыв через %d с."
+msgstr "Cuidado: cratera com até %d blocos de largura. Explode em %d s."
 
 #: scripts/machines/atom_bomb.gd
 msgid "Фитиль горит! Беги подальше: взрыв через %d с."

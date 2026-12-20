@@ -7567,8 +7567,8 @@ msgid "Зуб, что грызёт камень. Надень на червя (E
 msgstr "Gigi pengunyah batu. Pasang di cacing (E di liang) — ia akan membawa bijih besi"
 
 #: scripts/core/item_notes.gd
-msgid "Из воронки ничего не падает, зато край оплавится: песок станет стеклом"
-msgstr "Tak ada yang jatuh dari kawah, tapi tepinya meleleh: pasir menjadi kaca"
+msgid "Из воронки ничего не падает, но на оплавленном краю остаются находки"
+msgstr "Tak ada yang jatuh dari kawah, tetapi ada temuan di tepinya yang meleleh"
 
 #: scripts/core/item_notes.gd
 msgid "Из двух — железный слиток: металл покрепче меди"
@@ -11261,6 +11261,10 @@ msgstr "simpan"
 #: scripts/machines/accumulator.gd
 msgid "отдавать"
 msgstr "lepas"
+
+#: scripts/machines/atom_bomb.gd
+msgid "Осторожно: воронка до %d клеток. Взрыв через %d с."
+msgstr "Awas: kawah selebar hingga %d petak. Meledak dalam %d dtk."
 
 #: scripts/machines/atom_bomb.gd
 msgid "Фитиль горит! Беги подальше: взрыв через %d с."

@@ -1,12 +1,14 @@
 class_name AtomBomb
 extends Dynamite
 ## Атомная бомба (docs/adr/0035-blast.md, #1527): тот же заряд с фитилём, что динамит, но круг
-## взрыва большой (Balance.BOMB_RADIUS), из воронки ничего не падает, а её край оплавляется
+## взрыва больше в своём мире, из воронки ничего не падает, а её край оплавляется
 ## (Blast.aftermath): песок — в стекло, на дне — атомное стекло, в породе — кристаллы глитча и
 ## обсидиан. Никого не ранит и не ломает постройки, как и динамит.
 
 const C_CORE: Color = Color("#7FE6D2")
 const C_CORE_HI: Color = Color("#E8FFF8")
+## Уже горящий заряд из прежнего сохранения не расширяет воронку неожиданно.
+var _small_fuse: bool = false
 
 
 func _init() -> void:
@@ -15,7 +17,7 @@ func _init() -> void:
 
 
 func radius() -> int:
-	return Balance.BOMB_RADIUS
+	return Balance.BOMB_RADIUS if _small_fuse else Blast.bomb_radius()
 
 
 func fuse_time() -> float:
@@ -27,7 +29,27 @@ func atomic() -> bool:
 
 
 func lit_note() -> String:
+	if radius() == Balance.BOMB_WIDE_RADIUS:
+		return Tr.pack("Осторожно: воронка до %d клеток. Взрыв через %d с.", [radius() * 2 + 1, int(fuse_time())])
 	return Tr.pack("Фитиль горит! Беги подальше: взрыв через %d с.", [int(fuse_time())])
+
+
+func snuff() -> void:
+	super()
+	if Net.is_authority():
+		_small_fuse = false
+
+
+func save_state() -> Dictionary:
+	var data: Dictionary = super()
+	if lit() and radius() == Balance.BOMB_WIDE_RADIUS:
+		data["wide_fuse"] = true
+	return data
+
+
+func load_state(data: Dictionary) -> void:
+	super(data)
+	_small_fuse = lit() and not bool(data.get("wide_fuse", false))
 
 
 func _draw() -> void:

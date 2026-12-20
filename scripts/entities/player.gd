@@ -6465,7 +6465,7 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 		# Заряд (ADR-035): где взрывать нельзя, там его и не ставят — причина словами.
 		if kind == "Dynamite" or kind == "AtomBomb":
 			var no_blast: String = Blast.refusal_pack(cell,
-					Balance.BOMB_RADIUS if kind == "AtomBomb" else Balance.DYNAMITE_RADIUS, WormPets.uid_of(self))
+					Blast.bomb_radius() if kind == "AtomBomb" else Balance.DYNAMITE_RADIUS, WormPets.uid_of(self))
 			if no_blast != "":
 				if fresh:
 					_notify(no_blast, Blast.NOTE_COLOR, stack.id)

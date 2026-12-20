@@ -1427,13 +1427,14 @@ def main():
             # Самая дорогая порода края, которую берёт взрыв: цена её предмета как сырья.
             rock = max((raw_b[d["tiles"][t]["drop"]] for t in bl["soft_tiles"] if d["tiles"][t]["drop"] in raw_b), default=0.0)
             dyn_ratio[b] = bl["dynamite_drops"] * rock / dyn_price
-            # Находки бомбы: жилы кристалла и обсидиан — сколько положено, остальной край — стекло
-            # (как если бы весь он был песком); атомное стекло — трофей без цены.
+            # Находки бомбы: жилы кристалла и обсидиан — сколько положено, остальной край — стекло.
+            # У широкой воронки свой лимит; атомное стекло — трофей без цены.
             crystal = vals[b].get(d["tiles"]["CRYSTAL_ORE"]["drop"], dig(d["tiles"]["CRYSTAL_ORE"]["hard"]))
             obsidian = vals[b].get(d["tiles"]["OBSIDIAN"]["drop"], dig(d["tiles"]["OBSIDIAN"]["hard"]))
             glass = vals[b].get(d["tiles"]["GLASS"]["drop"], 0.0)
             rest = bl["bomb_ring"] - bl["trophies"] - bl["crystals"] - bl["obsidian"]
-            finds = bl["crystals"] * crystal + bl["obsidian"] * obsidian + max(0, rest) * glass
+            max_glass = max(0, rest, bl["bomb_wide_glass"])
+            finds = bl["crystals"] * crystal + bl["obsidian"] * obsidian + max_glass * glass
             bomb_ratio[b] = finds / bomb_price
         dyn_home, bomb_home = base.get(dyn_k), base.get(bomb_k)
         if dyn_home and bomb_home and dyn_ratio:
@@ -1442,8 +1443,9 @@ def main():
             top = max(others, key=others.get)
             w(f"\nВзрывы: {name(dyn_k)} — {fmt(dyn_home)} работы, круг {bl['dynamite_cells']} клеток, предмет падает с каждой "
               f"{bl['drop_every']}-й выбитой клетки — не больше {bl['dynamite_drops']}. {name(bomb_k)} — {fmt(bomb_home)}, воронка "
-              f"{bl['bomb_cells']} клеток без добычи; край воронки — {bl['bomb_ring']} клеток: до {bl['trophies']} клеток «{name(bl['trophy'])}» "
-              f"(трофей, цены нет), до {bl['crystals']} жил кристалла, до {bl['obsidian']} клеток обсидиана, песок — в стекло. Взрыв берёт "
+              f"{bl['bomb_cells']} клеток без добычи в сети, до {bl['bomb_wide_cells']} клеток (ширина {bl['bomb_wide_width']}) в своём мире. "
+              f"Край: до {bl['trophies']} клеток «{name(bl['trophy'])}» (трофей, цены нет), до {bl['crystals']} жил кристалла, "
+              f"до {bl['obsidian']} клеток обсидиана; у большой воронки до {bl['bomb_wide_glass']} клеток стекла из песка. Взрыв берёт "
               f"блоки мягче {bl['hard_max']:g}; постройки, героев и жителей не трогает.\n")
             w("| Метрика | Формула | Цель | Факт | |")
             w("|---|---|---|---|---|")

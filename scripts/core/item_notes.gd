@@ -559,7 +559,7 @@ const HOWTO: Dictionary = {
 	],
 	IDs.I.ATOM_BOMB: [
 		"Поставь и нажми E: фитиль горит {bomb_fuse} с. Беги подальше — воронка шириной {bomb_width} клеток",   # i18n: таблица
-		"Из воронки ничего не падает, зато край оплавится: песок станет стеклом",   # i18n: таблица
+		"Из воронки ничего не падает, но на оплавленном краю остаются находки",   # i18n: таблица
 		"На дне — атомное стекло, в камне по краю — кристаллы и обсидиан. Докопай лапами",   # i18n: таблица
 		"Котиков и постройки взрыв не трогает. У домов котиков фитиль не загорится",   # i18n: таблица
 	],
@@ -831,7 +831,7 @@ static func howto_nums() -> Dictionary:
 		"dyn_width": Balance.DYNAMITE_RADIUS * 2 + 1,
 		"dyn_drop": Balance.DYNAMITE_DROP_EVERY,
 		"bomb_fuse": int(Balance.BOMB_FUSE),
-		"bomb_width": Balance.BOMB_RADIUS * 2 + 1,
+		"bomb_width": Blast.bomb_radius() * 2 + 1,
 		"bomb_trophies": Balance.BOMB_TROPHIES,
 	}
 

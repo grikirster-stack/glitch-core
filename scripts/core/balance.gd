@@ -1324,10 +1324,14 @@ const GEL_GROW: float = 240.0
 
 # ---------------------------------------- Взрывы (docs/adr/0035-blast.md, #1527)
 ## Динамит и атомная бомба — постройки с фитилём (Dynamite, AtomBomb): E или луч поджигает, через
-## *_FUSE секунд взрыв выбивает клетки в круге радиуса *_RADIUS (Blast.disc: 37 и 177 клеток).
+## *_FUSE секунд взрыв выбивает мягкую породу (Blast.disc).
 const DYNAMITE_RADIUS: int = 3
 const DYNAMITE_FUSE: float = 3.0
+## Сетевой заряд не разрастается, чтобы не мешать стройке других игроков.
 const BOMB_RADIUS: int = 7
+## Свой мир: 159 клеток по ширине (из 640), но кратер не прорезает карту до самого дна.
+const BOMB_WIDE_RADIUS: int = 79
+const BOMB_WIDE_DEPTH: int = 28
 const BOMB_FUSE: float = 6.0
 ## Заряд, попавший во взрыв соседа, загорается на столько секунд: ряд хлопает по очереди.
 const BLAST_CHAIN_FUSE: float = 0.4
@@ -1351,10 +1355,12 @@ const BLAST_SOFT_TIME: float = 6.0
 const BLAST_FLEE_REACH: float = 3.0
 const BLAST_FLEE_TIME: float = 8.0
 ## След атомной бомбы (Blast.aftermath): в кольце вокруг воронки — столько клеток атомного стекла
-## на дне, столько жил кристалла глитча и столько обсидиана в камне; песок — в стекло весь.
+## на дне, столько жил кристалла глитча и столько обсидиана в камне. Лимит стекла из песка
+## нужен только для большой воронки, чтобы она не превращалась в фабрику стекла.
 const BOMB_TROPHIES: int = 5
 const BOMB_CRYSTALS: int = 6
 const BOMB_OBSIDIAN: int = 8
+const BOMB_WIDE_GLASS: int = 29
 ## Рецепты (DB): динамит — сера, уголь и кристаллы глитча; бомба — динамит, Радужное ядро,
 ## кристаллы.
 const DYNAMITE_SULFUR: int = 12

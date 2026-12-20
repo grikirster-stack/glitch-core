@@ -12,7 +12,7 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ## Правила «где нельзя», друг хозяйства, срок, луч и цепочка — в одиночном сценарии dynamite.
 
 const WAIT: float = 12.0
-const JOIN_WAIT: float = 100.0
+const JOIN_WAIT: float = 165.0
 const DENIED: String = "Рядом постройки котика Аня: здесь взрывать нельзя."
 ## Площадка: столько клеток влево и вправо от первого заряда.
 const LEFT: int = 6
@@ -22,9 +22,12 @@ const RIGHT: int = 52
 # ------------------------------------------------------------------ ХОСТ
 
 func run_host() -> void:
-	ok("хост + %d клиента вошли" % clients, await wait_players(1 + clients, JOIN_WAIT))
+	var joined: bool = await wait_players(1 + clients, JOIN_WAIT)
+	ok("хост + %d клиента вошли" % clients, joined)
+	if not joined or not await barrier("in", clients, JOIN_WAIT):
+		finish()
+		return
 	ok("прокси клиентов с вводом", await wait_proxies(clients, 20.0))
-	await barrier("in")
 	var p0: Player = hero_of(0)
 	var p1: Player = hero_of(1)
 	var site: Vector2i = _site()
@@ -106,6 +109,7 @@ func run_host() -> void:
 	ok("хост: бомба Бориса вдали от сундука Ани загорелась", why == "" and bomb.lit(), Tr.shown(why))
 	ok("хост: взрыв бомбы", await wait_until(func() -> bool: return Blast.count > n0, 10.0))
 	res = Blast.last
+	ok("хост: бомба не расширяет воронку в сетевой игре", int(res.get("radius", -1)) == Balance.BOMB_RADIUS)
 	var glass: Array = []
 	for c in Blast.ring(b3, Balance.BOMB_RADIUS):
 		if World.get_tile_v(c) == IDs.T.ATOM_GLASS:
@@ -186,7 +190,9 @@ func _apples(chest: Chest) -> int:
 # ------------------------------------------------------------------ КЛИЕНТЫ
 
 func run_client(i: int) -> void:
-	await barrier("in")
+	if not await barrier("in", -1, JOIN_WAIT):
+		finish()
+		return
 	await barrier("built")
 	await wait_until(func() -> bool: return share_get("plan") is Dictionary, WAIT)
 	var plan = share_get("plan")

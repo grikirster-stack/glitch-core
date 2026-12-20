@@ -7574,8 +7574,8 @@ msgid "Зуб, что грызёт камень. Надень на червя (E
 msgstr "Taşı kemiren diş. Solucana tak (yuvada E) — demir cevheri taşır"
 
 #: scripts/core/item_notes.gd
-msgid "Из воронки ничего не падает, зато край оплавится: песок станет стеклом"
-msgstr "Kraterden hiçbir şey düşmez ama kenarı erir: kum cama dönüşür"
+msgid "Из воронки ничего не падает, но на оплавленном краю остаются находки"
+msgstr "Kraterden eşya düşmez ama erimiş kenarında değerli şeyler bulunabilir"
 
 #: scripts/core/item_notes.gd
 msgid "Из двух — железный слиток: металл покрепче меди"
@@ -11273,6 +11273,10 @@ msgstr "biriktir"
 #: scripts/machines/accumulator.gd
 msgid "отдавать"
 msgstr "ver"
+
+#: scripts/machines/atom_bomb.gd
+msgid "Осторожно: воронка до %d клеток. Взрыв через %d с."
+msgstr "Dikkat: krater %d blok genişliğe ulaşabilir. Patlamaya %d sn."
 
 #: scripts/machines/atom_bomb.gd
 msgid "Фитиль горит! Беги подальше: взрыв через %d с."

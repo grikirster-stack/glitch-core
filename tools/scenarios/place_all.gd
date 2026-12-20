@@ -529,7 +529,7 @@ func _find_field() -> Vector2i:
 			if x < 12 or x >= World.W - 12:
 				continue
 			var c: Vector2i = Vector2i(x, mini(World.surface[x] + 14, World.H - 10))
-			if Blast.refusal_pack(c, Balance.BOMB_RADIUS, 0) == "":
+			if Blast.refusal_pack(c, Blast.bomb_radius(), 0) == "":
 				return c
 	ok("есть место в стороне от домов, где заряды ставятся", false)
 	return Vector2i(bx + 60, World.H - 10)

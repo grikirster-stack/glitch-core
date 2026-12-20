@@ -7574,8 +7574,8 @@ msgid "Зуб, что грызёт камень. Надень на червя (E
 msgstr "Un diente que mastica piedra. Pónselo a un gusano (E en la madriguera): hierro"
 
 #: scripts/core/item_notes.gd
-msgid "Из воронки ничего не падает, зато край оплавится: песок станет стеклом"
-msgstr "Del cráter no cae nada, pero su borde se funde: la arena se vuelve vidrio"
+msgid "Из воронки ничего не падает, но на оплавленном краю остаются находки"
+msgstr "Del cráter no cae nada, pero puedes encontrar tesoros en el borde fundido"
 
 #: scripts/core/item_notes.gd
 msgid "Из двух — железный слиток: металл покрепче меди"
@@ -11273,6 +11273,10 @@ msgstr "acumular"
 #: scripts/machines/accumulator.gd
 msgid "отдавать"
 msgstr "soltar"
+
+#: scripts/machines/atom_bomb.gd
+msgid "Осторожно: воронка до %d клеток. Взрыв через %d с."
+msgstr "Cuidado: cráter de hasta %d bloques de ancho. Explota en %d s."
 
 #: scripts/machines/atom_bomb.gd
 msgid "Фитиль горит! Беги подальше: взрыв через %d с."
