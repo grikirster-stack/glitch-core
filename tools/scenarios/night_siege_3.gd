@@ -10,6 +10,8 @@ extends "res://tools/scenarios/balance_common.gd"
 
 const SPEED: float = 2.0
 const TARGET_LOST: int = 1
+## Дальше этого от середины базы рою на выдохе делать нечего, px (40 клеток).
+const SWARM_FAR_MAX: float = 640.0
 
 
 func run() -> void:
@@ -24,6 +26,11 @@ func run() -> void:
 	metric("night3_lost", float(res["lost"]), "машин потеряно за ночь 3 без обороны")
 	ok("ночь 3 без обороны: потеряно ≥ %d машины" % TARGET_LOST, int(res["lost"]) >= TARGET_LOST,
 			"%d" % int(res["lost"]))
+	# Вентиль здесь один и у самой базы — дальнего для отхода нет. Рой висит за
+	# краем базы (216 px за крайней горелкой, ~330 px от середины) и возвращается,
+	# а не улетает на край мира (#1610, сид 6006: 300 клеток и ни одной потери).
+	ok("рой на выдохе держится у базы, а не улетает на край мира", float(res["swarm_far"]) < SWARM_FAR_MAX,
+			"%.0f px от середины базы" % float(res["swarm_far"]))
 	finish()
 
 
