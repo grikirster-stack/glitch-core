@@ -23133,6 +23133,26 @@ msgid "Сегодня из сада продано заказов: %d. Выру�
 msgstr "Orchard orders sold today: %d. Fish earned before wages: %d."
 
 #: scripts/world/farm_board.gd
+msgid "Выбрано на завтра"
+msgstr "Next shift: selected"
+
+#: scripts/world/farm_board.gd
+msgid "Выбрать на завтра"
+msgstr "Choose for next shift"
+
+#: scripts/world/farm_board.gd
+msgid "%d очк. · бонус +%d"
+msgstr "%d pts · +%d bonus"
+
+#: scripts/world/farm_board.gd
+msgid "Проба: если завтра повторить выручку и зарплаты."
+msgstr "Trial: same earnings and wages tomorrow."
+
+#: scripts/world/farm_board.gd
+msgid "Для пробы берём прошлые очки и бонус соперника."
+msgstr "Trial uses your rival’s last score and bonus."
+
+#: scripts/world/farm_board.gd
 msgid "Сегодня — %s. Завтра — %s."
 msgstr "Today — %s. Tomorrow — %s."
 
@@ -23155,10 +23175,6 @@ msgstr "Enough to move up now: %d ranking pts if other scores don’t rise."
 #: scripts/world/farm_board.gd
 msgid "Сейчас хватит, если соперник повторит свой результат."
 msgstr "You have enough if your rival repeats their score."
-
-#: scripts/world/farm_board.gd
-msgid "Сменить"
-msgstr "Change"
 
 #: scripts/world/farm_board.gd
 msgid "Снежок: поток %d · покрытие %d · рыбак %d очк."

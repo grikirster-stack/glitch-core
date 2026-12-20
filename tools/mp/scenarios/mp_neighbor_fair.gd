@@ -322,13 +322,15 @@ func _seen(key: String, value: int) -> bool:
 	return await wait_until(func() -> bool: return Game.fair.view(player).get(key, -1) == value, 8.0)
 
 
-func _raid_toggle(journal: JournalPanel, target: int) -> Rect2:
+func _fair_button(journal: JournalPanel, act: int, target: int) -> Rect2:
+	journal.farm_scroll = 0
+	journal.farm_placed()
 	for scroll in range(journal.farm_max_scroll() + 1):
 		journal.farm_scroll = scroll
 		for item in journal.farm_placed():
 			var rect: Rect2 = item["rect"]
 			var action: Dictionary = journal.farm_row_at(rect.get_center()).get("action", {})
-			if action.get("act") == Fair.Act.RAID_MODE and action.get("target") == target:
+			if action.get("act") == act and action.get("target") == target:
 				return rect
 	return Rect2()
 
@@ -363,26 +365,26 @@ func _accept_raid_risk_on_phone() -> void:
 	for lang in Tr.languages():
 		Tr.set_language(lang, false)
 		journal.refresh_board()
-		var rect: Rect2 = _raid_toggle(journal, 1)
+		var rect: Rect2 = _fair_button(journal, Fair.Act.RAID_MODE, 1)
 		fits = fits and rect.size.y >= 44.0 and journal._block("rows").grow(0.5).encloses(rect)
 	ok("в журнале 1600×720, 150 % настройка доступна на всех языках", fits)
 	Tr.set_language(language, false)
 	journal.refresh_board()
-	var button: Rect2 = _raid_toggle(journal, 1)
+	var button: Rect2 = _fair_button(journal, Fair.Act.RAID_MODE, 1)
 	if button.has_area():
 		_tap_journal(journal, button.get_center(), true)
 	ok("смахивание не открывает налёты", InvOps.pending_count() == 0 and Game.fair.view(player)["raid_mode"] == Fair.RaidMode.SAFE)
-	button = _raid_toggle(journal, 1)
+	button = _fair_button(journal, Fair.Act.RAID_MODE, 1)
 	if button.has_area():
 		_tap_journal(journal, button.get_center())
 	ok("только тап включает режим со следующего рассвета", await _seen("raid_mode", Fair.RaidMode.QUEUED))
 	journal.refresh_board()
-	button = _raid_toggle(journal, 0)
+	button = _fair_button(journal, Fair.Act.RAID_MODE, 0)
 	if button.has_area():
 		_tap_journal(journal, button.get_center())
 	ok("гость отменил ещё не вступившее в силу согласие", await _seen("raid_mode", Fair.RaidMode.SAFE))
 	journal.refresh_board()
-	button = _raid_toggle(journal, 1)
+	button = _fair_button(journal, Fair.Act.RAID_MODE, 1)
 	if button.has_area():
 		_tap_journal(journal, button.get_center())
 	ok("гость снова разрешил налёты", await _seen("raid_mode", Fair.RaidMode.QUEUED))
@@ -421,7 +423,20 @@ func run_client(_i: int) -> void:
 	await barrier("joined")
 	await barrier("invited")
 	ok("до согласия только приглашение", await _seen("phase", Fair.Phase.OFFER))
-	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.FOCUS, "target": 1})
+	var journal: JournalPanel = UI.journal
+	journal.open()
+	journal.show_page(JournalPanel.PAGE_FARM)
+	journal.refresh_board()
+	var mail: Rect2 = _fair_button(journal, Fair.Act.FOCUS, 2)
+	if mail.has_area():
+		_tap_journal(journal, mail.get_center())
+	ok("гость одним тапом поменял пруд на почту только на завтра", mail.has_area() and await _seen("next", 2)
+			and Game.fair.view(player)["focus"] == 0)
+	journal.refresh_board()
+	var stall: Rect2 = _fair_button(journal, Fair.Act.FOCUS, 1)
+	if stall.has_area():
+		_tap_journal(journal, stall.get_center())
+	journal.close()
 	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.ACCEPT, "target": 3})
 	ok("принял и выбрал прилавок", await _seen("phase", Fair.Phase.READY) and await _seen("next", 1))
 	await barrier("accepted")

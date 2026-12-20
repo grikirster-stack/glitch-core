@@ -530,6 +530,39 @@ static func _fair_finances(me: Dictionary, focus: Array) -> Array:
 	return rows
 
 
+## Пример при тех же зачисленных выплатах, а не обещание выручки на завтра.
+static func _fair_focus_rows(me: Dictionary, opponent: Dictionary, names: Array) -> Array:
+	var next: int = me["next"]
+	var rows: Array = [_info(Tr.s("Сегодня — %s. Завтра — %s.") % [names[me["focus"]], names[next]])]
+	var cash: Array = me["cash"]
+	var show_trial: bool = me["ready"] and (int(cash[0]) > 0 or int(cash[1]) > 0 or int(cash[2]) > 0)
+	var another_round: bool = me["phase"] == Fair.Phase.READY or (
+			me["phase"] == Fair.Phase.PLAY and int(me["rounds"]) + 1 < Fair.WINDOW)
+	var compare_rival: bool = show_trial and another_round and int(opponent.get("count", 0)) > 0
+	if show_trial:
+		rows.append(_info(Tr.s("Проба: если завтра повторить выручку и зарплаты.")))
+	if compare_rival:
+		rows.append(_info(Tr.s("Для пробы берём прошлые очки и бонус соперника.")))
+	var outcomes := [Tr.s("Поражение"), Tr.s("Ничья"), Tr.s("Победа")]
+	var icons := [IDs.I.WORK_ROD, IDs.I.STALL, IDs.I.MAIL_PAD]
+	for lane in 3:
+		var selected: bool = lane == next
+		var detail: String = Tr.s("Выбрано на завтра") if selected else Tr.s("Выбрать на завтра")
+		if show_trial:
+			var tally: Dictionary = Fair.tally(cash, lane)
+			var score: int = tally["score"]
+			var bonus: int = tally["bonus"]
+			detail = "%s · %s" % [detail, Tr.s("%d очк. · бонус +%d") % [score, bonus]]
+			if compare_rival:
+				var outcome: int = Fair.compare(score, opponent["last"], lane if bonus > 0 else 3, opponent["last_focus"])
+				detail = "%s · %s" % [detail, outcomes[outcome + 1]]
+		var row: Dictionary = _row(icons[lane], names[lane], detail, Mark.OK if selected else Mark.INFO)
+		if not selected:
+			row["action"] = {"act": Fair.Act.FOCUS, "target": lane}
+		rows.append(row)
+	return rows
+
+
 static func _fair_raid_option(mode: int) -> Dictionary:
 	match mode:
 		Fair.RaidMode.QUEUED:
@@ -634,8 +667,7 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 	elif int(me["result"]) != Fair.Result.NONE:
 		var results := ["", Tr.s("Победа"), Tr.s("Поражение"), Tr.s("Ничья"), Tr.s("Мир")]
 		rows.append(_info(Tr.s("%s · победы %d–%d") % [results[me["result"]], me["wins"], me["losses"]]))
-	rows.append(_action(Tr.s("Сменить"), Tr.s("Сегодня — %s. Завтра — %s.") % [focus[me["focus"]], focus[me["next"]]],
-			Fair.Act.FOCUS, (int(me["next"]) + 1) % 3))
+	rows.append_array(_fair_focus_rows(me, opponent, focus))
 	if int(me["focus"]) == 0 and int(cash[0]) < Fair.INCOME_CAP \
 			and (round_hint.is_empty() or int(opponent.get("count", 0)) == 0):
 		rows.append(_rivalry_route(places))
