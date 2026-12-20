@@ -24431,6 +24431,15 @@ msgid "Налёт! Оставайся у копилки 7 секунд."
 msgstr "Saque! Fique junto ao cofrinho por 7 segundos."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Передышка после налёта: копилки под защитой до конца полной смены."
+msgstr "Trégua após o saque: seus cofrinhos estão protegidos até o fim do próximo turno completo."
+
+msgid "Свободных рыбок нет. Запас на зарплаты защищён."
+msgstr "Não há peixes disponíveis. A reserva de salários está protegida."
+
+msgid "Для налёта нужна своя копилка со свободным местом."
+msgstr "Para atacar, precisas de espaço no teu próprio cofrinho."
+
 msgid "Нужна своя копилка со свободным местом."
 msgstr "Você precisa de espaço no seu cofrinho."
 

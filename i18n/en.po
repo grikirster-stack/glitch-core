@@ -24431,6 +24431,15 @@ msgid "Налёт! Оставайся у копилки 7 секунд."
 msgstr "Raiding! Stay by the bank for 7 seconds."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Передышка после налёта: копилки под защитой до конца полной смены."
+msgstr "Raid recovery: your banks are safe until the next full shift ends."
+
+msgid "Свободных рыбок нет. Запас на зарплаты защищён."
+msgstr "No fish to take. The wage reserve is protected."
+
+msgid "Для налёта нужна своя копилка со свободным местом."
+msgstr "You need room in your own piggy bank to raid."
+
 msgid "Нужна своя копилка со свободным местом."
 msgstr "You need room in a bank of your own."
 

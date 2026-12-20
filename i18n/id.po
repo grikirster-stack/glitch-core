@@ -24408,6 +24408,15 @@ msgid "Налёт! Оставайся у копилки 7 секунд."
 msgstr "Serbu! Tetap di dekat celengan selama 7 detik."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Передышка после налёта: копилки под защитой до конца полной смены."
+msgstr "Jeda setelah penjarahan: tabunganmu aman sampai giliran penuh berikutnya usai."
+
+msgid "Свободных рыбок нет. Запас на зарплаты защищён."
+msgstr "Tidak ada ikan yang bisa diambil. Cadangan upah dilindungi."
+
+msgid "Для налёта нужна своя копилка со свободным местом."
+msgstr "Untuk menjarah, sisakan ruang di celenganmu sendiri."
+
 msgid "Нужна своя копилка со свободным местом."
 msgstr "Kamu perlu ruang di celengan sendiri."
 

@@ -24431,6 +24431,15 @@ msgid "Налёт! Оставайся у копилки 7 секунд."
 msgstr "¡Asalto! Quédate junto a la hucha 7 segundos."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Передышка после налёта: копилки под защитой до конца полной смены."
+msgstr "Tregua tras el saqueo: tus huchas están a salvo hasta que termine el próximo turno completo."
+
+msgid "Свободных рыбок нет. Запас на зарплаты защищён."
+msgstr "No quedan peces libres. La reserva para sueldos está protegida."
+
+msgid "Для налёта нужна своя копилка со свободным местом."
+msgstr "Para un asalto, necesitas espacio en tu propia hucha."
+
 msgid "Нужна своя копилка со свободным местом."
 msgstr "Necesitas espacio en tu propia hucha."
 

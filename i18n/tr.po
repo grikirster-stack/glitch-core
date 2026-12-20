@@ -24431,6 +24431,15 @@ msgid "Налёт! Оставайся у копилки 7 секунд."
 msgstr "Baskın! Kumbaranın yanında 7 saniye kal."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Передышка после налёта: копилки под защитой до конца полной смены."
+msgstr "Baskın molası: Bir sonraki tam vardiya bitene dek kumbaraların güvende."
+
+msgid "Свободных рыбок нет. Запас на зарплаты защищён."
+msgstr "Alınabilecek balık yok. Maaşlar için ayrılan pay korunuyor."
+
+msgid "Для налёта нужна своя копилка со свободным местом."
+msgstr "Baskın için kendi kumbaranda boş yer olmalı."
+
 msgid "Нужна своя копилка со свободным местом."
 msgstr "Kendi kumbaranda boş yer olmalı."
 
