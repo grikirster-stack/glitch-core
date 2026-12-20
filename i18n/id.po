@@ -25030,6 +25030,10 @@ msgid "Пока соперник сильнее. Можно отказаться
 msgstr "Untuk sekarang lawanmu lebih kuat. Kamu bisa menolak atau memperkuat kebunmu dulu."
 
 #: scripts/world/farm_board.gd
+msgid "Лучшие дворы ярмарки в других мирах:"
+msgstr "Kebun pekan raya terbaik di dunia lain:"
+
+#: scripts/world/farm_board.gd
 msgid "Вызвать"
 msgstr "Tantang"
 
