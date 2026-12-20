@@ -317,10 +317,16 @@ func siege_night(day: int, speed: float) -> Dictionary:
 	var kills0: int = Game.stats_kills
 	var hits: Dictionary = {}          ## фантом -> ударов по машинам (для лога)
 	var gens_out: int = 0
+	## Дальше всего от середины базы залетал живой рой, px (#1610: без дальнего
+	## вентиля стая на выдохе улетала на край мира и к рассвету не возвращалась).
+	var swarm_far: float = 0.0
+	var mid: Vector2 = World.cell_to_world(Vector2i(bx + 10, row))
 	while clock - t0 < night_len + 2.0 and Game.is_night():
 		for p in get_tree().get_nodes_in_group("phantom"):
 			if is_instance_valid(p):
 				hits[p.get_instance_id()] = int(p.get("machine_hits"))
+				if String(p.get("kind")) == "swarm" and bool(p.get("alive")):
+					swarm_far = maxf(swarm_far, p.global_position.distance_to(mid))
 		await get_tree().process_frame
 	var min_hp: float = INF
 	for m in World.machines.values():
@@ -344,12 +350,12 @@ func siege_night(day: int, speed: float) -> Dictionary:
 	var hit_sum: int = 0
 	for k in hits.keys():
 		hit_sum += int(hits[k])
-	print("  [ночь %d] бюджет %.1f, вышло %s; ударов по машинам %d; машин потеряно %d %s; мин. hp уцелевших %d %%; ТЭЦ погасло %d; убито фантомов %d; смертей героя %d; ночь %.0f с" % [
+	print("  [ночь %d] бюджет %.1f, вышло %s; ударов по машинам %d; машин потеряно %d %s; мин. hp уцелевших %d %%; ТЭЦ погасло %d; убито фантомов %d; смертей героя %d; рой залетал до %.0f px от базы; ночь %.0f с" % [
 			day, Threat.budget, str(kinds), hit_sum, _lost.size(), str(_lost),
 			int(round(min_hp * 100.0)) if min_hp < INF else 0, gens_out,
-			Game.stats_kills - kills0, Game.stats_deaths - deaths0, clock - t0])
+			Game.stats_kills - kills0, Game.stats_deaths - deaths0, swarm_far, clock - t0])
 	return {"lost": _lost.size(), "kinds": kinds, "spawned": Threat.spawned_total - spawned0,
-			"deaths": Game.stats_deaths - deaths0, "min_hp": min_hp}
+			"deaths": Game.stats_deaths - deaths0, "min_hp": min_hp, "swarm_far": swarm_far}
 
 
 # ------------------------------------------------------------------ РЕЦЕПТЫ

@@ -57,6 +57,8 @@ var _forced_flee: float = 0.0
 var _flee_from: Vector2 = Vector2.ZERO
 ## Волна директора, не сирена: удар маяка отход не обрывает.
 var _wave_hold: bool = false
+## Сторона отхода летуна без вентиля (_wave_aim_air): 0 — ещё не выбрана; сброс — с новым отходом.
+var _wave_side: int = 0
 var _hold_frames: int = 0
 ## Передышка по касанию (#333). Порог и длительность — от числа тел
 ## в кольце 112 px. Число фиксируется на входе и держится весь цикл.
@@ -67,6 +69,11 @@ var _hold_frames: int = 0
 const TOUCH_RING: float = 112.0
 const TOUCH_HOLD: float = 10.0
 const TOUCH_AWAY: float = 200.0
+## Летун без вентиля для отхода висит не ближе стольких px от якоря: чуть дальше
+## TOUCH_AWAY, чтобы выдох засчитал «ушёл» (_breath_gone).
+const WAVE_AWAY_AIR: float = 216.0
+## Точка появления ближе стольких px к якорю по X стороны отхода не подсказывает.
+const WAVE_SIDE_MIN: float = 32.0
 const TOUCH_REST: float = 8.0
 const TOUCH_CAP: float = 12.0
 const SOLO_PAUSE: float = 0.0
@@ -1850,7 +1857,34 @@ func _wave_aim() -> Vector2:
 	if loose_d < INF:
 		return loose + Vector2(0.0, 5.0)
 	var sx: float = 1.0 if global_position.x >= origin.x else -1.0
+	if flying:
+		return _wave_aim_air(origin, sx)
 	return global_position + Vector2(need * sx, 0.0)
+
+
+## Отход летуна, когда вентиля дальше 200 px от якоря нет: в ту сторону, откуда он
+## пришёл, на WAVE_AWAY_AIR за ближайшую машину базы или героя — и висеть там до
+## конца отхода. Раньше цель была «ещё 200 px от себя» и уходила вместе с телом:
+## рой летел, пока не упрётся в край мира. На сиде 6006 (night_siege_3: вентиль
+## один и у самой базы) стая за первый выдох улетела на 300 клеток, к следующему
+## подходу не вернулась, и ночь 3 без обороны не стоила базе ни одной машины.
+## Сторона выбирается раз на отход: ближайшая машина посреди базы меняется
+## с каждым шагом, и стая металась бы между соседями. Отсчёт от ближайшей,
+## а не от точки отзыва: отзыв волны считает от релея, и стая повисла бы над
+## горелками. Пеший — как раньше: его держит порода.
+func _wave_aim_air(origin: Vector2, sx: float) -> Vector2:
+	var at: Vector2 = _touch_anchor()
+	if at.is_equal_approx(global_position):
+		at = origin
+	if _wave_side == 0:
+		var home: float = spawn_point.x - at.x
+		if absf(home) >= WAVE_SIDE_MIN:
+			_wave_side = 1 if home > 0.0 else -1
+		else:
+			_wave_side = 1 if sx > 0.0 else -1
+	var side: float = float(_wave_side)
+	var off: float = maxf(WAVE_AWAY_AIR, side * (global_position.x - at.x))
+	return Vector2(at.x + side * off, global_position.y)
 
 
 ## Вентиль достижим пешком: открыт и в радиусе пары клеток есть пол.
@@ -1868,6 +1902,8 @@ func wave_hold(t: float, from: Vector2 = Vector2.ZERO, hold: bool = true) -> voi
 	if net_puppet or not alive:
 		return
 	_forced_flee = maxf(_forced_flee, t)
+	if not _wave_hold:
+		_wave_side = 0
 	_wave_hold = hold
 	if from != Vector2.ZERO:
 		_flee_from = from
