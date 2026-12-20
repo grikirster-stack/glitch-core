@@ -259,10 +259,14 @@ static func preview_image(copy: Dictionary) -> Image:
 			var tiles: PackedByteArray = Marshalls.base64_to_raw(copy["tiles"])
 			const STEP: int = 4
 			var image := Image.create_empty(ceili(float(World.W) / STEP), ceili(float(World.H) / STEP), false, Image.FORMAT_RGB8)
+			var blocks: PackedByteArray = _map_blocks(tiles, STEP)
+			var colors: Dictionary = {}
 			for y in image.get_height():
 				for x in image.get_width():
-					var id: int = tiles[y * STEP * World.W + x * STEP]
-					image.set_pixel(x, y, Color("#769cbc") if id == IDs.T.AIR else DB.tile_color(id))
+					var id: int = blocks[y * image.get_width() + x]
+					if not colors.has(id):
+						colors[id] = Color("#769cbc") if id == IDs.T.AIR else DB.tile_color(id)
+					image.set_pixel(x, y, colors[id])
 			for b in copy["buildings"]:
 				image.set_pixel(floori(float(b[0]) / STEP), floori(float(b[1]) / STEP), Color("#ffc777"))
 			var start: Array = copy["start"]
@@ -294,6 +298,67 @@ static func preview_image(copy: Dictionary) -> Image:
 		if cells[i] > 0:
 			image.set_pixel(i % Atelier.W, floori(float(i) / Atelier.W), Atelier.PALETTE[cells[i]])
 	return image
+
+
+## Мини-карта карты: номер блока для каждой точки — квадрата step × step клеток. Квадрат из одного
+## блока — этот блок. В пёстром — твёрдый блок, которого больше всего (поровну — с меньшим номером):
+## так стенка, мостик или платформа толщиной в клетку видны при любом сдвиге. Раньше точка брала одну
+## угловую клетку, и они пропадали в трёх случаях из четырёх. Твёрдого нет — вода или лава, пусто —
+## небо. Узкий лаз или окно уже квадрата не видны: точка рисуется блоком вокруг них. Счёт — в одном
+## массиве на всю картинку, без словарей: на телефоне превью открывается по нажатию.
+static func _map_blocks(tiles: PackedByteArray, step: int) -> PackedByteArray:
+	var bw: int = ceili(float(World.W) / step)
+	var bh: int = ceili(float(World.H) / step)
+	var out := PackedByteArray()
+	out.resize(bw * bh)
+	var counts := PackedInt32Array()
+	counts.resize(256)
+	var seen := PackedByteArray()
+	for by in bh:
+		var y0: int = by * step
+		var y1: int = mini(y0 + step, World.H)
+		for bx in bw:
+			var x0: int = bx * step
+			var x1: int = mini(x0 + step, World.W)
+			var first: int = tiles[y0 * World.W + x0]
+			var mixed: bool = false
+			for y in range(y0, y1):
+				var row: int = y * World.W
+				for x in range(x0, x1):
+					if tiles[row + x] != first:
+						mixed = true
+						break
+				if mixed:
+					break
+			if not mixed:
+				out[by * bw + bx] = first
+				continue
+			seen.clear()
+			for y in range(y0, y1):
+				var row: int = y * World.W
+				for x in range(x0, x1):
+					var id: int = tiles[row + x]
+					if counts[id] == 0:
+						seen.append(id)
+					counts[id] += 1
+			var solid: int = IDs.T.AIR
+			var solid_n: int = 0
+			var fluid: int = IDs.T.AIR
+			var fluid_n: int = 0
+			for id in seen:
+				var n: int = counts[id]
+				counts[id] = 0
+				if id == IDs.T.AIR:
+					continue
+				if id == IDs.T.WATER or id == IDs.T.LAVA:
+					if n > fluid_n or (n == fluid_n and id < fluid):
+						fluid = id
+						fluid_n = n
+				elif n > solid_n or (n == solid_n and id < solid):
+					solid = id
+					solid_n = n
+			out[by * bw + bx] = solid if solid_n > 0 else fluid
+	return out
 
 
 func _text_action() -> void:
