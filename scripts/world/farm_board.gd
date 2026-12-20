@@ -491,6 +491,26 @@ static func _fair_raid_option(mode: int) -> Dictionary:
 			Fair.Act.RAID_MODE, 1)
 
 
+## Таблица созвездия (NeighborFair.realm_rows): по строке на мир — «Космосклон — Аня 27, Боря 21».
+## Таблица приходит с хоста: кривое пропускается, миров не больше Links.MAX_NEIGHBORS.
+static func realm_lines(me: Dictionary) -> Array:
+	var out: Array = []
+	var realm = me.get("realm", [])
+	if not (realm is Array):
+		return out
+	for world in realm:
+		if not (world is Dictionary) or not (world.get("world") is String) or not (world.get("rows") is Array) \
+				or out.size() >= Links.MAX_NEIGHBORS:
+			continue
+		var parts: PackedStringArray = []
+		for row in world["rows"]:
+			if row is Array and (row as Array).size() == 3 and row[0] is String and row[1] is int and parts.size() < Fair.REALM_TOP:
+				parts.append("%s %d" % [String(row[0]).left(Fair.REALM_NICK), int(row[1])])
+		if not parts.is_empty():
+			out.append("%s — %s" % [String(world["world"]).left(40), ", ".join(parts)])
+	return out
+
+
 ## Сколько соперник приносит за смену и сколько ты — у кнопок «Вызвать» и «Принять». Без этого
 ## вызов Снежка в первый же день, без своего хозяйства, был проигрышем наверняка: 0 очков против
 ## 15–18 за смену (прогон ярмарки, #1516, декабрь 2026). Пусто, пока у соперника нет сыгранной смены.
@@ -591,6 +611,11 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 		if not r["self"] and not r["away"] and not r["busy"] and phase == Fair.Phase.FREE and not me["invited"]:
 			var odds: String = _challenge_odds(r, me)
 			rows.append(_action(Tr.s("Вызвать"), odds if odds != "" else String(r["name"]), Fair.Act.INVITE, id))
+	var realm: Array = realm_lines(me)
+	if not realm.is_empty():
+		rows.append(_info(Tr.s("Лучшие дворы ярмарки в других мирах:")))
+		for line in realm:
+			rows.append(_info(line))
 	rows.append(_info(Tr.s("Место — по среднему за три смены. С каждого дела в зачёт идут до %d рыбок. После зарплат каждая из них даёт %d очка. Бонус выбранного дела: +%d за выручку от %d рыбок при положительном зачёте.") %
 			[Fair.INCOME_CAP, Fair.POINTS_PER_FISH, Fair.FOCUS_POINTS, Fair.FOCUS_MIN]))
 	return {"title": Tr.s("ЯРМАРКА"), "note": Tr.s("Флажки · %d") % me["flags"], "rows": rows}

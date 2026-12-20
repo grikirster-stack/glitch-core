@@ -25055,6 +25055,10 @@ msgid "Пока соперник сильнее. Можно отказаться
 msgstr "Por enquanto seu rival é mais forte. Você pode recusar ou melhorar sua fazenda antes."
 
 #: scripts/world/farm_board.gd
+msgid "Лучшие дворы ярмарки в других мирах:"
+msgstr "Melhores fazendas da feira em outros mundos:"
+
+#: scripts/world/farm_board.gd
 msgid "Вызвать"
 msgstr "Desafiar"
 

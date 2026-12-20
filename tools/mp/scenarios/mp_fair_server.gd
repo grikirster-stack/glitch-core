@@ -8,6 +8,7 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##  * смены закрывает сервер: каждому — строка о смене вражды, счёт зеркальный, флажок победителю;
 ##  * оба клиента две смены впереди Снежка — сервер сам достраивает его пруд, клиенты видят
 ##    выросший пруд, строку о росте и «пруд больше» в журнале;
+##  * сервер в созвездии: клиенты видят в журнале лучшие дворы ярмарки соседнего мира;
 ##  * оба разрешают налёты; один выходит — его двор идёт в зачёт без хозяина, второй ночью
 ##    уносит из его копилки три рыбки в свою;
 ##  * вернувшийся сразу видит свой двор, согласие, кто и сколько унёс; книги ярмарки — в файле
@@ -15,6 +16,8 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 
 const Fair = preload("res://scripts/world/neighbor_fair.gd")
 const CONNECT_WAIT: float = 90.0
+## Папка созвездия сценария: сервер в созвездии, у соседнего мира своя ярмарка (#1516).
+const REALM_DIR: String = "user://mp_fair_realm/"
 ## Сколько клиент ждёт у барьера, пока сервер занят долгим: налёт идёт семь секунд, второй
 ## запуск клиента на занятой машине — до полутора минут.
 const LONG_WAIT: float = 150.0
@@ -73,6 +76,10 @@ func run_host() -> void:
 	# Соперник растёт (#1516): оба клиента две смены подряд впереди Снежка — сервер достроил его
 	# пруд сам, на рассвете; клиенты видят это по миру.
 	ok("клиенты обгоняли Снежка две смены — сервер достроил его пруд", Game.fair.sites.pond_deep())
+	_realm_on()
+	ok("сервер в созвездии кладёт в личную таблицу лучшие дворы соседнего мира",
+			Game.fair.view(anya).get("realm", []) == [{"world": "Космосклон", "rows": [["Вера", 27, 1]]}],
+			str(Game.fair.view(anya).get("realm")))
 	await barrier("grown")
 	await barrier("raid_opted")
 	_next_day()
@@ -113,7 +120,33 @@ func run_host() -> void:
 	ok("книги ярмарки — в файле мира сервера, в общем снимке входа их нет", saved.has("network_fair") and saved.has("fair_sites")
 			and not Save.gather_join()["game"].has("network_fair"))
 	await barrier("done", -1, 60.0)
+	_realm_off()
 	finish()
+
+
+## Таблица созвездия (#1516): сервер — мир «Мурград» в папке созвездия, рядом карточка
+## «Космосклона», где на ярмарке лучший двор у Веры.
+func _realm_on() -> void:
+	Links.configure(REALM_DIR, "Мурград")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(REALM_DIR + "worlds"))
+	var card: Dictionary = {"id": "kosmo", "name": "Космосклон", "biome": Biomes.MEADOW, "port": 24652, "addrs": [],
+			"t": Time.get_unix_time_from_system(), "players": 0, "max": 40, "proto": Net.PROTO, "dock": false,
+			"fair": [["Вера", 27, 1]]}
+	var f: FileAccess = FileAccess.open(REALM_DIR + "worlds/kosmo.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify(card))
+	f.close()
+	Links.neighbors(true)
+
+
+func _realm_off() -> void:
+	Links.configure("", "")
+	var worlds: String = ProjectSettings.globalize_path(REALM_DIR + "worlds")
+	var d: DirAccess = DirAccess.open(worlds)
+	if d != null:
+		for fn in d.get_files():
+			d.remove(fn)
+	DirAccess.remove_absolute(worlds)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(REALM_DIR))
 
 
 func _next_day() -> void:
@@ -166,6 +199,9 @@ func run_client(i: int) -> void:
 	await barrier("grown")
 	ok("клиент видит выросший пруд Снежка: строка «Снежок не сдаётся», в журнале «пруд больше»", await wait_until(func() -> bool:
 		return Game.fair.sites.pond_deep() and _board_name_has("пруд больше") and notes_with("Снежок не сдаётся") >= 1, 10.0))
+	ok("в журнале клиента — лучшие дворы ярмарки в других мирах", await wait_until(func() -> bool:
+		return FarmBoard.realm_lines(Game.fair.view(player)) == ["Космосклон — Вера 27"], 12.0),
+		str(FarmBoard.realm_lines(Game.fair.view(player))))
 	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.RAID_MODE, "target": 1})
 	ok("клиент разрешил налёты у себя: включатся с рассвета", await _seen("raid_mode", Fair.RaidMode.QUEUED))
 	await barrier("raid_opted")

@@ -25055,6 +25055,10 @@ msgid "Пока соперник сильнее. Можно отказаться
 msgstr "Rakibin şimdilik daha güçlü. Reddedebilir ya da önce çiftliğini geliştirebilirsin."
 
 #: scripts/world/farm_board.gd
+msgid "Лучшие дворы ярмарки в других мирах:"
+msgstr "Diğer dünyalarda panayırın en iyi çiftlikleri:"
+
+#: scripts/world/farm_board.gd
 msgid "Вызвать"
 msgstr "Meydan oku"
 
