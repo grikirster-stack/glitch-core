@@ -2187,7 +2187,8 @@ static func inv_schema_sample() -> PackedByteArray:
 		encode_inv_args(InvOp.TALK, {"npc": 3}),
 		encode_inv_args(InvOp.NAP, {"npc": 0xFF}),
 		encode_inv_args(InvOp.FAIR, {"act": 4, "target": 123456}),
-		encode_fair({"id": 3, "taken": 2, "raider": "A", "raid_day": 6, "rows": [{"id": 4, "away": true, "bank": Vector2i(16, 7)}]}),
+		encode_inv_args(InvOp.FAIR, {"act": 9, "target": 1}),
+		encode_fair({"id": 3, "raid_mode": 1, "taken": 2, "raider": "A", "raid_day": 6, "rows": [{"id": 4, "away": true, "bank": Vector2i(16, 7)}]}),
 		encode_fair({"sites": {1: Vector2i(12, 22), 2: Vector2i(99, 18)}}),
 		encode_inv_args(InvOp.FRIEND, {"tag": 0x1234, "on": true}),   # друзья хозяйства (Ф2)
 		encode_chest(cell_idx(Vector2i(320, 90)), CHEST_OPEN, [[9, 99], [0, 0], [255, 65535]]),

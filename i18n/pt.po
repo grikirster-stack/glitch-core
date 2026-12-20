@@ -25009,10 +25009,6 @@ msgid "%d очк. · %d/3 · последняя %d"
 msgstr "%d pts · %d/3 · último turno %d"
 
 #: scripts/world/farm_board.gd
-msgid "%s · %d очк. · рыбаки +%d, продавцы +%d, почта +%d, зарплаты −%d"
-msgstr "%s · %d pts · pesca +%d, vendas +%d, correio +%d, salários −%d"
-
-#: scripts/world/farm_board.gd
 msgid "%s · победы %d–%d"
 msgstr "%s · vitórias %d–%d"
 
@@ -25083,10 +25079,6 @@ msgstr "Aquecimento"
 #: scripts/world/farm_board.gd
 msgid "Разминка до рассвета"
 msgstr "Aquecimento até o amanhecer"
-
-#: scripts/world/farm_board.gd
-msgid "Рейтинг — среднее за последние три полные смены. Каждая рыбка даёт 3 очка, до 6 рыбок с каждого дела. Зарплата снимает 3 очка за рыбку. Собери 3 рыбки по выбранному делу при положительном счёте для бонуса +6."
-msgstr "A classificação usa a média dos três últimos turnos completos. Cada peixe vale 3 pontos, até 6 peixes por atividade. Os salários custam 3 pontos por peixe. Ganhe 3 peixes na atividade escolhida com saldo positivo para somar 6 pontos extras."
 
 #: scripts/world/farm_board.gd
 msgid "Сегодня"
@@ -25166,16 +25158,8 @@ msgid "Ночью у копилки %s · 7 с · вражда"
 msgstr "À noite junto ao cofrinho de %s · 7 s · rivalidade"
 
 #: scripts/world/farm_board.gd
-msgid "Пока тебя нет, двор работает. Ночью возможен один налёт до 3 рыбок. Поставь сторожа или проведи луч через датчик «ЧУЖОЙ»."
-msgstr "A fazenda continua ativa. Um saque por noite pode levar até 3 peixes. Coloque um guarda ou passe um feixe pelo sensor «OUTRO»."
-
-#: scripts/world/farm_board.gd
 msgid "Последний налёт · день %d · %s забрал из копилки %d."
 msgstr "Último saque · dia %d · %s tirou %d do cofrinho."
-
-#: scripts/world/farm_board.gd
-msgid "Участники оставляют двор в игре после выхода. Ночью соседи могут начать вражду и забрать до 3 рыбок из копилки."
-msgstr "Ao sair, sua fazenda continua na feira. À noite os vizinhos podem iniciar uma disputa e levar até 3 peixes do cofrinho."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Для двух дворов нет свободного места над землёй."
@@ -25232,3 +25216,51 @@ msgstr "Teste o feixe com uma lâmpada. Depois coloque dinamite ou uma bomba at�
 #: scripts/ui/scheme_book.gd
 msgid "Фитиль загорается один раз при включении света. У чужих домов взрывы запрещены."
 msgstr "O pavio acende uma vez quando a luz liga. É proibido explodir perto de casas alheias."
+
+#: scripts/world/farm_board.gd
+msgid "%s · пруд +%d, прилавок +%d, почта +%d, зарплаты −%d. Остаток: %s."
+msgstr "%s · lago +%d, barraca +%d, correio +%d, salários −%d. Saldo: %s."
+
+#: scripts/world/farm_board.gd
+msgid "Двор участника работает, пока сервер открыт. Налёты выключены: их можно разрешить отдельно."
+msgstr "Sua fazenda continua trabalhando enquanto o servidor está aberto. As incursões são ativadas à parte."
+
+#: scripts/world/farm_board.gd
+msgid "Для бонуса нужно покрыть зарплаты. Проверь другие дела или расходы."
+msgstr "Para ganhar o bônus, a receita deve superar os salários. Confira outras atividades ou seus gastos."
+
+#: scripts/world/farm_board.gd
+msgid "Для бонуса: ещё %d по делу «%s» при тех же зарплатах."
+msgstr "Para o bônus: ganhe mais %d em “%s” sem mudar os salários."
+
+#: scripts/world/farm_board.gd
+msgid "Запретить налёты"
+msgstr "Desativar incursões"
+
+#: scripts/world/farm_board.gd
+msgid "Место — по среднему за три смены. С каждого дела в зачёт идут до %d рыбок. После зарплат каждая из них даёт %d очка. Бонус выбранного дела: +%d за выручку от %d рыбок при положительном зачёте."
+msgstr "A posição usa a média dos últimos três turnos. Contam até %d peixes por atividade. Cada peixe após os salários vale %d pontos. Ganhe +%d se a atividade escolhida render pelo menos %d peixes e a pontuação for positiva."
+
+#: scripts/world/farm_board.gd
+msgid "Налёты включатся после сыгранного рассвета."
+msgstr "As incursões ficam disponíveis no próximo amanhecer que não for pulado."
+
+#: scripts/world/farm_board.gd
+msgid "Налёты включены. Оплаченный сторож защищает копилку."
+msgstr "Incursões ativadas. Um guarda pago protege seu cofrinho."
+
+#: scripts/world/farm_board.gd
+msgid "Отклонить"
+msgstr "Recusar"
+
+#: scripts/world/farm_board.gd
+msgid "Прогноз: %d очк. · в зачёт %d из %d рыбок до зарплат · бонус +%d."
+msgstr "Previsão: %d pts · contam %d de %d peixes antes dos salários · bônus +%d."
+
+#: scripts/world/farm_board.gd
+msgid "Разрешить налёты"
+msgstr "Permitir incursões"
+
+#: scripts/world/farm_board.gd
+msgid "Сейчас выключены. По согласию обеих сторон: до %d рыбок ночью, пока хозяина нет."
+msgstr "Desativadas. Se os dois aceitarem: até %d peixes à noite enquanto o dono estiver fora."

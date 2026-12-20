@@ -199,7 +199,8 @@ static func build(hero) -> Dictionary:
 		var fair: Dictionary = Game.fair.view(hero)
 		out["rivalry_enabled"] = not fair.is_empty()
 		if fair.is_empty() and Net.is_online():
-			sections.push_front({"title": Tr.s("ЯРМАРКА"), "note": "", "rows": [_info(Tr.s("Участники оставляют двор в игре после выхода. Ночью соседи могут начать вражду и забрать до 3 рыбок из копилки."))]})
+			var invitation: String = Tr.s("Двор участника работает, пока сервер открыт. Налёты выключены: их можно разрешить отдельно.")
+			sections.push_front({"title": Tr.s("ЯРМАРКА"), "note": "", "rows": [_info(invitation)]})
 		if not fair.is_empty():
 			var ranks: Array[Dictionary] = _fair_ranks(fair)
 			out["rivalry"] = ranks
@@ -400,13 +401,42 @@ static func _action(title: String, text: String, act: int, target: int = 0) -> D
 	return row
 
 
-static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Array) -> Dictionary:
+static func _fair_finances(me: Dictionary, focus: Array) -> Array:
 	var rows: Array = []
+	var cash: Array = me["cash"]
+	var scored: Dictionary = Fair.tally(cash, me["focus"])
+	var status: String = Tr.s("Сегодня") if me["ready"] else Tr.s("Разминка до рассвета")
+	rows.append(_info(Tr.s("%s · пруд +%d, прилавок +%d, почта +%d, зарплаты −%d. Остаток: %s.") %
+			[status, cash[0], cash[1], cash[2], cash[3], _signed_fish(int(scored["net"]))]))
+	if not me["ready"]:
+		return rows
+	rows.append(_info(Tr.s("Прогноз: %d очк. · в зачёт %d из %d рыбок до зарплат · бонус +%d.") %
+			[scored["score"], scored["counted"], scored["gross"], scored["bonus"]]))
+	var more: int = int(scored["more"])
+	if more > 0:
+		rows.append(_info(Tr.s("Для бонуса: ещё %d по делу «%s» при тех же зарплатах.") % [more, focus[me["focus"]]]))
+	elif more < 0:
+		rows.append(_info(Tr.s("Для бонуса нужно покрыть зарплаты. Проверь другие дела или расходы.")))
+	return rows
+
+
+static func _fair_raid_option(mode: int) -> Dictionary:
+	match mode:
+		Fair.RaidMode.QUEUED:
+			return _action(Tr.s("Отменить"), Tr.s("Налёты включатся после сыгранного рассвета."), Fair.Act.RAID_MODE, 0)
+		Fair.RaidMode.ON:
+			return _action(Tr.s("Запретить налёты"), Tr.s("Налёты включены. Оплаченный сторож защищает копилку."), Fair.Act.RAID_MODE, 0)
+	return _action(Tr.s("Разрешить налёты"),
+			Tr.s("Сейчас выключены. По согласию обеих сторон: до %d рыбок ночью, пока хозяина нет.") % Fair.RAID_MAX,
+			Fair.Act.RAID_MODE, 1)
+
+
+static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Array) -> Dictionary:
 	var focus: Array = [Tr.s("Пруд"), Tr.s("Прилавок"), Tr.s("Почта")]
 	var cash: Array = me["cash"]
-	var status: String = Tr.s("Сегодня") if me["ready"] else Tr.s("Разминка до рассвета")
-	rows.append(_info(Tr.s("%s · %d очк. · рыбаки +%d, продавцы +%d, почта +%d, зарплаты −%d") %
-			[status, Fair.points(cash, me["focus"]), cash[0], cash[1], cash[2], cash[3]]))
+	var rows: Array = _fair_finances(me, focus)
+	if Net.is_online():
+		rows.append(_fair_raid_option(me.get("raid_mode", Fair.RaidMode.SAFE)))
 	if int(me.get("taken", 0)) > 0:
 		rows.append(_info(Tr.s("Последний налёт · день %d · %s забрал из копилки %d.") % [me["raid_day"], me["raider"], me["taken"]]))
 	var target: int = me["target"]
@@ -426,13 +456,16 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 			rows.append(_info(Tr.s("Вражда · %s · победы %d–%d · сыграно %d/3") % [rival, me["wins"], me["losses"], me["rounds"]]))
 		if last_focus != 3:
 			rows.append(_info(Tr.s("Последнее успешное дело соперника — %s.") % focus[last_focus]))
-		rows.append(_action(Tr.s("Помириться") if phase >= Fair.Phase.READY else Tr.s("Отменить"), rival, Fair.Act.PEACE, target))
+		var peace_label: String = Tr.s("Помириться") if phase >= Fair.Phase.READY else Tr.s("Отменить")
+		if phase == Fair.Phase.OFFER and target > Fair.MERCHANT:
+			peace_label = Tr.s("Отклонить")
+		rows.append(_action(peace_label, rival, Fair.Act.PEACE, target))
 	elif int(me["result"]) != Fair.Result.NONE:
 		var results := ["", Tr.s("Победа"), Tr.s("Поражение"), Tr.s("Ничья"), Tr.s("Мир")]
 		rows.append(_info(Tr.s("%s · победы %d–%d") % [results[me["result"]], me["wins"], me["losses"]]))
 	rows.append(_action(Tr.s("Сменить"), Tr.s("Сегодня — %s. Завтра — %s.") % [focus[me["focus"]], focus[me["next"]]],
 			Fair.Act.FOCUS, (int(me["next"]) + 1) % 3))
-	if int(me["focus"]) == 0 and int(cash[0]) < 6:
+	if int(me["focus"]) == 0 and int(cash[0]) < Fair.INCOME_CAP:
 		rows.append(_rivalry_route(places))
 	if phase < Fair.Phase.READY and not me["traded"]:
 		rows.append(_action(Tr.s("Обменять"), Tr.s("2 пшеницы на яблоко у ярмарки · раз за смену"), Fair.Act.TRADE))
@@ -461,9 +494,8 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 			rows.append(_info("%s · %s" % [nick, detail]))
 		if not r["self"] and not r["away"] and not r["busy"] and phase == Fair.Phase.FREE and not me["invited"]:
 			rows.append(_action(Tr.s("Вызвать"), r["name"], Fair.Act.INVITE, id))
-	if Net.is_online():
-		rows.append(_info(Tr.s("Пока тебя нет, двор работает. Ночью возможен один налёт до 3 рыбок. Поставь сторожа или проведи луч через датчик «ЧУЖОЙ».")))
-	rows.append(_info(Tr.s("Рейтинг — среднее за последние три полные смены. Каждая рыбка даёт 3 очка, до 6 рыбок с каждого дела. Зарплата снимает 3 очка за рыбку. Собери 3 рыбки по выбранному делу при положительном счёте для бонуса +6.")))
+	rows.append(_info(Tr.s("Место — по среднему за три смены. С каждого дела в зачёт идут до %d рыбок. После зарплат каждая из них даёт %d очка. Бонус выбранного дела: +%d за выручку от %d рыбок при положительном зачёте.") %
+			[Fair.INCOME_CAP, Fair.POINTS_PER_FISH, Fair.FOCUS_POINTS, Fair.FOCUS_MIN]))
 	return {"title": Tr.s("ЯРМАРКА"), "note": Tr.s("Флажки · %d") % me["flags"], "rows": rows}
 
 
@@ -577,10 +609,12 @@ static func _rivalry_budget(trial: FarmRivalry, wages: int) -> Dictionary:
 
 
 static func _rivalry_balance_text(balance: Dictionary) -> String:
-	var left: int = int(balance["left"])
-	var signed: String = "+%d" % left if left > 0 else str(left).replace("-", "−")
 	return Tr.s("пруд %d, сад %d, зарплаты двора %d. После зарплат: %s.") \
-			% [balance["pond"], balance["garden"], balance["wages"], signed]
+			% [balance["pond"], balance["garden"], balance["wages"], _signed_fish(int(balance["left"]))]
+
+
+static func _signed_fish(amount: int) -> String:
+	return "+%d" % amount if amount > 0 else str(amount).replace("-", "−")
 
 
 static func _rivalry_badges(trial: FarmRivalry, stall: Stall, places: Array) -> Dictionary:

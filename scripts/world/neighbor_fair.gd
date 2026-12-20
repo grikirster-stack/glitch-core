@@ -2,12 +2,17 @@ extends RefCounted
 
 ## Участник известен соседям по номеру двора. Ни uid, ни содержимое кошелька
 ## не уходят в таблицу. Менять хозяйство и закрывать смены может только хост.
-enum Act { JOIN = 1, LEAVE, FOCUS, INVITE, ACCEPT, PEACE, TRADE, RAID }
+enum Act { JOIN = 1, LEAVE, FOCUS, INVITE, ACCEPT, PEACE, TRADE, RAID, RAID_MODE }
+enum RaidMode { SAFE, QUEUED, ON }
 enum Phase { FREE, SENT, OFFER, READY, PLAY }
 enum Result { NONE, WON, LOST, DRAW, PEACE }
 const LANES := ["fish", "stall", "mail", "pay"]
 const WINDOW := 3
-const MAX_POINTS := 60
+const INCOME_CAP := 6
+const POINTS_PER_FISH := 3
+const FOCUS_MIN := 3
+const FOCUS_POINTS := 6
+const MAX_POINTS := 3 * INCOME_CAP * POINTS_PER_FISH + FOCUS_POINTS
 const ANGLER := 1
 const MERCHANT := 2
 const MAX_YARDS := 64
@@ -40,18 +45,31 @@ static func _yard(id: int, nick: String, focus: int = 0) -> Dictionary:
 	return {"id": id, "nick": nick.left(16), "focus": focus, "next": focus, "ready": false,
 			"last_focus": 3, "cash": [0, 0, 0, 0], "history": [], "phase": Phase.FREE, "target": 0,
 			"rounds": 0, "wins": 0, "losses": 0, "result": Result.NONE, "flags": 0,
-			"raider": "", "taken": 0, "raid_day": 0}
+			"raider": "", "taken": 0, "raid_day": 0, "raid_mode": RaidMode.SAFE}
 
 
-## Прибыль, по шесть рыбок выручки на направление. Специализацию
-## выбирают до начала смены. Очки и флажки не попадают в казну.
-static func points(cash: Array, focus: int) -> int:
-	var net: int = -int(cash[3])
+## Одна смета для закрытия смены и прогноза в журнале. Цены и реальные выплаты не меняются.
+static func tally(cash: Array, focus: int) -> Dictionary:
+	var gross: int = 0
+	var counted: int = 0
 	for lane in 3:
-		net += mini(6, int(cash[lane]))
-	if net <= 0:
-		return 0
-	return 3 * net + (6 if int(cash[focus]) >= 3 else 0)
+		gross += int(cash[lane])
+		counted += mini(INCOME_CAP, int(cash[lane]))
+	var wages: int = int(cash[3])
+	var counted_net: int = counted - wages
+	var focus_cash: int = int(cash[focus])
+	var bonus: int = FOCUS_POINTS if counted_net > 0 and focus_cash >= FOCUS_MIN else 0
+	# Сколько не хватает именно по выбранному делу при нынешних зарплатах.
+	# Если упёрлись в его потолок, заработок можно добавить в другом деле.
+	var more: int = maxi(0, maxi(FOCUS_MIN - focus_cash, 1 - counted_net))
+	if more > maxi(0, INCOME_CAP - focus_cash):
+		more = -1
+	return {"gross": gross, "net": gross - wages, "counted": counted, "bonus": bonus,
+			"score": maxi(0, counted_net) * POINTS_PER_FISH + bonus, "more": more}
+
+
+static func points(cash: Array, focus: int) -> int:
+	return int(tally(cash, focus)["score"])
 
 
 func record(uid: int, lane: String, amount: int) -> void:
@@ -177,6 +195,17 @@ func command(hero, act: int, target: int = 0) -> Dictionary:
 				if target < 0 or target >= 3 or target == int(y["next"]):
 					return denied
 				y["next"] = target
+			Act.RAID_MODE:
+				if not Net.is_host() or target < 0 or target > 1:
+					return denied
+				var mode: int = y["raid_mode"]
+				if target == 1 and mode == RaidMode.SAFE:
+					y["raid_mode"] = RaidMode.QUEUED
+				elif target == 0 and mode != RaidMode.SAFE:
+					y["raid_mode"] = RaidMode.SAFE
+					_cancel_raids(id)
+				else:
+					return denied
 			Act.TRADE:
 				if phase >= Phase.READY or _traded.has(uid):
 					return denied
@@ -227,7 +256,7 @@ func command(hero, act: int, target: int = 0) -> Dictionary:
 				if phase == Phase.FREE or int(y["target"]) != target:
 					return denied
 				_cancel_raids(id)
-				_end_pair(y, Result.PEACE)
+				_end_pair(y, Result.PEACE if phase >= Phase.READY else Result.NONE)
 			_:
 				return denied
 	_dirty = true
@@ -246,13 +275,15 @@ func _cancel_raids(id: int) -> void:
 
 
 func _can_raid(uid: int, y: Dictionary, target: int) -> bool:
-	if not Net.is_host() or not _absent.has(target) or _raided.has(uid) or _absent.has(y["id"]):
+	if not Net.is_host() or not _absent.has(target) or _raided.has(uid) or _absent.has(y["id"]) \
+			or y["raid_mode"] != RaidMode.ON:
 		return false
+	var other: Dictionary = _yards[target]
 	var owner: int = _members.find_key(target)
-	if _raided.has(owner) or NetLapse.may_take(owner, uid):
+	if other["raid_mode"] != RaidMode.ON or _raided.has(owner) or NetLapse.may_take(owner, uid):
 		return false
 	if y["phase"] == Phase.FREE:
-		return _yards[target]["phase"] == Phase.FREE and not _invited.has(uid)
+		return other["phase"] == Phase.FREE and not _invited.has(uid)
 	return y["target"] == target
 
 
@@ -391,11 +422,13 @@ func dawn(day: int, skipped: bool = false) -> void:
 		if complete and present and y["ready"]:
 			finished[y["id"]] = true
 			var history: Array = y["history"]
-			var score: int = points(y["cash"], y["focus"])
-			history.append(score)
-			y["last_focus"] = y["focus"] if score > 0 and int(y["cash"][y["focus"]]) >= 3 else 3
+			var scored: Dictionary = tally(y["cash"], y["focus"])
+			history.append(scored["score"])
+			y["last_focus"] = y["focus"] if int(scored["bonus"]) > 0 else 3
 			if history.size() > WINDOW:
 				history.pop_front()
+		if complete and y["raid_mode"] == RaidMode.QUEUED:
+			y["raid_mode"] = RaidMode.ON
 		y["ready"] = present
 		y["cash"] = [0, 0, 0, 0]
 		y["focus"] = y["next"]
@@ -408,7 +441,7 @@ func dawn(day: int, skipped: bool = false) -> void:
 			continue
 		match int(y["phase"]):
 			Phase.SENT, Phase.OFFER:
-				_end_pair(y, Result.PEACE)
+				_end_pair(y, Result.NONE)
 			Phase.READY:
 				y["phase"] = Phase.PLAY
 				if target > MERCHANT:
@@ -482,6 +515,9 @@ static func _valid(y: Variant) -> bool:
 			or not y.get("taken", 0) is int or y.get("taken", 0) < 0 or y.get("taken", 0) > RAID_MAX \
 			or not y.get("raid_day", 0) is int:
 		return false
+	var raid_mode: Variant = y.get("raid_mode", RaidMode.SAFE)
+	if not raid_mode is int or raid_mode < RaidMode.SAFE or raid_mode > RaidMode.ON:
+		return false
 	var limits := {"last_focus": 3, "focus": 2, "next": 2, "phase": Phase.PLAY, "target": 0xffffffff,
 			"rounds": WINDOW, "wins": 2, "losses": 2, "result": Result.PEACE, "flags": 9999}
 	for key in limits:
@@ -507,6 +543,7 @@ func apply_view(data: Dictionary) -> void:
 				or not row.get("bank") is Vector2i or not row.get("away") is bool or not row.get("busy") is bool or not _numbers(row.get("history"), WINDOW, MAX_POINTS):
 			return
 	_remote = data
+	_remote["raid_mode"] = data.get("raid_mode", RaidMode.SAFE)
 
 
 ## Полные данные турнира остаются в файле мира хоста. В сетевой снимок
@@ -529,7 +566,9 @@ func restore(raw: Variant) -> void:
 	for y in yards:
 		if not _valid(y) or loaded.has(y["id"]) or y["id"] >= 0xffffffff:
 			return
-		loaded[y["id"]] = y.duplicate(true)
+		var yard: Dictionary = y.duplicate(true)
+		yard["raid_mode"] = y.get("raid_mode", RaidMode.SAFE)
+		loaded[y["id"]] = yard
 	# Первые одиночные файлы записывали ровно три двора в порядке 1, 2, игрок.
 	var legacy: bool = not raw.has("members") and not Net.is_online()
 	if legacy and yards.size() == 3:

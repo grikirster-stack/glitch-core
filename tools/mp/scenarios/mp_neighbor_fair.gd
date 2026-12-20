@@ -1,11 +1,20 @@
 extends "res://tools/mp/scenarios/mp_coop_base.gd"
 
 const Fair = preload("res://scripts/world/neighbor_fair.gd")
+const CONNECT_WAIT: float = 90.0
 
 
 func run_host() -> void:
-	ok("хост и гость вошли", await wait_players(1 + clients, 45.0))
-	ok("прокси гостя готов", await wait_proxies(1, 10.0))
+	var connected: bool = await wait_players(1 + clients, CONNECT_WAIT)
+	ok("хост и гость вошли", connected)
+	if not connected:
+		finish()
+		return
+	var synced: bool = await wait_proxies(1, 15.0)
+	ok("прокси гостя готов", synced)
+	if not synced:
+		finish()
+		return
 	var guest: Player = hero_of(0)
 	var uid: int = WormPets.uid_of(guest)
 	var own: int = WormPets.uid_of(player)
@@ -27,6 +36,9 @@ func run_host() -> void:
 	ok("сам себе принять нельзя", not Game.fair.command(player, Fair.Act.ACCEPT, other)["ok"])
 	await barrier("invited")
 	await barrier("accepted")
+
+	ok("дуэль доступна двум мирным хозяйствам", Game.fair.view(player)["raid_mode"] == Fair.RaidMode.SAFE
+			and Game.fair.view(guest)["raid_mode"] == Fair.RaidMode.SAFE)
 	ok("гость подтвердил, обмен закрыт", Game.fair.view(player)["phase"] == Fair.Phase.READY
 			and not Game.fair.command(player, Fair.Act.TRADE)["ok"])
 	for i in 3:
@@ -62,13 +74,61 @@ func run_host() -> void:
 	ok("снова тот же двор", Game.fair.view(guest).get("id") == other and not Game.fair.runs_shop(uid))
 	await barrier("back")
 	await barrier("read_score")
+
 	Game.fair.command(player, Fair.Act.PEACE, other)
+	ok("хост может предложить новую дуэль", Game.fair.command(player, Fair.Act.INVITE, other)["ok"])
+	await barrier("declined")
+	ok("отказ не записывает мир или поражение", Game.fair.view(player)["phase"] == Fair.Phase.FREE
+			and Game.fair.view(player)["result"] == Fair.Result.NONE and Game.fair.view(guest)["flags"] == 1)
 	await _alarm_and_raid(guest, other)
 	await barrier("leave")
 	await barrier("done")
 	ok("выход гостя снимает вражду", Game.fair.view(player)["phase"] == Fair.Phase.FREE
 			and Game.fair.view(player)["rows"].size() == 3)
 	finish()
+
+
+func _next_day(skipped: bool = false) -> void:
+	Game.day_number += 1
+	Game.fair.dawn(Game.day_number, skipped)
+
+
+func _raid_row(hero: Player, id: int) -> Dictionary:
+	for row in Game.fair.view(hero).get("rows", []):
+		if row["id"] == id:
+			return row
+	return {}
+
+
+func _enable_raids(guest: Player, other: int, bank: FishPail) -> void:
+	ok("хост принимает риск на свой двор отдельной командой", Game.fair.command(player, Fair.Act.RAID_MODE, 1)["ok"]
+			and Game.fair.view(player)["raid_mode"] == Fair.RaidMode.QUEUED)
+	var saved: Dictionary = Save.decode(Save.encode(Save.gather()))["game"]["network_fair"]
+	var loaded := Fair.new()
+	loaded.restore(saved)
+	ok("очередь включения переживает сохранение", loaded.view(player).get("raid_mode") == Fair.RaidMode.QUEUED)
+	for yard in saved["yards"]:
+		yard.erase("raid_mode")
+	loaded.restore(saved)
+	ok("прежние дворы сохраняют результаты и мирный режим", loaded.view(player).get("raid_mode") == Fair.RaidMode.SAFE
+			and loaded.view(guest).get("raid_mode") == Fair.RaidMode.SAFE and loaded.view(guest).get("flags") == 1)
+	_next_day(true)
+	ok("пропущенный рассвет не открывает налёты", Game.fair.view(player)["raid_mode"] == Fair.RaidMode.QUEUED)
+	_next_day()
+	ok("после сыгранного рассвета хост согласен", Game.fair.view(player)["raid_mode"] == Fair.RaidMode.ON)
+	Game.fair.disconnect_hero(guest)
+	Game.time_of_day = Balance.NIGHT_START + 0.01
+	var row: Dictionary = _raid_row(player, other)
+	ok("чужого согласия нет: ни адреса копилки, ни налёта", row.get("away") == true
+			and row.get("bank") == Vector2i(-1, -1) and not row.has("raid_mode")
+			and not Game.fair.command(player, Fair.Act.RAID, other)["ok"] and bank.fish == 9)
+	Game.fair.reconnect(guest)
+	Game.time_of_day = 0.3
+	await barrier("raid_choice")
+	await barrier("raid_opted")
+	ok("согласие гостя ещё ждёт рассвета", Game.fair.view(guest)["raid_mode"] == Fair.RaidMode.QUEUED)
+	_next_day()
+	ok("оба разрешили налёты", Game.fair.view(guest)["raid_mode"] == Fair.RaidMode.ON)
 
 
 func _alarm_and_raid(guest: Player, other: int) -> void:
@@ -86,11 +146,14 @@ func _alarm_and_raid(guest: Player, other: int) -> void:
 	guard.stamp(guest)
 	Workers.forget_places()
 	player.global_position = bank.global_position
-	Game.time_of_day = 0.3
+
+	await _enable_raids(guest, other, bank)
+	Game.time_of_day = Balance.NIGHT_START + 0.01
 	ok("у хозяина на глазах напасть нельзя", not Game.fair.command(player, Fair.Act.RAID, other)["ok"])
 	await barrier("check")
 	ok("гость отключился, его двор остался", await wait_until(func() -> bool:
 		return hero_of(0) == null and Game.fair.runs_shop(uid), 20.0))
+	Game.time_of_day = 0.3
 	ok("днём нападать нельзя", not Game.fair.command(player, Fair.Act.RAID, other)["ok"])
 	Game.time_of_day = Balance.NIGHT_START + 0.01
 	guard.worker = 1
@@ -103,10 +166,32 @@ func _alarm_and_raid(guest: Player, other: int) -> void:
 	Game.fair.tick(8.0)
 	ok("ушёл от копилки — деньги остались", bank.fish == 9 and dest.fish == 0)
 	player.global_position = bank.global_position
+
+	ok("начатая попытка отменяется выключением режима", Game.fair.command(player, Fair.Act.RAID, other)["ok"]
+			and Game.fair.command(player, Fair.Act.RAID_MODE, 0)["ok"])
+	Game.fair.tick(8.0)
+	ok("после отмены никто не теряет рыбок, адрес закрыт", bank.fish == 9 and dest.fish == 0
+			and _raid_row(player, other).get("bank") == Vector2i(-1, -1) and Game.fair.view(player)["phase"] == Fair.Phase.FREE)
+	ok("нельзя повторно включить режим этой ночью", Game.fair.command(player, Fair.Act.RAID_MODE, 1)["ok"]
+			and not Game.fair.command(player, Fair.Act.RAID, other)["ok"])
+	_next_day()
+	Game.time_of_day = Balance.NIGHT_START + 0.01
+	guard.worker = 0
+	bank.take(6)
+	ok("попытка у копилки с минимальным резервом", Game.fair.command(player, Fair.Act.RAID, other)["ok"])
+	Game.fair.tick(7.1)
+	ok("резерв в три рыбки не уходит, вражды нет", bank.fish == 3 and dest.fish == 0
+			and Game.fair.view(player)["phase"] == Fair.Phase.FREE)
+	bank.put(6)
+	var scores: Array = Game.fair.view(player)["history"]
+	var cash: Array = Game.fair.view(player)["cash"]
 	ok("ночной налёт на двор без хозяина", Game.fair.command(player, Fair.Act.RAID, other)["ok"])
 	Game.fair.tick(7.1)
 	ok("деньги переведены один раз, вражда началась", bank.fish == 6 and dest.fish == 3
 			and Game.fair.view(player)["phase"] == Fair.Phase.READY and not Game.fair.command(player, Fair.Act.RAID, other)["ok"])
+
+	ok("добыча не входит в прибыль или рейтинг", Game.fair.view(player)["cash"] == cash
+			and Game.fair.view(player)["history"] == scores)
 	# Отдельная площадка над полем. У копилки могут быть дома с запретом взрыва.
 	var base := Vector2i(12, 12)
 	while base.x < World.W - 12 and Blast.refusal_pack(base + Vector2i(4, -1), Balance.BOMB_RADIUS + 1, uid) != "":
@@ -146,20 +231,95 @@ func _alarm_and_raid(guest: Player, other: int) -> void:
 		charge.snuff()
 	await wait_until(func() -> bool: return charges[0].lit(), 0.35)
 	ok("постоянный свет повторно не поджигает", charges[0].lights == 1 and charges[1].lights == 1)
-	var state: Dictionary = Game.fair.save_state()
+	var state: Dictionary = Save.decode(Save.encode(Save.gather()))["game"]["network_fair"]
 	var sites: Dictionary = Game.fair.sites.lots
 	Game.fair = Fair.new()
 	Game.fair.sites.restore(sites)
 	Game.fair.restore(state)
 	player.global_position = bank.global_position
-	ok("после загрузки сохраняется лимит налётов", Game.fair.runs_shop(uid) and not Game.fair.command(player, Fair.Act.RAID, other)["ok"])
+
+	ok("после загрузки сохраняются согласие и лимит налётов", Game.fair.runs_shop(uid)
+			and Game.fair.view(player)["raid_mode"] == Fair.RaidMode.ON
+			and uid in Game.fair.save_state()["raided"] and not Game.fair.command(player, Fair.Act.RAID, other)["ok"])
+	# Пока стартует новый процесс гостя, не закрывать его первую смену вражды.
+	Game.time_of_day = 0.2
 	relaunch(0)
-	ok("вернулся тот же игрок", await wait_players(2, 45.0) and await wait_proxies(1, 10.0))
+	ok("вернулся тот же игрок", await wait_players(2, CONNECT_WAIT) and await wait_proxies(1, 15.0))
 	ok("хост снова видит хозяина", not Game.fair.runs_shop(uid))
 
 
 func _seen(key: String, value: int) -> bool:
 	return await wait_until(func() -> bool: return Game.fair.view(player).get(key, -1) == value, 8.0)
+
+
+func _raid_toggle(journal: JournalPanel, target: int) -> Rect2:
+	for scroll in range(journal.farm_max_scroll() + 1):
+		journal.farm_scroll = scroll
+		for item in journal.farm_placed():
+			var rect: Rect2 = item["rect"]
+			var action: Dictionary = journal.farm_row_at(rect.get_center()).get("action", {})
+			if action.get("act") == Fair.Act.RAID_MODE and action.get("target") == target:
+				return rect
+	return Rect2()
+
+
+func _tap_journal(journal: JournalPanel, position: Vector2, swipe: bool = false) -> void:
+	var tap := InputEventMouseButton.new()
+	tap.button_index = MOUSE_BUTTON_LEFT
+	tap.position = position
+	tap.pressed = true
+	journal._gui_input(tap)
+	if swipe:
+		var drag := InputEventScreenDrag.new()
+		drag.position = position
+		drag.relative = Vector2(0, -36)
+		journal._gui_input(drag)
+	tap.pressed = false
+	journal._gui_input(tap)
+
+
+func _accept_raid_risk_on_phone() -> void:
+	var journal: JournalPanel = UI.journal
+	var touch: bool = UI.touch_on
+	var canvas: Vector2 = UI.force_canvas
+	var scale: float = UI.ui_scale
+	var language: String = Tr.language()
+	UI.touch_on = true
+	UI.force_canvas = Vector2(1600, 720)
+	UI.ui_scale = 1.5
+	journal.open()
+	journal.show_page(JournalPanel.PAGE_FARM)
+	var fits: bool = true
+	for lang in Tr.languages():
+		Tr.set_language(lang, false)
+		journal.refresh_board()
+		var rect: Rect2 = _raid_toggle(journal, 1)
+		fits = fits and rect.size.y >= 44.0 and journal._block("rows").grow(0.5).encloses(rect)
+	ok("в журнале 1600×720, 150 % настройка доступна на всех языках", fits)
+	Tr.set_language(language, false)
+	journal.refresh_board()
+	var button: Rect2 = _raid_toggle(journal, 1)
+	if button.has_area():
+		_tap_journal(journal, button.get_center(), true)
+	ok("смахивание не открывает налёты", InvOps.pending_count() == 0 and Game.fair.view(player)["raid_mode"] == Fair.RaidMode.SAFE)
+	button = _raid_toggle(journal, 1)
+	if button.has_area():
+		_tap_journal(journal, button.get_center())
+	ok("только тап включает режим со следующего рассвета", await _seen("raid_mode", Fair.RaidMode.QUEUED))
+	journal.refresh_board()
+	button = _raid_toggle(journal, 0)
+	if button.has_area():
+		_tap_journal(journal, button.get_center())
+	ok("гость отменил ещё не вступившее в силу согласие", await _seen("raid_mode", Fair.RaidMode.SAFE))
+	journal.refresh_board()
+	button = _raid_toggle(journal, 1)
+	if button.has_area():
+		_tap_journal(journal, button.get_center())
+	ok("гость снова разрешил налёты", await _seen("raid_mode", Fair.RaidMode.QUEUED))
+	journal.close()
+	UI.touch_on = touch
+	UI.force_canvas = canvas
+	UI.ui_scale = scale
 
 
 func run_client(_i: int) -> void:
@@ -197,7 +357,16 @@ func run_client(_i: int) -> void:
 	await barrier("back")
 	ok("после возвращения видны раунд и место", await _seen("phase", Fair.Phase.PLAY) and await _seen("wins", 1)
 			and Game.fair.sites.lots.size() == 2)
+
 	await barrier("read_score")
+	ok("гость получил приглашение в мирном режиме", await _seen("phase", Fair.Phase.OFFER))
+	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.PEACE, "target": 3})
+	ok("гость отказался без записи о вражде", await _seen("phase", Fair.Phase.FREE) and await _seen("result", Fair.Result.NONE))
+	await barrier("declined")
+	await barrier("raid_choice")
+	await _accept_raid_risk_on_phone()
+	await barrier("raid_opted")
+	ok("режим гостя заработал только со сменой", await _seen("raid_mode", Fair.RaidMode.ON))
 	await barrier("check")
 	finish()
 
@@ -206,7 +375,12 @@ func _return_to_farm() -> void:
 	await barrier("leave")
 	ok("новое соединение сохранило двор и флажок", await _seen("id", 4) and await _seen("flags", 1) and Game.fair.sites.lots.size() == 2)
 	ok("хозяин увидел результат налёта", await _seen("taken", 3))
-	ok("хост подтвердил", await _seen("phase", Fair.Phase.READY))
+
+	ok("возвращение сохранило согласие и вражду", await _seen("raid_mode", Fair.RaidMode.ON)
+			and await _seen("phase", Fair.Phase.READY))
+	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.RAID_MODE, "target": 0})
+	ok("выключение налётов не отменяет дуэль", await _seen("raid_mode", Fair.RaidMode.SAFE)
+			and Game.fair.view(player)["phase"] == Fair.Phase.READY)
 	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.LEAVE})
 	ok("после выхода таблица очищена", await wait_until(func() -> bool: return Game.fair.view(player).is_empty(), 8.0))
 	await barrier("done")
