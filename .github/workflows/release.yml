@@ -532,6 +532,13 @@ jobs:
             grep -aq "_custom_features" "$RUNNER_TEMP/project-$store.binary" && grep -aq "$store" "$RUNNER_TEMP/project-$store.binary" \
               || { echo "::error::$store: метки магазина в APK нет"; exit 1; }
             echo "- APK для магазина \`$store\`: метка на месте, подпись та же" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$store" = getapps ]; then
+              # Открытая карточка того же APK: версия из плана сборки, а не из stable.
+              python3 -B tools/store/card.py --out build/out/getapps-card --version "$TAG" \
+                --getapps-apk "$apk" --getapps-badging "$RUNNER_TEMP/badging-$store.txt" \
+                --revision "$GITHUB_SHA"
+              echo "- Открытая карточка GetApps версии \`$TAG\` рядом с APK в артефакте" >> "$GITHUB_STEP_SUMMARY"
+            fi
           done
           ls -la build/out
 

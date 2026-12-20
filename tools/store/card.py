@@ -8,6 +8,8 @@
     python3 tools/store/card.py --check             # тексты, значок и кадры — по пределам магазина
     python3 tools/store/card.py --out _card         # собрать карточку
 
+Карточка из прогона GetApps всегда открытая; её сверяем с проверенным экспортом.
+
 Пределы полей у GetApps в открытых источниках расходятся (название 30 или 50 знаков, краткое
 описание 34 или до 96, кадров 3–8 или 4–5, файл до 2 или до 5 МБ). Здесь — самые строгие:
 то, что прошло проверку, влезет в любом случае. В консоли магазина их сверяет владелец.
@@ -16,12 +18,14 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
 import shutil
 import struct
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import pages
@@ -29,6 +33,10 @@ import pages
 ROOT = pages.ROOT
 STORE = "store"
 CHANNEL = "channels/stable.json"
+APK_PACKAGE = re.compile(
+    r"^package: name='(?P<name>[^'\r\n]+)' versionCode='(?P<code>[1-9][0-9]{0,9})' "
+    r"versionName='(?P<version>[^'\r\n]+)'(?:[ \r]|$)", re.M
+)
 
 # Пределы полей: (не меньше, не больше) знаков.
 LIMITS = {
@@ -151,6 +159,45 @@ def problems(root: Path, need_shots: bool = True) -> list[str]:
     return found
 
 
+@dataclass(frozen=True)
+class GetAppsBuild:
+    """Проверенный экспорт: APK и `aapt dump badging` этого же файла из шага сборки."""
+
+    apk: Path
+    badging: Path
+    revision: str
+
+    def describe(self, out: Path, package: str, version: str) -> dict:
+        expected_apk = f"glitch-core-{version}-android-getapps.apk"
+        if self.apk.name != expected_apk or self.apk.resolve().parent != out.resolve().parent:
+            raise CardError(f"APK GetApps должен лежать рядом с папкой карточки и называться {expected_apk}")
+        if not re.fullmatch(r"[0-9a-f]{40}", self.revision):
+            raise CardError("для карточки GetApps нужен полный хеш коммита сборки (--revision)")
+        try:
+            output = self.badging.read_text(encoding="utf-8")
+            apk_info = APK_PACKAGE.search(output)
+            if not apk_info:
+                raise CardError("в выводе aapt для APK GetApps нет пакета, кода и версии")
+            if apk_info["name"] != package or f"v{apk_info['version']}" != version:
+                raise CardError(
+                    f"APK GetApps: {apk_info['name']}, v{apk_info['version']}; карточка: {package}, {version}"
+                )
+            if self.apk.stat().st_size == 0:
+                raise CardError(f"APK GetApps пуст: {self.apk.name}")
+            digest = hashlib.sha256()
+            with self.apk.open("rb") as binary:
+                for chunk in iter(lambda: binary.read(1024 * 1024), b""):
+                    digest.update(chunk)
+        except (OSError, UnicodeError) as failure:
+            raise CardError(f"не прочитался APK GetApps или вывод aapt: {failure}") from failure
+        return {
+            "apk": self.apk.name,
+            "version_code": int(apk_info["code"]),
+            "revision": self.revision,
+            "sha256": digest.hexdigest(),
+        }
+
+
 def channel_build(root: Path) -> str:
     """Версия игры, которая лежит в магазинах (channels/stable.json, ADR-015)."""
     try:
@@ -159,15 +206,21 @@ def channel_build(root: Path) -> str:
         return ""
 
 
-def build(root: Path, out: Path, values: dict[str, str], version: str = "") -> list[Path]:
+def build(root: Path, out: Path, values: dict[str, str], version: str = "", *,
+          getapps: GetAppsBuild | None = None) -> list[Path]:
     """Собрать карточку в папку out. Вернуть написанные файлы."""
     card = read_card(root)
-    wrong = problems(root, need_shots=False)
+    wrong = problems(root, need_shots=getapps is not None)
     if wrong:
         raise CardError("карточка не по пределам магазина: " + "; ".join(wrong))
+    if getapps is not None and not version:
+        raise CardError("для карточки GetApps укажите версию из плана сборки (--version), не из stable")
     version = version or channel_build(root)
     if not re.fullmatch(r"v\d+\.\d+\.\d+", version):
         raise CardError(f"версия «{version}» — нужна vX.Y.Z (ключ --version или build в {CHANNEL})")
+    candidate = getapps.describe(out, card["package"], version) if getapps is not None else None
+    if candidate is not None:
+        values = {}  # Артефакт экспорта всегда открыт, даже если в окружении есть контакты.
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
@@ -183,6 +236,8 @@ def build(root: Path, out: Path, values: dict[str, str], version: str = "") -> l
         "notes": list(card.get("notes", [])),
         "listings": {},
     }
+    if candidate is not None:
+        summary["getapps"] = candidate
     shutil.copyfile(root / STORE / str(card["icon"]), out / str(card["icon"]))
     made.append(out / str(card["icon"]))
     for language in card["languages"]:
@@ -238,6 +293,16 @@ def readme(summary: dict) -> str:
     rows.append("")
     if missing:
         rows += [f"**Не хватает:** {', '.join(missing)} — политика без них показывает «автор игры», магазину её отдавать рано.", ""]
+    if candidate := summary.get("getapps"):
+        apk = candidate["apk"]
+        rows += [
+            "## APK GetApps из этого прогона", "",
+            f"- APK: [{apk}](../{apk})",
+            f"- Код версии Android: `{candidate['version_code']}`",
+            f"- Коммит: `{candidate['revision']}`",
+            f"- SHA-256 APK: `{candidate['sha256']}`",
+            "- Тип подписи — в соседнем `signing.txt`; `debug` не подходит для подачи.", "",
+        ]
     if summary["notes"]:
         rows += ["## Для анкеты магазина", ""] + [f"- {note}" for note in summary["notes"]] + [""]
     return "\n".join(rows)
@@ -250,12 +315,20 @@ def main(argv=None, env=None) -> int:
     parser.add_argument("--no-shots", action="store_true",
                         help="с --check: языку карточки кадры ещё не сняты, и это не ошибка")
     parser.add_argument("--version", default="", help=f"версия сборки vX.Y.Z; без ключа — build из {CHANNEL}")
+    parser.add_argument("--getapps-apk", type=Path, help="APK GetApps рядом с папкой карточки")
+    parser.add_argument("--getapps-badging", type=Path, help="вывод aapt dump badging этого APK")
+    parser.add_argument("--revision", default="", help="полный коммит экспорта GetApps")
     parser.add_argument("--root", default=str(ROOT), help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     env = os.environ if env is None else env
     root = Path(args.root)
     if not args.out and not args.check:
         parser.error("нужен --out или --check")
+    getapps = None
+    if args.getapps_apk or args.getapps_badging or args.revision:
+        if not (args.out and args.version and args.getapps_apk and args.getapps_badging and args.revision):
+            parser.error("для GetApps нужны --out, --version, --getapps-apk, --getapps-badging и --revision")
+        getapps = GetAppsBuild(args.getapps_apk, args.getapps_badging, args.revision)
     if args.check:
         wrong = problems(root, need_shots=not args.no_shots)
         for problem in wrong:
@@ -265,7 +338,8 @@ def main(argv=None, env=None) -> int:
         print("карточка: тексты, значок и кадры — по пределам магазина")
     if args.out:
         try:
-            made = build(root, Path(args.out), pages.values_from(env), args.version)
+            values = {} if getapps is not None else pages.values_from(env)
+            made = build(root, Path(args.out), values, args.version, getapps=getapps)
         except (CardError, pages.PageError) as failure:
             print(f"карточка: {failure}", file=sys.stderr)
             return 1
