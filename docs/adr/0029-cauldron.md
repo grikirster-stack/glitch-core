@@ -1002,7 +1002,7 @@
 |---|---|
 | `Balance.MAIL_POTION_EVERY`, `MAIL_POTION_COUNT`, `MAIL_POTION_FISH` | частота, число, плата |
 | `Mail.potion_due`, `Mail.potion_order`, `Mail.is_potion_order`, `Mail.dawn` (шаг 4) | когда и какой заказ зелья, место среди заказов дня |
-| `MailPad.info_lines` | строка по E: зелье варят в котле |
+| `MailPad.info_packs`, `info_lines` | строки по E: заказ и своей строкой — что зелье варят в котле |
 | `tools/economy_dump.gd` (`mail.potion_order`), `tools/economy_audit.py` (§ 7.19б) | замер цены и доли дохода |
 
 ## 21. Этап К3, шестая часть: «Лесное зелье» Ёлочного леса

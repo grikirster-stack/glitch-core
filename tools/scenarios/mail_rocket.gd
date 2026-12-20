@@ -294,13 +294,16 @@ func _fuel_and_till() -> void:
 	pad._refresh()
 	var coal_line: String = Tr.shown(pad.info_lines()[0])
 	var coal_row: String = _board_text(IDs.I.COAL)
+	# По E — своей строкой ленты (на телефоне с ней заказ угля от мира не влезал в три ряда),
+	# на доске хозяйства — хвостом строки, как раньше.
+	var fuel_line: String = "Ракете на старт нужно ещё %d угля." % Balance.MAIL_FUEL
 	var fuel_note: String = "(и ещё %d угля на старт)" % Balance.MAIL_FUEL
 	ok("заказ угля не готов — строка по E и доска хозяйства говорят, что ракете нужен ещё уголь на старт",
-			coal_line.contains(fuel_note) and coal_row.contains(fuel_note), "%s | %s" % [coal_line, coal_row])
+			coal_line.ends_with(" " + fuel_line) and coal_row.contains(fuel_note), "%s | %s" % [coal_line, coal_row])
 	chest.receive_item(IDs.I.COAL, 1)
 	ok("угля 22 — хватает и на заказ, и на старт", Mail.ready(_mail()["orders"], chest) == [true, true, false])
 	pad._refresh()
-	ok("заказ угля готов — про уголь на старт не говорит", not Tr.shown(pad.info_lines()[0]).contains(fuel_note)
+	ok("заказ угля готов — про уголь на старт не говорит", not Tr.shown(pad.info_lines()[0]).contains(fuel_line)
 			and not _board_text(IDs.I.COAL).contains(fuel_note), Tr.shown(pad.info_lines()[0]))
 	# Копилка рядом: рыбки из ящика идут в неё сами.
 	var pail: FishPail = _place("Pail", 4) as FishPail
@@ -460,6 +463,16 @@ func _potions() -> void:
 	var line: String = Tr.shown(pad.info_lines()[0])
 	ok("строка по E — как у товара, и что зелье варят в котле", line.contains("%s × %d" % [DB.item_name(potion),
 			Balance.MAIL_POTION_COUNT]) and line.contains("Зелье варят в котле"), line)
+	# Если в ящике выручка с прошлого рейса, первое E заберёт её, а заказ не пролистнёт.
+	pad._tell_i = 0
+	if pad.till > 0:
+		pad.interact(player)
+	UI.hud.clear_notes()
+	pad.interact(player)
+	var told: Array = note_texts()
+	ok("одно E — заказ зелья и напоминание о котле отдельными строками ленты", told.size() == 2
+			and " ".join(PackedStringArray(told)) == line and String(told[1]).begins_with("Зелье варят в котле")
+			and fits_feed(String(told[0])) and fits_feed(String(told[1])), " | ".join(PackedStringArray(told)))
 	# Зелья в сундуке — на рассвете ракета их увозит.
 	var land: String = String(row[0]) if not row.is_empty() else ""
 	var trust0: int = int(_mail()["trust"].get(land, 0))

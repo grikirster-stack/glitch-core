@@ -547,6 +547,9 @@ func generate(p_seed: int) -> void:
 	# --- 10a'''''''. Горы (#1297): друзы кристаллов на самых высоких вершинах — мимо лагеря и
 	# деревни, до растений. Без ГСЧ: вершины — по готовой земле.
 	_place_peak_crystals(int(Biomes.gen(biome, "peak_crystals", 0)))
+	# --- 10a''''''''. Песок у лагеря (#1615): Мурград и улицы Города срезают карманы шага 8 —
+	# досыпаем, если на стекло для заданий не хватает. Своё ГСЧ; где хватает — мир прежний.
+	_top_up_sand()
 	# --- 10b. Сакуры, яблони и цветочные кусты — свой ГСЧ, тайлы не трогают.
 	_place_plants()
 	# --- 10c. Лианы — с потолков пещер и из-под крон; по ним лазают.
@@ -694,6 +697,90 @@ func _place_sand_pockets() -> void:
 				# Песчаник — только в Костяном краю (Biomes.GEN sandstone): там песок и лежит в нём.
 				if tiles[idx] == IDs.T.STONE or tiles[idx] == IDs.T.DIRT or tiles[idx] == IDs.T.SANDSTONE:
 					tiles[idx] = IDs.T.SAND
+
+
+## Песок у лагеря (#1615). Карманы шага 8 ставятся раньше деревни и города, и Мурград с
+## выравниванием улиц срезают их на своей стороне. В Городе застроены обе стороны лагеря: на
+## сиде 2024 в 200 колонках от лагеря осталось 43 клетки песка, а стекольные задания трёх
+## жителей и поручение ратуши просят 64. Песка в SAND_NEAR_COLS колонках от лагеря меньше
+## SAND_NEAR_MIN — досыпаем такие же линзы (своё ГСЧ) в 24–150 колонках от лагеря, мимо
+## Мурграда, фундаментов, руин и терминалов, только вместо камня и земли. Где песка хватает,
+## ГСЧ не тратится и мир того же сида прежний. Свой мир сервера — как задумал автор файла.
+const SAND_NEAR_MIN: int = 64
+const SAND_NEAR_COLS: int = 200
+const SAND_TOPUP_SALT: int = 0x544F5055   # «TOPU»
+const SAND_TOPUP_TRIES: int = 80
+## Клетки песка, которые досыпал _top_up_sand в этом мире (сценарий sand_near_camp).
+var sand_added: Array[Vector2i] = []
+
+
+## Клеток песка в SAND_NEAR_COLS колонках от лагеря (вся глубина).
+func sand_near_camp() -> int:
+	var cx: int = W / 2
+	var n: int = 0
+	for x in range(maxi(0, cx - SAND_NEAR_COLS), mini(W, cx + SAND_NEAR_COLS)):
+		for y in H:
+			if tiles[y * W + x] == IDs.T.SAND:
+				n += 1
+	return n
+
+
+func _top_up_sand() -> void:
+	sand_added.clear()
+	if WorldPack.active():
+		return
+	var have: int = sand_near_camp()
+	if have >= SAND_NEAR_MIN:
+		return
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = int(world_seed) ^ SAND_TOPUP_SALT
+	var cx: int = W / 2
+	for attempt in SAND_TOPUP_TRIES:
+		if have >= SAND_NEAR_MIN:
+			break
+		var side: int = 1 if r.randf() < 0.5 else -1
+		var px: int = cx + side * r.randi_range(24, 150)
+		var dy: int = r.randi_range(4, 14)
+		var hw: int = r.randi_range(3, 4)
+		var hh: int = r.randi_range(1, 2)
+		if px - hw < 1 or px + hw >= W - 1:
+			continue
+		var py: int = surface[px] + dy
+		if not _sand_spot_free(px, py, hw, hh):
+			continue
+		for y in range(py - hh, py + hh + 1):
+			for x in range(px - hw, px + hw + 1):
+				var fx: float = float(x - px) / float(hw)
+				var fy: float = float(y - py) / float(hh + 0.5)
+				if fx * fx + fy * fy > 1.0 or y <= surface[x] + 2 or y >= H - 3:
+					continue
+				var t: int = get_tile(x, y)
+				if t == IDs.T.STONE or t == IDs.T.DIRT:
+					set_tile_raw(x, y, IDs.T.SAND)
+					have += 1
+					sand_added.append(Vector2i(x, y))
+
+
+## Линза песка (px, py, полуширина hw, полувысота hh) никому не мешает: не у лагеря, не под
+## Мурградом, не рядом с фундаментом, руиной, терминалом и скелетом мурозавра.
+func _sand_spot_free(px: int, py: int, hw: int, hh: int) -> bool:
+	if absi(px - W / 2) < 20 + hw:
+		return false
+	if village_cell.x >= 0 and px + hw > village_cell.x - VILLAGE_HALF - 3 and px - hw < village_cell.x + VILLAGE_HALF + 4:
+		return false
+	var box: Rect2i = Rect2i(px - hw - 2, py - hh - 2, 2 * hw + 5, 2 * hh + 5)
+	for pr in protected_rects:
+		if box.intersects(pr):
+			return false
+	if murosaur_rect.size != Vector2i.ZERO and box.grow(4).intersects(murosaur_rect):
+		return false
+	for rc in ruin_caches:
+		if absi(int(rc.get("cx", -9999)) - px) < int(rc.get("half", 6)) + hw + 4:
+			return false
+	for t in terminals:
+		if box.grow(4).has_point(t):
+			return false
+	return true
 
 
 ## Обсидиан Адского края (#1286): порода, которой касается лава (сбоку, сверху или снизу), с долей

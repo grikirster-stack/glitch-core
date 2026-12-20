@@ -400,8 +400,10 @@ func interact(p) -> void:
 		p.tell(Tr.pack("Из почтового ящика — в кошелёк: %s.", [FishPail.fishes_word(n)]), Color(0.75, 1.0, 0.7))
 		queue_redraw()
 		return
-	var lines: PackedStringArray = info_lines()
-	p.tell(lines[_tell_i % lines.size()], Color(0.85, 0.9, 1.0))
+	# Нажатие — заказ; его части — своими строками ленты: одной строкой хвост уходил за «…».
+	var packs: Array = info_packs()
+	for line in packs[_tell_i % packs.size()]:
+		p.tell(String(line), Color(0.85, 0.9, 1.0))
 	_tell_i += 1
 
 
@@ -411,47 +413,59 @@ func touch_busy() -> bool:
 	return till > 0 and why != Why.NOBODY and why != Why.SPARE and mine(Game.player)
 
 
-## Строки по E: по одной на заказ и одна — как устроена почта. Их говорит хост герою, который
-## нажал E (бывает героем клиента), — поэтому Tr.pack: переведёт тот, кому строку покажут.
-func info_lines() -> PackedStringArray:
-	var out: PackedStringArray = PackedStringArray()
+## Нажатие E — один заказ, но несколько строк ленты: кому, что, сколько заплатят и куда класть;
+## дальше своими строками ход цены, «зелье варят в котле», «это настоящий мир», обмен излишками и
+## уголь на старт. Одной строкой заказ мира с обменом — 192 знака, а развёрнутая строка ленты —
+## три ряда: хвост уходил за «…» и на ПК (прогон почты харнессом, #908, декабрь 2026). Последние
+## нажатия — нет сундука и как летает ракета. Всё — Tr.pack: хост говорит это и герою клиента,
+## переведёт тот, кому покажут.
+func info_packs() -> Array:
+	var out: Array = []
 	for o in orders:
 		var where: String = Tr.word("положи в сундук рядом")
 		if (int(o[4]) & OF_READY) != 0:
 			where = Tr.word("уже лежит в сундуке рядом")
 		elif (int(o[4]) & OF_STOCK) != 0:
 			where = Tr.pack("есть в твоих сундуках, но дальше %d клеток от площадки: донеси", [Balance.WORK_CHEST_CELLS])
-		# Заказ угля: ракета держит ещё свой уголь на старт — тридцать углей в сундуке на заказ
-		# «уголь × 30» не хватает (стенд завода, декабрь 2026: «уголь × 30 не готов, хотя угля 30»).
-		if int(o[1]) == IDs.I.COAL and (int(o[4]) & OF_READY) == 0:
-			where = Tr.pack("%s (и ещё %d угля на старт)", [where, Balance.MAIL_FUEL])
-		var trend: String = ""
+		# TRANSLATORS: заказ почты: кому (край или мир), что, сколько рыбок заплатят и куда класть
+		var parts: Array = [Tr.pack("%s нужно: %s — заплатят %s, %s.", [Mail.to_word(String(o[0])), Mail.order_word(o),
+				FishPail.fishes_word(int(o[3])), where])]
 		if (int(o[4]) & OF_UP) != 0:
-			trend = Tr.word(" Давно не возили — платят больше.")
+			parts.append(Tr.word("Давно не возили — платят больше."))
 		elif (int(o[4]) & OF_DOWN) != 0:
-			trend = Tr.word(" Возили недавно — платят меньше.")
-		# TRANSLATORS: заказ почты: кому (край или мир), что, сколько рыбок, куда класть и как менялась цена (с пробелом в начале или пусто)
-		var line: String = Tr.pack("%s нужно: %s — заплатят %s, %s.%s", [Mail.to_word(String(o[0])), Mail.order_word(o),
-				FishPail.fishes_word(int(o[3])), where, trend])
+			parts.append(Tr.word("Возили недавно — платят меньше."))
 		# Заказ зелья края (ADR-029 § 20): зелье — только из котла, своими лапами.
 		if Mail.is_potion_order(o):
-			line = Tr.join([line, Tr.word("Зелье варят в котле: рецепт этого края уже найден.")], " ")
+			parts.append(Tr.word("Зелье варят в котле: рецепт этого края уже найден."))
 		if Mail.is_world(String(o[0])):
 			var keeper: String = Mail.world_keeper(Mail.world_id(String(o[0])))
-			line = Tr.join([line, Tr.pack("Это настоящий мир: посылку получит его сосед — %s.", [keeper]) if keeper != ""
-					else Tr.word("Это настоящий мир: посылку получит его сосед.")], " ")
+			parts.append(Tr.pack("Это настоящий мир: посылку получит его сосед — %s.", [keeper]) if keeper != ""
+					else Tr.word("Это настоящий мир: посылку получит его сосед."))
 		# Обмен: ещё часть платы — излишком соседа того мира.
 		if o.size() >= 8:
-			line = Tr.join([line, Tr.pack("И ещё пришлют из его излишков: %s × %d.", [Tr.word(DB.item_name(int(o[6]))), int(o[7])])],
-					" ")
-		out.append(line)
+			parts.append(Tr.pack("И ещё пришлют из его излишков: %s × %d.", [Tr.word(DB.item_name(int(o[6]))), int(o[7])]))
+		# Заказ угля: ракета держит ещё свой уголь на старт — тридцати углей в сундуке на заказ
+		# «уголь × 30» не хватает (стенд завода, декабрь 2026). Своей строкой и последней: с этой
+		# припиской заказ угля от мира из дальних сундуков не влезал в три ряда на телефоне
+		# (es, pt, id), а на телефоне видно развёрнутую строку ленты и последнюю.
+		if int(o[1]) == IDs.I.COAL and (int(o[4]) & OF_READY) == 0:
+			parts.append(Tr.pack("Ракете на старт нужно ещё %d угля.", [Balance.MAIL_FUEL]))
+		out.append(parts)
 	if why == Why.NO_CHEST:
-		out.append("Поставь рядом с площадкой сундук: ракета берёт посылки из него.")   # i18n: таблица — переводит сток p.tell у получателя
+		out.append([Tr.word("Поставь рядом с площадкой сундук: ракета берёт посылки из него.")])
+	var flight: Array = []
 	if away:
-		out.append(Tr.pack("Ракета в пути — вернётся на рассвете с рыбками и письмом. Ракета улетает на рассвете и берёт из сундуков рядом заказанное и %d угля на старт.",
-				[Balance.MAIL_FUEL]))
-	else:
-		out.append(Tr.pack("Ракета улетает на рассвете и берёт из сундуков рядом заказанное и %d угля на старт.", [Balance.MAIL_FUEL]))
+		flight.append(Tr.word("Ракета в пути — вернётся на рассвете с рыбками и письмом."))
+	flight.append(Tr.pack("Ракета улетает на рассвете и берёт из сундуков рядом заказанное и %d угля на старт.", [Balance.MAIL_FUEL]))
+	out.append(flight)
+	return out
+
+
+## То же одной строкой на нажатие — части через пробел (сценарии и переводы).
+func info_lines() -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for parts in info_packs():
+		out.append(String(parts[0]) if (parts as Array).size() == 1 else Tr.join(parts, " "))
 	return out
 
 

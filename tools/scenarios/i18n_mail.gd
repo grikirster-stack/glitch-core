@@ -6,7 +6,8 @@ extends ScenarioBase
 ##  * подсказка над хотбаром во всех состояниях, «площадка ничья» и «закрыта», чужая площадка;
 ##  * рассвет — одной строкой хозяину: ракета вернулась с рыбками и письмом края, улетела с
 ##    заказами, не улетела без угля; письмо мира созвездия — с именем соседа;
-##  * все письма краёв переведены; по-русски строки прежние, снова по-русски — те же.
+##  * все письма краёв переведены; по-русски строки прежние, снова по-русски — те же;
+##  * герою строки по E идут по частям, и каждая на любом языке влезает в три ряда ленты.
 ## Мир созвездия — «nowhere»: его карточки нет ни в какой папке, имя и сосед не из чужого прогона.
 
 const EN: String = "en"
@@ -41,7 +42,8 @@ func run() -> void:
 	var e: PackedStringArray = _all(en, "e")
 	ok("строки E: «%s»" % e[0], e[0] == "Order for Snow: Log × 30 — they pay 4 fish, already in the chest nearby."
 			and e[1].contains("more than %d squares from the pad" % Balance.WORK_CHEST_CELLS) and e[1].ends_with(" Not shipped for a while — they pay more.")
-			and e[2].begins_with("Order for the Mountains: ") and e[2].ends_with(" Shipped recently — they pay less.")
+			and e[2].begins_with("Order for the Mountains: ")
+			and e[2].ends_with(" Shipped recently — they pay less. The rocket also needs %d coal for launch." % Balance.MAIL_FUEL)
 			and e[3].begins_with("Order for the world “nowhere”: ") and e[3].ends_with("This is a real world: the parcel goes to its neighbour.")
 			and e[4].begins_with("The rocket leaves at dawn"), " | ".join(e))
 	var e2: PackedStringArray = _all(en, "e2")
@@ -60,8 +62,50 @@ func run() -> void:
 	ok("письма краёв переведены: %d" % letters.size(), letters.size() == Mail.LETTERS.size() * 4
 			and not has_cyrillic("".join(letters)), " | ".join(letters.slice(0, 3)))
 	ok("снова по-русски — те же строки", back == ru, "%d → %d строк" % [ru.size(), back.size()])
+	_feed_fit()
 	remove_machine(_pad.cell)
 	finish()
+
+
+## Герою строки по E идут по частям (MailPad.info_packs): заказ, ход цены, «зелье варят в котле»,
+## «настоящий мир», обмен излишками и уголь на старт. На каждом языке каталога каждая часть влезает в
+## три ряда ленты на ПК и на телефоне — и у самых длинных заказов: уголь из дальних сундуков от мира
+## с самым длинным именем (32 знака без пробела), с ходом цены и обменом. Одной строкой такой заказ
+## обрезался «…», а приписка про уголь на старт в той же строке не влезала на es, pt и id.
+func _feed_fit() -> void:
+	_pad.why = MailPad.Why.NO_CHEST
+	_pad.away = true
+	_pad.till = 0
+	_pad.orders = [[Biomes.MOUNTAINS, IDs.I.COAL, 30, 6, MailPad.OF_UP | MailPad.OF_STOCK],
+			[Biomes.MUSHROOM, IDs.I.MOUSE_POTION, Balance.MAIL_POTION_COUNT, Balance.MAIL_POTION_FISH, MailPad.OF_DOWN],
+			[Mail.WORLD + "dolina-ognennih-kristallov-snega", IDs.I.COAL, 20, 4, MailPad.OF_STOCK | MailPad.OF_UP,
+					Biomes.MUSHROOM, IDs.I.STONE, 8]]
+	var shape: PackedStringArray = PackedStringArray()
+	for parts in _pad.info_packs():
+		shape.append(str((parts as Array).size()))
+	var joined: bool = true
+	var packs: Array = _pad.info_packs()
+	var lines: PackedStringArray = _pad.info_lines()
+	for i in packs.size():
+		var said: PackedStringArray = PackedStringArray()
+		for raw in packs[i]:
+			said.append(Tr.shown(String(raw)))
+		joined = joined and i < lines.size() and Tr.shown(lines[i]) == " ".join(said)
+	ok("строки по E — по частям: заказ, ход цены, зелье, настоящий мир и обмен — своими строками ленты",
+			"/".join(shape) == "3/3/5/1/2" and joined, "частей %s" % "/".join(shape))
+	var cut: PackedStringArray = PackedStringArray()
+	var seen: int = 0
+	for lang in Tr.languages():
+		Tr.set_language(String(lang), false)
+		for parts in _pad.info_packs():
+			for raw in parts:
+				seen += 1
+				var line: String = Tr.shown(String(raw))
+				if not fits_feed(line):
+					cut.append("%s: %s" % [lang, line])
+	Tr.set_language(Tr.SOURCE, false)
+	ok("на всех языках (%d) каждая строка почты по E влезает в три ряда ленты на ПК и на телефоне" % Tr.languages().size(),
+			cut.is_empty() and Tr.languages().size() >= 6, "строк %d, не влезли: %s" % [seen, " | ".join(cut)])
 
 
 ## Все проверяемые строки площадки: [что, текст]; упакованные — так, как их покажут.
