@@ -494,6 +494,54 @@ func _same_solids(solids: Dictionary) -> bool:
 	return true
 
 
+## Сравниваем раскол в одной пещере: обычный камень, мягкий грунт справа, сплошная стена слева.
+## Расчёт без применения плана; сразу следом на этой площадке проверяется настоящий взрыв.
+func _crater_shape(c: Vector2i, r: int) -> void:
+	for dx in range(-29, 30):
+		for dy in range(-16, 17):
+			var roof: int = -9 if absi(dx) >= 15 else -4
+			World.set_tile(c.x + dx, c.y + dy, IDs.T.AIR if dy >= roof and dy <= 0 else IDs.T.STONE)
+	var stone: Array[int] = _test_crater(c, r)
+	ok("в камне дно пролома дугой: в середине глубже, чем на обоих плечах", stone[0] > 37
+			and stone[1] > stone[2] + 1 and stone[1] > stone[3] + 1 and stone[2] > 0 and stone[3] > 0,
+			"клеток %d, глубина: центр %d, слева %d, справа %d" % stone.slice(0, 4))
+	for dx in range(1, 16):
+		for dy in range(-15, 16):
+			var cell: Vector2i = c + Vector2i(dx, dy)
+			if World.get_tile_v(cell) == IDs.T.STONE:
+				World.set_tile(cell.x, cell.y, IDs.T.DIRT)
+	var soft: Array[int] = _test_crater(c, r)
+	ok("тот же заряд уходит дальше в мягкую половину, чем в каменную", soft[5] > stone[5] and soft[5] > soft[4],
+			"мягкая сторона %d клеток, та же сторона в камне %d, противоположная %d" % [soft[5], stone[5], soft[4]])
+	for dy in range(-16, 17):
+		World.set_tile(c.x - 4, c.y + dy, IDs.T.OBSIDIAN)
+	var blocked: Array[int] = _test_crater(c, r)
+	ok("непрерывная стена обрывает пролом, за ней порода не отрывается", blocked[6] == 0 and blocked[5] > 0,
+			"за стеной и в ней %d, на открытой стороне %d" % [blocked[6], blocked[5]])
+
+
+func _test_crater(c: Vector2i, r: int) -> Array[int]:
+	var changes: Dictionary[Vector2i, int] = {}
+	var moves: Array[Vector3i] = Blast._rockfall(c, r, Blast.guard_cells(c, r + 2, Blast.depth(r) + 2), changes)
+	var stats: Array[int] = [moves.size(), 0, 0, 0, 0, 0, 0]
+	for move: Vector3i in moves:
+		var source := Vector2i(move.x % World.W, move.x / World.W)
+		var offset: Vector2i = source - c
+		if absi(offset.x) <= 2:
+			stats[1] = maxi(stats[1], offset.y)
+		elif offset.x <= -7:
+			stats[2] = maxi(stats[2], offset.y)
+		elif offset.x >= 7:
+			stats[3] = maxi(stats[3], offset.y)
+		if offset.x < 0:
+			stats[4] += 1
+		elif offset.x > 0:
+			stats[5] += 1
+		if offset.x <= -4:
+			stats[6] += 1
+	return stats
+
+
 func _wide_bomb() -> void:
 	var r: int = Blast.bomb_radius()
 	var depth: int = Blast.depth(r)
@@ -510,6 +558,7 @@ func _wide_bomb() -> void:
 	ok("фундамент у дальнего края закрывает широкий, но не малый взрыв",
 			Blast.refusal_pack(c, r, 0) != "" and Blast.refusal_pack(c, Balance.BOMB_RADIUS, 0) == "")
 	World.protected_rects.erase(rect)
+	_crater_shape(c, r)
 
 	var footprint: Array[Vector2i] = Blast.disc(c, r)
 	for cell in footprint:

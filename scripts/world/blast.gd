@@ -279,86 +279,101 @@ static func _landing_open(c: Vector2i, guards: Dictionary) -> bool:
 			and (Game.creative or not World.is_protected(c)) and not World._body_in_cell(c)
 
 
-## Число мест зависит от настоящего сухого пространства. Завал растёт от пола вверх;
-## высота полосы меняется по столбцам, чтобы не выходила ровная стена.
-static func _rock_banks(center: Vector2i, air: Dictionary, guards: Dictionary) -> Dictionary:
-	var beds: Array[Array] = [[], []]
-	var rims: Array[int] = [0, 0]
+## Завалы остаются на сухих плечах за ядром, не заполняют только что открытый пролом.
+static func _rock_banks(center: Vector2i, core: int, air: Dictionary, guards: Dictionary) -> Array[Array]:
+	var banks: Array[Array] = [[], []]
 	for c: Vector2i in air:
-		var dx: int = c.x - center.x
-		if absi(dx) < 2 or not World.is_solid_cell(c + Vector2i.DOWN) or not _landing_open(c, guards):
+		if absi(c.x - center.x) < core + 2 or not World.is_solid_cell(c + Vector2i.DOWN) or not _landing_open(c, guards):
 			continue
-		var side: int = 0 if dx < 0 else 1
-		beds[side].append(c)
-		rims[side] = maxi(rims[side], absi(dx))
-	var slots: Array[Array] = [[], []]
-	var cut: Array[int] = [0, 0]
+		var dx: int = absi(c.x - center.x) - core - 2
+		var side: int = 0 if c.x < center.x else 1
+		for lift in range(clampi(6 - dx / 5 + mix(c) % 3, 2, 7)):
+			var at: Vector2i = c + Vector2i.UP * lift
+			if not air.has(at) or (lift > 0 and not _landing_open(at, guards)):
+				break
+			var rank: int = dx * 2 + lift * 5 + absi(c.y - center.y) + mix(c) % 3
+			banks[side].append(Vector3i(at.x, at.y, rank))
 	for side in 2:
-		if beds[side].is_empty():
-			continue
-		cut[side] = maxi(1, rims[side] / 2)
-		# Начинаем лощину у центра, складываем камни от дальних стен к ближним.
-		beds[side].sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-			return a.y > b.y if a.x == b.x else (a.x < b.x if side == 0 else a.x > b.x))
-		for floor: Vector2i in beds[side]:
-			if absi(floor.x - center.x) <= cut[side]:
-				continue
-			for lift in range(4 + mix(floor) % 3):
-				var at: Vector2i = floor + Vector2i.UP * lift
-				if not air.has(at) or (lift > 0 and not _landing_open(at, guards)):
-					break
-				slots[side].append(at)
-	# Из тупиковой стенки тоже можно выбить породу, если завалу есть место с другой стороны.
-	for side in 2:
-		if slots[side].is_empty():
-			cut[side] = cut[1 - side]
-	return {"slots": slots, "cut": cut}
+		banks[side].sort_custom(func(a: Vector3i, b: Vector3i) -> bool:
+			return a.z < b.z if a.z != b.z else (a.x < b.x if a.x != b.x else a.y > b.y))
+	return banks
 
 
-## Отрываем породу с краёв открытого пространства, пока ей есть куда лечь. В каждом
-## переносе один исходный блок даёт ровно один блок завала, а не предмет или новую клетку.
+## При равном расстоянии рыхлая порода отрывается раньше камня. Небольшой разброс по
+## клеткам даёт сколы на кромке, но не меняет радиус целыми столбцами.
+static func _fracture_rank(c: Vector2i, center: Vector2i, core: int, tid: int) -> int:
+	var rank: int = (c - center).length_squared()
+	match tid:
+		IDs.T.AIR:
+			return rank
+		IDs.T.STONE:
+			rank += 2 * core
+		IDs.T.SANDSTONE:
+			rank += core
+		_:
+			rank -= core
+	return maxi(0, rank + (mix(c) % 5 - 2) * maxi(1, core / 3))
+
+
+## Округлый фронт идёт от центра через воздух и отрываемую породу, не перескакивает
+## через твёрдую стену. Один исходный блок даёт ровно один блок завала, не предмет.
 static func _rockfall(center: Vector2i, r: int, guards: Dictionary, changes: Dictionary[Vector2i, int]) -> Array[Vector3i]:
 	var moves: Array[Vector3i] = []
 	var air: Dictionary = _blast_air(center, r)
 	if air.is_empty():
 		return moves
-	var banks: Dictionary = _rock_banks(center, air, guards)
-	var slots: Array[Array] = banks["slots"]
-	var cut: Array[int] = banks["cut"]
-	var cap: int = Balance.BOMB_WIDE_ROCKFALL if r == Balance.BOMB_WIDE_RADIUS else Balance.BOMB_ROCKFALL
+	var wide: bool = r == Balance.BOMB_WIDE_RADIUS
+	var core: int = Balance.BOMB_WIDE_ROCK_CORE if wide else mini(r, Balance.BOMB_ROCK_CORE)
+	var cap: int = Balance.BOMB_WIDE_ROCKFALL if wide else Balance.BOMB_ROCKFALL
+	var slots: Array[Array] = _rock_banks(center, core, air, guards)
 	var stop: int = mini(cap, slots[0].size() + slots[1].size())
-	var head: int = 0
+	# В узкой пещере уменьшаем само ядро, а не обрезаем круг двумя вертикальными стенами.
+	if stop < cap / 3 and core > 4:
+		core = maxi(4, core - (4 if wide else 1))
+		slots = _rock_banks(center, core, air, guards)
+		stop = mini(cap, slots[0].size() + slots[1].size())
+	if stop == 0:
+		return moves
+	var limit: int = core * (core + 1)
+	var bands: Array[Array] = []
+	for rank in range(limit + 1):
+		bands.append([])
+	bands[0].append(center)
 	var filled := [0, 0]
 	var seen := {center: true}
-	var queue: Array[Vector2i] = [center]
-	while head < queue.size() and moves.size() < stop:
-		var c: Vector2i = queue[head]
-		head += 1
-		for offset: Vector2i in ADJACENT:
-			var at: Vector2i = c + offset
-			var dx: int = at.x - center.x
-			if seen.has(at) or dx < -cut[0] or dx > cut[1] or not _inside(dx, at.y - center.y, r, depth(r)):
-				continue
-			seen[at] = true
-			if air.has(at):
-				queue.append(at)
-				continue
-			var tid: int = World.get_tile_v(at)
-			if not MELTABLE.has(tid) or not breaks(at, guards) or World.machines.has(at) or not _dry_edge(at):
-				continue
-			var side: int = 0 if dx < 0 else 1
-			if filled[side] >= slots[side].size():
-				side = 1 - side
+	for rank in range(limit + 1):
+		var head: int = 0
+		while head < bands[rank].size():
+			var c: Vector2i = bands[rank][head]
+			head += 1
+			var tid: int = World.get_tile_v(c)
+			if tid != IDs.T.AIR:
+				var side: int = 0 if c.x < center.x else 1
 				if filled[side] >= slots[side].size():
-					break
-			var to: Vector2i = slots[side][filled[side]]
-			filled[side] += 1
-			changes[at] = IDs.T.AIR
-			changes[to] = _compressed(tid)
-			moves.append(Vector3i(at.y * World.W + at.x, to.y * World.W + to.x, tid))
-			queue.append(at)
-			if moves.size() == stop:
-				break
+					side = 1 - side
+				var slot: Vector3i = slots[side][filled[side]]
+				var to := Vector2i(slot.x, slot.y)
+				filled[side] += 1
+				changes[c] = IDs.T.AIR
+				changes[to] = _compressed(tid)
+				moves.append(Vector3i(c.y * World.W + c.x, to.y * World.W + to.x, tid))
+				if moves.size() == stop:
+					return moves
+			for offset: Vector2i in ADJACENT:
+				var at: Vector2i = c + offset
+				if seen.has(at) or not World.in_bounds(at.x, at.y) or not _inside(at.x - center.x, at.y - center.y, r, depth(r)):
+					continue
+				seen[at] = true
+				var material: int = World.get_tile_v(at)
+				var cost: int = _fracture_rank(at, center, core, material)
+				if cost > limit or absi(at.x - center.x) >= core + 2:
+					continue
+				if material == IDs.T.AIR:
+					if not _dry(at) or World.machines.has(at):
+						continue
+				elif not MELTABLE.has(material) or not breaks(at, guards) or World.machines.has(at) or not _dry_edge(at):
+					continue
+				bands[maxi(rank, cost)].append(at)
 	return moves
 
 

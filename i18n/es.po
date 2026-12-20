@@ -7575,7 +7575,7 @@ msgstr "Un diente que mastica piedra. Pónselo a un gusano (E en la madriguera):
 
 #: scripts/core/item_notes.gd
 msgid "Блоки летят от пролома в завалы. Земля становится камнем, песок — песчаником"
-msgstr "Los bloques salen volando y forman montones. La tierra se vuelve piedra y la arena, arenisca"
+msgstr "Los bloques vuelan y se amontonan. La tierra pasa a piedra y la arena, a arenisca"
 
 #: scripts/core/item_notes.gd
 msgid "Из двух — железный слиток: металл покрепче меди"

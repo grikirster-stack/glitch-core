@@ -1336,6 +1336,9 @@ const BOMB_FUSE: float = 6.0
 ## Не тела и не дроп: по одной освобождённой и уложенной клетке на оторванный блок.
 const BOMB_ROCKFALL: int = 54
 const BOMB_WIDE_ROCKFALL: int = 224
+## Радиус ядра пролома, не всей волны. Край ядра меняется с породой и свободным местом.
+const BOMB_ROCK_CORE: int = 6
+const BOMB_WIDE_ROCK_CORE: int = 13
 const BOMB_LAVA: int = 1
 const BOMB_WIDE_LAVA: int = 3
 ## Заряд, попавший во взрыв соседа, загорается на столько секунд: ряд хлопает по очереди.
