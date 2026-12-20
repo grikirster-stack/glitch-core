@@ -945,13 +945,22 @@ static func remove(s: String) -> void:
 ## словарь, что у F5, без раздела player — герой клиента свой (MP-D ставит героев).
 
 ## Хост: снимок мира для входа — всё, кроме героя.
-static func gather_join() -> Dictionary:
+static func gather_join(peer: int = 0) -> Dictionary:
 	var d: Dictionary = gather()
 	d.erase("player")
 	d.erase("players")   # MP-I (#94): чужие инвентари клиенту не нужны
 	d.erase("session")
 	(d["game"] as Dictionary).erase("network_fair")   # участники, пары и дневные кассы остаются у хоста
 	(d["game"] as Dictionary).erase("fish_draws")   # история касс и uid нужны только хосту
+	# Личная таблица едет в том же снимке, что и мир. Отдельный FAIR мог
+	# прийти раньше и потеряться при Game.load_state(). Общий снимок её не содержит.
+	if peer > 0 and Net.is_host() and Game.fair.has_members():
+		for hero in Game.players:
+			if is_instance_valid(hero) and hero.peer_id == peer and not hero.server_ghost:
+				var personal: Dictionary = Game.fair.view(hero)
+				if not personal.is_empty():
+					d["fair_view"] = personal
+				break
 	d.erase("lapse")     # сроки хозяев (NetLapse) — по uid: клиенту они ни к чему
 	# uid игроков — ключи к их героям на сервере: в снимок входа они не идут. Сундук
 	# несёт метку владельца (Chest.owner_tag), мешок погибшего — без хозяина: кто его
@@ -985,7 +994,11 @@ static func apply_join(d: Dictionary) -> bool:
 	var j: Dictionary = d.duplicate()
 	j.erase("player")
 	j.erase("players")
-	return apply(j)
+	if not apply(j):
+		return false
+	if Net.is_client() and d.get("fair_view") is Dictionary:
+		Game.fair.apply_view(d["fair_view"])
+	return true
 
 
 # ------------------------------------------------------------------ СЕТЬ (ADR-002 § 4.9, MP-I #94)

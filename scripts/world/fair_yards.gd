@@ -232,6 +232,14 @@ func upkeep() -> void:
 			bank.take(1)
 
 
+## Ириска знает сумму уже отправленного заказа и сколько места осталось в кассе.
+func expects_mail(minimum: int) -> bool:
+	if not lots.has(TRADER):
+		return false
+	var order: Dictionary = Mail.state(TRADER_UID)
+	return order["away"] and mini(int(order["due"]), Balance.MAIL_TILL - int(order["till"])) >= minimum
+
+
 ## Вывеска привязана к копилке и следует за обычной видимостью постройки.
 func draw_sign(bank: FishPail) -> void:
 	var id: int = lots.find_key(bank.cell) if lots.values().has(bank.cell) else 0

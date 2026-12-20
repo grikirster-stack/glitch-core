@@ -1,0 +1,94 @@
+extends ScenarioBase
+
+const Fair = preload("res://scripts/world/neighbor_fair.gd")
+const SHIFTS := 12
+
+
+func _dawn() -> void:
+	Game.time_of_day = Balance.NIGHT_END - 0.0005
+	Game.advance_clock(0.001)
+
+
+func run() -> void:
+	Game.rivalry_pilot = false
+	if not Game.fair.command(player, Fair.Act.JOIN)["ok"]:
+		ok("для соседей нашлось место", false)
+		finish()
+		return
+	var lots: Dictionary = Game.fair.sites.lots
+	var pond: Vector2i = lots[Fair.ANGLER]
+	var market: Vector2i = lots[Fair.MERCHANT]
+	var rod: WorkRod = World.machines[pond + Fair.Sites.ROD]
+	var seller: Stall = World.machines[market + Fair.Sites.SHOP]
+	var basket: WorkBasket = World.machines[market + Fair.Sites.BASKET]
+	var mail: MailPad = World.machines[market + Fair.Sites.PAD]
+	var box: Chest = World.machines[market + Fair.Sites.STORE]
+	var fisher: FishPail = World.machines[pond]
+	var merchant: FishPail = World.machines[market]
+	var caught := 0
+	var sold := 0
+	var shipped := 0
+	var salaries := 0
+	var scores := [0, 0]
+	var fixed_stall := 0
+	var expected_focus := 1
+	_dawn()
+	for shift in SHIFTS:
+		var start: int = fisher.fish
+		var order: Dictionary = Mail.state(Fair.Sites.TRADER_UID)
+		var opening: int = merchant.fish + int(order["till"])
+		for second in int(Balance.PLAY_CYCLE):
+			Game.time_of_day = Game.play_phase(second)
+			Game.game_time += 1.0
+			Game._tick_flora(1.0)
+			Fishery.tick(Balance.DAY_LENGTH / Balance.PLAY_CYCLE)
+			rod._process(1.0)
+			mail._process(1.0)
+			seller._process(1.0)
+			seller.seller._process(1.0)
+			basket._process(1.0)
+		var books: Array = Game.fair.save_state()["yards"]
+		var lake_cash: Array = books[0]["cash"]
+		var stall_cash: Array = books[1]["cash"]
+		ok("ставка сделана по отправленному вчера заказу, смена %d" % (shift + 1), books[1]["focus"] == expected_focus)
+		fixed_stall += Fair.points(stall_cash, 1)
+		caught += int(lake_cash[0])
+		sold += int(stall_cash[1])
+		shipped += int(stall_cash[2])
+		salaries += int(stall_cash[3])
+		ok("улов минус зарплата равен росту казны, смена %d" % (shift + 1),
+				fisher.fish - start == lake_cash[0] - lake_cash[3] and lake_cash[3] == Balance.WORKER_PAY)
+		ok("перевод из почты в копилку не удваивает выручку, смена %d" % (shift + 1),
+				merchant.fish + int(order["till"]) - opening == stall_cash[1] + stall_cash[2] - stall_cash[3])
+		var closing := [fisher.fish, merchant.fish, Stall.chest_count(box, IDs.I.APPLE), basket.moved]
+		var fits: bool = order["till"] <= Balance.MAIL_TILL - Fair.FOCUS_MIN
+		expected_focus = 2 if order["away"] and order["due"] >= Fair.FOCUS_MIN and fits else 1
+		_dawn()
+		var rows: Array = Game.fair.view(player)["rows"]
+		var a: int = rows[0]["history"].back()
+		var b: int = rows[1]["history"].back()
+		ok("очки рассчитаны только по закрытой смене %d" % (shift + 1),
+				a == Fair.points(lake_cash, 0) and b == Fair.points(stall_cash, books[1]["focus"]))
+		scores[0] += a
+		scores[1] += b
+		print("СМЕНА ", shift + 1, " ", lake_cash, " ", stall_cash, " остатки ", closing, " очки ", [a, b])
+	print("ХОЗЯЙСТВА улов ", caught, " прилавок ", sold, " почта ", shipped, " зарплаты лавки ", salaries,
+			" очки ", scores, " при постоянной ставке на прилавок ", fixed_stall)
+	ok("планирование Ириски не уступает постоянной ставке на прилавок", scores[1] >= fixed_stall)
+	ok("рыбак ловит и сохраняет запас рыбы", caught > SHIFTS and Fishery.count(rod.body()) >= 2)
+	ok("выручка торговки окупила обе зарплаты", sold + shipped >= salaries and salaries == 2 * SHIFTS * Balance.WORKER_PAY)
+	ok("оба соседа набирают очки за работу", scores[0] > 0 and scores[1] > 0)
+	_mail_limit()
+	finish()
+
+
+func _mail_limit() -> void:
+	var order: Dictionary = Mail.state(Fair.Sites.TRADER_UID)
+	order["away"] = true
+	order["due"] = Fair.FOCUS_MIN + 1
+	order["till"] = Balance.MAIL_TILL - Fair.FOCUS_MIN + 1
+	ok("в кассу не помещается нужная сумма", not Game.fair.sites.expects_mail(Fair.FOCUS_MIN))
+	order["till"] -= 1
+	ok("места хватает ровно на бонус почты", Game.fair.sites.expects_mail(Fair.FOCUS_MIN))
+	order["away"] = false
+	ok("без отправки почту не выбираем", not Game.fair.sites.expects_mail(Fair.FOCUS_MIN))

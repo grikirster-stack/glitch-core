@@ -953,12 +953,18 @@ static func look_of(i: int) -> int:
 	return Profile.Look.pack(PackedInt32Array([coat, Avatar.CAT_HEAD0 + k % 4, acc, [3, 1, 3, 0][k % 4]]))
 
 
+## Цена в половинках рыбки с учётом серии и остатка предыдущей продажи.
+## Продавцу нужно знать её до того, как он заберёт заказ со склада.
+static func sale_halves(st: Dictionary, price: int, by_seller: bool) -> int:
+	return price * mult_halves(int(st["streak"]), by_seller) + int(st["half"])
+
+
 ## Покупатель расплатился (хост). green — успели, пока полоска зелёная: сердечко и серия.
 ## Итог: {"pay": рыбок, "star": новая звезда (0 — нет), "streak": серия после продажи}.
 static func sale(uid: int, price: int, green: bool, by_seller: bool = false) -> Dictionary:
 	var st: Dictionary = state(uid)
 	var star0: int = stars(int(st["hearts"]))
-	var units: int = price * mult_halves(int(st["streak"]), by_seller) + int(st["half"])
+	var units: int = sale_halves(st, price, by_seller)
 	st["half"] = units % 2
 	st["sold"] = int(st["sold"]) + 1
 	if green:
