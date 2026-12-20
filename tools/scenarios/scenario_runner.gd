@@ -260,6 +260,7 @@ const CI_SECONDS: Dictionary = {
 	"editor_tryout": 10,
 	"basketball": 45,
 	"dynamite": 45,
+	"save_compat": 10,
 }
 const CI_SECONDS_DEFAULT: float = 4.0
 
@@ -476,6 +477,12 @@ const REGISTRY: Dictionary = {
 		"file": "save_load.gd",
 		"title": "сохранение и загрузка",
 		"desc": "лагерь, F5, мир меняется, F9 — всё как при F5, горелка жжёт дальше",
+	},
+	"save_compat": {
+		"file": "save_compat.gd",
+		"title": "сохранения прошлых релизов открываются",
+		"timeout_ms": 180000,
+		"desc": "настоящие файлы v0.20.0, v0.60.0 и v0.93.4 (все постройки и предметы своей версии, клетки всех видов) открываются этой версией: клетки те же, постройки на местах, вещи в сундуках и у героя те же, герой там же; мир живёт и пересохраняется",
 	},
 	"save_named": {
 		"file": "save_named.gd",
