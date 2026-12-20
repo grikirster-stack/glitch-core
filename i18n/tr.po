@@ -22665,6 +22665,30 @@ msgid "Новые посылки оплатят не в эту смену."
 msgstr "Yeni paketlerin ödemesi bu vardiyada gelmez."
 
 #: scripts/world/farm_board.gd
+msgid "Решающая смена: ничьей хватит для победы во вражде."
+msgstr "Son vardiya: düelloyu kazanmak için beraberlik yeter."
+
+#: scripts/world/farm_board.gd
+msgid "Решающая смена: победа в раунде даст ничью во вражде."
+msgstr "Son vardiya: düelloyu berabere bitirmek için turu kazan."
+
+#: scripts/world/farm_board.gd
+msgid "Решающая смена: победа в раунде принесёт флажок."
+msgstr "Son vardiya: flamayı almak için turu kazan."
+
+#: scripts/world/farm_board.gd
+msgid "При этих зарплатах раунд не удержать, если соперник повторит результат."
+msgstr "Bu ücretlerle rakibin aynı sonucu alırsa turu kaybedersin."
+
+#: scripts/world/farm_board.gd
+msgid "Рыбок уже хватит, если соперник повторит очки и бонус."
+msgstr "Rakibin aynı puanı ve bonusu alırsa balığın yeter."
+
+#: scripts/world/farm_board.gd
+msgid "Чтобы не проиграть раунд: %s. При тех же зарплатах и бонусе соперника."
+msgstr "Kaybetmemek için: %s. Ücretler ve rakibin bonusu aynı kalırsa."
+
+#: scripts/world/farm_board.gd
 msgid "Для раунда ещё рыбки: %s. При тех же зарплатах."
 msgstr "Kazanmak için gereken balık: %s. Ücretler aynı kalırsa."
 

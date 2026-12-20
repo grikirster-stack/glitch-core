@@ -149,8 +149,24 @@ static func catchup_plan(cash: Array, focus: int, shift_points: int, lane_mask: 
 
 
 ## Наименьшая прибавка, чтобы выиграть у очков и выполненного дела прошлой смены.
+## Если ничьей хватит для победы во вражде, не требуем лишней выручки ради очков.
 ## Если прибавки равны, лучше выиграть по очкам и не зависеть от выбора соперника.
-static func round_plan(cash: Array, focus: int, rival_points: int, rival_focus: int, lane_mask: int = ALL_LANES) -> Dictionary:
+static func round_plan(cash: Array, focus: int, rival_points: int, rival_focus: int,
+		lane_mask: int = ALL_LANES, draw_enough: bool = false) -> Dictionary:
+	if draw_enough:
+		var hold: Array = catchup_plan(cash, focus, rival_points, lane_mask)
+		if hold.is_empty():
+			return {"added": hold, "tie": false}
+		var after: Array = cash.duplicate()
+		for lane in 3:
+			after[lane] += hold[lane]
+		var scored: Dictionary = tally(after, focus)
+		var ours: int = scored["score"]
+		var result: int = compare(ours, rival_points, focus if int(scored["bonus"]) > 0 else 3, rival_focus)
+		if result >= 0:
+			return {"added": hold, "tie": result > 0 and ours == rival_points}
+		# Прибавка дала равенство с проигрышем по бонусу. Без бонуса та же сумма дала бы
+		# меньше очков, а следующая зачётная рыбка с бонусом уже выигрывает по очкам.
 	var strict: Array = catchup_plan(cash, focus, rival_points + 1, lane_mask)
 	if compare(rival_points, rival_points, focus, rival_focus) != 1:
 		return {"added": strict, "tie": false}
