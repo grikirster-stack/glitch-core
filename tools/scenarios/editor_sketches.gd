@@ -18,7 +18,11 @@ extends ScenarioBase
 ##  * альбом переживает перезапуск: файл перечитан — имя, размер и клетки те же;
 ##  * Ctrl+V — последний набросок у курсора; палец: ведёт набросок и ставит, когда убран;
 ##  * «Имя» — новое имя; «Удалить» — с двух нажатий, кисть и ячейка быстрого ряда пустеют;
-##  * пустую рамку в наброски не берут — и говорят почему.
+##  * пустую рамку в наброски не берут — и говорят почему;
+##  * канатка: две опоры кистью — канат натянулся сам; гондола кистью по опоре — шаг отмены; ластик по опоре
+##    снимает её с канатом и гондолой, Ctrl+Z возвращает всё; ластик по кабинке снимает гондолу;
+##    набросок берёт канат и гондолу, вставка натягивает канат между новыми опорами и вешает
+##    гондолу у той же станции (зеркально — у другой), отмена снимает их; альбом помнит канатку.
 
 const WORKSHOP: int = 3
 const LMB: int = MOUSE_BUTTON_LEFT
@@ -75,6 +79,7 @@ func run() -> void:
 	await _paste_and_finger()
 	await _rename_and_delete()
 	await _empty_frame()
+	await _cable()
 	ed.test_input = {}
 	if panel.naming():
 		panel.cancel_name()
@@ -476,3 +481,88 @@ func _empty_frame() -> void:
 	var id: int = ed.area_copy()
 	ok("пустую рамку в наброски не берут — и говорят почему", id == 0 and Sketches.all().is_empty()
 			and ed.last_deny.contains("пусто") and not panel.naming(), ed.last_deny)
+
+
+## Канатка (ADR-011, «Наброски»): канаты и гондола переживают отмену и едут в наброске. Опоры —
+## на каменном полу под площадкой домиков, вставка — правее, над ней.
+func _cable() -> void:
+	var cw: Cableway = World.cableway
+	var floor_y: int = org.y + 16
+	for x in range(org.x + 2, org.x + 25):
+		World.set_tile(x, floor_y, IDs.T.STONE)
+	var p1: Vector2i = Vector2i(org.x + 4, floor_y - 1)
+	var p2: Vector2i = Vector2i(org.x + 12, floor_y - 1)
+	ed.sketch_flip = false
+	ed.set_tool(MapEditor.Tool.BRUSH)
+	ed.pick(EditorPalette.item(IDs.I.PYLON))
+	await _click(p1)
+	await _click(p2)
+	ok("две опоры кистью — канат натянулся сам (трос в мастерской из воздуха)",
+			World.machines.has(p1) and World.machines.has(p2) and cw.linked(p1).has(p2), str(cw.linked(p2)))
+	# Кисть-гондола по самой опоре вешает гондолу (а не зовёт её, как «Рука»).
+	ed.pick(EditorPalette.item(IDs.I.GONDOLA))
+	var u0: int = ed._undo.size()
+	await _click(p1)
+	var hung: bool = not cw.cabin_on_line(p1).is_empty()
+	ed.undo()
+	var gone: bool = cw.cabin_on_line(p1).is_empty()
+	ed.redo()
+	ok("гондола кистью по опоре повешена и это шаг отмены: Ctrl+Z снимает её, повтор вешает снова", hung and gone
+			and ed._undo.size() == u0 + 1 and not cw.cabin_on_line(p1).is_empty(),
+			"повесили %s, сняли %s, шагов %d → %d" % [str(hung), str(gone), u0, ed._undo.size()])
+	# Ластик по опоре снимает её вместе с канатом и гондолой — отмена возвращает всё.
+	ed.set_tool(MapEditor.Tool.ERASER)
+	var size0: int = ed.sizes[MapEditor.Tool.ERASER]
+	ed.sizes[MapEditor.Tool.ERASER] = 1
+	await _click(p2)
+	var erased: bool = not World.machines.has(p2) and not cw.linked(p1).has(p2) and cw.cabin_on_line(p1).is_empty()
+	ed.undo()
+	ok("ластик по опоре снял канат и гондолу; Ctrl+Z вернул опору с канатом и гондолой", erased
+			and World.machines.has(p2) and cw.linked(p1).has(p2) and not cw.cabin_on_line(p1).is_empty(),
+			"стёрто %s, канаты %s" % [str(erased), str(cw.linked(p1))])
+	await _click(p1 + Vector2i(0, -1))
+	var cab_gone: bool = cw.cabin_on_line(p1).is_empty() and World.machines.has(p1) and cw.linked(p1).has(p2)
+	ed.undo()
+	ok("ластик по кабинке снимает гондолу, опоры и канат целы; отмена возвращает её", cab_gone
+			and not cw.cabin_on_line(p1).is_empty())
+	ed.sizes[MapEditor.Tool.ERASER] = size0
+	# Набросок: рамка с опорами, полом и гондолой.
+	var src: Rect2i = Rect2i(org.x + 3, floor_y - 3, 11, 4)
+	ed.set_tool(MapEditor.Tool.AREA)
+	await _drag(src.position, src.end - Vector2i.ONE)
+	var id: int = ed.area_copy()
+	if panel.naming():
+		panel.cancel_name()
+	var s: Dictionary = Sketches.find(id)
+	ok("набросок берёт канат между опорами и гондолу на нём", id > 0 and ed.selection == src
+			and (s.get("ropes", []) as Array).size() == 1 and (s.get("cabins", []) as Array).size() == 1,
+			"рамка %s, канаты %s, гондолы %s" % [str(ed.selection), str(s.get("ropes")), str(s.get("cabins"))])
+	ed.area_drop()
+	ed.pick(EditorPalette.sketch(id))
+	var dst: Vector2i = Vector2i(org.x + 13, org.y + 9)
+	var put: Vector2i = dst + Vector2i(src.size.x / 2, src.size.y - 1)
+	var q1: Vector2i = dst + (p1 - src.position)
+	var q2: Vector2i = dst + (p2 - src.position)
+	var u1: int = ed._undo.size()
+	await _click(put)
+	var cab: Dictionary = cw.cabin_on_line(q1)
+	ok("вставка: канат между новыми опорами, гондола у той же станции; старая канатка цела",
+			cw.linked(q1).has(q2) and not cab.is_empty() and cw.cabin_stop(cab) == q1 and cw.linked(p1).has(p2)
+			and ed._undo.size() == u1 + 1, "канаты %s" % str(cw.linked(q1)))
+	ed.undo()
+	ok("Ctrl+Z — вставки нет: ни опор, ни каната, ни гондолы; старая канатка на месте",
+			not World.machines.has(q1) and not World.machines.has(q2) and cw.linked(q1).is_empty()
+			and cw.linked(p1).has(p2) and not cw.cabin_on_line(p1).is_empty())
+	ed.sketch_flip = true
+	await _click(put)
+	var cab2: Dictionary = cw.cabin_on_line(q1)
+	ok("«⇆» — зеркально: канат между опорами, гондола — у другой станции", cw.linked(q1).has(q2)
+			and not cab2.is_empty() and cw.cabin_stop(cab2) == q2,
+			str(cw.cabin_stop(cab2)) if not cab2.is_empty() else "гондолы нет")
+	ed.sketch_flip = false
+	Sketches._cache_path = ""   # как после перезапуска
+	var again: Dictionary = Sketches.find(id)
+	ok("альбом из файла помнит канат и гондолу", not again.is_empty()
+			and (again.get("ropes", []) as Array) == (s.get("ropes", []) as Array)
+			and (again.get("cabins", []) as Array) == (s.get("cabins", []) as Array))
+	Sketches.remove(id)
