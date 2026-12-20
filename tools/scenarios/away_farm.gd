@@ -179,8 +179,15 @@ func _garden() -> void:
 			said.contains("В сундуках прибавилось: яблоко × %d." % apples) and said.contains("Котики (1) отработали смен: 10 из 12.")
 			and said.contains("На зарплату из копилки ушло рыбок: 10.")
 			and said.contains("В копилке кончились рыбки — положи ещё, и котики продолжат."), said)
+	# «Созрело» считает плоды по всем разведанным растениям мира (Away.apply): дикая яблоня за
+	# площадкой, но в разведанном месте (сид 4096: «× 16»), — тоже в счёт. Свои три — по четыре.
+	var ripe_m: RegExMatch = RegEx.create_from_string("Созрело: яблоко × (\\d+)").search(said)
+	var ripe_n: int = int(ripe_m.get_string(1)) if ripe_m != null else 0
+	var own_full: bool = true
+	for p in _trees:
+		own_full = own_full and Game.flora_at((p as Plant).index) == 4
 	ok("две последние смены плоды никто не собирал — они ждут на деревьях, и об этом сказано",
-			Game.flora_at((_trees[0] as Plant).index) == 4 and said.contains("Созрело: яблоко × 12"), said)
+			own_full and ripe_n >= 3 * 4, said)
 	ok("в ленте — одна строка, остальное покажет карточка; строк в итоге не больше %d" % Away.ROWS_MAX,
 			note_has("С возвращением") and not note_has("В сундуках") and said.split(" | ").size() - 2 <= Away.ROWS_MAX)
 	ok("игра не тронута: смена, время суток и часы мира прежние, счёт на бумаге выключен", Game.day_number == day0
