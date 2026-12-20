@@ -177,7 +177,8 @@ func _boletus() -> void:
 	var bad: Array = []
 	for p in all:
 		var c: Vector2i = World.world_to_cell(p.global_position)
-		if absi(c.x - mid) <= int(World.FOREST_MUSHROOMS["near"].y):
+		# У лагеря — в полосе near или, где в ней нет места, сразу за ней (World.PIE_PLANT_FAR).
+		if absi(c.x - mid) <= int(World.FOREST_MUSHROOMS["near"].y) + World.PIE_PLANT_FAR:
 			near += 1
 		if World.get_tile(c.x, c.y) != IDs.T.GRASS or World.get_tile(c.x, c.y - 1) != IDs.T.AIR:
 			bad.append([c, World.get_tile(c.x, c.y), World.get_tile(c.x, c.y - 1), World.surface[c.x]])

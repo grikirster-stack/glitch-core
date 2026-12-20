@@ -8463,6 +8463,10 @@ const PIE_PLANTS: Dictionary = {
 ## растения почти не отнимают места у ростков, которые сажает рассвет (regrow_trees).
 const PIE_PLANT_GAP: int = 3
 const PIE_PLANT_SNUG: int = 5
+## В полосе у лагеря (near) места нет — с этой стороны там Мурград на траве, вода, лава или
+## голый камень: первое растение встаёт на ближайшем годном месте за полосой, не дальше
+## стольких клеток (сид 5150: в Адском и Костяном краю ни одной коровки у лагеря).
+const PIE_PLANT_FAR: int = 60
 ## Коровки-котики (#1216): три на мир, первые две — по одной с каждой стороны от лагеря.
 const COW_PLANTS: Dictionary = {"count": 3, "salt": 0x434F5753, "near": Vector2i(32, 110)}   # «COWS»
 ## Боровики Ёлочного леса (#1245): грибные места под елями, первые два — недалеко от лагеря, по
@@ -8544,6 +8548,16 @@ func _place_pie_plants(kind: String, taken: Array[int], spec: Dictionary = {}) -
 					break
 			if put:
 				break
+		# В полосе места нет — ближайшее годное за ней (PIE_PLANT_FAR), без ГСЧ: мир, где
+		# полоса нашлась, остаётся прежним.
+		if not put:
+			for d in range(near.y + 1, near.y + PIE_PLANT_FAR + 1):
+				var x3: int = W / 2 + side * d
+				if _pie_plant_spot(x3, taken, false):
+					_add_plant(kind, x3, surface[x3])
+					taken.append(x3)
+					n += 1
+					break
 	for snug in [true, false]:
 		var tries: int = 0
 		while n < int(spec["count"]) and tries < 400:

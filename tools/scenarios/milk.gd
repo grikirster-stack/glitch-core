@@ -83,7 +83,8 @@ func _census() -> Dictionary:
 	var all: Array = _cows()
 	for p in all:
 		var c: Vector2i = World.world_to_cell(p.global_position)
-		if absi(c.x - mid) <= int(World.COW_PLANTS["near"].y):
+		# У лагеря — в полосе near или, где в ней нет места, сразу за ней (World.PIE_PLANT_FAR).
+		if absi(c.x - mid) <= int(World.COW_PLANTS["near"].y) + World.PIE_PLANT_FAR:
 			near += 1
 		if World.get_tile(c.x, c.y) != IDs.T.GRASS or World.get_tile(c.x, c.y - 1) != IDs.T.AIR \
 				or World.get_tile(c.x, c.y - 2) != IDs.T.AIR or absi(c.x - mid) <= 26:
