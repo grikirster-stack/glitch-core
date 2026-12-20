@@ -5,7 +5,8 @@ extends MachineBase
 ##   * E с даром края в лапе — один предмет уходит в котёл. Дары края — кладовая этого мира
 ##     (Brew.larder): цветок, колосок, яйцо, уголь и плоды местных деревьев. Другое котёл не
 ##     берёт и говорит, что в него кладут. Один и тот же дар дважды не кладут.
-##   * E пустой лапой — забрать последний дар обратно; у пустого котла — что с ним делать.
+##   * E пустой лапой — забрать последний дар обратно; у пустого котла — что с ним делать: по
+##     строке ленты на каждую часть (status_packs), чтобы ни одна не ушла за «…».
 ##   * Третий дар — котёл закипает и варит BREW_TIME секунд. Все три из секретного рецепта мира
 ##     (Brew.recipe) — зелье края тому, кто варил (Brew.potion_of: в Адском краю — «Огненное»,
 ##     в Снегу — «Ледяное», в Горах — «Горное», в Грибном лесу — «Грибное», в Городе котиков —
@@ -24,6 +25,9 @@ extends MachineBase
 const NET_TAIL: int = 4
 ## «Пусто» в полубайте хвоста сети: номера даров — места в кладовой края (0…14).
 const NET_NONE: int = 15
+## Сколько краёв из книги рецептов называет одна строка ленты (book_packs): два — около 115
+## знаков, три ряда развёрнутой строки и на телефоне.
+const BOOK_ROW: int = 2
 const TONE: Color = Color(0.82, 0.92, 0.78)
 const TONE_GOOD: Color = Color(0.75, 1.0, 0.7)
 const TONE_WARN: Color = Color(1.0, 0.85, 0.6)
@@ -207,15 +211,21 @@ static func refusal_pack(id: int) -> String:
 			{"lands": Tr.join(lands)})
 
 
-## Рецепты краёв из книги героя, которые варит этот котёл (Tr.pack; "" — таких нет): «Из твоей
-## книги рецептов здесь сваришь: Снег — шишка, уголь, яйцо».
-static func book_pack(book: int) -> String:
+## Рецепты краёв из книги героя, которые варит этот котёл, — строками для ленты (Tr.pack; пусто —
+## таких нет): «Из твоей книги рецептов здесь сваришь: Снег — шишка, уголь, яйцо». В строке не
+## больше BOOK_ROW краёв: развёрнутая строка ленты — три ряда, около 185 знаков на ПК и 160 на
+## телефоне, а рецепт края — три дара и его имя.
+static func book_packs(book: int) -> Array:
+	var out: Array = []
 	var parts: Array = []
 	for b in book_lands(book):
 		parts.append(Tr.pack("{land} — {gifts}", {"land": land_word(String(b)), "gifts": names_pack(land_recipe(String(b)))}))
-	if parts.is_empty():
-		return ""
-	return Tr.pack("Из твоей книги рецептов здесь сваришь: %s.", [Tr.join(parts, "; ")])
+		if parts.size() >= BOOK_ROW:
+			out.append(Tr.pack("Из твоей книги рецептов здесь сваришь: %s.", [Tr.join(parts, "; ")]))
+			parts = []
+	if not parts.is_empty():
+		out.append(Tr.pack("Из твоей книги рецептов здесь сваришь: %s.", [Tr.join(parts, "; ")]))
+	return out
 
 
 ## Рецепт края найден: мир его помнит.
@@ -252,7 +262,9 @@ func interact(p) -> void:
 	var st: ItemStack = p.inv.selected_stack()
 	if st.is_empty():
 		if pot.is_empty():
-			p.tell(status_pack(p), TONE)
+			# Каждая часть — своей строкой ленты: одной строкой они в три ряда не влезали.
+			for line in status_packs(p):
+				p.tell(String(line), TONE)
 		else:
 			_take_back(p)
 		return
@@ -287,32 +299,46 @@ func _take_back(p) -> void:
 	queue_redraw()
 
 
-## Что с котлом — полной строкой (E пустой лапой по пустому котлу), на языке игрока: и рецепты
-## краёв из книги героя p, которые варит этот котёл (Т1).
+## Что с котлом — одним текстом (E пустой лапой по пустому котлу), на языке игрока: и рецепты
+## краёв из книги героя p, которые варит этот котёл (Т1). Герою это говорят по частям (status_packs).
 func status_line(p = null) -> String:
 	return Tr.shown(status_pack(p))
 
 
-## То же для строки герою — Tr.pack: хост говорит её и герою клиента, переведёт тот, кто прочтёт.
+## То же одной строкой — Tr.pack (сценарии и переводы): части status_packs через пробел.
 func status_pack(p = null) -> String:
-	var line: String = _status_own()
-	var book: String = book_pack(book_of(p))
-	return line if book == "" else Tr.join([line, book], " ")
+	var parts: Array = status_packs(p)
+	return String(parts[0]) if parts.size() == 1 else Tr.join(parts, " ")
 
 
-func _status_own() -> String:
+## Что котёл говорит по E пустой лапой — строками для ленты (Tr.pack: хост говорит их и герою
+## клиента, переведёт тот, кто прочтёт): что с котлом; подсказки садовницы и книжки, пока рецепт не
+## найден; рецепты краёв из книги героя p (book_packs). Раньше это была одна строка — до 250 знаков,
+## а развёрнутая строка ленты — три ряда: на ПК за «…» уходило имя последнего дара («Мурград —
+## уголь, цветок, в…»), на телефоне — весь список из книги, а у подсказок — сам дар садовницы
+## (прогон котла харнессом, #908, декабрь 2026). Длинные строки лента разворачивает по очереди.
+func status_packs(p = null) -> Array:
+	var out: Array = _status_own()
+	out.append_array(book_packs(book_of(p)))
+	return out
+
+
+## Что с самим котлом: рецепт края, если мир его знает; иначе — из чего варить или чем кончилась
+## прошлая варка, и отдельной строкой — что подсказали садовница и книжка.
+func _status_own() -> Array:
 	if known():
-		return Tr.pack(potion_lines(Brew.potion_of(World.biome))[2], [names_pack(world_recipe())])
-	var parts: Array = [Tr.pack("Котёл варит из трёх разных даров этого края: %s. Какие три дают зелье — секрет этого мира.",
+		return [Tr.pack(potion_lines(Brew.potion_of(World.biome))[2], [names_pack(world_recipe())])]
+	var out: Array = [Tr.pack("Котёл варит из трёх разных даров этого края: %s. Какие три дают зелье — секрет этого мира.",
 			[names_pack(larder())])]
 	if last_hits >= 0:
-		parts = [Tr.pack("Прошлая варка: {pot} — верных даров {hits} из трёх. Замени дар и свари снова.",
+		out = [Tr.pack("Прошлая варка: {pot} — верных даров {hits} из трёх. Замени дар и свари снова.",
 				{"pot": names_pack(last), "hits": last_hits})]
 	if hinted():
-		parts.append(Tr.pack("Садовница назвала один дар рецепта: %s.", [names_pack([world_recipe()[0]])]))
+		var clue: Array = [Tr.pack("Садовница назвала один дар рецепта: %s.", [names_pack([world_recipe()[0]])])]
 		if book_keeper_word() != "":
-			parts.append(Tr.pack("Второй записан в старой книжке — на полке в доме, где живёт {who}.", {"who": book_keeper_word()}))
-	return Tr.join(parts, " ")
+			clue.append(Tr.pack("Второй записан в старой книжке — на полке в доме, где живёт {who}.", {"who": book_keeper_word()}))
+		out.append(String(clue[0]) if clue.size() == 1 else Tr.join(clue, " "))
+	return out
 
 
 ## Подсказка над хотбаром (ET_LOGIC): читает и клиент — только то, что ходит по сети. Вместе
