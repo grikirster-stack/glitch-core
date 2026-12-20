@@ -1,0 +1,211 @@
+extends "res://tools/mp/scenarios/mp_coop_base.gd"
+## mp_fair_server: ярмарка на выделенном сервере (--server, docs/server.md). У сервера своего
+## героя нет — оба участника клиенты, как на наших мирах созвездия. `mp_neighbor_fair` проверяет
+## ярмарку там, где хост играет сам: запись, вызов и налёт от клиента к клиенту он не видит.
+##  * сам сервер в ярмарку не записывается; первая запись клиента заводит дворы Снежка и Ириски,
+##    и рыбак Снежка уже на месте;
+##  * оба клиента видят четыре двора; вызов и согласие идут между двумя клиентами;
+##  * смены закрывает сервер: каждому — строка о смене вражды, счёт зеркальный, флажок победителю;
+##  * оба разрешают налёты; один выходит — его двор идёт в зачёт без хозяина, второй ночью
+##    уносит из его копилки три рыбки в свою;
+##  * вернувшийся сразу видит свой двор, согласие, кто и сколько унёс; книги ярмарки — в файле
+##    мира сервера, в общем снимке входа их нет.
+
+const Fair = preload("res://scripts/world/neighbor_fair.gd")
+const CONNECT_WAIT: float = 90.0
+## Сколько клиент ждёт у барьера, пока сервер занят долгим: налёт идёт семь секунд, второй
+## запуск клиента на занятой машине — до полутора минут.
+const LONG_WAIT: float = 150.0
+
+
+# ------------------------------------------------------------------ СЕРВЕР
+
+func run_host() -> void:
+	var connected: bool = await wait_players(1 + clients, CONNECT_WAIT)
+	ok("сервер и два клиента на связи", connected)
+	if not connected:
+		finish()
+		return
+	var synced: bool = await wait_proxies(clients, 15.0)
+	ok("прокси обоих клиентов готовы", synced)
+	if not synced:
+		finish()
+		return
+	var ghost: Player = scene.get("player") as Player
+	ok("сам сервер в ярмарку не записывается", ghost != null and ghost.server_ghost
+			and not Game.fair.command(ghost, Fair.Act.JOIN)["ok"] and not Game.fair.has_members())
+	await barrier("in")
+	await barrier("joined")
+	var anya: Player = hero_of(0)
+	var boris: Player = hero_of(1)
+	var uid_a: int = WormPets.uid_of(anya)
+	var uid_b: int = WormPets.uid_of(boris)
+	var id_a: int = Game.fair.view(anya).get("id", 0)
+	var id_b: int = Game.fair.view(boris).get("id", 0)
+	var lots: Dictionary = Game.fair.sites.lots
+	var pond: Vector2i = lots.get(Fair.ANGLER, Vector2i(-1, -1))
+	var rod = World.machines.get(pond + Fair.Sites.ROD)
+	ok("первая запись клиента завела дворы Снежка и Ириски, рыбак Снежка на месте", lots.size() == 2
+			and World.machines.get(pond) is FishPail and World.machines.get(lots.get(Fair.MERCHANT, Vector2i(-1, -1))) is FishPail
+			and rod is WorkRod and int(rod.worker) > 0, str(lots))
+	ok("у каждого клиента свой двор, на сервере их четыре", id_a > Fair.MERCHANT and id_b > Fair.MERCHANT and id_a != id_b
+			and Game.fair.view(anya).get("rows", []).size() == 4, "%d и %d" % [id_a, id_b])
+	await barrier("invited")
+	await barrier("accepted")
+	ok("пара из двух клиентов сложилась на сервере", Game.fair.view(anya).get("phase") == Fair.Phase.READY
+			and Game.fair.view(boris).get("phase") == Fair.Phase.READY and Game.fair.view(anya).get("target") == id_b)
+	# Первый рассвет начинает спор, два следующих закрывают смены с выплатами работников.
+	for shift in 3:
+		if shift > 0:
+			Game.fair.record(uid_a, "fish", 5)
+			Game.fair.record(uid_a, "pay", 1)
+			Game.fair.record(uid_b, "stall", 3)
+			Game.fair.record(uid_b, "pay", 1)
+		_next_day()
+	var a_view: Dictionary = Game.fair.view(anya)
+	var b_view: Dictionary = Game.fair.view(boris)
+	ok("сервер закрыл две смены 18–6: победа и флажок у Ани", a_view.get("result") == Fair.Result.WON and a_view.get("flags") == 1
+			and a_view.get("history") == [18, 18] and b_view.get("result") == Fair.Result.LOST and b_view.get("flags") == 0
+			and b_view.get("history") == [6, 6], "%s / %s" % [str(a_view.get("history")), str(b_view.get("history"))])
+	await barrier("result")
+	await barrier("raid_opted")
+	_next_day()
+	# Копилка Бориса с девятью рыбками и пустая копилка Ани рядом.
+	var c: Vector2i = flat_cell()
+	MachineBase.place_machine("Pail", c)
+	MachineBase.place_machine("Pail", c + Vector2i.RIGHT)
+	var bank: FishPail = World.machines[c]
+	bank.stamp(boris)
+	bank.put(9)
+	var dest: FishPail = World.machines[c + Vector2i.RIGHT]
+	dest.stamp(anya)
+	Workers.forget_places()
+	await barrier("pails")
+	ok("оба клиента разрешили налёты: режим включился с рассвета", Game.fair.view(anya).get("raid_mode") == Fair.RaidMode.ON
+			and Game.fair.view(boris).get("raid_mode") == Fair.RaidMode.ON)
+	ok("Борис вышел, его двор остался за ним", await wait_until(func() -> bool:
+		return hero_of(1) == null and Game.fair.runs_shop(uid_b), 30.0))
+	# Смена без хозяина: на сервере остался другой игрок, время идёт.
+	Game.fair.record(uid_b, "stall", 4)
+	Game.fair.record(uid_b, "pay", 1)
+	_next_day()
+	var away: Dictionary = _row(anya, id_b)
+	ok("смена без хозяина засчитана, Аня видит двор Бориса «нет в сети»", away.get("away") == true
+			and away.get("history", []).back() == 9, str(away))
+	Game.time_of_day = Balance.NIGHT_START + 0.01
+	ok("сервер поставил Аню у копилки Бориса", await teleport_proxy(anya, bank.global_position, 6.0))
+	await barrier("alone", 1)
+	ok("клиент унёс три рыбки из копилки отсутствующего в свою", await wait_until(func() -> bool:
+		return bank.fish == 6 and dest.fish == 3, Fair.RAID_SECONDS + 8.0), "в копилке %d, у Ани %d" % [bank.fish, dest.fish])
+	await barrier("raided", 1)
+	Game.time_of_day = 0.3
+	relaunch(1)
+	var back: bool = await wait_players(1 + clients, CONNECT_WAIT) and await wait_proxies(clients, 15.0)
+	ok("Борис вернулся на сервер, двор снова при хозяине", back and not Game.fair.runs_shop(uid_b))
+	await barrier("back", -1, 60.0)
+	var saved: Dictionary = Save.decode(Save.encode(Save.gather()))["game"]
+	ok("книги ярмарки — в файле мира сервера, в общем снимке входа их нет", saved.has("network_fair") and saved.has("fair_sites")
+			and not Save.gather_join()["game"].has("network_fair"))
+	await barrier("done", -1, 60.0)
+	finish()
+
+
+func _next_day() -> void:
+	Game.day_number += 1
+	Game.fair.dawn(Game.day_number)
+
+
+## Строка двора id в таблице героя.
+func _row(hero: Player, id: int) -> Dictionary:
+	for row in Game.fair.view(hero).get("rows", []):
+		if int(row["id"]) == id:
+			return row
+	return {}
+
+
+# ------------------------------------------------------------------ КЛИЕНТЫ
+
+func run_client(i: int) -> void:
+	if is_rejoin():
+		await _return()
+		return
+	await barrier("in")
+	ok("до записи таблицы нет", Game.fair.view(player).is_empty())
+	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.JOIN})
+	ok("клиент записался: свой двор и два двора соседей на карте", await wait_until(func() -> bool:
+		return int(Game.fair.view(player).get("id", 0)) > Fair.MERCHANT and Game.fair.sites.lots.size() == 2, 10.0))
+	await barrier("joined")
+	ok("на доске четыре двора: два игрока и два бота", await wait_until(func() -> bool:
+		return FarmBoard.build(player).get("rivalry", []).size() == 4, 12.0))
+	var rival: int = _rival_id()
+	if i == 0:
+		InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.INVITE, "target": rival})
+		ok("Аня вызвала Бориса и ждёт ответа", await _seen("phase", Fair.Phase.SENT))
+	await barrier("invited")
+	if i == 1:
+		ok("Борису пришёл вызов — в таблице и строкой", await _seen("phase", Fair.Phase.OFFER) and await wait_until(func() -> bool:
+			return notes_with("вызывают") >= 1, 6.0))
+		InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.ACCEPT, "target": rival})
+	ok("вызов принят: оба видят пару", await _seen("phase", Fair.Phase.READY))
+	await barrier("accepted")
+	await barrier("result")
+	if i == 0:
+		ok("у Ани победа 2–0 и флажок", await _seen("result", Fair.Result.WON) and await _seen("flags", 1)
+				and Game.fair.view(player).get("history") == [18, 18], str(Game.fair.view(player).get("history")))
+	else:
+		ok("у Бориса зеркально: поражение 0–2, флажка нет", await _seen("result", Fair.Result.LOST)
+				and Game.fair.view(player).get("flags") == 0 and Game.fair.view(player).get("history") == [6, 6])
+	ok("о каждой смене вражды сервер сказал строкой", await wait_until(func() -> bool:
+		return notes_with("Вражда") >= 2, 6.0), "строк %d" % notes_with("Вражда"))
+	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.RAID_MODE, "target": 1})
+	ok("клиент разрешил налёты у себя: включатся с рассвета", await _seen("raid_mode", Fair.RaidMode.QUEUED))
+	await barrier("raid_opted")
+	await barrier("pails")
+	ok("налёты включены", await _seen("raid_mode", Fair.RaidMode.ON))
+	if i == 1:
+		finish()   # Борис выходит: его двор остаётся на сервере
+		return
+	await barrier("alone", -1, LONG_WAIT)
+	ok("Аня видит: Бориса нет в сети, адрес его копилки открыт", await wait_until(func() -> bool:
+		var row: Dictionary = _own_row(rival)
+		return row.get("away") == true and row.get("bank", Vector2i(-1, -1)) != Vector2i(-1, -1), 14.0), str(_own_row(rival)))
+	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.RAID, "target": rival})
+	ok("налёт удался: у Ани началась вражда с Борисом", await wait_until(func() -> bool:
+		return Game.fair.view(player).get("phase") == Fair.Phase.READY, Fair.RAID_SECONDS + 10.0))
+	await barrier("raided")
+	await barrier("back", -1, LONG_WAIT)
+	await barrier("done", -1, 60.0)
+	finish()
+
+
+## Второй запуск Бориса: вернулся на тот же сервер с тем же профилем.
+func _return() -> void:
+	await barrier("back", -1, 60.0)
+	var seen: Dictionary = Game.fair.view(player)
+	ok("вернувшийся сразу видит свой двор, дворы соседей и своё согласие на налёты", int(seen.get("id", 0)) > Fair.MERCHANT
+			and seen.get("raid_mode") == Fair.RaidMode.ON and Game.fair.sites.lots.size() == 2, str(seen).left(220))
+	ok("в таблице — кто и сколько унёс, вражда началась и у хозяина", await _seen("taken", 3)
+			and String(Game.fair.view(player).get("raider", "")) == "Аня" and await _seen("phase", Fair.Phase.READY),
+			"%s · %s" % [str(Game.fair.view(player).get("raider")), str(Game.fair.view(player).get("taken"))])
+	await barrier("done", -1, 60.0)
+	finish()
+
+
+func _seen(key: String, value: int) -> bool:
+	return await wait_until(func() -> bool: return Game.fair.view(player).get(key, -1) == value, 10.0)
+
+
+## Номер двора второго игрока в своей таблице.
+func _rival_id() -> int:
+	var mine: int = int(Game.fair.view(player).get("id", 0))
+	for row in Game.fair.view(player).get("rows", []):
+		if int(row["id"]) > Fair.MERCHANT and int(row["id"]) != mine:
+			return int(row["id"])
+	return 0
+
+
+func _own_row(id: int) -> Dictionary:
+	for row in Game.fair.view(player).get("rows", []):
+		if int(row["id"]) == id:
+			return row
+	return {}
