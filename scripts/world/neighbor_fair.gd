@@ -35,6 +35,9 @@ const RAID_RANGE := 3
 const RAID_MAX := 3
 var _raiding: Dictionary = {}  # uid → незавершённый налёт, прерывается при уходе
 var _raided: Dictionary = {}  # участвовал в успешном налёте с любой стороны, до рассвета
+## Соперник растёт (_grow_rivals): столько закрытых смен подряд двор игрока впереди Снежка по
+## среднему — и Снежок достраивает пруд.
+const GROW_AFTER := 2
 
 
 func available() -> bool:
@@ -531,8 +534,34 @@ func dawn(day: int, skipped: bool = false) -> void:
 		var y: Dictionary = _yards[id]
 		if finished.has(id) and not played.has(id):
 			_notify(id, Tr.pack("Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства.", [y["history"].back()]))
+	_grow_rivals(finished)
 	_dirty = true
 	publish()
+
+
+## Соперник растёт. Прогон ярмарки (#1516, декабрь 2026): Снежок держался на 15–18 очках за смену,
+## и двор игрока с удочкой и прилавком обгонял его навсегда — гнаться больше было не за кем. Теперь
+## если чей-то двор две закрытые смены подряд впереди Снежка по среднему, Снежок углубляет пруд и
+## сажает вторую яблоню (FairYards.grow_pond): те же постройки, что у игрока, те же цены и зарплаты,
+## без прибавок к улову. Выросший рыбак приносит 18–21 очко за смену, а потолок одного дела — 21:
+## одной удочкой его обгоняет только полный улов каждую смену, надёжнее второе дело. Отстающим он
+## не растёт. Построить негде — пробует на следующем рассвете.
+func _grow_rivals(finished: Dictionary) -> void:
+	if not finished.has(ANGLER) or sites.pond_deep():
+		return
+	var bot: Dictionary = _yards[ANGLER]
+	var bot_rating: int = rating(bot["history"])
+	var ahead: bool = false
+	for id in _members.values():
+		var history: Array = _yards[id]["history"]
+		if finished.has(id) and not history.is_empty() and rating(history) > bot_rating:
+			ahead = true
+	bot["behind"] = int(bot.get("behind", 0)) + 1 if ahead else 0
+	if int(bot["behind"]) < GROW_AFTER or not sites.grow_pond():
+		return
+	bot["behind"] = 0
+	for id in _members.values():
+		_notify(id, Tr.word("Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."))
 
 
 ## Соседям видны только очки закрытых смен. Свои поступления видны сразу.

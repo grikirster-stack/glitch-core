@@ -24976,6 +24976,10 @@ msgid " (бот, рыбак)"
 msgstr " (bot pemancing)"
 
 #: scripts/world/farm_board.gd
+msgid " (бот, рыбак, пруд больше)"
+msgstr " (bot pemancing, kolam lebih besar)"
+
+#: scripts/world/farm_board.gd
 msgid " (бот, торговля)"
 msgstr " (bot pedagang)"
 
@@ -25094,6 +25098,10 @@ msgstr "Duel · poin %d–%d · kemenangan %d–%d. Pilih usaha untuk besok di j
 #: scripts/world/neighbor_fair.gd
 msgid "Вызов принят! Первая смена вражды начнётся на рассвете."
 msgstr "Tantangan diterima! Duel dimulai saat fajar."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."
+msgstr "Kapas tak menyerah: kolamnya diperdalam dan pohon apel kedua ditanam — kini pemancingnya dapat lebih banyak."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Нужны две пшеницы и место для яблока."
