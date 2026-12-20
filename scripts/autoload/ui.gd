@@ -377,6 +377,8 @@ func go_back() -> void:
 		pause.back()
 	elif sample.over_panel():
 		sample.close()   # список вещи заказа — поверх окна ящика: «назад» закрывает только его
+	elif schemes.visible and schemes.close_share():
+		pass   # окно «Поделиться» поверх тетради: «назад» закрывает только его, как Esc
 	elif panel.visible or journal.visible or schemes.visible or storage.visible or telescope.visible \
 			or neuron.visible or sample.visible or clockwork.visible or chat.visible:
 		panel.close()

@@ -158,11 +158,19 @@ func open(p: int = -1) -> void:
 ## Закрыть тетрадь. Имя схемы, которое как раз писали, — записать: закрыть окно не значит
 ## передумать.
 func close() -> void:
-	if is_instance_valid(_share_panel) and _share_panel.visible:
-		_share_panel.hide()
+	close_share()
 	if renaming():
 		finish_rename(name_edit.text)
 	visible = false
+
+
+## Окно «Поделиться» поверх тетради открыто — закрыть только его: «Назад» Android, как Esc,
+## возвращает в тетрадь, а не закрывает её. true — окно было открыто.
+func close_share() -> bool:
+	if is_instance_valid(_share_panel) and _share_panel.visible:
+		_share_panel.hide()
+		return true
+	return false
 
 
 static func quest_page() -> int:
