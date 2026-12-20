@@ -449,6 +449,35 @@ func regen_world(s: int) -> void:
 	Game.tasks_total = World.terminals.size()
 
 
+## Сколько соседних сидов пробует hidden_village_seed.
+const VILLAGE_SEED_TRIES: int = 8
+
+
+## Сид мира луга, где спрятанный Мурград встаёт и на острове в небе, и в пещере: from, а если
+## нет — ближайший следующий. Острову или пещере бывает негде встать — тогда деревня по
+## задумке проще (небо → глубина → трава, docs/hidden_village.md): на сиде 9001 пещере мешают
+## руины и вентиляции на всех местах-кандидатах (так — около 6 % миров луга). Сценарии деревни
+## проверяют оба места на одном мире; ни на одном из соседних места нет — сид from, и проверки
+## скажут об этом. Мир после вызова — от последней пробы: сценарий строит свой.
+func hidden_village_seed(from: int) -> int:
+	var force0: int = World.village_force
+	var biome0: String = World.biome
+	var found: int = from
+	for k in VILLAGE_SEED_TRIES:
+		var fits: bool = true
+		for mode in [World.V_SKY, World.V_DEEP]:
+			World.village_force = mode
+			World.biome = Biomes.MEADOW
+			regen_world(from + k)
+			fits = fits and World.village_mode == mode
+		if fits:
+			found = from + k
+			break
+	World.village_force = force0
+	World.biome = biome0
+	return found
+
+
 ## Другой мир: биом b по сиду s, забег с нуля, герой — на месте высадки.
 func make_biome(b: String, s: int) -> void:
 	World.biome = b

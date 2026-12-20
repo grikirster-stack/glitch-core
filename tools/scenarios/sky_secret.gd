@@ -36,6 +36,7 @@ func run() -> void:
 		finish()
 		return
 	var cleared: int = _clear_corridor(xs, b0, x0, fy)
+	var held: Array = _clear_walkers(xs, x0)
 	stand_at_cell(Vector2i(xs, b0 - 1))
 	await wait(0.5)
 	ok("герой стоит на земле под обломком", player.on_ground, "расчищено клеток: %d" % cleared)
@@ -98,6 +99,9 @@ func run() -> void:
 	ok("бот достроился до обломка лестницей из блоков", on_wreck and placed >= int(sc["clearance"]),
 			"блоков %d, шагов %d, %.1f с %s" % [placed, steps,
 			float(Time.get_ticks_msec() - t_build) / 1000.0, why])
+	for npc in held:
+		if is_instance_valid(npc):
+			(npc as Node).set_process(true)
 	if not on_wreck:
 		release_all()
 		finish()
@@ -178,6 +182,23 @@ func _clear_corridor(xs: int, b0: int, x0: int, fy: int) -> int:
 			World.set_tile(x, y, IDs.T.AIR)
 			n += 1
 	return n
+
+
+## Жители Мурграда в коридоре лестницы (xs..x0) — к лагерю и стоять, пока бот лезет: ПКМ по
+## клетке, где стоит житель, — разговор с ним, а не блок (сид 9001: Мятка у второй ступеньки).
+## Кого убрали — тех и отпускают после лестницы.
+func _clear_walkers(xs: int, x0: int) -> Array:
+	var held: Array = []
+	for npc in World.village_npcs:
+		if npc == null or not is_instance_valid(npc):
+			continue
+		var cx: int = World.world_to_cell((npc as Node2D).global_position).x
+		if cx < xs - 3 or cx > x0 + 1:
+			continue
+		(npc as Node2D).global_position = World.spawn_point
+		(npc as Node).set_process(false)
+		held.append(npc)
+	return held
 
 
 ## Навести мышь на клетку и держать ПКМ, пока там не встанет камень.

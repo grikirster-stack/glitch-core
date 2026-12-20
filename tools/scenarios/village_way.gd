@@ -19,10 +19,14 @@ extends ScenarioBase
 ##    сакур ёлочки и грибы, другой рельеф и лава.
 
 var _seed0: int = 0
+## Сид прогона: _seed0 от него отличается, когда острову или пещере на нём негде встать.
+var _world0: int = 0
 
 
 func run() -> void:
-	_seed0 = World.world_seed
+	_world0 = World.world_seed
+	# Остров и пещера — на одном мире: на сиде прогона одному из них бывает негде встать.
+	_seed0 = hidden_village_seed(_world0)
 	var force0: int = World.village_force
 	await _sky()
 	await _deep()
@@ -31,6 +35,7 @@ func run() -> void:
 	await _touch_stick()
 	_all_biomes()
 	player.invuln = 1.0e9
+	_seed0 = _world0
 	_make(World.V_SURFACE if force0 < 0 else force0)
 	World.village_force = force0
 	clear_input()
@@ -38,17 +43,26 @@ func run() -> void:
 
 
 func _make(mode: int) -> void:
-	World.village_force = mode
-	World.biome = Biomes.MEADOW
-	if World.tilemap:
-		World.tilemap.clear()
-	World.generate(_seed0)
+	_generate(mode, _seed0)
 	Game.reset_run()
 	Threat.reset()
 	player.global_position = World.spawn_point
 	player.vel = Vector2.ZERO
 	player.hp = player.max_hp()
 	player.invuln = 0.0
+
+
+## Для отчёта: мир не тот, что у прогона, — почему.
+func _seed_note() -> String:
+	return "" if _seed0 == _world0 else " (на сиде прогона %d острову или пещере негде встать)" % _world0
+
+
+func _generate(mode: int, sd: int) -> void:
+	World.village_force = mode
+	World.biome = Biomes.MEADOW
+	if World.tilemap:
+		World.tilemap.clear()
+	World.generate(sd)
 
 
 ## Столбцы у устья колодца (по World.VILLAGE_WELL_CLEAR в обе стороны), где на траве кочка.
@@ -113,7 +127,8 @@ func _sky() -> void:
 	_make(World.V_SKY)
 	await wait(0.3)
 	var vc: Vector2i = World.village_cell
-	ok("остров: место выбрано", World.village_mode == World.V_SKY and vc.x >= 0, "режим %d" % World.village_mode)
+	ok("остров: место выбрано", World.village_mode == World.V_SKY and vc.x >= 0, "режим %d, мир %d%s" % [World.village_mode,
+			World.world_seed, _seed_note()])
 	if World.village_mode != World.V_SKY:
 		return
 	ok("остров: у обоих краёв — сакура, с её кроны свисает лиана", World.village_way_trees.size() == 2
@@ -203,7 +218,8 @@ func _deep() -> void:
 	_make(World.V_DEEP)
 	await wait(0.3)
 	var vc: Vector2i = World.village_cell
-	ok("пещера: место выбрано", World.village_mode == World.V_DEEP and vc.x >= 0, "режим %d" % World.village_mode)
+	ok("пещера: место выбрано", World.village_mode == World.V_DEEP and vc.x >= 0, "режим %d, мир %d%s" % [World.village_mode,
+			World.world_seed, _seed_note()])
 	if World.village_mode != World.V_DEEP:
 		return
 	var well: Vector3i = World.village_well

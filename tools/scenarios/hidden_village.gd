@@ -18,7 +18,9 @@ var _seed0: int = 0
 
 func run() -> void:
 	player.invuln = 1.0e9
-	_seed0 = World.world_seed
+	var world0: int = World.world_seed
+	# Остров и пещера — на одном мире: на сиде прогона одному из них бывает негде встать.
+	_seed0 = hidden_village_seed(world0)
 	_mode_spread()
 
 	for mode in [World.V_SKY, World.V_DEEP, World.V_SURFACE]:
@@ -28,6 +30,7 @@ func run() -> void:
 	_hard_deep()
 	World.village_force = World.V_SURFACE
 	Game.warmth_in_scenario = false
+	_seed0 = world0
 	_make(World.V_SURFACE)
 	finish()
 
@@ -81,7 +84,7 @@ func _check(mode: int) -> void:
 	var name: String = ["на траве", "в небе", "глубоко"][mode]
 	var vc: Vector2i = World.village_cell
 	ok("Мурград %s: место выбрано" % name, vc.x >= 0 and World.village_mode == mode,
-			"режим %d, клетка %s" % [World.village_mode, vc])
+			"режим %d, клетка %s, мир %d" % [World.village_mode, vc, World.world_seed])
 	if vc.x < 0:
 		return
 	# Жители и домики на твёрдом.
