@@ -8583,8 +8583,9 @@ const PIE_PLANT_FAR: int = 60
 ## Коровки-котики (#1216): три на мир, первые две — по одной с каждой стороны от лагеря.
 const COW_PLANTS: Dictionary = {"count": 3, "salt": 0x434F5753, "near": Vector2i(32, 110)}   # «COWS»
 ## Боровики Ёлочного леса (#1245): грибные места под елями, первые два — недалеко от лагеря, по
-## одному с каждой стороны (ближе 27 клеток низкие растения не встают: _pie_plant_spot).
-const FOREST_MUSHROOMS: Dictionary = {"count": 14, "salt": 0x424F4C45, "near": Vector2i(27, 60)}   # «BOLE»
+## одному с каждой стороны (ближе 27 клеток низкие растения не встают: _pie_plant_spot). Деревня
+## закрыла одну сторону целиком — оба с другой (swap, _place_pie_plants).
+const FOREST_MUSHROOMS: Dictionary = {"count": 14, "salt": 0x424F4C45, "near": Vector2i(27, 60), "swap": true}   # «BOLE»
 ## Частокол елей (#1245): шаг между стволами — от и до столбцов; у лагеря — площадка базы
 ## (±13 клеток), ели встают сразу за ней и видны с посадки.
 const FOREST_STEP: Vector2i = Vector2i(4, 6)
@@ -8646,6 +8647,7 @@ func _place_pie_plants(kind: String, taken: Array[int], spec: Dictionary = {}) -
 	var in_gardens: bool = n > 0
 	# Первые два — у лагеря, по одному с каждой стороны: сначала под боком у растений,
 	# потом — где придётся.
+	var lost: int = 0   # сторона, где места не нашлось вовсе (−1 или 1); 0 — нашлось с обеих
 	for side in [-1, 1]:
 		if in_gardens:
 			break
@@ -8670,7 +8672,24 @@ func _place_pie_plants(kind: String, taken: Array[int], spec: Dictionary = {}) -
 					_add_plant(kind, x3, surface[x3])
 					taken.append(x3)
 					n += 1
+					put = true
 					break
+		if not put:
+			lost = side
+	# С одной стороны места нет и за полосой: там деревня на всю полосу (лес на сиде 1001:
+	# деревня в 80 колонках закрывает 26–134 колонки, ближайший боровик с той стороны — в 158).
+	# Растениям со spec["swap"] (боровики: Бабушке нужно восемь грибов, а грибное место даёт
+	# два) второе место у лагеря — с другой стороны, ближайшее годное от начала полосы, без
+	# ГСЧ. Мир, где места нашлись с обеих сторон, остаётся прежним; колоски, гнёзда и коровки
+	# так не переносятся — их миры не меняются.
+	if lost != 0 and bool(spec.get("swap", false)):
+		for d in range(near.x, near.y + PIE_PLANT_FAR + 1):
+			var x4: int = W / 2 - lost * d
+			if _pie_plant_spot(x4, taken, false):
+				_add_plant(kind, x4, surface[x4])
+				taken.append(x4)
+				n += 1
+				break
 	for snug in [true, false]:
 		var tries: int = 0
 		while n < int(spec["count"]) and tries < 400:
