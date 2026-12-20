@@ -6,7 +6,7 @@ extends ScenarioBase
 ##    меняют; хозяин пишется в сохранение, файл до хозяев прудов — пруд ничей;
 ##  * хозяйки нет в мире — чужой герой у её пруда удочку не закидывает и слышит почему, работник
 ##    чужой удочки ждёт («пруд чужой»), удочка самой хозяйки ловит и без неё;
-##  * хозяйка в мире — пруд общий; своя игра по сети — замка нет; дикое озеро — ничьё;
+##  * хозяйка в мире — ловить могут её друзья; в одиночной игре замка нет; дикое озеро — ничьё;
 ##  * хозяйство хозяйки стало общим (срок вышел) — пруд ничей.
 
 const ANNA: int = 7201
@@ -16,10 +16,10 @@ const T0: int = 1900000000
 const POND_DX: int = 3
 const POND_W: int = 6
 const ROD_DX: int = 10
-const LOCKED: String = "Это пруд котика Аня, а его сейчас нет в мире: рыбачить здесь можно, когда он вернётся."
+const LOCKED: String = "Пруд котика Аня доступен только хозяину и его друзьям."
 
 
-## Игрок «в мире»: при хозяйке её пруд общий.
+## Игрок «в мире»: проверяем защиту и при хозяйке.
 class Guest:
 	extends Node2D
 	var net_uid: int = 0
@@ -159,9 +159,29 @@ func _online() -> void:
 	var rod: WorkRod = _rod()
 	UI.hud.clear_notes()
 	rod.interact(player)
-	ok("Аня в мире — пруд общий: Борис закинул удочку", rod.cast == WorkRod.Cast.CAST
-			and not note_has(LOCKED) and rod.work_why() != Workplace.Why.LOCKED, _notes())
-	rod.interact(player)   # «Рано!» — леска смотана
+	ok("Аня в мире — её пруд по-прежнему защищён", rod.cast == WorkRod.Cast.IDLE
+			and note_has(LOCKED) and rod.work_why() == Workplace.Why.LOCKED, _notes())
+	var cell: Vector2i = _water_cell()
+	var slot: int = empty_slot()
+	player.inv.slots[slot] = ItemStack.new(IDs.I.BUCKET, 1)
+	player.inv.selected = slot
+	player._use_bucket(cell, IDs.I.BUCKET)
+	ok("чужой пруд нельзя вычерпать", player.inv.selected_stack().id == IDs.I.BUCKET and World.get_tile_v(cell) == IDs.T.WATER)
+	var wall: Vector2i = cell + Vector2i.RIGHT
+	var tile: int = World.get_tile_v(wall)
+	player._break_tile(wall)
+	ok("берег нельзя разрушить", tile != IDs.T.AIR and World.get_tile_v(wall) == tile)
+	select_empty_slot()
+	NetLapse.friends[ANNA] = [BORIS]
+	rod.interact(player)
+	ok("друг хозяйки может ловить", rod.cast == WorkRod.Cast.CAST and rod.work_why() != Workplace.Why.LOCKED)
+	NetLapse.friends.erase(ANNA)
+	rod.cast = WorkRod.Cast.BITE
+	var fish: int = Fishery.count(_pond())
+	rod.interact(player)
+	rod._midway()
+	ok("доступ отозван до поклёвки — и герой, и работник оставили рыбу в пруду",
+			rod.cast == WorkRod.Cast.IDLE and rod._carry == 0 and Fishery.count(_pond()) == fish)
 	Game.players.erase(anna)
 	anna.free()
 	await wait(0.1)
@@ -172,7 +192,7 @@ func _own_game() -> void:
 	var rod: WorkRod = _rod()
 	UI.hud.clear_notes()
 	rod.interact(player)
-	ok("своя игра по сети и одиночная — замка у пруда нет", rod.cast == WorkRod.Cast.CAST and not note_has(LOCKED), _notes())
+	ok("одиночная игра — замка у пруда нет", rod.cast == WorkRod.Cast.CAST and not note_has(LOCKED), _notes())
 	rod.interact(player)
 	NetLapse.forced = true
 

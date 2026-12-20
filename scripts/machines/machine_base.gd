@@ -440,7 +440,7 @@ func raid_restart() -> void:
 func take_damage(amount: float) -> void:
 	if not Net.is_authority():   # СЕТЬ (ADR-002): прочность считает хост
 		return
-	if _destroyed or amount <= 0.0:
+	if _destroyed or amount <= 0.0 or (permanent and Game.fair.sites.site_at(cell) != 0):
 		return
 	# Голубой купол (#168): удар по постройке в радиусе маяка идёт в dome_hp.
 	var dome = World.dome_at(cell)

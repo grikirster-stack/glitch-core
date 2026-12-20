@@ -12004,10 +12004,6 @@ msgid "выданное"
 msgstr "the last item"
 
 #: scripts/machines/dynamite.gd
-msgid "[E] — поджечь фитиль: взрыв через %d с"
-msgstr "[E] — light the fuse: blast in %d s"
-
-#: scripts/machines/dynamite.gd
 msgid "Фитиль горит! Отбеги: взрыв через %d с."
 msgstr "The fuse is lit! Step back: it blows in %d s."
 
@@ -14879,10 +14875,6 @@ msgid "Своё хозяйство и так твоё."
 msgstr "Your own farm is already yours."
 
 #: scripts/net/net_lapse.gd
-msgid "Хозяина этого пруда сейчас нет в мире: рыбачить здесь можно, когда он вернётся."
-msgstr "The owner of this pond is not in the world right now: you can fish here when they're back."
-
-#: scripts/net/net_lapse.gd
 msgid "Хозяина этого сундука сейчас нет в мире"
 msgstr "The owner of this chest is not in the world right now"
 
@@ -14921,10 +14913,6 @@ msgstr "This item is from %s's farm: it is waiting for them, and only they can t
 #: scripts/net/net_lapse.gd
 msgid "Это постройка котика %s: забрать её может только он."
 msgstr "This was built by %s: only they can take it away."
-
-#: scripts/net/net_lapse.gd
-msgid "Это пруд котика %s, а его сейчас нет в мире: рыбачить здесь можно, когда он вернётся."
-msgstr "This pond belongs to %s, who is not in the world right now: you can fish here when they're back."
 
 #: scripts/net/net_lapse.gd
 msgid "Это раздатчик котика %s: дарить из него или нет, решает он."
@@ -24995,3 +24983,252 @@ msgstr "Reopen trade: 1 log"
 #: scripts/ui/journal_panel.gd
 msgid "Яблоко отложено. Забери за %d колоска без ремонта."
 msgstr "Your apple is saved. Pick it up for %d wheat without fixing the sign."
+
+#: scripts/net/net_lapse.gd
+msgid "Пруд котика %s доступен только хозяину и его друзьям."
+msgstr "Only %s and their friends can use this pond."
+
+#: scripts/net/net_lapse.gd
+msgid "Этот пруд доступен только хозяину и его друзьям."
+msgstr "Only the owner and their friends can use this pond."
+
+#: scripts/ui/journal_panel.gd
+msgid "Выйти и сбросить"
+msgstr "Leave and reset"
+
+#: scripts/world/farm_board.gd
+msgid " (бот, рыбак)"
+msgstr " (fishing bot)"
+
+#: scripts/world/farm_board.gd
+msgid " (бот, торговля)"
+msgstr " (trade bot)"
+
+#: scripts/world/farm_board.gd
+msgid "%d очк. · %d/3 · последняя %d"
+msgstr "%d pts · %d/3 · last shift %d"
+
+#: scripts/world/farm_board.gd
+msgid "%s · %d очк. · рыбаки +%d, продавцы +%d, почта +%d, зарплаты −%d"
+msgstr "%s · %d pts · fishing +%d, sellers +%d, mail +%d, wages −%d"
+
+#: scripts/world/farm_board.gd
+msgid "%s · победы %d–%d"
+msgstr "%s · wins %d–%d"
+
+#: scripts/world/farm_board.gd
+msgid "2 пшеницы на яблоко у ярмарки · раз за смену"
+msgstr "Trade 2 wheat for an apple at the fair once per shift"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда · %s · победы %d–%d · сыграно %d/3"
+msgstr "Feud · %s · wins %d–%d · shifts %d/3"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время спора обмен закрыт. Приз — флажок."
+msgstr "First to two wins over three shifts. Each shift has its own score. Trading at the fair closes during the feud. The winner gets a flag."
+
+#: scripts/world/farm_board.gd
+msgid "Вражда с %s со следующего рассвета"
+msgstr "Start a feud with %s at dawn"
+
+#: scripts/world/farm_board.gd
+msgid "Вызвать"
+msgstr "Challenge"
+
+#: scripts/world/farm_board.gd
+msgid "Если очки равны и оба получили бонус, пруд побеждает прилавок, прилавок — почту, а почта — пруд."
+msgstr "If scores are tied and both earned a bonus, pond beats stall, stall beats mail and mail beats pond."
+
+#: scripts/world/farm_board.gd
+msgid "Ждём ответ до рассвета · %s"
+msgstr "Waiting until dawn for a reply from %s"
+
+#: scripts/world/farm_board.gd
+msgid "Ничья"
+msgstr "Draw"
+
+#: scripts/world/farm_board.gd
+msgid "Отменить"
+msgstr "Cancel"
+
+#: scripts/world/farm_board.gd
+msgid "Победа"
+msgstr "Victory"
+
+#: scripts/world/farm_board.gd
+msgid "Помириться"
+msgstr "Make peace"
+
+#: scripts/world/farm_board.gd
+msgid "Поражение"
+msgstr "Defeat"
+
+#: scripts/world/farm_board.gd
+msgid "Последнее успешное дело соперника — %s."
+msgstr "Your rival last earned a bonus in %s."
+
+#: scripts/world/farm_board.gd
+msgid "Принять"
+msgstr "Accept"
+
+#: scripts/world/farm_board.gd
+msgid "Пруд"
+msgstr "Pond"
+
+#: scripts/world/farm_board.gd
+msgid "Разминка"
+msgstr "Warm-up"
+
+#: scripts/world/farm_board.gd
+msgid "Разминка до рассвета"
+msgstr "Warm-up until dawn"
+
+#: scripts/world/farm_board.gd
+msgid "Рейтинг — среднее за последние три полные смены. Каждая рыбка даёт 3 очка, до 6 рыбок с каждого дела. Зарплата снимает 3 очка за рыбку. Собери 3 рыбки по выбранному делу при положительном счёте для бонуса +6."
+msgstr "Your rank uses your average over the last three full shifts. Earn 3 points per fish, up to 6 fish per business. Each fish paid in wages costs 3 points. Earn 3 fish in your chosen business with a positive score for a 6-point bonus."
+
+#: scripts/world/farm_board.gd
+msgid "Сегодня"
+msgstr "Today"
+
+#: scripts/world/farm_board.gd
+msgid "Сегодня — %s. Завтра — %s."
+msgstr "Today — %s. Tomorrow — %s."
+
+#: scripts/world/farm_board.gd
+msgid "Сменить"
+msgstr "Change"
+
+#: scripts/world/farm_board.gd
+msgid "Флажки · %d"
+msgstr "Flags · %d"
+
+#: scripts/world/farm_board.gd
+msgid "ЯРМАРКА"
+msgstr "FAIR"
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда · очки %d–%d · победы %d–%d. Выбери дело на завтра в журнале."
+msgstr "Feud · points %d–%d · wins %d–%d. Pick tomorrow’s focus in the journal."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов принят! Первая смена вражды начнётся на рассвете."
+msgstr "Challenge accepted! Your feud starts at dawn."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Нужны две пшеницы и место для яблока."
+msgstr "You need two wheat and room for an apple."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."
+msgstr "You have a challenge at the fair! Reply in your farm journal before dawn."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."
+msgstr "Fair · %d points this shift. See results and challenges in your farm journal."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка изменилась. Загляни в журнал."
+msgstr "The fair has changed. Check your journal."
+
+#: scripts/autoload/game.gd
+msgid "Это сад соседей по ярмарке."
+msgstr "This orchard belongs to your fair neighbors."
+
+#: scripts/entities/player.gd
+msgid "Здесь хозяйство соседа по ярмарке."
+msgstr "This farm belongs to a fair neighbor."
+
+#: scripts/machines/beam_sensor.gd
+#: scripts/world/ghost_plan.gd
+msgid "ЧУЖОЙ"
+msgstr "STRANGER"
+
+#: scripts/machines/beam_sensor.gd
+msgid "луч идёт при чужом игроке"
+msgstr "a stranger nearby lets the beam through"
+
+#: scripts/machines/dynamite.gd
+msgid "[E] или луч — поджечь · взрыв через %d с"
+msgstr "[E] or beam to light · blast in %d s"
+
+#: scripts/world/farm_board.gd
+msgid " (нет в сети)"
+msgstr " (offline)"
+
+#: scripts/world/farm_board.gd
+msgid "Налёт"
+msgstr "Raid"
+
+#: scripts/world/farm_board.gd
+msgid "Ночью у копилки %s · 7 с · вражда"
+msgstr "At %s’s bank at night · 7 s · feud"
+
+#: scripts/world/farm_board.gd
+msgid "Пока тебя нет, двор работает. Ночью возможен один налёт до 3 рыбок. Поставь сторожа или проведи луч через датчик «ЧУЖОЙ»."
+msgstr "Your farm keeps working while you’re away. One raid per night can cost up to 3 fish. Hire a guard or send a beam through a STRANGER sensor."
+
+#: scripts/world/farm_board.gd
+msgid "Последний налёт · день %d · %s забрал из копилки %d."
+msgstr "Last raid · day %d · %s took %d from your bank."
+
+#: scripts/world/farm_board.gd
+msgid "Участники оставляют двор в игре после выхода. Ночью соседи могут начать вражду и забрать до 3 рыбок из копилки."
+msgstr "Fair farms stay in play offline. Neighbors may start a feud at night and take up to 3 fish from your bank."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Для двух дворов нет свободного места над землёй."
+msgstr "There’s no room above ground for two farms."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Для налёта дождись ночи."
+msgstr "Wait until night to raid."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Копилку охраняет сторож."
+msgstr "A guard is watching the bank."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Налёт сорвался."
+msgstr "Raid interrupted."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Налёт удался! В твоей копилке +%d."
+msgstr "Raid successful! +%d in your bank."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Налёт! Оставайся у копилки 7 секунд."
+msgstr "Raiding! Stay by the bank for 7 seconds."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Нужна своя копилка со свободным местом."
+msgstr "You need room in a bank of your own."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Подойди к чужой копилке на три клетки."
+msgstr "Move within three tiles of their bank."
+
+#: scripts/ui/scheme_book.gd
+msgid "Охрана двора"
+msgstr "Farm guard"
+
+#: scripts/ui/scheme_book.gd
+msgid "Свет зажигает заряд, когда к двору подходит чужой игрок."
+msgstr "Light ignites a charge when a stranger approaches your farm."
+
+#: scripts/ui/scheme_book.gd
+msgid "Направь огонёк на датчик. На ночь положи в огонёк уголь."
+msgstr "Aim the ember at the sensor. Add coal for the night."
+
+#: scripts/ui/scheme_book.gd
+msgid "Выбери «ЧУЖОЙ». В сети датчик видит чужих в радиусе 8 клеток. Друзей хозяйства пропускает."
+msgstr "Select STRANGER. In multiplayer it detects strangers within 8 tiles. Farm friends pass freely."
+
+#: scripts/ui/scheme_book.gd
+msgid "Проверь свет лампой. Затем поставь динамит или атомную бомбу на пути луча."
+msgstr "Test with a lamp. Then put dynamite or an atom bomb in the beam."
+
+#: scripts/ui/scheme_book.gd
+msgid "Фитиль загорается один раз при включении света. У чужих домов взрывы запрещены."
+msgstr "The fuse ignites once when the beam turns on. Blasts are blocked near other homes."

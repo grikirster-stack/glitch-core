@@ -173,7 +173,7 @@ static func owner_of(m) -> int:
 ## сроку (у общего хозяина нет). Брать из такого сундука может только хозяин — и при нём, и без
 ## него (Ф1, #984): may_take. Ничьи сундуки — мира, соседа, лагеря, ставшие общими — без замка.
 static func guarded(m) -> bool:
-	return active() and is_instance_valid(m) and m is Chest and owner_of(m) > 0
+	return is_instance_valid(m) and m is Chest and owner_of(m) > 0 and (active() or Game.fair.sites.bot_id(owner_of(m)) != 0)
 
 
 ## Может ли игрок uid брать из хозяйства игрока owner: сундук, его вещи, его постройки рядом. Сам
@@ -238,23 +238,22 @@ static func cargo_barred(from, to) -> bool:
 	return away(from) and locked_for(from, to)
 
 
-## Чужой ли свой пруд body для рыбака fisher (uid героя, который закидывает удочку, или хозяина
-## удочки с работником): хозяин пруда — другой игрок (Fishery.owner_of), и его сейчас нет в мире.
-## Тогда удочка в этом пруду не ловит — как не берут из запертого сундука. Хозяин в мире — пруд
-## общий, как и его сундуки; дикие озёра и лужа двора ничьи всегда.
+## Зарыбленный пруд на любом хосте доступен хозяину и его друзьям.
+## Ничейные водоёмы и дикие озёра открыты всем.
 static func pond_locked(body: Dictionary, fisher: int) -> bool:
-	if not active():
-		return false
 	var owner: int = Fishery.owner_of(body)
-	return owner > 0 and not may_take(owner, fisher) and not online(owner)
+	if Game.fair.sites.bot_id(owner) != 0:
+		return owner != fisher
+	if not forced and not Net.is_host():
+		return false
+	return owner > 0 and not may_take(owner, fisher)
 
 
-## Что сказать рыбаку у пруда хозяина uid, которого нет в мире (Tr.pack: переведёт тот, кто прочтёт).
 static func pond_pack(uid: int) -> String:
 	var who: String = nick_of(uid)
 	if who == "":
-		return Tr.word("Хозяина этого пруда сейчас нет в мире: рыбачить здесь можно, когда он вернётся.")
-	return Tr.pack("Это пруд котика %s, а его сейчас нет в мире: рыбачить здесь можно, когда он вернётся.", [who])
+		return Tr.word("Этот пруд доступен только хозяину и его друзьям.")
+	return Tr.pack("Пруд котика %s доступен только хозяину и его друзьям.", [who])
 
 
 ## Хозяина сундука m нет в мире — сундук заперт для всех, кто сейчас в нём (хозяин бы открыл). Это
@@ -799,6 +798,8 @@ static func sweep() -> int:
 	var now: int = Away.now()
 	var n: int = 0
 	for uid in owners:
+		if Game.fair.sites.bot_id(int(uid)) != 0:
+			continue
 		if online(int(uid)):
 			touch(int(uid))
 			continue

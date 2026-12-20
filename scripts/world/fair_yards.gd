@@ -1,0 +1,253 @@
+extends RefCounted
+
+## Координата двора — клетка копилки. Постройки, вода, запасы и растения
+## живут в обычных списках мира, здесь только адреса и решения владельцев.
+const FISHER := 1
+const TRADER := 2
+const FISHER_UID := NetCodec.FAIR_FISHER_UID
+const TRADER_UID := NetCodec.FAIR_TRADER_UID
+const WIDTH := 12
+const ROD := Vector2i(3, 0)
+const POND := Vector2i(4, 1)
+const SHOP := Vector2i(-1, 0)
+const STORE := Vector2i(-3, 0)
+const PAD := Vector2i(-6, 0)
+const BASKET := Vector2i(2, 0)
+const ORCHARD := [4, 7, 10]
+const MARGIN := 22
+var lots: Dictionary = {}
+
+
+static func bot_id(uid: int) -> int:
+	if uid == FISHER_UID:
+		return FISHER
+	return TRADER if uid == TRADER_UID else 0
+
+
+static func title(id: int) -> String:
+	return Tr.s("Снежок") if id == FISHER else Tr.s("Ириска")
+
+
+func restore(raw: Variant) -> void:
+	if not raw is Dictionary or raw.size() != 2:
+		return
+	for id in [FISHER, TRADER]:
+		var at: Variant = raw.get(id)
+		if not at is Vector2i or at.x < MARGIN or at.x >= World.W - MARGIN or at.y < 8 or at.y >= World.H - 12:
+			return
+		var bank = World.machines.get(at)
+		if Net.is_authority() and (not bank is FishPail or bot_id(bank.owner_uid) != id):
+			return
+	if absi(raw[FISHER].x - raw[TRADER].x) < MARGIN * 2:
+		return
+	lots = raw.duplicate()
+	for anchor in lots.values():
+		var bank = World.machines.get(anchor)
+		if is_instance_valid(bank):
+			bank.queue_redraw()
+
+
+func site_at(cell: Vector2i) -> int:
+	for id in lots:
+		var d: Vector2i = cell - lots[id]
+		if absi(d.x) <= WIDTH and d.y >= -5 and d.y <= 4:
+			return id
+		for i in 4:
+			if absi(d.x) == WIDTH + 2 + i * 2 and d.y == 3 + i * 2 and World.get_tile_v(cell) == IDs.T.PLANKS:
+				return id
+	return 0
+
+
+func orchard_at(tree) -> int:
+	if lots.is_empty() or not is_instance_valid(tree):
+		return 0
+	var c: Vector2i = World.world_to_cell(tree.global_position)
+	for id in lots:
+		var d: Vector2i = c - lots[id]
+		if d.y == 1 and ((id == FISHER and d.x == -6) or (id == TRADER and d.x in ORCHARD)):
+			return id
+	return 0
+
+
+## Не сносим поверхность, деревья или постройки даже в старом мире. Оставляем
+## проход под настилом и ступеньки по обоим краям. На склоне ищем дальше.
+func _find(side: int, other: Vector2i) -> Vector2i:
+	if World.surface.size() != World.W:
+		return Vector2i.ZERO
+	var home: int = World.beacon_cell.x
+	for direction in [side, -side]:
+		for distance in range(54, World.W, 3):
+			var x: int = home + int(direction) * distance
+			if x < MARGIN or x >= World.W - MARGIN:
+				break
+			if other != Vector2i.ZERO and absi(x - other.x) < MARGIN * 2:
+				continue
+			var ground: int = World.H
+			for dx in range(-MARGIN, MARGIN + 1):
+				ground = mini(ground, World.surface[x + dx])
+			for lift in [8, 11, 14]:
+				var at := Vector2i(x, ground - int(lift))
+				if at.y >= 8 and _clear(at):
+					return at
+	return Vector2i.ZERO
+
+
+static func _clear(at: Vector2i) -> bool:
+	var area := Rect2i(at - Vector2i(MARGIN, 7), Vector2i(2 * MARGIN + 1, 13))
+	for h in Game.players:
+		if is_instance_valid(h) and area.has_point(World.world_to_cell(h.global_position)):
+			return false
+	for tree in World.plants:
+		if is_instance_valid(tree) and tree.alive:
+			var c: Vector2i = World.world_to_cell(tree.global_position)
+			if area.grow(2).has_point(c):
+				return false
+	for x in range(area.position.x, area.end.x):
+		for y in range(area.position.y, area.end.y):
+			var cell := Vector2i(x, y)
+			if World.get_tile_v(cell) != IDs.T.AIR or World.machines.has(cell) or World.is_protected(cell):
+				return false
+	for side in [-1, 1]:
+		var reachable: bool = false
+		for i in 4:
+			var ledge: Vector2i = at + Vector2i(side * (WIDTH + 2 + i * 2), 3 + i * 2)
+			if World.machines.has(ledge):
+				return false
+			if World.get_tile_v(ledge) != IDs.T.AIR:
+				break
+			var rise: int = World.surface[ledge.x] - ledge.y
+			if rise >= 1 and rise <= 3:
+				reachable = true
+		if reachable:
+			return true
+	return false
+
+
+func establish() -> bool:
+	if not lots.is_empty():
+		return true
+	if not Net.is_authority():
+		return false
+	var lake := _find(-1, Vector2i.ZERO)
+	var market := _find(1, lake)
+	if lake == Vector2i.ZERO or market == Vector2i.ZERO:
+		return false
+	lots = {FISHER: lake, TRADER: market}
+	_deck(lake)
+	_deck(market)
+	# Замкнутая чаша 8 × 3 даёт те же двенадцать мест, что пруд игрока.
+	for dx in range(3, 13):
+		for dy in range(1, 5):
+			var c := lake + Vector2i(dx, dy)
+			if dx == 3 or dx == 12 or dy == 4:
+				World.set_tile(c.x, c.y, IDs.T.PLANKS)
+			else:
+				if dy == 1:
+					World.set_tile(c.x, c.y, IDs.T.AIR)
+				World.set_fluid(c, World.FLUID_MAX)
+	var water: Dictionary = Fishery.body_at(lake + POND)
+	Fishery.add(water, 8)
+	Fishery.claim(water, FISHER_UID)
+	_plant(lake, -6, FISHER)
+	var fisher: FishPail = _machine("Pail", lake, FISHER_UID)
+	fisher.put(8)
+	var rod: WorkRod = _machine("Rod", lake + ROD, FISHER_UID)
+	_hire(rod, 0)
+	var merchant: FishPail = _machine("Pail", market, TRADER_UID)
+	merchant.put(12)
+	for dx in ORCHARD:
+		_plant(market, dx, TRADER)
+	var box: Chest = _machine("Chest", market + STORE, TRADER_UID)
+	Workplace.stow(box, IDs.I.APPLE, 30)
+	Workplace.stow(box, IDs.I.COAL, 4)
+	_machine("Mail", market + PAD, TRADER_UID)
+	var stall: Stall = _machine("Stall", market + SHOP, TRADER_UID)
+	stall.seller.follow_stall()
+	_hire(stall.seller, 1)
+	var basket: WorkBasket = _machine("Basket", market + BASKET, TRADER_UID)
+	_hire(basket, 2)
+	Workers.forget_places()
+	if Net.is_host():
+		Game._send_flora()
+		Net.send(NetCodec.Msg.FAIR, NetCodec.encode_fair({"sites": lots}))
+	return true
+
+
+static func _machine(kind: String, cell: Vector2i, uid: int):
+	if not MachineBase.place_machine(kind, cell):
+		return null
+	var m = World.machines[cell]
+	m.permanent = true
+	m.owner_uid = uid
+	if not m is Chest:
+		m.owner_nick = title(bot_id(uid))
+	return m
+
+
+static func _hire(place: Workplace, index: int) -> void:
+	place.worker = index + 1
+	place.paid_day = Game.day_number - 1
+	place._settle()
+
+
+static func _deck(at: Vector2i) -> void:
+	for dx in range(-WIDTH, WIDTH + 1):
+		World.set_tile(at.x + dx, at.y + 1, IDs.T.PLANKS)
+	for side in [-1, 1]:
+		for i in 4:
+			var c := at + Vector2i(side * (WIDTH + 2 + i * 2), 3 + i * 2)
+			if World.get_tile_v(c) != IDs.T.AIR or World.machines.has(c) or c.y >= World.surface[c.x]:
+				break
+			World.set_tile(c.x, c.y, IDs.T.PLANKS)
+
+
+static func _plant(at: Vector2i, dx: int, id: int) -> void:
+	World.set_tile(at.x + dx, at.y + 1, IDs.T.GRASS)
+	World.add_planted("apple", at.x + dx, at.y + 1, Plant.BORN_GROWN, 0, title(id))
+	Game._flora_added()
+	Game.flora[Game.flora.size() - 1] = 4
+
+
+## Соседи забирают излишки, оставляя оборотный запас на зарплаты. Для подкормки
+## нужен настоящий плод, для отправки — запас товара и купленный за выручку уголь.
+func upkeep() -> void:
+	if lots.is_empty():
+		return
+	for c in lots.values():
+		var bank: FishPail = World.machines.get(c)
+		if bank != null and bank.fish > 14:
+			bank.take(bank.fish - 14)
+	var lake: Vector2i = lots[FISHER]
+	var water: Dictionary = Fishery.body_at(lake + POND)
+	if not water.is_empty() and Fishery.count(water) < 9 and float(water["fed"]) <= 0.0:
+		for i in World.plants.size():
+			if orchard_at(World.plants[i]) == FISHER and int(Game.plant_take(i)[1]) > 0:
+				water["fed"] = Balance.POND_FEED_TIME
+				break
+	var market: Vector2i = lots[TRADER]
+	var box: Chest = World.machines.get(market + STORE)
+	var bank: FishPail = World.machines.get(market)
+	if box != null and bank != null and bank.fish > 3 and Stall.chest_count(box, IDs.I.COAL) < Balance.MAIL_FUEL:
+		if Workplace.stow(box, IDs.I.COAL, 4) == 0:
+			bank.take(1)
+
+
+## Вывеска привязана к копилке и следует за обычной видимостью постройки.
+func draw_sign(bank: FishPail) -> void:
+	var id: int = lots.find_key(bank.cell) if lots.values().has(bank.cell) else 0
+	if id == 0:
+		return
+	var tint := Color("#6cd6dd") if id == FISHER else Color("#ffb967")
+	var x: float = -36.0 if id == FISHER else 36.0
+	for dx in [-31, 31]:
+		bank.draw_rect(Rect2(x + dx, -68, 3, 76), Color("#754733"))
+		bank.draw_rect(Rect2(x + dx, -68, 1, 76), Color("#d2995d"))
+	bank.draw_rect(Rect2(x - 40, -80, 80, 22), Color("#392538"))
+	bank.draw_rect(Rect2(x - 39, -79, 78, 20), tint, false, 1.0)
+	bank.draw_rect(Rect2(x - 43, -83, 86, 4), Color("#a16343"))
+	for i in 7:
+		var p := Vector2(x - 35 + 11 * i, -58)
+		bank.draw_colored_polygon(PackedVector2Array([p, p + Vector2(8, 0), p + Vector2(4, 7)]),
+				tint if i % 2 == 0 else Color("#fff1c8"))
+	bank.draw_string(ThemeDB.fallback_font, Vector2(x - 37, -65), title(id),
+			HORIZONTAL_ALIGNMENT_CENTER, 74, 12, Color("#fff4d5"))

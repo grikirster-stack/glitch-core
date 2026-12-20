@@ -469,6 +469,9 @@ func exit_to_menu() -> void:
 
 
 func quit_game() -> void:
+	var scene: Node = get_tree().current_scene
+	if Net.is_host() and scene != null and scene.get("net_coop") is NetCoop:
+		scene.net_coop.save_fair()
 	get_tree().quit()
 
 

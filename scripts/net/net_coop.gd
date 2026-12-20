@@ -144,6 +144,7 @@ func _on_joined(p) -> void:
 		if not was.is_empty() or NetLapse.freed.has(p.net_uid):
 			_away_due[p] = [AWAY_DELAY, was]
 	# Созвездие миров: прилетел котолётом — встаёт у его дверцы, где бы ни стоял раньше.
+	Game.fair.reconnect(p)
 	Links.greet(p)
 
 
@@ -178,6 +179,8 @@ func _on_left(p) -> void:
 			Net.parked[p.net_uid] = entry
 	if watching == p:
 		watching = null
+	if Game.fair.runs_shop(p.net_uid) and not Net.dedicated:
+		save_fair()
 
 
 ## Вселенная (#779): герой p улетел в биом far — или игрок зашёл сюда напрямую, пока его герой
@@ -530,6 +533,17 @@ static func team_notify(text: String, color: Color) -> void:
 
 
 # ------------------------------------------------------------------ РАССВЕТ И ИТОГИ
+
+func save_fair() -> void:
+	if _active and Net.is_host() and Game.fair.has_members() and Game.state == Game.State.PLAYING \
+			and not Game.scenario_mode and not OS.get_cmdline_user_args().has("--test"):
+		save_now("выход с ярмарки")   # i18n: нет — повод записи для журнала
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and not Net.dedicated:
+		save_fair()
+
 
 ## Хост: автосохранение на каждом рассвете (D13). В --hardcore сохранений нет.
 func _on_dawn(_day: int) -> void:

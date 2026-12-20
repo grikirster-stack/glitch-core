@@ -687,6 +687,8 @@ func _exec(p: Player, peer: int, op: int, a: Dictionary) -> Dictionary:
 			# (труба своего дома, телескоп, тайник), — хост сверяет место и засчитывает общий счёт.
 			var daily: Dictionary = DailyTask.net_note(p, int(a["task"]))
 			return {"ok": bool(daily["ok"]), "text": String(daily["text"]), "chest": null}
+		Op.FAIR:
+			return Game.fair.command(p, int(a["act"]), int(a["target"]))
 		Op.FRIEND:
 			# Друзья хозяйства (Ф2, #984): герой клиента делит хозяйство с котиком по метке или больше
 			# не делит — решает хост, списки сразу уходят обоим (Msg.FRIENDS).

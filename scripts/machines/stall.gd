@@ -256,7 +256,8 @@ func seller_active() -> bool:
 ## Может ли прилавок работать, пока хозяин далеко: хозяин в игре, а за прилавком продавец —
 ## или у хозяина есть работник, который придёт сюда сам, когда появится покупатель.
 func _seller_ready() -> bool:
-	return _owner_hero() != null and (seller_active() or Workers.pool_ready(seller))
+	return (_owner_hero() != null or Game.fair.sites.bot_id(owner_uid) != 0 or Game.fair.runs_shop(owner_uid)) \
+			and (seller_active() or Workers.pool_ready(seller))
 
 
 ## Работает один прилавок хозяина: тот, что поставлен первым (Farm помнит его клетку).
@@ -631,8 +632,10 @@ func _sell(c: Dictionary, hero, by_hand: bool, by_seller: bool = false, crop: in
 			hero.tell("Выручку продавец кладёт в копилку: из неё работники берут рыбку за смену. Копилки полны — рыбки идут тебе.",
 					Color(0.75, 1.0, 0.7))
 	var moved_to_wallet: bool = Game.give_fish(hero, to_hero)
+	var arrival: int = int(res["pay"]) - (0 if moved_to_wallet else to_hero)
+	if by_seller:
+		Game.fair.record(owner_uid, "stall", arrival)
 	if crop >= 0:
-		var arrival: int = int(res["pay"]) - (0 if moved_to_wallet else to_hero)
 		Game.rivalry.note_market_sale(Game.day_number, arrival, crop == int(c["n"]))
 	# В книгу хозяйства — то, что получил хозяин (товарищу, отдавшему товар из лап, — мимо).
 	if not by_hand or hero == null or not is_instance_valid(hero) or is_owner(hero):
@@ -730,7 +733,7 @@ func can_serve(hero) -> Dictionary:
 func interact(p) -> void:
 	if not Net.is_authority() or p == null or not is_instance_valid(p) or not p.has_method("tell"):
 		return
-	if why != Why.SPARE and why != Why.NOBODY:
+	if Game.fair.sites.bot_id(owner_uid) == 0 and why != Why.SPARE and why != Why.NOBODY:
 		var c: Dictionary = can_serve(p)
 		if not c.is_empty():
 			p.inv.remove_id(int(c["id"]), int(c["n"]))

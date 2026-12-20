@@ -216,7 +216,7 @@ func logic_hint() -> String:
 static func hint_for(burning: bool, left: float, full: float) -> String:
 	if burning:
 		return Tr.s("Фитиль горит: %d с · [E] — потушить") % ceili(left)
-	return Tr.s("[E] — поджечь фитиль: взрыв через %d с") % int(full)
+	return Tr.s("[E] или луч — поджечь · взрыв через %d с") % int(full)
 
 
 func _draw() -> void:

@@ -299,7 +299,7 @@ static func of_owner(uid: int) -> Array:
 		if not is_instance_valid(m) or m.is_queued_for_deletion():
 			continue
 		var p: FishPail = m
-		if p.owner_uid < 0 or uid < 0 or p.owner_uid == uid:
+		if (p.owner_uid < 0 and Game.fair.sites.bot_id(uid) == 0) or uid < 0 or p.owner_uid == uid:
 			out.append(p)
 	return out
 
@@ -610,6 +610,7 @@ func _on_destroyed() -> void:
 
 
 func _draw() -> void:
+	Game.fair.sites.draw_sign(self)
 	# Кошка-копилка: ушки, прорезь на макушке, красный ошейник с бубенчиком. Из прорези
 	# торчит рыбий хвост — чем больше рыбок, тем выше.
 	for s in [-1.0, 1.0]:

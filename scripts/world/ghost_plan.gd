@@ -25,7 +25,7 @@ const TILE_ITEMS: Dictionary = {IDs.I.LIGHT_DOOR: [IDs.T.LIGHT_DOOR, IDs.T.LIGHT
 ## Постройки логики, которые тетрадь запоминает («Запомнить мою схему»).
 const LOGIC_KINDS: Array[String] = ["Ember", "Lever", "Button", "Shutter", "ColorGlass", "Plate", "Sensor",
 		"SignalLamp", "Piano", "Launcher", "Latch", "Delay", "Blinker", "Dispenser", "Mirror", "Mixer", "Prism",
-		"Chest", "Burner", "Collector", "Neuron", "Counter"]
+		"Chest", "Burner", "Collector", "Neuron", "Counter", "Dynamite", "AtomBomb"]
 ## Сколько клеток вокруг котика запоминает «Запомнить мою схему» (влево-вправо, вверх, вниз).
 const CAPTURE_HALF_W: int = 12
 const CAPTURE_UP: int = 10
@@ -747,7 +747,7 @@ static func label_shown(tag: String) -> String:
 ## Подписи клеток, которые ставит сама игра (label_of и встроенные страницы тетради).
 # i18n: таблица
 # TRANSLATORS: подпись клетки в тетради схем: режим заслонки «ДА»/«НЕ», режим датчика — заглавными, коротко
-const LABELS: Array[String] = ["ДА", "НЕ", "ДЕНЬ", "НОЧЬ", "ВРАГ", "ЯЩИК", "→"]
+const LABELS: Array[String] = ["ДА", "НЕ", "ДЕНЬ", "НОЧЬ", "ВРАГ", "ЯЩИК", "ЧУЖОЙ", "→"]
 static var _label_re: RegEx = null
 
 

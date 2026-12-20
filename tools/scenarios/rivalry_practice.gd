@@ -21,8 +21,12 @@ func run() -> void:
 	ok("первый рассвет только открывает общее окно, без задних начислений", Game.rivalry.practice.measuring
 			and Game.rivalry.practice.samples.is_empty())
 	for shift in FarmRivalry.WINDOW:
+		var opening: int = _pail.fish
 		_play_full_shift()
-		ok("маленький пруд: один оплаченный рейс за смену %d" % (shift + 1), Game.rivalry.received == 1
+		# В первой смене рыбак вытащил вторую рыбу до заката и сдаёт её перед сном.
+		var expected: int = 2 if shift == 0 else 1
+		ok("маленький пруд: улов до заката оплачен один раз в смене %d" % (shift + 1),
+				Game.rivalry.received == expected and _pail.fish == opening + expected - Balance.WORKER_PAY
 				and Game.rivalry.fishing_pay == Balance.WORKER_PAY, str(Game.rivalry.received))
 		_new_day()
 		if shift < FarmRivalry.WINDOW - 1:
@@ -45,7 +49,7 @@ func run() -> void:
 	_change_pond(12)
 	ok("расширение увеличило вместимость, но само не добавило рыбок или очков", _rod.body().get("cap") == 12
 			and Fishery.count(_rod.body()) <= 4 and _first_is(false))
-	for shift in FarmRivalry.WINDOW + 2:
+	for shift in FarmRivalry.WINDOW + 4:
 		var before: int = _pail.fish
 		var before_dawn: Array = _entries()
 		_play_full_shift()
@@ -67,7 +71,7 @@ func run() -> void:
 	ok("при равных результатах оба получили первое место", had_tie, "уловы: %s" % ", ".join(catch_history))
 	ok("устойчивый оплаченный улов поднимает игрока на первое место без приза в кошелёк",
 			reached_top and int(Game.rivalry.result.get("score", 0)) > target_score
-			and Game.rivalry.practice_result.get("score") == target_score
+			and int(Game.rivalry.result.get("score", 0)) > int(Game.rivalry.practice_result.get("score", 0))
 			and _pail.fish == funds + net and Profile.read_fish() == profile + dawn_income,
 			"%s / %d; чистый улов %d; уловы: %s" % [str(Game.rivalry.result.get("score")), target_score, net, ", ".join(catch_history)])
 	ok("обгон произошёл без завершения игры; личный рекорд и значок сохранены",
@@ -158,7 +162,7 @@ func _model_economy() -> void:
 	short_shift.dawn(false, FarmRivalry.WINDOW, FarmRivalry.CELL_REACH, 0.25)
 	short_shift.dawn(true, FarmRivalry.WINDOW, FarmRivalry.CELL_REACH, 0.25)
 	ok("короткие сутки мира сокращают рабочую смену и улов соперника",
-			short_shift.samples.back()["fish"] == 0 and short_shift.samples.back()["pay"] == Balance.WORKER_PAY)
+			short_shift.samples.back()["fish"] == 1 and short_shift.bank == 2 and short_shift.samples.back()["pay"] == Balance.WORKER_PAY)
 	practice.bank = 0
 	var stock: float = practice.stock
 	practice.dawn(true, FarmRivalry.WINDOW, FarmRivalry.CELL_REACH)

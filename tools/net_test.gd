@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 173
-const SCHEMA_HASH: String = "1ac3a32b1fbf981654c72b5c61bf7740"
+const SCHEMA_PROTO: int = 175
+const SCHEMA_HASH: String = "6b6ef70f2782629a2a61e2a96d83e8a4"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -1738,6 +1738,7 @@ func _codec_inv() -> bool:
 		[Op.CRAFT, {"recipe": 34, "times": 3}],
 		[Op.DROP, {"from": NetCodec.Box.INV, "fslot": 35, "id": 3, "n": 64, "cell": NetCodec.CELL_NONE}],
 		[Op.SELECT, {"slot": 9}], [Op.UNLOCK, {"node": 5}],
+		[Op.FAIR, {"act": 4, "target": 123456}],
 		[Op.ERRAND, {"n": 7}],   # поручение города (ADR-028): какое поручение герой читал на доске
 	]
 	var all_ok: bool = true
@@ -1749,8 +1750,12 @@ func _codec_inv() -> bool:
 			print("    расхождение: команда %d" % int(smp[0]))
 		if not NetCodec.decode_inv_args(int(smp[0]), b.slice(0, b.size() - 1)).is_empty():
 			bad_ok = false
-	ok("команды InvOps: аргументы туда-обратно (11 видов)", all_ok)
+	ok("команды InvOps: аргументы туда-обратно (12 видов)", all_ok)
 	ok("команды InvOps: короткий кадр — отказ", bad_ok and NetCodec.decode_inv_args(99, PackedByteArray([1])).is_empty())
+	var fair := {"id": 4, "rows": [{"id": 1, "history": [12, 14]}]}
+	ok("ярмарка: снимок читается, слишком большой пакет отклонён",
+			NetCodec.decode_fair(NetCodec.encode_fair(fair)) == fair
+			and NetCodec.decode_fair(NetCodec.encode_fair({"nick": "x".repeat(33000)})).is_empty())
 	var move: PackedByteArray = NetCodec.frame(NetCodec.Msg.CMD, NetCodec.encode_cmd(Op.MOVE, 1,
 			NetCodec.encode_inv_args(Op.MOVE, samples[0][1])))
 	ok("MOVE на проводе — 16 Б (кадр)", move.size() == 16, "%d Б" % move.size())

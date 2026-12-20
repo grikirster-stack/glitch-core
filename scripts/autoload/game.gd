@@ -201,6 +201,7 @@ func reset_run() -> void:
 	farm = {}
 	rivalry_enabled = false
 	rivalry = FarmRivalry.new()
+	fair = NeighborFair.new()
 	yard_truce = YardTruce.new()
 	farm_led = Farm.led_fresh()
 	farm_stock = Farm.stock_fresh()
@@ -307,12 +308,14 @@ func _process(delta: float) -> void:
 	_tick_flora(delta)
 	# Хроника мира: кто пробыл в мире полминуты — гость этой смены.
 	Chronicle.tick(delta)
+	fair.tick(delta)
 	# Рыба в озёрах растёт сама (Fishery): раз в две секунды.
 	_waters_t += delta
 	if _waters_t >= 2.0:
 		Fishery.tick(_waters_t * DAY_LENGTH / Balance.PLAY_CYCLE if play_clock() else _waters_t)
 		_waters_t = 0.0
 		Farm.publish()
+		fair.publish()
 		NetLapse.publish_friends()   # друзья хозяйства (Ф2): каждому игроку — его список
 	World.tick_dawn_regrow()
 	DailyTask.tick(delta)   # задание дня (ADR-023, § 7): сверить счёт раз в секунду
@@ -420,6 +423,7 @@ func advance_clock(dt: float, skip_night: bool = false) -> void:
 				dawn_paid[int(h.peer_id)] = FISH_DAWN
 			if gifts_on():
 				h.call("gift_dawn", nights_survived)
+		fair.dawn(day_number, dawn_skipped)
 		farm_said = _farm_shifts()
 	if not dawn_skipped and not on_paper and not Net.is_online() and not creative and not in_mission() \
 			and is_instance_valid(local_player) and (yard_truce.upset or yard_truce.rested or yard_truce.traded):
@@ -2008,6 +2012,8 @@ func plant_pick(p, i: int) -> String:
 	var plant = World.plants[i]
 	if not is_instance_valid(plant):
 		return ""
+	if fair.sites.orchard_at(plant) != 0:
+		return Tr.s("Это сад соседей по ярмарке.")
 	# Белка на ели Ёлочного леса (#1245): шишка в лапе — угостить её; без шишки ель трясут.
 	if bool(plant.call("has_squirrel")):
 		var sel: ItemStack = p.inv.selected_stack()
@@ -2116,6 +2122,8 @@ func chop_plant(p, i: int) -> String:
 	var plant = World.plants[i]
 	if not is_instance_valid(plant) or not bool(plant.alive):
 		return ""
+	if fair.sites.orchard_at(plant) != 0:
+		return Tr.s("Это сад соседей по ярмарке.")
 	if bool(plant.get("no_chop")):
 		# Лианы к звездочёту, в нору разведчика и дорога в спрятанный Мурград.
 		return tr("%s держит лиану — рубить нельзя.") % tr(String(plant.call("plant_name")))
@@ -2170,7 +2178,7 @@ func chop_plant(p, i: int) -> String:
 ## гнездо. Куст, колоски и росток с брёвнами 0 — не дерево.
 func plant_fellable(i: int) -> bool:
 	var plant = World.plants[i] if i >= 0 and i < World.plants.size() else null
-	if plant == null or not is_instance_valid(plant) or not bool(plant.alive) or bool(plant.get("no_chop")):
+	if plant == null or not is_instance_valid(plant) or not bool(plant.alive) or bool(plant.get("no_chop")) or fair.sites.orchard_at(plant) != 0:
 		return false
 	var info: Dictionary = _plant_info(i)
 	return int(info.get("logs", 0)) > 0 and not bool(info.get("fixed", false))
@@ -2621,6 +2629,8 @@ var farm: Dictionary = {}
 var rivalry_pilot: bool = false
 var rivalry_enabled: bool = false
 var rivalry: FarmRivalry = FarmRivalry.new()
+const NeighborFair = preload("res://scripts/world/neighbor_fair.gd")
+var fair: NeighborFair = NeighborFair.new()
 const YardTruce = preload("res://scripts/world/yard_truce.gd")
 var yard_truce: YardTruce = YardTruce.new()
 ## Клиент: книга рыбок своего хозяйства, как её прислал хост (Msg.FARM; Farm.ledger_of).
@@ -3531,6 +3541,11 @@ func save_state() -> Dictionary:
 	d["muro_seen"] = muro_seen.duplicate()
 	d["workers_waiting"] = workers_waiting.duplicate(true)
 	d["farm"] = farm.duplicate(true)
+	if not fair.sites.lots.is_empty():
+		d["fair_sites"] = fair.sites.lots.duplicate()
+	var competition: Dictionary = fair.save_state()
+	if not competition.is_empty():
+		d["network_fair" if Net.is_host() else "neighbor_fair"] = competition
 	if not Net.is_online():
 		if rivalry_enabled:
 			d["rivalry_pond_enabled"] = true
@@ -3629,6 +3644,9 @@ func load_state(d: Dictionary) -> void:
 	var enrolled: Variant = d.get("rivalry_pond_enabled", false)
 	rivalry_enabled = local_world and enrolled is bool and bool(enrolled)
 	rivalry = FarmRivalry.restore(trial, day_number, rivalry_active())
+	fair = NeighborFair.new()
+	fair.sites.restore(d.get("fair_sites"))
+	fair.restore(d.get("neighbor_fair" if local_world else "network_fair"))
 	yard_truce = YardTruce.new()
 	if local_world:
 		yard_truce.load_state(d.get("yard_truce_trial"))
@@ -3647,6 +3665,10 @@ func load_state(d: Dictionary) -> void:
 		World.apply_plant_specs(d["plants"])
 	flora = (d.get("flora", []) as Array).duplicate() if d.get("flora") is Array else []
 	_flora_t.resize(0)
+	# В ранних одиночных записях ярмарки соседи ещё не имели построек.
+	# Выбираем место только после восстановления всех прудов и деревьев игрока.
+	if local_world and fair.has_members() and not d.has("fair_sites") and fair.available():
+		fair.sites.establish()
 	core_arcs = int(d.get("core_arcs", core_arcs)) & 0x7F
 	# Поле "research" старых сохранений игнорируется: счётчик данных снят (#169).
 	if d.has("blueprints"):

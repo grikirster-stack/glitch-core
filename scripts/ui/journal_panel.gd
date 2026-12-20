@@ -171,6 +171,7 @@ var _world_t: float = 0.0
 ## Учебная проба у Пушка: подтверждение живёт только в открытой карточке.
 var _truce_confirm: bool = false
 var _truce_pressed: String = ""
+var _fair_pressed: Dictionary = {}
 var _truce_card: Dictionary = {}
 var _truce_buttons: Array[Dictionary] = []
 ## Для чего посчитаны _world_recs: правка хроники, ширина места, имя соседа, видны ли названия.
@@ -563,6 +564,7 @@ func _gui_input(event: InputEvent) -> void:
 			_press_at = mb.position
 			_press_dragged = false
 			_drag_acc = 0.0
+			_fair_pressed = farm_row_at(mb.position).get("action", {}) if page == PAGE_FARM else {}
 			_click(mb.position)
 			if visible and page == PAGE_WORLD:
 				_truce_pressed = _world_truce_at(mb.position)
@@ -591,6 +593,8 @@ const TAP_SLOP: float = 12.0
 func _release(pos: Vector2) -> void:
 	var pressed_at: Vector2 = _press_at
 	var tapped: bool = pressed_at != Vector2.INF and not _press_dragged and pos.distance_to(pressed_at) <= TAP_SLOP
+	var action: Dictionary = _fair_pressed
+	_fair_pressed = {}
 	var truce_pressed: String = _truce_pressed
 	_press_at = Vector2.INF
 	_truce_pressed = ""
@@ -604,9 +608,16 @@ func _release(pos: Vector2) -> void:
 		return
 	var toggle: Rect2 = _block("rivalry_toggle")
 	if toggle.has_point(pos) or toggle.has_point(pressed_at):
-		if toggle.has_point(pos) and toggle.has_point(pressed_at) and Game.set_rivalry_enabled(not Game.rivalry_enabled):
+		if toggle.has_point(pos) and toggle.has_point(pressed_at):
 			farm_scroll = 0
-			refresh_board()
+			if Game.fair.available():
+				_fair_action({"act": Game.NeighborFair.Act.LEAVE if board["rivalry_enabled"] else Game.NeighborFair.Act.JOIN})
+			elif Game.set_rivalry_enabled(not Game.rivalry_enabled):
+				refresh_board()
+		return
+	if not action.is_empty():
+		if action == farm_row_at(pos).get("action", {}):
+			_fair_action(action)
 		return
 	var practice: Rect2 = _block("rivalry_practice")
 	if practice.has_point(pos) or practice.has_point(pressed_at):
@@ -616,6 +627,20 @@ func _release(pos: Vector2) -> void:
 			refresh_board()
 		return
 	_farm_tap(pos)
+
+
+func _fair_action(action: Dictionary) -> void:
+	if Net.is_client():
+		InvOps.send(NetCodec.InvOp.FAIR, action, _fair_reply)
+	else:
+		var reply: Dictionary = Game.fair.command(UI.player, int(action["act"]), int(action.get("target", 0)))
+		_fair_reply(reply["ok"], reply["text"])
+
+
+func _fair_reply(_ok: bool, message: String) -> void:
+	if message != "" and is_instance_valid(UI.player):
+		UI.player.tell(message, Color(1.0, 0.85, 0.6))
+	refresh_board()
 
 
 ## Тап по строке постройки: журнал закрывается, а карточка «Сейчас» ведёт к этой постройке —
@@ -949,6 +974,7 @@ func _layout_farm(top: float, bottom: float) -> void:
 				var n: int = _wrap_lines(String(r["text"]), col_w - 8.0)
 				_farm_lines.append({"kind": "hint", "h": float(n) * lh + 8.0, "row": r, "lines": n})
 				continue
+			row_h = 44.0 if r.has("action") else FARM_ROW
 			var name_w: float = font.get_string_size(String(r["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			var num_w: float = font.get_string_size(String(r["num"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			# У строки «?» в тексте ещё и место зовущего (FarmBoard.row_text): «← 14 шагов».
@@ -1140,6 +1166,8 @@ func _draw_rivalry_toggle(font: Font) -> void:
 	if not _blk.has("rivalry_toggle"):
 		return
 	var label: String = Tr.s("Выключить ярмарку") if bool(board["rivalry_enabled"]) else Tr.s("Включить ярмарку")
+	if Game.fair.available() and board["rivalry_enabled"]:
+		label = Tr.s("Выйти и сбросить")
 	_draw_rivalry_button(font, _blk["rivalry_toggle"], label)
 	if _blk.has("rivalry_practice"):
 		var mode: String = Tr.s("С рекордом") if bool(board["rivalry_practice"]) else Tr.s("Со Снежком")
@@ -1163,6 +1191,12 @@ func rivalry_cards() -> Array[Dictionary]:
 	if count <= 0 or not _blk.has("rivals"):
 		return cards
 	var area: Rect2 = _blk["rivals"]
+	if Game.fair.available():
+		count = mini(count, maxi(1, int(area.size.x / 104.0)))
+		entries = entries.duplicate()
+		for i in range(count, entries.size()):
+			if entries[i]["self"]:
+				entries[count - 1] = entries[i]
 	var gap: float = 6.0
 	var width: float = minf(FARM_RIVAL_W, floorf((area.size.x - gap * float(count - 1)) / float(count)))
 	for index in count:
@@ -1200,7 +1234,7 @@ func _draw_rivalry_strip(font: Font) -> void:
 				-1.0, fs, tone)
 		var bar: Rect2 = Rect2(left + Vector2(33.0, 24.0), Vector2(maxf(0.0, width - 41.0), 4.0))
 		draw_rect(bar, Color(0.28, 0.32, 0.38))
-		bar.size.x *= clampf(float(score) / float(FarmRivalry.POND_SCORE_LIMIT), 0.0, 1.0)
+		bar.size.x *= clampf(float(score) / float(Game.NeighborFair.MAX_POINTS if Game.fair.available() else FarmRivalry.POND_SCORE_LIMIT), 0.0, 1.0)
 		if bar.size.x > 0.0:
 			draw_rect(bar, tone)
 
@@ -1217,11 +1251,14 @@ func _draw_farm_row(font: Font, r: Rect2, line: Dictionary) -> void:
 	var row: Dictionary = line["row"]
 	var mark: int = int(row["mark"])
 	var fade: float = FARM_FAR_ALPHA if bool(row.get("far", false)) else 1.0
-	var first_h: float = FARM_ROW
+	var first_h: float = 44.0 if row.has("action") else FARM_ROW
 	var mid: float = r.position.y + floorf(first_h * 0.5)
 	# Строка с местом — ещё и кнопка «покажи дорогу» (_farm_tap): под курсором она ярче.
-	var hot: bool = not UI.touch_on and (row["cell"] as Vector2i).x >= 0 and r.has_point(get_local_mouse_position())
-	if mark == FarmBoard.Mark.ASK:
+	var hot: bool = not UI.touch_on and (row.has("action") or (row["cell"] as Vector2i).x >= 0) and r.has_point(get_local_mouse_position())
+	if row.has("action"):
+		draw_rect(r.grow(-2.0), Color(0.25, 0.63, 0.58, 0.36 if hot else 0.2))
+		draw_rect(r.grow(-2.0), Color(0.38, 0.74, 0.66, 0.6), false)
+	elif mark == FarmBoard.Mark.ASK:
 		draw_rect(Rect2(r.position.x, r.position.y + 1.0, r.size.x, r.size.y - 2.0),
 				Color(1.0, 0.7, 0.3, (0.14 if hot else 0.07) * fade))
 	elif hot:

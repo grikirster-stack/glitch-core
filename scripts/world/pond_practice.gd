@@ -73,6 +73,10 @@ func _play_shift(cell_reach: int, day_scale: float) -> Dictionary:
 		var fish: float = float(pond["fish"])
 		var elapsed: float = minf(1.0, cycle_seconds - second)
 		pond["fish"] = minf(float(cap), fish + Fishery.growth(fish, cap, growth_step * elapsed))
+	# Как у WorkRod перед сном, уже вынутую из пруда рыбу относим в копилку.
+	if carrying and bank < Balance.PAIL_CAP:
+		caught += 1
+		bank += 1
 	stock = float(pond["fish"])
 	return {"fish": caught, "pay": wage, "cells": _footprint(reachable, cell_reach) if caught > 0 else {}}
 
