@@ -6,7 +6,7 @@ extends Node
 ## Вход (D4): клиент строит мир по сиду из рукопожатия (main.gd), затем просит снимок —
 ##   кадр SNAPSHOT без данных по каналу 2 («ready_for_snapshot»; повтор, если ответа
 ##   нет REQUEST_RETRY_MS). Хост сначала отдаёт накопленные дельты остальным, потом шлёт
-##   Save.encode(Save.gather_join()) по каналу 0 и с этого момента включает клиента в
+##   Save.encode(Save.gather_join(peer)) по каналу 0 и с этого момента включает клиента в
 ##   рассылку: дельты идут тем же каналом после снимка — порядок гарантирует ENet.
 ##   Клиент кладёт снимок Save.apply_join() — без героя и без пересчёта питания.
 ## Тайлы и вода (D5): World отмечает изменённые клетки (секция «СЕТЬ» world.gd); раз в
@@ -486,7 +486,7 @@ func _snapshot_allowed(peer: int) -> bool:
 func send_snapshot(peer: int) -> void:
 	flush(true)
 	var t0: int = Time.get_ticks_usec()
-	var bytes: PackedByteArray = Save.encode(Save.gather_join())
+	var bytes: PackedByteArray = Save.encode(Save.gather_join(peer))
 	last_gather_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 	snapshot_bytes = bytes.size()
 	Net.send(NetCodec.Msg.SNAPSHOT, bytes, peer)

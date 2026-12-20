@@ -569,17 +569,25 @@ func servable(arriving: bool) -> Dictionary:
 
 
 ## Продавец отдаёт заказ покупателю c из сундука рядом (хост). false — покупатель уже ушёл
-## или товар из сундука забрали.
+## или товар из сундука забрали, либо выручку некуда положить.
 func seller_sell(c: Dictionary) -> bool:
 	if c.is_empty() or int(c["st"]) != Cs.WAIT or not queue.has(c):
 		return false
+	var hero: Node2D = _owner_hero()
+	# Без хозяина остаток в кошелёк не отправить. Проверяем всю сумму
+	# перед выдачей товара, включая надбавку за серию. Покупатель уйдёт без штрафа.
+	if hero == null:
+		var payout: int = Farm.sale_halves(Farm.state(owner_uid), int(c["price"]), true) / 2
+		if seller.linked_pail() == null or FishPail.room_of(owner_uid) < payout:
+			_go_home(c)
+			return false
 	var item: int = int(c["id"])
 	var measured: bool = seller.worker > 0 and seller.paid_day == Game.day_number \
 			and Game.rivalry_tracks(owner_uid) and _is_harvest(item)
 	var crop: int = _take_goods(item, int(c["n"]), measured)
 	if crop < 0:
 		return false
-	_sell(c, _owner_hero(), false, true, crop if measured else -1)
+	_sell(c, hero, false, true, crop if measured else -1)
 	return true
 
 

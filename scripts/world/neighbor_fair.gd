@@ -474,6 +474,9 @@ func dawn(day: int, skipped: bool = false) -> void:
 	sites.upkeep()
 	if _members.is_empty():
 		return
+	# Решение на новую смену принимаем до возврата ракеты и первых продаж.
+	# Закрываемую смену всё равно считаем по вчерашней ставке.
+	_yards[MERCHANT]["next"] = 2 if sites.expects_mail(FOCUS_MIN) else 1
 	var finished := {}
 	for y in _yards.values():
 		var present: bool = available()
@@ -538,8 +541,7 @@ func view(hero) -> Dictionary:
 func publish() -> void:
 	if not Net.is_host() or _members.is_empty():
 		return
-	# Снимок входа и приватная таблица идут по разным каналам.
-	# Повтор устраняет гонку при загрузке большого мира.
+	# Без новых выплат тоже обновляем адреса ближайших доступных копилок.
 	var now: int = Time.get_ticks_msec()
 	if not _dirty and now < _resend:
 		return
@@ -617,8 +619,8 @@ func apply_view(data: Dictionary) -> void:
 	_remote["raid_mode"] = data.get("raid_mode", RaidMode.SAFE)
 
 
-## Полные данные турнира остаются в файле мира хоста. В сетевой снимок
-## для входа попадают только адреса дворов. Отметки присутствия строятся заново.
+## Полные данные турнира остаются в файле мира хоста. Клиенту отправляем
+## адреса дворов и его личную таблицу. Отметки присутствия строятся заново.
 func save_state() -> Dictionary:
 	if not Net.is_authority() or (_members.is_empty() and _traded.is_empty() and _invited.is_empty() and _raided.is_empty()):
 		return {}

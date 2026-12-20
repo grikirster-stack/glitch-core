@@ -55,7 +55,11 @@ func run_host() -> void:
 	await barrier("rematch")
 	ok("гость предложил реванш", Game.fair.command(player, Fair.Act.ACCEPT, other)["ok"])
 	var saved: Dictionary = Save.decode(Save.encode(Save.gather()))["game"]
-	ok("приватные книги отсутствуют в снимке клиента", not Save.gather_join()["game"].has("network_fair"))
+	var common: Dictionary = Save.gather_join()
+	var personal: Dictionary = Save.gather_join(guest.peer_id)
+	ok("в общем снимке нет данных участников", not common["game"].has("network_fair") and not common.has("fair_view"))
+	ok("в снимке гостя только его таблица", not personal["game"].has("network_fair")
+			and personal.get("fair_view") == Game.fair.view(guest) and personal.get("fair_view") != Game.fair.view(player))
 	Game.fair = Fair.new()
 	Game.fair.sites.restore(saved["fair_sites"])
 	Game.fair.restore(saved["network_fair"])
@@ -131,6 +135,41 @@ func _enable_raids(guest: Player, other: int, bank: FishPail) -> void:
 	ok("оба разрешили налёты", Game.fair.view(guest)["raid_mode"] == Fair.RaidMode.ON)
 
 
+func _offline_sale(bank: FishPail) -> void:
+	var uid: int = bank.owner_uid
+	var at := bank.cell + Vector2i(2, 0)
+	MachineBase.place_machine("Stall", at)
+	MachineBase.place_machine("Chest", at + Vector2i.RIGHT)
+	var shop: Stall = World.machines[at]
+	var box: Chest = World.machines[at + Vector2i.RIGHT]
+	box.owner_uid = uid
+	shop.owner_uid = uid
+	shop.seller.follow_stall()
+	shop.seller.worker = 2
+	shop.seller.paid_day = Game.day_number
+	shop.seller._settle()
+	Workers.forget_places()
+	Workplace.stow(box, IDs.I.APPLE, 3)
+	shop._refresh()
+	var st: Dictionary = Farm.state(uid)
+	st["streak"] = Balance.STALL_STREAK[0]
+	st["half"] = 1
+	# Цена 3 × 1,5 плюс полрыбки с прошлой продажи. Нужно пять свободных мест.
+	var before: int = bank.fish
+	bank.put(bank.room() - 4)
+	var order: Dictionary = shop._arrive(IDs.I.APPLE, 3, 3)
+	order["st"] = Stall.Cs.WAIT
+	ok("без хозяина не отдаём товар за часть цены", not shop.seller_sell(order) and bank.room() == 4
+			and st["half"] == 1 and st["streak"] == Balance.STALL_STREAK[0] and shop.goods(IDs.I.APPLE) == 3)
+	bank.take(1)
+	order = shop._arrive(IDs.I.APPLE, 3, 3)
+	order["st"] = Stall.Cs.WAIT
+	ok("вся выручка досталась отсутствующему хозяину", shop.seller_sell(order) and bank.room() == 0
+			and order["pay"] == 5 and st["half"] == 0 and shop.goods(IDs.I.APPLE) == 0)
+	shop.seller.worker = 0
+	bank.take(bank.fish - before)
+
+
 func _alarm_and_raid(guest: Player, other: int) -> void:
 	var uid: int = WormPets.uid_of(guest)
 	var own: int = WormPets.uid_of(player)
@@ -154,6 +193,7 @@ func _alarm_and_raid(guest: Player, other: int) -> void:
 	ok("гость отключился, его двор остался", await wait_until(func() -> bool:
 		return hero_of(0) == null and Game.fair.runs_shop(uid), 20.0))
 	Game.time_of_day = 0.3
+	_offline_sale(bank)
 	ok("днём нападать нельзя", not Game.fair.command(player, Fair.Act.RAID, other)["ok"])
 	Game.time_of_day = Balance.NIGHT_START + 0.01
 	guard.worker = 1
@@ -373,7 +413,9 @@ func run_client(_i: int) -> void:
 
 func _return_to_farm() -> void:
 	await barrier("leave")
-	ok("новое соединение сохранило двор и флажок", await _seen("id", 4) and await _seen("flags", 1) and Game.fair.sites.lots.size() == 2)
+	var initial: Dictionary = Game.fair.view(player)
+	ok("сразу после входа видны двор и флажок", initial.get("id") == 4 and initial.get("flags") == 1
+			and Game.fair.sites.lots.size() == 2)
 	ok("хозяин увидел результат налёта", await _seen("taken", 3))
 
 	ok("возвращение сохранило согласие и вражду", await _seen("raid_mode", Fair.RaidMode.ON)
