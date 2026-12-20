@@ -10,6 +10,8 @@ extends Node2D
 
 ## Насколько далеко житель отходит от своего места, px.
 const WANDER: float = 22.0
+## Полтела жителя, px: столько от середины до носа и до хвоста.
+const HALF_BODY: float = 6.0
 const WALK_SPEED: float = 26.0
 ## Ближе — житель смотрит на героя.
 const NOTICE: float = 120.0
@@ -82,6 +84,8 @@ func _process(delta: float) -> void:
 		z_index = 4
 		position = home
 		_target_x = home.x
+	if not _at_home_inside:
+		_keep_footing()
 	near = hp.is_finite() and hp.distance_to(global_position) < NOTICE
 	show_name = near and hp.distance_to(global_position) < NAME_DIST and _nearest_to(hp)
 	if _at_home_inside:
@@ -226,7 +230,8 @@ func _nearest_to(p: Vector2) -> bool:
 	return true
 
 
-## Прогулка у своего места: постоять, пройти пару шагов, снова постоять.
+## Прогулка у своего места: постоять, пройти пару шагов, снова постоять. Впереди яма или блок
+## (их сделал герой) — дальше не идёт: постоит и пойдёт обратно.
 func _wander(delta: float) -> void:
 	if _idle_t > 0.0:
 		_idle_t -= delta
@@ -239,8 +244,42 @@ func _wander(delta: float) -> void:
 		return
 	facing = 1 if dx > 0.0 else -1
 	var step: float = signf(dx) * minf(absf(dx), WALK_SPEED * delta)
+	if stands_ok(position.x) and not stands_ok(position.x + step):
+		walk_anim = 0.0
+		_idle_t = _rng.randf_range(1.5, 4.0)
+		_target_x = position.x
+		return
 	position.x += step
 	walk_anim += absf(step) * 0.08
+
+
+## Житель ходит без физики, поэтому стоит только на целой земле: под ногами твёрдо, на высоте
+## тела пусто — то же правило, что у игры с мячиком (BallChaser._span_clear) и у горожан.
+func stands_ok(x: float) -> bool:
+	return chaser._span_clear(x - HALF_BODY, x + HALF_BODY)
+
+
+## Под жителем выкопали землю или поставили на него блок — он переходит на ближайшее целое место
+## у своего крыльца (в пределах WANDER). Такого нет — остаётся, где стоит: он даёт задания и
+## пропадать с улицы не должен.
+func _keep_footing() -> void:
+	if stands_ok(position.x):
+		return
+	var tile: float = float(World.TILE)
+	var here: int = int(floor(position.x / tile))
+	var lo: int = int(floor((home.x - WANDER) / tile))
+	var hi: int = int(floor((home.x + WANDER) / tile))
+	for d in range(0, maxi(here - lo, hi - here) + 1):
+		for c in ([here] if d == 0 else [here - d, here + d]):
+			if c < lo or c > hi:
+				continue
+			var x: float = clampf((float(c) + 0.5) * tile, home.x - WANDER, home.x + WANDER)
+			if stands_ok(x):
+				position.x = x
+				_target_x = x
+				_idle_t = _rng.randf_range(0.5, 1.5)
+				walk_anim = 0.0
+				return
 
 
 ## Надписи над головой — имя, метка задания и облачко реплики — одним прямоугольником в
