@@ -1383,6 +1383,13 @@ func _hint_for(_pos: Vector2) -> String:
 		if player.salamander_hot:
 			return tr(HINT_SALAMANDER_HOT)
 		return tr(HINT_SALAMANDER) % ceili(player.salamander_t)
+	# Ящерица в песке (ADR-029 § 22) — так же: как плыть и сколько ещё, а срок вышел — выбираться.
+	# Это важнее сундука рядом: на сиде 2024 у песка стоит сундук руины, и закопанная ящерица с
+	# кончившимся зельем вместо «выбирайся» читала «[E] — открыть сундук».
+	if aimed_m == null and player.in_sand():
+		if player.lizard_sanded:
+			return tr(HINT_LIZARD_SANDED)
+		return tr(HINT_LIZARD_SAND) % ceili(player.lizard_t)
 	# Лиана рядом в воздухе — как по ней лазить. Стоя на земле — ниже, если руке нечего
 	# ставить и E некуда (лиана к небесному островку свисает до самой площади).
 	if not player.on_ground and World.liana_at(player.global_position):
@@ -1446,11 +1453,11 @@ func _hint_for(_pos: Vector2) -> String:
 		# Белка (§ 21): то же — как лезть на ёлку и сколько ещё.
 		if place == "" and player.is_squirrel():
 			return tr(HINT_SQUIRREL_HERO) % ceili(player.squirrel_t)
-		# Ящерица (§ 22): как нырнуть в песок, а в песке — как плыть; срок вышел — выбираться.
+		# Ящерица (§ 22) на просторе: как нырнуть в песок (в песке — строка выше, раньше целей E).
 		if place == "" and player.is_lizard():
 			if player.lizard_sanded:
 				return tr(HINT_LIZARD_SANDED)
-			return tr(HINT_LIZARD_SAND if player.in_sand() else HINT_LIZARD_HERO) % ceili(player.lizard_t)
+			return tr(HINT_LIZARD_HERO) % ceili(player.lizard_t)
 		if place == "" and player.tired():
 			return tr(HINT_TIRED)
 		return place

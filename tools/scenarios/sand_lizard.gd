@@ -376,13 +376,23 @@ func _sanded() -> void:
 	await wait(0.2)
 	player.lizard_found = 2
 	UI.hud.clear_notes()
+	# Рядом с закопанной ящерицей — сундук (на сиде 2024 у песка стоит сундук руины): плашка всё
+	# равно про песок — выбраться важнее, чем открыть сундук.
+	var chest_at: Vector2i = World.world_to_cell(player.global_position) + Vector2i(1, 0)
+	var chest_was: int = World.get_tile_v(chest_at)
+	var chest: MachineBase = put_machine("Chest", chest_at, 0)
 	player.lizard_t = 0.05
 	var stuck: bool = await wait_until(func() -> bool: return player.lizard_sanded, 1.0)
 	ok("срок вышел в песке — ящерица без срока: котик в песке застрял бы", stuck and player.is_lizard()
 			and player.lizard_t <= 0.0 and player.net_form() == Player.FORM_SANDED, "форма %d" % player.net_form())
 	ok("сказано выбираться, плашка — тоже", note_has("Зелье кончилось в песке") and not note_has("снова котик"), _notes())
 	await wait(0.3)
-	ok("плашка: выбирайся из песка", UI.hud.hint_text.contains("выбирайся"), UI.hud.hint_text)
+	var chest_near: bool = chest != null and String(player.interact_target().get("kind", "")) == player.ET_CHEST
+	ok("плашка: выбирайся из песка — и рядом с сундуком, до которого достаёт E", chest_near
+			and UI.hud.hint_text.contains("выбирайся"), "«%s», сундук под E: %s (%s)" % [UI.hud.hint_text, str(chest_near),
+			String(player.interact_target().get("kind", "ничего"))])
+	remove_machine(chest_at)
+	World.set_tile(chest_at.x, chest_at.y, chest_was)
 	var out: bool = await wait_until(func() -> bool: return not player.is_lizard(), 4.0)
 	await wait_until(func() -> bool: return player.on_ground, 1.5)
 	ok("без нажатий ящерица сама выбралась наверх — и котик стоит на песке", out and player.on_ground
