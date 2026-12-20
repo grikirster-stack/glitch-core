@@ -10,6 +10,8 @@ extends ScenarioBase
 ##  * два длинных разворачиваются по очереди, старшее первым, каждое — на своё время чтения;
 ##  * строку согнали с экрана через треть секунды (второе нажатие E) — она возвращается;
 ##  * строка, которой место досталось, а хвост ушёл за «…», ждёт, пока её не покажут целиком;
+##  * повтор тех же слов очереди не ждёт: шесть одинаковых коротких уходят за NOTE_TTL секунд,
+##    четыре одинаковых длинных читают вместе; другая строка за повторами ждёт, как ждала;
 ##  * оповещение, которому строка так и не досталась, ждёт не дольше NOTE_WAIT_MAX;
 ##  * ПК: вся пачка видна сразу и гаснет вместе, как раньше;
 ##  * ленте нет места (окно проверки) или HUD спрятан (редактор карты) — строки гаснут за
@@ -31,6 +33,8 @@ const LONG_B: String = "Зелье варят в котле: налей воды
 const SHORTS: Array = ["Цена растёт", "+3 рыбки", "Запись легла.", "Ракета в пути", "Уголь × 5", "Письмо в ящике"]
 ## Короткое по счёту знаков, но в одну строку полосы телефона основным кеглем не влезает.
 const WIDE: String = "Давно не возили — платят больше."
+## Строка, которую повторяют: тап за тапом по клетке, до которой не достать.
+const REPEAT: String = "Далеко: подойди ближе"
 
 var tc: TouchControls = null
 var hud: HUD = null
@@ -56,6 +60,7 @@ func run() -> void:
 	_long_turns()
 	_pushed_out()
 	_cut_row()
+	_repeats()
 	_wait_limit()
 	_desk()
 	_no_room()
@@ -157,6 +162,51 @@ func _cut_row() -> void:
 			cut and HUD.note_need(wide) == 0.0 and full >= HUD.note_show(wide) - STEP * 0.5,
 			"обрезана в первом кадре: %s, целиком на экране %.1f с, всего в ленте %.1f с" % [cut, full,
 			float((res["shown"] as Dictionary).get(wide, 0.0))])
+
+
+## Одна и та же строка несколько раз: повтору своя очередь не нужна — его читают вместе с тем,
+## что уже на экране. Замер до правки: шесть одинаковых коротких — лента пуста через 15,3 с.
+func _repeats() -> void:
+	var long_wait: float = HUD.NOTE_WAIT_MAX + HUD.NOTE_TTL_MAX
+	# Шесть тапов разом.
+	_screen(PHONE, PHONE_SCALE, true)
+	for n in 6:
+		_say(REPEAT)
+	var six: Dictionary = _live(long_wait)
+	# Три тапа через секунду: у каждой строки свои пять секунд.
+	_screen(PHONE, PHONE_SCALE, true)
+	_say(REPEAT)
+	_live(1.0)
+	_say(REPEAT)
+	_live(1.0)
+	_say(REPEAT)
+	var spaced: Dictionary = _live(long_wait)
+	ok("повтор своей очереди не ждёт: шесть одинаковых коротких разом уходят за %.0f с, три через секунду — за %.0f с после последнего" % [
+			HUD.NOTE_TTL, HUD.NOTE_TTL], absf(float(six["empty"]) - HUD.NOTE_TTL) <= STEP * 1.5
+			and absf(float(spaced["empty"]) - HUD.NOTE_TTL) <= STEP * 1.5,
+			"разом — %.1f с, через секунду — %.1f с" % [float(six["empty"]), float(spaced["empty"])])
+	# Другая строка между повторами: ей места нет, и она ждёт, как ждала.
+	_screen(PHONE, PHONE_SCALE, true)
+	_say(REPEAT)
+	var other: String = _say(String(SHORTS[1]))
+	_say(REPEAT)
+	_say(REPEAT)
+	var hidden: bool = not _in_feed().has(other)
+	var mixed: Dictionary = _live(long_wait)
+	ok("другая строка за повторами ждёт своей строки, как ждала, — не меньше %.0f с на экране" % HUD.NOTE_TTL,
+			hidden and float((mixed["full"] as Dictionary).get(other, 0.0)) >= HUD.NOTE_TTL - STEP * 1.5,
+			"не было в первом кадре: %s; %s; лента пуста на %.1f с" % [hidden, _seconds(mixed["full"]), float(mixed["empty"])])
+	# Четыре нажатия E у постройки с длинным ответом: читают один раз.
+	_screen(PHONE, PHONE_SCALE, true)
+	var long_a: String = ""
+	for n in 4:
+		long_a = _say(LONG_A)
+	var longs: Dictionary = _live(long_wait)
+	var ttl: float = HUD.note_ttl(long_a)
+	ok("четыре одинаковых длинных читают вместе, а не по очереди: лента пуста за %.0f с" % ttl,
+			absf(float(longs["empty"]) - ttl) <= STEP * 1.5
+			and float((longs["read"] as Dictionary).get(long_a, 0.0)) >= HUD.note_need(long_a) - STEP * 1.5,
+			"опустела на %.1f с, читали %.1f с" % [float(longs["empty"]), float((longs["read"] as Dictionary).get(long_a, 0.0))])
 
 
 ## Свежие не гаснут — как если бы их сменяли новые: старому строка так и не достаётся.

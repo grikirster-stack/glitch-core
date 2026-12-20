@@ -6601,6 +6601,7 @@ static func note_ttl(text: String) -> float:
 ## первым, и пока длинное ждёт своей очереди, его время не идёт.
 ## Короткое оповещение, которому в ленте не хватило строки, тоже ждёт: его время не идёт, пока
 ## оно не побыло на экране целиком столько, чтобы его прочли (note_show, _mark_notes_on).
+## Повтор тех же слов не ждёт: его читают вместе с тем, что уже на экране (_note_twin_shown).
 
 ## Оповещение длиннее стольких знаков в одну строку не влезает — ему нужна своя очередь.
 const NOTE_LONG: int = 56
@@ -6657,7 +6658,8 @@ func _note_featured() -> int:
 ## Длинное оповещение, которое ещё не прочитано и не развёрнуто, ждёт своей очереди: его время
 ## не идёт; у развёрнутого убывает и «сколько ещё читать». Не идёт оно и у короткого, которое
 ## ещё не успели прочесть ("show"), пока лента показывает другие, — не дольше NOTE_WAIT_MAX.
-## Развёрнутое не ждёт никогда: за ним очередь.
+## Развёрнутое не ждёт никогда: за ним очередь. Не ждёт и повтор того, что лента показывает
+## прямо сейчас (_note_twin_shown).
 func _age_notes(delta: float) -> bool:
 	var fading: bool = false
 	var feat: int = _note_featured()
@@ -6665,14 +6667,14 @@ func _age_notes(delta: float) -> bool:
 	var i: int = notes.size() - 1
 	while i >= 0:
 		var need: float = float(notes[i].get("need", 0.0))
-		if need > 0.0 and i != feat:
+		if need > 0.0 and i != feat and not _note_twin_shown(i, feat, feed_on):
 			i -= 1
 			continue
 		var owed: float = float(notes[i].get("show", 0.0))
 		if feed_on and owed > 0.0:
 			if bool(notes[i].get("on", false)):
 				notes[i]["show"] = owed - delta
-			elif i != feat:
+			elif i != feat and not _note_twin_shown(i, feat, feed_on):
 				var waited: float = float(notes[i].get("wait", 0.0)) + delta
 				notes[i]["wait"] = waited
 				if waited < NOTE_WAIT_MAX:
@@ -6683,12 +6685,30 @@ func _age_notes(delta: float) -> bool:
 			if need - delta <= 0.0:
 				_note_serial += 1   # очередь сдвинулась: развёрнуто следующее
 		notes[i]["ttl"] = float(notes[i]["ttl"]) - delta
-		if float(notes[i]["ttl"]) <= 0.0:
-			notes.remove_at(i)
-		elif float(notes[i]["ttl"]) < 1.5:
+		if float(notes[i]["ttl"]) > 0.0 and float(notes[i]["ttl"]) < 1.5:
 			fading = true
 		i -= 1
+	# Гаснут после прохода: повтор уходит в том же кадре, что и строка, вместе с которой его читали.
+	i = notes.size() - 1
+	while i >= 0:
+		if float(notes[i]["ttl"]) <= 0.0:
+			notes.remove_at(i)
+		i -= 1
 	return fading
+
+
+## Те же слова лента показывает сейчас другим оповещением: оно развёрнуто или стоит в ленте
+## целиком. Повтору своя очередь не нужна — его читают вместе с тем. Иначе ребёнок, который
+## шесть раз тапнул по далёкой клетке, читает «Далеко: подойди ближе» пятнадцать секунд, а
+## четыре нажатия E у постройки с длинным ответом разворачивают его четыре раза подряд —
+## двадцать пять секунд вместо десяти (замер на телефоне лёжа, #908, декабрь 2026).
+func _note_twin_shown(i: int, feat: int, feed_on: bool) -> bool:
+	var text: String = String(notes[i]["text"])
+	for j in notes.size():
+		if j != i and (j == feat or (feed_on and bool(notes[j].get("on", false)))) \
+				and String(notes[j]["text"]) == text:
+			return true
+	return false
 
 
 ## Лента сейчас на экране: HUD показан, экран итога её не закрыл, строкам нашлось место.
