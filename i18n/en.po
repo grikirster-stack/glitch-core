@@ -17640,36 +17640,36 @@ msgid "Тапни — взмахнуть пером: полетишь птичк
 msgstr "Tap — wave the feather: you fly as a bird"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: лава не будет жечься"
-msgstr "Tap — drink the potion: lava will not burn you"
+msgid "Тапни — выпить зелье · лава не будет жечься"
+msgstr "Tap — drink the potion · lava will not burn you"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: нырнёшь подо лёд"
-msgstr "Tap — drink the potion: dive under the ice"
+msgid "Тапни — выпить зелье · нырнёшь подо лёд"
+msgstr "Tap — drink the potion · dive under the ice"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: побегаешь мышкой"
-msgstr "Tap — drink the potion: you run as a mouse"
+msgid "Тапни — выпить зелье · побегаешь мышкой"
+msgstr "Tap — drink the potion · you run as a mouse"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: полезешь белкой по ёлкам"
-msgstr "Tap — drink the potion: climb firs as a squirrel"
+msgid "Тапни — выпить зелье · полезешь белкой по ёлкам"
+msgstr "Tap — drink the potion · climb firs as a squirrel"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: поплывёшь ящеркой сквозь песок"
-msgstr "Tap — drink the potion: swim through sand as a lizard"
+msgid "Тапни — выпить зелье · поплывёшь ящеркой сквозь песок"
+msgstr "Tap — drink the potion · swim through sand as a lizard"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: поползёшь по стенам и потолку"
-msgstr "Tap — drink the potion: crawl on walls and ceilings"
+msgid "Тапни — выпить зелье · поползёшь по стенам и потолку"
+msgstr "Tap — drink the potion · crawl on walls and ceilings"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: поскачешь мячиком"
-msgstr "Tap — drink the potion: bounce as a ball"
+msgid "Тапни — выпить зелье · поскачешь мячиком"
+msgstr "Tap — drink the potion · bounce as a ball"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: почуешь руду сквозь камень"
-msgstr "Tap — drink the potion: sense ore through stone"
+msgid "Тапни — выпить зелье · почуешь руду сквозь камень"
+msgstr "Tap — drink the potion · sense ore through stone"
 
 #: scripts/ui/hud.gd
 msgid "Трос: [E] по опоре — натянуть канат к ближайшей опоре"

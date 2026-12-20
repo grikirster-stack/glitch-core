@@ -17640,36 +17640,36 @@ msgid "Тапни — взмахнуть пером: полетишь птичк
 msgstr "Dokun — tüyü salla: kuş olup uçarsın"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: лава не будет жечься"
-msgstr "Dokun — iksiri iç: lav yakmaz"
+msgid "Тапни — выпить зелье · лава не будет жечься"
+msgstr "Dokun — iksiri iç · lav yakmaz"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: нырнёшь подо лёд"
-msgstr "Dokun — iksiri iç: buzun altına dalarsın"
+msgid "Тапни — выпить зелье · нырнёшь подо лёд"
+msgstr "Dokun — iksiri iç · buzun altına dalarsın"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: побегаешь мышкой"
-msgstr "Dokun — iksiri iç: fare olup koşarsın"
+msgid "Тапни — выпить зелье · побегаешь мышкой"
+msgstr "Dokun — iksiri iç · fare olup koşarsın"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: полезешь белкой по ёлкам"
-msgstr "Dokun — iksiri iç: sincap gibi köknarlara tırmanırsın"
+msgid "Тапни — выпить зелье · полезешь белкой по ёлкам"
+msgstr "Dokun — iksiri iç · sincap gibi köknarlara tırmanırsın"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: поплывёшь ящеркой сквозь песок"
-msgstr "Dokun — iksiri iç: kertenkele gibi kumda yüzersin"
+msgid "Тапни — выпить зелье · поплывёшь ящеркой сквозь песок"
+msgstr "Dokun — iksiri iç · kertenkele gibi kumda yüzersin"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: поползёшь по стенам и потолку"
-msgstr "Dokun — iksiri iç: duvarlarda ve tavanda sürünürsün"
+msgid "Тапни — выпить зелье · поползёшь по стенам и потолку"
+msgstr "Dokun — iksiri iç · duvarlarda ve tavanda sürünürsün"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: поскачешь мячиком"
-msgstr "Dokun — iksiri iç: top gibi zıplarsın"
+msgid "Тапни — выпить зелье · поскачешь мячиком"
+msgstr "Dokun — iksiri iç · top gibi zıplarsın"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: почуешь руду сквозь камень"
-msgstr "Dokun — iksiri iç: cevheri taşın ardından sezersin"
+msgid "Тапни — выпить зелье · почуешь руду сквозь камень"
+msgstr "Dokun — iksiri iç · cevheri taşın ardından sezersin"
 
 #: scripts/ui/hud.gd
 msgid "Трос: [E] по опоре — натянуть канат к ближайшей опоре"

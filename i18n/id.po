@@ -17623,36 +17623,36 @@ msgid "Тапни — взмахнуть пером: полетишь птичк
 msgstr "Ketuk — kibas bulu: terbang jadi burung"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: лава не будет жечься"
-msgstr "Ketuk — minum ramuan: lava tak membakar"
+msgid "Тапни — выпить зелье · лава не будет жечься"
+msgstr "Ketuk — minum ramuan · lava tak membakar"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: нырнёшь подо лёд"
-msgstr "Ketuk — minum ramuan: menyelam di bawah es"
+msgid "Тапни — выпить зелье · нырнёшь подо лёд"
+msgstr "Ketuk — minum ramuan · menyelam di bawah es"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: побегаешь мышкой"
-msgstr "Ketuk — minum ramuan: berlari jadi tikus"
+msgid "Тапни — выпить зелье · побегаешь мышкой"
+msgstr "Ketuk — minum ramuan · berlari jadi tikus"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: полезешь белкой по ёлкам"
-msgstr "Ketuk — minum ramuan: memanjat cemara seperti tupai"
+msgid "Тапни — выпить зелье · полезешь белкой по ёлкам"
+msgstr "Ketuk — minum ramuan · memanjat cemara seperti tupai"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: поплывёшь ящеркой сквозь песок"
-msgstr "Ketuk — minum ramuan: berenang menembus pasir seperti kadal"
+msgid "Тапни — выпить зелье · поплывёшь ящеркой сквозь песок"
+msgstr "Ketuk — minum ramuan · berenang menembus pasir seperti kadal"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: поползёшь по стенам и потолку"
-msgstr "Ketuk — minum ramuan: merayap di dinding dan plafon"
+msgid "Тапни — выпить зелье · поползёшь по стенам и потолку"
+msgstr "Ketuk — minum ramuan · merayap di dinding dan plafon"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: поскачешь мячиком"
-msgstr "Ketuk — minum ramuan: memantul seperti bola"
+msgid "Тапни — выпить зелье · поскачешь мячиком"
+msgstr "Ketuk — minum ramuan · memantul seperti bola"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: почуешь руду сквозь камень"
-msgstr "Ketuk — minum ramuan: cium bijih menembus batu"
+msgid "Тапни — выпить зелье · почуешь руду сквозь камень"
+msgstr "Ketuk — minum ramuan · cium bijih menembus batu"
 
 #: scripts/ui/hud.gd
 msgid "Трос: [E] по опоре — натянуть канат к ближайшей опоре"

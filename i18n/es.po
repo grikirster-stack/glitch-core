@@ -17640,36 +17640,36 @@ msgid "Тапни — взмахнуть пером: полетишь птичк
 msgstr "Toca — agitar la pluma: volarás como un pájaro"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: лава не будет жечься"
-msgstr "Toca — beber la poción: la lava no te quemará"
+msgid "Тапни — выпить зелье · лава не будет жечься"
+msgstr "Toca — beber la poción · la lava no te quemará"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: нырнёшь подо лёд"
-msgstr "Toca — beber la poción: bucearás bajo el hielo"
+msgid "Тапни — выпить зелье · нырнёшь подо лёд"
+msgstr "Toca — beber la poción · bucearás bajo el hielo"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: побегаешь мышкой"
-msgstr "Toca — beber la poción: correrás como un ratón"
+msgid "Тапни — выпить зелье · побегаешь мышкой"
+msgstr "Toca — beber la poción · correrás como un ratón"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: полезешь белкой по ёлкам"
-msgstr "Toca — beber la poción: treparás abetos como una ardilla"
+msgid "Тапни — выпить зелье · полезешь белкой по ёлкам"
+msgstr "Toca — beber la poción · treparás abetos como una ardilla"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: поплывёшь ящеркой сквозь песок"
-msgstr "Toca — beber la poción: nadarás por la arena como una lagartija"
+msgid "Тапни — выпить зелье · поплывёшь ящеркой сквозь песок"
+msgstr "Toca — beber la poción · nadarás por la arena como una lagartija"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: поползёшь по стенам и потолку"
-msgstr "Toca — beber la poción: treparás por paredes y techos"
+msgid "Тапни — выпить зелье · поползёшь по стенам и потолку"
+msgstr "Toca — beber la poción · treparás por paredes y techos"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: поскачешь мячиком"
-msgstr "Toca — beber la poción: botarás como una pelota"
+msgid "Тапни — выпить зелье · поскачешь мячиком"
+msgstr "Toca — beber la poción · botarás como una pelota"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — выпить зелье: почуешь руду сквозь камень"
-msgstr "Toca — beber la poción: olerás el mineral a través de la piedra"
+msgid "Тапни — выпить зелье · почуешь руду сквозь камень"
+msgstr "Toca — beber la poción · olerás el mineral a través de la piedra"
 
 #: scripts/ui/hud.gd
 msgid "Трос: [E] по опоре — натянуть канат к ближайшей опоре"
