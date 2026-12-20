@@ -216,7 +216,8 @@ func _world() -> void:
 			last_other = i
 	for p in trees:
 		var d: int = absi(World.world_to_cell(p.global_position).x - mid)
-		if d >= World.RUBBER_NEAR.x and d <= World.RUBBER_NEAR.y:
+		# У лагеря — в полосе RUBBER_NEAR или, где в ней нет места, сразу за ней (World.PIE_PLANT_FAR).
+		if d >= World.RUBBER_NEAR.x and d <= World.RUBBER_NEAR.y + World.PIE_PLANT_FAR:
 			near += 1
 	ok("каучуковые деревья растут на лугах, первые — недалеко от лагеря", trees.size() >= 2 and trees.size() <= World.RUBBER_TREES
 			and near >= 1, "деревьев %d, у лагеря %d" % [trees.size(), near])

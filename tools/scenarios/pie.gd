@@ -312,6 +312,15 @@ func _nest() -> void:
 	player.hp = player.max_hp()
 
 
+## Клетки вокруг гнезда в клетке c: на две клетки в стороны и вверх, клетка под ним.
+func _cells_around(c: Vector2i) -> Array:
+	var out: Array = []
+	for dy in range(-2, 1):
+		for dx in range(-2, 3):
+			out.append(World.get_tile(c.x + dx, c.y + dy))
+	return out
+
+
 ## Сторож-пыхтун у гнезда: только рисунок (StrangeFolk), считается от точки героя.
 func _sitter() -> void:
 	var folk: StrangeFolk = StrangeFolk.live
@@ -329,6 +338,8 @@ func _sitter() -> void:
 	if n == null:
 		return
 	var at: Vector2 = n.global_position
+	# Клетки вокруг гнезда — до сторожа: рядом бывает кочка или ствол (сид 8888), сравниваем с ними.
+	var around: Array = _cells_around(World.world_to_cell(at))
 	Game.time_of_day = 0.3
 	folk.tick_sitters(at + Vector2(-140.0, -12.0))
 	var b = folk.sitter(int(n.index))
@@ -357,9 +368,8 @@ func _sitter() -> void:
 	await wait(0.3)
 	ok("в сценариях сторожа сами не приходят", TestEnv.active() and folk.sitter(int(n.index)) == null)
 	# Сторож ничего не меняет в мире и в сети не ездит: клетки вокруг гнезда те же.
-	var cell: Vector2i = World.world_to_cell(at)
-	ok("сторож клеток мира не меняет", World.get_tile(cell.x + 1, cell.y - 1) == IDs.T.AIR
-			and World.get_tile(cell.x - 1, cell.y - 1) == IDs.T.AIR and World.get_tile(cell.x, cell.y) == IDs.T.GRASS)
+	var now_cells: Array = _cells_around(World.world_to_cell(at))
+	ok("сторож клеток мира не меняет", now_cells == around, "было %s, стало %s" % [str(around), str(now_cells)])
 	folk.drop_sitters()
 	await wait(0.1)
 

@@ -8465,7 +8465,8 @@ const PIE_PLANT_GAP: int = 3
 const PIE_PLANT_SNUG: int = 5
 ## В полосе у лагеря (near) места нет — с этой стороны там Мурград на траве, вода, лава или
 ## голый камень: первое растение встаёт на ближайшем годном месте за полосой, не дальше
-## стольких клеток (сид 5150: в Адском и Костяном краю ни одной коровки у лагеря).
+## стольких клеток (сид 5150: в Адском и Костяном краю ни одной коровки у лагеря). Так же —
+## первые каучуковые деревья (RUBBER_NEAR, сид 8888).
 const PIE_PLANT_FAR: int = 60
 ## Коровки-котики (#1216): три на мир, первые две — по одной с каждой стороны от лагеря.
 const COW_PLANTS: Dictionary = {"count": 3, "salt": 0x434F5753, "near": Vector2i(32, 110)}   # «COWS»
@@ -8713,13 +8714,25 @@ func _place_rubber_trees(taken: Array[int]) -> void:
 	for side in [-1, 1]:
 		if in_gardens:
 			break
+		var put: bool = false
 		for attempt in 80:
 			var x: int = W / 2 + side * r.randi_range(RUBBER_NEAR.x, RUBBER_NEAR.y)
 			if _wild_tree_spot(x, taken):
 				_add_plant("rubber", x, surface[x])
 				taken.append(x)
 				n += 1
+				put = true
 				break
+		# В полосе места нет (Мурград, вода) — ближайшее годное за ней, как у первых колосков и
+		# коровок (PIE_PLANT_FAR); без ГСЧ (сид 8888: у лагеря ни одного каучукового дерева).
+		if not put:
+			for d in range(RUBBER_NEAR.y + 1, RUBBER_NEAR.y + PIE_PLANT_FAR + 1):
+				var x3: int = W / 2 + side * d
+				if _wild_tree_spot(x3, taken):
+					_add_plant("rubber", x3, surface[x3])
+					taken.append(x3)
+					n += 1
+					break
 	var tries: int = 0
 	while n < RUBBER_TREES and tries < 400:
 		tries += 1
