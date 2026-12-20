@@ -550,6 +550,22 @@ func publish() -> void:
 			Net.send(NetCodec.Msg.FAIR, NetCodec.encode_fair(view(hero)), int(hero.peer_id))
 
 
+## Хост: личная таблица вошедшему — следом за снимком мира и его же каналом (NetWorld.send_snapshot).
+## Таблица, отправленная при входе, идёт своим каналом и приходит раньше снимка, а снимок заводит
+## ярмарку у вошедшего заново: до повтора — восемь-десять секунд — он не видел ни своего двора, ни
+## флажков (mp_neighbor_fair на CI ждал ровно восемь и падал).
+func view_to(peer: int) -> void:
+	if not Net.is_host():
+		return
+	for hero in Game.players:
+		if not is_instance_valid(hero) or int(hero.net_role) != 1 or int(hero.peer_id) != peer:
+			continue
+		var id: int = _members.get(WormPets.uid_of(hero), 0)
+		if id != 0 and not _absent.has(id):
+			Net.send_on(0, NetCodec.Msg.FAIR, NetCodec.encode_fair(view(hero)), peer)
+		return
+
+
 static func _numbers(raw: Variant, n: int, limit: int) -> bool:
 	if not raw is Array or raw.size() > n:
 		return false
