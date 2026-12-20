@@ -190,6 +190,8 @@ func _draw() -> void:
 	Avatar.draw(self, lay, look, {"breath": breath, "outfit": BiomeStyle.outfit(World.biome)})
 	if not awake:
 		_draw_closed_eyes(lay)
+	if Game.rivalry_available() and Game.yard_truce.enrolled and Game.neighbour_state == St.DONE:
+		_draw_practice_sign()
 	var font: Font = ThemeDB.fallback_font
 	var top: float = -26.0
 	if show_name:
@@ -211,6 +213,17 @@ func _draw() -> void:
 	if say_t > 0.0:
 		SpeechBubble.draw(self, _say_lines, top - 2.0, clampf(say_t / SpeechBubble.FADE, 0.0, 1.0),
 				(SAY_TIME - say_t) / SpeechBubble.GROW)
+
+
+## Учебный реквизит не является блоком и не попадает в добычу.
+func _draw_practice_sign() -> void:
+	var upset: bool = Game.yard_truce.upset
+	var face: Rect2 = Rect2(14.0, -13.0, 16.0, 8.0)
+	draw_rect(Rect2(21.0, -10.0, 2.0, 10.0), Color("#947153"))
+	draw_rect(face, Color("#b17860") if upset else Color("#687f65"))
+	draw_rect(face, Color("#4b382d"), false)
+	var font: Font = ThemeDB.fallback_font
+	draw_string(font, Vector2(18.0, -6.0), "…" if upset else "↔", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8, Color("#fff0cc"))
 
 
 ## Глазки закрыты: шерсть поверх глаза и тёмная чёрточка (как у спящего героя).

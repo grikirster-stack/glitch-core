@@ -24606,8 +24606,6 @@ msgstr "Join the fair"
 msgid "Выключить ярмарку"
 msgstr "Leave the fair"
 
-msgid "Дай рыбе подрасти. Пустому пруду нужны мальки."
-msgstr "Let the fish grow. An empty pond needs fry."
 
 msgid "До рекорда: %d очк."
 msgstr "%d pts to match your record."
@@ -24663,8 +24661,6 @@ msgstr "Put fish in the fish bank to pay for the shift."
 msgid "Получено: %s"
 msgstr "Earned: %s"
 
-msgid "Посмотри, хватает ли рыбы. Для второго рыбака лучше другой пруд."
-msgstr "Check the fish stock. A second fisher does better at another pond."
 
 msgid "Поставь копилку ближе или открой проход."
 msgstr "Move the fish bank closer or clear a path."
@@ -24693,11 +24689,84 @@ msgstr "Fisher: %d of %d shifts with a catch · %d pts."
 msgid "Связанный двор — %d рабочих клеток"
 msgstr "Connected farm — %d working tiles"
 
-msgid "Сегодня котики принесли: %s."
-msgstr "The cats brought in %s today."
 
 msgid "Ты"
 msgstr "You"
 
 msgid "за три смены"
 msgstr "three shifts"
+
+msgid "Вы помирились. До рассвета вывеску больше не трогаем."
+msgstr "You made up. Leave the sign alone until dawn."
+
+msgid "Да, перевернуть"
+msgstr "Yes, flip it"
+
+msgid "Для пробы подойди к Пушку на Большом дереве."
+msgstr "Visit Fluffy at the Big Tree to try this."
+
+msgid "Мир! Больше не сержусь."
+msgstr "Friends again! I’m not upset anymore."
+
+msgid "Не трогать"
+msgstr "Leave it alone"
+
+msgid "Обмен с Пушком: %d колоска за яблоко, раз за смену."
+msgstr "Fluffy offers an apple for %d wheat, once per shift."
+
+msgid "Обменять"
+msgstr "Trade"
+
+msgid "Оставь в рюкзаке место для яблока."
+msgstr "Make room in your pack for the apple."
+
+msgid "Перевернуть вывеску"
+msgstr "Flip the sign"
+
+msgid "Перевернуть учебную вывеску? Пушок приостановит только этот обмен. Двор и зачёт не пострадают."
+msgstr "Flip the practice sign? Fluffy will pause this trade. It won’t affect the farm or the fair."
+
+msgid "Подкорми рыбу у удочки или попробуй отдельный пруд."
+msgstr "Feed the fish at the rod or try a separate pond."
+
+msgid "Помириться"
+msgstr "Make up"
+
+msgid "Почини за бревно или дождись рассветов: %d."
+msgstr "Fix it with a log or wait for dawns: %d left."
+
+msgid "Починить за бревно"
+msgstr "Fix with a log"
+
+msgid "Проба с Пушком"
+msgstr "Try Fluffy’s sign"
+
+msgid "Пруд пуст. Поймай малька с ведром воды и выпусти сюда."
+msgstr "The pond is empty. Catch a fish with a water bucket and release it here."
+
+msgid "Пушок готов помириться без платы."
+msgstr "Fluffy is ready to make up for free."
+
+msgid "Пушок обиделся за вывеску и пока не меняется."
+msgstr "Fluffy is upset about the sign and won’t trade for now."
+
+msgid "Рекорд по старым правилам: %d очк. (вне зачёта)."
+msgstr "Record under the old rules: %d pts (not ranked)."
+
+msgid "Рыбаки делят один запас. Попробуй отдельный пруд для второго."
+msgstr "The fishers share one stock. Try a separate pond for the second fisher."
+
+msgid "Рыбы мало. Дай ей подрасти или подкорми у удочки."
+msgstr "There are few fish. Let them grow or feed them at the rod."
+
+msgid "Сегодня уже менялись. Следующий обмен — после рассвета."
+msgstr "You’ve traded today. The next trade is after dawn."
+
+msgid "Сегодня: улов %d, зарплата рыбаков %d."
+msgstr "Today: %d fish caught, %d paid in fishing wages."
+
+msgid "Скрыть пробу"
+msgstr "Hide the trial"
+
+msgid "Эй, это же моя вывеска! Пока не меняемся."
+msgstr "Hey, that’s my sign! No trading for now."

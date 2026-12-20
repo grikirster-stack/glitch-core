@@ -8,6 +8,7 @@ var _owner: int
 
 func run() -> void:
 	_bounds_and_stability()
+	_pay_and_old_record()
 	_order_and_badges()
 	Game.fish_in_scenario = true
 	player.invuln = 1.0e9
@@ -21,7 +22,16 @@ func run() -> void:
 	_new_day()
 	await _manual_catch()
 	ok("нанят рыбак", Workers.try_hire(player, _rod.global_position).contains("ловит рыбу") and _rod.worker > 0)
+	_pond_advice()
+	var guard: WorkGuard = put_machine("Guard", _rod.cell + Vector2i.LEFT, 0) as WorkGuard
+	if guard == null:
+		Game.rivalry_pilot = false
+		finish()
+		return
+	guard.hire(player, _rod.worker)
 	for shift in FarmRivalry.WINDOW:
+		guard.paid_day = Game.day_number - 1
+		guard._try_pay()  # настоящий платёж из копилки; не надо ждать ночную смену сторожа
 		var landed: bool = await _worker_catch()
 		ok("смена %d: рейс котика дал одну настоящую рыбку" % (shift + 1), landed)
 		if shift == 0:
@@ -30,9 +40,15 @@ func run() -> void:
 		if shift < FarmRivalry.WINDOW - 1:
 			ok("неполное окно показывает приход прошлой смены, но не итог",
 					Game.rivalry.result.is_empty() and _has_text("Прошлая смена: рыбок 1"))
+		if shift == 1:
+			var paid_wages: int = int(Farm.ledger(_owner, Game.day_number)["was"][Farm.LED_PAY])
+			ok("оба котика получают зарплату, но сторож не снижает счёт пруда", paid_wages == 2
+					and Game.rivalry.samples.back()["pay"] == 1 and Game.rivalry.samples.back()["fish"] == 1,
+					"казна: %d; прудовый зачёт: %d" % [paid_wages, Game.rivalry.samples.back()["pay"]])
 		if shift == 0:
 			ok("первый улов работника даёт значок, не дожидаясь полного окна",
 					Game.rivalry.has_badge(FarmRivalry.BADGE_FIRST_CATCH) and not Game.rivalry.has_badge(FarmRivalry.BADGE_SELF_FUNDED))
+	remove_machine(guard.cell)
 	var first_score: int = int(Game.rivalry.result.get("score", 0))
 	ok("за три смены есть площадь и повторный улов; зарплата вошла в чистый поток", first_score > 0
 			and int(Game.rivalry.result.get("area", 0)) > 0
@@ -98,6 +114,30 @@ func _bounds_and_stability() -> void:
 			and FarmRivalry.restore({"day": [], "best": {}}, 2, true).best == 0)
 
 
+func _pay_and_old_record() -> void:
+	var trial: FarmRivalry = FarmRivalry.new()
+	trial.day = 2
+	trial.note_wage(2, 1, false, 1)
+	trial.note_wage(2, 2, true, 1)
+	trial.note_wage(2, 3, false, 1)
+	trial.note_wage(2, 4, true, 1)  # рыбак без улова тоже расход пруда
+	var resumed: FarmRivalry = FarmRivalry.restore(trial.save_state(), 2, true)
+	ok("после загрузки известны расходы рыбаков и выплата за работу в другом месте",
+			resumed.fishing_pay == 2 and resumed.other_pay.size() == 2)
+	resumed.paid(2, Vector2i(22, 22), 1, 1)
+	resumed.paid(2, Vector2i(22, 22), 1, 1)
+	resumed.paid(2, Vector2i(23, 22), 1, 2)
+	resumed.dawn(3, _owner)
+	ok("переход с корзины к удочке переносит зарплату один раз; чистый улов без прибыли",
+			resumed.samples.back()["fish"] == 3 and resumed.samples.back()["pay"] == 3 and resumed.other_pay.is_empty())
+	var old: Dictionary = {"day": 2, "fish": 6, "best": 34, "badges": FarmRivalry.BADGE_FIRST_CATCH}
+	resumed = FarmRivalry.restore(old, 2, true)
+	resumed = FarmRivalry.restore(resumed.save_state(), 2, true)
+	ok("старый результат сохранён отдельно, награда остаётся, несопоставимое окно не продолжается",
+			resumed.day < 0 and resumed.old_best == 34 and resumed.best == 0 and resumed.samples.is_empty()
+			and resumed.has_badge(FarmRivalry.BADGE_FIRST_CATCH))
+
+
 func _order_and_badges() -> void:
 	var entries: Array[Dictionary] = [{"id": 3, "score": 31}, {"id": 1, "score": 35}, {"id": 2, "score": 35}]
 	var ranks: Array[Dictionary] = FarmRivalry.ranked(entries)
@@ -145,6 +185,21 @@ func _make_pond() -> void:
 	var seeded: int = Fishery.add(_rod.body(), 24)
 	_rod._look()
 	ok("у удочки есть пруд с мальками и своя копилка", seeded >= 8 and _rod.linked_pail() == _pail)
+
+
+func _pond_advice() -> void:
+	var bx: int = World.beacon_cell.x
+	var y: int = _rod.cell.y
+	var second: WorkRod = put_machine("Rod", Vector2i(bx + 18, y), 0) as WorkRod
+	if second == null:
+		return
+	second.hire(player, _rod.worker)
+	second._look()
+	ok("две удочки на разных берегах видят один пруд и советуют разделить рыбаков",
+			second.pond_anchor == _rod.pond_anchor and _has_text("Рыбаки делят один запас"))
+	remove_machine(second.cell)
+	ok("у одного рыбака нет предупреждения о конкуренции за тот же пруд",
+			not _has_text("Рыбаки делят один запас") and _has_text("Подкорми рыбу"))
 
 
 func _new_day(skipped: bool = false) -> void:
@@ -368,7 +423,7 @@ func _reload_and_rest() -> void:
 	Game.rivalry = FarmRivalry.new()
 	Game.load_state(state["game"])
 	ok("сейв вернул согласие, окно и рекорд без повтора смены", Game.rivalry_active() and Game.rivalry.save_state() == snapshot)
-	Game.rivalry.dawn(Game.day_number, 0, _owner)
+	Game.rivalry.dawn(Game.day_number, _owner)
 	ok("повтор того же рассвета ничего не меняет", Game.rivalry.save_state() == snapshot)
 	Away.apply(Balance.DAY_LENGTH)
 	ok("отдых мира не двигает окно и не даёт очки", Game.rivalry.save_state() == snapshot)

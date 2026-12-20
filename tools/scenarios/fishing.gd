@@ -32,6 +32,7 @@ func run() -> void:
 	await wait(0.3)
 	_recipe()
 	_law()
+	_two_farms()
 	_waters()
 	await _hero()
 	await _worker()
@@ -77,6 +78,16 @@ func _recipe() -> void:
 	ok("медный слиток открывает удочку", DB.recipe_unlocked(r, player))
 	if not had:
 		player.inv.seen_items.erase(IDs.I.COPPER_INGOT)
+
+
+## Сравнение по модели роста и лова, не реальные выплаты этого сценария.
+func _two_farms() -> void:
+	var cap: int = Balance.FISH_LAKE_CAP
+	var separate: float = 2.0 * float(_simulate(cap, 1, 20)[1]) - 2.0 * Balance.WORKER_PAY
+	var shared: float = float(_simulate(cap, 2, 20)[1]) - 2.0 * Balance.WORKER_PAY
+	ok("после зарплат два отдельных озера выгоднее одного общего на тех же двух рыбаков",
+			separate >= 5.5 and shared >= 1.5 and separate - shared >= 3.5,
+			"один пруд %.1f → два пруда %.1f рыбок за смену (модель)" % [shared, separate])
 
 
 ## Смен cycles на озере в cap рыб с n рыбаками: запас в конце и улов за последнюю смену.
