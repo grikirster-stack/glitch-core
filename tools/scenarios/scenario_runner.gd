@@ -2593,6 +2593,12 @@ func _reset_world() -> void:
 		UI.panel.close()
 	if UI.journal != null and UI.journal.visible:
 		UI.journal.close()
+	# Журнал открывается на последней странице (JournalPanel.open): сценарий, который закрыл
+	# его на «Хозяйстве», отдал бы следующему J не дневник. farm_board, ставший после
+	# rivalry_practice, когда раскладка по частям сдвинулась (#1632), ловил «журнал открыт на
+	# дневнике».
+	if UI.journal != null:
+		UI.journal.show_page(JournalPanel.PAGE_DIARY)
 	if UI.panel != null:
 		UI.panel.held = ItemStack.new()
 	# Сенсорный слой прошлого сценария: включённый слой и режим «строить» (его
