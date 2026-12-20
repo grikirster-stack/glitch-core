@@ -168,7 +168,7 @@ func _erase_start() -> void:
 	var picked: bool = ed.pipette(spot)
 	var filled: int = ed.area(spot + Vector2i(-2, -2), spot + Vector2i(2, -1))
 	ok("пипетка берёт «старт» с карты; область им не заливают — и сказано почему", picked
-			and EditorPalette.is_start(ed.brush()) and filled == 0 and ed.last_deny.contains("Область заливают")
+			and EditorPalette.is_start(ed.brush()) and filled == 0 and ed.last_deny.contains("Старт на карте один")
 			and World.start_cell == spot, "«%s»" % ed.last_deny)
 
 

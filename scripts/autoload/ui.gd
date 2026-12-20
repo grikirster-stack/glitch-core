@@ -375,6 +375,8 @@ func go_back() -> void:
 		return
 	if pause.visible:
 		pause.back()
+	elif editor != null and editor.naming():
+		editor.cancel_name()   # имя наброска (#1659): «назад» — как Esc, имя остаётся
 	elif sample.over_panel():
 		sample.close()   # список вещи заказа — поверх окна ящика: «назад» закрывает только его
 	elif schemes.visible and schemes.close_share():
@@ -557,6 +559,13 @@ func _input(event: InputEvent) -> void:
 		if event is InputEventKey and event.pressed and not event.echo \
 				and (event as InputEventKey).keycode == KEY_ESCAPE:
 			chat.close()
+			get_viewport().set_input_as_handled()
+		return
+	if editor != null and editor.naming():
+		# Пишут имя наброска мастерской (#1659): буквы — строке, Esc — имя как было.
+		if event is InputEventKey and event.pressed and not event.echo \
+				and (event as InputEventKey).keycode == KEY_ESCAPE:
+			editor.cancel_name()
 			get_viewport().set_input_as_handled()
 		return
 	if schemes != null and schemes.visible and schemes.renaming():
@@ -999,13 +1008,15 @@ func blocking() -> bool:
 	return panel.visible or journal.visible or pause.visible or (storage != null and storage.visible) \
 			or (neuron != null and neuron.visible) or (clockwork != null and clockwork.visible) \
 			or (sample != null and sample.visible) or (chat != null and chat.visible) \
-			or (telescope != null and telescope.visible) or (schemes != null and schemes.visible)
+			or (telescope != null and telescope.visible) or (schemes != null and schemes.visible) \
+			or (editor != null and editor.naming())
 
 
 ## Игрок пишет в чат или имя своей схемы: буквы и пробел — строке ввода, герой их не слышит
 ## (Player._key).
 func typing() -> bool:
-	return (chat != null and chat.visible) or (schemes != null and schemes.visible and schemes.renaming())
+	return (chat != null and chat.visible) or (schemes != null and schemes.visible and schemes.renaming()) \
+			or (editor != null and editor.naming())
 
 
 ## Чат по сети: T, Enter, кнопка «чат» на телефоне. Окно одно за раз. Чата нет (одиночная

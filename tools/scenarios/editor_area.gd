@@ -8,7 +8,8 @@ extends ScenarioBase
 ##  * «Очистить» снимает блоки, постройку и обшивку;
 ##  * Enter — залить, Delete — очистить, Esc — снять рамку (плашки больше нет);
 ##  * правой кнопкой мыши — как раньше: рамка и сразу очистка;
-##  * в палитре постройка — «Залить» тусклая, нажатие объясняет «выбери блок», ничего не залито;
+##  * в палитре постройка — «Залить» ставит её в каждую свободную клетку рамки (#1659); «старт» —
+##    «Залить» тусклая, нажатие объясняет почему, ничего не залито;
 ##  * новая рамка заменяет прежнюю, другой инструмент снимает рамку.
 
 const WORKSHOP: int = 3
@@ -244,16 +245,31 @@ func _right_button() -> void:
 
 
 func _machine_brush() -> void:
+	# Постройка (#1659): «Залить» яркая и ставит сундук в каждую свободную клетку рамки.
 	ed.pick(EditorPalette.item(IDs.I.CHEST))
 	var a: Vector2i = org + Vector2i(20, 6)
 	await _drag(a, a + Vector2i(2, 1))
 	panel.queue_redraw()
 	await _frames(2)
+	var lit: bool = not panel._is_off("area_fill")
+	await _tap_bar("area_fill")
+	var chests: int = 0
+	for y in range(ed.selection.position.y, ed.selection.end.y):
+		for x in range(ed.selection.position.x, ed.selection.end.x):
+			if World.machines.get(Vector2i(x, y)) is Chest:
+				chests += 1
+	ok("в палитре постройка — «Залить» яркая и ставит её в каждую свободную клетку рамки", lit and chests == 6,
+			"сундуков %d" % chests)
+	await _tap_bar("area_clear")
+	# «Старт» на карте один: «Залить» тусклая и при нажатии говорит почему.
+	ed.pick(EditorPalette.start())
+	panel.queue_redraw()
+	await _frames(2)
 	var dim: bool = panel._is_off("area_fill")
 	ed.last_deny = ""
 	await _tap_bar("area_fill")
-	ok("в палитре постройка — «Залить» тусклая, нажатие объясняет: выбери блок; ничего не поставлено", dim
-			and ed.last_deny.contains("выбери") and not World.machines.has(a), ed.last_deny)
+	ok("в палитре «старт» — «Залить» тусклая, нажатие объясняет почему; ничего не поставлено", dim
+			and ed.last_deny.contains("Старт на карте один") and not World.machines.has(a) and World.start_cell != a, ed.last_deny)
 	ed.pick(EditorPalette.tile(IDs.T.GLASS))
 	panel.queue_redraw()
 	await _frames(2)
