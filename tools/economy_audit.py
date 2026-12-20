@@ -1414,7 +1414,7 @@ def main():
     # дорогой динамит и крайне дорогая бомба», рамка владельца — без халявы: цена выше любой выгоды
     # от находок. Верхняя оценка выгоды — как если бы весь круг был из самой дорогой породы,
     # которую берёт взрыв (то, что мир кладёт сам: блок, поставленный игроком, возвращает не
-    # больше, чем в него вложено), а весь край воронки — из находок.
+    # больше, чем в него вложено), а весь оплавленный край — из находок.
     bl = e.get("blast")
     if bl:
         dyn_k, bomb_k = bl["dynamite"], bl["bomb"]
@@ -1428,7 +1428,7 @@ def main():
             rock = max((raw_b[d["tiles"][t]["drop"]] for t in bl["soft_tiles"] if d["tiles"][t]["drop"] in raw_b), default=0.0)
             dyn_ratio[b] = bl["dynamite_drops"] * rock / dyn_price
             # Находки бомбы: жилы кристалла и обсидиан — сколько положено, остальной край — стекло.
-            # У широкой воронки свой лимит; атомное стекло — трофей без цены.
+            # У широкого следа свой лимит; атомное стекло — трофей без цены.
             crystal = vals[b].get(d["tiles"]["CRYSTAL_ORE"]["drop"], dig(d["tiles"]["CRYSTAL_ORE"]["hard"]))
             obsidian = vals[b].get(d["tiles"]["OBSIDIAN"]["drop"], dig(d["tiles"]["OBSIDIAN"]["hard"]))
             glass = vals[b].get(d["tiles"]["GLASS"]["drop"], 0.0)
@@ -1442,11 +1442,11 @@ def main():
             others = {k: v for k, v in base.items() if k not in (dyn_k, bomb_k) and not items.get(k, {}).get("legacy")}
             top = max(others, key=others.get)
             w(f"\nВзрывы: {name(dyn_k)} — {fmt(dyn_home)} работы, круг {bl['dynamite_cells']} клеток, предмет падает с каждой "
-              f"{bl['drop_every']}-й выбитой клетки — не больше {bl['dynamite_drops']}. {name(bomb_k)} — {fmt(bomb_home)}, воронка "
-              f"{bl['bomb_cells']} клеток без добычи в сети, до {bl['bomb_wide_cells']} клеток (ширина {bl['bomb_wide_width']}) в своём мире. "
+              f"{bl['drop_every']}-й выбитой клетки — не больше {bl['dynamite_drops']}. {name(bomb_k)} — {fmt(bomb_home)}, уплотнение без выпадения предметов: "
+              f"область {bl['bomb_cells']} клеток в сети, до {bl['bomb_wide_cells']} клеток (ширина {bl['bomb_wide_width']}) в своём мире. "
               f"Край: до {bl['trophies']} клеток «{name(bl['trophy'])}» (трофей, цены нет), до {bl['crystals']} жил кристалла, "
-              f"до {bl['obsidian']} клеток обсидиана; у большой воронки до {bl['bomb_wide_glass']} клеток стекла из песка. Взрыв берёт "
-              f"блоки мягче {bl['hard_max']:g}; постройки, героев и жителей не трогает.\n")
+              f"до {bl['obsidian']} клеток обсидиана; у широкой волны до {bl['bomb_wide_glass']} клеток стекла из песка. "
+              f"Динамит берёт блоки мягче {bl['hard_max']:g}; постройки и жители целы.\n")
             w("| Метрика | Формула | Цель | Факт | |")
             w("|---|---|---|---|---|")
             lo, hi = min(dyn_ratio, key=dyn_ratio.get), max(dyn_ratio, key=dyn_ratio.get)
@@ -1454,7 +1454,7 @@ def main():
                    f"{dyn_ratio[lo] * 100:.0f}–{dyn_ratio[hi] * 100:.0f} % ({BIOME_RU[lo]} — {BIOME_RU[hi]})", dyn_ratio[hi] <= 0.80,
                    "больше — взрывать жилу выгоднее, чем копать её лапами")
             lo, hi = min(bomb_ratio, key=bomb_ratio.get), max(bomb_ratio, key=bomb_ratio.get)
-            metric("Атомная бомба без халявы", "находки края воронки (кристаллы, обсидиан, остальное — стекло) / цена бомбы, по краям", "≤ 50 %",
+            metric("Атомная бомба без халявы", "находки оплавленного края (кристаллы, обсидиан, остальное — стекло) / цена бомбы, по краям", "≤ 50 %",
                    f"{bomb_ratio[lo] * 100:.0f}–{bomb_ratio[hi] * 100:.0f} % ({BIOME_RU[lo]} — {BIOME_RU[hi]})", bomb_ratio[hi] <= 0.50,
                    "больше — бомба становится фабрикой кристаллов и стекла")
             metric("Бомба — самая дорогая вещь", "цена бомбы / самая дорогая из остальных вещей", "≥ 1",

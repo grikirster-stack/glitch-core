@@ -33,22 +33,19 @@ const MAX_SLASHES: int = 32
 const MAX_BLASTS: int = 8
 ## Сколько живёт хлопок динамита, а у бомбы — волна и облако, с.
 const BLAST_LIFE: float = 0.55
-const ATOM_WAVE_LIFE: float = 0.95
+const ATOM_WAVE_LIFE: float = 1.18
+const ATOM_TRACKS_PER_SIDE: int = 18
+const ATOM_SPRAY_LIFE: float = 0.83
 const BLAST_LIFE_ATOMIC: float = 5.0
-## Цвета взрыва: вспышка, кольцо, второе кольцо бомбы (цвет атомного стекла), искры.
+## Цвета взрыва: вспышка, кольцо динамита, искры.
 const BLAST_FLASH: Color = Color("#FFF1A8")
 const BLAST_RING: Color = Color("#FFB24A")
-const BLAST_RING_ATOMIC: Color = Color("#C9F58A")
 const BLAST_SPARKS: Array[Color] = [Color("#FFD23F"), Color("#FF8A3C"), Color("#FFF6C8"), Color("#C9C3B5")]
-## Клубы гриба в долях размера облака: x, y относительно шапки, радиус. Центральные
-## клубы кладём поверх боковых, чтобы шапка вышла широкой, а не цепочкой шариков.
-const ATOM_CAP: Array[Vector3] = [Vector3(-0.65, 0.08, 0.24), Vector3(0.65, 0.08, 0.24),
-		Vector3(-0.42, -0.13, 0.32), Vector3(0.42, -0.13, 0.32), Vector3(0.02, -0.24, 0.38),
-		Vector3(-0.28, 0.08, 0.33), Vector3(0.26, 0.07, 0.34), Vector3(0.0, 0.14, 0.31)]
-const ATOM_SHADOW: Color = Color("#584272")
-const ATOM_HOT: Color = Color("#AE5536")
-const ATOM_COOL: Color = Color("#A9B6CE")
-const ATOM_LIT: Color = Color("#FFC979")
+const ATOM_SHADOW: Color = Color("#3F394A")
+const ATOM_HOT: Color = Color("#97422C")
+const ATOM_COOL: Color = Color("#B6A7B6")
+const ATOM_LIT: Color = Color("#F3A659")
+const ATOM_WATER: Color = Color("#B8F1E9")
 ## Максимум клубов пара и одновременно «дышащих» вентиляций.
 const MAX_STEAM: int = 120
 const MAX_STEAM_VENTS: int = 16
@@ -370,6 +367,8 @@ func _advance_effects(delta: float) -> bool:
 	while i >= 0:
 		var b: Dictionary = blasts[i]
 		b["t"] = float(b["t"]) + delta
+		if bool(b["atomic"]):
+			_atom_sound(b)
 		if float(b["t"]) > float(b["life"]):
 			blasts.remove_at(i)
 		i -= 1
@@ -515,12 +514,18 @@ func spawn_ring(pos: Vector2, color: Color) -> void:
 
 ## Взрыв (ADR-035, Blast.on_fx): волна, искры и дым. У бомбы — поднимающееся облако;
 ## в режиме «меньше мерцания» краткая вспышка пропускается, облако остаётся.
-func spawn_blast(pos: Vector2, radius: float, atomic: bool) -> void:
+func spawn_blast(pos: Vector2, radius: float, atomic: bool, scenery: Dictionary = {}) -> void:
 	stat_blasts += 1
 	if blasts.size() >= MAX_BLASTS:
 		blasts.remove_at(0)
-	blasts.append({"pos": pos, "t": 0.0, "r": radius, "life": BLAST_LIFE_ATOMIC if atomic else BLAST_LIFE,
-			"atomic": atomic})
+	var blast: Dictionary = {"pos": pos, "t": 0.0, "r": radius,
+			"life": BLAST_LIFE_ATOMIC if atomic else BLAST_LIFE, "atomic": atomic}
+	if atomic:
+		blast["ground"] = scenery.get("ground", [])
+		blast["profile"] = scenery.get("profile", [])
+		blast["sky"] = bool(scenery.get("sky", false))
+		_prepare_atom_sound(blast)
+	blasts.append(blast)
 	var sparks: int = 40 if atomic else 18
 	var core: float = minf(radius, 160.0) if atomic else radius
 	for i in sparks:
@@ -718,92 +723,266 @@ func _draw() -> void:
 		draw_arc(Vector2(s["pos"]), 14.0 + t2 * 8.0, -0.9 + t2 * 1.8, 0.9 + t2 * 1.8, 12, col2, 3.0)
 
 
-## Два фронта уходят по земле, затем над центром несколько секунд виден гриб.
-## Облако ограничено по размеру, чтобы шапку можно было разглядеть с игровой камеры.
+## Снимок старого края породы и воды. На столбец не больше одного образца породы
+## и одного брызг: это нарисованные частицы, не тела, ячейки воды или предметы.
+func capture_atom_ground(center: Vector2i, r: int, changes: Dictionary) -> Dictionary:
+	var samples: Array[Dictionary] = []
+	var profile: Array[Dictionary] = []
+	var depth: int = Blast.depth(r)
+	var step: int = maxi(1, ceili(float(r) / float(ATOM_TRACKS_PER_SIDE)))
+	for dx in range(-r, r + 1, step):
+		var x: int = center.x + dx
+		if x < 1 or x >= World.W - 1:
+			continue
+		var rock := Vector2i(-1, -1)
+		var water := Vector2i(-1, -1)
+		var height: int = floori(float(depth) * sqrt(maxf(0.0, 1.0 - pow(float(dx) / float(r), 2.0))))
+		for dy in range(-height, height + 1):
+			var c := Vector2i(x, center.y + dy)
+			if c.y < 1 or c.y >= World.H - 1:
+				continue
+			var above: Vector2i = c + Vector2i.UP
+			if water.x < 0 and not World.is_solid_cell(above) and World.fluid_level(above) == 0 and World.fluid_level(c) >= World.FLUID_VISIBLE:
+				water = c
+			if (rock.x < 0 or absi(dy) < absi(rock.y - center.y)) and World.is_solid_cell(c):
+				if not World.is_solid_cell(above) and World.fluid_level(above) < World.FLUID_VISIBLE:
+					rock = c
+		var dry: Dictionary = {}
+		var wet: Dictionary = {}
+		if rock.x >= 0:
+			dry = _atom_sample(center, rock, r, false, changes.has(rock))
+			samples.append(dry)
+		if water.x >= 0:
+			wet = _atom_sample(center, water, r, true, false)
+			samples.append(wet)
+		if wet.is_empty() or (not dry.is_empty() and float(dry["arc"]) < float(wet["arc"])):
+			profile.append(dry)
+		else:
+			profile.append(wet)
+	var sky: bool = true
+	for y in range(center.y - 1, maxi(0, center.y - 36), -1):
+		if World.is_solid_cell(Vector2i(center.x, y)):
+			sky = false
+			break
+	return {"ground": samples, "profile": profile, "sky": sky}
+
+
+func _atom_arrival(delta: Vector2, radius: float, aspect: float) -> float:
+	delta.y /= aspect
+	return lerpf(0.055, ATOM_WAVE_LIFE, clampf(delta.length() / radius, 0.0, 1.0))
+
+
+func _atom_sample(center: Vector2i, c: Vector2i, r: int, water: bool, changed: bool) -> Dictionary:
+	var tile: float = float(World.TILE)
+	var point: Vector2 = World.cell_to_world(c)
+	var atlas := Vector2i(-1, -1)
+	if water:
+		point.y += tile * (0.5 - float(World.fluid_level(c)) / float(World.FLUID_MAX))
+	elif is_instance_valid(World.tilemap):
+		atlas = World.tilemap.get_cell_atlas_coords(c)
+	var u: float = float(Blast.mix(c) % 100) * 0.01
+	var aspect: float = float(Blast.depth(r)) / float(r)
+	return {"pos": point, "arc": _atom_arrival(Vector2(c - center), float(r), aspect),
+			"wet": water, "changed": changed, "atlas": atlas, "seed": u,
+			"side": -1.0 if c.x < center.x else 1.0}
+
+
+## Гул приходит в ближайшую к игроку точку вместе с фронтом. Всплеск тоже один,
+## даже если рядом целое озеро. Для динамита эта дорожка не запускается.
+func _prepare_atom_sound(blast: Dictionary) -> void:
+	var at: Vector2 = blast["pos"]
+	var camera: Camera2D = get_viewport().get_camera_2d()
+	var listen: Vector2 = camera.get_screen_center_position() if camera != null else at
+	var radius: float = float(blast["r"])
+	var cells: int = maxi(1, floori(radius / float(World.TILE)))
+	var aspect: float = float(Blast.depth(cells)) / float(cells)
+	var nearest: Vector2 = at + (listen - at).limit_length(radius)
+	blast["roll"] = {"pos": nearest, "t": _atom_arrival(nearest - at, radius, aspect) + 0.10}
+	var splash: Dictionary = {}
+	var distance: float = 180.0 * 180.0
+	for sample: Dictionary in blast["ground"]:
+		var point: Vector2 = sample["pos"]
+		var d: float = point.distance_squared_to(listen)
+		if bool(sample["wet"]) and d < distance:
+			distance = d
+			splash = {"pos": point, "t": float(sample["arc"])}
+	blast["splash"] = splash
+
+
+func _atom_sound(blast: Dictionary) -> void:
+	var roll: Dictionary = blast["roll"]
+	if not roll.is_empty() and float(blast["t"]) >= float(roll["t"]):
+		Sfx.play_at("atom_rumble", roll["pos"], -3.0)
+		blast["roll"] = {}
+	var splash: Dictionary = blast["splash"]
+	if not splash.is_empty() and float(blast["t"]) >= float(splash["t"]):
+		Sfx.play_at("bird_splash", splash["pos"], -2.5, 0.72)
+		blast["splash"] = {}
+
+
 func _on_atom_draw() -> void:
 	var view: Rect2 = _view_rect(get_viewport().get_camera_2d())
-	for b in blasts:
-		if bool(b["atomic"]):
-			_draw_atomic_blast(b["pos"], float(b["r"]), float(b["t"]), view)
+	for blast: Dictionary in blasts:
+		if not bool(blast["atomic"]):
+			continue
+		var age: float = blast["t"]
+		var at: Vector2 = blast["pos"]
+		var radius: float = blast["r"]
+		var size: float = clampf(radius * 0.82, 86.0, 150.0)
+		if view.has_area():
+			size = minf(size, view.size.y * 0.36)
+		var bounds := Rect2(at - Vector2(size * 1.6, size * 2.0), Vector2(size * 3.2, size * 2.4))
+		var visible: Rect2 = view.grow(84.0)
+		if age < ATOM_WAVE_LIFE + ATOM_SPRAY_LIFE:
+			_draw_atom_front(blast["profile"], visible, age)
+		if not view.has_area() or view.intersects(bounds):
+			if not GlitchFx.calm and age < 0.11:
+				_atom_node.draw_circle(at, size * lerpf(0.17, 0.52, age / 0.11),
+						Color(BLAST_FLASH, 0.48 * (1.0 - age / 0.11)))
+			if bool(blast["sky"]):
+				_draw_atom_cloud(at, size, age)
+		if age < ATOM_WAVE_LIFE + ATOM_SPRAY_LIFE:
+			for sample: Dictionary in blast["ground"]:
+				if not view.has_area() or visible.has_point(sample["pos"]):
+					_draw_atom_ground(sample, age - float(sample["arc"]))
 
 
-func _draw_atomic_blast(at: Vector2, radius: float, age: float, view: Rect2) -> void:
-	var size: float = clampf(radius * 1.1, 112.0, 160.0)
-	if view.size.y > 0.0:
-		size = minf(size, view.size.y * 0.35)
-	var bounds := Rect2(at - Vector2(size * 1.5, size * 1.4), Vector2(size * 3.0, size * 1.8))
-	if age < ATOM_WAVE_LIFE:
-		var t: float = age / ATOM_WAVE_LIFE
-		var cells: int = floori(radius / float(World.TILE))
-		var aspect: float = float(Blast.depth(cells)) / float(maxi(1, cells))
-		var front: float = radius * lerpf(0.07, 1.08, 1.0 - (1.0 - t) * (1.0 - t))
-		var wave_size := Vector2(front, front * aspect)
-		if view.size == Vector2.ZERO or view.intersects(Rect2(at - wave_size, wave_size * 2.0).grow(8.0)):
-			_atom_ring(at, wave_size, Color(BLAST_RING, (1.0 - t) * 0.94), 5.0)
-			_atom_ring(at, wave_size * 0.77, Color(BLAST_RING_ATOMIC, (1.0 - t) * 0.76), 2.5)
-		if not GlitchFx.calm and age < 0.22:
-			var flash: float = 1.0 - age / 0.22
-			_atom_node.draw_circle(at, size * (0.28 + 0.3 * t), Color(BLAST_FLASH, flash * flash * 0.48))
-	if view.size != Vector2.ZERO and not view.intersects(bounds):
+## Светлая кромка бежит по точкам рельефа. Через стену, обрыв и пропущенный участок
+## сегмент не соединяем; на воде кромка меняет цвет. Под ней остаётся короткий пыльный след.
+func _draw_atom_front(profile: Array, view: Rect2, age: float) -> void:
+	var previous: Dictionary = {}
+	for sample: Dictionary in profile:
+		if not previous.is_empty() and not sample.is_empty():
+			var from: Vector2 = _atom_lip(previous)
+			var to: Vector2 = _atom_lip(sample)
+			var first: float = float(previous["arc"])
+			var last: float = float(sample["arc"])
+			if (not view.has_area() or view.has_point(from) or view.has_point(to)) \
+					and absf(from.y - to.y) <= float(World.TILE) * 2.1 and age >= minf(first, last) and age < maxf(first, last) + 0.32:
+				var middle: float = (first + last) * 0.5
+				var local_age: float = maxf(0.0, age - middle)
+				var fade: float = 1.0 - smoothstep(0.035, 0.32, local_age)
+				var wet: bool = bool(previous["wet"]) and bool(sample["wet"])
+				var ink: Color = ATOM_WATER if wet else Color("#FFD795")
+				var phase: float = clampf((age - minf(first, last)) / maxf(absf(first - last), 0.01), 0.0, 1.0)
+				if first <= last:
+					to = from.lerp(to, phase)
+				else:
+					from = to.lerp(from, phase)
+				_atom_node.draw_line(from + Vector2(0.0, -1.0), to + Vector2(0.0, -1.0), Color(ink, fade * 0.32), 9.0)
+				_atom_node.draw_line(from, to, Color(ink, fade * 0.81), 3.0)
+		previous = sample
+
+
+func _atom_lip(sample: Dictionary) -> Vector2:
+	return Vector2(sample["pos"]) - Vector2(0.0, 0.0 if bool(sample["wet"]) else float(World.TILE) * 0.51)
+
+
+## Горячий объём поднимает более холодные клубы. Массы перекрывают друг друга,
+## а огненная кромка остаётся внутри дыма и за секунды уходит в пепельный цвет.
+func _draw_atom_cloud(at: Vector2, size: float, age: float) -> void:
+	var lift: float = smoothstep(0.0, 1.70, age)
+	var spread: float = smoothstep(0.27, 1.78, age)
+	var cool: float = smoothstep(0.38, 2.70, age)
+	var opacity: float = smoothstep(0.0, 0.15, age) * (1.0 - smoothstep(2.60, BLAST_LIFE_ATOMIC, age))
+	var wind: float = smoothstep(0.9, BLAST_LIFE_ATOMIC, age)
+	var top: Vector2 = at + size * Vector2(0.32 * wind - 0.08 * lift, -lerpf(0.08, 0.98, lift) - 0.16 * wind)
+	var dry: Color = Color("#A96851").lerp(ATOM_COOL, cool)
+	var deep: Color = ATOM_HOT.lerp(ATOM_SHADOW, cool)
+	var glow: Color = ATOM_LIT.lerp(Color("#8B7784"), cool)
+	var cream: Color = BLAST_FLASH.lerp(Color("#D9CCD3"), cool)
+	var chimney: float = opacity * (1.0 - smoothstep(1.91, 3.24, age))
+	if chimney > 0.015:
+		for i in range(5):
+			var u: float = float(i) / 5.0
+			var churn: float = sin(i * 1.84 - age * 2.7)
+			var foot: Vector2 = at.lerp(top, u * 0.90) + size * Vector2(churn * (0.03 + 0.035 * u), 0.035)
+			var scale: float = size * (0.20 - 0.075 * u)
+			_atom_cloud_shape(foot, Vector2(scale, scale * 1.19), age, 1.7 + u * 2.0, 24,
+					Color(deep.lerp(dry, u * 0.33), chimney * (0.40 + 0.39 * u)))
+			_atom_cloud_shape(foot + Vector2(-scale * 0.11, -scale * 0.20),
+					Vector2(scale * 0.63, scale * 0.79), age, u * 2.0, 20, Color(glow, chimney * 0.53))
+	var w: float = size * lerpf(0.21, 0.92, spread)
+	var h: float = size * (lerpf(0.24, 0.43, spread) - 0.026 * wind)
+	var cap := Vector2(w, h)
+	_atom_cloud_shape(top + cap * Vector2(0.06, 0.14), cap * Vector2(1.07, 0.89), age, 0.2, 44, Color(deep, opacity * 0.93))
+	# Не концентрические обводки: левая и правая массы подламываются в разное время,
+	# высокая дымная масса уходит по ветру первой.
+	var roll: float = sin(age * 2.4) * 0.10
+	_atom_cloud_shape(top + cap * Vector2(0.44, -0.12 - roll), cap * Vector2(0.60, 0.77), age, 1.2, 32, Color(dry, opacity * 0.96))
+	_atom_cloud_shape(top + cap * Vector2(-0.08 + 0.16 * wind, -0.55), cap * Vector2(0.67, 0.83),
+			age, 2.1, 36, Color(dry.lerp(cream, 0.32), opacity * 0.93))
+	_atom_cloud_shape(top + cap * Vector2(-0.48, 0.02 + roll), cap * Vector2(0.57, 0.81), age, 3.7, 32,
+			Color(dry.lerp(glow, 0.39), opacity * 0.94))
+	_atom_cloud_shape(top + cap * Vector2(0.12, 0.30), cap * Vector2(0.77, 0.52), age, 5.7, 34,
+			Color(deep.lerp(glow, 0.39), opacity * 0.90))
+	var heat: float = opacity * (1.0 - smoothstep(0.66, 1.72, age))
+	if heat > 0.018:
+		_atom_cloud_shape(top + cap * Vector2(-0.23, -0.10), cap * Vector2(0.65, 0.49), age * 1.2,
+				0.7, 26, Color(glow, heat * 0.9))
+		_atom_cloud_shape(top + cap * Vector2(-0.35, -0.23), cap * Vector2(0.39, 0.25), age * 1.35,
+				2.1, 22, Color(cream, heat * 0.85))
+	var skirt: float = smoothstep(0.0, 0.22, age) * (1.0 - smoothstep(0.38, 1.80, age))
+	if skirt > 0.02:
+		for i in range(7):
+			var u: float = (float(i) - 3.0) / 3.0
+			var point: Vector2 = at + size * Vector2(u * (0.2 + age * 1.35), -age * (0.035 + 0.13 * (1.0 - absf(u))))
+			_atom_cloud_shape(point, size * Vector2(0.27, 0.07 + 0.02 * (i % 2)), age, float(i), 18,
+					Color(deep.lerp(glow, 0.28 + 0.06 * i), skirt * 0.47))
+
+
+func _atom_cloud_shape(center: Vector2, size: Vector2, age: float, phase: float, count: int, ink: Color) -> void:
+	var contour := PackedVector2Array()
+	contour.resize(count)
+	for i in contour.size():
+		var a: float = TAU * float(i) / float(contour.size())
+		var ripple: float = 1.0 + sin(a * 3.0 + 1.4 + phase) * 0.12
+		ripple += sin(a * 5.0 - age * 1.27 + phase) * 0.10 + sin(a * 9.0 + age * 1.45 + phase) * 0.033
+		contour[i] = center + Vector2.from_angle(a) * size * ripple
+	_atom_node.draw_colored_polygon(contour, ink)
+
+
+func _draw_atom_ground(sample: Dictionary, t: float) -> void:
+	if t < 0.0 or t >= ATOM_SPRAY_LIFE:
 		return
-	var lift: float = smoothstep(0.0, 1.35, age)
-	var cooling: float = smoothstep(0.32, 3.6, age)
-	var alpha: float = smoothstep(0.0, 0.14, age) * (1.0 - smoothstep(2.3, BLAST_LIFE_ATOMIC, age))
-	var top: Vector2 = at + size * Vector2(sin(age * 0.8) * lift * 0.085, -lerpf(0.14, 0.83, lift))
-	var shade: Color = ATOM_HOT.lerp(ATOM_SHADOW, cooling)
-	var body: Color = ATOM_LIT.lerp(ATOM_COOL, cooling)
-	var cap: float = size * lerpf(0.28, 1.0, lift)
-	# Низ — пыль и несколько тлеющих искр, а не повторная вспышка на весь экран.
-	var dust: float = clampf(age / 1.6, 0.0, 1.0)
-	if dust < 1.0:
-		var dust_size := Vector2(cap * lerpf(0.24, 1.26, dust), cap * 0.13)
-		_atom_ring(at, dust_size, Color(body, alpha * (1.0 - dust) * 0.72), 5.0)
-		for i in 8:
-			var spread: float = (float(i) - 3.5) / 3.5
-			var ember: Vector2 = at + cap * Vector2(spread * (0.25 + dust), -dust * (0.23 + 0.09 * (i % 3)))
-			var tail := Vector2(spread * 6.0, -3.0)
-			_atom_node.draw_line(ember, ember + tail, Color(body, alpha * (1.0 - dust)), 3.0)
-	_atom_stem(at, top, size, age, shade, body, alpha)
-	# Сначала весь силуэт, потом огненный объём, затем раздельные блики в верхней части.
-	# Порядок слоёв не даёт каждому клубу превратиться в отдельный круг с обводкой.
-	for p in ATOM_CAP:
-		_atom_node.draw_circle(_cap_lobe(top, p, cap, age), p.z * cap, Color(shade, alpha * 0.92))
-	for p in ATOM_CAP:
-		var lobed: Vector2 = _cap_lobe(top, p, cap, age)
-		_atom_node.draw_circle(lobed + cap * Vector2(-0.04, -0.09), p.z * cap * 0.87, Color(body, alpha * 0.88))
-		if p.y <= 0.08:
-			var sheen: Vector2 = lobed + cap * Vector2(-0.10, -0.14)
-			_atom_node.draw_circle(sheen, p.z * cap * 0.50, Color(body.lightened(0.3), alpha * 0.54))
-
-
-func _cap_lobe(top: Vector2, puff: Vector3, size: float, age: float) -> Vector2:
-	var drift: float = sin(age * 2.1 + puff.x * 4.0) * 0.065
-	return top + Vector2(puff.x, puff.y * 0.8 + drift) * size
-
-
-func _atom_stem(at: Vector2, top: Vector2, size: float, age: float, shade: Color, body: Color, alpha: float) -> void:
-	var outer := PackedVector2Array()
-	outer.resize(14)
-	var inner := PackedVector2Array()
-	inner.resize(14)
-	for i in 7:
-		var u: float = float(i) / 6.0
-		var p: Vector2 = at.lerp(top, u) + Vector2(sin(u * 4.9 + age * 1.7) * size * 0.055, 0.0)
-		var half: float = size * (0.09 + 0.14 * pow(1.0 - u, 4.0))
-		outer[i] = p - Vector2(half, 0.0)
-		outer[13 - i] = p + Vector2(half, 0.0)
-		inner[i] = p - Vector2(half * 0.75, 0.0)
-		inner[13 - i] = p + Vector2(half * 0.36, 0.0)
-	_atom_node.draw_colored_polygon(outer, Color(shade, alpha * 0.92))
-	_atom_node.draw_colored_polygon(inner, Color(body, alpha * 0.78))
-
-
-func _atom_ring(at: Vector2, size: Vector2, ink: Color, width: float) -> void:
-	var path := PackedVector2Array()
-	path.resize(65)
-	for i in path.size():
-		path[i] = at + Vector2.from_angle(TAU * float(i) / 64.0) * size
-	_atom_node.draw_polyline(path, ink, width)
+	var point: Vector2 = sample["pos"]
+	var side: float = sample["side"]
+	var seed: float = sample["seed"]
+	var wet: bool = sample["wet"]
+	var alpha: float = 1.0 - smoothstep(0.23, ATOM_SPRAY_LIFE, t)
+	var front: float = 1.0 - smoothstep(0.0, 0.24, t)
+	var ink: Color = ATOM_WATER if wet else BLAST_FLASH
+	var lip: Vector2 = _atom_lip(sample)
+	if front > 0.0:
+		_atom_node.draw_line(lip, lip + Vector2(side * (9.0 + t * 90.0), -5.0 - 6.0 * seed),
+				Color(ink, front * 0.94), 3.0 if wet else 2.3)
+	var atlas: Vector2i = sample["atlas"]
+	var has_texture: bool = atlas.x >= 0 and DB.atlas_texture != null
+	if bool(sample["changed"]) and has_texture and t < 0.17:
+		var tile: float = float(World.TILE)
+		var frame := Rect2(Vector2(atlas) * tile, Vector2.ONE * tile)
+		var squash: float = sin(t / 0.17 * PI) * 3.0
+		_atom_node.draw_texture_rect_region(DB.atlas_texture,
+				Rect2(point - Vector2(tile * 0.5, tile * 0.5 - squash), Vector2(tile, tile - squash)),
+				frame, Color(0.88, 0.74, 0.64, front))
+	for i in (4 if wet else 3):
+		var speed: float = (seed * 29.0 + 40.0 + float(i) * 20.0)
+		var up: float = (44.0 if wet else 0.0) + 54.0 + float(i) * 17.0 + seed * 23.0
+		var p: Vector2 = lip + Vector2(side * t * speed, t * (t * 112.0 - up))
+		if wet:
+			_atom_node.draw_line(p, p - Vector2(side * 3.0, t * 7.0 - 3.0), Color(ink, alpha * 0.88), 1.5)
+		else:
+			var size: float = 3.0 + seed * 2.5 + float(i) * 0.65
+			var turn: float = seed * TAU + side * t * 7.0
+			if has_texture:
+				var tile: float = float(World.TILE)
+				var spot: Vector2 = Vector2(atlas) * tile + Vector2(1.0 + float(i) * 3.0, 3.0)
+				_atom_node.draw_set_transform(p, turn)
+				_atom_node.draw_texture_rect_region(DB.atlas_texture, Rect2(-size * 0.5, -size * 0.5, size, size),
+						Rect2(spot, Vector2.ONE * size), Color(1.0, 0.88, 0.69, alpha))
+				_atom_node.draw_set_transform(Vector2.ZERO)
+			else:
+				_atom_node.draw_line(p, p + Vector2.from_angle(turn) * size, Color(ATOM_LIT, alpha), 2.5)
 
 
 ## Дуги над кубом, поверх луча: иначе луч закрывает столбики.

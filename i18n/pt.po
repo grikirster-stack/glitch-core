@@ -7062,8 +7062,8 @@ msgid "Блок для стен, пола и крыши домика: крепч
 msgstr "Bloco para paredes, chão e telhado da casinha: mais forte que pedra"
 
 #: scripts/core/item_notes.gd
-msgid "Большой взрыв: воронка с оплавленным краем. На дне — атомное стекло и кристаллы"
-msgstr "Grande explosão: cratera de borda derretida. No fundo, vidro atômico e cristais"
+msgid "Большая волна уплотняет землю и песок. В оплавленной породе остаются находки"
+msgstr "Uma onda larga compacta a terra e a areia. Procure achados na rocha fundida"
 
 #: scripts/core/item_notes.gd
 msgid "Бревенчатая стена. Дерево для дверей, лежанки, склада и канатки"
@@ -7482,8 +7482,8 @@ msgid "Его варят только в котле Снега: там у кот
 msgstr "Só se faz no caldeirão de Neve: lá o caldeirão tem sua própria receita secreta"
 
 #: scripts/core/item_notes.gd
-msgid "Ещё обсидиан остаётся в стенках воронки атомной бомбы — взрыв его не берёт"
-msgstr "Também fica obsidiana nas paredes da cratera da bomba atômica — a explosão não a quebra"
+msgid "Обсидиан бывает и на оплавленном краю следа атомной бомбы"
+msgstr "Também se forma obsidiana na borda fundida da explosão atômica"
 
 #: scripts/core/item_notes.gd
 msgid "Её уронила тень. Открывается сама: внутри кристаллы и записка в дневник"
@@ -7554,8 +7554,8 @@ msgid "Зелье края и пустая склянка в рюкзаке — 
 msgstr "Com uma poção da terra e um frasco vazio na mochila, abre a receita: despeje nele"
 
 #: scripts/core/item_notes.gd
-msgid "Зелёное стекло со дна воронки атомной бомбы. Светится само, как фонарь"
-msgstr "Vidro verde do fundo da cratera da bomba. Brilha sozinho, como uma lanterna"
+msgid "Зелёное стекло из оплавленной породы. Светится само, как фонарь"
+msgstr "Vidro verde de rocha fundida. Brilha como um lampião sem combustível"
 
 #: scripts/core/item_notes.gd
 msgid "Зона копилки — {pail_reach} шагов по клеткам от неё: стены её не пускают, двери — пускают"
@@ -7574,8 +7574,8 @@ msgid "Зуб, что грызёт камень. Надень на червя (E
 msgstr "Um dente que rói pedra. Equipe a minhoca (E na toca): ela trará minério de ferro"
 
 #: scripts/core/item_notes.gd
-msgid "Из воронки ничего не падает, но на оплавленном краю остаются находки"
-msgstr "Nada cai da cratera, mas dá para achar tesouros na borda derretida"
+msgid "Блоки не исчезают: земля становится камнем, песок — песчаником"
+msgstr "Os blocos não somem: terra vira pedra e areia vira arenito"
 
 #: scripts/core/item_notes.gd
 msgid "Из двух — железный слиток: металл покрепче меди"
@@ -7662,8 +7662,8 @@ msgid "Костяной червь грызёт кости, как лакомс�
 msgstr "A minhoca de osso rói ossos como petisco: dê alguns e vocês ficam amigos mais rápido"
 
 #: scripts/core/item_notes.gd
-msgid "Котиков и постройки взрыв не трогает. У домов котиков фитиль не загорится"
-msgstr "A explosão não fere gatinhos nem construções. Perto das casas deles o pavio não acende"
+msgid "Волна подбросит, но не ранит. У домов котиков фитиль не загорится"
+msgstr "A onda te lança sem ferir. O pavio não acende perto das casas"
 
 #: scripts/core/item_notes.gd
 msgid "Красный жжёт теней, синий морозит, жёлтый светит ярко, зелёный чинит постройки"
@@ -7826,8 +7826,8 @@ msgid "На дне шахты не больно падать с {rubber_safe1}, 
 msgstr "No poço, cair {rubber_safe1}, {rubber_safe2} ou {rubber_safe3} quadrados não dói, conforme as camadas; acima, meio dano"
 
 #: scripts/core/item_notes.gd
-msgid "На дне — атомное стекло, в камне по краю — кристаллы и обсидиан. Докопай лапами"
-msgstr "No fundo, vidro atômico; na rocha da borda, cristais e obsidiana. Cave com as patas"
+msgid "Внизу следа — атомное стекло, по краям — кристаллы и обсидиан. Докопай лапами"
+msgstr "Procure vidro atômico embaixo e cristais e obsidiana nas bordas. Escave com as patas"
 
 #: scripts/core/item_notes.gd
 msgid "На пирог нужны мука, яйцо, вишни ×{pie_cherries} и уголь. Мука — из {flour_wheat} колосков"
@@ -7910,8 +7910,8 @@ msgid "Обсидиан — у лавы Адского края: на берег
 msgstr "A obsidiana fica junto à lava da Terra da Lava: nas margens dos mares de lava"
 
 #: scripts/core/item_notes.gd
-msgid "Остаётся на дне воронки атомной бомбы: не больше {bomb_trophies} блоков с одного взрыва"
-msgstr "Fica no fundo da cratera da bomba atômica: no máximo {bomb_trophies} blocos por explosão"
+msgid "Ищи внизу оплавленного следа бомбы: не больше {bomb_trophies} блоков с одного взрыва"
+msgstr "Procure na parte baixa do terreno fundido: até {bomb_trophies} blocos por explosão"
 
 #: scripts/core/item_notes.gd
 msgid "От щита и обода мяч отскакивает. Пинай и набивай его, как мячик; E рядом — забрать"
@@ -8058,8 +8058,8 @@ msgid "Поставь ворота на землю: им нужна клетка
 msgstr "Ponha o gol no chão: precisa de um quadrado e dois vazios acima. Aberto para um lado"
 
 #: scripts/core/item_notes.gd
-msgid "Поставь и нажми E: фитиль горит {bomb_fuse} с. Беги подальше — воронка шириной {bomb_width} клеток"
-msgstr "Ponha e aperte E: o pavio queima {bomb_fuse} s. Corra para longe — a cratera tem {bomb_width} quadrados"
+msgid "Поставь и нажми E: фитиль горит {bomb_fuse} с. Беги подальше — волна шириной {bomb_width} клеток"
+msgstr "Coloque e pressione E: o pavio queima por {bomb_fuse} s. Afaste-se: a onda cobre {bomb_width} blocos"
 
 #: scripts/core/item_notes.gd
 msgid "Поставь и нажми E: фитиль горит {dyn_fuse} с. Отбеги — взрыв подбросит, но не ранит"
@@ -8534,8 +8534,8 @@ msgid "копай жёлтые жилы в самой глубине, у лав�
 msgstr "cave veios amarelos bem no fundo, perto da lava"
 
 #: scripts/core/item_notes.gd
-msgid "копай на дне воронки после взрыва атомной бомбы"
-msgstr "cave no fundo da cratera de uma bomba atômica"
+msgid "копай в нижней части оплавленного следа бомбы"
+msgstr "cave na parte baixa do terreno fundido"
 
 #: scripts/core/item_notes.gd
 msgid "копай: %s"
@@ -11275,8 +11275,8 @@ msgid "отдавать"
 msgstr "soltar"
 
 #: scripts/machines/atom_bomb.gd
-msgid "Осторожно: воронка до %d клеток. Взрыв через %d с."
-msgstr "Cuidado: cratera com até %d blocos de largura. Explode em %d s."
+msgid "Осторожно: волна до %d клеток. Взрыв через %d с."
+msgstr "Cuidado: onda de até %d blocos. Explosão em %d s."
 
 #: scripts/machines/atom_bomb.gd
 msgid "Фитиль горит! Беги подальше: взрыв через %d с."

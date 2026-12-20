@@ -7062,8 +7062,8 @@ msgid "Блок для стен, пола и крыши домика: крепч
 msgstr "Ev duvarı, zemini ve çatısı için blok: taştan sağlam"
 
 #: scripts/core/item_notes.gd
-msgid "Большой взрыв: воронка с оплавленным краем. На дне — атомное стекло и кристаллы"
-msgstr "Büyük patlama: kenarı erimiş bir krater. Dibinde atom camı ve kristaller"
+msgid "Большая волна уплотняет землю и песок. В оплавленной породе остаются находки"
+msgstr "Geniş bir dalga toprağı ve kumu sıkıştırır. Erimiş kayada buluntular ara"
 
 #: scripts/core/item_notes.gd
 msgid "Бревенчатая стена. Дерево для дверей, лежанки, склада и канатки"
@@ -7482,8 +7482,8 @@ msgid "Его варят только в котле Снега: там у кот
 msgstr "Yalnızca Kar'ın kazanında pişer: oradaki kazanın gizli tarifi var"
 
 #: scripts/core/item_notes.gd
-msgid "Ещё обсидиан остаётся в стенках воронки атомной бомбы — взрыв его не берёт"
-msgstr "Atom bombası kraterinin duvarlarında da obsidyen kalır — patlama onu kıramaz"
+msgid "Обсидиан бывает и на оплавленном краю следа атомной бомбы"
+msgstr "Atom patlamasının erimiş kenarında da obsidyen oluşur"
 
 #: scripts/core/item_notes.gd
 msgid "Её уронила тень. Открывается сама: внутри кристаллы и записка в дневник"
@@ -7554,8 +7554,8 @@ msgid "Зелье края и пустая склянка в рюкзаке — 
 msgstr "Çantada diyar iksiri ve boş şişe olunca tarif açılır: iksiri şişeye doldur"
 
 #: scripts/core/item_notes.gd
-msgid "Зелёное стекло со дна воронки атомной бомбы. Светится само, как фонарь"
-msgstr "Atom bombası kraterinin dibinden yeşil cam. Fener gibi kendi kendine parlar"
+msgid "Зелёное стекло из оплавленной породы. Светится само, как фонарь"
+msgstr "Erimiş kayadan yeşil cam. Yakıt olmadan fener gibi parlar"
 
 #: scripts/core/item_notes.gd
 msgid "Зона копилки — {pail_reach} шагов по клеткам от неё: стены её не пускают, двери — пускают"
@@ -7574,8 +7574,8 @@ msgid "Зуб, что грызёт камень. Надень на червя (E
 msgstr "Taşı kemiren diş. Solucana tak (yuvada E) — demir cevheri taşır"
 
 #: scripts/core/item_notes.gd
-msgid "Из воронки ничего не падает, но на оплавленном краю остаются находки"
-msgstr "Kraterden eşya düşmez ama erimiş kenarında değerli şeyler bulunabilir"
+msgid "Блоки не исчезают: земля становится камнем, песок — песчаником"
+msgstr "Bloklar kaybolmaz: toprak taşa, kum kum taşına dönüşür"
 
 #: scripts/core/item_notes.gd
 msgid "Из двух — железный слиток: металл покрепче меди"
@@ -7662,8 +7662,8 @@ msgid "Костяной червь грызёт кости, как лакомс�
 msgstr "Kemik solucanı kemikleri ödül gibi kemirir: biraz ver, daha çabuk dost olursunuz"
 
 #: scripts/core/item_notes.gd
-msgid "Котиков и постройки взрыв не трогает. У домов котиков фитиль не загорится"
-msgstr "Patlama kedilere ve yapılara dokunmaz. Kedi evlerinin yanında fitil yanmaz"
+msgid "Волна подбросит, но не ранит. У домов котиков фитиль не загорится"
+msgstr "Dalga seni havaya atar ama yaralamaz. Fitil evlerin yakınında yanmaz"
 
 #: scripts/core/item_notes.gd
 msgid "Красный жжёт теней, синий морозит, жёлтый светит ярко, зелёный чинит постройки"
@@ -7826,8 +7826,8 @@ msgid "На дне шахты не больно падать с {rubber_safe1}, 
 msgstr "Kuyu dibinde {rubber_safe1}, {rubber_safe2}, {rubber_safe3} kareden düşmek acıtmaz. Daha yüksek — yarı hasar"
 
 #: scripts/core/item_notes.gd
-msgid "На дне — атомное стекло, в камне по краю — кристаллы и обсидиан. Докопай лапами"
-msgstr "Dipte atom camı, kenardaki kayada kristaller ve obsidyen. Patiyle kazıp çıkar"
+msgid "Внизу следа — атомное стекло, по краям — кристаллы и обсидиан. Докопай лапами"
+msgstr "Altta atom camı, kenarlarda kristal ve obsidyen ara. Patilerinle kaz"
 
 #: scripts/core/item_notes.gd
 msgid "На пирог нужны мука, яйцо, вишни ×{pie_cherries} и уголь. Мука — из {flour_wheat} колосков"
@@ -7910,8 +7910,8 @@ msgid "Обсидиан — у лавы Адского края: на берег
 msgstr "Obsidyen Lav Diyarı'nın lavı yanında: lav denizi kıyılarında ve derindeki lavda"
 
 #: scripts/core/item_notes.gd
-msgid "Остаётся на дне воронки атомной бомбы: не больше {bomb_trophies} блоков с одного взрыва"
-msgstr "Atom bombası kraterinin dibinde kalır: patlama başına en çok {bomb_trophies} blok"
+msgid "Ищи внизу оплавленного следа бомбы: не больше {bomb_trophies} блоков с одного взрыва"
+msgstr "Erimiş zeminin altına bak: bir patlamada en fazla {bomb_trophies} blok"
 
 #: scripts/core/item_notes.gd
 msgid "От щита и обода мяч отскакивает. Пинай и набивай его, как мячик; E рядом — забрать"
@@ -8058,8 +8058,8 @@ msgid "Поставь ворота на землю: им нужна клетка
 msgstr "Kaleyi yere koy: bir kare ve üstünde iki boş kare gerek. Bir yanı açıktır"
 
 #: scripts/core/item_notes.gd
-msgid "Поставь и нажми E: фитиль горит {bomb_fuse} с. Беги подальше — воронка шириной {bomb_width} клеток"
-msgstr "Yerleştir ve E'ye bas: fitil {bomb_fuse} sn yanar. Uzağa kaç — krater {bomb_width} kare genişliğinde"
+msgid "Поставь и нажми E: фитиль горит {bomb_fuse} с. Беги подальше — волна шириной {bomb_width} клеток"
+msgstr "Yerleştir ve E’ye bas: fitil {bomb_fuse} sn yanar. Uzaklaş — dalga {bomb_width} kare genişliğinde"
 
 #: scripts/core/item_notes.gd
 msgid "Поставь и нажми E: фитиль горит {dyn_fuse} с. Отбеги — взрыв подбросит, но не ранит"
@@ -8534,8 +8534,8 @@ msgid "копай жёлтые жилы в самой глубине, у лав�
 msgstr "en derindeki sarı damarları kaz, lavın yanında"
 
 #: scripts/core/item_notes.gd
-msgid "копай на дне воронки после взрыва атомной бомбы"
-msgstr "atom bombası kraterinin dibini kaz"
+msgid "копай в нижней части оплавленного следа бомбы"
+msgstr "erimiş zeminin alt kısmını kaz"
 
 #: scripts/core/item_notes.gd
 msgid "копай: %s"
@@ -11275,8 +11275,8 @@ msgid "отдавать"
 msgstr "ver"
 
 #: scripts/machines/atom_bomb.gd
-msgid "Осторожно: воронка до %d клеток. Взрыв через %d с."
-msgstr "Dikkat: krater %d blok genişliğe ulaşabilir. Patlamaya %d sn."
+msgid "Осторожно: волна до %d клеток. Взрыв через %d с."
+msgstr "Dikkat: dalga en çok %d kare genişliğinde. Patlamaya %d sn."
 
 #: scripts/machines/atom_bomb.gd
 msgid "Фитиль горит! Беги подальше: взрыв через %d с."
