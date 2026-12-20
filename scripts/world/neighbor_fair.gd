@@ -38,6 +38,9 @@ var _raided: Dictionary = {}  # участвовал в успешном нал�
 ## Соперник растёт (_grow_rivals): столько закрытых смен подряд двор игрока впереди Снежка по
 ## среднему — и Снежок достраивает пруд.
 const GROW_AFTER := 2
+## Таблица созвездия: столько лучших дворов мир пишет в свою карточку (Links.card), ник — не длиннее.
+const REALM_TOP := 3
+const REALM_NICK := 16
 
 
 func available() -> bool:
@@ -582,7 +585,40 @@ func view(hero) -> Dictionary:
 		rows.append({"bank": bank.cell if bank != null else Vector2i(-1, -1), "id": y["id"], "nick": y["nick"], "history": y["history"].duplicate(),
 				"last_focus": y["last_focus"], "away": _absent.has(y["id"]), "busy": int(y["phase"]) != Phase.FREE})
 	me["rows"] = rows
+	var realm: Array = realm_rows()
+	if not realm.is_empty():
+		me["realm"] = realm
 	return me
+
+
+## Лучшие дворы игроков этого мира для карточки созвездия (Links.card): [[ник, средний счёт,
+## флажки], …], сильнейшие первыми, не больше REALM_TOP. Только сыгравшие хотя бы смену; боты
+## у каждого мира свои и в таблицу созвездия не идут.
+func realm_top() -> Array:
+	var out: Array = []
+	if not Net.is_authority():
+		return out
+	for id in _members.values():
+		var history: Array = _yards[id]["history"]
+		if not history.is_empty():
+			out.append([String(_yards[id]["nick"]).left(REALM_NICK), rating(history), int(_yards[id]["flags"])])
+	out.sort_custom(func(a: Array, b: Array) -> bool:
+		return int(a[1]) > int(b[1]) or (int(a[1]) == int(b[1]) and int(a[2]) > int(b[2])))
+	return out.slice(0, REALM_TOP)
+
+
+## Таблица созвездия (ADR-034): лучшие дворы других миров из их карточек — [{"world", "rows"}].
+## Пусто — созвездия нет или там ещё никто не сыграл смену. Миры на наших серверах редко бывают
+## полны одновременно (прогон ярмарки, #1516): так соревнуются и те, кто играет в разное время.
+static func realm_rows() -> Array:
+	var out: Array = []
+	if not Links.active():
+		return out
+	for c in Links.neighbors():
+		var rows: Array = c.get("fair", [])
+		if not rows.is_empty():
+			out.append({"world": String(c["name"]), "rows": rows.duplicate(true)})
+	return out
 
 
 func publish() -> void:

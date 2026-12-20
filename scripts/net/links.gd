@@ -253,6 +253,10 @@ static func card() -> Dictionary:
 			gives.append([String(IDs.I.keys()[int(g[0])]), int(g[1])])
 		if not gives.is_empty():
 			c["gives"] = gives
+	# Ярмарка этого мира: лучшие дворы — для таблицы созвездия у соседей (ADR-034).
+	var fair: Array = Game.fair.realm_top()
+	if not fair.is_empty():
+		c["fair"] = fair
 	return c
 
 
@@ -322,7 +326,25 @@ static func parse_card(text: String, file_id: String) -> Dictionary:
 			"players": maxi(0, int(v.get("players", 0))), "max": maxi(1, int(v.get("max", 1))),
 			"proto": int(v.get("proto", 0)), "dock": bool(v.get("dock", false)),
 			"keeper": String(v.get("keeper", "")).strip_edges().left(KEEPER_NAME_MAX), "orders": parse_items(v.get("orders")),
-			"gives": parse_items(v.get("gives"))}
+			"gives": parse_items(v.get("gives")), "fair": parse_fair(v.get("fair"))}
+
+
+## Лучшие дворы ярмарки из карточки (NeighborFair.realm_top): [[ник, счёт, флажки], …] — не
+## больше трёх, ник не длиннее шестнадцати знаков, счёт не выше потолка смены. Кривое пропускается.
+static func parse_fair(v) -> Array:
+	var out: Array = []
+	if not (v is Array):
+		return out
+	for row in v:
+		if not (row is Array) or (row as Array).size() != 3 or out.size() >= Game.NeighborFair.REALM_TOP:
+			continue
+		if not (row[0] is String) or not (row[1] is float or row[1] is int) or not (row[2] is float or row[2] is int):
+			continue
+		var nick: String = String(row[0]).strip_edges().left(Game.NeighborFair.REALM_NICK)
+		if nick == "":
+			continue
+		out.append([nick, clampi(int(row[1]), 0, Game.NeighborFair.MAX_POINTS), clampi(int(row[2]), 0, 9999)])
+	return out
 
 
 ## Строки «предмет — сколько» из карточки или посылки: [[номер предмета, сколько], …]. Ключ
