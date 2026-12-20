@@ -204,7 +204,7 @@ static func build(hero) -> Dictionary:
 		if not fair.is_empty():
 			var ranks: Array[Dictionary] = _fair_ranks(fair)
 			out["rivalry"] = ranks
-			sections.push_front(_fair_section(fair, ranks, places))
+			sections.push_front(_fair_section(fair, ranks, places, stall, pad))
 	mark_far(out, hero, Net.is_client())
 	return out
 
@@ -437,25 +437,58 @@ static func _fair_rank_hint(me: Dictionary, ranks: Array[Dictionary], focus: Arr
 
 
 ## Смотрим только на закрытую смену соперника, как и в общей таблице.
-static func _fair_round_hint(me: Dictionary, rival: Dictionary, focus: Array) -> Array:
+static func _fair_round_hint(me: Dictionary, rival: Dictionary, focus: Array,
+		places: Array, stall: Stall, pad: MailPad) -> Array:
 	if int(me["phase"]) != Fair.Phase.PLAY or not me["ready"]:
 		return []
 	if int(rival.get("count", 0)) == 0:
 		return [_info(Tr.s("Ориентир появится после первой сыгранной смены соперника."))]
 	var lane: int = me["focus"]
 	var last: int = rival["last"]
-	var plan: Dictionary = Fair.round_plan(me["cash"], lane, last, rival["last_focus"])
 	var rows: Array = [_info(Tr.s("Ориентир раунда: %d очк. соперника в прошлую смену.") % last)]
+	var live_rods: Array[WorkRod] = []
+	for place in places:
+		var rod: WorkRod = place as WorkRod
+		if rod != null and rod.water != Vector2i.ZERO and rod.fish_cap > 0 and rod.fish_n >= Balance.FISH_MIN:
+			live_rods.append(rod)
+	var shop_owned: bool = stall != null and stall.why != Stall.Why.SPARE and stall.why != Stall.Why.NOBODY
+	var shop_closed: bool = shop_owned and (stall.why == Stall.Why.DONE or stall.why == Stall.Why.NIGHT) \
+			and stall.waiting().is_empty()
+	var lane_mask: int = Fair.POND_LANE if not live_rods.is_empty() else 0
+	if shop_owned and not shop_closed:
+		lane_mask |= Fair.STALL_LANE
+	# Почта, уже попавшая в зачёт, остаётся в cash. Новые посылки этой смене не помогут.
+	var plan: Dictionary = Fair.round_plan(me["cash"], lane, last, rival["last_focus"], lane_mask)
 	if plan["added"].is_empty():
-		rows.append(_info(Tr.s("При этих зарплатах раунд не взять, если соперник повторит результат.")))
-		return rows
-	var payouts: String = _fair_payouts(plan["added"], focus)
+		plan = Fair.round_plan(me["cash"], lane, last, rival["last_focus"])
+		if plan["added"].is_empty():
+			rows.append(_info(Tr.s("При этих зарплатах раунд не взять, если соперник повторит результат.")))
+			return rows
+		rows.append(_info(Tr.s("Пока это цель на бумаге: пруда и прилавка не хватает.")))
+	var added: Array = plan["added"]
+	var payouts: String = _fair_payouts(added, focus)
 	if payouts.is_empty():
 		rows.append(_info(Tr.s("Сейчас хватит, если соперник повторит свой результат.")))
 	else:
 		rows.append(_info(Tr.s("Для раунда ещё рыбки: %s. При тех же зарплатах.") % payouts))
 	if plan["tie"]:
 		rows.append(_info(Tr.s("При равных очках решит бонус дела «%s», если у соперника останется прежнее дело и бонус.") % focus[lane]))
+	if int(added[0]) > 0:
+		rows.append(_rivalry_route(live_rods if not live_rods.is_empty() else places))
+	if int(added[1]) > 0:
+		if not shop_owned:
+			rows.append(_hint(HINT_STALL))
+		else:
+			var shop_tip: String = Tr.s("В раунд идут только продажи работника. Проверь товар у прилавка.")
+			if shop_closed:
+				shop_tip = Tr.s("прилавок спит до утра") if stall.why == Stall.Why.NIGHT else Tr.s("на сегодня все пришли")
+			rows.append(_row(IDs.I.STALL, Tr.s("К прилавку"), shop_tip, Mark.INFO, "", stall.cell))
+	if int(added[2]) > 0:
+		var mail_tip: String = Tr.s("Новые посылки оплатят не в эту смену.")
+		if pad != null and pad.why != MailPad.Why.SPARE and pad.why != MailPad.Why.NOBODY:
+			rows.append(_row(IDs.I.MAIL_PAD, Tr.s("Ракета"), mail_tip, Mark.INFO, "", pad.cell))
+		else:
+			rows.append(_info(mail_tip))
 	return rows
 
 
@@ -530,7 +563,7 @@ static func _rival_stronger(rival: Dictionary, me: Dictionary) -> bool:
 	return int(rival["score"]) > Fair.rating(me["history"])
 
 
-static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Array) -> Dictionary:
+static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Array, stall: Stall, pad: MailPad) -> Dictionary:
 	var focus: Array = [Tr.s("Пруд"), Tr.s("Прилавок"), Tr.s("Почта")]
 	var cash: Array = me["cash"]
 	var rows: Array = _fair_finances(me, focus)
@@ -541,7 +574,7 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 		if int(r["id"]) == target:
 			opponent = r
 			break
-	var round_hint: Array = _fair_round_hint(me, opponent, focus)
+	var round_hint: Array = _fair_round_hint(me, opponent, focus, places, stall, pad)
 	if me["ready"] and round_hint.is_empty():
 		var rank_hint: String = _fair_rank_hint(me, ranks, focus)
 		if rank_hint != "":
@@ -584,7 +617,8 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 		rows.append(_info(Tr.s("%s · победы %d–%d") % [results[me["result"]], me["wins"], me["losses"]]))
 	rows.append(_action(Tr.s("Сменить"), Tr.s("Сегодня — %s. Завтра — %s.") % [focus[me["focus"]], focus[me["next"]]],
 			Fair.Act.FOCUS, (int(me["next"]) + 1) % 3))
-	if int(me["focus"]) == 0 and int(cash[0]) < Fair.INCOME_CAP:
+	if int(me["focus"]) == 0 and int(cash[0]) < Fair.INCOME_CAP \
+			and (round_hint.is_empty() or int(opponent.get("count", 0)) == 0):
 		rows.append(_rivalry_route(places))
 	if phase < Fair.Phase.READY and not me["traded"]:
 		rows.append(_action(Tr.s("Обменять"), Tr.s("2 пшеницы на яблоко у ярмарки · раз за смену"), Fair.Act.TRADE))

@@ -7,6 +7,9 @@ enum RaidMode { SAFE, QUEUED, ON }
 enum Phase { FREE, SENT, OFFER, READY, PLAY }
 enum Result { NONE, WON, LOST, DRAW, PEACE }
 const LANES := ["fish", "stall", "mail", "pay"]
+const POND_LANE := 0b001
+const STALL_LANE := 0b010
+const ALL_LANES := 0b111
 const WINDOW := 3
 const INCOME_CAP := 6
 const POINTS_PER_FISH := 3
@@ -111,8 +114,9 @@ static func shift_goal(history: Array, rival_rating: int) -> int:
 
 
 ## Минимальный план дополнительных выплат по трём делам при уже известных зарплатах.
-## Пустой список — не успеть за эту смену; три нуля — выплаты уже достаточны.
-static func catchup_plan(cash: Array, focus: int, shift_points: int) -> Array:
+## Маска ограничивает только будущие выплаты. Уже полученные деньги остаются в зачёте.
+## Пустой список — не хватит выплат в рамках маски; три нуля — выплаты уже достаточны.
+static func catchup_plan(cash: Array, focus: int, shift_points: int, lane_mask: int = ALL_LANES) -> Array:
 	if points(cash, focus) >= shift_points:
 		return [0, 0, 0]
 	var capacity: Array = []
@@ -120,16 +124,17 @@ static func catchup_plan(cash: Array, focus: int, shift_points: int) -> Array:
 	for lane in 3:
 		var counted: int = mini(INCOME_CAP, int(cash[lane]))
 		counted_surplus += counted
-		capacity.append(INCOME_CAP - counted)
+		capacity.append(INCOME_CAP - counted if lane_mask & (1 << lane) else 0)
 	var plain: int = ceili(float(shift_points) / POINTS_PER_FISH) - counted_surplus
 	var focus_fish: int = maxi(0, FOCUS_MIN - int(cash[focus]))
 	var with_bonus: int = maxi(1, ceili(float(shift_points - FOCUS_POINTS) / POINTS_PER_FISH)) - counted_surplus
 	with_bonus = maxi(focus_fish, with_bonus)
-	var best: int = mini(plain, with_bonus)
+	var use_bonus: bool = focus_fish <= int(capacity[focus]) and with_bonus <= plain
+	var best: int = with_bonus if use_bonus else plain
 	if best > _total(capacity):
 		return []
 	var plan := [0, 0, 0]
-	if best == with_bonus:
+	if use_bonus:
 		plan[focus] = focus_fish
 	var left: int = best - int(plan[focus])
 	# Сначала выбранное дело, затем уже приносящее больше. Не расширяем все цепочки сразу.
@@ -145,15 +150,17 @@ static func catchup_plan(cash: Array, focus: int, shift_points: int) -> Array:
 
 ## Наименьшая прибавка, чтобы выиграть у очков и выполненного дела прошлой смены.
 ## Если прибавки равны, лучше выиграть по очкам и не зависеть от выбора соперника.
-static func round_plan(cash: Array, focus: int, rival_points: int, rival_focus: int) -> Dictionary:
-	var strict: Array = catchup_plan(cash, focus, rival_points + 1)
+static func round_plan(cash: Array, focus: int, rival_points: int, rival_focus: int, lane_mask: int = ALL_LANES) -> Dictionary:
+	var strict: Array = catchup_plan(cash, focus, rival_points + 1, lane_mask)
 	if compare(rival_points, rival_points, focus, rival_focus) != 1:
 		return {"added": strict, "tie": false}
 	var missing_bonus: int = maxi(0, FOCUS_MIN - int(cash[focus]))
+	if missing_bonus > 0 and not (lane_mask & (1 << focus)):
+		return {"added": strict, "tie": false}
 	var with_bonus: Array = cash.duplicate()
 	with_bonus[focus] += missing_bonus
 	# Для тай-брейка нужны и выручка выбранного дела, и положительная прибыль в зачёте.
-	var tie: Array = catchup_plan(with_bonus, focus, maxi(rival_points, FOCUS_POINTS + POINTS_PER_FISH))
+	var tie: Array = catchup_plan(with_bonus, focus, maxi(rival_points, FOCUS_POINTS + POINTS_PER_FISH), lane_mask)
 	if not tie.is_empty():
 		tie[focus] += missing_bonus
 		if strict.is_empty() or _total(tie) < _total(strict):
