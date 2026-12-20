@@ -7,7 +7,9 @@ extends SceneTree
 ##     --script res://tools/chronicle_shot.gd -- --seed=31337 --world=res://worlds/rubber_forest.json
 ## Ключи: --out=путь — кадр в другой файл (окно другого размера — экран телефона);
 ## --touch — раскладка под палец; --chest — вместо страницы «Мир» окно сундука соседа
-## (docs/img/shots/neighbour_chest.png, § 21: сундук закрыт — «Забрать своё»).
+## (docs/img/shots/neighbour_chest.png, § 21: сундук закрыт — «Забрать своё»). То же окно на
+## телефоне лёжа — docs/img/shots/neighbour_chest_phone.png: --resolution 1600x720 и ключи
+## --chest --touch --out=res://docs/img/shots/neighbour_chest_phone.png.
 ##
 ## Записи — придуманные: так выглядит хроника мира, в котором неделю играли трое; сосед
 ## поставлен ждать резину и стекло. Классы с автозагрузками в --script заранее не

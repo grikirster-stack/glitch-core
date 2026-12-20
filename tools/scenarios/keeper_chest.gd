@@ -23,6 +23,9 @@ extends ScenarioBase
 ##    своей же постройки сундук отдаёт; рабочее место игрока рядом с ним не работает — добыча
 ##    в него не ляжет; кабинка канатки и склад котолёта его не видят; тени его не ломают;
 ##  * сохранение помнит счёт; клиентам он не идёт;
+##  * окно на трёх экранах (ПК, телефон лёжа и стоя): подписи кнопок «Забрать своё» и метки базы
+##    не обрезаны «…» — где полная не входит, стоит короткая; длинный список своего кончается
+##    одной точкой («… и ещё 4 шт.»);
 ##  * в мастерской замка нет.
 
 const FILE: String = "res://worlds/keeper_glade.json"
@@ -62,6 +65,7 @@ func run() -> void:
 	await _block_back()
 	await _takers()
 	await _saving()
+	await _screens()
 	_creative()
 	_restore(plain_hash)
 	clear_input()
@@ -466,6 +470,82 @@ func _saving() -> void:
 	panel.close()
 	ok("и «Забрать своё» возвращает их", back == 6 and _post.mine_of(player).is_empty(), "вернулось %d" % back)
 	_strip(IDs.I.FLOWER)
+
+
+# ------------------------------------------------------------------ ОКНО НА ТЕЛЕФОНЕ
+
+## Экраны: холст, палец ли, имя, что на кнопке «Забрать своё» и что на кнопке метки базы.
+const SCREENS: Array = [
+	[Vector2(1280, 720), false, "ПК", "Забрать своё", "Сундук соседа меткой не становится"],
+	[Vector2(1600, 720), true, "телефон лёжа", "Забрать своё", "Меткой не станет"],
+	[Vector2(1280, 2844), true, "телефон стоя", "", ""],
+]
+
+
+## Агентский прогон окна на «телефоне» (#908, декабрь 2026): в шапке окна лёжа кнопка метки
+## обрывалась — «Сундук соседа меткой не ста…», а кнопка «Забрать своё» называлась «Своё», хотя
+## места в ней на всю подпись; длинный список своего кончался двумя точками — «и ещё 2 шт..».
+func _screens() -> void:
+	var panel: InventoryPanel = UI.panel
+	var touch0: bool = UI.touch_on
+	var bad: PackedStringArray = PackedStringArray()
+	var seen: PackedStringArray = PackedStringArray()
+	for screen in SCREENS:
+		UI.touch_on = bool(screen[1])
+		UI.force_canvas = screen[0]
+		panel.open_chest(player, _box)
+		panel.mouse_pos = Vector2(-1, -1)
+		panel.text_audit = []
+		panel.queue_redraw()
+		await runner.get_tree().process_frame
+		await runner.get_tree().process_frame
+		var entries: Array = panel.text_audit
+		panel.text_audit = null
+		var take: Dictionary = _label_in(entries, panel._take_all_rect())
+		var mark: Dictionary = _label_in(entries, panel._mark_rect())
+		seen.append("%s: «%s», «%s»" % [screen[2], take.get("text", "—"), mark.get("text", "—")])
+		for e in [take, mark]:
+			if e.is_empty() or String(e["text"]) != String(e["full"]) or String(e["text"]).contains("…"):
+				bad.append("%s: «%s» из «%s»" % [screen[2], e.get("text", "нет подписи"), e.get("full", "")])
+		if String(screen[3]) != "" and (String(take.get("text", "")) != String(screen[3])
+				or String(mark.get("text", "")) != String(screen[4])):
+			bad.append("%s: ждали «%s» и «%s»" % [screen[2], screen[3], screen[4]])
+	# Сундук лагеря в шапке окна телефона лёжа — та же беда и то же лекарство.
+	var camp = World.machines.get(World.camp_chest_cell)
+	var camp_label: Dictionary = {}
+	if camp is Chest:
+		UI.touch_on = true
+		UI.force_canvas = Vector2(1600, 720)
+		panel.open_chest(player, camp)
+		panel.mouse_pos = Vector2(-1, -1)
+		panel.text_audit = []
+		panel.queue_redraw()
+		await runner.get_tree().process_frame
+		await runner.get_tree().process_frame
+		camp_label = _label_in(panel.text_audit, panel._mark_rect())
+		panel.text_audit = null
+	panel.close()
+	UI.force_canvas = Vector2.ZERO
+	UI.touch_on = touch0
+	ok("окно на ПК и телефоне: «Забрать своё» и кнопка метки не обрезаны, лёжа — «Забрать своё» целиком",
+			bad.is_empty(), " | ".join(seen) + ((" ‖ " + " | ".join(bad)) if not bad.is_empty() else ""))
+	ok("сундук лагеря на телефоне лёжа: на кнопке метки — «Меткой не станет», без «…»",
+			String(camp_label.get("text", "")) == "Меткой не станет" and String(camp_label.get("full", "")) == "Меткой не станет",
+			"«%s»" % camp_label.get("text", "сундука лагеря нет"))
+	var many: Dictionary = {}
+	for id in [IDs.I.STONE, IDs.I.LOG, IDs.I.COAL, IDs.I.GLASS, IDs.I.SAND]:
+		many[id] = 2
+	var said: String = Tr.shown(Tr.pack("Твоё из сундука соседа: %s.", [KeeperPost.list_pack(many)]))
+	ok("длинный список своего кончается одной точкой", said.ends_with(" и ещё %d шт." % (2 * (many.size() - KeeperPost.MINE_SHOWN)))
+			and not said.contains(".."), said)
+
+
+## Подпись, нарисованная в рамке box (запись text_audit), или {}.
+func _label_in(entries: Array, box: Rect2) -> Dictionary:
+	for e in entries:
+		if box.has_area() and (e["box"] as Rect2).is_equal_approx(box):
+			return e
+	return {}
 
 
 # ------------------------------------------------------------------ МАСТЕРСКАЯ

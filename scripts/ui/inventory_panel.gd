@@ -1499,6 +1499,24 @@ func _mark_label() -> String:
 	return tr("Сделать меткой базы")
 
 
+## Подпись кнопки метки, какой она входит в кнопку. В шапке окна телефона лёжа (MARK_W) причина
+## целиком не помещается и обрывалась: «Сундук соседа меткой не ста…». Там — её короткая форма,
+## а полная остаётся подсказкой по тапу (_tip, «mark»).
+func _mark_shown() -> String:
+	var full: String = _mark_label()
+	if _mark_camp() or _neighbour() != null:
+		return _btn_label(_mark_rect(), full, tr("Меткой не станет"))
+	if _mark_foreign() and not _mark_here():
+		return _btn_label(_mark_rect(), full, tr("Метку ставит хозяин"))
+	return full
+
+
+## Подпись label кнопки r — или короткая short, если полная в кнопку не входит: обрезанная с
+## «…» подпись хуже короткой.
+func _btn_label(r: Rect2, label: String, short: String) -> String:
+	return label if not r.has_area() or _w(label, UI.FONT["small"]) <= r.size.x - 8.0 else short
+
+
 ## Кнопка жива только у своего сундука, который ещё не метка.
 func _mark_enabled() -> bool:
 	return chest != null and not _mark_here() and not _mark_foreign() and not _mark_camp() and _neighbour() == null
@@ -1618,11 +1636,13 @@ func _draw_chest(origin: Vector2) -> void:
 	var mine: bool = _neighbour() != null
 	var take_label: String = tr("Забрать") if short else tr("Забрать всё")
 	if mine:
-		take_label = tr("Своё") if short else tr("Забрать своё")
+		# «Своё» — только там, где полная подпись в кнопку не входит: на телефоне лёжа кнопка
+		# широкая, и «Забрать своё» ребёнку понятнее одного слова.
+		take_label = _btn_label(_take_all_rect(), tr("Забрать своё"), tr("Своё"))
 	_button(_take_all_rect(), take_label, has_chest and (mine or not locked))
 	_button(_put_all_rect(), tr("Сложить") if short else tr("Сложить всё"), has_pack)
 	if _mark_rect().has_area():
-		_button(_mark_rect(), _mark_label(), _mark_enabled())
+		_button(_mark_rect(), _mark_shown(), _mark_enabled())
 	if _stash_rect().has_area():
 		_draw_stash(_stash_rect())
 	if UI.touch_on:
@@ -2451,6 +2471,10 @@ func _tooltip_for(t: Dictionary) -> Array:
 				out.append(_line(tr("Переложить всё из сундука в инвентарь (что влезет)."), C_TEXT))
 		"put_all":
 			out.append(_line(tr("Переложить весь рюкзак в сундук. Хотбар (верхний ряд) остаётся при тебе."), C_TEXT))
+		"mark":
+			# Причина целиком — там, где на кнопке её короткая форма (шапка окна телефона).
+			if _mark_shown() != _mark_label():
+				out.append(_line(_mark_label(), C_TEXT))
 		"stash":
 			if chest is Chest and (chest as Chest).stash:
 				out.append(_line(tr("Замочек висит: работники, прилавок и ракета этот сундук не трогают — ни берут, ни кладут."), C_TEXT))

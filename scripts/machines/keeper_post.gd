@@ -1966,7 +1966,9 @@ static func list_pack(items: Dictionary) -> String:
 		else:
 			rest += int(rows[i][1])
 	var line: String = Tr.join(parts)
-	return line if rest <= 0 else Tr.pack("%s и ещё %d шт.", [line, rest])
+	# Без точки после «шт»: список всегда стоит перед точкой своей фразы («…: %s.») — с ней
+	# выходило «и ещё 2 шт..».
+	return line if rest <= 0 else Tr.pack("%s и ещё %d шт", [line, rest])
 
 
 ## Что сказать герою, который открыл его сундук: взять нельзя — или что тут лежит его. Ключ или
