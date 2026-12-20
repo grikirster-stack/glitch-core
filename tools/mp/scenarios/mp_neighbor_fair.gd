@@ -1,14 +1,14 @@
 extends "res://tools/mp/scenarios/mp_coop_base.gd"
 
 const Fair = preload("res://scripts/world/neighbor_fair.gd")
-const LOAD_WAIT: float = 145.0
+const JOIN_WAIT: float = 180.0
+const LOAD_WAIT: float = 40.0
 
 
 func run_host() -> void:
-	if not await barrier("loaded", clients, LOAD_WAIT):
+	if not await _guest_ready("хост и гость вошли", "loaded"):
 		finish()
 		return
-	ok("хост и гость вошли", Net.peers.size() == 1 + clients)
 	var synced: bool = await wait_proxies(1, 15.0)
 	ok("прокси гостя готов", synced)
 	if not synced:
@@ -85,8 +85,7 @@ func run_host() -> void:
 	ok("отказ не записывает мир или поражение", Game.fair.view(player)["phase"] == Fair.Phase.FREE
 			and Game.fair.view(player)["result"] == Fair.Result.NONE and Game.fair.view(guest)["flags"] == 1)
 	await _alarm_and_raid(guest, other)
-	# Пока гость грузит мир, он ещё не обязательно в Net.peers. Ждём именно его барьер.
-	if not await barrier("returned", 1, LOAD_WAIT):
+	if not await _guest_ready("гость снова на связи", "returned"):
 		finish()
 		return
 	ok("вернулся тот же игрок", await wait_proxies(1, 15.0))
@@ -95,6 +94,15 @@ func run_host() -> void:
 	ok("выход гостя снимает вражду", Game.fair.view(player)["phase"] == Fair.Phase.FREE
 			and Game.fair.view(player)["rows"].size() == 3)
 	finish()
+
+
+## Рукопожатие и применение снимка проверяются раздельно: первый запуск бывает долгим.
+func _guest_ready(label: String, phase: String) -> bool:
+	var joined: bool = await wait_players(1 + clients, JOIN_WAIT)
+	ok(label, joined)
+	if not joined:
+		return false
+	return await barrier(phase, clients, LOAD_WAIT)
 
 
 func _next_day(skipped: bool = false) -> void:
@@ -383,6 +391,13 @@ func _accept_raid_risk_on_phone() -> void:
 
 
 func run_client(_i: int) -> void:
+	# Сценарий запускается после рукопожатия, раньше применения серверного снимка.
+	var loaded: bool = await wait_until(func() -> bool:
+		return Game.net_world != null and Game.net_world.is_joined, LOAD_WAIT)
+	ok("клиент применил снимок мира хоста", loaded)
+	if not loaded:
+		finish()
+		return
 	if is_rejoin():
 		await _return_to_farm()
 		return
