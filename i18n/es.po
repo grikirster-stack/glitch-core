@@ -17544,6 +17544,14 @@ msgid "Тап по сундуку — открыть"
 msgstr "Toca un cofre — abrirlo"
 
 #: scripts/ui/hud.gd
+msgid "Тап — бросить звёздочку · целься во врага"
+msgstr "Toca — lanzar la estrella · apunta al enemigo"
+
+#: scripts/ui/hud.gd
+msgid "Тап — бросок"
+msgstr "Toca — lanzar"
+
+#: scripts/ui/hud.gd
 msgid "Тап — копать"
 msgstr "Toca — cavar"
 
@@ -17620,12 +17628,8 @@ msgid "Тапни снег — сменить форму · горка, полу
 msgstr "Toca la nieve — cambiar su forma · rampa, losa"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — бросить звёздочку · в сторону врага"
-msgstr "Toca — lanzar la estrella · hacia un enemigo"
-
-#: scripts/ui/hud.gd
-msgid "Тапни — бросить мяч дугой: целься прямо в кольцо"
-msgstr "Toca — lanzar en arco: apunta justo al aro"
+msgid "Тапни — бросить мяч · целься в кольцо"
+msgstr "Toca — lanzar el balón · apunta al aro"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — бросить мячик"

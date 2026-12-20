@@ -17544,6 +17544,14 @@ msgid "Тап по сундуку — открыть"
 msgstr "Sandığa dokun — aç"
 
 #: scripts/ui/hud.gd
+msgid "Тап — бросить звёздочку · целься во врага"
+msgstr "Dokun — yıldızı fırlat · düşmana nişan al"
+
+#: scripts/ui/hud.gd
+msgid "Тап — бросок"
+msgstr "Dokun — at"
+
+#: scripts/ui/hud.gd
 msgid "Тап — копать"
 msgstr "Dokun — kaz"
 
@@ -17620,12 +17628,8 @@ msgid "Тапни снег — сменить форму · горка, полу
 msgstr "Kara dokun — şeklini değiştir · rampa, yarım blok"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — бросить звёздочку · в сторону врага"
-msgstr "Dokun — yıldızı fırlat · düşmana doğru"
-
-#: scripts/ui/hud.gd
-msgid "Тапни — бросить мяч дугой: целься прямо в кольцо"
-msgstr "Dokun — kavisli at: tam potaya nişan al"
+msgid "Тапни — бросить мяч · целься в кольцо"
+msgstr "Dokun — şut çek · potayı hedefle"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — бросить мячик"
