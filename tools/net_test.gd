@@ -1097,7 +1097,7 @@ func _server_rules() -> bool:
 	back.apply_net_state(box.net_state())
 	ok("ничей сундук по сети остаётся ничьим", int(back.owner_uid) == -1 and back.owned_by(big))
 	# Пуст ли сундук — в резервном байте базы: клиент знает это, не открывая сундук
-	# (кнопка «Забрать» у ящика запроса с грузом). Длина записи прежняя — PROTO тот же.
+	# (кнопка «Забрать» у ящика червя с грузом). Длина записи прежняя — PROTO тот же.
 	ok("пустой сундук по сети: запись прежней длины (6 Б), байт № 2 — «пуст»", wire.size() == 6
 			and int(box.net_state()[2]) == int(chest_script.FILL_EMPTY) and int(back.net_fill) == int(chest_script.FILL_EMPTY),
 			"%d Б, байт %d" % [wire.size(), int(box.net_state()[2])])

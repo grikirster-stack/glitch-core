@@ -100,7 +100,7 @@ func _setup() -> void:
 	_put("RequestBox", BOX_DX)
 	_home().adopt(player, 0)
 	_who = _home().worm_name()
-	ok("стенд: нора с червём, кормушка, ящик запроса на уголь", _home().has_worm and _home().linked_feeder() == _feeder()
+	ok("стенд: нора с червём, кормушка, ящик червя на уголь", _home().has_worm and _home().linked_feeder() == _feeder()
 			and _home().linked_box() == _box() and _box().wanted() == IDs.I.COAL
 			and AwayFarm.pets_of_world().size() == 1, _who)
 

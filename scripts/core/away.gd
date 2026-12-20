@@ -311,7 +311,7 @@ static func farm_lines(farm: Dictionary, dawns: int = 0) -> Array:
 	if shifts > 0:
 		out.append([Tr.s("Котики (%d) отработали смен: %d из %d.") % [int(farm.get("crew", 0)), shifts,
 				maxi(shifts, int(farm.get("crew", 0)) * dawns)], IDs.I.WORK_BASKET])
-	# Черви: сколько рейсов (что принесли — уже в строке про сундуки: ящик запроса — сундук).
+	# Черви: сколько рейсов (что принесли — уже в строке про сундуки: ящик червя — сундук).
 	var worms: Array = farm.get("worms", [])
 	var worm_trips: int = int(farm.get("worm_trips", 0))
 	if worm_trips > 0:
@@ -332,7 +332,7 @@ static func farm_lines(farm: Dictionary, dawns: int = 0) -> Array:
 			break
 	for w in worms:
 		if int(w["why"]) == WormBurrow.Why.BOX_FULL:
-			out.append([Tr.s("Ящик запроса полон — разгрузи его."), IDs.I.REQUEST_BOX])
+			out.append([Tr.s("Ящик червя полон — разгрузи его."), IDs.I.REQUEST_BOX])
 			break
 	for w in worms:
 		if bool(w["grew"]):

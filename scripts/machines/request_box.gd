@@ -1,6 +1,6 @@
 class_name RequestBox
 extends Chest
-## Ящик запроса (docs/worms.md): сундук, в который червь из норы рядом носит груз. Что
+## Ящик червя (docs/worms.md): сундук, в который червь из норы рядом носит груз. Что
 ## носить, выбирают в окне ящика (E): под ячейками с грузом — ряд «что носить» со всеми видами
 ## груза (WormPets.CARGO): уголь, медная руда, камень, глина, песок, железная руда (червю
 ## нужен Каменный зуб), кристалл и сера (Кристальный бур). Выбрано несколько — червь носит их по
@@ -306,7 +306,7 @@ func missing_gear() -> int:
 
 
 ## Подсказка HUD у ящика (вместо «открыть сундук»). Короткая: вместе с « · [X] — забрать»
-## прежняя («открыть ящик запроса · ПКМ — что носить: …») в плашку не влезала и обрывалась.
+## прежняя («открыть ящик червя · ПКМ — что носить: …») в плашку не влезала и обрывалась.
 ## Образец не по зубам — так и сказано, и как его сменить.
 func chest_hint() -> String:
 	var need: int = missing_gear()
@@ -321,7 +321,7 @@ func chest_hint() -> String:
 ## выбирают в окне ящика, тапом по ряду «что носить».
 func touch_hint() -> String:
 	var more: int = ask_count() - 1
-	return tr("[E] — ящик запроса: выбери груз в окне. Сейчас: %s%s") % [Tr.lower(Tr.s(DB.item_name(wanted()))),
+	return tr("[E] — ящик червя: выбери груз в окне. Сейчас: %s%s") % [Tr.lower(Tr.s(DB.item_name(wanted()))),
 			(tr(" и ещё %d") % more) if more > 0 else ""]
 
 
@@ -342,8 +342,8 @@ func turned_note(_hero) -> PackedStringArray:
 		home.gear_told(need)
 		return home.gear_help_lines(need)
 	if home == null:
-		return PackedStringArray([tr("Ящик запроса: %s. Червь из норы рядом будет носить этот груз сюда.") % name])
-	return PackedStringArray([tr("Ящик запроса: %s. %s принесёт за рейс %d.") % [name, home.worm_name(),
+		return PackedStringArray([tr("Ящик червя: %s. Червь из норы рядом будет носить этот груз сюда.") % name])
+	return PackedStringArray([tr("Ящик червя: %s. %s принесёт за рейс %d.") % [name, home.worm_name(),
 			home.load_of(want, false)]])
 
 

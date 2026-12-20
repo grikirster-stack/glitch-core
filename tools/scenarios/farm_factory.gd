@@ -52,7 +52,7 @@ func run() -> void:
 	_read_args()
 	# Стенд мерит хозяйство, а не оборону: мобов, птиц и усталости нет. Сценарий до нас мог
 	# оставить мир «живым» (fire_worm_lava не снимал mobs_in_scenario) — и на CI, где стенд идёт
-	# после всех, дикие черви за две смены сносили ящик запроса: мастера сидели без руды.
+	# после всех, дикие черви за две смены сносили ящик червя: мастера сидели без руды.
 	Game.fish_in_scenario = false
 	Game.mobs_in_scenario = false
 	Game.birds_in_scenario = false
@@ -288,12 +288,12 @@ func _building() -> void:
 	_put("тележка: сад → кормушка", "Cart", 13, 0, 2)
 	_put("сундук сада", "Chest", 14)
 	_put("тележка: сад → этажи", "Cart", 14, 1, 3)
-	# Второй этаж: плавка, ящик запроса, прилавок, почта, печка.
+	# Второй этаж: плавка, ящик червя, прилавок, почта, печка.
 	_bench("верстак: стекло", 4, u1, IDs.I.GLASS)
 	_bench("верстак: медный слиток", 5, u1, IDs.I.COPPER_INGOT)
 	_bench("верстак: железный слиток", 6, u1, IDs.I.IRON_INGOT)
 	_bench("верстак: фонарь", 7, u1, IDs.I.LAMP)
-	_put("ящик запроса", "RequestBox", 8, u1)
+	_put("ящик червя", "RequestBox", 8, u1)
 	_put("тележка: руда → полка", "Cart", 9, u1, 0)
 	_put("ящик: сырьё", "OrderBox", 10, u1)
 	_put("копилка завода", "Pail", HOLE_X, u1)
@@ -401,7 +401,7 @@ func _tune() -> void:
 	for b in Biomes.ORDER:
 		if b != World.biome and int(_args["trust"]) > 0:
 			mail["trust"][String(b)] = int(_args["trust"])
-	var box: RequestBox = _m["ящик запроса"] as RequestBox
+	var box: RequestBox = _m["ящик червя"] as RequestBox
 	box.asks = int(_args["asks"]) & ((1 << WormPets.CARGO.size()) - 1)
 	box.keep = int(_args["keep"])
 	var feeder: WormFeeder = _m["кормушка"] as WormFeeder

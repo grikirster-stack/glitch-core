@@ -1,5 +1,5 @@
 extends ScenarioBase
-## Ручные черви: несколько нор у одного ящика запроса (docs/worms.md; стенд farm_factory,
+## Ручные черви: несколько нор у одного ящика червя (docs/worms.md; стенд farm_factory,
 ## декабрь 2026: «все пять червей ушли за одним грузом — угля на три ящика, песка ни горсти»).
 ##  * один червь носит выбранные грузы по очереди, как раньше;
 ##  * второй червь идёт за другим грузом из выбранных, а не за тем же;
@@ -26,7 +26,7 @@ func run() -> void:
 	var home2: WormBurrow = _place("WormBurrow", 4) as WormBurrow
 	var feeder: WormFeeder = _place("WormFeeder", 5) as WormFeeder
 	var box: RequestBox = _place("RequestBox", 6) as RequestBox
-	ok("две норы, кормушка и ящик запроса стоят рядом", home1 != null and home2 != null and feeder != null and box != null)
+	ok("две норы, кормушка и ящик червя стоят рядом", home1 != null and home2 != null and feeder != null and box != null)
 	if home1 == null or home2 == null or feeder == null or box == null:
 		finish()
 		return

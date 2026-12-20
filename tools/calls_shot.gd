@@ -69,7 +69,7 @@ func _run() -> void:
 		var aim: CanvasItem = hud.get(layer) if hud != null else null
 		if aim != null:
 			aim.visible = false
-	# Хозяйство в двадцати клетках от лагеря: ящик запроса, нора с червём и пустая кормушка,
+	# Хозяйство в двадцати клетках от лагеря: ящик червя, нора с червём и пустая кормушка,
 	# пустая копилка, сундук и корзина с работником. Червь голоден, копилка пуста — зовут двое.
 	var camp: Vector2i = world.get("beacon_cell")
 	var surface: PackedInt32Array = world.get("surface")

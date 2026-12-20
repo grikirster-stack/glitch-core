@@ -619,7 +619,7 @@ func _run() -> void:
 		elif _find == "worm_pet":
 			# Ручной червь (docs/worms.md): четыре норы — малыш дома; второй уровень с Каменным
 			# зубом спит (нора с цветами и фонариком); взрослый с Кристальным буром сыт пирогом
-			# (нора украшена целиком); четвёртый в рейсе. Кормушка, ящик запроса и дикий червь
+			# (нора украшена целиком); четвёртый в рейсе. Кормушка, ящик червя и дикий червь
 			# с двумя сердечками рядом.
 			var sp6: Vector2i = world.world_to_cell(world.get("spawn_point"))
 			var bx6: int = sp6.x + 8
@@ -834,7 +834,7 @@ func _run() -> void:
 			# Хозяйство, этап 8 (docs/workers.md § 3): ящики заказа. Слева мастер делает стекло — в
 			# ящике рядом его три из пяти; справа заказ на слитки набран, мастер стоит: «заказ
 			# выполнен». --find=order_window — окно ящика заказа с рядом «что держать»;
-			# --find=order_worm — окно ящика запроса с числом «сколько держать».
+			# --find=order_worm — окно ящика червя с числом «сколько держать».
 			var sp15: Vector2i = world.world_to_cell(world.get("spawn_point"))
 			var bx15: int = sp15.x + 8
 			var by15: int = int(world.surface[bx15]) - 1
@@ -1096,7 +1096,7 @@ func _run() -> void:
 			player.global_position = world.cell_to_world(Vector2i(bx11 + 5, by11)) + Vector2(0.0, -3.0)
 			target = world.cell_to_world(Vector2i(bx11 + 1, by11 - 3))
 		elif _find == "worm_raid":
-			# Набег (docs/worms.md, этап 4): у ящика запроса жуёт дикий червь, хозяйский спит
+			# Набег (docs/worms.md, этап 4): у ящика червя жуёт дикий червь, хозяйский спит
 			# в норе. С --night — как в игре.
 			var sp7: Vector2i = world.world_to_cell(world.get("spawn_point"))
 			var bx7: int = sp7.x + 8
@@ -1216,7 +1216,7 @@ func _run() -> void:
 			ui.get("panel").call("open", player)
 	if (_find == "order_window" or _find == "order_worm") and ui != null and player != null:
 		# Окно ящика заказа: ячейки с грузом, под ними ряд «что держать» и кнопки числа; окно
-		# ящика запроса — ряд «что носить» и те же кнопки. Без имени класса: в режиме --script
+		# ящика червя — ряд «что носить» и те же кнопки. Без имени класса: в режиме --script
 		# автозагрузок при компиляции ещё нет.
 		for m15 in world.machines.values():
 			var kind15: String = String(m15.get("kind"))

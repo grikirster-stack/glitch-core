@@ -10,7 +10,7 @@ extends SceneTree
 ## с рыбками, сундук, корзина и пенёк с работниками у сада (карточка говорит, что принесли
 ## котики; docs/img/shots/come_back_farm.png); --farms=N — N таких хозяйств в ряд (замер счёта:
 ## время печатается строкой «away_shot: счёт … мс»); --worm — у каждого хозяйства ещё нора с
-## червём, кормушка с восемью яблоками и ящик запроса (docs/img/shots/come_back_worm.png);
+## червём, кормушка с восемью яблоками и ящик червя (docs/img/shots/come_back_worm.png);
 ## --light — слева от лагеря два ростка света под горелками: одной угля хватит на цветок, другой —
 ## нет (карточка говорит про цветок и про росток без луча; docs/img/shots/come_back_light.png);
 ## --calls — зов на телефон ещё не включали (PhoneCalls в сухом режиме, свой файл профиля): червь
@@ -152,7 +152,7 @@ func _farm(world: Node, game: Node, player: Node2D, x0: int, worm: bool = false)
 	var surface: PackedInt32Array = world.get("surface")
 	var base: GDScript = load("res://scripts/machines/machine_base.gd")
 	var kinds: Array = ["Pail", "Chest", "Basket", "Lumber"]
-	# С червём: слева от копилки — ящик запроса, нора и кормушка с восемью яблоками.
+	# С червём: слева от копилки — ящик червя, нора и кормушка с восемью яблоками.
 	var first: int = 0
 	if worm:
 		kinds = ["RequestBox", "WormBurrow", "WormFeeder"] + kinds

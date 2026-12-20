@@ -65,7 +65,7 @@
 | Ива, Тиша | Willow, Hush | котики-почтальоны Снега (Тиша — мальчик: «he»); Уголёк с ними — Sooty; голос глав — Бабушка Мурлыка: «МУРЛЫКА» — «GRANNY PURR», к игроку она обращается «little one» |
 | итог главы | CHAPTER 1 COMPLETE, CHAPTER FAILED | «Глава 1 «…»» — «Chapter 1 “…”», «дальше — «…»» — «next — “…”»; звёзды — «completed», «no rests», «faster than 12:00» |
 | слова клавиатуры в подсказке | hold W, Open the backpack (Tab), Pulse (Q), Click on it, Right-click the mirror, Plant a seed (right click) | на телефоне их меняет `HUD.touch_words` по переводу пары (`TOUCH_NOTE_WORDS`): в переводе подсказки левая часть пары стоит слово в слово — иначе телефон покажет клавишу |
-| ящик запроса, ящик заказа, кошелёк, казна | request box, order box, purse, bank | ряды окна: «что носить» — “what to bring”, «что держать» — “what to keep” |
+| ящик червя, ящик заказа, кошелёк, казна | worm box, order box, purse, bank | ряды окна: «что носить» — “what to bring”, «что держать» — “what to keep” |
 | покупатель, терпение, сердечко, звёзды хозяйства | shopper, patience, heart, farm stars | прилавок днём; «серия» — «streak»: «Серия 6: рыбок вдвое больше» — «Streak 6: twice as many fish», «в полтора раза» — «1.5 times as many»; «просят: Уголь × 5» — «they want: Coal × 5», «отдать» — «give»; «Завтра спросят: …» — «Tomorrow they'll want: …»; «Звёзд 2 из 5, до следующей — 7 сердечек» — «Stars 2 of 5, next one in 7 hearts»; прилавок ничей — «nobody's stall»; вывеска проката — RENTAL |
 | носик, пунктир | nozzle, dots | у горелки, смесителя и раздатчика: «пунктир покажет путь луча» — «dots show the beam» |
 | купол-щит, рой | dome shield, swarm | что делает маяк голубым и пурпурным лучом |
@@ -112,7 +112,7 @@
 | ЛКМ, ПКМ, наведи, тап | Click, Right click, hover, tap | строки управления окна: «ЛКМ — взять/положить» — «Click — take/put», «Shift+ЛКМ» — «Shift+click», «колесо мыши — листать» — «mouse wheel — scroll» |
 | метка базы, тайник руины, станок | base marker, ruin stash, workbench | «Это метка базы» — «It's the base marker» |
 | разделы рецептов | All, Basics, Beams, Logic, Farm, Worm, Resort, Raw | Всё, Основа, Лучи, Логика, Хозяйство, Червь, Курорт, Сырьё (только в мастерской) |
-| груз червя, образец заказа | cargo, order sample | «без предела» — «no limit», «до 20 каждого» — «up to 20 each»; ответ ящика запроса начинается с «The worm brings», ящика заказа — с «Order»: по этому началу окно узнаёт удачу |
+| груз червя, образец заказа | cargo, order sample | «без предела» — «no limit», «до 20 каждого» — «up to 20 each»; ответ ящика червя начинается с «The worm brings», ящика заказа — с «Order»: по этому началу окно узнаёт удачу |
 | Свободная игра | Free Play | |
 | Главы, глава | Chapters, chapter | |
 | Вместе по сети | Play Together | |
@@ -237,7 +237,7 @@ flowers at the entrance, фонарик — lantern, флажок — flag, та
 | смена; забег; хост | día; partida; anfitrión | |
 | жители; ратуша; поручение города | habitantes; ayuntamiento; encargo | |
 | копилка, прилавок, прокат, канатка | alcancía, puesto, alquiler, teleférico | |
-| ящик заказа; ящик запроса | caja de pedidos; caja de encargos | |
+| ящик заказа; ящик червя | caja de pedidos; caja del gusano | |
 | нора, кормушка, лакомство, рейс | madriguera, comedero, golosina, viaje | червь — gusano |
 | хотбар; рюкзак; сундук | barra rápida; mochila; cofre | |
 | ателье; нашивка; нитка света | Costurero; parche; hilo de luz | |
@@ -300,7 +300,7 @@ solo arranque». В кнопки «tarjetas» и «cualquiera» не входя�
 | смена; забег; хост | dia; partida; anfitrião | |
 | жители; ратуша; поручение города; задание жителя | moradores; prefeitura; missão; tarefa | |
 | копилка, прилавок, прокат, канатка | cofrinho, barraca, aluguel, teleférico | |
-| ящик заказа; ящик запроса | caixa de pedidos; caixa de encomendas | |
+| ящик заказа; ящик червя | caixa de pedidos; caixa da minhoca | |
 | нора, кормушка, лакомство, рейс | toca, comedouro, petisco, viagem | червь — minhoca |
 | хотбар; рюкзак; сундук; клетка | barra rápida; mochila; baú; quadrado | |
 | ателье; нашивка; нитка света; нитки | Ateliê; emblema; fio de luz; linha | |
@@ -360,7 +360,7 @@ vez só». В кнопки «cartões» и «qualquer um» не входят: к
 | смена; забег; хост | hari; permainan; tuan rumah | |
 | жители; ратуша; поручение города; задание жителя | warga; balai kota; misi; tugas | |
 | копилка, прилавок, прокат, канатка | celengan, lapak, penyewaan, kereta gantung | опора — tiang, трос — kabel |
-| ящик заказа; ящик запроса | kotak pesanan; kotak permintaan | |
+| ящик заказа; ящик червя | kotak pesanan; kotak cacing | |
 | нора, кормушка, лакомство, рейс | liang, tempat makan, camilan, perjalanan | червь — cacing |
 | хотбар; рюкзак; сундук; клетка | bilah cepat; ransel; peti; petak | |
 | ателье; нашивка; нитка света | butik; lencana; benang cahaya | |
@@ -395,7 +395,7 @@ dari konsol», «peti kosong». Хвост плашки ПК — « · [X] — a
   noktasında», «{тоннель} tarafına», «“%s” dünyasına», «{имя_т} ile». К названию из каталога —
   можно, через апостроф: «Lav Diyarı'nda», «Kedi Şehri'nin».
 - Две пары «i»: i — İ и ı — I. Регистр показанного текста код меняет через `Tr.upper`, `Tr.lower`
-  и `Tr.cap`, не через `to_upper()` и `to_lower()`: «istek kutusu» — «İSTEK KUTUSU», «Işık zinciri»
+  и `Tr.cap`, не через `to_upper()` и `to_lower()`: «sipariş kutusu» — «SİPARİŞ KUTUSU», «Işık zinciri»
   посреди фразы — «ışık zinciri».
 - Кавычки — “…”; дробь — с запятой: «1,5»; процент — знаком перед числом: «%35» (в строке с
   подстановкой — «%%%d»: «Yazı boyutu: %%%d» на кнопке «Размер надписей»); секунды — «sn», минуты —
@@ -428,7 +428,7 @@ dari konsol», «peti kosong». Хвост плашки ПК — « · [X] — a
 | смена; забег; хост | gün; oyun; ev sahibi | |
 | жители; горожане; ратуша; поручение | sakinler; kasabalılar; belediye binası; görev | |
 | копилка, прилавок, прокат, канатка | kumbara, tezgâh, kiralama, teleferik | опора — direk, трос — halat |
-| ящик заказа; ящик запроса | sipariş kutusu; istek kutusu | |
+| ящик заказа; ящик червя | sipariş kutusu; solucan kutusu | |
 | нора, кормушка, лакомство, рейс | yuva, yemlik, atıştırmalık, sefer | червь — solucan |
 | хотбар; рюкзак; сундук; клетка | hızlı sıra; çanta; sandık; kare | |
 | ателье; нашивка; нитка света | Terzihane; arma; ışık ipliği | |

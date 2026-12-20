@@ -1,6 +1,6 @@
 extends SceneTree
 ## Кадр «что с чем связано» (ADR-007, этап 0, #1288; docs/workers.md): курсор на верстаке — рамка
-## «рядом» (шесть клеток), голубые стрелки от сундука и ящика запроса к верстаку (отсюда мастер
+## «рядом» (шесть клеток), голубые стрелки от сундука и ящика червя к верстаку (отсюда мастер
 ## берёт), рыжая — от верстака к сундуку (сюда кладёт). Второй сундук стоит в восьми клетках, за
 ## рамкой: мастер его не видит — docs/img/shots/farm_links.png.
 ##
@@ -72,7 +72,7 @@ func _run() -> void:
 	player.global_position = Vector2(float((mid - 7) * int(world.TILE)) + 8.0, float(row * int(world.TILE)) - 11.0)
 	player.set("vel", Vector2.ZERO)
 	player.set("facing", 1)
-	# Ящик запроса · верстак · сундук рядом · … · сундук в восьми клетках от верстака.
+	# Ящик червя · верстак · сундук рядом · … · сундук в восьми клетках от верстака.
 	var base: GDScript = load("res://scripts/machines/machine_base.gd")
 	var stand: int = row - 1
 	var cells: Dictionary = {"RequestBox": Vector2i(mid - 4, stand), "Bench": Vector2i(mid - 2, stand),

@@ -19,7 +19,7 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##    предмета идёт без замка, гостю — с замком (#969);
 ##  * хозяйство ушедшей работает на неё: её раздатчик бросает уголь из её сундука — он лежит
 ##    рядом с Борисом и ждёт Аню: в лапы не идёт, запись предмета несёт замок, в ленте —
-##    почему; что носить червю в её ящик запроса, Борис не меняет — отказ хоста с её ником;
+##    почему; что носить червю в её ящик червя, Борис не меняет — отказ хоста с её ником;
 ##  * сто сорок девятый день: до общего хозяйства день — плашка, окно и отказ называют срок;
 ##  * сто пятьдесят первый день: срок вышел — сундуки и копилка ничьи. В файле мира — когда кого
 ##    видели и чьё хозяйство стало общим; в снимке входа этого нет. Борис берёт уголь, уносит
@@ -198,7 +198,7 @@ func run_host() -> void:
 	await barrier("disp_done", 1)
 
 	# --- Хозяйство ушедшей работает на неё (#969). Её раздатчик (справа от сундука, носиком
-	# вправо — туда, где стоит Борис) бросает уголь из её сундука: вещь ждёт Аню. И ящик запроса
+	# вправо — туда, где стоит Борис) бросает уголь из её сундука: вещь ждёт Аню. И ящик червя
 	# над площадкой: что носить червю, гость не меняет.
 	var own_c: Vector2i = full_c + Vector2i(1, 0)
 	var box_c: Vector2i = at + Vector2i(0, -2)
@@ -208,7 +208,7 @@ func run_host() -> void:
 	var own: Dispenser = World.machines.get(own_c) as Dispenser
 	var box: RequestBox = World.machines.get(box_c) as RequestBox
 	if own == null or box == null:
-		ok("раздатчик и ящик запроса Ани поставлены", false)
+		ok("раздатчик и ящик червя Ани поставлены", false)
 		finish()
 		return
 	own.placed_by = uid
@@ -225,7 +225,7 @@ func run_host() -> void:
 			and lying.grounded and p1.inv.count_of(IDs.I.COAL) == coal1
 			and lying.global_position.distance_to(p1.global_position) < ItemEntity.MAGNET_DIST,
 			"угля у Бориса %d → %d" % [coal1, p1.inv.count_of(IDs.I.COAL)])
-	ok("хост: ящик запроса Ани носит то же, что она выбрала", box.asks == 1 and box.keep == 0, "носит %d" % box.asks)
+	ok("хост: ящик червя Ани носит то же, что она выбрала", box.asks == 1 and box.keep == 0, "носит %d" % box.asks)
 	# Убрать за собой: дальше сценарий считает уголь в сундуке.
 	if is_instance_valid(lying):
 		lying.queue_free()
@@ -401,10 +401,10 @@ func run_client(i: int) -> void:
 	ok("c1: в ленте — почему", await wait_until(func() -> bool:
 		return notes_with("Эта вещь — из хозяйства котика Аня: она ждёт его, взять её может только он.") >= 1, WAIT),
 			str(notes.slice(-3)))
-	# Ящик запроса Ани: что носить червю, гость не меняет.
+	# Ящик червя Ани: что носить червю, гость не меняет.
 	var own = share_get("own")
 	var box_c: Vector2i = own["box"] if own is Dictionary else Vector2i(-1, -1)
-	ok("c1: ящик запроса Ани заперт — клиент знает это из записи сети", await wait_until(func() -> bool:
+	ok("c1: ящик червя Ани заперт — клиент знает это из записи сети", await wait_until(func() -> bool:
 		var b = World.machines.get(box_c)
 		return b is RequestBox and (b as RequestBox).net_locked, WAIT))
 	var box: RequestBox = World.machines.get(box_c) as RequestBox

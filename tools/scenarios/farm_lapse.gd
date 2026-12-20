@@ -149,7 +149,7 @@ func _lock() -> void:
 	var chest: Chest = World.machines.get(_at(3)) as Chest
 	var empty: Chest = World.machines.get(_at(4)) as Chest
 	var box: Chest = World.machines.get(_at(5)) as Chest
-	ok("хозяйки нет в мире — её сундук, пустой сундук и ящик запроса заперты для Бориса", NetLapse.locked(chest, player)
+	ok("хозяйки нет в мире — её сундук, пустой сундук и ящик червя заперты для Бориса", NetLapse.locked(chest, player)
 			and NetLapse.locked(empty, player) and NetLapse.locked(box, player))
 	ok("запертый пустой сундук не забрать: отказ называет хозяйку", Tr.shown(empty.pickup_denied_for(player))
 			== "Это сундук котика Аня, а его сейчас нет в мире: забрать его нельзя." and not player._can_dismantle(empty),

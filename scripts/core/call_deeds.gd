@@ -162,7 +162,7 @@ static func burns_from(chest: Chest) -> bool:
 	return false
 
 
-## Ячейки сундука как есть — те же стопки и что в них, и куда смотрит этикетка (ящик запроса).
+## Ячейки сундука как есть — те же стопки и что в них, и куда смотрит этикетка (ящик червя).
 static func slots_of(chest: Chest) -> Array:
 	var cells: Array = []
 	for s in chest.slots:

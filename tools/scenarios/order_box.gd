@@ -12,7 +12,7 @@ extends ScenarioBase
 ##  * ночь прерывает работу — припасы возвращаются, обещанное ящику снято;
 ##  * корзина собирает плод по заказу и встаёт, плоды остаются на дереве;
 ##  * тележка везёт в ящик заказа не больше числа, набрано — дальше по прямой или встаёт;
-##  * червь и число в ящике запроса: носит, пока под числом есть место на целый груз; ждёт без
+##  * червь и число в ящике червя: носит, пока под числом есть место на целый груз; ждёт без
 ##    знака «?»; число в окне, в сохранении и по сети;
 ##  * сохранение, запись сети, команды окна от клиента; подсказки и доска хозяйства.
 
@@ -268,7 +268,7 @@ func _window() -> void:
 
 
 ## Четыре экрана: ряд «что держать», подпись между ячейками и кнопками и сами кнопки — в окне
-## и врозь с ячейками ящика, кнопками и рюкзаком. То же — кнопки числа у ящика запроса.
+## и врозь с ячейками ящика, кнопками и рюкзаком. То же — кнопки числа у ящика червя.
 func _screens(panel: InventoryPanel, box: OrderBox) -> void:
 	var touch0: bool = UI.touch_on
 	var worm_box: RequestBox = put_machine("RequestBox", Vector2i(_bx + 6, _row), 0) as RequestBox
@@ -279,7 +279,7 @@ func _screens(panel: InventoryPanel, box: OrderBox) -> void:
 			UI.force_canvas = screen[0]
 			panel.open_chest(player, target)
 			panel._sync()
-			var label: String = "%s, %s" % [String(screen[2]), "ящик заказа" if target == box else "ящик запроса"]
+			var label: String = "%s, %s" % [String(screen[2]), "ящик заказа" if target == box else "ящик червя"]
 			var win: Rect2 = Rect2(panel._panel_pos(), panel._panel_size()).grow(0.5)
 			var others: Array = [panel._take_all_rect(), panel._put_all_rect(), panel._move_rect(), panel._mark_rect(),
 					panel._inspect_rect(), panel._close_rect()]
@@ -319,7 +319,7 @@ func _screens(panel: InventoryPanel, box: OrderBox) -> void:
 	panel.open_chest(player, box)
 	panel._sync()
 	await wait(0.1)
-	ok("четыре экрана: ряд, подпись и кнопки числа — в окне и ни на что не налезают (ящик заказа и ящик запроса)",
+	ok("четыре экрана: ряд, подпись и кнопки числа — в окне и ни на что не налезают (ящик заказа и ящик червя)",
 			fails.is_empty(), "; ".join(PackedStringArray(fails.slice(0, 5))))
 
 
@@ -670,7 +670,7 @@ func _worm() -> void:
 	for k in 8:
 		feeder.receive_item(IDs.I.APPLE, 1)
 	var load: int = home.load_of(IDs.I.COAL, false)
-	ok("новый ящик запроса носит без предела", box.keep == 0 and box.keep_text() == "без предела"
+	ok("новый ящик червя носит без предела", box.keep == 0 and box.keep_text() == "без предела"
 			and box.load_under_keep(IDs.I.COAL, load) == load)
 	var said: String = Tr.shown(box.step_keep(true))
 	ok("«+» — держать угля до 10", box.keep == 10 and said.begins_with("Червь носит: уголь — пока в ящике меньше 10")
@@ -716,7 +716,7 @@ func _worm() -> void:
 	await wait(0.2)
 	box.keep = 10
 	panel._click(panel._num_rect(1).get_center(), false)
-	ok("окно ящика запроса: «+» — до 20, так и сказано", box.keep == 20 and panel.last_feedback.contains("меньше 20"),
+	ok("окно ящика червя: «+» — до 20, так и сказано", box.keep == 20 and panel.last_feedback.contains("меньше 20"),
 			panel.last_feedback)
 	panel._click(panel._num_rect(0).get_center(), false)
 	panel._click(panel._num_rect(0).get_center(), false)

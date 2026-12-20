@@ -3,7 +3,7 @@ extends SceneTree
 ## ADR-018 § 3.5, #969): что видит гость у хозяйства игрока, которого нет в мире сервера.
 ##   docs/img/shots/lapse_owner_world.png — сундук Ани (заперт), её раздатчик и уголь, который
 ##     он бросил: на вещи замочек, в лапы Борису она не идёт; в ленте — почему;
-##   docs/img/shots/lapse_owner_box.png — окно её ящика запроса: ряд «что носить» притушен,
+##   docs/img/shots/lapse_owner_box.png — окно её ящика червя: ряд «что носить» притушен,
 ##     «−» и «+» выключены, нажатие отвечает строкой «настройки менять нельзя».
 ##
 ## Headless не рисует — окно за экраном:
@@ -68,7 +68,7 @@ func _run() -> void:
 		push_error("lapse_owner_shot: героя нет")
 		quit(1)
 		return
-	# Ровный пол у лагеря: сундук Ани, её раздатчик носиком вправо, дальше — её ящик запроса.
+	# Ровный пол у лагеря: сундук Ани, её раздатчик носиком вправо, дальше — её ящик червя.
 	var bx: int = int(world.beacon_cell.x)
 	var row: int = int(world.beacon_cell.y)
 	for x in range(bx + 1, bx + 18):
@@ -126,7 +126,7 @@ func _run() -> void:
 	# вещи — шесть пикселей).
 	var hero_at: Vector2 = player.get_global_transform_with_canvas().origin
 	var world_ok: bool = await _grab("lapse_owner_world.png", Rect2i(int(hero_at.x) - 170, int(hero_at.y) - 66, 240, 100), 3)
-	# Окно запертого ящика запроса: ряд «что носить» выключен, нажатие отвечает строкой.
+	# Окно запертого ящика червя: ряд «что носить» выключен, нажатие отвечает строкой.
 	player.set("test_input", {"keys": {}, "mouse": box.global_position, "mouse_buttons": {}})
 	ui.call("open_chest", box)
 	var panel: Control = ui.get("panel")

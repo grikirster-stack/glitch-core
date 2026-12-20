@@ -3101,7 +3101,7 @@ func _worm_reach(hc: Vector2i, st: Dictionary, script: GDScript) -> Dictionary:
 	return out
 
 
-# --- Набеги диких червей на ящики запроса (docs/worms.md, этап 4): правила — в WormRaids,
+# --- Набеги диких червей на ящики червя (docs/worms.md, этап 4): правила — в WormRaids,
 # здесь только его состояние на забег. Без типа WormRaids: class_name в автозагрузке
 # замыкает загрузку сцены (как у котиков-мобов выше).
 var _raids: RefCounted = null

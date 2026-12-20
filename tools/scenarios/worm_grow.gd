@@ -407,7 +407,7 @@ func _trip(home: WormBurrow) -> bool:
 	return left and back
 
 
-## Образец ящика запроса — предмет id.
+## Образец ящика червя — предмет id.
 func _sample(box: RequestBox, id: int) -> void:
 	for k in WormPets.CARGO.size():
 		if int(WormPets.CARGO[k][0]) == id:

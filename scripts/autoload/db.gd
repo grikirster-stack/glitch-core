@@ -600,7 +600,7 @@ func _build_item_defs() -> void:
 	# запроса — куда он носит груз (сундук с образцом).
 	_add_item_def(IDs.I.WORM_BURROW, "Нора червя", Color("#8A6A50"), "cat_bed", 5, "machine:WormBurrow")
 	_add_item_def(IDs.I.WORM_FEEDER, "Кормушка", Color("#A86E44"), "storage", 5, "machine:WormFeeder")
-	_add_item_def(IDs.I.REQUEST_BOX, "Ящик запроса", Color("#A86E44"), "chest", 5, "machine:RequestBox")
+	_add_item_def(IDs.I.REQUEST_BOX, "Ящик червя", Color("#A86E44"), "chest", 5, "machine:RequestBox")
 	# Этапы 2–4: чешуйку приносит сам червь; зуб и бур надевают на червя (E у норы).
 	_add_item_def(IDs.I.WORM_SCALE, "Чешуйка червя", Color("#C9779E"), "worm_scale", 30, "")
 	_add_item_def(IDs.I.WORM_TOOTH, "Каменный зуб", Color("#9AA0AE"), "worm_tooth", 5, "")

@@ -11,7 +11,7 @@ extends ScenarioBase
 ##  * работает и без хозяина рядом; вторая площадка закрыта, чужую не забрать; снятая и
 ##    поставленная заново не начинает день сначала;
 ##  * сундуков рядом несколько — берёт из всех, ближние первыми: заказ по частям из двух
-##    сундуков, уголь из ящика запроса (груз червя); сундук дальше шести клеток — не её, но
+##    сундуков, уголь из ящика червя (груз червя); сундук дальше шести клеток — не её, но
 ##    доска знает, что товар в хозяйстве есть, и зовёт донести (чужие сундуки и тайники — не в счёт);
 ##  * зелье края (ADR-029 § 20): рецепт мира не найден — зелий не просят; найден — раз в
 ##    MAIL_POTION_EVERY дней первый край дня просит зелья вместо своего товара, строка по E
@@ -364,7 +364,7 @@ func _owners() -> void:
 
 
 ## Сундуков рядом несколько (склад у площадки): почта берёт из всех, ближние первыми, и из
-## ящика запроса тоже — груз червя уходит почтой без героя. Раньше брала только из ближайшего:
+## ящика червя тоже — груз червя уходит почтой без героя. Раньше брала только из ближайшего:
 ## положил в соседний сундук — «товара нет».
 func _many_chests() -> void:
 	var pad: MailPad = _pad()
@@ -383,7 +383,7 @@ func _many_chests() -> void:
 	var flags: Array = []
 	for o in pad.orders:
 		flags.append((int(o[4]) & MailPad.OF_READY) != 0)
-	ok("брёвна частями в двух сундуках — заказ готов; угля в ящике запроса 21 — на заказ и старт мало; фонари в сундуке за семь клеток — не почты",
+	ok("брёвна частями в двух сундуках — заказ готов; угля в ящике червя 21 — на заказ и старт мало; фонари в сундуке за семь клеток — не почты",
 			flags == [true, false, false] and pad.why == MailPad.Why.READY and Tr.shown(pad.info_lines()[0]).contains("уже лежит в сундуке рядом"),
 			"%s, «%s»" % [str(flags), Tr.shown(pad.info_lines()[0])])
 	# Фонари ракета не возьмёт, но они лежат в своём сундуке хозяйства: доска зовёт их донести.
@@ -410,20 +410,20 @@ func _many_chests() -> void:
 			and cache == [false, false, false] and _stocked(pad) == [false, false, true], "%s, %s" % [str(alien), str(cache)])
 	box.receive_item(IDs.I.COAL, 1)
 	await wait(0.7)
-	ok("угля в ящике запроса 22 — готов и заказ угля", (int(pad.orders[1][4]) & MailPad.OF_READY) != 0, str(pad.orders))
+	ok("угля в ящике червя 22 — готов и заказ угля", (int(pad.orders[1][4]) & MailPad.OF_READY) != 0, str(pad.orders))
 	var want: int = Mail.payout(4, Mail.demand(_mail(), IDs.I.LOG)) + Mail.payout(4, Mail.demand(_mail(), IDs.I.COAL))
 	await _dawn()
-	ok("рассвет: брёвна ракета взяла из ближнего сундука и добрала из дальнего, уголь — из ящика запроса", bool(_mail()["away"])
+	ok("рассвет: брёвна ракета взяла из ближнего сундука и добрала из дальнего, уголь — из ящика червя", bool(_mail()["away"])
 			and chest_count(near, IDs.I.LOG) == 0 and chest_count(far, IDs.I.LOG) == 7 and chest_count(box, IDs.I.COAL) == 0
 			and chest_count(away, IDs.I.LAMP) == 7 and int(_mail()["due"]) == want,
 			"брёвен %d и %d, угля в ящике %d, везёт %d из %d" % [chest_count(near, IDs.I.LOG), chest_count(far, IDs.I.LOG),
 			chest_count(box, IDs.I.COAL), int(_mail()["due"]), want])
-	# Сундуков не осталось, а ящик запроса стоит — площадка сундук не просит.
+	# Сундуков не осталось, а ящик червя стоит — площадка сундук не просит.
 	remove_machine(near.cell)
 	remove_machine(far.cell)
 	remove_machine(away.cell)
 	await wait(0.7)
-	ok("рядом только ящик запроса — площадке его хватает", pad.why == MailPad.Why.READY, pad.logic_hint())
+	ok("рядом только ящик червя — площадке его хватает", pad.why == MailPad.Why.READY, pad.logic_hint())
 	remove_machine(box.cell)
 	await wait(0.7)
 	ok("ни сундука, ни ящика — зовёт поставить сундук", pad.why == MailPad.Why.NO_CHEST, pad.logic_hint())

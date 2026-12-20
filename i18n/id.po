@@ -882,8 +882,8 @@ msgid "Ящик заказа"
 msgstr "Kotak pesanan"
 
 #: scripts/autoload/db.gd
-msgid "Ящик запроса"
-msgstr "Kotak permintaan"
+msgid "Ящик червя"
+msgstr "Kotak cacing"
 
 #: scripts/autoload/game.gd
 msgid " Зажжённая дуга не гаснет."
@@ -6010,8 +6010,8 @@ msgid "Черви сходили в рейсы: %d."
 msgstr "Cacing melakukan perjalanan: %d."
 
 #: scripts/core/away.gd
-msgid "Ящик запроса полон — разгрузи его."
-msgstr "Kotak permintaan penuh — kosongkan."
+msgid "Ящик червя полон — разгрузи его."
+msgstr "Kotak cacing penuh — kosongkan."
 
 #: scripts/core/away.gd
 msgid "вернётся руда в шахтах"
@@ -6461,8 +6461,8 @@ msgid "Места для работников, ящик заказа, копил
 msgstr "Tempat kerja, kotak pesanan, celengan, lapak, joran, pos, tepung, dan oven"
 
 #: scripts/core/craft_cats.gd
-msgid "Нора, кормушка, ящик запроса и снаряжение червя"
-msgstr "Liang, tempat makan, kotak permintaan, dan perlengkapan cacing"
+msgid "Нора, кормушка, ящик червя и снаряжение червя"
+msgstr "Liang, tempat makan, kotak cacing, dan perlengkapan cacing"
 
 #: scripts/core/craft_cats.gd
 msgid "Огонёк, рычаги, датчики и блоки, которые думают"
@@ -6933,12 +6933,12 @@ msgid "E у кольца — обнулить счёт. Пока висит «П
 msgstr "E di ring: atur ulang skor. Selama “MASUK!” tampil, sinar lewat tiang: pasang penghitung"
 
 #: scripts/core/item_notes.gd
-msgid "E у норы с буром в лапе — надеть. Потом выбери кристаллы или серу в окне ящика запроса"
-msgstr "E di liang sambil pegang bor: pasang. Lalu pilih kristal atau belerang di kotak permintaan"
+msgid "E у норы с буром в лапе — надеть. Потом выбери кристаллы или серу в окне ящика червя"
+msgstr "E di liang sambil pegang bor: pasang. Lalu pilih kristal atau belerang di kotak cacing"
 
 #: scripts/core/item_notes.gd
-msgid "E у норы с зубом в лапе — надеть. Потом выбери железную руду в окне ящика запроса"
-msgstr "E di liang sambil pegang gigi: pasang. Lalu pilih bijih besi di kotak permintaan"
+msgid "E у норы с зубом в лапе — надеть. Потом выбери железную руду в окне ящика червя"
+msgstr "E di liang sambil pegang gigi: pasang. Lalu pilih bijih besi di kotak cacing"
 
 #: scripts/core/item_notes.gd
 msgid "E у норы с чешуйкой в лапе — украсить нору. Это для красоты, чешуйка потратится"
@@ -7401,8 +7401,8 @@ msgid "Днём приходят покупатели: товар берут и�
 msgstr "Siang datang pembeli: barang diambil dari peti di dekatnya, dibayar ikan"
 
 #: scripts/core/item_notes.gd
-msgid "Дом ручного червя. Рядом поставь кормушку и ящик запроса"
-msgstr "Rumah cacing peliharaan. Pasang tempat makan dan kotak permintaan di dekatnya"
+msgid "Дом ручного червя. Рядом поставь кормушку и ящик червя"
+msgstr "Rumah cacing peliharaan. Pasang tempat makan dan kotak cacing di dekatnya"
 
 #: scripts/core/item_notes.gd
 msgid "Домик проката: даёт санки, лыжи или сноуборд на срок. Рыбки гостей — хозяину"
@@ -8069,8 +8069,8 @@ msgid "Поставь, подожги и отбеги: взрыв выбьет �
 msgstr "Pasang, nyalakan, menjauh: ledakan membongkar batu sekitar. Tak ada yang terluka"
 
 #: scripts/core/item_notes.gd
-msgid "Припасы берёт из сундуков и ящиков запроса рядом (до {chest_cells} клеток), готовое кладёт в сундук"
-msgstr "Mengambil bahan dari peti dan kotak permintaan dalam {chest_cells} petak, hasilnya ke peti"
+msgid "Припасы берёт из сундуков и ящиков червя рядом (до {chest_cells} клеток), готовое кладёт в сундук"
+msgstr "Mengambil bahan dari peti dan kotak cacing dalam {chest_cells} petak, hasilnya ke peti"
 
 #: scripts/core/item_notes.gd
 msgid "Прозрачный блок для окон. Нужно зеркалам, призмам и лампам"
@@ -8169,12 +8169,12 @@ msgid "Рубит взрослые деревья не дальше {lumber_reac
 msgstr "Menebang pohon dewasa dalam {lumber_reach} petak dan langsung menanam biji: hutan tumbuh lagi"
 
 #: scripts/core/item_notes.gd
-msgid "Ручной червь приносит чешуйку каждый {scale_every}-й рейс — она лежит в ящике запроса"
-msgstr "Cacing peliharaan membawa sisik tiap {scale_every} perjalanan — ada di kotak permintaan"
+msgid "Ручной червь приносит чешуйку каждый {scale_every}-й рейс — она лежит в ящике червя"
+msgstr "Cacing peliharaan membawa sisik tiap {scale_every} perjalanan — ada di kotak cacing"
 
 #: scripts/core/item_notes.gd
-msgid "Рядом с норой (до {link} клеток) поставь кормушку и ящик запроса — червь пойдёт в рейсы"
-msgstr "Pasang tempat makan dan kotak permintaan dalam {link} petak dari liang — cacing mulai jalan"
+msgid "Рядом с норой (до {link} клеток) поставь кормушку и ящик червя — червь пойдёт в рейсы"
+msgstr "Pasang tempat makan dan kotak cacing dalam {link} petak dari liang — cacing mulai jalan"
 
 #: scripts/core/item_notes.gd
 msgid "С мигалкой раздаёт сам, с кнопкой или плиткой — по сигналу. По одному: ждёт, пока заберут"
@@ -8441,8 +8441,8 @@ msgid "Яйцо пыхтунов из гнезда в траве. Нужно д�
 msgstr "Telur pendengus dari sarang di rumput. Untuk pai; dimakan — pulih 8 kesehatan"
 
 #: scripts/core/item_notes.gd
-msgid "Ящик запроса рядом — тоже годится: червь носит уголь и камень, ракета увозит их сама"
-msgstr "Kotak permintaan dekat sini juga bisa: cacing bawa batu bara dan batu, roket mengangkutnya"
+msgid "Ящик червя рядом — тоже годится: червь носит уголь и камень, ракета увозит их сама"
+msgstr "Kotak cacing dekat sini juga bisa: cacing bawa batu bara dan batu, roket mengangkutnya"
 
 #: scripts/core/item_notes.gd
 msgid "возьми из гнезда пыхтунов в траве: E рядом с ним"
@@ -9443,8 +9443,8 @@ msgid "%s принюхивается к лакомству! Подойди и н
 msgstr "%s mengendus camilan! Mendekatlah dan tekan E untuk memberinya."
 
 #: scripts/entities/giant_worm.gd
-msgid "%s съел из ящика запроса %d шт. и опрокинул его! Поставь у ящика фонарь — света он боится."
-msgstr "%s memakan %d barang dari kotak permintaan dan menjatuhkannya! Pasang lampu di dekat kotak — ia takut cahaya."
+msgid "%s съел из ящика червя %d шт. и опрокинул его! Поставь у ящика фонарь — света он боится."
+msgstr "%s memakan %d barang dari kotak cacing dan menjatuhkannya! Pasang lampu di dekat kotak — ia takut cahaya."
 
 #: scripts/entities/giant_worm.gd
 msgid "%s уполз в глубину и оставил рудный клубок!"
@@ -12952,8 +12952,8 @@ msgid "[E] — выбрать груз · %s%s"
 msgstr "[E] — pilih muatan · %s%s"
 
 #: scripts/machines/request_box.gd
-msgid "[E] — ящик запроса: выбери груз в окне. Сейчас: %s%s"
-msgstr "[E] — kotak permintaan: pilih muatan di jendela. Sekarang: %s%s"
+msgid "[E] — ящик червя: выбери груз в окне. Сейчас: %s%s"
+msgstr "[E] — kotak cacing: pilih muatan di jendela. Sekarang: %s%s"
 
 #: scripts/machines/request_box.gd
 msgid "Больше %d — только без предела: нажми «−» до конца."
@@ -12992,12 +12992,12 @@ msgid "Что-то червь носить должен: сначала выбе
 msgstr "Cacing harus membawa sesuatu: pilih muatan lain dulu, baru hapus yang ini."
 
 #: scripts/machines/request_box.gd
-msgid "Ящик запроса: %s. %s принесёт за рейс %d."
-msgstr "Kotak permintaan: %s. %s membawa %d per perjalanan."
+msgid "Ящик червя: %s. %s принесёт за рейс %d."
+msgstr "Kotak cacing: %s. %s membawa %d per perjalanan."
 
 #: scripts/machines/request_box.gd
-msgid "Ящик запроса: %s. Червь из норы рядом будет носить этот груз сюда."
-msgstr "Kotak permintaan: %s. Cacing dari liang di dekatnya akan membawa muatan ini ke sini."
+msgid "Ящик червя: %s. Червь из норы рядом будет носить этот груз сюда."
+msgstr "Kotak cacing: %s. Cacing dari liang di dekatnya akan membawa muatan ini ke sini."
 
 #: scripts/machines/request_box.gd
 msgid "без предела"
@@ -14141,8 +14141,8 @@ msgid "%s в рейсе: несёт %s. Вернётся через %d с."
 msgstr "%s dalam perjalanan: membawa %s. Kembali dalam %d dtk."
 
 #: scripts/machines/worm_burrow.gd
-msgid "%s вернулся из первого рейса: %s × %d. Загляни в ящик запроса!"
-msgstr "%s kembali dari perjalanan pertamanya: %s × %d. Lihat di kotak permintaan!"
+msgid "%s вернулся из первого рейса: %s × %d. Загляни в ящик червя!"
+msgstr "%s kembali dari perjalanan pertamanya: %s × %d. Lihat di kotak cacing!"
 
 #: scripts/machines/worm_burrow.gd
 msgid "%s впору червю %d-го уровня: %s подрастёт через %d %s."
@@ -14165,8 +14165,8 @@ msgid "%s ждёт: %s."
 msgstr "%s menunggu: %s."
 
 #: scripts/machines/worm_burrow.gd
-msgid "%s надел %s! Теперь в ящике запроса можно выбрать: %s."
-msgstr "%s memakai %s! Sekarang di kotak permintaan bisa dipilih: %s."
+msgid "%s надел %s! Теперь в ящике червя можно выбрать: %s."
+msgstr "%s memakai %s! Sekarang di kotak cacing bisa dipilih: %s."
 
 #: scripts/machines/worm_burrow.gd
 msgid "%s переехал в эту нору!"
@@ -14177,8 +14177,8 @@ msgid "%s подрос! Теперь носит больше%s."
 msgstr "%s tumbuh! Sekarang membawa lebih banyak%s."
 
 #: scripts/machines/worm_burrow.gd
-msgid "%s принёс чешуйку! Она в ящике запроса: на снаряжение или украшение норы."
-msgstr "%s membawa sisik! Ada di kotak permintaan: untuk perlengkapan atau hiasan liang."
+msgid "%s принёс чешуйку! Она в ящике червя: на снаряжение или украшение норы."
+msgstr "%s membawa sisik! Ada di kotak cacing: untuk perlengkapan atau hiasan liang."
 
 #: scripts/machines/worm_burrow.gd
 msgid "%s проголодался и уснул. Положи лакомство в кормушку у норы."
@@ -14233,8 +14233,8 @@ msgid "В норе живёт %s. Позови его в другую нору �
 msgstr "Di liang tinggal %s. Panggil ia ke liang lain — baru liang ini bisa diambil."
 
 #: scripts/machines/worm_burrow.gd
-msgid "Груз «%s» — для червя, у которого есть %s. Пока выбери в ящике запроса другой груз."
-msgstr "Muatan “%s” untuk cacing yang punya %s. Untuk sekarang pilih muatan lain di kotak permintaan."
+msgid "Груз «%s» — для червя, у которого есть %s. Пока выбери в ящике червя другой груз."
+msgstr "Muatan “%s” untuk cacing yang punya %s. Untuk sekarang pilih muatan lain di kotak cacing."
 
 #: scripts/machines/worm_burrow.gd
 msgid "Здесь живёт %s — червь другого котика"
@@ -14245,8 +14245,8 @@ msgid "Здесь живёт %s — червь котика %s."
 msgstr "Di sini tinggal %s — cacing kucing %s."
 
 #: scripts/machines/worm_burrow.gd
-msgid "Кормушка и ящик запроса рядом — он уже собирается в рейс."
-msgstr "Tempat makan dan kotak permintaan ada di dekatnya — ia sudah bersiap jalan."
+msgid "Кормушка и ящик червя рядом — он уже собирается в рейс."
+msgstr "Tempat makan dan kotak cacing ada di dekatnya — ia sudah bersiap jalan."
 
 #: scripts/machines/worm_burrow.gd
 msgid "Мур! %s доволен. Рейсов: %d%s."
@@ -14277,16 +14277,16 @@ msgid "Положи лакомство в кормушку — и он пойд�
 msgstr "Taruh camilan di tempat makan — dan ia akan berangkat."
 
 #: scripts/machines/worm_burrow.gd
-msgid "Поставь рядом кормушку и ящик запроса."
-msgstr "Pasang tempat makan dan kotak permintaan di dekatnya."
+msgid "Поставь рядом кормушку и ящик червя."
+msgstr "Pasang tempat makan dan kotak cacing di dekatnya."
 
 #: scripts/machines/worm_burrow.gd
 msgid "Поставь рядом кормушку — не дальше %d клеток от норы."
 msgstr "Pasang tempat makan di dekatnya — paling jauh %d petak dari liang."
 
 #: scripts/machines/worm_burrow.gd
-msgid "Поставь рядом ящик запроса — не дальше %d клеток от норы."
-msgstr "Pasang kotak permintaan di dekatnya — paling jauh %d petak dari liang."
+msgid "Поставь рядом ящик червя — не дальше %d клеток от норы."
+msgstr "Pasang kotak cacing di dekatnya — paling jauh %d petak dari liang."
 
 #: scripts/machines/worm_burrow.gd
 msgid "У %s уже есть %s."
@@ -14321,8 +14321,8 @@ msgid "кормушка пуста"
 msgstr "tempat makan kosong"
 
 #: scripts/machines/worm_burrow.gd
-msgid "нет ящика запроса"
-msgstr "tak ada kotak permintaan"
+msgid "нет ящика червя"
+msgstr "tak ada kotak cacing"
 
 #: scripts/machines/worm_burrow.gd
 msgid "нужен %s"
@@ -14341,12 +14341,12 @@ msgid "рядом нет кормушки"
 msgstr "tak ada tempat makan"
 
 #: scripts/machines/worm_burrow.gd
-msgid "рядом нет ящика запроса"
-msgstr "tak ada kotak permintaan di dekatnya"
+msgid "рядом нет ящика червя"
+msgstr "tak ada kotak cacing di dekatnya"
 
 #: scripts/machines/worm_burrow.gd
-msgid "ящик запроса полон"
-msgstr "kotak permintaan penuh"
+msgid "ящик червя полон"
+msgstr "kotak cacing penuh"
 
 #: scripts/machines/worm_feeder.gd
 msgid "[E] — положить лакомство в кормушку: %d из %d"
@@ -18507,7 +18507,7 @@ msgstr "Tiap muatan punya angkanya sendiri: pilih muatan di baris, lalu “−�
 msgid "ЧТО ДЕРЖАТЬ — вещь из рюкзака и число"
 msgstr "YANG DISIMPAN — barang dan angka"
 
-#. подпись ряда в окне ящика запроса: «ЧТО НОСИТЬ ЧЕРВЮ — уголь: до 20» или «… — песок: без предела»
+#. подпись ряда в окне ящика червя: «ЧТО НОСИТЬ ЧЕРВЮ — уголь: до 20» или «… — песок: без предела»
 #: scripts/ui/inventory_panel.gd
 msgid "ЧТО НОСИТЬ ЧЕРВЮ — %s: %s"
 msgstr "CACING — %s: %s"
@@ -22275,8 +22275,8 @@ msgid "Почтовый ящик"
 msgstr "Kotak surat"
 
 #: scripts/world/farm_board.gd
-msgid "Приручи червя лакомством и поставь ему нору — он будет носить руду из-под земли в ящик запроса."
-msgstr "Jinakkan cacing dengan camilan dan buatkan liang — ia akan membawa bijih dari bawah tanah ke kotak permintaan."
+msgid "Приручи червя лакомством и поставь ему нору — он будет носить руду из-под земли в ящик червя."
+msgstr "Jinakkan cacing dengan camilan dan buatkan liang — ia akan membawa bijih dari bawah tanah ke kotak cacing."
 
 #: scripts/world/farm_board.gd
 msgid "РАБОТНИКИ"
@@ -24423,20 +24423,20 @@ msgid " Любимое — %s: два сердечка сразу."
 msgstr " Favoritnya — %s: langsung dua hati."
 
 #: scripts/world/worm_pets.gd
-msgid "%s не смог прогрызть стену вокруг ящика запроса и уполз."
-msgstr "%s tak bisa menggerogoti dinding di sekitar kotak permintaan dan merayap pergi."
+msgid "%s не смог прогрызть стену вокруг ящика червя и уполз."
+msgstr "%s tak bisa menggerogoti dinding di sekitar kotak cacing dan merayap pergi."
 
 #: scripts/world/worm_pets.gd
-msgid "%s подкрался к ящику запроса, но испугался света и уполз. Фонарь бережёт груз!"
-msgstr "%s mengendap ke kotak permintaan, tapi takut cahaya dan merayap pergi. Lentera menjaga muatan!"
+msgid "%s подкрался к ящику червя, но испугался света и уполз. Фонарь бережёт груз!"
+msgstr "%s mengendap ke kotak cacing, tapi takut cahaya dan merayap pergi. Lentera menjaga muatan!"
 
 #: scripts/world/worm_pets.gd
-msgid "%s подкрался к ящику запроса, но твой червь его прогнал!"
-msgstr "%s mengendap ke kotak permintaan, tapi cacingmu mengusirnya!"
+msgid "%s подкрался к ящику червя, но твой червь его прогнал!"
+msgstr "%s mengendap ke kotak cacing, tapi cacingmu mengusirnya!"
 
 #: scripts/world/worm_pets.gd
-msgid "%s уполз от ящика запроса."
-msgstr "%s merayap pergi dari kotak permintaan."
+msgid "%s уполз от ящика червя."
+msgstr "%s merayap pergi dari kotak cacing."
 
 #. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/world/worm_pets.gd
@@ -24469,8 +24469,8 @@ msgid "Мармелад"
 msgstr "Agar"
 
 #: scripts/world/worm_pets.gd
-msgid "Новые рецепты: нора, кормушка и ящик запроса. Другу нужна нора — без неё он не останется."
-msgstr "Resep baru: liang, tempat makan, dan kotak permintaan. Temanmu butuh liang — tanpa itu ia tak akan tinggal."
+msgid "Новые рецепты: нора, кормушка и ящик червя. Другу нужна нора — без неё он не останется."
+msgstr "Resep baru: liang, tempat makan, dan kotak cacing. Temanmu butuh liang — tanpa itu ia tak akan tinggal."
 
 #. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/world/worm_pets.gd
@@ -24531,5 +24531,5 @@ msgid "Дикий червь"
 msgstr "Cacing liar"
 
 #: scripts/world/worm_raids.gd
-msgid "Земля дрожит у ящика запроса! Ползёт дикий червь: поставь рядом фонарь или прогони его."
-msgstr "Tanah bergetar di dekat kotak permintaan! Cacing liar datang: pasang lentera di dekatnya atau usir dia."
+msgid "Земля дрожит у ящика червя! Ползёт дикий червь: поставь рядом фонарь или прогони его."
+msgstr "Tanah bergetar di dekat kotak cacing! Cacing liar datang: pasang lentera di dekatnya atau usir dia."

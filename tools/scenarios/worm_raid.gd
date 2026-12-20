@@ -1,5 +1,5 @@
 extends ScenarioBase
-## Набеги диких червей на ящик запроса (docs/worms.md, этап 4; WormRaids).
+## Набеги диких червей на ящик червя (docs/worms.md, этап 4; WormRaids).
 ##  * жребий ночи: шанс PET_RAID_CHANCE на хозяина; пустой ящик и ящик без червя не трогают;
 ##    план ночи ставится с наступлением ночи, один раз;
 ##  * без защиты: земля дрожит, через PET_RAID_WARN с у ящика вылезает дикий червь, жуёт
@@ -134,7 +134,7 @@ func _eaten() -> void:
 	ok("половина съедена (нечётная стопка — в его пользу), остаток — на земле",
 			_on_ground(IDs.I.COAL, at) == 5 and _on_ground(IDs.I.COPPER_ORE, at) == 2,
 			"угля %d из 10, меди %d из 5" % [_on_ground(IDs.I.COAL, at), _on_ground(IDs.I.COPPER_ORE, at)])
-	ok("хозяину сказано, сколько съедено и чем защититься", note_has("съел из ящика запроса 8") and note_has("фонарь"))
+	ok("хозяину сказано, сколько съедено и чем защититься", note_has("съел из ящика червя 8") and note_has("фонарь"))
 	ok("остаток и ящик не пропадут со временем", _all_keep(at))
 	var id: int = w.get_instance_id()
 	ok("червь уполз в глубину", await wait_until(func() -> bool: return not is_instance_id_valid(id), 3.0))
@@ -297,7 +297,7 @@ func _owner_gone() -> void:
 
 # ------------------------------------------------------------------ ПОДСОБНОЕ
 
-## Ящик запроса у норы с углём coal штук.
+## Ящик червя у норы с углём coal штук.
 func _box(coal: int) -> RequestBox:
 	var box: RequestBox = put_machine("RequestBox", _box_cell, 0) as RequestBox
 	if coal > 0:

@@ -81,7 +81,7 @@ func line_dir() -> Vector2i:
 	return _ahead()
 
 
-## Сундук за спиной тележки (ящик запроса червя — тоже сундук).
+## Сундук за спиной тележки (ящик червя червя — тоже сундук).
 func source() -> Chest:
 	var m = World.machines.get(cell - _ahead())
 	if m != null and is_instance_valid(m) and not m.is_queued_for_deletion() and m is Chest:
