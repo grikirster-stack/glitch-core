@@ -4,7 +4,7 @@ extends RefCounted
 ## (Dynamite, AtomBomb), а здесь — что взрыв делает с миром. Детская игра: взрыв никого не
 ## ранит и не ломает постройки, а цена заряда выше любой выгоды от находок.
 ##
-##   * Круг (disc): клетки мягче Balance.BLAST_HARD_MAX выбиты. Динамит роняет предмет с каждой
+##   * Круг или широкая воронка (disc): клетки мягче Balance.BLAST_HARD_MAX выбиты. Динамит роняет предмет с каждой
 ##     Balance.DYNAMITE_DROP_EVERY-й выбитой клетки, из воронки бомбы не падает ничего.
 ##   * Не трогает (guard_cells, breaks): постройки и клетку под каждой, землю под растениями и
 ##     могилками, чертёж соседа по миру, фундаменты (World.protected_rects), воду и лаву.
@@ -33,16 +33,35 @@ static var count: int = 0
 
 # ------------------------------------------------------------------ КРУГ И КОЛЬЦО
 
-## Смещения клеток круга радиуса r от центра: dx² + dy² ≤ r² + r — «круглый» круг без шипов по
-## осям. Радиус 3 — 37 клеток, 7 в ширину; радиус 7 — 177 клеток, 15 в ширину.
+## Большой заряд — для своего свободного мира. В сети и главах остаётся старый размер.
+static func bomb_radius() -> int:
+	return Balance.BOMB_RADIUS if Net.is_online() or Game.mission != null else Balance.BOMB_WIDE_RADIUS
+
+
+static func depth(r: int) -> int:
+	return Balance.BOMB_WIDE_DEPTH if r == Balance.BOMB_WIDE_RADIUS else r
+
+
+## Круг без шипов по осям; широкую воронку сплющиваем по вертикали.
 static func offsets(r: int) -> Array[Vector2i]:
+	return _offsets(r, depth(r))
+
+
+static func _offsets(rx: int, ry: int) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	var limit: int = r * r + r
-	for dy in range(-r, r + 1):
-		for dx in range(-r, r + 1):
-			if dx * dx + dy * dy <= limit:
+	for dy in range(-ry, ry + 1):
+		for dx in range(-rx, rx + 1):
+			if _inside(dx, dy, rx, ry):
 				out.append(Vector2i(dx, dy))
 	return out
+
+
+static func _inside(dx: int, dy: int, rx: int, ry: int) -> bool:
+	if absi(dx) > rx or absi(dy) > ry:
+		return false
+	var x2: int = rx * (rx + 1)
+	var y2: int = ry * (ry + 1)
+	return dx * dx * y2 + dy * dy * x2 <= x2 * y2
 
 
 ## Клетки круга взрыва вокруг center.
@@ -56,9 +75,9 @@ static func disc(center: Vector2i, r: int) -> Array[Vector2i]:
 ## Кольцо в одну клетку вокруг круга: край воронки. У радиуса 7 — 48 клеток.
 static func ring(center: Vector2i, r: int) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	var inner: int = r * r + r
-	for o in offsets(r + 1):
-		if o.x * o.x + o.y * o.y > inner:
+	var ry: int = depth(r)
+	for o in _offsets(r + 1, ry + 1):
+		if not _inside(o.x, o.y, r, ry):
 			out.append(center + o)
 	return out
 
@@ -78,35 +97,36 @@ static func soft_tile(tid: int) -> bool:
 ## Клетки, которые взрыв вокруг center не трогает, какой бы блок в них ни стоял (клетка → true):
 ## опора под каждой постройкой, земля под растениями и могилками, чертёж соседа по миру. reach —
 ## на сколько клеток от центра смотреть.
-static func guard_cells(center: Vector2i, reach: int) -> Dictionary:
+static func guard_cells(center: Vector2i, reach: int, down: int = -1) -> Dictionary:
+	var height: int = reach if down < 0 else down
+	var area := Rect2i(center - Vector2i(reach, height), Vector2i(reach * 2 + 1, height * 2 + 1))
 	var out: Dictionary = {}
-	for dy in range(-reach - 1, reach + 1):
-		for dx in range(-reach, reach + 1):
-			var c: Vector2i = center + Vector2i(dx, dy)
-			var m = World.machines.get(c)
-			if m != null and is_instance_valid(m) and not m.is_queued_for_deletion():
-				out[c + Vector2i(0, 1)] = true
+	for c in World.machines:
+		var under: Vector2i = c + Vector2i.DOWN
+		if not area.has_point(under):
+			continue
+		var m = World.machines[c]
+		if is_instance_valid(m) and not m.is_queued_for_deletion():
+			out[under] = true
 	for p in World.plants:
 		if not is_instance_valid(p) or not (p as Plant).alive:
 			continue
 		for at in [(p as Plant).home_pos, (p as Plant).global_position]:
 			var g: Vector2i = World.world_to_cell(at)
-			if absi(g.x - center.x) <= reach and absi(g.y - center.y) <= reach:
+			if area.has_point(g):
 				out[g] = true
 	for rec in World.graves:
 		if rec.has("lift"):
 			continue   # могилку несут в лапах (#1528): она встанет на новом месте
 		var under: Vector2i = Vector2i(int(rec.get("x", -9999)), int(rec.get("y", -9999)) + 1)
-		if absi(under.x - center.x) <= reach and absi(under.y - center.y) <= reach:
+		if area.has_point(under):
 			out[under] = true
 	var post: KeeperPost = World.keeper_post()
 	if post != null and is_instance_valid(post) and not post.rules().is_empty():
 		var plan: Dictionary = post.blueprint()
-		for dy in range(-reach, reach + 1):
-			for dx in range(-reach, reach + 1):
-				var c: Vector2i = center + Vector2i(dx, dy)
-				if plan.has(c):
-					out[c] = true
+		for c in plan:
+			if area.has_point(c):
+				out[c] = true
 	return out
 
 
@@ -147,19 +167,22 @@ static func refusal_pack(center: Vector2i, r: int, uid: int) -> String:
 	if Game.creative:
 		return ""
 	var reach: int = keep_out(r)
+	var height: int = keep_out(depth(r))
+	# Для широкой воронки не закрываем глубокую шахту только потому, что высоко над ней город.
+	var area := Rect2i(center - Vector2i(reach, height), Vector2i(reach * 2 + 1, height * 2 + 1))
 	for site in Game.fair.sites.lots.values():
-		if Rect2i(site - Vector2i(12, 5), Vector2i(25, 10)).grow(reach).has_point(center):
+		if Rect2i(site - Vector2i(12, 5), Vector2i(25, 10)).intersects(area):
 			return Tr.word("Рядом чужие постройки: здесь взрывать нельзя.")
 	for rect in World.protected_rects:
-		if (rect as Rect2i).grow(reach).has_point(center):
+		if (rect as Rect2i).intersects(area):
 			return Tr.word("Здесь взрывать нельзя: рядом дома котиков.")
 	var yard: Rect2i = World.yard_area()
-	if yard.has_area() and World.yard_stands() and yard.grow(reach).has_point(center):
+	if yard.has_area() and World.yard_stands() and yard.intersects(area):
 		return Tr.word("У Большого дерева взрывать нельзя: это дом.")
 	if not NetLapse.active():
 		return ""
 	for c in World.machines:
-		if absi(c.x - center.x) > reach or absi(c.y - center.y) > reach:
+		if not area.has_point(c):
 			continue
 		var owner: int = foreign_owner(World.machines[c], uid)
 		if owner <= 0:
@@ -182,24 +205,33 @@ static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Di
 			"glass": 0, "trophy": 0, "crystals": 0, "obsidian": 0, "chained": 0}
 	if not Net.is_authority():
 		return out
-	var guards: Dictionary = guard_cells(center, r + 2)
+	var start: int = Time.get_ticks_usec()
+	var guards: Dictionary = guard_cells(center, r + 2, depth(r) + 2)
 	var hit: Array[Vector2i] = []
 	var was: Dictionary = {}
-	for c in disc(center, r):
+	var footprint: Array[Vector2i] = disc(center, r)
+	for c in footprint:
 		if breaks(c, guards):
-			was[c] = World.get_tile_v(c)
+			if not atomic and not Game.creative:
+				was[c] = World.get_tile_v(c)
 			hit.append(c)
 	# След считаем до воронки: кольцо оплавляется по тому, что в нём стояло.
 	if atomic:
 		aftermath(center, r, guards, out)
-	for c in hit:
-		World.set_tile(c.x, c.y, IDs.T.AIR)
+	if r == Balance.BOMB_WIDE_RADIUS:
+		World.clear_blast_cells(hit)
+		# След остаётся и на миникарте, а не только внутри узкого кадра у героя.
+		World.reveal_cells(footprint)
+	else:
+		for c in hit:
+			World.set_tile(c.x, c.y, IDs.T.AIR)
 	out["broken"] = hit.size()
 	if not atomic and not Game.creative:
 		out["dropped"] = _drop(center, hit, was)
 	# Стебли и шляпки свечников из старых сохранений, оставшиеся без опоры, опадают.
 	World.fix_floating_near(center)
 	out["chained"] = _chain(center, r, uid)
+	out["terrain_us"] = Time.get_ticks_usec() - start
 	wave(center, r, atomic)
 	last = out
 	count += 1
@@ -249,22 +281,23 @@ static func _nearer(a: Vector2i, b: Vector2i, to: Vector2i) -> bool:
 
 ## След атомной бомбы: кольцо вокруг воронки. Оплавляются только твёрдые клетки, которые взрыв
 ## мог бы взять. На дне (ближайшие к нижней точке кольца) — до BOMB_TROPHIES клеток атомного
-## стекла; песок — в стекло; в породе (HOSTS) по порядку хэша — до BOMB_CRYSTALS жил кристалла
-## глитча и до BOMB_OBSIDIAN клеток обсидиана. Счёт — в out.
+## стекла; песок — в стекло (в большой воронке с лимитом); в породе (HOSTS) по порядку хэша —
+## до BOMB_CRYSTALS жил кристалла глитча и до BOMB_OBSIDIAN клеток обсидиана. Счёт — в out.
 static func aftermath(center: Vector2i, r: int, guards: Dictionary, out: Dictionary) -> void:
 	var soft: Array[Vector2i] = []
 	for c in ring(center, r):
 		if breaks(c, guards) and DB.tile_solid(World.get_tile_v(c)):
 			soft.append(c)
-	var bottom: Vector2i = center + Vector2i(0, r + 1)
+	var bottom: Vector2i = center + Vector2i(0, depth(r) + 1)
 	soft.sort_custom(_nearer.bind(bottom))
+	var glass_max: int = Balance.BOMB_WIDE_GLASS if r == Balance.BOMB_WIDE_RADIUS else soft.size()
 	var rock: Array[Vector2i] = []
 	for c in soft:
 		var tid: int = World.get_tile_v(c)
 		if int(out["trophy"]) < Balance.BOMB_TROPHIES:
 			World.set_tile(c.x, c.y, IDs.T.ATOM_GLASS)
 			out["trophy"] = int(out["trophy"]) + 1
-		elif tid == IDs.T.SAND:
+		elif tid == IDs.T.SAND and int(out["glass"]) < glass_max:
 			World.set_tile(c.x, c.y, IDs.T.GLASS)
 			out["glass"] = int(out["glass"]) + 1
 		elif HOSTS.has(tid):
@@ -286,9 +319,11 @@ static func aftermath(center: Vector2i, r: int, guards: Dictionary, out: Diction
 ## по очереди. Сколько зажглось. Отвечает за них тот же, кто поджёг первый.
 static func _chain(center: Vector2i, r: int, uid: int) -> int:
 	var n: int = 0
-	for c in disc(center, r):
-		var m = World.machines.get(c)
-		if m is Dynamite and is_instance_valid(m) and not m.is_queued_for_deletion():
+	var ry: int = depth(r)
+	for c in World.machines:
+		var m = World.machines[c]
+		if is_instance_valid(m) and m is Dynamite and not m.is_queued_for_deletion() \
+				and _inside(c.x - center.x, c.y - center.y, r, ry):
 			if (m as Dynamite).chain(uid):
 				n += 1
 	return n
@@ -303,9 +338,9 @@ static func wave(center: Vector2i, r: int, atomic: bool) -> void:
 	var reach: float = toss_reach(r)
 	for h in Game.players:
 		var hero: Player = h as Player
-		if hero != null and is_instance_valid(hero):
+		if hero != null and is_instance_valid(hero) and _wave_hits(hero.global_position - at, r):
 			hero.blast_shield(at, reach)
-	var flee: float = float(r * World.TILE) * Balance.BLAST_FLEE_REACH
+	var flee: float = float(mini(r, Balance.BOMB_RADIUS) * World.TILE) * Balance.BLAST_FLEE_REACH
 	for p in World.get_tree().get_nodes_in_group("phantom"):
 		if not is_instance_valid(p) or not bool(p.get("alive")) or not p.has_method("force_flee"):
 			continue
@@ -326,6 +361,14 @@ static func toss_reach(r: int) -> float:
 	return (float(r) + 0.5) * float(World.TILE) * Balance.BLAST_TOSS_REACH
 
 
+static func _wave_hits(delta: Vector2, r: int) -> bool:
+	if r != Balance.BOMB_WIDE_RADIUS:
+		return true
+	delta.y *= float(r) / float(depth(r))
+	var reach: float = toss_reach(r)
+	return delta.length_squared() <= reach * reach
+
+
 ## Событие Fx.BLAST на этом экране (NetPlayers.play_fx): вспышка в мире и толчок своему герою.
 ## arg — радиус в клетках и бит FX_ATOMIC.
 static func on_fx(at: Vector2, arg: int) -> void:
@@ -333,7 +376,7 @@ static func on_fx(at: Vector2, arg: int) -> void:
 	var atomic: bool = (arg & FX_ATOMIC) != 0
 	UI.spawn_blast(at, (float(r) + 0.5) * float(World.TILE), atomic)
 	var hero: Player = Game.player as Player
-	if hero != null and is_instance_valid(hero):
+	if hero != null and is_instance_valid(hero) and _wave_hits(hero.global_position - at, r):
 		hero.blast_toss(at, toss_reach(r), Balance.BOMB_TOSS if atomic else Balance.DYNAMITE_TOSS)
 
 
@@ -353,6 +396,9 @@ static func audit() -> Dictionary:
 		"drop_every": Balance.DYNAMITE_DROP_EVERY,
 		"bomb_cells": offsets(Balance.BOMB_RADIUS).size(),
 		"bomb_ring": ring(Vector2i.ZERO, Balance.BOMB_RADIUS).size(),
+		"bomb_wide_cells": offsets(Balance.BOMB_WIDE_RADIUS).size(),
+		"bomb_wide_width": Balance.BOMB_WIDE_RADIUS * 2 + 1,
+		"bomb_wide_glass": Balance.BOMB_WIDE_GLASS,
 		"trophies": Balance.BOMB_TROPHIES,
 		"crystals": Balance.BOMB_CRYSTALS,
 		"obsidian": Balance.BOMB_OBSIDIAN,

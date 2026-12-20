@@ -7574,8 +7574,8 @@ msgid "Зуб, что грызёт камень. Надень на червя (E
 msgstr "A tooth that chews stone. Put it on a worm (E at the burrow) to get iron ore"
 
 #: scripts/core/item_notes.gd
-msgid "Из воронки ничего не падает, зато край оплавится: песок станет стеклом"
-msgstr "Nothing drops from the crater, but its rim melts: sand turns into glass"
+msgid "Из воронки ничего не падает, но на оплавленном краю остаются находки"
+msgstr "Nothing drops from the crater, but you can find treasures along its melted rim"
 
 #: scripts/core/item_notes.gd
 msgid "Из двух — железный слиток: металл покрепче меди"
@@ -11273,6 +11273,10 @@ msgstr "store"
 #: scripts/machines/accumulator.gd
 msgid "отдавать"
 msgstr "release"
+
+#: scripts/machines/atom_bomb.gd
+msgid "Осторожно: воронка до %d клеток. Взрыв через %d с."
+msgstr "Caution: crater up to %d tiles wide. Blast in %d s."
 
 #: scripts/machines/atom_bomb.gd
 msgid "Фитиль горит! Беги подальше: взрыв через %d с."

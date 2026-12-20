@@ -5,14 +5,13 @@ extends SceneTree
 ##   docs/img/shots/dynamite_boom.png — сам взрыв: вспышка, кольцо и искры, героя подбросило;
 ##   docs/img/shots/dynamite_hole.png — яма после взрыва: сундук и камень под ним целы, жила
 ##                                      кристалла торчит из стенки, на дне выбитый камень;
-##   docs/img/shots/atom_crater.png   — воронка атомной бомбы: на дне светится атомное стекло,
-##                                      песок слева сплавился в стекло, справа в камне — кристаллы
-##                                      и обсидиан.
+##   docs/img/shots/atom_cloud.png       — силуэт облака в первые секунды взрыва;
+##   docs/img/shots/atom_crater_wide.png — широкая воронка в свободной одиночной игре.
 ##
 ## Headless не рисует — окно за экраном:
 ##   godot --path . --audio-driver Dummy --disable-vsync --fixed-fps 60 --windowed \
 ##     --position -10000,-10000 --resolution 1280x720 --script res://tools/dynamite_shot.gd \
-##     -- --seed=31337 [--dir=res://docs/img/shots/]
+##     -- --seed=31337 [--dir=res://docs/img/shots/] [--atom-only]
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — мир, игра и взрыв берутся
 ## узлами и загруженными скриптами.
@@ -22,6 +21,7 @@ const TILE: int = 16
 
 var _elapsed: float = 0.0
 var _dir: String = "res://docs/img/shots/"
+var _atom_only: bool = false
 var _world: Node = null
 var _blast: GDScript = null
 var _machines: GDScript = null
@@ -31,6 +31,8 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--dir="):
 			_dir = a.substr(6)
+		elif a == "--atom-only":
+			_atom_only = true
 	if DisplayServer.get_name() == "headless":
 		print("dynamite_shot: headless не рендерит — нужен прогон с окном за экраном")
 		quit(1)
@@ -71,6 +73,10 @@ func _run() -> void:
 		quit(1)
 		return
 	var hud: Node = ui.get("hud")
+	if _atom_only:
+		var captured: bool = await _atom_shot(player, hud)
+		quit(0 if captured else 1)
+		return
 	var fine: bool = true
 
 	# --- Динамит: ровная каменная площадка под небом, в стороне от лагеря и домов.
@@ -140,46 +146,79 @@ func _run() -> void:
 			int(res.get("broken", -1)), str(res.get("dropped", {})), chest_ok, crystal_ok, hp0, float(player.get("hp"))])
 	fine = fine and int(res.get("broken", 0)) > 10 and chest_ok and crystal_ok and float(player.get("hp")) == hp0
 
-	# --- Атомная бомба: слева от неё песок, справа камень.
-	var b: Vector2i = _site(a.x + 44, 18)
-	_ground(b, 18, IDs.T.STONE)
-	for x in range(b.x - 18, b.x - 1):
-		for y in range(b.y, b.y + 14):
-			_world.set_tile(x, y, IDs.T.SAND)
-	var bomb_c: Vector2i = b + Vector2i(0, -1)
-	_machines.place_machine("AtomBomb", bomb_c)
-	var bomb: Node2D = _world.machines[bomb_c]
-	player.global_position = _world.cell_to_world(b + Vector2i(16, -1)) + Vector2(0.0, -3.0)
-	_reveal(b, 20)
-	await _frames(10)
-	n0 = int(_blast.get("count"))
-	bomb.call("ignite", 0, 0.5)
+	fine = await _atom_shot(player, hud) and fine
+	if not fine:
+		push_error("dynamite_shot: на экране не то, что должно быть")
+	quit(0 if fine else 1)
+
+
+## Снимаем настоящий большой взрыв в ландшафте сида: без подмены радиуса или облака.
+func _atom_shot(player: Node2D, hud: Node) -> bool:
+	var radius: int = int(_blast.call("bomb_radius"))
+	var c: Vector2i = _atom_site(radius)
+	if c.x < 0:
+		push_error("dynamite_shot: нет участка для широкой воронки")
+		return false
+	_machines.place_machine("AtomBomb", c)
+	var bomb: Node2D = _world.machines.get(c)
+	if bomb == null:
+		return false
+	var x: int = c.x + radius + 4
+	player.global_position = (_world.cell_to_world(Vector2i(x, _world.surface[x] - 1)) as Vector2) + Vector2(0.0, -3.0)
+	player.set("vel", Vector2.ZERO)
+	player.set("test_input", {"keys": {}, "mouse": Vector2.ZERO, "mouse_buttons": {}})
+	hud.hide()
+	_no_guests()
+	var at: Vector2 = _world.cell_to_world(c)
+	var cam: Camera2D = Camera2D.new()
+	current_scene.add_child(cam)
+	cam.global_position = at + Vector2(0.0, -72.0)
+	cam.zoom = Vector2.ONE * 1.7
+	cam.make_current()
+	_reveal(c, 60)
+	var fog_script: GDScript = load("res://scripts/ui/fog_layer.gd")
+	for layer in current_scene.get_children():
+		if layer.get_script() == fog_script:
+			layer.hide()   # только кадр: без дальнего затемнения и обрезанных углов
+	await _frames(15)
+	var n0: int = int(_blast.get("count"))
+	var why: String = bomb.call("ignite", 0, 0.5)
+	if why != "":
+		push_error("dynamite_shot: фитиль не зажёгся: %s" % why)
+		return false
 	for i in 120:
 		await process_frame
 		if int(_blast.get("count")) > n0:
 			break
-	res = _blast.get("last")
-	await _frames(90)
-	# Герой — на краю воронки справа: она вся в кадре слева от него.
-	player.global_position = _world.cell_to_world(b + Vector2i(3, 5)) + Vector2(0.0, -3.0)
-	player.set("vel", Vector2.ZERO)
-	player.set("facing", -1)
-	player.set("test_input", {"keys": {}, "mouse": player.global_position + Vector2(-60.0, -120.0), "mouse_buttons": {}})
-	hud.set("notes", [])
-	hud.visible = false   # карточка цели и хотбар воронку не закрывают
-	_reveal(b, 20)
-	_no_guests()
-	await _frames(90)
-	var mid: Vector2 = _screen(b + Vector2i(0, 2))
-	fine = await _grab("atom_crater.png", Rect2i(int(mid.x) - 330, int(mid.y) - 200, 660, 400), 2) and fine
-	print("dynamite_shot: бомба — выбито %d, стекла %d, атомного стекла %d, кристаллов %d, обсидиана %d, упало %s" % [
-			int(res.get("broken", -1)), int(res.get("glass", -1)), int(res.get("trophy", -1)), int(res.get("crystals", -1)),
-			int(res.get("obsidian", -1)), str(res.get("dropped", {}))])
-	fine = fine and int(res.get("trophy", 0)) == 5 and int(res.get("glass", 0)) > 0 and int(res.get("crystals", 0)) > 0 \
-			and (res.get("dropped", {}) as Dictionary).is_empty()
-	if not fine:
-		push_error("dynamite_shot: на экране не то, что должно быть")
-	quit(0 if fine else 1)
+	var res: Dictionary = _blast.get("last")
+	if int(_blast.get("count")) <= n0 or int(res.get("radius", 0)) != radius:
+		push_error("dynamite_shot: широкого взрыва нет")
+		return false
+	await _frames(59)
+	var cloud: bool = await _grab("atom_cloud.png", Rect2i(170, 70, 940, 580))
+	cam.global_position = at + Vector2(0.0, 100.0)
+	cam.zoom = Vector2.ONE * 0.44
+	# Для общего кадра показываем и нетронутый ландшафт по краям воронки.
+	_reveal(c + Vector2i(-radius, 0), 34)
+	_reveal(c + Vector2i(radius, 0), 34)
+	await _frames(251)
+	var crater: bool = await _grab("atom_crater_wide.png", Rect2i(20, 60, 1240, 600))
+	print("dynamite_shot: бомба — радиус %d, выбито %d, работа с породой %.1f мс" % [
+			radius, int(res.get("broken", -1)), float(res.get("terrain_us", 0)) / 1000.0])
+	return cloud and crater and int(res.get("broken", 0)) > 1000
+
+
+func _atom_site(radius: int) -> Vector2i:
+	var w: int = int(_world.W)
+	var mid: int = w / 2
+	for side in [1, -1]:
+		for distance in range(radius + 28, mid - radius - 14, 3):
+			var x: int = mid + distance * side
+			var c := Vector2i(x, int(_world.surface[x]) - 1)
+			if String(_blast.call("refusal_pack", c, radius, 0)) == "" and not _world.is_solid_cell(c) \
+					and not _world.machines.has(c):
+				return c
+	return Vector2i(-1, -1)
 
 
 ## Гости кадра — Большой Мур, ниндзя, пыхтуны, птицы — уходят: кадр о взрыве.

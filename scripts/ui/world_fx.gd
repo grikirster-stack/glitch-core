@@ -31,14 +31,24 @@ const MAX_RINGS: int = 48
 const MAX_SLASHES: int = 32
 ## Взрывов (ADR-035) сразу, не больше: ряд динамита хлопает по очереди, старые вспышки уходят.
 const MAX_BLASTS: int = 8
-## Сколько живёт вспышка динамита и атомной бомбы, с.
+## Сколько живёт хлопок динамита, а у бомбы — волна и облако, с.
 const BLAST_LIFE: float = 0.55
-const BLAST_LIFE_ATOMIC: float = 0.9
+const ATOM_WAVE_LIFE: float = 0.95
+const BLAST_LIFE_ATOMIC: float = 5.0
 ## Цвета взрыва: вспышка, кольцо, второе кольцо бомбы (цвет атомного стекла), искры.
 const BLAST_FLASH: Color = Color("#FFF1A8")
 const BLAST_RING: Color = Color("#FFB24A")
 const BLAST_RING_ATOMIC: Color = Color("#C9F58A")
 const BLAST_SPARKS: Array[Color] = [Color("#FFD23F"), Color("#FF8A3C"), Color("#FFF6C8"), Color("#C9C3B5")]
+## Клубы гриба в долях размера облака: x, y относительно шапки, радиус. Центральные
+## клубы кладём поверх боковых, чтобы шапка вышла широкой, а не цепочкой шариков.
+const ATOM_CAP: Array[Vector3] = [Vector3(-0.65, 0.08, 0.24), Vector3(0.65, 0.08, 0.24),
+		Vector3(-0.42, -0.13, 0.32), Vector3(0.42, -0.13, 0.32), Vector3(0.02, -0.24, 0.38),
+		Vector3(-0.28, 0.08, 0.33), Vector3(0.26, 0.07, 0.34), Vector3(0.0, 0.14, 0.31)]
+const ATOM_SHADOW: Color = Color("#584272")
+const ATOM_HOT: Color = Color("#AE5536")
+const ATOM_COOL: Color = Color("#A9B6CE")
+const ATOM_LIT: Color = Color("#FFC979")
 ## Максимум клубов пара и одновременно «дышащих» вентиляций.
 const MAX_STEAM: int = 120
 const MAX_STEAM_VENTS: int = 16
@@ -149,6 +159,9 @@ var _dusk_acc: float = 0.0
 ## материал эмиссии (Emission.glow_material) снимал с ореолов CanvasModulate,
 ## а частицы и пар оставались под ним.
 var _glow_node: Node2D = null
+## Горячее облако видно ночью, но не сквозь туман войны.
+var _atom_node: Node2D = null
+var _last_blast_frame: bool = false
 ## Лента следа кота. Свой узел с материалом эмиссии: кот выходит ночью,
 ## и CanvasModulate мира не должен гасить шлейф.
 var _trail_node: Node2D = null
@@ -220,6 +233,11 @@ func _ready() -> void:
 	_glow_node.show_behind_parent = true
 	_glow_node.draw.connect(_on_glow_draw)
 	add_child(_glow_node)
+	_atom_node = Node2D.new()
+	_atom_node.name = "AtomCloud"
+	_atom_node.z_index = 4
+	_atom_node.draw.connect(_on_atom_draw)
+	add_child(_atom_node)
 	# Поверх ореолов, под частицами самого WorldFX: лента читается и днём, и ночью.
 	_trail_node = Node2D.new()
 	_trail_node.name = "CatTrail"
@@ -291,7 +309,7 @@ func _process(delta: float) -> void:
 	if Game.relay_active or (Game.core_placed() and (Game.core_arcs & Game.arc_need()) == Game.arc_need()):
 		_dirty = true
 	_sync_column()
-	if animating:
+	if animating or _last_blast_frame:
 		_dirty = true
 	else:
 		# ПОКОЙ: перерисовываем не чаще REDRAW_HZ и только если пульс релея
@@ -305,6 +323,9 @@ func _process(delta: float) -> void:
 		_dirty = false
 		queue_redraw()
 		_glow_node.queue_redraw()
+		if not blasts.is_empty() or _last_blast_frame:
+			_atom_node.queue_redraw()
+			_last_blast_frame = not blasts.is_empty()
 		if not cat_pts.is_empty():
 			_trail_node.queue_redraw()
 	if _stats_on:
@@ -492,9 +513,8 @@ func spawn_ring(pos: Vector2, color: Color) -> void:
 	rings.append({"pos": pos, "t": 0.0, "color": color})
 
 
-## Взрыв (ADR-035, Blast.on_fx): вспышка и кольцо по кругу взрыва радиуса radius px, искры от
-## центра и дым над ямой. Без страшного: жёлтая вспышка-хлопушка, а не огонь; при «меньше
-## мерцания» вспышки нет — только кольцо, искры и дым.
+## Взрыв (ADR-035, Blast.on_fx): волна, искры и дым. У бомбы — поднимающееся облако;
+## в режиме «меньше мерцания» краткая вспышка пропускается, облако остаётся.
 func spawn_blast(pos: Vector2, radius: float, atomic: bool) -> void:
 	stat_blasts += 1
 	if blasts.size() >= MAX_BLASTS:
@@ -502,19 +522,21 @@ func spawn_blast(pos: Vector2, radius: float, atomic: bool) -> void:
 	blasts.append({"pos": pos, "t": 0.0, "r": radius, "life": BLAST_LIFE_ATOMIC if atomic else BLAST_LIFE,
 			"atomic": atomic})
 	var sparks: int = 40 if atomic else 18
+	var core: float = minf(radius, 160.0) if atomic else radius
 	for i in sparks:
 		if chips.size() >= MAX_CHIPS:
 			chips.remove_at(0)
 		var dir: Vector2 = Vector2.from_angle(TAU * float(i) / float(sparks) + randf_range(-0.2, 0.2))
 		chips.append({
-			"pos": pos + dir * radius * randf_range(0.1, 0.6),
-			"vel": dir * radius * randf_range(1.6, 3.2) + Vector2(0.0, -70.0),
+			"pos": pos + dir * core * randf_range(0.1, 0.6),
+			"vel": dir * core * randf_range(1.6, 3.2) + Vector2(0.0, -70.0),
 			"life": randf_range(0.3, 0.55),
 			"color": BLAST_SPARKS[i % BLAST_SPARKS.size()],
 			"size": randf_range(2.0, 3.5),
 		})
-	for i in (12 if atomic else 5):
-		_puff(pos + Vector2(randf_range(-0.6, 0.6) * radius, randf_range(-0.5, 0.1) * radius), 1.0)
+	for i in (9 if atomic else 5):
+		var rise: float = -0.2 if atomic else -0.5
+		_puff(pos + Vector2(randf_range(-0.6, 0.6), randf_range(rise, 0.1)) * core, 1.0)
 	_dirty = true
 
 
@@ -659,14 +681,15 @@ func _draw() -> void:
 
 	# --- Взрывы (ADR-035) -----------------------------------------------------
 	for b in blasts:
+		if bool(b["atomic"]):
+			continue
+		var at: Vector2 = b["pos"]
 		var bt: float = clampf(float(b["t"]) / float(b["life"]), 0.0, 1.0)
 		var br: float = float(b["r"])
 		var fade: float = (1.0 - bt) * (1.0 - bt)
 		if not GlitchFx.calm:
-			draw_circle(Vector2(b["pos"]), br * (0.55 + 0.45 * bt), Color(BLAST_FLASH, fade * 0.55))
-		draw_arc(Vector2(b["pos"]), br * (0.6 + 0.7 * bt), 0.0, TAU, 48, Color(BLAST_RING, (1.0 - bt) * 0.9), 3.0)
-		if bool(b["atomic"]):
-			draw_arc(Vector2(b["pos"]), br * (0.3 + 1.2 * bt), 0.0, TAU, 48, Color(BLAST_RING_ATOMIC, (1.0 - bt) * 0.8), 2.0)
+			draw_circle(at, br * (0.55 + 0.45 * bt), Color(BLAST_FLASH, fade * 0.55))
+		draw_arc(at, br * (0.6 + 0.7 * bt), 0.0, TAU, 48, Color(BLAST_RING, (1.0 - bt) * 0.9), 3.0)
 
 	# --- Пар из вентиляций ----------------------------------------------------
 	for p in steams:
@@ -693,6 +716,94 @@ func _draw() -> void:
 		var t2: float = float(s["t"]) / 0.22
 		var col2: Color = Color(1, 1, 1, 1.0 - t2)
 		draw_arc(Vector2(s["pos"]), 14.0 + t2 * 8.0, -0.9 + t2 * 1.8, 0.9 + t2 * 1.8, 12, col2, 3.0)
+
+
+## Два фронта уходят по земле, затем над центром несколько секунд виден гриб.
+## Облако ограничено по размеру, чтобы шапку можно было разглядеть с игровой камеры.
+func _on_atom_draw() -> void:
+	var view: Rect2 = _view_rect(get_viewport().get_camera_2d())
+	for b in blasts:
+		if bool(b["atomic"]):
+			_draw_atomic_blast(b["pos"], float(b["r"]), float(b["t"]), view)
+
+
+func _draw_atomic_blast(at: Vector2, radius: float, age: float, view: Rect2) -> void:
+	var size: float = clampf(radius * 1.1, 112.0, 160.0)
+	if view.size.y > 0.0:
+		size = minf(size, view.size.y * 0.35)
+	var bounds := Rect2(at - Vector2(size * 1.5, size * 1.4), Vector2(size * 3.0, size * 1.8))
+	if age < ATOM_WAVE_LIFE:
+		var t: float = age / ATOM_WAVE_LIFE
+		var cells: int = floori(radius / float(World.TILE))
+		var aspect: float = float(Blast.depth(cells)) / float(maxi(1, cells))
+		var front: float = radius * lerpf(0.07, 1.08, 1.0 - (1.0 - t) * (1.0 - t))
+		var wave_size := Vector2(front, front * aspect)
+		if view.size == Vector2.ZERO or view.intersects(Rect2(at - wave_size, wave_size * 2.0).grow(8.0)):
+			_atom_ring(at, wave_size, Color(BLAST_RING, (1.0 - t) * 0.94), 5.0)
+			_atom_ring(at, wave_size * 0.77, Color(BLAST_RING_ATOMIC, (1.0 - t) * 0.76), 2.5)
+		if not GlitchFx.calm and age < 0.22:
+			var flash: float = 1.0 - age / 0.22
+			_atom_node.draw_circle(at, size * (0.28 + 0.3 * t), Color(BLAST_FLASH, flash * flash * 0.48))
+	if view.size != Vector2.ZERO and not view.intersects(bounds):
+		return
+	var lift: float = smoothstep(0.0, 1.35, age)
+	var cooling: float = smoothstep(0.32, 3.6, age)
+	var alpha: float = smoothstep(0.0, 0.14, age) * (1.0 - smoothstep(2.3, BLAST_LIFE_ATOMIC, age))
+	var top: Vector2 = at + size * Vector2(sin(age * 0.8) * lift * 0.085, -lerpf(0.14, 0.83, lift))
+	var shade: Color = ATOM_HOT.lerp(ATOM_SHADOW, cooling)
+	var body: Color = ATOM_LIT.lerp(ATOM_COOL, cooling)
+	var cap: float = size * lerpf(0.28, 1.0, lift)
+	# Низ — пыль и несколько тлеющих искр, а не повторная вспышка на весь экран.
+	var dust: float = clampf(age / 1.6, 0.0, 1.0)
+	if dust < 1.0:
+		var dust_size := Vector2(cap * lerpf(0.24, 1.26, dust), cap * 0.13)
+		_atom_ring(at, dust_size, Color(body, alpha * (1.0 - dust) * 0.72), 5.0)
+		for i in 8:
+			var spread: float = (float(i) - 3.5) / 3.5
+			var ember: Vector2 = at + cap * Vector2(spread * (0.25 + dust), -dust * (0.23 + 0.09 * (i % 3)))
+			var tail := Vector2(spread * 6.0, -3.0)
+			_atom_node.draw_line(ember, ember + tail, Color(body, alpha * (1.0 - dust)), 3.0)
+	_atom_stem(at, top, size, age, shade, body, alpha)
+	# Сначала весь силуэт, потом огненный объём, затем раздельные блики в верхней части.
+	# Порядок слоёв не даёт каждому клубу превратиться в отдельный круг с обводкой.
+	for p in ATOM_CAP:
+		_atom_node.draw_circle(_cap_lobe(top, p, cap, age), p.z * cap, Color(shade, alpha * 0.92))
+	for p in ATOM_CAP:
+		var lobed: Vector2 = _cap_lobe(top, p, cap, age)
+		_atom_node.draw_circle(lobed + cap * Vector2(-0.04, -0.09), p.z * cap * 0.87, Color(body, alpha * 0.88))
+		if p.y <= 0.08:
+			var sheen: Vector2 = lobed + cap * Vector2(-0.10, -0.14)
+			_atom_node.draw_circle(sheen, p.z * cap * 0.50, Color(body.lightened(0.3), alpha * 0.54))
+
+
+func _cap_lobe(top: Vector2, puff: Vector3, size: float, age: float) -> Vector2:
+	var drift: float = sin(age * 2.1 + puff.x * 4.0) * 0.065
+	return top + Vector2(puff.x, puff.y * 0.8 + drift) * size
+
+
+func _atom_stem(at: Vector2, top: Vector2, size: float, age: float, shade: Color, body: Color, alpha: float) -> void:
+	var outer := PackedVector2Array()
+	outer.resize(14)
+	var inner := PackedVector2Array()
+	inner.resize(14)
+	for i in 7:
+		var u: float = float(i) / 6.0
+		var p: Vector2 = at.lerp(top, u) + Vector2(sin(u * 4.9 + age * 1.7) * size * 0.055, 0.0)
+		var half: float = size * (0.09 + 0.14 * pow(1.0 - u, 4.0))
+		outer[i] = p - Vector2(half, 0.0)
+		outer[13 - i] = p + Vector2(half, 0.0)
+		inner[i] = p - Vector2(half * 0.75, 0.0)
+		inner[13 - i] = p + Vector2(half * 0.36, 0.0)
+	_atom_node.draw_colored_polygon(outer, Color(shade, alpha * 0.92))
+	_atom_node.draw_colored_polygon(inner, Color(body, alpha * 0.78))
+
+
+func _atom_ring(at: Vector2, size: Vector2, ink: Color, width: float) -> void:
+	var path := PackedVector2Array()
+	path.resize(65)
+	for i in path.size():
+		path[i] = at + Vector2.from_angle(TAU * float(i) / 64.0) * size
+	_atom_node.draw_polyline(path, ink, width)
 
 
 ## Дуги над кубом, поверх луча: иначе луч закрывает столбики.
@@ -999,6 +1110,7 @@ func _draw_domes(view: Rect2) -> void:
 ## all_emit: ночь не гасит ни ореол, ни шлейф.
 func set_glow_material(m: Material) -> void:
 	_glow_node.material = m
+	_atom_node.material = m
 	# Полоса берёт материал тайлов, не all_emit: иначе свет прошёл бы сквозь туман.
 	if _beam_node != null and _beam_node.material == null and material != null:
 		_beam_node.material = material

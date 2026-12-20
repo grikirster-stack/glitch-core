@@ -244,13 +244,18 @@ func _build_chunk(ci: int) -> void:
 ## неё зависит (стебель — до 5 клеток выше, завеса и пузырник — до 2 ниже).
 ## Несобранные чанки пропускаем: соберутся из тех же тайлов, когда их откроют.
 func on_cell(x: int, y: int) -> void:
+	on_column_cells(x, y, y)
+
+
+## Диапазон изменённых клеток одного столбца; в большой воронке без повторных обходов.
+func on_column_cells(x: int, low: int, high: int) -> void:
 	if _built.is_empty():
 		return
 	var t0: int = Time.get_ticks_usec()
 	var w: int = _w
 	var tl: PackedByteArray = World.tiles
 	var cxx: int = x / CHUNK
-	for cy in range(maxi(y - 5, 0), mini(y + 3, _hgt)):
+	for cy in range(maxi(low - 5, 0), mini(high + 3, _hgt)):
 		if _built[(cy / CHUNK) * _cx + cxx] != 1:
 			continue
 		var c: int = _eval(tl, x, cy)

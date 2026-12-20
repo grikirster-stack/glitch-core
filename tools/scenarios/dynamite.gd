@@ -3,7 +3,7 @@ extends ScenarioBase
 ## дорогой динамит и крайне дорогую атомную бомбу, чтоб после неё возникали интересные предметы».
 ## Рамки владельца: без страшного, без вреда чужим постройкам, цена выше любой выгоды.
 ##  * данные: заряды — постройки, атомное стекло — блок; рецепты из редкого, строки открываются
-##    серой и динамитом; круг 37 и 177 клеток, кольцо 48; что взрыв берёт, а что нет; предметов с
+##    серой и динамитом; 37 и 177 клеток у малых взрывов, 7123 у большого; что взрыв берёт, а что нет; предметов с
 ##    динамита не больше, чем серы в нём самом;
 ##  * динамит: E поджигает фитиль (плашка, отсчёт, слова герою), горящий не забрать, ещё раз E —
 ##    потушить; взрыв через 3 с выбивает всё мягкое в круге, крепкое и сундук с опорой целы,
@@ -59,6 +59,7 @@ func run() -> void:
 	_state()
 	_guards()
 	await _set_notes()
+	await _wide_bomb()
 	_cleanup()
 	finish()
 
@@ -191,9 +192,15 @@ func _data() -> void:
 	ok("строка динамита появляется с первой серой, строка бомбы — с первым динамитом", hidden and by_sulfur and by_dynamite,
 			"скрыты %s, сера %s, динамит %s" % [str(hidden), str(by_sulfur), str(by_dynamite)])
 	var ring: int = Blast.ring(Vector2i.ZERO, Balance.BOMB_RADIUS).size()
-	ok("круг динамита — 37 клеток, бомбы — 177, край воронки — 48",
+	ok("круг динамита — 37 клеток, бомбы в сети — 177, край воронки — 48",
 			Blast.offsets(Balance.DYNAMITE_RADIUS).size() == 37 and Blast.offsets(Balance.BOMB_RADIUS).size() == 177 and ring == 48,
 			"%d, %d, %d" % [Blast.offsets(Balance.DYNAMITE_RADIUS).size(), Blast.offsets(Balance.BOMB_RADIUS).size(), ring])
+	var wide: int = Blast.bomb_radius()
+	var span: int = 2 * wide + 1
+	ok("свободный мир: короткая по глубине воронка примерно в четверть карты",
+			absi(span * 4 - World.W) <= 4 and Blast.offsets(wide).size() == 7123
+			and Blast.ring(Vector2i.ZERO, wide).size() == 340 and Blast.depth(wide) == 28,
+			"%d из %d клеток, глубина %d" % [span, World.W, Blast.depth(wide)])
 	var takes: bool = true
 	for t in [IDs.T.STONE, IDs.T.DIRT, IDs.T.GRASS, IDs.T.SAND, IDs.T.SANDSTONE, IDs.T.COAL_ORE, IDs.T.COPPER_ORE,
 			IDs.T.IRON_ORE, IDs.T.SULFUR_ORE, IDs.T.FOSSIL, IDs.T.LOG, IDs.T.PLANKS, IDs.T.GLASS, IDs.T.DOOR,
@@ -216,7 +223,7 @@ func _data() -> void:
 			ItemNotes.about(IDs.I.DYNAMITE) != "" and ItemNotes.about(IDs.I.ATOM_BOMB) != "" and ItemNotes.about(IDs.I.ATOM_GLASS) != ""
 			and ItemNotes.source(IDs.I.ATOM_GLASS).contains("воронк") and how_dyn.contains("горит 3 с")
 			and how_dyn.contains("шириной 7 клеток") and how_dyn.contains("с одной из 3") and how_bomb.contains("горит 6 с")
-			and how_bomb.contains("шириной 15 клеток") and " ".join(ItemNotes.howto(IDs.I.ATOM_GLASS)).contains("не больше 5 блоков"),
+			and how_bomb.contains("шириной %d клеток" % span) and " ".join(ItemNotes.howto(IDs.I.ATOM_GLASS)).contains("не больше 5 блоков"),
 			how_dyn)
 
 
@@ -415,13 +422,79 @@ func _bomb_once(c: Vector2i, near: bool) -> Dictionary:
 	await wait(0.2)
 	var soft: Array = _soft_in_disc(c, r)
 	var blasts0: int = Blast.count
-	var why: String = bomb.ignite(0, 0.4)
+	# Прежний заряд уже горел при обновлении игры: он оставляет малую воронку.
+	var saved: Dictionary = bomb.save_state()
+	saved["fuse"] = 0.4
+	bomb.load_state(saved)
 	var boom: bool = await wait_until(func() -> bool: return Blast.count > blasts0, 2.0)
-	boom = boom and why == ""
 	var ring: Dictionary = {}
 	for cell in Blast.ring(c, r):
 		ring[cell] = World.get_tile_v(cell)
 	return {"boom": boom, "res": Blast.last, "want": soft.size(), "air": _all_air(soft), "sand": sand, "ring": ring}
+
+
+func _wide_bomb() -> void:
+	var r: int = Blast.bomb_radius()
+	var depth: int = Blast.depth(r)
+	var c := Vector2i(World.W * 3 / 4, World.H - depth - 8)
+	while c.x < World.W - r - 2 and Blast.refusal_pack(c, r, 0) != "":
+		c.x += 4
+	var allowed: bool = c.x < World.W - r - 2 and Blast.refusal_pack(c, r, 0) == ""
+	ok("подальше от фундаментов широкую бомбу можно поджечь", allowed)
+	if not allowed:
+		return
+	var protected := c + Vector2i(r - 4, 0)
+	var rect := Rect2i(protected, Vector2i.ONE)
+	World.protected_rects.append(rect)
+	ok("фундамент у дальнего края закрывает широкий, но не малый взрыв",
+			Blast.refusal_pack(c, r, 0) != "" and Blast.refusal_pack(c, Balance.BOMB_RADIUS, 0) == "")
+	World.protected_rects.erase(rect)
+
+	for cell in Blast.disc(c, r):
+		World.set_tile(cell.x, cell.y, IDs.T.STONE)
+	for cell in Blast.ring(c, r):
+		World.set_tile(cell.x, cell.y, IDs.T.SAND if cell.x < c.x else IDs.T.STONE)
+	var chest_cell: Vector2i = c + Vector2i(12, 0)
+	var hard: Vector2i = c + Vector2i(-12, 0)
+	var outside: Vector2i = c + Vector2i(0, depth + 2)
+	World.set_tile(hard.x, hard.y, IDs.T.BEDROCK)
+	World.set_tile(outside.x, outside.y, IDs.T.STONE)
+	var chest: Chest = put_machine("Chest", chest_cell, 0) as Chest
+	chest.receive_item(IDs.I.APPLE, 3)
+	var bomb: AtomBomb = put_machine("AtomBomb", c, 0) as AtomBomb
+	var right: Vector2i = c + Vector2i(r, 0)
+	var left: Vector2i = c - Vector2i(r, 0)
+	var standing: Vector2i = c + Vector2i(3, 0)
+	clear_cells(standing + Vector2i.UP, standing)
+	stand_at_cell(standing)
+	player.invuln = 0.0
+	var hp: float = player.hp
+	var tosses: int = player.blast_tosses
+	var fx: WorldFX = UI.world_fx
+	var blast_count: int = Blast.count
+	var visuals: int = fx.stat_blasts if is_instance_valid(fx) else -1
+	var why: String = bomb.ignite(0, 0.4)
+	var boom: bool = await wait_until(func() -> bool: return Blast.count > blast_count, 2.0)
+	var result: Dictionary = Blast.last
+	ok("широкий заряд выбил породу на обоих краях и ограничил глубину", why == "" and boom
+			and int(result.get("radius", 0)) == r and int(result.get("broken", 0)) > 6900
+			and World.get_tile_v(right) == IDs.T.AIR and World.get_tile_v(left) == IDs.T.AIR
+			and World.get_tile_v(c + Vector2i(0, depth)) == IDs.T.AIR and World.get_tile_v(outside) == IDs.T.STONE,
+			"выбито %d, правка породы %.1f мс" % [int(result.get("broken", 0)), float(result.get("terrain_us", 0)) / 1000.0])
+	ok("широкий взрыв не разрушает сундук с опорой и не выбивает крепкую породу", is_instance_valid(chest)
+			and World.machines.get(chest_cell) == chest and chest.slots[0].id == IDs.I.APPLE and chest.slots[0].count == 3
+			and World.get_tile_v(chest_cell + Vector2i.DOWN) == IDs.T.STONE and World.get_tile_v(hard) == IDs.T.BEDROCK)
+	ok("у большой воронки тот же предел редкостей, а обычного стекла даёт не больше 29",
+			result.get("dropped") == {} and result.get("trophy") == Balance.BOMB_TROPHIES
+			and result.get("crystals") == Balance.BOMB_CRYSTALS and result.get("obsidian") == Balance.BOMB_OBSIDIAN
+			and result.get("glass") == Balance.BOMB_WIDE_GLASS and World.get_tile_v(c - Vector2i(r + 1, 0)) == IDs.T.SAND)
+	ok("туман снялся на обоих краях воронки", World.explored[left.y * World.W + left.x] != 0
+			and World.explored[right.y * World.W + right.x] != 0)
+	await wait(2.2)
+	ok("когда кольцо угасло, облако ещё видно и герой приземлился без урона", is_instance_valid(fx)
+			and fx.stat_blasts == visuals + 1 and not fx.blasts.is_empty() and fx.blasts.back().get("atomic", false)
+			and fx.blasts.back().get("t", 0.0) > WorldFX.ATOM_WAVE_LIFE
+			and player.blast_tosses == tosses + 1 and player.hp == hp and not player.dead and player.on_ground)
 
 
 func _count(tiles: Dictionary, tid: int) -> int:
@@ -654,8 +727,14 @@ func _state() -> void:
 	ok("фитиль идёт клиенту байтом записи сети и пишется в сохранение; у спокойного заряда ключа нет",
 			idle_len == MachineBase.NET_BASE_BYTES + 1 and not idle_key and read == idle_len and twin.lit()
 			and absf(twin.fuse_left - 2.4) < 0.001 and twin.logic_hint() == HINT_LIT and copy.lit() and copy.lit_by == ANNA
-			and absf(copy.fuse_left - 5.0) < 0.001 and copy.radius() == Balance.BOMB_RADIUS and copy.atomic() and not twin.atomic(),
+			and absf(copy.fuse_left - 5.0) < 0.001 and copy.radius() == Balance.BOMB_WIDE_RADIUS and copy.atomic() and not twin.atomic(),
 			"байт %d, фитиль клиента %.1f, из сохранения %.1f" % [idle_len, twin.fuse_left, copy.fuse_left])
+	var old: Dictionary = bomb.save_state()
+	old.erase("wide_fuse")
+	copy.load_state(old)
+	var kept_small: bool = copy.lit() and copy.radius() == Balance.BOMB_RADIUS
+	copy.snuff()
+	ok("горящий заряд из старого файла остаётся малым до нового поджига", kept_small and copy.radius() == Blast.bomb_radius())
 	for m in [d, twin, copy, bomb]:
 		m.free()
 	# Луч светил в заряд, фитиль потушили, мир записали: после загрузки тот же луч — не новый.
