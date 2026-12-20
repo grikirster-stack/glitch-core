@@ -549,7 +549,7 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 	if Net.is_online():
 		rows.append(_fair_raid_option(me.get("raid_mode", Fair.RaidMode.SAFE)))
 	if int(me.get("taken", 0)) > 0:
-		rows.append(_info(Tr.s("Последний налёт · день %d · %s забрал из копилки %d.") % [me["raid_day"], me["raider"], me["taken"]]))
+		rows.append(_info(Tr.s("Последний налёт · день %d · %s · из копилки унесено %d.") % [me["raid_day"], me["raider"], me["taken"]]))
 	var rival: String = opponent.get("name", "")
 	var last_focus: int = opponent.get("last_focus", 3)
 	if phase != Fair.Phase.FREE:
@@ -560,7 +560,7 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 				rows.append(_info(odds))
 			if _rival_stronger(opponent, me):
 				rows.append(_info(Tr.s("Пока соперник сильнее. Можно отказаться или сначала подтянуть своё хозяйство.")))
-			rows.append(_action(Tr.s("Принять"), Tr.s("Вражда с %s со следующего рассвета") % rival, Fair.Act.ACCEPT, target))
+			rows.append(_action(Tr.s("Принять"), Tr.s("Соперник — %s, вражда с рассвета") % rival, Fair.Act.ACCEPT, target))
 		elif phase == Fair.Phase.SENT:
 			rows.append(_info(Tr.s("Ждём ответ до рассвета · %s") % rival))
 		elif phase == Fair.Phase.READY:
@@ -605,7 +605,7 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 			route["where"] = where_text(Game.local_player, cell)
 			rows.append(route)
 			if r["away"]:
-				rows.append(_action(Tr.s("Налёт"), Tr.s("Ночью у копилки %s · 7 с · вражда") % r["name"], Fair.Act.RAID, id))
+				rows.append(_action(Tr.s("Налёт"), Tr.s("Ночью у копилки котика %s · 7 с · вражда") % r["name"], Fair.Act.RAID, id))
 		else:
 			rows.append(_info("%s · %s" % [nick, detail]))
 		if not r["self"] and not r["away"] and not r["busy"] and phase == Fair.Phase.FREE and not me["invited"]:
