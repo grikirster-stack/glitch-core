@@ -12434,23 +12434,10 @@ msgstr "florece y brilla: %s"
 msgid "Почини камнем или хламом"
 msgstr "Arréglalo con piedra o chatarra"
 
+#. заказ почты: кому (край или мир), что, сколько рыбок заплатят и куда класть
 #: scripts/machines/mail_pad.gd
-msgid " Возили недавно — платят меньше."
-msgstr " Se envió hace poco: pagan menos."
-
-#: scripts/machines/mail_pad.gd
-msgid " Давно не возили — платят больше."
-msgstr " Hace tiempo que no se envía: pagan más."
-
-#: scripts/machines/mail_pad.gd
-#: scripts/world/farm_board.gd
-msgid "%s (и ещё %d угля на старт)"
-msgstr "%s (y %d de carbón más para despegar)"
-
-#. заказ почты: кому (край или мир), что, сколько рыбок, куда класть и как менялась цена (с пробелом в начале или пусто)
-#: scripts/machines/mail_pad.gd
-msgid "%s нужно: %s — заплатят %s, %s.%s"
-msgstr "Pedido para %s: %s — pagan %s, %s.%s"
+msgid "%s нужно: %s — заплатят %s, %s."
+msgstr "Pedido para %s: %s — pagan %s, %s."
 
 #: scripts/machines/mail_pad.gd
 msgid "[E] — забрать рыбки из ящика: %d"
@@ -12463,6 +12450,14 @@ msgstr "[E] — correo: lo que piden otras tierras"
 #: scripts/machines/mail_pad.gd
 msgid "[E] — ракета в пути, вернётся на рассвете"
 msgstr "[E] — el cohete está en camino, vuelve al amanecer"
+
+#: scripts/machines/mail_pad.gd
+msgid "Возили недавно — платят меньше."
+msgstr "Se envió hace poco: pagan menos."
+
+#: scripts/machines/mail_pad.gd
+msgid "Давно не возили — платят больше."
+msgstr "Hace tiempo que no se envía: pagan más."
 
 #: scripts/machines/mail_pad.gd
 msgid "Зелье варят в котле: рецепт этого края уже найден."
@@ -12513,8 +12508,8 @@ msgid "Работает только одна твоя почтовая площ
 msgstr "Solo funciona una de tus plataformas de correo: la que pusiste primero. Esta está cerrada."
 
 #: scripts/machines/mail_pad.gd
-msgid "Ракета в пути — вернётся на рассвете с рыбками и письмом. Ракета улетает на рассвете и берёт из сундуков рядом заказанное и %d угля на старт."
-msgstr "El cohete está en camino: volverá al amanecer con peces y una carta. El cohete sale al amanecer y toma de los cofres cercanos lo pedido y %d de carbón para despegar."
+msgid "Ракета в пути — вернётся на рассвете с рыбками и письмом."
+msgstr "El cohete está en camino: volverá al amanecer con peces y una carta."
 
 #: scripts/machines/mail_pad.gd
 msgid "Ракета не улетела: на старт нужно %d угля в сундуке у площадки."
@@ -12527,6 +12522,10 @@ msgstr "El cohete sale al amanecer y toma de los cofres cercanos lo pedido y %d 
 #: scripts/machines/mail_pad.gd
 msgid "Ракета улетела: %s. Вернётся на рассвете с рыбками."
 msgstr "El cohete despegó: %s. Volverá al amanecer con peces."
+
+#: scripts/machines/mail_pad.gd
+msgid "Ракете на старт нужно ещё %d угля."
+msgstr "El cohete necesita además %d de carbón para despegar."
 
 #: scripts/machines/mail_pad.gd
 msgid "Это настоящий мир: посылку получит его сосед — %s."
@@ -22215,6 +22214,10 @@ msgstr " — los trabajadores tienen para %s"
 #: scripts/world/farm_board.gd
 msgid "%d из %d"
 msgstr "%d de %d"
+
+#: scripts/world/farm_board.gd
+msgid "%s (и ещё %d угля на старт)"
+msgstr "%s (y %d de carbón más para despegar)"
 
 #: scripts/world/farm_board.gd
 msgid "%s · червь"
