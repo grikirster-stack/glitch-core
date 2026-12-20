@@ -62,6 +62,13 @@ var gen_cell: Vector2i = Vector2i.ZERO
 var water_hole: Vector2i = Vector2i(-1, -1)
 var water_src: Vector2i = Vector2i(-1, -1)
 var _anim_wait_ms: int = 0
+## Кадров, прожитых в ожидании секции анимаций (шаг 18 зовётся каждый кадр).
+var _anim_wait_frames: int = 0
+## Секция анимаций зависла, если прошло и столько мс по часам стены, и столько кадров. Одни
+## часы стены роняли прогон на занятой машине: кадр там идёт секундами, а сама секция
+## (tools/anim_test.gd) проходит 96/96 — ей просто не хватало кадров.
+const ANIM_WAIT_MS: int = 20000
+const ANIM_WAIT_FRAMES: int = 1200
 
 var _day0: int = 0            ## смена на момент проверки суток
 var _day_signals: int = 0     ## сколько раз пришёл Game.day_started
@@ -741,6 +748,7 @@ func _t_anim_start() -> void:
 	add_child(anim)
 	anim.start(scene)
 	_anim_wait_ms = Time.get_ticks_msec()
+	_anim_wait_frames = 0
 	_next(18, 0.2)
 
 
@@ -755,9 +763,12 @@ func _t_anim_wait() -> void:
 		anim = null
 		_next(21, 0.2)
 		return
-	# Анимации должны закончиться за секунды. Молчаливое ожидание вешало прогон.
-	if Time.get_ticks_msec() - _anim_wait_ms > 20000:
-		_ok("анимации завершились", false, "шаг %s" % str(anim.step))
+	# Анимации должны закончиться за секунды. Молчаливое ожидание вешало прогон. Зависла —
+	# значит, прошли и часы стены, и кадры: на занятой машине кадр идёт секундами.
+	_anim_wait_frames += 1
+	if Time.get_ticks_msec() - _anim_wait_ms > ANIM_WAIT_MS and _anim_wait_frames > ANIM_WAIT_FRAMES:
+		_ok("анимации завершились", false, "шаг %s, %d кадров за %.0f с" % [str(anim.step), _anim_wait_frames,
+				float(Time.get_ticks_msec() - _anim_wait_ms) / 1000.0])
 		anim.queue_free()
 		anim = null
 		_next(21, 0.2)
