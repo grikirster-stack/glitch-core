@@ -542,8 +542,12 @@ func _integrate(dt: float, sprint: bool) -> void:
 		var up_l: bool = _key(KEY_W) or _key(KEY_UP)
 		var down_l: bool = _key(KEY_S) or _key(KEY_DOWN)
 		vel.y = -CLIMB_SPEED if up_l else (CLIMB_SPEED if down_l else 0.0)
-		# Выше верха лианы не залезть: держимся за её верхушку.
-		var at_top: bool = up_l and not World.liana_at(global_position + Vector2(0.0, -body.y * 0.2))
+		# Выше верха лианы не залезть: держимся за её верхушку. Нижний конец — не верхушка:
+		# середина котика ниже лианы, а голова уже держится за неё — «вверх» лезет. Раньше и это
+		# считалось верхушкой: под лианой острова Мурграда (сид 7331) лужа, котик в ней держал
+		# лиану и не лез, а голова под водой — держишь «вверх» и тонешь.
+		var at_top: bool = up_l and not World.liana_at(global_position + Vector2(0.0, -body.y * 0.2)) \
+				and not World.liana_at(global_position + Vector2(0.0, -body.y * 0.4))
 		if at_top:
 			vel.y = 0.0
 		vel.x *= 0.7

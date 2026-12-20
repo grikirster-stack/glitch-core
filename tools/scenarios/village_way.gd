@@ -184,8 +184,13 @@ func _sky() -> void:
 		hold(away)
 		var grabbed: bool = await wait_until(func() -> bool:
 			return player.on_liana(), 3.0)
+		# Внизу котик стоит на земле под лианой. Под островом бывает мелкое море (сид 7331: лужа
+		# в клетку) — лиана кончается над водой, а лапы — на дне.
+		var bottom: int = l.y + l.z
+		while World.get_tile(l.x, bottom) == IDs.T.WATER:
+			bottom += 1
 		var down: bool = await wait_until(func() -> bool:
-			return player.on_ground and _feet().y == l.y + l.z, float(l.z) / 5.0 + 4.0)
+			return player.on_ground and _feet().y >= l.y + l.z and _feet().y <= bottom, float(l.z) / 5.0 + 4.0)
 		release(away)
 		release(KEY_S)
 		ok("%s: с острова по лиане — на траву, целым" % edge, grabbed and down and is_equal_approx(player.hp, hp0),
