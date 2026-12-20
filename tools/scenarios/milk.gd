@@ -58,6 +58,16 @@ func _data() -> void:
 
 # ------------------------------------------------------------------ МИР
 
+## Рядом с растением p (ближе 4 клеток) — ни одного другого живого.
+func _lonely(p: Plant) -> bool:
+	for q in World.plants:
+		if q == p or not is_instance_valid(q) or not (q as Plant).alive:
+			continue
+		if (q as Plant).global_position.distance_to(p.global_position) < 4.0 * float(World.TILE):
+			return false
+	return true
+
+
 func _cows() -> Array:
 	var out: Array = []
 	for p in World.plants:
@@ -123,7 +133,13 @@ func _cow() -> void:
 	if all.is_empty():
 		ok("для проверки нужна коровка", false)
 		return
+	# Коровка без соседей: яблоня или колоски рядом забирают E себе — ближайшее растение к
+	# котику (сид 4711: у первой коровки яблоня, и плашка звала её потрясти).
 	var cow: Plant = all[0]
+	for p in all:
+		if _lonely(p):
+			cow = p
+			break
 	ok("у новой коровки молоко есть", Game.flora_at(cow.index) == 1 and cow.grown())
 	UI.hud.clear_notes()
 	await _come_to(cow)
