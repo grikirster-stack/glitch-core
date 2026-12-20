@@ -140,6 +140,11 @@ func _scheme_book_send() -> void:
 	book.press("friend_share")
 	panel = book._share_panel
 	ok("после Esc окно открывается снова", is_instance_valid(panel) and panel.visible)
+	UI.go_back()
+	await _settle()
+	ok("«Назад» Android закрывает окно обмена, тетрадь остаётся открытой", not is_instance_valid(panel) and book.visible)
+	book.press("friend_share")
+	panel = book._share_panel
 	book.close()
 	await get_tree().process_frame
 	await get_tree().process_frame
