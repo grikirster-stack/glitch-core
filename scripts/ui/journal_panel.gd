@@ -1427,7 +1427,12 @@ func world_truce_card() -> Dictionary:
 			lines.append(Tr.s("Пушок обиделся за вывеску. Новых сделок пока нет."))
 			if state.wait_left > 0:
 				lines.append(Tr.s("Почини за бревно или дождись рассветов в игре: %d.") % state.wait_left)
-				buttons.append(_truce_button("repair", Tr.s("Починить за бревно"),
+				var repair: String = Tr.s("Починить за бревно")
+				if state.traded:
+					lines.append(Tr.s("Ремонт не вернёт обмен: сегодня уже менялись."))
+				elif not state.reserved:
+					repair = Tr.s("Вернуть обмен за бревно")
+				buttons.append(_truce_button("repair", repair,
 						Game.local_player.inv.count_of(IDs.I.LOG) >= Game.YardTruce.REPAIR_LOGS))
 			else:
 				buttons.append(_truce_button("peace", Tr.s("Помириться бесплатно")))
@@ -1447,7 +1452,10 @@ func _append_truce_trade(lines: Array[String], buttons: Array[Dictionary]) -> vo
 		lines.append(Tr.s("Сегодня уже менялись. Следующий обмен — после рассвета."))
 		return
 	if state.reserved:
-		lines.append(Tr.s("Яблоко отложено. Принеси %d колоска, когда удобно.") % Game.YardTruce.WHEAT_COST)
+		if state.upset:
+			lines.append(Tr.s("Яблоко отложено. Забери за %d колоска без ремонта.") % Game.YardTruce.WHEAT_COST)
+		else:
+			lines.append(Tr.s("Яблоко отложено. Принеси %d колоска, когда удобно.") % Game.YardTruce.WHEAT_COST)
 	else:
 		lines.append(Tr.s("Обмен с Пушком: %d колоска за яблоко, раз за смену.") % Game.YardTruce.WHEAT_COST)
 	var inv: Inventory = Game.local_player.inv

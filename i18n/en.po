@@ -24932,10 +24932,6 @@ msgstr "Order paid, but not all produce was from the picker. Keep hand-picked st
 msgid "К прилавку"
 msgstr "To the stall"
 
-#: scripts/world/farm_board.gd
-msgid "Поставь свой сундук рядом с корзиной и прилавком. Один котик может и собирать, и продавать."
-msgstr "Put your own chest near the basket and the stall. One kitty can both harvest and sell."
-
 #: scripts/ui/journal_panel.gd
 msgid "Пушок ждёт примирения у Большого дерева."
 msgstr "Fluffy is waiting to make peace at the Big Tree."
@@ -24943,3 +24939,59 @@ msgstr "Fluffy is waiting to make peace at the Big Tree."
 #: scripts/ui/journal_panel.gd
 msgid "У Большого дерева уже можно бесплатно помириться с Пушком."
 msgstr "You can now make peace with Fluffy for free at the Big Tree."
+
+#: scripts/world/farm_board.gd
+msgid "РЫБКИ: ПРУД И САД"
+msgstr "FISH: POND AND ORCHARD"
+
+#: scripts/world/farm_board.gd
+msgid "только автоматика"
+msgstr "automated income only"
+
+#: scripts/world/farm_board.gd
+msgid "пруд %d, сад %d, зарплаты двора %d. После зарплат: %s."
+msgstr "pond %d, orchard %d, all wages %d. After wages: %s."
+
+#: scripts/world/farm_board.gd
+msgid "Пруд и сад вместе — две прибыльные смены с уловом и продажей"
+msgstr "Pond and orchard team up — two profitable shifts with a catch and a sale"
+
+#: scripts/world/farm_board.gd
+msgid "Пруд и сад вместе: %d из %d смен с прибылью."
+msgstr "Pond and orchard team up: %d of %d profitable shifts."
+
+#: scripts/world/farm_board.gd
+msgid "Поставь корзину у плодовых деревьев недалеко от прилавка."
+msgstr "Put a basket by fruit trees near the stall."
+
+#: scripts/world/farm_board.gd
+msgid "Корзина слишком далеко. Поставь её ближе к прилавку."
+msgstr "The basket is too far away. Move it closer to the stall."
+
+#: scripts/world/farm_board.gd
+msgid "Корзине и прилавку нужен один твой сундук без замочка."
+msgstr "The basket and stall need to share one of your unlocked chests."
+
+#: scripts/world/farm_board.gd
+msgid "Корзина и прилавок должны быть в зоне копилки."
+msgstr "The basket and stall both need to be in range of a fish bank."
+
+#: scripts/world/farm_board.gd
+msgid "Один котик может и собирать, и продавать. Загляни в заказы прилавка."
+msgstr "One kitty can harvest and sell. Check the stall orders."
+
+#: scripts/world/farm_board.gd
+msgid "Нужен рабочий котик рядом с корзиной и прилавком."
+msgstr "You need a worker kitty near the basket and stall."
+
+#: scripts/ui/journal_panel.gd
+msgid "Ремонт не вернёт обмен: сегодня уже менялись."
+msgstr "Fixing it won’t give you another trade today."
+
+#: scripts/ui/journal_panel.gd
+msgid "Вернуть обмен за бревно"
+msgstr "Reopen trade: 1 log"
+
+#: scripts/ui/journal_panel.gd
+msgid "Яблоко отложено. Забери за %d колоска без ремонта."
+msgstr "Your apple is saved. Pick it up for %d wheat without fixing the sign."

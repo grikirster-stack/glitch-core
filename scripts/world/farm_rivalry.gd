@@ -1,6 +1,6 @@
 class_name FarmRivalry
 extends RefCounted
-## Проба ярмарки (ADR-034): прудовый счёт и отдельный замер садовой торговли, без вмешательства в выплаты.
+## Проба ярмарки (ADR-034): прудовый счёт, садовая торговля и итог двух цепочек после зарплат.
 ## Один мировой счёт; сравнение с прошлым рекордом или с отдельным учебным двором.
 
 const PondPractice = preload("res://scripts/world/pond_practice.gd")
@@ -17,10 +17,12 @@ const BADGE_FIRST_CATCH: int = 1
 const BADGE_SELF_FUNDED: int = 2
 const BADGE_WORKING_AREA: int = 4
 const BADGE_GARDEN_MARKET: int = 8
+const BADGE_YARD_SURPLUS: int = 16
 const POND_BADGES: int = BADGE_FIRST_CATCH | BADGE_SELF_FUNDED | BADGE_WORKING_AREA
-const BADGE_MASK: int = POND_BADGES | BADGE_GARDEN_MARKET
+const BADGE_MASK: int = POND_BADGES | BADGE_GARDEN_MARKET | BADGE_YARD_SURPLUS
 const BADGE_AREA_CELLS: int = 30
 const MARKET_BADGE_SHIFTS: int = 2
+const YARD_BADGE_SHIFTS: int = 2
 
 var day: int = -1
 var received: int = 0
@@ -102,11 +104,45 @@ func market_shifts() -> int:
 	return count
 
 
+## Для хозяина: известный автоматический приход пруда и сада минус все уже выплаченные зарплаты.
+## Не используем как счёт Снежка и не считаем неизвестную зарплату старых срезов нулём.
+func yard_now(all_wages: int) -> Dictionary:
+	if day < 0:
+		return {}
+	return _yard_balance(received, int(market_today.get("fish", 0)), all_wages)
+
+
+func yard_last() -> Dictionary:
+	return {} if samples.is_empty() else _yard_after(samples.back())
+
+
+## Сад и пруд оба принесли рыбки; зарплаты действительно платили, и после них что-то осталось.
+func yard_shifts() -> int:
+	var count: int = 0
+	for shift in samples:
+		var balance: Dictionary = _yard_after(shift)
+		if not balance.is_empty() and balance["pond"] > 0 and balance["garden"] > 0 \
+				and balance["wages"] > 0 and balance["left"] > 0:
+			count += 1
+	return count
+
+
+static func _yard_after(shift: Dictionary) -> Dictionary:
+	var market: Dictionary = shift.get("market", {})
+	return _yard_balance(int(shift["fish"]), int(market.get("fish", 0)), int(shift.get("yard_pay", -1)))
+
+
+static func _yard_balance(pond: int, garden: int, wages: int) -> Dictionary:
+	if wages < 0 or (pond == 0 and garden == 0 and wages == 0):
+		return {}
+	return {"pond": pond, "garden": garden, "wages": wages, "left": pond + garden - wages}
+
+
 func remove_rod(cell: Vector2i) -> void:
 	rods.erase(cell)
 
 
-func dawn(next_day: int, owner: int, skipped: bool = false) -> void:
+func dawn(next_day: int, owner: int, skipped: bool = false, yard_pay: int = -1) -> void:
 	if next_day <= day:
 		return
 	var completed: bool = day >= 0 and next_day == day + 1 and not skipped
@@ -114,6 +150,8 @@ func dawn(next_day: int, owner: int, skipped: bool = false) -> void:
 		var sample: Dictionary = {"fish": received, "pay": fishing_pay, "cells": _footprint(owner)}
 		if not market_today.is_empty():
 			sample["market"] = market_today.duplicate()
+		if yard_pay >= 0:
+			sample["yard_pay"] = mini(yard_pay, AMOUNT_LIMIT)
 		samples.append(sample)
 		if samples.size() > WINDOW:
 			samples.pop_front()
@@ -121,6 +159,8 @@ func dawn(next_day: int, owner: int, skipped: bool = false) -> void:
 			badges |= BADGE_FIRST_CATCH
 		if not has_badge(BADGE_GARDEN_MARKET) and market_shifts() >= MARKET_BADGE_SHIFTS:
 			badges |= BADGE_GARDEN_MARKET
+		if not has_badge(BADGE_YARD_SURPLUS) and yard_shifts() >= YARD_BADGE_SHIFTS:
+			badges |= BADGE_YARD_SURPLUS
 		if samples.size() == WINDOW:
 			_update_result()
 	else:
@@ -320,6 +360,9 @@ static func restore(raw: Variant, today: int, resume: bool) -> FarmRivalry:
 				var market: Dictionary = _read_market(shift.get("market"))
 				if not market.is_empty():
 					sample["market"] = market
+				var pay: Variant = shift.get("yard_pay")
+				if pay is int and pay >= 0:
+					sample["yard_pay"] = mini(int(pay), AMOUNT_LIMIT)
 				trial.samples.append(sample)
 	trial.result = evaluate(trial.samples)
 	trial.target = _saved_amount(raw, "target", trial.best)
