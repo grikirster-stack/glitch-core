@@ -441,11 +441,22 @@ static func _fair_round_hint(me: Dictionary, rival: Dictionary, focus: Array,
 		places: Array, stall: Stall, pad: MailPad) -> Array:
 	if int(me["phase"]) != Fair.Phase.PLAY or not me["ready"]:
 		return []
+	var rows: Array = []
+	var draw_enough: bool = false
+	if int(me["rounds"]) == Fair.WINDOW - 1:
+		draw_enough = int(me["wins"]) > int(me["losses"])
+		if draw_enough:
+			rows.append(_info(Tr.s("Решающая смена: ничьей хватит для победы во вражде.")))
+		elif int(me["wins"]) < int(me["losses"]):
+			rows.append(_info(Tr.s("Решающая смена: победа в раунде даст ничью во вражде.")))
+		else:
+			rows.append(_info(Tr.s("Решающая смена: победа в раунде принесёт флажок.")))
 	if int(rival.get("count", 0)) == 0:
-		return [_info(Tr.s("Ориентир появится после первой сыгранной смены соперника."))]
+		rows.append(_info(Tr.s("Ориентир появится после первой сыгранной смены соперника.")))
+		return rows
 	var lane: int = me["focus"]
 	var last: int = rival["last"]
-	var rows: Array = [_info(Tr.s("Ориентир раунда: %d очк. соперника в прошлую смену.") % last)]
+	rows.append(_info(Tr.s("Ориентир раунда: %d очк. соперника в прошлую смену.") % last))
 	var live_rods: Array[WorkRod] = []
 	for place in places:
 		var rod: WorkRod = place as WorkRod
@@ -458,20 +469,28 @@ static func _fair_round_hint(me: Dictionary, rival: Dictionary, focus: Array,
 	if shop_owned and not shop_closed:
 		lane_mask |= Fair.STALL_LANE
 	# Почта, уже попавшая в зачёт, остаётся в cash. Новые посылки этой смене не помогут.
-	var plan: Dictionary = Fair.round_plan(me["cash"], lane, last, rival["last_focus"], lane_mask)
+	var plan: Dictionary = Fair.round_plan(me["cash"], lane, last, rival["last_focus"], lane_mask, draw_enough)
 	if plan["added"].is_empty():
-		plan = Fair.round_plan(me["cash"], lane, last, rival["last_focus"])
+		plan = Fair.round_plan(me["cash"], lane, last, rival["last_focus"], Fair.ALL_LANES, draw_enough)
 		if plan["added"].is_empty():
-			rows.append(_info(Tr.s("При этих зарплатах раунд не взять, если соперник повторит результат.")))
+			if draw_enough:
+				rows.append(_info(Tr.s("При этих зарплатах раунд не удержать, если соперник повторит результат.")))
+			else:
+				rows.append(_info(Tr.s("При этих зарплатах раунд не взять, если соперник повторит результат.")))
 			return rows
 		rows.append(_info(Tr.s("Пока это цель на бумаге: пруда и прилавка не хватает.")))
 	var added: Array = plan["added"]
 	var payouts: String = _fair_payouts(added, focus)
 	if payouts.is_empty():
-		rows.append(_info(Tr.s("Сейчас хватит, если соперник повторит свой результат.")))
+		if draw_enough:
+			rows.append(_info(Tr.s("Рыбок уже хватит, если соперник повторит очки и бонус.")))
+		else:
+			rows.append(_info(Tr.s("Сейчас хватит, если соперник повторит свой результат.")))
+	elif draw_enough:
+		rows.append(_info(Tr.s("Чтобы не проиграть раунд: %s. При тех же зарплатах и бонусе соперника.") % payouts))
 	else:
 		rows.append(_info(Tr.s("Для раунда ещё рыбки: %s. При тех же зарплатах.") % payouts))
-	if plan["tie"]:
+	if plan["tie"] and not draw_enough:
 		rows.append(_info(Tr.s("При равных очках решит бонус дела «%s», если у соперника останется прежнее дело и бонус.") % focus[lane]))
 	if int(added[0]) > 0:
 		rows.append(_rivalry_route(live_rods if not live_rods.is_empty() else places))

@@ -174,8 +174,8 @@ func _round_math() -> void:
 					for focus in 3:
 						for lane_mask in range(Fair.ALL_LANES + 1):
 							matching = _check_round_plan([pond, shop, mail, wages], focus, lane_mask) and matching
-							tried += 24
-	ok("план раунда совпал с перебором по всем наборам дел: %d запросов" % tried, matching)
+							tried += 48
+	ok("планы победы и удержания совпали с перебором по всем наборам дел: %d запросов" % tried, matching)
 	var cash := [4, 2, 0, 2]
 	ok("пруд экономит рыбку против прилавка, но не против почты",
 			Fair.round_plan(cash, 0, 21, 1) == {"added": [1, 0, 0], "tie": true}
@@ -190,6 +190,14 @@ func _round_math() -> void:
 	ok("бонус уже выплаченного пруда действует даже без новых уловов, но не появляется из ничего",
 			Fair.round_plan(cash, 0, 21, 1, Fair.STALL_LANE) == {"added": [0, 1, 0], "tie": true}
 			and Fair.round_plan([2, 2, 0, 1], 0, 12, 1, Fair.STALL_LANE) == {"added": [0, 2, 0], "tie": false})
+	ok("удержание экономит рыбку, но равные очки с проигрышем бонуса не удержат раунд",
+			Fair.round_plan(cash, 0, 21, 0, Fair.ALL_LANES, true)["added"] == [1, 0, 0]
+			and Fair.round_plan(cash, 0, 21, 0)["added"] == [2, 0, 0]
+			and Fair.round_plan(cash, 0, 21, 2, Fair.ALL_LANES, true)["added"] == [2, 0, 0])
+	ok("на равной ставке потолок можно удержать; ноль и ноль дают ничью без дохода",
+			Fair.round_plan([6, 6, 6, 0], 0, 60, 0, 0, true)["added"] == [0, 0, 0]
+			and Fair.round_plan([6, 6, 6, 0], 0, 60, 2, Fair.ALL_LANES, true)["added"].is_empty()
+			and Fair.round_plan([0, 0, 0, 0], 0, 0, 0, 0, true)["added"] == [0, 0, 0])
 
 
 func _check_round_plan(cash: Array, focus: int, lane_mask: int) -> bool:
@@ -202,6 +210,7 @@ func _check_round_plan(cash: Array, focus: int, lane_mask: int) -> bool:
 	cheapest.resize(61)
 	cheapest.fill(unreachable)
 	var with_bonus: PackedInt32Array = cheapest.duplicate()
+	var without_bonus: PackedInt32Array = cheapest.duplicate()
 	for a in range(int(room[0]) + 1):
 		for b in range(int(room[1]) + 1):
 			for c in range(int(room[2]) + 1):
@@ -212,6 +221,8 @@ func _check_round_plan(cash: Array, focus: int, lane_mask: int) -> bool:
 				cheapest[score] = mini(cheapest[score], a + b + c)
 				if bonus:
 					with_bonus[score] = mini(with_bonus[score], a + b + c)
+				else:
+					without_bonus[score] = mini(without_bonus[score], a + b + c)
 	for score in range(59, -1, -1):
 		cheapest[score] = mini(cheapest[score], cheapest[score + 1])
 	for rival_score in [0, 9, 15, 21, 45, 60]:
@@ -219,25 +230,35 @@ func _check_round_plan(cash: Array, focus: int, lane_mask: int) -> bool:
 		for rival_focus in 4:
 			var can_tie: bool = rival_score > 0 and [1, 2, 0][focus] == rival_focus
 			var tie_cost: int = with_bonus[rival_score] if can_tie else unreachable
-			var actual: Dictionary = Fair.round_plan(cash, focus, rival_score, rival_focus, lane_mask)
-			var plan: Array = actual["added"]
-			if actual["tie"] != (tie_cost < strict_cost):
-				return false
-			if plan.is_empty():
-				if mini(tie_cost, strict_cost) != unreachable:
+			var hold_cost: int = without_bonus[rival_score]
+			if rival_focus == 3 or rival_focus == focus:
+				hold_cost = mini(hold_cost, with_bonus[rival_score])
+			for draw_enough in [false, true]:
+				var best: int = mini(strict_cost, tie_cost)
+				if draw_enough:
+					best = mini(best, hold_cost)
+				var actual: Dictionary = Fair.round_plan(cash, focus, rival_score, rival_focus, lane_mask, draw_enough)
+				if not draw_enough and actual["tie"] != (tie_cost < strict_cost):
 					return false
-				continue
-			var total: int = 0
-			var after: Array = cash.duplicate()
-			for lane in 3:
-				if int(plan[lane]) < 0 or int(plan[lane]) > int(room[lane]):
+				var plan: Array = actual["added"]
+				if plan.is_empty():
+					if best != unreachable:
+						return false
+					continue
+				var total: int = 0
+				var after: Array = cash.duplicate()
+				for lane in 3:
+					if int(plan[lane]) < 0 or int(plan[lane]) > int(room[lane]):
+						return false
+					after[lane] += plan[lane]
+					total += plan[lane]
+				var scored: Dictionary = Fair.tally(after, focus)
+				var lane: int = focus if int(scored["bonus"]) > 0 else 3
+				var result: int = Fair.compare(scored["score"], rival_score, lane, rival_focus)
+				if total != best or result < (0 if draw_enough else 1):
 					return false
-				after[lane] += plan[lane]
-				total += plan[lane]
-			var scored: Dictionary = Fair.tally(after, focus)
-			var lane: int = focus if int(scored["bonus"]) > 0 else 3
-			if total != mini(tie_cost, strict_cost) or Fair.compare(scored["score"], rival_score, lane, rival_focus) != 1:
-				return false
+				if actual["tie"] != (result == 1 and int(scored["score"]) == rival_score):
+					return false
 	return true
 
 
@@ -354,6 +375,7 @@ func _round_journal(journal: JournalPanel, uid: int) -> void:
 	_fair_dawn()
 	ok("при счёте 21–21 бонус пруда сравнял победы", _board_has("победы 1–1")
 			and Game.fair.view(player)["history"].back() == 21)
+	ok("при счёте 1–1 последняя победа даст флажок", _board_has("Решающая смена: победа в раунде принесёт флажок."))
 	Game.fair.record(snow, "stall", 5)
 	_fair_dawn()
 	ok("поражение завершает только дуэль, снова есть торговля и ориентир рейтинга",
@@ -466,6 +488,79 @@ func _round_routes(journal: JournalPanel, uid: int) -> void:
 	Game.fair.restore(saved)
 	for machine in [shop, box, rod, pad]:
 		remove_machine(machine.cell)
+
+
+## После двух раундов 1–0. Проверяем цель журнала вместе с настоящим зачётом зарплаты и почты.
+func _deciding_round(journal: JournalPanel, uid: int) -> void:
+	var saved: Dictionary = Game.fair.save_state()
+	var saved_farm: Dictionary = Farm.state(uid).duplicate(true)
+	var fixture: Dictionary = saved.duplicate(true)
+	var ours: Dictionary = {}
+	for yard in fixture["yards"]:
+		if int(yard["id"]) == Fair.ANGLER:
+			yard["focus"] = 0
+			yard["last_focus"] = 0
+			yard["history"] = [18, 21]
+			yard["ready"] = true
+			yard["cash"] = [5, 0, 0, 0]
+		elif int(yard["id"]) == int(fixture["members"][uid]):
+			ours = yard
+	ours.merge({"focus": 0, "history": [24, 21], "ready": true, "cash": [4, 2, 0, 2],
+			"phase": Fair.Phase.PLAY, "target": Fair.ANGLER, "rounds": 2,
+			"wins": 1, "losses": 0, "result": Fair.Result.NONE}, true)
+	Game.fair.restore(fixture)
+	var cell: Vector2i = World.beacon_cell + Vector2i(10, -2)
+	var shop: Stall = put_machine("Stall", cell, 0) as Stall
+	if shop == null:
+		Game.fair.restore(saved)
+		return
+	shop.stamp(player)
+	shop.why = Stall.Why.OPEN
+	ok("в последней смене при 1–0 для флажка нужна одна рыбка вместо двух",
+			_board_has("Решающая смена: ничьей хватит для победы во вражде.")
+			and _board_has("Чтобы не проиграть раунд: Прилавок +1.") and not _board_has("Для раунда ещё рыбки:"))
+	var missing: PackedStringArray = _phone_hints(journal, func() -> Array:
+		return [Tr.s("Решающая смена: ничьей хватит для победы во вражде."),
+				Tr.s("Чтобы не проиграть раунд: %s. При тех же зарплатах и бонусе соперника.") % ("%s +1" % Tr.s("Прилавок"))])
+	ok("цель решающей смены видна целиком на телефоне при 150 % на шести языках",
+			missing.is_empty(), ", ".join(missing))
+	Farm.note(uid, "pay", 1)
+	ok("ещё одна зарплата повышает цель с одной до двух рыбок", _board_has("Прогноз: 15 очк.")
+			and _board_has("Чтобы не проиграть раунд: Прилавок +2."))
+	var mail: Dictionary = Mail.state(uid)
+	mail["waiting"] = 2
+	mail["till"] = Balance.MAIL_TILL
+	Mail.settle_till(uid, mail)
+	ok("почтовый долг в полном ящике ещё не удерживает счёт", _board_has("Чтобы не проиграть раунд: Прилавок +2."))
+	mail["till"] -= 2
+	Mail.settle_till(uid, mail)
+	Mail.settle_till(uid, mail)
+	var result: Dictionary = Game.fair.view(player)
+	var flags: int = result["flags"]
+	ok("две зачисленные рыбки почты покрывают цель ровно один раз, флажка ещё нет", result["cash"][2] == 2
+			and result["rounds"] == 2 and _board_has("Рыбок уже хватит, если соперник повторит очки и бонус."))
+	_fair_dawn()
+	result = Game.fair.view(player)
+	ok("ничья 21–21 завершила вражду победой 1–0 и флажком", result["result"] == Fair.Result.WON
+			and result["history"].back() == 21 and result["wins"] == 1 and result["losses"] == 0 and result["flags"] == flags + 1)
+	# При отставании ничьи в раунде недостаточно, а победа сравняет только вражду.
+	fixture["day"] = Game.day_number
+	ours["wins"] = 0
+	ours["losses"] = 1
+	ours["history"] = [15, 21]
+	Game.fair.restore(fixture)
+	ok("при 0–1 нужны две рыбки: победа в раунде даст ничью во вражде",
+			_board_has("Решающая смена: победа в раунде даст ничью во вражде.")
+			and _board_has("Для раунда ещё рыбки: Прилавок +2.") and not _board_has("Чтобы не проиграть раунд:"))
+	Game.fair.record(uid, "stall", 2)
+	_fair_dawn()
+	result = Game.fair.view(player)
+	ok("выигрыш 24–21 при отставании сравнял вражду без флажка", result["result"] == Fair.Result.DRAW
+			and result["wins"] == 1 and result["losses"] == 1 and result["flags"] == flags)
+	saved["day"] = Game.day_number
+	Game.fair.restore(saved)
+	Game.farm[uid] = saved_farm
+	remove_machine(cell)
 
 
 func _tap_fair_route(journal: JournalPanel, caption: String, cell: Vector2i) -> bool:
@@ -731,6 +826,7 @@ func run() -> void:
 	_round_journal(journal, uid)
 	_challenge_journal(journal)
 	_round_routes(journal, uid)
+	_deciding_round(journal, uid)
 	var corrupt := Fair.new()
 	corrupt.restore({"yards": [1, 2, 3], "day": Game.day_number, "stock": 1.0, "apples": 0, "shipment": 0})
 	ok("испорченные данные не зачисляют игрока", corrupt.view(player).is_empty())

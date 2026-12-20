@@ -22665,6 +22665,30 @@ msgid "Новые посылки оплатят не в эту смену."
 msgstr "As novas encomendas não serão pagas neste turno."
 
 #: scripts/world/farm_board.gd
+msgid "Решающая смена: ничьей хватит для победы во вражде."
+msgstr "Turno final: um empate basta para vencer o duelo."
+
+#: scripts/world/farm_board.gd
+msgid "Решающая смена: победа в раунде даст ничью во вражде."
+msgstr "Turno final: vença a rodada para empatar o duelo."
+
+#: scripts/world/farm_board.gd
+msgid "Решающая смена: победа в раунде принесёт флажок."
+msgstr "Turno final: vença a rodada para ganhar a bandeirinha."
+
+#: scripts/world/farm_board.gd
+msgid "При этих зарплатах раунд не удержать, если соперник повторит результат."
+msgstr "Com esses salários, você perde se o rival repetir o resultado."
+
+#: scripts/world/farm_board.gd
+msgid "Рыбок уже хватит, если соперник повторит очки и бонус."
+msgstr "Você já tem peixes suficientes se o rival repetir a pontuação e o bônus."
+
+#: scripts/world/farm_board.gd
+msgid "Чтобы не проиграть раунд: %s. При тех же зарплатах и бонусе соперника."
+msgstr "Para não perder: %s. Com os mesmos salários e bônus do rival."
+
+#: scripts/world/farm_board.gd
 msgid "Для раунда ещё рыбки: %s. При тех же зарплатах."
 msgstr "Peixes que faltam para vencer: %s. Se os salários não mudarem."
 

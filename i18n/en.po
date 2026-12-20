@@ -22665,6 +22665,30 @@ msgid "Новые посылки оплатят не в эту смену."
 msgstr "New parcels won't pay out this shift."
 
 #: scripts/world/farm_board.gd
+msgid "Решающая смена: ничьей хватит для победы во вражде."
+msgstr "Final shift: a draw wins the feud."
+
+#: scripts/world/farm_board.gd
+msgid "Решающая смена: победа в раунде даст ничью во вражде."
+msgstr "Final shift: win the round to draw the feud."
+
+#: scripts/world/farm_board.gd
+msgid "Решающая смена: победа в раунде принесёт флажок."
+msgstr "Final shift: win the round to earn a pennant."
+
+#: scripts/world/farm_board.gd
+msgid "При этих зарплатах раунд не удержать, если соперник повторит результат."
+msgstr "At these wages, you lose if your rival repeats their result."
+
+#: scripts/world/farm_board.gd
+msgid "Рыбок уже хватит, если соперник повторит очки и бонус."
+msgstr "You have enough fish if your rival repeats their score and bonus."
+
+#: scripts/world/farm_board.gd
+msgid "Чтобы не проиграть раунд: %s. При тех же зарплатах и бонусе соперника."
+msgstr "To avoid a loss: %s. If wages and your rival’s bonus stay the same."
+
+#: scripts/world/farm_board.gd
 msgid "Для раунда ещё рыбки: %s. При тех же зарплатах."
 msgstr "Fish still needed to win: %s. If wages stay the same."
 

@@ -22644,6 +22644,30 @@ msgid "Новые посылки оплатят не в эту смену."
 msgstr "Paket baru tidak dibayar pada giliran ini."
 
 #: scripts/world/farm_board.gd
+msgid "Решающая смена: ничьей хватит для победы во вражде."
+msgstr "Giliran terakhir: hasil imbang cukup untuk menjuarai duel."
+
+#: scripts/world/farm_board.gd
+msgid "Решающая смена: победа в раунде даст ничью во вражде."
+msgstr "Giliran terakhir: menang di ronde ini agar duel berakhir imbang."
+
+#: scripts/world/farm_board.gd
+msgid "Решающая смена: победа в раунде принесёт флажок."
+msgstr "Giliran terakhir: menangkan ronde ini untuk meraih panji."
+
+#: scripts/world/farm_board.gd
+msgid "При этих зарплатах раунд не удержать, если соперник повторит результат."
+msgstr "Dengan upah ini, kamu kalah jika lawan mengulang hasilnya."
+
+#: scripts/world/farm_board.gd
+msgid "Рыбок уже хватит, если соперник повторит очки и бонус."
+msgstr "Ikanmu sudah cukup jika lawan mengulang skor dan bonusnya."
+
+#: scripts/world/farm_board.gd
+msgid "Чтобы не проиграть раунд: %s. При тех же зарплатах и бонусе соперника."
+msgstr "Agar tidak kalah: %s. Jika upah dan bonus lawan tetap sama."
+
+#: scripts/world/farm_board.gd
 msgid "Для раунда ещё рыбки: %s. При тех же зарплатах."
 msgstr "Ikan tambahan untuk menang: %s. Jika upah tetap sama."
 
