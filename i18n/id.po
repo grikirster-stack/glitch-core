@@ -11232,7 +11232,7 @@ msgstr "ke kiri ikuti papan, lalu panjat sulur ke pulau di langit."
 
 #: scripts/entities/yard_neighbour.gd
 msgid "налево, по табличкам «← Мурград»."
-msgstr "ke kiri, ikuti papan «← Murgrad»."
+msgstr "ke kiri, ikuti papan “← Murgrad”."
 
 #: scripts/entities/yard_neighbour.gd
 msgid "направо по табличкам, а там — глубоко под землю."
@@ -11244,7 +11244,7 @@ msgstr "ke kanan ikuti papan, lalu panjat sulur ke pulau di langit."
 
 #: scripts/entities/yard_neighbour.gd
 msgid "направо, по табличкам «Мурград →»."
-msgstr "ke kanan, ikuti papan «Murgrad →»."
+msgstr "ke kanan, ikuti papan “Murgrad →”."
 
 #: scripts/entities/yard_signpost.gd
 msgid "Озеро"

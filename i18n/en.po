@@ -22566,7 +22566,7 @@ msgstr "Flow forecast: %d pts. Another %s from your workers would raise it if wa
 
 #: scripts/world/farm_board.gd
 msgid "Прошлая смена: рыбок %d, зарплата %d, рабочих клеток %d."
-msgstr "Last shift: fish %d, wages %d, working tiles %d."
+msgstr "Yesterday: fish %d, wages %d, working tiles %d."
 
 #: scripts/world/farm_board.gd
 msgid "Пруд кормит двор — три смены с прибылью"

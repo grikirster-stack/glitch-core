@@ -11244,7 +11244,7 @@ msgstr "tabelalarla sola, sonra sarmaşıktan gökteki adaya."
 
 #: scripts/entities/yard_neighbour.gd
 msgid "налево, по табличкам «← Мурград»."
-msgstr "sola, «← Murgrad» tabelalarını izle."
+msgstr "sola, “← Murgrad” tabelalarını izle."
 
 #: scripts/entities/yard_neighbour.gd
 msgid "направо по табличкам, а там — глубоко под землю."
@@ -11256,7 +11256,7 @@ msgstr "tabelalarla sağa, sonra sarmaşıktan gökteki adaya."
 
 #: scripts/entities/yard_neighbour.gd
 msgid "направо, по табличкам «Мурград →»."
-msgstr "sağa, «Murgrad →» tabelalarını izle."
+msgstr "sağa, “Murgrad →” tabelalarını izle."
 
 #: scripts/entities/yard_signpost.gd
 msgid "Озеро"
