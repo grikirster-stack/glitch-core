@@ -53,6 +53,7 @@ const CI_SECONDS: Dictionary = {
 	"clockwork_deeds": 60,
 	"clockwork_tasks": 45,
 	"spore_bed": 32,
+	"sand_near_camp": 30,
 	"guide_chain": 31,
 	"fatigue": 28,
 	"ski_resort_world": 28,
@@ -1050,6 +1051,12 @@ const REGISTRY: Dictionary = {
 		"title": "биом «Снег»",
 		"timeout_ms": 60000,
 		"desc": "снежная поверхность, лёд на воде (скользко), ёлочки с шишками, без свечников, котики в шарфиках, дрова к печке, снегопад у поверхности",
+	},
+	"sand_near_camp": {
+		"file": "sand_near_camp.gd",
+		"title": "песок у лагеря на стекло",
+		"timeout_ms": 120000,
+		"desc": "в каждом краю у лагеря не меньше World.SAND_NEAR_MIN клеток песка; Город на сиде 2024 — мир досыпал линзы мимо лагеря, Мурграда и фундаментов; Город на 31337 не тронут (#1615)",
 	},
 	"economy": {
 		"file": "economy.gd",
