@@ -264,27 +264,23 @@ func _hell_sea() -> void:
 	var home: int = World.world_seed
 	var force0: int = World.village_force
 	World.village_force = -1
-	make_biome(Biomes.HELL, Biomes.world_seed(home, Biomes.HELL))
-	await wait(0.3)
-	# Ближайший к лагерю край моря с пологим берегом: земля берега не выше трёх клеток над
-	# лавой — с обрыва ведро до лавы не достаёт. dir — в какую сторону от берега море.
-	var camp: int = World.world_to_cell(World.spawn_point).x
+	# Мир Адского края этого сида; у лагеря моря нет (сид 7331: только лужи лавы в две
+	# клетки) — край сида кампании, там море у берега есть.
 	var edge: int = -1
 	var dir: int = 0
-	for d in range(1, World.W):
-		for side in [1, -1]:
-			var x: int = camp + int(side) * d
-			if edge >= 0 or x < 3 or x > World.W - 4 or _top_lava(x) < 0:
-				continue
-			for way in [1, -1]:
-				var sx: int = x - int(way)
-				var drop: int = _top_lava(x) - _ground(sx)
-				if edge < 0 and _top_lava(sx) < 0 and drop >= 0 and drop <= 3:
-					edge = x
-					dir = int(way)
-		if edge >= 0:
-			break
-	ok("в Адском краю есть лавовое море с пологим берегом", edge >= 0, "x=%d, лагерь x=%d" % [edge, camp])
+	var camp: int = -1
+	var hell: int = -1
+	for sd in [Biomes.world_seed(home, Biomes.HELL), Biomes.world_seed(Campaign.SEED, Biomes.HELL)]:
+		if edge >= 0 or int(sd) == hell:
+			continue
+		hell = int(sd)
+		make_biome(Biomes.HELL, hell)
+		await wait(0.3)
+		camp = World.world_to_cell(World.spawn_point).x
+		var found: Vector2i = _sea_edge(camp)
+		edge = found.x
+		dir = found.y
+	ok("в Адском краю есть лавовое море с пологим берегом", edge >= 0, "x=%d, лагерь x=%d, мир %d" % [edge, camp, hell])
 	if edge >= 0:
 		var sea: Vector2i = Vector2i(edge, _top_lava(edge))
 		var shore: Vector2i = Vector2i(edge - dir, _ground(edge - dir) - 1)
@@ -323,6 +319,41 @@ func _hell_sea() -> void:
 	World.village_force = force0
 	make_biome(Biomes.MEADOW, home)
 	await wait(0.2)
+
+
+## Ближайший к лагерю край моря с пологим берегом: Vector2i(столбец края, в какую сторону
+## от берега море) или (-1, 0). Земля берега не выше трёх клеток над лавой — с обрыва ведро
+## до лавы не достаёт. Море, а не лужа (_sea_width): лаву в две клетки ведро застудит всю,
+## а остаток воды ляжет лужей (сид 7331).
+func _sea_edge(camp: int) -> Vector2i:
+	for d in range(1, World.W):
+		for side in [1, -1]:
+			var x: int = camp + int(side) * d
+			if x < 3 or x > World.W - 4 or _top_lava(x) < 0:
+				continue
+			for way in [1, -1]:
+				var sx: int = x - int(way)
+				var drop: int = _top_lava(x) - _ground(sx)
+				if _top_lava(sx) < 0 and drop >= 0 and drop <= 3 and _sea_width(x, int(way)) >= SEA_REAL:
+					return Vector2i(x, int(way))
+	return Vector2i(-1, 0)
+
+
+## Сколько столбцов от края моря нужно, чтобы считать его морем (_sea_width).
+const SEA_REAL: int = 8
+
+
+## Сколько столбцов подряд от x в сторону dir сверху лава на том же уровне, что у x
+## (не больше SEA_REAL).
+func _sea_width(x: int, dir: int) -> int:
+	var y: int = _top_lava(x)
+	var n: int = 0
+	while n < SEA_REAL:
+		var cx: int = x + dir * n
+		if cx < 0 or cx >= World.W or _top_lava(cx) != y:
+			break
+		n += 1
+	return n
 
 
 ## Верхняя клетка лавы в столбце x, если сверху в нём лава, а не земля; иначе −1.

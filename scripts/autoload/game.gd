@@ -3020,7 +3020,8 @@ func _tick_giant() -> void:
 
 
 ## Дом Большого Мура: ровный луг с травой в 75–135 клетках от Мурграда (или от старта),
-## подальше от старта, с местом над землёй под великана.
+## подальше от старта, с местом над землёй под великана — сухим: трава на дне моря у берега
+## тоже ровная, и на сиде 7331 Мур жил под водой, а погладить его можно было только вплавь.
 func giant_home() -> Vector2:
 	if World.surface.size() != World.W:
 		return Vector2.INF
@@ -3040,7 +3041,8 @@ func giant_home() -> Vector2:
 					ok_spot = false
 					break
 				for up in range(1, 4):
-					if World.is_solid_cell(Vector2i(c, World.surface[c] - up)):
+					var above: Vector2i = Vector2i(c, World.surface[c] - up)
+					if World.is_solid_cell(above) or World.get_tile_v(above) == IDs.T.WATER:
 						ok_spot = false
 						break
 				if not ok_spot:
