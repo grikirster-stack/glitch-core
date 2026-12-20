@@ -94,6 +94,9 @@ jobs:
         with:
           fetch-depth: 0   # нужна вся история и теги
 
+      - name: Тесты проверки APK
+        run: python3 -B -m unittest discover -s tools/release
+
       - name: Режим запуска
         id: mode
         env:
@@ -458,24 +461,10 @@ jobs:
           "$bt/aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/manifest.txt"
           grep -q '"android.intent.category.LAUNCHER"' "$RUNNER_TEMP/manifest.txt" \
             || { echo "::error::в манифесте нет категории LAUNCHER"; fail=1; }
-          # Зов закрытой игры (ADR-018 § 2.6): модуль уведомлений в APK — сам модуль, приёмник
-          # будильника, значок и разрешения; точных будильников и снятия экономии батареи нет.
-          grep -q 'org.godotengine.plugin.v2.NotificationSchedulerPlugin' "$RUNNER_TEMP/manifest.txt" \
-            || { echo "::error::в манифесте нет модуля уведомлений"; fail=1; }
-          grep -q 'org.godotengine.plugin.notification.NotificationReceiver' "$RUNNER_TEMP/manifest.txt" \
-            || { echo "::error::в манифесте нет приёмника уведомлений"; fail=1; }
-          for perm in POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED; do
-            grep -q "^uses-permission: name='android.permission.$perm'" "$RUNNER_TEMP/badging.txt" \
-              || { echo "::error::нет разрешения $perm (модуль уведомлений)"; fail=1; }
-          done
-          for perm in SCHEDULE_EXACT_ALARM REQUEST_IGNORE_BATTERY_OPTIMIZATIONS; do
-            if grep -q "^uses-permission: name='android.permission.$perm'" "$RUNNER_TEMP/badging.txt"; then
-              echo "::error::лишнее разрешение $perm: его должен убирать манифест сборки"; fail=1
-            fi
-          done
+          # Один валидатор для обычного APK и всех APK магазинов (ADR-018, § 2.6).
           "$bt/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
-          grep -q 'drawable/ic_default_notification' "$RUNNER_TEMP/resources.txt" \
-            || { echo "::error::в APK нет значка уведомления"; fail=1; }
+          python3 -B tools/release/check_apk_notifications.py \
+            "$RUNNER_TEMP/manifest.txt" "$RUNNER_TEMP/resources.txt" --label "Обычный APK" || fail=1
           grep -E "screenOrientation|android:icon" "$RUNNER_TEMP/manifest.txt" | sort -u | tee -a "$RUNNER_TEMP/badging-short.txt" || true
           # .idsig (подпись v4 для adb install --incremental) в релиз не нужен.
           rm -f "$apk.idsig"
@@ -523,6 +512,10 @@ jobs:
             "$bt/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging-$store.txt"
             grep -q "^package: name='com.glitchcore.game' versionCode='$CODE' versionName='$VERSION'" "$RUNNER_TEMP/badging-$store.txt" \
               || { echo "::error::$store: package/versionCode/versionName не те"; exit 1; }
+            "$bt/aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/manifest-$store.txt"
+            "$bt/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources-$store.txt"
+            python3 -B tools/release/check_apk_notifications.py \
+              "$RUNNER_TEMP/manifest-$store.txt" "$RUNNER_TEMP/resources-$store.txt" --label "APK $store"
             "$bt/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/apksigner-$store.txt"
             # Подпись та же, что у обычного APK: иначе магазинная сборка не обновит ту, что с GitHub.
             diff <(grep "^Signer #1 certificate SHA-256" "$RUNNER_TEMP/apksigner.txt") \
@@ -531,7 +524,7 @@ jobs:
             unzip -p "$apk" assets/project.binary > "$RUNNER_TEMP/project-$store.binary"
             grep -aq "_custom_features" "$RUNNER_TEMP/project-$store.binary" && grep -aq "$store" "$RUNNER_TEMP/project-$store.binary" \
               || { echo "::error::$store: метки магазина в APK нет"; exit 1; }
-            echo "- APK для магазина \`$store\`: метка на месте, подпись та же" >> "$GITHUB_STEP_SUMMARY"
+            echo "- APK для магазина \`$store\`: метка на месте, подпись та же, модуль уведомлений проверен" >> "$GITHUB_STEP_SUMMARY"
             if [ "$store" = getapps ]; then
               # Открытая карточка того же APK: версия из плана сборки, а не из stable.
               python3 -B tools/store/card.py --out build/out/getapps-card --version "$TAG" \
