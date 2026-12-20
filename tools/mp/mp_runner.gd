@@ -368,8 +368,45 @@ static func mp_names() -> Array:
 	return MP_REGISTRY.keys().filter(func(k) -> bool: return not bool(MP_REGISTRY[k].get("manual", false)))
 
 
-## --mp-shard=K/N — K-я часть списка из N, через одного: сетевые сценарии примерно равны
-## по времени (10–40 с), и CI ведёт части параллельными джобами. Без флага — весь список.
+## Вес сетевого сценария для раскладки --mp-shard по частям поровну: секунды, которые он шёл на
+## CI (ubuntu-latest, замер 20.12.2026 по меткам времени в логах сетевых джоб). Без
+## записи — MP_SECONDS_DEFAULT: примерно столько идёт короткий (медиана коротких — 15,7 с). Новый
+## сценарий дольше 25 с — допишите сюда, иначе одна часть окажется заметно длиннее остальных.
+const MP_SECONDS: Dictionary = {
+	"mp_chat": 67,
+	"mp_keeper": 47,
+	"mp_workshop": 47,
+	"mp_lapse": 46,
+	"mp_universe": 43,
+	"mp_away": 39,
+	"mp_threat_scale": 38,
+	"mp_doppel": 38,
+	"mp_links": 36,
+	"mp_cauldron": 32,
+	"mp_death": 31,
+	"mp_team_wipe": 31,
+	"mp_save_rejoin": 29,
+	"mp_clockwork": 28,
+	"mp_cable_cargo": 27,
+	"mp_dynamite": 27,
+	"mp_disconnect": 27,
+	"mp_toy_ball": 26,
+	"mp_perf": 25,
+	"mp_idle_hero": 25,
+}
+const MP_SECONDS_DEFAULT: float = 15.0
+
+
+## Ожидаемая длительность сетевого сценария на CI, секунды (см. MP_SECONDS).
+static func mp_ci_seconds(name: String) -> float:
+	return float(MP_SECONDS.get(name, MP_SECONDS_DEFAULT))
+
+
+## --mp-shard=K/N — K-я часть списка из N: CI ведёт части параллельными джобами. Без флага —
+## весь список. Части делятся поровну по времени (MP_SECONDS), а не через одного: по кругу
+## долгие сценарии собирались вместе — при семи частях самая долгая шла 7,45 мин из девяти,
+## самая короткая — 4,4. Жадно: самый долгий — в наименее загруженную часть; порядок внутри
+## части — как в списке.
 static func shard_names(names: Array, args: PackedStringArray) -> Array:
 	for a in args:
 		if not a.begins_with("--mp-shard="):
@@ -377,9 +414,29 @@ static func shard_names(names: Array, args: PackedStringArray) -> Array:
 		var kn: PackedStringArray = a.substr(11).split("/")
 		if kn.size() != 2 or int(kn[1]) < 2 or int(kn[0]) < 1 or int(kn[0]) > int(kn[1]):
 			continue
+		var shards: int = int(kn[1])
+		var order: Array = range(names.size())
+		order.sort_custom(func(x: int, y: int) -> bool:
+			var cx: float = mp_ci_seconds(String(names[x]))
+			var cy: float = mp_ci_seconds(String(names[y]))
+			if cx != cy:
+				return cx > cy
+			return x < y)
+		var sums: PackedFloat32Array = PackedFloat32Array()
+		sums.resize(shards)
+		sums.fill(0.0)
+		var owner: PackedInt32Array = PackedInt32Array()
+		owner.resize(names.size())
+		for i in order:
+			var best: int = 0
+			for s in shards:
+				if sums[s] < sums[best]:
+					best = s
+			sums[best] += mp_ci_seconds(String(names[i]))
+			owner[i] = best
 		var part: Array = []
 		for i in names.size():
-			if i % int(kn[1]) == int(kn[0]) - 1:
+			if owner[i] == int(kn[0]) - 1:
 				part.append(names[i])
 		return part
 	return names
