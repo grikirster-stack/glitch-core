@@ -57,6 +57,7 @@ func run() -> void:
 	await _button_and_busy()
 	_fit_rules()
 	_potions()
+	_hand_use()
 	_cleanup()
 	finish()
 
@@ -490,6 +491,33 @@ func _potions() -> void:
 	player.inv.slots[0] = ItemStack.new()
 	_restore_screen(scale0)
 	ok("зелье в лапе на телефоне при 250 %: на плашке «Тапни — выпить зелье», а не подсказка цели", wrong.is_empty(),
+			"; ".join(PackedStringArray(wrong)))
+
+
+## Яблоко и семечко в лапе на телефоне: тап по ячейке хотбара включает «строить» — тап по миру
+## их ест и сажает (в «копать» он с яблоком ничего не делал, а с семечком копал траву), — и
+## плашка говорит, что сделает тап (строки «ПКМ — …» телефон не показывал вовсе).
+func _hand_use() -> void:
+	var scale0: float = UI.ui_scale
+	var wrong: Array = []
+	for pair in [[IDs.I.APPLE, tr("Тапни — съесть")], [IDs.I.SEED_APPLE, tr("Тапни по земле — посадить семечко")]]:
+		_empty_paws()
+		player.inv.slots[2] = ItemStack.new(int(pair[0]), 1)
+		player.inv.selected = 0
+		tc.build_mode = false
+		var at: Vector2 = tc.hotbar_slot_center(2) if tc.has_method("hotbar_slot_center") else hud.hotbar_slot_rect(2).get_center()
+		tc._finger_down(7, at)
+		tc._finger_up(7)
+		var picked: bool = player.inv.selected == 2 and tc.build_mode
+		hud._set_hint(hud._compute_hint(player.global_position))
+		var shown: String = _shown_on(Vector2(1600, 720), 2.5)
+		if not picked or not shown.begins_with(String(pair[1])):
+			wrong.append("%s: ячейка %d, «строить» %s, плашка «%s»" % [DB.item_name(int(pair[0])), player.inv.selected,
+					str(tc.build_mode), shown])
+		_restore_screen(scale0)
+	_empty_paws()
+	tc.build_mode = false
+	ok("телефон: яблоко и семечко из хотбара — тап ест и сажает («строить»), плашка говорит это", wrong.is_empty(),
 			"; ".join(PackedStringArray(wrong)))
 
 

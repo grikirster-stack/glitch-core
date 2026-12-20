@@ -770,6 +770,12 @@ func _hit_shown(pos: Vector2) -> String:
 
 ## Ячейка хотбара под пальцем или -1. Перебираем все слоты хотбара:
 ## на портрете они в два ряда, прятать крайние нельзя — там дверь и волокно.
+## Вещь, которую тап в режиме «строить» пускает в дело, хотя её не ставят: еда (съесть),
+## семечко (посадить), лепестки цветка света (вшить нитку в нашивку).
+static func taps_use(id: int) -> bool:
+	return DB.item_food(id) > 0.0 or World.seed_kind(id) != "" or LightThreads.kind_of(id) != 0
+
+
 func hotbar_slot_at(pos: Vector2) -> int:
 	var hud: HUD = UI.hud
 	if hud == null:
@@ -849,9 +855,11 @@ func _finger_down(index: int, pos: Vector2) -> bool:
 	if slot >= 0:
 		var inv: Inventory = _player().inv
 		inv.selected = slot
-		# Взял блок или машину — строим, остальное — копаем (#149).
+		# Взял блок или машину — строим, остальное — копаем (#149). Еду, семечко и лепестки цветка
+		# света «ставят» тоже: тап их ест, сажает и вшивает (Player._do_place). В «копать» тап по
+		# миру с яблоком в лапе ничего не делал, а с семечком — копал траву, куда его сажают.
 		var st: ItemStack = inv.selected_stack()
-		build_mode = not st.is_empty() and DB.item_place(st.id) != ""
+		build_mode = not st.is_empty() and (DB.item_place(st.id) != "" or taps_use(st.id))
 		_ghost_armed = false   # режим выбрал сам игрок
 		_fingers[index] = {"kind": "hotbar", "id": ""}
 		return true

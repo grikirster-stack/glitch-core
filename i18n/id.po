@@ -17583,6 +17583,10 @@ msgid "Тапни опору с канатом — повесить гондол
 msgstr "Ketuk tiang berkabel — gantung gondola"
 
 #: scripts/ui/hud.gd
+msgid "Тапни по земле — посадить семечко"
+msgstr "Ketuk tanah — tanam biji"
+
+#: scripts/ui/hud.gd
 msgid "Тапни по земле — поставить могилку"
 msgstr "Ketuk tanah — pasang makam"
 
@@ -17653,6 +17657,10 @@ msgstr "Ketuk — minum ramuan · memantul seperti bola"
 #: scripts/ui/hud.gd
 msgid "Тапни — выпить зелье · почуешь руду сквозь камень"
 msgstr "Ketuk — minum ramuan · cium bijih menembus batu"
+
+#: scripts/ui/hud.gd
+msgid "Тапни — съесть"
+msgstr "Ketuk — makan"
 
 #: scripts/ui/hud.gd
 msgid "Трос: [E] по опоре — натянуть канат к ближайшей опоре"

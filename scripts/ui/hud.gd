@@ -278,6 +278,8 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_PLACE: TOUCH_PLACE,
 	HINT_NINJA: TOUCH_NINJA,
 	HINT_THROW: TOUCH_THROW,
+	HINT_EAT: "Тапни — съесть",
+	HINT_PLANT: "Тапни по земле — посадить семечко",
 	HINT_ACCUMULATOR: "[E] — накопитель",
 	HINT_REPAIR: "[E] — починить",
 	HINT_LOAD: "[E] — загрузить",

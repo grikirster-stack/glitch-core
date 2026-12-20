@@ -17600,6 +17600,10 @@ msgid "Тапни опору с канатом — повесить гондол
 msgstr "Tap a cabled pylon — hang the gondola"
 
 #: scripts/ui/hud.gd
+msgid "Тапни по земле — посадить семечко"
+msgstr "Tap the ground — plant the seed"
+
+#: scripts/ui/hud.gd
 msgid "Тапни по земле — поставить могилку"
 msgstr "Tap the ground — set the grave down"
 
@@ -17670,6 +17674,10 @@ msgstr "Tap — drink the potion · bounce as a ball"
 #: scripts/ui/hud.gd
 msgid "Тапни — выпить зелье · почуешь руду сквозь камень"
 msgstr "Tap — drink the potion · sense ore through stone"
+
+#: scripts/ui/hud.gd
+msgid "Тапни — съесть"
+msgstr "Tap — eat"
 
 #: scripts/ui/hud.gd
 msgid "Трос: [E] по опоре — натянуть канат к ближайшей опоре"
