@@ -4,6 +4,7 @@ extends RefCounted
 ## Один мировой счёт; рекорд прошлой тройки — соперник, пока нет второго живого двора.
 
 const WINDOW: int = 3
+const SCORE_RULES: int = 2
 const CELL_REACH: int = 3
 const MAX_RODS: int = 256
 const MAX_CELLS: int = MAX_RODS * 25  # 25 клеток в открытом ромбе на три шага
@@ -17,10 +18,15 @@ const BADGE_AREA_CELLS: int = 30
 
 var day: int = -1
 var received: int = 0
+var fishing_pay: int = 0
+## Зарплата котика на другом месте попадёт в зачёт, только если он ещё и принёс улов.
+var other_pay: Dictionary = {}
 var rods: Dictionary = {}
 var samples: Array[Dictionary] = []
 var result: Dictionary = {}
 var best: int = 0
+## Результат старого подсчёта виден как память, но не занимает место в новом.
+var old_best: int = 0
 ## С чем сравнивали последний результат: свой рекорд до его начисления.
 var target: int = 0
 var badges: int = 0
@@ -48,9 +54,21 @@ func has_badge(mark: int) -> bool:
 	return (badges & mark) != 0
 
 
-func paid(caught_on: int, cell: Vector2i, amount: int) -> void:
+func note_wage(paid_on: int, employee: int, at_rod: bool, amount: int) -> void:
+	if day < 0 or paid_on != day or employee <= 0 or amount <= 0:
+		return
+	if at_rod:
+		fishing_pay = mini(fishing_pay + amount, AMOUNT_LIMIT)
+	else:
+		other_pay[employee] = mini(int(other_pay.get(employee, 0)) + amount, AMOUNT_LIMIT)
+
+
+func paid(caught_on: int, cell: Vector2i, amount: int, employee: int) -> void:
 	if day < 0 or caught_on != day or amount <= 0:
 		return
+	# Котик может заняться рыбалкой после работы у корзины. Рыбка за смену одна.
+	fishing_pay = mini(fishing_pay + int(other_pay.get(employee, 0)), AMOUNT_LIMIT)
+	other_pay.erase(employee)
 	received = mini(received + amount, AMOUNT_LIMIT)
 	if rods.size() < MAX_RODS:
 		rods[cell] = true
@@ -60,11 +78,11 @@ func remove_rod(cell: Vector2i) -> void:
 	rods.erase(cell)
 
 
-func dawn(next_day: int, wages: int, owner: int, skipped: bool = false) -> void:
+func dawn(next_day: int, owner: int, skipped: bool = false) -> void:
 	if next_day <= day:
 		return
 	if day >= 0 and next_day == day + 1 and not skipped:
-		samples.append({"fish": received, "pay": clampi(wages, 0, AMOUNT_LIMIT), "cells": _footprint(owner)})
+		samples.append({"fish": received, "pay": fishing_pay, "cells": _footprint(owner)})
 		if samples.size() > WINDOW:
 			samples.pop_front()
 		if received > 0:
@@ -75,15 +93,20 @@ func dawn(next_day: int, wages: int, owner: int, skipped: bool = false) -> void:
 		samples.clear()
 		result.clear()
 	day = next_day
+	_clear_shift()
+
+
+func _clear_shift() -> void:
 	received = 0
+	fishing_pay = 0
+	other_pay.clear()
 	rods.clear()
 
 
 ## Не сшиваем смены до и после паузы. Успехи этого двора остаются в сохранении.
 func stop_measurement() -> void:
 	day = -1
-	received = 0
-	rods.clear()
+	_clear_shift()
 	samples.clear()
 	result.clear()
 	target = 0
@@ -145,10 +168,11 @@ static func evaluate(window: Array[Dictionary]) -> Dictionary:
 
 
 func save_state() -> Dictionary:
-	if day < 0 and best == 0 and badges == 0:
+	if day < 0 and best == 0 and old_best == 0 and badges == 0:
 		return {}
-	return {"day": day, "fish": received, "rods": rods.keys(), "samples": samples.duplicate(true),
-			"best": best, "target": target, "badges": badges}
+	return {"rules": SCORE_RULES, "day": day, "fish": received, "fishing_pay": fishing_pay,
+			"other_pay": other_pay.duplicate(), "rods": rods.keys(), "samples": samples.duplicate(true),
+			"best": best, "old_best": old_best, "target": target, "badges": badges}
 
 
 static func _read_cells(raw: Variant, limit: int) -> Dictionary:
@@ -172,13 +196,24 @@ static func restore(raw: Variant, today: int, resume: bool) -> FarmRivalry:
 	var trial: FarmRivalry = FarmRivalry.new()
 	if not raw is Dictionary:
 		return trial
-	trial.best = _saved_amount(raw, "best", POND_SCORE_LIMIT)
 	trial.badges = _saved_amount(raw, "badges", BADGE_MASK)
+	trial.old_best = _saved_amount(raw, "old_best", POND_SCORE_LIMIT)
+	if raw.get("rules") != SCORE_RULES:
+		trial.old_best = maxi(trial.old_best, _saved_amount(raw, "best", POND_SCORE_LIMIT))
+		return trial
+	trial.best = _saved_amount(raw, "best", POND_SCORE_LIMIT)
 	var saved_day: Variant = raw.get("day")
 	if not resume or not saved_day is int or saved_day != today or today <= 0:
 		return trial
 	trial.day = today
 	trial.received = _saved_amount(raw, "fish", AMOUNT_LIMIT)
+	trial.fishing_pay = _saved_amount(raw, "fishing_pay", AMOUNT_LIMIT)
+	var elsewhere: Variant = raw.get("other_pay")
+	if elsewhere is Dictionary:
+		for employee in range(1, Workers.NAMES.size() + 1):
+			var amount: Variant = elsewhere.get(employee)
+			if amount is int and amount > 0:
+				trial.other_pay[employee] = mini(amount, AMOUNT_LIMIT)
 	trial.rods = _read_cells(raw.get("rods"), MAX_RODS)
 	var saved: Variant = raw.get("samples")
 	if saved is Array:

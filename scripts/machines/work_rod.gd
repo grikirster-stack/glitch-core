@@ -32,6 +32,8 @@ var water: Vector2i = Vector2i.ZERO
 ## Запас водоёма: рыб и предел (0 — мелко, рыбе негде жить).
 var fish_n: int = 0
 var fish_cap: int = 0
+## Якорь общей записи водоёма для совета ярмарки; только локальный замер, не сеть.
+var pond_anchor: Vector2i = Vector2i(-1, -1)
 ## Рыба подкормлена: смену растёт вдвое быстрее (на воде — крошки корма).
 var fed: bool = false
 var _cast_t: float = 0.0
@@ -86,6 +88,7 @@ func _look() -> void:
 	var b: Dictionary = body()
 	fish_n = Fishery.count(b)
 	fish_cap = int(b.get("cap", 0))
+	pond_anchor = b.get("cell", Vector2i(-1, -1))
 	fed = float(b.get("fed", 0.0)) > 0.0
 	if was != [water, fish_n, fish_cap, fed]:
 		queue_redraw()
@@ -291,7 +294,7 @@ func _finish_trip() -> void:
 	_count(caught)
 	if Game.rivalry_active() and is_instance_valid(Game.local_player) and owner_uid >= 0 \
 			and owner_uid == WormPets.uid_of(Game.local_player):
-		Game.rivalry.paid(Game.day_number, cell, paid)
+		Game.rivalry.paid(Game.day_number, cell, paid, worker)
 
 
 func _why_word() -> String:

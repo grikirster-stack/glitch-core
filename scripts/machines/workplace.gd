@@ -484,6 +484,9 @@ func _try_pay() -> void:
 	if pail != null and FishPail.pay(pail, owner_uid, Balance.WORKER_PAY):
 		paid_day = Game.day_number
 		Farm.note(owner_uid, "pay", Balance.WORKER_PAY)
+		if owner_uid >= 0 and Game.rivalry_active() and is_instance_valid(Game.local_player) \
+				and owner_uid == WormPets.uid_of(Game.local_player):
+			Game.rivalry.note_wage(Game.day_number, worker, self is WorkRod, Balance.WORKER_PAY)
 		_pet_t = 1.0
 		_sound("pickup", -12.0, 1.5)
 		return

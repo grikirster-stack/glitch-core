@@ -385,8 +385,10 @@ static func _rivalry_trial(places: Array) -> Dictionary:
 		rows.append(_info(Tr.s("Рыбак: %d из %d смен с уловом · %d очк.") % [score["ran"], FarmRivalry.WINDOW, score["chain"]]))
 	if score.is_empty() and trial.best > 0:
 		rows.append(_info(Tr.s("Личный рекорд: %d очк.") % trial.best))
+	if trial.old_best > 0:
+		rows.append(_info(Tr.s("Рекорд по старым правилам: %d очк. (вне зачёта).") % trial.old_best))
 	if trial.day >= 0:
-		rows.append(_info(Tr.s("Сегодня котики принесли: %s.") % FishPail.fishes(trial.received)))
+		rows.append(_info(Tr.s("Сегодня: улов %d, зарплата рыбаков %d.") % [trial.received, trial.fishing_pay]))
 	rows.append(_rivalry_route(places))
 	return {"title": Tr.s("ПРОБА ЯРМАРКИ: ПРУД"), "note": Tr.s("за три смены"), "rows": rows}
 
@@ -406,6 +408,11 @@ static func _badge_row(trial: FarmRivalry, mark: int, description: String) -> Di
 
 
 static func _rivalry_route(places: Array) -> Dictionary:
+	var fishers: Dictionary = {}
+	for place in places:
+		if place is WorkRod and place.worker > 0 and place.fish_cap > 0 and place.pond_anchor.x >= 0:
+			var anchor: Vector2i = place.pond_anchor
+			fishers[anchor] = int(fishers.get(anchor, 0)) + 1
 	var first: WorkRod = null
 	for place in places:
 		if not place is WorkRod:
@@ -422,15 +429,19 @@ static func _rivalry_route(places: Array) -> Dictionary:
 			advice = Tr.s("Положи рыбок в копилку на смену.")
 		elif rod.worker > 0 and rod.why == Workplace.Why.CHEST_FULL:
 			advice = Tr.s("Освободи место в копилке для улова.")
+		elif rod.fish_n == 0:
+			advice = Tr.s("Пруд пуст. Поймай малька с ведром воды и выпусти сюда.")
+		elif int(fishers.get(rod.pond_anchor, 0)) > 1:
+			advice = Tr.s("Рыбаки делят один запас. Попробуй отдельный пруд для второго.")
 		elif rod.worker <= 0 and Workers.pool_size(rod) == 0:
 			advice = Tr.s("Расколдуй котика, чтобы он рыбачил сам.")
 		elif rod.fish_n < Balance.FISH_MIN:
-			advice = Tr.s("Дай рыбе подрасти. Пустому пруду нужны мальки.")
+			advice = Tr.s("Рыбы мало. Дай ей подрасти или подкорми у удочки.")
 		if advice != "":
 			return _row(IDs.I.WORK_ROD, Tr.s("К удочке"), advice, Mark.INFO, "", rod.cell)
 	if first != null:
 		return _row(IDs.I.WORK_ROD, Tr.s("К удочке"),
-				Tr.s("Посмотри, хватает ли рыбы. Для второго рыбака лучше другой пруд."), Mark.INFO, "", first.cell)
+				Tr.s("Подкорми рыбу у удочки или попробуй отдельный пруд."), Mark.INFO, "", first.cell)
 	return _info(Tr.s("Начни с удочки у пруда и копилки рядом."))
 
 

@@ -166,6 +166,11 @@ var _world_recs: Array = []
 var _world_rev: int = -1
 var _world_card: Array = []
 var _world_t: float = 0.0
+## Учебная проба у Пушка: подтверждение живёт только в открытой карточке.
+var _truce_confirm: bool = false
+var _truce_pressed: String = ""
+var _truce_card: Dictionary = {}
+var _truce_buttons: Array[Dictionary] = []
 ## Для чего посчитаны _world_recs: правка хроники, ширина места, имя соседа, видны ли названия.
 ## Карточка мира меняется чаще хроники (сосед пошёл, вернулся) — записи при этом не пересчитываются.
 var _world_recs_key: Array = []
@@ -214,6 +219,8 @@ func open() -> void:
 	bp_scroll = 0
 	farm_scroll = 0
 	world_scroll = 0
+	_truce_confirm = false
+	_truce_pressed = ""
 	_lay_key = []   # страница «Мир» раскладывается по хронике: с прошлого открытия она могла вырасти
 	_opened_frame = Engine.get_physics_frames()
 	visible = true
@@ -233,7 +240,9 @@ func _process(delta: float) -> void:
 		_world_t += delta
 		if _world_t >= WORLD_REFRESH:
 			_world_t = 0.0
-			if Chronicle.rev != _world_rev or world_card() != _world_card:
+			if _truce_confirm and (not Game.yard_truce_near() or not Game.yard_truce.can_prank()):
+				_truce_confirm = false
+			if Chronicle.rev != _world_rev or world_card() != _world_card or world_truce_card() != _truce_card:
 				_lay_key = []
 				queue_redraw()
 
@@ -249,6 +258,8 @@ func refresh_board() -> void:
 
 
 func close() -> void:
+	_truce_confirm = false
+	_truce_pressed = ""
 	visible = false
 
 
@@ -427,6 +438,8 @@ func find_rect(k: int) -> Rect2:
 ## Открыть страницу: «Находки» — на предмете id (−1 — как были), «Хозяйство» или дневник.
 func show_page(p_page: String, id: int = -1) -> void:
 	page = p_page if PAGES.has(p_page) else PAGE_DIARY
+	_truce_confirm = false
+	_truce_pressed = ""
 	_lay_key = []
 	if page == PAGE_FARM:
 		refresh_board()
@@ -542,21 +555,26 @@ func _gui_input(event: InputEvent) -> void:
 			_scroll_at(mb.position, 1)
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			_press_at = Vector2.INF
+			_truce_pressed = ""
 			if mb.device == InputEvent.DEVICE_ID_EMULATION and UI.open_guard(_opened_frame):
 				return
 			_press_at = mb.position
 			_press_dragged = false
+			_drag_acc = 0.0
 			_click(mb.position)
+			if visible and page == PAGE_WORLD:
+				_truce_pressed = _world_truce_at(mb.position)
 	elif event is InputEventMouseMotion:
 		queue_redraw()
 	elif event is InputEventScreenDrag:
 		# Палец листает, как колесо: 24 px — одна строка (#81).
 		var drag: InputEventScreenDrag = event
 		_drag_acc += drag.relative.y
+		if absf(_drag_acc) > TAP_SLOP or (_press_at != Vector2.INF and drag.position.distance_to(_press_at) > TAP_SLOP):
+			_press_dragged = true
 		while absf(_drag_acc) >= 24.0:
 			var step: int = -1 if _drag_acc > 0.0 else 1
 			_drag_acc -= 24.0 * float(-step)
-			_press_dragged = true
 			_scroll_at(drag.position, step)
 
 
@@ -571,8 +589,16 @@ const TAP_SLOP: float = 12.0
 func _release(pos: Vector2) -> void:
 	var pressed_at: Vector2 = _press_at
 	var tapped: bool = pressed_at != Vector2.INF and not _press_dragged and pos.distance_to(pressed_at) <= TAP_SLOP
+	var truce_pressed: String = _truce_pressed
 	_press_at = Vector2.INF
-	if not tapped or not visible or page != PAGE_FARM:
+	_truce_pressed = ""
+	if not tapped or not visible:
+		return
+	if page == PAGE_WORLD:
+		if truce_pressed != "" and truce_pressed == _world_truce_at(pos):
+			_run_truce_action(truce_pressed)
+		return
+	if page != PAGE_FARM:
 		return
 	var toggle: Rect2 = _block("rivalry_toggle")
 	if toggle.has_point(pos) or toggle.has_point(pressed_at):
@@ -1346,6 +1372,85 @@ func world_card() -> Array:
 	return out
 
 
+## Отдельная карточка в «Мире»: ни место на ярмарке, ни обычные разговоры Пушка не меняются.
+func world_truce_card() -> Dictionary:
+	if not Game.yard_truce_available():
+		return {}
+	var lines: Array[String] = []
+	var buttons: Array[Dictionary] = []
+	var hide: Dictionary = _truce_button("hide", Tr.s("Скрыть пробу"))
+	var near: bool = Game.yard_truce_near()
+	var state := Game.yard_truce
+	if not state.enrolled:
+		buttons.append(_truce_button("open", Tr.s("Проба с Пушком")))
+	elif not near:
+		lines.append(Tr.s("Для пробы подойди к Пушку на Большом дереве."))
+		buttons.append(hide)
+	elif state.upset:
+		lines.append(Tr.s("Пушок обиделся за вывеску и пока не меняется."))
+		if state.wait_left > 0:
+			lines.append(Tr.s("Почини за бревно или дождись рассветов: %d.") % state.wait_left)
+			buttons.append(_truce_button("repair", Tr.s("Починить за бревно"),
+					Game.local_player.inv.count_of(IDs.I.LOG) >= Game.YardTruce.REPAIR_LOGS))
+		else:
+			lines.append(Tr.s("Пушок готов помириться без платы."))
+			buttons.append(_truce_button("peace", Tr.s("Помириться")))
+		buttons.append(hide)
+	elif _truce_confirm and state.can_prank():
+		lines.append(Tr.s("Перевернуть учебную вывеску? Пушок приостановит только этот обмен. Двор и зачёт не пострадают."))
+		buttons.append(_truce_button("cancel", Tr.s("Не трогать")))
+		buttons.append(_truce_button("confirm", Tr.s("Да, перевернуть")))
+	else:
+		if state.rested:
+			lines.append(Tr.s("Вы помирились. До рассвета вывеску больше не трогаем."))
+		if state.traded:
+			lines.append(Tr.s("Сегодня уже менялись. Следующий обмен — после рассвета."))
+		else:
+			lines.append(Tr.s("Обмен с Пушком: %d колоска за яблоко, раз за смену.") % Game.YardTruce.WHEAT_COST)
+			var can_trade: bool = state.can_trade(Game.local_player.inv)
+			if not can_trade and Game.local_player.inv.count_of(IDs.I.WHEAT) >= Game.YardTruce.WHEAT_COST:
+				lines.append(Tr.s("Оставь в рюкзаке место для яблока."))
+			buttons.append(_truce_button("trade", Tr.s("Обменять"), can_trade))
+		if state.can_prank():
+			buttons.append(_truce_button("warn", Tr.s("Перевернуть вывеску")))
+		buttons.append(hide)
+	return {"lines": lines, "buttons": buttons}
+
+
+func _truce_button(action: String, label: String, enabled: bool = true) -> Dictionary:
+	return {"action": action, "label": label, "enabled": enabled}
+
+
+func _world_truce_at(pos: Vector2) -> String:
+	_layout()
+	for button in _truce_buttons:
+		if bool(button["enabled"]) and (button["rect"] as Rect2).has_point(pos):
+			return String(button["action"])
+	return ""
+
+
+func _run_truce_action(action: String) -> void:
+	var supported: Array = world_truce_card().get("buttons", [])
+	if not supported.any(func(button) -> bool: return button["action"] == action and button["enabled"]):
+		# Игрок мог отойти после нажатия. Старое подтверждение и кнопки больше не действуют.
+		_truce_confirm = false
+		_lay_key = []
+		queue_redraw()
+		return
+	match action:
+		"open", "hide":
+			Game.set_yard_truce_enabled(action == "open")
+		"confirm":
+			Game.yard_truce_action("flip")
+		"repair", "peace":
+			Game.yard_truce_action("settle")
+		"trade":
+			Game.yard_truce_action("trade")
+	_truce_confirm = action == "warn"
+	_lay_key = []
+	queue_redraw()
+
+
 ## Показывать ли названия построек, которые сосед придумал сам: это текст модели, и игроку,
 ## у которого свой текст в чате выключен (настройка «Чат по сети» на этом устройстве), он не
 ## показывается. В сети — ещё и не больше, чем разрешает сервер.
@@ -1381,7 +1486,8 @@ func _layout_world(top: float, bottom: float) -> void:
 	else:
 		_blk["card"] = Rect2(x, top, WORLD_SIDE_W, h)
 		_blk["log"] = Rect2(x + WORLD_SIDE_W + COL_GAP, top, w - WORLD_SIDE_W - COL_GAP, h)
-	var area: Rect2 = _blk["log"]
+	var area: Rect2 = _layout_world_truce(_blk["log"])
+	_blk["log"] = area
 	var lh: float = _line_h()
 	var keeper: Dictionary = WorldPack.keeper()
 	var nm: String = String(keeper.get("name", ""))
@@ -1402,6 +1508,43 @@ func _layout_world(top: float, bottom: float) -> void:
 				total += n
 			_world_recs.append({"head": head, "head_lines": head_lines, "rows": rows, "h": float(total) * lh + WORLD_GAP})
 	world_scroll = clampi(world_scroll, 0, world_max_scroll())
+
+
+func _layout_world_truce(area: Rect2) -> Rect2:
+	_truce_buttons.clear()
+	_truce_card = world_truce_card()
+	if _truce_card.is_empty():
+		return area
+	var width: float = minf(area.size.x, 620.0)
+	var lines: Array = _truce_card["lines"]
+	var buttons: Array = _truce_card["buttons"]
+	var inset: float = 8.0 if not lines.is_empty() else 0.0
+	var x: float = area.position.x + inset
+	var y: float = area.position.y + inset
+	var text_width: float = width - 2.0 * inset
+	var lh: float = _line_h()
+	for phrase in lines:
+		y += float(_wrap_lines(String(phrase), text_width)) * lh + 3.0
+	var height: float = 44.0 if UI.touch_on else 32.0
+	var gap: float = 8.0
+	var font: Font = ThemeDB.fallback_font
+	var fs: int = UI.FONT["small"]
+	var start: float = x
+	for item in buttons:
+		var button: Dictionary = item.duplicate()
+		var label_w: float = font.get_string_size(String(button["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs).x
+		var button_width: float = minf(text_width, maxf(68.0, ceilf(label_w) + 24.0))
+		if x > start and x + button_width > start + text_width:
+			x = start
+			y += height + gap
+		button["rect"] = Rect2(x, y, button_width, height)
+		_truce_buttons.append(button)
+		x += button_width + gap
+	var reserved: float = y + height + inset - area.position.y
+	_blk["world_truce"] = Rect2(area.position, Vector2(width, reserved))
+	area.position.y += reserved + 8.0
+	area.size.y = maxf(0.0, area.size.y - reserved - 8.0)
+	return area
 
 
 ## Высота места под записи: заголовок блока сверху, а если всё не помещается — строка «ещё N» внизу.
@@ -1467,6 +1610,7 @@ func _draw_world(font: Font) -> void:
 		draw_multiline_string(font, Vector2(cx, cy + lh - 4.0), String(s[0]), HORIZONTAL_ALIGNMENT_LEFT, cw, fs, n,
 				_tone(String(s[1])))
 		cy += float(n) * lh + 3.0
+	_draw_world_truce(font)
 	# Записи хроники.
 	_head(font, area, tr("ХРОНИКА"))
 	draw_line(Vector2(area.position.x, area.position.y + HEAD - 3.0), Vector2(area.end.x, area.position.y + HEAD - 3.0),
@@ -1495,6 +1639,31 @@ func _draw_world(font: Font) -> void:
 		var note: String = scroll_note(hidden)
 		draw_string(font, Vector2(area.position.x, area.end.y - 4.0), note, HORIZONTAL_ALIGNMENT_LEFT, area.size.x, fs,
 				Color(0.6, 0.62, 0.68))
+
+
+func _draw_world_truce(font: Font) -> void:
+	if _truce_card.is_empty():
+		return
+	var fs: int = UI.FONT["small"]
+	var lh: float = _line_h()
+	var rect: Rect2 = _blk["world_truce"]
+	var lines: Array = _truce_card["lines"]
+	if not lines.is_empty():
+		draw_rect(rect, Color(0.09, 0.10, 0.12))
+		var width: float = rect.size.x - 16.0
+		var at: Vector2 = rect.position + Vector2(8.0, 8.0 + lh - 4.0)
+		for phrase in lines:
+			var n: int = _wrap_lines(String(phrase), width)
+			draw_multiline_string(font, at, String(phrase), HORIZONTAL_ALIGNMENT_LEFT, width, fs, n, C_GOLD)
+			at.y += float(n) * lh + 3.0
+	for button in _truce_buttons:
+		var hit: Rect2 = button["rect"]
+		var tone: Color = Color(0.79, 0.83, 0.90) if bool(button["enabled"]) else Color(0.52, 0.56, 0.62)
+		var baseline: float = hit.get_center().y + font.get_ascent(fs) - font.get_height(fs) * 0.5
+		draw_rect(hit, Color(0.12, 0.14, 0.18))
+		draw_rect(hit, Color(0.36, 0.43, 0.51, 0.65), false)
+		draw_string(font, Vector2(hit.position.x + 6.0, baseline), String(button["label"]),
+				HORIZONTAL_ALIGNMENT_CENTER, hit.size.x - 12.0, fs, tone)
 
 
 # ---------------------------------------------------------------- НАХОДКИ
