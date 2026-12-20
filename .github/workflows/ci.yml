@@ -215,9 +215,10 @@ jobs:
   # К 17.12.2026 сценариев стало 97, и третья часть снова дошла до 9,1 мин при всех зелёных
   # (#1246; остальные — 6,4–7,2): частей пять, около 20 сценариев на часть. 19.12.2026 третья
   # часть снова упёрлась в девять минут при всех зелёных (#1488; на main — 8,6 мин, остальные
-  # 6,2–7,5): частей шесть (#1499), около пяти минут сценариев на часть.
+  # 6,2–7,5): частей шесть (#1499), около пяти минут сценариев на часть. 20.12.2026 самая долгая
+  # часть шла 7,1–7,9 мин из девяти в шести зелёных прогонах подряд: частей семь.
   mp:
-    name: Сетевые сценарии (часть ${{ matrix.shard }}/6)
+    name: Сетевые сценарии (часть ${{ matrix.shard }}/7)
     needs: changes
     if: needs.changes.outputs.game == 'true'
     runs-on: ubuntu-latest
@@ -225,7 +226,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v4
 
@@ -233,20 +234,23 @@ jobs:
         with:
           version: ${{ env.GODOT_VERSION }}
 
-      - name: Сетевые сценарии (часть ${{ matrix.shard }}/6)
+      - name: Сетевые сценарии (часть ${{ matrix.shard }}/7)
         timeout-minutes: 9
-        run: godot --headless --path . -- --mp-scenario=all --mp-shard=${{ matrix.shard }}/6 --seed=31337
+        run: godot --headless --path . -- --mp-scenario=all --mp-shard=${{ matrix.shard }}/7 --seed=31337
 
   # Игровые сценарии (tools/scenarios, issue #71): бот играет через шов ввода.
   # --fixed-fps 60: кадр — ровно 1/60 с игрового времени, часы стены не ждём. Весь реестр
   # на сид в реальном времени шёл ~31 мин (четыре джобы по 9–10 мин), так — около 4 мин
   # одной джобой (замер 04.12.2026). Сиды — параллельно. К 14.12.2026 реестр вырос до 242
-  # сценариев, и одна джоба на сид шла 7–12 минут при пределе шага в 12 (#1026): теперь сид
-  # идёт двумя частями, --scenario-shard=K/2 (поровну по времени — ScenarioRunner.CI_SECONDS).
-  # Часть снова упрётся в предел — прибавьте частей здесь, в matrix.shard, и в числе после «/».
+  # сценариев, и одна джоба на сид шла 7–12 минут при пределе шага в 12 (#1026): сид пошёл
+  # двумя частями. К 20.12.2026 сценариев 395, и самая долгая из двух частей шла 9,4–11,4 мин
+  # (на main — 11,42 мин, 95 % предела; одна и та же часть — от 8,5 до 11,4 мин на разных
+  # раннерах): теперь три части, --scenario-shard=K/3 (поровну по времени —
+  # ScenarioRunner.CI_SECONDS). Часть снова упрётся в предел — прибавьте частей здесь, в
+  # matrix.shard, и в числе после «/».
   # fail-fast выключен: провал на одном сиде не прячет остальные.
   scenarios:
-    name: Сценарии (сид ${{ matrix.seed }}, часть ${{ matrix.shard }}/2)
+    name: Сценарии (сид ${{ matrix.seed }}, часть ${{ matrix.shard }}/3)
     needs: changes
     if: needs.changes.outputs.game == 'true'
     runs-on: ubuntu-latest
@@ -255,7 +259,7 @@ jobs:
       fail-fast: false
       matrix:
         seed: [31337, 4242, 12345]
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
 
@@ -265,7 +269,7 @@ jobs:
 
       # Лог — в файл и в артефакт: при провале видно весь прогон, а в конце шага
       # печатаются только провалы с именем сценария.
-      - name: Сценарии (сид ${{ matrix.seed }}, часть ${{ matrix.shard }}/2)
+      - name: Сценарии (сид ${{ matrix.seed }}, часть ${{ matrix.shard }}/3)
         timeout-minutes: 12
         env:
           LOG: .tools/scenarios_${{ matrix.seed }}_${{ matrix.shard }}.log
@@ -273,7 +277,7 @@ jobs:
           set +e -o pipefail   # не выходить на провале: сначала напечатать сводку
           mkdir -p .tools
           godot --headless --fixed-fps 60 --path . -- --scenario=all \
-            --scenario-shard=${{ matrix.shard }}/2 --seed=${{ matrix.seed }} 2>&1 \
+            --scenario-shard=${{ matrix.shard }}/3 --seed=${{ matrix.seed }} 2>&1 \
             | tee "$LOG"
           rc=$?
           echo "--- провалы:"
