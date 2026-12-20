@@ -913,7 +913,10 @@ func _place_peak_crystals(n: int) -> void:
 		for c in [Vector2i(x, s), Vector2i(x - 1, s), Vector2i(x + 1, s), Vector2i(x, s + 1), Vector2i(x + side, s + 1)]:
 			if _well_rock(get_tile(c.x, c.y)):
 				set_tile_raw(c.x, c.y, IDs.T.CRYSTAL_ORE)
-		if get_tile(x, s - 1) == IDs.T.AIR:
+		# Шпиль — и на месте кочки мха: кочка твёрдая и лежит на клетку выше surface, а без шпиля
+		# вершину с друзой не видно издалека (сид 4096: у одной из четырёх вершин шпиля не было).
+		var above: int = get_tile(x, s - 1)
+		if above == IDs.T.AIR or above == IDs.T.MOSS:
 			set_tile_raw(x, s - 1, IDs.T.CRYSTAL_ORE)
 
 
