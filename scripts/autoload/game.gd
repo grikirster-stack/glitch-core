@@ -2106,6 +2106,11 @@ func plant_take(i: int) -> Array:
 	return [item, take]
 
 
+func mark_cow_moved() -> void:
+	_flora_dirty = true
+	_flora_send_t = 0.0
+
+
 ## Плоды и список растений — клиентам (срубили, посадили — у всех то же).
 func _send_flora() -> void:
 	if on_paper:
@@ -2352,7 +2357,7 @@ func net_flora(payload: PackedByteArray) -> void:
 	if v is Dictionary:
 		# Сначала растения (срубили, посадили), потом плоды по тем же номерам.
 		if (v as Dictionary).get("p") is Array:
-			World.apply_plant_specs(v["p"])
+			World.apply_plant_specs(v["p"], true)
 		v = (v as Dictionary).get("f")
 	if v is Array:
 		flora = v

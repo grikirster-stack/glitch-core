@@ -10,7 +10,7 @@ extends ScenarioBase
 ##    предмет падает с каждой третьей клетки; героя подбросило, здоровье прежнее;
 ##  * мягкая посадка: без волны падение с 12 клеток ранит, после волны — нет;
 ##  * луч зажёгся на заряде — фитиль горит; взрыв соседа поджигает заряд коротким фитилём;
-##  * атомная бомба: воронка — весь круг, из неё не падает ничего; на дне пять клеток атомного
+##  * атомная бомба: земля и песок уплотняются, ничего не выпадает; внизу пять клеток атомного
 ##    стекла, песок края — стекло, в камне — шесть жил кристалла и восемь клеток обсидиана; тот же
 ##    взрыв — тот же след; героя в круге подбросило и не ранило; атомное стекло копается и ставится;
 ##  * где нельзя: у домов котиков и у Большого дерева заряд не ставится и не загорается;
@@ -171,12 +171,27 @@ func _data() -> void:
 			and DB.tile_solid(IDs.T.ATOM_GLASS) and DB.tile_light(IDs.T.ATOM_GLASS) > 0.0 and not World.is_diggable(IDs.T.ATOM_GLASS))
 	var dyn_in: Dictionary = dyn.get("in", {})
 	var bomb_in: Dictionary = bomb.get("in", {})
-	ok("рецепты из редкого: динамит — сера, уголь и кристаллы; бомба — динамит, Радужное ядро и кристаллы",
+	ok("рецепты из редкого: динамит — сера, уголь и кристаллы; бомба — динамит, железо и кристаллы без Радужного ядра",
 			int(dyn_in.get(IDs.I.SULFUR, 0)) == Balance.DYNAMITE_SULFUR and int(dyn_in.get(IDs.I.COAL, 0)) == Balance.DYNAMITE_COAL
 			and int(dyn_in.get(IDs.I.CRYSTAL, 0)) == Balance.DYNAMITE_CRYSTAL
-			and int(bomb_in.get(IDs.I.DYNAMITE, 0)) == Balance.BOMB_DYNAMITE and int(bomb_in.get(IDs.I.RAINBOW_CORE, 0)) == 1
+			and int(bomb_in.get(IDs.I.DYNAMITE, 0)) == Balance.BOMB_DYNAMITE
+			and int(bomb_in.get(IDs.I.IRON_INGOT, 0)) == Balance.BOMB_IRON and not bomb_in.has(IDs.I.RAINBOW_CORE)
 			and int(bomb_in.get(IDs.I.CRYSTAL, 0)) == Balance.BOMB_CRYSTAL and dyn_in.size() == 3 and bomb_in.size() == 3
 			and CraftCats.known(IDs.I.DYNAMITE) and CraftCats.known(IDs.I.ATOM_BOMB), "%s · %s" % [str(dyn_in), str(bomb_in)])
+	var bag: Inventory = player.inv
+	player.inv = Inventory.new()
+	for id in bomb_in:
+		player.inv.add(id, int(bomb_in[id]))
+	var ready: bool = InvOps.craft_check(player, bomb).get("code") == "ok"
+	var bombs0: int = player.inv.count_of(IDs.I.ATOM_BOMB)
+	if ready:
+		InvOps.do_craft(player, bomb, null)
+	var paid: bool = true
+	for id in bomb_in:
+		paid = paid and player.inv.count_of(id) == 0
+	ok("в игре одна бомба крафтится без ядра и тратит ровно указанные материалы",
+			ready and paid and player.inv.count_of(IDs.I.ATOM_BOMB) == bombs0 + 1)
+	player.inv = bag
 	# Динамит — вход рецепта бомбы: подсказка «как добыть» под ним — одна строка, и она влезает.
 	var how: String = ItemNotes.how_to_get(IDs.I.DYNAMITE)
 	ok("как добыть динамит — одной строкой не длиннее %d знаков" % ItemNotes.SOURCE_MAX,
@@ -192,12 +207,12 @@ func _data() -> void:
 	ok("строка динамита появляется с первой серой, строка бомбы — с первым динамитом", hidden and by_sulfur and by_dynamite,
 			"скрыты %s, сера %s, динамит %s" % [str(hidden), str(by_sulfur), str(by_dynamite)])
 	var ring: int = Blast.ring(Vector2i.ZERO, Balance.BOMB_RADIUS).size()
-	ok("круг динамита — 37 клеток, бомбы в сети — 177, край воронки — 48",
+	ok("круг динамита — 37 клеток, бомбы в сети — 177, край следа — 48",
 			Blast.offsets(Balance.DYNAMITE_RADIUS).size() == 37 and Blast.offsets(Balance.BOMB_RADIUS).size() == 177 and ring == 48,
 			"%d, %d, %d" % [Blast.offsets(Balance.DYNAMITE_RADIUS).size(), Blast.offsets(Balance.BOMB_RADIUS).size(), ring])
 	var wide: int = Blast.bomb_radius()
 	var span: int = 2 * wide + 1
-	ok("свободный мир: короткая по глубине воронка примерно в четверть карты",
+	ok("свободный мир: неглубокий след примерно в четверть карты",
 			absi(span * 4 - World.W) <= 4 and Blast.offsets(wide).size() == 7123
 			and Blast.ring(Vector2i.ZERO, wide).size() == 340 and Blast.depth(wide) == 28,
 			"%d из %d клеток, глубина %d" % [span, World.W, Blast.depth(wide)])
@@ -221,7 +236,7 @@ func _data() -> void:
 	var how_bomb: String = " ".join(ItemNotes.howto(IDs.I.ATOM_BOMB))
 	ok("у зарядов и стекла есть «что это», шаги с числами из баланса и где взять стекло",
 			ItemNotes.about(IDs.I.DYNAMITE) != "" and ItemNotes.about(IDs.I.ATOM_BOMB) != "" and ItemNotes.about(IDs.I.ATOM_GLASS) != ""
-			and ItemNotes.source(IDs.I.ATOM_GLASS).contains("воронк") and how_dyn.contains("горит 3 с")
+			and ItemNotes.source(IDs.I.ATOM_GLASS).contains("след") and how_dyn.contains("горит 3 с")
 			and how_dyn.contains("шириной 7 клеток") and how_dyn.contains("с одной из 3") and how_bomb.contains("горит 6 с")
 			and how_bomb.contains("шириной %d клеток" % span) and " ".join(ItemNotes.howto(IDs.I.ATOM_GLASS)).contains("не больше 5 блоков"),
 			how_dyn)
@@ -374,14 +389,17 @@ func _bomb() -> void:
 	var c: Vector2i = _arena(12)
 	var first: Dictionary = await _bomb_once(c, false)
 	var res: Dictionary = first["res"]
-	ok("атомная бомба: воронка — весь круг, и из неё не упало ничего", bool(first["boom"])
-			and int(res.get("broken", -1)) == int(first["want"]) and bool(first["air"]) and (res.get("dropped", {}) as Dictionary).is_empty()
-			and int(first["want"]) == Blast.offsets(r).size() - 1, "выбито %d из %d" % [int(res.get("broken", -1)), int(first["want"])])
+	ok("атомная бомба: уплотняет землю и песок, сохраняет жилу, воздух и число блоков", bool(first["boom"])
+			and int(res.get("broken", -1)) == 0 and bool(first["kept"]) and bool(first["materials"])
+			and (res.get("dropped", {}) as Dictionary).is_empty() and int(res.get("compacted", 0)) > 4,
+			"уплотнено %d" % int(res.get("compacted", 0)))
 	var bottom: bool = true
-	for dx in range(-2, 3):
+	for dx in range(-1, 2):
 		bottom = bottom and World.get_tile(c.x + dx, c.y + r + 1) == IDs.T.ATOM_GLASS
+	for dx in [-3, 3]:
+		bottom = bottom and World.get_tile(c.x + int(dx), c.y + r) == IDs.T.ATOM_GLASS
 	var ring_now: Dictionary = first["ring"]
-	ok("на дне воронки — пять клеток атомного стекла", bottom and int(res.get("trophy", 0)) == Balance.BOMB_TROPHIES
+	ok("внизу оплавленного следа — пять клеток атомного стекла", bottom and int(res.get("trophy", 0)) == Balance.BOMB_TROPHIES
 			and _count(ring_now, IDs.T.ATOM_GLASS) == Balance.BOMB_TROPHIES, "стекла %d" % _count(ring_now, IDs.T.ATOM_GLASS))
 	ok("песок края сплавился в стекло", int(first["sand"]) > 0 and int(res.get("glass", 0)) == int(first["sand"])
 			and _count(ring_now, IDs.T.GLASS) == int(first["sand"]) and _count(ring_now, IDs.T.SAND) == 0,
@@ -397,32 +415,42 @@ func _bomb() -> void:
 	ok("тот же взрыв в том же месте — тот же след: клетки находок выбирает не случай", bool(second["boom"])
 			and (second["ring"] as Dictionary) == ring_now and _count(second["ring"], IDs.T.CRYSTAL_ORE) == Balance.BOMB_CRYSTALS)
 	await wait(2.5)
-	ok("героя в трёх клетках от бомбы подбросило и опустило в воронку — здоровье прежнее",
+	ok("героя в трёх клетках от бомбы подбросило — здоровье прежнее",
 			player.blast_tosses == tosses0 + 1 and player.hp == hp0 and not player.dead,
 			"здоровье %.0f → %.0f, падал %.1f клеток" % [hp0, player.hp, player.last_fall_tiles])
-	await _dig_glass(c + Vector2i(0, r + 1))
+	var glass: Vector2i = c + Vector2i(0, r + 1)
+	clear_cells(glass + Vector2i(-2, -4), glass + Vector2i(2, -1))
+	await _dig_glass(glass)
 
 
-## Площадка бомбы в клетке c: слева внизу край воронки — песок. Взорвать и вернуть, что вышло:
-## {boom, res — итог взрыва, want — сколько клеток должно выбить, air — круг пуст, sand — клеток
-## песка в крае, ring — блоки края после взрыва {клетка: блок}}. near — герой в трёх клетках.
+## Площадка заряда: разные породы внутри, песок на нижнем левом краю.
 func _bomb_once(c: Vector2i, near: bool) -> Dictionary:
 	var r: int = Balance.BOMB_RADIUS
 	_fill(c, 12)
+	var clay: Vector2i = c + Vector2i(-2, 0)
+	var dune: Vector2i = c + Vector2i(-3, 0)
+	var ore: Vector2i = c + Vector2i(-4, 0)
+	var rim_wood: Vector2i = c + Vector2i(2, r + 1)
+	var rim_ore: Vector2i = c + Vector2i(-2, r + 1)
+	World.set_tile(clay.x, clay.y, IDs.T.DIRT)
+	World.set_tile(dune.x, dune.y, IDs.T.SAND)
+	World.set_tile(ore.x, ore.y, IDs.T.IRON_ORE)
 	var sand: int = 0
 	for cell in Blast.ring(c, r):
-		if cell.x < c.x - 2 and cell.y > c.y:
+		if cell.x < c.x - 3 and cell.y > c.y:
 			World.set_tile(cell.x, cell.y, IDs.T.SAND)
 			sand += 1
+	World.set_tile(rim_wood.x, rim_wood.y, IDs.T.LOG)
+	World.set_tile(rim_ore.x, rim_ore.y, IDs.T.IRON_ORE)
 	var bomb: AtomBomb = put_machine("AtomBomb", c, 0) as AtomBomb
 	if near:
 		clear_cells(c + Vector2i(3, -1), c + Vector2i(3, 0))
 		stand_at_cell(c + Vector2i(3, 0))
 		player.vel = Vector2.ZERO
 	await wait(0.2)
-	var soft: Array = _soft_in_disc(c, r)
+	var solids: Dictionary = _solid_snapshot(Blast.disc(c, r) + Blast.ring(c, r))
 	var blasts0: int = Blast.count
-	# Прежний заряд уже горел при обновлении игры: он оставляет малую воронку.
+	# Прежний заряд уже горел при обновлении игры: он оставляет малый след.
 	var saved: Dictionary = bomb.save_state()
 	saved["fuse"] = 0.4
 	bomb.load_state(saved)
@@ -430,7 +458,24 @@ func _bomb_once(c: Vector2i, near: bool) -> Dictionary:
 	var ring: Dictionary = {}
 	for cell in Blast.ring(c, r):
 		ring[cell] = World.get_tile_v(cell)
-	return {"boom": boom, "res": Blast.last, "want": soft.size(), "air": _all_air(soft), "sand": sand, "ring": ring}
+	var materials: bool = World.get_tile_v(clay) == IDs.T.STONE and World.get_tile_v(dune) == IDs.T.SANDSTONE \
+			and World.get_tile_v(ore) == IDs.T.IRON_ORE and World.get_tile_v(c) == IDs.T.AIR \
+			and World.get_tile_v(rim_wood) == IDs.T.LOG and World.get_tile_v(rim_ore) == IDs.T.IRON_ORE
+	return {"boom": boom, "res": Blast.last, "kept": _same_solids(solids), "materials": materials, "sand": sand, "ring": ring}
+
+
+func _solid_snapshot(cells: Array[Vector2i]) -> Dictionary:
+	var out: Dictionary = {}
+	for cell in cells:
+		out[cell] = World.is_solid_cell(cell)
+	return out
+
+
+func _same_solids(solids: Dictionary) -> bool:
+	for cell in solids:
+		if World.is_solid_cell(cell) != bool(solids[cell]):
+			return false
+	return true
 
 
 func _wide_bomb() -> void:
@@ -450,8 +495,9 @@ func _wide_bomb() -> void:
 			Blast.refusal_pack(c, r, 0) != "" and Blast.refusal_pack(c, Balance.BOMB_RADIUS, 0) == "")
 	World.protected_rects.erase(rect)
 
-	for cell in Blast.disc(c, r):
-		World.set_tile(cell.x, cell.y, IDs.T.STONE)
+	var footprint: Array[Vector2i] = Blast.disc(c, r)
+	for cell in footprint:
+		World.set_tile(cell.x, cell.y, IDs.T.DIRT)
 	for cell in Blast.ring(c, r):
 		World.set_tile(cell.x, cell.y, IDs.T.SAND if cell.x < c.x else IDs.T.STONE)
 	var chest_cell: Vector2i = c + Vector2i(12, 0)
@@ -459,6 +505,15 @@ func _wide_bomb() -> void:
 	var outside: Vector2i = c + Vector2i(0, depth + 2)
 	World.set_tile(hard.x, hard.y, IDs.T.BEDROCK)
 	World.set_tile(outside.x, outside.y, IDs.T.STONE)
+	# Полная подземная цистерна с воздухом над водой: прежняя воронка вскрыла бы плотину.
+	var reservoir := Rect2i(c + Vector2i(-43, -14), Vector2i(26, 8))
+	clear_cells(reservoir.position, reservoir.end - Vector2i.ONE)
+	for y in range(reservoir.position.y + 2, reservoir.end.y):
+		for x in range(reservoir.position.x, reservoir.end.x):
+			World.set_tile(x, y, IDs.T.WATER)
+	var cow_floor: Vector2i = c + Vector2i(26, -5)
+	clear_cells(cow_floor + Vector2i(-2, -5), cow_floor + Vector2i(7, -1))
+	var cow: Plant = World.add_planted("cow", cow_floor.x, cow_floor.y, Plant.BORN_GROWN)
 	var chest: Chest = put_machine("Chest", chest_cell, 0) as Chest
 	chest.receive_item(IDs.I.APPLE, 3)
 	var bomb: AtomBomb = put_machine("AtomBomb", c, 0) as AtomBomb
@@ -473,28 +528,91 @@ func _wide_bomb() -> void:
 	var fx: WorldFX = UI.world_fx
 	var blast_count: int = Blast.count
 	var visuals: int = fx.stat_blasts if is_instance_valid(fx) else -1
+	await wait(0.25)
+	var around_water: Rect2i = reservoir.grow(1)
+	var water0: PackedByteArray = _water_snapshot(around_water)
+	var full_cells: int = water0.count(World.FLUID_MAX)
+	var solids: Dictionary = _solid_snapshot(footprint + Blast.ring(c, r))
 	var why: String = bomb.ignite(0, 0.4)
-	var boom: bool = await wait_until(func() -> bool: return Blast.count > blast_count, 2.0)
+	var fluid0: PackedByteArray = World.fluid.duplicate()
+	var queue0: int = World.fluid_pending()
+	var steps0: int = World.fluid_steps
+	var water_us0: int = World.fluid_tick_us
+	# Снимки до и после вызова в одном кадре: дождь и озёра в другом конце мира
+	# могут пересчитываться сами, а постановку заряда в очередь воды вызвал бы именно взрыв.
+	if why == "" and bomb.lit():
+		bomb.explode()
+	var boom: bool = Blast.count == blast_count + 1
+	var fluid_unchanged: bool = World.fluid == fluid0 and World.fluid_pending() == queue0 and World.fluid_steps == steps0
 	var result: Dictionary = Blast.last
-	ok("широкий заряд выбил породу на обоих краях и ограничил глубину", why == "" and boom
-			and int(result.get("radius", 0)) == r and int(result.get("broken", 0)) > 6900
-			and World.get_tile_v(right) == IDs.T.AIR and World.get_tile_v(left) == IDs.T.AIR
-			and World.get_tile_v(c + Vector2i(0, depth)) == IDs.T.AIR and World.get_tile_v(outside) == IDs.T.STONE,
-			"выбито %d, правка породы %.1f мс" % [int(result.get("broken", 0)), float(result.get("terrain_us", 0)) / 1000.0])
-	ok("широкий взрыв не разрушает сундук с опорой и не выбивает крепкую породу", is_instance_valid(chest)
+	ok("широкий заряд уплотнил оба края, не превратил воздух в блок или наоборот, глубина ограничена", why == "" and boom
+			and int(result.get("radius", 0)) == r and int(result.get("compacted", 0)) > 6600 and _same_solids(solids)
+			and World.get_tile_v(right) == IDs.T.STONE and World.get_tile_v(left) == IDs.T.STONE
+			and World.get_tile_v(c + Vector2i(0, depth)) == IDs.T.STONE and World.get_tile_v(outside) == IDs.T.STONE,
+			"заменено %d, порода %.1f мс (план %.1f, запись %.1f)" % [int(result.get("compacted", 0)),
+					float(result.get("terrain_us", 0)) / 1000.0, float(result.get("plan_us", 0)) / 1000.0,
+					float(result.get("commit_us", 0)) / 1000.0])
+	ok("широкий взрыв не меняет сундук, грунт под ним и крепкую породу", is_instance_valid(chest)
 			and World.machines.get(chest_cell) == chest and chest.slots[0].id == IDs.I.APPLE and chest.slots[0].count == 3
-			and World.get_tile_v(chest_cell + Vector2i.DOWN) == IDs.T.STONE and World.get_tile_v(hard) == IDs.T.BEDROCK)
-	ok("у большой воронки тот же предел редкостей, а обычного стекла даёт не больше 29",
+			and World.get_tile_v(chest_cell + Vector2i.DOWN) == IDs.T.DIRT and World.get_tile_v(hard) == IDs.T.BEDROCK)
+	ok("у большого следа тот же предел редкостей, а обычного стекла даёт не больше 29",
 			result.get("dropped") == {} and result.get("trophy") == Balance.BOMB_TROPHIES
 			and result.get("crystals") == Balance.BOMB_CRYSTALS and result.get("obsidian") == Balance.BOMB_OBSIDIAN
 			and result.get("glass") == Balance.BOMB_WIDE_GLASS and World.get_tile_v(c - Vector2i(r + 1, 0)) == IDs.T.SAND)
-	ok("туман снялся на обоих краях воронки", World.explored[left.y * World.W + left.x] != 0
+	ok("туман снялся на обоих краях следа", World.explored[left.y * World.W + left.x] != 0
 			and World.explored[right.y * World.W + right.x] != 0)
 	await wait(2.2)
-	ok("когда кольцо угасло, облако ещё видно и герой приземлился без урона", is_instance_valid(fx)
-			and fx.stat_blasts == visuals + 1 and not fx.blasts.is_empty() and fx.blasts.back().get("atomic", false)
-			and fx.blasts.back().get("t", 0.0) > WorldFX.ATOM_WAVE_LIFE
-			and player.blast_tosses == tosses + 1 and player.hp == hp and not player.dead and player.on_ground)
+	var effects: Dictionary = fx.blasts.back() if is_instance_valid(fx) and not fx.blasts.is_empty() else {}
+	var spray: int = 0
+	for sample: Dictionary in effects.get("ground", []):
+		if bool(sample["wet"]) and Rect2(reservoir.position * World.TILE, reservoir.size * World.TILE).grow(1.0).has_point(sample["pos"]):
+			spray += 1
+	ok("под землёй видна волна с брызгами, без облака поверх потолка; герой цел", is_instance_valid(fx)
+			and fx.stat_blasts == visuals + 1 and effects.get("atomic", false) and not effects.get("sky", true) and spray > 0
+			and effects.get("t", 0.0) > WorldFX.ATOM_WAVE_LIFE
+			and player.blast_tosses == tosses + 1 and player.hp == hp and not player.dead and player.on_ground,
+			"брызг %d · подброс героя %d" % [spray, player.blast_tosses - tosses])
+	await wait(1.8)
+	ok("тайлы догнали состояние рельефа: визуальная очередь пуста, камень совпал с атласом",
+			World.blast_paint_pending() == 0 and World.tilemap.get_cell_atlas_coords(right) == World.cell_atlas(right.x, right.y),
+			"пик скрипта покраски %.3f мс" % (float(World.blast_paint_peak_us) / 1000.0))
+	ok("взрыв не ставит воду в очередь; через четыре секунды цистерна и стенки не протекли",
+			boom and fluid_unchanged and full_cells == reservoir.size.x * (reservoir.size.y - 2)
+			and _water_snapshot(around_water) == water0,
+			"новых клеток воды от взрыва нет %s · фон всего мира: %d клеток, %.3f мс" % [fluid_unchanged,
+					World.fluid_steps - steps0, float(World.fluid_tick_us - water_us0) / 1000.0])
+	var landing: Vector2i = cow.cow_blast_landing
+	ok("корова перелетела вправо, приземлилась на сухом и не пострадала",
+			int(result.get("cows_moved", 0)) >= 1 and landing.x > cow_floor.x and cow.alive and not cow.floating
+			and World.world_to_cell(cow.global_position) == landing, str(landing))
+	var snap: Dictionary = Save.decode(Save.encode(Save.gather()))
+	var loaded: bool = Save.apply(snap)
+	var cow_ok: bool = false
+	var loaded_cow: Plant = null
+	for plant: Plant in World.plants:
+		if is_instance_valid(plant) and plant.kind == "cow" and World.world_to_cell(plant.home_pos) == cow_floor:
+			loaded_cow = plant
+			cow_ok = plant.cow_blast_landing == landing and World.world_to_cell(plant.global_position) == landing
+	var restored: bool = loaded and _water_snapshot(around_water) == water0 and World.get_tile_v(left) == IDs.T.STONE
+	ok("после сохранения и загрузки уплотнение, вода и место посадки коровы сохранены", restored and cow_ok,
+			"загрузка и порода %s, корова %s" % [restored, cow_ok])
+	var old_specs: Array = World.plant_specs()
+	for row: Array in old_specs:
+		if row[0] == "cow" and Vector2i(row[1], row[2]) == cow_floor and row.size() > 5:
+			row.resize(5)
+	World.apply_plant_specs(old_specs)
+	ok("старое сохранение без записи о прыжке возвращает корову на исходное место",
+			is_instance_valid(loaded_cow) and loaded_cow.cow_blast_landing.x < 0
+			and World.world_to_cell(loaded_cow.global_position) == cow_floor)
+
+
+## Уровни воды в цистерне и по клетке за каждой стенкой.
+func _water_snapshot(area: Rect2i) -> PackedByteArray:
+	var out := PackedByteArray()
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+			out.append(World.fluid_level(Vector2i(x, y)))
+	return out
 
 
 func _count(tiles: Dictionary, tid: int) -> int:
@@ -505,7 +623,7 @@ func _count(tiles: Dictionary, tid: int) -> int:
 	return n
 
 
-## Атомное стекло в клетке g на дне воронки: выкопать лапами и поставить блоком рядом.
+## Атомное стекло в клетке g внизу оплавленного следа: выкопать лапами и поставить блоком рядом.
 func _dig_glass(g: Vector2i) -> void:
 	stand_at_cell(g + Vector2i(0, -1))
 	player.vel = Vector2.ZERO
@@ -526,7 +644,7 @@ func _dig_glass(g: Vector2i) -> void:
 		var free: int = empty_slot()
 		player.inv.swap(slot, free)
 		player.inv.selected = free
-	# Ставим в пустую клетку воронки наискосок над героем.
+	# Ставим в пустую клетку выработки наискосок над героем.
 	var here: Vector2i = World.world_to_cell(player.global_position)
 	var at: Vector2i = here + Vector2i(1, -2)
 	aim(World.cell_to_world(at))

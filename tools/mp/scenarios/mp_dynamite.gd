@@ -7,8 +7,8 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##    воздухом, заряд исчез, пришли вспышка и грохот, Бориса подбросило, здоровье прежнее;
 ##  * динамит у сундука Ани Борису не поджечь: отказ словами с её ником приходит от хоста;
 ##  * Аня поджигает его сама — взрыв, её сундук с яблоками цел и у хоста, и у клиентов;
-##  * атомная бомба в пяти клетках от Бориса: воронка и атомное стекло на дне у клиентов там же,
-##    где у хоста; Борис упал в воронку — и цел: мягкую посадку прокси считает хост.
+##  * атомная бомба в пяти клетках от Бориса: уплотнение и атомное стекло у клиентов там же,
+##    где у хоста, и место коровы совпадает; Борис приземлился целым.
 ## Правила «где нельзя», друг хозяйства, срок, луч и цепочка — в одиночном сценарии dynamite.
 
 const WAIT: float = 12.0
@@ -43,6 +43,10 @@ func run_host() -> void:
 	var d2: Vector2i = site + Vector2i(16, 0)
 	var chest_c: Vector2i = site + Vector2i(22, 0)
 	var b3: Vector2i = site + Vector2i(40, 0)
+	for c in Blast.disc(b3, Balance.BOMB_RADIUS):
+		if c.y > b3.y:
+			World.set_tile(c.x, c.y, IDs.T.DIRT)
+	var cow: Plant = World.add_planted("cow", b3.x + 2, b3.y + 1, Plant.BORN_GROWN)
 	for pair in [["Dynamite", d1], ["Dynamite", d2], ["Chest", chest_c], ["AtomBomb", b3]]:
 		MachineBase.place_machine(String(pair[0]), pair[1])
 	var first: Dynamite = World.machines.get(d1) as Dynamite
@@ -61,7 +65,8 @@ func run_host() -> void:
 	chest.receive_item(IDs.I.APPLE, 3)
 	ok("Борис у динамита в поле, Аня — у своего сундука", await teleport_proxy(p1, World.cell_to_world(d1 + Vector2i(2, 0)))
 			and await teleport_proxy(p0, World.cell_to_world(d2 + Vector2i(2, 0))))
-	share_put("plan", {"d1": d1, "d2": d2, "chest": chest_c, "bomb": b3})
+	share_put("plan", {"d1": d1, "d2": d2, "chest": chest_c, "bomb": b3,
+			"cow_home": World.world_to_cell(cow.home_pos)})
 	await barrier("built")
 
 	# --- Борис поджигает динамит в чистом поле.
@@ -109,20 +114,23 @@ func run_host() -> void:
 	ok("хост: бомба Бориса вдали от сундука Ани загорелась", why == "" and bomb.lit(), Tr.shown(why))
 	ok("хост: взрыв бомбы", await wait_until(func() -> bool: return Blast.count > n0, 10.0))
 	res = Blast.last
-	ok("хост: бомба не расширяет воронку в сетевой игре", int(res.get("radius", -1)) == Balance.BOMB_RADIUS)
+	ok("хост: у бомбы прежний малый радиус в сетевой игре", int(res.get("radius", -1)) == Balance.BOMB_RADIUS)
 	var glass: Array = []
 	for c in Blast.ring(b3, Balance.BOMB_RADIUS):
 		if World.get_tile_v(c) == IDs.T.ATOM_GLASS:
 			glass.append(c)
-	var pit: Array = []
+	var stone: Array = []
 	for dy in range(1, Balance.BOMB_RADIUS + 1):
-		pit.append(b3 + Vector2i(0, dy))
-	ok("хост: воронка без добычи, на дне пять клеток атомного стекла", bool(res.get("atomic", false))
-			and (res.get("dropped", {}) as Dictionary).is_empty() and glass.size() == Balance.BOMB_TROPHIES
-			and int(res.get("broken", 0)) > 40, "выбито %d, стекла %d" % [int(res.get("broken", 0)), glass.size()])
-	share_put("crater", {"glass": glass, "pit": pit})
+		stone.append(b3 + Vector2i(0, dy))
+	var trail: Dictionary = {"glass": glass, "stone": stone, "cow_home": World.world_to_cell(cow.home_pos),
+			"landing": cow.cow_blast_landing}
+	ok("хост: блоки уплотнились без добычи; внизу пять клеток стекла, корова перелетела", bool(res.get("atomic", false))
+			and (res.get("dropped", {}) as Dictionary).is_empty() and int(res.get("broken", -1)) == 0
+			and _trail_same(trail) and int(res.get("compacted", 0)) > 40,
+			"заменено %d, стекла %d, корова %s" % [int(res.get("compacted", 0)), glass.size(), str(cow.cow_blast_landing)])
+	share_put("trail", trail)
 	await wait(3.0)
-	ok("хост: Борис упал в воронку — и цел: здоровье прежнее", p1.hp == hp1 and not p1.dead,
+	ok("хост: Борис приземлился без урона", p1.hp == hp1 and not p1.dead,
 			"здоровье %.0f → %.0f, падал %.1f клеток" % [hp1, p1.hp, p1.last_fall_tiles])
 	await barrier("boom3")
 	for s in chest.slots:
@@ -130,7 +138,7 @@ func run_host() -> void:
 	chest.dismantle()
 	NetLapse.reset()
 	await barrier("done")
-	share_clear(["plan", "hole", "at2", "crater"])
+	share_clear(["plan", "hole", "at2", "trail"])
 	finish()
 
 
@@ -268,12 +276,12 @@ func _boris(plan: Dictionary) -> void:
 	tosses = player.blast_tosses
 	var boom3: bool = await wait_until(_tossed_after.bind(b3, tosses), 20.0)
 	ok("c1: бомба взорвалась — Бориса подбросило", boom3, "подбросило %d раз" % player.blast_tosses)
-	await wait_until(func() -> bool: return share_get("crater") is Dictionary, WAIT)
-	var crater = share_get("crater")
-	ok("c1: воронка и атомное стекло на дне — там же, где у хоста", crater is Dictionary
-			and await wait_until(_crater_same.bind(crater), WAIT))
+	await wait_until(func() -> bool: return share_get("trail") is Dictionary, WAIT)
+	var trail = share_get("trail")
+	ok("c1: камень, стекло и место коровы совпадают с хостом", trail is Dictionary
+			and await wait_until(_trail_same.bind(trail), WAIT))
 	await barrier("boom3")
-	ok("c1: Борис упал в воронку и цел — здоровье прежнее", player.hp == hp0 and not player.dead,
+	ok("c1: после посадки Бориса здоровье прежнее", player.hp == hp0 and not player.dead,
 			"здоровье %.0f → %.0f" % [hp0, player.hp])
 	await barrier("done")
 	finish()
@@ -301,6 +309,10 @@ func _anna(plan: Dictionary) -> void:
 	ok("c0: взрыв: заряд исчез, сундук с яблоками на месте, Аня цела", gone and World.machines.get(plan["chest"]) is Chest
 			and player.hp == hp0 and not player.dead, "здоровье %.0f → %.0f" % [hp0, player.hp])
 	await barrier("boom2")
+	await wait_until(func() -> bool: return share_get("trail") is Dictionary, WAIT)
+	var trail = share_get("trail")
+	ok("c0: камень, стекло и место коровы совпадают с хостом", trail is Dictionary
+			and await wait_until(_trail_same.bind(trail), WAIT))
 	await barrier("boom3")
 	await barrier("done")
 	finish()
@@ -337,11 +349,24 @@ func _all_air(cells: Array) -> bool:
 	return not cells.is_empty()
 
 
-func _crater_same(crater: Dictionary) -> bool:
-	for c in crater.get("glass", []):
+func _trail_same(trail: Dictionary) -> bool:
+	var glass: Array = trail.get("glass", [])
+	if glass.size() != Balance.BOMB_TROPHIES:
+		return false
+	for c in glass:
 		if World.get_tile_v(c) != IDs.T.ATOM_GLASS:
 			return false
-	return _all_air(crater.get("pit", [])) and (crater.get("glass", []) as Array).size() == Balance.BOMB_TROPHIES
+	for c in trail.get("stone", []):
+		if World.get_tile_v(c) != IDs.T.STONE:
+			return false
+	var home: Vector2i = trail["cow_home"]
+	var landing: Vector2i = trail["landing"]
+	if landing.x <= home.x:
+		return false
+	for plant: Plant in World.plants:
+		if is_instance_valid(plant) and plant.kind == "cow" and World.world_to_cell(plant.home_pos) == home:
+			return plant.alive and plant.cow_blast_landing == landing
+	return false
 
 
 ## Пустая ячейка хотбара в лапу: E у заряда — фитиль, а не «положить вещь».

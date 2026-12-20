@@ -48,6 +48,13 @@ var surface: PackedInt32Array = PackedInt32Array()
 var tilemap: TileMapLayer = null
 ## Декор-слой флоры (ADR-003 V2): только картинка, из сида и тайлов (scripts/world/decor.gd).
 var decor: TileMapLayer = null
+## Уплотнение меняет данные сразу, а недорогие визуальные правки догоняют волной.
+const BLAST_PAINT_BUDGET_US: int = 2300
+const BLAST_PAINT_LIMIT: int = 192
+var _blast_paint: PackedInt32Array = PackedInt32Array()
+var _blast_paint_head: int = 0
+var _blast_decor: Dictionary[int, Vector2i] = {}
+var blast_paint_peak_us: int = 0
 
 var terminals: Array[Vector2i] = []
 ## Какую главу журнала выдаёт терминал: клетка -> номер главы (0..8). Терминалы
@@ -209,6 +216,10 @@ func _build_tileset() -> void:
 # ------------------------------------------------------------ ГЕНЕРАЦИЯ
 
 func generate(p_seed: int) -> void:
+	_blast_paint.clear()
+	_blast_paint_head = 0
+	_blast_decor.clear()
+	blast_paint_peak_us = 0
 	BirdSplash.clear_world()
 	var t_start: int = Time.get_ticks_usec()
 	world_seed = p_seed
@@ -3215,6 +3226,7 @@ func _fluid_mark_cell(x: int, y: int) -> void:
 
 
 func _process(delta: float) -> void:
+	_tick_blast_paint()
 	_explore_tick()   # туман войны (#59): работа только при смене клетки героя
 	_defense_tick(delta)   # оборона (#31): шлюзы и решётки, раз в 0.1 с
 	_beams_tick()     # луч (#164): не чаще раза в кадр, только если мир изменился
@@ -4270,9 +4282,8 @@ func _regrow_shuffle(pool: Array[int], rng: RandomNumberGenerator) -> void:
 		pool[j] = tmp
 
 
-## Ставит тайл и обновляет мир. Широкая воронка откладывает повторяющиеся обновления
-## рисунка и устройств до конца пачки (clear_blast_cells).
-func set_tile(x: int, y: int, id: int, deferred: bool = false) -> void:
+## Ставит тайл и обновляет мир.
+func set_tile(x: int, y: int, id: int) -> void:
 	if x < 0 or x >= W or y < 0 or y >= H:
 		return
 	var idx: int = y * W + x
@@ -4284,8 +4295,7 @@ func set_tile(x: int, y: int, id: int, deferred: bool = false) -> void:
 				lava[idx] = LAVA_MAX
 		else:
 			lava[idx] = 0
-		if not deferred:
-			_lava_mark_around(x, y)
+		_lava_mark_around(x, y)
 	# Лава стала твёрдой клеткой — остыла от воды или в неё поставили блок: пар и «пш-ш».
 	if old == IDs.T.LAVA and DB.tile_solid(id):
 		lava_hiss(Vector2i(x, y))
@@ -4305,13 +4315,12 @@ func set_tile(x: int, y: int, id: int, deferred: bool = false) -> void:
 	if id == IDs.T.WATER or old == IDs.T.WATER or _water_px[idx] != 0:
 		_water_dirty(x, y)
 	# Вода рядом с изменившейся клеткой могла потечь или притечь.
-	if not deferred:
-		_fluid_mark_cell(x, y)
-		_fluid_mark_cell(x - 1, y)
-		_fluid_mark_cell(x + 1, y)
-		_fluid_mark_cell(x, y - 1)
-		_fluid_mark_cell(x, y + 1)
-	if tilemap and not deferred:
+	_fluid_mark_cell(x, y)
+	_fluid_mark_cell(x - 1, y)
+	_fluid_mark_cell(x + 1, y)
+	_fluid_mark_cell(x, y - 1)
+	_fluid_mark_cell(x, y + 1)
+	if tilemap:
 		_set_cell_visual(x, y, id, old)
 	# Стройка в небе (выше рельефа генерации): миникарта дорисует её по этому списку.
 	# Только смена твёрдости: вода, текущая над рельефом, список не забивает.
@@ -4325,11 +4334,11 @@ func set_tile(x: int, y: int, id: int, deferred: bool = false) -> void:
 	_update_astar(x, y)
 	_update_lights_around(x, y)
 	_defense_on_set_tile(Vector2i(x, y), id)
-	if beams != null and old != id and not deferred:
+	if beams != null and old != id:
 		beams.mark_dirty()
 	# Обшивка — фон, не стена. Смена тайла её не сносит: луч и коллизия её не читают.
 	# Коллектор кэширует «пусто до неба» раз в 0,5 с. Столбец изменился — сразу.
-	if old != id and not deferred:
+	if old != id:
 		_note_collector_column(x)
 		# Клетка рисунка Большого дерева (#1471): двор — сразу заново; ушёл или вернулся Пушок —
 		# строкой.
@@ -4339,57 +4348,68 @@ func set_tile(x: int, y: int, id: int, deferred: bool = false) -> void:
 		_net_mark_tile(idx)
 
 
-## Разом выбить уже проверенные клетки широкой воронки. Физические тайлы, свет, AStar,
-## вода и лава обновляются как при копке; рисунок края и устройства — один раз по итогу.
-func clear_blast_cells(cells: Array[Vector2i]) -> void:
-	if cells.is_empty():
+## Атомная волна заменяет твёрдое твёрдым. Состояние мира, сохранение, свет и сеть
+## видят результат сразу. Тайлы и декор обновляются по бюджету; физику и воду не будим.
+func compact_blast_cells(changes: Dictionary[Vector2i, int]) -> void:
+	if changes.is_empty():
 		return
-	var columns: Dictionary[int, Vector2i] = {}
+	var finished: PackedByteArray = tiles.duplicate()
+	var light_changes: Array[Vector2i] = []
 	var paints: bool = tilemap != null and not blind
 	var yard: Rect2i = yard_area()
 	var touched_yard: bool = false
-	for c in cells:
-		set_tile(c.x, c.y, IDs.T.AIR, true)
+	for c in changes:
+		var idx: int = c.y * W + c.x
+		var before: int = finished[idx]
+		var after: int = changes[c]
+		finished[idx] = after
+		if _tile_light_pow[before] != _tile_light_pow[after]:
+			light_changes.append(c)
+		if _net_track:
+			_net_mark_tile(idx)
 		if paints:
-			tilemap.erase_cell(c)
-		var span: Vector2i = columns.get(c.x, Vector2i(c.y, c.y))
-		columns[c.x] = Vector2i(mini(c.y, span.x), maxi(c.y, span.y))
+			_blast_paint.append(idx)
+			var span: Vector2i = _blast_decor.get(c.x, Vector2i(c.y, c.y))
+			_blast_decor[c.x] = Vector2i(mini(c.y, span.x), maxi(c.y, span.y))
 		touched_yard = touched_yard or yard.has_point(c)
-	# Жидкости получают очередь на краю, а не десятки тысяч отметок в пустой середине.
-	# Вода-плёнка может быть ещё тайлом AIR: смотрим на её уровень, не только на тайл.
-	var border: Dictionary[Vector2i, bool] = {}
-	var has_fluid: bool = fluid.size() == W * H
-	var has_lava: bool = lava.size() == W * H
-	var directions: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
-	for c in cells:
-		for d in directions:
-			var near: Vector2i = c + d
-			if not in_bounds(near.x, near.y):
-				continue
-			var idx: int = near.y * W + near.x
-			var tid: int = tiles[idx]
-			if has_fluid and fluid[idx] > 0:
-				_fluid_mark(idx)
-			if has_lava and tid == IDs.T.LAVA:
-				_lava_mark(idx)
-			if paints and tid != IDs.T.AIR:
-				border[near] = true
-	for near in border:
-		_refresh_cell(near.x, near.y)
-	if decor != null:
-		for x in columns:
-			var span: Vector2i = columns[x]
-			decor.on_column_cells(x, span.x, span.y)
+	tiles = finished
+	for c in light_changes:
+		_update_lights_around(c.x, c.y)
 	if beams != null:
 		beams.mark_dirty()
-	for m in machines.values():
-		if is_instance_valid(m) and columns.has(m.cell.x) and m.has_method("note_column"):
-			m.note_column(m.cell.x)
 	if touched_yard:
 		_yard_cell_changed()
 
 
-## Столбец x изменился: коллекторы в нём пересчитывают небо, не ждут 0,5 с.
+func blast_paint_pending() -> int:
+	return _blast_paint.size() - _blast_paint_head + _blast_decor.size()
+
+
+func _tick_blast_paint() -> void:
+	if blast_paint_pending() == 0:
+		return
+	var t0: int = Time.get_ticks_usec()
+	var until: int = mini(_blast_paint.size(), _blast_paint_head + BLAST_PAINT_LIMIT)
+	while _blast_paint_head < until:
+		var idx: int = _blast_paint[_blast_paint_head]
+		_blast_paint_head += 1
+		# Тайл берём текущий, а не из взрыва: его уже могли выкопать или заменить.
+		_refresh_cell(idx % W, idx / W)
+		if Time.get_ticks_usec() - t0 >= BLAST_PAINT_BUDGET_US:
+			break
+	if _blast_paint_head == _blast_paint.size():
+		_blast_paint.clear()
+		_blast_paint_head = 0
+		for x: int in _blast_decor.keys():
+			if Time.get_ticks_usec() - t0 >= BLAST_PAINT_BUDGET_US:
+				break
+			var span: Vector2i = _blast_decor[x]
+			_blast_decor.erase(x)
+			if decor != null:
+				decor.on_column_cells(x, span.x, span.y)
+	blast_paint_peak_us = maxi(blast_paint_peak_us, Time.get_ticks_usec() - t0)
+
+
 func _note_collector_column(x: int) -> void:
 	for m in machines.values():
 		if is_instance_valid(m) and m.cell.x == x and m.has_method("note_column"):
@@ -9476,14 +9496,14 @@ func add_planted(kind: String, x: int, ground: int, born: float, dna: int = 0, b
 ## клиентам целиком при каждой перемене, и лишнее поле у сотен деревьев — лишний трафик.
 ## У дерева и куста, которые посадил котик (Plant.by), — седьмое поле, его ник; шестое при
 ## этом есть всегда (ДНК или 0). Срубленному подпись ни к чему — в его записи ника нет.
+## У коровки, которую сдвинула волна, шестое поле — словарь с клеткой приземления.
 func plant_specs() -> Array:
 	var out: Array = []
 	for p in plants:
 		if not is_instance_valid(p):
 			out.append(["", 0, 0, -1.0, false])
 			continue
-		# Клетка, где растение посадили: коровка-котик могла уйти оттуда (#1539) — место её мир
-		# посчитает заново, а запись о ней остаётся та же.
+		# Клетка генератора остаётся ключом при переезде коровки.
 		var c: Vector2i = world_to_cell((p as Plant).home_pos)
 		var row: Array = [(p as Plant).kind, c.x, c.y, (p as Plant).born, (p as Plant).alive]
 		var by: String = (p as Plant).by if (p as Plant).alive else ""
@@ -9491,6 +9511,9 @@ func plant_specs() -> Array:
 			row.append((p as Plant).dna)
 		if by != "":
 			row.append(by)
+		if (p as Plant).kind == "cow" and (p as Plant).cow_blast_landing.x >= 0:
+			var cell: Vector2i = (p as Plant).cow_blast_landing
+			row.append({"hop": [cell.x, cell.y]})
 		out.append(row)
 	return out
 
@@ -9503,7 +9526,7 @@ func plant_specs() -> Array:
 ## номерами записаны деревья, посаженные игроком. По одному номеру посаженное дерево пропало
 ## бы, а сакура дороги стала бы ростком. Запись о растении, которого генератор тут больше не
 ## ставит, пропускаем; посаженное игроком (born ≥ 0) — дописываем в конец.
-func apply_plant_specs(specs: Array) -> void:
+func apply_plant_specs(specs: Array, animate_cows: bool = false) -> void:
 	var at_cell: Dictionary = {}
 	for i in plants.size():
 		if is_instance_valid(plants[i]):
@@ -9541,6 +9564,12 @@ func apply_plant_specs(specs: Array) -> void:
 			continue
 		(p as Plant).born = born
 		(p as Plant).alive = bool(s[4])
+		if kind == "cow":
+			var hop: Variant = (s[5] as Dictionary).get("hop") if (s as Array).size() > 5 and s[5] is Dictionary else null
+			if hop is Array and (hop as Array).size() == 2 and _is_spec_coordinate(hop[0]) and _is_spec_coordinate(hop[1]):
+				(p as Plant).set_cow_landing(Vector2i(int(hop[0]), int(hop[1])), animate_cows)
+			elif not animate_cows:
+				(p as Plant).reset_cow_landing()
 		# ДНК посадившего — шестым полем; чужую запись (не ДНК) не принимаем.
 		(p as Plant).dna = Dna.clean(int(s[5])) if (s as Array).size() > 5 and Plant.takes_dna(kind) else 0
 		# Ник посадившего — седьмым; что не ник, то пусто. Список приходит при каждой перемене в
@@ -9576,6 +9605,11 @@ static func spec_born(born: float) -> float:
 	if born >= 0.0 or is_equal_approx(born, -1.0) or is_equal_approx(born, Plant.BORN_GROWN):
 		return born
 	return Plant.BORN_GROWN
+
+
+## JSON сохранения читает числа как float; ничего кроме чисел не принимаем.
+static func _is_spec_coordinate(value: Variant) -> bool:
+	return value is int or (value is float and is_finite(value))
 
 
 func _plant_is(p, kind: String, cell: Vector2i) -> bool:

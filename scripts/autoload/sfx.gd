@@ -40,6 +40,7 @@ const GAP_MS: Dictionary = {
 	"lava_hiss": 90,
 	"fuse": 200,
 	"blast": 60,
+	"atom_rumble": 140,
 }
 ## Новые звуки: имя → частота дискретизации. Синтез отложенный (см. выше).
 const LAZY: Dictionary = {
@@ -68,6 +69,7 @@ const LAZY: Dictionary = {
 	# Взрывы (ADR-035): шипение фитиля и «ба-бах» — мягкий хлопок с гулом, не выстрел.
 	"fuse": RATE,
 	"blast": RATE,
+	"atom_rumble": RATE_LOW,
 }
 ## Зацикленные звуки (петля по всей длине буфера).
 const LOOPED: Dictionary = {"vent_hum": true}
@@ -306,6 +308,8 @@ func synth(id: String) -> PackedFloat32Array:
 			return _syn_fuse()
 		"blast":
 			return _syn_blast()
+		"atom_rumble":
+			return _syn_atom_rumble()
 	return PackedFloat32Array()
 
 
@@ -604,6 +608,25 @@ func _syn_blast() -> PackedFloat32Array:
 		var tail: float = rubble * 0.16 * clampf((t - 0.12) * 6.0, 0.0, 1.0) * (1.0 - t)
 		var attack: float = minf(1.0, t * 90.0)
 		data[i] = (thump * 0.75 + boom + tail) * attack
+	return data
+
+
+## Шорох и три затухающих толчка за фронтом. Середина спектра слышна и на телефоне,
+## не полагаемся только на низкий гул исходного «бум».
+func _syn_atom_rumble() -> PackedFloat32Array:
+	var n: int = int(0.78 * RATE_LOW)
+	var data := PackedFloat32Array()
+	data.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21757
+	var grain: float = 0.0
+	for i in n:
+		var t: float = float(i) / float(RATE_LOW)
+		var envelope: float = minf(1.0, t * 24.0) * pow(1.0 - float(i) / float(n), 2.0)
+		var pulse: float = 0.25 + 0.75 * pow(0.5 + 0.5 * sin(TAU * 5.3 * t - PI / 2.0), 2.0)
+		grain += (rng.randf_range(-1.0, 1.0) - grain) * 0.18
+		var tone: float = sin(TAU * 94.0 * t) * 0.14 + sin(TAU * 212.0 * t) * 0.09
+		data[i] = envelope * (grain * 0.44 + pulse * tone)
 	return data
 
 

@@ -136,7 +136,7 @@ func _build_tile_defs() -> void:
 		# Адский край (#1286, docs/rocket.md): застывшая лава — корка у лавовых морей и озёр. Чёрное
 		# стекло крепче стали: копать долго, а Большой червь и тень-копатель его не берут (нет «dig»).
 		IDs.T.OBSIDIAN: {"solid": true, "hard": Balance.OBSIDIAN_HARD, "drop": IDs.I.OBSIDIAN, "light": 0.0, "name": "Обсидиан"},   # i18n: таблица
-		# Взрывы (ADR-035, #1527): дно воронки атомной бомбы оплавляется в зелёное стекло. Светится само,
+		# Взрывы (ADR-035, #1527): нижний край следа атомной бомбы оплавляется в зелёное стекло. Светится само,
 		# копается и ставится блоком; генератор его не кладёт и червь не роет — это след и трофей.
 		IDs.T.ATOM_GLASS: {"solid": true, "hard": Balance.ATOM_GLASS_HARD, "drop": IDs.I.ATOM_GLASS,
 				"light": Balance.ATOM_GLASS_LIGHT, "name": "Атомное стекло"},   # i18n: таблица
@@ -762,7 +762,7 @@ func _build_item_defs() -> void:
 	# Адский край (#1286): обсидиан из корки у лавы; ставится блоком — самая крепкая стена.
 	_add_item_def(IDs.I.OBSIDIAN, "Обсидиан", Color("#2E2140"), "block", 99, "tile:%d" % IDs.T.OBSIDIAN)   # i18n: таблица
 	# Взрывы (ADR-035, #1527): заряды — постройки с фитилём (Dynamite, AtomBomb): поставил, поджёг (E
-	# или луч) и отбежал. Дорогие: в стопке немного. Атомное стекло — блок со дна воронки бомбы.
+	# или луч) и отбежал. Дорогие: в стопке немного. Атомное стекло — блок с нижнего края следа бомбы.
 	_add_item_def(IDs.I.DYNAMITE, "Динамит", Color("#D8453A"), "dynamite", 10, "machine:Dynamite")   # i18n: таблица
 	_add_item_def(IDs.I.ATOM_BOMB, "Атомная бомба", Color("#E3DDCD"), "atom_bomb", 5, "machine:AtomBomb")   # i18n: таблица
 	_add_item_def(IDs.I.ATOM_GLASS, "Атомное стекло", Color("#7BD84A"), "block", 99, "tile:%d" % IDs.T.ATOM_GLASS)   # i18n: таблица
@@ -1041,11 +1041,11 @@ func _build_recipes() -> void:
 	# Взрывы (ADR-035, #1527). Динамит: сера и уголь — порох, кристалл — запал. Входов три, не
 	# больше: подсказка «как добыть» под рецептом бомбы — одна строка в 60 знаков на любом языке.
 	# Строка появляется, когда в рюкзаке побывала сера ("blast"). Атомная бомба: четыре динамита
-	# вокруг Радужного ядра и кристаллы — самая дорогая вещь, которую делают лапами; строка — когда
+	# в железной обвязке и кристаллы; строка — когда
 	# побывал динамит ("bomb"). В конец списка: номера прежних рецептов не съезжают.
 	_recipe(IDs.I.DYNAMITE, 1, {IDs.I.SULFUR: Balance.DYNAMITE_SULFUR, IDs.I.COAL: Balance.DYNAMITE_COAL,
 			IDs.I.CRYSTAL: Balance.DYNAMITE_CRYSTAL}, "hand", 0.0, "", "blast")
-	_recipe(IDs.I.ATOM_BOMB, 1, {IDs.I.DYNAMITE: Balance.BOMB_DYNAMITE, IDs.I.RAINBOW_CORE: 1,
+	_recipe(IDs.I.ATOM_BOMB, 1, {IDs.I.DYNAMITE: Balance.BOMB_DYNAMITE, IDs.I.IRON_INGOT: Balance.BOMB_IRON,
 			IDs.I.CRYSTAL: Balance.BOMB_CRYSTAL}, "hand", 0.0, "", "bomb")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
 	# панели, буры, ленты, шлюз и блоки больше не крафтятся. Id остаются.
@@ -1312,7 +1312,7 @@ const PAL: Dictionary = {
 	# Обсидиан (#1286): чёрное вулканическое стекло с фиолетовым отблеском — грани, излом, блик.
 	"obs": Color("#22182E"), "obs_d": Color("#130D1B"), "obs_deep": Color("#0B0710"), "obs_facet": Color("#2E2140"),
 	"obs_hi": Color("#4A3868"), "obs_glint": Color("#9C84D8"), "obs_spark": Color("#E4D8FF"),
-	# Атомное стекло (ADR-035): травянисто-зелёное стекло со дна воронки — пузырьки, натёки, блик.
+	# Атомное стекло (ADR-035): травянисто-зелёное стекло с нижнего края следа — пузырьки, натёки, блик.
 	"atom": Color("#7BD84A"), "atom_d": Color("#3F8F2E"), "atom_deep": Color("#27601F"),
 	"atom_hi": Color("#C9F58A"), "atom_spark": Color("#F6FFD8"),
 }

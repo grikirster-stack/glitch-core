@@ -120,6 +120,12 @@ var floating: bool = false
 var _cow_goal: float = INF
 var _cow_goal_float: bool = false
 var _cow_t: float = 0.0
+## Точка посадки после волны, отдельно от клетки генератора (home_pos).
+var cow_blast_landing := Vector2i(-1, -1)
+var _cow_flight_from: Vector2 = Vector2.ZERO
+var _cow_flight_t: float = 1.0
+const COW_HOP_TIME: float = 0.54
+const COW_HOP_HEIGHT: float = 22.0
 const COW_FALL: float = 260.0        ## px/с вниз, без земли под лапами
 const COW_RISE: float = 70.0         ## px/с вверх, к поверхности воды
 const COW_FLOAT_DEPTH: float = 7.0   ## на сколько px лапы под поверхностью: спина и голова над водой
@@ -887,11 +893,93 @@ const COW_HORN: Color = Color("#E8D6A0")
 const COW_BELL: Color = Color("#F2C440")
 
 
+## Ищем свободную трассу и сухое приземление в сторону от волны. Обрыв, вода,
+## теснота или охраняемый участок у коровки — остаётся на месте.
+func scatter_from_blast(at: Vector2) -> bool:
+	if not alive or floating or _cow_flight_t < 1.0:
+		return false
+	var here: Vector2i = World.world_to_cell(global_position)
+	var direction: int = -1 if global_position.x < at.x else 1
+	for span in [5, 4, 3, 2]:
+		for dy in [0, -1, 1, -2, 2]:
+			var cell := Vector2i(here.x + direction * int(span), here.y + int(dy))
+			if not World.in_bounds(cell.x, cell.y) or not World.is_solid_cell(cell) or World.is_protected(cell):
+				continue
+			var end: Vector2 = _cow_feet(cell)
+			var clear: bool = true
+			for i in range(13):
+				var point: Vector2 = _cow_hop_point(global_position, end, float(i) / 12.0)
+				if not _cow_hop_clear(point):
+					clear = false
+					break
+			if clear:
+				set_cow_landing(cell, true)
+				return true
+	return false
+
+
+func _cow_feet(cell: Vector2i) -> Vector2:
+	return World.cell_to_world(cell) - Vector2(0.0, float(World.TILE) * 0.5)
+
+
+func _cow_hop_point(from: Vector2, to: Vector2, t: float) -> Vector2:
+	return from.lerp(to, t) - Vector2(0.0, sin(PI * t) * COW_HOP_HEIGHT)
+
+
+func _cow_hop_clear(point: Vector2) -> bool:
+	var top: Vector2i = World.world_to_cell(point + Vector2(-17.0, -23.0))
+	var bottom: Vector2i = World.world_to_cell(point + Vector2(17.0, -0.1))
+	for y in range(top.y, bottom.y + 1):
+		for x in range(top.x, bottom.x + 1):
+			var cell := Vector2i(x, y)
+			if World.is_solid_cell(cell) or World.fluid_level(cell) > 0 or World.lava_level(cell) > 0 \
+					or World.machines.has(cell) or World.is_protected(cell):
+				return false
+	return true
+
+
+## Сохраняется точка приземления, а не промежуточный кадр прыжка. У гостя
+## новая точка анимируется, при загрузке сразу становимся на неё.
+func set_cow_landing(cell: Vector2i, animate: bool) -> void:
+	if (animate and cell == cow_blast_landing) or not World.in_bounds(cell.x, cell.y):
+		return
+	var landing: Vector2 = _cow_feet(cell)
+	cow_blast_landing = cell
+	if animate and global_position.distance_squared_to(landing) <= pow(float(World.TILE) * 7.0, 2.0):
+		_cow_flight_from = global_position
+		_cow_flight_t = 0.0
+		floating = false
+	else:
+		_cow_flight_t = 1.0
+		global_position = landing
+	_cow_goal = INF
+	_span_rev = -1
+	queue_redraw()
+
+
+## В сохранении до появления прыжка место коровки определяется исходной клеткой.
+func reset_cow_landing() -> void:
+	if cow_blast_landing.x < 0:
+		return
+	cow_blast_landing = Vector2i(-1, -1)
+	_cow_flight_t = 1.0
+	global_position = home_pos
+	_cow_goal = INF
+	_span_rev = -1
+	queue_redraw()
+
+
 ## Коровка-котик (#1539): где ей быть сейчас. Стоит на земле — на месте; под лапами пусто — ниже,
 ## до земли; в воде — на её поверхности (лапы под водой на COW_FLOAT_DEPTH). Застроили — где была.
 ## Шаг к цели — каждый кадр, сама цель — раз в COW_CHECK, а в пути — каждый кадр. Первый расчёт (мир построен, загружен,
-## гость вошёл) ставит коровку на место сразу: её место не пишется в сохранение, его выводят из мира.
+## гость вошёл) ставит коровку на место сразу: текущую высоту выводят из мира.
 func _cow_tick(dt: float) -> void:
+	if _cow_flight_t < 1.0:
+		_cow_flight_t = minf(_cow_flight_t + dt / COW_HOP_TIME, 1.0)
+		global_position = _cow_hop_point(_cow_flight_from, _cow_feet(cow_blast_landing), _cow_flight_t)
+		_span_rev = -1
+		queue_redraw()
+		return
 	var first: bool = _cow_goal == INF
 	_cow_t -= dt
 	# В пути цель — каждый кадр: под падающей коровкой могли поставить блок, а сдвинутую с места

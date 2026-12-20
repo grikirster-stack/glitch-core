@@ -1076,12 +1076,6 @@ func spawn_slash(world_pos: Vector2) -> void:
 		world_fx.spawn_slash(world_pos)
 
 
-## Вспышка взрыва в мире (ADR-035, Blast.on_fx): radius — радиус круга взрыва, px.
-func spawn_blast(world_pos: Vector2, radius: float, atomic: bool) -> void:
-	if world_fx:
-		world_fx.spawn_blast(world_pos, radius, atomic)
-
-
 # ------------------------------------------------- СЕТЬ (ADR-002 § 4.2.3, MP-D #89)
 ## События обратной связи с хоста (NetCodec.Msg.EVENT; канал 0 — всем, 2 — лично):
 ## звук в точке (Sfx.play_at — тише с расстоянием), уведомление, эффект в мире, удар
