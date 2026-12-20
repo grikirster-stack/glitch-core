@@ -18,6 +18,9 @@ extends ScenarioBase
 ##  * в каждом краю (луг, снег, грибной лес, горы, Адский край) дорога есть: там вместо
 ##    сакур ёлочки и грибы, другой рельеф и лава.
 
+## Вылез из колодца — стоит на поверхности не дальше стольких клеток от устья.
+const WELL_OUT: int = 6
+
 var _seed0: int = 0
 ## Сид прогона: _seed0 от него отличается, когда острову или пещере на нём негде встать.
 var _world0: int = 0
@@ -76,6 +79,20 @@ func _well_moss() -> Array:
 		if World.get_tile(tx, int(World.surface[tx]) - 1) == IDs.T.MOSS:
 			out.append(tx)
 	return out
+
+
+## Сторона колодца, где земля у устья ровнее (−1 — слева, 1 — справа; поровну — слева).
+func _flat_side(well: Vector3i) -> int:
+	var best: int = -1
+	var best_d: int = 1 << 20
+	for sx in [-1, 1]:
+		var d: int = 0
+		for k in range(1, 4):
+			d += absi(World.surface[clampi(well.x + int(sx) * k, 0, World.W - 1)] - well.y)
+		if d < best_d:
+			best_d = d
+			best = int(sx)
+	return best
 
 
 ## Клетка под лапами котика.
@@ -247,8 +264,10 @@ func _deep() -> void:
 			and _liana_reaches(l), "лиана %s" % l)
 	ok("колодец: у устья ни кочки — в колодец шагают, а не прыгают", _well_moss().is_empty(),
 			"кочки в столбцах %s" % str(_well_moss()))
-	# С травы — в деревню: шаг в колодец, вниз по лиане.
-	var side: int = -1 if absi(World.surface[well.x - 1] - well.y) <= 1 else 1
+	# С травы — в деревню: шаг в колодец, вниз по лиане. Сторона — та, где земля у устья
+	# ровнее: на сиде 31415 слева склон (35, 35, 36…), и котик, спрыгнув с лианы над травой,
+	# садился на три клетки ниже устья.
+	var side: int = _flat_side(well)
 	stand_at_cell(Vector2i(well.x + side, World.surface[well.x + side] - 1))
 	await wait(0.2)
 	var hp0: float = player.hp
@@ -273,8 +292,12 @@ func _deep() -> void:
 		return player.global_position.y < float((well.y - 2) * World.TILE), float(depth) / 5.0 + 6.0)
 	var out: int = KEY_A if side < 0 else KEY_D
 	hold(out)
+	# «На траве» — стоит на поверхности (не в колодце и не под землёй) рядом с устьем: на
+	# склоне это бывает и на клетку-другую ниже устья.
 	var on_grass: bool = await wait_until(func() -> bool:
-		return player.on_ground and _feet().y <= well.y + 1 and _feet().x != well.x, 3.0)
+		var f: Vector2i = _feet()
+		return player.on_ground and f.x != well.x and absi(f.x - well.x) <= WELL_OUT \
+				and f.y <= World.surface[clampi(f.x, 0, World.W - 1)], 3.0)
 	release(out)
 	ok("пещера: по лиане из деревни — на траву", up and on_grass, "котик над клеткой %s, трава %d" % [_feet(), well.y])
 	# Прыгнул в колодец, не хватаясь: внизу мягкий мох.

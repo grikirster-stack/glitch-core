@@ -420,8 +420,10 @@ static func zone_passable(t: int) -> bool:
 
 ## Зона от клетки from на steps шагов: клетка → шагов до неё. Шаг — на соседнюю клетку по
 ## стороне (не наискосок: в щель между двумя углами зона не протекает). Поиск в ширину;
-## считают и хост, и клиент — мир у них один, зона выходит одинаковой.
-static func flood(from: Vector2i, steps: int) -> Dictionary:
+## считают и хост, и клиент — мир у них один, зона выходит одинаковой. Учебный двор
+## даёт свою карту, ничего не меняя в World.
+static func flood(from: Vector2i, steps: int, tile_at: Callable = Callable()) -> Dictionary:
+	var local_map: bool = tile_at.is_valid()
 	var dist: Dictionary = {from: 0}
 	var queue: Array[Vector2i] = [from]
 	var head: int = 0
@@ -433,7 +435,10 @@ static func flood(from: Vector2i, steps: int) -> Dictionary:
 			continue
 		for s in SIDES:
 			var n: Vector2i = c + s
-			if dist.has(n) or not zone_passable(World.get_tile_v(n)):
+			if dist.has(n):
+				continue
+			var tile: int = int(tile_at.call(n)) if local_map else World.get_tile_v(n)
+			if not zone_passable(tile):
 				continue
 			dist[n] = d + 1
 			queue.append(n)

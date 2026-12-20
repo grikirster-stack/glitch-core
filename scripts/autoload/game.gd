@@ -886,12 +886,24 @@ func rivalry_active() -> bool:
 	return rivalry_enabled and rivalry_available()
 
 
+func rivalry_tracks(owner: int) -> bool:
+	return owner >= 0 and rivalry.day == day_number and rivalry_active() \
+			and is_instance_valid(local_player) and owner == WormPets.uid_of(local_player)
+
+
 ## Согласие относится только к ярмарке, не к хозяйству или доступу других котиков.
 func set_rivalry_enabled(enabled: bool) -> bool:
 	if not rivalry_available() or enabled == rivalry_enabled:
 		return false
 	rivalry_enabled = enabled
 	rivalry.stop_measurement()
+	return true
+
+
+func set_rivalry_practice_enabled(enabled: bool) -> bool:
+	if not rivalry_active() or enabled == rivalry.practice.enabled:
+		return false
+	rivalry.set_practice_enabled(enabled)
 	return true
 
 
@@ -3652,6 +3664,10 @@ func load_state(d: Dictionary) -> void:
 		World.apply_plant_specs(d["plants"])
 	flora = (d.get("flora", []) as Array).duplicate() if d.get("flora") is Array else []
 	_flora_t.resize(0)
+	# В ранних одиночных записях ярмарки соседи ещё не имели построек.
+	# Выбираем место только после восстановления всех прудов и деревьев игрока.
+	if local_world and fair.has_members() and not d.has("fair_sites") and fair.available():
+		fair.sites.establish()
 	core_arcs = int(d.get("core_arcs", core_arcs)) & 0x7F
 	# Поле "research" старых сохранений игнорируется: счётчик данных снят (#169).
 	if d.has("blueprints"):

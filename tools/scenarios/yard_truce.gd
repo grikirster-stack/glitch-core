@@ -1,6 +1,9 @@
 extends ScenarioBase
 ## Пушок: добровольная вывеска, одна сделка, ссора и два пути обратно к обмену.
 
+## Языки игры: карточка обмена проверяется на каждом.
+const LANGS: Array = ["ru", "en", "es", "pt", "id", "tr"]
+
 var _journal: JournalPanel
 var _neighbour: YardNeighbour
 
@@ -40,6 +43,7 @@ func run() -> void:
 	_check_layout()
 	_check_language()
 	_check_trade()
+	_trade_slot_after_payment()
 	_first_quarrel()
 	_wait_and_make_peace()
 	_promised_exchange()
@@ -87,31 +91,37 @@ func _tap(action: String, swipe: bool = false) -> bool:
 	return true
 
 
+## Карточка обмена в нынешнем состоянии на всех языках игры: строки и кнопки — в своих областях.
 func _check_layout() -> void:
 	var font: Font = ThemeDB.fallback_font
 	var font_size: int = UI.FONT["small"]
 	var details: Array[String] = []
-	for display in [[Vector2(1280.0, 720.0), false, 1.0], [Vector2(1600.0, 720.0), true, 1.5],
-			[Vector2(960.0, 540.0), true, 2.5], [Vector2(720.0, 1600.0), true, 2.0]]:
-		UI.force_canvas = display[0]
-		UI.touch_on = display[1]
-		UI.ui_scale = display[2]
-		_refresh()
-		var panel: Rect2 = _journal._pr
-		var card: Rect2 = _journal._block("world_truce")
-		var log_rect: Rect2 = _journal._block("log")
-		if not panel.grow(0.1).encloses(card) or not panel.grow(0.1).encloses(log_rect) or log_rect.intersects(card) \
-				or log_rect.size.y < JournalPanel.HEAD + _journal._line_h():
-			details.append("%s: панель %s, карточка %s, хроника %s" % [display[0], panel, card, log_rect])
-		var hitboxes: Array[Rect2] = []
-		for button in _journal._truce_buttons:
-			var rect: Rect2 = button["rect"]
-			var width: float = font.get_string_size(String(button["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-			if not card.grow(0.1).encloses(rect) or width > rect.size.x - 12.0 \
-					or hitboxes.any(func(other: Rect2) -> bool: return other.intersects(rect)):
-				details.append("%s: %s, надпись %.1f px, кнопка %s" % [display[0], button["label"], width, rect])
-			hitboxes.append(rect)
-	ok("кнопки и хроника в своих областях на ПК и на телефоне в обоих положениях", details.is_empty(), " / ".join(details))
+	var original: String = Tr.language()
+	for code in LANGS:
+		Tr.set_language(code, false)
+		for display in [[Vector2(1280.0, 720.0), false, 1.0], [Vector2(1600.0, 720.0), true, 1.5],
+				[Vector2(960.0, 540.0), true, 2.5], [Vector2(720.0, 1600.0), true, 2.0]]:
+			UI.force_canvas = display[0]
+			UI.touch_on = display[1]
+			UI.ui_scale = display[2]
+			_refresh()
+			var panel: Rect2 = _journal._pr
+			var card: Rect2 = _journal._block("world_truce")
+			var log_rect: Rect2 = _journal._block("log")
+			if not panel.grow(0.1).encloses(card) or not panel.grow(0.1).encloses(log_rect) or log_rect.intersects(card) \
+					or log_rect.size.y < JournalPanel.HEAD + _journal._line_h():
+				details.append("%s %s: панель %s, карточка %s, хроника %s" % [code, display[0], panel, card, log_rect])
+			var hitboxes: Array[Rect2] = []
+			for button in _journal._truce_buttons:
+				var rect: Rect2 = button["rect"]
+				var width: float = font.get_string_size(String(button["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+				if not card.grow(0.1).encloses(rect) or width > rect.size.x - 12.0 \
+						or hitboxes.any(func(other: Rect2) -> bool: return other.intersects(rect)):
+					details.append("%s %s: %s, надпись %.1f px, кнопка %s" % [code, display[0], button["label"], width, rect])
+				hitboxes.append(rect)
+	Tr.set_language(original, false)
+	ok("кнопки и хроника в своих областях на ПК и на телефоне в обоих положениях, %d языков" % LANGS.size(),
+			details.is_empty(), " / ".join(details.slice(0, 6)))
 	UI.force_canvas = Vector2(1600.0, 720.0)
 	UI.touch_on = true
 	UI.ui_scale = 1.5
@@ -149,6 +159,27 @@ func _check_trade() -> void:
 	ok("обычный обмен: два колоска за одно яблоко, следующий в ту же смену не проходит",
 			player.inv.count_of(IDs.I.WHEAT) == wheat_before - wheat_cost
 			and player.inv.count_of(IDs.I.APPLE) == apple_before + 1 and not Game.yard_truce_action("trade"))
+
+
+func _trade_slot_after_payment() -> void:
+	var cost: int = Game.YardTruce.WHEAT_COST
+	var exchange := Game.YardTruce.new()
+	exchange.enrolled = true
+	var bag: Inventory = Inventory.new(8, 6)
+	bag.set_open(6)
+	for i in range(bag.open):
+		bag.slots[i] = ItemStack.new(IDs.I.STONE, 1)
+	bag.slots[6] = ItemStack.new(IDs.I.WHEAT, cost)
+	ok("освободившаяся запертая ячейка не годится для яблока", not exchange.trade(bag)
+			and not exchange.traded and bag.count_of(IDs.I.WHEAT) == cost)
+	bag.slots[0] = ItemStack.new(IDs.I.WHEAT, cost, 1)
+	ok("обычная запертая стопка уходит раньше открытой с памятью; не берём оплату впустую",
+			not exchange.trade(bag) and bag.count_of(IDs.I.WHEAT) == 2 * cost)
+	bag.slots[0] = ItemStack.new(IDs.I.WHEAT, cost)
+	var promised: bool = exchange.reserve() and exchange.prank()
+	ok("в полном рюкзаке обещанное яблоко занимает ячейку оплаченных колосков", promised
+			and exchange.trade(bag) and not exchange.reserved and exchange.upset
+			and bag.slots[0].id == IDs.I.APPLE and bag.slots[0].count == 1 and bag.count_of(IDs.I.WHEAT) == cost)
 
 
 func _first_quarrel() -> void:
@@ -223,7 +254,21 @@ func _wait_and_make_peace() -> void:
 	_new_day(false)
 	ok("первый сыгранный рассвет уменьшает срок, повтор не продлевает", Game.yard_truce.wait_left == 1
 			and not Game.yard_truce_action("flip") and Game.yard_truce.wait_left == 1)
+	var home: Vector2 = player.global_position
+	player.global_position = _neighbour.global_position + Vector2(float(YardNeighbour.NOTICE) + 64.0, 0.0)
+	_refresh()
+	var away_card: Dictionary = _journal.world_truce_card()
+	ok("вдали от Пушка журнал помнит причину и срок, но не предлагает ремонт на месте",
+			"Пушок ждёт примирения у Большого дерева." in away_card["lines"]
+			and (away_card["lines"] as Array).any(func(line: String) -> bool: return line.ends_with(": 1."))
+			and not _hit("repair").has_area() and not Game.yard_truce_action("settle"))
 	_new_day(false)
+	_refresh()
+	ok("журнал вдали говорит, что уже можно мириться бесплатно, но не мирит сам", Game.yard_truce.upset
+			and "У Большого дерева уже можно бесплатно помириться с Пушком." in _journal.world_truce_card()["lines"]
+			and not _hit("peace").has_area())
+	player.global_position = home
+	player.vel = Vector2.ZERO
 	_refresh()
 	var wood: int = player.inv.count_of(IDs.I.LOG)
 	_tap("peace")

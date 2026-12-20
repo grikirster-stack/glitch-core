@@ -124,10 +124,12 @@ func _dive_climb_fold() -> void:
 func _landing() -> void:
 	await _launch()
 	ok("крылья раскрыты перед посадкой", player.gliding)
-	var landed: bool = await wait_until(func() -> bool: return player.on_ground, 14.0)
+	# Садится на землю или в воду: на сиде 31415 спуск кончается в озере — там котик не «на
+	# земле», а плывёт, но крылья так же сложены.
+	var landed: bool = await wait_until(func() -> bool: return player.on_ground or player.in_water(), 14.0)
 	await wait(0.1)
-	ok("посадка: герой на земле, крылья сложены", landed and not player.gliding,
-			"на земле %s, полёт %s" % [str(player.on_ground), str(player.gliding)])
+	ok("посадка: герой на земле или в воде, крылья сложены", landed and not player.gliding,
+			"на земле %s, в воде %s, полёт %s" % [str(player.on_ground), str(player.in_water()), str(player.gliding)])
 	clear_input()
 
 

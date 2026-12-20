@@ -1,8 +1,9 @@
 class_name FarmRivalry
 extends RefCounted
-## Проба ярмарки (ADR-034): только настоящий улов работника, без вмешательства в выплаты.
-## Один мировой счёт; рекорд прошлой тройки — соперник, пока нет второго живого двора.
+## Проба ярмарки (ADR-034): прудовый счёт и отдельный замер садовой торговли, без вмешательства в выплаты.
+## Один мировой счёт; сравнение с прошлым рекордом или с отдельным учебным двором.
 
+const PondPractice = preload("res://scripts/world/pond_practice.gd")
 const WINDOW: int = 3
 const SCORE_RULES: int = 2
 const CELL_REACH: int = 3
@@ -15,8 +16,11 @@ const FLOW_PER_FISH: int = 4
 const BADGE_FIRST_CATCH: int = 1
 const BADGE_SELF_FUNDED: int = 2
 const BADGE_WORKING_AREA: int = 4
-const BADGE_MASK: int = BADGE_FIRST_CATCH | BADGE_SELF_FUNDED | BADGE_WORKING_AREA
+const BADGE_GARDEN_MARKET: int = 8
+const POND_BADGES: int = BADGE_FIRST_CATCH | BADGE_SELF_FUNDED | BADGE_WORKING_AREA
+const BADGE_MASK: int = POND_BADGES | BADGE_GARDEN_MARKET
 const BADGE_AREA_CELLS: int = 30
+const MARKET_BADGE_SHIFTS: int = 2
 
 var day: int = -1
 var received: int = 0
@@ -24,6 +28,8 @@ var fishing_pay: int = 0
 ## Зарплата котика на другом месте попадёт в зачёт, только если он ещё и принёс улов.
 var other_pay: Dictionary = {}
 var rods: Dictionary = {}
+## Фактически оплаченные продажи сборщика и продавца; не часть прудового результата.
+var market_today: Dictionary = {}
 var samples: Array[Dictionary] = []
 var result: Dictionary = {}
 var best: int = 0
@@ -32,6 +38,8 @@ var old_best: int = 0
 ## С чем сравнивали последний результат: свой рекорд до его начисления.
 var target: int = 0
 var badges: int = 0
+var practice: PondPractice = PondPractice.new()
+var practice_result: Dictionary = {}
 
 
 ## Одинаковые очки — одно место. ID нужен только для порядка кружков при ничьей.
@@ -76,6 +84,24 @@ func paid(caught_on: int, cell: Vector2i, amount: int, employee: int) -> void:
 		rods[cell] = true
 
 
+func note_market_sale(sold_on: int, amount: int, from_garden: bool) -> void:
+	if day < 0 or sold_on != day or amount <= 0:
+		return
+	var key: String = "sales" if from_garden else "outside"
+	market_today[key] = mini(int(market_today.get(key, 0)) + 1, AMOUNT_LIMIT)
+	if from_garden:
+		market_today["fish"] = mini(int(market_today.get("fish", 0)) + amount, AMOUNT_LIMIT)
+
+
+func market_shifts() -> int:
+	var count: int = 0
+	for shift in samples:
+		var market: Dictionary = shift.get("market", {})
+		if int(market.get("sales", 0)) > 0:
+			count += 1
+	return count
+
+
 func remove_rod(cell: Vector2i) -> void:
 	rods.erase(cell)
 
@@ -83,17 +109,25 @@ func remove_rod(cell: Vector2i) -> void:
 func dawn(next_day: int, owner: int, skipped: bool = false) -> void:
 	if next_day <= day:
 		return
-	if day >= 0 and next_day == day + 1 and not skipped:
-		samples.append({"fish": received, "pay": fishing_pay, "cells": _footprint(owner)})
+	var completed: bool = day >= 0 and next_day == day + 1 and not skipped
+	if completed:
+		var sample: Dictionary = {"fish": received, "pay": fishing_pay, "cells": _footprint(owner)}
+		if not market_today.is_empty():
+			sample["market"] = market_today.duplicate()
+		samples.append(sample)
 		if samples.size() > WINDOW:
 			samples.pop_front()
 		if received > 0:
 			badges |= BADGE_FIRST_CATCH
+		if not has_badge(BADGE_GARDEN_MARKET) and market_shifts() >= MARKET_BADGE_SHIFTS:
+			badges |= BADGE_GARDEN_MARKET
 		if samples.size() == WINDOW:
 			_update_result()
 	else:
 		samples.clear()
 		result.clear()
+	practice.dawn(completed, WINDOW, CELL_REACH, WorldPack.day_length())
+	practice_result = evaluate(practice.samples)
 	day = next_day
 	_clear_shift()
 
@@ -103,6 +137,7 @@ func _clear_shift() -> void:
 	fishing_pay = 0
 	other_pay.clear()
 	rods.clear()
+	market_today.clear()
 
 
 ## Не сшиваем смены до и после паузы. Успехи этого двора остаются в сохранении.
@@ -112,6 +147,14 @@ func stop_measurement() -> void:
 	samples.clear()
 	result.clear()
 	target = 0
+	set_practice_enabled(false)
+
+
+## Смена соперника не стирает личный рекорд, улов, зарплату или значки.
+func set_practice_enabled(enabled: bool) -> void:
+	practice.enabled = enabled
+	practice.reset_window()
+	practice_result.clear()
 
 
 func _update_result() -> void:
@@ -194,11 +237,17 @@ static func evaluate(window: Array[Dictionary]) -> Dictionary:
 
 
 func save_state() -> Dictionary:
-	if day < 0 and best == 0 and old_best == 0 and badges == 0:
+	var opponent: Dictionary = practice.save_state()
+	if day < 0 and best == 0 and old_best == 0 and badges == 0 and opponent.is_empty():
 		return {}
-	return {"rules": SCORE_RULES, "day": day, "fish": received, "fishing_pay": fishing_pay,
+	var data: Dictionary = {"rules": SCORE_RULES, "day": day, "fish": received, "fishing_pay": fishing_pay,
 			"other_pay": other_pay.duplicate(), "rods": rods.keys(), "samples": samples.duplicate(true),
 			"best": best, "old_best": old_best, "target": target, "badges": badges}
+	if not market_today.is_empty():
+		data["market_today"] = market_today.duplicate()
+	if not opponent.is_empty():
+		data["practice"] = opponent
+	return data
 
 
 static func _read_cells(raw: Variant, limit: int) -> Dictionary:
@@ -218,22 +267,42 @@ static func _saved_amount(raw: Dictionary, key: String, limit: int) -> int:
 	return clampi(value, 0, limit) if value is int else 0
 
 
+static func _read_market(raw: Variant) -> Dictionary:
+	if not raw is Dictionary:
+		return {}
+	var sales: int = _saved_amount(raw, "sales", AMOUNT_LIMIT)
+	var fish: int = _saved_amount(raw, "fish", AMOUNT_LIMIT)
+	var outside: int = _saved_amount(raw, "outside", AMOUNT_LIMIT)
+	var valid: Dictionary = {}
+	if sales > 0 and fish >= sales:
+		valid["sales"] = sales
+		valid["fish"] = fish
+	if outside > 0:
+		valid["outside"] = outside
+	return valid
+
+
 static func restore(raw: Variant, today: int, resume: bool) -> FarmRivalry:
 	var trial: FarmRivalry = FarmRivalry.new()
 	if not raw is Dictionary:
 		return trial
-	trial.badges = _saved_amount(raw, "badges", BADGE_MASK)
+	var saved_badges: Variant = raw.get("badges")
+	if saved_badges is int and saved_badges >= 0:
+		trial.badges = saved_badges & BADGE_MASK
 	trial.old_best = _saved_amount(raw, "old_best", POND_SCORE_LIMIT)
 	if raw.get("rules") != SCORE_RULES:
+		trial.badges &= POND_BADGES
 		trial.old_best = maxi(trial.old_best, _saved_amount(raw, "best", POND_SCORE_LIMIT))
 		return trial
 	trial.best = _saved_amount(raw, "best", POND_SCORE_LIMIT)
 	var saved_day: Variant = raw.get("day")
 	if not resume or not saved_day is int or saved_day != today or today <= 0:
+		trial.practice.load_state(raw.get("practice"), false, 0, CELL_REACH)
 		return trial
 	trial.day = today
 	trial.received = _saved_amount(raw, "fish", AMOUNT_LIMIT)
 	trial.fishing_pay = _saved_amount(raw, "fishing_pay", AMOUNT_LIMIT)
+	trial.market_today = _read_market(raw.get("market_today"))
 	var elsewhere: Variant = raw.get("other_pay")
 	if elsewhere is Dictionary:
 		for employee in range(1, Workers.NAMES.size() + 1):
@@ -245,9 +314,15 @@ static func restore(raw: Variant, today: int, resume: bool) -> FarmRivalry:
 	if saved is Array:
 		for shift in saved.slice(maxi(0, saved.size() - WINDOW)):
 			if shift is Dictionary:
-				trial.samples.append({"fish": _saved_amount(shift, "fish", AMOUNT_LIMIT),
+				var sample: Dictionary = {"fish": _saved_amount(shift, "fish", AMOUNT_LIMIT),
 						"pay": _saved_amount(shift, "pay", AMOUNT_LIMIT),
-						"cells": _read_cells(shift.get("cells"), MAX_CELLS)})
+						"cells": _read_cells(shift.get("cells"), MAX_CELLS)}
+				var market: Dictionary = _read_market(shift.get("market"))
+				if not market.is_empty():
+					sample["market"] = market
+				trial.samples.append(sample)
 	trial.result = evaluate(trial.samples)
 	trial.target = _saved_amount(raw, "target", trial.best)
+	trial.practice.load_state(raw.get("practice"), true, trial.samples.size(), CELL_REACH)
+	trial.practice_result = evaluate(trial.practice.samples)
 	return trial

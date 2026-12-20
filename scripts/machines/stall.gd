@@ -476,25 +476,28 @@ func goods(id: int) -> int:
 
 
 ## Забрать n товара id из сундуков рядом, ближние первыми (хост). По сети едет новое содержимое
-## каждого сундука, из которого что-то взято. false — товара не хватает: не взято ничего.
-func _take_goods(id: int, n: int) -> bool:
+## каждого сундука. Возвращает число подтверждённых плодов (если verify), −1 если заказа нет.
+func _take_goods(id: int, n: int, verify: bool = false) -> int:
+	if n <= 0:
+		return -1
 	var stores: Array = _stores()
 	var have: int = 0
 	for m in stores:
 		have += chest_count(m, id)
 	if have < n:
-		return false
+		return -1
 	var left: int = n
+	var crop: int = 0
 	for m in stores:
 		if left <= 0:
 			break
 		var here: int = mini(left, chest_count(m, id))
 		if here <= 0:
 			continue
-		chest_take(m, id, here)
+		crop += chest_take(m, id, here, verify and (m as Chest).stores_garden_crop(owner_uid))
 		InvOps.chest_changed(m)
 		left -= here
-	return true
+	return crop
 
 
 ## Сундуки рядом, из которых прилавок берёт товар, ближние первыми. Сундук ушедшего хозяина
@@ -539,14 +542,20 @@ static func chest_count(chest: Chest, id: int) -> int:
 	return n
 
 
-static func chest_take(chest: Chest, id: int, n: int) -> void:
+static func chest_take(chest: Chest, id: int, n: int, verify: bool = false) -> int:
 	var left: int = n
+	var crop: int = 0
 	for s in chest.slots:
 		if left <= 0:
 			break
 		if not s.is_empty() and s.id == id:
+			if verify:
+				# Смешанную стопку не выдаём за чистый урожай: считаем только то,
+				# что точно не могло быть ручным товаром. Обычный порядок выдачи сохраняется.
+				crop += maxi(0, mini(left, s.count) - (s.count - s.garden_crop))
 			left -= s.take(left)
 	chest.queue_redraw()
+	return crop
 
 
 ## Кому можно отдать заказ из сундука рядом: первый в очереди, кто ждёт у прилавка (arriving —
@@ -564,10 +573,22 @@ func servable(arriving: bool) -> Dictionary:
 func seller_sell(c: Dictionary) -> bool:
 	if c.is_empty() or int(c["st"]) != Cs.WAIT or not queue.has(c):
 		return false
-	if not _take_goods(int(c["id"]), int(c["n"])):
+	var item: int = int(c["id"])
+	var measured: bool = seller.worker > 0 and seller.paid_day == Game.day_number \
+			and Game.rivalry_tracks(owner_uid) and _is_harvest(item)
+	var crop: int = _take_goods(item, int(c["n"]), measured)
+	if crop < 0:
 		return false
-	_sell(c, _owner_hero(), false, true)
+	_sell(c, _owner_hero(), false, true, crop if measured else -1)
 	return true
+
+
+## Продажа камня или товара мастера — нормальная работа, но не повод советовать разделить урожай.
+static func _is_harvest(id: int) -> bool:
+	for info in Plant.KINDS.values():
+		if int(info["item"]) == id:
+			return true
+	return false
 
 
 ## Покупатели берут товар из сундуков рядом сами — по одному за раз, первый в очереди первым.
@@ -578,7 +599,7 @@ func _serve_from_chest() -> void:
 	for c in queue:
 		if int(c["st"]) != Cs.WAIT or float(c["t"]) < Balance.STALL_SERVE:
 			continue
-		if not _take_goods(int(c["id"]), int(c["n"])):
+		if _take_goods(int(c["id"]), int(c["n"])) < 0:
 			continue
 		_sell(c, _owner_hero(), false)
 		return
@@ -590,7 +611,7 @@ func _serve_from_chest() -> void:
 ## хозяйство платит им само. Раньше рыбки шли только в кошелёк, копилка пустела, и работники
 ## садились ждать, пока хозяин её наполнит (плейтест, декабрь 2026: прилавок +4, зарплата −5,
 ## копилка — ноль). Копилки полны или прилавок вне их зон — рыбки хозяину, как у рыбака и почты.
-func _sell(c: Dictionary, hero, by_hand: bool, by_seller: bool = false) -> void:
+func _sell(c: Dictionary, hero, by_hand: bool, by_seller: bool = false, crop: int = -1) -> void:
 	var green: bool = float(c["left"]) / maxf(1.0, float(c["full"])) > Balance.STALL_GREEN
 	var first: bool = int(Farm.state(owner_uid)["sold"]) == 0
 	var res: Dictionary = Farm.sale(owner_uid, int(c["price"]), green, by_seller)
@@ -610,9 +631,12 @@ func _sell(c: Dictionary, hero, by_hand: bool, by_seller: bool = false) -> void:
 			hero.set_meta("till_taught", true)
 			hero.tell("Выручку продавец кладёт в копилку: из неё работники берут рыбку за смену. Копилки полны — рыбки идут тебе.",
 					Color(0.75, 1.0, 0.7))
-	var delivered: bool = Game.give_fish(hero, to_hero)
+	var moved_to_wallet: bool = Game.give_fish(hero, to_hero)
+	var arrival: int = int(res["pay"]) - (0 if moved_to_wallet else to_hero)
 	if by_seller:
-		Game.fair.record(owner_uid, "stall", int(res["pay"]) - (0 if delivered else to_hero))
+		Game.fair.record(owner_uid, "stall", arrival)
+	if crop >= 0:
+		Game.rivalry.note_market_sale(Game.day_number, arrival, crop == int(c["n"]))
 	# В книгу хозяйства — то, что получил хозяин (товарищу, отдавшему товар из лап, — мимо).
 	if not by_hand or hero == null or not is_instance_valid(hero) or is_owner(hero):
 		Farm.note(owner_uid, "stall", int(res["pay"]))

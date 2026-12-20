@@ -1,6 +1,11 @@
 extends ScenarioBase
 ## ADR-034: законченный рейс рыбака → справедливый зачёт → понятная строка в журнале.
 
+## Языки игры и экраны проверки раскладки ярмарки: ПК, телефон лёжа и стоя.
+const LANGS: Array = ["ru", "en", "es", "pt", "id", "tr"]
+const FIT_SCREENS: Array = [[Vector2(1280, 720), false, 1.0], [Vector2(1600, 720), true, 1.5],
+		[Vector2(720, 1600), true, 2.0]]
+
 var _rod: WorkRod
 var _pail: FishPail
 var _owner: int
@@ -76,6 +81,7 @@ func run() -> void:
 			and Game.rivalry.target == first_score and int(Game.rivalry.result.get("net", 0)) == 1,
 			"%d → %d" % [first_score, Game.rivalry.best])
 	_board_layout()
+	_board_fit()
 	_board_language()
 	ok("двух прибыльных смен ещё мало для значка", not Game.rivalry.has_badge(FarmRivalry.BADGE_SELF_FUNDED))
 	var first: bool = await _worker_catch()
@@ -511,6 +517,66 @@ func _board_layout() -> void:
 	UI.ui_scale = was_scale
 	UI.force_canvas = was_canvas
 
+
+## Ярмарка на всех языках игры и трёх экранах (ПК, телефон лёжа и стоя): надпись кнопки — в
+## кнопке, заголовок раздела с пометкой — в одну строку колонки, имя в кружке места — до очков.
+func _board_fit() -> void:
+	var journal: JournalPanel = UI.journal
+	var font: Font = ThemeDB.fallback_font
+	var fs: int = UI.FONT["small"]
+	var was_touch: bool = UI.touch_on
+	var was_canvas: Vector2 = UI.force_canvas
+	var was_scale: float = UI.ui_scale
+	var original: String = Tr.language()
+	var problems: Array[String] = []
+	var layouts: int = 0
+	for code in LANGS:
+		Tr.set_language(code, false)
+		for screen in FIT_SCREENS:
+			UI.force_canvas = screen[0]
+			UI.touch_on = screen[1]
+			UI.ui_scale = screen[2]
+			journal.open()
+			journal.show_page(JournalPanel.PAGE_FARM)
+			journal.refresh_board()
+			journal._lay_key = []
+			journal._layout()
+			layouts += 1
+			var where: String = "%s %s" % [code, str(screen[0])]
+			var room: float = journal._block("rivalry_toggle").size.x - 12.0
+			for label in [Tr.s("Включить ярмарку"), Tr.s("Выключить ярмарку")]:
+				var label_w: float = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				if label_w > room:
+					problems.append("%s: кнопка «%s» %.0f > %.0f px" % [where, label, label_w, room])
+			var rows: Rect2 = journal._block("rows")
+			var cols: int = journal._farm_cols
+			var col_w: float = floorf((rows.size.x - JournalPanel.COL_GAP * float(cols - 1)) / float(cols))
+			for line in journal._farm_lines:
+				if String(line["kind"]) != "head":
+					continue
+				var head: String = String(line["title"])
+				var head_w: float = font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				if String(line["note"]) != "":
+					head += " " + String(line["note"])
+					head_w += 10.0 + font.get_string_size(String(line["note"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				if head_w > col_w:
+					problems.append("%s: заголовок «%s» %.0f > %.0f px" % [where, head, head_w, col_w])
+			for card in journal.rivalry_cards():
+				var entry: Dictionary = card["entry"]
+				var score_w: float = font.get_string_size(str(int(entry["score"])), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				var name_room: float = (card["rect"] as Rect2).size.x - 45.0 - score_w
+				var name_w: float = font.get_string_size(String(entry["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				if name_w > name_room:
+					problems.append("%s: кружок «%s» %.0f > %.0f px" % [where, String(entry["name"]), name_w, name_room])
+	Tr.set_language(original, false)
+	journal.close()
+	journal.show_page(JournalPanel.PAGE_DIARY)
+	UI.touch_on = was_touch
+	UI.ui_scale = was_scale
+	UI.force_canvas = was_canvas
+	ok("ярмарка на %d языках и %d экранах: кнопка, заголовки разделов и кружки мест в своих рамках (%d раскладок)" % [
+			LANGS.size(), FIT_SCREENS.size(), layouts], problems.is_empty() and layouts == LANGS.size() * FIT_SCREENS.size(),
+			" / ".join(problems.slice(0, 6)))
 
 func _board_language() -> void:
 	var original: String = Tr.language()

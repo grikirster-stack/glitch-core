@@ -67,6 +67,8 @@ func run() -> void:
 	ok("на равных решает выбор дела, одинаковые дают ничью", Fair.compare(15, 15, 0, 1) == 1
 			and Fair.compare(15, 15, 2, 1) == -1 and Fair.compare(15, 15, 2, 0) == 1
 			and Fair.compare(15, 15, 0, 0) == 0 and Fair.compare(0, 0, 0, 1) == 0)
+	var first_world: Dictionary = Save.gather().duplicate(true)
+	var first_day: int = Game.day_number
 	journal.open()
 	journal.show_page(JournalPanel.PAGE_FARM)
 	_tap(journal._block("rivalry_toggle").get_center())
@@ -142,5 +144,10 @@ func run() -> void:
 	var corrupt := Fair.new()
 	corrupt.restore({"yards": [1, 2, 3], "day": Game.day_number, "stock": 1.0, "apples": 0, "shipment": 0})
 	ok("испорченные данные не зачисляют игрока", corrupt.view(player).is_empty())
+	var old: Dictionary = Game.fair.save_state()
+	first_world["game"]["neighbor_fair"] = {"yards": old["yards"], "day": first_day,
+			"traded": false, "invited": true, "stock": 6.0, "apples": 2, "shipment": 1}
+	ok("в старой одиночной ярмарке появились дворы и сохранился флаг", Save.apply(first_world)
+			and Game.fair.sites.lots.size() == 2 and Game.fair.view(player).get("flags") == 1)
 	_act(Fair.Act.LEAVE)
 	finish()

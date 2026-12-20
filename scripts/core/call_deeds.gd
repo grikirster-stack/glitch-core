@@ -166,7 +166,7 @@ static func burns_from(chest: Chest) -> bool:
 static func slots_of(chest: Chest) -> Array:
 	var cells: Array = []
 	for s in chest.slots:
-		cells.append([s, s.id, s.count, s.dna])
+		cells.append([s, s.id, s.count, s.dna, s.garden_crop])
 	return [chest.dir, cells]
 
 
@@ -178,6 +178,7 @@ static func slots_put(chest: Chest, a: Array) -> void:
 		s.id = int(cells[i][1])
 		s.count = int(cells[i][2])
 		s.dna = int(cells[i][3])
+		s.garden_crop = int(cells[i][4])
 		chest.slots[i] = s
 	chest.queue_redraw()
 

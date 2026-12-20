@@ -702,14 +702,14 @@ func chest_for(id: int) -> Chest:
 
 ## Положить n предметов id в сундуки рядом: сначала в ящики заказа, где эту вещь ждут (не
 ## больше, чем заказано), остальное — в обычные сундуки; ближние первыми. Возвращает, сколько
-## не влезло.
-func stow_near(id: int, n: int) -> int:
+## не влезло. garden — подтверждённый урожай сборщика, только в своём обычном сундуке.
+func stow_near(id: int, n: int, garden: bool = false) -> int:
 	var left: int = n
 	for m in _stow_order():
 		if left <= 0:
 			break
 		var was: int = left
-		left = stow(m, id, left)
+		left = stow(m, id, left, false, garden and (m as Chest).stores_garden_crop(owner_uid))
 		if left != was:
 			InvOps.chest_changed(m)
 	return left
@@ -786,10 +786,10 @@ static func chest_room(chest: Chest, id: int) -> bool:
 ## В ящик заказа идёт только заказанное и не больше числа (OrderBox.put). back — вещь
 ## возвращают туда, откуда взяли (остаток тележки, припасы прерванной работы): кладётся как
 ## в обычный сундук.
-static func stow(chest: Chest, id: int, n: int, back: bool = false) -> int:
+static func stow(chest: Chest, id: int, n: int, back: bool = false, garden: bool = false) -> int:
 	if chest is OrderBox and not back:
 		return (chest as OrderBox).put(id, n)
-	var left: int = Inventory.stack_into(chest.slots, id, n)
+	var left: int = Inventory.stack_into(chest.slots, id, n, 0, -1, 0, garden)
 	if left != n:
 		chest.queue_redraw()
 	return left
