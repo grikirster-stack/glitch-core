@@ -1,5 +1,6 @@
 """Карточка магазина (tools/store/card.py, ADR-017): пределы полей и сборка."""
 
+import hashlib
 import io
 import json
 import struct
@@ -205,6 +206,113 @@ class BuildTests(CardCase):
         (store.root / "channels" / "stable.json").unlink()
         with self.assertRaises(CardError):
             card.build(store.root, store.root / "_card", FULL)
+
+
+class GetAppsTests(CardCase):
+    version = "v0.93.0"
+    revision = "0123456789abcdef0123456789abcdef01234567"
+    apk_bytes = b"getapps APK from the test build"
+
+    def candidate(self, store, *, package="com.example.game", version="0.93.0"):
+        out = store.root / "build" / "out" / "getapps-card"
+        apk = out.parent / f"glitch-core-{self.version}-android-getapps.apk"
+        apk.parent.mkdir(parents=True)
+        apk.write_bytes(self.apk_bytes)
+        badging = store.root / "aapt.txt"
+        badging.write_text(
+            f"package: name='{package}' versionCode='9300' versionName='{version}' "
+            "compileSdkVersion='36'\nsdkVersion:'24'\n", encoding="utf-8"
+        )
+        return out, card.GetAppsBuild(apk, badging, self.revision)
+
+    def test_explicit_version_and_apk_identity_in_public_card(self):
+        store = self.store()
+        out, candidate = self.candidate(store)
+        args = [
+            "--root", str(store.root), "--out", str(out), "--version", self.version,
+            "--getapps-apk", str(candidate.apk), "--getapps-badging", str(candidate.badging),
+            "--revision", self.revision,
+        ]
+        env = {"STORE_PUBLISHER": "Тестовый издатель", "STORE_EMAIL": "contact@example.org"}
+        with unittest.mock.patch("sys.stdout", io.StringIO()):
+            self.assertEqual(card.main(args, env), 0)
+        summary = json.loads((out / "card.json").read_text(encoding="utf-8"))
+        self.assertEqual(summary["version"], self.version)
+        expected = {
+            "apk": candidate.apk.name,
+            "version_code": 9300,
+            "revision": self.revision,
+            "sha256": hashlib.sha256(self.apk_bytes).hexdigest(),
+        }
+        self.assertEqual(summary["getapps"], expected)
+        self.assertEqual((summary["publisher"], summary["email"]), ("", ""))
+        self.assertEqual(len(summary["listings"]["ru"]["shots"]), 4)
+        memo = (out / "README.md").read_text(encoding="utf-8")
+        for marker in (f"../{candidate.apk.name}", "9300", self.revision, expected["sha256"], "`debug`"):
+            self.assertIn(marker, memo)
+        self.assertNotIn(env["STORE_EMAIL"], memo)
+        self.assertNotIn(env["STORE_PUBLISHER"], memo)
+        self.assertEqual(card.channel_build(store.root), "v1.2.3")
+
+    def test_actual_apk_package_and_version_must_match_card(self):
+        for package, version in (("com.example.other", "0.93.0"), ("com.example.game", "0.92.0")):
+            with self.subTest(package=package, version=version):
+                store = self.store()
+                out, candidate = self.candidate(store, package=package, version=version)
+                out.mkdir()
+                old_card = out / "card.json"
+                old_card.write_text("прежняя карточка", encoding="utf-8")
+                with self.assertRaisesRegex(CardError, r"APK GetApps: .*; карточка:"):
+                    card.build(store.root, out, {}, self.version, getapps=candidate)
+                self.assertEqual(old_card.read_text(encoding="utf-8"), "прежняя карточка")
+
+    def test_partial_cli_arguments_do_not_fall_back_to_stable(self):
+        store = self.store()
+        out, candidate = self.candidate(store)
+        with self.assertRaises(SystemExit) as failure, unittest.mock.patch("sys.stderr", io.StringIO()) as stderr:
+            card.main([
+                "--root", str(store.root), "--out", str(out), "--getapps-apk", str(candidate.apk),
+                "--getapps-badging", str(candidate.badging), "--revision", self.revision,
+            ], {})
+        self.assertEqual(failure.exception.code, 2)
+        self.assertIn("--version", stderr.getvalue())
+        self.assertFalse(out.exists())
+
+    def test_incomplete_or_empty_export_cannot_get_a_card(self):
+        store = self.store()
+        out, candidate = self.candidate(store)
+        with self.assertRaisesRegex(CardError, r"полный хеш коммита"):
+            card.build(store.root, out, {}, self.version,
+                       getapps=card.GetAppsBuild(candidate.apk, candidate.badging, self.revision[:8]))
+        candidate.apk.write_bytes(b"")
+        with self.assertRaisesRegex(CardError, r"APK GetApps пуст"):
+            card.build(store.root, out, {}, self.version, getapps=candidate)
+        candidate.badging.write_text("нет пакета в выводе", encoding="utf-8")
+        with self.assertRaisesRegex(CardError, r"в выводе aapt"):
+            card.build(store.root, out, {}, self.version, getapps=candidate)
+        self.assertFalse(out.exists())
+
+    def test_apk_must_be_the_named_getapps_export_next_to_card(self):
+        store = self.store()
+        out, candidate = self.candidate(store)
+        wrong_files = (
+            candidate.apk.with_name(f"glitch-core-{self.version}-android.apk"),
+            out.parent.parent / candidate.apk.name,
+        )
+        for apk in wrong_files:
+            with self.subTest(apk=apk.name, folder=apk.parent.name):
+                apk.write_bytes(self.apk_bytes)
+                with self.assertRaisesRegex(CardError, r"APK GetApps должен лежать рядом"):
+                    card.build(store.root, out, {}, self.version,
+                               getapps=card.GetAppsBuild(apk, candidate.badging, self.revision))
+        self.assertFalse(out.exists())
+
+    def test_card_with_apk_requires_screenshots(self):
+        store = self.store(shots=0)
+        out, candidate = self.candidate(store)
+        with self.assertRaisesRegex(CardError, r"кадров 0"):
+            card.build(store.root, out, {}, self.version, getapps=candidate)
+        self.assertFalse(out.exists())
 
 
 class MainTests(CardCase):
