@@ -156,6 +156,12 @@ func _ground(site: Vector2i) -> void:
 			World.set_tile(x, y, IDs.T.AIR)
 		for y in range(site.y + 1, site.y + 14):
 			World.set_tile(x, y, IDs.T.STONE)
+	# Коровка, что паслась на прежней земле площадки, падает на новый камень не сразу
+	# (Plant._cow_tick): ставим её туда сейчас. Иначе клетка под ней — опора растения, взрыв её
+	# не берёт — становится охраной уже после расчёта ямы (_soft), и выбито «14 из 15».
+	for p in World.plants:
+		if is_instance_valid(p) and (p as Plant).alive and String((p as Plant).kind) == "cow":
+			(p as Plant).global_position.y = (p as Plant).cow_rest_y()
 
 
 ## Клетки круга, которые взрыв заряда из клетки c должен выбить.
