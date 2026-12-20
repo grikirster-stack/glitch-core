@@ -12512,6 +12512,12 @@ msgstr "Rampanın yanına sandık koy: roket paketleri oradan alır."
 msgid "Поставь рядом сундук для посылок"
 msgstr "Yanına paketler için sandık koy"
 
+msgid "Почтовый ящик полон. Забери рыбок или освободи место в копилке рядом."
+msgstr "Posta kutusu dolu. Balıkları al veya yakındaki kumbarada yer aç."
+
+msgid "ящик полон: забери рыбок или освободи копилку"
+msgstr "posta kutusu dolu: balıkları al veya kumbarada yer aç"
+
 #: scripts/machines/mail_pad.gd
 msgid "Почтовая ракета вернулась: %s."
 msgstr "Posta roketi döndü: %s."

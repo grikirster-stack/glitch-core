@@ -285,12 +285,12 @@ func upkeep() -> void:
 			bank.take(1)
 
 
-## Ириска знает сумму уже отправленного заказа и сколько места осталось в кассе.
+## Ириска смотрит на заработанное в рейсе и место в кассе, не считая доплаты за обмен.
 func expects_mail(minimum: int) -> bool:
 	if not lots.has(TRADER):
 		return false
 	var order: Dictionary = Mail.state(TRADER_UID)
-	return order["away"] and mini(int(order["due"]), Balance.MAIL_TILL - int(order["till"])) >= minimum
+	return Mail.expected_route_payment(order) >= minimum
 
 
 ## Вывеска привязана к копилке и следует за обычной видимостью постройки.

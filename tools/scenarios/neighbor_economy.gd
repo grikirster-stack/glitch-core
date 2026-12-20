@@ -84,8 +84,9 @@ func run() -> void:
 		if shift == 0:
 			ok("продавец торгует уже в первую смену", stall_cash[1] > 0)
 		var closing := [fisher.fish, merchant.fish, Stall.chest_count(box, fruit), basket.moved]
-		var fits: bool = order["till"] <= Balance.MAIL_TILL - Fair.FOCUS_MIN
-		expected_focus = 2 if order["away"] and order["due"] >= Fair.FOCUS_MIN and fits else 1
+		var room: int = Balance.MAIL_TILL - int(order["till"])
+		var expected_pay: int = int(order["waiting"]) + (int(order["due"]) if order["away"] else 0)
+		expected_focus = 2 if mini(room, expected_pay) >= Fair.FOCUS_MIN else 1
 		_dawn()
 		var rows: Array = Game.fair.view(player)["rows"]
 		var a: int = rows[0]["history"].back()
@@ -132,4 +133,8 @@ func _mail_limit() -> void:
 	order["till"] -= 1
 	ok("места хватает ровно на бонус почты", Game.fair.sites.expects_mail(Fair.FOCUS_MIN))
 	order["away"] = false
-	ok("без отправки почту не выбираем", not Game.fair.sites.expects_mail(Fair.FOCUS_MIN))
+	order["waiting"] = 0
+	order["barter_waiting"] = Fair.FOCUS_MIN
+	ok("одна доплата соседнего мира не меняет выбор дела", not Game.fair.sites.expects_mail(Fair.FOCUS_MIN))
+	order["waiting"] = Fair.FOCUS_MIN
+	ok("остаток оплаты рейса учитывается, когда есть место", Game.fair.sites.expects_mail(Fair.FOCUS_MIN))

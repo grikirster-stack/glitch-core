@@ -12512,6 +12512,12 @@ msgstr "Pon un cofre junto a la plataforma: el cohete toma de él los paquetes."
 msgid "Поставь рядом сундук для посылок"
 msgstr "Pon un cofre para paquetes al lado"
 
+msgid "Почтовый ящик полон. Забери рыбок или освободи место в копилке рядом."
+msgstr "El buzón está lleno. Recoge los peces o haz sitio en la hucha cercana."
+
+msgid "ящик полон: забери рыбок или освободи копилку"
+msgstr "buzón lleno: recoge los peces o haz sitio en la hucha"
+
 #: scripts/machines/mail_pad.gd
 msgid "Почтовая ракета вернулась: %s."
 msgstr "El cohete del correo volvió: %s."

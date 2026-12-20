@@ -110,9 +110,11 @@ const WORLD_LETTERS: Array = ["{keeper}: спасибо! Посылка уже �
 		"{keeper} говорит «Мяу!» — это значит «спасибо».", "Твоя посылка уже на месте — прилетай посмотреть!"]
 
 
+## waiting и barter_waiting — заработанные рыбки, ещё не поместившиеся в ящике.
 ## potion — в какой день на доске был последний заказ зелья края (−1 — не было).
 static func fresh() -> Dictionary:
-	return {"day": -1, "orders": [], "away": false, "due": 0, "from": [], "till": 0, "demand": {}, "trust": {},
+	return {"day": -1, "orders": [], "away": false, "due": 0, "from": [], "till": 0,
+			"waiting": 0, "barter_waiting": 0, "demand": {}, "trust": {},
 			"cell": Vector2i(-1, -1), "sent": 0, "inbox": [], "news": [], "potion": -1}
 
 
@@ -133,6 +135,8 @@ static func clean(v) -> Dictionary:
 	out["away"] = bool(v.get("away", false))
 	out["due"] = clampi(int(v.get("due", 0)), 0, 999)
 	out["till"] = clampi(int(v.get("till", 0)), 0, Balance.MAIL_TILL)
+	out["waiting"] = maxi(0, int(v.get("waiting", 0)))
+	out["barter_waiting"] = maxi(0, int(v.get("barter_waiting", 0)))
 	out["sent"] = maxi(0, int(v.get("sent", 0)))
 	out["potion"] = maxi(-1, int(v.get("potion", -1)))
 	if v.get("cell") is Vector2i:
@@ -340,7 +344,8 @@ static func receive_back(uid: int, world_name: String, items: Array, fish: int) 
 	if not items.is_empty():
 		news.append(Tr.pack("Мир «%s» доплатил за посылку: %s. Ищи у почтовой площадки.", [world_name, items_word(items)]))
 	if fish > 0:
-		st["till"] = mini(Balance.MAIL_TILL, int(st["till"]) + fish)
+		st["barter_waiting"] += fish
+		settle_till(uid, st)
 		news.append(Tr.pack("Мир «{world}» доплатил за посылку рыбками: {n} {fish} — излишка у соседа не нашлось.",
 				{"world": world_name, "n": fish, "fish": Tr.plural(fish, ["рыбка", "рыбки", "рыбок"])}))
 	while news.size() > 4:
@@ -572,30 +577,53 @@ static func shortage(st: Dictionary, chests) -> Array:
 	return out
 
 
+## Осторожный прогноз для ярмарки: только выручка рейсов, которая влезет в ящик сейчас.
+static func expected_route_payment(st: Dictionary) -> int:
+	var earning: int = int(st["waiting"])
+	if st["away"]:
+		earning += int(st["due"])
+	return mini(earning, Balance.MAIL_TILL - int(st["till"]))
+
+
+## Положить заработанное в ящик, когда есть место. Рыбки рейса считаются при зачислении,
+## а разовая доплата другого мира по-прежнему не входит в зачёт. Перевод и выдача повторно не считаются.
+static func settle_till(uid: int, st: Dictionary) -> void:
+	var room: int = Balance.MAIL_TILL - int(st["till"])
+	if room <= 0:
+		return
+	var route: int = mini(room, int(st["waiting"]))
+	var barter: int = mini(room - route, int(st["barter_waiting"]))
+	if route == 0 and barter == 0:
+		return
+	st["waiting"] -= route
+	st["barter_waiting"] -= barter
+	st["till"] += route + barter
+	if route > 0:
+		Farm.note(uid, "mail", route)
+		Game.fair.record(uid, "mail", route)
+
+
 ## Рассвет на почтовой площадке игрока uid (хост): ракета возвращается с рыбой и письмом,
 ## забирает из сундуков chests (сундук или список) вчерашние заказы и улетает, на доске —
 ## новые заказы.
 ## Итог: {"back": рыбок привезла (−1 — не летала), "letter": текст письма (в "letter_word" — оно
 ## же для Tr.pack: переведёт хозяин площадки), "from": край письма,
-## "sent": [заказы, что улетели], "why": "" | "fuel" (нет угля на старт) | "empty" (нечего везти),
+## "sent": [заказы, что улетели], "why": "" | "fuel" (нет угля) | "empty" (нет товара) | "full" (нет места),
+## "waiting": рыбки рейса, которые пока не поместились в ящике,
 ## "chests": [сундуки, из которых ракета что-то взяла], "new": [края, которым посылка улетела
 ## впервые — отметка в книге товаров, Farm.book_of]}.
 static func dawn(uid: int, day: int, chests) -> Dictionary:
 	var st: Dictionary = state(uid)
 	var list: Array = chest_list(chests)
 	var res: Dictionary = {"back": -1, "letter": "", "letter_word": "", "from": "", "sent": [], "why": "", "chests": [],
-			"new": []}
+			"new": [], "waiting": 0}
 	if int(st["day"]) == day:
 		return res
 	var first: bool = int(st["day"]) < 0
 	# 1. Возвращение.
 	if bool(st["away"]):
 		res["back"] = int(st["due"])
-		var before: int = int(st["till"])
-		st["till"] = mini(Balance.MAIL_TILL, before + int(st["due"]))
-		var received: int = int(st["till"]) - before
-		Farm.note(uid, "mail", received)
-		Game.fair.record(uid, "mail", received)
+		st["waiting"] += int(st["due"])
 		var from: Array = st["from"]
 		if not from.is_empty():
 			var b: String = String(from[0])
@@ -606,13 +634,17 @@ static func dawn(uid: int, day: int, chests) -> Dictionary:
 		st["away"] = false
 		st["due"] = 0
 		st["from"] = []
-	# 2. Старт со вчерашними заказами.
+	settle_till(uid, st)
+	res["waiting"] = st["waiting"]
+	# 2. Старт со вчерашними заказами. При полном ящике не тратим даже топливо.
 	var delivered: Dictionary = {}
 	var orders: Array = st["orders"]
 	if not first and not orders.is_empty():
 		var ok: Array = ready(orders, list)
 		if not ok.has(true):
 			res["why"] = "empty"
+		elif int(st["till"]) >= Balance.MAIL_TILL:
+			res["why"] = "full"
 		elif not fuel_ok(list):
 			res["why"] = "fuel"
 		else:

@@ -5,18 +5,23 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## в сундук заказанные брёвна и уголь на старт. Клиент видит доску заказов (первый — готов) и
 ## по E слышит, что просит край. Рассвет: ракета улетает — клиент видит взлёт и «в пути»;
 ## следующий рассвет: ракета вернулась, письмо хозяину, рыбки в ящике; E клиента забирает их
-## в его кошелёк.
+## в его кошелёк. Полный ящик удерживает остаток и не посылает новый груз.
 
 const WAIT: float = 10.0
-const BARS: Array[String] = ["plan", "seen", "away", "back", "taken", "done"]
+const JOIN_WAIT: float = 150.0
+const LOAD_WAIT: float = 35.0
+const BARS: Array[String] = ["plan", "seen", "away", "back", "taken", "full", "cleared", "done"]
 
 
 # ------------------------------------------------------------------ ХОСТ
 
 func run_host() -> void:
-	ok("хост + клиент вошли", await wait_players(1 + clients, 45.0))
-	ok("прокси клиента с вводом", await wait_proxies(clients, 10.0))
-	await barrier("in")
+	var joined: bool = await wait_players(1 + clients, JOIN_WAIT)
+	ok("хост + клиент вошли", joined)
+	if not joined or not await barrier("in", clients, LOAD_WAIT):
+		finish()
+		return
+	ok("прокси клиента с вводом", await wait_proxies(clients, WAIT))
 	var p0: Player = hero_of(0)
 	var spot: Vector2i = flat_cell()
 	if p0 == null or spot.x < 0:
@@ -61,6 +66,21 @@ func run_host() -> void:
 	await barrier("back", -1, 40.0)
 	await barrier("taken", -1, 40.0)
 	ok("хост: клиент забрал рыбки из ящика", int(Mail.state(uid)["till"]) == 0)
+	var mailbox: Dictionary = Mail.state(uid)
+	mailbox["till"] = Balance.MAIL_TILL - 2
+	mailbox["away"] = true
+	mailbox["due"] = 7
+	mailbox["from"] = [Biomes.SNOW]
+	mailbox["orders"] = [[Biomes.SNOW, IDs.I.LOG, 30, 4]]
+	chest.receive_item(IDs.I.LOG, 30)
+	chest.receive_item(IDs.I.COAL, Balance.MAIL_FUEL)
+	Game.day_number += 1
+	var full: bool = await wait_until(func() -> bool: return pad.till == Balance.MAIL_TILL and not pad.away, WAIT)
+	ok("хост: пять рыбок отложены, готовый груз и уголь не тронуты", full and mailbox.get("waiting", 0) == 5
+			and chest_count(chest, IDs.I.LOG) == 30 and chest_count(chest, IDs.I.COAL) == Balance.MAIL_FUEL)
+	await barrier("full", clients, 40.0)
+	await barrier("cleared", clients, 40.0)
+	ok("хост: после двух выдач ящик и остаток пусты", int(mailbox["till"]) == 0 and mailbox.get("waiting", -1) == 0)
 	await barrier("done")
 	Game.farm.clear()
 	share_clear(["plan"])
@@ -75,7 +95,11 @@ func _skip(bars: Array) -> void:
 # ------------------------------------------------------------------ КЛИЕНТ
 
 func run_client(_i: int) -> void:
-	await barrier("in")
+	var loaded: bool = await wait_until(func() -> bool: return Game.net_world != null and Game.net_world.is_joined, LOAD_WAIT)
+	ok("клиент получил мир хоста", loaded)
+	if not loaded or not await barrier("in", -1, LOAD_WAIT):
+		finish()
+		return
 	await barrier("plan")
 	var plan = share_get("plan")
 	if not (plan is Dictionary) or not (plan as Dictionary).has("pad"):
@@ -125,8 +149,20 @@ func run_client(_i: int) -> void:
 	await _press_e()
 	var paid: bool = await wait_until(func() -> bool: return Profile.read_fish() == fish0 + 4 and pad.till == 0, WAIT)
 	ok("c0: E забирает рыбки в свой кошелёк", paid, "рыбок %d → %d, в ящике %d" % [fish0, Profile.read_fish(), pad.till])
-	Game.fish_in_scenario = false
 	await barrier("taken")
+	await barrier("full", -1, 40.0)
+	var full: bool = await wait_until(func() -> bool: return pad.till == Balance.MAIL_TILL and not pad.away, WAIT)
+	ok("c0: полный ящик виден в журнале по обычной сетевой записи", full
+			and String(FarmBoard._mail(pad)["rows"][0]["text"]).contains("ящик полон"))
+	await _press_e()
+	var refill: bool = await wait_until(func() -> bool:
+		return Profile.read_fish() == fish0 + 4 + Balance.MAIL_TILL and pad.till == 5, WAIT)
+	ok("c0: первый сбор освобождает ящик, оставшиеся пять сразу появляются", refill)
+	await _press_e()
+	ok("c0: остаток получен один раз", await wait_until(func() -> bool:
+		return Profile.read_fish() == fish0 + 4 + Balance.MAIL_TILL + 5 and pad.till == 0, WAIT))
+	Game.fish_in_scenario = false
+	await barrier("cleared")
 	clear_input()
 	await barrier("done")
 	finish()
