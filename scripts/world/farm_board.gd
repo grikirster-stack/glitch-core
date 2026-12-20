@@ -166,9 +166,14 @@ static func build(hero) -> Dictionary:
 	var trial_available: bool = Game.rivalry_available() and WormPets.is_local(hero)
 	var trial_on: bool = trial_available and Game.rivalry_enabled
 	if trial_on:
-		sections.push_front(_rivalry_badges(Game.rivalry, stall))
-		if Game.rivalry.practice.enabled:
-			sections.push_front(_rivalry_practice(Game.rivalry))
+		var trial: FarmRivalry = Game.rivalry
+		var wages: int = Farm.wages_on(WormPets.uid_of(hero), Game.day_number)
+		var budget: Dictionary = _rivalry_budget(trial, wages)
+		if not budget.is_empty():
+			sections.push_front(budget)
+		sections.push_front(_rivalry_badges(trial, stall, places))
+		if trial.practice.enabled:
+			sections.push_front(_rivalry_practice(trial))
 		sections.push_front(_rivalry_trial(places))
 	# Кто зовёт: строки «?». У строки появляется «where» — в какой стороне зовущий и как далеко
 	# (журнал дописывает это к тексту, row_text).
@@ -554,19 +559,44 @@ static func _rivalry_forecast(estimate: Dictionary) -> Dictionary:
 	return _info(Tr.s("Прогноз потока: %d очк. Больший улов сейчас не поднимет счёт: важны три смены.") % points)
 
 
-static func _rivalry_badges(trial: FarmRivalry, stall: Stall) -> Dictionary:
+## Баланс только двух подтверждённых источников. Обычная книга по-прежнему считает весь двор.
+static func _rivalry_budget(trial: FarmRivalry, wages: int) -> Dictionary:
+	var rows: Array = []
+	var today: Dictionary = trial.yard_now(wages)
+	var yesterday: Dictionary = trial.yard_last()
+	if not today.is_empty():
+		rows.append(_info(Tr.s("Сегодня: %s") % _rivalry_balance_text(today)))
+	if not yesterday.is_empty():
+		rows.append(_info(Tr.s("Вчера: %s") % _rivalry_balance_text(yesterday)))
+	if not trial.has_badge(FarmRivalry.BADGE_YARD_SURPLUS):
+		var shifts: int = trial.yard_shifts()
+		if shifts > 0:
+			rows.append(_info(Tr.s("Пруд и сад вместе: %d из %d смен с прибылью.") % [shifts, FarmRivalry.YARD_BADGE_SHIFTS]))
+	return {} if rows.is_empty() else {"title": Tr.s("РЫБКИ: ПРУД И САД"),
+			"note": Tr.s("только автоматика"), "rows": rows}
+
+
+static func _rivalry_balance_text(balance: Dictionary) -> String:
+	var left: int = int(balance["left"])
+	var signed: String = "+%d" % left if left > 0 else str(left).replace("-", "−")
+	return Tr.s("пруд %d, сад %d, зарплаты двора %d. После зарплат: %s.") \
+			% [balance["pond"], balance["garden"], balance["wages"], signed]
+
+
+static func _rivalry_badges(trial: FarmRivalry, stall: Stall, places: Array) -> Dictionary:
 	var rows: Array = [
 		_badge_row(trial, FarmRivalry.BADGE_FIRST_CATCH, Tr.s("Котик-рыбак — первый улов работника")),
 		_badge_row(trial, FarmRivalry.BADGE_SELF_FUNDED, Tr.s("Пруд кормит двор — три смены с прибылью")),
 		_badge_row(trial, FarmRivalry.BADGE_WORKING_AREA, Tr.s("Связанный двор — %d рабочих клеток") % FarmRivalry.BADGE_AREA_CELLS),
 		_badge_row(trial, FarmRivalry.BADGE_GARDEN_MARKET, Tr.s("Сад кормит лавку — котики собрали и продали урожай в двух сменах")),
+		_badge_row(trial, FarmRivalry.BADGE_YARD_SURPLUS, Tr.s("Пруд и сад вместе — две прибыльные смены с уловом и продажей")),
 	]
 	if stall != null:
-		_market_rows(rows, trial, stall)
+		_market_rows(rows, trial, stall, places)
 	return {"title": Tr.s("ЗНАЧКИ ДВОРА"), "note": "", "rows": rows}
 
 
-static func _market_rows(rows: Array, trial: FarmRivalry, stall: Stall) -> void:
+static func _market_rows(rows: Array, trial: FarmRivalry, stall: Stall, places: Array) -> void:
 	var earned: bool = trial.has_badge(FarmRivalry.BADGE_GARDEN_MARKET)
 	if not earned:
 		rows.append(_info(Tr.s("Сад → прилавок: подтверждено смен %d из %d.") \
@@ -578,9 +608,50 @@ static func _market_rows(rows: Array, trial: FarmRivalry, stall: Stall) -> void:
 	if int(trial.market_today.get("outside", 0)) > 0:
 		rows.append(_info(Tr.s("Заказ оплачен, но не весь урожай подтверждён. Ручной запас держи подальше от прилавка.")))
 	if not earned and sales == 0:
-		rows.append(_row(IDs.I.STALL, Tr.s("К прилавку"),
-				Tr.s("Поставь свой сундук рядом с корзиной и прилавком. Один котик может и собирать, и продавать."),
-				Mark.INFO, "", stall.cell))
+		rows.append(_row(IDs.I.STALL, Tr.s("К прилавку"), _market_advice(stall, places), Mark.INFO, "", stall.cell))
+
+
+## Эта подсказка смотрит на настоящую раскладку, но не меняет заказы, ходки или обычные зовы.
+static func _market_advice(stall: Stall, places: Array) -> String:
+	var found_basket: bool = false
+	var nearby: Array[WorkBasket] = []
+	for place in places:
+		if place is WorkBasket:
+			found_basket = true
+			if _cell_span(place.cell, stall.cell) <= Balance.WORK_CHEST_CELLS * 2:
+				nearby.append(place)
+	if not found_basket:
+		return Tr.s("Поставь корзину у плодовых деревьев недалеко от прилавка.")
+	if nearby.is_empty():
+		return Tr.s("Корзина слишком далеко. Поставь её ближе к прилавку.")
+	# Один просмотр сундуков со стороны прилавка. Сундуки с замочком уже исключены;
+	# расстояние до корзины проверяем по тому же квадрату, что и Workplace.chests_near.
+	var boxes: Array = Workplace.chests_near(stall.cell).filter(
+			func(chest: Chest) -> bool: return chest.stores_garden_crop(stall.owner_uid))
+	var shared_box: bool = false
+	var linked: Array[WorkBasket] = []
+	for basket in nearby:
+		if not boxes.any(func(chest: Chest) -> bool: return _cell_span(basket.cell, chest.cell) <= Balance.WORK_CHEST_CELLS):
+			continue
+		shared_box = true
+		if basket.linked_pail() != null:
+			linked.append(basket)
+	if not shared_box:
+		return Tr.s("Корзине и прилавку нужен один твой сундук без замочка.")
+	if linked.is_empty() or FishPail.zone_of(stall.cell, stall.owner_uid) == null:
+		return Tr.s("Корзина и прилавок должны быть в зоне копилки.")
+	for place in places:
+		var w: Workplace = place
+		if w.worker <= 0 or not w.joins_pool() or w._destroyed \
+				or _cell_span(w.cell, stall.cell) > Balance.WORKER_SWITCH_CELLS:
+			continue
+		if linked.any(func(basket: WorkBasket) -> bool: return _cell_span(w.cell, basket.cell) <= Balance.WORKER_SWITCH_CELLS):
+			return Tr.s("Один котик может и собирать, и продавать. Загляни в заказы прилавка.")
+	return Tr.s("Нужен рабочий котик рядом с корзиной и прилавком.")
+
+
+static func _cell_span(a: Vector2i, b: Vector2i) -> int:
+	return maxi(absi(a.x - b.x), absi(a.y - b.y))
 
 
 static func _badge_row(trial: FarmRivalry, mark: int, description: String) -> Dictionary:

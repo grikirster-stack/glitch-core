@@ -24920,10 +24920,6 @@ msgstr "O pedido foi pago, mas nem toda a colheita veio do ajudante. Guarde o qu
 msgid "К прилавку"
 msgstr "Até a barraca"
 
-#: scripts/world/farm_board.gd
-msgid "Поставь свой сундук рядом с корзиной и прилавком. Один котик может и собирать, и продавать."
-msgstr "Ponha seu baú perto da cesta e da barraca. Um só gatinho pode colher e vender."
-
 #: scripts/ui/journal_panel.gd
 msgid "Пушок ждёт примирения у Большого дерева."
 msgstr "O Fofinho espera na Grande Árvore para fazer as pazes."
@@ -24931,6 +24927,62 @@ msgstr "O Fofinho espera na Grande Árvore para fazer as pazes."
 #: scripts/ui/journal_panel.gd
 msgid "У Большого дерева уже можно бесплатно помириться с Пушком."
 msgstr "Já dá para fazer as pazes de graça com o Fofinho na Grande Árvore."
+
+#: scripts/world/farm_board.gd
+msgid "РЫБКИ: ПРУД И САД"
+msgstr "PEIXINHOS: LAGO E POMAR"
+
+#: scripts/world/farm_board.gd
+msgid "только автоматика"
+msgstr "só renda automática"
+
+#: scripts/world/farm_board.gd
+msgid "пруд %d, сад %d, зарплаты двора %d. После зарплат: %s."
+msgstr "lago %d, pomar %d, salários totais %d. Após pagar: %s."
+
+#: scripts/world/farm_board.gd
+msgid "Пруд и сад вместе — две прибыльные смены с уловом и продажей"
+msgstr "Lago e pomar em equipe: dois turnos com pesca, venda e lucro"
+
+#: scripts/world/farm_board.gd
+msgid "Пруд и сад вместе: %d из %d смен с прибылью."
+msgstr "Lago e pomar em equipe: %d de %d turnos com lucro."
+
+#: scripts/world/farm_board.gd
+msgid "Поставь корзину у плодовых деревьев недалеко от прилавка."
+msgstr "Ponha uma cesta junto às árvores frutíferas, perto da barraca."
+
+#: scripts/world/farm_board.gd
+msgid "Корзина слишком далеко. Поставь её ближе к прилавку."
+msgstr "A cesta está longe demais. Aproxime-a da barraca."
+
+#: scripts/world/farm_board.gd
+msgid "Корзине и прилавку нужен один твой сундук без замочка."
+msgstr "A cesta e a barraca precisam dividir um baú seu sem cadeado."
+
+#: scripts/world/farm_board.gd
+msgid "Корзина и прилавок должны быть в зоне копилки."
+msgstr "A cesta e a barraca precisam ficar ao alcance de um cofrinho."
+
+#: scripts/world/farm_board.gd
+msgid "Один котик может и собирать, и продавать. Загляни в заказы прилавка."
+msgstr "Um gatinho pode colher e vender. Veja os pedidos da barraca."
+
+#: scripts/world/farm_board.gd
+msgid "Нужен рабочий котик рядом с корзиной и прилавком."
+msgstr "Você precisa de um gatinho trabalhador perto da cesta e da barraca."
+
+#: scripts/ui/journal_panel.gd
+msgid "Ремонт не вернёт обмен: сегодня уже менялись."
+msgstr "Consertar não libera outra troca hoje."
+
+#: scripts/ui/journal_panel.gd
+msgid "Вернуть обмен за бревно"
+msgstr "Reabrir troca: 1 tronco"
+
+#: scripts/ui/journal_panel.gd
+msgid "Яблоко отложено. Забери за %d колоска без ремонта."
+msgstr "Sua maçã está guardada. Pegue por %d espigas sem consertar a placa."
 
 #: scripts/net/net_lapse.gd
 msgid "Пруд котика %s доступен только хозяину и его друзьям."

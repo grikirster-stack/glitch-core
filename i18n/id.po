@@ -24895,10 +24895,6 @@ msgstr "Pesanan sudah dibayar, tapi tidak semua hasil dipanen pekerja. Jauhkan h
 msgid "К прилавку"
 msgstr "Ke lapak"
 
-#: scripts/world/farm_board.gd
-msgid "Поставь свой сундук рядом с корзиной и прилавком. Один котик может и собирать, и продавать."
-msgstr "Letakkan petimu dekat keranjang dan lapak. Satu kucing bisa memanen sekaligus berjualan."
-
 #: scripts/ui/journal_panel.gd
 msgid "Пушок ждёт примирения у Большого дерева."
 msgstr "Bulu menunggu untuk berdamai di Pohon Besar."
@@ -24906,6 +24902,62 @@ msgstr "Bulu menunggu untuk berdamai di Pohon Besar."
 #: scripts/ui/journal_panel.gd
 msgid "У Большого дерева уже можно бесплатно помириться с Пушком."
 msgstr "Kamu sudah bisa berdamai dengan Bulu di Pohon Besar tanpa bayar."
+
+#: scripts/world/farm_board.gd
+msgid "РЫБКИ: ПРУД И САД"
+msgstr "IKAN: KOLAM DAN KEBUN"
+
+#: scripts/world/farm_board.gd
+msgid "только автоматика"
+msgstr "hanya pemasukan otomatis"
+
+#: scripts/world/farm_board.gd
+msgid "пруд %d, сад %d, зарплаты двора %d. После зарплат: %s."
+msgstr "kolam %d, kebun %d, semua upah %d. Setelah bayar upah: %s."
+
+#: scripts/world/farm_board.gd
+msgid "Пруд и сад вместе — две прибыльные смены с уловом и продажей"
+msgstr "Kolam dan kebun kompak — dua giliran untung dari tangkapan dan penjualan"
+
+#: scripts/world/farm_board.gd
+msgid "Пруд и сад вместе: %d из %d смен с прибылью."
+msgstr "Kolam dan kebun kompak: %d dari %d giliran untung."
+
+#: scripts/world/farm_board.gd
+msgid "Поставь корзину у плодовых деревьев недалеко от прилавка."
+msgstr "Taruh keranjang di dekat pohon buah yang tidak jauh dari lapak."
+
+#: scripts/world/farm_board.gd
+msgid "Корзина слишком далеко. Поставь её ближе к прилавку."
+msgstr "Keranjangnya terlalu jauh. Pindahkan lebih dekat ke lapak."
+
+#: scripts/world/farm_board.gd
+msgid "Корзине и прилавку нужен один твой сундук без замочка."
+msgstr "Keranjang dan lapak perlu berbagi satu petimu yang tidak terkunci."
+
+#: scripts/world/farm_board.gd
+msgid "Корзина и прилавок должны быть в зоне копилки."
+msgstr "Keranjang dan lapak harus berada dalam jangkauan celengan."
+
+#: scripts/world/farm_board.gd
+msgid "Один котик может и собирать, и продавать. Загляни в заказы прилавка."
+msgstr "Satu kucing bisa memanen dan menjual. Cek pesanan lapak."
+
+#: scripts/world/farm_board.gd
+msgid "Нужен рабочий котик рядом с корзиной и прилавком."
+msgstr "Kamu perlu kucing pekerja di dekat keranjang dan lapak."
+
+#: scripts/ui/journal_panel.gd
+msgid "Ремонт не вернёт обмен: сегодня уже менялись."
+msgstr "Memperbaikinya tidak membuka barter lagi hari ini."
+
+#: scripts/ui/journal_panel.gd
+msgid "Вернуть обмен за бревно"
+msgstr "Buka barter: 1 kayu"
+
+#: scripts/ui/journal_panel.gd
+msgid "Яблоко отложено. Забери за %d колоска без ремонта."
+msgstr "Apelmu disimpan. Ambil dengan %d gandum tanpa memperbaiki papan."
 
 #: scripts/net/net_lapse.gd
 msgid "Пруд котика %s доступен только хозяину и его друзьям."

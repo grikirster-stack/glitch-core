@@ -896,26 +896,7 @@ func _process(delta: float) -> void:
 	var t0: int = Time.get_ticks_usec()
 	stat_frames += 1
 	damage_flash = maxf(0.0, damage_flash - delta * 2.0)
-	var fading: bool = false
-	# Длинное оповещение, которое ещё не прочитано и не развёрнуто, ждёт своей очереди:
-	# его время не идёт. У развёрнутого убывает и «сколько ещё читать».
-	var feat: int = _note_featured()
-	var i: int = notes.size() - 1
-	while i >= 0:
-		var need: float = float(notes[i].get("need", 0.0))
-		if need > 0.0 and i != feat:
-			i -= 1
-			continue
-		if need > 0.0:
-			notes[i]["need"] = need - delta
-			if need - delta <= 0.0:
-				_note_serial += 1   # очередь сдвинулась: развёрнуто следующее
-		notes[i]["ttl"] = float(notes[i]["ttl"]) - delta
-		if float(notes[i]["ttl"]) <= 0.0:
-			notes.remove_at(i)
-		elif float(notes[i]["ttl"]) < 1.5:
-			fading = true
-		i -= 1
+	var fading: bool = _age_notes(delta)
 	# Скрытый HUD рисовать незачем; при показе Godot перерисует слои сам.
 	if not is_visible_in_tree():
 		stat_us += Time.get_ticks_usec() - t0
@@ -987,7 +968,8 @@ func under_end_screen() -> bool:
 
 func notify(text: String, color: Color, icon: int = 0) -> void:
 	text = device_words(text)
-	notes.append({"text": text, "color": color, "ttl": note_ttl(text), "icon": icon, "need": note_need(text)})
+	notes.append({"text": text, "color": color, "ttl": note_ttl(text), "icon": icon, "need": note_need(text),
+			"show": note_show(text), "on": false, "wait": 0.0})
 	while notes.size() > 6:
 		notes.remove_at(0)
 	_note_serial += 1
@@ -3839,6 +3821,7 @@ func _ensure_layout() -> void:
 	if sig != _lay_sig or _lay.is_empty():
 		_lay_sig = sig
 		_lay = _compute_layout()
+		_mark_notes_on()
 
 
 ## Сколько ячеек в инвентаре (#161). Героя ещё нет — 10, как у Inventory по умолчанию.
@@ -6616,6 +6599,8 @@ static func note_ttl(text: String) -> float:
 ## «возьми в лапу яблоко…» и «поставь корзину — следующий котик останется» игрок не видел
 ## (плейтест, декабрь 2026). Теперь длинные оповещения разворачиваются по очереди, старшее
 ## первым, и пока длинное ждёт своей очереди, его время не идёт.
+## Короткое оповещение, которому в ленте не хватило строки, тоже ждёт: его время не идёт, пока
+## оно не побыло на экране целиком столько, чтобы его прочли (note_show, _mark_notes_on).
 
 ## Оповещение длиннее стольких знаков в одну строку не влезает — ему нужна своя очередь.
 const NOTE_LONG: int = 56
@@ -6631,6 +6616,16 @@ const NOTE_READ_MAX: float = 7.0
 const NOTE_ROWS_FULL: int = 3
 ## Строк у каждого из остальных оповещений ленты: одна, хвост — «…».
 const NOTE_ROWS_REST: int = 1
+## Короткое оповещение должно побыть в ленте целиком не меньше стольких секунд: заметить строку
+## и прочесть пару слов. На телефоне в верхней полосе видно развёрнутое оповещение и одно-два
+## последних: короткие строки посередине пачки — ход цены у заказа почты, «+3 рыбки» и «Запись
+## легла.» на рассвете — исчезали через пять секунд, не показавшись, а строку прошлого нажатия E
+## следующее сгоняло через долю секунды (прогон почты харнессом, #908, декабрь 2026).
+const NOTE_SHOW_MIN: float = 1.5
+## Сколько секунд оповещение, которое лента ещё не дала прочесть, ждёт своей строки. Предел — на
+## полную ленту: оповещений в ней шесть, перед последним пять, и каждое развёрнуто не дольше
+## NOTE_READ_MAX. Дольше лента старое не копит.
+const NOTE_WAIT_MAX: float = 35.0
 
 
 ## Сколько секунд оповещению нужно побыть развёрнутым (0 — короткое, читается и строкой).
@@ -6640,6 +6635,15 @@ static func note_need(text: String) -> float:
 	return clampf(float(text.length()) / NOTE_READ_CPS, NOTE_READ_MIN, NOTE_READ_MAX)
 
 
+## Сколько секунд короткому оповещению нужно побыть в ленте целиком, чтобы его прочли: по той же
+## скорости чтения. Пока не побыло, а строки ему нет — его время не идёт. 0 — длинное: у него
+## своя очередь (note_need).
+static func note_show(text: String) -> float:
+	if text.length() > NOTE_LONG:
+		return 0.0
+	return clampf(float(text.length()) / NOTE_READ_CPS, NOTE_SHOW_MIN, NOTE_READ_MIN)
+
+
 ## Номер оповещения, которое сейчас развёрнуто: самое старое длинное, которое ещё не успели
 ## прочитать, иначе самое свежее. −1 — лента пуста.
 func _note_featured() -> int:
@@ -6647,6 +6651,84 @@ func _note_featured() -> int:
 		if float(notes[i].get("need", 0.0)) > 0.0:
 			return i
 	return notes.size() - 1
+
+
+## Кадр прошёл: время оповещений. true — какое-то гаснет (ленту рисуем каждый кадр).
+## Длинное оповещение, которое ещё не прочитано и не развёрнуто, ждёт своей очереди: его время
+## не идёт; у развёрнутого убывает и «сколько ещё читать». Не идёт оно и у короткого, которое
+## ещё не успели прочесть ("show"), пока лента показывает другие, — не дольше NOTE_WAIT_MAX.
+## Развёрнутое не ждёт никогда: за ним очередь.
+func _age_notes(delta: float) -> bool:
+	var fading: bool = false
+	var feat: int = _note_featured()
+	var feed_on: bool = not notes.is_empty() and _feed_on()
+	var i: int = notes.size() - 1
+	while i >= 0:
+		var need: float = float(notes[i].get("need", 0.0))
+		if need > 0.0 and i != feat:
+			i -= 1
+			continue
+		var owed: float = float(notes[i].get("show", 0.0))
+		if feed_on and owed > 0.0:
+			if bool(notes[i].get("on", false)):
+				notes[i]["show"] = owed - delta
+			elif i != feat:
+				var waited: float = float(notes[i].get("wait", 0.0)) + delta
+				notes[i]["wait"] = waited
+				if waited < NOTE_WAIT_MAX:
+					i -= 1
+					continue
+		if need > 0.0:
+			notes[i]["need"] = need - delta
+			if need - delta <= 0.0:
+				_note_serial += 1   # очередь сдвинулась: развёрнуто следующее
+		notes[i]["ttl"] = float(notes[i]["ttl"]) - delta
+		if float(notes[i]["ttl"]) <= 0.0:
+			notes.remove_at(i)
+		elif float(notes[i]["ttl"]) < 1.5:
+			fading = true
+		i -= 1
+	return fading
+
+
+## Лента сейчас на экране: HUD показан, экран итога её не закрыл, строкам нашлось место.
+## Раскладку сверяем тут же: оповещение, что пришло в этом кадре, уже разложено и помечено.
+## В редакторе карты HUD спрятан, ленту рисует панель редактора — там ждать нечего.
+func _feed_on() -> bool:
+	if not is_visible_in_tree() or under_end_screen():
+		return false
+	_ensure_layout()
+	return _lay.has("notes")
+
+
+## Раскладка пересчитана: у каждого оповещения — в ленте ли оно сейчас, и целиком ли ("on").
+## Строка, которой место досталось, а хвост ушёл за «…», не в счёт: её ещё не прочесть.
+## Запасная раскладка телефона (_place_touch_notes) номеров не пишет — там самые свежие, по
+## строке на каждое.
+func _mark_notes_on() -> void:
+	for note in notes:
+		if note.has("on"):
+			note["on"] = false
+	if not _lay.has("notes"):
+		return
+	var lines: Array = _lay.get("note_lines", [])
+	var src: Array = _lay.get("note_src", [])
+	var k: int = 0
+	while k < lines.size():
+		var ni: int = int(src[k]) if k < src.size() else notes.size() - 1 - k
+		# Строки одного оповещения идут подряд, снизу вверх.
+		var said: String = String(lines[k])
+		k += 1
+		while k < lines.size() and k < src.size() and int(src[k]) == ni:
+			said = String(lines[k]) + " " + said
+			k += 1
+		if ni >= 0 and ni < notes.size() and notes[ni].has("on"):
+			notes[ni]["on"] = _note_words(said) == _note_words(String(notes[ni]["text"]))
+
+
+## Слова текста через один пробел: так сравнивают строки ленты с оповещением (_wrap_text).
+static func _note_words(text: String) -> String:
+	return " ".join(text.split(" ", false))
 
 
 ## Строки ленты снизу вверх (свежие внизу): {"lines", "src" — номер оповещения у строки,

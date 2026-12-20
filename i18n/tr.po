@@ -24920,10 +24920,6 @@ msgstr "Sipariş ödendi ama ürünün hepsini çalışan toplamadı. Kendi topl
 msgid "К прилавку"
 msgstr "Tezgâha"
 
-#: scripts/world/farm_board.gd
-msgid "Поставь свой сундук рядом с корзиной и прилавком. Один котик может и собирать, и продавать."
-msgstr "Kendi sandığını sepetle tezgâhın yakınına koy. Bir kedi hem ürün toplayıp hem satabilir."
-
 #: scripts/ui/journal_panel.gd
 msgid "Пушок ждёт примирения у Большого дерева."
 msgstr "Pamuk barışmak için Büyük Ağaç’ta bekliyor."
@@ -24931,6 +24927,62 @@ msgstr "Pamuk barışmak için Büyük Ağaç’ta bekliyor."
 #: scripts/ui/journal_panel.gd
 msgid "У Большого дерева уже можно бесплатно помириться с Пушком."
 msgstr "Artık Büyük Ağaç’ta Pamuk’la ücretsiz barışabilirsin."
+
+#: scripts/world/farm_board.gd
+msgid "РЫБКИ: ПРУД И САД"
+msgstr "BALIK: GÖLET VE BAHÇE"
+
+#: scripts/world/farm_board.gd
+msgid "только автоматика"
+msgstr "yalnızca otomatik gelir"
+
+#: scripts/world/farm_board.gd
+msgid "пруд %d, сад %d, зарплаты двора %d. После зарплат: %s."
+msgstr "gölet %d, bahçe %d, toplam ücret %d. Ücretlerden sonra: %s."
+
+#: scripts/world/farm_board.gd
+msgid "Пруд и сад вместе — две прибыльные смены с уловом и продажей"
+msgstr "Gölet ve bahçe el ele — av ve satışla kâr eden iki vardiya"
+
+#: scripts/world/farm_board.gd
+msgid "Пруд и сад вместе: %d из %d смен с прибылью."
+msgstr "Gölet ve bahçe el ele: %d / %d kârlı vardiya."
+
+#: scripts/world/farm_board.gd
+msgid "Поставь корзину у плодовых деревьев недалеко от прилавка."
+msgstr "Tezgâhın yakınındaki meyve ağaçlarına bir sepet koy."
+
+#: scripts/world/farm_board.gd
+msgid "Корзина слишком далеко. Поставь её ближе к прилавку."
+msgstr "Sepet çok uzakta. Onu tezgâha yaklaştır."
+
+#: scripts/world/farm_board.gd
+msgid "Корзине и прилавку нужен один твой сундук без замочка."
+msgstr "Sepetle tezgâh, kilitsiz sandıklarından birini ortak kullanmalı."
+
+#: scripts/world/farm_board.gd
+msgid "Корзина и прилавок должны быть в зоне копилки."
+msgstr "Sepet de tezgâh da bir kumbaranın erişiminde olmalı."
+
+#: scripts/world/farm_board.gd
+msgid "Один котик может и собирать, и продавать. Загляни в заказы прилавка."
+msgstr "Bir kedicik hem toplayıp hem satabilir. Tezgâhın siparişlerine bak."
+
+#: scripts/world/farm_board.gd
+msgid "Нужен рабочий котик рядом с корзиной и прилавком."
+msgstr "Sepetle tezgâhın yakınında bir işçi kedicik gerekli."
+
+#: scripts/ui/journal_panel.gd
+msgid "Ремонт не вернёт обмен: сегодня уже менялись."
+msgstr "Onarmak bugün bir takas hakkı daha vermez."
+
+#: scripts/ui/journal_panel.gd
+msgid "Вернуть обмен за бревно"
+msgstr "Takası aç: 1 kütük"
+
+#: scripts/ui/journal_panel.gd
+msgid "Яблоко отложено. Забери за %d колоска без ремонта."
+msgstr "Elman ayrıldı. Tabelayı onarmadan %d başak verip alabilirsin."
 
 #: scripts/net/net_lapse.gd
 msgid "Пруд котика %s доступен только хозяину и его друзьям."

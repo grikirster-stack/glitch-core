@@ -173,6 +173,19 @@ static func ledger(uid: int, day: int) -> Dictionary:
 	return led
 
 
+## Только выплаченные зарплаты указанной смены; чтение не открывает новую смену книги.
+static func wages_on(uid: int, day: int) -> int:
+	if day < 0 or not Game.farm.has(uid):
+		return 0
+	var led: Dictionary = Game.farm[uid]["led"]
+	var offset: int = int(led["day"]) - day
+	if offset == 0:
+		return int(led["now"][LED_PAY])
+	if offset == 1:
+		return int(led["was"][LED_PAY])
+	return 0
+
+
 ## Записать в книгу (хост): key — «stall», «mail», «fish» (рыбки пришли), «pay» (ушли
 ## работникам) или «lost» (унесли тени). Отрицательное n убавляет запись — тень бросила
 ## рыбки. Ничьи постройки (uid < 0) книгу не ведут. Счёт на бумаге (Away: хозяйство работало,

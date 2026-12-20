@@ -429,8 +429,9 @@ func advance_clock(dt: float, skip_night: bool = false) -> void:
 			and is_instance_valid(local_player) and (yard_truce.upset or yard_truce.rested or yard_truce.traded):
 		yard_truce.next_shift()
 	if rivalry_active() and is_instance_valid(local_player):
-		# Закрываем прудовый зачёт до сигнала рассвета и его автосохранения.
-		rivalry.dawn(day_number, WormPets.uid_of(local_player), dawn_skipped)
+		# Обычная книга уже закрыла вчерашний день; сегодня работники ещё не брали плату.
+		var uid: int = WormPets.uid_of(local_player)
+		rivalry.dawn(day_number, uid, dawn_skipped, Farm.wages_on(uid, day_number - 1))
 	# Хроника мира закрывает прошлую смену раньше всех: автосохранение рассвета пишет её уже
 	# закрытой.
 	Chronicle.on_day(day_number)
