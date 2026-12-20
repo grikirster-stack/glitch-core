@@ -128,6 +128,9 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			"mp_budget_per_player": Balance.MP_BUDGET_PER_PLAYER, "elytra_ruin": Balance.ELYTRA_RUIN_CHANCE,
 			"blueprints": Balance.BLUEPRINT_ORDER, "black_box_crystals": Balance.BLACK_BOX_CRYSTALS,
 			"black_box_chance": Balance.BLACK_BOX_CHANCE, "hero_speed": Player.SPEED, "tile": World.TILE,
+			# Песок у лагеря (#1615): сколько клеток мир держит в SAND_NEAR_COLS колонках (перепись
+			# _census считает те же 200 колонок).
+			"sand_near_min": World.SAND_NEAR_MIN, "sand_near_cols": World.SAND_NEAR_COLS,
 			"fatigue": {"max": Balance.FATIGUE_MAX, "base": Balance.FATIGUE_BASE * Balance.PLAY_FATIGUE_K, "move": Balance.FATIGUE_MOVE * Balance.PLAY_FATIGUE_K,
 				"work": Balance.FATIGUE_WORK * Balance.PLAY_FATIGUE_K, "night_k": Balance.FATIGUE_NIGHT_K, "tired": Balance.FATIGUE_TIRED,
 				"exhausted": Balance.FATIGUE_EXHAUSTED, "bed_rate": Balance.SLEEP_BED_RATE,
