@@ -297,6 +297,25 @@ func note_has(part: String) -> bool:
 	return false
 
 
+## Строки ленты HUD по порядку: старая первой.
+func note_texts() -> Array:
+	var out: Array = []
+	for n in UI.hud.notes:
+		out.append(String(n.get("text", "")))
+	return out
+
+
+## Влезает ли строка в ленту развёрнутой, без «…»: три ряда на ПК (основной кегль, до 620 px) и на
+## телефоне (мелкий кегль, до HUD.TOP_NOTE_WIDE_MAX px; экран 1600 px при 250 % — 640 логических).
+## Развёрнута в ленте всегда одна строка (HUD._note_featured), остальные — в один ряд: что постройка
+## говорит по E длиннее трёх рядов, игрок до конца не прочтёт.
+func fits_feed(text: String) -> bool:
+	var hud: HUD = UI.hud
+	var pc: int = hud._wrap_text(text, UI.FONT["body"], 620.0, HUD.NOTE_ROWS_FULL + 1).size()
+	var phone: int = hud._wrap_text(text, UI.FONT["small"], minf(640.0 * HUD.TOP_NOTE_WIDE, HUD.TOP_NOTE_WIDE_MAX), 4).size()
+	return pc <= HUD.NOTE_ROWS_FULL and phone <= 3
+
+
 ## Поставить постройку kind в клетку c носиком d: клетка очищается, что стояло — снимается.
 func put_machine(kind: String, c: Vector2i, d: int) -> MachineBase:
 	if World.machines.has(c):

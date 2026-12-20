@@ -12421,23 +12421,10 @@ msgstr "mekar dan bersinar: %s"
 msgid "Почини камнем или хламом"
 msgstr "Perbaiki dengan batu atau rongsokan"
 
+#. заказ почты: кому (край или мир), что, сколько рыбок заплатят и куда класть
 #: scripts/machines/mail_pad.gd
-msgid " Возили недавно — платят меньше."
-msgstr " Baru dikirim — bayarannya lebih kecil."
-
-#: scripts/machines/mail_pad.gd
-msgid " Давно не возили — платят больше."
-msgstr " Lama tak dikirim — bayarannya lebih besar."
-
-#: scripts/machines/mail_pad.gd
-#: scripts/world/farm_board.gd
-msgid "%s (и ещё %d угля на старт)"
-msgstr "%s (ditambah %d batu bara untuk lepas landas)"
-
-#. заказ почты: кому (край или мир), что, сколько рыбок, куда класть и как менялась цена (с пробелом в начале или пусто)
-#: scripts/machines/mail_pad.gd
-msgid "%s нужно: %s — заплатят %s, %s.%s"
-msgstr "Pesanan untuk %s: %s — dibayar %s, %s.%s"
+msgid "%s нужно: %s — заплатят %s, %s."
+msgstr "Pesanan untuk %s: %s — dibayar %s, %s."
 
 #: scripts/machines/mail_pad.gd
 msgid "[E] — забрать рыбки из ящика: %d"
@@ -12450,6 +12437,14 @@ msgstr "[E] — pos: permintaan negeri lain"
 #: scripts/machines/mail_pad.gd
 msgid "[E] — ракета в пути, вернётся на рассвете"
 msgstr "[E] — roket sedang terbang, kembali saat fajar"
+
+#: scripts/machines/mail_pad.gd
+msgid "Возили недавно — платят меньше."
+msgstr "Baru dikirim — bayarannya lebih kecil."
+
+#: scripts/machines/mail_pad.gd
+msgid "Давно не возили — платят больше."
+msgstr "Lama tak dikirim — bayarannya lebih besar."
 
 #: scripts/machines/mail_pad.gd
 msgid "Зелье варят в котле: рецепт этого края уже найден."
@@ -12500,8 +12495,8 @@ msgid "Работает только одна твоя почтовая площ
 msgstr "Hanya satu landasan posmu yang bekerja — yang dipasang pertama. Yang ini tutup."
 
 #: scripts/machines/mail_pad.gd
-msgid "Ракета в пути — вернётся на рассвете с рыбками и письмом. Ракета улетает на рассвете и берёт из сундуков рядом заказанное и %d угля на старт."
-msgstr "Roket sedang terbang — kembali saat fajar dengan ikan dan surat. Roket berangkat saat fajar dan mengambil pesanan serta %d batu bara untuk lepas landas dari peti di dekatnya."
+msgid "Ракета в пути — вернётся на рассвете с рыбками и письмом."
+msgstr "Roket sedang terbang — kembali saat fajar dengan ikan dan surat."
 
 #: scripts/machines/mail_pad.gd
 msgid "Ракета не улетела: на старт нужно %d угля в сундуке у площадки."
@@ -12514,6 +12509,10 @@ msgstr "Roket berangkat saat fajar dan mengambil pesanan serta %d batu bara untu
 #: scripts/machines/mail_pad.gd
 msgid "Ракета улетела: %s. Вернётся на рассвете с рыбками."
 msgstr "Roket terbang: %s. Kembali saat fajar dengan ikan."
+
+#: scripts/machines/mail_pad.gd
+msgid "Ракете на старт нужно ещё %d угля."
+msgstr "Roket butuh tambahan %d batu bara untuk lepas landas."
 
 #: scripts/machines/mail_pad.gd
 msgid "Это настоящий мир: посылку получит его сосед — %s."
@@ -22194,6 +22193,10 @@ msgstr " — cukup untuk pekerja selama %s"
 #: scripts/world/farm_board.gd
 msgid "%d из %d"
 msgstr "%d dari %d"
+
+#: scripts/world/farm_board.gd
+msgid "%s (и ещё %d угля на старт)"
+msgstr "%s (ditambah %d batu bara untuk lepas landas)"
 
 #: scripts/world/farm_board.gd
 msgid "%s · червь"
