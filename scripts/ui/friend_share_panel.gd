@@ -234,7 +234,10 @@ func _show(payload: Dictionary) -> bool:
 	_accept.disabled = _payload.is_empty()
 	_picture.visible = not _payload.is_empty()
 	if _payload.is_empty():
-		_note.text = tr("Версия копии новее игры.") if payload.get("new_version", false) else tr("Копию не прочитать.")
+		if _sending:
+			_note.text = tr("Пока нечего отправить.")
+		else:
+			_note.text = tr("Версия копии новее игры.") if payload.get("new_version", false) else tr("Копию не прочитать.")
 		return false
 	var kind: String = _payload["kind"]
 	# Своё отправляют без «друга»: «Схема · Блоков: 6», а не «Схема друга».

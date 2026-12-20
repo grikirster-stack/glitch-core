@@ -16246,6 +16246,10 @@ msgid "Пока нет принятых нашивок."
 msgstr "Henüz arkadaşlarından arma almadın."
 
 #: scripts/ui/friend_share_panel.gd
+msgid "Пока нечего отправить."
+msgstr "Henüz paylaşacak bir şey yok."
+
+#: scripts/ui/friend_share_panel.gd
 msgid "Посмотреть"
 msgstr "Önizle"
 
@@ -19897,6 +19901,10 @@ msgstr "Rastgele"
 #: scripts/ui/main_menu.gd
 msgid "Случайный вид котика из того, что уже есть"
 msgstr "Sende olanlardan rastgele bir kedi görünüşü"
+
+#: scripts/ui/main_menu.gd
+msgid "Сначала вышей рисунок — потом им можно поделиться."
+msgstr "Önce bir resim işle, sonra paylaşabilirsin."
 
 #: scripts/ui/main_menu.gd
 msgid "Создать"

@@ -16246,6 +16246,10 @@ msgid "Пока нет принятых нашивок."
 msgstr "No patches from friends yet."
 
 #: scripts/ui/friend_share_panel.gd
+msgid "Пока нечего отправить."
+msgstr "Nothing to share yet."
+
+#: scripts/ui/friend_share_panel.gd
 msgid "Посмотреть"
 msgstr "Preview"
 
@@ -19897,6 +19901,10 @@ msgstr "Random"
 #: scripts/ui/main_menu.gd
 msgid "Случайный вид котика из того, что уже есть"
 msgstr "A random kitty look from what you already have"
+
+#: scripts/ui/main_menu.gd
+msgid "Сначала вышей рисунок — потом им можно поделиться."
+msgstr "Stitch a picture first, then you can share it."
 
 #: scripts/ui/main_menu.gd
 msgid "Создать"

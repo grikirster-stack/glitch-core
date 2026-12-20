@@ -3889,7 +3889,13 @@ func _share_map_copy() -> void:
 
 
 func _share_patch_copy() -> void:
-	_friend_panel().open_send(FriendShare.patch(atelier_editor.chest_now()))
+	var copy: Dictionary = FriendShare.patch(atelier_editor.chest_now())
+	if copy.is_empty():
+		# Холст пустой: окну нечего показать, а «Копию не прочитать» ребёнку непонятно.
+		atelier_editor.last_note = tr("Сначала вышей рисунок — потом им можно поделиться.")
+		refresh_atelier()
+		return
+	_friend_panel().open_send(copy)
 
 
 func _friend_patch_drafts() -> void:

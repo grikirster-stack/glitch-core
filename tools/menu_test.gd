@@ -1665,6 +1665,14 @@ class Runner extends Node:
 				and menu.atelier_buy_button.text == "Катушка — 10 рыбок (есть 0)" and menu.atelier_clear_button.disabled
 				and menu.atelier_note_label.text.contains("за задания"),
 				"%s · %s · %s" % [menu.atelier_threads_label.text, menu.atelier_buy_button.text, menu.atelier_note_label.text])
+		# «Поделиться» пустым холстом: окно не открывается, ателье говорит, что сначала вышить.
+		menu._share_patch_copy()
+		_ok("«Поделиться» пустой нашивкой — без окна, сказано: сначала вышей",
+				menu.get_children().filter(_friend_open).is_empty()
+				and menu.atelier_note_label.text == "Сначала вышей рисунок — потом им можно поделиться.",
+				menu.atelier_note_label.text)
+		ed.last_note = ""
+		menu.refresh_atelier()
 		# Вышить клетку: выбранный цвет, нитка ушла, котик в превью носит рисунок.
 		ed.press(ed.swatch_rect(4).get_center())
 		ed.press(ed.cell_rect(0).get_center())

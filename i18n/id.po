@@ -16229,6 +16229,10 @@ msgid "Пока нет принятых нашивок."
 msgstr "Belum ada emblem dari teman."
 
 #: scripts/ui/friend_share_panel.gd
+msgid "Пока нечего отправить."
+msgstr "Belum ada yang bisa dibagikan."
+
+#: scripts/ui/friend_share_panel.gd
 msgid "Посмотреть"
 msgstr "Pratinjau"
 
@@ -19878,6 +19882,10 @@ msgstr "Acak"
 #: scripts/ui/main_menu.gd
 msgid "Случайный вид котика из того, что уже есть"
 msgstr "Rupa kucing acak dari yang sudah kamu punya"
+
+#: scripts/ui/main_menu.gd
+msgid "Сначала вышей рисунок — потом им можно поделиться."
+msgstr "Sulam gambar dulu, lalu kamu bisa membagikannya."
 
 #: scripts/ui/main_menu.gd
 msgid "Создать"
