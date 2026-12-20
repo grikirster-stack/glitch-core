@@ -25004,6 +25004,18 @@ msgid "Вражда с %s со следующего рассвета"
 msgstr "Mulai duel dengan %s saat fajar"
 
 #: scripts/world/farm_board.gd
+msgid "%s: %d очк. за смену, у тебя смен ещё не было"
+msgstr "%s: %d poin per giliran, kamu belum menyelesaikan giliran"
+
+#: scripts/world/farm_board.gd
+msgid "%s: %d очк. за смену, у тебя %d"
+msgstr "%s: %d poin per giliran, kamu: %d"
+
+#: scripts/world/farm_board.gd
+msgid "Пока соперник сильнее. Можно отказаться или сначала подтянуть своё хозяйство."
+msgstr "Untuk sekarang lawanmu lebih kuat. Kamu bisa menolak atau memperkuat kebunmu dulu."
+
+#: scripts/world/farm_board.gd
 msgid "Вызвать"
 msgstr "Tantang"
 

@@ -356,6 +356,115 @@ func _round_journal(journal: JournalPanel, uid: int) -> void:
 	Game.fair.restore(saved)
 
 
+## Честный вызов (#1516): у «Вызвать» и «Принять» видно, сколько соперник приносит за смену и
+## сколько ты. Раньше Снежка можно было вызвать в первый же день, без своего хозяйства, — и
+## проиграть наверняка, 0 очков против 15–18 за смену.
+func _challenge_journal(journal: JournalPanel) -> void:
+	var saved: Dictionary = Game.fair.save_state()
+	var own: int = Game.fair.view(player)["id"]
+	_challenge_fixture(saved, own, [])
+	var snow: String = Tr.s("Снежок")
+	ok("у вызова — сколько соперник приносит за смену, у новичка смен ещё не было",
+			_action_text(Fair.Act.INVITE, Fair.ANGLER) == Tr.s("%s: %d очк. за смену, у тебя смен ещё не было") % [snow, 17],
+			_action_text(Fair.Act.INVITE, Fair.ANGLER))
+	ok("у соперника без сыгранной смены — только имя", _action_text(Fair.Act.INVITE, Fair.MERCHANT) == Tr.s("Ириска"),
+			_action_text(Fair.Act.INVITE, Fair.MERCHANT))
+	_challenge_fixture(saved, own, [6, 9])
+	ok("со своими сменами — оба числа", _action_text(Fair.Act.INVITE, Fair.ANGLER)
+			== Tr.s("%s: %d очк. за смену, у тебя %d") % [snow, 17, 8], _action_text(Fair.Act.INVITE, Fair.ANGLER))
+	var missing: PackedStringArray = _phone_actions(journal, Fair.Act.INVITE, Fair.ANGLER)
+	ok("строка вызова с числами целиком видна на телефоне при 150 %: шесть языков, два положения",
+			missing.is_empty(), ", ".join(missing))
+	ok("соперник сильнее — перед «Принять» числа и совет", _act(Fair.Act.INVITE, Fair.ANGLER)
+			and _board_has(Tr.s("%s: %d очк. за смену, у тебя %d") % [snow, 17, 8])
+			and _board_has("Пока соперник сильнее.") and _action_text(Fair.Act.ACCEPT, Fair.ANGLER) != "")
+	missing = _phone_hints(journal, func() -> Array:
+		return [Tr.s("%s: %d очк. за смену, у тебя %d") % [Tr.s("Снежок"), 17, 8],
+				Tr.s("Пока соперник сильнее. Можно отказаться или сначала подтянуть своё хозяйство.")])
+	ok("числа и совет перед «Принять» помещаются на телефоне при 150 % на шести языках", missing.is_empty(), ", ".join(missing))
+	ok("отказ: вражды нет, новый вызов — со следующей смены", _act(Fair.Act.PEACE, Fair.ANGLER)
+			and _action_text(Fair.Act.INVITE, Fair.ANGLER) == "" and Game.fair.view(player)["phase"] == Fair.Phase.FREE)
+	_challenge_fixture(saved, own, [21, 24])
+	ok("сильнее ты — числа есть, совета нет", _act(Fair.Act.INVITE, Fair.ANGLER)
+			and _board_has(Tr.s("%s: %d очк. за смену, у тебя %d") % [snow, 17, 23]) and not _board_has("Пока соперник сильнее."))
+	saved["day"] = Game.day_number
+	Game.fair.restore(saved)
+
+
+## Ярмарка из сохранения saved: у Снежка две сыгранные смены (15 и 18), у Ириски ни одной, у героя
+## — history. Все свободны, вызовов этой смены не было.
+func _challenge_fixture(saved: Dictionary, own: int, history: Array) -> void:
+	var fixture: Dictionary = saved.duplicate(true)
+	fixture["invited"] = []
+	fixture["day"] = Game.day_number
+	for yard in fixture["yards"]:
+		var id: int = yard["id"]
+		yard["history"] = [15, 18] if id == Fair.ANGLER else history.duplicate() if id == own else []
+		yard["cash"] = [0, 0, 0, 0]
+		yard["phase"] = Fair.Phase.FREE
+		yard["target"] = 0
+		yard["result"] = Fair.Result.NONE
+	Game.fair.restore(fixture)
+
+
+## Текст строки-кнопки доски с действием act и целью target; "" — такой кнопки нет.
+func _action_text(act: int, target: int) -> String:
+	for section in FarmBoard.build(player)["sections"]:
+		for row in section["rows"]:
+			var action: Dictionary = row.get("action", {})
+			if int(action.get("act", -1)) == act and int(action.get("target", -1)) == target:
+				return String(row["text"])
+	return ""
+
+
+## Строка-кнопка доски целиком видна на телефоне при 150 %: шесть языков, лёжа и стоя. Под
+## именем у неё не больше трёх строк (JournalPanel._layout) — длиннее не поместится.
+func _phone_actions(journal: JournalPanel, act: int, target: int) -> PackedStringArray:
+	var previous_language: String = Tr.language()
+	var previous_touch: bool = UI.touch_on
+	var previous_canvas: Vector2 = UI.force_canvas
+	var previous_scale: float = UI.ui_scale
+	var previous_page: String = journal.page
+	var failures: PackedStringArray = []
+	UI.touch_on = true
+	journal.open()
+	journal.show_page(JournalPanel.PAGE_FARM)
+	for screen in [Vector2(1600, 720), Vector2(720, 1600)]:
+		UI.force_canvas = screen
+		UI.ui_scale = 1.5
+		for language in Tr.languages():
+			Tr.set_language(language, false)
+			journal.refresh_board()
+			if not _action_fits(journal, act, target):
+				failures.append("%s, %s" % [str(screen), language])
+	Tr.set_language(previous_language, false)
+	UI.touch_on = previous_touch
+	UI.force_canvas = previous_canvas
+	UI.ui_scale = previous_scale
+	journal.show_page(previous_page)
+	journal.close()
+	return failures
+
+
+func _action_fits(journal: JournalPanel, act: int, target: int) -> bool:
+	journal.farm_scroll = 0
+	journal.farm_placed()
+	for scroll in range(journal.farm_max_scroll() + 1):
+		journal.farm_scroll = scroll
+		for placed in journal.farm_placed():
+			var line: Dictionary = journal._farm_lines[placed["i"]]
+			if line["kind"] != "row":
+				continue
+			var action: Dictionary = line["row"].get("action", {})
+			if int(action.get("act", -1)) != act or int(action.get("target", -1)) != target:
+				continue
+			var rect: Rect2 = placed["rect"]
+			var need: int = 0 if int(line["lines"]) <= 0 else journal._wrap_lines(FarmBoard.row_text(line["row"]),
+					rect.size.x - JournalPanel.FARM_TEXT_X - 4.0)
+			return need <= 3 and journal._block("rows").grow(0.5).encloses(rect)
+	return false
+
+
 func _hint_fits(journal: JournalPanel, plan: String) -> bool:
 	journal.farm_scroll = 0
 	journal.farm_placed()
@@ -476,6 +585,7 @@ func run() -> void:
 			and Game.fair.view(player)["result"] == Fair.Result.NONE)
 	_rank_journal(journal, uid)
 	_round_journal(journal, uid)
+	_challenge_journal(journal)
 	var corrupt := Fair.new()
 	corrupt.restore({"yards": [1, 2, 3], "day": Game.day_number, "stock": 1.0, "apples": 0, "shipment": 0})
 	ok("испорченные данные не зачисляют игрока", corrupt.view(player).is_empty())
