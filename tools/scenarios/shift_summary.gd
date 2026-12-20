@@ -27,6 +27,7 @@ func run() -> void:
 	_quiet()
 	_busy()
 	_record()
+	_raid_ledger()
 	_gone()
 	await _mail_short()
 	_english()
@@ -174,6 +175,39 @@ func _record() -> void:
 	_dawn()
 	ok("пустая смена молчит и рекорд не трогает", Farm.best(_uid) == 11 and not note_has("Хозяйство")
 			and not note_has("екорд"), _notes())
+
+
+func _raid_ledger() -> void:
+	Farm.note(_uid, "stall", 10)
+	Farm.note(_uid, "pay", 2)
+	Farm.note(_uid, "lost", 2)
+	Farm.note_raid(_uid, 3)
+	Farm.note(_uid, "lost", -1)
+	var led: Dictionary = Farm.ledger(_uid, Game.day_number)
+	ok("возврат от тени не отменяет потерю от налёта",
+			int(led["now"][Farm.LED_LOST]) == 1 and int(led["raid_now"]) == 3 and Farm.led_net(led, "now") == 4)
+	var packed: PackedByteArray = Farm.led_bytes(led)
+	var remote: Dictionary = Farm.led_from(packed)
+	ok("книга по сети прежней длины; в ней сумма потерь, без двойного списания", packed.size() == 22
+			and int(remote["now"][Farm.LED_LOST]) == 4 and Farm.led_net(remote, "now") == 4
+			and FarmBoard.led_line(remote, "now") == FarmBoard.led_line(led, "now")
+			and FarmBoard.led_line(remote, "now").contains("потери в копилках −4"))
+	var saved: Dictionary = Farm.clean(Farm.state(_uid).duplicate(true))
+	var legacy: Dictionary = led.duplicate(true)
+	legacy.erase("raid_now")
+	legacy.erase("raid_was")
+	var old: Dictionary = Farm.clean({"led": legacy})["led"]
+	ok("обе причины остаются в сейве, старая книга читается без новых граф",
+			saved["led"] == led and int(old["raid_now"]) == 0 and int(old["raid_was"]) == 0
+			and old["now"] == legacy["now"])
+	_dawn()
+	led = Farm.ledger(_uid, Game.day_number)
+	remote = Farm.led_from(Farm.led_bytes(led))
+	ok("на рассвете причины раздельны, общий итог +4, вчерашняя запись не теряется",
+			note_has(_farm_line("+4 рыбки — прилавок 10, работникам −2, тени унесли 1, налёт −3."))
+			and int(led["raid_now"]) == 0 and int(led["raid_was"]) == 3 and Farm.led_net(remote, "was") == 4, _notes())
+	var raid_only: String = Tr.shown(Farm.shift_line(42, {"was": Farm.led_fresh()["was"], "net": -3, "raid": 3}))
+	ok("даже без работы видно, куда делись рыбки", raid_only == "Хозяйство за день 42: −3 рыбки — налёт −3.", raid_only)
 
 
 ## Покупатели ушли без покупки — причина недобора: сколько их и чего ждали, дороже первым.

@@ -22289,8 +22289,8 @@ msgid " · зарплата −%d"
 msgstr " · ücret −%d"
 
 #: scripts/world/farm_board.gd
-msgid " · тени −%d"
-msgstr " · gölgeler −%d"
+msgid " · потери в копилках −%d"
+msgstr " · kumbaralardaki kayıp −%d"
 
 #: scripts/world/farm_board.gd
 msgid " — берёт из сундука"
@@ -25258,8 +25258,8 @@ msgid "Налёты включатся после сыгранного расс�
 msgstr "Baskınlar, atlanmayan bir sonraki şafakta açılır."
 
 #: scripts/world/farm_board.gd
-msgid "Налёты включены. Оплаченный сторож защищает копилку."
-msgstr "Baskınlar açık. Ücreti ödenen bekçi kumbaranı korur."
+msgid "Запрет действует сразу и не завершает дуэль. Оплаченный сторож защищает копилку."
+msgstr "Baskınları kapatmak hemen etkili olur ve düelloyu bitirmez. Ücreti ödenmiş nöbetçi kumbarayı korur."
 
 #: scripts/world/farm_board.gd
 msgid "Отклонить"
@@ -25325,3 +25325,7 @@ msgstr "Rekabet · %s · tur şafakta başlar"
 #: scripts/world/farm_board.gd
 msgid "Ориентир появится после первой сыгранной смены соперника."
 msgstr "Rakibin ilk vardiyasını tamamladığında hedef belli olacak."
+
+#: scripts/world/farm.gd
+msgid "налёт −%d"
+msgstr "baskın −%d"

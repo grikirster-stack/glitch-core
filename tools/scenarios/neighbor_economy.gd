@@ -28,6 +28,7 @@ func run() -> void:
 		player.global_position = World.spawn_point
 		print("ДВОРЫ ", WorldPack.title(), " · сид ", World.world_seed, " · секунд в смене ", Game.cycle_seconds())
 		break
+	_market_budget()
 	Game.rivalry_pilot = false
 	if not Game.fair.command(player, Fair.Act.JOIN)["ok"]:
 		ok("для соседей нашлось место", false)
@@ -102,6 +103,24 @@ func run() -> void:
 	ok("оба соседа набирают очки за работу", scores[0] > 0 and scores[1] > 0)
 	_mail_limit()
 	finish()
+
+
+func _market_budget() -> void:
+	var fruit: int = Biomes.local_item(World.biome, IDs.I.APPLE)
+	var plan_seed: int = 17
+	var fruit_order: Array = [fruit, 5, 1]
+	var full: Dictionary = {fruit: 15}
+	var high: Array = Farm.make_plan(plan_seed, 4, World.biome, full)
+	ok("четыре звезды: два покупателя берут плоды с полной полки по обычной цене",
+			high.size() == 4 and high.count(fruit_order) == 2, str(high))
+	ok("другие покупатели по-прежнему спрашивают дорогие товары",
+			high.filter(func(order: Array) -> bool: return order[2] == 2).size() == 2)
+	var scarce: Array = Farm.make_plan(plan_seed, 4, World.biome, {fruit: 5})
+	ok("запас на один заказ не обещают второму покупателю", scarce.count(fruit_order) == 1)
+	ok("прилавок только планирует — товар остаётся в сундуке", full[fruit] == 15)
+	var mixed: Array = Farm.make_plan(plan_seed, 4, World.biome, {fruit: 15, IDs.I.COPPER_INGOT: 12})
+	ok("полная полка подороже выигрывает у дешёвой, но не выходит за бюджет",
+			mixed.count(fruit_order) == 1 and mixed.has([IDs.I.COPPER_INGOT, 4, 2]), str(mixed))
 
 
 func _mail_limit() -> void:

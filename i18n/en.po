@@ -22289,8 +22289,8 @@ msgid " · зарплата −%d"
 msgstr " · wages −%d"
 
 #: scripts/world/farm_board.gd
-msgid " · тени −%d"
-msgstr " · shadows −%d"
+msgid " · потери в копилках −%d"
+msgstr " · bank losses −%d"
 
 #: scripts/world/farm_board.gd
 msgid " — берёт из сундука"
@@ -25258,8 +25258,8 @@ msgid "Налёты включатся после сыгранного расс�
 msgstr "Raids go live at the next dawn that isn’t skipped."
 
 #: scripts/world/farm_board.gd
-msgid "Налёты включены. Оплаченный сторож защищает копилку."
-msgstr "Raids are on. A paid guard protects your bank."
+msgid "Запрет действует сразу и не завершает дуэль. Оплаченный сторож защищает копилку."
+msgstr "Turning raids off takes effect right away and won’t end the duel. A paid guard protects your bank."
 
 #: scripts/world/farm_board.gd
 msgid "Отклонить"
@@ -25325,3 +25325,7 @@ msgstr "Rivalry · %s · round starts at dawn"
 #: scripts/world/farm_board.gd
 msgid "Ориентир появится после первой сыгранной смены соперника."
 msgstr "A target will appear after your rival completes their first shift."
+
+#: scripts/world/farm.gd
+msgid "налёт −%d"
+msgstr "raid −%d"

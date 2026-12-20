@@ -78,7 +78,7 @@ func _steal() -> void:
 	ok("тень ночью идёт к копилке с рыбками", shade.target_machine == pail and shade._is_prey(pail))
 	var one: bool = await wait_until(func() -> bool: return shade.loot_fish == 1, 3.0)
 	ok("тень вытащила рыбку: в копилке на одну меньше, запись в книге — «тени»", one and pail.fish == 9 and _lost() == 1
-			and FarmBoard.led_line(Farm.ledger_of(player), "now").contains("тени −1"),
+			and FarmBoard.led_line(Farm.ledger_of(player), "now").contains("потери в копилках −1"),
 			FarmBoard.led_line(Farm.ledger_of(player), "now"))
 	ok("хозяину сказано, как её прогнать", note_has("Тень таскает рыбки из копилки") and note_has("сторожа"))
 	ok("пакет сети несёт «тень с добычей»", (int(shade.net_row()["flags"]) & NetCodec.PHF_LOOT) != 0)
@@ -254,7 +254,7 @@ func _morning() -> void:
 	ok("утром хозяину сказано, сколько унесли и что поставить", told and note_has(FishPail.fishes(Balance.PAIL_NIGHT_LOSS))
 			and note_has("пост сторожа") and pail.robbed == 0)
 	ok("вчерашняя кража — в книге прошлой смены", FarmBoard.led_line(Farm.ledger_of(player), "was").contains(
-			"тени −%d" % Balance.PAIL_NIGHT_LOSS), FarmBoard.led_line(Farm.ledger_of(player), "was"))
+			"потери в копилках −%d" % Balance.PAIL_NIGHT_LOSS), FarmBoard.led_line(Farm.ledger_of(player), "was"))
 	Game.day_number = day
 
 

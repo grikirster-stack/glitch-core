@@ -295,7 +295,7 @@ static func _active(list: Array, spare: int, nobody: int):
 
 # ------------------------------------------------------------------ ИТОГ
 
-## «+9 рыбок: прилавок 4, рыбалка 5 · зарплата −2 · тени −1» по части книги ("now" — эта смена,
+## «+9 рыбок: прилавок 4, рыбалка 5 · зарплата −2 · потери в копилках −1» по части книги ("now" — эта смена,
 ## "was" — прошлая).
 static func led_line(led: Dictionary, part: String) -> String:
 	var a: Array = led.get(part, Farm.led_fresh()["now"])
@@ -310,8 +310,9 @@ static func led_line(led: Dictionary, part: String) -> String:
 		out = "+%s: %s" % [FishPail.fishes(income), ", ".join(from)]
 	if int(a[Farm.LED_PAY]) > 0:
 		out += Tr.s(" · зарплата −%d") % int(a[Farm.LED_PAY])
-	if a.size() > Farm.LED_LOST and int(a[Farm.LED_LOST]) > 0:
-		out += Tr.s(" · тени −%d") % int(a[Farm.LED_LOST])
+	var losses: int = Farm.led_losses(led, part)
+	if losses > 0:
+		out += Tr.s(" · потери в копилках −%d") % losses
 	return out
 
 
@@ -482,7 +483,9 @@ static func _fair_raid_option(mode: int) -> Dictionary:
 		Fair.RaidMode.QUEUED:
 			return _action(Tr.s("Отменить"), Tr.s("Налёты включатся после сыгранного рассвета."), Fair.Act.RAID_MODE, 0)
 		Fair.RaidMode.ON:
-			return _action(Tr.s("Запретить налёты"), Tr.s("Налёты включены. Оплаченный сторож защищает копилку."), Fair.Act.RAID_MODE, 0)
+			return _action(Tr.s("Запретить налёты"),
+					Tr.s("Запрет действует сразу и не завершает дуэль. Оплаченный сторож защищает копилку."),
+					Fair.Act.RAID_MODE, 0)
 	return _action(Tr.s("Разрешить налёты"),
 			Tr.s("Сейчас выключены. По согласию обеих сторон: до %d рыбок ночью, пока хозяина нет.") % Fair.RAID_MAX,
 			Fair.Act.RAID_MODE, 1)

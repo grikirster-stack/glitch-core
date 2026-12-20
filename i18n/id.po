@@ -22268,8 +22268,8 @@ msgid " · зарплата −%d"
 msgstr " · upah −%d"
 
 #: scripts/world/farm_board.gd
-msgid " · тени −%d"
-msgstr " · bayangan −%d"
+msgid " · потери в копилках −%d"
+msgstr " · kehilangan dari celengan −%d"
 
 #: scripts/world/farm_board.gd
 msgid " — берёт из сундука"
@@ -25233,8 +25233,8 @@ msgid "Налёты включатся после сыгранного расс�
 msgstr "Serbuan aktif saat fajar berikutnya yang tidak dilewati."
 
 #: scripts/world/farm_board.gd
-msgid "Налёты включены. Оплаченный сторож защищает копилку."
-msgstr "Serbuan aktif. Penjaga yang sudah dibayar melindungi celenganmu."
+msgid "Запрет действует сразу и не завершает дуэль. Оплаченный сторож защищает копилку."
+msgstr "Menonaktifkan penjarahan langsung berlaku tanpa mengakhiri duel. Penjaga berbayar melindungi celengan."
 
 #: scripts/world/farm_board.gd
 msgid "Отклонить"
@@ -25300,3 +25300,7 @@ msgstr "Persaingan · %s · ronde dimulai saat fajar"
 #: scripts/world/farm_board.gd
 msgid "Ориентир появится после первой сыгранной смены соперника."
 msgstr "Target muncul setelah lawanmu menyelesaikan giliran pertamanya."
+
+#: scripts/world/farm.gd
+msgid "налёт −%d"
+msgstr "penjarahan −%d"
