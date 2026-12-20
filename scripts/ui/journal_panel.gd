@@ -1855,14 +1855,18 @@ func bird_album_lines(id: int) -> Array:
 
 
 ## Книга рецептов в карточках котла и зелий краёв (RecipeAlbum, ADR-029 § 11 и § 14): заголовок со
-## счётом, полоска всех краёв — где котик уже сварил зелье по рецепту мира — и где ещё
-## нет. Пусто — это другая вещь или герой её ещё не находил.
+## счётом, полоска всех краёв — где котик уже сварил зелье по рецепту мира, — рецепты этих краёв
+## (три дара, Cauldron.book_lines) и где ещё не варил. Пусто — это другая вещь или герой её ещё не
+## находил.
 func recipe_album_lines(id: int) -> Array:
 	var out: Array = []
 	if (id != IDs.I.CAULDRON and not Brew.is_potion(id)) or not find_seen(id):
 		return out
 	out.append([RecipeAlbum.title(), C_HEAD, true])
 	out.append(["", Color.WHITE, false, ROW_RECIPES])
+	# Рецепты краёв из книги — три дара каждого (#908): дома рецепт Снега не вспомнить без котла.
+	for line in Cauldron.book_lines(RecipeAlbum.mask()):
+		out.append([String(line), C_HOWTO, false])
 	if RecipeAlbum.full():
 		out.append([Tr.s("Все края в книге: зелье сварено в каждом краю Мурры!"), C_GOLD, false])
 		return out

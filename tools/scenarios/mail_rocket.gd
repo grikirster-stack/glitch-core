@@ -545,6 +545,10 @@ func _potions() -> void:
 	chest.receive_item(IDs.I.COAL, Balance.MAIL_FUEL)
 	await wait(0.7)
 	ok("зелья в сундуке — заказ на доске отмечен готовым", (int(pad.orders[0][4]) & MailPad.OF_READY) != 0, str(pad.orders))
+	# Готовому заказу напоминание о котле ни к чему: зелья уже сварены и лежат (#908).
+	var ready_line: String = Tr.shown(pad.info_lines()[0])
+	ok("у готового заказа зелья — «уже лежит в сундуке», без напоминания о котле",
+			ready_line.contains("уже лежит в сундуке") and not ready_line.contains("Зелье варят в котле"), ready_line)
 	await _dawn()
 	ok("рассвет: ракета увезла зелья по цене заказа, доверие края выросло", bool(_mail()["away"])
 			and chest_count(chest, potion) == 0 and int(_mail()["due"]) == Balance.MAIL_POTION_FISH

@@ -228,6 +228,41 @@ static func book_packs(book: int) -> Array:
 	return out
 
 
+## Книга рецептов строками для журнала (#908): у каждого края, что уже в книге book, — его три дара,
+## «Снег — шишка, уголь, яйцо». Котёл называет их только у себя (book_packs), и дома рецепт края
+## было не вспомнить, не подходя к котлу (агентский прогон Т1/Т2, декабрь 2026). Свой край — по
+## рецепту этого мира и только если его здесь уже нашли (книга одна на все миры, а рецепт у каждого
+## мира свой); другие края — как их варит здешний котёл из привезённых даров (land_recipe). Мир
+## без котолёта и не стартовый рецептов других краёв не знает: их строк нет.
+static func book_lines(book: int) -> Array:
+	var out: Array = []
+	for b in RecipeAlbum.lands():
+		var land: String = String(b)
+		if not RecipeAlbum.in_mask(book, land):
+			continue
+		var gifts: Array = []
+		if land == World.biome:
+			if world_known():
+				gifts = world_recipe()
+		elif home_seed() >= 0:
+			gifts = land_recipe(land)
+		if not gifts.is_empty():
+			out.append("%s — %s" % [RecipeAlbum.land_name(land), names(gifts)])
+	return out
+
+
+## Рецепт этого мира найден — не глядя на котёл (known у котла): у хоста — память мира, у клиента —
+## снимок входа или то, что прислал любой котёл мира (рецепт могли найти и после входа).
+static func world_known() -> bool:
+	if (Game.brew_state & Game.BREW_KNOWN) != 0:
+		return true
+	if Net.is_client():
+		for m in World.machines.values():
+			if m is Cauldron and m.known():
+				return true
+	return false
+
+
 ## Рецепт края найден: мир его помнит.
 func known() -> bool:
 	if Net.is_authority():
