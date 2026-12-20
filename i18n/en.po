@@ -24723,14 +24723,8 @@ msgstr "Make room in your pack for the apple."
 msgid "Перевернуть вывеску"
 msgstr "Flip the sign"
 
-msgid "Перевернуть учебную вывеску? Пушок приостановит только этот обмен. Двор и зачёт не пострадают."
-msgstr "Flip the practice sign? Fluffy will pause this trade. It won’t affect the farm or the fair."
-
 msgid "Подкорми рыбу у удочки или попробуй отдельный пруд."
 msgstr "Feed the fish at the rod or try a separate pond."
-
-msgid "Помириться"
-msgstr "Make up"
 
 msgid "Почини за бревно или дождись рассветов: %d."
 msgstr "Fix it with a log or wait for dawns: %d left."
@@ -24740,15 +24734,6 @@ msgstr "Fix with a log"
 
 msgid "Проба с Пушком"
 msgstr "Try Fluffy’s sign"
-
-msgid "Пруд пуст. Поймай малька с ведром воды и выпусти сюда."
-msgstr "The pond is empty. Catch a fish with a water bucket and release it here."
-
-msgid "Пушок готов помириться без платы."
-msgstr "Fluffy is ready to make up for free."
-
-msgid "Пушок обиделся за вывеску и пока не меняется."
-msgstr "Fluffy is upset about the sign and won’t trade for now."
 
 msgid "Рекорд по старым правилам: %d очк. (вне зачёта)."
 msgstr "Record under the old rules: %d pts (not ranked)."
@@ -24770,3 +24755,59 @@ msgstr "Hide the trial"
 
 msgid "Эй, это же моя вывеска! Пока не меняемся."
 msgstr "Hey, that’s my sign! No trading for now."
+
+#: scripts/autoload/game.gd
+msgid "Эй, это же моя вывеска! Яблоко отложил, но новых сделок пока не будет."
+msgstr "Hey, that's my sign! I'll keep your apple aside, but no new trades for now."
+
+#: scripts/ui/journal_panel.gd
+msgid "Перевернуть учебную вывеску? Новые сделки с Пушком на время закроются. Двор и зачёт не пострадают."
+msgstr "Flip the practice sign? Fluffy won't make new trades for a while. Your farm and score stay safe."
+
+#: scripts/ui/journal_panel.gd
+msgid "Пушок сдержит обещание: яблоко останется за тобой."
+msgstr "Fluffy will keep his word: the apple is still set aside for you."
+
+#: scripts/ui/journal_panel.gd
+msgid "Пушок обиделся за вывеску. Новых сделок пока нет."
+msgstr "Fluffy is upset about the sign. No new trades for now."
+
+#: scripts/ui/journal_panel.gd
+msgid "Помириться бесплатно"
+msgstr "Make peace for free"
+
+#: scripts/ui/journal_panel.gd
+msgid "Яблоко отложено. Принеси %d колоска, когда удобно."
+msgstr "An apple is set aside. Bring %d wheat whenever you're ready."
+
+#: scripts/ui/journal_panel.gd
+msgid "Отказаться от обмена"
+msgstr "Cancel the trade"
+
+#: scripts/ui/journal_panel.gd
+msgid "Отложить яблоко"
+msgstr "Ask to set aside an apple"
+
+#: scripts/world/farm_board.gd
+msgid "Прогноз потока: %d очк. Для прибавки — ещё %s от работников при тех же зарплатах."
+msgstr "Flow forecast: %d pts. Another %s from your workers would raise it if wages stay the same."
+
+#: scripts/world/farm_board.gd
+msgid "Поток у потолка: %d очк. За новый улов по-прежнему платят."
+msgstr "Flow is capped at %d pts. You still get paid for extra catches."
+
+#: scripts/world/farm_board.gd
+msgid "Прогноз потока: %d очк. Больший улов сейчас не поднимет счёт: важны три смены."
+msgstr "Flow forecast: %d pts. A larger catch now won't raise it: all three shifts matter."
+
+#: scripts/world/farm_board.gd
+msgid "Рыба уже подкормлена. Дай ей подрасти."
+msgstr "The fish have already been fed. Give them time to grow."
+
+#: scripts/world/farm_board.gd
+msgid "Пруд уже подкормлен. Для расширения попробуй отдельный пруд."
+msgstr "This pond is already fed. Try a separate pond to expand."
+
+#: scripts/world/farm_board.gd
+msgid "Пруд пуст. Поймай двух мальков с ведром воды и выпусти сюда."
+msgstr "The pond is empty. Use a water bucket to catch two small fish and release them here."

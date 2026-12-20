@@ -917,13 +917,20 @@ func yard_truce_action(action: String) -> bool:
 		"flip":
 			if not yard_truce.prank():
 				return false
-			World.yard_neighbour.say(Tr.word("Эй, это же моя вывеска! Пока не меняемся."))
+			if yard_truce.reserved:
+				World.yard_neighbour.say(Tr.word("Эй, это же моя вывеска! Яблоко отложил, но новых сделок пока не будет."))
+			else:
+				World.yard_neighbour.say(Tr.word("Эй, это же моя вывеска! Пока не меняемся."))
 			return true
 		"settle":
 			if not yard_truce.settle(local_player.inv):
 				return false
 			World.yard_neighbour.say(Tr.word("Мир! Больше не сержусь."))
 			return true
+		"reserve":
+			return yard_truce.reserve()
+		"cancel_trade":
+			return yard_truce.cancel_reservation()
 		"trade":
 			return yard_truce.trade(local_player.inv)
 	return false

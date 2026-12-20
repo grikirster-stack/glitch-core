@@ -24599,3 +24599,59 @@ msgstr "Gusano salvaje"
 #: scripts/world/worm_raids.gd
 msgid "Земля дрожит у ящика червя! Ползёт дикий червь: поставь рядом фонарь или прогони его."
 msgstr "¡La tierra tiembla junto a la caja del gusano! Viene un gusano salvaje: pon un farol cerca o ahuyéntalo."
+
+#: scripts/autoload/game.gd
+msgid "Эй, это же моя вывеска! Яблоко отложил, но новых сделок пока не будет."
+msgstr ""
+
+#: scripts/ui/journal_panel.gd
+msgid "Перевернуть учебную вывеску? Новые сделки с Пушком на время закроются. Двор и зачёт не пострадают."
+msgstr ""
+
+#: scripts/ui/journal_panel.gd
+msgid "Пушок сдержит обещание: яблоко останется за тобой."
+msgstr ""
+
+#: scripts/ui/journal_panel.gd
+msgid "Пушок обиделся за вывеску. Новых сделок пока нет."
+msgstr ""
+
+#: scripts/ui/journal_panel.gd
+msgid "Помириться бесплатно"
+msgstr ""
+
+#: scripts/ui/journal_panel.gd
+msgid "Яблоко отложено. Принеси %d колоска, когда удобно."
+msgstr ""
+
+#: scripts/ui/journal_panel.gd
+msgid "Отказаться от обмена"
+msgstr ""
+
+#: scripts/ui/journal_panel.gd
+msgid "Отложить яблоко"
+msgstr ""
+
+#: scripts/world/farm_board.gd
+msgid "Прогноз потока: %d очк. Для прибавки — ещё %s от работников при тех же зарплатах."
+msgstr ""
+
+#: scripts/world/farm_board.gd
+msgid "Поток у потолка: %d очк. За новый улов по-прежнему платят."
+msgstr ""
+
+#: scripts/world/farm_board.gd
+msgid "Прогноз потока: %d очк. Больший улов сейчас не поднимет счёт: важны три смены."
+msgstr ""
+
+#: scripts/world/farm_board.gd
+msgid "Рыба уже подкормлена. Дай ей подрасти."
+msgstr ""
+
+#: scripts/world/farm_board.gd
+msgid "Пруд уже подкормлен. Для расширения попробуй отдельный пруд."
+msgstr ""
+
+#: scripts/world/farm_board.gd
+msgid "Пруд пуст. Поймай двух мальков с ведром воды и выпусти сюда."
+msgstr ""

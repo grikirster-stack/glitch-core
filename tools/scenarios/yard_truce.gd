@@ -42,6 +42,8 @@ func run() -> void:
 	_check_trade()
 	_first_quarrel()
 	_wait_and_make_peace()
+	_promised_exchange()
+	_cancel_promise()
 	_modes()
 	_journal.close()
 	_journal.show_page(JournalPanel.PAGE_DIARY)
@@ -90,7 +92,7 @@ func _check_layout() -> void:
 	var font_size: int = UI.FONT["small"]
 	var details: Array[String] = []
 	for display in [[Vector2(1280.0, 720.0), false, 1.0], [Vector2(1600.0, 720.0), true, 1.5],
-			[Vector2(720.0, 1600.0), true, 2.0]]:
+			[Vector2(960.0, 540.0), true, 2.5], [Vector2(720.0, 1600.0), true, 2.0]]:
 		UI.force_canvas = display[0]
 		UI.touch_on = display[1]
 		UI.ui_scale = display[2]
@@ -98,7 +100,8 @@ func _check_layout() -> void:
 		var panel: Rect2 = _journal._pr
 		var card: Rect2 = _journal._block("world_truce")
 		var log_rect: Rect2 = _journal._block("log")
-		if not panel.grow(0.1).encloses(card) or not panel.grow(0.1).encloses(log_rect) or log_rect.intersects(card):
+		if not panel.grow(0.1).encloses(card) or not panel.grow(0.1).encloses(log_rect) or log_rect.intersects(card) \
+				or log_rect.size.y < JournalPanel.HEAD + _journal._line_h():
 			details.append("%s: панель %s, карточка %s, хроника %s" % [display[0], panel, card, log_rect])
 		var hitboxes: Array[Rect2] = []
 		for button in _journal._truce_buttons:
@@ -119,8 +122,11 @@ func _check_language() -> void:
 	var old: String = Tr.language()
 	Tr.set_language("en", false)
 	var labels: Array = _journal.world_truce_card()["buttons"]
-	ok("на английском видны названия без русских заглушек", labels.any(func(button) -> bool:
-		return button["action"] == "warn" and button["label"] == "Flip the sign"))
+	var choices: Dictionary = {}
+	for button in labels:
+		choices[button["action"]] = button["label"]
+	ok("на английском видны вывеска и отложенный обмен без русских заглушек",
+			choices.get("warn") == "Flip the sign" and choices.get("reserve") == "Ask to set aside an apple")
 	Tr.set_language(old, false)
 	_refresh()
 
@@ -223,6 +229,85 @@ func _wait_and_make_peace() -> void:
 	_tap("peace")
 	ok("после второго сыгранного рассвета примирение бесплатное и обмен снова работает",
 			not Game.yard_truce.upset and player.inv.count_of(IDs.I.LOG) == wood and Game.yard_truce_action("trade"))
+
+
+func _promised_exchange() -> void:
+	_new_day(false)
+	var wheat: int = player.inv.count_of(IDs.I.WHEAT)
+	if wheat > 0:
+		player.inv.remove_id(IDs.I.WHEAT, wheat)
+	var apples: int = player.inv.count_of(IDs.I.APPLE)
+	var logs: int = player.inv.count_of(IDs.I.LOG)
+	_refresh()
+	_tap("reserve", true)
+	ok("свайп не бронирует сделку", not Game.yard_truce.reserved)
+	_tap("reserve")
+	ok("можно договориться заранее: без колосков, залога или бесплатного яблока",
+			Game.yard_truce.reserved and not Game.yard_truce_action("reserve")
+			and player.inv.count_of(IDs.I.WHEAT) == 0 and player.inv.count_of(IDs.I.APPLE) == apples)
+	_tap("warn")
+	ok("предупреждение объясняет, что прежняя договорённость остаётся",
+			(_journal.world_truce_card()["lines"] as Array).has(Tr.s("Пушок сдержит обещание: яблоко останется за тобой.")))
+	_tap("confirm")
+	ok("Пушок прямо говорит, что сдержит обещание, но новых сделок нет",
+			Game.yard_truce.upset and Game.yard_truce.reserved and _neighbour.say_text.contains("Яблоко отложил")
+			and not _hit("reserve").has_area() and not Game.yard_truce_action("reserve"))
+	_check_layout()
+	var language: String = Tr.language()
+	Tr.set_language("en", false)
+	_check_layout()
+	Tr.set_language(language, false)
+	_refresh()
+	_tap("hide")
+	var state: Dictionary = Save.decode(Save.encode({"game": Game.save_state()}))
+	Game.load_state(state["game"])
+	ok("отложенная сделка не пропала после скрытия и загрузки", not Game.yard_truce.enrolled
+			and Game.yard_truce.reserved and Game.yard_truce.upset)
+	_refresh()
+	_tap("open")
+	_new_day(false)
+	ok("рассвет не стирает обещание; без припасов обмен не проходит",
+			Game.yard_truce.wait_left == 1 and Game.yard_truce.reserved and not Game.yard_truce_action("trade"))
+	var cost: int = Game.YardTruce.WHEAT_COST
+	var full: Inventory = Inventory.new(6, 6)
+	full.slots[0] = ItemStack.new(IDs.I.WHEAT, cost * 2)
+	for i in range(1, full.size):
+		full.slots[i] = ItemStack.new(IDs.I.STONE, 1)
+	ok("если яблоко некуда положить, колоски и обещание остаются", not Game.yard_truce.trade(full)
+			and full.count_of(IDs.I.WHEAT) == cost * 2 and Game.yard_truce.reserved)
+	player.inv.add(IDs.I.WHEAT, cost * 2)
+	var rank: Dictionary = Game.rivalry.save_state()
+	_refresh()
+	_tap("trade")
+	ok("обещанный обмен во время ссоры стоит обычные два колоска, не требует ремонта и не даёт очков",
+			Game.yard_truce.upset and Game.yard_truce.wait_left == 1 and Game.yard_truce.traded
+			and not Game.yard_truce.reserved and player.inv.count_of(IDs.I.WHEAT) == cost
+			and player.inv.count_of(IDs.I.APPLE) == apples + 1 and player.inv.count_of(IDs.I.LOG) == logs
+			and Game.rivalry.save_state() == rank and not Game.yard_truce_action("trade"))
+	_new_day(false)
+	ok("обещание не создаёт новой сделки на рассвете, пока не поговорили",
+			Game.yard_truce.upset and not Game.yard_truce.reserved and not Game.yard_truce_action("trade"))
+
+
+func _cancel_promise() -> void:
+	_refresh()
+	_tap("peace")
+	_new_day(false)
+	var wheat: int = player.inv.count_of(IDs.I.WHEAT)
+	var apples: int = player.inv.count_of(IDs.I.APPLE)
+	_refresh()
+	_tap("reserve")
+	_tap("warn")
+	_tap("confirm")
+	_tap("cancel_trade")
+	ok("от обещания можно отказаться без потерь; новую сделку во время ссоры нельзя открыть",
+			Game.yard_truce.upset and not Game.yard_truce.traded and not Game.yard_truce.reserved
+			and player.inv.count_of(IDs.I.WHEAT) == wheat and player.inv.count_of(IDs.I.APPLE) == apples
+			and not Game.yard_truce_action("cancel_trade") and not Game.yard_truce_action("trade")
+			and not Game.yard_truce_action("reserve"))
+	var trial := Game.YardTruce.new()
+	trial.load_state({"enrolled": true, "traded": true, "reserved": true})
+	ok("сохранение с выполненной сделкой не возвращает обещание", trial.traded and not trial.reserved)
 
 
 func _modes() -> void:
