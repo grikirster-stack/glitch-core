@@ -25280,3 +25280,36 @@ msgstr "At these wages you can’t move up this shift. Later shifts still count.
 #: scripts/world/farm_board.gd
 msgid "Сейчас хватит для обгона: %d очк. в рейтинге, если соседи не прибавят."
 msgstr "Enough to move up now: %d ranking pts if other scores don’t rise."
+
+#: scripts/world/farm_board.gd
+msgid "Ориентир раунда: %d очк. соперника в прошлую смену."
+msgstr "Round target: your rival scored %d last shift."
+
+
+#: scripts/world/farm_board.gd
+msgid "При этих зарплатах раунд не взять, если соперник повторит результат."
+msgstr "At these wages, you can’t win if your rival repeats their score."
+
+
+#: scripts/world/farm_board.gd
+msgid "Сейчас хватит, если соперник повторит свой результат."
+msgstr "You have enough if your rival repeats their score."
+
+
+#: scripts/world/farm_board.gd
+msgid "Для раунда ещё рыбки: %s. При тех же зарплатах."
+msgstr "Fish still needed to win: %s. If wages stay the same."
+
+
+#: scripts/world/farm_board.gd
+msgid "При равных очках решит бонус дела «%s», если у соперника останется прежнее дело и бонус."
+msgstr "In a tie, “%s” wins if your rival keeps their last specialty and bonus."
+
+
+#: scripts/world/farm_board.gd
+msgid "Вражда · %s · раунд начнётся на рассвете"
+msgstr "Rivalry · %s · round starts at dawn"
+
+#: scripts/world/farm_board.gd
+msgid "Ориентир появится после первой сыгранной смены соперника."
+msgstr "A target will appear after your rival completes their first shift."

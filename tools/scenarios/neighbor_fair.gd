@@ -164,6 +164,76 @@ func _check_plan(cash: Array, focus: int) -> bool:
 	return true
 
 
+func _round_math() -> void:
+	var matching: bool = true
+	var tried: int = 0
+	for pond in [0, 2, 4, 9]:
+		for shop in [0, 2, 4, 9]:
+			for mail in [0, 2, 4, 9]:
+				for wages in [0, 2, 6, 18]:
+					for focus in 3:
+						matching = _check_round_plan([pond, shop, mail, wages], focus) and matching
+						tried += 24
+	ok("план раунда совпал с перебором: %d запросов" % tried, matching)
+	var cash := [4, 2, 0, 2]
+	ok("пруд экономит рыбку против прилавка, но не против почты",
+			Fair.round_plan(cash, 0, 21, 1) == {"added": [1, 0, 0], "tie": true}
+			and Fair.round_plan(cash, 0, 21, 2) == {"added": [2, 0, 0], "tie": false}
+			and cash == [4, 2, 0, 2])
+	ok("победа по очкам предпочтительнее за ту же цену; нулевой день надо обыграть",
+			Fair.round_plan([6, 6, 6, 1], 0, 56, 1) == {"added": [0, 0, 0], "tie": false}
+			and Fair.round_plan([0, 0, 0, 0], 0, 0, 1) == {"added": [1, 0, 0], "tie": false})
+	ok("ничья без своего бонуса или прежнего бонуса соперника не выигрывает раунд",
+			Fair.round_plan([2, 6, 6, 0], 0, 42, 1) == {"added": [1, 0, 0], "tie": false}
+			and Fair.round_plan([6, 6, 6, 0], 0, 60, 3)["added"].is_empty())
+
+
+func _check_round_plan(cash: Array, focus: int) -> bool:
+	var room := [maxi(0, 6 - int(cash[0])), maxi(0, 6 - int(cash[1])), maxi(0, 6 - int(cash[2]))]
+	var unreachable: int = 19
+	var cheapest := PackedInt32Array()
+	cheapest.resize(61)
+	cheapest.fill(unreachable)
+	var with_bonus: PackedInt32Array = cheapest.duplicate()
+	for a in range(int(room[0]) + 1):
+		for b in range(int(room[1]) + 1):
+			for c in range(int(room[2]) + 1):
+				var payouts: Array = [cash[0] + a, cash[1] + b, cash[2] + c]
+				var surplus: int = mini(6, payouts[0]) + mini(6, payouts[1]) + mini(6, payouts[2]) - int(cash[3])
+				var bonus: bool = surplus > 0 and int(payouts[focus]) >= 3
+				var score: int = 3 * maxi(0, surplus) + (6 if bonus else 0)
+				cheapest[score] = mini(cheapest[score], a + b + c)
+				if bonus:
+					with_bonus[score] = mini(with_bonus[score], a + b + c)
+	for score in range(59, -1, -1):
+		cheapest[score] = mini(cheapest[score], cheapest[score + 1])
+	for rival_score in [0, 9, 15, 21, 45, 60]:
+		var strict_cost: int = cheapest[rival_score + 1] if rival_score < 60 else unreachable
+		for rival_focus in 4:
+			var can_tie: bool = rival_score > 0 and [1, 2, 0][focus] == rival_focus
+			var tie_cost: int = with_bonus[rival_score] if can_tie else unreachable
+			var actual: Dictionary = Fair.round_plan(cash, focus, rival_score, rival_focus)
+			var plan: Array = actual["added"]
+			if actual["tie"] != (tie_cost < strict_cost):
+				return false
+			if plan.is_empty():
+				if mini(tie_cost, strict_cost) != unreachable:
+					return false
+				continue
+			var total: int = 0
+			var after: Array = cash.duplicate()
+			for lane in 3:
+				if int(plan[lane]) < 0 or int(plan[lane]) > int(room[lane]):
+					return false
+				after[lane] += plan[lane]
+				total += plan[lane]
+			var scored: Dictionary = Fair.tally(after, focus)
+			var lane: int = focus if int(scored["bonus"]) > 0 else 3
+			if total != mini(tie_cost, strict_cost) or Fair.compare(scored["score"], rival_score, lane, rival_focus) != 1:
+				return false
+	return true
+
+
 func _rank_journal(journal: JournalPanel, uid: int) -> void:
 	var saved: Dictionary = Game.fair.save_state()
 	var fixture: Dictionary = saved.duplicate(true)
@@ -192,6 +262,13 @@ func _rank_journal(journal: JournalPanel, uid: int) -> void:
 
 
 func _rank_phone(journal: JournalPanel) -> void:
+	var missing: PackedStringArray = _phone_hints(journal, func() -> Array:
+		return ["%s +2, %s +1" % [Tr.s("Пруд"), Tr.s("Прилавок")]])
+	ok("рыбки для обгона целиком видны на телефоне при 150 %: шесть языков, два положения",
+			missing.is_empty(), ", ".join(missing))
+
+
+func _phone_hints(journal: JournalPanel, captions: Callable) -> PackedStringArray:
 	var previous_language: String = Tr.language()
 	var previous_touch: bool = UI.touch_on
 	var previous_canvas: Vector2 = UI.force_canvas
@@ -207,17 +284,76 @@ func _rank_phone(journal: JournalPanel) -> void:
 		for language in Tr.languages():
 			Tr.set_language(language, false)
 			journal.refresh_board()
-			var plan: String = "%s +2, %s +1" % [Tr.s("Пруд"), Tr.s("Прилавок")]
-			if not _hint_fits(journal, plan):
-				failures.append("%s: %s" % [str(screen), language])
-	ok("рыбки для обгона целиком видны на телефоне при 150 %: шесть языков, два положения",
-			failures.is_empty(), ", ".join(failures))
+			for caption in captions.call():
+				if not _hint_fits(journal, caption):
+					failures.append("%s, %s: %s" % [str(screen), language, caption])
 	Tr.set_language(previous_language, false)
 	UI.touch_on = previous_touch
 	UI.force_canvas = previous_canvas
 	UI.ui_scale = previous_scale
 	journal.show_page(previous_page)
 	journal.close()
+	return failures
+
+
+func _fair_dawn() -> void:
+	Game.day_number += 1
+	Game.fair.dawn(Game.day_number)
+
+
+func _round_journal(journal: JournalPanel, uid: int) -> void:
+	var saved: Dictionary = Game.fair.save_state()
+	var fixture: Dictionary = saved.duplicate(true)
+	fixture["invited"] = []
+	for yard in fixture["yards"]:
+		var id: int = yard["id"]
+		yard["history"] = [] if id == Fair.ANGLER else [33] if id == Fair.MERCHANT else [12]
+		yard["cash"] = [0, 0, 0, 0]
+		yard["focus"] = 1 if id == Fair.ANGLER else 0
+		yard["next"] = yard["focus"]
+		yard["ready"] = id != Fair.ANGLER
+	Game.fair.restore(fixture)
+	ok("до старта дуэли в журнале только время начала", _act(Fair.Act.INVITE, Fair.ANGLER)
+			and _act(Fair.Act.ACCEPT, Fair.ANGLER) and _board_has("раунд начнётся на рассвете")
+			and not _board_has("Ориентир раунда:"))
+	_fair_dawn()
+	ok("без прошлой смены соперника журнал не выдаёт ноль за его результат",
+			_board_has("Ориентир появится после первой сыгранной смены соперника.")
+			and not _board_has("Ориентир раунда:") and not _board_has("До обгона ещё рыбки:"))
+	var snow: int = Fair.Sites.FISHER_UID
+	Game.fair.record(snow, "stall", 5)
+	Game.fair.record(uid, "fish", 4)
+	Farm.note(uid, "pay", 1)
+	_fair_dawn()
+	Game.fair.record(uid, "fish", 4)
+	Game.fair.record(uid, "stall", 2)
+	Farm.note(uid, "pay", 2)
+	ok("после поражения в раунде виден путь отыграться: одна рыбка и бонус пруда",
+			_board_has("победы 0–1") and _board_has("Ориентир раунда: 21 очк.")
+			and _board_has("Для раунда ещё рыбки: Пруд +1.") and _board_has("решит бонус дела «Пруд»")
+			and not _board_has("До обгона ещё рыбки:") and not _board_has("за смену не обогнать"))
+	var missing: PackedStringArray = _phone_hints(journal, func() -> Array:
+		return [Tr.s("Ориентир раунда: %d очк. соперника в прошлую смену.") % 21,
+				Tr.s("Для раунда ещё рыбки: %s. При тех же зарплатах.") % ("%s +1" % Tr.s("Пруд")),
+				Tr.s("При равных очках решит бонус дела «%s», если у соперника останется прежнее дело и бонус.") % Tr.s("Пруд")])
+	ok("ориентир и условие раунда помещаются на телефоне при 150 % на шести языках",
+			missing.is_empty(), ", ".join(missing))
+	Game.fair.record(snow, "stall", 5)
+	ok("текущая выручка соперника не меняет подсказку", _board_has("Ориентир раунда: 21 очк.")
+			and _board_has("Для раунда ещё рыбки: Пруд +1."))
+	Game.fair.record(uid, "fish", 1)
+	ok("прогноз обновился, раунд ещё не засчитан", _board_has("Сейчас хватит, если соперник повторит")
+			and _board_has("победы 0–1"))
+	_fair_dawn()
+	ok("при счёте 21–21 бонус пруда сравнял победы", _board_has("победы 1–1")
+			and Game.fair.view(player)["history"].back() == 21)
+	Game.fair.record(snow, "stall", 5)
+	_fair_dawn()
+	ok("поражение завершает только дуэль, снова есть торговля и ориентир рейтинга",
+			Game.fair.view(player)["result"] == Fair.Result.LOST and _board_has("Поражение · победы 1–2")
+			and not _board_has("Ориентир раунда:") and _board_has("До обгона ещё рыбки:") and _act(Fair.Act.TRADE))
+	saved["day"] = Game.day_number
+	Game.fair.restore(saved)
 
 
 func _hint_fits(journal: JournalPanel, plan: String) -> bool:
@@ -255,6 +391,7 @@ func run() -> void:
 	_score_math()
 	_rank_math()
 	_rank_plan()
+	_round_math()
 	var first_world: Dictionary = Save.gather().duplicate(true)
 	var first_day: int = Game.day_number
 	journal.open()
@@ -338,6 +475,7 @@ func run() -> void:
 	ok("просроченный ответ не действует и не записывает мир", not _act(Fair.Act.ACCEPT, 1)
 			and Game.fair.view(player)["result"] == Fair.Result.NONE)
 	_rank_journal(journal, uid)
+	_round_journal(journal, uid)
 	var corrupt := Fair.new()
 	corrupt.restore({"yards": [1, 2, 3], "day": Game.day_number, "stock": 1.0, "apples": 0, "shipment": 0})
 	ok("испорченные данные не зачисляют игрока", corrupt.view(player).is_empty())

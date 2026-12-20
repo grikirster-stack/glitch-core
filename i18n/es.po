@@ -25280,3 +25280,36 @@ msgstr "Con estos sueldos no puedes subir en este turno. Los próximos también 
 #: scripts/world/farm_board.gd
 msgid "Сейчас хватит для обгона: %d очк. в рейтинге, если соседи не прибавят."
 msgstr "Ya te alcanza para subir: %d puntos si los otros puntajes no suben."
+
+#: scripts/world/farm_board.gd
+msgid "Ориентир раунда: %d очк. соперника в прошлую смену."
+msgstr "Meta de la ronda: tu rival logró %d puntos el turno anterior."
+
+
+#: scripts/world/farm_board.gd
+msgid "При этих зарплатах раунд не взять, если соперник повторит результат."
+msgstr "Con estos sueldos, no ganas si tu rival repite su puntuación."
+
+
+#: scripts/world/farm_board.gd
+msgid "Сейчас хватит, если соперник повторит свой результат."
+msgstr "Ya tienes lo necesario si tu rival repite su puntuación."
+
+
+#: scripts/world/farm_board.gd
+msgid "Для раунда ещё рыбки: %s. При тех же зарплатах."
+msgstr "Peces que faltan para ganar: %s. Si no cambian los sueldos."
+
+
+#: scripts/world/farm_board.gd
+msgid "При равных очках решит бонус дела «%s», если у соперника останется прежнее дело и бонус."
+msgstr "En empate gana «%s» si tu rival mantiene su especialidad y su bonificación."
+
+
+#: scripts/world/farm_board.gd
+msgid "Вражда · %s · раунд начнётся на рассвете"
+msgstr "Rivalidad · %s · la ronda empieza al amanecer"
+
+#: scripts/world/farm_board.gd
+msgid "Ориентир появится после первой сыгранной смены соперника."
+msgstr "Verás una meta cuando tu rival complete su primer turno."

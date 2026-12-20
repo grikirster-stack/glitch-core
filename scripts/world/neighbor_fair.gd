@@ -130,6 +130,24 @@ static func catchup_plan(cash: Array, focus: int, shift_points: int) -> Array:
 	return plan
 
 
+## Наименьшая прибавка, чтобы выиграть у очков и выполненного дела прошлой смены.
+## Если прибавки равны, лучше выиграть по очкам и не зависеть от выбора соперника.
+static func round_plan(cash: Array, focus: int, rival_points: int, rival_focus: int) -> Dictionary:
+	var strict: Array = catchup_plan(cash, focus, rival_points + 1)
+	if compare(rival_points, rival_points, focus, rival_focus) != 1:
+		return {"added": strict, "tie": false}
+	var missing_bonus: int = maxi(0, FOCUS_MIN - int(cash[focus]))
+	var with_bonus: Array = cash.duplicate()
+	with_bonus[focus] += missing_bonus
+	# Для тай-брейка нужны и выручка выбранного дела, и положительная прибыль в зачёте.
+	var tie: Array = catchup_plan(with_bonus, focus, maxi(rival_points, FOCUS_POINTS + POINTS_PER_FISH))
+	if not tie.is_empty():
+		tie[focus] += missing_bonus
+		if strict.is_empty() or _total(tie) < _total(strict):
+			return {"added": tie, "tie": true}
+	return {"added": strict, "tie": false}
+
+
 func record(uid: int, lane: String, amount: int) -> void:
 	if amount <= 0 or _members.is_empty() or not Net.is_authority() or not available():
 		return

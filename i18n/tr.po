@@ -25280,3 +25280,36 @@ msgstr "Bu ücretlerle bu vardiyada yükselemezsin. Sonraki vardiyalar da sayıl
 #: scripts/world/farm_board.gd
 msgid "Сейчас хватит для обгона: %d очк. в рейтинге, если соседи не прибавят."
 msgstr "Şimdilik yükselmeye yeter: Diğer puanlar artmazsa %d sıralama puanı."
+
+#: scripts/world/farm_board.gd
+msgid "Ориентир раунда: %d очк. соперника в прошлую смену."
+msgstr "Tur hedefi: Rakibin geçen vardiyada %d puan aldı."
+
+
+#: scripts/world/farm_board.gd
+msgid "При этих зарплатах раунд не взять, если соперник повторит результат."
+msgstr "Bu ücretlerle, rakibin aynı puanı alırsa kazanamazsın."
+
+
+#: scripts/world/farm_board.gd
+msgid "Сейчас хватит, если соперник повторит свой результат."
+msgstr "Rakibin aynı puanı alırsa şimdiki puanın yeter."
+
+
+#: scripts/world/farm_board.gd
+msgid "Для раунда ещё рыбки: %s. При тех же зарплатах."
+msgstr "Kazanmak için gereken balık: %s. Ücretler aynı kalırsa."
+
+
+#: scripts/world/farm_board.gd
+msgid "При равных очках решит бонус дела «%s», если у соперника останется прежнее дело и бонус."
+msgstr "Beraberlikte, rakibin önceki uzmanlığı ve bonusu değişmezse «%s» kazanır."
+
+
+#: scripts/world/farm_board.gd
+msgid "Вражда · %s · раунд начнётся на рассвете"
+msgstr "Rekabet · %s · tur şafakta başlar"
+
+#: scripts/world/farm_board.gd
+msgid "Ориентир появится после первой сыгранной смены соперника."
+msgstr "Rakibin ilk vardiyasını tamamladığında hedef belli olacak."
