@@ -50,6 +50,11 @@ func run() -> void:
 ## Иначе E достался бы им (терминал читают, житель у дома разговаривает) — и проверка
 ## была бы не про Мура.
 const FREE: int = 24
+## Озеро (и лужа двора) — не ближе стольких клеток от середины площадки: полуширина площадки
+## 10 и берег. На сиде 6006 площадка легла на озеро: вода ушла, рачок со дна упал на каменный
+## пол в 9 px от героя, и E ловила рачка, а не брала волокно с лотка (рачок рядом важнее
+## постройки, если курсор не на ней, — так задумано).
+const LAKE_GAP: int = 16
 
 
 func _spot_free(x: int) -> bool:
@@ -60,6 +65,9 @@ func _spot_free(x: int) -> bool:
 		return false
 	for r in World.protected_rects:
 		if x >= (r as Rect2i).position.x - FREE and x <= (r as Rect2i).end.x + FREE:
+			return false
+	for l in World.lakes:
+		if x >= int(l[0]) - LAKE_GAP and x < int(l[0]) + int(l[1]) + LAKE_GAP:
 			return false
 	return true
 
