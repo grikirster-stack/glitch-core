@@ -6840,12 +6840,25 @@ msgid "Тс-с… вот это узор! В пещерах такого не в
 msgstr "Şşş… ne desen ama! Mağaralarda böylesini görmedim. Teşekkürler!"
 
 #: scripts/core/friend_share.gd
+msgid "Карта"
+msgstr "Harita"
+
+#: scripts/core/friend_share.gd
 msgid "Карта друга"
 msgstr "Arkadaş haritası"
 
 #: scripts/core/friend_share.gd
+msgid "Нашивка"
+msgstr "Arma"
+
+#: scripts/core/friend_share.gd
 msgid "Нашивка друга"
 msgstr "Arkadaş arması"
+
+#: scripts/core/friend_share.gd
+#: scripts/world/ghost_plan.gd
+msgid "Схема"
+msgstr "Plan"
 
 #. название схемы, вставленной по коду друга; повтор получает номер: «Схема друга 2»
 #: scripts/core/friend_share.gd
@@ -22717,10 +22730,6 @@ msgstr "Kor güneşle yanar. Gece ve çatı altında ona kömür ver: kömürü 
 #: scripts/world/ghost_plan.gd
 msgid "Огонёк не горит — схема ждёт. Возьми уголь в лапу и нажми E у огонька"
 msgstr "Kor yanmıyor — devre bekliyor. Kömürü eline al ve korun yanında E'ye bas"
-
-#: scripts/world/ghost_plan.gd
-msgid "Схема"
-msgstr "Plan"
 
 #: scripts/world/ghost_plan.gd
 msgid "Схема «%s» котика %s собрана! Включай и пробуй."

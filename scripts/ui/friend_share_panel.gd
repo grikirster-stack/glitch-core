@@ -1,9 +1,28 @@
 class_name FriendSharePanel
-extends PopupPanel
+extends Control
 ## Одно окно отправки, предпросмотра и явного приёма трёх локальных форматов (ADR-033).
+##
+## Окно — слой поверх меню или тетради схем, а не отдельное окно Godot (PopupPanel): так оно в
+## масштабе экрана под ним (меню на телефоне, «Размер интерфейса» в игре), не просвечивает, а
+## высота — по содержимому. PopupPanel считал строку с переносом при нулевой ширине и вырастал
+## до ~1500 px: после «Посмотреть» картинка занимала весь экран, а «Взять копию» и «Назад»
+## уходили за его нижний край. Под окном — затемнение: экран под ним не нажимается, фокус
+## клавиатуры и геймпада из окна не уходит. Закрывают окно «Назад», Esc и B геймпада
+## (ui_cancel), а «Назад» Android — экран под окном (MainMenu.go_back, в игре UI.go_back).
 
 signal accepted(copy: Dictionary)
 signal guide_selected(cells: PackedByteArray)
+
+## Ширина окна и высота картинки предпросмотра, px в масштабе экрана под окном.
+const WIDTH: float = 590.0
+const PICTURE_H: float = 140.0
+## Поля внутри окна и самый малый зазор до края экрана, px.
+const PAD: int = 14
+const EDGE_GAP: float = 8.0
+## Затемнение под окном, фон и рамка окна.
+const SHADE: Color = Color(0.02, 0.03, 0.06, 0.72)
+const BACK: Color = Color(0.07, 0.09, 0.14)
+const EDGE: Color = Color(0.25, 0.32, 0.45)
 
 var _payload: Dictionary = {}
 var _path: String = ""
@@ -12,12 +31,14 @@ var _archive: bool = false
 var _paste: Button
 var _draft_index: int = 0
 var _remove_armed: bool = false
+var _frame: PanelContainer
 var _title: Label
 var _note: Label
 var _picture: TextureRect
 var _edit: LineEdit
 var _file: Button
 var _preview: Button
+var _back: Button
 var _accept: Button
 var _delete: Button
 var _previous: Button
@@ -35,7 +56,7 @@ func open_receive(profile_path: String = "") -> void:
 	_paste.visible = DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD)
 	_accept.visible = true
 	_accept.disabled = true
-	popup_centered_clamped(Vector2i(590, 330), 0.96)
+	_open()
 
 
 func open_send(payload: Dictionary) -> void:
@@ -54,7 +75,7 @@ func open_send(payload: Dictionary) -> void:
 		_note.text += "\n" + tr("Копия без имени и прогресса игрока.")
 		if _payload["kind"] == FriendShare.MAP:
 			_note.text += "\n" + tr("Часть построек и настроек не переносится.")
-	popup_centered_clamped(Vector2i(590, 330), 0.96)
+	_open()
 
 
 func open_drafts(profile_path: String = "") -> void:
@@ -64,7 +85,15 @@ func open_drafts(profile_path: String = "") -> void:
 	_title.text = tr("Нашивки от друзей")
 	_accept.text = tr("Взять как подсказку")
 	_show_draft()
-	popup_centered_clamped(Vector2i(590, 330), 0.96)
+	_open()
+
+
+## Окно на экране. Играют геймпадом или клавиатурой — фокус на первой кнопке окна (поле ввода
+## не берём: на телефоне оно подняло бы клавиатуру).
+func _open() -> void:
+	show()
+	if GamePad.nav:
+		GamePad.focus_first(_frame)
 
 
 func _button(row: HBoxContainer, title: String, action: Callable) -> Button:
@@ -78,12 +107,26 @@ func _button(row: HBoxContainer, title: String, action: Callable) -> Button:
 
 
 func _build() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var shade := ColorRect.new()
+	shade.color = SHADE
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(shade)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(center)
+	_frame = PanelContainer.new()
+	_frame.theme = MainMenu.make_theme()
+	_frame.add_theme_stylebox_override("panel", _frame_box())
+	_frame.custom_minimum_size = Vector2(WIDTH, 0)
+	center.add_child(_frame)
 	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.theme = MainMenu.make_theme()
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 12)
-	add_child(margin)
+		margin.add_theme_constant_override("margin_" + side, PAD)
+	_frame.add_child(margin)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 7)
 	margin.add_child(box)
@@ -92,11 +135,12 @@ func _build() -> void:
 	box.add_child(_title)
 	_note = Label.new()
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Ширина строки — сразу: перенос, посчитанный при нулевой ширине, ставит по букве в строку.
+	_note.custom_minimum_size = Vector2(WIDTH - 2.0 * PAD - 8.0, 0)
 	_note.add_theme_font_size_override("font_size", 17)
 	box.add_child(_note)
 	_picture = TextureRect.new()
-	_picture.custom_minimum_size = Vector2(0, 100)
-	_picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_picture.custom_minimum_size = Vector2(0, PICTURE_H)
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -128,10 +172,54 @@ func _build() -> void:
 	_delete.hide()
 	var actions := HBoxContainer.new()
 	box.add_child(actions)
-	_button(actions, tr("Назад"), hide)
+	_back = _button(actions, tr("Назад"), hide)
 	_accept = _button(actions, tr("Взять копию"), _take)
 	_accept.hide()
-	popup_hide.connect(queue_free)
+	resized.connect(_fit)
+	_frame.resized.connect(_fit)
+	visibility_changed.connect(_on_visibility_changed)
+	if is_inside_tree():
+		get_viewport().gui_focus_changed.connect(_keep_focus)
+
+
+## Фон окна — непрозрачный, с рамкой, как кнопки меню: экран под окном сквозь него не читается.
+func _frame_box() -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = BACK
+	box.border_color = EDGE
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(8)
+	return box
+
+
+## Окно целиком на экране: шире или выше места (низкий экран, длинный перевод) — мельче.
+func _fit() -> void:
+	if _frame == null or size.x <= 0.0 or size.y <= 0.0 or _frame.size.x <= 0.0 or _frame.size.y <= 0.0:
+		return
+	var room: Vector2 = size - Vector2(EDGE_GAP, EDGE_GAP) * 2.0
+	var k: float = minf(1.0, minf(room.x / _frame.size.x, room.y / _frame.size.y))
+	_frame.pivot_offset = _frame.size * 0.5
+	_frame.scale = Vector2(k, k)
+
+
+## Esc и B геймпада закрывают окно, а не экран под ним.
+func _input(event: InputEvent) -> void:
+	if is_visible_in_tree() and event.is_action_pressed("ui_cancel"):
+		hide()
+		get_viewport().set_input_as_handled()
+
+
+## Фокус ушёл под окно (стрелки, Tab, крестовина, экран под окном взял его себе) — обратно на
+## кнопку окна: кнопку под затемнением не нажать.
+func _keep_focus(focused: Control) -> void:
+	if is_visible_in_tree() and focused != null and not is_ancestor_of(focused):
+		GamePad.focus_first(_frame)
+
+
+## Закрыли («Назад», Esc, закрылась тетрадь) — окна больше нет: открывают новое.
+func _on_visibility_changed() -> void:
+	if not visible:
+		queue_free()
 
 
 func _clear_selection(_value: String) -> void:
@@ -149,7 +237,8 @@ func _show(payload: Dictionary) -> bool:
 		_note.text = tr("Версия копии новее игры.") if payload.get("new_version", false) else tr("Копию не прочитать.")
 		return false
 	var kind: String = _payload["kind"]
-	var title: String = FriendShare.shown_kind(kind)
+	# Своё отправляют без «друга»: «Схема · Блоков: 6», а не «Схема друга».
+	var title: String = FriendShare.sent_kind(kind) if _sending else FriendShare.shown_kind(kind)
 	if kind == FriendShare.MAP:
 		title += " · " + Tr.s(Biomes.name_of(_payload["biome"]))
 	elif kind == FriendShare.SCHEME:

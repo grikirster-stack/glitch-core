@@ -1302,8 +1302,25 @@ class Runner extends Node:
 				paid and menu.current_screen == "main" and int(menu.profile.look) == kept
 				and menu.trial_look < 0 and String(menu.status_label.text).contains("не куплен"),
 				String(menu.status_label.text))
+		# «Назад» Android при открытом окне обмена закрывает окно, а не экран: с главного экрана
+		# игра закрывалась, хотя ребёнок хотел закрыть окно «Принять от друга».
+		menu.show_screen("hero")
+		menu._receive_friend_copy()
+		var opened: Array = menu.get_children().filter(_friend_open)
+		menu.go_back()
+		_ok("«Назад» при окне «Принять от друга» закрывает окно, экран остаётся",
+				opened.size() == 1 and (opened[0] as Control).get_parent() == menu
+				and menu.current_screen == "hero" and menu.get_children().filter(_friend_open).is_empty(),
+				menu.current_screen)
+		menu.go_back()
+		_ok("следующий «Назад» — как прежде, на главный экран", menu.current_screen == "main")
 		menu.queue_free()
 		DirAccess.remove_absolute(TestEnv.file(TMP_PROFILE))
+
+	## Окно обмена (FriendSharePanel) открыто: по методу, а не по классу — инструмент
+	## собирается и без автозагрузок.
+	func _friend_open(n: Node) -> bool:
+		return n.has_method("open_receive") and (n as CanvasItem).visible and not n.is_queued_for_deletion()
 
 	# --- Сетевые экраны меню (MP-H, #93): переходы, поля по умолчанию, «Недавние»
 	func _check_net_screens(menu) -> void:

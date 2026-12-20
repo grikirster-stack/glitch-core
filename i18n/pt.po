@@ -6840,12 +6840,25 @@ msgid "Тс-с… вот это узор! В пещерах такого не в
 msgstr "Psiu… que desenho! Nunca vi nada assim nas cavernas. Obrigado!"
 
 #: scripts/core/friend_share.gd
+msgid "Карта"
+msgstr "Mapa"
+
+#: scripts/core/friend_share.gd
 msgid "Карта друга"
 msgstr "Mapa de um amigo"
 
 #: scripts/core/friend_share.gd
+msgid "Нашивка"
+msgstr "Bordado"
+
+#: scripts/core/friend_share.gd
 msgid "Нашивка друга"
 msgstr "Bordado de um amigo"
+
+#: scripts/core/friend_share.gd
+#: scripts/world/ghost_plan.gd
+msgid "Схема"
+msgstr "Projeto"
 
 #. название схемы, вставленной по коду друга; повтор получает номер: «Схема друга 2»
 #: scripts/core/friend_share.gd
@@ -22717,10 +22730,6 @@ msgstr "A brasa brilha com o sol. Para a noite e embaixo de telhado, dê carvão
 #: scripts/world/ghost_plan.gd
 msgid "Огонёк не горит — схема ждёт. Возьми уголь в лапу и нажми E у огонька"
 msgstr "A brasa não está acesa — o circuito espera. Pegue carvão na pata e aperte E na brasa"
-
-#: scripts/world/ghost_plan.gd
-msgid "Схема"
-msgstr "Projeto"
 
 #: scripts/world/ghost_plan.gd
 msgid "Схема «%s» котика %s собрана! Включай и пробуй."
