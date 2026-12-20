@@ -56,6 +56,9 @@ func run() -> void:
 	_all_states()
 	await _button_and_busy()
 	_fit_rules()
+	remove_machine(_cell)
+	_stand_near(_cell)
+	_throw_hints()
 	_potions()
 	_hand_use()
 	_cleanup()
@@ -468,15 +471,56 @@ func _cut_rules(fs: int) -> void:
 			"«%s» / «%s»" % [en_cut, en_full])
 
 
-# ------------------------------------------------------------------ ЗЕЛЬЕ В ЛАПЕ
+# ------------------------------------------------------------------ ПРЕДМЕТ В ЛАПЕ
+
+## Подсказки о броске (#830): проверяем не исходную строку, а то, что видно между стиком и
+## кнопками. В широком месте нужна вся фраза, при 250 % допустима строка до « · », а в самой
+## узкой щели при крупных кнопках — короткая команда «Тап — бросок».
+func _throw_hints() -> void:
+	var scale0: float = UI.ui_scale
+	var lang0: String = Tr.language()
+	var items: Array = [[IDs.I.BALL, HUD.TOUCH_THROW_BALL], [IDs.I.BASKETBALL, HUD.TOUCH_THROW_BASKET],
+			[IDs.I.NINJA_STAR, HUD.TOUCH_THROW]]
+	# Ширина экрана при высоте 720 px, масштаб интерфейса, коэффициент крупных кнопок.
+	var screens: Array = [[1600, 1.0, 1.0], [1600, 2.5, 1.0], [1280, 2.5, 1.0],
+			[1600, 2.5, 1.1], [1600, 2.5, 1.3], [1280, 2.5, 1.3]]
+	var seen: int = 0
+	var failed: int = 0
+	for lang in Tr.languages():
+		Tr.set_language(lang, false)
+		var wrong: Array = []
+		var brief: String = tr("Тап — бросок")
+		for item in items:
+			player.inv.slots[0] = ItemStack.new(int(item[0]), 1)
+			player.inv.selected = 0
+			hud._set_hint(hud._compute_hint(player.global_position))
+			var full: String = tr(String(item[1]))
+			var action: String = full.get_slice(" · ", 0)
+			for screen in screens:
+				var canvas: Vector2 = Vector2(float(screen[0]), 720.0)
+				var scale: float = float(screen[1])
+				var shown: String = _shown_on(canvas, scale, float(screen[2]))
+				seen += 1
+				var complete: bool = shown == full or (scale > 1.0 and shown == action)
+				if canvas.x == 1280.0 and float(screen[2]) > 1.0 and shown == brief:
+					complete = true
+				if not complete or shown == "" or not _plate_clear() or (lang != Tr.SOURCE and has_cyrillic(shown)):
+					wrong.append("%s, %d px, %d %%, кнопки %.1f: «%s»" % [DB.item_name(int(item[0])),
+							int(canvas.x), int(scale * 100.0), float(screen[2]), shown])
+		failed += wrong.size()
+		ok("%s: с мячиком, баскетбольным мячом и звёздочкой на плашке видна команда броска" % lang,
+				wrong.is_empty(), "; ".join(PackedStringArray(wrong)))
+	print("  [замер] подсказки броска: сочетаний %d, неверных %d" % [seen, failed])
+	player.inv.slots[0] = ItemStack.new()
+	Tr.set_language(lang0, false)
+	_restore_screen(scale0)
+
 
 ## Зелье, перо или склянка в лапе на телефоне при 250 %: строка целиком в щель не влезает — на
 ## плашке остаётся «Тапни — выпить зелье» («взмахнуть пером», «бросить склянку»), а не подсказка
 ## цели «Крафт: «рюкзак», тап у базы» (плейтест белки на телефоне: про зелье в лапе — ни слова).
 func _potions() -> void:
 	var scale0: float = UI.ui_scale
-	remove_machine(_cell)
-	_stand_near(_cell)
 	var drink: String = tr("Тапни — выпить зелье")
 	var hands: Array = []
 	for id in [IDs.I.MOUSE_POTION, IDs.I.FIRE_POTION, IDs.I.ICE_POTION, IDs.I.MOUNTAIN_POTION, IDs.I.MUSHROOM_POTION,
@@ -486,9 +530,7 @@ func _potions() -> void:
 	hands.append([IDs.I.FEATHER, tr("Тапни — взмахнуть пером")])
 	hands.append([IDs.I.FLASK_WATER, tr("Тапни — бросить склянку")])
 	hands.append([IDs.I.FLASK_MOUSE, tr("Тапни — бросить склянку")])
-	# Звёздочка и сачок — только 20:9: на 16:9 при 250 % в щель входит знаков двадцать, и «Тапни —
-	# бросить звёздочку» туда уже не влезает (там плашка — подсказка цели).
-	hands.append([IDs.I.NINJA_STAR, tr("Тапни — бросить звёздочку"), true])
+	# Сачок — только 20:9. Звёздочку на обоих экранах и всех языках проверяет _throw_hints.
 	hands.append([IDs.I.NET, tr("Тапни птицу — поймать её сачком"), true])
 	var wrong: Array = []
 	for pair in hands:
@@ -501,7 +543,7 @@ func _potions() -> void:
 				wrong.append("%s, %dx%d: «%s»" % [DB.item_name(int(pair[0])), int(canvas.x), int(canvas.y), shown])
 	player.inv.slots[0] = ItemStack.new()
 	_restore_screen(scale0)
-	ok("зелье, перо, склянка, звёздочка и сачок в лапе на телефоне при 250 %: на плашке «Тапни — …», а не подсказка цели", wrong.is_empty(),
+	ok("зелье, перо, склянка и сачок в лапе на телефоне при 250 %: на плашке «Тапни — …», а не подсказка цели", wrong.is_empty(),
 			"; ".join(PackedStringArray(wrong)))
 
 

@@ -17527,6 +17527,14 @@ msgid "Тап по сундуку — открыть"
 msgstr "Ketuk peti — buka"
 
 #: scripts/ui/hud.gd
+msgid "Тап — бросить звёздочку · целься во врага"
+msgstr "Ketuk — lempar bintang · bidik musuh"
+
+#: scripts/ui/hud.gd
+msgid "Тап — бросок"
+msgstr "Ketuk: lempar"
+
+#: scripts/ui/hud.gd
 msgid "Тап — копать"
 msgstr "Ketuk — gali"
 
@@ -17603,12 +17611,8 @@ msgid "Тапни снег — сменить форму · горка, полу
 msgstr "Ketuk salju — ganti bentuk · tanjakan, lempeng"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — бросить звёздочку · в сторону врага"
-msgstr "Ketuk — lempar bintang · ke arah musuh"
-
-#: scripts/ui/hud.gd
-msgid "Тапни — бросить мяч дугой: целься прямо в кольцо"
-msgstr "Ketuk — lempar melengkung: bidik tepat ke ring"
+msgid "Тапни — бросить мяч · целься в кольцо"
+msgstr "Ketuk — lambungkan bola · bidik ring"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — бросить мячик"

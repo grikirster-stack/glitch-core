@@ -145,7 +145,7 @@ const HINT_THROW_BALL: String = "ПКМ — бросить мячик"   # i18n:
 const TOUCH_THROW_BALL: String = "Тапни — бросить мячик"   # i18n: таблица
 ## Баскетбольный мяч в лапе (#1533): летит дугой в точку, куда показали.
 const HINT_THROW_BASKET: String = "ПКМ — бросить мяч дугой: целься прямо в кольцо"   # i18n: таблица
-const TOUCH_THROW_BASKET: String = "Тапни — бросить мяч дугой: целься прямо в кольцо"   # i18n: таблица
+const TOUCH_THROW_BASKET: String = "Тапни — бросить мяч · целься в кольцо"   # i18n: таблица
 const HINT_THROW_FLASK: String = "ПКМ — бросить склянку: разобьётся, вода остудит лаву"   # i18n: таблица
 const TOUCH_THROW_FLASK: String = "Тапни — бросить склянку · разобьётся, вода остудит лаву"   # i18n: таблица
 ## Склянка зелья для розыгрыша в лапе (ADR-029 § 19).
@@ -153,7 +153,7 @@ const HINT_THROW_PRANK: String = "ПКМ — бросить склянку: об
 const TOUCH_THROW_PRANK: String = "Тапни — бросить склянку · облить друга зельем"   # i18n: таблица
 const HINT_FLASK_FILL: String = "ПКМ по воде — набрать склянку"   # i18n: таблица
 const TOUCH_FLASK_FILL: String = "Тапни воду — набрать склянку"   # i18n: таблица
-const TOUCH_THROW: String = "Тапни — бросить звёздочку · в сторону врага"   # i18n: таблица
+const TOUCH_THROW: String = "Тап — бросить звёздочку · целься во врага"   # i18n: таблица
 ## Перо ночной птицы в лапе (ADR-025): взмах — и герой птичка. Клетка под курсором ни при чём.
 const HINT_FEATHER: String = "ПКМ — взмахнуть пером: полетишь птичкой"   # i18n: таблица
 ## Строки телефона «что нажать · что будет», как у зелий (TOUCH_POTION): в узкую щель влезает
@@ -279,7 +279,10 @@ const TOUCH_HINTS: Dictionary = {
 	HINT_PICKUP_CORE: TOUCH_PICKUP_CORE,
 	HINT_PLACE: TOUCH_PLACE,
 	HINT_NINJA: TOUCH_NINJA,
+	# Обе подсказки целиком доходят до _touch_plate_fit: пояснение после « · » можно
+	# отбросить, только если мало места. На широком экране видно и куда целиться.
 	HINT_THROW: TOUCH_THROW,
+	HINT_THROW_BASKET: TOUCH_THROW_BASKET,
 	HINT_EAT: "Тапни — съесть",
 	HINT_PLANT: "Тапни по земле — посадить семечко",
 	HINT_ACCUMULATOR: "[E] — накопитель",
@@ -1779,7 +1782,7 @@ func _place_hint() -> String:
 		return LightThreads.hint(LightThreads.kind_of(st.id), int(player.threads), player.inv.count_of(st.id), UI.touch_on)
 	# Звёздочка ниндзя в лапе: бросают в сторону курсора, досягаемость ни при чём.
 	if not st.is_empty() and st.id == IDs.I.BASKETBALL:
-		return tr(TOUCH_THROW_BASKET) if UI.touch_on else tr(HINT_THROW_BASKET)
+		return tr(HINT_THROW_BASKET)
 	if not st.is_empty() and DB.item_place(st.id) == "throw:ball":
 		return tr(TOUCH_THROW_BALL) if UI.touch_on else tr(HINT_THROW_BALL)
 	if not st.is_empty() and DB.item_place(st.id) == "throw:flask" and Brew.flask_potion(st.id) != 0:
@@ -4283,6 +4286,13 @@ func _touch_plate_fit(text: String, fs: int, max_w: float) -> String:
 			var head: String = " · ".join(pairs)
 			if head.contains(" — ") and _tw(head, fs) <= max_w + 0.5:
 				return head
+	# Маленький телефон с крупными кнопками (#830): даже «Тапни — бросить мяч» бывает
+	# длиннее щели. Оставляем действие, а не голое «Тапни» или совет копать. Повторная
+	# примерка (_refit_src) может получить уже одну первую часть без пояснения.
+	var first: String = line.get_slice(" · ", 0)
+	if first == tr(TOUCH_THROW_BALL) or first == tr(TOUCH_THROW_BASKET).get_slice(" · ", 0) \
+			or first == tr(TOUCH_THROW).get_slice(" · ", 0):
+		return tr("Тап — бросок")
 	# Хвост после разделителя — только если в нём действие. Голову «Руда в камне»
 	# не возвращаем: это описание без глагола, игрок не знает, что нажать.
 	for sep in [" — ", " · ", ": "]:
