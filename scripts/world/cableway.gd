@@ -964,6 +964,35 @@ func set_state(d: Dictionary, smooth: bool = false) -> void:
 	queue_redraw_all()
 
 
+## Канаты и гондолы без рекордов курорта: мастерская запоминает их до и после мазка, отмена и
+## повтор кладут обратно (MapEditor; опору ластик снимает вместе с её канатами и гондолой).
+func layout() -> Dictionary:
+	var d: Dictionary = state_dict()
+	return {"l": d["l"], "c": d["c"], "n": d["n"]}
+
+
+## Положить канаты и гондолы из layout(): рекорды курорта остаются как были.
+func set_layout(d: Dictionary) -> void:
+	var full: Dictionary = d.duplicate(true)
+	full["rj"] = rec_jump.duplicate()
+	full["rs"] = rec_speed.duplicate()
+	full["rl"] = rec_last.duplicate()
+	full["rt"] = maxi(0, 8000 - (Time.get_ticks_msec() - rec_ms))
+	set_state(full)
+
+
+## Что в layout() меняет мастерская: какие канаты натянуты и какие гондолы висят. Где гондола
+## едет, не в счёт: в мастерской мир не стоит, и мазок без правок канатки в отмену не идёт.
+static func layout_sig(d: Dictionary) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for e in d.get("l", []):
+		out.append("l%d,%d,%d,%d" % [int(e[0]), int(e[1]), int(e[2]), int(e[3])])
+	for e in d.get("c", []):
+		out.append("c%d" % int(e[0]))
+	out.sort()
+	return out
+
+
 func _net_send(delta: float) -> void:
 	if not Net.is_host():
 		dirty = false

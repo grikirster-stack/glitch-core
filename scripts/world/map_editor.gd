@@ -1138,9 +1138,10 @@ func _begin_stroke() -> void:
 	if not _stroke.is_empty():
 		return
 	# start — [был, стал] блок «старт»; terms — терминалы, что ушли из списка мира; camp — клетка
-	# сундука лагеря, если его стёрли ([] — не трогали).
+	# сундука лагеря, если его стёрли ([] — не трогали); cable0 — канаты и гондолы до мазка
+	# (_seal_cable оставит их в мазке, только если канатка изменилась).
 	_stroke = {"tiles": {}, "sheath": {}, "m_add": [], "m_del": [], "p_add": [], "p_del": [], "seen": {}, "denied": "",
-			"start": [], "terms": [], "camp": []}
+			"start": [], "terms": [], "camp": [], "cable0": World.cableway.layout() if World.cableway != null else {}}
 	last_deny = ""
 
 
@@ -1169,6 +1170,7 @@ func _finish_stroke() -> void:
 		return
 	var s: Dictionary = _stroke
 	_stroke = {}
+	_seal_cable(s)
 	if not _changed(s):
 		return
 	_seal(s)
@@ -1188,6 +1190,7 @@ func _cancel_stroke() -> void:
 		return
 	var s: Dictionary = _stroke
 	_stroke = {}
+	_seal_cable(s)
 	if not _changed(s):
 		return
 	_seal(s)
@@ -1199,7 +1202,21 @@ func _changed(s: Dictionary) -> bool:
 			or not (s["m_add"] as Array).is_empty() or not (s["m_del"] as Array).is_empty() \
 			or not (s["p_add"] as Array).is_empty() or not (s["p_del"] as Array).is_empty() \
 			or not (s.get("start", []) as Array).is_empty() or not (s.get("terms", []) as Array).is_empty() \
-			or not (s.get("camp", []) as Array).is_empty()
+			or not (s.get("camp", []) as Array).is_empty() or s.has("cable")
+
+
+## Канатка за мазок: натянули или сняли канат, повесили или сняли гондолу (опору стёрли — её канаты
+## и гондола ушли с ней) — мазок помнит канаты и гондолы до и после, отмена и повтор кладут их
+## обратно целиком. Не менялась — мазок о ней не помнит.
+func _seal_cable(s: Dictionary) -> void:
+	var before: Dictionary = s.get("cable0", {})
+	s.erase("cable0")
+	var cw: Cableway = World.cableway
+	if cw == null or s.has("cable"):
+		return
+	var after: Dictionary = cw.layout()
+	if Cableway.layout_sig(before) != Cableway.layout_sig(after):
+		s["cable"] = [before, after]
 
 
 ## Дописать к мазку, чем всё кончилось: новые блоки и состояние поставленных построек.
@@ -1393,8 +1410,8 @@ func plant(c: Vector2i, item: int, fresh: bool = true, with_dna: bool = false) -
 
 # ------------------------------------------------------------------ ЛАСТИК
 
-## Стереть верхний слой клетки: постройку, иначе блок, иначе обшивку, иначе растение у
-## ствола. Клетку за мазок — один раз: ластик не проходит насквозь.
+## Стереть верхний слой клетки: постройку, иначе гондолу канатки, иначе блок, иначе обшивку,
+## иначе растение у ствола. Клетку за мазок — один раз: ластик не проходит насквозь.
 func erase_cell(c: Vector2i) -> bool:
 	if not World.in_bounds(c.x, c.y):
 		return false
@@ -1422,6 +1439,9 @@ func erase_cell(c: Vector2i) -> bool:
 		if camp_chest:
 			(_stroke["camp"] as Array).append(World.camp_chest_cell)
 			World.camp_chest_cell = Vector2i(-1, -1)
+		erased += 1
+		return true
+	if _erase_cabin(c):
 		erased += 1
 		return true
 	var tid: int = World.get_tile(c.x, c.y)
@@ -1474,12 +1494,32 @@ func _remove_machine(m, record: bool) -> bool:
 	if int(m.dismantle()) == IDs.I.NONE:
 		m.permanent = fixed
 		return false
+	_forget_drops(before)
+	if record and not st.is_empty():
+		(_stroke["m_del"] as Array).append(st)
+	return true
+
+
+## Вещи, что выпали после снимка before (Save._item_nodes), — убрать: редактор снимает без добычи.
+func _forget_drops(before: Array) -> void:
 	for e in Save._item_nodes():
 		if not before.has(e):
 			e.get_parent().remove_child(e)
 			e.queue_free()
-	if record and not st.is_empty():
-		(_stroke["m_del"] as Array).append(st)
+
+
+## Ластик по кабинке канатки (клетка c): гондола снимается, груз не сыплется — отмена вернёт её
+## с грузом. true — сняли.
+func _erase_cabin(c: Vector2i) -> bool:
+	var cw: Cableway = World.cableway
+	if cw == null or cw.cabins.is_empty():
+		return false
+	var cab: Dictionary = cw.cabin_near(World.cell_to_world(c), 0.0)
+	if cab.is_empty():
+		return false
+	var before: Array = Save._item_nodes()
+	cw.remove_cabin(int(cab["id"]))
+	_forget_drops(before)
 	return true
 
 
@@ -1777,9 +1817,9 @@ static func sketch_rect(s: Dictionary, c: Vector2i) -> Rect2i:
 
 ## Поставить набросок кисти серединой нижнего ряда в клетку c: рамка становится ровно такой,
 ## как в наброске, — блоки, воздух, вода, фон, постройки с поворотом, настройками и содержимым,
-## деревья. Что было в рамке, уходит (отмена вернёт); блок «старт» в ней снимается. Тайник руин и
-## пост соседа остаются — их клетки пропускаются. За краем мира набросок обрезан. Одна вставка —
-## один шаг отмены. Возвращает, сколько клеток изменилось.
+## канаты между опорами и гондола, деревья. Что было в рамке, уходит (отмена вернёт); блок
+## «старт» в ней снимается. Тайник руин и пост соседа остаются — их клетки пропускаются. За краем
+## мира набросок обрезан. Одна вставка — один шаг отмены. Возвращает, сколько клеток изменилось.
 func place_sketch(c: Vector2i) -> int:
 	var s: Dictionary = sketch_now()
 	if s.is_empty():
@@ -1847,10 +1887,12 @@ func place_sketch(c: Vector2i) -> int:
 			continue
 		var md: Dictionary = (st as Dictionary).duplicate(true)
 		md["cell"] = mc
+		Sketches.cells_to_world(md, r.position)
 		Save._place_machines([md])
 		if World.machines.has(mc):
 			(_stroke["m_add"] as Array).append(mc)
 			n += 1
+	n += _sketch_cable(s, r)
 	# Деревья — сразу взрослые, там, где их можно посадить.
 	var trees_left: int = 0
 	for row in s["plants"]:
@@ -1877,8 +1919,28 @@ func place_sketch(c: Vector2i) -> int:
 	return n
 
 
-## Набросок у курсора: блоки полупрозрачно (большой — картинкой), постройки значками, рамка,
-## имя и размер.
+## Канатка наброска s в рамке r: канаты между его опорами и гондола у станции. Проверки те же,
+## что у троса (Cableway.can_link): опоры на месте, не больше двух канатов, гондоле есть путь.
+## Возвращает, сколько натянуто и повешено.
+func _sketch_cable(s: Dictionary, r: Rect2i) -> int:
+	var cw: Cableway = World.cableway
+	if cw == null:
+		return 0
+	var n: int = 0
+	for e in s.get("ropes", []):
+		var a: Vector2i = r.position + Vector2i(int(e[0]), int(e[1]))
+		var b: Vector2i = r.position + Vector2i(int(e[2]), int(e[3]))
+		if cw.can_link(a, b) == "":
+			cw.link(a, b)
+			n += 1
+	for e in s.get("cabins", []):
+		if cw.add_cabin(r.position + Vector2i(int(e[0]), int(e[1]))) == "":
+			n += 1
+	return n
+
+
+## Набросок у курсора: блоки полупрозрачно (большой — картинкой), постройки значками, канаты
+## линией, рамка, имя и размер.
 func _draw_sketch(t: float, w: float) -> void:
 	var s: Dictionary = sketch_now()
 	if s.is_empty():
@@ -1914,6 +1976,11 @@ func _draw_sketch(t: float, w: float) -> void:
 				draw_texture_rect(mt, mr, false, Color(1, 1, 1, 0.8))
 			else:
 				draw_rect(mr, Color(1.0, 0.85, 0.35, 0.6))
+		# Канат — от верха мачты до верха мачты (Cableway.attach), как в мире.
+		for e in s.get("ropes", []):
+			var ra: Vector2 = wr.position + Vector2(float(e[0]) + 0.5, float(e[1]) + 1.0) * t - Vector2(0.0, Cableway.ATTACH)
+			var rb: Vector2 = wr.position + Vector2(float(e[2]) + 0.5, float(e[3]) + 1.0) * t - Vector2(0.0, Cableway.ATTACH)
+			draw_line(ra, rb, Color(Cableway.C_ROPE_HI, 0.8), w)
 		for row in s["plants"]:
 			draw_rect(Rect2(wr.position + Vector2(float(row[0]), float(row[1]) - 2.0) * t, Vector2(t, 2.0 * t)),
 					Color(0.4, 0.85, 0.35, 0.45))
@@ -2178,6 +2245,10 @@ func _apply(s: Dictionary, back: bool) -> void:
 		World.set_sheath(Vector2i(int(idx) % World.W, int(idx) / World.W), int((sh[idx] as Array)[0 if back else 1]))
 	if not born.is_empty():
 		Save._place_machines(born)
+	# Канаты и гондолы — как до мазка или после него: опоры уже стоят.
+	var cable: Array = s.get("cable", [])
+	if cable.size() == 2 and World.cableway != null:
+		World.cableway.set_layout(cable[0 if back else 1])
 	# Терминалы, сундук лагеря и блок «старт»: списки мира — как до мазка или после него.
 	for c in s.get("terms", []):
 		World.terminals.erase(c)

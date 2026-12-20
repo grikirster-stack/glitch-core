@@ -17,6 +17,8 @@ extends RefCounted
 ##   tiles, fluid, sheath — по байту на клетку, ряд за рядом сверху вниз; в файле — сжато
 ##             и в base64 (pack / unpack); в памяти — PackedByteArray;
 ##   machines — состояния построек (MachineBase.save_state), клетка — от левого верхнего угла;
+##   ropes   — канаты канатки, у которых обе опоры в наброске: [dx, dy, dx, dy] опор;
+##   cabins  — гондолы на этих канатах: [dx, dy] опоры, у которой гондола стоит (без груза);
 ##   plants  — [dx, dy клетки земли от левого верхнего угла, вид, ДНК, подпись];
 ##   made    — когда сделан, unix-время.
 ## Чего в наброске нет: блок «старт» (он на карте один), терминалы (у них запись лора), тайники
@@ -33,6 +35,10 @@ const TITLE_MAX: int = 40
 ## Ключи состояния постройки, которые в набросок не идут: неразборность, «держит сосед» и
 ## «поворачивать можно» — дело мира и главы, работник — живой котик, хозяин — тот, кто поставит.
 const DROP_KEYS: Array[String] = ["permanent", "kept", "turn_free", "worker", "by", "raid_stopped", "bird_splash"]
+## Ключи состояния постройки с клеткой мира: в наброске они — от левого верхнего угла рамки, а
+## клетка вне рамки — NO_CELL. hold_from — сундук, куда заводной котик вернёт груз по «на место».
+const CELL_KEYS: Array[String] = ["hold_from"]
+const NO_CELL: Vector2i = Vector2i(-1, -1)
 ## Зеркало направления постройки: 0 вправо ↔ 2 влево, вниз и вверх — как были, диагонали —
 ## на другую сторону (Beams.DIR: 4 вправо-вниз ↔ 5 влево-вниз, 6 влево-вверх ↔ 7 вправо-вверх).
 const MIRROR_DIR: Array[int] = [2, 1, 0, 3, 5, 4, 7, 6]
@@ -189,6 +195,7 @@ static func capture(r: Rect2i) -> Dictionary:
 			if t != IDs.T.AIR or fluid[i] > 0 or sheath[i] != World.SHEATH_NONE:
 				filled += 1
 	var machines: Array = []
+	var taken: Dictionary = {}
 	for c in World.machines:
 		if not rect.has_point(c):
 			continue
@@ -200,9 +207,29 @@ static func capture(r: Rect2i) -> Dictionary:
 		var st: Dictionary = (m.save_state() as Dictionary).duplicate(true)
 		for k in DROP_KEYS:
 			st.erase(k)
+		for k in CELL_KEYS:
+			var at: Variant = st.get(k)
+			if at is Vector2i:
+				st[k] = (at as Vector2i) - rect.position if rect.has_point(at) else NO_CELL
 		st["cell"] = c - rect.position
 		machines.append(st)
+		taken[c] = true
 		filled += 1
+	# Канатка: канат — если обе его опоры в наброске; гондола на таком канате — у ближней станции.
+	var ropes: Array = []
+	var cabins: Array = []
+	var cw: Cableway = World.cableway
+	if cw != null:
+		for a in cw.links:
+			for b in cw.links[a]:
+				var ca: Vector2i = a
+				var cb: Vector2i = b
+				if ca.y * World.W + ca.x < cb.y * World.W + cb.x and taken.has(ca) and taken.has(cb):
+					ropes.append([ca.x - rect.position.x, ca.y - rect.position.y, cb.x - rect.position.x, cb.y - rect.position.y])
+		for cab in cw.cabins:
+			var stop: Vector2i = cab["a"] if float(cab["f"]) < 0.5 else cab["b"]
+			if taken.has(cab["a"]) and taken.has(cab["b"]):
+				cabins.append([stop.x - rect.position.x, stop.y - rect.position.y])
 	var plants: Array = []
 	for p in World.plants:
 		if not is_instance_valid(p) or not (p as Plant).alive:
@@ -220,7 +247,15 @@ static func capture(r: Rect2i) -> Dictionary:
 	if filled == 0:
 		return {}
 	return {"v": VERSION, "title": "", "w": w, "h": h, "tiles": tiles, "fluid": fluid, "sheath": sheath,
-			"machines": machines, "plants": plants}
+			"machines": machines, "ropes": ropes, "cabins": cabins, "plants": plants}
+
+
+## Клетки мира в состоянии постройки st (CELL_KEYS) — от угла рамки at, как перед вставкой.
+static func cells_to_world(st: Dictionary, at: Vector2i) -> void:
+	for k in CELL_KEYS:
+		var c: Variant = st.get(k)
+		if c is Vector2i and (c as Vector2i).x >= 0:
+			st[k] = at + (c as Vector2i)
 
 
 ## Растение, которое сажают семечком: дерево, куст, колоски. Коровку и то, что ставит мир, — нет.
@@ -230,7 +265,8 @@ static func _seedable(kind: String) -> bool:
 
 # ------------------------------------------------------------------ ЗЕРКАЛО
 
-## Набросок, отражённый слева направо: блоки, фон, постройки (их направление — тоже) и деревья.
+## Набросок, отражённый слева направо: блоки, фон, постройки (их направление — тоже), канатка и
+## деревья.
 static func mirrored(s: Dictionary) -> Dictionary:
 	var w: int = int(s["w"])
 	var h: int = int(s["h"])
@@ -252,8 +288,20 @@ static func mirrored(s: Dictionary) -> Dictionary:
 			var d: int = int(m["dir"])
 			if d >= 0 and d < MIRROR_DIR.size():
 				m["dir"] = MIRROR_DIR[d]
+		for k in CELL_KEYS:
+			var at: Variant = m.get(k)
+			if at is Vector2i and (at as Vector2i).x >= 0:
+				m[k] = Vector2i(w - 1 - (at as Vector2i).x, (at as Vector2i).y)
 		machines.append(m)
 	out["machines"] = machines
+	var ropes: Array = []
+	for e in s.get("ropes", []):
+		ropes.append([w - 1 - int(e[0]), int(e[1]), w - 1 - int(e[2]), int(e[3])])
+	out["ropes"] = ropes
+	var cabins: Array = []
+	for e in s.get("cabins", []):
+		cabins.append([w - 1 - int(e[0]), int(e[1])])
+	out["cabins"] = cabins
 	var plants: Array = []
 	for row in s["plants"]:
 		var r: Array = (row as Array).duplicate()
@@ -298,6 +346,10 @@ static func _write() -> void:
 static func pack(s: Dictionary) -> Dictionary:
 	var out: Dictionary = {"v": VERSION, "id": int(s["id"]), "title": String(s["title"]), "w": int(s["w"]),
 			"h": int(s["h"]), "machines": s["machines"], "plants": s["plants"], "made": int(s.get("made", 0))}
+	# Канатка — только если есть: файл альбома без неё не растёт.
+	for key in ["ropes", "cabins"]:
+		if not (s.get(key, []) as Array).is_empty():
+			out[key] = s[key]
 	for key in ["tiles", "fluid", "sheath"]:
 		var b: PackedByteArray = s[key]
 		out[key] = Marshalls.raw_to_base64(b.compress(FileAccess.COMPRESSION_DEFLATE))
@@ -345,6 +397,25 @@ static func unpack(v) -> Dictionary:
 				continue
 			machines.append(st)
 	out["machines"] = machines
+	# Канаты и гондолы: числа в пределах рамки; кривая запись — без них.
+	for key in ["ropes", "cabins"]:
+		var rows: Array = []
+		var rv: Variant = d.get(key, [])
+		var size: int = 4 if key == "ropes" else 2
+		if rv is Array:
+			for row in rv:
+				if not (row is Array) or (row as Array).size() != size:
+					continue
+				var fits: bool = true
+				for k in size:
+					var lim: int = w if k % 2 == 0 else h
+					fits = fits and int(row[k]) >= 0 and int(row[k]) < lim
+				if fits:
+					var nums: Array = []
+					for k in size:
+						nums.append(int(row[k]))
+					rows.append(nums)
+		out[key] = rows
 	var plants: Array = []
 	var pv: Variant = d.get("plants", [])
 	if pv is Array:
