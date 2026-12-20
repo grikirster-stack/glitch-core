@@ -167,6 +167,8 @@ static func build(hero) -> Dictionary:
 	var trial_on: bool = trial_available and Game.rivalry_enabled
 	if trial_on:
 		sections.push_front(_rivalry_badges(Game.rivalry))
+		if Game.rivalry.practice.enabled:
+			sections.push_front(_rivalry_practice(Game.rivalry))
 		sections.push_front(_rivalry_trial(places))
 	# Кто зовёт: строки «?». У строки появляется «where» — в какой стороне зовущий и как далеко
 	# (журнал дописывает это к тексту, row_text).
@@ -187,6 +189,7 @@ static func build(hero) -> Dictionary:
 		out["rivalry_enabled"] = trial_on
 	if trial_on:
 		out["rivalry"] = _rivalry_ranks(Game.rivalry)
+		out["rivalry_practice"] = Game.rivalry.practice.enabled
 	mark_far(out, hero, Net.is_client())
 	return out
 
@@ -350,7 +353,11 @@ static func _rivalry_ranks(trial: FarmRivalry) -> Array[Dictionary]:
 	if trial.result.is_empty():
 		return []
 	var entries: Array[Dictionary] = [{"id": 0, "name": Tr.s("Ты"), "score": trial.result["score"], "self": true}]
-	if trial.target > 0:
+	if trial.practice.enabled:
+		if trial.practice_result.is_empty():
+			return []
+		entries.append({"id": 1, "name": Tr.s("Снежок"), "score": trial.practice_result["score"], "self": false})
+	elif trial.target > 0:
 		entries.append({"id": 1, "name": Tr.s("Рекорд"), "score": trial.target, "self": false})
 	return FarmRivalry.ranked(entries)
 
@@ -370,7 +377,9 @@ static func _rivalry_trial(places: Array) -> Dictionary:
 					% [last["fish"], last["pay"], (last["cells"] as Dictionary).size()]))
 	else:
 		var points: int = int(score["score"])
-		if points == 0 and trial.target == 0:
+		if trial.practice.enabled:
+			rows.append(_info(Tr.s("Твой двор: %d очк.") % points))
+		elif points == 0 and trial.target == 0:
 			rows.append(_info(Tr.s("Пока нет очков.")))
 		elif trial.target == 0:
 			rows.append(_info(Tr.s("Первый результат: %d очк.") % points))
@@ -391,11 +400,33 @@ static func _rivalry_trial(places: Array) -> Dictionary:
 		rows.append(_info(Tr.s("Поток: %d очк. · рыбок за смену после зарплат: %d") % [score["flow"], score["net"]]))
 		rows.append(_info(Tr.s("Покрытие: %d кл. · %d очк.") % [score["area"], score["coverage"]]))
 		rows.append(_info(Tr.s("Рыбак: %d из %d смен с уловом · %d очк.") % [score["ran"], FarmRivalry.WINDOW, score["chain"]]))
-	elif trial.best > 0:
+	if trial.best > 0 and (score.is_empty() or trial.practice.enabled):
 		rows.append(_info(Tr.s("Личный рекорд: %d очк.") % trial.best))
 	if trial.old_best > 0:
 		rows.append(_info(Tr.s("Рекорд по старым правилам: %d очк. (вне зачёта).") % trial.old_best))
 	return {"title": Tr.s("ПРОБА ЯРМАРКИ: ПРУД"), "note": Tr.s("за три смены"), "rows": rows}
+
+
+static func _rivalry_practice(trial: FarmRivalry) -> Dictionary:
+	var rows: Array = []
+	var rival: Dictionary = trial.practice_result
+	if not trial.practice.measuring:
+		rows.append(_info(Tr.s("Общий замер начнётся на рассвете.")))
+	elif rival.is_empty():
+		rows.append(_info(Tr.s("Общий замер: %d из %d полных смен.") % [trial.practice.samples.size(), FarmRivalry.WINDOW]))
+	elif not trial.result.is_empty():
+		var gap: int = int(rival["score"]) - int(trial.result["score"])
+		if gap > 0:
+			rows.append(_info(Tr.s("При таком счёте до обгона Снежка: %d очк.") % (gap + 1)))
+		elif gap < 0:
+			rows.append(_info(Tr.s("Ты впереди Снежка на %d очк.") % -gap))
+		elif int(rival["score"]) > 0:
+			rows.append(_info(Tr.s("Ничья со Снежком: одно место на двоих.")))
+		else:
+			rows.append(_info(Tr.s("Пока нет очков.")))
+		rows.append(_info(Tr.s("Снежок: поток %d · покрытие %d · рыбак %d очк.") % [rival["flow"], rival["coverage"], rival["chain"]]))
+	rows.append(_info(Tr.s("У Снежка учебный пруд и свой рыбак. Считаем те же смены; ссоры не меняют зачёт.")))
+	return {"title": Tr.s("УЧЕБНЫЙ СОСЕД: СНЕЖОК"), "note": "", "rows": rows}
 
 
 static func _rivalry_forecast(estimate: Dictionary) -> Dictionary:
@@ -472,6 +503,8 @@ static func _rivalry_route(places: Array) -> Dictionary:
 	if not tuning.is_empty():
 		return tuning
 	var first: WorkRod = relevant[0]
+	if Game.rivalry.practice.enabled and first.fish_cap < FarmRivalry.PondPractice.capacity():
+		return _rivalry_rod_row(first, Tr.s("Попробуй пруд побольше: вместимость вырастет сразу, а запас рыбок — через несколько смен."))
 	var tip: String = Tr.s("Пруд уже подкормлен. Для расширения попробуй отдельный пруд.") if first.fed \
 			else Tr.s("Подкорми рыбу у удочки или попробуй отдельный пруд.")
 	return _rivalry_rod_row(first, tip)

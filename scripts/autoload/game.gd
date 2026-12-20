@@ -891,6 +891,13 @@ func set_rivalry_enabled(enabled: bool) -> bool:
 	return true
 
 
+func set_rivalry_practice_enabled(enabled: bool) -> bool:
+	if not rivalry_active() or enabled == rivalry.practice.enabled:
+		return false
+	rivalry.set_practice_enabled(enabled)
+	return true
+
+
 ## Проба у Пушка независима от рейтинга и не подменяет его первое задание.
 func yard_truce_available() -> bool:
 	return rivalry_available() and neighbour_state == YardNeighbour.St.DONE \
