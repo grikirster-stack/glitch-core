@@ -14,6 +14,8 @@ func run() -> void:
 	await _small_copies()
 	await _scheme_book_send()
 	_map_copy()
+	if OS.get_cmdline_user_args().has("--share-sizes"):
+		_measure_maps()
 	for path in [_profile, _profile + Profile.TMP]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
@@ -224,7 +226,10 @@ func _map_copy() -> void:
 			and data["buildings"][1] == [point.x - 1, point.y, "ColorGlass", 1, 3])
 	var duplicates_before: PackedStringArray = Save.slots()
 	if not imported.is_empty():
+		_map_preview(imported)
+		var t0: int = Time.get_ticks_usec()
 		var image: Image = FriendSharePanel.preview_image(imported)
+		print("  [замер] мини-карта карты %d×%d: %.1f мс" % [World.W, World.H, float(Time.get_ticks_usec() - t0) / 1000.0])
 		ok("мини-карта строится без записи слота", image.get_size() == Vector2i(160, 45) and Save.slots() == duplicates_before)
 	var result: Dictionary = FriendShare.take(imported)
 	var new_slot: String = result.get("slot", "")
@@ -246,4 +251,114 @@ func _map_copy() -> void:
 		Save.delete_world(new_slot)
 	if FileAccess.file_exists(file_name):
 		DirAccess.remove_absolute(file_name)
+	Save.delete_world(SOURCE)
+
+
+## Одна точка превью — квадрат 4×4. Узкая стенка, мостик над водой, ручей не пропадают при сдвиге
+## на клетку; россыпь руды в земле — земля; у входа и построек остаются свои отметки.
+func _map_preview(copy: Dictionary) -> void:
+	var sample := copy.duplicate(true)
+	var cells := PackedByteArray()
+	cells.resize(World.W * World.H)
+	cells.fill(IDs.T.AIR)
+	var water := PackedByteArray()
+	water.resize(cells.size())
+	for shift in 4:
+		var x0: int = 8 + shift * 4
+		for i in 4:
+			cells[(4 + i) * World.W + x0 + shift] = IDs.T.STONE
+			cells[(8 + shift) * World.W + x0 + i] = IDs.T.LOG
+			var stream: int = (12 + shift) * World.W + x0 + i
+			cells[stream] = IDs.T.WATER
+			water[stream] = World.FLUID_MAX
+			for k in 4:
+				var lake: int = (16 + k) * World.W + x0 + i
+				cells[lake] = IDs.T.WATER
+				water[lake] = World.FLUID_MAX
+			var bridge: int = (16 + shift) * World.W + x0 + i
+			cells[bridge] = IDs.T.LOG
+			water[bridge] = 0
+	for y in range(4, 8):
+		for x in range(28, 32):
+			cells[y * World.W + x] = IDs.T.DIRT
+	cells[5 * World.W + 29] = IDs.T.COAL_ORE
+	sample["tiles"] = Marshalls.raw_to_base64(cells)
+	sample["fluid"] = Marshalls.raw_to_base64(water)
+	sample["start"] = [World.W - 1, World.H - 1]
+	sample["buildings"] = [[1, 1, "Lever", 0, -1], [World.W - 2, World.H - 1, "Chest", 0, -1]]
+	var preview: Image = FriendSharePanel.preview_image(sample)
+	var sky: Color = preview.get_pixel(1, 0)
+	var visible: int = 0
+	var same: bool = true
+	for row in range(1, 5):
+		for col in range(2, 6):
+			if preview.get_pixel(col, row) != sky:
+				visible += 1
+			if preview.get_pixel(col, row) != preview.get_pixel(2, row):
+				same = false
+	ok("стенка, мост и ручей толщиной в клетку видны при любом сдвиге", visible == 16 and same,
+			"видны %d из 16" % visible)
+	ok("мостик над водой — мост, а не вода; руда в земле — земля", _same_color(preview.get_pixel(3, 4), DB.tile_color(IDs.T.LOG))
+			and _same_color(preview.get_pixel(3, 3), DB.tile_color(IDs.T.WATER))
+			and _same_color(preview.get_pixel(7, 1), DB.tile_color(IDs.T.DIRT)))
+	ok("отметка постройки над рельефом, белый старт поверх неё на краю карты",
+			preview.get_pixel(0, 0).to_html(false) == "ffc777"
+			and preview.get_pixel(preview.get_width() - 1, preview.get_height() - 1) == Color.WHITE)
+
+
+## Цвета картинки — по 8 бит на канал: сравниваем с запасом в одну ступень.
+func _same_color(a: Color, b: Color) -> bool:
+	return absf(a.r - b.r) < 0.005 and absf(a.g - b.g) < 0.005 and absf(a.b - b.b) < 0.005
+
+
+## По запросу --share-sizes: воспроизводимый замер ADR-033 § 5. Не крутим четыре дополнительных
+## генерации на каждом сиде CI. Только тестовые слоты, без загрузки личных миров.
+func _measure_maps() -> void:
+	var original := Save.gather()
+	for spec in [[Biomes.MEADOW, 31337, 0], [Biomes.SNOW, 4242, 0], [Biomes.CITY, 12345, 0],
+			[Biomes.SNOW, 4242, FriendShare.MAP_MACHINES_MAX], [Biomes.SNOW, 4242, FriendShare.MAP_MACHINES_MAX, true]]:
+		World.biome = String(spec[0])
+		regen_world(int(spec[1]))
+		_measure_copy(int(spec[2]), spec.size() > 3)
+	Save.apply(original)
+
+
+func _measure_copy(count: int, noise: bool = false) -> void:
+	const SOURCE: String = "friend_size_source"
+	var d: Dictionary = Save.gather()
+	d["game"]["creative"] = true
+	# Худший случай для сжатия: каждая клетка — случайный разрешённый блок.
+	if noise:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 1531
+		var allowed: Array = []
+		for id in IDs.T.size():
+			if not FriendShare._omitted_tile(id):
+				allowed.append(id)
+		var tiles: PackedByteArray = d["world"]["tiles"]
+		for i in tiles.size():
+			tiles[i] = int(allowed[rng.randi_range(0, allowed.size() - 1)])
+		d["world"]["tiles"] = tiles
+	# Три карты — чистый рельеф. Большая — витражи в небе: 256 в ряд, цвета и повороты разные.
+	var machines: Array = []
+	for i in count:
+		var pos := Vector2i(120 + i % 256, 3 + floori(float(i) / 256.0))
+		machines.append({"kind": "ColorGlass", "cell": pos, "dir": i % 4, "filter": i % 7 + 1})
+	d["machines"] = machines
+	var saved: bool = Save._write_slot(SOURCE, Save.encode(d))
+	var clean: Dictionary = FriendShare.map_from_slot(SOURCE) if saved else {}
+	var file: PackedByteArray = FriendShare.encode(clean)
+	var decoded: Dictionary = FriendShare.decode(file)
+	var received: Dictionary = FriendShare.take(decoded) if not decoded.is_empty() else {}
+	var slot: String = received.get("slot", "")
+	var roundtrip: bool = slot != "" and FriendShare.map_from_slot(slot) == clean
+	var raw_size: int = file.decode_u32(8) if file.size() >= FriendShare.HEADER else 0
+	var report: String = "%s, сид %d, построек %d%s: файл %d Б, данные %d Б" % [
+			World.biome, World.world_seed, count, ", шум блоков" if noise else "", file.size(), raw_size]
+	print("  [размер карты] " + report)
+	ok("карта помещается в лимиты, все клетки и постройки после приёма прежние", roundtrip and clean == decoded
+			and clean.get("buildings", []).size() == count and file.size() <= FriendShare.MAP_LIMIT
+			and raw_size > 0 and raw_size <= FriendShare.RAW_LIMIT, report)
+	if slot != "" and not received.get("existing", false):
+		Save.delete_world(slot)
 	Save.delete_world(SOURCE)
