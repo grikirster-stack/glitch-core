@@ -22600,7 +22600,7 @@ msgid "Вражда до двух побед или трёх смен. Срав�
 msgstr "Menang dua kali dalam tiga giliran. Poin dihitung tiap giliran. Barter ditutup selama duel. Pemenang mendapat bendera."
 
 #: scripts/world/farm_board.gd
-msgid "Вражда с %s со следующего рассвета"
+msgid "Соперник — %s, вражда с рассвета"
 msgstr "Mulai duel dengan %s saat fajar"
 
 #: scripts/world/farm_board.gd
@@ -22788,7 +22788,7 @@ msgid "Новый рекорд: %d очк. Было %d."
 msgstr "Rekor baru: %d poin. Sebelumnya %d."
 
 #: scripts/world/farm_board.gd
-msgid "Ночью у копилки %s · 7 с · вражда"
+msgid "Ночью у копилки котика %s · 7 с · вражда"
 msgstr "Malam di celengan %s · 7 dtk · permusuhan"
 
 #: scripts/world/farm_board.gd
@@ -22896,7 +22896,7 @@ msgid "Последнее успешное дело соперника — %s."
 msgstr "Bonus terakhir lawan — %s."
 
 #: scripts/world/farm_board.gd
-msgid "Последний налёт · день %d · %s забрал из копилки %d."
+msgid "Последний налёт · день %d · %s · из копилки унесено %d."
 msgstr "Serbuan terakhir · hari %d · %s mengambil %d dari celengan."
 
 #: scripts/world/farm_board.gd

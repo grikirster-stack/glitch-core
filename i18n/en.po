@@ -22621,7 +22621,7 @@ msgid "Вражда до двух побед или трёх смен. Срав�
 msgstr "First to two wins over three shifts. Each shift has its own score. Trading at the fair closes during the feud. The winner gets a flag."
 
 #: scripts/world/farm_board.gd
-msgid "Вражда с %s со следующего рассвета"
+msgid "Соперник — %s, вражда с рассвета"
 msgstr "Start a feud with %s at dawn"
 
 #: scripts/world/farm_board.gd
@@ -22809,7 +22809,7 @@ msgid "Новый рекорд: %d очк. Было %d."
 msgstr "New record: %d pts, up from %d."
 
 #: scripts/world/farm_board.gd
-msgid "Ночью у копилки %s · 7 с · вражда"
+msgid "Ночью у копилки котика %s · 7 с · вражда"
 msgstr "At %s’s bank at night · 7 s · feud"
 
 #: scripts/world/farm_board.gd
@@ -22917,7 +22917,7 @@ msgid "Последнее успешное дело соперника — %s."
 msgstr "Your rival last earned a bonus in %s."
 
 #: scripts/world/farm_board.gd
-msgid "Последний налёт · день %d · %s забрал из копилки %d."
+msgid "Последний налёт · день %d · %s · из копилки унесено %d."
 msgstr "Last raid · day %d · %s took %d from your bank."
 
 #: scripts/world/farm_board.gd

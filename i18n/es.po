@@ -22621,7 +22621,7 @@ msgid "Вражда до двух побед или трёх смен. Срав�
 msgstr "Gana dos veces en tres turnos. Cada turno se puntúa por separado. El trueque se cierra durante el duelo. El premio es una bandera."
 
 #: scripts/world/farm_board.gd
-msgid "Вражда с %s со следующего рассвета"
+msgid "Соперник — %s, вражда с рассвета"
 msgstr "Empezar un duelo con %s al amanecer"
 
 #: scripts/world/farm_board.gd
@@ -22809,7 +22809,7 @@ msgid "Новый рекорд: %d очк. Было %d."
 msgstr "Nuevo récord: %d pts. Antes: %d."
 
 #: scripts/world/farm_board.gd
-msgid "Ночью у копилки %s · 7 с · вражда"
+msgid "Ночью у копилки котика %s · 7 с · вражда"
 msgstr "De noche junto a la hucha de %s · 7 s · disputa"
 
 #: scripts/world/farm_board.gd
@@ -22917,7 +22917,7 @@ msgid "Последнее успешное дело соперника — %s."
 msgstr "Último bono del rival — %s."
 
 #: scripts/world/farm_board.gd
-msgid "Последний налёт · день %d · %s забрал из копилки %d."
+msgid "Последний налёт · день %d · %s · из копилки унесено %d."
 msgstr "Último asalto · día %d · %s sacó %d de la hucha."
 
 #: scripts/world/farm_board.gd
