@@ -358,13 +358,16 @@ func pond_fish() -> int:
 ## Запас знает тот, кто считает мир (одиночная игра, хост); клиенту он приходит только с
 ## удочкой — у него табличка тоже только у удочки.
 
-## Табличку видно, пока герой не дальше стольких клеток от неё вбок (и вдвое меньше — по высоте).
+## Табличку видно, пока герой не дальше стольких клеток вбок от края воды под ней (и вдвое
+## меньше — по высоте от таблички). Раньше считали от середины: у озера шириной 22 клетки
+## (самое широкое, World._place_lakes) с берега в двух шагах от воды таблички было не видно
+## (сценарий lake_stock, сид 6006).
 const LABEL_CELLS: int = 12
 ## Плашка — на столько px выше середины верхнего ряда воды (как у удочки над поплавком).
 const LABEL_RISE: float = 30.0
 
-## Таблички запаса: [середина верхнего края плашки (мир), рыб, предел]. Сверяются с запасом раз
-## в секунду, вместе с рыбками прудов.
+## Таблички запаса: [середина верхнего края плашки (мир), рыб, предел, полуширина воды под ней,
+## px]. Сверяются с запасом раз в секунду, вместе с рыбками прудов.
 var labels: Array = []
 
 
@@ -388,7 +391,8 @@ func _sync_labels() -> void:
 			continue
 		var l: Array = World.lakes[i]
 		var at: Vector2 = World.cell_to_world(Vector2i(int(l[0]) + int(l[1]) / 2, int(l[2])))
-		labels.append([at + Vector2(0.0, -LABEL_RISE), Fishery.count(e), int(e["cap"])])
+		labels.append([at + Vector2(0.0, -LABEL_RISE), Fishery.count(e), int(e["cap"]),
+				float(int(l[1]) * World.TILE) * 0.5])
 	for e in Game.waters:
 		if int(e.get("wild", -1)) >= 0 or int(e.get("cap", 0)) <= 0 or Fishery.count(e) <= 0 or not (e.get("cell") is Vector2i):
 			continue
@@ -401,11 +405,19 @@ func _sync_labels() -> void:
 			rod2 = rod2 or cells.has(rc)
 		if rod2:
 			continue
-		labels.append([_pond_top(cells) + Vector2(0.0, -LABEL_RISE), Fishery.count(e), int(e["cap"])])
+		var span: Vector3i = _pond_span(cells)
+		labels.append([_pond_top(cells) + Vector2(0.0, -LABEL_RISE), Fishery.count(e), int(e["cap"]),
+				float((span.y - span.x + 1) * World.TILE) * 0.5])
 
 
 ## Середина верхнего ряда воды пруда (мир).
 func _pond_top(cells: Dictionary) -> Vector2:
+	var span: Vector3i = _pond_span(cells)
+	return (World.cell_to_world(Vector2i(span.x, span.z)) + World.cell_to_world(Vector2i(span.y, span.z))) * 0.5
+
+
+## Верхний ряд воды пруда: (левая клетка, правая клетка, ряд).
+func _pond_span(cells: Dictionary) -> Vector3i:
 	var top: int = 1 << 30
 	for q in cells:
 		top = mini(top, (q as Vector2i).y)
@@ -415,15 +427,16 @@ func _pond_top(cells: Dictionary) -> Vector2:
 		if (q as Vector2i).y == top:
 			x0 = mini(x0, (q as Vector2i).x)
 			x1 = maxi(x1, (q as Vector2i).x)
-	return (World.cell_to_world(Vector2i(x0, top)) + World.cell_to_world(Vector2i(x1, top))) * 0.5
+	return Vector3i(x0, x1, top)
 
 
-## Таблички, которые видно герою в точке p.
+## Таблички, которые видно герою в точке p: вбок — от края воды, по высоте — от таблички.
 func shown_labels(p: Vector2) -> Array:
 	var out: Array = []
 	for lb in labels:
 		var d: Vector2 = (lb[0] as Vector2) - p
-		if absf(d.x) <= float(LABEL_CELLS * World.TILE) and absf(d.y) <= float(LABEL_CELLS * World.TILE) * 0.5:
+		var half: float = float(lb[3]) if (lb as Array).size() > 3 else 0.0
+		if absf(d.x) - half <= float(LABEL_CELLS * World.TILE) and absf(d.y) <= float(LABEL_CELLS * World.TILE) * 0.5:
 			out.append(lb)
 	return out
 

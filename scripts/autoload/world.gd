@@ -2404,7 +2404,10 @@ func grave_orphan(rec: Dictionary) -> void:
 			return
 
 
-## Ближайшая могилка в reach от pos (−1 — нет). Могилка в лапах — не в счёт.
+## Ближайшая могилка в reach от pos (−1 — нет). Могилка в лапах — не в счёт. Расстояние — до
+## середины клетки могилки, а не до её основания: середина героя на 11 px выше лап, и котик
+## на ступеньку выше, вплотную к могилке, был от основания в 31 px — E по ней не доставала
+## (сценарий graves, сид 6006).
 func grave_near(pos: Vector2, reach: float) -> int:
 	var best: int = -1
 	var best_d: float = reach
@@ -2412,7 +2415,7 @@ func grave_near(pos: Vector2, reach: float) -> int:
 		var n = _grave_nodes[i]
 		if not is_instance_valid(n) or (i < graves.size() and graves[i].has("lift")):
 			continue
-		var d: float = (n as Node2D).global_position.distance_to(pos)
+		var d: float = ((n as Node2D).global_position + Vector2(0.0, -float(TILE) * 0.5)).distance_to(pos)
 		if d < best_d:
 			best_d = d
 			best = i

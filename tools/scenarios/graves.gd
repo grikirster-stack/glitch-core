@@ -6,7 +6,8 @@ extends ScenarioBase
 ##  * у Гор, Адского края и Города — свой камень и свои слова о месте («В горах»,
 ##    «В Адском краю», «В Городе котиков»), а не «На лугу»;
 ##  * у каждой свой рисунок (хэш места, ника и жизни), жизни из девяти считаются;
-##  * E — надпись, с цветком в руке — цветок на могилку (рюкзак −1);
+##  * E — надпись, с цветком в руке — цветок на могилку (рюкзак −1); со ступеньки выше,
+##    вплотную к могилке, E тоже по ней;
 ##  * сохранение помнит могилки, новый мир — без них.
 
 var _seed0: int = 0
@@ -106,6 +107,7 @@ func run() -> void:
 	await wait(0.2)
 	ok("цветок на могилку", int(World.graves[gi]["flowers"]) == fl0 + 1 and player.inv.count_of(IDs.I.FLOWER) == 2,
 			"цветов %d, в рюкзаке %d" % [int(World.graves[gi]["flowers"]), player.inv.count_of(IDs.I.FLOWER)])
+	await _from_step(gi)
 	# 8. Сохранение и новый мир.
 	var n: int = World.graves.size()
 	ok("сохранение записано", Save.save_game("graves_test"))
@@ -122,6 +124,47 @@ func run() -> void:
 	await wait(Balance.RESPAWN_DELAY + 0.4)
 	clear_input()
 	finish()
+
+
+## Котик на ступеньку выше, вплотную к могилке: E всё равно по ней. Расстояние до могилки
+## считается от середины её клетки, а не от основания — иначе со ступеньки было 31 px при
+## досягаемости 30 (сид 6006: место у могилки на лугу на клетку выше неё).
+func _from_step(gi: int) -> void:
+	var step: Vector2i = _step_side(gi)
+	if step.x < 0:
+		ok("рядом с могилкой есть место для ступеньки", false, str(World.graves[gi]))
+		return
+	var cells: Array = [step, step + Vector2i(0, -1), step + Vector2i(0, -2)]
+	var keep: Array = []
+	for c in cells:
+		keep.append(World.get_tile_v(c))
+	World.set_tile(step.x, step.y, IDs.T.STONE)
+	World.set_tile(step.x, step.y - 1, IDs.T.AIR)
+	World.set_tile(step.x, step.y - 2, IDs.T.AIR)
+	player.global_position = Vector2(float(step.x * World.TILE) + 8.0, float(step.y * World.TILE) - 11.5)
+	player.vel = Vector2.ZERO
+	await wait(0.3)
+	var gpos: Vector2 = World.grave_node(gi).global_position
+	ok("котик на ступеньку выше, вплотную к могилке, — E всё равно по ней",
+			String(player.interact_target().get("kind", "")) == Player.ET_GRAVE,
+			"до основания могилки %.0f px" % player.global_position.distance_to(gpos))
+	for k in cells.size():
+		World.set_tile((cells[k] as Vector2i).x, (cells[k] as Vector2i).y, int(keep[k]))
+
+
+## Клетка сбоку от могилки gi, где нет другой могилки и постройки ((−1, −1) — нет такой).
+func _step_side(gi: int) -> Vector2i:
+	var gc: Vector2i = Vector2i(int(World.graves[gi]["x"]), int(World.graves[gi]["y"]))
+	for sx in [-1, 1]:
+		var c: Vector2i = gc + Vector2i(sx, 0)
+		var taken: bool = World.machines.has(c) or World.machines.has(c + Vector2i(0, -1))
+		for g in World.graves:
+			var o: Vector2i = Vector2i(int(g["x"]), int(g["y"]))
+			if o == c or o == c + Vector2i(0, -1) or o == c + Vector2i(0, -2):
+				taken = true
+		if not taken:
+			return c
+	return Vector2i(-1, -1)
 
 
 func _kill(cause: String) -> void:

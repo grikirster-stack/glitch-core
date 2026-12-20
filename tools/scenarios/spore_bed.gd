@@ -12,7 +12,7 @@ func run() -> void:
 	player.invuln = 1.0e9
 	stand_in_corridor(3)
 	await wait(0.2)
-	var origin: Vector2i = Vector2i(90, 42)
+	var origin: Vector2i = Vector2i(_arena_x(90), 42)
 	_clear(Vector2i(origin.x - 2, 0), Vector2i(origin.x + 16, origin.y + 6))
 	Game.time_of_day = 0.30
 	await await_frame()
@@ -279,6 +279,26 @@ func _hand_panels() -> void:
 	ok("панелей прибавилось ровно %d" % Balance.SPORE_BED_PANEL_OUT,
 			player.inv.count_of(IDs.I.PANEL) == panels0 + Balance.SPORE_BED_PANEL_OUT,
 			"было %d, стало %d" % [panels0, player.inv.count_of(IDs.I.PANEL)])
+
+
+## Столбец площадки: от x вправо, пока коробка с запасом LAKE_GAP не отойдёт от озёр.
+## Каменная коробка (#1542) держит воду озера сбоку, но на сиде 6006 озеро (x 69–90) легло
+## под левый край коробки, и вода растеклась по нижнему ряду: горелке и грядке красного
+## негде было встать.
+const LAKE_GAP: int = 4
+
+
+func _arena_x(x: int) -> int:
+	var at: int = x
+	while at + 17 + LAKE_GAP < World.W - 4:
+		var wet: bool = false
+		for l in World.lakes:
+			if at - 3 - LAKE_GAP < int(l[0]) + int(l[1]) and at + 17 + LAKE_GAP > int(l[0]):
+				wet = true
+		if not wet:
+			return at
+		at += 8
+	return x
 
 
 func _clear(a: Vector2i, b: Vector2i) -> void:
