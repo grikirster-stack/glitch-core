@@ -129,8 +129,9 @@ static func run(args: PackedStringArray, seed_value: int) -> void:
 			"blueprints": Balance.BLUEPRINT_ORDER, "black_box_crystals": Balance.BLACK_BOX_CRYSTALS,
 			"black_box_chance": Balance.BLACK_BOX_CHANCE, "hero_speed": Player.SPEED, "tile": World.TILE,
 			# Песок у лагеря (#1615): сколько клеток мир держит в SAND_NEAR_COLS колонках (перепись
-			# _census считает те же 200 колонок).
+			# _census считает те же 200 колонок) и сколько из них под рукой, в SAND_CLOSE_COLS.
 			"sand_near_min": World.SAND_NEAR_MIN, "sand_near_cols": World.SAND_NEAR_COLS,
+			"sand_close_min": World.SAND_CLOSE_MIN, "sand_close_cols": World.SAND_CLOSE_COLS,
 			"fatigue": {"max": Balance.FATIGUE_MAX, "base": Balance.FATIGUE_BASE * Balance.PLAY_FATIGUE_K, "move": Balance.FATIGUE_MOVE * Balance.PLAY_FATIGUE_K,
 				"work": Balance.FATIGUE_WORK * Balance.PLAY_FATIGUE_K, "night_k": Balance.FATIGUE_NIGHT_K, "tired": Balance.FATIGUE_TIRED,
 				"exhausted": Balance.FATIGUE_EXHAUSTED, "bed_rate": Balance.SLEEP_BED_RATE,
@@ -505,4 +506,5 @@ static func _census(b: String, ik: Array, tk: Array) -> Dictionary:
 					"reward": ik[int(rw.get("item", 0))] if not rw.is_empty() else "", "rcount": int(rw.get("count", 0))})
 		quests.append({"name": Village.npc_name(i), "quests": qs})
 	return {"counts": counts, "depth_q1": med, "near20": near20, "walk20": walk20, "plants": plants,
-			"quests": quests, "village_dx": absi(World.village_cell.x - cx) if World.village_cell.x >= 0 else -1}
+			"quests": quests, "village_dx": absi(World.village_cell.x - cx) if World.village_cell.x >= 0 else -1,
+			"sand_close": World.sand_near_camp(World.SAND_CLOSE_COLS)}

@@ -45,6 +45,10 @@ const BALCONY_HELLOS: Array = [
 ]
 ## Сколько px от перил до середины горожанина на балкончике: тело — 12 px, и ещё пиксель.
 const BALCONY_MARGIN: float = 7.0
+## Полтела горожанина на улице, px: столько от середины до носа и до хвоста.
+const HALF_BODY: float = 6.0
+## Целого места на улице нет — горожанин дома и заглядывает на улицу раз в столько секунд.
+const FOOTING_RETRY: float = 1.0
 
 var look: int = 0
 var facing: int = 1
@@ -66,6 +70,9 @@ var _idle_t: float = 0.0
 var _hello_rest: float = 0.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _say_lines: PackedStringArray = PackedStringArray()
+## Улицу перекопали или застроили так, что встать негде: горожанин дома (_keep_footing).
+var away_from_street: bool = false
+var _footing_t: float = 0.0
 
 
 ## Горожанин номер i на улице от from до to (px), ступни — на y пола feet.
@@ -109,8 +116,14 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	# Ночью горожане дома: на улице пусто, в окнах свет.
-	var out: bool = not Game.is_night()
+	# Ночью горожане дома: на улице пусто, в окнах свет. Днём дома и тот, кому на улице
+	# негде встать: её перекопали или застроили (_keep_footing).
+	var day: bool = not Game.is_night()
+	if day and away_from_street:
+		_retry_footing(delta)
+	elif day and not on_balcony_now():
+		_keep_footing()
+	var out: bool = day and not away_from_street
 	if visible != out:
 		visible = out
 	if not out:
@@ -145,7 +158,8 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## Прогулка по кварталу: дойти до места, постоять у витрины, пойти дальше.
+## Прогулка по кварталу: дойти до места, постоять у витрины, пойти дальше. Впереди яма или
+## блок (их сделал палец или лапа героя) — дальше не идёт: постоит и повернёт назад.
 func _stroll(delta: float) -> void:
 	if _idle_t > 0.0:
 		_idle_t -= delta
@@ -158,8 +172,68 @@ func _stroll(delta: float) -> void:
 		return
 	facing = 1 if dx > 0.0 else -1
 	var step: float = signf(dx) * minf(absf(dx), WALK_SPEED * delta)
+	if not on_balcony_now() and not stands_ok(position.x + step):
+		walk_anim = 0.0
+		_idle_t = _rng.randf_range(1.0, 3.0)
+		_target_x = roundf(_rng.randf_range(walk_from, position.x) if dx > 0.0 else _rng.randf_range(position.x, walk_to))
+		return
 	position.x += step
 	walk_anim += absf(step) * 0.08
+
+
+## Горожанин ходит без физики, поэтому стоит только на целой мостовой: под ногами твёрдо, на
+## высоте тела пусто — то же правило, что у игры с мячиком (BallChaser._span_clear).
+func stands_ok(x: float) -> bool:
+	return chaser._span_clear(x - HALF_BODY, x + HALF_BODY)
+
+
+## Под горожанином выкопали мостовую или поставили на него блок — он перебирается на ближайшее
+## целое место своей улицы, а если такого нет, уходит домой, пока улицу не починят.
+func _keep_footing() -> void:
+	if stands_ok(position.x):
+		return
+	var x: float = _nearest_footing()
+	if not is_finite(x):
+		away_from_street = true
+		_footing_t = FOOTING_RETRY
+		return
+	_settle_at(x)
+
+
+## Горожанин дома, потому что встать негде: раз в FOOTING_RETRY с смотрит, не починили ли улицу.
+func _retry_footing(delta: float) -> void:
+	_footing_t -= delta
+	if _footing_t > 0.0:
+		return
+	_footing_t = FOOTING_RETRY
+	var x: float = position.x if stands_ok(position.x) else _nearest_footing()
+	if is_finite(x):
+		away_from_street = false
+		_settle_at(x)
+
+
+## Встать в x и постоять: прежняя цель прогулки могла остаться за ямой.
+func _settle_at(x: float) -> void:
+	position.x = x
+	_target_x = x
+	_idle_t = _rng.randf_range(0.5, 1.5)
+	walk_anim = 0.0
+
+
+## Середина ближайшей к горожанину целой клетки его улицы; INF — целых клеток нет.
+func _nearest_footing() -> float:
+	var tile: float = float(World.TILE)
+	var here: int = int(floor(position.x / tile))
+	var lo: int = int(floor(walk_from / tile))
+	var hi: int = int(floor(walk_to / tile))
+	for d in range(0, maxi(here - lo, hi - here) + 1):
+		for c in ([here] if d == 0 else [here - d, here + d]):
+			if c < lo or c > hi:
+				continue
+			var x: float = clampf((float(c) + 0.5) * tile, walk_from, walk_to)
+			if stands_ok(x):
+				return x
+	return INF
 
 
 ## Перила балкончика поверх горожанина: верхняя перекладина и прутья через три пикселя, как
