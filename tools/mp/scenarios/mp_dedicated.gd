@@ -18,6 +18,8 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## площадка те же, бак и трюм после облёта пусты.
 
 
+const Fair = preload("res://scripts/world/neighbor_fair.gd")
+
 # ------------------------------------------------------------------ ХОСТ
 
 func run_host() -> void:
@@ -40,8 +42,33 @@ func run_host() -> void:
 	_host_threat(ghost)
 	await barrier("in")
 	await _host_lap()
+	_host_fair(ghost)
+	await barrier("fair")
 	await barrier("done")
 	finish()
+
+
+func _host_fair(ghost: Player) -> void:
+	var a: Player = hero_of(0)
+	var b: Player = hero_of(1)
+	ok("невидимый сервер не участвует в ярмарке", not Game.fair.command(ghost, Fair.Act.JOIN)["ok"])
+	var entered: bool = Game.fair.command(a, Fair.Act.JOIN)["ok"] and Game.fair.command(b, Fair.Act.JOIN)["ok"]
+	ok("два клиента записались в одном мире", entered)
+	if not entered:
+		return
+	var mine: int = Game.fair.view(a)["id"]
+	var other: int = Game.fair.view(b)["id"]
+	ok("клиенты выбрали разные дела и приняли вызов", Game.fair.command(a, Fair.Act.FOCUS, 1)["ok"]
+			and Game.fair.command(b, Fair.Act.FOCUS, 2)["ok"] and Game.fair.command(a, Fair.Act.INVITE, other)["ok"]
+			and Game.fair.command(b, Fair.Act.ACCEPT, mine)["ok"])
+	var saved: Dictionary = Save.decode(Save.encode(Save.gather()))["game"]
+	var loaded := Fair.new()
+	loaded.sites.restore(saved["fair_sites"])
+	loaded.restore(saved["network_fair"])
+	ok("в сохранении два игрока и две фермы, серверу нет личной таблицы",
+			loaded.view(a).get("target") == other and loaded.view(b).get("target") == mine
+			and loaded.view(a).get("next") == 1 and loaded.view(b).get("next") == 2
+			and loaded.sites.lots.size() == 2 and loaded.view_for_peer(1).is_empty())
 
 
 ## Директор теней на сервере считает от игрока, а не от невидимого героя хоста (#778):
@@ -158,6 +185,11 @@ func run_client(i: int) -> void:
 	if i == 1:
 		await _client_probe()
 	await _client_lap(i)
+	await barrier("fair")
+	ok("c%d: личное дело, дуэль и оба бота без пятого двора сервера" % i, await wait_until(func() -> bool:
+		var me: Dictionary = Game.fair.view(player)
+		return (me.get("phase") == Fair.Phase.READY and me["next"] == i + 1 and me["target"] != me["id"]
+				and me["rows"].size() == 4 and Game.fair.sites.lots.size() == 2), 8.0))
 	await barrier("done")
 	finish()
 

@@ -10,6 +10,24 @@ func _dawn() -> void:
 
 
 func run() -> void:
+	# Между сценариями раннер снимает набор мира. Для отдельного замера
+	# с --world= возвращаем карту и длительность смены этого сервера.
+	for arg in OS.get_cmdline_user_args():
+		if not arg.begins_with("--world="):
+			continue
+		var error: String = WorldPack.apply_text(WorldPack.read_file(arg.trim_prefix("--world=")))
+		if error != "":
+			ok("прочитан файл мира", false, error)
+			finish()
+			return
+		World.biome = WorldPack.biome()
+		regen_world(int(scene.get("seed_value")))
+		Game.reset_run()
+		Threat.reset()
+		Game.tasks_total = World.terminals.size()
+		player.global_position = World.spawn_point
+		print("ДВОРЫ ", WorldPack.title(), " · сид ", World.world_seed, " · секунд в смене ", Game.cycle_seconds())
+		break
 	Game.rivalry_pilot = false
 	if not Game.fair.command(player, Fair.Act.JOIN)["ok"]:
 		ok("для соседей нашлось место", false)
@@ -23,6 +41,8 @@ func run() -> void:
 	var basket: WorkBasket = World.machines[market + Fair.Sites.BASKET]
 	var mail: MailPad = World.machines[market + Fair.Sites.PAD]
 	var box: Chest = World.machines[market + Fair.Sites.STORE]
+	var fruit: int = Biomes.local_item(World.biome, IDs.I.APPLE)
+	ok("стартовый запас соответствует заказам этого края", Stall.chest_count(box, fruit) == 30)
 	var fisher: FishPail = World.machines[pond]
 	var merchant: FishPail = World.machines[market]
 	var caught := 0
@@ -37,8 +57,8 @@ func run() -> void:
 		var start: int = fisher.fish
 		var order: Dictionary = Mail.state(Fair.Sites.TRADER_UID)
 		var opening: int = merchant.fish + int(order["till"])
-		for second in int(Balance.PLAY_CYCLE):
-			Game.time_of_day = Game.play_phase(second)
+		for second in roundi(Game.cycle_seconds()):
+			Game.time_of_day = Game.play_phase(float(second) / WorldPack.day_length())
 			Game.game_time += 1.0
 			Game._tick_flora(1.0)
 			Fishery.tick(Balance.DAY_LENGTH / Balance.PLAY_CYCLE)
@@ -60,7 +80,9 @@ func run() -> void:
 				fisher.fish - start == lake_cash[0] - lake_cash[3] and lake_cash[3] == Balance.WORKER_PAY)
 		ok("перевод из почты в копилку не удваивает выручку, смена %d" % (shift + 1),
 				merchant.fish + int(order["till"]) - opening == stall_cash[1] + stall_cash[2] - stall_cash[3])
-		var closing := [fisher.fish, merchant.fish, Stall.chest_count(box, IDs.I.APPLE), basket.moved]
+		if shift == 0:
+			ok("продавец торгует уже в первую смену", stall_cash[1] > 0)
+		var closing := [fisher.fish, merchant.fish, Stall.chest_count(box, fruit), basket.moved]
 		var fits: bool = order["till"] <= Balance.MAIL_TILL - Fair.FOCUS_MIN
 		expected_focus = 2 if order["away"] and order["due"] >= Fair.FOCUS_MIN and fits else 1
 		_dawn()

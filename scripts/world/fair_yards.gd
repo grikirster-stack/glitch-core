@@ -158,7 +158,8 @@ func establish() -> bool:
 	for dx in ORCHARD:
 		_plant(market, dx, TRADER)
 	var box: Chest = _machine("Chest", market + STORE, TRADER_UID)
-	Workplace.stow(box, IDs.I.APPLE, 30)
+	# Деревья и заказы уже учитывают край. В том же товаре выдаём стартовый запас.
+	Workplace.stow(box, Biomes.local_item(World.biome, IDs.I.APPLE), 30)
 	Workplace.stow(box, IDs.I.COAL, 4)
 	_machine("Mail", market + PAD, TRADER_UID)
 	var stall: Stall = _machine("Stall", market + SHOP, TRADER_UID)

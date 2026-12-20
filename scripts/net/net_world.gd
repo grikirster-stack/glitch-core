@@ -509,8 +509,6 @@ func send_snapshot(peer: int) -> void:
 	GhostPlan.net_team_to(peer)
 	# Кот-цензор отдыхает — вошедшему сразу: свой текст закрыт (ADR-014, § 3.12).
 	NetChat.state_to(peer)
-	# Ярмарка — так же: личную таблицу, что ушла при входе, снимок у вошедшего стирает.
-	Game.fair.view_to(peer)
 	print("СЕТЬ: снимок пиру %d: %d Б (сырые %d Б), сборка %.1f мс" % [peer, bytes.size(),
 			Save.last_raw_size, last_gather_ms])
 
