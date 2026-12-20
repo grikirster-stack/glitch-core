@@ -11,7 +11,8 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##    словами «Это сундук котика Аня: положить можно, взять — нет»;
 ##  * Аня снова делит, Борис ушёл — на её странице он строкой «Борис · не в игре», и убрать его из
 ##    друзей можно и так.
-## Правила целиком (машины, хозяйство без хозяина, вещи на земле, сохранение) — farm_friends.
+## Один и тот же сундук проверяем вручную и раздатчиком Бориса: до доверия, при хозяйке,
+## без неё и после отзыва. Остальные машины, вещи на земле и сохранение — farm_friends.
 
 const WAIT: float = 12.0
 const JOIN_WAIT: float = 100.0
@@ -45,6 +46,22 @@ static func _coal(ch: Chest) -> int:
 	return n
 
 
+## Импульс на хосте: проверяем доступ самой машины и запас того же сундука.
+func _check_dispenser_access(chest: Chest, dispenser: Dispenser, allowed: bool, phase: String) -> void:
+	var before: int = _coal(chest)
+	var issued: int = dispenser.dispense()
+	var after: int = _coal(chest)
+	var drop: ItemEntity = dispenser._last if issued != IDs.I.NONE else null
+	var result: bool = issued == IDs.I.NONE and dispenser._locked and after == before
+	if allowed:
+		result = issued == IDs.I.COAL and after == before - 1 and is_instance_valid(drop) \
+				and drop.get_meta(Dispenser.FROM_CHEST, Vector2i(-1, -1)) == chest.cell
+	ok("хост: раздатчик Бориса — %s" % phase, result, "угля %d → %d, выдал %d" % [before, after, issued])
+	# Не даём предыдущему броску попасть в рюкзак или помешать следующему импульсу.
+	if is_instance_valid(drop):
+		drop.queue_free()
+
+
 # ------------------------------------------------------------------ ХОСТ
 
 func run_host() -> void:
@@ -70,10 +87,20 @@ func run_host() -> void:
 		return
 	full.owner_uid = anna
 	full.receive_item(IDs.I.COAL, 5)
+	var dispenser_cell: Vector2i = full_c + Vector2i.UP
+	World.set_tile(dispenser_cell.x, dispenser_cell.y, IDs.T.AIR)
+	MachineBase.place_machine("Dispenser", dispenser_cell)
+	var dispenser: Dispenser = World.machines.get(dispenser_cell) as Dispenser
+	if dispenser == null:
+		ok("раздатчик у сундука поставлен", false)
+		finish()
+		return
+	dispenser.placed_by = boris
 	ok("Аня и Борис у её сундука", await teleport_proxy(p0, World.cell_to_world(at))
 			and await teleport_proxy(p1, World.cell_to_world(at + Vector2i(3, 0))))
-	ok("хост: выделенный сервер, сундук Ани для Бориса заперт", NetLapse.active() and NetLapse.locked(full, p1)
-			and not NetLapse.locked(full, p0))
+	ok("хост: при Ане её сундук для Бориса заперт", NetLapse.active() and NetLapse.online(anna)
+			and NetLapse.locked(full, p1) and not NetLapse.locked(full, p0))
+	_check_dispenser_access(full, dispenser, false, "чужой сундук заперт и при Ане")
 	share_put("plan", {"full": full_c})
 	await barrier("built")
 	await barrier("seen0")   # Борис увидел замок раньше, чем Аня нажала кнопку
@@ -83,15 +110,19 @@ func run_host() -> void:
 	ok("хост: Борис — в друзьях хозяйства Ани, сундук ему открыт", NetLapse.friends_of(anna) == [boris]
 			and not NetLapse.locked(full, p1), str(NetLapse.friends))
 	await barrier("taken", -1, 60.0)
-	ok("хост: Борис взял уголь из её сундука", _coal(full) == 4, "угля %d" % _coal(full))
+	ok("хост: при Ане Борис взял уголь из её сундука", NetLapse.online(anna) and _coal(full) == 4,
+			"угля %d" % _coal(full))
+	_check_dispenser_access(full, dispenser, true, "берёт из доверенного сундука при Ане")
+	await barrier("machine_here", clients)
 
 	# --- Аня ушла: друг берёт и без неё.
 	ok("Аня вышла, Борис в мире", await wait_until(func() -> bool: return Net.peers.size() == clients, 20.0),
 			"пиров %d" % Net.peers.size())
 	await barrier("away", 1)
 	await barrier("away_done", 1, 60.0)
-	ok("хост: Ани нет в мире — Борис всё равно взял уголь", not NetLapse.online(anna) and _coal(full) == 3,
+	ok("хост: Ани нет в мире — Борис всё равно взял уголь", not NetLapse.online(anna) and _coal(full) == 2,
 			"угля %d" % _coal(full))
+	_check_dispenser_access(full, dispenser, true, "берёт из того же сундука без Ани")
 
 	# --- Аня вернулась и больше не делит.
 	relaunch(0)
@@ -103,7 +134,8 @@ func run_host() -> void:
 	ok("хост: Аня больше не делит — сундук снова заперт для Бориса", NetLapse.friends_of(anna).is_empty()
 			and NetLapse.locked(full, p1), str(NetLapse.friends))
 	await barrier("locked", -1, 60.0)
-	ok("хост: из сундука ничего не ушло", _coal(full) == 3, "угля %d" % _coal(full))
+	ok("хост: после отзыва ручной доступ закрыт, запас не изменился", _coal(full) == 1, "угля %d" % _coal(full))
+	_check_dispenser_access(full, dispenser, false, "после отзыва доверия больше не берёт")
 
 	# --- Снова делит, Борис ушёл — убрать его из друзей можно и без него.
 	await barrier("shared2", -1, 60.0)
@@ -155,6 +187,7 @@ func _anna_first() -> void:
 	UI.pause.close()
 	await barrier("shared")
 	await barrier("taken")
+	await barrier("machine_here")
 	finish()
 
 
@@ -220,6 +253,11 @@ func _boris() -> void:
 	ok("c1: сундук Ани виден, заперт: она ни с кем не делит", full != null and await wait_until(func() -> bool:
 		return full.net_guard, WAIT) and full.locked_to(player))
 	player.invuln = 1.0e9
+	var coal0: int = player.inv.count_of(IDs.I.COAL)
+	var before_share: Array = await _move(full, NetCodec.Box.CHEST, 0, NetCodec.Box.INV, S1, 1)
+	ok("c1: до доверия при Ане взять уголь нельзя", not bool(before_share[0])
+			and String(before_share[1]) == LOCKED_HERE and player.inv.count_of(IDs.I.COAL) == coal0,
+			String(before_share[1]))
 	await barrier("seen0")
 	await barrier("shared", -1, 60.0)
 	ok("c1: хост сказал, что Аня делит с ним хозяйство, — её сундук без замка", full != null
@@ -227,11 +265,11 @@ func _boris() -> void:
 			and not full.locked_to(player))
 	ok("c1: и строкой в ленте", await wait_until(func() -> bool:
 		return notes_with("Котик Аня делит с тобой хозяйство: бери из его сундуков.") >= 1, WAIT), str(notes.slice(-3)))
-	var coal0: int = player.inv.count_of(IDs.I.COAL)
 	var first: Array = await _move(full, NetCodec.Box.CHEST, 0, NetCodec.Box.INV, S1, 1)
 	ok("c1: уголь из её сундука берётся", bool(first[0]) and await wait_until(func() -> bool:
 		return player.inv.count_of(IDs.I.COAL) == coal0 + 1, WAIT), String(first[1]))
 	await barrier("taken")
+	await barrier("machine_here")
 	await barrier("away", -1, 60.0)
 	var second: Array = await _move(full, NetCodec.Box.CHEST, 0, NetCodec.Box.INV, S2, 1)
 	ok("c1: Ани нет в мире — друг берёт и без неё", bool(second[0]) and not full.locked_to(player)
