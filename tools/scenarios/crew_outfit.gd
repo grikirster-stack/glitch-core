@@ -8,7 +8,8 @@ extends ScenarioBase
 ##    повернулся — клетки считаются от зеркала, на экране вышивка внутри фартука;
 ##  * работник героя носит наряд героя, ничей и чужой (в одиночной игре чужих нет) — простой
 ##    фартук; метка хозяина для сети та же, что у построек;
-##  * работник у корзины героя рисуется с вышивкой, ничего не ломая;
+##  * работник у корзины героя рисуется с вышивкой, ничего не ломая; котик-ниндзя, которого герой
+##    расколдовал, по дороге к этой корзине уже в наряде хозяйства (раньше — в простом фартуке);
 ##  * флаг хозяйства: над копилкой героя на древке — тот же наряд; у ничьей копилки флага нет;
 ##    наряд убрали — флаг снят за секунду; полотнище правее копилки и выше её ушек.
 
@@ -141,6 +142,18 @@ func _worker() -> void:
 	await wait(0.3)
 	ok("работник у корзины героя — с вышивкой наряда героя", place.owner_uid == WormPets.uid_of(player)
 			and Workers.crew_of(place) == Workers.local_crew and not Workers.crew_of(place).is_empty())
+	# Котик-ниндзя, которого герой расколдовал, идёт к свободной корзине — уже в наряде.
+	place.worker = 0
+	var ninja: NinjaCat = NinjaCat.create(World.cell_to_world(Vector2i(cell.x + 3, cell.y)), 5)
+	World.add_world_node(ninja)
+	ninja._free_cat(player)
+	ok("расколдованный котик-ниндзя по дороге к корзине уже в наряде хозяйства", ninja.hired >= 0
+			and place.worker > 0 and not ninja._hire_crew.is_empty() and ninja._hire_crew == Workers.crew_of(place),
+			"нанят %d, вышивка %d полосок" % [ninja.hired, ninja._hire_crew.size()])
+	await wait(0.2)
+	if is_instance_valid(ninja):
+		ninja.queue_free()
+	place.worker = 1
 	Workers.local_crew = []
 	place.queue_redraw()
 	await wait(0.2)
