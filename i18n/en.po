@@ -24228,11 +24228,11 @@ msgstr "Area"
 
 #: scripts/world/map_editor.gd
 msgid "Область: протяни рамку, потом «Залить» тем, что в палитре, «Очистить» или «В наброски» (Ctrl+C). Esc — снять."
-msgstr "Area: drag a frame, then “Fill” with what's in the palette, “Clear” or “To sketches” (Ctrl+C). Esc removes it."
+msgstr "Area: drag a frame, then “Fill” from the palette, “Clear” or “To sketches” (Ctrl+C). Esc removes it."
 
 #: scripts/world/map_editor.gd
 msgid "Область: протяни рамку, потом «Залить» тем, что в палитре, «Очистить» или «В наброски»."
-msgstr "Area: drag a frame, then “Fill” with what's in the palette, “Clear” or “To sketches”."
+msgstr "Area: drag a frame, then “Fill” from the palette, “Clear” or “To sketches”."
 
 #: scripts/world/map_editor.gd
 msgid "Отменять нечего."
