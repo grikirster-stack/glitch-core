@@ -24911,3 +24911,35 @@ msgstr "Yabani solucan"
 #: scripts/world/worm_raids.gd
 msgid "Земля дрожит у ящика червя! Ползёт дикий червь: поставь рядом фонарь или прогони его."
 msgstr "Solucan kutusunun yanında yer sarsılıyor! Yabani bir solucan geliyor: yanına fener koy ya da onu kov."
+
+#: scripts/world/farm_board.gd
+msgid "Сад кормит лавку — котики собрали и продали урожай в двух сменах"
+msgstr "Bahçeden tezgâha — kediler iki vardiyada ürün toplayıp sattı"
+
+#: scripts/world/farm_board.gd
+msgid "Сад → прилавок: подтверждено смен %d из %d."
+msgstr "Bahçeden tezgâha: %d / %d vardiya tamam."
+
+#: scripts/world/farm_board.gd
+msgid "Сегодня из сада продано заказов: %d. Выручка до зарплат: %d рыбок."
+msgstr "Bugün bahçeden satılan sipariş: %d. Ücretlerden önce kazanılan balık: %d."
+
+#: scripts/world/farm_board.gd
+msgid "Заказ оплачен, но не весь урожай подтверждён. Ручной запас держи подальше от прилавка."
+msgstr "Sipariş ödendi ama ürünün hepsini çalışan toplamadı. Kendi topladıklarını tezgâhtan uzakta tut."
+
+#: scripts/world/farm_board.gd
+msgid "К прилавку"
+msgstr "Tezgâha"
+
+#: scripts/world/farm_board.gd
+msgid "Поставь свой сундук рядом с корзиной и прилавком. Один котик может и собирать, и продавать."
+msgstr "Kendi sandığını sepetle tezgâhın yakınına koy. Bir kedi hem ürün toplayıp hem satabilir."
+
+#: scripts/ui/journal_panel.gd
+msgid "Пушок ждёт примирения у Большого дерева."
+msgstr "Pamuk barışmak için Büyük Ağaç’ta bekliyor."
+
+#: scripts/ui/journal_panel.gd
+msgid "У Большого дерева уже можно бесплатно помириться с Пушком."
+msgstr "Artık Büyük Ağaç’ta Pamuk’la ücretsiz barışabilirsin."

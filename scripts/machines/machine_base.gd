@@ -73,6 +73,7 @@ static func for_client(state: Dictionary) -> Dictionary:
 	state.erase("owes")   # счёт чужого в сундуке соседа (KeeperPost) — по uid игроков
 	state.erase("gel")    # выкопанные соседом клетки и посеянный гель (KeeperPost) — считает хост
 	state.erase("bhelp")  # кто помогал соседу на этой стройке (KeeperPost) — табличку ставит хост
+	state.erase("garden_crop")  # отдельная отметка одиночной ярмарки не нужна клиенту
 	return state
 
 

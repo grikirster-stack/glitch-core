@@ -166,7 +166,7 @@ static func build(hero) -> Dictionary:
 	var trial_available: bool = Game.rivalry_available() and WormPets.is_local(hero)
 	var trial_on: bool = trial_available and Game.rivalry_enabled
 	if trial_on:
-		sections.push_front(_rivalry_badges(Game.rivalry))
+		sections.push_front(_rivalry_badges(Game.rivalry, stall))
 		if Game.rivalry.practice.enabled:
 			sections.push_front(_rivalry_practice(Game.rivalry))
 		sections.push_front(_rivalry_trial(places))
@@ -440,13 +440,33 @@ static func _rivalry_forecast(estimate: Dictionary) -> Dictionary:
 	return _info(Tr.s("Прогноз потока: %d очк. Больший улов сейчас не поднимет счёт: важны три смены.") % points)
 
 
-static func _rivalry_badges(trial: FarmRivalry) -> Dictionary:
+static func _rivalry_badges(trial: FarmRivalry, stall: Stall) -> Dictionary:
 	var rows: Array = [
 		_badge_row(trial, FarmRivalry.BADGE_FIRST_CATCH, Tr.s("Котик-рыбак — первый улов работника")),
 		_badge_row(trial, FarmRivalry.BADGE_SELF_FUNDED, Tr.s("Пруд кормит двор — три смены с прибылью")),
 		_badge_row(trial, FarmRivalry.BADGE_WORKING_AREA, Tr.s("Связанный двор — %d рабочих клеток") % FarmRivalry.BADGE_AREA_CELLS),
+		_badge_row(trial, FarmRivalry.BADGE_GARDEN_MARKET, Tr.s("Сад кормит лавку — котики собрали и продали урожай в двух сменах")),
 	]
+	if stall != null:
+		_market_rows(rows, trial, stall)
 	return {"title": Tr.s("ЗНАЧКИ ДВОРА"), "note": "", "rows": rows}
+
+
+static func _market_rows(rows: Array, trial: FarmRivalry, stall: Stall) -> void:
+	var earned: bool = trial.has_badge(FarmRivalry.BADGE_GARDEN_MARKET)
+	if not earned:
+		rows.append(_info(Tr.s("Сад → прилавок: подтверждено смен %d из %d.") \
+				% [trial.market_shifts(), FarmRivalry.MARKET_BADGE_SHIFTS]))
+	var sales: int = int(trial.market_today.get("sales", 0))
+	if sales > 0:
+		rows.append(_info(Tr.s("Сегодня из сада продано заказов: %d. Выручка до зарплат: %d рыбок.") \
+				% [sales, int(trial.market_today.get("fish", 0))]))
+	if int(trial.market_today.get("outside", 0)) > 0:
+		rows.append(_info(Tr.s("Заказ оплачен, но не весь урожай подтверждён. Ручной запас держи подальше от прилавка.")))
+	if not earned and sales == 0:
+		rows.append(_row(IDs.I.STALL, Tr.s("К прилавку"),
+				Tr.s("Поставь свой сундук рядом с корзиной и прилавком. Один котик может и собирать, и продавать."),
+				Mark.INFO, "", stall.cell))
 
 
 static func _badge_row(trial: FarmRivalry, mark: int, description: String) -> Dictionary:

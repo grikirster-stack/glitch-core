@@ -24911,3 +24911,35 @@ msgstr "Minhoca selvagem"
 #: scripts/world/worm_raids.gd
 msgid "Земля дрожит у ящика червя! Ползёт дикий червь: поставь рядом фонарь или прогони его."
 msgstr "A terra está tremendo perto da caixa da minhoca! Uma minhoca selvagem está vindo: ponha uma lanterna perto ou espante-a."
+
+#: scripts/world/farm_board.gd
+msgid "Сад кормит лавку — котики собрали и продали урожай в двух сменах"
+msgstr "Do pomar à barraca — os gatinhos colheram e venderam em dois turnos"
+
+#: scripts/world/farm_board.gd
+msgid "Сад → прилавок: подтверждено смен %d из %d."
+msgstr "Do pomar à barraca: %d de %d turnos confirmados."
+
+#: scripts/world/farm_board.gd
+msgid "Сегодня из сада продано заказов: %d. Выручка до зарплат: %d рыбок."
+msgstr "Pedidos do pomar vendidos hoje: %d. Peixinhos ganhos antes dos salários: %d."
+
+#: scripts/world/farm_board.gd
+msgid "Заказ оплачен, но не весь урожай подтверждён. Ручной запас держи подальше от прилавка."
+msgstr "O pedido foi pago, mas nem toda a colheita veio do ajudante. Guarde o que você colheu longe da barraca."
+
+#: scripts/world/farm_board.gd
+msgid "К прилавку"
+msgstr "Até a barraca"
+
+#: scripts/world/farm_board.gd
+msgid "Поставь свой сундук рядом с корзиной и прилавком. Один котик может и собирать, и продавать."
+msgstr "Ponha seu baú perto da cesta e da barraca. Um só gatinho pode colher e vender."
+
+#: scripts/ui/journal_panel.gd
+msgid "Пушок ждёт примирения у Большого дерева."
+msgstr "O Fofinho espera na Grande Árvore para fazer as pazes."
+
+#: scripts/ui/journal_panel.gd
+msgid "У Большого дерева уже можно бесплатно помириться с Пушком."
+msgstr "Já dá para fazer as pazes de graça com o Fofinho na Grande Árvore."

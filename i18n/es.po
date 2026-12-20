@@ -24911,3 +24911,35 @@ msgstr "Gusano salvaje"
 #: scripts/world/worm_raids.gd
 msgid "Земля дрожит у ящика червя! Ползёт дикий червь: поставь рядом фонарь или прогони его."
 msgstr "¡La tierra tiembla junto a la caja del gusano! Viene un gusano salvaje: pon un farol cerca o ahuyéntalo."
+
+#: scripts/world/farm_board.gd
+msgid "Сад кормит лавку — котики собрали и продали урожай в двух сменах"
+msgstr "Del huerto al puesto — los gatitos recogieron y vendieron la cosecha en dos turnos"
+
+#: scripts/world/farm_board.gd
+msgid "Сад → прилавок: подтверждено смен %d из %d."
+msgstr "Del huerto al puesto: %d de %d turnos confirmados."
+
+#: scripts/world/farm_board.gd
+msgid "Сегодня из сада продано заказов: %d. Выручка до зарплат: %d рыбок."
+msgstr "Pedidos del huerto vendidos hoy: %d. Peces ganados antes de pagar sueldos: %d."
+
+#: scripts/world/farm_board.gd
+msgid "Заказ оплачен, но не весь урожай подтверждён. Ручной запас держи подальше от прилавка."
+msgstr "Se pagó el pedido, pero no toda la cosecha era del recolector. Guarda lo que recojas tú lejos del puesto."
+
+#: scripts/world/farm_board.gd
+msgid "К прилавку"
+msgstr "Al puesto"
+
+#: scripts/world/farm_board.gd
+msgid "Поставь свой сундук рядом с корзиной и прилавком. Один котик может и собирать, и продавать."
+msgstr "Pon tu propio cofre cerca de la cesta y del puesto. Un solo gatito puede recoger y vender."
+
+#: scripts/ui/journal_panel.gd
+msgid "Пушок ждёт примирения у Большого дерева."
+msgstr "Pelusa espera en el Gran Árbol para hacer las paces."
+
+#: scripts/ui/journal_panel.gd
+msgid "У Большого дерева уже можно бесплатно помириться с Пушком."
+msgstr "Ya puedes hacer las paces gratis con Pelusa en el Gran Árbol."

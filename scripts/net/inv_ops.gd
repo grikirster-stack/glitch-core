@@ -124,6 +124,9 @@ static func xfer(src: Array, si: int, dst: Array, di: int, n: int, swap: bool = 
 		s.take(k2)
 		return k2
 	if swap and n >= s.count:
+		# Обмен целых стопок переносит ссылку, а не копию. Отметка урожая из сундука не уходит.
+		s.garden_crop = 0
+		d.garden_crop = 0
 		src[si] = d
 		dst[di] = s
 		return s.count

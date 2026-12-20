@@ -24886,3 +24886,35 @@ msgstr "Cacing liar"
 #: scripts/world/worm_raids.gd
 msgid "Земля дрожит у ящика червя! Ползёт дикий червь: поставь рядом фонарь или прогони его."
 msgstr "Tanah bergetar di dekat kotak cacing! Cacing liar datang: pasang lentera di dekatnya atau usir dia."
+
+#: scripts/world/farm_board.gd
+msgid "Сад кормит лавку — котики собрали и продали урожай в двух сменах"
+msgstr "Dari kebun ke lapak — para kucing memanen dan menjual hasil kebun dalam dua giliran"
+
+#: scripts/world/farm_board.gd
+msgid "Сад → прилавок: подтверждено смен %d из %d."
+msgstr "Dari kebun ke lapak: %d dari %d giliran tercatat."
+
+#: scripts/world/farm_board.gd
+msgid "Сегодня из сада продано заказов: %d. Выручка до зарплат: %d рыбок."
+msgstr "Pesanan dari kebun terjual hari ini: %d. Ikan yang didapat sebelum membayar upah: %d."
+
+#: scripts/world/farm_board.gd
+msgid "Заказ оплачен, но не весь урожай подтверждён. Ручной запас держи подальше от прилавка."
+msgstr "Pesanan sudah dibayar, tapi tidak semua hasil dipanen pekerja. Jauhkan hasil panenmu dari lapak."
+
+#: scripts/world/farm_board.gd
+msgid "К прилавку"
+msgstr "Ke lapak"
+
+#: scripts/world/farm_board.gd
+msgid "Поставь свой сундук рядом с корзиной и прилавком. Один котик может и собирать, и продавать."
+msgstr "Letakkan petimu dekat keranjang dan lapak. Satu kucing bisa memanen sekaligus berjualan."
+
+#: scripts/ui/journal_panel.gd
+msgid "Пушок ждёт примирения у Большого дерева."
+msgstr "Bulu menunggu untuk berdamai di Pohon Besar."
+
+#: scripts/ui/journal_panel.gd
+msgid "У Большого дерева уже можно бесплатно помириться с Пушком."
+msgstr "Kamu sudah bisa berdamai dengan Bulu di Pohon Besar tanpa bayar."

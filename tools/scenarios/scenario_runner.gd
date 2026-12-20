@@ -67,6 +67,7 @@ const CI_SECONDS: Dictionary = {
 	"fishing": 40,
 	"rivalry_pond": 20,
 	"rivalry_practice": 18,
+	"rivalry_market": 16,
 	"yard_truce": 7,
 	"pond": 35,
 	"pond_life": 12,
@@ -923,6 +924,12 @@ const REGISTRY: Dictionary = {
 		"title": "Снежок: учебный пруд, равный зачёт и настоящее соперничество",
 		"timeout_ms": 90000,
 		"desc": "добровольный замер, реальный улов обходит учебный пруд, разные экраны на шести языках, ссора и сохранение не вмешиваются в экономику",
+	},
+	"rivalry_market": {
+		"file": "rivalry_market.gd",
+		"title": "Ярмарка: сад, автономная лавка и мирный зачёт",
+		"timeout_ms": 90000,
+		"desc": "сборщик, свой сундук и продавец, один котик совмещает работу, выручка и зарплата, значок без очков, мирная торговля во время ссоры, сохранение и телефон",
 	},
 	"yard_truce": {
 		"file": "yard_truce.gd",
@@ -2601,6 +2608,9 @@ func _reset_world() -> void:
 	p.mining_progress = 0.0
 	p.mining_cell = Vector2i(-1, -1)
 	p.trees_chopped = 0   # карточка учит рубить заново (#1475): дерево рубят многие сценарии
+	# Подсказки хозяйства разовые для героя. Несколько сценариев пользуются тем же узлом игрока.
+	for hint in ["till_taught", "stall_wait_taught", "jobs_taught"]:
+		p.remove_meta(hint)
 	p.task_progress = 0.0
 	p.emp_cd = 0.0
 	p.slash_cd = 0.0

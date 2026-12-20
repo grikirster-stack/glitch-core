@@ -1408,7 +1408,13 @@ func world_truce_card() -> Dictionary:
 	if not state.enrolled:
 		buttons.append(_truce_button("open", Tr.s("Проба с Пушком")))
 	elif not near:
-		lines.append(Tr.s("Для пробы подойди к Пушку на Большом дереве."))
+		if not state.upset:
+			lines.append(Tr.s("Для пробы подойди к Пушку на Большом дереве."))
+		elif state.wait_left > 0:
+			lines.append(Tr.s("Пушок ждёт примирения у Большого дерева."))
+			lines.append(Tr.s("Почини за бревно или дождись рассветов в игре: %d.") % state.wait_left)
+		else:
+			lines.append(Tr.s("У Большого дерева уже можно бесплатно помириться с Пушком."))
 		buttons.append(hide)
 	elif _truce_confirm and state.can_prank():
 		lines.append(Tr.s("Перевернуть учебную вывеску? Новые сделки с Пушком на время закроются. Двор и зачёт не пострадают."))
