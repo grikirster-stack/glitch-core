@@ -101,7 +101,9 @@ static func crew_of(place) -> Array:
 		return []
 	var uid: int = int(place.get("owner_uid"))
 	if not Net.is_online():
-		return local_crew
+		# Дворы ботов ярмарки — не хозяйство героя: у копилки Снежка и Ириски флага хозяйства нет, у
+		# их работников вышивки — тоже, как в сетевой игре (раньше в одиночной там висел наряд героя).
+		return [] if uid == NetCodec.FAIR_FISHER_UID or uid == NetCodec.FAIR_TRADER_UID else local_crew
 	if Net.is_client():
 		if uid == Chest.owner_tag(int(Net.local_profile.get("uid", 0))):
 			return local_crew if Net.patterns_on() else []

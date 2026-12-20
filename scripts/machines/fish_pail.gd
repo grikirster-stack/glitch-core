@@ -59,6 +59,17 @@ const C_FLAG_EDGE: Color = Color("#2A1E24")
 ## Как часто копилка сверяет свой флаг с нарядом хозяина, с: хозяин мог войти в игру или сменить
 ## наряд в ателье, а рисуется копилка только по перемене.
 const FLAG_CHECK: float = 1.0
+## Флажки побед хозяина на ярмарке (ADR-034, «Флажки в мире»): красные вымпелы на тонких древках
+## над копилкой (у ботов — на вывеске двора). Над копилкой до WINS_SHOWN вымпелов, больше — число.
+## WINS_AT — середина ряда у оснований древков: левее флага хозяйства, чтобы его не заслонять.
+const WINS_SHOWN: int = 3
+const WINS_STEP: float = 7.0
+const WINS_AT: Vector2 = Vector2(-4.0, -9.0)
+## Вымпел по рядам сверху вниз: столько пикселей в ряду, острие вправо.
+const PENNANT_ROWS: Array = [2, 4, 5, 4, 2]
+const C_PENNANT: Color = Color("#E0483E")
+const C_PENNANT_HI: Color = Color("#FF7A5C")
+const C_WINS_PLATE: Color = Color("#392538")
 
 var fish: int = 0
 ## Часть остатка пришла с почты. Перекладывание в казну ещё не выдача
@@ -67,6 +78,8 @@ var mail_fish: int = 0
 ## Флаг хозяйства: полоски, с которыми копилка нарисована, и до следующей сверки, с.
 var _flag_runs: Array = []
 var _flag_t: float = 0.0
+## Флажки побед хозяина, с которыми копилка нарисована (NeighborFair.flags_of): сверка — с флагом.
+var wins: int = 0
 var owner_uid: int = -1
 var owner_nick: String = ""
 ## Сколько рыбок тени вытащили этой ночью (не больше PAIL_NIGHT_LOSS) и в какую смену.
@@ -195,8 +208,10 @@ func _process(delta: float) -> void:
 	if _flag_t <= 0.0:
 		_flag_t = FLAG_CHECK
 		var runs: Array = flag_runs()
-		if runs != _flag_runs:
+		var won: int = Game.fair.flags_of(owner_uid)
+		if runs != _flag_runs or won != wins:
 			_flag_runs = runs
+			wins = won
 			queue_redraw()
 	var show: bool = _zone_wanted(delta)
 	if show != _zone_on:
@@ -643,6 +658,9 @@ func _draw() -> void:
 			draw_rect(Rect2(-2.0, top + 1.0, 4.0, float(level) - 1.0), C_FISH)
 	if not has_meta("icon") and not _flag_runs.is_empty():
 		draw_flag(self, Vector2.ZERO, _flag_runs)
+	# Флажки побед хозяина; у ботов они на вывеске двора (FairYards.draw_sign).
+	if not has_meta("icon") and wins > 0 and not Game.fair.sites.has_sign(cell):
+		draw_wins(self, WINS_AT, wins, WINS_SHOWN, 1.0, 8)
 
 
 ## Флаг хозяйства в точке at (середина клетки копилки): древко справа от копилки, шарик на
@@ -655,6 +673,39 @@ static func draw_flag(canvas: CanvasItem, at: Vector2, runs: Array) -> void:
 	canvas.draw_rect(Rect2(o.x, o.y, float(Atelier.W), float(Atelier.H)), C_CLOTH)
 	for run in runs:
 		canvas.draw_rect(Rect2(o.x + float(run[0]), o.y + float(run[1]), float(run[2]), 1.0), Atelier.PALETTE[int(run[3]) & 15])
+
+
+## Ряд флажков побед: at — середина ряда у оснований древков, s — размер пикселя рисунка (у копилки
+## 1, на вывеске 2). Вымпел — треугольник остриём вправо на древке с шариком. Флажков не больше
+## most — столько вымпелов; больше — на один вымпел меньше и слева число всех («×7») на тёмной
+## плашке. centre_group — по at встаёт середина всего ряда с числом (на вывеске он так не вылезает
+## за рейку), иначе вымпелы стоят на месте, а число — левее.
+static func draw_wins(canvas: CanvasItem, at: Vector2, n: int, most: int, s: float, font_size: int,
+		centre_group: bool = false) -> void:
+	var counted: bool = n > most
+	var shown: int = most - 1 if counted else n
+	var step: float = WINS_STEP * s
+	var pole: float = 9.0 * s
+	var font: Font = ThemeDB.fallback_font
+	var label: String = "×%d" % n
+	var width: float = ceilf(font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x) if counted else 0.0
+	var x0: float = roundf(at.x - float(shown - 1) * step * 0.5 - 3.0 * s)
+	if counted and centre_group:
+		var total: float = float(shown - 1) * step + 11.0 * s + width
+		x0 = roundf(at.x - total * 0.5 + 5.0 * s + width)
+	for i in shown:
+		var x: float = x0 + float(i) * step
+		canvas.draw_rect(Rect2(x, at.y - pole, s, pole), C_POLE)
+		canvas.draw_rect(Rect2(x, at.y - pole - s, s, s), C_BELL)
+		for row in PENNANT_ROWS.size():
+			canvas.draw_rect(Rect2(x + s, at.y - pole + float(row) * s, float(PENNANT_ROWS[row]) * s, s),
+					C_PENNANT_HI if row < 2 else C_PENNANT)
+	if counted:
+		# Число — на тёмной плашке, как надпись вывески: на светлом небе одни буквы не читались.
+		var spot := Vector2(x0 - 3.0 * s - width, at.y - 3.0 * s)
+		var top: float = spot.y - ceilf(font.get_ascent(font_size))
+		canvas.draw_rect(Rect2(spot.x - 2.0 * s, top - s, width + 4.0 * s, ceilf(font.get_height(font_size)) + s), C_WINS_PLATE)
+		canvas.draw_string(font, spot, label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, C_CLOTH)
 
 
 ## Показать или убрать зону. Слой заводится при первом показе: у копилки, чью зону ни разу

@@ -293,7 +293,13 @@ func expects_mail(minimum: int) -> bool:
 	return Mail.expected_route_payment(order) >= minimum
 
 
-## Вывеска привязана к копилке и следует за обычной видимостью постройки.
+## Вывеска двора бота стоит у этой копилки (draw_sign): флажки побед бот носит на ней.
+func has_sign(cell: Vector2i) -> bool:
+	return lots.values().has(cell)
+
+
+## Вывеска привязана к копилке и следует за обычной видимостью постройки. На верхней рейке —
+## флажки побед бота во враждах с игроками (ADR-034, «Флажки в мире»).
 func draw_sign(bank: FishPail) -> void:
 	var id: int = lots.find_key(bank.cell) if lots.values().has(bank.cell) else 0
 	if id == 0:
@@ -312,3 +318,5 @@ func draw_sign(bank: FishPail) -> void:
 				tint if i % 2 == 0 else Color("#fff1c8"))
 	bank.draw_string(ThemeDB.fallback_font, Vector2(x - 37, -65), title(id),
 			HORIZONTAL_ALIGNMENT_CENTER, 74, 12, Color("#fff4d5"))
+	if bank.wins > 0:
+		FishPail.draw_wins(bank, Vector2(x, -83), bank.wins, 5, 2.0, 12, true)
