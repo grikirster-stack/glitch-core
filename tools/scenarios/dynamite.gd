@@ -1,0 +1,680 @@
+extends ScenarioBase
+## Динамит и атомная бомба (ADR-035, #1527; docs/adr/0035-blast.md). Просьба детей: «очень сильно
+## дорогой динамит и крайне дорогую атомную бомбу, чтоб после неё возникали интересные предметы».
+## Рамки владельца: без страшного, без вреда чужим постройкам, цена выше любой выгоды.
+##  * данные: заряды — постройки, атомное стекло — блок; рецепты из редкого, строки открываются
+##    серой и динамитом; круг 37 и 177 клеток, кольцо 48; что взрыв берёт, а что нет; предметов с
+##    динамита не больше, чем серы в нём самом;
+##  * динамит: E поджигает фитиль (плашка, отсчёт, слова герою), горящий не забрать, ещё раз E —
+##    потушить; взрыв через 3 с выбивает всё мягкое в круге, крепкое и сундук с опорой целы,
+##    предмет падает с каждой третьей клетки; героя подбросило, здоровье прежнее;
+##  * мягкая посадка: без волны падение с 12 клеток ранит, после волны — нет;
+##  * луч зажёгся на заряде — фитиль горит; взрыв соседа поджигает заряд коротким фитилём;
+##  * атомная бомба: воронка — весь круг, из неё не падает ничего; на дне пять клеток атомного
+##    стекла, песок края — стекло, в камне — шесть жил кристалла и восемь клеток обсидиана; тот же
+##    взрыв — тот же след; героя в круге подбросило и не ранило; атомное стекло копается и ставится;
+##  * где нельзя: у домов котиков и у Большого дерева заряд не ставится и не загорается;
+##  * выделенный сервер: рядом чужой сундук — отказ с ником; хозяйка, друг хозяйства, вышедший
+##    срок и своя игра — можно; луч отвечает за поставившего;
+##  * запись сети и сохранение; опора растений и могилок; тени бегут от грохота.
+
+const ANNA: int = 7401
+const BORIS: int = 7402
+const T0: int = 1900000000
+const DAY: int = NetLapse.DAY_SEC
+const HINT_IDLE: String = "[E] — поджечь фитиль: взрыв через 3 с · [X] — забрать"
+const HINT_LIT: String = "Фитиль горит: 3 с · [E] — потушить"
+const NO_HOMES: String = "Здесь взрывать нельзя: рядом дома котиков."
+const NO_YARD: String = "У Большого дерева взрывать нельзя: это дом."
+const NO_ANNA: String = "Рядом постройки котика Аня: здесь взрывать нельзя."
+const NO_FOREIGN: String = "Рядом чужие постройки: здесь взрывать нельзя."
+
+var _seed0: int = 0
+var _time0: float = 0.0
+var _uid0: int = 0
+var _nick0: String = ""
+var _parked0: Dictionary = {}
+var _next_x: int = 0
+var _step: int = 1
+
+
+func run() -> void:
+	_seed0 = World.world_seed
+	_time0 = Game.time_of_day
+	_uid0 = int(player.net_uid)
+	_nick0 = String(player.nick)
+	_parked0 = Net.parked.duplicate(true)
+	Game.time_of_day = 0.3
+	player.invuln = 0.0
+	player.hp = Player.MAX_HP
+	_next_x = World.W / 2 + 70
+	await wait(0.3)
+	_data()
+	await _dynamite()
+	await _soft_landing()
+	await _beam_and_chain()
+	await _bomb()
+	await _refusals()
+	await _server()
+	_state()
+	_guards()
+	_cleanup()
+	finish()
+
+
+# ------------------------------------------------------------------ ПЛОЩАДКИ
+
+## Каменный куб half клеток во все стороны: в стороне от лагеря и домов, глубоко под землёй.
+## Постройки внутри убраны. Центр куба.
+func _arena(half: int) -> Vector2i:
+	var c: Vector2i = Vector2i(-1, -1)
+	for _try in 40:
+		var x: int = _next_x
+		_next_x += _step * 6
+		if x - half < 4 or x + half >= World.W - 4:
+			# Справа место кончилось — ищем слева от лагеря.
+			_step = -1
+			_next_x = World.W / 2 - 70
+			continue
+		var y: int = mini(World.surface[x] + 34, World.H - half - 6)
+		if Blast.refusal_pack(Vector2i(x, y), Balance.BOMB_RADIUS + half, 0) == "":
+			c = Vector2i(x, y)
+			_next_x = x + _step * (2 * half + 8)
+			break
+	if c.x < 0:
+		ok("нашлось место для площадки в стороне от домов", false)
+		return Vector2i(World.W / 2 + 70, World.H - half - 6)
+	_fill(c, half)
+	return c
+
+
+func _fill(c: Vector2i, half: int) -> void:
+	for y in range(c.y - half, c.y + half + 1):
+		for x in range(c.x - half, c.x + half + 1):
+			var cell: Vector2i = Vector2i(x, y)
+			if World.machines.has(cell):
+				remove_machine(cell)
+			World.set_tile(x, y, IDs.T.STONE)
+
+
+## Клетки круга, которые взрыв заряда из клетки c должен выбить: блок мягкий и это не опора
+## постройки (сам заряд к взрыву из мира уже убран — клетка под ним выбивается).
+func _soft_in_disc(c: Vector2i, r: int) -> Array:
+	var out: Array = []
+	for cell in Blast.disc(c, r):
+		var above: Vector2i = cell + Vector2i(0, -1)
+		if Blast.soft_tile(World.get_tile_v(cell)) and (above == c or not World.machines.has(above)):
+			out.append(cell)
+	return out
+
+
+func _all_air(cells: Array) -> bool:
+	for cell in cells:
+		if World.get_tile_v(cell) != IDs.T.AIR:
+			return false
+	return true
+
+
+func _sum(counts: Dictionary) -> int:
+	var n: int = 0
+	for k in counts:
+		n += int(counts[k])
+	return n
+
+
+## Сколько строк ленты со словами part.
+func _notes(part: String) -> int:
+	var n: int = 0
+	for row in UI.hud.notes:
+		if String(row.get("text", "")).contains(part):
+			n += 1
+	return n
+
+
+func _tap_e() -> void:
+	hold(KEY_E)
+	await wait(0.1)
+	release(KEY_E)
+	await wait(0.15)
+
+
+## Плашка HUD, когда она начнётся словами start. Её пишет кадр отрисовки, а сценарий идёт по
+## кадрам физики: на занятой машине плашка отстаёт на кадр-другой.
+func _hint_when(start: String) -> String:
+	await wait_until(func() -> bool: return String(UI.hud.hint_text).begins_with(start), 1.5)
+	return String(UI.hud.hint_text)
+
+
+## Плашка горящего динамита: «Фитиль горит: N с · [E] — потушить», N — секунды до взрыва.
+func _counts_down(hint: String) -> bool:
+	var left: int = int(hint.trim_prefix("Фитиль горит: ").get_slice(" ", 0))
+	return hint.begins_with("Фитиль горит: ") and hint.ends_with(" с · [E] — потушить") \
+			and left >= 1 and left <= int(Balance.DYNAMITE_FUSE)
+
+
+func _as(uid: int) -> void:
+	player.net_uid = uid
+	player.nick = "Аня" if uid == ANNA else "Борис"
+
+
+# ------------------------------------------------------------------ ДАННЫЕ
+
+func _data() -> void:
+	var dyn: Dictionary = DB.find_recipe_for(IDs.I.DYNAMITE)
+	var bomb: Dictionary = DB.find_recipe_for(IDs.I.ATOM_BOMB)
+	ok("динамит и бомба — постройки, атомное стекло — блок, который светится",
+			DB.item_place(IDs.I.DYNAMITE) == "machine:Dynamite" and DB.item_place(IDs.I.ATOM_BOMB) == "machine:AtomBomb"
+			and MachineBase.machine_item_id("Dynamite") == IDs.I.DYNAMITE and MachineBase.machine_item_id("AtomBomb") == IDs.I.ATOM_BOMB
+			and DB.item_place(IDs.I.ATOM_GLASS) == "tile:%d" % IDs.T.ATOM_GLASS and DB.tile_drop(IDs.T.ATOM_GLASS) == IDs.I.ATOM_GLASS
+			and DB.tile_solid(IDs.T.ATOM_GLASS) and DB.tile_light(IDs.T.ATOM_GLASS) > 0.0 and not World.is_diggable(IDs.T.ATOM_GLASS))
+	var dyn_in: Dictionary = dyn.get("in", {})
+	var bomb_in: Dictionary = bomb.get("in", {})
+	ok("рецепты из редкого: динамит — сера, уголь и кристаллы; бомба — динамит, Радужное ядро и кристаллы",
+			int(dyn_in.get(IDs.I.SULFUR, 0)) == Balance.DYNAMITE_SULFUR and int(dyn_in.get(IDs.I.COAL, 0)) == Balance.DYNAMITE_COAL
+			and int(dyn_in.get(IDs.I.CRYSTAL, 0)) == Balance.DYNAMITE_CRYSTAL
+			and int(bomb_in.get(IDs.I.DYNAMITE, 0)) == Balance.BOMB_DYNAMITE and int(bomb_in.get(IDs.I.RAINBOW_CORE, 0)) == 1
+			and int(bomb_in.get(IDs.I.CRYSTAL, 0)) == Balance.BOMB_CRYSTAL and dyn_in.size() == 3 and bomb_in.size() == 3
+			and CraftCats.known(IDs.I.DYNAMITE) and CraftCats.known(IDs.I.ATOM_BOMB), "%s · %s" % [str(dyn_in), str(bomb_in)])
+	# Динамит — вход рецепта бомбы: подсказка «как добыть» под ним — одна строка, и она влезает.
+	var how: String = ItemNotes.how_to_get(IDs.I.DYNAMITE)
+	ok("как добыть динамит — одной строкой не длиннее %d знаков" % ItemNotes.SOURCE_MAX,
+			how == "сделай лапками: сера ×12, уголь ×8, кристалл глитча ×6" and how.length() <= ItemNotes.SOURCE_MAX, how)
+	var seen0: Dictionary = player.inv.seen_items
+	player.inv.seen_items = {}
+	var hidden: bool = not DB.recipe_unlocked(dyn, player) and not DB.recipe_unlocked(bomb, player)
+	player.inv.seen_items = {IDs.I.SULFUR: true}
+	var by_sulfur: bool = DB.recipe_unlocked(dyn, player) and not DB.recipe_unlocked(bomb, player)
+	player.inv.seen_items = {IDs.I.DYNAMITE: true}
+	var by_dynamite: bool = DB.recipe_unlocked(bomb, player)
+	player.inv.seen_items = seen0
+	ok("строка динамита появляется с первой серой, строка бомбы — с первым динамитом", hidden and by_sulfur and by_dynamite,
+			"скрыты %s, сера %s, динамит %s" % [str(hidden), str(by_sulfur), str(by_dynamite)])
+	var ring: int = Blast.ring(Vector2i.ZERO, Balance.BOMB_RADIUS).size()
+	ok("круг динамита — 37 клеток, бомбы — 177, край воронки — 48",
+			Blast.offsets(Balance.DYNAMITE_RADIUS).size() == 37 and Blast.offsets(Balance.BOMB_RADIUS).size() == 177 and ring == 48,
+			"%d, %d, %d" % [Blast.offsets(Balance.DYNAMITE_RADIUS).size(), Blast.offsets(Balance.BOMB_RADIUS).size(), ring])
+	var takes: bool = true
+	for t in [IDs.T.STONE, IDs.T.DIRT, IDs.T.GRASS, IDs.T.SAND, IDs.T.SANDSTONE, IDs.T.COAL_ORE, IDs.T.COPPER_ORE,
+			IDs.T.IRON_ORE, IDs.T.SULFUR_ORE, IDs.T.FOSSIL, IDs.T.LOG, IDs.T.PLANKS, IDs.T.GLASS, IDs.T.DOOR,
+			IDs.T.LIGHT_CRYSTAL, IDs.T.ATOM_GLASS]:
+		takes = takes and Blast.soft_tile(int(t))
+	var spares: bool = true
+	for t in [IDs.T.AIR, IDs.T.WATER, IDs.T.LAVA, IDs.T.BEDROCK, IDs.T.STEEL, IDs.T.PANEL, IDs.T.TERMINAL,
+			IDs.T.ROOM_PANEL, IDs.T.AIRLOCK, IDs.T.STEEL_WALL, IDs.T.LIGHT_DOOR, IDs.T.OBSIDIAN, IDs.T.CRYSTAL_ORE,
+			IDs.T.RELAY_CORE]:
+		spares = spares and not Blast.soft_tile(int(t))
+	ok("взрыв берёт мягкое (порода, руда, доски, стекло), а крепкое, воду и лаву — нет", takes and spares,
+			"берёт %s, не берёт %s" % [str(takes), str(spares)])
+	var drops: int = Blast.offsets(Balance.DYNAMITE_RADIUS).size() / Balance.DYNAMITE_DROP_EVERY
+	ok("без халявы: предметов с динамита не больше, чем серы в нём самом; находок бомбы — меньше клеток края",
+			drops <= Balance.DYNAMITE_SULFUR and Balance.BOMB_TROPHIES + Balance.BOMB_CRYSTALS + Balance.BOMB_OBSIDIAN < ring,
+			"предметов %d, серы %d" % [drops, Balance.DYNAMITE_SULFUR])
+	var how_dyn: String = " ".join(ItemNotes.howto(IDs.I.DYNAMITE))
+	var how_bomb: String = " ".join(ItemNotes.howto(IDs.I.ATOM_BOMB))
+	ok("у зарядов и стекла есть «что это», шаги с числами из баланса и где взять стекло",
+			ItemNotes.about(IDs.I.DYNAMITE) != "" and ItemNotes.about(IDs.I.ATOM_BOMB) != "" and ItemNotes.about(IDs.I.ATOM_GLASS) != ""
+			and ItemNotes.source(IDs.I.ATOM_GLASS).contains("воронк") and how_dyn.contains("горит 3 с")
+			and how_dyn.contains("шириной 7 клеток") and how_dyn.contains("с одной из 3") and how_bomb.contains("горит 6 с")
+			and how_bomb.contains("шириной 15 клеток") and " ".join(ItemNotes.howto(IDs.I.ATOM_GLASS)).contains("не больше 5 блоков"),
+			how_dyn)
+
+
+# ------------------------------------------------------------------ ДИНАМИТ
+
+func _dynamite() -> void:
+	var r: int = Balance.DYNAMITE_RADIUS
+	var c: Vector2i = _arena(8)
+	# Зал героя справа от заряда; в круге — сундук с яблоками на камне и крепкие блоки.
+	clear_cells(c + Vector2i(1, -1), c + Vector2i(2, 0))
+	var charge: Dynamite = put_machine("Dynamite", c, 0) as Dynamite
+	var chest_c: Vector2i = c + Vector2i(-2, 0)
+	var chest: Chest = put_machine("Chest", chest_c, 0) as Chest
+	chest.receive_item(IDs.I.APPLE, 5)
+	var hard: Dictionary = {c + Vector2i(0, -2): IDs.T.CRYSTAL_ORE, c + Vector2i(0, 2): IDs.T.OBSIDIAN,
+			c + Vector2i(-1, -2): IDs.T.ROOM_PANEL, c + Vector2i(1, 2): IDs.T.STEEL_WALL}
+	for cell in hard:
+		World.set_tile(cell.x, cell.y, int(hard[cell]))
+	World.set_tile(c.x - 1, c.y + 1, IDs.T.COAL_ORE)
+	await wait(0.2)
+	var soft: Array = _soft_in_disc(c, r)
+	stand_at_cell(c + Vector2i(1, 0))
+	player.inv.selected = empty_slot()
+	aim(charge.global_position)
+	await wait(0.3)
+	var tg: Dictionary = player.interact_target()
+	var hint: String = await _hint_when("[E] — поджечь")
+	ok("у динамита плашка зовёт поджечь фитиль и говорит, как забрать",
+			String(tg.get("kind", "")) == player.ET_LOGIC and tg.get("node") == charge and hint == HINT_IDLE, hint)
+	await _tap_e()
+	hint = await _hint_when("Фитиль горит")
+	ok("E поджигает фитиль: на плашке отсчёт, герою сказано отбежать", charge.lit() and _counts_down(hint)
+			and _notes("Фитиль горит! Отбеги: взрыв через 3 с.") == 1, hint)
+	var had: int = player.inv.count_of(IDs.I.DYNAMITE)
+	player._try_pickup(c)
+	ok("горящий заряд не забрать: сначала потушить — и кнопки «забрать» у него нет", World.machines.get(c) == charge
+			and player.inv.count_of(IDs.I.DYNAMITE) == had and _notes("Фитиль горит: сначала потуши его") == 1
+			and charge.pickup_denied() != "" and not UI.hud._can_show_pickup(charge))
+	await _tap_e()
+	hint = await _hint_when("[E] — поджечь")
+	ok("ещё раз E — фитиль потушен, заряд снова можно забрать", not charge.lit() and charge.pickup_denied() == ""
+			and _notes("Фитиль потушен.") == 1 and hint == HINT_IDLE, hint)
+	var hp0: float = player.hp
+	var tosses0: int = player.blast_tosses
+	var blasts0: int = Blast.count
+	var fx0: int = UI.world_fx.stat_blasts if UI.world_fx != null else 0
+	# Держать E дольше, чем разбирают постройку: фитиль загорается один раз и горит дальше.
+	var t0: float = now()
+	hold(KEY_E)
+	await wait(Player.DISMANTLE_HOLD + 0.3)
+	release(KEY_E)
+	ok("держать E — фитиль зажжён один раз: долгое E заряд не тушит и не разбирает", charge.lit() and charge.lights == 2
+			and World.machines.get(c) == charge and player.inv.count_of(IDs.I.DYNAMITE) == had, "зажигали %d раз" % charge.lights)
+	var boom: bool = await wait_until(func() -> bool: return Blast.count > blasts0, Balance.DYNAMITE_FUSE + 2.0)
+	var took: float = now() - t0
+	var res: Dictionary = Blast.last
+	var up: float = player.vel.y
+	var shield: float = player.blast_soft
+	ok("фитиль догорел за три секунды — взрыв, заряда больше нет", boom and not World.machines.has(c)
+			and absf(took - Balance.DYNAMITE_FUSE) < 0.7, "через %.2f с" % took)
+	ok("выбито всё мягкое в круге", boom and int(res.get("broken", -1)) == soft.size() and _all_air(soft),
+			"выбито %d из %d" % [int(res.get("broken", -1)), soft.size()])
+	var kept: bool = true
+	for cell in hard:
+		kept = kept and World.get_tile_v(cell) == int(hard[cell])
+	ok("крепкое осталось: жила кристалла, обсидиан, панель базы, стальная стена", kept)
+	ok("сундук цел, яблоки в нём, камень под ним на месте", World.machines.get(chest_c) == chest
+			and chest_count(chest, IDs.I.APPLE) == 5 and World.get_tile_v(chest_c + Vector2i(0, 1)) == IDs.T.STONE)
+	var fell: Dictionary = res.get("dropped", {})
+	ok("предмет упал с каждой третьей выбитой клетки — камень и уголь, остальное в пыль",
+			_sum(fell) == soft.size() / Balance.DYNAMITE_DROP_EVERY and _sum(fell) > 0 and fell.has(IDs.I.STONE),
+			"упало %d из %d: %s" % [_sum(fell), soft.size(), str(fell)])
+	await wait(1.5)
+	ok("героя рядом подбросило — и не ранило: здоровье прежнее, посадка мягкая", player.blast_tosses == tosses0 + 1
+			and up < -60.0 and shield > 0.0 and player.hp == hp0 and not player.dead,
+			"скорость вверх %.0f, здоровье %.0f → %.0f" % [-up, hp0, player.hp])
+	ok("взрыв показан вспышкой в мире", UI.world_fx == null or UI.world_fx.stat_blasts == fx0 + 1)
+	remove_machine(chest_c)
+
+
+# ------------------------------------------------------------------ МЯГКАЯ ПОСАДКА
+
+func _soft_landing() -> void:
+	var c: Vector2i = _arena(9)
+	# Шахта шириной в три клетки: с 12 клеток на камень.
+	clear_cells(c + Vector2i(-1, -8), c + Vector2i(1, 7))
+	var floor_y: int = c.y + 8
+	player.hp = Player.MAX_HP
+	player.blast_soft = 0.0
+	await _fall(c.x, floor_y, 12)
+	var hurt: float = player.last_fall_damage
+	player.hp = Player.MAX_HP
+	var soft0: int = player.blast_soft_landings
+	player.blast_shield(player.global_position, 8.0)
+	var armed: bool = player.blast_soft > 0.0
+	await _fall(c.x, floor_y, 12)
+	ok("после взрывной волны падение с 12 клеток не ранит (без волны — ранит)", hurt > 0.0 and armed
+			and player.last_fall_damage == 0.0 and player.hp == Player.MAX_HP and player.blast_soft_landings == soft0 + 1
+			and note_has("Взрывная волна опустила мягко: с 12 клеток"), "без волны −%.0f, с волной −%.0f" % [hurt, player.last_fall_damage])
+	player.blast_soft = 0.0
+	player.blast_shield(player.global_position + Vector2(200.0, 0.0), 100.0)
+	ok("волна дальнего взрыва героя не касается", player.blast_soft == 0.0)
+
+
+## Уронить героя с n клеток над полом шахты в столбце x и дождаться приземления.
+func _fall(x: int, floor_y: int, n: int) -> void:
+	player.global_position = Vector2(float(x * World.TILE) + 8.0, float((floor_y - n) * World.TILE) - 11.0)
+	player.vel = Vector2.ZERO
+	player.on_ground = false
+	player.invuln = 0.0
+	await wait(0.1)
+	await wait_until(func() -> bool: return player.on_ground, 4.0)
+	await wait(0.3)
+
+
+# ------------------------------------------------------------------ ЛУЧ И ЦЕПОЧКА
+
+func _beam_and_chain() -> void:
+	var c: Vector2i = _arena(9)
+	# Коридор: горелка слева светит вправо в первый заряд; второй — через клетку от него.
+	clear_cells(c + Vector2i(-4, 0), c + Vector2i(2, 0))
+	var first: Dynamite = put_machine("Dynamite", c, 0) as Dynamite
+	var second: Dynamite = put_machine("Dynamite", c + Vector2i(2, 0), 0) as Dynamite
+	await wait(0.3)
+	var calm: bool = not first.lit() and not second.lit()
+	var burner: Burner = put_burner(c + Vector2i(-4, 0), IDs.I.COAL, 0)
+	World.beams.rebuild()
+	var blasts0: int = Blast.count
+	await wait(0.4)
+	ok("луч зажёгся на заряде — фитиль загорелся; сосед пока спокоен", calm and burner != null and first.lit()
+			and first.beam_on and not second.lit(), "первый %s, второй %s" % [str(first.lit()), str(second.lit())])
+	var one: bool = await wait_until(func() -> bool: return Blast.count > blasts0, Balance.DYNAMITE_FUSE + 2.0)
+	var chained: int = int(Blast.last.get("chained", 0))
+	var short_fuse: bool = is_instance_valid(second) and second.lit() and second.fuse_left <= Balance.BLAST_CHAIN_FUSE + 0.01
+	var t0: float = now()
+	var two: bool = await wait_until(func() -> bool: return Blast.count > blasts0 + 1, 2.0)
+	ok("взрыв соседа поджигает заряд коротким фитилём: ряд хлопает по очереди", one and chained == 1 and short_fuse and two
+			and now() - t0 <= Balance.BLAST_CHAIN_FUSE + 0.6 and not World.machines.has(c) and not World.machines.has(c + Vector2i(2, 0)),
+			"зажжено %d, второй через %.2f с" % [chained, now() - t0])
+	ok("горелка рядом цела", World.machines.get(c + Vector2i(-4, 0)) == burner and is_instance_valid(burner))
+	remove_machine(c + Vector2i(-4, 0))
+
+
+# ------------------------------------------------------------------ АТОМНАЯ БОМБА
+
+func _bomb() -> void:
+	var r: int = Balance.BOMB_RADIUS
+	var c: Vector2i = _arena(12)
+	var first: Dictionary = await _bomb_once(c, false)
+	var res: Dictionary = first["res"]
+	ok("атомная бомба: воронка — весь круг, и из неё не упало ничего", bool(first["boom"])
+			and int(res.get("broken", -1)) == int(first["want"]) and bool(first["air"]) and (res.get("dropped", {}) as Dictionary).is_empty()
+			and int(first["want"]) == Blast.offsets(r).size() - 1, "выбито %d из %d" % [int(res.get("broken", -1)), int(first["want"])])
+	var bottom: bool = true
+	for dx in range(-2, 3):
+		bottom = bottom and World.get_tile(c.x + dx, c.y + r + 1) == IDs.T.ATOM_GLASS
+	var ring_now: Dictionary = first["ring"]
+	ok("на дне воронки — пять клеток атомного стекла", bottom and int(res.get("trophy", 0)) == Balance.BOMB_TROPHIES
+			and _count(ring_now, IDs.T.ATOM_GLASS) == Balance.BOMB_TROPHIES, "стекла %d" % _count(ring_now, IDs.T.ATOM_GLASS))
+	ok("песок края сплавился в стекло", int(first["sand"]) > 0 and int(res.get("glass", 0)) == int(first["sand"])
+			and _count(ring_now, IDs.T.GLASS) == int(first["sand"]) and _count(ring_now, IDs.T.SAND) == 0,
+			"песка было %d, стекла %d" % [int(first["sand"]), _count(ring_now, IDs.T.GLASS)])
+	ok("в камне края — шесть жил кристалла глитча и восемь клеток обсидиана",
+			int(res.get("crystals", 0)) == Balance.BOMB_CRYSTALS and int(res.get("obsidian", 0)) == Balance.BOMB_OBSIDIAN
+			and _count(ring_now, IDs.T.CRYSTAL_ORE) == Balance.BOMB_CRYSTALS and _count(ring_now, IDs.T.OBSIDIAN) == Balance.BOMB_OBSIDIAN,
+			"кристаллов %d, обсидиана %d" % [_count(ring_now, IDs.T.CRYSTAL_ORE), _count(ring_now, IDs.T.OBSIDIAN)])
+	# Та же площадка заново, герой — в трёх клетках от бомбы.
+	var hp0: float = player.hp
+	var tosses0: int = player.blast_tosses
+	var second: Dictionary = await _bomb_once(c, true)
+	ok("тот же взрыв в том же месте — тот же след: клетки находок выбирает не случай", bool(second["boom"])
+			and (second["ring"] as Dictionary) == ring_now and _count(second["ring"], IDs.T.CRYSTAL_ORE) == Balance.BOMB_CRYSTALS)
+	await wait(2.5)
+	ok("героя в трёх клетках от бомбы подбросило и опустило в воронку — здоровье прежнее",
+			player.blast_tosses == tosses0 + 1 and player.hp == hp0 and not player.dead,
+			"здоровье %.0f → %.0f, падал %.1f клеток" % [hp0, player.hp, player.last_fall_tiles])
+	await _dig_glass(c + Vector2i(0, r + 1))
+
+
+## Площадка бомбы в клетке c: слева внизу край воронки — песок. Взорвать и вернуть, что вышло:
+## {boom, res — итог взрыва, want — сколько клеток должно выбить, air — круг пуст, sand — клеток
+## песка в крае, ring — блоки края после взрыва {клетка: блок}}. near — герой в трёх клетках.
+func _bomb_once(c: Vector2i, near: bool) -> Dictionary:
+	var r: int = Balance.BOMB_RADIUS
+	_fill(c, 12)
+	var sand: int = 0
+	for cell in Blast.ring(c, r):
+		if cell.x < c.x - 2 and cell.y > c.y:
+			World.set_tile(cell.x, cell.y, IDs.T.SAND)
+			sand += 1
+	var bomb: AtomBomb = put_machine("AtomBomb", c, 0) as AtomBomb
+	if near:
+		clear_cells(c + Vector2i(3, -1), c + Vector2i(3, 0))
+		stand_at_cell(c + Vector2i(3, 0))
+		player.vel = Vector2.ZERO
+	await wait(0.2)
+	var soft: Array = _soft_in_disc(c, r)
+	var blasts0: int = Blast.count
+	var why: String = bomb.ignite(0, 0.4)
+	var boom: bool = await wait_until(func() -> bool: return Blast.count > blasts0, 2.0)
+	boom = boom and why == ""
+	var ring: Dictionary = {}
+	for cell in Blast.ring(c, r):
+		ring[cell] = World.get_tile_v(cell)
+	return {"boom": boom, "res": Blast.last, "want": soft.size(), "air": _all_air(soft), "sand": sand, "ring": ring}
+
+
+func _count(tiles: Dictionary, tid: int) -> int:
+	var n: int = 0
+	for cell in tiles:
+		if int(tiles[cell]) == tid:
+			n += 1
+	return n
+
+
+## Атомное стекло в клетке g на дне воронки: выкопать лапами и поставить блоком рядом.
+func _dig_glass(g: Vector2i) -> void:
+	stand_at_cell(g + Vector2i(0, -1))
+	player.vel = Vector2.ZERO
+	player.inv.selected = empty_slot()
+	var had: int = player.inv.count_of(IDs.I.ATOM_GLASS)
+	await wait(0.4)
+	aim(World.cell_to_world(g))
+	press_mouse(MOUSE_BUTTON_LEFT)
+	var dug: bool = await wait_until(func() -> bool: return World.get_tile_v(g) != IDs.T.ATOM_GLASS, 10.0)
+	release_mouse(MOUSE_BUTTON_LEFT)
+	var got: bool = await wait_until(func() -> bool: return player.inv.count_of(IDs.I.ATOM_GLASS) > had, 4.0)
+	ok("атомное стекло копается лапами — и оно в рюкзаке", dug and got, "в рюкзаке %d" % player.inv.count_of(IDs.I.ATOM_GLASS))
+	await wait(0.5)
+	var slot: int = slot_of(IDs.I.ATOM_GLASS)
+	if slot >= 0 and slot < player.inv.hotbar_size:
+		player.inv.selected = slot
+	elif slot >= 0:
+		var free: int = empty_slot()
+		player.inv.swap(slot, free)
+		player.inv.selected = free
+	# Ставим в пустую клетку воронки наискосок над героем.
+	var here: Vector2i = World.world_to_cell(player.global_position)
+	var at: Vector2i = here + Vector2i(1, -2)
+	aim(World.cell_to_world(at))
+	press_mouse(MOUSE_BUTTON_RIGHT)
+	var placed: bool = await wait_until(func() -> bool: return World.get_tile_v(at) == IDs.T.ATOM_GLASS, 3.0)
+	release_mouse(MOUSE_BUTTON_RIGHT)
+	ok("атомное стекло ставится блоком", placed and player.inv.count_of(IDs.I.ATOM_GLASS) == had,
+			"клетка %s" % DB.tile_name(World.get_tile_v(at)))
+	while player.inv.count_of(IDs.I.ATOM_GLASS) > 0:
+		player.inv.remove_id(IDs.I.ATOM_GLASS, 1)
+
+
+# ------------------------------------------------------------------ ГДЕ НЕЛЬЗЯ
+
+func _refusals() -> void:
+	var r: int = Balance.DYNAMITE_RADIUS
+	if World.protected_rects.is_empty():
+		ok("в мире есть фундамент домов котиков", false)
+	else:
+		var rect: Rect2i = World.protected_rects[0]
+		var near: Vector2i = rect.position + Vector2i(1, -Blast.keep_out(r) + 1)
+		ok("у домов котиков взрывать нельзя — с запасом вокруг круга", Tr.shown(Blast.refusal_pack(near, r, 0)) == NO_HOMES,
+				Tr.shown(Blast.refusal_pack(near, r, 0)))
+	var yard: Rect2i = World.yard_area()
+	var rects: Array[Rect2i] = World.protected_rects.duplicate()
+	World.protected_rects.clear()
+	var at_tree: Vector2i = yard.position + yard.size / 2
+	var tree_said: String = Tr.shown(Blast.refusal_pack(at_tree, r, 0))
+	var beside: Vector2i = Vector2i(yard.end.x + Blast.keep_out(r) - 1, yard.position.y + yard.size.y / 2)
+	var beside_said: String = Tr.shown(Blast.refusal_pack(beside, r, 0))
+	var away: Vector2i = Vector2i(yard.end.x + Blast.keep_out(r), yard.position.y + yard.size.y / 2)
+	var away_said: String = Tr.shown(Blast.refusal_pack(away, r, 0))
+	World.protected_rects.append_array(rects)
+	ok("у Большого дерева взрывать нельзя, а за запасом от него — можно", World.yard_stands() and tree_said == NO_YARD
+			and beside_said == NO_YARD and away_said == "", "у дерева «%s», рядом «%s», дальше «%s»" % [tree_said, beside_said, away_said])
+	# Герой у лагеря ставит динамит: не ставится, вещь осталась в лапе, причина сказана.
+	var floor_y: int = stand_in_corridor(2)
+	var hand: int = empty_slot()
+	player.inv.slots[hand] = ItemStack.new(IDs.I.DYNAMITE, 2)
+	player.inv.selected = hand
+	var spot: Vector2i = World.world_to_cell(player.global_position) + Vector2i(2, 0)
+	World.set_tile(spot.x, spot.y, IDs.T.AIR)
+	var said0: int = _notes("взрывать нельзя")
+	aim(World.cell_to_world(spot))
+	await wait(0.2)
+	press_mouse(MOUSE_BUTTON_RIGHT)
+	await wait(0.3)
+	release_mouse(MOUSE_BUTTON_RIGHT)
+	ok("где взрывать нельзя, заряд и не ставится: динамит остался в лапе, причина сказана", not World.machines.has(spot)
+			and player.inv.count_of(IDs.I.DYNAMITE) == 2 and _notes("взрывать нельзя") == said0 + 1 and floor_y > 0,
+			"в лапе %d" % player.inv.count_of(IDs.I.DYNAMITE))
+	player.inv.slots[hand] = ItemStack.new()
+	# Заряд, который там уже стоит (поставил мир): E не поджигает.
+	var charge: Dynamite = put_machine("Dynamite", spot, 0) as Dynamite
+	await wait(0.1)
+	said0 = _notes("взрывать нельзя")
+	charge.interact(player)
+	await wait(0.1)
+	ok("заряд у Большого дерева не загорается — и герой слышит почему", not charge.lit() and _notes("взрывать нельзя") == said0 + 1)
+	remove_machine(spot)
+
+
+# ------------------------------------------------------------------ ВЫДЕЛЕННЫЙ СЕРВЕР
+
+func _server() -> void:
+	var r: int = Balance.DYNAMITE_RADIUS
+	var c: Vector2i = _arena(12)
+	clear_cells(c + Vector2i(-1, 0), c + Vector2i(8, 0))
+	var charge: Dynamite = put_machine("Dynamite", c, 0) as Dynamite
+	var chest_c: Vector2i = c + Vector2i(Blast.keep_out(r), 0)
+	var chest: Chest = put_machine("Chest", chest_c, 0) as Chest
+	chest.owner_uid = ANNA
+	chest.placed_by = ANNA
+	await wait(0.3)
+	NetLapse.reset()
+	NetLapse.forced = true
+	Away.now_override = T0
+	Net.parked[ANNA] = {"nick": "Аня", "state": {}}
+	NetLapse.touch(ANNA)
+	_as(BORIS)
+	var why: String = Tr.shown(charge.ignite(BORIS))
+	var said0: int = _notes(NO_ANNA)
+	charge.interact(player)
+	await wait(0.1)
+	ok("сервер: рядом сундук Ани — Борису фитиль не поджечь, отказ с её ником", why == NO_ANNA and not charge.lit()
+			and _notes(NO_ANNA) == said0 + 1, why)
+	var parked: Variant = Net.parked.get(ANNA)
+	Net.parked.erase(ANNA)
+	var blind: String = Tr.shown(Blast.refusal_pack(c, r, BORIS))
+	Net.parked[ANNA] = parked
+	var beyond: String = Blast.refusal_pack(c + Vector2i(-1, 0), r, BORIS)
+	ok("ник хозяйки неизвестен — «рядом чужие постройки»; за запасом от сундука — можно", blind == NO_FOREIGN and beyond == "",
+			"«%s», дальше «%s»" % [blind, Tr.shown(beyond)])
+	var owner_ok: bool = charge.ignite(ANNA) == "" and charge.lit()
+	charge.snuff()
+	NetLapse.friends[ANNA] = [BORIS]
+	var friend_ok: bool = charge.ignite(BORIS) == "" and charge.lit()
+	charge.snuff()
+	NetLapse.friends.erase(ANNA)
+	ok("хозяйка у своих построек взрывает, друг её хозяйства — тоже", owner_ok and friend_ok,
+			"хозяйка %s, друг %s" % [str(owner_ok), str(friend_ok)])
+	# Луч: отвечает тот, кто поставил заряд.
+	charge.placed_by = BORIS
+	_beam(charge)
+	var beam_foreign: bool = charge.lit()
+	charge.snuff()
+	_unbeam(charge)
+	charge.placed_by = ANNA
+	_beam(charge)
+	var beam_owner: bool = charge.lit()
+	charge.snuff()
+	_unbeam(charge)
+	ok("луч на заряде Бориса у сундука Ани фитиль не поджигает, на заряде Ани — поджигает", not beam_foreign and beam_owner,
+			"Борис %s, Аня %s" % [str(beam_foreign), str(beam_owner)])
+	# Цепочка тоже спрашивает: взрыв Бориса рядом её заряд у её сундука не подожжёт.
+	var chained: bool = charge.chain(BORIS)
+	ok("взрыв Бориса заряд у сундука Ани не поджигает", not chained and not charge.lit())
+	Away.now_override = T0 + 101 * DAY
+	var lapsed: bool = charge.ignite(BORIS) == "" and charge.lit()
+	charge.snuff()
+	Away.now_override = T0
+	NetLapse.forced = false
+	var own_game: bool = charge.ignite(BORIS) == "" and charge.lit()
+	charge.snuff()
+	ok("срок хозяйки вышел — взрывает любой; своя игра по сети и одиночная — правила нет", lapsed and own_game,
+			"срок %s, своя игра %s" % [str(lapsed), str(own_game)])
+	Away.now_override = -1
+	NetLapse.reset()
+	Net.parked = _parked0.duplicate(true)
+	player.net_uid = _uid0
+	player.nick = _nick0
+	remove_machine(chest_c)
+	remove_machine(c)
+
+
+## Луч упёрся в заряд (как после перестроения луча) — и кадр заряда.
+func _beam(charge: Dynamite) -> void:
+	charge.beam_on = true
+	charge._process(0.0)
+
+
+func _unbeam(charge: Dynamite) -> void:
+	charge.beam_on = false
+	charge._process(0.0)
+
+
+# ------------------------------------------------------------------ ЗАПИСЬ
+
+func _state() -> void:
+	var d: Dynamite = MachineBase.create("Dynamite") as Dynamite
+	var idle_len: int = d.net_state().size()
+	var idle_key: bool = d.save_state().has("fuse")
+	d.fuse_left = 2.34
+	d.lit_by = BORIS
+	var twin: Dynamite = MachineBase.create("Dynamite") as Dynamite
+	var read: int = twin.apply_net_state(d.net_state())
+	var copy: AtomBomb = MachineBase.create("AtomBomb") as AtomBomb
+	var bomb: AtomBomb = MachineBase.create("AtomBomb") as AtomBomb
+	bomb.fuse_left = 5.0
+	bomb.lit_by = ANNA
+	copy.load_state(bomb.save_state())
+	ok("фитиль идёт клиенту байтом записи сети и пишется в сохранение; у спокойного заряда ключа нет",
+			idle_len == MachineBase.NET_BASE_BYTES + 1 and not idle_key and read == idle_len and twin.lit()
+			and absf(twin.fuse_left - 2.4) < 0.001 and twin.logic_hint() == HINT_LIT and copy.lit() and copy.lit_by == ANNA
+			and absf(copy.fuse_left - 5.0) < 0.001 and copy.radius() == Balance.BOMB_RADIUS and copy.atomic() and not twin.atomic(),
+			"байт %d, фитиль клиента %.1f, из сохранения %.1f" % [idle_len, twin.fuse_left, copy.fuse_left])
+	for m in [d, twin, copy, bomb]:
+		m.free()
+	# Луч светил в заряд, фитиль потушили, мир записали: после загрузки тот же луч — не новый.
+	var c: Vector2i = _arena(6)
+	var charge: Dynamite = put_machine("Dynamite", c, 0) as Dynamite
+	_beam(charge)
+	var lit_once: bool = charge.lit()
+	charge.snuff()
+	var saved: Dictionary = charge.save_state()
+	remove_machine(c)
+	var again: Dynamite = put_machine("Dynamite", c, 0) as Dynamite
+	again.load_state(saved)
+	_beam(again)
+	var quiet: bool = not again.lit()
+	_unbeam(again)
+	_beam(again)
+	ok("луч светил в заряд и до сохранения — после загрузки фитиль не загорается; погас и зажёгся заново — горит",
+			lit_once and bool(saved.get("beam", false)) and not saved.has("fuse") and quiet and again.lit(),
+			"до записи %s, после загрузки тихо %s, новый луч %s" % [str(lit_once), str(quiet), str(again.lit())])
+	remove_machine(c)
+
+
+# ------------------------------------------------------------------ ЖИВОЕ И ПАМЯТНОЕ
+
+func _guards() -> void:
+	var c: Vector2i = _arena(8)
+	var bush: Plant = World.add_planted("bush", c.x + 2, c.y, Game.game_time)
+	World.graves.append({"x": c.x - 2, "y": c.y - 1, "nick": "Проба", "flowers": 0})
+	var guards: Dictionary = Blast.guard_cells(c, Balance.DYNAMITE_RADIUS + 2)
+	# Могилку несут в лапах (#1528): земля под её прежним местом — обычная.
+	World.graves[World.graves.size() - 1]["lift"] = "Проба"
+	var carried: Dictionary = Blast.guard_cells(c, Balance.DYNAMITE_RADIUS + 2)
+	World.graves.pop_back()
+	ok("взрыв не выбивает землю из-под растений и могилок", bush != null and guards.has(Vector2i(c.x + 2, c.y))
+			and guards.has(Vector2i(c.x - 2, c.y)) and not Blast.breaks(Vector2i(c.x + 2, c.y), guards)
+			and Blast.breaks(Vector2i(c.x, c.y + 1), guards) and not carried.has(Vector2i(c.x - 2, c.y)),
+			"под охраной клеток %d, с могилкой в лапах — %d" % [guards.size(), carried.size()])
+	if bush != null:
+		bush.alive = false
+	# Тени пугаются грохота: волна гонит их, как сирена.
+	clear_cells(c + Vector2i(-6, -2), c + Vector2i(6, 0))
+	var shade: Node = spawn_phantom_at(World.cell_to_world(c + Vector2i(4, 0)), "shade")
+	var far: Node = spawn_phantom_at(World.cell_to_world(c + Vector2i(40, 0)), "shade")
+	Blast.wave(c, Balance.DYNAMITE_RADIUS, false)
+	ok("тень рядом бежит от грохота, дальняя — нет", shade != null and far != null and shade.state == Phantom.St.FLEE
+			and far.state != Phantom.St.FLEE, "рядом %d, вдали %d" % [int(shade.state) if shade != null else -1, int(far.state) if far != null else -1])
+	for p in [shade, far]:
+		if p != null and is_instance_valid(p):
+			p.queue_free()
+
+
+func _cleanup() -> void:
+	Game.time_of_day = _time0
+	NetLapse.forced = false
+	Away.now_override = -1
+	clear_input()
+	player.blast_soft = 0.0
+	player.hp = Player.MAX_HP
+	make_biome(Biomes.MEADOW, _seed0)

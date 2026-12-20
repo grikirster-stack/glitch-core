@@ -16,6 +16,14 @@ msgid "Антенна релея"
 msgstr "Antena do relé"
 
 #: scripts/autoload/db.gd
+msgid "Атомная бомба"
+msgstr "Bomba atômica"
+
+#: scripts/autoload/db.gd
+msgid "Атомное стекло"
+msgstr "Vidro atômico"
+
+#: scripts/autoload/db.gd
 msgid "Баскетбольный мяч"
 msgstr "Bola de basquete"
 
@@ -151,6 +159,10 @@ msgstr "Porta de raio"
 #: scripts/autoload/db.gd
 msgid "Дверь на луче (открыта)"
 msgstr "Porta de raio (aberta)"
+
+#: scripts/autoload/db.gd
+msgid "Динамит"
+msgstr "Dinamite"
 
 #: scripts/autoload/db.gd
 msgid "Дождевая бочка"
@@ -7024,6 +7036,10 @@ msgid "Блок для стен, пола и крыши домика: крепч
 msgstr "Bloco para paredes, chão e telhado da casinha: mais forte que pedra"
 
 #: scripts/core/item_notes.gd
+msgid "Большой взрыв: воронка с оплавленным краем. На дне — атомное стекло и кристаллы"
+msgstr "Grande explosão: cratera de borda derretida. No fundo, vidro atômico e cristais"
+
+#: scripts/core/item_notes.gd
 msgid "Бревенчатая стена. Дерево для дверей, лежанки, склада и канатки"
 msgstr "Parede de troncos. Madeira para portas, caminha, armazém e teleférico"
 
@@ -7118,6 +7134,10 @@ msgstr "Coisas de um gatinho que caiu na luta. Chegue perto e elas voltam para a
 #: scripts/core/item_notes.gd
 msgid "Взмахни им по ночной птице — поймаешь её живой, и она попадёт в птичий альбом"
 msgstr "Balance perto de um pássaro noturno: pega ele vivo e ele vai para o álbum"
+
+#: scripts/core/item_notes.gd
+msgid "Взрыв выбивает породу в круге шириной {dyn_width} клеток. Предмет падает с одной из {dyn_drop}"
+msgstr "A explosão arranca rocha num círculo de {dyn_width} quadrados. Um em cada {dyn_drop} solta um item"
 
 #: scripts/core/item_notes.gd
 msgid "Вложи в фонарик-цветок: E у фонарика с лепестком в лапе — засветит его цветом"
@@ -7436,6 +7456,10 @@ msgid "Его варят только в котле Снега: там у кот
 msgstr "Só se faz no caldeirão de Neve: lá o caldeirão tem sua própria receita secreta"
 
 #: scripts/core/item_notes.gd
+msgid "Ещё обсидиан остаётся в стенках воронки атомной бомбы — взрыв его не берёт"
+msgstr "Também fica obsidiana nas paredes da cratera da bomba atômica — a explosão não a quebra"
+
+#: scripts/core/item_notes.gd
 msgid "Её уронила тень. Открывается сама: внутри кристаллы и записка в дневник"
 msgstr "Uma sombra deixou cair. Abre sozinha: dentro há cristais e um bilhete do diário"
 
@@ -7504,6 +7528,10 @@ msgid "Зелье края и пустая склянка в рюкзаке — 
 msgstr "Com uma poção da terra e um frasco vazio na mochila, abre a receita: despeje nele"
 
 #: scripts/core/item_notes.gd
+msgid "Зелёное стекло со дна воронки атомной бомбы. Светится само, как фонарь"
+msgstr "Vidro verde do fundo da cratera da bomba. Brilha sozinho, como uma lanterna"
+
+#: scripts/core/item_notes.gd
 msgid "Зона копилки — {pail_reach} шагов по клеткам от неё: стены её не пускают, двери — пускают"
 msgstr "A zona do cofrinho: {pail_reach} passos pelos quadrados; paredes a barram, portas não"
 
@@ -7518,6 +7546,10 @@ msgstr "O dente serve para minhoca de nível 2. Ela cresce com viagens: nível 2
 #: scripts/core/item_notes.gd
 msgid "Зуб, что грызёт камень. Надень на червя (E у норы) — он понесёт железную руду"
 msgstr "Um dente que rói pedra. Equipe a minhoca (E na toca): ela trará minério de ferro"
+
+#: scripts/core/item_notes.gd
+msgid "Из воронки ничего не падает, зато край оплавится: песок станет стеклом"
+msgstr "Da cratera não cai nada, mas a borda derrete: a areia vira vidro"
 
 #: scripts/core/item_notes.gd
 msgid "Из двух — железный слиток: металл покрепче меди"
@@ -7568,6 +7600,10 @@ msgid "Копает крот как котик. Под конец мигает, 
 msgstr "A toupeira cava como um gatinho. No fim pisca; o minério achado fica no mapa"
 
 #: scripts/core/item_notes.gd
+msgid "Копается лапами и ставится блоком. Светится зелёным без топлива — и в шахте, и дома"
+msgstr "Cava-se com as patas e põe-se como bloco. Brilha verde sem combustível — na mina e em casa"
+
+#: scripts/core/item_notes.gd
 msgid "Копай: %s"
 msgstr "Cave: %s"
 
@@ -7600,6 +7636,10 @@ msgid "Костяной червь грызёт кости, как лакомс�
 msgstr "A minhoca de osso rói ossos como petisco: dê alguns e vocês ficam amigos mais rápido"
 
 #: scripts/core/item_notes.gd
+msgid "Котиков и постройки взрыв не трогает. У домов котиков фитиль не загорится"
+msgstr "A explosão não fere gatinhos nem construções. Perto das casas deles o pavio não acende"
+
+#: scripts/core/item_notes.gd
 msgid "Красный жжёт теней, синий морозит, жёлтый светит ярко, зелёный чинит постройки"
 msgstr "Vermelho queima sombras, azul congela, amarelo brilha forte, verde conserta construções"
 
@@ -7626,6 +7666,10 @@ msgstr "Bloco forte de tronco: sustenta a casa na árvore. Põe-se como qualquer
 #: scripts/core/item_notes.gd
 msgid "Крепкий металл: железная кирка, маяк, стальная стена, канатка"
 msgstr "Metal forte: picareta de ferro, farol, parede de aço, teleférico"
+
+#: scripts/core/item_notes.gd
+msgid "Крепкое остаётся: панели, стальная стена, обсидиан, жилы кристаллов. Постройки целы"
+msgstr "Ficam painéis, parede de aço, obsidiana e veios de cristal. Construções intactas"
 
 #: scripts/core/item_notes.gd
 msgid "Крот чует руду: жилы вокруг проступают на карте сквозь камень и темноту"
@@ -7686,6 +7730,10 @@ msgstr "O raio acendeu — joga uma coisa do baú ao lado"
 #: scripts/core/item_notes.gd
 msgid "Луч зажёгся — котик мяукает нотой. Поверни пианино — будет другая нота"
 msgstr "O raio acendeu — o gatinho mia uma nota. Gire o piano — outra nota"
+
+#: scripts/core/item_notes.gd
+msgid "Луч поджигает фитиль, как E. У домов котиков и чужих построек он не загорится"
+msgstr "Um raio acende o pavio, como E. Perto de casas de gatinhos ou construções alheias, não"
 
 #: scripts/core/item_notes.gd
 msgid "Луч сбоку открывает или закрывает проход. E — режим «ДА» или «НЕ»"
@@ -7750,6 +7798,10 @@ msgstr "A bola quica sozinha: segure espaço — mais alto, S — rolar. Rebate 
 #: scripts/core/item_notes.gd
 msgid "На дне шахты не больно падать с {rubber_safe1}, {rubber_safe2} и {rubber_safe3} клеток — по толщине. Выше — урон вдвое меньше"
 msgstr "No poço, cair {rubber_safe1}, {rubber_safe2} ou {rubber_safe3} quadrados não dói, conforme as camadas; acima, meio dano"
+
+#: scripts/core/item_notes.gd
+msgid "На дне — атомное стекло, в камне по краю — кристаллы и обсидиан. Докопай лапами"
+msgstr "No fundo, vidro atômico; na rocha da borda, cristais e obsidiana. Cave com as patas"
 
 #: scripts/core/item_notes.gd
 msgid "На пирог нужны мука, яйцо, вишни ×{pie_cherries} и уголь. Мука — из {flour_wheat} колосков"
@@ -7830,6 +7882,10 @@ msgstr "Precisa de um gatinho trabalhador; até {cart_load} coisas por viagem. G
 #: scripts/core/item_notes.gd
 msgid "Обсидиан — у лавы Адского края: на берегах лавовых морей и у лавы в глубине"
 msgstr "A obsidiana fica junto à lava da Terra da Lava: nas margens dos mares de lava"
+
+#: scripts/core/item_notes.gd
+msgid "Остаётся на дне воронки атомной бомбы: не больше {bomb_trophies} блоков с одного взрыва"
+msgstr "Fica no fundo da cratera da bomba atômica: no máximo {bomb_trophies} blocos por explosão"
 
 #: scripts/core/item_notes.gd
 msgid "От щита и обода мяч отскакивает. Пинай и набивай его, как мячик; E рядом — забрать"
@@ -7976,6 +8032,14 @@ msgid "Поставь ворота на землю: им нужна клетка
 msgstr "Ponha o gol no chão: precisa de um quadrado e dois vazios acima. Aberto para um lado"
 
 #: scripts/core/item_notes.gd
+msgid "Поставь и нажми E: фитиль горит {bomb_fuse} с. Беги подальше — воронка шириной {bomb_width} клеток"
+msgstr "Ponha e aperte E: o pavio queima {bomb_fuse} s. Corra para longe — a cratera tem {bomb_width} quadrados"
+
+#: scripts/core/item_notes.gd
+msgid "Поставь и нажми E: фитиль горит {dyn_fuse} с. Отбеги — взрыв подбросит, но не ранит"
+msgstr "Ponha e aperte E: o pavio queima {dyn_fuse} s. Afaste-se — a explosão joga longe, mas não machuca"
+
+#: scripts/core/item_notes.gd
 msgid "Поставь кольцо на землю: нужна клетка, три пустые над ней и место сбоку под кольцом"
 msgstr "Ponha a cesta no chão: precisa do quadrado, três vazios acima e espaço ao lado para o aro"
 
@@ -8006,6 +8070,10 @@ msgstr "Coloque a luminária em casa ou no quintal. Vazia, ela não brilha"
 #: scripts/core/item_notes.gd
 msgid "Поставь ядро не дальше {core_near} клеток от котолёта и направь в него лучи разных цветов"
 msgstr "Ponha o núcleo a até {core_near} quadrados do gatocóptero e aponte raios de cores diferentes"
+
+#: scripts/core/item_notes.gd
+msgid "Поставь, подожги и отбеги: взрыв выбьет породу вокруг. Никого не ранит"
+msgstr "Ponha, acenda e afaste-se: a explosão arranca a rocha em volta. Não fere ninguém"
 
 #: scripts/core/item_notes.gd
 msgid "Припасы берёт из сундуков и ящиков запроса рядом (до {chest_cells} клеток), готовое кладёт в сундук"
@@ -8438,6 +8506,10 @@ msgstr "cave veios no subsolo"
 #: scripts/core/item_notes.gd
 msgid "копай жёлтые жилы в самой глубине, у лавы"
 msgstr "cave veios amarelos bem no fundo, perto da lava"
+
+#: scripts/core/item_notes.gd
+msgid "копай на дне воронки после взрыва атомной бомбы"
+msgstr "cave no fundo da cratera de uma bomba atômica"
 
 #: scripts/core/item_notes.gd
 msgid "копай: %s"
@@ -10142,6 +10214,10 @@ msgid "Ведром черпают воду: наведи на воду."
 msgstr "O balde pega água: mire na água."
 
 #: scripts/entities/player.gd
+msgid "Взрывная волна опустила мягко: с %d клеток — и ни царапинки!"
+msgstr "A onda da explosão pousou de leve: caiu de %d quadrados e não se machucou!"
+
+#: scripts/entities/player.gd
 msgid "Воды тут на донышке — ведро не набрать."
 msgstr "Aqui só tem um fundinho de água — não dá para encher o balde."
 
@@ -10232,6 +10308,10 @@ msgstr "Ocupado"
 #: scripts/entities/player.gd
 msgid "Запуск считает хост"
 msgstr "Quem conta o lançamento é o anfitrião"
+
+#: scripts/entities/player.gd
+msgid "Заряд стоит: E — поджечь фитиль, потом отбеги."
+msgstr "A carga está posta: E acende o pavio; depois afaste-se."
 
 #: scripts/entities/player.gd
 msgid "Зелье кончилось в лаве — всплывай! Пока ты в ней, она не жжётся."
@@ -11164,6 +11244,10 @@ msgstr "acumular"
 msgid "отдавать"
 msgstr "soltar"
 
+#: scripts/machines/atom_bomb.gd
+msgid "Фитиль горит! Беги подальше: взрыв через %d с."
+msgstr "O pavio está aceso! Corra para longe: explode em %d s."
+
 #: scripts/machines/beam_blinker.gd
 #: scripts/machines/beam_delay.gd
 msgid "%.1f с"
@@ -11888,6 +11972,26 @@ msgstr "Flor tirada: sem o dono, o dispensador joga as coisas para ele, não par
 #: scripts/machines/dispenser.gd
 msgid "выданное"
 msgstr "o último entregue"
+
+#: scripts/machines/dynamite.gd
+msgid "[E] — поджечь фитиль: взрыв через %d с"
+msgstr "[E] — acender o pavio: explode em %d s"
+
+#: scripts/machines/dynamite.gd
+msgid "Фитиль горит! Отбеги: взрыв через %d с."
+msgstr "O pavio está aceso! Afaste-se: explode em %d s."
+
+#: scripts/machines/dynamite.gd
+msgid "Фитиль горит: %d с · [E] — потушить"
+msgstr "Pavio aceso: %d s · [E] — apagar"
+
+#: scripts/machines/dynamite.gd
+msgid "Фитиль горит: сначала потуши его — E."
+msgstr "O pavio está aceso: apague primeiro — E."
+
+#: scripts/machines/dynamite.gd
+msgid "Фитиль потушен."
+msgstr "Pavio apagado."
 
 #: scripts/machines/ember.gd
 msgid "[E] — подкинуть уголь: в топке %d из %d"
@@ -21539,6 +21643,22 @@ msgstr "Terra dos Ossos"
 #: scripts/world/biomes.gd
 msgid "снег, лёд и ёлочки, котики в ушанках и варежках"
 msgstr "neve, gelo e pinheirinhos, gatinhos de gorro de pele e luvas"
+
+#: scripts/world/blast.gd
+msgid "Здесь взрывать нельзя: рядом дома котиков."
+msgstr "Aqui não dá para explodir: há casas de gatinhos por perto."
+
+#: scripts/world/blast.gd
+msgid "Рядом постройки котика %s: здесь взрывать нельзя."
+msgstr "Há construções do gatinho %s por perto: aqui não dá para explodir."
+
+#: scripts/world/blast.gd
+msgid "Рядом чужие постройки: здесь взрывать нельзя."
+msgstr "Há construções de outro jogador por perto: aqui não dá para explodir."
+
+#: scripts/world/blast.gd
+msgid "У Большого дерева взрывать нельзя: это дом."
+msgstr "Perto da Grande Árvore não dá para explodir: é um lar."
 
 #: scripts/world/cableway.gd
 msgid "Гондола едет к этой опоре"

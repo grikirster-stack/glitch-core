@@ -1411,7 +1411,8 @@ const SOUNDS: Array = ["mine", "break", "place", "pickup", "craft", "place_machi
 		"alarm", "power", "step", "vent_hum", "turret_zap", "swarm", "doppel_whisper", "brownout",
 		"siren", "cat_meow", "firework_whoosh", "firework_pop",
 		"ski_swish", "ski_jump", "ski_land", "gondola_go", "gondola_bell", "coin", "fanfare",
-		"boing"]
+		"boing",
+		"blast"]
 
 ## Виды EVENT.FX (аргумент — в скобках). Только дописывать в конец.
 enum Fx {
@@ -1423,6 +1424,7 @@ enum Fx {
 	FIREWORK,      ## салют: ракета вверх и разноцветный взрыв (сид цвета)
 	FOUNTAIN,      ## фонтан желаний: вид события << 4 | цветов в чаше (VillageFountain.Ev)
 	RUBBER,        ## отскок от резины: брызги из точки удара (куда отбросило — NetPlayers.RUBBER_PUSH)
+	BLAST,         ## взрыв (ADR-035): радиус в клетках, старший бит — атомная бомба (Blast.on_fx)
 }
 
 ## Флаги пакета ввода (младшие биты u8): взгляд влево, на земле; биты 2–3 — эпоха

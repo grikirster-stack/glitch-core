@@ -136,6 +136,10 @@ func _build_tile_defs() -> void:
 		# Адский край (#1286, docs/rocket.md): застывшая лава — корка у лавовых морей и озёр. Чёрное
 		# стекло крепче стали: копать долго, а Большой червь и тень-копатель его не берут (нет «dig»).
 		IDs.T.OBSIDIAN: {"solid": true, "hard": Balance.OBSIDIAN_HARD, "drop": IDs.I.OBSIDIAN, "light": 0.0, "name": "Обсидиан"},   # i18n: таблица
+		# Взрывы (ADR-035, #1527): дно воронки атомной бомбы оплавляется в зелёное стекло. Светится само,
+		# копается и ставится блоком; генератор его не кладёт и червь не роет — это след и трофей.
+		IDs.T.ATOM_GLASS: {"solid": true, "hard": Balance.ATOM_GLASS_HARD, "drop": IDs.I.ATOM_GLASS,
+				"light": Balance.ATOM_GLASS_LIGHT, "name": "Атомное стекло"},   # i18n: таблица
 	}
 	tile_defs[IDs.T.ICE]["slippery"] = true
 	custom_style.clear()
@@ -394,6 +398,8 @@ func tile_color(id: int) -> Color:
 			return PAL["bone"]
 		IDs.T.OBSIDIAN:
 			return PAL["obs_facet"]
+		IDs.T.ATOM_GLASS:
+			return PAL["atom"]
 		IDs.T.BARK:
 			return YARD_BARK[0]
 		IDs.T.FOLIAGE:
@@ -755,6 +761,11 @@ func _build_item_defs() -> void:
 	_add_item_def(IDs.I.BONE, "Кость", Color("#EDE2C8"), "bone", 99, "")   # i18n: таблица
 	# Адский край (#1286): обсидиан из корки у лавы; ставится блоком — самая крепкая стена.
 	_add_item_def(IDs.I.OBSIDIAN, "Обсидиан", Color("#2E2140"), "block", 99, "tile:%d" % IDs.T.OBSIDIAN)   # i18n: таблица
+	# Взрывы (ADR-035, #1527): заряды — постройки с фитилём (Dynamite, AtomBomb): поставил, поджёг (E
+	# или луч) и отбежал. Дорогие: в стопке немного. Атомное стекло — блок со дна воронки бомбы.
+	_add_item_def(IDs.I.DYNAMITE, "Динамит", Color("#D8453A"), "dynamite", 10, "machine:Dynamite")   # i18n: таблица
+	_add_item_def(IDs.I.ATOM_BOMB, "Атомная бомба", Color("#E3DDCD"), "atom_bomb", 5, "machine:AtomBomb")   # i18n: таблица
+	_add_item_def(IDs.I.ATOM_GLASS, "Атомное стекло", Color("#7BD84A"), "block", 99, "tile:%d" % IDs.T.ATOM_GLASS)   # i18n: таблица
 
 	# Требования релей-ядра — из Balance (§ 4.7).
 	relay_req = Balance.RELAY_REQ.duplicate()
@@ -1027,6 +1038,15 @@ func _build_recipes() -> void:
 	# списка: номера прежних рецептов не съезжают.
 	_recipe(IDs.I.BASKETBALL, 1, {IDs.I.RUBBER: 2}, "hand", 0.0, "", "football")
 	_recipe(IDs.I.HOOP, 1, {IDs.I.PLANKS: 2, IDs.I.IRON_INGOT: 1}, "hand", 0.0, "", "football")
+	# Взрывы (ADR-035, #1527). Динамит: сера и уголь — порох, кристалл — запал. Входов три, не
+	# больше: подсказка «как добыть» под рецептом бомбы — одна строка в 60 знаков на любом языке.
+	# Строка появляется, когда в рюкзаке побывала сера ("blast"). Атомная бомба: четыре динамита
+	# вокруг Радужного ядра и кристаллы — самая дорогая вещь, которую делают лапами; строка — когда
+	# побывал динамит ("bomb"). В конец списка: номера прежних рецептов не съезжают.
+	_recipe(IDs.I.DYNAMITE, 1, {IDs.I.SULFUR: Balance.DYNAMITE_SULFUR, IDs.I.COAL: Balance.DYNAMITE_COAL,
+			IDs.I.CRYSTAL: Balance.DYNAMITE_CRYSTAL}, "hand", 0.0, "", "blast")
+	_recipe(IDs.I.ATOM_BOMB, 1, {IDs.I.DYNAMITE: Balance.BOMB_DYNAMITE, IDs.I.RAINBOW_CORE: 1,
+			IDs.I.CRYSTAL: Balance.BOMB_CRYSTAL}, "hand", 0.0, "", "bomb")
 	# Фабрика снята (#170): плавильня, верстак, пластины, микросхемы, ТЭЦ,
 	# панели, буры, ленты, шлюз и блоки больше не крафтятся. Id остаются.
 
@@ -1056,6 +1076,8 @@ const REVEAL_ITEMS: Dictionary = {
 	"scale": [IDs.I.WORM_SCALE],
 	"mail": [IDs.I.STALL],
 	"planks": [IDs.I.PLANKS],
+	"blast": [IDs.I.SULFUR],
+	"bomb": [IDs.I.DYNAMITE],
 }
 
 
@@ -1290,6 +1312,9 @@ const PAL: Dictionary = {
 	# Обсидиан (#1286): чёрное вулканическое стекло с фиолетовым отблеском — грани, излом, блик.
 	"obs": Color("#22182E"), "obs_d": Color("#130D1B"), "obs_deep": Color("#0B0710"), "obs_facet": Color("#2E2140"),
 	"obs_hi": Color("#4A3868"), "obs_glint": Color("#9C84D8"), "obs_spark": Color("#E4D8FF"),
+	# Атомное стекло (ADR-035): травянисто-зелёное стекло со дна воронки — пузырьки, натёки, блик.
+	"atom": Color("#7BD84A"), "atom_d": Color("#3F8F2E"), "atom_deep": Color("#27601F"),
+	"atom_hi": Color("#C9F58A"), "atom_spark": Color("#F6FFD8"),
 }
 
 enum VK { ONE, TOP, NAT, FLORA, WATER }
@@ -1651,6 +1676,8 @@ func _tile_base(id: int, bio: int, alt: int) -> Image:
 			_paint_gel(t, rng)
 		IDs.T.OBSIDIAN:
 			_paint_obsidian(t, rng)
+		IDs.T.ATOM_GLASS:
+			_paint_atom_glass(t, rng)
 		_:
 			if id >= IDs.T.CUSTOM_0 and id <= IDs.T.CUSTOM_7:
 				_paint_custom(t, custom_style[id - IDs.T.CUSTOM_0], rng)
@@ -2142,6 +2169,38 @@ func _paint_obsidian(t: Image, rng: RandomNumberGenerator) -> void:
 			t.set_pixel(0, i, pal("obs_hi"))
 		t.set_pixel(i, TILE_SIZE - 1, pal("obs_deep"))
 		t.set_pixel(TILE_SIZE - 1, i, pal("obs_deep"))
+
+
+## Атомное стекло (ADR-035): оплавленное зелёное стекло — волнистые натёки сверху вниз, пузырьки
+## с бликом, светлая искра; кромка блока: верх и лево светлее, низ и право — в тени. Тайл
+## твёрдый — сплошной квадрат без прозрачных пикселей.
+func _paint_atom_glass(t: Image, rng: RandomNumberGenerator) -> void:
+	for y in TILE_SIZE:
+		for x in TILE_SIZE:
+			# Натёки: полосы плывут по синусу, как застывшая капля.
+			var wave: float = sin(float(x) * 0.9 + float(y) * 0.35) + sin(float(y) * 0.7 - float(x) * 0.2)
+			var c: Color = pal("atom")
+			if wave > 0.9:
+				c = pal("atom_hi")
+			elif wave < -0.9:
+				c = pal("atom_d")
+			if rng.randf() < 0.03:
+				c = pal("atom_hi")
+			t.set_pixel(x, y, c)
+	# Пузырьки: тёмное колечко и блик слева сверху.
+	for b in [Vector2i(4, 4), Vector2i(11, 6), Vector2i(6, 11)]:
+		for q in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]:
+			t.set_pixel(b.x + q.x, b.y + q.y, pal("atom_d"))
+		t.set_pixel(b.x, b.y, pal("atom_hi"))
+	t.set_pixel(3, 3, pal("atom_spark"))
+	t.set_pixel(10, 5, pal("atom_spark"))
+	t.set_pixel(12, 12, pal("atom_spark"))
+	for i in TILE_SIZE:
+		t.set_pixel(i, 0, pal("atom_hi"))
+		if i < TILE_SIZE - 1:
+			t.set_pixel(0, i, pal("atom_hi"))
+		t.set_pixel(i, TILE_SIZE - 1, pal("atom_deep"))
+		t.set_pixel(TILE_SIZE - 1, i, pal("atom_deep"))
 
 
 ## Лишайник травы: горчичная полоса 2–4 px (по парам столбцов), кончики светлее.
@@ -4666,6 +4725,41 @@ func _paint_item(img: Image, shape: String, c: Color, rng: RandomNumberGenerator
 				_px(img, x, 4, Color("#E8F0FF"))
 			_px(img, 11, 2, Color("#E8F0FF"))
 			_px(img, 10, 3, Color("#E8F0FF"))
+		"dynamite":
+			# Динамит (запасная иконка без окна; в игре — рисунок постройки): три красные шашки,
+			# перевязанные тёмной лентой, и фитиль с искрой.
+			for k in 3:
+				var x0: int = 3 + k * 4
+				for y in range(5, 15):
+					_px(img, x0, y, c.lightened(0.25))
+					_px(img, x0 + 1, y, c)
+					_px(img, x0 + 2, y, c.darkened(0.25))
+			for x in range(3, 14):
+				_px(img, x, 9, Color("#3A2A2E"))
+			for p in [Vector2i(8, 4), Vector2i(8, 3), Vector2i(9, 2)]:
+				_px(img, p.x, p.y, Color("#8E623E"))
+			_px(img, 10, 1, Color("#FFD23F"))
+		"atom_bomb":
+			# Атомная бомба (запасная иконка): пузатая кремовая капсула с бирюзовым окошком ядра,
+			# жёлтая полоса и короткий фитиль с искрой.
+			for y in range(4, 15):
+				var half: int = [3, 5, 6, 6, 6, 6, 6, 6, 5, 4, 3][y - 4]
+				for x in range(8 - half, 8 + half):
+					var bc: Color = c
+					if x <= 8 - half + 1:
+						bc = c.lightened(0.2)
+					elif x >= 8 + half - 2:
+						bc = c.darkened(0.22)
+					_px(img, x, y, bc)
+			for x in range(3, 13):
+				_px(img, x, 12, Color("#E3B341"))
+			for y in range(7, 10):
+				for x in range(7, 10):
+					_px(img, x, y, Color("#7FE6D2"))
+			_px(img, 7, 7, Color("#E8FFF8"))
+			for p in [Vector2i(8, 3), Vector2i(8, 2), Vector2i(9, 1)]:
+				_px(img, p.x, p.y, Color("#8E623E"))
+			_px(img, 10, 0, Color("#FFD23F"))
 		"firework":
 			# Ракета салюта: красная гильза с белой полосой, жёлтый нос, палочка
 			# снизу и искры по бокам — фейерверк узнаётся и на крошечной ячейке.

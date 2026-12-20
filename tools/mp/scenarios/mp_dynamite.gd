@@ -1,0 +1,348 @@
+extends "res://tools/mp/scenarios/mp_coop_base.gd"
+## mp_dynamite (ADR-035, #1527; docs/adr/0035-blast.md): динамит и атомная бомба по сети —
+## выделенный сервер и два игрока, фитиль поджигают настоящим вводом клиентов.
+##
+##  * Борис жмёт E у динамита в чистом поле: фитиль горит (у него — из записи сети: плашка с
+##    отсчётом), ему сказано отбежать; взрыв считает хост — у обоих клиентов те же клетки стали
+##    воздухом, заряд исчез, пришли вспышка и грохот, Бориса подбросило, здоровье прежнее;
+##  * динамит у сундука Ани Борису не поджечь: отказ словами с её ником приходит от хоста;
+##  * Аня поджигает его сама — взрыв, её сундук с яблоками цел и у хоста, и у клиентов;
+##  * атомная бомба в пяти клетках от Бориса: воронка и атомное стекло на дне у клиентов там же,
+##    где у хоста; Борис упал в воронку — и цел: мягкую посадку прокси считает хост.
+## Правила «где нельзя», друг хозяйства, срок, луч и цепочка — в одиночном сценарии dynamite.
+
+const WAIT: float = 12.0
+const JOIN_WAIT: float = 100.0
+const DENIED: String = "Рядом постройки котика Аня: здесь взрывать нельзя."
+## Площадка: столько клеток влево и вправо от первого заряда.
+const LEFT: int = 6
+const RIGHT: int = 52
+
+
+# ------------------------------------------------------------------ ХОСТ
+
+func run_host() -> void:
+	ok("хост + %d клиента вошли" % clients, await wait_players(1 + clients, JOIN_WAIT))
+	ok("прокси клиентов с вводом", await wait_proxies(clients, 20.0))
+	await barrier("in")
+	var p0: Player = hero_of(0)
+	var p1: Player = hero_of(1)
+	var site: Vector2i = _site()
+	if p0 == null or p1 == null or site.x < 0:
+		ok("прокси Ани и Бориса, площадка в стороне от домов", false)
+		finish()
+		return
+	NetLapse.reset()
+	var anna: int = client_uid(0)
+	var boris: int = client_uid(1)
+	_ground(site)
+	var d1: Vector2i = site
+	var d2: Vector2i = site + Vector2i(16, 0)
+	var chest_c: Vector2i = site + Vector2i(22, 0)
+	var b3: Vector2i = site + Vector2i(40, 0)
+	for pair in [["Dynamite", d1], ["Dynamite", d2], ["Chest", chest_c], ["AtomBomb", b3]]:
+		MachineBase.place_machine(String(pair[0]), pair[1])
+	var first: Dynamite = World.machines.get(d1) as Dynamite
+	var second: Dynamite = World.machines.get(d2) as Dynamite
+	var chest: Chest = World.machines.get(chest_c) as Chest
+	var bomb: AtomBomb = World.machines.get(b3) as AtomBomb
+	if first == null or second == null or chest == null or bomb == null:
+		ok("заряды и сундук Ани поставлены", false)
+		finish()
+		return
+	first.placed_by = boris
+	second.placed_by = anna
+	bomb.placed_by = boris
+	chest.owner_uid = anna
+	chest.placed_by = anna
+	chest.receive_item(IDs.I.APPLE, 3)
+	ok("Борис у динамита в поле, Аня — у своего сундука", await teleport_proxy(p1, World.cell_to_world(d1 + Vector2i(2, 0)))
+			and await teleport_proxy(p0, World.cell_to_world(d2 + Vector2i(2, 0))))
+	share_put("plan", {"d1": d1, "d2": d2, "chest": chest_c, "bomb": b3})
+	await barrier("built")
+
+	# --- Борис поджигает динамит в чистом поле.
+	var hp1: float = p1.hp
+	var n0: int = Blast.count
+	var soft: Array = _soft(d1, Balance.DYNAMITE_RADIUS)
+	await barrier("lit1")
+	ok("хост: E Бориса поджёг фитиль", Blast.count > n0 or (is_instance_valid(first) and first.lit() and first.lit_by == boris))
+	ok("хост: фитиль догорел — взрыв", await wait_until(func() -> bool: return Blast.count > n0, 10.0))
+	var res: Dictionary = Blast.last
+	var fell: int = 0
+	for k in (res.get("dropped", {}) as Dictionary).values():
+		fell += int(k)
+	ok("хост: выбито всё мягкое в круге, предмет — с каждой третьей клетки, заряда больше нет",
+			int(res.get("broken", -1)) == soft.size() and soft.size() > 6 and fell == soft.size() / Balance.DYNAMITE_DROP_EVERY
+			and not World.machines.has(d1), "выбито %d из %d, упало %d" % [int(res.get("broken", -1)), soft.size(), fell])
+	ok("хост: Бориса взрыв не ранил — здоровье прежнее, мягкая посадка включена", p1.hp == hp1 and not p1.dead and p1.blast_soft > 0.0,
+			"здоровье %.0f → %.0f" % [hp1, p1.hp])
+	share_put("hole", soft)
+	await barrier("boom1")
+
+	# --- Динамит у сундука Ани: Борису отказ.
+	ok("Борис — у динамита рядом с сундуком Ани", await teleport_proxy(p1, World.cell_to_world(d2 + Vector2i(-2, 0))))
+	share_put("at2", true)
+	await barrier("refused")
+	ok("хост: динамит у сундука Ани Борису не поджечь — фитиль не горит", is_instance_valid(second) and not second.lit()
+			and World.machines.get(d2) == second and Blast.count == n0 + 1)
+	n0 = Blast.count
+
+	# --- Аня поджигает его сама.
+	var hp0: float = p0.hp
+	hp1 = p1.hp
+	await barrier("lit2")
+	ok("хост: фитиль Ани догорел — взрыв", await wait_until(func() -> bool: return Blast.count > n0, 10.0))
+	ok("хост: сундук Ани цел, яблоки в нём; Аня и Борис целы", World.machines.get(chest_c) == chest
+			and _apples(chest) == 3 and p0.hp == hp0 and p1.hp == hp1 and not p0.dead and not p1.dead,
+			"яблок %d, Аня %.0f, Борис %.0f" % [_apples(chest), p0.hp, p1.hp])
+	await barrier("boom2")
+
+	# --- Атомная бомба: Борис в пяти клетках. Фитиль короткий — поджигает хост от имени Бориса.
+	ok("Борис — в пяти клетках от бомбы", await teleport_proxy(p1, World.cell_to_world(b3 + Vector2i(5, 0))))
+	hp1 = p1.hp
+	n0 = Blast.count
+	var why: String = bomb.ignite(boris, 2.0)
+	ok("хост: бомба Бориса вдали от сундука Ани загорелась", why == "" and bomb.lit(), Tr.shown(why))
+	ok("хост: взрыв бомбы", await wait_until(func() -> bool: return Blast.count > n0, 10.0))
+	res = Blast.last
+	var glass: Array = []
+	for c in Blast.ring(b3, Balance.BOMB_RADIUS):
+		if World.get_tile_v(c) == IDs.T.ATOM_GLASS:
+			glass.append(c)
+	var pit: Array = []
+	for dy in range(1, Balance.BOMB_RADIUS + 1):
+		pit.append(b3 + Vector2i(0, dy))
+	ok("хост: воронка без добычи, на дне пять клеток атомного стекла", bool(res.get("atomic", false))
+			and (res.get("dropped", {}) as Dictionary).is_empty() and glass.size() == Balance.BOMB_TROPHIES
+			and int(res.get("broken", 0)) > 40, "выбито %d, стекла %d" % [int(res.get("broken", 0)), glass.size()])
+	share_put("crater", {"glass": glass, "pit": pit})
+	await wait(3.0)
+	ok("хост: Борис упал в воронку — и цел: здоровье прежнее", p1.hp == hp1 and not p1.dead,
+			"здоровье %.0f → %.0f, падал %.1f клеток" % [hp1, p1.hp, p1.last_fall_tiles])
+	await barrier("boom3")
+	for s in chest.slots:
+		s.take(s.count)
+	chest.dismantle()
+	NetLapse.reset()
+	await barrier("done")
+	share_clear(["plan", "hole", "at2", "crater"])
+	finish()
+
+
+## Клетка первого заряда: над ровной землёй, а вся площадка — там, где взрывать можно.
+func _site() -> Vector2i:
+	var bx: int = World.beacon_cell.x
+	for side in [1, -1]:
+		for k in range(8, 40):
+			var x0: int = bx + side * k * 5 - (RIGHT if side < 0 else 0)
+			if x0 - LEFT < 6 or x0 + RIGHT >= World.W - 6:
+				continue
+			var g: int = World.surface[x0 + 20]
+			var free: bool = true
+			for dx in range(-LEFT, RIGHT + 1, 4):
+				if Blast.refusal_pack(Vector2i(x0 + dx, g - 1), Balance.BOMB_RADIUS, 0) != "":
+					free = false
+					break
+			if free:
+				return Vector2i(x0, g - 1)
+	return Vector2i(-1, -1)
+
+
+## Ровная каменная площадка: небо над строкой заряда, камень под ней.
+func _ground(site: Vector2i) -> void:
+	for x in range(site.x - LEFT, site.x + RIGHT + 1):
+		for y in range(site.y - 12, site.y + 1):
+			World.set_tile(x, y, IDs.T.AIR)
+		for y in range(site.y + 1, site.y + 14):
+			World.set_tile(x, y, IDs.T.STONE)
+
+
+## Клетки круга, которые взрыв заряда из клетки c должен выбить.
+func _soft(c: Vector2i, r: int) -> Array:
+	var guards: Dictionary = Blast.guard_cells(c, r + 2)
+	guards.erase(c + Vector2i(0, 1))   # опора самого заряда выбивается: к взрыву его в мире нет
+	var out: Array = []
+	for cell in Blast.disc(c, r):
+		if Blast.breaks(cell, guards):
+			out.append(cell)
+	return out
+
+
+func _apples(chest: Chest) -> int:
+	var n: int = 0
+	for s in chest.slots:
+		if not s.is_empty() and s.id == IDs.I.APPLE:
+			n += s.count
+	return n
+
+
+# ------------------------------------------------------------------ КЛИЕНТЫ
+
+func run_client(i: int) -> void:
+	await barrier("in")
+	await barrier("built")
+	await wait_until(func() -> bool: return share_get("plan") is Dictionary, WAIT)
+	var plan = share_get("plan")
+	if not (plan is Dictionary):
+		ok("c%d: план от хоста" % i, false)
+		finish()
+		return
+	ok("c%d: заряды и сундук Ани видны" % i, await wait_until(_built.bind(plan), WAIT))
+	if i == 0:
+		await _anna(plan)
+	else:
+		await _boris(plan)
+
+
+## Плашка HUD начинается словами start. Её пишет кадр отрисовки: ждём, а не читаем сразу.
+func _hint_starts(start: String) -> bool:
+	return String(UI.hud.hint_text).begins_with(start)
+
+
+func _built(plan: Dictionary) -> bool:
+	return World.machines.get(plan["d1"]) is Dynamite and World.machines.get(plan["d2"]) is Dynamite \
+			and World.machines.get(plan["chest"]) is Chest and World.machines.get(plan["bomb"]) is AtomBomb
+
+
+func _boris(plan: Dictionary) -> void:
+	var d1: Vector2i = plan["d1"]
+	var d2: Vector2i = plan["d2"]
+	var b3: Vector2i = plan["bomb"]
+	var first: Dynamite = World.machines.get(d1) as Dynamite
+	var at1: Vector2 = World.cell_to_world(d1)
+	_empty_paw()
+	aim(first.global_position)
+	await wait(0.5)
+	ok("c1: у динамита плашка зовёт поджечь фитиль", await wait_until(_hint_starts.bind("[E] — поджечь фитиль: взрыв через 3 с"), WAIT),
+			"«%s»" % UI.hud.hint_text)
+	var hp0: float = player.hp
+	await _press_e()
+	var burning: bool = await wait_until(_fuse_told.bind(first, "Фитиль горит! Отбеги: взрыв через 3 с."), WAIT)
+	ok("c1: фитиль горит — у клиента это видно из записи сети; Борису сказано отбежать", burning, str(notes.slice(-3)))
+	var counted: bool = await wait_until(_hint_starts.bind("Фитиль горит: "), 2.0)
+	ok("c1: на плашке отсчёт, и «забрать» на ней нет", counted and String(UI.hud.hint_text).ends_with(" · [E] — потушить"),
+			"«%s»" % UI.hud.hint_text)
+	await barrier("lit1")
+	ok("c1: взрыв: заряд исчез, пришли вспышка и грохот, Бориса подбросило", await wait_until(_boom_seen.bind(d1, at1), 12.0),
+			"подбросило %d раз" % player.blast_tosses)
+	await barrier("boom1")
+	var hole = share_get("hole")
+	ok("c1: клетки ямы у клиента — воздух, как у хоста", hole is Array and await wait_until(_all_air.bind(hole), WAIT))
+	ok("c1: здоровье прежнее", player.hp == hp0 and not player.dead, "здоровье %.0f → %.0f" % [hp0, player.hp])
+
+	# У динамита рядом с сундуком Ани.
+	await wait_until(_moved_to.bind(d2), WAIT)
+	var second: Dynamite = World.machines.get(d2) as Dynamite
+	clear_input()
+	_empty_paw()
+	aim(second.global_position)
+	await wait(0.5)
+	await _press_e()
+	var denied: bool = await wait_until(func() -> bool: return notes_with(DENIED) >= 1, WAIT)
+	ok("c1: динамит у сундука Ани не загорелся — отказ словами с её ником", denied and is_instance_valid(second)
+			and not second.lit(), str(notes.slice(-3)))
+	clear_input()
+	await barrier("refused")
+	hp0 = player.hp
+	var tosses: int = player.blast_tosses
+	await barrier("lit2")
+	var boom2: bool = await wait_until(_tossed_after.bind(d2, tosses), 12.0)
+	ok("c1: динамит Ани взорвался рядом — Бориса подбросило, сундук Ани на месте", boom2
+			and World.machines.get(plan["chest"]) is Chest, "подбросило %d раз" % player.blast_tosses)
+	await barrier("boom2")
+
+	# Атомная бомба.
+	tosses = player.blast_tosses
+	var boom3: bool = await wait_until(_tossed_after.bind(b3, tosses), 20.0)
+	ok("c1: бомба взорвалась — Бориса подбросило", boom3, "подбросило %d раз" % player.blast_tosses)
+	await wait_until(func() -> bool: return share_get("crater") is Dictionary, WAIT)
+	var crater = share_get("crater")
+	ok("c1: воронка и атомное стекло на дне — там же, где у хоста", crater is Dictionary
+			and await wait_until(_crater_same.bind(crater), WAIT))
+	await barrier("boom3")
+	ok("c1: Борис упал в воронку и цел — здоровье прежнее", player.hp == hp0 and not player.dead,
+			"здоровье %.0f → %.0f" % [hp0, player.hp])
+	await barrier("done")
+	finish()
+
+
+func _anna(plan: Dictionary) -> void:
+	var d2: Vector2i = plan["d2"]
+	var second: Dynamite = World.machines.get(d2) as Dynamite
+	await barrier("lit1")
+	await barrier("boom1")
+	var hole = share_get("hole")
+	ok("c0: яма от динамита Бориса видна и Ане", hole is Array and await wait_until(_all_air.bind(hole), WAIT))
+	await barrier("refused")
+	var hp0: float = player.hp
+	_empty_paw()
+	aim(second.global_position)
+	await wait(0.5)
+	await _press_e()
+	var burning: bool = await wait_until(_fuse_told.bind(second, "Фитиль горит! Отбеги"), WAIT)
+	ok("c0: Аня у своего сундука поджигает фитиль — ей не отказано", burning and notes_with("взрывать нельзя") == 0,
+			str(notes.slice(-3)))
+	clear_input()
+	await barrier("lit2")
+	var gone: bool = await wait_until(func() -> bool: return not World.machines.has(d2), 12.0)
+	ok("c0: взрыв: заряд исчез, сундук с яблоками на месте, Аня цела", gone and World.machines.get(plan["chest"]) is Chest
+			and player.hp == hp0 and not player.dead, "здоровье %.0f → %.0f" % [hp0, player.hp])
+	await barrier("boom2")
+	await barrier("boom3")
+	await barrier("done")
+	finish()
+
+
+## Клиент: взрыв заряда из клетки c дошёл до него — заряда нет, героя подбросило, пришли события
+## вспышки и грохота в точке at.
+func _boom_seen(c: Vector2i, at: Vector2) -> bool:
+	if World.machines.has(c) or player.blast_tosses < 1:
+		return false
+	return events_near(NetCodec.Ev.FX, "kind", NetCodec.Fx.BLAST, at, 48.0) >= 1 \
+			and events_near(NetCodec.Ev.SOUND, "sound", "blast", at, 48.0) >= 1
+
+
+## Клиент: фитиль заряда горит (из записи сети), и герою сказано said.
+func _fuse_told(charge: Dynamite, said: String) -> bool:
+	return is_instance_valid(charge) and charge.lit() and notes_with(said) >= 1
+
+
+## Клиент: заряда в клетке c больше нет, и героя подбросило ещё раз (было before).
+func _tossed_after(c: Vector2i, before: int) -> bool:
+	return not World.machines.has(c) and player.blast_tosses == before + 1
+
+
+## Клиент: хост переставил героя к клетке c.
+func _moved_to(c: Vector2i) -> bool:
+	return share_get("at2") == true and player.global_position.distance_to(World.cell_to_world(c)) < 56.0
+
+
+func _all_air(cells: Array) -> bool:
+	for c in cells:
+		if World.get_tile_v(c) != IDs.T.AIR:
+			return false
+	return not cells.is_empty()
+
+
+func _crater_same(crater: Dictionary) -> bool:
+	for c in crater.get("glass", []):
+		if World.get_tile_v(c) != IDs.T.ATOM_GLASS:
+			return false
+	return _all_air(crater.get("pit", [])) and (crater.get("glass", []) as Array).size() == Balance.BOMB_TROPHIES
+
+
+## Пустая ячейка хотбара в лапу: E у заряда — фитиль, а не «положить вещь».
+func _empty_paw() -> void:
+	for k in player.inv.hotbar_size:
+		if player.inv.slots[k].is_empty():
+			player.inv.selected = k
+			return
+
+
+## Одно нажатие E.
+func _press_e() -> void:
+	hold(KEY_E)
+	await wait(0.3)
+	release(KEY_E)
+	await wait(0.2)
