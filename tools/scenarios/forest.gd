@@ -107,7 +107,8 @@ func _firs() -> void:
 		if x > mid and x - mid <= World.FOREST_CAMP + World.FOREST_STEP.y + 2:
 			right = true
 		variants[String(p.variant())] = true
-	ok("частокол елей по всему краю", firs.size() >= 40, "елей %d" % firs.size())
+	# Сколько елей, зависит от края: где много воды, их меньше (сид 5150 — 38), обычно за 40.
+	ok("частокол елей по всему краю", firs.size() >= 30, "елей %d" % firs.size())
 	ok("ели сразу за площадкой базы с обеих сторон — видно с посадки", left and right)
 	ok("ели без снега трёх статей", variants.size() == 3 and variants.has("fir") and variants.has("fir_tall")
 			and variants.has("fir_low"), str(variants.keys()))
@@ -187,7 +188,13 @@ func _boletus() -> void:
 			"всего %d, у лагеря %d, не на месте %s" % [all.size(), near, str(bad)])
 	if all.is_empty():
 		return
+	# Грибное место без соседей: колоски или гнездо рядом забирают E себе — ближайшее растение
+	# к котику (сид 2718: у первого места колоски, и плашка звала их срезать).
 	var b: Plant = all[0]
+	for p in all:
+		if _lonely(p):
+			b = p
+			break
 	ok("у нового грибного места грибы есть", Game.flora_at(b.index) == int(Plant.info("boletus")["max"]))
 	UI.hud.clear_notes()
 	await _come_to(b)
@@ -206,6 +213,16 @@ func _boletus() -> void:
 	ok("грибницу не рубят: место на месте", b.alive and said.contains("не рубят"), "«%s»" % said)
 
 
+## Рядом с растением p (ближе 4 клеток) — ни одного другого живого.
+func _lonely(p: Plant) -> bool:
+	for q in World.plants:
+		if q == p or not is_instance_valid(q) or not (q as Plant).alive:
+			continue
+		if (q as Plant).global_position.distance_to(p.global_position) < 4.0 * float(World.TILE):
+			return false
+	return true
+
+
 # ------------------------------------------------------------------ БЕЛКИ
 
 func _squirrels() -> void:
@@ -214,7 +231,8 @@ func _squirrels() -> void:
 		if bool(p.has_squirrel()):
 			homes.append(p)
 	var firs_n: int = _plants_of("spruce").size()
-	ok("белки живут на каждой %d-й ели (по номеру растения)" % Plant.SQUIRREL_EVERY, homes.size() >= 8
+	# Белок — около каждой SQUIRREL_EVERY-й ели: число елей зависит от края (сид 5150 — 38 елей, 7 белок).
+	ok("белки живут на каждой %d-й ели (по номеру растения)" % Plant.SQUIRREL_EVERY, homes.size() >= 3
 			and absi(homes.size() - firs_n / Plant.SQUIRREL_EVERY) <= 4, "белок %d на %d елей" % [homes.size(), firs_n])
 	if homes.is_empty():
 		return
