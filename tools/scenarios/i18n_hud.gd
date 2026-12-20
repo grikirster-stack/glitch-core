@@ -296,7 +296,12 @@ func _touch_rules() -> void:
 		[tr(HUD.HINT_BURNER_SWAP) % "red", "Tap — swap fuel", "топливо горелки"],
 		[Game.core_arc_hint() + tail, tr(HUD.TOUCH_PICKUP_CORE), "дуга ядра"],
 		[tr(HUD.HINT_STORAGE) % [1, 3], tr(HUD.TOUCH_STORAGE), "доска склада"],
-		[tr(HUD.HINT_EAT), "", "слова мыши — пусто"],
+		# Еда и семечко на телефоне — свои строки (тап по ячейке включает «строить», #1605).
+		[tr(HUD.HINT_EAT), tr("Тапни — съесть"), "еда — строка из таблицы"],
+		[tr(HUD.HINT_PLANT), tr("Тапни по земле — посадить семечко"), "семечко — строка из таблицы"],
+		# Строки со словами мыши без своей строки телефона — пусто (склянку телефон зовёт своей,
+		# TOUCH_FLASK_FILL, мимо этого разбора).
+		[tr(HUD.HINT_FLASK_FILL), "", "слова мыши — пусто"],
 	]
 	_bad = PackedStringArray()
 	for row in cases:
