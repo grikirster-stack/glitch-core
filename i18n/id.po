@@ -1103,6 +1103,10 @@ msgid "Красная"
 msgstr "Merah"
 
 #: scripts/autoload/game.gd
+msgid "Мир! Больше не сержусь."
+msgstr "Kita baikan! Aku sudah tidak marah lagi."
+
+#: scripts/autoload/game.gd
 msgid "Мур! По ночам к телескопу лезут тени. Собери у входа в обсерваторию кодовый замок: дверь на луче, которая открывается, только когда включены два рычага. Схема — в тетради схем (J → «Тетрадь схем»). Будет готово — открой дверь своим кодом и позови меня!"
 msgstr "Mrr! Tiap malam bayangan merayap ke teleskop. Rakit kunci kode di pintu masuk observatorium: pintu sinar yang hanya terbuka saat dua tuas menyala. Rancangannya ada di buku rancangan (J → “Buku rancangan”). Kalau sudah siap, buka pintunya dengan kodemu dan panggil aku!"
 
@@ -1330,6 +1334,14 @@ msgstr "Tujuan 6/6: jaga sinyal %d dtk. Bayangan datang — tetap di dekat inti!
 #: scripts/autoload/game.gd
 msgid "Шесть дуг горят. Цель 5/6: удерживай E у ядра 3 с."
 msgstr "Enam busur menyala. Tujuan 5/6: tahan E di inti 3 dtk."
+
+#: scripts/autoload/game.gd
+msgid "Эй, это же моя вывеска! Пока не меняемся."
+msgstr "Hei, itu papan namaku! Untuk sekarang kita tidak bertukar."
+
+#: scripts/autoload/game.gd
+msgid "Эй, это же моя вывеска! Яблоко отложил, но новых сделок пока не будет."
+msgstr "Hei, itu papan namaku! Apelmu tetap kusimpan, tapi untuk sekarang tidak ada pertukaran baru."
 
 #: scripts/autoload/game.gd
 msgid "Это же скелет мурозавра — древнего кота-великана! Находка твоя: о ней теперь пишет хроника мира."
@@ -5855,6 +5867,7 @@ msgid "Слива"
 msgstr "Plum"
 
 #: scripts/core/avatar.gd
+#: scripts/world/farm_board.gd
 msgid "Снежок"
 msgstr "Kapas"
 
@@ -18764,6 +18777,10 @@ msgid "{name} — решена"
 msgstr "{name} — terpecahkan"
 
 #: scripts/ui/journal_panel.gd
+msgid "Включить ярмарку"
+msgstr "Ikut pekan raya"
+
+#: scripts/ui/journal_panel.gd
 msgid "Все восемь цветков выросли у тебя: гербарий собран!"
 msgstr "Kedelapan bunga tumbuh di tempatmu: herbarium lengkap!"
 
@@ -18774,6 +18791,14 @@ msgstr "Semua negeri ada di buku: kamu meracik ramuan di setiap negeri Murra!"
 #: scripts/ui/journal_panel.gd
 msgid "Все птицы в альбоме — со всех краёв Мурры!"
 msgstr "Semua burung ada di album — dari setiap negeri Murra!"
+
+#: scripts/ui/journal_panel.gd
+msgid "Вы помирились. До рассвета вывеску больше не трогаем."
+msgstr "Kalian sudah berbaikan. Sampai fajar, papan nama tidak kita sentuh lagi."
+
+#: scripts/ui/journal_panel.gd
+msgid "Выключить ярмарку"
+msgstr "Keluar pekan raya"
 
 #: scripts/ui/journal_panel.gd
 msgid "ГДЕ ВЗЯТЬ"
@@ -18787,6 +18812,14 @@ msgstr "BAB"
 #: scripts/ui/journal_panel.gd
 msgid "ДНЕВНИК %s"
 msgstr "BUKU HARIAN %s"
+
+#: scripts/ui/journal_panel.gd
+msgid "Да, перевернуть"
+msgstr "Ya, balik"
+
+#: scripts/ui/journal_panel.gd
+msgid "Для пробы подойди к Пушку на Большом дереве."
+msgstr "Untuk uji coba, datangi Bulu di Pohon Besar."
 
 #: scripts/ui/journal_panel.gd
 msgid "Дневник"
@@ -18862,6 +18895,10 @@ msgid "Находки"
 msgstr "Temuan"
 
 #: scripts/ui/journal_panel.gd
+msgid "Не трогать"
+msgstr "Biarkan saja"
+
+#: scripts/ui/journal_panel.gd
 msgid "Новые записи — сверху   колесо — листать   J/ESC — закрыть"
 msgstr "Catatan baru di atas   roda — gulir   J/ESC — tutup"
 
@@ -18874,16 +18911,76 @@ msgid "Номер мира: %d. Назови его другу — у него �
 msgstr "Nomor dunia: %d. Beri tahu teman — ia akan dapat dunia yang sama."
 
 #: scripts/ui/journal_panel.gd
+msgid "Обмен с Пушком: %d колоска за яблоко, раз за смену."
+msgstr "Tukar dengan Bulu: %d gandum untuk satu apel, sekali sehari."
+
+#: scripts/ui/journal_panel.gd
+msgid "Обменять"
+msgstr "Tukar"
+
+#: scripts/ui/journal_panel.gd
+msgid "Оставь в рюкзаке место для яблока."
+msgstr "Sisakan tempat di ransel untuk apelnya."
+
+#: scripts/ui/journal_panel.gd
+msgid "Отказаться от обмена"
+msgstr "Batalkan pertukaran"
+
+#: scripts/ui/journal_panel.gd
+msgid "Отложить яблоко"
+msgstr "Pesan satu apel"
+
+#: scripts/ui/journal_panel.gd
+msgid "Перевернуть вывеску"
+msgstr "Balik papan nama"
+
+#: scripts/ui/journal_panel.gd
+msgid "Перевернуть учебную вывеску? Новые сделки с Пушком на время закроются. Двор и зачёт не пострадают."
+msgstr "Balik papan nama latihan? Untuk sementara Bulu tidak membuka pertukaran baru. Kebun dan skormu tetap aman."
+
+#: scripts/ui/journal_panel.gd
 msgid "Положи это в сундук у таблички — имя помощника останется в хронике."
 msgstr "Taruh di peti dekat papan nama — nama penolongnya tercatat di kronik."
+
+#: scripts/ui/journal_panel.gd
+msgid "Помириться бесплатно"
+msgstr "Berbaikan gratis"
 
 #: scripts/ui/journal_panel.gd
 msgid "Помочь соседу — положить блоки в сундук у таблички. Имя помощника останется в хронике."
 msgstr "Membantu tetangga — taruh balok di peti dekat papan nama. Nama penolongnya tercatat di kronik."
 
 #: scripts/ui/journal_panel.gd
+msgid "Почини за бревно или дождись рассветов в игре: %d."
+msgstr "Perbaiki dengan batang kayu atau main sampai fajar: %d lagi."
+
+#: scripts/ui/journal_panel.gd
+msgid "Починить за бревно"
+msgstr "Perbaiki dengan batang kayu"
+
+#: scripts/ui/journal_panel.gd
+msgid "Проба с Пушком"
+msgstr "Uji coba dengan Bulu"
+
+#: scripts/ui/journal_panel.gd
+msgid "Пушок обиделся за вывеску. Новых сделок пока нет."
+msgstr "Bulu kesal soal papan namanya. Untuk sementara tidak ada pertukaran baru."
+
+#: scripts/ui/journal_panel.gd
+msgid "Пушок сдержит обещание: яблоко останется за тобой."
+msgstr "Bulu akan menepati janji: apelnya tetap untukmu."
+
+#: scripts/ui/journal_panel.gd
+msgid "С рекордом"
+msgstr "Lawan rekor"
+
+#: scripts/ui/journal_panel.gd
 msgid "СТРАНИЦ ПОКА НЕТ"
 msgstr "BELUM ADA HALAMAN"
+
+#: scripts/ui/journal_panel.gd
+msgid "Сегодня уже менялись. Следующий обмен — после рассвета."
+msgstr "Hari ini sudah bertukar. Pertukaran berikutnya setelah fajar."
 
 #: scripts/ui/journal_panel.gd
 msgid "Сейчас в мире: %s"
@@ -18892,6 +18989,14 @@ msgstr "Di dunia sekarang: %s"
 #: scripts/ui/journal_panel.gd
 msgid "Семеро котиков первыми пришли на этот луг и оставили тебе дневник. Его главы хранят терминалы: два у лагеря и семь в старых мастерских под землёй. Держи E у терминала — прочитаешь главу."
 msgstr "Tujuh kucing pertama datang ke padang ini dan meninggalkan buku harian untukmu. Bab-babnya disimpan di terminal: dua di dekat kemah dan tujuh di bengkel tua di bawah tanah. Tahan E di terminal untuk membaca bab."
+
+#: scripts/ui/journal_panel.gd
+msgid "Скрыть пробу"
+msgstr "Sembunyikan uji coba"
+
+#: scripts/ui/journal_panel.gd
+msgid "Со Снежком"
+msgstr "Lawan Kapas"
 
 #: scripts/ui/journal_panel.gd
 msgid "Сосед: %s%s"
@@ -18948,6 +19053,10 @@ msgstr "Baca terminal (tahan E) — terminal memberi rancangan."
 #: scripts/ui/journal_panel.gd
 msgid "Это отправляют почтовой ракетой: заказ мира появится на её доске."
 msgstr "Kirim dengan roket pos: pesanan dunia muncul di papannya."
+
+#: scripts/ui/journal_panel.gd
+msgid "Яблоко отложено. Принеси %d колоска, когда удобно."
+msgstr "Apel sudah dipesan. Bawa %d gandum kapan saja."
 
 #: scripts/ui/journal_panel.gd
 msgid "глав %d/%d · записок %d"
@@ -22259,12 +22368,20 @@ msgid "ГОНДОЛЫ"
 msgstr "GONDOLA"
 
 #: scripts/world/farm_board.gd
+msgid "До рекорда: %d очк."
+msgstr "Kurang %d poin untuk menyamai rekor."
+
+#: scripts/world/farm_board.gd
 msgid "Другому краю"
 msgstr "Untuk negeri lain"
 
 #: scripts/world/farm_board.gd
 msgid "Другому миру"
 msgstr "Untuk dunia lain"
+
+#: scripts/world/farm_board.gd
+msgid "Ещё можно открыть: %s"
+msgstr "Belum didapat: %s"
 
 #: scripts/world/farm_board.gd
 msgid "ЗАВОДНЫЕ КОТИКИ"
@@ -22275,6 +22392,10 @@ msgid "ЗАКАЗЫ"
 msgstr "PESANAN"
 
 #: scripts/world/farm_board.gd
+msgid "ЗНАЧКИ ДВОРА"
+msgstr "LENCANA KEBUN"
+
+#: scripts/world/farm_board.gd
 msgid "Заводной котик"
 msgstr "Kucing mekanis"
 
@@ -22283,8 +22404,20 @@ msgid "Завтра спросят"
 msgstr "Besok diminta"
 
 #: scripts/world/farm_board.gd
+msgid "Замер начнётся на рассвете."
+msgstr "Pengukuran dimulai saat fajar."
+
+#: scripts/world/farm_board.gd
+msgid "Замер: %d из %d полных смен."
+msgstr "Pengukuran: %d dari %d hari penuh."
+
+#: scripts/world/farm_board.gd
 msgid "Заторов нет: хозяйство работает само"
 msgstr "Tak ada yang macet: kebun berjalan sendiri"
+
+#: scripts/world/farm_board.gd
+msgid "К удочке"
+msgstr "Ke joran"
 
 #: scripts/world/farm_board.gd
 msgid "КНИГА ТОВАРОВ"
@@ -22299,8 +22432,44 @@ msgid "Копилки нет"
 msgstr "Tak ada celengan"
 
 #: scripts/world/farm_board.gd
+msgid "Котик-рыбак — первый улов работника"
+msgstr "Kucing pemancing — tangkapan pertama pekerja"
+
+#: scripts/world/farm_board.gd
+msgid "Личный рекорд: %d очк."
+msgstr "Rekor pribadi: %d poin."
+
+#: scripts/world/farm_board.gd
+msgid "Начни с удочки у пруда и копилки рядом."
+msgstr "Mulai dengan joran di tepi kolam dan celengan di dekatnya."
+
+#: scripts/world/farm_board.gd
+msgid "Ничья с рекордом — оба на первом месте."
+msgstr "Seri dengan rekor — keduanya di tempat pertama."
+
+#: scripts/world/farm_board.gd
+msgid "Ничья со Снежком: одно место на двоих."
+msgstr "Seri dengan Kapas: satu tempat untuk berdua."
+
+#: scripts/world/farm_board.gd
+msgid "Новый рекорд: %d очк. Было %d."
+msgstr "Rekor baru: %d poin. Sebelumnya %d."
+
+#: scripts/world/farm_board.gd
 msgid "Нужна твоя лапа: %d"
 msgstr "Butuh bantuanmu: %d"
+
+#: scripts/world/farm_board.gd
+msgid "Общий замер начнётся на рассвете."
+msgstr "Pengukuran bersama dimulai saat fajar."
+
+#: scripts/world/farm_board.gd
+msgid "Общий замер: %d из %d полных смен."
+msgstr "Pengukuran bersama: %d dari %d hari penuh."
+
+#: scripts/world/farm_board.gd
+msgid "Освободи место в копилке для улова."
+msgstr "Sisakan tempat di celengan untuk tangkapan."
 
 #: scripts/world/farm_board.gd
 msgid "ПОЧТА"
@@ -22311,20 +22480,96 @@ msgid "ПРИЛАВОК"
 msgstr "LAPAK"
 
 #: scripts/world/farm_board.gd
+msgid "ПРОБА ЯРМАРКИ: ПРУД"
+msgstr "UJI PEKAN RAYA: KOLAM"
+
+#: scripts/world/farm_board.gd
+msgid "Первый результат: %d очк."
+msgstr "Hasil pertama: %d poin."
+
+#: scripts/world/farm_board.gd
+msgid "Подкорми рыбу у удочки или попробуй отдельный пруд."
+msgstr "Beri makan ikan di dekat joran atau coba kolam terpisah."
+
+#: scripts/world/farm_board.gd
+msgid "Пока нет очков."
+msgstr "Belum ada poin."
+
+#: scripts/world/farm_board.gd
+msgid "Покрытие: %d кл. · %d очк."
+msgstr "Cakupan: %d petak · %d poin."
+
+#: scripts/world/farm_board.gd
 msgid "Покупатели"
 msgstr "Pembeli"
+
+#: scripts/world/farm_board.gd
+msgid "Положи рыбок в копилку на смену."
+msgstr "Isi celengan dengan ikan untuk upah sehari."
+
+#: scripts/world/farm_board.gd
+msgid "Получено: %s"
+msgstr "Didapat: %s"
+
+#: scripts/world/farm_board.gd
+msgid "Попробуй пруд побольше: вместимость вырастет сразу, а запас рыбок — через несколько смен."
+msgstr "Coba kolam yang lebih besar: daya tampungnya langsung naik, tapi stok ikan butuh beberapa hari untuk bertambah."
+
+#: scripts/world/farm_board.gd
+msgid "Поставь копилку ближе или открой проход."
+msgstr "Dekatkan celengan atau buka jalan."
 
 #: scripts/world/farm_board.gd
 msgid "Поставь корзину, тележку, удочку или верстак и расколдуй ночью котика-ниндзя — он останется работать."
 msgstr "Pasang keranjang, gerobak, joran, atau meja kerja, lalu bebaskan kucing ninja dari sihir di malam hari — ia akan tinggal dan bekerja."
 
 #: scripts/world/farm_board.gd
+msgid "Поставь удочку у пруда."
+msgstr "Pasang joran di tepi kolam."
+
+#: scripts/world/farm_board.gd
+msgid "Поток у потолка: %d очк. За новый улов по-прежнему платят."
+msgstr "Arus sudah maksimal: %d poin. Tangkapan tambahan tetap dibayar."
+
+#: scripts/world/farm_board.gd
+msgid "Поток: %d очк. · рыбок за смену после зарплат: %d"
+msgstr "Arus: %d poin · ikan per hari setelah upah: %d"
+
+#: scripts/world/farm_board.gd
 msgid "Почтовый ящик"
 msgstr "Kotak surat"
 
 #: scripts/world/farm_board.gd
+msgid "При таком счёте до обгона Снежка: %d очк."
+msgstr "Dengan skor ini, untuk menyalip Kapas: %d poin."
+
+#: scripts/world/farm_board.gd
 msgid "Приручи червя лакомством и поставь ему нору — он будет носить руду из-под земли в ящик червя."
 msgstr "Jinakkan cacing dengan camilan dan buatkan liang — ia akan membawa bijih dari bawah tanah ke kotak cacing."
+
+#: scripts/world/farm_board.gd
+msgid "Прогноз потока: %d очк. Больший улов сейчас не поднимет счёт: важны три смены."
+msgstr "Perkiraan arus: %d poin. Tangkapan lebih besar sekarang tidak menaikkan skor: ketiga hari sama penting."
+
+#: scripts/world/farm_board.gd
+msgid "Прогноз потока: %d очк. Для прибавки — ещё %s от работников при тех же зарплатах."
+msgstr "Perkiraan arus: %d poin. Untuk naik, perlu %s lagi dari pekerja dengan upah yang sama."
+
+#: scripts/world/farm_board.gd
+msgid "Прошлая смена: рыбок %d, зарплата %d, рабочих клеток %d."
+msgstr "Kemarin: ikan %d, upah %d, petak aktif %d."
+
+#: scripts/world/farm_board.gd
+msgid "Пруд кормит двор — три смены с прибылью"
+msgstr "Kolam menghidupi kebun — tiga hari dengan untung"
+
+#: scripts/world/farm_board.gd
+msgid "Пруд пуст. Поймай двух мальков с ведром воды и выпусти сюда."
+msgstr "Kolam kosong. Tangkap dua anak ikan dengan ember air dan lepaskan di sini."
+
+#: scripts/world/farm_board.gd
+msgid "Пруд уже подкормлен. Для расширения попробуй отдельный пруд."
+msgstr "Kolam ini sudah diberi makan. Untuk memperluas, coba kolam terpisah."
 
 #: scripts/world/farm_board.gd
 msgid "РАБОТНИКИ"
@@ -22335,8 +22580,36 @@ msgid "РЫБА"
 msgstr "IKAN"
 
 #: scripts/world/farm_board.gd
+msgid "Расколдуй котика, чтобы он рыбачил сам."
+msgstr "Bebaskan kucing agar ia memancing sendiri."
+
+#: scripts/world/farm_board.gd
+msgid "Рекорд"
+msgstr "Rekor"
+
+#: scripts/world/farm_board.gd
 msgid "Рекорд дня: +%s"
 msgstr "Hari terbaik: +%s"
+
+#: scripts/world/farm_board.gd
+msgid "Рекорд по старым правилам: %d очк. (вне зачёта)."
+msgstr "Rekor aturan lama: %d poin (tidak dihitung)."
+
+#: scripts/world/farm_board.gd
+msgid "Рыба уже подкормлена. Дай ей подрасти."
+msgstr "Ikannya sudah diberi makan. Biarkan tumbuh."
+
+#: scripts/world/farm_board.gd
+msgid "Рыбак: %d из %d смен с уловом · %d очк."
+msgstr "Pemancing: %d dari %d hari ada tangkapan · %d poin."
+
+#: scripts/world/farm_board.gd
+msgid "Рыбаки делят один запас. Попробуй отдельный пруд для второго."
+msgstr "Para pemancing berbagi ikan yang sama. Coba kolam terpisah untuk yang kedua."
+
+#: scripts/world/farm_board.gd
+msgid "Рыбы мало. Дай ей подрасти или подкорми у удочки."
+msgstr "Ikannya sedikit. Biarkan tumbuh atau beri makan di dekat joran."
 
 #: scripts/world/farm_board.gd
 msgid "С прилавком откроется почтовая площадка: ракета возит товары другим краям и привозит рыбки."
@@ -22347,8 +22620,40 @@ msgid "СКЛАД"
 msgstr "GUDANG"
 
 #: scripts/world/farm_board.gd
+msgid "Связанный двор — %d рабочих клеток"
+msgstr "Kebun terhubung — %d petak aktif"
+
+#: scripts/world/farm_board.gd
 msgid "Сегодня: %s"
 msgstr "Hari ini: %s"
+
+#: scripts/world/farm_board.gd
+msgid "Сегодня: улов %d, зарплата рыбаков %d."
+msgstr "Hari ini: tangkapan %d, upah pemancing %d."
+
+#: scripts/world/farm_board.gd
+msgid "Снежок: поток %d · покрытие %d · рыбак %d очк."
+msgstr "Kapas: arus %d · cakupan %d · pemancing %d poin."
+
+#: scripts/world/farm_board.gd
+msgid "Твой двор: %d очк."
+msgstr "Kebunmu: %d poin."
+
+#: scripts/world/farm_board.gd
+msgid "Ты"
+msgstr "Kamu"
+
+#: scripts/world/farm_board.gd
+msgid "Ты впереди Снежка на %d очк."
+msgstr "Kamu unggul %d poin dari Kapas."
+
+#: scripts/world/farm_board.gd
+msgid "У Снежка учебный пруд и свой рыбак. Считаем те же смены; ссоры не меняют зачёт."
+msgstr "Kapas punya kolam latihan dan pemancing sendiri. Kita hitung hari yang sama; pertengkaran tidak mengubah skor."
+
+#: scripts/world/farm_board.gd
+msgid "УЧЕБНЫЙ СОСЕД: СНЕЖОК"
+msgstr "TETANGGA LATIHAN: KAPAS"
 
 #: scripts/world/farm_board.gd
 msgid "Удочка у воды ловит рыбки. Рыба в озере растёт сама, но выловишь всю — ждать придётся долго."
@@ -22473,6 +22778,10 @@ msgstr "menunggu paket: taruh pesanan di peti dekatnya"
 #: scripts/world/farm_board.gd
 msgid "ждёт пуска: %s"
 msgstr "menunggu dijalankan: %s"
+
+#: scripts/world/farm_board.gd
+msgid "за три смены"
+msgstr "dalam tiga hari"
 
 #: scripts/world/farm_board.gd
 msgid "заказ набран"
@@ -24577,59 +24886,3 @@ msgstr "Cacing liar"
 #: scripts/world/worm_raids.gd
 msgid "Земля дрожит у ящика червя! Ползёт дикий червь: поставь рядом фонарь или прогони его."
 msgstr "Tanah bergetar di dekat kotak cacing! Cacing liar datang: pasang lentera di dekatnya atau usir dia."
-
-#: scripts/autoload/game.gd
-msgid "Эй, это же моя вывеска! Яблоко отложил, но новых сделок пока не будет."
-msgstr ""
-
-#: scripts/ui/journal_panel.gd
-msgid "Перевернуть учебную вывеску? Новые сделки с Пушком на время закроются. Двор и зачёт не пострадают."
-msgstr ""
-
-#: scripts/ui/journal_panel.gd
-msgid "Пушок сдержит обещание: яблоко останется за тобой."
-msgstr ""
-
-#: scripts/ui/journal_panel.gd
-msgid "Пушок обиделся за вывеску. Новых сделок пока нет."
-msgstr ""
-
-#: scripts/ui/journal_panel.gd
-msgid "Помириться бесплатно"
-msgstr ""
-
-#: scripts/ui/journal_panel.gd
-msgid "Яблоко отложено. Принеси %d колоска, когда удобно."
-msgstr ""
-
-#: scripts/ui/journal_panel.gd
-msgid "Отказаться от обмена"
-msgstr ""
-
-#: scripts/ui/journal_panel.gd
-msgid "Отложить яблоко"
-msgstr ""
-
-#: scripts/world/farm_board.gd
-msgid "Прогноз потока: %d очк. Для прибавки — ещё %s от работников при тех же зарплатах."
-msgstr ""
-
-#: scripts/world/farm_board.gd
-msgid "Поток у потолка: %d очк. За новый улов по-прежнему платят."
-msgstr ""
-
-#: scripts/world/farm_board.gd
-msgid "Прогноз потока: %d очк. Больший улов сейчас не поднимет счёт: важны три смены."
-msgstr ""
-
-#: scripts/world/farm_board.gd
-msgid "Рыба уже подкормлена. Дай ей подрасти."
-msgstr ""
-
-#: scripts/world/farm_board.gd
-msgid "Пруд уже подкормлен. Для расширения попробуй отдельный пруд."
-msgstr ""
-
-#: scripts/world/farm_board.gd
-msgid "Пруд пуст. Поймай двух мальков с ведром воды и выпусти сюда."
-msgstr ""

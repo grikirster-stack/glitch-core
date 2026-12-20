@@ -1,6 +1,9 @@
 extends ScenarioBase
 ## Пушок: добровольная вывеска, одна сделка, ссора и два пути обратно к обмену.
 
+## Языки игры: карточка обмена проверяется на каждом.
+const LANGS: Array = ["ru", "en", "es", "pt", "id", "tr"]
+
 var _journal: JournalPanel
 var _neighbour: YardNeighbour
 
@@ -88,31 +91,37 @@ func _tap(action: String, swipe: bool = false) -> bool:
 	return true
 
 
+## Карточка обмена в нынешнем состоянии на всех языках игры: строки и кнопки — в своих областях.
 func _check_layout() -> void:
 	var font: Font = ThemeDB.fallback_font
 	var font_size: int = UI.FONT["small"]
 	var details: Array[String] = []
-	for display in [[Vector2(1280.0, 720.0), false, 1.0], [Vector2(1600.0, 720.0), true, 1.5],
-			[Vector2(960.0, 540.0), true, 2.5], [Vector2(720.0, 1600.0), true, 2.0]]:
-		UI.force_canvas = display[0]
-		UI.touch_on = display[1]
-		UI.ui_scale = display[2]
-		_refresh()
-		var panel: Rect2 = _journal._pr
-		var card: Rect2 = _journal._block("world_truce")
-		var log_rect: Rect2 = _journal._block("log")
-		if not panel.grow(0.1).encloses(card) or not panel.grow(0.1).encloses(log_rect) or log_rect.intersects(card) \
-				or log_rect.size.y < JournalPanel.HEAD + _journal._line_h():
-			details.append("%s: панель %s, карточка %s, хроника %s" % [display[0], panel, card, log_rect])
-		var hitboxes: Array[Rect2] = []
-		for button in _journal._truce_buttons:
-			var rect: Rect2 = button["rect"]
-			var width: float = font.get_string_size(String(button["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-			if not card.grow(0.1).encloses(rect) or width > rect.size.x - 12.0 \
-					or hitboxes.any(func(other: Rect2) -> bool: return other.intersects(rect)):
-				details.append("%s: %s, надпись %.1f px, кнопка %s" % [display[0], button["label"], width, rect])
-			hitboxes.append(rect)
-	ok("кнопки и хроника в своих областях на ПК и на телефоне в обоих положениях", details.is_empty(), " / ".join(details))
+	var original: String = Tr.language()
+	for code in LANGS:
+		Tr.set_language(code, false)
+		for display in [[Vector2(1280.0, 720.0), false, 1.0], [Vector2(1600.0, 720.0), true, 1.5],
+				[Vector2(960.0, 540.0), true, 2.5], [Vector2(720.0, 1600.0), true, 2.0]]:
+			UI.force_canvas = display[0]
+			UI.touch_on = display[1]
+			UI.ui_scale = display[2]
+			_refresh()
+			var panel: Rect2 = _journal._pr
+			var card: Rect2 = _journal._block("world_truce")
+			var log_rect: Rect2 = _journal._block("log")
+			if not panel.grow(0.1).encloses(card) or not panel.grow(0.1).encloses(log_rect) or log_rect.intersects(card) \
+					or log_rect.size.y < JournalPanel.HEAD + _journal._line_h():
+				details.append("%s %s: панель %s, карточка %s, хроника %s" % [code, display[0], panel, card, log_rect])
+			var hitboxes: Array[Rect2] = []
+			for button in _journal._truce_buttons:
+				var rect: Rect2 = button["rect"]
+				var width: float = font.get_string_size(String(button["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+				if not card.grow(0.1).encloses(rect) or width > rect.size.x - 12.0 \
+						or hitboxes.any(func(other: Rect2) -> bool: return other.intersects(rect)):
+					details.append("%s %s: %s, надпись %.1f px, кнопка %s" % [code, display[0], button["label"], width, rect])
+				hitboxes.append(rect)
+	Tr.set_language(original, false)
+	ok("кнопки и хроника в своих областях на ПК и на телефоне в обоих положениях, %d языков" % LANGS.size(),
+			details.is_empty(), " / ".join(details.slice(0, 6)))
 	UI.force_canvas = Vector2(1600.0, 720.0)
 	UI.touch_on = true
 	UI.ui_scale = 1.5
