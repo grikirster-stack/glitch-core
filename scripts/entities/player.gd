@@ -6806,7 +6806,8 @@ func _throw_ball(mouse: Vector2) -> void:
 		return
 	var hand: Vector2 = global_position + Vector2(0.0, -6.0)
 	var dir: Vector2 = mouse - hand
-	if not mouse.is_finite() or dir.length() < 2.0:
+	var aimed: bool = mouse.is_finite() and dir.length() >= 2.0
+	if not aimed:
 		dir = Vector2(float(facing), 0.0)
 	_throw_cd = Balance.STAR_THROW_CD
 	# Баскетбольный мяч (ADR-022, этап 7): летит дугой туда, куда показали, — в кольцо падает сверху.
@@ -6816,8 +6817,13 @@ func _throw_ball(mouse: Vector2) -> void:
 	if basket:
 		ball.basket = true
 		ball.paint = 0
-		var aimed: bool = mouse.is_finite() and (mouse - hand).length() >= 2.0
-		ball.vel = ToyBall.aimed(hand, mouse if aimed else hand + Vector2(float(facing) * 96.0, -32.0))
+		var target: Vector2 = mouse if aimed else hand + Vector2(float(facing) * 96.0, -32.0)
+		# Показали рядом с кольцом — бросок доводится в его середину (#1577): палец на телефоне в окно
+		# попадания не укладывается. Считает хост, поэтому правило одно для всех устройств.
+		var hoop: ToyHoop = ToyHoop.aimed_at(get_tree(), target, Balance.BASKET_AIM) if aimed else null
+		if hoop != null:
+			target = hoop.ring_center()
+		ball.vel = ToyBall.aimed(hand, target)
 	# Кто бросил, тот и «коснулся последним»: ворота и кольцо назовут его, если мяч долетит сам.
 	ball.last_toucher = self
 	World.add_world_node(ball)

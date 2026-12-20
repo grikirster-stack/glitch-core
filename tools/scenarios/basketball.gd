@@ -7,6 +7,7 @@ extends ScenarioBase
 ##  * бросок: показал на кольцо — мяч летит дугой и падает в него сверху: «Попал!», счёт над щитом,
 ##    героям рядом говорят, кто бросил; так — с двух клеток и с четырнадцати, а из-под самого
 ##    кольца — нет: мяч летит вверх в сетку;
+##  * показал рядом с кольцом (не дальше клетки от середины) — бросок доведён в кольцо (#1577);
 ##  * мимо кольца — счёт прежний; снизу в кольцо не забить; из-за щита — щит не пускает; мяч,
 ##    что тихо стукнулся о щит, падает в кольцо — тоже попал; сверху на торец щита — соскальзывает
 ##    на ближнюю сторону, сквозь щит не идёт;
@@ -51,6 +52,7 @@ func run() -> void:
 	else:
 		await _shot(hoop)
 		await _range(hoop)
+		await _assist(hoop)
 		await _miss(hoop)
 		await _from_below(hoop)
 		await _board(hoop)
@@ -267,13 +269,27 @@ func _range(hoop: ToyHoop) -> void:
 			"счёт %d, ударов о сетку %d" % [hoop.score, hoop.rim_hits - rims])
 
 
+## Доводка броска (#1577): не дальше клетки от середины кольца — попал. Целимся за дужку,
+## чтобы без доводки мяч не мог попасть, даже отскочив от щита.
+func _assist(hoop: ToyHoop) -> void:
+	await _stand(8)
+	for dx in [10, 16]:
+		var before: int = hoop.score
+		var ball: ToyBall = await _throw_at(hoop.ring_center() + Vector2(float(dx), 0.0))
+		var hit: bool = ball != null and await wait_until(func() -> bool: return hoop.score == before + 1, 3.0)
+		ok("показал в %d px от середины кольца — бросок доведён: попал" % dx, hit, "счёт %d" % hoop.score)
+		await wait(Balance.HOOP_FLASH + 0.2)
+
+
 func _miss(hoop: ToyHoop) -> void:
 	await _stand(8)
-	var before: int = hoop.score
-	var ball: ToyBall = await _throw_at(hoop.ring_center() + Vector2(40.0, 0.0))
-	var down: bool = ball != null and await wait_until(func() -> bool:
-		return is_instance_valid(ball) and ball.grounded and ball.vel.length() < 2.0, 6.0)
-	ok("показал мимо кольца — мяч упал на пол, счёт прежний", down and hoop.score == before, "счёт %d" % hoop.score)
+	for dx in [17, 24, 40]:
+		var before: int = hoop.score
+		var ball: ToyBall = await _throw_at(hoop.ring_center() + Vector2(float(dx), 0.0))
+		var down: bool = ball != null and await wait_until(func() -> bool:
+			return is_instance_valid(ball) and ball.grounded and ball.vel.length() < 2.0, 6.0)
+		ok("показал в %d px от середины кольца — мяч упал мимо, счёт прежний" % dx,
+				down and hoop.score == before, "счёт %d" % hoop.score)
 
 
 func _from_below(hoop: ToyHoop) -> void:

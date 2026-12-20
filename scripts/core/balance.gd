@@ -893,6 +893,10 @@ const GOAL_MAX: int = 99
 const BASKET_THROW: float = 260.0
 const BASKET_T_MIN: float = 0.5
 const BASKET_T_MAX: float = 1.1
+## Доводка броска (#1577): точка прицела не дальше BASKET_AIM px (клетки) от середины кольца — мяч
+## летит в середину. Окно попадания — ±7 px, палец на телефоне шире; верх щита дальше клетки от
+## середины кольца, поэтому бросок «от щита» остаётся броском в щит.
+const BASKET_AIM: float = 16.0
 const HOOP_FLASH: float = 1.5
 const HOOP_MAX: int = 99
 ## Тени и ниндзя не дружат (ADR-024, docs/cats.md). Звёздочка ниндзя, встретив тень на пути,
