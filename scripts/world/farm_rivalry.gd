@@ -10,6 +10,8 @@ const MAX_RODS: int = 256
 const MAX_CELLS: int = MAX_RODS * 25  # 25 клеток в открытом ромбе на три шага
 const AMOUNT_LIMIT: int = 9999
 const POND_SCORE_LIMIT: int = 85
+const FLOW_NET_LIMIT: int = 15
+const FLOW_PER_FISH: int = 4
 const BADGE_FIRST_CATCH: int = 1
 const BADGE_SELF_FUNDED: int = 2
 const BADGE_WORKING_AREA: int = 4
@@ -138,6 +140,30 @@ func _footprint(owner: int) -> Dictionary:
 	return cells
 
 
+## Если бы текущая смена закрылась с уже выплаченными уловом и зарплатами.
+## Только про поток: будущее покрытие, улов и зарплаты не обещаем, книгу не меняем.
+func next_flow() -> Dictionary:
+	if day < 0 or samples.size() < WINDOW - 1:
+		return {}
+	var a: int = _net(samples[samples.size() - 2])
+	var b: int = _net(samples.back())
+	var today: int = received - fishing_pay
+	var high: int = maxi(a, b)
+	var typical: int = clampi(today, mini(a, b), high)
+	var points: int = _flow_points(typical)
+	var possible_net: int = mini(high, AMOUNT_LIMIT - fishing_pay)
+	var extra: int = maxi(0, typical) + 1 - today if points < _flow_points(possible_net) else 0
+	return {"points": points, "extra": extra, "at_cap": points == _flow_points(FLOW_NET_LIMIT)}
+
+
+static func _net(shift: Dictionary) -> int:
+	return int(shift["fish"]) - int(shift["pay"])
+
+
+static func _flow_points(net: int) -> int:
+	return FLOW_PER_FISH * clampi(net, 0, FLOW_NET_LIMIT)
+
+
 ## Результат трёх полных смен. Предел автоматизации в пробе — только 5 за рыбака;
 ## не выдаём неотслеживаемые прилавок и почту за нулевые результаты полного зачёта.
 static func evaluate(window: Array[Dictionary]) -> Dictionary:
@@ -147,7 +173,7 @@ static func evaluate(window: Array[Dictionary]) -> Dictionary:
 	var ran: int = 0
 	var profitable: int = 0
 	for shift in window:
-		var remainder: int = int(shift["fish"]) - int(shift["pay"])
+		var remainder: int = _net(shift)
 		net.append(remainder)
 		if remainder > 0:
 			profitable += 1
@@ -160,7 +186,7 @@ static func evaluate(window: Array[Dictionary]) -> Dictionary:
 	for cell in window[2]["cells"]:
 		if older.has(cell) or previous.has(cell):
 			area += 1
-	var flow: int = 4 * clampi(net[1], 0, 15)
+	var flow: int = _flow_points(net[1])
 	var coverage: int = mini(20, floori(float(area) / 5.0))
 	var chain: int = 5 if ran >= 2 else 0
 	return {"net": net[1], "flow": flow, "area": area, "coverage": coverage, "ran": ran,

@@ -380,17 +380,33 @@ static func _rivalry_trial(places: Array) -> Dictionary:
 			rows.append(_info(Tr.s("Ничья с рекордом — оба на первом месте.")))
 		else:
 			rows.append(_info(Tr.s("До рекорда: %d очк.") % (trial.target - points)))
+	if trial.day >= 0:
+		var estimate: Dictionary = trial.next_flow()
+		if not estimate.is_empty():
+			rows.append(_rivalry_forecast(estimate))
+	rows.append(_rivalry_route(places))
+	if trial.day >= 0:
+		rows.append(_info(Tr.s("Сегодня: улов %d, зарплата рыбаков %d.") % [trial.received, trial.fishing_pay]))
+	if not score.is_empty():
 		rows.append(_info(Tr.s("Поток: %d очк. · рыбок за смену после зарплат: %d") % [score["flow"], score["net"]]))
 		rows.append(_info(Tr.s("Покрытие: %d кл. · %d очк.") % [score["area"], score["coverage"]]))
 		rows.append(_info(Tr.s("Рыбак: %d из %d смен с уловом · %d очк.") % [score["ran"], FarmRivalry.WINDOW, score["chain"]]))
-	if score.is_empty() and trial.best > 0:
+	elif trial.best > 0:
 		rows.append(_info(Tr.s("Личный рекорд: %d очк.") % trial.best))
 	if trial.old_best > 0:
 		rows.append(_info(Tr.s("Рекорд по старым правилам: %d очк. (вне зачёта).") % trial.old_best))
-	if trial.day >= 0:
-		rows.append(_info(Tr.s("Сегодня: улов %d, зарплата рыбаков %d.") % [trial.received, trial.fishing_pay]))
-	rows.append(_rivalry_route(places))
 	return {"title": Tr.s("ПРОБА ЯРМАРКИ: ПРУД"), "note": Tr.s("за три смены"), "rows": rows}
+
+
+static func _rivalry_forecast(estimate: Dictionary) -> Dictionary:
+	var points: int = int(estimate["points"])
+	var extra: int = int(estimate["extra"])
+	if extra > 0:
+		var fish: String = Tr.shown(FishPail.fishes_word(extra))
+		return _info(Tr.s("Прогноз потока: %d очк. Для прибавки — ещё %s от работников при тех же зарплатах.") % [points, fish])
+	if bool(estimate["at_cap"]):
+		return _info(Tr.s("Поток у потолка: %d очк. За новый улов по-прежнему платят.") % points)
+	return _info(Tr.s("Прогноз потока: %d очк. Больший улов сейчас не поднимет счёт: важны три смены.") % points)
 
 
 static func _rivalry_badges(trial: FarmRivalry) -> Dictionary:
@@ -408,41 +424,61 @@ static func _badge_row(trial: FarmRivalry, mark: int, description: String) -> Di
 
 
 static func _rivalry_route(places: Array) -> Dictionary:
+	var rods: Array[WorkRod] = []
+	var staffed: Array[WorkRod] = []
+	var connected: Dictionary = {}
 	var fishers: Dictionary = {}
 	for place in places:
-		if place is WorkRod and place.worker > 0 and place.fish_cap > 0 and place.pond_anchor.x >= 0:
-			var anchor: Vector2i = place.pond_anchor
-			fishers[anchor] = int(fishers.get(anchor, 0)) + 1
-	var first: WorkRod = null
-	for place in places:
-		if not place is WorkRod:
+		var rod: WorkRod = place as WorkRod
+		if rod == null:
 			continue
-		var rod: WorkRod = place
-		if first == null:
-			first = rod
+		rods.append(rod)
+		if rod.worker <= 0:
+			continue
+		staffed.append(rod)
+		if rod.fish_cap > 0 and rod.water != Vector2i.ZERO:
+			connected[rod.cell] = rod.linked_pail() != null
+			if connected[rod.cell] and rod.pond_anchor.x >= 0:
+				var anchor: Vector2i = rod.pond_anchor
+				fishers[anchor] = int(fishers.get(anchor, 0)) + 1
+	# Заброшенная удочка без работника не должна заслонять причину простоя на рабочей.
+	var relevant: Array[WorkRod] = staffed if not staffed.is_empty() else rods
+	if relevant.is_empty():
+		return _info(Tr.s("Начни с удочки у пруда и копилки рядом."))
+	var tuning: Dictionary = {}
+	for rod in relevant:
+		var has_bank: bool = bool(connected.get(rod.cell, false)) if rod.worker > 0 else rod.linked_pail() != null
 		var advice: String = ""
 		if rod.water == Vector2i.ZERO or rod.fish_cap <= 0:
 			advice = Tr.s("Поставь удочку у пруда.")
-		elif rod.linked_pail() == null:
+		elif not has_bank:
 			advice = Tr.s("Поставь копилку ближе или открой проход.")
-		elif rod.worker > 0 and rod.why == Workplace.Why.NO_PAY:
+		elif rod.worker > 0 and rod.paid_day != Game.day_number and rod.why == Workplace.Why.NO_PAY \
+				and not rod.pay_ready():
 			advice = Tr.s("Положи рыбок в копилку на смену.")
-		elif rod.worker > 0 and rod.why == Workplace.Why.CHEST_FULL:
+		elif rod.worker > 0 and rod.why == Workplace.Why.CHEST_FULL and FishPail.room_of(rod.owner_uid) <= 0:
 			advice = Tr.s("Освободи место в копилке для улова.")
 		elif rod.fish_n == 0:
-			advice = Tr.s("Пруд пуст. Поймай малька с ведром воды и выпусти сюда.")
-		elif int(fishers.get(rod.pond_anchor, 0)) > 1:
-			advice = Tr.s("Рыбаки делят один запас. Попробуй отдельный пруд для второго.")
+			advice = Tr.s("Пруд пуст. Поймай двух мальков с ведром воды и выпусти сюда.")
 		elif rod.worker <= 0 and Workers.pool_size(rod) == 0:
 			advice = Tr.s("Расколдуй котика, чтобы он рыбачил сам.")
 		elif rod.fish_n < Balance.FISH_MIN:
-			advice = Tr.s("Рыбы мало. Дай ей подрасти или подкорми у удочки.")
+			advice = Tr.s("Рыба уже подкормлена. Дай ей подрасти.") if rod.fed \
+					else Tr.s("Рыбы мало. Дай ей подрасти или подкорми у удочки.")
 		if advice != "":
-			return _row(IDs.I.WORK_ROD, Tr.s("К удочке"), advice, Mark.INFO, "", rod.cell)
-	if first != null:
-		return _row(IDs.I.WORK_ROD, Tr.s("К удочке"),
-				Tr.s("Подкорми рыбу у удочки или попробуй отдельный пруд."), Mark.INFO, "", first.cell)
-	return _info(Tr.s("Начни с удочки у пруда и копилки рядом."))
+			return _rivalry_rod_row(rod, advice)
+		if tuning.is_empty() and int(fishers.get(rod.pond_anchor, 0)) > 1:
+			tuning = _rivalry_rod_row(rod, Tr.s("Рыбаки делят один запас. Попробуй отдельный пруд для второго."))
+	if not tuning.is_empty():
+		return tuning
+	var first: WorkRod = relevant[0]
+	var tip: String = Tr.s("Пруд уже подкормлен. Для расширения попробуй отдельный пруд.") if first.fed \
+			else Tr.s("Подкорми рыбу у удочки или попробуй отдельный пруд.")
+	return _rivalry_rod_row(first, tip)
+
+
+static func _rivalry_rod_row(rod: WorkRod, advice: String) -> Dictionary:
+	return _row(IDs.I.WORK_ROD, Tr.s("К удочке"), advice, Mark.INFO, "", rod.cell)
 
 
 static func _workers(places: Array, hired: int, limit: int) -> Dictionary:

@@ -8,6 +8,7 @@ var _owner: int
 
 func run() -> void:
 	_bounds_and_stability()
+	_forecast_boundaries()
 	_pay_and_old_record()
 	_order_and_badges()
 	Game.fish_in_scenario = true
@@ -57,9 +58,20 @@ func run() -> void:
 	ok("первый результат становится целью следующего сравнения", Game.rivalry.best == first_score and Game.rivalry.target == 0)
 	for shift in 2:
 		var first: bool = await _worker_catch()
+		if shift == 1:
+			ok("после выплаты зарплаты первый настоящий улов даёт точный совет на ещё одну рыбку",
+					first and Game.rivalry.next_flow() == {"points": 0, "extra": 1, "at_cap": false}
+					and _has_text("Для прибавки — ещё 1 рыбка от работников"))
 		var second: bool = await _worker_catch()
+		var estimate: Dictionary = Game.rivalry.next_flow()
 		ok("после наладки: две оплаченные ходки в смену %d" % (shift + 1), first and second)
+		if shift == 1:
+			ok("второй улов обновляет прогноз, но не двигает место до рассвета",
+					second and estimate == {"points": 4, "extra": 0, "at_cap": false}
+					and Game.rivalry.result["score"] == first_score and _has_text("Прогноз потока: 4 очк."))
 		_new_day()
+		ok("прогноз совпадает с закрытым потоком смены %d" % (shift + 1),
+				estimate.get("points") == Game.rivalry.result.get("flow"))
 	ok("устойчивый дополнительный улов обгоняет старый рекорд", Game.rivalry.best == first_score + 4
 			and Game.rivalry.target == first_score and int(Game.rivalry.result.get("net", 0)) == 1,
 			"%d → %d" % [first_score, Game.rivalry.best])
@@ -112,6 +124,64 @@ func _bounds_and_stability() -> void:
 	ok("один всплеск не заменяет поток, площадь или автоматизацию", int(FarmRivalry.evaluate(burst)["score"]) == 0)
 	ok("сейв без полей и повреждённое поле не запускают зачёт", FarmRivalry.restore({}, 2, true).day < 0
 			and FarmRivalry.restore({"day": [], "best": {}}, 2, true).best == 0)
+
+
+func _forecast_boundaries() -> void:
+	var trial: FarmRivalry = FarmRivalry.new()
+	trial.day = 5
+	trial.samples.append(_shift(20))  # Самая старая смена выпадет из окна.
+	ok("прогноз не появляется раньше двух завершённых смен", trial.next_flow().is_empty())
+	trial.samples.append(_shift(-1))
+	trial.samples.append(_shift(6))
+	trial.note_wage(5, 1, true, 2)
+	ok("при убытке прогноз сперва покрывает зарплаты, не обещает очки за одну рыбку",
+			trial.next_flow() == {"points": 0, "extra": 3, "at_cap": false})
+	trial.samples = [_shift(20), _shift(2), _shift(4)]
+	ok("выпавшая смена не завышает прогноз, до прибавки пять рыбок",
+			trial.next_flow() == {"points": 8, "extra": 5, "at_cap": false})
+	trial.samples = [_shift(20), _shift(3), _shift(3)]
+	ok("если прошлые смены равны, всплеск сегодня не поднимет поток",
+			trial.next_flow() == {"points": 12, "extra": 0, "at_cap": false})
+	trial.samples = [_shift(4), _shift(15), _shift(20)]
+	ok("прогноз отличает потолок от неспособности одной смены поднять очки",
+			trial.next_flow() == {"points": 60, "extra": 0, "at_cap": true})
+	var got: Dictionary = trial.save_state()
+	var projection: Dictionary = trial.next_flow()
+	ok("прогноз ничего не зачтёт и не пропадёт после восстановления смены",
+			FarmRivalry.restore(got, 5, true).next_flow() == projection and trial.save_state() == got)
+	_check_minimal_extra()
+
+
+func _shift(net: int) -> Dictionary:
+	return {"fish": maxi(0, net), "pay": maxi(0, -net), "cells": {}}
+
+
+func _check_minimal_extra() -> void:
+	var trial: FarmRivalry = FarmRivalry.new()
+	trial.day = 4
+	var mismatches: int = 0
+	var cases: int = 0
+	var nets: Array[int] = [-6, -1, 0, 2, 3, 14, 15, 17, 23]
+	for before in nets:
+		for last in nets:
+			trial.samples = [_shift(42), _shift(before), _shift(last)]
+			for today in nets:
+				trial.received = maxi(0, today)
+				trial.fishing_pay = maxi(0, -today)
+				var estimate: Dictionary = trial.next_flow()
+				var closing: Array[Dictionary] = [_shift(before), _shift(last), _shift(today)]
+				var now: int = FarmRivalry.evaluate(closing)["flow"]
+				var found: int = 0
+				for extra in range(1, 16 - mini(0, today) + 1):
+					closing[2] = _shift(today + extra)
+					if int(FarmRivalry.evaluate(closing)["flow"]) > now:
+						found = extra
+						break
+				if int(estimate["points"]) != now or int(estimate["extra"]) != found:
+					mismatches += 1
+				cases += 1
+	ok("прогноз и минимальная прибавка совпали с расчётом окна: %d наборов" % cases,
+			mismatches == 0 and cases == 729, "расхождений: %d" % mismatches)
 
 
 func _pay_and_old_record() -> void:
@@ -190,16 +260,50 @@ func _make_pond() -> void:
 func _pond_advice() -> void:
 	var bx: int = World.beacon_cell.x
 	var y: int = _rod.cell.y
+	var idle: WorkRod = put_machine("Rod", Vector2i(bx + 1, y), 0) as WorkRod
 	var second: WorkRod = put_machine("Rod", Vector2i(bx + 18, y), 0) as WorkRod
-	if second == null:
+	if idle == null or second == null:
 		return
+	idle.stamp(player)
 	second.hire(player, _rod.worker)
 	second._look()
-	ok("две удочки на разных берегах видят один пруд и советуют разделить рыбаков",
-			second.pond_anchor == _rod.pond_anchor and _has_text("Рыбаки делят один запас"))
+	var direction: Dictionary = FarmBoard._rivalry_route(FarmBoard.own(player)["places"])
+	ok("пустая удочка не заслоняет работающую, а рыбак вне зоны не считается перегрузкой пруда",
+			second.linked_pail() == null and direction.get("cell") == second.cell
+			and _has_text("Поставь копилку ближе") and not _has_text("Рыбаки делят один запас"))
+	var bank: FishPail = put_machine("Pail", second.cell + Vector2i.UP, 0) as FishPail
+	if bank == null:
+		return
+	bank.stamp(player)
+	ok("две подключённые удочки на разных берегах видят один пруд и советуют разделить рыбаков",
+			second.linked_pail() == bank and second.pond_anchor == _rod.pond_anchor and _has_text("Рыбаки делят один запас"))
+	var why_before: int = second.why
+	var paid_before: int = second.paid_day
+	var first_balance: int = _pail.fish
+	second.paid_day = Game.day_number - 1
+	_pail.fish = 0
+	second.why = Workplace.Why.NO_PAY
+	ok("реальный затор с оплатой важнее улучшения общего пруда", _has_text("Положи рыбок в копилку на смену")
+			and not _has_text("Рыбаки делят один запас"))
+	_pail.fish = first_balance
+	ok("после пополнения казны не просим докладывать рыбки до следующей проверки котика",
+			not _has_text("Положи рыбок в копилку на смену") and _has_text("Рыбаки делят один запас"))
+	second.why = why_before
+	second.paid_day = paid_before
+	remove_machine(bank.cell)
 	remove_machine(second.cell)
 	ok("у одного рыбака нет предупреждения о конкуренции за тот же пруд",
 			not _has_text("Рыбаки делят один запас") and _has_text("Подкорми рыбу"))
+	var slot: int = player.inv.selected
+	var before: ItemStack = player.inv.slots[slot]
+	player.inv.slots[slot] = ItemStack.new(IDs.I.APPLE, 1)
+	_rod.interact(player)
+	ok("после реальной подкормки не советуем тратить второе яблоко",
+			_rod.fed and player.inv.get_slot(slot).is_empty() and _has_text("Пруд уже подкормлен"))
+	player.inv.slots[slot] = before
+	_rod.body()["fed"] = 0.0
+	_rod._look()
+	remove_machine(idle.cell)
 
 
 func _new_day(skipped: bool = false) -> void:
@@ -358,7 +462,8 @@ func _board_layout() -> void:
 	var was_touch: bool = UI.touch_on
 	var was_canvas: Vector2 = UI.force_canvas
 	var was_scale: float = UI.ui_scale
-	for screen in [[Vector2(1280, 720), false, 1.0], [Vector2(1600, 720), true, 1.5]]:
+	for screen in [[Vector2(1280, 720), false, 1.0], [Vector2(1600, 720), true, 1.5],
+			[Vector2(720, 1600), true, 2.0]]:
 		UI.force_canvas = screen[0]
 		UI.touch_on = screen[1]
 		UI.ui_scale = screen[2]
@@ -369,6 +474,7 @@ func _board_layout() -> void:
 		journal._layout()
 		var linked: bool = false
 		var sees_score: bool = false
+		var sees_forecast: bool = false
 		var region: Rect2 = journal._block("rows")
 		var strip: Rect2 = journal._block("rivals")
 		var toggle: Rect2 = journal._block("rivalry_toggle")
@@ -388,12 +494,16 @@ func _board_layout() -> void:
 			for placed in journal.farm_placed():
 				var rect: Rect2 = placed["rect"]
 				var line: Dictionary = journal._farm_lines[placed["i"]]
-				if String(line["kind"]) == "hint" and String(line["row"]["text"]).begins_with("Новый рекорд:"):
-					sees_score = region.grow(0.5).encloses(rect)
+				if String(line["kind"]) == "hint":
+					var hint: String = line["row"]["text"]
+					if hint.begins_with("Новый рекорд:"):
+						sees_score = sees_score or region.grow(0.5).encloses(rect)
+					if hint.begins_with("Прогноз потока:"):
+						sees_forecast = sees_forecast or region.grow(0.5).encloses(rect)
 				var hit: Dictionary = journal.farm_row_at(rect.get_center())
 				if String(hit.get("name", "")) == "К удочке" and hit.get("cell") == _rod.cell:
 					linked = region.grow(0.5).encloses(rect)
-		ok("виден рекорд и доступна строка пути на экране %s" % str(screen[0]), sees_score and linked)
+		ok("видны рекорд, прогноз и строка пути на экране %s" % str(screen[0]), sees_score and sees_forecast and linked)
 	journal.close()
 	journal.show_page(JournalPanel.PAGE_DIARY)
 	UI.touch_on = was_touch
@@ -407,6 +517,10 @@ func _board_language() -> void:
 	var board: Dictionary = FarmBoard.build(player)
 	var entries: Array = board.get("rivalry", [])
 	var sections: Array = board["sections"]
+	var example: Dictionary = FarmBoard._rivalry_forecast({"points": 0, "extra": 1, "at_cap": false})
+	ok("английский прогноз сохраняет число рыбок и условие про зарплату",
+			String(example["text"]).begins_with("Flow forecast: 0 pts.")
+			and String(example["text"]).contains("1 fish") and String(example["text"]).contains("wages"))
 	ok("ярмарка: названия мест, значков и сам переключатель по-английски",
 			entries.size() == 2 and entries[0]["name"] == "You" and entries[1]["name"] == "Record"
 			and sections[0]["title"] == "FAIR TRIAL: POND" and sections[1]["title"] == "FARM BADGES"
