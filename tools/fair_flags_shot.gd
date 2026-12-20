@@ -1,9 +1,11 @@
 extends SceneTree
-## Кадры «Флажки в мире» (ADR-034, #1516):
+## Кадры «Флажки в мире» и «Соперник растёт» (ADR-034, #1516):
 ##   docs/img/shots/fair_flags_sign.png — вывеска двора Снежка: на верхней рейке флажки его побед
 ##                                        во враждах с игроками;
 ##   docs/img/shots/fair_flags_pail.png — копилка игрока: над ней флажки его побед, правее — флаг
-##                                        хозяйства (наряд ателье).
+##                                        хозяйства (наряд ателье);
+##   docs/img/shots/fair_shop_grown.png — двор Ириски, когда она выросла («Соперник растёт»): у
+##                                        корзины вишня и цветочный куст.
 ##
 ## Headless не рисует — окно за экраном:
 ##   godot --path . --audio-driver Dummy --disable-vsync --fixed-fps 60 --windowed \
@@ -123,6 +125,17 @@ func _run() -> void:
 	fine = fine and int(pail.get("wins")) == _pail_flags
 	at = root.get_canvas_transform() * pail.global_position
 	fine = await _grab("fair_flags_pail.png", Rect2i(int(at.x) - 110, int(at.y) - 90, 170, 120), 2) and fine
+
+	# --- Двор Ириски после роста: сад у корзины, герой в стороне — без окна почты и подсказок.
+	var market: Vector2i = lots[fair_script.MERCHANT]
+	var grown: bool = bool(fair.get("sites").call("grow_shop"))
+	_reveal(market, 24)
+	player.global_position = _world.cell_to_world(market + Vector2i(13, 0)) + Vector2(0.0, -3.0)
+	await _frames(40)
+	print("fair_flags_shot: сад Ириски посажен — %s" % grown)
+	fine = fine and grown
+	at = root.get_canvas_transform() * _world.machines[market].global_position
+	fine = await _grab("fair_shop_grown.png", Rect2i(int(at.x) - 260, int(at.y) - 170, 520, 210)) and fine
 	quit(0 if fine else 1)
 
 

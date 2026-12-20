@@ -572,28 +572,40 @@ func dawn(day: int, skipped: bool = false) -> void:
 
 
 ## Соперник растёт. Прогон ярмарки (#1516, декабрь 2026): Снежок держался на 15–18 очках за смену,
-## и двор игрока с удочкой и прилавком обгонял его навсегда — гнаться больше было не за кем. Теперь
-## если чей-то двор две закрытые смены подряд впереди Снежка по среднему, Снежок углубляет пруд и
-## сажает вторую яблоню (FairYards.grow_pond): те же постройки, что у игрока, те же цены и зарплаты,
-## без прибавок к улову. Выросший рыбак приносит 18–21 очко за смену, а потолок одного дела — 21:
-## одной удочкой его обгоняет только полный улов каждую смену, надёжнее второе дело. Отстающим он
-## не растёт. Построить негде — пробует на следующем рассвете.
+## Ириска — около 11, и двор игрока с удочкой и прилавком обгонял обоих навсегда — гнаться больше
+## было не за кем. Теперь если чей-то двор две закрытые смены подряд впереди бота по среднему, бот
+## достраивается: Снежок углубляет пруд и сажает вторую яблоню (FairYards.grow_pond), Ириска сажает
+## у корзины дерево и цветочный куст (FairYards.grow_shop). Те же постройки и растения, что у игрока,
+## те же цены и зарплаты, без прибавок к улову и выручке. Выросший рыбак приносит 18–21 очко за
+## смену, а потолок одного дела — 21: одной удочкой его обгоняет только полный улов каждую смену.
+## Отстающим бот не растёт, растёт один раз. Построить негде — пробует на следующем рассвете.
 func _grow_rivals(finished: Dictionary) -> void:
-	if not finished.has(ANGLER) or sites.pond_deep():
-		return
-	var bot: Dictionary = _yards[ANGLER]
-	var bot_rating: int = rating(bot["history"])
-	var ahead: bool = false
-	for id in _members.values():
-		var history: Array = _yards[id]["history"]
-		if finished.has(id) and not history.is_empty() and rating(history) > bot_rating:
-			ahead = true
-	bot["behind"] = int(bot.get("behind", 0)) + 1 if ahead else 0
-	if int(bot["behind"]) < GROW_AFTER or not sites.grow_pond():
-		return
-	bot["behind"] = 0
-	for id in _members.values():
-		_notify(id, Tr.word("Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."))
+	for bot_id in [ANGLER, MERCHANT]:
+		if not finished.has(bot_id) or _grown(bot_id):
+			continue
+		var bot: Dictionary = _yards[bot_id]
+		var bot_rating: int = rating(bot["history"])
+		var ahead: bool = false
+		for id in _members.values():
+			var history: Array = _yards[id]["history"]
+			if finished.has(id) and not history.is_empty() and rating(history) > bot_rating:
+				ahead = true
+		bot["behind"] = int(bot.get("behind", 0)) + 1 if ahead else 0
+		if int(bot["behind"]) < GROW_AFTER:
+			continue
+		if bot_id == ANGLER and sites.grow_pond():
+			bot["behind"] = 0
+			for id in _members.values():
+				_notify(id, Tr.word("Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."))
+		elif bot_id == MERCHANT and sites.grow_shop():
+			bot["behind"] = 0
+			for id in _members.values():
+				_notify(id, Tr.word("Ириска не сдаётся: посадила у корзины дерево и цветочный куст — теперь в её лавке больше товаров."))
+
+
+## Бот уже вырос (_grow_rivals): видно по миру — и хосту, и клиенту.
+func _grown(bot_id: int) -> bool:
+	return sites.pond_deep() if bot_id == ANGLER else sites.shop_grown()
 
 
 ## Соседям видны только очки закрытых смен. Свои поступления видны сразу.
