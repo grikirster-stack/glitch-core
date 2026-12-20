@@ -91,7 +91,7 @@ const MARK_W: float = 2.0
 const USE_KEY_SLOP: float = 12.0
 
 var player = null   ## Ссылка на игрока без статического типа (иначе цикл зависимостей).
-var notes: Array = []          ## [{text, color, ttl}]
+var notes: Array = []          ## [{text, color, ttl, icon, need, id}]
 var damage_flash: float = 0.0
 ## Ячейка хотбара подпрыгивает, когда в неё попал предмет: видно, куда он делся.
 ## slot_pop[i] — секунд осталось; _slot_seen — что лежало в ячейках кадр назад.
@@ -761,6 +761,9 @@ var _deny_rect: Rect2i = Rect2i()
 var _key: PackedInt32Array = PackedInt32Array()
 var _last_key: PackedInt32Array = PackedInt32Array()
 var _note_serial: int = 0
+## id следующего оповещения (notify). По id раскладка помнит, какие строки лента показала
+## (note_ids): время строки, которую не видно, не идёт (_tick_notes).
+var _note_next_id: int = 0
 var _animating: bool = false
 var _hint_hash: int = 0
 var _hint_t: float = 0.0
@@ -896,26 +899,7 @@ func _process(delta: float) -> void:
 	var t0: int = Time.get_ticks_usec()
 	stat_frames += 1
 	damage_flash = maxf(0.0, damage_flash - delta * 2.0)
-	var fading: bool = false
-	# Длинное оповещение, которое ещё не прочитано и не развёрнуто, ждёт своей очереди:
-	# его время не идёт. У развёрнутого убывает и «сколько ещё читать».
-	var feat: int = _note_featured()
-	var i: int = notes.size() - 1
-	while i >= 0:
-		var need: float = float(notes[i].get("need", 0.0))
-		if need > 0.0 and i != feat:
-			i -= 1
-			continue
-		if need > 0.0:
-			notes[i]["need"] = need - delta
-			if need - delta <= 0.0:
-				_note_serial += 1   # очередь сдвинулась: развёрнуто следующее
-		notes[i]["ttl"] = float(notes[i]["ttl"]) - delta
-		if float(notes[i]["ttl"]) <= 0.0:
-			notes.remove_at(i)
-		elif float(notes[i]["ttl"]) < 1.5:
-			fading = true
-		i -= 1
+	var fading: bool = _tick_notes(delta)
 	# Скрытый HUD рисовать незачем; при показе Godot перерисует слои сам.
 	if not is_visible_in_tree():
 		stat_us += Time.get_ticks_usec() - t0
@@ -987,7 +971,9 @@ func under_end_screen() -> bool:
 
 func notify(text: String, color: Color, icon: int = 0) -> void:
 	text = device_words(text)
-	notes.append({"text": text, "color": color, "ttl": note_ttl(text), "icon": icon, "need": note_need(text)})
+	notes.append({"text": text, "color": color, "ttl": note_ttl(text), "icon": icon, "need": note_need(text),
+			"id": _note_next_id})
+	_note_next_id += 1
 	while notes.size() > 6:
 		notes.remove_at(0)
 	_note_serial += 1
@@ -5198,6 +5184,7 @@ func _layout_blocks() -> Dictionary:
 		L["notes"] = Rect2(n_right - nw, n_bottom - float(lines.size()) * ROW_H, nw, float(lines.size()) * ROW_H)
 		L["note_lines"] = lines
 		L["note_src"] = feed["src"]
+		L["note_ids"] = feed["ids"]
 	return L
 
 
@@ -5912,6 +5899,7 @@ func _place_touch_strip(L: Dictionary, tb: Dictionary) -> void:
 	L["notes"] = Rect2(PAD, left_bottom + 4.0, nw, float(lines.size()) * row)
 	L["note_lines"] = lines
 	L["note_src"] = feed["src"]
+	L["note_ids"] = feed["ids"]
 	L["notes_left"] = true
 	L["note_font"] = nf
 	L["note_row"] = row
@@ -6295,7 +6283,7 @@ func _draw() -> void:
 			if ni < 0 or ni >= notes.size():
 				continue
 			var n: Dictionary = notes[ni]
-			var a: float = clampf(float(n["ttl"]) / 1.5, 0.0, 1.0)
+			var a: float = clampf(float(n["ttl"]) / NOTE_FADE, 0.0, 1.0)
 			var tw: float = _tw(String(lines[i]), nf)
 			var icon_id: int = int(n.get("icon", 0))
 			var pad: float = 22.0 if icon_id > 0 else 0.0
@@ -6603,6 +6591,8 @@ const NOTE_TTL: float = 5.0
 const NOTE_TTL_FREE: int = 36
 const NOTE_TTL_CHARS: float = 12.0
 const NOTE_TTL_MAX: float = 10.0
+## Последние столько секунд строка ленты гаснет.
+const NOTE_FADE: float = 1.5
 
 
 static func note_ttl(text: String) -> float:
@@ -6649,12 +6639,76 @@ func _note_featured() -> int:
 	return notes.size() - 1
 
 
+## Время ленты за кадр: убывает ttl, истёкшие оповещения уходят. true — какое-то гаснет (слой
+## перерисовывается каждый кадр). Длинное оповещение, которое ещё не прочитано и не развёрнуто,
+## ждёт своей очереди: его время не идёт. У развёрнутого убывает и «сколько ещё читать».
+## Так же ждёт строка, которую лента на экране не показала. На телефоне видно развёрнутое
+## оповещение и ещё одно, и короткая строка из середины пачки («Давно не возили — платят
+## больше.») гасла через 5 с, не показавшись (#908). Прочитанное (_note_read) и старший повтор
+## свежей строки (_note_repeated) уходят и из тени. Ленты на экране нет вовсе (_note_shown_ids
+## пуст) — время идёт у всех, как раньше: за меню и финальным экраном строки не копятся.
+func _tick_notes(delta: float) -> bool:
+	var fading: bool = false
+	var shown: Array = _note_shown_ids()
+	var feat: int = _note_featured()
+	var i: int = notes.size() - 1
+	while i >= 0:
+		var n: Dictionary = notes[i]
+		if not shown.is_empty() and n.has("id") and not shown.has(int(n["id"])) and not _note_read(n) \
+				and not _note_repeated(i):
+			i -= 1
+			continue
+		var need: float = float(n.get("need", 0.0))
+		if need > 0.0 and i != feat:
+			i -= 1
+			continue
+		if need > 0.0:
+			n["need"] = need - delta
+			if need - delta <= 0.0:
+				_note_serial += 1   # очередь сдвинулась: развёрнуто следующее
+		n["ttl"] = float(n["ttl"]) - delta
+		if float(n["ttl"]) <= 0.0:
+			notes.remove_at(i)
+		elif float(n["ttl"]) < NOTE_FADE:
+			fading = true
+		i -= 1
+	return fading
+
+
+## id оповещений, которые лента сейчас показывает (раскладка, note_ids). Пусто — ленты на
+## экране нет: HUD скрыт, финальный экран или ей не нашлось места.
+func _note_shown_ids() -> Array:
+	if not is_visible_in_tree() or not _lay.has("notes") or under_end_screen():
+		return []
+	return _lay.get("note_ids", [])
+
+
+## Оповещение уже прочитано: короткое гаснет (осталось меньше NOTE_FADE), длинное побыло
+## развёрнутым положенное время. Его время идёт и в тени — ждать, чтобы потом мелькнуть, ему
+## незачем.
+static func _note_read(n: Dictionary) -> bool:
+	if float(n.get("ttl", 0.0)) < NOTE_FADE:
+		return true
+	return String(n.get("text", "")).length() > NOTE_LONG and float(n.get("need", 0.0)) <= 0.0
+
+
+## Та же строка есть в ленте и свежее (пять раз нажали туда, куда не достать): старшему
+## повтору ждать очереди незачем, его время идёт.
+func _note_repeated(i: int) -> bool:
+	var line: String = String(notes[i].get("text", ""))
+	for j in range(i + 1, notes.size()):
+		if String(notes[j].get("text", "")) == line:
+			return true
+	return false
+
+
 ## Строки ленты снизу вверх (свежие внизу): {"lines", "src" — номер оповещения у строки,
-## "w" — ширина самой длинной строки, "wp" — она же с местом под иконку}. Развёрнутое
+## "ids" — id попавших в ленту оповещений (у каждого по разу), "w" — ширина самой длинной
+## строки, "wp" — она же с местом под иконку}. Развёрнутое
 ## оповещение получает до full_rows строк, остальные — по одной, свежие первыми, пока
 ## хватает rows строк.
 func _note_lines(font_size: int, max_w: float, rows: int, full_rows: int) -> Dictionary:
-	var out: Dictionary = {"lines": [], "src": [], "w": 0.0, "wp": 0.0}
+	var out: Dictionary = {"lines": [], "src": [], "ids": [], "w": 0.0, "wp": 0.0}
 	if notes.is_empty() or rows <= 0:
 		return out
 	var feat: int = _note_featured()
@@ -6673,6 +6727,8 @@ func _note_lines(font_size: int, max_w: float, rows: int, full_rows: int) -> Dic
 	for ni in range(notes.size() - 1, -1, -1):
 		if not parts_of.has(ni):
 			continue
+		if notes[ni].has("id"):
+			(out["ids"] as Array).append(int(notes[ni]["id"]))
 		var parts: Array = (parts_of[ni] as Array).duplicate()
 		parts.reverse()
 		var icon_pad: float = 22.0 if int(notes[ni].get("icon", 0)) > 0 else 0.0

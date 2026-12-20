@@ -27,6 +27,7 @@ func start(scene: Node) -> void:
 	_t_layout(scene)
 	_t_status_fit(UI.hud)
 	_t_long_note(UI.hud)
+	_t_note_wait(UI.hud)
 	_t_panels()
 	_t_victory()
 	_t_fonts_grep()
@@ -827,6 +828,103 @@ func _t_long_note(hud: HUD) -> void:
 	hud._lay_sig = -1
 	if tc != null:
 		tc.set_enabled(touch0)
+
+
+## Телефон лёжа (1600×720, 250 %): пачка «длинное + три коротких». Лента показывает развёрнутое
+## оповещение и ещё одно-два, остальным строкам места нет. Короткая строка, которой не хватило
+## места, ждёт своей очереди и видна не меньше HUD.NOTE_TTL: раньше её время шло в тени, и она
+## гасла, не показавшись (#908). Пачка уходит целиком; HUD скрыт — время идёт у всех, как раньше.
+func _t_note_wait(hud: HUD) -> void:
+	var tc: TouchControls = get_tree().get_first_node_in_group("touch_controls") as TouchControls
+	if tc == null:
+		_ok("телефон: короткая строка ленты ждёт своей очереди", false, "нет TouchControls")
+		return
+	var s0: float = UI.ui_scale
+	var sz0: Vector2 = hud.size
+	var notes0: Array = hud.notes.duplicate(true)
+	var hud_on0: bool = hud.visible
+	var touch0: bool = tc.enabled
+	var k0: float = tc.force_k
+	var canvas: Vector2 = Vector2(1600, 720)
+	tc.set_enabled(true)
+	# Кнопки — как на телефоне 420 dpi (так же, как _t_touch_plate): в headless окно крошечное,
+	# и без force_k захваты кнопок заняли бы всю верхнюю полосу.
+	var ppm: float = UI.px_per_mm(420, Vector2(canvas.x * 1.5, 1080), canvas)
+	tc.force_k = clampf(TouchControls.MIN_MM * ppm / (TouchControls.BTN_R * 2.0), 1.0, 1.6)
+	UI.set_ui_scale(2.5, false)
+	tc._layout(canvas)
+	hud.size = canvas / 2.5
+	hud.visible = true
+	var long_text: String = "Ты в гондоле! Едет до конца каната и стоит у площадок по пути. E — выйти на остановке, пробел — выпрыгнуть"
+	var burst: Array = [long_text, "Почта: заказ принят.", "Давно не возили — платят больше.", "Подобран уголь × 3"]
+	hud.notes = []
+	for line in burst:
+		hud.notify(line, Color.WHITE)
+	hud._lay_sig = -1
+	hud._ensure_layout()
+	print("  ЗАМЕР лента телефона: %s" % str(hud._lay.get("note_lines", [])))
+	var on_screen: Dictionary = {}   # id короткой строки → секунд на экране
+	var hidden0: Array = []          # короткие строки, которым сначала не хватило места
+	var first_ids: Array = hud._lay.get("note_ids", [])
+	for n in hud.notes:
+		if String(n["text"]).length() <= HUD.NOTE_LONG:
+			on_screen[int(n["id"])] = 0.0
+			if not first_ids.has(int(n["id"])):
+				hidden0.append(String(n["text"]))
+	var step: float = 0.1
+	var t: float = 0.0
+	while not hud.notes.is_empty() and t < 60.0:
+		for id in hud._note_shown_ids():
+			if on_screen.has(id):
+				on_screen[id] = float(on_screen[id]) + step
+		hud._tick_notes(step)
+		hud._ensure_layout()
+		t += step
+	var seen: Array = []
+	for id in on_screen:
+		seen.append(snappedf(float(on_screen[id]), 0.1))
+	var least: float = seen.min() if not seen.is_empty() else 0.0
+	_ok("телефон лёжа: короткая строка, которой не хватило места, ждёт очереди и видна не меньше %.0f с" % HUD.NOTE_TTL,
+			not hidden0.is_empty() and seen.size() == 3 and least >= HUD.NOTE_TTL - 0.15,
+			"сначала не видно: %s; на экране, с: %s" % [str(hidden0), str(seen)])
+	_ok("пачка уходит из ленты целиком", hud.notes.is_empty() and t < 30.0, "за %.1f с" % t)
+	# Повторы одной строки (пять раз нажали туда, куда не достать) в очередь не встают.
+	hud.notes = []
+	for k in 4:
+		hud.notify("Далеко: подойди ближе", Color.WHITE)
+	hud._lay_sig = -1
+	hud._ensure_layout()
+	var twins_shown: int = (hud._lay.get("note_ids", []) as Array).size()
+	var spent: float = 0.0
+	while not hud.notes.is_empty() and spent < 30.0:
+		hud._tick_notes(step)
+		hud._ensure_layout()
+		spent += step
+	_ok("повторы одной строки в очередь не встают: уходят за %.0f с" % HUD.NOTE_TTL,
+			twins_shown < 4 and spent <= HUD.NOTE_TTL + 0.15, "на экране %d из 4, ушли за %.1f с" % [twins_shown, spent])
+	# HUD скрыт — ленты на экране нет: время идёт у всех, строки не копятся за меню.
+	for line in burst:
+		hud.notify(line, Color.WHITE)
+	hud._lay_sig = -1
+	hud._ensure_layout()
+	hud.visible = false
+	var waited: float = 0.0
+	while waited < HUD.NOTE_TTL + 0.05:
+		hud._tick_notes(step)
+		waited += step
+	var left: Array = []
+	for n in hud.notes:
+		left.append(String(n["text"]))
+	_ok("HUD скрыт: короткие строки уходят через %.0f с, как раньше" % HUD.NOTE_TTL,
+			left.size() == 1 and String(left[0]).length() > HUD.NOTE_LONG, str(left))
+	hud.visible = hud_on0
+	hud.notes = notes0
+	hud._note_serial += 1
+	UI.set_ui_scale(s0, false)
+	hud.size = sz0
+	hud._lay_sig = -1
+	tc.force_k = k0
+	tc.set_enabled(touch0)
 
 
 # --------------------------------------------------------------------------- панели
