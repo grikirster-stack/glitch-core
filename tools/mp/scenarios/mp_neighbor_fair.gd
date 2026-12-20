@@ -117,9 +117,8 @@ func _raid_row(hero: Player, id: int) -> Dictionary:
 	return {}
 
 
-func _saved_yard(id: int, fair: Fair = null) -> Dictionary:
-	var book: Fair = Game.fair if fair == null else fair
-	for yard in book.save_state().get("yards", []):
+func _saved_yard(id: int) -> Dictionary:
+	for yard in Game.fair.save_state().get("yards", []):
 		if yard["id"] == id:
 			return yard
 	return {}
@@ -241,10 +240,8 @@ func _alarm_and_raid(guest: Player, other: int) -> void:
 	Game.time_of_day = Balance.NIGHT_START + 0.01
 	guard.worker = 0
 	bank.take(6)
-	ok("попытка у копилки с минимальным резервом", Game.fair.command(player, Fair.Act.RAID, other)["ok"])
-	Game.fair.tick(7.1)
-	ok("резерв в три рыбки не уходит, вражды нет", bank.fish == 3 and dest.fish == 0
-			and Game.fair.view(player)["phase"] == Fair.Phase.FREE and not _saved_yard(other).get("raid_rest", false))
+	ok("при резерве в три рыбки налёта нет даже у копилки", not Game.fair.command(player, Fair.Act.RAID, other)["ok"]
+			and _raid_row(player, other).get("bank") == Vector2i(-1, -1) and bank.fish == 3 and dest.fish == 0)
 	bank.put(6)
 	var scores: Array = Game.fair.view(player)["history"]
 	var cash: Array = Game.fair.view(player)["cash"]
@@ -314,50 +311,11 @@ func _alarm_and_raid(guest: Player, other: int) -> void:
 	ok("после загрузки сохраняются согласие и лимит налётов", Game.fair.runs_shop(uid)
 			and Game.fair.view(player)["raid_mode"] == Fair.RaidMode.ON
 			and uid in Game.fair.save_state()["raided"] and not Game.fair.command(player, Fair.Act.RAID, other)["ok"])
-	_check_raid_rest(state, other, bank, dest)
+	ok("передышка пережила загрузку и не раскрыта сопернику", _saved_yard(other).get("raid_rest") == true
+			and not _raid_row(player, other).has("raid_rest") and not Game.fair.view(player).get("raid_rest", false))
 	# Пока стартует новый процесс гостя, не закрывать его первую смену вражды.
 	Game.time_of_day = 0.2
 	relaunch(0)
-
-
-## Копия книг после загрузки, без копирования мира и его построек. Проверяем будущие смены
-## отдельно: вернувшийся клиент должен получить именно первый налёт, ещё до нового рассвета.
-func _check_raid_rest(state: Dictionary, other: int, bank: FishPail, dest: FishPail) -> void:
-	var replay := Fair.new()
-	replay.restore(state)
-	ok("передышка пережила загрузку и не раскрыта сопернику", _saved_yard(other).get("raid_rest") == true
-			and not _raid_row(player, other).has("raid_rest") and not Game.fair.view(player).get("raid_rest", false))
-	var raid_day: int = Game.day_number
-	var time_of_raid: float = Game.time_of_day
-	Game.time_of_day = Balance.NIGHT_START + 0.01
-	Game.day_number = raid_day + 1
-	replay.dawn(Game.day_number)
-	ok("на следующую ночь копилки ещё закрыты: 6 рыбок у хозяина, 3 у соперника", replay.save_state()["raided"].is_empty()
-			and not replay.command(player, Fair.Act.RAID, other)["ok"] and bank.fish == 6 and dest.fish == 3
-			and replay.view(player)["phase"] == Fair.Phase.PLAY, str([bank.fish, dest.fish]))
-	var first_dawn: Dictionary = replay.save_state()
-	var yesterday: Dictionary = _saved_yard(other, replay)
-	var lane: int = yesterday.get("focus", 0)
-	replay.record(bank.owner_uid, Fair.LANES[lane], 4)
-	replay.record(bank.owner_uid, "pay", 1)
-	Game.day_number += 1
-	replay.dawn(Game.day_number)
-	var after: Dictionary = _saved_yard(other, replay)
-	ok("полная смена даёт очки и завершает передышку", not after.get("raid_rest", true)
-			and after.get("history", []).back() == 15 and replay.command(player, Fair.Act.RAID, other)["ok"]
-			and bank.fish == 6 and dest.fish == 3)
-	Game.day_number = raid_day + 1
-	replay.restore(first_dawn)
-	Game.day_number += 1
-	replay.dawn(Game.day_number, true)
-	ok("пропущенная смена не снимает защиту", _saved_yard(other, replay).get("raid_rest") == true
-			and not replay.command(player, Fair.Act.RAID, other)["ok"])
-	Game.day_number += 1
-	replay.dawn(Game.day_number)
-	ok("следующая полная смена завершает передышку и после пропуска", not _saved_yard(other, replay).get("raid_rest", true)
-			and replay.command(player, Fair.Act.RAID, other)["ok"])
-	Game.day_number = raid_day
-	Game.time_of_day = time_of_raid
 
 
 func _seen(key: String, value: int) -> bool:

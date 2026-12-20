@@ -25374,3 +25374,9 @@ msgstr "Verás una meta cuando tu rival complete su primer turno."
 #: scripts/world/farm.gd
 msgid "налёт −%d"
 msgstr "asalto −%d"
+
+msgid "Свободных рыбок нет. Запас на зарплаты защищён."
+msgstr "No quedan peces libres. La reserva para sueldos está protegida."
+
+msgid "Для налёта нужна своя копилка со свободным местом."
+msgstr "Para un asalto, necesitas espacio en tu propia hucha."

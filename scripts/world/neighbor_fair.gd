@@ -33,6 +33,7 @@ var _resend: int = 0
 const RAID_SECONDS := 7.0
 const RAID_RANGE := 3
 const RAID_MAX := 3
+const RAID_RESERVE := 3
 var _raiding: Dictionary = {}  # uid → незавершённый налёт, прерывается при уходе
 var _raided: Dictionary = {}  # участвовал в успешном налёте с любой стороны, до рассвета
 ## Соперник растёт (_grow_rivals): столько закрытых смен подряд двор игрока впереди Снежка по
@@ -337,11 +338,16 @@ func command(hero, act: int, target: int = 0) -> Dictionary:
 					return denied
 				if not Game.is_night():
 					return {"ok": false, "text": Tr.word("Для налёта дождись ночи."), "chest": null}
-				var bank: FishPail = _nearest(_members.find_key(target), hero)
+				var owner: int = _members.find_key(target)
+				var bank: FishPail = _nearest_raid_bank(owner, hero)
+				if bank == null:
+					var closest: FishPail = _nearest(owner, hero)
+					if closest != null and _in_range(hero, closest):
+						if _guarded(closest):
+							return {"ok": false, "text": Tr.word("Копилку охраняет сторож."), "chest": null}
+						return {"ok": false, "text": Tr.word("Свободных рыбок нет. Запас на зарплаты защищён."), "chest": null}
 				if bank == null or not _in_range(hero, bank):
 					return {"ok": false, "text": Tr.word("Подойди к чужой копилке на три клетки."), "chest": null}
-				if _guarded(bank):
-					return {"ok": false, "text": Tr.word("Копилку охраняет сторож."), "chest": null}
 				if _nearest(uid, hero, true) == null:
 					return {"ok": false, "text": Tr.word("Нужна своя копилка со свободным местом."), "chest": null}
 				_raiding[uid] = {"hero": hero, "bank": bank, "target": target, "left": RAID_SECONDS}
@@ -382,16 +388,49 @@ func _can_raid(uid: int, y: Dictionary, target: int) -> bool:
 	return y["target"] == target
 
 
+## Общие копилки не считаем ни добычей, ни гарантией зарплаты чужого двора.
+static func _raid_pails(uid: int) -> Array:
+	return FishPail.of_owner(uid).filter(func(p: FishPail) -> bool: return p.owner_uid == uid)
+
+
 static func _nearest(uid: int, hero, need_room: bool = false) -> FishPail:
 	var nearest: FishPail
 	var best: float = INF
-	for p in FishPail.of_owner(uid):
-		if p.owner_uid != uid or (need_room and p.room() <= 0):
+	for p in _raid_pails(uid):
+		if need_room and p.room() <= 0:
 			continue
 		var dist: float = hero.global_position.distance_squared_to(p.global_position)
 		if dist < best:
 			best = dist
 			nearest = p
+	return nearest
+
+
+## Зарплаты платятся из общей казны двора, а не из каждой отдельной копилки.
+## Число работников у каждой копилки хозяина уже учитывает все его зоны.
+static func _raid_surplus(banks: Array) -> int:
+	var total: int = 0
+	for p in banks:
+		total += p.fish
+	if total <= RAID_RESERVE:
+		return 0
+	var reserve: int = maxi(RAID_RESERVE, banks[0].workers_near() * Balance.WORKER_PAY)
+	return maxi(0, total - reserve)
+
+
+static func _nearest_raid_bank(owner: int, hero) -> FishPail:
+	var banks: Array = _raid_pails(owner)
+	if _raid_surplus(banks) <= 0:
+		return null
+	var nearest: FishPail
+	var best: float = INF
+	for bank in banks:
+		if bank.fish <= 0:
+			continue
+		var dist: float = hero.global_position.distance_squared_to(bank.global_position)
+		if dist < best and not _guarded(bank):
+			best = dist
+			nearest = bank
 	return nearest
 
 
@@ -429,13 +468,11 @@ func tick(delta: float) -> void:
 			continue
 		_raiding.erase(uid)
 		var dest: FishPail = _nearest(uid, h, true)
-		var reserve: int = maxi(3, bank.workers_near() * Balance.WORKER_PAY)
-		var amount: int = mini(RAID_MAX, bank.fish - reserve)
-		if dest == null or amount <= 0 or _guarded(bank):
+		var amount: int = mini(RAID_MAX, mini(bank.fish, _raid_surplus(_raid_pails(bank.owner_uid))))
+		if dest != null:
+			amount = mini(amount, dest.room())
+		if dest == null or _guarded(bank) or not bank.take(amount):
 			_notify(y["id"], Tr.word("Налёт сорвался."))
-			continue
-		amount = mini(amount, dest.room())
-		if not bank.take(amount):
 			continue
 		dest.put(amount)
 		Farm.note_raid(bank.owner_uid, amount)
@@ -540,11 +577,11 @@ func dawn(day: int, skipped: bool = false) -> void:
 			var scored: Dictionary = tally(y["cash"], y["focus"])
 			y["history"] = with_shift(y["history"], scored["score"])
 			y["last_focus"] = y["focus"] if int(scored["bonus"]) > 0 else 3
+			# Смена налёта уже шла. Защищаем следующую полную; промотка её не закрывает.
+			if y.get("raid_rest", false) and day > int(y["raid_day"]) + 1:
+				y["raid_rest"] = false
 		if complete and y["raid_mode"] == RaidMode.QUEUED:
 			y["raid_mode"] = RaidMode.ON
-		# Защищаем одну полную смену после налёта. Промотка не расходует передышку.
-		if complete and y.get("raid_rest", false) and day > int(y["raid_day"]) + 1:
-			y["raid_rest"] = false
 		y["ready"] = present
 		y["cash"] = [0, 0, 0, 0]
 		y["focus"] = y["next"]
@@ -625,9 +662,10 @@ func view(hero) -> Dictionary:
 	me["traded"] = _traded.has(uid)
 	me["invited"] = _invited.has(uid)
 	var rows: Array = []
+	var has_room: bool = Net.is_host() and me["raid_mode"] == RaidMode.ON and _nearest(uid, hero, true) != null
 	for y in _yards.values():
-		var raid: bool = _can_raid(uid, me, y["id"])
-		var bank: FishPail = _nearest(_members.find_key(y["id"]), hero) if raid else null
+		var raid: bool = has_room and _can_raid(uid, me, y["id"])
+		var bank: FishPail = _nearest_raid_bank(_members.find_key(y["id"]), hero) if raid else null
 		rows.append({"bank": bank.cell if bank != null else Vector2i(-1, -1), "id": y["id"], "nick": y["nick"], "history": y["history"].duplicate(),
 				"last_focus": y["last_focus"], "away": _absent.has(y["id"]), "busy": int(y["phase"]) != Phase.FREE})
 	me["rows"] = rows

@@ -25374,3 +25374,9 @@ msgstr "A target will appear after your rival completes their first shift."
 #: scripts/world/farm.gd
 msgid "налёт −%d"
 msgstr "raid −%d"
+
+msgid "Свободных рыбок нет. Запас на зарплаты защищён."
+msgstr "No fish to take. The wage reserve is protected."
+
+msgid "Для налёта нужна своя копилка со свободным местом."
+msgstr "You need room in your own piggy bank to raid."

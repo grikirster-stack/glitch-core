@@ -25374,3 +25374,9 @@ msgstr "A meta aparece quando seu rival concluir o primeiro turno."
 #: scripts/world/farm.gd
 msgid "налёт −%d"
 msgstr "saque −%d"
+
+msgid "Свободных рыбок нет. Запас на зарплаты защищён."
+msgstr "Não há peixes disponíveis. A reserva de salários está protegida."
+
+msgid "Для налёта нужна своя копилка со свободным местом."
+msgstr "Para atacar, precisas de espaço no teu próprio cofrinho."

@@ -25374,3 +25374,9 @@ msgstr "Rakibin ilk vardiyasını tamamladığında hedef belli olacak."
 #: scripts/world/farm.gd
 msgid "налёт −%d"
 msgstr "baskın −%d"
+
+msgid "Свободных рыбок нет. Запас на зарплаты защищён."
+msgstr "Alınabilecek balık yok. Maaşlar için ayrılan pay korunuyor."
+
+msgid "Для налёта нужна своя копилка со свободным местом."
+msgstr "Baskın için kendi kumbaranda boş yer olmalı."
