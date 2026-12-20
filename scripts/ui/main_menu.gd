@@ -5,8 +5,8 @@ extends Control
 ## (сид, хардкор галочкой), «Продолжить» (#119: последний забег одним тапом) и
 ## «Загрузить» (#132: список сохранений — секция «ЗАГРУЗКА» в конце), сетевые экраны (MP-H, #93: «Создать игру», «Найти игру»,
 ## «Подключиться по IP», подключение, лобби — секция «СЕТЕВЫЕ ЭКРАНЫ» в конце),
-## номер версии в углу. Релизная сборка один раз спрашивает GitHub о новой
-## версии и, если она есть, делает строку ссылкой «скачать» (#300).
+## номер версии в углу. Релизная сборка спрашивает свою площадку о новой версии
+## и показывает кнопку «Обновить», если та новее (#300, ADR-015).
 ##
 ## Показ: main.gd открывает scenes/menu.tscn только при запуске без аргументов
 ## командной строки, не под --script и без сессии (Net.session) — тесты и CI
@@ -107,8 +107,8 @@ var version_label: Label
 ## Кнопка «Обновить до X»: видна, когда вышла версия новее (#300). На телефоне — крупная,
 ## под героем: по мелкой строке версии в углу палец не попадал.
 var update_button: Button = null
-## Куда ведёт «Обновить» и на какую версию. Пусто — обновления нет.
-var update_url: String = ""
+## Куда ведёт «Обновить», в порядке попыток. Пусто — обновления нет.
+var _update_targets: PackedStringArray = []
 var update_tag: String = ""
 ## Ссылка, которую открыла кнопка в последний раз (без окна ссылку не открываем — тесты).
 var update_opened: String = ""
@@ -549,7 +549,7 @@ func _make_update_button() -> Button:
 
 ## Релизная сборка с окном: один запрос. Headless, «dev» и ошибка — строка как была.
 func _start_update_check() -> void:
-	if not UpdateCheck.should_check(Profile.build_version(), DisplayServer.get_name() == "headless"):
+	if TestEnv.active() or not UpdateCheck.should_check(Profile.build_version(), DisplayServer.get_name() == "headless"):
 		return
 	var req: HTTPRequest = HTTPRequest.new()
 	req.timeout = UPDATE_TIMEOUT
@@ -602,19 +602,25 @@ func channel_worlds(body: String) -> bool:
 	return true
 
 
-## Найденная версия: появляется кнопка «Обновить до X». На телефоне она ведёт сразу к APK,
-## если он есть в релизе; в сборке для магазина — на страницу игры в приложении магазина.
+## На Android пробуем сначала приложение магазина; вне Android — только его веб-страницу.
+static func update_targets(found: Dictionary, android: bool) -> PackedStringArray:
+	var store_links: PackedStringArray = Store.links()
+	if store_links.size() >= 2:
+		return store_links if android else PackedStringArray([store_links[1]])
+	var html_url: String = String(found.get("html_url", ""))
+	var apk_url: String = String(found.get("apk_url", ""))
+	if android and apk_url != "":
+		return PackedStringArray([apk_url])
+	return PackedStringArray([html_url]) if html_url != "" else PackedStringArray()
+
+
+## Найденная версия: появляется кнопка «Обновить до X».
 func _apply_update(found: Dictionary) -> void:
 	var tag: String = str(found.get("tag", ""))
-	var html_url: String = str(found.get("html_url", ""))
-	var apk_url: String = str(found.get("apk_url", ""))
-	if tag == "" or html_url == "":
+	if tag == "" or str(found.get("html_url", "")) == "":
 		return
 	update_tag = tag
-	if Store.is_store():
-		update_url = Store.links()[0]
-	else:
-		update_url = apk_url if OS.get_name() == "Android" and apk_url != "" else html_url
+	_update_targets = update_targets(found, OS.get_name() == "Android")
 	version_label.text = tr("версия %s · вышла %s") % [Profile.build_version(), tag]
 	_refresh_update_button()
 
@@ -622,7 +628,7 @@ func _apply_update(found: Dictionary) -> void:
 func _refresh_update_button() -> void:
 	if update_button == null:
 		return
-	update_button.visible = update_url != ""
+	update_button.visible = not _update_targets.is_empty()
 	update_button.disabled = _update_busy
 	update_button.text = tr("Проверяю версию…") if _update_busy else tr("Обновить до %s") % update_tag
 	if compact == 1:
@@ -632,9 +638,9 @@ func _refresh_update_button() -> void:
 ## «Обновить»: меню могло простоять открытым долго — сначала спрашиваем, не вышла ли версия
 ## ещё свежее, и качаем самую новую. Нет ответа — ту, о которой знаем.
 func _open_update() -> void:
-	if update_url == "" or _update_busy:
+	if _update_targets.is_empty() or _update_busy:
 		return
-	if not UpdateCheck.should_check(Profile.build_version(), DisplayServer.get_name() == "headless"):
+	if TestEnv.active() or not UpdateCheck.should_check(Profile.build_version(), DisplayServer.get_name() == "headless"):
 		_launch_update()
 		return
 	_update_busy = true
@@ -661,18 +667,23 @@ func _on_recheck_completed(result: int, code: int, _headers: PackedStringArray, 
 	_launch_update()
 
 
+## Отказ открыть приложение магазина ведёт только на веб-страницу того же магазина.
+## Возвращает последний испробованный адрес; opener позволяет проверить отказ без ОС.
+static func open_update_targets(targets: PackedStringArray, opener: Callable) -> String:
+	var last: String = ""
+	for target in targets:
+		last = target
+		if opener.call(target) == OK:
+			break
+	return last
+
+
 func _launch_update() -> void:
-	if update_url == "":
+	if _update_targets.is_empty():
 		return
-	update_opened = update_url
-	if not links_outside():
-		return
-	links_opened += 1
-	if OS.shell_open(update_url) != OK and Store.is_store():
-		# Приложения магазина на устройстве нет — та же страница в браузере.
-		update_opened = Store.links()[1]
-		links_opened += 1
-		OS.shell_open(update_opened)
+	update_opened = _update_targets[0]
+	if links_outside():
+		update_opened = open_update_targets(_update_targets, _open_external_link)
 
 
 func _refresh_ui_scale_button() -> void:
@@ -1415,16 +1426,17 @@ static func privacy_url() -> String:
 func open_page(url: String) -> void:
 	page_opened = url
 	if links_outside():
-		links_opened += 1
-		OS.shell_open(url)
+		_open_external_link(url)
+
+
+func _open_external_link(url: String) -> Error:
+	links_opened += 1
+	return OS.shell_open(url)
 
 
 ## Открывать ли ссылки снаружи игры — в браузере и в приложении магазина. В проверках —
 ## никогда: ни без окна, ни с окном (godot --path . -- --test, инструменты под --script,
-## сценарии; TestEnv). Раньше проверка кнопки «Обновить», запущенная с окном, открывала в
-## браузере страницу релиза, а у «сборки для магазина» — ссылку mimarket://: Windows не знает
-## такого приложения и показывает своё окно с ошибкой, а следом открывается страница магазина.
-## Куда игра повела бы игрока, проверки читают в update_opened и page_opened.
+## сценарии; TestEnv). Куда игра повела бы игрока, проверки читают в update_opened и page_opened.
 func links_outside() -> bool:
 	return pages_in_browser and DisplayServer.get_name() != "headless" and not TestEnv.active()
 
