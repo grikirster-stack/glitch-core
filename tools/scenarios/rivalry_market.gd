@@ -287,10 +287,14 @@ func _wallet_split() -> void:
 	var paid: bool = _stall.seller_sell(sale)
 	Game.fish_in_scenario = false
 	var arrival: int = int(sale["pay"])
+	var in_wallet: int = Game.wallet() - before
 	ok("одна часть платы в копилку, остаток в кошелёк — один подтверждённый заказ",
-			paid and arrival >= 2 and _pail.fish == Balance.PAIL_CAP and Game.wallet() == before + arrival - 1
+			paid and arrival >= 2 and _pail.fish == Balance.PAIL_CAP and in_wallet == arrival - 1
 			and Game.rivalry.market_today.get("sales") == 1 and Game.rivalry.market_today.get("fish") == arrival,
-			"плата %d, в кошельке +%d, замер %s" % [arrival, Game.wallet() - before, str(Game.rivalry.market_today)])
+			"плата %d, в кошельке +%d, замер %s" % [arrival, in_wallet, str(Game.rivalry.market_today)])
+	# Профиль тестовый, но общий у этого прогона. Не оставляем в нём выручку для других сценариев.
+	if in_wallet > 0:
+		Profile.spend_fish(in_wallet, "", Game.fish_account())
 
 
 func _sell_by_hand() -> bool:

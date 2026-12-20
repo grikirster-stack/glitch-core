@@ -2608,6 +2608,9 @@ func _reset_world() -> void:
 	p.mining_progress = 0.0
 	p.mining_cell = Vector2i(-1, -1)
 	p.trees_chopped = 0   # карточка учит рубить заново (#1475): дерево рубят многие сценарии
+	# Подсказки хозяйства разовые для героя. Несколько сценариев пользуются тем же узлом игрока.
+	for hint in ["till_taught", "stall_wait_taught", "jobs_taught"]:
+		p.remove_meta(hint)
 	p.task_progress = 0.0
 	p.emp_cd = 0.0
 	p.slash_cd = 0.0
