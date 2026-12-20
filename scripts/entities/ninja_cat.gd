@@ -51,6 +51,9 @@ var look: int = 0
 ## Остаётся работать: номер имени работника (−1 — нет) и куда он идёт, x.
 var hired: int = -1
 var _hire_x: float = 0.0
+## Наряд хозяйства того, к чьему месту он идёт (Workers.crew_of): по дороге он уже в нём —
+## таким и встанет у корзины (ADR-010, § 7в). Марионетке места не приходит — фартук простой.
+var _hire_crew: Array = []
 ## Клан биома (BiomeStyle.NINJA): Тени на лугу, Метели в снегу, Спор в грибном лесу…
 var clan: Dictionary = {}
 ## Зрачки на слое эмиссии: ночью светятся.
@@ -321,6 +324,7 @@ func _free_cat(by: Node2D) -> void:
 		if place != null:
 			hired = place.worker - 1
 			_hire_x = place.global_position.x
+			_hire_crew = Workers.crew_of(place)
 			facing = 1 if _hire_x >= global_position.x else -1
 		var inv = by.get("inv")
 		var first: bool = inv != null and not inv.has_seen(IDs.I.WORK_BASKET)
@@ -376,7 +380,7 @@ func _draw() -> void:
 	if freed and hired >= 0:
 		# Остаётся работать: шубка побелела, на нём уже фартук — таким он встанет у корзины.
 		# Раскладка та же: голова, одёжка и «за спиной» у работника — как у ниндзя.
-		Workers.draw_cat(self, lay, hired, breath)
+		Workers.draw_cat(self, lay, hired, breath, 0.0, _hire_crew)
 		draw_band(self, lay, clan.get("band", BAND), breath)
 		_heart(Vector2(-2.0, -26.0 - _freed_t * 10.0).round())
 		_sync_eyes()
