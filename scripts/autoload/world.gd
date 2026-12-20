@@ -704,21 +704,31 @@ func _place_sand_pockets() -> void:
 ## сиде 2024 в 200 колонках от лагеря осталось 43 клетки песка, а стекольные задания трёх
 ## жителей и поручение ратуши просят 64. Песка в SAND_NEAR_COLS колонках от лагеря меньше
 ## SAND_NEAR_MIN — досыпаем такие же линзы (своё ГСЧ) в 24–150 колонках от лагеря, мимо
-## Мурграда, фундаментов, руин и терминалов, только вместо камня и земли. Где песка хватает,
+## Мурграда, фундаментов, руин и терминалов, только вместо камня, земли и песчаника. Где песка хватает,
 ## ГСЧ не тратится и мир того же сида прежний. Свой мир сервера — как задумал автор файла.
 const SAND_NEAR_MIN: int = 64
 const SAND_NEAR_COLS: int = 200
 const SAND_TOPUP_SALT: int = 0x544F5055   # «TOPU»
 const SAND_TOPUP_TRIES: int = 80
+## Песок под рукой (#1615): в SAND_CLOSE_COLS колонках от лагеря — не меньше SAND_CLOSE_MIN
+## клеток, на первое стекольное задание жителя (десять стёкол). 64 клетки в 200 колонках могут
+## лечь у края: на сиде 1001 деревня Костяного края съела три западных кармана, восточные
+## остались в 84–105 колонках, и ближе 80 колонок песка не было вовсе (ревизия экономики,
+## «Песок для стекла»: до 20-й клетки — 268 колонок при цели 120). Окно — то же, что «руда у
+## лагеря» в ревизии (tools/economy_dump.gd: ±80 колонок). Не хватает — досыпаем линзы в 24–75
+## колонках, своим ГСЧ; где хватает, мир того же сида прежний.
+const SAND_CLOSE_MIN: int = 20
+const SAND_CLOSE_COLS: int = 80
+const SAND_CLOSE_SALT: int = 0x434C4F53   # «CLOS»
 ## Клетки песка, которые досыпал _top_up_sand в этом мире (сценарий sand_near_camp).
 var sand_added: Array[Vector2i] = []
 
 
-## Клеток песка в SAND_NEAR_COLS колонках от лагеря (вся глубина).
-func sand_near_camp() -> int:
+## Клеток песка в cols колонках от лагеря (вся глубина): по умолчанию — SAND_NEAR_COLS.
+func sand_near_camp(cols: int = SAND_NEAR_COLS) -> int:
 	var cx: int = W / 2
 	var n: int = 0
-	for x in range(maxi(0, cx - SAND_NEAR_COLS), mini(W, cx + SAND_NEAR_COLS)):
+	for x in range(maxi(0, cx - cols), mini(W, cx + cols)):
 		for y in H:
 			if tiles[y * W + x] == IDs.T.SAND:
 				n += 1
@@ -730,16 +740,25 @@ func _top_up_sand() -> void:
 	if WorldPack.active():
 		return
 	var have: int = sand_near_camp()
-	if have >= SAND_NEAR_MIN:
-		return
+	if have < SAND_NEAR_MIN:
+		_sand_lenses(SAND_TOPUP_SALT, SAND_NEAR_COLS, have, SAND_NEAR_MIN, 150)
+	var close: int = sand_near_camp(SAND_CLOSE_COLS)
+	if close < SAND_CLOSE_MIN:
+		_sand_lenses(SAND_CLOSE_SALT, SAND_CLOSE_COLS, close, SAND_CLOSE_MIN, SAND_CLOSE_COLS - 5)
+
+
+## Досыпать линзы песка в 24–reach колонках от лагеря (своё ГСЧ salt), пока в cols колонках
+## не наберётся need клеток (have — сколько уже есть). Песком становятся камень, земля и
+## песчаник — как в карманах шага 5b; что легло, пишется в sand_added.
+func _sand_lenses(salt: int, cols: int, have: int, need: int, reach: int) -> void:
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
-	r.seed = int(world_seed) ^ SAND_TOPUP_SALT
+	r.seed = int(world_seed) ^ salt
 	var cx: int = W / 2
 	for attempt in SAND_TOPUP_TRIES:
-		if have >= SAND_NEAR_MIN:
+		if have >= need:
 			break
 		var side: int = 1 if r.randf() < 0.5 else -1
-		var px: int = cx + side * r.randi_range(24, 150)
+		var px: int = cx + side * r.randi_range(24, reach)
 		var dy: int = r.randi_range(4, 14)
 		var hw: int = r.randi_range(3, 4)
 		var hh: int = r.randi_range(1, 2)
@@ -755,10 +774,11 @@ func _top_up_sand() -> void:
 				if fx * fx + fy * fy > 1.0 or y <= surface[x] + 2 or y >= H - 3:
 					continue
 				var t: int = get_tile(x, y)
-				if t == IDs.T.STONE or t == IDs.T.DIRT:
+				if t == IDs.T.STONE or t == IDs.T.DIRT or t == IDs.T.SANDSTONE:
 					set_tile_raw(x, y, IDs.T.SAND)
-					have += 1
 					sand_added.append(Vector2i(x, y))
+					if absi(x - cx) < cols:
+						have += 1
 
 
 ## Линза песка (px, py, полуширина hw, полувысота hh) никому не мешает: не у лагеря, не под

@@ -53,7 +53,7 @@ const CI_SECONDS: Dictionary = {
 	"clockwork_deeds": 60,
 	"clockwork_tasks": 45,
 	"spore_bed": 32,
-	"sand_near_camp": 30,
+	"sand_near_camp": 38,
 	"guide_chain": 31,
 	"fatigue": 28,
 	"ski_resort_world": 28,
@@ -1085,7 +1085,7 @@ const REGISTRY: Dictionary = {
 		"file": "sand_near_camp.gd",
 		"title": "песок у лагеря на стекло",
 		"timeout_ms": 120000,
-		"desc": "в каждом краю у лагеря не меньше World.SAND_NEAR_MIN клеток песка; Город на сиде 2024 — мир досыпал линзы мимо лагеря, Мурграда и фундаментов; Город на 31337 не тронут (#1615)",
+		"desc": "в каждом краю у лагеря не меньше World.SAND_NEAR_MIN клеток песка, из них в 80 колонках — не меньше World.SAND_CLOSE_MIN; Город на сиде 2024 — мир досыпал линзы мимо лагеря, Мурграда и фундаментов; Костяной край на сиде 1001 — досыпал песок под рукой; Город на 31337 не тронут (#1615)",
 	},
 	"economy": {
 		"file": "economy.gd",
