@@ -916,7 +916,7 @@ static func decode_global(b: PackedByteArray) -> Dictionary:
 ## u8 тип (Ev) · координата 2×u16 · аргументы:
 ##   SOUND — id звука u8, громкость s8 (дБ), тон u8 (×100);
 ##   NOTIFY — u16 длина + текст UTF-8 + цвет u32 (RGBA8);
-##   FX — вид u8 (Fx) + u8 аргумент;
+##   FX — вид u8 (Fx) + u8 аргумент; у атомной волны далее до 80 переносов (каждый 5 Б);
 ##   HIT — удар по своему герою (владельцу, канал 2): отбрасывание 2×s16 (px/с) +
 ##         оглушение u8 (×100 с) — MP-D;
 ##   RENT — срок проката владельцу героя (канал 2): снаряжение u8 (номер в
@@ -960,8 +960,14 @@ static func encode_notify(pos: Vector2, text: String, color: Color, icon: int = 
 	return encode_event(Ev.NOTIFY, pos, a)
 
 
-static func encode_fx(pos: Vector2, kind: int, arg: int) -> PackedByteArray:
-	return encode_event(Ev.FX, pos, PackedByteArray([kind & 0xFF, arg & 0xFF]))
+const BLAST_MOVE_BYTES: int = 5
+const BLAST_ANIM_LIMIT: int = 80
+
+
+static func encode_fx(pos: Vector2, kind: int, arg: int, rocks: PackedByteArray = PackedByteArray()) -> PackedByteArray:
+	var args := PackedByteArray([kind & 0xFF, arg & 0xFF])
+	args.append_array(rocks)
+	return encode_event(Ev.FX, pos, args)
 
 
 static func encode_hit(pos: Vector2, knock: Vector2, stun: float) -> PackedByteArray:
@@ -1045,8 +1051,13 @@ static func decode_event(b: PackedByteArray) -> Dictionary:
 			d["color"] = Color.hex(a.decode_u32(2 + n))
 			d["icon"] = a.decode_u8(2 + n + 4)
 		Ev.FX:
-			if a.size() != 2:
+			if a.size() < 2:
 				return {}
+			if a.size() > 2:
+				var tail: int = a.size() - 2
+				if a[0] != Fx.BLAST or (a[1] & 128) == 0 or tail % BLAST_MOVE_BYTES != 0 or tail > BLAST_MOVE_BYTES * BLAST_ANIM_LIMIT:
+					return {}
+				d["rocks"] = a.slice(2)
 			d["kind"] = a[0]
 			d["arg"] = a[1]
 		Ev.HIT:
@@ -1352,6 +1363,7 @@ static func schema_sample() -> PackedByteArray:
 		encode_sound(Vector2(100, 200), 5, -6.0, 1.2),
 		encode_notify(Vector2(0, 0), "Рядом нет вентиляции", Color(1.0, 0.5, 0.25), 0),
 		encode_fx(Vector2(1, 2), 3, 4),
+		encode_fx(Vector2(80, 112), Fx.BLAST, 128 | 7, PackedByteArray([254, 1, 5, 0, IDs.T.STONE])),
 		encode_hit(Vector2(5, 6), Vector2(-120.0, -80.0), 0.12),
 		encode_rent(Vector2(7, 8), 2, 600.0),
 		encode_thread(Vector2(9, 10), 8),

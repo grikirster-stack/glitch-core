@@ -4348,13 +4348,16 @@ func set_tile(x: int, y: int, id: int) -> void:
 		_net_mark_tile(idx)
 
 
-## Атомная волна заменяет твёрдое твёрдым. Состояние мира, сохранение, свет и сеть
-## видят результат сразу. Тайлы и декор обновляются по бюджету; физику и воду не будим.
-func compact_blast_cells(changes: Dictionary[Vector2i, int]) -> void:
+## Атомная волна меняет карту одним ходом. Только пролом и завал меняют коллизии;
+## замена породы не будит жидкости. Новая лава появляется в защищённых сухих лунках.
+func apply_blast_cells(changes: Dictionary[Vector2i, int]) -> void:
 	if changes.is_empty():
 		return
 	var finished: PackedByteArray = tiles.duplicate()
 	var light_changes: Array[Vector2i] = []
+	var moved_edges: Array[Vector2i] = []
+	var lava_cells: Array[Vector2i] = []
+	var collector_columns: Dictionary = {}
 	var paints: bool = tilemap != null and not blind
 	var yard: Rect2i = yard_area()
 	var touched_yard: bool = false
@@ -4363,16 +4366,42 @@ func compact_blast_cells(changes: Dictionary[Vector2i, int]) -> void:
 		var before: int = finished[idx]
 		var after: int = changes[c]
 		finished[idx] = after
+		var moved: bool = _solid_tbl[before] != _solid_tbl[after]
+		if moved:
+			moved_edges.append(c)
+			collector_columns[c.x] = true
+			if c.x < surface.size() and c.y < surface[c.x] and sky_changes.size() < SKY_CHANGES_MAX:
+				sky_changes.append(idx)
+		if after == IDs.T.LAVA and lava.size() == W * H:
+			lava[idx] = LAVA_MAX
+			lava_cells.append(c)
 		if _tile_light_pow[before] != _tile_light_pow[after]:
 			light_changes.append(c)
 		if _net_track:
 			_net_mark_tile(idx)
 		if paints:
 			_blast_paint.append(idx)
+			if moved:
+				if after == IDs.T.AIR:
+					tilemap.erase_cell(c)
+				for d: Vector2i in Blast.ADJACENT:
+					var edge: Vector2i = c + d
+					if in_bounds(edge.x, edge.y):
+						_blast_paint.append(edge.y * W + edge.x)
 			var span: Vector2i = _blast_decor.get(c.x, Vector2i(c.y, c.y))
 			_blast_decor[c.x] = Vector2i(mini(c.y, span.x), maxi(c.y, span.y))
 		touched_yard = touched_yard or yard.has_point(c)
 	tiles = finished
+	if not moved_edges.is_empty():
+		solid_rev += moved_edges.size()
+		for c: Vector2i in moved_edges:
+			_update_astar(c.x, c.y)
+	if not collector_columns.is_empty():
+		for m in machines.values():
+			if is_instance_valid(m) and collector_columns.has(m.cell.x) and m.has_method("note_column"):
+				m.note_column(m.cell.x)
+	for c: Vector2i in lava_cells:
+		_lava_mark_around(c.x, c.y)
 	for c in light_changes:
 		_update_lights_around(c.x, c.y)
 	if beams != null:
@@ -4394,7 +4423,8 @@ func _tick_blast_paint() -> void:
 		var idx: int = _blast_paint[_blast_paint_head]
 		_blast_paint_head += 1
 		# Тайл берём текущий, а не из взрыва: его уже могли выкопать или заменить.
-		_refresh_cell(idx % W, idx / W)
+		if _water_px[idx] == 0:
+			_refresh_cell(idx % W, idx / W)
 		if Time.get_ticks_usec() - t0 >= BLAST_PAINT_BUDGET_US:
 			break
 	if _blast_paint_head == _blast_paint.size():
@@ -6140,6 +6170,11 @@ func cell_atlas(x: int, y: int) -> Vector2i:
 	if id == IDs.T.AIR or not in_bounds(x, y):
 		return Vector2i(-1, -1)
 	return _atlas_var[id * DB.VARIANTS + _cell_variant(x, y, id)]
+
+
+## Фактура летящего блока: старый материал приходит от хоста, даже если клетка уже пустая.
+func blast_rock_atlas(c: Vector2i, material: int) -> Vector2i:
+	return _atlas_var[material * DB.VARIANTS + _cell_variant(c.x, c.y, material)]
 
 
 ## Пересчёт варианта соседней клетки после правки рядом (воздух не трогаем — он пуст).

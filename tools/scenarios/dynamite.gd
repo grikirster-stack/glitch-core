@@ -389,9 +389,9 @@ func _bomb() -> void:
 	var c: Vector2i = _arena(12)
 	var first: Dictionary = await _bomb_once(c, false)
 	var res: Dictionary = first["res"]
-	ok("атомная бомба: уплотняет землю и песок, сохраняет жилу, воздух и число блоков", bool(first["boom"])
+	ok("атомная бомба в тесноте: уплотняет землю и песок, сохраняет жилу, воздух и число блоков", bool(first["boom"])
 			and int(res.get("broken", -1)) == 0 and bool(first["kept"]) and bool(first["materials"])
-			and (res.get("dropped", {}) as Dictionary).is_empty() and int(res.get("compacted", 0)) > 4,
+			and (res.get("dropped", {}) as Dictionary).is_empty() and int(res.get("compacted", 0)) >= 2,
 			"уплотнено %d" % int(res.get("compacted", 0)))
 	var bottom: bool = true
 	for dx in range(-1, 2):
@@ -471,6 +471,22 @@ func _solid_snapshot(cells: Array[Vector2i]) -> Dictionary:
 	return out
 
 
+## Две стороны сухой выработки, под ними — порода. Цистерна остаётся отдельной.
+func _cave_delta(before: Dictionary) -> Dictionary:
+	var removed: Array[Vector2i] = []
+	var settled: Array[Vector2i] = []
+	var molten: Array[Vector2i] = []
+	for c: Vector2i in before:
+		if before[c] and not World.is_solid_cell(c):
+			if World.get_tile_v(c) == IDs.T.LAVA:
+				molten.append(c)
+			else:
+				removed.append(c)
+		elif not before[c] and World.is_solid_cell(c):
+			settled.append(c)
+	return {"removed": removed, "settled": settled, "molten": molten}
+
+
 func _same_solids(solids: Dictionary) -> bool:
 	for cell in solids:
 		if World.is_solid_cell(cell) != bool(solids[cell]):
@@ -501,7 +517,7 @@ func _wide_bomb() -> void:
 	for cell in Blast.ring(c, r):
 		World.set_tile(cell.x, cell.y, IDs.T.SAND if cell.x < c.x else IDs.T.STONE)
 	var chest_cell: Vector2i = c + Vector2i(12, 0)
-	var hard: Vector2i = c + Vector2i(-12, 0)
+	var hard: Vector2i = c + Vector2i(-12, 1)
 	var outside: Vector2i = c + Vector2i(0, depth + 2)
 	World.set_tile(hard.x, hard.y, IDs.T.BEDROCK)
 	World.set_tile(outside.x, outside.y, IDs.T.STONE)
@@ -514,6 +530,7 @@ func _wide_bomb() -> void:
 	var cow_floor: Vector2i = c + Vector2i(26, -5)
 	clear_cells(cow_floor + Vector2i(-2, -5), cow_floor + Vector2i(7, -1))
 	var cow: Plant = World.add_planted("cow", cow_floor.x, cow_floor.y, Plant.BORN_GROWN)
+	clear_cells(c + Vector2i(-35, -4), c + Vector2i(50, 0))
 	var chest: Chest = put_machine("Chest", chest_cell, 0) as Chest
 	chest.receive_item(IDs.I.APPLE, 3)
 	var bomb: AtomBomb = put_machine("AtomBomb", c, 0) as AtomBomb
@@ -532,7 +549,7 @@ func _wide_bomb() -> void:
 	var around_water: Rect2i = reservoir.grow(1)
 	var water0: PackedByteArray = _water_snapshot(around_water)
 	var full_cells: int = water0.count(World.FLUID_MAX)
-	var solids: Dictionary = _solid_snapshot(footprint + Blast.ring(c, r))
+	var solids: Dictionary = _solid_snapshot(footprint + Blast.ring(c, r) + Blast.ring(c, r + 1))
 	var why: String = bomb.ignite(0, 0.4)
 	var fluid0: PackedByteArray = World.fluid.duplicate()
 	var queue0: int = World.fluid_pending()
@@ -545,13 +562,22 @@ func _wide_bomb() -> void:
 	var boom: bool = Blast.count == blast_count + 1
 	var fluid_unchanged: bool = World.fluid == fluid0 and World.fluid_pending() == queue0 and World.fluid_steps == steps0
 	var result: Dictionary = Blast.last
-	ok("широкий заряд уплотнил оба края, не превратил воздух в блок или наоборот, глубина ограничена", why == "" and boom
-			and int(result.get("radius", 0)) == r and int(result.get("compacted", 0)) > 6600 and _same_solids(solids)
+	var delta: Dictionary = _cave_delta(solids)
+	ok("широкий заряд уплотнил оба края, глубина ограничена", why == "" and boom
+			and int(result.get("radius", 0)) == r and int(result.get("compacted", 0)) > 5900
 			and World.get_tile_v(right) == IDs.T.STONE and World.get_tile_v(left) == IDs.T.STONE
 			and World.get_tile_v(c + Vector2i(0, depth)) == IDs.T.STONE and World.get_tile_v(outside) == IDs.T.STONE,
 			"заменено %d, порода %.1f мс (план %.1f, запись %.1f)" % [int(result.get("compacted", 0)),
 					float(result.get("terrain_us", 0)) / 1000.0, float(result.get("plan_us", 0)) / 1000.0,
 					float(result.get("commit_us", 0)) / 1000.0])
+	var moved: int = result.get("broken", 0)
+	ok("в пещере выбито больше полного круга динамита, каждый блок улёгся в завал",
+			moved > Blast.offsets(Balance.DYNAMITE_RADIUS).size() and moved <= Balance.BOMB_WIDE_ROCKFALL
+			and delta["removed"].size() == moved and delta["settled"].size() == moved,
+			"пустых %d, блоков завала %d, переносов %d" % [delta["removed"].size(), delta["settled"].size(), moved])
+	var lava_count: int = result.get("melted", 0)
+	ok("лава осталась из породы на дне в отдельных карманах", lava_count > 0 and lava_count <= Balance.BOMB_WIDE_LAVA
+			and delta["molten"].size() == lava_count, "клеток лавы %d" % lava_count)
 	ok("широкий взрыв не меняет сундук, грунт под ним и крепкую породу", is_instance_valid(chest)
 			and World.machines.get(chest_cell) == chest and chest.slots[0].id == IDs.I.APPLE and chest.slots[0].count == 3
 			and World.get_tile_v(chest_cell + Vector2i.DOWN) == IDs.T.DIRT and World.get_tile_v(hard) == IDs.T.BEDROCK)
@@ -563,6 +589,9 @@ func _wide_bomb() -> void:
 			and World.explored[right.y * World.W + right.x] != 0)
 	await wait(2.2)
 	var effects: Dictionary = fx.blasts.back() if is_instance_valid(fx) and not fx.blasts.is_empty() else {}
+	ok("в полёте — крупные куски породы с началом в проломе и концом в завале", not effects.get("rocks", []).is_empty()
+			and effects["rocks"].size() <= 80 and _rock_targets(effects["rocks"], delta),
+			"траекторий %d" % effects.get("rocks", []).size())
 	var spray: int = 0
 	for sample: Dictionary in effects.get("ground", []):
 		if bool(sample["wet"]) and Rect2(reservoir.position * World.TILE, reservoir.size * World.TILE).grow(1.0).has_point(sample["pos"]):
@@ -593,8 +622,9 @@ func _wide_bomb() -> void:
 		if is_instance_valid(plant) and plant.kind == "cow" and World.world_to_cell(plant.home_pos) == cow_floor:
 			loaded_cow = plant
 			cow_ok = plant.cow_blast_landing == landing and World.world_to_cell(plant.global_position) == landing
-	var restored: bool = loaded and _water_snapshot(around_water) == water0 and World.get_tile_v(left) == IDs.T.STONE
-	ok("после сохранения и загрузки уплотнение, вода и место посадки коровы сохранены", restored and cow_ok,
+	var restored: bool = loaded and _water_snapshot(around_water) == water0 and World.get_tile_v(left) == IDs.T.STONE \
+			and _cave_delta(solids) == delta
+	ok("загрузка сохраняет пролом, завал, лаву, воду и новое место коровы", restored and cow_ok,
 			"загрузка и порода %s, корова %s" % [restored, cow_ok])
 	var old_specs: Array = World.plant_specs()
 	for row: Array in old_specs:
@@ -604,6 +634,13 @@ func _wide_bomb() -> void:
 	ok("старое сохранение без записи о прыжке возвращает корову на исходное место",
 			is_instance_valid(loaded_cow) and loaded_cow.cow_blast_landing.x < 0
 			and World.world_to_cell(loaded_cow.global_position) == cow_floor)
+
+
+func _rock_targets(rocks: Array, delta: Dictionary) -> bool:
+	for rock: Dictionary in rocks:
+		if not World.world_to_cell(rock["from"]) in delta["removed"] or not World.world_to_cell(rock["to"]) in delta["settled"]:
+			return false
+	return true
 
 
 ## Уровни воды в цистерне и по клетке за каждой стенкой.

@@ -7062,8 +7062,8 @@ msgid "Блок для стен, пола и крыши домика: крепч
 msgstr "Un bloque para paredes, suelo y tejado de la casita: más fuerte que la piedra"
 
 #: scripts/core/item_notes.gd
-msgid "Большая волна уплотняет землю и песок. В оплавленной породе остаются находки"
-msgstr "Una gran onda compacta la tierra y la arena. Busca hallazgos en la roca fundida"
+msgid "Волна вырывает блоки и складывает их в завалы. Порода в проломе оплавляется"
+msgstr "La onda arranca bloques y los amontona. La roca expuesta se funde"
 
 #: scripts/core/item_notes.gd
 msgid "Бревенчатая стена. Дерево для дверей, лежанки, склада и канатки"
@@ -7574,8 +7574,8 @@ msgid "Зуб, что грызёт камень. Надень на червя (E
 msgstr "Un diente que mastica piedra. Pónselo a un gusano (E en la madriguera): hierro"
 
 #: scripts/core/item_notes.gd
-msgid "Блоки не исчезают: земля становится камнем, песок — песчаником"
-msgstr "Los bloques no desaparecen: la tierra se vuelve piedra y la arena, arenisca"
+msgid "Блоки летят от пролома в завалы. Земля становится камнем, песок — песчаником"
+msgstr "Los bloques salen volando y forman montones. La tierra se vuelve piedra y la arena, arenisca"
 
 #: scripts/core/item_notes.gd
 msgid "Из двух — железный слиток: металл покрепче меди"
@@ -7662,8 +7662,8 @@ msgid "Костяной червь грызёт кости, как лакомс�
 msgstr "Al gusano de hueso le encantan los huesos: dale alguno y seréis amigos antes"
 
 #: scripts/core/item_notes.gd
-msgid "Волна подбросит, но не ранит. У домов котиков фитиль не загорится"
-msgstr "La onda te lanza sin herirte. La mecha no prende cerca de las casas"
+msgid "Волна подбросит, но не ранит. Лава обжигает, а у домов фитиль не загорится"
+msgstr "La onda te lanza sin herirte. La lava quema. La mecha no se enciende cerca de casas"
 
 #: scripts/core/item_notes.gd
 msgid "Красный жжёт теней, синий морозит, жёлтый светит ярко, зелёный чинит постройки"
@@ -7826,8 +7826,8 @@ msgid "На дне шахты не больно падать с {rubber_safe1}, 
 msgstr "En un pozo no duele caer {rubber_safe1}, {rubber_safe2} o {rubber_safe3} bloques, según capas; si no, medio daño"
 
 #: scripts/core/item_notes.gd
-msgid "Внизу следа — атомное стекло, по краям — кристаллы и обсидиан. Докопай лапами"
-msgstr "Busca vidrio atómico abajo y cristales y obsidiana en los bordes. Excava con las patas"
+msgid "В лунках бывает лава, в стенках — атомное стекло, кристаллы и обсидиан"
+msgstr "Puede quedar lava en los huecos y vidrio atómico, cristales y obsidiana en las paredes"
 
 #: scripts/core/item_notes.gd
 msgid "На пирог нужны мука, яйцо, вишни ×{pie_cherries} и уголь. Мука — из {flour_wheat} колосков"
@@ -7910,8 +7910,8 @@ msgid "Обсидиан — у лавы Адского края: на берег
 msgstr "La obsidiana está junto a la lava de la Tierra de Lava: en orillas de mares de lava"
 
 #: scripts/core/item_notes.gd
-msgid "Ищи внизу оплавленного следа бомбы: не больше {bomb_trophies} блоков с одного взрыва"
-msgstr "Busca abajo en el terreno fundido: hasta {bomb_trophies} bloques por explosión"
+msgid "Ищи на оплавленном краю пролома: не больше {bomb_trophies} блоков с одного взрыва"
+msgstr "Busca en el borde fundido de la abertura: hasta {bomb_trophies} bloques por explosión"
 
 #: scripts/core/item_notes.gd
 msgid "От щита и обода мяч отскакивает. Пинай и набивай его, как мячик; E рядом — забрать"

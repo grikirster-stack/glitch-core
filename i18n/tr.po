@@ -7062,8 +7062,8 @@ msgid "Блок для стен, пола и крыши домика: крепч
 msgstr "Ev duvarı, zemini ve çatısı için blok: taştan sağlam"
 
 #: scripts/core/item_notes.gd
-msgid "Большая волна уплотняет землю и песок. В оплавленной породе остаются находки"
-msgstr "Geniş bir dalga toprağı ve kumu sıkıştırır. Erimiş kayada buluntular ara"
+msgid "Волна вырывает блоки и складывает их в завалы. Порода в проломе оплавляется"
+msgstr "Dalga blokları koparıp yığar. Açığa çıkan kaya erir"
 
 #: scripts/core/item_notes.gd
 msgid "Бревенчатая стена. Дерево для дверей, лежанки, склада и канатки"
@@ -7574,8 +7574,8 @@ msgid "Зуб, что грызёт камень. Надень на червя (E
 msgstr "Taşı kemiren diş. Solucana tak (yuvada E) — demir cevheri taşır"
 
 #: scripts/core/item_notes.gd
-msgid "Блоки не исчезают: земля становится камнем, песок — песчаником"
-msgstr "Bloklar kaybolmaz: toprak taşa, kum kum taşına dönüşür"
+msgid "Блоки летят от пролома в завалы. Земля становится камнем, песок — песчаником"
+msgstr "Bloklar yarıktan fırlayıp yığılır. Toprak taşa, kum kum taşına dönüşür"
 
 #: scripts/core/item_notes.gd
 msgid "Из двух — железный слиток: металл покрепче меди"
@@ -7662,8 +7662,8 @@ msgid "Костяной червь грызёт кости, как лакомс�
 msgstr "Kemik solucanı kemikleri ödül gibi kemirir: biraz ver, daha çabuk dost olursunuz"
 
 #: scripts/core/item_notes.gd
-msgid "Волна подбросит, но не ранит. У домов котиков фитиль не загорится"
-msgstr "Dalga seni havaya atar ama yaralamaz. Fitil evlerin yakınında yanmaz"
+msgid "Волна подбросит, но не ранит. Лава обжигает, а у домов фитиль не загорится"
+msgstr "Dalga seni yaralamadan havaya fırlatır. Lav yakar. Fitil evlerin yanında yanmaz"
 
 #: scripts/core/item_notes.gd
 msgid "Красный жжёт теней, синий морозит, жёлтый светит ярко, зелёный чинит постройки"
@@ -7826,8 +7826,8 @@ msgid "На дне шахты не больно падать с {rubber_safe1}, 
 msgstr "Kuyu dibinde {rubber_safe1}, {rubber_safe2}, {rubber_safe3} kareden düşmek acıtmaz. Daha yüksek — yarı hasar"
 
 #: scripts/core/item_notes.gd
-msgid "Внизу следа — атомное стекло, по краям — кристаллы и обсидиан. Докопай лапами"
-msgstr "Altta atom camı, kenarlarda kristal ve obsidyen ara. Patilerinle kaz"
+msgid "В лунках бывает лава, в стенках — атомное стекло, кристаллы и обсидиан"
+msgstr "Çukurlarda lav, duvarlarda atom camı, kristal ve obsidyen kalabilir"
 
 #: scripts/core/item_notes.gd
 msgid "На пирог нужны мука, яйцо, вишни ×{pie_cherries} и уголь. Мука — из {flour_wheat} колосков"
@@ -7910,8 +7910,8 @@ msgid "Обсидиан — у лавы Адского края: на берег
 msgstr "Obsidyen Lav Diyarı'nın lavı yanında: lav denizi kıyılarında ve derindeki lavda"
 
 #: scripts/core/item_notes.gd
-msgid "Ищи внизу оплавленного следа бомбы: не больше {bomb_trophies} блоков с одного взрыва"
-msgstr "Erimiş zeminin altına bak: bir patlamada en fazla {bomb_trophies} blok"
+msgid "Ищи на оплавленном краю пролома: не больше {bomb_trophies} блоков с одного взрыва"
+msgstr "Yarığın erimiş kenarına bak: patlama başına en fazla {bomb_trophies} blok"
 
 #: scripts/core/item_notes.gd
 msgid "От щита и обода мяч отскакивает. Пинай и набивай его, как мячик; E рядом — забрать"

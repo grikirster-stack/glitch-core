@@ -1104,7 +1104,9 @@ func net_event(_sender: int, payload: PackedByteArray) -> void:
 		NetCodec.Ev.FX:
 			rec["kind"] = int(e["kind"])
 			rec["arg"] = int(e["arg"])
-			NetPlayers.play_fx(int(e["kind"]), e["pos"], int(e["arg"]))
+			if e.has("rocks"):
+				rec["rocks"] = e["rocks"]
+			NetPlayers.play_fx(int(e["kind"]), e["pos"], int(e["arg"]), e.get("rocks", PackedByteArray()))
 		NetCodec.Ev.HIT:
 			if player != null:
 				player.net_on_hit(e["knock"], float(e["stun"]))

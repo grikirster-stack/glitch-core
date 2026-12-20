@@ -5,7 +5,8 @@ extends RefCounted
 ## ранит и не ломает постройки, а цена заряда выше любой выгоды от находок.
 ##
 ##   * Динамит выбивает мягкие блоки и роняет предмет с каждой Balance.DYNAMITE_DROP_EVERY-й клетки.
-##     Атомный заряд сохраняет число блоков: земля и песок становятся плотнее, предметов нет.
+##     Атомный заряд вырывает сухую породу и укладывает её по краям; земля и песок
+##     уплотняются, местами остаются карманы лавы. Предметов нет.
 ##   * Не трогает (guard_cells, breaks): постройки и клетку под каждой, землю под растениями и
 ##     могилками, чертёж соседа по миру, фундаменты (World.protected_rects), воду и лаву.
 ##   * След бомбы (aftermath): кольцо вокруг области оплавляется — песок в стекло, внизу атомное
@@ -26,6 +27,7 @@ const SALT: int = 0x424C5354   # «BLST»
 ## Бит «атомная» в аргументе события Fx.BLAST; младшие семь бит — радиус в клетках.
 const FX_ATOMIC: int = 128
 const NOTE_COLOR: Color = Color(1.0, 0.75, 0.55)
+const ADJACENT: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 
 ## Последний взрыв — что вышло (detonate): сценарии и ревизия.
 static var last: Dictionary = {}
@@ -201,9 +203,17 @@ static func refusal_pack(center: Vector2i, r: int, uid: int) -> String:
 
 # ------------------------------------------------------------------ ВЗРЫВ
 
-## Атомная волна оставляет открытые места открытыми и не превращает руду, дерево или постройки.
-## Плотность передаётся более твёрдым существующим материалом, без новых предметов или клеток.
-static func compaction(center: Vector2i, r: int, guards: Dictionary, footprint: Array[Vector2i], out: Dictionary) -> Dictionary[Vector2i, int]:
+static func _compressed(tid: int) -> int:
+	match tid:
+		IDs.T.DIRT, IDs.T.GRASS, IDs.T.MOSS:
+			return IDs.T.STONE
+		IDs.T.SAND:
+			return IDs.T.SANDSTONE
+	return tid
+
+
+## За пределами пролома замена твёрдого твёрдым не меняет рельеф и не будит воду.
+static func compaction(center: Vector2i, r: int, guards: Dictionary, footprint: Array[Vector2i]) -> Dictionary[Vector2i, int]:
 	var changes: Dictionary[Vector2i, int] = {}
 	var map: PackedByteArray = World.tiles
 	var forbidden: Array[Rect2i] = []
@@ -218,12 +228,7 @@ static func compaction(center: Vector2i, r: int, guards: Dictionary, footprint: 
 		if c.x < 0 or c.x >= World.W or c.y < 0 or c.y >= World.H:
 			continue
 		var before: int = map[c.y * World.W + c.x]
-		var after: int = before
-		match before:
-			IDs.T.DIRT, IDs.T.GRASS, IDs.T.MOSS:
-				after = IDs.T.STONE
-			IDs.T.SAND:
-				after = IDs.T.SANDSTONE
+		var after: int = _compressed(before)
 		if after == before or guards.has(c):
 			continue
 		var blocked: bool = false
@@ -233,15 +238,199 @@ static func compaction(center: Vector2i, r: int, guards: Dictionary, footprint: 
 				break
 		if not blocked and (not fair or Game.fair.sites.site_at(c) == 0):
 			changes[c] = after
-	aftermath(center, r, guards, out, changes)
 	return changes
 
 
-## Взорвать заряд после удаления фитиля. Только динамит выбивает клетки и даёт предметы.
-## Атомный заряд меняет породу на месте; вся правка проходит одним ходом хоста.
+static func _dry(c: Vector2i) -> bool:
+	return World.fluid_level(c) == 0 and World.lava_level(c) == 0
+
+
+## Слой вокруг жидких клеток не проламываем. Даже тонкий невидимый слой воды учитывается.
+static func _dry_edge(c: Vector2i) -> bool:
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			if not _dry(c + Vector2i(dx, dy)):
+				return false
+	return true
+
+
+## Ищем только воздух своей пещеры/поверхности, не складываем камень за глухой стеной.
+static func _blast_air(center: Vector2i, r: int) -> Dictionary:
+	if World.get_tile_v(center) != IDs.T.AIR or not _dry(center):
+		return {}
+	var air := {center: true}
+	var queue: Array[Vector2i] = [center]
+	var head: int = 0
+	var height: int = depth(r) + 2
+	while head < queue.size():
+		var c: Vector2i = queue[head]
+		head += 1
+		for offset: Vector2i in ADJACENT:
+			var at: Vector2i = c + offset
+			if not air.has(at) and World.in_bounds(at.x, at.y) and _inside(at.x - center.x, at.y - center.y, r + 2, height) \
+					and World.get_tile_v(at) == IDs.T.AIR and _dry(at):
+				air[at] = true
+				queue.append(at)
+	return air
+
+
+static func _landing_open(c: Vector2i, guards: Dictionary) -> bool:
+	return not guards.has(c) and not World.machines.has(c) and _dry_edge(c) \
+			and (Game.creative or not World.is_protected(c)) and not World._body_in_cell(c)
+
+
+## Число мест зависит от настоящего сухого пространства. Завал растёт от пола вверх;
+## высота полосы меняется по столбцам, чтобы не выходила ровная стена.
+static func _rock_banks(center: Vector2i, air: Dictionary, guards: Dictionary) -> Dictionary:
+	var beds: Array[Array] = [[], []]
+	var rims: Array[int] = [0, 0]
+	for c: Vector2i in air:
+		var dx: int = c.x - center.x
+		if absi(dx) < 2 or not World.is_solid_cell(c + Vector2i.DOWN) or not _landing_open(c, guards):
+			continue
+		var side: int = 0 if dx < 0 else 1
+		beds[side].append(c)
+		rims[side] = maxi(rims[side], absi(dx))
+	var slots: Array[Array] = [[], []]
+	var cut: Array[int] = [0, 0]
+	for side in 2:
+		if beds[side].is_empty():
+			continue
+		cut[side] = maxi(1, rims[side] / 2)
+		# Начинаем лощину у центра, складываем камни от дальних стен к ближним.
+		beds[side].sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			return a.y > b.y if a.x == b.x else (a.x < b.x if side == 0 else a.x > b.x))
+		for floor: Vector2i in beds[side]:
+			if absi(floor.x - center.x) <= cut[side]:
+				continue
+			for lift in range(4 + mix(floor) % 3):
+				var at: Vector2i = floor + Vector2i.UP * lift
+				if not air.has(at) or (lift > 0 and not _landing_open(at, guards)):
+					break
+				slots[side].append(at)
+	# Из тупиковой стенки тоже можно выбить породу, если завалу есть место с другой стороны.
+	for side in 2:
+		if slots[side].is_empty():
+			cut[side] = cut[1 - side]
+	return {"slots": slots, "cut": cut}
+
+
+## Отрываем породу с краёв открытого пространства, пока ей есть куда лечь. В каждом
+## переносе один исходный блок даёт ровно один блок завала, а не предмет или новую клетку.
+static func _rockfall(center: Vector2i, r: int, guards: Dictionary, changes: Dictionary[Vector2i, int]) -> Array[Vector3i]:
+	var moves: Array[Vector3i] = []
+	var air: Dictionary = _blast_air(center, r)
+	if air.is_empty():
+		return moves
+	var banks: Dictionary = _rock_banks(center, air, guards)
+	var slots: Array[Array] = banks["slots"]
+	var cut: Array[int] = banks["cut"]
+	var cap: int = Balance.BOMB_WIDE_ROCKFALL if r == Balance.BOMB_WIDE_RADIUS else Balance.BOMB_ROCKFALL
+	var stop: int = mini(cap, slots[0].size() + slots[1].size())
+	var head: int = 0
+	var filled := [0, 0]
+	var seen := {center: true}
+	var queue: Array[Vector2i] = [center]
+	while head < queue.size() and moves.size() < stop:
+		var c: Vector2i = queue[head]
+		head += 1
+		for offset: Vector2i in ADJACENT:
+			var at: Vector2i = c + offset
+			var dx: int = at.x - center.x
+			if seen.has(at) or dx < -cut[0] or dx > cut[1] or not _inside(dx, at.y - center.y, r, depth(r)):
+				continue
+			seen[at] = true
+			if air.has(at):
+				queue.append(at)
+				continue
+			var tid: int = World.get_tile_v(at)
+			if not MELTABLE.has(tid) or not breaks(at, guards) or World.machines.has(at) or not _dry_edge(at):
+				continue
+			var side: int = 0 if dx < 0 else 1
+			if filled[side] >= slots[side].size():
+				side = 1 - side
+				if filled[side] >= slots[side].size():
+					break
+			var to: Vector2i = slots[side][filled[side]]
+			filled[side] += 1
+			changes[at] = IDs.T.AIR
+			changes[to] = _compressed(tid)
+			moves.append(Vector3i(at.y * World.W + at.x, to.y * World.W + to.x, tid))
+			queue.append(at)
+			if moves.size() == stop:
+				break
+	return moves
+
+
+static func _blast_tile(c: Vector2i, changes: Dictionary[Vector2i, int]) -> int:
+	return changes.get(c, World.get_tile_v(c))
+
+
+## Несколько настоящих клеток лавы из оставшейся породы — только в сухой выемке,
+## где снизу и с боков есть стенки. Не разливаем лаву по всей площади волны.
+static func _melt_pockets(center: Vector2i, r: int, guards: Dictionary, moves: Array[Vector3i], changes: Dictionary[Vector2i, int]) -> int:
+	var limit: int = Balance.BOMB_WIDE_LAVA if r == Balance.BOMB_WIDE_RADIUS else Balance.BOMB_LAVA
+	var candidates: Array[Vector2i] = []
+	for move: Vector3i in moves:
+		var below := Vector2i(move.x % World.W, move.x / World.W + 1)
+		if below.y >= center.y and MELTABLE.has(_blast_tile(below, changes)) and MELTABLE.has(World.get_tile_v(below)):
+			candidates.append(below)
+	var count_melted: int = 0
+	# Отдаём предпочтение дну, которое видно из пролома, а не самой глубокой щели.
+	candidates.sort_custom(_nearer.bind(center + Vector2i.DOWN * mini(depth(r), 6)))
+	for c: Vector2i in candidates:
+		if breaks(c, guards) and _dry_edge(c) and not World._body_in_cell(c + Vector2i.UP) \
+				and DB.tile_solid(_blast_tile(c + Vector2i.DOWN, changes)) \
+				and DB.tile_solid(_blast_tile(c + Vector2i.LEFT, changes)) \
+				and DB.tile_solid(_blast_tile(c + Vector2i.RIGHT, changes)):
+			changes[c] = IDs.T.LAVA
+			count_melted += 1
+			if count_melted == limit:
+				break
+	return count_melted
+
+
+static func _rock_sample(moves: Array[Vector3i]) -> Array[Vector3i]:
+	if moves.size() <= NetCodec.BLAST_ANIM_LIMIT:
+		return moves
+	var out: Array[Vector3i] = []
+	for index in NetCodec.BLAST_ANIM_LIMIT:
+		out.append(moves[index * moves.size() / NetCodec.BLAST_ANIM_LIMIT])
+	return out
+
+
+## Координаты относительно заряда, по байту на ось. Хост присылает точные места,
+## иначе клиент может рассчитать другой завал (котик уже сдвинулся, защитный тайл не пришёл).
+static func _pack_rocks(center: Vector2i, moves: Array[Vector3i]) -> PackedByteArray:
+	var bytes := PackedByteArray()
+	bytes.resize(moves.size() * NetCodec.BLAST_MOVE_BYTES)
+	for index in moves.size():
+		var move: Vector3i = moves[index]
+		var p: int = index * NetCodec.BLAST_MOVE_BYTES
+		bytes.encode_s8(p, move.x % World.W - center.x)
+		bytes.encode_s8(p + 1, move.x / World.W - center.y)
+		bytes.encode_s8(p + 2, move.y % World.W - center.x)
+		bytes.encode_s8(p + 3, move.y / World.W - center.y)
+		bytes[p + 4] = move.z
+	return bytes
+
+
+static func _unpack_rocks(center: Vector2i, bytes: PackedByteArray) -> Array[Vector3i]:
+	var out: Array[Vector3i] = []
+	for p in range(0, bytes.size(), NetCodec.BLAST_MOVE_BYTES):
+		var from := center + Vector2i(bytes.decode_s8(p), bytes.decode_s8(p + 1))
+		var to := center + Vector2i(bytes.decode_s8(p + 2), bytes.decode_s8(p + 3))
+		var material: int = bytes[p + 4]
+		if World.in_bounds(from.x, from.y) and World.in_bounds(to.x, to.y) and MELTABLE.has(material):
+			out.append(Vector3i(from.y * World.W + from.x, to.y * World.W + to.x, material))
+	return out
+
+
+## Взорвать заряд после удаления фитиля. Динамит выбивает клетки и даёт предметы;
+## бомба переносит камень и оставляет оплавленный след одним ходом хоста.
 static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Dictionary:
 	var out: Dictionary = {"center": center, "radius": r, "atomic": atomic, "broken": 0, "compacted": 0, "dropped": {},
-			"glass": 0, "trophy": 0, "crystals": 0, "obsidian": 0, "chained": 0}
+			"glass": 0, "trophy": 0, "crystals": 0, "obsidian": 0, "melted": 0, "chained": 0}
 	if not Net.is_authority():
 		return out
 	var start: int = Time.get_ticks_usec()
@@ -249,17 +438,27 @@ static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Di
 	var footprint: Array[Vector2i] = disc(center, r)
 	var scenery: Dictionary = {}
 	var scenery_us: int = 0
+	var rocks := PackedByteArray()
+	var cow_hops: Dictionary = {}
 	if atomic:
-		var changes: Dictionary[Vector2i, int] = compaction(center, r, guards, footprint, out)
+		cow_hops = _plan_cow_hops(World.cell_to_world(center), r, guards)
+		var changes: Dictionary[Vector2i, int] = compaction(center, r, guards, footprint)
+		out["compacted"] = changes.size()
+		var moves: Array[Vector3i] = _rockfall(center, r, guards, changes)
+		out["broken"] = moves.size()
+		out["melted"] = _melt_pockets(center, r, guards, moves, changes)
+		aftermath(center, r, guards, out, changes, moves)
 		out["plan_us"] = Time.get_ticks_usec() - start
+		var sample: Array[Vector3i] = _rock_sample(moves)
+		if Net.is_host():
+			rocks = _pack_rocks(center, sample)
 		if not Net.no_view and is_instance_valid(UI.world_fx):
 			var sample_start: int = Time.get_ticks_usec()
-			scenery = UI.world_fx.capture_atom_ground(center, r, changes)
+			scenery = UI.world_fx.capture_atom_ground(center, r, changes, sample)
 			scenery_us = Time.get_ticks_usec() - sample_start
 		var commit_start: int = Time.get_ticks_usec()
-		World.compact_blast_cells(changes)
+		World.apply_blast_cells(changes)
 		out["commit_us"] = Time.get_ticks_usec() - commit_start
-		out["compacted"] = changes.size()
 		if r == Balance.BOMB_WIDE_RADIUS:
 			World.reveal_cells(footprint)
 	else:
@@ -280,8 +479,12 @@ static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Di
 	out["terrain_us"] = Time.get_ticks_usec() - start - scenery_us
 	out["scenery_us"] = scenery_us
 	if atomic:
-		out["cows_moved"] = _scatter_cows(World.cell_to_world(center), r)
-	wave(center, r, atomic, scenery)
+		for cow: Plant in cow_hops:
+			cow.set_cow_landing(cow_hops[cow], true)
+		out["cows_moved"] = cow_hops.size()
+		if not cow_hops.is_empty():
+			Game.mark_cow_moved()
+	wave(center, r, atomic, scenery, rocks)
 	last = out
 	count += 1
 	return out
@@ -328,30 +531,45 @@ static func _nearer(a: Vector2i, b: Vector2i, to: Vector2i) -> bool:
 	return a.x < b.x if a.x != b.x else a.y < b.y
 
 
-## След атомной бомбы: кольцо вокруг области. Оплавляются только грунт и порода вне защиты. На дне (ближайшие к нижней точке кольца) — до BOMB_TROPHIES клеток атомного
-## стекла; песок — в стекло (у большого заряда с лимитом); в породе (HOSTS) по порядку хэша —
-## до BOMB_CRYSTALS жил кристалла глитча и до BOMB_OBSIDIAN клеток обсидиана. Счёт — в out.
-static func aftermath(center: Vector2i, r: int, guards: Dictionary, out: Dictionary, changes: Dictionary[Vector2i, int]) -> void:
+## Находки остаются на видимом краю пролома, запасное место — внешнее кольцо.
+## Переделываем только оставшуюся породу, не воздух, лаву или опору постройки.
+static func aftermath(center: Vector2i, r: int, guards: Dictionary, out: Dictionary,
+		changes: Dictionary[Vector2i, int], moves: Array[Vector3i]) -> void:
 	var soft: Array[Vector2i] = []
+	var exposed: Dictionary = {}
+	for move: Vector3i in moves:
+		var gap := Vector2i(move.x % World.W, move.x / World.W)
+		for offset: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var c: Vector2i = gap + offset
+			if not exposed.has(c) and _inside(c.x - center.x, c.y - center.y, r + 1, depth(r) + 1) \
+					and MELTABLE.has(_blast_tile(c, changes)) and _dry_edge(c) and breaks(c, guards):
+				exposed[c] = true
+				soft.append(c)
 	for c in ring(center, r):
-		if MELTABLE.has(World.get_tile_v(c)) and breaks(c, guards):
+		if not exposed.has(c) and MELTABLE.has(_blast_tile(c, changes)) and breaks(c, guards):
 			soft.append(c)
-	var bottom: Vector2i = center + Vector2i(0, depth(r) + 1)
-	soft.sort_custom(_nearer.bind(bottom))
-	var glass_max: int = Balance.BOMB_WIDE_GLASS if r == Balance.BOMB_WIDE_RADIUS else soft.size()
+	var bottom: Vector2i = center + Vector2i.DOWN * (depth(r) + 1 if exposed.is_empty() else mini(depth(r), 7))
+	soft.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		if exposed.has(a) != exposed.has(b):
+			return exposed.has(a)
+		return _nearer(a, b, bottom))
 	var rock: Array[Vector2i] = []
+	var rim: Array[Vector2i] = []
 	for c in soft:
 		var tid: int = World.get_tile_v(c)
 		if int(out["trophy"]) < Balance.BOMB_TROPHIES:
 			changes[c] = IDs.T.ATOM_GLASS
 			out["trophy"] = int(out["trophy"]) + 1
-		elif tid == IDs.T.SAND and int(out["glass"]) < glass_max:
+		elif tid == IDs.T.SAND and int(out["glass"]) < Balance.BOMB_WIDE_GLASS:
 			changes[c] = IDs.T.GLASS
 			out["glass"] = int(out["glass"]) + 1
 		elif HOSTS.has(tid):
-			rock.append(c)
+			if exposed.has(c):
+				rock.append(c)
+			else:
+				rim.append(c)
 	var i: int = 0
-	for c in by_mix(rock):
+	for c in by_mix(rock) + by_mix(rim):
 		if i < Balance.BOMB_CRYSTALS:
 			changes[c] = IDs.T.CRYSTAL_ORE
 			out["crystals"] = int(out["crystals"]) + 1
@@ -379,8 +597,8 @@ static func _chain(center: Vector2i, r: int, uid: int) -> int:
 
 # ------------------------------------------------------------------ ВОЛНА
 
-static func _scatter_cows(at: Vector2, r: int) -> int:
-	var moved: int = 0
+static func _plan_cow_hops(at: Vector2, r: int, guards: Dictionary) -> Dictionary:
+	var hops: Dictionary = {}
 	var reach: float = toss_reach(r)
 	for node in World.get_tree().get_nodes_in_group("bird_splash_cow"):
 		var cow: Plant = node as Plant
@@ -388,16 +606,17 @@ static func _scatter_cows(at: Vector2, r: int) -> int:
 			continue
 		var delta: Vector2 = cow.global_position - at
 		delta.y *= float(r) / float(depth(r))
-		if delta.length_squared() <= reach * reach and cow.scatter_from_blast(at):
-			moved += 1
-	if moved > 0:
-		Game.mark_cow_moved()
-	return moved
+		if delta.length_squared() > reach * reach:
+			continue
+		var landing: Vector2i = cow.plan_blast_landing(at, guards)
+		if landing.x >= 0:
+			hops[cow] = landing
+	return hops
 
 
 ## Взрывная волна: героям рядом — мягкая посадка (тот, кто считает их урон), тени разбегаются,
 ## всем рядом — вспышка, грохот и толчок своему герою (Fx.BLAST, on_fx у каждого экрана).
-static func wave(center: Vector2i, r: int, atomic: bool, scenery: Dictionary = {}) -> void:
+static func wave(center: Vector2i, r: int, atomic: bool, scenery: Dictionary = {}, rocks: PackedByteArray = PackedByteArray()) -> void:
 	var at: Vector2 = World.cell_to_world(center)
 	var reach: float = toss_reach(r)
 	for h in Game.players:
@@ -417,7 +636,7 @@ static func wave(center: Vector2i, r: int, atomic: bool, scenery: Dictionary = {
 		on_fx(at, arg, scenery)
 	Sfx.play_at("blast", at, volume, pitch)
 	if Net.is_host():
-		NetPlayers.send_fx(NetCodec.Fx.BLAST, at, arg)
+		NetPlayers.send_fx(NetCodec.Fx.BLAST, at, arg, 0, rocks)
 		NetPlayers.send_sound(at, "blast", volume, pitch)
 
 
@@ -436,15 +655,16 @@ static func _wave_hits(delta: Vector2, r: int) -> bool:
 
 ## Событие Fx.BLAST на этом экране (NetPlayers.play_fx): вспышка в мире и толчок своему герою.
 ## arg — радиус в клетках и бит FX_ATOMIC.
-static func on_fx(at: Vector2, arg: int, scenery: Dictionary = {}) -> void:
+static func on_fx(at: Vector2, arg: int, scenery: Dictionary = {}, rocks: PackedByteArray = PackedByteArray()) -> void:
 	var r: int = arg & (FX_ATOMIC - 1)
 	var atomic: bool = (arg & FX_ATOMIC) != 0
 	if is_instance_valid(UI.world_fx):
-		if scenery.is_empty() and atomic:
+		if scenery.is_empty() and atomic and r > 0:
 			# На клиенте событие приходит перед обычной пачкой тайлов в том же канале.
 			var c: Vector2i = World.world_to_cell(at)
 			var guards: Dictionary = guard_cells(c, r + 2, depth(r) + 2)
-			scenery = UI.world_fx.capture_atom_ground(c, r, compaction(c, r, guards, disc(c, r), {"trophy": 0, "glass": 0, "crystals": 0, "obsidian": 0}))
+			var changes: Dictionary[Vector2i, int] = compaction(c, r, guards, disc(c, r))
+			scenery = UI.world_fx.capture_atom_ground(c, r, changes, _unpack_rocks(c, rocks))
 		UI.world_fx.spawn_blast(at, (float(r) + 0.5) * float(World.TILE), atomic, scenery)
 	var hero: Player = Game.player as Player
 	if hero != null and is_instance_valid(hero) and _wave_hits(hero.global_position - at, r):

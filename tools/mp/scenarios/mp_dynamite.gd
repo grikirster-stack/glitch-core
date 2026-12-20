@@ -7,8 +7,8 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##    воздухом, заряд исчез, пришли вспышка и грохот, Бориса подбросило, здоровье прежнее;
 ##  * динамит у сундука Ани Борису не поджечь: отказ словами с её ником приходит от хоста;
 ##  * Аня поджигает его сама — взрыв, её сундук с яблоками цел и у хоста, и у клиентов;
-##  * атомная бомба в пяти клетках от Бориса: уплотнение и атомное стекло у клиентов там же,
-##    где у хоста, и место коровы совпадает; Борис приземлился целым.
+##  * атомная бомба в пяти клетках от Бориса: пролом, завал, траектории, стекло и место
+##    коровы у клиентов совпадают с хостом; Борис приземлился целым.
 ## Правила «где нельзя», друг хозяйства, срок, луч и цепочка — в одиночном сценарии dynamite.
 
 const WAIT: float = 12.0
@@ -110,24 +110,37 @@ func run_host() -> void:
 	ok("Борис — в пяти клетках от бомбы", await teleport_proxy(p1, World.cell_to_world(b3 + Vector2i(5, 0))))
 	hp1 = p1.hp
 	n0 = Blast.count
+	var changed_area: Array[Vector2i] = Blast.disc(b3, Balance.BOMB_RADIUS + 2)
+	var before: Dictionary = {}
+	for c: Vector2i in changed_area:
+		before[c] = World.get_tile_v(c)
 	var why: String = bomb.ignite(boris, 2.0)
 	ok("хост: бомба Бориса вдали от сундука Ани загорелась", why == "" and bomb.lit(), Tr.shown(why))
 	ok("хост: взрыв бомбы", await wait_until(func() -> bool: return Blast.count > n0, 10.0))
 	res = Blast.last
 	ok("хост: у бомбы прежний малый радиус в сетевой игре", int(res.get("radius", -1)) == Balance.BOMB_RADIUS)
 	var glass: Array = []
-	for c in Blast.ring(b3, Balance.BOMB_RADIUS):
+	for c: Vector2i in changed_area:
 		if World.get_tile_v(c) == IDs.T.ATOM_GLASS:
 			glass.append(c)
-	var stone: Array = []
-	for dy in range(1, Balance.BOMB_RADIUS + 1):
-		stone.append(b3 + Vector2i(0, dy))
-	var trail: Dictionary = {"glass": glass, "stone": stone, "cow_home": World.world_to_cell(cow.home_pos),
-			"landing": cow.cow_blast_landing}
-	ok("хост: блоки уплотнились без добычи; внизу пять клеток стекла, корова перелетела", bool(res.get("atomic", false))
-			and (res.get("dropped", {}) as Dictionary).is_empty() and int(res.get("broken", -1)) == 0
+	var terrain: Array = []
+	var hollow: int = 0
+	var pile: int = 0
+	for c: Vector2i in changed_area:
+		var tile: int = World.get_tile_v(c)
+		if tile == before[c]:
+			continue
+		terrain.append([c, tile])
+		if tile == IDs.T.AIR and DB.tile_solid(before[c]):
+			hollow += 1
+		if before[c] == IDs.T.AIR and DB.tile_solid(tile):
+			pile += 1
+	var trail: Dictionary = {"glass": glass, "terrain": terrain, "cow_home": World.world_to_cell(cow.home_pos),
+			"landing": cow.cow_blast_landing, "moves": hollow}
+	ok("хост: пролом и завал без добычи; внизу стекло, корова перелетела", bool(res.get("atomic", false))
+			and (res.get("dropped", {}) as Dictionary).is_empty() and hollow > 0 and hollow == pile and hollow == res.get("broken", -1)
 			and _trail_same(trail) and int(res.get("compacted", 0)) > 40,
-			"заменено %d, стекла %d, корова %s" % [int(res.get("compacted", 0)), glass.size(), str(cow.cow_blast_landing)])
+			"выбито %d, уложено %d, стекла %d, корова %s" % [hollow, pile, glass.size(), str(cow.cow_blast_landing)])
 	share_put("trail", trail)
 	await wait(3.0)
 	ok("хост: Борис приземлился без урона", p1.hp == hp1 and not p1.dead,
@@ -278,8 +291,9 @@ func _boris(plan: Dictionary) -> void:
 	ok("c1: бомба взорвалась — Бориса подбросило", boom3, "подбросило %d раз" % player.blast_tosses)
 	await wait_until(func() -> bool: return share_get("trail") is Dictionary, WAIT)
 	var trail = share_get("trail")
-	ok("c1: камень, стекло и место коровы совпадают с хостом", trail is Dictionary
+	ok("c1: пролом, завал, стекло и место коровы совпадают с хостом", trail is Dictionary
 			and await wait_until(_trail_same.bind(trail), WAIT))
+	ok("c1: вылеты блоков идут от пролома к настоящему завалу", trail is Dictionary and _rock_trails(b3, int(trail["moves"])))
 	await barrier("boom3")
 	ok("c1: после посадки Бориса здоровье прежнее", player.hp == hp0 and not player.dead,
 			"здоровье %.0f → %.0f" % [hp0, player.hp])
@@ -311,8 +325,10 @@ func _anna(plan: Dictionary) -> void:
 	await barrier("boom2")
 	await wait_until(func() -> bool: return share_get("trail") is Dictionary, WAIT)
 	var trail = share_get("trail")
-	ok("c0: камень, стекло и место коровы совпадают с хостом", trail is Dictionary
+	ok("c0: пролом, завал, стекло и место коровы совпадают с хостом", trail is Dictionary
 			and await wait_until(_trail_same.bind(trail), WAIT))
+	ok("c0: вылеты блоков идут от пролома к настоящему завалу", trail is Dictionary
+			and _rock_trails(plan["bomb"], int(trail["moves"])))
 	await barrier("boom3")
 	await barrier("done")
 	finish()
@@ -356,8 +372,8 @@ func _trail_same(trail: Dictionary) -> bool:
 	for c in glass:
 		if World.get_tile_v(c) != IDs.T.ATOM_GLASS:
 			return false
-	for c in trail.get("stone", []):
-		if World.get_tile_v(c) != IDs.T.STONE:
+	for row: Array in trail.get("terrain", []):
+		if World.get_tile_v(row[0]) != row[1]:
 			return false
 	var home: Vector2i = trail["cow_home"]
 	var landing: Vector2i = trail["landing"]
@@ -366,6 +382,21 @@ func _trail_same(trail: Dictionary) -> bool:
 	for plant: Plant in World.plants:
 		if is_instance_valid(plant) and plant.kind == "cow" and World.world_to_cell(plant.home_pos) == home:
 			return plant.alive and plant.cow_blast_landing == landing
+	return false
+
+
+func _rock_trails(center: Vector2i, count: int) -> bool:
+	var pos: Vector2 = World.cell_to_world(center)
+	for event: Dictionary in UI.net_events:
+		if event.get("kind", -1) != NetCodec.Fx.BLAST or event.get("pos") != pos or not event.has("rocks"):
+			continue
+		var moves: Array[Vector3i] = Blast._unpack_rocks(center, event["rocks"])
+		if moves.is_empty() or moves.size() != count:
+			return false
+		for move: Vector3i in moves:
+			if World.tiles[move.x] != IDs.T.AIR or not DB.tile_solid(World.tiles[move.y]):
+				return false
+		return true
 	return false
 
 

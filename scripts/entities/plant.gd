@@ -893,11 +893,13 @@ const COW_HORN: Color = Color("#E8D6A0")
 const COW_BELL: Color = Color("#F2C440")
 
 
-## Ищем свободную трассу и сухое приземление в сторону от волны. Обрыв, вода,
-## теснота или охраняемый участок у коровки — остаётся на месте.
-func scatter_from_blast(at: Vector2) -> bool:
+## Сухая посадка в стороне от волны. Клетки выбранной дуги оставляем свободными
+## от завала, а саму опору — твёрдой до конца прыжка.
+func plan_blast_landing(at: Vector2, guards: Dictionary) -> Vector2i:
+	var unavailable := Vector2i(-1, -1)
 	if not alive or floating or _cow_flight_t < 1.0:
-		return false
+		return unavailable
+	_reserve_cow_space(global_position, guards)
 	var here: Vector2i = World.world_to_cell(global_position)
 	var direction: int = -1 if global_position.x < at.x else 1
 	for span in [5, 4, 3, 2]:
@@ -913,9 +915,11 @@ func scatter_from_blast(at: Vector2) -> bool:
 					clear = false
 					break
 			if clear:
-				set_cow_landing(cell, true)
-				return true
-	return false
+				guards[cell] = true
+				for i in range(13):
+					_reserve_cow_space(_cow_hop_point(global_position, end, float(i) / 12.0), guards)
+				return cell
+	return unavailable
 
 
 func _cow_feet(cell: Vector2i) -> Vector2:
@@ -926,11 +930,23 @@ func _cow_hop_point(from: Vector2, to: Vector2, t: float) -> Vector2:
 	return from.lerp(to, t) - Vector2(0.0, sin(PI * t) * COW_HOP_HEIGHT)
 
 
-func _cow_hop_clear(point: Vector2) -> bool:
+func _cow_space(point: Vector2) -> Rect2i:
 	var top: Vector2i = World.world_to_cell(point + Vector2(-17.0, -23.0))
 	var bottom: Vector2i = World.world_to_cell(point + Vector2(17.0, -0.1))
-	for y in range(top.y, bottom.y + 1):
-		for x in range(top.x, bottom.x + 1):
+	return Rect2i(top, bottom - top + Vector2i.ONE)
+
+
+func _reserve_cow_space(point: Vector2, guards: Dictionary) -> void:
+	var space: Rect2i = _cow_space(point)
+	for y in range(space.position.y, space.end.y):
+		for x in range(space.position.x, space.end.x):
+			guards[Vector2i(x, y)] = true
+
+
+func _cow_hop_clear(point: Vector2) -> bool:
+	var space: Rect2i = _cow_space(point)
+	for y in range(space.position.y, space.end.y):
+		for x in range(space.position.x, space.end.x):
 			var cell := Vector2i(x, y)
 			if World.is_solid_cell(cell) or World.fluid_level(cell) > 0 or World.lava_level(cell) > 0 \
 					or World.machines.has(cell) or World.is_protected(cell):
