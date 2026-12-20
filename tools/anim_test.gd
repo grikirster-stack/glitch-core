@@ -102,6 +102,8 @@ class Runner extends Node:
 	var done: bool = false
 
 	var _wait_until_ms: int = 0
+	## Сколько ещё ждать игрового времени (сумма delta кадров), с: _next_game.
+	var _wait_game: float = 0.0
 	# Прибитый игрок: держим его в воздухе, чтобы гравитация не сбивала замеры.
 	var _pin: bool = false
 	var _pin_pos: Vector2 = Vector2.ZERO
@@ -169,9 +171,19 @@ class Runner extends Node:
 	func _next(s: int, secs: float = 0.1) -> void:
 		step = s
 		_wait_until_ms = Time.get_ticks_msec() + int(secs * 1000.0)
+		_wait_game = 0.0
 
 
-	func _process(_delta: float) -> void:
+	## Ждать игрового времени, а не часов стены: для проверок того, что живёт по delta кадров
+	## (возраст точки следа). Headless с --fixed-fps 60 на свободной машине прогоняет кадр быстрее
+	## 1/60 с стены, и за 0,35 с стены след старел на 0,8–1,35 с игры.
+	func _next_game(s: int, secs: float) -> void:
+		step = s
+		_wait_until_ms = 0
+		_wait_game = secs
+
+
+	func _process(delta: float) -> void:
 		if done:
 			return
 		# Пока идёт замер шага — прибиваем игрока в воздухе, чтобы гравитация
@@ -208,6 +220,10 @@ class Runner extends Node:
 			_noise_peak = maxf(_noise_peak, float(player.noise))
 		if step == ST_RUN_CHECK and player:
 			_noise_floor = minf(_noise_floor, float(player.noise))
+		if _wait_game > 0.0:
+			_wait_game -= delta
+			if _wait_game > 0.0:
+				return
 		if Time.get_ticks_msec() < _wait_until_ms:
 			return
 		match step:
@@ -951,7 +967,7 @@ class Runner extends Node:
 		var pts0: Array = world_fx.cat_pts if world_fx != null else []
 		_trail_ref = pts0.back() if not pts0.is_empty() else {}
 		_trail_age0 = float(_trail_ref.get("t", -1.0))
-		_next(ST_CAT_TRAIL, 0.35)
+		_next_game(ST_CAT_TRAIL, 0.35)
 
 
 	## След кота: после полёта точек хватает, цвета разные, старые гаснут.
