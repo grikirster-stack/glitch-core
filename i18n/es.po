@@ -25001,6 +25001,10 @@ msgid " (бот, рыбак)"
 msgstr " (bot de pesca)"
 
 #: scripts/world/farm_board.gd
+msgid " (бот, рыбак, пруд больше)"
+msgstr " (bot de pesca, estanque mayor)"
+
+#: scripts/world/farm_board.gd
 msgid " (бот, торговля)"
 msgstr " (bot de comercio)"
 
@@ -25119,6 +25123,10 @@ msgstr "Duelo · puntos %d–%d · victorias %d–%d. Elige la actividad de mañ
 #: scripts/world/neighbor_fair.gd
 msgid "Вызов принят! Первая смена вражды начнётся на рассвете."
 msgstr "¡Reto aceptado! El duelo empieza al amanecer."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."
+msgstr "Copito no se rinde: hizo su estanque más hondo y plantó otro manzano — ahora su pescador pesca más."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Нужны две пшеницы и место для яблока."

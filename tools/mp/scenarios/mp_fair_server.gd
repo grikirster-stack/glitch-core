@@ -6,6 +6,8 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##    и рыбак Снежка уже на месте;
 ##  * оба клиента видят четыре двора; вызов и согласие идут между двумя клиентами;
 ##  * смены закрывает сервер: каждому — строка о смене вражды, счёт зеркальный, флажок победителю;
+##  * оба клиента две смены впереди Снежка — сервер сам достраивает его пруд, клиенты видят
+##    выросший пруд, строку о росте и «пруд больше» в журнале;
 ##  * оба разрешают налёты; один выходит — его двор идёт в зачёт без хозяина, второй ночью
 ##    уносит из его копилки три рыбки в свою;
 ##  * вернувшийся сразу видит свой двор, согласие, кто и сколько унёс; книги ярмарки — в файле
@@ -68,6 +70,10 @@ func run_host() -> void:
 			and a_view.get("history") == [18, 18] and b_view.get("result") == Fair.Result.LOST and b_view.get("flags") == 0
 			and b_view.get("history") == [6, 6], "%s / %s" % [str(a_view.get("history")), str(b_view.get("history"))])
 	await barrier("result")
+	# Соперник растёт (#1516): оба клиента две смены подряд впереди Снежка — сервер достроил его
+	# пруд сам, на рассвете; клиенты видят это по миру.
+	ok("клиенты обгоняли Снежка две смены — сервер достроил его пруд", Game.fair.sites.pond_deep())
+	await barrier("grown")
 	await barrier("raid_opted")
 	_next_day()
 	# Копилка Бориса с девятью рыбками и пустая копилка Ани рядом.
@@ -157,6 +163,9 @@ func run_client(i: int) -> void:
 				and Game.fair.view(player).get("flags") == 0 and Game.fair.view(player).get("history") == [6, 6])
 	ok("о каждой смене вражды сервер сказал строкой", await wait_until(func() -> bool:
 		return notes_with("Вражда") >= 2, 6.0), "строк %d" % notes_with("Вражда"))
+	await barrier("grown")
+	ok("клиент видит выросший пруд Снежка: строка «Снежок не сдаётся», в журнале «пруд больше»", await wait_until(func() -> bool:
+		return Game.fair.sites.pond_deep() and _board_name_has("пруд больше") and notes_with("Снежок не сдаётся") >= 1, 10.0))
 	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.RAID_MODE, "target": 1})
 	ok("клиент разрешил налёты у себя: включатся с рассвета", await _seen("raid_mode", Fair.RaidMode.QUEUED))
 	await barrier("raid_opted")
@@ -202,6 +211,14 @@ func _rival_id() -> int:
 		if int(row["id"]) > Fair.MERCHANT and int(row["id"]) != mine:
 			return int(row["id"])
 	return 0
+
+
+func _board_name_has(part: String) -> bool:
+	for section in FarmBoard.build(player).get("sections", []):
+		for row in section["rows"]:
+			if String(row["name"]).contains(part):
+				return true
+	return false
 
 
 func _own_row(id: int) -> Dictionary:
