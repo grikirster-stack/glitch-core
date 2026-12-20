@@ -22497,6 +22497,10 @@ msgid " (бот, торговля)"
 msgstr " (trade bot)"
 
 #: scripts/world/farm_board.gd
+msgid " (бот, торговля, сад больше)"
+msgstr " (trade bot, bigger garden)"
+
+#: scripts/world/farm_board.gd
 msgid " (нет в сети)"
 msgstr " (offline)"
 
@@ -24405,6 +24409,10 @@ msgstr "There’s no room above ground for two farms."
 #: scripts/world/neighbor_fair.gd
 msgid "Для налёта дождись ночи."
 msgstr "Wait until night to raid."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ириска не сдаётся: посадила у корзины дерево и цветочный куст — теперь в её лавке больше товаров."
+msgstr "Toffee isn’t giving up: she planted a tree and a flower bush by her basket — now her stall has more to sell."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Копилку охраняет сторож."

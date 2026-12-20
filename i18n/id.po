@@ -22476,6 +22476,10 @@ msgid " (бот, торговля)"
 msgstr " (bot pedagang)"
 
 #: scripts/world/farm_board.gd
+msgid " (бот, торговля, сад больше)"
+msgstr " (bot pedagang, kebun lebih besar)"
+
+#: scripts/world/farm_board.gd
 msgid " (нет в сети)"
 msgstr " (luring)"
 
@@ -24382,6 +24386,10 @@ msgstr "Ruang di atas tanah tidak cukup untuk dua ladang."
 #: scripts/world/neighbor_fair.gd
 msgid "Для налёта дождись ночи."
 msgstr "Tunggu malam untuk menyerbu."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ириска не сдаётся: посадила у корзины дерево и цветочный куст — теперь в её лавке больше товаров."
+msgstr "Karamel tak menyerah: dia menanam pohon dan semak bunga di dekat keranjangnya — kini lapaknya punya lebih banyak barang."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Копилку охраняет сторож."
