@@ -125,7 +125,8 @@ func _brew() -> void:
 			and note_has("Вышло «Грибное зелье»") and note_has("ползи по потолку"), _notes())
 	ok("первое зелье Грибного леса — запись в книге рецептов, у зелья карточка книги в журнале",
 			RecipeAlbum.has(Biomes.MUSHROOM) and note_has("В книге рецептов новый край: %s" % RecipeAlbum.land_name(Biomes.MUSHROOM))
-			and UI.journal.recipe_album_lines(IDs.I.MUSHROOM_POTION).size() == 3, _notes())
+			and str(UI.journal.recipe_album_lines(IDs.I.MUSHROOM_POTION))
+				.contains("%s — %s" % [RecipeAlbum.land_name(Biomes.MUSHROOM), Cauldron.names(Cauldron.world_recipe())]), _notes())
 	select_empty_slot()
 	UI.hud.clear_notes()
 	await _tap_e()

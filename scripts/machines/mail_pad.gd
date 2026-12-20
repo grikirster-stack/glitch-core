@@ -445,8 +445,9 @@ func info_packs() -> Array:
 			parts.append(Tr.word("Давно не возили — платят больше."))
 		elif (int(o[4]) & OF_DOWN) != 0:
 			parts.append(Tr.word("Возили недавно — платят меньше."))
-		# Заказ зелья края (ADR-029 § 20): зелье — только из котла, своими лапами.
-		if Mail.is_potion_order(o):
+		# Заказ зелья края (ADR-029 § 20): зелье — только из котла, своими лапами. Когда зелья уже лежат
+		# в сундуке, напоминание лишнее (агентский прогон Т2, #908).
+		if Mail.is_potion_order(o) and (int(o[4]) & OF_READY) == 0:
 			parts.append(Tr.word("Зелье варят в котле: рецепт этого края уже найден."))
 		if Mail.is_world(String(o[0])):
 			var keeper: String = Mail.world_keeper(Mail.world_id(String(o[0])))

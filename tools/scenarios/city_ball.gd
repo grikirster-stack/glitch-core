@@ -137,7 +137,8 @@ func _brew() -> void:
 			and note_has("Вышло «Городское зелье»") and note_has("скачи по крышам"), _notes())
 	ok("первое зелье Города — запись в книге рецептов, у зелья карточка книги в журнале",
 			RecipeAlbum.has(Biomes.CITY) and note_has("В книге рецептов новый край: %s" % RecipeAlbum.land_name(Biomes.CITY))
-			and UI.journal.recipe_album_lines(IDs.I.CITY_POTION).size() == 3, _notes())
+			and str(UI.journal.recipe_album_lines(IDs.I.CITY_POTION))
+				.contains("%s — %s" % [RecipeAlbum.land_name(Biomes.CITY), Cauldron.names(Cauldron.world_recipe())]), _notes())
 	select_empty_slot()
 	UI.hud.clear_notes()
 	await _tap_e()

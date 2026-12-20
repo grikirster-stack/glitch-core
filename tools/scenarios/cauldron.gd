@@ -599,12 +599,22 @@ func _book() -> void:
 	ok("второе зелье в том же краю — без новой строки", not _book_again)
 	var journal: JournalPanel = UI.journal
 	var lines: Array = journal.recipe_album_lines(IDs.I.MOUSE_POTION)
-	ok("карточка зелья в журнале: счёт, полоска краёв и где зелье ещё не варил", lines.size() == 3
+	# Рецепт своего края — три дара, как их называет котёл (#908): дома его не вспомнить без котла.
+	var own: String = "%s — %s" % [RecipeAlbum.land_name(land), Cauldron.names(Cauldron.world_recipe())]
+	ok("карточка зелья в журнале: счёт, полоска краёв, рецепт своего края и где зелье ещё не варил", lines.size() == 4
 			and String(lines[0][0]) == "КНИГА РЕЦЕПТОВ: 1 ИЗ %d" % n and String(lines[1][3]) == JournalPanel.ROW_RECIPES
-			and String(lines[2][0]).contains("Снег") and String(lines[2][0]).contains("Адский край")
-			and not String(lines[2][0]).contains(RecipeAlbum.land_name(land)), str(lines))
-	ok("у котла книга тоже есть, у других вещей — нет", journal.recipe_album_lines(IDs.I.CAULDRON).size() == 3
+			and String(lines[2][0]) == own and String(lines[3][0]).contains("Снег") and String(lines[3][0]).contains("Адский край")
+			and not String(lines[3][0]).contains(RecipeAlbum.land_name(land)), str(lines))
+	ok("у котла книга тоже есть, у других вещей — нет", journal.recipe_album_lines(IDs.I.CAULDRON).size() == 4
 			and journal.recipe_album_lines(IDs.I.STONE).is_empty())
+	# Книга одна на все миры, а рецепт у каждого мира свой: край, сваренный в другом мире, свой рецепт
+	# здесь не открывает — пока его не нашли, строки с дарами нет.
+	var brew0: int = Game.brew_state
+	Game.brew_state &= ~Game.BREW_KNOWN
+	var hidden: Array = journal.recipe_album_lines(IDs.I.MOUSE_POTION)
+	Game.brew_state = brew0
+	ok("рецепт этого мира здесь не найден — в книге край отмечен, а его даров нет", hidden.size() == 3
+			and not str(hidden).contains(own), str(hidden))
 	# Мастерская профиль не трогает; чужой альбом и край не из списка — мимо.
 	var snow: int = Biomes.ORDER.find(Biomes.SNOW)
 	Game.creative = true
@@ -620,8 +630,18 @@ func _book() -> void:
 	ok("последний край — книга собрана, герою сказано", RecipeAlbum.full() and RecipeAlbum.count() == n
 			and note_has("Книга рецептов собрана") and RecipeAlbum.missing() == "", _notes())
 	lines = journal.recipe_album_lines(IDs.I.MOUSE_POTION)
-	ok("карточка полной книги: «%d из %d» и строка о том, что она собрана" % [n, n], lines.size() == 3
-			and String(lines[0][0]) == "КНИГА РЕЦЕПТОВ: %d ИЗ %d" % [n, n] and String(lines[2][0]).contains("Все края"))
+	# Рецепты всех краёв по порядку котолёта: свой — по рецепту мира, другие — как их варит здешний
+	# котёл из привезённых даров (Cauldron.land_recipe).
+	var recipes: Array = []
+	for b in RecipeAlbum.lands():
+		var gifts: Array = Cauldron.world_recipe() if String(b) == land else Cauldron.land_recipe(String(b))
+		recipes.append("%s — %s" % [RecipeAlbum.land_name(String(b)), Cauldron.names(gifts)])
+	var shown: Array = []
+	for k in range(2, lines.size() - 1):
+		shown.append(String(lines[k][0]))
+	ok("карточка полной книги: «%d из %d», три дара каждого края и строка о том, что она собрана" % [n, n],
+			lines.size() == n + 3 and String(lines[0][0]) == "КНИГА РЕЦЕПТОВ: %d ИЗ %d" % [n, n] and shown == recipes
+			and String(lines[lines.size() - 1][0]).contains("Все края"), str(shown))
 	RecipeAlbum.forget()
 	ok("книга читается из профиля заново", RecipeAlbum.count() == n)
 	_clear_book()
