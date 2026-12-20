@@ -10327,6 +10327,10 @@ msgid "Заряд стоит: E — поджечь фитиль, потом от
 msgstr "The charge is set: E lights the fuse, then step back."
 
 #: scripts/entities/player.gd
+msgid "Заряд стоит: подойди к нему — E подожжёт фитиль, потом отбеги."
+msgstr "The charge is set: walk up to it — E lights the fuse, then step back."
+
+#: scripts/entities/player.gd
 msgid "Зелье кончилось в лаве — всплывай! Пока ты в ней, она не жжётся."
 msgstr "The potion wore off in the lava — swim up! While you are in it, it does not burn."
 

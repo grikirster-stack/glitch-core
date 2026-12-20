@@ -6464,8 +6464,16 @@ func _do_place(cell: Vector2i, fresh: bool = true) -> void:
 				_notify("Посажено! Направь на росток луч: какого цвета луч — такого будет цветок.",
 						Color(0.7, 1.0, 0.7), IDs.I.LIGHT_BUD)
 			elif kind == "Dynamite" or kind == "AtomBomb":
-				_notify("Заряд стоит: E — поджечь фитиль, потом отбеги.", Dynamite.NOTE_LIT,
-						MachineBase.machine_item_id(kind))
+				# Заряд ставят дальше, чем достаёт E (E_MACHINE): тогда сначала подойти. Иначе E
+				# срабатывала на соседней вещи — на плейтесте собрала яйца из гнезда, а фитиль не
+				# загорелся.
+				var charge: Node2D = World.machines[cell] as Node2D
+				if charge.global_position.distance_to(global_position) < E_MACHINE:
+					_notify("Заряд стоит: E — поджечь фитиль, потом отбеги.", Dynamite.NOTE_LIT,
+							MachineBase.machine_item_id(kind))
+				else:
+					_notify("Заряд стоит: подойди к нему — E подожжёт фитиль, потом отбеги.", Dynamite.NOTE_LIT,
+							MachineBase.machine_item_id(kind))
 		else:
 			_notify("Сюда нельзя поставить.", Color(1.0, 0.6, 0.5))
 

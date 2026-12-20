@@ -58,6 +58,7 @@ func run() -> void:
 	await _server()
 	_state()
 	_guards()
+	await _set_notes()
 	_cleanup()
 	finish()
 
@@ -463,6 +464,42 @@ func _dig_glass(g: Vector2i) -> void:
 			"клетка %s" % DB.tile_name(World.get_tile_v(at)))
 	while player.inv.count_of(IDs.I.ATOM_GLASS) > 0:
 		player.inv.remove_id(IDs.I.ATOM_GLASS, 1)
+
+
+# ------------------------------------------------------------------ ЗАРЯД ПОСТАВЛЕН
+
+## Заряд поставлен рядом — «E — поджечь фитиль»; дальше, чем достаёт E, — «подойди к нему»:
+## раньше строка обещала E и там, и E срабатывала на соседней вещи (плейтест: собрала яйца из
+## гнезда, а фитиль не загорелся). Площадка — последняя: прежние площадки остаются на местах.
+func _set_notes() -> void:
+	var c: Vector2i = _arena(6)
+	clear_cells(c + Vector2i(-1, -1), c + Vector2i(5, 0))
+	stand_at_cell(c)
+	var hand: int = empty_slot()
+	player.inv.slots[hand] = ItemStack.new(IDs.I.DYNAMITE, 2)
+	player.inv.selected = hand
+	var got: Array = []
+	for dx in [1, 4]:
+		var spot: Vector2i = c + Vector2i(int(dx), 0)
+		var near0: int = _notes("E — поджечь фитиль, потом отбеги")
+		var far0: int = _notes("подойди к нему")
+		aim(World.cell_to_world(spot))
+		await wait(0.2)
+		press_mouse(MOUSE_BUTTON_RIGHT)
+		await wait_until(func() -> bool: return World.machines.has(spot), 1.5)
+		release_mouse(MOUSE_BUTTON_RIGHT)
+		await wait(0.1)
+		var charge = World.machines.get(spot)
+		var d: float = (charge as Node2D).global_position.distance_to(player.global_position) if charge != null else -1.0
+		got.append([charge != null, _notes("E — поджечь фитиль, потом отбеги") - near0, _notes("подойди к нему") - far0, d])
+		remove_machine(spot)
+	player.inv.slots[hand] = ItemStack.new()
+	var close: Array = got[0]
+	var far: Array = got[1]
+	ok("заряд поставлен рядом — «E — поджечь фитиль»; дальше, чем достаёт E, — «подойди к нему»",
+			bool(close[0]) and int(close[1]) == 1 and int(close[2]) == 0 and float(close[3]) < Player.E_MACHINE
+			and bool(far[0]) and int(far[1]) == 0 and int(far[2]) == 1 and float(far[3]) >= Player.E_MACHINE,
+			"рядом %s, дальше %s (поставлен, «E», «подойди», px)" % [str(close), str(far)])
 
 
 # ------------------------------------------------------------------ ГДЕ НЕЛЬЗЯ

@@ -10327,6 +10327,10 @@ msgid "Заряд стоит: E — поджечь фитиль, потом от
 msgstr "Patlayıcı yerinde: E fitili yakar, sonra uzaklaş."
 
 #: scripts/entities/player.gd
+msgid "Заряд стоит: подойди к нему — E подожжёт фитиль, потом отбеги."
+msgstr "Patlayıcı yerinde: yanına git — E fitili yakar, sonra uzaklaş."
+
+#: scripts/entities/player.gd
 msgid "Зелье кончилось в лаве — всплывай! Пока ты в ней, она не жжётся."
 msgstr "İksir lavda bitti — yüzeye çık! Sen içindeyken yakmaz."
 
