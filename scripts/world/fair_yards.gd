@@ -14,6 +14,11 @@ const STORE := Vector2i(-3, 0)
 const PAD := Vector2i(-6, 0)
 const BASKET := Vector2i(2, 0)
 const ORCHARD := [4, 7, 10]
+## Яблони Снежка: старая, для подкормки пруда, и вторая — её он сажает, когда растёт (grow_pond).
+const FISHER_TREES := [-6, -9]
+## Чаша пруда Снежка: стенки в этих столбцах от копилки, дно — в ряду FLOOR; выросший пруд — на ряд ниже.
+const BOWL := Vector2i(3, 12)
+const FLOOR := 4
 const MARGIN := 22
 var lots: Dictionary = {}
 
@@ -52,6 +57,9 @@ func site_at(cell: Vector2i) -> int:
 		var d: Vector2i = cell - lots[id]
 		if absi(d.x) <= WIDTH and d.y >= -5 and d.y <= 4:
 			return id
+		# Ряд под чашей Снежка: дно выросшего пруда (grow_pond) — и место для него.
+		if id == FISHER and d.x >= BOWL.x and d.x <= BOWL.y and d.y == FLOOR + 1:
+			return id
 		for i in 4:
 			if absi(d.x) == WIDTH + 2 + i * 2 and d.y == 3 + i * 2 and World.get_tile_v(cell) == IDs.T.PLANKS:
 				return id
@@ -64,7 +72,7 @@ func orchard_at(tree) -> int:
 	var c: Vector2i = World.world_to_cell(tree.global_position)
 	for id in lots:
 		var d: Vector2i = c - lots[id]
-		if d.y == 1 and ((id == FISHER and d.x == -6) or (id == TRADER and d.x in ORCHARD)):
+		if d.y == 1 and ((id == FISHER and d.x in FISHER_TREES) or (id == TRADER and d.x in ORCHARD)):
 			return id
 	return 0
 
@@ -148,7 +156,7 @@ func establish() -> bool:
 	var water: Dictionary = Fishery.body_at(lake + POND)
 	Fishery.add(water, 8)
 	Fishery.claim(water, FISHER_UID)
-	_plant(lake, -6, FISHER)
+	_plant(lake, FISHER_TREES[0], FISHER)
 	var fisher: FishPail = _machine("Pail", lake, FISHER_UID)
 	fisher.put(8)
 	var rod: WorkRod = _machine("Rod", lake + ROD, FISHER_UID)
@@ -209,6 +217,48 @@ static func _plant(at: Vector2i, dx: int, id: int) -> void:
 	Game.flora[Game.flora.size() - 1] = 4
 
 
+## Снежок вырос: дно его пруда опустилось на ряд (grow_pond). Видно и клиенту — по клеткам мира.
+func pond_deep() -> bool:
+	if not lots.has(FISHER):
+		return false
+	return World.get_tile_v(lots[FISHER] + Vector2i(POND.x, FLOOR)) != IDs.T.PLANKS
+
+
+## Снежок растёт (NeighborFair._grow_rivals): дно пруда опускается на ряд — двенадцать мест
+## становятся шестнадцатью, — и рядом с копилкой встаёт вторая яблоня для подкормки. Те же
+## постройки, что у игрока, без прибавок к улову. Чужого не трогаем: если под чашей или на месте
+## яблони что-то есть, ничего не строим — попробуем на следующем рассвете. true — построил.
+func grow_pond() -> bool:
+	if not Net.is_authority() or not lots.has(FISHER) or pond_deep():
+		return false
+	var lake: Vector2i = lots[FISHER]
+	for dx in range(BOWL.x, BOWL.y + 1):
+		var below := lake + Vector2i(dx, FLOOR + 1)
+		if World.get_tile_v(below) != IDs.T.AIR or World.machines.has(below) or World.fluid_level(below) > 0:
+			return false
+	var spot := lake + Vector2i(FISHER_TREES[1], 1)
+	if World.get_tile_v(spot) != IDs.T.PLANKS or World.machines.has(spot):
+		return false
+	for dy in range(1, 4):
+		var above := spot - Vector2i(0, dy)
+		if World.get_tile_v(above) != IDs.T.AIR or World.machines.has(above):
+			return false
+	for tree in World.plants:
+		if is_instance_valid(tree) and tree.alive and absi(World.world_to_cell(tree.global_position).x - spot.x) <= 1 \
+				and absi(World.world_to_cell(tree.global_position).y - spot.y) <= 2:
+			return false
+	for dx in range(BOWL.x, BOWL.y + 1):
+		World.set_tile(lake.x + dx, lake.y + FLOOR + 1, IDs.T.PLANKS)
+		if dx != BOWL.x and dx != BOWL.y:
+			var c := lake + Vector2i(dx, FLOOR)
+			World.set_tile(c.x, c.y, IDs.T.AIR)
+			World.set_fluid(c, World.FLUID_MAX)
+	_plant(lake, FISHER_TREES[1], FISHER)
+	if Net.is_host():
+		Game._send_flora()
+	return true
+
+
 ## Соседи забирают излишки, оставляя оборотный запас на зарплаты. Для подкормки
 ## нужен настоящий плод, для отправки — запас товара и купленный за выручку уголь.
 func upkeep() -> void:
@@ -220,7 +270,9 @@ func upkeep() -> void:
 			bank.take(bank.fish - 14)
 	var lake: Vector2i = lots[FISHER]
 	var water: Dictionary = Fishery.body_at(lake + POND)
-	if not water.is_empty() and Fishery.count(water) < 9 and float(water["fed"]) <= 0.0:
+	# Подкармливает, когда рыбы меньше трёх четвертей пруда: девять из двенадцати, двенадцать из
+	# шестнадцати у выросшего.
+	if not water.is_empty() and Fishery.count(water) < int(water["cap"]) * 3 / 4 and float(water["fed"]) <= 0.0:
 		for i in World.plants.size():
 			if orchard_at(World.plants[i]) == FISHER and int(Game.plant_take(i)[1]) > 0:
 				water["fed"] = Balance.POND_FEED_TIME

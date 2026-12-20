@@ -573,7 +573,7 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 			detail = Tr.s("Место %d · %s") % [r["place"], detail]
 		var nick: String = r["name"]
 		if id == Fair.ANGLER:
-			nick += Tr.s(" (бот, рыбак)")
+			nick += Tr.s(" (бот, рыбак, пруд больше)") if Game.fair.sites.pond_deep() else Tr.s(" (бот, рыбак)")
 		elif id == Fair.MERCHANT:
 			nick += Tr.s(" (бот, торговля)")
 		elif r["away"]:

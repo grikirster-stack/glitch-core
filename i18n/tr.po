@@ -25007,6 +25007,10 @@ msgid " (бот, рыбак)"
 msgstr " (balıkçı bot)"
 
 #: scripts/world/farm_board.gd
+msgid " (бот, рыбак, пруд больше)"
+msgstr " (balıkçı bot, daha büyük gölet)"
+
+#: scripts/world/farm_board.gd
 msgid " (бот, торговля)"
 msgstr " (tüccar bot)"
 
@@ -25125,6 +25129,10 @@ msgstr "Düello · puan %d–%d · galibiyet %d–%d. Yarınki işi defterden se
 #: scripts/world/neighbor_fair.gd
 msgid "Вызов принят! Первая смена вражды начнётся на рассвете."
 msgstr "Meydan okuma kabul edildi! Düello şafakta başlıyor."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."
+msgstr "Kartopu pes etmiyor: göletini derinleştirdi, ikinci bir elma ağacı dikti — balıkçısı artık daha çok tutuyor."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Нужны две пшеницы и место для яблока."
