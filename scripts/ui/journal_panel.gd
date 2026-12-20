@@ -92,6 +92,8 @@ const FARM_HEAD: float = 26.0
 const FARM_RIVALS_H: float = 36.0
 const FARM_RIVAL_W: float = 148.0
 const FARM_RIVAL_TOGGLE_W: float = 176.0
+const FARM_PRACTICE_TOGGLE_W: float = 136.0
+const FARM_RIVALS_MIN_W: float = 2.0 * FARM_RIVAL_W + 6.0
 ## Звёзды хозяйства в итоге: пиксельная звезда 9×9 и шаг между ними.
 const FARM_STAR_STEP: float = 12.0
 const C_STAR: Color = Color("#FFD24A")
@@ -606,6 +608,13 @@ func _release(pos: Vector2) -> void:
 			farm_scroll = 0
 			refresh_board()
 		return
+	var practice: Rect2 = _block("rivalry_practice")
+	if practice.has_point(pos) or practice.has_point(pressed_at):
+		if practice.has_point(pos) and practice.has_point(pressed_at) \
+				and Game.set_rivalry_practice_enabled(not Game.rivalry.practice.enabled):
+			farm_scroll = 0
+			refresh_board()
+		return
 	_farm_tap(pos)
 
 
@@ -908,10 +917,19 @@ func _layout_farm(top: float, bottom: float) -> void:
 		var toggle_w: float = minf(FARM_RIVAL_TOGGLE_W, floorf(area.size.x * 0.5))
 		var toggle_h: float = 44.0 if UI.touch_on else FARM_RIVALS_H
 		_blk["rivalry_toggle"] = Rect2(area.end.x - toggle_w, area.position.y, toggle_w, toggle_h)
+		var reserved: float = toggle_h + 6.0
+		var strip_w: float = area.size.x - toggle_w - 8.0
+		if board.has("rivalry_practice"):
+			var practice_w: float = minf(FARM_PRACTICE_TOGGLE_W, strip_w)
+			_blk["rivalry_practice"] = Rect2(area.position.x + strip_w - practice_w, area.position.y, practice_w, toggle_h)
+			strip_w -= practice_w + 8.0
 		if not (board.get("rivalry", []) as Array).is_empty():
 			var strip_y: float = area.position.y + (toggle_h - FARM_RIVALS_H) * 0.5
-			_blk["rivals"] = Rect2(area.position.x, strip_y, area.size.x - toggle_w - 8.0, FARM_RIVALS_H)
-		var reserved: float = toggle_h + 6.0
+			if board.has("rivalry_practice") and strip_w < FARM_RIVALS_MIN_W:
+				strip_y = area.position.y + reserved
+				strip_w = area.size.x
+				reserved += FARM_RIVALS_H + 6.0
+			_blk["rivals"] = Rect2(area.position.x, strip_y, strip_w, FARM_RIVALS_H)
 		area.position.y += reserved
 		area.size.y = maxf(0.0, area.size.y - reserved)
 		_blk["rows"] = area
@@ -1121,9 +1139,15 @@ func _draw_farm(font: Font) -> void:
 func _draw_rivalry_toggle(font: Font) -> void:
 	if not _blk.has("rivalry_toggle"):
 		return
-	var rect: Rect2 = _blk["rivalry_toggle"]
-	var fs: int = UI.FONT["small"]
 	var label: String = Tr.s("Выключить ярмарку") if bool(board["rivalry_enabled"]) else Tr.s("Включить ярмарку")
+	_draw_rivalry_button(font, _blk["rivalry_toggle"], label)
+	if _blk.has("rivalry_practice"):
+		var mode: String = Tr.s("С рекордом") if bool(board["rivalry_practice"]) else Tr.s("Со Снежком")
+		_draw_rivalry_button(font, _blk["rivalry_practice"], mode)
+
+
+func _draw_rivalry_button(font: Font, rect: Rect2, label: String) -> void:
+	var fs: int = UI.FONT["small"]
 	var baseline: float = rect.get_center().y + font.get_ascent(fs) - font.get_height(fs) * 0.5
 	draw_rect(rect, Color(0.11, 0.13, 0.17))
 	draw_rect(rect, Color(0.36, 0.43, 0.51, 0.65), false)
@@ -1396,7 +1420,7 @@ func world_truce_card() -> Dictionary:
 		if state.upset:
 			lines.append(Tr.s("Пушок обиделся за вывеску. Новых сделок пока нет."))
 			if state.wait_left > 0:
-				lines.append(Tr.s("Почини за бревно или дождись рассветов: %d.") % state.wait_left)
+				lines.append(Tr.s("Почини за бревно или дождись рассветов в игре: %d.") % state.wait_left)
 				buttons.append(_truce_button("repair", Tr.s("Починить за бревно"),
 						Game.local_player.inv.count_of(IDs.I.LOG) >= Game.YardTruce.REPAIR_LOGS))
 			else:

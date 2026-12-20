@@ -40,6 +40,7 @@ func run() -> void:
 	_check_layout()
 	_check_language()
 	_check_trade()
+	_trade_slot_after_payment()
 	_first_quarrel()
 	_wait_and_make_peace()
 	_promised_exchange()
@@ -149,6 +150,27 @@ func _check_trade() -> void:
 	ok("обычный обмен: два колоска за одно яблоко, следующий в ту же смену не проходит",
 			player.inv.count_of(IDs.I.WHEAT) == wheat_before - wheat_cost
 			and player.inv.count_of(IDs.I.APPLE) == apple_before + 1 and not Game.yard_truce_action("trade"))
+
+
+func _trade_slot_after_payment() -> void:
+	var cost: int = Game.YardTruce.WHEAT_COST
+	var exchange := Game.YardTruce.new()
+	exchange.enrolled = true
+	var bag: Inventory = Inventory.new(8, 6)
+	bag.set_open(6)
+	for i in range(bag.open):
+		bag.slots[i] = ItemStack.new(IDs.I.STONE, 1)
+	bag.slots[6] = ItemStack.new(IDs.I.WHEAT, cost)
+	ok("освободившаяся запертая ячейка не годится для яблока", not exchange.trade(bag)
+			and not exchange.traded and bag.count_of(IDs.I.WHEAT) == cost)
+	bag.slots[0] = ItemStack.new(IDs.I.WHEAT, cost, 1)
+	ok("обычная запертая стопка уходит раньше открытой с памятью; не берём оплату впустую",
+			not exchange.trade(bag) and bag.count_of(IDs.I.WHEAT) == 2 * cost)
+	bag.slots[0] = ItemStack.new(IDs.I.WHEAT, cost)
+	var promised: bool = exchange.reserve() and exchange.prank()
+	ok("в полном рюкзаке обещанное яблоко занимает ячейку оплаченных колосков", promised
+			and exchange.trade(bag) and not exchange.reserved and exchange.upset
+			and bag.slots[0].id == IDs.I.APPLE and bag.slots[0].count == 1 and bag.count_of(IDs.I.WHEAT) == cost)
 
 
 func _first_quarrel() -> void:

@@ -5858,6 +5858,7 @@ msgid "Слива"
 msgstr "Plum"
 
 #: scripts/core/avatar.gd
+#: scripts/world/farm_board.gd
 msgid "Снежок"
 msgstr "Snowball"
 
@@ -24726,8 +24727,8 @@ msgstr "Flip the sign"
 msgid "Подкорми рыбу у удочки или попробуй отдельный пруд."
 msgstr "Feed the fish at the rod or try a separate pond."
 
-msgid "Почини за бревно или дождись рассветов: %d."
-msgstr "Fix it with a log or wait for dawns: %d left."
+msgid "Почини за бревно или дождись рассветов в игре: %d."
+msgstr "Fix it with a log or wait for dawns in play: %d left."
 
 msgid "Починить за бревно"
 msgstr "Fix with a log"
@@ -24811,3 +24812,51 @@ msgstr "This pond is already fed. Try a separate pond to expand."
 #: scripts/world/farm_board.gd
 msgid "Пруд пуст. Поймай двух мальков с ведром воды и выпусти сюда."
 msgstr "The pond is empty. Use a water bucket to catch two small fish and release them here."
+
+#: scripts/world/farm_board.gd
+msgid "Твой двор: %d очк."
+msgstr "Your farm: %d pts."
+
+#: scripts/world/farm_board.gd
+msgid "Общий замер начнётся на рассвете."
+msgstr "The shared scoring window starts at dawn."
+
+#: scripts/world/farm_board.gd
+msgid "Общий замер: %d из %d полных смен."
+msgstr "Shared scoring: %d of %d full shifts."
+
+#: scripts/world/farm_board.gd
+msgid "При таком счёте до обгона Снежка: %d очк."
+msgstr "At these scores, %d more pts. would put you ahead of Snowball."
+
+#: scripts/world/farm_board.gd
+msgid "Ты впереди Снежка на %d очк."
+msgstr "You are %d pts. ahead of Snowball."
+
+#: scripts/world/farm_board.gd
+msgid "Ничья со Снежком: одно место на двоих."
+msgstr "Tied with Snowball: you share a place."
+
+#: scripts/world/farm_board.gd
+msgid "Снежок: поток %d · покрытие %d · рыбак %d очк."
+msgstr "Snowball: flow %d · coverage %d · fisher %d pts."
+
+#: scripts/world/farm_board.gd
+msgid "У Снежка учебный пруд и свой рыбак. Считаем те же смены; ссоры не меняют зачёт."
+msgstr "Snowball has a practice pond and a fisher. We count the same shifts; quarrels do not affect scores."
+
+#: scripts/world/farm_board.gd
+msgid "УЧЕБНЫЙ СОСЕД: СНЕЖОК"
+msgstr "PRACTICE NEIGHBOUR: SNOWBALL"
+
+#: scripts/ui/journal_panel.gd
+msgid "Со Снежком"
+msgstr "Vs. Snowball"
+
+#: scripts/ui/journal_panel.gd
+msgid "С рекордом"
+msgstr "Vs. record"
+
+#: scripts/world/farm_board.gd
+msgid "Попробуй пруд побольше: вместимость вырастет сразу, а запас рыбок — через несколько смен."
+msgstr "Try a bigger pond: it can hold more fish right away, but the stock takes a few shifts to grow."

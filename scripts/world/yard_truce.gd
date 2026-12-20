@@ -64,12 +64,23 @@ func cancel_reservation() -> bool:
 func can_trade(inv: Inventory) -> bool:
 	if not enrolled or traded or (upset and not reserved) or inv.count_of(IDs.I.WHEAT) < WHEAT_COST:
 		return false
-	# Не берём припасы, если яблоко некуда положить. Учитываем стопку без ДНК и только
-	# открытые слоты, как у Inventory.add; на освободившуюся после обмена ячейку не рассчитываем.
+	# Яблоко принимает только открытая ячейка, в том числе освободившаяся при оплате.
 	for index in mini(inv.open, inv.size):
 		var stack: ItemStack = inv.get_slot(index)
 		if stack.is_empty() or (stack.same(IDs.I.APPLE, 0) and stack.count < DB.item_max_stack(IDs.I.APPLE)):
 			return true
+	# Тот же порядок, что у Inventory.remove_id: сначала обычные стопки, потом с памятью.
+	var cost_left: int = WHEAT_COST
+	for plain in [true, false]:
+		for index in inv.size:
+			var stack: ItemStack = inv.get_slot(index)
+			if stack.id != IDs.I.WHEAT or stack.is_empty() or (stack.dna == 0) != plain:
+				continue
+			if stack.count <= cost_left and inv.is_open(index):
+				return true
+			cost_left -= stack.count
+			if cost_left <= 0:
+				return false
 	return false
 
 

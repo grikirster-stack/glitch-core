@@ -1,8 +1,9 @@
 class_name FarmRivalry
 extends RefCounted
 ## Проба ярмарки (ADR-034): только настоящий улов работника, без вмешательства в выплаты.
-## Один мировой счёт; рекорд прошлой тройки — соперник, пока нет второго живого двора.
+## Один мировой счёт; сравнение с прошлым рекордом или с отдельным учебным двором.
 
+const PondPractice = preload("res://scripts/world/pond_practice.gd")
 const WINDOW: int = 3
 const SCORE_RULES: int = 2
 const CELL_REACH: int = 3
@@ -32,6 +33,8 @@ var old_best: int = 0
 ## С чем сравнивали последний результат: свой рекорд до его начисления.
 var target: int = 0
 var badges: int = 0
+var practice: PondPractice = PondPractice.new()
+var practice_result: Dictionary = {}
 
 
 ## Одинаковые очки — одно место. ID нужен только для порядка кружков при ничьей.
@@ -83,7 +86,8 @@ func remove_rod(cell: Vector2i) -> void:
 func dawn(next_day: int, owner: int, skipped: bool = false) -> void:
 	if next_day <= day:
 		return
-	if day >= 0 and next_day == day + 1 and not skipped:
+	var completed: bool = day >= 0 and next_day == day + 1 and not skipped
+	if completed:
 		samples.append({"fish": received, "pay": fishing_pay, "cells": _footprint(owner)})
 		if samples.size() > WINDOW:
 			samples.pop_front()
@@ -94,6 +98,8 @@ func dawn(next_day: int, owner: int, skipped: bool = false) -> void:
 	else:
 		samples.clear()
 		result.clear()
+	practice.dawn(completed, WINDOW, CELL_REACH, WorldPack.day_length())
+	practice_result = evaluate(practice.samples)
 	day = next_day
 	_clear_shift()
 
@@ -112,6 +118,14 @@ func stop_measurement() -> void:
 	samples.clear()
 	result.clear()
 	target = 0
+	set_practice_enabled(false)
+
+
+## Смена соперника не стирает личный рекорд, улов, зарплату или значки.
+func set_practice_enabled(enabled: bool) -> void:
+	practice.enabled = enabled
+	practice.reset_window()
+	practice_result.clear()
 
 
 func _update_result() -> void:
@@ -194,11 +208,15 @@ static func evaluate(window: Array[Dictionary]) -> Dictionary:
 
 
 func save_state() -> Dictionary:
-	if day < 0 and best == 0 and old_best == 0 and badges == 0:
+	var opponent: Dictionary = practice.save_state()
+	if day < 0 and best == 0 and old_best == 0 and badges == 0 and opponent.is_empty():
 		return {}
-	return {"rules": SCORE_RULES, "day": day, "fish": received, "fishing_pay": fishing_pay,
+	var data: Dictionary = {"rules": SCORE_RULES, "day": day, "fish": received, "fishing_pay": fishing_pay,
 			"other_pay": other_pay.duplicate(), "rods": rods.keys(), "samples": samples.duplicate(true),
 			"best": best, "old_best": old_best, "target": target, "badges": badges}
+	if not opponent.is_empty():
+		data["practice"] = opponent
+	return data
 
 
 static func _read_cells(raw: Variant, limit: int) -> Dictionary:
@@ -230,6 +248,7 @@ static func restore(raw: Variant, today: int, resume: bool) -> FarmRivalry:
 	trial.best = _saved_amount(raw, "best", POND_SCORE_LIMIT)
 	var saved_day: Variant = raw.get("day")
 	if not resume or not saved_day is int or saved_day != today or today <= 0:
+		trial.practice.load_state(raw.get("practice"), false, 0, CELL_REACH)
 		return trial
 	trial.day = today
 	trial.received = _saved_amount(raw, "fish", AMOUNT_LIMIT)
@@ -250,4 +269,6 @@ static func restore(raw: Variant, today: int, resume: bool) -> FarmRivalry:
 						"cells": _read_cells(shift.get("cells"), MAX_CELLS)})
 	trial.result = evaluate(trial.samples)
 	trial.target = _saved_amount(raw, "target", trial.best)
+	trial.practice.load_state(raw.get("practice"), true, trial.samples.size(), CELL_REACH)
+	trial.practice_result = evaluate(trial.practice.samples)
 	return trial
