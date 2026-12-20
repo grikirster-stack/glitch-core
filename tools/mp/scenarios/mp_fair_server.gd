@@ -9,6 +9,8 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##  * оба клиента две смены впереди Снежка — сервер сам достраивает его пруд, клиенты видят
 ##    выросший пруд, строку о росте и «пруд больше» в журнале;
 ##  * сервер в созвездии: клиенты видят в журнале лучшие дворы ярмарки соседнего мира;
+##  * Борис проиграл вражду Снежку — флажок Снежка оба клиента видят на вывеске его двора, флажок
+##    Ани — над её копилкой; вернувшийся Борис видит их сразу;
 ##  * оба разрешают налёты; один выходит — его двор идёт в зачёт без хозяина, второй ночью
 ##    уносит из его копилки три рыбки в свою;
 ##  * вернувшийся сразу видит свой двор, согласие, кто и сколько унёс; книги ярмарки — в файле
@@ -81,6 +83,20 @@ func run_host() -> void:
 			Game.fair.view(anya).get("realm", []) == [{"world": "Космосклон", "rows": [["Вера", 27, 1]]}],
 			str(Game.fair.view(anya).get("realm")))
 	await barrier("grown")
+	await barrier("bot_invited")
+	ok("Борис вызвал Снежка: бот согласен сразу, Борис подтвердил", Game.fair.view(boris).get("phase") == Fair.Phase.READY
+			and Game.fair.view(boris).get("target") == Fair.ANGLER)
+	# Флажки в мире (#1516): Борис две смены ни с чем против 18 очков Снежка — флажок Снежку.
+	for shift in 3:
+		if shift > 0:
+			Game.fair.record(Fair.Sites.FISHER_UID, "fish", 5)
+			Game.fair.record(Fair.Sites.FISHER_UID, "pay", 1)
+		_next_day()
+	ok("Снежок выиграл вражду у Бориса: флажок Снежку; флажки мира — по меткам хозяев, без uid",
+			Game.fair.view(boris).get("result") == Fair.Result.LOST and Game.fair.flags_of(Fair.Sites.FISHER_UID) == 1
+			and Game.fair.world_flags() == {Chest.owner_tag(Fair.Sites.FISHER_UID): 1, Chest.owner_tag(uid_a): 1},
+			str(Game.fair.world_flags()))
+	await barrier("bot_feud")
 	await barrier("raid_opted")
 	_next_day()
 	# Копилка Бориса с девятью рыбками и пустая копилка Ани рядом.
@@ -202,11 +218,29 @@ func run_client(i: int) -> void:
 	ok("в журнале клиента — лучшие дворы ярмарки в других мирах", await wait_until(func() -> bool:
 		return FarmBoard.realm_lines(Game.fair.view(player)) == ["Космосклон — Вера 27"], 12.0),
 		str(FarmBoard.realm_lines(Game.fair.view(player))))
+	if i == 1:
+		InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.INVITE, "target": Fair.ANGLER})
+		ok("Борис вызвал Снежка: бот согласен сразу", await _seen("phase", Fair.Phase.OFFER))
+		InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.ACCEPT, "target": Fair.ANGLER})
+		ok("Борис подтвердил вражду со Снежком", await _seen("phase", Fair.Phase.READY))
+	UI.hud.clear_notes()
+	await barrier("bot_invited")
+	await barrier("bot_feud")
+	ok("флажок Снежка клиент видит на вывеске его двора", await wait_until(func() -> bool:
+		return _sign_wins() == 1, 12.0), "флажков %d" % _sign_wins())
+	if i == 1:
+		ok("Борису — итог вражды: проиграна, «Флажок — сопернику»", await wait_until(func() -> bool:
+			return notes_with("Вражда проиграна") >= 1 and notes_with("Флажок — сопернику") >= 1, 6.0))
+	else:
+		ok("свой флажок клиент видит по метке хозяина", Game.fair.flags_of(Chest.owner_tag(int(Net.local_profile.get("uid", 0)))) == 1)
 	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.RAID_MODE, "target": 1})
 	ok("клиент разрешил налёты у себя: включатся с рассвета", await _seen("raid_mode", Fair.RaidMode.QUEUED))
 	await barrier("raid_opted")
 	await barrier("pails")
 	ok("налёты включены", await _seen("raid_mode", Fair.RaidMode.ON))
+	ok("флажки над копилками: у Ани один — за победу над Борисом, у Бориса нет", await wait_until(func() -> bool:
+		return _pail_wins(i == 0) == 1 and _pail_wins(i != 0) == 0, 8.0),
+		"у Ани %d, у Бориса %d" % [_pail_wins(i == 0), _pail_wins(i != 0)])
 	if i == 1:
 		finish()   # Борис выходит: его двор остаётся на сервере
 		return
@@ -232,6 +266,9 @@ func _return() -> void:
 	ok("в таблице — кто и сколько унёс, вражда началась и у хозяина", await _seen("taken", 3)
 			and String(Game.fair.view(player).get("raider", "")) == "Аня" and await _seen("phase", Fair.Phase.READY),
 			"%s · %s" % [str(Game.fair.view(player).get("raider")), str(Game.fair.view(player).get("taken"))])
+	ok("вернувшемуся видны флажки: над копилкой Ани один, на вывеске Снежка один", await wait_until(func() -> bool:
+		return _pail_wins(false) == 1 and _pail_wins(true) == 0 and _sign_wins() == 1, 8.0),
+		"у Ани %d, у Снежка %d" % [_pail_wins(false), _sign_wins()])
 	await barrier("done", -1, 60.0)
 	finish()
 
@@ -255,6 +292,20 @@ func _board_name_has(part: String) -> bool:
 			if String(row["name"]).contains(part):
 				return true
 	return false
+
+
+## Флажки над копилкой игрока (не двора бота): своей (own) или чужой; -1 — такой копилки нет.
+func _pail_wins(own: bool) -> int:
+	for m in World.machines.values():
+		if m is FishPail and m.owner_uid >= 0 and not Game.fair.sites.has_sign(m.cell) and m.mine(player) == own:
+			return m.wins
+	return -1
+
+
+## Флажки на вывеске двора Снежка, как их рисует клиент; -1 — копилки двора у клиента нет.
+func _sign_wins() -> int:
+	var sign = World.machines.get(Game.fair.sites.lots.get(Fair.ANGLER, Vector2i(-1, -1)))
+	return sign.wins if sign is FishPail else -1
 
 
 func _own_row(id: int) -> Dictionary:

@@ -957,6 +957,10 @@ static func gather_join(peer: int = 0) -> Dictionary:
 	var personal: Dictionary = Game.fair.view_for_peer(peer)
 	if not personal.is_empty():
 		d["fair_view"] = personal
+	# Флажки побед на копилках и вывесках (ADR-034) — всем входящим, не только участникам.
+	var flags: Dictionary = Game.fair.world_flags()
+	if not flags.is_empty():
+		(d["game"] as Dictionary)["fair_flags"] = flags
 	d.erase("lapse")     # сроки хозяев (NetLapse) — по uid: клиенту они ни к чему
 	# uid игроков — ключи к их героям на сервере: в снимок входа они не идут. Сундук
 	# несёт метку владельца (Chest.owner_tag), мешок погибшего — без хозяина: кто его

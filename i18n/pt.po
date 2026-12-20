@@ -24383,6 +24383,18 @@ msgid "Вражда · очки %d–%d · победы %d–%d. Выбери д
 msgstr "Duelo · pontos %d–%d · vitórias %d–%d. Escolha a atividade de amanhã no diário."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Вражда вничью: очки %d–%d, победы %d–%d. Флажок никому."
+msgstr "Duelo empatado: pontos %d–%d, vitórias %d–%d. Ninguém leva a bandeira."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда выиграна! Очки %d–%d, победы %d–%d. Флажок — тебе."
+msgstr "Você venceu o duelo! Pontos %d–%d, vitórias %d–%d. A bandeira é sua."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда проиграна: очки %d–%d, победы %d–%d. Флажок — сопернику."
+msgstr "Você perdeu o duelo: pontos %d–%d, vitórias %d–%d. A bandeira fica com o rival."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Вызов принят! Первая смена вражды начнётся на рассвете."
 msgstr "Desafio aceito! O duelo começa ao amanhecer."
 

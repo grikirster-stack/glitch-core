@@ -24360,6 +24360,18 @@ msgid "Вражда · очки %d–%d · победы %d–%d. Выбери д
 msgstr "Duel · poin %d–%d · kemenangan %d–%d. Pilih usaha untuk besok di jurnal."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Вражда вничью: очки %d–%d, победы %d–%d. Флажок никому."
+msgstr "Duel seri: poin %d–%d, kemenangan %d–%d. Tak ada yang dapat bendera."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда выиграна! Очки %d–%d, победы %d–%d. Флажок — тебе."
+msgstr "Kamu menang duel! Poin %d–%d, kemenangan %d–%d. Benderanya milikmu."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда проиграна: очки %d–%d, победы %d–%d. Флажок — сопернику."
+msgstr "Kamu kalah duel: poin %d–%d, kemenangan %d–%d. Bendera untuk lawanmu."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Вызов принят! Первая смена вражды начнётся на рассвете."
 msgstr "Tantangan diterima! Duel dimulai saat fajar."
 
