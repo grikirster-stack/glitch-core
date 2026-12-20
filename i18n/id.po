@@ -25255,3 +25255,15 @@ msgstr "Dengan upah ini kamu belum bisa naik giliran ini. Giliran selanjutnya te
 #: scripts/world/farm_board.gd
 msgid "Сейчас хватит для обгона: %d очк. в рейтинге, если соседи не прибавят."
 msgstr "Sekarang cukup untuk naik: %d poin jika skor tetangga tidak naik."
+
+#: scripts/world/farm_board.gd
+msgid "Если соперник повторит смену (%d очк.), победить с такими зарплатами не получится."
+msgstr "Jika lawan mengulangi sif terakhir (%d poin), kamu tak bisa menang dengan upah saat ini."
+
+#: scripts/world/farm_board.gd
+msgid "Если соперник повторит смену (%d очк.), твоего счёта хватит для победы в раунде."
+msgstr "Jika lawan mengulangi sif terakhir (%d poin), skormu cukup untuk menang di ronde ini."
+
+#: scripts/world/farm_board.gd
+msgid "Если соперник повторит смену (%d очк.), для победы в раунде нужно ещё %s."
+msgstr "Jika lawan mengulangi sif terakhir (%d poin), kamu perlu tambahan %s untuk menang di ronde ini."

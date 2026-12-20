@@ -131,6 +131,14 @@ func _rank_plan() -> void:
 			Fair.catchup_plan([4, 2, 0, 2], 0, 26) == [2, 1, 0]
 			and Fair.catchup_plan([6, 3, 0, 2], 0, 26) == [0, 0, 0]
 			and Fair.catchup_plan([6, 6, 6, 0], 0, 61).is_empty())
+	ok("в дуэли при равных очках важен выполненный бонус обоих",
+			Fair.duel_plan([2, 0, 0, 0], 0, 15, 1) == [1, 0, 0]
+			and Fair.duel_plan([2, 0, 0, 0], 0, 15, 2) == [2, 0, 0]
+			and Fair.duel_plan([2, 0, 0, 0], 0, 15, 3) == [2, 0, 0]
+			and Fair.duel_plan([0, 5, 0, 0], 0, 15, 1) == [1, 0, 0])
+	ok("в дуэли даже на потолке можно победить встречным делом",
+			Fair.duel_plan([6, 6, 6, 0], 2, 60, 0) == [0, 0, 0]
+			and Fair.duel_plan([6, 6, 6, 0], 1, 60, 0).is_empty())
 
 
 func _check_plan(cash: Array, focus: int) -> bool:
@@ -320,14 +328,19 @@ func run() -> void:
 	me = Game.fair.view(player)
 	ok("первая победа, ботам начислены очки", me.get("history") == [39] and me["wins"] == 1
 			and me["rows"][0]["history"][0] > 0 and me["rows"][1]["history"][0] > 0, str(me))
+	var last: int = me["rows"][0]["history"].back()
+	ok("даже лидеру видно цель раунда по закрытой смене противника",
+			_board_has("Если соперник повторит смену (%d очк.), для победы в раунде нужно ещё" % last))
 	Game.fair.dawn(Game.day_number)
 	_dawn(true)
 	ok("повторный и пропущенный рассвет не меняют счёт", Game.fair.view(player).get("history") == [39])
 	Game.fair.record(uid, "fish", 6)
 	Game.fair.record(uid, "mail", 6)
+	ok("при поступлении выручки прогноз раунда обновился", _board_has("твоего счёта хватит для победы в раунде"))
 	_dawn()
 	me = Game.fair.view(player)
 	ok("победа 2–0, флажок и открытый обмен", me.get("result") == Fair.Result.WON and me["flags"] == 1 and _act(Fair.Act.TRADE))
+	ok("после дуэли подсказка раунда исчезла", not _board_has("Если соперник повторит смену"))
 	ok("со вторым ботом можно помириться", _act(Fair.Act.INVITE, 2) and _act(Fair.Act.ACCEPT, 2)
 			and _act(Fair.Act.PEACE, 2) and not _act(Fair.Act.INVITE, 2))
 	_dawn()

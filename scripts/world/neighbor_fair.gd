@@ -433,6 +433,22 @@ static func compare(ours: int, theirs: int, focus: int, rival: int) -> int:
 	return 1 if (focus + 1) % 3 == rival else -1
 
 
+## Что нужно для победы над последней закрытой сменой соперника.
+## При равенстве важен выполненный бонус, как и при настоящем расчёте раунда.
+static func duel_plan(cash: Array, focus: int, last: int, last_focus: int) -> Array:
+	var plan: Array = catchup_plan(cash, focus, last)
+	if plan.is_empty():
+		return []
+	var after: Array = cash.duplicate()
+	for lane in 3:
+		after[lane] += plan[lane]
+	var result: Dictionary = tally(after, focus)
+	var played: int = focus if result["bonus"] > 0 else 3
+	if compare(result["score"], last, played, last_focus) > 0:
+		return plan
+	return catchup_plan(cash, focus, last + 1)
+
+
 func _round(y: Dictionary) -> void:
 	var other: Dictionary = _yards[y["target"]]
 	var ours: int = y["history"].back()
@@ -548,24 +564,26 @@ func publish() -> void:
 	_resend = now + 8000
 	_dirty = false
 	for hero in Game.players:
-		if is_instance_valid(hero) and int(hero.net_role) == 1 and _members.has(WormPets.uid_of(hero)) and not _absent.has(_members[WormPets.uid_of(hero)]):
+		# До снимка таблица на клиенте всё равно сбросится при загрузке мира.
+		if _recipient(hero) and Game.net_world != null and Game.net_world.synced.has(hero.peer_id):
 			Net.send(NetCodec.Msg.FAIR, NetCodec.encode_fair(view(hero)), int(hero.peer_id))
 
 
-## Хост: личная таблица вошедшему — следом за снимком мира и его же каналом (NetWorld.send_snapshot).
-## Таблица, отправленная при входе, идёт своим каналом и приходит раньше снимка, а снимок заводит
-## ярмарку у вошедшего заново: до повтора — восемь-десять секунд — он не видел ни своего двора, ни
-## флажков (mp_neighbor_fair на CI ждал ровно восемь и падал).
-func view_to(peer: int) -> void:
-	if not Net.is_host():
-		return
+func _recipient(hero) -> bool:
+	if not is_instance_valid(hero) or int(hero.net_role) != 1 or hero.server_ghost:
+		return false
+	var id: int = _members.get(WormPets.uid_of(hero), 0)
+	return id != 0 and not _absent.has(id)
+
+
+## Первая таблица идёт только внутри личного снимка мира (Save.gather_join).
+func view_for_peer(peer: int) -> Dictionary:
+	if peer <= 0 or not Net.is_host() or _members.is_empty():
+		return {}
 	for hero in Game.players:
-		if not is_instance_valid(hero) or int(hero.net_role) != 1 or int(hero.peer_id) != peer:
-			continue
-		var id: int = _members.get(WormPets.uid_of(hero), 0)
-		if id != 0 and not _absent.has(id):
-			Net.send_on(0, NetCodec.Msg.FAIR, NetCodec.encode_fair(view(hero)), peer)
-		return
+		if _recipient(hero) and int(hero.peer_id) == peer:
+			return view(hero)
+	return {}
 
 
 static func _numbers(raw: Variant, n: int, limit: int) -> bool:

@@ -954,13 +954,9 @@ static func gather_join(peer: int = 0) -> Dictionary:
 	(d["game"] as Dictionary).erase("fish_draws")   # история касс и uid нужны только хосту
 	# Личная таблица едет в том же снимке, что и мир. Отдельный FAIR мог
 	# прийти раньше и потеряться при Game.load_state(). Общий снимок её не содержит.
-	if peer > 0 and Net.is_host() and Game.fair.has_members():
-		for hero in Game.players:
-			if is_instance_valid(hero) and hero.peer_id == peer and not hero.server_ghost:
-				var personal: Dictionary = Game.fair.view(hero)
-				if not personal.is_empty():
-					d["fair_view"] = personal
-				break
+	var personal: Dictionary = Game.fair.view_for_peer(peer)
+	if not personal.is_empty():
+		d["fair_view"] = personal
 	d.erase("lapse")     # сроки хозяев (NetLapse) — по uid: клиенту они ни к чему
 	# uid игроков — ключи к их героям на сервере: в снимок входа они не идут. Сундук
 	# несёт метку владельца (Chest.owner_tag), мешок погибшего — без хозяина: кто его

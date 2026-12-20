@@ -67,6 +67,7 @@ func run_host() -> void:
 			and Game.fair.view(guest).get("flags") == 1 and Game.fair.view(player).get("phase") == Fair.Phase.READY
 			and Game.fair.sites.lots.size() == 2)
 	Game.fair.disconnect_hero(guest)
+	ok("после отключения по старому номеру таблица недоступна", Game.fair.view_for_peer(guest.peer_id).is_empty())
 	Game.day_number += 1
 	Game.fair.dawn(Game.day_number)
 	Game.fair.record(uid, "stall", 5)
