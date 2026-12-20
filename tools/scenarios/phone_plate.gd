@@ -485,18 +485,22 @@ func _potions() -> void:
 	hands.append([IDs.I.FEATHER, tr("Тапни — взмахнуть пером")])
 	hands.append([IDs.I.FLASK_WATER, tr("Тапни — бросить склянку")])
 	hands.append([IDs.I.FLASK_MOUSE, tr("Тапни — бросить склянку")])
+	# Звёздочка и сачок — только 20:9: на 16:9 при 250 % в щель входит знаков двадцать, и «Тапни —
+	# бросить звёздочку» туда уже не влезает (там плашка — подсказка цели).
+	hands.append([IDs.I.NINJA_STAR, tr("Тапни — бросить звёздочку"), true])
+	hands.append([IDs.I.NET, tr("Тапни птицу — поймать её сачком"), true])
 	var wrong: Array = []
 	for pair in hands:
 		player.inv.slots[0] = ItemStack.new(int(pair[0]), 1)
 		player.inv.selected = 0
 		hud._set_hint(hud._compute_hint(player.global_position))
-		for canvas in [Vector2(1600, 720), Vector2(1280, 720)]:
+		for canvas in ([Vector2(1600, 720)] if pair.size() > 2 else [Vector2(1600, 720), Vector2(1280, 720)]):
 			var shown: String = _shown_on(canvas, 2.5)
 			if not shown.begins_with(String(pair[1])):
 				wrong.append("%s, %dx%d: «%s»" % [DB.item_name(int(pair[0])), int(canvas.x), int(canvas.y), shown])
 	player.inv.slots[0] = ItemStack.new()
 	_restore_screen(scale0)
-	ok("зелье, перо и склянка в лапе на телефоне при 250 %: на плашке «Тапни — …», а не подсказка цели", wrong.is_empty(),
+	ok("зелье, перо, склянка, звёздочка и сачок в лапе на телефоне при 250 %: на плашке «Тапни — …», а не подсказка цели", wrong.is_empty(),
 			"; ".join(PackedStringArray(wrong)))
 
 
