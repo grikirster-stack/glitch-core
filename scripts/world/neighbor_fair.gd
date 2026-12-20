@@ -433,22 +433,6 @@ static func compare(ours: int, theirs: int, focus: int, rival: int) -> int:
 	return 1 if (focus + 1) % 3 == rival else -1
 
 
-## Что нужно для победы над последней закрытой сменой соперника.
-## При равенстве важен выполненный бонус, как и при настоящем расчёте раунда.
-static func duel_plan(cash: Array, focus: int, last: int, last_focus: int) -> Array:
-	var plan: Array = catchup_plan(cash, focus, last)
-	if plan.is_empty():
-		return []
-	var after: Array = cash.duplicate()
-	for lane in 3:
-		after[lane] += plan[lane]
-	var result: Dictionary = tally(after, focus)
-	var played: int = focus if result["bonus"] > 0 else 3
-	if compare(result["score"], last, played, last_focus) > 0:
-		return plan
-	return catchup_plan(cash, focus, last + 1)
-
-
 func _round(y: Dictionary) -> void:
 	var other: Dictionary = _yards[y["target"]]
 	var ours: int = y["history"].back()

@@ -420,30 +420,14 @@ static func _fair_rank_hint(me: Dictionary, ranks: Array[Dictionary], focus: Arr
 	var plan: Array = Fair.catchup_plan(cash, lane, Fair.shift_goal(history, ahead))
 	if plan.is_empty():
 		return Tr.s("При этих зарплатах за смену не обогнать. Следующие смены тоже идут в зачёт.")
-	var payouts: String = _fair_payouts(plan, focus)
-	if payouts.is_empty():
-		var projected: int = Fair.rating(Fair.with_shift(history, Fair.points(cash, lane)))
-		return Tr.s("Сейчас хватит для обгона: %d очк. в рейтинге, если соседи не прибавят.") % projected
-	return Tr.s("До обгона ещё рыбки: %s. При тех же зарплатах и счёте соседей.") % payouts
-
-
-static func _fair_payouts(plan: Array, focus: Array) -> String:
 	var payouts: PackedStringArray = []
 	for i in 3:
 		if int(plan[i]) > 0:
 			payouts.append("%s +%d" % [focus[i], plan[i]])
-	return ", ".join(payouts)
-
-
-static func _duel_hint(me: Dictionary, rival: Dictionary, focus: Array) -> String:
-	var last: int = rival["last"]
-	var plan: Array = Fair.duel_plan(me["cash"], me["focus"], last, rival["last_focus"])
-	if plan.is_empty():
-		return Tr.s("Если соперник повторит смену (%d очк.), победить с такими зарплатами не получится.") % last
-	var gains: String = _fair_payouts(plan, focus)
-	if gains.is_empty():
-		return Tr.s("Если соперник повторит смену (%d очк.), твоего счёта хватит для победы в раунде.") % last
-	return Tr.s("Если соперник повторит смену (%d очк.), для победы в раунде нужно ещё %s.") % [last, gains]
+	if payouts.is_empty():
+		var projected: int = Fair.rating(Fair.with_shift(history, Fair.points(cash, lane)))
+		return Tr.s("Сейчас хватит для обгона: %d очк. в рейтинге, если соседи не прибавят.") % projected
+	return Tr.s("До обгона ещё рыбки: %s. При тех же зарплатах и счёте соседей.") % ", ".join(payouts)
 
 
 static func _fair_finances(me: Dictionary, focus: Array, ranks: Array[Dictionary]) -> Array:
@@ -491,13 +475,10 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 	var phase: int = me["phase"]
 	var rival: String = ""
 	var last_focus: int = 3
-	var duel_hint: String = ""
 	for r in ranks:
 		if int(r["id"]) == target:
 			rival = r["name"]
 			last_focus = r["last_focus"]
-			if phase == Fair.Phase.PLAY and me["ready"] and int(r["count"]) > 0:
-				duel_hint = _duel_hint(me, r, focus)
 	if phase != Fair.Phase.FREE:
 		if phase == Fair.Phase.OFFER:
 			rows.append(_action(Tr.s("Принять"), Tr.s("Вражда с %s со следующего рассвета") % rival, Fair.Act.ACCEPT, target))
@@ -505,8 +486,6 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 			rows.append(_info(Tr.s("Ждём ответ до рассвета · %s") % rival))
 		else:
 			rows.append(_info(Tr.s("Вражда · %s · победы %d–%d · сыграно %d/3") % [rival, me["wins"], me["losses"], me["rounds"]]))
-		if duel_hint != "":
-			rows.append(_info(duel_hint))
 		if last_focus != 3:
 			rows.append(_info(Tr.s("Последнее успешное дело соперника — %s.") % focus[last_focus]))
 		var peace_label: String = Tr.s("Помириться") if phase >= Fair.Phase.READY else Tr.s("Отменить")

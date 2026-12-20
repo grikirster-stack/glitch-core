@@ -25280,15 +25280,3 @@ msgstr "Bu ücretlerle bu vardiyada yükselemezsin. Sonraki vardiyalar da sayıl
 #: scripts/world/farm_board.gd
 msgid "Сейчас хватит для обгона: %d очк. в рейтинге, если соседи не прибавят."
 msgstr "Şimdilik yükselmeye yeter: Diğer puanlar artmazsa %d sıralama puanı."
-
-#: scripts/world/farm_board.gd
-msgid "Если соперник повторит смену (%d очк.), победить с такими зарплатами не получится."
-msgstr "Rakibin son vardiyasını tekrarlarsa (%d puan) bu ücretlerle kazanamazsın."
-
-#: scripts/world/farm_board.gd
-msgid "Если соперник повторит смену (%d очк.), твоего счёта хватит для победы в раунде."
-msgstr "Rakibin son vardiyasını tekrarlarsa (%d puan) puanın bu turu kazanmaya yeter."
-
-#: scripts/world/farm_board.gd
-msgid "Если соперник повторит смену (%d очк.), для победы в раунде нужно ещё %s."
-msgstr "Rakibin son vardiyasını tekrarlarsa (%d puan) bu turu kazanmak için gereken ek gelir: %s."

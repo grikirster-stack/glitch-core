@@ -25280,15 +25280,3 @@ msgstr "At these wages you can’t move up this shift. Later shifts still count.
 #: scripts/world/farm_board.gd
 msgid "Сейчас хватит для обгона: %d очк. в рейтинге, если соседи не прибавят."
 msgstr "Enough to move up now: %d ranking pts if other scores don’t rise."
-
-#: scripts/world/farm_board.gd
-msgid "Если соперник повторит смену (%d очк.), победить с такими зарплатами не получится."
-msgstr "If your rival repeats their last shift (%d pts), you can’t win at these wages."
-
-#: scripts/world/farm_board.gd
-msgid "Если соперник повторит смену (%d очк.), твоего счёта хватит для победы в раунде."
-msgstr "If your rival repeats their last shift (%d pts), you have enough to win this round."
-
-#: scripts/world/farm_board.gd
-msgid "Если соперник повторит смену (%d очк.), для победы в раунде нужно ещё %s."
-msgstr "If your rival repeats their last shift (%d pts), you need %s more to win this round."

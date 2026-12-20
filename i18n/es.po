@@ -25280,15 +25280,3 @@ msgstr "Con estos sueldos no puedes subir en este turno. Los próximos también 
 #: scripts/world/farm_board.gd
 msgid "Сейчас хватит для обгона: %d очк. в рейтинге, если соседи не прибавят."
 msgstr "Ya te alcanza para subir: %d puntos si los otros puntajes no suben."
-
-#: scripts/world/farm_board.gd
-msgid "Если соперник повторит смену (%d очк.), победить с такими зарплатами не получится."
-msgstr "Si tu rival repite su turno (%d pts.), no podrás ganar con estos sueldos."
-
-#: scripts/world/farm_board.gd
-msgid "Если соперник повторит смену (%d очк.), твоего счёта хватит для победы в раунде."
-msgstr "Si tu rival repite su turno (%d pts.), ya tienes puntos para ganar la ronda."
-
-#: scripts/world/farm_board.gd
-msgid "Если соперник повторит смену (%d очк.), для победы в раунде нужно ещё %s."
-msgstr "Si tu rival repite su turno (%d pts.), te falta %s para ganar la ronda."
