@@ -241,6 +241,15 @@ static func unpack(v: int) -> Dictionary:
 	return out
 
 
+## Название кнопки в меню и в подсказке; в некоторых языках короче заголовка страницы.
+static func menu_label() -> String:
+	return Tr.s("Навыки котика", "skills_menu_button")
+
+
+static func menu_button_text(fish: int) -> String:
+	return Tr.f("{skills} (рыбок: {fish})", {"skills": menu_label(), "fish": fish})
+
+
 # ------------------------------------------------------------------ ПРОФИЛЬ
 
 static func load_profile() -> Dictionary:

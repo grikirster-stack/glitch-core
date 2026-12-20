@@ -1051,10 +1051,6 @@ msgid "Зелёная"
 msgstr "Yeşil"
 
 #: scripts/autoload/game.gd
-msgid "Кнопка «меню» → «Навыки котика»"
-msgstr "“menü” düğmesi → “Kedi yetenekleri”"
-
-#: scripts/autoload/game.gd
 msgid "Кот в ядре. Ему нужен луч — %d с."
 msgstr "Kedi çekirdekte. Işına ihtiyacı var — %d sn."
 
@@ -1156,6 +1152,10 @@ msgstr "Çekirdeğe mavi ışın tut"
 #: scripts/autoload/game.gd
 msgid "Остаёмся. День %d · сигнал отправлен."
 msgstr "Kalıyoruz. Gün %d · sinyal gönderildi."
+
+#: scripts/autoload/game.gd
+msgid "Открой {path}."
+msgstr "{path} bölümünü aç."
 
 #: scripts/autoload/game.gd
 msgid "ПЕРЕЖИВИ НОЧЬ"
@@ -8644,7 +8644,6 @@ msgid "Импульс"
 msgstr "Darbe"
 
 #: scripts/core/key_map.gd
-#: scripts/ui/pause_menu.gd
 msgid "Навыки котика"
 msgstr "Kedi yetenekleri"
 
@@ -9109,6 +9108,10 @@ msgstr "Bu renklerle işle, desenin parıldasın."
 msgid "Рыбки дают за задания котиков, птиц и ночи."
 msgstr "Balık; kedilerin ve kuşların görevlerinden, gecelerden gelir."
 
+#: scripts/core/skills.gd
+msgid "{skills} (рыбок: {fish})"
+msgstr "{skills} (balık: {fish})"
+
 #. между названиями навыков внутри кавычек: «Быстрые лапки» и «Крепкий котик»
 #: scripts/core/skills.gd
 msgid "» и «"
@@ -9145,6 +9148,11 @@ msgstr "Sağlam Kedi"
 #: scripts/core/skills.gd
 msgid "Мастер червей"
 msgstr "Solucan Ustası"
+
+#: scripts/core/skills.gd
+msgctxt "skills_menu_button"
+msgid "Навыки котика"
+msgstr "Kedi yetenekleri"
 
 #: scripts/core/skills.gd
 msgid "Не хватает рыбок: есть {have}, нужно {need}"
@@ -16256,10 +16264,6 @@ msgid "(«журнал» → "
 msgstr "(“defter” → "
 
 #: scripts/ui/hud.gd
-msgid "(«меню» → «Навыки котика»)"
-msgstr "(“menü” → “Kedi yetenekleri”)"
-
-#: scripts/ui/hud.gd
 msgid "(ПКМ поворачивает)"
 msgstr "(sağ tık çevirir)"
 
@@ -20262,10 +20266,6 @@ msgid "НАВЫКИ КОТИКА"
 msgstr "KEDİ YETENEKLERİ"
 
 #: scripts/ui/pause_menu.gd
-msgid "Навыки котика (рыбок: %d)"
-msgstr "Kedi yetenekleri (balık: %d)"
-
-#: scripts/ui/pause_menu.gd
 msgid "Нажми на клавишу действия, потом — новую. Esc — передумать."
 msgstr "Bir işlemin tuşuna tıkla, sonra yenisine bas. Esc — vazgeç."
 
@@ -21269,6 +21269,10 @@ msgstr "Gidilenler: %s. Geri dönüş — yükün dörtte biri"
 #: scripts/ui/telescope_view.gd
 msgid "Этот сервер живёт в одном краю. Котолёт облетит планету, если собрать груз: поставь доску склада и сундуки рядом!"
 msgstr "Bu sunucuda tek diyar var. Yük toplanırsa kedikopter gezegeni dolaşır: depo panosu ve yanına sandıklar koy!"
+
+#: scripts/ui/touch_controls.gd
+msgid "«{меню}» → «{навыки}»"
+msgstr "“{меню}” → “{навыки}”"
 
 #: scripts/ui/touch_controls.gd
 msgid "бег"

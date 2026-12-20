@@ -138,6 +138,9 @@ const AUTO_HIDE_SEC: float = 15.0
 ## в последнюю четверть секунды, не теряется.
 const FADE_SEC: float = 0.25
 
+## Подпись кнопки паузы: это же слово называют подсказки о навыках.
+const MENU_CAPTION: String = "меню"   # i18n: таблица
+
 ## Кнопки: id, клавиша шва (0 — действие без клавиши), подпись крупно и мелко.
 ## Раскладка — в _layout(). Буква остаётся только там, где на неё ссылается подсказка
 ## («[E] — открыть»). Рюкзак, дневник и импульс — картинкой: буквы I, J и Q
@@ -154,7 +157,7 @@ const BUTTONS: Array = [
 	{"id": "journal", "key": 0, "glyph": "", "cap": "журнал"},
 	{"id": "build", "key": 0, "glyph": "", "cap": "копать"},   # подпись — по режиму (#149)
 	{"id": "g", "key": KEY_G, "glyph": "G", "cap": "перекличка"},   # только в сети (rollcall_shown)
-	{"id": "pause", "key": 0, "glyph": "", "cap": "меню"},   # #119: ESC на телефоне
+	{"id": "pause", "key": 0, "glyph": "", "cap": MENU_CAPTION},   # #119: ESC на телефоне
 	{"id": "fw", "key": KEY_F, "glyph": "", "cap": "ракета"},   # фейерверк: только с ним в рюкзаке
 	{"id": "chat", "key": 0, "glyph": "", "cap": "чат"},   # чат: только в сети с товарищами (chat_shown)
 	{"id": "pick", "key": 0, "glyph": "", "cap": "забрать"},   # только у своей постройки (_pick_ready)
@@ -1021,6 +1024,13 @@ func _world_aim_reset(pos: Vector2) -> void:
 
 func _set_stick(pos: Vector2) -> void:
 	stick_vec = ((pos - stick_center) / stick_radius).limit_length(1.0)
+
+
+## Путь в навыки ровно с теми подписями, которые видны на двух кнопках.
+static func skills_path() -> String:
+	return Tr.f("«{меню}» → «{навыки}»", {
+		"меню": Tr.s(MENU_CAPTION), "навыки": Skills.menu_label(),   # i18n: нет
+	})
 
 
 ## Нажата кнопка: окна и защёлки — сразу, клавиши шва — пока палец на кнопке.

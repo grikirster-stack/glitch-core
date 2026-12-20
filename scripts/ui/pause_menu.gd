@@ -296,7 +296,7 @@ func refresh() -> void:
 	hint_label.text = "\n".join(lines)
 	title_label.text = tr("ПАУЗА") if not Net.is_online() else tr("МЕНЮ")
 	if skills_button != null:
-		skills_button.text = tr("Навыки котика (рыбок: %d)") % Profile.read_fish(Skills.profile_path)
+		skills_button.text = Skills.menu_button_text(Profile.read_fish(Skills.profile_path))
 		skills_button.visible = not Game.creative
 	if play_map_button != null:
 		play_map_button.visible = Game.creative
@@ -625,7 +625,7 @@ func _build() -> void:
 	var info_row: HBoxContainer = HBoxContainer.new()
 	info_row.add_theme_constant_override("separation", 8)
 	_items.add_child(info_row)
-	skills_button = _button("Навыки котика")
+	skills_button = _button(Skills.menu_label())
 	skills_button.pressed.connect(show_skills.bind(false))
 	info_row.add_child(skills_button)
 	# Мастерская (ADR-011, этап М4): навыки там не учат — на их месте выход в обычную игру
@@ -1069,7 +1069,7 @@ func refresh_skills() -> void:
 					b.disabled = true
 					b.tooltip_text = tr("Сначала пусть твои черви сделают %d рейсов") % need
 	if skills_button != null:
-		skills_button.text = tr("Навыки котика (рыбок: %d)") % fish
+		skills_button.text = Skills.menu_button_text(fish)
 	# Пустая строка итога покупки места не занимает: на телефоне оно нужно четвёртому ряду.
 	skills_status.visible = skills_status.text != ""
 	_fit_skills()   # подписи сменились — высота строк тоже

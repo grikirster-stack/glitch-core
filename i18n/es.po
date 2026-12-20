@@ -1051,10 +1051,6 @@ msgid "Зелёная"
 msgstr "Verde"
 
 #: scripts/autoload/game.gd
-msgid "Кнопка «меню» → «Навыки котика»"
-msgstr "Botón «menú» → «Habilidades del gatito»"
-
-#: scripts/autoload/game.gd
 msgid "Кот в ядре. Ему нужен луч — %d с."
 msgstr "El gato está en el núcleo. Necesita un rayo — %d s."
 
@@ -1156,6 +1152,10 @@ msgstr "Apunta un rayo azul al núcleo"
 #: scripts/autoload/game.gd
 msgid "Остаёмся. День %d · сигнал отправлен."
 msgstr "Nos quedamos. Día %d · señal enviada."
+
+#: scripts/autoload/game.gd
+msgid "Открой {path}."
+msgstr "Abre {path}."
 
 #: scripts/autoload/game.gd
 msgid "ПЕРЕЖИВИ НОЧЬ"
@@ -8644,7 +8644,6 @@ msgid "Импульс"
 msgstr "Pulso"
 
 #: scripts/core/key_map.gd
-#: scripts/ui/pause_menu.gd
 msgid "Навыки котика"
 msgstr "Habilidades del gatito"
 
@@ -9109,6 +9108,10 @@ msgstr "Borda con estos colores y tu dibujo destellará."
 msgid "Рыбки дают за задания котиков, птиц и ночи."
 msgstr "Los peces se ganan con las tareas de gatitos y pájaros, y con las noches."
 
+#: scripts/core/skills.gd
+msgid "{skills} (рыбок: {fish})"
+msgstr "{skills} (peces: {fish})"
+
 #. между названиями навыков внутри кавычек: «Быстрые лапки» и «Крепкий котик»
 #: scripts/core/skills.gd
 msgid "» и «"
@@ -9145,6 +9148,11 @@ msgstr "Gatito fuerte"
 #: scripts/core/skills.gd
 msgid "Мастер червей"
 msgstr "Maestro de gusanos"
+
+#: scripts/core/skills.gd
+msgctxt "skills_menu_button"
+msgid "Навыки котика"
+msgstr "Habilidades"
 
 #: scripts/core/skills.gd
 msgid "Не хватает рыбок: есть {have}, нужно {need}"
@@ -16256,10 +16264,6 @@ msgid "(«журнал» → "
 msgstr "(«diario» → "
 
 #: scripts/ui/hud.gd
-msgid "(«меню» → «Навыки котика»)"
-msgstr "(«menú» → «Habilidades del gatito»)"
-
-#: scripts/ui/hud.gd
 msgid "(ПКМ поворачивает)"
 msgstr "(clic derecho lo gira)"
 
@@ -20262,10 +20266,6 @@ msgid "НАВЫКИ КОТИКА"
 msgstr "HABILIDADES DEL GATITO"
 
 #: scripts/ui/pause_menu.gd
-msgid "Навыки котика (рыбок: %d)"
-msgstr "Habilidades (peces: %d)"
-
-#: scripts/ui/pause_menu.gd
 msgid "Нажми на клавишу действия, потом — новую. Esc — передумать."
 msgstr "Pulsa la tecla de una acción y luego una nueva. Esc: cancelar."
 
@@ -21269,6 +21269,10 @@ msgstr "Ya estuvimos: %s. Volver cuesta un cuarto de la carga"
 #: scripts/ui/telescope_view.gd
 msgid "Этот сервер живёт в одном краю. Котолёт облетит планету, если собрать груз: поставь доску склада и сундуки рядом!"
 msgstr "Este servidor vive en una sola tierra. El gatocóptero dará la vuelta al planeta si reúnes la carga: ¡pon un tablón de almacén y cofres al lado!"
+
+#: scripts/ui/touch_controls.gd
+msgid "«{меню}» → «{навыки}»"
+msgstr "«{меню}» → «{навыки}»"
 
 #: scripts/ui/touch_controls.gd
 msgid "бег"
