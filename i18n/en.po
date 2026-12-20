@@ -22653,6 +22653,18 @@ msgid "Для бонуса: ещё %d по делу «%s» при тех же з
 msgstr "For the bonus: earn %d more from “%s” at the current wages."
 
 #: scripts/world/farm_board.gd
+msgid "Пока это цель на бумаге: пруда и прилавка не хватает."
+msgstr "Just a target for now: your pond and stall aren't enough."
+
+#: scripts/world/farm_board.gd
+msgid "В раунд идут только продажи работника. Проверь товар у прилавка."
+msgstr "Only a worker's sales count. Check the stall's stock."
+
+#: scripts/world/farm_board.gd
+msgid "Новые посылки оплатят не в эту смену."
+msgstr "New parcels won't pay out this shift."
+
+#: scripts/world/farm_board.gd
 msgid "Для раунда ещё рыбки: %s. При тех же зарплатах."
 msgstr "Fish still needed to win: %s. If wages stay the same."
 

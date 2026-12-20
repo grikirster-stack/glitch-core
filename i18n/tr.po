@@ -22653,6 +22653,18 @@ msgid "Для бонуса: ещё %d по делу «%s» при тех же з
 msgstr "Bonus için %d daha kazan: “%s”. Ücretler aynı kalmalı."
 
 #: scripts/world/farm_board.gd
+msgid "Пока это цель на бумаге: пруда и прилавка не хватает."
+msgstr "Şimdilik sadece bir hedef: gölet ve tezgâh yetmiyor."
+
+#: scripts/world/farm_board.gd
+msgid "В раунд идут только продажи работника. Проверь товар у прилавка."
+msgstr "Yalnızca çalışanın satışları sayılır. Tezgâhtaki stoğu kontrol et."
+
+#: scripts/world/farm_board.gd
+msgid "Новые посылки оплатят не в эту смену."
+msgstr "Yeni paketlerin ödemesi bu vardiyada gelmez."
+
+#: scripts/world/farm_board.gd
 msgid "Для раунда ещё рыбки: %s. При тех же зарплатах."
 msgstr "Kazanmak için gereken balık: %s. Ücretler aynı kalırsa."
 

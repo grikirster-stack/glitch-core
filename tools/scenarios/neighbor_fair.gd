@@ -172,9 +172,10 @@ func _round_math() -> void:
 			for mail in [0, 2, 4, 9]:
 				for wages in [0, 2, 6, 18]:
 					for focus in 3:
-						matching = _check_round_plan([pond, shop, mail, wages], focus) and matching
-						tried += 24
-	ok("план раунда совпал с перебором: %d запросов" % tried, matching)
+						for lane_mask in range(Fair.ALL_LANES + 1):
+							matching = _check_round_plan([pond, shop, mail, wages], focus, lane_mask) and matching
+							tried += 24
+	ok("план раунда совпал с перебором по всем наборам дел: %d запросов" % tried, matching)
 	var cash := [4, 2, 0, 2]
 	ok("пруд экономит рыбку против прилавка, но не против почты",
 			Fair.round_plan(cash, 0, 21, 1) == {"added": [1, 0, 0], "tie": true}
@@ -186,10 +187,16 @@ func _round_math() -> void:
 	ok("ничья без своего бонуса или прежнего бонуса соперника не выигрывает раунд",
 			Fair.round_plan([2, 6, 6, 0], 0, 42, 1) == {"added": [1, 0, 0], "tie": false}
 			and Fair.round_plan([6, 6, 6, 0], 0, 60, 3)["added"].is_empty())
+	ok("бонус уже выплаченного пруда действует даже без новых уловов, но не появляется из ничего",
+			Fair.round_plan(cash, 0, 21, 1, Fair.STALL_LANE) == {"added": [0, 1, 0], "tie": true}
+			and Fair.round_plan([2, 2, 0, 1], 0, 12, 1, Fair.STALL_LANE) == {"added": [0, 2, 0], "tie": false})
 
 
-func _check_round_plan(cash: Array, focus: int) -> bool:
+func _check_round_plan(cash: Array, focus: int, lane_mask: int) -> bool:
 	var room := [maxi(0, 6 - int(cash[0])), maxi(0, 6 - int(cash[1])), maxi(0, 6 - int(cash[2]))]
+	for lane in 3:
+		if not (lane_mask & (1 << lane)):
+			room[lane] = 0
 	var unreachable: int = 19
 	var cheapest := PackedInt32Array()
 	cheapest.resize(61)
@@ -212,7 +219,7 @@ func _check_round_plan(cash: Array, focus: int) -> bool:
 		for rival_focus in 4:
 			var can_tie: bool = rival_score > 0 and [1, 2, 0][focus] == rival_focus
 			var tie_cost: int = with_bonus[rival_score] if can_tie else unreachable
-			var actual: Dictionary = Fair.round_plan(cash, focus, rival_score, rival_focus)
+			var actual: Dictionary = Fair.round_plan(cash, focus, rival_score, rival_focus, lane_mask)
 			var plan: Array = actual["added"]
 			if actual["tie"] != (tie_cost < strict_cost):
 				return false
@@ -331,7 +338,7 @@ func _round_journal(journal: JournalPanel, uid: int) -> void:
 	ok("после поражения в раунде виден путь отыграться: одна рыбка и бонус пруда",
 			_board_has("победы 0–1") and _board_has("Ориентир раунда: 21 очк.")
 			and _board_has("Для раунда ещё рыбки: Пруд +1.") and _board_has("решит бонус дела «Пруд»")
-			and not _board_has("До обгона ещё рыбки:") and not _board_has("за смену не обогнать"))
+			and _board_has("Пока это цель на бумаге:") and not _board_has("До обгона ещё рыбки:") and not _board_has("за смену не обогнать"))
 	var missing: PackedStringArray = _phone_hints(journal, func() -> Array:
 		return [Tr.s("Ориентир раунда: %d очк. соперника в прошлую смену.") % 21,
 				Tr.s("Для раунда ещё рыбки: %s. При тех же зарплатах.") % ("%s +1" % Tr.s("Пруд")),
@@ -354,6 +361,129 @@ func _round_journal(journal: JournalPanel, uid: int) -> void:
 			and not _board_has("Ориентир раунда:") and _board_has("До обгона ещё рыбки:") and _act(Fair.Act.TRADE))
 	saved["day"] = Game.day_number
 	Game.fair.restore(saved)
+
+
+## Игрок отстаёт на три очка. У него есть прилавок, но рыбу с пруда больше не достать.
+func _round_routes(journal: JournalPanel, uid: int) -> void:
+	var saved: Dictionary = Game.fair.save_state()
+	var fixture: Dictionary = saved.duplicate(true)
+	for yard in fixture["yards"]:
+		if int(yard["id"]) == Fair.ANGLER:
+			yard["history"] = [21]
+			yard["last_focus"] = 2
+			yard["focus"] = 2
+			yard["ready"] = true
+			yard["cash"] = [0, 0, 5, 0]
+		elif int(yard["id"]) > Fair.MERCHANT:
+			yard["phase"] = Fair.Phase.PLAY
+			yard["target"] = Fair.ANGLER
+			yard["ready"] = true
+			yard["focus"] = 0
+			yard["rounds"] = 0
+			yard["wins"] = 0
+			yard["losses"] = 0
+			yard["result"] = Fair.Result.NONE
+			yard["cash"] = [4, 2, 0, 2]
+	Game.fair.restore(fixture)
+	var cell: Vector2i = World.beacon_cell + Vector2i(10, -2)
+	var shop: Stall = put_machine("Stall", cell, 0) as Stall
+	var box: Chest = put_machine("Chest", cell + Vector2i.RIGHT, 0) as Chest
+	var rod: WorkRod = put_machine("Rod", cell + Vector2i(-2, 0), 0) as WorkRod
+	var pad: MailPad = put_machine("Mail", cell + Vector2i(3, 0), 0) as MailPad
+	if shop == null or box == null or rod == null or pad == null:
+		Game.fair.restore(saved)
+		return
+	shop.stamp(player)
+	rod.stamp(player)
+	pad.stamp(player)
+	shop.why = Stall.Why.OPEN
+	pad.why = MailPad.Why.READY
+	var shop_tip: String = "В раунд идут только продажи работника. Проверь товар у прилавка."
+	var missing: PackedStringArray = _phone_hints(journal, func() -> Array:
+		return ["%s +2" % Tr.s("Прилавок")])
+	ok("пустой пруд не мешает плану: двух рыбок продавца хватит вместо двух с пруда",
+			_board_has("Для раунда ещё рыбки: Прилавок +2.") and not _board_has("Для раунда ещё рыбки: Пруд")
+			and not _board_has("Пока это цель на бумаге:"))
+	ok("новый план помещается на телефоне в шести языках", missing.is_empty(), ", ".join(missing))
+	var help_hidden: bool = Game.help_hidden
+	Game.help_hidden = true
+	ok("нажатие на совет ведёт к настоящему прилавку", _tap_fair_route(journal, shop_tip, cell))
+	Game.help_hidden = help_hidden
+	shop.why = Stall.Why.DONE
+	ok("без покупателей и улова осталась только цель на бумаге", _board_has("Пока это цель на бумаге:")
+			and _board_has("Для раунда ещё рыбки: Пруд +2."))
+	Game.farm[uid] = Farm.fresh()
+	# По умолчанию сценарии не начисляют рыбки в кошелёк профиля.
+	var fish_in_scenario: bool = Game.fish_in_scenario
+	Game.fish_in_scenario = true
+	var wallet: int = Game.wallet()
+	Workplace.stow(box, IDs.I.APPLE, 1)
+	var hand: Dictionary = shop._arrive(IDs.I.APPLE, 1, 2)
+	if player.inv.count_of(IDs.I.APPLE) == 0:
+		player.inv.add(IDs.I.APPLE, 1)
+	shop.interact(player)
+	ok("сделка из лап оплачена, но в зачёт не попала", int(hand["pay"]) == 2
+			and Game.wallet() == wallet + 2 and Game.fair.view(player)["cash"][1] == 2)
+	var order: Dictionary = shop._arrive(IDs.I.APPLE, 1, 2)
+	ok("последний покупатель в очереди всё ещё может дать очки", _board_has("Для раунда ещё рыбки: Прилавок +2."))
+	order["st"] = Stall.Cs.WAIT
+	shop.seller.worker = 1
+	shop.seller.paid_day = Game.day_number
+	shop.seller._start_trip()
+	shop.seller._finish_trip()
+	Game.fish_in_scenario = fish_in_scenario
+	var result: Dictionary = Game.fair.view(player)
+	ok("выплата продавца дала 24 очка вместо 18, но раунд не закрыт", int(order["pay"]) == 2
+			and result["cash"][1] == 4 and _board_has("Прогноз: 24 очк.")
+			and _board_has("Сейчас хватит, если соперник повторит") and result["rounds"] == 0,
+			str([order["pay"], result["cash"], result["rounds"]]))
+	_fair_dawn()
+	result = Game.fair.view(player)
+	ok("выручка с прилавка выиграла раунд 24–21 только на рассвете", result["wins"] == 1
+			and result["rounds"] == 1 and result["history"].back() == 24 and _board_has("Ориентир раунда: 21 очк."))
+	# Пруд и прилавок уже упёрлись в зачётный потолок. Осталось понять, когда поможет почта.
+	fixture["day"] = Game.day_number
+	saved["day"] = Game.day_number
+	for yard in fixture["yards"]:
+		if int(yard["id"]) == Fair.ANGLER:
+			yard["history"] = [42]
+		elif int(yard["id"]) > Fair.MERCHANT:
+			yard["cash"] = [6, 6, 0, 0]
+	Game.fair.restore(fixture)
+	var mail_tip: String = "Новые посылки оплатят не в эту смену."
+	missing = _phone_hints(journal, func() -> Array:
+		return [Tr.s("Пока это цель на бумаге: пруда и прилавка не хватает."), "%s +1" % Tr.s("Почта")])
+	ok("новая посылка не входит в план текущей смены, цель видна в шести языках",
+			_board_has("Пока это цель на бумаге:") and _board_has("Для раунда ещё рыбки: Почта +1.")
+			and _board_has(mail_tip) and missing.is_empty(), ", ".join(missing))
+	var mail: Dictionary = Mail.state(uid)
+	mail["waiting"] = 1
+	mail["till"] = 0
+	Mail.settle_till(uid, mail)
+	ok("старая почтовая выплата учитывается сразу и убирает цель на бумаге",
+			Game.fair.view(player)["cash"][2] == 1 and _board_has("Сейчас хватит, если соперник повторит")
+			and not _board_has("Пока это цель на бумаге:"))
+	Game.fair.restore(saved)
+	for machine in [shop, box, rod, pad]:
+		remove_machine(machine.cell)
+
+
+func _tap_fair_route(journal: JournalPanel, caption: String, cell: Vector2i) -> bool:
+	journal.open()
+	journal.show_page(JournalPanel.PAGE_FARM)
+	journal.refresh_board()
+	journal.farm_scroll = 0
+	journal.farm_placed()
+	for scroll in range(journal.farm_max_scroll() + 1):
+		journal.farm_scroll = scroll
+		for placed in journal.farm_placed():
+			var rect: Rect2 = placed["rect"]
+			var row: Dictionary = journal.farm_row_at(rect.get_center())
+			if row.get("cell") == cell and row.get("text") == caption:
+				_tap(rect.get_center())
+				return not journal.visible and UI.hud._lead_row.get("cell") == cell
+	journal.close()
+	return false
 
 
 ## Честный вызов (#1516): у «Вызвать» и «Принять» видно, сколько соперник приносит за смену и
@@ -600,6 +730,7 @@ func run() -> void:
 	_rank_journal(journal, uid)
 	_round_journal(journal, uid)
 	_challenge_journal(journal)
+	_round_routes(journal, uid)
 	var corrupt := Fair.new()
 	corrupt.restore({"yards": [1, 2, 3], "day": Game.day_number, "stock": 1.0, "apples": 0, "shipment": 0})
 	ok("испорченные данные не зачисляют игрока", corrupt.view(player).is_empty())

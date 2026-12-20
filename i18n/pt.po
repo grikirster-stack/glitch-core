@@ -22653,6 +22653,18 @@ msgid "Для бонуса: ещё %d по делу «%s» при тех же з
 msgstr "Para o bônus: ganhe mais %d em “%s” sem mudar os salários."
 
 #: scripts/world/farm_board.gd
+msgid "Пока это цель на бумаге: пруда и прилавка не хватает."
+msgstr "Por enquanto, é só uma meta: o lago e a barraca não bastam."
+
+#: scripts/world/farm_board.gd
+msgid "В раунд идут только продажи работника. Проверь товар у прилавка."
+msgstr "Só contam as vendas do funcionário. Confira o estoque da barraca."
+
+#: scripts/world/farm_board.gd
+msgid "Новые посылки оплатят не в эту смену."
+msgstr "As novas encomendas não serão pagas neste turno."
+
+#: scripts/world/farm_board.gd
 msgid "Для раунда ещё рыбки: %s. При тех же зарплатах."
 msgstr "Peixes que faltam para vencer: %s. Se os salários não mudarem."
 

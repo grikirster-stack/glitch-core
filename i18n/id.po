@@ -22632,6 +22632,18 @@ msgid "Для бонуса: ещё %d по делу «%s» при тех же з
 msgstr "Untuk bonus: hasilkan %d lagi dari “%s” dengan upah yang sama."
 
 #: scripts/world/farm_board.gd
+msgid "Пока это цель на бумаге: пруда и прилавка не хватает."
+msgstr "Untuk saat ini hanya target: kolam dan lapak belum cukup."
+
+#: scripts/world/farm_board.gd
+msgid "В раунд идут только продажи работника. Проверь товар у прилавка."
+msgstr "Hanya penjualan pekerja yang dihitung. Cek stok lapak."
+
+#: scripts/world/farm_board.gd
+msgid "Новые посылки оплатят не в эту смену."
+msgstr "Paket baru tidak dibayar pada giliran ini."
+
+#: scripts/world/farm_board.gd
 msgid "Для раунда ещё рыбки: %s. При тех же зарплатах."
 msgstr "Ikan tambahan untuk menang: %s. Jika upah tetap sama."
 
