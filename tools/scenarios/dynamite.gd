@@ -528,13 +528,22 @@ func _wide_bomb() -> void:
 	var fx: WorldFX = UI.world_fx
 	var blast_count: int = Blast.count
 	var visuals: int = fx.stat_blasts if is_instance_valid(fx) else -1
-	var still: bool = await wait_until(func() -> bool: return World.fluid_pending() == 0, 12.0)
-	var water0: PackedByteArray = World.fluid.duplicate()
-	var steps0: int = World.fluid_steps
-	var water_us0: int = World.fluid_tick_us
+	await wait(0.25)
+	var around_water: Rect2i = reservoir.grow(1)
+	var water0: PackedByteArray = _water_snapshot(around_water)
+	var full_cells: int = water0.count(World.FLUID_MAX)
 	var solids: Dictionary = _solid_snapshot(footprint + Blast.ring(c, r))
 	var why: String = bomb.ignite(0, 0.4)
-	var boom: bool = await wait_until(func() -> bool: return Blast.count > blast_count, 2.0)
+	var fluid0: PackedByteArray = World.fluid.duplicate()
+	var queue0: int = World.fluid_pending()
+	var steps0: int = World.fluid_steps
+	var water_us0: int = World.fluid_tick_us
+	# Снимки до и после вызова в одном кадре: дождь и озёра в другом конце мира
+	# могут пересчитываться сами, а постановку заряда в очередь воды вызвал бы именно взрыв.
+	if why == "" and bomb.lit():
+		bomb.explode()
+	var boom: bool = Blast.count == blast_count + 1
+	var fluid_unchanged: bool = World.fluid == fluid0 and World.fluid_pending() == queue0 and World.fluid_steps == steps0
 	var result: Dictionary = Blast.last
 	ok("широкий заряд уплотнил оба края, не превратил воздух в блок или наоборот, глубина ограничена", why == "" and boom
 			and int(result.get("radius", 0)) == r and int(result.get("compacted", 0)) > 6600 and _same_solids(solids)
@@ -567,9 +576,11 @@ func _wide_bomb() -> void:
 	ok("тайлы догнали состояние рельефа: визуальная очередь пуста, камень совпал с атласом",
 			World.blast_paint_pending() == 0 and World.tilemap.get_cell_atlas_coords(right) == World.cell_atlas(right.x, right.y),
 			"пик скрипта покраски %.3f мс" % (float(World.blast_paint_peak_us) / 1000.0))
-	ok("после подземного взрыва нет потопа: вода побайтово та же, ни одной лишней клетки в очереди",
-			still and World.fluid == water0 and World.fluid_pending() == 0 and World.fluid_steps == steps0,
-			"работа воды за четыре секунды: %d клеток, %.3f мс" % [World.fluid_steps - steps0, float(World.fluid_tick_us - water_us0) / 1000.0])
+	ok("взрыв не ставит воду в очередь; через четыре секунды цистерна и стенки не протекли",
+			boom and fluid_unchanged and full_cells == reservoir.size.x * (reservoir.size.y - 2)
+			and _water_snapshot(around_water) == water0,
+			"новых клеток воды от взрыва нет %s · фон всего мира: %d клеток, %.3f мс" % [fluid_unchanged,
+					World.fluid_steps - steps0, float(World.fluid_tick_us - water_us0) / 1000.0])
 	var landing: Vector2i = cow.cow_blast_landing
 	ok("корова перелетела вправо, приземлилась на сухом и не пострадала",
 			int(result.get("cows_moved", 0)) >= 1 and landing.x > cow_floor.x and cow.alive and not cow.floating
@@ -582,7 +593,7 @@ func _wide_bomb() -> void:
 		if is_instance_valid(plant) and plant.kind == "cow" and World.world_to_cell(plant.home_pos) == cow_floor:
 			loaded_cow = plant
 			cow_ok = plant.cow_blast_landing == landing and World.world_to_cell(plant.global_position) == landing
-	var restored: bool = loaded and World.fluid == water0 and World.get_tile_v(left) == IDs.T.STONE
+	var restored: bool = loaded and _water_snapshot(around_water) == water0 and World.get_tile_v(left) == IDs.T.STONE
 	ok("после сохранения и загрузки уплотнение, вода и место посадки коровы сохранены", restored and cow_ok,
 			"загрузка и порода %s, корова %s" % [restored, cow_ok])
 	var old_specs: Array = World.plant_specs()
@@ -593,6 +604,15 @@ func _wide_bomb() -> void:
 	ok("старое сохранение без записи о прыжке возвращает корову на исходное место",
 			is_instance_valid(loaded_cow) and loaded_cow.cow_blast_landing.x < 0
 			and World.world_to_cell(loaded_cow.global_position) == cow_floor)
+
+
+## Уровни воды в цистерне и по клетке за каждой стенкой.
+func _water_snapshot(area: Rect2i) -> PackedByteArray:
+	var out := PackedByteArray()
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+			out.append(World.fluid_level(Vector2i(x, y)))
+	return out
 
 
 func _count(tiles: Dictionary, tid: int) -> int:

@@ -7827,7 +7827,7 @@ msgstr "At a shaft's bottom, falls of {rubber_safe1}, {rubber_safe2}, {rubber_sa
 
 #: scripts/core/item_notes.gd
 msgid "Внизу следа — атомное стекло, по краям — кристаллы и обсидиан. Докопай лапами"
-msgstr "Look low for atomic glass and along the edges for crystals and obsidian. Dig them up by paw"
+msgstr "Dig for atomic glass low down, and for crystals and obsidian along the edges"
 
 #: scripts/core/item_notes.gd
 msgid "На пирог нужны мука, яйцо, вишни ×{pie_cherries} и уголь. Мука — из {flour_wheat} колосков"
