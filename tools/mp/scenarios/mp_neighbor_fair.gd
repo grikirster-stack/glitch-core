@@ -117,8 +117,9 @@ func _raid_row(hero: Player, id: int) -> Dictionary:
 	return {}
 
 
-func _saved_yard(id: int) -> Dictionary:
-	for yard in Game.fair.save_state()["yards"]:
+func _saved_yard(id: int, fair: Fair = null) -> Dictionary:
+	var book: Fair = Game.fair if fair == null else fair
+	for yard in book.save_state().get("yards", []):
 		if yard["id"] == id:
 			return yard
 	return {}
@@ -133,9 +134,11 @@ func _enable_raids(guest: Player, other: int, bank: FishPail) -> void:
 	ok("очередь включения переживает сохранение", loaded.view(player).get("raid_mode") == Fair.RaidMode.QUEUED)
 	for yard in saved["yards"]:
 		yard.erase("raid_mode")
+		yard.erase("raid_rest")
 	loaded.restore(saved)
 	ok("прежние дворы сохраняют результаты и мирный режим", loaded.view(player).get("raid_mode") == Fair.RaidMode.SAFE
-			and loaded.view(guest).get("raid_mode") == Fair.RaidMode.SAFE and loaded.view(guest).get("flags") == 1)
+			and loaded.view(guest).get("raid_mode") == Fair.RaidMode.SAFE and loaded.view(guest).get("flags") == 1
+			and not loaded.view(guest).get("raid_rest", false))
 	_next_day(true)
 	ok("пропущенный рассвет не открывает налёты", Game.fair.view(player)["raid_mode"] == Fair.RaidMode.QUEUED)
 	_next_day()
@@ -241,7 +244,7 @@ func _alarm_and_raid(guest: Player, other: int) -> void:
 	ok("попытка у копилки с минимальным резервом", Game.fair.command(player, Fair.Act.RAID, other)["ok"])
 	Game.fair.tick(7.1)
 	ok("резерв в три рыбки не уходит, вражды нет", bank.fish == 3 and dest.fish == 0
-			and Game.fair.view(player)["phase"] == Fair.Phase.FREE)
+			and Game.fair.view(player)["phase"] == Fair.Phase.FREE and not _saved_yard(other).get("raid_rest", false))
 	bank.put(6)
 	var scores: Array = Game.fair.view(player)["history"]
 	var cash: Array = Game.fair.view(player)["cash"]
@@ -311,9 +314,50 @@ func _alarm_and_raid(guest: Player, other: int) -> void:
 	ok("после загрузки сохраняются согласие и лимит налётов", Game.fair.runs_shop(uid)
 			and Game.fair.view(player)["raid_mode"] == Fair.RaidMode.ON
 			and uid in Game.fair.save_state()["raided"] and not Game.fair.command(player, Fair.Act.RAID, other)["ok"])
+	_check_raid_rest(state, other, bank, dest)
 	# Пока стартует новый процесс гостя, не закрывать его первую смену вражды.
 	Game.time_of_day = 0.2
 	relaunch(0)
+
+
+## Копия книг после загрузки, без копирования мира и его построек. Проверяем будущие смены
+## отдельно: вернувшийся клиент должен получить именно первый налёт, ещё до нового рассвета.
+func _check_raid_rest(state: Dictionary, other: int, bank: FishPail, dest: FishPail) -> void:
+	var replay := Fair.new()
+	replay.restore(state)
+	ok("передышка пережила загрузку и не раскрыта сопернику", _saved_yard(other).get("raid_rest") == true
+			and not _raid_row(player, other).has("raid_rest") and not Game.fair.view(player).get("raid_rest", false))
+	var raid_day: int = Game.day_number
+	var time_of_raid: float = Game.time_of_day
+	Game.time_of_day = Balance.NIGHT_START + 0.01
+	Game.day_number = raid_day + 1
+	replay.dawn(Game.day_number)
+	ok("на следующую ночь копилки ещё закрыты: 6 рыбок у хозяина, 3 у соперника", replay.save_state()["raided"].is_empty()
+			and not replay.command(player, Fair.Act.RAID, other)["ok"] and bank.fish == 6 and dest.fish == 3
+			and replay.view(player)["phase"] == Fair.Phase.PLAY, str([bank.fish, dest.fish]))
+	var first_dawn: Dictionary = replay.save_state()
+	var yesterday: Dictionary = _saved_yard(other, replay)
+	var lane: int = yesterday.get("focus", 0)
+	replay.record(bank.owner_uid, Fair.LANES[lane], 4)
+	replay.record(bank.owner_uid, "pay", 1)
+	Game.day_number += 1
+	replay.dawn(Game.day_number)
+	var after: Dictionary = _saved_yard(other, replay)
+	ok("полная смена даёт очки и завершает передышку", not after.get("raid_rest", true)
+			and after.get("history", []).back() == 15 and replay.command(player, Fair.Act.RAID, other)["ok"]
+			and bank.fish == 6 and dest.fish == 3)
+	Game.day_number = raid_day + 1
+	replay.restore(first_dawn)
+	Game.day_number += 1
+	replay.dawn(Game.day_number, true)
+	ok("пропущенная смена не снимает защиту", _saved_yard(other, replay).get("raid_rest") == true
+			and not replay.command(player, Fair.Act.RAID, other)["ok"])
+	Game.day_number += 1
+	replay.dawn(Game.day_number)
+	ok("следующая полная смена завершает передышку и после пропуска", not _saved_yard(other, replay).get("raid_rest", true)
+			and replay.command(player, Fair.Act.RAID, other)["ok"])
+	Game.day_number = raid_day
+	Game.time_of_day = time_of_raid
 
 
 func _seen(key: String, value: int) -> bool:
@@ -468,6 +512,8 @@ func _return_to_farm() -> void:
 
 	ok("возвращение сохранило согласие и вражду", await _seen("raid_mode", Fair.RaidMode.ON)
 			and await _seen("phase", Fair.Phase.READY))
+	ok("перезаход сразу показывает передышку хозяину", initial.get("raid_rest") == true)
+	_check_rest_on_phone()
 	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.RAID_MODE, "target": 0})
 	ok("выключение налётов не отменяет дуэль", await _seen("raid_mode", Fair.RaidMode.SAFE)
 			and Game.fair.view(player)["phase"] == Fair.Phase.READY)
@@ -475,3 +521,42 @@ func _return_to_farm() -> void:
 	ok("после выхода таблица очищена", await wait_until(func() -> bool: return Game.fair.view(player).is_empty(), 8.0))
 	await barrier("done")
 	finish()
+
+
+func _check_rest_on_phone() -> void:
+	var journal: JournalPanel = UI.journal
+	var language: String = Tr.language()
+	var touch: bool = UI.touch_on
+	var canvas: Vector2 = UI.force_canvas
+	var scale: float = UI.ui_scale
+	var fails: PackedStringArray = []
+	UI.touch_on = true
+	UI.ui_scale = 1.5
+	journal.open()
+	journal.show_page(JournalPanel.PAGE_FARM)
+	for screen in [Vector2(1600, 720), Vector2(720, 1600)]:
+		UI.force_canvas = screen
+		for lang in Tr.languages():
+			Tr.set_language(lang, false)
+			journal.refresh_board()
+			var hint: String = Tr.s("Передышка после налёта: копилки под защитой до конца полной смены.")
+			if not _rest_hint_fits(journal, hint):
+				fails.append("%s %s" % [str(screen), lang])
+	journal.close()
+	UI.touch_on = touch
+	UI.ui_scale = scale
+	UI.force_canvas = canvas
+	Tr.set_language(language, false)
+	ok("передышка читается при 150 % на телефоне на шести языках", fails.is_empty(), ", ".join(fails))
+
+
+func _rest_hint_fits(journal: JournalPanel, hint: String) -> bool:
+	journal.farm_scroll = 0
+	journal.farm_placed()
+	for scroll in range(journal.farm_max_scroll() + 1):
+		journal.farm_scroll = scroll
+		for placed in journal.farm_placed():
+			var line: Dictionary = journal._farm_lines[placed["i"]]
+			if line["kind"] == "hint" and line["row"]["text"] == hint:
+				return journal._block("rows").grow(0.5).encloses(placed["rect"])
+	return false

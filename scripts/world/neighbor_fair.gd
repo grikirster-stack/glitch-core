@@ -51,7 +51,7 @@ static func _yard(id: int, nick: String, focus: int = 0) -> Dictionary:
 	return {"id": id, "nick": nick.left(16), "focus": focus, "next": focus, "ready": false,
 			"last_focus": 3, "cash": [0, 0, 0, 0], "history": [], "phase": Phase.FREE, "target": 0,
 			"rounds": 0, "wins": 0, "losses": 0, "result": Result.NONE, "flags": 0,
-			"raider": "", "taken": 0, "raid_day": 0, "raid_mode": RaidMode.SAFE}
+			"raider": "", "taken": 0, "raid_day": 0, "raid_rest": false, "raid_mode": RaidMode.SAFE}
 
 
 ## Одна смета для закрытия смены и прогноза в журнале. Цены и реальные выплаты не меняются.
@@ -362,7 +362,8 @@ func _can_raid(uid: int, y: Dictionary, target: int) -> bool:
 		return false
 	var other: Dictionary = _yards[target]
 	var owner: int = _members.find_key(target)
-	if other["raid_mode"] != RaidMode.ON or _raided.has(owner) or NetLapse.may_take(owner, uid):
+	if other["raid_mode"] != RaidMode.ON or other.get("raid_rest", false) \
+			or _raided.has(owner) or NetLapse.may_take(owner, uid):
 		return false
 	if y["phase"] == Phase.FREE:
 		return other["phase"] == Phase.FREE and not _invited.has(uid)
@@ -432,6 +433,7 @@ func tick(delta: float) -> void:
 		victim["taken"] = amount
 		victim["raider"] = y["nick"]
 		victim["raid_day"] = Game.day_number
+		victim["raid_rest"] = true
 		if y["phase"] < Phase.READY:
 			_invited[uid] = true
 			_offer(y, target, Phase.READY)
@@ -511,6 +513,9 @@ func dawn(day: int, skipped: bool = false) -> void:
 			y["last_focus"] = y["focus"] if int(scored["bonus"]) > 0 else 3
 		if complete and y["raid_mode"] == RaidMode.QUEUED:
 			y["raid_mode"] = RaidMode.ON
+		# Защищаем одну полную смену после налёта. Промотка не расходует передышку.
+		if complete and y.get("raid_rest", false) and day > int(y["raid_day"]) + 1:
+			y["raid_rest"] = false
 		y["ready"] = present
 		y["cash"] = [0, 0, 0, 0]
 		y["focus"] = y["next"]
@@ -671,7 +676,9 @@ static func _valid(y: Variant) -> bool:
 		return false
 	if not y.get("raider", "") is String or y.get("raider", "").length() > 16 \
 			or not y.get("taken", 0) is int or y.get("taken", 0) < 0 or y.get("taken", 0) > RAID_MAX \
-			or not y.get("raid_day", 0) is int:
+			or not y.get("raid_day", 0) is int or not y.get("raid_rest", false) is bool:
+		return false
+	if y.get("raid_rest", false) and (not y.has("raid_day") or y.get("taken", 0) == 0):
 		return false
 	var raid_mode: Variant = y.get("raid_mode", RaidMode.SAFE)
 	if not raid_mode is int or raid_mode < RaidMode.SAFE or raid_mode > RaidMode.ON:

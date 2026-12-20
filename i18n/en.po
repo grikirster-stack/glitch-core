@@ -17358,6 +17358,9 @@ msgid "ПРОБЕЛ ×2"
 msgstr "SPACE ×2"
 
 #: scripts/ui/hud.gd
+msgid "Передышка после налёта: копилки под защитой до конца полной смены."
+msgstr "Raid recovery: your banks are safe until the next full shift ends."
+
 msgid "Пережди ночь у базы"
 msgstr "Wait out the night at the base"
 

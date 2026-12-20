@@ -17358,6 +17358,9 @@ msgid "ПРОБЕЛ ×2"
 msgstr "BOŞLUK ×2"
 
 #: scripts/ui/hud.gd
+msgid "Передышка после налёта: копилки под защитой до конца полной смены."
+msgstr "Baskın molası: Bir sonraki tam vardiya bitene dek kumbaraların güvende."
+
 msgid "Пережди ночь у базы"
 msgstr "Geceyi üssün yanında bekle"
 

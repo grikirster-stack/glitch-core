@@ -17358,6 +17358,9 @@ msgid "ПРОБЕЛ ×2"
 msgstr "ESPAÇO ×2"
 
 #: scripts/ui/hud.gd
+msgid "Передышка после налёта: копилки под защитой до конца полной смены."
+msgstr "Trégua após o saque: seus cofrinhos estão protegidos até o fim do próximo turno completo."
+
 msgid "Пережди ночь у базы"
 msgstr "Espere a noite passar perto da base"
 

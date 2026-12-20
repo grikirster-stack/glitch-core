@@ -17341,6 +17341,9 @@ msgid "ПРОБЕЛ ×2"
 msgstr "SPASI ×2"
 
 #: scripts/ui/hud.gd
+msgid "Передышка после налёта: копилки под защитой до конца полной смены."
+msgstr "Jeda setelah penjarahan: tabunganmu aman sampai giliran penuh berikutnya usai."
+
 msgid "Пережди ночь у базы"
 msgstr "Lewati malam di markas"
 

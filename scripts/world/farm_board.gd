@@ -550,6 +550,8 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 		rows.append(_fair_raid_option(me.get("raid_mode", Fair.RaidMode.SAFE)))
 	if int(me.get("taken", 0)) > 0:
 		rows.append(_info(Tr.s("Последний налёт · день %d · %s забрал из копилки %d.") % [me["raid_day"], me["raider"], me["taken"]]))
+	if me.get("raid_rest", false):
+		rows.append(_info(Tr.s("Передышка после налёта: копилки под защитой до конца полной смены.")))
 	var rival: String = opponent.get("name", "")
 	var last_focus: int = opponent.get("last_focus", 3)
 	if phase != Fair.Phase.FREE:
