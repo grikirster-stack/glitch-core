@@ -16,6 +16,9 @@ const BASKET := Vector2i(2, 0)
 const ORCHARD := [4, 7, 10]
 ## Яблони Снежка: старая, для подкормки пруда, и вторая — её он сажает, когда растёт (grow_pond).
 const FISHER_TREES := [-6, -9]
+## Сад Ириски, когда она растёт (grow_shop): вишня и цветочный куст на свободных клетках настила
+## между почтовой площадкой, сундуком и прилавком — в досягаемости её корзины (BASKET_REACH).
+const TRADER_GARDEN := [[-5, "sakura"], [-2, "bush"]]
 ## Чаша пруда Снежка: стенки в этих столбцах от копилки, дно — в ряду FLOOR; выросший пруд — на ряд ниже.
 const BOWL := Vector2i(3, 12)
 const FLOOR := 4
@@ -72,9 +75,16 @@ func orchard_at(tree) -> int:
 	var c: Vector2i = World.world_to_cell(tree.global_position)
 	for id in lots:
 		var d: Vector2i = c - lots[id]
-		if d.y == 1 and ((id == FISHER and d.x in FISHER_TREES) or (id == TRADER and d.x in ORCHARD)):
+		if d.y == 1 and ((id == FISHER and d.x in FISHER_TREES) or (id == TRADER and (d.x in ORCHARD or _garden_x(d.x)))):
 			return id
 	return 0
+
+
+static func _garden_x(dx: int) -> bool:
+	for row in TRADER_GARDEN:
+		if int(row[0]) == dx:
+			return true
+	return false
 
 
 ## Не сносим поверхность, деревья или постройки даже в старом мире. Оставляем
@@ -210,11 +220,11 @@ static func _deck(at: Vector2i) -> void:
 			World.set_tile(c.x, c.y, IDs.T.PLANKS)
 
 
-static func _plant(at: Vector2i, dx: int, id: int) -> void:
+static func _plant(at: Vector2i, dx: int, id: int, kind: String = "apple") -> void:
 	World.set_tile(at.x + dx, at.y + 1, IDs.T.GRASS)
-	World.add_planted("apple", at.x + dx, at.y + 1, Plant.BORN_GROWN, 0, title(id))
+	var plant: Plant = World.add_planted(kind, at.x + dx, at.y + 1, Plant.BORN_GROWN, 0, title(id))
 	Game._flora_added()
-	Game.flora[Game.flora.size() - 1] = 4
+	Game.flora[Game.flora.size() - 1] = int(Plant.info(plant.kind)["max"])
 
 
 ## Снежок вырос: дно его пруда опустилось на ряд (grow_pond). Видно и клиенту — по клеткам мира.
@@ -259,6 +269,46 @@ func grow_pond() -> bool:
 	return true
 
 
+## Ириска выросла: на месте вишни её сада растёт дерево (grow_shop). Видно и клиенту — по растениям мира.
+func shop_grown() -> bool:
+	if not lots.has(TRADER):
+		return false
+	var spot: Vector2i = lots[TRADER] + Vector2i(int(TRADER_GARDEN[0][0]), 1)
+	for tree in World.plants:
+		if is_instance_valid(tree) and tree.alive and World.world_to_cell(tree.global_position) == spot:
+			return true
+	return false
+
+
+## Ириска растёт (NeighborFair._grow_rivals): у корзины она сажает вишню и цветочный куст, и сборщик
+## носит в её сундук не только яблоки. В прогоне ярмарки половина её покупателей просила то, чего в
+## лавке не было: лавка торговала одними яблоками, и Ириска приносила около 11 очков за смену. Те же
+## растения, что сажает игрок, те же цены и зарплаты; где сакуры не растут, на её месте встаёт
+## местное дерево (World._add_plant). Чужого не трогаем: место занято — ничего не сажаем и пробуем
+## на следующем рассвете. true — посадила.
+func grow_shop() -> bool:
+	if not Net.is_authority() or not lots.has(TRADER) or shop_grown():
+		return false
+	var market: Vector2i = lots[TRADER]
+	for row in TRADER_GARDEN:
+		var spot := market + Vector2i(int(row[0]), 1)
+		if World.get_tile_v(spot) != IDs.T.PLANKS or World.machines.has(spot):
+			return false
+		for dy in range(1, 4):
+			var above := spot - Vector2i(0, dy)
+			if World.get_tile_v(above) != IDs.T.AIR or World.machines.has(above):
+				return false
+		for tree in World.plants:
+			if is_instance_valid(tree) and tree.alive and absi(World.world_to_cell(tree.global_position).x - spot.x) <= 2 \
+					and absi(World.world_to_cell(tree.global_position).y - spot.y) <= 2:
+				return false
+	for row in TRADER_GARDEN:
+		_plant(market, int(row[0]), TRADER, String(row[1]))
+	if Net.is_host():
+		Game._send_flora()
+	return true
+
+
 ## Соседи забирают излишки, оставляя оборотный запас на зарплаты. Для подкормки
 ## нужен настоящий плод, для отправки — запас товара и купленный за выручку уголь.
 func upkeep() -> void:
@@ -293,7 +343,13 @@ func expects_mail(minimum: int) -> bool:
 	return Mail.expected_route_payment(order) >= minimum
 
 
-## Вывеска привязана к копилке и следует за обычной видимостью постройки.
+## Вывеска двора бота стоит у этой копилки (draw_sign): флажки побед бот носит на ней.
+func has_sign(cell: Vector2i) -> bool:
+	return lots.values().has(cell)
+
+
+## Вывеска привязана к копилке и следует за обычной видимостью постройки. На верхней рейке —
+## флажки побед бота во враждах с игроками (ADR-034, «Флажки в мире»).
 func draw_sign(bank: FishPail) -> void:
 	var id: int = lots.find_key(bank.cell) if lots.values().has(bank.cell) else 0
 	if id == 0:
@@ -312,3 +368,5 @@ func draw_sign(bank: FishPail) -> void:
 				tint if i % 2 == 0 else Color("#fff1c8"))
 	bank.draw_string(ThemeDB.fallback_font, Vector2(x - 37, -65), title(id),
 			HORIZONTAL_ALIGNMENT_CENTER, 74, 12, Color("#fff4d5"))
+	if bank.wins > 0:
+		FishPail.draw_wins(bank, Vector2(x, -83), bank.wins, 5, 2.0, 12, true)

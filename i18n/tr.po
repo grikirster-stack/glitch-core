@@ -25022,6 +25022,10 @@ msgid " (бот, торговля)"
 msgstr " (tüccar bot)"
 
 #: scripts/world/farm_board.gd
+msgid " (бот, торговля, сад больше)"
+msgstr " (tüccar bot, daha büyük bahçe)"
+
+#: scripts/world/farm_board.gd
 msgid "%d очк. · %d/3 · последняя %d"
 msgstr "%d puan · %d/3 · son vardiya %d"
 
@@ -25138,12 +25142,28 @@ msgid "Вражда · очки %d–%d · победы %d–%d. Выбери д
 msgstr "Düello · puan %d–%d · galibiyet %d–%d. Yarınki işi defterden seç."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Вражда выиграна! Очки %d–%d, победы %d–%d. Флажок — тебе."
+msgstr "Düelloyu kazandın! Puan %d–%d, galibiyet %d–%d. Bayrak senin."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда проиграна: очки %d–%d, победы %d–%d. Флажок — сопернику."
+msgstr "Düelloyu kaybettin: puan %d–%d, galibiyet %d–%d. Bayrak rakibinin."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда вничью: очки %d–%d, победы %d–%d. Флажок никому."
+msgstr "Düello berabere: puan %d–%d, galibiyet %d–%d. Kimse bayrak almadı."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Вызов принят! Первая смена вражды начнётся на рассвете."
 msgstr "Meydan okuma kabul edildi! Düello şafakta başlıyor."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."
 msgstr "Kartopu pes etmiyor: göletini derinleştirdi, ikinci bir elma ağacı dikti — balıkçısı artık daha çok tutuyor."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ириска не сдаётся: посадила у корзины дерево и цветочный куст — теперь в её лавке больше товаров."
+msgstr "Karamel pes etmiyor: sepetinin yanına bir ağaç ve çiçekli bir çalı dikti — artık tezgâhında daha çok mal var."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Нужны две пшеницы и место для яблока."

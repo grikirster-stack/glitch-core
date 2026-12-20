@@ -25022,6 +25022,10 @@ msgid " (бот, торговля)"
 msgstr " (bot de comércio)"
 
 #: scripts/world/farm_board.gd
+msgid " (бот, торговля, сад больше)"
+msgstr " (bot de comércio, pomar maior)"
+
+#: scripts/world/farm_board.gd
 msgid "%d очк. · %d/3 · последняя %d"
 msgstr "%d pts · %d/3 · último turno %d"
 
@@ -25138,12 +25142,28 @@ msgid "Вражда · очки %d–%d · победы %d–%d. Выбери д
 msgstr "Duelo · pontos %d–%d · vitórias %d–%d. Escolha a atividade de amanhã no diário."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Вражда выиграна! Очки %d–%d, победы %d–%d. Флажок — тебе."
+msgstr "Você venceu o duelo! Pontos %d–%d, vitórias %d–%d. A bandeira é sua."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда проиграна: очки %d–%d, победы %d–%d. Флажок — сопернику."
+msgstr "Você perdeu o duelo: pontos %d–%d, vitórias %d–%d. A bandeira fica com o rival."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда вничью: очки %d–%d, победы %d–%d. Флажок никому."
+msgstr "Duelo empatado: pontos %d–%d, vitórias %d–%d. Ninguém leva a bandeira."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Вызов принят! Первая смена вражды начнётся на рассвете."
 msgstr "Desafio aceito! O duelo começa ao amanhecer."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."
 msgstr "Floquinho não desiste: aprofundou o lago e plantou outra macieira — agora o pescador dele pesca mais."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ириска не сдаётся: посадила у корзины дерево и цветочный куст — теперь в её лавке больше товаров."
+msgstr "Balinha não desiste: plantou uma árvore e um arbusto florido perto da cesta — agora a barraca dela tem mais produtos."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Нужны две пшеницы и место для яблока."

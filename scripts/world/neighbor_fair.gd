@@ -41,6 +41,12 @@ const GROW_AFTER := 2
 ## Таблица созвездия: столько лучших дворов мир пишет в свою карточку (Links.card), ник — не длиннее.
 const REALM_TOP := 3
 const REALM_NICK := 16
+## Флажки в мире (ADR-034): флажки побед хозяев копилок, которые видят все игроки мира. У хоста
+## — из книг ярмарки, у клиента — что прислал хост (метка хозяина → флажки, show_flags).
+const FLAGS_RESEND_MS := 8000
+var _seen_flags: Dictionary = {}
+var _flags_sent: Dictionary = {}
+var _flags_t: int = 0
 
 
 func available() -> bool:
@@ -236,10 +242,16 @@ func _end_pair(y: Dictionary, result: int) -> void:
 	if target > MERCHANT and _yards.has(target):
 		var other: Dictionary = _yards[target]
 		if int(other["target"]) == int(y["id"]):
-			var opposite: int = Result.LOST if result == Result.WON else Result.WON if result == Result.LOST else result
-			_finish(other, opposite)
+			_finish(other, _opposite(result))
+	elif target != 0 and result == Result.LOST and _yards.has(target):
+		# Бот выиграл вражду — флажок ему: он висит на вывеске его двора (FairYards.draw_sign).
+		_yards[target]["flags"] = mini(9999, int(_yards[target]["flags"]) + 1)
 	if target != 0:
 		_finish(y, result)
+
+
+static func _opposite(result: int) -> int:
+	return Result.LOST if result == Result.WON else Result.WON if result == Result.LOST else result
 
 
 static func _offer(y: Dictionary, target: int, phase: int) -> void:
@@ -474,17 +486,34 @@ func _round(y: Dictionary) -> void:
 		other["rounds"] = y["rounds"]
 		other["wins"] = y["losses"]
 		other["losses"] = y["wins"]
-	_round_note(y, ours, theirs)
+	if int(y["rounds"]) < WINDOW and maxi(y["wins"], y["losses"]) < 2:
+		_round_note(y, ours, theirs)
+		if human:
+			_round_note(other, theirs, ours)
+		return
+	var diff: int = int(y["wins"]) - int(y["losses"])
+	var outcome: int = Result.WON if diff > 0 else Result.LOST if diff < 0 else Result.DRAW
+	_end_note(y, outcome, ours, theirs)
 	if human:
-		_round_note(other, theirs, ours)
-	if int(y["rounds"]) >= WINDOW or maxi(y["wins"], y["losses"]) >= 2:
-		var diff: int = int(y["wins"]) - int(y["losses"])
-		_end_pair(y, Result.WON if diff > 0 else Result.LOST if diff < 0 else Result.DRAW)
+		_end_note(other, _opposite(outcome), theirs, ours)
+	_end_pair(y, outcome)
 
 
 func _round_note(y: Dictionary, ours: int, theirs: int) -> void:
 	_notify(y["id"], Tr.pack("Вражда · очки %d–%d · победы %d–%d. Выбери дело на завтра в журнале.",
 			[ours, theirs, y["wins"], y["losses"]]))
+
+
+## Последний раунд: вместо «выбери дело на завтра» — чем кончилась вражда и у кого флажок.
+func _end_note(y: Dictionary, outcome: int, ours: int, theirs: int) -> void:
+	var score: Array = [ours, theirs, y["wins"], y["losses"]]
+	match outcome:
+		Result.WON:
+			_notify(y["id"], Tr.pack("Вражда выиграна! Очки %d–%d, победы %d–%d. Флажок — тебе.", score))
+		Result.LOST:
+			_notify(y["id"], Tr.pack("Вражда проиграна: очки %d–%d, победы %d–%d. Флажок — сопернику.", score))
+		_:
+			_notify(y["id"], Tr.pack("Вражда вничью: очки %d–%d, победы %d–%d. Флажок никому.", score))
 
 
 func dawn(day: int, skipped: bool = false) -> void:
@@ -548,28 +577,40 @@ func dawn(day: int, skipped: bool = false) -> void:
 
 
 ## Соперник растёт. Прогон ярмарки (#1516, декабрь 2026): Снежок держался на 15–18 очках за смену,
-## и двор игрока с удочкой и прилавком обгонял его навсегда — гнаться больше было не за кем. Теперь
-## если чей-то двор две закрытые смены подряд впереди Снежка по среднему, Снежок углубляет пруд и
-## сажает вторую яблоню (FairYards.grow_pond): те же постройки, что у игрока, те же цены и зарплаты,
-## без прибавок к улову. Выросший рыбак приносит 18–21 очко за смену, а потолок одного дела — 21:
-## одной удочкой его обгоняет только полный улов каждую смену, надёжнее второе дело. Отстающим он
-## не растёт. Построить негде — пробует на следующем рассвете.
+## Ириска — около 11, и двор игрока с удочкой и прилавком обгонял обоих навсегда — гнаться больше
+## было не за кем. Теперь если чей-то двор две закрытые смены подряд впереди бота по среднему, бот
+## достраивается: Снежок углубляет пруд и сажает вторую яблоню (FairYards.grow_pond), Ириска сажает
+## у корзины дерево и цветочный куст (FairYards.grow_shop). Те же постройки и растения, что у игрока,
+## те же цены и зарплаты, без прибавок к улову и выручке. Выросший рыбак приносит 18–21 очко за
+## смену, а потолок одного дела — 21: одной удочкой его обгоняет только полный улов каждую смену.
+## Отстающим бот не растёт, растёт один раз. Построить негде — пробует на следующем рассвете.
 func _grow_rivals(finished: Dictionary) -> void:
-	if not finished.has(ANGLER) or sites.pond_deep():
-		return
-	var bot: Dictionary = _yards[ANGLER]
-	var bot_rating: int = rating(bot["history"])
-	var ahead: bool = false
-	for id in _members.values():
-		var history: Array = _yards[id]["history"]
-		if finished.has(id) and not history.is_empty() and rating(history) > bot_rating:
-			ahead = true
-	bot["behind"] = int(bot.get("behind", 0)) + 1 if ahead else 0
-	if int(bot["behind"]) < GROW_AFTER or not sites.grow_pond():
-		return
-	bot["behind"] = 0
-	for id in _members.values():
-		_notify(id, Tr.word("Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."))
+	for bot_id in [ANGLER, MERCHANT]:
+		if not finished.has(bot_id) or _grown(bot_id):
+			continue
+		var bot: Dictionary = _yards[bot_id]
+		var bot_rating: int = rating(bot["history"])
+		var ahead: bool = false
+		for id in _members.values():
+			var history: Array = _yards[id]["history"]
+			if finished.has(id) and not history.is_empty() and rating(history) > bot_rating:
+				ahead = true
+		bot["behind"] = int(bot.get("behind", 0)) + 1 if ahead else 0
+		if int(bot["behind"]) < GROW_AFTER:
+			continue
+		if bot_id == ANGLER and sites.grow_pond():
+			bot["behind"] = 0
+			for id in _members.values():
+				_notify(id, Tr.word("Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."))
+		elif bot_id == MERCHANT and sites.grow_shop():
+			bot["behind"] = 0
+			for id in _members.values():
+				_notify(id, Tr.word("Ириска не сдаётся: посадила у корзины дерево и цветочный куст — теперь в её лавке больше товаров."))
+
+
+## Бот уже вырос (_grow_rivals): видно по миру — и хосту, и клиенту.
+func _grown(bot_id: int) -> bool:
+	return sites.pond_deep() if bot_id == ANGLER else sites.shop_grown()
 
 
 ## Соседям видны только очки закрытых смен. Свои поступления видны сразу.
@@ -627,7 +668,10 @@ static func realm_rows() -> Array:
 
 
 func publish() -> void:
-	if not Net.is_host() or _members.is_empty():
+	if not Net.is_host():
+		return
+	_publish_flags()
+	if _members.is_empty():
 		return
 	# Без новых выплат тоже обновляем адреса ближайших доступных копилок.
 	var now: int = Time.get_ticks_msec()
@@ -646,6 +690,67 @@ func _recipient(hero) -> bool:
 		return false
 	var id: int = _members.get(WormPets.uid_of(hero), 0)
 	return id != 0 and not _absent.has(id)
+
+
+## Флажки побед хозяина копилки (ADR-034, «Флажки в мире»): owner — FishPail.owner_uid, у хоста
+## это uid игрока или бота, у клиента — метка хозяина (Chest.owner_tag). 0 — флажков нет или
+## хозяин в ярмарке не участвует.
+func flags_of(owner: int) -> int:
+	if owner < 0:
+		return 0
+	if Net.is_client():
+		return int(_seen_flags.get(owner, 0))
+	var id: int = Sites.bot_id(owner)
+	if id == 0:
+		id = _members.get(owner, 0)
+	return int(_yards[id]["flags"]) if _yards.has(id) else 0
+
+
+## Флажки всех дворов для игроков мира: метка хозяина → флажки, только у кого они есть. Метка, а
+## не uid: uid игроков клиентам не ходит (Chest.owner_tag).
+func world_flags() -> Dictionary:
+	var out: Dictionary = {}
+	if not Net.is_authority():
+		return out
+	for id in [ANGLER, MERCHANT]:
+		if _yards.has(id) and int(_yards[id]["flags"]) > 0:
+			out[Chest.owner_tag(Sites.FISHER_UID if id == ANGLER else Sites.TRADER_UID)] = int(_yards[id]["flags"])
+	for uid in _members:
+		var n: int = int(_yards[_members[uid]]["flags"])
+		if n > 0:
+			out[Chest.owner_tag(uid)] = n
+	return out
+
+
+## Хост: флажки — всем, кто уже получил мир, и участникам, и нет: копилки и вывески видят все.
+## Изменились — сразу; пока они есть — повтор раз в FLAGS_RESEND_MS: кадр, обогнавший снимок
+## входа (он идёт другим каналом), пропал бы при загрузке мира. Первые флажки едут и в снимке.
+func _publish_flags() -> void:
+	var flags: Dictionary = world_flags()
+	var now: int = Time.get_ticks_msec()
+	if flags == _flags_sent and (flags.is_empty() or now < _flags_t):
+		return
+	_flags_sent = flags
+	_flags_t = now + FLAGS_RESEND_MS
+	if Game.net_world == null:
+		return
+	var payload: PackedByteArray = NetCodec.encode_fair({"world_flags": flags})
+	for hero in Game.players:
+		if is_instance_valid(hero) and int(hero.net_role) == 1 and not hero.server_ghost \
+				and Game.net_world.synced.has(hero.peer_id):
+			Net.send(NetCodec.Msg.FAIR, payload, int(hero.peer_id))
+
+
+## Клиент: флажки с хоста (кадр FAIR {"world_flags"} или поле fair_flags снимка входа). Кривое не
+## берём. Ключ кадра свой: в личной таблице (view) уже есть "flags" — число своих флажков.
+func show_flags(raw: Variant) -> void:
+	if not Net.is_client() or not raw is Dictionary or raw.size() > MAX_YARDS + 2:
+		return
+	for tag in raw:
+		var n: Variant = raw[tag]
+		if not tag is int or tag < 0 or tag > 0xFFFF or not n is int or n < 1 or n > 9999:
+			return
+	_seen_flags = raw.duplicate()
 
 
 ## Первая таблица идёт только внутри личного снимка мира (Save.gather_join).
@@ -694,6 +799,9 @@ static func _valid(y: Variant) -> bool:
 func apply_view(data: Dictionary) -> void:
 	if data.has("sites"):
 		sites.restore(data["sites"])
+		return
+	if data.has("world_flags"):
+		show_flags(data["world_flags"])
 		return
 	if data.get("id") == 0:
 		_remote.clear()
