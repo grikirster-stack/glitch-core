@@ -61,6 +61,7 @@ func _start() -> void:
 			seed_value = WorldPack.world_seed()
 
 	Game.reset_run()
+	Game.rivalry_pilot = _args.has("--rivalry-pilot")
 	Threat.reset()
 	if Net.is_client():
 		Game.apply_welcome(Net.session)   # карта из мастерской у хоста (#1532): рыбки — в кошелёк карты

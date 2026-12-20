@@ -282,12 +282,16 @@ func _midway() -> void:
 func _finish_trip() -> void:
 	if _carry <= 0:
 		return
-	var banked: int = FishPail.bank(linked_pail(), owner_uid, _carry)
-	if banked < _carry:
-		Game.give_fish(_owner_hero(), _carry - banked)
-	Farm.note(owner_uid, "fish", _carry)
-	_count(_carry)
-	_carry = 0
+	var caught: int = _carry
+	_carry = 0  # один завершённый рейс вызывает одну запись, включая выплату в двух местах
+	var paid: int = FishPail.bank(linked_pail(), owner_uid, caught)
+	if paid < caught and Game.give_fish(_owner_hero(), caught - paid):
+		paid = caught
+	Farm.note(owner_uid, "fish", caught)
+	_count(caught)
+	if Game.rivalry_active() and is_instance_valid(Game.local_player) and owner_uid >= 0 \
+			and owner_uid == WormPets.uid_of(Game.local_player):
+		Game.rivalry.paid(Game.day_number, cell, paid)
 
 
 func _why_word() -> String:
@@ -372,6 +376,8 @@ func status_pack() -> String:
 
 
 func _on_destroyed() -> void:
+	if Game.rivalry_active() and owner_uid == WormPets.uid_of(Game.local_player):
+		Game.rivalry.remove_rod(cell)
 	if _carry > 0 and Net.is_authority():
 		Game.give_fish(_owner_hero(), _carry)
 		_carry = 0

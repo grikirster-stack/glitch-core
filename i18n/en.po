@@ -24595,3 +24595,105 @@ msgstr "Wild worm"
 #: scripts/world/worm_raids.gd
 msgid "Земля дрожит у ящика червя! Ползёт дикий червь: поставь рядом фонарь или прогони его."
 msgstr "The ground shakes by the worm box! A wild worm is coming: put a lamp nearby or chase it off."
+
+msgid "Включить ярмарку"
+msgstr "Join the fair"
+
+msgid "Выключить ярмарку"
+msgstr "Leave the fair"
+
+msgid "Дай рыбе подрасти. Пустому пруду нужны мальки."
+msgstr "Let the fish grow. An empty pond needs fry."
+
+msgid "До рекорда: %d очк."
+msgstr "%d pts to match your record."
+
+msgid "Ещё можно открыть: %s"
+msgstr "Still to earn: %s"
+
+msgid "ЗНАЧКИ ДВОРА"
+msgstr "FARM BADGES"
+
+msgid "Замер начнётся на рассвете."
+msgstr "Scoring starts at dawn."
+
+msgid "Замер: %d из %d полных смен."
+msgstr "Scoring: %d of %d full shifts."
+
+msgid "К удочке"
+msgstr "To the rod"
+
+msgid "Котик-рыбак — первый улов работника"
+msgstr "Fishing cat — a worker’s first catch"
+
+msgid "Личный рекорд: %d очк."
+msgstr "Personal best: %d pts."
+
+msgid "Начни с удочки у пруда и копилки рядом."
+msgstr "Start with a rod by a pond and a fish bank nearby."
+
+msgid "Ничья с рекордом — оба на первом месте."
+msgstr "Tied with your record for first place."
+
+msgid "Новый рекорд: %d очк. Было %d."
+msgstr "New record: %d pts, up from %d."
+
+msgid "Освободи место в копилке для улова."
+msgstr "Make room for the catch in the fish bank."
+
+msgid "ПРОБА ЯРМАРКИ: ПРУД"
+msgstr "FAIR TRIAL: POND"
+
+msgid "Первый результат: %d очк."
+msgstr "First result: %d pts."
+
+msgid "Пока нет очков."
+msgstr "No points yet."
+
+msgid "Покрытие: %d кл. · %d очк."
+msgstr "Coverage: %d tiles · %d pts."
+
+msgid "Положи рыбок в копилку на смену."
+msgstr "Put fish in the fish bank to pay for the shift."
+
+msgid "Получено: %s"
+msgstr "Earned: %s"
+
+msgid "Посмотри, хватает ли рыбы. Для второго рыбака лучше другой пруд."
+msgstr "Check the fish stock. A second fisher does better at another pond."
+
+msgid "Поставь копилку ближе или открой проход."
+msgstr "Move the fish bank closer or clear a path."
+
+msgid "Поставь удочку у пруда."
+msgstr "Place the rod by a pond."
+
+msgid "Поток: %d очк. · рыбок за смену после зарплат: %d"
+msgstr "Flow: %d pts · fish per shift after wages: %d"
+
+msgid "Прошлая смена: рыбок %d, зарплата %d, рабочих клеток %d."
+msgstr "Last shift: fish %d, wages %d, working tiles %d."
+
+msgid "Пруд кормит двор — три смены с прибылью"
+msgstr "The pond pays its way — three profitable shifts"
+
+msgid "Расколдуй котика, чтобы он рыбачил сам."
+msgstr "Free a cat from the spell so it can fish."
+
+msgid "Рекорд"
+msgstr "Record"
+
+msgid "Рыбак: %d из %d смен с уловом · %d очк."
+msgstr "Fisher: %d of %d shifts with a catch · %d pts."
+
+msgid "Связанный двор — %d рабочих клеток"
+msgstr "Connected farm — %d working tiles"
+
+msgid "Сегодня котики принесли: %s."
+msgstr "The cats brought in %s today."
+
+msgid "Ты"
+msgstr "You"
+
+msgid "за три смены"
+msgstr "three shifts"

@@ -1,0 +1,386 @@
+extends ScenarioBase
+## ADR-034: законченный рейс рыбака → справедливый зачёт → понятная строка в журнале.
+
+var _rod: WorkRod
+var _pail: FishPail
+var _owner: int
+
+
+func run() -> void:
+	_bounds_and_stability()
+	_order_and_badges()
+	Game.fish_in_scenario = true
+	player.invuln = 1.0e9
+	Game.time_of_day = 0.2
+	_owner = WormPets.uid_of(player)
+	_check_opt_in()
+	_make_pond()
+	if _rod == null or _pail == null:
+		finish()
+		return
+	_new_day()
+	await _manual_catch()
+	ok("нанят рыбак", Workers.try_hire(player, _rod.global_position).contains("ловит рыбу") and _rod.worker > 0)
+	for shift in FarmRivalry.WINDOW:
+		var landed: bool = await _worker_catch()
+		ok("смена %d: рейс котика дал одну настоящую рыбку" % (shift + 1), landed)
+		if shift == 0:
+			_check_real_footprint()
+		_new_day()
+		if shift < FarmRivalry.WINDOW - 1:
+			ok("неполное окно показывает приход прошлой смены, но не итог",
+					Game.rivalry.result.is_empty() and _has_text("Прошлая смена: рыбок 1"))
+		if shift == 0:
+			ok("первый улов работника даёт значок, не дожидаясь полного окна",
+					Game.rivalry.has_badge(FarmRivalry.BADGE_FIRST_CATCH) and not Game.rivalry.has_badge(FarmRivalry.BADGE_SELF_FUNDED))
+	var first_score: int = int(Game.rivalry.result.get("score", 0))
+	ok("за три смены есть площадь и повторный улов; зарплата вошла в чистый поток", first_score > 0
+			and int(Game.rivalry.result.get("area", 0)) > 0
+			and int(Game.rivalry.result.get("chain", 0)) == 5
+			and int(Game.rivalry.result.get("net", -1)) == 0, str(Game.rivalry.result))
+	ok("первый результат становится целью следующего сравнения", Game.rivalry.best == first_score and Game.rivalry.target == 0)
+	for shift in 2:
+		var first: bool = await _worker_catch()
+		var second: bool = await _worker_catch()
+		ok("после наладки: две оплаченные ходки в смену %d" % (shift + 1), first and second)
+		_new_day()
+	ok("устойчивый дополнительный улов обгоняет старый рекорд", Game.rivalry.best == first_score + 4
+			and Game.rivalry.target == first_score and int(Game.rivalry.result.get("net", 0)) == 1,
+			"%d → %d" % [first_score, Game.rivalry.best])
+	_board_layout()
+	_board_language()
+	ok("двух прибыльных смен ещё мало для значка", not Game.rivalry.has_badge(FarmRivalry.BADGE_SELF_FUNDED))
+	var first: bool = await _worker_catch()
+	var second: bool = await _worker_catch()
+	_new_day()
+	ok("третья прибыльная смена открывает значок, игра не заканчивается",
+			first and second and Game.rivalry.has_badge(FarmRivalry.BADGE_SELF_FUNDED) and Game.state == Game.State.PLAYING)
+	_reload_and_rest()
+	await _opt_out()
+	var compact: int = Game.rivalry.best
+	_rod.dismantle()
+	_new_day()
+	ok("снятое место не оставляет рабочую площадь", int(Game.rivalry.result.get("area", -1)) == 0
+			and Game.rivalry.best == compact)
+	ok("падение на второе место не отнимает полученный значок",
+			FarmBoard.build(player)["rivalry"][1]["self"] and int(FarmBoard.build(player)["rivalry"][1]["place"]) == 2
+			and Game.rivalry.has_badge(FarmRivalry.BADGE_SELF_FUNDED))
+	_new_day(true)
+	ok("пропуск ночи не закрывает фиктивную смену", Game.rivalry.samples.is_empty() and Game.rivalry.best == compact)
+	_disabled_modes()
+	Game.set_rivalry_enabled(false)
+	Game.rivalry_pilot = false
+	Game.rivalry = FarmRivalry.new()
+	Game.fish_in_scenario = false
+	UI.journal.show_page(JournalPanel.PAGE_DIARY)
+	finish()
+
+
+func _bounds_and_stability() -> void:
+	var a: Vector2i = Vector2i(20, 20)
+	var b: Vector2i = a + Vector2i.RIGHT
+	var c: Vector2i = a + Vector2i.UP
+	var stable: Array[Dictionary] = [
+		{"fish": 11, "pay": 1, "cells": {a: true, b: true}},
+		{"fish": 11, "pay": 1, "cells": {a: true}},
+		{"fish": 11, "pay": 1, "cells": {a: true, b: true, c: true}},
+	]
+	var score: Dictionary = FarmRivalry.evaluate(stable)
+	ok("два повторных рабочих места из трёх, общий тайл только один раз", int(score["area"]) == 2)
+	ok("устойчивые 10 рыбок после зарплаты: 40 очков и 5 за цепочку", int(score["flow"]) == 40 and int(score["chain"]) == 5)
+	var burst: Array[Dictionary] = [
+		{"fish": 0, "pay": 0, "cells": {}},
+		{"fish": 0, "pay": 0, "cells": {}},
+		{"fish": 30, "pay": 0, "cells": {a: true}},
+	]
+	ok("один всплеск не заменяет поток, площадь или автоматизацию", int(FarmRivalry.evaluate(burst)["score"]) == 0)
+	ok("сейв без полей и повреждённое поле не запускают зачёт", FarmRivalry.restore({}, 2, true).day < 0
+			and FarmRivalry.restore({"day": [], "best": {}}, 2, true).best == 0)
+
+
+func _order_and_badges() -> void:
+	var entries: Array[Dictionary] = [{"id": 3, "score": 31}, {"id": 1, "score": 35}, {"id": 2, "score": 35}]
+	var ranks: Array[Dictionary] = FarmRivalry.ranked(entries)
+	ok("равные очки дают места 1, 1, 3 и не меняют исходные данные",
+			int(ranks[0]["id"]) == 1 and int(ranks[0]["place"]) == 1 and int(ranks[1]["place"]) == 1
+			and int(ranks[2]["place"]) == 3 and not entries[0].has("place"))
+	var zeros: Array[Dictionary] = [{"id": 1, "score": 0}, {"id": 2, "score": 0}]
+	ok("при нулях нет лидера", FarmRivalry.ranked(zeros)[0]["place"] == 0)
+	var cells: Dictionary = {}
+	for x in FarmRivalry.BADGE_AREA_CELLS:
+		cells[Vector2i(x, 2)] = true
+	var trial: FarmRivalry = FarmRivalry.new()
+	for shift in FarmRivalry.WINDOW:
+		trial.samples.append({"fish": 2, "pay": 1, "cells": cells.duplicate()})
+	trial._update_result()
+	var earned_score: int = int(trial.result["score"])
+	ok("покрытие и прибыль дают значки, но не добавляют баллы сами по себе",
+			trial.has_badge(FarmRivalry.BADGE_WORKING_AREA) and trial.has_badge(FarmRivalry.BADGE_SELF_FUNDED)
+			and earned_score == 15)
+	trial.samples.back()["cells"] = {}
+	trial._update_result()
+	ok("после спада значок остаётся в сохранении", trial.has_badge(FarmRivalry.BADGE_WORKING_AREA)
+			and FarmRivalry.restore(trial.save_state(), 2, false).badges == trial.badges)
+
+
+func _make_pond() -> void:
+	var floor_y: int = stand_in_corridor(1)
+	var x_base: int = World.beacon_cell.x
+	for x in range(x_base + 6, x_base + 18):
+		for y in [floor_y, floor_y + 1]:
+			World.set_tile(x, y, IDs.T.AIR)
+			World.set_fluid(Vector2i(x, y), World.FLUID_MAX)
+		World.set_tile(x, floor_y + 2, IDs.T.STONE)
+	for y in [floor_y, floor_y + 1]:
+		World.set_tile(x_base + 5, y, IDs.T.STONE)
+		World.set_tile(x_base + 18, y, IDs.T.STONE)
+	_rod = put_machine("Rod", Vector2i(x_base + 5, floor_y - 1), 0) as WorkRod
+	_pail = put_machine("Pail", Vector2i(x_base + 3, floor_y - 1), 0) as FishPail
+	if _rod == null or _pail == null:
+		return
+	_rod.stamp(player)
+	_pail.stamp(player)
+	_pail.fish = 8
+	_rod._look()
+	var seeded: int = Fishery.add(_rod.body(), 24)
+	_rod._look()
+	ok("у удочки есть пруд с мальками и своя копилка", seeded >= 8 and _rod.linked_pail() == _pail)
+
+
+func _new_day(skipped: bool = false) -> void:
+	Game.time_of_day = Balance.NIGHT_END - 0.0005
+	Game.advance_clock(0.001, skipped)
+
+
+func _manual_catch() -> void:
+	var before: int = Profile.read_fish()
+	select_empty_slot()
+	_rod.interact(player)
+	_rod._cast_t = 0.05
+	var bit: bool = await wait_until(func() -> bool: return _rod.cast == WorkRod.Cast.BITE, 2.0)
+	if bit:
+		_rod.interact(player)
+	ok("рыбалка руками пополняет кошелёк, но не зачёт", bit and Profile.read_fish() == before + 1
+			and Game.rivalry.received == 0)
+	_pail.put(2)
+	ok("вклад в копилку не выручка", Game.rivalry.received == 0)
+
+
+func _worker_catch() -> bool:
+	var fish: int = Game.rivalry.received
+	var counted: bool = Game.rivalry_active() and Game.rivalry.day == Game.day_number
+	var balance: int = _pail.fish
+	var already_paid: bool = _rod.paid_day == Game.day_number
+	var working: bool = await wait_until(func() -> bool: return _rod.state == Workplace.St.WORK, 5.0)
+	if not working:
+		return false
+	var moved: int = _rod.moved
+	_rod._timer = 0.04
+	var landed: bool = await wait_until(func() -> bool: return _rod.moved == moved + 1, 2.0)
+	# И зачёт, и отказ от него оставляют тот же платёж и ту же зарплату в экономике.
+	return landed and _pail.fish == balance + 1 - (0 if already_paid else Balance.WORKER_PAY) \
+			and Game.rivalry.received == fish + (1 if counted else 0)
+
+
+func _check_real_footprint() -> void:
+	var wall: Vector2i = _rod.cell + Vector2i.UP
+	var before: int = World.get_tile_v(wall)
+	World.set_tile(wall.x, wall.y, IDs.T.AIR)
+	var open_area: Dictionary = Game.rivalry._footprint(_owner)
+	World.set_tile(wall.x, wall.y, IDs.T.STONE)
+	var closed_area: Dictionary = Game.rivalry._footprint(_owner)
+	World.set_tile(wall.x, wall.y, before)
+	ok("реальные стены меняют рабочее покрытие, а не только рисунок зоны",
+			open_area.has(wall) and not closed_area.has(wall) and open_area.size() > closed_area.size())
+
+
+func _has_text(fragment: String) -> bool:
+	return (_section().get("rows", []) as Array).any(func(row) -> bool:
+		return String(row.get("text", "")).contains(fragment))
+
+
+func _section() -> Dictionary:
+	for section in FarmBoard.build(player)["sections"]:
+		if String(section["title"]) == Tr.s("ПРОБА ЯРМАРКИ: ПРУД"):
+			return section
+	return {}
+
+
+func _tap_button(journal: JournalPanel, press: Vector2, release: Vector2, swipe: bool = false) -> void:
+	var at: InputEventMouseButton = InputEventMouseButton.new()
+	at.button_index = MOUSE_BUTTON_LEFT
+	at.position = press
+	at.pressed = true
+	journal._gui_input(at)
+	if swipe:
+		var drag: InputEventScreenDrag = InputEventScreenDrag.new()
+		drag.position = release
+		drag.relative = Vector2(0, -36)
+		journal._gui_input(drag)
+	at.pressed = false
+	at.position = release
+	journal._gui_input(at)
+
+
+func _check_opt_in() -> void:
+	var baseline: Dictionary = FarmBoard.build(player)
+	var journal: JournalPanel = UI.journal
+	journal.open()
+	journal.show_page(JournalPanel.PAGE_FARM)
+	ok("обычная игра: нет кнопки, раздела или записи ярмарки", not Game.rivalry_active() and _section().is_empty()
+			and not Game.save_state().has("rivalry_pond") and not Game.save_state().has("rivalry_pond_enabled")
+			and not journal._block("rivalry_toggle").has_area())
+	Game.rivalry_pilot = true
+	journal.refresh_board()
+	var toggle: Rect2 = journal._block("rivalry_toggle")
+	var with_button: Dictionary = FarmBoard.build(player)
+	with_button.erase("rivalry_enabled")
+	ok("флаг добавляет только кнопку: те же разделы, хозяйство и зовущие", toggle.has_area()
+			and not bool(journal.board.get("rivalry_enabled", true)) and with_button == baseline
+			and not Game.rivalry_active() and journal.rivalry_cards().is_empty())
+	_new_day()
+	ok("без согласия даже рассвет не открывает замер", Game.rivalry.day < 0 and _section().is_empty())
+	var tap: Vector2 = toggle.get_center()
+	_tap_button(journal, tap, tap, true)
+	_tap_button(journal, Vector2(toggle.position.x - 2.0, tap.y), Vector2(toggle.position.x + 2.0, tap.y))
+	ok("свайп и движение пальца через край кнопки не считаются согласием", not Game.rivalry_enabled)
+	var stage: int = Game.objective_stage
+	_tap_button(journal, tap, tap)
+	ok("тап в хозяйстве включает ярмарку до следующего рассвета, не меняет цель и не закрывает окно",
+			Game.rivalry_active() and Game.rivalry.day < 0 and not _section().is_empty()
+			and Game.objective_stage == stage and journal.visible)
+	journal.close()
+
+
+func _opt_out() -> void:
+	var active_snapshot: Dictionary = Game.save_state()
+	var trial: FarmRivalry = Game.rivalry
+	var best: int = trial.best
+	var badges: int = trial.badges
+	var journal: JournalPanel = UI.journal
+	journal.open()
+	journal.show_page(JournalPanel.PAGE_FARM)
+	var tap: Vector2 = journal._block("rivalry_toggle").get_center()
+	var active_farm: Dictionary = FarmBoard.build(player)
+	var balance: int = _pail.fish
+	var worker: int = _rod.worker
+	var stage: int = Game.objective_stage
+	var position: Vector2 = player.global_position
+	_tap_button(journal, tap, tap)
+	var quiet_farm: Dictionary = FarmBoard.build(player)
+	ok("выход сразу убирает места и оба раздела, не меняет обычные строки",
+			not quiet_farm.has("rivalry") and journal.rivalry_cards().is_empty()
+			and quiet_farm["sections"] == (active_farm["sections"] as Array).slice(2)
+			and quiet_farm["calls"] == active_farm["calls"] and Game.objective_stage == stage
+			and journal.visible and player.global_position == position)
+	ok("выход не трогает копилку, работника, запись о рекорде и значки", _pail.fish == balance
+			and _rod.worker == worker and trial.best == best and trial.badges == badges)
+	journal.close()
+	var landed: bool = await _worker_catch()
+	_new_day()
+	ok("после выхода рыбак приносит улов без замера, окно не накапливается",
+			landed and trial.day < 0 and trial.received == 0 and trial.samples.is_empty() and trial.result.is_empty())
+	var state: Dictionary = Game.save_state()
+	ok("согласие снято в сохранении, значки и рекорд в нём остаются",
+			not state.has("rivalry_pond_enabled") and state.get("rivalry_pond", {}).get("best", 0) == best)
+	Game.load_state(state)
+	ok("загрузка после выхода оставляет двор вне ярмарки", not Game.rivalry_active() and _section().is_empty()
+			and Game.rivalry.best == best and Game.rivalry.badges == badges)
+	journal.open()
+	journal.show_page(JournalPanel.PAGE_FARM)
+	tap = journal._block("rivalry_toggle").get_center()
+	_tap_button(journal, tap, tap)
+	ok("повторный вход показывает значки и рекорд, но не выдаёт старое место за новое",
+			Game.rivalry_active() and Game.rivalry.day < 0 and journal.rivalry_cards().is_empty()
+			and _has_text("Личный рекорд:") and Game.rivalry.badges == badges)
+	journal.close()
+	# Остальная часть прогона проверяет спад места и пропуск ночи в прежнем активном окне.
+	Game.load_state(active_snapshot)
+
+
+func _board_layout() -> void:
+	var journal: JournalPanel = UI.journal
+	var was_touch: bool = UI.touch_on
+	var was_canvas: Vector2 = UI.force_canvas
+	var was_scale: float = UI.ui_scale
+	for screen in [[Vector2(1280, 720), false, 1.0], [Vector2(1600, 720), true, 1.5]]:
+		UI.force_canvas = screen[0]
+		UI.touch_on = screen[1]
+		UI.ui_scale = screen[2]
+		journal.open()
+		journal.show_page(JournalPanel.PAGE_FARM)
+		journal.refresh_board()
+		journal._lay_key = []
+		journal._layout()
+		var linked: bool = false
+		var sees_score: bool = false
+		var region: Rect2 = journal._block("rows")
+		var strip: Rect2 = journal._block("rivals")
+		var toggle: Rect2 = journal._block("rivalry_toggle")
+		var label_w: float = ThemeDB.fallback_font.get_string_size(Tr.s("Выключить ярмарку"),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, UI.FONT["small"]).x
+		ok("на экране %s кнопка читается и не перекрывает места и строки" % str(screen[0]),
+				journal._pr.encloses(toggle) and label_w <= toggle.size.x - 12.0
+				and not toggle.intersects(region) and not toggle.intersects(strip) and toggle.size.y >= (44.0 if UI.touch_on else 36.0))
+		var cards: Array[Dictionary] = journal.rivalry_cards()
+		ok("на экране %s места закреплены отдельной полоской" % str(screen[0]),
+				cards.size() == 2 and not strip.intersects(region) and is_equal_approx(strip.size.y, JournalPanel.FARM_RIVALS_H)
+				and strip.encloses(cards[0]["rect"]) and strip.encloses(cards[1]["rect"])
+				and not (cards[0]["rect"] as Rect2).intersects(cards[1]["rect"])
+				and cards[0]["entry"]["self"] and int(cards[0]["entry"]["place"]) == 1)
+		for scroll in range(journal.farm_max_scroll() + 1):
+			journal.farm_scroll = scroll
+			for placed in journal.farm_placed():
+				var rect: Rect2 = placed["rect"]
+				var line: Dictionary = journal._farm_lines[placed["i"]]
+				if String(line["kind"]) == "hint" and String(line["row"]["text"]).begins_with("Новый рекорд:"):
+					sees_score = region.grow(0.5).encloses(rect)
+				var hit: Dictionary = journal.farm_row_at(rect.get_center())
+				if String(hit.get("name", "")) == "К удочке" and hit.get("cell") == _rod.cell:
+					linked = region.grow(0.5).encloses(rect)
+		ok("виден рекорд и доступна строка пути на экране %s" % str(screen[0]), sees_score and linked)
+	journal.close()
+	journal.show_page(JournalPanel.PAGE_DIARY)
+	UI.touch_on = was_touch
+	UI.ui_scale = was_scale
+	UI.force_canvas = was_canvas
+
+
+func _board_language() -> void:
+	var original: String = Tr.language()
+	Tr.set_language("en", false)
+	var board: Dictionary = FarmBoard.build(player)
+	var entries: Array = board.get("rivalry", [])
+	var sections: Array = board["sections"]
+	ok("ярмарка: названия мест, значков и сам переключатель по-английски",
+			entries.size() == 2 and entries[0]["name"] == "You" and entries[1]["name"] == "Record"
+			and sections[0]["title"] == "FAIR TRIAL: POND" and sections[1]["title"] == "FARM BADGES"
+			and Tr.s("Включить ярмарку") == "Join the fair" and Tr.s("Выключить ярмарку") == "Leave the fair")
+	Tr.set_language(original, false)
+
+
+func _reload_and_rest() -> void:
+	var snapshot: Dictionary = Game.rivalry.save_state()
+	var state: Dictionary = Save.decode(Save.encode({"game": Game.save_state()}))
+	ok("зачёт сериализуется в снимок мира", state.has("game"))
+	if not state.has("game"):
+		return
+	Game.rivalry = FarmRivalry.new()
+	Game.load_state(state["game"])
+	ok("сейв вернул согласие, окно и рекорд без повтора смены", Game.rivalry_active() and Game.rivalry.save_state() == snapshot)
+	Game.rivalry.dawn(Game.day_number, 0, _owner)
+	ok("повтор того же рассвета ничего не меняет", Game.rivalry.save_state() == snapshot)
+	Away.apply(Balance.DAY_LENGTH)
+	ok("отдых мира не двигает окно и не даёт очки", Game.rivalry.save_state() == snapshot)
+
+
+func _disabled_modes() -> void:
+	Game.creative = true
+	ok("в мастерской нет кнопки или зачёта", not Game.rivalry_available() and _section().is_empty()
+			and not Game.set_rivalry_enabled(true))
+	Game.creative = false
+	var backup_role: int = Net.role
+	Net.role = Net.Role.HOST
+	ok("в сетевой игре нет кнопки, зачёта и согласия в снимке", not Game.rivalry_available()
+			and not Game.save_state().has("rivalry_pond") and not Game.save_state().has("rivalry_pond_enabled"))
+	Net.role = backup_role

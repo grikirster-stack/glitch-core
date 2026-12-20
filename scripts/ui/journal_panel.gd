@@ -88,6 +88,10 @@ const FARM_COL_MIN: float = 500.0
 ## на экран влезло больше строк.
 const FARM_ROW: float = 28.0
 const FARM_HEAD: float = 26.0
+## Непрокручиваемая полоска мест; только в пробе и только на странице хозяйства.
+const FARM_RIVALS_H: float = 36.0
+const FARM_RIVAL_W: float = 148.0
+const FARM_RIVAL_TOGGLE_W: float = 176.0
 ## Звёзды хозяйства в итоге: пиксельная звезда 9×9 и шаг между ними.
 const FARM_STAR_STEP: float = 12.0
 const C_STAR: Color = Color("#FFD24A")
@@ -563,14 +567,20 @@ var _press_dragged: bool = false
 const TAP_SLOP: float = 12.0
 
 
-## Отпустили там же, где нажали, и не листали — тап. На странице «Хозяйство» тап по строке
-## постройки показывает дорогу; нажатием его не сделать: палец, который листает доску, тоже
-## начинает с нажатия на строку.
+## Тап, а не начало прокрутки: для записи в ярмарку оба касания должны быть внутри кнопки.
 func _release(pos: Vector2) -> void:
-	var tapped: bool = _press_at != Vector2.INF and not _press_dragged and pos.distance_to(_press_at) <= TAP_SLOP
+	var pressed_at: Vector2 = _press_at
+	var tapped: bool = pressed_at != Vector2.INF and not _press_dragged and pos.distance_to(pressed_at) <= TAP_SLOP
 	_press_at = Vector2.INF
-	if tapped and visible and page == PAGE_FARM:
-		_farm_tap(pos)
+	if not tapped or not visible or page != PAGE_FARM:
+		return
+	var toggle: Rect2 = _block("rivalry_toggle")
+	if toggle.has_point(pos) or toggle.has_point(pressed_at):
+		if toggle.has_point(pos) and toggle.has_point(pressed_at) and Game.set_rivalry_enabled(not Game.rivalry_enabled):
+			farm_scroll = 0
+			refresh_board()
+		return
+	_farm_tap(pos)
 
 
 ## Тап по строке постройки: журнал закрывается, а карточка «Сейчас» ведёт к этой постройке —
@@ -868,6 +878,17 @@ func _layout_farm(top: float, bottom: float) -> void:
 		_blk["sum"] = Rect2(x, top, w, sum_h)
 		_blk["rows"] = Rect2(x, top + sum_h + 12.0, w, maxf(0.0, h - sum_h - 12.0))
 	var area: Rect2 = _blk["rows"]
+	if board.has("rivalry_enabled"):
+		var toggle_w: float = minf(FARM_RIVAL_TOGGLE_W, floorf(area.size.x * 0.5))
+		var toggle_h: float = 44.0 if UI.touch_on else FARM_RIVALS_H
+		_blk["rivalry_toggle"] = Rect2(area.end.x - toggle_w, area.position.y, toggle_w, toggle_h)
+		if not (board.get("rivalry", []) as Array).is_empty():
+			var strip_y: float = area.position.y + (toggle_h - FARM_RIVALS_H) * 0.5
+			_blk["rivals"] = Rect2(area.position.x, strip_y, area.size.x - toggle_w - 8.0, FARM_RIVALS_H)
+		var reserved: float = toggle_h + 6.0
+		area.position.y += reserved
+		area.size.y = maxf(0.0, area.size.y - reserved)
+		_blk["rows"] = area
 	_farm_cols = 2 if area.size.x >= FARM_COL_MIN * 2.0 + COL_GAP else 1
 	var col_w: float = floorf((area.size.x - COL_GAP * float(_farm_cols - 1)) / float(_farm_cols))
 	# Строки: заголовок раздела, строка постройки (в одну линию или имя над состоянием),
@@ -1037,7 +1058,9 @@ func _draw_farm(font: Font) -> void:
 			_draw_farm_mark(font, at + Vector2(9.0, lh * 0.5), int(marks[k][0]))
 			draw_string(font, at + Vector2(24.0, lh - 4.0), String(marks[k][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
 					Color(0.62, 0.65, 0.72))
-	if not side and not _farm_lines.is_empty():
+	_draw_rivalry_toggle(font)
+	_draw_rivalry_strip(font)
+	if not side and not _farm_lines.is_empty() and not _blk.has("rivalry_toggle"):
 		draw_line(Vector2(area.position.x, area.position.y - 6.0), Vector2(area.end.x, area.position.y - 6.0),
 				Color(1, 1, 1, 0.1), 1.0)
 	var placed: Array = farm_placed()
@@ -1066,6 +1089,70 @@ func _draw_farm(font: Font) -> void:
 		var note: String = scroll_note(hidden)
 		draw_string(font, Vector2(area.position.x, area.end.y - 4.0), note, HORIZONTAL_ALIGNMENT_LEFT, area.size.x, fs,
 				Color(0.6, 0.62, 0.68))
+
+
+## Единственное упоминание ярмарки до включения; карточка HUD от этого не меняется.
+func _draw_rivalry_toggle(font: Font) -> void:
+	if not _blk.has("rivalry_toggle"):
+		return
+	var rect: Rect2 = _blk["rivalry_toggle"]
+	var fs: int = UI.FONT["small"]
+	var label: String = Tr.s("Выключить ярмарку") if bool(board["rivalry_enabled"]) else Tr.s("Включить ярмарку")
+	var baseline: float = rect.get_center().y + font.get_ascent(fs) - font.get_height(fs) * 0.5
+	draw_rect(rect, Color(0.11, 0.13, 0.17))
+	draw_rect(rect, Color(0.36, 0.43, 0.51, 0.65), false)
+	draw_string(font, Vector2(rect.position.x + 6.0, baseline), label, HORIZONTAL_ALIGNMENT_CENTER,
+			rect.size.x - 12.0, fs, Color(0.72, 0.77, 0.84))
+
+
+## Места в закреплённой полоске слева направо, максимум три кружка.
+func rivalry_cards() -> Array[Dictionary]:
+	var cards: Array[Dictionary] = []
+	var entries: Array = board.get("rivalry", [])
+	var count: int = mini(entries.size(), 3)
+	if count <= 0 or not _blk.has("rivals"):
+		return cards
+	var area: Rect2 = _blk["rivals"]
+	var gap: float = 6.0
+	var width: float = minf(FARM_RIVAL_W, floorf((area.size.x - gap * float(count - 1)) / float(count)))
+	for index in count:
+		var pos: Vector2 = area.position + Vector2(float(index) * (width + gap), 0.0)
+		cards.append({"entry": entries[index], "rect": Rect2(pos, Vector2(width, FARM_RIVALS_H))})
+	return cards
+
+
+## Цифра и «Ты» не зависят от цвета; полоска — доля потолка очков, не таймер.
+func _draw_rivalry_strip(font: Font) -> void:
+	var fs: int = UI.FONT["small"]
+	for card in rivalry_cards():
+		var entry: Dictionary = card["entry"]
+		var rect: Rect2 = card["rect"]
+		var left: Vector2 = rect.position
+		var width: float = rect.size.x
+		var own: bool = bool(entry.get("self", false))
+		var tone: Color = C_GOLD if own else Color(0.57, 0.67, 0.78)
+		draw_rect(rect, Color(0.13, 0.16, 0.21, 0.96))
+		if own:
+			draw_rect(rect, Color(tone, 0.6), false)
+		var center: Vector2 = left + Vector2(16.0, FARM_RIVALS_H * 0.5)
+		draw_circle(center, 11.0, tone, true, -1.0, true)
+		var place: int = int(entry["place"])
+		var number: String = str(place) if place > 0 else "–"
+		var number_w: float = font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_string(font, center + Vector2(-number_w * 0.5, 5.0), number, HORIZONTAL_ALIGNMENT_LEFT,
+				-1.0, fs, Color(0.10, 0.13, 0.18))
+		var score: int = int(entry["score"])
+		var score_w: float = font.get_string_size(str(score), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var label_avail: float = maxf(1.0, width - 45.0 - score_w)
+		draw_string(font, left + Vector2(33.0, 17.0), String(entry["name"]), HORIZONTAL_ALIGNMENT_LEFT,
+				label_avail, fs, tone)
+		draw_string(font, left + Vector2(width - 8.0 - score_w, 17.0), str(score), HORIZONTAL_ALIGNMENT_LEFT,
+				-1.0, fs, tone)
+		var bar: Rect2 = Rect2(left + Vector2(33.0, 24.0), Vector2(maxf(0.0, width - 41.0), 4.0))
+		draw_rect(bar, Color(0.28, 0.32, 0.38))
+		bar.size.x *= clampf(float(score) / float(FarmRivalry.POND_SCORE_LIMIT), 0.0, 1.0)
+		if bar.size.x > 0.0:
+			draw_rect(bar, tone)
 
 
 ## Бледность строки постройки вдали от героя клиента (FarmBoard.mark_far): её состояние — каким
