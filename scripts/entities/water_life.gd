@@ -161,6 +161,11 @@ func _process(delta: float) -> void:
 
 ## Через сколько секунд лужа двора снова смотрит, подросла ли в ней рыба.
 const PUDDLE_LOOK: float = 4.0
+## Досягаемость лапок в луже двора, px. Лужа — две клетки: от котика рыбка удирает к дальней
+## стенке, и из ближней клетки до неё около 21 px — больше CATCH_REACH. Ребёнок стоял в луже, жал
+## E, а рыбку было не достать, пока не шагнёт глубже (сценарий yard_play, сид 5150). Отсюда
+## достаёт до любой точки лужи.
+const PUDDLE_REACH: float = 30.0
 
 
 ## Водоём li — лужа двора у Большого дерева (у её записи пятое поле — свой предел рыбы).
@@ -177,16 +182,17 @@ func _puddle_waits(li: int) -> bool:
 
 
 ## Ближайшая живность в радиусе r от точки p (−1 — нет). Рыбок своего пруда лапками не
-## ловят — их ловит удочка.
+## ловят — их ловит удочка. В луже двора досягаемость не меньше PUDDLE_REACH.
 func near(p: Vector2, r: float = CATCH_REACH) -> int:
 	var best: int = -1
-	var best_d: float = r
+	var best_d: float = INF
 	for i in critters.size():
 		var c: Dictionary = critters[i]
 		if float(c["gone"]) > 0.0 or c.has("pond"):
 			continue
+		var reach: float = maxf(r, PUDDLE_REACH) if _is_puddle(int(c["lake"])) else r
 		var d: float = (c["pos"] as Vector2).distance_to(p)
-		if d < best_d:
+		if d < reach and d < best_d:
 			best_d = d
 			best = i
 	return best

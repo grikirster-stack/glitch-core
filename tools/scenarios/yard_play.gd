@@ -170,6 +170,22 @@ func _layout() -> void:
 		swims = swims and String(c["kind"]) == "fish" and float(c["gone"]) <= 0.0 \
 				and World.get_tile_v(World.world_to_cell(c["pos"])) == IDs.T.WATER
 	ok("в луже плавает одна рыбка, рачков нет", swims, "живности %d" % life.size())
+	# Котик в ближней клетке лужи, рыбка удрала к дальней стенке: всё равно в досягаемости E —
+	# лужа маленькая (раньше 21 px при досягаемости 20, сид 5150: «рыбка рядом» не было).
+	if swims and life.size() > 0:
+		var fish: Dictionary = World.water_life.critters[int(life[0])]
+		var kept: Vector2 = fish["pos"]
+		var wall: float = World.cell_to_world(_at(HomeYard.POND_X.x, 0)).x - float(World.TILE) * 0.5 + 5.0
+		fish["pos"] = Vector2(wall, kept.y)
+		var floor_top: float = World.cell_to_world(_at(HomeYard.POND_X.y, -1)).y - float(World.TILE) * 0.5
+		# Котик вплотную к терминалу, что держит воду справа: так он стоит, когда спрыгнул в лужу.
+		var near_edge: float = World.cell_to_world(_at(HomeYard.POND_X.y, 0)).x + float(World.TILE) * 0.5 - Player.SIZE.x * 0.5
+		var hero_at: Vector2 = Vector2(near_edge, floor_top - Player.SIZE.y * 0.5)
+		var d: float = (fish["pos"] as Vector2).distance_to(hero_at)
+		var got: int = World.water_life.near(hero_at)
+		fish["pos"] = kept
+		ok("лужа маленькая: из ближней клетки рыбка у дальней стенки — в досягаемости E", got == int(life[0])
+				and d > WaterLife.CATCH_REACH, "до рыбки %.1f px, досягаемость в озере %.0f" % [d, WaterLife.CATCH_REACH])
 	# Яблоня: на траве площадки, яблоки спелые; последняя в списке растений.
 	var apple: Plant = World.yard_apple
 	var placed: bool = apple != null and is_instance_valid(apple) and apple.kind == "apple" and apple.alive \
