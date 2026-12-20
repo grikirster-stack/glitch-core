@@ -469,27 +469,34 @@ func _cut_rules(fs: int) -> void:
 
 # ------------------------------------------------------------------ ЗЕЛЬЕ В ЛАПЕ
 
-## Зелье в лапе на телефоне при 250 %: строка целиком в щель не влезает — на плашке остаётся
-## «Тапни — выпить зелье», а не подсказка цели «Крафт: «рюкзак», тап у базы» (плейтест белки
-## на телефоне: про зелье в лапе плашка не говорила ни слова).
+## Зелье, перо или склянка в лапе на телефоне при 250 %: строка целиком в щель не влезает — на
+## плашке остаётся «Тапни — выпить зелье» («взмахнуть пером», «бросить склянку»), а не подсказка
+## цели «Крафт: «рюкзак», тап у базы» (плейтест белки на телефоне: про зелье в лапе — ни слова).
 func _potions() -> void:
 	var scale0: float = UI.ui_scale
 	remove_machine(_cell)
 	_stand_near(_cell)
-	var head: String = tr("Тапни — выпить зелье")
-	var wrong: Array = []
+	var drink: String = tr("Тапни — выпить зелье")
+	var hands: Array = []
 	for id in [IDs.I.MOUSE_POTION, IDs.I.FIRE_POTION, IDs.I.ICE_POTION, IDs.I.MOUNTAIN_POTION, IDs.I.MUSHROOM_POTION,
 			IDs.I.CITY_POTION, IDs.I.FOREST_POTION, IDs.I.SAND_POTION]:
-		player.inv.slots[0] = ItemStack.new(int(id), 1)
+		hands.append([int(id), drink])
+	# Перо ночной птицы и склянки — те же строки «что нажать · что будет».
+	hands.append([IDs.I.FEATHER, tr("Тапни — взмахнуть пером")])
+	hands.append([IDs.I.FLASK_WATER, tr("Тапни — бросить склянку")])
+	hands.append([IDs.I.FLASK_MOUSE, tr("Тапни — бросить склянку")])
+	var wrong: Array = []
+	for pair in hands:
+		player.inv.slots[0] = ItemStack.new(int(pair[0]), 1)
 		player.inv.selected = 0
 		hud._set_hint(hud._compute_hint(player.global_position))
 		for canvas in [Vector2(1600, 720), Vector2(1280, 720)]:
 			var shown: String = _shown_on(canvas, 2.5)
-			if not shown.begins_with(head):
-				wrong.append("%s, %dx%d: «%s»" % [DB.item_name(int(id)), int(canvas.x), int(canvas.y), shown])
+			if not shown.begins_with(String(pair[1])):
+				wrong.append("%s, %dx%d: «%s»" % [DB.item_name(int(pair[0])), int(canvas.x), int(canvas.y), shown])
 	player.inv.slots[0] = ItemStack.new()
 	_restore_screen(scale0)
-	ok("зелье в лапе на телефоне при 250 %: на плашке «Тапни — выпить зелье», а не подсказка цели", wrong.is_empty(),
+	ok("зелье, перо и склянка в лапе на телефоне при 250 %: на плашке «Тапни — …», а не подсказка цели", wrong.is_empty(),
 			"; ".join(PackedStringArray(wrong)))
 
 

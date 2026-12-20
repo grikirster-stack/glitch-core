@@ -17628,16 +17628,16 @@ msgid "Тапни — бросить мячик"
 msgstr "Dokun — topu fırlat"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — бросить склянку: облить друга зельем"
-msgstr "Dokun — şişeyi fırlat: arkadaşına iksir sıçrat"
+msgid "Тапни — бросить склянку · облить друга зельем"
+msgstr "Dokun — şişeyi fırlat · arkadaşına iksir sıçrat"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — бросить склянку: разобьётся, вода остудит лаву"
-msgstr "Dokun — şişeyi fırlat: kırılır, su lavı soğutur"
+msgid "Тапни — бросить склянку · разобьётся, вода остудит лаву"
+msgstr "Dokun — şişeyi fırlat · kırılır, su lavı soğutur"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — взмахнуть пером: полетишь птичкой"
-msgstr "Dokun — tüyü salla: kuş olup uçarsın"
+msgid "Тапни — взмахнуть пером · полетишь птичкой"
+msgstr "Dokun — tüyü salla · kuş olup uçarsın"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — выпить зелье · лава не будет жечься"

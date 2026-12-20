@@ -17611,16 +17611,16 @@ msgid "Тапни — бросить мячик"
 msgstr "Ketuk — lempar bola"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — бросить склянку: облить друга зельем"
-msgstr "Ketuk — lempar botol: ciprati teman dengan ramuan"
+msgid "Тапни — бросить склянку · облить друга зельем"
+msgstr "Ketuk — lempar botol · ciprati teman dengan ramuan"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — бросить склянку: разобьётся, вода остудит лаву"
-msgstr "Ketuk — lempar botol: pecah, air mendinginkan lava"
+msgid "Тапни — бросить склянку · разобьётся, вода остудит лаву"
+msgstr "Ketuk — lempar botol · pecah, air mendinginkan lava"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — взмахнуть пером: полетишь птичкой"
-msgstr "Ketuk — kibas bulu: terbang jadi burung"
+msgid "Тапни — взмахнуть пером · полетишь птичкой"
+msgstr "Ketuk — kibas bulu · terbang jadi burung"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — выпить зелье · лава не будет жечься"

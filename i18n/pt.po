@@ -17628,16 +17628,16 @@ msgid "Тапни — бросить мячик"
 msgstr "Toque — jogar a bolinha"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — бросить склянку: облить друга зельем"
-msgstr "Toque — jogar o frasco: molhe um amigo com a poção"
+msgid "Тапни — бросить склянку · облить друга зельем"
+msgstr "Toque — jogar o frasco · molhe um amigo com a poção"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — бросить склянку: разобьётся, вода остудит лаву"
-msgstr "Toque — jogar o frasco: quebra, e a água esfria a lava"
+msgid "Тапни — бросить склянку · разобьётся, вода остудит лаву"
+msgstr "Toque — jogar o frasco · quebra, e a água esfria a lava"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — взмахнуть пером: полетишь птичкой"
-msgstr "Toque — balançar a pena: você voa como um passarinho"
+msgid "Тапни — взмахнуть пером · полетишь птичкой"
+msgstr "Toque — balançar a pena · você voa como um passarinho"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — выпить зелье · лава не будет жечься"
