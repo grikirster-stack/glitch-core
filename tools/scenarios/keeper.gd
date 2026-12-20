@@ -799,8 +799,10 @@ func _file_wins(src: String) -> void:
 			and World.get_tile_v(mark) == IDs.T.GLASS and World.get_tile_v(hut.position + Vector2i(0, 2)) != IDs.T.LOG,
 			"загружено %s (%s), пометка «%s», пост %s, порт %s, стекло %s" % [str(loaded), Save.last_error, Save.pack_note,
 			str(_post != null), str(World.port_cell), str(World.get_tile_v(mark) == IDs.T.GLASS)])
+	# Ждём три WAIT: на сиде 7331 хижина файла стоит над озером у лагеря, починок больше
+	# (29 клеток, пять ходок), и сосед ставит это бревно на 60-й секунде.
 	var built: bool = _post != null and await wait_until(func() -> bool:
-		return World.get_tile_v(hut.position + Vector2i(0, 2)) == IDs.T.LOG, WAIT * 2.0)
+		return World.get_tile_v(hut.position + Vector2i(0, 2)) == IDs.T.LOG, WAIT * 3.0)
 	ok("постройку файла, которой в сохранении не было, сосед строит сам — как чинит", built
 			and _post.blueprint().has(hut.position + Vector2i(0, 2)))
 	ok("мир записан уже с файлом: следующая загрузка — без вопросов", Save.save_game(SLOT) and Save.load_game(SLOT)
