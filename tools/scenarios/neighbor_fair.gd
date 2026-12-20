@@ -27,6 +27,35 @@ func _tap(at: Vector2, swipe: bool = false) -> void:
 	UI.journal._gui_input(mouse)
 
 
+func _work_day() -> void:
+	var lots: Dictionary = Game.fair.sites.lots
+	var lake: Vector2i = lots[Fair.ANGLER]
+	var market: Vector2i = lots[Fair.MERCHANT]
+	var rod: WorkRod = World.machines[lake + Fair.Sites.ROD]
+	var shop: Stall = World.machines[market + Fair.Sites.SHOP]
+	var store: Chest = World.machines[market + Fair.Sites.STORE]
+	var bank: FishPail = World.machines[lake]
+	ok("два отдельных двора, защищённый настил и закрытый склад", lots.size() == 2 and World.is_protected(lake + Vector2i.DOWN)
+			and NetLapse.locked(store, player) and not Blast.refusal_pack(market, 3, 0).is_empty())
+	Game.time_of_day = 0.3
+	ok("рыбак вышел на свой пруд", await wait_until(func() -> bool: return rod.state == Workplace.St.WORK, 4.0),
+			str([rod.why, rod.worker, rod.water, bank.fish]))
+	var n: int = bank.fish
+	for i in 4:
+		rod._start_trip()
+		rod._midway()
+		rod._finish_trip()
+	ok("улов из пруда попал в копилку", bank.fish == n + 4, str([bank.fish, n]))
+	shop._refresh()
+	var basket: WorkBasket = World.machines[market + Fair.Sites.BASKET]
+	var ripe: int = basket._ripe_plant()
+	ok("корзина нашла свой сад", ripe >= 0 and Game.fair.sites.orchard_at(World.plants[ripe]) == Fair.MERCHANT)
+	var apples: int = Stall.chest_count(store, IDs.I.APPLE)
+	var order: Dictionary = shop._arrive(IDs.I.APPLE, 3, 5)
+	order["st"] = Stall.Cs.WAIT
+	ok("продавец отдал яблоки из сада", shop.seller_sell(order) and Stall.chest_count(store, IDs.I.APPLE) == apples - 3)
+
+
 func run() -> void:
 	Game.rivalry_pilot = false
 	var uid: int = WormPets.uid_of(player)
@@ -57,6 +86,7 @@ func run() -> void:
 		_tap(focus_at)
 		_tap(focus_at, true)
 	ok("тап поменял специализацию один раз, смахивание не засчитано", Game.fair.view(player)["next"] == 1)
+	journal.show_page(JournalPanel.PAGE_DIARY)
 	journal.close()
 	player.inv.add(IDs.I.WHEAT, 6)
 	var wheat: int = player.inv.count_of(IDs.I.WHEAT)
@@ -70,6 +100,7 @@ func run() -> void:
 	Game.fair.record(uid, "fish", 5)
 	_dawn()
 	ok("разминка не идёт в зачёт, во вражде нет обмена", Game.fair.view(player)["history"].is_empty() and not _act(Fair.Act.TRADE))
+	await _work_day()
 	Farm.note(uid, "fish", 7)
 	ok("ручной улов проходит мимо ярмарки", Game.fair.view(player)["cash"][0] == 0)
 	var st: Dictionary = Mail.state(uid)
@@ -83,15 +114,15 @@ func run() -> void:
 	Game.fair.record(uid, "fish", 6)
 	Game.fair.record(uid, "stall", 4)
 	Farm.note(uid, "pay", 2)
-	var saved: Dictionary = Game.save_state()
+	var saved: Dictionary = Save.decode(Save.encode(Save.gather()))
 	var before: Dictionary = Game.fair.view(player)
-	Game.fair = Fair.new()
-	Game.fair.restore(saved.get("neighbor_fair"))
+	ok("мир с дворами загрузился", Save.apply(saved) and Game.fair.sites.lots.size() == 2)
+	ok("оба адреса остались на карте", Game.fair.sites.lots == saved["game"]["fair_sites"])
 	ok("после загрузки сохраняются выплаты, вражда и соседи", Game.fair.view(player) == before)
 	_dawn()
 	me = Game.fair.view(player)
 	ok("первая победа, ботам начислены очки", me.get("history") == [39] and me["wins"] == 1
-			and me["rows"][0]["history"][0] > 0 and me["rows"][1]["history"][0] > 0)
+			and me["rows"][0]["history"][0] > 0 and me["rows"][1]["history"][0] > 0, str(me))
 	Game.fair.dawn(Game.day_number)
 	_dawn(true)
 	ok("повторный и пропущенный рассвет не меняют счёт", Game.fair.view(player).get("history") == [39])

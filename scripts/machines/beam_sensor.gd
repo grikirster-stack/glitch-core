@@ -1,13 +1,13 @@
 class_name BeamSensor
 extends Lever
 ## Датчик (docs/logic.md, пакет 2): луч проходит сквозь него, когда выполнено условие.
-## Четыре режима — ПКМ или E по кругу: ДЕНЬ, НОЧЬ, ВРАГ (враг ближе SENSOR_RANGE клеток) и
-## ЯЩИК (вплотную стоит полный ящик или сундук, box_full; ADR-007, этап 4, #1290).
+## ПКМ или E по кругу. ВРАГ — существа мира, ЧУЖОЙ — сетевые игроки вне хозяйства.
 ## Считает хост раз в SENSOR_CHECK с; клиент видит «сработал» битом net_state, режим — dir.
 
-const MODES: Array[String] = ["ДЕНЬ", "НОЧЬ", "ВРАГ", "ЯЩИК"]   # i18n: таблица
+const MODES: Array[String] = ["ДЕНЬ", "НОЧЬ", "ВРАГ", "ЯЩИК", "ЧУЖОЙ"]   # i18n: таблица
 ## Режим «ЯЩИК»: номер в MODES (он же dir).
 const MODE_BOX: int = 3
+const MODE_STRANGER: int = 4
 ## Где датчик ищет ящик: вплотную, с четырёх сторон (как раздатчик — сундук).
 const SIDES: Array[Vector2i] = [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]
 const SENSOR_CHECK: float = 0.25
@@ -40,7 +40,43 @@ func triggered_now() -> bool:
 			return Game.is_night()
 		MODE_BOX:
 			return box_full()
+		MODE_STRANGER:
+			return stranger_near()
 	return enemy_near()
+
+
+## Условие луча не зависит от того, что подключено после датчика.
+## Хозяин может выйти. Отметка строителя и список друзей остаются у хоста.
+func stranger_near() -> bool:
+	if placed_by <= 0 or not Net.is_host():
+		return false
+	var reach: float = Balance.SENSOR_RANGE * World.TILE
+	for hero in Game.players:
+		if not is_instance_valid(hero) or hero.server_ghost or hero.dead:
+			continue
+		var uid: int = WormPets.uid_of(hero)
+		if uid > 0 and not NetLapse.may_take(placed_by, uid) and global_position.distance_to(hero.global_position) <= reach:
+			return true
+	return false
+
+
+## Пять положений не помещаются в два бита MachineBase. В байте рычага
+## сохраняем его бит 0, режим передаём в битах 1–3.
+func net_state() -> PackedByteArray:
+	var b: PackedByteArray = super()
+	b[NET_BASE_BYTES] |= dir << 1
+	return b
+
+
+func apply_net_state(b: PackedByteArray) -> int:
+	var offset: int = super(b)
+	if offset < 0:
+		return offset
+	var mode: int = b[NET_BASE_BYTES] >> 1
+	if mode < MODES.size() and mode != dir:
+		dir = mode
+		queue_redraw()
+	return offset
 
 
 ## Режим «ЯЩИК»: вплотную к датчику (с любой из четырёх сторон) стоит полный ящик — склад
@@ -110,7 +146,7 @@ func _on_turned() -> void:
 
 func logic_hint() -> String:
 	var what: String = [tr("луч идёт днём"), tr("луч идёт ночью"), tr("луч идёт при враге"),
-			tr("полон — луч идёт")][dir % MODES.size()]
+			tr("полон — луч идёт"), tr("луч идёт при чужом игроке")][dir % MODES.size()]
 	return tr("Датчик «%s»: %s · [E] — режим") % [tr(MODES[dir % MODES.size()]), what]
 
 
@@ -131,6 +167,10 @@ func _draw() -> void:
 			var moon: Color = Color("#BFD3FF")
 			draw_rect(Rect2(-2.0, -10.0, 4.0, 7.0), moon)
 			draw_rect(Rect2(0.0, -9.0, 2.0, 5.0), Color("#1B2330"))
+		MODE_STRANGER:
+			var amber := Color("#FFB95B")
+			draw_rect(Rect2(-2, -10, 4, 3), amber)
+			draw_rect(Rect2(-4, -6, 8, 3), amber)
 		MODE_BOX:
 			# Сундучок: крышка, короб и жёлтая защёлка.
 			draw_rect(Rect2(-4.0, -9.0, 8.0, 2.0), Color("#8A5A2B"))

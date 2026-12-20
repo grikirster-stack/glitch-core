@@ -11990,9 +11990,6 @@ msgstr "Flower taken off: while the owner is away, the dispenser throws things f
 msgid "выданное"
 msgstr "the last item"
 
-#: scripts/machines/dynamite.gd
-msgid "[E] — поджечь фитиль: взрыв через %d с"
-msgstr "[E] — light the fuse: blast in %d s"
 
 #: scripts/machines/dynamite.gd
 msgid "Фитиль горит! Отбеги: взрыв через %d с."
@@ -24954,3 +24951,104 @@ msgstr "Fair · %d points this shift. See results and challenges in your farm jo
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
 msgstr "The fair has changed. Check your journal."
+
+#: scripts/autoload/game.gd
+msgid "Это сад соседей по ярмарке."
+msgstr "This orchard belongs to your fair neighbors."
+
+#: scripts/entities/player.gd
+msgid "Здесь хозяйство соседа по ярмарке."
+msgstr "This farm belongs to a fair neighbor."
+
+#: scripts/machines/beam_sensor.gd
+#: scripts/world/ghost_plan.gd
+msgid "ЧУЖОЙ"
+msgstr "STRANGER"
+
+#: scripts/machines/beam_sensor.gd
+msgid "луч идёт при чужом игроке"
+msgstr "a stranger nearby lets the beam through"
+
+#: scripts/machines/dynamite.gd
+msgid "[E] или луч — поджечь · взрыв через %d с"
+msgstr "[E] or beam to light · blast in %d s"
+
+#: scripts/world/farm_board.gd
+msgid " (нет в сети)"
+msgstr " (offline)"
+
+#: scripts/world/farm_board.gd
+msgid "Налёт"
+msgstr "Raid"
+
+#: scripts/world/farm_board.gd
+msgid "Ночью у копилки %s · 7 с · вражда"
+msgstr "At %s’s bank at night · 7 s · feud"
+
+#: scripts/world/farm_board.gd
+msgid "Пока тебя нет, двор работает. Ночью возможен один налёт до 3 рыбок. Поставь сторожа или проведи луч через датчик «ЧУЖОЙ»."
+msgstr "Your farm keeps working while you’re away. One raid per night can cost up to 3 fish. Hire a guard or send a beam through a STRANGER sensor."
+
+#: scripts/world/farm_board.gd
+msgid "Последний налёт · день %d · %s забрал из копилки %d."
+msgstr "Last raid · day %d · %s took %d from your bank."
+
+#: scripts/world/farm_board.gd
+msgid "Участники оставляют двор в игре после выхода. Ночью соседи могут начать вражду и забрать до 3 рыбок из копилки."
+msgstr "Fair farms stay in play offline. Neighbors may start a feud at night and take up to 3 fish from your bank."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Для двух дворов нет свободного места над землёй."
+msgstr "There’s no room above ground for two farms."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Для налёта дождись ночи."
+msgstr "Wait until night to raid."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Копилку охраняет сторож."
+msgstr "A guard is watching the bank."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Налёт сорвался."
+msgstr "Raid interrupted."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Налёт удался! В твоей копилке +%d."
+msgstr "Raid successful! +%d in your bank."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Налёт! Оставайся у копилки 7 секунд."
+msgstr "Raiding! Stay by the bank for 7 seconds."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Нужна своя копилка со свободным местом."
+msgstr "You need room in a bank of your own."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Подойди к чужой копилке на три клетки."
+msgstr "Move within three tiles of their bank."
+
+#: scripts/ui/scheme_book.gd
+msgid "Охрана двора"
+msgstr "Farm guard"
+
+#: scripts/ui/scheme_book.gd
+msgid "Свет зажигает заряд, когда к двору подходит чужой игрок."
+msgstr "Light ignites a charge when a stranger approaches your farm."
+
+#: scripts/ui/scheme_book.gd
+msgid "Направь огонёк на датчик. На ночь положи в огонёк уголь."
+msgstr "Aim the ember at the sensor. Add coal for the night."
+
+#: scripts/ui/scheme_book.gd
+msgid "Выбери «ЧУЖОЙ». В сети датчик видит чужих в радиусе 8 клеток. Друзей хозяйства пропускает."
+msgstr "Select STRANGER. In multiplayer it detects strangers within 8 tiles. Farm friends pass freely."
+
+#: scripts/ui/scheme_book.gd
+msgid "Проверь свет лампой. Затем поставь динамит или атомную бомбу на пути луча."
+msgstr "Test with a lamp. Then put dynamite or an atom bomb in the beam."
+
+#: scripts/ui/scheme_book.gd
+msgid "Фитиль загорается один раз при включении света. У чужих домов взрывы запрещены."
+msgstr "The fuse ignites once when the beam turns on. Blasts are blocked near other homes."

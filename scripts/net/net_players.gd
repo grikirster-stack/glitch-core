@@ -108,7 +108,6 @@ func _begin() -> void:
 	if _active:
 		return
 	_active = true
-	Game.fair = Game.NeighborFair.new()
 	_frame = 0
 	_st.clear()
 	_buf.clear()
@@ -336,7 +335,7 @@ func _remove(id: int) -> void:
 	# Ушёл с могилкой в лапах (перенос, Graves) — она встаёт там, где он был.
 	if Net.is_host():
 		World.grave_drop(p.grave_nick(), p.global_position)
-		Game.fair.depart(p)
+		Game.fair.disconnect_hero(p)
 	Game.players.erase(p)
 	Game.player_left.emit(p)
 	p.get_parent().remove_child(p)

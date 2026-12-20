@@ -190,6 +190,8 @@ static func build(hero) -> Dictionary:
 	if Game.fair.available() and WormPets.is_local(hero):
 		var fair: Dictionary = Game.fair.view(hero)
 		out["rivalry_enabled"] = not fair.is_empty()
+		if fair.is_empty() and Net.is_online():
+			sections.push_front({"title": Tr.s("ЯРМАРКА"), "note": "", "rows": [_info(Tr.s("Участники оставляют двор в игре после выхода. Ночью соседи могут начать вражду и забрать до 3 рыбок из копилки."))]})
 		if not fair.is_empty():
 			var ranks: Array[Dictionary] = _fair_ranks(fair)
 			out["rivalry"] = ranks
@@ -375,6 +377,7 @@ static func _fair_ranks(me: Dictionary) -> Array[Dictionary]:
 			total += int(n)
 		var score: int = roundi(float(total) / float(maxi(1, history.size())))
 		entries.append({"name": nick, "id": id, "score": score, "self": own, "busy": row["busy"],
+				"away": row["away"], "bank": row["bank"],
 				"last_focus": row["last_focus"], "count": history.size(), "last": history.back() if not history.is_empty() else 0})
 	var sorted: Array[Dictionary] = FarmRivalry.ranked(entries)
 	for row in sorted:
@@ -396,6 +399,8 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 	var status: String = Tr.s("Сегодня") if me["ready"] else Tr.s("Разминка до рассвета")
 	rows.append(_info(Tr.s("%s · %d очк. · рыбаки +%d, продавцы +%d, почта +%d, зарплаты −%d") %
 			[status, Fair.points(cash, me["focus"]), cash[0], cash[1], cash[2], cash[3]]))
+	if int(me.get("taken", 0)) > 0:
+		rows.append(_info(Tr.s("Последний налёт · день %d · %s забрал из копилки %d.") % [me["raid_day"], me["raider"], me["taken"]]))
 	var target: int = me["target"]
 	var phase: int = me["phase"]
 	var rival: String = ""
@@ -434,9 +439,22 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 			nick += Tr.s(" (бот, рыбак)")
 		elif id == Fair.MERCHANT:
 			nick += Tr.s(" (бот, торговля)")
-		rows.append(_info("%s · %s" % [nick, detail]))
-		if not r["self"] and not r["busy"] and phase == Fair.Phase.FREE and not me["invited"]:
+		elif r["away"]:
+			nick += Tr.s(" (нет в сети)")
+		var cell: Vector2i = Game.fair.sites.lots.get(id, r["bank"])
+		if cell.x >= 0:
+			var route := _row(-1, nick, detail, Mark.INFO, "", cell)
+			route["fresh"] = true
+			route["where"] = where_text(Game.local_player, cell)
+			rows.append(route)
+			if r["away"]:
+				rows.append(_action(Tr.s("Налёт"), Tr.s("Ночью у копилки %s · 7 с · вражда") % r["name"], Fair.Act.RAID, id))
+		else:
+			rows.append(_info("%s · %s" % [nick, detail]))
+		if not r["self"] and not r["away"] and not r["busy"] and phase == Fair.Phase.FREE and not me["invited"]:
 			rows.append(_action(Tr.s("Вызвать"), r["name"], Fair.Act.INVITE, id))
+	if Net.is_online():
+		rows.append(_info(Tr.s("Пока тебя нет, двор работает. Ночью возможен один налёт до 3 рыбок. Поставь сторожа или проведи луч через датчик «ЧУЖОЙ».")))
 	rows.append(_info(Tr.s("Рейтинг — среднее за последние три полные смены. Каждая рыбка даёт 3 очка, до 6 рыбок с каждого дела. Зарплата снимает 3 очка за рыбку. Собери 3 рыбки по выбранному делу при положительном счёте для бонуса +6.")))
 	return {"title": Tr.s("ЯРМАРКА"), "note": Tr.s("Флажки · %d") % me["flags"], "rows": rows}
 

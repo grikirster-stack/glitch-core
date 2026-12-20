@@ -1,4 +1,4 @@
-extends "res://tools/mp/scenarios/mp_players_base.gd"
+extends "res://tools/mp/scenarios/mp_coop_base.gd"
 
 const Fair = preload("res://scripts/world/neighbor_fair.gd")
 
@@ -42,6 +42,28 @@ func run_host() -> void:
 	await barrier("result")
 	await barrier("rematch")
 	ok("гость предложил реванш", Game.fair.command(player, Fair.Act.ACCEPT, other)["ok"])
+	var saved: Dictionary = Save.decode(Save.encode(Save.gather()))["game"]
+	ok("приватные книги отсутствуют в снимке клиента", not Save.gather_join()["game"].has("network_fair"))
+	Game.fair = Fair.new()
+	Game.fair.sites.restore(saved["fair_sites"])
+	Game.fair.restore(saved["network_fair"])
+	ok("пара и флажок загружены из файла мира", Game.fair.view(guest).get("id") == other
+			and Game.fair.view(guest).get("flags") == 1 and Game.fair.view(player).get("phase") == Fair.Phase.READY
+			and Game.fair.sites.lots.size() == 2)
+	Game.fair.disconnect_hero(guest)
+	Game.day_number += 1
+	Game.fair.dawn(Game.day_number)
+	Game.fair.record(uid, "stall", 5)
+	Game.day_number += 1
+	Game.fair.dawn(Game.day_number)
+	ok("смена без хозяина засчитана, пара не распалась", Game.fair.view(guest).get("wins") == 1
+			and Game.fair.view(player).get("losses") == 1 and Game.fair.runs_shop(uid))
+	Game.fair.reconnect(guest)
+	ok("снова тот же двор", Game.fair.view(guest).get("id") == other and not Game.fair.runs_shop(uid))
+	await barrier("back")
+	await barrier("read_score")
+	Game.fair.command(player, Fair.Act.PEACE, other)
+	await _alarm_and_raid(guest, other)
 	await barrier("leave")
 	await barrier("done")
 	ok("выход гостя снимает вражду", Game.fair.view(player)["phase"] == Fair.Phase.FREE
@@ -49,15 +71,108 @@ func run_host() -> void:
 	finish()
 
 
+func _alarm_and_raid(guest: Player, other: int) -> void:
+	var uid: int = WormPets.uid_of(guest)
+	var own: int = WormPets.uid_of(player)
+	var c := flat_cell()
+	for entry in [["Pail", c], ["Pail", c + Vector2i.RIGHT], ["Guard", c + Vector2i.LEFT]]:
+		MachineBase.place_machine(entry[0], entry[1])
+	var bank: FishPail = World.machines[c]
+	bank.stamp(guest)
+	bank.put(9)
+	var dest: FishPail = World.machines[c + Vector2i.RIGHT]
+	dest.stamp(player)
+	var guard: WorkGuard = World.machines[c + Vector2i.LEFT]
+	guard.stamp(guest)
+	Workers.forget_places()
+	player.global_position = bank.global_position
+	Game.time_of_day = 0.3
+	ok("у хозяина на глазах напасть нельзя", not Game.fair.command(player, Fair.Act.RAID, other)["ok"])
+	await barrier("check")
+	ok("гость отключился, его двор остался", await wait_until(func() -> bool:
+		return hero_of(0) == null and Game.fair.runs_shop(uid), 20.0))
+	ok("днём нападать нельзя", not Game.fair.command(player, Fair.Act.RAID, other)["ok"])
+	Game.time_of_day = Balance.NIGHT_START + 0.01
+	guard.worker = 1
+	guard._settle()
+	guard.paid_day = Game.day_number
+	ok("дежурный сторож отогнал вора", not Game.fair.command(player, Fair.Act.RAID, other)["ok"])
+	guard.worker = 0
+	ok("вор подошёл", Game.fair.command(player, Fair.Act.RAID, other)["ok"])
+	player.global_position += Vector2(6 * World.TILE, 0)
+	Game.fair.tick(8.0)
+	ok("ушёл от копилки — деньги остались", bank.fish == 9 and dest.fish == 0)
+	player.global_position = bank.global_position
+	ok("ночной налёт на двор без хозяина", Game.fair.command(player, Fair.Act.RAID, other)["ok"])
+	Game.fair.tick(7.1)
+	ok("деньги переведены один раз, вражда началась", bank.fish == 6 and dest.fish == 3
+			and Game.fair.view(player)["phase"] == Fair.Phase.READY and not Game.fair.command(player, Fair.Act.RAID, other)["ok"])
+	# Отдельная площадка над полем. У копилки могут быть дома с запретом взрыва.
+	var base := Vector2i(12, 12)
+	while base.x < World.W - 12 and Blast.refusal_pack(base + Vector2i(4, -1), Balance.BOMB_RADIUS + 1, uid) != "":
+		base.x += 8
+	for x in range(base.x - 2, base.x + 7):
+		World.set_tile(x, base.y + 3, IDs.T.PLANKS)
+	player.global_position = World.cell_to_world(base + Vector2i(2, 2))
+	NetLapse.friends[uid] = [own]
+	var sensors: Array = []
+	var charges: Array = []
+	for kind in ["Dynamite", "AtomBomb"]:
+		MachineBase.place_machine("Ember", base)
+		World.machines[base].add_coal(4)
+		MachineBase.place_machine("Sensor", base + Vector2i.RIGHT)
+		var sensor: BeamSensor = World.machines[base + Vector2i.RIGHT]
+		sensors.append(sensor)
+		sensor.placed_by = uid
+		sensor.dir = BeamSensor.MODE_STRANGER
+		ok("свой игрок не открывает луч", not sensor.triggered_now())
+		var probe := BeamSensor.new()
+		probe.apply_net_state(sensor.net_state())
+		ok("пятый режим передаётся по сети", probe.dir == BeamSensor.MODE_STRANGER)
+		probe.free()
+		MachineBase.place_machine(kind, base + Vector2i(4, 0))
+		var charge: Dynamite = World.machines[base + Vector2i(4, 0)]
+		charge.placed_by = uid
+		ok("взрыв в разрешённом месте", Blast.refusal_pack(charge.cell, charge.radius(), uid).is_empty())
+		charges.append(charge)
+		base.y -= 2
+	await wait_until(func() -> bool: return charges[0].lit(), 0.4)
+	ok("друг не зажёг заряды", charges[0].lights == 0 and charges[1].lights == 0)
+	NetLapse.friends.erase(uid)
+	ok("условие чужого игрока включилось", sensors[0].triggered_now() and sensors[1].triggered_now(), str([own, uid, player.global_position, sensors[1].global_position]))
+	ok("оба фитиля зажёг луч от датчика чужого игрока", await wait_until(func() -> bool:
+		return charges[0].lit() and charges[1].lit(), 1.8), str([base, player.global_position, sensors[0].on, sensors[0]._passed, charges[0].beam_on, charges[1].beam_on, sensors[1].on]))
+	for charge in charges:
+		charge.snuff()
+	await wait_until(func() -> bool: return charges[0].lit(), 0.35)
+	ok("постоянный свет повторно не поджигает", charges[0].lights == 1 and charges[1].lights == 1)
+	var state: Dictionary = Game.fair.save_state()
+	var sites: Dictionary = Game.fair.sites.lots
+	Game.fair = Fair.new()
+	Game.fair.sites.restore(sites)
+	Game.fair.restore(state)
+	player.global_position = bank.global_position
+	ok("после загрузки сохраняется лимит налётов", Game.fair.runs_shop(uid) and not Game.fair.command(player, Fair.Act.RAID, other)["ok"])
+	relaunch(0)
+	ok("вернулся тот же игрок", await wait_players(2, 45.0) and await wait_proxies(1, 10.0))
+	ok("хост снова видит хозяина", not Game.fair.runs_shop(uid))
+
+
 func _seen(key: String, value: int) -> bool:
 	return await wait_until(func() -> bool: return Game.fair.view(player).get(key, -1) == value, 8.0)
 
 
 func run_client(_i: int) -> void:
+	if is_rejoin():
+		await _return_to_farm()
+		return
 	await barrier("in")
 	ok("гость до входа не видит таблицу", Game.fair.view(player).is_empty())
 	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.JOIN})
 	ok("гость получил двор", await _seen("id", 4))
+	ok("у гостя появились оба двора с копилками", await wait_until(func() -> bool:
+		var lots: Dictionary = Game.fair.sites.lots
+		return lots.size() == 2 and World.machines.get(lots[1]) is FishPail and World.machines.get(lots[2]) is FishPail, 4.0))
 	ok("два соперника и два бота на доске", FarmBoard.build(player).get("rivalry", []).size() == 4)
 	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.TRADE})
 	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.TRADE})
@@ -79,7 +194,18 @@ func run_client(_i: int) -> void:
 	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.INVITE, "target": 3})
 	ok("реванш отправлен", await _seen("phase", Fair.Phase.SENT))
 	await barrier("rematch")
+	await barrier("back")
+	ok("после возвращения видны раунд и место", await _seen("phase", Fair.Phase.PLAY) and await _seen("wins", 1)
+			and Game.fair.sites.lots.size() == 2)
+	await barrier("read_score")
+	await barrier("check")
+	finish()
+
+
+func _return_to_farm() -> void:
 	await barrier("leave")
+	ok("новое соединение сохранило двор и флажок", await _seen("id", 4) and await _seen("flags", 1) and Game.fair.sites.lots.size() == 2)
+	ok("хозяин увидел результат налёта", await _seen("taken", 3))
 	ok("хост подтвердил", await _seen("phase", Fair.Phase.READY))
 	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.LEAVE})
 	ok("после выхода таблица очищена", await wait_until(func() -> bool: return Game.fair.view(player).is_empty(), 8.0))

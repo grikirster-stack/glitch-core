@@ -577,6 +577,9 @@ func chests(boxes: bool = false) -> Array:
 	# Сундук соседа по миру месту не свой (Chest.neighbour): он закрыт — добычу из него потом не
 	# забрать, а припасы из него не берутся. Хозяйство у самой таблички работает со своими сундуками.
 	all = all.filter(func(m) -> bool: return (m as Chest).neighbour() == null)
+	if not Game.fair.sites.lots.is_empty():
+		var own_bot: int = Game.fair.sites.bot_id(owner_uid)
+		all = all.filter(func(m) -> bool: return Game.fair.sites.bot_id(m.owner_uid) == own_bot)
 	if not NetLapse.gone(owner_uid):
 		return all   # одиночная, своя игра по сети, хозяин в мире: как было
 	var out: Array = []

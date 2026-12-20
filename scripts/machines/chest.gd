@@ -279,6 +279,10 @@ func net_cmd(p, act: int, arg: int) -> String:
 ## от машин. Тому, кто поставил постройку, об отказе говорится один раз. Класть в такой сундук
 ## можно всем.
 func gives_to(taker) -> bool:
+	var owner_bot: int = Game.fair.sites.bot_id(owner_uid)
+	var buyer: int = Game.fair.sites.bot_id(NetLapse.owner_of(taker))
+	if owner_bot != 0 or buyer != 0:
+		return owner_bot == buyer
 	# Сундук соседа по миру отдаёт только машинам его же построек: иначе замок обходился бы
 	# раздатчиком, тележкой или заводным котиком у его сундука.
 	var post: KeeperPost = neighbour()

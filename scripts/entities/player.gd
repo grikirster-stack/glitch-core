@@ -6201,6 +6201,9 @@ func _do_mining(cell: Vector2i, dt: float) -> void:
 
 
 func _break_tile(cell: Vector2i) -> void:
+	if Game.fair.sites.site_at(cell) != 0:
+		_notify("Здесь хозяйство соседа по ярмарке.", Color(1.0, 0.85, 0.6))
+		return
 	# Дно и стенки держат воду. Клетки над поверхностью остаются общими.
 	if Net.is_host() or NetLapse.forced:
 		for side in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]:
@@ -6307,7 +6310,7 @@ func _cell_hits_hero(cell: Vector2i) -> bool:
 
 
 func _protected_pond(cell: Vector2i) -> bool:
-	if not Net.is_host() and not NetLapse.forced:
+	if not Net.is_host() and not NetLapse.forced and Game.fair.sites.site_at(cell) == 0:
 		return false
 	var pond: Dictionary = Fishery.body_at(cell)
 	if not NetLapse.pond_locked(pond, WormPets.uid_of(self)):
@@ -6317,6 +6320,10 @@ func _protected_pond(cell: Vector2i) -> bool:
 
 
 func _do_place(cell: Vector2i, fresh: bool = true) -> void:
+	if Game.fair.sites.site_at(cell) != 0:
+		if fresh:
+			_notify("Здесь хозяйство соседа по ярмарке.", Color(1.0, 0.85, 0.6))
+		return
 	# ПКМ по поворотной постройке (конвейер, манипулятор, блоки луча) — повернуть.
 	# Удержание не крутит по кругу: один поворот на одно нажатие.
 	var turnable: MachineBase = World.machines.get(cell)

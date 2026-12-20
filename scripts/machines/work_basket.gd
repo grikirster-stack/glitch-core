@@ -41,6 +41,8 @@ func setup_word() -> String:
 	for pl in World.plants:
 		if not is_instance_valid(pl):
 			continue
+		if Game.fair.sites.orchard_at(pl) != Game.fair.sites.bot_id(owner_uid):
+			continue
 		var dc: Vector2i = World.world_to_cell(pl.global_position) - cell
 		if absi(dc.x) <= Balance.BASKET_REACH and absi(dc.y) <= Balance.BASKET_REACH:
 			return ""
@@ -61,6 +63,8 @@ func _ripe_plant() -> int:
 			continue
 		var pl = World.plants[i]
 		if not is_instance_valid(pl) or not bool(pl.call("grown")):
+			continue
+		if Game.fair.sites.orchard_at(pl) != Game.fair.sites.bot_id(owner_uid):
 			continue
 		var dc: Vector2i = World.world_to_cell(pl.global_position) - cell
 		if absi(dc.x) > Balance.BASKET_REACH or absi(dc.y) > Balance.BASKET_REACH:
@@ -89,6 +93,8 @@ func paper_wait() -> float:
 			continue
 		var pl = World.plants[i]
 		if not is_instance_valid(pl) or not bool(pl.alive):
+			continue
+		if Game.fair.sites.orchard_at(pl) != Game.fair.sites.bot_id(owner_uid):
 			continue
 		var info: Dictionary = Game._plant_info(i)
 		if int(info["max"]) <= 0:

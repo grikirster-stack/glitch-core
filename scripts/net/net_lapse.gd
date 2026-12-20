@@ -173,7 +173,7 @@ static func owner_of(m) -> int:
 ## сроку (у общего хозяина нет). Брать из такого сундука может только хозяин — и при нём, и без
 ## него (Ф1, #984): may_take. Ничьи сундуки — мира, соседа, лагеря, ставшие общими — без замка.
 static func guarded(m) -> bool:
-	return active() and is_instance_valid(m) and m is Chest and owner_of(m) > 0
+	return is_instance_valid(m) and m is Chest and owner_of(m) > 0 and (active() or Game.fair.sites.bot_id(owner_of(m)) != 0)
 
 
 ## Может ли игрок uid брать из хозяйства игрока owner: сундук, его вещи, его постройки рядом. Сам
@@ -241,9 +241,11 @@ static func cargo_barred(from, to) -> bool:
 ## Зарыбленный пруд на любом хосте доступен хозяину и его друзьям.
 ## Ничейные водоёмы и дикие озёра открыты всем.
 static func pond_locked(body: Dictionary, fisher: int) -> bool:
+	var owner: int = Fishery.owner_of(body)
+	if Game.fair.sites.bot_id(owner) != 0:
+		return owner != fisher
 	if not forced and not Net.is_host():
 		return false
-	var owner: int = Fishery.owner_of(body)
 	return owner > 0 and not may_take(owner, fisher)
 
 
@@ -796,6 +798,8 @@ static func sweep() -> int:
 	var now: int = Away.now()
 	var n: int = 0
 	for uid in owners:
+		if Game.fair.sites.bot_id(int(uid)) != 0:
+			continue
 		if online(int(uid)):
 			touch(int(uid))
 			continue

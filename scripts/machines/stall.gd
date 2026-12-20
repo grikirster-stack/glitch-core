@@ -256,7 +256,8 @@ func seller_active() -> bool:
 ## Может ли прилавок работать, пока хозяин далеко: хозяин в игре, а за прилавком продавец —
 ## или у хозяина есть работник, который придёт сюда сам, когда появится покупатель.
 func _seller_ready() -> bool:
-	return _owner_hero() != null and (seller_active() or Workers.pool_ready(seller))
+	return (_owner_hero() != null or Game.fair.sites.bot_id(owner_uid) != 0 or Game.fair.runs_shop(owner_uid)) \
+			and (seller_active() or Workers.pool_ready(seller))
 
 
 ## Работает один прилавок хозяина: тот, что поставлен первым (Farm помнит его клетку).
@@ -708,7 +709,7 @@ func can_serve(hero) -> Dictionary:
 func interact(p) -> void:
 	if not Net.is_authority() or p == null or not is_instance_valid(p) or not p.has_method("tell"):
 		return
-	if why != Why.SPARE and why != Why.NOBODY:
+	if Game.fair.sites.bot_id(owner_uid) == 0 and why != Why.SPARE and why != Why.NOBODY:
 		var c: Dictionary = can_serve(p)
 		if not c.is_empty():
 			p.inv.remove_id(int(c["id"]), int(c["n"]))

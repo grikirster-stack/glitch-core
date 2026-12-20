@@ -2,7 +2,7 @@ extends RefCounted
 
 ## Участник известен соседям по номеру двора. Ни uid, ни содержимое кошелька
 ## не уходят в таблицу. Менять хозяйство и закрывать смены может только хост.
-enum Act { JOIN = 1, LEAVE, FOCUS, INVITE, ACCEPT, PEACE, TRADE }
+enum Act { JOIN = 1, LEAVE, FOCUS, INVITE, ACCEPT, PEACE, TRADE, RAID }
 enum Phase { FREE, SENT, OFFER, READY, PLAY }
 enum Result { NONE, WON, LOST, DRAW, PEACE }
 const LANES := ["fish", "stall", "mail", "pay"]
@@ -21,9 +21,15 @@ var _traded: Dictionary = {}
 var _invited: Dictionary = {}
 var _dirty: bool = false
 var _remote: Dictionary = {}
-var _stock: float = 8.0
-var _apples: int = 1
-var _shipment: int = 0
+const Sites = preload("res://scripts/world/fair_yards.gd")
+var sites: Sites = Sites.new()
+var _absent: Dictionary = {}  # номера дворов. Отсутствие не означает отказ от участия.
+var _resend: int = 0
+const RAID_SECONDS := 7.0
+const RAID_RANGE := 3
+const RAID_MAX := 3
+var _raiding: Dictionary = {}  # uid → незавершённый налёт, прерывается при уходе
+var _raided: Dictionary = {}  # участвовал в успешном налёте с любой стороны, до рассвета
 
 
 func available() -> bool:
@@ -33,7 +39,8 @@ func available() -> bool:
 static func _yard(id: int, nick: String, focus: int = 0) -> Dictionary:
 	return {"id": id, "nick": nick.left(16), "focus": focus, "next": focus, "ready": false,
 			"last_focus": 3, "cash": [0, 0, 0, 0], "history": [], "phase": Phase.FREE, "target": 0,
-			"rounds": 0, "wins": 0, "losses": 0, "result": Result.NONE, "flags": 0}
+			"rounds": 0, "wins": 0, "losses": 0, "result": Result.NONE, "flags": 0,
+			"raider": "", "taken": 0, "raid_day": 0}
 
 
 ## Прибыль, по шесть рыбок выручки на направление. Специализацию
@@ -48,35 +55,64 @@ static func points(cash: Array, focus: int) -> int:
 
 
 func record(uid: int, lane: String, amount: int) -> void:
-	if amount <= 0 or not _members.has(uid) or not Net.is_authority() or not available():
+	if amount <= 0 or _members.is_empty() or not Net.is_authority() or not available():
+		return
+	var id: int = _members.get(uid, Sites.bot_id(uid))
+	if id == 0:
 		return
 	var i: int = LANES.find(lane)
 	if i < 0:
 		return
-	var cash: Array = _yards[_members[uid]]["cash"]
+	var cash: Array = _yards[id]["cash"]
 	cash[i] = mini(9999, int(cash[i]) + amount)
 	_dirty = true
+
+
+func runs_shop(uid: int) -> bool:
+	return _members.has(uid) and _absent.has(_members[uid])
 
 
 func _join(hero, uid: int) -> void:
 	if _members.is_empty():
 		_yards[ANGLER] = _yard(ANGLER, "")
 		_yards[MERCHANT] = _yard(MERCHANT, "", 1)
-		_stock = 8.0
-		_apples = 1
-		_shipment = 0
 		_day = Game.day_number
 	_members[uid] = _next_id
 	_yards[_next_id] = _yard(_next_id, String(hero.nick))
 	_next_id += 1
 
 
+## Переподключение к тому же миру. Имя и номер сетевого соединения могут поменяться.
+func reconnect(hero) -> void:
+	var id: int = _members.get(WormPets.uid_of(hero), 0)
+	if id == 0:
+		return
+	_absent.erase(id)
+	_cancel_raids(id)
+	_yards[id]["nick"] = String(hero.nick).left(16)
+	_dirty = true
+	publish()
+
+
+func disconnect_hero(hero) -> void:
+	var id: int = _members.get(WormPets.uid_of(hero), 0)
+	if id == 0:
+		return
+	_cancel_raids(id)
+	_absent[id] = true
+	_dirty = true
+	publish()
+
+
+## Только явная кнопка выхода сбрасывает счёт и расторгает пару.
 func depart(hero) -> void:
 	var uid: int = WormPets.uid_of(hero)
 	if not _members.has(uid):
 		return
 	var id: int = _members[uid]
 	_end_pair(_yards[id], Result.PEACE)
+	_absent.erase(id)
+	_cancel_raids(id)
 	_yards.erase(id)
 	_members.erase(uid)
 	if _members.is_empty():
@@ -121,9 +157,13 @@ func command(hero, act: int, target: int = 0) -> Dictionary:
 		return denied
 	var uid: int = WormPets.uid_of(hero)
 	var id: int = _members.get(uid, 0)
+	if Sites.bot_id(uid) != 0 or _absent.has(id):
+		return denied
 	if act == Act.JOIN:
 		if id != 0 or _yards.size() >= MAX_YARDS:
 			return denied
+		if not sites.establish():
+			return {"ok": false, "text": Tr.word("Для двух дворов нет свободного места над землёй."), "chest": null}
 		_join(hero, uid)
 	elif id == 0:
 		return denied
@@ -146,7 +186,7 @@ func command(hero, act: int, target: int = 0) -> Dictionary:
 					return {"ok": false, "text": Tr.word("Нужны две пшеницы и место для яблока."), "chest": null}
 				_traded[uid] = true
 			Act.INVITE:
-				if phase != Phase.FREE or target == id or not _yards.has(target) or _invited.has(uid):
+				if phase != Phase.FREE or target == id or not _yards.has(target) or _invited.has(uid) or _absent.has(target):
 					return denied
 				var other: Dictionary = _yards[target]
 				if int(other["phase"]) != Phase.FREE:
@@ -169,9 +209,24 @@ func command(hero, act: int, target: int = 0) -> Dictionary:
 					other["phase"] = Phase.READY
 					_notify(target, Tr.word("Вызов принят! Первая смена вражды начнётся на рассвете."))
 				y["phase"] = Phase.READY
+			Act.RAID:
+				if _raiding.has(uid) or not _can_raid(uid, y, target):
+					return denied
+				if not Game.is_night():
+					return {"ok": false, "text": Tr.word("Для налёта дождись ночи."), "chest": null}
+				var bank: FishPail = _nearest(_members.find_key(target), hero)
+				if bank == null or not _in_range(hero, bank):
+					return {"ok": false, "text": Tr.word("Подойди к чужой копилке на три клетки."), "chest": null}
+				if _guarded(bank):
+					return {"ok": false, "text": Tr.word("Копилку охраняет сторож."), "chest": null}
+				if _nearest(uid, hero, true) == null:
+					return {"ok": false, "text": Tr.word("Нужна своя копилка со свободным местом."), "chest": null}
+				_raiding[uid] = {"hero": hero, "bank": bank, "target": target, "left": RAID_SECONDS}
+				return {"ok": true, "text": Tr.word("Налёт! Оставайся у копилки 7 секунд."), "chest": null}
 			Act.PEACE:
 				if phase == Phase.FREE or int(y["target"]) != target:
 					return denied
+				_cancel_raids(id)
 				_end_pair(y, Result.PEACE)
 			_:
 				return denied
@@ -180,47 +235,103 @@ func command(hero, act: int, target: int = 0) -> Dictionary:
 	return {"ok": true, "text": "", "chest": null}
 
 
+func has_members() -> bool:
+	return not _members.is_empty()
+
+
+func _cancel_raids(id: int) -> void:
+	for uid in _raiding.keys():
+		if _members.get(uid) == id or _raiding[uid]["target"] == id:
+			_raiding.erase(uid)
+
+
+func _can_raid(uid: int, y: Dictionary, target: int) -> bool:
+	if not Net.is_host() or not _absent.has(target) or _raided.has(uid) or _absent.has(y["id"]):
+		return false
+	var owner: int = _members.find_key(target)
+	if _raided.has(owner) or NetLapse.may_take(owner, uid):
+		return false
+	if y["phase"] == Phase.FREE:
+		return _yards[target]["phase"] == Phase.FREE and not _invited.has(uid)
+	return y["target"] == target
+
+
+static func _nearest(uid: int, hero, need_room: bool = false) -> FishPail:
+	var nearest: FishPail
+	var best: float = INF
+	for p in FishPail.of_owner(uid):
+		if p.owner_uid != uid or (need_room and p.room() <= 0):
+			continue
+		var dist: float = hero.global_position.distance_squared_to(p.global_position)
+		if dist < best:
+			best = dist
+			nearest = p
+	return nearest
+
+
+static func _guarded(bank: FishPail) -> bool:
+	for g in Workers.places():
+		if g is WorkGuard and g.owner_uid == bank.owner_uid and g.paid_day == Game.day_number and g.on_duty() \
+				and g.global_position.distance_to(bank.global_position) <= Balance.GUARD_RADIUS * World.TILE:
+			return true
+	return false
+
+
+static func _in_range(hero, bank: FishPail) -> bool:
+	return hero.global_position.distance_to(bank.global_position) <= RAID_RANGE * World.TILE
+
+
+## Схема у копилки действует как в остальном мире. Уход из радиуса
+## (в том числе после толчка волной) прерывает попытку до перевода денег.
+func tick(delta: float) -> void:
+	if _raiding.is_empty():
+		return
+	for uid in _raiding.keys():
+		var job: Dictionary = _raiding[uid]
+		var target: int = job["target"]
+		var h = job["hero"]
+		var bank = job["bank"]
+		var y: Dictionary = _yards[_members[uid]]
+		if not is_instance_valid(h) or h.dead or h.server_ghost or not available() or not Game.is_night() \
+				or not is_instance_valid(bank) or bank.is_queued_for_deletion() or not _in_range(h, bank) \
+				or _members.get(bank.owner_uid) != target or not _can_raid(uid, y, target):
+			_raiding.erase(uid)
+			_notify(y["id"], Tr.word("Налёт сорвался."))
+			continue
+		job["left"] -= delta
+		if job["left"] > 0.0:
+			continue
+		_raiding.erase(uid)
+		var dest: FishPail = _nearest(uid, h, true)
+		var reserve: int = maxi(3, bank.workers_near() * Balance.WORKER_PAY)
+		var amount: int = mini(RAID_MAX, bank.fish - reserve)
+		if dest == null or amount <= 0 or _guarded(bank):
+			_notify(y["id"], Tr.word("Налёт сорвался."))
+			continue
+		amount = mini(amount, dest.room())
+		if not bank.take(amount):
+			continue
+		dest.put(amount)
+		Farm.note(bank.owner_uid, "lost", amount)
+		_raided[uid] = true
+		_raided[bank.owner_uid] = true
+		var victim: Dictionary = _yards[target]
+		victim["taken"] = amount
+		victim["raider"] = y["nick"]
+		victim["raid_day"] = Game.day_number
+		if y["phase"] < Phase.READY:
+			_invited[uid] = true
+			_offer(y, target, Phase.READY)
+			_offer(victim, y["id"], Phase.READY)
+		_notify(y["id"], Tr.pack("Налёт удался! В твоей копилке +%d.", [amount]))
+		_dirty = true
+		publish()
+
+
 func _notify(id: int, message: String) -> void:
 	for hero in Game.players:
 		if is_instance_valid(hero) and int(_members.get(WormPets.uid_of(hero), 0)) == id:
 			hero.tell(message, Color(1.0, 0.84, 0.46))
-
-
-## Модель соседних дворов за полную смену. Снежок растит запас в пруду
-## на 12 рыб, кормит его яблоками своего сада. Ириска делит урожай
-## между прилавком и посылкой, которую оплатят через смену.
-func _neighbors(day: int) -> void:
-	var fishing: Dictionary = _yards[ANGLER]
-	var fed: bool = _stock < 8.5 and _apples > 0
-	if fed:
-		_apples -= 1
-	if day % 3 == 0:
-		_apples = mini(2, _apples + 1)
-	var caught: int = 0
-	var left: float = Balance.DAY_LENGTH * (Balance.NIGHT_START - Balance.NIGHT_END)
-	var trip: float = Fishery.worker_trip(_stock)
-	for tick in int(Balance.DAY_LENGTH / 2.0):
-		_stock += Fishery.growth(_stock, 12, 2.0) * (Balance.POND_FEED_K if fed else 1.0)
-		if left > 0.0:
-			trip -= 2.0
-			if trip <= 0.0 and _stock >= 2.0:
-				caught += 1
-				_stock -= 1.0
-				trip = Fishery.worker_trip(_stock)
-			left -= 2.0
-	fishing["cash"] = [caught, 0, 0, Balance.WORKER_PAY]
-	var shop: Dictionary = _yards[MERCHANT]
-	var harvest: int = 5 + day % 3
-	var sent: int = 2 if day % 2 == 0 else 0
-	var sold: int = 0
-	for order in Farm.PLANS[1]:
-		if harvest - sent < int(order):
-			break
-		harvest -= int(order)
-		sold += int(order)
-	shop["cash"] = [0, sold, _shipment, 2 * Balance.WORKER_PAY]
-	_shipment = Mail.payout(sent, 1.5) if sent > 0 else 0
-	shop["next"] = 2 if _shipment > 0 else 1
 
 
 ## Только в личном споре при равных очках работают встречные ставки.
@@ -266,21 +377,26 @@ func dawn(day: int, skipped: bool = false) -> void:
 		return
 	_traded.clear()
 	_invited.clear()
+	_raided.clear()
+	_raiding.clear()
 	var complete: bool = not skipped and day == _day + 1 and available()
 	_day = day
+	# Обслуживание реальных построек идёт и между турнирами.
+	sites.upkeep()
 	if _members.is_empty():
 		return
-	if complete and _yards[ANGLER]["ready"]:
-		_neighbors(day)
+	var finished := {}
 	for y in _yards.values():
-		if complete and y["ready"]:
+		var present: bool = available()
+		if complete and present and y["ready"]:
+			finished[y["id"]] = true
 			var history: Array = y["history"]
 			var score: int = points(y["cash"], y["focus"])
 			history.append(score)
 			y["last_focus"] = y["focus"] if score > 0 and int(y["cash"][y["focus"]]) >= 3 else 3
 			if history.size() > WINDOW:
 				history.pop_front()
-		y["ready"] = available()
+		y["ready"] = present
 		y["cash"] = [0, 0, 0, 0]
 		y["focus"] = y["next"]
 	# Результат сравнивается только после закрытия обеих книг.
@@ -298,13 +414,13 @@ func dawn(day: int, skipped: bool = false) -> void:
 				if target > MERCHANT:
 					_yards[target]["phase"] = Phase.PLAY
 			Phase.PLAY:
-				if complete and not y["history"].is_empty() and not _yards[target]["history"].is_empty():
+				if finished.has(id) and finished.has(target):
 					played[id] = true
 					played[target] = true
 					_round(y)
 	for id in _members.values():
 		var y: Dictionary = _yards[id]
-		if complete and not played.has(id) and not y["history"].is_empty():
+		if finished.has(id) and not played.has(id):
 			_notify(id, Tr.pack("Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства.", [y["history"].back()]))
 	_dirty = true
 	publish()
@@ -323,18 +439,26 @@ func view(hero) -> Dictionary:
 	me["invited"] = _invited.has(uid)
 	var rows: Array = []
 	for y in _yards.values():
-		rows.append({"id": y["id"], "nick": y["nick"], "history": y["history"].duplicate(),
-				"last_focus": y["last_focus"], "busy": int(y["phase"]) != Phase.FREE})
+		var raid: bool = _can_raid(uid, me, y["id"])
+		var bank: FishPail = _nearest(_members.find_key(y["id"]), hero) if raid else null
+		rows.append({"bank": bank.cell if bank != null else Vector2i(-1, -1), "id": y["id"], "nick": y["nick"], "history": y["history"].duplicate(),
+				"last_focus": y["last_focus"], "away": _absent.has(y["id"]), "busy": int(y["phase"]) != Phase.FREE})
 	me["rows"] = rows
 	return me
 
 
 func publish() -> void:
-	if not _dirty or not Net.is_host():
+	if not Net.is_host() or _members.is_empty():
 		return
+	# Снимок входа и приватная таблица идут по разным каналам.
+	# Повтор устраняет гонку при загрузке большого мира.
+	var now: int = Time.get_ticks_msec()
+	if not _dirty and now < _resend:
+		return
+	_resend = now + 8000
 	_dirty = false
 	for hero in Game.players:
-		if is_instance_valid(hero) and int(hero.net_role) == 1 and _members.has(WormPets.uid_of(hero)):
+		if is_instance_valid(hero) and int(hero.net_role) == 1 and _members.has(WormPets.uid_of(hero)) and not _absent.has(_members[WormPets.uid_of(hero)]):
 			Net.send(NetCodec.Msg.FAIR, NetCodec.encode_fair(view(hero)), int(hero.peer_id))
 
 
@@ -354,6 +478,10 @@ static func _valid(y: Variant) -> bool:
 		return false
 	if not y.get("ready") is bool or not _numbers(y.get("cash"), 4, 9999) or y["cash"].size() != 4:
 		return false
+	if not y.get("raider", "") is String or y.get("raider", "").length() > 16 \
+			or not y.get("taken", 0) is int or y.get("taken", 0) < 0 or y.get("taken", 0) > RAID_MAX \
+			or not y.get("raid_day", 0) is int:
+		return false
 	var limits := {"last_focus": 3, "focus": 2, "next": 2, "phase": Phase.PLAY, "target": 0xffffffff,
 			"rounds": WINDOW, "wins": 2, "losses": 2, "result": Result.PEACE, "flags": 9999}
 	for key in limits:
@@ -363,6 +491,9 @@ static func _valid(y: Variant) -> bool:
 
 
 func apply_view(data: Dictionary) -> void:
+	if data.has("sites"):
+		sites.restore(data["sites"])
+		return
 	if data.get("id") == 0:
 		_remote.clear()
 		return
@@ -373,47 +504,90 @@ func apply_view(data: Dictionary) -> void:
 	for row in data["rows"]:
 		if not row is Dictionary or not row.get("id") is int or not row.get("nick") is String \
 				or not row.get("last_focus") is int or row["last_focus"] < 0 or row["last_focus"] > 3 \
-				or not row.get("busy") is bool or not _numbers(row.get("history"), WINDOW, MAX_POINTS):
+				or not row.get("bank") is Vector2i or not row.get("away") is bool or not row.get("busy") is bool or not _numbers(row.get("history"), WINDOW, MAX_POINTS):
 			return
 	_remote = data
 
 
-## Одиночный мир хранит смену и ресурсы обоих соседей. Сетевой турнир
-## живёт только в сеансе. Выход не обновляет лимит обмена в том же дне.
+## Полные данные турнира остаются в файле мира хоста. В сетевой снимок
+## для входа попадают только адреса дворов. Отметки присутствия строятся заново.
 func save_state() -> Dictionary:
-	if Net.is_online() or (_members.is_empty() and _traded.is_empty() and _invited.is_empty()):
+	if not Net.is_authority() or (_members.is_empty() and _traded.is_empty() and _invited.is_empty() and _raided.is_empty()):
 		return {}
-	var data := {"traded": not _traded.is_empty(), "invited": not _invited.is_empty(), "day": _day}
-	if not _members.is_empty():
-		data["yards"] = _yards.values().duplicate(true)
-		data["stock"] = _stock
-		data["apples"] = _apples
-		data["shipment"] = _shipment
-	return data
+	return {"day": _day, "yards": _yards.values().duplicate(true), "members": _members.duplicate(),
+			"raided": _raided.keys(), "traded": _traded.keys(), "invited": _invited.keys(), "next": _next_id}
 
 
 func restore(raw: Variant) -> void:
-	if Net.is_online() or not raw is Dictionary or raw.get("day") != Game.day_number:
+	if not Net.is_authority() or not raw is Dictionary or raw.get("day") != Game.day_number:
 		return
-	_day = Game.day_number
-	if raw.get("traded") == true:
-		_traded[0] = true
-	if raw.get("invited") == true:
-		_invited[0] = true
-	var yards: Variant = raw.get("yards")
-	if not yards is Array or yards.size() != 3 or not raw.get("stock") is float \
-			or not raw.get("apples") is int or not raw.get("shipment") is int:
+	var yards: Variant = raw.get("yards", [])
+	var members: Variant = raw.get("members", {})
+	if not yards is Array or not members is Dictionary or yards.size() > MAX_YARDS:
 		return
-	for i in 3:
-		if not _valid(yards[i]) or (i < 2 and yards[i]["id"] != i + 1):
-			return
-	var me: Dictionary = yards[2]
-	if me["id"] <= MERCHANT or me["target"] > MERCHANT or (me["phase"] == Phase.FREE) != (me["target"] == 0):
-		return
+	var loaded := {}
 	for y in yards:
-		_yards[y["id"]] = y.duplicate(true)
-	_members[0] = me["id"]
-	_next_id = int(me["id"]) + 1
-	_stock = clampf(raw["stock"], 1.0, 12.0)
-	_apples = clampi(raw["apples"], 0, 2)
-	_shipment = clampi(raw["shipment"], 0, 3)
+		if not _valid(y) or loaded.has(y["id"]) or y["id"] >= 0xffffffff:
+			return
+		loaded[y["id"]] = y.duplicate(true)
+	# Первые одиночные файлы записывали ровно три двора в порядке 1, 2, игрок.
+	var legacy: bool = not raw.has("members") and not Net.is_online()
+	if legacy and yards.size() == 3:
+		members = {0: yards[2]["id"]}
+	if not loaded.is_empty() and (not loaded.has(ANGLER) or not loaded.has(MERCHANT) \
+			or members.is_empty() or loaded.size() != members.size() + 2):
+		return
+	var used := {}
+	var next: int = 3
+	for uid in members:
+		var id: Variant = members[uid]
+		if not uid is int or Sites.bot_id(uid) != 0 or not id is int or id <= MERCHANT or not loaded.has(id) or used.has(id):
+			return
+		if not Net.is_online() and uid != 0:
+			return
+		used[id] = true
+		next = maxi(next, int(id) + 1)
+	for id in loaded:
+		var y: Dictionary = loaded[id]
+		var target: int = y["target"]
+		if (y["phase"] == Phase.FREE) != (target == 0):
+			return
+		if target == 0:
+			continue
+		if id <= MERCHANT or id == target or not loaded.has(target):
+			return
+		if target > MERCHANT:
+			var other: Dictionary = loaded[target]
+			var expected: int = Phase.OFFER if y["phase"] == Phase.SENT else Phase.SENT if y["phase"] == Phase.OFFER else y["phase"]
+			if other["target"] != id or other["phase"] != expected or other["rounds"] != y["rounds"] \
+					or other["wins"] != y["losses"] or other["losses"] != y["wins"]:
+				return
+	_day = Game.day_number
+	_yards = loaded
+	_members = members.duplicate()
+	_next_id = clampi(raw["next"], next, 0xffffffff) if raw.get("next") is int else next
+	_traded = _flags(raw.get("traded"), legacy)
+	_invited = _flags(raw.get("invited"), legacy)
+	_raided = _flags(raw.get("raided"), false)
+	_raiding.clear()
+	_absent.clear()
+	if Net.is_host():
+		_absent = used
+		for h in Game.players:
+			if is_instance_valid(h) and not h.server_ghost:
+				var id: int = _members.get(WormPets.uid_of(h), 0)
+				if id != 0:
+					_absent.erase(id)
+					_yards[id]["nick"] = String(h.nick).left(16)
+	_dirty = true
+
+
+static func _flags(raw: Variant, legacy: bool) -> Dictionary:
+	var out := {}
+	if legacy and raw is bool and raw:
+		out[0] = true
+	elif raw is Array:
+		for uid in raw:
+			if uid is int:
+				out[uid] = true
+	return out

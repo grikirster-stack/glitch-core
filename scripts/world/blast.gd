@@ -147,6 +147,9 @@ static func refusal_pack(center: Vector2i, r: int, uid: int) -> String:
 	if Game.creative:
 		return ""
 	var reach: int = keep_out(r)
+	for site in Game.fair.sites.lots.values():
+		if Rect2i(site - Vector2i(12, 5), Vector2i(25, 10)).grow(reach).has_point(center):
+			return Tr.word("Рядом чужие постройки: здесь взрывать нельзя.")
 	for rect in World.protected_rects:
 		if (rect as Rect2i).grow(reach).has_point(center):
 			return Tr.word("Здесь взрывать нельзя: рядом дома котиков.")

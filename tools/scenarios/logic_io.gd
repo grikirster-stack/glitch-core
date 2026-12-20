@@ -151,6 +151,20 @@ func _box_mode(s: BeamSensor, c: Vector2i) -> void:
 	await wait(0.4)
 	ok("полный сундук через клетку от датчика не считается", not s.box_full() and not s.on)
 	remove_machine(far_c)
+	s.interact(player)
+	await wait(0.35)
+	ok("в одиночной игре датчик «ЧУЖОЙ» не пропускает свет", s.dir == BeamSensor.MODE_STRANGER and not s.on)
+	put_machine("Dynamite", c + Vector2i(5, 0), 0)
+	put_machine("AtomBomb", c + Vector2i(6, 0), 0)
+	var stored: Dictionary = SchemeCode.decode(SchemeCode.encode(GhostPlan.capture(c, "")))
+	var items := {}
+	for row in stored.get("cells", []):
+		items[row[2]] = row
+	ok("тетрадь и код схемы помнят оба заряда и режим датчика", items.has(IDs.I.DYNAMITE)
+			and items.has(IDs.I.ATOM_BOMB) and items.has(IDs.I.SENSOR) and items[IDs.I.SENSOR][3] == "ЧУЖОЙ"
+			and items[IDs.I.SENSOR][4] == BeamSensor.MODE_STRANGER)
+	remove_machine(c + Vector2i(5, 0))
+	remove_machine(c + Vector2i(6, 0))
 
 
 func _lamp() -> void:

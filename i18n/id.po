@@ -11978,9 +11978,6 @@ msgstr "Bunga dilepas: tanpa pemiliknya, dispenser melempar barang untuknya, buk
 msgid "выданное"
 msgstr "barang terakhir"
 
-#: scripts/machines/dynamite.gd
-msgid "[E] — поджечь фитиль: взрыв через %d с"
-msgstr "[E] — nyalakan sumbu: meledak dalam %d dtk"
 
 #: scripts/machines/dynamite.gd
 msgid "Фитиль горит! Отбеги: взрыв через %d с."
@@ -24773,3 +24770,104 @@ msgstr "Bazar · %d poin giliran ini. Lihat hasil dan tantangan di jurnal kebun.
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
 msgstr "Bazar berubah. Lihat jurnal."
+
+#: scripts/autoload/game.gd
+msgid "Это сад соседей по ярмарке."
+msgstr ""
+
+#: scripts/entities/player.gd
+msgid "Здесь хозяйство соседа по ярмарке."
+msgstr ""
+
+#: scripts/machines/beam_sensor.gd
+#: scripts/world/ghost_plan.gd
+msgid "ЧУЖОЙ"
+msgstr ""
+
+#: scripts/machines/beam_sensor.gd
+msgid "луч идёт при чужом игроке"
+msgstr ""
+
+#: scripts/machines/dynamite.gd
+msgid "[E] или луч — поджечь · взрыв через %d с"
+msgstr ""
+
+#: scripts/world/farm_board.gd
+msgid " (нет в сети)"
+msgstr ""
+
+#: scripts/world/farm_board.gd
+msgid "Налёт"
+msgstr ""
+
+#: scripts/world/farm_board.gd
+msgid "Ночью у копилки %s · 7 с · вражда"
+msgstr ""
+
+#: scripts/world/farm_board.gd
+msgid "Пока тебя нет, двор работает. Ночью возможен один налёт до 3 рыбок. Поставь сторожа или проведи луч через датчик «ЧУЖОЙ»."
+msgstr ""
+
+#: scripts/world/farm_board.gd
+msgid "Последний налёт · день %d · %s забрал из копилки %d."
+msgstr ""
+
+#: scripts/world/farm_board.gd
+msgid "Участники оставляют двор в игре после выхода. Ночью соседи могут начать вражду и забрать до 3 рыбок из копилки."
+msgstr ""
+
+#: scripts/world/neighbor_fair.gd
+msgid "Для двух дворов нет свободного места над землёй."
+msgstr ""
+
+#: scripts/world/neighbor_fair.gd
+msgid "Для налёта дождись ночи."
+msgstr ""
+
+#: scripts/world/neighbor_fair.gd
+msgid "Копилку охраняет сторож."
+msgstr ""
+
+#: scripts/world/neighbor_fair.gd
+msgid "Налёт сорвался."
+msgstr ""
+
+#: scripts/world/neighbor_fair.gd
+msgid "Налёт удался! В твоей копилке +%d."
+msgstr ""
+
+#: scripts/world/neighbor_fair.gd
+msgid "Налёт! Оставайся у копилки 7 секунд."
+msgstr ""
+
+#: scripts/world/neighbor_fair.gd
+msgid "Нужна своя копилка со свободным местом."
+msgstr ""
+
+#: scripts/world/neighbor_fair.gd
+msgid "Подойди к чужой копилке на три клетки."
+msgstr ""
+
+#: scripts/ui/scheme_book.gd
+msgid "Охрана двора"
+msgstr ""
+
+#: scripts/ui/scheme_book.gd
+msgid "Свет зажигает заряд, когда к двору подходит чужой игрок."
+msgstr ""
+
+#: scripts/ui/scheme_book.gd
+msgid "Направь огонёк на датчик. На ночь положи в огонёк уголь."
+msgstr ""
+
+#: scripts/ui/scheme_book.gd
+msgid "Выбери «ЧУЖОЙ». В сети датчик видит чужих в радиусе 8 клеток. Друзей хозяйства пропускает."
+msgstr ""
+
+#: scripts/ui/scheme_book.gd
+msgid "Проверь свет лампой. Затем поставь динамит или атомную бомбу на пути луча."
+msgstr ""
+
+#: scripts/ui/scheme_book.gd
+msgid "Фитиль загорается один раз при включении света. У чужих домов взрывы запрещены."
+msgstr ""

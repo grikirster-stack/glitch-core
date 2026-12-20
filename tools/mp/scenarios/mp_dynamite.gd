@@ -220,7 +220,7 @@ func _boris(plan: Dictionary) -> void:
 	_empty_paw()
 	aim(first.global_position)
 	await wait(0.5)
-	ok("c1: у динамита плашка зовёт поджечь фитиль", await wait_until(_hint_starts.bind("[E] — поджечь фитиль: взрыв через 3 с"), WAIT),
+	ok("c1: у динамита плашка зовёт поджечь фитиль", await wait_until(_hint_starts.bind("[E] или луч — поджечь · взрыв через 3 с"), WAIT),
 			"«%s»" % UI.hud.hint_text)
 	var hp0: float = player.hp
 	await _press_e()

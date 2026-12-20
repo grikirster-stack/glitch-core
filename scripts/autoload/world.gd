@@ -8203,6 +8203,8 @@ func bed_near(p: Vector2, reach: float) -> Node:
 
 ## Клетка — фундамент Мурграда (не копается).
 func is_protected(c: Vector2i) -> bool:
+	if Game.fair.sites.site_at(c) != 0:
+		return true
 	for r in protected_rects:
 		if r.has_point(c):
 			return true

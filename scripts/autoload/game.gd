@@ -308,6 +308,7 @@ func _process(delta: float) -> void:
 	_tick_flora(delta)
 	# Хроника мира: кто пробыл в мире полминуты — гость этой смены.
 	Chronicle.tick(delta)
+	fair.tick(delta)
 	# Рыба в озёрах растёт сама (Fishery): раз в две секунды.
 	_waters_t += delta
 	if _waters_t >= 2.0:
@@ -1998,6 +1999,8 @@ func plant_pick(p, i: int) -> String:
 	var plant = World.plants[i]
 	if not is_instance_valid(plant):
 		return ""
+	if fair.sites.orchard_at(plant) != 0:
+		return Tr.s("Это сад соседей по ярмарке.")
 	# Белка на ели Ёлочного леса (#1245): шишка в лапе — угостить её; без шишки ель трясут.
 	if bool(plant.call("has_squirrel")):
 		var sel: ItemStack = p.inv.selected_stack()
@@ -2106,6 +2109,8 @@ func chop_plant(p, i: int) -> String:
 	var plant = World.plants[i]
 	if not is_instance_valid(plant) or not bool(plant.alive):
 		return ""
+	if fair.sites.orchard_at(plant) != 0:
+		return Tr.s("Это сад соседей по ярмарке.")
 	if bool(plant.get("no_chop")):
 		# Лианы к звездочёту, в нору разведчика и дорога в спрятанный Мурград.
 		return tr("%s держит лиану — рубить нельзя.") % tr(String(plant.call("plant_name")))
@@ -2160,7 +2165,7 @@ func chop_plant(p, i: int) -> String:
 ## гнездо. Куст, колоски и росток с брёвнами 0 — не дерево.
 func plant_fellable(i: int) -> bool:
 	var plant = World.plants[i] if i >= 0 and i < World.plants.size() else null
-	if plant == null or not is_instance_valid(plant) or not bool(plant.alive) or bool(plant.get("no_chop")):
+	if plant == null or not is_instance_valid(plant) or not bool(plant.alive) or bool(plant.get("no_chop")) or fair.sites.orchard_at(plant) != 0:
 		return false
 	var info: Dictionary = _plant_info(i)
 	return int(info.get("logs", 0)) > 0 and not bool(info.get("fixed", false))
@@ -3523,10 +3528,12 @@ func save_state() -> Dictionary:
 	d["muro_seen"] = muro_seen.duplicate()
 	d["workers_waiting"] = workers_waiting.duplicate(true)
 	d["farm"] = farm.duplicate(true)
+	if not fair.sites.lots.is_empty():
+		d["fair_sites"] = fair.sites.lots.duplicate()
+	var competition: Dictionary = fair.save_state()
+	if not competition.is_empty():
+		d["network_fair" if Net.is_host() else "neighbor_fair"] = competition
 	if not Net.is_online():
-		var competition: Dictionary = fair.save_state()
-		if not competition.is_empty():
-			d["neighbor_fair"] = competition
 		if rivalry_enabled:
 			d["rivalry_pond_enabled"] = true
 		var trial: Dictionary = rivalry.save_state()
@@ -3625,8 +3632,8 @@ func load_state(d: Dictionary) -> void:
 	rivalry_enabled = local_world and enrolled is bool and bool(enrolled)
 	rivalry = FarmRivalry.restore(trial, day_number, rivalry_active())
 	fair = NeighborFair.new()
-	if local_world:
-		fair.restore(d.get("neighbor_fair"))
+	fair.sites.restore(d.get("fair_sites"))
+	fair.restore(d.get("neighbor_fair" if local_world else "network_fair"))
 	yard_truce = YardTruce.new()
 	if local_world:
 		yard_truce.load_state(d.get("yard_truce_trial"))
