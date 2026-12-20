@@ -10327,6 +10327,10 @@ msgid "Заряд стоит: E — поджечь фитиль, потом от
 msgstr "La carga está puesta: E prende la mecha; luego aléjate."
 
 #: scripts/entities/player.gd
+msgid "Заряд стоит: подойди к нему — E подожжёт фитиль, потом отбеги."
+msgstr "La carga está puesta: acércate a ella — E prende la mecha; luego aléjate."
+
+#: scripts/entities/player.gd
 msgid "Зелье кончилось в лаве — всплывай! Пока ты в ней, она не жжётся."
 msgstr "La poción se acabó en la lava: ¡sube nadando! Mientras estás dentro, no quema."
 

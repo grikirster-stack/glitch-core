@@ -10319,6 +10319,10 @@ msgid "Заряд стоит: E — поджечь фитиль, потом от
 msgstr "Bahan peledak terpasang: E menyalakan sumbu, lalu menjauhlah."
 
 #: scripts/entities/player.gd
+msgid "Заряд стоит: подойди к нему — E подожжёт фитиль, потом отбеги."
+msgstr "Bahan peledak terpasang: dekati dulu — E menyalakan sumbu, lalu menjauhlah."
+
+#: scripts/entities/player.gd
 msgid "Зелье кончилось в лаве — всплывай! Пока ты в ней, она не жжётся."
 msgstr "Ramuan habis di dalam lava — berenang ke atas! Selama kamu di dalamnya, lava tak membakar."
 
