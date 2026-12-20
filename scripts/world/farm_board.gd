@@ -405,6 +405,14 @@ static func _action(title: String, text: String, act: int, target: int = 0) -> D
 	return row
 
 
+static func _fair_payouts(plan: Array, focus: Array) -> String:
+	var payouts: PackedStringArray = []
+	for i in 3:
+		if int(plan[i]) > 0:
+			payouts.append("%s +%d" % [focus[i], plan[i]])
+	return ", ".join(payouts)
+
+
 static func _fair_rank_hint(me: Dictionary, ranks: Array[Dictionary], focus: Array) -> String:
 	var history: Array = me["history"]
 	var standing: int = Fair.rating(history)
@@ -420,17 +428,37 @@ static func _fair_rank_hint(me: Dictionary, ranks: Array[Dictionary], focus: Arr
 	var plan: Array = Fair.catchup_plan(cash, lane, Fair.shift_goal(history, ahead))
 	if plan.is_empty():
 		return Tr.s("При этих зарплатах за смену не обогнать. Следующие смены тоже идут в зачёт.")
-	var payouts: PackedStringArray = []
-	for i in 3:
-		if int(plan[i]) > 0:
-			payouts.append("%s +%d" % [focus[i], plan[i]])
+	var payouts: String = _fair_payouts(plan, focus)
 	if payouts.is_empty():
 		var projected: int = Fair.rating(Fair.with_shift(history, Fair.points(cash, lane)))
 		return Tr.s("Сейчас хватит для обгона: %d очк. в рейтинге, если соседи не прибавят.") % projected
-	return Tr.s("До обгона ещё рыбки: %s. При тех же зарплатах и счёте соседей.") % ", ".join(payouts)
+	return Tr.s("До обгона ещё рыбки: %s. При тех же зарплатах и счёте соседей.") % payouts
 
 
-static func _fair_finances(me: Dictionary, focus: Array, ranks: Array[Dictionary]) -> Array:
+## Смотрим только на закрытую смену соперника, как и в общей таблице.
+static func _fair_round_hint(me: Dictionary, rival: Dictionary, focus: Array) -> Array:
+	if int(me["phase"]) != Fair.Phase.PLAY or not me["ready"]:
+		return []
+	if int(rival.get("count", 0)) == 0:
+		return [_info(Tr.s("Ориентир появится после первой сыгранной смены соперника."))]
+	var lane: int = me["focus"]
+	var last: int = rival["last"]
+	var plan: Dictionary = Fair.round_plan(me["cash"], lane, last, rival["last_focus"])
+	var rows: Array = [_info(Tr.s("Ориентир раунда: %d очк. соперника в прошлую смену.") % last)]
+	if plan["added"].is_empty():
+		rows.append(_info(Tr.s("При этих зарплатах раунд не взять, если соперник повторит результат.")))
+		return rows
+	var payouts: String = _fair_payouts(plan["added"], focus)
+	if payouts.is_empty():
+		rows.append(_info(Tr.s("Сейчас хватит, если соперник повторит свой результат.")))
+	else:
+		rows.append(_info(Tr.s("Для раунда ещё рыбки: %s. При тех же зарплатах.") % payouts))
+	if plan["tie"]:
+		rows.append(_info(Tr.s("При равных очках решит бонус дела «%s», если у соперника останется прежнее дело и бонус.") % focus[lane]))
+	return rows
+
+
+static func _fair_finances(me: Dictionary, focus: Array) -> Array:
 	var rows: Array = []
 	var cash: Array = me["cash"]
 	var scored: Dictionary = Fair.tally(cash, me["focus"])
@@ -446,9 +474,6 @@ static func _fair_finances(me: Dictionary, focus: Array, ranks: Array[Dictionary
 		rows.append(_info(Tr.s("Для бонуса: ещё %d по делу «%s» при тех же зарплатах.") % [more, focus[me["focus"]]]))
 	elif more < 0:
 		rows.append(_info(Tr.s("Для бонуса нужно покрыть зарплаты. Проверь другие дела или расходы.")))
-	var rank_hint: String = _fair_rank_hint(me, ranks, focus)
-	if rank_hint != "":
-		rows.append(_info(rank_hint))
 	return rows
 
 
@@ -466,26 +491,35 @@ static func _fair_raid_option(mode: int) -> Dictionary:
 static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Array) -> Dictionary:
 	var focus: Array = [Tr.s("Пруд"), Tr.s("Прилавок"), Tr.s("Почта")]
 	var cash: Array = me["cash"]
-	var rows: Array = _fair_finances(me, focus, ranks)
+	var rows: Array = _fair_finances(me, focus)
+	var target: int = me["target"]
+	var phase: int = me["phase"]
+	var opponent: Dictionary = {}
+	for r in ranks:
+		if int(r["id"]) == target:
+			opponent = r
+			break
+	var round_hint: Array = _fair_round_hint(me, opponent, focus)
+	if me["ready"] and round_hint.is_empty():
+		var rank_hint: String = _fair_rank_hint(me, ranks, focus)
+		if rank_hint != "":
+			rows.append(_info(rank_hint))
 	if Net.is_online():
 		rows.append(_fair_raid_option(me.get("raid_mode", Fair.RaidMode.SAFE)))
 	if int(me.get("taken", 0)) > 0:
 		rows.append(_info(Tr.s("Последний налёт · день %d · %s забрал из копилки %d.") % [me["raid_day"], me["raider"], me["taken"]]))
-	var target: int = me["target"]
-	var phase: int = me["phase"]
-	var rival: String = ""
-	var last_focus: int = 3
-	for r in ranks:
-		if int(r["id"]) == target:
-			rival = r["name"]
-			last_focus = r["last_focus"]
+	var rival: String = opponent.get("name", "")
+	var last_focus: int = opponent.get("last_focus", 3)
 	if phase != Fair.Phase.FREE:
 		if phase == Fair.Phase.OFFER:
 			rows.append(_action(Tr.s("Принять"), Tr.s("Вражда с %s со следующего рассвета") % rival, Fair.Act.ACCEPT, target))
 		elif phase == Fair.Phase.SENT:
 			rows.append(_info(Tr.s("Ждём ответ до рассвета · %s") % rival))
+		elif phase == Fair.Phase.READY:
+			rows.append(_info(Tr.s("Вражда · %s · раунд начнётся на рассвете") % rival))
 		else:
 			rows.append(_info(Tr.s("Вражда · %s · победы %d–%d · сыграно %d/3") % [rival, me["wins"], me["losses"], me["rounds"]]))
+			rows.append_array(round_hint)
 		if last_focus != 3:
 			rows.append(_info(Tr.s("Последнее успешное дело соперника — %s.") % focus[last_focus]))
 		var peace_label: String = Tr.s("Помириться") if phase >= Fair.Phase.READY else Tr.s("Отменить")
