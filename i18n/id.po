@@ -6833,12 +6833,25 @@ msgid "Тс-с… вот это узор! В пещерах такого не в
 msgstr "Ssst… motif yang keren! Belum pernah kulihat yang begini di gua. Terima kasih!"
 
 #: scripts/core/friend_share.gd
+msgid "Карта"
+msgstr "Peta"
+
+#: scripts/core/friend_share.gd
 msgid "Карта друга"
 msgstr "Peta teman"
 
 #: scripts/core/friend_share.gd
+msgid "Нашивка"
+msgstr "Emblem"
+
+#: scripts/core/friend_share.gd
 msgid "Нашивка друга"
 msgstr "Emblem teman"
+
+#: scripts/core/friend_share.gd
+#: scripts/world/ghost_plan.gd
+msgid "Схема"
+msgstr "Rancangan"
 
 #. название схемы, вставленной по коду друга; повтор получает номер: «Схема друга 2»
 #: scripts/core/friend_share.gd
@@ -16216,6 +16229,10 @@ msgid "Пока нет принятых нашивок."
 msgstr "Belum ada emblem dari teman."
 
 #: scripts/ui/friend_share_panel.gd
+msgid "Пока нечего отправить."
+msgstr "Belum ada yang bisa dibagikan."
+
+#: scripts/ui/friend_share_panel.gd
 msgid "Посмотреть"
 msgstr "Pratinjau"
 
@@ -19875,6 +19892,10 @@ msgid "Случайный вид котика из того, что уже ес�
 msgstr "Rupa kucing acak dari yang sudah kamu punya"
 
 #: scripts/ui/main_menu.gd
+msgid "Сначала вышей рисунок — потом им можно поделиться."
+msgstr "Sulam gambar dulu, lalu kamu bisa membagikannya."
+
+#: scripts/ui/main_menu.gd
 msgid "Создать"
 msgstr "Buat"
 
@@ -22703,10 +22724,6 @@ msgstr "Bara menyala karena matahari. Untuk malam atau di bawah atap, beri batu 
 #: scripts/world/ghost_plan.gd
 msgid "Огонёк не горит — схема ждёт. Возьми уголь в лапу и нажми E у огонька"
 msgstr "Bara padam — rangkaian menunggu. Pegang batu bara dan tekan E di bara"
-
-#: scripts/world/ghost_plan.gd
-msgid "Схема"
-msgstr "Rancangan"
 
 #: scripts/world/ghost_plan.gd
 msgid "Схема «%s» котика %s собрана! Включай и пробуй."

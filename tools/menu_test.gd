@@ -1302,8 +1302,25 @@ class Runner extends Node:
 				paid and menu.current_screen == "main" and int(menu.profile.look) == kept
 				and menu.trial_look < 0 and String(menu.status_label.text).contains("не куплен"),
 				String(menu.status_label.text))
+		# «Назад» Android при открытом окне обмена закрывает окно, а не экран: с главного экрана
+		# игра закрывалась, хотя ребёнок хотел закрыть окно «Принять от друга».
+		menu.show_screen("hero")
+		menu._receive_friend_copy()
+		var opened: Array = menu.get_children().filter(_friend_open)
+		menu.go_back()
+		_ok("«Назад» при окне «Принять от друга» закрывает окно, экран остаётся",
+				opened.size() == 1 and (opened[0] as Control).get_parent() == menu
+				and menu.current_screen == "hero" and menu.get_children().filter(_friend_open).is_empty(),
+				menu.current_screen)
+		menu.go_back()
+		_ok("следующий «Назад» — как прежде, на главный экран", menu.current_screen == "main")
 		menu.queue_free()
 		DirAccess.remove_absolute(TestEnv.file(TMP_PROFILE))
+
+	## Окно обмена (FriendSharePanel) открыто: по методу, а не по классу — инструмент
+	## собирается и без автозагрузок.
+	func _friend_open(n: Node) -> bool:
+		return n.has_method("open_receive") and (n as CanvasItem).visible and not n.is_queued_for_deletion()
 
 	# --- Сетевые экраны меню (MP-H, #93): переходы, поля по умолчанию, «Недавние»
 	func _check_net_screens(menu) -> void:
@@ -1648,6 +1665,14 @@ class Runner extends Node:
 				and menu.atelier_buy_button.text == "Катушка — 10 рыбок (есть 0)" and menu.atelier_clear_button.disabled
 				and menu.atelier_note_label.text.contains("за задания"),
 				"%s · %s · %s" % [menu.atelier_threads_label.text, menu.atelier_buy_button.text, menu.atelier_note_label.text])
+		# «Поделиться» пустым холстом: окно не открывается, ателье говорит, что сначала вышить.
+		menu._share_patch_copy()
+		_ok("«Поделиться» пустой нашивкой — без окна, сказано: сначала вышей",
+				menu.get_children().filter(_friend_open).is_empty()
+				and menu.atelier_note_label.text == "Сначала вышей рисунок — потом им можно поделиться.",
+				menu.atelier_note_label.text)
+		ed.last_note = ""
+		menu.refresh_atelier()
 		# Вышить клетку: выбранный цвет, нитка ушла, котик в превью носит рисунок.
 		ed.press(ed.swatch_rect(4).get_center())
 		ed.press(ed.cell_rect(0).get_center())

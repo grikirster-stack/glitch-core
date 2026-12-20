@@ -6840,12 +6840,25 @@ msgid "Тс-с… вот это узор! В пещерах такого не в
 msgstr "Shh… what a pattern! I've never seen one like it in the caves. Thanks!"
 
 #: scripts/core/friend_share.gd
+msgid "Карта"
+msgstr "Map"
+
+#: scripts/core/friend_share.gd
 msgid "Карта друга"
 msgstr "Friend's map"
 
 #: scripts/core/friend_share.gd
+msgid "Нашивка"
+msgstr "Patch"
+
+#: scripts/core/friend_share.gd
 msgid "Нашивка друга"
 msgstr "Friend's patch"
+
+#: scripts/core/friend_share.gd
+#: scripts/world/ghost_plan.gd
+msgid "Схема"
+msgstr "Blueprint"
 
 #. название схемы, вставленной по коду друга; повтор получает номер: «Схема друга 2»
 #: scripts/core/friend_share.gd
@@ -16233,6 +16246,10 @@ msgid "Пока нет принятых нашивок."
 msgstr "No patches from friends yet."
 
 #: scripts/ui/friend_share_panel.gd
+msgid "Пока нечего отправить."
+msgstr "Nothing to share yet."
+
+#: scripts/ui/friend_share_panel.gd
 msgid "Посмотреть"
 msgstr "Preview"
 
@@ -19894,6 +19911,10 @@ msgid "Случайный вид котика из того, что уже ес�
 msgstr "A random kitty look from what you already have"
 
 #: scripts/ui/main_menu.gd
+msgid "Сначала вышей рисунок — потом им можно поделиться."
+msgstr "Stitch a picture first, then you can share it."
+
+#: scripts/ui/main_menu.gd
 msgid "Создать"
 msgstr "Create"
 
@@ -22725,10 +22746,6 @@ msgstr "The ember runs on sunlight. For the night or under a roof, give it coal:
 #: scripts/world/ghost_plan.gd
 msgid "Огонёк не горит — схема ждёт. Возьми уголь в лапу и нажми E у огонька"
 msgstr "The ember is out — the circuit is waiting. Hold coal in your paw and press E at the ember"
-
-#: scripts/world/ghost_plan.gd
-msgid "Схема"
-msgstr "Blueprint"
 
 #: scripts/world/ghost_plan.gd
 msgid "Схема «%s» котика %s собрана! Включай и пробуй."

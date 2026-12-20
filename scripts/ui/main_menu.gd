@@ -2352,8 +2352,12 @@ func _input(event: InputEvent) -> void:
 
 
 ## «Назад» Android (#149; application/config/quit_on_go_back = false): с сетевых экранов —
-## как их кнопка «Назад» / «Отмена» / «Выйти», с главного — выход из игры.
+## как их кнопка «Назад» / «Отмена» / «Выйти», с главного — выход из игры. Открыто окно обмена
+## («Поделиться», «Принять от друга») — «Назад» закрывает только его: с главного экрана игра
+## закрывалась, хотя ребёнок хотел закрыть окно.
 func go_back() -> void:
+	if close_friend_panel():
+		return
 	match current_screen:
 		"main":
 			get_tree().quit()
@@ -3850,10 +3854,21 @@ func _start_from_save(info: Dictionary) -> void:
 
 
 ## Принятые карты видны в «Загрузить», а нашивки — в ателье как подсказки, не как наряд.
+## Окно — слой поверх экрана меню (в его масштабе); второе поверх первого не открывается.
 func _friend_panel() -> FriendSharePanel:
+	close_friend_panel()
 	var panel := FriendSharePanel.new()
 	add_child(panel)
 	return panel
+
+
+## Закрыть открытое окно обмена; true — оно было открыто.
+func close_friend_panel() -> bool:
+	for n in get_children():
+		if n is FriendSharePanel and (n as FriendSharePanel).visible and not n.is_queued_for_deletion():
+			(n as FriendSharePanel).hide()
+			return true
+	return false
 
 
 func _receive_friend_copy() -> void:
@@ -3874,7 +3889,13 @@ func _share_map_copy() -> void:
 
 
 func _share_patch_copy() -> void:
-	_friend_panel().open_send(FriendShare.patch(atelier_editor.chest_now()))
+	var copy: Dictionary = FriendShare.patch(atelier_editor.chest_now())
+	if copy.is_empty():
+		# Холст пустой: окну нечего показать, а «Копию не прочитать» ребёнку непонятно.
+		atelier_editor.last_note = tr("Сначала вышей рисунок — потом им можно поделиться.")
+		refresh_atelier()
+		return
+	_friend_panel().open_send(copy)
 
 
 func _friend_patch_drafts() -> void:

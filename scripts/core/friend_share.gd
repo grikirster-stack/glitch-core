@@ -30,6 +30,15 @@ static func shown_kind(kind: String) -> String:
 	return ""
 
 
+## Вид копии у того, кто её отправляет: своё, без «друга» (окно «Поделиться»).
+static func sent_kind(kind: String) -> String:
+	match kind:
+		MAP: return Tr.s("Карта")
+		SCHEME: return Tr.s("Схема")
+		PATCH: return Tr.s("Нашивка")
+	return ""
+
+
 static func _whole(v: Variant, lo: int, hi: int) -> bool:
 	return (v is int or (v is float and is_finite(v) and floor(v) == v)) and v >= lo and v <= hi
 

@@ -27,14 +27,24 @@ func _small_copies() -> void:
 	var patch_data: Dictionary = FriendShare.patch(patch)
 	var code: String = FriendShare.to_text(patch_data)
 	ok("нашивка проходит через текст без потери клеток", not code.is_empty() and FriendShare.from_text(code) == patch_data)
+	# Окно — слой, как в меню и тетради: на своём холсте, без камеры мира.
+	var layer := CanvasLayer.new()
+	add_child(layer)
 	var panel := FriendSharePanel.new()
-	add_child(panel)
+	layer.add_child(panel)
 	panel.open_receive(_profile)
+	await _settle()
+	ok("окно «Принять от друга» по размеру экрана: «Взять копию» и «Назад» видны",
+			_on_screen(panel._accept) and _on_screen(panel._back), _rect_of(panel._frame))
 	var before: PackedByteArray = FileAccess.get_file_as_bytes(_profile)
 	ok("пустое окно не принимает копию", panel._accept.disabled)
 	panel._edit.text = code
 	panel._preview.pressed.emit()
 	ok("предпросмотр показывает рисунок и предлагает взять", not panel._accept.disabled and panel._picture.texture != null)
+	await _settle()
+	# Окно Godot (PopupPanel) вырастало до ~1500 px: картинка занимала экран, кнопки — под краем.
+	ok("с картинкой предпросмотра «Взять копию» и «Назад» остаются на экране",
+			_on_screen(panel._picture) and _on_screen(panel._accept) and _on_screen(panel._back), _rect_of(panel._frame))
 	ok("просмотр ничего не меняет в профиле", FileAccess.get_file_as_bytes(_profile) == before)
 	panel._edit.text_changed.emit("другой текст")
 	ok("смена текста сбрасывает предыдущий выбор", panel._accept.disabled)
@@ -47,6 +57,7 @@ func _small_copies() -> void:
 	ok("повторный приём нашивки ничего не перезаписывает", again.get("existing", false) and FileAccess.get_file_as_bytes(_profile) == latest)
 	panel.hide()
 	await get_tree().process_frame
+	layer.queue_free()
 
 	var page: Dictionary = {"title": "мой ник", "by": "не отправлять", "line": "текст",
 		"steps": ["личное"], "beams": [[1, 4, 5, 4, 2]],
@@ -115,12 +126,57 @@ func _scheme_book_send() -> void:
 	ok("в списке тетради открывается предпросмотр чистой схемы, без копирования старого кода",
 			is_instance_valid(panel) and panel.visible and panel._payload == expected
 			and panel._preview.visible and not panel._preview.disabled and book.last_code == old_code)
+	ok("своё отправляют без «друга»", is_instance_valid(panel)
+			and panel._note.text.begins_with(FriendShare.sent_kind(FriendShare.SCHEME) + " · "), panel._note.text)
 	book.press("friend_share")
 	ok("повторное нажатие не открывает второе окно", is_instance_valid(panel) and book._share_panel == panel)
+	await _settle()
+	ok("окно тетради — в её масштабе и целиком на экране", is_instance_valid(panel) and book.is_ancestor_of(panel)
+			and _on_screen(panel._preview) and _on_screen(panel._back), _rect_of(panel._frame))
+	_key(KEY_ESCAPE, true)
+	await _settle()
+	_key(KEY_ESCAPE, false)
+	ok("Esc закрывает окно обмена, тетрадь остаётся открытой", not is_instance_valid(panel) and book.visible)
+	book.press("friend_share")
+	panel = book._share_panel
+	ok("после Esc окно открывается снова", is_instance_valid(panel) and panel.visible)
 	book.close()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	ok("закрытие тетради убирает окно обмена и освобождает ввод", not is_instance_valid(panel) and not book.visible)
+
+
+## Кадры на раскладку: контейнеры и строки с переносом раскладываются отложенно.
+func _settle() -> void:
+	for i in 3:
+		await get_tree().process_frame
+
+
+## Кнопка или картинка окна видна целиком: на экране, а не под его краем.
+func _on_screen(c: Control) -> bool:
+	if c == null or not is_instance_valid(c) or not c.is_visible_in_tree():
+		return false
+	var r: Rect2 = _screen_rect(c)
+	return r.size.y > 1.0 and get_viewport().get_visible_rect().grow(1.0).encloses(r)
+
+
+func _screen_rect(c: Control) -> Rect2:
+	var xf: Transform2D = c.get_global_transform_with_canvas()
+	return Rect2(xf.origin, c.size * xf.get_scale())
+
+
+func _rect_of(c: Control) -> String:
+	if c == null or not is_instance_valid(c):
+		return "нет окна"
+	return "окно %s, экран %s" % [_screen_rect(c), get_viewport().get_visible_rect().size]
+
+
+func _key(code: Key, pressed: bool) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = code
+	ev.physical_keycode = code
+	ev.pressed = pressed
+	Input.parse_input_event(ev)
 
 
 func _wire_text(data: Dictionary) -> String:
