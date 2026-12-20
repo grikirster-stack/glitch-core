@@ -321,6 +321,13 @@ func generate(p_seed: int) -> void:
 	if terr > 1:
 		for x in range(W):
 			surface[x] = clampi(int(round(float(surface[x]) / float(terr))) * terr, 16, H - 20)
+	# Горы: голая скала — выше линии вершин и не меньше PEAKS_BARE верхних рядов рельефа. На сиде
+	# 7331 весь рельеф ниже линии (самая высокая трава — в ряду 35, линия — 30), и скалы не было.
+	if peaks > 0:
+		var highest: int = H
+		for x in range(W):
+			highest = mini(highest, surface[x])
+		peaks = maxi(peaks, highest + PEAKS_BARE)
 
 	# --- 2. Заливка породы -----------------------------------------------------
 	# Костяной край: под травой — песчаник пластами (видно в обрывах уступов), а не глина.
@@ -885,6 +892,9 @@ func _place_obsidian_flows() -> void:
 ## Мимо лагеря и деревни. Вершины — по готовой земле, без ГСЧ: мир не сдвигается.
 const PEAK_SPAN: int = 8
 const PEAK_GAP: int = 30
+## Горы: сколько верхних рядов рельефа — голая скала, даже если рельеф ниже линии вершин
+## (Biomes.GEN peaks).
+const PEAKS_BARE: int = 6
 ## Вершины с друзами (клетка макушки скалы) — у них живут козы-котики.
 var peak_cells: Array[Vector2i] = []
 
@@ -7012,7 +7022,9 @@ func _place_village() -> void:
 	if village_mode == V_SURFACE:
 		cx = _village_site()
 		if cx < 0:
-			cx = _village_valley()
+			cx = _village_valley(false)
+		if cx < 0:
+			cx = _village_valley(true)
 		if cx < 0:
 			return
 		# Деревья у края площадки — целиком: выравнивание срезало бы им пол-кроны.
@@ -8397,8 +8409,12 @@ var _village_floor: int = -1
 ## Горы (Biomes.GEN peaks): вершины выше небесного островка — ровного места нет ни у
 ## одного кандидата. Тогда деревня — в долине: площадка срезается вниз до средней
 ## высоты (не ниже, чем нужно островку над ней), по краям — скальные стены долины.
-## Вода и руины — как в _village_site. -1 — и так места нет.
-func _village_valley() -> int:
+## Руины — как в _village_site. Вода: сначала (wet_ok = false) — ни одной колонки ниже
+## уровня моря. Не нашлось и так — где таких колонок меньше всего: пол долины выше моря,
+## выравнивание засыпает их землёй. Без этого на сиде 7331 у каждого кандидата в Горах и
+## Костяном краю две-три колонки были на клетку ниже моря — деревни не было вовсе, а
+## поручения края вели к её жителям. -1 — и так места нет.
+func _village_valley(wet_ok: bool) -> int:
 	var best: int = -1
 	var best_rough: int = 1 << 30
 	var sky_floor: int = int(VILLAGE_SKY[2]) + 14
@@ -8409,11 +8425,14 @@ func _village_valley() -> int:
 		var lo: int = H
 		var hi: int = 0
 		var sum: int = 0
+		var wet: int = 0
 		for x in range(cx - VILLAGE_HALF, cx + VILLAGE_HALF + 1):
 			lo = mini(lo, surface[x])
 			hi = maxi(hi, surface[x])
 			sum += surface[x]
-		if hi > SEA_LEVEL:
+			if surface[x] > SEA_LEVEL:
+				wet += 1
+		if wet > 0 and not wet_ok:
 			continue
 		var floor_y: int = clampi(int(round(float(sum) / float(2 * VILLAGE_HALF + 1))), sky_floor, SEA_LEVEL - 1)
 		var blocked: bool = false
@@ -8428,8 +8447,10 @@ func _village_valley() -> int:
 				break
 		if blocked:
 			continue
-		if hi - lo < best_rough:
-			best_rough = hi - lo
+		# Сначала меньше колонок ниже моря, потом — ровнее (без воды wet везде 0).
+		var rough: int = wet * H + hi - lo
+		if rough < best_rough:
+			best_rough = rough
 			best = cx
 			_village_floor = floor_y
 	return best
