@@ -17628,16 +17628,16 @@ msgid "Тапни — бросить мячик"
 msgstr "Tap — throw the ball"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — бросить склянку: облить друга зельем"
-msgstr "Tap — throw the flask: splash a friend with the potion"
+msgid "Тапни — бросить склянку · облить друга зельем"
+msgstr "Tap — throw the flask · splash a friend with the potion"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — бросить склянку: разобьётся, вода остудит лаву"
-msgstr "Tap — throw the flask: it breaks, and the water cools lava"
+msgid "Тапни — бросить склянку · разобьётся, вода остудит лаву"
+msgstr "Tap — throw the flask · it breaks, and the water cools lava"
 
 #: scripts/ui/hud.gd
-msgid "Тапни — взмахнуть пером: полетишь птичкой"
-msgstr "Tap — wave the feather: you fly as a bird"
+msgid "Тапни — взмахнуть пером · полетишь птичкой"
+msgstr "Tap — wave the feather · you fly as a bird"
 
 #: scripts/ui/hud.gd
 msgid "Тапни — выпить зелье · лава не будет жечься"
