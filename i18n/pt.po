@@ -11244,7 +11244,7 @@ msgstr "à esquerda pelas placas e depois pelo cipó até uma ilha no céu."
 
 #: scripts/entities/yard_neighbour.gd
 msgid "налево, по табличкам «← Мурград»."
-msgstr "para a esquerda, seguindo as placas «← Murgrad»."
+msgstr "para a esquerda, seguindo as placas “← Murgrad”."
 
 #: scripts/entities/yard_neighbour.gd
 msgid "направо по табличкам, а там — глубоко под землю."
@@ -11256,7 +11256,7 @@ msgstr "à direita pelas placas e depois pelo cipó até uma ilha no céu."
 
 #: scripts/entities/yard_neighbour.gd
 msgid "направо, по табличкам «Мурград →»."
-msgstr "para a direita, seguindo as placas «Murgrad →»."
+msgstr "para a direita, seguindo as placas “Murgrad →”."
 
 #: scripts/entities/yard_signpost.gd
 msgid "Озеро"
@@ -18279,7 +18279,7 @@ msgstr "Guardar: %s"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Для «{goal}» не хватает: {item} ×{n}"
-msgstr "Falta para criar «{goal}»: {item} ×{n}"
+msgstr "Falta para criar “{goal}”: {item} ×{n}"
 
 #: scripts/ui/inventory_panel.gd
 msgid "Дуги %d/%d"
@@ -25207,7 +25207,7 @@ msgstr "Aponte a brasa para o sensor. Coloque carvão para a noite."
 
 #: scripts/ui/scheme_book.gd
 msgid "Выбери «ЧУЖОЙ». В сети датчик видит чужих в радиусе 8 клеток. Друзей хозяйства пропускает."
-msgstr "Escolha «OUTRO». Na rede detecta estranhos a até 8 blocos. Amigos da fazenda podem passar."
+msgstr "Escolha “OUTRO”. Na rede detecta estranhos a até 8 blocos. Amigos da fazenda podem passar."
 
 #: scripts/ui/scheme_book.gd
 msgid "Проверь свет лампой. Затем поставь динамит или атомную бомбу на пути луча."
