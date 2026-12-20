@@ -882,6 +882,11 @@ func rivalry_active() -> bool:
 	return rivalry_enabled and rivalry_available()
 
 
+func rivalry_tracks(owner: int) -> bool:
+	return owner >= 0 and rivalry.day == day_number and rivalry_active() \
+			and is_instance_valid(local_player) and owner == WormPets.uid_of(local_player)
+
+
 ## Согласие относится только к ярмарке, не к хозяйству или доступу других котиков.
 func set_rivalry_enabled(enabled: bool) -> bool:
 	if not rivalry_available() or enabled == rivalry_enabled:

@@ -109,8 +109,10 @@ func held_ids() -> Array:
 ## (to < 0 — до конца). Годится и для инвентаря, и для сундука (Chest.slots):
 ## так панель перекладывает Shift+кликом и «Забрать всё» (#69).
 ## Возвращает количество, которое НЕ поместилось. dna — память вещи (ItemStack.dna): стопки
-## с другой памятью не докладываются, новая стопка её помнит.
-static func stack_into(arr: Array[ItemStack], id: int, amount: int, from: int = 0, to: int = -1, dna: int = 0) -> int:
+## с другой памятью не докладываются, новая стопка её помнит. garden отмечает только
+## новые плоды прямой доставки сборщиком (обычное пополнение не меняет подтверждённое число).
+static func stack_into(arr: Array[ItemStack], id: int, amount: int, from: int = 0, to: int = -1,
+		dna: int = 0, garden: bool = false) -> int:
 	if id == IDs.I.NONE or amount <= 0:
 		return amount
 	var end: int = arr.size() if to < 0 else mini(to, arr.size())
@@ -123,6 +125,8 @@ static func stack_into(arr: Array[ItemStack], id: int, amount: int, from: int = 
 		if s.same(id, dna) and s.count < maxst:
 			var take: int = mini(maxst - s.count, left)
 			s.count += take
+			if garden:
+				s.garden_crop += take
 			left -= take
 	for i in range(from, end):
 		if left <= 0:
@@ -130,6 +134,8 @@ static func stack_into(arr: Array[ItemStack], id: int, amount: int, from: int = 
 		if arr[i].is_empty():
 			var take2: int = mini(maxst, left)
 			arr[i] = ItemStack.new(id, take2, dna)
+			if garden:
+				arr[i].garden_crop = take2
 			left -= take2
 	return left
 

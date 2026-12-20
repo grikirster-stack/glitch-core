@@ -103,6 +103,11 @@ func take_any(filter: int = IDs.I.NONE, accepts: Callable = Callable()) -> int:
 	return IDs.I.NONE
 
 
+## Прямой маршрут корзины: свой обычный сундук, не склад соседа или ящик заказа.
+func stores_garden_crop(owner: int) -> bool:
+	return kind == "Chest" and owner >= 0 and owner_uid == owner and not kept and not permanent
+
+
 ## Пуст ли сундук (ни одного предмета). У клиента — по слову хоста, если оно пришло:
 ## свои ячейки закрытого сундука у него устаревают.
 func is_empty() -> bool:
@@ -331,6 +336,14 @@ func save_state() -> Dictionary:
 	for s in slots:
 		out.append([s.id, s.count] if s.dna == 0 else [s.id, s.count, s.dna])
 	d["slots"] = out
+	if not Net.is_online() and stores_garden_crop(owner_uid):
+		var crop: Dictionary = {}
+		for index in slots.size():
+			var stack: ItemStack = slots[index]
+			if not stack.is_empty() and stack.garden_crop > 0:
+				crop[index] = mini(stack.count, stack.garden_crop)
+		if not crop.is_empty():
+			d["garden_crop"] = crop
 	# -1 не пишем: старый файл без ключа читается как ничей.
 	if owner_uid >= 0:
 		d["owner_uid"] = owner_uid
@@ -354,6 +367,12 @@ func load_state(d: Dictionary) -> void:
 	# Ключа нет — сундук ничей, как до штампа.
 	owner_uid = int(d.get("owner_uid", -1))
 	stash = bool(d.get("stash", false))
+	var crop: Variant = d.get("garden_crop")
+	if crop is Dictionary and not Net.is_online() and stores_garden_crop(owner_uid):
+		for index in slots.size():
+			var verified: Variant = crop.get(index)
+			if verified is int and not slots[index].is_empty():
+				slots[index].garden_crop = clampi(verified, 0, slots[index].count)
 	queue_redraw()
 
 

@@ -14,6 +14,7 @@ const C_WICKER_HI: Color = Color("#E6C088")
 var _plant_i: int = -1
 var _carry_id: int = IDs.I.NONE
 var _carry_n: int = 0
+var _crop_day: int = -1  # Когда взяли урожай, а не когда доложили в сундук.
 ## Последний поиск (_ripe_plant) пропустил спелое растение: его плод заказан рядом и уже набран.
 var _order_skip: bool = false
 ## Растение, которое нашёл последний work_why (−1 — нет): ходка начинается с него же, без
@@ -123,6 +124,7 @@ func _start_trip() -> void:
 	_plant_i = i
 	_carry_id = IDs.I.NONE
 	_carry_n = 0
+	_crop_day = -1
 	# Цель — клетка у ствола: растение стоит на земле, его точка — в твёрдой клетке под ним.
 	var at: Vector2i = World.world_to_cell(World.plants[i].global_position)
 	if World.is_solid_cell(at):
@@ -138,6 +140,8 @@ func _midway() -> void:
 	_carry_id = int(got[0])
 	_carry_n = int(got[1])
 	if _carry_n > 0:
+		if worker > 0 and paid_day == Game.day_number and Game.rivalry_tracks(owner_uid):
+			_crop_day = Game.day_number
 		_sound("pickup", -14.0, 1.3)
 
 
@@ -146,7 +150,9 @@ func _midway() -> void:
 func _finish_trip() -> void:
 	if _carry_n <= 0:
 		return
-	var left: int = stow_near(_carry_id, _carry_n)
+	var garden: bool = _crop_day == Game.day_number and Game.rivalry_tracks(owner_uid)
+	var left: int = stow_near(_carry_id, _carry_n, garden)
+	_crop_day = -1
 	if left > 0:
 		put_out(_carry_id, left, global_position + Vector2(0.0, -6.0))
 	_count(_carry_n)

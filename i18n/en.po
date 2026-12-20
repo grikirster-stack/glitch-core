@@ -24863,3 +24863,35 @@ msgstr "Vs. record"
 #: scripts/world/farm_board.gd
 msgid "Попробуй пруд побольше: вместимость вырастет сразу, а запас рыбок — через несколько смен."
 msgstr "Try a bigger pond: it can hold more fish right away, but the stock takes a few shifts to grow."
+
+#: scripts/world/farm_board.gd
+msgid "Сад кормит лавку — котики собрали и продали урожай в двух сменах"
+msgstr "Orchard to stall — kitties harvested and sold produce on two shifts"
+
+#: scripts/world/farm_board.gd
+msgid "Сад → прилавок: подтверждено смен %d из %d."
+msgstr "Orchard to stall: %d of %d shifts confirmed."
+
+#: scripts/world/farm_board.gd
+msgid "Сегодня из сада продано заказов: %d. Выручка до зарплат: %d рыбок."
+msgstr "Orchard orders sold today: %d. Fish earned before wages: %d."
+
+#: scripts/world/farm_board.gd
+msgid "Заказ оплачен, но не весь урожай подтверждён. Ручной запас держи подальше от прилавка."
+msgstr "Order paid, but not all produce was from the picker. Keep hand-picked stock away from the stall."
+
+#: scripts/world/farm_board.gd
+msgid "К прилавку"
+msgstr "To the stall"
+
+#: scripts/world/farm_board.gd
+msgid "Поставь свой сундук рядом с корзиной и прилавком. Один котик может и собирать, и продавать."
+msgstr "Put your own chest near the basket and the stall. One kitty can both harvest and sell."
+
+#: scripts/ui/journal_panel.gd
+msgid "Пушок ждёт примирения у Большого дерева."
+msgstr "Fluffy is waiting to make peace at the Big Tree."
+
+#: scripts/ui/journal_panel.gd
+msgid "У Большого дерева уже можно бесплатно помириться с Пушком."
+msgstr "You can now make peace with Fluffy for free at the Big Tree."

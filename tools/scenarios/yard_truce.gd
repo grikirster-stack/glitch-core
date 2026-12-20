@@ -245,7 +245,21 @@ func _wait_and_make_peace() -> void:
 	_new_day(false)
 	ok("первый сыгранный рассвет уменьшает срок, повтор не продлевает", Game.yard_truce.wait_left == 1
 			and not Game.yard_truce_action("flip") and Game.yard_truce.wait_left == 1)
+	var home: Vector2 = player.global_position
+	player.global_position = _neighbour.global_position + Vector2(float(YardNeighbour.NOTICE) + 64.0, 0.0)
+	_refresh()
+	var away_card: Dictionary = _journal.world_truce_card()
+	ok("вдали от Пушка журнал помнит причину и срок, но не предлагает ремонт на месте",
+			"Пушок ждёт примирения у Большого дерева." in away_card["lines"]
+			and (away_card["lines"] as Array).any(func(line: String) -> bool: return line.ends_with(": 1."))
+			and not _hit("repair").has_area() and not Game.yard_truce_action("settle"))
 	_new_day(false)
+	_refresh()
+	ok("журнал вдали говорит, что уже можно мириться бесплатно, но не мирит сам", Game.yard_truce.upset
+			and "У Большого дерева уже можно бесплатно помириться с Пушком." in _journal.world_truce_card()["lines"]
+			and not _hit("peace").has_area())
+	player.global_position = home
+	player.vel = Vector2.ZERO
 	_refresh()
 	var wood: int = player.inv.count_of(IDs.I.LOG)
 	_tap("peace")
