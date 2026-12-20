@@ -11,7 +11,8 @@ extends ScenarioBase
 ##  * не тот набор с привезённым даром — дары пропали, искорки — по рецепту края из книги; только
 ##    свои дары — искорки по рецепту этого мира, как всегда;
 ##  * дар края, которого нет в книге, котёл не берёт, даже когда другой край в книге;
-##  * E пустой лапой — рецепт края из книги в строке котла;
+##  * E пустой лапой — рецепт края из книги своей строкой ленты; вся книга — по два края в строке;
+##    подсказки садовницы и книжки — тоже своей; каждая строка влезает в три ряда ленты;
 ##  * запись сети и сохранение котла с привезёнными дарами; свои дары — прежние номера;
 ##  * книга героя клиента у хоста — из приветствия; варка по рецепту своего края её пополняет.
 ## Зал вырезан в камне под землёй, как у сценария cauldron.
@@ -201,6 +202,112 @@ func _status() -> void:
 	ok("E пустой лапой — в строке котла рецепт края из книги", note_has("Из твоей книги рецептов здесь сваришь")
 			and note_has(RecipeAlbum.land_name(_land)) and note_has(Cauldron.names(_recipe)), _notes())
 	ok("без книги строки о ней нет", not Tr.shown(_pot.status_pack(null)).contains("книги рецептов"))
+	# Рецепт из книги — своей строкой ленты: хвостом строки о котле он уходил за «…» (три ряда).
+	var told: Array = _note_texts()
+	var from_book: int = 0
+	var cut: PackedStringArray = PackedStringArray()
+	for line in told:
+		if String(line).contains("Из твоей книги рецептов"):
+			from_book += 1
+		if not _fits_feed(String(line)):
+			cut.append(String(line))
+	ok("о котле и о книге — две строки ленты, обе влезают в три ряда на ПК и на телефоне",
+			told.size() == 2 and from_book == 1 and cut.is_empty(), "строк %d, из книги %d, не влезли: %s | %s"
+			% [told.size(), from_book, " | ".join(cut), _notes()])
+	_full_book()
+	_clues()
+	_other_languages()
+
+
+## Вся книга: рецепты всех краёв, кроме этого, — по Cauldron.BOOK_ROW в строке; каждая строка влезает
+## в ленту, все края названы, а строк не больше, чем лента держит разом (шесть).
+func _full_book() -> void:
+	var book: int = 0
+	var lands: Array = []
+	for b in Biomes.ORDER:
+		book |= RecipeAlbum.bit(String(b))
+		if String(b) != World.biome:
+			lands.append(String(b))
+	var lines: Array = Cauldron.book_packs(book)
+	var named: int = 0
+	var cut: PackedStringArray = PackedStringArray()
+	var wide: int = 0
+	for raw in lines:
+		var line: String = Tr.shown(String(raw))
+		if not _fits_feed(line):
+			cut.append(line)
+		var here: int = 0
+		for b in lands:
+			if line.contains(RecipeAlbum.land_name(String(b)) + " — " + Cauldron.names(Cauldron.land_recipe(String(b)))):
+				here += 1
+		named += here
+		wide = maxi(wide, here)
+	@warning_ignore("integer_division")
+	var want: int = (lands.size() + Cauldron.BOOK_ROW - 1) / Cauldron.BOOK_ROW
+	ok("вся книга: каждый край с рецептом назван, в строке не больше %d краёв, все строки влезают в ленту" % Cauldron.BOOK_ROW,
+			named == lands.size() and lines.size() == want and wide <= Cauldron.BOOK_ROW and cut.is_empty()
+			and lines.size() + 2 <= 6, "краёв %d, названо %d, строк %d (ждали %d), не влезли: %s"
+			% [lands.size(), named, lines.size(), want, " | ".join(cut)])
+
+
+## Подсказки садовницы и старой книжки — своей строкой, а не хвостом строки «котёл варит из…»:
+## вместе это до 250 знаков, и дар садовницы уходил за «…».
+func _clues() -> void:
+	var state0: int = Game.brew_state
+	var last0: Array = _pot.last
+	var hits0: int = _pot.last_hits
+	Game.brew_state = Game.BREW_HINT
+	var cut: PackedStringArray = PackedStringArray()
+	var shapes: PackedStringArray = PackedStringArray()
+	var split: bool = true
+	for was in [-1, 1]:
+		_pot.last = [] if was < 0 else Cauldron.larder().slice(0, Brew.PARTS)
+		_pot.last_hits = was
+		var lines: Array = _pot.status_packs(null)
+		shapes.append(str(lines.size()))
+		split = split and lines.size() == 2 and Tr.shown(String(lines[1])).begins_with("Садовница назвала один дар рецепта")
+		for raw in lines:
+			if not _fits_feed(Tr.shown(String(raw))):
+				cut.append(Tr.shown(String(raw)))
+	_pot.last = last0
+	_pot.last_hits = hits0
+	Game.brew_state = state0
+	ok("подсказки садовницы и книжки — отдельной строкой; с ними все строки котла влезают в ленту",
+			split and cut.is_empty(), "строк %s, не влезли: %s" % ["/".join(shapes), " | ".join(cut)])
+
+
+## На каждом языке каталога: что котёл говорит о себе (не варили, прошлая варка, рецепт найден),
+## подсказки и вся книга рецептов — каждая строка влезает в ленту. Перевод длиннее русского на
+## четверть, и в одну строку с книгой он не влезал ни на одном языке.
+func _other_languages() -> void:
+	var state0: int = Game.brew_state
+	var last0: Array = _pot.last
+	var hits0: int = _pot.last_hits
+	var book: int = 0
+	for b in Biomes.ORDER:
+		book |= RecipeAlbum.bit(String(b))
+	var cut: PackedStringArray = PackedStringArray()
+	var seen: int = 0
+	for lang in Tr.languages():
+		Tr.set_language(String(lang), false)
+		var lines: Array = Cauldron.book_packs(book)
+		for state in [0, Game.BREW_HINT, Game.BREW_KNOWN]:
+			Game.brew_state = int(state)
+			for was in [-1, 1]:
+				_pot.last = [] if was < 0 else Cauldron.larder().slice(0, Brew.PARTS)
+				_pot.last_hits = was
+				lines.append_array(_pot.status_packs(null))
+		for raw in lines:
+			seen += 1
+			var line: String = Tr.shown(String(raw))
+			if not _fits_feed(line):
+				cut.append("%s: %s" % [lang, line])
+	Tr.set_language(Tr.SOURCE, false)
+	Game.brew_state = state0
+	_pot.last = last0
+	_pot.last_hits = hits0
+	ok("на всех языках (%d) строки котла и книги влезают в ленту" % Tr.languages().size(), cut.is_empty()
+			and Tr.languages().size() >= 6, "строк %d, не влезли: %s" % [seen, " | ".join(cut)])
 
 
 # ------------------------------------------------------------------ СЕТЬ И СОХРАНЕНИЕ
@@ -343,7 +450,20 @@ func _cleanup() -> void:
 
 
 func _notes() -> String:
-	var out: PackedStringArray = PackedStringArray()
+	return " | ".join(PackedStringArray(_note_texts()))
+
+
+func _note_texts() -> Array:
+	var out: Array = []
 	for n in UI.hud.notes:
 		out.append(String(n.get("text", "")))
-	return " | ".join(out)
+	return out
+
+
+## Влезает ли строка в ленту развёрнутой, без «…»: три ряда на ПК (основной кегль, до 620 px) и на
+## телефоне (мелкий кегль, до HUD.TOP_NOTE_WIDE_MAX px; экран 1600 px при 250 % — 640 логических).
+func _fits_feed(text: String) -> bool:
+	var hud: HUD = UI.hud
+	var pc: int = hud._wrap_text(text, UI.FONT["body"], 620.0, HUD.NOTE_ROWS_FULL + 1).size()
+	var phone: int = hud._wrap_text(text, UI.FONT["small"], minf(640.0 * HUD.TOP_NOTE_WIDE, HUD.TOP_NOTE_WIDE_MAX), 4).size()
+	return pc <= HUD.NOTE_ROWS_FULL and phone <= 3
