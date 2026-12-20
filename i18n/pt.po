@@ -25138,8 +25138,8 @@ msgid "ЧУЖОЙ"
 msgstr "OUTRO"
 
 #: scripts/machines/beam_sensor.gd
-msgid "луч идёт при чужом игроке"
-msgstr "o feixe passa quando um estranho se aproxima"
+msgid "чужак — луч"
+msgstr "estranho: feixe"
 
 #: scripts/machines/dynamite.gd
 msgid "[E] или луч — поджечь · взрыв через %d с"
@@ -25264,3 +25264,19 @@ msgstr "Permitir incursões"
 #: scripts/world/farm_board.gd
 msgid "Сейчас выключены. По согласию обеих сторон: до %d рыбок ночью, пока хозяина нет."
 msgstr "Desativadas. Se os dois aceitarem: até %d peixes à noite enquanto o dono estiver fora."
+
+#: scripts/world/farm_board.gd
+msgid "До обгона ещё рыбки: %s. При тех же зарплатах и счёте соседей."
+msgstr "Peixes para subir de posição: %s. Se os salários e as outras pontuações não mudarem."
+
+#: scripts/world/farm_board.gd
+msgid "Место %d · %s"
+msgstr "Posição %d · %s"
+
+#: scripts/world/farm_board.gd
+msgid "При этих зарплатах за смену не обогнать. Следующие смены тоже идут в зачёт."
+msgstr "Com estes salários não dá para subir neste turno. Os próximos também contam."
+
+#: scripts/world/farm_board.gd
+msgid "Сейчас хватит для обгона: %d очк. в рейтинге, если соседи не прибавят."
+msgstr "Já dá para subir: %d pontos se as outras pontuações não aumentarem."

@@ -54,4 +54,16 @@ func run() -> void:
 	ok("огонёк с углём в лапе зовёт подкинуть, без угля — сменить цвет и повернуть",
 			Ember.hint_for(Beams.R, 3, false, true).contains("подкинуть уголь") and Ember.hint_for(Beams.R, 3, false, false).contains("угля 3")
 			and Ember.hint_for(Beams.G, 0, true, false).contains("солнце") and Ember.hint_for(Beams.B, 0, false, false).contains("ПКМ — повернуть"))
+	var sensor := BeamSensor.new()
+	sensor.dir = BeamSensor.MODE_STRANGER
+	var previous: String = Tr.language()
+	for language in Tr.languages():
+		Tr.set_language(language, false)
+		var full: String = sensor.logic_hint() + Tr.s(HUD.HINT_PICKUP_TAIL)
+		var width: float = hud._tw(full, UI.FONT["body"])
+		ok("датчик чужого игрока влезает с действиями (%s)" % language,
+				hud._fit_text(full, UI.FONT["body"], PLATE_W) == full,
+				"%.1f px из %.0f px" % [width, PLATE_W])
+	Tr.set_language(previous, false)
+	sensor.free()
 	finish()

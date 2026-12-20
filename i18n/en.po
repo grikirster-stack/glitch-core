@@ -25138,8 +25138,8 @@ msgid "ЧУЖОЙ"
 msgstr "STRANGER"
 
 #: scripts/machines/beam_sensor.gd
-msgid "луч идёт при чужом игроке"
-msgstr "a stranger nearby lets the beam through"
+msgid "чужак — луч"
+msgstr "stranger: beam"
 
 #: scripts/machines/dynamite.gd
 msgid "[E] или луч — поджечь · взрыв через %d с"
@@ -25264,3 +25264,19 @@ msgstr "Allow raids"
 #: scripts/world/farm_board.gd
 msgid "Сейчас выключены. По согласию обеих сторон: до %d рыбок ночью, пока хозяина нет."
 msgstr "Off now. If you both opt in: up to %d fish at night while the owner is away."
+
+#: scripts/world/farm_board.gd
+msgid "До обгона ещё рыбки: %s. При тех же зарплатах и счёте соседей."
+msgstr "Fish still needed to move up: %s. If wages and other scores stay the same."
+
+#: scripts/world/farm_board.gd
+msgid "Место %d · %s"
+msgstr "Rank %d · %s"
+
+#: scripts/world/farm_board.gd
+msgid "При этих зарплатах за смену не обогнать. Следующие смены тоже идут в зачёт."
+msgstr "At these wages you can’t move up this shift. Later shifts still count."
+
+#: scripts/world/farm_board.gd
+msgid "Сейчас хватит для обгона: %d очк. в рейтинге, если соседи не прибавят."
+msgstr "Enough to move up now: %d ranking pts if other scores don’t rise."

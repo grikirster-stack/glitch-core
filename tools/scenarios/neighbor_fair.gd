@@ -85,6 +85,154 @@ func _score_math() -> void:
 			"gross": 8, "net": 2, "counted": 6, "bonus": 0, "score": 0, "more": -1})
 
 
+func _rank_math() -> void:
+	var windows: Array = [[], [0], [12], [60], [0, 0], [12, 18], [36, 59], [60, 60],
+			[12, 18, 18], [60, 12, 12], [0, 60, 60], [60, 60, 60]]
+	var matching: bool = true
+	for history in windows:
+		for rival in range(61):
+			var before: Array = history.duplicate()
+			if before.size() == 3:
+				before.pop_front()
+			var sum: int = 0
+			for score in before:
+				sum += int(score)
+			var need: int = 0
+			while roundi(float(sum + need) / float(before.size() + 1)) <= rival:
+				need += 1
+			matching = matching and Fair.shift_goal(history, rival) == need
+	ok("порог обгона совпал с перебором: 12 окон и все 61 оценки соперника", matching)
+	ok("падает старая смена, ничья не считается обгоном", Fair.with_shift([12, 18, 18], 26) == [18, 18, 26]
+			and Fair.rating([18, 18, 25]) == 20 and Fair.shift_goal([12, 18, 18], 20) == 26)
+	var cap: Array[Dictionary] = FarmBoard._fair_ranks({"id": 5, "rows": [
+			_rank_entry(3, []), _rank_entry(4, [9]), _rank_entry(5, [0]), _rank_entry(6, [9])]})
+	ok("разминка идёт после сыгранной нулевой смены и не занимает место", cap[0]["place"] == 1
+			and cap[1]["place"] == 1 and cap[2]["id"] == 5 and cap[2]["place"] == 3
+			and cap[3]["id"] == 3 and cap[3]["place"] == 0)
+
+
+func _rank_entry(id: int, history: Array) -> Dictionary:
+	return {"id": id, "history": history, "nick": "Кот", "busy": false, "away": false,
+			"bank": Vector2i(-1, -1), "last_focus": 3}
+
+
+func _rank_plan() -> void:
+	var matching: bool = true
+	var tried: int = 0
+	for pond in [0, 2, 4, 9]:
+		for shop in [0, 2, 4, 9]:
+			for mail in [0, 2, 4, 9]:
+				for wages in [0, 2, 5, 12, 18]:
+					for focus in 3:
+						matching = _check_plan([pond, shop, mail, wages], focus) and matching
+						tried += 9
+	ok("минимум рыбок проверен полным перебором: %d запросов" % tried, matching)
+	ok("с учётом потолка нужны обе линии, а предел в 60 очков не перепрыгнуть",
+			Fair.catchup_plan([4, 2, 0, 2], 0, 26) == [2, 1, 0]
+			and Fair.catchup_plan([6, 3, 0, 2], 0, 26) == [0, 0, 0]
+			and Fair.catchup_plan([6, 6, 6, 0], 0, 61).is_empty())
+
+
+func _check_plan(cash: Array, focus: int) -> bool:
+	var room := [maxi(0, 6 - int(cash[0])), maxi(0, 6 - int(cash[1])), maxi(0, 6 - int(cash[2]))]
+	var goals := [0, 1, 6, 8, 19, 26, 43, 60, 61]
+	var best: Array = []
+	best.resize(goals.size())
+	best.fill(19)
+	for a in range(int(room[0]) + 1):
+		for b in range(int(room[1]) + 1):
+			for c in range(int(room[2]) + 1):
+				var score: int = Fair.points([cash[0] + a, cash[1] + b, cash[2] + c, cash[3]], focus)
+				for i in goals.size():
+					if score >= int(goals[i]):
+						best[i] = mini(int(best[i]), a + b + c)
+	for i in goals.size():
+		var plan: Array = Fair.catchup_plan(cash, focus, goals[i])
+		if plan.is_empty():
+			if int(best[i]) != 19:
+				return false
+			continue
+		var after: Array = cash.duplicate()
+		var size: int = 0
+		for lane in 3:
+			if int(plan[lane]) < 0 or int(plan[lane]) > int(room[lane]):
+				return false
+			after[lane] += plan[lane]
+			size += int(plan[lane])
+		if size != int(best[i]) or Fair.points(after, focus) < int(goals[i]):
+			return false
+	return true
+
+
+func _rank_journal(journal: JournalPanel, uid: int) -> void:
+	var saved: Dictionary = Game.fair.save_state()
+	var fixture: Dictionary = saved.duplicate(true)
+	for yard in fixture["yards"]:
+		var id: int = yard["id"]
+		yard["history"] = [20, 20] if id == Fair.ANGLER else [0] if id == Fair.MERCHANT else [12, 18, 18]
+		yard["cash"] = [0, 0, 0, 0]
+		yard["focus"] = 0
+	Game.fair.restore(fixture)
+	Game.fair.record(uid, "fish", 4)
+	Game.fair.record(uid, "stall", 2)
+	Farm.note(uid, "pay", 2)
+	ok("видно своё второе место и две линии для обгона", _board_has("Ты · Место 2")
+			and _board_has("До обгона ещё рыбки: Пруд +2, Прилавок +1."))
+	_rank_phone(journal)
+	Game.fair.record(uid, "fish", 2)
+	Game.fair.record(uid, "stall", 1)
+	ok("выплаты обновили прогноз, но ещё не место", _board_has("Ты · Место 2")
+			and _board_has("Сейчас хватит для обгона: 21 очк."))
+	_dawn()
+	ok("только рассвет меняет место и снимает подсказку об обгоне", _board_has("Ты · Место 1")
+			and Game.fair.view(player)["history"] == [18, 18, 27] and not _board_has("До обгона ещё рыбки:"))
+	# Новый день нужен и для дальнейшей проверки старого сейва.
+	saved["day"] = Game.day_number
+	Game.fair.restore(saved)
+
+
+func _rank_phone(journal: JournalPanel) -> void:
+	var previous_language: String = Tr.language()
+	var previous_touch: bool = UI.touch_on
+	var previous_canvas: Vector2 = UI.force_canvas
+	var previous_scale: float = UI.ui_scale
+	var previous_page: String = journal.page
+	var failures: PackedStringArray = []
+	UI.touch_on = true
+	journal.open()
+	journal.show_page(JournalPanel.PAGE_FARM)
+	for screen in [Vector2(1600, 720), Vector2(720, 1600)]:
+		UI.force_canvas = screen
+		UI.ui_scale = 1.5
+		for language in Tr.languages():
+			Tr.set_language(language, false)
+			journal.refresh_board()
+			var plan: String = "%s +2, %s +1" % [Tr.s("Пруд"), Tr.s("Прилавок")]
+			if not _hint_fits(journal, plan):
+				failures.append("%s: %s" % [str(screen), language])
+	ok("рыбки для обгона целиком видны на телефоне при 150 %: шесть языков, два положения",
+			failures.is_empty(), ", ".join(failures))
+	Tr.set_language(previous_language, false)
+	UI.touch_on = previous_touch
+	UI.force_canvas = previous_canvas
+	UI.ui_scale = previous_scale
+	journal.show_page(previous_page)
+	journal.close()
+
+
+func _hint_fits(journal: JournalPanel, plan: String) -> bool:
+	journal.farm_scroll = 0
+	journal.farm_placed()
+	for scroll in range(journal.farm_max_scroll() + 1):
+		journal.farm_scroll = scroll
+		for placed in journal.farm_placed():
+			var line: Dictionary = journal._farm_lines[placed["i"]]
+			var rect: Rect2 = placed["rect"]
+			if line["kind"] == "hint" and String(line["row"]["text"]).contains(plan):
+				return journal._block("rows").grow(0.5).encloses(rect)
+	return false
+
+
 func _board_has(phrase: String) -> bool:
 	for section in FarmBoard.build(player)["sections"]:
 		for row in section["rows"]:
@@ -105,6 +253,8 @@ func run() -> void:
 			and Fair.compare(15, 15, 2, 1) == -1 and Fair.compare(15, 15, 2, 0) == 1
 			and Fair.compare(15, 15, 0, 0) == 0 and Fair.compare(0, 0, 0, 1) == 0)
 	_score_math()
+	_rank_math()
+	_rank_plan()
 	var first_world: Dictionary = Save.gather().duplicate(true)
 	var first_day: int = Game.day_number
 	journal.open()
@@ -187,6 +337,7 @@ func run() -> void:
 	_dawn()
 	ok("просроченный ответ не действует и не записывает мир", not _act(Fair.Act.ACCEPT, 1)
 			and Game.fair.view(player)["result"] == Fair.Result.NONE)
+	_rank_journal(journal, uid)
 	var corrupt := Fair.new()
 	corrupt.restore({"yards": [1, 2, 3], "day": Game.day_number, "stock": 1.0, "apples": 0, "shipment": 0})
 	ok("испорченные данные не зачисляют игрока", corrupt.view(player).is_empty())

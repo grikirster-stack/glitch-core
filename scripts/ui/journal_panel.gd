@@ -1226,11 +1226,12 @@ func _draw_rivalry_strip(font: Font) -> void:
 		draw_string(font, center + Vector2(-number_w * 0.5, 5.0), number, HORIZONTAL_ALIGNMENT_LEFT,
 				-1.0, fs, Color(0.10, 0.13, 0.18))
 		var score: int = int(entry["score"])
-		var score_w: float = font.get_string_size(str(score), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var score_label: String = "–" if int(entry.get("count", 1)) == 0 else str(score)
+		var score_w: float = font.get_string_size(score_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var label_avail: float = maxf(1.0, width - 45.0 - score_w)
 		draw_string(font, left + Vector2(33.0, 17.0), String(entry["name"]), HORIZONTAL_ALIGNMENT_LEFT,
 				label_avail, fs, tone)
-		draw_string(font, left + Vector2(width - 8.0 - score_w, 17.0), str(score), HORIZONTAL_ALIGNMENT_LEFT,
+		draw_string(font, left + Vector2(width - 8.0 - score_w, 17.0), score_label, HORIZONTAL_ALIGNMENT_LEFT,
 				-1.0, fs, tone)
 		var bar: Rect2 = Rect2(left + Vector2(33.0, 24.0), Vector2(maxf(0.0, width - 41.0), 4.0))
 		draw_rect(bar, Color(0.28, 0.32, 0.38))

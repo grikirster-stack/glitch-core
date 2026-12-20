@@ -25138,8 +25138,8 @@ msgid "ЧУЖОЙ"
 msgstr "YABANCI"
 
 #: scripts/machines/beam_sensor.gd
-msgid "луч идёт при чужом игроке"
-msgstr "yabancı bir oyuncu yaklaşınca ışın geçer"
+msgid "чужак — луч"
+msgstr "yabancı: ışın"
 
 #: scripts/machines/dynamite.gd
 msgid "[E] или луч — поджечь · взрыв через %d с"
@@ -25264,3 +25264,19 @@ msgstr "Baskınlara izin ver"
 #: scripts/world/farm_board.gd
 msgid "Сейчас выключены. По согласию обеих сторон: до %d рыбок ночью, пока хозяина нет."
 msgstr "Şu an kapalı. İki taraf da kabul ederse, sahibi yokken gece en fazla %d balık alınabilir."
+
+#: scripts/world/farm_board.gd
+msgid "До обгона ещё рыбки: %s. При тех же зарплатах и счёте соседей."
+msgstr "Sırada yükselmek için gereken balık: %s. Ücretler ve diğer puanlar değişmezse."
+
+#: scripts/world/farm_board.gd
+msgid "Место %d · %s"
+msgstr "Sıra %d · %s"
+
+#: scripts/world/farm_board.gd
+msgid "При этих зарплатах за смену не обогнать. Следующие смены тоже идут в зачёт."
+msgstr "Bu ücretlerle bu vardiyada yükselemezsin. Sonraki vardiyalar da sayılır."
+
+#: scripts/world/farm_board.gd
+msgid "Сейчас хватит для обгона: %d очк. в рейтинге, если соседи не прибавят."
+msgstr "Şimdilik yükselmeye yeter: Diğer puanlar artmazsa %d sıralama puanı."

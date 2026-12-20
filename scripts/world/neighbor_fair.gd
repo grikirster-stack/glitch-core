@@ -72,6 +72,64 @@ static func points(cash: Array, focus: int) -> int:
 	return int(tally(cash, focus)["score"])
 
 
+static func rating(history: Array) -> int:
+	return roundi(float(_total(history)) / float(maxi(1, history.size())))
+
+
+static func _total(history: Array) -> int:
+	var total: int = 0
+	for score in history:
+		total += int(score)
+	return total
+
+
+static func with_shift(history: Array, score: int) -> Array:
+	var window: Array = history.slice(maxi(0, history.size() + 1 - WINDOW))
+	window.append(score)
+	return window
+
+
+## Очки этой смены для строгого обгона при неизменном счёте соперника.
+## Округление то же, что в таблице: равенство среднего места не повышает.
+static func shift_goal(history: Array, rival_rating: int) -> int:
+	var window: Array = with_shift(history, 0)
+	var count: int = window.size()
+	return maxi(0, (rival_rating + 1) * count - floori(float(count) * 0.5) - _total(window))
+
+
+## Минимальный план дополнительных выплат по трём делам при уже известных зарплатах.
+## Пустой список — не успеть за эту смену; три нуля — выплаты уже достаточны.
+static func catchup_plan(cash: Array, focus: int, shift_points: int) -> Array:
+	if points(cash, focus) >= shift_points:
+		return [0, 0, 0]
+	var capacity: Array = []
+	var counted_surplus: int = -int(cash[3])
+	for lane in 3:
+		var counted: int = mini(INCOME_CAP, int(cash[lane]))
+		counted_surplus += counted
+		capacity.append(INCOME_CAP - counted)
+	var plain: int = ceili(float(shift_points) / POINTS_PER_FISH) - counted_surplus
+	var focus_fish: int = maxi(0, FOCUS_MIN - int(cash[focus]))
+	var with_bonus: int = maxi(1, ceili(float(shift_points - FOCUS_POINTS) / POINTS_PER_FISH)) - counted_surplus
+	with_bonus = maxi(focus_fish, with_bonus)
+	var best: int = mini(plain, with_bonus)
+	if best > _total(capacity):
+		return []
+	var plan := [0, 0, 0]
+	if best == with_bonus:
+		plan[focus] = focus_fish
+	var left: int = best - int(plan[focus])
+	# Сначала выбранное дело, затем уже приносящее больше. Не расширяем все цепочки сразу.
+	var secondary: Array = [(focus + 1) % 3, (focus + 2) % 3]
+	if int(cash[secondary[1]]) > int(cash[secondary[0]]):
+		secondary.reverse()
+	for lane in [focus] + secondary:
+		var take: int = mini(left, int(capacity[lane]) - int(plan[lane]))
+		plan[lane] += take
+		left -= take
+	return plan
+
+
 func record(uid: int, lane: String, amount: int) -> void:
 	if amount <= 0 or _members.is_empty() or not Net.is_authority() or not available():
 		return
@@ -421,12 +479,9 @@ func dawn(day: int, skipped: bool = false) -> void:
 		var present: bool = available()
 		if complete and present and y["ready"]:
 			finished[y["id"]] = true
-			var history: Array = y["history"]
 			var scored: Dictionary = tally(y["cash"], y["focus"])
-			history.append(scored["score"])
+			y["history"] = with_shift(y["history"], scored["score"])
 			y["last_focus"] = y["focus"] if int(scored["bonus"]) > 0 else 3
-			if history.size() > WINDOW:
-				history.pop_front()
 		if complete and y["raid_mode"] == RaidMode.QUEUED:
 			y["raid_mode"] = RaidMode.ON
 		y["ready"] = present

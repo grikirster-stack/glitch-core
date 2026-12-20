@@ -381,18 +381,22 @@ static func _fair_ranks(me: Dictionary) -> Array[Dictionary]:
 		else:
 			nick = "%s #%d" % [nick, id]
 		var history: Array = row["history"]
-		var total: int = 0
-		for n in history:
-			total += int(n)
-		var score: int = roundi(float(total) / float(maxi(1, history.size())))
+		var score: int = Fair.rating(history)
 		entries.append({"name": nick, "id": id, "score": score, "self": own, "busy": row["busy"],
 				"away": row["away"], "bank": row["bank"],
 				"last_focus": row["last_focus"], "count": history.size(), "last": history.back() if not history.is_empty() else 0})
-	var sorted: Array[Dictionary] = FarmRivalry.ranked(entries)
-	for row in sorted:
+	var scored: Array[Dictionary] = []
+	var warming: Array[Dictionary] = []
+	for row in entries:
 		if int(row["count"]) == 0:
 			row["place"] = 0
-	return sorted
+			warming.append(row)
+		else:
+			scored.append(row)
+	warming.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["id"]) < int(b["id"]))
+	var ranked: Array[Dictionary] = FarmRivalry.ranked(scored)
+	ranked.append_array(warming)
+	return ranked
 
 
 static func _action(title: String, text: String, act: int, target: int = 0) -> Dictionary:
@@ -401,7 +405,32 @@ static func _action(title: String, text: String, act: int, target: int = 0) -> D
 	return row
 
 
-static func _fair_finances(me: Dictionary, focus: Array) -> Array:
+static func _fair_rank_hint(me: Dictionary, ranks: Array[Dictionary], focus: Array) -> String:
+	var history: Array = me["history"]
+	var standing: int = Fair.rating(history)
+	var ahead: int = Fair.MAX_POINTS + 1
+	for row in ranks:
+		var score: int = row["score"]
+		if not row["self"] and int(row["count"]) > 0 and score > standing:
+			ahead = mini(ahead, score)
+	if ahead > Fair.MAX_POINTS:
+		return ""
+	var cash: Array = me["cash"]
+	var lane: int = me["focus"]
+	var plan: Array = Fair.catchup_plan(cash, lane, Fair.shift_goal(history, ahead))
+	if plan.is_empty():
+		return Tr.s("При этих зарплатах за смену не обогнать. Следующие смены тоже идут в зачёт.")
+	var payouts: PackedStringArray = []
+	for i in 3:
+		if int(plan[i]) > 0:
+			payouts.append("%s +%d" % [focus[i], plan[i]])
+	if payouts.is_empty():
+		var projected: int = Fair.rating(Fair.with_shift(history, Fair.points(cash, lane)))
+		return Tr.s("Сейчас хватит для обгона: %d очк. в рейтинге, если соседи не прибавят.") % projected
+	return Tr.s("До обгона ещё рыбки: %s. При тех же зарплатах и счёте соседей.") % ", ".join(payouts)
+
+
+static func _fair_finances(me: Dictionary, focus: Array, ranks: Array[Dictionary]) -> Array:
 	var rows: Array = []
 	var cash: Array = me["cash"]
 	var scored: Dictionary = Fair.tally(cash, me["focus"])
@@ -417,6 +446,9 @@ static func _fair_finances(me: Dictionary, focus: Array) -> Array:
 		rows.append(_info(Tr.s("Для бонуса: ещё %d по делу «%s» при тех же зарплатах.") % [more, focus[me["focus"]]]))
 	elif more < 0:
 		rows.append(_info(Tr.s("Для бонуса нужно покрыть зарплаты. Проверь другие дела или расходы.")))
+	var rank_hint: String = _fair_rank_hint(me, ranks, focus)
+	if rank_hint != "":
+		rows.append(_info(rank_hint))
 	return rows
 
 
@@ -434,7 +466,7 @@ static func _fair_raid_option(mode: int) -> Dictionary:
 static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Array) -> Dictionary:
 	var focus: Array = [Tr.s("Пруд"), Tr.s("Прилавок"), Tr.s("Почта")]
 	var cash: Array = me["cash"]
-	var rows: Array = _fair_finances(me, focus)
+	var rows: Array = _fair_finances(me, focus, ranks)
 	if Net.is_online():
 		rows.append(_fair_raid_option(me.get("raid_mode", Fair.RaidMode.SAFE)))
 	if int(me.get("taken", 0)) > 0:
@@ -475,6 +507,8 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 	for r in ranks:
 		var id: int = r["id"]
 		var detail: String = Tr.s("Разминка") if int(r["count"]) == 0 else Tr.s("%d очк. · %d/3 · последняя %d") % [r["score"], r["count"], r["last"]]
+		if int(r["place"]) > 0:
+			detail = Tr.s("Место %d · %s") % [r["place"], detail]
 		var nick: String = r["name"]
 		if id == Fair.ANGLER:
 			nick += Tr.s(" (бот, рыбак)")
