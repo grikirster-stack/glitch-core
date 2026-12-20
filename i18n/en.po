@@ -545,6 +545,7 @@ msgid "Призма"
 msgstr "Prism"
 
 #: scripts/autoload/db.gd
+#: scripts/world/farm_board.gd
 msgid "Прилавок"
 msgstr "Stall"
 
@@ -1352,6 +1353,10 @@ msgid "Это не семечко"
 msgstr "That's not a seed"
 
 #: scripts/autoload/game.gd
+msgid "Это сад соседей по ярмарке."
+msgstr "This orchard belongs to your fair neighbors."
+
+#: scripts/autoload/game.gd
 msgid "ЯДРО ЗАПУЩЕНО! Держитесь %d секунд."
 msgstr "THE CORE IS LAUNCHED! Hold on for %d seconds."
 
@@ -2061,7 +2066,9 @@ msgstr "Raisin"
 #. клички покупателей-горожан у прилавка: по смыслу, где выходит кошачье имя, иначе как есть
 #. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/autoload/lore.gd
+#: scripts/world/fair_yards.gd
 #: scripts/world/farm.gd
+#: scripts/world/farm_board.gd
 #: scripts/world/worm_pets.gd
 msgid "Ириска"
 msgstr "Toffee"
@@ -4197,6 +4204,7 @@ msgstr "Turn on shield"
 
 #: scripts/campaign/flight_instrument.gd
 #: scripts/ui/main_menu.gd
+#: scripts/ui/sketch_name_box.gd
 msgid "Готово"
 msgstr "Done"
 
@@ -5870,6 +5878,7 @@ msgid "Слива"
 msgstr "Plum"
 
 #: scripts/core/avatar.gd
+#: scripts/world/fair_yards.gd
 #: scripts/world/farm_board.gd
 msgid "Снежок"
 msgstr "Snowball"
@@ -6788,6 +6797,14 @@ msgid "Котик-работник"
 msgstr "Worker kitty"
 
 #: scripts/core/editor_palette.gd
+msgid "Наброски"
+msgstr "Sketches"
+
+#: scripts/core/editor_palette.gd
+msgid "Набросок «%s»"
+msgstr "Sketch “%s”"
+
+#: scripts/core/editor_palette.gd
 msgid "Порода, снег, вода и лава — из чего сделан мир"
 msgstr "Rock, snow, water and lava — what the world is made of"
 
@@ -6802,6 +6819,10 @@ msgstr "Resources: coal, copper, iron, crystal, sulfur, scrap"
 #: scripts/core/editor_palette.gd
 msgid "Руда"
 msgstr "Ore"
+
+#: scripts/core/editor_palette.gd
+msgid "Свои кусочки карты: выдели рамкой и нажми «В наброски»"
+msgstr "Your own map pieces: select one with a frame and press “To sketches”"
 
 #: scripts/core/editor_palette.gd
 msgid "Семечки: посадишь — и дерево уже выросло"
@@ -7062,6 +7083,10 @@ msgid "Блок для стен, пола и крыши домика: крепч
 msgstr "A block for house walls, floors and roofs: stronger than stone"
 
 #: scripts/core/item_notes.gd
+msgid "Блоки не исчезают: земля становится камнем, песок — песчаником"
+msgstr "Blocks stay put: dirt turns to stone and sand turns to sandstone"
+
+#: scripts/core/item_notes.gd
 msgid "Большая волна уплотняет землю и песок. В оплавленной породе остаются находки"
 msgstr "A wide wave compacts dirt and sand. Look for finds in the fused rock"
 
@@ -7168,6 +7193,10 @@ msgstr "The blast knocks out rock in a circle {dyn_width} blocks wide. One block
 #: scripts/core/item_notes.gd
 msgid "Вложи в фонарик-цветок: E у фонарика с лепестком в лапе — засветит его цветом"
 msgstr "Put it in a flower lamp: press E at the lamp while holding a petal — it glows that color"
+
+#: scripts/core/item_notes.gd
+msgid "Внизу следа — атомное стекло, по краям — кристаллы и обсидиан. Докопай лапами"
+msgstr "Dig for atomic glass low down, and for crystals and obsidian along the edges"
 
 #: scripts/core/item_notes.gd
 msgid "Вода из склянки остужает лаву: клеток камня с одной склянки — {flask_cells}"
@@ -7300,6 +7329,10 @@ msgstr "Hold the feather and wave it: for {feather_s} seconds your kitty turns i
 #: scripts/core/item_notes.gd
 msgid "Возьми сачок в лапу и взмахни по ночной птице: сачок достаёт дальше лапы"
 msgstr "Hold the net and swing it at a night bird: the net reaches farther than a paw"
+
+#: scripts/core/item_notes.gd
+msgid "Волна подбросит, но не ранит. У домов котиков фитиль не загорится"
+msgstr "The wave tosses you without hurting you. The fuse won’t light near homes"
 
 #: scripts/core/item_notes.gd
 msgid "Все три верные — выйдет зелье края, а рецепт котёл запомнит и покажет всем"
@@ -7482,10 +7515,6 @@ msgid "Его варят только в котле Снега: там у кот
 msgstr "It is brewed only in a cauldron in Snow: the cauldron there has its own secret recipe"
 
 #: scripts/core/item_notes.gd
-msgid "Обсидиан бывает и на оплавленном краю следа атомной бомбы"
-msgstr "Obsidian also forms along the fused edge of the atomic blast"
-
-#: scripts/core/item_notes.gd
 msgid "Её уронила тень. Открывается сама: внутри кристаллы и записка в дневник"
 msgstr "A shadow dropped it. It opens by itself: crystals and a diary note inside"
 
@@ -7574,10 +7603,6 @@ msgid "Зуб, что грызёт камень. Надень на червя (E
 msgstr "A tooth that chews stone. Put it on a worm (E at the burrow) to get iron ore"
 
 #: scripts/core/item_notes.gd
-msgid "Блоки не исчезают: земля становится камнем, песок — песчаником"
-msgstr "Blocks stay put: dirt turns to stone and sand turns to sandstone"
-
-#: scripts/core/item_notes.gd
 msgid "Из двух — железный слиток: металл покрепче меди"
 msgstr "Two make an iron ingot: a metal tougher than copper"
 
@@ -7592,6 +7617,10 @@ msgstr "One piece of glass makes two flasks. Hold an empty one and point at wate
 #: scripts/core/item_notes.gd
 msgid "Из трёх колосков — мука. Посади колосок на траву — вырастут новые"
 msgstr "Three make flour. Plant one on grass and more will grow"
+
+#: scripts/core/item_notes.gd
+msgid "Ищи внизу оплавленного следа бомбы: не больше {bomb_trophies} блоков с одного взрыва"
+msgstr "Look low in the fused ground: no more than {bomb_trophies} blocks per blast"
 
 #: scripts/core/item_notes.gd
 msgid "Кабинка канатки: катает котиков и сама возит заказанный груз между опорами"
@@ -7660,10 +7689,6 @@ msgstr "A bone of an ancient beast. Bone Land kitties build a skeleton from them
 #: scripts/core/item_notes.gd
 msgid "Костяной червь грызёт кости, как лакомство: угостишь — подружитесь быстрее"
 msgstr "The Bone worm gnaws bones like a treat: give it some and you'll be friends sooner"
-
-#: scripts/core/item_notes.gd
-msgid "Волна подбросит, но не ранит. У домов котиков фитиль не загорится"
-msgstr "The wave tosses you without hurting you. The fuse won’t light near homes"
 
 #: scripts/core/item_notes.gd
 msgid "Красный жжёт теней, синий морозит, жёлтый светит ярко, зелёный чинит постройки"
@@ -7826,10 +7851,6 @@ msgid "На дне шахты не больно падать с {rubber_safe1}, 
 msgstr "At a shaft's bottom, falls of {rubber_safe1}, {rubber_safe2}, {rubber_safe3} blocks don't hurt, by layers. Higher: half damage"
 
 #: scripts/core/item_notes.gd
-msgid "Внизу следа — атомное стекло, по краям — кристаллы и обсидиан. Докопай лапами"
-msgstr "Dig for atomic glass low down, and for crystals and obsidian along the edges"
-
-#: scripts/core/item_notes.gd
 msgid "На пирог нужны мука, яйцо, вишни ×{pie_cherries} и уголь. Мука — из {flour_wheat} колосков"
 msgstr "A pie needs flour, an egg, cherries ×{pie_cherries} and coal. Flour is {flour_wheat} wheat"
 
@@ -7906,12 +7927,12 @@ msgid "Нужен работник-котик, за ходку — до {cart_lo
 msgstr "Needs a worker kitty; up to {cart_load} things a run. Turn the cart to haul the other way"
 
 #: scripts/core/item_notes.gd
-msgid "Обсидиан — у лавы Адского края: на берегах лавовых морей и у лавы в глубине"
-msgstr "Obsidian forms by Lava Land lava: on lava sea shores and by lava deep down"
+msgid "Обсидиан бывает и на оплавленном краю следа атомной бомбы"
+msgstr "Obsidian also forms along the fused edge of the atomic blast"
 
 #: scripts/core/item_notes.gd
-msgid "Ищи внизу оплавленного следа бомбы: не больше {bomb_trophies} блоков с одного взрыва"
-msgstr "Look low in the fused ground: no more than {bomb_trophies} blocks per blast"
+msgid "Обсидиан — у лавы Адского края: на берегах лавовых морей и у лавы в глубине"
+msgstr "Obsidian forms by Lava Land lava: on lava sea shores and by lava deep down"
 
 #: scripts/core/item_notes.gd
 msgid "От щита и обода мяч отскакивает. Пинай и набивай его, как мячик; E рядом — забрать"
@@ -8514,6 +8535,10 @@ msgid "испеки в печке: мука, яйцо, вишни и уголь"
 msgstr "bake it in an oven: flour, an egg, cherries and coal"
 
 #: scripts/core/item_notes.gd
+msgid "копай в нижней части оплавленного следа бомбы"
+msgstr "dig low in the fused ground left by the bomb"
+
+#: scripts/core/item_notes.gd
 msgid "копай жилы глубоко под землёй"
 msgstr "dig veins deep underground"
 
@@ -8532,10 +8557,6 @@ msgstr "dig veins underground"
 #: scripts/core/item_notes.gd
 msgid "копай жёлтые жилы в самой глубине, у лавы"
 msgstr "dig yellow veins in the very depths, by the lava"
-
-#: scripts/core/item_notes.gd
-msgid "копай в нижней части оплавленного следа бомбы"
-msgstr "dig low in the fused ground left by the bomb"
 
 #: scripts/core/item_notes.gd
 msgid "копай: %s"
@@ -9205,6 +9226,10 @@ msgstr "Stitch with these colors and your picture will sparkle."
 #: scripts/ui/main_menu.gd
 msgid "Рыбки дают за задания котиков, птиц и ночи."
 msgstr "You earn fish for tasks from kitties and birds, and for nights."
+
+#: scripts/core/sketches.gd
+msgid "Набросок %d"
+msgstr "Sketch %d"
 
 #: scripts/core/skills.gd
 msgid "{skills} (рыбок: {fish})"
@@ -10344,6 +10369,10 @@ msgid "Заряд стоит: подойди к нему — E подожжёт 
 msgstr "The charge is set: walk up to it — E lights the fuse, then step back."
 
 #: scripts/entities/player.gd
+msgid "Здесь хозяйство соседа по ярмарке."
+msgstr "This farm belongs to a fair neighbor."
+
+#: scripts/entities/player.gd
 msgid "Зелье кончилось в лаве — всплывай! Пока ты в ней, она не жжётся."
 msgstr "The potion wore off in the lava — swim up! While you are in it, it does not burn."
 
@@ -11331,6 +11360,14 @@ msgstr "ENEMY"
 msgid "Датчик «%s»: %s · [E] — режим"
 msgstr "Sensor “%s”: %s · [E] — mode"
 
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#. подпись клетки в тетради схем: режим заслонки «ДА»/«НЕ», режим датчика — заглавными, коротко
+#: scripts/machines/beam_sensor.gd
+#: scripts/ui/scheme_book.gd
+#: scripts/world/ghost_plan.gd
+msgid "ЧУЖОЙ"
+msgstr "STRANGER"
+
 #. подпись клетки в тетради схем: режим заслонки «ДА»/«НЕ», режим датчика — заглавными, коротко
 #: scripts/machines/beam_sensor.gd
 #: scripts/world/ghost_plan.gd
@@ -11352,6 +11389,10 @@ msgstr "beam flows when an enemy is near"
 #: scripts/machines/beam_sensor.gd
 msgid "полон — луч идёт"
 msgstr "full — beam flows"
+
+#: scripts/machines/beam_sensor.gd
+msgid "чужак — луч"
+msgstr "stranger: beam"
 
 #: scripts/machines/burner.gd
 msgid " В рюкзак вернулось: %s."
@@ -12008,6 +12049,10 @@ msgid "выданное"
 msgstr "the last item"
 
 #: scripts/machines/dynamite.gd
+msgid "[E] или луч — поджечь · взрыв через %d с"
+msgstr "[E] or beam to light · blast in %d s"
+
+#: scripts/machines/dynamite.gd
 msgid "Фитиль горит! Отбеги: взрыв через %d с."
 msgstr "The fuse is lit! Step back: it blows in %d s."
 
@@ -12512,15 +12557,13 @@ msgstr "Place a chest next to the pad: the rocket takes parcels from it."
 msgid "Поставь рядом сундук для посылок"
 msgstr "Place a chest for parcels nearby"
 
-msgid "Почтовый ящик полон. Забери рыбок или освободи место в копилке рядом."
-msgstr "Mailbox is full. Collect the fish or make room in the nearby fish bank."
-
-msgid "ящик полон: забери рыбок или освободи копилку"
-msgstr "mailbox is full: collect the fish or make room in the fish bank"
-
 #: scripts/machines/mail_pad.gd
 msgid "Почтовая ракета вернулась: %s."
 msgstr "The mail rocket is back: %s."
+
+#: scripts/machines/mail_pad.gd
+msgid "Почтовый ящик полон. Забери рыбок или освободи место в копилке рядом."
+msgstr "Mailbox is full. Collect the fish or make room in the nearby fish bank."
 
 #: scripts/machines/mail_pad.gd
 msgid "Работает только одна твоя почтовая площадка — та, что поставлена первой. Эта закрыта."
@@ -14881,6 +14924,10 @@ msgid "Котик %s делит с тобой хозяйство: бери из 
 msgstr "%s shares their farm with you: take things from their chests."
 
 #: scripts/net/net_lapse.gd
+msgid "Пруд котика %s доступен только хозяину и его друзьям."
+msgstr "Only %s and their friends can use this pond."
+
+#: scripts/net/net_lapse.gd
 msgid "Своё хозяйство и так твоё."
 msgstr "Your own farm is already yours."
 
@@ -14963,6 +15010,10 @@ msgstr "This box belongs to %s: only they change the settings."
 #: scripts/net/net_lapse.gd
 msgid "Этого котика сейчас нет в игре."
 msgstr "That cat is not in the game right now."
+
+#: scripts/net/net_lapse.gd
+msgid "Этот пруд доступен только хозяину и его друзьям."
+msgstr "Only the owner and their friends can use this pond."
 
 #: scripts/net/net_lapse.gd
 msgid "постройка"
@@ -15987,6 +16038,11 @@ msgid " — ещё раз: густота"
 msgstr " — again: density"
 
 #: scripts/ui/editor_panel.gd
+msgctxt "рамка области"
+msgid "В наброски"
+msgstr "To sketches"
+
+#: scripts/ui/editor_panel.gd
 msgid "Вернуть мазок (Ctrl+Y)"
 msgstr "Redo stroke (Ctrl+Y)"
 
@@ -15995,13 +16051,17 @@ msgid "Время суток: день, ночь, идёт само (T)"
 msgstr "Time of day: day, night, runs by itself (T)"
 
 #: scripts/ui/editor_panel.gd
+msgid "Дать наброску другое имя"
+msgstr "Give the sketch another name"
+
+#: scripts/ui/editor_panel.gd
 msgctxt "рамка области"
 msgid "Залить"
 msgstr "Fill"
 
 #: scripts/ui/editor_panel.gd
-msgid "Залить рамку выбранным блоком (Enter)"
-msgstr "Fill the frame with the chosen block (Enter)"
+msgid "Залить рамку тем, что в палитре: блоком, постройкой, семечком (Enter)"
+msgstr "Fill the frame with what's in the palette: a block, a building or a seed (Enter)"
 
 #: scripts/ui/editor_panel.gd
 msgctxt "кнопка редактора"
@@ -16011,6 +16071,11 @@ msgstr "Play"
 #: scripts/ui/editor_panel.gd
 msgid "Играть: обычная игра на этой карте"
 msgstr "Play: a normal game on this map"
+
+#: scripts/ui/editor_panel.gd
+msgctxt "набросок"
+msgid "Имя"
+msgstr "Name"
 
 #: scripts/ui/editor_panel.gd
 msgid "Кисть больше ( ] )"
@@ -16029,6 +16094,38 @@ msgid "Меню: сохранить, выйти (Esc)"
 msgstr "Menu: save, exit (Esc)"
 
 #: scripts/ui/editor_panel.gd
+msgid "Набросок «%s» убран из альбома."
+msgstr "Sketch “%s” is out of the album."
+
+#: scripts/ui/editor_panel.gd
+msgid "Набросок «%s» — в палитре, во вкладке «Наброски». Выбери его и кликни по карте — встанет."
+msgstr "Sketch “%s” is in the palette, on the “Sketches” tab. Pick it and click the map to place it."
+
+#: scripts/ui/editor_panel.gd
+msgid "Набросок «%s» — в палитре, во вкладке «Наброски». Тапни его и отпусти палец на карте — встанет."
+msgstr "Sketch “%s” is in the palette, on the “Sketches” tab. Tap it, then lift your finger on the map to place it."
+
+#: scripts/ui/editor_panel.gd
+msgid "Набросок в альбоме. Как его назвать?"
+msgstr "The sketch is in the album. What should it be called?"
+
+#: scripts/ui/editor_panel.gd
+msgid "Набросок зеркально (F)"
+msgstr "Mirror the sketch (F)"
+
+#: scripts/ui/editor_panel.gd
+msgid "Набросок теперь называется «%s»."
+msgstr "The sketch is now called “%s”."
+
+#: scripts/ui/editor_panel.gd
+msgid "Нажми «Удалить» ещё раз — набросок «%s» уйдёт из альбома."
+msgstr "Press “Delete” again and sketch “%s” leaves the album."
+
+#: scripts/ui/editor_panel.gd
+msgid "Новое имя наброска"
+msgstr "New name for the sketch"
+
+#: scripts/ui/editor_panel.gd
 msgid "Отменить мазок (Ctrl+Z)"
 msgstr "Undo stroke (Ctrl+Z)"
 
@@ -16038,8 +16135,8 @@ msgid "Очистить"
 msgstr "Clear"
 
 #: scripts/ui/editor_panel.gd
-msgid "Очистить рамку: блоки, постройки, обшивку (Delete)"
-msgstr "Clear the frame: blocks, buildings, walls (Delete)"
+msgid "Очистить рамку: блоки, постройки, воду, обшивку, деревья (Delete)"
+msgstr "Clear the frame: blocks, buildings, water, walls, trees (Delete)"
 
 #: scripts/ui/editor_panel.gd
 msgid "Палитра: показать или свернуть"
@@ -16048,6 +16145,14 @@ msgstr "Palette: show or hide"
 #: scripts/ui/editor_panel.gd
 msgid "Пройтись котиком: проверить лапками (C)"
 msgstr "Walk as the kitty: test it with your paws (C)"
+
+#: scripts/ui/editor_panel.gd
+msgid "Пусто. Выдели кусок карты инструментом «Область» и нажми «В наброски» — он появится тут."
+msgstr "Empty. Select a piece of the map with the “Area” tool and press “To sketches” — it will show up here."
+
+#: scripts/ui/editor_panel.gd
+msgid "Рамку — в наброски: потом её можно поставить где угодно (Ctrl+C)"
+msgstr "Frame to sketches: you can place it anywhere later (Ctrl+C)"
 
 #: scripts/ui/editor_panel.gd
 msgid "Рюкзак и все вещи — наполнить сундук (Tab)"
@@ -16066,12 +16171,29 @@ msgid "Тетрадь схем: поставить чертёж (N)"
 msgstr "Blueprint notebook: place a blueprint (N)"
 
 #: scripts/ui/editor_panel.gd
+msgid "Убрать набросок из альбома"
+msgstr "Remove the sketch from the album"
+
+#: scripts/ui/editor_panel.gd
+msgctxt "набросок"
+msgid "Удалить"
+msgstr "Delete"
+
+#: scripts/ui/editor_panel.gd
 msgid "кисть пуста"
 msgstr "brush is empty"
 
 #: scripts/ui/editor_panel.gd
 msgid "клетка %d, %d%s"
 msgstr "square %d, %d%s"
+
+#: scripts/ui/editor_panel.gd
+msgid "клик — поставить, F — зеркально"
+msgstr "click to place, F to mirror"
+
+#: scripts/ui/editor_panel.gd
+msgid "отпусти палец — встанет"
+msgstr "lift your finger to place"
 
 #: scripts/ui/end_screen.gd
 msgid "[A] — новая попытка"
@@ -18794,6 +18916,10 @@ msgid "{name} — решена"
 msgstr "{name} — solved"
 
 #: scripts/ui/journal_panel.gd
+msgid "Вернуть обмен за бревно"
+msgstr "Reopen trade: 1 log"
+
+#: scripts/ui/journal_panel.gd
 msgid "Включить ярмарку"
 msgstr "Join the fair"
 
@@ -18812,6 +18938,10 @@ msgstr "Every bird is in the album — from every land of Murra!"
 #: scripts/ui/journal_panel.gd
 msgid "Вы помирились. До рассвета вывеску больше не трогаем."
 msgstr "You made up. Leave the sign alone until dawn."
+
+#: scripts/ui/journal_panel.gd
+msgid "Выйти и сбросить"
+msgstr "Leave and reset"
 
 #: scripts/ui/journal_panel.gd
 msgid "Выключить ярмарку"
@@ -18900,6 +19030,7 @@ msgstr "WORLD “%s”"
 
 #: scripts/ui/journal_panel.gd
 #: scripts/ui/main_menu.gd
+#: scripts/world/farm_board.gd
 msgid "Мир"
 msgstr "World"
 
@@ -18932,6 +19063,7 @@ msgid "Обмен с Пушком: %d колоска за яблоко, раз �
 msgstr "Fluffy offers an apple for %d wheat, once per shift."
 
 #: scripts/ui/journal_panel.gd
+#: scripts/world/farm_board.gd
 msgid "Обменять"
 msgstr "Trade"
 
@@ -18980,12 +19112,20 @@ msgid "Проба с Пушком"
 msgstr "Try Fluffy’s sign"
 
 #: scripts/ui/journal_panel.gd
+msgid "Пушок ждёт примирения у Большого дерева."
+msgstr "Fluffy is waiting to make peace at the Big Tree."
+
+#: scripts/ui/journal_panel.gd
 msgid "Пушок обиделся за вывеску. Новых сделок пока нет."
 msgstr "Fluffy is upset about the sign. No new trades for now."
 
 #: scripts/ui/journal_panel.gd
 msgid "Пушок сдержит обещание: яблоко останется за тобой."
 msgstr "Fluffy will keep his word: the apple is still set aside for you."
+
+#: scripts/ui/journal_panel.gd
+msgid "Ремонт не вернёт обмен: сегодня уже менялись."
+msgstr "Fixing it won’t give you another trade today."
 
 #: scripts/ui/journal_panel.gd
 msgid "С рекордом"
@@ -19044,6 +19184,10 @@ msgid "Тетрадь схем ›"
 msgstr "Blueprint notebook ›"
 
 #: scripts/ui/journal_panel.gd
+msgid "У Большого дерева уже можно бесплатно помириться с Пушком."
+msgstr "You can now make peace with Fluffy for free at the Big Tree."
+
+#: scripts/ui/journal_panel.gd
 msgid "У каждого края рецепт свой. Ещё не сварено: %s"
 msgstr "Every land has its own recipe. Not brewed yet: %s"
 
@@ -19070,6 +19214,10 @@ msgstr "Read terminals (hold E) — they give blueprints."
 #: scripts/ui/journal_panel.gd
 msgid "Это отправляют почтовой ракетой: заказ мира появится на её доске."
 msgstr "Send it with the mail rocket: the world's order will appear on its board."
+
+#: scripts/ui/journal_panel.gd
+msgid "Яблоко отложено. Забери за %d колоска без ремонта."
+msgstr "Your apple is saved. Pick it up for %d wheat without fixing the sign."
 
 #: scripts/ui/journal_panel.gd
 msgid "Яблоко отложено. Принеси %d колоска, когда удобно."
@@ -20917,6 +21065,11 @@ msgstr "A second press turns it off. Same with a plate: step on — the light st
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Выбери «ЧУЖОЙ». В сети датчик видит чужих в радиусе 8 клеток. Друзей хозяйства пропускает."
+msgstr "Select STRANGER. In multiplayer it detects strangers within 8 tiles. Farm friends pass freely."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Выключатель с памятью"
 msgstr "Switch with memory"
 
@@ -21067,6 +21220,11 @@ msgstr "Press — the door stays open; press again — it shuts."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Направь огонёк на датчик. На ночь положи в огонёк уголь."
+msgstr "Aim the ember at the sensor. Add coal for the night."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Нейрон: умная дверь"
 msgstr "Neuron: smart door"
 
@@ -21103,6 +21261,11 @@ msgstr "Ember → blinker → colored lamp."
 #: scripts/ui/scheme_book.gd
 msgid "Огонёк → плитка → нейрон → дверь. Носик нейрона — к двери (ПКМ)."
 msgstr "Ember → plate → neuron → door. Neuron nozzle — to the door (right click)."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Охрана двора"
+msgstr "Farm guard"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21161,6 +21324,11 @@ msgstr "The ghost doesn't fit: red squares are taken (%d). Clear them or stand i
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Проверь свет лампой. Затем поставь динамит или атомную бомбу на пути луча."
+msgstr "Test with a lamp. Then put dynamite or an atom bomb in the beam."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Раздатчик берёт предмет из сундука рядом и бросает вперёд (ПКМ — куда)."
 msgstr "The dispenser takes an item from the chest beside it and throws it forward (right click — direction)."
 
@@ -21171,6 +21339,11 @@ msgstr "No logic blocks nearby. Build a circuit and stand next to it."
 #: scripts/ui/scheme_book.gd
 msgid "СХЕМЫ ЭТОГО МИРА"
 msgstr "THIS WORLD'S BLUEPRINTS"
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
+msgid "Свет зажигает заряд, когда к двору подходит чужой игрок."
+msgstr "Light ignites a charge when a stranger approaches your farm."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21253,6 +21426,11 @@ msgstr "Teach it with examples: a kitty, nobody, a shadow nearby. No mistakes �
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
+msgid "Фитиль загорается один раз при включении света. У чужих домов взрывы запрещены."
+msgstr "The fuse ignites once when the beam turns on. Blasts are blocked near other homes."
+
+#. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
+#: scripts/ui/scheme_book.gd
 msgid "Хитрость: третья заслонка «НЕ» с рычагом-ловушкой запирает замок."
 msgstr "A trick: a third “NOT” shutter with a trap lever locks it."
 
@@ -21291,6 +21469,14 @@ msgstr "Search is not running"
 #: scripts/ui/server_browser.gd
 msgid "лобби"
 msgstr "lobby"
+
+#: scripts/ui/sketch_name_box.gd
+msgid "Имя наброска"
+msgstr "Sketch name"
+
+#: scripts/ui/sketch_name_box.gd
+msgid "Как есть"
+msgstr "Keep it"
 
 #: scripts/ui/storage_panel.gd
 msgid "БИЛЕТ В ТРЮМЕ"
@@ -22250,6 +22436,10 @@ msgstr "one more worker, an awning and pricier goods: glass and copper ingots"
 msgid "ещё один работник, фонарики и товары мастера"
 msgstr "one more worker, lanterns and crafter's goods"
 
+#: scripts/world/farm.gd
+msgid "налёт −%d"
+msgstr "raid −%d"
+
 #. порядковое слово к «звезда прилавка»: «вторая звезда» — «second star»
 #: scripts/world/farm.gd
 msgid "первая"
@@ -22295,6 +22485,22 @@ msgid "четвёртая"
 msgstr "fourth"
 
 #: scripts/world/farm_board.gd
+msgid " (бот, рыбак)"
+msgstr " (fishing bot)"
+
+#: scripts/world/farm_board.gd
+msgid " (бот, рыбак, пруд больше)"
+msgstr " (fishing bot, bigger pond)"
+
+#: scripts/world/farm_board.gd
+msgid " (бот, торговля)"
+msgstr " (trade bot)"
+
+#: scripts/world/farm_board.gd
+msgid " (нет в сети)"
+msgstr " (offline)"
+
+#: scripts/world/farm_board.gd
 msgid " · зарплата −%d"
 msgstr " · wages −%d"
 
@@ -22323,8 +22529,20 @@ msgid "%d из %d"
 msgstr "%d of %d"
 
 #: scripts/world/farm_board.gd
+msgid "%d очк. · %d/3 · последняя %d"
+msgstr "%d pts · %d/3 · last shift %d"
+
+#: scripts/world/farm_board.gd
 msgid "%s (и ещё %d угля на старт)"
 msgstr "%s (plus %d coal for launch)"
+
+#: scripts/world/farm_board.gd
+msgid "%s · победы %d–%d"
+msgstr "%s · wins %d–%d"
+
+#: scripts/world/farm_board.gd
+msgid "%s · пруд +%d, прилавок +%d, почта +%d, зарплаты −%d. Остаток: %s."
+msgstr "%s · pond +%d, stall +%d, mail +%d, wages −%d. Left: %s."
 
 #: scripts/world/farm_board.gd
 msgid "%s · червь"
@@ -22343,6 +22561,14 @@ msgid "%s просит: %s"
 msgstr "%s wants: %s"
 
 #: scripts/world/farm_board.gd
+msgid "%s: %d очк. за смену, у тебя %d"
+msgstr "%s: %d pts per shift, you: %d"
+
+#: scripts/world/farm_board.gd
+msgid "%s: %d очк. за смену, у тебя смен ещё не было"
+msgstr "%s: %d pts per shift, you haven’t finished a shift yet"
+
+#: scripts/world/farm_board.gd
 msgid "%s: забери или поставь копилку рядом"
 msgstr "%s: take them or place a fish bank nearby"
 
@@ -22357,6 +22583,10 @@ msgstr "%s; for now — %s"
 #: scripts/world/farm_board.gd
 msgid ", подкормлена: растёт вдвое быстрее"
 msgstr ", fed: growing twice as fast"
+
+#: scripts/world/farm_board.gd
+msgid "2 пшеницы на яблоко у ярмарки · раз за смену"
+msgstr "Trade 2 wheat for an apple at the fair once per shift"
 
 #: scripts/world/farm_board.gd
 msgid ": не клюёт — дай подрасти или покорми плодом"
@@ -22375,8 +22605,28 @@ msgid "Вода у удочки"
 msgstr "Water by the rod"
 
 #: scripts/world/farm_board.gd
+msgid "Вражда · %s · победы %d–%d · сыграно %d/3"
+msgstr "Feud · %s · wins %d–%d · shifts %d/3"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда · %s · раунд начнётся на рассвете"
+msgstr "Rivalry · %s · round starts at dawn"
+
+#: scripts/world/farm_board.gd
+msgid "Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время спора обмен закрыт. Приз — флажок."
+msgstr "First to two wins over three shifts. Each shift has its own score. Trading at the fair closes during the feud. The winner gets a flag."
+
+#: scripts/world/farm_board.gd
+msgid "Вражда с %s со следующего рассвета"
+msgstr "Start a feud with %s at dawn"
+
+#: scripts/world/farm_board.gd
 msgid "Вчера: %s"
 msgstr "Yesterday: %s"
+
+#: scripts/world/farm_board.gd
+msgid "Вызвать"
+msgstr "Challenge"
 
 #: scripts/world/farm_board.gd
 msgid "Выполни задание жителя Мурграда — откроется рецепт прилавка, и горожане придут за покупками."
@@ -22385,6 +22635,26 @@ msgstr "Do a task for a kitty of Murgrad — the stall recipe will open, and tow
 #: scripts/world/farm_board.gd
 msgid "ГОНДОЛЫ"
 msgstr "GONDOLAS"
+
+#: scripts/world/farm_board.gd
+msgid "Двор участника работает, пока сервер открыт. Налёты выключены: их можно разрешить отдельно."
+msgstr "Your farm keeps working while the server runs. Raids are off unless you allow them separately."
+
+#: scripts/world/farm_board.gd
+msgid "Для бонуса нужно покрыть зарплаты. Проверь другие дела или расходы."
+msgstr "To earn the bonus, bring in more than you pay in wages. Check other trades or your costs."
+
+#: scripts/world/farm_board.gd
+msgid "Для бонуса: ещё %d по делу «%s» при тех же зарплатах."
+msgstr "For the bonus: earn %d more from “%s” at the current wages."
+
+#: scripts/world/farm_board.gd
+msgid "Для раунда ещё рыбки: %s. При тех же зарплатах."
+msgstr "Fish still needed to win: %s. If wages stay the same."
+
+#: scripts/world/farm_board.gd
+msgid "До обгона ещё рыбки: %s. При тех же зарплатах и счёте соседей."
+msgstr "Fish still needed to move up: %s. If wages and other scores stay the same."
 
 #: scripts/world/farm_board.gd
 msgid "До рекорда: %d очк."
@@ -22399,8 +22669,16 @@ msgid "Другому миру"
 msgstr "another world"
 
 #: scripts/world/farm_board.gd
+msgid "Если очки равны и оба получили бонус, пруд побеждает прилавок, прилавок — почту, а почта — пруд."
+msgstr "If scores are tied and both earned a bonus, pond beats stall, stall beats mail and mail beats pond."
+
+#: scripts/world/farm_board.gd
 msgid "Ещё можно открыть: %s"
 msgstr "Still to earn: %s"
+
+#: scripts/world/farm_board.gd
+msgid "Ждём ответ до рассвета · %s"
+msgstr "Waiting until dawn for a reply from %s"
 
 #: scripts/world/farm_board.gd
 msgid "ЗАВОДНЫЕ КОТИКИ"
@@ -22423,6 +22701,10 @@ msgid "Завтра спросят"
 msgstr "Tomorrow they'll want"
 
 #: scripts/world/farm_board.gd
+msgid "Заказ оплачен, но не весь урожай подтверждён. Ручной запас держи подальше от прилавка."
+msgstr "Order paid, but not all produce was from the picker. Keep hand-picked stock away from the stall."
+
+#: scripts/world/farm_board.gd
 msgid "Замер начнётся на рассвете."
 msgstr "Scoring starts at dawn."
 
@@ -22431,8 +22713,20 @@ msgid "Замер: %d из %d полных смен."
 msgstr "Scoring: %d of %d full shifts."
 
 #: scripts/world/farm_board.gd
+msgid "Запрет действует сразу и не завершает дуэль. Оплаченный сторож защищает копилку."
+msgstr "Turning raids off takes effect right away and won’t end the duel. A paid guard protects your bank."
+
+#: scripts/world/farm_board.gd
+msgid "Запретить налёты"
+msgstr "Disable raids"
+
+#: scripts/world/farm_board.gd
 msgid "Заторов нет: хозяйство работает само"
 msgstr "No jams: the farm runs by itself"
+
+#: scripts/world/farm_board.gd
+msgid "К прилавку"
+msgstr "To the stall"
 
 #: scripts/world/farm_board.gd
 msgid "К удочке"
@@ -22451,6 +22745,18 @@ msgid "Копилки нет"
 msgstr "No fish bank"
 
 #: scripts/world/farm_board.gd
+msgid "Корзина и прилавок должны быть в зоне копилки."
+msgstr "The basket and stall both need to be in range of a fish bank."
+
+#: scripts/world/farm_board.gd
+msgid "Корзина слишком далеко. Поставь её ближе к прилавку."
+msgstr "The basket is too far away. Move it closer to the stall."
+
+#: scripts/world/farm_board.gd
+msgid "Корзине и прилавку нужен один твой сундук без замочка."
+msgstr "The basket and stall need to share one of your unlocked chests."
+
+#: scripts/world/farm_board.gd
 msgid "Котик-рыбак — первый улов работника"
 msgstr "Fishing cat — a worker’s first catch"
 
@@ -22459,8 +22765,32 @@ msgid "Личный рекорд: %d очк."
 msgstr "Personal best: %d pts."
 
 #: scripts/world/farm_board.gd
+msgid "Лучшие дворы ярмарки в других мирах:"
+msgstr "Top fair farms in other worlds:"
+
+#: scripts/world/farm_board.gd
+msgid "Место %d · %s"
+msgstr "Rank %d · %s"
+
+#: scripts/world/farm_board.gd
+msgid "Место — по среднему за три смены. С каждого дела в зачёт идут до %d рыбок. После зарплат каждая из них даёт %d очка. Бонус выбранного дела: +%d за выручку от %d рыбок при положительном зачёте."
+msgstr "Rank uses the average of the last three shifts. Up to %d fish per trade count. Each fish left after wages is worth %d points. Earn +%d if your chosen trade brings in at least %d fish and your score is positive."
+
+#: scripts/world/farm_board.gd
+msgid "Налёт"
+msgstr "Raid"
+
+#: scripts/world/farm_board.gd
+msgid "Налёты включатся после сыгранного рассвета."
+msgstr "Raids go live at the next dawn that isn’t skipped."
+
+#: scripts/world/farm_board.gd
 msgid "Начни с удочки у пруда и копилки рядом."
 msgstr "Start with a rod by a pond and a fish bank nearby."
+
+#: scripts/world/farm_board.gd
+msgid "Ничья"
+msgstr "Draw"
 
 #: scripts/world/farm_board.gd
 msgid "Ничья с рекордом — оба на первом месте."
@@ -22475,6 +22805,14 @@ msgid "Новый рекорд: %d очк. Было %d."
 msgstr "New record: %d pts, up from %d."
 
 #: scripts/world/farm_board.gd
+msgid "Ночью у копилки %s · 7 с · вражда"
+msgstr "At %s’s bank at night · 7 s · feud"
+
+#: scripts/world/farm_board.gd
+msgid "Нужен рабочий котик рядом с корзиной и прилавком."
+msgstr "You need a worker kitty near the basket and stall."
+
+#: scripts/world/farm_board.gd
 msgid "Нужна твоя лапа: %d"
 msgstr "Your paw is needed: %d"
 
@@ -22487,8 +22825,28 @@ msgid "Общий замер: %d из %d полных смен."
 msgstr "Shared scoring: %d of %d full shifts."
 
 #: scripts/world/farm_board.gd
+msgid "Один котик может и собирать, и продавать. Загляни в заказы прилавка."
+msgstr "One kitty can harvest and sell. Check the stall orders."
+
+#: scripts/world/farm_board.gd
+msgid "Ориентир появится после первой сыгранной смены соперника."
+msgstr "A target will appear after your rival completes their first shift."
+
+#: scripts/world/farm_board.gd
+msgid "Ориентир раунда: %d очк. соперника в прошлую смену."
+msgstr "Round target: your rival scored %d last shift."
+
+#: scripts/world/farm_board.gd
 msgid "Освободи место в копилке для улова."
 msgstr "Make room for the catch in the fish bank."
+
+#: scripts/world/farm_board.gd
+msgid "Отклонить"
+msgstr "Decline"
+
+#: scripts/world/farm_board.gd
+msgid "Отменить"
+msgstr "Cancel"
 
 #: scripts/world/farm_board.gd
 msgid "ПОЧТА"
@@ -22507,12 +22865,20 @@ msgid "Первый результат: %d очк."
 msgstr "First result: %d pts."
 
 #: scripts/world/farm_board.gd
+msgid "Победа"
+msgstr "Victory"
+
+#: scripts/world/farm_board.gd
 msgid "Подкорми рыбу у удочки или попробуй отдельный пруд."
 msgstr "Feed the fish at the rod or try a separate pond."
 
 #: scripts/world/farm_board.gd
 msgid "Пока нет очков."
 msgstr "No points yet."
+
+#: scripts/world/farm_board.gd
+msgid "Пока соперник сильнее. Можно отказаться или сначала подтянуть своё хозяйство."
+msgstr "Your rival is stronger for now. You can decline or build up your farm first."
 
 #: scripts/world/farm_board.gd
 msgid "Покрытие: %d кл. · %d очк."
@@ -22531,12 +22897,32 @@ msgid "Получено: %s"
 msgstr "Earned: %s"
 
 #: scripts/world/farm_board.gd
+msgid "Помириться"
+msgstr "Make peace"
+
+#: scripts/world/farm_board.gd
 msgid "Попробуй пруд побольше: вместимость вырастет сразу, а запас рыбок — через несколько смен."
 msgstr "Try a bigger pond: it can hold more fish right away, but the stock takes a few shifts to grow."
 
 #: scripts/world/farm_board.gd
+msgid "Поражение"
+msgstr "Defeat"
+
+#: scripts/world/farm_board.gd
+msgid "Последнее успешное дело соперника — %s."
+msgstr "Your rival last earned a bonus in %s."
+
+#: scripts/world/farm_board.gd
+msgid "Последний налёт · день %d · %s забрал из копилки %d."
+msgstr "Last raid · day %d · %s took %d from your bank."
+
+#: scripts/world/farm_board.gd
 msgid "Поставь копилку ближе или открой проход."
 msgstr "Move the fish bank closer or clear a path."
+
+#: scripts/world/farm_board.gd
+msgid "Поставь корзину у плодовых деревьев недалеко от прилавка."
+msgstr "Put a basket by fruit trees near the stall."
 
 #: scripts/world/farm_board.gd
 msgid "Поставь корзину, тележку, удочку или верстак и расколдуй ночью котика-ниндзя — он останется работать."
@@ -22559,8 +22945,24 @@ msgid "Почтовый ящик"
 msgstr "Mailbox"
 
 #: scripts/world/farm_board.gd
+msgid "При равных очках решит бонус дела «%s», если у соперника останется прежнее дело и бонус."
+msgstr "In a tie, “%s” wins if your rival keeps their last specialty and bonus."
+
+#: scripts/world/farm_board.gd
 msgid "При таком счёте до обгона Снежка: %d очк."
 msgstr "At these scores, %d more pts. would put you ahead of Snowball."
+
+#: scripts/world/farm_board.gd
+msgid "При этих зарплатах за смену не обогнать. Следующие смены тоже идут в зачёт."
+msgstr "At these wages you can’t move up this shift. Later shifts still count."
+
+#: scripts/world/farm_board.gd
+msgid "При этих зарплатах раунд не взять, если соперник повторит результат."
+msgstr "At these wages, you can’t win if your rival repeats their score."
+
+#: scripts/world/farm_board.gd
+msgid "Принять"
+msgstr "Accept"
 
 #: scripts/world/farm_board.gd
 msgid "Приручи червя лакомством и поставь ему нору — он будет носить руду из-под земли в ящик червя."
@@ -22575,8 +22977,24 @@ msgid "Прогноз потока: %d очк. Для прибавки — ещ�
 msgstr "Flow forecast: %d pts. Another %s from your workers would raise it if wages stay the same."
 
 #: scripts/world/farm_board.gd
+msgid "Прогноз: %d очк. · в зачёт %d из %d рыбок до зарплат · бонус +%d."
+msgstr "Projected: %d pts · %d of %d fish count before wages · bonus +%d."
+
+#: scripts/world/farm_board.gd
 msgid "Прошлая смена: рыбок %d, зарплата %d, рабочих клеток %d."
 msgstr "Yesterday: fish %d, wages %d, working tiles %d."
+
+#: scripts/world/farm_board.gd
+msgid "Пруд"
+msgstr "Pond"
+
+#: scripts/world/farm_board.gd
+msgid "Пруд и сад вместе — две прибыльные смены с уловом и продажей"
+msgstr "Pond and orchard team up — two profitable shifts with a catch and a sale"
+
+#: scripts/world/farm_board.gd
+msgid "Пруд и сад вместе: %d из %d смен с прибылью."
+msgstr "Pond and orchard team up: %d of %d profitable shifts."
 
 #: scripts/world/farm_board.gd
 msgid "Пруд кормит двор — три смены с прибылью"
@@ -22597,6 +23015,22 @@ msgstr "WORKERS"
 #: scripts/world/farm_board.gd
 msgid "РЫБА"
 msgstr "FISH"
+
+#: scripts/world/farm_board.gd
+msgid "РЫБКИ: ПРУД И САД"
+msgstr "FISH: POND AND ORCHARD"
+
+#: scripts/world/farm_board.gd
+msgid "Разминка"
+msgstr "Warm-up"
+
+#: scripts/world/farm_board.gd
+msgid "Разминка до рассвета"
+msgstr "Warm-up until dawn"
+
+#: scripts/world/farm_board.gd
+msgid "Разрешить налёты"
+msgstr "Allow raids"
 
 #: scripts/world/farm_board.gd
 msgid "Расколдуй котика, чтобы он рыбачил сам."
@@ -22639,8 +23073,28 @@ msgid "СКЛАД"
 msgstr "STORAGE"
 
 #: scripts/world/farm_board.gd
+msgid "Сад кормит лавку — котики собрали и продали урожай в двух сменах"
+msgstr "Orchard to stall — kitties harvested and sold produce on two shifts"
+
+#: scripts/world/farm_board.gd
+msgid "Сад → прилавок: подтверждено смен %d из %d."
+msgstr "Orchard to stall: %d of %d shifts confirmed."
+
+#: scripts/world/farm_board.gd
 msgid "Связанный двор — %d рабочих клеток"
 msgstr "Connected farm — %d working tiles"
+
+#: scripts/world/farm_board.gd
+msgid "Сегодня"
+msgstr "Today"
+
+#: scripts/world/farm_board.gd
+msgid "Сегодня из сада продано заказов: %d. Выручка до зарплат: %d рыбок."
+msgstr "Orchard orders sold today: %d. Fish earned before wages: %d."
+
+#: scripts/world/farm_board.gd
+msgid "Сегодня — %s. Завтра — %s."
+msgstr "Today — %s. Tomorrow — %s."
 
 #: scripts/world/farm_board.gd
 msgid "Сегодня: %s"
@@ -22649,6 +23103,22 @@ msgstr "Today: %s"
 #: scripts/world/farm_board.gd
 msgid "Сегодня: улов %d, зарплата рыбаков %d."
 msgstr "Today: %d fish caught, %d paid in fishing wages."
+
+#: scripts/world/farm_board.gd
+msgid "Сейчас выключены. По согласию обеих сторон: до %d рыбок ночью, пока хозяина нет."
+msgstr "Off now. If you both opt in: up to %d fish at night while the owner is away."
+
+#: scripts/world/farm_board.gd
+msgid "Сейчас хватит для обгона: %d очк. в рейтинге, если соседи не прибавят."
+msgstr "Enough to move up now: %d ranking pts if other scores don’t rise."
+
+#: scripts/world/farm_board.gd
+msgid "Сейчас хватит, если соперник повторит свой результат."
+msgstr "You have enough if your rival repeats their score."
+
+#: scripts/world/farm_board.gd
+msgid "Сменить"
+msgstr "Change"
 
 #: scripts/world/farm_board.gd
 msgid "Снежок: поток %d · покрытие %d · рыбак %d очк."
@@ -22679,6 +23149,10 @@ msgid "Удочка у воды ловит рыбки. Рыба в озере р
 msgstr "A fishing rod by the water catches fish. Fish in a lake grow by themselves, but catch them all and you'll wait a long time."
 
 #: scripts/world/farm_board.gd
+msgid "Флажки · %d"
+msgstr "Flags · %d"
+
+#: scripts/world/farm_board.gd
 msgid "Хозяйства пока нет. Это доска управляющего: когда появятся работники, прилавок или почта, здесь будет видно, кто чем занят, где затор и сколько рыбок принёс день."
 msgstr "No farm yet. This is the manager's board: when you have workers, a stall or mail, you'll see here who's doing what, where things are stuck and how many fish the day brought."
 
@@ -22693,6 +23167,10 @@ msgstr "Light flower"
 #: scripts/world/farm_board.gd
 msgid "ЧЕРВИ"
 msgstr "WORMS"
+
+#: scripts/world/farm_board.gd
+msgid "ЯРМАРКА"
+msgstr "FAIR"
 
 #: scripts/world/farm_board.gd
 msgid "без дела %d %%"
@@ -22911,6 +23389,10 @@ msgid "продано всё, что спрашивают в этом краю"
 msgstr "you've sold everything this land asks for"
 
 #: scripts/world/farm_board.gd
+msgid "пруд %d, сад %d, зарплаты двора %d. После зарплат: %s."
+msgstr "pond %d, orchard %d, all wages %d. After wages: %s."
+
+#: scripts/world/farm_board.gd
 msgid "пуста: приручи червя лакомством или позови своего"
 msgstr "empty: tame a worm with a treat or call your own"
 
@@ -22997,6 +23479,10 @@ msgid "тележке нужен работник"
 msgstr "the cart needs a worker"
 
 #: scripts/world/farm_board.gd
+msgid "только автоматика"
+msgstr "automated income only"
+
+#: scripts/world/farm_board.gd
 msgid "уже в сундуке"
 msgstr "already in the chest"
 
@@ -23007,6 +23493,10 @@ msgstr "flies off at dawn: %d of %d orders ready"
 #: scripts/world/farm_board.gd
 msgid "ходит по линии: на станциях нет заказанного"
 msgstr "running the line: the stations have none of the ordered things"
+
+#: scripts/world/farm_board.gd
+msgid "ящик полон: забери рыбок или освободи копилку"
+msgstr "mailbox is full: collect the fish or make room in the fish bank"
 
 #: scripts/world/farm_board.gd
 msgid "ящику нужен работник"
@@ -23628,13 +24118,37 @@ msgid "%s редактор не стирает."
 msgstr "The editor doesn't erase %s."
 
 #: scripts/world/map_editor.gd
+msgid "В альбоме %d набросков: самый старый ушёл, чтобы влез новый."
+msgstr "The album holds %d sketches: the oldest one left to make room for the new one."
+
+#: scripts/world/map_editor.gd
+msgid "В набросках пусто: выдели кусок карты рамкой (G) и нажми «В наброски» (Ctrl+C)."
+msgstr "No sketches yet: select a piece of the map with a frame (G) and press “To sketches” (Ctrl+C)."
+
+#: scripts/world/map_editor.gd
+msgid "В рамке нет места, где %s встанет."
+msgstr "There's no room in the frame for this: %s."
+
+#: scripts/world/map_editor.gd
+msgid "В рамке пусто — запоминать нечего."
+msgstr "The frame is empty — nothing to save."
+
+#: scripts/world/map_editor.gd
 #: scripts/world/workers.gd
 msgid "В этом мире уже работают %d котиков — новым места нет."
 msgstr "%d kitties are already working in this world — no room for new ones."
 
 #: scripts/world/map_editor.gd
+msgid "Встало %d — больше за раз не ставится."
+msgstr "%d placed — that's the most at once."
+
+#: scripts/world/map_editor.gd
 msgid "Вышей нашивку в ателье — тогда дерево возьмёт твою ДНК."
 msgstr "Stitch a patch in the Sewing Room — then the tree will take your DNA."
+
+#: scripts/world/map_editor.gd
+msgid "Залито: %s × %d."
+msgstr "Filled: %s × %d."
 
 #: scripts/world/map_editor.gd
 msgid "Играть не вышло: %s."
@@ -23649,6 +24163,10 @@ msgid "Кисть пуста: выбери блок в палитре."
 msgstr "The brush is empty: pick a block in the palette."
 
 #: scripts/world/map_editor.gd
+msgid "Кисть пуста: выбери в палитре, чем залить рамку."
+msgstr "The brush is empty: pick something in the palette to fill the frame with."
+
+#: scripts/world/map_editor.gd
 msgid "Кисть: веди пальцем — рисует. Тап по постройке — повернуть, по сундуку — открыть."
 msgstr "Brush: drag your finger to draw. Tap a building to turn it, a chest to open it."
 
@@ -23659,6 +24177,10 @@ msgstr "Brush: left button draws, right erases. Click a building to turn it, a c
 #: scripts/world/map_editor.gd
 msgid "Котик на карте: проверь лапками. В редактор — %s."
 msgstr "Your kitty is on the map: test it with your paws. Back to the editor — %s."
+
+#: scripts/world/map_editor.gd
+msgid "Котика-работника сажает кисть — на рабочее место."
+msgstr "A worker kitty is placed with the brush — on a workplace."
 
 #: scripts/world/map_editor.gd
 msgid "Котика-работника сажают на рабочее место: корзину, тележку, удочку, верстак."
@@ -23673,20 +24195,44 @@ msgid "Ластик: стирает постройку, блок, обшивку
 msgstr "Eraser: erases buildings, blocks, walls — a layer a stroke."
 
 #: scripts/world/map_editor.gd
+msgid "Набросок «%s» — у курсора: клик — поставить, F — зеркально."
+msgstr "Sketch “%s” is at the cursor: click to place, F to mirror."
+
+#: scripts/world/map_editor.gd
+msgid "Набросок «%s»: веди пальцем по карте, отпусти — встанет. «⇆» — зеркально."
+msgstr "Sketch “%s”: drag your finger across the map, let go to place it. “⇆” mirrors it."
+
+#: scripts/world/map_editor.gd
+msgid "Набросок встанет зеркально."
+msgstr "The sketch will be placed mirrored."
+
+#: scripts/world/map_editor.gd
+msgid "Набросок встанет как нарисован."
+msgstr "The sketch will be placed as drawn."
+
+#: scripts/world/map_editor.gd
+msgid "Набросок ставит кисть: кликни по карте."
+msgstr "Sketches are placed with the brush: click the map."
+
+#: scripts/world/map_editor.gd
+msgid "Набросок ставит кисть: тапни по карте."
+msgstr "Sketches are placed with the brush: tap the map."
+
+#: scripts/world/map_editor.gd
+msgid "Не все деревья встали: им нужна трава и три клетки до соседних растений."
+msgstr "Not all trees were planted: they need grass and three cells to the nearest plants."
+
+#: scripts/world/map_editor.gd
 msgid "Область"
 msgstr "Area"
 
 #: scripts/world/map_editor.gd
-msgid "Область заливают блоком или обшивкой — выбери его в палитре. Постройки ставит кисть."
-msgstr "An area is filled with a block or wall — pick one in the palette. Buildings go in with the brush."
+msgid "Область: протяни рамку, потом «Залить» тем, что в палитре, «Очистить» или «В наброски» (Ctrl+C). Esc — снять."
+msgstr "Area: drag a frame, then “Fill” with what's in the palette, “Clear” or “To sketches” (Ctrl+C). Esc removes it."
 
 #: scripts/world/map_editor.gd
-msgid "Область: протяни рамку, потом «Залить» или «Очистить»."
-msgstr "Area: drag a frame, then “Fill” or “Clear”."
-
-#: scripts/world/map_editor.gd
-msgid "Область: протяни рамку, потом «Залить» или «Очистить». Esc — снять."
-msgstr "Area: drag a frame, then “Fill” or “Clear”. Esc removes it."
+msgid "Область: протяни рамку, потом «Залить» тем, что в палитре, «Очистить» или «В наброски»."
+msgstr "Area: drag a frame, then “Fill” with what's in the palette, “Clear” or “To sketches”."
 
 #: scripts/world/map_editor.gd
 msgid "Отменять нечего."
@@ -23695,6 +24241,10 @@ msgstr "Nothing to undo."
 #: scripts/world/map_editor.gd
 msgid "Повторять нечего."
 msgstr "Nothing to redo."
+
+#: scripts/world/map_editor.gd
+msgid "Посажено: %s × %d."
+msgstr "Planted: %s × %d."
 
 #: scripts/world/map_editor.gd
 msgid "Рука: клик — настроить постройку или открыть сундук, правая кнопка — повернуть. Тяни — двигать карту."
@@ -23733,8 +24283,16 @@ msgid "Сеятель: сеет выбранный блок в породу. П�
 msgstr "Seeder: sows the chosen block into rock. Right button removes it."
 
 #: scripts/world/map_editor.gd
+msgid "Сначала выдели кусок карты рамкой: инструмент «Область» (G)."
+msgstr "First select a piece of the map with a frame: the “Area” tool (G)."
+
+#: scripts/world/map_editor.gd
 msgid "Старт здесь: на этой карте котик начнёт игру отсюда."
 msgstr "Start is here: on this map the kitty will begin the game from this spot."
+
+#: scripts/world/map_editor.gd
+msgid "Старт на карте один — его ставит кисть."
+msgstr "There's only one start on the map — place it with the brush."
 
 #: scripts/world/map_editor.gd
 msgid "Старт ставят туда, где котик может стоять: в свободную клетку над полом."
@@ -23757,8 +24315,16 @@ msgid "Схема «%s»: встало %s, не встало %s — там за�
 msgstr "“%s”: %s placed, %s didn't fit — those spots are taken. Erase what's in the way and place it again."
 
 #: scripts/world/map_editor.gd
+msgid "Тайник руин и пост соседа остались на месте — их клетки набросок обошёл."
+msgstr "The ruin cache and the neighbor's post stayed put — the sketch went around their cells."
+
+#: scripts/world/map_editor.gd
 msgid "Такую постройку ставит только мир — в палитре её нет."
 msgstr "Only the world places this building — it isn't in the palette."
+
+#: scripts/world/map_editor.gd
+msgid "Тут не посадить: семечку нужна трава или земля и место над ней, а растениям — три клетки друг от друга."
+msgstr "Can't plant here: a seed needs grass or dirt with room above it, and plants need three cells between them."
 
 #: scripts/world/map_editor.gd
 msgid "У этой постройки настроек нет. Повернуть — %s."
@@ -23811,6 +24377,66 @@ msgstr "sparse"
 #: scripts/world/map_editor.gd
 msgid "тап кистью"
 msgstr "tap with the brush"
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда · очки %d–%d · победы %d–%d. Выбери дело на завтра в журнале."
+msgstr "Feud · points %d–%d · wins %d–%d. Pick tomorrow’s focus in the journal."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов принят! Первая смена вражды начнётся на рассвете."
+msgstr "Challenge accepted! Your feud starts at dawn."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Для двух дворов нет свободного места над землёй."
+msgstr "There’s no room above ground for two farms."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Для налёта дождись ночи."
+msgstr "Wait until night to raid."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Копилку охраняет сторож."
+msgstr "A guard is watching the bank."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Налёт сорвался."
+msgstr "Raid interrupted."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Налёт удался! В твоей копилке +%d."
+msgstr "Raid successful! +%d in your bank."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Налёт! Оставайся у копилки 7 секунд."
+msgstr "Raiding! Stay by the bank for 7 seconds."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Нужна своя копилка со свободным местом."
+msgstr "You need room in a bank of your own."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Нужны две пшеницы и место для яблока."
+msgstr "You need two wheat and room for an apple."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Подойди к чужой копилке на три клетки."
+msgstr "Move within three tiles of their bank."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."
+msgstr "Snowball isn’t giving up: he dug his pond deeper and planted a second apple tree — now his fisher catches more."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."
+msgstr "You have a challenge at the fair! Reply in your farm journal before dawn."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."
+msgstr "Fair · %d points this shift. See results and challenges in your farm journal."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка изменилась. Загляни в журнал."
+msgstr "The fair has changed. Check your journal."
 
 #: scripts/world/scheme_code.gd
 msgid "в коде нет блоков, которые знает эта версия игры"
@@ -24909,445 +25535,3 @@ msgstr "Wild worm"
 #: scripts/world/worm_raids.gd
 msgid "Земля дрожит у ящика червя! Ползёт дикий червь: поставь рядом фонарь или прогони его."
 msgstr "The ground shakes by the worm box! A wild worm is coming: put a lamp nearby or chase it off."
-
-#: scripts/world/farm_board.gd
-msgid "Сад кормит лавку — котики собрали и продали урожай в двух сменах"
-msgstr "Orchard to stall — kitties harvested and sold produce on two shifts"
-
-#: scripts/world/farm_board.gd
-msgid "Сад → прилавок: подтверждено смен %d из %d."
-msgstr "Orchard to stall: %d of %d shifts confirmed."
-
-#: scripts/world/farm_board.gd
-msgid "Сегодня из сада продано заказов: %d. Выручка до зарплат: %d рыбок."
-msgstr "Orchard orders sold today: %d. Fish earned before wages: %d."
-
-#: scripts/world/farm_board.gd
-msgid "Заказ оплачен, но не весь урожай подтверждён. Ручной запас держи подальше от прилавка."
-msgstr "Order paid, but not all produce was from the picker. Keep hand-picked stock away from the stall."
-
-#: scripts/world/farm_board.gd
-msgid "К прилавку"
-msgstr "To the stall"
-
-#: scripts/ui/journal_panel.gd
-msgid "Пушок ждёт примирения у Большого дерева."
-msgstr "Fluffy is waiting to make peace at the Big Tree."
-
-#: scripts/ui/journal_panel.gd
-msgid "У Большого дерева уже можно бесплатно помириться с Пушком."
-msgstr "You can now make peace with Fluffy for free at the Big Tree."
-
-#: scripts/world/farm_board.gd
-msgid "РЫБКИ: ПРУД И САД"
-msgstr "FISH: POND AND ORCHARD"
-
-#: scripts/world/farm_board.gd
-msgid "только автоматика"
-msgstr "automated income only"
-
-#: scripts/world/farm_board.gd
-msgid "пруд %d, сад %d, зарплаты двора %d. После зарплат: %s."
-msgstr "pond %d, orchard %d, all wages %d. After wages: %s."
-
-#: scripts/world/farm_board.gd
-msgid "Пруд и сад вместе — две прибыльные смены с уловом и продажей"
-msgstr "Pond and orchard team up — two profitable shifts with a catch and a sale"
-
-#: scripts/world/farm_board.gd
-msgid "Пруд и сад вместе: %d из %d смен с прибылью."
-msgstr "Pond and orchard team up: %d of %d profitable shifts."
-
-#: scripts/world/farm_board.gd
-msgid "Поставь корзину у плодовых деревьев недалеко от прилавка."
-msgstr "Put a basket by fruit trees near the stall."
-
-#: scripts/world/farm_board.gd
-msgid "Корзина слишком далеко. Поставь её ближе к прилавку."
-msgstr "The basket is too far away. Move it closer to the stall."
-
-#: scripts/world/farm_board.gd
-msgid "Корзине и прилавку нужен один твой сундук без замочка."
-msgstr "The basket and stall need to share one of your unlocked chests."
-
-#: scripts/world/farm_board.gd
-msgid "Корзина и прилавок должны быть в зоне копилки."
-msgstr "The basket and stall both need to be in range of a fish bank."
-
-#: scripts/world/farm_board.gd
-msgid "Один котик может и собирать, и продавать. Загляни в заказы прилавка."
-msgstr "One kitty can harvest and sell. Check the stall orders."
-
-#: scripts/world/farm_board.gd
-msgid "Нужен рабочий котик рядом с корзиной и прилавком."
-msgstr "You need a worker kitty near the basket and stall."
-
-#: scripts/ui/journal_panel.gd
-msgid "Ремонт не вернёт обмен: сегодня уже менялись."
-msgstr "Fixing it won’t give you another trade today."
-
-#: scripts/ui/journal_panel.gd
-msgid "Вернуть обмен за бревно"
-msgstr "Reopen trade: 1 log"
-
-#: scripts/ui/journal_panel.gd
-msgid "Яблоко отложено. Забери за %d колоска без ремонта."
-msgstr "Your apple is saved. Pick it up for %d wheat without fixing the sign."
-
-#: scripts/net/net_lapse.gd
-msgid "Пруд котика %s доступен только хозяину и его друзьям."
-msgstr "Only %s and their friends can use this pond."
-
-#: scripts/net/net_lapse.gd
-msgid "Этот пруд доступен только хозяину и его друзьям."
-msgstr "Only the owner and their friends can use this pond."
-
-#: scripts/ui/journal_panel.gd
-msgid "Выйти и сбросить"
-msgstr "Leave and reset"
-
-#: scripts/world/farm_board.gd
-msgid " (бот, рыбак)"
-msgstr " (fishing bot)"
-
-#: scripts/world/farm_board.gd
-msgid " (бот, рыбак, пруд больше)"
-msgstr " (fishing bot, bigger pond)"
-
-#: scripts/world/farm_board.gd
-msgid " (бот, торговля)"
-msgstr " (trade bot)"
-
-#: scripts/world/farm_board.gd
-msgid "%d очк. · %d/3 · последняя %d"
-msgstr "%d pts · %d/3 · last shift %d"
-
-#: scripts/world/farm_board.gd
-msgid "%s · победы %d–%d"
-msgstr "%s · wins %d–%d"
-
-#: scripts/world/farm_board.gd
-msgid "2 пшеницы на яблоко у ярмарки · раз за смену"
-msgstr "Trade 2 wheat for an apple at the fair once per shift"
-
-#: scripts/world/farm_board.gd
-msgid "Вражда · %s · победы %d–%d · сыграно %d/3"
-msgstr "Feud · %s · wins %d–%d · shifts %d/3"
-
-#: scripts/world/farm_board.gd
-msgid "Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время спора обмен закрыт. Приз — флажок."
-msgstr "First to two wins over three shifts. Each shift has its own score. Trading at the fair closes during the feud. The winner gets a flag."
-
-#: scripts/world/farm_board.gd
-msgid "Вражда с %s со следующего рассвета"
-msgstr "Start a feud with %s at dawn"
-
-#: scripts/world/farm_board.gd
-msgid "%s: %d очк. за смену, у тебя смен ещё не было"
-msgstr "%s: %d pts per shift, you haven’t finished a shift yet"
-
-#: scripts/world/farm_board.gd
-msgid "%s: %d очк. за смену, у тебя %d"
-msgstr "%s: %d pts per shift, you: %d"
-
-#: scripts/world/farm_board.gd
-msgid "Пока соперник сильнее. Можно отказаться или сначала подтянуть своё хозяйство."
-msgstr "Your rival is stronger for now. You can decline or build up your farm first."
-
-#: scripts/world/farm_board.gd
-msgid "Лучшие дворы ярмарки в других мирах:"
-msgstr "Top fair farms in other worlds:"
-
-#: scripts/world/farm_board.gd
-msgid "Вызвать"
-msgstr "Challenge"
-
-#: scripts/world/farm_board.gd
-msgid "Если очки равны и оба получили бонус, пруд побеждает прилавок, прилавок — почту, а почта — пруд."
-msgstr "If scores are tied and both earned a bonus, pond beats stall, stall beats mail and mail beats pond."
-
-#: scripts/world/farm_board.gd
-msgid "Ждём ответ до рассвета · %s"
-msgstr "Waiting until dawn for a reply from %s"
-
-#: scripts/world/farm_board.gd
-msgid "Ничья"
-msgstr "Draw"
-
-#: scripts/world/farm_board.gd
-msgid "Отменить"
-msgstr "Cancel"
-
-#: scripts/world/farm_board.gd
-msgid "Победа"
-msgstr "Victory"
-
-#: scripts/world/farm_board.gd
-msgid "Помириться"
-msgstr "Make peace"
-
-#: scripts/world/farm_board.gd
-msgid "Поражение"
-msgstr "Defeat"
-
-#: scripts/world/farm_board.gd
-msgid "Последнее успешное дело соперника — %s."
-msgstr "Your rival last earned a bonus in %s."
-
-#: scripts/world/farm_board.gd
-msgid "Принять"
-msgstr "Accept"
-
-#: scripts/world/farm_board.gd
-msgid "Пруд"
-msgstr "Pond"
-
-#: scripts/world/farm_board.gd
-msgid "Разминка"
-msgstr "Warm-up"
-
-#: scripts/world/farm_board.gd
-msgid "Разминка до рассвета"
-msgstr "Warm-up until dawn"
-
-#: scripts/world/farm_board.gd
-msgid "Сегодня"
-msgstr "Today"
-
-#: scripts/world/farm_board.gd
-msgid "Сегодня — %s. Завтра — %s."
-msgstr "Today — %s. Tomorrow — %s."
-
-#: scripts/world/farm_board.gd
-msgid "Сменить"
-msgstr "Change"
-
-#: scripts/world/farm_board.gd
-msgid "Флажки · %d"
-msgstr "Flags · %d"
-
-#: scripts/world/farm_board.gd
-msgid "ЯРМАРКА"
-msgstr "FAIR"
-
-#: scripts/world/neighbor_fair.gd
-msgid "Вражда · очки %d–%d · победы %d–%d. Выбери дело на завтра в журнале."
-msgstr "Feud · points %d–%d · wins %d–%d. Pick tomorrow’s focus in the journal."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Вызов принят! Первая смена вражды начнётся на рассвете."
-msgstr "Challenge accepted! Your feud starts at dawn."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."
-msgstr "Snowball isn’t giving up: he dug his pond deeper and planted a second apple tree — now his fisher catches more."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Нужны две пшеницы и место для яблока."
-msgstr "You need two wheat and room for an apple."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."
-msgstr "You have a challenge at the fair! Reply in your farm journal before dawn."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."
-msgstr "Fair · %d points this shift. See results and challenges in your farm journal."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Ярмарка изменилась. Загляни в журнал."
-msgstr "The fair has changed. Check your journal."
-
-#: scripts/autoload/game.gd
-msgid "Это сад соседей по ярмарке."
-msgstr "This orchard belongs to your fair neighbors."
-
-#: scripts/entities/player.gd
-msgid "Здесь хозяйство соседа по ярмарке."
-msgstr "This farm belongs to a fair neighbor."
-
-#: scripts/machines/beam_sensor.gd
-#: scripts/world/ghost_plan.gd
-msgid "ЧУЖОЙ"
-msgstr "STRANGER"
-
-#: scripts/machines/beam_sensor.gd
-msgid "чужак — луч"
-msgstr "stranger: beam"
-
-#: scripts/machines/dynamite.gd
-msgid "[E] или луч — поджечь · взрыв через %d с"
-msgstr "[E] or beam to light · blast in %d s"
-
-#: scripts/world/farm_board.gd
-msgid " (нет в сети)"
-msgstr " (offline)"
-
-#: scripts/world/farm_board.gd
-msgid "Налёт"
-msgstr "Raid"
-
-#: scripts/world/farm_board.gd
-msgid "Ночью у копилки %s · 7 с · вражда"
-msgstr "At %s’s bank at night · 7 s · feud"
-
-#: scripts/world/farm_board.gd
-msgid "Последний налёт · день %d · %s забрал из копилки %d."
-msgstr "Last raid · day %d · %s took %d from your bank."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Для двух дворов нет свободного места над землёй."
-msgstr "There’s no room above ground for two farms."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Для налёта дождись ночи."
-msgstr "Wait until night to raid."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Копилку охраняет сторож."
-msgstr "A guard is watching the bank."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Налёт сорвался."
-msgstr "Raid interrupted."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Налёт удался! В твоей копилке +%d."
-msgstr "Raid successful! +%d in your bank."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Налёт! Оставайся у копилки 7 секунд."
-msgstr "Raiding! Stay by the bank for 7 seconds."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Нужна своя копилка со свободным местом."
-msgstr "You need room in a bank of your own."
-
-#: scripts/world/neighbor_fair.gd
-msgid "Подойди к чужой копилке на три клетки."
-msgstr "Move within three tiles of their bank."
-
-#: scripts/ui/scheme_book.gd
-msgid "Охрана двора"
-msgstr "Farm guard"
-
-#: scripts/ui/scheme_book.gd
-msgid "Свет зажигает заряд, когда к двору подходит чужой игрок."
-msgstr "Light ignites a charge when a stranger approaches your farm."
-
-#: scripts/ui/scheme_book.gd
-msgid "Направь огонёк на датчик. На ночь положи в огонёк уголь."
-msgstr "Aim the ember at the sensor. Add coal for the night."
-
-#: scripts/ui/scheme_book.gd
-msgid "Выбери «ЧУЖОЙ». В сети датчик видит чужих в радиусе 8 клеток. Друзей хозяйства пропускает."
-msgstr "Select STRANGER. In multiplayer it detects strangers within 8 tiles. Farm friends pass freely."
-
-#: scripts/ui/scheme_book.gd
-msgid "Проверь свет лампой. Затем поставь динамит или атомную бомбу на пути луча."
-msgstr "Test with a lamp. Then put dynamite or an atom bomb in the beam."
-
-#: scripts/ui/scheme_book.gd
-msgid "Фитиль загорается один раз при включении света. У чужих домов взрывы запрещены."
-msgstr "The fuse ignites once when the beam turns on. Blasts are blocked near other homes."
-
-#: scripts/world/farm_board.gd
-msgid "%s · пруд +%d, прилавок +%d, почта +%d, зарплаты −%d. Остаток: %s."
-msgstr "%s · pond +%d, stall +%d, mail +%d, wages −%d. Left: %s."
-
-#: scripts/world/farm_board.gd
-msgid "Двор участника работает, пока сервер открыт. Налёты выключены: их можно разрешить отдельно."
-msgstr "Your farm keeps working while the server runs. Raids are off unless you allow them separately."
-
-#: scripts/world/farm_board.gd
-msgid "Для бонуса нужно покрыть зарплаты. Проверь другие дела или расходы."
-msgstr "To earn the bonus, bring in more than you pay in wages. Check other trades or your costs."
-
-#: scripts/world/farm_board.gd
-msgid "Для бонуса: ещё %d по делу «%s» при тех же зарплатах."
-msgstr "For the bonus: earn %d more from “%s” at the current wages."
-
-#: scripts/world/farm_board.gd
-msgid "Запретить налёты"
-msgstr "Disable raids"
-
-#: scripts/world/farm_board.gd
-msgid "Место — по среднему за три смены. С каждого дела в зачёт идут до %d рыбок. После зарплат каждая из них даёт %d очка. Бонус выбранного дела: +%d за выручку от %d рыбок при положительном зачёте."
-msgstr "Rank uses the average of the last three shifts. Up to %d fish per trade count. Each fish left after wages is worth %d points. Earn +%d if your chosen trade brings in at least %d fish and your score is positive."
-
-#: scripts/world/farm_board.gd
-msgid "Налёты включатся после сыгранного рассвета."
-msgstr "Raids go live at the next dawn that isn’t skipped."
-
-#: scripts/world/farm_board.gd
-msgid "Запрет действует сразу и не завершает дуэль. Оплаченный сторож защищает копилку."
-msgstr "Turning raids off takes effect right away and won’t end the duel. A paid guard protects your bank."
-
-#: scripts/world/farm_board.gd
-msgid "Отклонить"
-msgstr "Decline"
-
-#: scripts/world/farm_board.gd
-msgid "Прогноз: %d очк. · в зачёт %d из %d рыбок до зарплат · бонус +%d."
-msgstr "Projected: %d pts · %d of %d fish count before wages · bonus +%d."
-
-#: scripts/world/farm_board.gd
-msgid "Разрешить налёты"
-msgstr "Allow raids"
-
-#: scripts/world/farm_board.gd
-msgid "Сейчас выключены. По согласию обеих сторон: до %d рыбок ночью, пока хозяина нет."
-msgstr "Off now. If you both opt in: up to %d fish at night while the owner is away."
-
-#: scripts/world/farm_board.gd
-msgid "До обгона ещё рыбки: %s. При тех же зарплатах и счёте соседей."
-msgstr "Fish still needed to move up: %s. If wages and other scores stay the same."
-
-#: scripts/world/farm_board.gd
-msgid "Место %d · %s"
-msgstr "Rank %d · %s"
-
-#: scripts/world/farm_board.gd
-msgid "При этих зарплатах за смену не обогнать. Следующие смены тоже идут в зачёт."
-msgstr "At these wages you can’t move up this shift. Later shifts still count."
-
-#: scripts/world/farm_board.gd
-msgid "Сейчас хватит для обгона: %d очк. в рейтинге, если соседи не прибавят."
-msgstr "Enough to move up now: %d ranking pts if other scores don’t rise."
-
-#: scripts/world/farm_board.gd
-msgid "Ориентир раунда: %d очк. соперника в прошлую смену."
-msgstr "Round target: your rival scored %d last shift."
-
-
-#: scripts/world/farm_board.gd
-msgid "При этих зарплатах раунд не взять, если соперник повторит результат."
-msgstr "At these wages, you can’t win if your rival repeats their score."
-
-
-#: scripts/world/farm_board.gd
-msgid "Сейчас хватит, если соперник повторит свой результат."
-msgstr "You have enough if your rival repeats their score."
-
-
-#: scripts/world/farm_board.gd
-msgid "Для раунда ещё рыбки: %s. При тех же зарплатах."
-msgstr "Fish still needed to win: %s. If wages stay the same."
-
-
-#: scripts/world/farm_board.gd
-msgid "При равных очках решит бонус дела «%s», если у соперника останется прежнее дело и бонус."
-msgstr "In a tie, “%s” wins if your rival keeps their last specialty and bonus."
-
-
-#: scripts/world/farm_board.gd
-msgid "Вражда · %s · раунд начнётся на рассвете"
-msgstr "Rivalry · %s · round starts at dawn"
-
-#: scripts/world/farm_board.gd
-msgid "Ориентир появится после первой сыгранной смены соперника."
-msgstr "A target will appear after your rival completes their first shift."
-
-#: scripts/world/farm.gd
-msgid "налёт −%d"
-msgstr "raid −%d"

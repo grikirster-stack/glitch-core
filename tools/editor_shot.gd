@@ -14,6 +14,10 @@ extends SceneTree
 ##  8. (--out-tryout=) Сундуки, работники и схемы в редакторе (#1526): корзина с работником, сундук и
 ##     свободная корзина под кистью «Котик-работник» — у курсора «посадить работника»; палитра
 ##     «Хозяйство» (docs/img/shots/editor_tryout.png).
+##  9. (--out-sketch-name=) Наброски (#1659): домик скопирован рамкой — окно «Как его назвать?», в
+##     строке выделено «Набросок 1» (docs/img/shots/editor_sketch_name.png).
+## 10. (--out-sketch=) Набросок «Домик» кистью: рядом с домиком — его копия у курсора, палитра
+##     «Наброски» с кнопками «Имя» и «Удалить», у быстрого ряда — «⇆» (docs/img/shots/editor_sketches.png).
 ## Игра запущена так же, как из меню: сессией новой мастерской — она открывается редактором.
 ## Headless не рисует — окно за экраном:
 ##   godot --path . --audio-driver Dummy --windowed --position -10000,-10000 \
@@ -33,6 +37,8 @@ var _out_start: String = ""
 var _out_dna: String = ""
 var _out_area: String = ""
 var _out_tryout: String = ""
+var _out_sketch: String = ""
+var _out_sketch_name: String = ""
 
 
 func _initialize() -> void:
@@ -43,6 +49,10 @@ func _initialize() -> void:
 			_out_wide = a.substr(11)
 		elif a.begins_with("--out-tryout="):
 			_out_tryout = a.substr(13)
+		elif a.begins_with("--out-sketch-name="):
+			_out_sketch_name = a.substr(18)
+		elif a.begins_with("--out-sketch="):
+			_out_sketch = a.substr(13)
 		elif a.begins_with("--out-touch="):
 			_out_touch = a.substr(12)
 		elif a.begins_with("--out-tall="):
@@ -227,6 +237,50 @@ func _run() -> void:
 		ok = _save(_out_tryout) == OK and hired and ok
 		print("editor_shot: %s, работник на корзине %s" % [_out_tryout, str(hired)])
 		ed.pick(pal.tile(IDs.T.STONE))
+	if _out_sketch != "" or _out_sketch_name != "":
+		# Наброски (#1659): правее площадки — домик (брёвна, стекло, фон, сундук, огонёк); рамка вокруг
+		# него — «В наброски», имя «Домик»; кистью-наброском — копия у курсора рядом с ним.
+		var sk: GDScript = load("res://scripts/core/sketches.gd")
+		sk.call("clear")
+		var hx: int = x0 + 12
+		for x in range(hx - 1, hx + 16):
+			for y in range(deck - 6, deck + 1):
+				world.set_tile(x, y, IDs.T.AIR)
+		for x in 6:
+			world.set_tile(hx + x, deck, IDs.T.LOG)
+			world.set_tile(hx + x, deck - 4, IDs.T.GLASS)
+		for y in range(deck - 3, deck):
+			world.set_tile(hx, y, IDs.T.LOG)
+			world.set_tile(hx + 5, y, IDs.T.LOG)
+			for x in range(1, 5):
+				world.set_sheath(Vector2i(hx + x, y), 1)
+		ed.place_item(Vector2i(hx + 2, deck - 1), IDs.I.CHEST, true)
+		ed.place_item(Vector2i(hx + 4, deck - 1), IDs.I.EMBER, true)
+		ed._finish_stroke()
+		ed.set_tool(2)
+		ed.selection = Rect2i(hx, deck - 4, 6, 5)
+		ed.jump_to(world.cell_to_world(Vector2i(hx + 6, ground - 2)))
+		hud.call("clear_notes")
+		ed.test_input = {"mouse": world.cell_to_world(Vector2i(hx + 3, deck - 9)), "buttons": {}}
+		await _frames(5)
+		var id: int = ed.area_copy()
+		await _frames(20)
+		if _out_sketch_name != "":
+			ok = _save(_out_sketch_name) == OK and id > 0 and bool(panel.naming()) and ok
+			print("editor_shot: %s, набросок %d" % [_out_sketch_name, id])
+		panel.submit_name("Домик")
+		if _out_sketch != "":
+			panel.pick(pal.sketch(id))
+			panel.open_tab(pal.TAB_SKETCHES)
+			panel.collapsed = false
+			hud.call("clear_notes")
+			ed.test_input = {"mouse": world.cell_to_world(Vector2i(hx + 10, deck)), "buttons": {}}
+			await _frames(30)
+			ok = _save(_out_sketch) == OK and id > 0 and ok
+			print("editor_shot: %s" % _out_sketch)
+		sk.call("clear")
+		ed.pick(pal.tile(IDs.T.STONE))
+		ed.set_tool(0)
 	if _out_wide != "":
 		ed.zoom_by(-40.0)
 		await _frames(40)

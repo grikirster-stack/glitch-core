@@ -37,7 +37,7 @@ const TOOL_KEY_NAMES: Array[String] = ["B", "X", "G", "V", "H"]
 const TOOL_ABOUT: Array[String] = [
 	"Кисть: левая кнопка рисует, правая стирает. Клик по постройке — повернуть, по сундуку — открыть.",
 	"Ластик: стирает постройку, блок, обшивку — по слою за мазок.",
-	"Область: протяни рамку, потом «Залить» или «Очистить». Esc — снять.",
+	"Область: протяни рамку, потом «Залить» тем, что в палитре, «Очистить» или «В наброски» (Ctrl+C). Esc — снять.",
 	"Сеятель: сеет выбранный блок в породу. Правая кнопка убирает его.",
 	"Рука: клик — настроить постройку или открыть сундук, правая кнопка — повернуть. Тяни — двигать карту.",
 ]
@@ -45,7 +45,7 @@ const TOOL_ABOUT: Array[String] = [
 const TOOL_ABOUT_TOUCH: Array[String] = [
 	"Кисть: веди пальцем — рисует. Тап по постройке — повернуть, по сундуку — открыть.",
 	"Ластик: веди пальцем — стирает по слою за мазок.",
-	"Область: протяни рамку, потом «Залить» или «Очистить».",
+	"Область: протяни рамку, потом «Залить» тем, что в палитре, «Очистить» или «В наброски».",
 	"Сеятель: веди пальцем — сеет выбранный блок в породу.",
 	"Рука: тап — настроить постройку или открыть сундук. Веди пальцем — двигать карту.",
 ]
@@ -69,6 +69,11 @@ const PAN_FAST: float = 2.5
 const UNDO_MAX: int = 40
 ## Область — не больше стольких клеток: заливка идёт в одном кадре.
 const AREA_MAX: int = 12000
+## «Залить» постройкой ставит её не больше стольких раз за нажатие: рамка 100 × 100 фонарей —
+## это десять тысяч построек, мир от них встанет.
+const FILL_ITEMS_MAX: int = 200
+## Набросок не больше стольких клеток рамка вставки рисует блоками; больше — его картинкой.
+const SKETCH_ICONS_MAX: int = 900
 ## Ячеек быстрого ряда (клавиши 1–9).
 const QUICK: int = 9
 ## Дальше стольких px экрана нажатие — уже перетаскивание, а не клик.
@@ -98,6 +103,8 @@ const C_NOTE: Color = Color(0.75, 1.0, 0.85)
 const C_START: Color = Color(1.0, 0.82, 0.3)
 ## Рамка области, которая ждёт действия (#1524): пунктир.
 const C_SELECT: Color = Color(1.0, 0.9, 0.4)
+## Набросок у курсора (#1659): рамка вставки.
+const C_SKETCH: Color = Color(0.6, 0.85, 1.0)
 const C_DENY: Color = Color(1.0, 0.75, 0.55)
 
 ## Редактор этой сцены (null — его нет: сеть, глава).
@@ -171,6 +178,11 @@ var _area_clear: bool = false
 ## заливалась сразу, а с постройкой в палитре молча не делала ничего — «область есть, а как
 ## пользоваться, непонятно» (владелец, 19.12.2026). Пустой Rect2i — рамки нет.
 var selection: Rect2i = Rect2i()
+## Набросок у курсора ставится зеркально (F, кнопка «⇆»; #1659).
+var sketch_flip: bool = false
+## Сколько набросков скопировано и поставлено (проверки).
+var sketches_copied: int = 0
+var sketches_placed: int = 0
 var _seed_t: float = 0.0
 var _hand_from: Vector2 = Vector2.ZERO
 var _hand_last: Vector2 = Vector2.ZERO
@@ -496,6 +508,8 @@ func pick(b: Dictionary) -> void:
 	if not EditorPalette.valid(b):
 		return
 	stamp = {}
+	if EditorPalette.is_sketch(b) and not EditorPalette.same(b, brush()):
+		sketch_flip = false   # другой набросок встаёт как нарисован
 	for i in quick.size():
 		if EditorPalette.same(quick[i], b):
 			quick_sel = i
@@ -506,9 +520,18 @@ func pick(b: Dictionary) -> void:
 
 
 func _after_pick() -> void:
-	# Ластиком и рукой не рисуют: взял блок — значит, рисовать. Сеятель и область остаются.
-	if tool == Tool.ERASER or tool == Tool.HAND:
+	# Ластиком и рукой не рисуют: взял блок — значит, рисовать. Сеятель и область остаются:
+	# сменил блок — «Залить» рамку им ещё раз. Набросок ставит только кисть (#1659).
+	if tool == Tool.ERASER or tool == Tool.HAND or (EditorPalette.is_sketch(brush()) and tool != Tool.BRUSH):
 		tool = Tool.BRUSH
+		selection = Rect2i()
+		_area_on = false
+	if EditorPalette.is_sketch(brush()):
+		var title: String = String(Sketches.find(int(brush()["id"])).get("title", ""))
+		if UI.touch_on:
+			Game.notify(Tr.pack("Набросок «%s»: веди пальцем по карте, отпусти — встанет. «⇆» — зеркально.", [title]), C_NOTE)
+		else:
+			Game.notify(Tr.pack("Набросок «%s» — у курсора: клик — поставить, F — зеркально.", [title]), C_NOTE)
 
 
 func select_quick(i: int) -> void:
@@ -516,8 +539,14 @@ func select_quick(i: int) -> void:
 		return
 	quick_sel = i
 	stamp = {}
+	if EditorPalette.is_sketch(brush()) and not EditorPalette.valid(brush()):
+		quick[i] = {}   # набросок убрали из альбома — ячейка пустая
 	if not brush().is_empty() and (tool == Tool.ERASER or tool == Tool.HAND):
 		tool = Tool.BRUSH
+	if EditorPalette.is_sketch(brush()) and tool != Tool.BRUSH:
+		tool = Tool.BRUSH
+		selection = Rect2i()
+		_area_on = false
 
 
 func set_tool(t: int) -> void:
@@ -791,6 +820,13 @@ func key(k: InputEventKey) -> bool:
 		if code == KEY_S:
 			UI.quick_save()   # как F5: привычка любого редактора
 			return true
+		# Наброски (#1659): Ctrl+C — рамку в альбом, Ctrl+V — последний набросок к курсору.
+		if code == KEY_C:
+			area_copy()
+			return true
+		if code == KEY_V:
+			pick_last_sketch()
+			return true
 		return false
 	for i in TOOL_KEYS.size():
 		if code == TOOL_KEYS[i]:
@@ -819,6 +855,10 @@ func key(k: InputEventKey) -> bool:
 				use(hover)
 		KEY_C:
 			set_cat(true)
+		KEY_F:
+			if not EditorPalette.is_sketch(brush()):
+				return false
+			flip_sketch()
 		_:
 			return false
 	return true
@@ -1003,6 +1043,18 @@ func _physics_process(delta: float) -> void:
 			place_stamp(cell)
 		elif fresh_r:
 			stamp = {}
+		return
+	if tool == Tool.BRUSH and EditorPalette.is_sketch(brush()):
+		# Набросок (#1659) — как схема: мышь ставит его нажатием, палец ведёт и ставит, когда
+		# отпущен (рамку видно из-под пальца, щипок ничего не ставит). Правая кнопка стирает, как
+		# у любой кисти.
+		var put: bool = up_l if bool(ptr.get("finger", false)) else fresh_l
+		if put:
+			place_sketch(cell)
+		elif rmb:
+			_stroke_to(cell, true, fresh_r)
+		if not lmb and not rmb:
+			_finish_stroke()
 		return
 	match tool:
 		Tool.BRUSH:
@@ -1481,39 +1533,138 @@ func area_rect(a: Vector2i, b: Vector2i) -> Rect2i:
 	return Rect2i(x0, y0, w, h)
 
 
-## Залить область кистью (clear — очистить: постройки, блоки, обшивку и растения разом).
-## Возвращает, сколько клеток изменилось.
+## Залить область кистью (clear — очистить: постройки, блоки, воду, обшивку и растения разом).
+## Кисть — что угодно из палитры (#1659): блок, вода, лава и руда — в каждую клетку, обшивка —
+## фоном каждой клетки, постройка — в каждую клетку, где она встаёт (не больше FILL_ITEMS_MAX),
+## семечко — рощей там, где можно сажать. «Старт», работник и набросок рамку не заливают —
+## сказано почему. Возвращает, сколько клеток изменилось.
 func area(a: Vector2i, b: Vector2i, clear: bool = false) -> int:
 	var r: Rect2i = area_rect(a, b)
 	var br: Dictionary = brush()
-	if not clear and not (EditorPalette.is_tile(br) or EditorPalette.is_sheath(br)):
-		_deny(tr("Область заливают блоком или обшивкой — выбери его в палитре. Постройки ставит кисть."))
-		return 0
+	if not clear:
+		var why: String = fill_denial(br)
+		if why != "":
+			_deny(why)
+			return 0
 	_finish_stroke()
 	_begin_stroke()
 	var n: int = 0
-	for y in range(r.position.y, r.end.y):
-		for x in range(r.position.x, r.end.x):
-			var c: Vector2i = Vector2i(x, y)
-			if clear:
+	if clear:
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				var c: Vector2i = Vector2i(x, y)
 				# Все слои клетки: ластик за проход снимает один, область — до пустоты.
-				for _k in 4:
+				for _k in 6:
 					(_stroke["seen"] as Dictionary).erase(c)
 					if not erase_cell(c):
 						break
 					n += 1
-			elif EditorPalette.is_tile(br):
-				if paint_tile(c, int(br["id"])):
+	elif EditorPalette.is_tile(br) or EditorPalette.is_sheath(br):
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				var c: Vector2i = Vector2i(x, y)
+				if EditorPalette.is_tile(br):
+					if paint_tile(c, int(br["id"])):
+						n += 1
+				elif _set_sheath(c, EditorPalette.sheath_code(br)):
 					n += 1
-			elif _set_sheath(c, EditorPalette.sheath_code(br)):
-				n += 1
+	elif EditorPalette.is_seed(br):
+		n = _fill_plants(r, br)
+	else:
+		n = _fill_items(r, int(br["id"]))
 	if not clear:
 		painted += n
 	_finish_stroke()
 	return n
 
 
-## «Залить» рамку выбранным блоком или обшивкой (кнопка плашки, Enter). Сколько клеток изменилось.
+## Почему кисть b рамку не зальёт ("" — зальёт).
+func fill_denial(b: Dictionary) -> String:
+	if b.is_empty():
+		return tr("Кисть пуста: выбери в палитре, чем залить рамку.")
+	if EditorPalette.is_start(b):
+		return tr("Старт на карте один — его ставит кисть.")
+	if EditorPalette.is_worker(b):
+		return tr("Котика-работника сажает кисть — на рабочее место.")
+	if EditorPalette.is_sketch(b):
+		return tr("Набросок ставит кисть: тапни по карте.") if UI.touch_on else tr("Набросок ставит кисть: кликни по карте.")
+	return ""
+
+
+## Постройку item — в каждую клетку рамки r, где она встаёт: снизу вверх (верхней нужен пол
+## из нижней), не больше FILL_ITEMS_MAX. Отказы клеток в ленту не идут — их были бы десятки:
+## ничего не встало — одна строка, почему. Сколько встало.
+func _fill_items(r: Rect2i, item: int) -> int:
+	var p: Player = _player()
+	if p == null:
+		return 0
+	var quiet: Array = _hush()
+	var n: int = 0
+	var capped: bool = false
+	for y in range(r.end.y - 1, r.position.y - 1, -1):
+		for x in range(r.position.x, r.end.x):
+			var c: Vector2i = Vector2i(x, y)
+			if World.machines.has(c) or not p.can_place_at(c):
+				continue
+			if n >= FILL_ITEMS_MAX:
+				capped = true
+				break
+			if place_item(c, item, true):
+				n += 1
+		if capped:
+			break
+	var said: String = _unhush(quiet)
+	var name: String = Tr.s(DB.item_name(item))
+	if n == 0:
+		_deny(said if said != "" else tr("В рамке нет места, где %s встанет.") % Tr.lower(name))
+	elif capped:
+		Game.notify(tr("Встало %d — больше за раз не ставится.") % n, C_DENY)
+	else:
+		Game.notify(tr("Залито: %s × %d.") % [name, n], C_NOTE)
+	return n
+
+
+## Семечком b — рощу в рамке r: в каждом столбце — нижняя клетка, где можно сажать; растения
+## не теснее трёх клеток, как в игре. Сколько посажено.
+func _fill_plants(r: Rect2i, b: Dictionary) -> int:
+	var n: int = 0
+	var item: int = int(b["id"])
+	var kind: String = World.seed_kind(item)
+	for x in range(r.position.x, r.end.x):
+		for y in range(r.end.y - 1, r.position.y - 1, -1):
+			var c: Vector2i = Vector2i(x, y)
+			if World.plant_denial(kind, c, PLANT_TIER) != "":
+				continue
+			if plant(c, item, false, EditorPalette.is_dna_seed(b)):
+				n += 1
+			break
+	if n == 0:
+		_deny(tr("Тут не посадить: семечку нужна трава или земля и место над ней, а растениям — три клетки друг от друга."))
+	else:
+		Game.notify(tr("Посажено: %s × %d.") % [Tr.s(DB.item_name(item)), n], C_NOTE)
+	return n
+
+
+## Строки ленты, которые сейчас появятся, — не показывать (заливка зовёт правила постройки на
+## каждую клетку, и каждый отказ — строка). Вернуть, что было (_unhush).
+func _hush() -> Array:
+	return UI.hud.notes.duplicate() if UI.hud != null else []
+
+
+## Лента — как до _hush; первая строка, что появилась за это время («» — ни одной).
+func _unhush(was: Array) -> String:
+	if UI.hud == null:
+		return ""
+	var first: String = ""
+	for note in UI.hud.notes:
+		if not was.has(note):
+			first = String(note["text"])
+			break
+	UI.hud.notes.assign(was)
+	return first
+
+
+## «Залить» рамку тем, что в палитре (кнопка плашки, Enter). Сколько клеток изменилось.
 func area_fill() -> int:
 	if not selection.has_area():
 		return 0
@@ -1521,12 +1672,35 @@ func area_fill() -> int:
 	return area(selection.position, selection.end - Vector2i.ONE)
 
 
-## «Очистить» рамку: постройки, блоки, обшивку и растения разом (кнопка плашки, Delete).
+## «Очистить» рамку: постройки, блоки, воду, обшивку и растения разом (кнопка плашки, Delete).
 func area_clear() -> int:
 	if not selection.has_area():
 		return 0
 	queue_redraw()
 	return area(selection.position, selection.end - Vector2i.ONE, true)
+
+
+## «В наброски» (#1659, кнопка плашки, Ctrl+C): рамка целиком — в альбом. Имя «Набросок N»
+## можно сразу сменить: панель его спрашивает (EditorPanel.sketch_saved). id наброска (0 — не вышло).
+func area_copy() -> int:
+	if not selection.has_area():
+		_deny(tr("Сначала выдели кусок карты рамкой: инструмент «Область» (G)."))
+		return 0
+	var s: Dictionary = Sketches.capture(selection)
+	if s.is_empty():
+		_deny(tr("В рамке пусто — запоминать нечего."))
+		return 0
+	s["title"] = Sketches.next_title()
+	var full: bool = Sketches.all().size() >= Sketches.MAX
+	var id: int = Sketches.add(s)
+	sketches_copied += 1
+	queue_redraw()
+	if full:
+		Game.notify(tr("В альбоме %d набросков: самый старый ушёл, чтобы влез новый.") % Sketches.MAX, C_DENY)
+	var panel: EditorPanel = _panel()
+	if panel != null:
+		panel.sketch_saved(id)
+	return id
 
 
 ## «✕»: снять рамку.
@@ -1536,10 +1710,9 @@ func area_drop() -> void:
 	queue_redraw()
 
 
-## Зальёт ли рамку кисть: блок или обшивка (иначе кнопка «Залить» тусклая).
+## Зальёт ли рамку кисть: всё, кроме «старта», работника и наброска (иначе «Залить» тусклая).
 func can_fill() -> bool:
-	var br: Dictionary = brush()
-	return EditorPalette.is_tile(br) or EditorPalette.is_sheath(br)
+	return fill_denial(brush()) == ""
 
 
 ## Рамка, которая ждёт действия, на экране (px холста): над ней встаёт плашка панели. Рамки нет,
@@ -1551,6 +1724,213 @@ func selection_screen_rect() -> Rect2:
 	var a: Vector2 = world_to_screen(Vector2(selection.position) * t)
 	var b: Vector2 = world_to_screen(Vector2(selection.end) * t)
 	return Rect2(a, b - a)
+
+
+# ------------------------------------------------------------------ НАБРОСКИ (#1659)
+
+## Набросок кисти — серединой нижнего ряда в клетку курсора. Тот же набросок, отражённый
+## слева направо, считается один раз (рамка вставки рисуется каждый кадр).
+var _mirror: Dictionary = {}
+var _mirror_key: Array = []
+
+
+## Ctrl+V: последний набросок альбома — кистью у курсора. false — альбом пуст.
+func pick_last_sketch() -> bool:
+	var s: Dictionary = Sketches.last()
+	if s.is_empty():
+		_deny(tr("В набросках пусто: выдели кусок карты рамкой (G) и нажми «В наброски» (Ctrl+C)."))
+		return false
+	pick(EditorPalette.sketch(int(s["id"])))
+	return true
+
+
+## «⇆» (F): набросок у курсора — зеркально или снова как нарисован.
+func flip_sketch() -> void:
+	if not EditorPalette.is_sketch(brush()):
+		return
+	sketch_flip = not sketch_flip
+	queue_redraw()
+	Game.notify(tr("Набросок встанет зеркально.") if sketch_flip else tr("Набросок встанет как нарисован."), C_NOTE)
+
+
+## Набросок кисти таким, каким он встанет (с «⇆» — зеркально). {} — кисть не набросок.
+func sketch_now() -> Dictionary:
+	var b: Dictionary = brush()
+	if not EditorPalette.is_sketch(b):
+		return {}
+	var s: Dictionary = Sketches.find(int(b["id"]))
+	if s.is_empty() or not sketch_flip:
+		return s
+	var key: Array = [int(s["id"]), Sketches.version]
+	if key != _mirror_key:
+		_mirror_key = key
+		_mirror = Sketches.mirrored(s)
+	return _mirror
+
+
+## Рамка, которую займёт набросок s, поставленный серединой нижнего ряда в клетку c.
+static func sketch_rect(s: Dictionary, c: Vector2i) -> Rect2i:
+	var w: int = int(s["w"])
+	var h: int = int(s["h"])
+	return Rect2i(c.x - w / 2, c.y - h + 1, w, h)
+
+
+## Поставить набросок кисти серединой нижнего ряда в клетку c: рамка становится ровно такой,
+## как в наброске, — блоки, воздух, вода, фон, постройки с поворотом, настройками и содержимым,
+## деревья. Что было в рамке, уходит (отмена вернёт); блок «старт» в ней снимается. Тайник руин и
+## пост соседа остаются — их клетки пропускаются. За краем мира набросок обрезан. Одна вставка —
+## один шаг отмены. Возвращает, сколько клеток изменилось.
+func place_sketch(c: Vector2i) -> int:
+	var s: Dictionary = sketch_now()
+	if s.is_empty():
+		return 0
+	var w: int = int(s["w"])
+	var h: int = int(s["h"])
+	var r: Rect2i = sketch_rect(s, c)
+	if not r.intersects(Rect2i(0, 0, World.W, World.H)):
+		return 0
+	_finish_stroke()
+	_begin_stroke()
+	var n: int = 0
+	# Что стояло в рамке: постройки и деревья уходят, тайник руин и пост соседа — нет.
+	var kept: Dictionary = {}
+	for mc in World.machines.keys():
+		if not r.has_point(mc):
+			continue
+		var m = World.machines[mc]
+		if m == null or not is_instance_valid(m) or m.is_queued_for_deletion():
+			continue
+		if m is KeeperPost or (bool(m.permanent) and not camp_machine(m)):
+			kept[mc] = true
+			continue
+		var camp_chest: bool = m.cell == World.camp_chest_cell
+		if _remove_machine(m, true):
+			n += 1
+			if camp_chest:
+				(_stroke["camp"] as Array).append(World.camp_chest_cell)
+				World.camp_chest_cell = Vector2i(-1, -1)
+	for i in World.plants.size():
+		var pl = World.plants[i]
+		if not is_instance_valid(pl) or not (pl as Plant).alive or (pl as Plant).no_chop or Plant.is_fixed((pl as Plant).kind):
+			continue
+		if r.has_point(World.world_to_cell((pl as Plant).global_position) + Vector2i(0, -1)):
+			_plant_alive(i, false)
+			(_stroke["p_del"] as Array).append(i)
+			n += 1
+	if World.start_cell != World.NO_START and r.has_point(World.start_cell):
+		_set_start(World.NO_START)
+	# Клетки: блок, вода, фон.
+	var tiles: PackedByteArray = s["tiles"]
+	var fluid: PackedByteArray = s["fluid"]
+	var sheath: PackedByteArray = s["sheath"]
+	for y in h:
+		for x in w:
+			var cc: Vector2i = r.position + Vector2i(x, y)
+			if not World.in_bounds(cc.x, cc.y) or kept.has(cc):
+				continue
+			var i: int = y * w + x
+			var tid: int = int(tiles[i])
+			_drop_terminal(cc)
+			var old: int = World.get_tile(cc.x, cc.y)
+			if _set_tile(cc, tid):
+				n += 1
+			if (tid == IDs.T.AIR or tid == IDs.T.WATER) and World.fluid_level(cc) != int(fluid[i]):
+				_note_tile(cc, old)
+				World.set_fluid(cc, int(fluid[i]))
+				n += 1
+			if _set_sheath(cc, int(sheath[i])):
+				n += 1
+	# Постройки — с поворотом, настройками и содержимым: так их возвращает и отмена.
+	for st in s["machines"]:
+		var mc: Vector2i = r.position + ((st as Dictionary).get("cell", Vector2i.ZERO) as Vector2i)
+		if not World.in_bounds(mc.x, mc.y) or kept.has(mc) or World.machines.has(mc):
+			continue
+		var md: Dictionary = (st as Dictionary).duplicate(true)
+		md["cell"] = mc
+		Save._place_machines([md])
+		if World.machines.has(mc):
+			(_stroke["m_add"] as Array).append(mc)
+			n += 1
+	# Деревья — сразу взрослые, там, где их можно посадить.
+	var trees_left: int = 0
+	for row in s["plants"]:
+		var g: Vector2i = r.position + Vector2i(int(row[0]), int(row[1]))
+		var kind: String = String(row[2])
+		if World.plant_denial(kind, g + Vector2i(0, -1), PLANT_TIER) != "":
+			trees_left += 1
+			continue
+		World.add_planted(kind, g.x, g.y, Plant.BORN_GROWN, int(row[3]), String(row[4]))
+		Game.note_planted()
+		var pi: int = World.plants.size() - 1
+		if pi < Game.flora.size():
+			Game.flora[pi] = int(Plant.info(kind).get("max", 0))
+		(_stroke["p_add"] as Array).append(pi)
+		n += 1
+	painted += n
+	sketches_placed += 1
+	_finish_stroke()
+	queue_redraw()
+	if not kept.is_empty():
+		Game.notify(tr("Тайник руин и пост соседа остались на месте — их клетки набросок обошёл."), C_DENY)
+	if trees_left > 0:
+		Game.notify(tr("Не все деревья встали: им нужна трава и три клетки до соседних растений."), C_DENY)
+	return n
+
+
+## Набросок у курсора: блоки полупрозрачно (большой — картинкой), постройки значками, рамка,
+## имя и размер.
+func _draw_sketch(t: float, w: float) -> void:
+	var s: Dictionary = sketch_now()
+	if s.is_empty():
+		return
+	var sw: int = int(s["w"])
+	var sh: int = int(s["h"])
+	var r: Rect2i = sketch_rect(s, hover)
+	var wr: Rect2 = Rect2(Vector2(r.position) * t, Vector2(r.size) * t)
+	draw_rect(wr, Color(C_SKETCH, 0.1))
+	if sw * sh <= SKETCH_ICONS_MAX:
+		var tiles: PackedByteArray = s["tiles"]
+		var fluid: PackedByteArray = s["fluid"]
+		var sheath: PackedByteArray = s["sheath"]
+		for y in sh:
+			for x in sw:
+				var i: int = y * sw + x
+				var cr: Rect2 = Rect2(wr.position + Vector2(float(x), float(y)) * t, Vector2(t, t))
+				var tid: int = int(tiles[i])
+				if tid != IDs.T.AIR and tid != IDs.T.WATER:
+					var tex: Texture2D = EditorPalette.icon_of(EditorPalette.tile(tid))
+					if tex != null:
+						draw_texture_rect(tex, cr, false, Color(1, 1, 1, 0.7))
+				elif tid == IDs.T.WATER or int(fluid[i]) > 0:
+					draw_rect(cr, Color(0.35, 0.6, 1.0, 0.45))
+				elif int(sheath[i]) != World.SHEATH_NONE:
+					draw_rect(cr, Color(0.45, 0.36, 0.3, 0.45))
+		for st in s["machines"]:
+			var mc: Vector2i = (st as Dictionary).get("cell", Vector2i.ZERO)
+			var item: int = MachineBase.machine_item_id(String((st as Dictionary).get("kind", "")))
+			var mr: Rect2 = Rect2(wr.position + Vector2(mc) * t, Vector2(t, t))
+			var mt: Texture2D = DB.item_texture(item) if item != IDs.I.NONE else null
+			if mt != null:
+				draw_texture_rect(mt, mr, false, Color(1, 1, 1, 0.8))
+			else:
+				draw_rect(mr, Color(1.0, 0.85, 0.35, 0.6))
+		for row in s["plants"]:
+			draw_rect(Rect2(wr.position + Vector2(float(row[0]), float(row[1]) - 2.0) * t, Vector2(t, 2.0 * t)),
+					Color(0.4, 0.85, 0.35, 0.45))
+	else:
+		# Большой набросок — картинкой: клетка — точка цвета блока. Зеркальный — той же картинкой,
+		# отражённой при рисовании.
+		var tex: Texture2D = Sketches.thumb(Sketches.find(int(s["id"])))
+		if tex != null:
+			if sketch_flip:
+				draw_set_transform(Vector2(wr.end.x, wr.position.y), 0.0, Vector2(-1.0, 1.0))
+				draw_texture_rect(tex, Rect2(Vector2.ZERO, wr.size), false, Color(1, 1, 1, 0.7))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			else:
+				draw_texture_rect(tex, wr, false, Color(1, 1, 1, 0.7))
+	_dashed_rect(wr, C_SKETCH, w * 1.4)
+	var title: String = String(s["title"])
+	_label(wr.position + Vector2(0.0, -4.0 / zoom), "%s · %d × %d%s" % [title, sw, sh, " · ⇆" if sketch_flip else ""], C_SKETCH)
 
 
 # ------------------------------------------------------------------ СЕЯТЕЛЬ
@@ -1841,6 +2221,9 @@ func _draw() -> void:
 		return
 	if not stamp.is_empty():
 		_draw_stamp(t, w)
+		return
+	if tool == Tool.BRUSH and EditorPalette.is_sketch(brush()):
+		_draw_sketch(t, w)
 		return
 	var b: Dictionary = brush()
 	var col: Color = C_PAINT
