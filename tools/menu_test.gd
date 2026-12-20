@@ -1005,12 +1005,12 @@ class Runner extends Node:
 		var want_url: String = apk if OS.get_name() == "Android" else html
 		_ok("найденное обновление: кнопка «Обновить до 0.6.5» высотой под палец, ссылка сохранена",
 				String(menu.version_label.text) == "версия %s · вышла 0.6.5" % Profile.build_version()
-				and menu.update_url == want_url and menu.update_tag == "0.6.5"
+				and menu._update_targets == PackedStringArray([want_url]) and menu.update_tag == "0.6.5"
 				and menu.update_button.visible and String(menu.update_button.text) == "Обновить до 0.6.5"
 				and menu.update_button.custom_minimum_size.y >= menu.BUTTON_H,
 				"%s · %s" % [String(menu.version_label.text), String(menu.update_button.text)])
 		menu._apply_update({})
-		_ok("пустой ответ кнопку не портит", menu.update_url == want_url
+		_ok("пустой ответ кнопку не портит", menu._update_targets == PackedStringArray([want_url])
 				and String(menu.update_button.text) == "Обновить до 0.6.5")
 		# Нажали «Обновить»: перед скачиванием спрашиваем ещё раз. Ответ — версия свежее.
 		var newer_html: String = "https://github.com/grikirster-stack/glitch-core/releases/tag/v0.6.7"
@@ -1030,8 +1030,7 @@ class Runner extends Node:
 		menu._on_recheck_completed(HTTPRequest.RESULT_TIMEOUT, 0, PackedStringArray(), PackedByteArray())
 		_ok("ответ старее или сети нет — открываем ту версию, о которой знаем",
 				kept and menu.update_tag == "0.6.7" and menu.update_opened == newer_html)
-		# Проверка идёт и с окном (godot --path . -- --test): браузер и магазин она не трогает —
-		# раньше открывались страница релиза и ссылка mimarket:// с окном ошибки Windows.
+		# Проверка идёт и с окном (godot --path . -- --test), но браузер и магазин не трогает.
 		_ok("в проверке «Обновить» ссылку только запоминает: наружу не открыто ничего",
 				TestEnv.active() and not menu.links_outside() and menu.links_opened == 0, "открыто %d" % menu.links_opened)
 		menu.queue_free()
@@ -1070,6 +1069,12 @@ class Runner extends Node:
 		_ok("сборка с GitHub: про версию спрашивает релизы GitHub, ссылок на магазин нет", not Store.is_store()
 				and menu.update_source() == UpdateCheck.RELEASES_URL and Store.links().is_empty()
 				and menu.update_found(channel).is_empty() and not menu.update_found(release_body).is_empty())
+		var release: Dictionary = menu.update_found(release_body)
+		_ok("сборка с GitHub: Android выбирает APK, ПК — страницу релиза; без APK и Android ведёт на страницу",
+				menu.update_targets(release, true) == PackedStringArray([release["apk_url"]])
+				and menu.update_targets(release, false) == PackedStringArray([release["html_url"]])
+				and menu.update_targets({"html_url": release["html_url"]}, true)
+						== PackedStringArray([release["html_url"]]))
 		# Сборки для магазинов.
 		var want: Dictionary = {
 			"getapps": ["mimarket://details?id=com.glitchcore.game", "https://global.app.mi.com/details?id=com.glitchcore.game"],
@@ -1079,9 +1084,10 @@ class Runner extends Node:
 		var linked: bool = Store.IDS.size() == want.size()
 		for store in want:
 			Store.test_id = store
-			if Store.id() != store or Array(Store.links()) != want[store]:
+			if Store.id() != store or Array(menu.update_targets({}, true)) != want[store] \
+					or Array(menu.update_targets({}, false)) != [want[store][1]]:
 				linked = false
-		_ok("у каждого магазина своя страница игры: в его приложении и в браузере", linked, str(Store.IDS))
+		_ok("у каждого магазина на Android две ссылки, на ПК только веб-страница", linked, str(Store.IDS))
 		Store.test_id = "appstore"
 		_ok("неизвестный магазин — это сборка с GitHub", Store.id() == "" and not Store.is_store())
 		Store.test_id = "getapps"
@@ -1091,22 +1097,63 @@ class Runner extends Node:
 		_ok("сборка для магазина: про версию спрашивает файл канала; ответ релизов GitHub ей не годится",
 				menu.update_source() == UpdateCheck.CHANNEL_URL and menu.update_found(release_body).is_empty()
 				and found == {"tag": "0.70.0", "html_url": want["getapps"][1], "apk_url": ""}, str(found))
-		menu._apply_update(found)
-		_ok("в магазине версия новее — «Обновить до 0.70.0» ведёт на страницу игры в приложении магазина",
-				menu.update_button.visible and String(menu.update_button.text) == "Обновить до 0.70.0"
-				and menu.update_url == want["getapps"][0] and not String(menu.update_url).contains("github"),
-				"%s → %s" % [String(menu.update_button.text), menu.update_url])
+		var version_key: String = "application/config/version"
+		var saved_version: Variant = ProjectSettings.get_setting(version_key, null)
+		ProjectSettings.set_setting(version_key, "0.70.0")
+		var older: String = channel.replace("v0.70.0", "v0.69.9")
+		for invalid in [channel, older, release_body, "не JSON"]:
+			menu._on_update_completed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(),
+					String(invalid).to_utf8_buffer())
+		var next: String = channel.replace("v0.70.0", "v0.71.0")
+		menu._on_update_completed(HTTPRequest.RESULT_SUCCESS, 503, PackedStringArray(), next.to_utf8_buffer())
+		menu._on_update_completed(HTTPRequest.RESULT_TIMEOUT, 0, PackedStringArray(), next.to_utf8_buffer())
+		_ok("GetApps: нет кнопки при той же или старой версии, неответе и чужом формате",
+				not menu.update_button.visible and menu._update_targets.is_empty() and menu.update_tag == "")
+		menu._on_update_completed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), next.to_utf8_buffer())
+		var expected: PackedStringArray = menu.update_targets(found, OS.get_name() == "Android")
+		_ok("GetApps: ответ с новой версией показывает кнопку своего магазина",
+				menu.update_button.visible and String(menu.update_button.text) == "Обновить до 0.71.0"
+				and menu._update_targets == expected, str(menu._update_targets))
+		menu.update_button.pressed.emit()
+		_ok("GetApps: нажатие открывает первый адрес для этой платформы",
+				menu.update_opened == expected[0] and not menu.update_button.disabled, menu.update_opened)
 		menu._on_recheck_completed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), release_body.to_utf8_buffer())
 		_ok("нажатие: ответ релизов GitHub ничего не меняет — открыт магазин",
-				menu.update_tag == "0.70.0" and menu.update_opened == want["getapps"][0], menu.update_opened)
-		var next: String = JSON.stringify({"format": "glitch-channel/1", "channel": "stable", "build": "v0.71.0"})
-		menu._on_recheck_completed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), next.to_utf8_buffer())
+				menu.update_tag == "0.71.0" and menu.update_opened == expected[0], menu.update_opened)
+		var newer: String = channel.replace("v0.70.0", "v0.72.0")
+		menu._on_recheck_completed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), newer.to_utf8_buffer())
 		_ok("пока меню стояло, канал сдвинулся — кнопка зовёт на версию свежее, всё в тот же магазин",
-				menu.update_tag == "0.71.0" and menu.update_opened == want["getapps"][0])
+				menu.update_tag == "0.72.0" and menu.update_opened == expected[0])
+		_check_store_launch(menu, found, want["getapps"])
 		_ok("сборка для магазина в проверке: ни приложение магазина, ни браузер не открыты",
 				menu.links_opened == 0, "открыто %d" % menu.links_opened)
 		menu.queue_free()
+		ProjectSettings.set_setting(version_key, saved_version)
 		Store.test_id = "?"
+
+
+	## Подставляем ответ ОС, чтобы пройти оба пути и не открывать чужих окон.
+	func _check_store_launch(menu, found: Dictionary, links: Array) -> void:
+		var tried: Array[String] = []
+		var android: PackedStringArray = menu.update_targets(found, true)
+		var desktop: PackedStringArray = menu.update_targets(found, false)
+		var ok_open: Callable = func(url: String) -> int:
+			tried.append(url)
+			return OK
+		var no_app: Callable = func(url: String) -> int:
+			tried.append(url)
+			return OK if url == links[1] else ERR_CANT_OPEN
+		var opened: String = menu.open_update_targets(android, ok_open)
+		_ok("Android: приложение GetApps открылось — браузер не открываем",
+				opened == links[0] and tried == [links[0]], str(tried))
+		tried.clear()
+		opened = menu.open_update_targets(android, no_app)
+		_ok("Android: приложение GetApps недоступно — только веб-страница GetApps, не GitHub",
+				opened == links[1] and tried == links, str(tried))
+		tried.clear()
+		opened = menu.open_update_targets(desktop, no_app)
+		_ok("ПК: адрес приложения GetApps даже не пробуем",
+				opened == links[1] and tried == [links[1]], str(tried))
 
 
 	## Миры из файла канала (ADR-015, этап В4): сборка для магазина берёт их адреса из файла,
