@@ -25029,6 +25029,18 @@ msgid "Вражда с %s со следующего рассвета"
 msgstr "Empezar un duelo con %s al amanecer"
 
 #: scripts/world/farm_board.gd
+msgid "%s: %d очк. за смену, у тебя смен ещё не было"
+msgstr "%s: %d pts por turno; tú aún no has completado un turno"
+
+#: scripts/world/farm_board.gd
+msgid "%s: %d очк. за смену, у тебя %d"
+msgstr "%s: %d pts por turno; tú: %d"
+
+#: scripts/world/farm_board.gd
+msgid "Пока соперник сильнее. Можно отказаться или сначала подтянуть своё хозяйство."
+msgstr "Por ahora tu rival es más fuerte. Puedes rechazar o mejorar primero tu granja."
+
+#: scripts/world/farm_board.gd
 msgid "Вызвать"
 msgstr "Retar"
 

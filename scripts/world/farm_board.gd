@@ -488,6 +488,25 @@ static func _fair_raid_option(mode: int) -> Dictionary:
 			Fair.Act.RAID_MODE, 1)
 
 
+## Сколько соперник приносит за смену и сколько ты — у кнопок «Вызвать» и «Принять». Без этого
+## вызов Снежка в первый же день, без своего хозяйства, был проигрышем наверняка: 0 очков против
+## 15–18 за смену (прогон ярмарки, #1516, декабрь 2026). Пусто, пока у соперника нет сыгранной смены.
+static func _challenge_odds(rival: Dictionary, me: Dictionary) -> String:
+	if rival.is_empty() or int(rival.get("count", 0)) == 0:
+		return ""
+	var history: Array = me["history"]
+	if history.is_empty():
+		return Tr.s("%s: %d очк. за смену, у тебя смен ещё не было") % [rival["name"], rival["score"]]
+	return Tr.s("%s: %d очк. за смену, у тебя %d") % [rival["name"], rival["score"], Fair.rating(history)]
+
+
+## Соперник сейчас сильнее: по среднему за смены у него больше, чем у тебя.
+static func _rival_stronger(rival: Dictionary, me: Dictionary) -> bool:
+	if rival.is_empty() or int(rival.get("count", 0)) == 0:
+		return false
+	return int(rival["score"]) > Fair.rating(me["history"])
+
+
 static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Array) -> Dictionary:
 	var focus: Array = [Tr.s("Пруд"), Tr.s("Прилавок"), Tr.s("Почта")]
 	var cash: Array = me["cash"]
@@ -512,6 +531,12 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 	var last_focus: int = opponent.get("last_focus", 3)
 	if phase != Fair.Phase.FREE:
 		if phase == Fair.Phase.OFFER:
+			# Решать с числами перед глазами: кто сколько приносит за смену.
+			var odds: String = _challenge_odds(opponent, me)
+			if odds != "":
+				rows.append(_info(odds))
+			if _rival_stronger(opponent, me):
+				rows.append(_info(Tr.s("Пока соперник сильнее. Можно отказаться или сначала подтянуть своё хозяйство.")))
 			rows.append(_action(Tr.s("Принять"), Tr.s("Вражда с %s со следующего рассвета") % rival, Fair.Act.ACCEPT, target))
 		elif phase == Fair.Phase.SENT:
 			rows.append(_info(Tr.s("Ждём ответ до рассвета · %s") % rival))
@@ -561,7 +586,8 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 		else:
 			rows.append(_info("%s · %s" % [nick, detail]))
 		if not r["self"] and not r["away"] and not r["busy"] and phase == Fair.Phase.FREE and not me["invited"]:
-			rows.append(_action(Tr.s("Вызвать"), r["name"], Fair.Act.INVITE, id))
+			var odds: String = _challenge_odds(r, me)
+			rows.append(_action(Tr.s("Вызвать"), odds if odds != "" else String(r["name"]), Fair.Act.INVITE, id))
 	rows.append(_info(Tr.s("Место — по среднему за три смены. С каждого дела в зачёт идут до %d рыбок. После зарплат каждая из них даёт %d очка. Бонус выбранного дела: +%d за выручку от %d рыбок при положительном зачёте.") %
 			[Fair.INCOME_CAP, Fair.POINTS_PER_FISH, Fair.FOCUS_POINTS, Fair.FOCUS_MIN]))
 	return {"title": Tr.s("ЯРМАРКА"), "note": Tr.s("Флажки · %d") % me["flags"], "rows": rows}

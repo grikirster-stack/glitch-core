@@ -25029,6 +25029,18 @@ msgid "Вражда с %s со следующего рассвета"
 msgstr "Começar um duelo com %s ao amanhecer"
 
 #: scripts/world/farm_board.gd
+msgid "%s: %d очк. за смену, у тебя смен ещё не было"
+msgstr "%s: %d pts por turno; você ainda não completou um turno"
+
+#: scripts/world/farm_board.gd
+msgid "%s: %d очк. за смену, у тебя %d"
+msgstr "%s: %d pts por turno; você: %d"
+
+#: scripts/world/farm_board.gd
+msgid "Пока соперник сильнее. Можно отказаться или сначала подтянуть своё хозяйство."
+msgstr "Por enquanto seu rival é mais forte. Você pode recusar ou melhorar sua fazenda antes."
+
+#: scripts/world/farm_board.gd
 msgid "Вызвать"
 msgstr "Desafiar"
 

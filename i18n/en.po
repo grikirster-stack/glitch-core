@@ -25029,6 +25029,18 @@ msgid "Вражда с %s со следующего рассвета"
 msgstr "Start a feud with %s at dawn"
 
 #: scripts/world/farm_board.gd
+msgid "%s: %d очк. за смену, у тебя смен ещё не было"
+msgstr "%s: %d pts per shift, you haven’t finished a shift yet"
+
+#: scripts/world/farm_board.gd
+msgid "%s: %d очк. за смену, у тебя %d"
+msgstr "%s: %d pts per shift, you: %d"
+
+#: scripts/world/farm_board.gd
+msgid "Пока соперник сильнее. Можно отказаться или сначала подтянуть своё хозяйство."
+msgstr "Your rival is stronger for now. You can decline or build up your farm first."
+
+#: scripts/world/farm_board.gd
 msgid "Вызвать"
 msgstr "Challenge"
 

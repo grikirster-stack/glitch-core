@@ -25029,6 +25029,18 @@ msgid "Вражда с %s со следующего рассвета"
 msgstr "Şafakta %s ile düelloya başla"
 
 #: scripts/world/farm_board.gd
+msgid "%s: %d очк. за смену, у тебя смен ещё не было"
+msgstr "%s: vardiya başına %d puan, sen henüz bir vardiya tamamlamadın"
+
+#: scripts/world/farm_board.gd
+msgid "%s: %d очк. за смену, у тебя %d"
+msgstr "%s: vardiya başına %d puan, sen: %d"
+
+#: scripts/world/farm_board.gd
+msgid "Пока соперник сильнее. Можно отказаться или сначала подтянуть своё хозяйство."
+msgstr "Rakibin şimdilik daha güçlü. Reddedebilir ya da önce çiftliğini geliştirebilirsin."
+
+#: scripts/world/farm_board.gd
 msgid "Вызвать"
 msgstr "Meydan oku"
 
