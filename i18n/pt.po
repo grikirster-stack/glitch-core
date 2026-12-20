@@ -882,8 +882,8 @@ msgid "Ящик заказа"
 msgstr "Caixa de pedidos"
 
 #: scripts/autoload/db.gd
-msgid "Ящик запроса"
-msgstr "Caixa de encomendas"
+msgid "Ящик червя"
+msgstr "Caixa da minhoca"
 
 #: scripts/autoload/game.gd
 msgid " Зажжённая дуга не гаснет."
@@ -6013,8 +6013,8 @@ msgid "Черви сходили в рейсы: %d."
 msgstr "As minhocas fizeram viagens: %d."
 
 #: scripts/core/away.gd
-msgid "Ящик запроса полон — разгрузи его."
-msgstr "A caixa de encomendas está cheia — esvazie-a."
+msgid "Ящик червя полон — разгрузи его."
+msgstr "A caixa da minhoca está cheia — esvazie-a."
 
 #: scripts/core/away.gd
 msgid "вернётся руда в шахтах"
@@ -6466,8 +6466,8 @@ msgid "Места для работников, ящик заказа, копил
 msgstr "Lugares para trabalhadores, caixa de pedidos, cofrinho, barraca, vara de pescar, correio, farinha e forno"
 
 #: scripts/core/craft_cats.gd
-msgid "Нора, кормушка, ящик запроса и снаряжение червя"
-msgstr "Toca, comedouro, caixa de encomendas e equipamento da minhoca"
+msgid "Нора, кормушка, ящик червя и снаряжение червя"
+msgstr "Toca, comedouro, caixa da minhoca e equipamento da minhoca"
 
 #: scripts/core/craft_cats.gd
 msgid "Огонёк, рычаги, датчики и блоки, которые думают"
@@ -6940,11 +6940,11 @@ msgid "E у кольца — обнулить счёт. Пока висит «П
 msgstr "E na cesta zera o placar. Com “CESTA!” na tela, um raio passa no poste: ligue um contador"
 
 #: scripts/core/item_notes.gd
-msgid "E у норы с буром в лапе — надеть. Потом выбери кристаллы или серу в окне ящика запроса"
+msgid "E у норы с буром в лапе — надеть. Потом выбери кристаллы или серу в окне ящика червя"
 msgstr "E na toca com a broca na pata — equipar. Depois escolha cristais ou enxofre na caixa"
 
 #: scripts/core/item_notes.gd
-msgid "E у норы с зубом в лапе — надеть. Потом выбери железную руду в окне ящика запроса"
+msgid "E у норы с зубом в лапе — надеть. Потом выбери железную руду в окне ящика червя"
 msgstr "E na toca com o dente na pata — equipar. Depois escolha minério de ferro na caixa"
 
 #: scripts/core/item_notes.gd
@@ -7408,8 +7408,8 @@ msgid "Днём приходят покупатели: товар берут и�
 msgstr "De dia vêm compradores: pegam a mercadoria de um baú perto e pagam em peixes"
 
 #: scripts/core/item_notes.gd
-msgid "Дом ручного червя. Рядом поставь кормушку и ящик запроса"
-msgstr "Casa da minhoca de estimação. Ponha perto um comedouro e uma caixa de encomendas"
+msgid "Дом ручного червя. Рядом поставь кормушку и ящик червя"
+msgstr "Casa da minhoca de estimação. Ponha perto um comedouro e uma caixa da minhoca"
 
 #: scripts/core/item_notes.gd
 msgid "Домик проката: даёт санки, лыжи или сноуборд на срок. Рыбки гостей — хозяину"
@@ -8076,8 +8076,8 @@ msgid "Поставь, подожги и отбеги: взрыв выбьет �
 msgstr "Ponha, acenda e afaste-se: a explosão arranca a rocha em volta. Não fere ninguém"
 
 #: scripts/core/item_notes.gd
-msgid "Припасы берёт из сундуков и ящиков запроса рядом (до {chest_cells} клеток), готовое кладёт в сундук"
-msgstr "Pega de baús e caixas de encomendas a até {chest_cells} quadrados; põe o pronto num baú"
+msgid "Припасы берёт из сундуков и ящиков червя рядом (до {chest_cells} клеток), готовое кладёт в сундук"
+msgstr "Pega de baús e caixas da minhoca a até {chest_cells} quadrados; põe o pronto num baú"
 
 #: scripts/core/item_notes.gd
 msgid "Прозрачный блок для окон. Нужно зеркалам, призмам и лампам"
@@ -8176,12 +8176,12 @@ msgid "Рубит взрослые деревья не дальше {lumber_reac
 msgstr "Corta as árvores grandes a até {lumber_reach} quadrados e planta uma semente: o bosque renasce"
 
 #: scripts/core/item_notes.gd
-msgid "Ручной червь приносит чешуйку каждый {scale_every}-й рейс — она лежит в ящике запроса"
-msgstr "A minhoca traz uma escama a cada {scale_every} viagens — ela fica na caixa de encomendas"
+msgid "Ручной червь приносит чешуйку каждый {scale_every}-й рейс — она лежит в ящике червя"
+msgstr "A minhoca traz uma escama a cada {scale_every} viagens — ela fica na caixa da minhoca"
 
 #: scripts/core/item_notes.gd
-msgid "Рядом с норой (до {link} клеток) поставь кормушку и ящик запроса — червь пойдёт в рейсы"
-msgstr "Perto da toca (até {link} quadrados), ponha um comedouro e uma caixa de encomendas"
+msgid "Рядом с норой (до {link} клеток) поставь кормушку и ящик червя — червь пойдёт в рейсы"
+msgstr "Perto da toca (até {link} quadrados), ponha um comedouro e uma caixa da minhoca"
 
 #: scripts/core/item_notes.gd
 msgid "С мигалкой раздаёт сам, с кнопкой или плиткой — по сигналу. По одному: ждёт, пока заберут"
@@ -8448,8 +8448,8 @@ msgid "Яйцо пыхтунов из гнезда в траве. Нужно д�
 msgstr "Ovo de bufador, de um ninho na grama. Para torta; coma — devolve 8 de saúde"
 
 #: scripts/core/item_notes.gd
-msgid "Ящик запроса рядом — тоже годится: червь носит уголь и камень, ракета увозит их сама"
-msgstr "Caixa de encomendas perto também serve: a minhoca traz carvão e pedra, o foguete leva"
+msgid "Ящик червя рядом — тоже годится: червь носит уголь и камень, ракета увозит их сама"
+msgstr "Caixa da minhoca perto também serve: a minhoca traz carvão e pedra, o foguete leva"
 
 #: scripts/core/item_notes.gd
 msgid "возьми из гнезда пыхтунов в траве: E рядом с ним"
@@ -9450,8 +9450,8 @@ msgid "%s принюхивается к лакомству! Подойди и н
 msgstr "%s está farejando o petisco! Chegue perto e aperte E para dar comida."
 
 #: scripts/entities/giant_worm.gd
-msgid "%s съел из ящика запроса %d шт. и опрокинул его! Поставь у ящика фонарь — света он боится."
-msgstr "%s comeu %d coisas da caixa de encomendas e a derrubou! Ponha uma lanterna perto da caixa — ele tem medo de luz."
+msgid "%s съел из ящика червя %d шт. и опрокинул его! Поставь у ящика фонарь — света он боится."
+msgstr "%s comeu %d coisas da caixa da minhoca e a derrubou! Ponha uma lanterna perto da caixa — ele tem medo de luz."
 
 #: scripts/entities/giant_worm.gd
 msgid "%s уполз в глубину и оставил рудный клубок!"
@@ -12969,8 +12969,8 @@ msgid "[E] — выбрать груз · %s%s"
 msgstr "[E] — escolher a carga · %s%s"
 
 #: scripts/machines/request_box.gd
-msgid "[E] — ящик запроса: выбери груз в окне. Сейчас: %s%s"
-msgstr "[E] — caixa de encomendas: escolha a carga na janela. Agora: %s%s"
+msgid "[E] — ящик червя: выбери груз в окне. Сейчас: %s%s"
+msgstr "[E] — caixa da minhoca: escolha a carga na janela. Agora: %s%s"
 
 #: scripts/machines/request_box.gd
 msgid "Больше %d — только без предела: нажми «−» до конца."
@@ -13009,12 +13009,12 @@ msgid "Что-то червь носить должен: сначала выбе
 msgstr "A minhoca tem que trazer alguma coisa: primeiro escolha outra carga, depois tire esta."
 
 #: scripts/machines/request_box.gd
-msgid "Ящик запроса: %s. %s принесёт за рейс %d."
-msgstr "Caixa de encomendas: %s. %s traz %d por viagem."
+msgid "Ящик червя: %s. %s принесёт за рейс %d."
+msgstr "Caixa da minhoca: %s. %s traz %d por viagem."
 
 #: scripts/machines/request_box.gd
-msgid "Ящик запроса: %s. Червь из норы рядом будет носить этот груз сюда."
-msgstr "Caixa de encomendas: %s. A minhoca da toca perto vai trazer esta carga para cá."
+msgid "Ящик червя: %s. Червь из норы рядом будет носить этот груз сюда."
+msgstr "Caixa da minhoca: %s. A minhoca da toca perto vai trazer esta carga para cá."
 
 #: scripts/machines/request_box.gd
 msgid "без предела"
@@ -14158,8 +14158,8 @@ msgid "%s в рейсе: несёт %s. Вернётся через %d с."
 msgstr "%s está viajando: traz %s. Volta em %d s."
 
 #: scripts/machines/worm_burrow.gd
-msgid "%s вернулся из первого рейса: %s × %d. Загляни в ящик запроса!"
-msgstr "%s voltou da primeira viagem: %s × %d. Olhe na caixa de encomendas!"
+msgid "%s вернулся из первого рейса: %s × %d. Загляни в ящик червя!"
+msgstr "%s voltou da primeira viagem: %s × %d. Olhe na caixa da minhoca!"
 
 #: scripts/machines/worm_burrow.gd
 msgid "%s впору червю %d-го уровня: %s подрастёт через %d %s."
@@ -14182,8 +14182,8 @@ msgid "%s ждёт: %s."
 msgstr "%s espera: %s."
 
 #: scripts/machines/worm_burrow.gd
-msgid "%s надел %s! Теперь в ящике запроса можно выбрать: %s."
-msgstr "%s equipou %s! Agora na caixa de encomendas dá para escolher: %s."
+msgid "%s надел %s! Теперь в ящике червя можно выбрать: %s."
+msgstr "%s equipou %s! Agora na caixa da minhoca dá para escolher: %s."
 
 #: scripts/machines/worm_burrow.gd
 msgid "%s переехал в эту нору!"
@@ -14194,8 +14194,8 @@ msgid "%s подрос! Теперь носит больше%s."
 msgstr "%s cresceu! Agora carrega mais%s."
 
 #: scripts/machines/worm_burrow.gd
-msgid "%s принёс чешуйку! Она в ящике запроса: на снаряжение или украшение норы."
-msgstr "%s trouxe uma escama! Ela está na caixa de encomendas: para o equipamento ou para enfeitar a toca."
+msgid "%s принёс чешуйку! Она в ящике червя: на снаряжение или украшение норы."
+msgstr "%s trouxe uma escama! Ela está na caixa da minhoca: para o equipamento ou para enfeitar a toca."
 
 #: scripts/machines/worm_burrow.gd
 msgid "%s проголодался и уснул. Положи лакомство в кормушку у норы."
@@ -14250,8 +14250,8 @@ msgid "В норе живёт %s. Позови его в другую нору �
 msgstr "Nesta toca mora %s. Chame-o para outra toca — e esta poderá ser recolhida."
 
 #: scripts/machines/worm_burrow.gd
-msgid "Груз «%s» — для червя, у которого есть %s. Пока выбери в ящике запроса другой груз."
-msgstr "A carga “%s” é para uma minhoca com %s. Por enquanto, escolha outra carga na caixa de encomendas."
+msgid "Груз «%s» — для червя, у которого есть %s. Пока выбери в ящике червя другой груз."
+msgstr "A carga “%s” é para uma minhoca com %s. Por enquanto, escolha outra carga na caixa da minhoca."
 
 #: scripts/machines/worm_burrow.gd
 msgid "Здесь живёт %s — червь другого котика"
@@ -14262,8 +14262,8 @@ msgid "Здесь живёт %s — червь котика %s."
 msgstr "Aqui mora %s — a minhoca do gatinho %s."
 
 #: scripts/machines/worm_burrow.gd
-msgid "Кормушка и ящик запроса рядом — он уже собирается в рейс."
-msgstr "O comedouro e a caixa de encomendas estão perto — ela já se prepara para viajar."
+msgid "Кормушка и ящик червя рядом — он уже собирается в рейс."
+msgstr "O comedouro e a caixa da minhoca estão perto — ela já se prepara para viajar."
 
 #: scripts/machines/worm_burrow.gd
 msgid "Мур! %s доволен. Рейсов: %d%s."
@@ -14294,16 +14294,16 @@ msgid "Положи лакомство в кормушку — и он пойд�
 msgstr "Ponha um petisco no comedouro — e ela vai viajar."
 
 #: scripts/machines/worm_burrow.gd
-msgid "Поставь рядом кормушку и ящик запроса."
-msgstr "Ponha perto um comedouro e uma caixa de encomendas."
+msgid "Поставь рядом кормушку и ящик червя."
+msgstr "Ponha perto um comedouro e uma caixa da minhoca."
 
 #: scripts/machines/worm_burrow.gd
 msgid "Поставь рядом кормушку — не дальше %d клеток от норы."
 msgstr "Ponha um comedouro perto — a até %d quadrados da toca."
 
 #: scripts/machines/worm_burrow.gd
-msgid "Поставь рядом ящик запроса — не дальше %d клеток от норы."
-msgstr "Ponha uma caixa de encomendas perto — a até %d quadrados da toca."
+msgid "Поставь рядом ящик червя — не дальше %d клеток от норы."
+msgstr "Ponha uma caixa da minhoca perto — a até %d quadrados da toca."
 
 #: scripts/machines/worm_burrow.gd
 msgid "У %s уже есть %s."
@@ -14338,8 +14338,8 @@ msgid "кормушка пуста"
 msgstr "o comedouro está vazio"
 
 #: scripts/machines/worm_burrow.gd
-msgid "нет ящика запроса"
-msgstr "sem caixa de encomendas"
+msgid "нет ящика червя"
+msgstr "sem caixa da minhoca"
 
 #: scripts/machines/worm_burrow.gd
 msgid "нужен %s"
@@ -14358,11 +14358,11 @@ msgid "рядом нет кормушки"
 msgstr "não há comedouro perto"
 
 #: scripts/machines/worm_burrow.gd
-msgid "рядом нет ящика запроса"
-msgstr "não há caixa de encomendas perto"
+msgid "рядом нет ящика червя"
+msgstr "não há caixa da minhoca perto"
 
 #: scripts/machines/worm_burrow.gd
-msgid "ящик запроса полон"
+msgid "ящик червя полон"
 msgstr "a caixa está cheia"
 
 #: scripts/machines/worm_feeder.gd
@@ -18524,7 +18524,7 @@ msgstr "Cada carga tem o seu número: selecione uma carga na fileira, e “−�
 msgid "ЧТО ДЕРЖАТЬ — вещь из рюкзака и число"
 msgstr "O QUE GUARDAR — uma coisa e um número"
 
-#. подпись ряда в окне ящика запроса: «ЧТО НОСИТЬ ЧЕРВЮ — уголь: до 20» или «… — песок: без предела»
+#. подпись ряда в окне ящика червя: «ЧТО НОСИТЬ ЧЕРВЮ — уголь: до 20» или «… — песок: без предела»
 #: scripts/ui/inventory_panel.gd
 msgid "ЧТО НОСИТЬ ЧЕРВЮ — %s: %s"
 msgstr "MINHOCA — %s: %s"
@@ -22296,8 +22296,8 @@ msgid "Почтовый ящик"
 msgstr "Caixa de correio"
 
 #: scripts/world/farm_board.gd
-msgid "Приручи червя лакомством и поставь ему нору — он будет носить руду из-под земли в ящик запроса."
-msgstr "Amanse uma minhoca com um petisco e dê uma toca para ela — ela vai trazer minério de baixo da terra para a caixa de encomendas."
+msgid "Приручи червя лакомством и поставь ему нору — он будет носить руду из-под земли в ящик червя."
+msgstr "Amanse uma minhoca com um petisco e dê uma toca para ela — ela vai trazer minério de baixo da terra para a caixa da minhoca."
 
 #: scripts/world/farm_board.gd
 msgid "РАБОТНИКИ"
@@ -24448,20 +24448,20 @@ msgid " Любимое — %s: два сердечка сразу."
 msgstr " Favorito — %s: dois corações de uma vez."
 
 #: scripts/world/worm_pets.gd
-msgid "%s не смог прогрызть стену вокруг ящика запроса и уполз."
-msgstr "%s não conseguiu roer a parede em volta da caixa de encomendas e foi embora."
+msgid "%s не смог прогрызть стену вокруг ящика червя и уполз."
+msgstr "%s não conseguiu roer a parede em volta da caixa da minhoca e foi embora."
 
 #: scripts/world/worm_pets.gd
-msgid "%s подкрался к ящику запроса, но испугался света и уполз. Фонарь бережёт груз!"
-msgstr "%s chegou de mansinho à caixa de encomendas, mas se assustou com a luz e foi embora. A lanterna protege a carga!"
+msgid "%s подкрался к ящику червя, но испугался света и уполз. Фонарь бережёт груз!"
+msgstr "%s chegou de mansinho à caixa da minhoca, mas se assustou com a luz e foi embora. A lanterna protege a carga!"
 
 #: scripts/world/worm_pets.gd
-msgid "%s подкрался к ящику запроса, но твой червь его прогнал!"
-msgstr "%s chegou de mansinho à caixa de encomendas, mas a sua minhoca o espantou!"
+msgid "%s подкрался к ящику червя, но твой червь его прогнал!"
+msgstr "%s chegou de mansinho à caixa da minhoca, mas a sua minhoca o espantou!"
 
 #: scripts/world/worm_pets.gd
-msgid "%s уполз от ящика запроса."
-msgstr "%s se afastou da caixa de encomendas."
+msgid "%s уполз от ящика червя."
+msgstr "%s se afastou da caixa da minhoca."
 
 #. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/world/worm_pets.gd
@@ -24494,8 +24494,8 @@ msgid "Мармелад"
 msgstr "Geleia"
 
 #: scripts/world/worm_pets.gd
-msgid "Новые рецепты: нора, кормушка и ящик запроса. Другу нужна нора — без неё он не останется."
-msgstr "Receitas novas: toca, comedouro e caixa de encomendas. O seu amigo precisa de uma toca — sem ela, ele não fica."
+msgid "Новые рецепты: нора, кормушка и ящик червя. Другу нужна нора — без неё он не останется."
+msgstr "Receitas novas: toca, comedouro e caixa da minhoca. O seu amigo precisa de uma toca — sem ela, ele não fica."
 
 #. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/world/worm_pets.gd
@@ -24556,5 +24556,5 @@ msgid "Дикий червь"
 msgstr "Minhoca selvagem"
 
 #: scripts/world/worm_raids.gd
-msgid "Земля дрожит у ящика запроса! Ползёт дикий червь: поставь рядом фонарь или прогони его."
-msgstr "A terra está tremendo perto da caixa de encomendas! Uma minhoca selvagem está vindo: ponha uma lanterna perto ou espante-a."
+msgid "Земля дрожит у ящика червя! Ползёт дикий червь: поставь рядом фонарь или прогони его."
+msgstr "A terra está tremendo perto da caixa da minhoca! Uma minhoca selvagem está vindo: ponha uma lanterna perto ou espante-a."

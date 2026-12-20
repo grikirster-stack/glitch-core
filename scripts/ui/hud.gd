@@ -1535,7 +1535,7 @@ func _hint_for(_pos: Vector2) -> String:
 			if UI.touch_on:
 				return _pickup_with(tr(HINT_STASH), tg["node"])
 			return tr(HINT_STASH) + (tr(HINT_PICKUP_TAIL) if _can_show_pickup(tg["node"]) else "")
-		# Ящик запроса — сундук с образцом: говорит, что носит червь и как это сменить.
+		# Ящик червя — сундук с образцом: говорит, что носит червь и как это сменить.
 		# Телефон: пустой ящик забирает плашка, открывает кнопка [E] — как у сундука.
 		if tg["node"].has_method("chest_hint"):
 			if UI.touch_on:

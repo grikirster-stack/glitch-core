@@ -13,7 +13,7 @@ extends ScenarioBase
 ##  * сторож поста не бросает и на дневную работу не ходит;
 ##  * сняли место с работником — он переходит на свободное; некуда — ждёт, и ждать могут двое;
 ##  * сундук — любой не дальше WORK_CHEST_CELLS клеток: ближний полон — плоды идут в следующий;
-##    верстак берёт припасы из нескольких сундуков и ящика запроса;
+##    верстак берёт припасы из нескольких сундуков и ящика червя;
 ##  * дорога (WorkerPath): по полу, на уступ, через дверь; котик на дороге не стоит в стене;
 ##    замуровано — «дымовой шаг», как раньше;
 ##  * курсор на стоящем работнике — это его рабочее место; над работником подпись, чего он ждёт;
@@ -273,7 +273,7 @@ func _chests() -> void:
 			and basket.why_short() == "сундук полон", basket.status_line())
 	_fruit(0)
 	_wipe([9, 9 - reach + 1, 9 - reach])
-	# Верстак: припасы из двух хранилищ, одно из них — ящик запроса; готовое — в сундук.
+	# Верстак: припасы из двух хранилищ, одно из них — ящик червя; готовое — в сундук.
 	var bench: WorkBench = _place("Bench", 9) as WorkBench
 	var store: Chest = _place("Chest", 5) as Chest
 	var box: RequestBox = _place("RequestBox", 12) as RequestBox
@@ -282,7 +282,7 @@ func _chests() -> void:
 	ok("в одном сундуке припасов мало — мастеру не хватает", bench.work_why() == Workplace.Why.NOTHING
 			and bench.missing == IDs.I.SAND)
 	Workplace.stow(box, IDs.I.SAND, 1)
-	ok("недостающее лежит в ящике запроса рядом — дело есть", bench.work_why() == Workplace.Why.NONE
+	ok("недостающее лежит в ящике червя рядом — дело есть", bench.work_why() == Workplace.Why.NONE
 			and bench.stores().has(box) and bench.stores().has(store))
 	bench.hire(player, 6)
 	var made: bool = await wait_until(func() -> bool: return chest_count(store, IDs.I.GLASS) >= 1, Balance.BENCH_EVERY + 4.0)

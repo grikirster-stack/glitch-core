@@ -4,7 +4,7 @@ extends MachineBase
 ## землю и сюда возвращается с грузом. Пока червь в рейсе, в мире его нет — ни пути, ни
 ## строки в сети; дома он выглядывает из норы (рисует сама нора).
 ##
-## Рейс: рядом (PET_LINK_CELLS) нужны кормушка с лакомством и ящик запроса, где есть
+## Рейс: рядом (PET_LINK_CELLS) нужны кормушка с лакомством и ящик червя, где есть
 ## место. Червь съедает одно лакомство, уходит под землю и кладёт в ящик груз по образцу
 ## ящика. Нет еды — спит, не пропадает; нет ящика, он полон или образец червю не по
 ## зубам — ждёт.
@@ -23,7 +23,7 @@ extends MachineBase
 ## Считает хост; клиент рисует по состоянию из net_state.
 
 enum St { EMPTY, HOME, AWAY, SLEEP, WAIT }
-## Почему червь не уходит в рейс (подсказка и значок над норой). ENOUGH — в ящике запроса уже
+## Почему червь не уходит в рейс (подсказка и значок над норой). ENOUGH — в ящике червя уже
 ## столько груза, сколько просили держать (RequestBox.keep): делать ничего не надо.
 enum Why { NONE, NO_FEEDER, HUNGRY, NO_BOX, BOX_FULL, NO_GEAR, ENOUGH }
 
@@ -383,7 +383,7 @@ func load_of(id: int, rich: bool) -> int:
 	return floori(float(n) * Balance.PET_PIE_K) if rich else n
 
 
-## Вернулся: груз — в ящик запроса (не влезло или ящик сняли — у норы на земле).
+## Вернулся: груз — в ящик червя (не влезло или ящик сняли — у норы на земле).
 ## Каждый PET_SCALE_EVERY-й рейс — ещё и чешуйка.
 func _come_back() -> void:
 	var n: int = load_of(cargo_id, _rich)
@@ -397,11 +397,11 @@ func _come_back() -> void:
 		boost = maxi(0, boost - 1)
 		_rich = false
 	if trips == 1:
-		_tell_owner(Tr.pack("%s вернулся из первого рейса: %s × %d. Загляни в ящик запроса!",
+		_tell_owner(Tr.pack("%s вернулся из первого рейса: %s × %d. Загляни в ящик червя!",
 				[worm_word(), Tr.word(DB.item_name(cargo_id)), n]), Color(0.75, 1.0, 0.7))
 	if trips % Balance.PET_SCALE_EVERY == 0:
 		_put(IDs.I.WORM_SCALE, 1)
-		_tell_owner(Tr.pack("%s принёс чешуйку! Она в ящике запроса: на снаряжение или украшение норы.", [worm_word()]),
+		_tell_owner(Tr.pack("%s принёс чешуйку! Она в ящике червя: на снаряжение или украшение норы.", [worm_word()]),
 				Color(1.0, 0.85, 0.9))
 	if level() > was:
 		_pet_t = 1.6
@@ -418,7 +418,7 @@ func _come_back() -> void:
 	_sound("pickup", -8.0, 1.2)
 
 
-## Положить n штук в ящик запроса; что не влезло (или ящика нет) — на землю у норы.
+## Положить n штук в ящик червя; что не влезло (или ящика нет) — на землю у норы.
 func _put(id: int, n: int) -> void:
 	var left: int = n
 	var box: RequestBox = linked_box()
@@ -458,7 +458,7 @@ func linked_feeder() -> WormFeeder:
 	return _linked(true) as WormFeeder
 
 
-## Ближайший ящик запроса не дальше PET_LINK_CELLS клеток.
+## Ближайший ящик червя не дальше PET_LINK_CELLS клеток.
 func linked_box() -> RequestBox:
 	return _linked(false) as RequestBox
 
@@ -624,7 +624,7 @@ func _equip(p) -> bool:
 	_pet_t = 1.6
 	_sound("place_machine", -8.0, 1.3)
 	queue_redraw()
-	p.tell(Tr.pack("%s надел %s! Теперь в ящике запроса можно выбрать: %s.", [who, WormPets.gear_word(layer, true),
+	p.tell(Tr.pack("%s надел %s! Теперь в ящике червя можно выбрать: %s.", [who, WormPets.gear_word(layer, true),
 			_unlocked_word(layer)]), Color(0.75, 1.0, 0.7))
 	return true
 
@@ -653,7 +653,7 @@ func gear_help_lines(layer: int) -> PackedStringArray:
 func gear_help_packs(layer: int) -> PackedStringArray:
 	var tool_word: String = WormPets.gear_word(layer)
 	var out: PackedStringArray = PackedStringArray()
-	out.append(Tr.pack("Груз «%s» — для червя, у которого есть %s. Пока выбери в ящике запроса другой груз.",
+	out.append(Tr.pack("Груз «%s» — для червя, у которого есть %s. Пока выбери в ящике червя другой груз.",
 			[_unlocked_word(layer), WormPets.gear_word(layer, true)]))
 	var need: int = int(Balance.PET_GEAR_LEVEL[clampi(layer, 0, Balance.PET_GEAR_LEVEL.size() - 1)])
 	if level() < need:
@@ -678,7 +678,7 @@ func _trips_to_level(lv: int) -> int:
 	return maxi(0, int(Balance.PET_LEVEL_TRIPS[k]) - trips) if lv >= 2 else 0
 
 
-## Хозяину о снаряжении слоя layer уже сказано (ящик запроса — при смене образца): нора не
+## Хозяину о снаряжении слоя layer уже сказано (ящик червя — при смене образца): нора не
 ## повторяет то же, когда червь встаёт ждать.
 func gear_told(layer: int) -> void:
 	_gear_said = layer
@@ -696,14 +696,14 @@ func setup_pack() -> String:
 	var feeder: WormFeeder = linked_feeder()
 	var box: RequestBox = linked_box()
 	if feeder == null and box == null:
-		return Tr.word("Поставь рядом кормушку и ящик запроса.")
+		return Tr.word("Поставь рядом кормушку и ящик червя.")
 	if feeder == null:
 		return Tr.pack("Поставь рядом кормушку — не дальше %d клеток от норы.", [Balance.PET_LINK_CELLS])
 	if box == null:
-		return Tr.pack("Поставь рядом ящик запроса — не дальше %d клеток от норы.", [Balance.PET_LINK_CELLS])
+		return Tr.pack("Поставь рядом ящик червя — не дальше %d клеток от норы.", [Balance.PET_LINK_CELLS])
 	if feeder.food() <= 0:
 		return Tr.word("Положи лакомство в кормушку — и он пойдёт в рейс.")
-	return Tr.word("Кормушка и ящик запроса рядом — он уже собирается в рейс.")
+	return Tr.word("Кормушка и ящик червя рядом — он уже собирается в рейс.")
 
 
 ## Чешуйка в лапе у своей норы — следующее украшение. true — E занято этим.
@@ -772,9 +772,9 @@ func _why_word() -> String:
 		Why.NO_FEEDER:
 			return Tr.word("рядом нет кормушки")
 		Why.NO_BOX:
-			return Tr.word("рядом нет ящика запроса")
+			return Tr.word("рядом нет ящика червя")
 		Why.BOX_FULL:
-			return Tr.word("ящик запроса полон")
+			return Tr.word("ящик червя полон")
 		Why.ENOUGH:
 			return Tr.word("груза в ящике хватает")
 		Why.NO_GEAR:
@@ -830,9 +830,9 @@ static func wait_hint(who: String, reason: int, gear_layer: int) -> String:
 		Why.NO_FEEDER:
 			what = Tr.s("рядом нет кормушки")
 		Why.NO_BOX:
-			what = Tr.s("нет ящика запроса")
+			what = Tr.s("нет ящика червя")
 		Why.BOX_FULL:
-			what = Tr.s("ящик запроса полон")
+			what = Tr.s("ящик червя полон")
 		Why.ENOUGH:
 			what = Tr.s("груза хватает")
 		Why.NO_GEAR:

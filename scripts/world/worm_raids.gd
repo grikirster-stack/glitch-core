@@ -1,6 +1,6 @@
 class_name WormRaids
 extends RefCounted
-## Набеги диких червей на ящики запроса (docs/worms.md, этап 4). Считает хост: Game
+## Набеги диких червей на ящики червя (docs/worms.md, этап 4). Считает хост: Game
 ## держит один WormRaids на забег и зовёт tick().
 ##
 ## Ночью к ящику, в который носит ручной червь, может прийти дикий: шанс PET_RAID_CHANCE,
@@ -52,7 +52,7 @@ func tick(dt: float) -> void:
 
 
 ## Набеги этой ночи: у каждого хозяина, который сейчас в игре, — жребий и один из его
-## непустых ящиков запроса.
+## непустых ящиков червя.
 func plan_night() -> Array:
 	var by_owner: Dictionary = {}
 	for m in World.machines.values():
@@ -102,7 +102,7 @@ func _step(r: Dictionary) -> bool:
 		r["warned"] = true
 		r["t"] = Balance.PET_RAID_WARN
 		WormPets.tell_box_owner(box,
-				"Земля дрожит у ящика запроса! Ползёт дикий червь: поставь рядом фонарь или прогони его.",   # i18n: таблица — ключ, переводит показ (tell)
+				"Земля дрожит у ящика червя! Ползёт дикий червь: поставь рядом фонарь или прогони его.",   # i18n: таблица — ключ, переводит показ (tell)
 				Color(1.0, 0.6, 0.5))
 		return true
 	var seed: int = rng(World.world_seed, Game.day_number, box.cell.x * 4099 + box.cell.y).randi()

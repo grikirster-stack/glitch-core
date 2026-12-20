@@ -1,10 +1,10 @@
 extends ScenarioBase
 ## Рамки и линии хозяйства по наведению (ADR-007, § 3.3, этап 0, #1288; FarmLinks):
-##  * верстак берёт из сундука и ящика запроса рядом и кладёт в сундук; сундук в восьми клетках —
-##    не его; корзина кладёт в сундуки рядом (не в ящик запроса), у неё ещё рамка деревьев;
+##  * верстак берёт из сундука и ящика червя рядом и кладёт в сундук; сундук в восьми клетках —
+##    не его; корзина кладёт в сундуки рядом (не в ящик червя), у неё ещё рамка деревьев;
 ##    прилавок берёт из сундуков рядом;
 ##  * курсор на сундуке — все, кто из него берёт и кто в него кладёт; одинокий сундук — пусто;
-##  * тележка: сундук за спиной — цель впереди по прямой; нора: кормушка — ящик запроса;
+##  * тележка: сундук за спиной — цель впереди по прямой; нора: кормушка — ящик червя;
 ##  * слой связей: курсор задержался на постройке — рамка и линии; ушёл — ещё держатся и гаснут;
 ##    открыто окно — не рисует.
 
@@ -56,7 +56,7 @@ func _lines(d: Dictionary, a: Vector2i, b: Vector2i, col: Color) -> int:
 # ------------------------------------------------------------------ ВЕРСТАК, КОРЗИНА, ПРИЛАВОК
 
 func _farm() -> void:
-	# Ящик запроса · верстак · сундук A · корзина · прилавок · сундук B: от верстака до B — 8 клеток.
+	# Ящик червя · верстак · сундук A · корзина · прилавок · сундук B: от верстака до B — 8 клеток.
 	var box: RequestBox = _place("RequestBox", 2) as RequestBox
 	var bench: WorkBench = _place("Bench", 4) as WorkBench
 	var a: Chest = _place("Chest", 6) as Chest
@@ -71,13 +71,13 @@ func _farm() -> void:
 	var lb: Dictionary = FarmLinks.links_of(bench)
 	var take: Array = _cells(lb["take"])
 	var put: Array = _cells(lb["put"])
-	ok("верстак берёт из сундука и ящика запроса рядом, кладёт только в сундук", take.size() == 2
+	ok("верстак берёт из сундука и ящика червя рядом, кладёт только в сундук", take.size() == 2
 			and take.has(a.cell) and take.has(box.cell) and put == [a.cell], "берёт %s, кладёт %s" % [take, put])
 	ok("сундук в восьми клетках — не верстака: «рядом» — шесть", not take.has(b.cell) and not put.has(b.cell)
 			and int(lb["reach"]) == Balance.WORK_CHEST_CELLS and int(lb["trees"]) == 0)
 	var lk: Dictionary = FarmLinks.links_of(basket)
 	var kput: Array = _cells(lk["put"])
-	ok("корзина кладёт в оба сундука рядом, в ящик запроса — нет; у неё ещё рамка деревьев",
+	ok("корзина кладёт в оба сундука рядом, в ящик червя — нет; у неё ещё рамка деревьев",
 			(lk["take"] as Array).is_empty() and kput.size() == 2 and kput.has(a.cell) and kput.has(b.cell)
 			and int(lk["trees"]) == Balance.BASKET_REACH, "кладёт %s" % [kput])
 	var ls: Dictionary = FarmLinks.links_of(stall)
@@ -104,7 +104,7 @@ func _farm() -> void:
 	ok("сундук B: корзина кладёт, прилавок берёт, верстака нет", (dbb["lines"] as Array).size() == 2
 			and _lines(dbb, basket.cell, b.cell, FarmLinks.C_PUT) == 1 and _lines(dbb, b.cell, stall.cell, FarmLinks.C_TAKE) == 1,
 			str(dbb.get("lines", [])))
-	ok("ящик запроса: из него берёт верстак", _lines(FarmLinks.links_at(box.cell), box.cell, bench.cell, FarmLinks.C_TAKE) == 1)
+	ok("ящик червя: из него берёт верстак", _lines(FarmLinks.links_at(box.cell), box.cell, bench.cell, FarmLinks.C_TAKE) == 1)
 	_drop([2, 4, 6, 8, 10])
 	ok("одинокий сундук — рисовать нечего", FarmLinks.links_at(b.cell).is_empty())
 	_drop([12])
@@ -128,7 +128,7 @@ func _cart_and_burrow() -> void:
 	ok("курсор на сундуке-цели — линия от тележки в пяти клетках", _lines(FarmLinks.links_at(dst.cell), cart.cell, dst.cell,
 			FarmLinks.C_PUT) == 1)
 	_drop([3, 4, 9])
-	# Нора: кормушка слева, ящик запроса справа — оба рядом.
+	# Нора: кормушка слева, ящик червя справа — оба рядом.
 	var feeder: WormFeeder = _place("WormFeeder", 3) as WormFeeder
 	var burrow: WormBurrow = _place("WormBurrow", 6) as WormBurrow
 	var box: RequestBox = _place("RequestBox", 9) as RequestBox
@@ -137,7 +137,7 @@ func _cart_and_burrow() -> void:
 		return
 	burrow.set_process(false)
 	var lw: Dictionary = FarmLinks.links_of(burrow)
-	ok("нора: червь ест из кормушки и носит груз в ящик запроса", _cells(lw["take"]) == [feeder.cell]
+	ok("нора: червь ест из кормушки и носит груз в ящик червя", _cells(lw["take"]) == [feeder.cell]
 			and _cells(lw["put"]) == [box.cell] and int(lw["reach"]) == Balance.PET_LINK_CELLS, str(lw))
 	_drop([3, 6, 9])
 

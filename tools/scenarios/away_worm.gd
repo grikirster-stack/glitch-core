@@ -1,6 +1,6 @@
 extends ScenarioBase
 ## Фармилка работает без хозяина на запасе (docs/adr/0016-come-back.md, § 5.2, этап В9б).
-##  * в кормушке пять лакомств — пять рейсов: груз в ящике запроса, кормушка пуста, червь уснул
+##  * в кормушке пять лакомств — пять рейсов: груз в ящике червя, кормушка пуста, червь уснул
 ##    голодным и зовёт — на карточке, а вернувшемуся хозяину и сам; на бумаге нора молчала;
 ##  * кормушку пополняет тот, кто пополнял её при хозяине: заводной котик или раздатчик — счётом
 ##    по их сундуку; клали давно — запас только кормушка; съедено столько, сколько рейсов;
@@ -80,7 +80,7 @@ func _feeder() -> WormFeeder:
 	return _at(FEEDER_DX) as WormFeeder
 
 
-## Ящик запроса — на полке над площадкой: на прямой тележки он был бы первым сундуком за
+## Ящик червя — на полке над площадкой: на прямой тележки он был бы первым сундуком за
 ## кормушкой, и лишние яблоки ехали бы в него.
 func _box() -> RequestBox:
 	return World.machines.get(Vector2i(_bx + BOX_DX, _row - 1)) as RequestBox
@@ -97,7 +97,7 @@ func _setup() -> void:
 	put_machine("RequestBox", Vector2i(_bx + BOX_DX, _row - 1), 0)
 	_burrow().adopt(player, 0)
 	_who = _burrow().worm_name()
-	ok("площадка: нора с червём, кормушка, ящик запроса на уголь и сундук", _burrow().has_worm and _feeder() != null
+	ok("площадка: нора с червём, кормушка, ящик червя на уголь и сундук", _burrow().has_worm and _feeder() != null
 			and _box() != null and _box().wanted() == IDs.I.COAL and _burrow().linked_feeder() == _feeder()
 			and _burrow().linked_box() == _box() and AwayFarm.pets_of_world().size() == 1, _who)
 

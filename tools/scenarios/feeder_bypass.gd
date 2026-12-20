@@ -7,7 +7,7 @@ extends ScenarioBase
 ##    хозяйства говорят, почему кормушка пуста и что сделать;
 ##  * тележка возит уголь, перед кормушкой ящик заказа, сундука на пути нет — тележки мимо нет,
 ##    и тележка везёт плоды в кормушку;
-##  * перед кормушкой ящик запроса — так и названо;
+##  * перед кормушкой ящик червя — так и названо;
 ##  * кормушка не пуста — E говорит прежнее.
 
 var _row: int = 0
@@ -60,7 +60,7 @@ func _burrow() -> WormBurrow:
 # ------------------------------------------------------------------ ЛИНИЯ ТЕЛЕЖКИ
 
 ## Сундук с яблоками, тележка носом вправо, через клетку — сундук, ещё через клетку — кормушка,
-## за ней нора с червём и ящик запроса.
+## за ней нора с червём и ящик червя.
 func _line() -> void:
 	var src: Chest = _place("Chest", 0) as Chest
 	var cart: WorkCart = _place("Cart", 1) as WorkCart
@@ -137,8 +137,8 @@ func _no_bypass() -> void:
 	remove_machine(mid_cell)
 	var req: RequestBox = _place("RequestBox", 3) as RequestBox
 	var miss: Dictionary = feeder.cart_bypass()
-	ok("перед кормушкой ящик запроса — так и названо", req != null and miss.get("chest") == req
-			and Tr.shown(burrow.bypass_word()) == "плоды тележки забирает ящик запроса перед кормушкой", Tr.shown(burrow.bypass_word()))
+	ok("перед кормушкой ящик червя — так и названо", req != null and miss.get("chest") == req
+			and Tr.shown(burrow.bypass_word()) == "плоды тележки забирает ящик червя перед кормушкой", Tr.shown(burrow.bypass_word()))
 	remove_machine(mid_cell)
 	var plan: Dictionary = cart._plan()
 	ok("сундука на пути нет — тележка везёт яблоки в кормушку, и доска говорит прежнее", feeder.cart_bypass().is_empty()

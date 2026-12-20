@@ -4,10 +4,10 @@ extends "res://tools/scenarios/inventory_text_fit.gd"
 ##  * ответы рюкзака по-английски: скрафтить, забрать всё, сложить всё, полный рюкзак и полный
 ##    сундук, переложить стопку, запертая ячейка; имена вещей в них — английские;
 ##  * разделы рецептов (CraftCats) по-английски: имя и что в разделе;
-##  * ящик запроса и ящик заказа отвечают в окне по-английски, и окно узнаёт удачу по началу
+##  * ящик червя и ящик заказа отвечают в окне по-английски, и окно узнаёт удачу по началу
 ##    ответа: «The worm brings…», «Order…» — зелёным, отказ — жёлтым, как по-русски;
 ##  * окно на четырёх экранах (монитор 16:9 и 4:3, телефон лёжа, экран стоя) — у тайника, без
-##    сундука, у ящика запроса и у ящика заказа, с наведением на рецепты, ячейки и ряды ящиков:
+##    сундука, у ящика червя и у ящика заказа, с наведением на рецепты, ячейки и ряды ящиков:
 ##    каждая подпись в своей рамке, подписи не налезают друг на друга, кириллицы нет — кроме
 ##    имени тайника (имена мест переведут вместе с летописью).
 
@@ -185,7 +185,7 @@ func _tip(lines: Array) -> String:
 func _ask_window(box: RequestBox) -> void:
 	panel.open_chest(player, box)
 	await wait(0.2)
-	ok("окно ящика запроса по-английски: шапка «REQUEST BOX»", panel._chest_title == "REQUEST BOX", panel._chest_title)
+	ok("окно ящика червя по-английски: шапка «REQUEST BOX»", panel._chest_title == "REQUEST BOX", panel._chest_title)
 	panel._click(panel._ask_rect(ASK_COPPER).get_center(), false)
 	var coal: String = Tr.s(DB.item_name(IDs.I.COAL)).to_lower()
 	var copper: String = Tr.s(DB.item_name(IDs.I.COPPER_ORE)).to_lower()
@@ -298,7 +298,7 @@ func _what(target, best, ask_box, order_box) -> String:
 	if target == best:
 		return "тайник"
 	if target == ask_box:
-		return "ящик запроса"
+		return "ящик червя"
 	if target == order_box:
 		return "ящик заказа"
 	return "без сундука"

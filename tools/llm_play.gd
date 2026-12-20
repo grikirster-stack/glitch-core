@@ -933,7 +933,7 @@ func _write_status() -> Dictionary:
 				if m.get("on") != null:
 					mi["on"] = bool(m.get("on"))       # рычаг
 				# Хозяйство (docs/worms.md, docs/workers.md): что постройка говорит о себе и её счёт —
-				# нора (червь, рейсы), рабочее место (работник, перенёс за смену), ведёрко, ящик запроса.
+				# нора (червь, рейсы), рабочее место (работник, перенёс за смену), ведёрко, ящик червя.
 				if m.has_method("logic_hint"):
 					mi["hint"] = String(m.call("logic_hint"))
 				for field in ["has_worm", "trips", "worker", "moved", "fish", "state", "gear"]:
@@ -1169,7 +1169,7 @@ func _panel_status() -> Dictionary:
 			var ta: Vector2 = xf * panel._take_all_rect().get_center()
 			out["put_all"] = [pa.x, pa.y]
 			out["take_all"] = [ta.x, ta.y]
-			# Ящик запроса: ряд «что носить» — вид груза, выбран ли, под замком ли и куда нажать.
+			# Ящик червя: ряд «что носить» — вид груза, выбран ли, под замком ли и куда нажать.
 			if panel.chest.has_method("asked"):
 				var asks: Array = []
 				var cargo: Array = load("res://scripts/world/worm_pets.gd").CARGO
@@ -3075,7 +3075,7 @@ func _setup(s: Dictionary) -> void:
 		# генератор, сверяются с клетками мира из файла — ack.probe.audit.
 		_probe["audit"] = _audit_world()
 	if s.has("stock"):
-		# Положить предметы в сундук или ящик запроса клетки (хост): [[x, y, id, n], …] — сцену
+		# Положить предметы в сундук или ящик червя клетки (хост): [[x, y, id, n], …] — сцену
 		# хозяйства не собирать перетаскиванием. Сколько не влезло — в ack.probe.stock.
 		var places: GDScript = load("res://scripts/machines/workplace.gd")
 		var ops: GDScript = load("res://scripts/net/inv_ops.gd")
@@ -3122,7 +3122,7 @@ func _setup(s: Dictionary) -> void:
 			ponds.append([int(fishery.call("count", water)), int(water["cap"]), int(water["cells"])])
 		_probe["pond"] = ponds
 	for wr in s.get("worm_raid", []):
-		# Набег дикого червя на ящик запроса в клетке (хост): [x, y, через сколько секунд] —
+		# Набег дикого червя на ящик червя в клетке (хост): [x, y, через сколько секунд] —
 		# без ночного жребия (он 40 % и раз в 2–3 ночи), по тем же правилам: защищён ящик или нет.
 		var raids = game.call("raids")
 		raids.set("night", int(game.day_number))   # ночной жребий этой смены не затирает постановку

@@ -24,7 +24,7 @@ extends CatMob
 ## отнимают сердечко; не угостили за PET_SNIFF с — обижается и снова кусает. Сердечки
 ## клиенту идут двумя флагами строки: F_HEARTS — единица, F_SLEEP — двойка.
 ##
-## Набег (WormRaids, ночью): дикий червь вылезает у ящика запроса и жуёт (St.RAID,
+## Набег (WormRaids, ночью): дикий червь вылезает у ящика червя и жуёт (St.RAID,
 ## raider()); не охотится и не кусает. Удар, свет или угощение — уползает ни с чем;
 ## дожевал — съедает половину груза и опрокидывает ящик. Клиенту «жуёт» — флаги
 ## F_WINDUP и F_ANGRY сразу.
@@ -33,7 +33,7 @@ extends CatMob
 ## Грибной в Грибном лесу (грибочки), Каменный в Горах (грызёт и камень), Огненный в
 ## Адском краю (плавает в лаве), Песчаный в Дюнах (ныряет в песчаник), Трубный в Городе.
 
-## RAID — набег: вылез у ящика запроса и жуёт (WormRaids, ночью). Только дописывать в конец.
+## RAID — набег: вылез у ящика червя и жуёт (WormRaids, ночью). Только дописывать в конец.
 enum St { WANDER, HUNT, BITE, RECOIL, SINK, EAT, RAID }
 
 const BODY: Color = Color("#C9779E")
@@ -112,7 +112,7 @@ static func create(at: Vector2, seed: int) -> GiantWorm:
 	return w
 
 
-## Дикий червь набега (WormRaids, ночью): вылез у ящика запроса box и жуёт PET_RAID_TIME с.
+## Дикий червь набега (WormRaids, ночью): вылез у ящика червя box и жуёт PET_RAID_TIME с.
 ## Не охотится и не кусает. Свет, удар или угощение — уползает ни с чем; дожевал —
 ## съедает половину груза и опрокидывает ящик (WormPets.raid_eat).
 static func raider(box: RequestBox, seed: int) -> GiantWorm:
@@ -463,7 +463,7 @@ func _eat_tick(delta: float) -> void:
 				[worm_word(), home.worm_word(), home.setup_pack()]), Color(0.75, 1.0, 0.7))
 
 
-## Набег: жуёт ящик запроса. Ящик сняли или он опустел — уползает; у ящика появился
+## Набег: жуёт ящик червя. Ящик сняли или он опустел — уползает; у ящика появился
 ## свет, стена или сторож (WormPets.box_guard) — пугается; дожевал — ест и опрокидывает.
 func _raid_tick(delta: float) -> void:
 	var box: RequestBox = _raid_box
@@ -493,7 +493,7 @@ func _raid_tick(delta: float) -> void:
 	var eaten: int = WormPets.raid_eat(box)
 	_sound("break", -4.0, 0.7)
 	if owner != null and owner.has_method("tell"):
-		owner.tell(Tr.pack("%s съел из ящика запроса %d шт. и опрокинул его! Поставь у ящика фонарь — света он боится.",
+		owner.tell(Tr.pack("%s съел из ящика червя %d шт. и опрокинул его! Поставь у ящика фонарь — света он боится.",
 				[worm_word(), eaten]), Color(1.0, 0.6, 0.5))
 	_raid_leave()
 

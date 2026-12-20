@@ -129,7 +129,7 @@ static func links_of(m) -> Dictionary:
 		var dst = cart.target()
 		return {"take": [src] if src != null else [], "put": [dst] if dst != null else [], "reach": 0, "trees": 0}
 	if m is WorkBench:
-		# Мастер берёт припасы из сундуков и ящиков запроса, готовое кладёт в сундуки и ящики заказа.
+		# Мастер берёт припасы из сундуков и ящиков червя, готовое кладёт в сундуки и ящики заказа.
 		var bench: WorkBench = m
 		return {"take": bench.stores(), "put": bench.chests(), "reach": near, "trees": 0}
 	if m is WorkBasket:
@@ -143,7 +143,7 @@ static func links_of(m) -> Dictionary:
 	if m is Oven:
 		return {"take": [], "put": oven_chests(m as Oven), "reach": near, "trees": 0}
 	if m is WormBurrow:
-		# Червь ест из кормушки и носит груз в ящик запроса — ближние, не дальше PET_LINK_CELLS.
+		# Червь ест из кормушки и носит груз в ящик червя — ближние, не дальше PET_LINK_CELLS.
 		var burrow: WormBurrow = m
 		var feeder: WormFeeder = burrow.linked_feeder()
 		var box: RequestBox = burrow.linked_box()

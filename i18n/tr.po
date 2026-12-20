@@ -882,8 +882,8 @@ msgid "Ящик заказа"
 msgstr "Sipariş kutusu"
 
 #: scripts/autoload/db.gd
-msgid "Ящик запроса"
-msgstr "İstek kutusu"
+msgid "Ящик червя"
+msgstr "Solucan kutusu"
 
 #: scripts/autoload/game.gd
 msgid " Зажжённая дуга не гаснет."
@@ -6013,8 +6013,8 @@ msgid "Черви сходили в рейсы: %d."
 msgstr "Solucanlar sefere çıktı: %d."
 
 #: scripts/core/away.gd
-msgid "Ящик запроса полон — разгрузи его."
-msgstr "İstek kutusu dolu — boşalt."
+msgid "Ящик червя полон — разгрузи его."
+msgstr "Solucan kutusu dolu — boşalt."
 
 #: scripts/core/away.gd
 msgid "вернётся руда в шахтах"
@@ -6466,8 +6466,8 @@ msgid "Места для работников, ящик заказа, копил
 msgstr "İş yerleri, sipariş kutusu, kumbara, tezgâh, olta, posta, un ve fırın"
 
 #: scripts/core/craft_cats.gd
-msgid "Нора, кормушка, ящик запроса и снаряжение червя"
-msgstr "Yuva, yemlik, istek kutusu ve solucan teçhizatı"
+msgid "Нора, кормушка, ящик червя и снаряжение червя"
+msgstr "Yuva, yemlik, solucan kutusu ve solucan teçhizatı"
 
 #: scripts/core/craft_cats.gd
 msgid "Огонёк, рычаги, датчики и блоки, которые думают"
@@ -6940,12 +6940,12 @@ msgid "E у кольца — обнулить счёт. Пока висит «П
 msgstr "Potada E — skoru sıfırla. “BASKET!” yazarken direkten ışın geçer: sayaç bağla"
 
 #: scripts/core/item_notes.gd
-msgid "E у норы с буром в лапе — надеть. Потом выбери кристаллы или серу в окне ящика запроса"
-msgstr "Patide matkapla yuvada E — tak. Sonra istek kutusunda kristal ya da kükürt seç"
+msgid "E у норы с буром в лапе — надеть. Потом выбери кристаллы или серу в окне ящика червя"
+msgstr "Patide matkapla yuvada E — tak. Sonra solucan kutusunda kristal ya da kükürt seç"
 
 #: scripts/core/item_notes.gd
-msgid "E у норы с зубом в лапе — надеть. Потом выбери железную руду в окне ящика запроса"
-msgstr "Patide dişle yuvada E — tak. Sonra istek kutusunda demir cevheri seç"
+msgid "E у норы с зубом в лапе — надеть. Потом выбери железную руду в окне ящика червя"
+msgstr "Patide dişle yuvada E — tak. Sonra solucan kutusunda demir cevheri seç"
 
 #: scripts/core/item_notes.gd
 msgid "E у норы с чешуйкой в лапе — украсить нору. Это для красоты, чешуйка потратится"
@@ -7408,8 +7408,8 @@ msgid "Днём приходят покупатели: товар берут и�
 msgstr "Gündüz alıcılar gelir: malı yandaki sandıktan alıp balıkla öder"
 
 #: scripts/core/item_notes.gd
-msgid "Дом ручного червя. Рядом поставь кормушку и ящик запроса"
-msgstr "Evcil solucanın evi. Yanına yemlik ve istek kutusu koy"
+msgid "Дом ручного червя. Рядом поставь кормушку и ящик червя"
+msgstr "Evcil solucanın evi. Yanına yemlik ve solucan kutusu koy"
 
 #: scripts/core/item_notes.gd
 msgid "Домик проката: даёт санки, лыжи или сноуборд на срок. Рыбки гостей — хозяину"
@@ -8076,8 +8076,8 @@ msgid "Поставь, подожги и отбеги: взрыв выбьет �
 msgstr "Yerleştir, yak ve uzaklaş: patlama çevredeki kayayı söker. Kimseyi incitmez"
 
 #: scripts/core/item_notes.gd
-msgid "Припасы берёт из сундуков и ящиков запроса рядом (до {chest_cells} клеток), готовое кладёт в сундук"
-msgstr "Malzemeyi {chest_cells} kare içindeki sandıklardan ve istek kutularından alır, ürünü sandığa koyar"
+msgid "Припасы берёт из сундуков и ящиков червя рядом (до {chest_cells} клеток), готовое кладёт в сундук"
+msgstr "Malzemeyi {chest_cells} kare içindeki sandıklardan ve solucan kutularından alır, ürünü sandığa koyar"
 
 #: scripts/core/item_notes.gd
 msgid "Прозрачный блок для окон. Нужно зеркалам, призмам и лампам"
@@ -8176,12 +8176,12 @@ msgid "Рубит взрослые деревья не дальше {lumber_reac
 msgstr "{lumber_reach} kare içindeki büyük ağaçları keser, hemen tohum diker: koru yeniden büyür"
 
 #: scripts/core/item_notes.gd
-msgid "Ручной червь приносит чешуйку каждый {scale_every}-й рейс — она лежит в ящике запроса"
-msgstr "Evcil solucan her {scale_every}. seferde pul getirir — istek kutusunda durur"
+msgid "Ручной червь приносит чешуйку каждый {scale_every}-й рейс — она лежит в ящике червя"
+msgstr "Evcil solucan her {scale_every}. seferde pul getirir — solucan kutusunda durur"
 
 #: scripts/core/item_notes.gd
-msgid "Рядом с норой (до {link} клеток) поставь кормушку и ящик запроса — червь пойдёт в рейсы"
-msgstr "Yuvanın yanına ({link} kareye kadar) yemlik ve istek kutusu koy — solucan sefere çıkar"
+msgid "Рядом с норой (до {link} клеток) поставь кормушку и ящик червя — червь пойдёт в рейсы"
+msgstr "Yuvanın yanına ({link} kareye kadar) yemlik ve solucan kutusu koy — solucan sefere çıkar"
 
 #: scripts/core/item_notes.gd
 msgid "С мигалкой раздаёт сам, с кнопкой или плиткой — по сигналу. По одному: ждёт, пока заберут"
@@ -8448,8 +8448,8 @@ msgid "Яйцо пыхтунов из гнезда в траве. Нужно д�
 msgstr "Çimendeki yuvadan püf yumurtası. Turta için; yersen 8 sağlık verir"
 
 #: scripts/core/item_notes.gd
-msgid "Ящик запроса рядом — тоже годится: червь носит уголь и камень, ракета увозит их сама"
-msgstr "Yandaki istek kutusu da olur: solucan kömür ve taş getirir, roket kendi götürür"
+msgid "Ящик червя рядом — тоже годится: червь носит уголь и камень, ракета увозит их сама"
+msgstr "Yandaki solucan kutusu da olur: solucan kömür ve taş getirir, roket kendi götürür"
 
 #: scripts/core/item_notes.gd
 msgid "возьми из гнезда пыхтунов в траве: E рядом с ним"
@@ -9450,8 +9450,8 @@ msgid "%s принюхивается к лакомству! Подойди и н
 msgstr "%s atıştırmalığı kokluyor! Yaklaş ve E'ye bas — ikram et."
 
 #: scripts/entities/giant_worm.gd
-msgid "%s съел из ящика запроса %d шт. и опрокинул его! Поставь у ящика фонарь — света он боится."
-msgstr "%s istek kutusundan %d tane yedi ve onu devirdi! Kutunun yanına fener koy — ışıktan korkar."
+msgid "%s съел из ящика червя %d шт. и опрокинул его! Поставь у ящика фонарь — света он боится."
+msgstr "%s solucan kutusundan %d tane yedi ve onu devirdi! Kutunun yanına fener koy — ışıktan korkar."
 
 #: scripts/entities/giant_worm.gd
 msgid "%s уполз в глубину и оставил рудный клубок!"
@@ -12969,8 +12969,8 @@ msgid "[E] — выбрать груз · %s%s"
 msgstr "[E] — yük seç · %s%s"
 
 #: scripts/machines/request_box.gd
-msgid "[E] — ящик запроса: выбери груз в окне. Сейчас: %s%s"
-msgstr "[E] — istek kutusu: pencerede yük seç. Şimdi: %s%s"
+msgid "[E] — ящик червя: выбери груз в окне. Сейчас: %s%s"
+msgstr "[E] — solucan kutusu: pencerede yük seç. Şimdi: %s%s"
 
 #: scripts/machines/request_box.gd
 msgid "Больше %d — только без предела: нажми «−» до конца."
@@ -13009,12 +13009,12 @@ msgid "Что-то червь носить должен: сначала выбе
 msgstr "Solucan bir şey taşımalı: önce başka bir yük seç, sonra bunu kaldır."
 
 #: scripts/machines/request_box.gd
-msgid "Ящик запроса: %s. %s принесёт за рейс %d."
-msgstr "İstek kutusu: %s. %s seferde %d getirir."
+msgid "Ящик червя: %s. %s принесёт за рейс %d."
+msgstr "Solucan kutusu: %s. %s seferde %d getirir."
 
 #: scripts/machines/request_box.gd
-msgid "Ящик запроса: %s. Червь из норы рядом будет носить этот груз сюда."
-msgstr "İstek kutusu: %s. Yandaki yuvadan solucan bu yükü buraya taşıyacak."
+msgid "Ящик червя: %s. Червь из норы рядом будет носить этот груз сюда."
+msgstr "Solucan kutusu: %s. Yandaki yuvadan solucan bu yükü buraya taşıyacak."
 
 #: scripts/machines/request_box.gd
 msgid "без предела"
@@ -14158,8 +14158,8 @@ msgid "%s в рейсе: несёт %s. Вернётся через %d с."
 msgstr "%s seferde: %s getiriyor. %d sn sonra döner."
 
 #: scripts/machines/worm_burrow.gd
-msgid "%s вернулся из первого рейса: %s × %d. Загляни в ящик запроса!"
-msgstr "%s ilk seferden döndü: %s × %d. İstek kutusuna bak!"
+msgid "%s вернулся из первого рейса: %s × %d. Загляни в ящик червя!"
+msgstr "%s ilk seferden döndü: %s × %d. Solucan kutusuna bak!"
 
 #: scripts/machines/worm_burrow.gd
 msgid "%s впору червю %d-го уровня: %s подрастёт через %d %s."
@@ -14182,8 +14182,8 @@ msgid "%s ждёт: %s."
 msgstr "%s bekliyor: %s."
 
 #: scripts/machines/worm_burrow.gd
-msgid "%s надел %s! Теперь в ящике запроса можно выбрать: %s."
-msgstr "%s %s taktı! Artık istek kutusunda seçilebilir: %s."
+msgid "%s надел %s! Теперь в ящике червя можно выбрать: %s."
+msgstr "%s %s taktı! Artık solucan kutusunda seçilebilir: %s."
 
 #: scripts/machines/worm_burrow.gd
 msgid "%s переехал в эту нору!"
@@ -14194,8 +14194,8 @@ msgid "%s подрос! Теперь носит больше%s."
 msgstr "%s büyüdü! Artık daha çok taşıyor%s."
 
 #: scripts/machines/worm_burrow.gd
-msgid "%s принёс чешуйку! Она в ящике запроса: на снаряжение или украшение норы."
-msgstr "%s pul getirdi! İstek kutusunda: teçhizat ya da yuva süsü için."
+msgid "%s принёс чешуйку! Она в ящике червя: на снаряжение или украшение норы."
+msgstr "%s pul getirdi! Solucan kutusunda: teçhizat ya da yuva süsü için."
 
 #: scripts/machines/worm_burrow.gd
 msgid "%s проголодался и уснул. Положи лакомство в кормушку у норы."
@@ -14250,8 +14250,8 @@ msgid "В норе живёт %s. Позови его в другую нору �
 msgstr "Yuvada %s yaşıyor. Onu başka bir yuvaya çağır — o zaman bu alınabilir."
 
 #: scripts/machines/worm_burrow.gd
-msgid "Груз «%s» — для червя, у которого есть %s. Пока выбери в ящике запроса другой груз."
-msgstr "“%s” yükü şunu taşıyan solucan için: %s. Şimdilik istek kutusunda başka yük seç."
+msgid "Груз «%s» — для червя, у которого есть %s. Пока выбери в ящике червя другой груз."
+msgstr "“%s” yükü şunu taşıyan solucan için: %s. Şimdilik solucan kutusunda başka yük seç."
 
 #: scripts/machines/worm_burrow.gd
 msgid "Здесь живёт %s — червь другого котика"
@@ -14262,8 +14262,8 @@ msgid "Здесь живёт %s — червь котика %s."
 msgstr "Burada %s yaşıyor — sahibi: %s."
 
 #: scripts/machines/worm_burrow.gd
-msgid "Кормушка и ящик запроса рядом — он уже собирается в рейс."
-msgstr "Yemlik ve istek kutusu yakında — sefere hazırlanıyor bile."
+msgid "Кормушка и ящик червя рядом — он уже собирается в рейс."
+msgstr "Yemlik ve solucan kutusu yakında — sefere hazırlanıyor bile."
 
 #: scripts/machines/worm_burrow.gd
 msgid "Мур! %s доволен. Рейсов: %d%s."
@@ -14294,16 +14294,16 @@ msgid "Положи лакомство в кормушку — и он пойд�
 msgstr "Yemliğe atıştırmalık koy — sefere çıkar."
 
 #: scripts/machines/worm_burrow.gd
-msgid "Поставь рядом кормушку и ящик запроса."
-msgstr "Yanına yemlik ve istek kutusu koy."
+msgid "Поставь рядом кормушку и ящик червя."
+msgstr "Yanına yemlik ve solucan kutusu koy."
 
 #: scripts/machines/worm_burrow.gd
 msgid "Поставь рядом кормушку — не дальше %d клеток от норы."
 msgstr "Yanına yemlik koy — yuvadan en fazla %d kare."
 
 #: scripts/machines/worm_burrow.gd
-msgid "Поставь рядом ящик запроса — не дальше %d клеток от норы."
-msgstr "Yanına istek kutusu koy — yuvadan en fazla %d kare."
+msgid "Поставь рядом ящик червя — не дальше %d клеток от норы."
+msgstr "Yanına solucan kutusu koy — yuvadan en fazla %d kare."
 
 #: scripts/machines/worm_burrow.gd
 msgid "У %s уже есть %s."
@@ -14338,8 +14338,8 @@ msgid "кормушка пуста"
 msgstr "yemlik boş"
 
 #: scripts/machines/worm_burrow.gd
-msgid "нет ящика запроса"
-msgstr "istek kutusu yok"
+msgid "нет ящика червя"
+msgstr "solucan kutusu yok"
 
 #: scripts/machines/worm_burrow.gd
 msgid "нужен %s"
@@ -14358,12 +14358,12 @@ msgid "рядом нет кормушки"
 msgstr "yakında yemlik yok"
 
 #: scripts/machines/worm_burrow.gd
-msgid "рядом нет ящика запроса"
-msgstr "yakında istek kutusu yok"
+msgid "рядом нет ящика червя"
+msgstr "yakında solucan kutusu yok"
 
 #: scripts/machines/worm_burrow.gd
-msgid "ящик запроса полон"
-msgstr "istek kutusu dolu"
+msgid "ящик червя полон"
+msgstr "solucan kutusu dolu"
 
 #: scripts/machines/worm_feeder.gd
 msgid "[E] — положить лакомство в кормушку: %d из %d"
@@ -18524,7 +18524,7 @@ msgstr "Her yükün kendi sayısı var: sıradan bir yük seç, “−” ve “
 msgid "ЧТО ДЕРЖАТЬ — вещь из рюкзака и число"
 msgstr "NE TUTULSUN — çantadan eşya ve sayı"
 
-#. подпись ряда в окне ящика запроса: «ЧТО НОСИТЬ ЧЕРВЮ — уголь: до 20» или «… — песок: без предела»
+#. подпись ряда в окне ящика червя: «ЧТО НОСИТЬ ЧЕРВЮ — уголь: до 20» или «… — песок: без предела»
 #: scripts/ui/inventory_panel.gd
 msgid "ЧТО НОСИТЬ ЧЕРВЮ — %s: %s"
 msgstr "SOLUCAN — %s: %s"
@@ -22296,8 +22296,8 @@ msgid "Почтовый ящик"
 msgstr "Posta kutusu"
 
 #: scripts/world/farm_board.gd
-msgid "Приручи червя лакомством и поставь ему нору — он будет носить руду из-под земли в ящик запроса."
-msgstr "Bir solucanı atıştırmalıkla evcilleştir ve ona yuva kur — yer altından istek kutusuna cevher taşır."
+msgid "Приручи червя лакомством и поставь ему нору — он будет носить руду из-под земли в ящик червя."
+msgstr "Bir solucanı atıştırmalıkla evcilleştir ve ona yuva kur — yer altından solucan kutusuna cevher taşır."
 
 #: scripts/world/farm_board.gd
 msgid "РАБОТНИКИ"
@@ -24448,20 +24448,20 @@ msgid " Любимое — %s: два сердечка сразу."
 msgstr " En sevdiği — %s: bir seferde iki kalp."
 
 #: scripts/world/worm_pets.gd
-msgid "%s не смог прогрызть стену вокруг ящика запроса и уполз."
-msgstr "%s istek kutusunun etrafındaki duvarı kemiremedi ve sürünerek gitti."
+msgid "%s не смог прогрызть стену вокруг ящика червя и уполз."
+msgstr "%s solucan kutusunun etrafındaki duvarı kemiremedi ve sürünerek gitti."
 
 #: scripts/world/worm_pets.gd
-msgid "%s подкрался к ящику запроса, но испугался света и уполз. Фонарь бережёт груз!"
-msgstr "%s istek kutusuna sokuldu ama ışıktan korkup sürünerek gitti. Fener yükü korur!"
+msgid "%s подкрался к ящику червя, но испугался света и уполз. Фонарь бережёт груз!"
+msgstr "%s solucan kutusuna sokuldu ama ışıktan korkup sürünerek gitti. Fener yükü korur!"
 
 #: scripts/world/worm_pets.gd
-msgid "%s подкрался к ящику запроса, но твой червь его прогнал!"
-msgstr "%s istek kutusuna sokuldu ama senin solucanın onu kovdu!"
+msgid "%s подкрался к ящику червя, но твой червь его прогнал!"
+msgstr "%s solucan kutusuna sokuldu ama senin solucanın onu kovdu!"
 
 #: scripts/world/worm_pets.gd
-msgid "%s уполз от ящика запроса."
-msgstr "%s istek kutusundan sürünerek uzaklaştı."
+msgid "%s уполз от ящика червя."
+msgstr "%s solucan kutusundan sürünerek uzaklaştı."
 
 #. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/world/worm_pets.gd
@@ -24494,8 +24494,8 @@ msgid "Мармелад"
 msgstr "Pelte"
 
 #: scripts/world/worm_pets.gd
-msgid "Новые рецепты: нора, кормушка и ящик запроса. Другу нужна нора — без неё он не останется."
-msgstr "Yeni tarifler: yuva, yemlik ve istek kutusu. Dostunun yuvaya ihtiyacı var — yuvasız kalmaz."
+msgid "Новые рецепты: нора, кормушка и ящик червя. Другу нужна нора — без неё он не останется."
+msgstr "Yeni tarifler: yuva, yemlik ve solucan kutusu. Dostunun yuvaya ihtiyacı var — yuvasız kalmaz."
 
 #. клички ручных червей: по смыслу, где выходит милое имя, иначе как есть
 #: scripts/world/worm_pets.gd
@@ -24556,5 +24556,5 @@ msgid "Дикий червь"
 msgstr "Yabani solucan"
 
 #: scripts/world/worm_raids.gd
-msgid "Земля дрожит у ящика запроса! Ползёт дикий червь: поставь рядом фонарь или прогони его."
-msgstr "İstek kutusunun yanında yer sarsılıyor! Yabani bir solucan geliyor: yanına fener koy ya da onu kov."
+msgid "Земля дрожит у ящика червя! Ползёт дикий червь: поставь рядом фонарь или прогони его."
+msgstr "Solucan kutusunun yanında yer sarsılıyor! Yabani bir solucan geliyor: yanına fener koy ya da onu kov."

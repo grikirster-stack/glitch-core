@@ -369,7 +369,7 @@ func _box_keep_and_full() -> void:
 	var rings0: int = _hud.call_rings
 	_look()
 	var call: Dictionary = _call(_who)
-	ok("ящик запроса полон — червь зовёт: звонок и строка, что сделать", home.why == WormBurrow.Why.BOX_FULL
+	ok("ящик червя полон — червь зовёт: звонок и строка, что сделать", home.why == WormBurrow.Why.BOX_FULL
 			and _hud.calls == 1 and _hud.call_rings == rings0 + 1 and String(call.get("text", "")).contains("ящик"), str(call))
 	for s in box.slots:
 		s.take(s.count)

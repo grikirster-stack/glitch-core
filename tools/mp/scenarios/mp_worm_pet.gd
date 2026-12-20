@@ -2,7 +2,7 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## mp_worm_pet (docs/worms.md): ручной червь у героя клиента.
 ##
 ## На сервере все игроки — клиенты: приручает, кормит и выбирает образец клиент, считает
-## хост. Хост ставит в тёмной пещере нору клиента, кормушку, ящик запроса и дикого червя
+## хост. Хост ставит в тёмной пещере нору клиента, кормушку, ящик червя и дикого червя
 ## с одним сердечком. Клиент видит сердечко у марионетки, дважды угощает червя по E —
 ## у хоста червь заселяется в нору клиента, у клиента нора показывает своего червя и
 ## зовёт «погладить». Клиент кладёт вишни в кормушку, червь уходит в рейс и приносит
@@ -75,7 +75,7 @@ func run_host() -> void:
 	for s in box.slots:
 		if s.id == IDs.I.COAL:
 			coal += s.count
-	ok("хост: рейс — уголь × %d в ящике запроса" % WormPets.cargo_count(IDs.I.COAL), left and back
+	ok("хост: рейс — уголь × %d в ящике червя" % WormPets.cargo_count(IDs.I.COAL), left and back
 			and coal == WormPets.cargo_count(IDs.I.COAL), "угля %d, рейсов %d" % [coal, home.trips])
 	await barrier("trip")
 
@@ -181,7 +181,7 @@ func run_client(_i: int) -> void:
 	var home: WormBurrow = World.machines.get(burrow_c) as WormBurrow
 	var feeder: WormFeeder = World.machines.get(feeder_c) as WormFeeder
 	var box: RequestBox = World.machines.get(box_c) as RequestBox
-	ok("c0: нора, кормушка и ящик запроса пришли клиенту", home != null and feeder != null and box != null)
+	ok("c0: нора, кормушка и ящик червя пришли клиенту", home != null and feeder != null and box != null)
 	if pup == null or home == null or feeder == null or box == null:
 		for b2 in ["tamed", "fed", "trip", "turned", "grown", "geared", "decorated", "raid", "eaten", "done"]:
 			await barrier(b2)
@@ -269,7 +269,7 @@ func run_client(_i: int) -> void:
 		return r != null and r.state == GiantWorm.St.EAT and r.global_position.distance_to(World.cell_to_world(box_c)) < 40.0, WAIT))
 	await barrier("eaten", -1, 30.0)
 	ok("c0: ящик опрокинут и у клиента, хозяину сказано, сколько съедено", await wait_until(func() -> bool:
-		return not World.machines.has(box_c), WAIT) and note_has("съел из ящика запроса 5"))
+		return not World.machines.has(box_c), WAIT) and note_has("съел из ящика червя 5"))
 	clear_input()
 	await barrier("done")
 	finish()

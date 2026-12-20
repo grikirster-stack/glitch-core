@@ -201,7 +201,7 @@ func _scan_machines(send: bool) -> void:
 
 func _send_add(m) -> void:
 	# uid хозяина — ключ к его герою на сервере: клиентам идёт метка (Chest.owner_tag),
-	# как в снимке входа (Save.gather_join). Сундук, ящик запроса, нора червя. «Кто поставил»
+	# как в снимке входа (Save.gather_join). Сундук, ящик червя, нора червя. «Кто поставил»
 	# (placed_by) — тоже uid: клиентам не идёт вовсе.
 	var payload: PackedByteArray = NetCodec.encode_machine_add(MachineBase.for_client(m.save_state()))
 	for id in _peers:

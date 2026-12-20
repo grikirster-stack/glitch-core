@@ -2,7 +2,7 @@ extends ScenarioBase
 ## Язык игры, этап Л3з (docs/adr/0013-localization.md): ответы хоста на остальные команды
 ## клиента — на языке того, кто читает. Печь пекарни (BAKE), лавка и прокат (RENT), стол с
 ## печатью в ратуше (ERRAND), рыбка лапами (FISH), окна построек (NEURON: нейрон, копилка,
-## прокат, ящик запроса, ящик заказа, пульт заводного котика, замок ящика без хозяина) и
+## прокат, ящик червя, ящик заказа, пульт заводного котика, замок ящика без хозяина) и
 ## подарок рассвета (UNLOCK) отвечают ключом каталога или Tr.pack, а переводит ответ клиент
 ## (InvOps._on_result); своё окно — Tr.shown.
 ##  * ответ, собранный по-русски, у читающего по-английски — английский, без кириллицы;
@@ -90,7 +90,7 @@ func _errand(out: Dictionary) -> void:
 	out["поручение/сдано"] = CityBoard.done_pack(ord, true, 1)
 
 
-## Окна построек (InvOp.NEURON): нейрон, копилка, ящик запроса, ящик заказа, пульт котика.
+## Окна построек (InvOp.NEURON): нейрон, копилка, ящик червя, ящик заказа, пульт котика.
 func _windows(out: Dictionary) -> void:
 	var n: Neuron = MachineBase.create("Neuron") as Neuron
 	out["нейрон/ошибка"] = n.teach(true)
@@ -104,10 +104,10 @@ func _windows(out: Dictionary) -> void:
 	out["копилка/самая большая"] = pail.grow(player)
 	pail.free()
 	var box: RequestBox = MachineBase.create("RequestBox") as RequestBox
-	out["ящик запроса/держать"] = box.step_keep(true)
-	out["ящик запроса/без предела"] = box.step_keep(false)
+	out["ящик червя/держать"] = box.step_keep(true)
+	out["ящик червя/без предела"] = box.step_keep(false)
 	for i in WormPets.CARGO.size():
-		out["ящик запроса/груз %d" % i] = box.toggle_ask(i)
+		out["ящик червя/груз %d" % i] = box.toggle_ask(i)
 	box.free()
 	var order: OrderBox = MachineBase.create("OrderBox") as OrderBox
 	out["ящик заказа/заказ"] = order.set_order(0, IDs.I.GLASS)

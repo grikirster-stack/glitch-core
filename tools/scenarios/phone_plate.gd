@@ -12,7 +12,7 @@ extends ScenarioBase
 ##  * занятая делом постройка (покупатель у прилавка) и чужая — подсказка, а не кнопка.
 
 ## Постройки, у которых плашка телефона — кнопка «Забрать» с хвостом (Player: копилка, рабочее
-## место, прилавок и почта, логика на лучах, ящик запроса, ящик заказа). Новая постройка — дописать сюда.
+## место, прилавок и почта, логика на лучах, ящик червя, ящик заказа). Новая постройка — дописать сюда.
 const KINDS: Array = ["Pail", "Basket", "Cart", "Bench", "Rod", "Guard", "Stall", "Mail", "WormFeeder", "WormBurrow",
 		"RequestBox", "OrderBox", "Barrel", "Ember", "ColorGlass", "Shutter", "Lever", "Button", "Plate", "Sensor", "SignalLamp",
 		"Piano", "Launcher", "Latch", "Delay", "Blinker", "Dispenser", "Neuron", "Oven", "Counter", "Lumber",

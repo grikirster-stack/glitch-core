@@ -9,7 +9,7 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## заказ и встаёт. Клиент видит
 ## над ящиком, сколько лежит (ячейки закрытого сундука ему не идут — только запись сети),
 ## «заказ выполнен» у мастера и раздел «Заказы» на доске хозяйства. Потом клиент кнопкой «+»
-## в окне ящика запроса ставит число «сколько держать». Носильщик (ADR-007, этап 2): заказ
+## в окне ящика червя ставит число «сколько держать». Носильщик (ADR-007, этап 2): заказ
 ## вырос — хост нанимает носильщика ящика, тот идёт к сундуку зоны копилки; клиент видит его в
 ## пути и принесённое — записью сети ящика.
 
@@ -83,9 +83,9 @@ func run_host() -> void:
 	await barrier("made")
 	await barrier("seen", -1, 40.0)
 
-	# --- Число у ящика запроса.
+	# --- Число у ящика червя.
 	await barrier("kept", -1, 40.0)
-	ok("хост: клиент нажал «+» в окне ящика запроса — держать угля до 10", worm_box.keep == 10, "%d" % worm_box.keep)
+	ok("хост: клиент нажал «+» в окне ящика червя — держать угля до 10", worm_box.keep == 10, "%d" % worm_box.keep)
 
 	# --- Носильщик: заказ вырос до 10, нехватку несёт из сундука зоны копилки.
 	var pail_c: Vector2i = spot + Vector2i(-1, 0)
@@ -140,7 +140,7 @@ func run_client(_i: int) -> void:
 	var worm_c: Vector2i = Vector2i(int(plan["worm"][0]), int(plan["worm"][1]))
 	var arrived: Callable = func() -> bool:
 		return World.machines.get(box_c) is OrderBox and World.machines.get(bench_c) is WorkBench and World.machines.get(worm_c) is RequestBox
-	ok("c0: ящик заказа, верстак и ящик запроса пришли клиенту", await wait_until(arrived, WAIT))
+	ok("c0: ящик заказа, верстак и ящик червя пришли клиенту", await wait_until(arrived, WAIT))
 	var box: OrderBox = World.machines.get(box_c) as OrderBox
 	var bench: WorkBench = World.machines.get(bench_c) as WorkBench
 	var worm_box: RequestBox = World.machines.get(worm_c) as RequestBox
@@ -224,13 +224,13 @@ func run_client(_i: int) -> void:
 			and String(row.get("num", "")) == "6 из 6" and int(row.get("mark", -1)) == FarmBoard.Mark.OK, str(row))
 	await barrier("seen")
 
-	# --- Число у ящика запроса: кнопка «+» в его окне.
+	# --- Число у ящика червя: кнопка «+» в его окне.
 	aim(World.cell_to_world(worm_c))
 	await wait(0.3)
 	var worm_open: bool = await _open(panel, worm_box)
 	panel._click(panel._num_rect(1).get_center(), false)
 	var kept: bool = await wait_until(func() -> bool: return worm_box.keep == 10, WAIT)
-	ok("c0: «+» в окне ящика запроса — число приходит с хоста, подпись ряда его называет", worm_open and kept
+	ok("c0: «+» в окне ящика червя — число приходит с хоста, подпись ряда его называет", worm_open and kept
 			and worm_box.keep_text() == "до 10" and panel.last_feedback.contains("меньше 10"), panel.last_feedback)
 	panel.close()
 	clear_input()

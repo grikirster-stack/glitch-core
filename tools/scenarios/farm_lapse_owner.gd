@@ -15,9 +15,9 @@ extends ScenarioBase
 ##  * её работники и печка кладут добычу только в её сундуки и в ничьи: чужой сундук, что стоит
 ##    ближе, пропускают; мастер не смотрит на чужой ящик заказа и не берёт из чужого сундука;
 ##    хозяину пропущенного сундука — строка, один раз;
-##  * её червь носит в её ящик запроса и ест из её кормушки: чужие, поставленные ближе, нора
+##  * её червь носит в её ящик червя и ест из её кормушки: чужие, поставленные ближе, нора
 ##    пропускает;
-##  * настройки её ящиков запроса и заказа гость не меняет: ни командой окна, ни поворотом;
+##  * настройки её ящиков червя и заказа гость не меняет: ни командой окна, ни поворотом;
 ##    окно показывает ряды выключенными; и при ней тоже (Ф1 эпика #1516) — отказ без «её нет в
 ##    мире», а сама она свои ящики настраивает;
 ##  * при хозяйке её мастер видит заказ гостя, как раньше, но припасы из сундука гостя не берёт:
@@ -526,7 +526,7 @@ func _burrow() -> void:
 	his_feeder.set_process(false)
 	var her_feeder: WormFeeder = _place("WormFeeder", _c(67), ANNA) as WormFeeder
 	her_feeder.set_process(false)
-	ok("нора Ани без неё: червь носит в её ящик запроса и ест из её кормушки — чужие, что стоят ближе, нора пропускает",
+	ok("нора Ани без неё: червь носит в её ящик червя и ест из её кормушки — чужие, что стоят ближе, нора пропускает",
 			home.owner_uid == ANNA and home.linked_box() == her_box and home.linked_feeder() == her_feeder
 			and NetLapse.stranger_to(home, his_box) and NetLapse.stranger_to(home, his_feeder))
 	home._put(IDs.I.COAL, 5)
@@ -562,7 +562,7 @@ func _settings() -> void:
 	var want0: int = order.want_n[0]
 	player.inv.remove_id(IDs.I.STONE, player.inv.count_of(IDs.I.STONE))
 	player.inv.add(IDs.I.STONE, 1)
-	ok("ящик запроса и ящик заказа Ани заперты для Бориса: настройки менять нельзя", box.locked_to(player)
+	ok("ящик червя и ящик заказа Ани заперты для Бориса: настройки менять нельзя", box.locked_to(player)
 			and box.settings_denied(player) == SETTINGS and order.settings_denied(player) == SETTINGS, box.settings_denied(player))
 	# Ответ окна — ключ или Tr.pack (его хост шлёт клиенту): сверяем то, что увидит читающий.
 	var said_ask: String = Tr.shown(box.net_cmd(player, RequestBox.ACT_ASK, 2))
@@ -582,7 +582,7 @@ func _settings() -> void:
 	await wait(0.2)
 	var told0: int = _notes(SETTINGS)
 	player._do_place(box.cell, true)
-	ok("поворот ящика запроса гостем не меняет образец; ему сказано почему", box.dir == 0 and box.asks == 1
+	ok("поворот ящика червя гостем не меняет образец; ему сказано почему", box.dir == 0 and box.asks == 1
 			and _notes(SETTINGS) == told0 + 1, "образец %d, строк %d" % [box.dir, _notes(SETTINGS) - told0])
 	# Окно: ряды выключены, нажатие отвечает строкой и команду не шлёт.
 	UI.panel.open_chest(player, box)
@@ -592,7 +592,7 @@ func _settings() -> void:
 	var no_ask: bool = UI.panel.last_feedback == SETTINGS and box.asks == 1
 	UI.panel.last_feedback = ""
 	UI.panel.step_num(true)
-	ok("окно ящика запроса: выбор груза и «держать» отказывают сразу, теми же словами", UI.panel._chest_locked() and no_ask
+	ok("окно ящика червя: выбор груза и «держать» отказывают сразу, теми же словами", UI.panel._chest_locked() and no_ask
 			and UI.panel.last_feedback == SETTINGS and box.keep == 20, "«%s»" % UI.panel.last_feedback)
 	UI.panel.close()
 	await wait(0.1)
