@@ -24994,6 +24994,10 @@ msgid " (бот, торговля)"
 msgstr " (bot pedagang)"
 
 #: scripts/world/farm_board.gd
+msgid " (бот, торговля, сад больше)"
+msgstr " (bot pedagang, kebun lebih besar)"
+
+#: scripts/world/farm_board.gd
 msgid "%d очк. · %d/3 · последняя %d"
 msgstr "%d poin · %d/3 · giliran lalu %d"
 
@@ -25128,6 +25132,10 @@ msgstr "Tantangan diterima! Duel dimulai saat fajar."
 #: scripts/world/neighbor_fair.gd
 msgid "Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."
 msgstr "Kapas tak menyerah: kolamnya diperdalam dan pohon apel kedua ditanam — kini pemancingnya dapat lebih banyak."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ириска не сдаётся: посадила у корзины дерево и цветочный куст — теперь в её лавке больше товаров."
+msgstr "Karamel tak menyerah: dia menanam pohon dan semak bunga di dekat keranjangnya — kini lapaknya punya lebih banyak barang."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Нужны две пшеницы и место для яблока."

@@ -25019,6 +25019,10 @@ msgid " (бот, торговля)"
 msgstr " (tüccar bot)"
 
 #: scripts/world/farm_board.gd
+msgid " (бот, торговля, сад больше)"
+msgstr " (tüccar bot, daha büyük bahçe)"
+
+#: scripts/world/farm_board.gd
 msgid "%d очк. · %d/3 · последняя %d"
 msgstr "%d puan · %d/3 · son vardiya %d"
 
@@ -25153,6 +25157,10 @@ msgstr "Meydan okuma kabul edildi! Düello şafakta başlıyor."
 #: scripts/world/neighbor_fair.gd
 msgid "Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."
 msgstr "Kartopu pes etmiyor: göletini derinleştirdi, ikinci bir elma ağacı dikti — balıkçısı artık daha çok tutuyor."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ириска не сдаётся: посадила у корзины дерево и цветочный куст — теперь в её лавке больше товаров."
+msgstr "Karamel pes etmiyor: sepetinin yanına bir ağaç ve çiçekli bir çalı dikti — artık tezgâhında daha çok mal var."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Нужны две пшеницы и место для яблока."

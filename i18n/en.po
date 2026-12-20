@@ -25019,6 +25019,10 @@ msgid " (бот, торговля)"
 msgstr " (trade bot)"
 
 #: scripts/world/farm_board.gd
+msgid " (бот, торговля, сад больше)"
+msgstr " (trade bot, bigger garden)"
+
+#: scripts/world/farm_board.gd
 msgid "%d очк. · %d/3 · последняя %d"
 msgstr "%d pts · %d/3 · last shift %d"
 
@@ -25153,6 +25157,10 @@ msgstr "Challenge accepted! Your feud starts at dawn."
 #: scripts/world/neighbor_fair.gd
 msgid "Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."
 msgstr "Snowball isn’t giving up: he dug his pond deeper and planted a second apple tree — now his fisher catches more."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ириска не сдаётся: посадила у корзины дерево и цветочный куст — теперь в её лавке больше товаров."
+msgstr "Toffee isn’t giving up: she planted a tree and a flower bush by her basket — now her stall has more to sell."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Нужны две пшеницы и место для яблока."

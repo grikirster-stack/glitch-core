@@ -35,6 +35,9 @@ func run() -> void:
 		finish()
 		return
 	var lots: Dictionary = Game.fair.sites.lots
+	# Замер роста Ириски (#1516): с --grown-shop её сад вырос с первого дня (FairYards.grow_shop).
+	if OS.get_cmdline_user_args().has("--grown-shop"):
+		ok("сад Ириски вырос с первого дня", Game.fair.sites.grow_shop() and Game.fair.sites.shop_grown())
 	var pond: Vector2i = lots[Fair.ANGLER]
 	var market: Vector2i = lots[Fair.MERCHANT]
 	var rod: WorkRod = World.machines[pond + Fair.Sites.ROD]
