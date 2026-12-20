@@ -56,6 +56,7 @@ func run() -> void:
 	_all_states()
 	await _button_and_busy()
 	_fit_rules()
+	_potions()
 	_cleanup()
 	finish()
 
@@ -464,6 +465,32 @@ func _cut_rules(fs: int) -> void:
 	ok("по-английски так же: «Climb the tower left of the square» и первое предложение целиком",
 			en_cut == "Climb the tower left of the square" and en_full == "Climb the tower left of the square, or go right to the creek.",
 			"«%s» / «%s»" % [en_cut, en_full])
+
+
+# ------------------------------------------------------------------ ЗЕЛЬЕ В ЛАПЕ
+
+## Зелье в лапе на телефоне при 250 %: строка целиком в щель не влезает — на плашке остаётся
+## «Тапни — выпить зелье», а не подсказка цели «Крафт: «рюкзак», тап у базы» (плейтест белки
+## на телефоне: про зелье в лапе плашка не говорила ни слова).
+func _potions() -> void:
+	var scale0: float = UI.ui_scale
+	remove_machine(_cell)
+	_stand_near(_cell)
+	var head: String = tr("Тапни — выпить зелье")
+	var wrong: Array = []
+	for id in [IDs.I.MOUSE_POTION, IDs.I.FIRE_POTION, IDs.I.ICE_POTION, IDs.I.MOUNTAIN_POTION, IDs.I.MUSHROOM_POTION,
+			IDs.I.CITY_POTION, IDs.I.FOREST_POTION, IDs.I.SAND_POTION]:
+		player.inv.slots[0] = ItemStack.new(int(id), 1)
+		player.inv.selected = 0
+		hud._set_hint(hud._compute_hint(player.global_position))
+		for canvas in [Vector2(1600, 720), Vector2(1280, 720)]:
+			var shown: String = _shown_on(canvas, 2.5)
+			if not shown.begins_with(head):
+				wrong.append("%s, %dx%d: «%s»" % [DB.item_name(int(id)), int(canvas.x), int(canvas.y), shown])
+	player.inv.slots[0] = ItemStack.new()
+	_restore_screen(scale0)
+	ok("зелье в лапе на телефоне при 250 %: на плашке «Тапни — выпить зелье», а не подсказка цели", wrong.is_empty(),
+			"; ".join(PackedStringArray(wrong)))
 
 
 func _cleanup() -> void:
