@@ -369,30 +369,31 @@ static func mp_names() -> Array:
 
 
 ## Вес сетевого сценария для раскладки --mp-shard по частям поровну: секунды, которые он шёл на
-## CI (ubuntu-latest, замер 20.12.2026 по меткам времени в логах сетевых джоб). Без
+## CI (ubuntu-latest, среднее двух прогонов 20.12.2026 по меткам времени в логах сетевых джоб;
+## от прогона к прогону сценарий гуляет на 5–10 с). Без
 ## записи — MP_SECONDS_DEFAULT: примерно столько идёт короткий (медиана коротких — 15,7 с). Новый
 ## сценарий дольше 25 с — допишите сюда, иначе одна часть окажется заметно длиннее остальных.
 const MP_SECONDS: Dictionary = {
-	"mp_chat": 67,
+	"mp_chat": 68,
 	"mp_keeper": 47,
-	"mp_workshop": 47,
-	"mp_lapse": 46,
+	"mp_workshop": 45,
+	"mp_lapse": 44,
 	"mp_universe": 43,
-	"mp_away": 39,
-	"mp_threat_scale": 38,
-	"mp_doppel": 38,
-	"mp_links": 36,
-	"mp_cauldron": 32,
-	"mp_death": 31,
-	"mp_team_wipe": 31,
-	"mp_save_rejoin": 29,
-	"mp_clockwork": 28,
-	"mp_cable_cargo": 27,
-	"mp_dynamite": 27,
-	"mp_disconnect": 27,
+	"mp_doppel": 41,
+	"mp_threat_scale": 40,
+	"mp_links": 37,
+	"mp_away": 35,
+	"mp_fair_server": 35,
+	"mp_cauldron": 30,
+	"mp_clockwork": 30,
+	"mp_death": 30,
+	"mp_team_wipe": 30,
+	"mp_smoke": 29,
+	"mp_cable_cargo": 26,
 	"mp_toy_ball": 26,
-	"mp_perf": 25,
-	"mp_idle_hero": 25,
+	"mp_worm_pet": 26,
+	"mp_dynamite": 25,
+	"mp_rubber": 25,
 }
 const MP_SECONDS_DEFAULT: float = 15.0
 
