@@ -8,8 +8,10 @@ extends ScenarioBase
 ##   блок    — ПКМ, потом копка ЛКМ, выпавший предмет подбирается;
 ##   обшивка — ПКМ, потом ЛКМ пустой рукой по воздуху;
 ##   решётка — только на клетку вентиляции, мимо — отказ;
-##   заряд   — у лагеря ПКМ его не ставит (рядом Большое дерево, ADR-035), а в стороне —
-##             ставит, и [X] забирает: E у заряда поджигает фитиль, держать E его не разберёт.
+##   заряд   — у лагеря ПКМ его не ставит и говорит почему (динамиту мешает Большое дерево;
+##             у широкой воронки бомбы — первая причина из Blast.refusal_pack, ADR-035),
+##             а в стороне — ставит, и [X] забирает: E у заряда поджигает фитиль, держать E
+##             его не разберёт.
 ## Цель E — объект под курсором, если до него дотянуться, иначе ближайший.
 ## Телефон: тап по ячейке хотбара включает стройку, тап по клетке ставит,
 ## тап по плашке «Забрать» возвращает машину в руку.
@@ -92,6 +94,8 @@ const E_KIND: Dictionary = {
 var _down: Dictionary = {}
 ## Площадка зарядов: клетка героя в каменном зале в стороне от лагеря (_field_cell).
 var _field: Vector2i = Vector2i(-1, -1)
+## Полуширина ряда зала, где ставят заряды: 9 клеток, герой посередине.
+const FIELD_HALF: int = 4
 
 
 func run() -> void:
@@ -485,15 +489,25 @@ func _spot(id: int, dx: int) -> Vector2i:
 	return _field_cell(dx) if _is_charge(id) else _corridor_cell(dx)
 
 
-## Заряд у лагеря: ПКМ его не ставит, предмет остаётся в лапе, причина сказана.
+## Заряд у лагеря: ПКМ его не ставит, предмет остаётся в лапе, причина сказана. Динамиту мешает
+## Большое дерево. У широкой воронки бомбы в своём мире (Blast.bomb_radius) запрет на ±86
+## клеток, и раньше дерева может сработать ярмарка или дома котиков: ждём ту причину, что
+## назовёт Blast.refusal_pack для этой клетки.
 func _charge_at_camp(id: int) -> void:
 	var cell: Vector2i = _corridor_cell(2)
 	_give(id)
 	UI.hud.notes.clear()
+	var why: String = Tr.shown(Blast.refusal_pack(cell, _charge_radius(id), 0))
+	var want: String = "У Большого дерева взрывать нельзя" if id == IDs.I.DYNAMITE else why
 	await _rmb(cell)
-	ok("ПКМ у лагеря: %s не ставится — рядом Большое дерево" % DB.item_name(id), not World.machines.has(cell)
-			and player.inv.count_of(id) == 1 and note_has("У Большого дерева взрывать нельзя"),
-			"стоит %s, в рюкзаке %d" % [str(World.machines.has(cell)), player.inv.count_of(id)])
+	ok("ПКМ у лагеря: %s не ставится, причина сказана" % DB.item_name(id), not World.machines.has(cell)
+			and player.inv.count_of(id) == 1 and why != "" and note_has(want),
+			"стоит %s, в рюкзаке %d, причина «%s»" % [str(World.machines.has(cell)), player.inv.count_of(id), why])
+
+
+## Радиус, с которым ПКМ проверяет место заряда id (Player: бомба — Blast.bomb_radius).
+func _charge_radius(id: int) -> int:
+	return Blast.bomb_radius() if id == IDs.I.ATOM_BOMB else Balance.DYNAMITE_RADIUS
 
 
 ## Площадка зарядов: каменный зал в стороне от лагеря и домов котиков, где взрывать можно.
@@ -509,7 +523,7 @@ func _field_cell(dx: int) -> Vector2i:
 					old.dismantle()
 				World.set_tile(x, y, IDs.T.STONE)
 				World.set_sheath(Vector2i(x, y), World.SHEATH_NONE)
-		clear_cells(_field + Vector2i(-4, -2), _field + Vector2i(4, 0))
+		clear_cells(_field + Vector2i(-FIELD_HALF, -2), _field + Vector2i(FIELD_HALF, 0))
 	stand_at_cell(_field)
 	var c: Vector2i = _field + Vector2i(dx, 0)
 	var m = World.machines.get(c)
@@ -529,10 +543,20 @@ func _find_field() -> Vector2i:
 			if x < 12 or x >= World.W - 12:
 				continue
 			var c: Vector2i = Vector2i(x, mini(World.surface[x] + 14, World.H - 10))
-			if Blast.refusal_pack(c, Blast.bomb_radius(), 0) == "":
+			if _field_clear(c):
 				return c
 	ok("есть место в стороне от домов, где заряды ставятся", false)
 	return Vector2i(bx + 60, World.H - 10)
+
+
+## Взрывать можно во всём ряду зала, а не только в его середине: заряд ставят на dx от героя
+## (_spot), а граница запрета широкой воронки (±86 клеток) проходит по любой клетке — на
+## сидах 31337 и 12345 середина зала была за ней, а клетка заряда в двух шагах — уже нет.
+func _field_clear(c: Vector2i) -> bool:
+	for dx in range(-FIELD_HALF, FIELD_HALF + 1):
+		if Blast.refusal_pack(c + Vector2i(dx, 0), Blast.bomb_radius(), 0) != "":
+			return false
+	return true
 
 
 ## Рюкзак пуст, в руке — один предмет id.
