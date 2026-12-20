@@ -35,6 +35,7 @@ func run() -> void:
 	_village()
 	_looks()
 	_trade()
+	_boletus_blocked_side()
 	make_biome(Biomes.MEADOW, _seed0)
 	await wait(0.2)
 	clear_input()
@@ -86,12 +87,41 @@ func _ground(meadow_moss: int) -> void:
 				str(top))
 
 
+## Сид, на котором деревня леса стоит в 80 колонках от лагеря и закрывает свою сторону полосы
+## боровиков целиком (26–134 колонки): ближайший боровик с той стороны — за деревней.
+const BLOCKED_SEED: int = 1001
+
+
 func _plants_of(kind: String) -> Array:
 	var out: Array = []
 	for p in World.plants:
 		if is_instance_valid(p) and bool(p.alive) and String(p.kind) == kind:
 			out.append(p)
 	return out
+
+
+## Деревня на всю полосу с одной стороны (сид 1001): второй боровик у лагеря встаёт с другой
+## стороны (World._place_pie_plants), и у лагеря их по-прежнему два.
+func _boletus_blocked_side() -> void:
+	make_biome(Biomes.FOREST, BLOCKED_SEED)
+	var mid: int = World.W / 2
+	var reach: int = int(World.FOREST_MUSHROOMS["near"].y) + World.PIE_PLANT_FAR
+	var vdx: int = World.village_cell.x - mid
+	var blocked: bool = World.village_cell.x >= 0 and absi(vdx) - World.VILLAGE_HALF - 4 <= int(World.FOREST_MUSHROOMS["near"].x) \
+			and absi(vdx) + World.VILLAGE_HALF + 4 >= reach
+	var side_near: int = 0
+	var open_near: int = 0
+	for p in _plants_of("boletus"):
+		var dx: int = World.world_to_cell(p.global_position).x - mid
+		if absi(dx) > reach:
+			continue
+		if signi(dx) == signi(vdx):
+			side_near += 1
+		else:
+			open_near += 1
+	ok("лес, сид %d: деревня закрыла сторону лагеря — второй боровик у лагеря с другой стороны" % BLOCKED_SEED,
+			blocked and side_near == 0 and open_near >= 2,
+			"деревня в %d колонках, со стороны деревни %d, с другой %d" % [vdx, side_near, open_near])
 
 
 func _firs() -> void:
