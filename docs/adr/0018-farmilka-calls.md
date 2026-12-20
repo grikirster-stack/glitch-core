@@ -112,7 +112,8 @@ Gradle не ставили — это проверка первого релиз
 
 Уведомления ставит сама игра на устройстве. Модуль Android — `godot-notification-scheduler` 6.0
 (MIT, [godot-mobile-plugins](https://github.com/godot-mobile-plugins/godot-notification-scheduler)):
-архив релиза скачивается **только в раннере** (`release.yml`, сверка по SHA-256), там же его
+архив релиза скачивается **только в раннере** (`release.yml`; по SHA-256 сверяется каждый
+файл модуля, который берём из архива, — `tools/release/notify-plugin-v6.0.sha256`), там же его
 плагин экспорта включается в `project.godot` и кладёт в APK библиотеку, приёмники будильника и
 значок. Код игры — `PhoneCalls` (`scripts/core/phone_calls.gd`: когда ставить и снимать, память,
 выключатель) и `CallDeeds` (`scripts/core/call_deeds.gd`: о каких делах звать). Модуля нет (ПК,

@@ -30,9 +30,13 @@ name: Релиз
 # APK ставится поверх прежнего и весит столько же.
 #
 # Модуль уведомлений (зов закрытой игры, ADR-018 § 2.6) — godot-notification-scheduler (MIT):
-# архив релиза сверяется по SHA-256 и раскладывается в addons/ тоже только в раннере, там же
-# его плагин экспорта включается в project.godot. Значок уведомления лежит в репозитории
-# (assets/NotificationSchedulerPlugin/android) — плагин сам кладёт его в ресурсы сборки.
+# архив релиза раскладывается в addons/ тоже только в раннере, там же его плагин экспорта
+# включается в project.godot. По SHA-256 сверяется каждый файл, который берём из архива
+# (tools/release/notify-plugin-v<версия>.sha256), а не архив целиком: автор перепаковывает
+# архивы под тем же тегом (20.12.2026 в архив v6.0 добавили res/assets со значками — релиз
+# v0.93.3 упал на сумме архива, хотя файлы модуля те же). Значок уведомления лежит в
+# репозитории (assets/NotificationSchedulerPlugin/android) — плагин сам кладёт его в ресурсы
+# сборки.
 
 on:
   workflow_dispatch:
@@ -74,9 +78,9 @@ env:
   GODOT_TEMPLATES_DIR: 4.7.2.stable
   ANDROID_BUILD_TOOLS: 35.0.0
   ANDROID_PLATFORM: android-35
-  # Модуль уведомлений Android (ADR-018 § 2.6): версия релиза и SHA-256 его архива.
+  # Модуль уведомлений Android (ADR-018 § 2.6): версия релиза. SHA-256 каждого файла, который
+  # берём из его архива, — в tools/release/notify-plugin-v<версия>.sha256.
   NOTIFY_PLUGIN_VERSION: "6.0"
-  NOTIFY_PLUGIN_SHA256: 806c85eafe8f4c8aa4ee37e0ed1ab551e85db8755f8aeb1c6302092f809725a3
 
 jobs:
   plan:
@@ -333,14 +337,25 @@ jobs:
         run: |
           set -euo pipefail
           zip="$RUNNER_TEMP/notify.zip"
+          sums="$PWD/tools/release/notify-plugin-v$NOTIFY_PLUGIN_VERSION.sha256"
+          test -s "$sums" || { echo "::error::нет списка сумм $sums для модуля v$NOTIFY_PLUGIN_VERSION"; exit 1; }
           curl -fsSL --retry 3 -o "$zip" \
             "https://github.com/godot-mobile-plugins/godot-notification-scheduler/releases/download/v$NOTIFY_PLUGIN_VERSION/NotificationSchedulerPlugin-Android-v$NOTIFY_PLUGIN_VERSION.zip"
-          echo "$NOTIFY_PLUGIN_SHA256  $zip" | sha256sum -c -
           rm -rf "$RUNNER_TEMP/notify" && mkdir -p "$RUNNER_TEMP/notify" addons/GMPShared
           unzip -q "$zip" -d "$RUNNER_TEMP/notify"
-          cp -r "$RUNNER_TEMP/notify/res/addons/NotificationSchedulerPlugin" addons/
-          cp "$RUNNER_TEMP/notify/res/addons/GMPShared/GmpLogger.gd" \
-             "$RUNNER_TEMP/notify/res/addons/GMPShared/SpmDependency.gd" addons/GMPShared/
+          # Сверяем не архив, а каждый файл, который из него берём: перепакованный архив с теми же
+          # файлами модуля релиз не роняет, а другой файл модуля — роняет.
+          src="$RUNNER_TEMP/notify/res/addons"
+          (cd "$src" && sha256sum --strict -c "$sums") \
+            || { echo "::error::файлы модуля уведомлений не совпали со списком $sums"; exit 1; }
+          # cp -r взял бы из каталога модуля и то, чего нет в списке: такого там быть не должно.
+          extra="$(LC_ALL=C comm -23 <(cd "$src" && find NotificationSchedulerPlugin -type f | LC_ALL=C sort) \
+            <(awk '{print $2}' "$sums" | LC_ALL=C sort))"
+          if [ -n "$extra" ]; then
+            echo "::error::в каталоге модуля есть файлы не из списка $sums: $extra"; exit 1
+          fi
+          cp -r "$src/NotificationSchedulerPlugin" addons/
+          cp "$src/GMPShared/GmpLogger.gd" "$src/GMPShared/SpmDependency.gd" addons/GMPShared/
           test -s addons/NotificationSchedulerPlugin/bin/release/NotificationSchedulerPlugin-release.aar \
             || { echo "::error::в архиве модуля нет release-библиотеки"; exit 1; }
           if grep -q '^\[editor_plugins\]' project.godot; then
