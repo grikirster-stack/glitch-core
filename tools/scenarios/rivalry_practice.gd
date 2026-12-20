@@ -172,7 +172,7 @@ func _check_practice_layout() -> void:
 	var old_canvas: Vector2 = UI.force_canvas
 	var old_scale: float = UI.ui_scale
 	var old_language: String = Tr.language()
-	for language in ["ru", "en"]:
+	for language in LANGS:
 		Tr.set_language(language, false)
 		for screen in [[Vector2(1280, 720), false, 1.0], [Vector2(1600, 720), true, 1.5],
 				[Vector2(720, 1600), true, 2.0], [Vector2(960, 540), true, 2.0]]:
@@ -187,7 +187,7 @@ func _check_practice_layout() -> void:
 			var entry: Rect2 = journal._block("rivalry_toggle")
 			var list: Rect2 = journal._block("rows")
 			var strip: Rect2 = journal._block("rivals")
-			var title: String = "Snowball" if language == "en" else "Снежок"
+			var title: String = Tr.s("Снежок")
 			var font: Font = ThemeDB.fallback_font
 			var fs: int = UI.FONT["small"]
 			var mode_w: float = maxf(font.get_string_size(Tr.s("Со Снежком"), 0, -1, fs).x,

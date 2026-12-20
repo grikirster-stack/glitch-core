@@ -342,7 +342,10 @@ func _phone_board() -> void:
 	UI.touch_on = true
 	UI.force_canvas = Vector2(1600, 720)
 	UI.ui_scale = 1.5
-	for language in [["ru", "Сад → прилавок:", "К прилавку"], ["en", "Orchard to stall:", "To the stall"]]:
+	for language in [["ru", "Сад → прилавок:", "К прилавку"],
+			["en", "Orchard to stall:", "To the stall"], ["es", "Del huerto al puesto:", "Al puesto"],
+			["pt", "Do pomar à barraca:", "Até a barraca"], ["id", "Dari kebun ke lapak:", "Ke lapak"],
+			["tr", "Bahçeden tezgâha:", "Tezgâha"]]:
 		Tr.set_language(language[0], false)
 		journal.open()
 		journal.show_page(JournalPanel.PAGE_FARM)
