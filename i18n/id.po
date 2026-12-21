@@ -17680,6 +17680,10 @@ msgid "Стой у ядра, держи сигнал"
 msgstr "Tetap di inti, jaga sinyal"
 
 #: scripts/ui/hud.gd
+msgid "Сундук помят: возьми в лапу камень · [E] — открыть"
+msgstr "Peti penyok: pegang batu · [E] — buka"
+
+#: scripts/ui/hud.gd
 msgid "Сундук с замочком · [E] — открыть"
 msgstr "Peti bergembok · [E] — buka"
 

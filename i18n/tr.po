@@ -17697,6 +17697,10 @@ msgid "Стой у ядра, держи сигнал"
 msgstr "Çekirdeğin yanında dur, sinyali tut"
 
 #: scripts/ui/hud.gd
+msgid "Сундук помят: возьми в лапу камень · [E] — открыть"
+msgstr "Sandık ezik: patine taş al · [E] — aç"
+
+#: scripts/ui/hud.gd
 msgid "Сундук с замочком · [E] — открыть"
 msgstr "Asma kilitli sandık · [E] — aç"
 
