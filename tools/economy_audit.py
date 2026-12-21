@@ -1428,7 +1428,11 @@ def main():
     bl = e.get("blast")
     if bl:
         dyn_k, bomb_k = bl["dynamite"], bl["bomb"]
-        dyn_ratio, bomb_ratio = {}, {}
+        dyn_ratio, bomb_ratio, dig_ratio = {}, {}, {}
+        # Вторая выгода бомбы — вырытый объём: пролом лапами пришлось бы копать. Верхняя оценка —
+        # весь пролом в камне (самая крепкая порода, которую волна отрывает) и без кирки.
+        torn = max(bl.get("bomb_rockfall", 0), bl.get("bomb_wide_rockfall", 0))
+        dig_breach = torn * dig(d["tiles"]["STONE"]["hard"])
         for b in d["biomes"]:
             raw_b = raw_values(d, b)
             dyn_price, bomb_price = vals[b].get(dyn_k), vals[b].get(bomb_k)
@@ -1446,6 +1450,7 @@ def main():
             max_glass = max(0, rest, bl["bomb_wide_glass"])
             finds = bl["crystals"] * crystal + bl["obsidian"] * obsidian + max_glass * glass
             bomb_ratio[b] = finds / bomb_price
+            dig_ratio[b] = (dig_breach + finds) / bomb_price
         dyn_home, bomb_home = base.get(dyn_k), base.get(bomb_k)
         if dyn_home and bomb_home and dyn_ratio:
             # Самая дорогая из остальных вещей: всё, у чего есть цена, кроме самих зарядов.
@@ -1456,7 +1461,10 @@ def main():
               f"область {bl['bomb_cells']} клеток в сети, до {bl['bomb_wide_cells']} клеток (ширина {bl['bomb_wide_width']}) в своём мире. "
               f"Край: до {bl['trophies']} клеток «{name(bl['trophy'])}» (трофей, цены нет), до {bl['crystals']} жил кристалла, "
               f"до {bl['obsidian']} клеток обсидиана и до {bl['bomb_wide_glass']} клеток стекла из песка. Лава остаётся в лунках, это не добыча. "
-              f"Динамит берёт блоки мягче {bl['hard_max']:g}; постройки и жители целы.\n")
+              f"Динамит берёт блоки мягче {bl['hard_max']:g}; постройки и жители целы."
+              + (f" Пролом бомбы — до {bl['bomb_rockfall']} блоков в сети и до {bl['bomb_wide_rockfall']} в своём мире; "
+                 f"в тесноте из {bl['bomb_press']} блоков один ложится на дно. Вырыть самый большой пролом лапами в камне — {fmt(dig_breach)}."
+                 if torn else "") + "\n")
             w("| Метрика | Формула | Цель | Факт | |")
             w("|---|---|---|---|---|")
             lo, hi = min(dyn_ratio, key=dyn_ratio.get), max(dyn_ratio, key=dyn_ratio.get)
@@ -1467,6 +1475,11 @@ def main():
             metric("Атомная бомба без халявы", "находки оплавленного края (кристаллы, обсидиан, остальное — стекло) / цена бомбы, по краям", "≤ 50 %",
                    f"{bomb_ratio[lo] * 100:.0f}–{bomb_ratio[hi] * 100:.0f} % ({BIOME_RU[lo]} — {BIOME_RU[hi]})", bomb_ratio[hi] <= 0.50,
                    "больше — бомба становится фабрикой кристаллов и стекла")
+            if torn:
+                lo, hi = min(dig_ratio, key=dig_ratio.get), max(dig_ratio, key=dig_ratio.get)
+                metric("Бомба не экскаватор", "копка самого большого пролома лапами в камне + находки / цена бомбы, по краям", "≤ 80 %",
+                       f"{dig_ratio[lo] * 100:.0f}–{dig_ratio[hi] * 100:.0f} % ({BIOME_RU[lo]} — {BIOME_RU[hi]})", dig_ratio[hi] <= 0.80,
+                       "больше — бомбой дешевле копать, чем лапами: растить пролом можно только вместе с ценой")
             metric("Бомба — самая дорогая вещь", "цена бомбы / самая дорогая из остальных вещей", "≥ 1",
                    f"×{bomb_home / others[top]:.2f} ({name(top)})", bomb_home >= others[top],
                    "меньше — «крайне дорогая» бомба дешевле чего-то обычного")

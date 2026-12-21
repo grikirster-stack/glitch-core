@@ -60,6 +60,7 @@ func run() -> void:
 	_guards()
 	await _set_notes()
 	await _wide_bomb()
+	await _surface_crater()
 	_cleanup()
 	finish()
 
@@ -396,7 +397,7 @@ func _bomb() -> void:
 	var opened: int = (delta["removed"] as Array).size() - (delta["settled"] as Array).size()
 	# Глухой камень: завалу лететь некуда. Раньше волна здесь только меняла породу на месте,
 	# и динамит рядом выбивал больше (плейтест владельца: «под землёй вообще не очень»).
-	ok("атомная бомба в глухом камне: полость больше круга динамита, из трёх блоков один спрессован в завал",
+	ok("атомная бомба в глухом камне: полость больше круга динамита, из трёх блоков один спрессован в завал, жила не висит",
 			bool(first["boom"]) and torn > 2 * circle and torn <= Balance.BOMB_ROCKFALL and opened > circle
 			and opened == torn - heap and bool(first["materials"])
 			and (res.get("dropped", {}) as Dictionary).is_empty() and int(res.get("compacted", 0)) >= 2,
@@ -486,8 +487,15 @@ func _bomb_once(c: Vector2i, near: bool) -> Dictionary:
 	var area: Dictionary = {}
 	for cell in cells:
 		area[cell] = World.get_tile_v(cell)
+	# Жила внутри пролома цела, но не висит: если волна её обошла, она осыпалась на дно столбца.
+	var ore_rest := Vector2i(-1, -1)
+	for dy in range(0, r + 2):
+		if World.get_tile_v(ore + Vector2i(0, dy)) == IDs.T.IRON_ORE:
+			ore_rest = ore + Vector2i(0, dy)
+			break
 	var materials: bool = World.get_tile_v(far_clay) == IDs.T.STONE and World.get_tile_v(far_dune) == IDs.T.SANDSTONE \
-			and World.get_tile_v(ore) == IDs.T.IRON_ORE and World.get_tile_v(c) == IDs.T.AIR \
+			and ore_rest.x >= 0 and World.is_solid_cell(ore_rest + Vector2i.DOWN) and _count(area, IDs.T.IRON_ORE) == 2 \
+			and World.get_tile_v(c) == IDs.T.AIR \
 			and World.get_tile_v(rim_wood) == IDs.T.LOG and World.get_tile_v(rim_ore) == IDs.T.IRON_ORE
 	return {"boom": boom, "res": Blast.last, "delta": _cave_delta(solids), "materials": materials, "sand": sand,
 			"ring": ring, "area": area}
@@ -531,6 +539,16 @@ func _crater_shape(c: Vector2i, r: int) -> void:
 		for dy in range(-16, 17):
 			var roof: int = -9 if absi(dx) >= 15 else -4
 			World.set_tile(c.x + dx, c.y + dy, IDs.T.AIR if dy >= roof and dy <= 0 else IDs.T.STONE)
+	# Завал у кромки пролома — насыпью: на ровном полу высота растёт на блок за столбец.
+	var core: int = Balance.BOMB_WIDE_ROCK_CORE
+	var heights: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
+	var banks: Array[Array] = Blast._rock_banks(c, core, Blast._blast_air(c, r), Blast.guard_cells(c, r + 2, Blast.depth(r) + 2))
+	for slot: Vector3i in banks[1]:
+		var step: int = slot.x - c.x - core - 2
+		if step >= 0 and step < heights.size():
+			heights[step] += 1
+	ok("завал у кромки пролома ложится насыпью, а не стенкой", heights[0] >= 1 and heights[0] <= 2 and heights[1] <= 3
+			and heights[2] <= 4 and heights[5] >= 4 and heights.max() <= 7, "высота по столбцам от кромки: %s" % str(heights))
 	var stone: Array[int] = _test_crater(c, r)
 	ok("в камне дно пролома дугой: в середине глубже, чем на обоих плечах", stone[0] > 37
 			and stone[1] > stone[2] + 1 and stone[1] > stone[3] + 1 and stone[2] > 0 and stone[3] > 0,
@@ -657,11 +675,18 @@ func _wide_bomb() -> void:
 			"заменено %d, порода %.1f мс (план %.1f, запись %.1f)" % [int(result.get("compacted", 0)),
 					float(result.get("terrain_us", 0)) / 1000.0, float(result.get("plan_us", 0)) / 1000.0,
 					float(result.get("commit_us", 0)) / 1000.0])
+	ok("под землёй задняя стена на месте: срез неба не появился", int(result.get("sky_columns", -1)) == 0
+			and World.sky_cut.is_empty())
 	var moved: int = result.get("broken", 0)
-	ok("в пещере выбито больше полного круга динамита, каждый блок улёгся в завал",
+	# Что уместилось в завал, легло блок в блок; остальное спрессовано: из трёх блоков один.
+	var squeezed: int = int(result.get("pressed", -1))
+	var heap: int = (squeezed + Balance.BOMB_PRESS - 1) / Balance.BOMB_PRESS
+	ok("в пещере выбито больше полного круга динамита: блок в блок в завал, лишнее спрессовано втрое",
 			moved > Blast.offsets(Balance.DYNAMITE_RADIUS).size() and moved <= Balance.BOMB_WIDE_ROCKFALL
-			and delta["removed"].size() == moved and delta["settled"].size() == moved,
-			"пустых %d, блоков завала %d, переносов %d" % [delta["removed"].size(), delta["settled"].size(), moved])
+			and squeezed >= 0 and squeezed < moved and delta["settled"].size() >= moved - squeezed
+			and delta["removed"].size() - delta["settled"].size() == squeezed - heap,
+			"пустых %d, блоков завала %d, оторвано %d, из них спрессовано %d в %d" % [
+					delta["removed"].size(), delta["settled"].size(), moved, squeezed, heap])
 	var lava_count: int = result.get("melted", 0)
 	ok("лава осталась из породы на дне в отдельных карманах", lava_count > 0 and lava_count <= Balance.BOMB_WIDE_LAVA
 			and delta["molten"].size() == lava_count, "клеток лавы %d" % lava_count)
@@ -723,9 +748,60 @@ func _wide_bomb() -> void:
 			and World.world_to_cell(loaded_cow.global_position) == cow_floor)
 
 
+## Широкий заряд на поверхности, в стороне от прежних площадок: воронка открыта небу, над ней
+## ничего не висит, срез задней стены переживает сохранение, старый файл без среза читается.
+func _surface_crater() -> void:
+	var r: int = Blast.bomb_radius()
+	var c := Vector2i(-1, -1)
+	var mid: int = World.W / 2
+	for side in [-1, 1]:
+		for distance in range(r + 28, mid - r - 14, 3):
+			var x: int = mid + distance * side
+			var at := Vector2i(x, World.surface[x] - 1)
+			if c.x < 0 and Blast.refusal_pack(at, r, 0) == "" and not World.is_solid_cell(at) and not World.machines.has(at):
+				c = at
+	if c.x < 0:
+		ok("нашлось место для широкого заряда на поверхности", false)
+		return
+	var bomb: AtomBomb = put_machine("AtomBomb", c, 0) as AtomBomb
+	var count0: int = Blast.count
+	var why: String = bomb.ignite(0, 0.4)
+	if why == "" and bomb.lit():
+		bomb.explode()
+	var res: Dictionary = Blast.last
+	var cut: Dictionary = World.sky_cut.duplicate()
+	var deepest: int = 0
+	var guards: Dictionary = Blast.guard_cells(c, r + 2, Blast.depth(r) + 2)
+	var hanging: int = 0
+	var hung: Array[String] = []
+	for x: int in cut:
+		deepest = maxi(deepest, int(cut[x]) - World.surface[x])
+		for y in range(World.surface[x], int(cut[x]) + 1):
+			var cell := Vector2i(x, y)
+			var alone: bool = true
+			for offset: Vector2i in Blast.ADJACENT:
+				alone = alone and not World.is_solid_cell(cell + offset)
+			if World.is_solid_cell(cell) and not guards.has(cell) and alone:
+				hanging += 1
+				hung.append("%s %s" % [str(cell - c), DB.tile_name(World.get_tile_v(cell))])
+	ok("широкий заряд на поверхности: воронка открыта небу, задняя стена срезана до дна", why == ""
+			and Blast.count == count0 + 1 and int(res.get("sky_columns", 0)) > 6 and cut.size() == int(res.get("sky_columns", 0))
+			and deepest >= 3 and int(res.get("broken", 0)) > Blast.offsets(Balance.DYNAMITE_RADIUS).size(),
+			"оторвано %d, открыто столбцов %d, глубже рельефа на %d" % [int(res.get("broken", 0)), cut.size(), deepest])
+	ok("над воронкой ничего не висит: жилы и порода осыпались на дно", hanging == 0, "висит %d %s" % [hanging, str(hung)])
+	var snap: Dictionary = Save.decode(Save.encode(Save.gather()))
+	var old: Dictionary = snap.duplicate(true)
+	(old["world"] as Dictionary).erase("sky_cut")
+	var loaded_old: bool = Save.apply(old)
+	var plain: bool = World.sky_cut.is_empty() and World.wall_top(c.x) == World.surface[c.x]
+	var loaded: bool = Save.apply(snap)
+	ok("срез стены переживает сохранение; старый файл без среза читается — стена под рельефом",
+			loaded_old and plain and loaded and World.sky_cut == cut and not cut.is_empty())
+
+
 func _rock_targets(rocks: Array, delta: Dictionary) -> bool:
 	for rock: Dictionary in rocks:
-		if not World.world_to_cell(rock["from"]) in delta["removed"] or not World.world_to_cell(rock["to"]) in delta["settled"]:
+		if not World.world_to_cell(rock["from"]) in delta["removed"] or not World.is_solid_cell(World.world_to_cell(rock["to"])):
 			return false
 	return true
 
