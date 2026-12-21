@@ -13,6 +13,15 @@ const GULLS_EVERY_MS: int = 8000
 const MAX_DROPS: int = 3
 const MAX_MARKS: int = 192  # запас больше всех капель за минуту, даже если ни одна не ушла в воду
 const DROP_TIME: float = 2.0
+## Капля сохраняет скорость полёта птички по горизонтали (не быстрее DRIFT_MAX px/с) и падает туда, над
+## чем птичка летит. Раньше она брала только 0,53 скорости и отставала: над убегающей тенью-воровкой
+## капля падала позади неё, попадал только тот, кто сбрасывал заранее впереди (замер splash_chase, #1516).
+## DRIFT_MAX чуть меньше бега тени с рыбками (120 px/с): на полной скорости птички капля падает на неё.
+const DRIFT: float = 1.0
+const DRIFT_MAX: float = 115.0
+## Брызги кляксы задевают тень, если капля прошла в стольких px от её силуэта (половина ширины SHAPE ×
+## размер следа): тень узкая, 12 px, и бегает, а клякса на земле шириной с неё же.
+const SPLAT_REACH: float = 6.0
 const GRAVITY: float = 530.0
 const GROUND_FADE: float = 3.0
 const BURST_TIME: float = 0.30
@@ -106,7 +115,7 @@ static func launch(owner: Node2D, at: Vector2, motion: Vector2) -> bool:
 		return false
 	var drop := Drop.new()
 	drop.at = at
-	drop.velocity = Vector2(clampf(motion.x * 0.53, -115.0, 115.0), maxf(26.0, 61.0 + motion.y * 0.18))
+	drop.velocity = Vector2(clampf(motion.x * DRIFT, -DRIFT_MAX, DRIFT_MAX), maxf(26.0, 61.0 + motion.y * 0.18))
 	drop.owner = owner
 	fx.drops.append(drop)
 	fx.set_physics_process(true)
@@ -301,6 +310,9 @@ static func _box_portion(from: Vector2, to: Vector2, box: Rect2) -> float:
 
 static func _try_target(hit: Hit, target: Node2D, from: Vector2, to: Vector2) -> void:
 	var bounds: Rect2 = _bounds(target)
+	if target is Phantom and bounds.has_area():
+		# Клякса шире капли (SHAPE — 15 px): тень задевают и брызги. След ляжет на её силуэт (_stick).
+		bounds = bounds.grow_individual(SPLAT_REACH, 0.0, SPLAT_REACH, 0.0)
 	var portion: float = _box_portion(from, to, bounds)
 	if target is Plant and bounds.has_area():
 		# У коровки морда выше спины. Капля не останавливается над пустым местом за рожками.
