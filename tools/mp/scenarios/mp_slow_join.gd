@@ -1,0 +1,72 @@
+extends "res://tools/mp/scenarios/mp_coop_base.gd"
+## mp_slow_join (ADR-002, «Транспорт»): вход со слабого устройства. Пока клиент строит мир по сиду
+## и разбирает снимок, кадр у него стоит секунды, а на слабом телефоне — дольше обычного таймаута
+## связи (3–8 с). Раньше сервер отключал такого игрока на входе: у сервера «вышел, ничего не
+## сделав», у игрока «Связь с хостом прерывается…». Теперь связь на входе терпеливая:
+##  * клиент замирает на FREEZE_SEC при входе, ещё до снимка (так слабый телефон строит мир), —
+##    сервер его дожидается и отдаёт снимок;
+##  * сразу после снимка он замирает на SHORT_SEC (снимок разбирается, первые кадры) — и остаётся
+##    в игре;
+##  * вход позади (Net.JOIN_GRACE_MS после снимка) — связь у обоих снова обычная: игрок замирает
+##    на LATE_SEC, и сервер отключает его, как всегда (таймаут ENet 3–8 с; под нагрузкой ENet
+##    ждёт и дольше — повтор пакета у него растёт с разбросом задержки, поэтому замер длинный).
+
+## Дольше обычного таймаута (Net.PEER_TIMEOUT_MAX_MS) и короче терпеливого (Net.PATIENT_MIN_MS).
+const FREEZE_SEC: float = 12.0
+## Короче Net.JOIN_GRACE_MS: заминка сразу после снимка.
+const SHORT_SEC: float = 5.0
+## Заминка, когда вход позади: обычная связь рвётся (8 с, а под нагрузкой — когда истечёт повтор
+## пакета), терпеливая выдержала бы — ей нужно 20 с и шесть повторов.
+const LATE_SEC: float = 18.0
+
+
+# ------------------------------------------------------------------ ХОСТ
+
+func run_host() -> void:
+	var left: Array = []
+	var on_left: Callable = func(id: int, _info: Dictionary) -> void: left.append(id)
+	Net.peer_left.connect(on_left)
+	ok("клиент принят", await wait_players(2, 45.0))
+	var peer: int = peer_of_uid(client_uid(0))
+	ok("пока клиент входит, связь с ним терпеливая", peer > 0 and Net.is_joining(peer))
+	await barrier("frozen", -1, 90.0)
+	ok("клиент замирал при входе на %d с — сервер его дождался и отдал снимок" % int(FREEZE_SEC),
+			left.is_empty() and Net.peers.has(peer) and Game.net_world.synced.has(peer), "ушли: %s" % str(left))
+	ok("вход позади — связь с клиентом снова обычная", await wait_until(func() -> bool:
+		return not Net.is_joining(peer), Net.JOIN_GRACE_MS / 1000.0 + 5.0))
+	var pp: ENetPacketPeer = Net._peer.get_peer(peer) if Net._peer != null else null
+	if pp != null:
+		print("  ЗАМЕР задержка связи с клиентом перед заминкой: %d мс" % pp.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+	await barrier("settled", -1, 30.0)
+	var t0: float = now()
+	ok("клиент замер, когда вход позади, — сервер отключил его по обычному таймауту", await wait_until(func() -> bool:
+		return not Net.peers.has(peer), LATE_SEC + 8.0))
+	print("  ЗАМЕР обрыв вошедшего замечен через %.1f с (таймаут ENet %d–%d мс)" % [now() - t0,
+			Net.PEER_TIMEOUT_MIN_MS, Net.PEER_TIMEOUT_MAX_MS])
+	Net.peer_left.disconnect(on_left)
+	finish()
+
+
+# ------------------------------------------------------------------ КЛИЕНТ
+
+func run_client(_i: int) -> void:
+	# Мир по сиду только что построен (main.gd), снимка ещё нет: заминка придётся на вход.
+	ok("клиент начал до снимка, связь с сервером терпеливая", Game.net_world != null
+			and not Game.net_world.is_joined and Net.is_joining(1))
+	OS.delay_msec(int(FREEZE_SEC * 1000.0))
+	ok("после заминки при входе клиент в игре и получил снимок", await wait_until(func() -> bool:
+		return Net.is_client() and Game.net_world.is_joined, 30.0))
+	if not Net.is_client():
+		finish()
+		return
+	OS.delay_msec(int(SHORT_SEC * 1000.0))
+	await wait(1.0)
+	ok("заминка сразу после снимка связь не рвёт", Net.is_client())
+	await barrier("frozen")
+	ok("вход позади — связь с сервером снова обычная", await wait_until(func() -> bool:
+		return not Net.is_joining(1), Net.JOIN_GRACE_MS / 1000.0 + 5.0))
+	await barrier("settled")
+	OS.delay_msec(int(LATE_SEC * 1000.0))
+	ok("долгая заминка, когда вход позади, рвёт связь, как раньше", await wait_until(func() -> bool:
+		return not Net.is_client(), 15.0))
+	finish()

@@ -492,6 +492,7 @@ func send_snapshot(peer: int) -> void:
 	Net.send(NetCodec.Msg.SNAPSHOT, bytes, peer)
 	_fluid_sent = World.fluid.duplicate()
 	synced[peer] = true
+	Net.join_settled(peer)   # снимок отдан: ещё JOIN_GRACE_MS связь терпеливая, дальше обычная
 	snapshots_sent += 1
 	_global_dirty = true
 	# Хроника — в снимке: единственному клиенту слать её следом незачем.
@@ -525,6 +526,7 @@ func _apply_snapshot(payload: PackedByteArray) -> void:
 	snapshot_bytes = payload.size()
 	snapshots_got += 1
 	_want_snapshot = false
+	Net.join_settled(1)   # снимок разобран: ещё JOIN_GRACE_MS связь терпеливая, дальше обычная
 	snapshot_applied.emit()
 	if is_joined:
 		print("СЕТЬ: снимок заново: %d Б, %.1f мс" % [payload.size(), last_apply_ms])
