@@ -25527,6 +25527,10 @@ msgid "Собери брёвна для склада"
 msgstr "Depo için kütük topla"
 
 #: scripts/world/voyage.gd
+msgid "Для «%s» теперь не хватает: %s — %d из %d."
+msgstr "“%s” için artık yetmiyor: %s — %d / %d."
+
+#: scripts/world/voyage.gd
 msgid "Собери припасы"
 msgstr "Erzak topla"
 

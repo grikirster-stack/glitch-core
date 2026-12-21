@@ -25527,6 +25527,10 @@ msgid "Собери брёвна для склада"
 msgstr "Junte troncos para o armazém"
 
 #: scripts/world/voyage.gd
+msgid "Для «%s» теперь не хватает: %s — %d из %d."
+msgstr "Agora falta para “%s”: %s — %d de %d."
+
+#: scripts/world/voyage.gd
 msgid "Собери припасы"
 msgstr "Junte suprimentos"
 
