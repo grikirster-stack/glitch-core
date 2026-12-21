@@ -226,6 +226,11 @@ var _opener: PortOpener = null
 var _handlers: Dictionary = {}       ## Msg → Callable(sender: int, payload: PackedByteArray)
 var _accepted: Dictionary = {}       ## хост: принятые, но ещё не вошедшие пиры (держат слот)
 var _rejected: Dictionary = {}       ## хост: peer_id → мс отказа (отключим после REJECT_LINGER_MS)
+## Связь на входе терпеливая (JOIN_GRACE_MS): хост — peer_id принятого игрока, клиент — сервер (1)
+## → когда вернуть обычный таймаут, мс; 0 — снимок ещё не отдан (хост) или не разобран (клиент).
+var _joining: Dictionary = {}
+## Котолёт держит терпеливой связь со всеми (patient_peers): конец входа её не сбрасывает.
+var _patient_all: bool = false
 var _join_t0: int = 0
 var _welcome: Dictionary = {}
 var _signals_wired: bool = false
@@ -360,8 +365,11 @@ func join(ip: String, port: int) -> int:
 	_wire()
 	multiplayer.multiplayer_peer = p
 	var server: ENetPacketPeer = p.get_peer(1)
+	_joining.clear()
 	if server != null:
-		server.set_timeout(PEER_TIMEOUT_LIMIT, PEER_TIMEOUT_MIN_MS, PEER_TIMEOUT_MAX_MS)
+		# Мир по сиду и снимок держат кадр секунды — связь с сервером терпеливая до конца входа.
+		server.set_timeout(PEER_TIMEOUT_LIMIT, PATIENT_MIN_MS, PATIENT_MAX_MS)
+		_joining[1] = 0
 	role = Role.CLIENT
 	_ensure_uid()
 	session = {}
@@ -452,6 +460,8 @@ func leave(reason: String = "") -> void:
 	peers.clear()
 	_accepted.clear()
 	_rejected.clear()
+	_joining.clear()
+	_patient_all = false
 	set_process(false)
 	if reason != "":
 		last_error = reason
@@ -674,6 +684,7 @@ func _on_auth(id: int, data: PackedByteArray) -> void:
 					"chest": shared_chest(hello), "light": shared_light(hello), "shine": shared_shine(hello),
 					"crew": shared_crew(hello), "otag": owner_tag(int(hello["uid"])), "hat": shared_hat(hello),
 					"threads": Atelier.light_clean(int(hello["light"]))}
+			_join_patience(id)
 			api.complete_auth(id)
 		else:
 			_rejected[id] = Time.get_ticks_msec()
@@ -742,6 +753,7 @@ func _on_auth_failed(id: int) -> void:
 	if is_host():
 		_accepted.erase(id)
 		_rejected.erase(id)
+		_joining.erase(id)
 	elif id == 1 and last_error == "":
 		_fail(R_NO_HOST)
 
@@ -762,6 +774,7 @@ func _on_peer_connected(id: int) -> void:
 func _on_peer_disconnected(id: int) -> void:
 	_accepted.erase(id)
 	_rejected.erase(id)
+	_joining.erase(id)
 	if not is_host() or not peers.has(id):
 		return
 	var info: Dictionary = peers[id]
@@ -816,6 +829,8 @@ func _fail(reason: String) -> void:
 	role = Role.OFFLINE
 	session = {}
 	peers.clear()
+	_joining.clear()
+	_patient_all = false
 	set_process(false)
 	if was_joined:
 		session_ended.emit(reason)
@@ -852,6 +867,8 @@ func _process(_delta: float) -> void:
 					_peer.disconnect_peer(id)
 	elif is_client() and join_ms < 0 and now - _join_t0 > JOIN_TIMEOUT_MS:
 		_fail(R_NO_HOST)
+	if not _joining.is_empty():
+		_expire_joins(now)
 
 
 ## Хост в созвездии: перечитать список запретов и отключить тех, кому вход закрыт. Решение —
@@ -1291,9 +1308,17 @@ func _no_throttle(pp: ENetPacketPeer) -> void:
 ## слабом телефоне — дольше обычного таймаута). На время полёта связь терпеливая.
 const PATIENT_MIN_MS: int = 20000
 const PATIENT_MAX_MS: int = 40000
+## Вход в мир — так же (ADR-002, «Транспорт»). Клиент строит мир по сиду и разбирает снимок, кадр у
+## него стоит секунды, на слабом телефоне — дольше обычного таймаута. Раньше сервер отключал такого
+## игрока на входе («вышел, ничего не сделав»), а у игрока было «Связь с хостом прерывается…»
+## (прогоны ярмарки на сервере, #1516; харнесс tools/llm_play.gd обходил это сам). Теперь связь
+## терпеливая с приёма игрока до снимка и ещё JOIN_GRACE_MS после: снимок идёт по сети и
+## разбирается. Дальше — обычный таймаут: обрыв вошедшего замечается за 3–8 с, как раньше.
+const JOIN_GRACE_MS: int = 10000
 
 
 func patient_peers(on: bool) -> void:
+	_patient_all = on
 	if _peer == null or not is_online():
 		return
 	var ids: Array = peers.keys() if is_host() else [1]
@@ -1305,7 +1330,39 @@ func patient_peers(on: bool) -> void:
 			continue
 		if on:
 			pp.set_timeout(PEER_TIMEOUT_LIMIT, PATIENT_MIN_MS, PATIENT_MAX_MS)
-		else:
+		elif not _joining.has(int(id)):   # кто ещё входит, остаётся терпеливым до своего срока
+			pp.set_timeout(PEER_TIMEOUT_LIMIT, PEER_TIMEOUT_MIN_MS, PEER_TIMEOUT_MAX_MS)
+
+
+## Хост: принятый игрок входит — связь с ним терпеливая, пока он не получит снимок (join_settled).
+func _join_patience(id: int) -> void:
+	var pp: ENetPacketPeer = _peer.get_peer(id) if _peer != null else null
+	if pp == null:
+		return
+	pp.set_timeout(PEER_TIMEOUT_LIMIT, PATIENT_MIN_MS, PATIENT_MAX_MS)
+	_joining[id] = 0
+
+
+## Вход позади: хост отдал снимок пиру peer, клиент разобрал снимок сервера (peer 1, NetWorld).
+## Через JOIN_GRACE_MS — обычный таймаут. Повторный снимок (перелёт, сверка) срок не продлевает.
+func join_settled(peer: int) -> void:
+	if _joining.has(peer) and int(_joining[peer]) == 0:
+		_joining[peer] = Time.get_ticks_msec() + JOIN_GRACE_MS
+
+
+## Связь с пиром ещё терпеливая — он входит (сценарии рвут связь вошедшего после этого).
+func is_joining(peer: int) -> bool:
+	return _joining.has(peer)
+
+
+func _expire_joins(now: int) -> void:
+	for id in _joining.keys():
+		var until: int = int(_joining[id])
+		if until == 0 or now < until:
+			continue
+		_joining.erase(id)
+		var pp: ENetPacketPeer = _peer.get_peer(int(id)) if _peer != null else null
+		if pp != null and not _patient_all:
 			pp.set_timeout(PEER_TIMEOUT_LIMIT, PEER_TIMEOUT_MIN_MS, PEER_TIMEOUT_MAX_MS)
 
 
