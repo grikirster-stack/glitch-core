@@ -2,6 +2,11 @@ extends ScenarioBase
 
 const Fair = preload("res://scripts/world/neighbor_fair.gd")
 const SHIFTS := 12
+## Дворы игрока для замера тренировки (NeighborFair.drill_with), очков за смену: один рыбак (как у
+## Снежка в начале), пруд и прилавок, три дела (зонд двора 20.12.2026: 19,3 и 22,9), два двора между
+## ними и потолком и двор на потолке (три дела по шесть рыбок, по работнику на каждом —
+## docs/economy.md, «Ярмарка соседей»).
+const YARDS: Array = [16, 19, 23, 30, 40, 51]
 
 
 func _dawn() -> void:
@@ -77,6 +82,9 @@ func run() -> void:
 	var salaries := 0
 	var scores := [0, 0]
 	var fixed_stall := 0
+	# Тренировка: в скольких окнах из трёх смен сосед «намного слабее» двора каждого уровня.
+	var windows := 0
+	var drills := [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]]
 	# Первую посылку Ириска отправляет в день записи (FairYards.establish), если заказ края подходит под
 	# её запас: тогда первая ставка — почта.
 	var expected_focus := 2 if Game.fair.sites.expects_mail(Fair.FOCUS_MIN) else 1
@@ -126,6 +134,14 @@ func run() -> void:
 				a == Fair.points(lake_cash, 0) and b == Fair.points(stall_cash, books[1]["focus"]))
 		scores[0] += a
 		scores[1] += b
+		if rows[0]["history"].size() >= Fair.WINDOW and rows[1]["history"].size() >= Fair.WINDOW:
+			windows += 1
+			for bot in 2:
+				var history: Array = rows[bot]["history"]
+				for level in YARDS.size():
+					var yard: int = YARDS[level]
+					if Fair.drill_with([yard, yard, yard], history.size(), Fair.best_shift(history)):
+						drills[bot][level] += 1
 		if shift == 1:
 			ok("Ириска не начинает с двух пустых смен: первая посылка уже в пути", scores[1] > 0, "за две смены %d" % scores[1])
 		print("СМЕНА ", shift + 1, " ", lake_cash, " ", stall_cash, " остатки ", closing, " очки ", [a, b])
@@ -135,6 +151,13 @@ func run() -> void:
 	ok("рыбак ловит и сохраняет запас рыбы", caught > SHIFTS and Fishery.count(rod.body()) >= 2)
 	ok("выручка торговки окупила обе зарплаты", sold + shipped >= salaries and salaries == 2 * SHIFTS * Balance.WORKER_PAY)
 	ok("оба соседа набирают очки за работу", scores[0] > 0 and scores[1] > 0)
+	# Тренировка (ADR-034): новичку соседи — соперники, двору у потолка — тренировка без флажка.
+	print("ТРЕНИРОВКА окон ", windows, " · двор ", YARDS, " очков · Снежок ", drills[0], " Ириска ", drills[1])
+	ok("двору с одним рыбаком оба соседа — соперники во всех окнах смен", windows > 0 and drills[0][0] == 0 and drills[1][0] == 0,
+			"Снежок %d, Ириска %d из %d" % [drills[0][0], drills[1][0], windows])
+	var top: int = YARDS.size() - 1
+	ok("двору на потолке оба соседа — тренировка во всех окнах смен", drills[0][top] == windows and drills[1][top] == windows,
+			"Снежок %d, Ириска %d из %d" % [drills[0][top], drills[1][top], windows])
 	_mail_limit()
 	finish()
 

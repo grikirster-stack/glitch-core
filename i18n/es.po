@@ -23035,6 +23035,14 @@ msgid "Ты позади. Сдаться или выйти из ярмарки �
 msgstr "Vas por detrás. Rendirte o salir de la feria le da la bandera a tu rival. Aún puedes remontar."
 
 #: scripts/world/farm_board.gd
+msgid "%s намного слабее. Такая вражда — тренировка: флажка за неё нет."
+msgstr "%s es mucho más débil. Un duelo así es solo práctica: no da bandera."
+
+#: scripts/world/farm_board.gd
+msgid "Это тренировка: соперник намного слабее, флажка за неё нет."
+msgstr "Esto es práctica: tu rival es mucho más débil y no da bandera."
+
+#: scripts/world/farm_board.gd
 msgid "Попробуй пруд побольше: вместимость вырастет сразу, а запас рыбок — через несколько смен."
 msgstr "Prueba un estanque más grande: cabrán más peces enseguida, pero la reserva tarda unos días en crecer."
 
@@ -24716,6 +24724,14 @@ msgstr "Ganaste el duelo · %s ya no está en la feria. La bandera es tuya."
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда выиграна · %s сдаётся. Флажок — тебе."
 msgstr "Ganaste el duelo · %s se rinde. La bandera es tuya."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Тренировка выиграна: очки %d–%d, победы %d–%d. Флажка нет: соперник намного слабее."
+msgstr "Ganaste la práctica: puntos %d–%d, victorias %d–%d. Sin bandera: tu rival es mucho más débil."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Тренировка проиграна: очки %d–%d, победы %d–%d. Флажок никому."
+msgstr "Perdiste la práctica: puntos %d–%d, victorias %d–%d. Nadie gana la bandera."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
