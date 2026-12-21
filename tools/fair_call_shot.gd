@@ -1,11 +1,12 @@
 extends SceneTree
-## Кадр «Сосед вызывает сам» (ADR-034, #1516): docs/img/shots/fair_bot_call.png — журнал
-## «Хозяйство», раздел «ЯРМАРКА»: Снежок вызвал героя на вражду, строка вызова в ленте.
+## Кадры ярмарки в журнале (ADR-034, #1516):
+##   docs/img/shots/fair_bot_call.png — «Хозяйство», раздел «ЯРМАРКА»: Снежок вызвал героя на вражду;
+##   docs/img/shots/fair_invite.png   — «Хозяйство» до записи (--invite): подпись у «Включить ярмарку».
 ##
 ## Headless не рисует — окно за экраном:
 ##   godot --path . --audio-driver Dummy --disable-vsync --fixed-fps 60 --windowed \
 ##     --position -10000,-10000 --resolution 1280x720 --script res://tools/fair_call_shot.gd \
-##     -- --seed=31337 [--dir=res://docs/img/shots/] [--revenge]
+##     -- --seed=31337 [--dir=res://docs/img/shots/] [--revenge] [--invite]
 ##
 ## Классы с автозагрузками в --script заранее не компилируются — игра, интерфейс и ярмарка берутся
 ## узлами и загруженными скриптами.
@@ -15,6 +16,7 @@ const HARD_LIMIT: float = 60.0
 var _elapsed: float = 0.0
 var _dir: String = "res://docs/img/shots/"
 var _revenge: bool = false
+var _invite: bool = false
 
 
 func _initialize() -> void:
@@ -23,6 +25,8 @@ func _initialize() -> void:
 			_dir = a.substr(6)
 		elif a == "--revenge":
 			_revenge = true
+		elif a == "--invite":
+			_invite = true
 	if DisplayServer.get_name() == "headless":
 		print("fair_call_shot: headless не рендерит — нужен прогон с окном за экраном")
 		quit(1)
@@ -60,6 +64,9 @@ func _run() -> void:
 		return
 	player.set("invuln", 1.0e9)
 	player.get("view_zoom").call("skip_intro")
+	if _invite:
+		await _shoot_invite(ui)
+		return
 	var fair_script: GDScript = load("res://scripts/world/neighbor_fair.gd")
 	var fair: Object = game.get("fair")
 	var joined: Dictionary = fair.call("command", player, fair_script.Act.JOIN)
@@ -90,6 +97,17 @@ func _run() -> void:
 	await _frames(20)
 	var img: Image = root.get_texture().get_image()
 	var path: String = ProjectSettings.globalize_path(_dir.path_join("fair_bot_call.png" if not _revenge else "fair_bot_revenge.png"))
+	img.save_png(path)
+	print("fair_call_shot: ", path)
+	quit(0)
+
+
+## До записи: журнал «Хозяйство» с подписью у «Включить ярмарку».
+func _shoot_invite(ui: Node) -> void:
+	ui.call("open_farm_page")
+	await _frames(20)
+	var img: Image = root.get_texture().get_image()
+	var path: String = ProjectSettings.globalize_path(_dir.path_join("fair_invite.png"))
 	img.save_png(path)
 	print("fair_call_shot: ", path)
 	quit(0)
