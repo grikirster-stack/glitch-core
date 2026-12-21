@@ -53,7 +53,7 @@ func run() -> void:
 	var back: Dictionary = _answers()
 	ok("снова по-русски — ответы рюкзака те же, что в начале", back == ru, _diff(ru, back))
 	panel.open_chest(player, ask_box)
-	ok("и окно снова русское: «ЯЩИК ЗАПРОСА»", panel._chest_title == "ЯЩИК ЗАПРОСА", panel._chest_title)
+	ok("и окно снова русское: «ЯЩИК ЧЕРВЯ»", panel._chest_title == "ЯЩИК ЧЕРВЯ", panel._chest_title)
 	panel.close()
 	for dx in [5, 6]:
 		remove_machine(Vector2i(_bx + dx, _row))
@@ -185,7 +185,7 @@ func _tip(lines: Array) -> String:
 func _ask_window(box: RequestBox) -> void:
 	panel.open_chest(player, box)
 	await wait(0.2)
-	ok("окно ящика червя по-английски: шапка «REQUEST BOX»", panel._chest_title == "REQUEST BOX", panel._chest_title)
+	ok("окно ящика червя по-английски: шапка «WORM BOX»", panel._chest_title == "WORM BOX", panel._chest_title)
 	panel._click(panel._ask_rect(ASK_COPPER).get_center(), false)
 	var coal: String = Tr.s(DB.item_name(IDs.I.COAL)).to_lower()
 	var copper: String = Tr.s(DB.item_name(IDs.I.COPPER_ORE)).to_lower()
@@ -289,7 +289,7 @@ func _screens(ask_box: RequestBox, order_box: OrderBox) -> void:
 	ok("по-английски окно на 4 экранах у тайника, без сундука и у ящиков: подписи в своих рамках целиком, без «…», не налезают друг на друга",
 			fails.is_empty() and cut == 0, "подписей %d, обрезано с «…» %d; %s" % [checked, cut, "; ".join(fails.slice(0, 4))])
 	ok("кириллицы в окне нет — кроме имени тайника", _cyrillic.is_empty(), " | ".join(_cyrillic.slice(0, 6)))
-	ok("шапки окна по-английски", titles.has("REQUEST BOX") and titles.has("ORDER BOX") and titles.has("STASH “%s”" % _cache_name),
+	ok("шапки окна по-английски", titles.has("WORM BOX") and titles.has("ORDER BOX") and titles.has("STASH “%s”" % _cache_name),
 			" | ".join(titles))
 	print("  обрезано с «…» (разных строк %d): %s" % [cut_texts.size(), " | ".join(cut_texts)])
 
