@@ -1324,7 +1324,7 @@ const GEL_GROW: float = 240.0
 
 # ---------------------------------------- Взрывы (docs/adr/0035-blast.md, #1527)
 ## Динамит и атомная бомба — постройки с фитилём (Dynamite, AtomBomb): E или луч поджигает, через
-## *_FUSE секунд динамит выбивает мягкое, а бомба уплотняет грунт (Blast.disc).
+## *_FUSE секунд динамит выбивает мягкое, а бомба проламывает грунт и оставляет завалы.
 const DYNAMITE_RADIUS: int = 3
 const DYNAMITE_FUSE: float = 3.0
 ## Сетевой заряд не разрастается, чтобы не мешать стройке других игроков.
@@ -1333,6 +1333,14 @@ const BOMB_RADIUS: int = 7
 const BOMB_WIDE_RADIUS: int = 79
 const BOMB_WIDE_DEPTH: int = 28
 const BOMB_FUSE: float = 6.0
+## Не тела и не дроп: по одной освобождённой и уложенной клетке на оторванный блок.
+const BOMB_ROCKFALL: int = 54
+const BOMB_WIDE_ROCKFALL: int = 224
+## Радиус ядра пролома, не всей волны. Край ядра меняется с породой и свободным местом.
+const BOMB_ROCK_CORE: int = 6
+const BOMB_WIDE_ROCK_CORE: int = 13
+const BOMB_LAVA: int = 1
+const BOMB_WIDE_LAVA: int = 3
 ## Заряд, попавший во взрыв соседа, загорается на столько секунд: ряд хлопает по очереди.
 const BLAST_CHAIN_FUSE: float = 0.4
 ## Динамит берёт блоки мягче этого: плиты и стены мастерских, панели базы, стальная стена, обсидиан
@@ -1354,9 +1362,8 @@ const BLAST_SOFT_TIME: float = 6.0
 ## Тени в стольких радиусах от центра бегут от грохота столько секунд (как от сирены).
 const BLAST_FLEE_REACH: float = 3.0
 const BLAST_FLEE_TIME: float = 8.0
-## След атомной бомбы (Blast.aftermath): в кольце вокруг области — столько клеток атомного стекла
-## внизу, столько жил кристалла глитча и столько обсидиана в камне. Лимит стекла из песка
-## нужен только для большой бомбы, чтобы она не превращалась в фабрику стекла.
+## След атомной бомбы (Blast.aftermath): находки в стенках пролома и на внешнем краю волны.
+## Предел стекла из песка не даёт использовать заряд как фабрику стекла.
 const BOMB_TROPHIES: int = 5
 const BOMB_CRYSTALS: int = 6
 const BOMB_OBSIDIAN: int = 8
@@ -1365,7 +1372,8 @@ const BOMB_WIDE_GLASS: int = 29
 const DYNAMITE_SULFUR: int = 12
 const DYNAMITE_COAL: int = 8
 const DYNAMITE_CRYSTAL: int = 6
-const BOMB_DYNAMITE: int = 4
+## Расходник должен стоить дороже полного груза перелёта, не только билета созвездия.
+const BOMB_DYNAMITE: int = 7
 const BOMB_IRON: int = 4
 const BOMB_CRYSTAL: int = 13
 ## Атомное стекло: копается, как стекло покрепче, и светится (доля света фонаря).

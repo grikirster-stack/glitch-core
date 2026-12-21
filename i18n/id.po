@@ -7076,12 +7076,12 @@ msgid "Блок для стен, пола и крыши домика: крепч
 msgstr "Balok untuk dinding, lantai, dan atap rumah: lebih kuat dari batu"
 
 #: scripts/core/item_notes.gd
-msgid "Блоки не исчезают: земля становится камнем, песок — песчаником"
-msgstr "Blok tetap di tempat: tanah menjadi batu dan pasir menjadi batu pasir"
+msgid "Блоки летят от пролома в завалы. Земля становится камнем, песок — песчаником"
+msgstr "Blok terlontar dari celah dan menumpuk. Tanah menjadi batu, pasir menjadi batu pasir"
 
 #: scripts/core/item_notes.gd
-msgid "Большая волна уплотняет землю и песок. В оплавленной породе остаются находки"
-msgstr "Gelombang besar memadatkan tanah dan pasir. Cari temuan di batuan yang meleleh"
+msgid "Волна вырывает блоки и складывает их в завалы. Порода в проломе оплавляется"
+msgstr "Gelombang melepaskan blok dan menumpuknya. Batuan yang tersingkap meleleh"
 
 #: scripts/core/item_notes.gd
 msgid "Бревенчатая стена. Дерево для дверей, лежанки, склада и канатки"
@@ -7188,8 +7188,8 @@ msgid "Вложи в фонарик-цветок: E у фонарика с ле�
 msgstr "Masukkan ke lampu bunga: E di lampu sambil pegang kelopak — menyala dengan warnanya"
 
 #: scripts/core/item_notes.gd
-msgid "Внизу следа — атомное стекло, по краям — кристаллы и обсидиан. Докопай лапами"
-msgstr "Cari kaca atom di bawah, kristal dan obsidian di tepi. Gali dengan kaki"
+msgid "В лунках бывает лава, в стенках — атомное стекло, кристаллы и обсидиан"
+msgstr "Cekungan bisa berisi lava; dindingnya bisa mengandung kaca atom, kristal, dan obsidian"
 
 #: scripts/core/item_notes.gd
 msgid "Вода из склянки остужает лаву: клеток камня с одной склянки — {flask_cells}"
@@ -7324,8 +7324,8 @@ msgid "Возьми сачок в лапу и взмахни по ночной �
 msgstr "Pegang jaring dan kibaskan ke burung malam: jaring menjangkau lebih jauh dari kaki"
 
 #: scripts/core/item_notes.gd
-msgid "Волна подбросит, но не ранит. У домов котиков фитиль не загорится"
-msgstr "Gelombang melontarkanmu tanpa melukai. Sumbu tak mau menyala dekat rumah"
+msgid "Волна подбросит, но не ранит. Лава обжигает, а у домов фитиль не загорится"
+msgstr "Gelombang melontarkanmu tanpa melukai. Lava membakar. Sumbu tidak menyala di dekat rumah"
 
 #: scripts/core/item_notes.gd
 msgid "Все три верные — выйдет зелье края, а рецепт котёл запомнит и покажет всем"
@@ -7612,8 +7612,8 @@ msgid "Из трёх колосков — мука. Посади колосок 
 msgstr "Tiga gandum jadi tepung. Tanam satu di rumput — tumbuh yang baru"
 
 #: scripts/core/item_notes.gd
-msgid "Ищи внизу оплавленного следа бомбы: не больше {bomb_trophies} блоков с одного взрыва"
-msgstr "Cari di bawah tanah yang meleleh: paling banyak {bomb_trophies} blok per ledakan"
+msgid "Ищи на оплавленном краю пролома: не больше {bomb_trophies} блоков с одного взрыва"
+msgstr "Cari di tepi celah yang meleleh: maksimal {bomb_trophies} blok per ledakan"
 
 #: scripts/core/item_notes.gd
 msgid "Кабинка канатки: катает котиков и сама возит заказанный груз между опорами"

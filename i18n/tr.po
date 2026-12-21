@@ -7083,12 +7083,12 @@ msgid "Блок для стен, пола и крыши домика: крепч
 msgstr "Ev duvarı, zemini ve çatısı için blok: taştan sağlam"
 
 #: scripts/core/item_notes.gd
-msgid "Блоки не исчезают: земля становится камнем, песок — песчаником"
-msgstr "Bloklar kaybolmaz: toprak taşa, kum kum taşına dönüşür"
+msgid "Блоки летят от пролома в завалы. Земля становится камнем, песок — песчаником"
+msgstr "Bloklar yarıktan fırlayıp yığılır. Toprak taşa, kum kum taşına dönüşür"
 
 #: scripts/core/item_notes.gd
-msgid "Большая волна уплотняет землю и песок. В оплавленной породе остаются находки"
-msgstr "Geniş bir dalga toprağı ve kumu sıkıştırır. Erimiş kayada buluntular ara"
+msgid "Волна вырывает блоки и складывает их в завалы. Порода в проломе оплавляется"
+msgstr "Dalga blokları koparıp yığar. Açığa çıkan kaya erir"
 
 #: scripts/core/item_notes.gd
 msgid "Бревенчатая стена. Дерево для дверей, лежанки, склада и канатки"
@@ -7195,8 +7195,8 @@ msgid "Вложи в фонарик-цветок: E у фонарика с ле�
 msgstr "Çiçek lambaya koy: patide taç yaprağıyla lambada E — o renkte yanar"
 
 #: scripts/core/item_notes.gd
-msgid "Внизу следа — атомное стекло, по краям — кристаллы и обсидиан. Докопай лапами"
-msgstr "Altta atom camı, kenarlarda kristal ve obsidyen ara. Patilerinle kaz"
+msgid "В лунках бывает лава, в стенках — атомное стекло, кристаллы и обсидиан"
+msgstr "Çukurlarda lav, duvarlarda atom camı, kristal ve obsidyen kalabilir"
 
 #: scripts/core/item_notes.gd
 msgid "Вода из склянки остужает лаву: клеток камня с одной склянки — {flask_cells}"
@@ -7331,8 +7331,8 @@ msgid "Возьми сачок в лапу и взмахни по ночной �
 msgstr "Ağı eline al ve gece kuşuna doğru salla: ağ patiden daha uzağa yetişir"
 
 #: scripts/core/item_notes.gd
-msgid "Волна подбросит, но не ранит. У домов котиков фитиль не загорится"
-msgstr "Dalga seni havaya atar ama yaralamaz. Fitil evlerin yakınında yanmaz"
+msgid "Волна подбросит, но не ранит. Лава обжигает, а у домов фитиль не загорится"
+msgstr "Dalga seni yaralamadan havaya fırlatır. Lav yakar. Fitil evlerin yanında yanmaz"
 
 #: scripts/core/item_notes.gd
 msgid "Все три верные — выйдет зелье края, а рецепт котёл запомнит и покажет всем"
@@ -7619,8 +7619,8 @@ msgid "Из трёх колосков — мука. Посади колосок 
 msgstr "Üç buğdaydan un. Bir buğdayı çimene dik — yenileri büyür"
 
 #: scripts/core/item_notes.gd
-msgid "Ищи внизу оплавленного следа бомбы: не больше {bomb_trophies} блоков с одного взрыва"
-msgstr "Erimiş zeminin altına bak: bir patlamada en fazla {bomb_trophies} blok"
+msgid "Ищи на оплавленном краю пролома: не больше {bomb_trophies} блоков с одного взрыва"
+msgstr "Yarığın erimiş kenarına bak: patlama başına en fazla {bomb_trophies} blok"
 
 #: scripts/core/item_notes.gd
 msgid "Кабинка канатки: катает котиков и сама возит заказанный груз между опорами"

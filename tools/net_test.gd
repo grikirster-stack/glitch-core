@@ -20,8 +20,8 @@ extends SceneTree
 
 ## Схема протокола PROTO = SCHEMA_PROTO. Поменяли кодек, порядок IDs или таблицы DB —
 ## поднимите Net.PROTO и впишите сюда новый PROTO и хэш, который напечатает тест.
-const SCHEMA_PROTO: int = 183
-const SCHEMA_HASH: String = "9d69031bc91511ece6a95a1c0e95b4f6"
+const SCHEMA_PROTO: int = 184
+const SCHEMA_HASH: String = "78433c2c6f11b153285de1fb90349676"
 
 ## Рисунки из ателье для проверок: сердечко и полоски (запись Atelier.encode, 56 цифр).
 const HEART: String = "04400440414444444444444404444440004444000004400000000000"
@@ -698,6 +698,13 @@ func _codec() -> bool:
 	var eg: Dictionary = NetCodec.decode_event(NetCodec.encode_notify(Vector2(1, 2), "Теперь можно сделать: Стекло", col, 7))
 	ok("EVENT уведомление с иконкой предмета", eg.get("text") == "Теперь можно сделать: Стекло" and int(eg.get("icon", 0)) == 7)
 	ok("EVENT FX", NetCodec.decode_event(NetCodec.encode_fx(Vector2.ZERO, 3, 200)).get("arg") == 200)
+	var rocks := PackedByteArray([254, 1, 5, 0, IDs.T.STONE])
+	var blast_pos := Vector2(80, 112)
+	var atomic: Dictionary = NetCodec.decode_event(NetCodec.encode_fx(blast_pos, NetCodec.Fx.BLAST, 128 | 7, rocks))
+	ok("EVENT атомная волна сохраняет смещения породы", atomic.get("pos") == blast_pos
+			and atomic.get("rocks") == rocks and atomic.get("arg") == (128 | 7))
+	var plain_blast: Dictionary = NetCodec.decode_event(NetCodec.encode_fx(blast_pos, NetCodec.Fx.BLAST, 3))
+	ok("EVENT обычный взрыв без хвоста породы", plain_blast.get("arg") == 3 and not plain_blast.has("rocks"))
 	ok("EVENT битый → {}", NetCodec.decode_event(NetCodec.encode_notify(Vector2.ZERO, "abc", col).slice(0, 9)).is_empty())
 	# MP-D (#89): удар по своему герою, таблица звуков.
 	var eh: Dictionary = NetCodec.decode_event(NetCodec.encode_hit(Vector2(40, 50), Vector2(-120, 300), 0.12))

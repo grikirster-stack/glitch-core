@@ -190,6 +190,8 @@ func _atom_shot(player: Node2D, hud: Node) -> bool:
 		if layer.get_script() == fog_script:
 			layer.hide()   # только кадр: без дальнего затемнения и обрезанных углов
 	await _frames(60 if _atom_water else 15)
+	var region := Rect2i(140, 46, 1000, 610)
+	var before: bool = not _atom_water or await _grab("cave_before.png", region)
 	var n0: int = int(_blast.get("count"))
 	var why: String = bomb.call("ignite", 0, 0.5)
 	if why != "":
@@ -203,15 +205,21 @@ func _atom_shot(player: Node2D, hud: Node) -> bool:
 	if int(_blast.get("count")) <= n0 or int(res.get("radius", 0)) != radius:
 		push_error("dynamite_shot: широкого взрыва нет")
 		return false
-	var region := Rect2i(140, 46, 1000, 610)
 	if _atom_water:
-		var cave: bool = true
-		for frame in 24:
-			cave = await _grab("cave/%03d.png" % frame, region) and cave
-			await _frames(5)
-		print("dynamite_shot: пещера — заменено %d, выбито %d, образцы %.1f мс" % [
-				int(res.get("compacted", 0)), int(res.get("broken", -1)), float(res.get("scenery_us", 0)) / 1000.0])
-		return cave and int(res.get("broken", -1)) == 0 and int(res.get("compacted", 0)) > 50
+		var sequence: bool = before
+		for frame in 40:
+			sequence = await _grab("cave/%03d.png" % frame, region) and sequence
+			await _frames(3)
+		var after: bool = await _grab("cave_after.png", region)
+		var lava_at: Vector2i = _cave_lava(c)
+		var detail: bool = false
+		if lava_at.x >= 0:
+			cam.global_position = _world.cell_to_world(lava_at) + Vector2(0.0, -42.0)
+			await _frames(15)
+			detail = await _grab("cave_floor.png", Rect2i(220, 160, 840, 440))
+		print("dynamite_shot: пещера — уплотнено %d, перенесено %d, клеток лавы %d, образцы %.1f мс" % [
+				res["compacted"], res["broken"], res["melted"], float(res["scenery_us"]) / 1000.0])
+		return sequence and after and detail and int(res["broken"]) > 37 and int(res["melted"]) > 0
 	var cloud: bool = true
 	if _atom_sequence:
 		for frame in 38:
@@ -224,7 +232,7 @@ func _atom_shot(player: Node2D, hud: Node) -> bool:
 		cloud = await _grab("atom_cloud.png", region)
 	cam.global_position = at + Vector2(0.0, 88.0)
 	cam.zoom = Vector2.ONE * 0.44
-	# На общем кадре видны оба края зоны и целый рельеф после волны.
+	# На общем кадре видны оба края зоны и новый рельеф после волны.
 	_reveal(c + Vector2i(-radius, 0), 34)
 	_reveal(c + Vector2i(radius, 0), 34)
 	await _frames(60 if _atom_sequence else 212)
@@ -232,19 +240,33 @@ func _atom_shot(player: Node2D, hud: Node) -> bool:
 	print("dynamite_shot: бомба — радиус %d, заменено %d, выбито %d, порода %.1f мс, образцы %.1f мс" % [
 			radius, int(res.get("compacted", 0)), int(res.get("broken", -1)), float(res.get("terrain_us", 0)) / 1000.0,
 			float(res.get("scenery_us", 0)) / 1000.0])
-	return cloud and wide and int(res.get("broken", -1)) == 0 and int(res.get("compacted", 0)) > 50
+	return cloud and wide and int(res.get("compacted", 0)) > 50
 
 
-## Закрытая пещера, сухой берег и отдельная чаша под водой. Готовим только для кадра.
+## Каменная пещера с сухими плечами по бокам и отдельной чашей. Готовим только для кадра.
 func _water_chamber(c: Vector2i) -> void:
-	for dx in range(-20, 16):
-		for dy in range(-8, 9):
-			var tid: int = IDs.T.DIRT
-			if dx > -20 and dx < 15 and dy > -7 and dy < 1:
+	var extent := Vector2i(22, 15)
+	for dx in range(-extent.x, extent.x + 1):
+		for dy in range(-extent.y, extent.y + 1):
+			var tid: int = IDs.T.STONE if dy > 4 else IDs.T.DIRT
+			if absi(dx) < 21 and dy >= -6 - absi(dx) % 3 and dy < (2 if absi(dx) < 9 else 1):
 				tid = IDs.T.AIR
-			if dx >= -17 and dx <= -3 and dy >= 1 and dy <= 6:
+			# Верх и боковые стенки непроницаемы, до самой воды пролом не доходит.
+			if dx >= -20 and dx <= -13 and dy >= 2 and dy <= 8:
 				tid = IDs.T.WATER
+			if dy >= 2 and (dx == -11 or dx == 11):
+				tid = IDs.T.OBSIDIAN
 			_world.set_tile(c.x + dx, c.y + dy, tid)
+
+
+func _cave_lava(c: Vector2i) -> Vector2i:
+	# Находим доступную лаву именно в заготовленной пещере, не в соседнем биоме.
+	for dy in range(1, 17):
+		for dx in range(-10, 11):
+			var at: Vector2i = c + Vector2i(dx, dy)
+			if _world.get_tile_v(at) == IDs.T.LAVA and _world.get_tile_v(at + Vector2i.UP) == IDs.T.AIR:
+				return at
+	return Vector2i(-1, -1)
 
 
 func _atom_site(radius: int) -> Vector2i:

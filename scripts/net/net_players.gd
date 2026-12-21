@@ -916,8 +916,8 @@ static func send_notify(peer: int, pos: Vector2, text: String, color: Color, ico
 
 ## Эффект в мире (канал 0): крошка, кольцо, удар — тем, кто рядом; салют виден издалека,
 ## а фонтан меняет мир — они идут всем. skip — пир, которому не слать (см. send_sound).
-static func send_fx(kind: int, pos: Vector2, arg: int, skip: int = 0) -> void:
-	var payload: PackedByteArray = NetCodec.encode_fx(pos, kind, arg)
+static func send_fx(kind: int, pos: Vector2, arg: int, skip: int = 0, rocks: PackedByteArray = PackedByteArray()) -> void:
+	var payload: PackedByteArray = NetCodec.encode_fx(pos, kind, arg, rocks)
 	if kind == NetCodec.Fx.FIREWORK or kind == NetCodec.Fx.FOUNTAIN:
 		Net.send(NetCodec.Msg.EVENT, payload)
 	else:
@@ -947,7 +947,7 @@ static func rubber_push(side: int) -> Vector2:
 
 ## Нарисовать эффект в мире (и у своего героя, и по событию с хоста). Сервер без окна
 ## рисует только то, что меняет мир (фонтан): крошку и кольца видеть некому.
-static func play_fx(kind: int, pos: Vector2, arg: int) -> void:
+static func play_fx(kind: int, pos: Vector2, arg: int, rocks: PackedByteArray = PackedByteArray()) -> void:
 	if Net.no_view and kind != NetCodec.Fx.FOUNTAIN:
 		return
 	match kind:
@@ -967,7 +967,7 @@ static func play_fx(kind: int, pos: Vector2, arg: int) -> void:
 		NetCodec.Fx.RUBBER:
 			UI.spawn_burst(pos, DB.pal("rubber_gloss"), rubber_push(arg) * 90.0)
 		NetCodec.Fx.BLAST:
-			Blast.on_fx(pos, arg)
+			Blast.on_fx(pos, arg, {}, rocks)
 
 
 # ------------------------------------------------------------------ НИК НАД ГОЛОВОЙ

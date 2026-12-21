@@ -238,6 +238,7 @@ def main():
     w("|---|---|---|---|---|")
     order = d["order"]
     prev_cost = 0
+    max_flight_cost = 0.0
     for i, b in enumerate(order[1:], start=1):
         frm = order[i - 1]
         if b not in d["cargo"]:
@@ -245,6 +246,8 @@ def main():
         vv = vals.get(frm, base)
         miss = [name(k) for k in d["cargo"][b] if k not in vv]
         cost = sum(vv.get(k, base.get(k, 0)) * n for k, n in d["cargo"][b].items())
+        if not miss:
+            max_flight_cost = max(max_flight_cost, cost)
         w(f"| {BIOME_RU[b]} | {BIOME_RU[frm]} | {fmt(cost)} | {cost / day_dig:.1f} | {', '.join(miss) if miss else '—'} |")
         if miss and frm in d["biomes"]:
             issues.append(f"груз в «{BIOME_RU[b]}» из «{BIOME_RU[frm]}»: не добыть {', '.join(miss)}")
@@ -1445,10 +1448,10 @@ def main():
             others = {k: v for k, v in base.items() if k not in (dyn_k, bomb_k) and not items.get(k, {}).get("legacy")}
             top = max(others, key=others.get)
             w(f"\nВзрывы: {name(dyn_k)} — {fmt(dyn_home)} работы, круг {bl['dynamite_cells']} клеток, предмет падает с каждой "
-              f"{bl['drop_every']}-й выбитой клетки — не больше {bl['dynamite_drops']}. {name(bomb_k)} — {fmt(bomb_home)}, уплотнение без выпадения предметов: "
+              f"{bl['drop_every']}-й выбитой клетки — не больше {bl['dynamite_drops']}. {name(bomb_k)} — {fmt(bomb_home)}, пролом и завалы без выпадения предметов: "
               f"область {bl['bomb_cells']} клеток в сети, до {bl['bomb_wide_cells']} клеток (ширина {bl['bomb_wide_width']}) в своём мире. "
               f"Край: до {bl['trophies']} клеток «{name(bl['trophy'])}» (трофей, цены нет), до {bl['crystals']} жил кристалла, "
-              f"до {bl['obsidian']} клеток обсидиана; у широкой волны до {bl['bomb_wide_glass']} клеток стекла из песка. "
+              f"до {bl['obsidian']} клеток обсидиана и до {bl['bomb_wide_glass']} клеток стекла из песка. Лава остаётся в лунках, это не добыча. "
               f"Динамит берёт блоки мягче {bl['hard_max']:g}; постройки и жители целы.\n")
             w("| Метрика | Формула | Цель | Факт | |")
             w("|---|---|---|---|---|")
@@ -1463,6 +1466,11 @@ def main():
             metric("Бомба — самая дорогая вещь", "цена бомбы / самая дорогая из остальных вещей", "≥ 1",
                    f"×{bomb_home / others[top]:.2f} ({name(top)})", bomb_home >= others[top],
                    "меньше — «крайне дорогая» бомба дешевле чего-то обычного")
+            if max_flight_cost > 0:
+                metric("Бомба дороже перелёта", "цена бомбы в Мурграде / самый дорогой полный груз котолёта", "≥ 1,25",
+                       f"×{bomb_home / max_flight_cost:.2f} ({fmt(bomb_home)} против {fmt(max_flight_cost)})",
+                       bomb_home >= 1.25 * max_flight_cost,
+                       "меньше — одноразовый атомный заряд слишком доступен рядом с открытием нового края")
             metric("Заряды — цель на дни копки", "цена динамита и цена бомбы / день копки", "0,4–1,5 и 2–6 дней",
                    f"{dyn_home / day_dig:.1f} и {bomb_home / day_dig:.1f} дня", 0.4 <= dyn_home / day_dig <= 1.5 and 2.0 <= bomb_home / day_dig <= 6.0,
                    "дешевле — взрывы на каждом шагу; дороже — до бомбы никто не дойдёт")

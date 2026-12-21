@@ -36,6 +36,7 @@ const BLAST_LIFE: float = 0.55
 const ATOM_WAVE_LIFE: float = 1.18
 const ATOM_TRACKS_PER_SIDE: int = 18
 const ATOM_SPRAY_LIFE: float = 0.83
+const ATOM_ROCK_LIFE: float = 0.90
 const BLAST_LIFE_ATOMIC: float = 5.0
 ## Цвета взрыва: вспышка, кольцо динамита, искры.
 const BLAST_FLASH: Color = Color("#FFF1A8")
@@ -523,6 +524,7 @@ func spawn_blast(pos: Vector2, radius: float, atomic: bool, scenery: Dictionary 
 	if atomic:
 		blast["ground"] = scenery.get("ground", [])
 		blast["profile"] = scenery.get("profile", [])
+		blast["rocks"] = scenery.get("rocks", [])
 		blast["sky"] = bool(scenery.get("sky", false))
 		_prepare_atom_sound(blast)
 	blasts.append(blast)
@@ -725,7 +727,7 @@ func _draw() -> void:
 
 ## Снимок старого края породы и воды. На столбец не больше одного образца породы
 ## и одного брызг: это нарисованные частицы, не тела, ячейки воды или предметы.
-func capture_atom_ground(center: Vector2i, r: int, changes: Dictionary) -> Dictionary:
+func capture_atom_ground(center: Vector2i, r: int, changes: Dictionary, moves: Array[Vector3i] = []) -> Dictionary:
 	var samples: Array[Dictionary] = []
 	var profile: Array[Dictionary] = []
 	var depth: int = Blast.depth(r)
@@ -764,7 +766,20 @@ func capture_atom_ground(center: Vector2i, r: int, changes: Dictionary) -> Dicti
 		if World.is_solid_cell(Vector2i(center.x, y)):
 			sky = false
 			break
-	return {"ground": samples, "profile": profile, "sky": sky}
+	# Один блок на видимую траекторию, без тел и частиц на каждый осколок камня.
+	var rocks: Array[Dictionary] = []
+	var tile: float = float(World.TILE)
+	var aspect: float = float(depth) / float(r)
+	var origin: Vector2 = World.cell_to_world(center)
+	for move: Vector3i in moves:
+		var cell := Vector2i(move.x % World.W, move.x / World.W)
+		var from: Vector2 = World.cell_to_world(cell)
+		var to: Vector2 = World.cell_to_world(Vector2i(move.y % World.W, move.y / World.W))
+		var seed: float = float(Blast.mix(cell) % 113) / 113.0
+		var atlas: Vector2i = World.blast_rock_atlas(cell, move.z)
+		rocks.append({"from": from, "to": to, "arc": _atom_arrival(from - origin, float(r) * tile, aspect),
+				"atlas": atlas, "color": DB.tile_color(move.z), "seed": seed})
+	return {"ground": samples, "profile": profile, "sky": sky, "rocks": rocks}
 
 
 func _atom_arrival(delta: Vector2, radius: float, aspect: float) -> float:
@@ -845,6 +860,48 @@ func _on_atom_draw() -> void:
 			for sample: Dictionary in blast["ground"]:
 				if not view.has_area() or visible.has_point(sample["pos"]):
 					_draw_atom_ground(sample, age - float(sample["arc"]))
+		if age < ATOM_WAVE_LIFE + ATOM_ROCK_LIFE + 0.42:
+			for rock: Dictionary in blast["rocks"]:
+				_draw_atom_rock(rock, visible, age - float(rock["arc"]))
+
+
+## Блок отрывается целиком и разворачивается в полёте. На ударе — короткая тяжёлая
+## пыль, а не золотая искра. Клетки пролома и завала уже записаны в карте.
+func _draw_atom_rock(rock: Dictionary, view: Rect2, age: float) -> void:
+	var seed: float = rock["seed"]
+	var duration: float = lerpf(0.54, ATOM_ROCK_LIFE, seed)
+	if age < 0.0 or age >= duration + 0.42:
+		return
+	var from: Vector2 = rock["from"]
+	var to: Vector2 = rock["to"]
+	var tile: float = float(World.TILE)
+	var color: Color = rock["color"]
+	if age >= duration:
+		if view.has_area() and not view.has_point(to):
+			return
+		var dust: float = (age - duration) / 0.42
+		for i in 3:
+			var offset := Vector2((float(i) - 1.0) * (6.0 + 18.0 * dust), -dust * (8.0 + 9.0 * seed))
+			var size: float = (6.0 + dust * 11.0) * (1.0 - 0.16 * float(i))
+			_atom_node.draw_circle(to + offset, size, Color(color.lightened(0.25), (1.0 - dust) * 0.35))
+		return
+	var t: float = age / duration
+	var lift: float = clampf(absf(to.x - from.x) * 0.19, 13.0, 58.0) + 8.0 * seed
+	var at: Vector2 = from.lerp(to, t) - Vector2(0.0, 4.0 * t * (1.0 - t) * lift)
+	if view.has_area() and not view.has_point(at):
+		return
+	var side: float = -1.0 if to.x < from.x else 1.0
+	var size: float = tile * lerpf(0.72, 1.02, seed)
+	var atlas: Vector2i = rock["atlas"]
+	var spin: float = 0.28 + t * lerpf(2.4, 5.3, seed)
+	_atom_node.draw_set_transform(at, side * spin)
+	var box := Rect2(Vector2.ONE * (-size * 0.5), Vector2.ONE * size)
+	_atom_node.draw_rect(box.grow(1.0), Color(color.darkened(0.56), 0.88))
+	if atlas.x >= 0 and DB.atlas_texture != null:
+		_atom_node.draw_texture_rect_region(DB.atlas_texture, box, Rect2(Vector2(atlas) * tile, Vector2.ONE * tile), Color(1.0, 0.92, 0.8))
+	else:
+		_atom_node.draw_rect(box, color)
+	_atom_node.draw_set_transform(Vector2.ZERO)
 
 
 ## Светлая кромка бежит по точкам рельефа. Через стену, обрыв и пропущенный участок
