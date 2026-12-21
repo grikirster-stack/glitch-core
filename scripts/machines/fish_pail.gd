@@ -85,6 +85,13 @@ var owner_nick: String = ""
 ## Сколько рыбок тени вытащили этой ночью (не больше PAIL_NIGHT_LOSS) и в какую смену.
 var robbed: int = 0
 var robbed_day: int = -1
+## Чем прогнать тень-воровку — словами того, что хозяин сейчас может сделать (#1516). Птичке импульс
+## недоступен, зато клякса сверху гонит воровку (BirdSplash._react, ADR-025 § 12); остальным —
+## импульс, сирена, взрывная волна заряда (Blast.wave) и звон сторожа.
+const ROB_HINT: String = "Тень таскает рыбки из копилки! Прогони её — импульсом, сиреной, взрывом или звоном сторожа, — и она их бросит."   # i18n: таблица
+const ROB_HINT_BIRD: String = "Тень таскает рыбки из копилки! Плюхни на неё сверху — и она их бросит."   # i18n: таблица
+## В какую смену хозяину-птичке уже сказано про плюх: не чаще раза за ночь.
+var _bird_told_day: int = -1
 ## Уровень копилки, 1…PAIL_REACH.size(): чем выше, тем шире зона (reach). Растёт, когда в
 ## неё вкладывают ещё одну копилку (grow); снял — вложенные копилки вернутся в рюкзак.
 var level: int = 1
@@ -252,11 +259,20 @@ func rob() -> bool:
 	mail_fish = mini(mail_fish, fish)
 	Farm.note(owner_uid, "lost", 1)
 	Sfx.play_at("pickup", global_position, -10.0, 0.6)
-	if first:
-		_tell_owner("Тень таскает рыбки из копилки! Прогони её — импульсом, сиреной или звоном сторожа, — и она их бросит.",
-				Color(1.0, 0.75, 0.55))
+	# Птичкой хозяин мог стать и после первой кражи: про плюх ему говорим один раз за ночь.
+	var bird: bool = _owner_splashes()
+	if first or (bird and _bird_told_day != Game.day_number):
+		if bird:
+			_bird_told_day = Game.day_number
+		_tell_owner(ROB_HINT_BIRD if bird else ROB_HINT, Color(1.0, 0.75, 0.55))
 	queue_redraw()
 	return true
+
+
+## Хозяин сейчас птичка, которой доступен плюх (одиночная игра, Player.bird_splash_mode).
+func _owner_splashes() -> bool:
+	var h: Node2D = _owner_hero()
+	return h != null and h.has_method("bird_splash_mode") and h.bird_splash_mode()
 
 
 ## Тень бросила n рыбок (хост): обратно в копилку, что не влезло — хозяину в кошелёк.

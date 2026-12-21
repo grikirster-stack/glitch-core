@@ -12150,8 +12150,12 @@ msgid "Тень бросила рыбки: %s — снова в копилке."
 msgstr "Bayangan menjatuhkan ikan: %s — kembali ke celengan."
 
 #: scripts/machines/fish_pail.gd
-msgid "Тень таскает рыбки из копилки! Прогони её — импульсом, сиреной или звоном сторожа, — и она их бросит."
-msgstr "Bayangan mencuri ikan dari celengan! Usir dia dengan denyut, sirene, atau lonceng penjaga — dan ia menjatuhkannya."
+msgid "Тень таскает рыбки из копилки! Прогони её — импульсом, сиреной, взрывом или звоном сторожа, — и она их бросит."
+msgstr "Bayangan mencuri ikan dari celengan! Usir dia dengan denyut, sirene, ledakan, atau lonceng penjaga — dan ia menjatuhkannya."
+
+#: scripts/machines/fish_pail.gd
+msgid "Тень таскает рыбки из копилки! Плюхни на неё сверху — и она их бросит."
+msgstr "Bayangan mencuri ikan dari celengan! Ciprati dia dari atas — dan ia menjatuhkannya."
 
 #: scripts/machines/fish_pail.gd
 msgid "Чтобы вырастить копилку, вложи в неё ещё одну: копилка в лапе и E."
