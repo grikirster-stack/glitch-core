@@ -284,7 +284,14 @@ func reconnect(hero) -> void:
 	_absent.erase(id)
 	_cancel_raids(id)
 	_yards[id]["nick"] = String(hero.nick).left(16)
-	_tell_raid(hero, _yards[id])
+	# Строки — в порядке событий. Вражда идёт — её начал налёт, а мир был со старым соперником:
+	# сначала о мире. Вражды нет — налёт её начал, мир закончил: сначала о налёте.
+	if int(_yards[id]["phase"]) >= Phase.READY:
+		_tell_peace(hero, _yards[id])
+		_tell_raid(hero, _yards[id])
+	else:
+		_tell_raid(hero, _yards[id])
+		_tell_peace(hero, _yards[id])
 	_tell_trap(hero, _yards[id])
 	_dirty = true
 	publish()
@@ -324,7 +331,10 @@ func depart(hero) -> void:
 	if not _members.has(uid):
 		return
 	var id: int = _members[uid]
-	_end_pair(_yards[id], Result.PEACE)
+	var y: Dictionary = _yards[id]
+	_tell_parted(y, true)
+	# Вражды ещё не было (вызов без ответа) — у второго не остаётся «Мир · победы 0–0».
+	_end_pair(y, Result.PEACE if int(y["phase"]) >= Phase.READY else Result.NONE)
 	_absent.erase(id)
 	_cancel_raids(id)
 	_yards.erase(id)
@@ -367,6 +377,61 @@ func _end_pair(y: Dictionary, result: int) -> void:
 
 static func _opposite(result: int) -> int:
 	return Result.LOST if result == Result.WON else Result.WON if result == Result.LOST else result
+
+
+## Пару закрыл другой игрок (ADR-034, «Вражда и мир»): второму — строка в ленте. У остальных
+## событий вражды она есть (вызов, «принят», начало, раунд, итог, налёт), а тут не было: после
+## «Помириться» или выхода соперника вражда у второго просто пропадала, в журнале оставалось
+## «Мир · победы 1–0» без имени; после «Отклонить» и «Отменить» молча исчезало «Ждём ответ до
+## рассвета». Вызывать до _end_pair: пара ещё цела. left — соперник вышел из ярмарки. Второго
+## нет в сети — о конце вражды он узнает, когда вернётся (_tell_peace); о вызове — не пишем.
+func _tell_parted(y: Dictionary, left: bool) -> void:
+	var target: int = y["target"]
+	if target <= MERCHANT or not _yards.has(target) or int(_yards[target]["target"]) != int(y["id"]):
+		return
+	var nick: String = String(y["nick"]).left(16)
+	if int(y["phase"]) >= Phase.READY:
+		if _absent.has(target):
+			_yards[target]["peace_news"] = nick
+			_yards[target]["peace_left"] = left
+		else:
+			_notify(target, _parted_line(nick, left))
+	elif _absent.has(target):
+		return
+	elif int(y["phase"]) == Phase.SENT:   # звал сам — значит, отменил
+		_notify(target, Tr.pack("Вызов отменён · %s.", [nick]))
+	else:
+		_notify(target, Tr.pack("Вызов отклонён · %s.", [nick]))
+
+
+func _parted_line(nick: String, left: bool) -> String:
+	if left:
+		return Tr.pack("Вражда окончена · %s больше не на ярмарке. Флажок никому.", [nick])
+	return Tr.pack("Вражда окончена миром · %s. Флажок никому.", [nick])
+
+
+## Вражду закончил соперник, пока хозяина не было: вернулся — строка в ленте, один раз (как
+## _tell_raid). Отметка peace_news (ник соперника) и peace_left — в книге двора, в файле мира.
+func _tell_peace(hero, y: Dictionary) -> void:
+	var nick: String = String(y.get("peace_news", ""))
+	if nick == "":
+		return
+	hero.tell(_parted_line(nick, bool(y.get("peace_left", false))), NOTE_COLOR)
+	y.erase("peace_news")
+	y.erase("peace_left")
+
+
+## Вызов игроку остался без ответа до рассвета: тому, кто звал, — строка.
+func _tell_unanswered(y: Dictionary) -> void:
+	var target: int = y["target"]
+	if target <= MERCHANT or not _yards.has(target):
+		return
+	var other: Dictionary = _yards[target]
+	var caller: Dictionary = y if int(y["phase"]) == Phase.SENT else other
+	var asked: Dictionary = other if int(y["phase"]) == Phase.SENT else y
+	if int(caller["phase"]) != Phase.SENT or int(caller["target"]) != int(asked["id"]):
+		return
+	_notify(caller["id"], Tr.pack("Вызов остался без ответа · %s.", [String(asked["nick"]).left(16)]))
 
 
 static func _offer(y: Dictionary, target: int, phase: int) -> void:
@@ -478,6 +543,7 @@ func command(hero, act: int, target: int = 0) -> Dictionary:
 				if phase == Phase.FREE or int(y["target"]) != target:
 					return denied
 				_cancel_raids(id)
+				_tell_parted(y, false)
 				_end_pair(y, Result.PEACE if phase >= Phase.READY else Result.NONE)
 			_:
 				return denied
@@ -799,6 +865,7 @@ func dawn(day: int, skipped: bool = false) -> void:
 			continue
 		match int(y["phase"]):
 			Phase.SENT, Phase.OFFER:
+				_tell_unanswered(y)
 				_end_pair(y, Result.NONE)
 			Phase.READY:
 				y["phase"] = Phase.PLAY
@@ -959,6 +1026,8 @@ func view(hero) -> Dictionary:
 	var me: Dictionary = _yards[id].duplicate(true)
 	me.erase("raid_news")   # отметка хоста (_tell_raid): клиенту не нужна
 	me.erase("trap_news")
+	me.erase("peace_news")   # отметки хоста (_tell_peace)
+	me.erase("peace_left")
 	me["traded"] = _traded.has(uid)
 	me["invited"] = _invited.has(uid)
 	# Только в личной таблице. Ни ожидающая оплата, ни рейс в пути не меняют книгу двора.
@@ -1138,6 +1207,10 @@ static func _valid(y: Variant) -> bool:
 	# Ловушка (_spring): кого и когда спугнула — необязательные поля.
 	if not y.get("trapped", "") is String or y.get("trapped", "").length() > 16 or not y.get("trap_day", 0) is int \
 			or not y.get("trap_news", false) is bool:
+		return false
+	# Вражду закончил соперник, пока хозяина не было (_tell_parted): необязательные поля.
+	if not y.get("peace_news", "") is String or y.get("peace_news", "").length() > 16 \
+			or not y.get("peace_left", false) is bool:
 		return false
 	# Сосед вызывает сам (_bot_calls): необязательные поля, в старых файлах их нет.
 	var beat: Variant = y.get("beat", 0)

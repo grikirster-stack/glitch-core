@@ -24652,6 +24652,26 @@ msgid "Вражда началась · %s. Первый раунд — сего
 msgstr "Düello başladı · %s. İlk tur bugünkü vardiya: puanlar şafakta karşılaştırılır."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Вызов отменён · %s."
+msgstr "Meydan okuma geri çekildi · %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов отклонён · %s."
+msgstr "Meydan okuma reddedildi · %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда окончена · %s больше не на ярмарке. Флажок никому."
+msgstr "Düello bitti · %s artık panayırda değil. Kimse bayrak almadı."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда окончена миром · %s. Флажок никому."
+msgstr "Düello barışla bitti · %s. Kimse bayrak almadı."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов остался без ответа · %s."
+msgstr "Meydan okuma yanıtsız kaldı · %s."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
 msgstr "Panayır değişti. Defteri kontrol et."
 

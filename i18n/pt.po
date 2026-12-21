@@ -24652,6 +24652,26 @@ msgid "Вражда началась · %s. Первый раунд — сего
 msgstr "O duelo começou · %s. A primeira rodada é o turno de hoje: comparamos os pontos ao amanhecer."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Вызов отменён · %s."
+msgstr "Desafio cancelado · %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов отклонён · %s."
+msgstr "Desafio recusado · %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда окончена · %s больше не на ярмарке. Флажок никому."
+msgstr "O duelo acabou · %s não está mais na feira. Ninguém leva a bandeira."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда окончена миром · %s. Флажок никому."
+msgstr "O duelo terminou em paz · %s. Ninguém leva a bandeira."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов остался без ответа · %s."
+msgstr "Desafio sem resposta · %s."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
 msgstr "A feira mudou. Confira o diário."
 
