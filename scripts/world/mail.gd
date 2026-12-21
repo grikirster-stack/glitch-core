@@ -104,6 +104,10 @@ const BARTER_SHARE: float = 0.5
 ## Обмен: с какой точностью излишек набирает цену своей части рыбок. Целым числом вещей точнее
 ## не набрать — этим излишком не платят: заводной котик за рыбку стоил бы вдвое дороже почты.
 const BARTER_SLACK: float = 0.25
+## Письмо края о зелье (#908): раньше за четыре мышиных зелья Грибной лес отвечал «Из твоей
+## посылки вышел мостик через ручей». Одно на все края и зелья: край пишет о превращениях.
+# i18n: таблица
+const POTION_LETTER: String = "Зелье попробовали всем двором: котята до рассвета играли в превращения. Спасибо!"
 ## Письма из мира созвездия: «{keeper}» — имя его соседа. Род имени неизвестен — без «он».
 # i18n: таблица
 const WORLD_LETTERS: Array = ["{keeper}: спасибо! Посылка уже в деле.", "{keeper} передаёт привет: всё пригодилось.",
@@ -112,10 +116,11 @@ const WORLD_LETTERS: Array = ["{keeper}: спасибо! Посылка уже �
 
 ## waiting и barter_waiting — заработанные рыбки, ещё не поместившиеся в ящике.
 ## potion — в какой день на доске был последний заказ зелья края (−1 — не было).
+## brewed — ракета в пути везёт зелье тому краю, от которого придёт письмо (POTION_LETTER).
 static func fresh() -> Dictionary:
 	return {"day": -1, "orders": [], "away": false, "due": 0, "from": [], "till": 0,
 			"waiting": 0, "barter_waiting": 0, "demand": {}, "trust": {},
-			"cell": Vector2i(-1, -1), "sent": 0, "inbox": [], "news": [], "potion": -1}
+			"cell": Vector2i(-1, -1), "sent": 0, "inbox": [], "news": [], "potion": -1, "brewed": false}
 
 
 ## Почтовое состояние игрока uid (внутри его хозяйства).
@@ -139,6 +144,7 @@ static func clean(v) -> Dictionary:
 	out["barter_waiting"] = maxi(0, int(v.get("barter_waiting", 0)))
 	out["sent"] = maxi(0, int(v.get("sent", 0)))
 	out["potion"] = maxi(-1, int(v.get("potion", -1)))
+	out["brewed"] = v.get("brewed", false) is bool and bool(v.get("brewed", false))
 	if v.get("cell") is Vector2i:
 		out["cell"] = v["cell"]
 	if v.get("orders") is Array:
@@ -645,9 +651,14 @@ static func dawn(uid: int, day: int, chests) -> Dictionary:
 			var nth: int = int((st["trust"] as Dictionary).get(b, 1)) - 1
 			res["letter"] = world_letter(world_id(b), nth) if is_world(b) else letter(b, nth)
 			res["letter_word"] = world_letter_word(world_id(b), nth) if is_world(b) else Tr.word(letter(b, nth))
+			# Этому краю ракета возила зелье — письмо о нём, а не очередное по кругу.
+			if bool(st.get("brewed", false)) and not is_world(b):
+				res["letter"] = POTION_LETTER
+				res["letter_word"] = Tr.word(POTION_LETTER)
 		st["away"] = false
 		st["due"] = 0
 		st["from"] = []
+		st["brewed"] = false
 	settle_till(uid, st)
 	res["waiting"] = st["waiting"]
 
@@ -676,6 +687,9 @@ static func dawn(uid: int, day: int, chests) -> Dictionary:
 				st["trust"][String(o[0])] = had + 1
 				if had == 0 and GOODS.has(String(o[0])) and not (res["new"] as Array).has(String(o[0])):
 					(res["new"] as Array).append(String(o[0]))
+				# Письмо придёт от первого края рейса: помним, зелье ли он просил.
+				if (st["from"] as Array).is_empty():
+					st["brewed"] = is_potion_order(o)
 				(st["from"] as Array).append(String(o[0]))
 				(res["sent"] as Array).append(o)
 			_take(list, IDs.I.COAL, Balance.MAIL_FUEL, res["chests"])

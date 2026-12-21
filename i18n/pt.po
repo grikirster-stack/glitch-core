@@ -24264,6 +24264,10 @@ msgid "Твоя посылка уже на месте — прилетай по�
 msgstr "O seu pacote já chegou — venha voando ver!"
 
 #: scripts/world/mail.gd
+msgid "Зелье попробовали всем двором: котята до рассвета играли в превращения. Спасибо!"
+msgstr "Todo mundo provou sua poção: os gatinhos brincaram de se transformar até o amanhecer. Obrigado!"
+
+#: scripts/world/mail.gd
 msgid "Теперь видно лаву из окна и не жарко."
 msgstr "Agora dá para ver a lava da janela, e não faz calor."
 
@@ -24611,6 +24615,10 @@ msgstr "Uma armadilha! A explosão interrompeu o saque. Esta fazenda fica fechad
 #: scripts/world/neighbor_fair.gd
 msgid "Ловушка! Тебя накрыла взрывная волна у чужой копилки. До рассвета этот двор для тебя закрыт."
 msgstr "Uma armadilha! A explosão pegou você perto do cofrinho de outro. Esta fazenda fica fechada para você até o amanhecer."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ловушка! Тебя заметил датчик у чужой копилки, и заряд сработал. До рассвета этот двор для тебя закрыт."
+msgstr "Uma armadilha! Um sensor viu você perto do cofrinho de outro, e a carga explodiu. Esta fazenda fica fechada para você até o amanhecer."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."

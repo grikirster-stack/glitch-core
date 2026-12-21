@@ -1480,13 +1480,14 @@ def main():
             # Самая дорогая порода края, которую берёт взрыв: цена её предмета как сырья.
             rock = max((raw_b[d["tiles"][t]["drop"]] for t in bl["soft_tiles"] if d["tiles"][t]["drop"] in raw_b), default=0.0)
             dyn_ratio[b] = bl["dynamite_drops"] * rock / dyn_price
-            # Находки бомбы: жилы кристалла и обсидиан — сколько положено, остальной край — стекло.
-            # У широкого следа свой лимит; атомное стекло — трофей без цены.
+            # Находки бомбы: жилы кристалла и обсидиан — сколько положено, остальной край — стекло,
+            # но не больше общего предела стекла: Blast.aftermath держит его при любом размере взрыва
+            # (у сетевого круга кольцо шире предела). Атомное стекло — трофей без цены.
             crystal = vals[b].get(d["tiles"]["CRYSTAL_ORE"]["drop"], dig(d["tiles"]["CRYSTAL_ORE"]["hard"]))
             obsidian = vals[b].get(d["tiles"]["OBSIDIAN"]["drop"], dig(d["tiles"]["OBSIDIAN"]["hard"]))
             glass = vals[b].get(d["tiles"]["GLASS"]["drop"], 0.0)
             rest = bl["bomb_ring"] - bl["trophies"] - bl["crystals"] - bl["obsidian"]
-            max_glass = max(0, rest, bl["bomb_wide_glass"])
+            max_glass = min(max(0, rest), bl["bomb_wide_glass"])
             finds = bl["crystals"] * crystal + bl["obsidian"] * obsidian + max_glass * glass
             bomb_ratio[b] = finds / bomb_price
             dig_ratio[b] = (dig_breach + finds) / bomb_price

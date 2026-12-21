@@ -46,6 +46,10 @@ static var last: Dictionary = {}
 static var count: int = 0
 ## Размах последнего пролома по столбцам: столбец → (верхняя строка, нижняя строка).
 static var _spans: Dictionary[int, Vector2i] = {}
+## Столбики породы под клетками под охраной в последнем проломе (_pedestals). Осыпь их не
+## трогает: над пещерной щелью столбик осел бы на клетку, а клетка под охраной осталась бы
+## висеть над ним (сид 31337, куст над пещерой).
+static var _pedestal: Dictionary = {}
 ## Сколько блоков последнего пролома не уместилось в завал и спрессовано о дно.
 static var _pressed: int = 0
 ## Снимок воды и тел на время плана взрыва (_scan_begin). Пустая область — снимка нет.
@@ -58,9 +62,31 @@ static var _scan_bodies: Array[Rect2] = []
 
 # ------------------------------------------------------------------ КРУГ И КОЛЬЦО
 
-## Большой заряд — для своего свободного мира. В сети и главах остаётся старый размер.
+## Большой заряд — для своего свободного мира, средний — для свободной игры на сервере,
+## малый — для глав кампании.
 static func bomb_radius() -> int:
-	return Balance.BOMB_RADIUS if Net.is_online() or Game.mission != null else Balance.BOMB_WIDE_RADIUS
+	if Game.mission != null:
+		return Balance.BOMB_RADIUS
+	return Balance.BOMB_NET_RADIUS if Net.is_online() else Balance.BOMB_WIDE_RADIUS
+
+
+## Ядро пролома, предел оторванных блоков и карманов лавы для волны радиуса r.
+static func rock_core(r: int) -> int:
+	if r == Balance.BOMB_WIDE_RADIUS:
+		return Balance.BOMB_WIDE_ROCK_CORE
+	return Balance.BOMB_NET_ROCK_CORE if r >= Balance.BOMB_NET_RADIUS else mini(r, Balance.BOMB_ROCK_CORE)
+
+
+static func rock_cap(r: int) -> int:
+	if r == Balance.BOMB_WIDE_RADIUS:
+		return Balance.BOMB_WIDE_ROCKFALL
+	return Balance.BOMB_NET_ROCKFALL if r >= Balance.BOMB_NET_RADIUS else Balance.BOMB_ROCKFALL
+
+
+static func lava_cap(r: int) -> int:
+	if r == Balance.BOMB_WIDE_RADIUS:
+		return Balance.BOMB_WIDE_LAVA
+	return Balance.BOMB_NET_LAVA if r >= Balance.BOMB_NET_RADIUS else Balance.BOMB_LAVA
 
 
 static func depth(r: int) -> int:
@@ -450,12 +476,13 @@ static func _tear(center: Vector2i, r: int, guards: Dictionary, changes: Diction
 	var moves: Array[Vector3i] = []
 	_pressed = 0
 	_spans.clear()
+	_pedestal = {}
 	var air: Dictionary = _blast_air(center, r)
 	if air.is_empty():
 		return moves
 	var wide: bool = r == Balance.BOMB_WIDE_RADIUS
-	var core: int = Balance.BOMB_WIDE_ROCK_CORE if wide else mini(r, Balance.BOMB_ROCK_CORE)
-	var cap: int = Balance.BOMB_WIDE_ROCKFALL if wide else Balance.BOMB_ROCKFALL
+	var core: int = rock_core(r)
+	var cap: int = rock_cap(r)
 	var slots: Array[Array] = _rock_banks(center, core, air, guards)
 	# В узкой пещере уменьшаем само ядро, а не обрезаем круг двумя вертикальными стенами.
 	# Малому заряду ядро не уменьшаем: его круг и так уже ширины волны.
@@ -474,6 +501,8 @@ static func _tear(center: Vector2i, r: int, guards: Dictionary, changes: Diction
 	var w: int = World.W
 	var h: int = World.H
 	var ry: int = depth(r)
+	var pedestal: Dictionary = _pedestals(center, core, ry, guards)
+	_pedestal = pedestal
 	var hollow: Dictionary = {}
 	var pressed: Array[Vector2i] = []
 	for rank in range(limit + 1):
@@ -511,11 +540,37 @@ static func _tear(center: Vector2i, r: int, guards: Dictionary, changes: Diction
 				if material == IDs.T.AIR:
 					if not _dry(at) or World.machines.has(at):
 						continue
-				elif not MELTABLE.has(material) or not breaks(at, guards) or World.machines.has(at) or not _dry_edge(at):
+				elif not MELTABLE.has(material) or pedestal.has(at) or not breaks(at, guards) or World.machines.has(at) \
+						or not _dry_edge(at):
 					continue
 				bands[maxi(rank, cost)].append(at)
 	_settle(center, pressed, hollow, guards, changes, moves)
 	return moves
+
+
+## Под клеткой под охраной (земля под растением, опора постройки, могилка) пролом оставляет
+## столбик породы до своего дна. Сама клетка не двигается: растение узнают по ней сохранение
+## и сеть. Без столбика она повисала в небе над воронкой вместе с кустом или сундуком.
+## Столбик в одну клетку, с третьей строки вниз — в три. Под водой и лавой остаётся вся порода.
+static func _pedestals(center: Vector2i, core: int, ry: int, guards: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for g: Vector2i in guards:
+		if absi(g.x - center.x) > core + 3 or absi(g.y - center.y) > ry or not World.is_solid_cell(g):
+			continue
+		for k in range(1, center.y + ry - g.y + 1):
+			var half: int = 0 if k < 3 else 1
+			for dx in range(-half, half + 1):
+				out[Vector2i(g.x + dx, g.y + k)] = true
+	# Под водой и лавой порода тоже остаётся до дна пролома. Кромку у жидкости взрыв и так
+	# не трогает, но ниже неё вырывал: пруд оставался на корке в одну клетку над воронкой
+	# (сид 12345). Снимок жидкости есть только в плане взрыва (_scan_begin).
+	var floor_row: int = center.y + ry
+	for wet: Vector2i in _scan_wet:
+		if absi(wet.x - center.x) > core + 3 or wet.y >= floor_row:
+			continue
+		for y in range(wet.y + 1, floor_row + 1):
+			out[Vector2i(wet.x, y)] = true
+	return out
 
 
 ## После отрыва: спрессовать то, чему нет места в завале, обрушить то, что осталось висеть,
@@ -534,7 +589,8 @@ static func _settle(center: Vector2i, pressed: Array[Vector2i], hollow: Dictiona
 ## Над проломом ничего не висит: блоки, которые после взрыва не связаны с остальной землёй
 ## (жилы, крепкая порода, которые волна обошла), осыпаются на дно своего столбца. Козырёк,
 ## который держится за склон, остаётся. То, что под охраной (опоры построек, земля под
-## растениями и могилками), и крепкие блоки построек не двигаются, даже если повисли.
+## растениями и могилками), столбики под ним и крепкие блоки построек не двигаются, даже
+## если повисли.
 ## Сколько блоков упало.
 static func _collapse(guards: Dictionary, changes: Dictionary[Vector2i, int]) -> int:
 	if _spans.is_empty():
@@ -579,7 +635,7 @@ static func _collapse(guards: Dictionary, changes: Dictionary[Vector2i, int]) ->
 				continue
 			var to := Vector2i(x, rest)
 			if rest > y and DB.tile_solid(tid) and (soft_tile(tid) or LOOSE_HARD.has(tid)) \
-					and not held.has(c) and not guards.has(c) and not World.machines.has(c) \
+					and not held.has(c) and not guards.has(c) and not _pedestal.has(c) and not World.machines.has(c) \
 					and (Game.creative or not World.is_protected(c)) and _landing_open(to, guards):
 				changes[c] = IDs.T.AIR
 				changes[to] = tid
@@ -638,7 +694,7 @@ static func _blast_tile(c: Vector2i, changes: Dictionary[Vector2i, int]) -> int:
 ## Несколько настоящих клеток лавы из оставшейся породы — только в сухой выемке,
 ## где снизу и с боков есть стенки. Не разливаем лаву по всей площади волны.
 static func _melt_pockets(center: Vector2i, r: int, guards: Dictionary, moves: Array[Vector3i], changes: Dictionary[Vector2i, int]) -> int:
-	var limit: int = Balance.BOMB_WIDE_LAVA if r == Balance.BOMB_WIDE_RADIUS else Balance.BOMB_LAVA
+	var limit: int = lava_cap(r)
 	var heroes: Array[int] = _hero_columns(center, r)
 	var candidates: Array[Vector2i] = []
 	for move: Vector3i in moves:
@@ -667,9 +723,10 @@ static func _melt_pockets(center: Vector2i, r: int, guards: Dictionary, moves: A
 ## и клиент, когда клетки дошли, получают один и тот же срез — протокол для этого не нужен.
 ##  * Столбец открыт, если под самым рельефом пусто (клочок на самой кромке не в счёт).
 ##  * Срез идёт вниз, пока пусто и сухо; одинокий блок, висящий над пустотой, небо не закрывает.
-##  * Узкая шахта — не воронка: срезаются только полосы от SKY_RUN открытых столбцов подряд.
+##  * Узкая шахта — не воронка: срезаются только полосы от SKY_RUN открытых столбцов (разрыв в
+##    один столбец полосу не рвёт).
 static func open_sky(center: Vector2i, r: int) -> Dictionary[int, int]:
-	var half: int = (Balance.BOMB_WIDE_ROCK_CORE if r == Balance.BOMB_WIDE_RADIUS else mini(r, Balance.BOMB_ROCK_CORE)) + 2
+	var half: int = rock_core(r) + 2
 	var floor_row: int = mini(center.y + half + 4, World.H - 2)
 	var found: Dictionary[int, int] = {}
 	for x in range(maxi(center.x - half, 0), mini(center.x + half, World.W - 1) + 1):
@@ -687,17 +744,19 @@ static func open_sky(center: Vector2i, r: int) -> Dictionary[int, int]:
 			y += 1
 		if last > top:
 			found[x] = last
+	# Полоса открытых столбцов терпит разрыв в один столбец: столбик под растением посреди
+	# воронки не делает её двумя «шахтами».
 	var rows: Dictionary[int, int] = {}
 	for x: int in found:
 		var run: int = 1
-		var left: int = x - 1
-		while found.has(left):
+		var left: int = x
+		while found.has(left - 1) or found.has(left - 2):
+			left -= 1 if found.has(left - 1) else 2
 			run += 1
-			left -= 1
-		var right: int = x + 1
-		while found.has(right):
+		var right: int = x
+		while found.has(right + 1) or found.has(right + 2):
+			right += 1 if found.has(right + 1) else 2
 			run += 1
-			right += 1
 		if run >= SKY_RUN:
 			rows[x] = found[x]
 	return rows
@@ -1063,12 +1122,12 @@ static func audit() -> Dictionary:
 		"dynamite_cells": offsets(Balance.DYNAMITE_RADIUS).size(),
 		"dynamite_drops": offsets(Balance.DYNAMITE_RADIUS).size() / Balance.DYNAMITE_DROP_EVERY,
 		"drop_every": Balance.DYNAMITE_DROP_EVERY,
-		"bomb_cells": offsets(Balance.BOMB_RADIUS).size(),
-		"bomb_ring": ring(Vector2i.ZERO, Balance.BOMB_RADIUS).size(),
+		"bomb_cells": offsets(Balance.BOMB_NET_RADIUS).size(),
+		"bomb_ring": ring(Vector2i.ZERO, Balance.BOMB_NET_RADIUS).size(),
 		"bomb_wide_cells": offsets(Balance.BOMB_WIDE_RADIUS).size(),
 		"bomb_wide_width": Balance.BOMB_WIDE_RADIUS * 2 + 1,
 		"bomb_wide_glass": Balance.BOMB_WIDE_GLASS,
-		"bomb_rockfall": Balance.BOMB_ROCKFALL,
+		"bomb_rockfall": Balance.BOMB_NET_ROCKFALL,
 		"bomb_wide_rockfall": Balance.BOMB_WIDE_ROCKFALL,
 		"bomb_press": Balance.BOMB_PRESS,
 		"trophies": Balance.BOMB_TROPHIES,

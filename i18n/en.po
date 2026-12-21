@@ -24264,6 +24264,10 @@ msgid "Твоя посылка уже на месте — прилетай по�
 msgstr "Your parcel is already in place — fly over and see!"
 
 #: scripts/world/mail.gd
+msgid "Зелье попробовали всем двором: котята до рассвета играли в превращения. Спасибо!"
+msgstr "Everyone tried your potion: the kittens played at transformations until dawn. Thank you!"
+
+#: scripts/world/mail.gd
 msgid "Теперь видно лаву из окна и не жарко."
 msgstr "Now we can see the lava from the window, and it's not hot."
 
@@ -24611,6 +24615,10 @@ msgstr "A trap! The blast stopped your raid. This farm is closed to you until da
 #: scripts/world/neighbor_fair.gd
 msgid "Ловушка! Тебя накрыла взрывная волна у чужой копилки. До рассвета этот двор для тебя закрыт."
 msgstr "A trap! A blast caught you by someone else's bank. This farm is closed to you until dawn."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ловушка! Тебя заметил датчик у чужой копилки, и заряд сработал. До рассвета этот двор для тебя закрыт."
+msgstr "A trap! A sensor spotted you by someone else's bank, and the charge went off. This farm is closed to you until dawn."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."

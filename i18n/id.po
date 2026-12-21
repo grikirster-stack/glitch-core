@@ -24241,6 +24241,10 @@ msgid "Твоя посылка уже на месте — прилетай по�
 msgstr "Paketmu sudah terpasang — terbanglah ke sini untuk melihat!"
 
 #: scripts/world/mail.gd
+msgid "Зелье попробовали всем двором: котята до рассвета играли в превращения. Спасибо!"
+msgstr "Semua mencoba ramuanmu: anak-anak kucing bermain berubah wujud sampai fajar. Terima kasih!"
+
+#: scripts/world/mail.gd
 msgid "Теперь видно лаву из окна и не жарко."
 msgstr "Sekarang lava terlihat dari jendela dan tidak panas."
 
@@ -24588,6 +24592,10 @@ msgstr "Jebakan! Ledakan menggagalkan serbuanmu. Kebun ini tertutup bagimu sampa
 #: scripts/world/neighbor_fair.gd
 msgid "Ловушка! Тебя накрыла взрывная волна у чужой копилки. До рассвета этот двор для тебя закрыт."
 msgstr "Jebakan! Ledakan mengenaimu di dekat celengan orang lain. Kebun ini tertutup bagimu sampai fajar."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ловушка! Тебя заметил датчик у чужой копилки, и заряд сработал. До рассвета этот двор для тебя закрыт."
+msgstr "Jebakan! Sensor melihatmu di dekat celengan orang lain, dan peledak meledak. Kebun ini tertutup bagimu sampai fajar."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."

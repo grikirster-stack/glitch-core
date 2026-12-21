@@ -15,7 +15,8 @@ extends ScenarioBase
 ##    доска знает, что товар в хозяйстве есть, и зовёт донести (чужие сундуки и тайники — не в счёт);
 ##  * зелье края (ADR-029 § 20): рецепт мира не найден — зелий не просят; найден — раз в
 ##    MAIL_POTION_EVERY дней первый край дня просит зелья вместо своего товара, строка по E
-##    говорит, что зелье варят в котле; зелья в сундуке — ракета увозит их по цене заказа;
+##    говорит, что зелье варят в котле; зелья в сундуке — ракета увозит их по цене заказа, а
+##    вернувшись, привозит письмо края о зелье, а не очередное по кругу;
 ##  * сохранение и запись сети; подсказки.
 
 var _base: int = 0
@@ -555,11 +556,19 @@ func _potions() -> void:
 			and int(_mail()["trust"].get(land, 0)) == trust0 + 1,
 			"зелий %d, везёт %d, доверие %d" % [chest_count(chest, potion), int(_mail()["due"]),
 			int(_mail()["trust"].get(land, 0))])
+	ok("в пути помнит, что везёт зелье, — и в сохранении", bool(_mail().get("brewed", false))
+			and bool(Mail.clean(_mail().duplicate(true))["brewed"]) and not bool(Mail.clean({"brewed": "x"})["brewed"]))
 	# Следующий заказ зелья — не раньше чем через MAIL_POTION_EVERY дней после прошлого.
 	var days: Array = [_potion_rows(potion).size()]
+	UI.hud.clear_notes()
 	for k in Balance.MAIL_POTION_EVERY - 1:
 		await _dawn()
 		days.append(_potion_rows(potion).size())
+		if k == 0:
+			# Письмо края о зелье (#908): раньше за зелья край отвечал очередным письмом по кругу —
+			# «Из твоей посылки вышел мостик через ручей».
+			ok("ракета вернулась — письмо края о зелье, а не очередное по кругу", note_has(Mail.POTION_LETTER)
+					and not bool(_mail().get("brewed", true)), " | ".join(PackedStringArray(note_texts())))
 	var want: Array = []
 	for k in Balance.MAIL_POTION_EVERY:
 		want.append(1 if k == Balance.MAIL_POTION_EVERY - 1 else 0)

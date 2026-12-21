@@ -6,7 +6,7 @@ extends ScenarioBase
 ##  * подсказка над хотбаром во всех состояниях, «площадка ничья» и «закрыта», чужая площадка;
 ##  * рассвет — одной строкой хозяину: ракета вернулась с рыбками и письмом края, улетела с
 ##    заказами, не улетела без угля; письмо мира созвездия — с именем соседа;
-##  * все письма краёв переведены; по-русски строки прежние, снова по-русски — те же;
+##  * все письма краёв и письмо о зелье переведены; по-русски строки прежние, снова по-русски — те же;
 ##  * герою строки по E идут по частям, и каждая на любом языке влезает в три ряда ленты.
 ## Мир созвездия — «nowhere»: его карточки нет ни в какой папке, имя и сосед не из чужого прогона.
 
@@ -59,7 +59,7 @@ func run() -> void:
 			and dawn.ends_with("The rocket didn't take off: launch needs %d coal in the chest by the pad." % Balance.MAIL_FUEL))
 	ok("письмо мира созвездия — с именем соседа: «%s»" % _first(en, "world_letter"),
 			_first(en, "world_letter") == "Letter from the world “nowhere”: “The neighbor: thank you! The parcel is already in use.”")
-	ok("письма краёв переведены: %d" % letters.size(), letters.size() == Mail.LETTERS.size() * 4
+	ok("письма краёв и письмо о зелье переведены: %d" % letters.size(), letters.size() == Mail.LETTERS.size() * 4 + 1
 			and not has_cyrillic("".join(letters)), " | ".join(letters.slice(0, 3)))
 	ok("снова по-русски — те же строки", back == ru, "%d → %d строк" % [ru.size(), back.size()])
 	_feed_fit()
@@ -152,12 +152,13 @@ func _texts() -> Array:
 	return out
 
 
-## Все письма краёв на языке игры.
+## Все письма краёв и письмо о зелье на языке игры.
 func _letters() -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
 	for b in Mail.LETTERS:
 		for i in (Mail.LETTERS[b] as Array).size():
 			out.append(Tr.shown(Tr.word(Mail.letter(String(b), i))))
+	out.append(Tr.shown(Tr.word(Mail.POTION_LETTER)))
 	return out
 
 

@@ -24264,6 +24264,10 @@ msgid "Твоя посылка уже на месте — прилетай по�
 msgstr "Paketin yerine yerleşti bile — gel de gör!"
 
 #: scripts/world/mail.gd
+msgid "Зелье попробовали всем двором: котята до рассвета играли в превращения. Спасибо!"
+msgstr "İksirini herkes denedi: yavru kediler şafağa kadar dönüşüm oyunu oynadı. Teşekkürler!"
+
+#: scripts/world/mail.gd
 msgid "Теперь видно лаву из окна и не жарко."
 msgstr "Artık pencereden lav görünüyor ve sıcak değil."
 
@@ -24611,6 +24615,10 @@ msgstr "Tuzak! Patlama baskını bozdu. Bu çiftlik şafağa kadar sana kapalı.
 #: scripts/world/neighbor_fair.gd
 msgid "Ловушка! Тебя накрыла взрывная волна у чужой копилки. До рассвета этот двор для тебя закрыт."
 msgstr "Tuzak! Patlama seni başkasının kumbarasının yanında yakaladı. Bu çiftlik şafağa kadar sana kapalı."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ловушка! Тебя заметил датчик у чужой копилки, и заряд сработал. До рассвета этот двор для тебя закрыт."
+msgstr "Tuzak! Bir sensör seni başkasının kumbarasının yanında gördü ve patlayıcı patladı. Bu çiftlik şafağa kadar sana kapalı."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."
