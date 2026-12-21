@@ -508,6 +508,10 @@ static func _fair_round_hint(me: Dictionary, rival: Dictionary, focus: Array,
 		draw_enough = int(me["wins"]) > int(me["losses"])
 		if draw_enough:
 			rows.append(_info(Tr.s("Решающая смена: ничьей хватит для победы во вражде.")))
+		elif int(me["wins"]) < int(me["losses"]) and me.get("sum") is Array and Fair.BY_SUM:
+			# Победы сравняются — вражду решит сумма очков (NeighborFair.by_sum_wins).
+			rows.append(_info(Tr.s("Решающая смена: победа в раунде сравняет победы, а вражду решит сумма очков — сейчас %d–%d.")
+					% [int(me["sum"][0]), int(me["sum"][1])]))
 		elif int(me["wins"]) < int(me["losses"]):
 			rows.append(_info(Tr.s("Решающая смена: победа в раунде даст ничью во вражде.")))
 		else:
@@ -780,6 +784,10 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 			rows.append(_info(Tr.s("Вражда · %s · раунд начнётся на рассвете") % rival))
 		else:
 			rows.append(_info(Tr.s("Вражда · %s · победы %d–%d · сыграно %d/3") % [rival, me["wins"], me["losses"], me["rounds"]]))
+			# Победы равны — при последнем раунде вражду решит сумма очков (NeighborFair.by_sum_wins).
+			if int(me["wins"]) == int(me["losses"]) and int(me["rounds"]) > 0 and me.get("sum") is Array and Fair.BY_SUM:
+				rows.append(_info(Tr.s("При равных победах вражду решит сумма очков: сейчас %d–%d.")
+						% [int(me["sum"][0]), int(me["sum"][1])]))
 			rows.append_array(round_hint)
 		if phase >= Fair.Phase.READY and me.get("drill", false):
 			rows.append(_info(Tr.s("Это тренировка: соперник намного слабее, флажка за неё нет.")))
@@ -797,7 +805,12 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 		# «Мир» — итог вражды: без контекста строка общая со вкладкой журнала «Мир», и после «Помириться»
 		# журнал писал «World · wins 1–0», «Mundo · …», «Dunia · …».
 		var results := ["", Tr.s("Победа"), Tr.s("Поражение"), Tr.s("Ничья"), Tr.s("Мир", "fair_result")]
-		rows.append(_info(Tr.s("%s · победы %d–%d") % [results[me["result"]], me["wins"], me["losses"]]))
+		var result: int = me["result"]
+		if result in [Fair.Result.WON, Fair.Result.LOST] and int(me["wins"]) == int(me["losses"]) and me.get("sum") is Array:
+			rows.append(_info(Tr.s("%s · победы %d–%d · сумма очков %d–%d") % [results[result], me["wins"], me["losses"],
+					int(me["sum"][0]), int(me["sum"][1])]))
+		else:
+			rows.append(_info(Tr.s("%s · победы %d–%d") % [results[result], me["wins"], me["losses"]]))
 	rows.append_array(_fair_focus_rows(me, opponent, focus, pad))
 	if int(me["focus"]) == 0 and int(cash[0]) < Fair.INCOME_CAP \
 			and (round_hint.is_empty() or int(opponent.get("count", 0)) == 0):
