@@ -62,6 +62,7 @@ func run() -> void:
 	await _not_on_head()
 	await _not_mine()
 	await _talk()
+	_bubble_edge()
 	await _replies()
 	await _patch(src)
 	await _saving()
@@ -242,6 +243,19 @@ func _gather() -> void:
 			and KeeperRules.phrases(WorldPack.keeper(), "wait").has(_post.say_text) and World.get_tile_v(c) == IDs.T.AIR
 			and _post.keeper_world_pos().distance_to(_post.global_position) < 24.0 and _post.status_line().contains("добыть их негде"),
 			"«%s»" % _post.say_text)
+	# Ждёт блоков и встречает героя: после «Привет» — и о деле, когда облачко погаснет (#908). Раньше
+	# следующая фраза о нужде была только через WAIT_SAY_EVERY, и при встрече он о ней молчал.
+	_stand(-9)
+	_post._greeted.clear()
+	_post._chat_until = 0.0
+	_post.say_t = 0.0
+	var hi: bool = await wait_until(func() -> bool:
+		return _post.say_case == WorldPack.KEEPER_CASES.find("hello") and _post.say_t > 0.0, 4.0)
+	var then_wait: bool = await wait_until(func() -> bool:
+		return _post.say_case == WorldPack.KEEPER_CASES.find("wait") and _post.say_t > 0.0, KeeperPost.SAY_TIME + 4.0)
+	ok("ждёт блоков, а к нему подошли: сначала «Привет», потом — что ждёт блоков в сундук", hi and then_wait
+			and KeeperRules.phrases(WorldPack.keeper(), "wait").has(_post.say_text) and _post.state == KeeperPost.St.WAIT,
+			"привет %s, о деле %s: «%s»" % [hi, then_wait, _post.say_text])
 	await wait(6.0)
 	var still: bool = World.get_tile_v(c) == IDs.T.AIR and _chest_count(IDs.I.RUBBER) == 0
 	_post.chest().receive_item(IDs.I.RUBBER, 3)
@@ -370,6 +384,33 @@ func _chat_notes() -> int:
 		if String(note.get("text", "")).begins_with("Попрыгун: "):
 			n += 1
 	return n
+
+
+## Облачко у края экрана (#908): говорящий у края кадра — плашка сдвигается внутрь, хвостик
+## остаётся под ней; посреди экрана облачко на месте.
+func _bubble_edge() -> void:
+	var probe := Node2D.new()
+	scene.add_child(probe)
+	var view: Rect2 = probe.get_viewport_rect()
+	var to_world: Transform2D = probe.get_viewport().get_canvas_transform().affine_inverse()
+	var lines: PackedStringArray = SpeechBubble.wrap("Положишь блоков в мой сундук — починю.", KeeperPost.SAY_COLS)
+	var r: Rect2 = SpeechBubble.rect(lines, -20.0)
+	var room: float = r.size.x * 0.5 - 4.0
+	probe.global_position = to_world * Vector2(view.position.x + 30.0, view.get_center().y)
+	var left: float = SpeechBubble.screen_shift(probe, r)
+	var left_edge: float = (probe.get_global_transform_with_canvas() * (r.position + Vector2(left, 0.0))).x
+	probe.global_position = to_world * view.get_center()
+	var mid: float = SpeechBubble.screen_shift(probe, r)
+	probe.global_position = to_world * Vector2(view.end.x - 30.0, view.get_center().y)
+	var right: float = SpeechBubble.screen_shift(probe, r)
+	var right_edge: float = (probe.get_global_transform_with_canvas() * (r.end + Vector2(right, 0.0))).x
+	probe.global_position = to_world * Vector2(view.position.x + 1.0, view.get_center().y)
+	var corner: float = SpeechBubble.screen_shift(probe, r)
+	probe.queue_free()
+	ok("облачко у края экрана сдвинуто внутрь кадра, посреди экрана — на месте, хвостик всегда под плашкой",
+			left > 0.0 and left_edge >= view.position.x + SpeechBubble.SCREEN_EDGE - 0.5 and mid == 0.0
+			and right < 0.0 and right_edge <= view.end.x - SpeechBubble.SCREEN_EDGE + 0.5 and corner <= room + 0.01,
+			"сдвиг %.1f / %.1f / %.1f, у самого края %.1f из %.1f" % [left, mid, right, corner, room])
 
 
 func _talk() -> void:

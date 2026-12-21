@@ -15,7 +15,8 @@ extends ScenarioBase
 ##  * сундук — для запаса соседа: что герой положил, а соседу не пригодится (цветы), сосед через
 ##    двадцать секунд выставляет у таблички — вещь ждёт героя там, ему об этом сказано; нужное
 ##    соседу (стекло) остаётся в сундуке и числится за героем;
-##  * что сосед пустил в дело — уже не твоё: положил три резины, две ушли на батут — вернётся одна;
+##  * что сосед пустил в дело — уже не твоё: положил три резины, две ушли на батут — вернётся одна,
+##    и герою сказано, что сосед пустил в дело его резину;
 ##  * блок героя на постройке соседа: сосед снял его и унёс в сундук — блок числится за героем,
 ##    герою сказано; сосед его бережёт: камень на починку копает сам, а этот не трогает; блок,
 ##    которым сосед не строит (доски), он кладёт у таблички — тот ждёт героя там;
@@ -298,14 +299,24 @@ func _used() -> void:
 	ok("три резины героя — в сундуке и числятся за ним", _post.mine_of(player) == {IDs.I.RUBBER: 3}, str(_post.mine_of(player)))
 	var pad: Vector2i = _rect(1).position
 	var holes: Array = [pad + Vector2i(2, 1), pad + Vector2i(3, 1)]
+	UI.hud.clear_notes()
 	for c in holes:
 		World.set_tile(c.x, c.y, IDs.T.AIR)
+	# Строку о деле сосед говорит, когда берёт резину из сундука, — ловим её, пока он ходит.
+	var told: Array = []
 	var fixed: bool = await wait_until(func() -> bool:
+		for s in note_texts():
+			if String(s).contains("пустил в дело твоё") and not told.has(String(s)):
+				told.append(String(s))
 		return World.get_tile_v(holes[0]) == IDs.T.RUBBER and World.get_tile_v(holes[1]) == IDs.T.RUBBER, WAIT)
 	var home: bool = await wait_until(_calm, WAIT)
 	ok("батут пробит в двух местах: сосед пустил две резины в дело — за героем осталась одна", fixed and home
 			and chest_count(_box, IDs.I.RUBBER) == 1 and _post.mine_of(player) == {IDs.I.RUBBER: 1},
 			"в сундуке %d, за героем %s" % [chest_count(_box, IDs.I.RUBBER), str(_post.mine_of(player))])
+	# Куда делось положенное, герою сказано сразу, а не только подсказкой кнопки и хроникой (#908).
+	ok("герою сказано, что сосед пустил в дело его резину, и спасибо", not told.is_empty()
+			and String(told[0]).begins_with(_post.keeper_name() + " пустил в дело твоё: " + DB.item_name(IDs.I.RUBBER))
+			and String(told[0]).ends_with("Спасибо за помощь!") and fits_feed(String(told[0])), str(told))
 	await _open()
 	var back: int = panel.take_all()
 	panel.close()
