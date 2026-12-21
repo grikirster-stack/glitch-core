@@ -176,19 +176,13 @@ func run_client(_i: int) -> void:
 	var full: bool = await wait_until(func() -> bool: return pad.till == Balance.MAIL_TILL and not pad.away, WAIT)
 	ok("c0: полный ящик виден в журнале по обычной сетевой записи", full
 			and String(FarmBoard._mail(pad)["rows"][0]["text"]).contains("ящик полон"))
-	var route: bool = await wait_until(func() -> bool:
-		var view: Dictionary = Game.fair.view(player)
-		return view.get("mail_waiting", 0) == 5 and view.get("cash", []) == [0, 0, 0, 0]
-				and _fair_mail_tip(pad_c), WAIT)
+	var route: bool = await wait_until(_fair_mail_state.bind(pad_c, false), WAIT)
 	ok("c0: возврат без начисления дал личный маршрут до почтовой площадки", route)
 	await _press_e()
 	var refill: bool = await wait_until(func() -> bool:
 		return Profile.read_fish() == fish0 + 4 + Balance.MAIL_TILL and pad.till == 5, WAIT)
 	ok("c0: первый сбор освобождает ящик, оставшиеся пять сразу появляются", refill)
-	ok("c0: после выдачи план сменился на текущие очки", await wait_until(func() -> bool:
-		var view: Dictionary = Game.fair.view(player)
-		return not view.has("mail_waiting") and view.get("cash", []) == [0, 0, 5, 0]
-				and not _fair_mail_tip(pad_c), WAIT))
+	ok("c0: после выдачи план сменился на текущие очки", await wait_until(_fair_mail_state.bind(pad_c, true), WAIT))
 	await _press_e()
 	ok("c0: остаток получен один раз", await wait_until(func() -> bool:
 		return Profile.read_fish() == fish0 + 4 + Balance.MAIL_TILL + 5 and pad.till == 0, WAIT))
@@ -197,6 +191,13 @@ func run_client(_i: int) -> void:
 	clear_input()
 	await barrier("done")
 	finish()
+
+
+func _fair_mail_state(cell: Vector2i, collected: bool) -> bool:
+	var view: Dictionary = Game.fair.view(player)
+	if collected:
+		return not view.has("mail_waiting") and view.get("cash", []) == [0, 0, 5, 0] and not _fair_mail_tip(cell)
+	return view.get("mail_waiting", 0) == 5 and view.get("cash", []) == [0, 0, 0, 0] and _fair_mail_tip(cell)
 
 
 func _fair_mail_tip(cell: Vector2i) -> bool:
