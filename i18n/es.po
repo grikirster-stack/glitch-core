@@ -8084,8 +8084,8 @@ msgid "Поставь ворота на землю: им нужна клетка
 msgstr "Pon la portería en el suelo: necesita su bloque y dos vacíos encima. Un lado está abierto"
 
 #: scripts/core/item_notes.gd
-msgid "Поставь и нажми E: фитиль горит {bomb_fuse} с. Беги подальше — волна шириной {bomb_width} клеток"
-msgstr "Coloca y pulsa E: la mecha dura {bomb_fuse} s. Aléjate: la onda abarca {bomb_width} casillas"
+msgid "Поставь и нажми E: фитиль горит {bomb_fuse} с. Смотри издали — волна шириной {bomb_width} клеток"
+msgstr "Coloca y pulsa E: la mecha dura {bomb_fuse} s. Mira de lejos: la onda abarca {bomb_width} casillas"
 
 #: scripts/core/item_notes.gd
 msgid "Поставь и нажми E: фитиль горит {dyn_fuse} с. Отбеги — взрыв подбросит, но не ранит"
@@ -11317,8 +11317,8 @@ msgid "Осторожно: волна до %d клеток. Взрыв чере�
 msgstr "Cuidado: onda de hasta %d casillas. Explosión en %d s."
 
 #: scripts/machines/atom_bomb.gd
-msgid "Фитиль горит! Беги подальше: взрыв через %d с."
-msgstr "¡La mecha arde! Corre lejos: explota en %d s."
+msgid "Фитиль горит! Смотри издали: взрыв через %d с."
+msgstr "¡La mecha arde! Mira de lejos: explota en %d s."
 
 #: scripts/machines/beam_blinker.gd
 #: scripts/machines/beam_delay.gd

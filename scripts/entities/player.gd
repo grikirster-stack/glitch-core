@@ -3909,9 +3909,23 @@ func _tick_lava(dt: float) -> void:
 var blast_soft: float = 0.0
 ## Сколько раз героя подбросило взрывом и сколько раз волна уберегла от ушиба (сценарии).
 var blast_tosses: int = 0
+## Сколько раз камера посмотрела на атомный взрыв (сценарии).
+var blast_glances: int = 0
+## Взгляд на взрыв: куда смотрим и сколько секунд уже смотрим (меньше нуля — не смотрим).
+var _glance_at: Vector2 = Vector2.ZERO
+var _glance_t: float = -1.0
 var blast_soft_landings: int = 0
 ## Сколько секунд после толчка герой летит сам: трение и руль назад к взрыву его не гасят.
 const BLAST_FLY: float = 0.3
+## Взгляд на атомный взрыв: секунды подвода, показа и возврата камеры.
+const GLANCE_IN: float = 0.3
+const GLANCE_HOLD: float = 2.6
+const GLANCE_OUT: float = 0.9
+## Камера встаёт на этой доле пути от героя к взрыву, но герой остаётся не дальше
+## GLANCE_EDGE полуэкрана от центра. Взрыв дальше GLANCE_REACH полуэкранов не показываем.
+const GLANCE_SHARE: float = 0.5
+const GLANCE_EDGE: float = 0.7
+const GLANCE_REACH: float = 2.2
 
 
 ## Взрыв в точке at (Blast.wave): герою ближе reach px — мягкая посадка на BLAST_SOFT_TIME с.
@@ -5155,7 +5169,9 @@ func _wall_height(dir: int) -> int:
 ## Короткая трясучка камеры после урона — читается, но не мешает играть. Смещение — две
 ## волны под затухающей силой: случайная точка каждый кадр «зудит», как помехи, а волна
 ## читается как толчок. В режиме «Меньше глитча и мерцания» камера стоит на месте.
+## Под трясучкой — взгляд на атомный взрыв (blast_glance): смещения складываются.
 func _update_shake(dt: float) -> void:
+	var glance: Vector2 = _glance_offset(dt)
 	if camera == null or GlitchFx.calm:   # СЕТЬ (ADR-002): у чужого героя камеры нет
 		_shake = 0.0
 		if camera != null and camera.offset != Vector2.ZERO:
@@ -5166,9 +5182,54 @@ func _update_shake(dt: float) -> void:
 		var k: float = _shake / HIT_SHAKE
 		var t: float = HIT_SHAKE - _shake
 		var wave: Vector2 = Vector2(sin(t * 83.0) + 0.5 * sin(t * 131.0), cos(t * 71.0) + 0.5 * sin(t * 157.0))
-		camera.offset = wave * (SHAKE_PX * k * k / 1.5)
-	elif camera.offset != Vector2.ZERO:
-		camera.offset = Vector2.ZERO
+		camera.offset = glance + wave * (SHAKE_PX * k * k / 1.5)
+	elif camera.offset != glance:
+		camera.offset = glance
+
+
+## Атомный взрыв на этом экране (Blast.on_fx): камера на несколько секунд встаёт между героем
+## и взрывом. Волна отбрасывает героя, камера шла за ним, и на телефоне (экран в 62 клетки)
+## взрыв уезжал под джойстик, а воронка оставалась за кадром (плейтест на раскладке 1600×720).
+## Герой остаётся в кадре, управление не отбирается. Дальше GLANCE_REACH полуэкранов взрыв
+## не показываем: туда камера героя не дотянется. В режиме «Меньше глитча и мерцания»
+## камера не двигается.
+func blast_glance(at: Vector2) -> void:
+	if camera == null or not _net_view() or dead or GlitchFx.calm or indoors():
+		return
+	var half: Vector2 = _view_half()
+	var d: Vector2 = at - global_position
+	if absf(d.x) > half.x * GLANCE_REACH or absf(d.y) > half.y * GLANCE_REACH:
+		return
+	_glance_at = at
+	_glance_t = 0.0
+	blast_glances += 1
+
+
+## Полуразмер того, что видит камера, в px мира.
+func _view_half() -> Vector2:
+	return get_viewport_rect().size * 0.5 / camera.zoom
+
+
+## Смещение камеры для взгляда на взрыв в этом кадре: плавно к точке между героем и взрывом,
+## держим, плавно назад. Точка считается от нынешнего места героя: его несёт волной.
+func _glance_offset(dt: float) -> Vector2:
+	if _glance_t < 0.0:
+		return Vector2.ZERO
+	_glance_t += dt
+	var total: float = GLANCE_IN + GLANCE_HOLD + GLANCE_OUT
+	if camera == null or GlitchFx.calm or dead or _glance_t >= total:
+		_glance_t = -1.0
+		return Vector2.ZERO
+	var k: float = 1.0
+	if _glance_t < GLANCE_IN:
+		k = smoothstep(0.0, GLANCE_IN, _glance_t)
+	elif _glance_t > GLANCE_IN + GLANCE_HOLD:
+		k = 1.0 - smoothstep(GLANCE_IN + GLANCE_HOLD, total, _glance_t)
+	var half: Vector2 = _view_half()
+	var want: Vector2 = (_glance_at - global_position) * GLANCE_SHARE
+	want.x = clampf(want.x, -half.x * GLANCE_EDGE, half.x * GLANCE_EDGE)
+	want.y = clampf(want.y, -half.y * GLANCE_EDGE, half.y * GLANCE_EDGE)
+	return want * k
 
 
 ## Звук шага: фаза шага — каждый переход через PI в walk_anim.

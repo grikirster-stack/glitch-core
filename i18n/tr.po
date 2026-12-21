@@ -8084,8 +8084,8 @@ msgid "Поставь ворота на землю: им нужна клетка
 msgstr "Kaleyi yere koy: bir kare ve üstünde iki boş kare gerek. Bir yanı açıktır"
 
 #: scripts/core/item_notes.gd
-msgid "Поставь и нажми E: фитиль горит {bomb_fuse} с. Беги подальше — волна шириной {bomb_width} клеток"
-msgstr "Yerleştir ve E’ye bas: fitil {bomb_fuse} sn yanar. Uzaklaş — dalga {bomb_width} kare genişliğinde"
+msgid "Поставь и нажми E: фитиль горит {bomb_fuse} с. Смотри издали — волна шириной {bomb_width} клеток"
+msgstr "Yerleştir ve E’ye bas: fitil {bomb_fuse} sn yanar. Uzaktan izle — dalga {bomb_width} kare genişliğinde"
 
 #: scripts/core/item_notes.gd
 msgid "Поставь и нажми E: фитиль горит {dyn_fuse} с. Отбеги — взрыв подбросит, но не ранит"
@@ -11317,8 +11317,8 @@ msgid "Осторожно: волна до %d клеток. Взрыв чере�
 msgstr "Dikkat: dalga en çok %d kare genişliğinde. Patlamaya %d sn."
 
 #: scripts/machines/atom_bomb.gd
-msgid "Фитиль горит! Беги подальше: взрыв через %d с."
-msgstr "Fitil yanıyor! Uzağa kaç: %d sn sonra patlayacak."
+msgid "Фитиль горит! Смотри издали: взрыв через %d с."
+msgstr "Fitil yanıyor! Uzaktan izle: %d sn sonra patlayacak."
 
 #: scripts/machines/beam_blinker.gd
 #: scripts/machines/beam_delay.gd

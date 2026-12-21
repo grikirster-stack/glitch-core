@@ -424,11 +424,28 @@ func _bomb() -> void:
 	# Та же площадка заново, герой — в трёх клетках от бомбы.
 	var hp0: float = player.hp
 	var tosses0: int = player.blast_tosses
+	var glances0: int = player.blast_glances
 	var second: Dictionary = await _bomb_once(c, true)
-	await wait(2.5)
+	# Через секунду трясучка от толчка уже прошла: смещение камеры — это взгляд на взрыв.
+	await wait(1.0)
+	var look: Vector2 = player.camera.offset if player.camera != null else Vector2.ZERO
+	var to_blast: Vector2 = (World.cell_to_world(c) as Vector2) - player.global_position
+	var looked: bool = player.blast_glances == glances0 + 1 and look.length() > 1.0 and look.dot(to_blast) > 0.0
+	await wait(1.5)
 	ok("героя в трёх клетках от бомбы подбросило — здоровье прежнее",
 			bool(second["boom"]) and player.blast_tosses == tosses0 + 1 and player.hp == hp0 and not player.dead,
 			"здоровье %.0f → %.0f, падал %.1f клеток" % [hp0, player.hp, player.last_fall_tiles])
+	await wait(1.8)
+	ok("камера на три секунды показала атомный взрыв и вернулась к герою", looked and player.camera != null
+			and player.camera.offset == Vector2.ZERO, "смещение через секунду %s, к взрыву %s" % [str(look), str(to_blast)])
+	# Камера стоит на месте, когда игрок просил меньше мерцания, и когда взрыв слишком далеко.
+	var calm0: bool = GlitchFx.calm
+	var glances1: int = player.blast_glances
+	GlitchFx.calm = true
+	player.blast_glance(player.global_position + Vector2(64.0, 0.0))
+	GlitchFx.calm = calm0
+	player.blast_glance(player.global_position + Vector2(100000.0, 0.0))
+	ok("в режиме «Меньше глитча и мерцания» и на далёкий взрыв камера не смотрит", player.blast_glances == glances1)
 	# Стекло для копки берём там, где его оставил взрыв. Лаву рядом убираем: проверка про стекло.
 	var glass := Vector2i(-1, -1)
 	for cell: Vector2i in second["area"]:
@@ -783,14 +800,17 @@ func _surface_crater() -> void:
 			var alone: bool = true
 			for offset: Vector2i in Blast.ADJACENT:
 				alone = alone and not World.is_solid_cell(cell + offset)
-			if World.is_solid_cell(cell) and not guards.has(cell) and alone:
+			# У воды блок остаётся висеть: взрыв не трогает ничего, что её касается.
+			var damp: bool = not Blast._dry_edge(cell) or not Blast._dry_edge(cell + Vector2i.DOWN)
+			if World.is_solid_cell(cell) and not guards.has(cell) and alone and not damp:
 				hanging += 1
 				hung.append("%s %s" % [str(cell - c), DB.tile_name(World.get_tile_v(cell))])
 	ok("широкий заряд на поверхности: воронка открыта небу, задняя стена срезана до дна", why == ""
 			and Blast.count == count0 + 1 and int(res.get("sky_columns", 0)) > 6 and cut.size() == int(res.get("sky_columns", 0))
 			and deepest >= 3 and int(res.get("broken", 0)) > Blast.offsets(Balance.DYNAMITE_RADIUS).size(),
 			"оторвано %d, открыто столбцов %d, глубже рельефа на %d" % [int(res.get("broken", 0)), cut.size(), deepest])
-	ok("над воронкой ничего не висит: жилы и порода осыпались на дно", hanging == 0, "висит %d %s" % [hanging, str(hung)])
+	ok("над воронкой ничего не висит (кроме клеток под охраной и у воды): жилы и порода осыпались на дно", hanging == 0,
+			"висит %d %s" % [hanging, str(hung)])
 	var snap: Dictionary = Save.decode(Save.encode(Save.gather()))
 	var old: Dictionary = snap.duplicate(true)
 	(old["world"] as Dictionary).erase("sky_cut")
