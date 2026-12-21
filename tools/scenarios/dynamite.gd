@@ -777,11 +777,29 @@ func _surface_crater() -> void:
 		for distance in range(r + 28, mid - r - 14, 3):
 			var x: int = mid + distance * side
 			var at := Vector2i(x, World.surface[x] - 1)
-			if c.x < 0 and Blast.refusal_pack(at, r, 0) == "" and not World.is_solid_cell(at) and not World.machines.has(at):
+			# Заряд стоит на сухой земле: над прудом линия рельефа идёт по воде, и заряд висел бы в воздухе.
+			if c.x < 0 and Blast.refusal_pack(at, r, 0) == "" and not World.is_solid_cell(at) and not World.machines.has(at) \
+					and World.is_solid_cell(at + Vector2i.DOWN) and Blast._dry_edge(at + Vector2i.DOWN):
 				c = at
 	if c.x < 0:
 		ok("нашлось место для широкого заряда на поверхности", false)
 		return
+	# Куст в нескольких столбцах от заряда: земля под ним под охраной и после взрыва не должна
+	# висеть. Столбец берём сухой и с землёй: у пруда линия рельефа идёт по воде (сид 12345).
+	var soil := Vector2i(-1, -1)
+	for dx in [4, 5, 6, 7, 3, -4, -5, -6, -7, -3, 8, -8, 9, -9]:
+		var top := Vector2i(c.x + int(dx), World.surface[c.x + int(dx)])
+		if soil.x < 0 and World.is_solid_cell(top) and not World.is_solid_cell(top + Vector2i.UP) and Blast._dry_edge(top) \
+				and Blast._dry_edge(top + Vector2i.DOWN * 2):
+			soil = top
+	if soil.x < 0:
+		ok("рядом с зарядом нашёлся сухой столбец с землёй для куста", false)
+		return
+	var bush: Plant = World.add_planted("bush", soil.x, soil.y, Plant.BORN_GROWN)
+	# Сколько породы под кустом было до взрыва: у пруда и над пещерой опора короче и без бомбы.
+	var support: int = 0
+	while support < 12 and World.is_solid_cell(soil + Vector2i.DOWN * (support + 1)):
+		support += 1
 	var bomb: AtomBomb = put_machine("AtomBomb", c, 0) as AtomBomb
 	var count0: int = Blast.count
 	var why: String = bomb.ignite(0, 0.4)
@@ -789,6 +807,13 @@ func _surface_crater() -> void:
 		bomb.explode()
 	var res: Dictionary = Blast.last
 	var cut: Dictionary = World.sky_cut.duplicate()
+	var column: int = 0
+	while column < 12 and World.is_solid_cell(soil + Vector2i.DOWN * (column + 1)):
+		column += 1
+	var beside: bool = cut.has(soil.x - 2) or cut.has(soil.x + 2)
+	ok("куст в воронке стоит на столбике породы, а не висит: опора под ним не короче прежней, вокруг — пролом",
+			is_instance_valid(bush) and bush.alive and World.is_solid_cell(soil) and column >= mini(support, 3) and beside,
+			"столбик под кустом %d клеток (до взрыва опора %d), пролом рядом %s" % [column, support, beside])
 	var deepest: int = 0
 	var guards: Dictionary = Blast.guard_cells(c, r + 2, Blast.depth(r) + 2)
 	var hanging: int = 0
