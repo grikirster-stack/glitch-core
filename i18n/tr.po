@@ -22661,6 +22661,22 @@ msgid "Для бонуса: ещё %d по делу «%s» при тех же з
 msgstr "Bonus için %d daha kazan: “%s”. Ücretler aynı kalmalı."
 
 #: scripts/world/farm_board.gd
+msgid "Для зачёта нужен продавец. Продажи из лап не считаются."
+msgstr "Puan için satıcı gerekli. Elle yapılan satışlar sayılmaz."
+
+#: scripts/world/farm_board.gd
+msgid "Работник ещё не вышел на смену. Учти его зарплату."
+msgstr "İşçi vardiyaya başlamadı. Ücretini hesaba kat."
+
+#: scripts/world/farm_board.gd
+msgid "До рассвета рыбак и продавец спят."
+msgstr "Balıkçı ve satıcı gün doğana kadar uyur."
+
+#: scripts/world/farm_board.gd
+msgid "Дождись улова рыбака: ручная ловля не в зачёт."
+msgstr "Balıkçının avını bekle. Kendin balık tutarsan puan gelmez."
+
+#: scripts/world/farm_board.gd
 msgid "Пока это цель на бумаге: доступной выручки не хватает."
 msgstr "Hedef şimdilik kâğıt üzerinde: elde edilebilecek gelir yetmiyor."
 

@@ -428,29 +428,55 @@ func _round_routes(journal: JournalPanel, uid: int) -> void:
 	var box: Chest = put_machine("Chest", cell + Vector2i.RIGHT, 0) as Chest
 	var rod: WorkRod = put_machine("Rod", cell + Vector2i(-2, 0), 0) as WorkRod
 	var pad: MailPad = put_machine("Mail", cell + Vector2i(3, 0), 0) as MailPad
-	if shop == null or box == null or rod == null or pad == null:
+	var bank: FishPail = put_machine("Pail", cell + Vector2i.LEFT, 0) as FishPail
+	if shop == null or box == null or rod == null or pad == null or bank == null:
 		Game.fair.restore(saved)
 		return
+	Game.farm[uid] = Farm.fresh()
+	bank.stamp(player)
 	shop.stamp(player)
 	rod.stamp(player)
 	pad.stamp(player)
 	shop.why = Stall.Why.OPEN
 	pad.why = MailPad.Why.READY
-	var shop_tip: String = "В раунд идут только продажи работника. Проверь товар у прилавка."
-	var missing: PackedStringArray = _phone_hints(journal, func() -> Array:
-		return ["%s +2" % Tr.s("Прилавок")])
-	ok("пустой пруд не мешает плану: двух рыбок продавца хватит вместо двух с пруда",
-			_board_has("Для раунда ещё рыбки: Прилавок +2.") and not _board_has("Для раунда ещё рыбки: Пруд")
-			and not _board_has("Пока это цель на бумаге:"))
-	ok("новый план помещается на телефоне в шести языках", missing.is_empty(), ", ".join(missing))
+	var old_time: float = Game.time_of_day
+	Game.time_of_day = 0.35
+	var no_seller: String = "Для зачёта нужен продавец. Продажи из лап не считаются."
+	ok("без продавца прилавок не выдаётся за доступный источник очков",
+			_board_has("Пока это цель на бумаге:") and _board_has(no_seller))
+	_check_pond_plan(rod, bank, shop)
+	# Один оплаченный котик может перейти с пустого пруда в лавку — второго нанимать не надо.
+	rod.hire(player, 1)
+	ok("учтён оплаченный работник, который может прийти на соседний прилавок",
+			_board_has("Для раунда ещё рыбки: Прилавок +2.") and not _board_has("Пока это цель на бумаге:"))
+	rod.dismiss()
+	shop.seller.hire(player, 0)
+	shop.seller.paid_day = Game.day_number - 1
+	var wage_tip: String = "Положи рыбок в копилку на смену."
 	var help_hidden: bool = Game.help_hidden
 	Game.help_hidden = true
+	ok("вчерашний продавец ещё не даёт новую выручку, тап ведёт к копилке для зарплаты",
+			_board_has("Пока это цель на бумаге:") and _tap_fair_route(journal, wage_tip, bank.cell))
+	ok("до выплаты журнал сохраняет 18 очков", _board_has("Прогноз: 18 очк.") and Farm.wages_on(uid, Game.day_number) == 0)
+	bank.put(Balance.WORKER_PAY)
+	shop.seller._try_pay()
+	var shop_tip: String = "В раунд идут только продажи работника. Проверь товар у прилавка."
+	var missing: PackedStringArray = _phone_hints(journal, func() -> Array:
+		return ["%s +3" % Tr.s("Прилавок")])
+	ok("одна зарплата дала рабочий путь через прилавок: теперь нужны три рыбки вместо двух",
+			bank.fish == 0 and Farm.wages_on(uid, Game.day_number) == Balance.WORKER_PAY and _board_has("Прогноз: 15 очк.")
+			and _board_has("Для раунда ещё рыбки: Прилавок +3.") and not _board_has("Пока это цель на бумаге:"))
+	ok("новый план помещается на телефоне в шести языках", missing.is_empty(), ", ".join(missing))
 	ok("нажатие на совет ведёт к настоящему прилавку", _tap_fair_route(journal, shop_tip, cell))
+	_check_client_seller(shop)
 	Game.help_hidden = help_hidden
+	Game.time_of_day = Balance.NIGHT_START + 0.01
+	ok("даже с прошлого оплаченного состояния на ночь новая выручка не планируется",
+			_board_has("Пока это цель на бумаге:") and _board_has("До рассвета рыбак и продавец спят."))
+	Game.time_of_day = 0.35
 	shop.why = Stall.Why.DONE
 	ok("без покупателей и улова осталась только цель на бумаге", _board_has("Пока это цель на бумаге:")
-			and _board_has("Для раунда ещё рыбки: Пруд +2."))
-	Game.farm[uid] = Farm.fresh()
+			and _board_has("Для раунда ещё рыбки: Пруд +2, Прилавок +1."))
 	# По умолчанию сценарии не начисляют рыбки в кошелёк профиля.
 	var fish_in_scenario: bool = Game.fish_in_scenario
 	Game.fish_in_scenario = true
@@ -462,17 +488,15 @@ func _round_routes(journal: JournalPanel, uid: int) -> void:
 	shop.interact(player)
 	ok("сделка из лап оплачена, но в зачёт не попала", int(hand["pay"]) == 2
 			and Game.wallet() == wallet + 2 and Game.fair.view(player)["cash"][1] == 2)
-	var order: Dictionary = shop._arrive(IDs.I.APPLE, 1, 2)
-	ok("последний покупатель в очереди всё ещё может дать очки", _board_has("Для раунда ещё рыбки: Прилавок +2."))
+	var order: Dictionary = shop._arrive(IDs.I.APPLE, 1, 3)
+	ok("последний покупатель в очереди всё ещё может дать очки", _board_has("Для раунда ещё рыбки: Прилавок +3."))
 	order["st"] = Stall.Cs.WAIT
-	shop.seller.worker = 1
-	shop.seller.paid_day = Game.day_number
 	shop.seller._start_trip()
 	shop.seller._finish_trip()
 	Game.fish_in_scenario = fish_in_scenario
 	var result: Dictionary = Game.fair.view(player)
-	ok("выплата продавца дала 24 очка вместо 18, но раунд не закрыт", int(order["pay"]) == 2
-			and result["cash"][1] == 4 and _board_has("Прогноз: 24 очк.")
+	ok("выплата продавца дала 24 очка вместо 15, но раунд не закрыт", int(order["pay"]) == 3
+			and bank.fish == 3 and result["cash"][1] == 5 and _board_has("Прогноз: 24 очк.")
 			and _board_has("Сейчас хватит, если соперник повторит") and result["rounds"] == 0,
 			str([order["pay"], result["cash"], result["rounds"]]))
 	_fair_dawn()
@@ -503,8 +527,9 @@ func _round_routes(journal: JournalPanel, uid: int) -> void:
 	missing = _phone_hints(journal, func() -> Array:
 		return [Tr.s("Пока это цель на бумаге: доступной выручки не хватает."), "%s +1" % Tr.s("Почта")])
 	ok("предел доступной выручки виден на телефоне на шести языках", missing.is_empty(), ", ".join(missing))
+	Game.time_of_day = Balance.NIGHT_START + 0.01
 	var arrival: Dictionary = Mail.dawn(uid, Game.day_number, [box])
-	ok("вернувшийся рейс ждёт места, журнал ведёт к почте, но сохраняет текущие 42 очка",
+	ok("даже ночью журнал ведёт за вернувшейся почтой, до выдачи остаются 42 очка",
 			int(arrival["back"]) == 1 and int(arrival["waiting"]) == 1 and _board_has(pickup_tip)
 			and _board_has("После выдачи рыбок хватит, если соперник повторит очки и бонус.")
 			and _board_has("Прогноз: 42 очк.") and Game.fair.view(player)["cash"][2] == 0
@@ -537,8 +562,66 @@ func _round_routes(journal: JournalPanel, uid: int) -> void:
 	saved["day"] = Game.day_number
 	Game.fair.restore(saved)
 	Game.farm[uid] = saved_farm
-	for machine in [shop, box, rod, pad]:
+	for machine in [shop, box, rod, pad, bank]:
 		remove_machine(machine.cell)
+	Game.time_of_day = old_time
+
+
+## Те же показания пруда, что приходят в журнал после _look или снимка хоста.
+func _check_pond_plan(rod: WorkRod, bank: FishPail, shop: Stall) -> void:
+	var old: Array = [rod.water, rod.fish_n, rod.fish_cap]
+	var shop_status: int = shop.why
+	rod.water = Vector2i.LEFT
+	rod.fish_n = 6
+	rod.fish_cap = 12
+	ok("полный пруд без рыбака — ещё не выручка раунда",
+			_board_has("Пока это цель на бумаге:") and _board_has("Расколдуй котика, чтобы он рыбачил сам."))
+	rod.hire(player, 1)
+	bank.put(bank.room())
+	ok("при полной копилке можно сменить дело: продавец отдаст выручку в кошелёк",
+			_board_has("Для раунда ещё рыбки: Прилавок +2.") and not _board_has("Пока это цель на бумаге:"))
+	shop.why = Stall.Why.DONE
+	ok("если покупатели кончились, журнал ведёт освободить копилку для улова",
+			_board_has("Пока это цель на бумаге:") and _board_has("Освободи место в копилке для улова."))
+	bank.take(bank.fish)
+	ok("после освобождения копилки доступен тот же пруд без затрат на вторую удочку",
+			_board_has("Для раунда ещё рыбки: Пруд +2.") and not _board_has("Пока это цель на бумаге:")
+			and _board_has("Дождись улова рыбака: ручная ловля не в зачёт."))
+	rod.dismiss()
+	rod.water = old[0]
+	rod.fish_n = old[1]
+	rod.fish_cap = old[2]
+	shop.why = shop_status
+
+
+## У клиента нет даты последней зарплаты места: работает по зеркалу продавца, не по его paid_day.
+func _check_client_seller(shop: Stall) -> void:
+	var state: int = shop.seller.state
+	var reason: int = shop.seller.why
+	var active: PackedByteArray = shop.net_state()
+	shop.seller.state = Workplace.St.REST
+	shop.seller.why = Workplace.Why.NO_PAY
+	var resting: PackedByteArray = shop.net_state()
+	shop.seller.state = state
+	shop.seller.why = reason
+	var own: Dictionary = NetCodec.decode_fair(NetCodec.encode_fair(Game.fair.view(player)))
+	var rival: Dictionary = FarmBoard._fair_ranks(own).filter(
+			func(row: Dictionary) -> bool: return row["id"] == own["target"])[0]
+	var labels: Array = ["Пруд", "Прилавок", "Почта"]
+	var client_shop := Stall.new()
+	client_shop.cell = shop.cell
+	var role: int = Net.role
+	Net.role = Net.Role.CLIENT
+	client_shop.apply_net_state(active)
+	var working: Array = FarmBoard._fair_round_hint(own, rival, labels, [], client_shop, null)
+	client_shop.apply_net_state(resting)
+	var waiting: Array = FarmBoard._fair_round_hint(own, rival, labels, [], client_shop, null)
+	Net.role = role
+	client_shop.free()
+	ok("снимок хоста: работающий продавец даёт путь, а ожидающий зарплату — только теорию",
+			working.any(func(row: Dictionary) -> bool: return String(row["text"]).contains("Прилавок +3."))
+			and not working.any(func(row: Dictionary) -> bool: return String(row["text"]).begins_with("Пока это цель на бумаге:"))
+			and waiting.any(func(row: Dictionary) -> bool: return String(row["text"]).begins_with("Пока это цель на бумаге:")))
 
 
 ## После двух раундов 1–0. Проверяем цель журнала вместе с настоящим зачётом зарплаты и почты.
@@ -567,6 +650,7 @@ func _deciding_round(journal: JournalPanel, uid: int) -> void:
 		return
 	shop.stamp(player)
 	shop.why = Stall.Why.OPEN
+	shop.seller.hire(player, 0)
 	ok("в последней смене при 1–0 для флажка нужна одна рыбка вместо двух",
 			_board_has("Решающая смена: ничьей хватит для победы во вражде.")
 			and _board_has("Чтобы не проиграть раунд: Прилавок +1.") and not _board_has("Для раунда ещё рыбки:"))
@@ -600,6 +684,8 @@ func _deciding_round(journal: JournalPanel, uid: int) -> void:
 	ours["losses"] = 1
 	ours["history"] = [15, 21]
 	Game.fair.restore(fixture)
+	# Подготовленные данные содержат уже выплаченную зарплату текущей смены.
+	shop.seller.paid_day = Game.day_number
 	ok("при 0–1 нужны две рыбки: победа в раунде даст ничью во вражде",
 			_board_has("Решающая смена: победа в раунде даст ничью во вражде.")
 			and _board_has("Для раунда ещё рыбки: Прилавок +2.") and not _board_has("Чтобы не проиграть раунд:"))
