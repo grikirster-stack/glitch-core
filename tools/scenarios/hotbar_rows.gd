@@ -45,6 +45,13 @@ func run() -> void:
 	var notes0: Array = UI.hud.notes.duplicate(true)
 	var help0: bool = Game.help_hidden
 	var stage0: int = Game.objective_stage
+	# Сенсорный слой — общий для всех сценариев прогона: что меняем, то и возвращаем. Без этого
+	# следующий сценарий с тапами (city_phone) жал E по раскладке чужого холста: тап у опоры
+	# канатки не доходил до кнопки, и проверка краснела, когда шла после этого сценария.
+	var k0: float = tc.force_k
+	var insets0: Vector4 = tc.force_insets
+	var build0: bool = tc.build_mode
+	var touch0: bool = UI.touch_on
 	player.apply_hotbar_size(Inventory.HOTBAR_MAX)
 	_fill_kit()
 	await _place_door_and_bed()
@@ -69,7 +76,15 @@ func run() -> void:
 	Game.objective_stage = stage0
 	UI.hud.size = get_viewport().get_visible_rect().size / UI.ui_scale
 	UI.hud._lay_sig = -1
+	tc.force_k = k0
+	tc.force_insets = insets0
+	tc.build_mode = build0
+	tc._relayout()
 	tc.set_enabled(false)
+	UI.touch_on = touch0
+	ok("сенсорный слой вернулся, каким был: множитель, отступы, режим «строить»; касание мира забыто", tc.force_k == k0
+			and tc.force_insets == insets0 and tc.build_mode == build0 and UI.touch_on == touch0
+			and tc._world_start == Vector2.ZERO, "касание мира %s" % str(tc._world_start))
 	finish()
 
 
