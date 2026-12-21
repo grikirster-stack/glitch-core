@@ -7,6 +7,7 @@ extends "res://tools/mp/scenarios/mp_players_base.gd"
 ## следующий рассвет: ракета вернулась, письмо хозяину, рыбки в ящике; E клиента забирает их
 ## в его кошелёк. Полный ящик удерживает остаток и не посылает новый груз.
 
+const Fair = preload("res://scripts/world/neighbor_fair.gd")
 const WAIT: float = 10.0
 const JOIN_WAIT: float = 150.0
 const LOAD_WAIT: float = 35.0
@@ -66,21 +67,42 @@ func run_host() -> void:
 	await barrier("back", -1, 40.0)
 	await barrier("taken", -1, 40.0)
 	ok("хост: клиент забрал рыбки из ящика", int(Mail.state(uid)["till"]) == 0)
+	# С полным ящиком возврат не начислит ни одной рыбки. Личная таблица всё равно должна обновиться.
+	var own_uid: int = WormPets.uid_of(player)
+	ok("оба почтовых хозяйства вступили в ярмарку", Game.fair.command(player, Fair.Act.JOIN)["ok"]
+			and Game.fair.command(p0, Fair.Act.JOIN)["ok"])
+	var own_id: int = Game.fair.view(player).get("id", 0)
+	var guest_id: int = Game.fair.view(p0).get("id", 0)
+	ok("начали мирную вражду до возврата ракеты", Game.fair.command(player, Fair.Act.INVITE, guest_id)["ok"]
+			and Game.fair.command(p0, Fair.Act.ACCEPT, own_id)["ok"])
+	Game.day_number += 1
+	Game.fair.dawn(Game.day_number)
+	Game.fair.record(own_uid, "fish", 3)
+	Game.fair.record(own_uid, "pay", 1)
 	var mailbox: Dictionary = Mail.state(uid)
-	mailbox["till"] = Balance.MAIL_TILL - 2
+	mailbox["till"] = Balance.MAIL_TILL
 	mailbox["away"] = true
-	mailbox["due"] = 7
+	mailbox["due"] = 5
 	mailbox["from"] = [Biomes.SNOW]
 	mailbox["orders"] = [[Biomes.SNOW, IDs.I.LOG, 30, 4]]
 	chest.receive_item(IDs.I.LOG, 30)
 	chest.receive_item(IDs.I.COAL, Balance.MAIL_FUEL)
 	Game.day_number += 1
+	Game.fair.dawn(Game.day_number)
 	var full: bool = await wait_until(func() -> bool: return pad.till == Balance.MAIL_TILL and not pad.away, WAIT)
 	ok("хост: пять рыбок отложены, готовый груз и уголь не тронуты", full and mailbox.get("waiting", 0) == 5
 			and chest_count(chest, IDs.I.LOG) == 30 and chest_count(chest, IDs.I.COAL) == Balance.MAIL_FUEL)
+	var own: Dictionary = Game.fair.view(player)
+	var guest: Dictionary = Game.fair.view(p0)
+	ok("остаток виден только владельцу и ещё ничего не начислил", guest.get("mail_waiting", 0) == 5
+			and guest.get("cash", []) == [0, 0, 0, 0] and Game.fair.view_for_peer(p0.peer_id) == guest
+			and not own.has("mail_waiting") and own.get("rows", []).all(func(row: Dictionary) -> bool:
+				return not row.has("mail_waiting")))
 	await barrier("full", clients, 40.0)
 	await barrier("cleared", clients, 40.0)
-	ok("хост: после двух выдач ящик и остаток пусты", int(mailbox["till"]) == 0 and mailbox.get("waiting", -1) == 0)
+	ok("хост: после двух выдач ящик пуст, в зачёт ушли пять рыбок ровно один раз",
+			int(mailbox["till"]) == 0 and mailbox.get("waiting", -1) == 0
+			and Game.fair.view(p0).get("cash", []) == [0, 0, 5, 0])
 	await barrier("done")
 	Game.farm.clear()
 	share_clear(["plan"])
@@ -154,10 +176,13 @@ func run_client(_i: int) -> void:
 	var full: bool = await wait_until(func() -> bool: return pad.till == Balance.MAIL_TILL and not pad.away, WAIT)
 	ok("c0: полный ящик виден в журнале по обычной сетевой записи", full
 			and String(FarmBoard._mail(pad)["rows"][0]["text"]).contains("ящик полон"))
+	var route: bool = await wait_until(_fair_mail_state.bind(pad_c, false), WAIT)
+	ok("c0: возврат без начисления дал личный маршрут до почтовой площадки", route)
 	await _press_e()
 	var refill: bool = await wait_until(func() -> bool:
 		return Profile.read_fish() == fish0 + 4 + Balance.MAIL_TILL and pad.till == 5, WAIT)
 	ok("c0: первый сбор освобождает ящик, оставшиеся пять сразу появляются", refill)
+	ok("c0: после выдачи план сменился на текущие очки", await wait_until(_fair_mail_state.bind(pad_c, true), WAIT))
 	await _press_e()
 	ok("c0: остаток получен один раз", await wait_until(func() -> bool:
 		return Profile.read_fish() == fish0 + 4 + Balance.MAIL_TILL + 5 and pad.till == 0, WAIT))
@@ -166,6 +191,21 @@ func run_client(_i: int) -> void:
 	clear_input()
 	await barrier("done")
 	finish()
+
+
+func _fair_mail_state(cell: Vector2i, collected: bool) -> bool:
+	var view: Dictionary = Game.fair.view(player)
+	if collected:
+		return not view.has("mail_waiting") and view.get("cash", []) == [0, 0, 5, 0] and not _fair_mail_tip(cell)
+	return view.get("mail_waiting", 0) == 5 and view.get("cash", []) == [0, 0, 0, 0] and _fair_mail_tip(cell)
+
+
+func _fair_mail_tip(cell: Vector2i) -> bool:
+	for section in FarmBoard.build(player)["sections"]:
+		for row in section["rows"]:
+			if row["cell"] == cell and String(row["text"]).begins_with("Забери рыбок из ящика: до 5"):
+				return true
+	return false
 
 
 func _targets(c: Vector2i) -> bool:

@@ -468,28 +468,38 @@ static func _fair_round_hint(me: Dictionary, rival: Dictionary, focus: Array,
 	var lane_mask: int = Fair.POND_LANE if not live_rods.is_empty() else 0
 	if shop_owned and not shop_closed:
 		lane_mask |= Fair.STALL_LANE
-	# Почта, уже попавшая в зачёт, остаётся в cash. Новые посылки этой смене не помогут.
-	var plan: Dictionary = Fair.round_plan(me["cash"], lane, last, rival["last_focus"], lane_mask, draw_enough)
+	# Новая посылка не окупится до рассвета. Уже вернувшиеся рыбки можно получить
+	# без нового улова или продажи, но лишь после того, как хозяин освободит ящик.
+	var cash: Array = me["cash"]
+	var mail_ready: bool = pad != null and pad.why != MailPad.Why.SPARE and pad.why != MailPad.Why.NOBODY
+	var waiting: int = int(me.get("mail_waiting", 0)) if mail_ready else 0
+	var plan: Dictionary = Fair.round_plan_with_mail(cash, lane, last, rival["last_focus"], lane_mask, draw_enough, waiting)
+	var queued: int = plan.get("mail", 0)
+	if queued > 0:
+		var pickup: String = Tr.s("Забери рыбок из ящика: до %d за вернувшиеся рейсы пойдут в зачёт.") % queued
+		rows.append(_row(IDs.I.MAIL_PAD, Tr.s("Ракета"), pickup, Mark.INFO, "", pad.cell))
 	if plan["added"].is_empty():
-		plan = Fair.round_plan(me["cash"], lane, last, rival["last_focus"], Fair.ALL_LANES, draw_enough)
+		plan = Fair.round_plan(cash, lane, last, rival["last_focus"], Fair.ALL_LANES, draw_enough)
 		if plan["added"].is_empty():
 			if draw_enough:
 				rows.append(_info(Tr.s("При этих зарплатах раунд не удержать, если соперник повторит результат.")))
 			else:
 				rows.append(_info(Tr.s("При этих зарплатах раунд не взять, если соперник повторит результат.")))
 			return rows
-		rows.append(_info(Tr.s("Пока это цель на бумаге: пруда и прилавка не хватает.")))
+		rows.append(_info(Tr.s("Пока это цель на бумаге: доступной выручки не хватает.")))
 	var added: Array = plan["added"]
 	var payouts: String = _fair_payouts(added, focus)
 	if payouts.is_empty():
-		if draw_enough:
+		if queued > 0:
+			rows.append(_info(Tr.s("После выдачи рыбок хватит, если соперник повторит очки и бонус.")))
+		elif draw_enough:
 			rows.append(_info(Tr.s("Рыбок уже хватит, если соперник повторит очки и бонус.")))
 		else:
 			rows.append(_info(Tr.s("Сейчас хватит, если соперник повторит свой результат.")))
-	elif draw_enough:
-		rows.append(_info(Tr.s("Чтобы не проиграть раунд: %s. При тех же зарплатах и бонусе соперника.") % payouts))
 	else:
-		rows.append(_info(Tr.s("Для раунда ещё рыбки: %s. При тех же зарплатах.") % payouts))
+		var goal: String = (Tr.s("Чтобы не проиграть раунд: %s. При тех же зарплатах и бонусе соперника.") if draw_enough \
+				else Tr.s("Для раунда ещё рыбки: %s. При тех же зарплатах.")) % payouts
+		rows.append(_info("%s · %s" % [Tr.s("После почты"), goal] if queued > 0 else goal))
 	if plan["tie"] and not draw_enough:
 		rows.append(_info(Tr.s("При равных очках решит бонус дела «%s», если у соперника останется прежнее дело и бонус.") % focus[lane]))
 	if int(added[0]) > 0:
@@ -504,7 +514,7 @@ static func _fair_round_hint(me: Dictionary, rival: Dictionary, focus: Array,
 			rows.append(_row(IDs.I.STALL, Tr.s("К прилавку"), shop_tip, Mark.INFO, "", stall.cell))
 	if int(added[2]) > 0:
 		var mail_tip: String = Tr.s("Новые посылки оплатят не в эту смену.")
-		if pad != null and pad.why != MailPad.Why.SPARE and pad.why != MailPad.Why.NOBODY:
+		if mail_ready:
 			rows.append(_row(IDs.I.MAIL_PAD, Tr.s("Ракета"), mail_tip, Mark.INFO, "", pad.cell))
 		else:
 			rows.append(_info(mail_tip))
