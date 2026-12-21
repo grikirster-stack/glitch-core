@@ -17,6 +17,8 @@ extends "res://tools/mp/scenarios/mp_coop_base.gd"
 ##  * сервер замирает сам на QUIET_SEC — герой клиента не становится «без связи» (раньше после
 ##    заминки дольше NetPlayers.LINK_LOST ввод сбрасывался, и фантомы теряли цель);
 ##  * а клиент, который в это время работал, тишину замечает: строка в ленте есть.
+## Между тишиной сервера и последней заминкой связь успокаивается SETTLE_SEC: иначе срок повтора
+## пакета у ENet раздут, и клиент замечает обрыв за 15–18 с вместо 3–8 с (так сценарий упал в CI).
 
 ## Дольше обычного таймаута (Net.PEER_TIMEOUT_MAX_MS) и короче терпеливого (Net.PATIENT_MIN_MS).
 const FREEZE_SEC: float = 12.0
@@ -27,6 +29,15 @@ const SHORT_SEC: float = 5.0
 const LATE_SEC: float = 18.0
 ## Сервер молчит: дольше NetPlayers.LINK_LOST и Net.LINK_WARN, короче Net.PEER_TIMEOUT_MIN_MS.
 const QUIET_SEC: float = 2.0
+## После тишины сервера связь успокаивается. Ответы на пинги клиента пришли с опозданием до
+## QUIET_SEC, и ENet поднял оценку задержки, а с ней срок повтора пакета — до 2–2,5 с вместо
+## десятков миллисекунд; с каждым пингом (раз в полсекунды) оценка падает на восьмую.
+const SETTLE_SEC: float = 10.0
+## Сколько клиент ждёт обрыва после своей заминки. Таймаут ENet проверяет в моменты повтора
+## пакета: через 1, 3, 7, 15… сроков повтора, обрыв — на первой проверке после 8 с. Пока срок
+## повтора не больше 2,6 с, это не позже 18,7 с. Терпеливая связь (Net.PATIENT_MIN_MS) ждала бы
+## не меньше 20 с.
+const LOST_WAIT_SEC: float = 19.0
 const LINK_NOTE: String = "Связь с хостом прерывается…"
 
 
@@ -96,10 +107,19 @@ func run_client(_i: int) -> void:
 		return _link_notes() > before, QUIET_SEC + 4.0))
 	print("  ЗАМЕР строк «%s» в ленте клиента: при входе %d, при тишине сервера %d" % [LINK_NOTE, before,
 			_link_notes() - before])
+	await wait(SETTLE_SEC)
+	var link: ENetPacketPeer = Net._peer.get_peer(1) if Net._peer != null and Net.is_client() else null
+	if link != null:
+		print("  ЗАМЕР задержка связи с сервером перед заминкой: %d мс, разброс %d мс" % [
+				link.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME),
+				link.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME_VARIANCE)])
 	await barrier("settled")
 	OS.delay_msec(int(LATE_SEC * 1000.0))
+	var t0: float = now()
 	ok("долгая заминка, когда вход позади, рвёт связь, как раньше", await wait_until(func() -> bool:
-		return not Net.is_client(), 15.0))
+		return not Net.is_client(), LOST_WAIT_SEC))
+	print("  ЗАМЕР клиент заметил обрыв через %.1f с после заминки (терпеливая связь ждала бы от %.0f с)" % [
+			now() - t0, Net.PATIENT_MIN_MS / 1000.0])
 	finish()
 
 
