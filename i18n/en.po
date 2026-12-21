@@ -536,6 +536,11 @@ msgstr "Guard post"
 msgid "Почтовая площадка"
 msgstr "Mail pad"
 
+#: scripts/world/farm_board.gd
+msgctxt "farm_mail"
+msgid "Почта"
+msgstr "Mail"
+
 #: scripts/autoload/db.gd
 msgid "Пресс"
 msgstr "Press"
@@ -22634,10 +22639,10 @@ msgstr "Feud · %s · wins %d–%d · shifts %d/3"
 
 #: scripts/world/farm_board.gd
 msgid "Вражда · %s · раунд начнётся на рассвете"
-msgstr "Rivalry · %s · round starts at dawn"
+msgstr "Feud · %s · round starts at dawn"
 
 #: scripts/world/farm_board.gd
-msgid "Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время спора обмен закрыт. Приз — флажок."
+msgid "Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время вражды обмен закрыт. Приз — флажок."
 msgstr "First to two wins over three shifts. Each shift has its own score. Trading at the fair closes during the feud. The winner gets a flag."
 
 #: scripts/world/farm_board.gd
@@ -22666,7 +22671,7 @@ msgstr "Your farm keeps working while the server runs. Raids are off unless you 
 
 #: scripts/world/farm_board.gd
 msgid "Для бонуса нужно покрыть зарплаты. Проверь другие дела или расходы."
-msgstr "To earn the bonus, bring in more than you pay in wages. Check other trades or your costs."
+msgstr "To earn the bonus, bring in more than you pay in wages. Check your other jobs or your costs."
 
 #: scripts/world/farm_board.gd
 msgid "Для бонуса: ещё %d по делу «%s» при тех же зарплатах."
@@ -22722,7 +22727,7 @@ msgstr "Final shift: win the round to draw the feud."
 
 #: scripts/world/farm_board.gd
 msgid "Решающая смена: победа в раунде принесёт флажок."
-msgstr "Final shift: win the round to earn a pennant."
+msgstr "Final shift: win the round to earn the flag."
 
 #: scripts/world/farm_board.gd
 msgid "При этих зарплатах раунд не удержать, если соперник повторит результат."
@@ -22809,8 +22814,8 @@ msgid "Замер: %d из %d полных смен."
 msgstr "Scoring: %d of %d full shifts."
 
 #: scripts/world/farm_board.gd
-msgid "Запрет действует сразу и не завершает дуэль. Оплаченный сторож защищает копилку."
-msgstr "Turning raids off takes effect right away and won’t end the duel. A paid guard protects your bank."
+msgid "Запрет действует сразу и не завершает вражду. Оплаченный сторож защищает копилку."
+msgstr "Turning raids off takes effect right away and won’t end the feud. A paid guard protects your bank."
 
 #: scripts/world/farm_board.gd
 msgid "Запретить налёты"
@@ -22874,7 +22879,7 @@ msgstr "%s · best %d"
 
 #: scripts/world/farm_board.gd
 msgid "Место — по среднему за три смены. С каждого дела в зачёт идут до %d рыбок. После зарплат каждая из них даёт %d очка. Бонус выбранного дела: +%d за выручку от %d рыбок при положительном зачёте."
-msgstr "Rank uses the average of the last three shifts. Up to %d fish per trade count. Each fish left after wages is worth %d points. Earn +%d if your chosen trade brings in at least %d fish and your score is positive."
+msgstr "Rank uses the average of the last three shifts. Up to %d fish per job count. Each fish left after wages is worth %d points. Earn +%d if your chosen job brings in at least %d fish and your score is positive."
 
 #: scripts/world/farm_board.gd
 msgid "Налёт"
@@ -22986,11 +22991,11 @@ msgstr "Your rival is stronger for now. You can decline or build up your farm fi
 
 #: scripts/world/farm_board.gd
 msgid "%s вызывает тебя на вражду."
-msgstr "%s challenges you to a duel."
+msgstr "%s challenges you to a feud."
 
 #: scripts/world/farm_board.gd
 msgid "Реванш! %s снова вызывает тебя на вражду."
-msgstr "Rematch! %s challenges you to a duel again."
+msgstr "Rematch! %s challenges you to a feud again."
 
 #: scripts/world/farm_board.gd
 msgid "Покрытие: %d кл. · %d очк."
@@ -23011,6 +23016,11 @@ msgstr "Earned: %s"
 #: scripts/world/farm_board.gd
 msgid "Помириться"
 msgstr "Make peace"
+
+#: scripts/world/farm_board.gd
+msgctxt "fair_result"
+msgid "Мир"
+msgstr "Peace"
 
 #: scripts/world/farm_board.gd
 msgid "Сдаться"
@@ -23074,7 +23084,7 @@ msgstr "Mailbox"
 
 #: scripts/world/farm_board.gd
 msgid "При равных очках решит бонус дела «%s», если у соперника останется прежнее дело и бонус."
-msgstr "In a tie, “%s” wins if your rival keeps their last specialty and bonus."
+msgstr "In a tie, “%s” wins if your rival keeps their last job and bonus."
 
 #: scripts/world/farm_board.gd
 msgid "При таком счёте до обгона Снежка: %d очк."
@@ -23254,7 +23264,7 @@ msgstr "Trial uses your rival’s last score and bonus."
 
 #: scripts/world/farm_board.gd
 msgid "Бонус +%d даёт только выбранное дело, а сегодня рыбки идут с дела «%s» — выбери его на завтра."
-msgstr "Only your chosen trade earns the +%d bonus, and today your fish come from “%s” — pick it for tomorrow."
+msgstr "Only your chosen job earns the +%d bonus, and today your fish come from “%s” — pick it for tomorrow."
 
 #: scripts/world/farm_board.gd
 msgid "Сегодня — %s. Завтра — %s."
@@ -24540,7 +24550,7 @@ msgstr "tap with the brush"
 
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда · очки %d–%d · победы %d–%d. Выбери дело на завтра в журнале."
-msgstr "Feud · points %d–%d · wins %d–%d. Pick tomorrow’s focus in the journal."
+msgstr "Feud · points %d–%d · wins %d–%d. Pick tomorrow’s job in the journal."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда вничью: очки %d–%d, победы %d–%d. Флажок никому."
@@ -24612,7 +24622,7 @@ msgstr "Raid recovery: your banks are safe until the next full shift ends."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Пока тебя не было — налёт · %s · из копилки унесено %d. Идёт вражда — выбери дело на завтра в журнале хозяйства."
-msgstr "While you were away — a raid · %s took %d from your bank. You’re in a feud now — pick tomorrow’s focus in your farm journal."
+msgstr "While you were away — a raid · %s took %d from your bank. You’re in a feud now — pick tomorrow’s job in your farm journal."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Пока тебя не было — налёт · %s · из копилки унесено %d. Подробности — в журнале хозяйства."
@@ -24622,7 +24632,7 @@ msgid "Свободных рыбок нет. Запас на зарплаты з
 msgstr "No fish to take. The wage reserve is protected."
 
 msgid "Для налёта нужна своя копилка со свободным местом."
-msgstr "You need room in your own piggy bank to raid."
+msgstr "You need room in your own fish bank to raid."
 
 msgid "Нужна своя копилка со свободным местом."
 msgstr "You need room in a bank of your own."
@@ -24653,11 +24663,11 @@ msgstr "Your farm earns on its own! Compete with your neighbors (J → “Farm�
 
 #: scripts/world/neighbor_fair.gd
 msgid "%s вызывает тебя на вражду! Ответь в журнале хозяйства до рассвета."
-msgstr "%s challenges you to a duel! Reply in your farm journal before dawn."
+msgstr "%s challenges you to a feud! Reply in your farm journal before dawn."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Реванш! %s снова вызывает тебя на вражду. Ответь в журнале хозяйства до рассвета."
-msgstr "Rematch! %s challenges you to a duel again. Reply in your farm journal before dawn."
+msgstr "Rematch! %s challenges you to a feud again. Reply in your farm journal before dawn."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."

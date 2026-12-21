@@ -536,6 +536,11 @@ msgstr "Pos jaga"
 msgid "Почтовая площадка"
 msgstr "Landasan pos"
 
+#: scripts/world/farm_board.gd
+msgctxt "farm_mail"
+msgid "Почта"
+msgstr "Pos"
+
 #: scripts/autoload/db.gd
 msgid "Пресс"
 msgstr "Mesin pres"
@@ -1354,7 +1359,7 @@ msgstr "Itu bukan biji"
 
 #: scripts/autoload/game.gd
 msgid "Это сад соседей по ярмарке."
-msgstr "Kebun ini milik tetangga di pekan raya."
+msgstr "Kebun ini milik tetangga di bazar."
 
 #: scripts/autoload/game.gd
 msgid "ЯДРО ЗАПУЩЕНО! Держитесь %d секунд."
@@ -10366,7 +10371,7 @@ msgstr "Bahan peledak terpasang: dekati dulu — E menyalakan sumbu, lalu menjau
 
 #: scripts/entities/player.gd
 msgid "Здесь хозяйство соседа по ярмарке."
-msgstr "Ini ladang tetangga di pekan raya."
+msgstr "Ini kebun tetangga di bazar."
 
 #: scripts/entities/player.gd
 msgid "Зелье кончилось в лаве — всплывай! Пока ты в ней, она не жжётся."
@@ -13403,7 +13408,7 @@ msgstr "Beruntun %d! Ikan sekarang 1,5 kali lebih banyak — jangan lewatkan pem
 
 #: scripts/machines/stall.gd
 msgid "Серия %d! Твои продажи ×2, у продавца ×1,5."
-msgstr "%d berturut-turut! Penjualanmu ×2, penjualan penjaga kios ×1,5."
+msgstr "%d berturut-turut! Penjualanmu ×2, penjualan penjaga lapak ×1,5."
 
 #: scripts/machines/stall.gd
 msgid "У прилавка %s: просит %s."
@@ -14904,19 +14909,19 @@ msgstr "Kebun yang lama ditinggal jadi milik bersama: boleh dibongkar dan dibang
 
 #: scripts/net/net_lapse.gd
 msgid "Делить хозяйство можно не больше чем с %d котиками."
-msgstr "Pertanian bisa dibagi dengan paling banyak %d kucing."
+msgstr "Kebun bisa dibagi dengan paling banyak %d kucing."
 
 #: scripts/net/net_lapse.gd
 msgid "Делить хозяйство можно только в мире на сервере."
-msgstr "Pertanian hanya bisa dibagi di dunia pada server."
+msgstr "Kebun hanya bisa dibagi di dunia pada server."
 
 #: scripts/net/net_lapse.gd
 msgid "Котик %s больше не делит с тобой хозяйство."
-msgstr "Kucing %s tak lagi membagi pertaniannya denganmu."
+msgstr "Kucing %s tak lagi membagi kebunnya denganmu."
 
 #: scripts/net/net_lapse.gd
 msgid "Котик %s делит с тобой хозяйство: бери из его сундуков."
-msgstr "Kucing %s membagi pertaniannya denganmu: ambil dari peti-petinya."
+msgstr "Kucing %s membagi kebunnya denganmu: ambil dari peti-petinya."
 
 #: scripts/net/net_lapse.gd
 msgid "Пруд котика %s доступен только хозяину и его друзьям."
@@ -14924,7 +14929,7 @@ msgstr "Hanya %s dan teman-temannya yang boleh memakai kolam ini."
 
 #: scripts/net/net_lapse.gd
 msgid "Своё хозяйство и так твоё."
-msgstr "Pertanianmu sendiri memang milikmu."
+msgstr "Kebunmu sendiri memang milikmu."
 
 #: scripts/net/net_lapse.gd
 msgid "Хозяина этого сундука сейчас нет в мире"
@@ -14936,7 +14941,7 @@ msgstr "Pemilik kotak ini sedang tak ada di dunia: pengaturannya tak bisa diubah
 
 #: scripts/net/net_lapse.gd
 msgid "Хозяйство больше не общее с котиком %s."
-msgstr "Pertanian tak lagi dibagi dengan kucing %s."
+msgstr "Kebun tak lagi dibagi dengan kucing %s."
 
 #: scripts/net/net_lapse.gd
 msgid "Хозяйство котика %s стало общим: его можно разобрать и построить своё."
@@ -14944,7 +14949,7 @@ msgstr "Kebun kucing %s jadi milik bersama: boleh dibongkar dan dibangun milikmu
 
 #: scripts/net/net_lapse.gd
 msgid "Хозяйство общее с котиком %s: он берёт из твоих сундуков, а твои работники без тебя кладут и в его."
-msgstr "Pertanian dibagi dengan kucing %s: ia mengambil dari peti-petimu, dan pekerjamu juga mengisi petinya saat kamu pergi."
+msgstr "Kebun dibagi dengan kucing %s: ia mengambil dari peti-petimu, dan pekerjamu juga mengisi petinya saat kamu pergi."
 
 #: scripts/net/net_lapse.gd
 msgid "Через {n} {days} он станет общим."
@@ -18914,7 +18919,7 @@ msgstr "Buka barter: 1 kayu"
 
 #: scripts/ui/journal_panel.gd
 msgid "Включить ярмарку"
-msgstr "Ikut pekan raya"
+msgstr "Ikut bazar"
 
 #: scripts/ui/journal_panel.gd
 msgid "Кто больше рыбок за смену — ты или соседи?"
@@ -18942,7 +18947,7 @@ msgstr "Keluar dan reset"
 
 #: scripts/ui/journal_panel.gd
 msgid "Выключить ярмарку"
-msgstr "Keluar pekan raya"
+msgstr "Keluar bazar"
 
 #: scripts/ui/journal_panel.gd
 msgid "ГДЕ ВЗЯТЬ"
@@ -20571,11 +20576,11 @@ msgstr "Babnya pendek — tak perlu disimpan."
 
 #: scripts/ui/pause_menu.gd
 msgid "Делить хозяйство"
-msgstr "Bagi pertanian"
+msgstr "Bagi kebun"
 
 #: scripts/ui/pause_menu.gd
 msgid "Делить хозяйство с другом: он берёт из твоих сундуков, а твои работники без тебя кладут и в его."
-msgstr "Bagi pertanian dengan teman: ia mengambil dari peti-petimu, dan pekerjamu juga mengisi petinya saat kamu pergi."
+msgstr "Bagi kebun dengan teman: ia mengambil dari peti-petimu, dan pekerjamu juga mengisi petinya saat kamu pergi."
 
 #: scripts/ui/pause_menu.gd
 msgid "Других котиков в игре пока нет."
@@ -21062,7 +21067,7 @@ msgstr "Tekan kedua kali untuk mematikan. Sama dengan pelat: injak — cahayanya
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
 msgid "Выбери «ЧУЖОЙ». В сети датчик видит чужих в радиусе 8 клеток. Друзей хозяйства пропускает."
-msgstr "Pilih ASING. Dalam permainan daring, sensor mendeteksi orang asing hingga 8 petak. Teman ladang boleh lewat."
+msgstr "Pilih ASING. Dalam permainan daring, sensor mendeteksi orang asing hingga 8 petak. Teman kebun boleh lewat."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21261,7 +21266,7 @@ msgstr "Bara → pelat → neuron → pintu. Corong neuron ke pintu (klik kanan)
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
 msgid "Охрана двора"
-msgstr "Penjaga ladang"
+msgstr "Penjaga kebun"
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -21339,7 +21344,7 @@ msgstr "RANCANGAN DUNIA INI"
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
 msgid "Свет зажигает заряд, когда к двору подходит чужой игрок."
-msgstr "Sinar menyalakan peledak saat pemain asing mendekati ladang."
+msgstr "Sinar menyalakan peledak saat pemain asing mendekati kebun."
 
 #. тетрадь схем: название, «что делает» и шаги встроенной схемы на лучах; подписи клеток — коротко, как на постройке («ДА» — YES, «ДО» — C, «1 с» — 1 s)
 #: scripts/ui/scheme_book.gd
@@ -22434,7 +22439,7 @@ msgstr "satu pekerja lagi, lampion, dan barang perajin"
 
 #: scripts/world/farm.gd
 msgid "налёт −%d"
-msgstr "penjarahan −%d"
+msgstr "serbuan −%d"
 
 #. порядковое слово к «звезда прилавка»: «вторая звезда» — «second star»
 #: scripts/world/farm.gd
@@ -22613,10 +22618,10 @@ msgstr "Duel · %s · kemenangan %d–%d · giliran %d/3"
 
 #: scripts/world/farm_board.gd
 msgid "Вражда · %s · раунд начнётся на рассвете"
-msgstr "Persaingan · %s · ronde dimulai saat fajar"
+msgstr "Duel · %s · ronde dimulai saat fajar"
 
 #: scripts/world/farm_board.gd
-msgid "Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время спора обмен закрыт. Приз — флажок."
+msgid "Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время вражды обмен закрыт. Приз — флажок."
 msgstr "Menang dua kali dalam tiga giliran. Poin dihitung tiap giliran. Barter ditutup selama duel. Pemenang mendapat bendera."
 
 #: scripts/world/farm_board.gd
@@ -22653,7 +22658,7 @@ msgstr "Untuk bonus: hasilkan %d lagi dari “%s” dengan upah yang sama."
 
 #: scripts/world/farm_board.gd
 msgid "Для зачёта нужен продавец. Продажи из лап не считаются."
-msgstr "Perlu penjaga kios untuk dapat poin. Jual sendiri tidak dihitung."
+msgstr "Perlu penjaga lapak untuk dapat poin. Jual sendiri tidak dihitung."
 
 #: scripts/world/farm_board.gd
 msgid "Работник ещё не вышел на смену. Учти его зарплату."
@@ -22661,7 +22666,7 @@ msgstr "Pekerja belum mulai giliran. Perhitungkan upahnya."
 
 #: scripts/world/farm_board.gd
 msgid "До рассвета рыбак и продавец спят."
-msgstr "Pemancing dan penjaga kios tidur sampai fajar."
+msgstr "Pemancing dan penjaga lapak tidur sampai fajar."
 
 #: scripts/world/farm_board.gd
 msgid "Дождись улова рыбака: ручная ловля не в зачёт."
@@ -22701,7 +22706,7 @@ msgstr "Giliran terakhir: menang di ronde ini agar duel berakhir imbang."
 
 #: scripts/world/farm_board.gd
 msgid "Решающая смена: победа в раунде принесёт флажок."
-msgstr "Giliran terakhir: menangkan ronde ini untuk meraih panji."
+msgstr "Giliran terakhir: menangkan ronde ini untuk meraih bendera."
 
 #: scripts/world/farm_board.gd
 msgid "При этих зарплатах раунд не удержать, если соперник повторит результат."
@@ -22788,8 +22793,8 @@ msgid "Замер: %d из %d полных смен."
 msgstr "Pengukuran: %d dari %d hari penuh."
 
 #: scripts/world/farm_board.gd
-msgid "Запрет действует сразу и не завершает дуэль. Оплаченный сторож защищает копилку."
-msgstr "Menonaktifkan penjarahan langsung berlaku tanpa mengakhiri duel. Penjaga berbayar melindungi celengan."
+msgid "Запрет действует сразу и не завершает вражду. Оплаченный сторож защищает копилку."
+msgstr "Menonaktifkan serbuan langsung berlaku tanpa mengakhiri duel. Penjaga berbayar melindungi celengan."
 
 #: scripts/world/farm_board.gd
 msgid "Запретить налёты"
@@ -22841,7 +22846,7 @@ msgstr "Rekor pribadi: %d poin."
 
 #: scripts/world/farm_board.gd
 msgid "Лучшие дворы ярмарки в других мирах:"
-msgstr "Kebun pekan raya terbaik di dunia lain:"
+msgstr "Kebun bazar terbaik di dunia lain:"
 
 #: scripts/world/farm_board.gd
 msgid "Место %d · %s"
@@ -22889,7 +22894,7 @@ msgstr "Rekor baru: %d poin. Sebelumnya %d."
 
 #: scripts/world/farm_board.gd
 msgid "Ночью у копилки котика %s · 7 с · вражда"
-msgstr "Malam di celengan %s · 7 dtk · permusuhan"
+msgstr "Malam di celengan %s · 7 dtk · duel"
 
 #: scripts/world/farm_board.gd
 msgid "Нужен рабочий котик рядом с корзиной и прилавком."
@@ -22941,7 +22946,7 @@ msgstr "LAPAK"
 
 #: scripts/world/farm_board.gd
 msgid "ПРОБА ЯРМАРКИ: ПРУД"
-msgstr "UJI PEKAN RAYA: KOLAM"
+msgstr "UJI BAZAR: KOLAM"
 
 #: scripts/world/farm_board.gd
 msgid "Первый результат: %d очк."
@@ -22992,6 +22997,11 @@ msgid "Помириться"
 msgstr "Berdamai"
 
 #: scripts/world/farm_board.gd
+msgctxt "fair_result"
+msgid "Мир"
+msgstr "Damai"
+
+#: scripts/world/farm_board.gd
 msgid "Сдаться"
 msgstr "Menyerah"
 
@@ -23017,7 +23027,7 @@ msgstr "Serbuan terakhir · hari %d · %s mengambil %d dari celengan."
 
 #: scripts/world/farm_board.gd
 msgid "Защитит и ловушка — схема «Охрана двора» в тетради схем: волна срывает налёт до рассвета."
-msgstr "Jebakan juga melindungi: rancangan “Penjaga ladang” di buku rancangan. Ledakannya menggagalkan serbuan sampai fajar."
+msgstr "Jebakan juga melindungi: rancangan “Penjaga kebun” di buku rancangan. Ledakannya menggagalkan serbuan sampai fajar."
 
 #: scripts/world/farm_board.gd
 msgid "Ловушка сработала · день %d · %s · налёт сорван."
@@ -23053,7 +23063,7 @@ msgstr "Kotak surat"
 
 #: scripts/world/farm_board.gd
 msgid "При равных очках решит бонус дела «%s», если у соперника останется прежнее дело и бонус."
-msgstr "Jika seri, “%s” menang bila lawan tetap memakai keahlian dan bonus sebelumnya."
+msgstr "Jika seri, “%s” menang bila lawan tetap memakai kegiatan dan bonus sebelumnya."
 
 #: scripts/world/farm_board.gd
 msgid "При таком счёте до обгона Снежка: %d очк."
@@ -23213,7 +23223,7 @@ msgstr "%d poin · bonus +%d"
 
 #: scripts/world/farm_board.gd
 msgid "Проба: тот же доход пруда и прилавка, те же зарплаты."
-msgstr "Uji coba: pendapatan kolam dan kios serta upah tetap."
+msgstr "Uji coba: pendapatan kolam dan lapak serta upah tetap."
 
 #: scripts/world/farm_board.gd
 msgid "Рейс на рассвете: %s; сейчас влезет %d."
@@ -23229,7 +23239,7 @@ msgstr "Pos dalam uji coba: belum ada penerbangan pasti."
 
 #: scripts/world/farm_board.gd
 msgid "Для пробы берём прошлые очки и бонус соперника."
-msgstr "Simulasi memakai poin dan bonus terakhir lawan."
+msgstr "Uji coba memakai poin dan bonus terakhir lawan."
 
 #: scripts/world/farm_board.gd
 msgid "Бонус +%d даёт только выбранное дело, а сегодня рыбки идут с дела «%s» — выбери его на завтра."
@@ -24517,7 +24527,7 @@ msgstr "ketuk dengan kuas"
 
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда · очки %d–%d · победы %d–%d. Выбери дело на завтра в журнале."
-msgstr "Duel · poin %d–%d · kemenangan %d–%d. Pilih usaha untuk besok di jurnal."
+msgstr "Duel · poin %d–%d · kemenangan %d–%d. Pilih kegiatan untuk besok di jurnal."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда вничью: очки %d–%d, победы %d–%d. Флажок никому."
@@ -24537,7 +24547,7 @@ msgstr "Tantangan diterima! Duel dimulai saat fajar."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Для двух дворов нет свободного места над землёй."
-msgstr "Ruang di atas tanah tidak cukup untuk dua ladang."
+msgstr "Ruang di atas tanah tidak cukup untuk dua kebun."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Для налёта дождись ночи."
@@ -24585,11 +24595,11 @@ msgstr "Serbu! Tetap di dekat celengan selama 7 detik."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Передышка после налёта: копилки под защитой до конца полной смены."
-msgstr "Jeda setelah penjarahan: tabunganmu aman sampai giliran penuh berikutnya usai."
+msgstr "Jeda setelah serbuan: celenganmu aman sampai giliran penuh berikutnya usai."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Пока тебя не было — налёт · %s · из копилки унесено %d. Идёт вражда — выбери дело на завтра в журнале хозяйства."
-msgstr "Selama kamu pergi, ada serbuan · %s mengambil %d dari celenganmu. Duel sedang berjalan — pilih usaha untuk besok di jurnal kebun."
+msgstr "Selama kamu pergi, ada serbuan · %s mengambil %d dari celenganmu. Duel sedang berjalan — pilih kegiatan untuk besok di jurnal kebun."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Пока тебя не было — налёт · %s · из копилки унесено %d. Подробности — в журнале хозяйства."
@@ -24599,7 +24609,7 @@ msgid "Свободных рыбок нет. Запас на зарплаты з
 msgstr "Tidak ada ikan yang bisa diambil. Cadangan upah dilindungi."
 
 msgid "Для налёта нужна своя копилка со свободным местом."
-msgstr "Untuk menjarah, sisakan ruang di celenganmu sendiri."
+msgstr "Untuk menyerbu, sisakan ruang di celenganmu sendiri."
 
 msgid "Нужна своя копилка со свободным местом."
 msgstr "Kamu perlu ruang di celengan sendiri."
@@ -24626,7 +24636,7 @@ msgstr "Ada tantangan untukmu di bazar! Jawab lewat jurnal kebun sebelum fajar."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Твой двор зарабатывает сам! Посоревнуйся с соседями (J → «Хозяйство» → «Включить ярмарку»)."
-msgstr "Kebunmu menghasilkan sendiri! Bertanding dengan tetangga (J → “Kebun” → “Ikut pekan raya”)."
+msgstr "Kebunmu menghasilkan sendiri! Bertanding dengan tetangga (J → “Kebun” → “Ikut bazar”)."
 
 #: scripts/world/neighbor_fair.gd
 msgid "%s вызывает тебя на вражду! Ответь в журнале хозяйства до рассвета."

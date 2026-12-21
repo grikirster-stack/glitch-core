@@ -673,7 +673,7 @@ static func _fair_raid_option(mode: int) -> Dictionary:
 			return _action(Tr.s("Отменить"), Tr.s("Налёты включатся после сыгранного рассвета."), Fair.Act.RAID_MODE, 0)
 		Fair.RaidMode.ON:
 			return _action(Tr.s("Запретить налёты"),
-					Tr.s("Запрет действует сразу и не завершает дуэль. Оплаченный сторож защищает копилку."),
+					Tr.s("Запрет действует сразу и не завершает вражду. Оплаченный сторож защищает копилку."),
 					Fair.Act.RAID_MODE, 0)
 	return _action(Tr.s("Разрешить налёты"),
 			Tr.s("Сейчас выключены. По согласию обеих сторон: до %d рыбок ночью, пока хозяина нет.") % Fair.RAID_MAX,
@@ -720,7 +720,9 @@ static func _rival_stronger(rival: Dictionary, me: Dictionary) -> bool:
 
 
 static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Array, stall: Stall, pad: MailPad) -> Dictionary:
-	var focus: Array = [Tr.s("Пруд"), Tr.s("Прилавок"), Tr.s("Почта")]
+	# «Почта» — дело ярмарки: без контекста строка общая с домом «Почта» из дневника лагеря (Lore), и
+	# дело называлось «Post Office», «Kantor Pos» рядом с «mail +2», «pos +2» в соседних строках.
+	var focus: Array = [Tr.s("Пруд"), Tr.s("Прилавок"), Tr.s("Почта", "farm_mail")]
 	var cash: Array = me["cash"]
 	var rows: Array = _fair_finances(me, focus)
 	var target: int = me["target"]
@@ -782,7 +784,9 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 			rows.append(_info(Tr.s("Ты позади. Сдаться или выйти из ярмарки — значит отдать флажок сопернику. Можно ещё отыграться.")))
 		rows.append(_action(peace_label, rival, Fair.Act.PEACE, target))
 	elif int(me["result"]) != Fair.Result.NONE:
-		var results := ["", Tr.s("Победа"), Tr.s("Поражение"), Tr.s("Ничья"), Tr.s("Мир")]
+		# «Мир» — итог вражды: без контекста строка общая со вкладкой журнала «Мир», и после «Помириться»
+		# журнал писал «World · wins 1–0», «Mundo · …», «Dunia · …».
+		var results := ["", Tr.s("Победа"), Tr.s("Поражение"), Tr.s("Ничья"), Tr.s("Мир", "fair_result")]
 		rows.append(_info(Tr.s("%s · победы %d–%d") % [results[me["result"]], me["wins"], me["losses"]]))
 	rows.append_array(_fair_focus_rows(me, opponent, focus, pad))
 	if int(me["focus"]) == 0 and int(cash[0]) < Fair.INCOME_CAP \
@@ -790,7 +794,7 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 		rows.append(_rivalry_route(places))
 	if phase < Fair.Phase.READY and not me["traded"]:
 		rows.append(_action(Tr.s("Обменять"), Tr.s("2 пшеницы на яблоко у ярмарки · раз за смену"), Fair.Act.TRADE))
-	rows.append(_info(Tr.s("Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время спора обмен закрыт. Приз — флажок.")))
+	rows.append(_info(Tr.s("Вражда до двух побед или трёх смен. Сравниваем очки каждой смены. На время вражды обмен закрыт. Приз — флажок.")))
 	if phase != Fair.Phase.FREE:
 		rows.append(_info(Tr.s("Если очки равны и оба получили бонус, пруд побеждает прилавок, прилавок — почту, а почта — пруд.")))
 	for r in ranks:
@@ -1595,7 +1599,7 @@ static func _book_mail(pad: MailPad, sent: Array) -> Dictionary:
 			wait.append(Tr.s(Biomes.name_of(b)))
 	var text: String = Tr.s("посылку получил каждый край") if wait.is_empty() \
 			else Tr.s("ещё ждут первую посылку: %s") % _book_list(wait)
-	var row: Dictionary = _row(IDs.I.MAIL_PAD, Tr.s("Почта"), text, Mark.INFO, Tr.s("%d из %d") % [all - wait.size(), all],
+	var row: Dictionary = _row(IDs.I.MAIL_PAD, Tr.s("Почта", "farm_mail"), text, Mark.INFO, Tr.s("%d из %d") % [all - wait.size(), all],
 			pad.cell)
 	row["place"] = Tr.s("Ракета")
 	row["strip"] = strip

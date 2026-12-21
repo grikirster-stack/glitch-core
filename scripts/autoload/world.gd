@@ -45,6 +45,11 @@ var world_seed: int = 0
 var biome: String = "meadow"
 var tiles: PackedByteArray = PackedByteArray()
 var surface: PackedInt32Array = PackedInt32Array()
+## Срез задней стены (ADR-035): столбцы, которые атомный взрыв открыл небу. Значение — строка,
+## ниже которой стена рисуется снова. Сам рельеф (surface) не меняется: от него идут границы
+## биомов, глубина червя и место рождения теней. Пусто — стена под рельефом, как всегда.
+var sky_cut: Dictionary[int, int] = {}
+signal relief_changed
 var tilemap: TileMapLayer = null
 ## Декор-слой флоры (ADR-003 V2): только картинка, из сида и тайлов (scripts/world/decor.gd).
 var decor: TileMapLayer = null
@@ -252,6 +257,7 @@ func generate(p_seed: int) -> void:
 	tiles.fill(0)
 	surface = PackedInt32Array()
 	surface.resize(W)
+	sky_cut.clear()
 	terminals.clear()
 	terminal_chapters.clear()
 	vents.clear()
@@ -6493,6 +6499,36 @@ func _explore_tick() -> void:
 ## Сколько клеток поменяла последняя загрузка (замер).
 var load_changed_cells: int = 0
 
+## С какой строки в столбце x рисуется задняя стена: под рельефом или под срезом взрыва.
+func wall_top(x: int) -> int:
+	var top: int = surface[x] if x >= 0 and x < surface.size() else SEA_LEVEL
+	return maxi(top, int(sky_cut.get(x, 0)))
+
+
+## Открыть небу столбцы воронки: rows — столбец → новая строка начала стены. Срез только
+## опускает стену; столбец, где стена уже ниже, не трогаем.
+func cut_sky(rows: Dictionary[int, int]) -> int:
+	var changed: int = 0
+	for x: int in rows:
+		if x >= 0 and x < W and rows[x] > wall_top(x) and rows[x] < H:
+			sky_cut[x] = rows[x]
+			changed += 1
+	if changed > 0:
+		relief_changed.emit()
+	return changed
+
+
+## Срез стены для файла: пары «столбец, строка» по возрастанию столбца.
+func _sky_cut_rows() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var columns: Array = sky_cut.keys()
+	columns.sort()
+	for x: int in columns:
+		out.append(x)
+		out.append(sky_cut[x])
+	return out
+
+
 func save_state() -> Dictionary:
 	var signs: Array = []
 	for c in ruin_caches:
@@ -6512,6 +6548,7 @@ func save_state() -> Dictionary:
 		"fluid_timer": _fluid_timer,
 		"explored": explored.duplicate(),
 		"surface": surface.duplicate(),
+		"sky_cut": _sky_cut_rows(),
 		"terminals": Array(terminals),
 		"terminal_chapters": terminal_chapters.duplicate(),
 		"vents": Array(vents),
@@ -6587,6 +6624,13 @@ func load_state(d: Dictionary) -> bool:
 	_flush_water_rows()
 	_init_lava_from_tiles()
 	explored = e.duplicate()
+	# Срез стены: в старом файле ключа нет — стена под рельефом. Слой неба пересоберёт
+	# рельеф по explored_reset в конце загрузки.
+	sky_cut.clear()
+	var cut: PackedInt32Array = d.get("sky_cut", PackedInt32Array())
+	for i in range(0, cut.size() - 1, 2):
+		if cut[i] >= 0 and cut[i] < W and cut[i + 1] > 0 and cut[i + 1] < H:
+			sky_cut[cut[i]] = cut[i + 1]
 	var s: PackedInt32Array = d.get("surface", PackedInt32Array())
 	if s.size() == W and s != surface:
 		surface = s.duplicate()

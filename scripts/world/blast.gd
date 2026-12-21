@@ -28,11 +28,20 @@ const SALT: int = 0x424C5354   # «BLST»
 const FX_ATOMIC: int = 128
 const NOTE_COLOR: Color = Color(1.0, 0.75, 0.55)
 const ADJACENT: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+## Крепкое, что всё же осыпается, если повисло над проломом: это порода, а не постройка.
+## Панели, сталь, двери базы и коренная порода висят, как висели.
+const LOOSE_HARD: Array[int] = [IDs.T.CRYSTAL_ORE, IDs.T.OBSIDIAN]
+## На столько клеток над рельефом ищем воздух для завала (он не выше семи блоков).
+const BANK_SKY: int = 9
 
 ## Последний взрыв — что вышло (detonate): сценарии и ревизия.
 static var last: Dictionary = {}
 ## Сколько взрывов было с запуска (сценарии).
 static var count: int = 0
+## Размах последнего пролома по столбцам: столбец → (верхняя строка, нижняя строка).
+static var _spans: Dictionary[int, Vector2i] = {}
+## Сколько блоков последнего пролома не уместилось в завал и спрессовано о дно.
+static var _pressed: int = 0
 
 
 # ------------------------------------------------------------------ КРУГ И КОЛЬЦО
@@ -255,6 +264,8 @@ static func _dry_edge(c: Vector2i) -> bool:
 
 
 ## Ищем только воздух своей пещеры/поверхности, не складываем камень за глухой стеной.
+## Над землёй — полоса в BANK_SKY клеток: выше завал не поднимается, а обход всего неба
+## над волной шириной 159 клеток занимал заметную часть кадра детонации.
 static func _blast_air(center: Vector2i, r: int) -> Dictionary:
 	if World.get_tile_v(center) != IDs.T.AIR or not _dry(center):
 		return {}
@@ -268,7 +279,7 @@ static func _blast_air(center: Vector2i, r: int) -> Dictionary:
 		for offset: Vector2i in ADJACENT:
 			var at: Vector2i = c + offset
 			if not air.has(at) and World.in_bounds(at.x, at.y) and _inside(at.x - center.x, at.y - center.y, r + 2, height) \
-					and World.get_tile_v(at) == IDs.T.AIR and _dry(at):
+					and at.y >= World.surface[at.x] - BANK_SKY and World.get_tile_v(at) == IDs.T.AIR and _dry(at):
 				air[at] = true
 				queue.append(at)
 	return air
@@ -280,6 +291,8 @@ static func _landing_open(c: Vector2i, guards: Dictionary) -> bool:
 
 
 ## Завалы остаются на сухих плечах за ядром, не заполняют только что открытый пролом.
+## У самой кромки завал низкий и поднимается на блок за столбец: насыпь, а не стенка
+## в семь блоков над обрывом (кадры поверхности, сид 31337).
 static func _rock_banks(center: Vector2i, core: int, air: Dictionary, guards: Dictionary) -> Array[Array]:
 	var banks: Array[Array] = [[], []]
 	for c: Vector2i in air:
@@ -287,7 +300,7 @@ static func _rock_banks(center: Vector2i, core: int, air: Dictionary, guards: Di
 			continue
 		var dx: int = absi(c.x - center.x) - core - 2
 		var side: int = 0 if c.x < center.x else 1
-		for lift in range(clampi(6 - dx / 5 + mix(c) % 3, 2, 7)):
+		for lift in range(mini(clampi(6 - dx / 5 + mix(c) % 3, 2, 7), dx + 1 + mix(c) % 2)):
 			var at: Vector2i = c + Vector2i.UP * lift
 			if not air.has(at) or (lift > 0 and not _landing_open(at, guards)):
 				break
@@ -321,6 +334,8 @@ static func _fracture_rank(c: Vector2i, center: Vector2i, core: int, tid: int) -
 ## из Balance.BOMB_PRESS блоков выходит один уплотнённый (_press). Полость остаётся и там.
 static func _rockfall(center: Vector2i, r: int, guards: Dictionary, changes: Dictionary[Vector2i, int]) -> Array[Vector3i]:
 	var moves: Array[Vector3i] = []
+	_pressed = 0
+	_spans.clear()
 	var air: Dictionary = _blast_air(center, r)
 	if air.is_empty():
 		return moves
@@ -363,7 +378,7 @@ static func _rockfall(center: Vector2i, r: int, guards: Dictionary, changes: Dic
 				else:
 					pressed.append(c)
 				if moves.size() + pressed.size() == cap:
-					_press(center, pressed, hollow, guards, changes, moves)
+					_settle(center, pressed, hollow, guards, changes, moves)
 					return moves
 			for offset: Vector2i in ADJACENT:
 				var at: Vector2i = c + offset
@@ -380,8 +395,80 @@ static func _rockfall(center: Vector2i, r: int, guards: Dictionary, changes: Dic
 				elif not MELTABLE.has(material) or not breaks(at, guards) or World.machines.has(at) or not _dry_edge(at):
 					continue
 				bands[maxi(rank, cost)].append(at)
-	_press(center, pressed, hollow, guards, changes, moves)
+	_settle(center, pressed, hollow, guards, changes, moves)
 	return moves
+
+
+## После отрыва: спрессовать то, чему нет места в завале, обрушить то, что осталось висеть,
+## и запомнить вертикальный размах пролома по столбцам — для среза задней стены (_open_sky).
+static func _settle(center: Vector2i, pressed: Array[Vector2i], hollow: Dictionary, guards: Dictionary,
+		changes: Dictionary[Vector2i, int], moves: Array[Vector3i]) -> void:
+	_press(center, pressed, hollow, guards, changes, moves)
+	_pressed = pressed.size()
+	_spans.clear()
+	for c: Vector2i in hollow:
+		var span: Vector2i = _spans.get(c.x, Vector2i(c.y, c.y))
+		_spans[c.x] = Vector2i(mini(span.x, c.y), maxi(span.y, c.y))
+	_collapse(guards, changes)
+
+
+## Над проломом ничего не висит: блоки, которые после взрыва не связаны с остальной землёй
+## (жилы, крепкая порода, которые волна обошла), осыпаются на дно своего столбца. Козырёк,
+## который держится за склон, остаётся. То, что под охраной (опоры построек, земля под
+## растениями и могилками), и крепкие блоки построек не двигаются, даже если повисли.
+## Сколько блоков упало.
+static func _collapse(guards: Dictionary, changes: Dictionary[Vector2i, int]) -> int:
+	if _spans.is_empty():
+		return 0
+	var x0: int = World.W
+	var x1: int = -1
+	var y0: int = World.H
+	var y1: int = -1
+	for x: int in _spans:
+		x0 = mini(x0, x)
+		x1 = maxi(x1, x)
+		y0 = mini(y0, mini(_spans[x].x, World.surface[x]))
+		y1 = maxi(y1, _spans[x].y)
+	var box := Rect2i(Vector2i(maxi(x0 - 1, 0), maxi(y0 - 1, 0)), Vector2i.ZERO)
+	box.end = Vector2i(mini(x1 + 1, World.W - 1) + 1, mini(y1 + 1, World.H - 1) + 1)
+	# Что держится: всё твёрдое, связанное с боками и дном рамки вокруг пролома.
+	var held: Dictionary = {}
+	var queue: Array[Vector2i] = []
+	for y in range(box.position.y, box.end.y):
+		for x in [box.position.x, box.end.x - 1]:
+			queue.append(Vector2i(x, y))
+	for x in range(box.position.x, box.end.x):
+		queue.append(Vector2i(x, box.end.y - 1))
+	var head: int = 0
+	while head < queue.size():
+		var c: Vector2i = queue[head]
+		head += 1
+		if held.has(c) or not box.has_point(c) or not DB.tile_solid(_blast_tile(c, changes)):
+			continue
+		held[c] = true
+		for offset: Vector2i in ADJACENT:
+			queue.append(c + offset)
+	var fallen: int = 0
+	for x: int in _spans:
+		var rest: int = -1
+		for y in range(box.end.y - 2, box.position.y - 1, -1):
+			var c := Vector2i(x, y)
+			var tid: int = _blast_tile(c, changes)
+			if tid == IDs.T.AIR and _dry(c):
+				if rest < 0 and DB.tile_solid(_blast_tile(c + Vector2i.DOWN, changes)):
+					rest = y
+				continue
+			var to := Vector2i(x, rest)
+			if rest > y and DB.tile_solid(tid) and (soft_tile(tid) or LOOSE_HARD.has(tid)) \
+					and not held.has(c) and not guards.has(c) and not World.machines.has(c) \
+					and (Game.creative or not World.is_protected(c)) and _landing_open(to, guards):
+				changes[c] = IDs.T.AIR
+				changes[to] = tid
+				fallen += 1
+				rest -= 1
+			else:
+				rest = -1
+	return fallen
 
 
 ## Блокам без места в завале лететь некуда: волна прессует их о дно пролома. Из каждых
@@ -433,15 +520,11 @@ static func _blast_tile(c: Vector2i, changes: Dictionary[Vector2i, int]) -> int:
 ## где снизу и с боков есть стенки. Не разливаем лаву по всей площади волны.
 static func _melt_pockets(center: Vector2i, r: int, guards: Dictionary, moves: Array[Vector3i], changes: Dictionary[Vector2i, int]) -> int:
 	var limit: int = Balance.BOMB_WIDE_LAVA if r == Balance.BOMB_WIDE_RADIUS else Balance.BOMB_LAVA
-	# Куда лёг блок завала, лава не встаёт: иначе блок прилетал бы в лаву.
-	var landed: Dictionary = {}
-	for move: Vector3i in moves:
-		landed[move.y] = true
 	var heroes: Array[int] = _hero_columns(center, r)
 	var candidates: Array[Vector2i] = []
 	for move: Vector3i in moves:
 		var below := Vector2i(move.x % World.W, move.x / World.W + 1)
-		if below.y >= center.y and not landed.has(below.y * World.W + below.x) and _lava_clear(below.x, center.x, heroes) \
+		if below.y >= center.y and _lava_clear(below.x, center.x, heroes) \
 				and MELTABLE.has(_blast_tile(below, changes)) and MELTABLE.has(World.get_tile_v(below)):
 			candidates.append(below)
 	var count_melted: int = 0
@@ -458,6 +541,25 @@ static func _melt_pockets(center: Vector2i, r: int, guards: Dictionary, moves: A
 			if count_melted == limit:
 				break
 	return count_melted
+
+
+## Столбцы пролома, открытые небу после взрыва: столбец → строка, ниже которой снова стена.
+## Столбец открыт, если под самым рельефом теперь пусто (один клочок под охраной на кромке
+## не в счёт: он висит над воронкой). Под нетронутой землёй стена остаётся, это уже пещера.
+## Срез идёт до самой глубокой пустой клетки пролома в столбце. Вызывается после записи
+## клеток в мир.
+static func _open_sky() -> Dictionary[int, int]:
+	var rows: Dictionary[int, int] = {}
+	for x: int in _spans:
+		var top: int = World.wall_top(x)
+		var from: int = top if World.get_tile(x, top) == IDs.T.AIR else top + 1
+		if from >= World.H or World.get_tile(x, from) != IDs.T.AIR or not _dry(Vector2i(x, from)):
+			continue
+		for y in range(_spans[x].y, from - 1, -1):
+			if World.get_tile(x, y) == IDs.T.AIR and _dry(Vector2i(x, y)):
+				rows[x] = y
+				break
+	return rows
 
 
 ## Столбцы героев в зоне пролома. Волна роняет героя в новую полость, и лава на его пути
@@ -484,12 +586,14 @@ static func _lava_clear(x: int, center_x: int, heroes: Array[int]) -> bool:
 	return true
 
 
-## Траектории для показа: блок вылетает только из клетки, которая после взрыва пуста.
-## Спрессованный на месте блок (его клетку занял завал) не летит.
+## Траектории для показа: блок вылетает только из клетки, которая после взрыва пуста, и
+## летит только туда, где после взрыва твёрдо. Спрессованный на месте блок (его клетку занял
+## завал) не летит; не летит и блок, место которого на дне оплавилось в лаву.
 static func _rock_sample(moves: Array[Vector3i], changes: Dictionary[Vector2i, int]) -> Array[Vector3i]:
 	var flying: Array[Vector3i] = []
 	for move: Vector3i in moves:
-		if changes.get(Vector2i(move.x % World.W, move.x / World.W), -1) == IDs.T.AIR:
+		if changes.get(Vector2i(move.x % World.W, move.x / World.W), -1) == IDs.T.AIR \
+				and DB.tile_solid(_blast_tile(Vector2i(move.y % World.W, move.y / World.W), changes)):
 			flying.append(move)
 	if flying.size() <= NetCodec.BLAST_ANIM_LIMIT:
 		return flying
@@ -530,7 +634,8 @@ static func _unpack_rocks(center: Vector2i, bytes: PackedByteArray) -> Array[Vec
 ## бомба переносит камень и оставляет оплавленный след одним ходом хоста.
 static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Dictionary:
 	var out: Dictionary = {"center": center, "radius": r, "atomic": atomic, "broken": 0, "compacted": 0, "dropped": {},
-			"glass": 0, "trophy": 0, "crystals": 0, "obsidian": 0, "melted": 0, "chained": 0, "flown": 0}
+			"glass": 0, "trophy": 0, "crystals": 0, "obsidian": 0, "melted": 0, "chained": 0, "flown": 0,
+			"sky_columns": 0}
 	if not Net.is_authority():
 		return out
 	var start: int = Time.get_ticks_usec()
@@ -546,6 +651,7 @@ static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Di
 		out["compacted"] = changes.size()
 		var moves: Array[Vector3i] = _rockfall(center, r, guards, changes)
 		out["broken"] = moves.size()
+		out["pressed"] = _pressed
 		out["melted"] = _melt_pockets(center, r, guards, moves, changes)
 		aftermath(center, r, guards, out, changes, moves)
 		out["plan_us"] = Time.get_ticks_usec() - start
@@ -560,6 +666,9 @@ static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Di
 		var commit_start: int = Time.get_ticks_usec()
 		World.apply_blast_cells(changes)
 		out["commit_us"] = Time.get_ticks_usec() - commit_start
+		# В сети срез клиентам не уходит: там воронка остаётся с задней стеной у всех одинаково.
+		if not Net.is_online():
+			out["sky_columns"] = World.cut_sky(_open_sky())
 		if r == Balance.BOMB_WIDE_RADIUS:
 			World.reveal_cells(footprint)
 	else:
@@ -793,6 +902,9 @@ static func audit() -> Dictionary:
 		"bomb_wide_cells": offsets(Balance.BOMB_WIDE_RADIUS).size(),
 		"bomb_wide_width": Balance.BOMB_WIDE_RADIUS * 2 + 1,
 		"bomb_wide_glass": Balance.BOMB_WIDE_GLASS,
+		"bomb_rockfall": Balance.BOMB_ROCKFALL,
+		"bomb_wide_rockfall": Balance.BOMB_WIDE_ROCKFALL,
+		"bomb_press": Balance.BOMB_PRESS,
 		"trophies": Balance.BOMB_TROPHIES,
 		"crystals": Balance.BOMB_CRYSTALS,
 		"obsidian": Balance.BOMB_OBSIDIAN,

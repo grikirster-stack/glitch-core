@@ -100,6 +100,7 @@
 | подсказка управления клавишами | SPACE — jump, A D — walk, E — action, TAB — backpack, wheel — next item, ESC — pause | надпись клавиши — заглавными, как на клавиатуре; подпись — со строчной, тем же словом, что на кнопке телефона |
 | постройки логики: режимы и подписи | датчик: DAY, NIGHT, ENEMY; заслонка: “YES” / “NOT”; ноты пианино: C D E F G A B; ON / OFF; store / release (накопитель) | подписи на постройке и в подсказке — заглавными, как по-русски; «клетка» в мире — square, как у заводного котика: «12 squares» |
 | журнал: дневник, находки, хозяйство | journal: diary, finds, farm | страницы журнала (J); «Находки» в кавычках — “Finds”. Доска «Хозяйства»: разделы — WORKERS, ORDERS, FISH BANKS, STALL, MAIL, FISH, WORMS (заглавными, как по-русски); «Эта смена: …» — «Today: …», «Прошлая смена: …» — «Yesterday: …»; «зарплата» — «wages»; «затор» — «jam»: «Заторов нет» — «No jams», «Нужна твоя лапа: 3» — «Your paw is needed: 3»; «место свободно» — «free spot»; «общая казна» — «shared bank» |
+| ярмарка соседей: вражда, вызов, налёт, флажок, дело | the fair: feud, challenge, raid, flag, job | одно слово на всех экранах: «вызывает тебя на вражду» — «challenges you to a feud», не duel и не rivalry; дело ярмарки — job («Pick tomorrow’s job»), потому что Trade — кнопка обмена; дела — Pond, Stall, Mail; итог «Мир» — Peace (не World: у строки свой контекст); смена ярмарки — shift; соперник — rival; двор — farm, рекорд двора — farm record; копилка — fish bank, в длинной строке коротко — bank |
 | код схемы | blueprint code | «Схема не вставилась: код оборван» — «…: the code is cut off» |
 | тетрадь схем, чертёж | blueprint notebook, blueprint | клавиша N; схема тетради — blueprint, её призрак в мире — ghost («Нажимай на призраки» — «Tap the ghosts»), построенная схема в мире — circuit; «Моя схема 3» — «My blueprint 3», «Схема друга 2» — «Friend's blueprint 2», «Схема на 7 блоков» — «Blueprint with 7 blocks», «Схема котика Мурзик: 7 блоков.» — «Murzik's blueprint: 7 blocks.»; кнопки — Build from blueprint, Place blueprint, Remove ghost, Code, To world, Delete; подписи клеток — как на постройке: YES, NOT, DAY, NIGHT, ENEMY, ноты C D E…, «0,5 с» — «0.5 s», «осн. 2» — «base 2» |
 | редактор карты: кисть, ластик, область, сеятель, рука, пипетка | map editor: brush, eraser, area, seeder, hand, picker | «мазок» — «stroke»: «отменить и вернуть мазок» — «undo and redo a stroke»; густота сеятеля — sparse, medium, thick; «Моя карта» — «My map», «Ровная площадка» — «Flat ground»; «Пройтись котиком» — «Walk as the kitty» |
@@ -237,6 +238,7 @@ flowers at the entrance, фонарик — lantern, флажок — flag, та
 | смена; забег; хост | día; partida; anfitrión | |
 | жители; ратуша; поручение города | habitantes; ayuntamiento; encargo | |
 | копилка, прилавок, прокат, канатка | alcancía, puesto, alquiler, teleférico | |
+| ярмарка: вражда, вызвать, налёт на копилку, флажок, дело, место | feria: duelo, retar, asalto, bandera, actividad, lugar | налёт теней — incursión, налёт на копилку — asalto («Permitir asaltos»); место в таблице — lugar, потому что puesto — это прилавок; дела — Estanque, Puesto, Correo; бонус — bono; итог «Мир» — Paz; смена ярмарки — turno |
 | ящик заказа; ящик червя | caja de pedidos; caja del gusano | |
 | нора, кормушка, лакомство, рейс | madriguera, comedero, golosina, viaje | червь — gusano |
 | хотбар; рюкзак; сундук | barra rápida; mochila; cofre | |
@@ -298,6 +300,7 @@ solo arranque». В кнопки «tarjetas» и «cualquiera» не входя�
 | чертёж, схема; тетрадь схем | projeto; caderno de projetos | |
 | журнал; вкладка «Дневник»; «Находки»; «Хозяйство» | diário; «Páginas»; «Achados»; «Fazenda» | |
 | смена; забег; хост | dia; partida; anfitrião | |
+| ярмарка: вражда, вызвать, налёт на копилку, флажок, дело, место | feira: duelo, desafiar, saque, bandeira, atividade, posição | налёт теней — ataque, налёт на копилку — saque («Permitir saques»); дела — Lago, Barraca, Correio; итог «Мир» — Paz; смена ярмарки — turno; проба — teste; работник — trabalhador |
 | жители; ратуша; поручение города; задание жителя | moradores; prefeitura; missão; tarefa | |
 | копилка, прилавок, прокат, канатка | cofrinho, barraca, aluguel, teleférico | |
 | ящик заказа; ящик червя | caixa de pedidos; caixa da minhoca | |
@@ -360,6 +363,7 @@ vez só». В кнопки «cartões» и «qualquer um» не входят: к
 | смена; забег; хост | hari; permainan; tuan rumah | |
 | жители; ратуша; поручение города; задание жителя | warga; balai kota; misi; tugas | |
 | копилка, прилавок, прокат, канатка | celengan, lapak, penyewaan, kereta gantung | опора — tiang, трос — kabel |
+| ярмарка: вражда, вызвать, налёт, флажок, дело, место | bazar: duel, tantang, serbuan, bendera, kegiatan, peringkat | ярмарка — bazar, не pekan raya; двор и хозяйство — kebun, как вкладка журнала; продавец — penjaga lapak; дела — Kolam, Lapak, Pos; итог «Мир» — Damai; смена ярмарки — giliran; keahlian — это навык, для дела ярмарки его не берём |
 | ящик заказа; ящик червя | kotak pesanan; kotak cacing | |
 | нора, кормушка, лакомство, рейс | liang, tempat makan, camilan, perjalanan | червь — cacing |
 | хотбар; рюкзак; сундук; клетка | bilah cepat; ransel; peti; petak | |
@@ -428,6 +432,7 @@ dari konsol», «peti kosong». Хвост плашки ПК — « · [X] — a
 | смена; забег; хост | gün; oyun; ev sahibi | |
 | жители; горожане; ратуша; поручение | sakinler; kasabalılar; belediye binası; görev | |
 | копилка, прилавок, прокат, канатка | kumbara, tezgâh, kiralama, teleferik | опора — direk, трос — halat |
+| ярмарка: вражда, вызвать, налёт, флажок, дело, место | panayır: düello, meydan oku, baskın, bayrak, iş, sıra | сторож — bekçi; работник — işçi; зарплата — ücret; дела — Gölet, Tezgâh, Posta; итог «Мир» — Barış; смена ярмарки — vardiya |
 | ящик заказа; ящик червя | sipariş kutusu; solucan kutusu | |
 | нора, кормушка, лакомство, рейс | yuva, yemlik, atıştırmalık, sefer | червь — solucan |
 | хотбар; рюкзак; сундук; клетка | hızlı sıra; çanta; sandık; kare | |
