@@ -145,6 +145,8 @@ static func clean(v) -> Dictionary:
 	out["sent"] = maxi(0, int(v.get("sent", 0)))
 	out["potion"] = maxi(-1, int(v.get("potion", -1)))
 	out["brewed"] = v.get("brewed", false) is bool and bool(v.get("brewed", false))
+	if v.has("drip_left"):   # почта соседей ярмарки (drips): сколько ещё зачислить в эту смену
+		out["drip_left"] = clampi(int(v.get("drip_left", 0)), 0, 999)
 	if v.get("cell") is Vector2i:
 		out["cell"] = v["cell"]
 	if v.get("orders") is Array:
@@ -584,12 +586,36 @@ static func shortage(st: Dictionary, chests) -> Array:
 	return out
 
 
-## Осторожный прогноз для ярмарки: только выручка рейсов, которая влезет в ящик сейчас.
-static func expected_route_payment(st: Dictionary) -> int:
+## Осторожный прогноз для ярмарки: только выручка рейсов, которая влезет в ящик сейчас. У почты
+## соседей (drips) — та часть, что зачислится в эту смену.
+static func expected_route_payment(st: Dictionary, uid: int = 0) -> int:
 	var earning: int = int(st["waiting"])
 	if st["away"]:
 		earning += int(st["due"])
+	if drips(uid):
+		earning = drip_share(earning)
 	return mini(earning, Balance.MAIL_TILL - int(st["till"]))
+
+
+## Почта соседей ярмарки (Снежок, Ириска; ADR-034, «Ровные смены соседей») зачисляет выручку не
+## разом: на каждом рассвете — половину того, что ждёт зачисления (с округлением вверх), остаток —
+## на следующих. Всего рыбок столько же, цены и заказы прежние. Замер fair_yard_balance (#1516):
+## ракета Ириски возвращается раз в два дня, и выручка рейса падала в одну смену — смены скакали
+## 9 / 18–27. В среднем она слабее двора с прудом и прилавком (15,9 очка против 18), но удачная
+## смена брала раунд, и Ириска выигрывала у него 3 вражды из 4. Почта игроков не меняется.
+const DRIP := true
+
+
+static func drips(uid: int) -> bool:
+	return DRIP and (uid == NetCodec.FAIR_TRADER_UID or uid == NetCodec.FAIR_FISHER_UID)
+
+
+## Сколько из total рыбок зачислить на этом рассвете: половину, с округлением вверх. Пробовали «не
+## меньше трёх» (бонус дела с трёх рыбок): средний счёт Ириски прежний, но рейс в шесть рыбок
+## по-прежнему падал по три в соседние смены, и у двора с прудом и прилавком она снова брала 3
+## вражды из 4. С половиной — 1 из 4; цена — бонус дела в дни плохой торговли (ADR-034).
+static func drip_share(total: int) -> int:
+	return (maxi(0, total) + 1) / 2
 
 
 ## Оплата рейса на следующий рассвет и сколько войдёт при нынешнем заполнении ящика.
@@ -611,9 +637,13 @@ static func settle_till(uid: int, st: Dictionary) -> void:
 	if room <= 0:
 		return
 	var route: int = mini(room, int(st["waiting"]))
+	if drips(uid):   # почта соседей: не больше доли этого рассвета (dawn ставит drip_left)
+		route = mini(route, int(st.get("drip_left", 0)))
 	var barter: int = mini(room - route, int(st["barter_waiting"]))
 	if route == 0 and barter == 0:
 		return
+	if drips(uid):
+		st["drip_left"] = int(st.get("drip_left", 0)) - route
 	st["waiting"] -= route
 	st["barter_waiting"] -= barter
 	st["till"] += route + barter
@@ -660,6 +690,8 @@ static func dawn(uid: int, day: int, chests) -> Dictionary:
 		st["due"] = 0
 		st["from"] = []
 		st["brewed"] = false
+	if drips(uid):
+		st["drip_left"] = drip_share(int(st["waiting"]))
 	settle_till(uid, st)
 	res["waiting"] = st["waiting"]
 

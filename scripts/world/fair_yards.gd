@@ -419,7 +419,7 @@ func expects_mail(minimum: int) -> bool:
 	if not lots.has(TRADER):
 		return false
 	var order: Dictionary = Mail.state(TRADER_UID)
-	return Mail.expected_route_payment(order) >= minimum
+	return Mail.expected_route_payment(order, TRADER_UID) >= minimum
 
 
 ## Вывеска двора бота стоит у этой копилки (draw_sign): флажки побед бот носит на ней.
