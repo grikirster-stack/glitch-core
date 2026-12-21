@@ -14144,6 +14144,22 @@ msgid "{кто} {что}"
 msgstr "{кто} {что}"
 
 #: scripts/machines/workplace.gd
+msgid "Сундук делают из медных слитков (нужно %d), слиток — из медной руды (по %d), руды хватает. Рюкзак, раздел «Хозяйство»; сундук поставь не дальше %d клеток."
+msgstr "Sandık bakır külçelerden yapılır (%d tane gerek), külçe bakır cevherinden (her biri %d), cevherin yetiyor. Çanta, Çiftlik bölümü; sandığı en fazla %d kare uzağa koy."
+
+#: scripts/machines/workplace.gd
+msgid "Сундук делают из медных слитков (нужно %d), слиток — из медной руды (по %d). Руду копают в жилах под землёй. Сундук поставь не дальше %d клеток."
+msgstr "Sandık bakır külçelerden yapılır (%d tane gerek), külçe bakır cevherinden (her biri %d). Cevher yer altındaki damarlardan kazılır. Sandığı en fazla %d kare uzağa koy."
+
+#: scripts/machines/workplace.gd
+msgid "Сундук делают лапками из медных слитков (нужно %d): рюкзак, раздел «Хозяйство». Поставь его не дальше %d клеток отсюда."
+msgstr "Sandık bakır külçelerden patiyle yapılır (%d tane gerek): çanta, Çiftlik bölümü. Onu buradan en fazla %d kare uzağa koy."
+
+#: scripts/machines/workplace.gd
+msgid "Сундук у тебя в рюкзаке: поставь его не дальше %d клеток отсюда."
+msgstr "Çantanda bir sandık var: onu buradan en fazla %d kare uzağa koy."
+
+#: scripts/machines/workplace.gd
 msgid "Это рабочее место котика %s"
 msgstr "Bu, %s adlı kedinin iş yeri"
 
