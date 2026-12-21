@@ -50,10 +50,12 @@ func _work_day() -> void:
 	var basket: WorkBasket = World.machines[market + Fair.Sites.BASKET]
 	var ripe: int = basket._ripe_plant()
 	ok("корзина нашла свой сад", ripe >= 0 and Game.fair.sites.orchard_at(World.plants[ripe]) == Fair.MERCHANT)
-	var apples: int = Stall.chest_count(store, IDs.I.APPLE)
-	var order: Dictionary = shop._arrive(IDs.I.APPLE, 3, 5)
+	# Плод сада — тот, что растёт в краю (--scenario-biome): в Снегу и Горах шишки, в Грибном лесу грибы.
+	var fruit: int = Biomes.local_item(World.biome, IDs.I.APPLE)
+	var apples: int = Stall.chest_count(store, fruit)
+	var order: Dictionary = shop._arrive(fruit, 3, 5)
 	order["st"] = Stall.Cs.WAIT
-	ok("продавец отдал яблоки из сада", shop.seller_sell(order) and Stall.chest_count(store, IDs.I.APPLE) == apples - 3)
+	ok("продавец отдал яблоки из сада", shop.seller_sell(order) and Stall.chest_count(store, fruit) == apples - 3)
 
 
 func _score_math() -> void:
@@ -1127,8 +1129,10 @@ func run() -> void:
 	ok("после загрузки сохраняются выплаты, вражда и соседи", Game.fair.view(player) == before)
 	_dawn()
 	me = Game.fair.view(player)
+	# У Ириски первая смена бывает и нулевой: её первую посылку берёт только подходящий заказ края
+	# (FairYards.establish), в другом краю (--scenario-biome) его может не быть. Смена ей засчитана.
 	ok("первая победа, ботам начислены очки", me.get("history") == [39] and me["wins"] == 1
-			and me["rows"][0]["history"][0] > 0 and me["rows"][1]["history"][0] > 0, str(me))
+			and me["rows"][0]["history"][0] > 0 and me["rows"][1]["history"].size() == 1, str(me))
 	Game.fair.dawn(Game.day_number)
 	_dawn(true)
 	ok("повторный и пропущенный рассвет не меняют счёт", Game.fair.view(player).get("history") == [39])
