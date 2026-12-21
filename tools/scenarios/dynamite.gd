@@ -432,7 +432,9 @@ func _bomb() -> void:
 	await wait(1.0)
 	var look: Vector2 = player.camera.offset if player.camera != null else Vector2.ZERO
 	var to_blast: Vector2 = (World.cell_to_world(c) as Vector2) - player.global_position
-	var looked: bool = player.blast_glances == glances0 + 1 and look.length() > 1.0 and look.dot(to_blast) > 0.0
+	# Малая волна: камера сдвигается к взрыву, но не отъезжает — зум игрока прежний.
+	var looked: bool = player.blast_glances == glances0 + 1 and look.length() > 1.0 and look.dot(to_blast) > 0.0 \
+			and player.view_zoom != null and is_equal_approx(player.camera.zoom.x, player.view_zoom.current)
 	await wait(1.5)
 	ok("героя в трёх клетках от бомбы подбросило — здоровье прежнее",
 			bool(second["boom"]) and player.blast_tosses == tosses0 + 1 and player.hp == hp0 and not player.dead,
@@ -448,6 +450,18 @@ func _bomb() -> void:
 	GlitchFx.calm = calm0
 	player.blast_glance(player.global_position + Vector2(100000.0, 0.0))
 	ok("в режиме «Меньше глитча и мерцания» и на далёкий взрыв камера не смотрит", player.blast_glances == glances1)
+	# Широкая волна (159 клеток) шире экрана: на время взгляда камера ещё и отъезжает до самого
+	# дальнего зума, потом возвращается к зуму игрока. Зум игрока и профиль не меняются.
+	var zoom0: float = player.view_zoom.current if player.view_zoom != null else 0.0
+	var target0: float = player.view_zoom.target if player.view_zoom != null else 0.0
+	player.blast_glance(player.global_position + Vector2(64.0, 0.0), true)
+	await wait(1.0)
+	var far: float = player.camera.zoom.x if player.camera != null else 0.0
+	await wait(Player.GLANCE_IN + Player.GLANCE_HOLD + Player.GLANCE_OUT)
+	ok("широкий взрыв: камера на время взгляда отъезжает до самого дальнего зума и возвращается",
+			zoom0 > ViewZoom.MIN and is_equal_approx(far, ViewZoom.MIN) and player.view_zoom.wide == 1.0
+			and is_equal_approx(player.camera.zoom.x, zoom0) and player.view_zoom.target == target0,
+			"зум игрока %.2f, во время взгляда %.2f, после %.2f" % [zoom0, far, player.camera.zoom.x])
 	# Стекло для копки берём там, где его оставил взрыв. Лаву рядом убираем: проверка про стекло.
 	var glass := Vector2i(-1, -1)
 	for cell: Vector2i in second["area"]:
