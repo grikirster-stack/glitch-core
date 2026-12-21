@@ -18756,8 +18756,8 @@ msgid "ЯЩИК ЗАКАЗА"
 msgstr "ORDER BOX"
 
 #: scripts/ui/inventory_panel.gd
-msgid "ЯЩИК ЗАПРОСА"
-msgstr "REQUEST BOX"
+msgid "ЯЩИК ЧЕРВЯ"
+msgstr "WORM BOX"
 
 #: scripts/ui/inventory_panel.gd
 #: scripts/ui/touch_controls.gd

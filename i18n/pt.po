@@ -18756,8 +18756,8 @@ msgid "ЯЩИК ЗАКАЗА"
 msgstr "CAIXA DE PEDIDOS"
 
 #: scripts/ui/inventory_panel.gd
-msgid "ЯЩИК ЗАПРОСА"
-msgstr "CAIXA DE ENCOMENDAS"
+msgid "ЯЩИК ЧЕРВЯ"
+msgstr "CAIXA DA MINHOCA"
 
 #: scripts/ui/inventory_panel.gd
 #: scripts/ui/touch_controls.gd

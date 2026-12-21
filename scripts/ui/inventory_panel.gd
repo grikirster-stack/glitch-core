@@ -151,7 +151,7 @@ var _font: Font = null
 var _width_cache: Dictionary = {}       ## кегль -> {строка -> ширина}
 var _line_cache: Dictionary = {}        ## кегль -> {строка -> TextLine}
 var _wrap_cache: Dictionary = {}        ## "кегль|ширина|строк|текст" -> строки
-var _chest_title: String = ""   ## ставит open_chest: «СУНДУК», «ЯЩИК ЗАПРОСА», «ТАЙНИК «…»»
+var _chest_title: String = ""   ## ставит open_chest: «СУНДУК», «ЯЩИК ЧЕРВЯ», «ТАЙНИК «…»»
 var _toast_col: Color = C_TEXT
 var _toast_until: int = 0
 var _flash_rec: Dictionary = {}
@@ -220,7 +220,7 @@ func open_chest(p: Player, c: Chest) -> void:
 	_bind_seen(p)
 	_rows_fresh()
 	visible = true
-	_chest_title = tr("ЯЩИК ЗАПРОСА") if c is RequestBox else (tr("ЯЩИК ЗАКАЗА") if c is OrderBox else tr("СУНДУК"))
+	_chest_title = tr("ЯЩИК ЧЕРВЯ") if c is RequestBox else (tr("ЯЩИК ЗАКАЗА") if c is OrderBox else tr("СУНДУК"))
 	if c != null and c.neighbour() != null:
 		_chest_title = tr("СУНДУК СОСЕДА")
 	# Ящик заказа: число меняют у выбранной ячейки ряда — сначала это первая с заказом.
