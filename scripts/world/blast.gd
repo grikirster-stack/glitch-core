@@ -31,6 +31,8 @@ const ADJACENT: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Ve
 ## Крепкое, что всё же осыпается, если повисло над проломом: это порода, а не постройка.
 ## Панели, сталь, двери базы и коренная порода висят, как висели.
 const LOOSE_HARD: Array[int] = [IDs.T.CRYSTAL_ORE, IDs.T.OBSIDIAN]
+## Столько клеток тумана широкая волна снимает за кадр после взрыва.
+const REVEAL_STEP: int = 900
 ## На столько клеток над рельефом ищем воздух для завала (он не выше семи блоков).
 const BANK_SKY: int = 9
 
@@ -42,6 +44,12 @@ static var count: int = 0
 static var _spans: Dictionary[int, Vector2i] = {}
 ## Сколько блоков последнего пролома не уместилось в завал и спрессовано о дно.
 static var _pressed: int = 0
+## Снимок воды и тел на время плана взрыва (_scan_begin). Пустая область — снимка нет.
+static var _scan_box: Rect2i = Rect2i()
+static var _scan_inner: Rect2i = Rect2i()
+static var _scan_wet: Dictionary = {}
+static var _scan_damp: Dictionary = {}
+static var _scan_bodies: Array[Rect2] = []
 
 
 # ------------------------------------------------------------------ КРУГ И КОЛЬЦО
@@ -89,12 +97,27 @@ static func disc(center: Vector2i, r: int) -> Array[Vector2i]:
 
 
 ## Кольцо в одну клетку вокруг круга: край следа. У радиуса 7 — 48 клеток.
+## Идём по строкам большего круга от краёв внутрь до первой клетки меньшего: у широкой
+## волны это три с половиной сотни клеток вместо перебора всех семи тысяч. Порядок — как
+## у перебора: строки сверху вниз, в строке слева направо.
 static func ring(center: Vector2i, r: int) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var ry: int = depth(r)
-	for o in _offsets(r + 1, ry + 1):
-		if not _inside(o.x, o.y, r, ry):
-			out.append(center + o)
+	var x2: int = (r + 1) * (r + 2)
+	var y2: int = (ry + 1) * (ry + 2)
+	for dy in range(-ry - 1, ry + 2):
+		var half: int = mini(r + 1, floori(sqrt(float(x2 * (y2 - dy * dy)) / float(y2)))) if y2 > 0 else r + 1
+		var inner: int = half
+		while inner >= 0 and not _inside(inner, dy, r, ry):
+			inner -= 1
+		if inner < 0:
+			for dx in range(-half, half + 1):
+				out.append(center + Vector2i(dx, dy))
+			continue
+		for dx in range(-half, -inner):
+			out.append(center + Vector2i(dx, dy))
+		for dx in range(inner + 1, half + 1):
+			out.append(center + Vector2i(dx, dy))
 	return out
 
 
@@ -233,11 +256,19 @@ static func compaction(center: Vector2i, r: int, guards: Dictionary, footprint: 
 				forbidden.append(rect)
 	# Пруды соседей по ярмарке проверяем через тот же реестр, что при обычной копке.
 	var fair: bool = not Game.creative and not Game.fair.sites.lots.is_empty()
+	# Клеток в широкой волне семь тысяч, меняется из них десятая часть: замену берём из
+	# таблицы по номеру тайла, размеры мира — из локальных переменных.
+	var dense := PackedByteArray()
+	dense.resize(IDs.TILE_COUNT)
+	for tid in IDs.TILE_COUNT:
+		dense[tid] = _compressed(tid)
+	var w: int = World.W
+	var h: int = World.H
 	for c in footprint:
-		if c.x < 0 or c.x >= World.W or c.y < 0 or c.y >= World.H:
+		if c.x < 0 or c.x >= w or c.y < 0 or c.y >= h:
 			continue
-		var before: int = map[c.y * World.W + c.x]
-		var after: int = _compressed(before)
+		var before: int = map[c.y * w + c.x]
+		var after: int = dense[before]
 		if after == before or guards.has(c):
 			continue
 		var blocked: bool = false
@@ -251,16 +282,78 @@ static func compaction(center: Vector2i, r: int, guards: Dictionary, footprint: 
 
 
 static func _dry(c: Vector2i) -> bool:
+	if _scan_box.has_point(c):
+		return not _scan_wet.has(c)
 	return World.fluid_level(c) == 0 and World.lava_level(c) == 0
 
 
 ## Слой вокруг жидких клеток не проламываем. Даже тонкий невидимый слой воды учитывается.
 static func _dry_edge(c: Vector2i) -> bool:
+	if _scan_inner.has_point(c):
+		return not _scan_damp.has(c)
 	for dy in range(-1, 2):
 		for dx in range(-1, 2):
 			if not _dry(c + Vector2i(dx, dy)):
 				return false
 	return true
+
+
+## Снимок на время плана одного взрыва: где вода и лава, какие клетки с ними соседствуют и где
+## стоят тела. Без него каждая проверка кромки спрашивала мир восемнадцать раз, а проверка
+## тела перебирала группы узлов на каждую клетку завала: на поверхности это была половина
+## кадра детонации. Жидкость и тела за время плана не меняются.
+static func _scan_begin(center: Vector2i, r: int) -> void:
+	var reach := Vector2i(r + 4, depth(r) + 4)
+	var box: Rect2i = Rect2i(center - reach, reach * 2 + Vector2i.ONE).intersection(Rect2i(0, 0, World.W, World.H))
+	_scan_wet.clear()
+	_scan_damp.clear()
+	_scan_bodies.clear()
+	var fluid: PackedByteArray = World.fluid
+	var lava: PackedByteArray = World.lava
+	var has_lava: bool = lava.size() == World.W * World.H
+	var dry_row := PackedByteArray()
+	dry_row.resize(box.size.x)
+	for y in range(box.position.y, box.end.y):
+		var from: int = y * World.W + box.position.x
+		# Сухой ряд сравнивается целиком, без цикла скрипта по клеткам.
+		if fluid.slice(from, from + box.size.x) == dry_row and (not has_lava or lava.slice(from, from + box.size.x) == dry_row):
+			continue
+		for x in box.size.x:
+			if fluid[from + x] != 0 or (has_lava and lava[from + x] != 0):
+				var wet := Vector2i(box.position.x + x, y)
+				_scan_wet[wet] = true
+				for dy in range(-1, 2):
+					for dx in range(-1, 2):
+						_scan_damp[wet + Vector2i(dx, dy)] = true
+	var heroes: Array = Game.players if not Game.players.is_empty() else [Game.local_player]
+	for h in heroes:
+		if h != null and is_instance_valid(h) and not bool(h.get("dead")):
+			_scan_bodies.append(Rect2((h as Node2D).global_position - Vector2(6.0, 11.0), Vector2(12.0, 22.0)))
+	for group in ["phantom", "cat_mob"]:
+		for n in World.get_tree().get_nodes_in_group(group):
+			if is_instance_valid(n):
+				_scan_bodies.append(Rect2((n as Node2D).global_position - Vector2(6.0, 8.0), Vector2(12.0, 16.0)))
+	_scan_box = box
+	_scan_inner = box.grow(-1)
+
+
+static func _scan_end() -> void:
+	_scan_box = Rect2i()
+	_scan_inner = Rect2i()
+	_scan_wet.clear()
+	_scan_damp.clear()
+	_scan_bodies.clear()
+
+
+## Стоит ли в клетке герой, тень или котик-моб. В плане взрыва — по снимку, иначе спрашиваем мир.
+static func _body(c: Vector2i) -> bool:
+	if not _scan_box.has_area():
+		return World._body_in_cell(c)
+	var cell: Rect2 = Rect2(Vector2(c * World.TILE), Vector2(World.TILE, World.TILE)).grow(-1.0)
+	for body: Rect2 in _scan_bodies:
+		if body.intersects(cell):
+			return true
+	return false
 
 
 ## Ищем только воздух своей пещеры/поверхности, не складываем камень за глухой стеной.
@@ -273,13 +366,19 @@ static func _blast_air(center: Vector2i, r: int) -> Dictionary:
 	var queue: Array[Vector2i] = [center]
 	var head: int = 0
 	var height: int = depth(r) + 2
+	# Тайлы и рельеф читаем прямо из массивов, дешёвые отказы — первыми: клеток здесь тысячи.
+	var tiles: PackedByteArray = World.tiles
+	var surface: PackedInt32Array = World.surface
+	var w: int = World.W
+	var h: int = World.H
 	while head < queue.size():
 		var c: Vector2i = queue[head]
 		head += 1
 		for offset: Vector2i in ADJACENT:
 			var at: Vector2i = c + offset
-			if not air.has(at) and World.in_bounds(at.x, at.y) and _inside(at.x - center.x, at.y - center.y, r + 2, height) \
-					and at.y >= World.surface[at.x] - BANK_SKY and World.get_tile_v(at) == IDs.T.AIR and _dry(at):
+			if at.x < 0 or at.y < 0 or at.x >= w or at.y >= h or tiles[at.y * w + at.x] != IDs.T.AIR or air.has(at):
+				continue
+			if at.y >= surface[at.x] - BANK_SKY and _inside(at.x - center.x, at.y - center.y, r + 2, height) and _dry(at):
 				air[at] = true
 				queue.append(at)
 	return air
@@ -287,7 +386,7 @@ static func _blast_air(center: Vector2i, r: int) -> Dictionary:
 
 static func _landing_open(c: Vector2i, guards: Dictionary) -> bool:
 	return not guards.has(c) and not World.machines.has(c) and _dry_edge(c) \
-			and (Game.creative or not World.is_protected(c)) and not World._body_in_cell(c)
+			and (Game.creative or not World.is_protected(c)) and not _body(c)
 
 
 ## Завалы остаются на сухих плечах за ядром, не заполняют только что открытый пролом.
@@ -333,6 +432,17 @@ static func _fracture_rank(c: Vector2i, center: Vector2i, core: int, tid: int) -
 ## Когда места нет (тесная выработка, глухой карман), волна прессует породу о дно пролома:
 ## из Balance.BOMB_PRESS блоков выходит один уплотнённый (_press). Полость остаётся и там.
 static func _rockfall(center: Vector2i, r: int, guards: Dictionary, changes: Dictionary[Vector2i, int]) -> Array[Vector3i]:
+	# Взрыв снимок уже сделал; расчёт без взрыва (сценарии) делает свой и убирает его за собой.
+	var own: bool = not _scan_box.has_area()
+	if own:
+		_scan_begin(center, r)
+	var moves: Array[Vector3i] = _tear(center, r, guards, changes)
+	if own:
+		_scan_end()
+	return moves
+
+
+static func _tear(center: Vector2i, r: int, guards: Dictionary, changes: Dictionary[Vector2i, int]) -> Array[Vector3i]:
 	var moves: Array[Vector3i] = []
 	_pressed = 0
 	_spans.clear()
@@ -355,6 +465,11 @@ static func _rockfall(center: Vector2i, r: int, guards: Dictionary, changes: Dic
 	bands[0].append(center)
 	var filled := [0, 0]
 	var seen := {center: true}
+	# Соседей у фронта тысячи: тайлы, размеры мира и глубину волны держим под рукой.
+	var tiles: PackedByteArray = World.tiles
+	var w: int = World.W
+	var h: int = World.H
+	var ry: int = depth(r)
 	var hollow: Dictionary = {}
 	var pressed: Array[Vector2i] = []
 	for rank in range(limit + 1):
@@ -382,10 +497,10 @@ static func _rockfall(center: Vector2i, r: int, guards: Dictionary, changes: Dic
 					return moves
 			for offset: Vector2i in ADJACENT:
 				var at: Vector2i = c + offset
-				if seen.has(at) or not World.in_bounds(at.x, at.y) or not _inside(at.x - center.x, at.y - center.y, r, depth(r)):
+				if seen.has(at) or at.x < 0 or at.y < 0 or at.x >= w or at.y >= h or not _inside(at.x - center.x, at.y - center.y, r, ry):
 					continue
 				seen[at] = true
-				var material: int = World.get_tile_v(at)
+				var material: int = tiles[at.y * w + at.x]
 				var cost: int = _fracture_rank(at, center, core, material)
 				if cost > limit or absi(at.x - center.x) >= core + 2:
 					continue
@@ -531,7 +646,7 @@ static func _melt_pockets(center: Vector2i, r: int, guards: Dictionary, moves: A
 	# Отдаём предпочтение дну, которое видно из пролома, а не самой глубокой щели.
 	candidates.sort_custom(_nearer.bind(center + Vector2i.DOWN * mini(depth(r), 6)))
 	for c: Vector2i in candidates:
-		if breaks(c, guards) and _dry_edge(c) and not World._body_in_cell(c + Vector2i.UP) \
+		if breaks(c, guards) and _dry_edge(c) and not _body(c + Vector2i.UP) \
 				and not DB.tile_solid(_blast_tile(c + Vector2i.UP, changes)) \
 				and DB.tile_solid(_blast_tile(c + Vector2i.DOWN, changes)) \
 				and DB.tile_solid(_blast_tile(c + Vector2i.LEFT, changes)) \
@@ -646,6 +761,7 @@ static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Di
 	var rocks := PackedByteArray()
 	var cow_hops: Dictionary = {}
 	if atomic:
+		_scan_begin(center, r)
 		cow_hops = _plan_cow_hops(World.cell_to_world(center), r, guards)
 		var changes: Dictionary[Vector2i, int] = compaction(center, r, guards, footprint)
 		out["compacted"] = changes.size()
@@ -669,8 +785,11 @@ static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Di
 		# В сети срез клиентам не уходит: там воронка остаётся с задней стеной у всех одинаково.
 		if not Net.is_online():
 			out["sky_columns"] = World.cut_sky(_open_sky())
+		_scan_end()
 		if r == Balance.BOMB_WIDE_RADIUS:
-			World.reveal_cells(footprint)
+			# Туман над всей зоной снимаем после взрыва порциями: семь тысяч клеток разом —
+			# это около 50 мс, а кадр детонации и так самый тяжёлый.
+			World.get_tree().process_frame.connect(_reveal_part.bind(footprint, 0), CONNECT_ONE_SHOT)
 	else:
 		var hit: Array[Vector2i] = []
 		var was: Dictionary = {}
@@ -698,6 +817,14 @@ static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Di
 	last = out
 	count += 1
 	return out
+
+
+## Снять туман с клеток cells, начиная с from: по REVEAL_STEP клеток за кадр.
+static func _reveal_part(cells: Array[Vector2i], from: int) -> void:
+	var to: int = mini(from + REVEAL_STEP, cells.size())
+	World.reveal_cells(cells.slice(from, to))
+	if to < cells.size():
+		World.get_tree().process_frame.connect(_reveal_part.bind(cells, to), CONNECT_ONE_SHOT)
 
 
 ## Что выпало из выбитых клеток динамита: предмет даёт каждая DYNAMITE_DROP_EVERY-я клетка по

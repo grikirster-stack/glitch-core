@@ -306,6 +306,8 @@ var _size: Vector2 = Vector2.ZERO
 ## Сдвиг камеры ниже героя на телефоне стоя, px мира (uniform focus).
 var _focus: float = 0.0
 var _relief: ImageTexture = null
+## Картинка рельефа: при срезе неба правим в ней только затронутые столбцы.
+var _relief_image: Image = null
 ## Палитры фаз: день, сумерки, ночь — {имя uniform: Color}.
 var _pal: Array[Dictionary] = []
 ## Биом, под который собраны палитры (сменился перелётом — пересобрать).
@@ -342,7 +344,7 @@ func _ready() -> void:
 	_set_walls()
 	_rebuild_relief()
 	World.explored_reset.connect(_rebuild_relief)
-	World.relief_changed.connect(_rebuild_relief)
+	World.relief_changed.connect(_update_wall_tops)
 
 
 func _process(delta: float) -> void:
@@ -742,12 +744,26 @@ func _rebuild_relief() -> void:
 		# Стена начинается под рельефом, а в воронке атомного взрыва — под её дном (World.sky_cut).
 		# Границы биомов считаются от самого рельефа.
 		img.set_pixel(x, 0, Color8(World.wall_top(x) if surf.size() == w else top, _biome_row(x, top, 1), _biome_row(x, top, 2)))
+	_relief_image = img
 	if _relief == null:
 		_relief = ImageTexture.create_from_image(img)
 		_mat.set_shader_parameter("relief", _relief)
 	else:
 		_relief.update(img)
 	_mat.set_shader_parameter("world_w", w)
+
+
+## Срез неба после взрыва (World.relief_changed): меняется только начало стены в столбцах
+## среза. Полная пересборка считает границы биомов по всей ширине мира и стоила кадру
+## детонации около 20 мс.
+func _update_wall_tops() -> void:
+	if _relief == null or _relief_image == null or _relief_image.get_width() != World.W:
+		_rebuild_relief()
+		return
+	for x: int in World.sky_cut:
+		var was: Color = _relief_image.get_pixel(x, 0)
+		_relief_image.set_pixel(x, 0, Color8(World.wall_top(x), was.g8, was.b8))
+	_relief.update(_relief_image)
 
 
 ## Первая строка колонки x, где биом не меньше bio (двоичный поиск по World.biome_at).
