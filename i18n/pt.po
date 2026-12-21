@@ -23013,6 +23013,14 @@ msgid "Помириться"
 msgstr "Fazer as pazes"
 
 #: scripts/world/farm_board.gd
+msgid "Сдаться"
+msgstr "Desistir"
+
+#: scripts/world/farm_board.gd
+msgid "Ты позади. Сдаться или выйти из ярмарки — значит отдать флажок сопернику. Можно ещё отыграться."
+msgstr "Você está atrás. Desistir ou sair da feira dá a bandeira ao rival. Ainda dá para virar."
+
+#: scripts/world/farm_board.gd
 msgid "Попробуй пруд побольше: вместимость вырастет сразу, а запас рыбок — через несколько смен."
 msgstr "Tente um laguinho maior: cabem mais peixes na hora, mas o estoque leva alguns dias para crescer."
 
@@ -24682,6 +24690,18 @@ msgstr "O duelo terminou em paz · %s. Ninguém leva a bandeira."
 #: scripts/world/neighbor_fair.gd
 msgid "Вызов остался без ответа · %s."
 msgstr "Desafio sem resposta · %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда проиграна: сдача при победах %d–%d. Флажок — сопернику."
+msgstr "Você perdeu o duelo: desistiu com vitórias %d–%d. A bandeira fica com o rival."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда выиграна · %s больше не на ярмарке. Флажок — тебе."
+msgstr "Você venceu o duelo · %s não está mais na feira. A bandeira é sua."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда выиграна · %s сдаётся. Флажок — тебе."
+msgstr "Você venceu o duelo · %s desiste. A bandeira é sua."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
