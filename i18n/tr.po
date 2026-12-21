@@ -22953,6 +22953,14 @@ msgid "Пока соперник сильнее. Можно отказаться
 msgstr "Rakibin şimdilik daha güçlü. Reddedebilir ya da önce çiftliğini geliştirebilirsin."
 
 #: scripts/world/farm_board.gd
+msgid "%s вызывает тебя на вражду."
+msgstr "%s sana meydan okuyor."
+
+#: scripts/world/farm_board.gd
+msgid "Реванш! %s снова вызывает тебя на вражду."
+msgstr "Rövanş! %s sana yine meydan okuyor."
+
+#: scripts/world/farm_board.gd
 msgid "Покрытие: %d кл. · %d очк."
 msgstr "Kapsam: %d kare · %d puan."
 
@@ -24542,6 +24550,14 @@ msgstr "Kartopu pes etmiyor: göletini derinleştirdi, ikinci bir elma ağacı d
 #: scripts/world/neighbor_fair.gd
 msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."
 msgstr "Panayırda sana meydan okundu! Şafaktan önce çiftlik defterinden yanıt ver."
+
+#: scripts/world/neighbor_fair.gd
+msgid "%s вызывает тебя на вражду! Ответь в журнале хозяйства до рассвета."
+msgstr "%s sana meydan okuyor! Şafaktan önce çiftlik defterinden yanıt ver."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Реванш! %s снова вызывает тебя на вражду. Ответь в журнале хозяйства до рассвета."
+msgstr "Rövanş! %s sana yine meydan okuyor. Şafaktan önce çiftlik defterinden yanıt ver."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."

@@ -22932,6 +22932,14 @@ msgid "Пока соперник сильнее. Можно отказаться
 msgstr "Untuk sekarang lawanmu lebih kuat. Kamu bisa menolak atau memperkuat kebunmu dulu."
 
 #: scripts/world/farm_board.gd
+msgid "%s вызывает тебя на вражду."
+msgstr "%s menantangmu berduel."
+
+#: scripts/world/farm_board.gd
+msgid "Реванш! %s снова вызывает тебя на вражду."
+msgstr "Tanding ulang! %s menantangmu berduel lagi."
+
+#: scripts/world/farm_board.gd
 msgid "Покрытие: %d кл. · %d очк."
 msgstr "Cakupan: %d petak · %d poin."
 
@@ -24519,6 +24527,14 @@ msgstr "Kapas tak menyerah: kolamnya diperdalam dan pohon apel kedua ditanam —
 #: scripts/world/neighbor_fair.gd
 msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."
 msgstr "Ada tantangan untukmu di bazar! Jawab lewat jurnal kebun sebelum fajar."
+
+#: scripts/world/neighbor_fair.gd
+msgid "%s вызывает тебя на вражду! Ответь в журнале хозяйства до рассвета."
+msgstr "%s menantangmu berduel! Jawab lewat jurnal kebun sebelum fajar."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Реванш! %s снова вызывает тебя на вражду. Ответь в журнале хозяйства до рассвета."
+msgstr "Tanding ulang! %s menantangmu berduel lagi. Jawab lewat jurnal kebun sebelum fajar."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."
