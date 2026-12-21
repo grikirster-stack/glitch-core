@@ -22657,6 +22657,22 @@ msgid "Для бонуса: ещё %d по делу «%s» при тех же з
 msgstr "For the bonus: earn %d more from “%s” at the current wages."
 
 #: scripts/world/farm_board.gd
+msgid "Для зачёта нужен продавец. Продажи из лап не считаются."
+msgstr "You need a seller for points. Selling by hand doesn't count."
+
+#: scripts/world/farm_board.gd
+msgid "Работник ещё не вышел на смену. Учти его зарплату."
+msgstr "The worker hasn't started yet. Allow for their pay."
+
+#: scripts/world/farm_board.gd
+msgid "До рассвета рыбак и продавец спят."
+msgstr "The fisher and seller sleep until dawn."
+
+#: scripts/world/farm_board.gd
+msgid "Дождись улова рыбака: ручная ловля не в зачёт."
+msgstr "Wait for the fisher's catch. Fishing by hand doesn't count."
+
+#: scripts/world/farm_board.gd
 msgid "Пока это цель на бумаге: доступной выручки не хватает."
 msgstr "Still only a goal on paper: available earnings fall short."
 
