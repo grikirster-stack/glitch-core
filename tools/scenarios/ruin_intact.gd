@@ -126,5 +126,21 @@ func damaged() -> PackedStringArray:
 		if term.x >= 0 and term.y - int(World.surface[clampi(term.x, 0, World.W - 1)]) < 6:
 			why.append("терминал в %d клетках от травы" % (term.y - int(World.surface[term.x])))
 		if not why.is_empty():
-			out.append("№%d (%d, %d): %s" % [i, cx, floor_y, ", ".join(why)])
+			out.append("№%d (%d, %d)%s: %s" % [i, cx, floor_y, _cutter(cx, half), ", ".join(why)])
 	return out
+
+
+## Кто режет землю над колонками станции: ложбина небесного Мурграда, озеро или курорт.
+func _cutter(cx: int, half: int) -> String:
+	var who: PackedStringArray = PackedStringArray()
+	if World.village_mode == World.V_SKY and World.village_cell.x >= 0 \
+			and absi(cx - World.village_cell.x) <= World.VILLAGE_HALF + 3 + half:
+		who.append("под ложбиной")
+	for l in World.lakes:
+		if cx + half + 1 >= int(l[0]) - 4 and cx - half - 1 <= int(l[0]) + int(l[1]) + 3:
+			who.append("под озером")
+	if not World.ski_resort.is_empty():
+		var x0: int = int(World.ski_resort["x0"])
+		if cx + half + 1 >= x0 - 1 and cx - half - 1 <= x0 + World.SKI_WIDTH - 2:
+			who.append("под курортом")
+	return " " + ", ".join(who) if not who.is_empty() else ""
