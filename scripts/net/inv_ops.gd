@@ -364,6 +364,9 @@ static func craft_pack(p: Player, out_id: int, amount: int) -> String:
 static func do_craft(p: Player, rec: Dictionary, _near: MachineBase) -> Dictionary:
 	var station: String = String(rec["station"])
 	var out: Dictionary = {}
+	var before: Dictionary = {}
+	for id in rec["in"].keys():
+		before[id] = p.inv.count_of(int(id))
 	for id in rec["in"].keys():
 		p.inv.remove_id(id, int(rec["in"][id]))
 	var out_id: int = int(rec["out"])
@@ -393,6 +396,11 @@ static func do_craft(p: Player, rec: Dictionary, _near: MachineBase) -> Dictiona
 		Game.stats_crafted += 1
 		PlayDiary.act(p, "craft", out_id, amount)   # дневник прогона (#1479)
 		p.note_team_play()
+		# Крафт съел то, что уже хватало на доску склада (или сундук у неё): сказать, а не молча
+		# откатить цель карточки «Сейчас».
+		var spent: String = Game.voyage.store_spent(p, rec, before) if station == "hand" and Game.voyage != null else ""
+		if spent != "":
+			p.tell(spent, Color(1.0, 0.85, 0.5))
 	return out
 
 

@@ -25504,6 +25504,10 @@ msgid "Собери брёвна для склада"
 msgstr "Kumpulkan kayu untuk gudang"
 
 #: scripts/world/voyage.gd
+msgid "Для «%s» теперь не хватает: %s — %d из %d."
+msgstr "Sekarang kurang untuk “%s”: %s — %d dari %d."
+
+#: scripts/world/voyage.gd
 msgid "Собери припасы"
 msgstr "Kumpulkan perbekalan"
 

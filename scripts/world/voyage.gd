@@ -163,6 +163,9 @@ var links_node: Links = null
 var hold: WorldHold = WorldHold.new()
 ## Название мира, куда идёт рейс созвездия: для экрана полёта и «Посадка!».
 var _link_title: String = ""
+## К чему сейчас ведёт карточка «Сейчас» у склада: доска склада или сундук у неё (IDs.I.NONE —
+## карточка о другом). Пишут card и _store_item_card, читает store_spent.
+var store_step: int = IDs.I.NONE
 ## Клиент: прилетел в соседний мир — на посадке сказать, что это за мир.
 var _link_arrived: bool = false
 ## Клиент: рейс созвездия ждёт снимка мира — {title, came}: что сказать на посадке.
@@ -1630,6 +1633,7 @@ func _place_heroes() -> void:
 ## строки, уже собранные на языке игрока; detail и counter HUD показывает как есть — они сразу
 ## на языке игрока. Ключ «Сделай …» остаётся ключом: по нему тап по карточке открывает рецепт.
 func card(always: bool = false) -> Dictionary:
+	store_step = IDs.I.NONE
 	var tb: String = target_biome()
 	var title: String = Tr.s("Котолёт → «%s»") % dest_shown(tb) if tb != "" else "Котолёт"   # i18n: таблица
 	if planet_locked():
@@ -1768,6 +1772,7 @@ func chest_with(item: int, from: Vector2) -> Vector2i:
 ## Следующее доступное действие для склада. Количество берём из рецепта и рюкзака
 ## местного героя, груз после постройки считается отдельно по общим сундукам.
 func _store_item_card(item: int, at: Vector2, title: String) -> Dictionary:
+	store_step = item
 	var p = Game.player
 	if not is_instance_valid(p):
 		return {}
@@ -1807,6 +1812,27 @@ func _store_item_card(item: int, at: Vector2, title: String) -> Dictionary:
 				"icon": IDs.I.COPPER_INGOT, "title": title, "detail": Tr.s("Открой рецепт на карточке")}
 	return {"text": "Сделай доску склада" if board else "Сделай сундук", "icon": item, "title": title,   # i18n: таблица
 			"detail": Tr.s("Открой рецепт на карточке")}
+
+
+## Герой p сделал рецепт rec и потратил то, что копил к складу: карточка «Сейчас» вела к доске
+## склада или к сундуку у неё (store_step), и того, что на них уже хватало, теперь не хватает.
+## before — сколько каждого сырья рецепта было в рюкзаке до крафта. Строка для Tr.shown ("" —
+## склад не задет). Только для своего героя: карточку считает каждый у себя. Запись прогона
+## ребёнка 21.12.2026: карточка дошла до «Сделай доску склада» (брёвен 6/6), он сделал из брёвен
+## доски — и цель молча откатилась на «Собери брёвна для склада» 0/6, трижды за вечер.
+func store_spent(p, rec: Dictionary, before: Dictionary) -> String:
+	if store_step == IDs.I.NONE or p == null or p != Game.player or int(rec.get("out", -1)) == store_step:
+		return ""
+	var need_in: Dictionary = DB.find_recipe_for(store_step).get("in", {})
+	for id in rec.get("in", {}):
+		if not need_in.has(id):
+			continue
+		var need: int = int(need_in[id])
+		var now: int = p.inv.count_of(int(id))
+		if int(before.get(id, 0)) >= need and now < need:
+			return Tr.pack("Для «%s» теперь не хватает: %s — %d из %d.", [Tr.word(DB.item_name(store_step)),
+					Tr.word(DB.item_name(int(id))), now, need])
+	return ""
 
 
 ## Ближайшее взрослое дерево, с которого падают брёвна. Яблоню двора у Большого дерева
