@@ -436,6 +436,47 @@ static func _fair_rank_hint(me: Dictionary, ranks: Array[Dictionary], focus: Arr
 	return Tr.s("До обгона ещё рыбки: %s. При тех же зарплатах и счёте соседей.") % payouts
 
 
+## На хосте проверяем ещё и день выплаты: сразу после рассвета состояние может быть вчерашним.
+## Клиенту день выплаты места не приходит; он видит состояние места и местные часы.
+static func _fair_on_shift(job: Workplace) -> bool:
+	return job.worker > 0 and (not Net.is_authority() or job.paid_day == Game.day_number) \
+			and job.state in [Workplace.St.IDLE, Workplace.St.WORK, Workplace.St.COME]
+
+
+## Свободное место может принять уже оплаченного работника из соседних мест того же двора.
+## Это возможность, не обещание перехода. Не обещаем новую выручку при неизменных расходах,
+## если на месте ещё не оплачена смена или никто сюда не может прийти.
+static func _fair_worker_for(job: Workplace, on_shift: Array) -> bool:
+	if job.worker > 0:
+		return _fair_on_shift(job)
+	if job.owner_uid < 0:
+		return false
+	for place in on_shift:
+		var other: Workplace = place
+		if other.owner_uid != job.owner_uid:
+			continue
+		var offset: Vector2i = other.cell - job.cell
+		if maxi(absi(offset.x), absi(offset.y)) <= Balance.WORKER_SWITCH_CELLS:
+			return job.pail_problem() == ""
+	return false
+
+
+static func _fair_shop_route(stall: Stall, can_sell: bool, open: bool) -> Dictionary:
+	var tip: String = Tr.s("В раунд идут только продажи работника. Проверь товар у прилавка.")
+	if not open:
+		tip = Tr.s("прилавок спит до утра") if stall.why == Stall.Why.NIGHT else Tr.s("на сегодня все пришли")
+	elif not can_sell:
+		if stall.seller.worker == 0:
+			tip = Tr.s("Для зачёта нужен продавец. Продажи из лап не считаются.")
+		else:
+			var bank: FishPail = stall.seller.linked_pail()
+			if bank != null and not stall.seller.pay_ready():
+				return _row(IDs.I.FISH_PAIL, Tr.s("Копилка"), Tr.s("Положи рыбок в копилку на смену."), Mark.INFO, "", bank.cell)
+			tip = Tr.s("Поставь копилку ближе или открой проход.") if bank == null \
+					else Tr.s("Работник ещё не вышел на смену. Учти его зарплату.")
+	return _row(IDs.I.STALL, Tr.s("К прилавку"), tip, Mark.INFO, "", stall.cell)
+
+
 ## Смотрим только на закрытую смену соперника, как и в общей таблице.
 static func _fair_round_hint(me: Dictionary, rival: Dictionary, focus: Array,
 		places: Array, stall: Stall, pad: MailPad) -> Array:
@@ -458,15 +499,23 @@ static func _fair_round_hint(me: Dictionary, rival: Dictionary, focus: Array,
 	var last: int = rival["last"]
 	rows.append(_info(Tr.s("Ориентир раунда: %d очк. соперника в прошлую смену.") % last))
 	var live_rods: Array[WorkRod] = []
-	for place in places:
-		var rod: WorkRod = place as WorkRod
-		if rod != null and rod.water != Vector2i.ZERO and rod.fish_cap > 0 and rod.fish_n >= Balance.FISH_MIN:
-			live_rods.append(rod)
+	var on_shift: Array = []
+	var night: bool = Game.is_night()
+	if not night:
+		on_shift = places.filter(func(job: Workplace) -> bool: return job.joins_pool() and _fair_on_shift(job))
+		for place in places:
+			var rod: WorkRod = place as WorkRod
+			if rod == null or rod.water == Vector2i.ZERO or rod.fish_cap <= 0 or rod.fish_n < Balance.FISH_MIN \
+					or rod.why == Workplace.Why.LOCKED or not _fair_worker_for(rod, on_shift):
+				continue
+			if rod.linked_pail() != null and FishPail.room_of(rod.owner_uid) > 0:
+				live_rods.append(rod)
 	var shop_owned: bool = stall != null and stall.why != Stall.Why.SPARE and stall.why != Stall.Why.NOBODY
-	var shop_closed: bool = shop_owned and (stall.why == Stall.Why.DONE or stall.why == Stall.Why.NIGHT) \
-			and stall.waiting().is_empty()
+	var shop_open: bool = shop_owned and not night and (stall.why in [Stall.Why.OPEN, Stall.Why.FAR] \
+			or not stall.waiting().is_empty())
+	var shop_ready: bool = shop_open and _fair_worker_for(stall.seller, on_shift)
 	var lane_mask: int = Fair.POND_LANE if not live_rods.is_empty() else 0
-	if shop_owned and not shop_closed:
+	if shop_ready:
 		lane_mask |= Fair.STALL_LANE
 	# Новая посылка не окупится до рассвета. Уже вернувшиеся рыбки можно получить
 	# без нового улова или продажи, но лишь после того, как хозяин освободит ящик.
@@ -478,7 +527,8 @@ static func _fair_round_hint(me: Dictionary, rival: Dictionary, focus: Array,
 	if queued > 0:
 		var pickup: String = Tr.s("Забери рыбок из ящика: до %d за вернувшиеся рейсы пойдут в зачёт.") % queued
 		rows.append(_row(IDs.I.MAIL_PAD, Tr.s("Ракета"), pickup, Mark.INFO, "", pad.cell))
-	if plan["added"].is_empty():
+	var paper_plan: bool = plan["added"].is_empty()
+	if paper_plan:
 		plan = Fair.round_plan(cash, lane, last, rival["last_focus"], Fair.ALL_LANES, draw_enough)
 		if plan["added"].is_empty():
 			if draw_enough:
@@ -502,16 +552,19 @@ static func _fair_round_hint(me: Dictionary, rival: Dictionary, focus: Array,
 		rows.append(_info("%s · %s" % [Tr.s("После почты"), goal] if queued > 0 else goal))
 	if plan["tie"] and not draw_enough:
 		rows.append(_info(Tr.s("При равных очках решит бонус дела «%s», если у соперника останется прежнее дело и бонус.") % focus[lane]))
-	if int(added[0]) > 0:
-		rows.append(_rivalry_route(live_rods if not live_rods.is_empty() else places))
-	if int(added[1]) > 0:
-		if not shop_owned:
-			rows.append(_hint(HINT_STALL))
-		else:
-			var shop_tip: String = Tr.s("В раунд идут только продажи работника. Проверь товар у прилавка.")
-			if shop_closed:
-				shop_tip = Tr.s("прилавок спит до утра") if stall.why == Stall.Why.NIGHT else Tr.s("на сегодня все пришли")
-			rows.append(_row(IDs.I.STALL, Tr.s("К прилавку"), shop_tip, Mark.INFO, "", stall.cell))
+	if night and (int(added[0]) > 0 or int(added[1]) > 0):
+		rows.append(_info(Tr.s("До рассвета рыбак и продавец спят.")))
+	elif not night:
+		if int(added[0]) > 0:
+			if live_rods.is_empty():
+				rows.append(_rivalry_route(places))
+			else:
+				rows.append(_rivalry_rod_row(live_rods[0], Tr.s("Дождись улова рыбака: ручная ловля не в зачёт.")))
+		if int(added[1]) > 0:
+			rows.append(_fair_shop_route(stall, shop_ready, shop_open) if shop_owned else _hint(HINT_STALL))
+		elif paper_plan and shop_open and not shop_ready and int(cash[1]) < Fair.INCOME_CAP:
+			# Теоретическая цель могла выбрать пруд. Показываем, чего не хватает и на своём прилавке.
+			rows.append(_fair_shop_route(stall, false, true))
 	if int(added[2]) > 0:
 		var mail_tip: String = Tr.s("Новые посылки оплатят не в эту смену.")
 		if mail_ready:

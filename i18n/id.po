@@ -22640,6 +22640,22 @@ msgid "Для бонуса: ещё %d по делу «%s» при тех же з
 msgstr "Untuk bonus: hasilkan %d lagi dari “%s” dengan upah yang sama."
 
 #: scripts/world/farm_board.gd
+msgid "Для зачёта нужен продавец. Продажи из лап не считаются."
+msgstr "Perlu penjaga kios untuk dapat poin. Jual sendiri tidak dihitung."
+
+#: scripts/world/farm_board.gd
+msgid "Работник ещё не вышел на смену. Учти его зарплату."
+msgstr "Pekerja belum mulai giliran. Perhitungkan upahnya."
+
+#: scripts/world/farm_board.gd
+msgid "До рассвета рыбак и продавец спят."
+msgstr "Pemancing dan penjaga kios tidur sampai fajar."
+
+#: scripts/world/farm_board.gd
+msgid "Дождись улова рыбака: ручная ловля не в зачёт."
+msgstr "Tunggu tangkapan pemancing. Memancing sendiri tidak dihitung."
+
+#: scripts/world/farm_board.gd
 msgid "Пока это цель на бумаге: доступной выручки не хватает."
 msgstr "Target ini masih di atas kertas: pendapatan yang tersedia belum cukup."
 
