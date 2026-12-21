@@ -24550,6 +24550,14 @@ msgstr "¡Asalto! Quédate junto a la hucha 7 segundos."
 msgid "Передышка после налёта: копилки под защитой до конца полной смены."
 msgstr "Tregua tras el saqueo: tus huchas están a salvo hasta que termine el próximo turno completo."
 
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — налёт · %s · из копилки унесено %d. Идёт вражда — выбери дело на завтра в журнале хозяйства."
+msgstr "Mientras no estabas, hubo un asalto · %s sacó %d de tu alcancía. Hay un duelo en marcha: elige la actividad de mañana en el diario de la granja."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — налёт · %s · из копилки унесено %d. Подробности — в журнале хозяйства."
+msgstr "Mientras no estabas, hubo un asalto · %s sacó %d de tu alcancía. Los detalles están en el diario de la granja."
+
 msgid "Свободных рыбок нет. Запас на зарплаты защищён."
 msgstr "No quedan peces libres. La reserva para sueldos está protegida."
 

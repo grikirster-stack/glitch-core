@@ -37,6 +37,8 @@ const RAID_SECONDS := 7.0
 const RAID_RANGE := 3
 const RAID_MAX := 3
 const RAID_RESERVE := 3
+## Цвет строк ярмарки в ленте участника (_notify, _tell_raid).
+const NOTE_COLOR := Color(1.0, 0.84, 0.46)
 var _raiding: Dictionary = {}  # uid → незавершённый налёт, прерывается при уходе
 var _raided: Dictionary = {}  # участвовал в успешном налёте с любой стороны, до рассвета
 ## Соперник растёт (_grow_rivals): столько закрытых смен подряд двор игрока впереди Снежка по
@@ -273,8 +275,27 @@ func reconnect(hero) -> void:
 	_absent.erase(id)
 	_cancel_raids(id)
 	_yards[id]["nick"] = String(hero.nick).left(16)
+	_tell_raid(hero, _yards[id])
 	_dirty = true
 	publish()
+
+
+## Налёт был, пока хозяина не было (ADR-034, «Двор без хозяина»). Налёт бывает только на того, кого
+## нет в сети, и сам хозяин о нём не слышит. Раньше вернувшийся не получал ни строки: о потере и
+## начавшейся вражде говорил только журнал хозяйства, если его открыть (зонд ярмарки на выделенном
+## сервере, #1516). Теперь — строка в ленте, один раз: отметка raid_news в книге двора, в файле мира.
+## Пока двор в паре, соперник — тот, кто унёс: в отсутствие хозяина пару складывает только налёт.
+func _tell_raid(hero, y: Dictionary) -> void:
+	if not y.get("raid_news", false):
+		return
+	y.erase("raid_news")
+	var args: Array = [String(y.get("raider", "")), int(y.get("taken", 0))]
+	if int(y["phase"]) >= Phase.READY:
+		hero.tell(Tr.pack("Пока тебя не было — налёт · %s · из копилки унесено %d. Идёт вражда — выбери дело на завтра в журнале хозяйства.",
+				args), NOTE_COLOR)
+	else:
+		hero.tell(Tr.pack("Пока тебя не было — налёт · %s · из копилки унесено %d. Подробности — в журнале хозяйства.", args),
+				NOTE_COLOR)
 
 
 func disconnect_hero(hero) -> void:
@@ -596,6 +617,7 @@ func tick(delta: float) -> void:
 		victim["raider"] = y["nick"]
 		victim["raid_day"] = Game.day_number
 		victim["raid_rest"] = true
+		victim["raid_news"] = true
 		if y["phase"] < Phase.READY:
 			_invited[uid] = true
 			_offer(y, target, Phase.READY)
@@ -608,7 +630,7 @@ func tick(delta: float) -> void:
 func _notify(id: int, message: String) -> void:
 	for hero in Game.players:
 		if is_instance_valid(hero) and int(_members.get(WormPets.uid_of(hero), 0)) == id:
-			hero.tell(message, Color(1.0, 0.84, 0.46))
+			hero.tell(message, NOTE_COLOR)
 
 
 ## Только в личном споре при равных очках работают встречные ставки.
@@ -829,6 +851,7 @@ func view(hero) -> Dictionary:
 		return {}
 	var id: int = _members[uid]
 	var me: Dictionary = _yards[id].duplicate(true)
+	me.erase("raid_news")   # отметка хоста (_tell_raid): клиенту не нужна
 	me["traded"] = _traded.has(uid)
 	me["invited"] = _invited.has(uid)
 	# Только в личной таблице. Ни ожидающая оплата, ни рейс в пути не меняют книгу двора.
@@ -997,7 +1020,8 @@ static func _valid(y: Variant) -> bool:
 		return false
 	if not y.get("raider", "") is String or y.get("raider", "").length() > 16 \
 			or not y.get("taken", 0) is int or y.get("taken", 0) < 0 or y.get("taken", 0) > RAID_MAX \
-			or not y.get("raid_day", 0) is int or not y.get("raid_rest", false) is bool:
+			or not y.get("raid_day", 0) is int or not y.get("raid_rest", false) is bool \
+			or not y.get("raid_news", false) is bool:
 		return false
 	if y.get("raid_rest", false) and (not y.has("raid_day") or y.get("taken", 0) == 0):
 		return false
