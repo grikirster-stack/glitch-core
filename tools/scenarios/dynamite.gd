@@ -783,14 +783,17 @@ func _surface_crater() -> void:
 			var alone: bool = true
 			for offset: Vector2i in Blast.ADJACENT:
 				alone = alone and not World.is_solid_cell(cell + offset)
-			if World.is_solid_cell(cell) and not guards.has(cell) and alone:
+			# У воды блок остаётся висеть: взрыв не трогает ничего, что её касается.
+			var damp: bool = not Blast._dry_edge(cell) or not Blast._dry_edge(cell + Vector2i.DOWN)
+			if World.is_solid_cell(cell) and not guards.has(cell) and alone and not damp:
 				hanging += 1
 				hung.append("%s %s" % [str(cell - c), DB.tile_name(World.get_tile_v(cell))])
 	ok("широкий заряд на поверхности: воронка открыта небу, задняя стена срезана до дна", why == ""
 			and Blast.count == count0 + 1 and int(res.get("sky_columns", 0)) > 6 and cut.size() == int(res.get("sky_columns", 0))
 			and deepest >= 3 and int(res.get("broken", 0)) > Blast.offsets(Balance.DYNAMITE_RADIUS).size(),
 			"оторвано %d, открыто столбцов %d, глубже рельефа на %d" % [int(res.get("broken", 0)), cut.size(), deepest])
-	ok("над воронкой ничего не висит: жилы и порода осыпались на дно", hanging == 0, "висит %d %s" % [hanging, str(hung)])
+	ok("над воронкой ничего не висит (кроме клеток под охраной и у воды): жилы и порода осыпались на дно", hanging == 0,
+			"висит %d %s" % [hanging, str(hung)])
 	var snap: Dictionary = Save.decode(Save.encode(Save.gather()))
 	var old: Dictionary = snap.duplicate(true)
 	(old["world"] as Dictionary).erase("sky_cut")

@@ -136,8 +136,9 @@ func run_host() -> void:
 		if before[c] == IDs.T.AIR and DB.tile_solid(tile):
 			pile += 1
 	# Клиенты сверяют число траекторий с тем, что хост отправил в событии взрыва.
+	# Срез неба клиенты считают сами по пришедшим клеткам — он должен совпасть с хостом.
 	var trail: Dictionary = {"glass": glass, "terrain": terrain, "cow_home": World.world_to_cell(cow.home_pos),
-			"landing": cow.cow_blast_landing, "moves": int(res.get("flown", -1))}
+			"landing": cow.cow_blast_landing, "moves": int(res.get("flown", -1)), "sky": World._sky_cut_rows()}
 	# Завалу хватает места не всем блокам: остальные волна прессует о дно пролома, поэтому
 	# и пустых, и уложенных клеток не больше, чем оторвано.
 	var torn: int = int(res.get("broken", -1))
@@ -145,8 +146,8 @@ func run_host() -> void:
 			and (res.get("dropped", {}) as Dictionary).is_empty() and hollow > 0 and hollow <= torn and pile <= torn
 			and torn <= Balance.BOMB_ROCKFALL and int(trail["moves"]) > 0 and int(trail["moves"]) <= torn
 			and _trail_same(trail) and int(res.get("compacted", 0)) > 40,
-			"оторвано %d, пустых %d, уложено %d, траекторий %d, стекла %d, корова %s" % [
-					torn, hollow, pile, int(trail["moves"]), glass.size(), str(cow.cow_blast_landing)])
+			"оторвано %d, пустых %d, уложено %d, траекторий %d, стекла %d, корова %s, столбцов неба %d" % [
+					torn, hollow, pile, int(trail["moves"]), glass.size(), str(cow.cow_blast_landing), World.sky_cut.size()])
 	share_put("trail", trail)
 	await wait(3.0)
 	ok("хост: Борис приземлился без урона", p1.hp == hp1 and not p1.dead,
@@ -381,6 +382,8 @@ func _trail_same(trail: Dictionary) -> bool:
 	for row: Array in trail.get("terrain", []):
 		if World.get_tile_v(row[0]) != row[1]:
 			return false
+	if World._sky_cut_rows() != PackedInt32Array(trail.get("sky", PackedInt32Array())):
+		return false
 	var home: Vector2i = trail["cow_home"]
 	var landing: Vector2i = trail["landing"]
 	if landing.x <= home.x:
