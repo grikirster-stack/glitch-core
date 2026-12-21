@@ -9378,6 +9378,10 @@ msgstr "Kuştan tüy düştü! Eline al ve “inşa” modunda dokun — uçars�
 msgid "Вода смыла плюх!"
 msgstr "Su lekeyi temizledi!"
 
+#: scripts/entities/bird_splash.gd
+msgid "%s: «Опять чайки!»"
+msgstr "%s: “Yine martılar!”"
+
 #: scripts/entities/city_cat.gd
 msgid "А часы на ратуше? Идут как надо!"
 msgstr "Belediye binasının saatini gördün mü? Tıkır tıkır işliyor!"
