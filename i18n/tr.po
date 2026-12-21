@@ -24264,6 +24264,10 @@ msgid "Твоя посылка уже на месте — прилетай по�
 msgstr "Paketin yerine yerleşti bile — gel de gör!"
 
 #: scripts/world/mail.gd
+msgid "Зелье попробовали всем двором: котята до рассвета играли в превращения. Спасибо!"
+msgstr "İksirini herkes denedi: yavru kediler şafağa kadar dönüşüm oyunu oynadı. Teşekkürler!"
+
+#: scripts/world/mail.gd
 msgid "Теперь видно лаву из окна и не жарко."
 msgstr "Artık pencereden lav görünüyor ve sıcak değil."
 
