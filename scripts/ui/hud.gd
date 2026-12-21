@@ -114,6 +114,8 @@ const HINT_BEACON_WAIT: String = "Рано запускать — ядро на 
 const HINT_BEACON_ARCS: String = "Не хватает дуг — запуск по [E]"   # i18n: таблица
 const HINT_BEACON_HOLD: String = "Отсчёт идёт — держитесь у ядра"   # i18n: таблица
 const HINT_CHEST: String = "[E] — открыть сундук"   # i18n: таблица
+## Сундук, который помяли тени: чем его чинят. Камень в лапе — и та же плашка зовёт «починить».
+const HINT_CHEST_DENTED: String = "Сундук помят: возьми в лапу камень · [E] — открыть"   # i18n: таблица
 ## Дверь — цель E (Player.ET_DOOR): раньше подсказки у неё не было, и что дверь открывается
 ## клавишей E, было не узнать.
 const HINT_DOOR_OPEN: String = "[E] — открыть дверь"   # i18n: таблица
@@ -1462,9 +1464,12 @@ func _hint_for(_pos: Vector2) -> String:
 	# Белка на ели (#1245): шишка в лапе — это угощение, а не семечко: важнее «посадить».
 	var treat_squirrel: bool = String(tg["kind"]) == player.ET_PLANT and tg.get("node") != null \
 			and bool(tg["node"].call("has_squirrel")) and not held.is_empty() and held.id == IDs.I.SEED_SPRUCE
+	# Помятая тенями постройка рядом: камень в лапе — для починки, и плашка говорит о ней, даже если
+	# курсор в стороне. Просто поцарапанная постройка строить не мешает.
 	if place != "" and not eat_by_own and not treat_squirrel and tg.get("cell") != player.building_cell \
 			and String(tg["kind"]) != player.ET_GIANT and String(tg["kind"]) != player.ET_GONDOLA \
-			and String(tg["kind"]) != player.ET_WORM:
+			and String(tg["kind"]) != player.ET_WORM \
+			and not (String(tg["kind"]) == player.ET_REPAIR and _dented(tg.get("node"))):
 		_hint_target = Rect2()
 		return place
 	# Виды цели — константы Player.ET_*, через экземпляр (класс Player здесь не
@@ -1545,6 +1550,8 @@ func _hint_for(_pos: Vector2) -> String:
 				return String(tg["node"].touch_hint()) if tg["node"].has_method("touch_hint") \
 						else String(tg["node"].chest_hint())
 			return String(tg["node"].chest_hint()) + (tr(HINT_PICKUP_TAIL) if _can_show_pickup(tg["node"]) else "")
+		if _dented(tg["node"]):
+			return tr(HINT_CHEST_DENTED)
 		if _can_show_pickup(tg["node"]):
 			return tr(HINT_CHEST_PICKUP)
 		# Телефон: свой сундук с вещами — кнопки «Забрать» нет, пока он не пуст; говорим об этом.
@@ -1696,6 +1703,12 @@ func _can_show_pickup(m) -> bool:
 	if m.has_method("pickup_denied") and String(m.pickup_denied()) != "":
 		return false
 	return true
+
+
+## Постройку помяли тени. В сети отметка налёта к клиенту не едет, а прочность едет: налёт
+## оставляет её не больше пятой части.
+func _dented(m) -> bool:
+	return m is MachineBase and (bool(m.raid_stopped) or float(m.hp) <= float(m.max_hp) * 0.21)
 
 
 ## Сундук, который можно будет забрать, как только он опустеет (не тайник, не чужое).

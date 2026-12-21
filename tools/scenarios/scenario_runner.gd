@@ -2110,6 +2110,8 @@ const REGISTRY: Dictionary = {
 		"desc": "ночи 1–2 без налёта, ночь 3 начинает предупреждение"},
 	"raid_second_entry": {"file": "raid_second_entry.gd", "title": "налёт: второй вход", "timeout_ms": 90000,
 		"desc": "следующий налёт берёт другой вход снаружи, если он есть"},
+	"raid_rest": {"file": "raid_rest.gd", "title": "налёт: передышка до починки", "timeout_ms": 90000,
+		"desc": "сломанное тенями не починено — нового налёта нет; починил или убрал — налёты снова идут"},
 	"raid_touch_repair": {"file": "raid_touch_repair.gd", "title": "налёт: починка с телефона", "timeout_ms": 90000,
 		"desc": "тап по виртуальной E чинит вставшее устройство камнем"},
 	"llm_seam": {

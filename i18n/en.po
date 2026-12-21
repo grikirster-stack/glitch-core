@@ -17697,6 +17697,10 @@ msgid "Стой у ядра, держи сигнал"
 msgstr "Stand by the core, hold the signal"
 
 #: scripts/ui/hud.gd
+msgid "Сундук помят: возьми в лапу камень · [E] — открыть"
+msgstr "Dented chest: hold a stone to fix it · [E] — open"
+
+#: scripts/ui/hud.gd
 msgid "Сундук с замочком · [E] — открыть"
 msgstr "Padlocked chest · [E] — open"
 

@@ -1313,7 +1313,33 @@ func _tick_raid(delta: float) -> void:
 		return
 	if Game.day_number == last_raid_day:
 		return
+	if _raid_rests():
+		# Ночь решена: починка посреди ночи не зовёт теней сразу же, они придут не раньше следующей.
+		last_raid_day = Game.day_number
+		return
 	_raid_begin_warn()
+
+
+## Передышка: у метки базы стоит постройка, которую тени уже сломали и никто не починил. Второй раз
+## ломать нечего, а хозяин мог уйти далеко: раньше налёт каждую ночь бил тот же сундук лагеря
+## (игра ребёнка, декабрь 2026 — 17 налётов из 17). Починил или убрал — налёты идут снова.
+## Поломка у того, кого нет в мире, передышки остальным не даёт.
+func _raid_rests() -> bool:
+	var anchor: Vector2i = Game.base_mark_anchor()
+	for m in World.machines.values():
+		if not is_instance_valid(m) or not (m is MachineBase) or not m.raid_stopped:
+			continue
+		if absi(m.cell.x - anchor.x) + absi(m.cell.y - anchor.y) > RAID_NEIGHBOR:
+			continue
+		if not _owner_away(m) and not _raid_never(m):
+			return true
+	return false
+
+
+## Что налёт не трогает никогда: сундук и табличку соседа по миру — тени их не ломают
+## (Chest.take_damage, KeeperPost.take_damage), и чинить их игроку нечем.
+func _raid_never(m) -> bool:
+	return m is KeeperPost or (m is Chest and (m as Chest).neighbour() != null)
 
 
 func _raid_begin_warn() -> void:
@@ -1511,7 +1537,7 @@ func _raid_pick() -> Dictionary:
 			continue
 		# Постройка игрока, которого сейчас нет в мире, целью не становится: защитить её
 		# некому. Отсутствие ничего не стоит (ADR-018, § 3.3).
-		if _owner_away(m):
+		if _owner_away(m) or _raid_never(m) or m.raid_stopped:
 			continue
 		# Зажжённая грядка целью не становится: луч ночью её уже сторожит.
 		if m.kind == "SporeBed" and bool(m.get("lit")):
@@ -1831,9 +1857,11 @@ func _raid_section_cell(at: Vector2i) -> Vector2i:
 
 func _raid_nearest_machine(at: Vector2i):
 	var best = null
-	var best_d: int = 99
+	var best_d: int = RAID_NEIGHBOR + 1
 	for m in World.machines.values():
 		if not is_instance_valid(m) or not (m is MachineBase):
+			continue
+		if _owner_away(m) or _raid_never(m) or m.raid_stopped:
 			continue
 		var d: int = absi(m.cell.x - at.x) + absi(m.cell.y - at.y)
 		if d < best_d:
