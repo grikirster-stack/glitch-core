@@ -23213,6 +23213,10 @@ msgid "Для пробы берём прошлые очки и бонус соп
 msgstr "Trial uses your rival’s last score and bonus."
 
 #: scripts/world/farm_board.gd
+msgid "Бонус +%d даёт только выбранное дело, а сегодня рыбки идут с дела «%s» — выбери его на завтра."
+msgstr "Only your chosen trade earns the +%d bonus, and today your fish come from “%s” — pick it for tomorrow."
+
+#: scripts/world/farm_board.gd
 msgid "Сегодня — %s. Завтра — %s."
 msgstr "Today — %s. Tomorrow — %s."
 
