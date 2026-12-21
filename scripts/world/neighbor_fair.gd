@@ -41,6 +41,8 @@ const RAID_RESERVE := 3
 const NOTE_COLOR := Color(1.0, 0.84, 0.46)
 var _raiding: Dictionary = {}  # uid → незавершённый налёт, прерывается при уходе
 var _raided: Dictionary = {}  # участвовал в успешном налёте с любой стороны, до рассвета
+## Ловушка (_spring): uid налётчика → номера дворов, где его накрыла взрывная волна; до рассвета.
+var _trapped: Dictionary = {}
 ## Соперник растёт (_grow_rivals): столько закрытых смен подряд двор игрока впереди Снежка по
 ## среднему — и Снежок достраивает пруд.
 const GROW_AFTER := 2
@@ -283,6 +285,7 @@ func reconnect(hero) -> void:
 	_cancel_raids(id)
 	_yards[id]["nick"] = String(hero.nick).left(16)
 	_tell_raid(hero, _yards[id])
+	_tell_trap(hero, _yards[id])
 	_dirty = true
 	publish()
 
@@ -447,6 +450,8 @@ func command(hero, act: int, target: int = 0) -> Dictionary:
 				y["phase"] = Phase.READY
 				y["called"] = false
 			Act.RAID:
+				if _trap_hit(uid, target):
+					return {"ok": false, "text": Tr.word("Ловушка тебя спугнула: к этому двору до рассвета не подойти."), "chest": null}
 				if _raiding.has(uid) or not _can_raid(uid, y, target):
 					return denied
 				if not Game.is_night():
@@ -463,7 +468,11 @@ func command(hero, act: int, target: int = 0) -> Dictionary:
 					return {"ok": false, "text": Tr.word("Подойди к чужой копилке на три клетки."), "chest": null}
 				if _nearest(uid, hero, true) == null:
 					return {"ok": false, "text": Tr.word("Нужна своя копилка со свободным местом."), "chest": null}
-				_raiding[uid] = {"hero": hero, "bank": bank, "target": target, "left": RAID_SECONDS}
+				# Волна накрыла у самой копилки ещё до налёта: ловушка хозяина успела раньше.
+				if _blast_left(hero) > 0.0:
+					_spring(uid, y, target)
+					return {"ok": false, "text": "", "chest": null}
+				_raiding[uid] = {"hero": hero, "bank": bank, "target": target, "left": RAID_SECONDS, "soft": 0.0}
 				return {"ok": true, "text": Tr.word("Налёт! Оставайся у копилки 7 секунд."), "chest": null}
 			Act.PEACE:
 				if phase == Phase.FREE or int(y["target"]) != target:
@@ -516,11 +525,52 @@ func _can_raid(uid: int, y: Dictionary, target: int) -> bool:
 	var other: Dictionary = _yards[target]
 	var owner: int = _members.find_key(target)
 	if other["raid_mode"] != RaidMode.ON or other.get("raid_rest", false) \
-			or _raided.has(owner) or NetLapse.may_take(owner, uid):
+			or _raided.has(owner) or NetLapse.may_take(owner, uid) or _trap_hit(uid, target):
 		return false
 	if _free(y):
 		return _free(other) and not _invited.has(uid)
 	return y["target"] == target
+
+
+## Сколько секунд назад героя накрыла взрывная волна — остаток мягкой посадки (Player.blast_soft:
+## её заводит хост каждому, кто в зоне волны, на BLAST_SOFT_TIME секунд). 0 — волны не было.
+static func _blast_left(hero) -> float:
+	var left: Variant = hero.get("blast_soft")
+	return float(left) if left is float else 0.0
+
+
+## Ловушка уже спугнула этого налётчика у этого двора: до рассвета налёт на него закрыт.
+func _trap_hit(uid: int, target: int) -> bool:
+	return (_trapped.get(uid, []) as Array).has(target)
+
+
+## Ловушка срывает налёт до рассвета (ADR-034, «Двор без хозяина»; разбор зарядов, #1516). Хозяин
+## ставит у копилки заряд и датчик «ЧУЖОЙ» (logic.md): луч поджигает фитиль, волна отбрасывает
+## налётчика. Раньше это ничего не давало: отброшенный возвращался и уносил рыбки, а заряд — 2,5
+## минуты работы — был потрачен зря. Теперь тот, кого волна накрыла у чужой копилки во время
+## налёта или сразу перед ним, до рассвета этот двор не тронет. Вражда от сорванного налёта не
+## начинается. Хозяину — запись в книге двора: кого спугнула ловушка, и строка при возвращении.
+func _spring(uid: int, y: Dictionary, target: int) -> void:
+	_raiding.erase(uid)
+	var yards: Array = _trapped.get(uid, [])
+	if not yards.has(target):
+		yards.append(target)
+	_trapped[uid] = yards
+	var victim: Dictionary = _yards[target]
+	victim["trapped"] = String(y["nick"]).left(16)
+	victim["trap_day"] = Game.day_number
+	victim["trap_news"] = true
+	_notify(y["id"], Tr.word("Ловушка! Взрывная волна сорвала налёт. До рассвета этот двор для тебя закрыт."))
+	_dirty = true
+	publish()
+
+
+## Ловушка сработала, пока хозяина не было: вернулся — строка в ленте, один раз (как _tell_raid).
+func _tell_trap(hero, y: Dictionary) -> void:
+	if not y.get("trap_news", false):
+		return
+	y.erase("trap_news")
+	hero.tell(Tr.pack("Пока тебя не было — ловушка сработала · %s · налёт сорван.", [String(y.get("trapped", ""))]), NOTE_COLOR)
 
 
 ## Свободен для вызова и налёта. Вызов соседа (_bot_calls) — только предложение и ничего не
@@ -598,6 +648,13 @@ func tick(delta: float) -> void:
 		var h = job["hero"]
 		var bank = job["bank"]
 		var y: Dictionary = _yards[_members[uid]]
+		# Ловушка: пока шёл налёт, героя накрыла взрывная волна (Player.blast_shield заводит мягкую
+		# посадку заново — её время выросло). Толчок летящей птичке не достаётся, а налёт срывает.
+		if is_instance_valid(h) and _blast_left(h) > float(job.get("soft", 0.0)) + 0.01:
+			_spring(uid, y, target)
+			continue
+		if is_instance_valid(h):
+			job["soft"] = _blast_left(h)
 		if not is_instance_valid(h) or h.dead or h.server_ghost or not available() or not Game.is_night() \
 				or not is_instance_valid(bank) or bank.is_queued_for_deletion() or not _in_range(h, bank) \
 				or _members.get(bank.owner_uid) != target or not _can_raid(uid, y, target):
@@ -702,6 +759,7 @@ func dawn(day: int, skipped: bool = false) -> void:
 	_invited.clear()
 	_raided.clear()
 	_raiding.clear()
+	_trapped.clear()
 	var complete: bool = not skipped and day == _day + 1 and available()
 	_day = day
 	# Обслуживание реальных построек идёт и между турнирами.
@@ -859,6 +917,7 @@ func view(hero) -> Dictionary:
 	var id: int = _members[uid]
 	var me: Dictionary = _yards[id].duplicate(true)
 	me.erase("raid_news")   # отметка хоста (_tell_raid): клиенту не нужна
+	me.erase("trap_news")
 	me["traded"] = _traded.has(uid)
 	me["invited"] = _invited.has(uid)
 	# Только в личной таблице. Ни ожидающая оплата, ни рейс в пути не меняют книгу двора.
@@ -1035,6 +1094,10 @@ static func _valid(y: Variant) -> bool:
 	var raid_mode: Variant = y.get("raid_mode", RaidMode.SAFE)
 	if not raid_mode is int or raid_mode < RaidMode.SAFE or raid_mode > RaidMode.ON:
 		return false
+	# Ловушка (_spring): кого и когда спугнула — необязательные поля.
+	if not y.get("trapped", "") is String or y.get("trapped", "").length() > 16 or not y.get("trap_day", 0) is int \
+			or not y.get("trap_news", false) is bool:
+		return false
 	# Сосед вызывает сам (_bot_calls): необязательные поля, в старых файлах их нет.
 	var beat: Variant = y.get("beat", 0)
 	if not y.get("calm", 0) is int or not y.get("called", false) is bool or not beat is int or beat < 0 or beat > MERCHANT:
@@ -1083,8 +1146,11 @@ func apply_view(data: Dictionary) -> void:
 func save_state() -> Dictionary:
 	if not Net.is_authority() or (_members.is_empty() and _traded.is_empty() and _invited.is_empty() and _raided.is_empty()):
 		return {}
-	return {"day": _day, "yards": _yards.values().duplicate(true), "members": _members.duplicate(),
+	var out: Dictionary = {"day": _day, "yards": _yards.values().duplicate(true), "members": _members.duplicate(),
 			"raided": _raided.keys(), "traded": _traded.keys(), "invited": _invited.keys(), "next": _next_id}
+	if not _trapped.is_empty():
+		out["trapped"] = _trapped.duplicate(true)
+	return out
 
 
 func restore(raw: Variant) -> void:
@@ -1143,6 +1209,7 @@ func restore(raw: Variant) -> void:
 	_traded = _flags(raw.get("traded"), legacy)
 	_invited = _flags(raw.get("invited"), legacy)
 	_raided = _flags(raw.get("raided"), false)
+	_trapped = _traps(raw.get("trapped"), loaded)
 	_raiding.clear()
 	_absent.clear()
 	if Net.is_host():
@@ -1154,6 +1221,24 @@ func restore(raw: Variant) -> void:
 					_absent.erase(id)
 					_yards[id]["nick"] = String(h.nick).left(16)
 	_dirty = true
+
+
+## Ловушки этой ночи из файла: uid → номера дворов. Кривое и чужие номера не берём.
+static func _traps(raw: Variant, yards: Dictionary) -> Dictionary:
+	var out := {}
+	if not raw is Dictionary:
+		return out
+	for uid in raw:
+		var list: Variant = raw[uid]
+		if not uid is int or not list is Array or list.size() > MAX_YARDS:
+			continue
+		var kept: Array = []
+		for id in list:
+			if id is int and yards.has(id) and not kept.has(id):
+				kept.append(id)
+		if not kept.is_empty():
+			out[uid] = kept
+	return out
 
 
 static func _flags(raw: Variant, legacy: bool) -> Dictionary:

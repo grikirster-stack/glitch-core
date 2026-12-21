@@ -727,8 +727,12 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 		rows.append(_fair_raid_option(raid_mode))
 		if raid_mode == Fair.RaidMode.ON:
 			rows.append(_info(Tr.s("Для налёта нужна своя копилка со свободным местом.")))
+			# Ловушка (NeighborFair._spring): заряд у копилки теперь защита, а не только хлопок.
+			rows.append(_info(Tr.s("Защитит и ловушка — схема «Охрана двора» в тетради схем: волна срывает налёт до рассвета.")))
 	if int(me.get("taken", 0)) > 0:
 		rows.append(_info(Tr.s("Последний налёт · день %d · %s · из копилки унесено %d.") % [me["raid_day"], me["raider"], me["taken"]]))
+	if String(me.get("trapped", "")) != "":
+		rows.append(_info(Tr.s("Ловушка сработала · день %d · %s · налёт сорван.") % [int(me.get("trap_day", 0)), me["trapped"]]))
 	if me.get("raid_rest", false):
 		rows.append(_info(Tr.s("Передышка после налёта: копилки под защитой до конца полной смены.")))
 	var rival: String = opponent.get("name", "")

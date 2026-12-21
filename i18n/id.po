@@ -22988,6 +22988,14 @@ msgid "Последний налёт · день %d · %s · из копилки
 msgstr "Serbuan terakhir · hari %d · %s mengambil %d dari celengan."
 
 #: scripts/world/farm_board.gd
+msgid "Защитит и ловушка — схема «Охрана двора» в тетради схем: волна срывает налёт до рассвета."
+msgstr "Jebakan juga melindungi: rancangan “Penjaga ladang” di buku rancangan. Ledakannya menggagalkan serbuan sampai fajar."
+
+#: scripts/world/farm_board.gd
+msgid "Ловушка сработала · день %d · %s · налёт сорван."
+msgstr "Jebakan bekerja · hari %d · %s · serbuan gagal."
+
+#: scripts/world/farm_board.gd
 msgid "Поставь копилку ближе или открой проход."
 msgstr "Dekatkan celengan atau buka jalan."
 
@@ -24518,6 +24526,18 @@ msgstr "Ada penjaga di celengan."
 #: scripts/world/neighbor_fair.gd
 msgid "Налёт сорвался."
 msgstr "Serbuan gagal."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ловушка тебя спугнула: к этому двору до рассвета не подойти."
+msgstr "Jebakan mengusirmu: kebun ini tidak bisa diserbu sampai fajar."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ловушка! Взрывная волна сорвала налёт. До рассвета этот двор для тебя закрыт."
+msgstr "Jebakan! Ledakan menggagalkan serbuanmu. Kebun ini tertutup bagimu sampai fajar."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — ловушка сработала · %s · налёт сорван."
+msgstr "Selama kamu pergi, jebakanmu bekerja · %s · serbuan gagal."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Налёт удался! В твоей копилке +%d."
