@@ -12567,7 +12567,7 @@ msgstr "El cohete del correo volvió: %s."
 
 #: scripts/machines/mail_pad.gd
 msgid "Почтовый ящик полон. Забери рыбок или освободи место в копилке рядом."
-msgstr "El buzón está lleno. Recoge los peces o haz sitio en la hucha cercana."
+msgstr "El buzón está lleno. Recoge los peces o haz sitio en la alcancía cercana."
 
 #: scripts/machines/mail_pad.gd
 msgid "Работает только одна твоя почтовая площадка — та, что поставлена первой. Эта закрыта."
@@ -22522,7 +22522,7 @@ msgstr " · sueldos −%d"
 
 #: scripts/world/farm_board.gd
 msgid " · потери в копилках −%d"
-msgstr " · pérdidas en huchas −%d"
+msgstr " · pérdidas en alcancías −%d"
 
 #: scripts/world/farm_board.gd
 msgid " — берёт из сундука"
@@ -22794,7 +22794,7 @@ msgstr "Medición: %d de %d días completos."
 
 #: scripts/world/farm_board.gd
 msgid "Запрет действует сразу и не завершает дуэль. Оплаченный сторож защищает копилку."
-msgstr "Desactivar los asaltos tiene efecto inmediato y no termina el duelo. Un guardia pagado protege la hucha."
+msgstr "Desactivar los asaltos tiene efecto inmediato y no termina el duelo. Un guardia pagado protege la alcancía."
 
 #: scripts/world/farm_board.gd
 msgid "Запретить налёты"
@@ -22890,7 +22890,7 @@ msgstr "Nuevo récord: %d pts. Antes: %d."
 
 #: scripts/world/farm_board.gd
 msgid "Ночью у копилки котика %s · 7 с · вражда"
-msgstr "De noche junto a la hucha de %s · 7 s · disputa"
+msgstr "De noche junto a la alcancía de %s · 7 s · disputa"
 
 #: scripts/world/farm_board.gd
 msgid "Нужен рабочий котик рядом с корзиной и прилавком."
@@ -23006,7 +23006,7 @@ msgstr "Último bono del rival — %s."
 
 #: scripts/world/farm_board.gd
 msgid "Последний налёт · день %d · %s · из копилки унесено %d."
-msgstr "Último asalto · día %d · %s sacó %d de la hucha."
+msgstr "Último asalto · día %d · %s sacó %d de la alcancía."
 
 #: scripts/world/farm_board.gd
 msgid "Поставь копилку ближе или открой проход."
@@ -23620,7 +23620,7 @@ msgstr "recorre la línea: en las estaciones no hay nada de lo pedido"
 
 #: scripts/world/farm_board.gd
 msgid "ящик полон: забери рыбок или освободи копилку"
-msgstr "buzón lleno: recoge los peces o haz sitio en la hucha"
+msgstr "buzón lleno: recoge los peces o haz sitio en la alcancía"
 
 #: scripts/world/farm_board.gd
 msgid "ящику нужен работник"
@@ -24536,7 +24536,7 @@ msgstr "Tofi no se rinde: plantó un árbol y un arbusto de flores junto a su ce
 
 #: scripts/world/neighbor_fair.gd
 msgid "Копилку охраняет сторож."
-msgstr "Un guardia vigila la hucha."
+msgstr "Un guardia vigila la alcancía."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Налёт сорвался."
@@ -24544,15 +24544,15 @@ msgstr "Asalto interrumpido."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Налёт удался! В твоей копилке +%d."
-msgstr "¡Asalto logrado! Tu hucha recibe +%d."
+msgstr "¡Asalto logrado! Tu alcancía recibe +%d."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Налёт! Оставайся у копилки 7 секунд."
-msgstr "¡Asalto! Quédate junto a la hucha 7 segundos."
+msgstr "¡Asalto! Quédate junto a la alcancía 7 segundos."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Передышка после налёта: копилки под защитой до конца полной смены."
-msgstr "Tregua tras el saqueo: tus huchas están a salvo hasta que termine el próximo turno completo."
+msgstr "Tregua tras el saqueo: tus alcancías están a salvo hasta que termine el próximo turno completo."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Пока тебя не было — налёт · %s · из копилки унесено %d. Идёт вражда — выбери дело на завтра в журнале хозяйства."
@@ -24566,10 +24566,10 @@ msgid "Свободных рыбок нет. Запас на зарплаты з
 msgstr "No quedan peces libres. La reserva para sueldos está protegida."
 
 msgid "Для налёта нужна своя копилка со свободным местом."
-msgstr "Para un asalto, necesitas espacio en tu propia hucha."
+msgstr "Para un asalto, necesitas espacio en tu propia alcancía."
 
 msgid "Нужна своя копилка со свободным местом."
-msgstr "Necesitas espacio en tu propia hucha."
+msgstr "Necesitas espacio en tu propia alcancía."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Нужны две пшеницы и место для яблока."
@@ -24577,7 +24577,7 @@ msgstr "Necesitas 2 de trigo y espacio para una manzana."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Подойди к чужой копилке на три клетки."
-msgstr "Acércate a tres casillas de la hucha del vecino."
+msgstr "Acércate a tres casillas de la alcancía del vecino."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."
