@@ -8209,6 +8209,13 @@ func _dismantle_target(pos: Vector2) -> Dictionary:
 	return best
 
 
+## Клиент: отказ «постройка чужая» (метка хоста, NetLapse.dismantle_pack) скажет и хост — его
+## прокси жмёт ту же клавишу (бит ввода), и строка придёт с его ником и сроком. Второй раз её не
+## показываем.
+func _echoed_refusal(why: String, m) -> bool:
+	return net_role == NetRole.OWNER and why != "" and m is MachineBase and why == NetLapse.dismantle_pack(m, self)
+
+
 ## Можно ли снять постройку m и вернуть её в инвентарь: не кампанийная и не
 ## тайник руин, сундук — пустой (полный сначала открывают).
 func _can_dismantle(m) -> bool:
@@ -8229,13 +8236,15 @@ func _chest_empty(m) -> bool:
 
 
 ## Прокси героя клиента у чужой постройки на выделенном сервере (Ф5, NetLapse.dismantle_barred):
-## почему её не снять ("" — не тот случай). Кто поставил постройку, клиенту не говорят: он целится
-## в неё и копит удержание E, как у своей. Прокси целится туда же — иначе снял бы соседнюю
-## постройку, о которой клиент и не думал, — и по концу удержания говорит, почему нет. Причины,
-## которые клиент видит сам (чужой прилавок, нора с червём, запертый сундук), сюда не идут: у него
-## на них нет ни цели, ни отсчёта.
+## почему её не снять ("" — не тот случай). Клиент целится в неё и копит удержание E, как у своей
+## (прежний клиент — потому что не знает, чья она; нынешний — по метке хоста, net_keeper, тоже
+## здесь: так у него и у прокси одна цель). Прокси целится туда же — иначе снял бы соседнюю
+## постройку, о которой клиент и не думал, — и по концу удержания говорит, почему нет; клиент сам
+## этого не говорит (_echoed_refusal). Причины, которые клиент видит сам (чужой прилавок, нора с
+## червём, запертый сундук), сюда не идут: у него на них нет ни цели, ни отсчёта.
 func _held_refusal_of(m) -> String:
-	if net_role != NetRole.PROXY or not (m is MachineBase) or not is_instance_valid(m) or m.is_queued_for_deletion():
+	if not (net_role == NetRole.PROXY or net_role == NetRole.OWNER) or not (m is MachineBase) or not is_instance_valid(m) \
+			or m.is_queued_for_deletion():
 		return ""
 	if bool(m.permanent) or (m is Chest and not _chest_empty(m)) or not inv.selected_stack().is_empty():
 		return ""
@@ -8522,7 +8531,8 @@ func _do_interact(dt: float, fresh: bool = true) -> void:
 			if dm != null:
 				_dismantle(dm)
 			else:
-				_notify(refused, Color(1.0, 0.6, 0.5))
+				if not _echoed_refusal(refused, tg.get("node")):
+					_notify(refused, Color(1.0, 0.6, 0.5))
 				_e_used = true
 		return
 	_dismantle_t = 0.0
@@ -8671,7 +8681,8 @@ func _try_pickup(cell: Vector2i) -> bool:
 		return true
 	var denied: String = (m as MachineBase).pickup_denied_for(self) if m is MachineBase else ""
 	if denied != "":
-		_notify(denied, Color(1.0, 0.6, 0.5))
+		if not _echoed_refusal(denied, m):
+			_notify(denied, Color(1.0, 0.6, 0.5))
 		return true
 	if not _can_dismantle(m):
 		return false
