@@ -9371,6 +9371,10 @@ msgstr "Bulu jatuh dari burung! Pegang dan ketuk dalam mode “bangun” — kam
 msgid "Вода смыла плюх!"
 msgstr "Air membilas cipratannya!"
 
+#: scripts/entities/bird_splash.gd
+msgid "%s: «Опять чайки!»"
+msgstr "%s: “Burung camar lagi!”"
+
 #: scripts/entities/city_cat.gd
 msgid "А часы на ратуше? Идут как надо!"
 msgstr "Lihat jam di balai kota? Tepat sekali!"

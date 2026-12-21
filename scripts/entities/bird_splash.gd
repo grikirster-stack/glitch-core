@@ -6,8 +6,10 @@ extends Node2D
 const GROUP: StringName = &"bird_splash_fx"
 const TARGET_GROUPS: Array[StringName] = [
 	&"village_cat", &"city_cat", &"cat_mob", &"yard_neighbour",
-	&"bird_splash_cow", &"bird_splash_drop", &"toy_ball",
+	&"bird_splash_cow", &"bird_splash_drop", &"toy_ball", &"phantom",
 ]
+## Сосед по ярмарке отвечает на кляксу на вывеске не чаще, чем раз в столько миллисекунд.
+const GULLS_EVERY_MS: int = 8000
 const MAX_DROPS: int = 3
 const MAX_MARKS: int = 192  # запас больше всех капель за минуту, даже если ни одна не ушла в воду
 const DROP_TIME: float = 2.0
@@ -69,6 +71,7 @@ var _shape: PackedVector2Array = PackedVector2Array(SHAPE)
 var drops: Array[Drop] = []
 var marks: Array[Mark] = []
 var _pattern: int = 0
+static var _gulls_ms: int = 0
 
 
 static func current() -> BirdSplash:
@@ -230,6 +233,12 @@ func _scan_targets(drop: Drop) -> void:
 		var target: Player = node as Player
 		if is_instance_valid(target) and target != drop.owner and window.has_point(target.global_position):
 			drop.candidates.append(target)
+	# Вывески дворов соседей по ярмарке: доска висит в стороне от клетки копилки, по клеткам пути
+	# капли её не найти.
+	for cell in Game.fair.sites.lots.values():
+		var bank: FishPail = World.machines.get(cell) as FishPail
+		if bank != null and window.intersects(_bounds(bank)):
+			drop.candidates.append(bank)
 
 
 static func _face_of(target: Node2D) -> int:
@@ -255,8 +264,15 @@ static func _bounds(target: Node2D) -> Rect2:
 	if target is CatMob:
 		var mob: CatMob = target as CatMob
 		return Rect2() if mob is NinjaCat and not (mob as NinjaCat).alive else Rect2(at - mob.size * 0.5, mob.size)
+	if target is Phantom:
+		var shade: Phantom = target as Phantom
+		return Rect2(at - shade.body * 0.5, shade.body) if shade.alive else Rect2()
 	if target is SignalLamp:
 		return Rect2(at - Vector2(5.0, 8.0), Vector2(10.0, 16.0))
+	if target is FishPail and _sign_id(target) != 0:
+		# Вывеска двора соседа по ярмарке (FairYards.draw_sign): доска над копилкой, сбоку от неё.
+		var side: float = -36.0 if _sign_id(target) == Game.fair.sites.FISHER else 36.0
+		return Rect2(at + Vector2(side - 43.0, -83.0), Vector2(86.0, 26.0))
 	if target is MachineBase:
 		return Rect2(at - Vector2(7.5, 7.5), Vector2(15.0, 15.0))
 	return Rect2(at - Vector2(7.0, 11.0), Vector2(14.0, 22.0))
@@ -388,6 +404,7 @@ func _stick(hit: Hit, point: Vector2) -> void:
 		if hit.target is SignalLamp:
 			(hit.target as SignalLamp).set_splash_dirty(true)
 		_apply_damage(hit.target)
+		_react(hit.target, point)
 	elif hit.tile.x >= 0:
 		mark.tile_id = World.get_tile_v(hit.tile)
 	marks.append(mark)
@@ -408,12 +425,44 @@ static func _apply_damage(target: Node2D) -> void:
 			ninja.hp = maxf(1.0, ninja.hp - Balance.BIRD_SPLASH_DAMAGE)
 
 
+## Чем плюх полезен (ADR-025, § 12; разбор зарядов и плюха, #1516). Раньше клякса была только
+## шуткой: ни тени, ни соседи по ярмарке её не замечали.
+##  * Тень-воровка с рыбками из копилки бросает их и убегает, как от звона сторожа: птичке импульс
+##    недоступен, а птицы и воровки приходят ночью — клякса сверху отбивает выручку. Рыбки
+##    возвращает сама тень (Phantom.drop_fish), хозяину говорит копилка. Тень без добычи только
+##    пачкается: ночная оборона от плюха сильнее не становится.
+##  * Клякса на вывеске двора соседа по ярмарке — сосед ворчит строкой в ленте. Ни очков, ни ссоры.
+static func _react(target: Node2D, at: Vector2) -> void:
+	if Net.is_online() or Game.creative:
+		return
+	var shade: Phantom = target as Phantom
+	if shade != null:
+		if shade.alive and shade.loot_fish > 0:
+			shade.force_flee(Balance.BIRD_SPLASH_FLEE, at)
+		return
+	var id: int = _sign_id(target)
+	var now: int = Time.get_ticks_msec()
+	if id == 0 or now < _gulls_ms:
+		return
+	_gulls_ms = now + GULLS_EVERY_MS
+	Game.notify(Tr.pack("%s: «Опять чайки!»", [Tr.word("Снежок" if id == Game.fair.sites.FISHER else "Ириска")]), RINSE_COLOR)
+
+
+## Номер двора соседа по ярмарке, если target — копилка с его вывеской; иначе 0.
+static func _sign_id(target: Node2D) -> int:
+	var bank: FishPail = target as FishPail
+	if bank == null or not Game.fair.sites.has_sign(bank.cell):
+		return 0
+	return int(Game.fair.sites.lots.find_key(bank.cell))
+
+
 static func _mark_gone(mark: Mark) -> bool:
 	if mark.attached:
 		var target: Node2D = mark.target
 		return not is_instance_valid(target) or target.is_queued_for_deletion() \
 				or (target is Player and (target as Player).dead) \
 				or (target is NinjaCat and not (target as NinjaCat).alive) \
+				or (target is Phantom and not (target as Phantom).alive) \
 				or (target is Plant and not (target as Plant).alive)
 	return mark.age >= Balance.BIRD_SPLASH_GROUND_TIME \
 			or (mark.tile.x >= 0 and World.get_tile_v(mark.tile) != mark.tile_id)

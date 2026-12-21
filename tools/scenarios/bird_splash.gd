@@ -1,5 +1,7 @@
 extends ScenarioBase
-## Плюх: настоящий ввод пера, падение, место пятна, вода и сохранение лампы.
+## Плюх: настоящий ввод пера, падение, место пятна, вода и сохранение лампы. Чем плюх полезен
+## (#1516): тень-воровка от кляксы бросает рыбки и убегает, тень без добычи только пачкается;
+## сосед по ярмарке ворчит на кляксу на своей вывеске.
 
 var _left: int
 var _floor: int
@@ -16,7 +18,9 @@ func run() -> void:
 	await _input_and_ground()
 	await _touch()
 	await _targets()
+	await _thief()
 	await _lamp()
+	await _fair_sign()
 	BirdSplash.clear_world()
 	clear_input()
 	finish()
@@ -189,6 +193,77 @@ func _targets() -> void:
 	player.set_physics_process(true)
 	ninja.queue_free()
 	BirdSplash.clear_world()
+
+
+## Плюх по тени: воровка с рыбками бросает их и убегает, тень без добычи только пачкается.
+func _thief() -> void:
+	var time0: float = Game.time_of_day
+	Game.time_of_day = minf(0.99, Balance.NIGHT_START + 0.05)
+	var uid: int = WormPets.uid_of(player)
+	var pail: FishPail = put_machine("Pail", Vector2i(_left + 12, _floor - 1), 0) as FishPail
+	pail.stamp(player)
+	pail.put(6)
+	var shade: Phantom = spawn_phantom_at(_at(8, 2), "shade") as Phantom
+	shade.set_physics_process(false)
+	shade.set_process(false)
+	await _drop(shade.global_position + Vector2(0, -6))
+	ok("тень без добычи только пачкается: клякса на ней, она не убегает", BirdSplash.saved_at(shade) is Vector2
+			and shade.state != Phantom.St.FLEE and pail.fish == 6, str(shade.state))
+	BirdSplash.clear_world()
+	# Тень уже вытащила две рыбки (Phantom._drain_pail): они у неё, в книге — потеря.
+	pail.take(2)
+	Farm.note(uid, "lost", 2)
+	shade.loot_fish = 2
+	shade._loot_pail = pail
+	shade._loot_uid = uid
+	UI.hud.clear_notes()
+	await _drop(shade.global_position + Vector2(0, -6))
+	ok("плюх по тени-воровке: рыбки снова в копилке, запись о потере убавилась", shade.loot_fish == 0 and pail.fish == 6
+			and int(Farm.ledger_of(player)["now"][Farm.LED_LOST]) == 0, "в копилке %d, у тени %d" % [pail.fish, shade.loot_fish])
+	ok("воровка убегает, хозяину сказано про рыбки", shade.state == Phantom.St.FLEE and note_has("Тень бросила рыбки")
+			and BirdSplash.saved_at(shade) is Vector2, str(note_texts()))
+	shade.queue_free()
+	remove_machine(pail.cell)
+	Game.time_of_day = time0
+	await wait(0.15)
+	ok("тень рассеялась — её пятна тоже нет", BirdSplash.current().marks.is_empty())
+
+
+## Клякса на вывеске двора соседа по ярмарке: сосед ворчит строкой, не чаще раза в восемь секунд.
+func _fair_sign() -> void:
+	const Fair = preload("res://scripts/world/neighbor_fair.gd")
+	Game.rivalry_pilot = false
+	if not Game.fair.command(player, Fair.Act.JOIN)["ok"]:
+		ok("записался на ярмарку", false)
+		return
+	var bank: FishPail = World.machines.get(Game.fair.sites.lots.get(Fair.ANGLER, Vector2i(-1, -1))) as FishPail
+	ok("двор Снежка с вывеской на месте", bank != null and Game.fair.sites.has_sign(bank.cell))
+	if bank == null:
+		return
+	BirdSplash._gulls_ms = 0
+	UI.hud.clear_notes()
+	var board: Vector2 = bank.global_position + Vector2(-36.0, -70.0)
+	await _drop(board)
+	var spot: Variant = BirdSplash.saved_at(bank)
+	ok("клякса легла на вывеску Снежка, сосед ворчит: «Опять чайки!»", spot is Vector2 and note_has("Снежок: «Опять чайки!»"),
+			"%s %s" % [str(spot), str(note_texts())])
+	UI.hud.clear_notes()
+	await _drop(board + Vector2(10.0, 0.0))
+	ok("вторая клякса подряд — без новой строки", not note_has("Опять чайки"))
+	var view: Dictionary = Game.fair.view(player)
+	ok("ни очков, ни вражды от кляксы: двор свободен, счёт прежний", int(view["phase"]) == Fair.Phase.FREE
+			and int(view["flags"]) == 0 and view["history"].is_empty())
+	var wide: PackedStringArray = []
+	var language: String = Tr.language()
+	for lang in Tr.languages():
+		Tr.set_language(lang, false)
+		for bot in ["Снежок", "Ириска"]:
+			var shown: String = Tr.shown(Tr.pack("%s: «Опять чайки!»", [Tr.word(bot)]))
+			if not fits_feed(shown) or (lang != "ru" and has_cyrillic(shown)):
+				wide.append("%s: %s" % [lang, shown])
+	Tr.set_language(language, false)
+	ok("строка соседа влезает в ленту на шести языках", wide.is_empty(), " | ".join(wide))
+	Game.fair.command(player, Fair.Act.LEAVE)
 
 
 func _lamp() -> void:

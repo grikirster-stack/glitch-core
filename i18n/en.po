@@ -9378,6 +9378,10 @@ msgstr "A feather fell off the bird! Hold it and tap in “build” mode — you
 msgid "Вода смыла плюх!"
 msgstr "Water washed the splash away!"
 
+#: scripts/entities/bird_splash.gd
+msgid "%s: «Опять чайки!»"
+msgstr "%s: “Seagulls again!”"
+
 #: scripts/entities/city_cat.gd
 msgid "А часы на ратуше? Идут как надо!"
 msgstr "Seen the town hall clock? It keeps perfect time!"
