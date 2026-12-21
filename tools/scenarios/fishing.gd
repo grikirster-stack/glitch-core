@@ -414,7 +414,7 @@ func _hints() -> void:
 	rod.body()["fish"] = 0.4
 	rod._look()
 	rod.interact(player)
-	ok("E у удочки над пустой водой говорит, как завести рыбу", rod.cast == WorkRod.Cast.IDLE and note_has("выпусти её сюда"))
+	ok("E у удочки над пустой водой говорит, как завести рыбу", rod.cast == WorkRod.Cast.IDLE and note_has(Tr.shown(WorkRod.STOCK_HOW)))
 	rod.body()["fish"] = kept
 	rod.worker = hired
 	rod._look()

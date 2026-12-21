@@ -13892,8 +13892,8 @@ msgid "[E] — покормить рыбу: вырастет быстрее"
 msgstr "[E] — balığı besle: daha hızlı büyür"
 
 #: scripts/machines/work_rod.gd
-msgid "В этой воде рыбы нет. Поймай рыбку в озере с ведром воды в лапах и выпусти её сюда: двух хватит, чтобы пруд ожил."
-msgstr "Bu suda balık yok. Elinde su kovasıyla gölde balık tut ve buraya bırak: göletin canlanması için iki tane yeter."
+msgid "В пруду нет рыбы. Поставь удочку у озера, возьми в лапу ведро воды и поймай рыбку — она попадёт в ведро. Принеси её сюда и выпусти: двух хватит, дальше расплодятся сами."
+msgstr "Gölette balık yok. Bir göl kenarına olta koy, eline su kovası al ve balık tut — balık kovaya girer. Onu buraya getirip bırak: iki tane yeter, sonra kendileri çoğalır."
 
 #: scripts/machines/work_rod.gd
 msgid "Жди: поплавок нырнёт — жми [E]"
@@ -13993,6 +13993,10 @@ msgid "ждёт: рыбы мало"
 msgstr "bekliyor: balık az"
 
 #: scripts/machines/work_rod.gd
+msgid "ждёт: в пруду нет рыбы"
+msgstr "bekliyor: gölette balık yok"
+
+#: scripts/machines/work_rod.gd
 msgid "ждёт: рядом нет воды"
 msgstr "bekliyor: yakında su yok"
 
@@ -14023,6 +14027,10 @@ msgstr "başkasının göleti"
 #: scripts/machines/work_rod.gd
 msgid "рыбы мало"
 msgstr "balık az"
+
+#: scripts/machines/work_rod.gd
+msgid "в пруду нет рыбы"
+msgstr "gölette balık yok"
 
 #: scripts/machines/work_rod.gd
 msgid "тут мелко для рыбы"

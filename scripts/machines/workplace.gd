@@ -72,6 +72,10 @@ var _trip: float = 1.0
 var _tag_layer: Node2D = null
 var _tags: Array = []
 var _pay_t: float = 0.0
+## Хост: почему у места нет дела, пока хозяин чего-то не поставит или не принесёт (setup_missing;
+## Why.NONE — дело есть или будет само). Тогда рыбку за смену работник не берёт и ждёт дела.
+## Проверяется вместе с копилкой — раз в Balance.WORKER_PAY_CHECK.
+var _no_work: int = Why.NONE
 var _mid: bool = false
 var _t: float = 0.0
 var _pet_t: float = 0.0
@@ -379,11 +383,15 @@ func _process(delta: float) -> void:
 			_pay_t = Balance.WORKER_PAY_CHECK
 			if _leave_zoneless():
 				return
-			_try_pay()
+			_no_work = setup_missing()
+			if _no_work == Why.NONE:
+				_try_pay()
 		if paid_day != Game.day_number:
 			progress = 0.0
 			trip_cells = Vector2i.ZERO
-			_go(St.REST, Why.NO_PAY)
+			# Дела нет, пока хозяин не поставит или не принесёт нужное: работник ждёт его и
+			# рыбку за смену не берёт — подсказка говорит, чего не хватает, а не «дай рыбку».
+			_go(St.IDLE if _no_work != Why.NONE else St.REST, _no_work if _no_work != Why.NONE else Why.NO_PAY)
 			return
 	if state == St.SLEEP or state == St.REST:
 		_settle()
@@ -516,6 +524,18 @@ func _leave_zoneless() -> bool:
 	send_worker(to)
 	to._tell_owner(Tr.pack("%s ушёл: %s стоит вне зон копилок. Теперь %s.", [who, was, to.job_word()]), Color(1.0, 0.8, 0.6))
 	return true
+
+
+## Почему у места нет дела, пока хозяин чего-то не поставит или не принесёт (Why.NONE — дело
+## есть или появится само): рядом нет источника (воды, деревьев), цели, сундука для добычи, или
+## сундук заперт. Тогда рыбку за смену работник не берёт, пока дело не появится (решение агента
+## после игры ребёнка 21.12.2026: удочка у пустого пруда и корзина без сундука брали по рыбке за
+## смену и не приносили ничего, а ребёнок не понимал, куда уходят рыбки). «Рыбы мало», «сундук
+## полон», «заказ выполнен» — дело было и будет само: за смену платят, как раньше. Наследник
+## добавляет свои случаи.
+func setup_missing() -> int:
+	var w: int = work_why()
+	return w if w in [Why.NO_SOURCE, Why.NO_TARGET, Why.NO_CHEST, Why.LOCKED] else Why.NONE
 
 
 ## Рыбка за смену ждёт работника: место в зоне копилки, и в казне есть чем платить. Утром он
