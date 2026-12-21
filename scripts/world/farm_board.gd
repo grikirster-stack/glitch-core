@@ -617,6 +617,17 @@ static func _fair_focus_rows(me: Dictionary, opponent: Dictionary, names: Array,
 			rows.append(_info(Tr.s("Почта в пробе: нет подтверждённого рейса.")))
 	if compare_rival:
 		rows.append(_info(Tr.s("Для пробы берём прошлые очки и бонус соперника.")))
+	# Бонус даёт только выбранное дело. Рыбки сегодня идут с другого, а на завтра выбрано дело без выручки
+	# на бонус — говорим прямо: проба у каждого дела это показывает, но новичок её не сравнивает (зонд
+	# вражды по сети, #1516: гость с одним прилавком так и не взял бонус).
+	if show_trial and int(cash[next]) < Fair.FOCUS_MIN:
+		var best: int = -1
+		for lane in 3:
+			if int(cash[lane]) >= Fair.FOCUS_MIN and (best < 0 or int(cash[lane]) > int(cash[best])):
+				best = lane
+		if best >= 0:
+			rows.append(_info(Tr.s("Бонус +%d даёт только выбранное дело, а сегодня рыбки идут с дела «%s» — выбери его на завтра.")
+					% [Fair.FOCUS_POINTS, names[best]]))
 	var outcomes := [Tr.s("Поражение"), Tr.s("Ничья"), Tr.s("Победа")]
 	var icons := [IDs.I.WORK_ROD, IDs.I.STALL, IDs.I.MAIL_PAD]
 	for lane in 3:

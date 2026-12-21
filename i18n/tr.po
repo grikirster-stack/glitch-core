@@ -23213,6 +23213,10 @@ msgid "Для пробы берём прошлые очки и бонус соп
 msgstr "Denemede rakibin son puanı ve bonusu kullanılır."
 
 #: scripts/world/farm_board.gd
+msgid "Бонус +%d даёт только выбранное дело, а сегодня рыбки идут с дела «%s» — выбери его на завтра."
+msgstr "+%d bonusu yalnızca seçtiğin iş verir; bugün balıklar “%s” işinden geliyor — yarın için onu seç."
+
+#: scripts/world/farm_board.gd
 msgid "Сегодня — %s. Завтра — %s."
 msgstr "Bugün — %s. Yarın — %s."
 

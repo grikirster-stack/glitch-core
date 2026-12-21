@@ -237,8 +237,32 @@ func _join(hero, uid: int) -> void:
 		_yards[MERCHANT] = _yard(MERCHANT, "", 1)
 		_day = Game.day_number
 	_members[uid] = _next_id
-	_yards[_next_id] = _yard(_next_id, String(hero.nick))
+	_yards[_next_id] = _yard(_next_id, String(hero.nick), working_lane(uid))
 	_next_id += 1
+
+
+## Первое дело участника — то, что у хозяина uid уже работает: удочка с рыбаком (0), иначе прилавок с
+## продавцом (1), иначе почтовая площадка (2); ничего нет — пруд. Раньше всем ставили пруд, и игрок с
+## одним прилавком смену за сменой не брал бонус: журнал звал его «ещё 3 по делу «Пруд»» и «начни с
+## удочки» (зонд вражды по сети, #1516).
+static func working_lane(uid: int) -> int:
+	var lanes: Dictionary = {}
+	for m in World.machines.values():
+		if not is_instance_valid(m) or m.is_queued_for_deletion():
+			continue
+		var owner = m.get("owner_uid")
+		if owner == null or int(owner) != uid:
+			continue
+		if m is WorkRod and int(m.worker) > 0:
+			lanes[0] = true
+		elif m is Stall and m.seller != null and int(m.seller.worker) > 0:
+			lanes[1] = true
+		elif m is MailPad:
+			lanes[2] = true
+	for lane in 3:
+		if lanes.has(lane):
+			return lane
+	return 0
 
 
 ## Переподключение к тому же миру. Имя и номер сетевого соединения могут поменяться.
