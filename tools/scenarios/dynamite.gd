@@ -389,52 +389,76 @@ func _bomb() -> void:
 	var c: Vector2i = _arena(12)
 	var first: Dictionary = await _bomb_once(c, false)
 	var res: Dictionary = first["res"]
-	ok("атомная бомба в тесноте: уплотняет землю и песок, сохраняет жилу, воздух и число блоков", bool(first["boom"])
-			and int(res.get("broken", -1)) == 0 and bool(first["kept"]) and bool(first["materials"])
+	var delta: Dictionary = first["delta"]
+	var circle: int = Blast.offsets(Balance.DYNAMITE_RADIUS).size()
+	var torn: int = int(res.get("broken", 0))
+	var heap: int = (torn + Balance.BOMB_PRESS - 1) / Balance.BOMB_PRESS
+	var opened: int = (delta["removed"] as Array).size() - (delta["settled"] as Array).size()
+	# Глухой камень: завалу лететь некуда. Раньше волна здесь только меняла породу на месте,
+	# и динамит рядом выбивал больше (плейтест владельца: «под землёй вообще не очень»).
+	ok("атомная бомба в глухом камне: полость больше круга динамита, из трёх блоков один спрессован в завал",
+			bool(first["boom"]) and torn > 2 * circle and torn <= Balance.BOMB_ROCKFALL and opened > circle
+			and opened == torn - heap and bool(first["materials"])
 			and (res.get("dropped", {}) as Dictionary).is_empty() and int(res.get("compacted", 0)) >= 2,
-			"уплотнено %d" % int(res.get("compacted", 0)))
-	var bottom: bool = true
-	for dx in range(-1, 2):
-		bottom = bottom and World.get_tile(c.x + dx, c.y + r + 1) == IDs.T.ATOM_GLASS
-	for dx in [-3, 3]:
-		bottom = bottom and World.get_tile(c.x + int(dx), c.y + r) == IDs.T.ATOM_GLASS
+			"оторвано %d, полость %d клеток (круг динамита %d), в завале %d, уплотнено %d" % [
+					torn, opened, circle, heap, int(res.get("compacted", 0))])
+	var area_now: Dictionary = first["area"]
+	var glass_seen: bool = true
+	for cell: Vector2i in area_now:
+		if int(area_now[cell]) == IDs.T.ATOM_GLASS:
+			glass_seen = glass_seen and _open_side(cell)
+	ok("на виду в полости — пять клеток атомного стекла", glass_seen and int(res.get("trophy", 0)) == Balance.BOMB_TROPHIES
+			and _count(area_now, IDs.T.ATOM_GLASS) == Balance.BOMB_TROPHIES, "стекла %d" % _count(area_now, IDs.T.ATOM_GLASS))
 	var ring_now: Dictionary = first["ring"]
-	ok("внизу оплавленного следа — пять клеток атомного стекла", bottom and int(res.get("trophy", 0)) == Balance.BOMB_TROPHIES
-			and _count(ring_now, IDs.T.ATOM_GLASS) == Balance.BOMB_TROPHIES, "стекла %d" % _count(ring_now, IDs.T.ATOM_GLASS))
 	ok("песок края сплавился в стекло", int(first["sand"]) > 0 and int(res.get("glass", 0)) == int(first["sand"])
 			and _count(ring_now, IDs.T.GLASS) == int(first["sand"]) and _count(ring_now, IDs.T.SAND) == 0,
 			"песка было %d, стекла %d" % [int(first["sand"]), _count(ring_now, IDs.T.GLASS)])
-	ok("в камне края — шесть жил кристалла глитча и восемь клеток обсидиана",
+	ok("в стенках полости — шесть жил кристалла глитча и восемь клеток обсидиана",
 			int(res.get("crystals", 0)) == Balance.BOMB_CRYSTALS and int(res.get("obsidian", 0)) == Balance.BOMB_OBSIDIAN
-			and _count(ring_now, IDs.T.CRYSTAL_ORE) == Balance.BOMB_CRYSTALS and _count(ring_now, IDs.T.OBSIDIAN) == Balance.BOMB_OBSIDIAN,
-			"кристаллов %d, обсидиана %d" % [_count(ring_now, IDs.T.CRYSTAL_ORE), _count(ring_now, IDs.T.OBSIDIAN)])
+			and _count(area_now, IDs.T.CRYSTAL_ORE) == Balance.BOMB_CRYSTALS and _count(area_now, IDs.T.OBSIDIAN) == Balance.BOMB_OBSIDIAN,
+			"кристаллов %d, обсидиана %d" % [_count(area_now, IDs.T.CRYSTAL_ORE), _count(area_now, IDs.T.OBSIDIAN)])
+	var again: Dictionary = await _bomb_once(c, false)
+	ok("тот же взрыв в том же месте — та же полость и тот же след: клетки выбирает не случай", bool(again["boom"])
+			and (again["area"] as Dictionary) == area_now and (again["ring"] as Dictionary) == ring_now)
 	# Та же площадка заново, герой — в трёх клетках от бомбы.
 	var hp0: float = player.hp
 	var tosses0: int = player.blast_tosses
 	var second: Dictionary = await _bomb_once(c, true)
-	ok("тот же взрыв в том же месте — тот же след: клетки находок выбирает не случай", bool(second["boom"])
-			and (second["ring"] as Dictionary) == ring_now and _count(second["ring"], IDs.T.CRYSTAL_ORE) == Balance.BOMB_CRYSTALS)
 	await wait(2.5)
 	ok("героя в трёх клетках от бомбы подбросило — здоровье прежнее",
-			player.blast_tosses == tosses0 + 1 and player.hp == hp0 and not player.dead,
+			bool(second["boom"]) and player.blast_tosses == tosses0 + 1 and player.hp == hp0 and not player.dead,
 			"здоровье %.0f → %.0f, падал %.1f клеток" % [hp0, player.hp, player.last_fall_tiles])
-	var glass: Vector2i = c + Vector2i(0, r + 1)
+	# Стекло для копки берём там, где его оставил взрыв. Лаву рядом убираем: проверка про стекло.
+	var glass := Vector2i(-1, -1)
+	for cell: Vector2i in second["area"]:
+		if World.get_tile_v(cell) == IDs.T.LAVA:
+			World.set_tile(cell.x, cell.y, IDs.T.STONE)
+		elif World.get_tile_v(cell) == IDs.T.ATOM_GLASS and (glass.x < 0 or cell.y > glass.y):
+			glass = cell
+	if glass.x < 0:
+		ok("после взрыва в полости есть атомное стекло для копки", false)
+		return
 	clear_cells(glass + Vector2i(-2, -4), glass + Vector2i(2, -1))
 	await _dig_glass(glass)
 
 
-## Площадка заряда: разные породы внутри, песок на нижнем левом краю.
+## Площадка заряда: глухой камень, разные породы внутри, песок на нижнем левом краю.
 func _bomb_once(c: Vector2i, near: bool) -> Dictionary:
 	var r: int = Balance.BOMB_RADIUS
 	_fill(c, 12)
 	var clay: Vector2i = c + Vector2i(-2, 0)
 	var dune: Vector2i = c + Vector2i(-3, 0)
 	var ore: Vector2i = c + Vector2i(-4, 0)
+	# Земля и песок внутри волны, но дальше пролома: их волна только уплотняет.
+	var far_clay: Vector2i = c + Vector2i(-6, -4)
+	var far_dune: Vector2i = c + Vector2i(6, -4)
 	var rim_wood: Vector2i = c + Vector2i(2, r + 1)
 	var rim_ore: Vector2i = c + Vector2i(-2, r + 1)
 	World.set_tile(clay.x, clay.y, IDs.T.DIRT)
 	World.set_tile(dune.x, dune.y, IDs.T.SAND)
 	World.set_tile(ore.x, ore.y, IDs.T.IRON_ORE)
+	World.set_tile(far_clay.x, far_clay.y, IDs.T.DIRT)
+	World.set_tile(far_dune.x, far_dune.y, IDs.T.SAND)
 	var sand: int = 0
 	for cell in Blast.ring(c, r):
 		if cell.x < c.x - 3 and cell.y > c.y:
@@ -448,7 +472,8 @@ func _bomb_once(c: Vector2i, near: bool) -> Dictionary:
 		stand_at_cell(c + Vector2i(3, 0))
 		player.vel = Vector2.ZERO
 	await wait(0.2)
-	var solids: Dictionary = _solid_snapshot(Blast.disc(c, r) + Blast.ring(c, r))
+	var cells: Array[Vector2i] = Blast.disc(c, r) + Blast.ring(c, r)
+	var solids: Dictionary = _solid_snapshot(cells)
 	var blasts0: int = Blast.count
 	# Прежний заряд уже горел при обновлении игры: он оставляет малый след.
 	var saved: Dictionary = bomb.save_state()
@@ -458,10 +483,22 @@ func _bomb_once(c: Vector2i, near: bool) -> Dictionary:
 	var ring: Dictionary = {}
 	for cell in Blast.ring(c, r):
 		ring[cell] = World.get_tile_v(cell)
-	var materials: bool = World.get_tile_v(clay) == IDs.T.STONE and World.get_tile_v(dune) == IDs.T.SANDSTONE \
+	var area: Dictionary = {}
+	for cell in cells:
+		area[cell] = World.get_tile_v(cell)
+	var materials: bool = World.get_tile_v(far_clay) == IDs.T.STONE and World.get_tile_v(far_dune) == IDs.T.SANDSTONE \
 			and World.get_tile_v(ore) == IDs.T.IRON_ORE and World.get_tile_v(c) == IDs.T.AIR \
 			and World.get_tile_v(rim_wood) == IDs.T.LOG and World.get_tile_v(rim_ore) == IDs.T.IRON_ORE
-	return {"boom": boom, "res": Blast.last, "kept": _same_solids(solids), "materials": materials, "sand": sand, "ring": ring}
+	return {"boom": boom, "res": Blast.last, "delta": _cave_delta(solids), "materials": materials, "sand": sand,
+			"ring": ring, "area": area}
+
+
+## У клетки есть открытая сторона: стекло в ней видно из полости.
+func _open_side(cell: Vector2i) -> bool:
+	for offset: Vector2i in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN]:
+		if not World.is_solid_cell(cell + offset):
+			return true
+	return false
 
 
 func _solid_snapshot(cells: Array[Vector2i]) -> Dictionary:
@@ -485,13 +522,6 @@ func _cave_delta(before: Dictionary) -> Dictionary:
 		elif not before[c] and World.is_solid_cell(c):
 			settled.append(c)
 	return {"removed": removed, "settled": settled, "molten": molten}
-
-
-func _same_solids(solids: Dictionary) -> bool:
-	for cell in solids:
-		if World.is_solid_cell(cell) != bool(solids[cell]):
-			return false
-	return true
 
 
 ## Сравниваем раскол в одной пещере: обычный камень, мягкий грунт справа, сплошная стена слева.
@@ -518,6 +548,14 @@ func _crater_shape(c: Vector2i, r: int) -> void:
 	var blocked: Array[int] = _test_crater(c, r)
 	ok("непрерывная стена обрывает пролом, за ней порода не отрывается", blocked[6] == 0 and blocked[5] > 0,
 			"за стеной и в ней %d, на открытой стороне %d" % [blocked[6], blocked[5]])
+	# Глухой карман 5 × 3, какой копает игрок: завалу лететь некуда, полость всё равно есть.
+	for dx in range(-29, 30):
+		for dy in range(-16, 17):
+			World.set_tile(c.x + dx, c.y + dy, IDs.T.AIR if absi(dx) <= 2 and dy >= -2 and dy <= 0 else IDs.T.STONE)
+	var pocket: Array[int] = _test_crater(c, r)
+	ok("широкий заряд в глухом кармане отрывает втрое больше круга динамита",
+			pocket[0] > 3 * Blast.offsets(Balance.DYNAMITE_RADIUS).size() and pocket[0] <= Balance.BOMB_WIDE_ROCKFALL,
+			"оторвано %d, круг динамита %d" % [pocket[0], Blast.offsets(Balance.DYNAMITE_RADIUS).size()])
 
 
 func _test_crater(c: Vector2i, r: int) -> Array[int]:
@@ -709,7 +747,7 @@ func _count(tiles: Dictionary, tid: int) -> int:
 	return n
 
 
-## Атомное стекло в клетке g внизу оплавленного следа: выкопать лапами и поставить блоком рядом.
+## Атомное стекло в клетке g на дне полости: выкопать лапами и поставить блоком рядом.
 func _dig_glass(g: Vector2i) -> void:
 	stand_at_cell(g + Vector2i(0, -1))
 	player.vel = Vector2.ZERO

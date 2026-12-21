@@ -37,6 +37,8 @@ const ATOM_WAVE_LIFE: float = 1.18
 const ATOM_TRACKS_PER_SIDE: int = 18
 const ATOM_SPRAY_LIFE: float = 0.83
 const ATOM_ROCK_LIFE: float = 0.90
+## Сторон у круга пыли и вспышки в пакете треугольников.
+const ATOM_DISC_SIDES: int = 18
 const BLAST_LIFE_ATOMIC: float = 5.0
 ## Цвета взрыва: вспышка, кольцо динамита, искры.
 const BLAST_FLASH: Color = Color("#FFF1A8")
@@ -159,6 +161,9 @@ var _dusk_acc: float = 0.0
 var _glow_node: Node2D = null
 ## Горячее облако видно ночью, но не сквозь туман войны.
 var _atom_node: Node2D = null
+## Треугольники облака и пыли за текущий кадр (_atom_flush).
+var _atom_points := PackedVector2Array()
+var _atom_inks := PackedColorArray()
 var _last_blast_frame: bool = false
 ## Лента следа кота. Свой узел с материалом эмиссии: кот выходит ночью,
 ## и CanvasModulate мира не должен гасить шлейф.
@@ -852,22 +857,27 @@ func _on_atom_draw() -> void:
 			_draw_atom_front(blast["profile"], visible, age)
 		if not view.has_area() or view.intersects(bounds):
 			if not GlitchFx.calm and age < 0.11:
-				_atom_node.draw_circle(at, size * lerpf(0.17, 0.52, age / 0.11),
-						Color(BLAST_FLASH, 0.48 * (1.0 - age / 0.11)))
+				_atom_disc(at, size * lerpf(0.17, 0.52, age / 0.11), Color(BLAST_FLASH, 0.48 * (1.0 - age / 0.11)))
 			if bool(blast["sky"]):
 				_draw_atom_cloud(at, size, age)
+			_atom_flush()
 		if age < ATOM_WAVE_LIFE + ATOM_SPRAY_LIFE:
 			for sample: Dictionary in blast["ground"]:
 				if not view.has_area() or visible.has_point(sample["pos"]):
 					_draw_atom_ground(sample, age - float(sample["arc"]))
 		if age < ATOM_WAVE_LIFE + ATOM_ROCK_LIFE + 0.42:
+			# Сначала тёмные подложки всех блоков, потом сами блоки: два прохода по одной
+			# текстуре вместо чередования на каждом блоке. Пыль ударов — пакетом в конце.
 			for rock: Dictionary in blast["rocks"]:
-				_draw_atom_rock(rock, visible, age - float(rock["arc"]))
+				_draw_atom_rock(rock, visible, age - float(rock["arc"]), true)
+			for rock: Dictionary in blast["rocks"]:
+				_draw_atom_rock(rock, visible, age - float(rock["arc"]), false)
+			_atom_flush()
 
 
 ## Блок отрывается целиком и разворачивается в полёте. На ударе — короткая тяжёлая
 ## пыль, а не золотая искра. Клетки пролома и завала уже записаны в карте.
-func _draw_atom_rock(rock: Dictionary, view: Rect2, age: float) -> void:
+func _draw_atom_rock(rock: Dictionary, view: Rect2, age: float, under: bool) -> void:
 	var seed: float = rock["seed"]
 	var duration: float = lerpf(0.54, ATOM_ROCK_LIFE, seed)
 	if age < 0.0 or age >= duration + 0.42:
@@ -877,13 +887,13 @@ func _draw_atom_rock(rock: Dictionary, view: Rect2, age: float) -> void:
 	var tile: float = float(World.TILE)
 	var color: Color = rock["color"]
 	if age >= duration:
-		if view.has_area() and not view.has_point(to):
+		if under or (view.has_area() and not view.has_point(to)):
 			return
 		var dust: float = (age - duration) / 0.42
 		for i in 3:
 			var offset := Vector2((float(i) - 1.0) * (6.0 + 18.0 * dust), -dust * (8.0 + 9.0 * seed))
 			var size: float = (6.0 + dust * 11.0) * (1.0 - 0.16 * float(i))
-			_atom_node.draw_circle(to + offset, size, Color(color.lightened(0.25), (1.0 - dust) * 0.35))
+			_atom_disc(to + offset, size, Color(color.lightened(0.25), (1.0 - dust) * 0.35))
 		return
 	var t: float = age / duration
 	var lift: float = clampf(absf(to.x - from.x) * 0.19, 13.0, 58.0) + 8.0 * seed
@@ -896,8 +906,9 @@ func _draw_atom_rock(rock: Dictionary, view: Rect2, age: float) -> void:
 	var spin: float = 0.28 + t * lerpf(2.4, 5.3, seed)
 	_atom_node.draw_set_transform(at, side * spin)
 	var box := Rect2(Vector2.ONE * (-size * 0.5), Vector2.ONE * size)
-	_atom_node.draw_rect(box.grow(1.0), Color(color.darkened(0.56), 0.88))
-	if atlas.x >= 0 and DB.atlas_texture != null:
+	if under:
+		_atom_node.draw_rect(box.grow(1.0), Color(color.darkened(0.56), 0.88))
+	elif atlas.x >= 0 and DB.atlas_texture != null:
 		_atom_node.draw_texture_rect_region(DB.atlas_texture, box, Rect2(Vector2(atlas) * tile, Vector2.ONE * tile), Color(1.0, 0.92, 0.8))
 	else:
 		_atom_node.draw_rect(box, color)
@@ -989,14 +1000,49 @@ func _draw_atom_cloud(at: Vector2, size: float, age: float) -> void:
 
 
 func _atom_cloud_shape(center: Vector2, size: Vector2, age: float, phase: float, count: int, ink: Color) -> void:
-	var contour := PackedVector2Array()
-	contour.resize(count)
-	for i in contour.size():
-		var a: float = TAU * float(i) / float(contour.size())
+	var first := Vector2.ZERO
+	var previous := Vector2.ZERO
+	for i in count:
+		var a: float = TAU * float(i) / float(count)
 		var ripple: float = 1.0 + sin(a * 3.0 + 1.4 + phase) * 0.12
 		ripple += sin(a * 5.0 - age * 1.27 + phase) * 0.10 + sin(a * 9.0 + age * 1.45 + phase) * 0.033
-		contour[i] = center + Vector2.from_angle(a) * size * ripple
-	_atom_node.draw_colored_polygon(contour, ink)
+		var point: Vector2 = center + Vector2.from_angle(a) * size * ripple
+		if i == 0:
+			first = point
+		else:
+			_atom_triangle(center, previous, point, ink)
+		previous = point
+	_atom_triangle(center, previous, first, ink)
+
+
+## Клубы облака и пыль от блоков идут одним пакетом треугольников на кадр. Отдельный
+## draw_colored_polygon и draw_circle заводят по буферу в видеопамяти на каждую фигуру:
+## на встроенной графике десятки таких фигур в кадре роняли взрыв до 12 кадров/с.
+## Контур клуба звёздный относительно центра, поэтому веер от центра даёт ту же заливку.
+func _atom_triangle(a: Vector2, b: Vector2, c: Vector2, ink: Color) -> void:
+	_atom_points.append(a)
+	_atom_points.append(b)
+	_atom_points.append(c)
+	_atom_inks.append(ink)
+	_atom_inks.append(ink)
+	_atom_inks.append(ink)
+
+
+func _atom_disc(center: Vector2, radius: float, ink: Color) -> void:
+	var previous: Vector2 = center + Vector2(radius, 0.0)
+	for i in range(1, ATOM_DISC_SIDES + 1):
+		var point: Vector2 = center + Vector2.from_angle(TAU * float(i) / float(ATOM_DISC_SIDES)) * radius
+		_atom_triangle(center, previous, point, ink)
+		previous = point
+
+
+## Отдать накопленные треугольники слою взрыва одной командой, в порядке накопления.
+func _atom_flush() -> void:
+	if _atom_points.is_empty():
+		return
+	RenderingServer.canvas_item_add_triangle_array(_atom_node.get_canvas_item(), PackedInt32Array(), _atom_points, _atom_inks)
+	_atom_points.clear()
+	_atom_inks.clear()
 
 
 func _draw_atom_ground(sample: Dictionary, t: float) -> void:
