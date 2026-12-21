@@ -24550,6 +24550,14 @@ msgstr "Raiding! Stay by the bank for 7 seconds."
 msgid "Передышка после налёта: копилки под защитой до конца полной смены."
 msgstr "Raid recovery: your banks are safe until the next full shift ends."
 
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — налёт · %s · из копилки унесено %d. Идёт вражда — выбери дело на завтра в журнале хозяйства."
+msgstr "While you were away — a raid · %s took %d from your bank. You’re in a feud now — pick tomorrow’s focus in your farm journal."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — налёт · %s · из копилки унесено %d. Подробности — в журнале хозяйства."
+msgstr "While you were away — a raid · %s took %d from your bank. Details are in your farm journal."
+
 msgid "Свободных рыбок нет. Запас на зарплаты защищён."
 msgstr "No fish to take. The wage reserve is protected."
 

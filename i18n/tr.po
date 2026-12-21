@@ -24550,6 +24550,14 @@ msgstr "Baskın! Kumbaranın yanında 7 saniye kal."
 msgid "Передышка после налёта: копилки под защитой до конца полной смены."
 msgstr "Baskın molası: Bir sonraki tam vardiya bitene dek kumbaraların güvende."
 
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — налёт · %s · из копилки унесено %d. Идёт вражда — выбери дело на завтра в журнале хозяйства."
+msgstr "Sen yokken baskın oldu · %s kumbarandan %d aldı. Düello sürüyor — yarınki işi çiftlik defterinden seç."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — налёт · %s · из копилки унесено %d. Подробности — в журнале хозяйства."
+msgstr "Sen yokken baskın oldu · %s kumbarandan %d aldı. Ayrıntılar çiftlik defterinde."
+
 msgid "Свободных рыбок нет. Запас на зарплаты защищён."
 msgstr "Alınabilecek balık yok. Maaşlar için ayrılan pay korunuyor."
 

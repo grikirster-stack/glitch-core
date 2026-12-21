@@ -8,6 +8,8 @@ const RIVAL := 7302
 const THIRD := 7303
 const HIDDEN := Vector2i(-1, -1)
 const REST_TEXT := "Передышка после налёта: копилки под защитой до конца полной смены."
+const NEWS_FEUD := "Пока тебя не было — налёт · %s · из копилки унесено %d. Идёт вражда — выбери дело на завтра в журнале хозяйства."
+const NEWS_DONE := "Пока тебя не было — налёт · %s · из копилки унесено %d. Подробности — в журнале хозяйства."
 
 
 class Guest:
@@ -17,13 +19,14 @@ class Guest:
 	var dead := false
 	var server_ghost := false
 	var net_role := 0
+	var told: Array = []
 
 	func _init(uid: int, label: String) -> void:
 		net_uid = uid
 		nick = label
 
-	func tell(_message: String, _color: Color) -> void:
-		pass
+	func tell(message: String, _color: Color) -> void:
+		told.append(message)
 
 
 func run() -> void:
@@ -111,6 +114,8 @@ func _check_recovery(owner: Guest, third: Guest, id: int, bank: FishPail, dest: 
 	var own_view: Dictionary = Game.fair.view(owner)
 	ok("передышка сохранилась в книге двора и не видна сопернику", own_view.get("raid_rest") == true
 			and not Game.fair.view(player).get("raid_rest", false))
+	ok("отметка «сказать о налёте» сохранилась в книге двора, клиенту её не шлём, хозяину пока ничего не сказано",
+			Game.fair._yards[id].get("raid_news") == true and not own_view.has("raid_news") and owner.told.is_empty())
 	_check_journal(own_view)
 	bank.put(6)
 	_dawn()
@@ -118,6 +123,13 @@ func _check_recovery(owner: Guest, third: Guest, id: int, bank: FishPail, dest: 
 			and not _raid(player, id) and Game.fair.view(player)["phase"] == Fair.Phase.PLAY)
 	ok("после мира третий двор тоже не может обойти передышку", Game.fair.command(player, Fair.Act.PEACE, id)["ok"]
 			and not _raid(third, id) and bank.fish == 6 and dest.fish == 1)
+	# Хозяин вернулся после мира: о налёте — строка в ленте, вражды уже нет.
+	var raider: String = String(player.nick).left(16)
+	Game.fair.reconnect(owner)
+	ok("вернувшемуся — строка о налёте: кто и сколько унёс, подробности в журнале (вражда уже кончилась миром)",
+			owner.told.size() == 1 and Tr.shown(String(owner.told[0])) == Tr.s(NEWS_DONE) % [raider, 1],
+			Tr.shown(String(owner.told.back())) if not owner.told.is_empty() else "")
+	Game.fair.disconnect_hero(owner)
 	_dawn(true)
 	ok("промотка смены не расходует защиту", Game.fair.view(owner).get("raid_rest") == true and not _raid(third, id))
 	Game.fair.record(RIVAL, "fish", 4)
@@ -127,6 +139,12 @@ func _check_recovery(owner: Guest, third: Guest, id: int, bank: FishPail, dest: 
 			and Game.fair.view(owner)["history"].back() == 15 and _raid(player, id))
 	Game.fair.tick(Fair.RAID_SECONDS + 0.1)
 	ok("даже после передышки за попытку переводится не больше трёх рыбок", bank.fish == 3 and dest.fish == 4)
+	Game.fair.reconnect(owner)
+	Game.fair.reconnect(owner)
+	ok("после нового налёта вернувшемуся — строка: кто, сколько и что идёт вражда; второй вход её не повторяет",
+			owner.told.size() == 2 and Tr.shown(String(owner.told[1])) == Tr.s(NEWS_FEUD) % [raider, 3]
+			and Game.fair.view(owner)["phase"] == Fair.Phase.READY,
+			Tr.shown(String(owner.told.back())) if not owner.told.is_empty() else "")
 
 
 func _check_journal(own_view: Dictionary) -> void:

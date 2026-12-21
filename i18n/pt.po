@@ -24550,6 +24550,14 @@ msgstr "Saque! Fique junto ao cofrinho por 7 segundos."
 msgid "Передышка после налёта: копилки под защитой до конца полной смены."
 msgstr "Trégua após o saque: seus cofrinhos estão protegidos até o fim do próximo turno completo."
 
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — налёт · %s · из копилки унесено %d. Идёт вражда — выбери дело на завтра в журнале хозяйства."
+msgstr "Enquanto você estava fora, houve um saque · %s tirou %d do seu cofrinho. Há um duelo em andamento: escolha a atividade de amanhã no diário da fazenda."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Пока тебя не было — налёт · %s · из копилки унесено %d. Подробности — в журнале хозяйства."
+msgstr "Enquanto você estava fora, houve um saque · %s tirou %d do seu cofrinho. Os detalhes estão no diário da fazenda."
+
 msgid "Свободных рыбок нет. Запас на зарплаты защищён."
 msgstr "Não há peixes disponíveis. A reserva de salários está protegida."
 
