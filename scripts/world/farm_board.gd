@@ -429,7 +429,7 @@ static func _fair_rank_hint(me: Dictionary, ranks: Array[Dictionary], focus: Arr
 		if not row["self"] and int(row["count"]) > 0 and score > standing:
 			ahead = mini(ahead, score)
 	if ahead > Fair.MAX_POINTS:
-		return ""
+		return _fair_lead_hint(me, standing)
 	var cash: Array = me["cash"]
 	var lane: int = me["focus"]
 	var plan: Array = Fair.catchup_plan(cash, lane, Fair.shift_goal(history, ahead))
@@ -440,6 +440,19 @@ static func _fair_rank_hint(me: Dictionary, ranks: Array[Dictionary], focus: Arr
 		var projected: int = Fair.rating(Fair.with_shift(history, Fair.points(cash, lane)))
 		return Tr.s("Сейчас хватит для обгона: %d очк. в рейтинге, если соседи не прибавят.") % projected
 	return Tr.s("До обгона ещё рыбки: %s. При тех же зарплатах и счёте соседей.") % payouts
+
+
+## Выше в таблице никого нет. Раньше журнал на этом месте молчал: двор, обогнавший обоих выросших
+## соседей, оставался первым навсегда, и что делать дальше, было не сказано (зонд вражды в одиночной
+## игре, #1516). Теперь лидеру — его рекорд (NeighborFair._new_record) и напоминание о флажке. Только
+## свободному двору со счётом, пока сегодня ещё можно вызвать; иначе — "".
+static func _fair_lead_hint(me: Dictionary, standing: int) -> String:
+	if standing <= 0 or int(me["phase"]) != Fair.Phase.FREE or me["invited"]:
+		return ""
+	var best: int = me.get("best", 0)
+	if best > 0:
+		return Tr.s("Выше тебя никого нет. Рекорд двора — %d очк.: побей его или вызови соседа. За победу во вражде дают флажок.") % best
+	return Tr.s("Выше тебя никого нет. Вызови соседа: за победу во вражде дают флажок.")
 
 
 ## На хосте проверяем ещё и день выплаты: сразу после рассвета состояние может быть вчерашним.
@@ -777,6 +790,9 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 		var detail: String = Tr.s("Разминка") if int(r["count"]) == 0 else Tr.s("%d очк. · %d/3 · последняя %d") % [r["score"], r["count"], r["last"]]
 		if int(r["place"]) > 0:
 			detail = Tr.s("Место %d · %s") % [r["place"], detail]
+		# Рекорд двора — в своей строке таблицы: лучший средний счёт за три смены.
+		if r["self"] and int(me.get("best", 0)) > 0:
+			detail = Tr.s("%s · рекорд %d") % [detail, me["best"]]
 		var nick: String = r["name"]
 		if id == Fair.ANGLER:
 			# Подпись по шагу роста Снежка (FairYards.fisher_level): пруд больше, потом ещё и почта.

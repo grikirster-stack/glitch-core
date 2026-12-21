@@ -22737,6 +22737,14 @@ msgid "До обгона ещё рыбки: %s. При тех же зарпла�
 msgstr "Peces para subir de puesto: %s. Si no cambian los sueldos ni los otros puntajes."
 
 #: scripts/world/farm_board.gd
+msgid "Выше тебя никого нет. Рекорд двора — %d очк.: побей его или вызови соседа. За победу во вражде дают флажок."
+msgstr "Nadie está por encima de ti. El récord de tu granja es de %d pts: supéralo o reta a un vecino. Ganar un duelo da una bandera."
+
+#: scripts/world/farm_board.gd
+msgid "Выше тебя никого нет. Вызови соседа: за победу во вражде дают флажок."
+msgstr "Nadie está por encima de ti. Reta a un vecino: ganar un duelo da una bandera."
+
+#: scripts/world/farm_board.gd
 msgid "До рекорда: %d очк."
 msgstr "Para igualar el récord: %d pts."
 
@@ -22851,6 +22859,10 @@ msgstr "Mejores granjas de la feria en otros mundos:"
 #: scripts/world/farm_board.gd
 msgid "Место %d · %s"
 msgstr "Puesto %d · %s"
+
+#: scripts/world/farm_board.gd
+msgid "%s · рекорд %d"
+msgstr "%s · récord %d"
 
 #: scripts/world/farm_board.gd
 msgid "Место — по среднему за три смены. С каждого дела в зачёт идут до %d рыбок. После зарплат каждая из них даёт %d очка. Бонус выбранного дела: +%d за выручку от %d рыбок при положительном зачёте."
@@ -24606,6 +24618,14 @@ msgstr "¡Revancha! %s te reta a otro duelo. Responde en el diario de la granja 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."
 msgstr "Feria · %d puntos este turno. Resultados y retos en el diario de la granja."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · новый рекорд двора: %d очк. в среднем за три смены. Было %d."
+msgstr "Feria · nuevo récord de la granja: %d pts de promedio en tres turnos. Antes: %d."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда началась · %s. Первый раунд — сегодняшняя смена: сравним очки на рассвете."
+msgstr "El duelo empezó · %s. La primera ronda es el turno de hoy: comparamos puntos al amanecer."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."
