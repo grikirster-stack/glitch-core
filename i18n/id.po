@@ -12287,6 +12287,10 @@ msgid "Соседу это не пригодится — лежит у его т
 msgstr "Tetangga tak butuh ini — ada di dekat papan namanya: %s."
 
 #: scripts/machines/keeper_post.gd
+msgid "%s пустил в дело твоё: %s. Спасибо за помощь!"
+msgstr "%s memakai barangmu: %s. Terima kasih atas bantuannya!"
+
+#: scripts/machines/keeper_post.gd
 msgid "Сундук соседа: положить можно, взять — только своё."
 msgstr "Peti tetangga: boleh menaruh, ambil hanya milikmu."
 

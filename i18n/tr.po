@@ -12300,6 +12300,10 @@ msgid "Соседу это не пригодится — лежит у его т
 msgstr "Komşunun buna ihtiyacı yok — tabelasının yanında duruyor: %s."
 
 #: scripts/machines/keeper_post.gd
+msgid "%s пустил в дело твоё: %s. Спасибо за помощь!"
+msgstr "%s eşyalarını işe kattı: %s. Yardımın için teşekkürler!"
+
+#: scripts/machines/keeper_post.gd
 msgid "Сундук соседа: положить можно, взять — только своё."
 msgstr "Komşunun sandığı: koyabilirsin, yalnızca kendi eşyanı alabilirsin."
 

@@ -1584,6 +1584,10 @@ func _greet() -> void:
 			_remember(key)
 			_hello_t = HELLO_EVERY
 			_say("hello", h)
+			# Ждёт блоков — после «Привет» говорит и о деле, когда облачко погаснет: раньше о нужде
+			# говорили только плашка таблички и страница «Мир» (агентский прогон, #908).
+			if state == St.WAIT:
+				_wait_say_t = minf(_wait_say_t, SAY_TIME)
 			return
 	if _hello_t > 0.0:
 		return
@@ -1859,7 +1863,10 @@ func _owes_fit() -> void:
 	if _back.is_empty() and _lent.is_empty():
 		return
 	var room: Dictionary = stock_of(chest())
-	for book in [_back, _lent]:
+	# Что из положенного героями сосед пустил в дело: uid → {предмет: штук} (только счёт _lent).
+	var spent: Dictionary = {}
+	for k in 2:
+		var book: Dictionary = _back if k == 0 else _lent
 		var items: Dictionary = {}
 		for who in book:
 			for item in (book[who] as Dictionary):
@@ -1877,9 +1884,21 @@ func _owes_fit() -> void:
 				if top_n <= 0:
 					break
 				_owe(book, top, int(item), -1)
+				if k == 1:
+					_owe(spent, top, int(item), 1)
 				over -= 1
 			# Что числится в этом счёте, следующему не достаётся.
 			room[item] = maxi(0, int(room.get(item, 0)) - _owed(book, int(item)))
+	_tell_spent(spent)
+
+
+## Положенное героем сосед пустил в дело — герою строка. Раньше положил три фонаря, «Забрать своё»
+## вернуло два, и куда делся третий, никто не говорил (агентский прогон сундука соседа, #908).
+func _tell_spent(spent: Dictionary) -> void:
+	for who in spent:
+		var hero: Node = _hero_by(int(who))
+		if hero != null:
+			hero.tell(Tr.pack("%s пустил в дело твоё: %s. Спасибо за помощь!", [keeper_name(), list_pack(spent[who])]), C_MINE)
 
 
 ## Что в сундуке сейчас числится за героем: предмет → штук (не больше, чем лежит).
