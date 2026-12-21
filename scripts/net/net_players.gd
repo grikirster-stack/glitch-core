@@ -31,7 +31,9 @@ extends Node
 ## «Без связи» (§ 4.4): ввода от клиента нет дольше LINK_LOST — прокси стоит (ввод
 ## сброшен), урона не получает и целью не служит (Player.net_targetable). У клиента
 ## пакетов состояния нет дольше Net.LINK_WARN — уведомление; марионетки
-## экстраполируются не дальше Net.EXTRAP_MAX и стоят.
+## экстраполируются не дальше Net.EXTRAP_MAX и стоят. Оба срока — по времени, когда
+## процесс работал: своя заминка в тишину не идёт (STALL_MS), а пока клиент входит
+## и мир хоста не получен, уведомления нет.
 
 const LINK_LOST: float = 1.0          ## ввода нет дольше — прокси «без связи», с
 const POS_FACTOR: float = 1.5         ## запас проверки позиции по скорости (§ 4.2.3)
@@ -69,6 +71,14 @@ var _last_rx: float = 0.0
 var _rt_ok: bool = false
 var _last_state_ms: int = 0
 var _link_warned: bool = false
+## Тишина связи считается по времени, когда сам процесс работал. Длинный кадр (клиент строит мир и
+## разбирает снимок, идёт запись) — это стоял он сам, а не связь: пакеты за это время лежат в
+## очереди и разбираются в этом же кадре, после физических тактов. Всё, что кадр простоял сверх
+## STALL_MS, из тишины вычитается (_forgive_stall). По часам после заминки дольше Net.LINK_WARN у
+## клиента выходило «Связь с хостом прерывается…» — при каждом входе в мир; у хоста после заминки
+## дольше LINK_LOST все прокси на несколько тактов оставались «без связи» (ввод сброшен, цели нет).
+const STALL_MS: int = 100
+var _tick_ms: int = 0
 ## Клиент: время, в котором рисуются марионетки (часы хоста, с) — для замера mp_move.
 var render_time: float = 0.0
 ## Клиент: peer_id → Array[{t, pos, vel, row}] — буфер интерполяции.
@@ -119,6 +129,7 @@ func _begin() -> void:
 	_rt_ok = false
 	process_priority = -10
 	_last_state_ms = Time.get_ticks_msec()
+	_tick_ms = _last_state_ms
 	_link_warned = false
 	Net.on(NetCodec.Msg.INPUT, _on_input)
 	Net.on(NetCodec.Msg.STATE, _on_state)
@@ -356,10 +367,23 @@ func _physics_process(_delta: float) -> void:
 	if not _active:
 		return
 	_frame += 1
+	var now: int = Time.get_ticks_msec()
+	var stall: int = now - _tick_ms - STALL_MS
+	_tick_ms = now
+	if stall > 0:
+		_forgive_stall(stall, now)
 	if Net.is_host():
 		_host_tick()
 	elif Net.is_client():
 		_client_tick()
+
+
+## Процесс простоял ms сверх обычного кадра: это время — не тишина связи (см. STALL_MS).
+func _forgive_stall(ms: int, now: int) -> void:
+	_last_state_ms = mini(_last_state_ms + ms, now)
+	for id in _st:
+		var st: Dictionary = _st[id]
+		st["last_ms"] = mini(int(st["last_ms"]) + ms, now)
 
 
 # ------------------------------------------------------------------ ХОСТ
@@ -680,7 +704,10 @@ func _client_tick() -> void:
 			"vel": own.vel, "flags": flags}))
 		_seq = (_seq + 1) & 0xFFFF
 		stats["tx"] = int(stats.get("tx", 0)) + 1
-	if not _link_warned and Time.get_ticks_msec() - _last_state_ms > int(Net.LINK_WARN * 1000.0):
+	# Пока мир хоста не получен, идёт вход — предупреждать не о чем; тишину считаем со снимка.
+	if Game.net_world == null or not Game.net_world.is_joined:
+		_last_state_ms = Time.get_ticks_msec()
+	elif not _link_warned and Time.get_ticks_msec() - _last_state_ms > int(Net.LINK_WARN * 1000.0):
 		_link_warned = true
 		Game.notify("Связь с хостом прерывается…", Color(1.0, 0.7, 0.4))
 
