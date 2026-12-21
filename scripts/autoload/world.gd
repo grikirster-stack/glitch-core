@@ -57,7 +57,15 @@ var decor: TileMapLayer = null
 const BLAST_PAINT_BUDGET_US: int = 2300
 const BLAST_PAINT_LIMIT: int = 192
 var _blast_paint: PackedInt32Array = PackedInt32Array()
+## Не раньше какого времени (с, по часам покраски _paint_clock) красить клетку очереди: атомная
+## волна перекрашивает карту кольцом вслед за фронтом (sweep_blast_paint). Ноль — сразу.
+var _blast_paint_at: PackedFloat64Array = PackedFloat64Array()
+## Часы покраски — игровое время (сумма delta), как у эффекта волны: по настоящим часам кольцо
+## отставало от фронта, когда кадры идут быстрее (сценарии в CI) или медленнее (слабый телефон).
+var _paint_clock: float = 0.0
 var _blast_paint_head: int = 0
+## Клетки взрыва, отложенные до sweep_blast_paint (apply_blast_cells с paint_now = false).
+var _blast_deferred: PackedInt32Array = PackedInt32Array()
 var _blast_decor: Dictionary[int, Vector2i] = {}
 var blast_paint_peak_us: int = 0
 
@@ -222,6 +230,8 @@ func _build_tileset() -> void:
 
 func generate(p_seed: int) -> void:
 	_blast_paint.clear()
+	_blast_paint_at.clear()
+	_blast_deferred.clear()
 	_blast_paint_head = 0
 	_blast_decor.clear()
 	blast_paint_peak_us = 0
@@ -3268,6 +3278,7 @@ func _fluid_mark_cell(x: int, y: int) -> void:
 
 
 func _process(delta: float) -> void:
+	_paint_clock += delta
 	_tick_blast_paint()
 	_explore_tick()   # туман войны (#59): работа только при смене клетки героя
 	_defense_tick(delta)   # оборона (#31): шлюзы и решётки, раз в 0.1 с
@@ -4392,13 +4403,16 @@ func set_tile(x: int, y: int, id: int) -> void:
 
 ## Атомная волна меняет карту одним ходом. Только пролом и завал меняют коллизии;
 ## замена породы не будит жидкости. Новая лава появляется в защищённых сухих лунках.
-func apply_blast_cells(changes: Dictionary[Vector2i, int]) -> void:
+## paint_now = false: картинка клеток ждёт sweep_blast_paint — атомная волна перекрашивает их
+## кольцом от центра вслед за фронтом, а не строками сверху вниз. Данные мира меняются сразу.
+func apply_blast_cells(changes: Dictionary[Vector2i, int], paint_now: bool = true) -> void:
 	if changes.is_empty():
 		return
 	var finished: PackedByteArray = tiles.duplicate()
 	var light_changes: Array[Vector2i] = []
 	var moved_edges: Array[Vector2i] = []
 	var lava_cells: Array[Vector2i] = []
+	var cooled: Array[Vector2i] = []
 	var collector_columns: Dictionary = {}
 	var paints: bool = tilemap != null and not blind
 	var yard: Rect2i = yard_area()
@@ -4417,19 +4431,23 @@ func apply_blast_cells(changes: Dictionary[Vector2i, int]) -> void:
 		if after == IDs.T.LAVA and lava.size() == W * H:
 			lava[idx] = LAVA_MAX
 			lava_cells.append(c)
+		elif before == IDs.T.LAVA and lava.size() == W * H:
+			# Лава застыла (атомная волна): уровень лавы снимаем, соседняя лава течёт по-новому.
+			lava[idx] = 0
+			cooled.append(c)
 		if _tile_light_pow[before] != _tile_light_pow[after]:
 			light_changes.append(c)
 		if _net_track:
 			_net_mark_tile(idx)
 		if paints:
-			_blast_paint.append(idx)
+			_paint_later(idx, paint_now)
 			if moved:
-				if after == IDs.T.AIR:
+				if after == IDs.T.AIR and paint_now:
 					tilemap.erase_cell(c)
 				for d: Vector2i in Blast.ADJACENT:
 					var edge: Vector2i = c + d
 					if in_bounds(edge.x, edge.y):
-						_blast_paint.append(edge.y * W + edge.x)
+						_paint_later(edge.y * W + edge.x, paint_now)
 			var span: Vector2i = _blast_decor.get(c.x, Vector2i(c.y, c.y))
 			_blast_decor[c.x] = Vector2i(mini(c.y, span.x), maxi(c.y, span.y))
 		touched_yard = touched_yard or yard.has_point(c)
@@ -4444,12 +4462,50 @@ func apply_blast_cells(changes: Dictionary[Vector2i, int]) -> void:
 				m.note_column(m.cell.x)
 	for c: Vector2i in lava_cells:
 		_lava_mark_around(c.x, c.y)
+	for c: Vector2i in cooled:
+		_lava_mark_around(c.x, c.y)
 	for c in light_changes:
 		_update_lights_around(c.x, c.y)
 	if beams != null:
 		beams.mark_dirty()
 	if touched_yard:
 		_yard_cell_changed()
+
+
+func _paint_later(idx: int, now: bool) -> void:
+	if now:
+		_blast_paint.append(idx)
+		_blast_paint_at.append(0.0)
+	else:
+		_blast_deferred.append(idx)
+
+
+## Отложенные клетки взрыва — в очередь покраски по удалённости от center: клетка на
+## нормированном расстоянии d (эллипс rx × ry) красится через lerp(0.055, life, d) с — тогда же,
+## когда до неё доходит фронт волны (WorldFX._atom_arrival).
+func sweep_blast_paint(center: Vector2i, rx: int, ry: int, life: float) -> void:
+	if _blast_deferred.is_empty():
+		return
+	var keys := PackedInt64Array()
+	keys.resize(_blast_deferred.size())
+	var aspect: float = float(maxi(ry, 1)) / float(maxi(rx, 1))
+	for i in _blast_deferred.size():
+		var idx: int = _blast_deferred[i]
+		var d: Vector2 = Vector2(float(idx % W - center.x), float(idx / W - center.y) / aspect)
+		var k: int = mini(int(d.length() / float(maxi(rx, 1)) * 1000000.0), 2000000)
+		keys[i] = (k << 32) | idx
+	keys.sort()
+	var now: float = _paint_clock
+	var last: int = -1
+	for key in keys:
+		var idx: int = key & 0xFFFFFFFF
+		if idx == last:
+			continue
+		last = idx
+		var at: float = now + lerpf(0.055, life, minf(float(key >> 32) / 1000000.0, 1.0))
+		_blast_paint.append(idx)
+		_blast_paint_at.append(at)
+	_blast_deferred.clear()
 
 
 func blast_paint_pending() -> int:
@@ -4460,17 +4516,22 @@ func _tick_blast_paint() -> void:
 	if blast_paint_pending() == 0:
 		return
 	var t0: int = Time.get_ticks_usec()
+	var now: float = _paint_clock
 	var until: int = mini(_blast_paint.size(), _blast_paint_head + BLAST_PAINT_LIMIT)
-	while _blast_paint_head < until:
+	while _blast_paint_head < until and _blast_paint_at[_blast_paint_head] <= now:
 		var idx: int = _blast_paint[_blast_paint_head]
 		_blast_paint_head += 1
 		# Тайл берём текущий, а не из взрыва: его уже могли выкопать или заменить.
 		if _water_px[idx] == 0:
-			_refresh_cell(idx % W, idx / W)
+			if tiles[idx] == IDs.T.AIR:
+				tilemap.erase_cell(Vector2i(idx % W, idx / W))
+			else:
+				_refresh_cell(idx % W, idx / W)
 		if Time.get_ticks_usec() - t0 >= BLAST_PAINT_BUDGET_US:
 			break
 	if _blast_paint_head == _blast_paint.size():
 		_blast_paint.clear()
+		_blast_paint_at.clear()
 		_blast_paint_head = 0
 		for x: int in _blast_decor.keys():
 			if Time.get_ticks_usec() - t0 >= BLAST_PAINT_BUDGET_US:

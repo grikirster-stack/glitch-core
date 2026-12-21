@@ -2183,6 +2183,31 @@ func chop_plant(p, i: int) -> String:
 			tr(String(info["name"])), seeds, tail]
 
 
+## Атомная волна валит растения i (хост, Blast.detonate): они исчезают, как срубленные, но без
+## брёвен, семечек и плодов — волна предметов не роняет. Не валит то, чего не рубят руками:
+## лианы-опоры, гнёзда и коровок, сады соседей по ярмарке. Сколько повалено.
+func blast_plants(indices: Array[int]) -> int:
+	_ensure_flora()
+	if not Net.is_authority():
+		return 0
+	var felled: int = 0
+	for i in indices:
+		var plant = World.plants[i] if i >= 0 and i < World.plants.size() else null
+		if plant == null or not is_instance_valid(plant) or not bool(plant.alive) or bool(plant.get("no_chop")) \
+				or fair.sites.orchard_at(plant) != 0 or bool(_plant_info(i).get("fixed", false)):
+			continue
+		plant.alive = false
+		flora[i] = 0
+		felled += 1
+	if felled > 0:
+		_flora_dirty = true
+		_flora_send_t = 0.0
+		if Net.is_host():
+			_send_flora()
+			_flora_dirty = false
+	return felled
+
+
 ## Рубят ли растение i работники-лесорубы: живое дерево (брёвна есть), не лиана-опора и не
 ## гнездо. Куст, колоски и росток с брёвнами 0 — не дерево.
 func plant_fellable(i: int) -> bool:

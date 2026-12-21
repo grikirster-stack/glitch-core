@@ -46,17 +46,31 @@ static var last: Dictionary = {}
 static var count: int = 0
 ## Размах последнего пролома по столбцам: столбец → (верхняя строка, нижняя строка).
 static var _spans: Dictionary[int, Vector2i] = {}
+## Что волна перемешивает (_shock_mix): природная порода и мягкие руды. Крепкое (жилы кристалла,
+## обсидиан), постройки и блоки игроков стоят на месте.
+## Трава и мох стоят: зелёный верх в глубине выглядел бы ошибкой (уплотнённые — уже камень и мешаются).
+const MIXABLE: Array[int] = [IDs.T.STONE, IDs.T.SANDSTONE, IDs.T.DIRT, IDs.T.SAND,
+		IDs.T.COAL_ORE, IDs.T.COPPER_ORE, IDs.T.IRON_ORE, IDs.T.SULFUR_ORE, IDs.T.SCRAP_ORE, IDs.T.FOSSIL]
+## Природное, кроме MIXABLE: рядом с ним пустоту пещеры мешать можно. Рядом со всем остальным
+## (доски, стекло, двери, панели — блоки игрока и построек) клетки стоят.
+const NATURAL: Array[int] = [IDs.T.AIR, IDs.T.GRASS, IDs.T.MOSS, IDs.T.CRYSTAL_ORE, IDs.T.OBSIDIAN,
+		IDs.T.ATOM_GLASS, IDs.T.BEDROCK, IDs.T.TREE, IDs.T.LEAVES]
 ## Столбики породы под клетками под охраной в последнем проломе (_pedestals). Осыпь их не
 ## трогает: над пещерной щелью столбик осел бы на клетку, а клетка под охраной осталась бы
 ## висеть над ним (сид 31337, куст над пещерой).
 static var _pedestal: Dictionary = {}
 ## Сколько блоков последнего пролома не уместилось в завал и спрессовано о дно.
 static var _pressed: int = 0
+## Пустота, которую уже вынула чаша этого взрыва (_bowl): пролом берёт остаток общего предела
+## rock_cap. Вне detonate — ноль.
+static var _void_spent: int = 0
 ## Снимок воды и тел на время плана взрыва (_scan_begin). Пустая область — снимка нет.
 static var _scan_box: Rect2i = Rect2i()
 static var _scan_inner: Rect2i = Rect2i()
 static var _scan_wet: Dictionary = {}
 static var _scan_damp: Dictionary = {}
+## Клетки с водой (без лавы): под ней пролом оставляет породу (_pedestals).
+static var _scan_water: Dictionary = {}
 static var _scan_bodies: Array[Rect2] = []
 
 
@@ -81,6 +95,19 @@ static func rock_cap(r: int) -> int:
 	if r == Balance.BOMB_WIDE_RADIUS:
 		return Balance.BOMB_WIDE_ROCKFALL
 	return Balance.BOMB_NET_ROCKFALL if r >= Balance.BOMB_NET_RADIUS else Balance.BOMB_ROCKFALL
+
+
+static func bowl_depth(r: int) -> int:
+	if r == Balance.BOMB_WIDE_RADIUS:
+		return Balance.BOMB_BOWL_DEPTH
+	return Balance.BOMB_NET_BOWL_DEPTH if r >= Balance.BOMB_NET_RADIUS else 0
+
+
+## На сколько клеток (в среднем по лучу) волна сдвигает породу наружу.
+static func mix_shift(r: int) -> int:
+	if r == Balance.BOMB_WIDE_RADIUS:
+		return Balance.BOMB_MIX_SHIFT
+	return Balance.BOMB_NET_MIX_SHIFT if r >= Balance.BOMB_NET_RADIUS else 0
 
 
 static func lava_cap(r: int) -> int:
@@ -337,6 +364,7 @@ static func _scan_begin(center: Vector2i, r: int) -> void:
 	var box: Rect2i = Rect2i(center - reach, reach * 2 + Vector2i.ONE).intersection(Rect2i(0, 0, World.W, World.H))
 	_scan_wet.clear()
 	_scan_damp.clear()
+	_scan_water.clear()
 	_scan_bodies.clear()
 	var fluid: PackedByteArray = World.fluid
 	var lava: PackedByteArray = World.lava
@@ -352,6 +380,8 @@ static func _scan_begin(center: Vector2i, r: int) -> void:
 			if fluid[from + x] != 0 or (has_lava and lava[from + x] != 0):
 				var wet := Vector2i(box.position.x + x, y)
 				_scan_wet[wet] = true
+				if fluid[from + x] != 0:
+					_scan_water[wet] = true
 				for dy in range(-1, 2):
 					for dx in range(-1, 2):
 						_scan_damp[wet + Vector2i(dx, dy)] = true
@@ -372,6 +402,7 @@ static func _scan_end() -> void:
 	_scan_inner = Rect2i()
 	_scan_wet.clear()
 	_scan_damp.clear()
+	_scan_water.clear()
 	_scan_bodies.clear()
 
 
@@ -482,7 +513,10 @@ static func _tear(center: Vector2i, r: int, guards: Dictionary, changes: Diction
 		return moves
 	var wide: bool = r == Balance.BOMB_WIDE_RADIUS
 	var core: int = rock_core(r)
-	var cap: int = rock_cap(r)
+	# Чаша и пролом вынимают пустоту из одного предела: «экскаватор» не растёт от чаши.
+	var cap: int = rock_cap(r) - _void_spent
+	if cap <= 0:
+		return moves
 	var slots: Array[Array] = _rock_banks(center, core, air, guards)
 	# В узкой пещере уменьшаем само ядро, а не обрезаем круг двумя вертикальными стенами.
 	# Малому заряду ядро не уменьшаем: его круг и так уже ширины волны.
@@ -548,10 +582,474 @@ static func _tear(center: Vector2i, r: int, guards: Dictionary, changes: Diction
 	return moves
 
 
+## Ударная волна перемешивает породу во всём круге: по каждому лучу от центра блоки сдвигаются
+## наружу на несколько клеток, крайние уходят к самому пролому. Вместе с породой волна мнёт и
+## пустоты пещер: под землёй в круге почти один камень (бурый и фиолетовый — это подкраска по
+## глубине), и перестановка камня с камнем на глаз не видна — видно, как пещеры и жилы
+## вытягиваются лучами. Это перестановка: сколько было каждого блока и пустоты, столько и
+## осталось — копать бомбой не выходит, руды не больше. Стоят: пролом, завал, находки, лава,
+## всё под охраной, клетки в двух шагах от воды и лавы (стенки водоёма держат воду, как держали),
+## небо над землёй, клетки у построек, растений, предметов и героев и у блоков игрока (доски,
+## стекло, двери — комнату не засыпает). Сколько клеток поменялось.
+static func _shock_mix(center: Vector2i, r: int, guards: Dictionary, changes: Dictionary[Vector2i, int],
+		fixed: Array[Dictionary] = []) -> int:
+	var shift: int = mix_shift(r)
+	if shift <= 0:
+		return 0
+	var ry: int = depth(r)
+	var w: int = World.W
+	var tiles: PackedByteArray = World.tiles
+	var mixable := PackedByteArray()
+	mixable.resize(IDs.TILE_COUNT)
+	var dense := PackedByteArray()
+	dense.resize(IDs.TILE_COUNT)
+	for tid in IDs.TILE_COUNT:
+		dense[tid] = _compressed(tid)
+	for tid: int in MIXABLE:
+		mixable[tid] = 1
+	var box: Rect2i = Rect2i(center - Vector2i(r + 1, ry + 1), Vector2i(r * 2 + 3, ry * 2 + 3)) \
+			.intersection(Rect2i(1, 1, w - 2, World.H - 2))
+	var blocked: PackedByteArray = _mix_blocked(center, r, box, guards, changes, fixed)
+	var fenced: bool = not Game.creative and _protected_near(box)
+	var walls := PackedInt32Array()
+	walls.resize(r * 2 + 1)
+	for i in walls.size():
+		walls[i] = World.wall_top(clampi(center.x - r + i, 0, w - 1))
+	var span: int = r * 2 + 1
+	var moved: int = 0
+	var ray_index: int = 0
+	for ray: PackedInt32Array in _mix_rays(r):
+		ray_index += 1
+		var cells := PackedInt32Array()
+		var stuff := PackedInt32Array()
+		for code: int in ray:
+			var ox: int = code % span - r
+			var oy: int = code / span - ry
+			var c := Vector2i(center.x + ox, center.y + oy)
+			if not box.has_point(c) or blocked[(c.y - box.position.y) * box.size.x + c.x - box.position.x] != 0:
+				continue
+			# Выше задней стены — небо и вал: там ничего не мешаем.
+			if c.y <= walls[ox + r] + 1:
+				continue
+			var idx: int = c.y * w + c.x
+			var was: int = tiles[idx]
+			var now: int = changes.get(c, was)
+			if was == IDs.T.AIR:
+				# Пустота пещеры, не новый пролом.
+				if now != IDs.T.AIR:
+					continue
+			# Порода — нетронутая и уплотнённая. Что стало другим (пролом, находки, лава), стоит.
+			elif mixable[was] == 0 or (now != was and now != dense[was]):
+				continue
+			if fenced and World.is_protected(c):
+				continue
+			cells.append(idx)
+			stuff.append(now)
+		var n: int = cells.size()
+		if n < 3:
+			continue
+		# Сдвиг на луче от 0,45 до 1,35 среднего: соседние лучи разные, жилы рвутся «звездой».
+		var k: int = clampi(roundi(float(shift) * (0.45 + 0.009 * float(mix(Vector2i(ray_index - 1, r)) % 101))), 1, n - 1)
+		for i in n:
+			var took: int = stuff[(i - k + n) % n]
+			if took != stuff[i]:
+				changes[Vector2i(cells[i] % w, cells[i] / w)] = took
+				moved += 1
+	return moved
+
+
+## Лучи круга радиуса r для перемешивания: на каждый луч — клетки круга в его секторе от центра
+## к краю, закодированные как (dy + depth) × (2r + 1) + (dx + r). Круг эллиптический (depth(r)
+## по вертикали), расстояние и угол меряем в «круглых» координатах. Считаем один раз на радиус.
+static var _rays_cache: Dictionary = {}
+
+
+static func _mix_rays(r: int) -> Array[PackedInt32Array]:
+	if _rays_cache.has(r):
+		return _rays_cache[r]
+	var ry: int = depth(r)
+	var aspect: float = float(ry) / float(r)
+	var bins: int = maxi(16, roundi(float(r) * Balance.BOMB_MIX_RAYS))
+	var span: int = r * 2 + 1
+	var keyed: Array[PackedInt64Array] = []
+	keyed.resize(bins)
+	for o: Vector2i in offsets(r):
+		var along := Vector2(float(o.x), float(o.y) / aspect)
+		var key: int = int(along.length() / float(r) * 1000000.0)
+		var bin: int = int((along.angle() + PI) / TAU * float(bins)) % bins
+		keyed[bin].append((key << 32) | ((o.y + ry) * span + o.x + r))
+	var rays: Array[PackedInt32Array] = []
+	for bin in bins:
+		var list: PackedInt64Array = keyed[bin]
+		list.sort()
+		var ray := PackedInt32Array()
+		for v: int in list:
+			ray.append(v & 0xFFFFFFFF)
+		rays.append(ray)
+	_rays_cache[r] = rays
+	return rays
+
+
+## Маска клеток рамки box, которые перемешивание не трогает (1 — стоит): в двух шагах от воды и
+## лавы, рядом с блоком не природы (доски, стекло, двери — комната игрока), под охраной, у
+## построек, растений, предметов, героев, новых клеток жидкости из плана и всё, что этот взрыв
+## уже записал в мир (fixed: чаша, вал, застывшая лава).
+static func _mix_blocked(center: Vector2i, r: int, box: Rect2i, guards: Dictionary,
+		changes: Dictionary[Vector2i, int], fixed: Array[Dictionary] = []) -> PackedByteArray:
+	var bw: int = box.size.x
+	var bh: int = box.size.y
+	var blocked := PackedByteArray()
+	blocked.resize(bw * bh)
+	var natural := PackedByteArray()
+	natural.resize(IDs.TILE_COUNT)
+	for tid: int in MIXABLE:
+		natural[tid] = 1
+	for tid: int in NATURAL:
+		natural[tid] = 1
+	var liquid := PackedByteArray()
+	liquid.resize(IDs.TILE_COUNT)
+	for tid in IDs.TILE_COUNT:
+		liquid[tid] = 1 if DB.is_liquid(tid) else 0
+	var tiles: PackedByteArray = World.tiles
+	var fluid: PackedByteArray = World.fluid
+	var lava: PackedByteArray = World.lava
+	var has_fluid: bool = fluid.size() == tiles.size()
+	var has_lava: bool = lava.size() == tiles.size()
+	var w: int = World.W
+	var h: int = World.H
+	var marks: Array[Vector3i] = []   # (x, y, запас)
+	# Вода и лава — с запасом в две клетки; не природа — в одну.
+	for y in range(maxi(box.position.y - 2, 0), mini(box.end.y + 2, h)):
+		for x in range(maxi(box.position.x - 2, 0), mini(box.end.x + 2, w)):
+			var idx: int = y * w + x
+			if liquid[tiles[idx]] != 0 or (has_fluid and fluid[idx] > 0) or (has_lava and lava[idx] > 0):
+				marks.append(Vector3i(x, y, 2))
+			elif natural[tiles[idx]] == 0:
+				marks.append(Vector3i(x, y, 1))
+	for c: Vector2i in changes:
+		if DB.is_liquid(changes[c]):
+			marks.append(Vector3i(c.x, c.y, 2))
+	for c: Vector2i in guards:
+		marks.append(Vector3i(c.x, c.y, 0))
+	# Уже записанное этим взрывом в мир (чаша, вал, застывшая лава): воздух чаши под прежним
+	# рельефом — не пещера, блоки вала — не порода; перемешав их, волна ставила столб посреди воронки.
+	for part: Dictionary in fixed:
+		for c: Vector2i in part:
+			marks.append(Vector3i(c.x, c.y, 0))
+	for c: Vector2i in _pedestal:
+		marks.append(Vector3i(c.x, c.y, 0))
+	for c: Vector2i in _mix_keep(center, r):
+		marks.append(Vector3i(c.x, c.y, 1))
+	for m: Vector3i in marks:
+		for y in range(maxi(m.y - m.z, box.position.y), mini(m.y + m.z + 1, box.end.y)):
+			var row: int = (y - box.position.y) * bw - box.position.x
+			for x in range(maxi(m.x - m.z, box.position.x), mini(m.x + m.z + 1, box.end.x)):
+				blocked[row + x] = 1
+	return blocked
+
+
+## Есть ли в области area участок соседа по ярмарке или защищённый дом (World.is_protected):
+## нет — проверку каждой клетки можно пропустить (обычно так: заряд у домов не горит).
+static func _protected_near(area: Rect2i) -> bool:
+	for site: Vector2i in Game.fair.sites.lots.values():
+		if Rect2i(site - Vector2i(24, 10), Vector2i(49, 21)).intersects(area):
+			return true
+	for rect in World.protected_rects:
+		if (rect as Rect2i).intersects(area):
+			return true
+	return false
+
+
+## Где стоят постройки, растения (и коровки), лежащие предметы и тела героев, теней и
+## котиков-мобов: рядом с ними перемешивание клеток не трогает (_mix_blocked).
+static func _mix_keep(center: Vector2i, r: int) -> Array[Vector2i]:
+	var spots: Array[Vector2i] = []
+	var area := Rect2i(center - Vector2i(r + 2, depth(r) + 2), Vector2i(r * 2 + 5, depth(r) * 2 + 5))
+	for c: Vector2i in World.machines:
+		if area.has_point(c):
+			spots.append(c)
+	for plant in World.plants:
+		if not is_instance_valid(plant):
+			continue
+		for at: Vector2 in [plant.home_pos, plant.global_position]:
+			var cell: Vector2i = World.world_to_cell(at)
+			if area.has_point(cell):
+				spots.append(cell)
+	var scene: Node = World.get_tree().current_scene
+	if scene != null:
+		for node in scene.get_children():
+			if node is ItemEntity:
+				var cell: Vector2i = World.world_to_cell((node as Node2D).global_position)
+				if area.has_point(cell):
+					spots.append(cell)
+	var bodies: Array[Rect2] = _scan_bodies
+	if not _scan_box.has_area():
+		bodies = []
+		var heroes: Array = Game.players if not Game.players.is_empty() else [Game.local_player]
+		var others: Array = World.get_tree().get_nodes_in_group("phantom") + World.get_tree().get_nodes_in_group("cat_mob")
+		for n in heroes + others:
+			if n != null and is_instance_valid(n):
+				bodies.append(Rect2((n as Node2D).global_position - Vector2(6.0, 11.0), Vector2(12.0, 22.0)))
+	for body: Rect2 in bodies:
+		var from: Vector2i = World.world_to_cell(body.position)
+		var to: Vector2i = World.world_to_cell(body.end)
+		for y in range(from.y, to.y + 1):
+			for x in range(from.x, to.x + 1):
+				if area.has_point(Vector2i(x, y)):
+					spots.append(Vector2i(x, y))
+	return spots
+
+
+## Последняя осыпь волны. После пролома, чаши, вала и перемешивания в воронке оставались
+## одиночные клетки в воздухе (сид 12345: камень под самым зарядом) и столбики шириной в клетку
+## на дне чаши и на валу (сид 31337, 4242). Висящая клетка падает на дно своего столбца; верх
+## столбика, у которого и сам он, и клетка под ним без соседей по бокам, съезжает на ту сторону,
+## где ниже. Блок всегда уходит вниз, поэтому осыпь кончается. Двигается только природная
+## порода и то, что положил сам взрыв: доски и стекло игрока, клетки под охраной, постройки и
+## мокрое стоят. Сколько блоков сдвинулось.
+static func _tidy(center: Vector2i, r: int, guards: Dictionary, changes: Dictionary[Vector2i, int]) -> int:
+	var bottom: int = mini(center.y + depth(r) + 4, World.H - 2)
+	var w: int = World.W
+	# Работаем по копии карты с уже записанным планом: форму проверяем чтением массива, без
+	# словаря на каждую клетку.
+	var virt: PackedByteArray = World.tiles.duplicate()
+	var solid := PackedByteArray()
+	solid.resize(IDs.TILE_COUNT)
+	for tid in IDs.TILE_COUNT:
+		solid[tid] = 1 if DB.tile_solid(tid) else 0
+	# Очередь — номера клеток сверху вниз: родная сортировка чисел, без сравнения лямбдой.
+	var order := PackedInt64Array()
+	for c: Vector2i in changes:
+		var idx: int = c.y * w + c.x
+		virt[idx] = changes[c]
+		if changes[c] != IDs.T.AIR and World.tiles[idx] != IDs.T.AIR:
+			continue
+		order.append(idx)
+		order.append(idx - w)
+		order.append(idx + w)
+		order.append(idx - 1)
+		order.append(idx + 1)
+	order.sort()
+	var queue := PackedInt32Array()
+	var last_idx: int = -1
+	for idx: int in order:
+		if idx != last_idx and idx > w and idx < virt.size() - w:
+			queue.append(idx)
+		last_idx = idx
+	var moved: int = 0
+	var head: int = 0
+	while head < queue.size() and head < 60000:
+		var idx: int = queue[head]
+		head += 1
+		# Сначала дешёвое — форма: у висящей клетки и у верха столбика пусто слева, справа и сверху.
+		if solid[virt[idx]] == 0 or solid[virt[idx - 1]] != 0 or solid[virt[idx + 1]] != 0 or solid[virt[idx - w]] != 0:
+			continue
+		var c := Vector2i(idx % w, idx / w)
+		if not _tidy_loose(c, virt[idx], guards, changes):
+			continue
+		var to := Vector2i(-1, -1)
+		if solid[virt[idx + w]] == 0:
+			to = _tidy_landing(c.x, c.y + 1, bottom, virt, solid)
+		else:
+			var below: int = idx + w
+			if solid[virt[below - 1]] != 0 or solid[virt[below + 1]] != 0:
+				continue
+			var west: Vector2i = _tidy_landing(c.x - 1, c.y, bottom, virt, solid)
+			var east: Vector2i = _tidy_landing(c.x + 1, c.y, bottom, virt, solid)
+			to = west if west.y > east.y or (west.y == east.y and mix(c) % 2 == 0) else east
+		if to.y <= c.y or not _landing_open(to, guards):
+			continue
+		var tid: int = virt[idx]
+		var to_idx: int = to.y * w + to.x
+		changes[to] = tid
+		changes[c] = IDs.T.AIR
+		virt[to_idx] = tid
+		virt[idx] = IDs.T.AIR
+		moved += 1
+		for again: int in [idx + w, to_idx, to_idx - 1, to_idx + 1]:
+			queue.append(again)
+	return moved
+
+
+## Сдвинет ли последняя осыпь клетку c с блоком tid: природная порода или то, что положил сам
+## взрыв. Доски и стекло игрока, клетки под охраной, постройки и мокрое стоят.
+static func _tidy_loose(c: Vector2i, tid: int, guards: Dictionary, changes: Dictionary[Vector2i, int]) -> bool:
+	if not (soft_tile(tid) or LOOSE_HARD.has(tid)):
+		return false
+	if not MIXABLE.has(tid) and not MELTABLE.has(tid) and not changes.has(c):
+		return false
+	return not guards.has(c) and not _pedestal.has(c) and not World.machines.has(c) \
+			and (Game.creative or not World.is_protected(c)) and _dry_edge(c)
+
+
+## Куда ляжет блок, падающий в столбце x с высоты from: первая пустая клетка над опорой.
+## (−1, −1) — опоры нет до bottom или по пути мокро.
+static func _tidy_landing(x: int, from: int, bottom: int, virt: PackedByteArray, solid: PackedByteArray) -> Vector2i:
+	if x < 1 or x >= World.W - 1:
+		return Vector2i(-1, -1)
+	var w: int = World.W
+	for y in range(from, bottom + 1):
+		if solid[virt[y * w + x]] != 0:
+			return Vector2i(-1, -1)
+		if not _dry(Vector2i(x, y)):
+			return Vector2i(-1, -1)
+		if solid[virt[(y + 1) * w + x]] != 0:
+			return Vector2i(x, y)
+	return Vector2i(-1, -1)
+
+
+## Растения, чья клетка земли внутри круга волны (Game.blast_plants решает, что валить).
+static func _flatten_plants(center: Vector2i, r: int) -> int:
+	var ry: int = depth(r)
+	var hit: Array[int] = []
+	for i in World.plants.size():
+		var plant = World.plants[i]
+		if not is_instance_valid(plant) or not bool(plant.alive):
+			continue
+		var cell: Vector2i = World.world_to_cell(plant.home_pos) - center
+		if _inside(cell.x, cell.y, r, ry):
+			hit.append(i)
+	return Game.blast_plants(hit) if not hit.is_empty() else 0
+
+
+## Лава в ядре волны застывает: ближняя к заряду — обсидианом (в общем пределе обсидиана
+## следа, Balance.BOMB_OBSIDIAN), остальная — камнем. Раньше пролом у лавы просто
+## останавливался (кромку у жидкости взрыв не трогает), и в Адском краю бомба почти ничего
+## не делала. Клетки — в мир до плана пролома, по ним считается всё остальное.
+static func _cool_lava(center: Vector2i, r: int, out: Dictionary) -> Dictionary[Vector2i, int]:
+	var changes: Dictionary[Vector2i, int] = {}
+	var reach: int = rock_core(r) + 2
+	var ry: int = depth(r)
+	var molten: Array[Vector2i] = []
+	for wet: Vector2i in _scan_wet:
+		if absi(wet.x - center.x) <= reach and absi(wet.y - center.y) <= mini(reach, ry) \
+				and World.get_tile_v(wet) == IDs.T.LAVA and not World.machines.has(wet):
+			molten.append(wet)
+	molten.sort_custom(_nearer.bind(center))
+	for c: Vector2i in molten:
+		if int(out["obsidian"]) < Balance.BOMB_OBSIDIAN:
+			changes[c] = IDs.T.OBSIDIAN
+			out["obsidian"] = int(out["obsidian"]) + 1
+		else:
+			changes[c] = IDs.T.STONE
+	out["cooled"] = changes.size()
+	return changes
+
+
+## Чаша воронки. Волна, дошедшая до поверхности, выбрасывает верхний грунт из середины круга
+## на вал по его краям: глубина в центре bowl_depth, к краю чаши — до нуля, вал — горбом на
+## внешней части круга. Грунт не пропадает: из вынутого BOMB_BOWL_RIM_SHARE ложится на вал,
+## остальное утрамбовано. Предметы не выпадают, новых пещер нет — меняется только рельеф.
+## Не трогаем столбцы, где растение, постройка или могилка, клетки у воды и под охраной.
+## Возвращает {"changes": клетки, "moves": перенос (откуда, куда, блок) — для полёта блоков}.
+static func _bowl(center: Vector2i, r: int, guards: Dictionary) -> Dictionary:
+	var changes: Dictionary[Vector2i, int] = {}
+	var moves: Array[Vector3i] = []
+	var deep: int = bowl_depth(r)
+	var ry: int = depth(r)
+	var inner: int = maxi(1, roundi(float(r) * Balance.BOMB_BOWL_INNER))
+	_void_spent = 0
+	if deep <= 0 or inner >= r:
+		return {"changes": changes, "moves": moves}
+	# Пустота чаши (вынуто минус легло на вал) — из общего с проломом предела rock_cap; чаше —
+	# не больше двух третей, чтобы в середине остался и пролом. На сторону — половина.
+	var budget: int = rock_cap(r) * 2 / 3 / 2
+	for side in [-1, 1]:
+		var removed: Array[Vector3i] = []
+		var dug: Array[int] = []
+		for k in range(0 if side > 0 else 1, inner + 1):
+			var x: int = center.x + side * k
+			var top: int = _ground_top(x, center, ry)
+			if top < 0:
+				continue
+			# Чем дальше поверхность от заряда по вертикали, тем слабее волна её достаёт.
+			var reach: float = 1.0 - absf(float(top - center.y)) / float(ry + 1)
+			var want: int = roundi(float(deep) * (1.0 - pow(float(k) / float(inner + 1), 2.0)) * sqrt(maxf(reach, 0.0)))
+			if want <= 0 or _column_kept(x, top, want, guards):
+				continue
+			for i in want:
+				var c := Vector2i(x, top + i)
+				var tid: int = World.get_tile_v(c)
+				if not MELTABLE.has(tid) or not breaks(c, guards) or World.machines.has(c) or not _dry_edge(c):
+					break
+				removed.append(Vector3i(c.x, c.y, tid))
+				dug.append(i)
+		if removed.is_empty():
+			continue
+		# Вал: горб на внешней части круга, выше всего посередине между чашей и краем волны.
+		var quota: int = roundi(float(removed.size()) * Balance.BOMB_BOWL_RIM_SHARE)
+		var weight_sum: float = 0.0
+		for k in range(inner + 1, r + 1):
+			weight_sum += sin(PI * float(k - inner) / float(r - inner + 1))
+		var placed: Array[Vector2i] = []
+		var carry: float = 0.0
+		for k in range(inner + 1, r + 1):
+			var x: int = center.x + side * k
+			carry += float(quota) * sin(PI * float(k - inner) / float(r - inner + 1)) / weight_sum
+			var height: int = floori(carry)
+			carry -= float(height)
+			var top: int = _ground_top(x, center, ry)
+			if height <= 0 or top < 0 or _column_kept(x, top, 1, guards):
+				continue
+			for j in height:
+				var c := Vector2i(x, top - 1 - j)
+				if World.get_tile_v(c) != IDs.T.AIR or not _landing_open(c, guards):
+					break
+				placed.append(c)
+		# Сверх предела пустоты чаша не углубляется: возвращаем самые глубокие её клетки (низ
+		# столбца), так столбцы остаются сплошными.
+		var excess: int = removed.size() - placed.size() - budget
+		var kept: Array[Vector3i] = removed
+		if excess > 0:
+			var order: Array[int] = []
+			for i in removed.size():
+				order.append(i)
+			order.sort_custom(func(a: int, b: int) -> bool:
+				return dug[a] > dug[b] if dug[a] != dug[b] else a < b)
+			var back: Dictionary = {}
+			for i in excess:
+				back[order[i]] = true
+			kept = []
+			for i in removed.size():
+				if not back.has(i):
+					kept.append(removed[i])
+		_void_spent += kept.size() - placed.size()
+		for c in kept:
+			changes[Vector2i(c.x, c.y)] = IDs.T.AIR
+		# Блок вала берёт породу из чаши: ближняя к центру порода летит на ближний склон вала.
+		for i in placed.size():
+			var source: Vector3i = kept[mini(i * kept.size() / maxi(placed.size(), 1), kept.size() - 1)]
+			changes[placed[i]] = source.z
+			moves.append(Vector3i(source.y * World.W + source.x, placed[i].y * World.W + placed[i].x, source.z))
+	return {"changes": changes, "moves": moves}
+
+
+## Верхняя твёрдая клетка столбца x в пределах волны: с запасом над рельефом (там мог лечь вал
+## прошлого взрыва) и не ниже вертикального края волны. −1 — поверхность волна не достаёт.
+static func _ground_top(x: int, center: Vector2i, ry: int) -> int:
+	if x < 1 or x >= World.W - 1:
+		return -1
+	var from: int = maxi(1, mini(World.surface[x], World.wall_top(x)) - BANK_SKY)
+	for y in range(from, mini(center.y + ry, World.H - 2) + 1):
+		if World.is_solid_cell(Vector2i(x, y)):
+			return y if absi(y - center.y) <= ry else -1
+	return -1
+
+
+## Столбец, в котором чаша и вал ничего не трогают: растение, постройка или могилка рядом с
+## поверхностью (их клетки под охраной) — иначе куст повис бы над чашей или ушёл под вал.
+static func _column_kept(x: int, top: int, want: int, guards: Dictionary) -> bool:
+	for y in range(top - 12, top + want + 1):
+		var c := Vector2i(x, y)
+		if guards.has(c) or World.machines.has(c):
+			return true
+	return false
+
+
 ## Под клеткой под охраной (земля под растением, опора постройки, могилка) пролом оставляет
 ## столбик породы до своего дна. Сама клетка не двигается: растение узнают по ней сохранение
 ## и сеть. Без столбика она повисала в небе над воронкой вместе с кустом или сундуком.
-## Столбик в одну клетку, с третьей строки вниз — в три. Под водой и лавой остаётся вся порода.
+## Столбик в одну клетку, с третьей строки вниз — в три. Под водой остаётся вся порода.
 static func _pedestals(center: Vector2i, core: int, ry: int, guards: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	for g: Vector2i in guards:
@@ -561,11 +1059,12 @@ static func _pedestals(center: Vector2i, core: int, ry: int, guards: Dictionary)
 			var half: int = 0 if k < 3 else 1
 			for dx in range(-half, half + 1):
 				out[Vector2i(g.x + dx, g.y + k)] = true
-	# Под водой и лавой порода тоже остаётся до дна пролома. Кромку у жидкости взрыв и так
-	# не трогает, но ниже неё вырывал: пруд оставался на корке в одну клетку над воронкой
-	# (сид 12345). Снимок жидкости есть только в плане взрыва (_scan_begin).
+	# Под водой порода тоже остаётся до дна пролома. Кромку у воды взрыв и так не трогает,
+	# но ниже неё вырывал: пруд оставался на корке в одну клетку над воронкой (сид 12345).
+	# Лава в ядре застывает раньше (_cool_lava), а под оставшейся лавой столбиков не ставим:
+	# в Адском краю они вставали частоколом «лава на сваях». Снимок — только в плане взрыва.
 	var floor_row: int = center.y + ry
-	for wet: Vector2i in _scan_wet:
+	for wet: Vector2i in _scan_water:
 		if absi(wet.x - center.x) > core + 3 or wet.y >= floor_row:
 			continue
 		for y in range(wet.y + 1, floor_row + 1):
@@ -729,11 +1228,17 @@ static func open_sky(center: Vector2i, r: int) -> Dictionary[int, int]:
 	var half: int = rock_core(r) + 2
 	var floor_row: int = mini(center.y + half + 4, World.H - 2)
 	var found: Dictionary[int, int] = {}
-	for x in range(maxi(center.x - half, 0), mini(center.x + half, World.W - 1) + 1):
+	# Ядро пролома — как раньше; дальше, по всей ширине волны, — столбцы, где чаша опустила
+	# поверхность: там пуста сама клетка рельефа.
+	for x in range(maxi(center.x - r, 0), mini(center.x + r, World.W - 1) + 1):
 		var top: int = World.wall_top(x)
+		var core: bool = absi(x - center.x) <= half
+		if not core and World.get_tile(x, top) != IDs.T.AIR:
+			continue
+		var bottom: int = floor_row if core else mini(top + bowl_depth(r) + 2, World.H - 2)
 		var y: int = top if World.get_tile(x, top) == IDs.T.AIR else top + 1
 		var last: int = -1
-		while y <= floor_row:
+		while y <= bottom:
 			var c := Vector2i(x, y)
 			var tid: int = World.get_tile(x, y)
 			if tid == IDs.T.AIR and _dry(c):
@@ -744,8 +1249,6 @@ static func open_sky(center: Vector2i, r: int) -> Dictionary[int, int]:
 			y += 1
 		if last > top:
 			found[x] = last
-	# Полоса открытых столбцов терпит разрыв в один столбец: столбик под растением посреди
-	# воронки не делает её двумя «шахтами».
 	var rows: Dictionary[int, int] = {}
 	for x: int in found:
 		var run: int = 1
@@ -793,18 +1296,34 @@ static func _lava_clear(x: int, center_x: int, heroes: Array[int]) -> bool:
 
 ## Траектории для показа: блок вылетает только из клетки, которая после взрыва пуста, и
 ## летит только туда, где после взрыва твёрдо. Спрессованный на месте блок (его клетку занял
-## завал) не летит; не летит и блок, место которого на дне оплавилось в лаву.
-static func _rock_sample(moves: Array[Vector3i], changes: Dictionary[Vector2i, int]) -> Array[Vector3i]:
+## завал) не летит; не летит и блок, место которого на дне оплавилось в лаву. extra — перенос
+## грунта из чаши на вал: он уже в мире и годится весь. Половина траекторий — вал, половина —
+## пролом (что не занято одним, отдаём другому).
+static func _rock_sample(moves: Array[Vector3i], changes: Dictionary[Vector2i, int], extra: Array[Vector3i] = []) -> Array[Vector3i]:
 	var flying: Array[Vector3i] = []
 	for move: Vector3i in moves:
 		if changes.get(Vector2i(move.x % World.W, move.x / World.W), -1) == IDs.T.AIR \
 				and DB.tile_solid(_blast_tile(Vector2i(move.y % World.W, move.y / World.W), changes)):
 			flying.append(move)
-	if flying.size() <= NetCodec.BLAST_ANIM_LIMIT:
-		return flying
+	# Блок вала, который последняя осыпь (_tidy) сдвинула, не летит: его места больше нет.
+	var rim: Array[Vector3i] = []
+	for move: Vector3i in extra:
+		if DB.tile_solid(_blast_tile(Vector2i(move.y % World.W, move.y / World.W), changes)):
+			rim.append(move)
+	var limit: int = NetCodec.BLAST_ANIM_LIMIT
+	var from_rim: int = mini(rim.size(), maxi(limit / 2, limit - flying.size()))
+	var out: Array[Vector3i] = _spread(rim, from_rim)
+	out.append_array(_spread(flying, limit - from_rim))
+	return out
+
+
+## n записей списка, взятых равномерно по всему списку.
+static func _spread(list: Array[Vector3i], n: int) -> Array[Vector3i]:
+	if list.size() <= n:
+		return list.duplicate()
 	var out: Array[Vector3i] = []
-	for index in NetCodec.BLAST_ANIM_LIMIT:
-		out.append(flying[index * flying.size() / NetCodec.BLAST_ANIM_LIMIT])
+	for index in n:
+		out.append(list[index * list.size() / n])
 	return out
 
 
@@ -840,10 +1359,15 @@ static func _unpack_rocks(center: Vector2i, bytes: PackedByteArray) -> Array[Vec
 static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Dictionary:
 	var out: Dictionary = {"center": center, "radius": r, "atomic": atomic, "broken": 0, "compacted": 0, "dropped": {},
 			"glass": 0, "trophy": 0, "crystals": 0, "obsidian": 0, "melted": 0, "chained": 0, "flown": 0,
-			"sky_columns": 0}
+			"sky_columns": 0, "cooled": 0, "bowl": 0, "rim": 0, "tidied": 0}
 	if not Net.is_authority():
 		return out
 	var start: int = Time.get_ticks_usec()
+	_void_spent = 0
+	if atomic:
+		# Волна валит растения в своём круге раньше всего: земля под ними больше не под охраной,
+		# и чаша с проломом не оставляют под кустом «свечку» породы.
+		out["plants"] = _flatten_plants(center, r)
 	var guards: Dictionary = guard_cells(center, r + 2, depth(r) + 2)
 	var footprint: Array[Vector2i] = disc(center, r)
 	var scenery: Dictionary = {}
@@ -852,16 +1376,39 @@ static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Di
 	var cow_hops: Dictionary = {}
 	if atomic:
 		_scan_begin(center, r)
+		# Сначала то, что меняет сам рельеф: застывшая лава и чаша с валом. Они ложатся в мир
+		# сразу, и пролом, находки и прыжок коровки считаются уже по новой земле.
+		var cooled: Dictionary[Vector2i, int] = _cool_lava(center, r, out)
+		if not cooled.is_empty():
+			World.apply_blast_cells(cooled, false)
+			_scan_begin(center, r)
+		var bowl: Dictionary = _bowl(center, r, guards)
+		var bowl_changes: Dictionary[Vector2i, int] = bowl["changes"]
+		var bowl_moves: Array[Vector3i] = bowl["moves"]
+		if not bowl_changes.is_empty():
+			World.apply_blast_cells(bowl_changes, false)
+			_scan_begin(center, r)
+		out["bowl"] = bowl_changes.size() - bowl_moves.size()
+		out["rim"] = bowl_moves.size()
 		cow_hops = _plan_cow_hops(World.cell_to_world(center), r, guards)
 		var changes: Dictionary[Vector2i, int] = compaction(center, r, guards, footprint)
 		out["compacted"] = changes.size()
 		var moves: Array[Vector3i] = _rockfall(center, r, guards, changes)
 		out["broken"] = moves.size()
 		out["pressed"] = _pressed
+		out["bowl_void"] = _void_spent
+		_void_spent = 0
 		out["melted"] = _melt_pockets(center, r, guards, moves, changes)
 		aftermath(center, r, guards, out, changes, moves)
+		var mix_start: int = Time.get_ticks_usec()
+		var fixed: Array[Dictionary] = [bowl_changes, cooled]
+		out["mixed"] = _shock_mix(center, r, guards, changes, fixed)
+		out["mix_us"] = Time.get_ticks_usec() - mix_start
+		var tidy_start: int = Time.get_ticks_usec()
+		out["tidied"] = _tidy(center, r, guards, changes)
+		out["tidy_us"] = Time.get_ticks_usec() - tidy_start
 		out["plan_us"] = Time.get_ticks_usec() - start
-		var sample: Array[Vector3i] = _rock_sample(moves, changes)
+		var sample: Array[Vector3i] = _rock_sample(moves, changes, bowl_moves)
 		out["flown"] = sample.size()
 		if Net.is_host():
 			rocks = _pack_rocks(center, sample)
@@ -870,7 +1417,9 @@ static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Di
 			scenery = UI.world_fx.capture_atom_ground(center, r, changes, sample)
 			scenery_us = Time.get_ticks_usec() - sample_start
 		var commit_start: int = Time.get_ticks_usec()
-		World.apply_blast_cells(changes)
+		World.apply_blast_cells(changes, false)
+		# Карта перекрашивается кольцом от центра вслед за фронтом волны — и чаша, и пролом.
+		World.sweep_blast_paint(center, r, depth(r), WorldFX.ATOM_WAVE_LIFE)
 		out["commit_us"] = Time.get_ticks_usec() - commit_start
 		# Срез неба хост считает по записанным клеткам; клиент — по тем же клеткам, когда они
 		# дойдут (on_fx). Вошедшему позже срез приходит в снимке мира.
@@ -1002,7 +1551,8 @@ static func aftermath(center: Vector2i, r: int, guards: Dictionary, out: Diction
 		if i < Balance.BOMB_CRYSTALS:
 			changes[c] = IDs.T.CRYSTAL_ORE
 			out["crystals"] = int(out["crystals"]) + 1
-		elif i < Balance.BOMB_CRYSTALS + Balance.BOMB_OBSIDIAN:
+		elif int(out["obsidian"]) < Balance.BOMB_OBSIDIAN:
+			# Предел обсидиана общий со застывшей лавой (_cool_lava).
 			changes[c] = IDs.T.OBSIDIAN
 			out["obsidian"] = int(out["obsidian"]) + 1
 		else:
