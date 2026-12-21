@@ -315,9 +315,10 @@ func _eave(home: VillageHouse) -> void:
 		if not player.on_ground:
 			air += 1
 	var left_at: float = player.global_position.x
-	await wait(0.6)
+	# Клавишу отпускаем на свесе: соседний дом бывает в четырёх клетках (сид 3141 — кузница слева), и
+	# с зажатым «влево» котик за 0,6 с долетал до её подоконника — в игре так спрыгнуть можно.
 	release(KEY_A)
-	await wait(0.3)
+	await wait(0.9)
 	# Под свесом — земля, куст у стены или лиана Большого дерева: уступов там нет.
 	ok("вниз по скату до свеса котик тоже идёт, не отрываясь, а со свеса падает вниз и не ушибается",
 			air <= 1 and left_at < eave.x and _feet() > eave.y + 1.0 and not player.on_ledge
