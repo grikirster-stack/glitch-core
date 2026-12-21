@@ -12072,6 +12072,10 @@ msgstr "Fitil yanıyor: önce söndür — E."
 msgid "Фитиль потушен."
 msgstr "Fitil söndü."
 
+#: scripts/machines/dynamite.gd
+msgid "Этот фитиль зажёг луч хозяина: потушить его может только хозяин."
+msgstr "Bu fitili sahibinin ışını yaktı: onu yalnızca sahibi söndürebilir."
+
 #: scripts/machines/ember.gd
 msgid "[E] — подкинуть уголь: в топке %d из %d"
 msgstr "[E] — kömür at: ocakta %d / %d"
@@ -24575,6 +24579,14 @@ msgid "Ловушка! Взрывная волна сорвала налёт. Д
 msgstr "Tuzak! Patlama baskını bozdu. Bu çiftlik şafağa kadar sana kapalı."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Ловушка! Тебя накрыла взрывная волна у чужой копилки. До рассвета этот двор для тебя закрыт."
+msgstr "Tuzak! Patlama seni başkasının kumbarasının yanında yakaladı. Bu çiftlik şafağa kadar sana kapalı."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."
+msgstr "Başkasının kumbarasının yanındaki yapıların savunmayı engelliyor. Bu çiftlik şafağa kadar sana kapalı."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Пока тебя не было — ловушка сработала · %s · налёт сорван."
 msgstr "Sen yokken tuzak çalıştı · %s · baskın bozuldu."
 
@@ -24650,6 +24662,26 @@ msgstr "Panayır · çiftliğin yeni rekoru: üç vardiyada ortalama %d puan. Ö
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда началась · %s. Первый раунд — сегодняшняя смена: сравним очки на рассвете."
 msgstr "Düello başladı · %s. İlk tur bugünkü vardiya: puanlar şafakta karşılaştırılır."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов отменён · %s."
+msgstr "Meydan okuma geri çekildi · %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов отклонён · %s."
+msgstr "Meydan okuma reddedildi · %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда окончена · %s больше не на ярмарке. Флажок никому."
+msgstr "Düello bitti · %s artık panayırda değil. Kimse bayrak almadı."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда окончена миром · %s. Флажок никому."
+msgstr "Düello barışla bitti · %s. Kimse bayrak almadı."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов остался без ответа · %s."
+msgstr "Meydan okuma yanıtsız kaldı · %s."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."

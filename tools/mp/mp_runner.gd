@@ -377,13 +377,13 @@ static func mp_names() -> Array:
 ## сценарий дольше 25 с — допишите сюда, иначе одна часть окажется заметно длиннее остальных.
 const MP_SECONDS: Dictionary = {
 	"mp_chat": 68,
+	"mp_slow_join": 60,
 	"mp_keeper": 47,
 	"mp_workshop": 45,
 	"mp_lapse": 44,
 	"mp_universe": 43,
 	"mp_doppel": 41,
 	"mp_threat_scale": 40,
-	"mp_slow_join": 44,
 	"mp_links": 37,
 	"mp_away": 35,
 	"mp_fair_server": 35,

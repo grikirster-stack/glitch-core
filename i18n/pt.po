@@ -12072,6 +12072,10 @@ msgstr "O pavio está aceso: apague primeiro — E."
 msgid "Фитиль потушен."
 msgstr "Pavio apagado."
 
+#: scripts/machines/dynamite.gd
+msgid "Этот фитиль зажёг луч хозяина: потушить его может только хозяин."
+msgstr "Este pavio foi aceso pelo raio do dono: só o dono pode apagá-lo."
+
 #: scripts/machines/ember.gd
 msgid "[E] — подкинуть уголь: в топке %d из %d"
 msgstr "[E] — pôr carvão: na fornalha %d de %d"
@@ -24575,6 +24579,14 @@ msgid "Ловушка! Взрывная волна сорвала налёт. Д
 msgstr "Uma armadilha! A explosão interrompeu o saque. Esta fazenda fica fechada para você até o amanhecer."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Ловушка! Тебя накрыла взрывная волна у чужой копилки. До рассвета этот двор для тебя закрыт."
+msgstr "Uma armadilha! A explosão pegou você perto do cofrinho de outro. Esta fazenda fica fechada para você até o amanhecer."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."
+msgstr "Suas construções perto do cofrinho de outro atrapalham a defesa dele. Esta fazenda fica fechada para você até o amanhecer."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Пока тебя не было — ловушка сработала · %s · налёт сорван."
 msgstr "Enquanto você estava fora, a armadilha disparou · %s · saque interrompido."
 
@@ -24650,6 +24662,26 @@ msgstr "Feira · novo recorde da fazenda: %d pts de média em três turnos. Ante
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда началась · %s. Первый раунд — сегодняшняя смена: сравним очки на рассвете."
 msgstr "O duelo começou · %s. A primeira rodada é o turno de hoje: comparamos os pontos ao amanhecer."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов отменён · %s."
+msgstr "Desafio cancelado · %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов отклонён · %s."
+msgstr "Desafio recusado · %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда окончена · %s больше не на ярмарке. Флажок никому."
+msgstr "O duelo acabou · %s não está mais na feira. Ninguém leva a bandeira."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда окончена миром · %s. Флажок никому."
+msgstr "O duelo terminou em paz · %s. Ninguém leva a bandeira."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов остался без ответа · %s."
+msgstr "Desafio sem resposta · %s."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."

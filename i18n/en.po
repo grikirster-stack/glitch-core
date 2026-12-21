@@ -12072,6 +12072,10 @@ msgstr "The fuse is burning: put it out first — E."
 msgid "Фитиль потушен."
 msgstr "The fuse is out."
 
+#: scripts/machines/dynamite.gd
+msgid "Этот фитиль зажёг луч хозяина: потушить его может только хозяин."
+msgstr "The owner's beam lit this fuse: only the owner can put it out."
+
 #: scripts/machines/ember.gd
 msgid "[E] — подкинуть уголь: в топке %d из %d"
 msgstr "[E] — add coal: firebox %d of %d"
@@ -24575,6 +24579,14 @@ msgid "Ловушка! Взрывная волна сорвала налёт. Д
 msgstr "A trap! The blast stopped your raid. This farm is closed to you until dawn."
 
 #: scripts/world/neighbor_fair.gd
+msgid "Ловушка! Тебя накрыла взрывная волна у чужой копилки. До рассвета этот двор для тебя закрыт."
+msgstr "A trap! A blast caught you by someone else's bank. This farm is closed to you until dawn."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."
+msgstr "Your own buildings by someone else's bank block its defense. This farm is closed to you until dawn."
+
+#: scripts/world/neighbor_fair.gd
 msgid "Пока тебя не было — ловушка сработала · %s · налёт сорван."
 msgstr "While you were away — your trap went off · %s · raid stopped."
 
@@ -24650,6 +24662,26 @@ msgstr "Fair · new farm record: %d pts on average over three shifts. It was %d.
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда началась · %s. Первый раунд — сегодняшняя смена: сравним очки на рассвете."
 msgstr "The feud has begun · %s. Today’s shift is round one: scores are compared at dawn."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов отменён · %s."
+msgstr "Challenge withdrawn · %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов отклонён · %s."
+msgstr "Challenge declined · %s."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда окончена · %s больше не на ярмарке. Флажок никому."
+msgstr "The feud is over · %s has left the fair. No one gets the flag."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда окончена миром · %s. Флажок никому."
+msgstr "The feud ended in peace · %s. No one gets the flag."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вызов остался без ответа · %s."
+msgstr "Challenge went unanswered · %s."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."

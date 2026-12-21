@@ -43,6 +43,14 @@ var _raiding: Dictionary = {}  # uid → незавершённый налёт, 
 var _raided: Dictionary = {}  # участвовал в успешном налёте с любой стороны, до рассвета
 ## Ловушка (_spring): uid налётчика → номера дворов, где его накрыла взрывная волна; до рассвета.
 var _trapped: Dictionary = {}
+## Ловушку не обойти (_watch). Ближе стольких клеток к копилке отсутствующего хозяина участник с
+## включёнными налётами «у копилки»: это радиус датчика «ЧУЖОЙ» (BeamSensor).
+const TRAP_REACH := 8
+## Свои постройки у чужой копилки на выделенном сервере сверяем не каждый такт, а раз в столько секунд.
+const CAMP_EVERY := 0.5
+enum Trap { RAID, WAVE, CAMP }
+var _soft_seen: Dictionary = {}  # uid → остаток мягкой посадки героя на прошлом такте (_blast_left)
+var _camp_t: float = 0.0
 ## Соперник растёт (_grow_rivals): столько закрытых смен подряд двор игрока впереди Снежка по
 ## среднему — и Снежок достраивает пруд.
 const GROW_AFTER := 2
@@ -284,7 +292,14 @@ func reconnect(hero) -> void:
 	_absent.erase(id)
 	_cancel_raids(id)
 	_yards[id]["nick"] = String(hero.nick).left(16)
-	_tell_raid(hero, _yards[id])
+	# Строки — в порядке событий. Вражда идёт — её начал налёт, а мир был со старым соперником:
+	# сначала о мире. Вражды нет — налёт её начал, мир закончил: сначала о налёте.
+	if int(_yards[id]["phase"]) >= Phase.READY:
+		_tell_peace(hero, _yards[id])
+		_tell_raid(hero, _yards[id])
+	else:
+		_tell_raid(hero, _yards[id])
+		_tell_peace(hero, _yards[id])
 	_tell_trap(hero, _yards[id])
 	_dirty = true
 	publish()
@@ -324,7 +339,10 @@ func depart(hero) -> void:
 	if not _members.has(uid):
 		return
 	var id: int = _members[uid]
-	_end_pair(_yards[id], Result.PEACE)
+	var y: Dictionary = _yards[id]
+	_tell_parted(y, true)
+	# Вражды ещё не было (вызов без ответа) — у второго не остаётся «Мир · победы 0–0».
+	_end_pair(y, Result.PEACE if int(y["phase"]) >= Phase.READY else Result.NONE)
 	_absent.erase(id)
 	_cancel_raids(id)
 	_yards.erase(id)
@@ -367,6 +385,61 @@ func _end_pair(y: Dictionary, result: int) -> void:
 
 static func _opposite(result: int) -> int:
 	return Result.LOST if result == Result.WON else Result.WON if result == Result.LOST else result
+
+
+## Пару закрыл другой игрок (ADR-034, «Вражда и мир»): второму — строка в ленте. У остальных
+## событий вражды она есть (вызов, «принят», начало, раунд, итог, налёт), а тут не было: после
+## «Помириться» или выхода соперника вражда у второго просто пропадала, в журнале оставалось
+## «Мир · победы 1–0» без имени; после «Отклонить» и «Отменить» молча исчезало «Ждём ответ до
+## рассвета». Вызывать до _end_pair: пара ещё цела. left — соперник вышел из ярмарки. Второго
+## нет в сети — о конце вражды он узнает, когда вернётся (_tell_peace); о вызове — не пишем.
+func _tell_parted(y: Dictionary, left: bool) -> void:
+	var target: int = y["target"]
+	if target <= MERCHANT or not _yards.has(target) or int(_yards[target]["target"]) != int(y["id"]):
+		return
+	var nick: String = String(y["nick"]).left(16)
+	if int(y["phase"]) >= Phase.READY:
+		if _absent.has(target):
+			_yards[target]["peace_news"] = nick
+			_yards[target]["peace_left"] = left
+		else:
+			_notify(target, _parted_line(nick, left))
+	elif _absent.has(target):
+		return
+	elif int(y["phase"]) == Phase.SENT:   # звал сам — значит, отменил
+		_notify(target, Tr.pack("Вызов отменён · %s.", [nick]))
+	else:
+		_notify(target, Tr.pack("Вызов отклонён · %s.", [nick]))
+
+
+func _parted_line(nick: String, left: bool) -> String:
+	if left:
+		return Tr.pack("Вражда окончена · %s больше не на ярмарке. Флажок никому.", [nick])
+	return Tr.pack("Вражда окончена миром · %s. Флажок никому.", [nick])
+
+
+## Вражду закончил соперник, пока хозяина не было: вернулся — строка в ленте, один раз (как
+## _tell_raid). Отметка peace_news (ник соперника) и peace_left — в книге двора, в файле мира.
+func _tell_peace(hero, y: Dictionary) -> void:
+	var nick: String = String(y.get("peace_news", ""))
+	if nick == "":
+		return
+	hero.tell(_parted_line(nick, bool(y.get("peace_left", false))), NOTE_COLOR)
+	y.erase("peace_news")
+	y.erase("peace_left")
+
+
+## Вызов игроку остался без ответа до рассвета: тому, кто звал, — строка.
+func _tell_unanswered(y: Dictionary) -> void:
+	var target: int = y["target"]
+	if target <= MERCHANT or not _yards.has(target):
+		return
+	var other: Dictionary = _yards[target]
+	var caller: Dictionary = y if int(y["phase"]) == Phase.SENT else other
+	var asked: Dictionary = other if int(y["phase"]) == Phase.SENT else y
+	if int(caller["phase"]) != Phase.SENT or int(caller["target"]) != int(asked["id"]):
+		return
+	_notify(caller["id"], Tr.pack("Вызов остался без ответа · %s.", [String(asked["nick"]).left(16)]))
 
 
 static func _offer(y: Dictionary, target: int, phase: int) -> void:
@@ -468,16 +541,17 @@ func command(hero, act: int, target: int = 0) -> Dictionary:
 					return {"ok": false, "text": Tr.word("Подойди к чужой копилке на три клетки."), "chest": null}
 				if _nearest(uid, hero, true) == null:
 					return {"ok": false, "text": Tr.word("Нужна своя копилка со свободным местом."), "chest": null}
-				# Волна накрыла у самой копилки ещё до налёта: ловушка хозяина успела раньше.
-				if _blast_left(hero) > 0.0:
-					_spring(uid, y, target)
+				# Свои постройки у чужой копилки глушили бы заряд хозяина (_camped): ждать сверки не будем.
+				if _camped(uid, bank):
+					_spring(uid, y, target, Trap.CAMP)
 					return {"ok": false, "text": "", "chest": null}
-				_raiding[uid] = {"hero": hero, "bank": bank, "target": target, "left": RAID_SECONDS, "soft": 0.0}
+				_raiding[uid] = {"hero": hero, "bank": bank, "target": target, "left": RAID_SECONDS}
 				return {"ok": true, "text": Tr.word("Налёт! Оставайся у копилки 7 секунд."), "chest": null}
 			Act.PEACE:
 				if phase == Phase.FREE or int(y["target"]) != target:
 					return denied
 				_cancel_raids(id)
+				_tell_parted(y, false)
 				_end_pair(y, Result.PEACE if phase >= Phase.READY else Result.NONE)
 			_:
 				return denied
@@ -544,25 +618,92 @@ func _trap_hit(uid: int, target: int) -> bool:
 	return (_trapped.get(uid, []) as Array).has(target)
 
 
-## Ловушка срывает налёт до рассвета (ADR-034, «Двор без хозяина»; разбор зарядов, #1516). Хозяин
-## ставит у копилки заряд и датчик «ЧУЖОЙ» (logic.md): луч поджигает фитиль, волна отбрасывает
-## налётчика. Раньше это ничего не давало: отброшенный возвращался и уносил рыбки, а заряд — 2,5
-## минуты работы — был потрачен зря. Теперь тот, кого волна накрыла у чужой копилки во время
-## налёта или сразу перед ним, до рассвета этот двор не тронет. Вражда от сорванного налёта не
-## начинается. Хозяину — запись в книге двора: кого спугнула ловушка, и строка при возвращении.
-func _spring(uid: int, y: Dictionary, target: int) -> void:
+## Ловушка срывает налёт до рассвета (ADR-034, «Ловушка»; разбор зарядов, #1516). Хозяин ставит у
+## копилки заряд и датчик «ЧУЖОЙ» (logic.md): луч поджигает фитиль, волна отбрасывает налётчика.
+## Раньше это ничего не давало: отброшенный возвращался и уносил рыбки, а заряд — 2,5 минуты
+## работы — был потрачен зря. Теперь тот, кого волна накрыла у копилки отсутствующего хозяина,
+## до рассвета этот двор не тронет (why — RAID: шёл налёт, WAVE: налёт ещё не начат). Вражда от
+## этого не начинается. Хозяину — запись в книге двора: кого спугнула ловушка, и строка при
+## возвращении. CAMP — свои постройки у чужой копилки (_camped): двор закрыт так же, хозяину
+## записи нет — ловушка не срабатывала.
+func _spring(uid: int, y: Dictionary, target: int, why: int = Trap.RAID) -> void:
 	_raiding.erase(uid)
 	var yards: Array = _trapped.get(uid, [])
 	if not yards.has(target):
 		yards.append(target)
 	_trapped[uid] = yards
-	var victim: Dictionary = _yards[target]
-	victim["trapped"] = String(y["nick"]).left(16)
-	victim["trap_day"] = Game.day_number
-	victim["trap_news"] = true
-	_notify(y["id"], Tr.word("Ловушка! Взрывная волна сорвала налёт. До рассвета этот двор для тебя закрыт."))
+	if why == Trap.CAMP:
+		_notify(y["id"], Tr.word("Свои постройки у чужой копилки мешают её защите. До рассвета этот двор для тебя закрыт."))
+	else:
+		var victim: Dictionary = _yards[target]
+		victim["trapped"] = String(y["nick"]).left(16)
+		victim["trap_day"] = Game.day_number
+		victim["trap_news"] = true
+		_notify(y["id"], Tr.word("Ловушка! Взрывная волна сорвала налёт. До рассвета этот двор для тебя закрыт.") if why == Trap.RAID
+				else Tr.word("Ловушка! Тебя накрыла взрывная волна у чужой копилки. До рассвета этот двор для тебя закрыт."))
 	_dirty = true
 	publish()
+
+
+## Ловушку не обойти (поправка к ловушке, #1516). Три простых обхода оставляли хозяина без рыбок с
+## потраченным зарядом: переждать — дать волне себя отбросить, выждать и начать налёт; потушить
+## фитиль хозяина лапой (это закрывает Dynamite.interact); на выделенном сервере — поставить рядом
+## свою постройку: у чужих построек взрыв запрещён (Blast.refusal_pack), и заряд не загорался.
+## Поэтому хост следит за каждым участником с включёнными налётами, пока он в мире:
+##  * волна накрыла его (остаток мягкой посадки вырос) ближе TRAP_REACH клеток к копилке
+##    отсутствующего хозяина — до рассвета двор закрыт, шёл налёт или нет;
+##  * на выделенном сервере у той же копилки стоят его постройки (_camped) — двор закрыт так же.
+## Друзей хозяйства (NetLapse.may_take) ловушка не касается: они у копилки свои.
+func _watch(delta: float) -> void:
+	if not Net.is_host() or _absent.is_empty() or _members.size() < 2 or not available():
+		_soft_seen.clear()   # следить не за кем: первая сверка после перерыва волной не считается
+		return
+	var camp: bool = false
+	if NetLapse.active():
+		_camp_t -= delta
+		if _camp_t <= 0.0:
+			_camp_t = CAMP_EVERY
+			camp = true
+	for hero in Game.players:
+		if not is_instance_valid(hero) or hero.dead or hero.server_ghost:
+			continue
+		var uid: int = WormPets.uid_of(hero)
+		var id: int = _members.get(uid, 0)
+		if id == 0 or _absent.has(id):
+			continue
+		var soft: float = _blast_left(hero)
+		var hit: bool = _soft_seen.has(uid) and soft > float(_soft_seen[uid]) + 0.01
+		_soft_seen[uid] = soft
+		var y: Dictionary = _yards[id]
+		if y["raid_mode"] != RaidMode.ON or (not hit and not camp):
+			continue
+		for target in _absent:
+			var owner: int = _members.find_key(target)
+			if _yards[target]["raid_mode"] != RaidMode.ON or _trap_hit(uid, target) or NetLapse.may_take(owner, uid):
+				continue
+			for bank in _raid_pails(owner):
+				if hero.global_position.distance_to(bank.global_position) > TRAP_REACH * World.TILE:
+					continue
+				if hit:
+					_spring(uid, y, target, Trap.RAID if _raiding.has(uid) else Trap.WAVE)
+					break
+				if _camped(uid, bank):
+					_spring(uid, y, target, Trap.CAMP)
+					break
+
+
+## Свои постройки у чужой копилки (выделенный сервер). Там взрыв не трогает клетки у чужих построек,
+## и сундук налётчика в запасе взрыва от заряда хозяина не давал фитилю загореться. Запас берём
+## по бомбе и добавляем радиус налёта: заряд стоит не дальше него от копилки.
+static func _camped(uid: int, bank: FishPail) -> bool:
+	if not NetLapse.active():
+		return false
+	var reach: int = Blast.keep_out(Balance.BOMB_RADIUS) + RAID_RANGE
+	for c in World.machines:
+		if absi(c.x - bank.cell.x) <= reach and absi(c.y - bank.cell.y) <= reach \
+				and NetLapse.builder_of(World.machines[c]) == uid:
+			return true
+	return false
 
 
 ## Ловушка сработала, пока хозяина не было: вернулся — строка в ленте, один раз (как _tell_raid).
@@ -640,6 +781,7 @@ static func _in_range(hero, bank: FishPail) -> bool:
 ## Схема у копилки действует как в остальном мире. Уход из радиуса
 ## (в том числе после толчка волной) прерывает попытку до перевода денег.
 func tick(delta: float) -> void:
+	_watch(delta)
 	if _raiding.is_empty():
 		return
 	for uid in _raiding.keys():
@@ -648,13 +790,6 @@ func tick(delta: float) -> void:
 		var h = job["hero"]
 		var bank = job["bank"]
 		var y: Dictionary = _yards[_members[uid]]
-		# Ловушка: пока шёл налёт, героя накрыла взрывная волна (Player.blast_shield заводит мягкую
-		# посадку заново — её время выросло). Толчок летящей птичке не достаётся, а налёт срывает.
-		if is_instance_valid(h) and _blast_left(h) > float(job.get("soft", 0.0)) + 0.01:
-			_spring(uid, y, target)
-			continue
-		if is_instance_valid(h):
-			job["soft"] = _blast_left(h)
 		if not is_instance_valid(h) or h.dead or h.server_ghost or not available() or not Game.is_night() \
 				or not is_instance_valid(bank) or bank.is_queued_for_deletion() or not _in_range(h, bank) \
 				or _members.get(bank.owner_uid) != target or not _can_raid(uid, y, target):
@@ -760,6 +895,7 @@ func dawn(day: int, skipped: bool = false) -> void:
 	_raided.clear()
 	_raiding.clear()
 	_trapped.clear()
+	_soft_seen.clear()
 	var complete: bool = not skipped and day == _day + 1 and available()
 	_day = day
 	# Обслуживание реальных построек идёт и между турнирами.
@@ -799,6 +935,7 @@ func dawn(day: int, skipped: bool = false) -> void:
 			continue
 		match int(y["phase"]):
 			Phase.SENT, Phase.OFFER:
+				_tell_unanswered(y)
 				_end_pair(y, Result.NONE)
 			Phase.READY:
 				y["phase"] = Phase.PLAY
@@ -959,6 +1096,8 @@ func view(hero) -> Dictionary:
 	var me: Dictionary = _yards[id].duplicate(true)
 	me.erase("raid_news")   # отметка хоста (_tell_raid): клиенту не нужна
 	me.erase("trap_news")
+	me.erase("peace_news")   # отметки хоста (_tell_peace)
+	me.erase("peace_left")
 	me["traded"] = _traded.has(uid)
 	me["invited"] = _invited.has(uid)
 	# Только в личной таблице. Ни ожидающая оплата, ни рейс в пути не меняют книгу двора.
@@ -1138,6 +1277,10 @@ static func _valid(y: Variant) -> bool:
 	# Ловушка (_spring): кого и когда спугнула — необязательные поля.
 	if not y.get("trapped", "") is String or y.get("trapped", "").length() > 16 or not y.get("trap_day", 0) is int \
 			or not y.get("trap_news", false) is bool:
+		return false
+	# Вражду закончил соперник, пока хозяина не было (_tell_parted): необязательные поля.
+	if not y.get("peace_news", "") is String or y.get("peace_news", "").length() > 16 \
+			or not y.get("peace_left", false) is bool:
 		return false
 	# Сосед вызывает сам (_bot_calls): необязательные поля, в старых файлах их нет.
 	var beat: Variant = y.get("beat", 0)

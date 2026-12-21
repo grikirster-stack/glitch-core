@@ -82,6 +82,8 @@ func run_host() -> void:
 	Game.fair.command(player, Fair.Act.PEACE, other)
 	ok("хост может предложить новую дуэль", Game.fair.command(player, Fair.Act.INVITE, other)["ok"])
 	await barrier("declined")
+	ok("гость отклонил вызов — хосту строка в ленте", await wait_until(func() -> bool:
+		return notes_with("Вызов отклонён · ") >= 1, 6.0), "строк %d" % notes_with("Вызов"))
 	ok("отказ не записывает мир или поражение", Game.fair.view(player)["phase"] == Fair.Phase.FREE
 			and Game.fair.view(player)["result"] == Fair.Result.NONE and Game.fair.view(guest)["flags"] == 1)
 	await _alarm_and_raid(guest, other)
@@ -456,6 +458,8 @@ func run_client(_i: int) -> void:
 
 	await barrier("read_score")
 	ok("гость получил приглашение в мирном режиме", await _seen("phase", Fair.Phase.OFFER))
+	ok("хост помирился посреди вражды — гостю строка в ленте, кто закончил вражду", await wait_until(func() -> bool:
+		return notes_with("Вражда окончена миром · ") >= 1, 8.0), "строк %d" % notes_with("Вражда окончена"))
 	InvOps.send(NetCodec.InvOp.FAIR, {"act": Fair.Act.PEACE, "target": 3})
 	ok("гость отказался без записи о вражде", await _seen("phase", Fair.Phase.FREE) and await _seen("result", Fair.Result.NONE))
 	await barrier("declined")

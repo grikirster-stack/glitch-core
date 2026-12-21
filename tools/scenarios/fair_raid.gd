@@ -10,6 +10,7 @@ const HIDDEN := Vector2i(-1, -1)
 const REST_TEXT := "Передышка после налёта: копилки под защитой до конца полной смены."
 const NEWS_FEUD := "Пока тебя не было — налёт · %s · из копилки унесено %d. Идёт вражда — выбери дело на завтра в журнале хозяйства."
 const NEWS_DONE := "Пока тебя не было — налёт · %s · из копилки унесено %d. Подробности — в журнале хозяйства."
+const NEWS_PEACE := "Вражда окончена миром · %s. Флажок никому."
 
 
 class Guest:
@@ -123,11 +124,17 @@ func _check_recovery(owner: Guest, third: Guest, id: int, bank: FishPail, dest: 
 			and not _raid(player, id) and Game.fair.view(player)["phase"] == Fair.Phase.PLAY)
 	ok("после мира третий двор тоже не может обойти передышку", Game.fair.command(player, Fair.Act.PEACE, id)["ok"]
 			and not _raid(third, id) and bank.fish == 6 and dest.fish == 1)
-	# Хозяин вернулся после мира: о налёте — строка в ленте, вражды уже нет.
+	# Хозяин вернулся после мира: о мире и о налёте — по строке в ленте, вражды уже нет.
 	var raider: String = String(player.nick).left(16)
+	ok("мир без хозяина: отметка в книге двора, клиенту её не шлём, хозяину пока ничего не сказано",
+			Game.fair._yards[id].get("peace_news") == raider and not Game.fair.view(owner).has("peace_news")
+			and not Game.fair.view(owner).has("peace_left") and owner.told.is_empty())
 	Game.fair.reconnect(owner)
 	ok("вернувшемуся — строка о налёте: кто и сколько унёс, подробности в журнале (вражда уже кончилась миром)",
-			owner.told.size() == 1 and Tr.shown(String(owner.told[0])) == Tr.s(NEWS_DONE) % [raider, 1],
+			owner.told.size() == 2 and Tr.shown(String(owner.told[0])) == Tr.s(NEWS_DONE) % [raider, 1],
+			Tr.shown(String(owner.told[0])) if not owner.told.is_empty() else "")
+	ok("следом — строка о мире: кто закончил вражду", owner.told.size() == 2
+			and Tr.shown(String(owner.told[1])) == Tr.s(NEWS_PEACE) % raider and not Game.fair._yards[id].has("peace_news"),
 			Tr.shown(String(owner.told.back())) if not owner.told.is_empty() else "")
 	Game.fair.disconnect_hero(owner)
 	_dawn(true)
@@ -142,7 +149,7 @@ func _check_recovery(owner: Guest, third: Guest, id: int, bank: FishPail, dest: 
 	Game.fair.reconnect(owner)
 	Game.fair.reconnect(owner)
 	ok("после нового налёта вернувшемуся — строка: кто, сколько и что идёт вражда; второй вход её не повторяет",
-			owner.told.size() == 2 and Tr.shown(String(owner.told[1])) == Tr.s(NEWS_FEUD) % [raider, 3]
+			owner.told.size() == 3 and Tr.shown(String(owner.told[2])) == Tr.s(NEWS_FEUD) % [raider, 3]
 			and Game.fair.view(owner)["phase"] == Fair.Phase.READY,
 			Tr.shown(String(owner.told.back())) if not owner.told.is_empty() else "")
 
