@@ -22737,6 +22737,14 @@ msgid "До обгона ещё рыбки: %s. При тех же зарпла�
 msgstr "Fish still needed to move up: %s. If wages and other scores stay the same."
 
 #: scripts/world/farm_board.gd
+msgid "Выше тебя никого нет. Рекорд двора — %d очк.: побей его или вызови соседа. За победу во вражде дают флажок."
+msgstr "No one is ranked above you. Your farm record is %d pts: beat it or challenge a neighbor. Winning a feud earns a flag."
+
+#: scripts/world/farm_board.gd
+msgid "Выше тебя никого нет. Вызови соседа: за победу во вражде дают флажок."
+msgstr "No one is ranked above you. Challenge a neighbor: winning a feud earns a flag."
+
+#: scripts/world/farm_board.gd
 msgid "До рекорда: %d очк."
 msgstr "%d pts to match your record."
 
@@ -22851,6 +22859,10 @@ msgstr "Top fair farms in other worlds:"
 #: scripts/world/farm_board.gd
 msgid "Место %d · %s"
 msgstr "Rank %d · %s"
+
+#: scripts/world/farm_board.gd
+msgid "%s · рекорд %d"
+msgstr "%s · best %d"
 
 #: scripts/world/farm_board.gd
 msgid "Место — по среднему за три смены. С каждого дела в зачёт идут до %d рыбок. После зарплат каждая из них даёт %d очка. Бонус выбранного дела: +%d за выручку от %d рыбок при положительном зачёте."
@@ -24606,6 +24618,14 @@ msgstr "Rematch! %s challenges you to a duel again. Reply in your farm journal b
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."
 msgstr "Fair · %d points this shift. See results and challenges in your farm journal."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · новый рекорд двора: %d очк. в среднем за три смены. Было %d."
+msgstr "Fair · new farm record: %d pts on average over three shifts. It was %d."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда началась · %s. Первый раунд — сегодняшняя смена: сравним очки на рассвете."
+msgstr "The feud has begun · %s. Today’s shift is round one: scores are compared at dawn."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."

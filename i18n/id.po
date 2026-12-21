@@ -22716,6 +22716,14 @@ msgid "До обгона ещё рыбки: %s. При тех же зарпла�
 msgstr "Ikan yang dibutuhkan untuk naik: %s. Jika upah dan skor tetangga tetap."
 
 #: scripts/world/farm_board.gd
+msgid "Выше тебя никого нет. Рекорд двора — %d очк.: побей его или вызови соседа. За победу во вражде дают флажок."
+msgstr "Tidak ada yang di atasmu. Rekor kebunmu %d poin: pecahkan atau tantang tetangga. Menang duel mendapat bendera."
+
+#: scripts/world/farm_board.gd
+msgid "Выше тебя никого нет. Вызови соседа: за победу во вражде дают флажок."
+msgstr "Tidak ada yang di atasmu. Tantang tetangga: menang duel mendapat bendera."
+
+#: scripts/world/farm_board.gd
 msgid "До рекорда: %d очк."
 msgstr "Kurang %d poin untuk menyamai rekor."
 
@@ -22830,6 +22838,10 @@ msgstr "Kebun pekan raya terbaik di dunia lain:"
 #: scripts/world/farm_board.gd
 msgid "Место %d · %s"
 msgstr "Peringkat %d · %s"
+
+#: scripts/world/farm_board.gd
+msgid "%s · рекорд %d"
+msgstr "%s · rekor %d"
 
 #: scripts/world/farm_board.gd
 msgid "Место — по среднему за три смены. С каждого дела в зачёт идут до %d рыбок. После зарплат каждая из них даёт %d очка. Бонус выбранного дела: +%d за выручку от %d рыбок при положительном зачёте."
@@ -24583,6 +24595,14 @@ msgstr "Tanding ulang! %s menantangmu berduel lagi. Jawab lewat jurnal kebun seb
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."
 msgstr "Bazar · %d poin giliran ini. Lihat hasil dan tantangan di jurnal kebun."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Ярмарка · новый рекорд двора: %d очк. в среднем за три смены. Было %d."
+msgstr "Bazar · rekor baru kebun: rata-rata %d poin dalam tiga giliran. Sebelumnya %d."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда началась · %s. Первый раунд — сегодняшняя смена: сравним очки на рассвете."
+msgstr "Duel dimulai · %s. Ronde pertama adalah giliran hari ini: poin dibandingkan saat fajar."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."

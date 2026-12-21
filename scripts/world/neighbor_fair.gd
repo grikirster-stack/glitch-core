@@ -712,6 +712,7 @@ func dawn(day: int, skipped: bool = false) -> void:
 	# Закрываемую смену всё равно считаем по вчерашней ставке.
 	_yards[MERCHANT]["next"] = 2 if sites.expects_mail(FOCUS_MIN) else 1
 	var finished := {}
+	var records := {}  # номер двора → прежний рекорд, если эта смена его побила
 	for y in _yards.values():
 		var present: bool = available()
 		if complete and present and y["ready"]:
@@ -719,6 +720,9 @@ func dawn(day: int, skipped: bool = false) -> void:
 			var scored: Dictionary = tally(y["cash"], y["focus"])
 			y["history"] = with_shift(y["history"], scored["score"])
 			y["last_focus"] = y["focus"] if int(scored["bonus"]) > 0 else 3
+			var was: int = _new_record(y)
+			if was > 0:
+				records[y["id"]] = was
 			# Смена налёта уже шла. Защищаем следующую полную; промотка её не закрывает.
 			if y.get("raid_rest", false) and day > int(y["raid_day"]) + 1:
 				y["raid_rest"] = false
@@ -729,6 +733,7 @@ func dawn(day: int, skipped: bool = false) -> void:
 		y["focus"] = y["next"]
 	# Результат сравнивается только после закрытия обеих книг.
 	var played := {}
+	var started := {}  # номер двора → соперник: вражда началась на этом рассвете
 	for id in _members.values():
 		var y: Dictionary = _yards[id]
 		var target: int = y["target"]
@@ -739,8 +744,10 @@ func dawn(day: int, skipped: bool = false) -> void:
 				_end_pair(y, Result.NONE)
 			Phase.READY:
 				y["phase"] = Phase.PLAY
+				started[id] = target
 				if target > MERCHANT:
 					_yards[target]["phase"] = Phase.PLAY
+					started[target] = id
 			Phase.PLAY:
 				if finished.has(id) and finished.has(target):
 					played[id] = true
@@ -748,12 +755,46 @@ func dawn(day: int, skipped: bool = false) -> void:
 					_round(y)
 	for id in _members.values():
 		var y: Dictionary = _yards[id]
-		if finished.has(id) and not played.has(id):
+		# Побит рекорд — строка о нём вместо обычной строки о смене: на рассвете и так много строк.
+		if records.has(id):
+			_notify(id, Tr.pack("Ярмарка · новый рекорд двора: %d очк. в среднем за три смены. Было %d.", [y["best"], records[id]]))
+		elif finished.has(id) and not played.has(id):
 			_notify(id, Tr.pack("Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства.", [y["history"].back()]))
+		# Вызов принят вчера, а налёт начинает вражду ночью: без этой строки о первом раунде
+		# говорил только журнал (зонд вражды в одиночной игре, #1516).
+		if started.has(id):
+			_notify(id, Tr.pack("Вражда началась · %s. Первый раунд — сегодняшняя смена: сравним очки на рассвете.",
+					[_rival_name(started[id])]))
 	_grow_rivals(finished)
 	_bot_calls(day, finished)
 	_dirty = true
 	publish()
+
+
+## Рекорд двора (ADR-034, «Рекорд двора»): лучший средний счёт игрока за полное окно смен — тот
+## же, что в таблице (rating). Раньше двор, обогнавший обоих выросших соседей, оставался первым
+## навсегда, и гнаться было не за кем (зонд вражды в одиночной игре, #1516). Одна смена рекорд не
+## ставит: всплеск в день возврата ракеты три ровные смены не обгоняет. Возвращает прежний рекорд,
+## если эта смена его побила; 0 — рекорд прежний или поставлен впервые (о первом не объявляем).
+## Поле книги двора «best» необязательное: старые файлы и старые клиенты его не знают.
+static func _new_record(y: Dictionary) -> int:
+	if int(y["id"]) <= MERCHANT or y["history"].size() < WINDOW:
+		return 0
+	var now: int = rating(y["history"])
+	var best: int = y.get("best", 0)
+	if now <= best:
+		return 0
+	y["best"] = now
+	return best
+
+
+## Имя соперника для строки в ленте: бот — по-своему на каждом языке, игрок — ником.
+func _rival_name(id: int) -> String:
+	if id == ANGLER:
+		return Tr.word("Снежок")
+	if id == MERCHANT:
+		return Tr.word("Ириска")
+	return String(_yards[id]["nick"]) if _yards.has(id) else ""
 
 
 ## Соперник растёт. Прогон ярмарки (#1516, декабрь 2026): Снежок держался на 15–18 очках за смену,
@@ -1038,6 +1079,10 @@ static func _valid(y: Variant) -> bool:
 	# Сосед вызывает сам (_bot_calls): необязательные поля, в старых файлах их нет.
 	var beat: Variant = y.get("beat", 0)
 	if not y.get("calm", 0) is int or not y.get("called", false) is bool or not beat is int or beat < 0 or beat > MERCHANT:
+		return false
+	# Рекорд двора (_new_record): необязательное поле, выше потолка смены не бывает.
+	var best: Variant = y.get("best", 0)
+	if not best is int or best < 0 or best > MAX_POINTS:
 		return false
 	var limits := {"last_focus": 3, "focus": 2, "next": 2, "phase": Phase.PLAY, "target": 0xffffffff,
 			"rounds": WINDOW, "wins": 2, "losses": 2, "result": Result.PEACE, "flags": 9999}
