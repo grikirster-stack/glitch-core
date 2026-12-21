@@ -2,6 +2,8 @@ extends ScenarioBase
 ## Разделы списка рецептов в окне «Рюкзак и крафт» (CraftCats). Владелец, декабрь 2026: «список
 ## крафта очень длинный, надо сделать категории, чтоб иметь быстрый доступ».
 ##  * каждый рецепт записан в раздел; у раздела — имя, пояснение и значок из него самого;
+##  * сундук показан и в «Хозяйстве» (CraftCats.ALSO): там он первой строкой, в «Основе» — тоже,
+##    в «Всё» — один раз; раздела ALSO не создаёт (значки встают по своим рецептам — порог ниже);
 ##  * рецептов мало — разделов нет, окно как было;
 ##  * рецептов больше CATS_FROM — над списком значки: «Всё» и разделы, где есть рецепты;
 ##    предметы попадают в руки по одному — разделы встают ровно на этом пороге;
@@ -58,6 +60,17 @@ func _tables() -> void:
 			stray.append(DB.item_name(out))
 		_per[CraftCats.of(out)] = int(_per.get(CraftCats.of(out), 0)) + 1
 	ok("каждый рецепт записан в раздел (CraftCats.OF)", stray.is_empty(), ", ".join(PackedStringArray(stray)))
+	# Рецепт, показанный ещё в одном разделе (CraftCats.ALSO), в том разделе тоже считается.
+	var also_bad: Array = []
+	for id in CraftCats.ALSO:
+		for c in CraftCats.ALSO[id]:
+			if int(c) == CraftCats.of(int(id)) or DB.find_recipe_for(int(id)).is_empty():
+				also_bad.append(DB.item_name(int(id)))
+			_per[int(c)] = int(_per.get(int(c), 0)) + 1
+	ok("сундук — своим разделом в «Основе», показан и в «Хозяйстве»; в ALSO нет своего раздела и вещей без рецепта",
+			CraftCats.of(IDs.I.CHEST) == CraftCats.BASE and CraftCats.in_cat(IDs.I.CHEST, CraftCats.FARM)
+			and CraftCats.in_cat(IDs.I.CHEST, CraftCats.BASE) and not CraftCats.in_cat(IDs.I.CHEST, CraftCats.BEAMS)
+			and also_bad.is_empty(), ", ".join(PackedStringArray(also_bad)))
 	var ghost: Array = []
 	for id in CraftCats.OF:
 		if DB.find_recipe_for(int(id)).is_empty():
@@ -151,11 +164,22 @@ func _on_desk() -> void:
 	var farm: Array = panel.listed()
 	var only: bool = true
 	for r in farm:
-		if CraftCats.of(int(r["out"])) != CraftCats.FARM:
+		if not CraftCats.in_cat(int(r["out"]), CraftCats.FARM):
 			only = false
 	ok("клик по значку «Хозяйство» — в списке только его рецепты, с начала", panel.cat == CraftCats.FARM and panel.scroll == 0
 			and only and farm.size() == int(_per[CraftCats.FARM]) and farm.size() < all.size()
 			and panel._max_scroll() == maxi(0, farm.size() - panel.recipe_rows()), "рецептов %d" % farm.size())
+	# Сундук: хозяйству без него некуда класть и неоткуда брать — в «Хозяйстве» он первой строкой.
+	var chest_rec: Dictionary = DB.find_recipe_for(IDs.I.CHEST)
+	var farm_at: int = farm.find(chest_rec)
+	panel.set_cat(CraftCats.BASE)
+	var in_base: bool = panel.listed().has(chest_rec)
+	panel.set_cat(CraftCats.ALL)
+	var once: int = panel.listed().count(chest_rec)
+	panel._click(panel._cat_rect(k).get_center(), false)
+	ok("сундук — первой строкой «Хозяйства», есть и в «Основе», в «Всё» — один раз", farm_at == 0 and in_base and once == 1
+			and panel.cat == CraftCats.FARM and panel.scroll == 0 and panel.listed() == farm,
+			"в «Хозяйстве» строкой %d, в «Основе» %s, в «Всё» %d раз" % [farm_at, str(in_base), once])
 	# Подсказка значка под мышью: имя и сколько рецептов; подпись у значков говорит то же.
 	panel.mouse_pos = panel._cat_rect(k).get_center()
 	var tip: Array = panel._tooltip_for(panel._hover_target())

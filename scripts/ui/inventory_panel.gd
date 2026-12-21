@@ -900,6 +900,12 @@ func _cats_sync() -> void:
 	for r in all:
 		var c: int = _cat_of(r)
 		_cat_n[c] = int(_cat_n.get(c, 0)) + 1
+	# Рецепт, показанный и в другом разделе (CraftCats.ALSO: сундук в «Хозяйстве»), считается и
+	# там — но раздела не создаёт: значок встаёт по своим рецептам раздела, как раньше.
+	for r in all:
+		for extra in _also_of(r):
+			if _cat_n.has(int(extra)):
+				_cat_n[int(extra)] = int(_cat_n[int(extra)]) + 1
 	_cats = []
 	if not shot and all.size() > CATS_FROM:
 		for c in CraftCats.COUNT:
@@ -919,7 +925,7 @@ func _cats_sync() -> void:
 	if cat != CraftCats.ALL:
 		_listed = []
 		for r in all:
-			if _cat_of(r) == cat:
+			if _cat_of(r) == cat or _also_of(r).has(cat):
 				_listed.append(r)
 	_cats_src = all
 	_cats_cat = cat
@@ -929,6 +935,11 @@ func _cats_sync() -> void:
 ## Раздел строки списка: у рецепта — по предмету, у строки каталога мастерской — свой.
 static func _cat_of(rec: Dictionary) -> int:
 	return int(rec["cat"]) if rec.has("cat") else CraftCats.of(int(rec["out"]))
+
+
+## Разделы, где строка показана ещё (CraftCats.ALSO): у рецепта и у строки каталога — по предмету.
+static func _also_of(rec: Dictionary) -> Array:
+	return CraftCats.also_of(int(rec["out"]))
 
 
 ## Есть ли над списком разделы: рецептов больше CATS_FROM, они хотя бы в двух разделах, и
