@@ -12300,6 +12300,10 @@ msgid "Соседу это не пригодится — лежит у его т
 msgstr "The neighbor has no use for this — it is by the neighbor's sign: %s."
 
 #: scripts/machines/keeper_post.gd
+msgid "%s пустил в дело твоё: %s. Спасибо за помощь!"
+msgstr "%s put your things to use: %s. Thanks for helping!"
+
+#: scripts/machines/keeper_post.gd
 msgid "Сундук соседа: положить можно, взять — только своё."
 msgstr "Neighbor's chest: you can put things in, and take only what is yours."
 
