@@ -101,7 +101,43 @@ func flat_cell() -> Vector2i:
 						ok_air = false
 			if ok_air and World.is_solid_cell(Vector2i(x, g)):
 				return Vector2i(x, g - 1)
+	return _make_flat()
+
+
+## Ровного места у лагеря нет — делаем его сами. На холмистом сиде 2718 такое место у лагеря одно, и
+## его занимал двор Снежка (mp_fair_server, mp_workers): flat_cell возвращал (−1, −1), и сценарий
+## падал на «ровная площадка есть» или ошибкой на World.machines[c]. Первый столбец в 40–120 клетках
+## от маяка, где рядом нет воды, лавы и построек: 11 столбцов на высоте его земли, небо над ними,
+## земля под ними. На сидах CI ровное место находится и так — сюда не доходит.
+func _make_flat() -> Vector2i:
+	var bx: int = World.beacon_cell.x
+	for dx in range(40, 120, 4):
+		for side in [1, -1]:
+			var x: int = bx + side * dx
+			if x < 16 or x > World.W - 16:
+				continue
+			var g: int = World.surface[x]
+			if g > World.SEA_LEVEL - 2 or not _clear_around(x, g):
+				continue
+			for cc in range(x - 3, x + 8):
+				for y in range(g - 10, g):
+					World.set_tile(cc, y, IDs.T.AIR)
+				for y in range(g, g + 4):
+					if not World.is_solid_cell(Vector2i(cc, y)):
+						World.set_tile(cc, y, IDs.T.DIRT)
+			return Vector2i(x, g - 1)
 	return Vector2i(-1, -1)
+
+
+## Вокруг будущей площадки нет воды, лавы и построек.
+func _clear_around(x: int, g: int) -> bool:
+	for cc in range(x - 8, x + 13):
+		for dy in range(-10, 5):
+			var c := Vector2i(cc, g + dy)
+			var t: int = World.get_tile(c.x, c.y)
+			if t == IDs.T.WATER or t == IDs.T.LAVA or World.machines.has(c):
+				return false
+	return true
 
 
 ## Точка «стоя на поверхности» в столбце x (или рядом), не в стене.
