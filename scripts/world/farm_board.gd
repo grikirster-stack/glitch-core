@@ -593,17 +593,28 @@ static func _fair_finances(me: Dictionary, focus: Array) -> Array:
 	return rows
 
 
-## Пример при тех же зачисленных выплатах, а не обещание выручки на завтра.
-static func _fair_focus_rows(me: Dictionary, opponent: Dictionary, names: Array) -> Array:
+## Проба при тех же местных доходах и зарплатах, но почта — только из рейса в пути.
+static func _fair_focus_rows(me: Dictionary, opponent: Dictionary, names: Array, pad: MailPad) -> Array:
 	var next: int = me["next"]
 	var rows: Array = [_info(Tr.s("Сегодня — %s. Завтра — %s.") % [names[me["focus"]], names[next]])]
 	var cash: Array = me["cash"]
-	var show_trial: bool = me["ready"] and (int(cash[0]) > 0 or int(cash[1]) > 0 or int(cash[2]) > 0)
+	var has_pad: bool = pad != null and pad.why != MailPad.Why.SPARE and pad.why != MailPad.Why.NOBODY
+	var arrival: Vector2i = me.get("mail_return", Vector2i.ZERO) if has_pad else Vector2i.ZERO
+	var trial_cash: Array = [cash[0], cash[1], arrival.y, cash[3]]
+	var show_trial: bool = me["ready"] and (
+			int(cash[0]) > 0 or int(cash[1]) > 0 or int(cash[2]) > 0 or arrival.x > 0)
 	var another_round: bool = me["phase"] == Fair.Phase.READY or (
 			me["phase"] == Fair.Phase.PLAY and int(me["rounds"]) + 1 < Fair.WINDOW)
 	var compare_rival: bool = show_trial and another_round and int(opponent.get("count", 0)) > 0
 	if show_trial:
-		rows.append(_info(Tr.s("Проба: если завтра повторить выручку и зарплаты.")))
+		rows.append(_info(Tr.s("Проба: тот же доход пруда и прилавка, те же зарплаты.")))
+		if arrival.x > 0:
+			rows.append(_info(Tr.s("Рейс на рассвете: %s; сейчас влезет %d.") % [FishPail.fishes(arrival.x), arrival.y]))
+			if arrival.y < arrival.x:
+				rows.append(_row(IDs.I.MAIL_PAD, Tr.s("Ракета"), Tr.s("Освободи почтовый ящик до рассвета."),
+						Mark.INFO, "", pad.cell))
+		elif has_pad or int(cash[2]) > 0:
+			rows.append(_info(Tr.s("Почта в пробе: нет подтверждённого рейса.")))
 	if compare_rival:
 		rows.append(_info(Tr.s("Для пробы берём прошлые очки и бонус соперника.")))
 	var outcomes := [Tr.s("Поражение"), Tr.s("Ничья"), Tr.s("Победа")]
@@ -612,7 +623,7 @@ static func _fair_focus_rows(me: Dictionary, opponent: Dictionary, names: Array)
 		var selected: bool = lane == next
 		var detail: String = Tr.s("Выбрано на завтра") if selected else Tr.s("Выбрать на завтра")
 		if show_trial:
-			var tally: Dictionary = Fair.tally(cash, lane)
+			var tally: Dictionary = Fair.tally(trial_cash, lane)
 			var score: int = tally["score"]
 			var bonus: int = tally["bonus"]
 			detail = "%s · %s" % [detail, Tr.s("%d очк. · бонус +%d") % [score, bonus]]
@@ -735,7 +746,7 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 	elif int(me["result"]) != Fair.Result.NONE:
 		var results := ["", Tr.s("Победа"), Tr.s("Поражение"), Tr.s("Ничья"), Tr.s("Мир")]
 		rows.append(_info(Tr.s("%s · победы %d–%d") % [results[me["result"]], me["wins"], me["losses"]]))
-	rows.append_array(_fair_focus_rows(me, opponent, focus))
+	rows.append_array(_fair_focus_rows(me, opponent, focus, pad))
 	if int(me["focus"]) == 0 and int(cash[0]) < Fair.INCOME_CAP \
 			and (round_hint.is_empty() or int(opponent.get("count", 0)) == 0):
 		rows.append(_rivalry_route(places))

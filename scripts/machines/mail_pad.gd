@@ -384,6 +384,8 @@ func _to_pail(st: Dictionary) -> void:
 	if held > 0:
 		st["till"] = held - FishPail.bank(FishPail.zone_of(cell, owner_uid), owner_uid, held, true)
 	Mail.settle_till(owner_uid, st)
+	if bool(st["away"]) and int(st["till"]) < held:
+		Game.fair.mail_view_changed(owner_uid)
 
 
 # ------------------------------------------------------------------ ИГРОК
@@ -407,6 +409,8 @@ func interact(p) -> void:
 		st["till"] = 0
 		Mail.settle_till(owner_uid, st)
 		till = int(st["till"])
+		if bool(st["away"]):
+			Game.fair.mail_view_changed(owner_uid)
 		_sound("coin", -8.0, 1.1)
 		p.tell(Tr.pack("Из почтового ящика — в кошелёк: %s.", [FishPail.fishes_word(n)]), Color(0.75, 1.0, 0.7))
 		queue_redraw()

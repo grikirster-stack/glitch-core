@@ -220,8 +220,9 @@ func record(uid: int, lane: String, amount: int) -> void:
 	_dirty = true
 
 
-## Если полный ящик не принял ничего, record не вызовется, но подсказку надо обновить.
-func mail_waiting_changed(uid: int) -> void:
+## Старт, возврат и изменение места в ящике могут изменить совет без новых очков.
+## Размер и формат FAIR не фиксированы: личный снимок — прежний словарь, поле необязательное.
+func mail_view_changed(uid: int) -> void:
 	if Net.is_host() and _members.has(uid):
 		_dirty = true
 
@@ -806,11 +807,14 @@ func view(hero) -> Dictionary:
 	var me: Dictionary = _yards[id].duplicate(true)
 	me["traded"] = _traded.has(uid)
 	me["invited"] = _invited.has(uid)
-	# Только в личной таблице, только оплата уже вернувшихся рейсов. Не меняет книгу двора.
+	# Только в личной таблице. Ни ожидающая оплата, ни рейс в пути не меняют книгу двора.
 	var mail: Dictionary = Game.farm.get(uid, {}).get("mail", {})
 	var waiting: int = clampi(int(mail.get("waiting", 0)), 0, INCOME_CAP)
 	if waiting > 0:
 		me["mail_waiting"] = waiting
+	var arrival: Vector2i = Mail.scheduled_return(mail, Game.day_number)
+	if arrival.x > 0:
+		me["mail_return"] = arrival
 	var rows: Array = []
 	var has_room: bool = Net.is_host() and me["raid_mode"] == RaidMode.ON and _nearest(uid, hero, true) != null
 	for y in _yards.values():
@@ -1005,6 +1009,11 @@ func apply_view(data: Dictionary) -> void:
 	var waiting: Variant = data.get("mail_waiting", 0)
 	if not waiting is int or waiting < 0 or waiting > INCOME_CAP:
 		return
+	if data.has("mail_return"):
+		var arrival: Variant = data["mail_return"]
+		if not arrival is Vector2i or arrival.x < 1 or arrival.x > 999 \
+				or arrival.y < 0 or arrival.y > mini(arrival.x, Balance.MAIL_TILL):
+			return
 	for row in data["rows"]:
 		if not row is Dictionary or not row.get("id") is int or not row.get("nick") is String \
 				or not row.get("last_focus") is int or row["last_focus"] < 0 or row["last_focus"] > 3 \

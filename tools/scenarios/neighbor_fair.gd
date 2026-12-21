@@ -722,7 +722,7 @@ func _focus_choice(journal: JournalPanel, uid: int) -> void:
 	var missing: PackedStringArray = _phone_actions(journal, Fair.Act.FOCUS, 0)
 	missing.append_array(_phone_actions(journal, Fair.Act.FOCUS, 2))
 	missing.append_array(_phone_hints(journal, func() -> Array:
-		return [Tr.s("Проба: если завтра повторить выручку и зарплаты."),
+		return [Tr.s("Проба: тот же доход пруда и прилавка, те же зарплаты."),
 				Tr.s("Для пробы берём прошлые очки и бонус соперника.")]))
 	ok("обе кнопки и условия пробы видны целиком на телефоне при 150 % на шести языках",
 			missing.is_empty(), ", ".join(missing))
@@ -747,13 +747,13 @@ func _focus_choice(journal: JournalPanel, uid: int) -> void:
 	ok("рассвет закрыл прилавок вничью и включил пруд без старой выручки", result["focus"] == 0
 			and result["last_focus"] == 1 and result["history"].back() == 24 and result["rounds"] == 2
 			and result["wins"] == 0 and result["losses"] == 0 and result["cash"] == [0, 0, 0, 0]
-			and not _board_has("Проба: если завтра повторить"))
+			and not _board_has("Проба: тот же доход пруда"))
 	Game.fair.record(uid, "fish", 4)
 	Game.fair.record(uid, "stall", 3)
 	Game.fair.record(uid, "pay", 1)
 	Game.fair.record(NetCodec.FAIR_FISHER_UID, "stall", 6)
 	ok("перед последним раундом проба не сулит ещё один раунд с тем же соперником",
-			_board_has("Проба: если завтра повторить") and not _board_has("Для пробы берём прошлые очки"))
+			_board_has("Проба: тот же доход пруда") and not _board_has("Для пробы берём прошлые очки"))
 	_fair_dawn()
 	result = Game.fair.view(player)
 	ok("та же выручка с бонусом пруда принесла флажок при 24–24", result["history"].back() == 24
@@ -761,6 +761,119 @@ func _focus_choice(journal: JournalPanel, uid: int) -> void:
 	saved["day"] = Game.day_number
 	Game.fair.restore(saved)
 	journal.close()
+
+
+func _focus_mail_choice(journal: JournalPanel, uid: int) -> void:
+	var saved: Dictionary = Game.fair.save_state()
+	var saved_farm: Dictionary = Farm.state(uid).duplicate(true)
+	var fixture: Dictionary = saved.duplicate(true)
+	for yard in fixture["yards"]:
+		if int(yard["id"]) == Fair.ANGLER:
+			yard.merge({"focus": 0, "last_focus": 0, "history": [24], "ready": true, "cash": [6, 0, 0, 0]}, true)
+		elif int(yard["id"]) == int(fixture["members"][uid]):
+			yard.merge({"focus": 1, "next": 1, "ready": true, "cash": [0, 4, 6, 1],
+					"phase": Fair.Phase.PLAY, "target": Fair.ANGLER, "rounds": 0,
+					"wins": 0, "losses": 0, "result": Fair.Result.NONE}, true)
+	var cell: Vector2i = World.beacon_cell + Vector2i(14, -2)
+	var pad: MailPad = put_machine("Mail", cell, 0) as MailPad
+	var box: Chest = put_machine("Chest", cell + Vector2i.RIGHT, 0) as Chest
+	if pad == null or box == null:
+		remove_machine(cell)
+		remove_machine(cell + Vector2i.RIGHT)
+		return
+	Game.fair.restore(fixture)
+	Game.farm[uid] = Farm.fresh()
+	var old_time: float = Game.time_of_day
+	Game.time_of_day = 0.35
+	pad.stamp(player)
+	pad._refresh()
+	var post: Dictionary = Mail.state(uid)
+	post["orders"] = [[Biomes.SNOW, IDs.I.LOG, 3, 3]]
+	box.receive_item(IDs.I.LOG, 3)
+	box.receive_item(IDs.I.COAL, Balance.MAIL_FUEL)
+	pad._refresh()
+	ok("сегодняшняя почта и готовый груз на земле не приносят очков на завтра",
+			_action_text(Fair.Act.FOCUS, 2) == "Выбрать на завтра · 9 очк. · бонус +0 · Поражение"
+			and _board_has("Прогноз: 33 очк.") and not Game.fair.view(player).has("mail_return"))
+	# Запускаем готовый груз тем же кодом площадки, что и на рассвете.
+	post["day"] = Game.day_number - 1
+	pad._refresh()
+	var due_tip: String = "Рейс на рассвете: 3 рыбки; сейчас влезет 3."
+	var clear_tip: String = "Освободи почтовый ящик до рассвета."
+	var in_flight: Dictionary = Game.fair.view(player)
+	ok("только после старта почта даёт пробную победу 24–24 без новых очков сегодня",
+			pad.away and int(post["due"]) == 3 and in_flight.get("mail_return") == Vector2i(3, 3)
+			and _action_text(Fair.Act.FOCUS, 2) == "Выбрать на завтра · 24 очк. · бонус +6 · Победа"
+			and _board_has(due_tip) and in_flight["cash"] == [0, 4, 6, 1])
+	_check_mail_views(in_flight)
+	post["till"] = Balance.MAIL_TILL - 2
+	ok("два места в ящике не дают почте бонус за три рыбки",
+			_board_has("Рейс на рассвете: 3 рыбки; сейчас влезет 2.")
+			and _action_text(Fair.Act.FOCUS, 2) == "Выбрать на завтра · 15 очк. · бонус +0 · Поражение")
+	post["till"] = Balance.MAIL_TILL
+	post["barter_waiting"] = 2
+	var old_help: bool = Game.help_hidden
+	Game.help_hidden = true
+	ok("у полного ящика проба даёт ноль за рейс и ведёт к площадке",
+			_board_has("Рейс на рассвете: 3 рыбки; сейчас влезет 0.")
+			and _action_text(Fair.Act.FOCUS, 2) == "Выбрать на завтра · 9 очк. · бонус +0 · Поражение"
+			and _tap_fair_route(journal, clear_tip, cell))
+	Game.help_hidden = old_help
+	var missing: PackedStringArray = _phone_hints(journal, func() -> Array:
+		return [Tr.s("Рейс на рассвете: %s; сейчас влезет %d.") % [FishPail.fishes(3), 0],
+				Tr.s("Освободи почтовый ящик до рассвета.")], true)
+	ok("рейс и кнопка к ящику видны на телефоне при 150 % на шести языках", missing.is_empty(), ", ".join(missing))
+	pad.interact(player)
+	ok("опорожнение ящика возвращает пробный бонус, доплата не стала очками",
+			int(post["till"]) == 2 and Game.fair.view(player).get("mail_return") == Vector2i(3, 3)
+			and Game.fair.view(player)["cash"] == in_flight["cash"] and _board_has(due_tip) and not _board_has(clear_tip))
+	var option: Rect2 = _focus_button(journal, 2)
+	if option.has_area():
+		_tap(option.get_center())
+	ok("выбор почты не забирает плату из рейса раньше срока", Game.fair.view(player)["next"] == 2
+			and Game.fair.view(player)["cash"] == in_flight["cash"])
+	_fair_dawn()
+	ok("прошедший срок рейса не переносит его ещё на один рассвет",
+			not Game.fair.view(player).has("mail_return") and Game.fair.view(player)["cash"] == [0, 0, 0, 0])
+	pad._refresh()
+	pad._refresh()
+	Game.fair.record(uid, "stall", 4)
+	Game.fair.record(uid, "pay", 1)
+	var actual: Dictionary = Game.fair.view(player)
+	ok("на рассвете реальный платёж записан один раз и пробные 24 очка повторились",
+			not pad.away and actual["focus"] == 2 and actual["cash"] == [0, 4, 3, 1]
+			and Fair.tally(actual["cash"], actual["focus"])["score"] == 24 and not actual.has("mail_return"))
+	Game.fair.record(NetCodec.FAIR_FISHER_UID, "fish", 6)
+	_fair_dawn()
+	actual = Game.fair.view(player)
+	ok("реальная почта выиграла равный раунд против пруда, как и обещала проба",
+			actual["rounds"] == 2 and actual["wins"] == 2 and actual["result"] == Fair.Result.WON
+			and actual["history"].back() == 24 and actual["last_focus"] == 2)
+	saved["day"] = Game.day_number
+	Game.fair.restore(saved)
+	Game.farm[uid] = saved_farm
+	Game.time_of_day = old_time
+	remove_machine(cell)
+	remove_machine(cell + Vector2i.RIGHT)
+	journal.close()
+
+
+func _check_mail_views(in_flight: Dictionary) -> void:
+	var receiver := Fair.new()
+	var decoded: Dictionary = NetCodec.decode_fair(NetCodec.encode_fair(in_flight))
+	receiver.apply_view(decoded)
+	ok("снимок ярмарки сохраняет две суммы рейса", receiver._remote.get("mail_return") == Vector2i(3, 3))
+	var legacy: Dictionary = in_flight.duplicate(true)
+	legacy.erase("mail_return")
+	receiver.apply_view(legacy)
+	ok("старый снимок без рейса принимается и сбрасывает прошлый прогноз", receiver._remote == legacy)
+	var ignored: bool = true
+	for wrong in [5, Vector2i(3, 4), Vector2i(3, -1), Vector2i(1000, 0)]:
+		var malformed: Dictionary = in_flight.duplicate(true)
+		malformed["mail_return"] = wrong
+		receiver.apply_view(malformed)
+		ignored = ignored and receiver._remote == legacy
+	ok("несуществующий рейс из битого снимка не показывается", ignored)
 
 
 func _focus_button(journal: JournalPanel, lane: int) -> Rect2:
@@ -965,7 +1078,7 @@ func run() -> void:
 	var mail_button: Rect2 = _focus_button(journal, 2)
 	ok("в разминке оба дела доступны сразу, выбранный пруд не кнопка, пробы ещё нет",
 			stall_button.size.y >= 44 and mail_button.size.y >= 44 and _action_text(Fair.Act.FOCUS, 0) == ""
-			and not _board_has("Проба: если завтра повторить"))
+			and not _board_has("Проба: тот же доход пруда"))
 	if mail_button.has_area():
 		_tap(mail_button.get_center(), true)
 	ok("смахивание по кнопке почты не меняет завтрашнее дело", Game.fair.view(player)["next"] == 0)
@@ -1051,6 +1164,7 @@ func run() -> void:
 	_round_routes(journal, uid)
 	_deciding_round(journal, uid)
 	_focus_choice(journal, uid)
+	_focus_mail_choice(journal, uid)
 	var corrupt := Fair.new()
 	corrupt.restore({"yards": [1, 2, 3], "day": Game.day_number, "stock": 1.0, "apples": 0, "shipment": 0})
 	ok("испорченные данные не зачисляют игрока", corrupt.view(player).is_empty())
