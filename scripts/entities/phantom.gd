@@ -194,6 +194,10 @@ var _chase_spot: Vector2 = Vector2.ZERO
 var _chase_noted: bool = false
 ## Клетка, из которой пеший отход только что вышел. Штраф против дёрганья.
 var _flee_left: Vector2i = Vector2i(-9999, -9999)
+## Куда бежит тень с рыбками (_decide_thief): −1 влево, 1 вправо, 0 — ещё не бежала.
+var _thief_dir: int = 0
+## Герой ближе стольких px к тени-воровке по горизонтали — «над ней»: она не разворачивается.
+const THIEF_COMMIT: float = 48.0
 ## Дочерний узел обводки отхода (#236). null — обводки нет.
 var _outline: Node2D = null
 var _outline_col: Color = Color(0, 0, 0, 0)
@@ -760,12 +764,24 @@ func _decide(dt: float, dist: float, light: float) -> void:
 ## Тень с рыбками из копилки (docs/workers.md § 8) — воришка: на героя не охотится, а убегает
 ## от него, если он ближе SHADE_LOOT_SHY px, и бродит неподалёку, пока он дальше. Бежит медленнее
 ## котика (_move_speed): догнать и прогнать импульсом можно.
+##
+## Птичка над тенью почти там же по X, и раньше тень разворачивалась при каждом её сдвиге — металась
+## туда-сюда раз в секунду, и капля плюха, которая летит треть секунды, падала мимо (замер
+## splash_chase, #1516). Теперь, пока герой ближе THIEF_COMMIT px по горизонтали, тень бежит туда, куда
+## уже бежала. Обогнал её дальше — разворачивается; в тупике _flee_step сам поворачивает назад.
 func _decide_thief(dist: float) -> void:
 	if dist < Balance.SHADE_LOOT_SHY:
+		var from: Vector2 = player.global_position
+		var dx: float = global_position.x - from.x
+		if state == St.FLEE and _thief_dir != 0 and absf(dx) < THIEF_COMMIT:
+			from.x = global_position.x - float(_thief_dir) * THIEF_COMMIT
+		elif absf(dx) >= 1.0:
+			_thief_dir = signi(int(signf(dx)))
 		state = St.FLEE
-		_flee_from = player.global_position
+		_flee_from = from
 	else:
 		state = St.ROAM
+		_thief_dir = 0
 
 
 ## Охота эха: обзор, шум, память о недавней погоне.
