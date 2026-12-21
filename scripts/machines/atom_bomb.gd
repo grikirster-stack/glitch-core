@@ -30,7 +30,7 @@ func atomic() -> bool:
 func lit_note() -> String:
 	if radius() == Balance.BOMB_WIDE_RADIUS:
 		return Tr.pack("Осторожно: волна до %d клеток. Взрыв через %d с.", [radius() * 2 + 1, int(fuse_time())])
-	return Tr.pack("Фитиль горит! Беги подальше: взрыв через %d с.", [int(fuse_time())])
+	return Tr.pack("Фитиль горит! Смотри издали: взрыв через %d с.", [int(fuse_time())])
 
 
 func snuff() -> void:

@@ -1043,6 +1043,8 @@ static func on_fx(at: Vector2, arg: int, scenery: Dictionary = {}, rocks: Packed
 		for delay in SKY_DELAYS:
 			World.get_tree().create_timer(delay).timeout.connect(_cut_sky_here.bind(cell, r))
 	var hero: Player = Game.player as Player
+	if hero != null and is_instance_valid(hero) and atomic:
+		hero.blast_glance(at)   # камера показывает взрыв, даже если волна героя унесла
 	if hero != null and is_instance_valid(hero) and _wave_hits(hero.global_position - at, r):
 		hero.blast_toss(at, toss_reach(r), Balance.BOMB_TOSS if atomic else Balance.DYNAMITE_TOSS)
 

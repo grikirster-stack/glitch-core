@@ -424,11 +424,28 @@ func _bomb() -> void:
 	# Та же площадка заново, герой — в трёх клетках от бомбы.
 	var hp0: float = player.hp
 	var tosses0: int = player.blast_tosses
+	var glances0: int = player.blast_glances
 	var second: Dictionary = await _bomb_once(c, true)
-	await wait(2.5)
+	# Через секунду трясучка от толчка уже прошла: смещение камеры — это взгляд на взрыв.
+	await wait(1.0)
+	var look: Vector2 = player.camera.offset if player.camera != null else Vector2.ZERO
+	var to_blast: Vector2 = (World.cell_to_world(c) as Vector2) - player.global_position
+	var looked: bool = player.blast_glances == glances0 + 1 and look.length() > 1.0 and look.dot(to_blast) > 0.0
+	await wait(1.5)
 	ok("героя в трёх клетках от бомбы подбросило — здоровье прежнее",
 			bool(second["boom"]) and player.blast_tosses == tosses0 + 1 and player.hp == hp0 and not player.dead,
 			"здоровье %.0f → %.0f, падал %.1f клеток" % [hp0, player.hp, player.last_fall_tiles])
+	await wait(1.8)
+	ok("камера на три секунды показала атомный взрыв и вернулась к герою", looked and player.camera != null
+			and player.camera.offset == Vector2.ZERO, "смещение через секунду %s, к взрыву %s" % [str(look), str(to_blast)])
+	# Камера стоит на месте, когда игрок просил меньше мерцания, и когда взрыв слишком далеко.
+	var calm0: bool = GlitchFx.calm
+	var glances1: int = player.blast_glances
+	GlitchFx.calm = true
+	player.blast_glance(player.global_position + Vector2(64.0, 0.0))
+	GlitchFx.calm = calm0
+	player.blast_glance(player.global_position + Vector2(100000.0, 0.0))
+	ok("в режиме «Меньше глитча и мерцания» и на далёкий взрыв камера не смотрит", player.blast_glances == glances1)
 	# Стекло для копки берём там, где его оставил взрыв. Лаву рядом убираем: проверка про стекло.
 	var glass := Vector2i(-1, -1)
 	for cell: Vector2i in second["area"]:
