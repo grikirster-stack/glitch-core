@@ -18756,8 +18756,8 @@ msgid "ЯЩИК ЗАКАЗА"
 msgstr "ORDER BOX"
 
 #: scripts/ui/inventory_panel.gd
-msgid "ЯЩИК ЗАПРОСА"
-msgstr "REQUEST BOX"
+msgid "ЯЩИК ЧЕРВЯ"
+msgstr "WORM BOX"
 
 #: scripts/ui/inventory_panel.gd
 #: scripts/ui/touch_controls.gd
@@ -23035,6 +23035,14 @@ msgid "Ты позади. Сдаться или выйти из ярмарки �
 msgstr "You are behind. Giving up or leaving the fair hands the flag to your rival. You can still catch up."
 
 #: scripts/world/farm_board.gd
+msgid "%s намного слабее. Такая вражда — тренировка: флажка за неё нет."
+msgstr "%s is much weaker. Such a feud is just practice: there is no flag for it."
+
+#: scripts/world/farm_board.gd
+msgid "Это тренировка: соперник намного слабее, флажка за неё нет."
+msgstr "This is practice: your rival is much weaker, so there is no flag for it."
+
+#: scripts/world/farm_board.gd
 msgid "Попробуй пруд побольше: вместимость вырастет сразу, а запас рыбок — через несколько смен."
 msgstr "Try a bigger pond: it can hold more fish right away, but the stock takes a few shifts to grow."
 
@@ -24256,6 +24264,10 @@ msgid "Твоя посылка уже на месте — прилетай по�
 msgstr "Your parcel is already in place — fly over and see!"
 
 #: scripts/world/mail.gd
+msgid "Зелье попробовали всем двором: котята до рассвета играли в превращения. Спасибо!"
+msgstr "Everyone tried your potion: the kittens played at transformations until dawn. Thank you!"
+
+#: scripts/world/mail.gd
 msgid "Теперь видно лаву из окна и не жарко."
 msgstr "Now we can see the lava from the window, and it's not hot."
 
@@ -24716,6 +24728,14 @@ msgstr "You won the feud · %s has left the fair. The flag is yours."
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда выиграна · %s сдаётся. Флажок — тебе."
 msgstr "You won the feud · %s gives up. The flag is yours."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Тренировка выиграна: очки %d–%d, победы %d–%d. Флажка нет: соперник намного слабее."
+msgstr "You won the practice: points %d–%d, wins %d–%d. No flag: your rival is much weaker."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Тренировка проиграна: очки %d–%d, победы %d–%d. Флажок никому."
+msgstr "You lost the practice: points %d–%d, wins %d–%d. No one gets the flag."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."

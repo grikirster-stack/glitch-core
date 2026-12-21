@@ -109,7 +109,7 @@
 | номер мира | world number | число, по которому строится мир; в строке списка — «мир № 4242» — «world #4242». Слова «сид» игрок не видит: оно осталось в коде и журналах |
 | хотбар | hotbar | |
 | рюкзак | backpack | |
-| окно «Рюкзак и крафт» | BACKPACK AND CRAFTING | шапки — заглавными, как по-русски: CHEST, NO CHEST OPEN, STASH “…”, RECIPES, WORKSHOP (каталог мастерской), YOU, REQUEST BOX, ORDER BOX; кнопки — «Забрать всё» — Take all, «Сложить всё» — Put all, на телефоне «Забрать» — Take, «Сложить» — Put, «переложить» — move, «осмотр» — inspect, «закрыть» — close, «Сделать меткой базы» — Make base marker; «Скрафчено: …» — «Made: …». Подпись кнопки не длиннее русской: окно тесное |
+| окно «Рюкзак и крафт» | BACKPACK AND CRAFTING | шапки — заглавными, как по-русски: CHEST, NO CHEST OPEN, STASH “…”, RECIPES, WORKSHOP (каталог мастерской), YOU, WORM BOX, ORDER BOX; кнопки — «Забрать всё» — Take all, «Сложить всё» — Put all, на телефоне «Забрать» — Take, «Сложить» — Put, «переложить» — move, «осмотр» — inspect, «закрыть» — close, «Сделать меткой базы» — Make base marker; «Скрафчено: …» — «Made: …». Подпись кнопки не длиннее русской: окно тесное |
 | ЛКМ, ПКМ, наведи, тап | Click, Right click, hover, tap | строки управления окна: «ЛКМ — взять/положить» — «Click — take/put», «Shift+ЛКМ» — «Shift+click», «колесо мыши — листать» — «mouse wheel — scroll» |
 | метка базы, тайник руины, станок | base marker, ruin stash, workbench | «Это метка базы» — «It's the base marker» |
 | разделы рецептов | All, Basics, Beams, Logic, Farm, Worm, Resort, Raw | Всё, Основа, Лучи, Логика, Хозяйство, Червь, Курорт, Сырьё (только в мастерской) |

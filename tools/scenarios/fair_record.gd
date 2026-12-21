@@ -19,7 +19,7 @@ const LEAD_NEW_BOARD: String = "Выше тебя никого нет. Вызо�
 const RECORD_ROW: String = "%s · рекорд %d"
 ## Выручка смены по очкам: удочка, прилавок, почта, зарплаты. Очки — как в журнале (Fair.points):
 ## 15 — четыре рыбки с пруда и зарплата, 30 — шесть с пруда и три с прилавка, 45 — все три дела.
-const PAY: Dictionary = {0: [0, 0, 0, 0], 15: [4, 0, 0, 1], 18: [5, 0, 0, 1], 30: [6, 3, 0, 1], 45: [6, 6, 3, 2]}
+const PAY: Dictionary = {0: [0, 0, 0, 0], 15: [4, 0, 0, 1], 18: [5, 0, 0, 1], 24: [6, 0, 0, 0], 30: [6, 3, 0, 1], 45: [6, 6, 3, 2]}
 
 var _uid: int = 0
 var _own: int = 0
@@ -76,27 +76,29 @@ func run() -> void:
 	_shift(0, 0)
 	ok("без очков строки лидера нет", not _board_has("Выше тебя никого нет"))
 
-	_fixture([30, 30], [18, 18])
-	_shift(30, 18)
+	# Снежок с 24 очками — соперник двору с 30: с лучшей сменой меньше трёх четвертей счёта героя
+	# вражда была бы тренировкой без флажка (NeighborFair.drill_with, сценарий fair_drill).
+	_fixture([30, 30], [24, 24])
+	_shift(30, 24)
 	ok("вызвал Снежка — строки лидера нет", Game.fair.command(player, Fair.Act.INVITE, Fair.ANGLER)["ok"]
 			and not _board_has("Выше тебя никого нет"))
 	ok("отменил — вызвать сегодня больше нельзя, строки нет", Game.fair.command(player, Fair.Act.PEACE, Fair.ANGLER)["ok"]
 			and not _board_has("Выше тебя никого нет"))
-	_shift(30, 18)
+	_shift(30, 24)
 	ok("на рассвете строка лидера вернулась", _board_has(LEAD_BOARD % 30))
 
 	ok("вызвал и подтвердил: вражда с рассвета", Game.fair.command(player, Fair.Act.INVITE, Fair.ANGLER)["ok"]
 			and Game.fair.command(player, Fair.Act.ACCEPT, Fair.ANGLER)["ok"] and _phase() == Fair.Phase.READY)
 	UI.hud.clear_notes()
-	_shift(30, 18)
+	_shift(30, 24)
 	ok("рассвет после согласия — «Вражда началась · Снежок…»", _phase() == Fair.Phase.PLAY
 			and note_has(START_FEED % "Снежок"), " | ".join(note_texts()))
 	UI.hud.clear_notes()
-	_shift(30, 18)
-	ok("в раунде строка не повторяется", not note_has("Вражда началась") and note_has("Вражда · очки 30–18"),
+	_shift(30, 24)
+	ok("в раунде строка не повторяется", not note_has("Вражда началась") and note_has("Вражда · очки 30–24"),
 			" | ".join(note_texts()))
 	UI.hud.clear_notes()
-	_shift(45, 18)
+	_shift(45, 24)
 	ok("вражда выиграна; рекорд побит в раунде — строка о нём рядом с итогом вражды", int(Game.fair.view(player)["flags"]) == 1
 			and _best() == 35 and note_has(RECORD_FEED % [35, 30]) and note_has("Вражда выиграна!"), " | ".join(note_texts()))
 

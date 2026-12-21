@@ -18756,8 +18756,8 @@ msgid "ЯЩИК ЗАКАЗА"
 msgstr "CAIXA DE PEDIDOS"
 
 #: scripts/ui/inventory_panel.gd
-msgid "ЯЩИК ЗАПРОСА"
-msgstr "CAIXA DE ENCOMENDAS"
+msgid "ЯЩИК ЧЕРВЯ"
+msgstr "CAIXA DA MINHOCA"
 
 #: scripts/ui/inventory_panel.gd
 #: scripts/ui/touch_controls.gd
@@ -23035,6 +23035,14 @@ msgid "Ты позади. Сдаться или выйти из ярмарки �
 msgstr "Você está atrás. Desistir ou sair da feira dá a bandeira ao rival. Ainda dá para virar."
 
 #: scripts/world/farm_board.gd
+msgid "%s намного слабее. Такая вражда — тренировка: флажка за неё нет."
+msgstr "%s está muito atrás. Um duelo assim é só treino: não vale bandeira."
+
+#: scripts/world/farm_board.gd
+msgid "Это тренировка: соперник намного слабее, флажка за неё нет."
+msgstr "Isto é treino: seu rival está muito atrás e não vale bandeira."
+
+#: scripts/world/farm_board.gd
 msgid "Попробуй пруд побольше: вместимость вырастет сразу, а запас рыбок — через несколько смен."
 msgstr "Tente um laguinho maior: cabem mais peixes na hora, mas o estoque leva alguns dias para crescer."
 
@@ -24256,6 +24264,10 @@ msgid "Твоя посылка уже на месте — прилетай по�
 msgstr "O seu pacote já chegou — venha voando ver!"
 
 #: scripts/world/mail.gd
+msgid "Зелье попробовали всем двором: котята до рассвета играли в превращения. Спасибо!"
+msgstr "Todo mundo provou sua poção: os gatinhos brincaram de se transformar até o amanhecer. Obrigado!"
+
+#: scripts/world/mail.gd
 msgid "Теперь видно лаву из окна и не жарко."
 msgstr "Agora dá para ver a lava da janela, e não faz calor."
 
@@ -24716,6 +24728,14 @@ msgstr "Você venceu o duelo · %s não está mais na feira. A bandeira é sua."
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда выиграна · %s сдаётся. Флажок — тебе."
 msgstr "Você venceu o duelo · %s desiste. A bandeira é sua."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Тренировка выиграна: очки %d–%d, победы %d–%d. Флажка нет: соперник намного слабее."
+msgstr "Você venceu o treino: pontos %d–%d, vitórias %d–%d. Sem bandeira: seu rival está muito atrás."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Тренировка проиграна: очки %d–%d, победы %d–%d. Флажок никому."
+msgstr "Você perdeu o treino: pontos %d–%d, vitórias %d–%d. Ninguém leva a bandeira."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."

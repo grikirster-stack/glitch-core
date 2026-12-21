@@ -18739,8 +18739,8 @@ msgid "ЯЩИК ЗАКАЗА"
 msgstr "KOTAK PESANAN"
 
 #: scripts/ui/inventory_panel.gd
-msgid "ЯЩИК ЗАПРОСА"
-msgstr "KOTAK PERMINTAAN"
+msgid "ЯЩИК ЧЕРВЯ"
+msgstr "KOTAK CACING"
 
 #: scripts/ui/inventory_panel.gd
 #: scripts/ui/touch_controls.gd
@@ -23014,6 +23014,14 @@ msgid "Ты позади. Сдаться или выйти из ярмарки �
 msgstr "Kamu tertinggal. Menyerah atau keluar dari bazar berarti bendera untuk lawanmu. Kamu masih bisa mengejar."
 
 #: scripts/world/farm_board.gd
+msgid "%s намного слабее. Такая вражда — тренировка: флажка за неё нет."
+msgstr "%s jauh lebih lemah. Duel seperti ini hanya latihan: tidak ada bendera."
+
+#: scripts/world/farm_board.gd
+msgid "Это тренировка: соперник намного слабее, флажка за неё нет."
+msgstr "Ini latihan: lawanmu jauh lebih lemah, jadi tidak ada bendera."
+
+#: scripts/world/farm_board.gd
 msgid "Попробуй пруд побольше: вместимость вырастет сразу, а запас рыбок — через несколько смен."
 msgstr "Coba kolam yang lebih besar: daya tampungnya langsung naik, tapi stok ikan butuh beberapa hari untuk bertambah."
 
@@ -24233,6 +24241,10 @@ msgid "Твоя посылка уже на месте — прилетай по�
 msgstr "Paketmu sudah terpasang — terbanglah ke sini untuk melihat!"
 
 #: scripts/world/mail.gd
+msgid "Зелье попробовали всем двором: котята до рассвета играли в превращения. Спасибо!"
+msgstr "Semua mencoba ramuanmu: anak-anak kucing bermain berubah wujud sampai fajar. Terima kasih!"
+
+#: scripts/world/mail.gd
 msgid "Теперь видно лаву из окна и не жарко."
 msgstr "Sekarang lava terlihat dari jendela dan tidak panas."
 
@@ -24693,6 +24705,14 @@ msgstr "Kamu menang duel · %s tidak lagi ikut bazar. Benderanya milikmu."
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда выиграна · %s сдаётся. Флажок — тебе."
 msgstr "Kamu menang duel · %s menyerah. Benderanya milikmu."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Тренировка выиграна: очки %d–%d, победы %d–%d. Флажка нет: соперник намного слабее."
+msgstr "Kamu menang latihan: poin %d–%d, kemenangan %d–%d. Tanpa bendera: lawanmu jauh lebih lemah."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Тренировка проиграна: очки %d–%d, победы %d–%d. Флажок никому."
+msgstr "Kamu kalah latihan: poin %d–%d, kemenangan %d–%d. Tak ada yang dapat bendera."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка изменилась. Загляни в журнал."

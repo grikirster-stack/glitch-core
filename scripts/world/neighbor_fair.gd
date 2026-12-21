@@ -360,8 +360,9 @@ func depart(hero) -> void:
 
 static func _finish(y: Dictionary, result: int) -> void:
 	y["result"] = result
-	if result == Result.WON:
+	if result == Result.WON and not y.get("drill", false):   # тренировка флажка не даёт (drill_with)
 		y["flags"] = mini(9999, int(y["flags"]) + 1)
+	y.erase("drill")
 	# Реванш (_bot_calls): помним бота, у которого игрок выиграл последнюю вражду.
 	var rival: int = y["target"]
 	if rival != 0 and rival <= MERCHANT and result in [Result.WON, Result.LOST, Result.DRAW]:
@@ -379,7 +380,7 @@ func _end_pair(y: Dictionary, result: int) -> void:
 		var other: Dictionary = _yards[target]
 		if int(other["target"]) == int(y["id"]):
 			_finish(other, _opposite(result))
-	elif target != 0 and result == Result.LOST and _yards.has(target):
+	elif target != 0 and result == Result.LOST and _yards.has(target) and not y.get("drill", false):
 		# Бот выиграл вражду — флажок ему: он висит на вывеске его двора (FairYards.draw_sign).
 		_yards[target]["flags"] = mini(9999, int(_yards[target]["flags"]) + 1)
 	if target != 0:
@@ -434,7 +435,45 @@ const FORFEIT := true
 ## Закрыть пару сейчас — значит сдаться: вражда идёт, и соперник ведёт по победам. y — книга двора
 ## или личная таблица (view): журнал по ней называет кнопку «Сдаться».
 static func forfeits(y: Dictionary) -> bool:
-	return FORFEIT and int(y.get("phase", Phase.FREE)) == Phase.PLAY and int(y.get("wins", 0)) < int(y.get("losses", 0))
+	# В тренировке (drill_with) флажка нет — сдавать нечего: мир остаётся миром.
+	return FORFEIT and int(y.get("phase", Phase.FREE)) == Phase.PLAY and int(y.get("wins", 0)) < int(y.get("losses", 0)) \
+			and not bool(y.get("drill", false))
+
+
+## Вражда с соседом, который намного слабее, — тренировка (ADR-034, «Тренировка»). Потолок двора
+## на ярмарке — 51 очко за смену, а выросшие Снежок и Ириска дают 22,5 и 17,5: двор, который их
+## перерос, выигрывал каждую вражду, и флажок приходил раз в три смены без борьбы (ревизия
+## экономики, #1516). Теперь, если двор перерос одно дело (средний счёт больше DRILL_FROM) и даже
+## лучшая из трёх последних смен соседа меньше DRILL_NUM / DRILL_DEN этого счёта, вражда с ним
+## идёт как обычно — раунды, итог, — но флажка не получает никто. Сравниваем с лучшей сменой, а не
+## со средним, и только у выросшего двора: у Ириски смены скачут (0, 9, 18), и по среднему она в
+## двух окнах из десяти выходила «намного слабее» новичка с одним рыбаком, хотя берёт у него 42 %
+## раундов (замер neighbor_economy, сиды 4242 и 12345). Решается в момент вызова и не меняется до
+## конца; журнал говорит об этом до «Вызвать» и «Принять». Нужны полные окна смен у обоих: по
+## одной-двум сменам о силе не судим. Сосед зовёт сам (_bot_calls) только ровню — такой вызов под
+## правило не попадает; между игроками оно не действует. Выключается здесь.
+const DRILL := true
+const DRILL_NUM := 3
+const DRILL_DEN := 4
+## Одно дело на потолке с бонусом и без зарплат: двор со счётом выше — уже не новичок.
+const DRILL_FROM := INCOME_CAP * POINTS_PER_FISH + FOCUS_POINTS
+
+
+## Вражда двора с такими сменами (mine) с соседом была бы тренировкой: у соседа shifts закрытых
+## смен, лучшая из них — best очков. Считают хост (при вызове) и журнал (по таблице) — одной функцией.
+static func drill_with(mine: Array, shifts: int, best: int) -> bool:
+	if not DRILL or mine.size() < WINDOW or shifts < WINDOW:
+		return false
+	var score: int = rating(mine)
+	return score > DRILL_FROM and best * DRILL_DEN < score * DRILL_NUM
+
+
+## Лучшая смена в окне (0 — смен ещё не было).
+static func best_shift(history: Array) -> int:
+	var best: int = 0
+	for score in history:
+		best = maxi(best, int(score))
+	return best
 
 
 ## Сдача: поражение тому, кто закрыл пару, победа и флажок сопернику. left — он вышел из ярмарки
@@ -496,6 +535,7 @@ static func _offer(y: Dictionary, target: int, phase: int) -> void:
 	y["losses"] = 0
 	y["result"] = Result.NONE
 	y["called"] = false
+	y.erase("drill")
 
 
 func command(hero, act: int, target: int = 0) -> Dictionary:
@@ -553,6 +593,9 @@ func command(hero, act: int, target: int = 0) -> Dictionary:
 				# Бот согласен сразу. Игрок ещё раз подтверждает начало вражды.
 				if target <= MERCHANT:
 					_offer(y, target, Phase.OFFER)
+					# Сосед намного слабее — тренировка без флажка: решаем сейчас, журнал скажет до «Принять».
+					if drill_with(y["history"], other["history"].size(), best_shift(other["history"])):
+						y["drill"] = true
 				else:
 					_offer(y, target, Phase.SENT)
 					_offer(other, id, Phase.OFFER)
@@ -927,6 +970,12 @@ func _round_note(y: Dictionary, ours: int, theirs: int) -> void:
 ## Последний раунд: вместо «выбери дело на завтра» — чем кончилась вражда и у кого флажок.
 func _end_note(y: Dictionary, outcome: int, ours: int, theirs: int) -> void:
 	var score: Array = [ours, theirs, y["wins"], y["losses"]]
+	if y.get("drill", false) and outcome != Result.DRAW:
+		if outcome == Result.WON:
+			_notify(y["id"], Tr.pack("Тренировка выиграна: очки %d–%d, победы %d–%d. Флажка нет: соперник намного слабее.", score))
+		else:
+			_notify(y["id"], Tr.pack("Тренировка проиграна: очки %d–%d, победы %d–%d. Флажок никому.", score))
+		return
 	match outcome:
 		Result.WON:
 			_notify(y["id"], Tr.pack("Вражда выиграна! Очки %d–%d, победы %d–%d. Флажок — тебе.", score))
@@ -1331,6 +1380,9 @@ static func _valid(y: Variant) -> bool:
 	# Вражду закончил соперник, пока хозяина не было (_tell_parted): необязательные поля.
 	if not y.get("peace_news", "") is String or y.get("peace_news", "").length() > 16 \
 			or not y.get("peace_left", false) is bool or not y.get("peace_won", false) is bool:
+		return false
+	# Тренировка (drill_with): необязательная отметка, только у вражды с соседом.
+	if not y.get("drill", false) is bool or (y.get("drill", false) and (y.get("target", 0) > MERCHANT or y.get("target", 0) == 0)):
 		return false
 	# Сосед вызывает сам (_bot_calls): необязательные поля, в старых файлах их нет.
 	var beat: Variant = y.get("beat", 0)
