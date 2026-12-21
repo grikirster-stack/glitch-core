@@ -316,7 +316,9 @@ static func _fracture_rank(c: Vector2i, center: Vector2i, core: int, tid: int) -
 
 
 ## Округлый фронт идёт от центра через воздух и отрываемую породу, не перескакивает
-## через твёрдую стену. Один исходный блок даёт ровно один блок завала, не предмет.
+## через твёрдую стену. Пока в завале есть место, один блок даёт один блок завала, не предмет.
+## Когда места нет (тесная выработка, глухой карман), волна прессует породу о дно пролома:
+## из Balance.BOMB_PRESS блоков выходит один уплотнённый (_press). Полость остаётся и там.
 static func _rockfall(center: Vector2i, r: int, guards: Dictionary, changes: Dictionary[Vector2i, int]) -> Array[Vector3i]:
 	var moves: Array[Vector3i] = []
 	var air: Dictionary = _blast_air(center, r)
@@ -326,14 +328,11 @@ static func _rockfall(center: Vector2i, r: int, guards: Dictionary, changes: Dic
 	var core: int = Balance.BOMB_WIDE_ROCK_CORE if wide else mini(r, Balance.BOMB_ROCK_CORE)
 	var cap: int = Balance.BOMB_WIDE_ROCKFALL if wide else Balance.BOMB_ROCKFALL
 	var slots: Array[Array] = _rock_banks(center, core, air, guards)
-	var stop: int = mini(cap, slots[0].size() + slots[1].size())
 	# В узкой пещере уменьшаем само ядро, а не обрезаем круг двумя вертикальными стенами.
-	if stop < cap / 3 and core > 4:
-		core = maxi(4, core - (4 if wide else 1))
+	# Малому заряду ядро не уменьшаем: его круг и так уже ширины волны.
+	if wide and slots[0].size() + slots[1].size() < cap / 3:
+		core = maxi(4, core - 4)
 		slots = _rock_banks(center, core, air, guards)
-		stop = mini(cap, slots[0].size() + slots[1].size())
-	if stop == 0:
-		return moves
 	var limit: int = core * (core + 1)
 	var bands: Array[Array] = []
 	for rank in range(limit + 1):
@@ -341,23 +340,30 @@ static func _rockfall(center: Vector2i, r: int, guards: Dictionary, changes: Dic
 	bands[0].append(center)
 	var filled := [0, 0]
 	var seen := {center: true}
+	var hollow: Dictionary = {}
+	var pressed: Array[Vector2i] = []
 	for rank in range(limit + 1):
 		var head: int = 0
 		while head < bands[rank].size():
 			var c: Vector2i = bands[rank][head]
 			head += 1
+			hollow[c] = true
 			var tid: int = World.get_tile_v(c)
 			if tid != IDs.T.AIR:
 				var side: int = 0 if c.x < center.x else 1
 				if filled[side] >= slots[side].size():
 					side = 1 - side
-				var slot: Vector3i = slots[side][filled[side]]
-				var to := Vector2i(slot.x, slot.y)
-				filled[side] += 1
 				changes[c] = IDs.T.AIR
-				changes[to] = _compressed(tid)
-				moves.append(Vector3i(c.y * World.W + c.x, to.y * World.W + to.x, tid))
-				if moves.size() == stop:
+				if filled[side] < slots[side].size():
+					var slot: Vector3i = slots[side][filled[side]]
+					var to := Vector2i(slot.x, slot.y)
+					filled[side] += 1
+					changes[to] = _compressed(tid)
+					moves.append(Vector3i(c.y * World.W + c.x, to.y * World.W + to.x, tid))
+				else:
+					pressed.append(c)
+				if moves.size() + pressed.size() == cap:
+					_press(center, pressed, hollow, guards, changes, moves)
 					return moves
 			for offset: Vector2i in ADJACENT:
 				var at: Vector2i = c + offset
@@ -374,7 +380,49 @@ static func _rockfall(center: Vector2i, r: int, guards: Dictionary, changes: Dic
 				elif not MELTABLE.has(material) or not breaks(at, guards) or World.machines.has(at) or not _dry_edge(at):
 					continue
 				bands[maxi(rank, cost)].append(at)
+	_press(center, pressed, hollow, guards, changes, moves)
 	return moves
+
+
+## Блокам без места в завале лететь некуда: волна прессует их о дно пролома. Из каждых
+## Balance.BOMB_PRESS оторванных блоков выходит один уплотнённый, он ложится на самое низкое
+## свободное место с опорой — так на дне остаётся завал, а над ним полость. hollow — клетки
+## пролома, которые после взрыва пусты. Перенос в moves ведёт каждый блок к своему месту в завале.
+static func _press(center: Vector2i, pressed: Array[Vector2i], hollow: Dictionary, guards: Dictionary,
+		changes: Dictionary[Vector2i, int], moves: Array[Vector3i]) -> void:
+	if pressed.is_empty():
+		return
+	var floors: Dictionary[int, int] = {}
+	for c: Vector2i in hollow:
+		if DB.tile_solid(_blast_tile(c + Vector2i.DOWN, changes)) and c.y > int(floors.get(c.x, -1)):
+			floors[c.x] = c.y
+	var want: int = (pressed.size() + Balance.BOMB_PRESS - 1) / Balance.BOMB_PRESS
+	var heap: Array[Vector2i] = []
+	while heap.size() < want and not floors.is_empty():
+		var best := Vector2i(-1, -1)
+		for x: int in floors:
+			var at := Vector2i(x, floors[x])
+			if best.x < 0 or at.y > best.y or (at.y == best.y and _nearer(at, best, center)):
+				best = at
+		var above: Vector2i = best + Vector2i.UP
+		if not _landing_open(best, guards):
+			floors.erase(best.x)
+			continue
+		heap.append(best)
+		if hollow.has(above):
+			floors[best.x] = above.y
+		else:
+			floors.erase(best.x)
+	for index in pressed.size():
+		var from: Vector2i = pressed[index]
+		var tid: int = World.get_tile_v(from)
+		var to: Vector2i = from
+		if not heap.is_empty():
+			to = heap[mini(index / Balance.BOMB_PRESS, heap.size() - 1)]
+		moves.append(Vector3i(from.y * World.W + from.x, to.y * World.W + to.x, tid))
+	# Завал пишем после пустот: место в нём могло само быть оторванным блоком.
+	for index in heap.size():
+		changes[heap[index]] = _compressed(World.get_tile_v(pressed[mini(index * Balance.BOMB_PRESS, pressed.size() - 1)]))
 
 
 static func _blast_tile(c: Vector2i, changes: Dictionary[Vector2i, int]) -> int:
@@ -385,16 +433,22 @@ static func _blast_tile(c: Vector2i, changes: Dictionary[Vector2i, int]) -> int:
 ## где снизу и с боков есть стенки. Не разливаем лаву по всей площади волны.
 static func _melt_pockets(center: Vector2i, r: int, guards: Dictionary, moves: Array[Vector3i], changes: Dictionary[Vector2i, int]) -> int:
 	var limit: int = Balance.BOMB_WIDE_LAVA if r == Balance.BOMB_WIDE_RADIUS else Balance.BOMB_LAVA
+	# Куда лёг блок завала, лава не встаёт: иначе блок прилетал бы в лаву.
+	var landed: Dictionary = {}
+	for move: Vector3i in moves:
+		landed[move.y] = true
 	var candidates: Array[Vector2i] = []
 	for move: Vector3i in moves:
 		var below := Vector2i(move.x % World.W, move.x / World.W + 1)
-		if below.y >= center.y and MELTABLE.has(_blast_tile(below, changes)) and MELTABLE.has(World.get_tile_v(below)):
+		if below.y >= center.y and not landed.has(below.y * World.W + below.x) \
+				and MELTABLE.has(_blast_tile(below, changes)) and MELTABLE.has(World.get_tile_v(below)):
 			candidates.append(below)
 	var count_melted: int = 0
 	# Отдаём предпочтение дну, которое видно из пролома, а не самой глубокой щели.
 	candidates.sort_custom(_nearer.bind(center + Vector2i.DOWN * mini(depth(r), 6)))
 	for c: Vector2i in candidates:
 		if breaks(c, guards) and _dry_edge(c) and not World._body_in_cell(c + Vector2i.UP) \
+				and not DB.tile_solid(_blast_tile(c + Vector2i.UP, changes)) \
 				and DB.tile_solid(_blast_tile(c + Vector2i.DOWN, changes)) \
 				and DB.tile_solid(_blast_tile(c + Vector2i.LEFT, changes)) \
 				and DB.tile_solid(_blast_tile(c + Vector2i.RIGHT, changes)):
@@ -405,12 +459,18 @@ static func _melt_pockets(center: Vector2i, r: int, guards: Dictionary, moves: A
 	return count_melted
 
 
-static func _rock_sample(moves: Array[Vector3i]) -> Array[Vector3i]:
-	if moves.size() <= NetCodec.BLAST_ANIM_LIMIT:
-		return moves
+## Траектории для показа: блок вылетает только из клетки, которая после взрыва пуста.
+## Спрессованный на месте блок (его клетку занял завал) не летит.
+static func _rock_sample(moves: Array[Vector3i], changes: Dictionary[Vector2i, int]) -> Array[Vector3i]:
+	var flying: Array[Vector3i] = []
+	for move: Vector3i in moves:
+		if changes.get(Vector2i(move.x % World.W, move.x / World.W), -1) == IDs.T.AIR:
+			flying.append(move)
+	if flying.size() <= NetCodec.BLAST_ANIM_LIMIT:
+		return flying
 	var out: Array[Vector3i] = []
 	for index in NetCodec.BLAST_ANIM_LIMIT:
-		out.append(moves[index * moves.size() / NetCodec.BLAST_ANIM_LIMIT])
+		out.append(flying[index * flying.size() / NetCodec.BLAST_ANIM_LIMIT])
 	return out
 
 
@@ -445,7 +505,7 @@ static func _unpack_rocks(center: Vector2i, bytes: PackedByteArray) -> Array[Vec
 ## бомба переносит камень и оставляет оплавленный след одним ходом хоста.
 static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Dictionary:
 	var out: Dictionary = {"center": center, "radius": r, "atomic": atomic, "broken": 0, "compacted": 0, "dropped": {},
-			"glass": 0, "trophy": 0, "crystals": 0, "obsidian": 0, "melted": 0, "chained": 0}
+			"glass": 0, "trophy": 0, "crystals": 0, "obsidian": 0, "melted": 0, "chained": 0, "flown": 0}
 	if not Net.is_authority():
 		return out
 	var start: int = Time.get_ticks_usec()
@@ -464,7 +524,8 @@ static func detonate(center: Vector2i, r: int, atomic: bool, uid: int = 0) -> Di
 		out["melted"] = _melt_pockets(center, r, guards, moves, changes)
 		aftermath(center, r, guards, out, changes, moves)
 		out["plan_us"] = Time.get_ticks_usec() - start
-		var sample: Array[Vector3i] = _rock_sample(moves)
+		var sample: Array[Vector3i] = _rock_sample(moves, changes)
+		out["flown"] = sample.size()
 		if Net.is_host():
 			rocks = _pack_rocks(center, sample)
 		if not Net.no_view and is_instance_valid(UI.world_fx):
@@ -554,6 +615,8 @@ static func aftermath(center: Vector2i, r: int, guards: Dictionary, out: Diction
 	var exposed: Dictionary = {}
 	for move: Vector3i in moves:
 		var gap := Vector2i(move.x % World.W, move.x / World.W)
+		if DB.tile_solid(_blast_tile(gap, changes)):
+			continue   # клетку занял завал: её соседи не на виду
 		for offset: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 			var c: Vector2i = gap + offset
 			if not exposed.has(c) and _inside(c.x - center.x, c.y - center.y, r + 1, depth(r) + 1) \

@@ -135,12 +135,18 @@ func run_host() -> void:
 			hollow += 1
 		if before[c] == IDs.T.AIR and DB.tile_solid(tile):
 			pile += 1
+	# Клиенты сверяют число траекторий с тем, что хост отправил в событии взрыва.
 	var trail: Dictionary = {"glass": glass, "terrain": terrain, "cow_home": World.world_to_cell(cow.home_pos),
-			"landing": cow.cow_blast_landing, "moves": hollow}
-	ok("хост: пролом и завал без добычи; внизу стекло, корова перелетела", bool(res.get("atomic", false))
-			and (res.get("dropped", {}) as Dictionary).is_empty() and hollow > 0 and hollow == pile and hollow == res.get("broken", -1)
+			"landing": cow.cow_blast_landing, "moves": int(res.get("flown", -1))}
+	# Завалу хватает места не всем блокам: остальные волна прессует о дно пролома, поэтому
+	# и пустых, и уложенных клеток не больше, чем оторвано.
+	var torn: int = int(res.get("broken", -1))
+	ok("хост: пролом и завал без добычи; стекло на месте, корова перелетела", bool(res.get("atomic", false))
+			and (res.get("dropped", {}) as Dictionary).is_empty() and hollow > 0 and hollow <= torn and pile <= torn
+			and torn <= Balance.BOMB_ROCKFALL and int(trail["moves"]) > 0 and int(trail["moves"]) <= torn
 			and _trail_same(trail) and int(res.get("compacted", 0)) > 40,
-			"выбито %d, уложено %d, стекла %d, корова %s" % [hollow, pile, glass.size(), str(cow.cow_blast_landing)])
+			"оторвано %d, пустых %d, уложено %d, траекторий %d, стекла %d, корова %s" % [
+					torn, hollow, pile, int(trail["moves"]), glass.size(), str(cow.cow_blast_landing)])
 	share_put("trail", trail)
 	await wait(3.0)
 	ok("хост: Борис приземлился без урона", p1.hp == hp1 and not p1.dead,
