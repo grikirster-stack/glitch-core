@@ -378,6 +378,20 @@ func _burrow() -> void:
 		return player.on_ground and _feet().y == vc.y, 3.0)
 	release(KEY_D)
 	ok("нора: по лиане — обратно на улицу", up and out, "котик над клеткой %s, улица %d" % [_feet(), vc.y])
+	# Доска в кроне над колодцем (ребёнок строил у сакуры): лиана не обрезается целиком — ниже доски
+	# она на месте, и из норы снова можно выбраться (отзыв владельца, декабрь 2026).
+	var index: int = World.lianas.find(l)
+	var plank := Vector2i(l.x, vc.y - 3)
+	var was: int = World.get_tile_v(plank)
+	World.set_tile(plank.x, plank.y, IDs.T.PLANKS)
+	var below: bool = World.liana_at(World.cell_to_world(plank + Vector2i.DOWN))
+	var shaft: bool = World.liana_at(World.cell_to_world(Vector2i(l.x, room.position.y - 2)))
+	var blocked: bool = World.liana_at(World.cell_to_world(plank))
+	var runs: Array[Vector2i] = World.liana_runs(index)
+	World.set_tile(plank.x, plank.y, was)
+	ok("нора: доска в кроне над колодцем лиану не обрезает — ниже доски и в колодце она на месте",
+			below and shaft and not blocked and World.liana_len(index) == l.z and runs.size() == 2,
+			"под доской %s, в колодце %s, в доске %s, кусков %d" % [below, shaft, blocked, runs.size()])
 	# Прыгнул в колодец норы, не хватаясь.
 	stand_at_cell(Vector2i(l.x - 1, vc.y + 1))
 	await wait(0.1)
