@@ -824,16 +824,24 @@ func _watch(delta: float) -> void:
 
 ## Свои постройки у чужой копилки (выделенный сервер). Там взрыв не трогает клетки у чужих построек,
 ## и сундук налётчика в запасе взрыва от заряда хозяина не давал фитилю загореться. Запас берём
-## по бомбе и добавляем радиус налёта: заряд стоит не дальше него от копилки.
+## по бомбе — как она взрывается здесь, Blast.bomb_radius(): на сервере BOMB_NET_RADIUS, 18 клеток
+## запаса (#1718; по старой мерке BOMB_RADIUS было 14, и сундук в 18–21 клетке глушил бомбу ловушки,
+## не закрывая двора), — и добавляем радиус налёта: заряд стоит не дальше него от копилки. CAMP_REACH.
 static func _camped(uid: int, bank: FishPail) -> bool:
 	if not NetLapse.active():
 		return false
-	var reach: int = Blast.keep_out(Balance.BOMB_RADIUS) + RAID_RANGE
+	var reach: int = camp_reach()
 	for c in World.machines:
 		if absi(c.x - bank.cell.x) <= reach and absi(c.y - bank.cell.y) <= reach \
 				and NetLapse.builder_of(World.machines[c]) == uid:
 			return true
 	return false
+
+
+## Ближе стольких клеток к чужой копилке свои постройки закрывают её двор (_camped): запас взрыва
+## бомбы, как она взрывается здесь, плюс радиус налёта. На выделенном сервере — 21.
+static func camp_reach() -> int:
+	return Blast.keep_out(maxi(Balance.BOMB_RADIUS, Blast.bomb_radius())) + RAID_RANGE
 
 
 ## Ловушка сработала, пока хозяина не было: вернулся — строка в ленте, один раз (как _tell_raid).
