@@ -57,9 +57,12 @@ var decor: TileMapLayer = null
 const BLAST_PAINT_BUDGET_US: int = 2300
 const BLAST_PAINT_LIMIT: int = 192
 var _blast_paint: PackedInt32Array = PackedInt32Array()
-## Не раньше какого времени (с, Time.get_ticks_msec) красить клетку очереди: атомная волна
-## перекрашивает карту кольцом вслед за фронтом (sweep_blast_paint). Ноль — сразу.
+## Не раньше какого времени (с, по часам покраски _paint_clock) красить клетку очереди: атомная
+## волна перекрашивает карту кольцом вслед за фронтом (sweep_blast_paint). Ноль — сразу.
 var _blast_paint_at: PackedFloat64Array = PackedFloat64Array()
+## Часы покраски — игровое время (сумма delta), как у эффекта волны: по настоящим часам кольцо
+## отставало от фронта, когда кадры идут быстрее (сценарии в CI) или медленнее (слабый телефон).
+var _paint_clock: float = 0.0
 var _blast_paint_head: int = 0
 ## Клетки взрыва, отложенные до sweep_blast_paint (apply_blast_cells с paint_now = false).
 var _blast_deferred: PackedInt32Array = PackedInt32Array()
@@ -3275,6 +3278,7 @@ func _fluid_mark_cell(x: int, y: int) -> void:
 
 
 func _process(delta: float) -> void:
+	_paint_clock += delta
 	_tick_blast_paint()
 	_explore_tick()   # туман войны (#59): работа только при смене клетки героя
 	_defense_tick(delta)   # оборона (#31): шлюзы и решётки, раз в 0.1 с
@@ -4491,7 +4495,7 @@ func sweep_blast_paint(center: Vector2i, rx: int, ry: int, life: float) -> void:
 		var k: int = mini(int(d.length() / float(maxi(rx, 1)) * 1000000.0), 2000000)
 		keys[i] = (k << 32) | idx
 	keys.sort()
-	var now: float = float(Time.get_ticks_msec()) * 0.001
+	var now: float = _paint_clock
 	var last: int = -1
 	for key in keys:
 		var idx: int = key & 0xFFFFFFFF
@@ -4512,7 +4516,7 @@ func _tick_blast_paint() -> void:
 	if blast_paint_pending() == 0:
 		return
 	var t0: int = Time.get_ticks_usec()
-	var now: float = float(Time.get_ticks_msec()) * 0.001
+	var now: float = _paint_clock
 	var until: int = mini(_blast_paint.size(), _blast_paint_head + BLAST_PAINT_LIMIT)
 	while _blast_paint_head < until and _blast_paint_at[_blast_paint_head] <= now:
 		var idx: int = _blast_paint[_blast_paint_head]
