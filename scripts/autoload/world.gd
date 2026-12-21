@@ -514,6 +514,7 @@ func generate(p_seed: int) -> void:
 	# Большинство под землёй: прогулка по траве не снимает главы и тайники.
 	# База (шаг 9) и небесный тайник (шаг 11) не трогаются.
 	_clear_ruin_caches()
+	_ruin_hollow = _sky_hollow()
 	var ruins: int = 7
 	for i in ruins:
 		var rx: int = int((float(i) + 0.5) / float(ruins) * float(W)) + rng.randi_range(-18, 18)
@@ -1419,6 +1420,35 @@ func _place_ruin(cx: int, rng: RandomNumberGenerator, index: int = 0) -> void:
 	_place_ruin_cache(ruin_caches.size(), cx, base, half)
 
 
+## Ложбина под небесным Мурградом, какой её выроет _build_village_island: колонки x–y и ряд
+## новой травы z; (-1, -1, -1) — острова в этом мире не будет. Считается до руин (#1566): место
+## острова — свой ГСЧ по готовому рельефу, а лагерь, руины и вентиляции, что встают между шагом
+## руин и деревней, рельеф под островом не меняют (кандидаты — не ближе 57 колонок к лагерю).
+var _ruin_hollow: Vector3i = Vector3i(-1, -1, -1)
+
+
+func _sky_hollow() -> Vector3i:
+	if village_skip or _pick_village_mode() != V_SKY:
+		return Vector3i(-1, -1, -1)
+	var s: Vector2i = _village_sky_site()
+	if s.x < 0:
+		return Vector3i(-1, -1, -1)
+	return Vector3i(s.x - VILLAGE_HALF - 2, s.x + VILLAGE_HALF + 2,
+			s.y + VILLAGE_ISLAND_DEPTH + VILLAGE_ISLAND_BELLY + VILLAGE_ISLAND_GAP)
+
+
+## Станция под колонками xa–xb, которой новая трава в ряду top оставит меньше RUIN_MIN_COVER
+## (#1566). Спрашивают те, кто режет землю после руин, — озёра и курорт: такое место они
+## пропускают. Раньше чаша озера и площадка курорта проходили по потолку станции.
+func _ruin_under(xa: int, xb: int, top: int) -> bool:
+	for rc in ruin_caches:
+		var rx: int = int(rc.get("cx", -999))
+		var half: int = int(rc.get("half", 0))
+		if rx + half + 1 >= xa and rx - half - 1 <= xb and int(rc.get("floor", H)) < top + RUIN_MIN_COVER:
+			return true
+	return false
+
+
 ## Пол и дверь комнаты. floor — ряд стали; door — -1 слева, +1 справа.
 ## link_x/link_y — воздух естественной полости, куда выходит карман (0 — нет).
 func _ruin_bury_spot(cx: int, half: int, index: int) -> Dictionary:
@@ -1434,7 +1464,13 @@ func _ruin_bury_spot(cx: int, half: int, index: int) -> Dictionary:
 	# породы (сид 1). Пол — не выше RUIN_MIN_COVER от неё.
 	var low_top: int = top
 	for x in range(cx - half - 1, cx + half + 2):
-		low_top = maxi(low_top, surface[clampi(x, 0, W - 1)])
+		var xx: int = clampi(x, 0, W - 1)
+		low_top = maxi(low_top, surface[xx])
+		# Небесный Мурград (#1566): под островом ложбина срежет землю до ряда _ruin_hollow.z —
+		# крышу меряем от него. Раньше ложбина проходила по комнате: потолок под травой, в
+		# комнате земля, а в Горах станция стиралась целиком вместе с терминалом.
+		if xx >= _ruin_hollow.x and xx <= _ruin_hollow.y:
+			low_top = maxi(low_top, _ruin_hollow.z)
 	var floor_y: int = clampi(maxi(want, low_top + RUIN_MIN_COVER), top + 7, H - 8)
 	# Не одна горизонталь: соседние руины разводим по глубине.
 	if index > 0 and ruin_caches.size() > 0:
@@ -9138,6 +9174,8 @@ func _place_palms(r: RandomNumberGenerator, taken: Array[int]) -> void:
 var lakes: Array = []
 const LAKE_SALT: int = 0x4C616B65
 const LAKES_MAX: int = 3
+## Самая глубокая чаша озера, клеток воды (под ней ещё два ряда песка).
+const LAKE_DEPTH_MAX: int = 5
 ## Рыбки и рачки озёр (WaterLife; у каждого игрока свои).
 var water_life: WaterLife = null
 
@@ -9180,6 +9218,11 @@ func _place_lakes() -> void:
 			hi = maxi(hi, surface[x])
 		if hi - lo > 4 or hi > H - 40:
 			continue
+		# Станция под пляжем или чашей (#1566): проверка выше меряет от середины озера и от травы у
+		# его края — узкое озеро у края станции и глубокая чаша проходили по её потолку. Пляж
+		# срезает землю до уровня воды hi, дно чаши — до LAKE_DEPTH_MAX ниже.
+		if _ruin_under(x0 - 4, x1 + 3, hi) or _ruin_under(x0 - 1, x1, hi + LAKE_DEPTH_MAX):
+			continue
 		# Рядом уже есть вода (лужа или подземный карман) — раскопка пляжа её распечатает,
 		# и она потечёт сама по себе. Такое место пропускаем.
 		var wet: bool = false
@@ -9189,7 +9232,7 @@ func _place_lakes() -> void:
 					wet = true
 		if wet:
 			continue
-		var depth: int = r.randi_range(3, 5)
+		var depth: int = r.randi_range(3, LAKE_DEPTH_MAX)
 		_carve_lake(x0, w, hi, depth)
 		lakes.append([x0, w, hi, depth])
 	# Живность нужна и миру без озёр: в своём пруду видно рыбок (WaterLife, «Свой пруд»).
@@ -9353,6 +9396,9 @@ func _ski_site() -> Vector2i:
 			hs.sort()
 			var gy: int = int(hs[hs.size() / 2])
 			if gy > SEA_LEVEL - 2 or gy - SKI_TOP - 8 < 2 or gy + 8 > H - 6:
+				continue
+			# Станция под площадкой (#1566): её пол срезал бы потолок комнаты.
+			if _ruin_under(x0 - 1, x0 + SKI_WIDTH - 2, gy):
 				continue
 			var cost: int = 0
 			for h in hs:
