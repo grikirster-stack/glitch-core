@@ -223,6 +223,10 @@ func _scare_night(anya: Player, uid_a: int, uid_b: int, id_b: int) -> void:
 		var at: Vector2i = site + Vector2i(int(row[1]), 0)
 		MachineBase.place_machine(String(row[0]), at)
 		var part: MachineBase = World.machines.get(at)
+		if part == null:
+			ok("схема «Охрана двора» встала: %s в %s" % [row[0], str(at)], false)
+			await barrier("scared", 1)
+			return
 		part.placed_by = uid_b
 		parts[row[0]] = part
 	var shelf_bank: FishPail = parts["Pail"]
@@ -271,14 +275,25 @@ func _blast_site(uid: int, avoid: Vector2) -> Vector2i:
 			var at := Vector2i(x0, World.surface[x0] - 1)
 			if absf(World.cell_to_world(at).x - avoid.x) < 40.0 * World.TILE:
 				continue
-			var free: bool = true
+			var free: bool = _site_clear(at)
 			for dx in [-8, -4, 0, 4, 8]:
-				if Blast.refusal_pack(at + Vector2i(dx, 0), Balance.DYNAMITE_RADIUS, uid) != "":
+				if not free or Blast.refusal_pack(at + Vector2i(dx, 0), Balance.DYNAMITE_RADIUS, uid) != "":
 					free = false
 					break
 			if free:
 				return at
 	return Vector2i(-1, -1)
+
+
+## Площадке схемы не мешают вода, лава и чужие постройки: на сиде 2718 в её строке стояла вода
+## озера, и постройка схемы не вставала.
+func _site_clear(at: Vector2i) -> bool:
+	for x in range(at.x - 12, at.x + 12):
+		for y in range(at.y - 9, at.y + 6):
+			var t: int = World.get_tile(x, y)
+			if t == IDs.T.WATER or t == IDs.T.LAVA or World.machines.has(Vector2i(x, y)):
+				return false
+	return true
 
 
 ## Таблица созвездия (#1516): сервер — мир «Мурград» в папке созвездия, рядом карточка
