@@ -22632,8 +22632,20 @@ msgid "Для бонуса: ещё %d по делу «%s» при тех же з
 msgstr "Untuk bonus: hasilkan %d lagi dari “%s” dengan upah yang sama."
 
 #: scripts/world/farm_board.gd
-msgid "Пока это цель на бумаге: пруда и прилавка не хватает."
-msgstr "Untuk saat ini hanya target: kolam dan lapak belum cukup."
+msgid "Пока это цель на бумаге: доступной выручки не хватает."
+msgstr "Target ini masih di atas kertas: pendapatan yang tersedia belum cukup."
+
+#: scripts/world/farm_board.gd
+msgid "Забери рыбок из ящика: до %d за вернувшиеся рейсы пойдут в зачёт."
+msgstr "Ambil ikan dari kotak pos: hingga %d ikan dari penerbangan yang sudah pulang masuk hitungan."
+
+#: scripts/world/farm_board.gd
+msgid "После выдачи рыбок хватит, если соперник повторит очки и бонус."
+msgstr "Setelah diambil, hasilnya cukup jika lawan mengulang poin dan bonusnya."
+
+#: scripts/world/farm_board.gd
+msgid "После почты"
+msgstr "Setelah mengambil kiriman"
 
 #: scripts/world/farm_board.gd
 msgid "В раунд идут только продажи работника. Проверь товар у прилавка."

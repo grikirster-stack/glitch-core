@@ -636,6 +636,8 @@ static func dawn(uid: int, day: int, chests) -> Dictionary:
 		st["from"] = []
 	settle_till(uid, st)
 	res["waiting"] = st["waiting"]
+	if int(res["back"]) > 0 and int(st["waiting"]) > 0:
+		Game.fair.mail_waiting_changed(uid)
 	# 2. Старт со вчерашними заказами. При полном ящике не тратим даже топливо.
 	var delivered: Dictionary = {}
 	var orders: Array = st["orders"]
