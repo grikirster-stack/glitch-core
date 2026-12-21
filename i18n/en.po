@@ -12317,6 +12317,10 @@ msgid "Соседу это не пригодится — лежит у его т
 msgstr "The neighbor has no use for this — it is by the neighbor's sign: %s."
 
 #: scripts/machines/keeper_post.gd
+msgid "Соседу это не пригодится — вернулось тебе в рюкзак: %s."
+msgstr "The neighbor has no use for this — it went back into your backpack: %s."
+
+#: scripts/machines/keeper_post.gd
 msgid "%s пустил в дело твоё: %s. Спасибо за помощь!"
 msgstr "%s put your things to use: %s. Thanks for helping!"
 
@@ -12335,6 +12339,10 @@ msgstr "Nothing here is yours: this is the neighbor's stock. You can put things 
 #: scripts/machines/keeper_post.gd
 msgid "Твои блоки с постройки соседа лежат у его таблички: %s."
 msgstr "Your blocks from the neighbor's building are by the neighbor's sign: %s."
+
+#: scripts/machines/keeper_post.gd
+msgid "Твои блоки с постройки соседа вернулись тебе в рюкзак: %s."
+msgstr "Your blocks from the neighbor's building went back into your backpack: %s."
 
 #: scripts/machines/keeper_post.gd
 msgid "Твои блоки с постройки соседа — в его сундуке: %s. Вернёт кнопка «Забрать своё»."
@@ -22730,6 +22738,18 @@ msgid "Решающая смена: победа в раунде даст нич
 msgstr "Final shift: win the round to draw the feud."
 
 #: scripts/world/farm_board.gd
+msgid "Решающая смена: победа в раунде сравняет победы, а вражду решит сумма очков — сейчас %d–%d."
+msgstr "Final shift: win the round to even the wins, then total points decide the feud — now %d–%d."
+
+#: scripts/world/farm_board.gd
+msgid "При равных победах вражду решит сумма очков: сейчас %d–%d."
+msgstr "If wins are even, total points decide the feud: now %d–%d."
+
+#: scripts/world/farm_board.gd
+msgid "%s · победы %d–%d · сумма очков %d–%d"
+msgstr "%s · wins %d–%d · total points %d–%d"
+
+#: scripts/world/farm_board.gd
 msgid "Решающая смена: победа в раунде принесёт флажок."
 msgstr "Final shift: win the round to earn the flag."
 
@@ -24571,6 +24591,14 @@ msgstr "Feud · points %d–%d · wins %d–%d. Pick tomorrow’s job in the jou
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда вничью: очки %d–%d, победы %d–%d. Флажок никому."
 msgstr "The feud is a draw: points %d–%d, wins %d–%d. No one gets the flag."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда выиграна по сумме очков: %d–%d при победах %d–%d. Флажок — тебе."
+msgstr "You won the feud on total points: %d–%d with wins %d–%d. The flag is yours."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Вражда проиграна по сумме очков: %d–%d при победах %d–%d. Флажок — сопернику."
+msgstr "You lost the feud on total points: %d–%d with wins %d–%d. The flag goes to your rival."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Вражда выиграна! Очки %d–%d, победы %d–%d. Флажок — тебе."
