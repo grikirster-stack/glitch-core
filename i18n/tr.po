@@ -12162,8 +12162,12 @@ msgid "Тень бросила рыбки: %s — снова в копилке."
 msgstr "Gölge balıkları bıraktı: %s — yine kumbarada."
 
 #: scripts/machines/fish_pail.gd
-msgid "Тень таскает рыбки из копилки! Прогони её — импульсом, сиреной или звоном сторожа, — и она их бросит."
-msgstr "Bir gölge kumbaradan balık aşırıyor! Onu darbeyle, sirenle ya da bekçinin ziliyle kov — balıkları bırakır."
+msgid "Тень таскает рыбки из копилки! Прогони её — импульсом, сиреной, взрывом или звоном сторожа, — и она их бросит."
+msgstr "Bir gölge kumbaradan balık aşırıyor! Onu darbeyle, sirenle, patlamayla ya da bekçinin ziliyle kov — balıkları bırakır."
+
+#: scripts/machines/fish_pail.gd
+msgid "Тень таскает рыбки из копилки! Плюхни на неё сверху — и она их бросит."
+msgstr "Bir gölge kumbaradan balık aşırıyor! Üstüne leke bırak — balıkları bırakır."
 
 #: scripts/machines/fish_pail.gd
 msgid "Чтобы вырастить копилку, вложи в неё ещё одну: копилка в лапе и E."

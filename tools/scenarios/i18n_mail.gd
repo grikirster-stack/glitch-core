@@ -44,7 +44,7 @@ func run() -> void:
 			and e[1].contains("more than %d squares from the pad" % Balance.WORK_CHEST_CELLS) and e[1].ends_with(" Not shipped for a while — they pay more.")
 			and e[2].begins_with("Order for the Mountains: ")
 			and e[2].ends_with(" Shipped recently — they pay less. The rocket also needs %d coal for launch." % Balance.MAIL_FUEL)
-			and e[3].begins_with("Order for the world “nowhere”: ") and e[3].ends_with("This is a real world: the parcel goes to its neighbour.")
+			and e[3].begins_with("Order for the world “nowhere”: ") and e[3].ends_with("This is a real world: the parcel goes to its neighbor.")
 			and e[4].begins_with("The rocket leaves at dawn"), " | ".join(e))
 	var e2: PackedStringArray = _all(en, "e2")
 	ok("сундука нет, ракета в пути: «%s»" % e2[e2.size() - 1], e2.has("Place a chest next to the pad: the rocket takes parcels from it.")
@@ -58,7 +58,7 @@ func run() -> void:
 			and dawn.contains("The rocket took off: Snow — Log × 30, the Mountains — Coal × 20. It will be back at dawn with fish.")
 			and dawn.ends_with("The rocket didn't take off: launch needs %d coal in the chest by the pad." % Balance.MAIL_FUEL))
 	ok("письмо мира созвездия — с именем соседа: «%s»" % _first(en, "world_letter"),
-			_first(en, "world_letter") == "Letter from the world “nowhere”: “The neighbour: thank you! The parcel is already in use.”")
+			_first(en, "world_letter") == "Letter from the world “nowhere”: “The neighbor: thank you! The parcel is already in use.”")
 	ok("письма краёв переведены: %d" % letters.size(), letters.size() == Mail.LETTERS.size() * 4
 			and not has_cyrillic("".join(letters)), " | ".join(letters.slice(0, 3)))
 	ok("снова по-русски — те же строки", back == ru, "%d → %d строк" % [ru.size(), back.size()])
