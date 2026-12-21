@@ -153,6 +153,16 @@ func run_client(i: int) -> void:
 	await wait_until(func() -> bool: return absf(player.global_position.x - it.door_spawn().x) < 4.0, 6.0)
 	release(key)
 	await wait(0.3)
+	# Котик проскальзывает дальше двери; на сиде 2718 за ней — полка с книжкой, и E открывал её.
+	# Как ребёнок: подходит шажками, пока подсказка не скажет «выйти».
+	for _step in 12:
+		if UI.hud.hint_text == Tr.s(HUD.HINT_HOUSE_OUT):
+			break
+		var back: int = KEY_D if it.door_spawn().x > player.global_position.x else KEY_A
+		hold(back)
+		await wait(0.04)
+		release(back)
+		await wait(0.2)
 	await _press_e()
 	ok("c%d: E у двери — на улице" % i, await wait_until(func() -> bool: return player.house == null, WAIT))
 	await wait(0.5)
