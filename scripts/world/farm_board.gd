@@ -654,6 +654,11 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 	var last_focus: int = opponent.get("last_focus", 3)
 	if phase != Fair.Phase.FREE:
 		if phase == Fair.Phase.OFFER:
+			# Сосед вызывает сам (NeighborFair._bot_calls): кто зовёт и реванш ли это.
+			if me.get("called", false):
+				var call: String = Tr.s("Реванш! %s снова вызывает тебя на вражду.") if int(me.get("beat", 0)) == target \
+						else Tr.s("%s вызывает тебя на вражду.")
+				rows.append(_info(call % rival))
 			# Решать с числами перед глазами: кто сколько приносит за смену.
 			var odds: String = _challenge_odds(opponent, me)
 			if odds != "":
@@ -671,7 +676,7 @@ static func _fair_section(me: Dictionary, ranks: Array[Dictionary], places: Arra
 		if last_focus != 3:
 			rows.append(_info(Tr.s("Последнее успешное дело соперника — %s.") % focus[last_focus]))
 		var peace_label: String = Tr.s("Помириться") if phase >= Fair.Phase.READY else Tr.s("Отменить")
-		if phase == Fair.Phase.OFFER and target > Fair.MERCHANT:
+		if phase == Fair.Phase.OFFER and (target > Fair.MERCHANT or me.get("called", false)):
 			peace_label = Tr.s("Отклонить")
 		rows.append(_action(peace_label, rival, Fair.Act.PEACE, target))
 	elif int(me["result"]) != Fair.Result.NONE:

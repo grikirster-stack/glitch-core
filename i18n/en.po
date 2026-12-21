@@ -22937,6 +22937,14 @@ msgid "Пока соперник сильнее. Можно отказаться
 msgstr "Your rival is stronger for now. You can decline or build up your farm first."
 
 #: scripts/world/farm_board.gd
+msgid "%s вызывает тебя на вражду."
+msgstr "%s challenges you to a duel."
+
+#: scripts/world/farm_board.gd
+msgid "Реванш! %s снова вызывает тебя на вражду."
+msgstr "Rematch! %s challenges you to a duel again."
+
+#: scripts/world/farm_board.gd
 msgid "Покрытие: %d кл. · %d очк."
 msgstr "Coverage: %d tiles · %d pts."
 
@@ -24526,6 +24534,14 @@ msgstr "Snowball isn’t giving up: he dug his pond deeper and planted a second 
 #: scripts/world/neighbor_fair.gd
 msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."
 msgstr "You have a challenge at the fair! Reply in your farm journal before dawn."
+
+#: scripts/world/neighbor_fair.gd
+msgid "%s вызывает тебя на вражду! Ответь в журнале хозяйства до рассвета."
+msgstr "%s challenges you to a duel! Reply in your farm journal before dawn."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Реванш! %s снова вызывает тебя на вражду. Ответь в журнале хозяйства до рассвета."
+msgstr "Rematch! %s challenges you to a duel again. Reply in your farm journal before dawn."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства."

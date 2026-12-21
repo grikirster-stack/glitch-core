@@ -232,8 +232,9 @@ func _alarm_and_raid(guest: Player, other: int) -> void:
 	ok("начатая попытка отменяется выключением режима", Game.fair.command(player, Fair.Act.RAID, other)["ok"]
 			and Game.fair.command(player, Fair.Act.RAID_MODE, 0)["ok"])
 	Game.fair.tick(8.0)
+	# Вражды нет. Вызов соседа (NeighborFair._bot_calls) — только предложение, он ничего не запирает.
 	ok("после отмены никто не теряет рыбок, адрес закрыт", bank.fish == 9 and dest.fish == 0
-			and _raid_row(player, other).get("bank") == Vector2i(-1, -1) and Game.fair.view(player)["phase"] == Fair.Phase.FREE)
+			and _raid_row(player, other).get("bank") == Vector2i(-1, -1) and Fair._free(Game.fair.view(player)))
 	ok("нельзя повторно включить режим этой ночью", Game.fair.command(player, Fair.Act.RAID_MODE, 1)["ok"]
 			and not Game.fair.command(player, Fair.Act.RAID, other)["ok"])
 	_next_day()

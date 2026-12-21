@@ -42,6 +42,10 @@ var _raided: Dictionary = {}  # участвовал в успешном нал�
 ## Соперник растёт (_grow_rivals): столько закрытых смен подряд двор игрока впереди Снежка по
 ## среднему — и Снежок достраивает пруд.
 const GROW_AFTER := 2
+## Сосед вызывает сам (_bot_calls): бот зовёт на вражду игрока, чей средний счёт отличается от его
+## не больше чем на BOT_CALL_GAP очков, и не чаще раза в BOT_CALL_EVERY смен.
+const BOT_CALL_GAP := 3
+const BOT_CALL_EVERY := 3
 ## Таблица созвездия: столько лучших дворов мир пишет в свою карточку (Links.card), ник — не длиннее.
 const REALM_TOP := 3
 const REALM_NICK := 16
@@ -281,6 +285,13 @@ static func _finish(y: Dictionary, result: int) -> void:
 	y["result"] = result
 	if result == Result.WON:
 		y["flags"] = mini(9999, int(y["flags"]) + 1)
+	# Реванш (_bot_calls): помним бота, у которого игрок выиграл последнюю вражду.
+	var rival: int = y["target"]
+	if rival != 0 and rival <= MERCHANT and result in [Result.WON, Result.LOST, Result.DRAW]:
+		y["beat"] = rival if result == Result.WON else 0
+	# Сразу после вражды или отказа соседи не зовут: передышка BOT_CALL_EVERY смен.
+	y["calm"] = Game.day_number
+	y["called"] = false
 	y["phase"] = Phase.FREE
 	y["target"] = 0
 
@@ -309,6 +320,7 @@ static func _offer(y: Dictionary, target: int, phase: int) -> void:
 	y["wins"] = 0
 	y["losses"] = 0
 	y["result"] = Result.NONE
+	y["called"] = false
 
 
 func command(hero, act: int, target: int = 0) -> Dictionary:
@@ -357,10 +369,10 @@ func command(hero, act: int, target: int = 0) -> Dictionary:
 					return {"ok": false, "text": Tr.word("Нужны две пшеницы и место для яблока."), "chest": null}
 				_traded[uid] = true
 			Act.INVITE:
-				if phase != Phase.FREE or target == id or not _yards.has(target) or _invited.has(uid) or _absent.has(target):
+				if not _free(y) or target == id or not _yards.has(target) or _invited.has(uid) or _absent.has(target):
 					return denied
 				var other: Dictionary = _yards[target]
-				if int(other["phase"]) != Phase.FREE:
+				if not _free(other):
 					return denied
 				_invited[uid] = true
 				# Бот согласен сразу. Игрок ещё раз подтверждает начало вражды.
@@ -380,6 +392,7 @@ func command(hero, act: int, target: int = 0) -> Dictionary:
 					other["phase"] = Phase.READY
 					_notify(target, Tr.word("Вызов принят! Первая смена вражды начнётся на рассвете."))
 				y["phase"] = Phase.READY
+				y["called"] = false
 			Act.RAID:
 				if _raiding.has(uid) or not _can_raid(uid, y, target):
 					return denied
@@ -430,9 +443,15 @@ func _can_raid(uid: int, y: Dictionary, target: int) -> bool:
 	if other["raid_mode"] != RaidMode.ON or other.get("raid_rest", false) \
 			or _raided.has(owner) or NetLapse.may_take(owner, uid):
 		return false
-	if y["phase"] == Phase.FREE:
-		return other["phase"] == Phase.FREE and not _invited.has(uid)
+	if _free(y):
+		return _free(other) and not _invited.has(uid)
 	return y["target"] == target
+
+
+## Свободен для вызова и налёта. Вызов соседа (_bot_calls) — только предложение и ничего не
+## запирает: вызов игрока, налёт или свой вызов заменяют его.
+static func _free(y: Dictionary) -> bool:
+	return int(y["phase"]) == Phase.FREE or (int(y["phase"]) == Phase.OFFER and y.get("called", false))
 
 
 ## Общие копилки не считаем ни добычей, ни гарантией зарплаты чужого двора.
@@ -656,6 +675,7 @@ func dawn(day: int, skipped: bool = false) -> void:
 		if finished.has(id) and not played.has(id):
 			_notify(id, Tr.pack("Ярмарка · за смену %d очк. Итоги и вызовы в журнале хозяйства.", [y["history"].back()]))
 	_grow_rivals(finished)
+	_bot_calls(day, finished)
 	_dirty = true
 	publish()
 
@@ -697,6 +717,48 @@ func _grown(bot_id: int) -> bool:
 	return sites.pond_deep() if bot_id == ANGLER else sites.shop_grown()
 
 
+## Сосед вызывает сам (ADR-034, «Вражда и мир»). Раньше вражда начиналась только кнопкой игрока, и в
+## одиночной игре её могло не случиться вовсе: боты ждали, пока их вызовут (обзор соперничества,
+## #1516, декабрь 2026). Теперь на рассвете бот зовёт на вражду игрока, если оба сыграли полное окно
+## и средние вровень — разница не больше BOT_CALL_GAP: зовёт тот, чей счёт ближе, при равенстве —
+## сильнейший. Игрок свободен, в сети и только что закрыл смену. Не чаще раза в BOT_CALL_EVERY смен
+## и не сразу после вражды или отказа (calm). Согласие — как всегда: игрок принимает вызов в журнале
+## или отклоняет; отказ ничего не стоит, без ответа вызов сгорает на рассвете. Выиграл последнюю
+## вражду у этого бота — бот зовёт на реванш.
+func _bot_calls(day: int, finished: Dictionary) -> void:
+	for uid in _members:
+		var id: int = _members[uid]
+		var y: Dictionary = _yards[id]
+		if _absent.has(id) or not finished.has(id) or int(y["phase"]) != Phase.FREE \
+				or y["history"].size() < WINDOW or day < int(y.get("calm", -BOT_CALL_EVERY)) + BOT_CALL_EVERY:
+			continue
+		var mine: int = rating(y["history"])
+		var caller: int = 0
+		var best_gap: int = BOT_CALL_GAP + 1
+		var best_rating: int = -1
+		for bot_id in [ANGLER, MERCHANT]:
+			var history: Array = _yards[bot_id]["history"]
+			if history.size() < WINDOW:
+				continue
+			var theirs: int = rating(history)
+			var gap: int = absi(theirs - mine)
+			if gap < best_gap or (gap == best_gap and caller != 0 and theirs > best_rating):
+				caller = bot_id
+				best_gap = gap
+				best_rating = theirs
+		if caller == 0:
+			continue
+		var revenge: bool = int(y.get("beat", 0)) == caller
+		_offer(y, caller, Phase.OFFER)
+		y["called"] = true
+		y["calm"] = day
+		var name: String = Tr.word("Снежок" if caller == ANGLER else "Ириска")
+		if revenge:
+			_notify(id, Tr.pack("Реванш! %s снова вызывает тебя на вражду. Ответь в журнале хозяйства до рассвета.", [name]))
+		else:
+			_notify(id, Tr.pack("%s вызывает тебя на вражду! Ответь в журнале хозяйства до рассвета.", [name]))
+
+
 ## Соседям видны только очки закрытых смен. Свои поступления видны сразу.
 func view(hero) -> Dictionary:
 	if Net.is_client():
@@ -719,7 +781,7 @@ func view(hero) -> Dictionary:
 		var raid: bool = has_room and _can_raid(uid, me, y["id"])
 		var bank: FishPail = _nearest_raid_bank(_members.find_key(y["id"]), hero) if raid else null
 		rows.append({"bank": bank.cell if bank != null else Vector2i(-1, -1), "id": y["id"], "nick": y["nick"], "history": y["history"].duplicate(),
-				"last_focus": y["last_focus"], "away": _absent.has(y["id"]), "busy": int(y["phase"]) != Phase.FREE})
+				"last_focus": y["last_focus"], "away": _absent.has(y["id"]), "busy": not _free(y)})
 	me["rows"] = rows
 	var realm: Array = realm_rows()
 	if not realm.is_empty():
@@ -878,6 +940,10 @@ static func _valid(y: Variant) -> bool:
 	var raid_mode: Variant = y.get("raid_mode", RaidMode.SAFE)
 	if not raid_mode is int or raid_mode < RaidMode.SAFE or raid_mode > RaidMode.ON:
 		return false
+	# Сосед вызывает сам (_bot_calls): необязательные поля, в старых файлах их нет.
+	var beat: Variant = y.get("beat", 0)
+	if not y.get("calm", 0) is int or not y.get("called", false) is bool or not beat is int or beat < 0 or beat > MERCHANT:
+		return false
 	var limits := {"last_focus": 3, "focus": 2, "next": 2, "phase": Phase.PLAY, "target": 0xffffffff,
 			"rounds": WINDOW, "wins": 2, "losses": 2, "result": Result.PEACE, "flags": 9999}
 	for key in limits:
@@ -934,6 +1000,9 @@ func restore(raw: Variant) -> void:
 			return
 		var yard: Dictionary = y.duplicate(true)
 		yard["raid_mode"] = y.get("raid_mode", RaidMode.SAFE)
+		# Вызов соседа — только пока открыт: принят или отклонён — это обычная вражда или ничего.
+		if yard.get("called", false) and (int(yard["phase"]) != Phase.OFFER or int(yard["target"]) > MERCHANT):
+			yard["called"] = false
 		loaded[y["id"]] = yard
 	# Первые одиночные файлы записывали ровно три двора в порядке 1, 2, игрок.
 	var legacy: bool = not raw.has("members") and not Net.is_online()
