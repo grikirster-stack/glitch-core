@@ -383,6 +383,9 @@ func _end_pair(y: Dictionary, result: int) -> void:
 	elif target != 0 and result == Result.LOST and _yards.has(target) and not y.get("drill", false):
 		# Бот выиграл вражду — флажок ему: он висит на вывеске его двора (FairYards.draw_sign).
 		_yards[target]["flags"] = mini(9999, int(_yards[target]["flags"]) + 1)
+	elif target != 0 and result == Result.WON and _yards.has(target):
+		# Бот проиграл вражду — растёт на этом же рассвете (_grow_rivals), не дожидаясь двух смен позади.
+		_yards[target]["beaten"] = true
 	if target != 0:
 		_finish(y, result)
 
@@ -1135,6 +1138,12 @@ func _rival_name(id: int) -> String:
 ## позади Снежок ставит почту с урожаем, который носит сам (FairYards.grow_mail): 22,5 очка за смену
 ## вместо 19,5. Отстающим бот не растёт; Ириска растёт один раз. Построить негде — пробует на
 ## следующем рассвете.
+## Растёт и тот, кто проиграл игроку вражду (отметка beaten из _end_pair), — на том же рассвете.
+## Замер fair_yard_balance (#1516): у двора с одним рыбаком и кормом улов чередуется, 4 и 5 рыбок,
+## как у Снежка, и средний счёт тот же — 16,3 против 16,5. Три раунда вражды попадали то на свои
+## сильные смены, то на чужие: вызвал сразу — четыре поражения из четырёх, вызвал на смену позже —
+## три победы из трёх. По среднему двор Снежка не обгонял, Снежок не рос, и флажок приходил каждые
+## пять смен одним выбором дня. Теперь после первой же проигранной вражды сосед достраивается.
 func _grow_rivals(finished: Dictionary) -> void:
 	for bot_id in [ANGLER, MERCHANT]:
 		if not finished.has(bot_id) or _grown(bot_id):
@@ -1147,17 +1156,19 @@ func _grow_rivals(finished: Dictionary) -> void:
 			if finished.has(id) and not history.is_empty() and rating(history) > bot_rating:
 				ahead = true
 		bot["behind"] = int(bot.get("behind", 0)) + 1 if ahead else 0
-		if int(bot["behind"]) < GROW_AFTER:
+		if int(bot["behind"]) < GROW_AFTER and not bot.get("beaten", false):
 			continue
 		if bot_id == ANGLER:
 			var step: int = sites.fisher_level()
 			var grew: bool = sites.grow_pond() if step == 0 else sites.grow_mail()
 			if grew:
 				bot["behind"] = 0
+				bot.erase("beaten")
 				for id in _members.values():
 					_notify(id, Tr.word(FISHER_GROWS[step]))
 		elif bot_id == MERCHANT and sites.grow_shop():
 			bot["behind"] = 0
+			bot.erase("beaten")
 			for id in _members.values():
 				_notify(id, Tr.word("Ириска не сдаётся: посадила у корзины дерево и цветочный куст — теперь в её лавке больше товаров."))
 
@@ -1417,6 +1428,9 @@ static func _valid(y: Variant) -> bool:
 		return false
 	# Тренировка (drill_with): необязательная отметка, только у вражды с соседом.
 	if not y.get("drill", false) is bool or (y.get("drill", false) and (y.get("target", 0) > MERCHANT or y.get("target", 0) == 0)):
+		return false
+	# Сосед проиграл вражду и ждёт места для роста (_grow_rivals): необязательная отметка.
+	if not y.get("beaten", false) is bool:
 		return false
 	# Сосед вызывает сам (_bot_calls): необязательные поля, в старых файлах их нет.
 	var beat: Variant = y.get("beat", 0)
