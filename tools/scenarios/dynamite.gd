@@ -1090,8 +1090,10 @@ func _lot_refusals(r: int) -> void:
 	var inside: String = Tr.shown(Blast.refusal_pack(anchor + Vector2i(3, 0), r, 0))
 	var close: String = Tr.shown(Blast.refusal_pack(Vector2i(edge + r + 1 + Balance.BLAST_LOT_GUARD, anchor.y), r, 0))
 	var beside: String = Tr.shown(Blast.refusal_pack(Vector2i(edge + r + 2 + Balance.BLAST_LOT_GUARD, anchor.y), r, 0))
-	var ground := Vector2i(anchor.x + 1, World.surface[anchor.x + 1])
-	var kept: bool = Blast.soft_tile(World.get_tile_v(ground)) and not Blast.breaks(ground, {})
+	# Клетку двора взрыв не берёт (World.is_protected — её обходят все шаги взрыва), клетку за краем
+	# двора — берёт. Проверяем защиту, а не породу: рельеф под подставным двором у сидов разный.
+	var kept: bool = World.is_protected(Vector2i(anchor.x + 1, anchor.y + 2)) \
+			and not World.is_protected(Vector2i(edge + 1, anchor.y + 2))
 	Game.fair.sites.lots = lots
 	ok("у двора соседа: во дворе и вплотную нельзя, в шести клетках от края — можно, клетки двора взрыв не берёт",
 			inside == NO_FOREIGN and close == NO_FOREIGN and beside == "" and kept,
