@@ -22493,6 +22493,10 @@ msgid " (бот, рыбак)"
 msgstr " (fishing bot)"
 
 #: scripts/world/farm_board.gd
+msgid " (бот, рыбак, почта)"
+msgstr " (fishing bot, mail pad)"
+
+#: scripts/world/farm_board.gd
 msgid " (бот, рыбак, пруд больше)"
 msgstr " (fishing bot, bigger pond)"
 
@@ -24510,6 +24514,10 @@ msgstr "Move within three tiles of their bank."
 #: scripts/world/neighbor_fair.gd
 msgid "Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."
 msgstr "Snowball isn’t giving up: he dug his pond deeper and planted a second apple tree — now his fisher catches more."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Снежок не сдаётся: поставил почту — сам носит урожай в сундук, а ракета возит его по заказам."
+msgstr "Snowball isn’t giving up: he built a mail pad — he carries his harvest to the chest himself, and the rocket delivers it to orders."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."

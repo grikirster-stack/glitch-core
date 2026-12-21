@@ -643,7 +643,10 @@ func dawn(day: int, skipped: bool = false) -> void:
 ## у корзины дерево и цветочный куст (FairYards.grow_shop). Те же постройки и растения, что у игрока,
 ## те же цены и зарплаты, без прибавок к улову и выручке. Выросший рыбак приносит 18–21 очко за
 ## смену, а потолок одного дела — 21: одной удочкой его обгоняет только полный улов каждую смену.
-## Отстающим бот не растёт, растёт один раз. Построить негде — пробует на следующем рассвете.
+## Двор игрока с прудом, прилавком и почтой обгонял и выросшего Снежка — поэтому ещё через две смены
+## позади Снежок ставит почту с урожаем, который носит сам (FairYards.grow_mail): 22,5 очка за смену
+## вместо 19,5. Отстающим бот не растёт; Ириска растёт один раз. Построить негде — пробует на
+## следующем рассвете.
 func _grow_rivals(finished: Dictionary) -> void:
 	for bot_id in [ANGLER, MERCHANT]:
 		if not finished.has(bot_id) or _grown(bot_id):
@@ -658,19 +661,30 @@ func _grow_rivals(finished: Dictionary) -> void:
 		bot["behind"] = int(bot.get("behind", 0)) + 1 if ahead else 0
 		if int(bot["behind"]) < GROW_AFTER:
 			continue
-		if bot_id == ANGLER and sites.grow_pond():
-			bot["behind"] = 0
-			for id in _members.values():
-				_notify(id, Tr.word("Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."))
+		if bot_id == ANGLER:
+			var step: int = sites.fisher_level()
+			var grew: bool = sites.grow_pond() if step == 0 else sites.grow_mail()
+			if grew:
+				bot["behind"] = 0
+				for id in _members.values():
+					_notify(id, Tr.word(FISHER_GROWS[step]))
 		elif bot_id == MERCHANT and sites.grow_shop():
 			bot["behind"] = 0
 			for id in _members.values():
 				_notify(id, Tr.word("Ириска не сдаётся: посадила у корзины дерево и цветочный куст — теперь в её лавке больше товаров."))
 
 
-## Бот уже вырос (_grow_rivals): видно по миру — и хосту, и клиенту.
+## Строки роста Снежка по шагам (FairYards.fisher_level до роста): пруд, почта.
+# i18n: таблица
+const FISHER_GROWS: Array = [
+	"Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше.",
+	"Снежок не сдаётся: поставил почту — сам носит урожай в сундук, а ракета возит его по заказам.",
+]
+
+
+## Бот вырос до конца (_grow_rivals): Снежок — до почты, Ириска — сад. Видно по миру — и хосту, и клиенту.
 func _grown(bot_id: int) -> bool:
-	return sites.pond_deep() if bot_id == ANGLER else sites.shop_grown()
+	return sites.fisher_level() >= 2 if bot_id == ANGLER else sites.shop_grown()
 
 
 ## Соседям видны только очки закрытых смен. Свои поступления видны сразу.

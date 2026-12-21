@@ -22493,6 +22493,10 @@ msgid " (бот, рыбак)"
 msgstr " (bot de pesca)"
 
 #: scripts/world/farm_board.gd
+msgid " (бот, рыбак, почта)"
+msgstr " (bot de pesca, correos)"
+
+#: scripts/world/farm_board.gd
 msgid " (бот, рыбак, пруд больше)"
 msgstr " (bot de pesca, estanque mayor)"
 
@@ -24510,6 +24514,10 @@ msgstr "Acércate a tres casillas de la hucha del vecino."
 #: scripts/world/neighbor_fair.gd
 msgid "Снежок не сдаётся: углубил пруд и посадил вторую яблоню — теперь его рыбак ловит больше."
 msgstr "Copito no se rinde: hizo su estanque más hondo y plantó otro manzano — ahora su pescador pesca más."
+
+#: scripts/world/neighbor_fair.gd
+msgid "Снежок не сдаётся: поставил почту — сам носит урожай в сундук, а ракета возит его по заказам."
+msgstr "Copito no se rinde: montó una plataforma de correo — él mismo lleva la cosecha al cofre y el cohete la reparte por los pedidos."
 
 #: scripts/world/neighbor_fair.gd
 msgid "Тебя вызывают на ярмарке! Ответь в журнале хозяйства до рассвета."

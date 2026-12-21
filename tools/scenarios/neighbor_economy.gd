@@ -38,6 +38,16 @@ func run() -> void:
 	# Замер роста Ириски (#1516): с --grown-shop её сад вырос с первого дня (FairYards.grow_shop).
 	if OS.get_cmdline_user_args().has("--grown-shop"):
 		ok("сад Ириски вырос с первого дня", Game.fair.sites.grow_shop() and Game.fair.sites.shop_grown())
+	# Замер роста Снежка (#1516): с --grown-snow=N он вырос с первого дня на N шагов (1 — пруд больше,
+	# 2 — ещё и почта; FairYards.fisher_level).
+	var snow: int = 0
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--grown-snow="):
+			snow = clampi(int(arg.trim_prefix("--grown-snow=")), 0, 2)
+	if snow > 0:
+		var sites = Game.fair.sites
+		var grown: bool = sites.grow_pond() and (snow < 2 or sites.grow_mail())
+		ok("Снежок вырос с первого дня на %d из 2 шагов" % snow, grown and sites.fisher_level() == snow)
 	var pond: Vector2i = lots[Fair.ANGLER]
 	var market: Vector2i = lots[Fair.MERCHANT]
 	var rod: WorkRod = World.machines[pond + Fair.Sites.ROD]
@@ -45,6 +55,11 @@ func run() -> void:
 	var basket: WorkBasket = World.machines[market + Fair.Sites.BASKET]
 	var mail: MailPad = World.machines[market + Fair.Sites.PAD]
 	var box: Chest = World.machines[market + Fair.Sites.STORE]
+	# Почта выросшего Снежка работает в том же прогоне, что и постройки соседей.
+	var snow_extra: Array = []
+	var snow_pad = World.machines.get(pond + Fair.Sites.FISHER_PAD)
+	if snow_pad != null:
+		snow_extra.append(snow_pad)
 	var fruit: int = Biomes.local_item(World.biome, IDs.I.APPLE)
 	ok("стартовый запас соответствует заказам этого края", Stall.chest_count(box, fruit) == 30)
 	var fisher: FishPail = World.machines[pond]
@@ -58,7 +73,8 @@ func run() -> void:
 	var expected_focus := 1
 	_dawn()
 	for shift in SHIFTS:
-		var start: int = fisher.fish
+		var snow_order: Dictionary = Mail.state(Fair.Sites.FISHER_UID)
+		var start: int = fisher.fish + int(snow_order["till"])
 		var order: Dictionary = Mail.state(Fair.Sites.TRADER_UID)
 		var opening: int = merchant.fish + int(order["till"])
 		for second in roundi(Game.cycle_seconds()):
@@ -71,6 +87,8 @@ func run() -> void:
 			seller._process(1.0)
 			seller.seller._process(1.0)
 			basket._process(1.0)
+			for m in snow_extra:
+				m._process(1.0)
 		var books: Array = Game.fair.save_state()["yards"]
 		var lake_cash: Array = books[0]["cash"]
 		var stall_cash: Array = books[1]["cash"]
@@ -80,8 +98,9 @@ func run() -> void:
 		sold += int(stall_cash[1])
 		shipped += int(stall_cash[2])
 		salaries += int(stall_cash[3])
-		ok("улов минус зарплата равен росту казны, смена %d" % (shift + 1),
-				fisher.fish - start == lake_cash[0] - lake_cash[3] and lake_cash[3] == Balance.WORKER_PAY)
+		ok("выручка Снежка минус зарплаты равна росту казны, смена %d" % (shift + 1),
+				fisher.fish + int(snow_order["till"]) - start == lake_cash[0] + lake_cash[1] + lake_cash[2] - lake_cash[3]
+				and lake_cash[3] == Balance.WORKER_PAY)
 		ok("перевод из почты в копилку не удваивает выручку, смена %d" % (shift + 1),
 				merchant.fish + int(order["till"]) - opening == stall_cash[1] + stall_cash[2] - stall_cash[3])
 		if shift == 0:
